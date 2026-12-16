@@ -23,11 +23,21 @@
     const CB = CFG.combat;
     opts = opts || {};
     this.armorDef = opts.armor || null;
-    const bonusHp = this.armorDef && this.armorDef.bonusHp ? this.armorDef.bonusHp : 0;
-    this.maxHp = CB.playerMaxHp + bonusHp;
+    const armorHp = this.armorDef && this.armorDef.bonusHp ? this.armorDef.bonusHp : 0;
+    const skillHp = RS.Skills ? RS.Skills.combatHpBonus() : 0;
+    this.armorHp = armorHp;
+    this.maxHp = CB.playerMaxHp + armorHp + skillHp;
     this.hp = this.maxHp;
     this.alive = true;
+    // Combat levels gained mid-raid also raise max HP immediately (see update).
     this.hurtFlash = 0;
+
+    // --- stamina / sprint (Endurance skill) ---
+    const end = RS.Skills ? RS.Skills.enduranceStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
+    this.maxStamina = end.maxStamina;
+    this.stamina = end.maxStamina;
+    this.sprinting = false;
+    this.exhausted = false;
     this.invuln = 0;
     this.hitDir = 0;
     this.hitDirT = 0;
@@ -120,12 +130,49 @@
       this.vy *= Math.max(0, 1 - 6 * dt);
       this.speed = 0;
       this.moving = false;
+      this.sprinting = false;
       return;
     }
     const mv = input.getMove();
-    const maxSpeed = CFG.player.speed;
+    const hasInput = mv.x !== 0 || mv.y !== 0;
+
+    // Combat levels gained mid-raid raise max HP immediately.
+    if (RS.Skills) {
+      const wantMax = CFG.combat.playerMaxHp + (this.armorHp || 0) + RS.Skills.combatHpBonus();
+      if (wantMax > this.maxHp) {
+        this.hp = Math.min(wantMax, this.hp + (wantMax - this.maxHp));
+        this.maxHp = wantMax;
+      }
+    }
+
+    // Endurance: level ups mid-raid can raise max stamina; grant the difference.
+    const end = RS.Skills ? RS.Skills.enduranceStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
+    if (end.maxStamina !== this.maxStamina) {
+      const diff = end.maxStamina - this.maxStamina;
+      this.maxStamina = end.maxStamina;
+      if (diff > 0) this.stamina = Math.min(this.maxStamina, this.stamina + diff);
+      else this.stamina = Math.min(this.stamina, this.maxStamina);
+    }
+    const wantSprint = hasInput && input.wantSprint && input.wantSprint();
+    let sprinting = false;
+    if (wantSprint && !this.exhausted && this.stamina > 0) {
+      sprinting = true;
+      this.stamina = Math.max(0, this.stamina - end.drain * dt);
+      if (this.stamina <= 0) {
+        this.exhausted = true;
+        sprinting = false;
+      }
+    } else {
+      const regen = end.regen * (hasInput ? 1 : 1.4);
+      this.stamina = Math.min(this.maxStamina, this.stamina + regen * dt);
+      const wake = Math.min(30, this.maxStamina * 0.22);
+      if (this.exhausted && this.stamina >= wake) this.exhausted = false;
+    }
+    this.sprinting = sprinting;
+
+    const maxSpeed = CFG.player.speed * (sprinting ? end.sprintMul : 1);
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
-    const accel = (mv.x !== 0 || mv.y !== 0 ? CFG.player.accel : CFG.player.friction) * dt;
+    const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);
     this.vy = U.approach(this.vy, tvy, accel);
 
@@ -400,6 +447,29 @@
     }
 
     ctx.restore();
+
+    // --- Sprint streaks (world space, behind the operator) ---
+    if (this.sprinting && this.alive && (this.vx !== 0 || this.vy !== 0)) {
+      const dir = Math.atan2(this.vy, this.vx);
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(dir);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 7 + i * 1.37) % 1;
+        const off = (i - 1.5) * 9;
+        const len = 15 + ph * 16;
+        const a = (1 - ph) * 0.42;
+        ctx.strokeStyle = 'rgba(140,210,255,' + a.toFixed(3) + ')';
+        ctx.lineWidth = 2.4 - i * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(-20 - len, off);
+        ctx.lineTo(-20 - ph * 8, off);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // --- Hurt flash glow (world space, unrotated) ---
     if (this.hurtFlash > 0.01) {

@@ -14,6 +14,7 @@
     titleTime: 0,
     lastBeep: 0,
     zonesWereInside: [],
+    enduranceDist: 0,
   };
 
   let titleWorld = null;
@@ -83,6 +84,8 @@
     }
     if (!plan) { goHome(); return false; }
     RS.Audio.deploy();
+    RS.Skills.startSession();
+    state.enduranceDist = 0;
 
     const seed = ((Math.random() * 0xffffffff) >>> 0) || 1;
     world = RS.World.generate(seed);
@@ -135,8 +138,8 @@
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     RS.UI.showHint(
       input.isTouchUI()
-        ? 'Loot crates · Right thumb aims & fires · Extract'
-        : 'WASD move · Click fire · R reload · E search · H heal · I pack',
+        ? 'Loot & mine nodes · Hold SPRINT to run · Extract'
+        : 'WASD move · Click fire · Shift sprint · E search/mine · H heal · I pack',
       7
     );
     RS.Audio.ambientStart();
@@ -158,12 +161,18 @@
       timeLeft: raid.timeLeft,
       kills: raid.kills,
     };
+    if (outcome === 'extracted' && RS.Skills) {
+      RS.Skills.addXp('endurance', RS.Skills.TUNING.enduranceExtractXp);
+    }
+    const xpSummary = RS.Skills ? RS.Skills.sessionSummary() : null;
+    if (RS.Skills) RS.Skills.endSession();
     const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
     const saveData = RS.Save.recordRaid(outcome, stats, summary);
-    RS.UI.showResult(outcome, raid, saveData, summary);
+    RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
     setScreen('result');
     api.lastOutcome = outcome;
     api.lastSummary = summary;
+    api.lastXp = xpSummary;
     if (outcome === 'extracted') RS.Audio.extracted();
     else if (outcome === 'killed') RS.Audio.kia();
     else RS.Audio.mia();
@@ -191,6 +200,13 @@
       player.update(dt, input, world, camera, W, H, onStep);
       combat.update(dt, input);
       raid.update(dt, player);
+      if (RS.Skills) {
+        const delta = raid.distance - state.enduranceDist;
+        state.enduranceDist = raid.distance;
+        if (delta > 0) {
+          RS.Skills.addXp('endurance', delta * CFG.metersPerPx * RS.Skills.TUNING.enduranceXpPerMeter);
+        }
+      }
       if (lootSys) lootSys.update(dt, input);
 
       // zone enter bursts
@@ -287,11 +303,26 @@
     } else if (state.screen === 'result') {
       renderRaid(false);
     }
+
+    // Skills: XP popups, level-up banners, and throttled saves run on every screen.
+    if (RS.Skills) {
+      const raidActive = state.screen === 'raid';
+      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen());
+      RS.Skills.update(dt, {
+        W: W, H: H,
+        player: raidActive ? player : null,
+        camera: raidActive ? camera : null,
+        inRaid: raidActive,
+        canPopup: raidActive && !paused && !!player && player.alive && !!raid && raid.state === 'active',
+      });
+    }
   }
 
   // ----------------------------------------------------------------- init
   function init() {
     RS.Save.load();
+    RS.Skills.init();
+    api.skills = RS.Skills;
     RS.UI.init();
     RS.LootUI.init();
     RS.Pause.init();

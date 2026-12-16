@@ -61,8 +61,8 @@
     if (el.hint) {
       const touch = RS.Pause.isTouch ? RS.Pause.isTouch() : false;
       el.hint.textContent = touch
-        ? 'Left thumb moves · Right thumb aims & fires'
-        : 'WASD move · Click fire · R reload · E search · H heal · I pack';
+        ? 'Left thumb moves · Right thumb aims & fires · Hold SPRINT to run'
+        : 'WASD move · Click fire · R reload · Shift sprint · E search/mine · H heal · I pack';
     }
   }
 

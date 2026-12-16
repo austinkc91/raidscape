@@ -29,6 +29,9 @@
     el.titleBtn = document.getElementById('base-title-btn');
     el.tabs = document.getElementById('base-tabs');
     el.stashTabCount = document.getElementById('stash-tab-count');
+    el.skillsTabCount = document.getElementById('skills-tab-count');
+    el.skillsTotal = document.getElementById('skills-total');
+    el.skillsList = document.getElementById('skills-list');
     el.loadoutBody = document.getElementById('loadout-body');
     el.stashSummary = document.getElementById('stash-summary');
     el.filters = document.getElementById('stash-filters');
@@ -135,7 +138,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'skills') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -515,12 +518,44 @@
     }
   }
 
+  function renderSkills() {
+    if (!el.skillsList || !RS.Skills) return;
+    const list = RS.Skills.list();
+    let h = '';
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      const curText = s.maxed
+        ? RS.Skills.fmtXp(s.xp) + ' XP · MAX'
+        : RS.Skills.fmtXp(s.xp) + ' / ' + RS.Skills.fmtXp(s.xpForNext) + ' XP';
+      const nextHtml = s.maxed
+        ? '<div class="skill-unlock maxed"><span class="sk-ul-ico">' + RS.Icons.svg('check') + '</span><span><strong>Mastered</strong> — every unlock earned.</span></div>'
+        : '<div class="skill-unlock"><span class="sk-ul-ico">' + RS.Icons.svg('lock') + '</span><span><strong>Next at Lv ' + s.nextUnlock.level + ' · ' + s.nextUnlock.name + '</strong> — ' + s.nextUnlock.text + '</span></div>';
+      h += '<div class="skill-card' + (s.maxed ? ' maxed' : '') + '" style="--sc:' + s.color + '">' +
+        '<div class="skill-ico">' + RS.Icons.svg(s.icon) + '</div>' +
+        '<div class="skill-main">' +
+          '<div class="skill-head">' +
+            '<span class="skill-name">' + s.name + '</span>' +
+            '<span class="skill-lvl"><em>LV</em> ' + s.level + '</span>' +
+          '</div>' +
+          '<div class="skill-bar"><div class="skill-fill" style="transform:scaleX(' + s.pct.toFixed(4) + ')"></div></div>' +
+          '<div class="skill-xp"><span>' + curText + '</span><span>' + (s.maxed ? 'MAXED' : 'NEXT LV ' + (s.level + 1)) + '</span></div>' +
+          nextHtml +
+        '</div>' +
+      '</div>';
+    }
+    el.skillsList.innerHTML = h;
+    const total = RS.Skills.totalLevel();
+    if (el.skillsTotal) el.skillsTotal.textContent = String(total);
+    if (el.skillsTabCount) el.skillsTabCount.textContent = 'LV ' + total;
+  }
+
   function renderAll() {
     renderTop();
     renderFilters();
     renderBanner();
     renderLoadout();
     renderStash();
+    renderSkills();
     renderTabs();
     if (state.selected) {
       if (RS.Save.stashCount(state.selected) > 0) openDetail(state.selected);

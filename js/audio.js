@@ -247,6 +247,34 @@
     noise(0.14, 0.04, 2400, 1.6, 0.02, 4200);
   }
 
+  // --- skills / harvesting ---
+  function levelUp() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    for (let i = 0; i < notes.length; i++) {
+      tone(notes[i], notes[i], 0.16, 'triangle', 0.085, i * 0.075);
+      tone(notes[i] * 2, notes[i] * 2, 0.12, 'sine', 0.035, i * 0.075 + 0.01);
+    }
+    tone(261.63, 261.63, 0.65, 'sine', 0.055, 0.08);
+    tone(392, 392, 0.55, 'sine', 0.04, 0.12);
+    noise(0.45, 0.05, 5200, 2.0, 0.18, 7800);
+  }
+
+  function mineStart() {
+    noise(0.08, 0.07, 950, 1.6, 0, 600);
+    tone(150, 110, 0.09, 'square', 0.05);
+  }
+
+  function mineTick() {
+    noise(0.06, 0.065, 1500, 2.0, 0, 700);
+    tone(220 + Math.random() * 60, 130, 0.07, 'triangle', 0.055);
+  }
+
+  function harvestDone() {
+    tone(440, 660, 0.1, 'triangle', 0.075);
+    tone(660, 880, 0.14, 'triangle', 0.06, 0.07);
+    noise(0.1, 0.06, 1900, 1.6, 0.01, 700);
+  }
+
   // The ambient bed is built once and kept alive for the page lifetime; only
   // its gain is faded in/out. (Stopping/disconnecting live nodes mid-ramp can
   // upset some WebAudio implementations.)
@@ -312,6 +340,7 @@
     shoot, enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, kill,
     explosion, blast, hurt, alert, charge,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
+    levelUp, mineStart, mineTick, harvestDone,
     ambientStart, ambientStop,
   };
 })();

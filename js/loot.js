@@ -39,12 +39,15 @@
     ],
   };
 
-  function pickWeighted(table, rng) {
+  function pickWeighted(table, rng, weightMul) {
     let total = 0;
-    for (let i = 0; i < table.length; i++) total += table[i][1];
+    for (let i = 0; i < table.length; i++) {
+      total += table[i][1] * (weightMul ? weightMul(table[i][0]) : 1);
+    }
     let r = rng() * total;
     for (let i = 0; i < table.length; i++) {
-      r -= table[i][1];
+      const w = table[i][1] * (weightMul ? weightMul(table[i][0]) : 1);
+      r -= w;
       if (r <= 0) return table[i][0];
     }
     return table[table.length - 1][0];
@@ -71,8 +74,9 @@
   function rollFromTable(tier, rolls, rng) {
     const table = TABLES[tier] || TABLES[1];
     const items = [];
+    const mul = RS.Skills ? RS.Skills.rarityWeightMul : null;
     for (let i = 0; i < rolls; i++) {
-      const id = pickWeighted(table, rng);
+      const id = pickWeighted(table, rng, mul);
       mergeStack(items, id, rollItem(id, rng, tier));
     }
     return items;
@@ -229,6 +233,124 @@
         const y = TILE * 2.2 + rng() * (world.h - TILE * 4.4);
         if (!spotOk(x, y, 'crate', { pad: 9, gap: 92, spawnPad: 120 })) continue;
         add('crate', x, y, rng() < 0.28 ? 2 : 1);
+        break;
+      }
+    }
+
+    return list;
+  }
+
+  // ------------------------------------------------------------ harvest nodes
+  const NODE_TYPES = {
+    ore:   { name: 'Ore Deposit', verb: 'MINE',    prog: 'MINING',    icon: 'ore',        item: 'ore',        yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 26, r: 28, w: 62, h: 50, solid: true },
+    scrap: { name: 'Scrap Heap',  verb: 'SALVAGE', prog: 'SALVAGING', icon: 'scrap_metal', item: 'scrap_metal', yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true },
+  };
+
+  function buildMapNodes(world, seed) {
+    const rng = U.mulberry32((seed ^ 0x3a71c0de) >>> 0);
+    const TILE = CFG.tile;
+    const list = [];
+    world.nodes = list;
+    const cons = world.containers || [];
+
+    function insideBuilding(x, y, pad) {
+      for (let i = 0; i < RS.BUILDINGS.length; i++) {
+        const b = RS.BUILDINGS[i];
+        const x0 = b.x0 * TILE - pad, x1 = (b.x1 + 1) * TILE + pad;
+        const y0 = b.y0 * TILE - pad, y1 = (b.y1 + 1) * TILE + pad;
+        if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
+      }
+      return false;
+    }
+
+    function tooClose(x, y, minD) {
+      for (let i = 0; i < list.length; i++) {
+        if (Math.hypot(list[i].x - x, list[i].y - y) < minD) return true;
+      }
+      for (let i = 0; i < cons.length; i++) {
+        if (Math.hypot(cons[i].x - x, cons[i].y - y) < minD + 20) return true;
+      }
+      return false;
+    }
+
+    function spotOk(x, y, type, opts) {
+      const d = NODE_TYPES[type];
+      opts = opts || {};
+      const pad = opts.pad !== undefined ? opts.pad : 10;
+      const r = d.r + pad;
+      if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
+      if (world.isBlocked(x, y, r)) return false;
+      for (let i = 0; i < RS.ZONES.length; i++) {
+        const z = RS.ZONES[i];
+        if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
+      }
+      const sp = opts.spawnPad !== undefined ? opts.spawnPad : 140;
+      if (Math.hypot(world.spawn.x - x, world.spawn.y - y) < sp) return false;
+      for (let i = 0; i < world.doors.length; i++) {
+        if (Math.hypot(world.doors[i].x - x, world.doors[i].y - y) < 62) return false;
+      }
+      if (tooClose(x, y, opts.gap || 110)) return false;
+      if (opts.outdoor && insideBuilding(x, y, 36)) return false;
+      return true;
+    }
+
+    function add(type, x, y) {
+      const d = NODE_TYPES[type];
+      const n = {
+        isNode: true, type: type, name: d.name, verb: d.verb, prog: d.prog,
+        icon: d.icon, item: d.item,
+        x: x, y: y, w: d.w, h: d.h, r: d.r,
+        seed: (Math.floor(rng() * 1e9)) >>> 0,
+        state: 'ready',       // ready | depleted
+        harvestTime: d.harvestTime,
+        xp: d.xp, yieldMin: d.yieldMin, yieldMax: d.yieldMax,
+        searchT: 0, popT: 0,
+      };
+      list.push(n);
+      world.colliders.push({ x: x, y: y, r: d.r });
+      return n;
+    }
+
+    function nearSpawn(type, minD, maxD) {
+      for (let a = 0; a < 140; a++) {
+        const ang = rng() * TAU;
+        const dist = minD + rng() * (maxD - minD);
+        const x = world.spawn.x + Math.cos(ang) * dist;
+        const y = world.spawn.y + Math.sin(ang) * dist;
+        if (insideBuilding(x, y, 20)) continue;
+        if (!spotOk(x, y, type, { pad: 8, spawnPad: 140, gap: 56 })) continue;
+        const mx = world.spawn.x + Math.cos(ang) * dist * 0.55;
+        const my = world.spawn.y + Math.sin(ang) * dist * 0.55;
+        if (world.isBlocked(mx, my, 18)) continue;
+        add(type, x, y);
+        return true;
+      }
+      return false;
+    }
+
+    // Starter nodes right outside the drop point: one scrap heap and one ore deposit.
+    nearSpawn('scrap', 170, 330);
+    nearSpawn('ore', 200, 370);
+
+    // Ore deposits out in the yards and industrial lots.
+    for (let i = 0; i < 3; i++) {
+      for (let a = 0; a < 180; a++) {
+        const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
+        const y = TILE * 2.6 + rng() * (world.h - TILE * 5.2);
+        if (insideBuilding(x, y, 40)) continue;
+        if (!spotOk(x, y, 'ore', { pad: 10, gap: 120, spawnPad: 300, outdoor: true })) continue;
+        add('ore', x, y);
+        break;
+      }
+    }
+
+    // Scrap heaps scattered across the sector.
+    for (let i = 0; i < 5; i++) {
+      for (let a = 0; a < 180; a++) {
+        const x = TILE * 2.4 + rng() * (world.w - TILE * 4.8);
+        const y = TILE * 2.4 + rng() * (world.h - TILE * 4.8);
+        if (!spotOk(x, y, 'scrap', { pad: 9, gap: 108, spawnPad: 210, outdoor: true })) continue;
+        add('scrap', x, y);
         break;
       }
     }
@@ -569,6 +691,206 @@
     ctx.restore();
   }
 
+  function drawOreNodeArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    const t = time + (node.seed % 10);
+    ctx.save();
+    // ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.44)';
+    ctx.beginPath(); ctx.ellipse(4, 10, 32, 20, 0, 0, TAU); ctx.fill();
+
+    if (!depleted) {
+      const p = 0.5 + 0.5 * Math.sin(t * 2.6);
+      const g = ctx.createRadialGradient(0, -1, 4, 0, 0, 46);
+      g.addColorStop(0, 'rgba(255,164,86,' + (0.20 + 0.17 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
+    }
+
+    // rock cluster
+    const rocks = [
+      { x: -14, y: 6, w: 30, h: 23, r: 9, rot: -0.22, a: '#3e4d5d', b: '#1a222b' },
+      { x: 13, y: 7, w: 28, h: 22, r: 8, rot: 0.28, a: '#374554', b: '#171e26' },
+      { x: 0, y: -3, w: 35, h: 30, r: 11, rot: 0.04, a: '#4d5f71', b: '#212b36' },
+    ];
+    for (let i = 0; i < rocks.length; i++) {
+      const rk = rocks[i];
+      ctx.save();
+      ctx.translate(rk.x, rk.y);
+      ctx.rotate(rk.rot);
+      const rg = ctx.createLinearGradient(-rk.w / 2, -rk.h / 2, rk.w / 2, rk.h / 2);
+      rg.addColorStop(0, depleted ? '#333f4b' : rk.a);
+      rg.addColorStop(1, depleted ? '#141a20' : rk.b);
+      ctx.fillStyle = rg;
+      U.roundRect(ctx, -rk.w / 2, -rk.h / 2, rk.w, rk.h, rk.r);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(7,11,15,0.9)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    // top facet highlight
+    ctx.fillStyle = 'rgba(195,220,240,' + (depleted ? 0.05 : 0.12) + ')';
+    ctx.beginPath();
+    ctx.moveTo(-13, -14); ctx.lineTo(4, -19); ctx.lineTo(13, -11); ctx.lineTo(-4, -8);
+    ctx.closePath(); ctx.fill();
+
+    // cracks
+    ctx.strokeStyle = 'rgba(8,12,17,0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-19, 3); ctx.lineTo(-8, 7); ctx.lineTo(-2, 2);
+    ctx.moveTo(9, -3); ctx.lineTo(16, 3); ctx.lineTo(23, 2);
+    ctx.stroke();
+
+    if (!depleted) {
+      const pulse = 0.72 + 0.28 * Math.sin(t * 3.4);
+      const shards = [
+        { x: -9, y: 3, w: 9, h: 15, rot: -0.35, c: '#ffb066' },
+        { x: 3, y: -1, w: 8, h: 13, rot: 0.2, c: '#ffc98a' },
+        { x: 11, y: 5, w: 7, h: 11, rot: 0.55, c: '#ff9a52' },
+        { x: -17, y: 8, w: 6, h: 9, rot: -0.7, c: '#ffb066' },
+      ];
+      for (let i = 0; i < shards.length; i++) {
+        const s = shards[i];
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rot);
+        ctx.fillStyle = s.c;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.moveTo(0, -s.h);
+        ctx.lineTo(s.w * 0.6, -s.h * 0.25);
+        ctx.lineTo(s.w * 0.45, s.h * 0.5);
+        ctx.lineTo(-s.w * 0.45, s.h * 0.5);
+        ctx.lineTo(-s.w * 0.6, -s.h * 0.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(48,20,6,0.8)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,246,228,' + (0.5 + 0.38 * pulse).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(0, -s.h * 0.92);
+        ctx.lineTo(s.w * 0.28, -s.h * 0.2);
+        ctx.lineTo(-s.w * 0.1, s.h * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      const sp = 0.5 + 0.5 * Math.sin(t * 4.2);
+      ctx.fillStyle = 'rgba(255,246,224,' + (0.35 + 0.55 * sp).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(-4, -10, 1.7 + sp * 1.3, 0, TAU); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(6,9,13,0.6)';
+      ctx.beginPath(); ctx.ellipse(-9, 4, 6, 4.5, -0.4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5, 2, 5.5, 4, 0.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(13, 7, 4, 3, 0.5, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawScrapNodeArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    const t = time + (node.seed % 10);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.44)';
+    ctx.beginPath(); ctx.ellipse(4, 9, 30, 18, 0, 0, TAU); ctx.fill();
+
+    if (!depleted) {
+      const p = 0.5 + 0.5 * Math.sin(t * 3.1);
+      const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 40);
+      g.addColorStop(0, 'rgba(130,200,255,' + (0.10 + 0.11 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(110,170,240,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 40, 0, TAU); ctx.fill();
+    }
+
+    function plate(x, y, w, h, rot, top) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      U.roundRect(ctx, -w / 2, -h / 2, w, h, 3);
+      const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+      if (depleted) {
+        g.addColorStop(0, '#4a5662'); g.addColorStop(1, '#1b222a');
+      } else if (top) {
+        g.addColorStop(0, '#8192a3'); g.addColorStop(0.5, '#566575'); g.addColorStop(1, '#232d38');
+      } else {
+        g.addColorStop(0, '#5d6c7c'); g.addColorStop(0.5, '#3d4a58'); g.addColorStop(1, '#1f2832');
+      }
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(6,10,14,0.9)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(138,69,39,' + (depleted ? 0.35 : 0.58) + ')';
+      ctx.beginPath(); ctx.ellipse(-w * 0.2, h * 0.1, w * 0.16, h * 0.26, 0.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(8,12,16,0.7)';
+      ctx.beginPath(); ctx.arc(-w * 0.34, -h * 0.22, 1.4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(w * 0.34, -h * 0.22, 1.4, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+
+    plate(-10, 7, 30, 16, -0.35, false);
+    plate(11, 8, 26, 15, 0.4, false);
+    plate(0, 2, 34, 18, 0.08, true);
+
+    if (!depleted) {
+      // pipe
+      ctx.save();
+      ctx.translate(8, -5);
+      ctx.rotate(-0.55);
+      U.roundRect(ctx, -18, -4.5, 34, 9, 4.5);
+      const pg = ctx.createLinearGradient(0, -4.5, 0, 4.5);
+      pg.addColorStop(0, '#95a4b3'); pg.addColorStop(0.5, '#5a6876'); pg.addColorStop(1, '#2b3540');
+      ctx.fillStyle = pg;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(6,10,14,0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#2a333d';
+      ctx.fillRect(-17, -5, 4, 10);
+      ctx.restore();
+      // gear
+      ctx.save();
+      ctx.translate(-8, -6);
+      ctx.fillStyle = '#4a5867';
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(6,10,14,0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.strokeStyle = '#3a4755';
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + 0.3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 6.2, Math.sin(a) * 6.2);
+        ctx.lineTo(Math.cos(a) * 9.2, Math.sin(a) * 9.2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#141b22';
+      ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, TAU); ctx.fill();
+      ctx.restore();
+      // glint
+      const sp = 0.5 + 0.5 * Math.sin(t * 3.8);
+      ctx.fillStyle = 'rgba(210,240,255,' + (0.35 + 0.55 * sp).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(9, -8, 1.5 + sp * 1.1, 0, TAU); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(10,14,19,0.45)';
+      ctx.beginPath(); ctx.ellipse(-4, 1, 13, 6, 0.1, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawNodeArt(ctx, node, time) {
+    if (node.type === 'ore') drawOreNodeArt(ctx, node, time);
+    else drawScrapNodeArt(ctx, node, time);
+  }
+
   function drawContainerArt(ctx, con, time) {
     switch (con.type) {
       case 'crate': return drawCrateArt(ctx, con, time);
@@ -679,9 +1001,10 @@
     this.raid = raid;
     this.camera = camera;
     this.containers = world.containers || (world.containers = []);
+    this.nodes = world.nodes || (world.nodes = []);
     this.inv = new RaidInventory(opts || {});
-    this.search = null;   // { c, t }
-    this.near = null;     // nearest interactable container
+    this.search = null;   // { c, t, time, kind: 'container' | 'node' }
+    this.near = null;     // nearest interactable container / harvest node
     this.healCd = 0;
     this.lastError = '';
   }
@@ -693,6 +1016,11 @@
       if (c.popT > 0) c.popT = Math.max(0, c.popT - dt * 3);
       if (c.state === 'closed') c.searchT = 0;
     }
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (n.popT > 0) n.popT = Math.max(0, n.popT - dt * 3);
+      if (n.state === 'ready' && !(this.search && this.search.c === n)) n.searchT = 0;
+    }
     if (!this.player.alive) { this.search = null; this.near = null; return; }
 
     this.near = this._findNear();
@@ -702,19 +1030,33 @@
     if (input.consumePack()) RS.LootUI.openBackpack(this);
 
     if (this.search) {
-      const c = this.search.c;
+      const s = this.search;
+      const c = s.c;
       const edgeDist = Math.hypot(c.x - this.player.x, c.y - this.player.y) - c.r;
-      if (edgeDist > INTERACT_REACH + 28 || c.state !== 'closed') {
+      const valid = s.kind === 'node' ? c.state === 'ready' : c.state === 'closed';
+      if (edgeDist > INTERACT_REACH + 28 || !valid) {
         this.cancelSearch();
       } else {
-        this.search.t += dt;
-        c.searchT = this.search.t;
-        if (this.search.t >= c.searchTime) this.completeSearch(c);
+        s.t += dt;
+        c.searchT = s.t;
+        if (s.kind === 'node') {
+          s.tickT = (s.tickT || 0) - dt;
+          if (s.tickT <= 0) {
+            s.tickT = 0.42;
+            RS.Audio.mineTick();
+            RS.Render.spawnSparks(c.x + (Math.random() - 0.5) * 26, c.y + (Math.random() - 0.5) * 14, 2, '#ffb066');
+          }
+        }
+        if (s.t >= s.time) {
+          if (s.kind === 'node') this.completeHarvest(c);
+          else this.completeSearch(c);
+        }
       }
     }
   };
 
   LootSystem.prototype._isInteractable = function (c) {
+    if (c.isNode) return c.state === 'ready';
     if (c.state === 'closed') return true;
     return c.state === 'opened' && c.items && c.items.length > 0;
   };
@@ -728,6 +1070,12 @@
       const edge = Math.hypot(c.x - p.x, c.y - p.y) - c.r;
       if (edge <= INTERACT_REACH && edge < bestD) { bestD = edge; best = c; }
     }
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (!this._isInteractable(n)) continue;
+      const edge = Math.hypot(n.x - p.x, n.y - p.y) - n.r;
+      if (edge <= INTERACT_REACH && edge < bestD) { bestD = edge; best = n; }
+    }
     return best;
   };
 
@@ -735,13 +1083,21 @@
     if (this.search) { this.cancelSearch(); return; }
     const c = this.near;
     if (!c || !this.player.alive) return;
+    if (c.isNode) {
+      if (c.state !== 'ready') return;
+      const time = c.harvestTime * RS.Skills.harvestSpeedMul();
+      this.search = { c: c, t: 0, time: time, kind: 'node', tickT: 0.1 };
+      c.searchT = 0;
+      RS.Audio.mineStart();
+      return;
+    }
     if (c.state === 'opened' && c.items && c.items.length) {
       RS.Audio.uiOpen();
       RS.LootUI.openLoot(this, c);
       return;
     }
     if (c.state !== 'closed') return;
-    this.search = { c: c, t: 0 };
+    this.search = { c: c, t: 0, time: c.searchTime * RS.Skills.scavengeSpeedMul(), kind: 'container' };
     c.searchT = 0;
     RS.Audio.searchStart();
   };
@@ -758,10 +1114,66 @@
     c.state = c.items.length ? 'opened' : 'empty';
     c.popT = 1;
     RS.Audio.searchDone();
+    if (RS.Skills) {
+      const tn = RS.Skills.TUNING;
+      const tier = c.tier || 1;
+      const xp = c.type === 'drop' ? tn.dropXpBase + tier * tn.dropXpPerTier : tn.scavengeXpBase + tier * tn.scavengeXpPerTier;
+      RS.Skills.addXp('scavenging', xp);
+    }
     if (c.items.length) {
       RS.LootUI.openLoot(this, c);
     } else {
       RS.Render.spawnFloat('EMPTY', c.x, c.y - 26, '#9fb0c2', 13);
+    }
+  };
+
+  LootSystem.prototype._spawnDrop = function (x, y, items, tier) {
+    const c = {
+      type: 'drop', name: 'Salvage Pile', icon: 'pile',
+      x: x, y: y, w: 30, h: 30, r: 16, solid: false,
+      seed: (Math.floor(Math.random() * 1e9)) >>> 0,
+      tier: tier || 1,
+      state: 'closed',
+      items: items,
+      searchTime: DROP_SEARCH_TIME,
+      searchT: 0,
+      popT: 1,
+      drop: true,
+    };
+    this.containers.push(c);
+    return c;
+  };
+
+  // Finish a harvest node: roll yield, add the Salvaging bonus, fill the pack
+  // and drop anything that didn't fit as a salvage pile on the ground.
+  LootSystem.prototype.completeHarvest = function (node) {
+    this.search = null;
+    const bonus = RS.Skills ? RS.Skills.harvestYieldBonus() : 0;
+    const base = node.yieldMin + Math.floor(Math.random() * (node.yieldMax - node.yieldMin + 1));
+    const total = base + bonus;
+    const fit = this.inv.maxFit(node.item, total);
+    if (fit <= 0) {
+      node.searchT = 0;
+      node.popT = 0.35;
+      RS.Render.spawnFloat('PACK FULL', node.x, node.y - 32, '#ff8a8a', 13);
+      RS.Audio.empty();
+      return;
+    }
+    const added = this.inv.add(node.item, fit);
+    node.state = 'depleted';
+    node.searchT = 0;
+    node.popT = 1;
+    const leftover = total - added;
+    if (leftover > 0) {
+      this._spawnDrop(node.x + 28, node.y + 10, [{ id: node.item, count: leftover }], 1);
+    }
+    const def = RS.ITEMS[node.item];
+    RS.Render.spawnFloat('+' + added + ' ' + (def ? def.name.toUpperCase() : String(node.item).toUpperCase()), node.x, node.y - 32, '#ffd28a', 13);
+    RS.Render.spawnSparks(node.x, node.y, 10, '#ffb066');
+    RS.Render.spawnSmoke(node.x, node.y, -Math.PI / 2, 26);
+    RS.Audio.harvestDone();
+    if (RS.Skills) {
+      RS.Skills.addXp('salvaging', node.xp + added * RS.Skills.TUNING.salvageXpPerItem);
     }
   };
 
@@ -964,18 +1376,21 @@
       drawDropArt(ctx, c, time);
       ctx.restore();
     }
-    // Bodies, painter-sorted by y.
-    const sorted = list.slice().sort(function (a, b) { return a.y - b.y; });
+    // Bodies (containers + harvest nodes), painter-sorted by y.
+    const sorted = [];
+    for (let i = 0; i < list.length; i++) if (list[i].type !== 'drop') sorted.push(list[i]);
+    for (let i = 0; i < this.nodes.length; i++) sorted.push(this.nodes[i]);
+    sorted.sort(function (a, b) { return a.y - b.y; });
     for (let i = 0; i < sorted.length; i++) {
       const c = sorted[i];
-      if (c.type === 'drop') continue;
       ctx.save();
       ctx.translate(c.x, c.y);
       if (c.popT > 0) {
         const k = c.popT;
         ctx.scale(1 + 0.06 * k, 1 + 0.06 * k);
       }
-      drawContainerArt(ctx, c, time);
+      if (c.isNode) drawNodeArt(ctx, c, time);
+      else drawContainerArt(ctx, c, time);
       ctx.restore();
     }
     ctx.restore();
@@ -989,7 +1404,9 @@
       const p = 0.5 + 0.5 * Math.sin(time * 5);
       ctx.save();
       ctx.translate(c.x, c.y);
-      ctx.strokeStyle = 'rgba(255,160,90,' + (0.35 + 0.35 * p).toFixed(3) + ')';
+      ctx.strokeStyle = c.isNode
+        ? (c.type === 'ore' ? 'rgba(255,176,102,' + (0.35 + 0.35 * p).toFixed(3) + ')' : 'rgba(140,210,255,' + (0.35 + 0.35 * p).toFixed(3) + ')')
+        : 'rgba(255,160,90,' + (0.35 + 0.35 * p).toFixed(3) + ')';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([8, 6]);
       ctx.lineDashOffset = -time * 22;
@@ -999,12 +1416,13 @@
       ctx.setLineDash([]);
       ctx.restore();
     }
-    // Search progress ring above the container
+    // Search / harvest progress ring above the target
     if (this.search) {
       const s = this.search;
       const sc = s.c;
-      const frac = U.clamp(s.t / sc.searchTime, 0, 1);
+      const frac = U.clamp(s.t / s.time, 0, 1);
       const ry = sc.y - sc.h / 2 - 30;
+      const nodeKind = s.kind === 'node';
       ctx.save();
       ctx.translate(sc.x, ry);
       ctx.lineWidth = 5;
@@ -1013,13 +1431,13 @@
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = 'rgba(150,180,210,0.28)';
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = '#ff9a4d';
+      ctx.strokeStyle = nodeKind ? (sc.type === 'ore' ? '#ffb066' : '#7fc8ff') : '#ff9a4d';
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
       ctx.font = '800 9px ui-monospace, Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffe4cc';
+      ctx.fillStyle = nodeKind ? '#e6f6ff' : '#ffe4cc';
       ctx.fillText(Math.round(frac * 100) + '%', 0, 1);
       ctx.restore();
     }
@@ -1042,16 +1460,29 @@
         c.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
       }
     }
+    // Harvest nodes: small diamonds (amber for ore, steel blue for scrap).
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (n.state !== 'ready') continue;
+      const px = n.x * s, py = n.y * s;
+      c.fillStyle = n.type === 'ore' ? 'rgba(255,176,102,0.95)' : 'rgba(150,215,255,0.9)';
+      c.beginPath();
+      c.moveTo(px, py - 2.6); c.lineTo(px + 2.2, py); c.lineTo(px, py + 2.6); c.lineTo(px - 2.2, py);
+      c.closePath();
+      c.fill();
+    }
   };
 
   RS.Loot = {
     CONTAINER_TYPES,
+    NODE_TYPES,
     PACK_SLOTS,
     PACK_WEIGHT,
     INTERACT_REACH,
     rollContainer,
     rollEnemyDrop,
     buildMapContainers,
+    buildMapNodes,
   };
   RS.RaidInventory = RaidInventory;
   RS.LootSystem = LootSystem;

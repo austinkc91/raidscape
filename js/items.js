@@ -67,6 +67,14 @@
     locker: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M7.5 11h2M14.5 11h2M9.5 7h1M13.5 7h1"/>',
     wreckIco: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3M5.8 5.8l2.1 2.1M16.1 16.1l2.1 2.1M18.2 5.8l-2.1 2.1M7.9 16.1l-2.1 2.1"/>',
     pile: '<path d="M3.5 16.5c2-3.5 5-5.5 8.5-5.5s6.5 2 8.5 5.5z"/><path d="M7.5 11c.5-2.5 2.4-4 4.5-4s4 1.5 4.5 4"/><path d="M8 19.5h8"/>',
+    lock: '<rect x="5.2" y="10.4" width="13.6" height="9.6" rx="2"/><path d="M8.2 10.4V8a3.8 3.8 0 0 1 7.6 0v2.4"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/>',
+    bolt: '<path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z" fill="currentColor" stroke="none" opacity=".35"/><path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z"/>',
+    // skill glyphs
+    skill_combat: '<circle cx="12" cy="12" r="6.6"/><path d="M12 2.6v5.2M12 16.2v5.2M2.6 12h5.2M16.2 12h5.2"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
+    skill_scavenging: '<circle cx="10.4" cy="10.4" r="6.1"/><path d="M14.9 14.9 20.6 20.6"/><path d="M10.4 7.3l3.1 3.1-3.1 3.1-3.1-3.1z" fill="currentColor" stroke="none" opacity=".55"/>',
+    skill_salvaging: '<path d="M4.4 19.6 15.6 8.4"/><path d="M7.6 6.4c4.4-1.2 8.6.4 11.6 4.2l-2.9 2.9c-2.1-2.7-4.9-3.8-7.9-3.2z"/><path d="M14.4 15.4l2.8 2.8M16.6 13.2l2.8 2.8"/>',
+    skill_crafting: '<path d="M5 19.4 13.6 10.8"/><path d="M11.4 4.2l2.3-1.3 7.4 7.4-1.3 2.3-2.5.4-3-3-3-3z"/><path d="M4.2 16.4l3.4 3.4"/>',
+    skill_endurance: '<path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z" fill="currentColor" stroke="none" opacity=".35"/><path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z"/>',
   };
   RS.ICON_BODIES = ICONS;
 

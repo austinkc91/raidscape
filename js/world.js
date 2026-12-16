@@ -94,10 +94,12 @@
     this.spawn = { x: RS.SPAWN.x, y: RS.SPAWN.y };
     this.doors = [];
     this.containers = [];
+    this.nodes = [];
     this._buildMap(seed);
     this._buildProps(seed);
     this._buildColliders();
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
+    if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
     this._prerender();
     this._buildMinimap();
   }

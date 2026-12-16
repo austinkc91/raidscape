@@ -23,6 +23,8 @@
     this.interactPressed = false;
     this.healPressed = false;
     this.packPressed = false;
+    this.touchSprint = false;
+    this.sprintId = null;
     this._bind();
   }
 
@@ -47,6 +49,8 @@
         self.healPressed = true;
       } else if (e.code === 'KeyI' && !e.repeat) {
         self.packPressed = true;
+      } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        self.keys.add(e.code);
       }
     });
     window.addEventListener('keyup', function (e) {
@@ -56,10 +60,35 @@
       self.keys.clear();
       self.releaseSticks();
       self.mouse.down = false;
+      self.touchSprint = false;
+      self.sprintId = null;
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { self.keys.clear(); self.releaseSticks(); self.mouse.down = false; }
+      if (document.hidden) { self.keys.clear(); self.releaseSticks(); self.mouse.down = false; self.touchSprint = false; self.sprintId = null; }
     });
+
+    // --- Touch sprint (hold) ---
+    const sprintBtn = document.getElementById('btn-sprint');
+    if (sprintBtn) {
+      sprintBtn.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse') return;
+        e.preventDefault();
+        e.stopPropagation();
+        self.usedTouch = true;
+        self.touchSprint = true;
+        self.sprintId = e.pointerId;
+        try { sprintBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      });
+      const endSprint = function (e) {
+        if (self.sprintId === e.pointerId || e.pointerType === 'mouse') {
+          self.touchSprint = false;
+          self.sprintId = null;
+        }
+      };
+      sprintBtn.addEventListener('pointerup', endSprint);
+      sprintBtn.addEventListener('pointercancel', endSprint);
+      sprintBtn.addEventListener('lostpointercapture', endSprint);
+    }
 
     // --- Mouse aim ---
     window.addEventListener('mousemove', function (e) {
@@ -143,6 +172,8 @@
     this.interactPressed = false;
     this.healPressed = false;
     this.packPressed = false;
+    this.touchSprint = false;
+    this.sprintId = null;
   };
 
   Input.prototype.consumeInteract = function () {
@@ -217,6 +248,11 @@
 
   Input.prototype.isTouchUI = function () {
     return this.usedTouch;
+  };
+
+  // Sprint is held, not toggled: Shift on desktop, hold the SPRINT button on touch.
+  Input.prototype.wantSprint = function () {
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
   };
 
   RS.Input = Input;

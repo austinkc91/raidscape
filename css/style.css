@@ -523,7 +523,7 @@ kbd{
     linear-gradient(180deg,rgba(8,12,17,.8),rgba(6,9,13,.92));
   animation:fadeIn .3s ease both;
 }
-.base-shell{width:min(1180px,100%);height:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px;min-height:0}
+.base-shell{width:min(1320px,100%);height:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px;min-height:0}
 .base-top{display:flex;align-items:center;gap:12px;flex:none}
 .base-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
 .base-logo{width:38px;height:38px;flex:none;color:var(--accent);filter:drop-shadow(0 2px 10px rgba(255,138,61,.4))}
@@ -555,7 +555,7 @@ kbd{
 .base-tab.active{color:#1a0f06;background:linear-gradient(180deg,#ffa25e,#f07d2c);border-color:transparent}
 .base-tab.active .tab-count{color:rgba(26,15,6,.72)}
 
-.base-main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:12px}
+.base-main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr) minmax(0,310px);gap:12px}
 .base-panel{
   display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;
   background:linear-gradient(180deg,rgba(15,22,31,.9),rgba(10,15,22,.92));
@@ -857,7 +857,7 @@ kbd{
   .detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .filter-chip{padding:6px 8px;font-size:8px}
 }
-@media (max-height:560px) and (max-width:900px){
+@media (max-height:560px) and (max-width:1119px){
   .base-kicker{display:none}
   .base-logo{width:26px;height:26px}
   .base-brand h2{font-size:16px}
@@ -1011,4 +1011,246 @@ kbd{
     font-size:9px;line-height:1.25;letter-spacing:.02em;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
+}
+
+/* ================================================================
+   Skills, XP popups, level-up banner, stamina & sprint
+   ================================================================ */
+.title-career{line-height:1.55;max-width:min(100%,480px)}
+
+/* ---------- Stamina HUD + sprint ---------- */
+.stamina-fill{background:linear-gradient(90deg,#3f8fd6,#8fd4ff)}
+.stamina-panel.low{border-color:rgba(255,138,61,.5)}
+.stamina-panel.low .stamina-fill{background:linear-gradient(90deg,#ff8a3d,#ffb066)}
+.stamina-panel.low .vital-val{color:var(--accent-hot)}
+.stamina-panel.exhausted{border-color:rgba(255,93,93,.6)}
+.stamina-panel.exhausted .stamina-fill{background:linear-gradient(90deg,#ff5d5d,#ff8a8a)}
+.stamina-panel.exhausted .vital-val{color:#ff8a8a}
+.stamina-panel.sprinting{border-color:rgba(143,212,255,.7);box-shadow:0 0 14px rgba(90,180,240,.22)}
+.stamina-panel.sprinting .vital-val{color:#bfe6ff}
+.sprint-btn{left:calc(var(--safe-l) + 80px);bottom:calc(var(--safe-b) + 168px);border-color:rgba(120,200,255,.6);color:#8fd4ff}
+.sprint-btn:active,.sprint-btn.sprinting{background:rgba(16,44,66,.92);color:#d2eeff;transform:scale(.95)}
+.sprint-btn.exhausted{border-color:rgba(255,93,93,.55);color:#ff8a8a;opacity:.68}
+.sprint-btn.low{border-color:rgba(255,170,90,.6);color:#ffb066}
+
+/* ---------- XP popups (DOM floaters anchored at the operator) ---------- */
+.xp-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.xp-pop{
+  position:absolute;transform:translate(-50%,-50%);
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 8px 3px 5px;border-radius:999px;
+  background:rgba(8,12,17,.84);
+  border:1px solid color-mix(in srgb,var(--sc,#ffd166) 58%,transparent);
+  color:#f2f8fd;font:700 10.5px/1 var(--mono);letter-spacing:.02em;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.45),0 0 14px color-mix(in srgb,var(--sc,#ffd166) 22%,transparent);
+  animation:xpRise 1.45s cubic-bezier(.18,.8,.3,1) both;
+  will-change:transform,opacity;
+}
+.xp-ico{width:13px;height:13px;flex:none;color:var(--sc,#ffd166);display:block}
+.xp-ico svg{width:100%;height:100%;display:block}
+.xp-txt{line-height:1}
+@keyframes xpRise{
+  0%{opacity:0;transform:translate(-50%,-20%) scale(.82)}
+  14%{opacity:1;transform:translate(-50%,-60%) scale(1.05)}
+  55%{opacity:1;transform:translate(-50%,-120%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-235%) scale(.96)}
+}
+
+/* ---------- Level-up banner ---------- */
+.levelup-banner{
+  --sc:#ffb066;
+  position:fixed;left:50%;top:calc(var(--safe-t) + 138px);transform:translateX(-50%);
+  z-index:45;pointer-events:none;
+  display:flex;align-items:center;gap:13px;
+  padding:12px 22px 12px 13px;border-radius:15px;
+  max-width:calc(100vw - 24px);
+  background:linear-gradient(180deg,rgba(34,25,14,.97),rgba(11,15,21,.98));
+  border:1.5px solid color-mix(in srgb,var(--sc) 75%,#ffffff 12%);
+  box-shadow:0 14px 52px rgba(0,0,0,.65),0 0 42px color-mix(in srgb,var(--sc) 40%,transparent),inset 0 1px 0 rgba(255,255,255,.2);
+  overflow:hidden;
+  animation:luIn .38s cubic-bezier(.2,.9,.3,1.15) both;
+}
+.levelup-banner::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.17) 48%,transparent 76%);
+  transform:translateX(-120%);animation:luSheen 1.05s ease-out .16s both;
+}
+.levelup-banner.out{animation:luOut .32s ease forwards}
+@keyframes luIn{
+  0%{opacity:0;transform:translate(-50%,-18px) scale(.86)}
+  62%{opacity:1;transform:translate(-50%,2px) scale(1.03)}
+  100%{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes luOut{to{opacity:0;transform:translate(-50%,-12px) scale(.96)}}
+@keyframes luSheen{to{transform:translateX(130%)}}
+.lu-ico{
+  width:50px;height:50px;flex:none;border-radius:12px;display:grid;place-items:center;padding:10px;
+  background:rgba(8,12,17,.78);
+  border:1.5px solid color-mix(in srgb,var(--sc) 65%,transparent);
+  color:var(--sc);
+  box-shadow:0 0 22px color-mix(in srgb,var(--sc) 45%,transparent);
+  animation:luPulse .8s ease-in-out infinite alternate;
+}
+.lu-ico svg{width:100%;height:100%;display:block}
+@keyframes luPulse{
+  from{box-shadow:0 0 13px color-mix(in srgb,var(--sc) 34%,transparent)}
+  to{box-shadow:0 0 30px color-mix(in srgb,var(--sc) 68%,transparent)}
+}
+.lu-txt{min-width:0}
+.lu-kicker{font:800 9px/1 var(--mono);letter-spacing:.3em;color:var(--sc)}
+.lu-title{
+  margin-top:4px;font:800 18px/1.1 var(--sans);letter-spacing:.02em;color:#fff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.lu-title em{font-style:normal;font-family:var(--mono);font-size:15px;color:var(--sc);margin-left:4px}
+.lu-sub{
+  margin-top:4px;font:600 10.5px/1.35 var(--sans);color:#c9d6e3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* ---------- Result screen skill XP summary ---------- */
+.result-xp{
+  margin:-10px 0 18px;padding:10px 11px;border-radius:9px;text-align:left;
+  background:rgba(8,12,17,.58);border:1px solid var(--line);
+}
+.rx-head{
+  display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:7px;
+  font:700 8.5px/1 var(--mono);letter-spacing:.16em;color:var(--faint);text-transform:uppercase;
+}
+.rx-head span:last-child{color:var(--muted);letter-spacing:.04em;font-weight:600;text-transform:none;font-size:9px}
+.rx-list{display:flex;flex-direction:column;gap:5px}
+.rx-row{display:flex;align-items:center;gap:7px;min-width:0;font:700 10.5px/1 var(--mono);color:#dfe9f2}
+.rx-ico{width:15px;height:15px;flex:none;color:var(--sc);display:block}
+.rx-ico svg{width:100%;height:100%;display:block}
+.rx-name{flex:1 1 auto;min-width:0;font:600 11.5px/1.2 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rx-xp{flex:none;color:#ffcf9c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rx-lv{flex:none;padding:2px 5px;border-radius:4px;background:var(--sc);color:#0b0f14;font-size:8.5px;letter-spacing:.08em}
+
+/* ---------- Home Base skills panel ---------- */
+.skills-scroll{padding:10px 10px 12px}
+.skills-list{display:flex;flex-direction:column;gap:8px}
+.skill-total-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  color:var(--accent-hot);border-color:rgba(255,138,61,.4);background:rgba(255,138,61,.08);
+}
+.skill-total-tag strong{font:800 11px/1 var(--mono);color:#fff}
+.skill-card{
+  --sc:#ff8a3d;
+  display:flex;align-items:flex-start;gap:10px;min-width:0;
+  padding:10px;border-radius:11px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--sc) 12%,rgba(9,14,20,.8)),rgba(9,14,20,.78) 62%);
+  border:1px solid color-mix(in srgb,var(--sc) 28%,var(--line));
+  box-shadow:inset 3px 0 0 var(--sc);
+}
+.skill-card.maxed{
+  border-color:color-mix(in srgb,var(--sc) 55%,var(--line));
+  box-shadow:inset 3px 0 0 var(--sc),0 0 18px color-mix(in srgb,var(--sc) 18%,transparent);
+}
+.skill-ico{
+  flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;
+  background:rgba(7,11,16,.72);border:1px solid color-mix(in srgb,var(--sc) 50%,transparent);
+  color:var(--sc);box-shadow:0 0 14px color-mix(in srgb,var(--sc) 22%,transparent);
+}
+.skill-ico svg{width:23px;height:23px;display:block}
+.skill-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+.skill-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.skill-name{font:700 13px/1 var(--sans);letter-spacing:.02em;color:#f0f6fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skill-lvl{flex:none;font:800 12px/1 var(--mono);color:var(--sc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.skill-lvl em{font-style:normal;font-size:8px;letter-spacing:.12em;opacity:.75;margin-right:1px}
+.skill-bar{height:6px;border-radius:3px;background:rgba(150,180,210,.16);overflow:hidden}
+.skill-fill{
+  height:100%;width:100%;border-radius:3px;transform-origin:left center;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--sc) 68%,#0b0f14),var(--sc));
+  transition:transform .35s ease;
+}
+.skill-xp{
+  display:flex;justify-content:space-between;gap:6px;
+  font:600 9px/1.2 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.skill-xp span:last-child{color:var(--faint);letter-spacing:.06em;flex:none}
+.skill-unlock{display:flex;align-items:flex-start;gap:5px;font:500 10px/1.35 var(--sans);color:#b6c6d6}
+.skill-unlock strong{color:#e6eef6;font-weight:700}
+.skill-unlock.maxed{color:#8fe3b4}
+.skill-unlock.maxed strong{color:#a9efc6}
+.sk-ul-ico{flex:none;width:12px;height:12px;margin-top:1px;color:var(--sc);display:block}
+.sk-ul-ico svg{width:12px;height:12px;display:block}
+
+/* ---------- Base layout with 3 panels (loadout / stash / skills) ---------- */
+@media (min-width:901px) and (max-width:1119px){
+  .base-tabs{display:flex}
+  .base-main{grid-template-columns:minmax(0,1fr);gap:0}
+  .base[data-tab="loadout"] #panel-stash,
+  .base[data-tab="loadout"] #panel-skills{display:none}
+  .base[data-tab="stash"] #panel-loadout,
+  .base[data-tab="stash"] #panel-skills{display:none}
+  .base[data-tab="skills"] #panel-loadout,
+  .base[data-tab="skills"] #panel-stash{display:none}
+}
+@media (max-width:900px){
+  .base[data-tab="loadout"] #panel-skills,
+  .base[data-tab="stash"] #panel-skills,
+  .base[data-tab="skills"] #panel-loadout,
+  .base[data-tab="skills"] #panel-stash{display:none}
+}
+
+/* ---------- Responsive: skills / stamina / banner ---------- */
+@media (max-width:560px){
+  .sprint-btn{left:calc(var(--safe-l) + 74px);bottom:calc(var(--safe-b) + 168px);width:54px;height:54px}
+  .skills-scroll{padding:8px 8px 10px}
+  .skills-list{gap:7px}
+  .skill-card{padding:9px;gap:9px}
+  .skill-ico{width:36px;height:36px}
+  .skill-ico svg{width:21px;height:21px}
+  .skill-name{font-size:12.5px}
+  .skill-unlock{font-size:9.5px}
+  .levelup-banner{top:calc(var(--safe-t) + 242px);padding:10px 16px 10px 10px;gap:10px;border-radius:13px}
+  .lu-ico{width:42px;height:42px;padding:8px;border-radius:10px}
+  .lu-title{font-size:15.5px}
+  .lu-title em{font-size:13px}
+  .lu-sub{font-size:9.5px}
+  .result-xp{margin:-6px 0 14px;padding:9px 10px}
+}
+@media (max-height:640px){
+  .result-xp{margin:-6px 0 12px}
+}
+@media (pointer:fine) and (max-width:860px){
+  .levelup-banner{top:calc(var(--safe-t) + 258px)}
+}
+@media (max-height:500px){
+  .result-xp{margin:-4px 0 10px;padding:7px 9px}
+  .rx-row{gap:5px}
+  .levelup-banner{top:calc(var(--safe-t) + 258px)}
+  .result-xp .rx-head{margin-bottom:5px}
+  .result-xp .rx-list{gap:3px}
+}
+@media (pointer:coarse) and (max-height:500px) and (orientation:landscape){
+  .vitals{flex-direction:row;width:auto;max-width:100%;gap:4px}
+  .vital-panel{flex:1 1 0;min-width:74px}
+  .levelup-banner{left:calc(50% + 10px);top:calc(var(--safe-t) + 94px);padding:7px 14px 7px 8px;gap:8px;border-radius:11px}
+  .lu-ico{width:30px;height:30px;padding:6px;border-radius:8px}
+  .lu-title{font-size:12.5px}
+  .lu-title em{font-size:11px}
+  .lu-sub{font-size:8.5px}
+}
+@media (max-width:560px) and (max-height:700px){
+  .result-card{padding:20px 18px 16px}
+  .result-sub{margin:8px auto 14px}
+  .result-stats{margin-bottom:16px}
+  .result-xp{margin:-6px 0 12px;padding:8px 10px}
+  .result-xp .rx-head{margin-bottom:5px}
+  .result-xp .rx-list{gap:4px}
+}
+@media (max-height:500px) and (min-width:561px){
+  .result-stats{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:10px}
+  .stat{padding:5px 6px}
+  .stat-label{font-size:7px;margin-bottom:3px}
+  .stat-value{font-size:11.5px}
+  .result-sub{margin:4px auto 8px;font-size:11.5px;line-height:1.35}
+  .result-kicker{margin-bottom:6px;padding:4px 10px}
+  .result-actions .btn{padding:10px 12px;font-size:12px}
+  .result-actions .btn-ghost{padding:10px 12px;font-size:11px}
+  .result-xp .rx-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+  .rx-name{font-size:10.5px}
+  .rx-row{font-size:9.5px;gap:5px}
+  .rx-lv{font-size:7.5px;padding:2px 4px}
 }

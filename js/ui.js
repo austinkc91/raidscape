@@ -24,6 +24,7 @@
     time: '', warn: null, danger: null,
     promptShown: null, promptZone: '', promptTime: '',
     hpVal: '', hpFrac: -1, hpState: '', ammoVal: '', ammoFrac: -1, ammoState: '',
+    staminaVal: '', staminaFrac: -1, staminaState: '', sprintBtn: null,
     reloading: null, reloadFrac: -1, reloadBtn: null,
     weaponName: '', packVal: '', packSlots: '', packWeight: '', packFill: -1, packFull: null,
     ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
@@ -74,12 +75,17 @@
     el.ammoFill = document.getElementById('ammo-fill');
     el.reloadNote = document.getElementById('reload-note');
     el.reloadBtn = document.getElementById('btn-reload');
+    el.staminaPanel = document.getElementById('stamina-panel');
+    el.staminaVal = document.getElementById('stamina-val');
+    el.staminaFill = document.getElementById('stamina-fill');
+    el.sprintBtn = document.getElementById('btn-sprint');
     el.result = document.getElementById('result');
     el.resultCard = document.getElementById('result-card');
     el.resultKicker = document.getElementById('result-kicker');
     el.resultTitle = document.getElementById('result-title');
     el.resultSub = document.getElementById('result-sub');
     el.resultStats = document.getElementById('result-stats');
+    el.resultXp = document.getElementById('result-xp');
     el.resultReturn = document.getElementById('result-return');
     el.resultRedeploy = document.getElementById('result-redeploy');
 
@@ -213,6 +219,7 @@
     addObstacleEl(el.pauseBtn);
     addObstacleEl(el.hpPanel);
     addObstacleEl(el.ammoPanel);
+    addObstacleEl(el.staminaPanel);
     addObstacleEl(el.pack);
     addObstacleEl(el.timerPanel);
     addObstacleEl(el.minimapWrap);
@@ -220,6 +227,7 @@
     addObstacleEl(el.zoneList);
     addObstacleEl(el.reloadBtn);
     addObstacleEl(el.healBtn);
+    addObstacleEl(el.sprintBtn);
     addObstacleEl(el.interactBtn);
     addObstacleEl(el.interactPrompt);
     addObstacleEl(el.prompt);
@@ -242,6 +250,7 @@
     cache.promptTime = '';
     cache.hpVal = ''; cache.hpFrac = -1; cache.hpState = '';
     cache.ammoVal = ''; cache.ammoFrac = -1; cache.ammoState = '';
+    cache.staminaVal = ''; cache.staminaFrac = -1; cache.staminaState = ''; cache.sprintBtn = null;
     cache.reloading = null; cache.reloadFrac = -1; cache.reloadBtn = null;
     cache.weaponName = '';
     cache.packVal = ''; cache.packSlots = ''; cache.packWeight = ''; cache.packFill = -1; cache.packFull = null;
@@ -313,11 +322,12 @@
   function updateTitleCareer() {
     if (!el.titleCareer) return;
     const st = RS.Save.data.stats;
-    if (!st.raids) el.titleCareer.textContent = 'NO RAIDS LOGGED';
-    else el.titleCareer.textContent = 'RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
+    const total = RS.Skills ? RS.Skills.totalLevel() : 5;
+    if (!st.raids) el.titleCareer.textContent = 'TOTAL LEVEL ' + total + '  ·  NO RAIDS LOGGED';
+    else el.titleCareer.textContent = 'TOTAL LEVEL ' + total + '  ·  RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
   }
 
-  function showResult(outcome, raid, saveData, summary) {
+  function showResult(outcome, raid, saveData, summary, xpSummary) {
     const extracted = outcome === 'extracted';
     const killed = outcome === 'killed';
     const val = summary ? RS.Items.fmtValue(summary.value) : '$0';
@@ -330,8 +340,8 @@
     el.resultSub.textContent = extracted
       ? 'You held the zone and made it out. ' + val + ' in gear and loot is secured in your stash.'
       : (killed
-        ? 'You were killed in action. ' + val + ' in gear and loot is lost to Sector 07.'
-        : 'The raid timer hit zero before you reached an extraction zone. ' + val + ' in gear and loot is lost to Sector 07.');
+        ? 'You were killed in action. ' + val + ' in gear and loot is lost to Sector 07. Skill XP earned is kept.'
+        : 'The raid timer hit zero before you reached an extraction zone. ' + val + ' in gear and loot is lost to Sector 07. Skill XP earned is kept.');
 
     const st = saveData.stats;
     const stats = [
@@ -350,6 +360,27 @@
         '<div class="stat-value ' + stats[i][2] + '">' + stats[i][1] + '</div></div>';
     }
     el.resultStats.innerHTML = html;
+
+    if (el.resultXp) {
+      if (xpSummary && xpSummary.rows && xpSummary.rows.length) {
+        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked for your operator' : 'kept even on death') + '</span></div><div class="rx-list">';
+        for (let i = 0; i < xpSummary.rows.length; i++) {
+          const row = xpSummary.rows[i];
+          xh += '<div class="rx-row" style="--sc:' + row.color + '">' +
+            '<span class="rx-ico">' + RS.Icons.svg(row.icon) + '</span>' +
+            '<span class="rx-name">' + row.name + '</span>' +
+            '<span class="rx-xp">+' + RS.Skills.fmtXp(row.xp) + ' XP</span>' +
+            (row.leveled ? '<span class="rx-lv">LV ' + row.level + '</span>' : '') +
+            '</div>';
+        }
+        xh += '</div>';
+        el.resultXp.innerHTML = xh;
+        el.resultXp.classList.remove('hidden');
+      } else {
+        el.resultXp.innerHTML = '';
+        el.resultXp.classList.add('hidden');
+      }
+    }
   }
 
   function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
@@ -438,6 +469,38 @@
       el.hpPanel.classList.toggle('low', hpState === 'low');
       el.hpPanel.classList.toggle('critical', hpState === 'critical');
       cache.hpState = hpState;
+    }
+
+    // --- Stamina / sprint ---
+    if (el.staminaPanel && el.staminaVal && el.staminaFill) {
+      const stMax = Math.max(1, player.maxStamina || 100);
+      const stVal = Math.max(0, Math.round(player.stamina || 0));
+      const stStr = String(stVal);
+      if (stStr !== cache.staminaVal) {
+        el.staminaVal.textContent = stStr;
+        cache.staminaVal = stStr;
+      }
+      const stFrac = U.clamp((player.stamina || 0) / stMax, 0, 1);
+      if (Math.abs(stFrac - cache.staminaFrac) > 0.003) {
+        el.staminaFill.style.transform = 'scaleX(' + stFrac.toFixed(3) + ')';
+        cache.staminaFrac = stFrac;
+      }
+      const stState = player.exhausted ? 'exhausted' : (player.sprinting ? 'sprinting' : (stFrac <= 0.25 ? 'low' : ''));
+      if (stState !== cache.staminaState) {
+        el.staminaPanel.classList.toggle('low', stState === 'low');
+        el.staminaPanel.classList.toggle('exhausted', stState === 'exhausted');
+        el.staminaPanel.classList.toggle('sprinting', stState === 'sprinting');
+        cache.staminaState = stState;
+      }
+    }
+    if (el.sprintBtn) {
+      const sKey = player.exhausted ? 'ex' : (player.sprinting ? 'run' : (player.stamina < (player.maxStamina || 100) * 0.2 ? 'low' : ''));
+      if (sKey !== cache.sprintBtn) {
+        el.sprintBtn.classList.toggle('sprinting', !!player.sprinting);
+        el.sprintBtn.classList.toggle('exhausted', !!player.exhausted);
+        el.sprintBtn.classList.toggle('low', sKey === 'low');
+        cache.sprintBtn = sKey;
+      }
     }
 
     // --- Ammo / reload ---
@@ -606,7 +669,7 @@
       let ipKey = '';
       if (showPrompt) {
         if (searching) {
-          const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+          const frac = U.clamp(searching.t / searching.time, 0, 1);
           ipKey = 's|' + searching.c.name + '|' + Math.round(frac * 50);
         } else {
           ipKey = 'n|' + near.name + '|' + near.state;
@@ -620,19 +683,20 @@
           el.interactPrompt.classList.remove('hidden');
           if (searching) {
             el.interactPrompt.classList.add('searching');
-            el.ipLabel.textContent = 'SEARCHING ' + searching.c.name.toUpperCase();
-            const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+            el.ipLabel.textContent = (searching.c.prog || 'SEARCHING') + ' ' + searching.c.name.toUpperCase();
+            const frac = U.clamp(searching.t / searching.time, 0, 1);
             el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
             cache.ipFill = frac;
           } else {
             el.interactPrompt.classList.remove('searching');
-            el.ipLabel.textContent = (near.state === 'opened' ? 'LOOT ' : 'SEARCH ') + near.name.toUpperCase();
+            const nearVerb = near.isNode ? near.verb : (near.state === 'opened' ? 'LOOT' : 'SEARCH');
+            el.ipLabel.textContent = nearVerb + ' ' + near.name.toUpperCase();
             el.ipFill.style.transform = 'scaleX(0)';
             cache.ipFill = 0;
           }
         }
       } else if (ipKey && searching) {
-        const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+        const frac = U.clamp(searching.t / searching.time, 0, 1);
         if (Math.abs(frac - cache.ipFill) > 0.015) {
           el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
           cache.ipFill = frac;
@@ -648,12 +712,13 @@
           el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
           if (btnKey) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
+            else if (near.isNode) el.interactLabel.textContent = near.verb;
             else if (near.state === 'opened') el.interactLabel.textContent = 'LOOT';
             else el.interactLabel.textContent = 'SEARCH';
           }
         }
         if (searching) {
-          const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+          const frac = U.clamp(searching.t / searching.time, 0, 1);
           const pq = Math.round(frac * 40) / 40;
           if (pq !== cache.interactProg) {
             el.interactBtn.style.setProperty('--prog', pq.toFixed(3));

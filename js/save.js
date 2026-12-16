@@ -2,7 +2,14 @@
 (function () {
   const RS = window.RS = window.RS || {};
   const KEY = 'raidscape.save';
-  const VERSION = 3;
+  const VERSION = 4;
+  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['combat', 'scavenging', 'salvaging', 'crafting', 'endurance'];
+
+  function defaultSkills() {
+    const out = {};
+    for (let i = 0; i < SKILL_IDS.length; i++) out[SKILL_IDS[i]] = { xp: 0 };
+    return out;
+  }
 
   // Fresh operators start with a modest kit so the first raid is a real choice.
   const STARTER_STASH = [
@@ -28,6 +35,7 @@
       version: VERSION,
       stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0 },
       settings: { sound: true },
+      skills: defaultSkills(),
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice(), ammoPacks: STARTER_LOADOUT.ammoPacks },
     };
@@ -37,6 +45,12 @@
 
   function num(v, fallback) {
     return (typeof v === 'number' && isFinite(v) && v >= 0) ? v : fallback;
+  }
+
+  function skillXp(v) {
+    const maxXp = (RS.XP_TABLE && RS.XP_TABLE[RS.Skills ? RS.Skills.MAX_LEVEL : 99]) || 13034431;
+    const n = num(v, 0);
+    return Math.min(n, maxXp);
   }
 
   function itemDef(id) {
@@ -117,6 +131,17 @@
     out.stats.lootExtracted = num(st.lootExtracted, 0);
     const se = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     out.settings.sound = se.sound !== false;
+
+    // Skills (v4+): old saves simply start every skill at level 1 with 0 XP.
+    const sk = raw.skills && typeof raw.skills === 'object' ? raw.skills : null;
+    if (sk) {
+      for (let i = 0; i < SKILL_IDS.length; i++) {
+        const id = SKILL_IDS[i];
+        const entry = sk[id];
+        if (entry && typeof entry === 'object') out.skills[id].xp = skillXp(entry.xp);
+        else if (typeof entry === 'number') out.skills[id].xp = skillXp(entry);
+      }
+    }
 
     // Stash: v3+ carries one. Older saves (v1/v2) have none — they keep the
     // starter stash so returning players can try the new economy right away.

@@ -220,6 +220,23 @@
     }
   }
 
+  // Golden celebratory burst around the operator on level-up.
+  function spawnLevelUpBurst(x, y) {
+    spawnShockwave(x, y, 96);
+    spawnPart(6, x, y, 0, 0, 0.62, 150, 0.55);
+    spawnPart(4, x, y, 0, 0, 0.28, 70, 0.85, 0);
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * TAU;
+      const sp = 90 + Math.random() * 230;
+      spawnPart(1, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.5 + Math.random() * 0.55, 2 + Math.random() * 2.4, 0.95);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * TAU;
+      const sp = 160 + Math.random() * 200;
+      spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.35, 1.6 + Math.random() * 1.6, 1, 0);
+    }
+  }
+
   function updateParticles(dt, raid, time) {
     for (let i = 0; i < MAXP; i++) {
       const p = parts[i];
@@ -877,6 +894,7 @@
     resetParticles,
     spawnDust,
     burstEmbers,
+    spawnLevelUpBurst,
     spawnSparks,
     spawnSmoke,
     spawnMuzzle,

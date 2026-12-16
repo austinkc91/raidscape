@@ -793,7 +793,8 @@
     const p = this.player;
     const w = p.weapon;
     const def = w.def;
-    const spread = def.spread + (p.moving ? def.moveSpread : 0);
+    const accMul = RS.Skills ? RS.Skills.combatSpreadMul() : 1;
+    const spread = (def.spread + (p.moving ? def.moveSpread : 0)) * accMul;
     const pellets = def.pellets || 1;
     const perp = p.angle + Math.PI / 2;
     // muzzle sits at the barrel tip, slightly to the rifle's side
@@ -808,7 +809,7 @@
     w.cooldown = 1 / def.fireRate;
     w.recoil = def.recoil;
     w.flash = 1;
-    RS.Render.spawnMuzzle(mx, my, a, 1);
+    RS.Render.spawnMuzzle(mx, my, p.angle, 1);
     if (this.camera) this.camera.addShake(0.07);
     RS.Audio.shoot();
     this.makeNoise(p.x, p.y, def.noise);
@@ -872,6 +873,11 @@
             const hy = ny - Math.sin(ang) * en.r * 0.5;
             const killed = en.hit(b.damage, ang, this, hx, hy);
             this.raid.damageDealt += b.damage;
+            if (RS.Skills) {
+              const tn = RS.Skills.TUNING;
+              const tier = en.lootTier || 1;
+              RS.Skills.addXp('combat', b.damage * tn.combatXpPerDamage + (killed ? tn.combatKillXpPerTier * tier : 0));
+            }
             RS.Render.registerHit(killed);
             RS.Render.spawnFloat(String(b.damage), hx + (Math.random() - 0.5) * 10, hy - 12, killed ? '#ff7b6a' : '#ffe0b0', killed ? 16 : 13);
             if (!killed) RS.Audio.hit();
