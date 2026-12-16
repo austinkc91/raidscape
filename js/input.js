@@ -1,0 +1,172 @@
+// Raidscape — unified input: keyboard + mouse aim (desktop), twin-stick touch.
+(function () {
+  const RS = window.RS = window.RS || {};
+  const U = RS.U;
+
+  const STICK_RADIUS = 54;
+  const DEAD = 0.14;
+
+  function makeStick() {
+    return { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0, mag: 0 };
+  }
+
+  function Input(canvas) {
+    this.canvas = canvas;
+    this.keys = new Set();
+    this.mouse = { x: window.innerWidth / 2 + 90, y: window.innerHeight / 2, down: false };
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    this.usedTouch = coarse;
+    this.mouseActive = !coarse;
+    this.left = makeStick();
+    this.right = makeStick();
+    this._bind();
+  }
+
+  Input.prototype._bind = function () {
+    const self = this;
+    const canvas = this.canvas;
+
+    const MOVE_KEYS = {
+      KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1,
+      ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1,
+    };
+
+    window.addEventListener('keydown', function (e) {
+      if (MOVE_KEYS[e.code]) {
+        self.keys.add(e.code);
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', function (e) {
+      self.keys.delete(e.code);
+    });
+    window.addEventListener('blur', function () {
+      self.keys.clear();
+      self.releaseSticks();
+      self.mouse.down = false;
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { self.keys.clear(); self.releaseSticks(); self.mouse.down = false; }
+    });
+
+    // --- Mouse aim ---
+    window.addEventListener('mousemove', function (e) {
+      if (e.pointerType === 'touch') return;
+      self.mouse.x = e.clientX;
+      self.mouse.y = e.clientY;
+      self.mouseActive = true;
+    });
+    canvas.addEventListener('mousedown', function (e) {
+      if (e.button === 0) self.mouse.down = true;
+    });
+    window.addEventListener('mouseup', function (e) {
+      if (e.button === 0) self.mouse.down = false;
+    });
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    // --- Touch twin-stick ---
+    function assignStick(x) {
+      const prefLeft = x < window.innerWidth * 0.5;
+      if (prefLeft) {
+        if (!self.left.active) return self.left;
+        if (!self.right.active) return self.right;
+      } else {
+        if (!self.right.active) return self.right;
+        if (!self.left.active) return self.left;
+      }
+      return null;
+    }
+
+    function onDown(e) {
+      if (e.pointerType !== 'touch') return;
+      e.preventDefault();
+      self.usedTouch = true;
+      self.mouseActive = false;
+      const s = assignStick(e.clientX);
+      if (!s) return;
+      s.active = true;
+      s.id = e.pointerId;
+      s.ox = e.clientX; s.oy = e.clientY;
+      s.x = e.clientX; s.y = e.clientY;
+      s.dx = 0; s.dy = 0; s.mag = 0;
+    }
+
+    function onMove(e) {
+      if (e.pointerType !== 'touch') return;
+      const s = (self.left.id === e.pointerId) ? self.left : (self.right.id === e.pointerId ? self.right : null);
+      if (!s) return;
+      e.preventDefault();
+      s.x = e.clientX; s.y = e.clientY;
+      s.dx = s.x - s.ox;
+      s.dy = s.y - s.oy;
+      s.mag = Math.hypot(s.dx, s.dy);
+    }
+
+    function onUp(e) {
+      if (e.pointerType !== 'touch') return;
+      if (self.left.id === e.pointerId) self._clearStick(self.left);
+      if (self.right.id === e.pointerId) self._clearStick(self.right);
+    }
+
+    canvas.addEventListener('pointerdown', onDown, { passive: false });
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  Input.prototype._clearStick = function (s) {
+    s.active = false; s.id = null; s.dx = 0; s.dy = 0; s.mag = 0;
+  };
+
+  Input.prototype.releaseSticks = function () {
+    this._clearStick(this.left);
+    this._clearStick(this.right);
+  };
+
+  Input.prototype.reset = function () {
+    this.keys.clear();
+    this.releaseSticks();
+    this.mouse.down = false;
+  };
+
+  // Normalised move vector (keyboard or left stick).
+  Input.prototype.getMove = function () {
+    let x = 0, y = 0;
+    const k = this.keys;
+    if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) y += 1;
+    if (k.has('KeyW') || k.has('ArrowUp')) y -= 1;
+
+    const s = this.left;
+    if (s.active && s.mag > STICK_RADIUS * DEAD) {
+      const m = Math.min(1, s.mag / STICK_RADIUS);
+      const nx = s.dx / s.mag, ny = s.dy / s.mag;
+      x += nx * m; y += ny * m;
+    }
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    return { x: x, y: y };
+  };
+
+  // Returns desired aim angle, or null to fall back to movement direction.
+  Input.prototype.getAim = function (player, cam, W, H) {
+    const r = this.right;
+    if (r.active && r.mag > STICK_RADIUS * DEAD) {
+      return Math.atan2(r.dy, r.dx);
+    }
+    if (!this.usedTouch || this.mouseActive) {
+      const wx = cam.x + (this.mouse.x - W / 2);
+      const wy = cam.y + (this.mouse.y - H / 2);
+      return Math.atan2(wy - player.y, wx - player.x);
+    }
+    return null;
+  };
+
+  Input.prototype.isTouchUI = function () {
+    return this.usedTouch;
+  };
+
+  RS.Input = Input;
+  RS.INPUT_STICK_RADIUS = STICK_RADIUS;
+})();

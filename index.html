@@ -5,18 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Raidscape</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="game"></canvas>
-<div id="title" class="title">
-  <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 58 18v28L32 60 6 46V18z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 40 32 18l12 22H20z" fill="currentColor"/></svg>
-  <h1>RAIDSCAPE</h1>
-  <p>Drop in. Loot. Extract. Level up.</p>
-  <button id="deploy" class="btn">Deploy</button>
-  <small>Early build — the local AI is constructing this game.</small>
+<canvas id="game" aria-label="Raidscape game view"></canvas>
+
+<!-- Title / home screen -->
+<div id="title" class="screen title">
+  <div class="title-inner">
+    <div class="title-emblem">
+      <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 4 58 18v28L32 60 6 46V18z" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M32 14 49 23v18L32 50 15 41V23z" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".45"/>
+        <path d="M20 40 32 18l12 22H20z" fill="currentColor"/>
+      </svg>
+    </div>
+    <div class="title-kicker">EXTRACTION PROTOCOL // ACTIVE</div>
+    <h1>RAIDSCAPE</h1>
+    <p class="tagline">Drop in. Loot. Extract. Level up.</p>
+    <button id="deploy" class="btn btn-primary btn-deploy">
+      <span>Deploy</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="title-controls desktop-only">
+      <div class="ctrl"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
+      <div class="ctrl">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 11.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Aim</span>
+      </div>
+      <div class="ctrl">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Reach an extraction zone</span>
+      </div>
+    </div>
+    <div class="title-controls touch-only">
+      <div class="ctrl">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="8" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="12" r="1.8" fill="currentColor"/><path d="M15 8l4 4-4 4M19 12h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Left thumb: move</span>
+      </div>
+      <div class="ctrl">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="16" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="12" r="1.8" fill="currentColor"/><path d="M9 8l-4 4 4 4M5 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Right thumb: aim</span>
+      </div>
+      <div class="ctrl">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Hold in an extraction zone</span>
+      </div>
+    </div>
+    <div class="title-career" id="title-career">NO RAIDS LOGGED</div>
+  </div>
+  <div class="title-foot">SECTOR 07 · RUINED INDUSTRIAL ZONE · 10 MIN RAID WINDOW</div>
 </div>
+
+<!-- Raid HUD -->
+<div id="hud" class="hud hidden" aria-hidden="true">
+  <div class="hud-top">
+    <div class="hud-id">
+      <div class="chip"><span class="live-dot"></span><span>RAID LIVE</span></div>
+      <div class="sector">SECTOR 07 · RUINED INDUSTRIAL</div>
+    </div>
+    <div class="hud-timer" id="hud-timer-panel">
+      <div class="timer-label">RAID TIMER</div>
+      <div class="timer-time" id="hud-timer-time">10:00</div>
+      <div class="timer-bar"><div class="timer-fill" id="hud-timer-fill"></div></div>
+    </div>
+    <div class="hud-side">
+      <div class="minimap-wrap">
+        <canvas id="minimap" width="200" height="152" aria-label="Minimap"></canvas>
+        <div class="minimap-cap"><span>MINIMAP</span><span>SECTOR 07</span></div>
+      </div>
+      <div class="zone-list" id="zone-list"></div>
+    </div>
+  </div>
+  <div id="extract-prompt" class="extract-prompt hidden">
+    <div class="ep-row">
+      <span class="ep-tag">EXTRACTING</span>
+      <span class="ep-zone" id="ep-zone">NORTH GATE</span>
+      <span class="ep-time" id="ep-time">3.0s</span>
+    </div>
+    <div class="ep-bar"><div class="ep-fill" id="ep-fill"></div></div>
+    <div class="ep-hint">Hold position inside the zone</div>
+  </div>
+  <div id="hint" class="hint hidden"></div>
+</div>
+
+<!-- Raid result screen -->
+<div id="result" class="screen result hidden" aria-hidden="true">
+  <div class="result-card" id="result-card">
+    <div class="result-kicker" id="result-kicker">EXTRACTION COMPLETE</div>
+    <h2 id="result-title">EXTRACTED</h2>
+    <p class="result-sub" id="result-sub"></p>
+    <div class="result-stats" id="result-stats"></div>
+    <div class="result-actions">
+      <button id="result-return" class="btn btn-primary"><span>Return to Base</span></button>
+      <button id="result-redeploy" class="btn btn-ghost"><span>Redeploy</span></button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/data.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/world.js"></script>
+<script src="js/player.js"></script>
+<script src="js/raid.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

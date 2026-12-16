@@ -1,0 +1,68 @@
+// Raidscape — raid session state: timer, extraction progress, outcome.
+(function () {
+  const RS = window.RS = window.RS || {};
+  const CFG = RS.CFG;
+
+  function Raid() {
+    this.duration = CFG.raidDuration;
+    this.timeLeft = this.duration;
+    this.elapsed = 0;
+    this.state = 'active'; // active | extracted | mia
+    this.outcome = null;
+    this.zones = RS.ZONES.map(function (z) {
+      return {
+        id: z.id, code: z.code, name: z.name,
+        x: z.x, y: z.y, radius: z.radius,
+        progress: 0, inside: false, _dist: 0, _wasInside: false,
+      };
+    });
+    this.activeZone = null; // zone currently extracting (highest progress)
+    this.zone = null;       // zone used for a successful extraction
+    this.distance = 0;      // world px travelled
+    this._px = null;
+    this._py = null;
+  }
+
+  Raid.prototype.update = function (dt, player) {
+    if (this.state !== 'active') return;
+    this.elapsed += dt;
+    this.timeLeft = Math.max(0, this.timeLeft - dt);
+
+    if (this._px !== null) {
+      this.distance += Math.hypot(player.x - this._px, player.y - this._py);
+    }
+    this._px = player.x;
+    this._py = player.y;
+
+    let top = null;
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      const d = Math.hypot(player.x - z.x, player.y - z.y);
+      z._dist = d;
+      z._wasInside = z.inside;
+      z.inside = d <= z.radius - 8;
+      if (z.inside) z.progress = Math.min(CFG.extractTime, z.progress + dt);
+      else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
+      if (z.progress > 0 && (!top || z.progress > top.progress)) top = z;
+    }
+    this.activeZone = top;
+
+    if (top && top.progress >= CFG.extractTime) {
+      this.state = 'extracted';
+      this.outcome = 'extracted';
+      this.zone = top;
+      return;
+    }
+    if (this.timeLeft <= 0) {
+      this.timeLeft = 0;
+      this.state = 'mia';
+      this.outcome = 'mia';
+    }
+  };
+
+  Raid.prototype.distanceMeters = function () {
+    return this.distance * CFG.metersPerPx;
+  };
+
+  RS.Raid = Raid;
+})();

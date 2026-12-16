@@ -1,0 +1,65 @@
+// Raidscape — smooth follow camera with look-ahead and trauma shake.
+(function () {
+  const RS = window.RS = window.RS || {};
+  const U = RS.U;
+
+  function Camera() {
+    this.x = 0;
+    this.y = 0;
+    this.shakeX = 0;
+    this.shakeY = 0;
+    this.trauma = 0;
+    this.zoom = 1;
+  }
+
+  Camera.prototype.snap = function (x, y) {
+    this.x = x;
+    this.y = y;
+    this.shakeX = 0;
+    this.shakeY = 0;
+  };
+
+  Camera.prototype.clampTo = function (world, viewW, viewH) {
+    if (world.w <= viewW) this.x = world.w / 2;
+    else this.x = U.clamp(this.x, viewW / 2, world.w - viewW / 2);
+    if (world.h <= viewH) this.y = world.h / 2;
+    else this.y = U.clamp(this.y, viewH / 2, world.h - viewH / 2);
+  };
+
+  Camera.prototype.addShake = function (amount) {
+    this.trauma = Math.min(1, this.trauma + amount);
+  };
+
+  Camera.prototype.update = function (dt, target, aimAngle, lookAhead, world, viewW, viewH) {
+    const tx = target.x + Math.cos(aimAngle) * lookAhead + target.vx * 0.11;
+    const ty = target.y + Math.sin(aimAngle) * lookAhead + target.vy * 0.11;
+    const k = 1 - Math.exp(-RS.CFG.camera.follow * dt);
+    this.x += (tx - this.x) * k;
+    this.y += (ty - this.y) * k;
+    this.clampTo(world, viewW, viewH);
+
+    // Shake: trauma decays, offset is trauma^2 scaled noise.
+    this.trauma = Math.max(0, this.trauma - dt * 1.8);
+    const amp = this.trauma * this.trauma * 14;
+    if (amp > 0.05) {
+      this.shakeX = (Math.random() * 2 - 1) * amp;
+      this.shakeY = (Math.random() * 2 - 1) * amp;
+    } else {
+      this.shakeX = 0;
+      this.shakeY = 0;
+    }
+  };
+
+  // Attract-mode drift used behind the title screen.
+  Camera.prototype.drift = function (t, world, viewW, viewH) {
+    const cx = world.w / 2;
+    const cy = world.h / 2;
+    this.x = cx + Math.cos(t * 0.055) * 820 + Math.sin(t * 0.021) * 160;
+    this.y = cy + Math.sin(t * 0.083) * 560 + Math.cos(t * 0.034) * 120;
+    this.shakeX = 0;
+    this.shakeY = 0;
+    this.clampTo(world, viewW, viewH);
+  };
+
+  RS.Camera = Camera;
+})();
