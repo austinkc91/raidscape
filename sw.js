@@ -1,11 +1,13 @@
-// Raidscape — service worker: offline play + versioned cache.
-// Strategy: network-first for every same-origin GET, cache fallback when offline.
-// That means a reload always picks up the newest deployed files while online,
-// and the precached shell keeps the game fully playable offline.
-// Bump CACHE_VERSION whenever the asset list or caching rules change.
+// Raidscape — service worker: offline play + always-fresh deploys.
+// Strategy: network-first (cache: 'no-store', bypassing the HTTP cache) for every
+// same-origin GET, cache fallback only when offline. HTML responses get the
+// auto-update checker (js/pwa-update.js) injected, so new deploys show up on
+// open without anyone bumping a version. update.html is a self-contained
+// escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v2';
+  const CACHE_VERSION = 'v3';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
+  const UPDATE_SRC = 'js/pwa-update.js';
 
   const PRECACHE = [
     'index.html',
@@ -37,6 +39,7 @@
     'js/settings.js',
     'js/home.js',
     'js/main.js',
+    UPDATE_SRC,
   ];
 
   function absolute(path) {
@@ -50,11 +53,10 @@
   self.addEventListener('install', function (event) {
     event.waitUntil(
       caches.open(CACHE_NAME).then(function (cache) {
-        // Reload bypasses the HTTP cache so the precache gets the deploy's files.
+        // Don't abort the whole install if one file fails; reload bypasses the HTTP cache.
         return Promise.all(
           PRECACHE.map(function (path) {
-            const url = absolute(path);
-            return cache.add(new Request(url, { cache: 'reload' }));
+            return cache.add(new Request(absolute(path), { cache: 'reload' })).catch(function () {});
           })
         );
       }).then(function () {
@@ -80,33 +82,74 @@
     );
   });
 
+  self.addEventListener('message', function (event) {
+    if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  });
+
   self.addEventListener('fetch', function (event) {
     const request = event.request;
     if (request.method !== 'GET') return;
 
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return;
-    if (url.pathname.indexOf(new URL('./', self.location).pathname) !== 0) return;
+    const scopePath = new URL('./', self.location).pathname;
+    if (url.pathname.indexOf(scopePath) !== 0) return;
+    // The SW script itself is always fetched by the browser's update check.
+    if (url.pathname === scopePath + 'sw.js') return;
 
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(request, event, url, scopePath));
   });
 
-  function networkFirst(request) {
-    const cacheName = CACHE_NAME;
-    const requestUrl = request.url;
+  function isDocument(request, url, scopePath) {
+    if (request.mode === 'navigate' || request.destination === 'document') return true;
+    return url.pathname === scopePath || /\/index\.html$/.test(url.pathname);
+  }
 
-    return caches.open(cacheName).then(function (cache) {
-      return fetch(request, { cache: 'no-cache' }).then(function (response) {
-        if (response && response.status === 200 && response.type === 'basic') {
-          cache.put(requestUrl, response.clone());
+  function safeFetch(request) {
+    return fetch(request, { cache: 'no-store' }).catch(function () {
+      return fetch(request);
+    });
+  }
+
+  // Adds <script src="js/pwa-update.js"> before </body> unless the page already loads it.
+  function injectUpdater(response) {
+    const ct = response.headers.get('content-type') || '';
+    if (!response.ok || ct.indexOf('text/html') === -1) return Promise.resolve(response);
+    return response.clone().text().then(function (html) {
+      if (html.indexOf(UPDATE_SRC) !== -1 || !/<\/body>/i.test(html)) return response;
+      const tag = '<script src="' + UPDATE_SRC + '"></script>\n</body>';
+      const out = html.replace(/<\/body>/i, tag);
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      headers.delete('content-encoding');
+      headers.delete('etag');
+      return new Response(out, { status: response.status, statusText: response.statusText, headers: headers });
+    }).catch(function () {
+      return response;
+    });
+  }
+
+  function networkFirst(request, event, url, scopePath) {
+    const doc = isDocument(request, url, scopePath) && url.pathname.indexOf('update.html') === -1;
+    return caches.open(CACHE_NAME).then(function (cache) {
+      return safeFetch(request).then(function (response) {
+        if (response && response.status >= 500) {
+          return cache.match(request, { ignoreSearch: true }).then(function (hit) {
+            hit = hit || (doc ? null : undefined);
+            return hit || response;
+          }).then(function (r) { return doc ? injectUpdater(r) : r; });
         }
-        return response;
+        if (response && response.status === 200 && response.type === 'basic') {
+          // Keep the write alive: iOS may stop the SW before the put lands.
+          event.waitUntil(cache.put(request.url, response.clone()).catch(function () {}));
+        }
+        return doc && response ? injectUpdater(response) : response;
       }).catch(function () {
         return cache.match(request, { ignoreSearch: true }).then(function (cached) {
-          if (cached) return cached;
-          if (request.mode === 'navigate' || request.destination === 'document') {
+          if (cached) return doc ? injectUpdater(cached) : cached;
+          if (doc) {
             return cache.match(indexUrl()).then(function (index) {
-              if (index) return index;
+              if (index) return injectUpdater(index);
               return new Response('Offline', { status: 503, statusText: 'Offline' });
             });
           }
