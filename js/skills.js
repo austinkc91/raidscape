@@ -71,12 +71,12 @@
       name: 'Crafting', icon: 'skill_crafting', color: '#c9a4ff',
       desc: 'XP from crafting gear at the base bench.',
       unlocks: [
-        { level: 1,  name: 'Apprentice',         text: 'Basic recipes at the crafting bench' },
-        { level: 10, name: 'Tinkerer',           text: 'Unlock uncommon recipes' },
-        { level: 25, name: 'Engineer',           text: 'Unlock rare recipes' },
-        { level: 40, name: 'Fabricator',         text: 'Unlock epic recipes' },
-        { level: 60, name: 'Master Fabricator',  text: 'Unlock legendary recipes' },
-        { level: 99, name: 'Grandmaster',        text: 'Unlock prototype recipes' },
+        { level: 1,  name: 'Apprentice',         text: 'Basic ammo, components, meds and vests' },
+        { level: 10, name: 'Tinkerer',           text: 'Early weapons, rigs and sidearm upgrades' },
+        { level: 25, name: 'Engineer',           text: 'Advanced weapons, armor plates and upgrades' },
+        { level: 40, name: 'Fabricator',         text: 'Epic gear: exo-frames, marksman rifles and Mk II upgrades' },
+        { level: 60, name: 'Master Fabricator',  text: 'Legendary gear: warframes, repeaters and arc lances' },
+        { level: 99, name: 'Grandmaster',        text: 'Every recipe mastered at the bench' },
       ],
     },
     endurance: {

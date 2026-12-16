@@ -275,6 +275,24 @@
     noise(0.1, 0.06, 1900, 1.6, 0.01, 700);
   }
 
+  // --- crafting bench ---
+  function craftStart() {
+    noise(0.08, 0.07, 1500, 1.8, 0, 650);
+    tone(260, 180, 0.09, 'square', 0.055);
+    tone(520, 740, 0.12, 'triangle', 0.045, 0.05);
+  }
+
+  function craftDone() {
+    noise(0.07, 0.12, 2600, 2.2, 0, 900);
+    tone(190, 110, 0.1, 'square', 0.12);
+    noise(0.12, 0.1, 900, 1.2, 0.03, 400);
+    const notes = [523.25, 659.25, 783.99];
+    for (let i = 0; i < notes.length; i++) {
+      tone(notes[i], notes[i], 0.14, 'triangle', 0.07, 0.08 + i * 0.055);
+      tone(notes[i] * 2, notes[i] * 2, 0.1, 'sine', 0.03, 0.08 + i * 0.055);
+    }
+  }
+
   // The ambient bed is built once and kept alive for the page lifetime; only
   // its gain is faded in/out. (Stopping/disconnecting live nodes mid-ramp can
   // upset some WebAudio implementations.)
@@ -340,7 +358,7 @@
     shoot, enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, kill,
     explosion, blast, hurt, alert, charge,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
-    levelUp, mineStart, mineTick, harvestDone,
+    levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone,
     ambientStart, ambientStop,
   };
 })();

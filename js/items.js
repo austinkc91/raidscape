@@ -23,6 +23,9 @@
     coolant: '<rect x="8" y="6.5" width="8" height="13.5" rx="2.6"/><path d="M10 6.5V3.5h4v3M12 9.6v7.4M9.2 11.6l5.6 3.4M14.8 11.6l-5.6 3.4"/>',
     rare_core: '<path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 7l4.2 2.5v5L12 17l-4.2-2.5v-5z" fill="currentColor" stroke="none" opacity=".32"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
     void_core: '<path d="M12 2.2l2.8 6.2 6.8 1-5 4.7 1.4 6.8L12 17.6 6 20.9l1.4-6.8-5-4.7 6.8-1z"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
+    biogel: '<path d="M12 3.2 19.5 7.5v9L12 20.8 4.5 16.5v-9z"/><path d="M12 7.4c1.9 2.3 3.1 3.9 3.1 5.6a3.1 3.1 0 0 1-6.2 0c0-1.7 1.2-3.3 3.1-5.6z" fill="currentColor" stroke="none" opacity=".42"/><path d="M12 7.4c1.9 2.3 3.1 3.9 3.1 5.6a3.1 3.1 0 0 1-6.2 0c0-1.7 1.2-3.3 3.1-5.6z"/><circle cx="10.9" cy="13.4" r=".8" fill="currentColor" stroke="none"/>',
+    propellant: '<path d="M8.2 9.4h7.6l1.7 2.6v6.4a2.4 2.4 0 0 1-2.4 2.4H8.9a2.4 2.4 0 0 1-2.4-2.4V12z"/><path d="M9.4 9.4V6.4a2.6 2.6 0 0 1 5.2 0v3M8.2 13.2h7.6M8.2 16.2h7.6"/><path d="M12.6 2.2v2M15.6 3l-1 1.8"/>',
+    alloy_plate: '<path d="M3.6 9.2 12 4.6l8.4 4.6v5.4L12 19.2l-8.4-4.6z"/><path d="M3.6 9.2 12 13.8l8.4-4.6M12 13.8v5.4"/><path d="M7.2 7.2l8.4 4.6M9.6 6l8.2 4.5" opacity=".55"/>',
     // consumables
     bandage: '<rect x="3.5" y="8" width="17" height="8.5" rx="4.25"/><circle cx="8" cy="12.25" r="2.1"/><path d="M12 10.5h5.5M12 14h4.5"/>',
     medkit: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.6"/><path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M12 10.2v6M9 13.2h6"/>',
@@ -43,6 +46,10 @@
     dmr: '<path d="M2.2 11.6h7.4l1.4-1.6h3.4v1.6h7.4v3h-6.6l-1.8 1.8H9.4l-2 4.8H4.6l1.2-4.8H2.2z"/><rect x="10.4" y="5" width="7" height="2.6" rx="1.3"/><path d="M12.4 7.6v2.4M16.4 7.6v2.4"/>',
     lmg: '<path d="M2.5 9.2h19.5v3.6h-4.2l-1.8 2.2H9.4V9.2M6.8 15h5.2v4.8H6.8z"/><circle cx="12.4" cy="16.6" r="2.4"/><path d="M18.5 9.2V6.6h3v2.6M2.5 11.4v3.2"/>',
     rail: '<path d="M2 11.6 6 9.4h6.4l2-2.8h7.4v3.2h-3l-2 2v1.8h-7.6l-2.8 4.6H4l2-4.6H2z"/><path d="M15 9.4h6M8.5 12.6h5"/><circle cx="19.2" cy="10.8" r=".9" fill="currentColor" stroke="none"/>',
+    carbine: '<path d="M2.4 10.8h6.2l1.5-1.7h9.4v3.1h-4.7l-1.6 1.8H8.7l-1.9 4.6H4.2l1.4-4.6H2.4z"/><path d="M14.6 9.1V6.6h3.5v2.5M10.2 14l-.8 3.5h2.7l.8-3.5"/><circle cx="6.6" cy="12" r=".9" fill="currentColor" stroke="none"/>',
+    auto_shotgun: '<path d="M2.5 11.4 5.8 8.8h16.4v3.2H10l-1 1.8h5v3H8l-1-1.6H2.5z"/><rect x="12.2" y="14.4" width="5" height="5.4" rx="1.3"/><path d="M14.7 16.2v2M5.8 8.8v3.2M18.4 8.8V6.4h3v2.4"/>',
+    marksman: '<path d="M2 11.6h7.3l1.4-1.6h3.7v1.6h7.6v3h-6.5l-1.8 1.8H9.5l-2.2 4.9H4.4l1.4-4.9H2z"/><rect x="9.4" y="4.2" width="9.6" height="2.8" rx="1.4"/><path d="M11.7 7v2.8M16.7 7v2.8M12.5 12.8l-.8 4h3.2l.8-4"/><circle cx="19.2" cy="12.4" r=".8" fill="currentColor" stroke="none"/>',
+    helix: '<path d="M2.4 11.2 5.6 9h7.2l2-2.4h7v3.1h-3.3l-1.8 2v1.8H9.4l-2.6 4.4H4l2-4.4H2.4z"/><path d="M14.8 9h6.4M10.2 12.5h4.4M8.4 5.2c1.7 1.2 1.7 2.7 0 3.9M11.3 4.6c1.7 1.4 1.7 3.4 0 4.8"/><circle cx="19" cy="10.5" r=".8" fill="currentColor" stroke="none"/>',
     // armor
     vest: '<path d="M8 3.2 12 5l4-1.8 4.2 2.8-1.8 3.6v9.6H5.6v-9.6L3.8 6z"/><path d="M12 5v14M8.2 11h7.6"/>',
     rig: '<path d="M8 3.2 12 5l4-1.8 4.2 2.8-1.8 3.6v9.6H5.6v-9.6L3.8 6z"/><path d="M8.4 11h7.2v4.4H8.4zM9.4 3.4V6M14.6 3.4V6M10.2 15.4v2.4M13.8 15.4v2.4"/>',
@@ -125,6 +132,21 @@
       id: 'void_core', name: 'Prototype Core', cat: 'material', rarity: 'legendary',
       value: 950, weight: 0.5, maxStack: 3,
       desc: 'A pre-collapse prototype core that still hums with power. A single one pays for a full loadout.',
+    },
+    biogel: {
+      id: 'biogel', name: 'Bio Gel', cat: 'material', rarity: 'common',
+      value: 18, weight: 0.5, maxStack: 20,
+      desc: 'Sterile clotting gel from med lockers. The raw stock for bandages, medkits and combat stims.',
+    },
+    propellant: {
+      id: 'propellant', name: 'Propellant', cat: 'material', rarity: 'common',
+      value: 26, weight: 0.6, maxStack: 20,
+      desc: 'Stabilised propellant grain cooked down from scrap and wiring. Feeds every ammo recipe.',
+    },
+    alloy_plate: {
+      id: 'alloy_plate', name: 'Alloy Plate', cat: 'material', rarity: 'uncommon',
+      value: 70, weight: 1.4, maxStack: 20,
+      desc: 'Smelted ferrous alloy pressed into a plate. The structural backbone of armor and weapon builds.',
     },
 
     // ---- consumables
@@ -247,6 +269,113 @@
       desc: 'Prototype magnetic lance. Hyper-velocity slugs punch straight through armour and targets.',
     },
 
+    // ---- craftable weapons (bench builds) ----
+    carbine: {
+      id: 'carbine', name: 'Talon Carbine', short: 'CARB', cat: 'weapon', rarity: 'uncommon',
+      value: 460, weight: 3.2, maxStack: 1, icon: 'carbine',
+      damage: 23, fireRate: 5.6, magSize: 18, reserve: 54, reloadTime: 1.35,
+      spread: 0.016, moveSpread: 0.024, speed: 1800, range: 1150,
+      recoil: 1.15, bulletR: 3, tracer: '#ffd28a', noise: 540, knock: 110,
+      ammo: 'ammo_rifle', ammoPerPack: 48,
+      desc: 'Precision semi-auto carbine. Hits harder and tighter than the AR, with a smaller magazine.',
+    },
+    auto_shotgun: {
+      id: 'auto_shotgun', name: 'Jackal Auto-Shotgun', short: 'JACKAL', cat: 'weapon', rarity: 'rare',
+      value: 920, weight: 4.4, maxStack: 1, icon: 'auto_shotgun',
+      damage: 7, pellets: 5, fireRate: 4.2, magSize: 10, reserve: 20, reloadTime: 2.1,
+      spread: 0.17, moveSpread: 0.05, speed: 1150, range: 480,
+      recoil: 1.5, bulletR: 3, tracer: '#ffcf8a', noise: 600, knock: 55,
+      ammo: 'ammo_shotgun', ammoPerPack: 8,
+      desc: 'Full-auto shotgun. Five-pellet blasts at a punishing rate — clear a room without pumping.',
+    },
+    marksman: {
+      id: 'marksman', name: 'Longbow Marksman', short: 'LONG', cat: 'weapon', rarity: 'epic',
+      value: 1500, weight: 4.6, maxStack: 1, icon: 'marksman',
+      damage: 64, fireRate: 2.0, magSize: 6, reserve: 18, reloadTime: 1.9,
+      spread: 0.006, moveSpread: 0.032, speed: 2300, range: 1550,
+      recoil: 2.3, bulletR: 3.6, tracer: '#9fe8ff', noise: 720, knock: 210,
+      pierce: 1,
+      ammo: 'ammo_dmr', ammoPerPack: 10,
+      desc: 'Heavy piercing marksman rifle. Every shot punches through one target; make each count.',
+    },
+    helix: {
+      id: 'helix', name: 'Helix Repeater', short: 'HELIX', cat: 'weapon', rarity: 'epic',
+      value: 2400, weight: 5.4, maxStack: 1, icon: 'helix',
+      damage: 24, fireRate: 7.6, magSize: 30, reserve: 60, reloadTime: 2.35,
+      spread: 0.032, moveSpread: 0.028, speed: 1800, range: 1200,
+      recoil: 0.9, bulletR: 3.3, tracer: '#8fe8ff', noise: 600, knock: 110,
+      pierce: 1,
+      ammo: 'ammo_lmg', ammoPerPack: 60,
+      desc: 'Prototype piercing repeater. Twin magnetic coils drive rounds through one target each.',
+    },
+
+    // ---- Mk II weapon upgrades (bench only) ----
+    pistol_mk2: {
+      id: 'pistol_mk2', name: 'P-9 Sidearm Mk II', short: 'P-9 II', cat: 'weapon', rarity: 'uncommon',
+      value: 260, weight: 2.1, maxStack: 1, icon: 'pistol', mk: 2,
+      damage: 20, fireRate: 8.6, magSize: 14, reserve: 42, reloadTime: 1.0,
+      spread: 0.026, moveSpread: 0.016, speed: 1420, range: 880,
+      recoil: 0.7, bulletR: 3, tracer: '#ffe0a0', noise: 440, knock: 95,
+      ammo: 'ammo_pistol', ammoPerPack: 24,
+      desc: 'Match-grade P-9 with a ported barrel. Hits like a carbine and still fits in a side holster.',
+    },
+    smg_mk2: {
+      id: 'smg_mk2', name: 'Viper SMG Mk II', short: 'SMG II', cat: 'weapon', rarity: 'rare',
+      value: 620, weight: 3.1, maxStack: 1, icon: 'smg', mk: 2,
+      damage: 12.5, fireRate: 14, magSize: 36, reserve: 72, reloadTime: 1.2,
+      spread: 0.044, moveSpread: 0.026, speed: 1320, range: 800,
+      recoil: 0.48, bulletR: 2.8, tracer: '#ffd28a', noise: 500, knock: 55,
+      ammo: 'ammo_smg', ammoPerPack: 45,
+      desc: 'Tuned Viper with a heavier bolt and extended mag. Tighter bursts, longer reach.',
+    },
+    rifle_mk2: {
+      id: 'rifle_mk2', name: 'Ranger AR Mk II', short: 'AR II', cat: 'weapon', rarity: 'rare',
+      value: 880, weight: 3.7, maxStack: 1, icon: 'rifle', mk: 2,
+      damage: 22, fireRate: 9.2, magSize: 28, reserve: 84, reloadTime: 1.45,
+      spread: 0.024, moveSpread: 0.02, speed: 1520, range: 1100,
+      recoil: 0.9, bulletR: 3.2, tracer: '#ffd28a', noise: 540, knock: 120,
+      ammo: 'ammo_rifle', ammoPerPack: 48,
+      desc: 'Blueprinted Ranger with a stabilised barrel and larger mag. The dependable all-rounder, upgraded.',
+    },
+    shotgun_mk2: {
+      id: 'shotgun_mk2', name: 'Breacher 12 Mk II', short: 'SG II', cat: 'weapon', rarity: 'epic',
+      value: 1300, weight: 4.1, maxStack: 1, icon: 'shotgun', mk: 2,
+      damage: 10, pellets: 8, fireRate: 2.0, magSize: 7, reserve: 14, reloadTime: 1.75,
+      spread: 0.17, moveSpread: 0.035, speed: 1200, range: 560,
+      recoil: 2.0, bulletR: 3.4, tracer: '#ffcf8a', noise: 640, knock: 175,
+      ammo: 'ammo_shotgun', ammoPerPack: 8,
+      desc: 'Eight-pellet Breacher with a tightened choke and one extra shell. Still rules the doorway.',
+    },
+    dmr_mk2: {
+      id: 'dmr_mk2', name: 'Longshot DMR Mk II', short: 'DMR II', cat: 'weapon', rarity: 'epic',
+      value: 1600, weight: 4.3, maxStack: 1, icon: 'dmr', mk: 2,
+      damage: 58, fireRate: 3.6, magSize: 9, reserve: 18, reloadTime: 1.6,
+      spread: 0.009, moveSpread: 0.028, speed: 2150, range: 1500,
+      recoil: 1.7, bulletR: 3.4, tracer: '#9fe0ff', noise: 620, knock: 190,
+      pierce: 1,
+      ammo: 'ammo_dmr', ammoPerPack: 10,
+      desc: 'Overbored Longshot with match rounds that punch through one target. Faster follow-up shots.',
+    },
+    lmg_mk2: {
+      id: 'lmg_mk2', name: 'Bulwark LMG Mk II', short: 'LMG II', cat: 'weapon', rarity: 'legendary',
+      value: 2600, weight: 6.2, maxStack: 1, icon: 'lmg', mk: 2,
+      damage: 19, fireRate: 12, magSize: 70, reserve: 105, reloadTime: 2.6,
+      spread: 0.045, moveSpread: 0.03, speed: 1450, range: 1050,
+      recoil: 0.75, bulletR: 3.4, tracer: '#ffb066', noise: 620, knock: 100,
+      ammo: 'ammo_lmg', ammoPerPack: 60,
+      desc: 'Belt-fed Bulwark with a cooled barrel and a seventy-round box. Sustained fire that never quits.',
+    },
+    rail_mk2: {
+      id: 'rail_mk2', name: 'Arc Lance Mk II', short: 'RAIL II', cat: 'weapon', rarity: 'legendary',
+      value: 5200, weight: 5.2, maxStack: 1, icon: 'rail', mk: 2,
+      damage: 135, fireRate: 1.7, magSize: 6, reserve: 12, reloadTime: 2.0,
+      spread: 0.006, moveSpread: 0.022, speed: 2500, range: 1700,
+      recoil: 2.4, bulletR: 5.2, tracer: '#d8b8ff', noise: 700, knock: 280,
+      pierce: 3,
+      ammo: 'ammo_rail', ammoPerPack: 6,
+      desc: 'Overcharged Arc Lance. Slugs skewer three targets in a line and hit like orbital debris.',
+    },
+
     // ---- armor
     vest: {
       id: 'vest', name: 'Padded Vest', cat: 'armor', rarity: 'common',
@@ -342,6 +471,7 @@
         const ammoDef = RS.ITEMS[def.ammo];
         rows.push(['Ammo', ammoDef ? ammoDef.name : '—']);
         if (def.pierce) rows.push(['Trait', 'Pierces ' + def.pierce + ' targets']);
+        if (def.mk) rows.push(['Variant', 'Mk ' + def.mk + ' upgrade']);
       } else if (def.cat === 'armor') {
         rows.push(['Vitals', '+' + def.bonusHp]);
         rows.push(['Resistance', Math.round(def.dr * 100) + '%']);

@@ -23,10 +23,10 @@
   const TABLES = {
     1: [
       ['scrap_metal', 30], ['wiring', 22], ['ammo_pistol', 10], ['ammo_smg', 9], ['ammo_rifle', 9],
-      ['bandage', 9], ['ore', 7], ['circuit', 4], ['medkit', 3],
+      ['bandage', 9], ['ore', 7], ['biogel', 11], ['circuit', 4], ['medkit', 3],
     ],
     2: [
-      ['wiring', 15], ['ore', 14], ['circuit', 14], ['scrap_metal', 9],
+      ['wiring', 15], ['ore', 14], ['circuit', 14], ['scrap_metal', 9], ['biogel', 7],
       ['ammo_rifle', 10], ['ammo_shotgun', 6], ['ammo_dmr', 5],
       ['bandage', 8], ['medkit', 9], ['stim', 3], ['coolant', 6],
       ['vest', 4], ['rig', 2], ['pistol', 3], ['smg', 3], ['shotgun', 1.4], ['dmr', 1.2],

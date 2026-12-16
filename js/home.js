@@ -9,7 +9,11 @@
     filter: 'all',
     picking: null,   // weapon | armor | med0 | med1 | null
     selected: null,  // item id shown in detail sheet
+    crafted: null,   // { id, out, count, xp, seq } — flashes the just-crafted recipe
+    craftSeq: 0,
   };
+  let craftClearT = 0;
+  let craftToastT = 0;
 
   const FILTERS = [
     { id: 'all', label: 'ALL' },
@@ -55,6 +59,12 @@
     el.detailStats = document.getElementById('detail-stats');
     el.detailMeta = document.getElementById('detail-meta');
     el.detailActions = document.getElementById('detail-actions');
+    el.craftTabCount = document.getElementById('craft-tab-count');
+    el.craftLvTag = document.getElementById('craft-lv-tag');
+    el.craftHead = document.getElementById('craft-head');
+    el.craftList = document.getElementById('craft-list');
+    el.craftScroll = document.getElementById('craft-scroll');
+    el.craftToast = document.getElementById('craft-toast');
     if (!el.base) return;
 
     // Filter chips
@@ -126,6 +136,13 @@
       e.preventDefault();
       togglePick(slot.getAttribute('data-slot'));
     });
+    if (el.craftList) {
+      el.craftList.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-craft]');
+        if (!b || b.disabled) return;
+        doCraft(b.getAttribute('data-craft'));
+      });
+    }
     el.detailClose.addEventListener('click', closeDetail);
     el.detailActions.addEventListener('click', function (e) {
       const b = e.target.closest('[data-detail-act]');
@@ -144,7 +161,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'skills') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -495,6 +512,171 @@
     else closeDetail();
   }
 
+  // ---------------------------------------------------------------- crafting
+  function recipeCardHtml(r) {
+    const C = RS.Crafting;
+    const def = C.outDef(r);
+    if (!def) return '';
+    const c = C.check(r);
+    const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
+    const isCrafted = !!(state.crafted && state.crafted.id === r.id);
+    const skillLocked = c.reqs.some(function (q) { return !q.ok; });
+    let cls = 'recipe-card r-' + def.rarity + (c.ok ? ' ready' : ' locked');
+    if (!c.ok && skillLocked) cls += ' skill-locked';
+    if (isCrafted) cls += ' crafted';
+
+    const kicker = Items.catLabel(def).toUpperCase() + ' · ' + rc.name.toUpperCase() + (r.base ? ' · MK II UPGRADE' : '');
+    let h = '<article class="' + cls + '" data-recipe="' + r.id + '">' +
+      '<div class="rc-head">' +
+        '<div class="rc-ico">' + Items.icon(def.id) + '</div>' +
+        '<div class="rc-title">' +
+          '<div class="rc-kicker">' + kicker + '</div>' +
+          '<div class="rc-name">' + def.name + (r.count > 1 ? ' <span class="rc-qty">×' + r.count + '</span>' : '') + '</div>' +
+          '<div class="rc-desc">' + (r.base && RS.ITEMS[r.base] ? 'Rebuilds your ' + RS.ITEMS[r.base].name + ' into a Mk II variant. ' : '') + (def.desc || '') + '</div>' +
+        '</div>' +
+        '<div class="rc-val">' + Items.fmtValue(def.value * r.count) + '</div>' +
+      '</div>';
+
+    // Output stats
+    const chips = C.statChips(def);
+    if (chips.length) {
+      h += '<div class="rc-stats">';
+      for (let i = 0; i < chips.length; i++) {
+        h += '<span class="rc-stat"><em>' + chips[i][0] + '</em><strong>' + chips[i][1] + '</strong></span>';
+      }
+      h += '</div>';
+    }
+
+    // Required skill levels
+    if (c.reqs.length) {
+      h += '<div class="rc-reqs">';
+      for (let i = 0; i < c.reqs.length; i++) {
+        const q = c.reqs[i];
+        h += '<span class="rc-req ' + (q.ok ? 'ok' : 'locked') + '">' +
+          RS.Icons.svg(q.ok ? 'check' : 'lock') +
+          q.name.toUpperCase() + ' LV ' + q.need + '</span>';
+      }
+      h += '</div>';
+    }
+
+    // Ingredients with have / need counts
+    h += '<div class="rc-ings">';
+    for (let i = 0; i < c.ings.length; i++) {
+      const ing = c.ings[i];
+      const rar = ing.def ? ing.def.rarity : 'common';
+      h += '<span class="ing r-' + rar + ' ' + (ing.ok ? 'ok' : 'lack') + '" title="' + ing.name + ' — have ' + ing.have + ', need ' + ing.need + '" aria-label="' + ing.name + ': have ' + ing.have + ', need ' + ing.need + '">' +
+        '<span class="ing-ico">' + Items.icon(ing.id) + '</span>' +
+        '<b>' + ing.name + '</b>' +
+        '<span class="ing-count"><b>' + ing.have + '</b><i>/' + ing.need + '</i></span>' +
+      '</span>';
+    }
+    h += '</div>';
+
+    // Craft button + disabled reason
+    h += '<div class="rc-foot">' +
+      '<span class="rc-xp">+' + r.xp + ' <span>CRAFTING XP</span></span>' +
+      '<button class="rc-btn" type="button" data-craft="' + r.id + '"' + (c.ok ? '' : ' disabled aria-disabled="true" data-reason="' + c.reason + '"') + '>CRAFT</button>' +
+    '</div>';
+    if (!c.ok) {
+      h += '<div class="rc-reason">' + RS.Icons.svg('lock') + '<span>' + c.reason + '</span></div>';
+    }
+    if (isCrafted) {
+      h += '<div class="rc-done">' + RS.Icons.svg('check') + '<span>Crafted ' + def.name + ' ×' + r.count + '</span></div>';
+    }
+    h += '</article>';
+    return h;
+  }
+
+  function renderCraftHead() {
+    if (!el.craftHead || !RS.Skills || !RS.Crafting) return;
+    const info = RS.Skills.info('crafting');
+    const craftable = RS.Crafting.countCraftable();
+    const curText = info.maxed
+      ? RS.Skills.fmtXp(info.xp) + ' XP · MAX'
+      : RS.Skills.fmtXp(info.xp) + ' / ' + RS.Skills.fmtXp(info.xpForNext) + ' XP';
+    const nextHtml = info.maxed
+      ? '<div class="ch-next maxed">' + RS.Icons.svg('check') + '<span><strong>Mastered</strong> — every recipe unlocked.</span></div>'
+      : '<div class="ch-next">' + RS.Icons.svg('lock') + '<span><strong>Next at Lv ' + info.nextUnlock.level + ' · ' + info.nextUnlock.name + '</strong> — ' + info.nextUnlock.text + '</span></div>';
+    el.craftHead.innerHTML =
+      '<div class="ch-row">' +
+        '<div class="ch-ico">' + RS.Icons.svg(info.icon) + '</div>' +
+        '<div class="ch-main">' +
+          '<div class="ch-title"><span>CRAFTING</span><strong>LV ' + info.level + '</strong><em>' + craftable + ' craftable now</em></div>' +
+          '<div class="ch-bar"><div class="ch-fill" style="transform:scaleX(' + info.pct.toFixed(4) + ')"></div></div>' +
+          '<div class="ch-xp"><span>' + curText + '</span><span>' + (info.maxed ? 'MAXED' : 'NEXT LV ' + (info.level + 1)) + '</span></div>' +
+        '</div>' +
+      '</div>' + nextHtml;
+    if (el.craftLvTag) el.craftLvTag.innerHTML = 'LV <strong>' + info.level + '</strong>';
+    if (el.craftTabCount) el.craftTabCount.textContent = '(' + craftable + ')';
+  }
+
+  function renderCraft() {
+    if (!el.craftList || !RS.Crafting) return;
+    const prevScroll = el.craftScroll ? el.craftScroll.scrollTop : 0;
+    renderCraftHead();
+    const groups = RS.Crafting.grouped();
+    let h = '';
+    for (let g = 0; g < groups.length; g++) {
+      const grp = groups[g];
+      let can = 0;
+      let cards = '';
+      for (let i = 0; i < grp.recipes.length; i++) {
+        if (RS.Crafting.canCraft(grp.recipes[i])) can++;
+        cards += recipeCardHtml(grp.recipes[i]);
+      }
+      h += '<section class="recipe-group" data-cat="' + grp.id + '" aria-label="' + grp.name + '">' +
+        '<div class="rg-head"><span class="rg-name">' + grp.name + '</span><span class="rg-sub">' + grp.sub + '</span><span class="rg-count">' + can + '/' + grp.recipes.length + '</span></div>' +
+        '<div class="recipe-cards">' + cards + '</div>' +
+      '</section>';
+    }
+    el.craftList.innerHTML = h;
+    if (el.craftScroll) el.craftScroll.scrollTop = prevScroll;
+  }
+
+  function showCraftToast(res) {
+    if (!el.craftToast) return;
+    clearTimeout(craftToastT);
+    el.craftToast.innerHTML =
+      '<span class="ct-ico r-' + res.item.rarity + '">' + Items.icon(res.out) + '</span>' +
+      '<div class="ct-txt"><strong>Crafted ' + res.item.name + (res.count > 1 ? ' ×' + res.count : '') + '</strong>' +
+      '<span>+' + res.xp + ' Crafting XP · Added to stash</span></div>';
+    el.craftToast.classList.remove('hidden', 'out');
+    // Restart the entrance animation.
+    void el.craftToast.offsetWidth;
+    craftToastT = setTimeout(function () {
+      el.craftToast.classList.add('out');
+      craftToastT = setTimeout(function () {
+        el.craftToast.classList.add('hidden');
+        el.craftToast.classList.remove('out');
+      }, 320);
+    }, 1700);
+  }
+
+  function doCraft(id) {
+    if (!RS.Crafting) return;
+    const res = RS.Crafting.craft(id);
+    if (!res.ok) { RS.Audio.deny(); return; }
+    state.craftSeq += 1;
+    const seq = state.craftSeq;
+    state.crafted = { id: id, out: res.out, count: res.count, xp: res.xp, seq: seq };
+    RS.Audio.craftStart();
+    setTimeout(function () {
+      if (RS.Audio && RS.Audio.craftDone) RS.Audio.craftDone();
+    }, 300);
+    // Consuming a base weapon (upgrade recipes) can invalidate the loadout.
+    RS.Save.validateLoadout(true);
+    RS.Save.save();
+    renderAll();
+    showCraftToast(res);
+    clearTimeout(craftClearT);
+    craftClearT = setTimeout(function () {
+      if (state.crafted && state.crafted.seq === seq) {
+        state.crafted = null;
+        if (isOpen()) renderCraft();
+      }
+    }, 1000);
+  }
+
   // ------------------------------------------------------------------ views
   function renderTop() {
     const d = RS.Save.data;
@@ -574,6 +756,7 @@
     renderLoadout();
     renderStash();
     renderSkills();
+    renderCraft();
     renderTabs();
     if (state.selected) {
       if (RS.Save.stashCount(state.selected) > 0) openDetail(state.selected);
@@ -586,6 +769,10 @@
     state.selected = null;
     state.filter = 'all';
     state.tab = 'loadout';
+    state.crafted = null;
+    clearTimeout(craftClearT);
+    clearTimeout(craftToastT);
+    if (el.craftToast) { el.craftToast.classList.add('hidden'); el.craftToast.classList.remove('out'); }
     hideDetail();
     el.base.setAttribute('data-tab', state.tab);
     RS.Save.validateLoadout(true);
@@ -596,6 +783,10 @@
     hideDetail();
     state.picking = null;
     state.selected = null;
+    state.crafted = null;
+    clearTimeout(craftClearT);
+    clearTimeout(craftToastT);
+    if (el.craftToast) { el.craftToast.classList.add('hidden'); el.craftToast.classList.remove('out'); }
   }
 
   RS.Home = {

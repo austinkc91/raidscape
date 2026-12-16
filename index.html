@@ -96,6 +96,7 @@
     <nav class="base-tabs" id="base-tabs" aria-label="Home base sections">
       <button class="base-tab active" data-tab="loadout" type="button">LOADOUT</button>
       <button class="base-tab" data-tab="stash" type="button">STASH <span class="tab-count" id="stash-tab-count"></span></button>
+      <button class="base-tab" data-tab="craft" type="button">CRAFT <span class="tab-count" id="craft-tab-count"></span></button>
       <button class="base-tab" data-tab="skills" type="button">SKILLS <span class="tab-count" id="skills-tab-count"></span></button>
     </nav>
 
@@ -120,6 +121,18 @@
           <div class="stash-grid" id="stash-grid"></div>
           <div class="stash-empty hidden" id="stash-empty">STASH EMPTY</div>
         </div>
+      </section>
+      <section class="base-panel craft-panel" id="panel-craft" aria-label="Crafting">
+        <div class="panel-head">
+          <div><h3>CRAFTING</h3><p>Turn raid materials into better gear</p></div>
+          <span class="panel-tag craft-lv-tag" id="craft-lv-tag">LV 1</span>
+        </div>
+        <div class="craft-head" id="craft-head"></div>
+        <div class="craft-legend"><span>RECIPES BY CATEGORY</span><span>INGREDIENTS · HAVE / NEED</span></div>
+        <div class="panel-scroll craft-scroll" id="craft-scroll">
+          <div class="craft-list" id="craft-list"></div>
+        </div>
+        <div class="craft-toast hidden" id="craft-toast" role="status" aria-live="polite"></div>
       </section>
       <section class="base-panel skills-panel" id="panel-skills" aria-label="Skills">
         <div class="panel-head">
@@ -357,6 +370,7 @@
 <script src="js/data.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/save.js"></script>
+<script src="js/crafting.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/camera.js"></script>

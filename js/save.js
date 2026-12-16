@@ -2,7 +2,7 @@
 (function () {
   const RS = window.RS = window.RS || {};
   const KEY = 'raidscape.save';
-  const VERSION = 4;
+  const VERSION = 5;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['combat', 'scavenging', 'salvaging', 'crafting', 'endurance'];
 
   function defaultSkills() {
@@ -23,6 +23,7 @@
     { id: 'scrap_metal', count: 4 },
     { id: 'wiring', count: 2 },
     { id: 'ore', count: 1 },
+    { id: 'biogel', count: 2 },
   ];
   const STARTER_LOADOUT = { weapon: 'rifle', armor: 'vest', meds: ['bandage', null], ammoPacks: 1 };
 
@@ -33,7 +34,7 @@
   function defaults() {
     return {
       version: VERSION,
-      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0 },
+      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0 },
       settings: { sound: true },
       skills: defaultSkills(),
       stash: cloneStarter(),
@@ -129,6 +130,7 @@
     out.stats.totalDistanceM = num(st.totalDistanceM, 0);
     out.stats.bestTimeLeft = num(st.bestTimeLeft, 0);
     out.stats.lootExtracted = num(st.lootExtracted, 0);
+    out.stats.crafted = Math.floor(num(st.crafted, 0));
     const se = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     out.settings.sound = se.sound !== false;
 
@@ -332,10 +334,19 @@
     return data;
   }
 
+  // --------------------------------------------------------------- crafting
+  function recordCraft(count, skipSave) {
+    const n = Math.max(0, Math.floor(num(count, 1)));
+    data.stats.crafted = Math.max(0, Math.floor(num(data.stats.crafted, 0))) + n;
+    if (!skipSave) save();
+    return data.stats.crafted;
+  }
+
   RS.Save = {
     load,
     save,
     recordRaid,
+    recordCraft,
     stashCount,
     stashValue,
     addToStash,

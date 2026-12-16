@@ -329,6 +329,7 @@
     RS.Save.load();
     RS.Skills.init();
     api.skills = RS.Skills;
+    api.crafting = RS.Crafting;
     RS.UI.init();
     RS.LootUI.init();
     RS.Pause.init();
