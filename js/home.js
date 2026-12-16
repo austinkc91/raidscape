@@ -20,10 +20,9 @@
     { id: 'weapon', label: 'WEAPONS' },
     { id: 'armor', label: 'ARMOR' },
     { id: 'consumable', label: 'MEDS' },
-    { id: 'ammo', label: 'AMMO' },
     { id: 'material', label: 'MATS' },
   ];
-  const CAT_ORDER = { weapon: 0, armor: 1, consumable: 2, ammo: 3, material: 4 };
+  const CAT_ORDER = { weapon: 0, armor: 1, consumable: 2, material: 3 };
 
   function init() {
     el.base = document.getElementById('base');
@@ -117,11 +116,6 @@
         clearSlot(clear.getAttribute('data-clear'));
         return;
       }
-      const ammoBtn = e.target.closest('[data-ammo]');
-      if (ammoBtn) {
-        adjustAmmo(parseInt(ammoBtn.getAttribute('data-ammo'), 10));
-        return;
-      }
       if (e.target.closest('#base-issue')) {
         claimIssue();
         return;
@@ -207,7 +201,7 @@
   function pickLabel(slot) {
     if (slot === 'weapon') return 'SELECT A WEAPON';
     if (slot === 'armor') return 'SELECT ARMOR';
-    return 'SELECT A MEDICAL ITEM';
+    return 'SELECT A POTION OR SALVE';
   }
 
   function isCompatible(slot, id) {
@@ -243,20 +237,6 @@
     renderAll();
   }
 
-  function adjustAmmo(delta) {
-    const cur = lo();
-    const wdef = cur.weapon ? RS.ITEMS[cur.weapon] : null;
-    if (!wdef) return;
-    const avail = RS.Save.stashCount(wdef.ammo);
-    let next = cur.ammoPacks + delta;
-    next = Math.max(0, Math.min(3, avail, next));
-    if (next === cur.ammoPacks) return;
-    cur.ammoPacks = next;
-    RS.Save.setLoadout(cur);
-    RS.Audio.click();
-    renderAll();
-  }
-
   function claimIssue() {
     if (!RS.Save.claimEmergencyIssue()) return;
     RS.Audio.equip();
@@ -272,12 +252,12 @@
 
     // --- weapon slot
     h += '<div class="lo-slot lo-weapon ' + (wdef ? 'filled r-' + wdef.rarity : 'empty') + (state.picking === 'weapon' ? ' picking' : '') + '" data-slot="weapon" role="button" tabindex="0">' +
-      '<div class="lo-slot-label">PRIMARY WEAPON</div>' +
+      '<div class="lo-slot-label">WEAPON</div>' +
       '<div class="lo-slot-main">' +
         '<div class="lo-slot-ico">' + (wdef ? Items.icon(wdef.id) : RS.Icons.svg('plus')) + '</div>' +
         '<div class="lo-slot-txt">' +
           '<div class="lo-slot-name">' + (wdef ? wdef.name : 'NO WEAPON SELECTED') + '</div>' +
-          '<div class="lo-slot-sub">' + (wdef ? Items.summary(wdef) : 'Tap to choose from your stash') + '</div>' +
+          '<div class="lo-slot-sub">' + (wdef ? Items.summary(wdef) : 'Tap to choose from the bank') + '</div>' +
         '</div>' +
         (wdef ? '<div class="lo-slot-val">' + Items.fmtValue(wdef.value) + '</div>' : '') +
       '</div>' +
@@ -298,13 +278,13 @@
     '</div>';
 
     // --- med slots
-    h += '<div class="lo-row-label">CONSUMABLES <span>2 slots · use in raid with HEAL</span></div><div class="lo-meds">';
+    h += '<div class="lo-row-label">POTIONS &amp; SALVES <span>2 slots · tap HEAL in the raid</span></div><div class="lo-meds">';
     for (let i = 0; i < 2; i++) {
       const id = cur.meds[i];
       const def = id ? RS.ITEMS[id] : null;
       const slotKey = 'med' + i;
       h += '<div class="lo-slot lo-med ' + (def ? 'filled r-' + def.rarity : 'empty') + (state.picking === slotKey ? ' picking' : '') + '" data-slot="' + slotKey + '" role="button" tabindex="0">' +
-        '<div class="lo-slot-label">MED SLOT ' + (i + 1) + '</div>' +
+        '<div class="lo-slot-label">POTION SLOT ' + (i + 1) + '</div>' +
         '<div class="lo-med-main">' +
           '<div class="lo-slot-ico">' + (def ? Items.icon(def.id) : RS.Icons.svg('plus')) + '</div>' +
           '<div class="lo-slot-txt">' +
@@ -312,43 +292,21 @@
             '<div class="lo-slot-sub">' + (def ? 'Heals ' + def.heal : 'Tap to add') + '</div>' +
           '</div>' +
         '</div>' +
-        (def ? '<button class="lo-clear" type="button" data-clear="' + slotKey + '" aria-label="Remove consumable">' + RS.Icons.svg('close') + '</button>' : '') +
+        (def ? '<button class="lo-clear" type="button" data-clear="' + slotKey + '" aria-label="Remove potion">' + RS.Icons.svg('close') + '</button>' : '') +
       '</div>';
     }
     h += '</div>';
 
-    // --- ammo packs
-    const ammoDef = wdef ? RS.ITEMS[wdef.ammo] : null;
-    const avail = ammoDef ? RS.Save.stashCount(ammoDef.id) : 0;
-    const maxPacks = Math.min(3, avail);
-    h += '<div class="lo-row-label">AMMO PACKS <span>' + (wdef ? '+' + wdef.ammoPerPack + ' reserve rounds each' : 'Equip a weapon first') + '</span></div>';
-    h += '<div class="lo-ammo ' + (cur.ammoPacks > 0 ? 'has' : '') + '">' +
-      '<div class="lo-ammo-ico ' + (ammoDef ? 'r-' + ammoDef.rarity : '') + '">' + (ammoDef ? Items.icon(ammoDef.id) : RS.Icons.svg('coin')) + '</div>' +
-      '<div class="lo-ammo-info">' +
-        '<div class="lo-ammo-name">' + (ammoDef ? ammoDef.name : 'No ammo type') + '</div>' +
-        '<div class="lo-ammo-sub">' + (ammoDef
-          ? (avail > 0
-            ? cur.ammoPacks + '/' + maxPacks + ' packs · +' + (cur.ammoPacks * wdef.ammoPerPack) + ' rds · ' + avail + ' in stash'
-            : 'None in stash — loot or extract')
-          : '—') + '</div>' +
-      '</div>' +
-      '<div class="lo-stepper">' +
-        '<button type="button" data-ammo="-1" aria-label="Fewer ammo packs"' + (cur.ammoPacks <= 0 ? ' disabled' : '') + '>' + RS.Icons.svg('minus') + '</button>' +
-        '<span>' + cur.ammoPacks + '</span>' +
-        '<button type="button" data-ammo="1" aria-label="More ammo packs"' + (cur.ammoPacks >= maxPacks ? ' disabled' : '') + '>' + RS.Icons.svg('plus') + '</button>' +
-      '</div>' +
-    '</div>';
-
     // --- risk (the persistent deploy dock holds the launch button)
     h += '<div class="lo-risk">' +
       '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(risk) + '</strong></div>' +
-      '<div class="lo-risk-sub">Die or run out the clock and it is all lost. Extract and everything you carry returns to the stash.</div>' +
+      '<div class="lo-risk-sub">Die or run out the clock and it is all lost. Extract and everything you carry returns to the bank.</div>' +
     '</div>';
 
     if (!hasWeapon) {
       h += '<div class="lo-actions">' +
-        '<button id="base-issue" class="btn btn-ghost btn-issue" type="button"><span>Claim emergency issue</span>' + RS.Icons.svg('plus') + '</button>' +
-        '<div class="lo-issue-note">No weapons in stash — claim a free P-9 sidearm, rounds and a bandage.</div>' +
+        '<button id="base-issue" class="btn btn-ghost btn-issue" type="button"><span>Claim emergency kit</span>' + RS.Icons.svg('plus') + '</button>' +
+        '<div class="lo-issue-note">No weapon in the bank — claim a free Ember Wand, 2 Magic Potions and 2 Herbal Poultices.</div>' +
       '</div>';
     }
     return h;
@@ -409,7 +367,7 @@
     el.stashEmpty.classList.toggle('hidden', !none);
     if (none) {
       el.stashEmpty.textContent = RS.Save.data.stash.length === 0
-        ? 'STASH EMPTY — CLAIM AN EMERGENCY ISSUE TO GET BACK OUT THERE'
+        ? 'BANK EMPTY — CLAIM AN EMERGENCY KIT TO SET OUT'
         : 'NO ITEMS MATCH THIS FILTER';
     }
   }
@@ -440,12 +398,11 @@
     el.detailStats.innerHTML = sh;
 
     el.detailMeta.innerHTML =
-      '<span>In stash <strong>×' + count + '</strong></span>' +
+      '<span>In bank <strong>×' + count + '</strong></span>' +
       '<span>Value <strong>' + Items.fmtValue(def.value) + '</strong> each</span>' +
       '<span>Weight <strong>' + Items.fmtWeight(def.weight) + '</strong> each</span>';
 
     const cur = lo();
-    const wdef = cur.weapon ? RS.ITEMS[cur.weapon] : null;
     let ah = '';
     if (def.cat === 'weapon') {
       const on = cur.weapon === def.id;
@@ -457,17 +414,11 @@
       const free = !cur.meds[0] || !cur.meds[1];
       const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
       if (free) {
-        ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="add-med" data-item="' + def.id + '">Add to med slot</button>';
+        ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="add-med" data-item="' + def.id + '">Equip potion</button>';
       } else if (used) {
         ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="remove-med" data-item="' + def.id + '">Remove from loadout</button>';
       } else {
-        ah += '<button class="btn btn-ghost btn-sm" type="button" disabled>Med slots full</button>';
-      }
-    } else if (def.cat === 'ammo') {
-      if (wdef && wdef.ammo === def.id) {
-        const avail = RS.Save.stashCount(def.id);
-        const canAdd = cur.ammoPacks < 3 && cur.ammoPacks < avail;
-        ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="add-ammo" data-item="' + def.id + '"' + (canAdd ? '' : ' disabled') + '>Add pack to loadout</button>';
+        ah += '<button class="btn btn-ghost btn-sm" type="button" disabled>Potion slots full</button>';
       }
     }
     ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="close-detail" data-item="' + def.id + '">Close</button>';
@@ -501,8 +452,6 @@
     } else if (act === 'remove-med') {
       if (cur.meds[1] === id) cur.meds[1] = null;
       else if (cur.meds[0] === id) cur.meds[0] = null;
-    } else if (act === 'add-ammo') {
-      if (cur.ammoPacks < 3) cur.ammoPacks += 1;
     } else return;
     RS.Save.setLoadout(cur);
     RS.Audio.equip();
@@ -573,8 +522,10 @@
     h += '</div>';
 
     // Craft button + disabled reason
+    const prim = r.cat === 'component' || r.cat === 'medical' ? 'crafting' : (r.cat === 'rune' ? 'runecrafting' : 'smithing');
+    const primName = (RS.SKILLS && RS.SKILLS[prim] ? RS.SKILLS[prim].name : prim).toUpperCase();
     h += '<div class="rc-foot">' +
-      '<span class="rc-xp">+' + r.xp + ' <span>CRAFTING XP</span></span>' +
+      '<span class="rc-xp">+' + r.xp + ' <span>' + primName + ' XP</span></span>' +
       '<button class="rc-btn" type="button" data-craft="' + r.id + '"' + (c.ok ? '' : ' disabled aria-disabled="true" data-reason="' + c.reason + '"') + '>CRAFT</button>' +
     '</div>';
     if (!c.ok) {
@@ -639,7 +590,7 @@
     el.craftToast.innerHTML =
       '<span class="ct-ico r-' + res.item.rarity + '">' + Items.icon(res.out) + '</span>' +
       '<div class="ct-txt"><strong>Crafted ' + res.item.name + (res.count > 1 ? ' ×' + res.count : '') + '</strong>' +
-      '<span>+' + res.xp + ' Crafting XP · Added to stash</span></div>';
+      '<span>+' + res.xp + ' ' + res.skillName + ' XP · Added to bank</span></div>';
     el.craftToast.classList.remove('hidden', 'out');
     // Restart the entrance animation.
     void el.craftToast.offsetWidth;
@@ -704,9 +655,9 @@
     if (el.deployBtn) {
       el.deployBtn.disabled = !ready;
       el.deployBtn.classList.toggle('disabled', !ready);
-      el.deployBtn.setAttribute('aria-label', ready ? 'Deploy to Sector 07' : 'Select a weapon to deploy');
+      el.deployBtn.setAttribute('aria-label', ready ? 'Enter the raid' : 'Select a weapon to deploy');
     }
-    if (el.deployLabel) el.deployLabel.textContent = ready ? 'Deploy' : 'Select weapon';
+    if (el.deployLabel) el.deployLabel.textContent = ready ? 'Enter the raid' : 'Select weapon';
   }
 
   function renderBanner() {

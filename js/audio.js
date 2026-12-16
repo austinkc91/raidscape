@@ -361,20 +361,6 @@
     noise(0.03, 0.05, 3000, 2.5);
   }
 
-  function reloadStart() {
-    // Attuning the focus: a soft rune click followed by a rising hum
-    tone(460, 300, 0.06, 'triangle', 0.06);
-    noise(0.05, 0.05, 1900, 2.2, 0.02);
-    tone(300, 520, 0.09, 'sine', 0.05, 0.28);
-  }
-
-  function reloadDone() {
-    // Focus restored: a bright, clean chime
-    noise(0.05, 0.08, 2400, 2.0);
-    tone(660, 990, 0.07, 'sine', 0.06, 0.01);
-    tone(1320, 1320, 0.1, 'sine', 0.03, 0.05);
-  }
-
   function hit() {
     tone(1250, 700, 0.045, 'triangle', 0.085);
     noise(0.04, 0.07, 2800, 1.8);
@@ -742,7 +728,7 @@
 
   RS.Audio = {
     unlock, click, deploy, step, extractTick, extractStart, extracted, mia, kia,
-    shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, impact, kill,
+    shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
     levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone,

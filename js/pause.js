@@ -58,12 +58,12 @@
     const info = RS.Pause.getInfo ? RS.Pause.getInfo() : null;
     if (el.time) el.time.textContent = info ? U.fmtTime(Math.max(0, info.timeLeft)) : '--:--';
     if (el.kills) el.kills.textContent = info ? String(info.kills) : '0';
-    if (el.haul) el.haul.textContent = info && RS.Items ? RS.Items.fmtValue(info.value) : '$0';
+    if (el.haul) el.haul.textContent = info && RS.Items ? RS.Items.fmtValue(info.value) : '0 gp';
     if (el.hint) {
       const touch = RS.Pause.isTouch ? RS.Pause.isTouch() : false;
       el.hint.textContent = touch
-        ? 'Left thumb moves · Right thumb aims & fires · Hold SPRINT to run'
-        : 'WASD move · Click fire · R reload · Shift sprint · E search/mine · H heal · I pack';
+        ? 'Left thumb moves · Right thumb aims & casts · Hold SPRINT to run · Tap chests to loot'
+        : 'WASD move · Click to cast or swing · 1–4 spells · P prayer · Shift sprint · E loot/harvest · H heal · I pack';
     }
   }
 

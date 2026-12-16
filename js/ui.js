@@ -1,4 +1,5 @@
-// Raidscape — DOM screens (title, HUD, result) and minimap.
+// Raidscape — OSRS-styled DOM HUD (orbs, target bar, spell hotbar, inventory),
+// touch controls layout, minimap and raid result screen.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -6,80 +7,120 @@
   const TAU = U.TAU;
 
   const el = {};
-  const zoneRows = [];
+  const spellBtns = [];
+  const touchSpellNodes = [];
   let mmCtx = null;
   let hintTimer = 0;
   let hintFade = 0;
   let hintVisible = false;
-  let zonesExpanded = false;
+  let touchLayout = null;
+  let touchLayoutKey = '';
+  let currentLoot = null;
+  let lastPlayer = null;
+  let menuIndex = -1;
+  let menuOpen = false;
+  let orbsInLeft = false;
+
+  const MM_SIZE = 160;
+  const MM_S = MM_SIZE / 3200;   // world 3200 wide -> 160px
+  const MM_Y0 = 19.2;            // world 2432 tall -> 121.6px, vertically centred
 
   // Reusable obstacle list for HUD-safe canvas overlays (extraction pointers/tags).
   const obstacles = [];
   let obstacleCount = 0;
   let safeInsets = { t: 0, r: 0, b: 0, l: 0 };
   let safeProbe = null;
-  let touchLayout = null;
-  let touchLayoutKey = '';
 
   const cache = {
     time: '', warn: null, danger: null,
     promptShown: null, promptZone: '', promptTime: '',
-    hpVal: '', hpFrac: -1, hpState: '', ammoVal: '', ammoFrac: -1, ammoState: '',
+    hpVal: '', hpFrac: -1, hpState: '',
+    prayerVal: '', prayerFrac: -1, prayerOn: null,
+    manaVal: '', manaFrac: -1, manaText: '',
     staminaVal: '', staminaFrac: -1, staminaState: '', sprintBtn: null,
-    reloading: null, reloadFrac: -1, reloadBtn: null,
-    weaponName: '', packVal: '', packSlots: '', packWeight: '', packFill: -1, packFull: null,
+    targetKey: '',
+    zoneText: '', zoneDist: '', zoneMode: null,
+    invKey: '', invVal: '', invSlots: '', invWeight: '', invFull: null,
+    packSlots: '', packFull: null,
     ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
-    zoneToggle: '',
   };
 
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // ---------------------------------------------------------------- init
   function init() {
     el.title = document.getElementById('title');
     el.base = document.getElementById('base');
     el.hud = document.getElementById('hud');
     el.deploy = document.getElementById('deploy');
     el.titleCareer = document.getElementById('title-career');
-    el.pack = document.getElementById('hud-pack');
-    el.packValue = document.getElementById('pack-value');
-    el.packSlots = document.getElementById('pack-slots');
-    el.packWeight = document.getElementById('pack-weight');
-    el.packFill = document.getElementById('pack-fill');
-    el.interactPrompt = document.getElementById('interact-prompt');
-    el.ipKey = document.getElementById('ip-key');
-    el.ipLabel = document.getElementById('ip-label');
-    el.ipFill = document.getElementById('ip-fill');
-    el.interactBtn = document.getElementById('btn-interact');
-    el.interactLabel = document.getElementById('btn-interact-label');
-    el.healBtn = document.getElementById('btn-heal');
-    el.healCount = document.getElementById('heal-count');
+
+    el.topleft = el.hud ? el.hud.querySelector('.hud-topleft') : null;
+    el.topright = el.hud ? el.hud.querySelector('.hud-topright') : null;
+    el.orbs = document.getElementById('hud-orbs');
+    el.orbHp = document.getElementById('orb-hp');
+    el.orbHpVal = document.getElementById('orb-hp-val');
+    el.orbHpFill = document.getElementById('orb-hp-fill');
+    el.orbPrayer = document.getElementById('orb-prayer');
+    el.orbPrayerVal = document.getElementById('orb-prayer-val');
+    el.orbPrayerFill = document.getElementById('orb-prayer-fill');
+    el.orbMana = document.getElementById('orb-mana');
+    el.orbManaVal = document.getElementById('orb-mana-val');
+    el.orbManaFill = document.getElementById('orb-mana-fill');
+
+    el.targetBar = document.getElementById('target-bar');
+    el.tbFrame = document.getElementById('tb-frame');
+    el.tbRank = document.getElementById('tb-rank');
+    el.tbName = document.getElementById('tb-name');
+    el.tbHp = document.getElementById('tb-hp');
+    el.tbFill = document.getElementById('tb-fill');
+
     el.timerPanel = document.getElementById('hud-timer-panel');
     el.timerTime = document.getElementById('hud-timer-time');
     el.timerFill = document.getElementById('hud-timer-fill');
+    el.tzText = document.getElementById('tz-text');
+    el.tzDist = document.getElementById('tz-dist');
+    el.tzIco = document.getElementById('tz-ico');
+    el.pauseBtn = document.getElementById('btn-pause');
     el.minimap = document.getElementById('minimap');
     el.minimapWrap = document.getElementById('minimap-wrap');
-    el.hudSide = document.querySelector('.hud-side');
-    el.zoneToggle = document.getElementById('zone-toggle');
-    el.zoneToggleVal = document.getElementById('zone-toggle-val');
-    el.zoneList = document.getElementById('zone-list');
-    el.pauseBtn = document.getElementById('btn-pause');
-    el.chip = document.querySelector('.hud-topbar .chip');
+
     el.prompt = document.getElementById('extract-prompt');
     el.epZone = document.getElementById('ep-zone');
     el.epTime = document.getElementById('ep-time');
     el.epFill = document.getElementById('ep-fill');
+    el.interactPrompt = document.getElementById('interact-prompt');
+    el.ipKey = document.getElementById('ip-key');
+    el.ipLabel = document.getElementById('ip-label');
+    el.ipFill = document.getElementById('ip-fill');
     el.hint = document.getElementById('hint');
-    el.hpPanel = document.getElementById('hp-panel');
-    el.hpVal = document.getElementById('hp-val');
-    el.hpFill = document.getElementById('hp-fill');
-    el.ammoPanel = document.getElementById('ammo-panel');
-    el.weaponName = document.getElementById('weapon-name');
-    el.ammoVal = document.getElementById('ammo-val');
-    el.ammoFill = document.getElementById('ammo-fill');
-    el.reloadNote = document.getElementById('reload-note');
-    el.reloadBtn = document.getElementById('btn-reload');
-    el.staminaPanel = document.getElementById('stamina-panel');
-    el.staminaVal = document.getElementById('stamina-val');
-    el.staminaFill = document.getElementById('stamina-fill');
+
+    el.spellSlots = document.getElementById('spell-slots');
+    el.manaFill = document.getElementById('mana-fill');
+    el.manaText = document.getElementById('mana-text');
+    el.manaRow = el.hud ? el.hud.querySelector('.mana-row') : null;
+    el.touchSpells = document.getElementById('touch-spells');
+    el.attackBtn = document.getElementById('btn-attack');
+    el.attackIco = document.getElementById('atk-ico');
+    el.pack = document.getElementById('hud-pack');
+    el.packIco = document.getElementById('pack-ico');
+    el.packSlots = document.getElementById('pack-slots');
     el.sprintBtn = document.getElementById('btn-sprint');
+    el.interactBtn = document.getElementById('btn-interact');
+    el.interactLabel = document.getElementById('btn-interact-label');
+    el.healBtn = document.getElementById('btn-heal');
+    el.healIco = document.getElementById('heal-ico');
+    el.healCount = document.getElementById('heal-count');
+
+    el.invPanel = document.getElementById('inventory-panel');
+    el.invGrid = document.getElementById('inv-grid');
+    el.invValue = document.getElementById('inv-value');
+    el.invSlots = document.getElementById('inv-slots');
+    el.invWeight = document.getElementById('inv-weight');
+    el.itemMenu = document.getElementById('item-menu');
+
     el.result = document.getElementById('result');
     el.resultCard = document.getElementById('result-card');
     el.resultKicker = document.getElementById('result-kicker');
@@ -92,14 +133,29 @@
 
     mmCtx = el.minimap ? el.minimap.getContext('2d') : null;
 
-    if (el.reloadBtn) {
-      const doReload = function (e) {
-        if (e) { e.preventDefault(); e.stopPropagation(); }
-        if (RS.UI.onReload) RS.UI.onReload();
-      };
-      el.reloadBtn.addEventListener('pointerdown', doReload, { passive: false });
-      el.reloadBtn.addEventListener('click', function (e) { e.preventDefault(); });
+    // Icons for touch buttons and inventory tab strip.
+    if (el.attackIco) el.attackIco.innerHTML = RS.Icons.svg('sword');
+    if (el.packIco) el.packIco.innerHTML = RS.Icons.svg('pack');
+    if (el.healIco) el.healIco.innerHTML = RS.Icons.svg('heal');
+    if (el.sprintBtn) el.sprintBtn.innerHTML = RS.Icons.svg('bolt');
+    const tabPack = document.getElementById('inv-tab-pack');
+    const tabCoin = document.getElementById('inv-tab-coin');
+    const tabWeight = document.getElementById('inv-tab-weight');
+    if (tabPack) tabPack.innerHTML = RS.Icons.svg('pack');
+    if (tabCoin) tabCoin.innerHTML = RS.Icons.svg('coin');
+    if (tabWeight) tabWeight.innerHTML = RS.Icons.svg('weight');
+
+    buildSpellButtons();
+
+    if (el.orbPrayer) {
+      el.orbPrayer.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (RS.UI.onPrayer) RS.UI.onPrayer();
+      });
+      el.orbPrayer.addEventListener('click', function (e) { e.preventDefault(); });
     }
+
     if (el.pack) {
       el.pack.addEventListener('click', function (e) {
         e.preventDefault();
@@ -123,28 +179,66 @@
       el.healBtn.addEventListener('click', function (e) { e.preventDefault(); });
     }
 
-    // Compact extraction list: tap the minimap or the toggle pill to expand/collapse.
-    function onZoneToggle(e) {
-      if (e) { e.preventDefault(); e.stopPropagation(); }
-      if (!isCompactZones()) return;
-      setZonesExpanded(!zonesExpanded);
-      if (zonesExpanded) dismissHint();
-    }
-    if (el.minimapWrap) {
-      el.minimapWrap.addEventListener('click', onZoneToggle);
-      el.minimapWrap.addEventListener('keydown', function (e) {
-        if (e.code === 'Enter' || e.code === 'Space') onZoneToggle(e);
+    // Inventory: left click uses consumables, right click (or long click on
+    // non-consumables) opens the OSRS-style item options menu.
+    if (el.invGrid) {
+      el.invGrid.addEventListener('contextmenu', function (e) {
+        const slot = e.target.closest ? e.target.closest('.inv-slot') : null;
+        e.preventDefault();
+        if (!slot || slot.classList.contains('empty')) return;
+        const idx = parseInt(slot.dataset.idx, 10);
+        if (isNaN(idx)) return;
+        openItemMenu(idx, e.clientX, e.clientY);
+      });
+      el.invGrid.addEventListener('click', function (e) {
+        const slot = e.target.closest ? e.target.closest('.inv-slot') : null;
+        if (!slot || slot.classList.contains('empty')) { closeItemMenu(); return; }
+        const idx = parseInt(slot.dataset.idx, 10);
+        if (isNaN(idx) || !currentLoot || !currentLoot.inv) return;
+        const st = currentLoot.inv.items[idx];
+        if (!st) return;
+        const def = RS.ITEMS[st.id];
+        if (def && def.cat === 'consumable' && (def.heal || def.restoreMana)) {
+          if (currentLoot.canUse('pack', idx)) {
+            const res = currentLoot.useItem('pack', idx);
+            if (res && !res.ok && lastPlayer) showFloatMsg(res.msg);
+          } else if (lastPlayer) {
+            showFloatMsg(def.heal ? 'Hitpoints are full' : 'Mana is full');
+          }
+          closeItemMenu();
+        } else {
+          const r = slot.getBoundingClientRect();
+          openItemMenu(idx, r.left, r.bottom + 2);
+        }
       });
     }
-    if (el.zoneToggle) el.zoneToggle.addEventListener('click', onZoneToggle);
+
+    if (el.itemMenu) {
+      el.itemMenu.addEventListener('click', function (e) {
+        const btn = e.target.closest ? e.target.closest('[data-im]') : null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const act = btn.getAttribute('data-im');
+        if (act === 'use' && currentLoot && menuIndex >= 0) {
+          if (currentLoot.canUse('pack', menuIndex)) {
+            const res = currentLoot.useItem('pack', menuIndex);
+            if (res && !res.ok && lastPlayer) showFloatMsg(res.msg);
+          } else if (lastPlayer) {
+            const st = currentLoot.inv.items[menuIndex];
+            const def = st ? RS.ITEMS[st.id] : null;
+            showFloatMsg(def && def.heal ? 'Hitpoints are full' : 'Mana is full');
+          }
+        } else if (act === 'drop' && currentLoot && menuIndex >= 0) {
+          currentLoot.dropStack(menuIndex);
+        }
+        closeItemMenu();
+      });
+    }
     document.addEventListener('pointerdown', function (e) {
-      if (!zonesExpanded) return;
-      if (el.hudSide && el.hudSide.contains(e.target)) return;
-      setZonesExpanded(false);
+      if (menuOpen && el.itemMenu && !el.itemMenu.contains(e.target)) closeItemMenu();
     }, true);
-    window.addEventListener('resize', function () {
-      if (zonesExpanded && !isCompactZones()) setZonesExpanded(false);
-    });
+    window.addEventListener('blur', function () { closeItemMenu(); });
 
     // Fade the controls hint on the first gameplay input.
     const gameCanvas = document.getElementById('game');
@@ -152,41 +246,106 @@
       gameCanvas.addEventListener('pointerdown', function () { dismissHint(); }, { passive: true });
     }
     window.addEventListener('keydown', function () { dismissHint(); });
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') dismissHint();
+    }, { passive: true, capture: true });
+  }
 
-    // Build extraction zone rows
-    if (el.zoneList) {
-      el.zoneList.innerHTML = '';
-      RS.ZONES.forEach(function (z) {
-        const row = document.createElement('div');
-        row.className = 'zone-row';
-        row.innerHTML =
-          '<span class="zone-code">' + z.code + '</span>' +
-          '<span class="zone-name">' + z.name + '</span>' +
-          '<span class="zone-dist">—</span>' +
-          '<svg class="zone-arrow" viewBox="0 0 16 16" aria-hidden="true">' +
-          '<path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-        el.zoneList.appendChild(row);
-        zoneRows.push({
-          id: z.id,
-          row: row,
-          dist: row.querySelector('.zone-dist'),
-          arrow: row.querySelector('.zone-arrow'),
-          lastDist: '', lastRot: null, lastCls: '',
-        });
+  function buildSpellButtons() {
+    if (!el.spellSlots || !el.touchSpells) return;
+    el.spellSlots.innerHTML = '';
+    el.touchSpells.innerHTML = '';
+    spellBtns.length = 0;
+    touchSpellNodes.length = 0;
+    const abilities = RS.ABILITIES || [];
+    for (let i = 0; i < abilities.length; i++) {
+      const def = abilities[i];
+      const icon = RS.Icons.svg(def.icon);
+      const shortName = def.name.split(' ')[0].toUpperCase();
+
+      // Desktop hotbar tile
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'spell-btn';
+      d.dataset.ability = def.id;
+      d.title = def.name + ' — ' + def.desc + ' (' + def.mana + ' mana, unlocks at Magic ' + def.unlockLevel + ')';
+      d.innerHTML = '<span class="sp-key">' + escHtml(def.key) + '</span>' +
+        '<span class="sp-ico">' + icon + '</span>' +
+        '<span class="sp-name">' + escHtml(def.name) + '</span>' +
+        '<span class="sp-cd" data-cd></span>' +
+        '<span class="sp-sweep"></span>';
+      d.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (RS.UI.onAbility) RS.UI.onAbility(def.id);
+      });
+      d.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      el.spellSlots.appendChild(d);
+      spellBtns.push({ id: def.id, def: def, kind: 'desktop', root: d, cd: d.querySelector('[data-cd]'), lastKey: '' });
+
+      // Touch round spell button
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.className = 'tspell';
+      t.dataset.ability = def.id;
+      t.setAttribute('aria-label', def.name);
+      t.innerHTML = '<span class="ts-ico">' + icon + '</span>' +
+        '<span class="ts-name">' + escHtml(shortName) + '</span>' +
+        '<span class="ts-mask"></span>' +
+        '<span class="ts-cdtext"></span>' +
+        '<span class="ts-lock">' + RS.Icons.svg('lock') + '</span>';
+      t.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (RS.UI.onAbility) RS.UI.onAbility(def.id);
+      });
+      t.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      el.touchSpells.appendChild(t);
+      touchSpellNodes.push(t);
+      spellBtns.push({
+        id: def.id, def: def, kind: 'touch', root: t,
+        mask: t.querySelector('.ts-mask'), cd: t.querySelector('.ts-cdtext'), lastKey: '',
       });
     }
   }
 
-  function isCompactZones() {
-    return !!(window.matchMedia && window.matchMedia('(max-width: 560px), (pointer: coarse) and (max-height: 560px)').matches);
+  function showFloatMsg(msg) {
+    if (!lastPlayer || !RS.Render || !RS.Render.spawnFloat) return;
+    RS.Render.spawnFloat(String(msg).toUpperCase(), lastPlayer.x, lastPlayer.y - 36, '#ffe066', 12);
   }
 
-  function setZonesExpanded(open) {
-    zonesExpanded = !!open;
-    if (el.hudSide) el.hudSide.classList.toggle('zones-open', zonesExpanded);
-    if (el.zoneToggle) el.zoneToggle.setAttribute('aria-expanded', zonesExpanded ? 'true' : 'false');
+  function openItemMenu(idx, x, y) {
+    closeItemMenu();
+    if (!el.itemMenu || !currentLoot || !currentLoot.inv) return;
+    const st = currentLoot.inv.items[idx];
+    if (!st) return;
+    const def = RS.ITEMS[st.id];
+    let html = '';
+    if (def && def.cat === 'consumable' && (def.heal || def.restoreMana)) {
+      html += '<button type="button" class="im-opt" data-im="use"><span class="im-ico">' +
+        RS.Icons.svg(def.heal ? 'heal' : 'mana') + '</span>Use</button>';
+    }
+    html += '<button type="button" class="im-opt" data-im="drop"><span class="im-ico">' +
+      RS.Icons.svg('drop') + '</span>Drop</button>';
+    html += '<button type="button" class="im-opt cancel" data-im="cancel"><span class="im-ico">' +
+      RS.Icons.svg('close') + '</span>Cancel</button>';
+    el.itemMenu.innerHTML = html;
+    menuIndex = idx;
+    el.itemMenu.classList.remove('hidden');
+    const rect = el.itemMenu.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    el.itemMenu.style.left = Math.max(4, Math.min(x, vw - rect.width - 4)) + 'px';
+    el.itemMenu.style.top = Math.max(4, Math.min(y, vh - rect.height - 4)) + 'px';
+    menuOpen = true;
   }
 
+  function closeItemMenu() {
+    if (el.itemMenu) el.itemMenu.classList.add('hidden');
+    menuOpen = false;
+    menuIndex = -1;
+  }
+
+  // ------------------------------------------------------------ safe insets
   function refreshSafeInsets() {
     if (!safeProbe) safeProbe = document.getElementById('safe-probe');
     if (!safeProbe) { safeInsets.t = safeInsets.r = safeInsets.b = safeInsets.l = 0; return; }
@@ -198,56 +357,108 @@
   }
 
   // ------------------------------------------------------------ touch layout
-  // Ghost sticks sit in the bottom corners clear of the home indicator, and the
-  // four action buttons form a row above them (two per side). Everything is
-  // computed from the live safe-area insets so nothing collides with the notch,
-  // Dynamic Island, home indicator or the top HUD.
+  // Thumb layout (landscape): ghost movement stick bottom-left, small stacked
+  // aux buttons above it, sprint beside it, and an attack/spell arc anchored
+  // bottom-right with the pack button tucked in the corner.
   function computeTouchLayout(W, H) {
-    const R = RS.INPUT_STICK_RADIUS || 54;
-    const ghostR = R + 4;
     const landscape = W > H;
-    const short = landscape && H < 360;
-    const btnSize = short ? 48 : 56;
-    const stickMarginX = landscape ? 80 : 82;
-    const stickMarginY = landscape ? (short ? 70 : 76) : 92;
-    const left = { x: safeInsets.l + stickMarginX, y: H - safeInsets.b - stickMarginY };
-    const right = { x: W - safeInsets.r - stickMarginX, y: H - safeInsets.b - stickMarginY };
-    const rowBottom = left.y - ghostR - 10;
-    const rowCenterY = rowBottom - btnSize / 2;
-    const off = btnSize / 2 + 4;
+    const portrait = !landscape;
+    const short = landscape && H < 440;
+
+    const spellR = short ? 22 : (portrait ? 26 : 26);
+    const attackR = short ? 36 : (portrait ? 40 : 42);
+    const spellD = short ? 64 : (portrait ? 76 : 78);
+    const packR = short ? 18 : 22;
+    const auxR = short ? 22 : 24;
+    const ghostR = 56;
+    // Enough breathing room for the attack mana arc (6px) and spell cooldown
+    // rings + their glow, so nothing touches the viewport edge.
+    const pad = 10;
+    const gap = 4;
+
+    // Bottom-right cluster.
+    const pack = {
+      x: W - safeInsets.r - pad - packR,
+      y: H - safeInsets.b - pad - packR,
+      r: packR,
+    };
+    // Attack button sits to the left of the pack, tangent to the same bottom line.
+    const attack = {
+      x: pack.x - Math.sqrt(Math.pow(attackR + packR + gap, 2) - Math.pow(attackR - packR, 2)),
+      y: H - safeInsets.b - pad - attackR,
+      r: attackR,
+    };
+    // Four spell buttons in an arc wrapping the attack button from top-right
+    // over the top to the left and bottom-left.
+    const angles = [-60, -105, -150, -190];
+    const abilities = [];
+    let clusterLeft = attack.x - attackR;
+    for (let i = 0; i < angles.length; i++) {
+      const a = angles[i] * Math.PI / 180;
+      const p = {
+        x: attack.x + Math.cos(a) * spellD,
+        y: attack.y + Math.sin(a) * spellD,
+        r: spellR,
+      };
+      abilities.push(p);
+      if (p.x - p.r < clusterLeft) clusterLeft = p.x - p.r;
+    }
+    clusterLeft -= 6;
+
+    // Bottom-left stick and aux buttons.
+    const left = {
+      x: safeInsets.l + (short ? 64 : 74),
+      y: H - safeInsets.b - (short ? 62 : 78),
+    };
+    const auxSize = auxR * 2;
+    const interact = {
+      x: left.x,
+      y: left.y - ghostR - 10 - auxSize,
+      size: auxSize,
+    };
+    const heal = {
+      x: left.x,
+      y: interact.y - auxSize - 8,
+      size: auxSize,
+    };
+    const sprint = {
+      x: left.x + ghostR + 12 + auxR,
+      y: left.y - 20,
+      size: auxSize,
+    };
+
     return {
       landscape: landscape,
+      portrait: portrait,
       short: short,
-      btnSize: btnSize,
-      radius: R,
       ghostR: ghostR,
       leftStick: left,
-      rightStick: right,
-      rowCenterY: rowCenterY,
-      // Extra 12px covers the prompt's slide-in animation so it never clips the
-      // action row mid-transition.
-      promptBottom: safeInsets.b + stickMarginY + ghostR + 10 + btnSize + 22,
+      attack: attack,
+      abilities: abilities,
+      pack: pack,
+      clusterLeft: clusterLeft,
       buttons: {
-        heal: { x: left.x - off, y: rowCenterY, size: btnSize },
-        sprint: { x: left.x + off, y: rowCenterY, size: btnSize },
-        reload: { x: right.x - off, y: rowCenterY, size: btnSize },
-        interact: { x: right.x + off, y: rowCenterY, size: btnSize },
+        interact: interact,
+        heal: heal,
+        sprint: sprint,
       },
     };
   }
 
-  function placeTouchButton(node, pos) {
+  function placeTouchButton(node, pos, w, h) {
     if (!node || !pos) return;
-    node.style.width = pos.size + 'px';
-    node.style.height = pos.size + 'px';
-    node.style.left = Math.round(pos.x - pos.size / 2) + 'px';
-    node.style.top = Math.round(pos.y - pos.size / 2) + 'px';
+    const ww = w || pos.size || (pos.r * 2);
+    const hh = h || pos.size || (pos.r * 2);
+    node.style.width = ww + 'px';
+    node.style.height = hh + 'px';
+    node.style.left = Math.round(pos.x - ww / 2) + 'px';
+    node.style.top = Math.round(pos.y - hh / 2) + 'px';
     node.style.right = 'auto';
     node.style.bottom = 'auto';
   }
 
   function clearTouchInlineStyles() {
-    const btns = [el.reloadBtn, el.interactBtn, el.healBtn, el.sprintBtn];
+    const btns = [el.attackBtn, el.pack, el.interactBtn, el.healBtn, el.sprintBtn];
     for (let i = 0; i < btns.length; i++) {
       const node = btns[i];
       if (!node) continue;
@@ -258,29 +469,74 @@
       node.style.right = '';
       node.style.bottom = '';
     }
-    if (el.prompt) {
-      el.prompt.style.bottom = '';
-      el.prompt.style.maxWidth = '';
+    for (let i = 0; i < touchSpellNodes.length; i++) {
+      const node = touchSpellNodes[i];
+      node.style.width = '';
+      node.style.height = '';
+      node.style.left = '';
+      node.style.top = '';
+      node.style.right = '';
+      node.style.bottom = '';
     }
-    if (el.hint) el.hint.style.maxWidth = '';
-    if (el.hud) el.hud.style.removeProperty('--touch-btn-size');
+    if (el.hint) {
+      el.hint.style.left = '';
+      el.hint.style.bottom = '';
+      el.hint.style.top = '';
+      el.hint.style.maxWidth = '';
+    }
+    if (el.prompt) {
+      el.prompt.style.left = '';
+      el.prompt.style.bottom = '';
+      el.prompt.style.top = '';
+      el.prompt.style.maxWidth = '';
+      el.prompt.style.width = '';
+    }
   }
 
   function applyTouchLayout(layout) {
     if (!layout || !el.hud) return;
-    el.hud.style.setProperty('--touch-btn-size', layout.btnSize + 'px');
-    placeTouchButton(el.reloadBtn, layout.buttons.reload);
+    placeTouchButton(el.attackBtn, layout.attack);
+    placeTouchButton(el.pack, layout.pack);
+    for (let i = 0; i < touchSpellNodes.length; i++) {
+      const p = layout.abilities[i];
+      if (p) placeTouchButton(touchSpellNodes[i], p);
+    }
     placeTouchButton(el.interactBtn, layout.buttons.interact);
     placeTouchButton(el.healBtn, layout.buttons.heal);
     placeTouchButton(el.sprintBtn, layout.buttons.sprint);
-    if (el.prompt) {
-      if (layout.landscape) {
-        // Keep the extraction card clear of the corner sticks in landscape.
+    el.hud.classList.toggle('ui-short', !!layout.short);
+  }
+
+  function applyOverlayPositions(touch, layout) {
+    const landscapeTouch = !!(touch && layout && layout.landscape);
+    if (landscapeTouch) {
+      const stickRight = layout.leftStick.x + layout.ghostR;
+      const clusterLeft = layout.clusterLeft;
+      const gapCenter = Math.round((stickRight + clusterLeft) / 2);
+      const gapW = Math.max(120, clusterLeft - stickRight);
+      if (el.hint) {
+        el.hint.style.left = gapCenter + 'px';
+        el.hint.style.bottom = (safeInsets.b + 10) + 'px';
+        el.hint.style.top = 'auto';
+        el.hint.style.maxWidth = Math.max(120, gapW - 24) + 'px';
+      }
+      if (el.prompt) {
+        el.prompt.style.left = gapCenter + 'px';
+        el.prompt.style.bottom = (safeInsets.b + 68) + 'px';
+        el.prompt.style.top = 'auto';
+        el.prompt.style.maxWidth = Math.min(340, Math.max(160, gapW - 16)) + 'px';
+      }
+    } else {
+      if (el.hint) {
+        el.hint.style.left = '';
+        el.hint.style.bottom = '';
+        el.hint.style.top = '';
+        el.hint.style.maxWidth = '';
+      }
+      if (el.prompt) {
+        el.prompt.style.left = '';
         el.prompt.style.bottom = '';
-        const gap = layout.rightStick.x - layout.leftStick.x - 2 * layout.ghostR;
-        el.prompt.style.maxWidth = Math.max(160, Math.round(gap - 12)) + 'px';
-      } else {
-        el.prompt.style.bottom = Math.round(layout.promptBottom) + 'px';
+        el.prompt.style.top = '';
         el.prompt.style.maxWidth = '';
       }
     }
@@ -290,20 +546,7 @@
     if (!el.hint || el.hint.classList.contains('hidden')) return;
     refreshSafeInsets();
     const touch = document.body.classList.contains('touch-ui');
-    const landscape = window.innerWidth > window.innerHeight;
-    if (touch && landscape) {
-      el.hint.style.top = 'auto';
-      el.hint.style.bottom = Math.round(safeInsets.b + 10) + 'px';
-      const gap = touchLayout ? (touchLayout.rightStick.x - touchLayout.leftStick.x - 2 * touchLayout.ghostR) : 0;
-      el.hint.style.maxWidth = gap > 0 ? Math.max(140, Math.round(gap - 12)) + 'px' : '';
-    } else {
-      const hudId = document.querySelector('.hud-id');
-      const r = hudId ? hudId.getBoundingClientRect() : null;
-      const top = r && r.height > 0 ? r.bottom + 12 : 24;
-      el.hint.style.top = Math.round(top) + 'px';
-      el.hint.style.bottom = 'auto';
-      el.hint.style.maxWidth = '';
-    }
+    applyOverlayPositions(touch, touchLayout);
   }
 
   function updateLayout(W, H, touch) {
@@ -312,6 +555,24 @@
     const key = W + 'x' + H + ':' + safeInsets.t + ',' + safeInsets.r + ',' + safeInsets.b + ',' + safeInsets.l + ':' + (touch ? 't' : 'd');
     if (key === touchLayoutKey && touchLayout !== undefined) return touchLayout;
     touchLayoutKey = key;
+    const landscape = W > H;
+    if (el.hud) {
+      el.hud.classList.toggle('ui-touch', !!touch);
+      el.hud.classList.toggle('ui-landscape', landscape);
+      el.hud.classList.toggle('ui-portrait', !landscape);
+      el.hud.classList.toggle('ui-short', !!(touch && landscape && H < 440));
+    }
+    // Desktop: orbs live beside the minimap (top-right). Touch: orbs move to
+    // the top-left beside the timer pill.
+    if (el.orbs && el.topleft && el.topright) {
+      if (touch && !orbsInLeft) {
+        el.topleft.insertBefore(el.orbs, el.topleft.firstChild);
+        orbsInLeft = true;
+      } else if (!touch && orbsInLeft) {
+        el.topright.insertBefore(el.orbs, el.minimapWrap || el.topright.firstChild);
+        orbsInLeft = false;
+      }
+    }
     if (touch) {
       touchLayout = computeTouchLayout(W, H);
       applyTouchLayout(touchLayout);
@@ -319,10 +580,11 @@
       touchLayout = null;
       clearTouchInlineStyles();
     }
-    positionHint();
+    applyOverlayPositions(touch, touchLayout);
     return touchLayout;
   }
 
+  // ------------------------------------------------------------ obstacles
   function addObstacle(l, t, r, b) {
     let o = obstacles[obstacleCount];
     if (!o) o = obstacles[obstacleCount] = { l: 0, t: 0, r: 0, b: 0 };
@@ -337,53 +599,45 @@
     addObstacle(r.left, r.top, r.right, r.bottom);
   }
 
+  function addObstacleCircle(pos, r, pad) {
+    const p = pad || 4;
+    addObstacle(pos.x - r - p, pos.y - r - p, pos.x + r + p, pos.y + r + p);
+  }
+
   // Fills the shared obstacle list with every visible HUD panel plus touch controls.
   function collectObstacles(W, H, touch) {
     obstacleCount = 0;
     const layout = updateLayout(W, H, touch);
-    addObstacleEl(el.chip);
     addObstacleEl(el.pauseBtn);
-    addObstacleEl(el.hpPanel);
-    addObstacleEl(el.ammoPanel);
-    addObstacleEl(el.staminaPanel);
-    addObstacleEl(el.pack);
     addObstacleEl(el.timerPanel);
+    addObstacleEl(el.orbs);
+    addObstacleEl(el.targetBar);
     addObstacleEl(el.minimapWrap);
-    addObstacleEl(el.zoneToggle);
-    addObstacleEl(el.zoneList);
-    addObstacleEl(el.reloadBtn);
-    addObstacleEl(el.healBtn);
-    addObstacleEl(el.sprintBtn);
-    addObstacleEl(el.interactBtn);
-    addObstacleEl(el.interactPrompt);
+    addObstacleEl(el.spellSlots);
+    addObstacleEl(el.invPanel);
     addObstacleEl(el.prompt);
+    addObstacleEl(el.interactPrompt);
     addObstacleEl(el.hint);
+    addObstacleEl(el.itemMenu);
     if (touch && layout) {
-      const pad = 8;
-      addObstacle(
-        layout.leftStick.x - layout.ghostR - pad, layout.leftStick.y - layout.ghostR - pad,
-        layout.leftStick.x + layout.ghostR + pad, layout.leftStick.y + layout.ghostR + pad
-      );
-      addObstacle(
-        layout.rightStick.x - layout.ghostR - pad, layout.rightStick.y - layout.ghostR - pad,
-        layout.rightStick.x + layout.ghostR + pad, layout.rightStick.y + layout.ghostR + pad
-      );
-      const btnDefs = [
-        [el.reloadBtn, layout.buttons.reload],
-        [el.interactBtn, layout.buttons.interact],
-        [el.healBtn, layout.buttons.heal],
-        [el.sprintBtn, layout.buttons.sprint],
-      ];
+      addObstacleCircle(layout.leftStick, layout.ghostR, 8);
+      addObstacleCircle(layout.attack, layout.attack.r, 6);
+      addObstacleCircle(layout.pack, layout.pack.r, 6);
+      for (let i = 0; i < layout.abilities.length; i++) {
+        addObstacleCircle(layout.abilities[i], layout.abilities[i].r, 6);
+      }
+      const btnDefs = [el.interactBtn, el.healBtn, el.sprintBtn];
+      const btnPos = [layout.buttons.interact, layout.buttons.heal, layout.buttons.sprint];
       for (let i = 0; i < btnDefs.length; i++) {
-        const node = btnDefs[i][0], pos = btnDefs[i][1];
+        const node = btnDefs[i], pos = btnPos[i];
         if (!node || node.classList.contains('hidden')) continue;
-        const p2 = 6;
-        addObstacle(pos.x - pos.size / 2 - p2, pos.y - pos.size / 2 - p2, pos.x + pos.size / 2 + p2, pos.y + pos.size / 2 + p2);
+        addObstacleCircle(pos, pos.size / 2, 6);
       }
     }
     return obstacleCount;
   }
 
+  // ------------------------------------------------------------ cache / screens
   function resetCache() {
     cache.time = '';
     cache.warn = null;
@@ -392,18 +646,16 @@
     cache.promptZone = '';
     cache.promptTime = '';
     cache.hpVal = ''; cache.hpFrac = -1; cache.hpState = '';
-    cache.ammoVal = ''; cache.ammoFrac = -1; cache.ammoState = '';
+    cache.prayerVal = ''; cache.prayerFrac = -1; cache.prayerOn = null;
+    cache.manaVal = ''; cache.manaFrac = -1; cache.manaText = '';
     cache.staminaVal = ''; cache.staminaFrac = -1; cache.staminaState = ''; cache.sprintBtn = null;
-    cache.reloading = null; cache.reloadFrac = -1; cache.reloadBtn = null;
-    cache.weaponName = '';
-    cache.packVal = ''; cache.packSlots = ''; cache.packWeight = ''; cache.packFill = -1; cache.packFull = null;
+    cache.targetKey = '';
+    cache.zoneText = ''; cache.zoneDist = ''; cache.zoneMode = null;
+    cache.invKey = ''; cache.invVal = ''; cache.invSlots = ''; cache.invWeight = ''; cache.invFull = null;
+    cache.packSlots = ''; cache.packFull = null;
     cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
-    cache.zoneToggle = '';
-    for (let i = 0; i < zoneRows.length; i++) {
-      zoneRows[i].lastDist = '';
-      zoneRows[i].lastRot = null;
-      zoneRows[i].lastCls = '';
-    }
+    for (let i = 0; i < spellBtns.length; i++) spellBtns[i].lastKey = '';
+    closeItemMenu();
   }
 
   function showScreen(name) {
@@ -424,8 +676,8 @@
       hintTimer = 0;
       hintFade = 0;
       hintVisible = false;
+      closeItemMenu();
     }
-    if (name !== 'raid') setZonesExpanded(false);
   }
 
   function showHint(text, seconds) {
@@ -474,18 +726,18 @@
   function showResult(outcome, raid, saveData, summary, xpSummary) {
     const extracted = outcome === 'extracted';
     const killed = outcome === 'killed';
-    const val = summary ? RS.Items.fmtValue(summary.value) : '$0';
+    const val = summary ? RS.Items.fmtValue(summary.value) : '0 gp';
     const cnt = summary ? String(summary.count) : '0';
     el.resultCard.classList.toggle('mia', !extracted);
     el.resultCard.classList.toggle('kia', killed);
     el.resultCard.classList.toggle('extracted', extracted);
-    el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'OPERATOR DOWN' : 'SIGNAL LOST');
+    el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'YOU FELL IN THE RUINS' : 'TIME EXPIRED');
     el.resultTitle.textContent = extracted ? 'EXTRACTED' : (killed ? 'KILLED IN ACTION' : 'MISSING IN ACTION');
     el.resultSub.textContent = extracted
-      ? 'You held the zone and made it out. ' + val + ' in gear and loot is secured in your stash.'
+      ? 'You held the circle and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
       : (killed
-        ? 'You were killed in action. ' + val + ' in gear and loot is lost to Sector 07. Skill XP earned is kept.'
-        : 'The raid timer hit zero before you reached an extraction zone. ' + val + ' in gear and loot is lost to Sector 07. Skill XP earned is kept.');
+        ? 'You were cut down in the raid. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
+        : 'The raid clock ran out before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
     const st = saveData.stats;
     const stats = [
@@ -507,7 +759,7 @@
 
     if (el.resultXp) {
       if (xpSummary && xpSummary.rows && xpSummary.rows.length) {
-        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked for your operator' : 'kept even on death') + '</span></div><div class="rx-list">';
+        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked in your stash' : 'kept even on death') + '</span></div><div class="rx-list">';
         for (let i = 0; i < xpSummary.rows.length; i++) {
           const row = xpSummary.rows[i];
           xh += '<div class="rx-row" style="--sc:' + row.color + '">' +
@@ -527,286 +779,370 @@
     }
   }
 
+  // ------------------------------------------------------------ minimap
   function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     if (!mmCtx || !world || !world.minimap) return;
     const c = mmCtx;
-    const s = 1 / 16;
-    c.clearRect(0, 0, 200, 152);
-    c.drawImage(world.minimap, 0, 0);
-
-    // camera viewport
+    const s = MM_S, y0 = MM_Y0;
+    c.clearRect(0, 0, MM_SIZE, MM_SIZE);
     c.save();
     c.beginPath();
-    c.rect(0, 0, 200, 152);
+    c.arc(MM_SIZE / 2, MM_SIZE / 2, MM_SIZE / 2, 0, TAU);
     c.clip();
-    c.strokeStyle = 'rgba(215,232,248,0.20)';
-    c.lineWidth = 1;
-    c.strokeRect(cam.x * s - viewW * s / 2, cam.y * s - viewH * s / 2, viewW * s, viewH * s);
-    c.restore();
 
-    // extraction zones
-    for (let i = 0; i < raid.zones.length; i++) {
-      const z = raid.zones[i];
-      const px = z.x * s, py = z.y * s;
-      const pulse = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
-      c.fillStyle = 'rgba(255,138,61,' + (0.22 + 0.28 * pulse).toFixed(3) + ')';
-      c.beginPath(); c.arc(px, py, 6.5 + 2 * pulse, 0, TAU); c.fill();
-      c.strokeStyle = 'rgba(255,180,115,0.95)';
-      c.lineWidth = 1.5;
-      c.beginPath(); c.arc(px, py, 4.6, 0, TAU); c.stroke();
-      c.fillStyle = '#ff9a52';
-      c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill();
+    // base terrain map (160x160, map occupies y0..y0+121.6)
+    c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
+
+    // camera viewport
+    c.strokeStyle = 'rgba(255,226,170,0.30)';
+    c.lineWidth = 1.1;
+    c.strokeRect(cam.x * s - viewW * s / 2, y0 + cam.y * s - viewH * s / 2, viewW * s, viewH * s);
+
+    // loot markers (containers, nodes, drops)
+    if (lootSys && lootSys.drawMinimap) {
+      c.save();
+      c.translate(0, y0);
+      lootSys.drawMinimap(c, s);
+      c.restore();
     }
 
-    // loot containers (blue = unsearched, amber = loot left, orange dot = drop)
-    if (lootSys && lootSys.drawMinimap) lootSys.drawMinimap(c, s);
+    // extraction circles: pulsing emerald rings, gold when active
+    for (let i = 0; i < raid.zones.length; i++) {
+      const z = raid.zones[i];
+      const px = z.x * s, py = y0 + z.y * s;
+      const active = raid.activeZone === z;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
+      const ringR = 3.4 + 2 * pulse + (active ? 1.4 : 0);
+      c.fillStyle = active
+        ? 'rgba(255,214,120,' + (0.28 + 0.3 * pulse).toFixed(3) + ')'
+        : 'rgba(120,230,140,' + (0.20 + 0.24 * pulse).toFixed(3) + ')';
+      c.beginPath(); c.arc(px, py, ringR, 0, TAU); c.fill();
+      c.strokeStyle = active ? '#ffd166' : '#8fe4a0';
+      c.lineWidth = 1.4;
+      c.beginPath(); c.arc(px, py, 4.2, 0, TAU); c.stroke();
+      c.fillStyle = active ? '#ffe9a8' : '#c8f7cf';
+      c.beginPath(); c.arc(px, py, 1.8, 0, TAU); c.fill();
+    }
 
-    // hostiles: dim pips while unaware, pulsing red when alerted
+    // hostiles: dim pips while unaware, pulsing red when alerted; gold for champions
     if (combat && combat.enemies) {
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
-        const px = e.x * s, py = e.y * s;
+        const px = e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
+        const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
         if (alerted) {
           const pulse = 0.5 + 0.5 * Math.sin(time * 8 + i);
-          c.fillStyle = 'rgba(255,93,93,' + (0.35 + 0.35 * pulse).toFixed(3) + ')';
-          c.beginPath(); c.arc(px, py, 4.5 + pulse, 0, TAU); c.fill();
-          c.fillStyle = '#ff6b5a';
+          c.fillStyle = champion ? 'rgba(255,209,102,0.7)' : 'rgba(255,93,93,' + (0.35 + 0.35 * pulse).toFixed(3) + ')';
+          c.beginPath(); c.arc(px, py, (champion ? 3.6 : 3.2) + pulse, 0, TAU); c.fill();
+          c.fillStyle = champion ? '#ffd166' : '#ff6b5a';
         } else {
-          c.fillStyle = 'rgba(255,150,110,0.55)';
+          c.fillStyle = champion ? 'rgba(255,209,102,0.5)' : 'rgba(255,150,110,0.55)';
         }
-        c.beginPath(); c.arc(px, py, alerted ? 2.6 : 1.8, 0, TAU); c.fill();
+        c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
       }
     }
 
     // player arrow
     c.save();
-    c.translate(player.x * s, player.y * s);
+    c.translate(player.x * s, y0 + player.y * s);
     c.rotate(player.angle);
-    c.fillStyle = '#ffffff';
+    c.fillStyle = '#fff6dc';
     c.beginPath();
     c.moveTo(6.8, 0); c.lineTo(-4.4, -4.4); c.lineTo(-2.2, 0); c.lineTo(-4.4, 4.4);
     c.closePath();
     c.fill();
-    c.strokeStyle = 'rgba(255,138,61,0.95)';
+    c.strokeStyle = 'rgba(255,170,70,0.95)';
     c.lineWidth = 1.2;
     c.stroke();
     c.restore();
+
+    c.restore();
   }
 
+  // ------------------------------------------------------------ target bar
+  function updateTarget(combat, player) {
+    if (!el.targetBar) return;
+    const info = combat && combat.getTargetInfo && player.alive ? combat.getTargetInfo() : null;
+    if (!info) {
+      if (cache.targetKey !== '') {
+        cache.targetKey = '';
+        el.targetBar.classList.add('hidden');
+      }
+      return;
+    }
+    const hpStr = info.hp + ' / ' + info.maxHp;
+    const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + (info.affixTitle || '');
+    if (key === cache.targetKey) return;
+    cache.targetKey = key;
+    el.targetBar.classList.remove('hidden');
+    el.tbName.textContent = info.name;
+    el.tbRank.textContent = info.rankLabel ? info.rankLabel.toUpperCase() : '';
+    el.tbRank.style.display = info.rankLabel ? '' : 'none';
+    el.tbHp.textContent = hpStr;
+    el.tbFill.style.transform = 'scaleX(' + info.frac.toFixed(3) + ')';
+    el.tbFrame.style.setProperty('--tc', info.rankColor || '#f1e7cf');
+    el.tbName.style.color = info.rankColor || '#f1e7cf';
+    el.targetBar.classList.toggle('boss', !!info.boss);
+    el.targetBar.classList.toggle('elite', info.rank === 'elite' || info.rank === 'champion');
+    el.targetBar.classList.toggle('affix', !!info.affixTitle);
+  }
+
+  // ------------------------------------------------------------ spells
+  function updateSpells(combat, player) {
+    if (!spellBtns.length) return;
+    const manaFrac = player.mana / Math.max(1, player.manaMax);
+    const manaStr = Math.floor(player.mana) + ' / ' + Math.round(player.manaMax);
+    if (manaStr !== cache.manaText) {
+      cache.manaText = manaStr;
+      if (el.manaText) el.manaText.textContent = manaStr;
+    }
+    if (Math.abs(manaFrac - cache.manaFrac) > 0.002) {
+      cache.manaFrac = manaFrac;
+      if (el.manaFill) el.manaFill.style.transform = 'scaleX(' + manaFrac.toFixed(3) + ')';
+    }
+    const lowMana = manaFrac < 0.2;
+    if (el.manaRow) el.manaRow.classList.toggle('low', lowMana);
+    if (el.attackBtn) {
+      el.attackBtn.style.setProperty('--mana', manaFrac.toFixed(3));
+      el.attackBtn.classList.toggle('low-mana', lowMana);
+    }
+    for (let i = 0; i < spellBtns.length; i++) {
+      const rec = spellBtns[i];
+      const def = rec.def;
+      const info = combat && combat.abilityInfo
+        ? combat.abilityInfo(rec.id)
+        : { unlocked: false, cd: 0, frac: 0, unlockLevel: def.unlockLevel };
+      const unlocked = info.unlocked;
+      const cd = info.cd;
+      const frac = info.frac;
+      const noMana = player.mana < def.mana;
+      const key = (unlocked ? 1 : 0) + '|' + Math.ceil(cd * 10) + '|' + Math.round(frac * 24) + '|' + (noMana ? 1 : 0);
+      if (key === rec.lastKey) continue;
+      rec.lastKey = key;
+      rec.root.classList.toggle('locked', !unlocked);
+      rec.root.classList.toggle('no-mana', !unlocked || noMana);
+      if (rec.kind === 'desktop') {
+        rec.root.style.setProperty('--cdfrac', frac.toFixed(3));
+        rec.cd.textContent = !unlocked ? 'LV ' + info.unlockLevel : (cd > 0.05 ? Math.ceil(cd) : '');
+      } else {
+        rec.mask.style.setProperty('--p', frac.toFixed(3));
+        rec.root.style.setProperty('--cd', frac.toFixed(3));
+        rec.cd.textContent = unlocked && cd > 0.05 ? Math.ceil(cd) : '';
+        rec.root.classList.toggle('cooling', unlocked && cd > 0.05);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ inventory
+  function buildInventoryGrid(inv) {
+    if (!el.invGrid) return;
+    let html = '';
+    for (let i = 0; i < inv.slots; i++) {
+      const st = inv.items[i];
+      if (st) {
+        const def = RS.ITEMS[st.id] || {};
+        const rar = def.rarity || 'common';
+        const name = def.name || st.id;
+        const tip = name + (st.count > 1 ? ' × ' + st.count : '');
+        html += '<div class="inv-slot filled r-' + rar + '" data-idx="' + i + '" title="' + escHtml(tip) + '" role="gridcell">' +
+          '<span class="inv-ico">' + RS.Items.icon(st.id) + '</span>' +
+          (st.count > 1 ? '<span class="inv-count">' + st.count + '</span>' : '') +
+          '</div>';
+      } else {
+        html += '<div class="inv-slot empty" role="gridcell"></div>';
+      }
+    }
+    el.invGrid.innerHTML = html;
+  }
+
+  function updateInventory(lootSys) {
+    if (!lootSys || !lootSys.inv) return;
+    const inv = lootSys.inv;
+    currentLoot = lootSys;
+    const used = inv.slotsUsed();
+    const valStr = RS.Items.fmtValue(inv.carriedValue());
+    if (valStr !== cache.invVal) {
+      cache.invVal = valStr;
+      if (el.invValue) el.invValue.textContent = valStr;
+    }
+    const slotsStr = used + '/' + inv.slots;
+    if (slotsStr !== cache.invSlots) {
+      cache.invSlots = slotsStr;
+      if (el.invSlots) el.invSlots.textContent = slotsStr;
+    }
+    const weightStr = RS.Items.fmtWeight(inv.weight()) + ' / ' + inv.maxWeight + ' kg';
+    if (weightStr !== cache.invWeight) {
+      cache.invWeight = weightStr;
+      if (el.invWeight) el.invWeight.textContent = weightStr;
+    }
+    const full = used >= inv.slots || inv.weight() >= inv.maxWeight - 0.001;
+    if (full !== cache.invFull) {
+      cache.invFull = full;
+      if (el.invPanel) el.invPanel.classList.toggle('full', full);
+    }
+    if (slotsStr !== cache.packSlots) {
+      cache.packSlots = slotsStr;
+      if (el.packSlots) el.packSlots.textContent = slotsStr;
+    }
+    if (full !== cache.packFull) {
+      cache.packFull = full;
+      if (el.pack) {
+        el.pack.classList.toggle('full', full);
+        el.pack.classList.toggle('carrying', used > 0);
+      }
+    }
+    let invKey = '';
+    for (let i = 0; i < inv.items.length; i++) {
+      invKey += inv.items[i].id + ':' + inv.items[i].count + ';';
+    }
+    invKey += '#' + inv.slots;
+    if (invKey !== cache.invKey) {
+      cache.invKey = invKey;
+      buildInventoryGrid(inv);
+    }
+  }
+
+  // ------------------------------------------------------------ per-frame HUD
   function updateHud(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
-    // --- Vitals ---
+    if (!raid || !player || !el.hud) return;
+    lastPlayer = player;
+    // Hybrid devices can flip into touch mode mid-raid; keep the layout synced.
+    updateLayout(viewW, viewH);
+
+    // --- Orbs (HP, Prayer, Mana) ---
     const hp = Math.max(0, Math.ceil(player.hp));
     const hpStr = String(hp);
     if (hpStr !== cache.hpVal) {
-      el.hpVal.textContent = hpStr;
       cache.hpVal = hpStr;
+      if (el.orbHpVal) el.orbHpVal.textContent = hpStr;
     }
     const hpFrac = U.clamp(player.hp / Math.max(1, player.maxHp), 0, 1);
     if (Math.abs(hpFrac - cache.hpFrac) > 0.002) {
-      el.hpFill.style.transform = 'scaleX(' + hpFrac.toFixed(3) + ')';
       cache.hpFrac = hpFrac;
+      if (el.orbHpFill) el.orbHpFill.style.transform = 'scaleY(' + hpFrac.toFixed(3) + ')';
     }
-    const hpState = hpFrac <= 0.25 ? 'critical' : (hpFrac <= 0.5 ? 'low' : '');
+    const hpState = hpFrac <= 0.25 ? 'crit' : (hpFrac <= 0.5 ? 'low' : '');
     if (hpState !== cache.hpState) {
-      el.hpPanel.classList.toggle('low', hpState === 'low');
-      el.hpPanel.classList.toggle('critical', hpState === 'critical');
       cache.hpState = hpState;
+      if (el.orbHp) {
+        el.orbHp.classList.toggle('low', hpState === 'low');
+        el.orbHp.classList.toggle('crit', hpState === 'crit');
+      }
     }
 
-    // --- Stamina / sprint ---
-    if (el.staminaPanel && el.staminaVal && el.staminaFill) {
-      const stMax = Math.max(1, player.maxStamina || 100);
-      const stVal = Math.max(0, Math.round(player.stamina || 0));
-      const stStr = String(stVal);
-      if (stStr !== cache.staminaVal) {
-        el.staminaVal.textContent = stStr;
-        cache.staminaVal = stStr;
-      }
-      const stFrac = U.clamp((player.stamina || 0) / stMax, 0, 1);
-      if (Math.abs(stFrac - cache.staminaFrac) > 0.003) {
-        el.staminaFill.style.transform = 'scaleX(' + stFrac.toFixed(3) + ')';
-        cache.staminaFrac = stFrac;
-      }
-      const stState = player.exhausted ? 'exhausted' : (player.sprinting ? 'sprinting' : (stFrac <= 0.25 ? 'low' : ''));
-      if (stState !== cache.staminaState) {
-        el.staminaPanel.classList.toggle('low', stState === 'low');
-        el.staminaPanel.classList.toggle('exhausted', stState === 'exhausted');
-        el.staminaPanel.classList.toggle('sprinting', stState === 'sprinting');
-        cache.staminaState = stState;
-      }
+    const prStr = String(Math.max(0, Math.round(player.prayer)));
+    if (prStr !== cache.prayerVal) {
+      cache.prayerVal = prStr;
+      if (el.orbPrayerVal) el.orbPrayerVal.textContent = prStr;
     }
+    const prFrac = U.clamp(player.prayer / Math.max(1, player.maxPrayer), 0, 1);
+    if (Math.abs(prFrac - cache.prayerFrac) > 0.002) {
+      cache.prayerFrac = prFrac;
+      if (el.orbPrayerFill) el.orbPrayerFill.style.transform = 'scaleY(' + prFrac.toFixed(3) + ')';
+    }
+    if (player.prayerOn !== cache.prayerOn) {
+      cache.prayerOn = player.prayerOn;
+      if (el.orbPrayer) el.orbPrayer.classList.toggle('on', !!player.prayerOn);
+    }
+
+    const manaStr = String(Math.max(0, Math.floor(player.mana)));
+    if (manaStr !== cache.manaVal) {
+      cache.manaVal = manaStr;
+      if (el.orbManaVal) el.orbManaVal.textContent = manaStr;
+    }
+    const manaFrac = U.clamp(player.mana / Math.max(1, player.manaMax), 0, 1);
+    if (Math.abs(manaFrac - cache.manaFrac) > 0.002) {
+      cache.manaFrac = manaFrac;
+      if (el.orbManaFill) el.orbManaFill.style.transform = 'scaleY(' + manaFrac.toFixed(3) + ')';
+    }
+    const manaLow = manaFrac <= 0.2;
+    if (el.orbMana) el.orbMana.classList.toggle('low', manaLow);
+
+    // --- Sprint button ---
     if (el.sprintBtn) {
-      const sKey = player.exhausted ? 'ex' : (player.sprinting ? 'run' : (player.stamina < (player.maxStamina || 100) * 0.2 ? 'low' : ''));
+      const stMax = Math.max(1, player.maxStamina || 100);
+      const stFrac = U.clamp((player.stamina || 0) / stMax, 0, 1);
+      const sKey = player.exhausted ? 'ex' : (player.sprinting ? 'run' : (stFrac <= 0.25 ? 'low' : ''));
       if (sKey !== cache.sprintBtn) {
+        cache.sprintBtn = sKey;
         el.sprintBtn.classList.toggle('sprinting', !!player.sprinting);
         el.sprintBtn.classList.toggle('exhausted', !!player.exhausted);
-        el.sprintBtn.classList.toggle('low', sKey === 'low');
-        cache.sprintBtn = sKey;
+        el.sprintBtn.classList.toggle('low', stFrac <= 0.25);
       }
-    }
-
-    // --- Ammo / reload ---
-    const w = player.weapon;
-    const def = w.def;
-    const wname = String(def.name || '').toUpperCase();
-    if (wname !== cache.weaponName) {
-      el.weaponName.textContent = wname;
-      cache.weaponName = wname;
-    }
-    const ammoStr = w.mag + ' / ' + w.reserve;
-    if (ammoStr !== cache.ammoVal) {
-      el.ammoVal.textContent = ammoStr;
-      cache.ammoVal = ammoStr;
-    }
-    const ammoFrac = w.mag / Math.max(1, def.magSize);
-    if (Math.abs(ammoFrac - cache.ammoFrac) > 0.002) {
-      el.ammoFill.style.transform = 'scaleX(' + ammoFrac.toFixed(3) + ')';
-      cache.ammoFrac = ammoFrac;
-    }
-    const ammoState = w.reloading ? 'reloading' : (w.mag === 0 ? 'empty' : (w.mag <= def.magSize * 0.25 ? 'low' : ''));
-    if (ammoState !== cache.ammoState) {
-      el.ammoPanel.classList.toggle('empty', ammoState === 'empty' || ammoState === 'reloading');
-      el.ammoPanel.classList.toggle('low', ammoState === 'low');
-      el.ammoPanel.classList.toggle('reloading', w.reloading);
-      cache.ammoState = ammoState;
-    }
-    const reloading = w.reloading;
-    if (reloading !== cache.reloading) {
-      el.reloadNote.classList.toggle('hidden', !reloading);
-      if (el.reloadBtn) el.reloadBtn.classList.toggle('hidden', reloading || w.mag >= def.magSize || w.reserve <= 0);
-      cache.reloading = reloading;
-    }
-    if (el.reloadBtn) {
-      const canReload = !w.reloading && w.mag < def.magSize && w.reserve > 0 && player.alive;
-      if (canReload !== cache.reloadBtn) {
-        el.reloadBtn.classList.toggle('hidden', !canReload);
-        cache.reloadBtn = canReload;
-      }
-    }
-    if (reloading) {
-      const rf = Math.round(U.clamp(w.reloadT / def.reloadTime, 0, 1) * 50) / 50;
-      if (rf !== cache.reloadFrac) {
-        el.ammoFill.style.transform = 'scaleX(' + rf.toFixed(3) + ')';
-        el.ammoFill.style.opacity = '0.55';
-        cache.reloadFrac = rf;
-        cache.ammoFrac = -1; // force refresh after reload
-      }
-    } else if (cache.reloadFrac !== -1) {
-      el.ammoFill.style.opacity = '';
-      cache.reloadFrac = -1;
-      cache.ammoFrac = -1;
     }
 
     // --- Timer ---
-    // Timer
     const tl = Math.max(0, raid.timeLeft);
     const ts = U.fmtTime(tl);
     if (ts !== cache.time) {
-      el.timerTime.textContent = ts;
       cache.time = ts;
+      if (el.timerTime) el.timerTime.textContent = ts;
     }
-    el.timerFill.style.transform = 'scaleX(' + U.clamp(tl / raid.duration, 0, 1).toFixed(4) + ')';
+    if (el.timerFill) el.timerFill.style.transform = 'scaleX(' + U.clamp(tl / raid.duration, 0, 1).toFixed(4) + ')';
     const danger = tl <= 15;
     const warn = tl <= 60 && !danger;
-    if (warn !== cache.warn) { el.timerPanel.classList.toggle('warn', warn); cache.warn = warn; }
-    if (danger !== cache.danger) { el.timerPanel.classList.toggle('danger', danger); cache.danger = danger; }
+    if (warn !== cache.warn) { cache.warn = warn; if (el.timerPanel) el.timerPanel.classList.toggle('warn', warn); }
+    if (danger !== cache.danger) { cache.danger = danger; if (el.timerPanel) el.timerPanel.classList.toggle('danger', danger); }
 
-    // Zones
-    let nearestIdx = 0, nearestD = Infinity;
+    // Nearest extraction line under the timer.
+    let nearest = null, nearestD = Infinity;
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (d < nearestD) { nearestD = d; nearestIdx = i; }
+      if (d < nearestD) { nearestD = d; nearest = z; }
     }
-    for (let i = 0; i < raid.zones.length; i++) {
-      const z = raid.zones[i];
-      const r = zoneRows[i];
-      if (!r) continue;
-      const d = Math.hypot(z.x - player.x, z.y - player.y);
-      const dm = Math.max(0, Math.round((d - z.radius) * CFG.metersPerPx));
-      const ds = dm + 'm';
-      if (ds !== r.lastDist) { r.dist.textContent = ds; r.lastDist = ds; }
-      const deg = Math.round(Math.atan2(z.y - player.y, z.x - player.x) * 180 / Math.PI);
-      if (deg !== r.lastRot) { r.arrow.style.transform = 'rotate(' + deg + 'deg)'; r.lastRot = deg; }
-      const cls = 'zone-row' + (raid.activeZone === z ? ' active' : (i === nearestIdx ? ' nearest' : ''));
-      if (cls !== r.lastCls) { r.row.className = cls; r.lastCls = cls; }
-    }
-    if (el.zoneToggleVal && zoneRows.length) {
-      const ni = Math.max(0, Math.min(zoneRows.length - 1, nearestIdx));
-      const nr = zoneRows[ni];
-      const nz = raid.zones[ni];
-      if (nz && nr) {
-        const label = nz.code + ' ' + nr.lastDist;
-        if (label !== cache.zoneToggle) {
-          el.zoneToggleVal.textContent = label;
-          cache.zoneToggle = label;
-        }
-      }
-    }
-
-    // Extraction prompt
     const az = raid.activeZone;
+    const zoneText = az ? az.code + ' ' + az.name : (nearest ? nearest.code + ' ' + nearest.name : '');
+    const zoneDist = az && az.inside ? 'IN ZONE' : (nearest ? Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m' : '—');
+    if (zoneText !== cache.zoneText) {
+      cache.zoneText = zoneText;
+      if (el.tzText) el.tzText.textContent = zoneText;
+    }
+    if (zoneDist !== cache.zoneDist) {
+      cache.zoneDist = zoneDist;
+      if (el.tzDist) el.tzDist.textContent = zoneDist;
+    }
+    const zoneMode = az ? 'zone' : 'nearest';
+    if (zoneMode !== cache.zoneMode) {
+      cache.zoneMode = zoneMode;
+      if (el.tzIco) el.tzIco.classList.toggle('active', !!az);
+    }
+
+    // --- Target bar ---
+    updateTarget(combat, player);
+
+    // --- Extraction prompt ---
+    const extractingNow = !!(az && (az.inside || az.progress > 0.02));
     if (az && (az.inside || az.progress > 0.02)) {
       if (cache.promptShown !== true) {
-        el.prompt.classList.remove('hidden');
+        if (el.prompt) el.prompt.classList.remove('hidden');
         cache.promptShown = true;
         dismissHint();
       }
       const zoneLabel = az.name.toUpperCase();
       if (cache.promptZone !== zoneLabel) {
-        el.epZone.textContent = zoneLabel;
         cache.promptZone = zoneLabel;
+        if (el.epZone) el.epZone.textContent = zoneLabel;
       }
       const remain = Math.max(0, CFG.extractTime - az.progress);
       const tstr = remain.toFixed(1) + 's';
       if (tstr !== cache.promptTime) {
-        el.epTime.textContent = tstr;
         cache.promptTime = tstr;
+        if (el.epTime) el.epTime.textContent = tstr;
       }
       const frac = Math.min(1, az.progress / CFG.extractTime);
-      el.epFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+      if (el.epFill) el.epFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
     } else if (cache.promptShown !== false) {
-      el.prompt.classList.add('hidden');
+      if (el.prompt) el.prompt.classList.add('hidden');
       cache.promptShown = false;
     }
 
-    const extractingNow = !!(az && (az.inside || az.progress > 0.02));
+    // --- Inventory / pack ---
+    updateInventory(lootSys);
 
-    // --- Backpack widget ---
-    if (lootSys && lootSys.inv && el.pack) {
-      const inv = lootSys.inv;
-      const valStr = RS.Items.fmtValue(inv.carriedValue());
-      if (valStr !== cache.packVal) {
-        el.packValue.textContent = valStr;
-        cache.packVal = valStr;
-        el.pack.classList.toggle('carrying', inv.carriedValue() > 0);
-      }
-      const slotsStr = inv.slotsUsed() + '/' + inv.slots;
-      if (slotsStr !== cache.packSlots) {
-        el.packSlots.textContent = slotsStr;
-        cache.packSlots = slotsStr;
-      }
-      const weightStr = RS.Items.fmtWeight(inv.weight()) + ' / ' + inv.maxWeight + ' kg';
-      if (weightStr !== cache.packWeight) {
-        el.packWeight.textContent = weightStr;
-        cache.packWeight = weightStr;
-      }
-      const frac = U.clamp(inv.weight() / inv.maxWeight, 0, 1);
-      const q = Math.round(frac * 100) / 100;
-      if (q !== cache.packFill) {
-        el.packFill.style.transform = 'scaleX(' + q.toFixed(3) + ')';
-        cache.packFill = q;
-      }
-      const full = inv.slotsUsed() >= inv.slots || inv.weight() >= inv.maxWeight - 0.001;
-      if (full !== cache.packFull) {
-        el.pack.classList.toggle('full', full);
-        cache.packFull = full;
-      }
-    }
-
-    // --- Container interaction prompt / touch buttons ---
+    // --- Container interaction prompt and touch buttons ---
     if (lootSys) {
       const searching = lootSys.search;
       const near = lootSys.near;
@@ -823,28 +1159,28 @@
       if (ipKey !== cache.ipKey) {
         cache.ipKey = ipKey;
         if (!ipKey) {
-          el.interactPrompt.classList.add('hidden');
+          if (el.interactPrompt) el.interactPrompt.classList.add('hidden');
         } else {
-          el.interactPrompt.classList.remove('hidden');
+          if (el.interactPrompt) el.interactPrompt.classList.remove('hidden');
           if (searching) {
-            el.interactPrompt.classList.add('searching');
-            el.ipLabel.textContent = (searching.c.prog || 'SEARCHING') + ' ' + searching.c.name.toUpperCase();
+            if (el.interactPrompt) el.interactPrompt.classList.add('searching');
+            if (el.ipLabel) el.ipLabel.textContent = (searching.c.prog || 'SEARCHING') + ' ' + searching.c.name.toUpperCase();
             const frac = U.clamp(searching.t / searching.time, 0, 1);
-            el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+            if (el.ipFill) el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
             cache.ipFill = frac;
           } else {
-            el.interactPrompt.classList.remove('searching');
+            if (el.interactPrompt) el.interactPrompt.classList.remove('searching');
             const nearVerb = near.isNode ? near.verb : (near.state === 'opened' ? 'LOOT' : 'SEARCH');
-            el.ipLabel.textContent = nearVerb + ' ' + near.name.toUpperCase();
-            el.ipFill.style.transform = 'scaleX(0)';
+            if (el.ipLabel) el.ipLabel.textContent = nearVerb + ' ' + near.name.toUpperCase();
+            if (el.ipFill) el.ipFill.style.transform = 'scaleX(0)';
             cache.ipFill = 0;
           }
         }
       } else if (ipKey && searching) {
         const frac = U.clamp(searching.t / searching.time, 0, 1);
         if (Math.abs(frac - cache.ipFill) > 0.015) {
-          el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
           cache.ipFill = frac;
+          if (el.ipFill) el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
         }
       }
 
@@ -855,9 +1191,9 @@
           cache.interactBtnKey = btnKey;
           el.interactBtn.classList.toggle('hidden', !btnKey);
           el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
-          if (btnKey) {
+          if (btnKey && el.interactLabel) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
-            else if (near.isNode) el.interactLabel.textContent = near.verb;
+            else if (near.isNode) el.interactLabel.textContent = String(near.verb).toUpperCase();
             else if (near.state === 'opened') el.interactLabel.textContent = 'LOOT';
             else el.interactLabel.textContent = 'SEARCH';
           }
@@ -866,12 +1202,12 @@
           const frac = U.clamp(searching.t / searching.time, 0, 1);
           const pq = Math.round(frac * 40) / 40;
           if (pq !== cache.interactProg) {
-            el.interactBtn.style.setProperty('--prog', pq.toFixed(3));
             cache.interactProg = pq;
+            el.interactBtn.style.setProperty('--prog', pq.toFixed(3));
           }
         } else if (cache.interactProg !== -1) {
-          el.interactBtn.style.setProperty('--prog', '0');
           cache.interactProg = -1;
+          el.interactBtn.style.setProperty('--prog', '0');
         }
       }
 
@@ -883,11 +1219,12 @@
         if (healKey !== cache.healKey) {
           cache.healKey = healKey;
           el.healBtn.classList.toggle('hidden', !canHeal);
-          if (canHeal) el.healCount.textContent = String(stock);
+          if (canHeal && el.healCount) el.healCount.textContent = String(stock);
         }
       }
     }
 
+    updateSpells(combat, player);
     drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys);
   }
 
@@ -905,7 +1242,7 @@
     getObstacleCount: function () { return obstacleCount; },
     safeInsets: safeInsets,
     dismissHint,
-    closeZones: function () { setZonesExpanded(false); },
+    closeZones: function () { closeItemMenu(); },
     updateLayout: updateLayout,
     getTouchLayout: function () { return touchLayout; },
     positionHint: positionHint,

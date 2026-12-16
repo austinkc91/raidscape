@@ -96,7 +96,9 @@
     RS.Skills.startSession();
     state.enduranceDist = 0;
 
-    const seed = ((Math.random() * 0xffffffff) >>> 0) || 1;
+    const seed = (opts && opts.seed != null)
+      ? (((opts.seed >>> 0) || 1))
+      : (((Math.random() * 0xffffffff) >>> 0) || 1);
     world = RS.World.generate(seed);
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
@@ -149,8 +151,8 @@
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     RS.UI.showHint(
       input.isTouchUI()
-        ? 'Loot & mine nodes · Hold SPRINT to run · Extract'
-        : 'WASD move · Click fire · Shift sprint · E search/mine · H heal · I pack',
+        ? 'Cast spells · tap foes with Attack · loot chests & nodes · extract'
+        : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · H heal · I pack',
       7
     );
     RS.Audio.ambientStart();
@@ -160,6 +162,30 @@
 
   function returnToTitle() {
     goTitle();
+  }
+
+  // Debug helper for automated checks / staging: move the raider and snap the
+  // camera to the new spot. `angle` (optional) also sets the aim direction.
+  function debugTeleport(x, y, angle) {
+    if (!player || !world || state.screen !== 'raid') return false;
+    player.x = U.clamp(x, 24, world.w - 24);
+    player.y = U.clamp(y, 24, world.h - 24);
+    player.vx = 0; player.vy = 0;
+    if (typeof angle === 'number') {
+      player.angle = angle;
+      player.targetAngle = angle;
+      if (input) input.forcedAim = angle;
+    }
+    if (camera) {
+      const la = CFG.camera.lookAhead;
+      camera.x = player.x + Math.cos(player.angle) * la;
+      camera.y = player.y + Math.sin(player.angle) * la;
+      camera.shakeX = 0; camera.shakeY = 0;
+      camera.kickX = 0; camera.kickY = 0;
+      camera.trauma = 0;
+      camera.clampTo(world, W, H);
+    }
+    return true;
   }
 
   function finishRaid() {
@@ -174,7 +200,7 @@
       kills: raid.kills,
     };
     if (outcome === 'extracted' && RS.Skills) {
-      RS.Skills.addXp('endurance', RS.Skills.TUNING.enduranceExtractXp);
+      RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }
     const xpSummary = RS.Skills ? RS.Skills.sessionSummary() : null;
     if (RS.Skills) RS.Skills.endSession();
@@ -220,7 +246,7 @@
           const delta = raid.distance - state.enduranceDist;
           state.enduranceDist = raid.distance;
           if (delta > 0) {
-            RS.Skills.addXp('endurance', delta * CFG.metersPerPx * RS.Skills.TUNING.enduranceXpPerMeter);
+            RS.Skills.addXp('agility', delta * CFG.metersPerPx * RS.Skills.TUNING.agilityXpPerMeter);
           }
         }
         if (lootSys) lootSys.update(dt, input);
@@ -283,8 +309,9 @@
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
     if (combat) combat.drawEnemies(ctx, state.time);
-    if (combat) combat.drawBullets(ctx);
+    if (combat) combat.drawProjectiles(ctx);
     player.draw(ctx);
+    if (combat) combat.drawSplats(ctx, state.time);
     if (lootSys) lootSys.drawOverlay(ctx, state.time);
     RS.Render.drawFloats(ctx);
     ctx.restore();
@@ -402,10 +429,16 @@
     input = new RS.Input(canvas);
     api.input = input;
     api.deploy = deploy;
+    api.debugTeleport = debugTeleport;
     api.goHome = goHome;
     api.goTitle = goTitle;
     api.returnToTitle = returnToTitle;
-    RS.UI.onReload = function () { input.requestReload(); };
+    RS.UI.onAbility = function (id) {
+      if (state.screen === 'raid' && player && player.alive && input) input.queueAbility(id);
+    };
+    RS.UI.onPrayer = function () {
+      if (state.screen === 'raid' && player && player.alive && input) input.prayerPressed = true;
+    };
     RS.UI.onPack = function () {
       if (state.screen === 'raid' && lootSys && player && player.alive) RS.LootUI.openBackpack(lootSys);
     };

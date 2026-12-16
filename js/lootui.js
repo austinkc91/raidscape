@@ -160,11 +160,11 @@
       el.kicker.textContent = con.name.toUpperCase();
       el.headIco.innerHTML = RS.Icons.svg(con.icon);
       const n = con.items ? con.items.length : 0;
-      el.title.textContent = n > 0 ? 'SEARCHED — ' + n + (n === 1 ? ' STACK' : ' STACKS') : 'EMPTY';
+      el.title.textContent = n > 0 ? 'OPENED — ' + n + (n === 1 ? ' STACK' : ' STACKS') : 'EMPTY';
     } else {
-      el.kicker.textContent = 'BACKPACK';
+      el.kicker.textContent = 'PACK';
       el.headIco.innerHTML = RS.Icons.svg('pack');
-      el.title.textContent = 'CARRIED SUPPLY';
+      el.title.textContent = 'YOUR PACK';
     }
 
     // Tabs
@@ -181,7 +181,7 @@
       if (!items.length) {
         html += '<div class="loot-empty">' +
           '<div class="loot-empty-ico">' + RS.Icons.svg(con.icon) + '</div>' +
-          '<div class="loot-empty-title">CONTAINER EMPTY</div>' +
+          '<div class="loot-empty-title">EMPTY</div>' +
           '<div class="loot-empty-sub">Nothing left to take.</div>' +
           '</div>';
       } else {
@@ -208,7 +208,7 @@
       // Loadout supply (brought-in consumables)
       const hasLoadout = inv.consumables.length > 0;
       if (hasLoadout) {
-        html += '<div class="loot-group-title">LOADOUT SUPPLY</div>';
+        html += '<div class="loot-group-title">BROUGHT-IN POTIONS</div>';
         for (let i = 0; i < inv.consumables.length; i++) {
           const st = inv.consumables[i];
           const def = RS.ITEMS[st.id];
@@ -220,11 +220,11 @@
           });
         }
       }
-      html += '<div class="loot-group-title">BACKPACK <span>' + inv.slotsUsed() + '/' + inv.slots + ' SLOTS · ' + Items.fmtWeight(inv.weight()) + '</span></div>';
+      html += '<div class="loot-group-title">PACK <span>' + inv.slotsUsed() + '/' + inv.slots + ' SLOTS · ' + Items.fmtWeight(inv.weight()) + '</span></div>';
       if (!inv.items.length) {
         html += '<div class="loot-empty small">' +
-          '<div class="loot-empty-title">BACKPACK EMPTY</div>' +
-          '<div class="loot-empty-sub">Search reliquaries, vault coffers and crystal shrines to fill it.</div>' +
+          '<div class="loot-empty-title">PACK EMPTY</div>' +
+          '<div class="loot-empty-sub">Search chests, coffers and shrines to fill it.</div>' +
           '</div>';
       } else {
         for (let i = 0; i < inv.items.length; i++) {
@@ -236,7 +236,7 @@
             const canUse = loot.canUse('pack', i);
             btns += '<button class="lr-btn" type="button" data-act="use" data-where="pack" data-i="' + i + '"' + (canUse ? '' : ' disabled') + '>USE</button>';
           }
-          btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DISCARD</button>';
+          btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
           html += rowHtml(def, st.count, {
             meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + ' · ' + Items.summary(def),
             buttons: btns,

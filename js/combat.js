@@ -195,7 +195,33 @@
     this.moving = false;
     this.lootTier = def.lootTier;
     this.dropLoot = null;
+    // Elite / champion promotion (set by Combat._spawnEnemies).
+    this.rank = def.boss ? 'boss' : 'normal';
+    this.affix = null;
+    this.dmgMul = 1;
+    this.scale = 1;
+    this.rankLabel = '';
+    this.rankColor = '#f1e7cf';
   }
+
+  Enemy.prototype.promote = function (rank, affix) {
+    const info = RS.RANK_INFO[rank] || RS.RANK_INFO.normal;
+    this.rank = rank;
+    this.affix = affix || null;
+    const hpMul = info.hpMul * (affix && affix.hpMul ? affix.hpMul : 1);
+    const dmgMul = info.dmgMul * (affix && affix.dmgMul ? affix.dmgMul : 1);
+    this.maxHp = Math.max(1, Math.round(this.def.hp * hpMul));
+    this.hp = this.maxHp;
+    this.dmgMul = dmgMul;
+    this.scale = info.scale;
+    this.rankLabel = info.label;
+    this.rankColor = affix ? affix.color : info.color;
+    this.lootTier = Math.min(4, (this.def.lootTier || 1) + info.tierBonus);
+  };
+
+  Enemy.prototype.displayName = function () {
+    return this.affix ? this.affix.title + ' ' + this.def.name : this.def.name;
+  };
 
   Enemy.prototype.sees = function (p, world) {
     if (!p.alive) return false;
@@ -363,7 +389,8 @@
 
     if (this.kind === 'wraith' || this.kind === 'skeleton') this.updateOrbit(dt, c, canSee, dist);
     else if (this.kind === 'cultist') this.updateCultist(dt, c, canSee, dist);
-    else this.updateHeavy(dt, c, canSee, dist);
+    else if (this.kind === 'golem' || this.kind === 'lich') this.updateHeavy(dt, c, canSee, dist);
+    else this.updateMelee(dt, c, canSee, dist);
     this.applyTurn(dt);
   };
 
@@ -538,7 +565,7 @@
       if (d <= atk.radius + CFG.combat.playerHitRadius) {
         // falloff at the edge of the blast
         const fall = 1 - U.clamp((d - atk.radius * 0.5) / (atk.radius * 0.7), 0, 0.45);
-        const dmg = Math.round(atk.damage * fall);
+        const dmg = Math.round(atk.damage * fall * this.dmgMul);
         if (p.takeDamage(dmg, Math.atan2(p.y - ty, p.x - tx))) {
           c.onPlayerHit(dmg, tx, ty);
         }
@@ -548,6 +575,81 @@
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * TAU;
       RS.Render.spawnSmoke(tx + Math.cos(a) * atk.radius * 0.5, ty + Math.sin(a) * atk.radius * 0.5, a, 40 + Math.random() * 60);
+    }
+  };
+
+  // --- Chargers (zombies, goblins, spiders, hostile scavengers): rush in and lunge ---
+  Enemy.prototype.updateMelee = function (dt, c, canSee, dist) {
+    const def = this.def;
+    const atk = def.attack;
+    const p = c.player;
+    if (this.windup >= 0) {
+      this.windupT += dt;
+      this.brake(dt, c);
+      this.face(this.windupAng);
+      if (this.windupT >= atk.windup) this.strike(c, atk);
+      return;
+    }
+    if (canSee) {
+      const ang = Math.atan2(p.y - this.y, p.x - this.x);
+      this.face(ang);
+      if (dist > atk.range) {
+        this.steer(dt, c, p.x, p.y, def.speed);
+      } else {
+        this.brake(dt, c);
+        if (this.attackCd <= 0) {
+          this.windup = 0;
+          this.windupT = 0;
+          this.windupAng = ang;
+          const lunge = atk.lunge || 16;
+          this.knockVx = Math.cos(ang) * lunge * 9;
+          this.knockVy = Math.sin(ang) * lunge * 9;
+          RS.Render.spawnCastFlash(this.x + Math.cos(ang) * this.r, this.y + Math.sin(ang) * this.r, ang, 0.55);
+          RS.Audio.charge();
+        }
+      }
+    } else {
+      const d = Math.hypot(this.lastSeenX - this.x, this.lastSeenY - this.y);
+      if (d > 30) {
+        this.steer(dt, c, this.lastSeenX, this.lastSeenY, def.speed * 0.85);
+        this.face(Math.atan2(this.vy, this.vx));
+      } else {
+        this.brake(dt, c);
+        this.face(this.angle + Math.sin(this.phase * 2) * 0.03);
+      }
+    }
+  };
+
+  Enemy.prototype.strike = function (c, atk) {
+    this.cancelWindup();
+    this.attackCd = atk.cooldown;
+    this.flash = 1;
+    const p = c.player;
+    const ang = Math.atan2(p.y - this.y, p.x - this.x);
+    const d = Math.hypot(p.x - this.x, p.y - this.y);
+    RS.Audio.enemyCast(false, this.kind);
+    if (!p.alive) return;
+    if (d > atk.range + this.r + 26 || !losClear(c.world, this.x, this.y, p.x, p.y)) return;
+    const acc = atk.accuracy || 0.8;
+    if (c.rng() > acc) {
+      c.spawnSplat(p, '0', 'miss');
+      return;
+    }
+    const dmg = Math.round(atk.damage * this.dmgMul);
+    const applied = p.takeDamage(dmg, ang);
+    if (applied) {
+      const dealt = p.lastDamage || dmg;
+      c.spawnSplat(p, String(dealt), 'hit');
+      RS.Render.spawnBlood(p.x, p.y, ang, 5);
+      RS.Render.spawnDebris(p.x, p.y, 1, ang + Math.PI, 1);
+      RS.Render.hitStop(p.alive ? 0.05 : 0.15);
+      if (c.camera) {
+        c.camera.addShake(p.alive ? 0.28 : 0.55);
+        c.camera.kick(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4);
+      }
+      c.onPlayerHit(dealt, this.x, this.y);
+    } else {
+      c.spawnSplat(p, '0', 'miss');
     }
   };
 
@@ -665,7 +767,7 @@
     const side = this.kind === 'cultist' ? 5 : (this.kind === 'lich' ? 8 : 0);
     const mx = this.x + Math.cos(ang) * reach + Math.cos(ang + Math.PI / 2) * side;
     const my = this.y + Math.sin(ang) * reach + Math.sin(ang + Math.PI / 2) * side;
-    c.spawnProjectile(1, mx, my, a, atk.boltSpeed, atk.damage, atk.boltR, 2.0, atk.glow, 0, 0, 'enemy', this.kind);
+    c.spawnProjectile(1, mx, my, a, atk.boltSpeed, atk.damage * this.dmgMul, atk.boltR, 2.0, atk.glow, 0, 0, 'enemy', this.kind, atk.accuracy || 0.8);
     this.flash = 1;
     const dist = Math.hypot(c.player.x - this.x, c.player.y - this.y);
     RS.Audio.enemyCast(dist > 620, this.kind);
@@ -678,6 +780,7 @@
     this.hp -= dmg;
     this.hitFlash = 1;
     this.hpBarT = 3.5;
+    c.setTarget(this);
     if (this.state !== 'combat') this.alert(c, c.player.x, c.player.y);
     else this.alertT = def.loseTime;
     const knock = (c.player.weapon.def.knock || 90) * (1 - def.knockResist);
@@ -714,6 +817,7 @@
     this.hpBarT = 0;
     this.cancelWindup();
     this.burstLeft = 0;
+    if (c.target === this) { c.target = null; c.targetT = 0; }
     const cx = this.x, cy = this.y;
     if (this.kind === 'wraith') {
       RS.Render.spawnExplosion(cx, cy, 26, false);
@@ -802,27 +906,224 @@
     this.onKill = function () {};
     this.onPlayerHit = function () {};
     this.onEnemyDeath = null;
+    // Target tracking for the Diablo-style target bar (hit target / hovered foe).
+    this.target = null;
+    this.targetT = 0;
+    this.hover = null;
+    // OSRS hitsplats: a small pooled set of damage / miss markers in world space.
+    this.splatPool = [];
+    for (let i = 0; i < 32; i++) {
+      this.splatPool.push({ active: false, anchor: null, text: '', kind: 'hit', crit: false, t: 0, life: 1.5, stack: 0, seed: 0 });
+    }
+    this.splatCursor = 0;
     this._spawnEnemies();
   }
 
   Combat.prototype._spawnEnemies = function () {
     const world = this.world;
     const rng = this.rng;
-    const slots = [];
-    for (let i = 0; i < RS.ENEMY_POPULATION.length; i++) {
-      const pop = RS.ENEMY_POPULATION[i];
-      for (let k = 0; k < pop.count; k++) slots.push(pop.type);
+    const affixes = RS.CHAMPION_AFFIXES || [];
+    const pickAffix = function () { return affixes.length ? affixes[Math.floor(rng() * affixes.length)] : null; };
+    function spotClearForPack(px, py, def) {
+      if (px < 80 || py < 80 || px > world.w - 80 || py > world.h - 80) return false;
+      if (world.isBlocked(px, py, def.r + 8)) return false;
+      for (let z = 0; z < RS.ZONES.length; z++) {
+        const zn = RS.ZONES[z];
+        if (Math.hypot(px - zn.x, py - zn.y) < zn.radius + 120) return false;
+      }
+      for (let i = 0; i < packsPlaced.length; i++) {
+        if (Math.hypot(px - packsPlaced[i].x, py - packsPlaced[i].y) < 90) return false;
+      }
+      return true;
     }
-    // Fisher-Yates with the raid RNG so the order mixes per seed.
-    for (let i = slots.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      const tmp = slots[i]; slots[i] = slots[j]; slots[j] = tmp;
+    const packsPlaced = [];
+    const packs = RS.ENEMY_POPULATION;
+    for (let i = 0; i < packs.length; i++) {
+      const pop = packs[i];
+      const def = RS.ENEMY_TYPES[pop.type];
+      if (!def) continue;
+      // Choose a pack centre (bosses and single spawns use the standard clear spot).
+      let center = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
+      packsPlaced.push({ x: center.x, y: center.y });
+      const count = pop.count || 1;
+      let hasElite = false;
+      for (let k = 0; k < count; k++) {
+        let x = center.x, y = center.y;
+        if (k > 0) {
+          let placed = false;
+          for (let tries = 0; tries < 40; tries++) {
+            const a = rng() * TAU;
+            const d = 46 + rng() * 92;
+            const px = center.x + Math.cos(a) * d;
+            const py = center.y + Math.sin(a) * d;
+            if (!spotClearForPack(px, py, def)) continue;
+            let tooClose = false;
+            for (let e = 0; e < this.enemies.length; e++) {
+              if (Math.hypot(px - this.enemies[e].x, py - this.enemies[e].y) < def.r + this.enemies[e].r + 16) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            x = px; y = py; placed = true;
+            break;
+          }
+          if (!placed) {
+            const alt = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
+            x = alt.x; y = alt.y;
+          }
+        }
+        const en = new Enemy(pop.type, x, y, rng, world);
+        if (def.boss) {
+          en.promote('boss', null);
+        } else if (count >= 3) {
+          const roll = rng();
+          if (roll < 0.16) {
+            en.promote('champion', pickAffix());
+            hasElite = true;
+          } else if (roll < 0.40) {
+            en.promote('elite', null);
+            hasElite = true;
+          } else if (k === count - 1 && !hasElite) {
+            // Every full pack fields at least one elite or champion.
+            if (rng() < 0.5) { en.promote('champion', pickAffix()); }
+            else { en.promote('elite', null); }
+            hasElite = true;
+          }
+        } else if (count === 2 && k === 0 && rng() < 0.25) {
+          en.promote('elite', null);
+        }
+        this.enemies.push(en);
+      }
     }
-    for (let i = 0; i < slots.length; i++) {
-      const kind = slots[i];
-      const def = RS.ENEMY_TYPES[kind];
-      const spot = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
-      this.enemies.push(new Enemy(kind, spot.x, spot.y, rng, world));
+  };
+
+  Combat.prototype.setTarget = function (en) {
+    if (!en || !en.alive) return;
+    this.target = en;
+    this.targetT = 4.0;
+  };
+
+  Combat.prototype.getTargetInfo = function () {
+    let e = this.target;
+    if (!e || !e.alive) e = this.hover && this.hover.alive ? this.hover : null;
+    if (!e) return null;
+    const info = RS.RANK_INFO[e.rank] || RS.RANK_INFO.normal;
+    const affix = e.affix;
+    return {
+      name: e.displayName(),
+      baseName: e.def.name,
+      hp: Math.max(0, Math.ceil(e.hp)),
+      maxHp: e.maxHp,
+      frac: U.clamp(e.hp / Math.max(1, e.maxHp), 0, 1),
+      rank: e.rank,
+      rankLabel: info.label,
+      rankColor: affix ? affix.color : info.color,
+      affixTitle: affix ? affix.title : '',
+      affixColor: affix ? affix.color : null,
+      boss: e.rank === 'boss',
+    };
+  };
+
+  // ------------------------------------------------------------ hitsplats
+  Combat.prototype.spawnSplat = function (anchor, text, kind, crit) {
+    if (!anchor) return;
+    let stack = 0;
+    for (let i = 0; i < this.splatPool.length; i++) {
+      const s = this.splatPool[i];
+      if (s.active && s.anchor === anchor && s.t < 0.42) stack++;
+    }
+    let slot = null;
+    for (let i = 0; i < this.splatPool.length; i++) {
+      if (!this.splatPool[i].active) { slot = this.splatPool[i]; break; }
+    }
+    if (!slot) {
+      // Recycle the oldest active splat.
+      this.splatCursor = (this.splatCursor + 1) % this.splatPool.length;
+      slot = this.splatPool[this.splatCursor];
+    }
+    slot.active = true;
+    slot.anchor = anchor;
+    slot.text = String(text);
+    slot.kind = kind || 'hit';
+    slot.crit = !!crit;
+    slot.t = 0;
+    slot.life = kind === 'miss' ? 1.35 : 1.55;
+    slot.stack = Math.min(stack, 4);
+    slot.seed = Math.random() * TAU;
+  };
+
+  Combat.prototype.updateSplats = function (dt) {
+    for (let i = 0; i < this.splatPool.length; i++) {
+      const s = this.splatPool[i];
+      if (!s.active) continue;
+      s.t += dt;
+      if (s.t >= s.life) s.active = false;
+    }
+  };
+
+  Combat.prototype.drawSplats = function (ctx, time) {
+    for (let i = 0; i < this.splatPool.length; i++) {
+      const s = this.splatPool[i];
+      if (!s.active || !s.anchor) continue;
+      const anchor = s.anchor;
+      const f = U.clamp(s.t / s.life, 0, 1);
+      const pop = Math.min(1, s.t / 0.12);
+      const scale = 0.62 + 0.38 * (1 - Math.pow(1 - pop, 3));
+      const alpha = f > 0.72 ? 1 - (f - 0.72) / 0.28 : 1;
+      const rise = -10 * f - s.stack * 13;
+      const ax = anchor.x;
+      // Sit over the body, below the health bar / nameplate so both stay readable.
+      const ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(ax, ay);
+      ctx.scale(scale, scale);
+
+      // OSRS-style 4-lobed splat blob.
+      const R = 15.5;
+      const drawBlob = function (radius, ox, oy) {
+        ctx.beginPath();
+        for (let k = 0; k <= 24; k++) {
+          const a = (k / 24) * TAU;
+          const rr = radius * (0.9 + 0.13 * Math.cos(a * 4));
+          const x = ox + Math.cos(a) * rr, y = oy + Math.sin(a) * rr;
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      };
+
+      // drop shadow / outline
+      ctx.fillStyle = 'rgba(12,6,2,0.6)';
+      drawBlob(R + 2.2, 0, 2.2); ctx.fill();
+      const fill = s.kind === 'miss' ? '#3f63d2' : (s.crit ? '#e0702c' : '#c9342c');
+      const hi = s.kind === 'miss' ? '#6a8cff' : (s.crit ? '#ffa14d' : '#ff6a5f');
+      ctx.fillStyle = fill;
+      drawBlob(R, 0, 0); ctx.fill();
+      ctx.strokeStyle = '#2a1004';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      // inner flat highlight (top-left lobe)
+      ctx.save();
+      ctx.beginPath();
+      drawBlob(R - 3, 0, 0);
+      ctx.clip();
+      ctx.fillStyle = hi;
+      ctx.globalAlpha *= 0.35;
+      ctx.beginPath();
+      ctx.ellipse(-R * 0.28, -R * 0.32, R * 0.75, R * 0.42, -0.5, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+
+      // number
+      ctx.font = '800 ' + (s.kind === 'miss' ? '15px' : '16px') + ' ui-monospace, "SF Mono", Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(20,8,4,0.85)';
+      ctx.strokeText(s.text, 0, 1);
+      ctx.fillStyle = '#fff6e8';
+      ctx.fillText(s.text, 0, 1);
+
+      ctx.restore();
     }
   };
 
@@ -854,7 +1155,7 @@
     this.onAlert(e);
   };
 
-  Combat.prototype.spawnProjectile = function (owner, x, y, ang, speed, damage, r, life, color, knock, pierce, kind, spell) {
+  Combat.prototype.spawnProjectile = function (owner, x, y, ang, speed, damage, r, life, color, knock, pierce, kind, spell, accuracy) {
     let b = null;
     for (let k = 0; k < this.maxProjectiles; k++) {
       this.pcur = (this.pcur + 1) % this.maxProjectiles;
@@ -875,6 +1176,7 @@
     b.pierce = pierce || 0;
     b.kind = kind || '';
     b.spell = spell || '';
+    b.accuracy = (typeof accuracy === 'number') ? accuracy : 1;
     b._lastHit = null;
     return b;
   };
@@ -884,13 +1186,30 @@
     if (!en || !en.alive) return false;
     const killed = en.hit(dmg, ang, this, hx, hy);
     this.raid.damageDealt += dmg;
+    this.setTarget(en);
     if (RS.Skills) {
       const tn = RS.Skills.TUNING;
       const tier = en.lootTier || 1;
-      RS.Skills.addXp(skillId, dmg * tn.damageXp + (killed ? tn.killXpPerTier * tier : 0));
+      const base = dmg * tn.damageXp + (killed ? tn.killXpPerTier * tier : 0);
+      if (skillId === 'melee') {
+        RS.Skills.addXp('attack', base);
+        RS.Skills.addXp('strength', base);
+        RS.Skills.addXp('hitpoints', base * 0.4);
+        if (killed) RS.Skills.addXp('defence', tn.killXpPerTier * tier * 0.5);
+      } else if (skillId === 'magic') {
+        RS.Skills.addXp('magic', base);
+        RS.Skills.addXp('hitpoints', base * 0.4);
+        if (killed) RS.Skills.addXp('defence', tn.killXpPerTier * tier * 0.5);
+      } else if (skillId === 'ranged') {
+        RS.Skills.addXp('ranged', base);
+        RS.Skills.addXp('hitpoints', base * 0.4);
+        if (killed) RS.Skills.addXp('defence', tn.killXpPerTier * tier * 0.5);
+      } else {
+        RS.Skills.addXp(skillId, base);
+      }
     }
     RS.Render.registerHit(killed);
-    RS.Render.spawnFloat(String(Math.round(dmg)), hx + (Math.random() - 0.5) * 10, hy - 12, killed ? '#ff7b6a' : '#ffe0b0', killed ? 16 : 13);
+    this.spawnSplat(en, String(Math.round(dmg)), 'hit', false);
     if (!killed && !silent) RS.Audio.hit();
     return killed;
   };
@@ -899,10 +1218,12 @@
     const p = this.player;
     const w = p.weapon;
     const def = w.def;
-    const mstats = RS.Skills ? RS.Skills.magicStats() : { spreadMul: 1 };
-    const rstats = RS.Skills ? RS.Skills.rangedStats() : { damageMul: 1, spreadMul: 1 };
+    const mstats = RS.Skills ? RS.Skills.magicStats() : { spreadMul: 1, damageMul: 1 };
+    const rstats = RS.Skills ? RS.Skills.rangedStats() : { damageMul: 1, spreadMul: 1, accuracy: 0.85 };
     const accMul = def.kind === 'magic' ? mstats.spreadMul : rstats.spreadMul;
-    const dmgMul = def.kind === 'ranged' ? rstats.damageMul : 1;
+    const dmgMul = def.kind === 'ranged' ? rstats.damageMul : (mstats.damageMul || 1);
+    const accuracy = def.kind === 'ranged' ? (rstats.accuracy || 0.85)
+      : Math.min(0.96, 0.86 + (1 - (mstats.spreadMul || 1)) * 0.24);
     const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul;
     const bolts = def.bolts || 1;
     const aim = p.angle;
@@ -912,7 +1233,7 @@
     const my = p.y + Math.sin(aim) * 44 + Math.sin(perp) * side;
     for (let i = 0; i < bolts; i++) {
       const boltAngle = aim + (this.rng() - 0.5) * 2 * spread;
-      this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell);
+      this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, accuracy);
     }
     p.mana = Math.max(0, p.mana - def.manaCost);
     w.shotsFired += 1;
@@ -935,11 +1256,12 @@
     const p = this.player;
     const w = p.weapon;
     const def = w.def;
-    const mstats = RS.Skills ? RS.Skills.meleeStats() : { damageMul: 1, swingMul: 1 };
+    const mstats = RS.Skills ? RS.Skills.meleeStats() : { damageMul: 1, swingMul: 1, accuracy: 0.85 };
     const aim = p.angle;
     const reach = def.reach || 96;
     const halfArc = def.arc || 0.75;
     const dmg = def.damage * mstats.damageMul;
+    const acc = mstats.accuracy || 0.85;
     w.cooldown = 1 / (def.fireRate * mstats.swingMul);
     w.kick = def.kick;
     w.flash = 1;
@@ -954,6 +1276,11 @@
       const angTo = Math.atan2(dy, dx);
       if (Math.abs(U.angleDiff(aim, angTo)) > halfArc + Math.atan2(e.r, Math.max(d, 1))) continue;
       if (worldSegBlocked(this.world, p.x, p.y, e.x, e.y)) continue;
+      if (this.rng() > acc) {
+        this.spawnSplat(e, '0', 'miss');
+        this.setTarget(e);
+        continue;
+      }
       this._applyDamage(e, dmg, angTo, 'melee', e.x, e.y, true);
     }
     this.fx.push({ type: 'slash', x: p.x, y: p.y, ang: aim, arc: halfArc, reach: reach, color: def.glow || '#e6dfd2', t: 0, life: 0.22 });
@@ -1128,9 +1455,9 @@
     const world = this.world;
     const player = this.player;
     const enemies = this.enemies;
-    const bullets = this.projectiles;
-    for (let i = 0; i < bullets.length; i++) {
-      const b = bullets[i];
+    const shots = this.projectiles;
+    for (let i = 0; i < shots.length; i++) {
+      const b = shots[i];
       if (!b.active) continue;
       b.life -= dt;
       if (b.life <= 0) { b.active = false; continue; }
@@ -1165,6 +1492,14 @@
             const hx = nx - Math.cos(ang) * en.r * 0.5;
             const hy = ny - Math.sin(ang) * en.r * 0.5;
             const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
+            if (this.rng() > b.accuracy) {
+              // Missed spell / arrow: blue OSRS 0 hitsplat over the target.
+              this.spawnSplat(en, '0', 'miss');
+              this.setTarget(en);
+              RS.Render.spawnSmoke(nx, ny, ang, 10);
+              hitAny = true;
+              break;
+            }
             this._applyDamage(en, b.damage, ang, skillId, hx, hy);
             if (b.pierce > 0) {
               // Punch through: remember this target so it isn't hit twice.
@@ -1183,18 +1518,27 @@
           const rr = CFG.combat.playerHitRadius + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {
             const ang = Math.atan2(b.vy, b.vx);
+            if (this.rng() > b.accuracy) {
+              // Enemy bolt went wide: blue 0 hitsplat over the player.
+              this.spawnSplat(player, '0', 'miss');
+              RS.Render.spawnSmoke(nx, ny, ang, 10);
+              b.active = false;
+              continue;
+            }
             const applied = player.takeDamage(b.damage, ang);
             if (applied) {
               const dealt = player.lastDamage || b.damage;
+              this.spawnSplat(player, String(dealt), 'hit', !player.alive);
               RS.Render.spawnBlood(player.x, player.y, ang, 7);
               RS.Render.spawnDebris(player.x, player.y, 2, ang + Math.PI, 1);
-              RS.Render.spawnFloat('-' + dealt, player.x + (Math.random() - 0.5) * 14, player.y - 26, '#ff6b5a', 14);
               RS.Render.hitStop(player.alive ? 0.065 : 0.16);
               if (this.camera) {
                 this.camera.addShake(player.alive ? 0.36 : 0.7);
                 this.camera.kick(Math.cos(ang) * 3, Math.sin(ang) * 3);
               }
               this.onPlayerHit(dealt, b.px, b.py);
+            } else {
+              this.spawnSplat(player, '0', 'miss');
             }
             b.active = false;
             continue;
@@ -1270,6 +1614,37 @@
     }
     this.updateProjectiles(dt);
     this.updateFx(dt);
+    this.updateSplats(dt);
+    this.updateTarget(dt, input);
+  };
+
+  // Track the Diablo-style target bar: hovered foe under the mouse, or the last
+  // foe hit / shot at (fades out after a few seconds).
+  Combat.prototype.updateTarget = function (dt, input) {
+    this.targetT = Math.max(0, this.targetT - dt);
+    this.hover = null;
+    if (input && input.mouseActive) {
+      const cam = this.camera;
+      const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+      const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
+      const wx = cx + (input.mouse.x - window.innerWidth / 2);
+      const wy = cy + (input.mouse.y - window.innerHeight / 2);
+      let best = null, bestD = Infinity;
+      const list = this.enemies;
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (!e.alive || e.removed) continue;
+        const d = Math.hypot(e.x - wx, e.y - wy);
+        const rad = e.r * (e.scale || 1) + 10;
+        if (d <= rad && d < bestD) { best = e; bestD = d; }
+      }
+      if (best) {
+        this.hover = best;
+        this.target = best;
+        if (this.targetT < 1.4) this.targetT = 1.4;
+      }
+    }
+    if (this.target && (!this.target.alive || this.targetT <= 0)) this.target = null;
   };
 
   Combat.prototype.aliveCount = function () {
@@ -2143,12 +2518,12 @@
   };
 
   Combat.prototype.drawProjectiles = function (ctx) {
-    const bullets = this.projectiles;
+    const shots = this.projectiles;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    for (let i = 0; i < bullets.length; i++) {
-      const b = bullets[i];
+    for (let i = 0; i < shots.length; i++) {
+      const b = shots[i];
       if (!b.active) continue;
       const tailX = b.x - b.vx * 0.032;
       const tailY = b.y - b.vy * 0.032;
@@ -2313,6 +2688,422 @@
         }
         ctx.restore();
       }
+    }
+  };
+
+  // =====================================================================
+  // OSRS art pass for enemies — chunky flat-shaded sprites with dark outlines.
+  // Drawn in local space (facing +x) and rotated by the enemy's heading.
+  // =====================================================================
+  function fr(ctx, x, y, w, h, r, fill, stroke, lw) {
+    U.roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.8; ctx.stroke(); }
+  }
+  function fc(ctx, x, y, r, fill, stroke, lw) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.8; ctx.stroke(); }
+  }
+  function limb(ctx, x0, y0, x1, y1, color, lw, out) {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = out; ctx.lineWidth = lw + 3;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  function glow(ctx, x, y, r, color, alpha) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 0.4, x, y, r);
+    g.addColorStop(0, hexA(color, alpha));
+    g.addColorStop(1, hexA(color, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  const OUT = '#1a120a';
+
+  function osrsEnemyArt(ctx, e, time) {
+    const bob = Math.sin(time * 5 + e.phase) * 1.2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const kind = e.kind;
+
+    if (kind === 'skeleton') {
+      ctx.translate(0, bob);
+      // legs / feet
+      limb(ctx, -7, 4, -13, 4.5, '#c9c0a4', 2.6, OUT);
+      limb(ctx, -7, -4, -13, -4.5, '#c9c0a4', 2.6, OUT);
+      // ribcage torso
+      fr(ctx, -10, -8, 17, 16, 5, '#e6dfc4', OUT, 2);
+      ctx.strokeStyle = '#8f856a'; ctx.lineWidth = 1.4;
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath(); ctx.moveTo(-6, k * 3.4); ctx.lineTo(4, k * 3.4); ctx.stroke();
+      }
+      // arms + shield hand
+      limb(ctx, 2, -7, 9, -10, '#e6dfc4', 2.8, OUT);
+      limb(ctx, 2, 7, 9, 10, '#e6dfc4', 2.8, OUT);
+      // skull
+      fc(ctx, 8, 0, 7.2, '#efe7cd', OUT, 2);
+      fc(ctx, 10.6, -2.6, 1.5, '#241a0c');
+      fc(ctx, 10.6, 2.6, 1.5, '#241a0c');
+      ctx.strokeStyle = '#4a3f28'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(8, 4.4); ctx.lineTo(12.4, 4.4); ctx.stroke();
+      // rusty sword (forearm)
+      ctx.strokeStyle = OUT; ctx.lineWidth = 5.4;
+      ctx.beginPath(); ctx.moveTo(7, 10); ctx.lineTo(26, 5); ctx.stroke();
+      ctx.strokeStyle = '#cbb273'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(8, 10); ctx.lineTo(25, 5.4); ctx.stroke();
+      ctx.strokeStyle = '#7a5c2e'; ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.moveTo(7, 10.6); ctx.lineTo(10.4, 9.4); ctx.stroke();
+      // shield on back arm
+      fc(ctx, -4, -9, 5, '#8a6c3c', OUT, 2);
+      fc(ctx, -4, -9, 1.8, '#c9a15a');
+    } else if (kind === 'zombie') {
+      ctx.translate(0, bob * 0.5);
+      // legs
+      limb(ctx, -6, 5, -13, 6.6, '#6a4b33', 3.4, OUT);
+      limb(ctx, -6, -5, -13, -6.6, '#6a4b33', 3.4, OUT);
+      // ragged torso
+      fr(ctx, -10, -9, 16, 18, 5, '#6d4c33', OUT, 2);
+      ctx.fillStyle = '#3c2a1c';
+      ctx.beginPath(); ctx.moveTo(-10, 7); ctx.lineTo(-5, 9.5); ctx.lineTo(-2, 7.4); ctx.lineTo(2, 9.6); ctx.lineTo(6, 8.4); ctx.lineTo(6, 9); ctx.lineTo(-10, 9); ctx.closePath(); ctx.fill();
+      // outstretched arms
+      limb(ctx, 3, -8, 17, -6.4, '#86b47a', 3.6, OUT);
+      limb(ctx, 3, 8, 17, 6.4, '#86b47a', 3.6, OUT);
+      fc(ctx, 17.6, -6.2, 2.7, '#86b47a', OUT, 1.8);
+      fc(ctx, 17.6, 6.2, 2.7, '#86b47a', OUT, 1.8);
+      // head
+      fc(ctx, 8, 0, 7.2, '#86b47a', OUT, 2);
+      fc(ctx, 10.6, -2.4, 1.5, '#241a0c');
+      fc(ctx, 10.6, 2.4, 1.5, '#241a0c');
+      ctx.strokeStyle = '#2f3d22'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(7, 4.4); ctx.lineTo(12.2, 4.4); ctx.stroke();
+    } else if (kind === 'goblin') {
+      ctx.translate(0, bob);
+      limb(ctx, -5, 4, -10, 5, '#6fa84a', 2.8, OUT);
+      limb(ctx, -5, -4, -10, -5, '#6fa84a', 2.8, OUT);
+      fr(ctx, -8, -7, 13, 14, 4, '#7c5a35', OUT, 2);
+      ctx.fillStyle = '#4e3520'; ctx.fillRect(-8, 3, 13, 4);
+      // head with ears
+      fc(ctx, 5, 0, 6.2, '#6fa84a', OUT, 2);
+      ctx.fillStyle = '#6fa84a'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(3, -5.4); ctx.lineTo(0, -9.2); ctx.lineTo(5, -6.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, 5.4); ctx.lineTo(0, 9.2); ctx.lineTo(5, 6.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      fc(ctx, 8, -2.4, 1.4, '#ffe07a');
+      fc(ctx, 8, 2.4, 1.4, '#ffe07a');
+      ctx.strokeStyle = '#2f3d22'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(7.4, 4.2); ctx.lineTo(10.2, 4.2); ctx.stroke();
+      // spiked club
+      ctx.strokeStyle = OUT; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(5, 8); ctx.lineTo(23, 8); ctx.stroke();
+      ctx.strokeStyle = '#8a6234'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(6, 8); ctx.lineTo(22, 8); ctx.stroke();
+      fc(ctx, 23.4, 8, 3.4, '#a98048', OUT, 1.8);
+    } else if (kind === 'spider') {
+      ctx.translate(0, bob * 0.7);
+      // 8 legs
+      for (let side = -1; side <= 1; side += 2) {
+        const legs = [[-4, 8, 4, 12], [0, 4, 13, 9], [7, 3, 20, 10], [10, 0, 24, 12]];
+        for (let k = 0; k < legs.length; k++) {
+          const L = legs[k];
+          const lx = side < 0 ? -L[0] : L[0];
+          const ly = side < 0 ? -L[1] : L[1];
+          limb(ctx, L[0] * 0.7, side * 5, lx + 4, ly * 1.1, '#3b2d4f', 2.4, OUT);
+        }
+      }
+      fc(ctx, -6, 0, 9.4, '#2f2540', OUT, 2);
+      fc(ctx, -7, -2, 4.2, '#463860');
+      fc(ctx, 6, 0, 6.6, '#413358', OUT, 2);
+      fc(ctx, 10, -2.6, 1.7, '#ff5a3c');
+      fc(ctx, 10, 2.6, 1.7, '#ff5a3c');
+      fc(ctx, 11, 0, 1.5, '#ff5a3c');
+      ctx.strokeStyle = '#d9c9ff'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(11, 3.2); ctx.lineTo(14.6, 4.6); ctx.moveTo(11, -3.2); ctx.lineTo(14.6, -4.6); ctx.stroke();
+    } else if (kind === 'raider') {
+      ctx.translate(0, bob);
+      limb(ctx, -6, 5, -11, 5.6, '#5c4326', 3, OUT);
+      limb(ctx, -6, -5, -11, -5.6, '#5c4326', 3, OUT);
+      fr(ctx, -9, -9, 15, 18, 5, '#6f4e2f', OUT, 2);
+      ctx.fillStyle = '#c9a15a'; ctx.fillRect(-9, 2, 15, 3);
+      // hood
+      fc(ctx, 7, 0, 6.6, '#4a3020', OUT, 2);
+      fc(ctx, 9, 0, 4.8, '#c9a07a');
+      fc(ctx, 10.6, -2, 1.3, '#241a0c');
+      fc(ctx, 10.6, 2, 1.3, '#241a0c');
+      // axe
+      limb(ctx, 4, 9, 21, 8, '#7a5a35', 3, OUT);
+      ctx.fillStyle = '#a7a8b0'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(19, 5.2); ctx.lineTo(26, 7.8); ctx.lineTo(23.4, 11.4); ctx.lineTo(19, 10.4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (kind === 'cultist') {
+      ctx.translate(0, bob * 1.4);
+      // robe skirt
+      fr(ctx, -11, -9, 17, 19, 6, '#6a1f26', OUT, 2);
+      ctx.fillStyle = '#8a2e36';
+      ctx.beginPath(); ctx.moveTo(-11, 7); ctx.lineTo(-11, 10.6); ctx.lineTo(-6, 8.6); ctx.lineTo(-1, 10.8); ctx.lineTo(4, 9); ctx.lineTo(6, 9); ctx.lineTo(6, 7); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#d9a23c'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-11, 4.4); ctx.lineTo(6, 4.4); ctx.stroke();
+      // hood
+      fc(ctx, 4, 0, 8.2, '#8a2e36', OUT, 2);
+      fc(ctx, 5.4, 0, 5.2, '#2a1014');
+      fc(ctx, 8, -1.6, 1.4, '#ffd36b');
+      fc(ctx, 8, 1.6, 1.4, '#ffd36b');
+      glow(ctx, 8, 0, 7, '#ff9a3c', 0.5 + 0.2 * Math.sin(time * 4 + e.phase));
+      // staff with ember orb
+      limb(ctx, 3, 8, 27, 6, '#5a3a22', 3, OUT);
+      fc(ctx, 28, 6, 3.6, '#ff8c6b', OUT, 1.8);
+      glow(ctx, 28, 6, 11, '#ff7a3c', 0.55 + 0.2 * Math.sin(time * 6 + e.phase));
+    } else if (kind === 'wraith') {
+      ctx.translate(0, bob * 1.8);
+      // spectral wisp tails
+      ctx.fillStyle = 'rgba(116,90,196,0.65)';
+      ctx.beginPath();
+      ctx.moveTo(-8, 6);
+      ctx.bezierCurveTo(-16, 14, -11, 21, -16, 26);
+      ctx.bezierCurveTo(-9, 23, -3, 17, -1, 10);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-7, -5);
+      ctx.bezierCurveTo(-15, -12, -11, -18, -15, -23);
+      ctx.bezierCurveTo(-8, -21, -2, -14, 0, -8);
+      ctx.closePath(); ctx.fill();
+      // cloak
+      fr(ctx, -9, -11, 19, 22, 8, '#4f3a8c', OUT, 2);
+      fr(ctx, -4, -7, 11, 14, 4, '#7359c9');
+      // hood
+      fc(ctx, 4, 0, 7.4, '#352765', OUT, 2);
+      fc(ctx, 6, 0, 4.6, '#1c1436');
+      const blink = 0.7 + 0.3 * Math.sin(time * 5 + e.phase);
+      fc(ctx, 8.4, -1.8, 1.4, 'rgba(220,205,255,' + blink.toFixed(3) + ')');
+      fc(ctx, 8.4, 1.8, 1.4, 'rgba(220,205,255,' + blink.toFixed(3) + ')');
+      glow(ctx, 4, 0, 18, '#9b7cff', 0.35 + 0.15 * Math.sin(time * 3 + e.phase));
+    } else if (kind === 'golem') {
+      ctx.translate(0, bob * 0.3);
+      // legs
+      fr(ctx, -17, -14, 11, 12, 3, '#7c7765', OUT, 2.2);
+      fr(ctx, -17, 2, 11, 12, 3, '#7c7765', OUT, 2.2);
+      fr(ctx, -15, -12, 8, 7, 2, '#9c9682');
+      fr(ctx, -15, 5, 8, 7, 2, '#9c9682');
+      // arms
+      fr(ctx, 2, -18, 13, 8, 3, '#8d8876', OUT, 2.2);
+      fr(ctx, 2, 10, 13, 8, 3, '#8d8876', OUT, 2.2);
+      fc(ctx, 17, -14, 4.6, '#a39d88', OUT, 2);
+      fc(ctx, 17, 14, 4.6, '#a39d88', OUT, 2);
+      // torso
+      fr(ctx, -9, -14, 21, 28, 5, '#8d8876', OUT, 2.4);
+      ctx.fillStyle = '#9c9682';
+      ctx.beginPath(); ctx.moveTo(-9, -14); ctx.lineTo(-2, -14); ctx.lineTo(-9, -6); ctx.closePath(); ctx.fill();
+      // cracks
+      ctx.strokeStyle = '#4c483c'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-5, -8); ctx.lineTo(2, -4); ctx.lineTo(-1, 2); ctx.lineTo(4, 6); ctx.stroke();
+      // head
+      fr(ctx, 7, -7, 13, 14, 4, '#a39d88', OUT, 2.2);
+      ctx.fillStyle = '#2a261e';
+      ctx.fillRect(12, -3.6, 3.4, 2.4);
+      ctx.fillRect(12, 1.2, 3.4, 2.4);
+      // rune core
+      const p = 0.6 + 0.4 * Math.sin(time * 3 + e.phase);
+      fc(ctx, 3, 0, 3.8, 'rgba(255,170,90,' + (0.6 + 0.4 * p).toFixed(3) + ')', '#3b3020', 1.6);
+      glow(ctx, 3, 0, 13, '#ff9a3c', 0.3 + 0.25 * p);
+    } else if (kind === 'lich') {
+      ctx.translate(0, bob * 0.8);
+      // ragged cloak
+      ctx.fillStyle = '#2a1e50'; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, -10); ctx.lineTo(-17, -4); ctx.lineTo(-13, -2); ctx.lineTo(-18, 5); ctx.lineTo(-12, 7);
+      ctx.lineTo(-16, 14); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+      fr(ctx, -10, -11, 20, 22, 7, '#3d2c6e', OUT, 2.2);
+      ctx.fillStyle = '#e7c27a';
+      ctx.fillRect(-10, 3.6, 20, 2.4);
+      ctx.fillStyle = '#5a47a0';
+      ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(2, -7); ctx.lineTo(-3, 0); ctx.closePath(); ctx.fill();
+      // skull + crown
+      fc(ctx, 6, 0, 7.4, '#e8e0c8', OUT, 2);
+      fc(ctx, 9.2, -2.6, 1.7, '#1c1436');
+      fc(ctx, 9.2, 2.6, 1.7, '#1c1436');
+      fc(ctx, 9.2, -2.6, 1.0, '#c7a4ff');
+      fc(ctx, 9.2, 2.6, 1.0, '#c7a4ff');
+      ctx.fillStyle = '#e7c27a'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -5.2); ctx.lineTo(2.6, -8.6); ctx.lineTo(4.4, -5.8); ctx.lineTo(6.4, -9.4); ctx.lineTo(8.4, -5.8);
+      ctx.lineTo(10.4, -8.6); ctx.lineTo(13, -5.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#4a3f28'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(6, 4.4); ctx.lineTo(11.4, 4.4); ctx.stroke();
+      // void staff
+      limb(ctx, 4, 9, 30, 7, '#352765', 3.2, OUT);
+      fc(ctx, 32, 7, 4.2, '#c9a4ff', OUT, 1.8);
+      glow(ctx, 32, 7, 14, '#b48cff', 0.5 + 0.25 * Math.sin(time * 4 + e.phase));
+    } else {
+      ctx.translate(0, bob);
+      fc(ctx, 0, 0, 10, '#6a5a48', OUT, 2);
+    }
+    // brief hit flash over the whole sprite
+    if (e.hitFlash > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, e.hitFlash) * 0.5;
+      fc(ctx, 4, 0, 21, '#fff3d6');
+      ctx.restore();
+    }
+  }
+
+  function osrsCorpseArt(ctx, e, time) {
+    const fade = U.clamp(1 - (e.deadT - 6) / 3, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = fade * 0.85;
+    ctx.translate(e.x, e.y);
+    // flat dark shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(2, 6, e.r * 1.3, e.r * 0.75, 0, 0, TAU); ctx.fill();
+    ctx.rotate(e.angle + 0.6);
+    const s = (e.scale || 1) * 0.92;
+    ctx.scale(s, s * 0.72);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+    if (e.kind === 'golem') {
+      fr(ctx, -18, -12, 24, 18, 5, '#7c7765', OUT, 2.2);
+      fr(ctx, 4, -10, 13, 14, 4, '#a39d88', OUT, 2.2);
+      fc(ctx, 12, -4, 2.6, '#ffb066');
+    } else if (e.kind === 'lich') {
+      fr(ctx, -16, -11, 24, 20, 7, '#3d2c6e', OUT, 2.2);
+      fc(ctx, 6, -2, 6.2, '#e8e0c8', OUT, 2);
+      fc(ctx, 8, -2, 1.4, '#c7a4ff');
+      ctx.strokeStyle = '#e7c27a'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(0, 7); ctx.lineTo(8, 7); ctx.stroke();
+    } else if (e.kind === 'wraith') {
+      ctx.globalAlpha *= 0.7;
+      fr(ctx, -10, -8, 22, 16, 7, '#5a4499', OUT, 2);
+      fc(ctx, 6, -2, 3.2, '#c7b4ff');
+    } else if (e.kind === 'spider') {
+      fc(ctx, -4, 0, 8, '#2f2540', OUT, 2);
+      fc(ctx, 6, 0, 5, '#413358', OUT, 2);
+      ctx.strokeStyle = '#3b2d4f'; ctx.lineWidth = 2.2;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath(); ctx.moveTo(-8, k * 3 - 3); ctx.lineTo(-16, k * 4 - 5); ctx.stroke();
+      }
+    } else if (e.kind === 'cultist') {
+      fr(ctx, -11, -9, 20, 16, 6, '#6a1f26', OUT, 2);
+      fc(ctx, 7, -2, 4.6, '#d8b590', OUT, 1.8);
+    } else if (e.kind === 'raider') {
+      fr(ctx, -11, -8, 20, 15, 6, '#6f4e2f', OUT, 2);
+      fc(ctx, 7, -2, 4.8, '#c9a07a', OUT, 1.8);
+    } else if (e.kind === 'goblin') {
+      fr(ctx, -10, -7, 17, 13, 5, '#7c5a35', OUT, 2);
+      fc(ctx, 6, -1, 4.8, '#6fa84a', OUT, 1.8);
+    } else if (e.kind === 'zombie') {
+      fr(ctx, -11, -8, 20, 15, 5, '#6d4c33', OUT, 2);
+      fc(ctx, 7, -2, 5.2, '#86b47a', OUT, 1.8);
+    } else {
+      fr(ctx, -11, -8, 20, 15, 5, '#e6dfc4', OUT, 2);
+      fc(ctx, 7, -2, 4.8, '#efe7cd', OUT, 1.8);
+      fc(ctx, 9, -3, 1.2, '#241a0c');
+    }
+    ctx.restore();
+  }
+
+  function osrsHealthPlate(ctx, e, time) {
+    if (!e.alive) return;
+    const s = e.scale || 1;
+    const showBar = e.state === 'combat' || e.hpBarT > 0;
+    const showPlate = (e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss') && showBar;
+    if (!showBar) return;
+    const w = U.clamp(Math.round(e.r * 2.4 * s), 34, 88);
+    const h = 6;
+    const x = e.x - w / 2;
+    let y = e.y - e.r * s * 1.55 - 16;
+    const frac = U.clamp(e.hp / Math.max(1, e.maxHp), 0, 1);
+    ctx.save();
+    if (showPlate) {
+      const label = e.displayName();
+      const color = e.affix ? e.affix.color : (RS.RANK_INFO[e.rank] || RS.RANK_INFO.normal).color;
+      ctx.font = '700 13px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(label).width;
+      const pw = Math.max(80, tw + 26);
+      const ph = 24;
+      const px = e.x - pw / 2;
+      const py = y - 8 - ph - 6;
+      // plaque
+      U.roundRect(ctx, px, py, pw, ph, 4);
+      ctx.fillStyle = 'rgba(16,12,8,0.93)';
+      ctx.fill();
+      ctx.strokeStyle = '#d9b36b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      U.roundRect(ctx, px + 2.5, py + 2.5, pw - 5, ph - 5, 2.5);
+      ctx.strokeStyle = 'rgba(80,60,30,0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // small rank diamond
+      const dx = px + 10, dy = py + ph / 2;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 5); ctx.lineTo(dx + 5, dy); ctx.lineTo(dx, dy + 5); ctx.lineTo(dx - 5, dy);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#3b2a12'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = 'rgba(20,12,4,0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.strokeText(label, e.x + 4, py + ph / 2 + 1);
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillText(label, e.x + 4, py + ph / 2 + 1);
+      y = py + ph + 4;
+    }
+    // OSRS-style dark bar with red health fill
+    ctx.fillStyle = 'rgba(14,9,5,0.92)';
+    U.roundRect(ctx, x - 1.5, y - 1.5, w + 3, h + 3, 2); ctx.fill();
+    ctx.strokeStyle = showPlate ? '#c9a45a' : 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    const fillW = Math.max(1, w * frac);
+    ctx.fillStyle = frac > 0.35 ? '#e0322c' : '#ff6a4a';
+    U.roundRect(ctx, x, y, fillW, h, 1.5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,190,160,0.5)';
+    U.roundRect(ctx, x, y, fillW, 2, 1); ctx.fill();
+    ctx.restore();
+  }
+
+  Combat.prototype.drawEnemies = function (ctx, time) {
+    const list = this.enemies;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.removed) continue;
+      if (!e.alive) continue;
+      const s = e.scale || 1;
+      // soft ground shadow
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.beginPath();
+      ctx.ellipse(e.x + 2, e.y + 10 * s, e.r * s * 1.25, e.r * s * 0.62, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.angle);
+      ctx.scale(s, s);
+      osrsEnemyArt(ctx, e, time);
+      ctx.restore();
+      if (e.rank === 'boss' || e.rank === 'champion') {
+        // faint aura ring under elites / champions
+        ctx.save();
+        ctx.strokeStyle = hexA(e.rankColor, 0.35 + 0.2 * Math.sin(time * 4 + e.phase));
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y + 10 * s, e.r * s * 1.4, e.r * s * 0.7, 0, 0, TAU); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // corpses
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.removed && !e.alive) osrsCorpseArt(ctx, e, time);
+    }
+    // health bars / name plates
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i].removed) osrsHealthPlate(ctx, list[i], time);
     }
   };
 

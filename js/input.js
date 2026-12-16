@@ -25,12 +25,17 @@
     syncTouchClass(this);
     this.left = makeStick();
     this.right = makeStick();
-    this.reloadPressed = false;
     this.interactPressed = false;
     this.healPressed = false;
     this.packPressed = false;
+    this.prayerPressed = false;
     this.touchSprint = false;
     this.sprintId = null;
+    this.touchAttack = false;
+    this.touchAttackTap = false;
+    this.attackId = null;
+    this.abilityQueue = [];
+    this.forcedAim = null;   // debug/staging override (see main.debugTeleport)
     this._bind();
   }
 
@@ -55,14 +60,22 @@
       if (MOVE_KEYS[e.code]) {
         self.keys.add(e.code);
         e.preventDefault();
-      } else if (e.code === 'KeyR' && !e.repeat) {
-        self.reloadPressed = true;
       } else if (e.code === 'KeyE' && !e.repeat) {
         self.interactPressed = true;
       } else if (e.code === 'KeyH' && !e.repeat) {
         self.healPressed = true;
       } else if (e.code === 'KeyI' && !e.repeat) {
         self.packPressed = true;
+      } else if (e.code === 'KeyP' && !e.repeat) {
+        self.prayerPressed = true;
+      } else if (e.code === 'Digit1' && !e.repeat) {
+        self.queueAbility(RS.ABILITIES[0] && RS.ABILITIES[0].id);
+      } else if (e.code === 'Digit2' && !e.repeat) {
+        self.queueAbility(RS.ABILITIES[1] && RS.ABILITIES[1].id);
+      } else if (e.code === 'Digit3' && !e.repeat) {
+        self.queueAbility(RS.ABILITIES[2] && RS.ABILITIES[2].id);
+      } else if (e.code === 'Digit4' && !e.repeat) {
+        self.queueAbility(RS.ABILITIES[3] && RS.ABILITIES[3].id);
       } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         self.keys.add(e.code);
       }
@@ -76,9 +89,14 @@
       self.mouse.down = false;
       self.touchSprint = false;
       self.sprintId = null;
+      self.touchAttack = false;
+      self.touchAttackTap = false;
+      self.attackId = null;
+      self.abilityQueue.length = 0;
+      self.prayerPressed = false;
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { self.keys.clear(); self.releaseSticks(); self.mouse.down = false; self.touchSprint = false; self.sprintId = null; }
+      if (document.hidden) { self.keys.clear(); self.releaseSticks(); self.mouse.down = false; self.touchSprint = false; self.sprintId = null; self.touchAttack = false; self.touchAttackTap = false; self.attackId = null; }
     });
 
     // --- Touch sprint (hold) ---
@@ -102,6 +120,29 @@
       sprintBtn.addEventListener('pointerup', endSprint);
       sprintBtn.addEventListener('pointercancel', endSprint);
       sprintBtn.addEventListener('lostpointercapture', endSprint);
+    }
+
+    // --- Touch attack button (hold to swing / cast) ---
+    const attackBtn = document.getElementById('btn-attack');
+    if (attackBtn) {
+      attackBtn.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        self.usedTouch = true;
+        self.touchAttack = true;
+        self.touchAttackTap = true;
+        self.attackId = e.pointerId;
+        try { attackBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      });
+      const endAttack = function (e) {
+        if (self.attackId === e.pointerId) {
+          self.touchAttack = false;
+          self.attackId = null;
+        }
+      };
+      attackBtn.addEventListener('pointerup', endAttack);
+      attackBtn.addEventListener('pointercancel', endAttack);
+      attackBtn.addEventListener('lostpointercapture', endAttack);
     }
 
     // --- Mouse aim ---
@@ -183,12 +224,17 @@
     this.keys.clear();
     this.releaseSticks();
     this.mouse.down = false;
-    this.reloadPressed = false;
     this.interactPressed = false;
     this.healPressed = false;
     this.packPressed = false;
+    this.prayerPressed = false;
     this.touchSprint = false;
     this.sprintId = null;
+    this.touchAttack = false;
+    this.touchAttackTap = false;
+    this.attackId = null;
+    this.abilityQueue.length = 0;
+    this.forcedAim = null;
   };
 
   Input.prototype.consumeInteract = function () {
@@ -209,19 +255,27 @@
     return v;
   };
 
-  // Reload can be triggered by R, by the touch button, or by emptying the mag.
-  Input.prototype.requestReload = function () {
-    this.reloadPressed = true;
+  Input.prototype.queueAbility = function (id) {
+    if (!id) return;
+    this.abilityQueue.push(id);
   };
 
-  Input.prototype.consumeReload = function () {
-    const r = this.reloadPressed;
-    this.reloadPressed = false;
-    return r;
+  Input.prototype.consumeAbility = function () {
+    if (this.abilityQueue.length === 0) return null;
+    return this.abilityQueue.shift();
   };
 
-  // Is the fire trigger held? Desktop: left mouse. Touch: right stick pushed out.
+  Input.prototype.consumePrayer = function () {
+    const v = this.prayerPressed;
+    this.prayerPressed = false;
+    return v;
+  };
+
+  // Is the attack trigger held? Desktop: left mouse. Touch: right stick pushed
+  // out, or the big Attack button held.
   Input.prototype.wantFire = function () {
+    if (this.touchAttack) { this.touchAttackTap = false; return true; }
+    if (this.touchAttackTap) { this.touchAttackTap = false; return true; }
     if (this.right.active && this.right.mag > STICK_RADIUS * FIRE) return true;
     if (!this.usedTouch || this.mouseActive) return this.mouse.down;
     return false;
@@ -249,6 +303,7 @@
 
   // Returns desired aim angle, or null to fall back to movement direction.
   Input.prototype.getAim = function (player, cam, W, H) {
+    if (this.forcedAim != null) return this.forcedAim;
     const r = this.right;
     if (r.active && r.mag > STICK_RADIUS * DEAD) {
       return Math.atan2(r.dy, r.dx);
