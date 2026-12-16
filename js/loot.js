@@ -1271,7 +1271,7 @@
       if (!w || !w.def || w.def.ammo !== st.id) {
         return { ok: false, msg: 'Wrong ammo type' };
       }
-      const need = w.def.reserveMax || 9999;
+      const need = w.def.reserveMax || ((w.def.reserve || 0) + (w.def.ammoPerPack || 0) * 3) || 9999;
       const room = Math.max(0, need - w.reserve);
       if (room <= 0) return { ok: false, msg: 'Reserve full' };
       const rounds = Math.min(def.rounds, room);

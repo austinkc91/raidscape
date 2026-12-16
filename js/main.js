@@ -79,8 +79,14 @@
     RS.Audio.click();
     let plan = RS.Save.prepareDeploy();
     if (!plan && !(opts && opts.strict)) {
-      // Programmatic / Redeploy with an empty stash: issue a free fallback kit.
-      if (RS.Save.claimEmergencyIssue()) plan = RS.Save.prepareDeploy();
+      // Programmatic / quick Redeploy with a lost or empty loadout: prefer a
+      // spare weapon from the stash, otherwise issue the free fallback kit.
+      if (RS.Save.hasAnyWeapon()) {
+        const lo = RS.Save.autoEquip();
+        if (lo.weapon) plan = RS.Save.prepareDeploy();
+      } else if (RS.Save.claimEmergencyIssue()) {
+        plan = RS.Save.prepareDeploy();
+      }
     }
     if (!plan) { goHome(); return false; }
     RS.Audio.deploy();
@@ -385,9 +391,9 @@
     RS.UI.el.resultReturn.addEventListener('click', goHome);
     RS.UI.el.resultRedeploy.addEventListener('click', function () {
       RS.Audio.unlock();
-      const lo = RS.Save.validateLoadout(false);
-      if (lo.weapon) deploy({ strict: true });
-      else goHome();
+      // Redeploy uses the current loadout when valid; otherwise deploy()'s
+      // non-strict fallback equips a spare stash weapon or emergency issue.
+      deploy();
     });
 
     window.addEventListener('keydown', function (e) {

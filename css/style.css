@@ -635,6 +635,25 @@ kbd{
 .btn-issue svg{width:15px;height:15px}
 .lo-issue-note{font-size:10.5px;line-height:1.4;color:var(--muted);text-align:center}
 
+/* ---------- Persistent deploy dock (always visible across tabs) ---------- */
+.base-dock{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 10px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(18,26,36,.96),rgba(10,15,22,.97));
+  border:1px solid var(--line-strong);
+  box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.base-dock-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}
+.base-dock-kicker{font:700 7.5px/1 var(--mono);letter-spacing:.2em;color:#ff9a9a;white-space:nowrap}
+.base-dock-summary{display:flex;align-items:baseline;gap:8px;min-width:0}
+.base-dock-risk{flex:none;font:800 15px/1 var(--mono);color:#ffd0a0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.base-dock-gear{min-width:0;font:600 9.5px/1.2 var(--mono);letter-spacing:.04em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.base-dock-gear::before{content:'·';margin-right:8px;color:var(--faint)}
+.base-dock-gear.none::before{content:'';margin:0}
+.base-dock .base-dock-btn{width:auto;flex:none;padding:12px 18px;font-size:12.5px;letter-spacing:.14em;min-width:138px;white-space:nowrap}
+.base-dock .base-dock-btn svg{width:16px;height:16px}
+.base-dock .base-dock-btn.disabled{opacity:.45;box-shadow:none;cursor:default}
+
 /* ---------- Stash panel ---------- */
 .stash-filters{display:flex;flex-wrap:wrap;gap:5px;padding:10px 14px 8px;flex:none}
 .filter-chip{
@@ -832,6 +851,11 @@ kbd{
   .detail-ico{width:48px;height:48px;padding:9px}
 }
 @media (max-width:560px){
+  .base-dock{padding:7px 8px;gap:8px;border-radius:10px}
+  .base-dock-kicker{font-size:7px;letter-spacing:.16em}
+  .base-dock-risk{font-size:14px}
+  .base-dock .base-dock-btn{padding:11px 12px;font-size:11.5px;letter-spacing:.1em;gap:7px;min-width:0}
+  .base-dock .base-dock-btn svg{width:15px;height:15px}
   .pack-panel{width:100%;padding:5px 7px 6px;border-radius:7px;gap:3px}
   .pack-label{font-size:7.5px;letter-spacing:.1em;gap:4px}
   .pack-label svg{width:11px;height:11px}
@@ -866,6 +890,11 @@ kbd{
   .base-tab{padding:7px 6px;font-size:10px}
   .panel-head{padding:8px 10px 7px}
   .panel-head p{display:none}
+  .base-dock{padding:5px 8px;gap:8px;border-radius:10px}
+  .base-dock-info{gap:2px}
+  .base-dock-kicker{display:none}
+  .base-dock .base-dock-btn{padding:9px 12px;font-size:11px;gap:7px}
+  .base-dock .base-dock-btn svg{width:14px;height:14px}
 }
 @media (pointer:coarse) and (max-height:500px){
   .hint{top:calc(var(--safe-t) + 160px)}

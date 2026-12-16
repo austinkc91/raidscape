@@ -32,6 +32,10 @@
     el.skillsTabCount = document.getElementById('skills-tab-count');
     el.skillsTotal = document.getElementById('skills-total');
     el.skillsList = document.getElementById('skills-list');
+    el.dockRisk = document.getElementById('base-dock-risk');
+    el.dockGear = document.getElementById('base-dock-gear');
+    el.deployBtn = document.getElementById('base-deploy');
+    el.deployLabel = document.getElementById('base-deploy-label');
     el.loadoutBody = document.getElementById('loadout-body');
     el.stashSummary = document.getElementById('stash-summary');
     el.filters = document.getElementById('stash-filters');
@@ -68,6 +72,12 @@
     el.titleBtn.addEventListener('click', function () {
       if (RS.Home.onTitle) RS.Home.onTitle();
     });
+    if (el.deployBtn) {
+      el.deployBtn.addEventListener('click', function () {
+        if (el.deployBtn.disabled) return;
+        if (RS.Home.onDeploy) RS.Home.onDeploy();
+      });
+    }
     el.filters.addEventListener('click', function (e) {
       const b = e.target.closest('[data-filter]');
       if (!b) return;
@@ -100,10 +110,6 @@
       const ammoBtn = e.target.closest('[data-ammo]');
       if (ammoBtn) {
         adjustAmmo(parseInt(ammoBtn.getAttribute('data-ammo'), 10));
-        return;
-      }
-      if (e.target.closest('#base-deploy')) {
-        if (RS.Home.onDeploy) RS.Home.onDeploy();
         return;
       }
       if (e.target.closest('#base-issue')) {
@@ -316,23 +322,18 @@
       '</div>' +
     '</div>';
 
-    // --- risk + deploy
+    // --- risk (the persistent deploy dock holds the launch button)
     h += '<div class="lo-risk">' +
       '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(risk) + '</strong></div>' +
       '<div class="lo-risk-sub">Die or run out the clock and it is all lost. Extract and everything you carry returns to the stash.</div>' +
     '</div>';
 
-    h += '<div class="lo-actions">';
-    if (wdef) {
-      h += '<button id="base-deploy" class="btn btn-primary btn-deploy-base" type="button"><span>Deploy to Sector 07</span>' + RS.Icons.svg('arrowR') + '</button>';
-    } else {
-      h += '<button class="btn btn-primary btn-deploy-base disabled" type="button" disabled><span>Select a weapon to deploy</span></button>';
-    }
     if (!hasWeapon) {
-      h += '<button id="base-issue" class="btn btn-ghost btn-issue" type="button"><span>Claim emergency issue</span>' + RS.Icons.svg('plus') + '</button>' +
-        '<div class="lo-issue-note">No weapons in stash — claim a free P-9 sidearm, rounds and a bandage.</div>';
+      h += '<div class="lo-actions">' +
+        '<button id="base-issue" class="btn btn-ghost btn-issue" type="button"><span>Claim emergency issue</span>' + RS.Icons.svg('plus') + '</button>' +
+        '<div class="lo-issue-note">No weapons in stash — claim a free P-9 sidearm, rounds and a bandage.</div>' +
+      '</div>';
     }
-    h += '</div>';
     return h;
   }
 
@@ -507,6 +508,23 @@
   function renderLoadout() {
     const cur = lo();
     el.loadoutBody.innerHTML = loadoutHtml(cur);
+    renderDock(cur);
+  }
+
+  function renderDock(cur) {
+    const wdef = cur.weapon ? RS.ITEMS[cur.weapon] : null;
+    const ready = !!wdef;
+    if (el.dockRisk) el.dockRisk.textContent = Items.fmtValue(RS.Save.loadoutValue(cur));
+    if (el.dockGear) {
+      el.dockGear.textContent = ready ? wdef.name : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in stash');
+      el.dockGear.classList.toggle('none', !ready);
+    }
+    if (el.deployBtn) {
+      el.deployBtn.disabled = !ready;
+      el.deployBtn.classList.toggle('disabled', !ready);
+      el.deployBtn.setAttribute('aria-label', ready ? 'Deploy to Sector 07' : 'Select a weapon to deploy');
+    }
+    if (el.deployLabel) el.deployLabel.textContent = ready ? 'Deploy' : 'Select weapon';
   }
 
   function renderBanner() {

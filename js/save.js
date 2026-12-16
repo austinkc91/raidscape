@@ -260,6 +260,32 @@
     return true;
   }
 
+  // Quick-redeploy fallback: if the previous loadout weapon was lost (or was
+  // never chosen) but spare weapons remain in the stash, equip the best one so
+  // Redeploy / debug deploy can start another raid without a trip through the
+  // loadout picker. Never touches a valid equipped weapon.
+  function autoEquip() {
+    const lo = normalizeLoadout(data.stash, data.loadout);
+    if (!lo.weapon) {
+      const order = RS.RARITY_ORDER || [];
+      let bestId = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < data.stash.length; i++) {
+        const s = data.stash[i];
+        if (!s || s.count <= 0) continue;
+        const def = itemDef(s.id);
+        if (!def || def.cat !== 'weapon') continue;
+        const rank = Math.max(0, order.indexOf(def.rarity));
+        const score = rank * 1000000 + (def.value || 0);
+        if (score > bestScore) { bestScore = score; bestId = def.id; }
+      }
+      if (bestId) lo.weapon = bestId;
+    }
+    data.loadout = normalizeLoadout(data.stash, lo);
+    save();
+    return data.loadout;
+  }
+
   // Validate the loadout, take it out of the stash and return everything the
   // raid needs. Returns null when there is no weapon to deploy with.
   function prepareDeploy() {
@@ -319,6 +345,7 @@
     loadoutValue,
     hasAnyWeapon,
     claimEmergencyIssue,
+    autoEquip,
     prepareDeploy,
     get data() { return data; },
     STARTER_STASH,

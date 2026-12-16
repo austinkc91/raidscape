@@ -794,25 +794,28 @@
     const w = p.weapon;
     const def = w.def;
     const accMul = RS.Skills ? RS.Skills.combatSpreadMul() : 1;
-    const spread = (def.spread + (p.moving ? def.moveSpread : 0)) * accMul;
+    const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul;
     const pellets = def.pellets || 1;
-    const perp = p.angle + Math.PI / 2;
+    // The aim angle is shared by every pellet's muzzle position and the shot
+    // effects below — keep it outside the pellet loop so it is always in scope.
+    const aim = p.angle;
+    const perp = aim + Math.PI / 2;
     // muzzle sits at the barrel tip, slightly to the rifle's side
-    const mx = p.x + Math.cos(p.angle) * 46 + Math.cos(perp) * 5;
-    const my = p.y + Math.sin(p.angle) * 46 + Math.sin(perp) * 5;
+    const mx = p.x + Math.cos(aim) * 46 + Math.cos(perp) * 5;
+    const my = p.y + Math.sin(aim) * 46 + Math.sin(perp) * 5;
     for (let i = 0; i < pellets; i++) {
-      const a = p.angle + (this.rng() - 0.5) * 2 * spread;
-      this.spawnBullet(0, mx, my, a, def.speed * (0.9 + this.rng() * 0.2), def.damage, def.bulletR, def.range / def.speed, def.tracer, def.knock / pellets, def.pierce || 0);
+      const pelletAngle = aim + (this.rng() - 0.5) * 2 * spread;
+      this.spawnBullet(0, mx, my, pelletAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage, def.bulletR, def.range / def.speed, def.tracer, (def.knock || 0) / pellets, def.pierce || 0);
     }
     w.mag -= 1;
     w.shotsFired += 1;
     w.cooldown = 1 / def.fireRate;
     w.recoil = def.recoil;
     w.flash = 1;
-    RS.Render.spawnMuzzle(mx, my, p.angle, 1);
+    RS.Render.spawnMuzzle(mx, my, aim, 1);
     if (this.camera) this.camera.addShake(0.07);
     RS.Audio.shoot();
-    this.makeNoise(p.x, p.y, def.noise);
+    this.makeNoise(p.x, p.y, def.noise || 0);
   };
 
   Combat.prototype.updatePlayerWeapon = function (dt, input) {
