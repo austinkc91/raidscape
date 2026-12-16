@@ -95,6 +95,77 @@
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
+  // Highest rarity tier among a container's (seeded) contents. Deterministic
+  // for closed containers, so a glint can tease rare loot before it's opened.
+  function ensureGlint(con) {
+    if (con.glintRank !== undefined) return con;
+    const items = con.items || rollContainer(con);
+    let rank = 0;
+    for (let i = 0; i < items.length; i++) {
+      const def = RS.ITEMS[items[i].id];
+      if (!def) continue;
+      const r = RS.RARITY_ORDER.indexOf(def.rarity);
+      if (r > rank) rank = r;
+    }
+    con.glintRank = rank;
+    const rar = RS.RARITY[RS.RARITY_ORDER[rank]] || RS.RARITY.common;
+    con.glintColor = rar.color;
+    return con;
+  }
+
+  function hexA(hex, a) {
+    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
+  }
+
+  function glintStar(ctx, x, y, s, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = U.clamp(a, 0, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const ang = k * Math.PI / 4;
+      const rr = (k % 2 === 0) ? s : s * 0.26;
+      const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.24, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Twinkling star glint + halo over closed containers holding rare+ loot.
+  function drawLootGlint(ctx, con, time) {
+    if (con.state !== 'closed' || (con.glintRank || 0) < 2) return;
+    const rar = RS.RARITY[RS.RARITY_ORDER[con.glintRank]] || RS.RARITY.rare;
+    const seed = con.seed % 97;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.6 + seed * 0.11);
+    const strength = con.glintRank >= 4 ? 1 : (con.glintRank === 3 ? 0.84 : 0.7);
+    const hy = -con.h / 2 - 9;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const haloR = 20 + 10 * pulse * strength;
+    const hg = ctx.createRadialGradient(0, hy, 1, 0, hy, haloR);
+    hg.addColorStop(0, hexA(rar.color, 0.34 * strength * (0.55 + 0.45 * pulse)));
+    hg.addColorStop(1, hexA(rar.color, 0));
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(0, hy, haloR, 0, TAU); ctx.fill();
+
+    const stars = con.glintRank >= 4 ? 3 : (con.glintRank === 3 ? 2 : 1);
+    for (let i = 0; i < stars; i++) {
+      const ph = time * 1.9 + seed * 0.31 + i * 2.1;
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ph));
+      const sx = (i === 0 ? 0 : (i === 1 ? -con.w * 0.36 : con.w * 0.36));
+      const sy = hy - (i === 0 ? 3 : 1) + (i === 1 ? 1 : (i === 2 ? -2 : 0));
+      glintStar(ctx, sx, sy, (2.6 + 2.8 * tw) * strength, tw * strength);
+    }
+    ctx.restore();
+  }
+
   // Roll an enemy's drop. Returns [{id, count}] and never an empty list.
   function rollEnemyDrop(enemy) {
     const tier = U.clamp(enemy && enemy.lootTier ? enemy.lootTier : 1, 1, 3);
@@ -1001,6 +1072,7 @@
     this.raid = raid;
     this.camera = camera;
     this.containers = world.containers || (world.containers = []);
+    for (let i = 0; i < this.containers.length; i++) ensureGlint(this.containers[i]);
     this.nodes = world.nodes || (world.nodes = []);
     this.inv = new RaidInventory(opts || {});
     this.search = null;   // { c, t, time, kind: 'container' | 'node' }
@@ -1113,7 +1185,15 @@
     if (!c.items) c.items = rollContainer(c);
     c.state = c.items.length ? 'opened' : 'empty';
     c.popT = 1;
-    RS.Audio.searchDone();
+    ensureGlint(c);
+    RS.Audio.searchDone(c.glintRank || 0);
+    if ((c.glintRank || 0) >= 2) {
+      const col = c.glintColor || '#ffb066';
+      RS.Render.spawnSparks(c.x, c.y - c.h * 0.35, 8, col);
+      for (let i = 0; i < 5; i++) {
+        RS.Render.spawnGlint(c.x + (Math.random() - 0.5) * c.w * 0.8, c.y - c.h * 0.4 + (Math.random() - 0.5) * 12, col);
+      }
+    }
     if (RS.Skills) {
       const tn = RS.Skills.TUNING;
       const tier = c.tier || 1;
@@ -1140,6 +1220,7 @@
       popT: 1,
       drop: true,
     };
+    ensureGlint(c);
     this.containers.push(c);
     return c;
   };
@@ -1194,6 +1275,7 @@
       popT: 1,
       drop: true,
     };
+    ensureGlint(c);
     this.containers.push(c);
   };
 
@@ -1374,6 +1456,7 @@
       ctx.save();
       ctx.translate(c.x, c.y);
       drawDropArt(ctx, c, time);
+      drawLootGlint(ctx, c, time);
       ctx.restore();
     }
     // Bodies (containers + harvest nodes), painter-sorted by y.
@@ -1390,7 +1473,10 @@
         ctx.scale(1 + 0.06 * k, 1 + 0.06 * k);
       }
       if (c.isNode) drawNodeArt(ctx, c, time);
-      else drawContainerArt(ctx, c, time);
+      else {
+        drawContainerArt(ctx, c, time);
+        drawLootGlint(ctx, c, time);
+      }
       ctx.restore();
     }
     ctx.restore();

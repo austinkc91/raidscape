@@ -56,6 +56,7 @@
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
+    if (RS.Settings) RS.Settings.close();
     if (input) input.reset();
     RS.Render.resetParticles();
     RS.Home.show();
@@ -68,6 +69,7 @@
     RS.Pause.close();
     RS.Home.hide();
     RS.LootUI.close();
+    if (RS.Settings) RS.Settings.close();
     if (input) input.reset();
     RS.Render.resetParticles();
     setScreen('title');
@@ -126,6 +128,7 @@
     state.lastBeep = 0;
     state.zonesWereInside = raid.zones.map(function () { return false; });
     RS.Pause.close();
+    if (RS.Settings) RS.Settings.close();
     input.reset();
     RS.Render.resetParticles();
     RS.Home.hide();
@@ -164,6 +167,7 @@
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
+    if (RS.Settings) RS.Settings.close();
     const stats = {
       distanceM: raid.distanceMeters(),
       timeLeft: raid.timeLeft,
@@ -188,7 +192,7 @@
 
   // -------------------------------------------------------------- update
   function onStep(p) {
-    RS.Audio.step();
+    RS.Audio.step(p.sprinting);
     const s = Math.max(1, p.speed);
     RS.Render.spawnDust(
       p.x - (p.vx / s) * 12 + (Math.random() - 0.5) * 8,
@@ -202,36 +206,44 @@
       finishRaid();
       return;
     }
-    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen();
+    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen());
     if (!paused) {
-      camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
-      player.update(dt, input, world, camera, W, H, onStep);
-      combat.update(dt, input);
-      raid.update(dt, player);
-      if (RS.Skills) {
-        const delta = raid.distance - state.enduranceDist;
-        state.enduranceDist = raid.distance;
-        if (delta > 0) {
-          RS.Skills.addXp('endurance', delta * CFG.metersPerPx * RS.Skills.TUNING.enduranceXpPerMeter);
+      // Hit-stop: freeze gameplay updates for a few frames while the render
+      // loop keeps animating (zone beams, fog, HUD stay alive).
+      const frozen = RS.Render.hitStopTick(dt);
+      if (!frozen) {
+        camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
+        player.update(dt, input, world, camera, W, H, onStep);
+        combat.update(dt, input);
+        raid.update(dt, player);
+        if (RS.Skills) {
+          const delta = raid.distance - state.enduranceDist;
+          state.enduranceDist = raid.distance;
+          if (delta > 0) {
+            RS.Skills.addXp('endurance', delta * CFG.metersPerPx * RS.Skills.TUNING.enduranceXpPerMeter);
+          }
         }
+        if (lootSys) lootSys.update(dt, input);
+
+        // zone enter bursts
+        for (let i = 0; i < raid.zones.length; i++) {
+          const z = raid.zones[i];
+          if (z.inside && !state.zonesWereInside[i]) {
+            RS.Render.burstEmbers(z.x, z.y, 10);
+            RS.Audio.extractStart();
+          }
+          state.zonesWereInside[i] = z.inside;
+        }
+
+        // extraction countdown beeps — pitch climbs with progress
+        const prog = raid.activeZone ? raid.activeZone.progress : 0;
+        const beat = Math.floor(prog / 0.5 + 1e-6);
+        if (prog > 0.001 && beat > state.lastBeep) RS.Audio.extractTick(prog);
+        state.lastBeep = prog > 0.001 ? beat : 0;
+
+        RS.Render.updateParticles(dt, raid, state.time);
+        RS.UI.tick(dt);
       }
-      if (lootSys) lootSys.update(dt, input);
-
-      // zone enter bursts
-      for (let i = 0; i < raid.zones.length; i++) {
-        const z = raid.zones[i];
-        if (z.inside && !state.zonesWereInside[i]) RS.Render.burstEmbers(z.x, z.y, 10);
-        state.zonesWereInside[i] = z.inside;
-      }
-
-      // extraction countdown beeps
-      const prog = raid.activeZone ? raid.activeZone.progress : 0;
-      const beat = Math.floor(prog / 0.5 + 1e-6);
-      if (prog > 0.001 && beat > state.lastBeep) RS.Audio.extractTick();
-      state.lastBeep = prog > 0.001 ? beat : 0;
-
-      RS.Render.updateParticles(dt, raid, state.time);
-      RS.UI.tick(dt);
     }
 
     if (raid.state !== 'active') {
@@ -276,7 +288,8 @@
     if (lootSys) lootSys.drawOverlay(ctx, state.time);
     RS.Render.drawFloats(ctx);
     ctx.restore();
-    RS.Render.drawFog(ctx, W, H, dpr, player.x + ox, player.y + oy);
+    RS.Render.drawFog(ctx, W, H, dpr, player.x + ox, player.y + oy, player.angle, state.time);
+    RS.Render.drawAtmosphere(ctx, W, H, player.x + ox, player.y + oy, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
     if (hudVisible) {
@@ -315,7 +328,7 @@
     // Skills: XP popups, level-up banners, and throttled saves run on every screen.
     if (RS.Skills) {
       const raidActive = state.screen === 'raid';
-      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen());
+      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()));
       RS.Skills.update(dt, {
         W: W, H: H,
         player: raidActive ? player : null,
@@ -347,6 +360,18 @@
     }, { passive: false });
   }
 
+  // iOS requires the AudioContext to be created/resumed inside a user gesture.
+  // Unlock on the first tap, click or key press, and again when the tab wakes.
+  function wireAudioUnlock() {
+    const unlock = function () { RS.Audio.unlock(); };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('touchstart', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) RS.Audio.unlock();
+    });
+  }
+
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     try {
@@ -369,7 +394,10 @@
     api.crafting = RS.Crafting;
     RS.UI.init();
     RS.LootUI.init();
+    RS.Settings.init();
     RS.Pause.init();
+    RS.Audio.applySettings();
+    wireAudioUnlock();
     RS.Home.init();
     input = new RS.Input(canvas);
     api.input = input;
@@ -393,7 +421,7 @@
     RS.Pause.onOpen = function () { RS.UI.closeZones(); if (input) input.reset(); };
     RS.Pause.onClose = function () { if (input) input.reset(); };
     RS.Pause.canOpen = function () {
-      return state.screen === 'raid' && !(RS.LootUI && RS.LootUI.isOpen());
+      return state.screen === 'raid' && !(RS.LootUI && RS.LootUI.isOpen()) && !(RS.Settings && RS.Settings.isOpen());
     };
     RS.Pause.isTouch = function () { return input ? input.isTouchUI() : false; };
     RS.Pause.getInfo = function () {

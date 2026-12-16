@@ -43,6 +43,7 @@
     });
     window.addEventListener('keydown', function (e) {
       if (e.code !== 'Escape' || e.defaultPrevented) return;
+      if (RS.Settings && RS.Settings.isOpen && RS.Settings.isOpen()) return;
       if (isOpen()) {
         e.preventDefault();
         close();
@@ -69,6 +70,7 @@
   function openMenu() {
     if (open || !el.menu) return;
     if (RS.LootUI && RS.LootUI.isOpen && RS.LootUI.isOpen()) return;
+    if (RS.Settings && RS.Settings.isOpen && RS.Settings.isOpen()) return;
     open = true;
     render();
     el.menu.classList.remove('hidden');

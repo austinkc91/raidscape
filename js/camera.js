@@ -1,4 +1,4 @@
-// Raidscape — smooth follow camera with look-ahead and trauma shake.
+// Raidscape — smooth follow camera with look-ahead, recoil kick and trauma shake.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -8,6 +8,8 @@
     this.y = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.kickX = 0;
+    this.kickY = 0;
     this.trauma = 0;
     this.zoom = 1;
   }
@@ -17,6 +19,9 @@
     this.y = y;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.kickX = 0;
+    this.kickY = 0;
+    this.trauma = 0;
   };
 
   Camera.prototype.clampTo = function (world, viewW, viewH) {
@@ -30,23 +35,39 @@
     this.trauma = Math.min(1, this.trauma + amount);
   };
 
+  // Directional recoil impulse (pixels, decays quickly). Feels like the camera
+  // nudges opposite the shot instead of just jittering in place.
+  Camera.prototype.kick = function (kx, ky) {
+    this.kickX += kx;
+    this.kickY += ky;
+  };
+
   Camera.prototype.update = function (dt, target, aimAngle, lookAhead, world, viewW, viewH) {
-    const tx = target.x + Math.cos(aimAngle) * lookAhead + target.vx * 0.11;
-    const ty = target.y + Math.sin(aimAngle) * lookAhead + target.vy * 0.11;
+    // Lead toward the aim direction, with a gentle velocity trail so the camera
+    // glides ahead of a sprint rather than snapping behind the player.
+    const tx = target.x + Math.cos(aimAngle) * lookAhead + target.vx * 0.13;
+    const ty = target.y + Math.sin(aimAngle) * lookAhead + target.vy * 0.13;
     const k = 1 - Math.exp(-RS.CFG.camera.follow * dt);
     this.x += (tx - this.x) * k;
     this.y += (ty - this.y) * k;
     this.clampTo(world, viewW, viewH);
 
-    // Shake: trauma decays, offset is trauma^2 scaled noise.
+    // Recoil kick fades fast and smoothly.
+    const kd = Math.exp(-12 * dt);
+    this.kickX *= kd;
+    this.kickY *= kd;
+    if (Math.abs(this.kickX) < 0.05) this.kickX = 0;
+    if (Math.abs(this.kickY) < 0.05) this.kickY = 0;
+
+    // Shake: trauma decays, offset is trauma^2 scaled noise plus the kick.
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
     const amp = this.trauma * this.trauma * 14;
     if (amp > 0.05) {
-      this.shakeX = (Math.random() * 2 - 1) * amp;
-      this.shakeY = (Math.random() * 2 - 1) * amp;
+      this.shakeX = (Math.random() * 2 - 1) * amp + this.kickX;
+      this.shakeY = (Math.random() * 2 - 1) * amp + this.kickY;
     } else {
-      this.shakeX = 0;
-      this.shakeY = 0;
+      this.shakeX = this.kickX;
+      this.shakeY = this.kickY;
     }
   };
 
@@ -58,6 +79,8 @@
     this.y = cy + Math.sin(t * 0.083) * 560 + Math.cos(t * 0.034) * 120;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.kickX = 0;
+    this.kickY = 0;
     this.clampTo(world, viewW, viewH);
   };
 

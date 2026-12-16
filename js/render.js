@@ -7,7 +7,10 @@
   const FONT_MONO = 'ui-monospace, Menlo, Consolas, monospace';
   const FONT_SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
 
-  // ---------- fog-of-war / vision cone (offscreen canvas) ----------
+  // ---------- fog-of-war / flashlight cone (offscreen canvas) ----------
+  // The map sits in a dark, moody night haze. The operator carries a warm
+  // flashlight: a soft ambient halo around them plus a directional cone that
+  // tracks their aim, revealed by erasing the darkness with destination-out.
   let fog = null, fctx = null, fogW = 0, fogH = 0, fogDpr = 1;
   let vigKey = '', vigGrad = null;
 
@@ -23,23 +26,53 @@
     vigGrad = null;
   }
 
-  function drawFog(ctx, W, H, dpr, hx, hy) {
+  function drawFog(ctx, W, H, dpr, hx, hy, angle, time) {
     if (!fctx || fogW !== W || fogH !== H || fogDpr !== dpr) resize(W, H, dpr);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
-    fctx.fillStyle = 'rgba(5, 8, 12, 0.62)';
+    // Darker ambient haze than before so the flashlight reads clearly.
+    fctx.fillStyle = 'rgba(4, 7, 11, 0.78)';
     fctx.fillRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'destination-out';
-    const r = U.clamp(Math.min(W, H) * 0.74, 300, 500);
+
+    const minDim = Math.min(W, H);
+    // Ambient halo around the operator.
+    const r = U.clamp(minDim * 0.6, 230, 420);
     const g = fctx.createRadialGradient(hx, hy, 0, hx, hy, r);
     g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(0.42, 'rgba(0,0,0,0.94)');
-    g.addColorStop(0.75, 'rgba(0,0,0,0.46)');
+    g.addColorStop(0.36, 'rgba(0,0,0,0.92)');
+    g.addColorStop(0.72, 'rgba(0,0,0,0.42)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     fctx.fillStyle = g;
     fctx.beginPath();
     fctx.arc(hx, hy, r, 0, TAU);
     fctx.fill();
+
+    // Directional flashlight cone. Flicker is barely perceptible but keeps the
+    // light alive. Three nested wedges give the beam soft feathered edges.
+    const coneLen = U.clamp(minDim * 1.12, 340, 760);
+    const flick = 0.94 + 0.06 * Math.sin(time * 9.1) * Math.sin(time * 3.7);
+    const half = 0.34 + 0.015 * Math.sin(time * 2.3);
+    fctx.save();
+    fctx.translate(hx, hy);
+    fctx.rotate(angle);
+    function wedge(halfAng, len, a0, a1, a2) {
+      const grad = fctx.createRadialGradient(0, 0, 8, 0, 0, len);
+      grad.addColorStop(0, 'rgba(0,0,0,' + a0.toFixed(3) + ')');
+      grad.addColorStop(0.55, 'rgba(0,0,0,' + a1.toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(0,0,0,' + a2.toFixed(3) + ')');
+      fctx.fillStyle = grad;
+      fctx.beginPath();
+      fctx.moveTo(0, 0);
+      fctx.arc(0, 0, len, -halfAng, halfAng);
+      fctx.closePath();
+      fctx.fill();
+    }
+    wedge(half * 1.38, coneLen * 0.96, 0.30 * flick, 0.16 * flick, 0);
+    wedge(half, coneLen, 0.72 * flick, 0.42 * flick, 0);
+    wedge(half * 0.68, coneLen * 1.02, 0.95 * flick, 0.7 * flick, 0.08 * flick);
+    fctx.restore();
+
     fctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(fog, 0, 0, W, H);
   }
@@ -56,16 +89,97 @@
     ctx.fillRect(0, 0, W, H);
   }
 
+  // ---------- atmosphere (screen space): warm flashlight tint, drifting dust
+  // motes and slow ground-fog wisps. Deterministic and allocation-light.
+  function drawAtmosphere(ctx, W, H, hx, hy, angle, time) {
+    const minDim = Math.min(W, H);
+
+    // Warm glow of the flashlight cone + a soft halo at the operator.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const coneLen = U.clamp(minDim * 1.12, 340, 760);
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(angle);
+    const cg = ctx.createRadialGradient(0, 0, 6, 0, 0, coneLen);
+    cg.addColorStop(0, 'rgba(255,214,160,0.10)');
+    cg.addColorStop(0.45, 'rgba(255,196,130,0.045)');
+    cg.addColorStop(1, 'rgba(255,180,110,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, coneLen, -0.36, 0.36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    const hg = ctx.createRadialGradient(hx, hy, 4, hx, hy, 86);
+    hg.addColorStop(0, 'rgba(255,214,168,0.10)');
+    hg.addColorStop(1, 'rgba(255,190,130,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(hx, hy, 86, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // Slow drifting fog banks hugging the screen edges.
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const bx = W * (0.2 + 0.3 * i) + Math.sin(time * (0.09 + i * 0.03) + i * 2.1) * W * 0.16;
+      const by = H * (0.34 + 0.18 * i) + Math.cos(time * (0.07 + i * 0.02) + i) * H * 0.14;
+      const rr = Math.max(W, H) * (0.34 + 0.05 * i);
+      const fg = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
+      fg.addColorStop(0, 'rgba(110,132,156,0.055)');
+      fg.addColorStop(0.6, 'rgba(95,118,142,0.028)');
+      fg.addColorStop(1, 'rgba(80,100,120,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // Ambient dust motes drifting diagonally, catching a little light.
+    ctx.save();
+    ctx.fillStyle = 'rgba(205,220,235,0.42)';
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const seedX = (i * 137.508 + (i * i) * 7.3) % 1;
+      const seedY = (i * 91.71 + (i * i) * 3.1) % 1;
+      const seedV = 1 + ((i * 53) % 5);
+      let x = ((seedX * W + time * (6 + seedV * 2.4)) % W + W) % W;
+      let y = ((seedY * H + Math.sin(time * 0.6 + i * 1.7) * 18 + time * 3.2) % H + H) % H;
+      const tw = 0.32 + 0.28 * Math.sin(time * (1.4 + (i % 4) * 0.35) + i * 2.3);
+      const sz = 0.9 + ((i * 17) % 4) * 0.45;
+      ctx.globalAlpha = tw;
+      ctx.beginPath();
+      ctx.arc(x, y, sz, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------- hit-stop ----------
+  // A brief freeze-frame on kills and heavy hits that sells impact without
+  // stalling the render loop (visuals keep animating while gameplay pauses).
+  let hitStopT = 0;
+  function hitStop(seconds) {
+    hitStopT = Math.max(hitStopT, seconds);
+  }
+  function hitStopTick(dt) {
+    if (hitStopT <= 0) return false;
+    hitStopT = Math.max(0, hitStopT - dt);
+    return true;
+  }
+  function hitStopActive() { return hitStopT > 0; }
+  function resetHitStop() { hitStopT = 0; }
+
   // ---------- particles (fixed pool, no per-frame allocation) ----------
-  // kinds: 0 dust, 1 ember, 2 spark streak, 3 smoke, 4 flash, 5 blood, 6 shockwave ring
-  const MAXP = 360;
+  // kinds: 0 dust, 1 ember, 2 spark streak, 3 smoke, 4 flash, 5 blood,
+  //        6 shockwave ring, 7 debris chunk, 8 glint star
+  const MAXP = 440;
   const parts = [];
   for (let i = 0; i < MAXP; i++) {
-    parts.push({ active: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 2, alpha: 1, rot: 0, col: 0 });
+    parts.push({ active: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 2, alpha: 1, rot: 0, col: 0, spin: 0, tint: '#ffb066' });
   }
   let pcur = 0;
 
-  function spawnPart(kind, x, y, vx, vy, life, size, alpha, col) {
+  function spawnPart(kind, x, y, vx, vy, life, size, alpha, col, spin) {
     for (let k = 0; k < MAXP; k++) {
       pcur = (pcur + 1) % MAXP;
       const p = parts[pcur];
@@ -77,6 +191,7 @@
       p.size = size; p.alpha = alpha;
       p.rot = Math.random() * TAU;
       p.col = col || 0;
+      p.spin = spin || 0;
       return p;
     }
     return null;
@@ -87,6 +202,7 @@
     for (let i = 0; i < MAXF; i++) floats[i].active = false;
     hitT = 0;
     hitKill = false;
+    hitStopT = 0;
   }
 
   function spawnSparks(x, y, n, color) {
@@ -98,21 +214,74 @@
     }
   }
 
+  // Directional spark fan for impacts.
+  function spawnSparkFan(x, y, ang, n, color, spread) {
+    const sp0 = spread || 0.9;
+    for (let i = 0; i < n; i++) {
+      const a = ang + (Math.random() - 0.5) * sp0;
+      const sp = 70 + Math.random() * 220;
+      spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+        0.13 + Math.random() * 0.2, 1.3 + Math.random() * 1.3, 1, color === '#ffb066' ? 1 : 0);
+    }
+  }
+
+  // Small tumbling chunks: metal chips from enemy hits, concrete chips from walls.
+  function spawnDebris(x, y, n, ang, col) {
+    for (let i = 0; i < n; i++) {
+      const a = ang + (Math.random() - 0.5) * 1.9;
+      const sp = 60 + Math.random() * 190;
+      spawnPart(7, x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+        0.32 + Math.random() * 0.38, 1.6 + Math.random() * 2.2, 1, col || 0, (Math.random() - 0.5) * 16);
+    }
+  }
+
+  // Twinkling loot glint (4-point star) on containers with rare finds.
+  function spawnGlint(x, y, color) {
+    const p = spawnPart(8, x, y, (Math.random() - 0.5) * 10, -18 - Math.random() * 20,
+      0.55 + Math.random() * 0.5, 3 + Math.random() * 2.4, 1, 0);
+    if (p) p.tint = color;
+    return p;
+  }
+
+  // Bullet slamming into concrete/metal cover.
+  function spawnWallImpact(x, y, ang) {
+    spawnSparkFan(x, y, ang + Math.PI, 3 + Math.floor(Math.random() * 3), '#ffd9a0', 1.2);
+    spawnDebris(x, y, 2 + Math.floor(Math.random() * 2), ang + Math.PI, 1);
+    spawnPart(0, x, y, Math.cos(ang + Math.PI) * 30, Math.sin(ang + Math.PI) * 30 - 8, 0.5, 5, 0.4);
+    if (Math.random() < 0.55) spawnSmoke(x, y, ang + Math.PI, 24);
+    if (Math.random() < 0.4) RS.Audio.impact();
+  }
+
+  // Bullet hitting a metal enemy (drone/sentinel): sparks + shrapnel.
+  function spawnMetalImpact(x, y, ang) {
+    spawnSparkFan(x, y, ang + Math.PI, 4, '#ffd28a', 1.6);
+    spawnDebris(x, y, 2, ang + Math.PI, 0);
+  }
+
   function spawnSmoke(x, y, ang, spd) {
     const a = ang + (Math.random() - 0.5) * 0.8;
     spawnPart(3, x, y, Math.cos(a) * spd * (0.5 + Math.random() * 0.6), Math.sin(a) * spd * (0.5 + Math.random() * 0.6),
       0.7 + Math.random() * 0.7, 7 + Math.random() * 7, 0.34);
   }
 
-  function spawnMuzzle(x, y, ang, scale) {
+  function spawnMuzzle(x, y, ang, scale, tint) {
     const s = scale || 1;
-    spawnPart(4, x, y, Math.cos(ang) * 30 * s, Math.sin(ang) * 30 * s, 0.07, 13 * s, 0.95, ang);
+    const c = tint || 0;
+    spawnPart(4, x, y, Math.cos(ang) * 30 * s, Math.sin(ang) * 30 * s, 0.07, 13 * s, 0.95, c);
     for (let i = 0; i < 2; i++) {
       const a = ang + (Math.random() - 0.5) * 0.7;
       const sp = 60 + Math.random() * 140;
       spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.12 + Math.random() * 0.1, 1.2, 1, 0);
     }
     spawnPart(3, x + Math.cos(ang) * 6, y + Math.sin(ang) * 6, Math.cos(ang) * 40, Math.sin(ang) * 40, 0.45, 4.5, 0.22);
+    if (c === 2) {
+      // Extra energy flecks for the Arc Lance / Helix family.
+      for (let i = 0; i < 3; i++) {
+        const a = ang + (Math.random() - 0.5) * 0.9;
+        const sp = 80 + Math.random() * 170;
+        spawnPart(1, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.18 + Math.random() * 0.2, 1.5 + Math.random() * 1.8, 0.9, 2);
+      }
+    }
   }
 
   function spawnExplosion(x, y, radius, big) {
@@ -130,6 +299,17 @@
       const d = Math.random() * radius * 0.5;
       spawnPart(3, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * 40, Math.sin(a) * 40 - 10,
         0.7 + Math.random() * 0.8, (big ? 10 : 6) + Math.random() * 8, 0.4);
+    }
+    // Flying debris chunks thrown outward on a big blast.
+    if (big) {
+      const dn = 8;
+      for (let i = 0; i < dn; i++) {
+        const a = Math.random() * TAU;
+        const sp = 130 + Math.random() * 240;
+        spawnPart(7, x + Math.cos(a) * radius * 0.25, y + Math.sin(a) * radius * 0.25,
+          Math.cos(a) * sp, Math.sin(a) * sp, 0.55 + Math.random() * 0.5, 2 + Math.random() * 2.6, 1, 0,
+          (Math.random() - 0.5) * 18);
+      }
     }
   }
 
@@ -235,6 +415,14 @@
       const sp = 160 + Math.random() * 200;
       spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.25 + Math.random() * 0.35, 1.6 + Math.random() * 1.6, 1, 0);
     }
+    // Rising golden glint stars crown the burst.
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * TAU;
+      const d = 12 + Math.random() * 42;
+      const p = spawnPart(8, x + Math.cos(a) * d, y + Math.sin(a) * d,
+        Math.cos(a) * 30, -40 - Math.random() * 70, 0.7 + Math.random() * 0.5, 2.6 + Math.random() * 2.2, 1, 0);
+      if (p) p.tint = '#ffd88a';
+    }
   }
 
   function updateParticles(dt, raid, time) {
@@ -263,6 +451,15 @@
       } else if (p.kind === 4) {
         p.vx *= (1 - 5 * dt);
         p.vy *= (1 - 5 * dt);
+      } else if (p.kind === 7) {
+        // Debris chunks: ballistic with a hint of gravity and spin.
+        p.vy += 220 * dt;
+        p.vx *= (1 - 0.8 * dt);
+        p.rot += p.spin * dt;
+      } else if (p.kind === 8) {
+        // Glint stars float upward and twinkle out.
+        p.vx *= (1 - 1.8 * dt);
+        p.vy *= (1 - 0.4 * dt);
       } else {
         p.vx *= (1 - 2.2 * dt);
         p.vy *= (1 - 2.2 * dt);
@@ -306,9 +503,9 @@
         ctx.fill();
       } else if (p.kind === 1) {
         const fl = 0.62 + 0.38 * Math.sin(time * 13 + p.rot * 7);
-        const g = Math.floor(140 + 60 * fl);
-        const b = Math.floor(64 + 46 * fl);
-        ctx.fillStyle = 'rgba(255,' + g + ',' + b + ',' + (p.alpha * Math.min(1, f * 1.7) * fl).toFixed(3) + ')';
+        let r = 255, g = Math.floor(140 + 60 * fl), b = Math.floor(64 + 46 * fl);
+        if (p.col === 2) { r = Math.floor(170 + 60 * fl); g = Math.floor(150 + 60 * fl); b = 255; }
+        ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (p.alpha * Math.min(1, f * 1.7) * fl).toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.55 + 0.7 * f), 0, TAU);
         ctx.fill();
@@ -335,9 +532,16 @@
         const r = p.size * (0.55 + 0.55 * (1 - f));
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
         const a = p.alpha * f;
-        g.addColorStop(0, 'rgba(255,248,225,' + (a).toFixed(3) + ')');
-        g.addColorStop(0.35, 'rgba(255,190,100,' + (a * 0.85).toFixed(3) + ')');
-        g.addColorStop(1, 'rgba(255,120,50,0)');
+        if (p.col === 2) {
+          // Energy weapon flash: white-violet core with a cyan-violet halo.
+          g.addColorStop(0, 'rgba(245,240,255,' + a.toFixed(3) + ')');
+          g.addColorStop(0.35, 'rgba(190,160,255,' + (a * 0.85).toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(110,80,255,0)');
+        } else {
+          g.addColorStop(0, 'rgba(255,248,225,' + a.toFixed(3) + ')');
+          g.addColorStop(0.35, 'rgba(255,190,100,' + (a * 0.85).toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(255,120,50,0)');
+        }
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, TAU);
@@ -359,6 +563,57 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, r * 0.86, 0, TAU);
         ctx.stroke();
+      } else if (p.kind === 7) {
+        // Tumbling chunk (concrete chip or metal shrapnel).
+        const s = p.size * (0.75 + 0.5 * f);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha * Math.min(1, f * 2.2);
+        ctx.fillStyle = p.col === 1 ? 'rgba(128,134,140,1)' : 'rgba(86,100,116,1)';
+        ctx.beginPath();
+        ctx.moveTo(-s, -s * 0.5);
+        ctx.lineTo(s * 0.8, -s * 0.7);
+        ctx.lineTo(s, s * 0.5);
+        ctx.lineTo(-s * 0.6, s * 0.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath();
+        ctx.moveTo(-s, -s * 0.5);
+        ctx.lineTo(s * 0.8, -s * 0.7);
+        ctx.lineTo(s * 0.3, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === 8) {
+        // Twinkling 4-point glint star.
+        const tw = 0.72 + 0.28 * Math.sin(time * 9 + p.rot * 5);
+        const s = p.size * (0.6 + 0.5 * f) * tw;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot * 0.4);
+        ctx.globalCompositeOperation = 'lighter';
+        const a = p.alpha * Math.min(1, f * 1.8);
+        ctx.fillStyle = p.tint || '#ffd88a';
+        ctx.globalAlpha = a * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 1.6);
+        ctx.lineTo(s * 0.32, -s * 0.32);
+        ctx.lineTo(s * 1.6, 0);
+        ctx.lineTo(s * 0.32, s * 0.32);
+        ctx.lineTo(0, s * 1.6);
+        ctx.lineTo(-s * 0.32, s * 0.32);
+        ctx.lineTo(-s * 1.6, 0);
+        ctx.lineTo(-s * 0.32, -s * 0.32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.36, 0, TAU);
+        ctx.fill();
+        ctx.restore();
       }
     }
   }
@@ -432,6 +687,78 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(z.code, 0, 0);
+
+      // extraction beam: an ascending column of light, orbiting sparks and
+      // expanding pulse rings that ramp up while the operator holds the zone.
+      const frac = U.clamp(z.progress / CFG.extractTime, 0, 1);
+      const beamOn = frac > 0.005 || z.inside;
+      if (beamOn) {
+        const boost = 0.35 + 0.65 * frac;
+        const shimmer = 0.85 + 0.15 * Math.sin(time * 11);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Ground halo swell
+        const bg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.radius * 1.05);
+        bg.addColorStop(0, 'rgba(255,205,140,' + (0.20 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(0.5, 'rgba(255,150,70,' + (0.12 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(255,130,50,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.05, 0, TAU); ctx.fill();
+
+        // Upward light pillar (reads as a rising beam in top-down view)
+        const h = 150 + 60 * frac;
+        const pw = 24 + 10 * frac;
+        const pg = ctx.createLinearGradient(0, 0, 0, -h);
+        pg.addColorStop(0, 'rgba(255,226,170,' + (0.42 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(0.35, 'rgba(255,170,90,' + (0.24 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(1, 'rgba(255,140,60,0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.moveTo(-pw * 0.5, 0);
+        ctx.lineTo(-pw * 0.14, -h);
+        ctx.lineTo(pw * 0.14, -h);
+        ctx.lineTo(pw * 0.5, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Bright core column
+        const pg2 = ctx.createLinearGradient(0, 0, 0, -h * 0.8);
+        pg2.addColorStop(0, 'rgba(255,248,225,' + (0.5 * boost * shimmer).toFixed(3) + ')');
+        pg2.addColorStop(1, 'rgba(255,200,130,0)');
+        ctx.fillStyle = pg2;
+        ctx.beginPath();
+        ctx.moveTo(-pw * 0.18, 0);
+        ctx.lineTo(-pw * 0.06, -h * 0.8);
+        ctx.lineTo(pw * 0.06, -h * 0.8);
+        ctx.lineTo(pw * 0.18, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Expanding pulse rings rolling outward
+        for (let k = 0; k < 2; k++) {
+          const ph = ((time * 0.9 + k * 0.5 + seedA) % 1);
+          const rr = z.radius * (0.25 + ph * 0.85);
+          const a = (1 - ph) * (1 - ph) * 0.5 * boost;
+          ctx.strokeStyle = 'rgba(255,215,150,' + a.toFixed(3) + ')';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
+        }
+
+        // Rising light motes orbiting the pad, growing with progress
+        const motes = 5 + Math.floor(frac * 5);
+        for (let m = 0; m < motes; m++) {
+          const a0 = (m / motes) * TAU + time * 0.9;
+          const rr = z.radius * (0.32 + 0.5 * ((m * 37) % 10) / 10);
+          const rise = ((time * 0.55 + m * 0.27) % 1);
+          const mx = Math.cos(a0) * rr;
+          const my = Math.sin(a0) * rr * 0.6 - rise * 70;
+          const ma = (1 - rise) * boost;
+          ctx.fillStyle = 'rgba(255,236,190,' + (ma * 0.9).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(mx, my, 1.8 + 1.4 * (1 - rise), 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       ctx.restore();
     }
   }
@@ -849,19 +1176,46 @@
     }
   }
 
-  // Red damage vignette + directional hit arc around the operator.
+  // Red damage vignette, low-health pulse border and directional hit arc.
   function drawDamageOverlay(ctx, W, H, cam, player, time) {
     const hurt = player.hurtFlash || 0;
     const hpFrac = player.maxHp > 0 ? player.hp / player.maxHp : 0;
     const low = player.alive && hpFrac < 0.35 ? (0.35 - hpFrac) / 0.35 : 0;
     const pulse = low > 0 ? (0.55 + 0.45 * Math.sin(time * 6)) : 0;
-    const a = Math.min(0.8, hurt * 0.62 + low * pulse * 0.4);
+    const a = Math.min(0.82, hurt * 0.68 + low * pulse * 0.45);
     if (a > 0.01) {
-      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.26, W / 2, H / 2, Math.max(W, H) * 0.74);
       g.addColorStop(0, 'rgba(255,40,40,0)');
-      g.addColorStop(1, 'rgba(255,36,36,' + a.toFixed(3) + ')');
+      g.addColorStop(0.72, 'rgba(255,36,36,' + (a * 0.4).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,30,30,' + a.toFixed(3) + ')');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
+    }
+    // Low-health heartbeat border: a thin pulsing crimson frame creeping in.
+    if (low > 0.02) {
+      const p = 0.5 + 0.5 * Math.sin(time * 6);
+      const inset = 1 + 2 * (1 - p) * low;
+      const ba = low * (0.35 + 0.35 * p);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,70,60,' + ba.toFixed(3) + ')';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
+      ctx.strokeStyle = 'rgba(255,130,110,' + (ba * 0.5).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(inset + 4, inset + 4, W - inset * 2 - 8, H - inset * 2 - 8);
+      ctx.restore();
+    }
+    // Brief white-hot flash ring on a fresh hit.
+    if (hurt > 0.5) {
+      const hk = (hurt - 0.5) / 0.5;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,160,130,' + (0.35 * hk).toFixed(3) + ')';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H / 2, W * 0.46, H * 0.42, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
     }
     if (player.hitDirT > 0 && player.alive) {
       const cx = cam.x + cam.shakeX, cy = cam.y + cam.shakeY;
@@ -873,20 +1227,25 @@
       ctx.save();
       ctx.translate(px, py);
       ctx.globalCompositeOperation = 'lighter';
-      const rg = ctx.createRadialGradient(0, 0, 26, 0, 0, 58);
+      const rg = ctx.createRadialGradient(0, 0, 26, 0, 0, 62);
       rg.addColorStop(0, 'rgba(255,70,60,0)');
-      rg.addColorStop(1, 'rgba(255,70,60,' + (0.5 * k).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(255,70,60,' + (0.58 * k).toFixed(3) + ')');
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 58, ang - 0.42, ang + 0.42);
+      ctx.arc(0, 0, 62, ang - 0.42, ang + 0.42);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,150,120,' + (0.85 * k).toFixed(3) + ')';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,150,120,' + (0.9 * k).toFixed(3) + ')';
+      ctx.lineWidth = 3.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, 44, ang - 0.32, ang + 0.32);
+      ctx.arc(0, 0, 46, ang - 0.32, ang + 0.32);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,230,200,' + (0.55 * k).toFixed(3) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, ang - 0.2, ang + 0.2);
       ctx.stroke();
       ctx.restore();
     }
@@ -896,6 +1255,7 @@
     resize,
     drawFog,
     drawVignette,
+    drawAtmosphere,
     drawZones,
     updateParticles,
     drawParticles,
@@ -904,6 +1264,11 @@
     burstEmbers,
     spawnLevelUpBurst,
     spawnSparks,
+    spawnSparkFan,
+    spawnDebris,
+    spawnGlint,
+    spawnWallImpact,
+    spawnMetalImpact,
     spawnSmoke,
     spawnMuzzle,
     spawnExplosion,
@@ -912,6 +1277,10 @@
     spawnFloat,
     drawFloats,
     registerHit,
+    hitStop,
+    hitStopTick,
+    hitStopActive,
+    resetHitStop,
     drawDamageOverlay,
     drawHudOverlay,
   };

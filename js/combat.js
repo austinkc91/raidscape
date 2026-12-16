@@ -482,7 +482,8 @@
     RS.Render.spawnExplosion(tx, ty, atk.radius * 0.55, true);
     RS.Render.spawnShockwave(tx, ty, atk.radius);
     RS.Audio.blast();
-    if (c.camera) c.camera.addShake(0.55);
+    RS.Render.hitStop(0.08);
+    if (c.camera) c.camera.addShake(0.62);
 
     if (p.alive) {
       const d = Math.hypot(p.x - tx, p.y - ty);
@@ -618,8 +619,8 @@
     c.spawnBullet(1, mx, my, a, atk.bulletSpeed, atk.damage, atk.bulletR, 2.0, atk.tracer, 0);
     this.flash = 1;
     const dist = Math.hypot(c.player.x - this.x, c.player.y - this.y);
-    RS.Audio.enemyShoot(dist > 620);
-    RS.Render.spawnMuzzle(mx, my, a, 0.75);
+    RS.Audio.enemyShoot(dist > 620, this.kind);
+    RS.Render.spawnMuzzle(mx, my, a, this.kind === 'scavenger' ? 0.7 : 0.85);
   };
 
   Enemy.prototype.hit = function (dmg, ang, c, hitX, hitY) {
@@ -637,9 +638,11 @@
     if (this.stagger < stagger) this.stagger = stagger;
 
     if (this.kind === 'sentinel' || this.kind === 'drone') {
+      RS.Render.spawnMetalImpact(hitX, hitY, ang);
       RS.Render.spawnSparks(hitX, hitY, 4, '#ffd28a');
     } else {
-      RS.Render.spawnBlood(hitX, hitY, ang, 5);
+      RS.Render.spawnBlood(hitX, hitY, ang, 6);
+      RS.Render.spawnDebris(hitX, hitY, 2, ang, 1);
     }
     RS.Audio.hitArmor();
 
@@ -660,23 +663,30 @@
     const cx = this.x, cy = this.y;
     if (this.kind === 'drone') {
       RS.Render.spawnExplosion(cx, cy, 26, false);
+      RS.Render.spawnShockwave(cx, cy, 46);
       RS.Render.spawnSparks(cx, cy, 14, '#ffcf7a');
+      RS.Render.spawnDebris(cx, cy, 6, ang + Math.PI, 0);
       RS.Render.spawnSmoke(cx, cy, ang, 40);
       RS.Audio.kill();
-      if (c.camera) c.camera.addShake(0.28);
+      RS.Render.hitStop(0.055);
+      if (c.camera) c.camera.addShake(0.3);
     } else if (this.kind === 'sentinel') {
       RS.Render.spawnExplosion(cx, cy, 70, true);
       RS.Render.spawnShockwave(cx, cy, 120);
       RS.Render.spawnSparks(cx, cy, 26, '#ffb066');
+      RS.Render.spawnDebris(cx, cy, 12, ang + Math.PI, 0);
       for (let i = 0; i < 7; i++) RS.Render.spawnSmoke(cx + (Math.random() - 0.5) * 30, cy + (Math.random() - 0.5) * 30, Math.random() * TAU, 50 + Math.random() * 50);
       RS.Audio.explosion(true);
-      if (c.camera) c.camera.addShake(0.65);
+      RS.Render.hitStop(0.12);
+      if (c.camera) c.camera.addShake(0.72);
     } else {
       RS.Render.spawnBlood(cx, cy, ang, 12);
       RS.Render.spawnExplosion(cx, cy, 22, false);
       RS.Render.spawnSparks(cx, cy, 5, '#ffb066');
+      RS.Render.spawnDebris(cx, cy, 4, ang + Math.PI, 1);
       RS.Audio.kill();
-      if (c.camera) c.camera.addShake(0.18);
+      RS.Render.hitStop(0.065);
+      if (c.camera) c.camera.addShake(0.22);
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
@@ -760,8 +770,9 @@
   Combat.prototype._notifyAlert = function (e) {
     if (this.alertCd <= 0) {
       this.alertCd = 0.5;
-      RS.Audio.alert();
+      RS.Audio.alert(e.kind);
       RS.Render.spawnFloat('!', e.x, e.y - e.r - 14, '#ff6b5a', 17);
+      RS.Render.spawnShockwave(e.x, e.y, 38);
     }
     this.onAlert(e);
   };
@@ -812,9 +823,19 @@
     w.cooldown = 1 / def.fireRate;
     w.recoil = def.recoil;
     w.flash = 1;
-    RS.Render.spawnMuzzle(mx, my, aim, 1);
-    if (this.camera) this.camera.addShake(0.07);
-    RS.Audio.shoot();
+    // Weapon-specific muzzle effect: heavier guns throw bigger flash and more
+    // recoil, and the Arc Lance / Helix family burns a violet energy flash.
+    const wid = def.id || '';
+    const energy = wid.indexOf('rail') === 0 || wid.indexOf('helix') === 0;
+    const power = def.recoil || 1;
+    const mScale = 0.85 + Math.min(0.5, power * 0.12) + (pellets > 1 ? 0.1 : 0);
+    RS.Render.spawnMuzzle(mx, my, aim, mScale, energy ? 2 : 0);
+    if (this.camera) {
+      this.camera.addShake(0.045 + Math.min(0.24, power * 0.055));
+      const kick = 1.0 + power * 1.15;
+      this.camera.kick(-Math.cos(aim) * kick, -Math.sin(aim) * kick);
+    }
+    RS.Audio.shoot(def);
     this.makeNoise(p.x, p.y, def.noise || 0);
   };
 
@@ -857,8 +878,7 @@
           const sx = b.px + (nx - b.px) * t, sy = b.py + (ny - b.py) * t;
           if (worldSegBlocked(world, b.px, b.py, sx, sy)) { ix = sx; iy = sy; break; }
         }
-        RS.Render.spawnSparks(ix, iy, 3, '#ffd9a0');
-        if (this.rng() < 0.5) RS.Render.spawnSmoke(ix, iy, Math.atan2(-b.vy, -b.vx), 26);
+        RS.Render.spawnWallImpact(ix, iy, Math.atan2(b.vy, b.vx));
         b.active = false;
         continue;
       }
@@ -904,9 +924,14 @@
             const applied = player.takeDamage(b.damage, ang);
             if (applied) {
               const dealt = player.lastDamage || b.damage;
-              RS.Render.spawnBlood(player.x, player.y, ang, 6);
+              RS.Render.spawnBlood(player.x, player.y, ang, 7);
+              RS.Render.spawnDebris(player.x, player.y, 2, ang + Math.PI, 1);
               RS.Render.spawnFloat('-' + dealt, player.x + (Math.random() - 0.5) * 14, player.y - 26, '#ff6b5a', 14);
-              if (this.camera) this.camera.addShake(0.34);
+              RS.Render.hitStop(player.alive ? 0.065 : 0.16);
+              if (this.camera) {
+                this.camera.addShake(player.alive ? 0.36 : 0.7);
+                this.camera.kick(Math.cos(ang) * 3, Math.sin(ang) * 3);
+              }
               this.onPlayerHit(dealt, b.px, b.py);
             }
             b.active = false;
@@ -1087,8 +1112,17 @@
     // stripe
     ctx.fillStyle = combat ? '#ff7a4a' : '#ffb066';
     U.roundRect(ctx, -11, -2, 10, 4, 1.5); ctx.fill();
-    // sensor eye
+    // sensor eye (with a pulsing outer halo so hostile eyes read in the dark)
     const eyeCol = combat ? '#ff5a3a' : '#6fd6ff';
+    const eyePulse = 0.72 + 0.28 * Math.sin(t * 4.6);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(11, 0, 2, 11, 0, 17 + 5 * eyePulse);
+    halo.addColorStop(0, combat ? 'rgba(255,110,70,' + (0.55 * eyePulse).toFixed(3) + ')' : 'rgba(120,210,255,' + (0.4 * eyePulse).toFixed(3) + ')');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(11, 0, 17 + 5 * eyePulse, 0, TAU); ctx.fill();
+    ctx.restore();
     const eg = ctx.createRadialGradient(11, 0, 0.5, 11, 0, 8);
     eg.addColorStop(0, '#fff');
     eg.addColorStop(0.35, eyeCol);
@@ -1208,10 +1242,23 @@
     ctx.moveTo(4, -6.4); ctx.lineTo(-6 - Math.sin(t * 7) * 2, -8.5);
     ctx.lineTo(-7.5, -5.5); ctx.lineTo(-3, -4.2); ctx.lineTo(4, -2.2);
     ctx.closePath(); ctx.fill();
-    // eyes
-    ctx.fillStyle = combat ? '#ffd9a0' : '#cfe4f2';
+    // eyes — with a faint glowing halo so they catch the eye in the gloom
+    const eyeGlowCol = combat ? 'rgba(255,150,90,' : 'rgba(130,205,255,';
+    const eyeGlowP = 0.65 + 0.35 * Math.sin(t * 5.1);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sgl = ctx.createRadialGradient(7.4, 0, 0.5, 7.4, 0, 9);
+    sgl.addColorStop(0, eyeGlowCol + (0.5 * eyeGlowP).toFixed(3) + ')');
+    sgl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sgl;
+    ctx.beginPath(); ctx.arc(7.4, 0, 9, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = combat ? '#ffe1b0' : '#d6e8f4';
     ctx.fillRect(6.2, -2.6, 2, 1.4);
     ctx.fillRect(6.2, 1.2, 2, 1.4);
+    ctx.fillStyle = combat ? '#fff7e6' : '#ffffff';
+    ctx.fillRect(6.6, -2.3, 0.9, 0.8);
+    ctx.fillRect(6.6, 1.5, 0.9, 0.8);
     // SMG
     ctx.fillStyle = '#171c22';
     U.roundRect(ctx, -2, 2.5, 31, 5.4, 2); ctx.fill();
@@ -1339,18 +1386,38 @@
     ctx.beginPath(); ctx.arc(9, 0, 11 + (charging ? 5 * frac : 0), 0, TAU); ctx.fill();
     ctx.fillStyle = charging ? '#ffe0c0' : coreCol;
     ctx.beginPath(); ctx.arc(9, 0, 4 + (charging ? 2 * frac : 0), 0, TAU); ctx.fill();
+    // pulsing outer halo — the core glows like a furnace in the dark
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const chalo = ctx.createRadialGradient(9, 0, 4, 9, 0, 22 + 7 * corePulse + (charging ? 12 * frac : 0));
+    chalo.addColorStop(0, charging ? 'rgba(255,120,80,' + (0.36 + 0.3 * frac).toFixed(3) + ')' : (combat ? 'rgba(255,150,80,' + (0.3 * corePulse).toFixed(3) + ')' : 'rgba(110,205,255,' + (0.26 * corePulse).toFixed(3) + ')'));
+    chalo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = chalo;
+    ctx.beginPath(); ctx.arc(9, 0, 22 + 7 * corePulse + (charging ? 12 * frac : 0), 0, TAU); ctx.fill();
+    ctx.restore();
     // vents
     ctx.fillStyle = '#141a21';
     for (let k = -1; k <= 1; k++) {
       U.roundRect(ctx, -13, k * 6 - 1.6, 7, 3.2, 1.2); ctx.fill();
     }
-    // head / sensor slit
+    // head / sensor slit (glowing visor bar with a halo)
     ctx.fillStyle = '#131a22';
     U.roundRect(ctx, 5, -7, 13, 14, 4); ctx.fill();
     ctx.fillStyle = '#2c3846';
     U.roundRect(ctx, 7, -5, 9, 10, 3); ctx.fill();
-    ctx.fillStyle = charging ? '#ffd9a0' : (combat ? '#ff5a3a' : '#6fd6ff');
+    const slitCol = charging ? '#ffd9a0' : (combat ? '#ff5a3a' : '#6fd6ff');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const shalo = ctx.createRadialGradient(15, 0, 1, 15, 0, 15);
+    shalo.addColorStop(0, charging ? 'rgba(255,210,150,' + (0.35 + 0.3 * frac).toFixed(3) + ')' : (combat ? 'rgba(255,90,60,' + (0.45 + 0.2 * Math.sin(t * 7)).toFixed(3) + ')' : 'rgba(111,214,255,0.35)'));
+    shalo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shalo;
+    ctx.beginPath(); ctx.arc(15, 0, 15, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = slitCol;
     U.roundRect(ctx, 13.5, -3.6, 3, 7.2, 1.4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    U.roundRect(ctx, 14, -2.6, 1.5, 2.4, 0.7); ctx.fill();
     // heavy cannon arm (front right)
     ctx.fillStyle = '#1a212b';
     U.roundRect(ctx, 6, 9, 28, 9, 3); ctx.fill();

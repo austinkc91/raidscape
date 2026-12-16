@@ -2,7 +2,7 @@
 (function () {
   const RS = window.RS = window.RS || {};
   const KEY = 'raidscape.save';
-  const VERSION = 5;
+  const VERSION = 6;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['combat', 'scavenging', 'salvaging', 'crafting', 'endurance'];
 
   function defaultSkills() {
@@ -35,7 +35,7 @@
     return {
       version: VERSION,
       stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0 },
-      settings: { sound: true },
+      settings: { muted: false, volume: 0.7 },
       skills: defaultSkills(),
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice(), ammoPacks: STARTER_LOADOUT.ammoPacks },
@@ -132,7 +132,12 @@
     out.stats.lootExtracted = num(st.lootExtracted, 0);
     out.stats.crafted = Math.floor(num(st.crafted, 0));
     const se = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-    out.settings.sound = se.sound !== false;
+    // v5 stored a single `sound` boolean; treat sound:false as muted and keep
+    // the familiar field name readable for older clients while adding volume.
+    out.settings.muted = se.muted === true || se.sound === false;
+    let vol = se.volume;
+    if (typeof vol !== 'number' || !isFinite(vol)) vol = 0.7;
+    out.settings.volume = U.clamp ? U.clamp(vol, 0, 1) : Math.max(0, Math.min(1, vol));
 
     // Skills (v4+): old saves simply start every skill at level 1 with 0 XP.
     const sk = raw.skills && typeof raw.skills === 'object' ? raw.skills : null;
