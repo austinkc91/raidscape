@@ -17,8 +17,9 @@
   const obstacles = [];
   let obstacleCount = 0;
   let safeInsets = { t: 0, r: 0, b: 0, l: 0 };
-  let safeKey = '';
   let safeProbe = null;
+  let touchLayout = null;
+  let touchLayoutKey = '';
 
   const cache = {
     time: '', warn: null, danger: null,
@@ -196,6 +197,132 @@
     safeInsets.l = parseFloat(cs.paddingLeft) || 0;
   }
 
+  // ------------------------------------------------------------ touch layout
+  // Ghost sticks sit in the bottom corners clear of the home indicator, and the
+  // four action buttons form a row above them (two per side). Everything is
+  // computed from the live safe-area insets so nothing collides with the notch,
+  // Dynamic Island, home indicator or the top HUD.
+  function computeTouchLayout(W, H) {
+    const R = RS.INPUT_STICK_RADIUS || 54;
+    const ghostR = R + 4;
+    const landscape = W > H;
+    const short = landscape && H < 360;
+    const btnSize = short ? 48 : 56;
+    const stickMarginX = landscape ? 80 : 82;
+    const stickMarginY = landscape ? (short ? 70 : 76) : 92;
+    const left = { x: safeInsets.l + stickMarginX, y: H - safeInsets.b - stickMarginY };
+    const right = { x: W - safeInsets.r - stickMarginX, y: H - safeInsets.b - stickMarginY };
+    const rowBottom = left.y - ghostR - 10;
+    const rowCenterY = rowBottom - btnSize / 2;
+    const off = btnSize / 2 + 4;
+    return {
+      landscape: landscape,
+      short: short,
+      btnSize: btnSize,
+      radius: R,
+      ghostR: ghostR,
+      leftStick: left,
+      rightStick: right,
+      rowCenterY: rowCenterY,
+      // Extra 12px covers the prompt's slide-in animation so it never clips the
+      // action row mid-transition.
+      promptBottom: safeInsets.b + stickMarginY + ghostR + 10 + btnSize + 22,
+      buttons: {
+        heal: { x: left.x - off, y: rowCenterY, size: btnSize },
+        sprint: { x: left.x + off, y: rowCenterY, size: btnSize },
+        reload: { x: right.x - off, y: rowCenterY, size: btnSize },
+        interact: { x: right.x + off, y: rowCenterY, size: btnSize },
+      },
+    };
+  }
+
+  function placeTouchButton(node, pos) {
+    if (!node || !pos) return;
+    node.style.width = pos.size + 'px';
+    node.style.height = pos.size + 'px';
+    node.style.left = Math.round(pos.x - pos.size / 2) + 'px';
+    node.style.top = Math.round(pos.y - pos.size / 2) + 'px';
+    node.style.right = 'auto';
+    node.style.bottom = 'auto';
+  }
+
+  function clearTouchInlineStyles() {
+    const btns = [el.reloadBtn, el.interactBtn, el.healBtn, el.sprintBtn];
+    for (let i = 0; i < btns.length; i++) {
+      const node = btns[i];
+      if (!node) continue;
+      node.style.width = '';
+      node.style.height = '';
+      node.style.left = '';
+      node.style.top = '';
+      node.style.right = '';
+      node.style.bottom = '';
+    }
+    if (el.prompt) {
+      el.prompt.style.bottom = '';
+      el.prompt.style.maxWidth = '';
+    }
+    if (el.hint) el.hint.style.maxWidth = '';
+    if (el.hud) el.hud.style.removeProperty('--touch-btn-size');
+  }
+
+  function applyTouchLayout(layout) {
+    if (!layout || !el.hud) return;
+    el.hud.style.setProperty('--touch-btn-size', layout.btnSize + 'px');
+    placeTouchButton(el.reloadBtn, layout.buttons.reload);
+    placeTouchButton(el.interactBtn, layout.buttons.interact);
+    placeTouchButton(el.healBtn, layout.buttons.heal);
+    placeTouchButton(el.sprintBtn, layout.buttons.sprint);
+    if (el.prompt) {
+      if (layout.landscape) {
+        // Keep the extraction card clear of the corner sticks in landscape.
+        el.prompt.style.bottom = '';
+        const gap = layout.rightStick.x - layout.leftStick.x - 2 * layout.ghostR;
+        el.prompt.style.maxWidth = Math.max(160, Math.round(gap - 12)) + 'px';
+      } else {
+        el.prompt.style.bottom = Math.round(layout.promptBottom) + 'px';
+        el.prompt.style.maxWidth = '';
+      }
+    }
+  }
+
+  function positionHint() {
+    if (!el.hint || el.hint.classList.contains('hidden')) return;
+    refreshSafeInsets();
+    const touch = document.body.classList.contains('touch-ui');
+    const landscape = window.innerWidth > window.innerHeight;
+    if (touch && landscape) {
+      el.hint.style.top = 'auto';
+      el.hint.style.bottom = Math.round(safeInsets.b + 10) + 'px';
+      const gap = touchLayout ? (touchLayout.rightStick.x - touchLayout.leftStick.x - 2 * touchLayout.ghostR) : 0;
+      el.hint.style.maxWidth = gap > 0 ? Math.max(140, Math.round(gap - 12)) + 'px' : '';
+    } else {
+      const hudId = document.querySelector('.hud-id');
+      const r = hudId ? hudId.getBoundingClientRect() : null;
+      const top = r && r.height > 0 ? r.bottom + 12 : 24;
+      el.hint.style.top = Math.round(top) + 'px';
+      el.hint.style.bottom = 'auto';
+      el.hint.style.maxWidth = '';
+    }
+  }
+
+  function updateLayout(W, H, touch) {
+    refreshSafeInsets();
+    if (touch === undefined) touch = document.body.classList.contains('touch-ui');
+    const key = W + 'x' + H + ':' + safeInsets.t + ',' + safeInsets.r + ',' + safeInsets.b + ',' + safeInsets.l + ':' + (touch ? 't' : 'd');
+    if (key === touchLayoutKey && touchLayout !== undefined) return touchLayout;
+    touchLayoutKey = key;
+    if (touch) {
+      touchLayout = computeTouchLayout(W, H);
+      applyTouchLayout(touchLayout);
+    } else {
+      touchLayout = null;
+      clearTouchInlineStyles();
+    }
+    positionHint();
+    return touchLayout;
+  }
+
   function addObstacle(l, t, r, b) {
     let o = obstacles[obstacleCount];
     if (!o) o = obstacles[obstacleCount] = { l: 0, t: 0, r: 0, b: 0 };
@@ -213,8 +340,7 @@
   // Fills the shared obstacle list with every visible HUD panel plus touch controls.
   function collectObstacles(W, H, touch) {
     obstacleCount = 0;
-    const key = W + 'x' + H + ':' + window.innerWidth + 'x' + window.innerHeight;
-    if (key !== safeKey) { safeKey = key; refreshSafeInsets(); }
+    const layout = updateLayout(W, H, touch);
     addObstacleEl(el.chip);
     addObstacleEl(el.pauseBtn);
     addObstacleEl(el.hpPanel);
@@ -232,11 +358,28 @@
     addObstacleEl(el.interactPrompt);
     addObstacleEl(el.prompt);
     addObstacleEl(el.hint);
-    if (touch) {
-      const rr = (RS.INPUT_STICK_RADIUS || 54) + 10;
-      const sy = H - 104;
-      addObstacle(78 - rr, sy - rr, 78 + rr, sy + rr);
-      addObstacle(W - 78 - rr, sy - rr, W - 78 + rr, sy + rr);
+    if (touch && layout) {
+      const pad = 8;
+      addObstacle(
+        layout.leftStick.x - layout.ghostR - pad, layout.leftStick.y - layout.ghostR - pad,
+        layout.leftStick.x + layout.ghostR + pad, layout.leftStick.y + layout.ghostR + pad
+      );
+      addObstacle(
+        layout.rightStick.x - layout.ghostR - pad, layout.rightStick.y - layout.ghostR - pad,
+        layout.rightStick.x + layout.ghostR + pad, layout.rightStick.y + layout.ghostR + pad
+      );
+      const btnDefs = [
+        [el.reloadBtn, layout.buttons.reload],
+        [el.interactBtn, layout.buttons.interact],
+        [el.healBtn, layout.buttons.heal],
+        [el.sprintBtn, layout.buttons.sprint],
+      ];
+      for (let i = 0; i < btnDefs.length; i++) {
+        const node = btnDefs[i][0], pos = btnDefs[i][1];
+        if (!node || node.classList.contains('hidden')) continue;
+        const p2 = 6;
+        addObstacle(pos.x - pos.size / 2 - p2, pos.y - pos.size / 2 - p2, pos.x + pos.size / 2 + p2, pos.y + pos.size / 2 + p2);
+      }
     }
     return obstacleCount;
   }
@@ -291,6 +434,7 @@
     hintTimer = seconds;
     hintFade = 0;
     hintVisible = true;
+    positionHint();
   }
 
   function fadeHint() {
@@ -608,6 +752,7 @@
       if (cache.promptShown !== true) {
         el.prompt.classList.remove('hidden');
         cache.promptShown = true;
+        dismissHint();
       }
       const zoneLabel = az.name.toUpperCase();
       if (cache.promptZone !== zoneLabel) {
@@ -761,6 +906,9 @@
     safeInsets: safeInsets,
     dismissHint,
     closeZones: function () { setZonesExpanded(false); },
+    updateLayout: updateLayout,
+    getTouchLayout: function () { return touchLayout; },
+    positionHint: positionHint,
     el: el,
   };
 })();

@@ -720,20 +720,20 @@
   function drawStick(ctx, ox, oy, stick, label, color, ghost) {
     const R = RS.INPUT_STICK_RADIUS || 54;
     ctx.save();
-    ctx.globalAlpha = ghost ? 0.85 : 1;
-    ctx.fillStyle = 'rgba(10,15,21,0.32)';
+    ctx.globalAlpha = ghost ? 0.55 : 1;
+    ctx.fillStyle = ghost ? 'rgba(10,15,21,0.18)' : 'rgba(10,15,21,0.34)';
     ctx.beginPath(); ctx.arc(ox, oy, R + 4, 0, TAU); ctx.fill();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = ghost ? 1.6 : 2.4;
     ctx.beginPath(); ctx.arc(ox, oy, R, 0, TAU); ctx.stroke();
     // inner tick marks
-    ctx.strokeStyle = 'rgba(220,235,250,0.16)';
+    ctx.strokeStyle = ghost ? 'rgba(220,235,250,0.10)' : 'rgba(220,235,250,0.24)';
     ctx.lineWidth = 1.5;
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI / 2;
       ctx.beginPath();
-      ctx.moveTo(ox + Math.cos(a) * (R - 7), oy + Math.sin(a) * (R - 7));
-      ctx.lineTo(ox + Math.cos(a) * (R - 1), oy + Math.sin(a) * (R - 1));
+      ctx.moveTo(ox + Math.cos(a) * (R - 8), oy + Math.sin(a) * (R - 8));
+      ctx.lineTo(ox + Math.cos(a) * (R - 2), oy + Math.sin(a) * (R - 2));
       ctx.stroke();
     }
     let kx = ox, ky = oy;
@@ -742,17 +742,23 @@
       kx = ox + (stick.dx / stick.mag) * R * m;
       ky = oy + (stick.dy / stick.mag) * R * m;
     }
-    ctx.fillStyle = ghost ? 'rgba(255,138,61,0.12)' : 'rgba(255,138,61,0.30)';
+    ctx.fillStyle = ghost ? 'rgba(255,138,61,0.10)' : 'rgba(255,138,61,0.32)';
     ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.fill();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = ghost ? 1.6 : 2.2;
     ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.stroke();
     if (ghost) {
-      ctx.fillStyle = 'rgba(215,228,242,0.55)';
+      ctx.fillStyle = 'rgba(215,228,242,0.50)';
       ctx.font = '700 9.5px ' + FONT_MONO;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, ox, oy + 1);
+    } else {
+      ctx.strokeStyle = 'rgba(255,190,130,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(kx, ky); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,205,155,0.75)';
+      ctx.beginPath(); ctx.arc(ox, oy, 2.2, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -792,11 +798,13 @@
     }
 
     if (input.isTouchUI()) {
-      const bottom = H - 104;
-      if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, 'MOVE', 'rgba(215,228,242,0.6)', false);
-      else drawStick(ctx, 78, bottom, input.left, 'MOVE', 'rgba(215,228,242,0.28)', true);
-      if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, 'AIM', 'rgba(255,150,75,0.75)', false);
-      else drawStick(ctx, W - 78, bottom, input.right, 'AIM', 'rgba(255,150,75,0.42)', true);
+      const layout = RS.UI.getTouchLayout();
+      const lp = layout ? layout.leftStick : { x: 78, y: H - 104 };
+      const rp = layout ? layout.rightStick : { x: W - 78, y: H - 104 };
+      if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, 'MOVE', 'rgba(215,228,242,0.85)', false);
+      else drawStick(ctx, lp.x, lp.y, input.left, 'MOVE', 'rgba(215,228,242,0.55)', true);
+      if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, 'AIM', 'rgba(255,150,75,0.90)', false);
+      else drawStick(ctx, rp.x, rp.y, input.right, 'AIM', 'rgba(255,150,75,0.62)', true);
     } else {
       // desktop crosshair
       const mx = input.mouse.x, my = input.mouse.y;

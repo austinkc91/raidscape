@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Raidscape">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="75%">
+      <stop offset="0" stop-color="#162436"/>
+      <stop offset="1" stop-color="#070b10"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff8a3d" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tri" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb066"/>
+      <stop offset="1" stop-color="#f07d2c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="190" fill="url(#glow)"/>
+  <circle cx="256" cy="256" r="182" fill="none" stroke="#ff8a3d" stroke-opacity=".12" stroke-width="2"/>
+  <path d="M256 112 392 184v144L256 400 120 328V184z" fill="none" stroke="#ff8a3d" stroke-opacity=".38" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M256 32 464 144v224L256 480 48 368V144z" fill="none" stroke="#ff8a3d" stroke-width="24" stroke-linejoin="round"/>
+  <path d="M160 320 256 144l96 176z" fill="url(#tri)"/>
+</svg>

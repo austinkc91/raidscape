@@ -47,6 +47,7 @@
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
     RS.Render.resize(W, H, dpr);
+    RS.UI.updateLayout(W, H);
   }
 
   // ---------------------------------------------------------------- flow
@@ -141,6 +142,7 @@
 
     RS.UI.resetCache();
     setScreen('raid');
+    RS.UI.updateLayout(W, H, input.isTouchUI());
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     RS.UI.showHint(
       input.isTouchUI()
@@ -324,6 +326,41 @@
     }
   }
 
+  // ---------------------------------------------------- touch / PWA plumbing
+  // iOS Safari ignores the viewport meta for pinch-zoom and double-tap zoom in
+  // some contexts, so also suppress gesture events, long-press callouts and
+  // multi-touch pinch scroll at the document level. Single-finger scrolling in
+  // the menu lists is preserved through CSS `touch-action: pan-y` containers.
+  function suppressTouchGestures() {
+    const doc = document;
+    const stop = function (e) { e.preventDefault(); };
+    doc.addEventListener('gesturestart', stop, { passive: false });
+    doc.addEventListener('gesturechange', stop, { passive: false });
+    doc.addEventListener('gestureend', stop, { passive: false });
+    doc.addEventListener('contextmenu', stop);
+    doc.addEventListener('dblclick', stop);
+    doc.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    doc.addEventListener('touchmove', function (e) {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        api.swRegistration = reg;
+      }).catch(function () {
+        // Registration is optional (e.g. file:// or insecure context).
+        api.swRegistration = null;
+      });
+    } catch (err) {
+      api.swRegistration = null;
+    }
+  }
+
   // ----------------------------------------------------------------- init
   function init() {
     RS.Save.load();
@@ -384,6 +421,9 @@
     resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', function () { setTimeout(resize, 80); });
+
+    suppressTouchGestures();
+    registerServiceWorker();
 
     RS.UI.el.deploy.addEventListener('click', function () {
       RS.Audio.unlock();

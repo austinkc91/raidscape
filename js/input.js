@@ -5,6 +5,11 @@
 
   const STICK_RADIUS = 54;
   const DEAD = 0.14;
+  const FIRE = 0.36;
+
+  function syncTouchClass(input) {
+    if (input.usedTouch) document.body.classList.add('touch-ui');
+  }
 
   function makeStick() {
     return { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0, mag: 0 };
@@ -17,6 +22,7 @@
     const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.usedTouch = coarse;
     this.mouseActive = !coarse;
+    syncTouchClass(this);
     this.left = makeStick();
     this.right = makeStick();
     this.reloadPressed = false;
@@ -31,6 +37,14 @@
   Input.prototype._bind = function () {
     const self = this;
     const canvas = this.canvas;
+
+    // Hybrid devices (touch + mouse): reveal touch controls on first touch.
+    window.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' && !self.usedTouch) {
+        self.usedTouch = true;
+        syncTouchClass(self);
+      }
+    }, true);
 
     const MOVE_KEYS = {
       KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1,
@@ -123,6 +137,7 @@
       e.preventDefault();
       self.usedTouch = true;
       self.mouseActive = false;
+      syncTouchClass(self);
       const s = assignStick(e.clientX);
       if (!s) return;
       s.active = true;
@@ -207,7 +222,7 @@
 
   // Is the fire trigger held? Desktop: left mouse. Touch: right stick pushed out.
   Input.prototype.wantFire = function () {
-    if (this.right.active && this.right.mag > STICK_RADIUS * 0.42) return true;
+    if (this.right.active && this.right.mag > STICK_RADIUS * FIRE) return true;
     if (!this.usedTouch || this.mouseActive) return this.mouse.down;
     return false;
   };
