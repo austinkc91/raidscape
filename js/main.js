@@ -52,6 +52,7 @@
   function goHome() {
     RS.Audio.click();
     RS.Audio.ambientStop();
+    RS.Pause.close();
     RS.LootUI.close();
     if (input) input.reset();
     RS.Render.resetParticles();
@@ -62,6 +63,7 @@
   function goTitle() {
     RS.Audio.click();
     RS.Audio.ambientStop();
+    RS.Pause.close();
     RS.Home.hide();
     RS.LootUI.close();
     if (input) input.reset();
@@ -113,6 +115,7 @@
 
     state.lastBeep = 0;
     state.zonesWereInside = raid.zones.map(function () { return false; });
+    RS.Pause.close();
     input.reset();
     RS.Render.resetParticles();
     RS.Home.hide();
@@ -132,9 +135,9 @@
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     RS.UI.showHint(
       input.isTouchUI()
-        ? 'Search crates to loot · Right thumb aims & fires · Extract to bank your haul'
+        ? 'Loot crates · Right thumb aims & fires · Extract'
         : 'WASD move · Click fire · R reload · E search · H heal · I pack',
-      8
+      7
     );
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -148,6 +151,7 @@
   function finishRaid() {
     const outcome = raid.state;
     RS.Audio.ambientStop();
+    RS.Pause.close();
     RS.LootUI.close();
     const stats = {
       distanceM: raid.distanceMeters(),
@@ -177,7 +181,11 @@
   }
 
   function updateRaid(dt) {
-    const paused = RS.LootUI.isOpen();
+    if (raid.state !== 'active') {
+      finishRaid();
+      return;
+    }
+    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen();
     if (!paused) {
       camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
       player.update(dt, input, world, camera, W, H, onStep);
@@ -199,9 +207,8 @@
       state.lastBeep = prog > 0.001 ? beat : 0;
 
       RS.Render.updateParticles(dt, raid, state.time);
+      RS.UI.tick(dt);
     }
-
-    RS.UI.tick(dt);
 
     if (raid.state !== 'active') {
       finishRaid();
@@ -287,6 +294,7 @@
     RS.Save.load();
     RS.UI.init();
     RS.LootUI.init();
+    RS.Pause.init();
     RS.Home.init();
     input = new RS.Input(canvas);
     api.input = input;
@@ -306,6 +314,25 @@
     };
     RS.LootUI.onClose = function () {
       if (input) input.reset();
+    };
+    RS.Pause.onOpen = function () { RS.UI.closeZones(); if (input) input.reset(); };
+    RS.Pause.onClose = function () { if (input) input.reset(); };
+    RS.Pause.canOpen = function () {
+      return state.screen === 'raid' && !(RS.LootUI && RS.LootUI.isOpen());
+    };
+    RS.Pause.isTouch = function () { return input ? input.isTouchUI() : false; };
+    RS.Pause.getInfo = function () {
+      if (!raid || !player || !lootSys || !lootSys.inv) return null;
+      return {
+        timeLeft: raid.timeLeft,
+        kills: raid.kills,
+        value: lootSys.inv.carriedValue(),
+      };
+    };
+    RS.Pause.onAbandon = function () {
+      if (state.screen === 'raid' && raid && raid.state === 'active') {
+        raid.fail('mia');
+      }
     };
     RS.Home.onDeploy = function () { deploy({ strict: true }); };
     RS.Home.onTitle = function () { goTitle(); };

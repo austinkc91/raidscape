@@ -9,6 +9,17 @@
   const zoneRows = [];
   let mmCtx = null;
   let hintTimer = 0;
+  let hintFade = 0;
+  let hintVisible = false;
+  let zonesExpanded = false;
+
+  // Reusable obstacle list for HUD-safe canvas overlays (extraction pointers/tags).
+  const obstacles = [];
+  let obstacleCount = 0;
+  let safeInsets = { t: 0, r: 0, b: 0, l: 0 };
+  let safeKey = '';
+  let safeProbe = null;
+
   const cache = {
     time: '', warn: null, danger: null,
     promptShown: null, promptZone: '', promptTime: '',
@@ -16,6 +27,7 @@
     reloading: null, reloadFrac: -1, reloadBtn: null,
     weaponName: '', packVal: '', packSlots: '', packWeight: '', packFill: -1, packFull: null,
     ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
+    zoneToggle: '',
   };
 
   function init() {
@@ -41,7 +53,13 @@
     el.timerTime = document.getElementById('hud-timer-time');
     el.timerFill = document.getElementById('hud-timer-fill');
     el.minimap = document.getElementById('minimap');
+    el.minimapWrap = document.getElementById('minimap-wrap');
+    el.hudSide = document.querySelector('.hud-side');
+    el.zoneToggle = document.getElementById('zone-toggle');
+    el.zoneToggleVal = document.getElementById('zone-toggle-val');
     el.zoneList = document.getElementById('zone-list');
+    el.pauseBtn = document.getElementById('btn-pause');
+    el.chip = document.querySelector('.hud-topbar .chip');
     el.prompt = document.getElementById('extract-prompt');
     el.epZone = document.getElementById('ep-zone');
     el.epTime = document.getElementById('ep-time');
@@ -98,6 +116,36 @@
       el.healBtn.addEventListener('click', function (e) { e.preventDefault(); });
     }
 
+    // Compact extraction list: tap the minimap or the toggle pill to expand/collapse.
+    function onZoneToggle(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      if (!isCompactZones()) return;
+      setZonesExpanded(!zonesExpanded);
+      if (zonesExpanded) dismissHint();
+    }
+    if (el.minimapWrap) {
+      el.minimapWrap.addEventListener('click', onZoneToggle);
+      el.minimapWrap.addEventListener('keydown', function (e) {
+        if (e.code === 'Enter' || e.code === 'Space') onZoneToggle(e);
+      });
+    }
+    if (el.zoneToggle) el.zoneToggle.addEventListener('click', onZoneToggle);
+    document.addEventListener('pointerdown', function (e) {
+      if (!zonesExpanded) return;
+      if (el.hudSide && el.hudSide.contains(e.target)) return;
+      setZonesExpanded(false);
+    }, true);
+    window.addEventListener('resize', function () {
+      if (zonesExpanded && !isCompactZones()) setZonesExpanded(false);
+    });
+
+    // Fade the controls hint on the first gameplay input.
+    const gameCanvas = document.getElementById('game');
+    if (gameCanvas) {
+      gameCanvas.addEventListener('pointerdown', function () { dismissHint(); }, { passive: true });
+    }
+    window.addEventListener('keydown', function () { dismissHint(); });
+
     // Build extraction zone rows
     if (el.zoneList) {
       el.zoneList.innerHTML = '';
@@ -122,6 +170,69 @@
     }
   }
 
+  function isCompactZones() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 560px), (pointer: coarse) and (max-height: 560px)').matches);
+  }
+
+  function setZonesExpanded(open) {
+    zonesExpanded = !!open;
+    if (el.hudSide) el.hudSide.classList.toggle('zones-open', zonesExpanded);
+    if (el.zoneToggle) el.zoneToggle.setAttribute('aria-expanded', zonesExpanded ? 'true' : 'false');
+  }
+
+  function refreshSafeInsets() {
+    if (!safeProbe) safeProbe = document.getElementById('safe-probe');
+    if (!safeProbe) { safeInsets.t = safeInsets.r = safeInsets.b = safeInsets.l = 0; return; }
+    const cs = getComputedStyle(safeProbe);
+    safeInsets.t = parseFloat(cs.paddingTop) || 0;
+    safeInsets.r = parseFloat(cs.paddingRight) || 0;
+    safeInsets.b = parseFloat(cs.paddingBottom) || 0;
+    safeInsets.l = parseFloat(cs.paddingLeft) || 0;
+  }
+
+  function addObstacle(l, t, r, b) {
+    let o = obstacles[obstacleCount];
+    if (!o) o = obstacles[obstacleCount] = { l: 0, t: 0, r: 0, b: 0 };
+    o.l = l; o.t = t; o.r = r; o.b = b;
+    obstacleCount++;
+  }
+
+  function addObstacleEl(node) {
+    if (!node) return;
+    const r = node.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    addObstacle(r.left, r.top, r.right, r.bottom);
+  }
+
+  // Fills the shared obstacle list with every visible HUD panel plus touch controls.
+  function collectObstacles(W, H, touch) {
+    obstacleCount = 0;
+    const key = W + 'x' + H + ':' + window.innerWidth + 'x' + window.innerHeight;
+    if (key !== safeKey) { safeKey = key; refreshSafeInsets(); }
+    addObstacleEl(el.chip);
+    addObstacleEl(el.pauseBtn);
+    addObstacleEl(el.hpPanel);
+    addObstacleEl(el.ammoPanel);
+    addObstacleEl(el.pack);
+    addObstacleEl(el.timerPanel);
+    addObstacleEl(el.minimapWrap);
+    addObstacleEl(el.zoneToggle);
+    addObstacleEl(el.zoneList);
+    addObstacleEl(el.reloadBtn);
+    addObstacleEl(el.healBtn);
+    addObstacleEl(el.interactBtn);
+    addObstacleEl(el.interactPrompt);
+    addObstacleEl(el.prompt);
+    addObstacleEl(el.hint);
+    if (touch) {
+      const rr = (RS.INPUT_STICK_RADIUS || 54) + 10;
+      const sy = H - 104;
+      addObstacle(78 - rr, sy - rr, 78 + rr, sy + rr);
+      addObstacle(W - 78 - rr, sy - rr, W - 78 + rr, sy + rr);
+    }
+    return obstacleCount;
+  }
+
   function resetCache() {
     cache.time = '';
     cache.warn = null;
@@ -135,6 +246,7 @@
     cache.weaponName = '';
     cache.packVal = ''; cache.packSlots = ''; cache.packWeight = ''; cache.packFill = -1; cache.packFull = null;
     cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
+    cache.zoneToggle = '';
     for (let i = 0; i < zoneRows.length; i++) {
       zoneRows[i].lastDist = '';
       zoneRows[i].lastRot = null;
@@ -156,20 +268,45 @@
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
       el.hint.classList.add('hidden');
+      el.hint.classList.remove('fading');
       hintTimer = 0;
+      hintFade = 0;
+      hintVisible = false;
     }
+    if (name !== 'raid') setZonesExpanded(false);
   }
 
   function showHint(text, seconds) {
     el.hint.textContent = text;
-    el.hint.classList.remove('hidden');
+    el.hint.classList.remove('hidden', 'fading');
     hintTimer = seconds;
+    hintFade = 0;
+    hintVisible = true;
+  }
+
+  function fadeHint() {
+    if (!hintVisible) return;
+    hintVisible = false;
+    hintTimer = 0;
+    el.hint.classList.add('fading');
+    hintFade = 0.46;
+  }
+
+  function dismissHint() {
+    if (hintVisible) fadeHint();
   }
 
   function tick(dt) {
     if (hintTimer > 0) {
       hintTimer -= dt;
-      if (hintTimer <= 0) el.hint.classList.add('hidden');
+      if (hintTimer <= 0) fadeHint();
+    } else if (hintFade > 0) {
+      hintFade -= dt;
+      if (hintFade <= 0) {
+        hintFade = 0;
+        el.hint.classList.add('hidden');
+        el.hint.classList.remove('fading');
+      }
     }
   }
 
@@ -389,6 +526,18 @@
       const cls = 'zone-row' + (raid.activeZone === z ? ' active' : (i === nearestIdx ? ' nearest' : ''));
       if (cls !== r.lastCls) { r.row.className = cls; r.lastCls = cls; }
     }
+    if (el.zoneToggleVal && zoneRows.length) {
+      const ni = Math.max(0, Math.min(zoneRows.length - 1, nearestIdx));
+      const nr = zoneRows[ni];
+      const nz = raid.zones[ni];
+      if (nz && nr) {
+        const label = nz.code + ' ' + nr.lastDist;
+        if (label !== cache.zoneToggle) {
+          el.zoneToggleVal.textContent = label;
+          cache.zoneToggle = label;
+        }
+      }
+    }
 
     // Extraction prompt
     const az = raid.activeZone;
@@ -541,6 +690,12 @@
     updateTitleCareer,
     showResult,
     updateHud,
+    collectObstacles,
+    obstacles,
+    getObstacleCount: function () { return obstacleCount; },
+    safeInsets: safeInsets,
+    dismissHint,
+    closeZones: function () { setZonesExpanded(false); },
     el: el,
   };
 })();

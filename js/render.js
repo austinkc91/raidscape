@@ -425,7 +425,23 @@
     return Math.max(0, Math.round(d * CFG.metersPerPx)) + 'm';
   }
 
-  function drawZoneTag(ctx, W, x, sy, radius, z, distText, active, topLimit) {
+  function rectHitsObstacles(x0, y0, x1, y1, obs, obsN, pad) {
+    for (let i = 0; i < obsN; i++) {
+      const o = obs[i];
+      if (x1 > o.l - pad && x0 < o.r + pad && y1 > o.t - pad && y0 < o.b + pad) return true;
+    }
+    return false;
+  }
+
+  function pointInObstacles(x, y, obs, obsN, pad) {
+    for (let i = 0; i < obsN; i++) {
+      const o = obs[i];
+      if (x > o.l - pad && x < o.r + pad && y > o.t - pad && y < o.b + pad) return true;
+    }
+    return false;
+  }
+
+  function drawZoneTag(ctx, W, H, x, sy, radius, z, distText, active, bounds, obs, obsN) {
     const label = z.name.toUpperCase();
     ctx.font = '700 11px ' + FONT_SANS;
     const tw = ctx.measureText(label).width;
@@ -433,14 +449,22 @@
     const dw = ctx.measureText(distText).width;
     const w = 30 + tw + 8 + dw + 10;
     const h = 26;
-    const bx = U.clamp(x - w / 2, 8, W - w - 8);
+    const bx = U.clamp(x - w / 2, bounds.l, Math.max(bounds.l, bounds.r - w));
     // Prefer sitting above the zone; flip below when the top HUD would cover it.
     let by = sy - radius - 24 - h;
     let below = false;
-    if (by < topLimit) {
-      below = true;
-      by = sy + radius + 16;
+    const aboveBlocked = by < bounds.t || rectHitsObstacles(bx, by, bx + w, by + h, obs, obsN, 4);
+    if (aboveBlocked) {
+      const alt = sy + radius + 16;
+      if (alt + h <= bounds.b) {
+        below = true;
+        by = alt;
+      } else if (by < bounds.t) {
+        by = bounds.t;
+      }
     }
+    if (by + h > bounds.b) by = Math.max(bounds.t, bounds.b - h);
+    if (by < bounds.t) by = bounds.t;
     const px = U.clamp(x, bx + 12, bx + w - 12);
     ctx.save();
     ctx.fillStyle = 'rgba(10,15,21,0.84)';
@@ -483,28 +507,156 @@
     ctx.restore();
   }
 
-  function drawEdgeArrow(ctx, W, H, z, sx, sy, distText, active, time, compact, bottomInset, panel) {
+  // ---------- off-screen extraction pointers ----------
+  // Each pointer is laid out as a full footprint (badge + arrow head + distance pill).
+  // It is placed along the edge of the safe play area, pushed clear of HUD panels and
+  // clear of every other pointer already placed this frame.
+  const POINTER_POOL_SIZE = 8;
+  const ptrPool = [];
+  const placedPtrs = [];
+  for (let i = 0; i < POINTER_POOL_SIZE; i++) {
+    ptrPool.push({ x: 0, y: 0, dx: 0, dy: 0, tw: 0, rx0: 0, ry0: 0, rx1: 0, ry1: 0 });
+    placedPtrs.push({ x0: 0, y0: 0, x1: 0, y1: 0 });
+  }
+  const ptrBest = { score: 0, x: 0, y: 0 };
+  const ptrCand = { x: 0, y: 0 };
+  const hudBounds = { l: 0, r: 0, t: 0, b: 0 };
+  const PTR_PILL_OFF = 42;
+
+  function computePointerExtents(p, dx, dy, tw) {
+    let rx0 = -16, rx1 = 16, ry0 = -16, ry1 = 16;
+    const tx = dx * 34, ty = dy * 34;
+    if (tx < rx0) rx0 = tx; if (tx > rx1) rx1 = tx;
+    if (ty < ry0) ry0 = ty; if (ty > ry1) ry1 = ty;
+    const ax = 16 * dx + 9 * dy, ay = 16 * dy - 9 * dx;
+    if (ax < rx0) rx0 = ax; if (ax > rx1) rx1 = ax;
+    if (ay < ry0) ry0 = ay; if (ay > ry1) ry1 = ay;
+    const bx = 16 * dx - 9 * dy, by = 16 * dy + 9 * dx;
+    if (bx < rx0) rx0 = bx; if (bx > rx1) rx1 = bx;
+    if (by < ry0) ry0 = by; if (by > ry1) ry1 = by;
+    const px = -dx * PTR_PILL_OFF, py = -dy * PTR_PILL_OFF;
+    if (px - tw / 2 < rx0) rx0 = px - tw / 2;
+    if (px + tw / 2 > rx1) rx1 = px + tw / 2;
+    if (py - 9 < ry0) ry0 = py - 9;
+    if (py + 9 > ry1) ry1 = py + 9;
+    p.rx0 = rx0; p.ry0 = ry0; p.rx1 = rx1; p.ry1 = ry1;
+  }
+
+  function pointerBlocked(p, x, y, obs, obsN, placed, placedN, pad) {
+    const x0 = x + p.rx0 - pad, y0 = y + p.ry0 - pad;
+    const x1 = x + p.rx1 + pad, y1 = y + p.ry1 + pad;
+    for (let i = 0; i < obsN; i++) {
+      const o = obs[i];
+      if (x1 > o.l && x0 < o.r && y1 > o.t && y0 < o.b) return true;
+    }
+    for (let i = 0; i < placedN; i++) {
+      const q = placed[i];
+      if (x1 > q.x0 && x0 < q.x1 && y1 > q.y0 && y0 < q.y1) return true;
+    }
+    return false;
+  }
+
+  function testPointerCandidate(p, x, y, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN) {
+    if (x < minX) x = minX; else if (x > maxX) x = maxX;
+    if (y < minY) y = minY; else if (y > maxY) y = maxY;
+    if (pointerBlocked(p, x, y, obs, obsN, placed, placedN, 6)) return -1;
+    ptrCand.x = x; ptrCand.y = y;
+    const ddx = x - ix, ddy = y - iy;
+    return ddx * ddx + ddy * ddy;
+  }
+
+  function considerPointer(best, p, x, y, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN) {
+    const sc = testPointerCandidate(p, x, y, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    if (sc >= 0 && sc < best.score) {
+      best.score = sc;
+      best.x = ptrCand.x;
+      best.y = ptrCand.y;
+    }
+  }
+
+  function placePointer(p, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN) {
+    if (minX > maxX) { const mx = (minX + maxX) / 2; minX = mx; maxX = mx; }
+    if (minY > maxY) { const my = (minY + maxY) / 2; minY = my; maxY = my; }
+    let sc = testPointerCandidate(p, ix, iy, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    if (sc >= 0) {
+      p.x = ptrCand.x; p.y = ptrCand.y;
+      return;
+    }
+    const best = ptrBest;
+    best.score = Infinity;
+    best.x = U.clamp(ix, minX, maxX);
+    best.y = U.clamp(iy, minY, maxY);
+
+    // Candidates hugging obstacle edges, aligned with the ideal spot.
+    const cx = U.clamp(ix, minX, maxX);
+    const cy = U.clamp(iy, minY, maxY);
+    for (let i = 0; i < obsN; i++) {
+      const o = obs[i];
+      const belowY = o.b + 6 - p.ry0;
+      const aboveY = o.t - 6 - p.ry1;
+      const leftX = o.l - 6 - p.rx1;
+      const rightX = o.r + 6 - p.rx0;
+      considerPointer(best, p, cx, belowY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, cx, aboveY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, leftX, cy, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, rightX, cy, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, leftX, belowY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, rightX, belowY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, leftX, aboveY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, rightX, aboveY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    }
+
+    // Walk the perimeter of the playable rectangle, picking the valid spot nearest the ideal.
+    const step = 8;
+    for (let x = minX; x <= maxX; x += step) {
+      considerPointer(best, p, x, minY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, x, maxY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    }
+    considerPointer(best, p, maxX, minY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    considerPointer(best, p, maxX, maxY, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    for (let y = minY; y <= maxY; y += step) {
+      considerPointer(best, p, minX, y, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+      considerPointer(best, p, maxX, y, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    }
+
+    if (isFinite(best.score)) {
+      p.x = best.x; p.y = best.y;
+    } else {
+      p.x = U.clamp(ix, minX, maxX);
+      p.y = U.clamp(iy, minY, maxY);
+    }
+  }
+
+  function drawEdgeArrow(ctx, W, H, z, sx, sy, distText, active, time, obs, obsN, placed, placedN, slot) {
     const cx = W / 2, cy = H / 2;
     let dx = sx - cx, dy = sy - cy;
-    const len = Math.hypot(dx, dy) || 1;
-    dx /= len; dy /= len;
-    const l = 36, r = W - 36, t = panel.top, b = H - bottomInset;
-    let s = 1e9;
-    if (dx > 0.0001) s = Math.min(s, (r - cx) / dx);
-    else if (dx < -0.0001) s = Math.min(s, (l - cx) / dx);
-    if (dy > 0.0001) s = Math.min(s, (b - cy) / dy);
-    else if (dy < -0.0001) s = Math.min(s, (t - cy) / dy);
-    if (!isFinite(s) || s < 0) s = Math.min(r - cx, b - cy);
-    let px = cx + dx * s, py = cy + dy * s;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.001) { dx = 0; dy = -1; } else { dx /= len; dy /= len; }
+    const p = ptrPool[slot % POINTER_POOL_SIZE];
+    p.dx = dx; p.dy = dy;
+    ctx.font = '700 10px ' + FONT_MONO;
+    const tw = ctx.measureText(distText).width + 14;
+    p.tw = tw;
+    computePointerExtents(p, dx, dy, tw);
 
-    // keep clear of the top-right minimap + extraction panel and the timer
-    const panelW = panel.w;
-    const panelH = panel.h;
-    if (px > W - panelW && py < panelH) py = panelH;
-    const timerHalf = compact ? 68 : 92;
-    if (py < panel.timerBottom && Math.abs(px - cx) < timerHalf + 28) py = panel.timerBottom;
-    px = U.clamp(px, l, r);
-    py = U.clamp(py, t, b);
+    const minX = hudBounds.l - p.rx0, maxX = hudBounds.r - p.rx1;
+    const minY = hudBounds.t - p.ry0, maxY = hudBounds.b - p.ry1;
+    let t = Infinity;
+    if (dx > 0.0001) t = Math.min(t, (maxX - cx) / dx);
+    else if (dx < -0.0001) t = Math.min(t, (minX - cx) / dx);
+    if (dy > 0.0001) t = Math.min(t, (maxY - cy) / dy);
+    else if (dy < -0.0001) t = Math.min(t, (minY - cy) / dy);
+    if (!isFinite(t) || t < 0) t = 0;
+    const ix = U.clamp(cx + dx * t, Math.min(minX, maxX), Math.max(minX, maxX));
+    const iy = U.clamp(cy + dy * t, Math.min(minY, maxY), Math.max(minY, maxY));
+
+    placePointer(p, ix, iy, minX, maxX, minY, maxY, obs, obsN, placed, placedN);
+    const px = p.x, py = p.y;
+    if (placedN < placed.length) {
+      const q = placed[placedN];
+      q.x0 = px + p.rx0; q.y0 = py + p.ry0;
+      q.x1 = px + p.rx1; q.y1 = py + p.ry1;
+    }
 
     ctx.save();
     ctx.translate(px, py);
@@ -533,12 +685,8 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(z.code, 0, 1);
-    // distance pill, pulled inward
-    const off = 40;
-    ctx.font = '700 10px ' + FONT_MONO;
-    const tw = ctx.measureText(distText).width + 14;
-    const tx = U.clamp(-dx * off, -px + tw / 2 + 6, W - px - tw / 2 - 6);
-    const ty = U.clamp(-dy * off, -py + 16, H - py - 16);
+    // distance pill, pulled inward from the badge (its footprint is accounted for above)
+    const tx = -dx * PTR_PILL_OFF, ty = -dy * PTR_PILL_OFF;
     ctx.fillStyle = 'rgba(10,15,21,0.84)';
     U.roundRect(ctx, tx - tw / 2, ty - 9, tw, 18, 6);
     ctx.fill();
@@ -549,6 +697,7 @@
     ctx.font = '700 10px ' + FONT_MONO;
     ctx.fillText(distText, tx, ty + 0.5);
     ctx.restore();
+    return placedN + 1;
   }
 
   function drawStick(ctx, ox, oy, stick, label, color, ghost) {
@@ -599,25 +748,29 @@
     const ox = W / 2 - cx, oy = H / 2 - cy;
     const az = raid.activeZone;
     const extracting = !!(az && (az.inside || az.progress > 0.02));
-    const short = H < 500;
-    const bottomInset = touch ? Math.min(190, Math.max(96, H * 0.42)) : 78;
-    const panel = compact
-      ? { top: 106, w: 158, h: 206, timerBottom: 98 }
-      : (short
-        ? { top: 118, w: 168, h: 178, timerBottom: 84 }
-        : { top: 156, w: 200, h: 234, timerBottom: 98 });
+    const insets = RS.UI.safeInsets;
+    const obsN = RS.UI.collectObstacles(W, H, touch);
+    const obs = RS.UI.obstacles;
+    hudBounds.l = insets.l + 8;
+    hudBounds.r = W - insets.r - 8;
+    hudBounds.t = insets.t + 8;
+    hudBounds.b = H - insets.b - 8;
+    let placedN = 0;
+    let ptrSlot = 0;
 
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const sx = z.x + ox, sy = z.y + oy;
       const active = raid.activeZone === z;
       const dist = distLabel(z, player);
-      const onScreen = sx > 24 && sx < W - 24 && sy > 116 && sy < H - 44;
+      const onScreen = sx > hudBounds.l + 12 && sx < hudBounds.r - 12 &&
+        sy > hudBounds.t + 12 && sy < hudBounds.b - 12 &&
+        !pointInObstacles(sx, sy, obs, obsN, 8);
       if (onScreen) {
-        drawZoneTag(ctx, W, sx, sy, z.radius, z, dist, active, compact ? 104 : (short ? 92 : 132));
+        drawZoneTag(ctx, W, H, sx, sy, z.radius, z, dist, active, hudBounds, obs, obsN);
       } else if (!extracting) {
         // While extracting the prompt owns the bottom of the screen; skip arrows then.
-        drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, compact, bottomInset, panel);
+        placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
       }
     }
 
