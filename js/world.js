@@ -1708,6 +1708,926 @@
     if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
   };
 
+
+  // =====================================================================
+  // OSRS art override — earthy medieval palette and flat-shaded chunky art.
+  // Map layout, tile collision, prop placement and colliders built above are
+  // untouched; this block replaces only the pre-rendered visual pass and the
+  // minimap image.
+  // =====================================================================
+  const WL = '#1b130b';
+  const OSRS_STONE_TONES = [[156, 146, 124], [142, 132, 112], [166, 154, 130], [132, 122, 104]];
+  const OSRS_PATHS = [
+    [RS.SPAWN.x, RS.SPAWN.y, RS.ZONES[0].x, RS.ZONES[0].y],
+    [RS.SPAWN.x, RS.SPAWN.y, RS.ZONES[1].x, RS.ZONES[1].y],
+    [RS.SPAWN.x, RS.SPAWN.y, RS.ZONES[2].x, RS.ZONES[2].y],
+  ];
+
+  function wRR(c, x, y, w, h, r, fill, stroke, lw) {
+    U.roundRect(c, x, y, w, h, r);
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 2; c.stroke(); }
+  }
+
+  function wPoly(c, pts, fill, stroke, lw) {
+    c.beginPath();
+    for (let i = 0; i < pts.length; i += 2) {
+      if (i === 0) c.moveTo(pts[i], pts[i + 1]); else c.lineTo(pts[i], pts[i + 1]);
+    }
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 2; c.stroke(); }
+  }
+
+  function wEll(c, x, y, rx, ry, fill, stroke, lw) {
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, U.TAU);
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 2; c.stroke(); }
+  }
+
+  function wShadow(c, x, y, rx, ry) {
+    c.fillStyle = 'rgba(14,9,4,0.38)';
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, U.TAU);
+    c.fill();
+  }
+
+  function segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+    t = U.clamp(t, 0, 1);
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+
+  function inBuilding(tx, ty) {
+    for (let i = 0; i < RS.BUILDINGS.length; i++) {
+      const b = RS.BUILDINGS[i];
+      if (tx >= b.x0 && tx <= b.x1 && ty >= b.y0 && ty <= b.y1) return true;
+    }
+    return false;
+  }
+
+  // 0 = grass, 1 = dirt path/patch. Dirt paths run from the drop point to each
+  // extraction ward so the isle reads like an OSRS overworld.
+  function asphaltKind(tx, ty, seed) {
+    const cx = (tx + 0.5) * 64, cy = (ty + 0.5) * 64;
+    let md = 1e9;
+    for (let i = 0; i < OSRS_PATHS.length; i++) {
+      const s = OSRS_PATHS[i];
+      const d = segDist(cx, cy, s[0], s[1], s[2], s[3]) + Math.sin(cy * 0.021 + tx * 0.7) * 8;
+      if (d < md) md = d;
+    }
+    if (md < 60) return 1;
+    const h = U.hash2(tx >> 1, ty >> 1, seed ^ 0x77a1);
+    const h2 = U.hash2(tx, ty, seed ^ 0x3c5f);
+    if (h > 0.84 && h2 > 0.42) return 1;
+    return 0;
+  }
+
+  World.prototype._prerender = function () {
+    const cv = document.createElement('canvas');
+    cv.width = WW;
+    cv.height = WH;
+    const c = cv.getContext('2d');
+    const rng = U.mulberry32(this.seed ^ 0x51ed270b);
+    this._osrsGround(c, rng);
+    this._osrsGroundDetails(c);
+    this._osrsWallShadows(c);
+    this._osrsProps(c);
+    this._osrsWalls(c);
+    this._osrsLamps(c);
+    this.canvas = cv;
+  };
+
+  World.prototype._osrsGround = function (c, rng) {
+    const tiles = this.tiles;
+    const seed = this.seed;
+    c.fillStyle = '#1c160d';
+    c.fillRect(0, 0, WW, WH);
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = tiles[y * COLS + x];
+        const px = x * TILE, py = y * TILE;
+        const h = U.hash2(x, y, seed ^ 0x11af);
+        if (t === T.WALL) {
+          c.fillStyle = '#2a241b';
+          c.fillRect(px, py, TILE + 1, TILE + 1);
+          continue;
+        }
+        if (t === T.CONCRETE) {
+          if (inBuilding(x, y)) {
+            c.fillStyle = 'rgb(' + (106 + Math.floor(h * 8)) + ',' + (102 + Math.floor(h * 8)) + ',' + (88 + Math.floor(h * 7)) + ')';
+          } else {
+            c.fillStyle = 'rgb(' + (96 + Math.floor(h * 8)) + ',' + (88 + Math.floor(h * 8)) + ',' + (72 + Math.floor(h * 7)) + ')';
+          }
+          c.fillRect(px, py, TILE + 1, TILE + 1);
+        } else if (t === T.GRATE) {
+          c.fillStyle = 'rgb(' + (50 + Math.floor(h * 6)) + ',' + (43 + Math.floor(h * 5)) + ',' + (36 + Math.floor(h * 5)) + ')';
+          c.fillRect(px, py, TILE + 1, TILE + 1);
+        } else if (t === T.RUBBLE) {
+          c.fillStyle = 'rgb(' + (108 + Math.floor(h * 12)) + ',' + (88 + Math.floor(h * 10)) + ',' + (60 + Math.floor(h * 8)) + ')';
+          c.fillRect(px, py, TILE + 1, TILE + 1);
+        } else if (asphaltKind(x, y, seed) === 1) {
+          c.fillStyle = 'rgb(' + (118 + Math.floor(h * 14)) + ',' + (96 + Math.floor(h * 12)) + ',' + (66 + Math.floor(h * 10)) + ')';
+          c.fillRect(px, py, TILE + 1, TILE + 1);
+        } else {
+          c.fillStyle = 'rgb(' + (66 + Math.floor(h * 18)) + ',' + (108 + Math.floor(h * 18)) + ',' + (44 + Math.floor(h * 10)) + ')';
+          c.fillRect(px, py, TILE + 1, TILE + 1);
+        }
+      }
+    }
+    // Soft tonal blotches: warm sun patches, mossy hollows and shadow pools.
+    for (let i = 0; i < 46; i++) {
+      const x = rng() * WW, y = rng() * WH, r = 90 + rng() * 260;
+      const k = rng();
+      let col0, col1;
+      if (k < 0.36) { col0 = 'rgba(30,20,8,0.14)'; col1 = 'rgba(30,20,8,0)'; }
+      else if (k < 0.72) { col0 = 'rgba(130,150,70,0.055)'; col1 = 'rgba(130,150,70,0)'; }
+      else { col0 = 'rgba(255,236,170,0.06)'; col1 = 'rgba(255,236,170,0)'; }
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, col0);
+      g.addColorStop(1, col1);
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  };
+
+  function drawGrassTile(c, px, py, x, y, seed) {
+    const n = 2 + Math.floor(U.hash2(x + 5, y + 3, seed ^ 0x88b1) * 2);
+    c.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const hx = U.hash2(x + i * 7 + 1, y + i * 3, seed ^ 0x2c1);
+      const hy = U.hash2(x + i * 5 + 2, y + i * 9, seed ^ 0x9a2);
+      const tx = px + 6 + hx * 52, ty = py + 8 + hy * 46;
+      c.lineWidth = 1.7;
+      c.strokeStyle = 'rgba(34,70,24,0.8)';
+      c.beginPath();
+      c.moveTo(tx, ty + 5); c.lineTo(tx - 2.2, ty - 2);
+      c.moveTo(tx, ty + 5); c.lineTo(tx + 2.4, ty - 1.5);
+      c.stroke();
+      c.strokeStyle = 'rgba(148,190,96,0.75)';
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(tx, ty + 5); c.lineTo(tx + 0.8, ty - 4.5);
+      c.stroke();
+    }
+    // Wildflowers on some tiles.
+    const hf = U.hash2(x + 11, y + 17, seed ^ 0x71e3);
+    if (hf < 0.24) {
+      const fx = px + 10 + U.hash2(x + 3, y + 8, seed ^ 0x11) * 44;
+      const fy = py + 10 + U.hash2(x + 7, y + 4, seed ^ 0x22) * 44;
+      const white = hf < 0.12;
+      c.fillStyle = white ? '#f4f1dc' : '#ffe066';
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + 0.4;
+        c.beginPath(); c.arc(fx + Math.cos(a) * 1.9, fy + Math.sin(a) * 1.9, 1.5, 0, U.TAU); c.fill();
+      }
+      c.fillStyle = white ? '#ffd166' : '#c98a1c';
+      c.beginPath(); c.arc(fx, fy, 1.1, 0, U.TAU); c.fill();
+      c.strokeStyle = 'rgba(34,70,24,0.8)';
+      c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(fx, fy + 1); c.lineTo(fx, fy + 5); c.stroke();
+    }
+    // Grass grain specks.
+    c.fillStyle = 'rgba(60,80,34,0.4)';
+    for (let i = 0; i < 2; i++) {
+      const hx = U.hash2(x + 21 + i, y + 29, seed ^ 0x5c);
+      const hy = U.hash2(x + 31, y + 19 + i, seed ^ 0x6d);
+      c.beginPath(); c.arc(px + 5 + hx * 54, py + 5 + hy * 54, 1.2, 0, U.TAU); c.fill();
+    }
+  }
+
+  function drawDirtTile(c, px, py, x, y, seed) {
+    // Speckled earth.
+    for (let i = 0; i < 4; i++) {
+      const hx = U.hash2(x + i * 3 + 1, y + i * 7, seed ^ 0x1d1);
+      const hy = U.hash2(x + i * 9, y + i * 3 + 2, seed ^ 0x2e2);
+      c.fillStyle = (i % 2 === 0) ? 'rgba(70,50,28,0.42)' : 'rgba(170,146,104,0.35)';
+      c.beginPath(); c.arc(px + 5 + hx * 54, py + 5 + hy * 54, 1.3 + (i % 2) * 0.4, 0, U.TAU); c.fill();
+    }
+    // Pebbles.
+    const hp = U.hash2(x + 13, y + 27, seed ^ 0x3f3);
+    if (hp < 0.5) {
+      const hx = U.hash2(x + 5, y + 9, seed ^ 0x4a4);
+      const hy = U.hash2(x + 7, y + 15, seed ^ 0x5b5);
+      const sx = px + 8 + hx * 48, sy = py + 8 + hy * 48;
+      wEll(c, sx, sy, 3.2, 2.2, '#a99878', 'rgba(60,42,20,0.8)', 1.2);
+      c.fillStyle = 'rgba(255,235,190,0.4)';
+      c.beginPath(); c.ellipse(sx - 0.8, sy - 0.8, 1.6, 1.0, 0.2, 0, U.TAU); c.fill();
+    }
+    // Grass tufts along the path edge.
+    const hg = U.hash2(x + 3, y + 21, seed ^ 0x6c6);
+    if (hg < 0.35) {
+      const tx = px + (hg < 0.17 ? 7 : 52), ty = py + 12 + U.hash2(x, y + 2, seed ^ 0x7d7) * 36;
+      c.strokeStyle = 'rgba(38,74,26,0.8)';
+      c.lineWidth = 1.6;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(tx, ty + 4); c.lineTo(tx - 1.8, ty - 2);
+      c.moveTo(tx, ty + 4); c.lineTo(tx + 2, ty - 1);
+      c.stroke();
+    }
+  }
+
+  function drawCobbleTile(c, px, py, x, y, seed) {
+    for (let ry = 0; ry < 4; ry++) {
+      for (let rx = 0; rx < 4; rx++) {
+        const ch = U.hash2(x * 4 + rx, y * 4 + ry, seed ^ 0x55a1);
+        const worn = U.hash2(x + rx * 5, y + ry * 3, seed ^ 0x66b2);
+        const sx = px + rx * 16 + 1, sy = py + ry * 16 + 1;
+        if (worn < 0.08) {
+          // Worn cobble: bare dirt patch in the courtyard.
+          c.fillStyle = '#8a7350';
+          U.roundRect(c, sx, sy, 14, 14, 2.5); c.fill();
+          c.fillStyle = 'rgba(70,50,28,0.4)';
+          c.beginPath(); c.arc(sx + 6, sy + 8, 2, 0, U.TAU); c.fill();
+          continue;
+        }
+        const tone = OSRS_STONE_TONES[Math.floor(ch * OSRS_STONE_TONES.length)];
+        const f = 0.9 + U.hash2(x + rx * 3, y + ry * 7, seed ^ 0x77c3) * 0.2;
+        U.roundRect(c, sx, sy, 14, 14, 3);
+        c.fillStyle = 'rgb(' + Math.round(tone[0] * f) + ',' + Math.round(tone[1] * f) + ',' + Math.round(tone[2] * f) + ')';
+        c.fill();
+        c.strokeStyle = 'rgba(30,24,14,0.55)';
+        c.lineWidth = 1.2;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,244,214,0.18)';
+        c.lineWidth = 1;
+        c.beginPath(); c.moveTo(sx + 2.4, sy + 2); c.lineTo(sx + 11.6, sy + 2); c.stroke();
+      }
+    }
+  }
+
+  function drawDungeonFloor(c, px, py, x, y, seed) {
+    for (let ry = 0; ry < 2; ry++) {
+      for (let rx = 0; rx < 2; rx++) {
+        const sh = U.hash2(x * 2 + rx, y * 2 + ry, seed ^ 0x9e37);
+        const sx = px + rx * 32 + 1.4, sy = py + ry * 32 + 1.4;
+        const tone = 0.88 + sh * 0.24;
+        U.roundRect(c, sx, sy, 29.2, 29.2, 3);
+        c.fillStyle = 'rgb(' + Math.round(134 * tone) + ',' + Math.round(127 * tone) + ',' + Math.round(110 * tone) + ')';
+        c.fill();
+        c.strokeStyle = 'rgba(34,28,18,0.6)';
+        c.lineWidth = 1.2;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,244,214,0.14)';
+        c.lineWidth = 1;
+        c.beginPath(); c.moveTo(sx + 3, sy + 2.6); c.lineTo(sx + 25, sy + 2.6); c.stroke();
+      }
+    }
+    const h = U.hash2(x, y, seed ^ 0x3f8c);
+    if (h < 0.26) {
+      const cx = px + 14 + U.hash2(x + 2, y + 5, seed ^ 0x4a) * 32;
+      c.strokeStyle = 'rgba(40,32,20,0.6)';
+      c.lineWidth = 1.3;
+      c.beginPath(); c.moveTo(cx, py + 4); c.lineTo(cx + 3, py + 18); c.lineTo(cx - 3, py + 28); c.stroke();
+    }
+    if (h > 0.8) {
+      const mx = px + 8 + U.hash2(x + 5, y + 1, seed ^ 0x5b) * 48;
+      const my = py + 8 + U.hash2(x + 9, y + 3, seed ^ 0x6c) * 48;
+      const rg = c.createRadialGradient(mx, my, 0, mx, my, 14);
+      rg.addColorStop(0, 'rgba(74,118,66,0.5)');
+      rg.addColorStop(1, 'rgba(74,118,66,0)');
+      c.fillStyle = rg;
+      c.fillRect(mx - 14, my - 14, 28, 28);
+    }
+    if (h > 0.93) {
+      c.fillStyle = 'rgba(255,244,214,0.25)';
+      c.beginPath();
+      c.moveTo(px + 3, py + 3); c.lineTo(px + 15, py + 3); c.lineTo(px + 3, py + 13);
+      c.closePath();
+      c.fill();
+    }
+  }
+
+  function drawForgeFloor(c, px, py, x, y, seed) {
+    for (let ry = 0; ry < 2; ry++) {
+      for (let rx = 0; rx < 2; rx++) {
+        const sh = U.hash2(x * 2 + rx, y * 2 + ry, seed ^ 0xab13);
+        const sx = px + rx * 32 + 1.4, sy = py + ry * 32 + 1.4;
+        const tone = 0.86 + sh * 0.22;
+        U.roundRect(c, sx, sy, 29.2, 29.2, 2.6);
+        c.fillStyle = 'rgb(' + Math.round(88 * tone) + ',' + Math.round(78 * tone) + ',' + Math.round(64 * tone) + ')';
+        c.fill();
+        c.strokeStyle = 'rgba(16,11,6,0.7)';
+        c.lineWidth = 1.3;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,200,130,0.12)';
+        c.lineWidth = 1;
+        c.beginPath(); c.moveTo(sx + 3, sy + 2.6); c.lineTo(sx + 25, sy + 2.6); c.stroke();
+      }
+    }
+    const h = U.hash2(x, y, seed ^ 0xc4f1);
+    if (h < 0.42) {
+      const ex = px + 10 + U.hash2(x + 4, y + 2, seed ^ 0xd5) * 34;
+      const ey = py + 14 + U.hash2(x + 6, y + 7, seed ^ 0xe6) * 30;
+      const glow = c.createRadialGradient(ex, ey, 0, ex, ey, 20);
+      glow.addColorStop(0, 'rgba(255,150,60,0.35)');
+      glow.addColorStop(1, 'rgba(255,150,60,0)');
+      c.fillStyle = glow;
+      c.fillRect(ex - 20, ey - 20, 40, 40);
+      c.strokeStyle = 'rgba(255,170,80,0.8)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(ex - 10, ey + 7); c.lineTo(ex - 3, ey - 2); c.lineTo(ex + 1, ey + 3);
+      c.lineTo(ex + 6, ey - 6); c.lineTo(ex + 11, ey + 2);
+      c.stroke();
+      c.strokeStyle = 'rgba(255,230,170,0.85)';
+      c.lineWidth = 0.9;
+      c.beginPath(); c.moveTo(ex - 8, ey + 5); c.lineTo(ex - 3, ey - 1); c.stroke();
+    }
+    for (let i = 0; i < 3; i++) {
+      const eh = U.hash2(x + i * 13, y + i * 7, seed ^ 0xf7);
+      c.fillStyle = 'rgba(255,180,90,0.6)';
+      c.beginPath();
+      c.arc(px + 6 + eh * 52, py + 6 + U.hash2(x + i, y + i * 3, seed ^ 0x1a) * 52, 1.2, 0, U.TAU);
+      c.fill();
+    }
+  }
+
+  function drawRubbleTile(c, px, py, x, y, seed) {
+    for (let i = 0; i < 3; i++) {
+      const hx = U.hash2(x + i * 4 + 1, y + i * 5, seed ^ 0x2a1);
+      const hy = U.hash2(x + i * 7, y + i * 3 + 4, seed ^ 0x3b2);
+      c.fillStyle = 'rgba(62,42,22,0.45)';
+      c.beginPath(); c.arc(px + 6 + hx * 52, py + 6 + hy * 52, 1.5, 0, U.TAU); c.fill();
+    }
+    const count = 1 + Math.floor(U.hash2(x + 3, y + 9, seed ^ 0x4c3) * 3);
+    for (let i = 0; i < count; i++) {
+      const hx = U.hash2(x + i * 11 + 2, y + i * 5 + 1, seed ^ 0x5d4);
+      const hy = U.hash2(x + i * 3 + 8, y + i * 7 + 6, seed ^ 0x6e5);
+      const sx = px + 8 + hx * 44, sy = py + 8 + hy * 42;
+      const sz = 4 + U.hash2(x + i * 5, y + i * 2, seed ^ 0x7f6) * 5;
+      c.save();
+      c.translate(sx, sy);
+      c.rotate((hx - 0.5) * 0.8);
+      wRR(c, -sz, -sz * 0.7, sz * 2, sz * 1.4, 1.6, i % 2 === 0 ? '#9a9180' : '#837a69', WL, 1.6);
+      c.fillStyle = 'rgba(255,244,214,0.22)';
+      c.fillRect(-sz + 2, -sz * 0.7 + 1.4, sz * 2 - 4, 1.6);
+      c.restore();
+    }
+    const hw = U.hash2(x + 5, y + 15, seed ^ 0x8a7);
+    if (hw < 0.4) {
+      const wx = px + 8 + U.hash2(x + 2, y + 4, seed ^ 0x9b8) * 48;
+      const wy = py + 10 + U.hash2(x + 6, y + 8, seed ^ 0xac9) * 44;
+      c.strokeStyle = 'rgba(46,84,30,0.85)';
+      c.lineWidth = 1.7;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(wx, wy + 4); c.lineTo(wx - 2, wy - 3);
+      c.moveTo(wx, wy + 4); c.lineTo(wx + 2.4, wy - 2);
+      c.stroke();
+    }
+  }
+
+  World.prototype._osrsGroundDetails = function (c) {
+    const tiles = this.tiles;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = tiles[y * COLS + x];
+        if (t === T.WALL) continue;
+        const px = x * TILE, py = y * TILE;
+        if (t === T.CONCRETE) {
+          if (inBuilding(x, y)) drawDungeonFloor(c, px, py, x, y, this.seed);
+          else drawCobbleTile(c, px, py, x, y, this.seed);
+        } else if (t === T.GRATE) {
+          drawForgeFloor(c, px, py, x, y, this.seed);
+        } else if (t === T.RUBBLE) {
+          drawRubbleTile(c, px, py, x, y, this.seed);
+        } else if (asphaltKind(x, y, this.seed) === 1) {
+          drawDirtTile(c, px, py, x, y, this.seed);
+        } else {
+          drawGrassTile(c, px, py, x, y, this.seed);
+        }
+      }
+    }
+    // Faint tile seams, like OSRS tile blends.
+    c.fillStyle = 'rgba(16,11,5,0.08)';
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (tiles[y * COLS + x] === T.WALL) continue;
+        c.fillRect(x * TILE + TILE - 1, y * TILE, 1, TILE);
+        c.fillRect(x * TILE, y * TILE + TILE - 1, TILE, 1);
+      }
+    }
+  };
+
+  World.prototype._osrsWallShadows = function (c) {
+    const tiles = this.tiles;
+    c.fillStyle = 'rgba(14,9,4,0.36)';
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (tiles[y * COLS + x] !== T.WALL) continue;
+        c.fillRect(x * TILE + 10, y * TILE + 12, TILE, TILE);
+      }
+    }
+  };
+
+  World.prototype._osrsWalls = function (c) {
+    const tiles = this.tiles;
+    // Dark mortar base.
+    c.fillStyle = '#2a241b';
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (tiles[y * COLS + x] === T.WALL) c.fillRect(x * TILE, y * TILE, TILE + 1, TILE + 1);
+      }
+    }
+    // Chunky stone blocks with beveled rims, cracks, moss and gold runes.
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (tiles[y * COLS + x] !== T.WALL) continue;
+        const px = x * TILE, py = y * TILE;
+        const h = U.hash2(x, y, this.seed ^ 0x5a17c3);
+        const h2 = U.hash2(x + 11, y - 7, this.seed ^ 0x3d1f);
+        const tone = 0.9 + h * 0.22;
+        c.fillStyle = 'rgb(' + Math.round(126 * tone) + ',' + Math.round(118 * tone) + ',' + Math.round(98 * tone) + ')';
+        c.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        const g = c.createLinearGradient(px, py, px + TILE, py + TILE);
+        g.addColorStop(0, 'rgba(255,240,200,0.14)');
+        g.addColorStop(0.45, 'rgba(255,240,200,0)');
+        g.addColorStop(1, 'rgba(20,14,8,0.28)');
+        c.fillStyle = g;
+        c.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        // Brick courses.
+        c.strokeStyle = 'rgba(32,26,18,0.62)';
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.moveTo(px + 4, py + 31); c.lineTo(px + TILE - 4, py + 31);
+        const j1 = 12 + Math.floor(h * 34);
+        const j2 = 12 + Math.floor(h2 * 34);
+        c.moveTo(px + j1, py + 4); c.lineTo(px + j1, py + 31);
+        c.moveTo(px + j2, py + 32); c.lineTo(px + j2, py + TILE - 4);
+        c.stroke();
+        // Seam highlights.
+        c.strokeStyle = 'rgba(255,235,195,0.16)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(px + 4, py + 32.6); c.lineTo(px + TILE - 4, py + 32.6);
+        c.moveTo(px + j1 + 1.4, py + 4); c.lineTo(px + j1 + 1.4, py + 29);
+        c.stroke();
+        // Cracks.
+        if (h2 < 0.30) {
+          c.strokeStyle = 'rgba(30,24,16,0.65)';
+          c.lineWidth = 1.4;
+          const cx = px + 8 + h * 44;
+          c.beginPath();
+          c.moveTo(cx, py + 4); c.lineTo(cx + 3, py + 18); c.lineTo(cx - 3, py + 28);
+          c.stroke();
+        }
+        // Moss creeping down the stone.
+        if (h > 0.72) {
+          const mx = px + 12 + h2 * 38;
+          const my = py + TILE - 8 - h * 8;
+          const rg = c.createRadialGradient(mx, my, 0, mx, my, 14);
+          rg.addColorStop(0, 'rgba(86,130,70,0.55)');
+          rg.addColorStop(1, 'rgba(86,130,70,0)');
+          c.fillStyle = rg;
+          c.fillRect(mx - 14, my - 14, 28, 28);
+        }
+        // Carved gold rune on some blocks.
+        if (h2 < 0.20) {
+          const rv = Math.floor(h2 * 100) % 8;
+          const gx = px + 26 + h * 12, gy = py + 18 + h2 * 24;
+          const glow = c.createRadialGradient(gx, gy, 0, gx, gy, 16);
+          glow.addColorStop(0, 'rgba(255,190,90,0.28)');
+          glow.addColorStop(1, 'rgba(255,190,90,0)');
+          c.fillStyle = glow;
+          c.fillRect(gx - 16, gy - 16, 32, 32);
+          drawRuneGlyph(c, gx, gy, 7.5, rv, 'rgba(255,200,110,0.8)', 2);
+        }
+        // Chipped corner chip.
+        if (h < 0.15) {
+          c.fillStyle = 'rgba(255,240,200,0.14)';
+          c.beginPath();
+          c.moveTo(px + 3, py + 3); c.lineTo(px + 14, py + 3); c.lineTo(px + 3, py + 12);
+          c.closePath();
+          c.fill();
+        }
+        // Exposed-face rims.
+        const up = this.tileAt(x, y - 1) !== T.WALL;
+        const dn = this.tileAt(x, y + 1) !== T.WALL;
+        const lf = this.tileAt(x - 1, y) !== T.WALL;
+        const rt = this.tileAt(x + 1, y) !== T.WALL;
+        if (up) {
+          c.fillStyle = '#b9a986';
+          c.fillRect(px, py, TILE, 4);
+          c.fillStyle = 'rgba(255,245,220,0.4)';
+          c.fillRect(px, py, TILE, 1.4);
+        }
+        if (lf) {
+          c.fillStyle = '#a89877';
+          c.fillRect(px, py, 4, TILE);
+        }
+        if (dn) {
+          c.fillStyle = '#3c3425';
+          c.fillRect(px, py + TILE - 4, TILE, 4);
+        }
+        if (rt) {
+          c.fillStyle = '#342d20';
+          c.fillRect(px + TILE - 4, py, 4, TILE);
+        }
+      }
+    }
+  };
+
+  // ---------------------------------------------------------- OSRS props
+  function osrsContainerProp(c, p) {
+    const w = 116, h = 54;
+    c.lineJoin = 'round';
+    wRR(c, -w / 2, -h / 2, w, h, 4, '#6f5230', WL, 3);
+    wRR(c, -w / 2 + 1.5, -h / 2 + 1.5, w - 3, 17, 3, '#94713f', WL, 2.4);
+    c.fillStyle = '#b08a50';
+    c.fillRect(-w / 2 + 5, -h / 2 + 4, w - 10, 3.4);
+    c.strokeStyle = WL;
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-w / 2 + 2, -h / 2 + 19); c.lineTo(w / 2 - 2, -h / 2 + 19); c.stroke();
+    c.fillStyle = '#5a4125';
+    c.fillRect(-w / 2 + 3, h / 2 - 12, w - 6, 9.5);
+    for (let i = 0; i < 5; i++) {
+      const px = -w / 2 + 14 + i * 22;
+      c.strokeStyle = 'rgba(27,19,11,0.7)';
+      c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(px, -h / 2 + 20); c.lineTo(px, h / 2 - 3); c.stroke();
+      c.strokeStyle = 'rgba(255,230,180,0.14)';
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(px + 2, -h / 2 + 21); c.lineTo(px + 2, h / 2 - 4); c.stroke();
+    }
+    // Iron straps with rivets.
+    const straps = [-w / 2 + 17, w / 2 - 23];
+    for (let i = 0; i < straps.length; i++) {
+      const sx = straps[i];
+      wRR(c, sx, -h / 2 + 20, 6, h - 24, 1, '#4e5259', WL, 1.6);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      c.fillRect(sx + 1.4, -h / 2 + 21.4, 2, h - 27);
+      c.fillStyle = '#b8ae96';
+      c.beginPath(); c.arc(sx + 3, -h / 2 + 25, 1.3, 0, U.TAU); c.fill();
+      c.beginPath(); c.arc(sx + 3, h / 2 - 8, 1.3, 0, U.TAU); c.fill();
+    }
+    // Brass corner caps.
+    const corners = [
+      [-w / 2 + 4, -h / 2 + 4], [w / 2 - 14, -h / 2 + 4],
+      [-w / 2 + 4, h / 2 - 10], [w / 2 - 14, h / 2 - 10],
+    ];
+    for (let i = 0; i < corners.length; i++) {
+      wRR(c, corners[i][0], corners[i][1], 10, 8, 1.6, '#b89345', WL, 1.6);
+    }
+    // Brass lock plate.
+    wEll(c, 0, 3, 10, 10, '#d9b45a', WL, 2.2);
+    wEll(c, 0, 3, 4.2, 4.2, WL, null, 0);
+    c.fillStyle = '#6a5320';
+    c.fillRect(-2, 3, 4, 6);
+    const gl = c.createRadialGradient(0, 3, 0, 0, 3, 16);
+    gl.addColorStop(0, 'rgba(255,205,100,0.28)');
+    gl.addColorStop(1, 'rgba(255,205,100,0)');
+    c.fillStyle = gl;
+    c.fillRect(-16, -13, 32, 32);
+  }
+
+  function osrsCrateProp(c, p) {
+    const w = 44, h = 44;
+    c.lineJoin = 'round';
+    wRR(c, -w / 2, -h / 2, w, h, 3, '#7b5b36', WL, 2.8);
+    wRR(c, -w / 2 + 2.5, -h / 2 + 2.5, w - 5, h - 5, 2, '#916d43', WL, 1.8);
+    c.fillStyle = 'rgba(60,40,20,0.35)';
+    for (let i = 1; i < 4; i++) c.fillRect(-w / 2 + 4, -h / 2 + i * 11, w - 8, 1.4);
+    c.strokeStyle = 'rgba(255,235,190,0.2)';
+    c.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      c.beginPath(); c.moveTo(-w / 2 + 5, -h / 2 + i * 11 + 2); c.lineTo(w / 2 - 5, -h / 2 + i * 11 + 2); c.stroke();
+    }
+    // Cross braces.
+    c.strokeStyle = WL;
+    c.lineWidth = 3.4;
+    c.beginPath();
+    c.moveTo(-w / 2 + 6, -h / 2 + 6); c.lineTo(w / 2 - 6, h / 2 - 6);
+    c.moveTo(w / 2 - 6, -h / 2 + 6); c.lineTo(-w / 2 + 6, h / 2 - 6);
+    c.stroke();
+    c.strokeStyle = '#a07a4a';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-w / 2 + 6, -h / 2 + 6); c.lineTo(w / 2 - 6, h / 2 - 6);
+    c.moveTo(w / 2 - 6, -h / 2 + 6); c.lineTo(-w / 2 + 6, h / 2 - 6);
+    c.stroke();
+    // Iron corner plates.
+    const cs = [[-w / 2 + 1, -h / 2 + 1], [w / 2 - 9, -h / 2 + 1], [-w / 2 + 1, h / 2 - 9], [w / 2 - 9, h / 2 - 9]];
+    for (let i = 0; i < cs.length; i++) {
+      wRR(c, cs[i][0], cs[i][1], 8, 8, 1.5, '#4e5259', WL, 1.5);
+      c.fillStyle = '#b0a892';
+      c.beginPath(); c.arc(cs[i][0] + 4, cs[i][1] + 4, 1.4, 0, U.TAU); c.fill();
+    }
+  }
+
+  function osrsBarrelProp(c, p) {
+    const r = 17;
+    wEll(c, 0, 0, r, r, '#7b5a33', WL, 2.8);
+    wEll(c, 0, 0, r - 3.2, r - 3.2, '#8e6b3f', WL, 1.8);
+    c.strokeStyle = 'rgba(60,40,20,0.6)';
+    c.lineWidth = 1.4;
+    for (let i = -2; i <= 2; i++) {
+      const off = i * 4.8;
+      const half = Math.sqrt(Math.max(0, (r - 4) * (r - 4) - off * off));
+      c.beginPath(); c.moveTo(-half, off); c.lineTo(half, off); c.stroke();
+    }
+    c.strokeStyle = '#4a4e55';
+    c.lineWidth = 2.2;
+    c.beginPath(); c.arc(0, 0, r - 1.2, 0, U.TAU); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.25)';
+    c.lineWidth = 1;
+    c.beginPath(); c.arc(0, 0, r - 1.2, -Math.PI * 0.9, -Math.PI * 0.1); c.stroke();
+    c.strokeStyle = 'rgba(255,230,180,0.3)';
+    c.lineWidth = 1.4;
+    c.beginPath(); c.arc(0, 0, r - 3.8, -Math.PI * 0.95, -Math.PI * 0.3); c.stroke();
+    wEll(c, 0, 0, 3.2, 3.2, '#5a4125', WL, 1.4);
+  }
+
+  function osrsBarrierProp(c, p) {
+    const w = 84, h = 20;
+    c.lineJoin = 'round';
+    wRR(c, -w / 2, -h / 2, w, h, 2.5, '#4a3520', WL, 2.6);
+    wRR(c, -w / 2 + 2, -h / 2 + 2, w - 4, 7, 1.5, '#7d5c37', WL, 1.8);
+    wRR(c, -w / 2 + 2, 1, w - 4, 7, 1.5, '#6b4d2c', WL, 1.8);
+    c.strokeStyle = 'rgba(255,235,190,0.22)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(-w / 2 + 5, -h / 2 + 3.6); c.lineTo(w / 2 - 5, -h / 2 + 3.6);
+    c.moveTo(-w / 2 + 5, 3.6); c.lineTo(w / 2 - 5, 3.6);
+    c.stroke();
+    wRR(c, -w / 2 + 1.5, -h / 2 + 1, 7, h - 2, 1.2, '#4e5259', WL, 1.5);
+    wRR(c, w / 2 - 8.5, -h / 2 + 1, 7, h - 2, 1.2, '#4e5259', WL, 1.5);
+    // Iron stakes.
+    for (let i = 0; i < 4; i++) {
+      const sx = -w / 2 + 16 + i * 17.3;
+      c.strokeStyle = WL;
+      c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(sx, -h / 2 + 5); c.lineTo(sx + 2, -h / 2 - 2); c.stroke();
+      c.strokeStyle = '#b89345';
+      c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(sx, -h / 2 + 5); c.lineTo(sx + 2, -h / 2 - 1.5); c.stroke();
+    }
+  }
+
+  function osrsWreckProp(c, p) {
+    const w = 104, h = 54;
+    c.lineJoin = 'round';
+    // Stone rubble base.
+    wRR(c, -w / 2, h / 2 - 18, w, 18, 3, '#5d5748', WL, 2.4);
+    c.fillStyle = '#7c7562';
+    c.fillRect(-w / 2 + 3, h / 2 - 16, w - 6, 4);
+    const chunks = [[-36, 10, 16, 9, -0.2], [-12, 12, 18, 8, 0.1], [12, 11, 14, 9, 0.25], [34, 10, 14, 8, -0.15]];
+    for (let i = 0; i < chunks.length; i++) {
+      const q = chunks[i];
+      c.save();
+      c.translate(q[0], q[1]);
+      c.rotate(q[4]);
+      wRR(c, -q[2] / 2, -q[3] / 2, q[2], q[3], 2, i % 2 ? '#8a8172' : '#7a7260', WL, 1.8);
+      c.fillStyle = 'rgba(255,244,214,0.2)';
+      c.fillRect(-q[2] / 2 + 2, -q[3] / 2 + 1.4, q[2] - 4, 1.4);
+      c.restore();
+    }
+    // Broken cart bed tipped over.
+    c.save();
+    c.translate(-8, -6);
+    c.rotate(-0.14);
+    wRR(c, -36, -12, 72, 22, 2.5, '#6b4f2c', WL, 2.6);
+    c.strokeStyle = 'rgba(27,19,11,0.7)';
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(-34, -5); c.lineTo(34, -5);
+    c.moveTo(-34, 2); c.lineTo(34, 2);
+    c.stroke();
+    c.fillStyle = 'rgba(255,235,190,0.2)';
+    c.fillRect(-34, -10, 68, 2.4);
+    wRR(c, -26, -13, 5, 24, 1, '#4e5259', WL, 1.4);
+    wRR(c, 20, -13, 5, 24, 1, '#4e5259', WL, 1.4);
+    wPoly(c, [36, -12, 44, -8, 38, -2, 40, 4, 36, 8, 36, 10], '#8c6a3f', WL, 1.8);
+    c.restore();
+    // Half-buried wheel.
+    c.save();
+    c.translate(26, 6);
+    c.rotate(0.3);
+    c.strokeStyle = WL;
+    c.lineWidth = 5;
+    c.beginPath(); c.arc(0, 0, 16, 0, U.TAU); c.stroke();
+    c.strokeStyle = '#7b5a33';
+    c.lineWidth = 2.4;
+    c.beginPath(); c.arc(0, 0, 16, 0, U.TAU); c.stroke();
+    c.strokeStyle = WL;
+    c.lineWidth = 3.4;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(14, 4); c.moveTo(0, 0); c.lineTo(-10, -10); c.stroke();
+    c.strokeStyle = '#a07a4a';
+    c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(13, 4); c.moveTo(0, 0); c.lineTo(-9, -10); c.stroke();
+    wEll(c, 0, 0, 4.5, 4.5, '#4e5259', WL, 1.6);
+    c.restore();
+    // Fallen beam.
+    c.save();
+    c.translate(-34, 4);
+    c.rotate(0.9);
+    wRR(c, -22, -3, 44, 6, 2, '#5a4125', WL, 1.8);
+    c.restore();
+  }
+
+  function osrsPipeProp(c, p) {
+    const w = 150, h = 24;
+    c.lineJoin = 'round';
+    wRR(c, -w / 2, -h / 2, w, h, 3, '#6b4f2c', WL, 2.6);
+    wRR(c, -w / 2 + 2, -h / 2 + 2, w - 4, h - 6, 2, '#7d5c37', null, 0);
+    c.fillStyle = 'rgba(255,235,190,0.24)';
+    c.fillRect(-w / 2 + 4, -h / 2 + 3.5, w - 8, 2.6);
+    c.strokeStyle = 'rgba(40,26,12,0.45)';
+    c.lineWidth = 1.3;
+    for (let i = 0; i < 3; i++) {
+      const gy = -h / 2 + 7 + i * 4.4;
+      c.beginPath();
+      c.moveTo(-w / 2 + 8, gy); c.lineTo(-w / 2 + 40, gy + 0.8);
+      c.moveTo(-w / 2 + 60, gy - 0.4); c.lineTo(w / 2 - 10, gy + 0.4);
+      c.stroke();
+    }
+    const bands = [-w / 2 + 16, -8, w / 2 - 34];
+    for (let i = 0; i < bands.length; i++) {
+      wRR(c, bands[i], -h / 2 + 1, 9, h - 2, 1.5, '#4e5259', WL, 1.8);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      c.fillRect(bands[i] + 1.8, -h / 2 + 2.6, 2.4, h - 5.2);
+      c.fillStyle = '#b8ae96';
+      c.beginPath(); c.arc(bands[i] + 4.5, 0, 1.6, 0, U.TAU); c.fill();
+    }
+    wRR(c, -w / 2 + 1, -h / 2 + 1.5, 7, h - 3, 1.5, '#5a5e66', WL, 1.8);
+    wRR(c, w / 2 - 8, -h / 2 + 1.5, 7, h - 3, 1.5, '#5a5e66', WL, 1.8);
+    c.strokeStyle = WL;
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(w / 2 - 30, -h / 2 + 2); c.lineTo(w / 2 - 26, 0); c.lineTo(w / 2 - 30, h / 2 - 2);
+    c.stroke();
+  }
+
+  function osrsTankProp(c, p) {
+    const r = 30;
+    c.lineJoin = 'round';
+    wEll(c, 0, 0, r, r, '#6d4f2c', WL, 3);
+    wEll(c, 0, 0, r - 5, r - 5, '#8a663c', WL, 2.2);
+    c.strokeStyle = 'rgba(60,40,20,0.55)';
+    c.lineWidth = 1.6;
+    for (let i = -2; i <= 2; i++) {
+      const off = i * 8.4;
+      const half = Math.sqrt(Math.max(0, (r - 7) * (r - 7) - off * off));
+      c.beginPath(); c.moveTo(off, -half); c.lineTo(off, half); c.stroke();
+    }
+    c.strokeStyle = 'rgba(255,235,190,0.2)';
+    c.lineWidth = 1.2;
+    for (let i = -2; i <= 2; i++) {
+      const off = i * 8.4 + 1.6;
+      const half = Math.sqrt(Math.max(0, (r - 8) * (r - 8) - off * off));
+      c.beginPath(); c.moveTo(off, -half); c.lineTo(off, half); c.stroke();
+    }
+    c.strokeStyle = '#4a4e55';
+    c.lineWidth = 3;
+    c.beginPath(); c.arc(0, 0, r - 2.2, 0, U.TAU); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.24)';
+    c.lineWidth = 1.2;
+    c.beginPath(); c.arc(0, 0, r - 2.2, -Math.PI * 0.95, -Math.PI * 0.25); c.stroke();
+    c.strokeStyle = '#4a4e55';
+    c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, r - 9.5, 0, U.TAU); c.stroke();
+    c.fillStyle = '#c9a45a';
+    for (let i = 0; i < 6; i++) {
+      const a = i * (U.TAU / 6) + 0.4;
+      c.beginPath(); c.arc(Math.cos(a) * (r - 6), Math.sin(a) * (r - 6), 1.7, 0, U.TAU); c.fill();
+    }
+    // Cross brace.
+    c.strokeStyle = WL;
+    c.lineWidth = 3.2;
+    c.beginPath();
+    c.moveTo(-r + 6, -r + 8); c.lineTo(r - 6, r - 8);
+    c.moveTo(r - 6, -r + 8); c.lineTo(-r + 6, r - 8);
+    c.stroke();
+    c.strokeStyle = '#a07a4a';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(-r + 6, -r + 8); c.lineTo(r - 6, r - 8);
+    c.moveTo(r - 6, -r + 8); c.lineTo(-r + 6, r - 8);
+    c.stroke();
+    // Centre bung.
+    wEll(c, 0, 0, 6.5, 6.5, '#d9b45a', WL, 2);
+    wEll(c, 0, 0, 2.8, 2.8, WL, null, 0);
+  }
+
+  World.prototype._osrsProps = function (c) {
+    const props = this.props;
+    // Soft ground shadows.
+    c.save();
+    c.fillStyle = 'rgba(14,9,4,0.38)';
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      c.save();
+      c.translate(p.x + 8, p.y + 11);
+      if (p.type === 'barrel' || p.type === 'tank') {
+        c.beginPath(); c.ellipse(0, 0, p.r + 2, p.r * 0.72, 0, 0, U.TAU); c.fill();
+      } else if (p.type === 'pipe') {
+        if (p.vertical) c.rotate(Math.PI / 2);
+        c.beginPath(); c.ellipse(0, 2, p.baseW / 2, 10, 0, 0, U.TAU); c.fill();
+      } else {
+        if (p.vertical) c.rotate(Math.PI / 2);
+        U.roundRect(c, -p.baseW / 2, -p.baseH / 2 + 4, p.baseW, p.baseH, 4);
+        c.fill();
+      }
+      c.restore();
+    }
+    c.restore();
+    // Bodies, painter-sorted by y.
+    const sorted = props.slice().sort(function (a, b) { return a.y - b.y; });
+    for (let i = 0; i < sorted.length; i++) {
+      const p = sorted[i];
+      c.save();
+      c.translate(p.x, p.y);
+      if (p.vertical && p.type !== 'barrel' && p.type !== 'tank') c.rotate(Math.PI / 2);
+      switch (p.type) {
+        case 'container': osrsContainerProp(c, p); break;
+        case 'crate': osrsCrateProp(c, p); break;
+        case 'barrel': osrsBarrelProp(c, p); break;
+        case 'barrier': osrsBarrierProp(c, p); break;
+        case 'wreck': osrsWreckProp(c, p); break;
+        case 'pipe': osrsPipeProp(c, p); break;
+        case 'tank': osrsTankProp(c, p); break;
+      }
+      c.restore();
+    }
+  };
+
+  World.prototype._osrsLamps = function (c) {
+    for (let i = 0; i < LAMP_TILES.length; i++) {
+      const x = (LAMP_TILES[i][0] + 0.5) * TILE;
+      const y = (LAMP_TILES[i][1] + 0.5) * TILE;
+      // Warm torch glow.
+      const g = c.createRadialGradient(x, y, 4, x, y, 150);
+      g.addColorStop(0, 'rgba(255,180,90,0.26)');
+      g.addColorStop(0.45, 'rgba(255,150,70,0.10)');
+      g.addColorStop(1, 'rgba(255,140,60,0)');
+      c.fillStyle = g;
+      c.beginPath(); c.arc(x, y, 150, 0, U.TAU); c.fill();
+      // Stone plinth.
+      wRR(c, x - 12, y + 3, 24, 9, 2.5, '#8f8570', WL, 2);
+      c.fillStyle = '#b3a88d';
+      c.fillRect(x - 9, y + 4.4, 18, 2);
+      // Iron torch bowl.
+      wEll(c, x, y, 8.5, 8.5, '#3d3a33', WL, 2.2);
+      c.strokeStyle = '#9a9280';
+      c.lineWidth = 1.6;
+      c.beginPath(); c.arc(x, y, 7.2, 0, U.TAU); c.stroke();
+      // Flame.
+      wPoly(c, [x, y + 8, x - 7, y + 3, x - 4.5, y - 5, x, y - 10, x + 4.5, y - 5, x + 7, y + 3], '#ff9a3c', WL, 1.8);
+      wPoly(c, [x, y + 5.5, x - 4.5, y + 2.5, x - 2.8, y - 3.5, x, y - 7, x + 2.8, y - 3.5, x + 4.5, y + 2.5], '#ffc24a', null, 0);
+      c.fillStyle = '#fff3c4';
+      c.beginPath(); c.ellipse(x, y + 1.5, 2.2, 3, 0, 0, U.TAU); c.fill();
+      // Embers.
+      c.fillStyle = 'rgba(255,210,130,0.8)';
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.6 + i * 0.7;
+        c.beginPath();
+        c.arc(x + Math.cos(a) * (4 + k), y - 7 - (k % 2) * 4, 1.2, 0, U.TAU);
+        c.fill();
+      }
+    }
+  };
+
+  World.prototype._buildMinimap = function () {
+    const SIZE = 160;
+    const S = SIZE / WW;
+    const Y0 = (SIZE - WH * S) / 2;
+    const cv = document.createElement('canvas');
+    cv.width = SIZE;
+    cv.height = SIZE;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#18120b';
+    c.fillRect(0, 0, SIZE, SIZE);
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = this.tiles[y * COLS + x];
+        let col;
+        if (t === T.WALL) col = '#b7a98a';
+        else if (t === T.GRATE) col = '#8a7760';
+        else if (t === T.CONCRETE) col = inBuilding(x, y) ? '#9b927d' : '#b0a184';
+        else if (t === T.RUBBLE) col = '#9c8559';
+        else col = asphaltKind(x, y, this.seed) === 1 ? '#b59b6c' : '#6b9a4c';
+        c.fillStyle = col;
+        c.fillRect(x * TILE * S, Y0 + y * TILE * S, TILE * S + 0.25, TILE * S + 0.25);
+      }
+    }
+    // Props as small tan marks.
+    c.fillStyle = 'rgba(86,58,28,0.8)';
+    for (let i = 0; i < this.props.length; i++) {
+      const p = this.props[i];
+      const w = Math.max(1.4, p.w * S);
+      const h = Math.max(1.4, p.h * S);
+      c.fillRect(p.x * S - w / 2, Y0 + p.y * S - h / 2, w, h);
+    }
+    this.minimap = cv;
+  };
+
   RS.World = World;
   RS.World.generate = function (seed) { return new World(seed); };
 })();

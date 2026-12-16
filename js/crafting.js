@@ -4,15 +4,15 @@
 
   // ------------------------------------------------------------ categories
   const CATS = RS.RECIPE_CATS = {
-    component: { name: 'ESSENCES',       sub: 'Refined ether and runesteel for every craft' },
-    rune:      { name: 'RUNES & MANA',   sub: 'Runes and mana draughts for your pack' },
-    medical:   { name: 'MEDICINE',       sub: 'Poultices, salves and tonics' },
-    armor:     { name: 'ARMOR',          sub: 'Protection tiers from jerkin to warplate' },
+    component: { name: 'ESSENCES',       sub: 'Refined essence and runesteel for every craft' },
+    rune:      { name: 'RUNES & POTIONS', sub: 'Runes and magic potions for your pack' },
+    medical:   { name: 'REMEDIES',       sub: 'Poultices, salves and tonics' },
+    armor:     { name: 'ARMOUR',         sub: 'Protection tiers from cuirass to platebody' },
     weapon:    { name: 'WEAPONS',        sub: 'Forge staves, blades, bows and implements at the bench' },
     upgrade:   { name: 'WEAPON UPGRADES', sub: 'Rebuild a weapon into its Mk II variant' },
   };
   const CAT_ORDER = RS.RECIPE_CAT_ORDER = ['component', 'rune', 'medical', 'armor', 'weapon', 'upgrade'];
-  const SKILL_ORDER = ['runecrafting', 'magic', 'melee', 'ranged', 'scavenging', 'salvaging', 'endurance'];
+  const SKILL_ORDER = ['crafting', 'smithing', 'runecrafting', 'magic', 'ranged', 'attack', 'scavenging', 'salvaging'];
 
   // --------------------------------------------------------------- recipes
   // Every recipe: id, cat, out (item id), count (default 1), xp, req (skill
@@ -81,6 +81,8 @@
     // ---- melee weapons ----
     { id: 'sword', cat: 'weapon', out: 'sword', count: 1, xp: 120, req: { runecrafting: 8, melee: 1 },
       inputs: [{ id: 'alloy_plate', n: 1 }, { id: 'scrap_metal', n: 3 }, { id: 'wiring', n: 1 }] },
+    { id: 'scimitar', cat: 'weapon', out: 'scimitar', count: 1, xp: 140, req: { runecrafting: 10, melee: 1 },
+      inputs: [{ id: 'alloy_plate', n: 1 }, { id: 'scrap_metal', n: 3 }, { id: 'wiring', n: 1 }] },
     { id: 'axe', cat: 'weapon', out: 'axe', count: 1, xp: 220, req: { runecrafting: 15, melee: 5 },
       inputs: [{ id: 'alloy_plate', n: 2 }, { id: 'scrap_metal', n: 3 }, { id: 'wiring', n: 2 }] },
     { id: 'mace', cat: 'weapon', out: 'mace', count: 1, xp: 420, req: { runecrafting: 28, melee: 12 },
@@ -111,11 +113,35 @@
       inputs: [{ id: 'staff_void', n: 1 }, { id: 'alloy_plate', n: 5 }, { id: 'void_core', n: 1 }, { id: 'rare_core', n: 3 }, { id: 'coolant', n: 4 }] },
   ];
 
+  // OSRS skill gating: essences/remedies use Crafting, runes use Runecrafting,
+  // armour/weapons/upgrades use Smithing. Old thematic gates (magic/ranged/melee/
+  // scavenging/salvaging) stay attached to the new skill ids.
+  function mapReq(r) {
+    const req = r.req || {};
+    const lvl = req.runecrafting || req.crafting || 1;
+    const out = {};
+    if (r.cat === 'component' || r.cat === 'medical') out.crafting = lvl;
+    else if (r.cat === 'rune') out.runecrafting = lvl;
+    else out.smithing = lvl;
+    if (req.magic) out.magic = req.magic;
+    if (req.ranged) out.ranged = req.ranged;
+    if (req.melee) out.attack = req.melee;
+    if (req.scavenging) out.scavenging = req.scavenging;
+    if (req.salvaging) out.salvaging = req.salvaging;
+    return out;
+  }
+  function primarySkill(r) {
+    if (r.cat === 'component' || r.cat === 'medical') return 'crafting';
+    if (r.cat === 'rune') return 'runecrafting';
+    return 'smithing';
+  }
+
   const BY_ID = {};
   const BY_CAT = {};
   for (let i = 0; i < RECIPES.length; i++) {
     const r = RECIPES[i];
     r.count = r.count || 1;
+    r._req = mapReq(r);
     BY_ID[r.id] = r;
     if (!BY_CAT[r.cat]) BY_CAT[r.cat] = [];
     BY_CAT[r.cat].push(r);
@@ -153,7 +179,7 @@
     if (!r) return { ok: false, reason: 'Unknown recipe', reqs: [], ings: [], lacking: [] };
     const reqs = [];
     let firstUnmet = null;
-    const req = r.req || {};
+    const req = r._req || mapReq(r);
     for (let i = 0; i < SKILL_ORDER.length; i++) {
       const skill = SKILL_ORDER[i];
       const need = req[skill];
@@ -198,7 +224,9 @@
     return n;
   }
 
-  // Consume ingredients, add the output to the stash and award Runecrafting XP.
+  // Consume ingredients, add the output to the stash and award skill XP. The
+  // primary skill depends on the recipe category; Crafting also gets a slice
+  // of every recipe so the skills panel keeps progressing across all crafts.
   function craft(id) {
     const r = recipe(id);
     if (!r) return { ok: false, reason: 'Unknown recipe' };
@@ -214,10 +242,16 @@
     RS.Save.addToStash([{ id: r.out, count: r.count }], true);
     if (RS.Save.recordCraft) RS.Save.recordCraft(1, true);
     RS.Save.save();
+    const primary = primarySkill(r);
     let leveled = 0;
-    if (RS.Skills) leveled = RS.Skills.addXp('runecrafting', r.xp);
+    if (RS.Skills) {
+      leveled += RS.Skills.addXp(primary, r.xp);
+      if (primary !== 'crafting') leveled += RS.Skills.addXp('crafting', r.xp * 0.35);
+    }
+    const skillDef = RS.SKILLS[primary];
     return {
       ok: true, recipe: r, item: def, out: r.out, count: r.count, xp: r.xp, leveled: leveled,
+      skill: primary, skillName: skillDef ? skillDef.name : primary,
     };
   }
 

@@ -3,8 +3,8 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 7;
-  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['magic', 'melee', 'ranged', 'scavenging', 'salvaging', 'runecrafting', 'endurance'];
+  const VERSION = 8;
+  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
     const out = {};
@@ -16,6 +16,7 @@
   const STARTER_STASH = [
     { id: 'staff', count: 1 },
     { id: 'wand', count: 1 },
+    { id: 'scimitar', count: 1 },
     { id: 'sword', count: 1 },
     { id: 'vest', count: 1 },
     { id: 'mana_potion', count: 2 },
@@ -26,11 +27,21 @@
     { id: 'wiring', count: 2 },
     { id: 'ore', count: 1 },
     { id: 'biogel', count: 2 },
+    { id: 'coins', count: 50 },
   ];
   const STARTER_LOADOUT = { weapon: 'staff', armor: 'vest', meds: ['bandage', null] };
 
-  // Old industrial-era ids that map cleanly onto a fantasy equivalent.
-  const LEGACY_ID_MAP = { propellant: 'ether' };
+  // Old industrial-era ids that map cleanly onto a fantasy equivalent. Any
+  // firearm/ammo id not listed here is simply dropped by sanitizeStacks, and a
+  // rescue kit keeps the player raid-ready.
+  const LEGACY_ID_MAP = {
+    propellant: 'ether',
+    ammo_9mm: 'rune_fire', ammo_45: 'rune_fire', ammo_smg: 'rune_fire', ammo_ar: 'rune_frost',
+    ammo_12g: 'rune_storm', ammo_762: 'rune_frost', ammo_50: 'rune_void',
+    p9: 'wand', viper: 'orb', ranger: 'staff', breacher: 'tome', longshot: 'longbow',
+    bulwark: 'tome_ruin', arclance: 'staff_void', talon: 'wand_glacial', jackal: 'orb_thunder',
+    helix: 'staff_tempest', pistol: 'wand', smg: 'wand', ar: 'staff', shotgun: 'orb',
+  };
 
   // Kit granted when a migrated save has no fantasy weapon left (e.g. its only
   // gear was old firearms that no longer exist). Prevents soft-locking.
@@ -110,7 +121,7 @@
     return stackId === baseId || (def && def.base === baseId);
   }
 
-  function stashCountAny(stash, id) {
+  function countStacksAny(stash, id) {
     let n = 0;
     for (let i = 0; i < stash.length; i++) if (stackIsBase(stash[i].id, id)) n += stash[i].count;
     return n;
@@ -216,8 +227,8 @@
     if (typeof vol !== 'number' || !isFinite(vol)) vol = 0.7;
     out.settings.volume = U.clamp(vol, 0, 1);
 
-    // Skills: read current ids, then fold legacy combat/crafting XP forward so
-    // progress earned before the magic rework is never lost.
+    // Skills: read current ids, then fold legacy combat/melee/crafting/endurance
+    // XP forward so progress earned before the OSRS skill rework is never lost.
     const sk = raw.skills && typeof raw.skills === 'object' ? raw.skills : null;
     if (sk) {
       for (let i = 0; i < SKILL_IDS.length; i++) {
@@ -227,16 +238,28 @@
       }
       const legacyCombat = entryXp(sk.combat);
       if (legacyCombat > 0) {
-        for (let i = 0; i < SKILL_IDS.length; i++) {
-          const id = SKILL_IDS[i];
-          if ((id === 'magic' || id === 'melee' || id === 'ranged') && out.skills[id].xp === 0) {
-            out.skills[id].xp = skillXp(legacyCombat);
-          }
+        const targets = ['attack', 'strength', 'defence', 'magic', 'ranged'];
+        for (let i = 0; i < targets.length; i++) {
+          if (out.skills[targets[i]].xp === 0) out.skills[targets[i]].xp = skillXp(legacyCombat);
+        }
+      }
+      const legacyMelee = entryXp(sk.melee);
+      if (legacyMelee > 0) {
+        const targets = ['attack', 'strength', 'defence'];
+        for (let i = 0; i < targets.length; i++) {
+          if (out.skills[targets[i]].xp === 0) out.skills[targets[i]].xp = skillXp(legacyMelee);
         }
       }
       const legacyCraft = entryXp(sk.crafting);
-      if (legacyCraft > 0 && out.skills.runecrafting.xp === 0) {
-        out.skills.runecrafting.xp = skillXp(legacyCraft);
+      if (legacyCraft > 0) {
+        if (out.skills.crafting.xp === 0) out.skills.crafting.xp = skillXp(legacyCraft);
+        if (out.skills.smithing.xp === 0) out.skills.smithing.xp = skillXp(legacyCraft);
+        if (out.skills.runecrafting.xp === 0) out.skills.runecrafting.xp = skillXp(legacyCraft);
+      }
+      const legacyEndurance = entryXp(sk.endurance);
+      if (legacyEndurance > 0) {
+        if (out.skills.agility.xp === 0) out.skills.agility.xp = skillXp(legacyEndurance);
+        if (out.skills.hitpoints.xp === 0) out.skills.hitpoints.xp = skillXp(legacyEndurance);
       }
     }
 
@@ -297,7 +320,7 @@
   }
 
   function stashCountAny(id) {
-    return stashCountAny(data.stash, id);
+    return countStacksAny(data.stash, id);
   }
 
   function stashValue() {

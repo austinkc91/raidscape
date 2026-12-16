@@ -6,8 +6,8 @@
   const TAU = U.TAU;
   const T = RS.TILE;
 
-  const PACK_SLOTS = 14;
-  const PACK_WEIGHT = 32;      // kg
+  const PACK_SLOTS = 28;
+  const PACK_WEIGHT = 72;      // kg
   const INTERACT_REACH = 74;   // px from the player to the edge of a container
   const DROP_SEARCH_TIME = 0.5;
 
@@ -22,27 +22,27 @@
   // Weighted tables per tier. Higher tiers hold rarer loot.
   const TABLES = {
     1: [
-      ['scrap_metal', 30], ['wiring', 22], ['ore', 11], ['biogel', 12],
+      ['coins', 24], ['scrap_metal', 28], ['wiring', 20], ['ore', 11], ['biogel', 11],
       ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['mana_potion', 7],
-      ['ether', 8], ['circuit', 4], ['medkit', 3],
+      ['ether', 8], ['circuit', 4], ['medkit', 3], ['scimitar', 2],
     ],
     2: [
-      ['wiring', 15], ['ore', 14], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
-      ['circuit', 12], ['coolant', 6], ['rune_storm', 6], ['mana_potion', 8], ['greater_mana', 4],
+      ['coins', 16], ['wiring', 14], ['ore', 13], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
+      ['circuit', 11], ['coolant', 6], ['rune_storm', 6], ['mana_potion', 8], ['greater_mana', 4],
       ['bandage', 8], ['medkit', 9], ['stim', 3],
-      ['vest', 4], ['rig', 2], ['wand', 3], ['sword', 3], ['shortbow', 2.6], ['orb', 2],
+      ['vest', 4], ['rig', 2], ['wand', 3], ['sword', 3], ['scimitar', 2.4], ['shortbow', 2.6], ['orb', 2],
     ],
     3: [
-      ['circuit', 17], ['coolant', 15], ['rare_core', 12], ['ether', 6],
+      ['coins', 12], ['circuit', 16], ['coolant', 14], ['rare_core', 12], ['ether', 6],
       ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5],
       ['plates', 3], ['exo', 1.5], ['titan', 0.5],
       ['staff', 3], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 1.6], ['orb_thunder', 1.3], ['bandage', 5],
     ],
     4: [
-      ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],
+      ['coins', 9], ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],
       ['greater_mana', 8], ['stim', 6], ['coolant', 8], ['circuit', 8],
       ['exo', 3], ['titan', 1.6], ['plates', 3],
-      ['staff_inferno', 2.4], ['staff_void', 1.5], ['staff_tempest', 1.6], ['tome_ruin', 2], ['stormbow', 2], ['exo', 2],
+      ['staff_inferno', 2.4], ['staff_void', 1.5], ['staff_tempest', 1.6], ['tome_ruin', 2], ['stormbow', 2],
     ],
   };
 
@@ -73,6 +73,12 @@
   function rollQuantity(def, rng, tier) {
     if (!def) return 1;
     if (def.cat === 'weapon' || def.cat === 'armor') return 1;
+    if (def.id === 'coins') {
+      // OSRS-style coin stacks: a handful on low tiers, a purse on high tiers.
+      const base = tier >= 3 ? 15 : 6;
+      const span = tier >= 3 ? 70 : 28;
+      return base + Math.floor(rng() * span);
+    }
     if (def.cat === 'consumable') {
       // Runes and potions occasionally come in pairs.
       if (def.id === 'mana_potion' || def.id.indexOf('rune_') === 0) return 1 + (rng() < 0.35 ? 1 : 0);
@@ -1012,16 +1018,16 @@
   }
 
   function drawNodeArt(ctx, node, time) {
-    if (node.type === 'ore') drawOreNodeArt(ctx, node, time);
-    else drawScrapNodeArt(ctx, node, time);
+    if (node.type === 'ore') osrsOreArt(ctx, node, time);
+    else osrsScrapArt(ctx, node, time);
   }
 
   function drawContainerArt(ctx, con, time) {
     switch (con.type) {
-      case 'crate': return drawCrateArt(ctx, con, time);
-      case 'locker': return drawLockerArt(ctx, con, time);
-      case 'wreck': return drawWreckArt(ctx, con, time);
-      case 'drop': return drawDropArt(ctx, con, time);
+      case 'crate': return osrsChestArt(ctx, con, time);
+      case 'locker': return osrsCofferArt(ctx, con, time);
+      case 'wreck': return osrsShrineArt(ctx, con, time);
+      case 'drop': return osrsDropArt(ctx, con, time);
     }
   }
 
@@ -1617,6 +1623,372 @@
       c.moveTo(px, py - 2.6); c.lineTo(px + 2.2, py); c.lineTo(px, py + 2.6); c.lineTo(px - 2.2, py);
       c.closePath();
       c.fill();
+    }
+  };
+
+
+  // ------------------------------------------------- OSRS flat-shaded loot art
+  const OL = '#1b130b';
+  function oShadow(ctx, rx, ry, cx, cy) {
+    ctx.fillStyle = 'rgba(10,6,2,0.42)';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.fill();
+  }
+  function oShape(ctx, fill, stroke, lw, build) {
+    ctx.beginPath();
+    build(ctx);
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2.2; ctx.stroke(); }
+  }
+  function oRR(ctx, x, y, w, h, r, fill, stroke, lw) {
+    U.roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2.2; ctx.stroke(); }
+  }
+
+  function osrsChestArt(ctx, con, time) {
+    const w = 46, h = 38, open = con.state !== 'closed';
+    ctx.save();
+    ctx.lineJoin = 'round';
+    oShadow(ctx, w * 0.5, h * 0.34, 3, h * 0.22);
+    const bodyTop = open ? -h / 2 + 4 : -h / 2;
+    oRR(ctx, -w / 2, bodyTop, w, h - (open ? 4 : 0), 3, '#7b5a33', OL, 2.4);
+    ctx.fillStyle = '#5c4124';
+    ctx.fillRect(-w / 2 + 2, h / 2 - 12, w - 4, 10);
+    ctx.fillStyle = '#a57b44';
+    ctx.fillRect(-w / 2 + 2, bodyTop + 2, w - 4, 3);
+    if (open) {
+      ctx.fillStyle = '#332512';
+      ctx.fillRect(-w / 2 + 4, bodyTop + 7, w - 8, 13);
+      ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+      ctx.strokeRect(-w / 2 + 4, bodyTop + 7, w - 8, 13);
+      ctx.save();
+      ctx.translate(0, -h / 2 - 4);
+      ctx.rotate(-0.22);
+      oRR(ctx, -w / 2, -8, w, 15, 3, '#a57b44', OL, 2.2);
+      ctx.fillStyle = '#c99b5b';
+      ctx.fillRect(-w / 2 + 4, -5, w - 8, 3);
+      ctx.fillStyle = '#55575e';
+      ctx.fillRect(-w / 2 + 7, -8, 5, 15);
+      ctx.fillRect(w / 2 - 12, -8, 5, 15);
+      ctx.restore();
+      if (con.items && con.items.length) {
+        const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,215,100,' + (0.22 + 0.26 * p).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0, bodyTop + 14, 15, 7, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+        const cs = [[-8, bodyTop + 12], [1, bodyTop + 15], [9, bodyTop + 12]];
+        for (let i = 0; i < cs.length; i++) {
+          (function (pt, bright) {
+            oShape(ctx, bright ? '#ffe066' : '#ffd166', OL, 1.4, function (c) {
+              c.ellipse(pt[0], pt[1], 4.4, 3, 0.15, 0, TAU);
+            });
+          })(cs[i], i === 1);
+        }
+      }
+      oShape(ctx, '#d9b45a', OL, 1.8, function (c) { c.arc(0, 9, 5, 0, TAU); });
+      oShape(ctx, '#ffe9a0', null, 0, function (c) { c.arc(0, 9, 1.8, 0, TAU); });
+    } else {
+      oRR(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, 13, 4, '#a57b44', OL, 2.2);
+      ctx.fillStyle = '#c99b5b';
+      ctx.fillRect(-w / 2 + 4, -h / 2 + 4, w - 8, 3);
+      ctx.fillStyle = '#55575e'; ctx.strokeStyle = OL; ctx.lineWidth = 1.5;
+      ctx.fillRect(-w / 2 + 6, -h / 2 + 15, 5, h - 20); ctx.strokeRect(-w / 2 + 6, -h / 2 + 15, 5, h - 20);
+      ctx.fillRect(w / 2 - 11, -h / 2 + 15, 5, h - 20); ctx.strokeRect(w / 2 - 11, -h / 2 + 15, 5, h - 20);
+      oShape(ctx, '#d9b45a', OL, 1.8, function (c) { c.arc(0, 3, 6, 0, TAU); });
+      oShape(ctx, OL, null, 0, function (c) { c.arc(0, 3, 2.4, 0, TAU); });
+      const p = 0.5 + 0.5 * Math.sin(time * 3 + (con.seed % 60));
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,205,100,' + (0.08 + 0.1 * p).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(0, 3, 13, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#3a2c18';
+      const pts = [[-w / 2 + 5, -h / 2 + 16], [w / 2 - 5, -h / 2 + 16], [-w / 2 + 5, h / 2 - 6], [w / 2 - 5, h / 2 - 6]];
+      for (let i = 0; i < pts.length; i++) { ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], 1.6, 0, TAU); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
+  function osrsCofferArt(ctx, con, time) {
+    const w = 34, h = 40, open = con.state !== 'closed';
+    ctx.save(); ctx.lineJoin = 'round';
+    oShadow(ctx, w * 0.52, h * 0.34, 3, h * 0.2);
+    oRR(ctx, -w / 2, -h / 2, w, h, 3, '#6d4f2c', OL, 2.4);
+    oRR(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, 15, 5, '#8a663c', OL, 2.2);
+    ctx.fillStyle = '#a57b44'; ctx.fillRect(-w / 2 + 4, -h / 2 + 4, w - 8, 3);
+    ctx.fillStyle = '#b89345'; ctx.strokeStyle = OL; ctx.lineWidth = 1.4;
+    ctx.fillRect(-w / 2 + 2, h / 2 - 8, 7, 6); ctx.strokeRect(-w / 2 + 2, h / 2 - 8, 7, 6);
+    ctx.fillRect(w / 2 - 9, h / 2 - 8, 7, 6); ctx.strokeRect(w / 2 - 9, h / 2 - 8, 7, 6);
+    if (open) {
+      ctx.fillStyle = '#2c2013';
+      ctx.fillRect(-w / 2 + 4, -h / 2 + 8, w - 8, h - 14);
+      ctx.strokeStyle = OL; ctx.lineWidth = 1.5;
+      ctx.strokeRect(-w / 2 + 4, -h / 2 + 8, w - 8, h - 14);
+      ctx.save(); ctx.translate(-w / 2 - 9, 0);
+      oRR(ctx, -1, -h / 2 + 8, 11, h - 14, 2, '#8a663c', OL, 2);
+      ctx.fillStyle = '#a57b44'; ctx.fillRect(1, -h / 2 + 11, 7, 3);
+      oShape(ctx, '#d9b45a', OL, 1.5, function (c) { c.arc(7, 2, 2.4, 0, TAU); });
+      ctx.restore();
+      if (con.items && con.items.length) {
+        const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,215,100,' + (0.2 + 0.24 * p).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(1, 0, 11, 13, 0, 0, TAU); ctx.fill(); ctx.restore();
+        oShape(ctx, '#ffd166', OL, 1.3, function (c) { c.ellipse(2, 2, 4, 2.8, 0.2, 0, TAU); });
+      }
+    } else {
+      oRR(ctx, -w / 2 + 4, -h / 2 + 9, w - 8, h - 15, 2, '#7b5a33', OL, 1.8);
+      ctx.fillStyle = '#a57b44'; ctx.fillRect(-w / 2 + 7, -h / 2 + 12, w - 14, 2.4);
+      ctx.fillStyle = '#5c4124'; ctx.fillRect(-w / 2 + 7, 2, w - 14, 2);
+      oShape(ctx, '#d9b45a', OL, 1.7, function (c) { c.arc(0, -2, 6, 0, TAU); });
+      oShape(ctx, OL, null, 0, function (c) { c.arc(0, -2, 2.2, 0, TAU); });
+      ctx.strokeStyle = '#d9b45a'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 9, 4, 0.2, Math.PI - 0.2); ctx.stroke();
+      const p = 0.5 + 0.5 * Math.sin(time * 3 + (con.seed % 60));
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,205,100,' + (0.06 + 0.09 * p).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(0, -2, 13, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function osrsShrineArt(ctx, con, time) {
+    const w = 58, h = 44, open = con.state !== 'closed';
+    ctx.save(); ctx.lineJoin = 'round';
+    oShadow(ctx, w * 0.5, h * 0.34, 3, h * 0.24);
+    oRR(ctx, -26, 6, 52, 16, 3, '#736a5b', OL, 2.4);
+    ctx.fillStyle = '#8a8172'; ctx.fillRect(-24, 8, 48, 4);
+    oRR(ctx, -20, -8, 40, 18, 2, '#8a8172', OL, 2.2);
+    ctx.fillStyle = '#a09680'; ctx.fillRect(-18, -6, 36, 4);
+    ctx.fillStyle = open ? '#5b5345' : '#4a3a1f';
+    const glyphs = [-12, -4, 4, 12];
+    for (let i = 0; i < glyphs.length; i++) {
+      ctx.fillRect(glyphs[i], 12, 2, 6);
+      ctx.fillRect(glyphs[i] - 1, 12, 4, 1.6);
+      ctx.fillRect(glyphs[i] - 1, 16.4, 4, 1.6);
+    }
+    oRR(ctx, -16, -18, 32, 12, 2, '#a69c88', OL, 2.2);
+    ctx.fillStyle = '#b9ae95'; ctx.fillRect(-14, -16, 28, 3);
+    const crystals = [
+      { x: -9, y: -26, s: 10, c1: '#c9a8ff', c2: '#7c4fd0', rot: -0.15 },
+      { x: 0, y: -32, s: 14, c1: '#b8f0ff', c2: '#3a8fd8', rot: 0.02 },
+      { x: 9, y: -25, s: 9, c1: '#ffd98a', c2: '#e08a1c', rot: 0.2 },
+    ];
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed % 70));
+    for (let i = 0; i < crystals.length; i++) {
+      const cr = crystals[i];
+      ctx.save(); ctx.translate(cr.x, cr.y); ctx.rotate(cr.rot);
+      const s = cr.s;
+      if (open) {
+        oShape(ctx, '#6b6558', OL, 2, function (c) {
+          c.moveTo(0, -s); c.lineTo(s * 0.48, -s * 0.3); c.lineTo(s * 0.38, s * 0.7); c.lineTo(0, s * 0.92); c.lineTo(-s * 0.38, s * 0.7); c.lineTo(-s * 0.48, -s * 0.3);
+        });
+      } else {
+        oShape(ctx, cr.c1, OL, 2, function (c) {
+          c.moveTo(0, -s); c.lineTo(s * 0.48, -s * 0.3); c.lineTo(s * 0.38, s * 0.7); c.lineTo(0, s * 0.92); c.lineTo(-s * 0.38, s * 0.7); c.lineTo(-s * 0.48, -s * 0.3);
+        });
+        oShape(ctx, cr.c2, null, 0, function (c) {
+          c.moveTo(0, -s * 0.7); c.lineTo(s * 0.24, -s * 0.2); c.lineTo(0, s * 0.6); c.lineTo(-s * 0.24, -s * 0.2);
+        });
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.3); ctx.lineTo(0, -s * 0.85); ctx.lineTo(s * 0.1, -s * 0.2); ctx.closePath(); ctx.fill();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = hexA(cr.c1, 0.16 + 0.16 * pulse);
+        ctx.beginPath(); ctx.arc(0, -s * 0.2, s * 1.5, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    oShape(ctx, '#4f7a3a', OL, 1.2, function (c) { c.ellipse(-17, 22, 7, 3.4, -0.2, 0, TAU); });
+    oShape(ctx, '#5d8b46', OL, 1.2, function (c) { c.ellipse(15, 23, 5.4, 2.6, 0.2, 0, TAU); });
+    ctx.restore();
+  }
+
+  function osrsDropArt(ctx, con, time) {
+    ctx.save(); ctx.lineJoin = 'round';
+    oShadow(ctx, 17, 11, 3, 8);
+    oShape(ctx, '#a9834c', OL, 2.4, function (c) {
+      c.moveTo(-11, 4); c.bezierCurveTo(-15, 12, -10, 17, -2, 17); c.bezierCurveTo(6, 17, 12, 13, 9, 5);
+      c.bezierCurveTo(8, 1, 5, -3, 0, -3); c.bezierCurveTo(-5, -3, -9, -1, -11, 4);
+    });
+    ctx.fillStyle = '#8c6a3c';
+    ctx.beginPath(); ctx.moveTo(-10, 8); ctx.bezierCurveTo(-8, 15, -3, 16, 2, 16); ctx.bezierCurveTo(-3, 15, -7, 12, -10, 8); ctx.closePath(); ctx.fill();
+    oRR(ctx, -5, -7, 10, 5, 2, '#7d5a30', OL, 1.8);
+    ctx.strokeStyle = '#c9a05a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-5, -3.6); ctx.lineTo(5, -3.6); ctx.stroke();
+    ctx.strokeStyle = '#5b3f1d'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-8, 6); ctx.lineTo(-8, 11); ctx.moveTo(6, 5); ctx.lineTo(6, 10); ctx.stroke();
+    oShape(ctx, '#efe9d8', OL, 1.6, function (c) { c.moveTo(6, -1); c.lineTo(12, -6); c.lineTo(14, -4); c.lineTo(8, 1); });
+    oShape(ctx, '#efe9d8', OL, 1.6, function (c) { c.arc(12.4, -7.2, 2.6, 0, TAU); });
+    const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 40));
+    oShape(ctx, '#ffd166', OL, 1.4, function (c) { c.ellipse(-1, 11, 4, 2.6, 0.1, 0, TAU); });
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,215,100,' + (0.14 + 0.18 * p).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(-1, 9, 10 + 3 * p, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.restore();
+  }
+
+  function osrsOreArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    ctx.save(); ctx.lineJoin = 'round';
+    oShadow(ctx, 30, 16, 3, 16);
+    oShape(ctx, depleted ? '#5e5648' : '#6d6454', OL, 2.4, function (c) {
+      c.moveTo(-27, 17); c.lineTo(-25, 3); c.lineTo(-17, -8); c.lineTo(-4, -14); c.lineTo(9, -10); c.lineTo(19, -2); c.lineTo(26, 8); c.lineTo(27, 17);
+    });
+    oShape(ctx, depleted ? '#756d5d' : '#8a8172', OL, 2.2, function (c) {
+      c.moveTo(-22, 16); c.lineTo(-19, 4); c.lineTo(-10, -5); c.lineTo(2, -9); c.lineTo(12, -5); c.lineTo(18, 4); c.lineTo(20, 16);
+    });
+    ctx.fillStyle = depleted ? '#8a8172' : '#a59b85';
+    ctx.beginPath(); ctx.moveTo(-18, 3); ctx.lineTo(-9, -4); ctx.lineTo(1, -7); ctx.lineTo(8, -3); ctx.lineTo(-2, 1); ctx.lineTo(-11, 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = OL; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-13, 8); ctx.lineTo(-6, 12); ctx.moveTo(4, 9); ctx.lineTo(12, 13); ctx.moveTo(-1, 3); ctx.lineTo(3, 8); ctx.stroke();
+    oShape(ctx, depleted ? '#4f483c' : '#5e5648', OL, 2.2, function (c) {
+      c.moveTo(-29, 23); c.lineTo(-22, 18); c.lineTo(-9, 17); c.lineTo(4, 19); c.lineTo(17, 17); c.lineTo(27, 20); c.lineTo(30, 25); c.lineTo(27, 26); c.lineTo(-26, 26);
+    });
+    const glowPulse = 0.5 + 0.5 * Math.sin(time * 2.6 + (node.seed % 60));
+    const gems = [
+      { x: -13, y: 4, s: 9, rot: -0.3, c1: '#ffd166', c2: '#e08a1c' },
+      { x: 2, y: -1, s: 12, rot: 0.1, c1: '#ffb066', c2: '#d65a1c' },
+      { x: 14, y: 6, s: 8, rot: 0.4, c1: '#ffe066', c2: '#e0a62a' },
+      { x: -3, y: 12, s: 6, rot: 0.2, c1: '#ffd166', c2: '#c98a1c' },
+    ];
+    for (let i = 0; i < gems.length; i++) {
+      const g = gems[i];
+      ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot);
+      const s = g.s;
+      if (depleted) {
+        oShape(ctx, '#6b6558', OL, 1.8, function (c) {
+          c.moveTo(0, -s); c.lineTo(s * 0.5, -s * 0.2); c.lineTo(s * 0.4, s * 0.7); c.lineTo(0, s * 0.9); c.lineTo(-s * 0.4, s * 0.7); c.lineTo(-s * 0.5, -s * 0.2);
+        });
+      } else {
+        oShape(ctx, g.c1, OL, 1.9, function (c) {
+          c.moveTo(0, -s); c.lineTo(s * 0.5, -s * 0.2); c.lineTo(s * 0.4, s * 0.7); c.lineTo(0, s * 0.9); c.lineTo(-s * 0.4, s * 0.7); c.lineTo(-s * 0.5, -s * 0.2);
+        });
+        oShape(ctx, g.c2, null, 0, function (c) {
+          c.moveTo(0, -s * 0.7); c.lineTo(s * 0.24, -s * 0.15); c.lineTo(0, s * 0.62); c.lineTo(-s * 0.24, -s * 0.15);
+        });
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.28); ctx.lineTo(0, -s * 0.85); ctx.lineTo(s * 0.1, -s * 0.2); ctx.closePath(); ctx.fill();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = hexA(g.c1, 0.12 + 0.2 * glowPulse);
+        ctx.beginPath(); ctx.arc(0, 0, s * 1.5, 0, TAU); ctx.fill(); ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function osrsScrapArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    ctx.save(); ctx.lineJoin = 'round';
+    oShadow(ctx, 25, 13, 3, 14);
+    oRR(ctx, -24, 8, 48, 13, 3, depleted ? '#5b5345' : '#736a5b', OL, 2.4);
+    ctx.fillStyle = depleted ? '#6d6454' : '#8a8172'; ctx.fillRect(-22, 10, 44, 3);
+    ctx.save(); ctx.translate(-8, 2); ctx.rotate(-0.55);
+    oRR(ctx, -5, -13, 11, 26, 3, depleted ? '#6d6454' : '#8a8172', OL, 2.2);
+    ctx.fillStyle = depleted ? '#8a8172' : '#a09680';
+    ctx.fillRect(-3, -11, 3, 22);
+    ctx.restore();
+    ctx.save(); ctx.translate(10, -4); ctx.rotate(0.14);
+    oRR(ctx, -6, -18, 13, 30, 3, depleted ? '#756d5d' : '#948b7a', OL, 2.2);
+    ctx.fillStyle = depleted ? '#948b7a' : '#b0a48b'; ctx.fillRect(-4, -16, 4, 26);
+    oShape(ctx, depleted ? '#756d5d' : '#948b7a', OL, 2, function (c) {
+      c.moveTo(-6, -18); c.lineTo(-3, -23); c.lineTo(3, -21); c.lineTo(6, -18);
+    });
+    ctx.restore();
+    const bars = [
+      { x: 12, y: 12, len: 20, rot: -0.5, c: '#9aa2ab' },
+      { x: -14, y: 13, len: 18, rot: 0.62, c: '#8b939c' },
+      { x: 0, y: 15, len: 16, rot: 0.12, c: '#a8b0b8' },
+    ];
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      oRR(ctx, -b.len * 0.5, -3.4, b.len, 6.8, 2, depleted ? '#7c848c' : b.c, OL, 1.8);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-b.len * 0.5 + 2, -2.2, b.len - 4, 1.8);
+      ctx.restore();
+    }
+    if (!depleted) {
+      const p = 0.5 + 0.5 * Math.sin(time * 3 + (node.seed % 50));
+      ctx.strokeStyle = '#e8eef2'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(-2, 5, 6, 0.2, TAU - 0.6); ctx.stroke();
+      ctx.strokeStyle = '#c0ccd4'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(-2, 5, 3.4, 1, TAU - 1.2); ctx.stroke();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(190,225,255,' + (0.06 + 0.12 * p).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(0, 4, 16, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    oShape(ctx, depleted ? '#3f6230' : '#4f7a3a', OL, 1.2, function (c) { c.ellipse(-19, 19, 5.5, 2.6, -0.15, 0, TAU); });
+    ctx.restore();
+  }
+
+  // OSRS-coloured overlay rings and progress meters.
+  LootSystem.prototype.drawOverlay = function (ctx, time) {
+    const c = this.near;
+    if (c && !this.search) {
+      const p = 0.5 + 0.5 * Math.sin(time * 5);
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.strokeStyle = 'rgba(255,209,102,' + (0.4 + 0.4 * p).toFixed(3) + ')';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -time * 22;
+      ctx.beginPath();
+      ctx.ellipse(0, c.h * 0.28, c.r + 14 + p * 2, (c.r + 14 + p * 2) * 0.66, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (this.search) {
+      const s = this.search;
+      const sc = s.c;
+      const frac = U.clamp(s.t / s.time, 0, 1);
+      const ry = sc.y - sc.h / 2 - 30;
+      const nodeKind = s.kind === 'node';
+      ctx.save();
+      ctx.translate(sc.x, ry);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(20,14,8,0.85)';
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(143,123,85,0.45)';
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = nodeKind ? (sc.type === 'ore' ? '#ffb066' : '#9fd8ff') : '#ffd166';
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
+      ctx.font = '800 9px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff3c4';
+      ctx.fillText(Math.round(frac * 100) + '%', 0, 1);
+      ctx.restore();
+    }
+  };
+
+  // OSRS-coloured minimap markers (gold chests, amber ore, emerald salvage).
+  LootSystem.prototype.drawMinimap = function (c, s) {
+    const list = this.containers;
+    for (let i = 0; i < list.length; i++) {
+      const con = list[i];
+      if (con.state === 'empty') continue;
+      const px = con.x * s, py = con.y * s;
+      if (con.type === 'drop') {
+        c.fillStyle = '#ffb347';
+        c.beginPath(); c.arc(px, py, 1.9, 0, TAU); c.fill();
+      } else {
+        c.fillStyle = con.state === 'closed' ? '#ffd166' : '#b89a63';
+        c.fillRect(px - 1.5, py - 1.5, 3, 3);
+      }
+    }
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (n.state !== 'ready') continue;
+      const px = n.x * s, py = n.y * s;
+      c.fillStyle = n.type === 'ore' ? '#ff8a3d' : '#8fe3b4';
+      c.beginPath();
+      c.moveTo(px, py - 2.4); c.lineTo(px + 2.1, py); c.lineTo(px, py + 2.4); c.lineTo(px - 2.1, py);
+      c.closePath(); c.fill();
     }
   };
 

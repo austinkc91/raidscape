@@ -153,8 +153,48 @@
       alertRadius: 520, knockResist: 0.55, lootTier: 1,
       attack: {
         kind: 'ranged', range: 320, keepMin: 110, keepMax: 200,
-        damage: 5, cooldown: 1.1, burst: 2, burstGap: 0.12,
+        damage: 5, cooldown: 1.1, burst: 2, burstGap: 0.12, accuracy: 0.8,
         boltSpeed: 760, spread: 0.1, boltR: 3.2, glow: '#e8dcc0',
+      },
+    },
+    zombie: {
+      name: 'Hollow Zombie', kind: 'zombie',
+      hp: 52, r: 15, speed: 130, accel: 700, turn: 4.5,
+      sight: 340, fov: 2.4, closeSense: 96, loseTime: 4.2,
+      alertRadius: 440, knockResist: 0.3, lootTier: 1,
+      attack: {
+        kind: 'melee', range: 78, reach: 64, windup: 0.34, cooldown: 1.4,
+        damage: 11, lunge: 16, accuracy: 0.72,
+      },
+    },
+    goblin: {
+      name: 'Crypt Goblin', kind: 'goblin',
+      hp: 26, r: 12, speed: 215, accel: 1600, turn: 10,
+      sight: 380, fov: 2.6, closeSense: 70, loseTime: 2.8,
+      alertRadius: 480, knockResist: 0.8, lootTier: 1,
+      attack: {
+        kind: 'melee', range: 72, reach: 60, windup: 0.2, cooldown: 0.85,
+        damage: 6, lunge: 24, accuracy: 0.8,
+      },
+    },
+    spider: {
+      name: 'Giant Spider', kind: 'spider',
+      hp: 30, r: 13, speed: 245, accel: 2000, turn: 11,
+      sight: 340, fov: 2.8, closeSense: 78, loseTime: 2.5,
+      alertRadius: 440, knockResist: 0.75, lootTier: 1,
+      attack: {
+        kind: 'melee', range: 72, reach: 58, windup: 0.12, cooldown: 0.55,
+        damage: 4, lunge: 30, accuracy: 0.85,
+      },
+    },
+    raider: {
+      name: 'Hostile Scavenger', kind: 'raider',
+      hp: 70, r: 15, speed: 192, accel: 1400, turn: 9,
+      sight: 480, fov: 2.5, closeSense: 92, loseTime: 3.4,
+      alertRadius: 520, knockResist: 0.6, lootTier: 2,
+      attack: {
+        kind: 'melee', range: 92, reach: 70, windup: 0.28, cooldown: 1.15,
+        damage: 13, lunge: 18, accuracy: 0.84,
       },
     },
     wraith: {
@@ -164,7 +204,7 @@
       alertRadius: 520, knockResist: 0.7, lootTier: 1,
       attack: {
         kind: 'ranged', range: 380, keepMin: 150, keepMax: 250,
-        damage: 6, cooldown: 1.25, burst: 2, burstGap: 0.11,
+        damage: 6, cooldown: 1.25, burst: 2, burstGap: 0.11, accuracy: 0.82,
         boltSpeed: 690, spread: 0.085, boltR: 4, glow: '#a98cff',
       },
     },
@@ -175,7 +215,7 @@
       alertRadius: 560, knockResist: 0.5, lootTier: 2,
       attack: {
         kind: 'ranged', range: 430, keepMin: 190, keepMax: 340,
-        damage: 8, cooldown: 1.5, burst: 3, burstGap: 0.13,
+        damage: 8, cooldown: 1.5, burst: 3, burstGap: 0.13, accuracy: 0.85,
         boltSpeed: 780, spread: 0.075, boltR: 3.5, glow: '#ff6b8e',
       },
     },
@@ -190,7 +230,7 @@
       },
     },
     lich: {
-      name: 'Lich of the Hollow', kind: 'lich', elite: true,
+      name: 'Lich of the Hollow', kind: 'lich', elite: true, boss: true,
       hp: 320, r: 27, speed: 92, accel: 600, turn: 5,
       sight: 540, fov: 2.4, closeSense: 120, loseTime: 5.0,
       alertRadius: 680, knockResist: 0.25, lootTier: 4,
@@ -200,17 +240,39 @@
         secondary: {
           kind: 'ranged', range: 520, damage: 11, cooldown: 2.2,
           burst: 3, burstGap: 0.14, boltSpeed: 720, spread: 0.09, boltR: 4,
-          glow: '#b48cff',
+          glow: '#b48cff', accuracy: 0.9,
         },
       },
     },
   };
 
-  // Raid population. Count = how many of each type patrol the crypt.
+  // Elite / champion promotion used when spawning packs. Elites get a gold name
+  // plate; champions carry a rolled affix that tints their name and boosts loot.
+  RS.RANK_INFO = {
+    normal:    { label: '',         color: '#f1e7cf', hpMul: 1.0, dmgMul: 1.0, scale: 1.00, tierBonus: 0 },
+    elite:     { label: 'Elite',    color: '#ffd166', hpMul: 1.7, dmgMul: 1.30, scale: 1.14, tierBonus: 1 },
+    champion:  { label: 'Champion', color: '#ffd166', hpMul: 2.5, dmgMul: 1.50, scale: 1.28, tierBonus: 1 },
+    boss:      { label: 'Mini-boss', color: '#ffcf40', hpMul: 1.0, dmgMul: 1.0, scale: 1.00, tierBonus: 0 },
+  };
+
+  RS.CHAMPION_AFFIXES = [
+    { id: 'flame',   title: 'Flamebound',  color: '#ff8a4c', rarity: 'rare',      hpMul: 1.10, dmgMul: 1.12 },
+    { id: 'frost',   title: 'Frostborn',   color: '#8fe4ff', rarity: 'rare',      hpMul: 1.10, dmgMul: 1.10 },
+    { id: 'venom',   title: 'Venomous',    color: '#8fe4b0', rarity: 'uncommon',  hpMul: 1.05, dmgMul: 1.10 },
+    { id: 'storm',   title: 'Stormbound',  color: '#ffe66a', rarity: 'epic',      hpMul: 1.12, dmgMul: 1.15 },
+    { id: 'gilded',  title: 'Gilded',      color: '#ffd166', rarity: 'legendary', hpMul: 1.18, dmgMul: 1.15 },
+  ];
+
+  // Raid population. Count = how many of each type patrol the crypt; packs
+  // spawn clustered together so encounters feel like Diablo monster groups.
   RS.ENEMY_POPULATION = [
     { type: 'skeleton', count: 3 },
-    { type: 'wraith',   count: 3 },
+    { type: 'goblin',   count: 3 },
+    { type: 'zombie',   count: 3 },
+    { type: 'spider',   count: 4 },
+    { type: 'wraith',   count: 2 },
     { type: 'cultist',  count: 2 },
+    { type: 'raider',   count: 3 },
     { type: 'golem',    count: 2 },
     { type: 'lich',     count: 1 },
   ];

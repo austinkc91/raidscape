@@ -62,6 +62,7 @@
     staff_void: '<path d="M7.5 21.5 14.5 5"/><path d="M15.5 1.8l3.4 2.1v4.2l-3.4 2.1-3.4-2.1V3.9z"/><circle cx="15.5" cy="5" r="1.4" fill="currentColor" stroke="none"/><path d="M8.5 21.5h3"/>',
     wand_glacial: '<path d="M4 20l9.5-9.5"/><path d="M17.5 3.5v6M14.5 4.7l6 4.2M20.5 4.7l-6 4.2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor" stroke="none"/>',
     sword: '<path d="M19.5 3.5l.9 2.6-2.6.9L7.5 17.5l-2-2L15.5 5z"/><path d="M4.5 14.5l5 5M3 21l3.5-3.5"/>',
+    scimitar: '<path d="M18.5 3.2c.6 2.4-.2 4.7-1.9 6.7-1.9 2.2-5.4 3.9-9.6 4.6"/><path d="M5 11.5c2.9 1.4 5.7 1.4 8.3.5"/><path d="M4.2 13.4l3.2 3.8 2.6-2.1-2.1-3.4z"/><path d="M6.6 17.6l-2 3.4"/>',
     axe: '<path d="M4 20L17 7"/><path d="M14 4l4.5-1.5L20 7l-1.5 4.5L13 9z" fill="currentColor" stroke="none" opacity=".35"/><path d="M14 4l4.5-1.5L20 7l-1.5 4.5L13 9z"/><path d="M4 20l3-3"/>',
     mace: '<path d="M4 20l8-8"/><circle cx="16" cy="8" r="4.6"/><path d="M16 2v2.4M16 11.6V14M10 8h2.4M19.6 8H22M12 4l1.6 1.6M20 12l1.6 1.6M20 4l-1.6 1.6M12 12l-1.6-1.6" opacity=".7"/>',
     shortbow: '<path d="M7 3.5c4.5 2.6 4.5 14.4 0 17"/><path d="M9 12h10M15.5 8.5 19 12l-3.5 3.5"/><path d="M7 5.5l2 .8M7 18.5l2-.8" opacity=".5"/>',
@@ -107,6 +108,14 @@
     skill_salvaging: '<path d="M4.4 19.6 15.6 8.4"/><path d="M7.6 6.4c4.4-1.2 8.6.4 11.6 4.2l-2.9 2.9c-2.1-2.7-4.9-3.8-7.9-3.2z"/><path d="M14.4 15.4l2.8 2.8M16.6 13.2l2.8 2.8"/>',
     skill_runecrafting: '<path d="M5 19.4 13.6 10.8"/><path d="M11.4 4.2l2.3-1.3 7.4 7.4-1.3 2.3-2.5.4-3-3-3-3z"/><path d="M4.2 16.4l3.4 3.4"/>',
     skill_endurance: '<path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z" fill="currentColor" stroke="none" opacity=".35"/><path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z"/>',
+    skill_attack: '<path d="M5 19l1.8-1.8"/><path d="M7 16.5 18.5 5l1-2.5-2.5 1L5.5 15z"/><path d="M4.5 14.5l4.5 4.5"/><path d="M16.5 3.2l3.8 3.8" opacity=".55"/>',
+    skill_strength: '<path d="M12 2.6v18.8M4.4 8.6h15.2M4.4 15.4h15.2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none" opacity=".45"/><path d="M8.4 4.4h7.2M8.4 19.6h7.2"/>',
+    skill_defence: '<path d="M12 3 20 5.8v6.4c0 4.4-3.2 7.6-8 8.8-4.8-1.2-8-4.4-8-8.8V5.8z"/><path d="M12 7.6l2.6 2.7-2.6 3.3-2.6-3.3z" fill="currentColor" stroke="none" opacity=".55"/>',
+    skill_hitpoints: '<path d="M12 20.5S4 15.4 4 9.4A4.1 4.1 0 0 1 12 6.9a4.1 4.1 0 0 1 8 2.5c0 6-8 11.1-8 11.1z"/><path d="M7 11.4h2.4l1.2-2.6 1.5 5 1.3-2.4H17" opacity=".7"/>',
+    skill_crafting: '<path d="M4.5 19.5l3-3M8.5 15.5l7-7"/><path d="M12.6 4.4l2.2-2.2 6.9 6.9-2.2 2.2z"/><path d="M9.8 7.2l3.8 3.8-2.2 2.2-3.8-3.8z" fill="currentColor" stroke="none" opacity=".5"/>',
+    skill_smithing: '<path d="M3.6 13.4c2.6-2.8 5.6-4.2 9-4.2 2 0 3.4.8 4 2.2 2.4 0 4.2 1.4 4.6 3.4H4.4c-.6-1-.8-1.4-.8-1.4z"/><path d="M11 5.4l2.2-2.6 2 1.6-2 2.8z"/><path d="M5 19.8h14"/>',
+    skill_agility: '<path d="M5 19.4c2.6-4.8 5.4-7.6 9-10.4 1.5-1.2 2.6-2.6 3.4-4.6"/><path d="M15.2 3.4l4 1.6-1.8 3.6z"/><path d="M6.8 8.2l4.8 1.8M10.6 13.6l5.2 1.2" opacity=".65"/>',
+    prayer: '<path d="M12 2.6l1.5 4.2 4.3.2-3.3 2.7 1.1 4.1L12 11.1 8.4 13.8l1.1-4.1L6.2 7l4.3-.2z"/><path d="M8.6 15.2c0 1.8 1.5 3.4 3.4 4.8 1.9-1.4 3.4-3 3.4-4.8"/>',
   };
   RS.ICON_BODIES = ICONS;
 
@@ -143,13 +152,18 @@
   // kind: magic (spell casting) | melee (blade swing) | ranged (bow shot).
   const ITEMS = RS.ITEMS = {
     // ---- materials
+    coins: {
+      id: 'coins', name: 'Coins', cat: 'material', rarity: 'common',
+      value: 1, weight: 0.01, maxStack: 9999, icon: 'coin',
+      desc: 'Stamped gold pieces carried by monsters and sealed in chests. Spend them at the camp bank to fund your next raid.',
+    },
     scrap_metal: {
-      id: 'scrap_metal', name: 'Scrap Iron', cat: 'material', rarity: 'common',
+      id: 'scrap_metal', name: 'Iron Bar', cat: 'material', rarity: 'common',
       value: 14, weight: 2.0, maxStack: 20,
-      desc: 'Bent iron plating and broken fittings pulled from ruins and fallen armour. The bread and butter of the crypt.',
+      desc: 'A smithed iron bar pulled from ruins and fallen armour. The bread and butter of the crypt.',
     },
     wiring: {
-      id: 'wiring', name: 'Silver Filament', cat: 'material', rarity: 'common',
+      id: 'wiring', name: 'Silver Thread', cat: 'material', rarity: 'common',
       value: 22, weight: 0.8, maxStack: 20,
       desc: 'Fine silver thread stripped from dead constructs and old shrines. Light, common and always worth carrying.',
     },
@@ -184,9 +198,9 @@
       desc: 'Luminous sap drawn from enchanted roots. The base for poultices, salves and tonics.',
     },
     ether: {
-      id: 'ether', name: 'Ether', cat: 'material', rarity: 'common',
+      id: 'ether', name: 'Runic Essence', cat: 'material', rarity: 'common',
       value: 26, weight: 0.6, maxStack: 20,
-      desc: 'Distilled lunar essence condensed from silver filament and scrap iron. Fuels every rune and ward recipe.',
+      desc: 'Distilled lunar essence condensed from silver thread and iron bars. Fuels every rune and ward recipe.',
     },
     alloy_plate: {
       id: 'alloy_plate', name: 'Runesteel Plate', cat: 'material', rarity: 'uncommon',
@@ -198,25 +212,25 @@
     bandage: {
       id: 'bandage', name: 'Herbal Poultice', cat: 'consumable', rarity: 'common',
       value: 30, weight: 0.4, maxStack: 5, heal: 25,
-      desc: 'Crushed herbs bound in linen. Restores 25 vitals.',
+      desc: 'Crushed herbs bound in linen. Restores 25 hitpoints.',
     },
     medkit: {
-      id: 'medkit', name: 'Spirit Salve Kit', cat: 'consumable', rarity: 'uncommon',
+      id: 'medkit', name: 'Spirit Salve', cat: 'consumable', rarity: 'uncommon',
       value: 80, weight: 1.0, maxStack: 3, heal: 55,
-      desc: 'A warded salve kit. Restores 55 vitals.',
+      desc: 'A warded salve kit. Restores 55 hitpoints.',
     },
     stim: {
       id: 'stim', name: 'Arcane Tonic', cat: 'consumable', rarity: 'rare',
       value: 160, weight: 0.6, maxStack: 2, heal: 95,
-      desc: 'A fast-acting elixir that mends body and spirit. Restores 95 vitals in an instant.',
+      desc: 'A fast-acting elixir that mends body and spirit. Restores 95 hitpoints in an instant.',
     },
     mana_potion: {
-      id: 'mana_potion', name: 'Moonwater Draught', cat: 'consumable', rarity: 'common',
+      id: 'mana_potion', name: 'Magic Potion', cat: 'consumable', rarity: 'common',
       value: 40, weight: 0.4, maxStack: 5, restoreMana: 45,
       desc: 'A silver-hued elixir drawn from moonlit springs. Restores 45 mana.',
     },
     greater_mana: {
-      id: 'greater_mana', name: 'Arcane Elixir', cat: 'consumable', rarity: 'uncommon',
+      id: 'greater_mana', name: 'Grand Magic Potion', cat: 'consumable', rarity: 'uncommon',
       value: 120, weight: 0.6, maxStack: 3, restoreMana: 110,
       desc: 'Concentrated aether in a stoppered vial. Restores 110 mana.',
     },
@@ -334,6 +348,14 @@
       kick: 0.5, glow: '#e6dfd2', noise: 200, knock: 70,
       desc: 'A plain but honest blade. Fast swings and no mana cost — ideal when your pool runs dry.',
     },
+    scimitar: {
+      id: 'scimitar', name: 'Rune Scimitar', short: 'SCIMITAR', cat: 'weapon', kind: 'melee', rarity: 'uncommon',
+      value: 240, weight: 2.2, maxStack: 1, icon: 'scimitar',
+      damage: 28, fireRate: 2.6, reach: 96, arc: 0.9,
+      manaPool: 40, manaRegen: 9,
+      kick: 0.6, glow: '#a8c8ff', noise: 220, knock: 80,
+      desc: 'A curved rune-etched blade with a wicked bite. Quick, accurate swings that keep foes at range.',
+    },
     axe: {
       id: 'axe', name: 'War Axe', short: 'AXE', cat: 'weapon', kind: 'melee', rarity: 'uncommon',
       value: 420, weight: 3.4, maxStack: 1, icon: 'axe',
@@ -437,29 +459,29 @@
 
     // ---- armor
     vest: {
-      id: 'vest', name: "Traveler's Jerkin", cat: 'armor', rarity: 'common',
+      id: 'vest', name: 'Leather Cuirass', cat: 'armor', rarity: 'common',
       value: 180, weight: 3.0, maxStack: 1, bonusHp: 25, dr: 0.10,
-      desc: 'Leather jerkin reinforced with linen padding. +25 vitals, 10% damage resistance.',
+      desc: 'Leather cuirass reinforced with linen padding. +25 hitpoints, 10% damage resistance.',
     },
     rig: {
-      id: 'rig', name: 'Chained Hauberk', cat: 'armor', rarity: 'uncommon',
+      id: 'rig', name: 'Chain Hauberk', cat: 'armor', rarity: 'uncommon',
       value: 460, weight: 4.5, maxStack: 1, bonusHp: 45, dr: 0.18,
-      desc: 'A finely linked chain hauberk with warded collar. +45 vitals, 18% damage resistance.',
+      desc: 'A finely linked chain hauberk with a warded collar. +45 hitpoints, 18% damage resistance.',
     },
     plates: {
-      id: 'plates', name: 'Runed Plate', cat: 'armor', rarity: 'rare',
+      id: 'plates', name: 'Rune Platebody', cat: 'armor', rarity: 'rare',
       value: 980, weight: 6.0, maxStack: 1, bonusHp: 70, dr: 0.25,
-      desc: 'Runesteel plate inscribed with protective sigils. +70 vitals, 25% damage resistance.',
+      desc: 'Runesteel plate inscribed with protective sigils. +70 hitpoints, 25% damage resistance.',
     },
     exo: {
       id: 'exo', name: 'Arcane Aegis', cat: 'armor', rarity: 'epic',
       value: 2100, weight: 8.0, maxStack: 1, bonusHp: 100, dr: 0.32,
-      desc: 'An aether-warded aegis woven over runesteel. +100 vitals, 32% damage resistance.',
+      desc: 'An aether-warded aegis woven over runesteel. +100 hitpoints, 32% damage resistance.',
     },
     titan: {
-      id: 'titan', name: 'Dread Warplate', cat: 'armor', rarity: 'legendary',
+      id: 'titan', name: 'Dread Platebody', cat: 'armor', rarity: 'legendary',
       value: 4200, weight: 9.0, maxStack: 1, bonusHp: 140, dr: 0.40,
-      desc: 'A relic warplate from the fallen citadel. +140 vitals, 40% damage resistance.',
+      desc: 'A relic platebody from the fallen citadel. +140 hitpoints, 40% damage resistance.',
     },
   };
 
@@ -556,7 +578,7 @@
     },
     fmtValue: function (n) {
       const v = Math.max(0, Math.round(n || 0));
-      return '$' + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' gp';
     },
     fmtWeight: function (w) {
       return (Math.round(w * 10) / 10).toFixed(1) + ' kg';
@@ -575,6 +597,7 @@
         if (def.restoreMana) parts.push('+' + def.restoreMana + ' MANA');
         return parts.join(' · ') || 'Consumable';
       }
+      if (def.id === 'coins') return 'Currency';
       return RS.RARITY[def.rarity].name + ' material';
     },
     // Detail stat rows for the item sheet.
@@ -597,14 +620,16 @@
         if (def.mk) rows.push(['Variant', 'Mk ' + def.mk + ' upgrade']);
         if (def.affix) rows.push(['Affix', def.affixName + ' — ' + def.affixDesc]);
       } else if (def.cat === 'armor') {
-        rows.push(['Vitals', '+' + def.bonusHp]);
-        rows.push(['Resistance', Math.round(def.dr * 100) + '%']);
+        rows.push(['Hitpoints', '+' + def.bonusHp]);
+        rows.push(['Defence', Math.round(def.dr * 100) + '%']);
         if (def.manaBonus) rows.push(['Mana pool', '+' + def.manaBonus]);
         if (def.affix) rows.push(['Affix', def.affixName + ' — ' + def.affixDesc]);
       } else if (def.cat === 'consumable') {
-        if (def.heal) rows.push(['Restores', def.heal + ' vitals']);
+        if (def.heal) rows.push(['Restores', def.heal + ' hitpoints']);
         if (def.restoreMana) rows.push(['Restores', def.restoreMana + ' mana']);
         rows.push(['Use', 'In raid: H key / HEAL · or backpack']);
+      } else if (def.id === 'coins') {
+        rows.push(['Type', 'Currency']);
       } else {
         rows.push(['Type', 'Crafting material']);
       }

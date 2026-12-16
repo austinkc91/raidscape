@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0f14">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Raidscape — a top-down extraction shooter with RuneScape-style skills. Drop into Sector 07, loot, fight, and extract before the timer runs out.">
+<meta name="description" content="Raidscape — a top-down dark-fantasy extraction RPG with RuneScape-style skills. Drop into the ransacked isle, loot chests and shrines, cast spells and swing steel, and extract before the timer runs out.">
 <meta name="application-name" content="Raidscape">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,30 +37,30 @@
         <path d="M20 40 32 18l12 22H20z" fill="currentColor"/>
       </svg>
     </div>
-    <div class="title-kicker">EXTRACTION PROTOCOL // ACTIVE</div>
+    <div class="title-kicker">THE RANSACKED ISLE // EXTRACT OR PERISH</div>
     <h1>RAIDSCAPE</h1>
-    <p class="tagline">Drop in. Loot. Extract. Level up.</p>
+    <p class="tagline">Raid the ruins. Loot the hoards. Extract before the clock runs out.</p>
     <button id="deploy" class="btn btn-primary btn-deploy">
-      <span>Enter Base</span>
+      <span>Enter Camp</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <div class="title-controls desktop-only">
       <div class="ctrl"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 11.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span>Aim</span>
+        <span>Aim with the mouse</span>
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 15l6-6 4 4 5-6 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 19h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span>Click: fire · <kbd>R</kbd> reload · <kbd>Shift</kbd> sprint</span>
+        <span>Click: cast / swing · <kbd>1</kbd>–<kbd>4</kbd> spells · <kbd>P</kbd> prayer · <kbd>Shift</kbd> sprint</span>
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="10.6" cy="10.6" r="5.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.8 14.8 19.5 19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span><kbd>E</kbd> search &amp; harvest · <kbd>H</kbd> heal · <kbd>I</kbd> pack</span>
+        <span><kbd>E</kbd> loot chests &amp; harvest · <kbd>H</kbd> heal · <kbd>I</kbd> pack</span>
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span>Loot, then reach an extraction zone</span>
+        <span>Loot, then reach an extraction circle</span>
       </div>
     </div>
     <div class="title-controls touch-only">
@@ -70,16 +70,16 @@
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="16" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="12" r="1.8" fill="currentColor"/><path d="M9 8l-4 4 4 4M5 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Right thumb: aim &amp; fire</span>
+        <span>Right thumb: aim &amp; cast</span>
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="10.6" cy="10.6" r="5.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.8 14.8 19.5 19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span>Search crates, mine nodes, extract · hold SPRINT to run</span>
+        <span>Attack &amp; spell buttons · tap chests &amp; shrines to loot · hold SPRINT to run</span>
       </div>
     </div>
     <div class="title-career" id="title-career">NO RAIDS LOGGED</div>
   </div>
-  <div class="title-foot">SECTOR 07 · RUINED INDUSTRIAL ZONE · 10 MIN RAID WINDOW</div>
+  <div class="title-foot">THE RANSACKED ISLE · RUINED KEEP &amp; CRYPTS · 10 MINUTE RAID WINDOW</div>
 </div>
 
 <!-- Home Base: stash, loadout and deployment -->
@@ -91,12 +91,12 @@
           <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 58 18v28L32 60 6 46V18z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 40 32 18l12 22H20z" fill="currentColor"/></svg>
         </div>
         <div class="base-brand-txt">
-          <div class="base-kicker">SECTOR 07 // OUTPOST</div>
-          <h2>HOME BASE</h2>
+          <div class="base-kicker">THE RANSACKED ISLE // CAMP &amp; BANK</div>
+          <h2>THE CAMP</h2>
         </div>
       </div>
       <div class="base-stats">
-        <div class="base-stat"><span>STASH VALUE</span><strong id="base-stash-value">$0</strong></div>
+        <div class="base-stat"><span>BANK VALUE</span><strong id="base-stash-value">0 gp</strong></div>
         <div class="base-stat"><span>RAIDS</span><strong id="base-raids">0</strong></div>
         <div class="base-stat"><span>EXTRACTS</span><strong id="base-extractions">0</strong></div>
       </div>
@@ -110,7 +110,7 @@
 
     <nav class="base-tabs" id="base-tabs" aria-label="Home base sections">
       <button class="base-tab active" data-tab="loadout" type="button">LOADOUT</button>
-      <button class="base-tab" data-tab="stash" type="button">STASH <span class="tab-count" id="stash-tab-count"></span></button>
+      <button class="base-tab" data-tab="stash" type="button">BANK <span class="tab-count" id="stash-tab-count"></span></button>
       <button class="base-tab" data-tab="craft" type="button">CRAFT <span class="tab-count" id="craft-tab-count"></span></button>
       <button class="base-tab" data-tab="skills" type="button">SKILLS <span class="tab-count" id="skills-tab-count"></span></button>
     </nav>
@@ -118,14 +118,14 @@
     <main class="base-main">
       <section class="base-panel loadout-panel" id="panel-loadout" aria-label="Loadout">
         <div class="panel-head">
-          <div><h3>LOADOUT</h3><p>What you carry into Sector 07</p></div>
+          <div><h3>LOADOUT</h3><p>What you carry into the raid</p></div>
           <span class="panel-tag">AT RISK</span>
         </div>
         <div class="panel-scroll loadout-body" id="loadout-body"></div>
       </section>
       <section class="base-panel stash-panel" id="panel-stash" aria-label="Stash">
         <div class="panel-head">
-          <div><h3>STASH</h3><p id="stash-summary">0 stacks</p></div>
+          <div><h3>BANK</h3><p id="stash-summary">0 stacks</p></div>
         </div>
         <div class="stash-filters" id="stash-filters"></div>
         <div class="pick-banner hidden" id="pick-banner">
@@ -134,12 +134,12 @@
         </div>
         <div class="panel-scroll stash-scroll" id="stash-scroll">
           <div class="stash-grid" id="stash-grid"></div>
-          <div class="stash-empty hidden" id="stash-empty">STASH EMPTY</div>
+          <div class="stash-empty hidden" id="stash-empty">BANK EMPTY</div>
         </div>
       </section>
       <section class="base-panel craft-panel" id="panel-craft" aria-label="Crafting">
         <div class="panel-head">
-          <div><h3>CRAFTING</h3><p>Turn raid materials into better gear</p></div>
+          <div><h3>WORKBENCH</h3><p>Turn raid loot into weapons, armour and potions</p></div>
           <span class="panel-tag craft-lv-tag" id="craft-lv-tag">LV 1</span>
         </div>
         <div class="craft-head" id="craft-head"></div>
@@ -162,9 +162,9 @@
 
     <footer class="base-dock" id="base-dock" aria-label="Deployment">
       <div class="base-dock-info">
-        <span class="base-dock-kicker">GEAR AT RISK</span>
+        <span class="base-dock-kicker">AT RISK IN THE RAID</span>
         <span class="base-dock-summary">
-          <strong class="base-dock-risk" id="base-dock-risk">$0</strong>
+          <strong class="base-dock-risk" id="base-dock-risk">0 gp</strong>
           <span class="base-dock-gear none" id="base-dock-gear">No weapon selected</span>
         </span>
       </div>
@@ -176,108 +176,126 @@
   </div>
 </div>
 
-<!-- Raid HUD -->
+<!-- Raid HUD (OSRS-style stone panels, orbs, target bar, spell hotbar, inventory) -->
 <div id="hud" class="hud hidden" aria-hidden="true">
   <div class="hud-top">
-    <div class="hud-id">
-      <div class="hud-topbar">
-        <button id="btn-pause" class="pause-btn" type="button" aria-label="Pause raid">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.2" y="4.8" width="4.2" height="14.4" rx="1.3" fill="currentColor"/><rect x="13.6" y="4.8" width="4.2" height="14.4" rx="1.3" fill="currentColor"/></svg>
+    <div class="hud-topleft">
+      <button id="btn-pause" class="pause-btn" type="button" aria-label="Pause raid">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.2" y="4.8" width="4.2" height="14.4" rx="1.3" fill="currentColor"/><rect x="13.6" y="4.8" width="4.2" height="14.4" rx="1.3" fill="currentColor"/></svg>
+      </button>
+      <div class="stone-panel timer-panel" id="hud-timer-panel">
+        <div class="timer-head">
+          <span class="timer-kicker">RAID TIMER</span>
+          <span class="timer-time" id="hud-timer-time">10:00</span>
+        </div>
+        <div class="timer-bar"><div class="timer-fill" id="hud-timer-fill"></div></div>
+        <div class="timer-zone">
+          <span class="tz-dot" id="tz-ico"></span>
+          <span class="tz-text" id="tz-text">EXTRACTION</span>
+          <span class="tz-dist" id="tz-dist">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="target-bar hidden" id="target-bar" aria-live="polite">
+      <div class="tb-frame" id="tb-frame">
+        <span class="tb-rank" id="tb-rank"></span>
+        <span class="tb-name" id="tb-name"></span>
+        <span class="tb-hp" id="tb-hp"></span>
+        <div class="tb-bar"><span class="tb-fill" id="tb-fill"></span></div>
+      </div>
+    </div>
+    <div class="hud-topright">
+      <div class="orbs" id="hud-orbs">
+        <div class="orb orb-hp" id="orb-hp">
+          <div class="orb-ring">
+            <span class="orb-fill" id="orb-hp-fill"></span>
+            <span class="orb-num" id="orb-hp-val">100</span>
+          </div>
+          <span class="orb-label">HP</span>
+        </div>
+        <button class="orb orb-prayer" id="orb-prayer" type="button" aria-label="Toggle prayer">
+          <div class="orb-ring">
+            <span class="orb-fill" id="orb-prayer-fill"></span>
+            <span class="orb-num" id="orb-prayer-val">100</span>
+          </div>
+          <span class="orb-label">PRAYER</span>
         </button>
-        <div class="chip"><span class="live-dot"></span><span>RAID LIVE</span></div>
-      </div>
-      <div class="sector">SECTOR 07 · RUINED INDUSTRIAL</div>
-      <div class="vitals">
-        <div class="vital-panel hp-panel" id="hp-panel">
-          <div class="vital-head">
-            <span class="vital-label">VITALS</span>
-            <span class="vital-val" id="hp-val">100</span>
+        <div class="orb orb-mana" id="orb-mana">
+          <div class="orb-ring">
+            <span class="orb-fill" id="orb-mana-fill"></span>
+            <span class="orb-num" id="orb-mana-val">80</span>
           </div>
-          <div class="vital-bar hp-bar"><div class="vital-fill hp-fill" id="hp-fill"></div></div>
-        </div>
-        <div class="vital-panel ammo-panel" id="ammo-panel">
-          <div class="vital-head">
-            <span class="vital-label" id="weapon-name">RANGER AR</span>
-            <span class="vital-val" id="ammo-val">24 / 96</span>
-          </div>
-          <div class="vital-bar ammo-bar"><div class="vital-fill ammo-fill" id="ammo-fill"></div></div>
-          <div class="reload-note hidden" id="reload-note">RELOADING</div>
-        </div>
-        <div class="vital-panel stamina-panel" id="stamina-panel">
-          <div class="vital-head">
-            <span class="vital-label">STAMINA</span>
-            <span class="vital-val" id="stamina-val">100</span>
-          </div>
-          <div class="vital-bar stamina-bar"><div class="vital-fill stamina-fill" id="stamina-fill"></div></div>
+          <span class="orb-label">MANA</span>
         </div>
       </div>
-      <button id="hud-pack" class="pack-panel" type="button" aria-label="Open backpack">
-        <div class="pack-head">
-          <span class="pack-label">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V6.6A2.6 2.6 0 0 1 9.6 4h4.8A2.6 2.6 0 0 1 17 6.6V8"/><rect x="4.5" y="8" width="15" height="12" rx="3.2"/><path d="M9 8v12M4.5 12.5h15"/></svg>
-            PACK <em id="pack-slots">0/14</em>
-          </span>
-          <span class="pack-value" id="pack-value">$0</span>
-        </div>
-        <div class="pack-bar"><div class="pack-fill" id="pack-fill"></div></div>
-        <div class="pack-meta"><span id="pack-weight">0.0 / 32 kg</span><span class="pack-open">OPEN</span></div>
-      </button>
-    </div>
-    <div class="hud-timer" id="hud-timer-panel">
-      <div class="timer-label">RAID TIMER</div>
-      <div class="timer-time" id="hud-timer-time">10:00</div>
-      <div class="timer-bar"><div class="timer-fill" id="hud-timer-fill"></div></div>
-    </div>
-    <div class="hud-side">
-      <div class="minimap-wrap" id="minimap-wrap" role="button" tabindex="0" aria-label="Minimap — tap to toggle extraction list">
-        <canvas id="minimap" width="200" height="152" aria-label="Minimap"></canvas>
-        <div class="minimap-cap"><span>MINIMAP</span><span>SECTOR 07</span></div>
+      <div class="minimap-wrap" id="minimap-wrap" aria-label="Minimap">
+        <canvas id="minimap" width="160" height="160"></canvas>
       </div>
-      <button class="zone-toggle" id="zone-toggle" type="button" aria-expanded="false" aria-label="Toggle extraction list">
-        <span class="zt-label">EXTRACT</span>
-        <span class="zt-val" id="zone-toggle-val">—</span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <div class="zone-list" id="zone-list"></div>
     </div>
   </div>
-  <div id="extract-prompt" class="extract-prompt hidden">
+
+  <div class="extract-prompt hidden" id="extract-prompt">
     <div class="ep-row">
       <span class="ep-tag">EXTRACTING</span>
       <span class="ep-zone" id="ep-zone">NORTH GATE</span>
       <span class="ep-time" id="ep-time">3.0s</span>
     </div>
     <div class="ep-bar"><div class="ep-fill" id="ep-fill"></div></div>
-    <div class="ep-hint">Hold position inside the zone</div>
+    <div class="ep-hint">Hold position inside the circle</div>
   </div>
-  <div id="hint" class="hint hidden"></div>
-  <div id="interact-prompt" class="interact-prompt hidden">
-    <kbd id="ip-key">E</kbd>
-    <span class="ip-label" id="ip-label">SEARCH SUPPLY CRATE</span>
+  <div class="interact-prompt hidden" id="interact-prompt">
+    <span class="ip-key" id="ip-key">E</span>
+    <span class="ip-label" id="ip-label">SEARCH CHEST</span>
     <span class="ip-bar"><span class="ip-fill" id="ip-fill"></span></span>
   </div>
-  <button id="btn-reload" class="reload-btn touch-only" type="button" aria-label="Reload weapon">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M20 12a8 8 0 1 1-2.4-5.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M20.5 4.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    <span>RELOAD</span>
+  <div id="hint" class="hint hidden"></div>
+
+  <div class="spellbar" id="spellbar">
+    <div class="spell-slots" id="spell-slots"></div>
+    <div class="mana-row">
+      <span class="mana-label">MANA</span>
+      <div class="mana-bar"><span class="mana-fill" id="mana-fill"></span></div>
+      <span class="mana-text" id="mana-text">80 / 120</span>
+    </div>
+  </div>
+
+  <aside class="inventory-panel" id="inventory-panel" aria-label="Inventory">
+    <div class="inv-tabs">
+      <span class="inv-tab active" title="Inventory"><span class="inv-tab-ico" id="inv-tab-pack"></span></span>
+      <span class="inv-tab" title="Coins"><span class="inv-tab-ico" id="inv-tab-coin"></span></span>
+      <span class="inv-tab" title="Weight"><span class="inv-tab-ico" id="inv-tab-weight"></span></span>
+      <span class="inv-title">INVENTORY</span>
+    </div>
+    <div class="inv-meta">
+      <span class="inv-meta-val" id="inv-value">0 gp</span>
+      <span class="inv-meta-slots" id="inv-slots">0/28</span>
+    </div>
+    <div class="inv-grid" id="inv-grid" role="grid" aria-label="Inventory slots"></div>
+    <div class="inv-foot"><span id="inv-weight">0.0 / 72 kg</span></div>
+  </aside>
+
+  <button id="hud-pack" class="pack-panel touch-only" type="button" aria-label="Open pack">
+    <span class="pack-ico" id="pack-ico"></span>
+    <span class="pack-slots" id="pack-slots">0/28</span>
   </button>
-  <button id="btn-interact" class="action-btn interact-btn touch-only hidden" type="button" aria-label="Search container">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.6" cy="10.6" r="6.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.4 15.4 20.5 20.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-    <span id="btn-interact-label">SEARCH</span>
-    <i class="btn-prog" id="btn-interact-prog"></i>
+
+  <button id="btn-attack" class="attack-btn touch-only" type="button" aria-label="Attack">
+    <span class="atk-ico" id="atk-ico"></span>
+    <span class="atk-label">ATTACK</span>
   </button>
-  <button id="btn-heal" class="action-btn heal-btn touch-only hidden" type="button" aria-label="Use healing item">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
-    <span>HEAL</span>
-    <em id="heal-count">0</em>
+  <div class="touch-spells touch-only" id="touch-spells"></div>
+
+  <button id="btn-sprint" class="aux-btn sprint-btn touch-only" type="button" aria-label="Hold to sprint"></button>
+  <button id="btn-interact" class="aux-btn interact-btn touch-only hidden" type="button" aria-label="Interact">
+    <span class="aux-label" id="btn-interact-label">SEARCH</span>
   </button>
-  <button id="btn-sprint" class="action-btn sprint-btn touch-only" type="button" aria-label="Hold to sprint">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.6 5.4 13.4h5l-1.6 8 8.2-11h-5.2l1.4-7.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-    <span>SPRINT</span>
+  <button id="btn-heal" class="aux-btn heal-btn touch-only hidden" type="button" aria-label="Use healing item">
+    <span class="aux-ico" id="heal-ico"></span>
+    <em class="aux-count" id="heal-count">0</em>
   </button>
+
   <div id="xp-layer" class="xp-layer" aria-hidden="true"></div>
+  <div id="item-menu" class="item-menu hidden" role="menu"></div>
 </div>
 
 <!-- Level-up banner (body level so it shows above screens) -->
@@ -293,13 +311,13 @@
 <!-- Raid pause menu -->
 <div id="pause-menu" class="modal-backdrop pause-backdrop hidden" aria-hidden="true">
   <div class="pause-card" role="dialog" aria-modal="true" aria-label="Raid paused">
-    <div class="pause-kicker">RAID SUSPENDED</div>
+    <div class="pause-kicker">THE RAID WAITS</div>
     <h3>PAUSED</h3>
     <p class="pause-sub">The raid timer is frozen. Resume when you're ready.</p>
     <div class="pause-stats">
       <div class="pause-stat"><span>Time left</span><strong id="pause-time">--:--</strong></div>
       <div class="pause-stat"><span>Hostiles</span><strong id="pause-kills">0</strong></div>
-      <div class="pause-stat"><span>Haul</span><strong id="pause-haul" class="accent">$0</strong></div>
+      <div class="pause-stat"><span>Haul</span><strong id="pause-haul" class="accent">0 gp</strong></div>
     </div>
     <div class="pause-actions">
       <button id="pause-resume" class="btn btn-primary" type="button"><span>Resume Raid</span></button>
@@ -322,7 +340,7 @@
     <div class="result-stats" id="result-stats"></div>
     <div class="result-xp hidden" id="result-xp"></div>
     <div class="result-actions">
-      <button id="result-return" class="btn btn-primary"><span>Return to Base</span></button>
+      <button id="result-return" class="btn btn-primary"><span>Return to Camp</span></button>
       <button id="result-redeploy" class="btn btn-ghost"><span>Redeploy</span></button>
     </div>
   </div>
@@ -336,7 +354,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </div>
       <div class="settings-head-txt">
-        <div class="settings-kicker">SYSTEM // AUDIO</div>
+        <div class="settings-kicker">SOUND // SETTINGS</div>
         <h3>SETTINGS</h3>
       </div>
       <button id="settings-close" class="icon-btn" type="button" aria-label="Close settings">
@@ -368,31 +386,31 @@
 
 <!-- Raid loot window / backpack -->
 <div id="loot-modal" class="modal-backdrop hidden" aria-hidden="true">
-  <div class="loot-card" role="dialog" aria-modal="true" aria-label="Loot container">
+  <div class="loot-card" role="dialog" aria-modal="true" aria-label="Loot chest">
     <div class="loot-head">
       <div class="loot-head-ico" id="loot-head-ico"></div>
       <div class="loot-head-txt">
-        <div class="loot-kicker" id="loot-kicker">SUPPLY CRATE</div>
-        <div class="loot-title" id="loot-title">SEARCH COMPLETE</div>
+        <div class="loot-kicker" id="loot-kicker">TREASURE CHEST</div>
+        <div class="loot-title" id="loot-title">CHEST OPENED</div>
       </div>
       <button id="loot-close" class="icon-btn" type="button" aria-label="Close loot window">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
       </button>
     </div>
     <div class="loot-tabs" id="loot-tabs">
-      <button class="ltab active" data-tab="container" type="button">CONTAINER</button>
-      <button class="ltab" data-tab="pack" type="button">BACKPACK <span id="loot-pack-count"></span></button>
+      <button class="ltab active" data-tab="container" type="button">CHEST</button>
+      <button class="ltab" data-tab="pack" type="button">PACK <span id="loot-pack-count"></span></button>
     </div>
     <div class="loot-list" id="loot-list"></div>
     <div class="loot-cap">
       <div class="loot-cap-row">
-        <span class="lcp-label">BACKPACK</span>
-        <span id="loot-cap-slots">0/14 slots</span>
-        <span id="loot-cap-weight">0.0/32 kg</span>
+        <span class="lcp-label">PACK</span>
+        <span id="loot-cap-slots">0/28 slots</span>
+        <span id="loot-cap-weight">0.0/72 kg</span>
       </div>
       <div class="loot-cap-bar"><div class="loot-cap-fill" id="loot-cap-fill"></div></div>
       <div class="loot-cap-row loot-cap-value-row">
-        <span class="lcp-label">CARRIED VALUE</span>
+        <span class="lcp-label">LOOT VALUE</span>
         <strong id="loot-cap-value">$0</strong>
       </div>
     </div>

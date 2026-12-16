@@ -24,17 +24,17 @@
     opts = opts || {};
     this.armorDef = opts.armor || null;
     const armorHp = this.armorDef && this.armorDef.bonusHp ? this.armorDef.bonusHp : 0;
-    const end = RS.Skills ? RS.Skills.enduranceStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16, hpBonus: 0 };
-    const skillHp = end.hpBonus || 0;
+    const hpSkill = RS.Skills ? RS.Skills.hitpointsStats().hpBonus : 0;
+    const agi = RS.Skills ? RS.Skills.agilityStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
     this.armorHp = armorHp;
-    this.maxHp = CB.playerMaxHp + armorHp + skillHp;
+    this.maxHp = CB.playerMaxHp + armorHp + hpSkill;
     this.hp = this.maxHp;
     this.alive = true;
     this.hurtFlash = 0;
 
     // --- mana pool (driven by the equipped implement + Magic skill + affixes) ---
     this.armorMana = (this.armorDef && this.armorDef.manaBonus) ? this.armorDef.manaBonus : 0;
-    this.magicSkill = RS.Skills ? RS.Skills.magicStats() : { manaBonus: 0, regenMul: 1, spreadMul: 1 };
+    this.magicSkill = RS.Skills ? RS.Skills.magicStats() : { manaBonus: 0, regenMul: 1, spreadMul: 1, damageMul: 1 };
     const wdef = opts.weapon || RS.ITEMS.staff || RS.ITEMS.wand;
     this.manaMax = (wdef.manaPool || 0) + this.magicSkill.manaBonus + this.armorMana;
     this.mana = this.manaMax;
@@ -46,9 +46,14 @@
       shotsFired: 0,
     };
 
-    // --- stamina / sprint (Endurance skill) ---
-    this.maxStamina = end.maxStamina;
-    this.stamina = end.maxStamina;
+    // --- prayer: drains while active, regenerates while resting ---
+    this.maxPrayer = 100;
+    this.prayer = this.maxPrayer;
+    this.prayerOn = false;
+
+    // --- stamina / sprint (Agility skill) ---
+    this.maxStamina = agi.maxStamina;
+    this.stamina = agi.maxStamina;
     this.sprinting = false;
     this.exhausted = false;
     this.invuln = 0;
@@ -80,10 +85,21 @@
     if (w.cooldown > 0) w.cooldown -= dt;
   };
 
+  Player.prototype.togglePrayer = function () {
+    if (!this.alive) return false;
+    if (!this.prayerOn && this.prayer <= 0) return false;
+    this.prayerOn = !this.prayerOn;
+    return true;
+  };
+
   Player.prototype.takeDamage = function (amount, fromAngle) {
     if (!this.alive || this.invuln > 0) return false;
-    const dr = this.armorDef && this.armorDef.dr ? this.armorDef.dr : 0;
-    const final = Math.max(1, Math.round(amount * (1 - dr)));
+    const defStats = RS.Skills ? RS.Skills.defenceStats() : { dr: 0, prayerDR: 0.05 };
+    const armorDr = this.armorDef && this.armorDef.dr ? this.armorDef.dr : 0;
+    const dr = Math.min(0.85, armorDr + (defStats.dr || 0));
+    let mult = 1 - dr;
+    if (this.prayerOn) mult *= (1 - (defStats.prayerDR || 0.05));
+    const final = Math.max(1, Math.round(amount * mult));
     this.lastDamage = final;
     this.hp = Math.max(0, this.hp - final);
     this.hurtFlash = 1;
@@ -91,6 +107,7 @@
     this.hitDir = fromAngle;
     this.hitDirT = 1.2;
     RS.Audio.hurt();
+    if (RS.Skills) RS.Skills.addXp('defence', final * 1.5);
     if (this.hp <= 0) {
       this.alive = false;
       this.deathT = 0;
@@ -116,9 +133,9 @@
       return;
     }
 
-    // Skill levels gained mid-raid raise max HP and mana pool immediately.
+    // Skill levels gained mid-raid raise max HP, mana and prayer immediately.
     if (RS.Skills) {
-      const wantHp = CFG.combat.playerMaxHp + (this.armorHp || 0) + (RS.Skills.enduranceStats().hpBonus || 0);
+      const wantHp = CFG.combat.playerMaxHp + (this.armorHp || 0) + (RS.Skills.hitpointsStats().hpBonus || 0);
       if (wantHp > this.maxHp) {
         this.hp = Math.min(wantHp, this.hp + (wantHp - this.maxHp));
         this.maxHp = wantHp;
@@ -133,6 +150,25 @@
         this.manaMax = wantMana;
         this.mana = Math.min(this.mana, this.manaMax);
       }
+      const defLv = RS.Skills.level('defence');
+      const wantPrayer = 100 + Math.floor(defLv * 0.25);
+      if (wantPrayer > this.maxPrayer) {
+        this.prayer = Math.min(wantPrayer, this.prayer + (wantPrayer - this.maxPrayer));
+        this.maxPrayer = wantPrayer;
+      }
+    }
+
+    // Prayer toggle (P key / prayer orb). Drains while active, regenerates when off.
+    if (input.consumePrayer && input.consumePrayer()) {
+      const ok = this.togglePrayer();
+      RS.Audio.click();
+      if (!ok) RS.Render.spawnFloat('NO PRAYER', this.x, this.y - 34, '#9fd0ff', 12);
+    }
+    if (this.prayerOn) {
+      this.prayer = Math.max(0, this.prayer - 1.4 * dt);
+      if (this.prayer <= 0) this.prayerOn = false;
+    } else if (this.prayer < this.maxPrayer) {
+      this.prayer = Math.min(this.maxPrayer, this.prayer + 3.2 * dt);
     }
 
     // Mana regenerates steadily from the implement's regen rate and Magic skill.
@@ -141,8 +177,8 @@
       this.mana = Math.min(this.manaMax, this.mana + regenRate * dt);
     }
 
-    // Endurance: level ups mid-raid can raise max stamina; grant the difference.
-    const end = RS.Skills ? RS.Skills.enduranceStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
+    // Agility: level ups mid-raid can raise max stamina; grant the difference.
+    const end = RS.Skills ? RS.Skills.agilityStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
     if (end.maxStamina !== this.maxStamina) {
       const diff = end.maxStamina - this.maxStamina;
       this.maxStamina = end.maxStamina;
@@ -641,6 +677,318 @@
     const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
   }
+
+  // ------------------------------------------------------------ OSRS-style art
+  // Chunky, flat-shaded wizard: blocky robe, pointed hat, visible hands and a
+  // simple flat-coloured implement. Replaces the elaborate gradient arcanist
+  // with something that reads like an Old School RuneScape character at 64px tiles.
+  const ARMOR_TINT = {
+    vest: '#8a6238', rig: '#8f98a8', plates: '#4c6fa8', exo: '#7c5cc4', titan: '#d9a441',
+  };
+
+  function osrsImplement(ctx, def, glow, t, flash) {
+    const OUT = '#1b1208';
+    const kind = def.kind;
+    const icon = def.icon || '';
+    ctx.save();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = OUT;
+    ctx.lineJoin = 'round';
+
+    if (icon === 'staff' || icon === 'staff_inferno' || icon === 'staff_void' || icon === 'staff_mk2' || def.id.indexOf('staff_') === 0) {
+      ctx.translate(8, 0);
+      // wooden shaft
+      ctx.fillStyle = '#8a5a2c';
+      U.roundRect(ctx, -8, -2, 32, 4, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5f3b1a';
+      U.roundRect(ctx, -8, 1, 32, 1.4, 0.7); ctx.fill();
+      // gold collar
+      ctx.fillStyle = '#e6b84f';
+      U.roundRect(ctx, 20, -2.6, 4, 5.2, 1.4); ctx.fill(); ctx.stroke();
+      // gem tip with flat glow halo
+      const r = 4.6;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createRadialGradient(28, 0, 0.5, 28, 0, 14 + 6 * flash);
+      hg.addColorStop(0, hexA(glow, 0.75));
+      hg.addColorStop(1, hexA(glow, 0));
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(28, 0, 14 + 6 * flash, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(28, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.arc(26.8, -1.2, 1.6, 0, TAU); ctx.fill();
+    } else if (icon === 'wand' || icon === 'wand_glacial' || icon === 'orb' || icon === 'orb_thunder' || icon === 'orb_mk2') {
+      ctx.translate(8, 0);
+      if (def.id.indexOf('orb') === 0) {
+        // floating orb over an open palm
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const hg = ctx.createRadialGradient(16, 0, 1, 16, 0, 16 + 5 * flash);
+        hg.addColorStop(0, hexA(glow, 0.7));
+        hg.addColorStop(1, hexA(glow, 0));
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.arc(16, 0, 16 + 5 * flash, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(16, 0, 6.4, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath(); ctx.arc(14.2, -1.8, 1.8, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(16, 0, 9.6, 3.2, t * 2.2, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = OUT; ctx.lineWidth = 1.8;
+      } else {
+        // wand: short shaft with a glowing tip
+        ctx.fillStyle = '#8a5a2c';
+        U.roundRect(ctx, -6, -1.8, 19, 3.6, 1.8); ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const hg = ctx.createRadialGradient(18, 0, 0.5, 18, 0, 13 + 5 * flash);
+        hg.addColorStop(0, hexA(glow, 0.7));
+        hg.addColorStop(1, hexA(glow, 0));
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.arc(18, 0, 13 + 5 * flash, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(18, 0, 3.6, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+    } else if (icon === 'tome') {
+      ctx.translate(8, 0);
+      ctx.fillStyle = '#8b4b2a';
+      U.roundRect(ctx, -6, -7, 13, 14, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#efe0c0';
+      U.roundRect(ctx, 3, -5, 4, 10, 1); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, TAU); ctx.fill(); ctx.stroke();
+    } else if (kind === 'ranged') {
+      ctx.translate(8, 0);
+      ctx.strokeStyle = '#8a5a2c';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(8, -11); ctx.quadraticCurveTo(25, 0, 8, 11); ctx.stroke();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(8, -11); ctx.quadraticCurveTo(25, 0, 8, 11); ctx.stroke();
+      ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(8, -10); ctx.lineTo(8, 10); ctx.stroke();
+      // nocked arrow
+      ctx.fillStyle = glow;
+      U.roundRect(ctx, 6, -1.3, 21, 2.6, 1.3); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(26, -3.4); ctx.lineTo(31, 0); ctx.lineTo(26, 3.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (icon === 'scimitar') {
+      ctx.translate(6, 0);
+      ctx.fillStyle = '#e6b84f';
+      U.roundRect(ctx, -4, -3.2, 7, 6.4, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b8c4d6';
+      ctx.beginPath();
+      ctx.moveTo(2, -2.6);
+      ctx.quadraticCurveTo(18, -7.6, 30, -1.4);
+      ctx.lineTo(30, 0.6);
+      ctx.quadraticCurveTo(18, 3.4, 2, 2.6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(4, -1.8, 18, 1.1);
+    } else if (icon === 'axe') {
+      ctx.translate(4, 0);
+      ctx.fillStyle = '#8a5a2c';
+      U.roundRect(ctx, -7, -1.6, 28, 3.2, 1.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b8c4d6';
+      ctx.beginPath();
+      ctx.moveTo(16, -2);
+      ctx.lineTo(24, -10);
+      ctx.lineTo(28, -4);
+      ctx.lineTo(24, 10);
+      ctx.lineTo(16, 2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.moveTo(24, -6); ctx.lineTo(26, -3); ctx.lineTo(24, 0); ctx.closePath(); ctx.fill();
+    } else if (icon === 'mace') {
+      ctx.translate(4, 0);
+      ctx.fillStyle = '#8a5a2c';
+      U.roundRect(ctx, -7, -1.6, 24, 3.2, 1.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b8c4d6';
+      ctx.beginPath(); ctx.arc(21, 0, 5.4, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(21, 0, 2.1, 0, TAU); ctx.fill();
+    } else {
+      // sword
+      ctx.translate(4, 0);
+      ctx.fillStyle = '#e6b84f';
+      U.roundRect(ctx, -5, -3.4, 7, 6.8, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b8c4d6';
+      ctx.beginPath();
+      ctx.moveTo(2, -2.4); ctx.lineTo(24, -2.4); ctx.lineTo(30, 0); ctx.lineTo(24, 2.4); ctx.lineTo(2, 2.4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillRect(4, -1.6, 16, 1.2);
+    }
+
+    // cast flash at the tip of the implement
+    if (flash > 0.01 && kind !== 'melee') {
+      const fx = 36;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const f = Math.min(1, flash * 2.2);
+      const fg = ctx.createRadialGradient(fx, 0, 1, fx, 0, 20 + 14 * f);
+      fg.addColorStop(0, 'rgba(255,255,240,' + (0.9 * f).toFixed(3) + ')');
+      fg.addColorStop(0.4, hexA(glow, 0.7 * f));
+      fg.addColorStop(1, hexA(glow, 0));
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(fx, 0, 20 + 14 * f, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  Player.prototype.draw = function (ctx) {
+    const t = this.time;
+    const moveK = Math.min(1, this.speed / 190);
+    const bob = this.moving ? Math.sin(this.walkPhase * 2) * 0.9 * moveK : Math.sin(t * 1.8) * 0.5;
+    const stride = this.moving ? Math.sin(this.walkPhase) * 4.6 * moveK : 0;
+    const wdef = this.weapon.def;
+    const glow = wdef.glow || '#c9a4ff';
+    const OUT = '#1b1208';
+    const armorBase = this.armorDef ? RS.Items.baseId(this.armorDef.id) : 'vest';
+    const armorCol = ARMOR_TINT[armorBase] || '#8a6238';
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // ground shadow (unrotated)
+    ctx.fillStyle = 'rgba(18,12,6,0.38)';
+    ctx.beginPath(); ctx.ellipse(1, 5, 19, 12.5, 0, 0, TAU); ctx.fill();
+
+    if (!this.alive) {
+      ctx.globalAlpha = Math.max(0.35, 1 - this.deathT * 0.18);
+      ctx.rotate(Math.min(0.55, this.deathT * 1.7));
+    }
+    ctx.scale(1.12, 1.12);
+    ctx.rotate(this.angle);
+    ctx.translate(bob - this.weapon.kick * 1.4, 0);
+
+    // prayer aura ring (flat cyan halo around the wizard)
+    if (this.alive && this.prayerOn) {
+      ctx.save();
+      ctx.rotate(-this.angle);
+      ctx.strokeStyle = 'rgba(120,214,255,0.62)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 22 + Math.sin(t * 4) * 1.5, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(200,240,255,0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, 18 + Math.sin(t * 3.2 + 1) * 1.2, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+
+    // chunky boots
+    for (let side = -1; side <= 1; side += 2) {
+      const sx = side > 0 ? stride : -stride;
+      ctx.save();
+      ctx.translate(sx, side * 6.5);
+      ctx.fillStyle = '#5d3d1c';
+      U.roundRect(ctx, -8, -4.6, 14, 9.2, 3); ctx.fill();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#7f562b';
+      U.roundRect(ctx, -6, -3.4, 7, 6.8, 2.4); ctx.fill();
+      ctx.restore();
+    }
+
+    // robe torso
+    ctx.fillStyle = '#3352ab';
+    U.roundRect(ctx, -12, -11, 21, 22, 5.5); ctx.fill();
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+    // darker hem at the back
+    ctx.fillStyle = '#253f86';
+    U.roundRect(ctx, -12, -8.5, 6, 17, 3); ctx.fill();
+    // shoulder pads (armor tint)
+    ctx.fillStyle = armorCol;
+    U.roundRect(ctx, 1, -12.2, 9, 5.6, 2.4); ctx.fill(); ctx.stroke();
+    U.roundRect(ctx, 1, 6.6, 9, 5.6, 2.4); ctx.fill(); ctx.stroke();
+    // gold belt across the waist
+    ctx.fillStyle = '#e2b54b';
+    U.roundRect(ctx, -4.5, -10.6, 3.2, 21.2, 1.2); ctx.fill();
+    ctx.strokeStyle = '#6b4a12'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#8f6b1e';
+    U.roundRect(ctx, -3.8, -2.2, 1.8, 4.4, 0.8); ctx.fill();
+
+    // sleeves + hands
+    for (let side = -1; side <= 1; side += 2) {
+      const sx = side > 0 ? stride * 0.5 : -stride * 0.5;
+      ctx.save();
+      ctx.translate(1.5, side * 8.2);
+      ctx.rotate(side * -0.12);
+      ctx.fillStyle = '#4f77d4';
+      U.roundRect(ctx, sx, -3.6, 10.5, 7.2, 3); ctx.fill();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#f0c090';
+      ctx.beginPath(); ctx.arc(sx + 11.5, 0, 3.2, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // head (face pokes out in front of the hat brim)
+    ctx.fillStyle = '#f0c090';
+    ctx.beginPath(); ctx.arc(6.5, 0, 6.4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#2b1b0c';
+    ctx.beginPath(); ctx.arc(9.2, -2.3, 1.25, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(9.2, 2.3, 1.25, 0, TAU); ctx.fill();
+    // small grey beard patch under the chin
+    ctx.fillStyle = '#d9d0be';
+    U.roundRect(ctx, 7.2, -2.6, 2.8, 5.2, 1.4); ctx.fill();
+
+    // pointed wizard hat
+    ctx.fillStyle = '#1f3a7a';
+    ctx.beginPath(); ctx.ellipse(1.2, 0, 11.2, 10.4, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#e2b54b'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(1.2, 0, 8.8, 8.1, 0, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#3d67c9';
+    ctx.beginPath();
+    ctx.moveTo(-1.6, 0); ctx.lineTo(2.4, -4.2); ctx.lineTo(6.2, 0); ctx.lineTo(2.4, 4.2); ctx.closePath();
+    ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#ffdf8e';
+    ctx.beginPath(); ctx.arc(2.4, 0, 1.3, 0, TAU); ctx.fill();
+
+    // implement held ahead
+    if (this.alive) osrsImplement(ctx, wdef, glow, t, this.weapon.flash);
+
+    ctx.restore();
+
+    // sprint dust streaks behind the wizard
+    if (this.sprinting && this.alive && (this.vx !== 0 || this.vy !== 0)) {
+      const dir = Math.atan2(this.vy, this.vx);
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(dir);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 7 + i * 1.37) % 1;
+        const off = (i - 1) * 7;
+        ctx.strokeStyle = 'rgba(255,214,150,' + ((1 - ph) * 0.35).toFixed(3) + ')';
+        ctx.lineWidth = 2.2 - i * 0.4;
+        ctx.beginPath();
+        ctx.moveTo(-18 - (10 + ph * 14), off);
+        ctx.lineTo(-18 - ph * 8, off);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // hurt flash (flat red glow, unrotated)
+    if (this.hurtFlash > 0.01) {
+      const a = Math.min(1, this.hurtFlash);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createRadialGradient(this.x, this.y, 4, this.x, this.y, 40);
+      hg.addColorStop(0, 'rgba(255,80,70,' + (0.48 * a).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(255,60,50,0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(this.x, this.y, 40, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  };
 
   RS.Player = Player;
 })();

@@ -4,7 +4,10 @@
   const U = RS.U;
 
   const MAX_LEVEL = 99;
-  const ORDER = RS.SKILL_ORDER = ['magic', 'melee', 'ranged', 'scavenging', 'salvaging', 'runecrafting', 'endurance'];
+  const ORDER = RS.SKILL_ORDER = [
+    'attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged',
+    'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility',
+  ];
 
   // Classic RuneScape XP curve: sum of floor(n + 300 * 2^(n/7)) for n=1..level-1, divided by 4.
   // Level 2 = 83 XP, level 10 = 1,154, level 50 = 101,333, level 99 = 13,034,431 — fast early, slow late.
@@ -22,56 +25,101 @@
   // `entryFor(id, level)` picks the highest unlocked entry, so effects change at
   // exactly the levels listed in the Skills panel.
   RS.SKILLS = {
-    magic: {
-      name: 'Magic', icon: 'skill_magic', color: '#a88cff',
-      desc: 'XP from spell damage and kills. Raises mana pool, mana regen and accuracy, and unlocks abilities.',
+    attack: {
+      name: 'Attack', icon: 'skill_attack', color: '#e06a5a',
+      desc: 'XP from melee hits. Raises swing speed and melee accuracy.',
       unlocks: [
-        { level: 1,  name: 'Initiate',        text: 'Base mana pool, regen and spell aim', manaBonus: 0, regenMul: 1.00, spreadMul: 1.00 },
-        { level: 3,  name: 'Arcane Adept',    text: 'Arcane Step ability unlocked · mana pool +5 · regen +5%', manaBonus: 5, regenMul: 1.05, spreadMul: 0.95, ability: 'blink' },
-        { level: 10, name: 'Frostbinder',     text: 'Frost Nova ability unlocked · mana pool +15 · regen +10%', manaBonus: 15, regenMul: 1.10, spreadMul: 0.90, ability: 'frost_nova' },
-        { level: 20, name: 'Stormwarden',     text: 'Meteor ability unlocked · mana pool +30 · regen +15%', manaBonus: 30, regenMul: 1.15, spreadMul: 0.85, ability: 'meteor' },
-        { level: 30, name: 'Archmage',        text: 'Chain Lightning ability unlocked · mana pool +50 · regen +25%', manaBonus: 50, regenMul: 1.25, spreadMul: 0.80, ability: 'chain_lightning' },
-        { level: 45, name: 'Sorcerer',        text: 'Spell aim spread −30% · mana pool +70 · regen +35%', manaBonus: 70, regenMul: 1.35, spreadMul: 0.70 },
-        { level: 60, name: 'High Sorcerer',   text: 'Spell aim spread −40% · mana pool +90 · regen +45%', manaBonus: 90, regenMul: 1.45, spreadMul: 0.60 },
-        { level: 80, name: 'Arcane Sovereign',text: 'Spell aim spread −46% · mana pool +120 · regen +55%', manaBonus: 120, regenMul: 1.55, spreadMul: 0.54 },
-        { level: 99, name: 'Legend',          text: 'Spell aim spread −52% · mana pool +160 · regen +70%', manaBonus: 160, regenMul: 1.70, spreadMul: 0.48 },
+        { level: 1,  name: 'Initiate',      text: 'Base melee swings · 82% hit chance',                   swingMul: 1.00, accuracy: 0.82 },
+        { level: 5,  name: 'Warrior',       text: 'Swing speed +5% · 84% hit chance',                     swingMul: 1.05, accuracy: 0.84 },
+        { level: 10, name: 'Berserker',     text: 'Swing speed +10% · 86% hit chance',                    swingMul: 1.10, accuracy: 0.86 },
+        { level: 20, name: 'Warlord',       text: 'Swing speed +16% · 88% hit chance',                    swingMul: 1.16, accuracy: 0.88 },
+        { level: 30, name: 'Swordmaster',   text: 'Swing speed +22% · 90% hit chance',                    swingMul: 1.22, accuracy: 0.90 },
+        { level: 45, name: 'Battlemaster',  text: 'Swing speed +28% · 91% hit chance',                    swingMul: 1.28, accuracy: 0.91 },
+        { level: 60, name: 'Champion',      text: 'Swing speed +34% · 93% hit chance',                    swingMul: 1.34, accuracy: 0.93 },
+        { level: 80, name: 'Blademaster',   text: 'Swing speed +40% · 95% hit chance',                    swingMul: 1.40, accuracy: 0.95 },
+        { level: 99, name: 'Legend',        text: 'Swing speed +46% · 97% hit chance',                    swingMul: 1.46, accuracy: 0.97 },
       ],
     },
-    melee: {
-      name: 'Melee', icon: 'skill_melee', color: '#ff9a5c',
-      desc: 'XP from blade damage and kills. Raises melee damage and swing speed.',
+    strength: {
+      name: 'Strength', icon: 'skill_strength', color: '#ff8a4c',
+      desc: 'XP from melee damage. Raises melee damage.',
       unlocks: [
-        { level: 1,  name: 'Blade',         text: 'Base melee swings',                          damageMul: 1.00, swingMul: 1.00 },
-        { level: 5,  name: 'Warrior',       text: 'Melee damage +8%',                           damageMul: 1.08, swingMul: 1.00 },
-        { level: 10, name: 'Berserker',     text: 'Melee damage +16% · swing speed +5%',        damageMul: 1.16, swingMul: 1.05 },
-        { level: 20, name: 'Warlord',       text: 'Melee damage +25% · swing speed +10%',       damageMul: 1.25, swingMul: 1.10 },
-        { level: 30, name: 'Swordmaster',   text: 'Melee damage +35% · swing speed +15%',       damageMul: 1.35, swingMul: 1.15 },
-        { level: 45, name: 'Battlemaster',  text: 'Melee damage +48% · swing speed +20%',       damageMul: 1.48, swingMul: 1.20 },
-        { level: 60, name: 'Champion',      text: 'Melee damage +62% · swing speed +26%',       damageMul: 1.62, swingMul: 1.26 },
-        { level: 80, name: 'Blademaster',   text: 'Melee damage +78% · swing speed +32%',       damageMul: 1.78, swingMul: 1.32 },
-        { level: 99, name: 'Legend',        text: 'Melee damage +100% · swing speed +40%',      damageMul: 2.00, swingMul: 1.40 },
+        { level: 1,  name: 'Initiate',      text: 'Base melee damage',                     damageMul: 1.00 },
+        { level: 5,  name: 'Warrior',       text: 'Melee damage +8%',                       damageMul: 1.08 },
+        { level: 10, name: 'Berserker',     text: 'Melee damage +16%',                      damageMul: 1.16 },
+        { level: 20, name: 'Warlord',       text: 'Melee damage +25%',                      damageMul: 1.25 },
+        { level: 30, name: 'Swordmaster',   text: 'Melee damage +35%',                      damageMul: 1.35 },
+        { level: 45, name: 'Battlemaster',  text: 'Melee damage +48%',                      damageMul: 1.48 },
+        { level: 60, name: 'Champion',      text: 'Melee damage +62%',                      damageMul: 1.62 },
+        { level: 80, name: 'Blademaster',   text: 'Melee damage +78%',                      damageMul: 1.78 },
+        { level: 99, name: 'Legend',        text: 'Melee damage +100%',                     damageMul: 2.00 },
+      ],
+    },
+    defence: {
+      name: 'Defence', icon: 'skill_defence', color: '#8ab8e6',
+      desc: 'XP from blows you survive. Raises damage resistance and prayer ward strength.',
+      unlocks: [
+        { level: 1,  name: 'Initiate',      text: 'Base defence · prayer ward absorbs 5% of blows',        drBonus: 0.00, prayerDR: 0.05 },
+        { level: 5,  name: 'Guardian',      text: 'Damage resistance +2% · prayer ward 6%',               drBonus: 0.02, prayerDR: 0.06 },
+        { level: 10, name: 'Warder',        text: 'Damage resistance +4% · prayer ward 7%',               drBonus: 0.04, prayerDR: 0.07 },
+        { level: 20, name: 'Sentinel',      text: 'Damage resistance +6% · prayer ward 8%',               drBonus: 0.06, prayerDR: 0.08 },
+        { level: 30, name: 'Bulwark',       text: 'Damage resistance +8% · prayer ward 9%',               drBonus: 0.08, prayerDR: 0.09 },
+        { level: 45, name: 'Knight',        text: 'Damage resistance +10% · prayer ward 10%',             drBonus: 0.10, prayerDR: 0.10 },
+        { level: 60, name: 'Paladin',       text: 'Damage resistance +12% · prayer ward 11%',             drBonus: 0.12, prayerDR: 0.11 },
+        { level: 80, name: 'Lord Protector',text: 'Damage resistance +15% · prayer ward 12%',             drBonus: 0.15, prayerDR: 0.12 },
+        { level: 99, name: 'Legend',        text: 'Damage resistance +18% · prayer ward 14%',             drBonus: 0.18, prayerDR: 0.14 },
+      ],
+    },
+    hitpoints: {
+      name: 'Hitpoints', icon: 'skill_hitpoints', color: '#ff6b6b',
+      desc: 'XP from damage dealt, kills and extracting. Raises your maximum hitpoints.',
+      unlocks: [
+        { level: 1,  name: 'Traveller',     text: 'Base hitpoints',                      hpBonus: 0 },
+        { level: 5,  name: 'Wayfarer',      text: '+5 hitpoints',                        hpBonus: 5 },
+        { level: 10, name: 'Adventurer',    text: '+12 hitpoints',                       hpBonus: 12 },
+        { level: 20, name: 'Seasoned',      text: '+24 hitpoints',                       hpBonus: 24 },
+        { level: 30, name: 'Veteran',       text: '+36 hitpoints',                       hpBonus: 36 },
+        { level: 45, name: 'Champion',      text: '+52 hitpoints',                       hpBonus: 52 },
+        { level: 60, name: 'Hero',          text: '+70 hitpoints',                       hpBonus: 70 },
+        { level: 80, name: 'Warlord',       text: '+96 hitpoints',                       hpBonus: 96 },
+        { level: 99, name: 'Legend',        text: '+135 hitpoints',                      hpBonus: 135 },
+      ],
+    },
+    magic: {
+      name: 'Magic', icon: 'skill_magic', color: '#a88cff',
+      desc: 'XP from spell damage and kills. Raises mana pool, regen, spell accuracy and spell damage, and unlocks abilities.',
+      unlocks: [
+        { level: 1,  name: 'Initiate',        text: 'Base mana pool, regen and spell aim', manaBonus: 0, regenMul: 1.00, spreadMul: 1.00, damageMul: 1.00 },
+        { level: 3,  name: 'Arcane Adept',    text: 'Arcane Step unlocked · mana pool +5 · regen +5% · spell damage +4%', manaBonus: 5, regenMul: 1.05, spreadMul: 0.95, damageMul: 1.04, ability: 'blink' },
+        { level: 10, name: 'Frostbinder',     text: 'Frost Nova unlocked · mana pool +15 · regen +10% · spell damage +8%', manaBonus: 15, regenMul: 1.10, spreadMul: 0.90, damageMul: 1.08, ability: 'frost_nova' },
+        { level: 20, name: 'Stormwarden',     text: 'Meteor unlocked · mana pool +30 · regen +15% · spell damage +13%', manaBonus: 30, regenMul: 1.15, spreadMul: 0.85, damageMul: 1.13, ability: 'meteor' },
+        { level: 30, name: 'Archmage',        text: 'Chain Lightning unlocked · mana pool +50 · regen +25% · spell damage +20%', manaBonus: 50, regenMul: 1.25, spreadMul: 0.80, damageMul: 1.20, ability: 'chain_lightning' },
+        { level: 45, name: 'Sorcerer',        text: 'Spell aim −30% · mana pool +70 · regen +35% · spell damage +27%', manaBonus: 70, regenMul: 1.35, spreadMul: 0.70, damageMul: 1.27 },
+        { level: 60, name: 'High Sorcerer',   text: 'Spell aim −40% · mana pool +90 · regen +45% · spell damage +35%', manaBonus: 90, regenMul: 1.45, spreadMul: 0.60, damageMul: 1.35 },
+        { level: 80, name: 'Arcane Sovereign',text: 'Spell aim −46% · mana pool +120 · regen +55% · spell damage +45%', manaBonus: 120, regenMul: 1.55, spreadMul: 0.54, damageMul: 1.45 },
+        { level: 99, name: 'Legend',          text: 'Spell aim −52% · mana pool +160 · regen +70% · spell damage +55%', manaBonus: 160, regenMul: 1.70, spreadMul: 0.48, damageMul: 1.55 },
       ],
     },
     ranged: {
       name: 'Ranged', icon: 'skill_ranged', color: '#6fe3c1',
-      desc: 'XP from bow damage and kills. Raises arrow damage and aim accuracy.',
+      desc: 'XP from bow damage and kills. Raises arrow damage, aim spread and accuracy.',
       unlocks: [
-        { level: 1,  name: 'Hunter',        text: 'Base bow aim and arrow damage',              damageMul: 1.00, spreadMul: 1.00 },
-        { level: 5,  name: 'Marksman',      text: 'Arrow damage +6% · aim spread −5%',          damageMul: 1.06, spreadMul: 0.95 },
-        { level: 10, name: 'Hawkeye',       text: 'Arrow damage +13% · aim spread −10%',        damageMul: 1.13, spreadMul: 0.90 },
-        { level: 20, name: 'Sharpshooter',  text: 'Arrow damage +21% · aim spread −15%',        damageMul: 1.21, spreadMul: 0.85 },
-        { level: 30, name: 'Eagle Eye',     text: 'Arrow damage +31% · aim spread −20%',        damageMul: 1.31, spreadMul: 0.80 },
-        { level: 45, name: 'Deadeye',       text: 'Arrow damage +43% · aim spread −30%',        damageMul: 1.43, spreadMul: 0.70 },
-        { level: 60, name: 'Master Archer', text: 'Arrow damage +57% · aim spread −38%',        damageMul: 1.57, spreadMul: 0.62 },
-        { level: 80, name: 'Stormshot',     text: 'Arrow damage +73% · aim spread −45%',        damageMul: 1.73, spreadMul: 0.55 },
-        { level: 99, name: 'Legend',        text: 'Arrow damage +95% · aim spread −50%',        damageMul: 1.95, spreadMul: 0.50 },
+        { level: 1,  name: 'Hunter',        text: 'Base bow aim and arrow damage',              damageMul: 1.00, spreadMul: 1.00, accuracy: 0.85 },
+        { level: 5,  name: 'Marksman',      text: 'Arrow damage +6% · aim spread −5% · 87% hit chance', damageMul: 1.06, spreadMul: 0.95, accuracy: 0.87 },
+        { level: 10, name: 'Hawkeye',       text: 'Arrow damage +13% · aim spread −10% · 89% hit chance', damageMul: 1.13, spreadMul: 0.90, accuracy: 0.89 },
+        { level: 20, name: 'Sharpshooter',  text: 'Arrow damage +21% · aim spread −15% · 91% hit chance', damageMul: 1.21, spreadMul: 0.85, accuracy: 0.91 },
+        { level: 30, name: 'Eagle Eye',     text: 'Arrow damage +31% · aim spread −20% · 93% hit chance', damageMul: 1.31, spreadMul: 0.80, accuracy: 0.93 },
+        { level: 45, name: 'Deadeye',       text: 'Arrow damage +43% · aim spread −30% · 94% hit chance', damageMul: 1.43, spreadMul: 0.70, accuracy: 0.94 },
+        { level: 60, name: 'Master Archer', text: 'Arrow damage +57% · aim spread −38% · 95% hit chance', damageMul: 1.57, spreadMul: 0.62, accuracy: 0.95 },
+        { level: 80, name: 'Stormshot',     text: 'Arrow damage +73% · aim spread −45% · 96% hit chance', damageMul: 1.73, spreadMul: 0.55, accuracy: 0.96 },
+        { level: 99, name: 'Legend',        text: 'Arrow damage +95% · aim spread −50% · 98% hit chance', damageMul: 1.95, spreadMul: 0.50, accuracy: 0.98 },
       ],
     },
     scavenging: {
       name: 'Scavenging', icon: 'skill_scavenging', color: '#ffd166',
-      desc: 'XP from searching chests, sarcophagi and ruined shrines.',
+      desc: 'XP from searching chests, coffers and ruined shrines.',
       unlocks: [
-        { level: 1,  name: 'Scavenger',       text: 'Search reliquaries for XP',                  searchMul: 1.00, rare: 1.0, epic: 1.0, legendary: 1.0 },
+        { level: 1,  name: 'Scavenger',       text: 'Search chests and shrines for XP',            searchMul: 1.00, rare: 1.0, epic: 1.0, legendary: 1.0 },
         { level: 5,  name: 'Quick Hands I',   text: 'Search 15% faster',                          searchMul: 0.85, rare: 1.0, epic: 1.0, legendary: 1.0 },
         { level: 10, name: 'Keen Eye I',      text: 'Better rarity rolls',                        searchMul: 0.85, rare: 1.4, epic: 1.5, legendary: 1.6 },
         { level: 20, name: 'Quick Hands II',  text: 'Search 30% faster',                          searchMul: 0.70, rare: 1.4, epic: 1.5, legendary: 1.6 },
@@ -84,11 +132,11 @@
     },
     salvaging: {
       name: 'Gathering', icon: 'skill_salvaging', color: '#8fe4b0',
-      desc: 'XP from harvesting rune ore veins and ruin rubble.',
+      desc: 'XP from mining rune ore veins and gathering ruin rubble.',
       unlocks: [
         { level: 1,  name: 'Harvester',            text: 'Harvest ore veins and rubble for XP',   harvestMul: 1.00, yieldBonus: 0 },
         { level: 5,  name: 'Sure Hands',           text: 'Harvest 15% faster',                    harvestMul: 0.85, yieldBonus: 0 },
-        { level: 10, name: 'Efficient Extraction', text: '+1 yield from every node',              harvestMul: 0.85, yieldBonus: 1 },
+        { level: 10, name: 'Efficient Gathering',  text: '+1 yield from every node',              harvestMul: 0.85, yieldBonus: 1 },
         { level: 20, name: 'Deep Pick I',          text: 'Harvest 30% faster',                    harvestMul: 0.70, yieldBonus: 1 },
         { level: 30, name: 'Deep Vein',            text: '+2 yield from every node',              harvestMul: 0.70, yieldBonus: 2 },
         { level: 45, name: 'Deep Pick II',         text: 'Harvest 45% faster',                    harvestMul: 0.55, yieldBonus: 2 },
@@ -97,31 +145,61 @@
         { level: 90, name: 'Master Harvester',     text: '+5 yield from every node',              harvestMul: 0.42, yieldBonus: 5 },
       ],
     },
-    runecrafting: {
-      name: 'Runecrafting', icon: 'skill_runecrafting', color: '#c9a4ff',
-      desc: 'XP from crafting runes, gear and weapons at the sanctuary bench.',
+    crafting: {
+      name: 'Crafting', icon: 'skill_crafting', color: '#c9a4ff',
+      desc: 'XP from every recipe crafted at the camp bench. Gates essences, medicines and remedies.',
       unlocks: [
-        { level: 1,  name: 'Apprentice',          text: 'Basic ether, runes, poultices and jerkins' },
-        { level: 10, name: 'Runewright I',        text: 'Early staves, hauberks and wand upgrades' },
-        { level: 25, name: 'Runewright II',       text: 'Advanced implements, plate and Mk II upgrades' },
-        { level: 40, name: 'Archivist',           text: 'Epic gear: aegis, thunder orb and epic upgrades' },
-        { level: 60, name: 'Master Runewright',   text: 'Legendary gear: warplate, voidlance and inferno upgrades' },
-        { level: 99, name: 'Grandmaster',         text: 'Every recipe mastered at the sanctuary bench' },
+        { level: 1,  name: 'Apprentice',      text: 'Poultices, salves and runic essence' },
+        { level: 5,  name: 'Herbalist',       text: 'Spirit salve and larger remedy batches' },
+        { level: 10, name: 'Artisan I',       text: 'Fine essences for every craft' },
+        { level: 15, name: 'Apothecary',      text: 'Arcane tonic and advanced remedies' },
+        { level: 25, name: 'Artisan II',      text: 'Masterwork preparations' },
+        { level: 40, name: 'Master Crafter',  text: 'All remedies and essences at the bench' },
+        { level: 60, name: 'Grand Artisan',   text: 'Top-tier alchemy' },
+        { level: 80, name: 'Virtuoso',        text: 'Mastered every remedy' },
+        { level: 99, name: 'Legend',          text: 'Every alchemical recipe mastered' },
       ],
     },
-    endurance: {
-      name: 'Endurance', icon: 'skill_endurance', color: '#7fc8ff',
-      desc: 'XP from distance travelled and extracting. Raises stamina and vitals.',
+    smithing: {
+      name: 'Smithing', icon: 'skill_smithing', color: '#d8c8a8',
+      desc: 'XP from forging armour, weapons and upgrades at the camp forge.',
       unlocks: [
-        { level: 1,  name: 'Runner',        text: 'Hold Shift / SPRINT to sprint (uses stamina)',   maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16, hp: 0 },
-        { level: 10, name: 'Runner I',      text: '+20 stamina · +10 vitals',                       maxStamina: 120, regen: 15, sprintMul: 1.45, drain: 16, hp: 10 },
-        { level: 20, name: 'Sprinter',      text: 'Sprint 7% faster · +15 vitals',                  maxStamina: 120, regen: 15, sprintMul: 1.55, drain: 16, hp: 15 },
-        { level: 30, name: 'Runner II',     text: '+50 stamina · +25 vitals',                       maxStamina: 150, regen: 17, sprintMul: 1.55, drain: 16, hp: 25 },
-        { level: 45, name: 'Second Wind',   text: 'Stamina drains 20% slower · +35 vitals',         maxStamina: 150, regen: 17, sprintMul: 1.55, drain: 13, hp: 35 },
-        { level: 60, name: 'Runner III',    text: '+90 stamina · faster regen · +50 vitals',        maxStamina: 190, regen: 20, sprintMul: 1.55, drain: 13, hp: 50 },
-        { level: 75, name: 'Sprint Master', text: 'Sprint 16% faster · +65 vitals',                maxStamina: 190, regen: 20, sprintMul: 1.68, drain: 13, hp: 65 },
-        { level: 90, name: 'Iron Lungs',    text: '+140 stamina · huge regen · slower drain · +80 vitals', maxStamina: 240, regen: 24, sprintMul: 1.68, drain: 10, hp: 80 },
-        { level: 99, name: 'Tireless',      text: '+180 stamina · endless wind · +95 vitals',      maxStamina: 280, regen: 27, sprintMul: 1.72, drain: 9, hp: 95 },
+        { level: 1,  name: 'Blacksmith',      text: 'Iron sword, leather cuirass and rune scimitar' },
+        { level: 5,  name: 'Metalsmith',      text: 'War axe, chain hauberk and ashwood bow' },
+        { level: 10, name: 'Armoursmith',     text: 'Staves, wands and Mk II upgrades' },
+        { level: 15, name: 'Runeforge',       text: 'Rune platebody, runed mace and moonlit longbow' },
+        { level: 25, name: 'Master Smith',    text: 'Arcane aegis, thunder orb and epic upgrades' },
+        { level: 40, name: 'Grand Smith',     text: 'Dread platebody and tempest staff' },
+        { level: 60, name: 'High Smith',      text: 'Voidlance staff and legendary upgrades' },
+        { level: 80, name: 'Virtuoso',        text: 'Masterwork arms and armour' },
+        { level: 99, name: 'Legend',          text: 'Every weapon, armour and upgrade mastered at the forge' },
+      ],
+    },
+    runecrafting: {
+      name: 'Runecrafting', icon: 'skill_runecrafting', color: '#b9a4ff',
+      desc: 'XP from binding runes and brewing mana draughts at the camp bench.',
+      unlocks: [
+        { level: 1,  name: 'Apprentice',        text: 'Basic runes and mana draughts' },
+        { level: 10, name: 'Runewright I',      text: 'Frost runes, storm runes and grand potions' },
+        { level: 25, name: 'Runewright II',     text: 'Advanced rune batches' },
+        { level: 40, name: 'Archivist',         text: 'Void runes and rare bindings' },
+        { level: 60, name: 'Master Runewright', text: 'All runes mastered at the bench' },
+        { level: 99, name: 'Grandmaster',       text: 'Every rune recipe mastered' },
+      ],
+    },
+    agility: {
+      name: 'Agility', icon: 'skill_agility', color: '#7fc8ff',
+      desc: 'XP from distance travelled and extracting. Raises stamina, sprint speed and regeneration.',
+      unlocks: [
+        { level: 1,  name: 'Runner',        text: 'Hold Shift / SPRINT to sprint (uses stamina)',    maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 },
+        { level: 10, name: 'Runner I',      text: '+20 stamina · faster regen',                      maxStamina: 120, regen: 15, sprintMul: 1.45, drain: 16 },
+        { level: 20, name: 'Sprinter',      text: 'Sprint 7% faster',                                maxStamina: 120, regen: 15, sprintMul: 1.55, drain: 16 },
+        { level: 30, name: 'Runner II',     text: '+30 stamina · faster regen',                      maxStamina: 150, regen: 17, sprintMul: 1.55, drain: 16 },
+        { level: 45, name: 'Second Wind',   text: 'Stamina drains 20% slower',                       maxStamina: 150, regen: 17, sprintMul: 1.55, drain: 13 },
+        { level: 60, name: 'Runner III',    text: '+40 stamina · faster regen',                      maxStamina: 190, regen: 20, sprintMul: 1.55, drain: 13 },
+        { level: 75, name: 'Sprint Master', text: 'Sprint 16% faster',                               maxStamina: 190, regen: 20, sprintMul: 1.68, drain: 13 },
+        { level: 90, name: 'Iron Lungs',    text: '+50 stamina · faster regen · slower drain',       maxStamina: 240, regen: 24, sprintMul: 1.68, drain: 10 },
+        { level: 99, name: 'Tireless',      text: '+40 stamina · fastest sprint · endless wind',    maxStamina: 280, regen: 27, sprintMul: 1.72, drain: 9 },
       ],
     },
   };
@@ -135,6 +213,8 @@
     dropXpBase: 8,
     dropXpPerTier: 5,
     salvageXpPerItem: 4,
+    agilityXpPerMeter: 0.5,
+    agilityExtractXp: 150,
     enduranceXpPerMeter: 0.5,
     enduranceExtractXp: 150,
   };
@@ -223,25 +303,49 @@
   // ------------------------------------------------------------ effects
   function magicStats() {
     const e = entryFor('magic', levelOf('magic'));
-    return { manaBonus: e.manaBonus, regenMul: e.regenMul, spreadMul: e.spreadMul };
+    return { manaBonus: e.manaBonus, regenMul: e.regenMul, spreadMul: e.spreadMul, damageMul: e.damageMul || 1 };
   }
   function magicManaBonus() { return magicStats().manaBonus; }
   function magicRegenMul() { return magicStats().regenMul; }
   function magicSpreadMul() { return magicStats().spreadMul; }
+  function magicDamageMul() { return magicStats().damageMul; }
+  function attackStats() {
+    const e = entryFor('attack', levelOf('attack'));
+    return { swingMul: e.swingMul, accuracy: e.accuracy };
+  }
+  function strengthStats() {
+    const e = entryFor('strength', levelOf('strength'));
+    return { damageMul: e.damageMul };
+  }
+  function defenceStats() {
+    const e = entryFor('defence', levelOf('defence'));
+    return { dr: e.drBonus, prayerDR: e.prayerDR };
+  }
+  function hitpointsStats() {
+    const e = entryFor('hitpoints', levelOf('hitpoints'));
+    return { hpBonus: e.hpBonus };
+  }
   function meleeStats() {
-    const e = entryFor('melee', levelOf('melee'));
-    return { damageMul: e.damageMul, swingMul: e.swingMul };
+    const a = attackStats();
+    const s = strengthStats();
+    return { damageMul: s.damageMul, swingMul: a.swingMul, accuracy: a.accuracy };
   }
   function rangedStats() {
     const e = entryFor('ranged', levelOf('ranged'));
-    return { damageMul: e.damageMul, spreadMul: e.spreadMul };
+    return { damageMul: e.damageMul, spreadMul: e.spreadMul, accuracy: e.accuracy || 0.85 };
   }
   function scavengeSpeedMul() { return entryFor('scavenging', levelOf('scavenging')).searchMul; }
   function harvestSpeedMul() { return entryFor('salvaging', levelOf('salvaging')).harvestMul; }
   function harvestYieldBonus() { return entryFor('salvaging', levelOf('salvaging')).yieldBonus; }
+  function agilityStats() {
+    const e = entryFor('agility', levelOf('agility'));
+    return { maxStamina: e.maxStamina, regen: e.regen, sprintMul: e.sprintMul, drain: e.drain };
+  }
+  // Legacy alias kept for modules that still ask for "endurance" numbers.
   function enduranceStats() {
-    const e = entryFor('endurance', levelOf('endurance'));
-    return { maxStamina: e.maxStamina, regen: e.regen, sprintMul: e.sprintMul, drain: e.drain, hpBonus: e.hp || 0 };
+    const a = agilityStats();
+    a.hpBonus = hitpointsStats().hpBonus;
+    return a;
   }
   function abilityUnlocked(id) {
     for (let i = 0; i < RS.ABILITIES.length; i++) {
@@ -347,13 +451,14 @@
   function flushPending(ctx) {
     let idx = 0;
     const canShow = !!(ctx && ctx.canPopup && el.xpLayer && RS.Icons);
+    const thresholds = { hitpoints: 14, defence: 12, agility: 18 };
     for (let i = 0; i < ORDER.length; i++) {
       const id = ORDER[i];
       const amt = pending[id];
-      // Endurance XP trickles in continuously; batch it so popups stay readable.
-      const threshold = id === 'endurance' ? 15 : 1;
+      // Slow-trickle skills (agility, hitpoints, defence) batch so popups stay readable.
+      const threshold = thresholds[id] || 1;
       if (!amt || amt < threshold) continue;
-      if (canShow) spawnPopup(id, amt, ctx, idx++);
+      if (canShow && idx < 3) spawnPopup(id, amt, ctx, idx++);
       pending[id] = 0;
     }
   }
@@ -432,6 +537,11 @@
     session.active = false;
     for (let i = 0; i < ORDER.length; i++) pending[ORDER[i]] = 0;
     pendingTimer = 0;
+    // The result card already reports skill level-ups; clear any queued banner
+    // so it never overlaps the outcome screen.
+    levelQueue.length = 0;
+    hideBanner();
+    bannerOut = false;
   }
 
   function sessionSummary() {
@@ -472,12 +582,18 @@
     magicManaBonus,
     magicRegenMul,
     magicSpreadMul,
+    magicDamageMul,
+    attackStats,
+    strengthStats,
+    defenceStats,
+    hitpointsStats,
     meleeStats,
     rangedStats,
     scavengeSpeedMul,
     rarityWeightMul,
     harvestSpeedMul,
     harvestYieldBonus,
+    agilityStats,
     enduranceStats,
     abilityUnlocked,
     MAX_LEVEL,

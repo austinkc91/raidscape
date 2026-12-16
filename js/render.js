@@ -5,8 +5,8 @@
   const U = RS.U;
   const CFG = RS.CFG;
   const TAU = U.TAU;
-  const FONT_MONO = 'ui-monospace, Menlo, Consolas, monospace';
-  const FONT_SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
+  const FONT_MONO = 'Georgia, "Times New Roman", serif';
+  const FONT_SANS = 'Georgia, "Times New Roman", serif';
 
   // Shared dash patterns keep the drawing state allocation-free per frame.
   const DASH_ZONE = [14, 12];
@@ -38,7 +38,7 @@
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
     // Deep indigo darkness so the lantern light reads clearly.
-    fctx.fillStyle = 'rgba(6, 4, 17, 0.80)';
+    fctx.fillStyle = 'rgba(12, 8, 4, 0.80)';
     fctx.fillRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'destination-out';
 
@@ -90,7 +90,7 @@
       vigKey = key;
       vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.8);
       vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vigGrad.addColorStop(1, 'rgba(6, 3, 16, 0.62)');
+      vigGrad.addColorStop(1, 'rgba(10, 6, 2, 0.62)');
     }
     ctx.fillStyle = vigGrad;
     ctx.fillRect(0, 0, W, H);
@@ -121,8 +121,8 @@
     ctx.closePath();
     ctx.fill();
     const cg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, coneLen * 0.62);
-    cg2.addColorStop(0, 'rgba(180,150,255,0.055)');
-    cg2.addColorStop(1, 'rgba(110,90,255,0)');
+    cg2.addColorStop(0, 'rgba(170,200,110,0.045)');
+    cg2.addColorStop(1, 'rgba(110,160,80,0)');
     ctx.fillStyle = cg2;
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -134,8 +134,8 @@
     const hg = ctx.createRadialGradient(hx, hy, 4, hx, hy, haloR);
     hg.addColorStop(0, 'rgba(255,210,150,' + (0.10 * flick).toFixed(3) + ')');
     hg.addColorStop(0.45, 'rgba(255,175,95,0.045)');
-    hg.addColorStop(0.72, 'rgba(165,125,255,0.05)');
-    hg.addColorStop(1, 'rgba(130,90,255,0)');
+    hg.addColorStop(0.72, 'rgba(160,195,105,0.05)');
+    hg.addColorStop(1, 'rgba(100,160,80,0)');
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(hx, hy, haloR, 0, TAU); ctx.fill();
     // Faint rune ring orbiting the lantern.
@@ -143,7 +143,7 @@
     ctx.translate(hx, hy);
     ctx.rotate(time * 0.25);
     ctx.setLineDash(DASH_LANTERN);
-    ctx.strokeStyle = 'rgba(185,155,255,0.13)';
+    ctx.strokeStyle = 'rgba(255,209,102,0.13)';
     ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.arc(0, 0, 84, 0, TAU); ctx.stroke();
     ctx.restore();
@@ -156,9 +156,9 @@
       const by = H * (0.34 + 0.18 * i) + Math.cos(time * (0.07 + i * 0.02) + i) * H * 0.14;
       const rr = Math.max(W, H) * (0.34 + 0.05 * i);
       const fg = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
-      fg.addColorStop(0, 'rgba(72,54,112,0.06)');
-      fg.addColorStop(0.6, 'rgba(58,44,92,0.03)');
-      fg.addColorStop(1, 'rgba(48,36,78,0)');
+      fg.addColorStop(0, 'rgba(92,76,48,0.05)');
+      fg.addColorStop(0.6, 'rgba(74,60,38,0.025)');
+      fg.addColorStop(1, 'rgba(64,52,32,0)');
       ctx.fillStyle = fg;
       ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
     }
@@ -186,7 +186,7 @@
     }
 
     // Pale dust motes drifting diagonally.
-    ctx.fillStyle = 'rgba(206,196,228,1)';
+    ctx.fillStyle = 'rgba(232,222,188,1)';
     const n = 26;
     for (let i = 0; i < n; i++) {
       const seedX = (i * 137.508 + (i * i) * 7.3) % 1;
@@ -212,7 +212,7 @@
       const sway = 26 + 10 * Math.sin(time * 0.9 + i);
       const a = 0.10 + 0.08 * Math.sin(time * 1.3 + i * 2.4);
       ctx.globalAlpha = Math.max(0, a);
-      ctx.strokeStyle = (i % 2 === 0) ? 'rgba(178,140,255,1)' : 'rgba(130,215,255,1)';
+      ctx.strokeStyle = (i % 2 === 0) ? 'rgba(255,205,120,1)' : 'rgba(170,230,160,1)';
       ctx.beginPath();
       ctx.moveTo(bx - sway, by + 14);
       ctx.quadraticCurveTo(bx - sway * 0.3, by - 26, bx, by);
@@ -350,7 +350,7 @@
 
   // Spell cast flash at the caster's focus point. `energy` is optional:
   // 2 or 3 shifts the flash and sparks toward violet/cyan arcane hues.
-  function spawnMuzzle(x, y, ang, scale, energy) {
+  function spawnCastFlash(x, y, ang, scale, energy) {
     const s = scale || 1;
     const e = energy || 0;
     const arcane = e >= 2;
@@ -764,15 +764,15 @@
       // Soft ember-and-violet arcane glow
       const g = ctx.createRadialGradient(0, 0, z.radius * 0.3, 0, 0, z.radius * 1.28);
       g.addColorStop(0, 'rgba(255,150,70,' + (0.05 + 0.05 * pulse + (active ? 0.1 : 0)).toFixed(3) + ')');
-      g.addColorStop(0.55, 'rgba(175,120,255,' + (0.04 + 0.04 * pulse + (active ? 0.07 : 0)).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(120,80,255,0)');
+      g.addColorStop(0.55, 'rgba(110,190,130,' + (0.04 + 0.04 * pulse + (active ? 0.07 : 0)).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(80,160,100,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.28, 0, TAU); ctx.fill();
 
       // Rotating hexagram sigil inscribed in the ring
       ctx.save();
       ctx.rotate(time * 0.18 + seedA);
-      ctx.strokeStyle = 'rgba(200,170,255,' + (0.20 + 0.12 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(150,230,170,' + (0.22 + 0.14 * pulse).toFixed(3) + ')';
       ctx.lineWidth = 1.6;
       const sr = z.radius * 0.58;
       ctx.beginPath();
@@ -793,7 +793,7 @@
       // Rotating dashed inner ring
       ctx.save();
       ctx.rotate(time * 0.4 + seedA);
-      ctx.strokeStyle = 'rgba(190,165,255,' + (0.35 + 0.22 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(140,225,170,' + (0.38 + 0.24 * pulse).toFixed(3) + ')';
       ctx.lineWidth = 2;
       ctx.setLineDash(DASH_ZONE);
       ctx.beginPath(); ctx.arc(0, 0, z.radius - 11, 0, TAU); ctx.stroke();
@@ -812,7 +812,7 @@
         ctx.moveTo(c * (z.radius + 5), s * (z.radius + 5));
         ctx.lineTo(c * (z.radius + 13), s * (z.radius + 13));
         ctx.stroke();
-        ctx.fillStyle = 'rgba(190,170,255,0.75)';
+        ctx.fillStyle = 'rgba(160,235,180,0.75)';
         ctx.beginPath();
         ctx.arc(c * (z.radius + 16.5), s * (z.radius + 16.5), 2.1, 0, TAU);
         ctx.fill();
@@ -824,7 +824,7 @@
         const frac = Math.min(1, z.progress / CFG.extractTime);
         ctx.fillStyle = 'rgba(255,150,70,' + (0.10 + 0.16 * frac).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(0, 0, z.radius - 3, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(160,120,255,' + (0.06 + 0.12 * frac).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(100,190,130,' + (0.08 + 0.14 * frac).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(0, 0, z.radius * 0.7, 0, TAU); ctx.fill();
         ctx.strokeStyle = '#ffd08a';
         ctx.lineWidth = 6;
@@ -832,7 +832,7 @@
         ctx.beginPath();
         ctx.arc(0, 0, z.radius, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(185,215,255,0.85)';
+        ctx.strokeStyle = 'rgba(150,240,170,0.85)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(0, 0, z.radius - 3, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
@@ -843,7 +843,7 @@
       ctx.font = '900 96px ' + FONT_MONO;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(170,130,255,' + (0.10 + 0.10 * pulse).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(120,200,140,' + (0.12 + 0.12 * pulse).toFixed(3) + ')';
       ctx.fillText(z.code, 0, 0);
       ctx.font = '900 72px ' + FONT_MONO;
       ctx.fillStyle = 'rgba(255,185,110,' + (0.20 + 0.14 * pulse).toFixed(3) + ')';
@@ -861,8 +861,8 @@
         // Ground halo swell: warm ember base bleeding into violet arcane aura
         const bg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.radius * 1.05);
         bg.addColorStop(0, 'rgba(255,205,150,' + (0.20 * boost * shimmer).toFixed(3) + ')');
-        bg.addColorStop(0.45, 'rgba(175,130,255,' + (0.14 * boost * shimmer).toFixed(3) + ')');
-        bg.addColorStop(1, 'rgba(110,80,255,0)');
+        bg.addColorStop(0.45, 'rgba(110,200,140,' + (0.14 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(70,160,100,0)');
         ctx.fillStyle = bg;
         ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.05, 0, TAU); ctx.fill();
 
@@ -870,9 +870,9 @@
         const h = 150 + 60 * frac;
         const pw = 24 + 10 * frac;
         const pg = ctx.createLinearGradient(0, 0, 0, -h);
-        pg.addColorStop(0, 'rgba(205,185,255,' + (0.42 * boost * shimmer).toFixed(3) + ')');
-        pg.addColorStop(0.4, 'rgba(140,125,255,' + (0.24 * boost * shimmer).toFixed(3) + ')');
-        pg.addColorStop(1, 'rgba(90,80,220,0)');
+        pg.addColorStop(0, 'rgba(210,235,180,' + (0.42 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(0.4, 'rgba(100,180,130,' + (0.24 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(1, 'rgba(60,140,90,0)');
         ctx.fillStyle = pg;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.5, 0);
@@ -884,8 +884,8 @@
         // Bright core column: warm white fading to cyan
         const pg2 = ctx.createLinearGradient(0, 0, 0, -h * 0.8);
         pg2.addColorStop(0, 'rgba(255,250,235,' + (0.5 * boost * shimmer).toFixed(3) + ')');
-        pg2.addColorStop(0.6, 'rgba(190,230,255,' + (0.22 * boost * shimmer).toFixed(3) + ')');
-        pg2.addColorStop(1, 'rgba(130,200,255,0)');
+        pg2.addColorStop(0.6, 'rgba(230,240,190,' + (0.22 * boost * shimmer).toFixed(3) + ')');
+        pg2.addColorStop(1, 'rgba(140,220,150,0)');
         ctx.fillStyle = pg2;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.18, 0);
@@ -901,7 +901,7 @@
           const rr = z.radius * (0.25 + ph * 0.85);
           const a = (1 - ph) * (1 - ph) * 0.5 * boost;
           ctx.strokeStyle = k === 0
-            ? 'rgba(190,175,255,' + a.toFixed(3) + ')'
+            ? 'rgba(150,230,170,' + a.toFixed(3) + ')'
             : 'rgba(255,205,140,' + (a * 0.8).toFixed(3) + ')';
           ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
@@ -918,7 +918,7 @@
           const ma = (1 - rise) * boost;
           ctx.fillStyle = m % 2 === 0
             ? 'rgba(255,205,135,' + (ma * 0.9).toFixed(3) + ')'
-            : 'rgba(160,215,255,' + (ma * 0.85).toFixed(3) + ')';
+            : 'rgba(170,240,160,' + (ma * 0.85).toFixed(3) + ')';
           ctx.beginPath();
           ctx.arc(mx, my, 1.8 + 1.4 * (1 - rise), 0, TAU);
           ctx.fill();
@@ -977,8 +977,8 @@
     if (by < bounds.t) by = bounds.t;
     const px = U.clamp(x, bx + 12, bx + w - 12);
     ctx.save();
-    ctx.fillStyle = 'rgba(13,9,24,0.88)';
-    ctx.strokeStyle = active ? 'rgba(255,176,92,0.95)' : 'rgba(172,146,240,0.55)';
+    ctx.fillStyle = 'rgba(44,36,25,0.94)';
+    ctx.strokeStyle = active ? 'rgba(255,209,102,0.95)' : 'rgba(143,123,85,0.85)';
     ctx.lineWidth = 1.5;
     U.roundRect(ctx, bx, by, w, h, 7);
     ctx.fill();
@@ -1006,11 +1006,11 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(z.code, bx + 14.5, by + 13.5);
-    ctx.fillStyle = '#eeeaf8';
+    ctx.fillStyle = '#f1e7cf';
     ctx.font = '700 11px ' + FONT_SANS;
     ctx.textAlign = 'left';
     ctx.fillText(label, bx + 29, by + 13.5);
-    ctx.fillStyle = '#ffb87a';
+    ctx.fillStyle = '#ffe066';
     ctx.font = '700 11px ' + FONT_MONO;
     ctx.textAlign = 'right';
     ctx.fillText(distText, bx + w - 9, by + 13.5);
@@ -1177,7 +1177,7 @@
     ctx.rotate(ang);
     ctx.fillStyle = active
       ? '#ffd492'
-      : 'rgba(168,142,242,' + (0.72 + 0.24 * pulse).toFixed(3) + ')';
+      : 'rgba(200,170,110,' + (0.72 + 0.24 * pulse).toFixed(3) + ')';
     ctx.beginPath();
     ctx.moveTo(34, 0);
     ctx.lineTo(16, -9);
@@ -1187,85 +1187,99 @@
     ctx.fill();
     ctx.restore();
     // badge with a faint inner rune ring
-    ctx.fillStyle = 'rgba(13,9,24,0.9)';
+    ctx.fillStyle = 'rgba(44,36,25,0.95)';
     ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
     ctx.strokeStyle = active
       ? 'rgba(255,170,90,' + (0.7 + 0.25 * pulse).toFixed(3) + ')'
-      : 'rgba(176,148,245,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
+      : 'rgba(160,140,96,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(190,165,255,0.34)';
+    ctx.strokeStyle = 'rgba(255,209,102,0.34)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(0, 0, 11.6, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#ffbb78';
+    ctx.fillStyle = '#ffd166';
     ctx.font = '800 13px ' + FONT_MONO;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(z.code, 0, 1);
     // distance pill, pulled inward from the badge (its footprint is accounted for above)
     const tx = -dx * PTR_PILL_OFF, ty = -dy * PTR_PILL_OFF;
-    ctx.fillStyle = 'rgba(13,9,24,0.86)';
+    ctx.fillStyle = 'rgba(44,36,25,0.93)';
     U.roundRect(ctx, tx - tw / 2, ty - 9, tw, 18, 6);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(160,132,240,0.32)';
+    ctx.strokeStyle = 'rgba(143,123,85,0.5)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#e5e0f1';
+    ctx.fillStyle = '#f1e7cf';
     ctx.font = '700 10px ' + FONT_MONO;
     ctx.fillText(distText, tx, ty + 0.5);
     ctx.restore();
     return placedN + 1;
   }
 
-  function drawStick(ctx, ox, oy, stick, label, color, ghost) {
-    const R = RS.INPUT_STICK_RADIUS || 54;
+  // OSRS-flavoured virtual thumb stick. Ghost state (idle) draws a faint ring
+  // at the stick origin; active state follows the thumb.
+  function drawStick(ctx, ox, oy, stick, R, ghost, isMove) {
+    const rad = R || 54;
     ctx.save();
-    ctx.globalAlpha = ghost ? 0.55 : 1;
-    ctx.fillStyle = ghost ? 'rgba(13,9,24,0.18)' : 'rgba(13,9,24,0.36)';
-    ctx.beginPath(); ctx.arc(ox, oy, R + 4, 0, TAU); ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = ghost ? 1.6 : 2.4;
-    ctx.beginPath(); ctx.arc(ox, oy, R, 0, TAU); ctx.stroke();
-    // inner dashed rune ring
+    ctx.globalAlpha = ghost ? 0.5 : 1;
+    // stone disc backdrop
+    ctx.fillStyle = ghost ? 'rgba(24,16,9,0.22)' : 'rgba(24,16,9,0.38)';
+    ctx.beginPath(); ctx.arc(ox, oy, rad + 3, 0, TAU); ctx.fill();
+    // outer ring
+    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.42)' : 'rgba(255,214,128,0.95)';
+    ctx.lineWidth = ghost ? 2 : 3;
+    ctx.beginPath(); ctx.arc(ox, oy, rad, 0, TAU); ctx.stroke();
+    // inner rune ring
     ctx.save();
     ctx.setLineDash(DASH_STICK);
-    ctx.strokeStyle = 'rgba(178,150,245,0.30)';
+    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.20)' : 'rgba(255,226,170,0.55)';
     ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(ox, oy, R * 0.72, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ox, oy, rad * 0.7, 0, TAU); ctx.stroke();
     ctx.restore();
     // cardinal tick marks
-    ctx.strokeStyle = ghost ? 'rgba(214,206,235,0.10)' : 'rgba(214,206,235,0.24)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.18)' : 'rgba(255,226,170,0.5)';
+    ctx.lineWidth = 1.6;
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI / 2;
       ctx.beginPath();
-      ctx.moveTo(ox + Math.cos(a) * (R - 8), oy + Math.sin(a) * (R - 8));
-      ctx.lineTo(ox + Math.cos(a) * (R - 2), oy + Math.sin(a) * (R - 2));
+      ctx.moveTo(ox + Math.cos(a) * (rad - 8), oy + Math.sin(a) * (rad - 8));
+      ctx.lineTo(ox + Math.cos(a) * (rad - 2), oy + Math.sin(a) * (rad - 2));
       ctx.stroke();
     }
     let kx = ox, ky = oy;
     if (!ghost && stick.mag > 0) {
-      const m = Math.min(1, stick.mag / R);
-      kx = ox + (stick.dx / stick.mag) * R * m;
-      ky = oy + (stick.dy / stick.mag) * R * m;
+      const m = Math.min(1, stick.mag / Math.max(1, stick.radius || rad));
+      kx = ox + (stick.dx / stick.mag) * rad * m;
+      ky = oy + (stick.dy / stick.mag) * rad * m;
     }
-    ctx.fillStyle = ghost ? 'rgba(255,160,80,0.10)' : 'rgba(255,160,80,0.30)';
-    ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.fill();
-    ctx.strokeStyle = color;
+    // thumb knob — warm amber for movement, ember red-gold for aim
+    const knobR = Math.max(14, rad * 0.38);
+    const g = ctx.createRadialGradient(kx - knobR * 0.3, ky - knobR * 0.3, 1, kx, ky, knobR);
+    if (isMove) {
+      g.addColorStop(0, ghost ? 'rgba(255,230,170,0.26)' : 'rgba(255,232,175,0.9)');
+      g.addColorStop(1, ghost ? 'rgba(190,140,60,0.12)' : 'rgba(168,112,42,0.85)');
+    } else {
+      g.addColorStop(0, ghost ? 'rgba(255,180,120,0.26)' : 'rgba(255,190,130,0.92)');
+      g.addColorStop(1, ghost ? 'rgba(190,80,40,0.12)' : 'rgba(170,70,30,0.88)');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(kx, ky, knobR, 0, TAU); ctx.fill();
+    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.38)' : '#ffd98a';
     ctx.lineWidth = ghost ? 1.6 : 2.2;
-    ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(kx, ky, knobR, 0, TAU); ctx.stroke();
     if (ghost) {
-      ctx.fillStyle = 'rgba(214,206,235,0.55)';
-      ctx.font = '700 9.5px ' + FONT_MONO;
+      ctx.fillStyle = 'rgba(236,214,168,0.55)';
+      ctx.font = '700 ' + Math.max(8, Math.round(rad * 0.17)) + 'px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, ox, oy + 1);
+      ctx.fillText(isMove ? 'MOVE' : 'AIM', ox, oy + 1);
     } else {
-      ctx.strokeStyle = 'rgba(255,196,130,0.55)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(255,214,128,0.55)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(kx, ky); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,214,160,0.78)';
-      ctx.beginPath(); ctx.arc(ox, oy, 2.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,236,190,0.85)';
+      ctx.beginPath(); ctx.arc(ox, oy, 2.4, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -1306,45 +1320,36 @@
 
     if (input.isTouchUI()) {
       const layout = RS.UI.getTouchLayout();
-      const lp = layout ? layout.leftStick : { x: 78, y: H - 104 };
-      const rp = layout ? layout.rightStick : { x: W - 78, y: H - 104 };
-      if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, 'MOVE', 'rgba(214,206,235,0.85)', false);
-      else drawStick(ctx, lp.x, lp.y, input.left, 'MOVE', 'rgba(214,206,235,0.55)', true);
-      if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, 'AIM', 'rgba(255,172,92,0.92)', false);
-      else drawStick(ctx, rp.x, rp.y, input.right, 'AIM', 'rgba(255,172,92,0.62)', true);
+      const ghostR = (layout && layout.ghostR) || 56;
+      if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, ghostR, false, true);
+      else if (layout && layout.leftStick) drawStick(ctx, layout.leftStick.x, layout.leftStick.y, input.left, ghostR, true, true);
+      if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, ghostR, false, false);
     } else {
       // Desktop arcane sigil reticle
       const mx = input.mouse.x, my = input.mouse.y;
       ctx.save();
       ctx.translate(mx, my);
-      ctx.strokeStyle = 'rgba(255,174,96,0.9)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, TAU); ctx.stroke();
+      // Gold OSRS crosshair: four ticks, a thin ring and a bright centre dot.
+      ctx.strokeStyle = 'rgba(40,26,10,0.75)';
+      ctx.lineWidth = 4.4;
       ctx.beginPath();
-      ctx.moveTo(-15, 0); ctx.lineTo(-6, 0);
-      ctx.moveTo(6, 0); ctx.lineTo(15, 0);
-      ctx.moveTo(0, -15); ctx.lineTo(0, -6);
-      ctx.moveTo(0, 6); ctx.lineTo(0, 15);
+      ctx.moveTo(-16, 0); ctx.lineTo(-5, 0);
+      ctx.moveTo(5, 0); ctx.lineTo(16, 0);
+      ctx.moveTo(0, -16); ctx.lineTo(0, -5);
+      ctx.moveTo(0, 5); ctx.lineTo(0, 16);
       ctx.stroke();
-      // rotating violet sigil marks at the diagonals
-      ctx.save();
-      ctx.rotate(time * 0.9);
-      ctx.strokeStyle = 'rgba(180,155,255,0.82)';
+      ctx.strokeStyle = 'rgba(255,214,128,0.95)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0); ctx.lineTo(-5, 0);
+      ctx.moveTo(5, 0); ctx.lineTo(16, 0);
+      ctx.moveTo(0, -16); ctx.lineTo(0, -5);
+      ctx.moveTo(0, 5); ctx.lineTo(0, 16);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,236,190,0.85)';
       ctx.lineWidth = 1.4;
-      for (let k = 0; k < 4; k++) {
-        const a = Math.PI / 4 + k * Math.PI / 2;
-        const c = Math.cos(a), s = Math.sin(a);
-        ctx.beginPath();
-        ctx.moveTo(c * 10.5, s * 10.5);
-        ctx.lineTo(c * 13.5, s * 13.5);
-        ctx.stroke();
-      }
-      ctx.restore();
-      // cyan-violet inner ring
-      ctx.strokeStyle = 'rgba(160,200,255,0.78)';
-      ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, TAU); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,220,170,0.95)';
+      ctx.fillStyle = 'rgba(255,236,190,0.95)';
       ctx.beginPath(); ctx.arc(0, 0, 1.7, 0, TAU); ctx.fill();
       ctx.restore();
     }
@@ -1483,8 +1488,7 @@
     spawnMetalImpact,
     spawnConstructImpact: spawnMetalImpact,
     spawnSmoke,
-    spawnMuzzle,
-    spawnCastFlash: spawnMuzzle,
+    spawnCastFlash,
     spawnExplosion,
     spawnShockwave,
     spawnBlood,

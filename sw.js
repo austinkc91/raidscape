@@ -4,7 +4,7 @@
 // and the precached shell keeps the game fully playable offline.
 // Bump CACHE_VERSION whenever the asset list or caching rules change.
 (function () {
-  const CACHE_VERSION = 'v2';
+  const CACHE_VERSION = 'v3';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
 
   const PRECACHE = [
