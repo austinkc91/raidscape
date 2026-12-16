@@ -13,29 +13,36 @@
 
   // ------------------------------------------------------------ containers
   const CONTAINER_TYPES = {
-    crate:  { name: 'Supply Crate',     icon: 'crate',   searchTime: 0.9,  w: 46, h: 38, r: 25, solid: true },
-    locker: { name: 'Equipment Locker', icon: 'locker',  searchTime: 1.15, w: 34, h: 40, r: 23, solid: true },
-    wreck:  { name: 'Wrecked Machine',  icon: 'wreckIco', searchTime: 1.5, w: 58, h: 44, r: 31, solid: true },
-    drop:   { name: 'Salvage Pile',     icon: 'pile',    searchTime: DROP_SEARCH_TIME, w: 30, h: 30, r: 16, solid: false },
+    crate:  { name: 'Reliquary Chest',  icon: 'crate',    searchTime: 0.9,  w: 46, h: 38, r: 25, solid: true },
+    locker: { name: 'Vault Coffer',     icon: 'locker',   searchTime: 1.15, w: 34, h: 40, r: 23, solid: true },
+    wreck:  { name: 'Crystal Shrine',   icon: 'wreckIco', searchTime: 1.5, w: 58, h: 44, r: 31, solid: true },
+    drop:   { name: 'Remains Pile',     icon: 'pile',     searchTime: DROP_SEARCH_TIME, w: 30, h: 30, r: 16, solid: false },
   };
 
   // Weighted tables per tier. Higher tiers hold rarer loot.
   const TABLES = {
     1: [
-      ['scrap_metal', 30], ['wiring', 22], ['ammo_pistol', 10], ['ammo_smg', 9], ['ammo_rifle', 9],
-      ['bandage', 9], ['ore', 7], ['biogel', 11], ['circuit', 4], ['medkit', 3],
+      ['scrap_metal', 30], ['wiring', 22], ['ore', 11], ['biogel', 12],
+      ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['mana_potion', 7],
+      ['ether', 8], ['circuit', 4], ['medkit', 3],
     ],
     2: [
-      ['wiring', 15], ['ore', 14], ['circuit', 14], ['scrap_metal', 9], ['biogel', 7],
-      ['ammo_rifle', 10], ['ammo_shotgun', 6], ['ammo_dmr', 5],
-      ['bandage', 8], ['medkit', 9], ['stim', 3], ['coolant', 6],
-      ['vest', 4], ['rig', 2], ['pistol', 3], ['smg', 3], ['shotgun', 1.4], ['dmr', 1.2],
+      ['wiring', 15], ['ore', 14], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
+      ['circuit', 12], ['coolant', 6], ['rune_storm', 6], ['mana_potion', 8], ['greater_mana', 4],
+      ['bandage', 8], ['medkit', 9], ['stim', 3],
+      ['vest', 4], ['rig', 2], ['wand', 3], ['sword', 3], ['shortbow', 2.6], ['orb', 2],
     ],
     3: [
-      ['circuit', 17], ['coolant', 15], ['rare_core', 13], ['void_core', 1.4],
-      ['stim', 10], ['medkit', 8], ['ammo_dmr', 6], ['ammo_lmg', 6], ['ammo_shotgun', 6], ['ammo_rail', 4],
+      ['circuit', 17], ['coolant', 15], ['rare_core', 12], ['ether', 6],
+      ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5],
       ['plates', 3], ['exo', 1.5], ['titan', 0.5],
-      ['shotgun', 3], ['dmr', 3], ['lmg', 2], ['rail', 1.1], ['bandage', 5],
+      ['staff', 3], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 1.6], ['orb_thunder', 1.3], ['bandage', 5],
+    ],
+    4: [
+      ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],
+      ['greater_mana', 8], ['stim', 6], ['coolant', 8], ['circuit', 8],
+      ['exo', 3], ['titan', 1.6], ['plates', 3],
+      ['staff_inferno', 2.4], ['staff_void', 1.5], ['staff_tempest', 1.6], ['tome_ruin', 2], ['stormbow', 2], ['exo', 2],
     ],
   };
 
@@ -60,14 +67,19 @@
     list.push({ id: id, count: count });
   }
 
-  function rollItem(id, rng, tier) {
-    const def = RS.ITEMS[id];
+  // Higher tiers roll enchanted (`base~affix`) weapons and armour more often.
+  const AFFIX_CHANCE = { 1: 0.08, 2: 0.38, 3: 0.62, 4: 0.82 };
+
+  function rollQuantity(def, rng, tier) {
     if (!def) return 1;
     if (def.cat === 'weapon' || def.cat === 'armor') return 1;
-    if (def.cat === 'consumable') return 1;
-    if (def.cat === 'ammo') return 1 + (rng() < 0.4 ? 1 : 0);
+    if (def.cat === 'consumable') {
+      // Runes and potions occasionally come in pairs.
+      if (def.id === 'mana_potion' || def.id.indexOf('rune_') === 0) return 1 + (rng() < 0.35 ? 1 : 0);
+      return 1;
+    }
     // materials
-    const max = tier >= 2 ? 2 : 3;
+    const max = tier >= 3 ? 3 : 2;
     return 1 + Math.floor(rng() * max);
   }
 
@@ -76,8 +88,13 @@
     const items = [];
     const mul = RS.Skills ? RS.Skills.rarityWeightMul : null;
     for (let i = 0; i < rolls; i++) {
-      const id = pickWeighted(table, rng, mul);
-      mergeStack(items, id, rollItem(id, rng, tier));
+      let id = pickWeighted(table, rng, mul);
+      const baseDef = RS.ITEMS[id];
+      if (baseDef && (baseDef.cat === 'weapon' || baseDef.cat === 'armor') &&
+          RS.Items && RS.Items.randomAffixVariant && rng() < (AFFIX_CHANCE[tier] || 0.1)) {
+        id = RS.Items.randomAffixVariant(id, rng) || id;
+      }
+      mergeStack(items, id, rollQuantity(RS.ITEMS[id], rng, tier));
     }
     return items;
   }
@@ -168,12 +185,13 @@
 
   // Roll an enemy's drop. Returns [{id, count}] and never an empty list.
   function rollEnemyDrop(enemy) {
-    const tier = U.clamp(enemy && enemy.lootTier ? enemy.lootTier : 1, 1, 3);
+    const tier = U.clamp(enemy && enemy.lootTier ? enemy.lootTier : 1, 1, 4);
     const rng = Math.random;
     let rolls;
     if (tier === 1) rolls = 1 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 2) rolls = 2 + (rng() < 0.5 ? 1 : 0);
-    else rolls = 3 + (rng() < 0.55 ? 1 : 0);
+    else if (tier === 3) rolls = 3 + (rng() < 0.55 ? 1 : 0);
+    else rolls = 4 + (rng() < 0.6 ? 1 : 0);
     const items = rollFromTable(tier, rolls, rng);
     if (!items.length) items.push({ id: 'scrap_metal', count: 1 });
     return items;
@@ -234,7 +252,7 @@
       return c;
     }
 
-    // 1. One supply crate near the drop point, in the open, so players learn to loot.
+    // 1. One reliquary chest near the drop point, in the open, so players learn to loot.
     for (let a = 0; a < 90; a++) {
       const ang = rng() * TAU;
       const dist = 200 + rng() * 190;
@@ -248,7 +266,7 @@
       break;
     }
 
-    // 2. Equipment lockers inside the five buildings.
+    // 2. Vault coffers inside the five ruins.
     const order = RS.BUILDINGS.map(function (_, i) { return i; });
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -285,7 +303,7 @@
       return false;
     }
 
-    // 3. Wrecked machines out in the yards.
+    // 3. Crystal shrines out in the ruined yards.
     for (let i = 0; i < 5; i++) {
       for (let a = 0; a < 140; a++) {
         const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
@@ -297,7 +315,7 @@
       }
     }
 
-    // 4. Supply crates scattered anywhere walkable.
+    // 4. Reliquary chests scattered anywhere walkable.
     for (let i = 0; i < 7; i++) {
       for (let a = 0; a < 160; a++) {
         const x = TILE * 2.2 + rng() * (world.w - TILE * 4.4);
@@ -313,8 +331,8 @@
 
   // ------------------------------------------------------------ harvest nodes
   const NODE_TYPES = {
-    ore:   { name: 'Ore Deposit', verb: 'MINE',    prog: 'MINING',    icon: 'ore',        item: 'ore',        yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 26, r: 28, w: 62, h: 50, solid: true },
-    scrap: { name: 'Scrap Heap',  verb: 'SALVAGE', prog: 'SALVAGING', icon: 'scrap_metal', item: 'scrap_metal', yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true },
+    ore:   { name: 'Rune Ore Vein',   verb: 'MINE',  prog: 'MINING',    icon: 'ore',        item: 'ore',        yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 26, r: 28, w: 62, h: 50, solid: true },
+    scrap: { name: 'Ruined Reliquary', verb: 'GATHER', prog: 'GATHERING', icon: 'scrap_metal', item: 'scrap_metal', yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true },
   };
 
   function buildMapNodes(world, seed) {
@@ -399,11 +417,11 @@
       return false;
     }
 
-    // Starter nodes right outside the drop point: one scrap heap and one ore deposit.
+    // Starter nodes right outside the drop point: one ruined reliquary and one rune ore vein.
     nearSpawn('scrap', 170, 330);
     nearSpawn('ore', 200, 370);
 
-    // Ore deposits out in the yards and industrial lots.
+    // Rune ore veins out in the ruins and old yards.
     for (let i = 0; i < 3; i++) {
       for (let a = 0; a < 180; a++) {
         const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
@@ -415,7 +433,7 @@
       }
     }
 
-    // Scrap heaps scattered across the sector.
+    // Ruined reliquaries scattered across the sector.
     for (let i = 0; i < 5; i++) {
       for (let a = 0; a < 180; a++) {
         const x = TILE * 2.4 + rng() * (world.w - TILE * 4.8);
@@ -434,92 +452,100 @@
     const w = 46, h = 38;
     const open = con.state !== 'closed';
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    U.roundRect(ctx, -w / 2 + 5, -h / 2 + 7, w, h, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.46)';
+    U.roundRect(ctx, -w / 2 + 5, -h / 2 + 7, w, h, 7);
     ctx.fill();
 
     if (open) {
-      U.roundRect(ctx, -w / 2, -h / 2, w, h, 5);
+      U.roundRect(ctx, -w / 2, -h / 2, w, h, 6);
       const ig = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-      ig.addColorStop(0, '#0b1016');
-      ig.addColorStop(1, '#1b242e');
+      ig.addColorStop(0, '#0d0b1c');
+      ig.addColorStop(1, '#241a3a');
       ctx.fillStyle = ig;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(7,11,15,0.9)';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(6,4,12,0.92)';
+      ctx.lineWidth = 2.3;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(130,155,180,0.26)';
+      ctx.strokeStyle = 'rgba(170,140,255,0.22)';
       ctx.lineWidth = 1.2;
       U.roundRect(ctx, -w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 3);
       ctx.stroke();
-      // lid flipped open
+      // lid propped open
       ctx.save();
-      ctx.translate(0, -h / 2 - 5);
-      ctx.rotate(-0.06);
-      U.roundRect(ctx, -w / 2, -7, w, 14, 4);
-      const lg = ctx.createLinearGradient(0, -7, 0, 7);
-      lg.addColorStop(0, '#63758a');
-      lg.addColorStop(1, '#2a3541');
+      ctx.translate(0, -h / 2 - 6);
+      ctx.rotate(-0.18);
+      U.roundRect(ctx, -w / 2, -8, w, 15, 4);
+      const lg = ctx.createLinearGradient(0, -8, 0, 7);
+      lg.addColorStop(0, '#7c6c50');
+      lg.addColorStop(0.5, '#4c3f2c');
+      lg.addColorStop(1, '#241b10');
       ctx.fillStyle = lg;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(7,11,15,0.9)';
+      ctx.strokeStyle = 'rgba(6,4,10,0.92)';
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#e8833a';
-      ctx.fillRect(-10, -2.2, 20, 4.4);
+      ctx.strokeStyle = 'rgba(232,188,110,0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 3, -4.5); ctx.lineTo(w / 2 - 3, -4.5); ctx.stroke();
+      ctx.fillStyle = '#e8c07a';
+      ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,36,10,0.8)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
       ctx.restore();
       if (con.items && con.items.length) {
         const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
-        ctx.fillStyle = 'rgba(255,150,70,' + (0.16 + 0.22 * p).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(-5, 3, 9 + p * 2, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,205,140,' + (0.5 + 0.4 * p).toFixed(3) + ')';
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(190,150,255,' + (0.18 + 0.24 * p).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(-5, 3, 10 + p * 2, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(225,205,255,' + (0.55 + 0.4 * p).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(-5, 3, 2.4, 0, TAU); ctx.fill();
         ctx.beginPath(); ctx.arc(6, 6, 1.8, 0, TAU); ctx.fill();
       }
     } else {
-      U.roundRect(ctx, -w / 2, -h / 2, w, h, 5);
+      U.roundRect(ctx, -w / 2, -h / 2, w, h, 6);
       const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-      g.addColorStop(0, '#6b7f93');
-      g.addColorStop(0.45, '#42525f');
-      g.addColorStop(1, '#232d37');
+      g.addColorStop(0, '#6e5d43');
+      g.addColorStop(0.45, '#4a3d2c');
+      g.addColorStop(1, '#241b11');
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(7,11,15,0.92)';
+      ctx.strokeStyle = 'rgba(6,4,8,0.95)';
       ctx.lineWidth = 2.4;
       ctx.stroke();
-      U.roundRect(ctx, -w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 3);
-      ctx.fillStyle = 'rgba(10,15,21,0.2)';
+      // arched lid band
+      ctx.fillStyle = '#3a2e1e';
+      U.roundRect(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, 9, 3);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(200,220,240,0.14)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      // orange bands
-      ctx.fillStyle = '#e8833a';
-      U.roundRect(ctx, -w / 2 + 6, -h / 2 + 8, 4.5, h - 16, 2);
-      ctx.fill();
-      U.roundRect(ctx, w / 2 - 10.5, -h / 2 + 8, 4.5, h - 16, 2);
-      ctx.fill();
-      // latch
-      U.roundRect(ctx, -7, -5.5, 14, 11, 2.5);
-      ctx.fillStyle = '#1a222c';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(220,235,250,0.25)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = '#ffb066';
-      ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.fill();
-      // rivets
-      ctx.fillStyle = 'rgba(8,12,16,0.75)';
-      const rp = [[-14, -11], [14, -11], [-14, 11], [14, 11]];
+      ctx.strokeStyle = 'rgba(232,188,110,0.8)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 4, -h / 2 + 6.5); ctx.lineTo(w / 2 - 4, -h / 2 + 6.5); ctx.stroke();
+      // iron bands
+      ctx.fillStyle = '#2a2b36';
+      ctx.fillRect(-w / 2 + 5, -h / 2 + 12, 4, h - 16);
+      ctx.fillRect(w / 2 - 9, -h / 2 + 12, 4, h - 16);
+      // rune medallion latch
+      ctx.fillStyle = '#1c1428';
+      ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#e8c07a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, 8.2, 0, TAU); ctx.stroke();
+      const p = 0.5 + 0.5 * Math.sin(time * 3.4 + (con.seed % 60));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(190,150,255,' + (0.25 + 0.25 * p).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(220,195,255,' + (0.6 + 0.4 * p).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, TAU); ctx.fill();
+      // corner rivets
+      ctx.fillStyle = 'rgba(10,8,12,0.7)';
       for (let i = 0; i < 4; i++) {
-        ctx.beginPath(); ctx.arc(rp[i][0], rp[i][1], 1.5, 0, TAU); ctx.fill();
+        const rx = (i % 2 === 0 ? -1 : 1) * (w / 2 - 7), ry = (i < 2 ? -1 : 1) * (h / 2 - 7);
+        ctx.beginPath(); ctx.arc(rx, ry, 1.5, 0, TAU); ctx.fill();
       }
-      // LED
-      const p = 0.5 + 0.5 * Math.sin(time * 3.2 + (con.seed % 60));
-      ctx.fillStyle = 'rgba(95,224,160,' + (0.16 * p).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(15.5, -13.5, 6.5, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(95,224,160,' + (0.55 + 0.45 * p).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(15.5, -13.5, 2.2, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -528,93 +554,99 @@
     const w = 34, h = 40;
     const open = con.state !== 'closed';
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    U.roundRect(ctx, -w / 2 + 5, -h / 2 + 7, w, h, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.46)';
+    U.roundRect(ctx, -w / 2 + 5, -h / 2 + 7, w, h, 7);
     ctx.fill();
 
     if (open) {
       // door swung open to the left
       ctx.save();
       ctx.translate(-w / 2 - 9, 0);
-      ctx.rotate(-0.12);
+      ctx.rotate(-0.14);
       U.roundRect(ctx, -5, -h / 2 + 1, 10, h - 2, 3);
       const dg = ctx.createLinearGradient(-5, 0, 5, 0);
-      dg.addColorStop(0, '#5c7064');
-      dg.addColorStop(1, '#2a3832');
+      dg.addColorStop(0, '#5c5870');
+      dg.addColorStop(1, '#252238');
       ctx.fillStyle = dg;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(7,11,15,0.9)';
+      ctx.strokeStyle = 'rgba(6,4,10,0.9)';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
     }
 
-    U.roundRect(ctx, -w / 2, -h / 2, w, h, 5);
+    U.roundRect(ctx, -w / 2, -h / 2, w, h, 6);
     if (open) {
       const ig = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-      ig.addColorStop(0, '#0b1015');
-      ig.addColorStop(1, '#1b252b');
+      ig.addColorStop(0, '#0c0a1b');
+      ig.addColorStop(1, '#241b3a');
       ctx.fillStyle = ig;
     } else {
       const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
-      g.addColorStop(0, '#5d7a6c');
-      g.addColorStop(0.5, '#3a5047');
-      g.addColorStop(1, '#1f2c27');
+      g.addColorStop(0, '#6f6780');
+      g.addColorStop(0.5, '#413b52');
+      g.addColorStop(1, '#211d30');
       ctx.fillStyle = g;
     }
     ctx.fill();
-    ctx.strokeStyle = 'rgba(7,11,15,0.92)';
+    ctx.strokeStyle = 'rgba(6,4,10,0.94)';
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
     if (!open) {
-      // door seam + handle
-      ctx.strokeStyle = 'rgba(8,12,15,0.55)';
+      // arched capstone
+      ctx.fillStyle = '#2c2740';
+      ctx.beginPath();
+      ctx.arc(0, -h / 2 + 6, w / 2 - 2, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(232,188,110,0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // door seam + ring handle
+      ctx.strokeStyle = 'rgba(8,6,12,0.55)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, -h / 2 + 5);
+      ctx.moveTo(0, -h / 2 + 12);
       ctx.lineTo(0, h / 2 - 5);
       ctx.stroke();
-      ctx.fillStyle = '#1a2328';
-      U.roundRect(ctx, 3.5, -5, 3.6, 10, 1.6);
-      ctx.fill();
-      ctx.fillStyle = '#ffb066';
-      U.roundRect(ctx, 4.4, -1.4, 1.8, 2.8, 0.8);
-      ctx.fill();
-      // vents
-      ctx.strokeStyle = 'rgba(10,14,18,0.6)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#e8c07a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(4.8, -1, 3.4, 0, TAU); ctx.stroke();
+      // engraved rune band
+      ctx.strokeStyle = 'rgba(190,160,255,0.7)';
+      ctx.lineWidth = 1.4;
       for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(-w / 2 + 5, -h / 2 + 8 + i * 3.4);
-        ctx.lineTo(-6, -h / 2 + 8 + i * 3.4);
-        ctx.stroke();
+        const yy = -h / 2 + 16 + i * 4.4;
+        ctx.beginPath(); ctx.moveTo(-w / 2 + 5, yy); ctx.lineTo(-3, yy); ctx.stroke();
       }
-      // keypad
-      ctx.fillStyle = '#161d22';
-      U.roundRect(ctx, -w / 2 + 5, 8, 9, 8, 1.6);
+      // brass band + keyhole plate
+      ctx.fillStyle = '#b08a4c';
+      ctx.fillRect(-w / 2 + 1.6, h / 2 - 8, w - 3.2, 3.2);
+      ctx.fillStyle = '#1c1628';
+      U.roundRect(ctx, -w / 2 + 5, 9, 9, 8, 1.6);
       ctx.fill();
       const p = 0.5 + 0.5 * Math.sin(time * 3.6 + (con.seed % 40));
-      ctx.fillStyle = 'rgba(95,224,160,' + (0.55 + 0.45 * p).toFixed(3) + ')';
-      ctx.fillRect(-w / 2 + 7, 10.5, 5, 1.6);
-      ctx.fillRect(-w / 2 + 7, 13, 3, 1.2);
-      // orange band
-      ctx.fillStyle = '#e8833a';
-      ctx.fillRect(-w / 2 + 1.6, h / 2 - 8, w - 3.2, 3.4);
+      ctx.fillStyle = 'rgba(170,215,255,' + (0.55 + 0.45 * p).toFixed(3) + ')';
+      ctx.fillRect(-w / 2 + 7, 11.5, 5, 1.6);
+      ctx.fillRect(-w / 2 + 7, 14, 3, 1.2);
       // highlight
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      U.roundRect(ctx, -w / 2 + 3, -h / 2 + 3, w - 6, 3, 1.5);
+      U.roundRect(ctx, -w / 2 + 3, -h / 2 + 9, w - 6, 3, 1.5);
       ctx.fill();
     } else {
-      ctx.strokeStyle = 'rgba(130,155,170,0.22)';
+      ctx.strokeStyle = 'rgba(160,140,200,0.24)';
       ctx.lineWidth = 1.2;
       U.roundRect(ctx, -w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 3);
       ctx.stroke();
       if (con.items && con.items.length) {
         const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
-        ctx.fillStyle = 'rgba(255,150,70,' + (0.16 + 0.22 * p).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(2, 1, 9 + p * 2, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,205,140,' + (0.5 + 0.4 * p).toFixed(3) + ')';
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(190,150,255,' + (0.18 + 0.24 * p).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(2, 1, 10 + p * 2, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(225,205,255,' + (0.55 + 0.4 * p).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(2, 1, 2.4, 0, TAU); ctx.fill();
       }
     }
@@ -624,97 +656,99 @@
   function drawWreckArt(ctx, con, time) {
     const w = 58, h = 44;
     const open = con.state !== 'closed';
+    const cx = 4, cy = 0;
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    U.roundRect(ctx, -w / 2 + 7, -h / 2 + 9, w, h, 12);
+    ctx.fillStyle = 'rgba(0,0,0,0.46)';
+    ctx.beginPath(); ctx.ellipse(cx + 4, 13, 28, 17, 0, 0, TAU); ctx.fill();
+
+    // stone plinth
+    const pg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    pg.addColorStop(0, '#5a5262');
+    pg.addColorStop(0.5, '#38333f');
+    pg.addColorStop(1, '#1c1826');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + 8, -h / 2 + 15);
+    ctx.lineTo(w / 2 - 8, -h / 2 + 15);
+    ctx.lineTo(w / 2 - 4, h / 2 - 8);
+    ctx.lineTo(-w / 2 + 4, h / 2 - 8);
+    ctx.closePath();
     ctx.fill();
-
-    // body
-    U.roundRect(ctx, -w / 2, -h / 2, w, h, 12);
-    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-    g.addColorStop(0, '#5a626d');
-    g.addColorStop(0.5, '#363e48');
-    g.addColorStop(1, '#1c232b');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(6,10,14,0.92)';
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
-
-    // panels / cracks
-    ctx.strokeStyle = 'rgba(8,12,16,0.5)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-w / 2 + 8, -6); ctx.lineTo(-10, -6);
-    ctx.moveTo(-w / 2 + 8, 4); ctx.lineTo(-16, 4);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(150,185,210,0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(10, -h / 2 + 4); ctx.lineTo(18, -2); ctx.lineTo(12, 4);
-    ctx.moveTo(18, -2); ctx.lineTo(24, -9);
-    ctx.stroke();
-
-    // hazard strip
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-w / 2 + 4, h / 2 - 9, 18, 5);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(20,26,32,0.9)';
-    ctx.fillRect(-w / 2 + 4, h / 2 - 9, 18, 5);
-    ctx.strokeStyle = 'rgba(232,142,52,0.85)';
-    ctx.lineWidth = 2.4;
-    for (let i = -6; i < 24; i += 5) {
-      ctx.beginPath();
-      ctx.moveTo(-w / 2 + 4 + i, h / 2 - 4);
-      ctx.lineTo(-w / 2 + 4 + i + 5, h / 2 - 9);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // exposed core
-    const cx = 6, cy = 1;
-    if (open) {
-      ctx.fillStyle = '#0c1116';
-      ctx.beginPath(); ctx.arc(cx, cy, 11, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(120,150,175,0.35)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(cx, cy, 11, 0, TAU); ctx.stroke();
-      ctx.fillStyle = 'rgba(80,110,130,0.5)';
-      ctx.beginPath(); ctx.arc(cx, cy, 3.4, 0, TAU); ctx.fill();
-    } else {
-      const p = 0.5 + 0.5 * Math.sin(time * 3 + (con.seed % 70));
-      const rg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 22);
-      rg.addColorStop(0, 'rgba(255,160,80,' + (0.5 + 0.3 * p).toFixed(3) + ')');
-      rg.addColorStop(1, 'rgba(255,120,50,0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.arc(cx, cy, 22, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#1a232b';
-      ctx.beginPath(); ctx.arc(cx, cy, 11, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(232,142,52,0.85)';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(cx, cy, 8.4, 0, TAU); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,180,100,' + (0.65 + 0.35 * p).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, TAU); ctx.fill();
-    }
-
-    // dangling wires
-    ctx.strokeStyle = '#232c35';
+    ctx.strokeStyle = 'rgba(6,4,10,0.9)';
     ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-w / 2 + 3, -h / 2 + 8);
-    ctx.quadraticCurveTo(-w / 2 - 7, -h / 2 + 2, -w / 2 - 3, -h / 2 - 6);
-    ctx.moveTo(-w / 2 + 1, h / 2 - 6);
-    ctx.quadraticCurveTo(-w / 2 - 8, h / 2 + 1, -w / 2 - 2, h / 2 + 6);
     ctx.stroke();
-    ctx.fillStyle = '#ff8a3d';
-    ctx.beginPath(); ctx.arc(-w / 2 - 3, -h / 2 - 6, 1.8, 0, TAU); ctx.fill();
+    // cracked stone seams
+    ctx.strokeStyle = 'rgba(16,12,24,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-13, -h / 2 + 18); ctx.lineTo(-9, 2); ctx.lineTo(-12, 12);
+    ctx.moveTo(15, -h / 2 + 18); ctx.lineTo(11, 4); ctx.lineTo(14, 13);
+    ctx.stroke();
+    // step
+    ctx.fillStyle = '#252031';
+    U.roundRect(ctx, -w / 2 + 1, h / 2 - 8, w - 2, 7, 3);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(6,4,10,0.9)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    // rune band
+    ctx.strokeStyle = open ? 'rgba(150,130,200,0.35)' : 'rgba(200,170,255,0.78)';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.moveTo(-w / 2 + 10, -h / 2 + 20); ctx.lineTo(w / 2 - 10, -h / 2 + 20); ctx.stroke();
 
-    if (open && con.items && con.items.length) {
-      const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
-      ctx.fillStyle = 'rgba(255,205,140,' + (0.45 + 0.4 * p).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, TAU); ctx.fill();
+    // crystal cluster
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed % 70));
+    const shards = [
+      { x: cx - 15, y: -2, w: 11, h: 27, rot: -0.3, c1: '#9a7bff', c2: '#4c2d9e' },
+      { x: cx + 14, y: -1, w: 10, h: 24, rot: 0.32, c1: '#6fc9ff', c2: '#2a5fa8' },
+      { x: cx, y: -6, w: 14, h: 35, rot: 0.02, c1: open ? '#6f5fa0' : '#c7a8ff', c2: '#5a3bb0' },
+      { x: cx - 4, y: 5, w: 8, h: 16, rot: -0.62, c1: '#b79fff', c2: '#5236a0' },
+    ];
+    if (!open) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(cx, cy - 4, 3, cx, cy - 4, 38);
+      rg.addColorStop(0, 'rgba(170,135,255,' + (0.28 + 0.24 * pulse).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(110,190,255,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(cx, cy - 4, 38, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    for (let i = 0; i < shards.length; i++) {
+      const sh = shards[i];
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      const sg = ctx.createLinearGradient(-sh.w / 2, -sh.h / 2, sh.w / 2, sh.h / 2);
+      sg.addColorStop(0, sh.c1);
+      sg.addColorStop(1, sh.c2);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.h);
+      ctx.lineTo(sh.w * 0.58, -sh.h * 0.18);
+      ctx.lineTo(sh.w * 0.36, sh.h * 0.45);
+      ctx.lineTo(-sh.w * 0.36, sh.h * 0.45);
+      ctx.lineTo(-sh.w * 0.58, -sh.h * 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20,10,46,0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,250,255,' + (open ? 0.16 : 0.32 + 0.4 * pulse).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.h * 0.9);
+      ctx.lineTo(sh.w * 0.26, -sh.h * 0.2);
+      ctx.lineTo(-sh.w * 0.08, sh.h * 0.06);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    if (open) {
+      ctx.fillStyle = 'rgba(10,8,18,0.45)';
+      ctx.beginPath(); ctx.ellipse(cx, -1, 9, 6, 0, 0, TAU); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(235,220,255,' + (0.4 + 0.5 * pulse).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(cx, -9, 1.8 + pulse * 1.3, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -723,40 +757,56 @@
     const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 30));
     ctx.save();
     // ground glow
-    const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
-    rg.addColorStop(0, 'rgba(255,150,70,' + (0.22 + 0.14 * p).toFixed(3) + ')');
-    rg.addColorStop(1, 'rgba(255,150,70,0)');
+    const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, 36);
+    rg.addColorStop(0, 'rgba(165,140,255,' + (0.2 + 0.14 * p).toFixed(3) + ')');
+    rg.addColorStop(0.6, 'rgba(255,150,70,' + (0.1 + 0.07 * p).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(165,140,255,0)');
     ctx.fillStyle = rg;
-    ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,160,85,' + (0.35 + 0.35 * p).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(0, 0, 36, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,165,255,' + (0.35 + 0.35 * p).toFixed(3) + ')';
     ctx.lineWidth = 1.6;
     ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.arc(0, 0, 19 + p * 2, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
 
-    // duffel / pile
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.44)';
     ctx.beginPath(); ctx.ellipse(2, 5, 15, 10, 0.2, 0, TAU); ctx.fill();
+
+    // bone pile: rib arcs, skull, torn cloth
     ctx.save();
-    ctx.rotate(-0.18);
-    U.roundRect(ctx, -13, -9, 26, 18, 7);
-    const g = ctx.createLinearGradient(0, -9, 0, 9);
-    g.addColorStop(0, '#6a6244');
-    g.addColorStop(0.5, '#474332');
-    g.addColorStop(1, '#25241c');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(7,11,15,0.9)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#ff8a3d';
-    ctx.fillRect(-2.4, -9, 4.8, 18);
-    ctx.fillStyle = 'rgba(20,26,32,0.85)';
-    ctx.fillRect(-9, -2, 4, 4);
-    ctx.fillRect(5, -2, 4, 4);
+    ctx.rotate(-0.14);
+    ctx.strokeStyle = '#d5c8ab';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-3, -3, 8, 0.2, 2.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-1, 1, 9.4, 0.1, 2.8); ctx.stroke();
+    ctx.strokeStyle = '#9c8f72';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-11, 4); ctx.lineTo(11, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(10, -4); ctx.stroke();
+    // torn crimson-violet banner scrap
+    ctx.fillStyle = '#4a2c6b';
+    ctx.beginPath();
+    ctx.moveTo(-13, -1); ctx.lineTo(-4, 2); ctx.lineTo(-8, 8); ctx.lineTo(-15, 5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(12,6,20,0.8)';
+    ctx.lineWidth = 1.4; ctx.stroke();
+    // skull
+    ctx.fillStyle = '#e8dcc0';
+    ctx.beginPath(); ctx.arc(5, -3, 6.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,24,14,0.8)';
+    ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#17110c';
+    ctx.beginPath(); ctx.ellipse(6.4, -4.4, 1.6, 1.9, 0.3, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6.4, -0.8, 1.6, 1.9, -0.3, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,170,90,' + (0.6 + 0.4 * p).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(6.7, -4.2, 0.9, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(6.7, -1.0, 0.9, 0, TAU); ctx.fill();
     ctx.restore();
-    // loose scrap bits
-    ctx.fillStyle = '#8fa2b5';
+
+    // loose bone shards
+    ctx.fillStyle = '#bfb295';
     ctx.beginPath(); ctx.arc(-11, 9, 2.4, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(11, -8, 2, 0, TAU); ctx.fill();
     ctx.restore();
@@ -767,23 +817,24 @@
     const t = time + (node.seed % 10);
     ctx.save();
     // ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.44)';
+    ctx.fillStyle = 'rgba(0,0,0,0.46)';
     ctx.beginPath(); ctx.ellipse(4, 10, 32, 20, 0, 0, TAU); ctx.fill();
 
     if (!depleted) {
       const p = 0.5 + 0.5 * Math.sin(t * 2.6);
-      const g = ctx.createRadialGradient(0, -1, 4, 0, 0, 46);
-      g.addColorStop(0, 'rgba(255,164,86,' + (0.20 + 0.17 * p).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,140,60,0)');
+      const g = ctx.createRadialGradient(0, -1, 4, 0, 0, 48);
+      g.addColorStop(0, 'rgba(160,130,255,' + (0.22 + 0.18 * p).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(110,190,255,' + (0.1 + 0.08 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(140,100,255,0)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 48, 0, TAU); ctx.fill();
     }
 
     // rock cluster
     const rocks = [
-      { x: -14, y: 6, w: 30, h: 23, r: 9, rot: -0.22, a: '#3e4d5d', b: '#1a222b' },
-      { x: 13, y: 7, w: 28, h: 22, r: 8, rot: 0.28, a: '#374554', b: '#171e26' },
-      { x: 0, y: -3, w: 35, h: 30, r: 11, rot: 0.04, a: '#4d5f71', b: '#212b36' },
+      { x: -14, y: 7, w: 30, h: 23, r: 9, rot: -0.22, a: '#4a4458', b: '#1c1828' },
+      { x: 13, y: 8, w: 28, h: 22, r: 8, rot: 0.28, a: '#403c50', b: '#191525' },
+      { x: 0, y: -2, w: 35, h: 30, r: 11, rot: 0.04, a: '#5c5570', b: '#231e34' },
     ];
     for (let i = 0; i < rocks.length; i++) {
       const rk = rocks[i];
@@ -791,45 +842,48 @@
       ctx.translate(rk.x, rk.y);
       ctx.rotate(rk.rot);
       const rg = ctx.createLinearGradient(-rk.w / 2, -rk.h / 2, rk.w / 2, rk.h / 2);
-      rg.addColorStop(0, depleted ? '#333f4b' : rk.a);
-      rg.addColorStop(1, depleted ? '#141a20' : rk.b);
+      rg.addColorStop(0, depleted ? '#3a3748' : rk.a);
+      rg.addColorStop(1, depleted ? '#16131e' : rk.b);
       ctx.fillStyle = rg;
       U.roundRect(ctx, -rk.w / 2, -rk.h / 2, rk.w, rk.h, rk.r);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(7,11,15,0.9)';
+      ctx.strokeStyle = 'rgba(6,4,10,0.9)';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
     }
     // top facet highlight
-    ctx.fillStyle = 'rgba(195,220,240,' + (depleted ? 0.05 : 0.12) + ')';
+    ctx.fillStyle = 'rgba(205,190,245,' + (depleted ? 0.05 : 0.14) + ')';
     ctx.beginPath();
-    ctx.moveTo(-13, -14); ctx.lineTo(4, -19); ctx.lineTo(13, -11); ctx.lineTo(-4, -8);
+    ctx.moveTo(-13, -13); ctx.lineTo(4, -18); ctx.lineTo(13, -10); ctx.lineTo(-4, -7);
     ctx.closePath(); ctx.fill();
 
     // cracks
-    ctx.strokeStyle = 'rgba(8,12,17,0.55)';
+    ctx.strokeStyle = 'rgba(8,6,12,0.55)';
     ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-19, 3); ctx.lineTo(-8, 7); ctx.lineTo(-2, 2);
-    ctx.moveTo(9, -3); ctx.lineTo(16, 3); ctx.lineTo(23, 2);
+    ctx.moveTo(-19, 4); ctx.lineTo(-8, 8); ctx.lineTo(-2, 3);
+    ctx.moveTo(9, -2); ctx.lineTo(16, 4); ctx.lineTo(23, 3);
     ctx.stroke();
 
     if (!depleted) {
       const pulse = 0.72 + 0.28 * Math.sin(t * 3.4);
       const shards = [
-        { x: -9, y: 3, w: 9, h: 15, rot: -0.35, c: '#ffb066' },
-        { x: 3, y: -1, w: 8, h: 13, rot: 0.2, c: '#ffc98a' },
-        { x: 11, y: 5, w: 7, h: 11, rot: 0.55, c: '#ff9a52' },
-        { x: -17, y: 8, w: 6, h: 9, rot: -0.7, c: '#ffb066' },
+        { x: -9, y: 4, w: 9, h: 16, rot: -0.35, c1: '#d9bfff', c2: '#6b46c8' },
+        { x: 3, y: -1, w: 8, h: 14, rot: 0.2, c1: '#b7e6ff', c2: '#3d6fc0' },
+        { x: 11, y: 6, w: 7, h: 12, rot: 0.55, c1: '#e3c8ff', c2: '#7a4fd6' },
+        { x: -17, y: 9, w: 6, h: 10, rot: -0.7, c1: '#b2a6ff', c2: '#5340a8' },
       ];
       for (let i = 0; i < shards.length; i++) {
         const s = shards[i];
         ctx.save();
         ctx.translate(s.x, s.y);
         ctx.rotate(s.rot);
-        ctx.fillStyle = s.c;
+        const sg = ctx.createLinearGradient(0, -s.h, 0, s.h * 0.5);
+        sg.addColorStop(0, s.c1);
+        sg.addColorStop(1, s.c2);
+        ctx.fillStyle = sg;
         ctx.globalAlpha = pulse;
         ctx.beginPath();
         ctx.moveTo(0, -s.h);
@@ -840,10 +894,10 @@
         ctx.closePath();
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = 'rgba(48,20,6,0.8)';
+        ctx.strokeStyle = 'rgba(26,12,56,0.85)';
         ctx.lineWidth = 1.4;
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255,246,228,' + (0.5 + 0.38 * pulse).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(255,250,240,' + (0.45 + 0.4 * pulse).toFixed(3) + ')';
         ctx.beginPath();
         ctx.moveTo(0, -s.h * 0.92);
         ctx.lineTo(s.w * 0.28, -s.h * 0.2);
@@ -853,13 +907,13 @@
         ctx.restore();
       }
       const sp = 0.5 + 0.5 * Math.sin(t * 4.2);
-      ctx.fillStyle = 'rgba(255,246,224,' + (0.35 + 0.55 * sp).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(240,232,255,' + (0.35 + 0.55 * sp).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(-4, -10, 1.7 + sp * 1.3, 0, TAU); ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(6,9,13,0.6)';
-      ctx.beginPath(); ctx.ellipse(-9, 4, 6, 4.5, -0.4, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(5, 2, 5.5, 4, 0.3, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(13, 7, 4, 3, 0.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(8,6,12,0.6)';
+      ctx.beginPath(); ctx.ellipse(-9, 5, 6, 4.5, -0.4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5, 3, 5.5, 4, 0.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(13, 8, 4, 3, 0.5, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -868,90 +922,90 @@
     const depleted = node.state !== 'ready';
     const t = time + (node.seed % 10);
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.44)';
+    ctx.fillStyle = 'rgba(0,0,0,0.46)';
     ctx.beginPath(); ctx.ellipse(4, 9, 30, 18, 0, 0, TAU); ctx.fill();
 
     if (!depleted) {
       const p = 0.5 + 0.5 * Math.sin(t * 3.1);
-      const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 40);
-      g.addColorStop(0, 'rgba(130,200,255,' + (0.10 + 0.11 * p).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(110,170,240,0)');
+      const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 42);
+      g.addColorStop(0, 'rgba(150,180,255,' + (0.12 + 0.13 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(110,120,240,0)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, 40, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 42, 0, TAU); ctx.fill();
     }
 
-    function plate(x, y, w, h, rot, top) {
+    function block(x, y, w, h, rot, top) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rot);
-      U.roundRect(ctx, -w / 2, -h / 2, w, h, 3);
+      U.roundRect(ctx, -w / 2, -h / 2, w, h, 4);
       const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
       if (depleted) {
-        g.addColorStop(0, '#4a5662'); g.addColorStop(1, '#1b222a');
+        g.addColorStop(0, '#3d3a4a'); g.addColorStop(1, '#16131f');
       } else if (top) {
-        g.addColorStop(0, '#8192a3'); g.addColorStop(0.5, '#566575'); g.addColorStop(1, '#232d38');
+        g.addColorStop(0, '#7c7488'); g.addColorStop(0.5, '#524a60'); g.addColorStop(1, '#211c30');
       } else {
-        g.addColorStop(0, '#5d6c7c'); g.addColorStop(0.5, '#3d4a58'); g.addColorStop(1, '#1f2832');
+        g.addColorStop(0, '#585069'); g.addColorStop(0.5, '#393345'); g.addColorStop(1, '#1c1828');
       }
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(6,10,14,0.9)';
+      ctx.strokeStyle = 'rgba(6,4,10,0.92)';
       ctx.lineWidth = 1.8;
       ctx.stroke();
-      ctx.fillStyle = 'rgba(138,69,39,' + (depleted ? 0.35 : 0.58) + ')';
-      ctx.beginPath(); ctx.ellipse(-w * 0.2, h * 0.1, w * 0.16, h * 0.26, 0.3, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(8,12,16,0.7)';
-      ctx.beginPath(); ctx.arc(-w * 0.34, -h * 0.22, 1.4, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(w * 0.34, -h * 0.22, 1.4, 0, TAU); ctx.fill();
+      // etched rune scratch
+      ctx.strokeStyle = 'rgba(190,165,255,' + (depleted ? 0.16 : 0.5) + ')';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(-w * 0.2, -h * 0.16); ctx.lineTo(0, 0); ctx.lineTo(w * 0.2, -h * 0.12); ctx.stroke();
+      ctx.fillStyle = 'rgba(8,6,12,0.7)';
+      ctx.beginPath(); ctx.arc(-w * 0.34, -h * 0.24, 1.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(w * 0.34, -h * 0.24, 1.3, 0, TAU); ctx.fill();
       ctx.restore();
     }
 
-    plate(-10, 7, 30, 16, -0.35, false);
-    plate(11, 8, 26, 15, 0.4, false);
-    plate(0, 2, 34, 18, 0.08, true);
+    block(-11, 7, 28, 15, -0.35, false);
+    block(12, 8, 24, 14, 0.4, false);
+    block(0, 2, 32, 17, 0.08, true);
 
     if (!depleted) {
-      // pipe
+      // cracked idol head
       ctx.save();
-      ctx.translate(8, -5);
-      ctx.rotate(-0.55);
-      U.roundRect(ctx, -18, -4.5, 34, 9, 4.5);
-      const pg = ctx.createLinearGradient(0, -4.5, 0, 4.5);
-      pg.addColorStop(0, '#95a4b3'); pg.addColorStop(0.5, '#5a6876'); pg.addColorStop(1, '#2b3540');
-      ctx.fillStyle = pg;
+      ctx.translate(5, -5);
+      ctx.rotate(-0.4);
+      U.roundRect(ctx, -9, -7, 18, 14, 6);
+      const ig = ctx.createLinearGradient(0, -7, 0, 7);
+      ig.addColorStop(0, '#8b7f9a');
+      ig.addColorStop(0.6, '#57506b');
+      ig.addColorStop(1, '#2b263c');
+      ctx.fillStyle = ig;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(6,10,14,0.9)';
+      ctx.strokeStyle = 'rgba(6,4,10,0.9)';
       ctx.lineWidth = 1.6;
       ctx.stroke();
-      ctx.fillStyle = '#2a333d';
-      ctx.fillRect(-17, -5, 4, 10);
+      ctx.fillStyle = '#120e1c';
+      ctx.beginPath(); ctx.arc(-2.5, -1.5, 2.2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(3.5, -1.5, 2.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(170,215,255,0.75)';
+      ctx.beginPath(); ctx.arc(-2.5, -1.5, 1.0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(3.5, -1.5, 1.0, 0, TAU); ctx.fill();
       ctx.restore();
-      // gear
+      // silver filament coil
       ctx.save();
-      ctx.translate(-8, -6);
-      ctx.fillStyle = '#4a5867';
-      ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(6,10,14,0.9)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.strokeStyle = '#3a4755';
-      ctx.lineWidth = 2.4;
-      for (let i = 0; i < 6; i++) {
-        const a = i * Math.PI / 3 + 0.3;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 6.2, Math.sin(a) * 6.2);
-        ctx.lineTo(Math.cos(a) * 9.2, Math.sin(a) * 9.2);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#141b22';
-      ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, TAU); ctx.fill();
+      ctx.translate(-12, -3);
+      ctx.rotate(0.5);
+      ctx.strokeStyle = '#a9a2c4';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 0, 6, -0.9, 2.6); ctx.stroke();
+      ctx.strokeStyle = 'rgba(180,200,255,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 3.2, 0.2, 1.9); ctx.stroke();
       ctx.restore();
       // glint
       const sp = 0.5 + 0.5 * Math.sin(t * 3.8);
-      ctx.fillStyle = 'rgba(210,240,255,' + (0.35 + 0.55 * sp).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(200,225,255,' + (0.35 + 0.55 * sp).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(9, -8, 1.5 + sp * 1.1, 0, TAU); ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(10,14,19,0.45)';
+      ctx.fillStyle = 'rgba(10,8,16,0.45)';
       ctx.beginPath(); ctx.ellipse(-4, 1, 13, 6, 0.1, 0, TAU); ctx.fill();
     }
     ctx.restore();
@@ -978,7 +1032,7 @@
     this.maxWeight = PACK_WEIGHT;
     this.items = [];            // backpack stacks [{id, count}]
     this.consumables = [];      // brought-in consumables [{id, count}]
-    this.weaponId = opts.weaponId || 'pistol';
+    this.weaponId = opts.weaponId || 'wand';
     this.armorId = opts.armorId || null;
     this.atRisk = opts.atRisk || 0;
     const meds = opts.meds || [];
@@ -1209,7 +1263,7 @@
 
   LootSystem.prototype._spawnDrop = function (x, y, items, tier) {
     const c = {
-      type: 'drop', name: 'Salvage Pile', icon: 'pile',
+      type: 'drop', name: 'Remains Pile', icon: 'pile',
       x: x, y: y, w: 30, h: 30, r: 16, solid: false,
       seed: (Math.floor(Math.random() * 1e9)) >>> 0,
       tier: tier || 1,
@@ -1264,7 +1318,7 @@
     if (!items) items = rollEnemyDrop(enemy);
     if (!items.length) return;
     const c = {
-      type: 'drop', name: 'Salvage Pile', icon: 'pile',
+      type: 'drop', name: 'Remains Pile', icon: 'pile',
       x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
       seed: (Math.floor(Math.random() * 1e9)) >>> 0,
       tier: enemy.lootTier || 1,
@@ -1330,7 +1384,8 @@
     return true;
   };
 
-  // Use a consumable / ammo pack from the loadout supply or the backpack.
+  // Use a consumable (poultice / salve / tonic / mana draught / rune) from
+  // the loadout supply or the backpack.
   LootSystem.prototype.useItem = function (where, index) {
     const list = where === 'loadout' ? this.inv.consumables : this.inv.items;
     const st = list[index];
@@ -1348,22 +1403,28 @@
       RS.Audio.heal();
       return { ok: true, msg: 'Healed ' + healed };
     }
-    if (def.cat === 'ammo') {
-      const w = p.weapon;
-      if (!w || !w.def || w.def.ammo !== st.id) {
-        return { ok: false, msg: 'Wrong ammo type' };
-      }
-      const need = w.def.reserveMax || ((w.def.reserve || 0) + (w.def.ammoPerPack || 0) * 3) || 9999;
-      const room = Math.max(0, need - w.reserve);
-      if (room <= 0) return { ok: false, msg: 'Reserve full' };
-      const rounds = Math.min(def.rounds, room);
-      w.reserve += rounds;
+    if (def.cat === 'consumable' && def.restoreMana) {
+      const restored = p.restoreMana(def.restoreMana);
+      if (restored <= 0) return { ok: false, msg: 'Mana full' };
       this._consumeFrom(where, index, st.id);
-      RS.Render.spawnFloat('+' + rounds + ' AMMO', p.x, p.y - 28, '#ffcf8a', 14);
-      RS.Audio.reloadDone();
-      return { ok: true, msg: '+' + rounds + ' rounds' };
+      this.healCd = 0.45;
+      RS.Render.spawnFloat('+' + restored + ' MANA', p.x, p.y - 28, '#9fd0ff', 14);
+      RS.Render.spawnSparks(p.x, p.y - 6, 6, '#9fd0ff');
+      RS.Audio.mana();
+      return { ok: true, msg: 'Restored ' + restored + ' mana' };
     }
     return { ok: false, msg: 'Cannot use' };
+  };
+
+  LootSystem.prototype.canUse = function (where, index) {
+    const list = where === 'loadout' ? this.inv.consumables : this.inv.items;
+    const st = list[index];
+    if (!st) return false;
+    const def = RS.ITEMS[st.id];
+    if (!def || !this.player.alive) return false;
+    if (def.heal) return this.player.hp < this.player.maxHp;
+    if (def.restoreMana) return this.player.mana < this.player.manaMax;
+    return false;
   };
 
   LootSystem.prototype._healSources = function () {

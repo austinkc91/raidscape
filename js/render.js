@@ -1,4 +1,5 @@
-// Raidscape — dynamic rendering: extraction zones, fog, particles, HUD overlay.
+// Raidscape — dynamic rendering: rune-circle extraction zones, lantern fog,
+// embers and arcane particles, HUD overlay. Dark-fantasy dungeon theme.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -7,10 +8,16 @@
   const FONT_MONO = 'ui-monospace, Menlo, Consolas, monospace';
   const FONT_SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
 
-  // ---------- fog-of-war / flashlight cone (offscreen canvas) ----------
-  // The map sits in a dark, moody night haze. The operator carries a warm
-  // flashlight: a soft ambient halo around them plus a directional cone that
-  // tracks their aim, revealed by erasing the darkness with destination-out.
+  // Shared dash patterns keep the drawing state allocation-free per frame.
+  const DASH_ZONE = [14, 12];
+  const DASH_LANTERN = [10, 14];
+  const DASH_STICK = [3, 7];
+
+  // ---------- fog-of-war / lantern cone (offscreen canvas) ----------
+  // The crypt sits under a deep indigo night haze. The raider carries a
+  // flickering lantern: a soft ambient halo around them plus a directional
+  // cone that tracks their aim, revealed by erasing the darkness with
+  // destination-out.
   let fog = null, fctx = null, fogW = 0, fogH = 0, fogDpr = 1;
   let vigKey = '', vigGrad = null;
 
@@ -30,13 +37,13 @@
     if (!fctx || fogW !== W || fogH !== H || fogDpr !== dpr) resize(W, H, dpr);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
-    // Darker ambient haze than before so the flashlight reads clearly.
-    fctx.fillStyle = 'rgba(4, 7, 11, 0.78)';
+    // Deep indigo darkness so the lantern light reads clearly.
+    fctx.fillStyle = 'rgba(6, 4, 17, 0.80)';
     fctx.fillRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'destination-out';
 
     const minDim = Math.min(W, H);
-    // Ambient halo around the operator.
+    // Ambient lantern halo around the raider.
     const r = U.clamp(minDim * 0.6, 230, 420);
     const g = fctx.createRadialGradient(hx, hy, 0, hx, hy, r);
     g.addColorStop(0, 'rgba(0,0,0,1)');
@@ -48,10 +55,10 @@
     fctx.arc(hx, hy, r, 0, TAU);
     fctx.fill();
 
-    // Directional flashlight cone. Flicker is barely perceptible but keeps the
-    // light alive. Three nested wedges give the beam soft feathered edges.
+    // Directional lantern cone. A torch-like flicker keeps the light alive.
+    // Three nested wedges give the beam soft feathered edges.
     const coneLen = U.clamp(minDim * 1.12, 340, 760);
-    const flick = 0.94 + 0.06 * Math.sin(time * 9.1) * Math.sin(time * 3.7);
+    const flick = 0.92 + 0.06 * Math.sin(time * 9.1) * Math.sin(time * 3.7) + 0.05 * Math.sin(time * 17.3 + 0.7);
     const half = 0.34 + 0.015 * Math.sin(time * 2.3);
     fctx.save();
     fctx.translate(hx, hy);
@@ -83,18 +90,20 @@
       vigKey = key;
       vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.8);
       vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vigGrad.addColorStop(1, 'rgba(0,0,0,0.56)');
+      vigGrad.addColorStop(1, 'rgba(6, 3, 16, 0.62)');
     }
     ctx.fillStyle = vigGrad;
     ctx.fillRect(0, 0, W, H);
   }
 
-  // ---------- atmosphere (screen space): warm flashlight tint, drifting dust
-  // motes and slow ground-fog wisps. Deterministic and allocation-light.
+  // ---------- atmosphere (screen space): warm ember lantern tint with an
+  // arcane violet fringe, drifting crypt mist, rising embers, dust motes and
+  // subtle violet/cyan wisps. Deterministic and allocation-light.
   function drawAtmosphere(ctx, W, H, hx, hy, angle, time) {
     const minDim = Math.min(W, H);
+    const flick = 0.94 + 0.06 * Math.sin(time * 8.3) * Math.sin(time * 3.1);
 
-    // Warm glow of the flashlight cone + a soft halo at the operator.
+    // Warm lantern cone + arcane violet fringe + ember/violet halo.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const coneLen = U.clamp(minDim * 1.12, 340, 760);
@@ -102,54 +111,113 @@
     ctx.translate(hx, hy);
     ctx.rotate(angle);
     const cg = ctx.createRadialGradient(0, 0, 6, 0, 0, coneLen);
-    cg.addColorStop(0, 'rgba(255,214,160,0.10)');
-    cg.addColorStop(0.45, 'rgba(255,196,130,0.045)');
-    cg.addColorStop(1, 'rgba(255,180,110,0)');
+    cg.addColorStop(0, 'rgba(255,214,150,' + (0.11 * flick).toFixed(3) + ')');
+    cg.addColorStop(0.42, 'rgba(255,178,92,' + (0.05 * flick).toFixed(3) + ')');
+    cg.addColorStop(1, 'rgba(255,150,70,0)');
     ctx.fillStyle = cg;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, coneLen, -0.36, 0.36);
     ctx.closePath();
     ctx.fill();
+    const cg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, coneLen * 0.62);
+    cg2.addColorStop(0, 'rgba(180,150,255,0.055)');
+    cg2.addColorStop(1, 'rgba(110,90,255,0)');
+    ctx.fillStyle = cg2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, coneLen * 0.62, -0.52, 0.52);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
-    const hg = ctx.createRadialGradient(hx, hy, 4, hx, hy, 86);
-    hg.addColorStop(0, 'rgba(255,214,168,0.10)');
-    hg.addColorStop(1, 'rgba(255,190,130,0)');
+    const haloR = 92;
+    const hg = ctx.createRadialGradient(hx, hy, 4, hx, hy, haloR);
+    hg.addColorStop(0, 'rgba(255,210,150,' + (0.10 * flick).toFixed(3) + ')');
+    hg.addColorStop(0.45, 'rgba(255,175,95,0.045)');
+    hg.addColorStop(0.72, 'rgba(165,125,255,0.05)');
+    hg.addColorStop(1, 'rgba(130,90,255,0)');
     ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(hx, hy, 86, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(hx, hy, haloR, 0, TAU); ctx.fill();
+    // Faint rune ring orbiting the lantern.
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(time * 0.25);
+    ctx.setLineDash(DASH_LANTERN);
+    ctx.strokeStyle = 'rgba(185,155,255,0.13)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(0, 0, 84, 0, TAU); ctx.stroke();
+    ctx.restore();
     ctx.restore();
 
-    // Slow drifting fog banks hugging the screen edges.
+    // Slow drifting banks of dark mystical mist.
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const bx = W * (0.2 + 0.3 * i) + Math.sin(time * (0.09 + i * 0.03) + i * 2.1) * W * 0.16;
       const by = H * (0.34 + 0.18 * i) + Math.cos(time * (0.07 + i * 0.02) + i) * H * 0.14;
       const rr = Math.max(W, H) * (0.34 + 0.05 * i);
       const fg = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
-      fg.addColorStop(0, 'rgba(110,132,156,0.055)');
-      fg.addColorStop(0.6, 'rgba(95,118,142,0.028)');
-      fg.addColorStop(1, 'rgba(80,100,120,0)');
+      fg.addColorStop(0, 'rgba(72,54,112,0.06)');
+      fg.addColorStop(0.6, 'rgba(58,44,92,0.03)');
+      fg.addColorStop(1, 'rgba(48,36,78,0)');
       ctx.fillStyle = fg;
       ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
     }
     ctx.restore();
 
-    // Ambient dust motes drifting diagonally, catching a little light.
+    // Floating embers, pale dust motes and arcane wisps, all lit additively.
     ctx.save();
-    ctx.fillStyle = 'rgba(205,220,235,0.42)';
-    const n = 30;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Embers rising slowly from the crypt floor.
+    const embers = 12;
+    for (let i = 0; i < embers; i++) {
+      const seedX = (i * 137.508 + (i * i) * 7.3 + 0.37) % 1;
+      const seedY = (i * 91.71 + (i * i) * 3.1 + 0.51) % 1;
+      const sp = 8 + ((i * 29) % 7) * 2.6;
+      const x = ((seedX * W + Math.sin(time * 0.5 + i * 1.9) * 26 + time * 4.5) % W + W) % W;
+      const y = ((seedY * H - time * sp) % H + H) % H;
+      const tw = 0.34 + 0.3 * Math.sin(time * (1.7 + (i % 5) * 0.4) + i * 2.1);
+      const sz = 1.1 + ((i * 13) % 5) * 0.42;
+      ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,205,130,1)' : 'rgba(255,152,76,1)';
+      ctx.globalAlpha = Math.max(0, tw);
+      ctx.beginPath();
+      ctx.arc(x, y, sz, 0, TAU);
+      ctx.fill();
+    }
+
+    // Pale dust motes drifting diagonally.
+    ctx.fillStyle = 'rgba(206,196,228,1)';
+    const n = 26;
     for (let i = 0; i < n; i++) {
       const seedX = (i * 137.508 + (i * i) * 7.3) % 1;
       const seedY = (i * 91.71 + (i * i) * 3.1) % 1;
       const seedV = 1 + ((i * 53) % 5);
-      let x = ((seedX * W + time * (6 + seedV * 2.4)) % W + W) % W;
-      let y = ((seedY * H + Math.sin(time * 0.6 + i * 1.7) * 18 + time * 3.2) % H + H) % H;
-      const tw = 0.32 + 0.28 * Math.sin(time * (1.4 + (i % 4) * 0.35) + i * 2.3);
-      const sz = 0.9 + ((i * 17) % 4) * 0.45;
-      ctx.globalAlpha = tw;
+      const x = ((seedX * W + time * (6 + seedV * 2.4)) % W + W) % W;
+      const y = ((seedY * H + Math.sin(time * 0.6 + i * 1.7) * 18 + time * 3.2) % H + H) % H;
+      const tw = 0.24 + 0.24 * Math.sin(time * (1.4 + (i % 4) * 0.35) + i * 2.3);
+      const sz = 0.8 + ((i * 17) % 4) * 0.4;
+      ctx.globalAlpha = Math.max(0, tw);
       ctx.beginPath();
       ctx.arc(x, y, sz, 0, TAU);
       ctx.fill();
+    }
+
+    // Subtle violet/cyan arcane wisps curling through the air.
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    const wisps = 6;
+    for (let i = 0; i < wisps; i++) {
+      const bx = W * (0.12 + 0.76 * ((i * 0.618 + 0.17) % 1)) + Math.sin(time * 0.24 + i * 1.9) * W * 0.1;
+      const by = H * (0.12 + 0.76 * ((i * 0.377 + 0.29) % 1)) + Math.cos(time * 0.19 + i * 1.3) * H * 0.12;
+      const sway = 26 + 10 * Math.sin(time * 0.9 + i);
+      const a = 0.10 + 0.08 * Math.sin(time * 1.3 + i * 2.4);
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.strokeStyle = (i % 2 === 0) ? 'rgba(178,140,255,1)' : 'rgba(130,215,255,1)';
+      ctx.beginPath();
+      ctx.moveTo(bx - sway, by + 14);
+      ctx.quadraticCurveTo(bx - sway * 0.3, by - 26, bx, by);
+      ctx.quadraticCurveTo(bx + sway * 0.4, by + 24, bx + sway, by - 8);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -170,8 +238,9 @@
   function resetHitStop() { hitStopT = 0; }
 
   // ---------- particles (fixed pool, no per-frame allocation) ----------
-  // kinds: 0 dust, 1 ember, 2 spark streak, 3 smoke, 4 flash, 5 blood,
-  //        6 shockwave ring, 7 debris chunk, 8 glint star
+  // kinds: 0 dust mote, 1 ember/arcane mote, 2 spark streak, 3 dark mist,
+  //        4 spell flash, 5 blood, 6 rune shockwave ring, 7 stone/iron chip,
+  //        8 glint star
   const MAXP = 440;
   const parts = [];
   for (let i = 0; i < MAXP; i++) {
@@ -192,6 +261,7 @@
       p.rot = Math.random() * TAU;
       p.col = col || 0;
       p.spin = spin || 0;
+      p.tint = null;
       return p;
     }
     return null;
@@ -205,27 +275,39 @@
     hitStopT = 0;
   }
 
+  // Maps optional caller colors onto the ember/arcane palette: warm gold,
+  // ember orange, violet arcane or cyan arcane.
+  function sparkCol(color) {
+    if (color === '#ffb066') return 1;
+    if (color === '#4da3ff' || color === '#c07bff') return 2;
+    if (color === '#5fe0a0' || color === '#8fe4ff') return 3;
+    return 0;
+  }
+
   function spawnSparks(x, y, n, color) {
+    const col = sparkCol(color);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
       const sp = 90 + Math.random() * 260;
       spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp,
-        0.16 + Math.random() * 0.22, 1.4 + Math.random() * 1.4, 1, color === '#ffb066' ? 1 : 0);
+        0.16 + Math.random() * 0.22, 1.4 + Math.random() * 1.4, 1, col);
     }
   }
 
   // Directional spark fan for impacts.
   function spawnSparkFan(x, y, ang, n, color, spread) {
     const sp0 = spread || 0.9;
+    const col = sparkCol(color);
     for (let i = 0; i < n; i++) {
       const a = ang + (Math.random() - 0.5) * sp0;
       const sp = 70 + Math.random() * 220;
       spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp,
-        0.13 + Math.random() * 0.2, 1.3 + Math.random() * 1.3, 1, color === '#ffb066' ? 1 : 0);
+        0.13 + Math.random() * 0.2, 1.3 + Math.random() * 1.3, 1, col);
     }
   }
 
-  // Small tumbling chunks: metal chips from enemy hits, concrete chips from walls.
+  // Small tumbling chunks: stone chips from struck cover, dark iron shards
+  // from armored foes.
   function spawnDebris(x, y, n, ang, col) {
     for (let i = 0; i < n; i++) {
       const a = ang + (Math.random() - 0.5) * 1.9;
@@ -243,7 +325,7 @@
     return p;
   }
 
-  // Bullet slamming into concrete/metal cover.
+  // Spell bolt striking stone cover.
   function spawnWallImpact(x, y, ang) {
     spawnSparkFan(x, y, ang + Math.PI, 3 + Math.floor(Math.random() * 3), '#ffd9a0', 1.2);
     spawnDebris(x, y, 2 + Math.floor(Math.random() * 2), ang + Math.PI, 1);
@@ -252,38 +334,46 @@
     if (Math.random() < 0.4) RS.Audio.impact();
   }
 
-  // Bullet hitting a metal enemy (drone/sentinel): sparks + shrapnel.
+  // Spell striking an armored foe: ember sparks, an arcane fleck and dark shards.
   function spawnMetalImpact(x, y, ang) {
-    spawnSparkFan(x, y, ang + Math.PI, 4, '#ffd28a', 1.6);
+    spawnSparkFan(x, y, ang + Math.PI, 3, '#ffd28a', 1.6);
+    spawnSparkFan(x, y, ang + Math.PI, 1, '#c07bff', 0.8);
     spawnDebris(x, y, 2, ang + Math.PI, 0);
   }
 
+  // Dark mystical mist puff.
   function spawnSmoke(x, y, ang, spd) {
     const a = ang + (Math.random() - 0.5) * 0.8;
     spawnPart(3, x, y, Math.cos(a) * spd * (0.5 + Math.random() * 0.6), Math.sin(a) * spd * (0.5 + Math.random() * 0.6),
       0.7 + Math.random() * 0.7, 7 + Math.random() * 7, 0.34);
   }
 
-  function spawnMuzzle(x, y, ang, scale, tint) {
+  // Spell cast flash at the caster's focus point. `energy` is optional:
+  // 2 or 3 shifts the flash and sparks toward violet/cyan arcane hues.
+  function spawnMuzzle(x, y, ang, scale, energy) {
     const s = scale || 1;
-    const c = tint || 0;
-    spawnPart(4, x, y, Math.cos(ang) * 30 * s, Math.sin(ang) * 30 * s, 0.07, 13 * s, 0.95, c);
+    const e = energy || 0;
+    const arcane = e >= 2;
+    const flashCol = e >= 3 ? 3 : (arcane ? 2 : 0);
+    const streakCol = e >= 3 ? 3 : (arcane ? 2 : 1);
+    spawnPart(4, x, y, Math.cos(ang) * 30 * s, Math.sin(ang) * 30 * s, 0.07, 13 * s, 0.95, flashCol);
     for (let i = 0; i < 2; i++) {
       const a = ang + (Math.random() - 0.5) * 0.7;
       const sp = 60 + Math.random() * 140;
-      spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.12 + Math.random() * 0.1, 1.2, 1, 0);
+      spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.12 + Math.random() * 0.1, 1.2, 1, streakCol);
     }
     spawnPart(3, x + Math.cos(ang) * 6, y + Math.sin(ang) * 6, Math.cos(ang) * 40, Math.sin(ang) * 40, 0.45, 4.5, 0.22);
-    if (c === 2) {
-      // Extra energy flecks for the Arc Lance / Helix family.
+    if (arcane) {
+      // Extra arcane flecks for heavy spells.
       for (let i = 0; i < 3; i++) {
         const a = ang + (Math.random() - 0.5) * 0.9;
         const sp = 80 + Math.random() * 170;
-        spawnPart(1, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.18 + Math.random() * 0.2, 1.5 + Math.random() * 1.8, 0.9, 2);
+        spawnPart(1, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.18 + Math.random() * 0.2, 1.5 + Math.random() * 1.8, 0.9, flashCol);
       }
     }
   }
 
+  // Ember blast: gold-orange flash, embers, dark mist and stone chips.
   function spawnExplosion(x, y, radius, big) {
     spawnPart(4, x, y, 0, 0, big ? 0.22 : 0.15, radius * (big ? 1.25 : 1.05), 0.95, 0);
     spawnPart(4, x, y, 0, 0, big ? 0.34 : 0.24, radius * 0.7, 0.8, 0);
@@ -300,7 +390,7 @@
       spawnPart(3, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * 40, Math.sin(a) * 40 - 10,
         0.7 + Math.random() * 0.8, (big ? 10 : 6) + Math.random() * 8, 0.4);
     }
-    // Flying debris chunks thrown outward on a big blast.
+    // Stone chips thrown outward on a big blast.
     if (big) {
       const dn = 8;
       for (let i = 0; i < dn; i++) {
@@ -313,10 +403,12 @@
     }
   }
 
+  // Arcane rune ring expanding from an impact.
   function spawnShockwave(x, y, radius) {
     spawnPart(6, x, y, 0, 0, 0.38, radius, 0.9);
   }
 
+  // Deep crimson blood spray.
   function spawnBlood(x, y, ang, n) {
     for (let i = 0; i < n; i++) {
       const a = ang + (Math.random() - 0.5) * 1.5;
@@ -363,7 +455,7 @@
       ctx.globalAlpha = alpha;
       ctx.font = '800 ' + Math.round(f.size * scale) + 'px ui-monospace, Menlo, Consolas, monospace';
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(6,9,13,0.85)';
+      ctx.strokeStyle = 'rgba(8,5,18,0.86)';
       ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, f.x, f.y);
@@ -400,7 +492,7 @@
     }
   }
 
-  // Golden celebratory burst around the operator on level-up.
+  // Golden celebratory burst around the raider on level-up.
   function spawnLevelUpBurst(x, y) {
     spawnShockwave(x, y, 96);
     spawnPart(6, x, y, 0, 0, 0.62, 150, 0.55);
@@ -497,25 +589,40 @@
       if (!p.active) continue;
       const f = Math.max(0, p.life / p.maxLife);
       if (p.kind === 0) {
-        ctx.fillStyle = 'rgba(175,196,214,' + (p.alpha * f).toFixed(3) + ')';
+        // Pale ash/dust mote.
+        ctx.fillStyle = 'rgba(196,186,218,' + (p.alpha * f).toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.7 + 0.7 * (1 - f)), 0, TAU);
         ctx.fill();
       } else if (p.kind === 1) {
+        // Ember (gold/orange) or arcane mote (violet/cyan).
         const fl = 0.62 + 0.38 * Math.sin(time * 13 + p.rot * 7);
-        let r = 255, g = Math.floor(140 + 60 * fl), b = Math.floor(64 + 46 * fl);
-        if (p.col === 2) { r = Math.floor(170 + 60 * fl); g = Math.floor(150 + 60 * fl); b = 255; }
+        let r, g, b;
+        if (p.col === 1) {
+          r = 255; g = Math.floor(132 + 62 * fl); b = Math.floor(52 + 42 * fl);
+        } else if (p.col === 2) {
+          r = Math.floor(152 + 70 * fl); g = Math.floor(124 + 76 * fl); b = 255;
+        } else if (p.col === 3) {
+          r = Math.floor(128 + 76 * fl); g = Math.floor(200 + 50 * fl); b = 255;
+        } else {
+          r = 255; g = Math.floor(176 + 56 * fl); b = Math.floor(92 + 54 * fl);
+        }
         ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (p.alpha * Math.min(1, f * 1.7) * fl).toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.55 + 0.7 * f), 0, TAU);
         ctx.fill();
       } else if (p.kind === 2) {
+        // Streaking ember or arcane spark.
         const sp = Math.hypot(p.vx, p.vy);
         const tx = sp > 1 ? p.x - (p.vx / sp) * (6 + p.size * 3) : p.x;
         const ty = sp > 1 ? p.y - (p.vy / sp) * (6 + p.size * 3) : p.y;
         ctx.strokeStyle = p.col === 1
-          ? 'rgba(255,176,102,' + (p.alpha * f).toFixed(3) + ')'
-          : 'rgba(255,224,160,' + (p.alpha * f).toFixed(3) + ')';
+          ? 'rgba(255,172,88,' + (p.alpha * f).toFixed(3) + ')'
+          : p.col === 2
+            ? 'rgba(190,160,255,' + (p.alpha * f).toFixed(3) + ')'
+            : p.col === 3
+              ? 'rgba(150,225,255,' + (p.alpha * f).toFixed(3) + ')'
+              : 'rgba(255,230,172,' + (p.alpha * f).toFixed(3) + ')';
         ctx.lineWidth = p.size;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -523,54 +630,79 @@
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
       } else if (p.kind === 3) {
+        // Dark mystical mist puff with a faint violet inner haze.
         const r = p.size * (1 + (1 - f) * 1.6);
-        ctx.fillStyle = 'rgba(58,66,78,' + (p.alpha * f).toFixed(3) + ')';
+        const a = p.alpha * f;
+        ctx.fillStyle = 'rgba(52,38,84,' + a.toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, TAU);
         ctx.fill();
+        ctx.fillStyle = 'rgba(105,78,155,' + (a * 0.4).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 0.56, 0, TAU);
+        ctx.fill();
       } else if (p.kind === 4) {
+        // Spell cast flash: ember-gold with a violet fringe, or violet/cyan for heavy spells.
         const r = p.size * (0.55 + 0.55 * (1 - f));
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
         const a = p.alpha * f;
-        if (p.col === 2) {
-          // Energy weapon flash: white-violet core with a cyan-violet halo.
+        if (p.col === 3) {
+          g.addColorStop(0, 'rgba(240,255,255,' + a.toFixed(3) + ')');
+          g.addColorStop(0.34, 'rgba(140,222,255,' + (a * 0.85).toFixed(3) + ')');
+          g.addColorStop(0.72, 'rgba(150,150,255,' + (a * 0.4).toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(90,90,255,0)');
+        } else if (p.col === 2) {
           g.addColorStop(0, 'rgba(245,240,255,' + a.toFixed(3) + ')');
-          g.addColorStop(0.35, 'rgba(190,160,255,' + (a * 0.85).toFixed(3) + ')');
-          g.addColorStop(1, 'rgba(110,80,255,0)');
+          g.addColorStop(0.34, 'rgba(190,160,255,' + (a * 0.85).toFixed(3) + ')');
+          g.addColorStop(0.72, 'rgba(120,210,255,' + (a * 0.4).toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(80,140,255,0)');
         } else {
-          g.addColorStop(0, 'rgba(255,248,225,' + a.toFixed(3) + ')');
-          g.addColorStop(0.35, 'rgba(255,190,100,' + (a * 0.85).toFixed(3) + ')');
-          g.addColorStop(1, 'rgba(255,120,50,0)');
+          g.addColorStop(0, 'rgba(255,250,232,' + a.toFixed(3) + ')');
+          g.addColorStop(0.34, 'rgba(255,188,100,' + (a * 0.85).toFixed(3) + ')');
+          g.addColorStop(0.7, 'rgba(200,130,255,' + (a * 0.36).toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(130,80,255,0)');
         }
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, TAU);
         ctx.fill();
       } else if (p.kind === 5) {
-        ctx.fillStyle = 'rgba(190,38,46,' + (p.alpha * Math.min(1, f * 1.6)).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(158,20,38,' + (p.alpha * Math.min(1, f * 1.6)).toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.6 + 0.5 * f), 0, TAU);
         ctx.fill();
       } else if (p.kind === 6) {
+        // Arcane rune ring: ember outer ring, violet-cyan inner ring and rune ticks.
         const r = p.size * (0.3 + 0.7 * (1 - f));
-        ctx.strokeStyle = 'rgba(255,196,130,' + (p.alpha * f * f).toFixed(3) + ')';
+        const a = p.alpha * f * f;
+        ctx.strokeStyle = 'rgba(255,198,132,' + a.toFixed(3) + ')';
         ctx.lineWidth = 2 + 7 * f;
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, TAU);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,235,' + (p.alpha * f * f * 0.7).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(170,195,255,' + (a * 0.85).toFixed(3) + ')';
         ctx.lineWidth = 1 + 2 * f;
         ctx.beginPath();
         ctx.arc(p.x, p.y, r * 0.86, 0, TAU);
         ctx.stroke();
+        ctx.strokeStyle = 'rgba(215,195,255,' + (a * 0.7).toFixed(3) + ')';
+        ctx.lineWidth = Math.max(1, 1 + f);
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = p.rot + k * TAU / 8;
+          const c = Math.cos(ang), s = Math.sin(ang);
+          ctx.moveTo(p.x + c * r * 0.9, p.y + s * r * 0.9);
+          ctx.lineTo(p.x + c * r * 0.99, p.y + s * r * 0.99);
+        }
+        ctx.stroke();
       } else if (p.kind === 7) {
-        // Tumbling chunk (concrete chip or metal shrapnel).
+        // Tumbling stone chip or dark iron shard.
         const s = p.size * (0.75 + 0.5 * f);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.globalAlpha = p.alpha * Math.min(1, f * 2.2);
-        ctx.fillStyle = p.col === 1 ? 'rgba(128,134,140,1)' : 'rgba(86,100,116,1)';
+        ctx.fillStyle = p.col === 1 ? 'rgba(116,110,128,1)' : 'rgba(68,62,86,1)';
         ctx.beginPath();
         ctx.moveTo(-s, -s * 0.5);
         ctx.lineTo(s * 0.8, -s * 0.7);
@@ -578,7 +710,7 @@
         ctx.lineTo(-s * 0.6, s * 0.8);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillStyle = p.col === 1 ? 'rgba(214,200,230,0.28)' : 'rgba(255,196,130,0.24)';
         ctx.beginPath();
         ctx.moveTo(-s, -s * 0.5);
         ctx.lineTo(s * 0.8, -s * 0.7);
@@ -618,7 +750,8 @@
     }
   }
 
-  // ---------- extraction zones (world space) ----------
+  // ---------- extraction zones (world space): glowing rune circles and
+  // arcane sigils with rising embers and a violet-gold pillar of light ----------
   function drawZones(ctx, raid, time) {
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
@@ -628,68 +761,96 @@
       ctx.save();
       ctx.translate(z.x, z.y);
 
-      // soft glow
+      // Soft ember-and-violet arcane glow
       const g = ctx.createRadialGradient(0, 0, z.radius * 0.3, 0, 0, z.radius * 1.28);
-      g.addColorStop(0, 'rgba(255,138,61,' + (0.05 + 0.05 * pulse + (active ? 0.1 : 0)).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,138,61,0)');
+      g.addColorStop(0, 'rgba(255,150,70,' + (0.05 + 0.05 * pulse + (active ? 0.1 : 0)).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(175,120,255,' + (0.04 + 0.04 * pulse + (active ? 0.07 : 0)).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(120,80,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.28, 0, TAU); ctx.fill();
 
-      // main ring
-      ctx.strokeStyle = 'rgba(255,150,70,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
+      // Rotating hexagram sigil inscribed in the ring
+      ctx.save();
+      ctx.rotate(time * 0.18 + seedA);
+      ctx.strokeStyle = 'rgba(200,170,255,' + (0.20 + 0.12 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 1.6;
+      const sr = z.radius * 0.58;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a0 = k * TAU / 6;
+        const a1 = a0 + TAU / 3;
+        ctx.moveTo(Math.cos(a0) * sr, Math.sin(a0) * sr);
+        ctx.lineTo(Math.cos(a1) * sr, Math.sin(a1) * sr);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Main rune ring
+      ctx.strokeStyle = 'rgba(255,178,96,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.stroke();
 
-      // rotating dashed inner ring
+      // Rotating dashed inner ring
       ctx.save();
       ctx.rotate(time * 0.4 + seedA);
-      ctx.strokeStyle = 'rgba(255,190,130,' + (0.35 + 0.22 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(190,165,255,' + (0.35 + 0.22 * pulse).toFixed(3) + ')';
       ctx.lineWidth = 2;
-      ctx.setLineDash([14, 12]);
+      ctx.setLineDash(DASH_ZONE);
       ctx.beginPath(); ctx.arc(0, 0, z.radius - 11, 0, TAU); ctx.stroke();
       ctx.restore();
 
-      // four corner ticks
+      // Four rotating rune ticks with violet tips
       ctx.save();
       ctx.rotate(-time * 0.22);
-      ctx.strokeStyle = 'rgba(255,170,100,0.75)';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,200,130,0.75)';
+      ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
       for (let k = 0; k < 4; k++) {
         const a = k * Math.PI / 2 + Math.PI / 4;
+        const c = Math.cos(a), s = Math.sin(a);
         ctx.beginPath();
-        ctx.arc(0, 0, z.radius + 7, a - 0.16, a + 0.16);
+        ctx.moveTo(c * (z.radius + 5), s * (z.radius + 5));
+        ctx.lineTo(c * (z.radius + 13), s * (z.radius + 13));
         ctx.stroke();
+        ctx.fillStyle = 'rgba(190,170,255,0.75)';
+        ctx.beginPath();
+        ctx.arc(c * (z.radius + 16.5), s * (z.radius + 16.5), 2.1, 0, TAU);
+        ctx.fill();
       }
       ctx.restore();
 
-      // progress fill + arc
+      // Progress fill + arc
       if (z.progress > 0) {
         const frac = Math.min(1, z.progress / CFG.extractTime);
-        ctx.fillStyle = 'rgba(255,138,61,' + (0.10 + 0.18 * frac).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(255,150,70,' + (0.10 + 0.16 * frac).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(0, 0, z.radius - 3, 0, TAU); ctx.fill();
-        ctx.strokeStyle = '#ffc07a';
+        ctx.fillStyle = 'rgba(160,120,255,' + (0.06 + 0.12 * frac).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(0, 0, z.radius * 0.7, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#ffd08a';
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(0, 0, z.radius, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,240,220,0.7)';
+        ctx.strokeStyle = 'rgba(185,215,255,0.85)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, z.radius, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+        ctx.arc(0, 0, z.radius - 3, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
         ctx.stroke();
       }
 
-      // letter glyph
-      ctx.fillStyle = 'rgba(255,160,90,' + (0.18 + 0.12 * pulse).toFixed(3) + ')';
-      ctx.font = '900 72px ' + FONT_MONO;
+      // Glowing letter glyph: violet halo behind a warm gold rune.
+      ctx.font = '900 96px ' + FONT_MONO;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(170,130,255,' + (0.10 + 0.10 * pulse).toFixed(3) + ')';
+      ctx.fillText(z.code, 0, 0);
+      ctx.font = '900 72px ' + FONT_MONO;
+      ctx.fillStyle = 'rgba(255,185,110,' + (0.20 + 0.14 * pulse).toFixed(3) + ')';
       ctx.fillText(z.code, 0, 0);
 
-      // extraction beam: an ascending column of light, orbiting sparks and
-      // expanding pulse rings that ramp up while the operator holds the zone.
+      // Extraction beam: a rising arcane pillar of light, orbiting embers and
+      // expanding rune rings that ramp up while the raider holds the zone.
       const frac = U.clamp(z.progress / CFG.extractTime, 0, 1);
       const beamOn = frac > 0.005 || z.inside;
       if (beamOn) {
@@ -697,21 +858,21 @@
         const shimmer = 0.85 + 0.15 * Math.sin(time * 11);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        // Ground halo swell
+        // Ground halo swell: warm ember base bleeding into violet arcane aura
         const bg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.radius * 1.05);
-        bg.addColorStop(0, 'rgba(255,205,140,' + (0.20 * boost * shimmer).toFixed(3) + ')');
-        bg.addColorStop(0.5, 'rgba(255,150,70,' + (0.12 * boost * shimmer).toFixed(3) + ')');
-        bg.addColorStop(1, 'rgba(255,130,50,0)');
+        bg.addColorStop(0, 'rgba(255,205,150,' + (0.20 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(0.45, 'rgba(175,130,255,' + (0.14 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(110,80,255,0)');
         ctx.fillStyle = bg;
         ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.05, 0, TAU); ctx.fill();
 
-        // Upward light pillar (reads as a rising beam in top-down view)
+        // Upward arcane pillar (reads as a rising beam in top-down view)
         const h = 150 + 60 * frac;
         const pw = 24 + 10 * frac;
         const pg = ctx.createLinearGradient(0, 0, 0, -h);
-        pg.addColorStop(0, 'rgba(255,226,170,' + (0.42 * boost * shimmer).toFixed(3) + ')');
-        pg.addColorStop(0.35, 'rgba(255,170,90,' + (0.24 * boost * shimmer).toFixed(3) + ')');
-        pg.addColorStop(1, 'rgba(255,140,60,0)');
+        pg.addColorStop(0, 'rgba(205,185,255,' + (0.42 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(0.4, 'rgba(140,125,255,' + (0.24 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(1, 'rgba(90,80,220,0)');
         ctx.fillStyle = pg;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.5, 0);
@@ -720,10 +881,11 @@
         ctx.lineTo(pw * 0.5, 0);
         ctx.closePath();
         ctx.fill();
-        // Bright core column
+        // Bright core column: warm white fading to cyan
         const pg2 = ctx.createLinearGradient(0, 0, 0, -h * 0.8);
-        pg2.addColorStop(0, 'rgba(255,248,225,' + (0.5 * boost * shimmer).toFixed(3) + ')');
-        pg2.addColorStop(1, 'rgba(255,200,130,0)');
+        pg2.addColorStop(0, 'rgba(255,250,235,' + (0.5 * boost * shimmer).toFixed(3) + ')');
+        pg2.addColorStop(0.6, 'rgba(190,230,255,' + (0.22 * boost * shimmer).toFixed(3) + ')');
+        pg2.addColorStop(1, 'rgba(130,200,255,0)');
         ctx.fillStyle = pg2;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.18, 0);
@@ -733,17 +895,19 @@
         ctx.closePath();
         ctx.fill();
 
-        // Expanding pulse rings rolling outward
+        // Expanding rune pulse rings rolling outward: violet and warm gold
         for (let k = 0; k < 2; k++) {
           const ph = ((time * 0.9 + k * 0.5 + seedA) % 1);
           const rr = z.radius * (0.25 + ph * 0.85);
           const a = (1 - ph) * (1 - ph) * 0.5 * boost;
-          ctx.strokeStyle = 'rgba(255,215,150,' + a.toFixed(3) + ')';
+          ctx.strokeStyle = k === 0
+            ? 'rgba(190,175,255,' + a.toFixed(3) + ')'
+            : 'rgba(255,205,140,' + (a * 0.8).toFixed(3) + ')';
           ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
         }
 
-        // Rising light motes orbiting the pad, growing with progress
+        // Rising embers and arcane motes orbiting the pad, growing with progress
         const motes = 5 + Math.floor(frac * 5);
         for (let m = 0; m < motes; m++) {
           const a0 = (m / motes) * TAU + time * 0.9;
@@ -752,7 +916,9 @@
           const mx = Math.cos(a0) * rr;
           const my = Math.sin(a0) * rr * 0.6 - rise * 70;
           const ma = (1 - rise) * boost;
-          ctx.fillStyle = 'rgba(255,236,190,' + (ma * 0.9).toFixed(3) + ')';
+          ctx.fillStyle = m % 2 === 0
+            ? 'rgba(255,205,135,' + (ma * 0.9).toFixed(3) + ')'
+            : 'rgba(160,215,255,' + (ma * 0.85).toFixed(3) + ')';
           ctx.beginPath();
           ctx.arc(mx, my, 1.8 + 1.4 * (1 - rise), 0, TAU);
           ctx.fill();
@@ -811,8 +977,8 @@
     if (by < bounds.t) by = bounds.t;
     const px = U.clamp(x, bx + 12, bx + w - 12);
     ctx.save();
-    ctx.fillStyle = 'rgba(10,15,21,0.84)';
-    ctx.strokeStyle = active ? 'rgba(255,138,61,0.95)' : 'rgba(255,138,61,0.48)';
+    ctx.fillStyle = 'rgba(13,9,24,0.88)';
+    ctx.strokeStyle = active ? 'rgba(255,176,92,0.95)' : 'rgba(172,146,240,0.55)';
     ctx.lineWidth = 1.5;
     U.roundRect(ctx, bx, by, w, h, 7);
     ctx.fill();
@@ -830,21 +996,21 @@
     ctx.closePath();
     ctx.fill();
     const cg = ctx.createLinearGradient(0, by + 5, 0, by + 21);
-    cg.addColorStop(0, '#ffa25e');
-    cg.addColorStop(1, '#f07d2c');
+    cg.addColorStop(0, '#ffc07a');
+    cg.addColorStop(1, '#e88232');
     ctx.fillStyle = cg;
     U.roundRect(ctx, bx + 6, by + 5, 17, 16, 4);
     ctx.fill();
-    ctx.fillStyle = '#1a0f06';
+    ctx.fillStyle = '#1c1006';
     ctx.font = '800 11px ' + FONT_MONO;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(z.code, bx + 14.5, by + 13.5);
-    ctx.fillStyle = '#eef4fa';
+    ctx.fillStyle = '#eeeaf8';
     ctx.font = '700 11px ' + FONT_SANS;
     ctx.textAlign = 'left';
     ctx.fillText(label, bx + 29, by + 13.5);
-    ctx.fillStyle = '#ffb066';
+    ctx.fillStyle = '#ffb87a';
     ctx.font = '700 11px ' + FONT_MONO;
     ctx.textAlign = 'right';
     ctx.fillText(distText, bx + w - 9, by + 13.5);
@@ -1006,10 +1172,12 @@
     ctx.translate(px, py);
     const ang = Math.atan2(dy, dx);
     const pulse = 0.5 + 0.5 * Math.sin(time * 3 + z.x * 0.01);
-    // arrow head outside badge
+    // rune arrow head outside the badge
     ctx.save();
     ctx.rotate(ang);
-    ctx.fillStyle = active ? '#ffc07a' : 'rgba(255,150,75,' + (0.78 + 0.22 * pulse).toFixed(3) + ')';
+    ctx.fillStyle = active
+      ? '#ffd492'
+      : 'rgba(168,142,242,' + (0.72 + 0.24 * pulse).toFixed(3) + ')';
     ctx.beginPath();
     ctx.moveTo(34, 0);
     ctx.lineTo(16, -9);
@@ -1018,26 +1186,31 @@
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    // badge
-    ctx.fillStyle = 'rgba(10,15,21,0.9)';
+    // badge with a faint inner rune ring
+    ctx.fillStyle = 'rgba(13,9,24,0.9)';
     ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,138,61,' + (0.55 + 0.35 * pulse).toFixed(3) + ')';
+    ctx.strokeStyle = active
+      ? 'rgba(255,170,90,' + (0.7 + 0.25 * pulse).toFixed(3) + ')'
+      : 'rgba(176,148,245,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = '#ffb066';
+    ctx.strokeStyle = 'rgba(190,165,255,0.34)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, 11.6, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#ffbb78';
     ctx.font = '800 13px ' + FONT_MONO;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(z.code, 0, 1);
     // distance pill, pulled inward from the badge (its footprint is accounted for above)
     const tx = -dx * PTR_PILL_OFF, ty = -dy * PTR_PILL_OFF;
-    ctx.fillStyle = 'rgba(10,15,21,0.84)';
+    ctx.fillStyle = 'rgba(13,9,24,0.86)';
     U.roundRect(ctx, tx - tw / 2, ty - 9, tw, 18, 6);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,138,61,0.28)';
+    ctx.strokeStyle = 'rgba(160,132,240,0.32)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#dbe6f0';
+    ctx.fillStyle = '#e5e0f1';
     ctx.font = '700 10px ' + FONT_MONO;
     ctx.fillText(distText, tx, ty + 0.5);
     ctx.restore();
@@ -1048,13 +1221,20 @@
     const R = RS.INPUT_STICK_RADIUS || 54;
     ctx.save();
     ctx.globalAlpha = ghost ? 0.55 : 1;
-    ctx.fillStyle = ghost ? 'rgba(10,15,21,0.18)' : 'rgba(10,15,21,0.34)';
+    ctx.fillStyle = ghost ? 'rgba(13,9,24,0.18)' : 'rgba(13,9,24,0.36)';
     ctx.beginPath(); ctx.arc(ox, oy, R + 4, 0, TAU); ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = ghost ? 1.6 : 2.4;
     ctx.beginPath(); ctx.arc(ox, oy, R, 0, TAU); ctx.stroke();
-    // inner tick marks
-    ctx.strokeStyle = ghost ? 'rgba(220,235,250,0.10)' : 'rgba(220,235,250,0.24)';
+    // inner dashed rune ring
+    ctx.save();
+    ctx.setLineDash(DASH_STICK);
+    ctx.strokeStyle = 'rgba(178,150,245,0.30)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(ox, oy, R * 0.72, 0, TAU); ctx.stroke();
+    ctx.restore();
+    // cardinal tick marks
+    ctx.strokeStyle = ghost ? 'rgba(214,206,235,0.10)' : 'rgba(214,206,235,0.24)';
     ctx.lineWidth = 1.5;
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI / 2;
@@ -1069,22 +1249,22 @@
       kx = ox + (stick.dx / stick.mag) * R * m;
       ky = oy + (stick.dy / stick.mag) * R * m;
     }
-    ctx.fillStyle = ghost ? 'rgba(255,138,61,0.10)' : 'rgba(255,138,61,0.32)';
+    ctx.fillStyle = ghost ? 'rgba(255,160,80,0.10)' : 'rgba(255,160,80,0.30)';
     ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = ghost ? 1.6 : 2.2;
     ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.stroke();
     if (ghost) {
-      ctx.fillStyle = 'rgba(215,228,242,0.50)';
+      ctx.fillStyle = 'rgba(214,206,235,0.55)';
       ctx.font = '700 9.5px ' + FONT_MONO;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, ox, oy + 1);
     } else {
-      ctx.strokeStyle = 'rgba(255,190,130,0.55)';
+      ctx.strokeStyle = 'rgba(255,196,130,0.55)';
       ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(kx, ky); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,205,155,0.75)';
+      ctx.fillStyle = 'rgba(255,214,160,0.78)';
       ctx.beginPath(); ctx.arc(ox, oy, 2.2, 0, TAU); ctx.fill();
     }
     ctx.restore();
@@ -1128,30 +1308,49 @@
       const layout = RS.UI.getTouchLayout();
       const lp = layout ? layout.leftStick : { x: 78, y: H - 104 };
       const rp = layout ? layout.rightStick : { x: W - 78, y: H - 104 };
-      if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, 'MOVE', 'rgba(215,228,242,0.85)', false);
-      else drawStick(ctx, lp.x, lp.y, input.left, 'MOVE', 'rgba(215,228,242,0.55)', true);
-      if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, 'AIM', 'rgba(255,150,75,0.90)', false);
-      else drawStick(ctx, rp.x, rp.y, input.right, 'AIM', 'rgba(255,150,75,0.62)', true);
+      if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, 'MOVE', 'rgba(214,206,235,0.85)', false);
+      else drawStick(ctx, lp.x, lp.y, input.left, 'MOVE', 'rgba(214,206,235,0.55)', true);
+      if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, 'AIM', 'rgba(255,172,92,0.92)', false);
+      else drawStick(ctx, rp.x, rp.y, input.right, 'AIM', 'rgba(255,172,92,0.62)', true);
     } else {
-      // desktop crosshair
+      // Desktop arcane sigil reticle
       const mx = input.mouse.x, my = input.mouse.y;
       ctx.save();
       ctx.translate(mx, my);
-      ctx.strokeStyle = 'rgba(255,170,100,0.88)';
+      ctx.strokeStyle = 'rgba(255,174,96,0.9)';
       ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, TAU); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-14, 0); ctx.lineTo(-5.5, 0);
-      ctx.moveTo(5.5, 0); ctx.lineTo(14, 0);
-      ctx.moveTo(0, -14); ctx.lineTo(0, -5.5);
-      ctx.moveTo(0, 5.5); ctx.lineTo(0, 14);
+      ctx.moveTo(-15, 0); ctx.lineTo(-6, 0);
+      ctx.moveTo(6, 0); ctx.lineTo(15, 0);
+      ctx.moveTo(0, -15); ctx.lineTo(0, -6);
+      ctx.moveTo(0, 6); ctx.lineTo(0, 15);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,205,155,0.95)';
-      ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, TAU); ctx.fill();
+      // rotating violet sigil marks at the diagonals
+      ctx.save();
+      ctx.rotate(time * 0.9);
+      ctx.strokeStyle = 'rgba(180,155,255,0.82)';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + k * Math.PI / 2;
+        const c = Math.cos(a), s = Math.sin(a);
+        ctx.beginPath();
+        ctx.moveTo(c * 10.5, s * 10.5);
+        ctx.lineTo(c * 13.5, s * 13.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // cyan-violet inner ring
+      ctx.strokeStyle = 'rgba(160,200,255,0.78)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,220,170,0.95)';
+      ctx.beginPath(); ctx.arc(0, 0, 1.7, 0, TAU); ctx.fill();
       ctx.restore();
     }
 
-    // Hit marker: around the crosshair on desktop, around the operator on touch.
+    // Hit marker: an arcane sigil burst around the reticle on desktop, around
+    // the raider on touch.
     if (hitT > 0) {
       const mhx = touch ? player.x + ox : input.mouse.x;
       const mhy = touch ? player.y + oy : input.mouse.y;
@@ -1161,7 +1360,7 @@
       ctx.save();
       ctx.translate(mhx, mhy);
       ctx.globalAlpha = Math.min(1, k * 1.4);
-      ctx.strokeStyle = hitKill ? '#ff6b5a' : '#fff1d6';
+      ctx.strokeStyle = hitKill ? '#ff8f4a' : '#ffe9c9';
       ctx.lineWidth = hitKill ? 2.8 : 2.2;
       ctx.lineCap = 'round';
       for (let q = 0; q < 4; q++) {
@@ -1172,11 +1371,24 @@
         ctx.lineTo(c * (spread + len), s * (spread + len));
         ctx.stroke();
       }
+      if (hitKill) {
+        // Violet rune diamond seals the kill mark.
+        const r = spread + len + 3;
+        ctx.strokeStyle = 'rgba(190,165,255,0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
 
-  // Red damage vignette, low-health pulse border and directional hit arc.
+  // Deep crimson damage vignette, low-health pulse border and directional hit arc.
   function drawDamageOverlay(ctx, W, H, cam, player, time) {
     const hurt = player.hurtFlash || 0;
     const hpFrac = player.maxHp > 0 ? player.hp / player.maxHp : 0;
@@ -1185,9 +1397,9 @@
     const a = Math.min(0.82, hurt * 0.68 + low * pulse * 0.45);
     if (a > 0.01) {
       const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.26, W / 2, H / 2, Math.max(W, H) * 0.74);
-      g.addColorStop(0, 'rgba(255,40,40,0)');
-      g.addColorStop(0.72, 'rgba(255,36,36,' + (a * 0.4).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,30,30,' + a.toFixed(3) + ')');
+      g.addColorStop(0, 'rgba(180,20,34,0)');
+      g.addColorStop(0.72, 'rgba(176,18,32,' + (a * 0.4).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(160,14,28,' + a.toFixed(3) + ')');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     }
@@ -1197,20 +1409,20 @@
       const inset = 1 + 2 * (1 - p) * low;
       const ba = low * (0.35 + 0.35 * p);
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,70,60,' + ba.toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(196,28,42,' + ba.toFixed(3) + ')';
       ctx.lineWidth = 5;
       ctx.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
-      ctx.strokeStyle = 'rgba(255,130,110,' + (ba * 0.5).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(255,118,98,' + (ba * 0.5).toFixed(3) + ')';
       ctx.lineWidth = 2;
       ctx.strokeRect(inset + 4, inset + 4, W - inset * 2 - 8, H - inset * 2 - 8);
       ctx.restore();
     }
-    // Brief white-hot flash ring on a fresh hit.
+    // Brief ember-hot flash ring on a fresh hit.
     if (hurt > 0.5) {
       const hk = (hurt - 0.5) / 0.5;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(255,160,130,' + (0.35 * hk).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(255,170,130,' + (0.35 * hk).toFixed(3) + ')';
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.ellipse(W / 2, H / 2, W * 0.46, H * 0.42, 0, 0, TAU);
@@ -1222,21 +1434,21 @@
       const px = W / 2 + (player.x - cx);
       const py = H / 2 + (player.y - cy);
       const k = Math.min(1, player.hitDirT / 1.2);
-      // hitDir is the bullet's travel direction; the shooter is behind it.
+      // hitDir is the spell's travel direction; the attacker is behind it.
       const ang = player.hitDir + Math.PI;
       ctx.save();
       ctx.translate(px, py);
       ctx.globalCompositeOperation = 'lighter';
       const rg = ctx.createRadialGradient(0, 0, 26, 0, 0, 62);
-      rg.addColorStop(0, 'rgba(255,70,60,0)');
-      rg.addColorStop(1, 'rgba(255,70,60,' + (0.58 * k).toFixed(3) + ')');
+      rg.addColorStop(0, 'rgba(190,24,36,0)');
+      rg.addColorStop(1, 'rgba(190,24,36,' + (0.58 * k).toFixed(3) + ')');
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, 62, ang - 0.42, ang + 0.42);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,150,120,' + (0.9 * k).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(255,146,112,' + (0.9 * k).toFixed(3) + ')';
       ctx.lineWidth = 3.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1269,8 +1481,10 @@
     spawnGlint,
     spawnWallImpact,
     spawnMetalImpact,
+    spawnConstructImpact: spawnMetalImpact,
     spawnSmoke,
     spawnMuzzle,
+    spawnCastFlash: spawnMuzzle,
     spawnExplosion,
     spawnShockwave,
     spawnBlood,

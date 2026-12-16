@@ -213,7 +213,7 @@
           const st = inv.consumables[i];
           const def = RS.ITEMS[st.id];
           if (!def) continue;
-          const canUse = !!(def.heal && loot.player.alive && loot.player.hp < loot.player.maxHp);
+          const canUse = loot.canUse('loadout', i);
           html += rowHtml(def, st.count, {
             meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.summary(def),
             buttons: '<button class="lr-btn" type="button" data-act="use" data-where="loadout" data-i="' + i + '"' + (canUse ? '' : ' disabled') + '>USE</button>',
@@ -224,21 +224,17 @@
       if (!inv.items.length) {
         html += '<div class="loot-empty small">' +
           '<div class="loot-empty-title">BACKPACK EMPTY</div>' +
-          '<div class="loot-empty-sub">Search crates, lockers and wrecked machines to fill it.</div>' +
+          '<div class="loot-empty-sub">Search reliquaries, vault coffers and crystal shrines to fill it.</div>' +
           '</div>';
       } else {
-        const weaponAmmo = loot.player.weapon && loot.player.weapon.def ? loot.player.weapon.def.ammo : null;
         for (let i = 0; i < inv.items.length; i++) {
           const st = inv.items[i];
           const def = RS.ITEMS[st.id];
           if (!def) continue;
           let btns = '';
-          if (def.cat === 'consumable' && def.heal) {
-            const canUse = loot.player.alive && loot.player.hp < loot.player.maxHp;
+          if (def.cat === 'consumable' && (def.heal || def.restoreMana)) {
+            const canUse = loot.canUse('pack', i);
             btns += '<button class="lr-btn" type="button" data-act="use" data-where="pack" data-i="' + i + '"' + (canUse ? '' : ' disabled') + '>USE</button>';
-          } else if (def.cat === 'ammo') {
-            const match = def.id === weaponAmmo;
-            btns += '<button class="lr-btn" type="button" data-act="use" data-where="pack" data-i="' + i + '"' + (match && loot.player.alive ? '' : ' disabled') + '>' + (match ? 'LOAD' : 'NO FIT') + '</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DISCARD</button>';
           html += rowHtml(def, st.count, {

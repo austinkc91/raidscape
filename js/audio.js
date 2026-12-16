@@ -1,4 +1,6 @@
 // Raidscape — synthesized WebAudio. No external audio files.
+// Dark-fantasy magic sound design: arcane spells, bowstrings, blade sweeps,
+// dungeon ambience and bell-like UI chimes.
 (function () {
   const RS = window.RS = window.RS || {};
 
@@ -107,6 +109,8 @@
     src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
   }
 
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
   // ------------------------------------------------------------------ unlock
   // iOS only allows AudioContext creation/resume inside a user gesture. Called
   // from the global first-gesture listeners wired in main.js.
@@ -153,153 +157,222 @@
 
   // --------------------------------------------------------------------- UI
   function click() {
-    tone(520, 420, 0.05, 'square', 0.05);
-    noise(0.02, 0.025, 2400, 1.5);
+    // Soft bell-like tap
+    tone(620, 520, 0.05, 'triangle', 0.05);
+    noise(0.02, 0.02, 2600, 1.8);
   }
 
   function deploy() {
-    tone(150, 52, 0.42, 'triangle', 0.32);
-    noise(0.34, 0.12, 520, 0.9, 0, 180);
-    tone(880, 880, 0.07, 'square', 0.05, 0.06);
-    tone(1320, 1320, 0.09, 'square', 0.045, 0.14);
+    // Dark portal swell with a shimmering arcane chord
+    tone(140, 48, 0.46, 'triangle', 0.3);
+    noise(0.38, 0.11, 420, 0.9, 0, 160, 'lowpass');
+    tone(294, 294, 0.2, 'sine', 0.045, 0.06);
+    tone(392, 392, 0.22, 'sine', 0.04, 0.12);
+    tone(587.33, 587.33, 0.26, 'sine', 0.035, 0.18);
+    noise(0.2, 0.04, 1800, 1.6, 0.1, 4200);
   }
 
   function step(sprint) {
     const sp = sprint ? 1 : 0;
-    noise(0.07 + sp * 0.02, 0.052 + sp * 0.03, 600 + Math.random() * 240 + sp * 120, 1.15, 0, 380);
-    tone(96 + Math.random() * 22, 58, 0.05, 'triangle', 0.028 + sp * 0.012);
+    noise(0.07 + sp * 0.02, 0.052 + sp * 0.03, 560 + Math.random() * 220 + sp * 120, 1.15, 0, 340);
+    tone(92 + Math.random() * 20, 54, 0.05, 'triangle', 0.028 + sp * 0.012);
   }
 
   function extractTick(frac) {
     const f = 1 + (frac || 0) * 0.34;
-    tone(660 * f, 660 * f, 0.07, 'square', 0.06);
-    tone(990 * f, 990 * f, 0.05, 'sine', 0.04, 0.01);
+    tone(660 * f, 660 * f, 0.07, 'triangle', 0.055);
+    tone(990 * f, 990 * f, 0.06, 'sine', 0.04, 0.01);
+    noise(0.04, 0.015, 1800, 2.0, 0, 2600);
   }
 
   function extractStart() {
-    tone(300, 880, 0.26, 'triangle', 0.07);
-    tone(600, 1760, 0.3, 'sine', 0.035, 0.03);
-    noise(0.24, 0.04, 900, 1.4, 0, 3200);
-    tone(880, 880, 0.18, 'sine', 0.055, 0.18);
+    tone(280, 840, 0.28, 'triangle', 0.07);
+    tone(560, 1680, 0.32, 'sine', 0.035, 0.03);
+    noise(0.24, 0.04, 800, 1.4, 0, 3000);
+    tone(880, 880, 0.2, 'sine', 0.055, 0.18);
+    tone(1320, 1320, 0.26, 'sine', 0.035, 0.22);
   }
 
   function extracted() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach(function (f, i) {
-      tone(f, f, i === 3 ? 0.6 : 0.16, 'triangle', 0.17, i * 0.1);
+      tone(f, f, i === 3 ? 0.6 : 0.18, 'triangle', 0.16, i * 0.1);
       tone(f * 2, f * 2, i === 3 ? 0.5 : 0.12, 'sine', 0.05, i * 0.1);
     });
+    tone(261.63, 261.63, 0.6, 'sine', 0.05, 0.05);
     noise(0.5, 0.05, 2400, 0.6, 0.28, 5200);
   }
 
   function mia() {
-    tone(220, 68, 1.0, 'sawtooth', 0.14);
-    tone(110, 42, 1.2, 'triangle', 0.2, 0.05);
-    noise(0.9, 0.08, 260, 0.7, 0, 70);
-    tone(392, 196, 0.5, 'square', 0.04, 0.12);
+    // Dark descending lament
+    tone(220, 68, 1.0, 'triangle', 0.14);
+    tone(110, 42, 1.2, 'sine', 0.2, 0.05);
+    noise(0.9, 0.08, 240, 0.7, 0, 70, 'lowpass');
+    tone(392, 196, 0.5, 'triangle', 0.04, 0.12);
   }
 
   function kia() {
-    tone(180, 46, 1.3, 'sawtooth', 0.16);
-    tone(90, 34, 1.5, 'triangle', 0.24, 0.04);
-    noise(1.0, 0.14, 420, 0.6, 0, 60);
-    tone(330, 110, 0.6, 'square', 0.05, 0.2);
-    tone(262, 98, 0.8, 'triangle', 0.07, 0.5);
+    tone(180, 46, 1.3, 'triangle', 0.16);
+    tone(90, 34, 1.5, 'sine', 0.24, 0.04);
+    noise(1.0, 0.14, 380, 0.6, 0, 60, 'lowpass');
+    tone(330, 110, 0.6, 'triangle', 0.05, 0.2);
+    tone(262, 98, 0.8, 'sine', 0.07, 0.5);
   }
 
-  // ------------------------------------------------------------ weapon sounds
-  // Each weapon family has a distinct synthesized signature. The weapon's
-  // item definition is passed so newly crafted guns inherit a fitting sound
-  // without hard-coded lookups at the call site.
+  // ------------------------------------------------------------ spell sounds
+  // Every spell, bow and blade gets its own synthesized signature. The item
+  // definition is passed in (def.spell and def.kind) so newly crafted spells
+  // inherit a fitting sound without hard-coded lookups at the call site.
   function shoot(def) {
     if (!ensure()) return;
-    const id = (def && def.id) ? String(def.id) : 'rifle';
-    const mk2 = /_mk2$/.test(id);
-    const base = id.replace(/_mk2$/, '');
-    const v = mk2 ? 1.08 : 1;
+    const spell = (def && def.spell) ? String(def.spell) : '';
+    const kind = (def && def.kind) ? String(def.kind) : '';
 
-    if (base === 'rail' || base === 'helix') {
-      // Arc Lance / Helix Repeater: charged capacitor zap with a bright crack.
-      tone(1500 * v, 150, 0.16, 'sawtooth', 0.13 * v, 0);
-      tone(92, 28, 0.2, 'sine', 0.28 * v, 0);
-      tone(2300, 520, 0.05, 'square', 0.05 * v, 0.005);
-      noise(0.13, 0.11 * v, 2500, 2.2, 0, 420);
-      tone(640, 110, 0.24, 'sine', 0.07 * v, 0.03);
-      if (base === 'helix') {
-        tone(980, 1240, 0.09, 'triangle', 0.05 * v, 0.02);
+    if (spell === 'firebolt' || spell === 'cinderburst') {
+      // Crackling fire: warm whoosh, ember crackles and a burning core.
+      const big = spell === 'cinderburst';
+      tone(big ? 190 : 240, 70, big ? 0.22 : 0.16, 'sawtooth', (big ? 0.12 : 0.09));
+      noise(big ? 0.26 : 0.16, (big ? 0.2 : 0.14), 1500, 1.1, 0, 320);
+      tone(big ? 520 : 380, 160, 0.08, 'sawtooth', 0.05, 0.01);
+      const crackles = big ? 6 : 4;
+      for (let i = 0; i < crackles; i++) {
+        tone(rand(900, 1900), rand(500, 1100), 0.025, 'triangle', 0.05, rand(0.02, 0.14));
+        noise(0.03, 0.04, rand(2200, 3600), 2.8, rand(0.01, 0.14), 900);
       }
-    } else if (base === 'shotgun' || base === 'auto_shotgun') {
-      // Breacher / Jackal: heavy concussive boom with a wide low-noise bloom.
-      noise(0.17, 0.32 * v, 980, 0.55, 0, 130);
-      tone(118, 36, 0.2, 'sine', 0.27 * v, 0);
-      noise(0.24, 0.15 * v, 520, 0.7, 0.02, 70);
-      tone(330, 68, 0.07, 'sawtooth', 0.06 * v, 0.01);
-      if (base === 'shotgun') {
-        // pump-action rack click
-        noise(0.05, 0.05, 1500, 2.4, 0.19);
-        tone(420, 250, 0.05, 'square', 0.04, 0.19);
+      noise(big ? 0.3 : 0.18, 0.07, 300, 1.3, 0.04, 140, 'lowpass');
+    } else if (spell === 'frostshard' || spell === 'frostbolt') {
+      // Shimmering frost: glassy crystalline overtones with a cold gust.
+      const shard = spell === 'frostshard';
+      tone(shard ? 2100 : 1500, shard ? 1300 : 1150, shard ? 0.09 : 0.18, 'triangle', 0.07);
+      tone(shard ? 1400 : 900, 700, 0.1, 'sine', 0.06);
+      noise(shard ? 0.12 : 0.2, 0.09, 3400, 2.6, 0, 1200);
+      tone(2600, 3100, 0.16, 'sine', 0.035, 0.02);
+      tone(3300, 2900, 0.12, 'sine', 0.025, 0.06);
+      if (shard) tone(3800, 4200, 0.06, 'sine', 0.03, 0.01);
+      noise(0.22, 0.06, 420, 1.4, 0, 180, 'lowpass');
+    } else if (spell === 'arcanemissile') {
+      // Resonant arcane hum: a pulsing harmonic bloom around a deep core.
+      tone(196, 262, 0.3, 'sine', 0.11);
+      tone(392, 523, 0.26, 'triangle', 0.06, 0.01);
+      tone(784, 880, 0.12, 'sine', 0.04, 0.03);
+      noise(0.18, 0.05, 700, 1.8, 0, 1400);
+      tone(160, 300, 0.06, 'sawtooth', 0.03, 0.01);
+    } else if (spell === 'chainlightning' || spell === 'thunderbolt' || spell === 'tempestbolt') {
+      // Crackling lightning: electric arcs with a thunderous low rumble.
+      const tempest = spell === 'tempestbolt';
+      const chain = spell === 'chainlightning';
+      noise(tempest ? 0.28 : 0.16, 0.16, 2600, 2.6, 0, 700);
+      tone(1800, 300, 0.09, 'sawtooth', 0.08);
+      tone(220, 60, 0.14, 'sine', 0.1, 0);
+      if (chain) {
+        tone(2400, 900, 0.05, 'square', 0.06, 0.03);
+        noise(0.07, 0.12, 3100, 3.0, 0.06, 1400);
+        tone(1500, 600, 0.06, 'sawtooth', 0.06, 0.1);
       }
-    } else if (base === 'dmr' || base === 'marksman') {
-      // Longshot / Longbow: sharp high crack plus a distant echo tail.
-      noise(0.11, 0.28 * v, 2600, 0.7, 0, 320);
-      tone(270, 44, 0.13, 'square', 0.2 * v, 0);
-      tone(1700, 280, 0.06, 'sawtooth', 0.06 * v, 0.01);
-      noise(0.28, 0.07 * v, 820, 0.9, 0.05, 190);
-    } else if (base === 'lmg') {
-      // Bulwark: deeper, chunkier automatic report.
-      noise(0.11, 0.29 * v, 1300, 0.62, 0, 250);
-      tone(175, 50, 0.11, 'square', 0.2 * v, 0);
-      tone(140, 62, 0.09, 'triangle', 0.13 * v, 0.01);
-      noise(0.06, 0.07, 2900, 2.0, 0.02);
-    } else if (base === 'smg') {
-      // Viper: tight, fast crack with a metallic bolt tick.
-      noise(0.055, 0.21 * v, 2050 + Math.random() * 250, 0.85, 0, 560);
-      tone(215, 82, 0.055, 'square', 0.14 * v, 0);
-      tone(1080, 640, 0.03, 'square', 0.04 * v, 0.01);
-    } else if (base === 'pistol') {
-      // P-9: crisp short snap, a touch thinner than the SMG.
-      noise(0.06, 0.18 * v, 1850 + Math.random() * 200, 0.75, 0, 430);
-      tone(250, 74, 0.07, 'square', 0.13 * v, 0);
-      tone(1250, 820, 0.025, 'square', 0.045 * v, 0.01);
-    } else if (base === 'carbine') {
-      // Talon: punchy semi-auto crack, tighter than the AR.
-      noise(0.075, 0.24 * v, 2100, 0.7, 0, 380);
-      tone(240, 66, 0.08, 'square', 0.17 * v, 0);
-      tone(1150, 300, 0.04, 'sawtooth', 0.05 * v, 0.005);
+      if (tempest) {
+        noise(0.34, 0.13, 420, 1.0, 0.02, 2400);
+        tone(90, 34, 0.32, 'triangle', 0.12, 0.02);
+        tone(3200, 1100, 0.12, 'square', 0.04, 0.08);
+      }
+    } else if (spell === 'arrow' || spell === 'moonarrow' || spell === 'stormarrow') {
+      // Bowstring twang: a quick string snap with a woody lower thrum.
+      const moon = spell === 'moonarrow';
+      const storm = spell === 'stormarrow';
+      tone(moon ? 520 : 460, moon ? 220 : 150, 0.12, 'triangle', 0.12);
+      tone(720, 300, 0.07, 'sine', 0.06, 0.005);
+      noise(0.05, 0.09, 1500, 1.3, 0, 500);
+      tone(120, 70, 0.07, 'triangle', 0.06, 0.01);
+      if (moon) {
+        tone(1568, 1568, 0.2, 'sine', 0.035, 0.06);
+        tone(2093, 2093, 0.22, 'sine', 0.025, 0.1);
+      }
+      if (storm) {
+        noise(0.24, 0.09, 900, 1.4, 0.03, 2600);
+        tone(1400, 2400, 0.12, 'sine', 0.03, 0.04);
+      }
+    } else if (kind === 'melee') {
+      // Blade sweep: a cutting whoosh through the air with a faint steel glint.
+      noise(0.16, 0.16, 550, 1.2, 0, 2500);
+      noise(0.1, 0.08, 2200, 1.8, 0.02, 700);
+      tone(420, 150, 0.12, 'triangle', 0.06, 0.01);
+      tone(1800, 900, 0.04, 'sine', 0.03, 0.03);
+    } else if (kind === 'ranged') {
+      // Generic bowstring twang
+      tone(460, 150, 0.12, 'triangle', 0.11);
+      tone(720, 300, 0.07, 'sine', 0.055, 0.005);
+      noise(0.05, 0.08, 1500, 1.3, 0, 500);
+      tone(120, 70, 0.07, 'triangle', 0.055, 0.01);
     } else {
-      // Ranger AR default: the classic mid-weight report.
-      noise(0.085, 0.26 * v, 1500 + Math.random() * 350, 0.65, 0, 360);
-      tone(190, 62, 0.09, 'square', 0.18 * v, 0);
-      tone(880, 240, 0.05, 'sawtooth', 0.06 * v, 0.005);
+      // Generic arcane pulse
+      tone(260, 420, 0.18, 'sine', 0.09);
+      tone(520, 840, 0.14, 'triangle', 0.05, 0.01);
+      noise(0.12, 0.06, 1100, 1.5, 0, 2400);
+      tone(160, 90, 0.08, 'sawtooth', 0.04, 0.01);
     }
   }
 
   function enemyShoot(far, kind) {
     const v = far ? 0.5 : 1;
-    if (kind === 'scavenger') {
-      noise(0.085, 0.12 * v, 1100 + Math.random() * 180, 0.85, 0, 300);
-      tone(145, 58, 0.09, 'square', 0.09 * v, 0);
+    if (kind === 'skeleton') {
+      // Bone-rattle twang: dry rattling clicks leading into a brittle string snap.
+      noise(0.03, 0.08 * v, 2900, 2.2, 0.01);
+      noise(0.04, 0.1 * v, 2400, 2.0, 0.05, 1600);
+      noise(0.04, 0.07 * v, 3200, 2.4, 0.09);
+      tone(520, 250, 0.1, 'triangle', 0.07 * v, 0.03);
+      tone(880, 420, 0.05, 'sawtooth', 0.04 * v, 0.05);
+      noise(0.03, 0.06 * v, 1400, 1.2, 0.02, 700);
+    } else if (kind === 'wraith') {
+      // Whispering spectral pulse: cold breathy sweep with a hollow tone.
+      noise(0.38, 0.11 * v, 1800, 2.4, 0, 500);
+      tone(640, 340, 0.3, 'sine', 0.06 * v);
+      tone(980, 520, 0.2, 'triangle', 0.03 * v, 0.04);
+      noise(0.22, 0.05 * v, 2600, 4.0, 0.08, 1200);
+    } else if (kind === 'cultist') {
+      // Dark chant pulse: low throbbing incantation with a dissonant overtone.
+      tone(140, 168, 0.32, 'sawtooth', 0.08 * v);
+      tone(214, 202, 0.28, 'triangle', 0.05 * v, 0.02);
+      tone(420, 380, 0.14, 'sine', 0.04 * v, 0.08);
+      noise(0.2, 0.05 * v, 480, 2.0, 0, 240, 'lowpass');
+      tone(82, 70, 0.3, 'sine', 0.07 * v, 0.01);
+    } else if (kind === 'golem') {
+      // Deep stone rumble cast: grinding bass with gravelly scrape.
+      noise(0.32, 0.16 * v, 180, 0.9, 0, 80, 'lowpass');
+      tone(72, 38, 0.34, 'sine', 0.16 * v);
+      tone(128, 56, 0.24, 'triangle', 0.08 * v, 0.01);
+      noise(0.18, 0.08 * v, 600, 1.1, 0.04, 220);
+    } else if (kind === 'lich') {
+      // Necrotic toll: a funeral bell of rot and cold decay.
+      tone(164, 150, 0.7, 'sine', 0.11 * v);
+      tone(328, 300, 0.5, 'sine', 0.05 * v, 0.01);
+      tone(246, 230, 0.6, 'triangle', 0.06 * v, 0.02);
+      tone(82, 62, 0.8, 'sawtooth', 0.06 * v, 0.02);
+      noise(0.5, 0.07 * v, 520, 1.4, 0.03, 160, 'lowpass');
     } else {
-      noise(0.075, 0.10 * v, 760 + Math.random() * 180, 0.8, 0, 240);
-      tone(160, 70, 0.09, 'sawtooth', 0.07 * v, 0);
-      tone(520, 300, 0.04, 'square', 0.03 * v, 0.005);
+      // Generic hostile incantation
+      noise(0.16, 0.1 * v, 900, 1.2, 0, 350);
+      tone(180, 92, 0.16, 'sawtooth', 0.07 * v);
+      tone(460, 300, 0.08, 'triangle', 0.04 * v, 0.02);
     }
   }
 
   function empty() {
-    tone(1400, 900, 0.035, 'square', 0.045);
-    noise(0.03, 0.05, 3200, 2.5);
+    // Dry, hollow fizzle when a spell fails to form
+    tone(1200, 760, 0.045, 'triangle', 0.045);
+    noise(0.03, 0.05, 3000, 2.5);
   }
 
   function reloadStart() {
-    tone(420, 250, 0.06, 'square', 0.07);
-    noise(0.05, 0.06, 1900, 2.2, 0.02);
-    tone(300, 520, 0.07, 'triangle', 0.05, 0.28);
+    // Attuning the focus: a soft rune click followed by a rising hum
+    tone(460, 300, 0.06, 'triangle', 0.06);
+    noise(0.05, 0.05, 1900, 2.2, 0.02);
+    tone(300, 520, 0.09, 'sine', 0.05, 0.28);
   }
 
   function reloadDone() {
-    noise(0.05, 0.09, 2400, 2.0);
-    tone(660, 990, 0.06, 'square', 0.06, 0.01);
+    // Focus restored: a bright, clean chime
+    noise(0.05, 0.08, 2400, 2.0);
+    tone(660, 990, 0.07, 'sine', 0.06, 0.01);
+    tone(1320, 1320, 0.1, 'sine', 0.03, 0.05);
   }
 
   function hit() {
@@ -315,85 +388,173 @@
 
   function impact() {
     noise(0.035, 0.05, 3100, 2.6, 0, 1100);
-    tone(980, 520, 0.03, 'square', 0.035);
+    tone(980, 520, 0.03, 'triangle', 0.035);
   }
 
   function kill() {
-    noise(0.28, 0.16, 520, 0.7, 0, 130);
+    noise(0.28, 0.16, 520, 0.7, 0, 130, 'lowpass');
     tone(300, 90, 0.22, 'triangle', 0.12);
-    tone(980, 1320, 0.1, 'square', 0.045, 0.03);
+    tone(980, 1320, 0.1, 'sine', 0.045, 0.03);
+    tone(1480, 1760, 0.14, 'sine', 0.025, 0.08);
   }
 
   function explosion(big) {
+    // Fiery arcane burst with a crackling ember tail
     const d = big ? 0.7 : 0.36;
-    noise(d, big ? 0.3 : 0.2, 360, 0.5, 0, 60);
+    noise(d, big ? 0.3 : 0.2, 360, 0.5, 0, 60, 'lowpass');
     tone(big ? 110 : 150, 32, d, 'sine', big ? 0.34 : 0.22);
     noise(d * 0.7, 0.1, 2400, 0.6, 0.02, 500);
+    tone(1900, 640, 0.06, 'triangle', 0.04, 0.03);
   }
 
   function blast() {
-    noise(0.5, 0.3, 280, 0.45, 0, 50);
+    // Cataclysmic magical blast: deep rumble with a shimmering shockwave
+    noise(0.5, 0.3, 280, 0.45, 0, 50, 'lowpass');
     tone(90, 28, 0.6, 'sine', 0.4);
     tone(220, 60, 0.2, 'sawtooth', 0.1);
+    noise(0.35, 0.08, 2400, 1.2, 0.06, 5200);
   }
 
   function hurt() {
-    noise(0.12, 0.18, 420, 0.8, 0, 160);
-    tone(160, 70, 0.14, 'square', 0.12);
+    noise(0.12, 0.18, 420, 0.8, 0, 160, 'lowpass');
+    tone(160, 70, 0.14, 'sawtooth', 0.12);
     tone(320, 120, 0.08, 'triangle', 0.06, 0.02);
   }
 
   // Distinct enemy alert calls so the player can tell who spotted them.
   function alert(kind) {
-    if (kind === 'drone') {
-      tone(880, 1180, 0.08, 'square', 0.05);
-      tone(1180, 1480, 0.06, 'square', 0.04, 0.08);
+    if (kind === 'skeleton') {
+      // Rattling bones
+      noise(0.06, 0.07, 2400, 2.2, 0.02, 1400);
+      tone(640, 420, 0.07, 'triangle', 0.055, 0.04);
+      noise(0.06, 0.06, 3000, 2.4, 0.1, 1700);
+    } else if (kind === 'wraith') {
+      // Cold whispering wail
+      noise(0.36, 0.08, 1600, 3.0, 0, 500);
+      tone(720, 460, 0.3, 'sine', 0.05, 0.02);
+      tone(360, 240, 0.32, 'triangle', 0.045, 0.06);
+    } else if (kind === 'cultist') {
+      // Low chant call
+      tone(196, 164, 0.28, 'sawtooth', 0.07);
+      tone(294, 262, 0.24, 'triangle', 0.05, 0.03);
+      noise(0.2, 0.04, 420, 1.6, 0, 180, 'lowpass');
+    } else if (kind === 'golem') {
+      // Rolling stone rumble
+      noise(0.36, 0.11, 220, 0.8, 0, 90, 'lowpass');
+      tone(96, 58, 0.34, 'triangle', 0.1);
+      tone(150, 90, 0.24, 'sawtooth', 0.05, 0.05);
+    } else if (kind === 'lich') {
+      // Hollow funeral toll
+      tone(220, 200, 0.5, 'sine', 0.06);
+      tone(440, 400, 0.3, 'sine', 0.03, 0.02);
+      tone(110, 86, 0.55, 'triangle', 0.055, 0.04);
+    } else if (kind === 'drone') {
+      tone(880, 1180, 0.08, 'sine', 0.05);
+      tone(1180, 1480, 0.06, 'triangle', 0.04, 0.08);
       tone(1760, 1760, 0.05, 'sine', 0.03, 0.14);
     } else if (kind === 'sentinel') {
-      tone(128, 74, 0.34, 'sawtooth', 0.09);
+      tone(128, 74, 0.34, 'sine', 0.09);
       tone(86, 60, 0.4, 'triangle', 0.09, 0.05);
-      noise(0.32, 0.05, 240, 1.2, 0, 90);
+      noise(0.32, 0.05, 240, 1.2, 0, 90, 'lowpass');
     } else if (kind === 'scavenger') {
-      tone(430, 300, 0.09, 'sawtooth', 0.06);
-      tone(300, 250, 0.11, 'square', 0.05, 0.08);
+      tone(430, 300, 0.09, 'triangle', 0.06);
+      tone(300, 250, 0.11, 'sine', 0.05, 0.08);
       noise(0.1, 0.05, 760, 1.1, 0.01, 420);
     } else {
-      tone(520, 720, 0.12, 'square', 0.05);
-      tone(720, 720, 0.1, 'square', 0.04, 0.12);
+      tone(520, 720, 0.12, 'triangle', 0.05);
+      tone(720, 720, 0.1, 'sine', 0.04, 0.12);
     }
   }
 
   function charge() {
-    tone(110, 420, 1.1, 'sawtooth', 0.07);
+    // Rising arcane resonance
+    tone(110, 420, 1.1, 'sine', 0.07);
     tone(220, 840, 1.1, 'triangle', 0.035);
     noise(0.9, 0.03, 300, 1.5, 0, 1400);
+    tone(660, 1320, 0.8, 'sine', 0.02, 0.2);
+  }
+
+  // ------------------------------------------------------------- abilities
+  // Named special abilities with distinct signatures.
+  function ability(id) {
+    if (!ensure()) return;
+    if (id === 'blink') {
+      // Short arcane whoosh: displaced air and a flicker of light.
+      noise(0.2, 0.15, 320, 1.5, 0, 2800);
+      tone(1400, 420, 0.14, 'sine', 0.06);
+      tone(520, 1600, 0.08, 'triangle', 0.05, 0.01);
+      tone(2400, 3000, 0.06, 'sine', 0.03, 0.09);
+    } else if (id === 'frost_nova') {
+      // Icy burst: crystalline shatter expanding outward.
+      noise(0.42, 0.18, 3600, 1.8, 0, 800);
+      tone(180, 90, 0.3, 'sine', 0.12);
+      tone(1800, 2400, 0.16, 'triangle', 0.06, 0.02);
+      tone(2600, 2000, 0.22, 'sine', 0.04, 0.08);
+      tone(3400, 3900, 0.1, 'sine', 0.03, 0.14);
+      noise(0.2, 0.06, 900, 1.4, 0.04, 180, 'lowpass');
+    } else if (id === 'meteor') {
+      // Falling fire impact: descending whistle into a fiery crater blast.
+      tone(900, 140, 0.35, 'sawtooth', 0.06, 0, -0.2);
+      noise(0.34, 0.12, 1600, 1.2, 0, 300);
+      noise(0.55, 0.28, 300, 0.5, 0.3, 70, 'lowpass');
+      tone(130, 34, 0.5, 'sine', 0.24, 0.3);
+      tone(240, 60, 0.2, 'sawtooth', 0.08, 0.31);
+      noise(0.28, 0.1, 2400, 1.6, 0.36, 600);
+      tone(1700, 700, 0.07, 'triangle', 0.04, 0.34);
+    } else if (id === 'chain_lightning') {
+      // Lightning surge: crackling arcs leaping outward.
+      noise(0.2, 0.18, 2800, 2.8, 0, 800);
+      tone(1900, 320, 0.12, 'sawtooth', 0.1);
+      tone(240, 60, 0.16, 'sine', 0.12, 0.01);
+      noise(0.06, 0.13, 3300, 3.0, 0.08, 1300);
+      tone(1300, 480, 0.07, 'sawtooth', 0.07, 0.1);
+      noise(0.06, 0.11, 2900, 3.0, 0.16, 1100);
+      tone(900, 300, 0.08, 'sawtooth', 0.06, 0.19);
+    } else {
+      // Generic spell flourish
+      noise(0.18, 0.1, 800, 1.4, 0, 2200);
+      tone(300, 520, 0.14, 'sine', 0.07);
+      tone(600, 900, 0.1, 'triangle', 0.04, 0.02);
+    }
+  }
+
+  // Soft shimmering chime for restoring mana.
+  function mana() {
+    tone(784, 784, 0.22, 'sine', 0.05);
+    tone(1174.66, 1174.66, 0.24, 'sine', 0.035, 0.05);
+    tone(1567.98, 1567.98, 0.3, 'sine', 0.03, 0.1);
+    tone(1975.53, 1975.53, 0.26, 'triangle', 0.018, 0.15);
+    tone(392, 392, 0.4, 'sine', 0.03, 0);
+    noise(0.3, 0.025, 4200, 1.8, 0.02, 6200);
   }
 
   // --- loot / inventory ---
   function uiOpen() {
-    tone(520, 700, 0.07, 'triangle', 0.055);
+    tone(440, 660, 0.08, 'triangle', 0.055);
     noise(0.05, 0.03, 2200, 1.6);
+    tone(990, 990, 0.12, 'sine', 0.025, 0.05);
   }
 
   function uiClose() {
-    tone(560, 380, 0.07, 'triangle', 0.045);
+    tone(660, 440, 0.08, 'triangle', 0.045);
+    tone(330, 330, 0.12, 'sine', 0.02, 0.04);
   }
 
   function searchStart() {
-    tone(320, 440, 0.08, 'square', 0.045);
-    noise(0.09, 0.05, 1200, 1.2);
+    tone(320, 440, 0.09, 'triangle', 0.045);
+    noise(0.09, 0.05, 1100, 1.2);
   }
 
   function searchDone(quality) {
-    tone(520, 520, 0.06, 'triangle', 0.09);
-    tone(780, 780, 0.09, 'triangle', 0.085, 0.07);
-    tone(1040, 1040, 0.12, 'sine', 0.06, 0.15);
+    tone(520, 520, 0.07, 'triangle', 0.09);
+    tone(780, 780, 0.1, 'sine', 0.08, 0.07);
+    tone(1040, 1040, 0.14, 'sine', 0.06, 0.15);
     noise(0.12, 0.06, 2600, 1.4, 0.02, 900);
     if (quality >= 2) {
       // Rare find sparkle: a bright ascending bell above the search chime.
-      tone(1318, 1318, 0.12, 'sine', 0.055, 0.2);
-      tone(1760, 1760, 0.14, 'sine', 0.045, 0.26);
-      tone(2093, 2093, 0.2, 'sine', 0.035, 0.33);
+      tone(1318.51, 1318.51, 0.14, 'sine', 0.055, 0.2);
+      tone(1760, 1760, 0.16, 'sine', 0.045, 0.26);
+      tone(2093, 2093, 0.22, 'sine', 0.035, 0.33);
     }
   }
 
@@ -409,18 +570,20 @@
 
   function equip() {
     noise(0.06, 0.08, 1900, 1.8, 0, 700);
-    tone(300, 520, 0.07, 'square', 0.055, 0.02);
-    tone(640, 640, 0.05, 'triangle', 0.05, 0.08);
+    tone(300, 520, 0.07, 'triangle', 0.055, 0.02);
+    tone(640, 640, 0.05, 'sine', 0.05, 0.08);
   }
 
   function deny() {
-    tone(180, 140, 0.1, 'square', 0.06);
-    tone(150, 120, 0.1, 'square', 0.05, 0.09);
+    tone(180, 140, 0.1, 'triangle', 0.06);
+    tone(150, 120, 0.1, 'triangle', 0.05, 0.09);
   }
 
   function heal() {
+    // Warm restorative glow
     tone(420, 760, 0.16, 'sine', 0.1);
     tone(760, 1140, 0.2, 'triangle', 0.06, 0.06);
+    tone(1520, 1520, 0.24, 'sine', 0.03, 0.1);
     noise(0.14, 0.04, 2400, 1.6, 0.02, 4200);
   }
 
@@ -428,17 +591,18 @@
   function levelUp() {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
     for (let i = 0; i < notes.length; i++) {
-      tone(notes[i], notes[i], 0.16, 'triangle', 0.085, i * 0.075);
-      tone(notes[i] * 2, notes[i] * 2, 0.12, 'sine', 0.035, i * 0.075 + 0.01);
+      tone(notes[i], notes[i], 0.18, 'triangle', 0.085, i * 0.075);
+      tone(notes[i] * 2, notes[i] * 2, 0.14, 'sine', 0.035, i * 0.075 + 0.01);
     }
-    tone(261.63, 261.63, 0.65, 'sine', 0.055, 0.08);
-    tone(392, 392, 0.55, 'sine', 0.04, 0.12);
+    tone(261.63, 261.63, 0.7, 'sine', 0.055, 0.08);
+    tone(392, 392, 0.6, 'sine', 0.04, 0.12);
+    tone(523.25, 523.25, 0.5, 'sine', 0.03, 0.2);
     noise(0.45, 0.05, 5200, 2.0, 0.18, 7800);
   }
 
   function mineStart() {
     noise(0.08, 0.07, 950, 1.6, 0, 600);
-    tone(150, 110, 0.09, 'square', 0.05);
+    tone(150, 110, 0.09, 'triangle', 0.05);
   }
 
   function mineTick() {
@@ -449,25 +613,27 @@
   function harvestDone() {
     tone(440, 660, 0.1, 'triangle', 0.075);
     tone(660, 880, 0.14, 'triangle', 0.06, 0.07);
+    tone(1320, 1320, 0.16, 'sine', 0.03, 0.12);
     noise(0.1, 0.06, 1900, 1.6, 0.01, 700);
   }
 
   // --- crafting bench ---
   function craftStart() {
     noise(0.08, 0.07, 1500, 1.8, 0, 650);
-    tone(260, 180, 0.09, 'square', 0.055);
+    tone(260, 180, 0.09, 'triangle', 0.055);
     tone(520, 740, 0.12, 'triangle', 0.045, 0.05);
   }
 
   function craftDone() {
     noise(0.07, 0.12, 2600, 2.2, 0, 900);
-    tone(190, 110, 0.1, 'square', 0.12);
+    tone(190, 110, 0.1, 'triangle', 0.12);
     noise(0.12, 0.1, 900, 1.2, 0.03, 400);
     const notes = [523.25, 659.25, 783.99];
     for (let i = 0; i < notes.length; i++) {
-      tone(notes[i], notes[i], 0.14, 'triangle', 0.07, 0.08 + i * 0.055);
-      tone(notes[i] * 2, notes[i] * 2, 0.1, 'sine', 0.03, 0.08 + i * 0.055);
+      tone(notes[i], notes[i], 0.16, 'triangle', 0.07, 0.08 + i * 0.055);
+      tone(notes[i] * 2, notes[i] * 2, 0.12, 'sine', 0.03, 0.08 + i * 0.055);
     }
+    tone(1046.5, 1046.5, 0.28, 'sine', 0.03, 0.26);
   }
 
   // The ambient bed is built once and kept alive for the page lifetime; only
@@ -478,40 +644,73 @@
     bus.gain.value = 0.0001;
     bus.connect(master);
 
-    // Low industrial drone
-    const o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = 46;
+    // Low dungeon wind / mist drone: a dark minor drone breathing slowly
+    const o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = 38;
     const g1 = ac.createGain(); g1.gain.value = 0.055;
     o1.connect(g1); g1.connect(bus); o1.start();
 
-    const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 69.5;
-    const g2 = ac.createGain(); g2.gain.value = 0.028;
+    const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 57.2;
+    const g2 = ac.createGain(); g2.gain.value = 0.026;
     o2.connect(g2); g2.connect(bus); o2.start();
 
-    // Slow swell LFO on the drone
-    const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.11;
-    const lfoGain = ac.createGain(); lfoGain.gain.value = 0.018;
+    // Slow swell on the drone so it feels like cold air moving
+    const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.09;
+    const lfoGain = ac.createGain(); lfoGain.gain.value = 0.02;
     lfo.connect(lfoGain); lfoGain.connect(g1.gain); lfo.start();
 
-    // Filtered wind / distant machinery noise
     const buf = getNoise();
     if (buf) {
+      // Filtered wind / mist: low-passed noise breathing slowly
       const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 190; f.Q.value = 0.6;
+      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 0.7;
       const g = ac.createGain(); g.gain.value = 0.075;
       src.connect(f); f.connect(g); g.connect(bus); src.start();
 
-      const lfo2 = ac.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = 0.07;
-      const lg2 = ac.createGain(); lg2.gain.value = 70;
+      const lfo2 = ac.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = 0.06;
+      const lg2 = ac.createGain(); lg2.gain.value = 85;
       lfo2.connect(lg2); lg2.connect(f.frequency); lfo2.start();
 
-      // A distant metallic hum drifting slightly in pitch
-      const o3 = ac.createOscillator(); o3.type = 'sawtooth'; o3.frequency.value = 128;
-      const f3 = ac.createBiquadFilter(); f3.type = 'bandpass'; f3.frequency.value = 260; f3.Q.value = 3;
-      const g3 = ac.createGain(); g3.gain.value = 0.012;
-      o3.connect(f3); f3.connect(g3); g3.connect(bus); o3.start();
-      const lfo3 = ac.createOscillator(); lfo3.type = 'sine'; lfo3.frequency.value = 0.05;
-      const lg3 = ac.createGain(); lg3.gain.value = 4;
-      lfo3.connect(lg3); lg3.connect(o3.frequency); lfo3.start();
+      // A higher, thinner mist layer: band-passed hiss drifting slowly
+      const src2 = ac.createBufferSource(); src2.buffer = buf; src2.loop = true;
+      const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 720; f2.Q.value = 1.6;
+      const g2b = ac.createGain(); g2b.gain.value = 0.018;
+      src2.connect(f2); f2.connect(g2b); g2b.connect(bus); src2.start();
+
+      const lfo3 = ac.createOscillator(); lfo3.type = 'sine'; lfo3.frequency.value = 0.045;
+      const lg3 = ac.createGain(); lg3.gain.value = 160;
+      lfo3.connect(lg3); lg3.connect(f2.frequency); lfo3.start();
+
+      // Distant bell partials: a faint toll shimmering in and out of the mist
+      const bellRoot = 146.83; // D3, dark and low
+      const partials = [1, 2, 2.76, 4.07];
+      const bellAmp = [0.014, 0.008, 0.005, 0.003];
+      for (let i = 0; i < partials.length; i++) {
+        const ob = ac.createOscillator(); ob.type = 'sine'; ob.frequency.value = bellRoot * partials[i];
+        const gb = ac.createGain(); gb.gain.value = bellAmp[i];
+        ob.connect(gb); gb.connect(bus); ob.start();
+        // Each partial swells at its own slow rate, as if struck far away
+        const lb = ac.createOscillator(); lb.type = 'sine'; lb.frequency.value = 0.04 + i * 0.013;
+        const lg = ac.createGain(); lg.gain.value = bellAmp[i] * 0.7;
+        lb.connect(lg); lg.connect(gb.gain); lb.start();
+      }
+
+      // Choir-like shimmer: a hushed minor triad with gentle vibrato
+      const choir = [293.66, 349.23, 440.0]; // D4, F4, A4
+      for (let i = 0; i < choir.length; i++) {
+        const oc = ac.createOscillator(); oc.type = 'triangle';
+        oc.frequency.value = choir[i] + (i % 2 === 0 ? 0.4 : -0.4); // slight detune
+        const fc = ac.createBiquadFilter(); fc.type = 'lowpass'; fc.frequency.value = 520; fc.Q.value = 0.8;
+        const gc = ac.createGain(); gc.gain.value = 0.012;
+        oc.connect(fc); fc.connect(gc); gc.connect(bus); oc.start();
+        // Slow breathing swell on the choir
+        const lc = ac.createOscillator(); lc.type = 'sine'; lc.frequency.value = 0.052 + i * 0.017;
+        const lgc = ac.createGain(); lgc.gain.value = 0.008;
+        lc.connect(lgc); lgc.connect(gc.gain); lc.start();
+        // Gentle pitch drift for an eerie choir shimmer
+        const lcv = ac.createOscillator(); lcv.type = 'sine'; lcv.frequency.value = 0.21 + i * 0.03;
+        const lvg = ac.createGain(); lvg.gain.value = 0.9;
+        lcv.connect(lvg); lvg.connect(oc.frequency); lcv.start();
+      }
     }
     return { bus: bus };
   }
@@ -543,8 +742,8 @@
 
   RS.Audio = {
     unlock, click, deploy, step, extractTick, extractStart, extracted, mia, kia,
-    shoot, enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, impact, kill,
-    explosion, blast, hurt, alert, charge,
+    shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, impact, kill,
+    explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
     levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone,
     ambientStart, ambientStop,

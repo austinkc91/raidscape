@@ -1,9 +1,10 @@
 // Raidscape — versioned localStorage save. Never throws on bad/old data.
 (function () {
   const RS = window.RS = window.RS || {};
+  const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 6;
-  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['combat', 'scavenging', 'salvaging', 'crafting', 'endurance'];
+  const VERSION = 7;
+  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['magic', 'melee', 'ranged', 'scavenging', 'salvaging', 'runecrafting', 'endurance'];
 
   function defaultSkills() {
     const out = {};
@@ -11,21 +12,35 @@
     return out;
   }
 
-  // Fresh operators start with a modest kit so the first raid is a real choice.
+  // Fresh raiders start with a modest kit so the first descent is a real choice.
   const STARTER_STASH = [
-    { id: 'rifle', count: 1 },
-    { id: 'pistol', count: 1 },
+    { id: 'staff', count: 1 },
+    { id: 'wand', count: 1 },
+    { id: 'sword', count: 1 },
     { id: 'vest', count: 1 },
-    { id: 'ammo_rifle', count: 2 },
-    { id: 'ammo_pistol', count: 1 },
+    { id: 'mana_potion', count: 2 },
     { id: 'bandage', count: 3 },
     { id: 'medkit', count: 1 },
+    { id: 'ether', count: 2 },
     { id: 'scrap_metal', count: 4 },
     { id: 'wiring', count: 2 },
     { id: 'ore', count: 1 },
     { id: 'biogel', count: 2 },
   ];
-  const STARTER_LOADOUT = { weapon: 'rifle', armor: 'vest', meds: ['bandage', null], ammoPacks: 1 };
+  const STARTER_LOADOUT = { weapon: 'staff', armor: 'vest', meds: ['bandage', null] };
+
+  // Old industrial-era ids that map cleanly onto a fantasy equivalent.
+  const LEGACY_ID_MAP = { propellant: 'ether' };
+
+  // Kit granted when a migrated save has no fantasy weapon left (e.g. its only
+  // gear was old firearms that no longer exist). Prevents soft-locking.
+  const RESCUE_KIT = [
+    { id: 'staff', count: 1 },
+    { id: 'wand', count: 1 },
+    { id: 'sword', count: 1 },
+    { id: 'mana_potion', count: 2 },
+    { id: 'bandage', count: 2 },
+  ];
 
   function cloneStarter() {
     return STARTER_STASH.map(function (s) { return { id: s.id, count: s.count }; });
@@ -38,7 +53,7 @@
       settings: { muted: false, volume: 0.7 },
       skills: defaultSkills(),
       stash: cloneStarter(),
-      loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice(), ammoPacks: STARTER_LOADOUT.ammoPacks },
+      loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
     };
   }
 
@@ -54,6 +69,12 @@
     return Math.min(n, maxXp);
   }
 
+  function entryXp(entry) {
+    if (entry && typeof entry === 'object') return skillXp(entry.xp);
+    if (typeof entry === 'number') return skillXp(entry);
+    return 0;
+  }
+
   function itemDef(id) {
     return (typeof id === 'string' && RS.ITEMS && RS.ITEMS[id]) ? RS.ITEMS[id] : null;
   }
@@ -67,12 +88,14 @@
     for (let i = 0; i < raw.length && i < 400; i++) {
       const s = raw[i];
       if (!s || typeof s !== 'object') continue;
-      const def = itemDef(s.id);
+      let id = s.id;
+      if (typeof id === 'string' && LEGACY_ID_MAP[id]) id = LEGACY_ID_MAP[id];
+      const def = itemDef(id);
       if (!def) continue;
       const c = Math.floor(num(s.count, 0));
       if (c <= 0) continue;
-      if (idx[s.id] !== undefined) out[idx[s.id]].count += c;
-      else { idx[s.id] = out.length; out.push({ id: s.id, count: c }); }
+      if (idx[id] !== undefined) out[idx[id]].count += c;
+      else { idx[id] = out.length; out.push({ id: id, count: c }); }
     }
     return out;
   }
@@ -82,10 +105,25 @@
     return 0;
   }
 
+  function stackIsBase(stackId, baseId) {
+    const def = itemDef(stackId);
+    return stackId === baseId || (def && def.base === baseId);
+  }
+
+  function stashCountAny(stash, id) {
+    let n = 0;
+    for (let i = 0; i < stash.length; i++) if (stackIsBase(stash[i].id, id)) n += stash[i].count;
+    return n;
+  }
+
+  function usableConsumable(def) {
+    return !!def && def.cat === 'consumable' && (!!def.heal || !!def.restoreMana);
+  }
+
   // Derive a loadout that is actually backed by the stash. Each pick reserves
   // its items so the same stack can't be equipped twice.
   function normalizeLoadout(stash, lo) {
-    const out = { weapon: null, armor: null, meds: [null, null], ammoPacks: 0 };
+    const out = { weapon: null, armor: null, meds: [null, null] };
     if (!lo || typeof lo !== 'object') return out;
     const counts = {};
     for (let i = 0; i < stash.length; i++) counts[stash[i].id] = stash[i].count;
@@ -101,20 +139,59 @@
       for (let i = 0; i < 2; i++) {
         const id = lo.meds[i];
         const def = itemDef(id);
-        if (def && def.cat === 'consumable' && def.heal && canUse(id, 'consumable')) {
+        if (usableConsumable(def) && canUse(id, 'consumable')) {
           out.meds[i] = id;
           used[id] = (used[id] || 0) + 1;
         }
       }
     }
-    if (out.weapon) {
-      const wdef = RS.ITEMS[out.weapon];
-      const ammoId = wdef.ammo;
-      const want = Math.max(0, Math.min(3, Math.floor(num(lo.ammoPacks, 0))));
-      const avail = (counts[ammoId] || 0) - (used[ammoId] || 0);
-      out.ammoPacks = Math.max(0, Math.min(want, avail));
-    }
     return out;
+  }
+
+  function bestWeaponId(stash) {
+    const order = RS.RARITY_ORDER || [];
+    let bestId = null;
+    let bestScore = -Infinity;
+    for (let i = 0; i < stash.length; i++) {
+      const s = stash[i];
+      if (!s || s.count <= 0) continue;
+      const def = itemDef(s.id);
+      if (!def || def.cat !== 'weapon') continue;
+      const rank = Math.max(0, order.indexOf(def.rarity));
+      const score = rank * 1000000 + (def.value || 0);
+      if (score > bestScore) { bestScore = score; bestId = def.id; }
+    }
+    return bestId;
+  }
+
+  function fillLoadoutDefaults(stash, lo) {
+    if (!lo.weapon) {
+      const best = bestWeaponId(stash);
+      if (best) lo.weapon = best;
+    }
+    if (!lo.meds[0] || !lo.meds[1]) {
+      const counts = {};
+      for (let i = 0; i < stash.length; i++) counts[stash[i].id] = stash[i].count;
+      const used = {};
+      if (lo.meds[0]) used[lo.meds[0]] = 1;
+      if (lo.meds[1]) used[lo.meds[1]] = 1;
+      for (let i = 0; i < 2; i++) {
+        if (lo.meds[i]) continue;
+        // Prefer healing supplies, then mana supplies, then anything consumable.
+        let pick = null;
+        for (let pass = 0; pass < 2 && !pick; pass++) {
+          for (let k = 0; k < stash.length; k++) {
+            const def = itemDef(stash[k].id);
+            if (!usableConsumable(def)) continue;
+            if (pass === 0 && !def.heal) continue;
+            const avail = (counts[stash[k].id] || 0) - (used[stash[k].id] || 0);
+            if (avail >= 1) { pick = stash[k].id; break; }
+          }
+        }
+        if (pick) { lo.meds[i] = pick; used[pick] = (used[pick] || 0) + 1; }
+      }
+    }
+    return lo;
   }
 
   // Tolerant migration: accept any object, keep only fields we understand.
@@ -137,26 +214,61 @@
     out.settings.muted = se.muted === true || se.sound === false;
     let vol = se.volume;
     if (typeof vol !== 'number' || !isFinite(vol)) vol = 0.7;
-    out.settings.volume = U.clamp ? U.clamp(vol, 0, 1) : Math.max(0, Math.min(1, vol));
+    out.settings.volume = U.clamp(vol, 0, 1);
 
-    // Skills (v4+): old saves simply start every skill at level 1 with 0 XP.
+    // Skills: read current ids, then fold legacy combat/crafting XP forward so
+    // progress earned before the magic rework is never lost.
     const sk = raw.skills && typeof raw.skills === 'object' ? raw.skills : null;
     if (sk) {
       for (let i = 0; i < SKILL_IDS.length; i++) {
         const id = SKILL_IDS[i];
         const entry = sk[id];
-        if (entry && typeof entry === 'object') out.skills[id].xp = skillXp(entry.xp);
-        else if (typeof entry === 'number') out.skills[id].xp = skillXp(entry);
+        if (entry !== undefined) out.skills[id].xp = entryXp(entry);
+      }
+      const legacyCombat = entryXp(sk.combat);
+      if (legacyCombat > 0) {
+        for (let i = 0; i < SKILL_IDS.length; i++) {
+          const id = SKILL_IDS[i];
+          if ((id === 'magic' || id === 'melee' || id === 'ranged') && out.skills[id].xp === 0) {
+            out.skills[id].xp = skillXp(legacyCombat);
+          }
+        }
+      }
+      const legacyCraft = entryXp(sk.crafting);
+      if (legacyCraft > 0 && out.skills.runecrafting.xp === 0) {
+        out.skills.runecrafting.xp = skillXp(legacyCraft);
       }
     }
 
     // Stash: v3+ carries one. Older saves (v1/v2) have none — they keep the
     // starter stash so returning players can try the new economy right away.
-    if (Array.isArray(raw.stash)) out.stash = sanitizeStacks(raw.stash);
+    const hadStash = Array.isArray(raw.stash);
+    if (hadStash) out.stash = sanitizeStacks(raw.stash);
+
+    // Migrated saves that lost every weapon (old firearms no longer exist)
+    // receive a rescue kit so the player can raid immediately.
+    if (hadStash) {
+      let hasWeapon = false;
+      for (let i = 0; i < out.stash.length; i++) {
+        const def = itemDef(out.stash[i].id);
+        if (def && def.cat === 'weapon' && out.stash[i].count > 0) { hasWeapon = true; break; }
+      }
+      if (!hasWeapon) {
+        for (let i = 0; i < RESCUE_KIT.length; i++) {
+          const k = RESCUE_KIT[i];
+          let found = false;
+          for (let j = 0; j < out.stash.length; j++) {
+            if (out.stash[j].id === k.id) { out.stash[j].count += k.count; found = true; break; }
+          }
+          if (!found) out.stash.push({ id: k.id, count: k.count });
+        }
+      }
+    }
 
     const lo = raw.loadout && typeof raw.loadout === 'object' ? raw.loadout : null;
-    if (lo) out.loadout = normalizeLoadout(out.stash, lo);
-    else if (Array.isArray(raw.stash)) out.loadout = normalizeLoadout(out.stash, { weapon: null, armor: null, meds: [null, null], ammoPacks: 0 });
+    if (lo) out.loadout = fillLoadoutDefaults(out.stash, normalizeLoadout(out.stash, lo));
+    else if (hadStash) out.loadout = fillLoadoutDefaults(out.stash, { weapon: null, armor: null, meds: [null, null] });
+    // else: keep starter defaults (valid against starter stash)
 
     out.version = VERSION;
     return out;
@@ -182,6 +294,10 @@
   // ------------------------------------------------------------ stash api
   function stashCount(id) {
     return stackCount(data.stash, id);
+  }
+
+  function stashCountAny(id) {
+    return stashCountAny(data.stash, id);
   }
 
   function stashValue() {
@@ -222,6 +338,27 @@
     return false;
   }
 
+  // Like stashCount/removeFromStash but also matches affix variants of a base
+  // item (e.g. a "Blazing Ember Wand" counts toward a wand upgrade recipe).
+  function removeAnyFromStash(id, count) {
+    let need = Math.floor(num(count, 0));
+    if (need <= 0) return true;
+    if (stashCountAny(id) < need) return false;
+    // Exact id first, then variants in stash order.
+    for (let pass = 0; pass < 2 && need > 0; pass++) {
+      for (let i = 0; i < data.stash.length && need > 0; i++) {
+        const sid = data.stash[i].id;
+        const match = pass === 0 ? sid === id : (sid !== id && stackIsBase(sid, id));
+        if (!match) continue;
+        const take = Math.min(need, data.stash[i].count);
+        data.stash[i].count -= take;
+        need -= take;
+        if (data.stash[i].count <= 0) { data.stash.splice(i, 1); i--; }
+      }
+    }
+    return need === 0;
+  }
+
   // ---------------------------------------------------------- loadout api
   function validateLoadout(commit) {
     const lo = normalizeLoadout(data.stash, data.loadout);
@@ -237,11 +374,10 @@
 
   function loadoutValue(lo) {
     let v = 0;
-    function add(id, n) { const d = itemDef(id); if (d) v += d.value * (n || 1); }
-    if (lo.weapon) add(lo.weapon, 1);
-    if (lo.armor) add(lo.armor, 1);
-    for (let i = 0; i < 2; i++) if (lo.meds[i]) add(lo.meds[i], 1);
-    if (lo.weapon && lo.ammoPacks) add(RS.ITEMS[lo.weapon].ammo, lo.ammoPacks);
+    function add(id) { const d = itemDef(id); if (d) v += d.value; }
+    if (lo.weapon) add(lo.weapon);
+    if (lo.armor) add(lo.armor);
+    for (let i = 0; i < 2; i++) if (lo.meds[i]) add(lo.meds[i]);
     return v;
   }
 
@@ -257,11 +393,10 @@
   // can never soft-lock the player out of raiding.
   function claimEmergencyIssue() {
     if (hasAnyWeapon()) return false;
-    addToStash([{ id: 'pistol', count: 1 }, { id: 'ammo_pistol', count: 2 }, { id: 'bandage', count: 1 }], true);
+    addToStash([{ id: 'wand', count: 1 }, { id: 'mana_potion', count: 2 }, { id: 'bandage', count: 2 }], true);
     const lo = validateLoadout(false);
-    if (!lo.weapon) lo.weapon = 'pistol';
+    if (!lo.weapon) lo.weapon = 'wand';
     if (!lo.meds[0]) lo.meds[0] = 'bandage';
-    if (!lo.ammoPacks) lo.ammoPacks = 1;
     data.loadout = normalizeLoadout(data.stash, lo);
     save();
     return true;
@@ -274,21 +409,10 @@
   function autoEquip() {
     const lo = normalizeLoadout(data.stash, data.loadout);
     if (!lo.weapon) {
-      const order = RS.RARITY_ORDER || [];
-      let bestId = null;
-      let bestScore = -Infinity;
-      for (let i = 0; i < data.stash.length; i++) {
-        const s = data.stash[i];
-        if (!s || s.count <= 0) continue;
-        const def = itemDef(s.id);
-        if (!def || def.cat !== 'weapon') continue;
-        const rank = Math.max(0, order.indexOf(def.rarity));
-        const score = rank * 1000000 + (def.value || 0);
-        if (score > bestScore) { bestScore = score; bestId = def.id; }
-      }
-      if (bestId) lo.weapon = bestId;
+      const best = bestWeaponId(data.stash);
+      if (best) lo.weapon = best;
     }
-    data.loadout = normalizeLoadout(data.stash, lo);
+    data.loadout = fillLoadoutDefaults(data.stash, lo);
     save();
     return data.loadout;
   }
@@ -306,7 +430,6 @@
     for (let i = 0; i < 2; i++) {
       if (lo.meds[i]) { removeFromStash(lo.meds[i], 1); meds.push(lo.meds[i]); }
     }
-    if (lo.ammoPacks > 0) removeFromStash(wdef.ammo, lo.ammoPacks);
     save();
     return {
       weaponId: lo.weapon,
@@ -314,8 +437,6 @@
       armorId: lo.armor,
       armorDef: armorDef,
       meds: meds,
-      ammoPacks: lo.ammoPacks,
-      reserveBonus: lo.ammoPacks * (wdef.ammoPerPack || 0),
       atRisk: loadoutValue(lo),
     };
   }
@@ -353,9 +474,11 @@
     recordRaid,
     recordCraft,
     stashCount,
+    stashCountAny,
     stashValue,
     addToStash,
     removeFromStash,
+    removeAnyFromStash,
     validateLoadout,
     setLoadout,
     loadoutValue,

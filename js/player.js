@@ -1,4 +1,4 @@
-// Raidscape — player operator: movement, collision, aiming and procedural art.
+// Raidscape — player arcanist: movement, collision, aiming, mana and procedural art.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -24,16 +24,29 @@
     opts = opts || {};
     this.armorDef = opts.armor || null;
     const armorHp = this.armorDef && this.armorDef.bonusHp ? this.armorDef.bonusHp : 0;
-    const skillHp = RS.Skills ? RS.Skills.combatHpBonus() : 0;
+    const end = RS.Skills ? RS.Skills.enduranceStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16, hpBonus: 0 };
+    const skillHp = end.hpBonus || 0;
     this.armorHp = armorHp;
     this.maxHp = CB.playerMaxHp + armorHp + skillHp;
     this.hp = this.maxHp;
     this.alive = true;
-    // Combat levels gained mid-raid also raise max HP immediately (see update).
     this.hurtFlash = 0;
 
+    // --- mana pool (driven by the equipped implement + Magic skill + affixes) ---
+    this.armorMana = (this.armorDef && this.armorDef.manaBonus) ? this.armorDef.manaBonus : 0;
+    this.magicSkill = RS.Skills ? RS.Skills.magicStats() : { manaBonus: 0, regenMul: 1, spreadMul: 1 };
+    const wdef = opts.weapon || RS.ITEMS.staff || RS.ITEMS.wand;
+    this.manaMax = (wdef.manaPool || 0) + this.magicSkill.manaBonus + this.armorMana;
+    this.mana = this.manaMax;
+    this.weapon = {
+      def: wdef,
+      cooldown: 0,
+      kick: 0,
+      flash: 0,
+      shotsFired: 0,
+    };
+
     // --- stamina / sprint (Endurance skill) ---
-    const end = RS.Skills ? RS.Skills.enduranceStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
     this.maxStamina = end.maxStamina;
     this.stamina = end.maxStamina;
     this.sprinting = false;
@@ -44,18 +57,6 @@
     this.deathT = 0;
     this.kills = 0;
     this.lastDamage = 0;
-    const wdef = opts.weapon || RS.ITEMS.rifle || RS.ITEMS.pistol;
-    this.weapon = {
-      def: wdef,
-      mag: wdef.magSize,
-      reserve: (wdef.reserve || 0) + (opts.reserveBonus || 0),
-      cooldown: 0,
-      reloading: false,
-      reloadT: 0,
-      recoil: 0,
-      flash: 0,
-      shotsFired: 0,
-    };
   }
 
   Player.prototype.heal = function (amount) {
@@ -65,37 +66,18 @@
     return Math.round(this.hp - before);
   };
 
-  Player.prototype.startReload = function () {
-    const w = this.weapon;
-    if (!this.alive || w.reloading) return false;
-    if (w.mag >= w.def.magSize || w.reserve <= 0) return false;
-    w.reloading = true;
-    w.reloadT = 0;
-    RS.Audio.reloadStart();
-    return true;
+  Player.prototype.restoreMana = function (amount) {
+    if (!this.alive || !(amount > 0)) return 0;
+    const before = this.mana;
+    this.mana = Math.min(this.manaMax, this.mana + amount);
+    return Math.round(this.mana - before);
   };
 
-  // Returns true on the frame a reload completes.
   Player.prototype.updateWeaponTimers = function (dt) {
     const w = this.weapon;
-    let done = false;
-    w.recoil = Math.max(0, w.recoil - dt * 9);
+    w.kick = Math.max(0, w.kick - dt * 9);
     w.flash = Math.max(0, w.flash - dt * 26);
     if (w.cooldown > 0) w.cooldown -= dt;
-    if (w.reloading) {
-      w.reloadT += dt;
-      if (w.reloadT >= w.def.reloadTime) {
-        const need = w.def.magSize - w.mag;
-        const take = Math.min(need, w.reserve);
-        w.mag += take;
-        w.reserve -= take;
-        w.reloading = false;
-        w.reloadT = 0;
-        done = true;
-        RS.Audio.reloadDone();
-      }
-    }
-    return done;
   };
 
   Player.prototype.takeDamage = function (amount, fromAngle) {
@@ -133,16 +115,30 @@
       this.sprinting = false;
       return;
     }
-    const mv = input.getMove();
-    const hasInput = mv.x !== 0 || mv.y !== 0;
 
-    // Combat levels gained mid-raid raise max HP immediately.
+    // Skill levels gained mid-raid raise max HP and mana pool immediately.
     if (RS.Skills) {
-      const wantMax = CFG.combat.playerMaxHp + (this.armorHp || 0) + RS.Skills.combatHpBonus();
-      if (wantMax > this.maxHp) {
-        this.hp = Math.min(wantMax, this.hp + (wantMax - this.maxHp));
-        this.maxHp = wantMax;
+      const wantHp = CFG.combat.playerMaxHp + (this.armorHp || 0) + (RS.Skills.enduranceStats().hpBonus || 0);
+      if (wantHp > this.maxHp) {
+        this.hp = Math.min(wantHp, this.hp + (wantHp - this.maxHp));
+        this.maxHp = wantHp;
       }
+      this.magicSkill = RS.Skills.magicStats();
+      const wdef = this.weapon.def;
+      const wantMana = (wdef.manaPool || 0) + this.magicSkill.manaBonus + this.armorMana;
+      if (wantMana > this.manaMax) {
+        this.mana = Math.min(wantMana, this.mana + (wantMana - this.manaMax));
+        this.manaMax = wantMana;
+      } else if (wantMana < this.manaMax) {
+        this.manaMax = wantMana;
+        this.mana = Math.min(this.mana, this.manaMax);
+      }
+    }
+
+    // Mana regenerates steadily from the implement's regen rate and Magic skill.
+    const regenRate = (this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1);
+    if (regenRate > 0 && this.mana < this.manaMax) {
+      this.mana = Math.min(this.manaMax, this.mana + regenRate * dt);
     }
 
     // Endurance: level ups mid-raid can raise max stamina; grant the difference.
@@ -153,6 +149,9 @@
       if (diff > 0) this.stamina = Math.min(this.maxStamina, this.stamina + diff);
       else this.stamina = Math.min(this.stamina, this.maxStamina);
     }
+    const mv = input.getMove();
+    const hasInput = mv.x !== 0 || mv.y !== 0;
+
     const wantSprint = hasInput && input.wantSprint && input.wantSprint();
     let sprinting = false;
     if (wantSprint && !this.exhausted && this.stamina > 0) {
@@ -206,12 +205,180 @@
     }
   };
 
+  // Draw a fantasy weapon/implement held ahead of the arcanist (local +x = facing).
+  function drawImplement(ctx, def, glow) {
+    const kind = def.kind;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (kind === 'magic') {
+      const icon = def.icon || '';
+      if (icon === 'orb') {
+        // floating crystal orb above the open palm
+        ctx.fillStyle = '#151022';
+        ctx.beginPath(); ctx.ellipse(16, 4, 5.4, 4.2, 0, 0, TAU); ctx.fill();
+        const og = ctx.createRadialGradient(26, 3, 0.5, 27, 3, 9);
+        og.addColorStop(0, '#ffffff');
+        og.addColorStop(0.3, glow);
+        og.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = og;
+        ctx.beginPath(); ctx.arc(27, 3, 9.5, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(27, 3, 4.2, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(10,8,18,0.7)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (icon === 'tome') {
+        // floating open grimoire
+        ctx.fillStyle = '#231a38';
+        U.roundRect(ctx, 22, -6.5, 15, 13, 2.2); ctx.fill();
+        ctx.fillStyle = '#eadcc0';
+        U.roundRect(ctx, 24.5, -4.6, 11, 9.2, 1.4); ctx.fill();
+        ctx.strokeStyle = '#8b6b3d';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(30, -4.6); ctx.lineTo(30, 4.6); ctx.stroke();
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(30, 0, 2.2, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#d9a24b';
+        ctx.lineWidth = 1.6;
+        U.roundRect(ctx, 22, -6.5, 15, 13, 2.2); ctx.stroke();
+      } else if (icon === 'wand' || icon === 'wand_glacial') {
+        // short wand with a glowing tip gem
+        ctx.strokeStyle = '#2b2138';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.moveTo(10, 3); ctx.lineTo(30, 3); ctx.stroke();
+        ctx.strokeStyle = '#8d7440';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(15, 3); ctx.lineTo(27, 3); ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        const wg = ctx.createRadialGradient(34, 3, 0.5, 34, 3, 10);
+        wg.addColorStop(0, 'rgba(255,255,255,0.9)');
+        wg.addColorStop(0.35, glow);
+        wg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = wg;
+        ctx.beginPath(); ctx.arc(34, 3, 10, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(34, 3, 3.1, 0, TAU); ctx.fill();
+      } else {
+        // long staff with a crystal headpiece
+        ctx.strokeStyle = '#2a2136';
+        ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(42, 3.2); ctx.stroke();
+        ctx.strokeStyle = '#a8894a';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.moveTo(10, 5.4); ctx.lineTo(36, 3.5); ctx.stroke();
+        // prongs
+        ctx.strokeStyle = '#8c6d3a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(42, 3.2); ctx.lineTo(46.5, -1.6); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(42, 3.2); ctx.lineTo(46.5, 8); ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        const sg = ctx.createRadialGradient(45, 3.2, 0.5, 45, 3.2, 11);
+        sg.addColorStop(0, 'rgba(255,255,255,0.95)');
+        sg.addColorStop(0.35, glow);
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(45, 3.2, 11, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(45, 3.2, 3.4, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(12,8,20,0.8)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    } else if (kind === 'ranged') {
+      // curved bow with a mana-bound arrow nocked
+      ctx.strokeStyle = '#6b5230';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(12, -12);
+      ctx.quadraticCurveTo(34, 2, 12, 14);
+      ctx.stroke();
+      ctx.strokeStyle = '#8f7440';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(12, -12);
+      ctx.quadraticCurveTo(28, 2, 12, 14);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(230,220,200,0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(12, -12); ctx.lineTo(12, 14); ctx.stroke();
+      // arrow
+      ctx.strokeStyle = '#c7b08a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(12, 2); ctx.lineTo(38, 2); ctx.stroke();
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.moveTo(42, 2); ctx.lineTo(35, -2.6); ctx.lineTo(35, 6.6);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(30,20,12,0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(13, 2); ctx.lineTo(38, 2); ctx.stroke();
+    } else {
+      // melee weapon carried in the right hand, angled forward
+      const icon = def.icon || '';
+      ctx.translate(10, 10);
+      ctx.rotate(0.12);
+      if (icon === 'axe') {
+        ctx.strokeStyle = '#5a4630';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(28, 0); ctx.stroke();
+        ctx.fillStyle = '#d8d4cc';
+        ctx.beginPath();
+        ctx.moveTo(24, -9); ctx.quadraticCurveTo(35, -3, 33, 4); ctx.quadraticCurveTo(29, 6, 23, 3); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(20,20,30,0.8)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.strokeStyle = glow;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.moveTo(26, -7); ctx.quadraticCurveTo(33, -2, 31, 3); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (icon === 'mace') {
+        ctx.strokeStyle = '#5a4630';
+        ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(28, 0); ctx.stroke();
+        ctx.fillStyle = '#b9b2a4';
+        ctx.beginPath(); ctx.arc(31, 0, 6.2, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(20,20,30,0.8)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(31, 0, 2.2, 0, TAU); ctx.fill();
+      } else {
+        ctx.strokeStyle = '#5a4630';
+        ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, 0); ctx.stroke();
+        ctx.fillStyle = '#7a6c52';
+        ctx.fillRect(6.5, -3.4, 2.4, 6.8);
+        ctx.fillStyle = '#d9d8d4';
+        ctx.beginPath();
+        ctx.moveTo(8.5, -2.6); ctx.lineTo(34, -1.2); ctx.lineTo(39, 0); ctx.lineTo(34, 1.2); ctx.lineTo(8.5, 2.6);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(20,20,30,0.75)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.strokeStyle = glow;
+        ctx.globalAlpha = 0.6;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(33, 0); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+
   Player.prototype.draw = function (ctx) {
     const t = this.time;
     const moveK = Math.min(1, this.speed / 190);
     const moving = this.moving;
     const bob = moving ? Math.sin(this.walkPhase * 2) * 1.0 * moveK : Math.sin(t * 1.8) * 0.5;
     const swing = moving ? Math.sin(this.walkPhase) * 5.5 * moveK : 0;
+    const wdef = this.weapon.def;
+    const glow = wdef.glow || '#c9a4ff';
 
     ctx.save();
     ctx.translate(this.x, this.y);
@@ -229,226 +396,207 @@
     ctx.fill();
 
     ctx.rotate(this.angle);
-    ctx.translate(bob - this.weapon.recoil * 1.4, 0);
+    ctx.translate(bob - this.weapon.kick * 1.4, 0);
 
-    // --- Legs (stride along facing axis) ---
+    // --- Boots / lower robe hem (stride along facing axis) ---
     for (let side = -1; side <= 1; side += 2) {
       const stride = side > 0 ? swing : -swing;
       ctx.save();
       ctx.translate(stride, side * 7);
-      ctx.fillStyle = '#192027';
-      U.roundRect(ctx, -8.5, -5.2, 20, 10.4, 4.5);
+      ctx.fillStyle = '#15101f';
+      U.roundRect(ctx, -8.5, -5.2, 19, 10.4, 4.5);
       ctx.fill();
-      ctx.fillStyle = '#2b343f';
-      U.roundRect(ctx, -6.5, -4, 12.5, 8, 3.2);
+      ctx.fillStyle = '#3a2f55';
+      U.roundRect(ctx, -7, -4.2, 14, 8.4, 3.6);
       ctx.fill();
-      ctx.fillStyle = '#3d4856';
-      U.roundRect(ctx, 4.5, -4.6, 6.2, 9.2, 2.8);
+      ctx.fillStyle = '#4d3f72';
+      U.roundRect(ctx, 4, -4.6, 6.2, 9.2, 2.8);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      U.roundRect(ctx, -5.5, -3.2, 9, 2.2, 1.1);
-      ctx.fill();
+      ctx.strokeStyle = '#d9a24b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(5.2, -3.2); ctx.lineTo(8.6, 3.2); ctx.stroke();
       ctx.restore();
     }
 
-    // --- Backpack (behind torso, opposite facing) ---
-    ctx.fillStyle = '#202831';
-    U.roundRect(ctx, -20, -11.5, 14, 23, 5);
+    // --- Satchel / reliquary pack behind the cloak ---
+    ctx.fillStyle = '#221a33';
+    U.roundRect(ctx, -21, -11.5, 15, 23, 5);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8,12,16,0.8)';
+    ctx.strokeStyle = 'rgba(8,5,14,0.85)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#2e3844';
-    U.roundRect(ctx, -18, -8.5, 9.5, 17, 3);
+    ctx.fillStyle = '#35294f';
+    U.roundRect(ctx, -19, -8.5, 10.5, 17, 3);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,138,61,0.95)';
-    ctx.fillRect(-19.5, -2.6, 3.2, 5.2);
-    ctx.fillStyle = '#161d24';
-    U.roundRect(ctx, -22.5, -13.5, 5, 27, 2.5);
-    ctx.fill();
+    ctx.strokeStyle = '#d9a24b';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-19, -2.5); ctx.lineTo(-8.5, -2.5); ctx.moveTo(-19, 2.5); ctx.lineTo(-8.5, 2.5); ctx.stroke();
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(-13.7, 0, 2.1, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath(); ctx.arc(-14.2, -0.6, 0.7, 0, TAU); ctx.fill();
 
-    // --- Torso / armour ---
-    const tg = ctx.createLinearGradient(-11, 0, 10, 0);
-    tg.addColorStop(0, '#2c3642');
-    tg.addColorStop(0.5, '#3e4c5d');
-    tg.addColorStop(1, '#4d5e72');
+    // --- Robe torso ---
+    const tg = ctx.createLinearGradient(-11, 0, 12, 0);
+    tg.addColorStop(0, '#241b3c');
+    tg.addColorStop(0.5, '#3d305f');
+    tg.addColorStop(1, '#564482');
     ctx.fillStyle = tg;
-    U.roundRect(ctx, -11.5, -14.5, 21.5, 29, 9.5);
+    U.roundRect(ctx, -11.5, -14.5, 22.5, 29, 9.5);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8,12,17,0.9)';
+    ctx.strokeStyle = 'rgba(8,5,14,0.9)';
     ctx.lineWidth = 2;
-    U.roundRect(ctx, -11.5, -14.5, 21.5, 29, 9.5);
+    U.roundRect(ctx, -11.5, -14.5, 22.5, 29, 9.5);
     ctx.stroke();
-    // chest rig
-    ctx.fillStyle = '#28323e';
-    U.roundRect(ctx, -6.5, -9.5, 11.5, 19, 4);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    // armor plating tint (rarity colour)
+    // armor tint (rarity colour)
     if (this.armorDef && RS.RARITY) {
       const rc = (RS.RARITY[this.armorDef.rarity] || RS.RARITY.common).color;
       ctx.save();
       ctx.globalAlpha = 0.85;
       ctx.fillStyle = rc;
-      ctx.globalAlpha = 0.22;
-      U.roundRect(ctx, -9.5, -12.5, 18, 25, 7);
+      ctx.globalAlpha = 0.20;
+      U.roundRect(ctx, -9.5, -12.5, 18.5, 25, 7);
       ctx.fill();
-      ctx.globalAlpha = 0.75;
+      ctx.globalAlpha = 0.7;
       ctx.strokeStyle = rc;
       ctx.lineWidth = 1.2;
-      U.roundRect(ctx, -9.5, -12.5, 18, 25, 7);
+      U.roundRect(ctx, -9.5, -12.5, 18.5, 25, 7);
       ctx.stroke();
       ctx.restore();
     }
-    ctx.fillStyle = '#ff8a3d';
-    U.roundRect(ctx, -6.5, -2.2, 11.5, 4.4, 1.6);
+    // mantle hem and belt
+    ctx.fillStyle = '#2b2145';
+    U.roundRect(ctx, -11, -14.2, 10.5, 28.4, 5);
     ctx.fill();
-    // mag pouches
-    ctx.fillStyle = '#1d2530';
-    U.roundRect(ctx, -5, 5, 3.4, 5, 1.2);
-    ctx.fill();
-    U.roundRect(ctx, -0.6, 5, 3.4, 5, 1.2);
-    ctx.fill();
+    ctx.strokeStyle = '#d9a24b';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-8.8, -11.6); ctx.lineTo(-8.8, 11.6); ctx.stroke();
+    // chest sigil
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = glow;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(2, -4.5); ctx.lineTo(4.8, -1.4); ctx.lineTo(2, 1.6); ctx.lineTo(-0.8, -1.4);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#d9a24b';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(2, -4.5); ctx.lineTo(4.8, -1.4); ctx.lineTo(2, 1.6); ctx.lineTo(-0.8, -1.4);
+    ctx.closePath(); ctx.stroke();
 
-    // --- Shoulder pads ---
+    // --- Shoulder mantle ---
     for (let s = -1; s <= 1; s += 2) {
-      ctx.fillStyle = '#141b23';
-      ctx.beginPath(); ctx.arc(-2, s * 12.8, 7.2, 0, TAU); ctx.fill();
-      const sg = ctx.createRadialGradient(-4, s * 12.8 - 2, 1, -2, s * 12.8, 6.5);
-      sg.addColorStop(0, '#5d7087');
-      sg.addColorStop(1, '#3d4c5e');
+      ctx.fillStyle = '#161021';
+      ctx.beginPath(); ctx.arc(-1, s * 12.6, 7.4, 0, TAU); ctx.fill();
+      const sg = ctx.createRadialGradient(-3, s * 12.6 - 2, 1, -1, s * 12.6, 6.8);
+      sg.addColorStop(0, '#6b5896');
+      sg.addColorStop(1, '#3b2f5c');
       ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(-2, s * 12.8, 6, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(8,12,17,0.7)';
+      ctx.beginPath(); ctx.arc(-1, s * 12.6, 6.2, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#d9a24b';
       ctx.lineWidth = 1.3;
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(-1, s * 12.6, 5.2, 0.3, 2.8, s > 0); ctx.stroke();
     }
 
-    // --- Left arm reaching to foregrip (under helmet edge) ---
-    ctx.strokeStyle = '#2f3b49';
-    ctx.lineWidth = 6.2;
+    // --- Arms (robe sleeves) ---
+    ctx.strokeStyle = '#3b305c';
+    ctx.lineWidth = 6.4;
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(-1, -11.5);
-    ctx.quadraticCurveTo(11, -12.5, 22, 2.5);
+    ctx.moveTo(-1, -11.6);
+    ctx.quadraticCurveTo(9, -12.6, 17, 1.5);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.strokeStyle = 'rgba(220,200,255,0.08)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(0, -13.2);
-    ctx.quadraticCurveTo(11, -14, 21, 0.6);
+    ctx.quadraticCurveTo(9, -14, 16, 0);
     ctx.stroke();
-
-    // --- Helmet ---
-    ctx.fillStyle = '#11171e';
-    ctx.beginPath(); ctx.arc(3, 0, 11.2, 0, TAU); ctx.fill();
-    const hg = ctx.createRadialGradient(0.5, -3.5, 1, 3, 0, 10.5);
-    hg.addColorStop(0, '#7389a0');
-    hg.addColorStop(0.55, '#4c5e72');
-    hg.addColorStop(1, '#2a3543');
-    ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(3, 0, 9.6, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(8,12,17,0.8)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    // helmet stripe
-    ctx.strokeStyle = '#ff8a3d';
-    ctx.lineWidth = 2.3;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-3.6, 0); ctx.lineTo(3.6, 0); ctx.stroke();
-    // visor
-    ctx.fillStyle = '#0b141b';
+    ctx.strokeStyle = '#3b305c';
+    ctx.lineWidth = 6.2;
     ctx.beginPath();
-    ctx.arc(3, 0, 9.6, -0.66, 0.66);
-    ctx.arc(3, 0, 5.4, 0.66, -0.66, true);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(120,220,255,0.6)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(3, 0, 7.9, -0.42, 0.42); ctx.stroke();
-    // antenna + blinker
-    ctx.strokeStyle = '#7f92a6';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-4.5, -6.5); ctx.lineTo(-10, -10.5); ctx.stroke();
-    ctx.fillStyle = '#ff8a3d';
-    ctx.beginPath(); ctx.arc(-10.6, -10.9, 1.8, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.beginPath(); ctx.arc(-11.1, -11.4, 0.6, 0, TAU); ctx.fill();
-
-    // --- Rifle ---
-    ctx.fillStyle = '#151b22';
-    U.roundRect(ctx, -4, 3.2, 43, 5.8, 2);
-    ctx.fill();
-    ctx.fillStyle = '#262f3a';
-    U.roundRect(ctx, -3, 3.8, 24, 2.2, 1);
-    ctx.fill();
-    ctx.fillStyle = '#1f2732';
-    U.roundRect(ctx, 5, 8.6, 6, 5.5, 1.5);
-    ctx.fill();
-    ctx.fillStyle = '#0f141a';
-    U.roundRect(ctx, 38, 4.3, 9.5, 3.6, 1.6);
-    ctx.fill();
-    ctx.fillStyle = '#ff8a3d';
-    U.roundRect(ctx, 18, 1.7, 5.5, 2.8, 1.2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(8, 4.2, 26, 0.9);
-
-    // --- Right arm + gloves (over rifle) ---
-    ctx.strokeStyle = '#364452';
-    ctx.lineWidth = 6.4;
-    ctx.beginPath(); ctx.moveTo(-1, 11.5); ctx.lineTo(9.5, 8); ctx.stroke();
-    // orange armband
-    ctx.fillStyle = '#ff8a3d';
-    ctx.beginPath(); ctx.arc(3, 10.4, 3.7, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#222b36';
-    ctx.beginPath(); ctx.arc(10.6, 7.8, 4.1, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(8,12,16,0.9)';
+    ctx.moveTo(-1, 11.6);
+    ctx.quadraticCurveTo(9, 12.4, 17, 7);
+    ctx.stroke();
+    // gloves / hands
+    ctx.fillStyle = '#20172f';
+    ctx.beginPath(); ctx.arc(16.5, 1.2, 4.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,5,14,0.8)';
     ctx.lineWidth = 1.3;
     ctx.stroke();
-    ctx.fillStyle = '#222b36';
-    ctx.beginPath(); ctx.arc(24, 4.2, 3.9, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#20172f';
+    ctx.beginPath(); ctx.arc(16.4, 7.4, 4, 0, TAU); ctx.fill();
     ctx.stroke();
 
-    // --- Muzzle flash (drawn in front of the barrel) ---
+    // --- Hooded head with glowing eyes ---
+    ctx.fillStyle = '#110c1b';
+    ctx.beginPath(); ctx.arc(4, 0, 11.4, 0, TAU); ctx.fill();
+    const hg = ctx.createRadialGradient(2, -4.2, 1, 4, 0, 10.8);
+    hg.addColorStop(0, '#604d8c');
+    hg.addColorStop(0.55, '#3d315d');
+    hg.addColorStop(1, '#211830');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(4, 0, 9.8, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,5,14,0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // hood rim / golden band
+    ctx.strokeStyle = '#d9a24b';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(4, 0, 8.2, -2.0, -0.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(4, 0, 8.2, 0.9, 2.0); ctx.stroke();
+    // shadowed face opening
+    ctx.fillStyle = '#080512';
+    ctx.beginPath(); ctx.ellipse(7.3, 0, 4.7, 5.2, 0, 0, TAU); ctx.fill();
+    // glowing eyes
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const eyeGlow = 'rgba(255,210,140,0.55)';
+    ctx.fillStyle = eyeGlow;
+    ctx.beginPath(); ctx.arc(8.6, -2.3, 2.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(8.6, 2.3, 2.5, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#ffdc9e';
+    ctx.beginPath(); ctx.ellipse(8.9, -2.3, 1.2, 1.7, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(8.9, 2.3, 1.2, 1.7, 0, 0, TAU); ctx.fill();
+
+    // --- Implement / weapon ---
+    if (this.alive) drawImplement(ctx, wdef, glow);
+
+    // --- Cast flash at the focus point ---
     if (this.weapon.flash > 0 && this.alive) {
       const f = Math.min(1, this.weapon.flash * 2.4);
-      const len = 26 + 20 * f;
+      const fx = wdef.kind === 'magic' ? 46 : (wdef.kind === 'ranged' ? 40 : 38);
       ctx.save();
-      ctx.translate(48, 6);
+      ctx.translate(fx, wdef.kind === 'melee' ? 8 : 2);
       ctx.globalCompositeOperation = 'lighter';
-      const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, 24 + 14 * f);
-      mg.addColorStop(0, 'rgba(255,245,210,' + (0.95 * f).toFixed(3) + ')');
-      mg.addColorStop(0.45, 'rgba(255,170,80,' + (0.7 * f).toFixed(3) + ')');
-      mg.addColorStop(1, 'rgba(255,120,40,0)');
+      const radius = (wdef.kind === 'melee' ? 16 : 24) + 16 * f;
+      const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+      mg.addColorStop(0, 'rgba(255,255,240,' + (0.92 * f).toFixed(3) + ')');
+      mg.addColorStop(0.35, hexA(glow, 0.72 * f));
+      mg.addColorStop(1, hexA(glow, 0));
       ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.arc(0, 0, 24 + 14 * f, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,236,190,' + (0.9 * f).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.moveTo(len, 0);
-      ctx.lineTo(4, -6.5 * f - 2);
-      ctx.lineTo(8, 0);
-      ctx.lineTo(4, 6.5 * f + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,190,110,' + (0.75 * f).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.moveTo(0, -2);
-      ctx.lineTo(len * 0.55, -11 * f - 3);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(len * 0.55, 11 * f + 3);
-      ctx.lineTo(0, 2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU); ctx.fill();
+      // rune spark arcs
+      ctx.strokeStyle = 'rgba(255,240,200,' + (0.8 * f).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + t * 3;
+        const len = 9 + 11 * f;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
+        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
     ctx.restore();
 
-    // --- Sprint streaks (world space, behind the operator) ---
+    // --- Sprint streaks (world space, behind the arcanist) ---
     if (this.sprinting && this.alive && (this.vx !== 0 || this.vy !== 0)) {
       const dir = Math.atan2(this.vy, this.vx);
       ctx.save();
@@ -461,7 +609,7 @@
         const off = (i - 1.5) * 9;
         const len = 15 + ph * 16;
         const a = (1 - ph) * 0.42;
-        ctx.strokeStyle = 'rgba(140,210,255,' + a.toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(176,150,255,' + a.toFixed(3) + ')';
         ctx.lineWidth = 2.4 - i * 0.35;
         ctx.beginPath();
         ctx.moveTo(-20 - len, off);
@@ -484,6 +632,15 @@
       ctx.restore();
     }
   };
+
+  // Convert #rrggbb to rgba() for glow gradients.
+  function hexA(hex, a) {
+    if (typeof hex !== 'string' || hex[0] !== '#') return 'rgba(200,160,255,' + a.toFixed(3) + ')';
+    let h = hex.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
+  }
 
   RS.Player = Player;
 })();
