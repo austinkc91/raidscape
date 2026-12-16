@@ -18,10 +18,96 @@
     this.walkPhase = 0;
     this.stepTimer = 0;
     this.time = 0;
+
+    // --- combat state ---
+    const CB = CFG.combat;
+    this.hp = CB.playerMaxHp;
+    this.maxHp = CB.playerMaxHp;
+    this.alive = true;
+    this.hurtFlash = 0;
+    this.invuln = 0;
+    this.hitDir = 0;
+    this.hitDirT = 0;
+    this.deathT = 0;
+    this.kills = 0;
+    const wdef = RS.WEAPONS.rifle;
+    this.weapon = {
+      def: wdef,
+      mag: wdef.magSize,
+      reserve: wdef.reserve,
+      cooldown: 0,
+      reloading: false,
+      reloadT: 0,
+      recoil: 0,
+      flash: 0,
+      shotsFired: 0,
+    };
   }
+
+  Player.prototype.startReload = function () {
+    const w = this.weapon;
+    if (!this.alive || w.reloading) return false;
+    if (w.mag >= w.def.magSize || w.reserve <= 0) return false;
+    w.reloading = true;
+    w.reloadT = 0;
+    RS.Audio.reloadStart();
+    return true;
+  };
+
+  // Returns true on the frame a reload completes.
+  Player.prototype.updateWeaponTimers = function (dt) {
+    const w = this.weapon;
+    let done = false;
+    w.recoil = Math.max(0, w.recoil - dt * 9);
+    w.flash = Math.max(0, w.flash - dt * 26);
+    if (w.cooldown > 0) w.cooldown -= dt;
+    if (w.reloading) {
+      w.reloadT += dt;
+      if (w.reloadT >= w.def.reloadTime) {
+        const need = w.def.magSize - w.mag;
+        const take = Math.min(need, w.reserve);
+        w.mag += take;
+        w.reserve -= take;
+        w.reloading = false;
+        w.reloadT = 0;
+        done = true;
+        RS.Audio.reloadDone();
+      }
+    }
+    return done;
+  };
+
+  Player.prototype.takeDamage = function (amount, fromAngle) {
+    if (!this.alive || this.invuln > 0) return false;
+    this.hp = Math.max(0, this.hp - amount);
+    this.hurtFlash = 1;
+    this.invuln = CFG.combat.hitInvuln;
+    this.hitDir = fromAngle;
+    this.hitDirT = 1.2;
+    RS.Audio.hurt();
+    if (this.hp <= 0) {
+      this.alive = false;
+      this.deathT = 0;
+      this.vx = 0;
+      this.vy = 0;
+    }
+    return true;
+  };
 
   Player.prototype.update = function (dt, input, world, cam, viewW, viewH, onStep) {
     this.time += dt;
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.6);
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.hitDirT = Math.max(0, this.hitDirT - dt);
+    this.updateWeaponTimers(dt);
+    if (!this.alive) {
+      this.deathT += dt;
+      this.vx *= Math.max(0, 1 - 6 * dt);
+      this.vy *= Math.max(0, 1 - 6 * dt);
+      this.speed = 0;
+      this.moving = false;
+      return;
+    }
     const mv = input.getMove();
     const maxSpeed = CFG.player.speed;
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
@@ -68,6 +154,11 @@
 
     ctx.save();
     ctx.translate(this.x, this.y);
+    if (!this.alive) {
+      const fade = Math.max(0.35, 1 - this.deathT * 0.18);
+      ctx.globalAlpha = fade;
+      ctx.rotate(Math.min(0.5, this.deathT * 1.6));
+    }
     ctx.scale(1.15, 1.15);
 
     // ground shadow
@@ -77,7 +168,7 @@
     ctx.fill();
 
     ctx.rotate(this.angle);
-    ctx.translate(bob, 0);
+    ctx.translate(bob - this.weapon.recoil * 1.4, 0);
 
     // --- Legs (stride along facing axis) ---
     for (let side = -1; side <= 1; side += 2) {
@@ -245,7 +336,53 @@
     ctx.beginPath(); ctx.arc(24, 4.2, 3.9, 0, TAU); ctx.fill();
     ctx.stroke();
 
+    // --- Muzzle flash (drawn in front of the barrel) ---
+    if (this.weapon.flash > 0 && this.alive) {
+      const f = Math.min(1, this.weapon.flash * 2.4);
+      const len = 26 + 20 * f;
+      ctx.save();
+      ctx.translate(48, 6);
+      ctx.globalCompositeOperation = 'lighter';
+      const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, 24 + 14 * f);
+      mg.addColorStop(0, 'rgba(255,245,210,' + (0.95 * f).toFixed(3) + ')');
+      mg.addColorStop(0.45, 'rgba(255,170,80,' + (0.7 * f).toFixed(3) + ')');
+      mg.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(0, 0, 24 + 14 * f, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,236,190,' + (0.9 * f).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(len, 0);
+      ctx.lineTo(4, -6.5 * f - 2);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(4, 6.5 * f + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,190,110,' + (0.75 * f).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.lineTo(len * 0.55, -11 * f - 3);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(len * 0.55, 11 * f + 3);
+      ctx.lineTo(0, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.restore();
+
+    // --- Hurt flash glow (world space, unrotated) ---
+    if (this.hurtFlash > 0.01) {
+      const a = Math.min(1, this.hurtFlash);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createRadialGradient(this.x, this.y, 4, this.x, this.y, 46);
+      hg.addColorStop(0, 'rgba(255,80,70,' + (0.55 * a).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(255,60,50,0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(this.x, this.y, 46, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
   };
 
   RS.Player = Player;

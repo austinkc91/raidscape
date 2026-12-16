@@ -23,6 +23,7 @@
   let player = null;
   let camera = null;
   let raid = null;
+  let combat = null;
   let input = null;
   let last = 0;
 
@@ -60,6 +61,14 @@
     camera.snap(player.x, player.y);
     camera.clampTo(world, W, H);
     raid = new RS.Raid();
+    combat = new RS.Combat(world, player, raid, camera, seed);
+    combat.onKill = function (enemy) {
+      raid.kills += 1;
+      player.kills += 1;
+    };
+    combat.onPlayerHit = function (dmg, sx, sy) {
+      // small extra feedback is handled inside the combat module
+    };
 
     state.lastBeep = 0;
     state.zonesWereInside = raid.zones.map(function () { return false; });
@@ -70,15 +79,16 @@
     api.player = player;
     api.camera = camera;
     api.raid = raid;
+    api.combat = combat;
     api.seed = seed;
 
     RS.UI.resetCache();
     setScreen('raid');
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat);
     RS.UI.showHint(
       input.isTouchUI()
-        ? 'Left thumb: move  ·  Right thumb: aim  ·  Hold inside an extraction zone'
-        : 'WASD: move  ·  Mouse: aim  ·  Hold inside an extraction zone to extract',
+        ? 'Left thumb: move  ·  Right thumb: aim & fire  ·  Reload to stay loaded'
+        : 'WASD: move  ·  Mouse: aim  ·  Click: fire  ·  R: reload',
       8
     );
     RS.Audio.ambientStart();
@@ -97,12 +107,17 @@
   function finishRaid() {
     const outcome = raid.state;
     RS.Audio.ambientStop();
-    const stats = { distanceM: raid.distanceMeters(), timeLeft: raid.timeLeft };
+    const stats = {
+      distanceM: raid.distanceMeters(),
+      timeLeft: raid.timeLeft,
+      kills: raid.kills,
+    };
     const saveData = RS.Save.recordRaid(outcome, stats);
     RS.UI.showResult(outcome, raid, saveData);
     setScreen('result');
     api.lastOutcome = outcome;
     if (outcome === 'extracted') RS.Audio.extracted();
+    else if (outcome === 'killed') RS.Audio.kia();
     else RS.Audio.mia();
   }
 
@@ -120,6 +135,7 @@
   function updateRaid(dt) {
     camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
     player.update(dt, input, world, camera, W, H, onStep);
+    combat.update(dt, input);
     raid.update(dt, player);
 
     // zone enter bursts
@@ -142,7 +158,7 @@
       finishRaid();
       return;
     }
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat);
   }
 
   // -------------------------------------------------------------- render
@@ -171,11 +187,16 @@
     ctx.translate(ox, oy);
     world.draw(ctx, cx, cy, W, H);
     RS.Render.drawZones(ctx, raid, state.time);
+    if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
+    if (combat) combat.drawEnemies(ctx, state.time);
+    if (combat) combat.drawBullets(ctx);
     player.draw(ctx);
+    RS.Render.drawFloats(ctx);
     ctx.restore();
     RS.Render.drawFog(ctx, W, H, dpr, player.x + ox, player.y + oy);
     RS.Render.drawVignette(ctx, W, H);
+    if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
     if (hudVisible) {
       RS.Render.drawHudOverlay(ctx, W, H, dpr, raid, player, camera, input, state.time);
     }
@@ -218,6 +239,7 @@
     api.input = input;
     api.deploy = deploy;
     api.returnToTitle = returnToTitle;
+    RS.UI.onReload = function () { input.requestReload(); };
     api.titleWorld = titleWorld = RS.World.generate(0xC0FFEE);
     titleCam = new RS.Camera();
     titleZones = RS.ZONES.map(function (z) {

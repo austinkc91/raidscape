@@ -7,7 +7,9 @@
     this.duration = CFG.raidDuration;
     this.timeLeft = this.duration;
     this.elapsed = 0;
-    this.state = 'active'; // active | extracted | mia
+    this.state = 'active'; // active | extracted | mia | killed
+    this.kills = 0;
+    this.damageDealt = 0;
     this.outcome = null;
     this.zones = RS.ZONES.map(function (z) {
       return {
@@ -47,6 +49,11 @@
     }
     this.activeZone = top;
 
+    if (!player.alive) {
+      this.state = 'killed';
+      this.outcome = 'killed';
+      return;
+    }
     if (top && top.progress >= CFG.extractTime) {
       this.state = 'extracted';
       this.outcome = 'extracted';
@@ -58,6 +65,12 @@
       this.state = 'mia';
       this.outcome = 'mia';
     }
+  };
+
+  Raid.prototype.fail = function (reason) {
+    if (this.state !== 'active') return;
+    this.state = reason === 'killed' ? 'killed' : 'mia';
+    this.outcome = this.state;
   };
 
   Raid.prototype.distanceMeters = function () {

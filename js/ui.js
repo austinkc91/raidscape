@@ -12,6 +12,8 @@
   const cache = {
     time: '', warn: null, danger: null,
     promptShown: null, promptZone: '', promptTime: '',
+    hpVal: '', hpFrac: -1, hpState: '', ammoVal: '', ammoFrac: -1, ammoState: '',
+    reloading: null, reloadFrac: -1, reloadBtn: null,
   };
 
   function init() {
@@ -29,6 +31,15 @@
     el.epTime = document.getElementById('ep-time');
     el.epFill = document.getElementById('ep-fill');
     el.hint = document.getElementById('hint');
+    el.hpPanel = document.getElementById('hp-panel');
+    el.hpVal = document.getElementById('hp-val');
+    el.hpFill = document.getElementById('hp-fill');
+    el.ammoPanel = document.getElementById('ammo-panel');
+    el.weaponName = document.getElementById('weapon-name');
+    el.ammoVal = document.getElementById('ammo-val');
+    el.ammoFill = document.getElementById('ammo-fill');
+    el.reloadNote = document.getElementById('reload-note');
+    el.reloadBtn = document.getElementById('btn-reload');
     el.result = document.getElementById('result');
     el.resultCard = document.getElementById('result-card');
     el.resultKicker = document.getElementById('result-kicker');
@@ -39,6 +50,15 @@
     el.resultRedeploy = document.getElementById('result-redeploy');
 
     mmCtx = el.minimap ? el.minimap.getContext('2d') : null;
+
+    if (el.reloadBtn) {
+      const doReload = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (RS.UI.onReload) RS.UI.onReload();
+      };
+      el.reloadBtn.addEventListener('pointerdown', doReload, { passive: false });
+      el.reloadBtn.addEventListener('click', function (e) { e.preventDefault(); });
+    }
 
     // Build extraction zone rows
     if (el.zoneList) {
@@ -71,6 +91,9 @@
     cache.promptShown = null;
     cache.promptZone = '';
     cache.promptTime = '';
+    cache.hpVal = ''; cache.hpFrac = -1; cache.hpState = '';
+    cache.ammoVal = ''; cache.ammoFrac = -1; cache.ammoState = '';
+    cache.reloading = null; cache.reloadFrac = -1; cache.reloadBtn = null;
     for (let i = 0; i < zoneRows.length; i++) {
       zoneRows[i].lastDist = '';
       zoneRows[i].lastRot = null;
@@ -109,27 +132,31 @@
     if (!el.titleCareer) return;
     const st = RS.Save.data.stats;
     if (!st.raids) el.titleCareer.textContent = 'NO RAIDS LOGGED';
-    else el.titleCareer.textContent = 'RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  MIA ' + st.mia;
+    else el.titleCareer.textContent = 'RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
   }
 
   function showResult(outcome, raid, saveData) {
     const extracted = outcome === 'extracted';
+    const killed = outcome === 'killed';
     el.resultCard.classList.toggle('mia', !extracted);
+    el.resultCard.classList.toggle('kia', killed);
     el.resultCard.classList.toggle('extracted', extracted);
-    el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : 'SIGNAL LOST';
-    el.resultTitle.textContent = extracted ? 'EXTRACTED' : 'MISSING IN ACTION';
+    el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'OPERATOR DOWN' : 'SIGNAL LOST');
+    el.resultTitle.textContent = extracted ? 'EXTRACTED' : (killed ? 'KILLED IN ACTION' : 'MISSING IN ACTION');
     el.resultSub.textContent = extracted
       ? 'You held the zone and made it out. Your haul is secured in the stash.'
-      : 'The raid timer hit zero before you reached an extraction zone. Your gear is lost to Sector 07.';
+      : (killed
+        ? 'You were killed in action. Everything you carried into Sector 07 is lost.'
+        : 'The raid timer hit zero before you reached an extraction zone. Your gear is lost to Sector 07.');
 
     const st = saveData.stats;
     const stats = [
       ['Time in raid', U.fmtTime(raid.elapsed), ''],
-      ['Time remaining', U.fmtTime(raid.timeLeft), extracted ? 'accent' : 'danger'],
+      ['Hostiles down', String(raid.kills || 0), (raid.kills || 0) > 0 ? 'accent' : ''],
       ['Distance traveled', Math.round(raid.distanceMeters()) + ' m', ''],
       ['Extraction point', extracted && raid.zone ? raid.zone.name : 'None', extracted ? 'accent' : ''],
+      ['Time remaining', U.fmtTime(raid.timeLeft), extracted ? 'accent' : 'danger'],
       ['Raids logged', String(st.raids), ''],
-      ['Extractions', String(st.extractions), 'accent'],
     ];
     let html = '';
     for (let i = 0; i < stats.length; i++) {
@@ -139,7 +166,7 @@
     el.resultStats.innerHTML = html;
   }
 
-  function drawMinimap(raid, player, world, cam, viewW, viewH, time) {
+  function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat) {
     if (!mmCtx || !world || !world.minimap) return;
     const c = mmCtx;
     const s = 1 / 16;
@@ -170,6 +197,25 @@
       c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill();
     }
 
+    // hostiles: dim pips while unaware, pulsing red when alerted
+    if (combat && combat.enemies) {
+      for (let i = 0; i < combat.enemies.length; i++) {
+        const e = combat.enemies[i];
+        if (!e.alive) continue;
+        const px = e.x * s, py = e.y * s;
+        const alerted = e.state === 'combat';
+        if (alerted) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 8 + i);
+          c.fillStyle = 'rgba(255,93,93,' + (0.35 + 0.35 * pulse).toFixed(3) + ')';
+          c.beginPath(); c.arc(px, py, 4.5 + pulse, 0, TAU); c.fill();
+          c.fillStyle = '#ff6b5a';
+        } else {
+          c.fillStyle = 'rgba(255,150,110,0.55)';
+        }
+        c.beginPath(); c.arc(px, py, alerted ? 2.6 : 1.8, 0, TAU); c.fill();
+      }
+    }
+
     // player arrow
     c.save();
     c.translate(player.x * s, player.y * s);
@@ -185,7 +231,74 @@
     c.restore();
   }
 
-  function updateHud(raid, player, world, cam, viewW, viewH, time) {
+  function updateHud(raid, player, world, cam, viewW, viewH, time, combat) {
+    // --- Vitals ---
+    const hp = Math.max(0, Math.ceil(player.hp));
+    const hpStr = String(hp);
+    if (hpStr !== cache.hpVal) {
+      el.hpVal.textContent = hpStr;
+      cache.hpVal = hpStr;
+    }
+    const hpFrac = U.clamp(player.hp / Math.max(1, player.maxHp), 0, 1);
+    if (Math.abs(hpFrac - cache.hpFrac) > 0.002) {
+      el.hpFill.style.transform = 'scaleX(' + hpFrac.toFixed(3) + ')';
+      cache.hpFrac = hpFrac;
+    }
+    const hpState = hpFrac <= 0.25 ? 'critical' : (hpFrac <= 0.5 ? 'low' : '');
+    if (hpState !== cache.hpState) {
+      el.hpPanel.classList.toggle('low', hpState === 'low');
+      el.hpPanel.classList.toggle('critical', hpState === 'critical');
+      cache.hpState = hpState;
+    }
+
+    // --- Ammo / reload ---
+    const w = player.weapon;
+    const def = w.def;
+    const ammoStr = w.mag + ' / ' + w.reserve;
+    if (ammoStr !== cache.ammoVal) {
+      el.ammoVal.textContent = ammoStr;
+      cache.ammoVal = ammoStr;
+    }
+    const ammoFrac = w.mag / Math.max(1, def.magSize);
+    if (Math.abs(ammoFrac - cache.ammoFrac) > 0.002) {
+      el.ammoFill.style.transform = 'scaleX(' + ammoFrac.toFixed(3) + ')';
+      cache.ammoFrac = ammoFrac;
+    }
+    const ammoState = w.reloading ? 'reloading' : (w.mag === 0 ? 'empty' : (w.mag <= def.magSize * 0.25 ? 'low' : ''));
+    if (ammoState !== cache.ammoState) {
+      el.ammoPanel.classList.toggle('empty', ammoState === 'empty' || ammoState === 'reloading');
+      el.ammoPanel.classList.toggle('low', ammoState === 'low');
+      el.ammoPanel.classList.toggle('reloading', w.reloading);
+      cache.ammoState = ammoState;
+    }
+    const reloading = w.reloading;
+    if (reloading !== cache.reloading) {
+      el.reloadNote.classList.toggle('hidden', !reloading);
+      if (el.reloadBtn) el.reloadBtn.classList.toggle('hidden', reloading || w.mag >= def.magSize || w.reserve <= 0);
+      cache.reloading = reloading;
+    }
+    if (el.reloadBtn) {
+      const canReload = !w.reloading && w.mag < def.magSize && w.reserve > 0 && player.alive;
+      if (canReload !== cache.reloadBtn) {
+        el.reloadBtn.classList.toggle('hidden', !canReload);
+        cache.reloadBtn = canReload;
+      }
+    }
+    if (reloading) {
+      const rf = Math.round(U.clamp(w.reloadT / def.reloadTime, 0, 1) * 50) / 50;
+      if (rf !== cache.reloadFrac) {
+        el.ammoFill.style.transform = 'scaleX(' + rf.toFixed(3) + ')';
+        el.ammoFill.style.opacity = '0.55';
+        cache.reloadFrac = rf;
+        cache.ammoFrac = -1; // force refresh after reload
+      }
+    } else if (cache.reloadFrac !== -1) {
+      el.ammoFill.style.opacity = '';
+      cache.reloadFrac = -1;
+      cache.ammoFrac = -1;
+    }
+
+    // --- Timer ---
     // Timer
     const tl = Math.max(0, raid.timeLeft);
     const ts = U.fmtTime(tl);
@@ -245,7 +358,7 @@
       cache.promptShown = false;
     }
 
-    drawMinimap(raid, player, world, cam, viewW, viewH, time);
+    drawMinimap(raid, player, world, cam, viewW, viewH, time, combat);
   }
 
   RS.UI = {

@@ -19,6 +19,7 @@
     this.mouseActive = !coarse;
     this.left = makeStick();
     this.right = makeStick();
+    this.reloadPressed = false;
     this._bind();
   }
 
@@ -35,6 +36,8 @@
       if (MOVE_KEYS[e.code]) {
         self.keys.add(e.code);
         e.preventDefault();
+      } else if (e.code === 'KeyR' && !e.repeat) {
+        self.reloadPressed = true;
       }
     });
     window.addEventListener('keyup', function (e) {
@@ -127,6 +130,25 @@
     this.keys.clear();
     this.releaseSticks();
     this.mouse.down = false;
+    this.reloadPressed = false;
+  };
+
+  // Reload can be triggered by R, by the touch button, or by emptying the mag.
+  Input.prototype.requestReload = function () {
+    this.reloadPressed = true;
+  };
+
+  Input.prototype.consumeReload = function () {
+    const r = this.reloadPressed;
+    this.reloadPressed = false;
+    return r;
+  };
+
+  // Is the fire trigger held? Desktop: left mouse. Touch: right stick pushed out.
+  Input.prototype.wantFire = function () {
+    if (this.right.active && this.right.mag > STICK_RADIUS * 0.42) return true;
+    if (!this.usedTouch || this.mouseActive) return this.mouse.down;
+    return false;
   };
 
   // Normalised move vector (keyboard or left stick).

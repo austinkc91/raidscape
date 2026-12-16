@@ -179,6 +179,57 @@ kbd{
 .hud-timer.danger .timer-fill{background:linear-gradient(90deg,#ff5d5d,#ff8a3d)}
 @keyframes dangerPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,93,93,0)}50%{box-shadow:0 0 18px 0 rgba(255,93,93,.35)}}
 
+.vitals{display:flex;flex-direction:column;gap:5px;width:176px;max-width:100%}
+.vital-panel{
+  position:relative;overflow:hidden;padding:6px 9px 7px;border-radius:8px;
+  background:var(--panel);border:1px solid var(--line);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  transition:border-color .2s ease;
+}
+.vital-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:4px}
+.vital-label{font:700 8.5px/1 var(--mono);letter-spacing:.18em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vital-val{font:800 12px/1 var(--mono);color:#f0f6fb;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.vital-bar{height:6px;border-radius:3px;background:rgba(150,180,210,.16);overflow:hidden}
+.vital-fill{height:100%;width:100%;transform-origin:left center;border-radius:3px;transition:background .2s ease,opacity .15s ease}
+.hp-fill{background:linear-gradient(90deg,#3fc98a,#7de8b3)}
+.hp-panel.low{border-color:rgba(255,138,61,.5)}
+.hp-panel.low .hp-fill{background:linear-gradient(90deg,#ff8a3d,#ffb066)}
+.hp-panel.low .vital-val{color:var(--accent-hot)}
+.hp-panel.critical{border-color:rgba(255,93,93,.65);animation:dangerPulse 1s ease-in-out infinite}
+.hp-panel.critical .hp-fill{background:linear-gradient(90deg,#ff5d5d,#ff8a8a)}
+.hp-panel.critical .vital-val{color:#ff8a8a}
+.ammo-fill{background:linear-gradient(90deg,#ff8a3d,#ffc07a)}
+.ammo-panel.low .ammo-fill{background:linear-gradient(90deg,#ff8a3d,#ffb066)}
+.ammo-panel.low .vital-val{color:var(--accent-hot)}
+.ammo-panel.empty{border-color:rgba(255,93,93,.55)}
+.ammo-panel.empty .ammo-fill{background:linear-gradient(90deg,#ff5d5d,#ff8a8a)}
+.ammo-panel.empty .vital-val{color:#ff8a8a}
+.ammo-panel.reloading .vital-head{opacity:0}
+.ammo-panel.reloading .ammo-fill{opacity:.35 !important}
+.reload-note{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font:800 9px/1 var(--mono);letter-spacing:.24em;color:#ffe0b8;
+  background:rgba(10,14,20,.42);pointer-events:none;
+  animation:reloadBlink .55s ease-in-out infinite alternate;
+}
+@keyframes reloadBlink{from{opacity:.55}to{opacity:1}}
+
+.reload-btn{
+  position:absolute;right:calc(var(--safe-r) + 142px);bottom:calc(var(--safe-b) + 84px);
+  width:58px;height:58px;border-radius:50%;pointer-events:auto;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:rgba(11,16,22,.84);border:1.5px solid rgba(255,150,75,.72);color:#ffb066;
+  box-shadow:0 6px 20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none;
+}
+.reload-btn svg{width:22px;height:22px}
+.reload-btn span{font:800 7.5px/1 var(--mono);letter-spacing:.12em}
+.reload-btn:active{transform:scale(.93);background:rgba(58,32,14,.92)}
+@media (pointer:coarse){
+  .reload-btn{display:flex}
+  .reload-btn.hidden{display:none !important}
+}
+
 .hud-side{display:flex;flex-direction:column;align-items:flex-end;gap:7px;min-width:0}
 .minimap-wrap{
   display:flex;flex-direction:column;gap:4px;padding:5px;border-radius:9px;
@@ -306,6 +357,15 @@ kbd{
   .hud-top{top:calc(var(--safe-t) + 8px);left:calc(var(--safe-l) + 8px);right:calc(var(--safe-r) + 8px);gap:5px}
   .chip{padding:6px 9px;font-size:9px;letter-spacing:.14em;gap:5px}
   .sector{display:none}
+  .vitals{width:100%;gap:4px}
+  .vital-panel{padding:5px 7px 6px;border-radius:7px}
+  .vital-head{margin-bottom:3px;gap:4px}
+  .vital-label{font-size:7.5px;letter-spacing:.1em}
+  .vital-val{font-size:11px}
+  .vital-bar{height:5px}
+  .reload-note{font-size:8px;letter-spacing:.16em}
+  .reload-btn{width:54px;height:54px;right:calc(var(--safe-r) + 140px);bottom:calc(var(--safe-b) + 86px)}
+  .reload-btn svg{width:20px;height:20px}
   .hud-timer{padding:7px 12px 8px;min-width:116px;border-radius:9px}
   .timer-label{font-size:8px;letter-spacing:.2em}
   .timer-time{font-size:24px}

@@ -57,14 +57,15 @@
   }
 
   // ---------- particles (fixed pool, no per-frame allocation) ----------
-  const MAXP = 220;
+  // kinds: 0 dust, 1 ember, 2 spark streak, 3 smoke, 4 flash, 5 blood, 6 shockwave ring
+  const MAXP = 360;
   const parts = [];
   for (let i = 0; i < MAXP; i++) {
-    parts.push({ active: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 2, alpha: 1, rot: 0 });
+    parts.push({ active: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 2, alpha: 1, rot: 0, col: 0 });
   }
   let pcur = 0;
 
-  function spawnPart(kind, x, y, vx, vy, life, size, alpha) {
+  function spawnPart(kind, x, y, vx, vy, life, size, alpha, col) {
     for (let k = 0; k < MAXP; k++) {
       pcur = (pcur + 1) % MAXP;
       const p = parts[pcur];
@@ -75,6 +76,7 @@
       p.life = life; p.maxLife = life;
       p.size = size; p.alpha = alpha;
       p.rot = Math.random() * TAU;
+      p.col = col || 0;
       return p;
     }
     return null;
@@ -82,6 +84,118 @@
 
   function resetParticles() {
     for (let i = 0; i < MAXP; i++) parts[i].active = false;
+    for (let i = 0; i < MAXF; i++) floats[i].active = false;
+    hitT = 0;
+    hitKill = false;
+  }
+
+  function spawnSparks(x, y, n, color) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU;
+      const sp = 90 + Math.random() * 260;
+      spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+        0.16 + Math.random() * 0.22, 1.4 + Math.random() * 1.4, 1, color === '#ffb066' ? 1 : 0);
+    }
+  }
+
+  function spawnSmoke(x, y, ang, spd) {
+    const a = ang + (Math.random() - 0.5) * 0.8;
+    spawnPart(3, x, y, Math.cos(a) * spd * (0.5 + Math.random() * 0.6), Math.sin(a) * spd * (0.5 + Math.random() * 0.6),
+      0.7 + Math.random() * 0.7, 7 + Math.random() * 7, 0.34);
+  }
+
+  function spawnMuzzle(x, y, ang, scale) {
+    const s = scale || 1;
+    spawnPart(4, x, y, Math.cos(ang) * 30 * s, Math.sin(ang) * 30 * s, 0.07, 13 * s, 0.95, ang);
+    for (let i = 0; i < 2; i++) {
+      const a = ang + (Math.random() - 0.5) * 0.7;
+      const sp = 60 + Math.random() * 140;
+      spawnPart(2, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.12 + Math.random() * 0.1, 1.2, 1, 0);
+    }
+    spawnPart(3, x + Math.cos(ang) * 6, y + Math.sin(ang) * 6, Math.cos(ang) * 40, Math.sin(ang) * 40, 0.45, 4.5, 0.22);
+  }
+
+  function spawnExplosion(x, y, radius, big) {
+    spawnPart(4, x, y, 0, 0, big ? 0.22 : 0.15, radius * (big ? 1.25 : 1.05), 0.95, 0);
+    spawnPart(4, x, y, 0, 0, big ? 0.34 : 0.24, radius * 0.7, 0.8, 0);
+    const n = big ? 16 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU;
+      const sp = (big ? 120 : 70) + Math.random() * (big ? 260 : 170);
+      spawnPart(1, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.35 + Math.random() * 0.5, 2 + Math.random() * 2.5, 0.95);
+    }
+    const smokeN = big ? 9 : 4;
+    for (let i = 0; i < smokeN; i++) {
+      const a = Math.random() * TAU;
+      const d = Math.random() * radius * 0.5;
+      spawnPart(3, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * 40, Math.sin(a) * 40 - 10,
+        0.7 + Math.random() * 0.8, (big ? 10 : 6) + Math.random() * 8, 0.4);
+    }
+  }
+
+  function spawnShockwave(x, y, radius) {
+    spawnPart(6, x, y, 0, 0, 0.38, radius, 0.9);
+  }
+
+  function spawnBlood(x, y, ang, n) {
+    for (let i = 0; i < n; i++) {
+      const a = ang + (Math.random() - 0.5) * 1.5;
+      const sp = 50 + Math.random() * 170;
+      spawnPart(5, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.22 + Math.random() * 0.25, 1.6 + Math.random() * 2.2, 0.9);
+    }
+  }
+
+  // ---------- floating combat text ----------
+  const MAXF = 28;
+  const floats = [];
+  for (let i = 0; i < MAXF; i++) {
+    floats.push({ active: false, text: '', x: 0, y: 0, vy: 0, life: 0, maxLife: 1, color: '#fff', size: 13 });
+  }
+  let fcur = 0;
+
+  function spawnFloat(text, x, y, color, size) {
+    for (let k = 0; k < MAXF; k++) {
+      fcur = (fcur + 1) % MAXF;
+      const f = floats[fcur];
+      if (f.active) continue;
+      f.active = true;
+      f.text = text;
+      f.x = x; f.y = y;
+      f.vy = -42;
+      f.life = 0.7; f.maxLife = 0.7;
+      f.color = color || '#fff';
+      f.size = size || 13;
+      return f;
+    }
+    return null;
+  }
+
+  function drawFloats(ctx) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < MAXF; i++) {
+      const f = floats[i];
+      if (!f.active) continue;
+      const frac = f.life / f.maxLife;
+      const alpha = Math.min(1, frac * 2.2);
+      const scale = 1 + (1 - frac) * 0.25;
+      ctx.globalAlpha = alpha;
+      ctx.font = '800 ' + Math.round(f.size * scale) + 'px ui-monospace, Menlo, Consolas, monospace';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(6,9,13,0.85)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.restore();
+  }
+
+  // ---------- hit marker ----------
+  let hitT = 0, hitKill = false;
+  function registerHit(kill) {
+    hitT = kill ? 0.34 : 0.18;
+    hitKill = !!kill;
   }
 
   function spawnDust(x, y, dirX, dirY) {
@@ -112,17 +226,40 @@
       if (!p.active) continue;
       p.life -= dt;
       if (p.life <= 0) { p.active = false; continue; }
+      if (p.kind === 6) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.kind === 1) {
         p.vy -= 7 * dt;
         p.vx += Math.sin(time * 3.1 + p.rot) * 14 * dt;
         p.vx *= (1 - 0.5 * dt);
+      } else if (p.kind === 2) {
+        p.vx *= (1 - 2.8 * dt);
+        p.vy *= (1 - 2.8 * dt);
+      } else if (p.kind === 3) {
+        p.vx *= (1 - 1.7 * dt);
+        p.vy *= (1 - 1.7 * dt);
+        p.vy -= 14 * dt;
+      } else if (p.kind === 5) {
+        p.vx *= (1 - 4 * dt);
+        p.vy *= (1 - 4 * dt);
+      } else if (p.kind === 4) {
+        p.vx *= (1 - 5 * dt);
+        p.vy *= (1 - 5 * dt);
       } else {
         p.vx *= (1 - 2.2 * dt);
         p.vy *= (1 - 2.2 * dt);
       }
     }
+    for (let i = 0; i < MAXF; i++) {
+      const f = floats[i];
+      if (!f.active) continue;
+      f.life -= dt;
+      if (f.life <= 0) { f.active = false; continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.max(0, 1 - 2.4 * dt);
+    }
+    if (hitT > 0) hitT = Math.max(0, hitT - dt);
     if (raid && raid.state === 'active') {
       for (let zi = 0; zi < raid.zones.length; zi++) {
         const z = raid.zones[zi];
@@ -150,7 +287,7 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.7 + 0.7 * (1 - f)), 0, TAU);
         ctx.fill();
-      } else {
+      } else if (p.kind === 1) {
         const fl = 0.62 + 0.38 * Math.sin(time * 13 + p.rot * 7);
         const g = Math.floor(140 + 60 * fl);
         const b = Math.floor(64 + 46 * fl);
@@ -158,6 +295,53 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.55 + 0.7 * f), 0, TAU);
         ctx.fill();
+      } else if (p.kind === 2) {
+        const sp = Math.hypot(p.vx, p.vy);
+        const tx = sp > 1 ? p.x - (p.vx / sp) * (6 + p.size * 3) : p.x;
+        const ty = sp > 1 ? p.y - (p.vy / sp) * (6 + p.size * 3) : p.y;
+        ctx.strokeStyle = p.col === 1
+          ? 'rgba(255,176,102,' + (p.alpha * f).toFixed(3) + ')'
+          : 'rgba(255,224,160,' + (p.alpha * f).toFixed(3) + ')';
+        ctx.lineWidth = p.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      } else if (p.kind === 3) {
+        const r = p.size * (1 + (1 - f) * 1.6);
+        ctx.fillStyle = 'rgba(58,66,78,' + (p.alpha * f).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, TAU);
+        ctx.fill();
+      } else if (p.kind === 4) {
+        const r = p.size * (0.55 + 0.55 * (1 - f));
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        const a = p.alpha * f;
+        g.addColorStop(0, 'rgba(255,248,225,' + (a).toFixed(3) + ')');
+        g.addColorStop(0.35, 'rgba(255,190,100,' + (a * 0.85).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,120,50,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, TAU);
+        ctx.fill();
+      } else if (p.kind === 5) {
+        ctx.fillStyle = 'rgba(190,38,46,' + (p.alpha * Math.min(1, f * 1.6)).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.6 + 0.5 * f), 0, TAU);
+        ctx.fill();
+      } else if (p.kind === 6) {
+        const r = p.size * (0.3 + 0.7 * (1 - f));
+        ctx.strokeStyle = 'rgba(255,196,130,' + (p.alpha * f * f).toFixed(3) + ')';
+        ctx.lineWidth = 2 + 7 * f;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,235,' + (p.alpha * f * f * 0.7).toFixed(3) + ')';
+        ctx.lineWidth = 1 + 2 * f;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 0.86, 0, TAU);
+        ctx.stroke();
       }
     }
   }
@@ -461,6 +645,73 @@
       ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, TAU); ctx.fill();
       ctx.restore();
     }
+
+    // Hit marker: around the crosshair on desktop, around the operator on touch.
+    if (hitT > 0) {
+      const mhx = touch ? player.x + ox : input.mouse.x;
+      const mhy = touch ? player.y + oy : input.mouse.y;
+      const k = hitT / (hitKill ? 0.34 : 0.18);
+      const spread = hitKill ? 13 : 9;
+      const len = hitKill ? 8 : 6;
+      ctx.save();
+      ctx.translate(mhx, mhy);
+      ctx.globalAlpha = Math.min(1, k * 1.4);
+      ctx.strokeStyle = hitKill ? '#ff6b5a' : '#fff1d6';
+      ctx.lineWidth = hitKill ? 2.8 : 2.2;
+      ctx.lineCap = 'round';
+      for (let q = 0; q < 4; q++) {
+        const a = Math.PI / 4 + q * Math.PI / 2;
+        const c = Math.cos(a), s = Math.sin(a);
+        ctx.beginPath();
+        ctx.moveTo(c * spread, s * spread);
+        ctx.lineTo(c * (spread + len), s * (spread + len));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Red damage vignette + directional hit arc around the operator.
+  function drawDamageOverlay(ctx, W, H, cam, player, time) {
+    const hurt = player.hurtFlash || 0;
+    const hpFrac = player.maxHp > 0 ? player.hp / player.maxHp : 0;
+    const low = player.alive && hpFrac < 0.35 ? (0.35 - hpFrac) / 0.35 : 0;
+    const pulse = low > 0 ? (0.55 + 0.45 * Math.sin(time * 6)) : 0;
+    const a = Math.min(0.8, hurt * 0.62 + low * pulse * 0.4);
+    if (a > 0.01) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
+      g.addColorStop(0, 'rgba(255,40,40,0)');
+      g.addColorStop(1, 'rgba(255,36,36,' + a.toFixed(3) + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (player.hitDirT > 0 && player.alive) {
+      const cx = cam.x + cam.shakeX, cy = cam.y + cam.shakeY;
+      const px = W / 2 + (player.x - cx);
+      const py = H / 2 + (player.y - cy);
+      const k = Math.min(1, player.hitDirT / 1.2);
+      // hitDir is the bullet's travel direction; the shooter is behind it.
+      const ang = player.hitDir + Math.PI;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(0, 0, 26, 0, 0, 58);
+      rg.addColorStop(0, 'rgba(255,70,60,0)');
+      rg.addColorStop(1, 'rgba(255,70,60,' + (0.5 * k).toFixed(3) + ')');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 58, ang - 0.42, ang + 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,150,120,' + (0.85 * k).toFixed(3) + ')';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, ang - 0.32, ang + 0.32);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   RS.Render = {
@@ -473,6 +724,16 @@
     resetParticles,
     spawnDust,
     burstEmbers,
+    spawnSparks,
+    spawnSmoke,
+    spawnMuzzle,
+    spawnExplosion,
+    spawnShockwave,
+    spawnBlood,
+    spawnFloat,
+    drawFloats,
+    registerHit,
+    drawDamageOverlay,
     drawHudOverlay,
   };
 })();

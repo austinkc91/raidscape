@@ -117,6 +117,87 @@
     tone(392, 196, 0.5, 'square', 0.04, 0.12);
   }
 
+  function kia() {
+    tone(180, 46, 1.3, 'sawtooth', 0.16);
+    tone(90, 34, 1.5, 'triangle', 0.24, 0.04);
+    noise(1.0, 0.14, 420, 0.6, 0, 60);
+    tone(330, 110, 0.6, 'square', 0.05, 0.2);
+    tone(262, 98, 0.8, 'triangle', 0.07, 0.5);
+  }
+
+  // --- combat ---
+  function shoot() {
+    noise(0.085, 0.26, 1500 + Math.random() * 350, 0.65, 0, 360);
+    tone(190, 62, 0.09, 'square', 0.18);
+    tone(880, 240, 0.05, 'sawtooth', 0.06);
+  }
+
+  function enemyShoot(far) {
+    const v = far ? 0.5 : 1;
+    noise(0.09, 0.11 * v, 760 + Math.random() * 180, 0.8, 0, 220);
+    tone(130, 50, 0.11, 'square', 0.1 * v);
+  }
+
+  function empty() {
+    tone(1400, 900, 0.035, 'square', 0.045);
+    noise(0.03, 0.05, 3200, 2.5);
+  }
+
+  function reloadStart() {
+    tone(420, 250, 0.06, 'square', 0.07);
+    noise(0.05, 0.06, 1900, 2.2, 0.02);
+    tone(300, 520, 0.07, 'triangle', 0.05, 0.28);
+  }
+
+  function reloadDone() {
+    noise(0.05, 0.09, 2400, 2.0);
+    tone(660, 990, 0.06, 'square', 0.06, 0.01);
+  }
+
+  function hit() {
+    tone(1250, 700, 0.045, 'triangle', 0.085);
+    noise(0.04, 0.07, 2800, 1.8);
+  }
+
+  function hitArmor() {
+    tone(520, 340, 0.05, 'square', 0.06);
+    noise(0.05, 0.08, 1700, 1.6);
+  }
+
+  function kill() {
+    noise(0.28, 0.16, 520, 0.7, 0, 130);
+    tone(300, 90, 0.22, 'triangle', 0.12);
+    tone(980, 1320, 0.1, 'square', 0.045, 0.03);
+  }
+
+  function explosion(big) {
+    const d = big ? 0.7 : 0.36;
+    noise(d, big ? 0.3 : 0.2, 360, 0.5, 0, 60);
+    tone(big ? 110 : 150, 32, d, 'sine', big ? 0.34 : 0.22);
+    noise(d * 0.7, 0.1, 2400, 0.6, 0.02, 500);
+  }
+
+  function blast() {
+    noise(0.5, 0.3, 280, 0.45, 0, 50);
+    tone(90, 28, 0.6, 'sine', 0.4);
+    tone(220, 60, 0.2, 'sawtooth', 0.1);
+  }
+
+  function hurt() {
+    noise(0.12, 0.18, 420, 0.8, 0, 160);
+    tone(160, 70, 0.14, 'square', 0.12);
+  }
+
+  function alert() {
+    tone(520, 720, 0.12, 'square', 0.05);
+    tone(720, 720, 0.1, 'square', 0.04, 0.12);
+  }
+
+  function charge() {
+    tone(110, 420, 1.1, 'sawtooth', 0.07);
+    tone(220, 840, 1.1, 'triangle', 0.035);
+  }
+
   // The ambient bed is built once and kept alive for the page lifetime; only
   // its gain is faded in/out. (Stopping/disconnecting live nodes mid-ramp can
   // upset some WebAudio implementations.)
@@ -178,7 +259,9 @@
   }
 
   RS.Audio = {
-    unlock, click, deploy, step, extractTick, extracted, mia,
+    unlock, click, deploy, step, extractTick, extracted, mia, kia,
+    shoot, enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, kill,
+    explosion, blast, hurt, alert, charge,
     ambientStart, ambientStop,
   };
 })();

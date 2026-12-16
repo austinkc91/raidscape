@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Raidscape</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f14'/%3E%3Cpath d='M32 9 54 21v22L32 55 10 43V21z' fill='none' stroke='%23ff8a3d' stroke-width='4'/%3E%3Cpath d='M21 41 32 19l11 22z' fill='%23ff8a3d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -37,6 +38,10 @@
         <span>Aim</span>
       </div>
       <div class="ctrl">
+        <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 15l6-6 4 4 5-6 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 19h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Click: fire · <kbd>R</kbd> reload</span>
+      </div>
+      <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <span>Reach an extraction zone</span>
       </div>
@@ -48,7 +53,7 @@
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="16" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="12" r="1.8" fill="currentColor"/><path d="M9 8l-4 4 4 4M5 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Right thumb: aim</span>
+        <span>Right thumb: aim &amp; fire</span>
       </div>
       <div class="ctrl">
         <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -66,6 +71,23 @@
     <div class="hud-id">
       <div class="chip"><span class="live-dot"></span><span>RAID LIVE</span></div>
       <div class="sector">SECTOR 07 · RUINED INDUSTRIAL</div>
+      <div class="vitals">
+        <div class="vital-panel hp-panel" id="hp-panel">
+          <div class="vital-head">
+            <span class="vital-label">VITALS</span>
+            <span class="vital-val" id="hp-val">100</span>
+          </div>
+          <div class="vital-bar hp-bar"><div class="vital-fill hp-fill" id="hp-fill"></div></div>
+        </div>
+        <div class="vital-panel ammo-panel" id="ammo-panel">
+          <div class="vital-head">
+            <span class="vital-label" id="weapon-name">RANGER AR</span>
+            <span class="vital-val" id="ammo-val">24 / 96</span>
+          </div>
+          <div class="vital-bar ammo-bar"><div class="vital-fill ammo-fill" id="ammo-fill"></div></div>
+          <div class="reload-note hidden" id="reload-note">RELOADING</div>
+        </div>
+      </div>
     </div>
     <div class="hud-timer" id="hud-timer-panel">
       <div class="timer-label">RAID TIMER</div>
@@ -90,6 +112,13 @@
     <div class="ep-hint">Hold position inside the zone</div>
   </div>
   <div id="hint" class="hint hidden"></div>
+  <button id="btn-reload" class="reload-btn touch-only" type="button" aria-label="Reload weapon">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20 12a8 8 0 1 1-2.4-5.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M20.5 4.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span>RELOAD</span>
+  </button>
 </div>
 
 <!-- Raid result screen -->
@@ -115,6 +144,7 @@
 <script src="js/world.js"></script>
 <script src="js/player.js"></script>
 <script src="js/raid.js"></script>
+<script src="js/combat.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

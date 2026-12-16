@@ -2,12 +2,12 @@
 (function () {
   const RS = window.RS = window.RS || {};
   const KEY = 'raidscape.save';
-  const VERSION = 1;
+  const VERSION = 2;
 
   function defaults() {
     return {
       version: VERSION,
-      stats: { raids: 0, extractions: 0, mia: 0, totalDistanceM: 0, bestTimeLeft: 0 },
+      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0 },
       settings: { sound: true },
     };
   }
@@ -26,6 +26,8 @@
     out.stats.raids = Math.floor(num(st.raids, 0));
     out.stats.extractions = Math.floor(num(st.extractions, 0));
     out.stats.mia = Math.floor(num(st.mia, 0));
+    out.stats.kia = Math.floor(num(st.kia, 0));
+    out.stats.kills = Math.floor(num(st.kills, 0));
     out.stats.totalDistanceM = num(st.totalDistanceM, 0);
     out.stats.bestTimeLeft = num(st.bestTimeLeft, 0);
     const se = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
@@ -56,10 +58,13 @@
     if (outcome === 'extracted') {
       st.extractions += 1;
       if (stats && stats.timeLeft > st.bestTimeLeft) st.bestTimeLeft = stats.timeLeft;
+    } else if (outcome === 'killed') {
+      st.kia += 1;
     } else {
       st.mia += 1;
     }
     if (stats && isFinite(stats.distanceM)) st.totalDistanceM += Math.max(0, stats.distanceM);
+    if (stats && isFinite(stats.kills)) st.kills += Math.max(0, Math.floor(stats.kills));
     save();
     return data;
   }

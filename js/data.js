@@ -109,4 +109,76 @@
   ];
 
   RS.CONTAINER_COLORS = ['#2f5f66', '#8a4527', '#33506e', '#b35a22', '#56633a', '#4a5562'];
+
+  // ------------------------------------------------------------ combat data
+  RS.CFG.combat = {
+    playerMaxHp: 100,
+    hitInvuln: 0.14,     // brief grace window so a burst can't delete the player
+    playerHitRadius: 13,
+    spawnMinDist: 430,   // enemies never spawn right on top of the drop point
+    maxBullets: 160,
+  };
+
+  // Starting weapon. The player carries one rifle with a magazine + reserve.
+  RS.WEAPONS = {
+    rifle: {
+      id: 'rifle', name: 'Ranger AR', short: 'AR',
+      damage: 17,
+      fireRate: 8.5,      // shots per second
+      magSize: 24,
+      reserve: 96,
+      reloadTime: 1.55,
+      spread: 0.03,       // radians at rest
+      moveSpread: 0.022,  // extra spread while moving
+      speed: 1450,        // px/s
+      range: 1000,        // px before a round expires
+      recoil: 1.0,        // player visual kick
+      bulletR: 3,
+      tracer: '#ffd28a',
+      noise: 560,         // radius enemies hear a shot from
+      knock: 95,
+    },
+  };
+
+  RS.ENEMY_TYPES = {
+    drone: {
+      name: 'Patrol Drone', kind: 'drone',
+      hp: 34, r: 13, speed: 198, accel: 1150, turn: 8,
+      sight: 430, fov: 2.5, closeSense: 82, loseTime: 3.0,
+      alertRadius: 520, knockResist: 0.7, lootTier: 1,
+      attack: {
+        kind: 'ranged', range: 380, keepMin: 150, keepMax: 250,
+        damage: 6, cooldown: 1.25, burst: 2, burstGap: 0.11,
+        bulletSpeed: 690, spread: 0.085, bulletR: 4, tracer: '#ff7a4a',
+      },
+    },
+    sentinel: {
+      name: 'Sentinel', kind: 'sentinel',
+      hp: 150, r: 23, speed: 58, accel: 420, turn: 3.2,
+      sight: 470, fov: 2.2, closeSense: 110, loseTime: 4.5,
+      alertRadius: 620, knockResist: 0.12, lootTier: 3,
+      attack: {
+        kind: 'heavy', range: 330, windup: 1.15, telegraphLock: 0.62,
+        radius: 104, damage: 34, cooldown: 2.6,
+      },
+    },
+    scavenger: {
+      name: 'Scavenger', kind: 'scavenger',
+      hp: 58, r: 14, speed: 198, accel: 1500, turn: 9,
+      sight: 480, fov: 2.1, closeSense: 70, loseTime: 3.6,
+      alertRadius: 560, knockResist: 0.5, lootTier: 2,
+      attack: {
+        kind: 'ranged', range: 430, keepMin: 190, keepMax: 340,
+        damage: 8, cooldown: 1.5, burst: 3, burstGap: 0.13,
+        bulletSpeed: 780, spread: 0.075, bulletR: 3.5, tracer: '#ff4f7a',
+      },
+    },
+  };
+
+  // Raid population. Weight = relative spawn chance per slot.
+  RS.ENEMY_POPULATION = [
+    { type: 'drone', count: 4 },
+    { type: 'scavenger', count: 3 },
+    { type: 'sentinel', count: 2 },
+  ];
 })();
