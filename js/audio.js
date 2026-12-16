@@ -198,6 +198,55 @@
     tone(220, 840, 1.1, 'triangle', 0.035);
   }
 
+  // --- loot / inventory ---
+  function uiOpen() {
+    tone(520, 700, 0.07, 'triangle', 0.055);
+    noise(0.05, 0.03, 2200, 1.6);
+  }
+
+  function uiClose() {
+    tone(560, 380, 0.07, 'triangle', 0.045);
+  }
+
+  function searchStart() {
+    tone(320, 440, 0.08, 'square', 0.045);
+    noise(0.09, 0.05, 1200, 1.2);
+  }
+
+  function searchDone() {
+    tone(520, 520, 0.06, 'triangle', 0.09);
+    tone(780, 780, 0.09, 'triangle', 0.085, 0.07);
+    tone(1040, 1040, 0.12, 'sine', 0.06, 0.15);
+    noise(0.12, 0.06, 2600, 1.4, 0.02, 900);
+  }
+
+  function pickup() {
+    tone(720, 980, 0.06, 'triangle', 0.075);
+    noise(0.04, 0.045, 2800, 2.2, 0.01);
+  }
+
+  function drop() {
+    tone(360, 220, 0.09, 'triangle', 0.06);
+    noise(0.06, 0.05, 900, 1.2);
+  }
+
+  function equip() {
+    noise(0.06, 0.08, 1900, 1.8, 0, 700);
+    tone(300, 520, 0.07, 'square', 0.055, 0.02);
+    tone(640, 640, 0.05, 'triangle', 0.05, 0.08);
+  }
+
+  function deny() {
+    tone(180, 140, 0.1, 'square', 0.06);
+    tone(150, 120, 0.1, 'square', 0.05, 0.09);
+  }
+
+  function heal() {
+    tone(420, 760, 0.16, 'sine', 0.1);
+    tone(760, 1140, 0.2, 'triangle', 0.06, 0.06);
+    noise(0.14, 0.04, 2400, 1.6, 0.02, 4200);
+  }
+
   // The ambient bed is built once and kept alive for the page lifetime; only
   // its gain is faded in/out. (Stopping/disconnecting live nodes mid-ramp can
   // upset some WebAudio implementations.)
@@ -262,6 +311,7 @@
     unlock, click, deploy, step, extractTick, extracted, mia, kia,
     shoot, enemyShoot, empty, reloadStart, reloadDone, hit, hitArmor, kill,
     explosion, blast, hurt, alert, charge,
+    uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
     ambientStart, ambientStop,
   };
 })();

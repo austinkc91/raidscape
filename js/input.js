@@ -20,6 +20,9 @@
     this.left = makeStick();
     this.right = makeStick();
     this.reloadPressed = false;
+    this.interactPressed = false;
+    this.healPressed = false;
+    this.packPressed = false;
     this._bind();
   }
 
@@ -38,6 +41,12 @@
         e.preventDefault();
       } else if (e.code === 'KeyR' && !e.repeat) {
         self.reloadPressed = true;
+      } else if (e.code === 'KeyE' && !e.repeat) {
+        self.interactPressed = true;
+      } else if (e.code === 'KeyH' && !e.repeat) {
+        self.healPressed = true;
+      } else if (e.code === 'KeyI' && !e.repeat) {
+        self.packPressed = true;
       }
     });
     window.addEventListener('keyup', function (e) {
@@ -131,6 +140,27 @@
     this.releaseSticks();
     this.mouse.down = false;
     this.reloadPressed = false;
+    this.interactPressed = false;
+    this.healPressed = false;
+    this.packPressed = false;
+  };
+
+  Input.prototype.consumeInteract = function () {
+    const v = this.interactPressed;
+    this.interactPressed = false;
+    return v;
+  };
+
+  Input.prototype.consumeHeal = function () {
+    const v = this.healPressed;
+    this.healPressed = false;
+    return v;
+  };
+
+  Input.prototype.consumePack = function () {
+    const v = this.packPressed;
+    this.packPressed = false;
+    return v;
   };
 
   // Reload can be triggered by R, by the touch button, or by emptying the mag.

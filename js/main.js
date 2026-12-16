@@ -25,6 +25,7 @@
   let raid = null;
   let combat = null;
   let input = null;
+  let lootSys = null;
   let last = 0;
 
   const api = { screen: 'title', state: state };
@@ -48,23 +49,63 @@
   }
 
   // ---------------------------------------------------------------- flow
-  function deploy() {
-    if (state.screen === 'raid') return;
+  function goHome() {
+    RS.Audio.click();
+    RS.Audio.ambientStop();
+    RS.LootUI.close();
+    if (input) input.reset();
+    RS.Render.resetParticles();
+    RS.Home.show();
+    setScreen('base');
+  }
+
+  function goTitle() {
+    RS.Audio.click();
+    RS.Audio.ambientStop();
+    RS.Home.hide();
+    RS.LootUI.close();
+    if (input) input.reset();
+    RS.Render.resetParticles();
+    setScreen('title');
+    RS.UI.updateTitleCareer();
+  }
+
+  function deploy(opts) {
+    if (state.screen === 'raid') return false;
     RS.Audio.unlock();
     RS.Audio.click();
+    let plan = RS.Save.prepareDeploy();
+    if (!plan && !(opts && opts.strict)) {
+      // Programmatic / Redeploy with an empty stash: issue a free fallback kit.
+      if (RS.Save.claimEmergencyIssue()) plan = RS.Save.prepareDeploy();
+    }
+    if (!plan) { goHome(); return false; }
     RS.Audio.deploy();
 
     const seed = ((Math.random() * 0xffffffff) >>> 0) || 1;
     world = RS.World.generate(seed);
-    player = new RS.Player(world.spawn.x, world.spawn.y);
+    player = new RS.Player(world.spawn.x, world.spawn.y, {
+      weapon: plan.weaponDef,
+      armor: plan.armorDef,
+      reserveBonus: plan.reserveBonus,
+    });
     camera = new RS.Camera();
     camera.snap(player.x, player.y);
     camera.clampTo(world, W, H);
     raid = new RS.Raid();
     combat = new RS.Combat(world, player, raid, camera, seed);
+    lootSys = new RS.LootSystem(world, player, raid, camera, {
+      weaponId: plan.weaponId,
+      armorId: plan.armorId,
+      meds: plan.meds,
+      atRisk: plan.atRisk,
+    });
     combat.onKill = function (enemy) {
       raid.kills += 1;
       player.kills += 1;
+    };
+    combat.onEnemyDeath = function (enemy) {
+      lootSys.onEnemyDeath(enemy);
     };
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
@@ -74,48 +115,51 @@
     state.zonesWereInside = raid.zones.map(function () { return false; });
     input.reset();
     RS.Render.resetParticles();
+    RS.Home.hide();
 
     api.world = world;
     api.player = player;
     api.camera = camera;
     api.raid = raid;
     api.combat = combat;
+    api.loot = lootSys;
+    api.lootSys = lootSys;
+    api.inventory = lootSys.inv;
     api.seed = seed;
 
     RS.UI.resetCache();
     setScreen('raid');
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     RS.UI.showHint(
       input.isTouchUI()
-        ? 'Left thumb: move  ·  Right thumb: aim & fire  ·  Reload to stay loaded'
-        : 'WASD: move  ·  Mouse: aim  ·  Click: fire  ·  R: reload',
+        ? 'Search crates to loot · Right thumb aims & fires · Extract to bank your haul'
+        : 'WASD move · Click fire · R reload · E search · H heal · I pack',
       8
     );
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    return true;
   }
 
   function returnToTitle() {
-    RS.Audio.click();
-    RS.Audio.ambientStop();
-    input.reset();
-    RS.Render.resetParticles();
-    setScreen('title');
-    RS.UI.updateTitleCareer();
+    goTitle();
   }
 
   function finishRaid() {
     const outcome = raid.state;
     RS.Audio.ambientStop();
+    RS.LootUI.close();
     const stats = {
       distanceM: raid.distanceMeters(),
       timeLeft: raid.timeLeft,
       kills: raid.kills,
     };
-    const saveData = RS.Save.recordRaid(outcome, stats);
-    RS.UI.showResult(outcome, raid, saveData);
+    const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
+    const saveData = RS.Save.recordRaid(outcome, stats, summary);
+    RS.UI.showResult(outcome, raid, saveData, summary);
     setScreen('result');
     api.lastOutcome = outcome;
+    api.lastSummary = summary;
     if (outcome === 'extracted') RS.Audio.extracted();
     else if (outcome === 'killed') RS.Audio.kia();
     else RS.Audio.mia();
@@ -133,32 +177,37 @@
   }
 
   function updateRaid(dt) {
-    camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
-    player.update(dt, input, world, camera, W, H, onStep);
-    combat.update(dt, input);
-    raid.update(dt, player);
+    const paused = RS.LootUI.isOpen();
+    if (!paused) {
+      camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
+      player.update(dt, input, world, camera, W, H, onStep);
+      combat.update(dt, input);
+      raid.update(dt, player);
+      if (lootSys) lootSys.update(dt, input);
 
-    // zone enter bursts
-    for (let i = 0; i < raid.zones.length; i++) {
-      const z = raid.zones[i];
-      if (z.inside && !state.zonesWereInside[i]) RS.Render.burstEmbers(z.x, z.y, 10);
-      state.zonesWereInside[i] = z.inside;
+      // zone enter bursts
+      for (let i = 0; i < raid.zones.length; i++) {
+        const z = raid.zones[i];
+        if (z.inside && !state.zonesWereInside[i]) RS.Render.burstEmbers(z.x, z.y, 10);
+        state.zonesWereInside[i] = z.inside;
+      }
+
+      // extraction countdown beeps
+      const prog = raid.activeZone ? raid.activeZone.progress : 0;
+      const beat = Math.floor(prog / 0.5 + 1e-6);
+      if (prog > 0.001 && beat > state.lastBeep) RS.Audio.extractTick();
+      state.lastBeep = prog > 0.001 ? beat : 0;
+
+      RS.Render.updateParticles(dt, raid, state.time);
     }
 
-    // extraction countdown beeps
-    const prog = raid.activeZone ? raid.activeZone.progress : 0;
-    const beat = Math.floor(prog / 0.5 + 1e-6);
-    if (prog > 0.001 && beat > state.lastBeep) RS.Audio.extractTick();
-    state.lastBeep = prog > 0.001 ? beat : 0;
-
-    RS.Render.updateParticles(dt, raid, state.time);
     RS.UI.tick(dt);
 
     if (raid.state !== 'active') {
       finishRaid();
       return;
     }
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
   }
 
   // -------------------------------------------------------------- render
@@ -187,11 +236,13 @@
     ctx.translate(ox, oy);
     world.draw(ctx, cx, cy, W, H);
     RS.Render.drawZones(ctx, raid, state.time);
+    if (lootSys) lootSys.draw(ctx, state.time);
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
     if (combat) combat.drawEnemies(ctx, state.time);
     if (combat) combat.drawBullets(ctx);
     player.draw(ctx);
+    if (lootSys) lootSys.drawOverlay(ctx, state.time);
     RS.Render.drawFloats(ctx);
     ctx.restore();
     RS.Render.drawFog(ctx, W, H, dpr, player.x + ox, player.y + oy);
@@ -220,7 +271,7 @@
     if (dt > 0.05) dt = 0.05;
     state.time += dt;
 
-    if (state.screen === 'title') {
+    if (state.screen === 'title' || state.screen === 'base') {
       renderTitle(dt);
     } else if (state.screen === 'raid') {
       updateRaid(dt);
@@ -235,12 +286,32 @@
   function init() {
     RS.Save.load();
     RS.UI.init();
+    RS.LootUI.init();
+    RS.Home.init();
     input = new RS.Input(canvas);
     api.input = input;
     api.deploy = deploy;
+    api.goHome = goHome;
+    api.goTitle = goTitle;
     api.returnToTitle = returnToTitle;
     RS.UI.onReload = function () { input.requestReload(); };
-    api.titleWorld = titleWorld = RS.World.generate(0xC0FFEE);
+    RS.UI.onPack = function () {
+      if (state.screen === 'raid' && lootSys && player && player.alive) RS.LootUI.openBackpack(lootSys);
+    };
+    RS.UI.onInteract = function () {
+      if (state.screen === 'raid' && lootSys && player && player.alive) lootSys.tryInteract();
+    };
+    RS.UI.onHeal = function () {
+      if (state.screen === 'raid' && lootSys && player && player.alive) lootSys.tryHeal();
+    };
+    RS.LootUI.onClose = function () {
+      if (input) input.reset();
+    };
+    RS.Home.onDeploy = function () { deploy({ strict: true }); };
+    RS.Home.onTitle = function () { goTitle(); };
+
+    titleWorld = RS.World.generate(0xC0FFEE);
+    api.titleWorld = titleWorld;
     titleCam = new RS.Camera();
     titleZones = RS.ZONES.map(function (z) {
       return { id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius, progress: 0, inside: false };
@@ -249,16 +320,28 @@
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', function () { setTimeout(resize, 80); });
 
-    RS.UI.el.deploy.addEventListener('click', deploy);
-    RS.UI.el.resultReturn.addEventListener('click', returnToTitle);
-    RS.UI.el.resultRedeploy.addEventListener('click', deploy);
+    RS.UI.el.deploy.addEventListener('click', function () {
+      RS.Audio.unlock();
+      goHome();
+    });
+    RS.UI.el.resultReturn.addEventListener('click', goHome);
+    RS.UI.el.resultRedeploy.addEventListener('click', function () {
+      RS.Audio.unlock();
+      const lo = RS.Save.validateLoadout(false);
+      if (lo.weapon) deploy({ strict: true });
+      else goHome();
+    });
 
     window.addEventListener('keydown', function (e) {
       if (e.code !== 'Enter') return;
       if (e.target && e.target.tagName === 'BUTTON') return;
-      if (state.screen === 'title' || state.screen === 'result') {
+      if (state.screen === 'title') {
         e.preventDefault();
-        deploy();
+        RS.Audio.unlock();
+        goHome();
+      } else if (state.screen === 'result') {
+        e.preventDefault();
+        goHome();
       }
     });
 

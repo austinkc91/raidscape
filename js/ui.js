@@ -14,13 +14,29 @@
     promptShown: null, promptZone: '', promptTime: '',
     hpVal: '', hpFrac: -1, hpState: '', ammoVal: '', ammoFrac: -1, ammoState: '',
     reloading: null, reloadFrac: -1, reloadBtn: null,
+    weaponName: '', packVal: '', packSlots: '', packWeight: '', packFill: -1, packFull: null,
+    ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
   };
 
   function init() {
     el.title = document.getElementById('title');
+    el.base = document.getElementById('base');
     el.hud = document.getElementById('hud');
     el.deploy = document.getElementById('deploy');
     el.titleCareer = document.getElementById('title-career');
+    el.pack = document.getElementById('hud-pack');
+    el.packValue = document.getElementById('pack-value');
+    el.packSlots = document.getElementById('pack-slots');
+    el.packWeight = document.getElementById('pack-weight');
+    el.packFill = document.getElementById('pack-fill');
+    el.interactPrompt = document.getElementById('interact-prompt');
+    el.ipKey = document.getElementById('ip-key');
+    el.ipLabel = document.getElementById('ip-label');
+    el.ipFill = document.getElementById('ip-fill');
+    el.interactBtn = document.getElementById('btn-interact');
+    el.interactLabel = document.getElementById('btn-interact-label');
+    el.healBtn = document.getElementById('btn-heal');
+    el.healCount = document.getElementById('heal-count');
     el.timerPanel = document.getElementById('hud-timer-panel');
     el.timerTime = document.getElementById('hud-timer-time');
     el.timerFill = document.getElementById('hud-timer-fill');
@@ -59,6 +75,28 @@
       el.reloadBtn.addEventListener('pointerdown', doReload, { passive: false });
       el.reloadBtn.addEventListener('click', function (e) { e.preventDefault(); });
     }
+    if (el.pack) {
+      el.pack.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (RS.UI.onPack) RS.UI.onPack();
+      });
+    }
+    if (el.interactBtn) {
+      const doInteract = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (RS.UI.onInteract) RS.UI.onInteract();
+      };
+      el.interactBtn.addEventListener('pointerdown', doInteract, { passive: false });
+      el.interactBtn.addEventListener('click', function (e) { e.preventDefault(); });
+    }
+    if (el.healBtn) {
+      const doHeal = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (RS.UI.onHeal) RS.UI.onHeal();
+      };
+      el.healBtn.addEventListener('pointerdown', doHeal, { passive: false });
+      el.healBtn.addEventListener('click', function (e) { e.preventDefault(); });
+    }
 
     // Build extraction zone rows
     if (el.zoneList) {
@@ -94,6 +132,9 @@
     cache.hpVal = ''; cache.hpFrac = -1; cache.hpState = '';
     cache.ammoVal = ''; cache.ammoFrac = -1; cache.ammoState = '';
     cache.reloading = null; cache.reloadFrac = -1; cache.reloadBtn = null;
+    cache.weaponName = '';
+    cache.packVal = ''; cache.packSlots = ''; cache.packWeight = ''; cache.packFill = -1; cache.packFull = null;
+    cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
     for (let i = 0; i < zoneRows.length; i++) {
       zoneRows[i].lastDist = '';
       zoneRows[i].lastRot = null;
@@ -105,6 +146,10 @@
     document.body.classList.toggle('playing', name === 'raid');
     el.title.classList.toggle('hidden', name !== 'title');
     el.title.setAttribute('aria-hidden', name !== 'title');
+    if (el.base) {
+      el.base.classList.toggle('hidden', name !== 'base');
+      el.base.setAttribute('aria-hidden', name !== 'base');
+    }
     el.hud.classList.toggle('hidden', name !== 'raid');
     el.hud.setAttribute('aria-hidden', name !== 'raid');
     el.result.classList.toggle('hidden', name !== 'result');
@@ -135,27 +180,31 @@
     else el.titleCareer.textContent = 'RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
   }
 
-  function showResult(outcome, raid, saveData) {
+  function showResult(outcome, raid, saveData, summary) {
     const extracted = outcome === 'extracted';
     const killed = outcome === 'killed';
+    const val = summary ? RS.Items.fmtValue(summary.value) : '$0';
+    const cnt = summary ? String(summary.count) : '0';
     el.resultCard.classList.toggle('mia', !extracted);
     el.resultCard.classList.toggle('kia', killed);
     el.resultCard.classList.toggle('extracted', extracted);
     el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'OPERATOR DOWN' : 'SIGNAL LOST');
     el.resultTitle.textContent = extracted ? 'EXTRACTED' : (killed ? 'KILLED IN ACTION' : 'MISSING IN ACTION');
     el.resultSub.textContent = extracted
-      ? 'You held the zone and made it out. Your haul is secured in the stash.'
+      ? 'You held the zone and made it out. ' + val + ' in gear and loot is secured in your stash.'
       : (killed
-        ? 'You were killed in action. Everything you carried into Sector 07 is lost.'
-        : 'The raid timer hit zero before you reached an extraction zone. Your gear is lost to Sector 07.');
+        ? 'You were killed in action. ' + val + ' in gear and loot is lost to Sector 07.'
+        : 'The raid timer hit zero before you reached an extraction zone. ' + val + ' in gear and loot is lost to Sector 07.');
 
     const st = saveData.stats;
     const stats = [
       ['Time in raid', U.fmtTime(raid.elapsed), ''],
       ['Hostiles down', String(raid.kills || 0), (raid.kills || 0) > 0 ? 'accent' : ''],
-      ['Distance traveled', Math.round(raid.distanceMeters()) + ' m', ''],
+      [extracted ? 'Haul secured' : 'Gear lost', val, extracted ? 'accent' : 'danger'],
+      [extracted ? 'Items banked' : 'Loot lost', cnt, ''],
       ['Extraction point', extracted && raid.zone ? raid.zone.name : 'None', extracted ? 'accent' : ''],
       ['Time remaining', U.fmtTime(raid.timeLeft), extracted ? 'accent' : 'danger'],
+      ['Distance traveled', Math.round(raid.distanceMeters()) + ' m', ''],
       ['Raids logged', String(st.raids), ''],
     ];
     let html = '';
@@ -166,7 +215,7 @@
     el.resultStats.innerHTML = html;
   }
 
-  function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat) {
+  function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     if (!mmCtx || !world || !world.minimap) return;
     const c = mmCtx;
     const s = 1 / 16;
@@ -196,6 +245,9 @@
       c.fillStyle = '#ff9a52';
       c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill();
     }
+
+    // loot containers (blue = unsearched, amber = loot left, orange dot = drop)
+    if (lootSys && lootSys.drawMinimap) lootSys.drawMinimap(c, s);
 
     // hostiles: dim pips while unaware, pulsing red when alerted
     if (combat && combat.enemies) {
@@ -231,7 +283,7 @@
     c.restore();
   }
 
-  function updateHud(raid, player, world, cam, viewW, viewH, time, combat) {
+  function updateHud(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     // --- Vitals ---
     const hp = Math.max(0, Math.ceil(player.hp));
     const hpStr = String(hp);
@@ -254,6 +306,11 @@
     // --- Ammo / reload ---
     const w = player.weapon;
     const def = w.def;
+    const wname = String(def.name || '').toUpperCase();
+    if (wname !== cache.weaponName) {
+      el.weaponName.textContent = wname;
+      cache.weaponName = wname;
+    }
     const ammoStr = w.mag + ' / ' + w.reserve;
     if (ammoStr !== cache.ammoVal) {
       el.ammoVal.textContent = ammoStr;
@@ -358,7 +415,121 @@
       cache.promptShown = false;
     }
 
-    drawMinimap(raid, player, world, cam, viewW, viewH, time, combat);
+    const extractingNow = !!(az && (az.inside || az.progress > 0.02));
+
+    // --- Backpack widget ---
+    if (lootSys && lootSys.inv && el.pack) {
+      const inv = lootSys.inv;
+      const valStr = RS.Items.fmtValue(inv.carriedValue());
+      if (valStr !== cache.packVal) {
+        el.packValue.textContent = valStr;
+        cache.packVal = valStr;
+        el.pack.classList.toggle('carrying', inv.carriedValue() > 0);
+      }
+      const slotsStr = inv.slotsUsed() + '/' + inv.slots;
+      if (slotsStr !== cache.packSlots) {
+        el.packSlots.textContent = slotsStr;
+        cache.packSlots = slotsStr;
+      }
+      const weightStr = RS.Items.fmtWeight(inv.weight()) + ' / ' + inv.maxWeight + ' kg';
+      if (weightStr !== cache.packWeight) {
+        el.packWeight.textContent = weightStr;
+        cache.packWeight = weightStr;
+      }
+      const frac = U.clamp(inv.weight() / inv.maxWeight, 0, 1);
+      const q = Math.round(frac * 100) / 100;
+      if (q !== cache.packFill) {
+        el.packFill.style.transform = 'scaleX(' + q.toFixed(3) + ')';
+        cache.packFill = q;
+      }
+      const full = inv.slotsUsed() >= inv.slots || inv.weight() >= inv.maxWeight - 0.001;
+      if (full !== cache.packFull) {
+        el.pack.classList.toggle('full', full);
+        cache.packFull = full;
+      }
+    }
+
+    // --- Container interaction prompt / touch buttons ---
+    if (lootSys) {
+      const searching = lootSys.search;
+      const near = lootSys.near;
+      const showPrompt = !!(player.alive && !extractingNow && (searching || near));
+      let ipKey = '';
+      if (showPrompt) {
+        if (searching) {
+          const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+          ipKey = 's|' + searching.c.name + '|' + Math.round(frac * 50);
+        } else {
+          ipKey = 'n|' + near.name + '|' + near.state;
+        }
+      }
+      if (ipKey !== cache.ipKey) {
+        cache.ipKey = ipKey;
+        if (!ipKey) {
+          el.interactPrompt.classList.add('hidden');
+        } else {
+          el.interactPrompt.classList.remove('hidden');
+          if (searching) {
+            el.interactPrompt.classList.add('searching');
+            el.ipLabel.textContent = 'SEARCHING ' + searching.c.name.toUpperCase();
+            const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+            el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+            cache.ipFill = frac;
+          } else {
+            el.interactPrompt.classList.remove('searching');
+            el.ipLabel.textContent = (near.state === 'opened' ? 'LOOT ' : 'SEARCH ') + near.name.toUpperCase();
+            el.ipFill.style.transform = 'scaleX(0)';
+            cache.ipFill = 0;
+          }
+        }
+      } else if (ipKey && searching) {
+        const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+        if (Math.abs(frac - cache.ipFill) > 0.015) {
+          el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+          cache.ipFill = frac;
+        }
+      }
+
+      // Touch interact button
+      if (el.interactBtn) {
+        const btnKey = showPrompt ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state) : '';
+        if (btnKey !== cache.interactBtnKey) {
+          cache.interactBtnKey = btnKey;
+          el.interactBtn.classList.toggle('hidden', !btnKey);
+          el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
+          if (btnKey) {
+            if (searching) el.interactLabel.textContent = 'CANCEL';
+            else if (near.state === 'opened') el.interactLabel.textContent = 'LOOT';
+            else el.interactLabel.textContent = 'SEARCH';
+          }
+        }
+        if (searching) {
+          const frac = U.clamp(searching.t / searching.c.searchTime, 0, 1);
+          const pq = Math.round(frac * 40) / 40;
+          if (pq !== cache.interactProg) {
+            el.interactBtn.style.setProperty('--prog', pq.toFixed(3));
+            cache.interactProg = pq;
+          }
+        } else if (cache.interactProg !== -1) {
+          el.interactBtn.style.setProperty('--prog', '0');
+          cache.interactProg = -1;
+        }
+      }
+
+      // Touch heal button
+      if (el.healBtn) {
+        const canHeal = lootSys.canHeal();
+        const stock = canHeal ? lootSys.healStock() : 0;
+        const healKey = canHeal ? 'h|' + stock : '';
+        if (healKey !== cache.healKey) {
+          cache.healKey = healKey;
+          el.healBtn.classList.toggle('hidden', !canHeal);
+          if (canHeal) el.healCount.textContent = String(stock);
+        }
+      }
+    }
+
+    drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys);
   }
 
   RS.UI = {

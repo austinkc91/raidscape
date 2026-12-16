@@ -119,26 +119,7 @@
     maxBullets: 160,
   };
 
-  // Starting weapon. The player carries one rifle with a magazine + reserve.
-  RS.WEAPONS = {
-    rifle: {
-      id: 'rifle', name: 'Ranger AR', short: 'AR',
-      damage: 17,
-      fireRate: 8.5,      // shots per second
-      magSize: 24,
-      reserve: 96,
-      reloadTime: 1.55,
-      spread: 0.03,       // radians at rest
-      moveSpread: 0.022,  // extra spread while moving
-      speed: 1450,        // px/s
-      range: 1000,        // px before a round expires
-      recoil: 1.0,        // player visual kick
-      bulletR: 3,
-      tracer: '#ffd28a',
-      noise: 560,         // radius enemies hear a shot from
-      knock: 95,
-    },
-  };
+  // Weapon definitions now live with the rest of the item data in js/items.js.
 
   RS.ENEMY_TYPES = {
     drone: {

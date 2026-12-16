@@ -5,7 +5,7 @@
   const CFG = RS.CFG;
   const TAU = U.TAU;
 
-  function Player(x, y) {
+  function Player(x, y, opts) {
     this.x = x;
     this.y = y;
     this.vx = 0;
@@ -21,8 +21,11 @@
 
     // --- combat state ---
     const CB = CFG.combat;
-    this.hp = CB.playerMaxHp;
-    this.maxHp = CB.playerMaxHp;
+    opts = opts || {};
+    this.armorDef = opts.armor || null;
+    const bonusHp = this.armorDef && this.armorDef.bonusHp ? this.armorDef.bonusHp : 0;
+    this.maxHp = CB.playerMaxHp + bonusHp;
+    this.hp = this.maxHp;
     this.alive = true;
     this.hurtFlash = 0;
     this.invuln = 0;
@@ -30,11 +33,12 @@
     this.hitDirT = 0;
     this.deathT = 0;
     this.kills = 0;
-    const wdef = RS.WEAPONS.rifle;
+    this.lastDamage = 0;
+    const wdef = opts.weapon || RS.ITEMS.rifle || RS.ITEMS.pistol;
     this.weapon = {
       def: wdef,
       mag: wdef.magSize,
-      reserve: wdef.reserve,
+      reserve: (wdef.reserve || 0) + (opts.reserveBonus || 0),
       cooldown: 0,
       reloading: false,
       reloadT: 0,
@@ -43,6 +47,13 @@
       shotsFired: 0,
     };
   }
+
+  Player.prototype.heal = function (amount) {
+    if (!this.alive || !(amount > 0)) return 0;
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    return Math.round(this.hp - before);
+  };
 
   Player.prototype.startReload = function () {
     const w = this.weapon;
@@ -79,7 +90,10 @@
 
   Player.prototype.takeDamage = function (amount, fromAngle) {
     if (!this.alive || this.invuln > 0) return false;
-    this.hp = Math.max(0, this.hp - amount);
+    const dr = this.armorDef && this.armorDef.dr ? this.armorDef.dr : 0;
+    const final = Math.max(1, Math.round(amount * (1 - dr)));
+    this.lastDamage = final;
+    this.hp = Math.max(0, this.hp - final);
     this.hurtFlash = 1;
     this.invuln = CFG.combat.hitInvuln;
     this.hitDir = fromAngle;
@@ -225,6 +239,22 @@
     ctx.strokeStyle = 'rgba(255,255,255,0.08)';
     ctx.lineWidth = 1;
     ctx.stroke();
+    // armor plating tint (rarity colour)
+    if (this.armorDef && RS.RARITY) {
+      const rc = (RS.RARITY[this.armorDef.rarity] || RS.RARITY.common).color;
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = rc;
+      ctx.globalAlpha = 0.22;
+      U.roundRect(ctx, -9.5, -12.5, 18, 25, 7);
+      ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = rc;
+      ctx.lineWidth = 1.2;
+      U.roundRect(ctx, -9.5, -12.5, 18, 25, 7);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = '#ff8a3d';
     U.roundRect(ctx, -6.5, -2.2, 11.5, 4.4, 1.6);
     ctx.fill();

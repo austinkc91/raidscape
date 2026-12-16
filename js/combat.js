@@ -766,7 +766,7 @@
     this.onAlert(e);
   };
 
-  Combat.prototype.spawnBullet = function (owner, x, y, ang, speed, damage, r, life, color, knock) {
+  Combat.prototype.spawnBullet = function (owner, x, y, ang, speed, damage, r, life, color, knock, pierce) {
     let b = null;
     for (let k = 0; k < this.maxBullets; k++) {
       this.bcur = (this.bcur + 1) % this.maxBullets;
@@ -784,6 +784,8 @@
     b.r = r;
     b.color = color;
     b.knock = knock || 0;
+    b.pierce = pierce || 0;
+    b._lastHit = null;
     return b;
   };
 
@@ -792,12 +794,15 @@
     const w = p.weapon;
     const def = w.def;
     const spread = def.spread + (p.moving ? def.moveSpread : 0);
-    const a = p.angle + (this.rng() - 0.5) * 2 * spread;
+    const pellets = def.pellets || 1;
+    const perp = p.angle + Math.PI / 2;
     // muzzle sits at the barrel tip, slightly to the rifle's side
-    const perp = a + Math.PI / 2;
-    const mx = p.x + Math.cos(a) * 46 + Math.cos(perp) * 5;
-    const my = p.y + Math.sin(a) * 46 + Math.sin(perp) * 5;
-    this.spawnBullet(0, mx, my, a, def.speed, def.damage, def.bulletR, def.range / def.speed, def.tracer, def.knock);
+    const mx = p.x + Math.cos(p.angle) * 46 + Math.cos(perp) * 5;
+    const my = p.y + Math.sin(p.angle) * 46 + Math.sin(perp) * 5;
+    for (let i = 0; i < pellets; i++) {
+      const a = p.angle + (this.rng() - 0.5) * 2 * spread;
+      this.spawnBullet(0, mx, my, a, def.speed * (0.9 + this.rng() * 0.2), def.damage, def.bulletR, def.range / def.speed, def.tracer, def.knock / pellets, def.pierce || 0);
+    }
     w.mag -= 1;
     w.shotsFired += 1;
     w.cooldown = 1 / def.fireRate;
@@ -859,7 +864,7 @@
         let hitAny = false;
         for (let e = 0; e < enemies.length; e++) {
           const en = enemies[e];
-          if (!en.alive) continue;
+          if (!en.alive || en === b._lastHit) continue;
           const rr = en.r + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) <= rr * rr) {
             const ang = Math.atan2(b.vy, b.vx);
@@ -870,7 +875,13 @@
             RS.Render.registerHit(killed);
             RS.Render.spawnFloat(String(b.damage), hx + (Math.random() - 0.5) * 10, hy - 12, killed ? '#ff7b6a' : '#ffe0b0', killed ? 16 : 13);
             if (!killed) RS.Audio.hit();
-            hitAny = true;
+            if (b.pierce > 0) {
+              // Punch through: remember this target so it isn't hit twice.
+              b.pierce -= 1;
+              b._lastHit = en;
+            } else {
+              hitAny = true;
+            }
             break;
           }
         }
@@ -883,10 +894,11 @@
             const ang = Math.atan2(b.vy, b.vx);
             const applied = player.takeDamage(b.damage, ang);
             if (applied) {
+              const dealt = player.lastDamage || b.damage;
               RS.Render.spawnBlood(player.x, player.y, ang, 6);
-              RS.Render.spawnFloat('-' + b.damage, player.x + (Math.random() - 0.5) * 14, player.y - 26, '#ff6b5a', 14);
+              RS.Render.spawnFloat('-' + dealt, player.x + (Math.random() - 0.5) * 14, player.y - 26, '#ff6b5a', 14);
               if (this.camera) this.camera.addShake(0.34);
-              this.onPlayerHit(b.damage, b.px, b.py);
+              this.onPlayerHit(dealt, b.px, b.py);
             }
             b.active = false;
             continue;
