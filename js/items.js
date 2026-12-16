@@ -474,7 +474,7 @@
       desc: 'Runesteel plate inscribed with protective sigils. +70 hitpoints, 25% damage resistance.',
     },
     exo: {
-      id: 'exo', name: 'Arcane Aegis', cat: 'armor', rarity: 'epic',
+      id: 'exo', name: 'Aether Aegis', cat: 'armor', rarity: 'epic',
       value: 2100, weight: 8.0, maxStack: 1, bonusHp: 100, dr: 0.32,
       desc: 'An aether-warded aegis woven over runesteel. +100 hitpoints, 32% damage resistance.',
     },

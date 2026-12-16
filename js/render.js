@@ -37,14 +37,14 @@
     if (!fctx || fogW !== W || fogH !== H || fogDpr !== dpr) resize(W, H, dpr);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
-    // Deep indigo darkness so the lantern light reads clearly.
-    fctx.fillStyle = 'rgba(12, 8, 4, 0.80)';
+    // Soft dusk haze so the earthy OSRS tiles stay readable in lantern light.
+    fctx.fillStyle = 'rgba(12, 8, 4, 0.58)';
     fctx.fillRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'destination-out';
 
     const minDim = Math.min(W, H);
     // Ambient lantern halo around the raider.
-    const r = U.clamp(minDim * 0.6, 230, 420);
+    const r = U.clamp(minDim * 0.64, 250, 450);
     const g = fctx.createRadialGradient(hx, hy, 0, hx, hy, r);
     g.addColorStop(0, 'rgba(0,0,0,1)');
     g.addColorStop(0.36, 'rgba(0,0,0,0.92)');
@@ -90,7 +90,7 @@
       vigKey = key;
       vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.8);
       vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vigGrad.addColorStop(1, 'rgba(10, 6, 2, 0.62)');
+      vigGrad.addColorStop(1, 'rgba(10, 6, 2, 0.46)');
     }
     ctx.fillStyle = vigGrad;
     ctx.fillRect(0, 0, W, H);

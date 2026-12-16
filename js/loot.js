@@ -189,6 +189,168 @@
     ctx.restore();
   }
 
+  // Loot visible in the world (opened chests, enemy drops) gets Diablo-style
+  // rarity beams and coloured item labels. Only uncommon+ loot draws beams so
+  // common scrap piles stay quiet and high-tier loot reads instantly.
+  function lootItemsOf(con) {
+    if (!con || con.state === 'empty' || !con.items || !con.items.length) return null;
+    if ((con.glintRank || 0) < 1) return null;
+    return con.items;
+  }
+
+  function rarityRankOf(id) {
+    const def = RS.ITEMS[id];
+    if (!def) return -1;
+    return RS.RARITY_ORDER.indexOf(def.rarity);
+  }
+
+  function drawLootBeams(ctx, con, time) {
+    const items = lootItemsOf(con);
+    if (!items) return;
+    const beams = [];
+    for (let i = 0; i < items.length; i++) {
+      const rank = rarityRankOf(items[i].id);
+      if (rank < 1) continue;
+      const rar = RS.RARITY[RS.RARITY_ORDER[rank]] || RS.RARITY.uncommon;
+      beams.push({ rank: rank, color: rar.color, i: i });
+    }
+    if (!beams.length) return;
+    beams.sort(function (a, b) { return (b.rank - a.rank) || (a.i - b.i); });
+    const n = Math.min(beams.length, 3);
+    const baseY = con.h * 0.34;
+    const spread = Math.min(con.w * 0.86, 44);
+    const seedPh = (con.seed % 29) * 0.13;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const b = beams[i];
+      const tx = n === 1 ? 0 : ((i / (n - 1)) - 0.5) * 2;
+      const bx = tx * spread;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3.1 + i * 1.3 + seedPh);
+      const height = 132 + b.rank * 42 + 10 * pulse;
+      const w = 7 + b.rank * 2.3 + pulse * 1.6;
+
+      // Glowing ground pool.
+      const poolR = 26 + b.rank * 4;
+      const gp = ctx.createRadialGradient(bx, baseY, 0, bx, baseY, poolR);
+      gp.addColorStop(0, hexA(b.color, 0.64 + 0.14 * pulse));
+      gp.addColorStop(0.42, hexA(b.color, 0.28));
+      gp.addColorStop(1, hexA(b.color, 0));
+      ctx.fillStyle = gp;
+      ctx.beginPath();
+      ctx.ellipse(bx, baseY, poolR, poolR * 0.38, 0, 0, TAU);
+      ctx.fill();
+
+      // Tall tapered pillar of light, coloured by rarity.
+      const topY = baseY - height;
+      const lg = ctx.createLinearGradient(0, baseY, 0, topY);
+      lg.addColorStop(0, hexA(b.color, 0.96));
+      lg.addColorStop(0.22, hexA(b.color, 0.82));
+      lg.addColorStop(0.5, hexA(b.color, 0.6));
+      lg.addColorStop(0.78, hexA(b.color, 0.3));
+      lg.addColorStop(1, hexA(b.color, 0));
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(bx - w, baseY + 2);
+      ctx.lineTo(bx - w * 0.38, topY);
+      ctx.lineTo(bx + w * 0.38, topY);
+      ctx.lineTo(bx + w, baseY + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright inner streak near the base (kept narrow so the rarity colour reads).
+      const cg = ctx.createLinearGradient(0, baseY, 0, topY);
+      cg.addColorStop(0, 'rgba(255,255,255,' + (0.5 + 0.16 * pulse).toFixed(3) + ')');
+      cg.addColorStop(0.2, 'rgba(255,255,255,' + (0.3 + 0.12 * pulse).toFixed(3) + ')');
+      cg.addColorStop(0.62, 'rgba(255,255,255,0.08)');
+      cg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(bx - w * 0.3, baseY);
+      ctx.lineTo(bx - w * 0.12, topY);
+      ctx.lineTo(bx + w * 0.12, topY);
+      ctx.lineTo(bx + w * 0.3, baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rising motes drifting up the beam.
+      for (let m = 0; m < 5; m++) {
+        const tt = (time * (0.46 + m * 0.1) + seedPh + i * 0.31 + m * 0.27) % 1;
+        const mx = bx + Math.sin(i * 2.1 + m * 1.7 + tt * 5.4) * w * 0.85;
+        const my = baseY - tt * height * 0.92;
+        ctx.fillStyle = hexA(b.color, (1 - tt) * 0.9);
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.1 + (1 - tt) * 1.4, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawLootLabels(ctx, con, time, cam, viewW, viewH) {
+    const items = lootItemsOf(con);
+    if (!items) return;
+    const chosen = [];
+    for (let i = 0; i < items.length; i++) {
+      const def = RS.ITEMS[items[i].id];
+      if (!def) continue;
+      const rank = RS.RARITY_ORDER.indexOf(def.rarity);
+      if (rank < 1) continue;
+      chosen.push({ def: def, count: items[i].count, rank: rank });
+    }
+    if (!chosen.length) return;
+    chosen.sort(function (a, b) {
+      if (b.rank !== a.rank) return b.rank - a.rank;
+      return a.def.name < b.def.name ? -1 : (a.def.name > b.def.name ? 1 : 0);
+    });
+    const max = Math.min(3, chosen.length);
+    const camX = cam ? cam.x : con.x;
+    const camY = cam ? cam.y : con.y;
+    const screenX = con.x - camX + viewW / 2;
+    const screenY = con.y - camY + viewH / 2;
+    if (screenX < -60 || screenX > viewW + 60 || screenY < -40 || screenY > viewH + 80) return;
+
+    const ph = 18, step = 20;
+    const total = max * step - (step - ph);
+    // Highest rarity sits at the top of the stack, closest to the beam tips.
+    const stackTop = -(con.h * 0.5) - 6 - total;
+    ctx.save();
+    ctx.translate(con.x, con.y);
+    ctx.font = '700 11px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < max; i++) {
+      const it = chosen[i];
+      const rar = RS.RARITY[it.def.rarity] || RS.RARITY.uncommon;
+      const label = it.def.name + (it.count > 1 ? ' ×' + it.count : '');
+      const tw = ctx.measureText(label).width;
+      const pw = Math.min(tw + 16, 250);
+      const py = stackTop + i * step;
+      // Keep labels inside the viewport with a small margin.
+      const minOff = (pw / 2 + 8) - screenX;
+      const maxOff = (viewW - pw / 2 - 8) - screenX;
+      const off = U.clamp(0, minOff, Math.max(minOff, maxOff));
+      const plateX = off - pw / 2;
+
+      ctx.save();
+      ctx.translate(0, 0);
+      U.roundRect(ctx, plateX, py, pw, ph, 3.5);
+      ctx.fillStyle = 'rgba(14, 10, 6, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = hexA(rar.color, 0.95);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(8, 5, 2, 0.9)';
+      ctx.lineWidth = 2.2;
+      ctx.strokeText(label, off, py + ph / 2 + 1);
+      ctx.fillStyle = rar.color;
+      ctx.fillText(label, off, py + ph / 2 + 1);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // Roll an enemy's drop. Returns [{id, count}] and never an empty list.
   function rollEnemyDrop(enemy) {
     const tier = U.clamp(enemy && enemy.lootTier ? enemy.lootTier : 1, 1, 4);
@@ -1282,6 +1444,11 @@
     };
     ensureGlint(c);
     this.containers.push(c);
+    if ((c.glintRank || 0) >= 2) {
+      const col = c.glintColor || '#ffb066';
+      RS.Render.spawnSparks(c.x, c.y - 6, 8, col);
+      RS.Render.spawnGlint(c.x, c.y - 10, col);
+    }
     return c;
   };
 
@@ -1337,6 +1504,11 @@
     };
     ensureGlint(c);
     this.containers.push(c);
+    if ((c.glintRank || 0) >= 2) {
+      const col = c.glintColor || '#ffb066';
+      RS.Render.spawnSparks(c.x, c.y - 4, 10, col);
+      RS.Render.spawnGlint(c.x, c.y - 12, col);
+    }
   };
 
   // --- container looting
@@ -1515,8 +1687,18 @@
   // --- drawing (world space)
   LootSystem.prototype.draw = function (ctx, time) {
     const list = this.containers;
-    // Ground pass for drops first so bags sit on top of their glow.
     ctx.save();
+    // Rarity beams go first: loot art drawn over them makes the light look
+    // like it erupts from inside the opened chest, with the tall coloured
+    // pillars rising well above the loot labels.
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      drawLootBeams(ctx, c, time);
+      ctx.restore();
+    }
+    // Ground pass for drops first so bags sit on top of their glow.
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
       if (c.type !== 'drop') continue;
@@ -1963,6 +2145,13 @@
       ctx.fillStyle = '#fff3c4';
       ctx.fillText(Math.round(frac * 100) + '%', 0, 1);
       ctx.restore();
+    }
+    // Coloured item-name labels over loot containers and drops.
+    const viewW = window.innerWidth || 1280;
+    const viewH = window.innerHeight || 800;
+    const list = this.containers;
+    for (let i = 0; i < list.length; i++) {
+      drawLootLabels(ctx, list[i], time, this.camera, viewW, viewH);
     }
   };
 

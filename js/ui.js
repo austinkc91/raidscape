@@ -371,7 +371,9 @@
     const packR = short ? 18 : 22;
     const auxR = short ? 22 : 24;
     const ghostR = 56;
-    const pad = short ? 6 : 8;
+    // Enough breathing room for the attack mana arc (6px) and spell cooldown
+    // rings + their glow, so nothing touches the viewport edge.
+    const pad = 10;
     const gap = 4;
 
     // Bottom-right cluster.
@@ -388,7 +390,7 @@
     };
     // Four spell buttons in an arc wrapping the attack button from top-right
     // over the top to the left and bottom-left.
-    const angles = [-60, -105, -150, -195];
+    const angles = [-60, -105, -150, -190];
     const abilities = [];
     let clusterLeft = attack.x - attackR;
     for (let i = 0; i < angles.length; i++) {
@@ -926,6 +928,7 @@
         rec.cd.textContent = !unlocked ? 'LV ' + info.unlockLevel : (cd > 0.05 ? Math.ceil(cd) : '');
       } else {
         rec.mask.style.setProperty('--p', frac.toFixed(3));
+        rec.root.style.setProperty('--cd', frac.toFixed(3));
         rec.cd.textContent = unlocked && cd > 0.05 ? Math.ceil(cd) : '';
         rec.root.classList.toggle('cooling', unlocked && cd > 0.05);
       }

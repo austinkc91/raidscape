@@ -540,7 +540,7 @@
 
   function renderCraftHead() {
     if (!el.craftHead || !RS.Skills || !RS.Crafting) return;
-    const info = RS.Skills.info('crafting');
+    const info = RS.Skills.info('runecrafting');
     const craftable = RS.Crafting.countCraftable();
     const curText = info.maxed
       ? RS.Skills.fmtXp(info.xp) + ' XP · MAX'

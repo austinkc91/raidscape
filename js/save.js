@@ -121,7 +121,7 @@
     return stackId === baseId || (def && def.base === baseId);
   }
 
-  function countStacksAny(stash, id) {
+  function stashCountAnyIn(stash, id) {
     let n = 0;
     for (let i = 0; i < stash.length; i++) if (stackIsBase(stash[i].id, id)) n += stash[i].count;
     return n;
@@ -320,7 +320,7 @@
   }
 
   function stashCountAny(id) {
-    return countStacksAny(data.stash, id);
+    return stashCountAnyIn(data.stash, id);
   }
 
   function stashValue() {

@@ -96,7 +96,9 @@
     RS.Skills.startSession();
     state.enduranceDist = 0;
 
-    const seed = ((Math.random() * 0xffffffff) >>> 0) || 1;
+    const seed = (opts && opts.seed != null)
+      ? (((opts.seed >>> 0) || 1))
+      : (((Math.random() * 0xffffffff) >>> 0) || 1);
     world = RS.World.generate(seed);
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
@@ -160,6 +162,30 @@
 
   function returnToTitle() {
     goTitle();
+  }
+
+  // Debug helper for automated checks / staging: move the raider and snap the
+  // camera to the new spot. `angle` (optional) also sets the aim direction.
+  function debugTeleport(x, y, angle) {
+    if (!player || !world || state.screen !== 'raid') return false;
+    player.x = U.clamp(x, 24, world.w - 24);
+    player.y = U.clamp(y, 24, world.h - 24);
+    player.vx = 0; player.vy = 0;
+    if (typeof angle === 'number') {
+      player.angle = angle;
+      player.targetAngle = angle;
+      if (input) input.forcedAim = angle;
+    }
+    if (camera) {
+      const la = CFG.camera.lookAhead;
+      camera.x = player.x + Math.cos(player.angle) * la;
+      camera.y = player.y + Math.sin(player.angle) * la;
+      camera.shakeX = 0; camera.shakeY = 0;
+      camera.kickX = 0; camera.kickY = 0;
+      camera.trauma = 0;
+      camera.clampTo(world, W, H);
+    }
+    return true;
   }
 
   function finishRaid() {
@@ -403,6 +429,7 @@
     input = new RS.Input(canvas);
     api.input = input;
     api.deploy = deploy;
+    api.debugTeleport = debugTeleport;
     api.goHome = goHome;
     api.goTitle = goTitle;
     api.returnToTitle = returnToTitle;

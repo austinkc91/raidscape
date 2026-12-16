@@ -1,0 +1,110 @@
+// Raidscape — auto-update checker (injected into index.html by sw.js).
+// GitHub Pages serves every file with Cache-Control: max-age=600 and an ETag
+// whose prefix is the deploy time, so the ETag of index.html identifies the
+// deployed build. On open, on returning to the app (visibilitychange/pageshow/
+// focus) and every minute while visible, compare the live ETag with the one
+// this page loaded; if a newer deploy is live, reload (never mid-raid: it
+// waits until the raid ends). Also asks the service worker to update itself.
+(function () {
+  'use strict';
+  if (window.__rsUpdateCheck) return;
+  window.__rsUpdateCheck = true;
+
+  var KEY_LOADED = 'rs.deploy.loaded';
+  var KEY_TARGET = 'rs.deploy.reloadedFor';
+  var loadedEtag = null;
+  var pendingReload = false;
+  var checking = false;
+  var baselineUnknown = false;
+  var lastCheck = 0;
+
+  function ss(fn, fallback) {
+    try { return fn(window.sessionStorage); } catch (e) { return fallback; }
+  }
+
+  function indexHref() {
+    return new URL('index.html', document.baseURI).href;
+  }
+
+  function fetchEtag() {
+    return fetch(indexHref(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      return r && r.ok ? r.headers.get('etag') : null;
+    }).catch(function () { return null; });
+  }
+
+  function inRaid() {
+    try { return !!(window.__game && window.__game.screen === 'raid'); } catch (e) { return false; }
+  }
+
+  function updateSW() {
+    try {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg) reg.update().catch(function () {});
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function reloadFor(etag) {
+    if (inRaid()) { pendingReload = true; return; }
+    // Loop guard: at most one reload per deploy per 30 s (a stale CDN edge may
+    // still serve the old build right after a reload; retry on a later check).
+    var prev = ss(function (s) { return s.getItem(KEY_TARGET); }, null);
+    if (prev) {
+      var parts = prev.split('|');
+      if (parts[0] === etag && Date.now() - Number(parts[1] || 0) < 30000) return;
+    }
+    ss(function (s) { s.setItem(KEY_TARGET, etag + '|' + Date.now()); });
+    location.reload();
+  }
+
+  function check(force) {
+    var now = Date.now();
+    if (checking || (!force && now - lastCheck < 15000)) return;
+    if (!navigator.onLine) return;
+    checking = true;
+    lastCheck = now;
+    updateSW();
+    fetchEtag().then(function (etag) {
+      checking = false;
+      if (!etag) return;
+      if (baselineUnknown) {
+        // The page itself loaded offline (from cache): reload once online to get the live build.
+        baselineUnknown = false;
+        loadedEtag = etag;
+        reloadFor(etag);
+        return;
+      }
+      if (!loadedEtag) {
+        loadedEtag = etag;
+        ss(function (s) { s.setItem(KEY_LOADED, etag); });
+        return;
+      }
+      if (etag !== loadedEtag) reloadFor(etag);
+    }, function () { checking = false; });
+  }
+
+  // The ETag this page was served with: read it right away, before anything changes.
+  fetchEtag().then(function (etag) {
+    if (!etag) { baselineUnknown = true; return; }
+    // After our own reload, the stored target is the deploy we reloaded for.
+    loadedEtag = etag;
+    ss(function (s) { s.setItem(KEY_LOADED, etag); });
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') check(true);
+  });
+  window.addEventListener('pageshow', function () { check(true); });
+  window.addEventListener('focus', function () { check(false); });
+  window.addEventListener('online', function () { check(true); });
+
+  setInterval(function () {
+    if (pendingReload && !inRaid()) { pendingReload = false; check(true); return; }
+    if (document.visibilityState === 'visible') check(true);
+  }, 60000);
+
+  // A new service worker taking over never forces a reload by itself; the
+  // ETag check decides, so a mid-raid session is never interrupted.
+  window.__rsUpdate = { check: function () { check(true); } };
+})();

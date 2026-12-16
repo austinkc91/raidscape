@@ -1070,7 +1070,8 @@
       const alpha = f > 0.72 ? 1 - (f - 0.72) / 0.28 : 1;
       const rise = -10 * f - s.stack * 13;
       const ax = anchor.x;
-      const ay = anchor.y - (anchor.r || 15) - 22 + rise;
+      // Sit over the body, below the health bar / nameplate so both stay readable.
+      const ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
 
       ctx.save();
       ctx.globalAlpha = alpha;

@@ -35,6 +35,7 @@
     this.touchAttackTap = false;
     this.attackId = null;
     this.abilityQueue = [];
+    this.forcedAim = null;   // debug/staging override (see main.debugTeleport)
     this._bind();
   }
 
@@ -233,6 +234,7 @@
     this.touchAttackTap = false;
     this.attackId = null;
     this.abilityQueue.length = 0;
+    this.forcedAim = null;
   };
 
   Input.prototype.consumeInteract = function () {
@@ -301,6 +303,7 @@
 
   // Returns desired aim angle, or null to fall back to movement direction.
   Input.prototype.getAim = function (player, cam, W, H) {
+    if (this.forcedAim != null) return this.forcedAim;
     const r = this.right;
     if (r.active && r.mag > STICK_RADIUS * DEAD) {
       return Math.atan2(r.dy, r.dx);
