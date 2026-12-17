@@ -44,22 +44,22 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 | js/save.js | 515 | Versioned save (v8): defaults 60, migrate 209, load/save 300, stash API 317, loadout API 385, recordRaid 468 |
 | js/crafting.js | 302 | Runecrafting bench recipes 17, `check` 177, `craft` 230 |
 | js/audio.js | 738 | Synthesized WebAudio: unlock 117, volume 124–156, UI 158, spell sounds 222, hits/kills 358, abilities 465, loot/inventory 517, skills/harvest 576, crafting 606, ambient 628 |
-| js/input.js | 331 | `Input`: key/mouse/touch binding 42, twin sticks, consumeInteract/Heal/Pack/Ability/Prayer 240–274, `wantFire` 276, `getMove` 285, `getAim` 305, `wantSprint` 324 |
+| js/input.js | 340 | `Input`: key/mouse/touch binding 42, twin sticks, consumeInteract/Heal/Pack/Ability/Prayer 249–277, `wantFire` 285, `getMove` 294, `getAim` 314, `wantSprint` 334 |
 | js/camera.js | 97 | `Camera`: snap 17, clampTo 27, addShake 34, kick 40, follow `update` 45 (uses `CFG.camera`), title drift 75; `zoom` field 14, computed by `zoomFor` 29 from `CFG.camera.viewHeight` and applied as a scale in `main.js` `renderRaid` |
-| js/loot.js | 2420 | Loot tables/containers/inventory — see below |
+| js/loot.js | 2455 | Loot tables/containers/inventory — see below |
 | js/world.js | 949 | Raid world from the art pack — see below |
-| js/player.js | 1053 | Player wizard — see below |
+| js/player.js | 1035 | Player wizard — see below |
 | js/raid.js | 81 | `Raid` session: timer, extraction progress `update` 28, `fail` 70 |
-| js/combat.js | 3393 | Combat, enemies, projectiles, enemy art — see below |
-| js/render.js | 1499 | Effects, zones, screen-space overlays — see below |
-| js/ui.js | 1245 | DOM HUD, touch layout, minimap, screens — see below |
+| js/combat.js | 3398 | Combat, enemies, projectiles, enemy art — see below |
+| js/render.js | 1471 | Effects, zones, screen-space overlays — see below |
+| js/ui.js | 1252 | DOM HUD, touch layout, minimap, screens — see below |
 | js/lootui.js | 282 | Loot window / backpack DOM panel: openLoot 96, openBackpack 104, render 151 |
 | js/pause.js | 113 | Raid pause menu |
 | js/settings.js | 133 | Sound settings panel |
 | js/home.js | 753 | Home Base screen: loadout 179, stash 315, detail sheet 375, crafting UI 464, skills tab 672 |
 | js/main.js | 583 | Bootstrap/loop — see below |
 | js/pwa-update.js | 110 | Deploy checker injected by sw.js (reloads when a new build is live, never mid-raid) |
-| index.html | 465 | All DOM: screens `#title`, `#base`, `#hud`, `#pause-menu`, `#result`, `#loot-modal`, `#settings-modal`; HUD ids `#target-bar`, `#orb-*`, `#minimap`, `#spellbar`, `#hud-pack`; touch buttons `#btn-attack`, `#btn-interact`, `#btn-heal`, `#touch-spells` |
+| index.html | 472 | All DOM: screens `#title`, `#base`, `#hud`, `#pause-menu`, `#result`, `#loot-modal`, `#settings-modal`; HUD ids `#target-bar`, `#orb-*`, `#btn-sprint` (touch-only RUN orb), `#minimap`, `#spellbar`, `#hud-pack`; touch buttons `#btn-attack`, `#btn-interact`, `#btn-heal`, `#touch-spells` |
 | css/style.css | ~3k | All styling; touch/landscape media queries around 1274–1700 and 2650–2900 (`#hud.ui-portrait` rules) |
 | sw.js | 265 | Service worker + precache list (js files and art assets) |
 | assets/art/ | — | `tiles/`, `props/` (+ `props/decals/`), `chars/`, `anims/` (sprite strips), `manifest.json` |
@@ -76,30 +76,30 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 - Ground pre-render: `_prerender` 589, `_paintGround` 602, `_paintScatter` 682 (decals), shadows 739, lights 763.
 - Scene: `beginScene` 806, `drawProp` 821, `drawGround` 842; minimap image.
 
-### js/combat.js (3393) — combat and enemies
+### js/combat.js (3398) — combat and enemies
 - Geometry/line of sight 18–78; enemy spawn spots `findFreeSpot` 80.
 - `Enemy` 141: promote to elite/champion 209, AI `update` 323; behaviours: patrol 410, skirmish orbit 437, heavy slam 481, chargers 586/`strike` 628, cultists 662; `castBolt` 768, `hit` 783, `die` 821.
-- `Combat` 890; **enemy spawning** `_spawnEnemies` 931 (from `RS.ENEMY_POPULATION`); target 1007–1033; **hitsplats** 1035–1147.
-- Projectiles `spawnProjectile` 1200; **damage** `_applyDamage` 1229; player attack `castPlayerAttack` 1261, `performMelee` 1300; abilities /`tryAbility` 1375; `updateProjectiles` 1492; `update` 1643.
-- Drawing: telegraphs 1710, procedural enemy art 1799–2560 (wraith, skeleton, cultist, golem, lich), `drawProjectiles` 2582 (fireball art), `drawEffects` 2666 (impacts, lightning art), `osrsEnemyArt` 2864.
-- **Art-pack enemies** 3146: `enemyArtStyle` 3146 (skeleton, goblin, zombie use pack strips; others fall back to procedural art), `drawArtEnemy` 3163; **health bars/nameplates** `osrsHealthPlate` 3234; `drawEnemyEntity` 3305; `collectEnemies` 3359 (y-sort), `drawEnemyOverlays` 3376.
+- `Combat` 890; **enemy spawning** `_spawnEnemies` 931 (from `RS.ENEMY_POPULATION`); target 1007–1033; **hitsplats** 1035–1195 (`drawSplats` 1071, clamped clear of HUD obstacles).
+- Projectiles `spawnProjectile` 1262; **damage** `_applyDamage` 1291; player attack `castPlayerAttack` 1323, `performMelee` 1362; abilities /`tryAbility` 1437; `updateProjectiles` 1564; `update` 1715.
+- Drawing: procedural enemy art 1850–2600 (wraith, skeleton, cultist, golem, lich), `drawTelegraphs` 2605, `drawProjectiles` 2626 (fireball art), `drawEffects` 2710 (impacts, lightning art), `osrsEnemyArt` 2902.
+- **Art-pack enemies** 3184: `enemyArtStyle` 3184 (skeleton, goblin, zombie use pack strips; others fall back to procedural art), `drawArtEnemy` 3201; **health bars** `osrsHealthPlate` 3275 (small HP bar only, no stacked nameplates); `drawEnemyEntity` 3310; `collectEnemies` 3364 (y-sort), `drawEnemyOverlays` 3381.
 
-### js/loot.js (2420) — loot, containers, pack
-- Loot tables/rolls 49–138; glints 173; **loot beams** `drawLootBeams` 219 (uses `fx-lootbeam` strip); loot labels 306.
-- Container placement `buildMapContainers` 431 (keeps containers off the spawn via `spawnPad`); harvest nodes `buildMapNodes` 570.
-- Container art 683–1360 (`drawChestArt` 1261 and `drawShrineArt` 1329 use pack images); `RaidInventory` (28 slots, weight).
-- `LootSystem` 1412: `update` 1427, interact/search 1479–1577, `_spawnDrop` 1600, harvest 1578, `onEnemyDeath` 1609, take/drop/use 1636–1780, heal 1742–1782, `extract` 1784, `lose` 1801.
-- Drawing: `drawBeams` 1858, `collectDrawables` 1875, `drawBeamEntity` 1909, `drawEntity` 1917; overlays/minimap defined twice (1947/1993 and 2321/2382 — the later ones win).
+### js/loot.js (2455) — loot, containers, pack
+- Loot tables/rolls 49–138; glints 173; **loot beams** `drawLootBeams` 219 (uses `fx-lootbeam` strip); loot labels `drawLootLabels` 306 (clamped clear of HUD obstacles).
+- Container placement `buildMapContainers` 485 (keeps containers off the spawn via `spawnPad`); harvest nodes `buildMapNodes` 624.
+- Container art 735–1415 (`drawChestArt` 1315 and `drawShrineArt` 1383 use pack images); `RaidInventory` (28 slots, weight).
+- `LootSystem` 1510: `update` 1528, interact/search, `_spawnDrop`, harvest, `onEnemyDeath`, take/drop/use, heal, `extract`, `lose`.
+- Drawing: `drawBeams` 1912, `collectDrawables` 1929, `drawBeamEntity` 1963, `drawEntity` 1971; overlays/minimap defined twice (later ones win).
 
-### js/render.js (1499) — effects and overlays
-- Fog/lantern 16–86, vignette 87, atmosphere 102; hit-stop 225; particles pool 240–533, `updateParticles` 534, `drawParticles` 606; floating text 435/452.
-- Extraction zones `drawZones` 793; zone tags/off-screen pointers 992–1180; touch sticks drawing 1182; `drawHudOverlay` 1247; damage overlay 1359; fire glows 1437.
+### js/render.js (1471) — effects and overlays
+- Fog/lantern 16–86, vignette 87, atmosphere 102; hit-stop 225; particles pool, `updateParticles` 512, `drawParticles` 584; floating text.
+- Extraction zones `drawZones` 765; subtle off-screen edge chevrons `drawEdgeArrow` 1094; touch sticks drawing; `drawHudOverlay` 1219; damage overlay `drawDamageOverlay` 1331; fire glows `drawFireGlows` 1409.
 
-### js/ui.js (1245) — DOM HUD
-- `init` 53, spell buttons 254, item menu 317; safe insets 349; **touch layout** `computeTouchLayout` 363, `applyTouchLayout` 489, `updateLayout` 544; HUD obstacle rects 579–631; `showScreen` 653; hints 675; `showResult` 718.
-- `drawMinimap` 775; target bar `updateTarget` 859; spells 885; inventory grid 931/952; per-frame `updateHud` 1002.
+### js/ui.js (1252) — DOM HUD
+- `init` 53, spell buttons 257, item menu 320; safe insets 352; **touch layout** `computeTouchLayout` 366, `applyTouchLayout` 492, `updateLayout` 547; HUD obstacle rects `collectObstacles` 603; `showScreen` 656; hints 678; `showResult` 721.
+- `drawMinimap` 778; target bar `updateTarget` 862; spells 888; inventory grid 934/955; per-frame `updateHud` 1005 (includes RUN orb `#btn-sprint`).
 
-### js/player.js (1053) — player wizard
+### js/player.js (1035) — player wizard
 - `Player` 8; heal/mana/prayer/damage 77–138; `playAnim` 139; movement/collision `update` 145; older implement art 302; **`draw` 912** draws the wizard from pack strips (`wizard-idle/walk-*/cast/melee/hit/death`) — the earlier `draw` at 467 and the older implement art 302 and 738–911 are overridden.
 
 
@@ -117,12 +117,12 @@ skeleton (ranged shards), zombie, goblin, spider, raider (hostile scavenger) —
 ## Where to look for common tasks
 - **Camera / zoom:** `js/camera.js` (follow, shake, `zoom` 14, `zoomFor` 29); camera zoom + translate applied in `main.js` `renderRaid` 314; camera numbers in `data.js` `CFG.camera` (`viewHeight`).
 - **HUD (DOM):** `js/ui.js` (`updateHud`, target bar, orbs, spells, inventory) + ids in `index.html` + `css/style.css`. **Canvas HUD overlays** (sticks, zone pointers, damage flash): `render.js` `drawHudOverlay`.
-- **Nameplates / health bars over enemies:** `combat.js` `osrsHealthPlate` ~3234 via `drawEnemyOverlays`; hitsplats ~1035; target bar `ui.js` `updateTarget` 859.
-- **Loot beams / drops:** `loot.js` `drawLootBeams` 219, `LootSystem.drawBeams` 1858, `drawBeamEntity` 1909, called from `main.js` `renderRaid`; beam strip `fx-lootbeam` in `assets.js`.
-- **Player spawn:** `data.js` `RS.SPAWN` 42 → `world.spawn` (world.js 191) → `main.js` `deploy` 83. **Enemy spawn:** `combat.js` `_spawnEnemies` 931 + `data.js` `RS.ENEMY_POPULATION`. **Containers/nodes:** `loot.js` 431 / 570.
-- **Enemies / sprites:** stats `data.js` `RS.ENEMY_TYPES`; AI and art `combat.js` (art-pack enemies 3146+, procedural 1799+); strips in `assets/art/anims/`, idles in `assets/art/chars/`.
+- **Nameplates / health bars over enemies:** `combat.js` `osrsHealthPlate` ~3275 via `drawEnemyOverlays` 3381; hitsplats `drawSplats` 1071; target bar `ui.js` `updateTarget` 862.
+- **Loot beams / drops:** `loot.js` `drawLootBeams` 219, `drawLootLabels` 306, `LootSystem.drawBeams` 1912, `drawBeamEntity` 1963, called from `main.js` `renderRaid`; beam strip `fx-lootbeam` in `assets.js`.
+- **Player spawn:** `data.js` `RS.SPAWN` 42 → `world.spawn` (world.js 191) → `main.js` `deploy` 83. **Enemy spawn:** `combat.js` `_spawnEnemies` 931 + `data.js` `RS.ENEMY_POPULATION`. **Containers/nodes:** `loot.js` 485 / 624.
+- **Enemies / sprites:** stats `data.js` `RS.ENEMY_TYPES`; AI and art `combat.js` (art-pack enemies 3184+, procedural 1850+); strips in `assets/art/anims/`, idles in `assets/art/chars/`.
 - **Player sprite / animation:** `player.js` `draw` 912, `playAnim` 139.
-- **Input / buttons:** `input.js` (binding, sticks, consume* actions); touch button placement `ui.js` `computeTouchLayout` 363; button elements in `index.html`.
+- **Input / buttons:** `input.js` (binding, sticks, consume* actions, `wantSprint` 334); touch button placement `ui.js` `computeTouchLayout` 366; button elements in `index.html` (RUN orb `#btn-sprint` 230, `css/style.css` `#hud .orb-run` 2390).
 - **Asset loading:** `assets.js` `ASSET_LIST` + `load()`; started in `main.js` `init`; add new files to `sw.js` precache.
 - **World layout / props / collision:** `world.js` `_buildProps` 392, `_paintGround` 602, `isBlocked` 221.
 - **Screens / raid flow / results:** `main.js` flow 58–230, `ui.js` `showScreen`/`showResult`, `home.js`.
