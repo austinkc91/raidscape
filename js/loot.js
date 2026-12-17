@@ -341,7 +341,7 @@
     // Stacked labels sit above the chest lid, with the beams rising past them.
     // They are counter-scaled so the text stays legible at any camera zoom:
     // the chest base is the local origin, and local units are screen pixels.
-    const stackTop = geo.labelTop * zoom - total;
+    const t0 = geo.labelTop * zoom - total;
 
     ctx.save();
     ctx.translate(con.x, con.y);
@@ -358,33 +358,87 @@
       const pw = Math.min(ctx.measureText(label).width + 18, 250);
       if (pw > maxPw) maxPw = pw;
     }
-    const lo = maxPw / 2 + 8 - screenX;
-    const hi = Math.max(lo, W - maxPw / 2 - 8 - screenX);
-    let off = U.clamp(0, lo, hi);
 
-    // Never let a label stack cover the wizard: slide it to the side of the
-    // wizard nearest the chest, keeping it inside the viewport.
+    // Keep the stack inside the safe play area and clear of every HUD panel,
+    // touch control and the wizard. If no clear spot exists, skip the labels
+    // rather than clipping them at an edge or under a HUD panel.
+    const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
+    const minX = insets.l + 8, maxX = W - insets.r - 8;
+    const minY = insets.t + 8, maxY = H - insets.b - 8;
+    let obs = [], obsN = 0;
+    if (RS.UI && RS.UI.collectObstacles) {
+      obsN = RS.UI.collectObstacles(W, H);
+      obs = RS.UI.obstacles || [];
+    }
+    const xLo = minX - screenX + maxPw / 2;
+    const xHi = maxX - screenX - maxPw / 2;
+    const tLo = minY - screenY;
+    const tHi = maxY - total - screenY;
+    if (xLo > xHi || tLo > tHi) return;
+    const off0 = U.clamp(0, xLo, xHi);
+    const top0 = U.clamp(t0, tLo, tHi);
+
+    let playerRect = null;
     if (player) {
       const px = (player.x - camX) * zoom + W / 2;
       const py = (player.y - camY) * zoom + H / 2;
       const halfW = 44 * zoom;
-      const top = 146 * zoom;
-      const pl = px - halfW - screenX, pr = px + halfW - screenX;
-      const pt = py - top - 6 - screenY, pb = py + 8 * zoom - screenY;
-      const stackT = stackTop, stackB = stackTop + total;
-      const overlap = function (o) {
-        return (o + maxPw / 2) > pl && (o - maxPw / 2) < pr && stackB > pt && stackT < pb;
+      playerRect = {
+        l: px - halfW, r: px + halfW,
+        t: py - 146 * zoom - 6, b: py + 8 * zoom,
       };
-      if (overlap(off)) {
-        const left = pl - maxPw / 2 - 10;
-        const right = pr + maxPw / 2 + 10;
-        const first = off <= (pl + pr) / 2 ? left : right;
-        const second = off <= (pl + pr) / 2 ? right : left;
-        const c1 = U.clamp(first, lo, hi);
-        if (!overlap(c1)) off = c1;
-        else off = U.clamp(second, lo, hi);
+    }
+
+    const pad = 6;
+    const blocked = function (x0, y0, x1, y1) {
+      for (let k = 0; k < obsN; k++) {
+        const o = obs[k];
+        if (x1 > o.l - pad && x0 < o.r + pad && y1 > o.t - pad && y0 < o.b + pad) return true;
+      }
+      if (playerRect && x1 > playerRect.l && x0 < playerRect.r && y1 > playerRect.t && y0 < playerRect.b) return true;
+      return false;
+    };
+    let bestOff = off0, bestTop = top0, bestScore = Infinity, found = false;
+    const consider = function (off, top) {
+      const x0 = screenX + off - maxPw / 2, x1 = screenX + off + maxPw / 2;
+      const y0 = screenY + top, y1 = y0 + total;
+      if (x0 < minX || x1 > maxX || y0 < minY || y1 > maxY) return;
+      if (blocked(x0, y0, x1, y1)) return;
+      const sc = Math.abs(top - top0) + Math.abs(off - off0) * 0.6;
+      if (sc < bestScore) { bestScore = sc; bestOff = off; bestTop = top; found = true; }
+    };
+
+    // Horizontal candidates: centered, edges of the play area, and either side
+    // of the wizard (nearest side first).
+    const xCands = [off0, xLo, xHi];
+    if (playerRect) {
+      const leftOff = playerRect.l - screenX - maxPw / 2 - 10;
+      const rightOff = playerRect.r - screenX + maxPw / 2 + 10;
+      if (off0 <= (playerRect.l + playerRect.r) / 2 - screenX) xCands.push(leftOff, rightOff);
+      else xCands.push(rightOff, leftOff);
+    }
+    for (let xi = 0; xi < xCands.length; xi++) {
+      const off = U.clamp(xCands[xi], xLo, xHi);
+      const x0 = screenX + off - maxPw / 2, x1 = screenX + off + maxPw / 2;
+      const yCands = [top0, tLo, tHi];
+      for (let k = 0; k < obsN; k++) {
+        const o = obs[k];
+        if (x1 > o.l - pad && x0 < o.r + pad) {
+          yCands.push(o.t - pad - screenY - total);
+          yCands.push(o.b + pad - screenY);
+        }
+      }
+      if (playerRect && x1 > playerRect.l - pad && x0 < playerRect.r + pad) {
+        yCands.push(playerRect.t - pad - screenY - total);
+        yCands.push(playerRect.b + pad - screenY);
+      }
+      for (let yi = 0; yi < yCands.length; yi++) {
+        consider(off, U.clamp(yCands[yi], tLo, tHi));
       }
     }
+    if (!found) return;
+    const stackTop = bestTop;
+    const off = bestOff;
 
     for (let i = 0; i < max; i++) {
       const it = chosen[i];
@@ -393,7 +447,7 @@
       const tw = ctx.measureText(label).width;
       const pw = Math.min(tw + 18, 250);
       const py = stackTop + i * step;
-      const plateOff = U.clamp(off, pw / 2 + 8 - screenX, Math.max(pw / 2 + 8 - screenX, W - pw / 2 - 8 - screenX));
+      const plateOff = U.clamp(off, minX - screenX + pw / 2, Math.max(minX - screenX + pw / 2, maxX - screenX - pw / 2));
       const plateX = plateOff - pw / 2;
 
       ctx.save();
@@ -2319,25 +2373,6 @@
 
   // Overlay rings and progress meters sized for the art-pack chests & shrines.
   LootSystem.prototype.drawOverlay = function (ctx, time, cam, viewW, viewH) {
-    const c = this.near;
-    if (c && !this.search) {
-      const p = 0.5 + 0.5 * Math.sin(time * 5);
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      ctx.strokeStyle = 'rgba(255,209,102,' + (0.4 + 0.4 * p).toFixed(3) + ')';
-      ctx.lineWidth = 2.6;
-      ctx.setLineDash([8, 6]);
-      ctx.lineDashOffset = -time * 22;
-      const node = !!c.isNode;
-      const rx = node ? c.r + 14 + p * 2 : (c.type === 'drop' ? 22 : (c.type === 'wreck' ? 40 : 62));
-      const ry = node ? (c.r + 14 + p * 2) * 0.62 : (c.type === 'drop' ? 9 : (c.type === 'wreck' ? 16 : 23));
-      const cy = node ? c.h * 0.24 : 8;
-      ctx.beginPath();
-      ctx.ellipse(0, cy, rx + p * 2, ry + p * 1.4, 0, 0, TAU);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-    }
     if (this.search) {
       const s = this.search;
       const sc = s.c;

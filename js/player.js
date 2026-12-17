@@ -927,24 +927,6 @@
     ctx.fill();
     ctx.restore();
 
-    // Prayer aura ring at the wizard's feet.
-    if (this.alive && this.prayerOn) {
-      const pr = 28 + Math.sin(t * 4) * 1.5;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(120,214,255,0.55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(x, y + 6, pr, pr * 0.46, 0, 0, TAU);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(200,240,255,0.3)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(x, y + 6, pr - 5, (pr - 5) * 0.46, 0, 0, TAU);
-      ctx.stroke();
-      ctx.restore();
-    }
-
     ctx.save();
     ctx.translate(x, y);
     const artOk = !!(A && A.hasAnim && A.hasAnim('wizard-idle'));
