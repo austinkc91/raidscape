@@ -309,8 +309,9 @@
       return Math.atan2(r.dy, r.dx);
     }
     if (!this.usedTouch || this.mouseActive) {
-      const wx = cam.x + (this.mouse.x - W / 2);
-      const wy = cam.y + (this.mouse.y - H / 2);
+      const zoom = (cam && cam.zoom) || 1;
+      const wx = cam.x + (this.mouse.x - W / 2) / zoom;
+      const wy = cam.y + (this.mouse.y - H / 2) / zoom;
       return Math.atan2(wy - player.y, wx - player.x);
     }
     return null;

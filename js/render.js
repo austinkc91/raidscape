@@ -449,7 +449,9 @@
     return null;
   }
 
-  function drawFloats(ctx) {
+  function drawFloats(ctx, zoom) {
+    const z = zoom || 1;
+    const cs = 1 / z;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -459,13 +461,17 @@
       const frac = f.life / f.maxLife;
       const alpha = Math.min(1, frac * 2.2);
       const scale = 1 + (1 - frac) * 0.25;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.scale(cs, cs);       // floats stay a fixed readable screen size
       ctx.globalAlpha = alpha;
       ctx.font = '800 ' + Math.round(f.size * scale) + 'px ui-monospace, Menlo, Consolas, monospace';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(8,5,18,0.86)';
-      ctx.strokeText(f.text, f.x, f.y);
+      ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      ctx.fillText(f.text, 0, 0);
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -1242,8 +1248,10 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const compact = W <= 560;
     const touch = input.isTouchUI();
+    const zoom = (cam && cam.zoom) || 1;
     const cx = cam.x + cam.shakeX, cy = cam.y + cam.shakeY;
-    const ox = W / 2 - cx, oy = H / 2 - cy;
+    // Screen offset so worldX maps to worldX * zoom + ox.
+    const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
     const az = raid.activeZone;
     const extracting = !!(az && (az.inside || az.progress > 0.02));
     const insets = RS.UI.safeInsets;
@@ -1258,14 +1266,14 @@
 
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
-      const sx = z.x + ox, sy = z.y + oy;
+      const sx = z.x * zoom + ox, sy = z.y * zoom + oy;
       const active = raid.activeZone === z;
       const dist = distLabel(z, player);
       const onScreen = sx > hudBounds.l + 12 && sx < hudBounds.r - 12 &&
         sy > hudBounds.t + 12 && sy < hudBounds.b - 12 &&
         !pointInObstacles(sx, sy, obs, obsN, 8);
       if (onScreen) {
-        drawZoneTag(ctx, W, H, sx, sy, z.radius, z, dist, active, hudBounds, obs, obsN);
+        drawZoneTag(ctx, W, H, sx, sy, z.radius * zoom, z, dist, active, hudBounds, obs, obsN);
       } else if (!extracting) {
         // While extracting the prompt owns the bottom of the screen; skip arrows then.
         placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
@@ -1311,8 +1319,8 @@
     // Hit marker: an arcane sigil burst around the reticle on desktop, around
     // the raider on touch.
     if (hitT > 0) {
-      const mhx = touch ? player.x + ox : input.mouse.x;
-      const mhy = touch ? player.y + oy : input.mouse.y;
+      const mhx = touch ? player.x * zoom + ox : input.mouse.x;
+      const mhy = touch ? player.y * zoom + oy : input.mouse.y;
       const k = hitT / (hitKill ? 0.34 : 0.18);
       const spread = hitKill ? 13 : 9;
       const len = hitKill ? 8 : 6;
@@ -1389,9 +1397,10 @@
       ctx.restore();
     }
     if (player.hitDirT > 0 && player.alive) {
+      const zoom = (cam && cam.zoom) || 1;
       const cx = cam.x + cam.shakeX, cy = cam.y + cam.shakeY;
-      const px = W / 2 + (player.x - cx);
-      const py = H / 2 + (player.y - cy);
+      const px = W / 2 + (player.x - cx) * zoom;
+      const py = H / 2 + (player.y - cy) * zoom;
       const k = Math.min(1, player.hitDirT / 1.2);
       // hitDir is the spell's travel direction; the attacker is behind it.
       const ang = player.hitDir + Math.PI;
@@ -1425,19 +1434,20 @@
   // Warm additive light pools around campfires and braziers (screen space).
   // Drawn after the fog so flames push through the dusk haze; deterministic
   // flicker keeps it alive without allocations beyond the gradient.
-  function drawFireGlows(ctx, W, H, dpr, world, cam, ox, oy, time) {
+  function drawFireGlows(ctx, W, H, dpr, world, cam, ox, oy, time, zoom) {
     if (!world || !world.fireProps) return;
     const fires = world.fireProps;
     if (!fires.length) return;
+    const z = zoom || (cam && cam.zoom) || 1;
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
-      const sx = f.x + ox, sy = f.y + oy;
-      const r = f.fireType === 'campfire' ? 78 : 62;
+      const sx = f.x * z + ox, sy = f.y * z + oy;
+      const r = (f.fireType === 'campfire' ? 78 : 62) * z;
       if (sx < -r || sx > W + r || sy < -r - 40 || sy > H + r) continue;
-      const cy = f.fireType === 'campfire' ? sy - 12 : sy - 30;
+      const cy = f.fireType === 'campfire' ? sy - 12 * z : sy - 30 * z;
       const flick = 0.9 + 0.06 * Math.sin(time * 8.3 + i * 1.7) + 0.05 * Math.sin(time * 15.7 + i * 2.9);
       const rr = r * (0.96 + 0.04 * Math.sin(time * 5.3 + i));
       const g = ctx.createRadialGradient(sx, cy, 2, sx, cy, rr);

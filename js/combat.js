@@ -1068,7 +1068,9 @@
     }
   };
 
-  Combat.prototype.drawSplats = function (ctx, time) {
+  Combat.prototype.drawSplats = function (ctx, time, zoom) {
+    const z = zoom || 1;
+    const cs = 1 / z;
     for (let i = 0; i < this.splatPool.length; i++) {
       const s = this.splatPool[i];
       if (!s.active || !s.anchor) continue;
@@ -1077,23 +1079,31 @@
       const pop = Math.min(1, s.t / 0.12);
       const scale = 0.62 + 0.38 * (1 - Math.pow(1 - pop, 3));
       const alpha = f > 0.72 ? 1 - (f - 0.72) / 0.28 : 1;
+      // Screen-space rise: the blob floats up 10px and stacks 13px per hit.
       const rise = -10 * f - s.stack * 13;
       const ax = anchor.x;
-      // Sit over the body, below the health bar / nameplate so both stay readable.
-      let ay;
+
+      // Vertical offset from the actor's feet in screen px. Actor art is
+      // world-scaled, so convert its height with zoom; the splat itself stays
+      // a fixed readable size on screen.
+      let ayScreen;
       if (anchor instanceof Enemy) {
         const st = enemyArtStyle(anchor);
-        if (st) ay = anchor.y - st.cellH * st.scale * (anchor.scale || 1) * 0.64 - 10 + rise;
-        else ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
+        if (st) ayScreen = -st.cellH * st.scale * (anchor.scale || 1) * z * 0.64 - 10 + rise;
+        else ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
       } else if (anchor instanceof RS.Player) {
-        ay = anchor.y - 205 * 0.72 * 0.64 - 10 + rise;
+        // Float the player's miss splat clear above the wizard's hat so it
+        // never covers the wizard.
+        ayScreen = -205 * 0.72 * z - 15.5 - 6 + rise;
       } else {
-        ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
+        ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
       }
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(ax, ay);
+      ctx.translate(ax, anchor.y);
+      ctx.scale(cs, cs);          // drawing units below are screen px
+      ctx.translate(0, ayScreen);
       ctx.scale(scale, scale);
 
       // OSRS-style 4-lobed splat blob.
@@ -1678,8 +1688,9 @@
       const cam = this.camera;
       const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
       const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
-      const wx = cx + (input.mouse.x - window.innerWidth / 2);
-      const wy = cy + (input.mouse.y - window.innerHeight / 2);
+      const zoom = (cam && cam.zoom) || 1;
+      const wx = cx + (input.mouse.x - window.innerWidth / 2) / zoom;
+      const wy = cy + (input.mouse.y - window.innerHeight / 2) / zoom;
       let best = null, bestD = Infinity;
       const list = this.enemies;
       for (let i = 0; i < list.length; i++) {
@@ -3220,32 +3231,37 @@
     ctx.restore();
   }
 
-  function osrsHealthPlate(ctx, e, time) {
+  function osrsHealthPlate(ctx, e, time, zoom) {
     if (!e.alive) return;
+    const z = zoom || 1;
+    const cs = 1 / z;
     const s = e.scale || 1;
     const showBar = e.state === 'combat' || e.hpBarT > 0;
     const showPlate = (e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss') && showBar;
     if (!showBar) return;
     const st = enemyArtStyle(e);
-    const w = st ? U.clamp(Math.round(st.shadowR * 2.0 * s), 38, 84) : U.clamp(Math.round(e.r * 2.4 * s), 34, 88);
-    const h = 6;
-    const x = e.x - w / 2;
-    let y;
-    if (st) y = e.y - st.cellH * st.scale * s - 12;
-    else y = e.y - e.r * s * 1.55 - 16;
+    // Screen-px height of the enemy art above its feet.
+    const artTopScreen = st ? st.cellH * st.scale * s * z : e.r * s * 1.55 * z;
+    // The bar sits over the enemy's head at a legible fixed screen size.
+    const w = st ? U.clamp(Math.round(st.shadowR * 2.0 * s * z), 18, 60) : U.clamp(Math.round(e.r * 2.4 * s * z), 18, 60);
+    const h = 5;
     const frac = U.clamp(e.hp / Math.max(1, e.maxHp), 0, 1);
     ctx.save();
+    // Convert to screen-pixel units anchored at the enemy's feet.
+    ctx.translate(e.x, e.y);
+    ctx.scale(cs, cs);
+    ctx.translate(0, -artTopScreen - 12);
     if (showPlate) {
       const label = e.displayName();
       const color = e.affix ? e.affix.color : (RS.RANK_INFO[e.rank] || RS.RANK_INFO.normal).color;
-      ctx.font = '700 13px Georgia, "Times New Roman", serif';
+      ctx.font = '700 12px Georgia, "Times New Roman", serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const tw = ctx.measureText(label).width;
-      const pw = Math.max(80, tw + 26);
-      const ph = 24;
-      const px = e.x - pw / 2;
-      const py = y - 8 - ph - 6;
+      const pw = Math.max(72, tw + 24);
+      const ph = 22;
+      const px = -pw / 2;
+      const py = -ph - 6;
       // plaque
       U.roundRect(ctx, px, py, pw, ph, 4);
       ctx.fillStyle = 'rgba(16,12,8,0.93)';
@@ -3266,23 +3282,22 @@
       ctx.strokeStyle = '#3b2a12'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = color;
       ctx.strokeStyle = 'rgba(20,12,4,0.9)';
-      ctx.lineWidth = 2.4;
-      ctx.strokeText(label, e.x + 4, py + ph / 2 + 1);
+      ctx.lineWidth = 2.2;
+      ctx.strokeText(label, 4, py + ph / 2 + 1);
       ctx.fillStyle = '#ffd98a';
-      ctx.fillText(label, e.x + 4, py + ph / 2 + 1);
-      y = py + ph + 4;
+      ctx.fillText(label, 4, py + ph / 2 + 1);
     }
     // OSRS-style dark bar with red health fill
     ctx.fillStyle = 'rgba(14,9,5,0.92)';
-    U.roundRect(ctx, x - 1.5, y - 1.5, w + 3, h + 3, 2); ctx.fill();
+    U.roundRect(ctx, -w / 2 - 1.5, -1.5, w + 3, h + 3, 2); ctx.fill();
     ctx.strokeStyle = showPlate ? '#c9a45a' : 'rgba(0,0,0,0.85)';
     ctx.lineWidth = 1.3;
     ctx.stroke();
     const fillW = Math.max(1, w * frac);
     ctx.fillStyle = frac > 0.35 ? '#e0322c' : '#ff6a4a';
-    U.roundRect(ctx, x, y, fillW, h, 1.5); ctx.fill();
+    U.roundRect(ctx, -w / 2, 0, fillW, h, 1.5); ctx.fill();
     ctx.fillStyle = 'rgba(255,190,160,0.5)';
-    U.roundRect(ctx, x, y, fillW, 2, 1); ctx.fill();
+    U.roundRect(ctx, -w / 2, 0, fillW, 2, 1); ctx.fill();
     ctx.restore();
   }
 
@@ -3358,18 +3373,18 @@
     }
   };
 
-  Combat.prototype.drawEnemyOverlays = function (ctx, time) {
+  Combat.prototype.drawEnemyOverlays = function (ctx, time, zoom) {
     const list = this.enemies;
     for (let i = 0; i < list.length; i++) {
-      if (!list[i].removed) osrsHealthPlate(ctx, list[i], time);
+      if (!list[i].removed) osrsHealthPlate(ctx, list[i], time, zoom);
     }
   };
 
   // Standalone draw (kept for compatibility): entities then health overlays.
-  Combat.prototype.drawEnemies = function (ctx, time) {
+  Combat.prototype.drawEnemies = function (ctx, time, zoom) {
     const list = this.enemies;
     for (let i = 0; i < list.length; i++) this.drawEnemyEntity(ctx, list[i], time);
-    this.drawEnemyOverlays(ctx, time);
+    this.drawEnemyOverlays(ctx, time, zoom);
   };
 
   RS.Combat = Combat;

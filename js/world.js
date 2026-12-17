@@ -22,11 +22,20 @@
   const BORDER_BAND = 58;
 
   // ---- shared prop tables (art key, scale, footprint radius, shadow) ----
+  // Layout scales (colliders, footprints, placement rng) are kept at their
+  // original values so raid generation stays deterministic; the *_ART_MUL
+  // factors only change how big the art is drawn. Art is tuned against the
+  // wizard's world height (205 * 0.72 = 147.6 px): ruin walls read about
+  // wizard height or a little taller, trees tower well above the wizard, and
+  // chests stay small beside them.
   const WALL_SCALE = 0.34;
+  const WALL_ART_MUL = 0.37 / 0.34;   // long wall 398 * 0.37 = 147 px = wizard height
   const PILLAR_TALL_SCALE = 0.42;
   const PILLAR_SHORT_SCALE = 0.42;
-  const CAMPFIRE_SCALE = 0.5;
   const BRAZIER_SCALE = 0.46;
+  const TREE_SCALE_MUL = 1.18;        // tree art 0.45-0.6 of 512px -> ~1.8x wizard
+  const BOULDER_ART_MUL = 0.75;       // mossy boulders drawn at ~0.27-0.36
+  const CAMPFIRE_ART_MUL = 0.84;      // campfire ring drawn at ~0.30-0.34
 
   // Art-pack tile keys.
   const TILE_GRASS = 'tiles/ground-mossy-grass';
@@ -44,12 +53,12 @@
     DECAL_WHITE.push('props/decals/decal-flowers-white-' + n);
   }
   const COVER_KEYS = [
-    { key: 'props/flowers-white-patch', weight: 20, minS: 0.36, maxS: 0.56 },
-    { key: 'props/flowers-purple-patch', weight: 16, minS: 0.36, maxS: 0.56 },
-    { key: 'props/flowers-wild-meadow', weight: 16, minS: 0.34, maxS: 0.54 },
-    { key: 'props/fern-clump', weight: 28, minS: 0.38, maxS: 0.56 },
-    { key: 'props/grass-clump-tall', weight: 26, minS: 0.38, maxS: 0.56 },
-    { key: 'props/bush-round', weight: 18, minS: 0.36, maxS: 0.52 },
+    { key: 'props/flowers-white-patch', weight: 20, minS: 0.28, maxS: 0.42 },
+    { key: 'props/flowers-purple-patch', weight: 16, minS: 0.28, maxS: 0.42 },
+    { key: 'props/flowers-wild-meadow', weight: 16, minS: 0.27, maxS: 0.41 },
+    { key: 'props/fern-clump', weight: 28, minS: 0.30, maxS: 0.44 },
+    { key: 'props/grass-clump-tall', weight: 26, minS: 0.30, maxS: 0.44 },
+    { key: 'props/bush-round', weight: 18, minS: 0.28, maxS: 0.40 },
   ];
 
   // Winding dirt paths through the forest.
@@ -293,6 +302,7 @@
     opts = opts || {};
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
     const artW = a ? a.w * scale : 150;
+    const visW = a ? a.w * scale * WALL_ART_MUL : 150;
     let w, h, cy;
     if (kind === 'long') {
       w = artW * 0.66; h = 34; cy = y - 10;
@@ -301,12 +311,12 @@
     } else {
       w = artW * 0.5; h = 36; cy = y - 10;
     }
-    this._addProp(key, x, y, scale, {
+    this._addProp(key, x, y, scale * WALL_ART_MUL, {
       flip: opts.flip,
       ruinWall: true,
       wallKind: kind,
       halfW: w / 2,
-      shadow: { rx: artW * 0.38, ry: 13, ox: 2, oy: 4, alpha: 0.34 },
+      shadow: { rx: visW * 0.38, ry: 13, ox: 2, oy: 4, alpha: 0.34 },
     });
     this._addBoxCollider(x, cy, w, h);
   };
@@ -322,6 +332,7 @@
   };
 
   World.prototype._addTree = function (key, x, y, scale, r, flip) {
+    scale *= TREE_SCALE_MUL;
     const base = key === 'props/tree-oak' ? 62 : (key === 'props/tree-pine-2' ? 33 : (key === 'props/tree-dead' ? 34 : 27));
     const f = scale / 0.44;
     this._addProp(key, x, y, scale, {
@@ -334,19 +345,22 @@
   World.prototype._addBoulder = function (key, x, y, scale, flip) {
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
     const artW = a ? a.w * scale : 130;
-    this._addProp(key, x, y, scale, {
+    const visW = artW * BOULDER_ART_MUL;
+    this._addProp(key, x, y, scale * BOULDER_ART_MUL, {
       flip: flip,
-      shadow: { rx: artW * 0.44, ry: 16, ox: 2, oy: 5, alpha: 0.34 },
+      shadow: { rx: visW * 0.44, ry: 16, ox: 2, oy: 5, alpha: 0.34 },
     });
     this._addCircleCollider(x, y - 8, Math.max(20, artW * 0.29));
   };
 
-  World.prototype._addFire = function (key, x, y, scale, fireType) {
+  World.prototype._addFire = function (key, x, y, scale, fireType, artMul) {
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
     const artW = a ? a.w * scale : 110;
-    this._addProp(key, x, y, scale, {
+    const mul = artMul || 1;
+    const visW = artW * mul;
+    this._addProp(key, x, y, scale * mul, {
       fireType: fireType,
-      shadow: { rx: artW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
+      shadow: { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
     });
     this._addCircleCollider(x, y - 4, Math.max(12, artW * 0.16));
   };
@@ -523,7 +537,7 @@
     // ---- campfires & braziers ----
     for (let i = 0; i < CAMPFIRES.length; i++) {
       const f = CAMPFIRES[i];
-      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire');
+      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL);
     }
     for (let i = 0; i < BRAZIERS.length; i++) {
       const b = BRAZIERS[i];

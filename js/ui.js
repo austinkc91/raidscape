@@ -785,10 +785,12 @@
     // base terrain map (160x160, map occupies y0..y0+121.6)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
-    // camera viewport
+    // camera viewport (the zoomed-out view covers more of the world map)
+    const zoom = (cam && cam.zoom) || 1;
+    const vw = viewW / zoom, vh = viewH / zoom;
     c.strokeStyle = 'rgba(255,226,170,0.30)';
     c.lineWidth = 1.1;
-    c.strokeRect(cam.x * s - viewW * s / 2, y0 + cam.y * s - viewH * s / 2, viewW * s, viewH * s);
+    c.strokeRect(cam.x * s - vw * s / 2, y0 + cam.y * s - vh * s / 2, vw * s, vh * s);
 
     // loot markers (containers, nodes, drops)
     if (lootSys && lootSys.drawMinimap) {

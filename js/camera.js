@@ -24,11 +24,20 @@
     this.trauma = 0;
   };
 
+  // Zoom so the visible world is a fixed height regardless of the screen size:
+  // wide framing on landscape phones, the same world band on desktop.
+  Camera.prototype.zoomFor = function (viewW, viewH) {
+    const target = RS.CFG.camera.viewHeight || 1050;
+    return U.clamp(viewH / target, 0.28, 1.4);
+  };
+
   Camera.prototype.clampTo = function (world, viewW, viewH) {
-    if (world.w <= viewW) this.x = world.w / 2;
-    else this.x = U.clamp(this.x, viewW / 2, world.w - viewW / 2);
-    if (world.h <= viewH) this.y = world.h / 2;
-    else this.y = U.clamp(this.y, viewH / 2, world.h - viewH / 2);
+    this.zoom = this.zoomFor(viewW, viewH);
+    const vw = viewW / this.zoom, vh = viewH / this.zoom;
+    if (world.w <= vw) this.x = world.w / 2;
+    else this.x = U.clamp(this.x, vw / 2, world.w - vw / 2);
+    if (world.h <= vh) this.y = world.h / 2;
+    else this.y = U.clamp(this.y, vh / 2, world.h - vh / 2);
   };
 
   Camera.prototype.addShake = function (amount) {

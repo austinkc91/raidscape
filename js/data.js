@@ -18,7 +18,10 @@
       accel: 2500,    // px/s^2
       friction: 2900,
     },
-    camera: { follow: 7.0, lookAhead: 44 },
+    // `viewHeight` is the world area (px) visible vertically, so the camera
+    // zooms out on short landscape phone screens and the wizard reads about
+    // 1/7 of the viewport height (matching the mockup's wide framing).
+    camera: { follow: 7.0, lookAhead: 44, viewHeight: 1050 },
   };
 
   RS.TILE = {

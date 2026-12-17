@@ -424,8 +424,9 @@
     let sx = (ctx && ctx.W ? ctx.W : window.innerWidth) / 2;
     let sy = (ctx && ctx.H ? ctx.H : window.innerHeight) / 2;
     if (ctx && ctx.player && ctx.camera) {
-      sx = ctx.W / 2 + (ctx.player.x - ctx.camera.x - ctx.camera.shakeX);
-      sy = ctx.H / 2 + (ctx.player.y - ctx.camera.y - ctx.camera.shakeY) - 46;
+      const zoom = ctx.camera.zoom || 1;
+      sx = ctx.W / 2 + (ctx.player.x - ctx.camera.x - ctx.camera.shakeX) * zoom;
+      sy = ctx.H / 2 + (ctx.player.y - ctx.camera.y - ctx.camera.shakeY) * zoom - 46;
     }
     sx += (Math.random() - 0.5) * 26;
     sy -= idx * 23 + Math.random() * 6;
