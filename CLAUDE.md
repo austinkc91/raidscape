@@ -133,7 +133,7 @@ skeleton (ranged shards), zombie, goblin, spider, raider (hostile scavenger) —
 - Keep data (items, recipes, enemies, skills, maps) in data-driven tables so content is easy to add.
 
 ## Workflow rules
-- **This model is text-only: never inspect PNG/JPG screenshots or mockups with Python, PIL, sips, Puppeteer, or bash, and never run `gate.sh` or `smoke.js` yourself. Read only the relevant JS/HTML/CSS files from the code map below, edit the code directly, and finish — the loop's gate runs tests and screenshots automatically after you finish.**
+- **You can see images: open PNG/JPG screenshots and mockups with the Read tool and look at them to check your work against the locked mockup (`~/raidscape-loop/design/mobile-gameplay.jpg`). Look, don't measure: never inspect images with Python, PIL, sips or bash scripts, and never run `gate.sh` or `smoke.js` yourself. Read only the relevant JS/HTML/CSS files from the code map below, edit the code directly, and finish — the loop's gate runs tests and screenshots automatically after you finish.**
 - **Do not run git commit, git push, or change branches.** The loop around you commits and publishes your work after an automated check (page loads in headless Chrome on desktop and iPhone sizes with zero console errors, all JS parses).
 - Don't delete the work of earlier tasks unless you are replacing it with something better.
 - Update README.md's feature list when you add something players would notice.
