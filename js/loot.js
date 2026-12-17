@@ -142,10 +142,14 @@
   }
 
   // Art-pack loot geometry: chest art scale + beam/label anchor heights per type.
+  // Chests are 0.34 (98 world px tall, ~0.66 of the wizard's 147.6px height)
+  // so they read small next to the wizard like the mockup.
+  const CHEST_SCALE = 0.34;
   function lootGeo(con) {
-    if (con.type === 'crate') return { scale: 0.48, beamBase: -54, labelTop: -139, glintY: -124 };
-    if (con.type === 'locker') return { scale: 0.42, beamBase: -46, labelTop: -122, glintY: -110 };
-    if (con.type === 'wreck') return { scale: 0.5, beamBase: -74, labelTop: -152, glintY: -108 };
+    if (con.type === 'crate' || con.type === 'locker') {
+      return { scale: CHEST_SCALE, beamBase: -38, labelTop: -99, glintY: -88 };
+    }
+    if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, labelTop: -134, glintY: -95 };
     return { scale: 0.4, beamBase: -8, labelTop: -54, glintY: -24 };
   }
 
@@ -299,7 +303,7 @@
     ctx.restore();
   }
 
-  function drawLootLabels(ctx, con, time, cam, viewW, viewH) {
+  function drawLootLabels(ctx, con, time, cam, viewW, viewH, player) {
     const items = lootItemsOf(con);
     if (!items) return;
     const chosen = [];
@@ -319,24 +323,69 @@
       return a.def.name < b.def.name ? -1 : (a.def.name > b.def.name ? 1 : 0);
     });
     const max = Math.min(3, chosen.length);
-    const camX = cam ? cam.x : con.x;
-    const camY = cam ? cam.y : con.y;
-    const screenX = con.x - camX + viewW / 2;
-    const screenY = con.y - camY + viewH / 2;
+    const zoom = (cam && cam.zoom) || 1;
+    const cs = 1 / zoom;
+    const W = viewW || window.innerWidth || 1280;
+    const H = viewH || window.innerHeight || 800;
+    const camX = cam ? cam.x + (cam.shakeX || 0) : con.x;
+    const camY = cam ? cam.y + (cam.shakeY || 0) : con.y;
+    const screenX = (con.x - camX) * zoom + W / 2;
+    const screenY = (con.y - camY) * zoom + H / 2;
     // Only show labels when the container itself sits in the view; a chest
     // just below the bottom edge would otherwise pin its label to the HUD.
-    if (screenX < 24 || screenX > viewW - 24 || screenY < 48 || screenY > viewH - 20) return;
+    if (screenX < 24 || screenX > W - 24 || screenY < 48 || screenY > H - 20) return;
 
     const geo = lootGeo(con);
     const ph = 18, step = 20;
     const total = max * step - (step - ph);
-    // Stacked labels sit right above the chest lid, with the beams rising past them.
-    const stackTop = geo.labelTop - total;
+    // Stacked labels sit above the chest lid, with the beams rising past them.
+    // They are counter-scaled so the text stays legible at any camera zoom:
+    // the chest base is the local origin, and local units are screen pixels.
+    const stackTop = geo.labelTop * zoom - total;
+
     ctx.save();
     ctx.translate(con.x, con.y);
+    ctx.scale(cs, cs);
     ctx.font = '700 11px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+
+    // Widest plate decides the stack's horizontal footprint.
+    let maxPw = 0;
+    for (let i = 0; i < max; i++) {
+      const it = chosen[i];
+      const label = it.def.name + (it.count > 1 ? ' ×' + it.count : '');
+      const pw = Math.min(ctx.measureText(label).width + 18, 250);
+      if (pw > maxPw) maxPw = pw;
+    }
+    const lo = maxPw / 2 + 8 - screenX;
+    const hi = Math.max(lo, W - maxPw / 2 - 8 - screenX);
+    let off = U.clamp(0, lo, hi);
+
+    // Never let a label stack cover the wizard: slide it to the side of the
+    // wizard nearest the chest, keeping it inside the viewport.
+    if (player) {
+      const px = (player.x - camX) * zoom + W / 2;
+      const py = (player.y - camY) * zoom + H / 2;
+      const halfW = 44 * zoom;
+      const top = 146 * zoom;
+      const pl = px - halfW - screenX, pr = px + halfW - screenX;
+      const pt = py - top - 6 - screenY, pb = py + 8 * zoom - screenY;
+      const stackT = stackTop, stackB = stackTop + total;
+      const overlap = function (o) {
+        return (o + maxPw / 2) > pl && (o - maxPw / 2) < pr && stackB > pt && stackT < pb;
+      };
+      if (overlap(off)) {
+        const left = pl - maxPw / 2 - 10;
+        const right = pr + maxPw / 2 + 10;
+        const first = off <= (pl + pr) / 2 ? left : right;
+        const second = off <= (pl + pr) / 2 ? right : left;
+        const c1 = U.clamp(first, lo, hi);
+        if (!overlap(c1)) off = c1;
+        else off = U.clamp(second, lo, hi);
+      }
+    }
+
     for (let i = 0; i < max; i++) {
       const it = chosen[i];
       const rar = RS.RARITY[it.def.rarity] || RS.RARITY.uncommon;
@@ -344,11 +393,8 @@
       const tw = ctx.measureText(label).width;
       const pw = Math.min(tw + 18, 250);
       const py = stackTop + i * step;
-      // Keep labels inside the viewport with a small margin.
-      const minOff = (pw / 2 + 8) - screenX;
-      const maxOff = (viewW - pw / 2 - 8) - screenX;
-      const off = U.clamp(0, minOff, Math.max(minOff, maxOff));
-      const plateX = off - pw / 2;
+      const plateOff = U.clamp(off, pw / 2 + 8 - screenX, Math.max(pw / 2 + 8 - screenX, W - pw / 2 - 8 - screenX));
+      const plateX = plateOff - pw / 2;
 
       ctx.save();
       U.roundRect(ctx, plateX, py, pw, ph, 3.5);
@@ -359,9 +405,9 @@
       ctx.stroke();
       ctx.strokeStyle = 'rgba(8, 5, 2, 0.9)';
       ctx.lineWidth = 2.2;
-      ctx.strokeText(label, off, py + ph / 2 + 1);
+      ctx.strokeText(label, plateOff, py + ph / 2 + 1);
       ctx.fillStyle = rar.color;
-      ctx.fillText(label, off, py + ph / 2 + 1);
+      ctx.fillText(label, plateOff, py + ph / 2 + 1);
       ctx.restore();
     }
     ctx.restore();
@@ -1204,8 +1250,8 @@
 
   function drawContainerArt(ctx, con, time) {
     switch (con.type) {
-      case 'crate': return drawChestArt(ctx, con, time, 0.48, 'gold');
-      case 'locker': return drawChestArt(ctx, con, time, 0.42, 'steel');
+      case 'crate': return drawChestArt(ctx, con, time, CHEST_SCALE, 'gold');
+      case 'locker': return drawChestArt(ctx, con, time, CHEST_SCALE, 'steel');
       case 'wreck': return drawShrineArt(ctx, con, time);
       case 'drop': return osrsDropArt(ctx, con, time);
     }
@@ -1286,25 +1332,26 @@
     if (!ok) { osrsShrineArt(ctx, con, time); return; }
     const open = con.state !== 'closed';
     const empty = con.state === 'empty';
-    RS.Assets.drawAsset(ctx, key, 0, 0, 0.5, { alpha: empty ? 0.55 : 1 });
+    const scale = 0.44;
+    RS.Assets.drawAsset(ctx, key, 0, 0, scale, { alpha: empty ? 0.55 : 1 });
     const p = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed % 70));
-    const gy = -86;
+    const gy = -86 * (scale / 0.5);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(0, gy, 2, 0, gy, 36 + 7 * p);
+    const g = ctx.createRadialGradient(0, gy, 2, 0, gy, (36 + 7 * p) * (scale / 0.5));
     g.addColorStop(0, 'rgba(170,240,255,' + ((open ? 0.44 : 0.24) + 0.2 * p).toFixed(3) + ')');
     g.addColorStop(0.5, 'rgba(90,190,255,' + ((open ? 0.2 : 0.1) + 0.1 * p).toFixed(3) + ')');
     g.addColorStop(1, 'rgba(90,190,255,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(0, gy, 36 + 7 * p, 24 + 4 * p, 0, 0, TAU);
+    ctx.ellipse(0, gy, (36 + 7 * p) * (scale / 0.5), (24 + 4 * p) * (scale / 0.5), 0, 0, TAU);
     ctx.fill();
     if (open && !empty) {
       // Crystal sparks drifting up from the bowl.
       for (let i = 0; i < 4; i++) {
         const tt = (time * 0.5 + i * 0.27) % 1;
-        const mx = Math.sin(i * 1.7 + time * 1.3) * 10;
-        const my = gy - 8 - tt * 46;
+        const mx = Math.sin(i * 1.7 + time * 1.3) * 10 * (scale / 0.5);
+        const my = gy - 8 * (scale / 0.5) - tt * 46 * (scale / 0.5);
         ctx.fillStyle = 'rgba(190,248,255,' + ((1 - tt) * 0.8).toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(mx, my, 1.2 + (1 - tt) * 1.4, 0, TAU);
@@ -1830,11 +1877,22 @@
     const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
     const left = cx - viewW / 2 - 110, right = cx + viewW / 2 + 110;
     const top = cy - viewH / 2 - 250, bottom = cy + viewH / 2 + 40;
+    // The wizard is the focal point of the raid: chests, beams and labels must
+    // never cover it. Any container whose base sits in front of (below) the
+    // wizard is slotted just behind the wizard in the y-sorted scene, so the
+    // wizard's art and the chest/beam art never occlude the wizard's body.
+    const py = this.player ? this.player.y : Infinity;
     for (let i = 0; i < this.containers.length; i++) {
       const c = this.containers[i];
       if (c.x > left && c.x < right && c.y > top && c.y < bottom) {
+        const chestSort = Math.min(c.y, py - 0.1);
+        if (lootItemsOf(c)) {
+          if (!c._beam) c._beam = { _draw: 'beam', con: c, _sortY: chestSort + 0.05 };
+          c._beam._sortY = Math.min(c.y + 0.5, py - 0.05);
+          list.push(c._beam);
+        }
         c._draw = 'loot';
-        c._sortY = c.y;
+        c._sortY = chestSort;
         list.push(c);
       }
     }
@@ -1846,6 +1904,14 @@
         list.push(n);
       }
     }
+  };
+
+  LootSystem.prototype.drawBeamEntity = function (ctx, con, time) {
+    if (!lootItemsOf(con)) return;
+    ctx.save();
+    ctx.translate(con.x, con.y);
+    drawLootBeams(ctx, con, time);
+    ctx.restore();
   };
 
   LootSystem.prototype.drawEntity = function (ctx, con, time) {
@@ -2277,13 +2343,16 @@
       const sc = s.c;
       const frac = U.clamp(s.t / s.time, 0, 1);
       const nodeKind = s.kind === 'node';
+      const zoom = (cam && cam.zoom) || 1;
       let ryOff = 64;
       if (!nodeKind) {
         ryOff = sc.type === 'drop' ? 56 : (sc.type === 'wreck' ? 154 : (sc.type === 'locker' ? 126 : 142));
       }
-      const ry = sc.y - ryOff;
+      // Counter-scaled so the ring keeps its size at any camera zoom.
       ctx.save();
-      ctx.translate(sc.x, ry);
+      ctx.translate(sc.x, sc.y);
+      ctx.scale(1 / zoom, 1 / zoom);
+      ctx.translate(0, -ryOff * zoom);
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(20,14,8,0.85)';
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
@@ -2305,7 +2374,7 @@
     const vh = viewH || window.innerHeight || 800;
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
-      drawLootLabels(ctx, list[i], time, cam || this.camera, vw, vh);
+      drawLootLabels(ctx, list[i], time, cam || this.camera, vw, vh, this.player);
     }
   };
 

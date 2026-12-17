@@ -48,6 +48,10 @@
     canvas.style.height = H + 'px';
     RS.Render.resize(W, H, dpr);
     RS.UI.updateLayout(W, H);
+    // Keep the camera zoom + bounds in sync when the window/orientation changes
+    // while a raid (or the title drift) is running.
+    if (camera && world) camera.clampTo(world, W, H);
+    if (titleCam && titleWorld) titleCam.clampTo(titleWorld, W, H);
   }
 
   // ---------------------------------------------------------------- flow
@@ -291,13 +295,17 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#070b10';
     ctx.fillRect(0, 0, W, H);
+    const zoom = titleCam.zoom || 1;
     const cx = titleCam.x, cy = titleCam.y;
+    const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
     ctx.save();
-    ctx.translate(W / 2 - cx, H / 2 - cy);
-    titleWorld.draw(ctx, cx, cy, W, H);
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cx, -cy);
+    titleWorld.draw(ctx, cx, cy, W / zoom, H / zoom);
     RS.Render.drawZones(ctx, { zones: titleZones, activeZone: null }, state.time);
     ctx.restore();
-    RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, W / 2 - cx, H / 2 - cy, state.time);
+    RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, ox, oy, state.time, zoom);
     RS.Render.drawVignette(ctx, W, H);
   }
 
@@ -307,23 +315,30 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#070b10';
     ctx.fillRect(0, 0, W, H);
+    const zoom = camera.zoom || 1;
     const cx = camera.x + camera.shakeX, cy = camera.y + camera.shakeY;
-    const ox = W / 2 - cx, oy = H / 2 - cy;
+    // Screen offset such that worldX maps to worldX * zoom + ox.
+    const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
+    const vw = W / zoom, vh = H / zoom;
     ctx.save();
-    ctx.translate(ox, oy);
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cx, -cy);
 
-    // Painted forest ground, extraction rings, loot beams, telegraphs and
-    // ambient particles sit beneath the y-sorted actor layer.
-    world.drawGround(ctx, cx, cy, W, H);
+    // Painted forest ground, extraction rings, telegraphs and ambient
+    // particles sit beneath the y-sorted actor layer.
+    world.drawGround(ctx, cx, cy, vw, vh);
     RS.Render.drawZones(ctx, raid, state.time);
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
 
-    // Unified depth-sorted scene: props, loot containers/nodes, enemies and
-    // the wizard share one list so overlapping art layers naturally.
-    const scene = world.beginScene(cx, cy, W, H);
-    if (lootSys) lootSys.collectDrawables(scene, camera, W, H);
-    if (combat) combat.collectEnemies(scene, camera, W, H);
+    // Unified depth-sorted scene: props, loot containers/nodes (plus their
+    // rarity beams), enemies and the wizard share one list so overlapping art
+    // layers naturally. Beams rise from the chest in depth order so a wizard
+    // standing in front of a chest occludes the beam instead of being covered.
+    const scene = world.beginScene(cx, cy, vw, vh);
+    if (lootSys) lootSys.collectDrawables(scene, camera, vw, vh);
+    if (combat) combat.collectEnemies(scene, camera, vw, vh);
     if (player) {
       player._draw = 'player';
       player._sortY = player.y;
@@ -334,24 +349,23 @@
       const e = scene[i];
       if (e._draw === 'prop') world.drawProp(ctx, e);
       else if (e._draw === 'loot' && lootSys) lootSys.drawEntity(ctx, e, state.time);
+      else if (e._draw === 'beam' && lootSys) lootSys.drawBeamEntity(ctx, e.con, state.time);
       else if (e._draw === 'enemy' && combat) combat.drawEnemyEntity(ctx, e, state.time);
       else if (e._draw === 'player') e.draw(ctx);
     }
 
-    // Additive rarity beams read over the scene (and props behind chests) as
-    // light, so they are drawn above the actor layer.
-    if (lootSys) lootSys.drawBeams(ctx, state.time, camera, W, H);
     if (combat) combat.drawProjectiles(ctx);
     if (combat) combat.drawEffects(ctx, state.time);
-    if (combat) combat.drawEnemyOverlays(ctx, state.time);
-    if (combat) combat.drawSplats(ctx, state.time);
+    if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
+    if (combat) combat.drawSplats(ctx, state.time, zoom);
     if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
-    RS.Render.drawFloats(ctx);
+    RS.Render.drawFloats(ctx, zoom);
     ctx.restore();
 
-    RS.Render.drawFog(ctx, W, H, dpr, player.x + ox, player.y + oy, player.angle, state.time);
-    RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time);
-    RS.Render.drawAtmosphere(ctx, W, H, player.x + ox, player.y + oy, player.angle, state.time);
+    const px = player.x * zoom + ox, py = player.y * zoom + oy;
+    RS.Render.drawFog(ctx, W, H, dpr, px, py, player.angle, state.time);
+    RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
+    RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
     if (hudVisible) {
