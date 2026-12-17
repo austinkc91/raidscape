@@ -141,6 +141,14 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
   }
 
+  // Art-pack loot geometry: chest art scale + beam/label anchor heights per type.
+  function lootGeo(con) {
+    if (con.type === 'crate') return { scale: 0.48, beamBase: -54, labelTop: -139, glintY: -124 };
+    if (con.type === 'locker') return { scale: 0.42, beamBase: -46, labelTop: -122, glintY: -110 };
+    if (con.type === 'wreck') return { scale: 0.5, beamBase: -74, labelTop: -152, glintY: -108 };
+    return { scale: 0.4, beamBase: -8, labelTop: -54, glintY: -24 };
+  }
+
   function glintStar(ctx, x, y, s, a) {
     ctx.save();
     ctx.translate(x, y);
@@ -168,10 +176,10 @@
     const seed = con.seed % 97;
     const pulse = 0.5 + 0.5 * Math.sin(time * 2.6 + seed * 0.11);
     const strength = con.glintRank >= 4 ? 1 : (con.glintRank === 3 ? 0.84 : 0.7);
-    const hy = -con.h / 2 - 9;
+    const hy = lootGeo(con).glintY;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const haloR = 20 + 10 * pulse * strength;
+    const haloR = 26 + 10 * pulse * strength;
     const hg = ctx.createRadialGradient(0, hy, 1, 0, hy, haloR);
     hg.addColorStop(0, hexA(rar.color, 0.34 * strength * (0.55 + 0.45 * pulse)));
     hg.addColorStop(1, hexA(rar.color, 0));
@@ -184,7 +192,7 @@
       const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ph));
       const sx = (i === 0 ? 0 : (i === 1 ? -con.w * 0.36 : con.w * 0.36));
       const sy = hy - (i === 0 ? 3 : 1) + (i === 1 ? 1 : (i === 2 ? -2 : 0));
-      glintStar(ctx, sx, sy, (2.6 + 2.8 * tw) * strength, tw * strength);
+      glintStar(ctx, sx, sy, (3.2 + 3.2 * tw) * strength, tw * strength);
     }
     ctx.restore();
   }
@@ -216,10 +224,15 @@
     }
     if (!beams.length) return;
     beams.sort(function (a, b) { return (b.rank - a.rank) || (a.i - b.i); });
+
+    const geo = lootGeo(con);
     const n = Math.min(beams.length, 3);
-    const baseY = con.h * 0.34;
-    const spread = Math.min(con.w * 0.86, 44);
+    const isDrop = con.type === 'drop';
     const seedPh = (con.seed % 29) * 0.13;
+    const spread = n === 1 ? 0 : (n === 2 ? 20 : 34);
+    const baseY = geo.beamBase;
+    const assets = RS.Assets;
+    const useArt = !!(assets && assets.hasAnim && assets.hasAnim('fx-lootbeam'));
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -228,57 +241,55 @@
       const tx = n === 1 ? 0 : ((i / (n - 1)) - 0.5) * 2;
       const bx = tx * spread;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3.1 + i * 1.3 + seedPh);
-      const height = 132 + b.rank * 42 + 10 * pulse;
-      const w = 7 + b.rank * 2.3 + pulse * 1.6;
+      const scale = (isDrop ? 0.36 : 0.56) + b.rank * 0.04 + 0.015 * pulse;
+      const beamH = 262 * scale;
+      const topY = baseY - beamH;
 
-      // Glowing ground pool.
-      const poolR = 26 + b.rank * 4;
-      const gp = ctx.createRadialGradient(bx, baseY, 0, bx, baseY, poolR);
-      gp.addColorStop(0, hexA(b.color, 0.64 + 0.14 * pulse));
-      gp.addColorStop(0.42, hexA(b.color, 0.28));
+      // Glowing ground pool at the chest mouth.
+      const poolR = (isDrop ? 16 : 26) + b.rank * 5;
+      const gp = ctx.createRadialGradient(bx, baseY + 2, 0, bx, baseY + 2, poolR);
+      gp.addColorStop(0, hexA(b.color, 0.6 + 0.16 * pulse));
+      gp.addColorStop(0.45, hexA(b.color, 0.24));
       gp.addColorStop(1, hexA(b.color, 0));
       ctx.fillStyle = gp;
       ctx.beginPath();
-      ctx.ellipse(bx, baseY, poolR, poolR * 0.38, 0, 0, TAU);
+      ctx.ellipse(bx, baseY + 2, poolR, poolR * 0.42, 0, 0, TAU);
       ctx.fill();
 
-      // Tall tapered pillar of light, coloured by rarity.
-      const topY = baseY - height;
-      const lg = ctx.createLinearGradient(0, baseY, 0, topY);
-      lg.addColorStop(0, hexA(b.color, 0.96));
-      lg.addColorStop(0.22, hexA(b.color, 0.82));
-      lg.addColorStop(0.5, hexA(b.color, 0.6));
-      lg.addColorStop(0.78, hexA(b.color, 0.3));
-      lg.addColorStop(1, hexA(b.color, 0));
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.moveTo(bx - w, baseY + 2);
-      ctx.lineTo(bx - w * 0.38, topY);
-      ctx.lineTo(bx + w * 0.38, topY);
-      ctx.lineTo(bx + w, baseY + 2);
-      ctx.closePath();
-      ctx.fill();
-
-      // Bright inner streak near the base (kept narrow so the rarity colour reads).
-      const cg = ctx.createLinearGradient(0, baseY, 0, topY);
-      cg.addColorStop(0, 'rgba(255,255,255,' + (0.5 + 0.16 * pulse).toFixed(3) + ')');
-      cg.addColorStop(0.2, 'rgba(255,255,255,' + (0.3 + 0.12 * pulse).toFixed(3) + ')');
-      cg.addColorStop(0.62, 'rgba(255,255,255,0.08)');
-      cg.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.moveTo(bx - w * 0.3, baseY);
-      ctx.lineTo(bx - w * 0.12, topY);
-      ctx.lineTo(bx + w * 0.12, topY);
-      ctx.lineTo(bx + w * 0.3, baseY);
-      ctx.closePath();
-      ctx.fill();
+      if (useArt) {
+        // Raidscape loot-beam strip tinted to the item's rarity colour.
+        ctx.save();
+        ctx.globalAlpha = 0.82 + 0.12 * pulse;
+        assets.drawTintedAnim(ctx, 'fx-lootbeam', b.color, bx, baseY, { scale: scale, t: time + i * 0.11, alpha: 1 });
+        ctx.restore();
+        // White-gold core of the art strip, a touch smaller.
+        ctx.save();
+        ctx.globalAlpha = 0.34 + 0.1 * pulse;
+        assets.drawAnim(ctx, 'fx-lootbeam', bx, baseY, { scale: scale * 0.88, t: time + i * 0.11, alpha: 1 });
+        ctx.restore();
+      } else {
+        // Fallback pillar if the art pack is unavailable.
+        const w = 7 + b.rank * 2.3 + pulse * 1.6;
+        const lg = ctx.createLinearGradient(0, baseY, 0, topY);
+        lg.addColorStop(0, hexA(b.color, 0.95));
+        lg.addColorStop(0.3, hexA(b.color, 0.72));
+        lg.addColorStop(0.7, hexA(b.color, 0.32));
+        lg.addColorStop(1, hexA(b.color, 0));
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(bx - w, baseY + 2);
+        ctx.lineTo(bx - w * 0.3, topY);
+        ctx.lineTo(bx + w * 0.3, topY);
+        ctx.lineTo(bx + w, baseY + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       // Rising motes drifting up the beam.
       for (let m = 0; m < 5; m++) {
         const tt = (time * (0.46 + m * 0.1) + seedPh + i * 0.31 + m * 0.27) % 1;
-        const mx = bx + Math.sin(i * 2.1 + m * 1.7 + tt * 5.4) * w * 0.85;
-        const my = baseY - tt * height * 0.92;
+        const mx = bx + Math.sin(i * 2.1 + m * 1.7 + tt * 5.4) * (8 + b.rank * 1.6);
+        const my = baseY - tt * beamH * 0.92;
         ctx.fillStyle = hexA(b.color, (1 - tt) * 0.9);
         ctx.beginPath();
         ctx.arc(mx, my, 1.1 + (1 - tt) * 1.4, 0, TAU);
@@ -292,11 +303,14 @@
     const items = lootItemsOf(con);
     if (!items) return;
     const chosen = [];
+    const seen = {};
     for (let i = 0; i < items.length; i++) {
       const def = RS.ITEMS[items[i].id];
       if (!def) continue;
       const rank = RS.RARITY_ORDER.indexOf(def.rarity);
       if (rank < 1) continue;
+      if (seen[def.name]) continue;
+      seen[def.name] = true;
       chosen.push({ def: def, count: items[i].count, rank: rank });
     }
     if (!chosen.length) return;
@@ -309,12 +323,15 @@
     const camY = cam ? cam.y : con.y;
     const screenX = con.x - camX + viewW / 2;
     const screenY = con.y - camY + viewH / 2;
-    if (screenX < -60 || screenX > viewW + 60 || screenY < -40 || screenY > viewH + 80) return;
+    // Only show labels when the container itself sits in the view; a chest
+    // just below the bottom edge would otherwise pin its label to the HUD.
+    if (screenX < 24 || screenX > viewW - 24 || screenY < 48 || screenY > viewH - 20) return;
 
+    const geo = lootGeo(con);
     const ph = 18, step = 20;
     const total = max * step - (step - ph);
-    // Highest rarity sits at the top of the stack, closest to the beam tips.
-    const stackTop = -(con.h * 0.5) - 6 - total;
+    // Stacked labels sit right above the chest lid, with the beams rising past them.
+    const stackTop = geo.labelTop - total;
     ctx.save();
     ctx.translate(con.x, con.y);
     ctx.font = '700 11px Georgia, "Times New Roman", serif';
@@ -325,7 +342,7 @@
       const rar = RS.RARITY[it.def.rarity] || RS.RARITY.uncommon;
       const label = it.def.name + (it.count > 1 ? ' ×' + it.count : '');
       const tw = ctx.measureText(label).width;
-      const pw = Math.min(tw + 16, 250);
+      const pw = Math.min(tw + 18, 250);
       const py = stackTop + i * step;
       // Keep labels inside the viewport with a small margin.
       const minOff = (pw / 2 + 8) - screenX;
@@ -334,9 +351,8 @@
       const plateX = off - pw / 2;
 
       ctx.save();
-      ctx.translate(0, 0);
       U.roundRect(ctx, plateX, py, pw, ph, 3.5);
-      ctx.fillStyle = 'rgba(14, 10, 6, 0.9)';
+      ctx.fillStyle = 'rgba(12, 9, 5, 0.92)';
       ctx.fill();
       ctx.strokeStyle = hexA(rar.color, 0.95);
       ctx.lineWidth = 1.4;
@@ -449,10 +465,12 @@
         if (world.tileAt(tx, ty) === T.WALL) continue;
         const x = (tx + 0.5) * TILE;
         const y = (ty + 0.5) * TILE;
-        // Prefer spots tucked against a wall (still reachable from open floor).
+        // Prefer spots tucked beside a ruined wall (still reachable from open floor).
         if (a < 40) {
-          const nearWall = world.tileAt(tx - 1, ty) === T.WALL || world.tileAt(tx + 1, ty) === T.WALL ||
-            world.tileAt(tx, ty - 1) === T.WALL || world.tileAt(tx, ty + 1) === T.WALL;
+          const nearWall = world.isNearRuinWall
+            ? world.isNearRuinWall(x, y, 90)
+            : (world.tileAt(tx - 1, ty) === T.WALL || world.tileAt(tx + 1, ty) === T.WALL ||
+               world.tileAt(tx, ty - 1) === T.WALL || world.tileAt(tx, ty + 1) === T.WALL);
           if (!nearWall) continue;
         }
         if (!spotOk(x, y, 'locker', { pad: 3, gap: 86, spawnPad: 170 })) continue;
@@ -1186,11 +1204,114 @@
 
   function drawContainerArt(ctx, con, time) {
     switch (con.type) {
-      case 'crate': return osrsChestArt(ctx, con, time);
-      case 'locker': return osrsCofferArt(ctx, con, time);
-      case 'wreck': return osrsShrineArt(ctx, con, time);
+      case 'crate': return drawChestArt(ctx, con, time, 0.48, 'gold');
+      case 'locker': return drawChestArt(ctx, con, time, 0.42, 'steel');
+      case 'wreck': return drawShrineArt(ctx, con, time);
       case 'drop': return osrsDropArt(ctx, con, time);
     }
+  }
+
+  // Art-pack treasure chest: used for reliquary chests and vault coffers.
+  function drawChestArt(ctx, con, time, scale, lockTint) {
+    const key = 'props/treasure-chest-open';
+    const ok = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
+    if (!ok) {
+      if (con.type === 'locker') osrsCofferArt(ctx, con, time);
+      else osrsChestArt(ctx, con, time);
+      return;
+    }
+    const open = con.state !== 'closed';
+    const empty = con.state === 'empty';
+    const u = scale / 0.48;
+    RS.Assets.drawAsset(ctx, key, 0, 0, scale, { alpha: empty ? 0.52 : 1 });
+
+    if (!open) {
+      // Brass padlock on the chest front: closed chests are unlooted.
+      const py = -26 * u;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = '#d9b45a';
+      ctx.strokeStyle = '#1b130b';
+      ctx.lineWidth = 1.5;
+      U.roundRect(ctx, -7 * u, py - 2 * u, 14 * u, 12 * u, 2.4 * u);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#1b130b';
+      ctx.lineWidth = 1.4 * u;
+      ctx.beginPath();
+      ctx.arc(0, py - 2 * u, 5 * u, Math.PI, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#f0cf7a';
+      ctx.lineWidth = 2.2 * u;
+      ctx.beginPath();
+      ctx.arc(0, py - 2 * u, 4.2 * u, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#2b1e0c';
+      ctx.beginPath();
+      ctx.arc(0, py + 4 * u, 1.8 * u, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    } else if (!empty) {
+      // Warm glow pouring out of the open chest mouth.
+      const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
+      const gy = -52 * u;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, gy, 2, 0, gy, 40 * u);
+      g.addColorStop(0, 'rgba(255,226,150,' + (0.34 + 0.18 * p).toFixed(3) + ')');
+      g.addColorStop(0.5, 'rgba(255,200,90,' + (0.12 + 0.08 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,180,60,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, gy, 40 * u, 22 * u, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      // Clasp accent on the chest front.
+      ctx.save();
+      ctx.fillStyle = lockTint === 'steel' ? '#b7c0c8' : '#e0b85a';
+      ctx.strokeStyle = '#1b130b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, -22 * u, 3.2 * u, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Art-pack stone brazier repurposed as a crystal shrine, with a cool cyan aura.
+  function drawShrineArt(ctx, con, time) {
+    const key = 'props/brazier';
+    const ok = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
+    if (!ok) { osrsShrineArt(ctx, con, time); return; }
+    const open = con.state !== 'closed';
+    const empty = con.state === 'empty';
+    RS.Assets.drawAsset(ctx, key, 0, 0, 0.5, { alpha: empty ? 0.55 : 1 });
+    const p = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed % 70));
+    const gy = -86;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, gy, 2, 0, gy, 36 + 7 * p);
+    g.addColorStop(0, 'rgba(170,240,255,' + ((open ? 0.44 : 0.24) + 0.2 * p).toFixed(3) + ')');
+    g.addColorStop(0.5, 'rgba(90,190,255,' + ((open ? 0.2 : 0.1) + 0.1 * p).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(90,190,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, gy, 36 + 7 * p, 24 + 4 * p, 0, 0, TAU);
+    ctx.fill();
+    if (open && !empty) {
+      // Crystal sparks drifting up from the bowl.
+      for (let i = 0; i < 4; i++) {
+        const tt = (time * 0.5 + i * 0.27) % 1;
+        const mx = Math.sin(i * 1.7 + time * 1.3) * 10;
+        const my = gy - 8 - tt * 46;
+        ctx.fillStyle = 'rgba(190,248,255,' + ((1 - tt) * 0.8).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.2 + (1 - tt) * 1.4, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   // ------------------------------------------------------------ inventory
@@ -1685,50 +1806,75 @@
   };
 
   // --- drawing (world space)
-  LootSystem.prototype.draw = function (ctx, time) {
+  // Beams are drawn before the actor scene (they are additive light); chests,
+  // shrines, drops and nodes are pushed into the shared y-sorted scene list.
+  LootSystem.prototype.drawBeams = function (ctx, time, cam, viewW, viewH) {
+    const vw = viewW || window.innerWidth || 1280;
+    const vh = viewH || window.innerHeight || 800;
+    const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+    const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
     const list = this.containers;
-    ctx.save();
-    // Rarity beams go first: loot art drawn over them makes the light look
-    // like it erupts from inside the opened chest, with the tall coloured
-    // pillars rising well above the loot labels.
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
+      if (c.state === 'empty') continue;
+      if (!(c.x > cx - vw / 2 - 160 && c.x < cx + vw / 2 + 160 && c.y > cy - vh / 2 - 300 && c.y < cy + vh / 2 + 60)) continue;
       ctx.save();
       ctx.translate(c.x, c.y);
       drawLootBeams(ctx, c, time);
       ctx.restore();
     }
-    // Ground pass for drops first so bags sit on top of their glow.
-    for (let i = 0; i < list.length; i++) {
-      const c = list[i];
-      if (c.type !== 'drop') continue;
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      drawDropArt(ctx, c, time);
-      drawLootGlint(ctx, c, time);
-      ctx.restore();
+  };
+
+  LootSystem.prototype.collectDrawables = function (list, cam, viewW, viewH) {
+    const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+    const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
+    const left = cx - viewW / 2 - 110, right = cx + viewW / 2 + 110;
+    const top = cy - viewH / 2 - 250, bottom = cy + viewH / 2 + 40;
+    for (let i = 0; i < this.containers.length; i++) {
+      const c = this.containers[i];
+      if (c.x > left && c.x < right && c.y > top && c.y < bottom) {
+        c._draw = 'loot';
+        c._sortY = c.y;
+        list.push(c);
+      }
     }
-    // Bodies (containers + harvest nodes), painter-sorted by y.
-    const sorted = [];
-    for (let i = 0; i < list.length; i++) if (list[i].type !== 'drop') sorted.push(list[i]);
-    for (let i = 0; i < this.nodes.length; i++) sorted.push(this.nodes[i]);
-    sorted.sort(function (a, b) { return a.y - b.y; });
-    for (let i = 0; i < sorted.length; i++) {
-      const c = sorted[i];
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      if (c.popT > 0) {
-        const k = c.popT;
-        ctx.scale(1 + 0.06 * k, 1 + 0.06 * k);
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (n.x > left && n.x < right && n.y > top && n.y < bottom) {
+        n._draw = 'loot';
+        n._sortY = n.y;
+        list.push(n);
       }
-      if (c.isNode) drawNodeArt(ctx, c, time);
-      else {
-        drawContainerArt(ctx, c, time);
-        drawLootGlint(ctx, c, time);
-      }
-      ctx.restore();
+    }
+  };
+
+  LootSystem.prototype.drawEntity = function (ctx, con, time) {
+    ctx.save();
+    ctx.translate(con.x, con.y);
+    if (con.popT > 0) {
+      const k = con.popT;
+      ctx.scale(1 + 0.06 * k, 1 + 0.06 * k);
+    }
+    if (con.isNode) {
+      drawNodeArt(ctx, con, time);
+    } else if (con.type === 'drop') {
+      drawDropArt(ctx, con, time);
+      drawLootGlint(ctx, con, time);
+    } else {
+      drawContainerArt(ctx, con, time);
+      drawLootGlint(ctx, con, time);
     }
     ctx.restore();
+  };
+
+  LootSystem.prototype.draw = function (ctx, time, cam, viewW, viewH) {
+    const vw = viewW || window.innerWidth || 1280;
+    const vh = viewH || window.innerHeight || 800;
+    this.drawBeams(ctx, time, cam, vw, vh);
+    const sorted = [];
+    this.collectDrawables(sorted, cam || { x: (this.player ? this.player.x : 0), y: (this.player ? this.player.y : 0), shakeX: 0, shakeY: 0 }, vw, vh);
+    sorted.sort(function (a, b) { return a._sortY - b._sortY; });
+    for (let i = 0; i < sorted.length; i++) this.drawEntity(ctx, sorted[i], time);
   };
 
   // Rings / progress drawn above entities.
@@ -2105,8 +2251,8 @@
     ctx.restore();
   }
 
-  // OSRS-coloured overlay rings and progress meters.
-  LootSystem.prototype.drawOverlay = function (ctx, time) {
+  // Overlay rings and progress meters sized for the art-pack chests & shrines.
+  LootSystem.prototype.drawOverlay = function (ctx, time, cam, viewW, viewH) {
     const c = this.near;
     if (c && !this.search) {
       const p = 0.5 + 0.5 * Math.sin(time * 5);
@@ -2116,8 +2262,12 @@
       ctx.lineWidth = 2.6;
       ctx.setLineDash([8, 6]);
       ctx.lineDashOffset = -time * 22;
+      const node = !!c.isNode;
+      const rx = node ? c.r + 14 + p * 2 : (c.type === 'drop' ? 22 : (c.type === 'wreck' ? 40 : 62));
+      const ry = node ? (c.r + 14 + p * 2) * 0.62 : (c.type === 'drop' ? 9 : (c.type === 'wreck' ? 16 : 23));
+      const cy = node ? c.h * 0.24 : 8;
       ctx.beginPath();
-      ctx.ellipse(0, c.h * 0.28, c.r + 14 + p * 2, (c.r + 14 + p * 2) * 0.66, 0, 0, TAU);
+      ctx.ellipse(0, cy, rx + p * 2, ry + p * 1.4, 0, 0, TAU);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
@@ -2126,8 +2276,12 @@
       const s = this.search;
       const sc = s.c;
       const frac = U.clamp(s.t / s.time, 0, 1);
-      const ry = sc.y - sc.h / 2 - 30;
       const nodeKind = s.kind === 'node';
+      let ryOff = 64;
+      if (!nodeKind) {
+        ryOff = sc.type === 'drop' ? 56 : (sc.type === 'wreck' ? 154 : (sc.type === 'locker' ? 126 : 142));
+      }
+      const ry = sc.y - ryOff;
       ctx.save();
       ctx.translate(sc.x, ry);
       ctx.lineWidth = 5;
@@ -2147,11 +2301,11 @@
       ctx.restore();
     }
     // Coloured item-name labels over loot containers and drops.
-    const viewW = window.innerWidth || 1280;
-    const viewH = window.innerHeight || 800;
+    const vw = viewW || window.innerWidth || 1280;
+    const vh = viewH || window.innerHeight || 800;
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
-      drawLootLabels(ctx, list[i], time, this.camera, viewW, viewH);
+      drawLootLabels(ctx, list[i], time, cam || this.camera, vw, vh);
     }
   };
 

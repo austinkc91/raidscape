@@ -62,6 +62,16 @@
     this.deathT = 0;
     this.kills = 0;
     this.lastDamage = 0;
+
+    // --- art-pack animation + knockback state ---
+    this.actionAnim = null;     // 'cast' | 'melee' | null
+    this.actionT = 0;
+    this.actionDur = 0;
+    this.hitAnimT = 0;
+    this.knockVx = 0;
+    this.knockVy = 0;
+    this._draw = 'player';
+    this._sortY = y;
   }
 
   Player.prototype.heal = function (amount) {
@@ -106,6 +116,7 @@
     this.invuln = CFG.combat.hitInvuln;
     this.hitDir = fromAngle;
     this.hitDirT = 1.2;
+    this.hitAnimT = 0.222;
     RS.Audio.hurt();
     if (RS.Skills) RS.Skills.addXp('defence', final * 1.5);
     if (this.hp <= 0) {
@@ -113,8 +124,22 @@
       this.deathT = 0;
       this.vx = 0;
       this.vy = 0;
+      this.knockVx = 0;
+      this.knockVy = 0;
+    } else {
+      // Knock the wizard back from the attacker, capped so it never feels floaty.
+      const kb = U.clamp(64 + final * 4, 64, 250);
+      this.knockVx += Math.cos(fromAngle) * kb;
+      this.knockVy += Math.sin(fromAngle) * kb;
     }
     return true;
+  };
+
+  // Trigger a one-shot wizard animation strip ('cast' or 'melee').
+  Player.prototype.playAnim = function (name, dur) {
+    this.actionAnim = name;
+    this.actionDur = dur || 0.44;
+    this.actionT = this.actionDur;
   };
 
   Player.prototype.update = function (dt, input, world, cam, viewW, viewH, onStep) {
@@ -127,11 +152,26 @@
       this.deathT += dt;
       this.vx *= Math.max(0, 1 - 6 * dt);
       this.vy *= Math.max(0, 1 - 6 * dt);
+      this.knockVx = 0;
+      this.knockVy = 0;
+      this.actionAnim = null;
+      this.actionT = 0;
+      this.hitAnimT = 0;
       this.speed = 0;
       this.moving = false;
       this.sprinting = false;
       return;
     }
+
+    // One-shot animation timers (cast / melee / hit).
+    if (this.actionAnim) {
+      this.actionT -= dt;
+      if (this.actionT <= 0) {
+        this.actionAnim = null;
+        this.actionT = 0;
+      }
+    }
+    if (this.hitAnimT > 0) this.hitAnimT = Math.max(0, this.hitAnimT - dt);
 
     // Skill levels gained mid-raid raise max HP, mana and prayer immediately.
     if (RS.Skills) {
@@ -212,12 +252,29 @@
     this.vy = U.approach(this.vy, tvy, accel);
 
     // Axis-separated collision lets the player slide along walls and props.
-    const nx = this.x + this.vx * dt;
-    if (!world.isBlocked(nx, this.y, this.r)) this.x = nx;
-    else this.vx = 0;
-    const ny = this.y + this.vy * dt;
-    if (!world.isBlocked(this.x, ny, this.r)) this.y = ny;
-    else this.vy = 0;
+    // Knockback is integrated separately from input velocity so it decays
+    // smoothly while still sliding along solid props.
+    const kx = this.knockVx, ky = this.knockVy;
+    const dx = (this.vx + kx) * dt;
+    if (!world.isBlocked(this.x + dx, this.y, this.r)) {
+      this.x += dx;
+    } else {
+      this.vx = 0;
+      this.knockVx = 0;
+    }
+    const dy = (this.vy + ky) * dt;
+    if (!world.isBlocked(this.x, this.y + dy, this.r)) {
+      this.y += dy;
+    } else {
+      this.vy = 0;
+      this.knockVy = 0;
+    }
+    const kdamp = Math.exp(-8 * dt);
+    this.knockVx *= kdamp;
+    this.knockVy *= kdamp;
+    if (Math.abs(this.knockVx) < 3) this.knockVx = 0;
+    if (Math.abs(this.knockVy) < 3) this.knockVy = 0;
+    this._sortY = this.y;
 
     this.speed = Math.hypot(this.vx, this.vy);
     this.moving = this.speed > 24;
@@ -842,124 +899,126 @@
     ctx.restore();
   }
 
+  const WIZARD_SCALE = 0.72;
+
+  // Pick the walk strip from movement direction: vertical movement reads as
+  // front/back, horizontal movement as right/left.
+  function wizardWalkAnim(angle) {
+    const sn = Math.sin(angle), cs = Math.cos(angle);
+    if (Math.abs(sn) >= Math.abs(cs)) return sn >= 0 ? 'wizard-walk-front' : 'wizard-walk-back';
+    return cs >= 0 ? 'wizard-walk-right' : 'wizard-walk-left';
+  }
+
   Player.prototype.draw = function (ctx) {
+    const A = RS.Assets;
     const t = this.time;
-    const moveK = Math.min(1, this.speed / 190);
-    const bob = this.moving ? Math.sin(this.walkPhase * 2) * 0.9 * moveK : Math.sin(t * 1.8) * 0.5;
-    const stride = this.moving ? Math.sin(this.walkPhase) * 4.6 * moveK : 0;
-    const wdef = this.weapon.def;
-    const glow = wdef.glow || '#c9a4ff';
-    const OUT = '#1b1208';
-    const armorBase = this.armorDef ? RS.Items.baseId(this.armorDef.id) : 'vest';
-    const armorCol = ARMOR_TINT[armorBase] || '#8a6238';
+    const S = WIZARD_SCALE;
+    const x = this.x, y = this.y;
 
+    // Soft ground shadow (wizard stands upright on it).
     ctx.save();
-    ctx.translate(this.x, this.y);
-
-    // ground shadow (unrotated)
-    ctx.fillStyle = 'rgba(18,12,6,0.38)';
-    ctx.beginPath(); ctx.ellipse(1, 5, 19, 12.5, 0, 0, TAU); ctx.fill();
-
-    if (!this.alive) {
-      ctx.globalAlpha = Math.max(0.35, 1 - this.deathT * 0.18);
-      ctx.rotate(Math.min(0.55, this.deathT * 1.7));
-    }
-    ctx.scale(1.12, 1.12);
-    ctx.rotate(this.angle);
-    ctx.translate(bob - this.weapon.kick * 1.4, 0);
-
-    // prayer aura ring (flat cyan halo around the wizard)
-    if (this.alive && this.prayerOn) {
-      ctx.save();
-      ctx.rotate(-this.angle);
-      ctx.strokeStyle = 'rgba(120,214,255,0.62)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 22 + Math.sin(t * 4) * 1.5, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = 'rgba(200,240,255,0.35)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(0, 0, 18 + Math.sin(t * 3.2 + 1) * 1.2, 0, TAU); ctx.stroke();
-      ctx.restore();
-    }
-
-    // chunky boots
-    for (let side = -1; side <= 1; side += 2) {
-      const sx = side > 0 ? stride : -stride;
-      ctx.save();
-      ctx.translate(sx, side * 6.5);
-      ctx.fillStyle = '#5d3d1c';
-      U.roundRect(ctx, -8, -4.6, 14, 9.2, 3); ctx.fill();
-      ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#7f562b';
-      U.roundRect(ctx, -6, -3.4, 7, 6.8, 2.4); ctx.fill();
-      ctx.restore();
-    }
-
-    // robe torso
-    ctx.fillStyle = '#3352ab';
-    U.roundRect(ctx, -12, -11, 21, 22, 5.5); ctx.fill();
-    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-    // darker hem at the back
-    ctx.fillStyle = '#253f86';
-    U.roundRect(ctx, -12, -8.5, 6, 17, 3); ctx.fill();
-    // shoulder pads (armor tint)
-    ctx.fillStyle = armorCol;
-    U.roundRect(ctx, 1, -12.2, 9, 5.6, 2.4); ctx.fill(); ctx.stroke();
-    U.roundRect(ctx, 1, 6.6, 9, 5.6, 2.4); ctx.fill(); ctx.stroke();
-    // gold belt across the waist
-    ctx.fillStyle = '#e2b54b';
-    U.roundRect(ctx, -4.5, -10.6, 3.2, 21.2, 1.2); ctx.fill();
-    ctx.strokeStyle = '#6b4a12'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#8f6b1e';
-    U.roundRect(ctx, -3.8, -2.2, 1.8, 4.4, 0.8); ctx.fill();
-
-    // sleeves + hands
-    for (let side = -1; side <= 1; side += 2) {
-      const sx = side > 0 ? stride * 0.5 : -stride * 0.5;
-      ctx.save();
-      ctx.translate(1.5, side * 8.2);
-      ctx.rotate(side * -0.12);
-      ctx.fillStyle = '#4f77d4';
-      U.roundRect(ctx, sx, -3.6, 10.5, 7.2, 3); ctx.fill();
-      ctx.strokeStyle = OUT; ctx.lineWidth = 1.8; ctx.stroke();
-      ctx.fillStyle = '#f0c090';
-      ctx.beginPath(); ctx.arc(sx + 11.5, 0, 3.2, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-
-    // head (face pokes out in front of the hat brim)
-    ctx.fillStyle = '#f0c090';
-    ctx.beginPath(); ctx.arc(6.5, 0, 6.4, 0, TAU); ctx.fill();
-    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#2b1b0c';
-    ctx.beginPath(); ctx.arc(9.2, -2.3, 1.25, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(9.2, 2.3, 1.25, 0, TAU); ctx.fill();
-    // small grey beard patch under the chin
-    ctx.fillStyle = '#d9d0be';
-    U.roundRect(ctx, 7.2, -2.6, 2.8, 5.2, 1.4); ctx.fill();
-
-    // pointed wizard hat
-    ctx.fillStyle = '#1f3a7a';
-    ctx.beginPath(); ctx.ellipse(1.2, 0, 11.2, 10.4, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = '#e2b54b'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.ellipse(1.2, 0, 8.8, 8.1, 0, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#3d67c9';
+    ctx.fillStyle = 'rgba(8,5,2,' + (this.alive ? 0.2 : 0.12).toFixed(3) + ')';
     ctx.beginPath();
-    ctx.moveTo(-1.6, 0); ctx.lineTo(2.4, -4.2); ctx.lineTo(6.2, 0); ctx.lineTo(2.4, 4.2); ctx.closePath();
-    ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = '#ffdf8e';
-    ctx.beginPath(); ctx.arc(2.4, 0, 1.3, 0, TAU); ctx.fill();
-
-    // implement held ahead
-    if (this.alive) osrsImplement(ctx, wdef, glow, t, this.weapon.flash);
-
+    ctx.ellipse(x + 2, y + 8, 33, 13.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(8,5,2,' + (this.alive ? 0.36 : 0.24).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x + 2, y + 7, 23, 9.5, 0, 0, TAU);
+    ctx.fill();
     ctx.restore();
 
-    // sprint dust streaks behind the wizard
+    // Prayer aura ring at the wizard's feet.
+    if (this.alive && this.prayerOn) {
+      const pr = 28 + Math.sin(t * 4) * 1.5;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(120,214,255,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 6, pr, pr * 0.46, 0, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(200,240,255,0.3)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 6, pr - 5, (pr - 5) * 0.46, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(x, y);
+    const artOk = !!(A && A.hasAnim && A.hasAnim('wizard-idle'));
+
+    if (!this.alive) {
+      // Death strip plays once, holds its last pose and fades out.
+      if (artOk) {
+        const alpha = U.clamp(1 - (this.deathT - 2.2) * 0.22, 0.35, 1);
+        A.drawAnim(ctx, 'wizard-death', 0, 0, { scale: S, t: this.deathT, alpha: alpha });
+      } else {
+        ctx.fillStyle = '#3352ab';
+        ctx.beginPath(); ctx.ellipse(0, -30, 20, 32, 0, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      const moving = this.moving && (Math.abs(this.vx) + Math.abs(this.vy)) > 26;
+      const bob = moving ? Math.sin(this.walkPhase * 2) * 1.3 * Math.min(1, this.speed / 190) : Math.sin(t * 1.8) * 0.8;
+      ctx.translate(0, bob);
+
+      if (artOk) {
+        let animName = 'wizard-idle';
+        let frame = Math.floor(t * 9) % 4;
+        if (this.hitAnimT > 0) {
+          animName = 'wizard-hit';
+          frame = Math.floor(Math.max(0, 0.222 - this.hitAnimT) * 9);
+        } else if (this.actionAnim) {
+          animName = this.actionAnim === 'melee' ? 'wizard-melee' : 'wizard-cast';
+          frame = Math.floor(Math.max(0, this.actionDur - this.actionT) * 9);
+        } else if (moving) {
+          animName = wizardWalkAnim(Math.atan2(this.vy, this.vx));
+          frame = Math.floor(t * 8) % 4;
+        }
+        const a = A.getAnim(animName);
+        if (a) {
+          frame = U.clamp(frame, 0, a.frames - 1);
+          A.drawAnim(ctx, animName, 0, 0, { scale: S, frame: frame });
+        } else {
+          A.drawAnim(ctx, 'wizard-idle', 0, 0, { scale: S, t: t });
+        }
+      } else {
+        // Fallback flat wizard if the art pack failed to load.
+        ctx.fillStyle = '#3352ab';
+        ctx.beginPath(); ctx.ellipse(0, -34, 18, 36, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#e2b54b';
+        ctx.fillRect(-12, -22, 24, 4);
+        ctx.fillStyle = '#f0c090';
+        ctx.beginPath(); ctx.arc(0, -68, 10, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#1f3a7a';
+        ctx.beginPath(); ctx.moveTo(-10, -68); ctx.lineTo(0, -100); ctx.lineTo(10, -68); ctx.closePath(); ctx.fill();
+      }
+
+      // Cast flash at the raised staff crystal.
+      if (this.weapon.flash > 0.01) {
+        const glow = this.weapon.def.glow || '#c9a4ff';
+        const fx = 48, fy = -96;
+        const f = Math.min(1, this.weapon.flash);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 24 + 20 * f);
+        g.addColorStop(0, 'rgba(255,255,240,' + (0.75 * f).toFixed(3) + ')');
+        g.addColorStop(0.4, hexA(glow, 0.6 * f));
+        g.addColorStop(1, hexA(glow, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(fx, fy, 24 + 20 * f, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Sprint dust streaks trailing behind the wizard.
     if (this.sprinting && this.alive && (this.vx !== 0 || this.vy !== 0)) {
       const dir = Math.atan2(this.vy, this.vx);
       ctx.save();
-      ctx.translate(this.x, this.y);
+      ctx.translate(x, y);
       ctx.rotate(dir);
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
@@ -969,23 +1028,23 @@
         ctx.strokeStyle = 'rgba(255,214,150,' + ((1 - ph) * 0.35).toFixed(3) + ')';
         ctx.lineWidth = 2.2 - i * 0.4;
         ctx.beginPath();
-        ctx.moveTo(-18 - (10 + ph * 14), off);
-        ctx.lineTo(-18 - ph * 8, off);
+        ctx.moveTo(-22 - (10 + ph * 14), off);
+        ctx.lineTo(-22 - ph * 8, off);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // hurt flash (flat red glow, unrotated)
+    // Hurt flash (warm red glow around the torso, unrotated).
     if (this.hurtFlash > 0.01) {
       const a = Math.min(1, this.hurtFlash);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const hg = ctx.createRadialGradient(this.x, this.y, 4, this.x, this.y, 40);
-      hg.addColorStop(0, 'rgba(255,80,70,' + (0.48 * a).toFixed(3) + ')');
+      const hg = ctx.createRadialGradient(x, y - 60, 6, x, y - 60, 76);
+      hg.addColorStop(0, 'rgba(255,80,70,' + (0.45 * a).toFixed(3) + ')');
       hg.addColorStop(1, 'rgba(255,60,50,0)');
       ctx.fillStyle = hg;
-      ctx.beginPath(); ctx.arc(this.x, this.y, 40, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y - 60, 76, 0, TAU); ctx.fill();
       ctx.restore();
     }
   };

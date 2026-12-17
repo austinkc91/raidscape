@@ -214,6 +214,11 @@
     if (outcome === 'extracted') RS.Audio.extracted();
     else if (outcome === 'killed') RS.Audio.kia();
     else RS.Audio.mia();
+    // The raid is frozen on the result screen; hold the wizard in a fallen
+    // death-strip pose so the frozen frame reads clearly behind the summary.
+    if (outcome === 'killed' && player && !player.alive) {
+      player.deathT = Math.max(player.deathT, 0.5);
+    }
   }
 
   // -------------------------------------------------------------- update
@@ -292,8 +297,11 @@
     titleWorld.draw(ctx, cx, cy, W, H);
     RS.Render.drawZones(ctx, { zones: titleZones, activeZone: null }, state.time);
     ctx.restore();
+    RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, W / 2 - cx, H / 2 - cy, state.time);
     RS.Render.drawVignette(ctx, W, H);
   }
+
+  function sortScene(a, b) { return a._sortY - b._sortY; }
 
   function renderRaid(hudVisible) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -303,19 +311,46 @@
     const ox = W / 2 - cx, oy = H / 2 - cy;
     ctx.save();
     ctx.translate(ox, oy);
-    world.draw(ctx, cx, cy, W, H);
+
+    // Painted forest ground, extraction rings, loot beams, telegraphs and
+    // ambient particles sit beneath the y-sorted actor layer.
+    world.drawGround(ctx, cx, cy, W, H);
     RS.Render.drawZones(ctx, raid, state.time);
-    if (lootSys) lootSys.draw(ctx, state.time);
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
-    if (combat) combat.drawEnemies(ctx, state.time);
+
+    // Unified depth-sorted scene: props, loot containers/nodes, enemies and
+    // the wizard share one list so overlapping art layers naturally.
+    const scene = world.beginScene(cx, cy, W, H);
+    if (lootSys) lootSys.collectDrawables(scene, camera, W, H);
+    if (combat) combat.collectEnemies(scene, camera, W, H);
+    if (player) {
+      player._draw = 'player';
+      player._sortY = player.y;
+      scene.push(player);
+    }
+    scene.sort(sortScene);
+    for (let i = 0; i < scene.length; i++) {
+      const e = scene[i];
+      if (e._draw === 'prop') world.drawProp(ctx, e);
+      else if (e._draw === 'loot' && lootSys) lootSys.drawEntity(ctx, e, state.time);
+      else if (e._draw === 'enemy' && combat) combat.drawEnemyEntity(ctx, e, state.time);
+      else if (e._draw === 'player') e.draw(ctx);
+    }
+
+    // Additive rarity beams read over the scene (and props behind chests) as
+    // light, so they are drawn above the actor layer.
+    if (lootSys) lootSys.drawBeams(ctx, state.time, camera, W, H);
     if (combat) combat.drawProjectiles(ctx);
-    player.draw(ctx);
+    if (combat) combat.drawEffects(ctx, state.time);
+    if (combat) combat.drawEnemyOverlays(ctx, state.time);
     if (combat) combat.drawSplats(ctx, state.time);
-    if (lootSys) lootSys.drawOverlay(ctx, state.time);
+    if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
     RS.Render.drawFloats(ctx);
     ctx.restore();
+
     RS.Render.drawFog(ctx, W, H, dpr, player.x + ox, player.y + oy, player.angle, state.time);
+    RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time);
     RS.Render.drawAtmosphere(ctx, W, H, player.x + ox, player.y + oy, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
@@ -473,12 +508,6 @@
     RS.Home.onDeploy = function () { deploy({ strict: true }); };
     RS.Home.onTitle = function () { goTitle(); };
 
-    titleWorld = RS.World.generate(0xC0FFEE);
-    api.titleWorld = titleWorld;
-    titleCam = new RS.Camera();
-    titleZones = RS.ZONES.map(function (z) {
-      return { id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius, progress: 0, inside: false };
-    });
     resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', function () { setTimeout(resize, 80); });
@@ -514,8 +543,26 @@
     RS.UI.updateTitleCareer();
     RS.UI.showScreen('title');
 
-    last = performance.now();
-    requestAnimationFrame(frame);
+    // Painted art assets must be decoded before the pre-rendered world canvas
+    // is baked (scatter decals and prop sprites read from the asset pack).
+    // If a file fails to load the loader resolves anyway and the procedural
+    // fallbacks keep the game playable.
+    function startLoop() {
+      titleWorld = RS.World.generate(0xC0FFEE);
+      api.titleWorld = titleWorld;
+      titleCam = new RS.Camera();
+      titleZones = RS.ZONES.map(function (z) {
+        return { id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius, progress: 0, inside: false };
+      });
+      resize();
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+    if (RS.Assets && RS.Assets.load) {
+      RS.Assets.load().then(startLoop, startLoop);
+    } else {
+      startLoop();
+    }
   }
 
   init();

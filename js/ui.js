@@ -358,8 +358,8 @@
 
   // ------------------------------------------------------------ touch layout
   // Thumb layout (landscape): ghost movement stick bottom-left, small stacked
-  // aux buttons above it, sprint beside it, and an attack/spell arc anchored
-  // bottom-right with the pack button tucked in the corner.
+  // aux buttons above it, and an attack/spell arc anchored bottom-right with
+  // the pack button tucked in the corner.
   function computeTouchLayout(W, H) {
     const landscape = W > H;
     const portrait = !landscape;
@@ -367,7 +367,7 @@
 
     const spellR = short ? 22 : (portrait ? 26 : 26);
     const attackR = short ? 36 : (portrait ? 40 : 42);
-    const spellD = short ? 64 : (portrait ? 76 : 78);
+    const spellD = short ? 68 : 80;
     const packR = short ? 18 : 22;
     const auxR = short ? 22 : 24;
     const ghostR = 56;
@@ -421,12 +421,6 @@
       y: interact.y - auxSize - 8,
       size: auxSize,
     };
-    const sprint = {
-      x: left.x + ghostR + 12 + auxR,
-      y: left.y - 20,
-      size: auxSize,
-    };
-
     return {
       landscape: landscape,
       portrait: portrait,
@@ -440,7 +434,6 @@
       buttons: {
         interact: interact,
         heal: heal,
-        sprint: sprint,
       },
     };
   }
@@ -503,7 +496,6 @@
     }
     placeTouchButton(el.interactBtn, layout.buttons.interact);
     placeTouchButton(el.healBtn, layout.buttons.heal);
-    placeTouchButton(el.sprintBtn, layout.buttons.sprint);
     el.hud.classList.toggle('ui-short', !!layout.short);
   }
 
@@ -626,8 +618,8 @@
       for (let i = 0; i < layout.abilities.length; i++) {
         addObstacleCircle(layout.abilities[i], layout.abilities[i].r, 6);
       }
-      const btnDefs = [el.interactBtn, el.healBtn, el.sprintBtn];
-      const btnPos = [layout.buttons.interact, layout.buttons.heal, layout.buttons.sprint];
+      const btnDefs = [el.interactBtn, el.healBtn];
+      const btnPos = [layout.buttons.interact, layout.buttons.heal];
       for (let i = 0; i < btnDefs.length; i++) {
         const node = btnDefs[i], pos = btnPos[i];
         if (!node || node.classList.contains('hidden')) continue;

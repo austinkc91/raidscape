@@ -162,6 +162,8 @@
     this.hitFlash = 0;
     this.hpBarT = 0;
     this.stagger = 0;
+    this.attackAnimT = 0;
+    this.hitAnimT = 0;
     this.knockVx = 0;
     this.knockVy = 0;
     this.flash = 0;
@@ -325,6 +327,8 @@
     this.hpBarT = Math.max(0, this.hpBarT - dt);
     this.flash = Math.max(0, this.flash - dt * 24);
     this.slowT = Math.max(0, this.slowT - dt);
+    if (this.hitAnimT > 0) this.hitAnimT = Math.max(0, this.hitAnimT - dt);
+    if (this.attackAnimT > 0) this.attackAnimT = Math.max(0, this.attackAnimT - dt);
     if (!this.alive) {
       this.deadT += dt;
       if (this.deadT > 9) this.removed = true;
@@ -601,6 +605,7 @@
           this.windup = 0;
           this.windupT = 0;
           this.windupAng = ang;
+          if (enemyArtStyle(this)) this.attackAnimT = 0.444;
           const lunge = atk.lunge || 16;
           this.knockVx = Math.cos(ang) * lunge * 9;
           this.knockVy = Math.sin(ang) * lunge * 9;
@@ -769,6 +774,7 @@
     const my = this.y + Math.sin(ang) * reach + Math.sin(ang + Math.PI / 2) * side;
     c.spawnProjectile(1, mx, my, a, atk.boltSpeed, atk.damage * this.dmgMul, atk.boltR, 2.0, atk.glow, 0, 0, 'enemy', this.kind, atk.accuracy || 0.8);
     this.flash = 1;
+    if (enemyArtStyle(this) && this.attackAnimT <= 0.08) this.attackAnimT = 0.444;
     const dist = Math.hypot(c.player.x - this.x, c.player.y - this.y);
     RS.Audio.enemyCast(dist > 620, this.kind);
     RS.Render.spawnCastFlash(mx, my, a, this.kind === 'cultist' ? 0.7 : (this.kind === 'lich' ? 1.0 : 0.85));
@@ -780,6 +786,7 @@
     this.hp -= dmg;
     this.hitFlash = 1;
     this.hpBarT = 3.5;
+    this.hitAnimT = 0.222;
     c.setTarget(this);
     if (this.state !== 'combat') this.alert(c, c.player.x, c.player.y);
     else this.alertT = def.loseTime;
@@ -815,6 +822,8 @@
     this.alive = false;
     this.deadT = 0;
     this.hpBarT = 0;
+    this.hitAnimT = 0;
+    this.attackAnimT = 0;
     this.cancelWindup();
     this.burstLeft = 0;
     if (c.target === this) { c.target = null; c.targetT = 0; }
@@ -1071,7 +1080,16 @@
       const rise = -10 * f - s.stack * 13;
       const ax = anchor.x;
       // Sit over the body, below the health bar / nameplate so both stay readable.
-      const ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
+      let ay;
+      if (anchor instanceof Enemy) {
+        const st = enemyArtStyle(anchor);
+        if (st) ay = anchor.y - st.cellH * st.scale * (anchor.scale || 1) * 0.64 - 10 + rise;
+        else ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
+      } else if (anchor instanceof RS.Player) {
+        ay = anchor.y - 205 * 0.72 * 0.64 - 10 + rise;
+      } else {
+        ay = anchor.y - (anchor.r || 15) * 0.6 - 8 + rise;
+      }
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1155,6 +1173,20 @@
     this.onAlert(e);
   };
 
+  // Spell families that use the art-pack fireball / lightning effects.
+  const FIRE_SPELLS = { firebolt: 1, firestorm: 1, cinderburst: 1 };
+  const LIGHTNING_SPELLS = { chainlightning: 1, thunderbolt: 1, tempestbolt: 1, stormarrow: 1 };
+  function isFireSpell(spell) { return !!FIRE_SPELLS[spell]; }
+  function isLightningSpell(spell) { return !!LIGHTNING_SPELLS[spell]; }
+
+  Combat.prototype.spawnFireImpact = function (x, y, scale, life) {
+    this.fx.push({ type: 'fireImpact', x: x, y: y, scale: scale || 0.84, t: 0, life: life || 0.36 });
+  };
+
+  Combat.prototype.spawnLightningStrike = function (x, y, scale, life) {
+    this.fx.push({ type: 'lightningStrike', x: x, y: y + 4, scale: scale || 0.5, t: 0, life: life || 0.38 });
+  };
+
   Combat.prototype.spawnProjectile = function (owner, x, y, ang, speed, damage, r, life, color, knock, pierce, kind, spell, accuracy) {
     let b = null;
     for (let k = 0; k < this.maxProjectiles; k++) {
@@ -1168,6 +1200,8 @@
     b.x = x; b.y = y; b.px = x; b.py = y;
     b.vx = Math.cos(ang) * speed;
     b.vy = Math.sin(ang) * speed;
+    b.ang = ang;
+    b.t = 0;
     b.life = life;
     b.damage = damage;
     b.r = r;
@@ -1236,6 +1270,7 @@
       this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, accuracy);
     }
     p.mana = Math.max(0, p.mana - def.manaCost);
+    if (p.playAnim) p.playAnim('cast', 0.44);
     w.shotsFired += 1;
     w.cooldown = 1 / def.fireRate;
     w.kick = def.kick;
@@ -1262,6 +1297,7 @@
     const halfArc = def.arc || 0.75;
     const dmg = def.damage * mstats.damageMul;
     const acc = mstats.accuracy || 0.85;
+    if (p.playAnim) p.playAnim('melee', 0.44);
     w.cooldown = 1 / (def.fireRate * mstats.swingMul);
     w.kick = def.kick;
     w.flash = 1;
@@ -1346,6 +1382,7 @@
     }
     p.mana = Math.max(0, p.mana - def.mana);
     this.abilityCd[id] = def.cooldown;
+    if (p.playAnim) p.playAnim('cast', 0.44);
     const aim = p.angle;
     const lv = RS.Skills ? RS.Skills.level('magic') : 1;
 
@@ -1436,6 +1473,7 @@
         chains.push(buildBoltPath(curX, curY, best.x, best.y, this.rng));
         const ang = Math.atan2(best.y - curY, best.x - curX);
         this._applyDamage(best, dmg, ang, 'magic', best.x, best.y, true);
+        this.spawnLightningStrike(best.x, best.y, 0.56, 0.4);
         curX = best.x; curY = best.y;
       }
       if (chains.length === 0) {
@@ -1459,8 +1497,13 @@
     for (let i = 0; i < shots.length; i++) {
       const b = shots[i];
       if (!b.active) continue;
+      b.t += dt;
       b.life -= dt;
-      if (b.life <= 0) { b.active = false; continue; }
+      if (b.life <= 0) {
+        if (b.owner === 0 && isFireSpell(b.spell)) this.spawnFireImpact(b.x, b.y, 0.72, 0.28);
+        b.active = false;
+        continue;
+      }
       b.px = b.x; b.py = b.y;
       const nx = b.x + b.vx * dt;
       const ny = b.y + b.vy * dt;
@@ -1476,6 +1519,10 @@
         }
         RS.Render.spawnWallImpact(ix, iy, Math.atan2(b.vy, b.vx));
         RS.Render.spawnSparks(ix, iy, 3, b.color);
+        if (b.owner === 0) {
+          if (isFireSpell(b.spell)) this.spawnFireImpact(ix, iy, 0.84, 0.36);
+          else if (isLightningSpell(b.spell)) this.spawnLightningStrike(ix, iy, 0.45, 0.32);
+        }
         b.active = false;
         continue;
       }
@@ -1497,9 +1544,12 @@
               this.spawnSplat(en, '0', 'miss');
               this.setTarget(en);
               RS.Render.spawnSmoke(nx, ny, ang, 10);
+              if (isFireSpell(b.spell)) this.spawnFireImpact(nx, ny, 0.7, 0.3);
               hitAny = true;
               break;
             }
+            if (isFireSpell(b.spell)) this.spawnFireImpact(en.x, en.y - 26, 0.9, 0.36);
+            else if (isLightningSpell(b.spell)) this.spawnLightningStrike(en.x, en.y, 0.52, 0.38);
             this._applyDamage(en, b.damage, ang, skillId, hx, hy);
             if (b.pierce > 0) {
               // Punch through: remember this target so it isn't hit twice.
@@ -1580,6 +1630,7 @@
           RS.Render.hitStop(0.06);
           if (this.camera) this.camera.addShake(0.5);
           RS.Audio.ability('meteor');
+          this.spawnFireImpact(fx.x, fx.y - 6, 1.5, 0.44);
           this.fx.push({ type: 'blast', x: fx.x, y: fx.y, radius: fx.radius, t: 0, life: 0.45, color: '#ffb056' });
           fxList.splice(i, 1);
           continue;
@@ -2525,6 +2576,46 @@
     for (let i = 0; i < shots.length; i++) {
       const b = shots[i];
       if (!b.active) continue;
+
+      // Art-pack fireball for fire spells: animated strip aligned to velocity.
+      if (b.owner === 0 && isFireSpell(b.spell) && RS.Assets && RS.Assets.hasAnim('fx-fireball-loop')) {
+        const ang = Math.atan2(b.vy, b.vx);
+        const scale = 0.62 + Math.max(0, b.r - 2.6) * 0.085;
+        const pulse = 0.5 + 0.5 * Math.sin(b.t * 14);
+        const headX = b.x + Math.cos(ang) * 6 * scale;
+        const headY = b.y + Math.sin(ang) * 6 * scale;
+        // Warm halo at the fireball head.
+        const gr = 24 + 10 * scale + pulse * 4;
+        const rg = ctx.createRadialGradient(headX, headY, 1, headX, headY, gr);
+        rg.addColorStop(0, 'rgba(255,246,200,' + (0.72 + 0.12 * pulse).toFixed(3) + ')');
+        rg.addColorStop(0.35, 'rgba(255,170,80,0.46)');
+        rg.addColorStop(1, 'rgba(255,110,40,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.ellipse(headX, headY, gr, gr * 0.72, ang, 0, TAU);
+        ctx.fill();
+        // Glowing ember trail behind the fireball.
+        ctx.save();
+        ctx.translate(headX, headY);
+        ctx.rotate(ang);
+        const tailLen = 60 + 40 * scale;
+        const lg = ctx.createLinearGradient(0, 0, -tailLen, 0);
+        lg.addColorStop(0, 'rgba(255,200,100,0.6)');
+        lg.addColorStop(0.45, 'rgba(255,130,55,0.26)');
+        lg.addColorStop(1, 'rgba(255,80,30,0)');
+        ctx.strokeStyle = lg;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 9 * scale + 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-tailLen, 0);
+        ctx.stroke();
+        // Animated fireball strip; head is aligned to the projectile position.
+        RS.Assets.drawAnim(ctx, 'fx-fireball-loop', -59 * scale, 0, { scale: scale, t: b.t * 1.7, rot: 0, alpha: 1 });
+        ctx.restore();
+        continue;
+      }
+
       const tailX = b.x - b.vx * 0.032;
       const tailY = b.y - b.vy * 0.032;
       // soft glow halo
@@ -2663,6 +2754,40 @@
         ctx.beginPath(); ctx.moveTo(fx.x0, fx.y0); ctx.lineTo(fx.x1, fx.y1); ctx.stroke();
         ctx.beginPath(); ctx.arc(fx.x0, fx.y0, 7 * (1 - f), 0, TAU); ctx.stroke();
         ctx.restore();
+      } else if (fx.type === 'fireImpact') {
+        const s = fx.scale || 0.84;
+        const hasArt = RS.Assets && RS.Assets.hasAnim && RS.Assets.hasAnim('fx-fireball-impact');
+        const fade = 1 - f;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const gr = 42 * s + 12 * f;
+        const rg = ctx.createRadialGradient(fx.x, fx.y, 2, fx.x, fx.y, gr);
+        rg.addColorStop(0, 'rgba(255,238,180,' + (0.42 * fade).toFixed(3) + ')');
+        rg.addColorStop(0.5, 'rgba(255,165,75,' + (0.22 * fade).toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(255,90,30,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, gr, 0, TAU); ctx.fill();
+        ctx.restore();
+        if (hasArt) {
+          RS.Assets.drawAnim(ctx, 'fx-fireball-impact', fx.x, fx.y, { scale: s, t: fx.t, alpha: fade });
+        }
+      } else if (fx.type === 'lightningStrike') {
+        const s = fx.scale || 0.5;
+        const fade = U.clamp(1 - (f - 0.7) / 0.3, 0, 1);
+        if (RS.Assets && RS.Assets.hasAnim && RS.Assets.hasAnim('fx-lightning')) {
+          RS.Assets.drawAnim(ctx, 'fx-lightning', fx.x, fx.y, { scale: s, t: fx.t, alpha: fade });
+        } else {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = hexA('#ffe66a', 0.75 * fade);
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(fx.x + 6, fx.y - 90 * s);
+          ctx.lineTo(fx.x - 5, fx.y - 45 * s);
+          ctx.lineTo(fx.x + 4, fx.y - 14);
+          ctx.stroke();
+          ctx.restore();
+        }
       } else if (fx.type === 'lightning') {
         const alpha = 1 - f;
         const flick = 0.65 + 0.35 * Math.sin(time * 55 + fx.t * 30);
@@ -3004,16 +3129,110 @@
     ctx.restore();
   }
 
+  // ---- Art-pack enemy characters (skeletons, goblins, zombies) ----
+  // Enemies without art in the pack (spider, raider, wraith, cultist, golem,
+  // lich) keep the procedural OSRS art and are simply shadowed / layered in.
+  function enemyArtStyle(e) {
+    if (e.kind === 'skeleton') {
+      if (e.rank === 'champion') {
+        return { prefix: 'skeleton-champion', idleKey: 'chars/skeleton-champion-idle', idleH: 256, cellH: 177, scale: 0.68, shadowR: 32 };
+      }
+      return { prefix: 'skeleton-warrior', idleKey: 'chars/skeleton-warrior-idle', idleH: 256, cellH: 168, scale: 0.68, shadowR: 28 };
+    }
+    if (e.kind === 'goblin') return { prefix: 'goblin', idleKey: 'chars/goblin-idle', idleH: 224, cellH: 141, scale: 0.68, shadowR: 21 };
+    if (e.kind === 'zombie') return { prefix: 'zombie', idleKey: 'chars/zombie-idle', idleH: 256, cellH: 187, scale: 0.70, shadowR: 24 };
+    return null;
+  }
+
+  function enemyArtHeight(e) {
+    const st = enemyArtStyle(e);
+    return st ? st.cellH * st.scale * (e.scale || 1) : 0;
+  }
+
+  function drawArtEnemy(ctx, e, st, time, s, h) {
+    const A = RS.Assets;
+    if (!A || !A.hasAnim) return;
+    const scale = st.scale * s;
+    ctx.save();
+    ctx.translate(e.x, e.y);
+
+    if (!e.alive) {
+      const alpha = U.clamp(1 - (e.deadT - 2.6) * 0.13, 0.22, 1);
+      if (A.hasAnim(st.prefix + '-death')) {
+        A.drawAnim(ctx, st.prefix + '-death', 0, 0, { scale: scale, t: e.deadT, alpha: alpha });
+      } else if (A.hasImage(st.idleKey)) {
+        A.drawAsset(ctx, st.idleKey, 0, 0, scale * st.cellH / st.idleH, { alpha: alpha });
+      }
+      ctx.restore();
+      return;
+    }
+
+    let animName = null;
+    let frame = 0;
+    let bob = 0;
+    const moving = e.moving && (Math.abs(e.vx) + Math.abs(e.vy)) > 26;
+    if (e.hitAnimT > 0 && A.hasAnim(st.prefix + '-hit')) {
+      animName = st.prefix + '-hit';
+      frame = Math.floor(Math.max(0, 0.222 - e.hitAnimT) * 9);
+    } else if (e.attackAnimT > 0 && A.hasAnim(st.prefix + '-attack')) {
+      animName = st.prefix + '-attack';
+      frame = Math.floor(Math.max(0, 0.444 - e.attackAnimT) * 9);
+    } else if (moving) {
+      const dir = Math.atan2(e.vy, e.vx);
+      const sn = Math.sin(dir), cs = Math.cos(dir);
+      let suffix;
+      if (Math.abs(sn) > 0.5) suffix = 'front';
+      else suffix = cs >= 0 ? 'right' : 'left';
+      const key = st.prefix + '-walk-' + suffix;
+      if (A.hasAnim(key)) {
+        animName = key;
+        frame = Math.floor(e.phase * 8) % 4;
+      }
+    }
+
+    if (animName) {
+      const a = A.getAnim(animName);
+      if (a) {
+        frame = U.clamp(frame, 0, a.frames - 1);
+        A.drawAnim(ctx, animName, 0, 0, { scale: scale, frame: frame });
+      }
+    } else if (A.hasImage(st.idleKey)) {
+      bob = Math.sin(time * 2.4 + e.phase) * 1.2;
+      ctx.translate(0, bob);
+      A.drawAsset(ctx, st.idleKey, 0, 0, scale * st.cellH / st.idleH);
+    } else if (A.hasAnim(st.prefix + '-walk-front')) {
+      A.drawAnim(ctx, st.prefix + '-walk-front', 0, 0, { scale: scale, frame: 0 });
+    }
+
+    // Hurt flash over the torso for hit feedback.
+    if (e.hitFlash > 0.05) {
+      const cy = -h * 0.6;
+      const rr = Math.max(30, h * 0.45);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(0, cy, 2, 0, cy, rr);
+      rg.addColorStop(0, 'rgba(255,110,80,' + (0.42 * e.hitFlash).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(255,60,40,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, cy, rr, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function osrsHealthPlate(ctx, e, time) {
     if (!e.alive) return;
     const s = e.scale || 1;
     const showBar = e.state === 'combat' || e.hpBarT > 0;
     const showPlate = (e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss') && showBar;
     if (!showBar) return;
-    const w = U.clamp(Math.round(e.r * 2.4 * s), 34, 88);
+    const st = enemyArtStyle(e);
+    const w = st ? U.clamp(Math.round(st.shadowR * 2.0 * s), 38, 84) : U.clamp(Math.round(e.r * 2.4 * s), 34, 88);
     const h = 6;
     const x = e.x - w / 2;
-    let y = e.y - e.r * s * 1.55 - 16;
+    let y;
+    if (st) y = e.y - st.cellH * st.scale * s - 12;
+    else y = e.y - e.r * s * 1.55 - 16;
     const frac = U.clamp(e.hp / Math.max(1, e.maxHp), 0, 1);
     ctx.save();
     if (showPlate) {
@@ -3067,44 +3286,90 @@
     ctx.restore();
   }
 
-  Combat.prototype.drawEnemies = function (ctx, time) {
-    const list = this.enemies;
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      if (e.removed) continue;
-      if (!e.alive) continue;
-      const s = e.scale || 1;
-      // soft ground shadow
+  // One enemy entity for the shared y-sorted scene list (shadow + body/corpse).
+  Combat.prototype.drawEnemyEntity = function (ctx, e, time) {
+    if (!e || e.removed) return;
+    const s = e.scale || 1;
+    const st = enemyArtStyle(e);
+    if (st) {
       ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.fillStyle = 'rgba(8,5,2,0.22)';
       ctx.beginPath();
-      ctx.ellipse(e.x + 2, e.y + 10 * s, e.r * s * 1.25, e.r * s * 0.62, 0, 0, TAU);
+      ctx.ellipse(e.x + 2, e.y + 8 * s, st.shadowR * s * 1.35, st.shadowR * s * 0.58, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(8,5,2,0.36)';
+      ctx.beginPath();
+      ctx.ellipse(e.x + 2, e.y + 8 * s, st.shadowR * s, st.shadowR * s * 0.44, 0, 0, TAU);
       ctx.fill();
       ctx.restore();
-      ctx.save();
-      ctx.translate(e.x, e.y);
-      ctx.rotate(e.angle);
-      ctx.scale(s, s);
-      osrsEnemyArt(ctx, e, time);
-      ctx.restore();
-      if (e.rank === 'boss' || e.rank === 'champion') {
-        // faint aura ring under elites / champions
+      const h = st.cellH * st.scale * s;
+      drawArtEnemy(ctx, e, st, time, s, h);
+      if (e.alive && (e.rank === 'boss' || e.rank === 'champion')) {
         ctx.save();
         ctx.strokeStyle = hexA(e.rankColor, 0.35 + 0.2 * Math.sin(time * 4 + e.phase));
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(e.x, e.y + 10 * s, e.r * s * 1.4, e.r * s * 0.7, 0, 0, TAU); ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(e.x, e.y + 10 * s, st.shadowR * s * 1.35, st.shadowR * s * 0.6, 0, 0, TAU);
+        ctx.stroke();
         ctx.restore();
       }
+      return;
     }
-    // corpses
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      if (!e.removed && !e.alive) osrsCorpseArt(ctx, e, time);
+
+    // Procedural art enemies (spider, raider, wraith, cultist, golem, lich).
+    if (!e.alive) { osrsCorpseArt(ctx, e, time); return; }
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(e.x + 2, e.y + 10 * s, e.r * s * 1.25, e.r * s * 0.62, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.rotate(e.angle);
+    ctx.scale(s, s);
+    osrsEnemyArt(ctx, e, time);
+    ctx.restore();
+    if (e.rank === 'boss' || e.rank === 'champion') {
+      ctx.save();
+      ctx.strokeStyle = hexA(e.rankColor, 0.35 + 0.2 * Math.sin(time * 4 + e.phase));
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 10 * s, e.r * s * 1.4, e.r * s * 0.7, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
     }
-    // health bars / name plates
+  };
+
+  Combat.prototype.collectEnemies = function (list, cam, viewW, viewH) {
+    const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+    const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
+    const left = cx - viewW / 2 - 130, right = cx + viewW / 2 + 130;
+    const top = cy - viewH / 2 - 260, bottom = cy + viewH / 2 + 50;
+    const enemies = this.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (e.removed) continue;
+      if (e.x > left && e.x < right && e.y > top && e.y < bottom) {
+        e._draw = 'enemy';
+        e._sortY = e.y + 1;
+        list.push(e);
+      }
+    }
+  };
+
+  Combat.prototype.drawEnemyOverlays = function (ctx, time) {
+    const list = this.enemies;
     for (let i = 0; i < list.length; i++) {
       if (!list[i].removed) osrsHealthPlate(ctx, list[i], time);
     }
+  };
+
+  // Standalone draw (kept for compatibility): entities then health overlays.
+  Combat.prototype.drawEnemies = function (ctx, time) {
+    const list = this.enemies;
+    for (let i = 0; i < list.length; i++) this.drawEnemyEntity(ctx, list[i], time);
+    this.drawEnemyOverlays(ctx, time);
   };
 
   RS.Combat = Combat;
