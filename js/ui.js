@@ -300,7 +300,8 @@
       t.addEventListener('pointerdown', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        if (RS.UI.onAbility) RS.UI.onAbility(def.id);
+        if (RS.UI.onAbilityPress) RS.UI.onAbilityPress(def.id, t, e);
+        else if (RS.UI.onAbility) RS.UI.onAbility(def.id);
       });
       t.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       el.touchSpells.appendChild(t);

@@ -1151,7 +1151,7 @@
 
   // OSRS-flavoured virtual thumb stick. Ghost state (idle) draws a faint ring
   // at the stick origin; active state follows the thumb.
-  function drawStick(ctx, ox, oy, stick, R, ghost, isMove) {
+  function drawStick(ctx, ox, oy, stick, R, ghost, isMove, knobOverride) {
     const rad = R || 54;
     ctx.save();
     ctx.globalAlpha = ghost ? 0.5 : 1;
@@ -1186,7 +1186,7 @@
       ky = oy + (stick.dy / stick.mag) * rad * m;
     }
     // thumb knob — warm amber for movement, ember red-gold for aim
-    const knobR = Math.max(14, rad * 0.38);
+    const knobR = knobOverride || Math.max(14, rad * 0.38);
     const g = ctx.createRadialGradient(kx - knobR * 0.3, ky - knobR * 0.3, 1, kx, ky, knobR);
     if (isMove) {
       g.addColorStop(0, ghost ? 'rgba(255,230,170,0.26)' : 'rgba(255,232,175,0.9)');
@@ -1213,6 +1213,45 @@
       ctx.fillStyle = 'rgba(255,236,190,0.85)';
       ctx.beginPath(); ctx.arc(ox, oy, 2.4, 0, TAU); ctx.fill();
     }
+    ctx.restore();
+  }
+
+  // Thin gold aim line from the wizard while dragging the Attack / spell
+  // button: soft ember halo, fading shaft and a small arrowhead at the tip.
+  function drawAimLine(ctx, px, py, ang, len, time) {
+    const ex = px + Math.cos(ang) * len;
+    const ey = py + Math.sin(ang) * len;
+    const pulse = 0.86 + 0.1 * Math.sin(time * 7);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,178,80,' + (0.2 * pulse).toFixed(3) + ')';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    const g = ctx.createLinearGradient(px, py, ex, ey);
+    g.addColorStop(0, 'rgba(255,214,128,0.08)');
+    g.addColorStop(0.3, 'rgba(255,214,128,0.62)');
+    g.addColorStop(0.82, 'rgba(255,228,160,0.9)');
+    g.addColorStop(1, 'rgba(255,244,214,0.96)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke();
+    const ah = Math.max(9, len * 0.14);
+    ctx.strokeStyle = 'rgba(255,240,196,' + (0.95 * pulse).toFixed(3) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(ex - Math.cos(ang - 0.5) * ah, ey - Math.sin(ang - 0.5) * ah);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(ex - Math.cos(ang + 0.5) * ah, ey - Math.sin(ang + 0.5) * ah);
+    ctx.stroke();
+    // Rune seal at the cast origin.
+    ctx.fillStyle = 'rgba(255,236,190,0.9)';
+    ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,214,128,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, TAU); ctx.stroke();
     ctx.restore();
   }
 
@@ -1258,6 +1297,29 @@
       if (input.left.active) drawStick(ctx, input.left.ox, input.left.oy, input.left, ghostR, false, true);
       else if (layout && layout.leftStick) drawStick(ctx, layout.leftStick.x, layout.leftStick.y, input.left, ghostR, true, true);
       if (input.right.active) drawStick(ctx, input.right.ox, input.right.oy, input.right, ghostR, false, false);
+      const ba = input.btnAim;
+      if (ba && ba.active) {
+        // The DOM button sits above the canvas, so the stick ring is drawn
+        // around the button (a little larger than it) so the thumb knob and
+        // ring read clearly as the drag starts.
+        let br = ghostR * 0.7;
+        if (layout) {
+          if (ba.kind === 'attack') br = layout.attack.r;
+          else if (layout.abilities && layout.abilities.length) br = layout.abilities[0].r;
+        }
+        const r = br + 8;
+        const knobR = Math.max(8, br * 0.34);
+        drawStick(ctx, ba.cx, ba.cy, {
+          dx: ba.dx, dy: ba.dy, mag: ba.mag,
+          radius: RS.INPUT_STICK_RADIUS || 54,
+        }, r, false, false, knobR);
+        if (ba.engaged && player) {
+          const px = player.x * zoom + ox;
+          const py = player.y * zoom + oy - 85 * zoom;
+          const len = Math.max(84, 220 * zoom);
+          drawAimLine(ctx, px, py, Math.atan2(ba.dy, ba.dx), len, time);
+        }
+      }
     } else {
       // Desktop arcane sigil reticle
       const mx = input.mouse.x, my = input.mouse.y;

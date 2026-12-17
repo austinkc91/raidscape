@@ -6,6 +6,16 @@
   const STICK_RADIUS = 54;
   const DEAD = 0.14;
   const FIRE = 0.36;
+  // Press-drag deadzone for the Attack / spell buttons (px of thumb travel
+  // before the drag starts aiming, so a sloppy tap still fires as a tap).
+  const DRAG_DEAD = 12;
+
+  function makeButtonAim() {
+    return {
+      active: false, id: null, kind: null, ability: null,
+      ox: 0, oy: 0, cx: 0, cy: 0, dx: 0, dy: 0, mag: 0, engaged: false,
+    };
+  }
 
   function syncTouchClass(input) {
     if (input.usedTouch) document.body.classList.add('touch-ui');
@@ -25,6 +35,7 @@
     syncTouchClass(this);
     this.left = makeStick();
     this.right = makeStick();
+    this.btnAim = makeButtonAim();
     this.interactPressed = false;
     this.healPressed = false;
     this.packPressed = false;
@@ -86,6 +97,7 @@
     window.addEventListener('blur', function () {
       self.keys.clear();
       self.releaseSticks();
+      self._clearButtonDrag();
       self.mouse.down = false;
       self.touchSprint = false;
       self.sprintId = null;
@@ -98,7 +110,7 @@
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
-        self.keys.clear(); self.releaseSticks(); self.mouse.down = false; self.touchSprint = false;
+        self.keys.clear(); self.releaseSticks(); self._clearButtonDrag(); self.mouse.down = false; self.touchSprint = false;
         self.sprintId = null; self.touchAttack = false; self.touchAttackTap = false; self.attackId = null;
         if (self._syncSprintBtn) self._syncSprintBtn();
       }
@@ -130,22 +142,26 @@
       });
     }
 
-    // --- Touch attack button (hold to swing / cast) ---
+    // --- Touch attack button (hold to swing / cast; drag to aim) ---
     const attackBtn = document.getElementById('btn-attack');
     if (attackBtn) {
       attackBtn.addEventListener('pointerdown', function (e) {
         e.preventDefault();
         e.stopPropagation();
         self.usedTouch = true;
+        self.mouseActive = false;
+        syncTouchClass(self);
         self.touchAttack = true;
         self.touchAttackTap = true;
         self.attackId = e.pointerId;
+        self._startButtonDrag(e, 'attack', null, attackBtn);
         try { attackBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       });
       const endAttack = function (e) {
         if (self.attackId === e.pointerId) {
           self.touchAttack = false;
           self.attackId = null;
+          if (self.btnAim.active && self.btnAim.id === e.pointerId) self._clearButtonDrag();
         }
       };
       attackBtn.addEventListener('pointerup', endAttack);
@@ -197,6 +213,15 @@
     }
 
     function onMove(e) {
+      const b = self.btnAim;
+      if (b.active && b.id === e.pointerId) {
+        e.preventDefault();
+        b.dx = e.clientX - b.ox;
+        b.dy = e.clientY - b.oy;
+        b.mag = Math.hypot(b.dx, b.dy);
+        b.engaged = b.mag >= DRAG_DEAD;
+        return;
+      }
       if (e.pointerType !== 'touch') return;
       const s = (self.left.id === e.pointerId) ? self.left : (self.right.id === e.pointerId ? self.right : null);
       if (!s) return;
@@ -208,6 +233,16 @@
     }
 
     function onUp(e) {
+      const b = self.btnAim;
+      if (b.active && b.id === e.pointerId) {
+        if (e.type === 'pointerup' && b.kind === 'ability') {
+          // Spell buttons cast on release: dragged direction if the thumb
+          // moved past the deadzone, otherwise the normal facing/target cast.
+          const aim = b.engaged ? Math.atan2(b.dy, b.dx) : null;
+          self.queueAbility(b.ability, aim);
+        }
+        self._clearButtonDrag();
+      }
       if (e.pointerType !== 'touch') return;
       if (self.left.id === e.pointerId) self._clearStick(self.left);
       if (self.right.id === e.pointerId) self._clearStick(self.right);
@@ -228,9 +263,48 @@
     this._clearStick(this.right);
   };
 
+  Input.prototype._startButtonDrag = function (e, kind, ability, node) {
+    const b = this.btnAim;
+    let cx = e.clientX, cy = e.clientY;
+    if (node && node.getBoundingClientRect) {
+      const r = node.getBoundingClientRect();
+      cx = r.left + r.width / 2;
+      cy = r.top + r.height / 2;
+    }
+    b.active = true;
+    b.id = e.pointerId;
+    b.kind = kind;
+    b.ability = ability;
+    b.ox = e.clientX; b.oy = e.clientY;
+    b.cx = cx; b.cy = cy;
+    b.dx = 0; b.dy = 0; b.mag = 0;
+    b.engaged = false;
+  };
+
+  Input.prototype._clearButtonDrag = function () {
+    const b = this.btnAim;
+    b.active = false;
+    b.id = null;
+    b.kind = null;
+    b.ability = null;
+    b.dx = 0; b.dy = 0; b.mag = 0;
+    b.engaged = false;
+  };
+
+  // Spell button press-and-drag (from js/ui.js touch spell buttons).
+  Input.prototype.startAbilityDrag = function (id, node, e) {
+    if (!id || !node || !e) return;
+    this.usedTouch = true;
+    this.mouseActive = false;
+    syncTouchClass(this);
+    this._startButtonDrag(e, 'ability', id, node);
+    try { node.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  };
+
   Input.prototype.reset = function () {
     this.keys.clear();
     this.releaseSticks();
+    this._clearButtonDrag();
     this.mouse.down = false;
     this.interactPressed = false;
     this.healPressed = false;
@@ -264,9 +338,9 @@
     return v;
   };
 
-  Input.prototype.queueAbility = function (id) {
+  Input.prototype.queueAbility = function (id, aim) {
     if (!id) return;
-    this.abilityQueue.push(id);
+    this.abilityQueue.push({ id: id, aim: (typeof aim === 'number' && isFinite(aim)) ? aim : null });
   };
 
   Input.prototype.consumeAbility = function () {
@@ -281,7 +355,7 @@
   };
 
   // Is the attack trigger held? Desktop: left mouse. Touch: right stick pushed
-  // out, or the big Attack button held.
+  // out, or the big Attack button held / dragged.
   Input.prototype.wantFire = function () {
     if (this.touchAttack) { this.touchAttackTap = false; return true; }
     if (this.touchAttackTap) { this.touchAttackTap = false; return true; }
@@ -316,6 +390,10 @@
     const r = this.right;
     if (r.active && r.mag > STICK_RADIUS * DEAD) {
       return Math.atan2(r.dy, r.dx);
+    }
+    const b = this.btnAim;
+    if (b.active && b.engaged) {
+      return Math.atan2(b.dy, b.dx);
     }
     if (!this.usedTouch || this.mouseActive) {
       const zoom = (cam && cam.zoom) || 1;

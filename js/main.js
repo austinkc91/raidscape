@@ -485,6 +485,9 @@
     RS.UI.onAbility = function (id) {
       if (state.screen === 'raid' && player && player.alive && input) input.queueAbility(id);
     };
+    RS.UI.onAbilityPress = function (id, node, e) {
+      if (state.screen === 'raid' && player && player.alive && input) input.startAbilityDrag(id, node, e);
+    };
     RS.UI.onPrayer = function () {
       if (state.screen === 'raid' && player && player.alive && input) input.prayerPressed = true;
     };
