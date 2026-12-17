@@ -1441,7 +1441,7 @@
     return { unlocked: unlocked, cd: cd, cooldown: cooldown, frac: cooldown > 0 ? U.clamp(cd / cooldown, 0, 1) : 0, unlockLevel: unlockLevel };
   };
 
-  Combat.prototype.tryAbility = function (id) {
+  Combat.prototype.tryAbility = function (id, aimOverride) {
     const def = RS.ABILITIES.find(function (a) { return a.id === id; });
     if (!def) return false;
     const p = this.player;
@@ -1462,7 +1462,8 @@
     p.mana = Math.max(0, p.mana - def.mana);
     this.abilityCd[id] = def.cooldown;
     if (p.playAnim) p.playAnim('cast', 0.44);
-    const aim = p.angle;
+    const aim = (typeof aimOverride === 'number' && isFinite(aimOverride)) ? aimOverride : p.angle;
+    if (typeof aimOverride === 'number' && isFinite(aimOverride)) { p.angle = aim; p.targetAngle = aim; }
     const lv = RS.Skills ? RS.Skills.level('magic') : 1;
 
     if (id === 'blink') {
@@ -1724,8 +1725,8 @@
     this.alertCd = Math.max(0, this.alertCd - dt);
     // abilities queued from hotkeys / touch pad
     if (input.consumeAbility) {
-      let abId;
-      while ((abId = input.consumeAbility())) this.tryAbility(abId);
+      let ab;
+      while ((ab = input.consumeAbility())) this.tryAbility(ab.id, ab.aim);
     }
     this.updatePlayerWeapon(dt, input);
     const list = this.enemies;

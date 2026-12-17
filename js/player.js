@@ -279,11 +279,15 @@
     this.speed = Math.hypot(this.vx, this.vy);
     this.moving = this.speed > 24;
 
-    // Facing: aim stick / mouse, otherwise movement direction.
+    // Facing: aim stick / mouse, otherwise movement direction. A press-drag
+    // on the Attack / spell button snaps facing straight to the dragged aim so
+    // the very first shot already leaves in that direction.
     const aim = input.getAim(this, cam, viewW, viewH);
     if (aim !== null) this.targetAngle = aim;
     else if (mv.x !== 0 || mv.y !== 0) this.targetAngle = Math.atan2(mv.y, mv.x);
-    this.angle = U.smoothAngle(this.angle, this.targetAngle, 18, dt);
+    const snapAim = aim !== null && input.btnAim && input.btnAim.active && input.btnAim.engaged;
+    if (snapAim) this.angle = aim;
+    else this.angle = U.smoothAngle(this.angle, this.targetAngle, 18, dt);
 
     // Walk cycle + footsteps
     this.walkPhase += this.speed * dt * 0.05;
