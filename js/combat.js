@@ -1068,9 +1068,38 @@
     }
   };
 
-  Combat.prototype.drawSplats = function (ctx, time, zoom) {
+  Combat.prototype.drawSplats = function (ctx, time, zoom, oxArg, oyArg, viewW, viewH) {
     const z = zoom || 1;
     const cs = 1 / z;
+    const W = viewW || window.innerWidth || 1280;
+    const H = viewH || window.innerHeight || 800;
+    const ox = oxArg || 0;
+    const oy = oyArg || 0;
+
+    let anyActive = false;
+    for (let i = 0; i < this.splatPool.length; i++) {
+      const s = this.splatPool[i];
+      if (s.active && s.anchor) { anyActive = true; break; }
+    }
+    if (!anyActive) return;
+
+    // Screen-space safe area plus HUD panels (target bar, timer, orbs,
+    // minimap, touch controls) so hitsplats never clip at the screen edge or
+    // hide behind the elite target bar.
+    const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
+    let obs = [], obsN = 0;
+    if (RS.UI && RS.UI.collectObstacles) {
+      obsN = RS.UI.collectObstacles(W, H);
+      obs = RS.UI.obstacles || [];
+    }
+    const half = 21;
+    const edge = 8;
+    const pad = 4;
+    const minX = insets.l + edge + half;
+    const maxX = Math.max(minX, W - insets.r - edge - half);
+    const minY = insets.t + edge + half;
+    const maxY = Math.max(minY, H - insets.b - edge - half);
+
     for (let i = 0; i < this.splatPool.length; i++) {
       const s = this.splatPool[i];
       if (!s.active || !s.anchor) continue;
@@ -1089,8 +1118,10 @@
       let ayScreen;
       if (anchor instanceof Enemy) {
         const st = enemyArtStyle(anchor);
-        if (st) ayScreen = -st.cellH * st.scale * (anchor.scale || 1) * z * 0.64 - 10 + rise;
-        else ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
+        const es = anchor.scale || 1;
+        // Place the splat above the enemy's health bar so the two never overlap.
+        const artTopScreen = st ? st.cellH * st.scale * es * z : (anchor.r || 15) * es * 1.55 * z;
+        ayScreen = -artTopScreen - 34 + rise;
       } else if (anchor instanceof RS.Player) {
         // Float the player's miss splat clear above the wizard's hat so it
         // never covers the wizard.
@@ -1099,11 +1130,42 @@
         ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
       }
 
+      // Keep the splat clear of the viewport edges and HUD panels: nudge it
+      // below panels sitting above it (like the elite target bar) and above
+      // panels below it, then clamp inside the safe play area.
+      const sx = ox + ax * z;
+      const sy = oy + anchor.y * z + ayScreen;
+      let tx = U.clamp(sx, minX, maxX);
+      let ty = U.clamp(sy, minY, maxY);
+      const hit = half + pad;
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = false;
+        for (let k = 0; k < obsN; k++) {
+          const o = obs[k];
+          if (tx + hit > o.l && tx - hit < o.r && ty + hit > o.t && ty - hit < o.b) {
+            const above = o.t - hit;
+            const below = o.b + hit;
+            const dAbove = Math.abs(ty - above);
+            const dBelow = Math.abs(ty - below);
+            let ny = ty;
+            const canBelow = below >= minY && below <= maxY;
+            const canAbove = above >= minY && above <= maxY;
+            if (canBelow && (!canAbove || dBelow <= dAbove)) ny = below;
+            else if (canAbove) ny = above;
+            if (ny !== ty) { ty = ny; moved = true; }
+          }
+        }
+        ty = U.clamp(ty, minY, maxY);
+        if (!moved) break;
+      }
+      const dxScreen = tx - sx;
+      const dyScreen = ty - sy;
+
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(ax, anchor.y);
       ctx.scale(cs, cs);          // drawing units below are screen px
-      ctx.translate(0, ayScreen);
+      ctx.translate(dxScreen, ayScreen + dyScreen);
       ctx.scale(scale, scale);
 
       // OSRS-style 4-lobed splat blob.
@@ -1742,13 +1804,6 @@
       // danger zone fill grows with windup
       ctx.fillStyle = 'rgba(' + cR + ',' + cG + ',' + cB + ',' + (0.10 + 0.12 * frac * pulse).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(0, 0, R * frac, 0, TAU); ctx.fill();
-      // outer ring
-      ctx.strokeStyle = 'rgba(' + cR + ',' + cG + ',' + cB + ',' + (0.65 + 0.3 * pulse).toFixed(3) + ')';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([12, 9]);
-      ctx.lineDashOffset = -time * 40;
-      ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
-      ctx.setLineDash([]);
       // progress arc
       ctx.strokeStyle = lich ? '#e0c8ff' : '#ffd08a';
       ctx.lineWidth = 4;
@@ -1769,17 +1824,6 @@
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(0, 0, R * 0.3, 0, TAU); ctx.stroke();
       }
-      ctx.restore();
-      // aim line from construct to impact point
-      ctx.save();
-      ctx.strokeStyle = lich ? 'rgba(190,140,255,' + (0.18 + 0.25 * frac).toFixed(3) + ')' : 'rgba(255,110,70,' + (0.18 + 0.25 * frac).toFixed(3) + ')';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 10]);
-      ctx.lineDashOffset = -time * 30;
-      ctx.beginPath();
-      ctx.moveTo(e.x, e.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
       ctx.restore();
     }
   }
@@ -2716,12 +2760,6 @@
         const pulse = 0.5 + 0.5 * Math.sin(time * 24);
         ctx.save();
         ctx.translate(fx.x, fx.y);
-        ctx.strokeStyle = 'rgba(255,150,80,' + (0.55 + 0.35 * pulse).toFixed(3) + ')';
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([10, 8]);
-        ctx.lineDashOffset = -time * 30;
-        ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
-        ctx.setLineDash([]);
         const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, R);
         rg.addColorStop(0, 'rgba(255,170,80,' + (0.18 + 0.32 * mf).toFixed(3) + ')');
         rg.addColorStop(1, 'rgba(255,90,40,0)');
@@ -3231,15 +3269,18 @@
     ctx.restore();
   }
 
+  // Small health bar over damaged enemies. Normal enemies only get the bar;
+  // targeted / elite enemies are identified by the top target bar instead of
+  // floating nameplates.
   function osrsHealthPlate(ctx, e, time, zoom) {
     if (!e.alive) return;
     const z = zoom || 1;
     const cs = 1 / z;
     const s = e.scale || 1;
     const showBar = e.state === 'combat' || e.hpBarT > 0;
-    const showPlate = (e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss') && showBar;
     if (!showBar) return;
     const st = enemyArtStyle(e);
+    const ranked = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
     // Screen-px height of the enemy art above its feet.
     const artTopScreen = st ? st.cellH * st.scale * s * z : e.r * s * 1.55 * z;
     // The bar sits over the enemy's head at a legible fixed screen size.
@@ -3251,46 +3292,10 @@
     ctx.translate(e.x, e.y);
     ctx.scale(cs, cs);
     ctx.translate(0, -artTopScreen - 12);
-    if (showPlate) {
-      const label = e.displayName();
-      const color = e.affix ? e.affix.color : (RS.RANK_INFO[e.rank] || RS.RANK_INFO.normal).color;
-      ctx.font = '700 12px Georgia, "Times New Roman", serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(label).width;
-      const pw = Math.max(72, tw + 24);
-      const ph = 22;
-      const px = -pw / 2;
-      const py = -ph - 6;
-      // plaque
-      U.roundRect(ctx, px, py, pw, ph, 4);
-      ctx.fillStyle = 'rgba(16,12,8,0.93)';
-      ctx.fill();
-      ctx.strokeStyle = '#d9b36b';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      U.roundRect(ctx, px + 2.5, py + 2.5, pw - 5, ph - 5, 2.5);
-      ctx.strokeStyle = 'rgba(80,60,30,0.85)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      // small rank diamond
-      const dx = px + 10, dy = py + ph / 2;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(dx, dy - 5); ctx.lineTo(dx + 5, dy); ctx.lineTo(dx, dy + 5); ctx.lineTo(dx - 5, dy);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#3b2a12'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.strokeStyle = 'rgba(20,12,4,0.9)';
-      ctx.lineWidth = 2.2;
-      ctx.strokeText(label, 4, py + ph / 2 + 1);
-      ctx.fillStyle = '#ffd98a';
-      ctx.fillText(label, 4, py + ph / 2 + 1);
-    }
     // OSRS-style dark bar with red health fill
     ctx.fillStyle = 'rgba(14,9,5,0.92)';
     U.roundRect(ctx, -w / 2 - 1.5, -1.5, w + 3, h + 3, 2); ctx.fill();
-    ctx.strokeStyle = showPlate ? '#c9a45a' : 'rgba(0,0,0,0.85)';
+    ctx.strokeStyle = ranked ? '#c9a45a' : 'rgba(0,0,0,0.85)';
     ctx.lineWidth = 1.3;
     ctx.stroke();
     const fillW = Math.max(1, w * frac);

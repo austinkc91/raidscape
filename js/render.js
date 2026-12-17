@@ -10,7 +10,6 @@
 
   // Shared dash patterns keep the drawing state allocation-free per frame.
   const DASH_ZONE = [14, 12];
-  const DASH_LANTERN = [10, 14];
   const DASH_STICK = [3, 7];
 
   // ---------- fog-of-war / lantern cone (offscreen canvas) ----------
@@ -138,15 +137,6 @@
     hg.addColorStop(1, 'rgba(100,160,80,0)');
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(hx, hy, haloR, 0, TAU); ctx.fill();
-    // Faint rune ring orbiting the lantern.
-    ctx.save();
-    ctx.translate(hx, hy);
-    ctx.rotate(time * 0.25);
-    ctx.setLineDash(DASH_LANTERN);
-    ctx.strokeStyle = 'rgba(255,209,102,0.13)';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.arc(0, 0, 84, 0, TAU); ctx.stroke();
-    ctx.restore();
     ctx.restore();
 
     // Slow drifting banks of dark mystical mist.
@@ -200,24 +190,6 @@
       ctx.beginPath();
       ctx.arc(x, y, sz, 0, TAU);
       ctx.fill();
-    }
-
-    // Subtle violet/cyan arcane wisps curling through the air.
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
-    const wisps = 6;
-    for (let i = 0; i < wisps; i++) {
-      const bx = W * (0.12 + 0.76 * ((i * 0.618 + 0.17) % 1)) + Math.sin(time * 0.24 + i * 1.9) * W * 0.1;
-      const by = H * (0.12 + 0.76 * ((i * 0.377 + 0.29) % 1)) + Math.cos(time * 0.19 + i * 1.3) * H * 0.12;
-      const sway = 26 + 10 * Math.sin(time * 0.9 + i);
-      const a = 0.10 + 0.08 * Math.sin(time * 1.3 + i * 2.4);
-      ctx.globalAlpha = Math.max(0, a);
-      ctx.strokeStyle = (i % 2 === 0) ? 'rgba(255,205,120,1)' : 'rgba(170,230,160,1)';
-      ctx.beginPath();
-      ctx.moveTo(bx - sway, by + 14);
-      ctx.quadraticCurveTo(bx - sway * 0.3, by - 26, bx, by);
-      ctx.quadraticCurveTo(bx + sway * 0.4, by + 24, bx + sway, by - 8);
-      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1027,8 +999,8 @@
   const ptrCand = { x: 0, y: 0 };
   const hudBounds = { l: 0, r: 0, t: 0, b: 0 };
   function computePointerExtents(p, dx, dy, tw) {
-    let rx0 = -13, rx1 = 13, ry0 = -13, ry1 = 13;
-    const tx = dx * 17, ty = dy * 17;
+    let rx0 = -8, rx1 = 8, ry0 = -8, ry1 = 8;
+    const tx = dx * 10, ty = dy * 10;
     if (tx < rx0) rx0 = tx; if (tx > rx1) rx1 = tx;
     if (ty < ry0) ry0 = ty; if (ty > ry1) ry1 = ty;
     p.rx0 = rx0; p.ry0 = ry0; p.rx1 = rx1; p.ry1 = ry1;
@@ -1155,23 +1127,23 @@
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(Math.atan2(dy, dx));
-    const pulse = 0.55 + 0.3 * Math.sin(time * 3 + z.x * 0.01);
+    const pulse = 0.42 + 0.14 * Math.sin(time * 3 + z.x * 0.01);
     ctx.globalCompositeOperation = 'lighter';
-    const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 24);
-    hg.addColorStop(0, active ? 'rgba(255,180,90,0.5)' : 'rgba(230,190,110,0.26)');
+    const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
+    hg.addColorStop(0, active ? 'rgba(255,180,90,0.32)' : 'rgba(230,190,110,0.16)');
     hg.addColorStop(1, 'rgba(255,180,90,0)');
     ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(0, 0, 24, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = active ? 0.95 : pulse;
-    ctx.strokeStyle = active ? '#ffd492' : 'rgba(222,192,128,0.9)';
-    ctx.lineWidth = 2.6;
+    ctx.globalAlpha = active ? 0.72 : pulse;
+    ctx.strokeStyle = active ? '#f5c97a' : 'rgba(222,192,128,0.82)';
+    ctx.lineWidth = 1.8;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-7, -8);
-    ctx.lineTo(7, 0);
-    ctx.lineTo(-7, 8);
+    ctx.moveTo(-5, -5.5);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(-5, 5.5);
     ctx.stroke();
     ctx.restore();
     return placedN + 1;
