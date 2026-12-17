@@ -37,18 +37,18 @@
     if (!fctx || fogW !== W || fogH !== H || fogDpr !== dpr) resize(W, H, dpr);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
-    // Soft dusk haze so the earthy OSRS tiles stay readable in lantern light.
-    fctx.fillStyle = 'rgba(12, 8, 4, 0.58)';
+    // Soft dusk haze so the painted forest stays readable in lantern light.
+    fctx.fillStyle = 'rgba(10, 7, 4, 0.44)';
     fctx.fillRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'destination-out';
 
     const minDim = Math.min(W, H);
-    // Ambient lantern halo around the raider.
-    const r = U.clamp(minDim * 0.64, 250, 450);
+    // Ambient lantern halo around the raider: a broad soft pool of light.
+    const r = U.clamp(minDim * 0.82, 300, 560);
     const g = fctx.createRadialGradient(hx, hy, 0, hx, hy, r);
     g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(0.36, 'rgba(0,0,0,0.92)');
-    g.addColorStop(0.72, 'rgba(0,0,0,0.42)');
+    g.addColorStop(0.46, 'rgba(0,0,0,0.92)');
+    g.addColorStop(0.78, 'rgba(0,0,0,0.4)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     fctx.fillStyle = g;
     fctx.beginPath();
@@ -75,9 +75,9 @@
       fctx.closePath();
       fctx.fill();
     }
-    wedge(half * 1.38, coneLen * 0.96, 0.30 * flick, 0.16 * flick, 0);
-    wedge(half, coneLen, 0.72 * flick, 0.42 * flick, 0);
-    wedge(half * 0.68, coneLen * 1.02, 0.95 * flick, 0.7 * flick, 0.08 * flick);
+    wedge(half * 1.38, coneLen * 0.96, 0.24 * flick, 0.13 * flick, 0);
+    wedge(half, coneLen, 0.56 * flick, 0.32 * flick, 0);
+    wedge(half * 0.68, coneLen * 1.02, 0.80 * flick, 0.56 * flick, 0.06 * flick);
     fctx.restore();
 
     fctx.globalCompositeOperation = 'source-over';
@@ -248,6 +248,12 @@
   }
   let pcur = 0;
 
+  // Pooled fx-levelup art strips (golden rune column bursting at the feet).
+  const MAXLU = 3;
+  const lvlUps = [];
+  for (let i = 0; i < MAXLU; i++) lvlUps.push({ active: false, x: 0, y: 0, t: 0, dur: 0.78 });
+  let luCur = 0;
+
   function spawnPart(kind, x, y, vx, vy, life, size, alpha, col, spin) {
     for (let k = 0; k < MAXP; k++) {
       pcur = (pcur + 1) % MAXP;
@@ -270,6 +276,7 @@
   function resetParticles() {
     for (let i = 0; i < MAXP; i++) parts[i].active = false;
     for (let i = 0; i < MAXF; i++) floats[i].active = false;
+    for (let i = 0; i < MAXLU; i++) lvlUps[i].active = false;
     hitT = 0;
     hitKill = false;
     hitStopT = 0;
@@ -494,6 +501,13 @@
 
   // Golden celebratory burst around the raider on level-up.
   function spawnLevelUpBurst(x, y) {
+    for (let i = 0; i < MAXLU; i++) {
+      luCur = (luCur + 1) % MAXLU;
+      const lu = lvlUps[luCur];
+      if (lu.active) continue;
+      lu.active = true; lu.x = x; lu.y = y + 4; lu.t = 0;
+      break;
+    }
     spawnShockwave(x, y, 96);
     spawnPart(6, x, y, 0, 0, 0.62, 150, 0.55);
     spawnPart(4, x, y, 0, 0, 0.28, 70, 0.85, 0);
@@ -565,6 +579,12 @@
       f.y += f.vy * dt;
       f.vy *= Math.max(0, 1 - 2.4 * dt);
     }
+    for (let i = 0; i < MAXLU; i++) {
+      const lu = lvlUps[i];
+      if (!lu.active) continue;
+      lu.t += dt;
+      if (lu.t >= lu.dur) lu.active = false;
+    }
     if (hitT > 0) hitT = Math.max(0, hitT - dt);
     if (raid && raid.state === 'active') {
       for (let zi = 0; zi < raid.zones.length; zi++) {
@@ -584,6 +604,18 @@
   }
 
   function drawParticles(ctx, time) {
+    const A = RS.Assets;
+    if (A && A.hasAnim) {
+      for (let i = 0; i < MAXLU; i++) {
+        const lu = lvlUps[i];
+        if (!lu.active || !A.hasAnim('fx-levelup')) continue;
+        const fade = Math.max(0, Math.min(1, (lu.dur - lu.t) / 0.24));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        A.drawAnim(ctx, 'fx-levelup', lu.x, lu.y, { scale: 0.92, t: lu.t, alpha: fade });
+        ctx.restore();
+      }
+    }
     for (let i = 0; i < MAXP; i++) {
       const p = parts[i];
       if (!p.active) continue;
@@ -952,68 +984,25 @@
   }
 
   function drawZoneTag(ctx, W, H, x, sy, radius, z, distText, active, bounds, obs, obsN) {
-    const label = z.name.toUpperCase();
-    ctx.font = '700 11px ' + FONT_SANS;
-    const tw = ctx.measureText(label).width;
-    ctx.font = '700 11px ' + FONT_MONO;
-    const dw = ctx.measureText(distText).width;
-    const w = 30 + tw + 8 + dw + 10;
-    const h = 26;
-    const bx = U.clamp(x - w / 2, bounds.l, Math.max(bounds.l, bounds.r - w));
-    // Prefer sitting above the zone; flip below when the top HUD would cover it.
-    let by = sy - radius - 24 - h;
-    let below = false;
-    const aboveBlocked = by < bounds.t || rectHitsObstacles(bx, by, bx + w, by + h, obs, obsN, 4);
-    if (aboveBlocked) {
-      const alt = sy + radius + 16;
-      if (alt + h <= bounds.b) {
-        below = true;
-        by = alt;
-      } else if (by < bounds.t) {
-        by = bounds.t;
-      }
-    }
-    if (by + h > bounds.b) by = Math.max(bounds.t, bounds.b - h);
-    if (by < bounds.t) by = bounds.t;
-    const px = U.clamp(x, bx + 12, bx + w - 12);
+    // Subtle extraction cue: a tiny rune diamond floating above the ring.
+    // No panels or letter/distance pills — the glowing ring itself carries it.
+    const my = sy - radius - 9;
+    if (my < bounds.t + 8) return;
     ctx.save();
-    ctx.fillStyle = 'rgba(44,36,25,0.94)';
-    ctx.strokeStyle = active ? 'rgba(255,209,102,0.95)' : 'rgba(143,123,85,0.85)';
-    ctx.lineWidth = 1.5;
-    U.roundRect(ctx, bx, by, w, h, 7);
-    ctx.fill();
-    ctx.stroke();
+    ctx.translate(x, my);
+    const s = active ? 1.15 : 1;
+    ctx.globalAlpha = active ? 0.9 : 0.62;
+    ctx.fillStyle = active ? '#ffd492' : 'rgba(222,194,132,0.85)';
     ctx.beginPath();
-    if (below) {
-      ctx.moveTo(px - 6, by + 1);
-      ctx.lineTo(px, by - 7);
-      ctx.lineTo(px + 6, by + 1);
-    } else {
-      ctx.moveTo(px - 6, by + h - 1);
-      ctx.lineTo(px, by + h + 7);
-      ctx.lineTo(px + 6, by + h - 1);
-    }
+    ctx.moveTo(0, -7 * s);
+    ctx.lineTo(5.5 * s, 0);
+    ctx.lineTo(0, 7 * s);
+    ctx.lineTo(-5.5 * s, 0);
     ctx.closePath();
     ctx.fill();
-    const cg = ctx.createLinearGradient(0, by + 5, 0, by + 21);
-    cg.addColorStop(0, '#ffc07a');
-    cg.addColorStop(1, '#e88232');
-    ctx.fillStyle = cg;
-    U.roundRect(ctx, bx + 6, by + 5, 17, 16, 4);
-    ctx.fill();
-    ctx.fillStyle = '#1c1006';
-    ctx.font = '800 11px ' + FONT_MONO;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(z.code, bx + 14.5, by + 13.5);
-    ctx.fillStyle = '#f1e7cf';
-    ctx.font = '700 11px ' + FONT_SANS;
-    ctx.textAlign = 'left';
-    ctx.fillText(label, bx + 29, by + 13.5);
-    ctx.fillStyle = '#ffe066';
-    ctx.font = '700 11px ' + FONT_MONO;
-    ctx.textAlign = 'right';
-    ctx.fillText(distText, bx + w - 9, by + 13.5);
+    ctx.strokeStyle = 'rgba(255,230,170,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1031,24 +1020,11 @@
   const ptrBest = { score: 0, x: 0, y: 0 };
   const ptrCand = { x: 0, y: 0 };
   const hudBounds = { l: 0, r: 0, t: 0, b: 0 };
-  const PTR_PILL_OFF = 42;
-
   function computePointerExtents(p, dx, dy, tw) {
-    let rx0 = -16, rx1 = 16, ry0 = -16, ry1 = 16;
-    const tx = dx * 34, ty = dy * 34;
+    let rx0 = -13, rx1 = 13, ry0 = -13, ry1 = 13;
+    const tx = dx * 17, ty = dy * 17;
     if (tx < rx0) rx0 = tx; if (tx > rx1) rx1 = tx;
     if (ty < ry0) ry0 = ty; if (ty > ry1) ry1 = ty;
-    const ax = 16 * dx + 9 * dy, ay = 16 * dy - 9 * dx;
-    if (ax < rx0) rx0 = ax; if (ax > rx1) rx1 = ax;
-    if (ay < ry0) ry0 = ay; if (ay > ry1) ry1 = ay;
-    const bx = 16 * dx - 9 * dy, by = 16 * dy + 9 * dx;
-    if (bx < rx0) rx0 = bx; if (bx > rx1) rx1 = bx;
-    if (by < ry0) ry0 = by; if (by > ry1) ry1 = by;
-    const px = -dx * PTR_PILL_OFF, py = -dy * PTR_PILL_OFF;
-    if (px - tw / 2 < rx0) rx0 = px - tw / 2;
-    if (px + tw / 2 > rx1) rx1 = px + tw / 2;
-    if (py - 9 < ry0) ry0 = py - 9;
-    if (py + 9 > ry1) ry1 = py + 9;
     p.rx0 = rx0; p.ry0 = ry0; p.rx1 = rx1; p.ry1 = ry1;
   }
 
@@ -1138,19 +1114,21 @@
   }
 
   function drawEdgeArrow(ctx, W, H, z, sx, sy, distText, active, time, obs, obsN, placed, placedN, slot) {
+    // Small, unobtrusive edge chevron pointing toward an off-screen extraction
+    // zone. No letter badge or distance pill — the HUD timer panel already shows
+    // the nearest extraction cue with its distance.
     const cx = W / 2, cy = H / 2;
     let dx = sx - cx, dy = sy - cy;
     const len = Math.hypot(dx, dy);
     if (len < 0.001) { dx = 0; dy = -1; } else { dx /= len; dy /= len; }
     const p = ptrPool[slot % POINTER_POOL_SIZE];
     p.dx = dx; p.dy = dy;
-    ctx.font = '700 10px ' + FONT_MONO;
-    const tw = ctx.measureText(distText).width + 14;
-    p.tw = tw;
-    computePointerExtents(p, dx, dy, tw);
+    p.tw = 0;
+    computePointerExtents(p, dx, dy, 0);
 
-    const minX = hudBounds.l - p.rx0, maxX = hudBounds.r - p.rx1;
-    const minY = hudBounds.t - p.ry0, maxY = hudBounds.b - p.ry1;
+    const pad = 10;
+    const minX = hudBounds.l + pad - p.rx0, maxX = hudBounds.r - pad - p.rx1;
+    const minY = hudBounds.t + pad - p.ry0, maxY = hudBounds.b - pad - p.ry1;
     let t = Infinity;
     if (dx > 0.0001) t = Math.min(t, (maxX - cx) / dx);
     else if (dx < -0.0001) t = Math.min(t, (minX - cx) / dx);
@@ -1170,49 +1148,25 @@
 
     ctx.save();
     ctx.translate(px, py);
-    const ang = Math.atan2(dy, dx);
-    const pulse = 0.5 + 0.5 * Math.sin(time * 3 + z.x * 0.01);
-    // rune arrow head outside the badge
-    ctx.save();
-    ctx.rotate(ang);
-    ctx.fillStyle = active
-      ? '#ffd492'
-      : 'rgba(200,170,110,' + (0.72 + 0.24 * pulse).toFixed(3) + ')';
+    ctx.rotate(Math.atan2(dy, dx));
+    const pulse = 0.55 + 0.3 * Math.sin(time * 3 + z.x * 0.01);
+    ctx.globalCompositeOperation = 'lighter';
+    const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 24);
+    hg.addColorStop(0, active ? 'rgba(255,180,90,0.5)' : 'rgba(230,190,110,0.26)');
+    hg.addColorStop(1, 'rgba(255,180,90,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(0, 0, 24, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = active ? 0.95 : pulse;
+    ctx.strokeStyle = active ? '#ffd492' : 'rgba(222,192,128,0.9)';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(34, 0);
-    ctx.lineTo(16, -9);
-    ctx.lineTo(20.5, 0);
-    ctx.lineTo(16, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-    // badge with a faint inner rune ring
-    ctx.fillStyle = 'rgba(44,36,25,0.95)';
-    ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
-    ctx.strokeStyle = active
-      ? 'rgba(255,170,90,' + (0.7 + 0.25 * pulse).toFixed(3) + ')'
-      : 'rgba(160,140,96,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
-    ctx.lineWidth = 2;
+    ctx.moveTo(-7, -8);
+    ctx.lineTo(7, 0);
+    ctx.lineTo(-7, 8);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,209,102,0.34)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(0, 0, 11.6, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#ffd166';
-    ctx.font = '800 13px ' + FONT_MONO;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(z.code, 0, 1);
-    // distance pill, pulled inward from the badge (its footprint is accounted for above)
-    const tx = -dx * PTR_PILL_OFF, ty = -dy * PTR_PILL_OFF;
-    ctx.fillStyle = 'rgba(44,36,25,0.93)';
-    U.roundRect(ctx, tx - tw / 2, ty - 9, tw, 18, 6);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(143,123,85,0.5)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#f1e7cf';
-    ctx.font = '700 10px ' + FONT_MONO;
-    ctx.fillText(distText, tx, ty + 0.5);
     ctx.restore();
     return placedN + 1;
   }
@@ -1468,8 +1422,38 @@
     }
   }
 
+  // Warm additive light pools around campfires and braziers (screen space).
+  // Drawn after the fog so flames push through the dusk haze; deterministic
+  // flicker keeps it alive without allocations beyond the gradient.
+  function drawFireGlows(ctx, W, H, dpr, world, cam, ox, oy, time) {
+    if (!world || !world.fireProps) return;
+    const fires = world.fireProps;
+    if (!fires.length) return;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < fires.length; i++) {
+      const f = fires[i];
+      const sx = f.x + ox, sy = f.y + oy;
+      const r = f.fireType === 'campfire' ? 78 : 62;
+      if (sx < -r || sx > W + r || sy < -r - 40 || sy > H + r) continue;
+      const cy = f.fireType === 'campfire' ? sy - 12 : sy - 30;
+      const flick = 0.9 + 0.06 * Math.sin(time * 8.3 + i * 1.7) + 0.05 * Math.sin(time * 15.7 + i * 2.9);
+      const rr = r * (0.96 + 0.04 * Math.sin(time * 5.3 + i));
+      const g = ctx.createRadialGradient(sx, cy, 2, sx, cy, rr);
+      g.addColorStop(0, 'rgba(255,176,80,' + (0.20 * flick).toFixed(3) + ')');
+      g.addColorStop(0.32, 'rgba(255,140,52,' + (0.11 * flick).toFixed(3) + ')');
+      g.addColorStop(0.68, 'rgba(220,90,30,0.05)');
+      g.addColorStop(1, 'rgba(200,70,20,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(sx, cy, rr, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   RS.Render = {
     resize,
+    drawFireGlows,
     drawFog,
     drawVignette,
     drawAtmosphere,

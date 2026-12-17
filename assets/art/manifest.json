@@ -1,0 +1,1382 @@
+{
+  "name": "Raidscape art pack",
+  "reference": [
+    "ref/mobile-gameplay.jpg",
+    "ref/gameplay-mockup.jpg"
+  ],
+  "notes": "Ground tiles are top-down and seamless at 512 px. Props and characters are transparent PNG drawn in the mockup 3/4 angle. Anchor is the base/feet point.",
+  "assets": [
+    {
+      "file": "tiles/ground-mossy-grass.png",
+      "width": 512,
+      "height": 512,
+      "description": "Seamless dark mossy forest grass ground, mockup palette",
+      "type": "tile",
+      "seamless": true
+    },
+    {
+      "file": "tiles/ground-dirt-path.png",
+      "width": 512,
+      "height": 512,
+      "description": "Seamless dark worn dirt forest path with moss patches",
+      "type": "tile",
+      "seamless": true
+    },
+    {
+      "file": "tiles/ground-flagstone.png",
+      "width": 512,
+      "height": 512,
+      "description": "Seamless cracked grey flagstones with moss and grass in the gaps",
+      "type": "tile",
+      "seamless": true
+    },
+    {
+      "file": "props/ruin-wall-long.png",
+      "width": 512,
+      "height": 398,
+      "description": "Long crumbling mossy grey stone ruin wall, broken top, 3/4 view",
+      "type": "prop",
+      "anchor": [
+        255,
+        396
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/ruin-wall-corner.png",
+      "width": 398,
+      "height": 512,
+      "description": "Angled crumbling mossy grey stone ruin wall segment, 3/4 view",
+      "type": "prop",
+      "anchor": [
+        198,
+        511
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/ruin-wall-low.png",
+      "width": 448,
+      "height": 397,
+      "description": "Low crumbled mossy stone ruin wall remnant with rubble",
+      "type": "prop",
+      "anchor": [
+        223,
+        396
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/ruin-pillar-tall.png",
+      "width": 191,
+      "height": 448,
+      "description": "Tall broken square grey stone ruin pillar with moss",
+      "type": "prop",
+      "anchor": [
+        94,
+        446
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/ruin-pillar-short.png",
+      "width": 287,
+      "height": 384,
+      "description": "Short broken ruin pillar stump with rubble and moss",
+      "type": "prop",
+      "anchor": [
+        139,
+        383
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/tree-pine.png",
+      "width": 225,
+      "height": 512,
+      "description": "Tall dark pine tree",
+      "type": "prop",
+      "anchor": [
+        115,
+        511
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/tree-pine-2.png",
+      "width": 286,
+      "height": 512,
+      "description": "Dark pine tree with fuller lower branches",
+      "type": "prop",
+      "anchor": [
+        145,
+        510
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/tree-oak.png",
+      "width": 512,
+      "height": 496,
+      "description": "Large dark oak tree with gnarled trunk and broad canopy",
+      "type": "prop",
+      "anchor": [
+        262,
+        494
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/tree-dead.png",
+      "width": 377,
+      "height": 448,
+      "description": "Dead twisted leafless tree",
+      "type": "prop",
+      "anchor": [
+        187,
+        446
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/bush-round.png",
+      "width": 320,
+      "height": 313,
+      "description": "Dark leafy forest bush",
+      "type": "prop",
+      "anchor": [
+        158,
+        312
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/grass-clump-tall.png",
+      "width": 313,
+      "height": 320,
+      "description": "Clump of tall wild forest grass with dry seed stalks",
+      "type": "prop",
+      "anchor": [
+        150,
+        318
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/fern-clump.png",
+      "width": 320,
+      "height": 304,
+      "description": "Clump of dark green forest ferns",
+      "type": "prop",
+      "anchor": [
+        148,
+        302
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/flowers-white-patch.png",
+      "width": 256,
+      "height": 166,
+      "description": "Low patch of tiny white wildflowers among grass",
+      "type": "prop",
+      "anchor": [
+        135,
+        165
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/flowers-purple-patch.png",
+      "width": 256,
+      "height": 209,
+      "description": "Patch of small purple and pink wildflowers",
+      "type": "prop",
+      "anchor": [
+        135,
+        208
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/campfire-stone-ring.png",
+      "width": 256,
+      "height": 238,
+      "description": "Campfire in a ring of grey stones with burning logs",
+      "type": "prop",
+      "anchor": [
+        127,
+        236
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/treasure-chest-open.png",
+      "width": 271,
+      "height": 288,
+      "description": "Open wooden treasure chest with iron bands and gems",
+      "type": "prop",
+      "anchor": [
+        161,
+        287
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/treasure-chest-loot-beams.png",
+      "width": 366,
+      "height": 384,
+      "description": "Open treasure chest with orange, purple and blue loot beams",
+      "type": "prop",
+      "anchor": [
+        218,
+        383
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/brazier.png",
+      "width": 209,
+      "height": 320,
+      "description": "Iron fire brazier on a stone pedestal",
+      "type": "prop",
+      "anchor": [
+        104,
+        319
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "chars/wizard-idle.png",
+      "width": 202,
+      "height": 256,
+      "description": "Blue-robed wizard player with staff and glowing blue crystal, idle, seen from behind (3/4)",
+      "type": "character",
+      "anchor": [
+        79,
+        254
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "chars/skeleton-warrior-idle.png",
+      "width": 172,
+      "height": 256,
+      "description": "Small stylized skeleton warrior (big skull, chunky ivory bones, rusty sword), idle, 3/4 facing lower left, matches mockup",
+      "type": "character",
+      "anchor": [
+        114,
+        255
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "chars/skeleton-champion-idle.png",
+      "width": 244,
+      "height": 256,
+      "description": "Stylized skeleton champion (horned iron helm, red tabard, flaming sword, round shield), idle, 3/4 facing lower left",
+      "type": "character",
+      "anchor": [
+        97,
+        255
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "chars/goblin-idle.png",
+      "width": 167,
+      "height": 224,
+      "description": "Green goblin with crude sword, idle",
+      "type": "character",
+      "anchor": [
+        95,
+        223
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "chars/zombie-idle.png",
+      "width": 104,
+      "height": 256,
+      "description": "Rotting zombie in ragged clothes, idle",
+      "type": "character",
+      "anchor": [
+        50,
+        255
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/rocks-mossy-boulders.png",
+      "width": 309,
+      "height": 320,
+      "description": "Cluster of natural rounded mossy grey boulders",
+      "type": "prop",
+      "anchor": [
+        164,
+        318
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/flowers-wild-meadow.png",
+      "width": 256,
+      "height": 184,
+      "description": "Low meadow clump with tiny white and lilac wildflowers (replaces old daisies)",
+      "type": "prop",
+      "anchor": [
+        131,
+        182
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-01.png",
+      "width": 128,
+      "height": 100,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        61,
+        98
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-02.png",
+      "width": 128,
+      "height": 98,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        66,
+        96
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-03.png",
+      "width": 128,
+      "height": 95,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        59,
+        93
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-04.png",
+      "width": 128,
+      "height": 90,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        65,
+        88
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-05.png",
+      "width": 128,
+      "height": 94,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        65,
+        92
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-06.png",
+      "width": 128,
+      "height": 95,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        66,
+        93
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-07.png",
+      "width": 128,
+      "height": 94,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        92
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-08.png",
+      "width": 128,
+      "height": 95,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        93
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-09.png",
+      "width": 128,
+      "height": 92,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        90
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-10.png",
+      "width": 128,
+      "height": 99,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        64,
+        97
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-11.png",
+      "width": 128,
+      "height": 97,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        66,
+        95
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-mixed-12.png",
+      "width": 128,
+      "height": 100,
+      "description": "Ground scatter decal: mixed tiny heather, forget-me-not, yarrow and berry sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        61,
+        98
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-01.png",
+      "width": 128,
+      "height": 95,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        60,
+        93
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-02.png",
+      "width": 128,
+      "height": 88,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        86
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-03.png",
+      "width": 128,
+      "height": 81,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        58,
+        79
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-04.png",
+      "width": 128,
+      "height": 90,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        57,
+        88
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-05.png",
+      "width": 128,
+      "height": 98,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        58,
+        96
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-06.png",
+      "width": 128,
+      "height": 86,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        58,
+        84
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-07.png",
+      "width": 128,
+      "height": 82,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        66,
+        80
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-08.png",
+      "width": 128,
+      "height": 87,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        61,
+        85
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-09.png",
+      "width": 128,
+      "height": 81,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        79
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-10.png",
+      "width": 128,
+      "height": 103,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        61,
+        101
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-11.png",
+      "width": 128,
+      "height": 93,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        64,
+        91
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-flowers-white-12.png",
+      "width": 128,
+      "height": 93,
+      "description": "Ground scatter decal: tiny white/yellow wildflower sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        91
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-01.png",
+      "width": 128,
+      "height": 108,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        62,
+        106
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-02.png",
+      "width": 128,
+      "height": 122,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        61,
+        120
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-03.png",
+      "width": 128,
+      "height": 114,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        63,
+        111
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-04.png",
+      "width": 128,
+      "height": 103,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        56,
+        101
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-05.png",
+      "width": 128,
+      "height": 108,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        63,
+        106
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-06.png",
+      "width": 128,
+      "height": 102,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        68,
+        100
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-07.png",
+      "width": 128,
+      "height": 91,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        68,
+        89
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-08.png",
+      "width": 128,
+      "height": 100,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        63,
+        98
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-09.png",
+      "width": 128,
+      "height": 103,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        60,
+        101
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-10.png",
+      "width": 128,
+      "height": 100,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        63,
+        97
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-11.png",
+      "width": 128,
+      "height": 95,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        69,
+        93
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    },
+    {
+      "file": "props/decals/decal-grass-tuft-12.png",
+      "width": 128,
+      "height": 100,
+      "description": "Ground scatter decal: grass tuft / weed sprig; scatter densely at 25-60% scale with random flip",
+      "type": "decal",
+      "anchor": [
+        60,
+        97
+      ],
+      "anchor_note": "base/feet point, pixels from top-left"
+    }
+  ],
+  "animations": [
+    {
+      "name": "wizard-idle",
+      "file": "anims/wizard-idle.png",
+      "frames": 4,
+      "cell_w": 157,
+      "cell_h": 205,
+      "anchor": [
+        72,
+        201
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/wizard-idle.gif"
+    },
+    {
+      "name": "wizard-walk-back",
+      "file": "anims/wizard-walk-back.png",
+      "frames": 4,
+      "cell_w": 150,
+      "cell_h": 204,
+      "anchor": [
+        71,
+        199
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/wizard-walk-back.gif"
+    },
+    {
+      "name": "wizard-walk-front",
+      "file": "anims/wizard-walk-front.png",
+      "frames": 4,
+      "cell_w": 126,
+      "cell_h": 201,
+      "anchor": [
+        52,
+        197
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/wizard-walk-front.gif"
+    },
+    {
+      "name": "wizard-walk-right",
+      "file": "anims/wizard-walk-right.png",
+      "frames": 4,
+      "cell_w": 163,
+      "cell_h": 207,
+      "anchor": [
+        75,
+        203
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/wizard-walk-right.gif"
+    },
+    {
+      "name": "wizard-walk-left",
+      "file": "anims/wizard-walk-left.png",
+      "frames": 4,
+      "cell_w": 163,
+      "cell_h": 207,
+      "anchor": [
+        86,
+        203
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/wizard-walk-left.gif"
+    },
+    {
+      "name": "wizard-cast",
+      "file": "anims/wizard-cast.png",
+      "frames": 4,
+      "cell_w": 186,
+      "cell_h": 210,
+      "anchor": [
+        82,
+        204
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/wizard-cast.gif"
+    },
+    {
+      "name": "wizard-melee",
+      "file": "anims/wizard-melee.png",
+      "frames": 4,
+      "cell_w": 227,
+      "cell_h": 203,
+      "anchor": [
+        91,
+        199
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/wizard-melee.gif"
+    },
+    {
+      "name": "wizard-hit",
+      "file": "anims/wizard-hit.png",
+      "frames": 2,
+      "cell_w": 164,
+      "cell_h": 206,
+      "anchor": [
+        77,
+        201
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/wizard-hit.gif"
+    },
+    {
+      "name": "wizard-death",
+      "file": "anims/wizard-death.png",
+      "frames": 5,
+      "cell_w": 231,
+      "cell_h": 215,
+      "anchor": [
+        110,
+        201
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/wizard-death.gif"
+    },
+    {
+      "name": "skeleton-warrior-walk-front",
+      "file": "anims/skeleton-warrior-walk-front.png",
+      "frames": 4,
+      "cell_w": 131,
+      "cell_h": 168,
+      "anchor": [
+        77,
+        164
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/skeleton-warrior-walk-front.gif"
+    },
+    {
+      "name": "skeleton-warrior-walk-left",
+      "file": "anims/skeleton-warrior-walk-left.png",
+      "frames": 4,
+      "cell_w": 126,
+      "cell_h": 171,
+      "anchor": [
+        77,
+        164
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/skeleton-warrior-walk-left.gif"
+    },
+    {
+      "name": "skeleton-warrior-walk-right",
+      "file": "anims/skeleton-warrior-walk-right.png",
+      "frames": 4,
+      "cell_w": 126,
+      "cell_h": 171,
+      "anchor": [
+        48,
+        164
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/skeleton-warrior-walk-right.gif"
+    },
+    {
+      "name": "skeleton-warrior-attack",
+      "file": "anims/skeleton-warrior-attack.png",
+      "frames": 4,
+      "cell_w": 154,
+      "cell_h": 179,
+      "anchor": [
+        97,
+        175
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/skeleton-warrior-attack.gif"
+    },
+    {
+      "name": "skeleton-warrior-hit",
+      "file": "anims/skeleton-warrior-hit.png",
+      "frames": 2,
+      "cell_w": 126,
+      "cell_h": 167,
+      "anchor": [
+        79,
+        163
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/skeleton-warrior-hit.gif"
+    },
+    {
+      "name": "skeleton-warrior-death",
+      "file": "anims/skeleton-warrior-death.png",
+      "frames": 5,
+      "cell_w": 162,
+      "cell_h": 169,
+      "anchor": [
+        86,
+        163
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/skeleton-warrior-death.gif"
+    },
+    {
+      "name": "skeleton-champion-walk-front",
+      "file": "anims/skeleton-champion-walk-front.png",
+      "frames": 4,
+      "cell_w": 163,
+      "cell_h": 177,
+      "anchor": [
+        108,
+        173
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/skeleton-champion-walk-front.gif"
+    },
+    {
+      "name": "skeleton-champion-walk-left",
+      "file": "anims/skeleton-champion-walk-left.png",
+      "frames": 4,
+      "cell_w": 163,
+      "cell_h": 178,
+      "anchor": [
+        108,
+        174
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/skeleton-champion-walk-left.gif"
+    },
+    {
+      "name": "skeleton-champion-walk-right",
+      "file": "anims/skeleton-champion-walk-right.png",
+      "frames": 4,
+      "cell_w": 163,
+      "cell_h": 178,
+      "anchor": [
+        54,
+        174
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/skeleton-champion-walk-right.gif"
+    },
+    {
+      "name": "skeleton-champion-attack",
+      "file": "anims/skeleton-champion-attack.png",
+      "frames": 4,
+      "cell_w": 186,
+      "cell_h": 197,
+      "anchor": [
+        119,
+        193
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/skeleton-champion-attack.gif"
+    },
+    {
+      "name": "skeleton-champion-hit",
+      "file": "anims/skeleton-champion-hit.png",
+      "frames": 2,
+      "cell_w": 168,
+      "cell_h": 179,
+      "anchor": [
+        109,
+        175
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/skeleton-champion-hit.gif"
+    },
+    {
+      "name": "skeleton-champion-death",
+      "file": "anims/skeleton-champion-death.png",
+      "frames": 5,
+      "cell_w": 197,
+      "cell_h": 180,
+      "anchor": [
+        109,
+        175
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/skeleton-champion-death.gif"
+    },
+    {
+      "name": "goblin-walk-front",
+      "file": "anims/goblin-walk-front.png",
+      "frames": 4,
+      "cell_w": 95,
+      "cell_h": 141,
+      "anchor": [
+        54,
+        138
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/goblin-walk-front.gif"
+    },
+    {
+      "name": "goblin-walk-left",
+      "file": "anims/goblin-walk-left.png",
+      "frames": 4,
+      "cell_w": 117,
+      "cell_h": 142,
+      "anchor": [
+        61,
+        139
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/goblin-walk-left.gif"
+    },
+    {
+      "name": "goblin-walk-right",
+      "file": "anims/goblin-walk-right.png",
+      "frames": 4,
+      "cell_w": 117,
+      "cell_h": 142,
+      "anchor": [
+        55,
+        139
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/goblin-walk-right.gif"
+    },
+    {
+      "name": "goblin-attack",
+      "file": "anims/goblin-attack.png",
+      "frames": 4,
+      "cell_w": 150,
+      "cell_h": 163,
+      "anchor": [
+        93,
+        160
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/goblin-attack.gif"
+    },
+    {
+      "name": "goblin-hit",
+      "file": "anims/goblin-hit.png",
+      "frames": 2,
+      "cell_w": 106,
+      "cell_h": 143,
+      "anchor": [
+        58,
+        139
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/goblin-hit.gif"
+    },
+    {
+      "name": "goblin-death",
+      "file": "anims/goblin-death.png",
+      "frames": 5,
+      "cell_w": 134,
+      "cell_h": 146,
+      "anchor": [
+        62,
+        139
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/goblin-death.gif"
+    },
+    {
+      "name": "zombie-walk-front",
+      "file": "anims/zombie-walk-front.png",
+      "frames": 4,
+      "cell_w": 105,
+      "cell_h": 187,
+      "anchor": [
+        55,
+        184
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/zombie-walk-front.gif"
+    },
+    {
+      "name": "zombie-walk-left",
+      "file": "anims/zombie-walk-left.png",
+      "frames": 4,
+      "cell_w": 117,
+      "cell_h": 188,
+      "anchor": [
+        60,
+        184
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/zombie-walk-left.gif"
+    },
+    {
+      "name": "zombie-walk-right",
+      "file": "anims/zombie-walk-right.png",
+      "frames": 4,
+      "cell_w": 117,
+      "cell_h": 188,
+      "anchor": [
+        56,
+        184
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 8,
+      "loop": true,
+      "blend": "normal",
+      "preview": "previews/zombie-walk-right.gif"
+    },
+    {
+      "name": "zombie-attack",
+      "file": "anims/zombie-attack.png",
+      "frames": 4,
+      "cell_w": 158,
+      "cell_h": 198,
+      "anchor": [
+        87,
+        190
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/zombie-attack.gif"
+    },
+    {
+      "name": "zombie-hit",
+      "file": "anims/zombie-hit.png",
+      "frames": 2,
+      "cell_w": 121,
+      "cell_h": 188,
+      "anchor": [
+        66,
+        184
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/zombie-hit.gif"
+    },
+    {
+      "name": "zombie-death",
+      "file": "anims/zombie-death.png",
+      "frames": 5,
+      "cell_w": 176,
+      "cell_h": 197,
+      "anchor": [
+        73,
+        184
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "normal",
+      "preview": "previews/zombie-death.gif"
+    },
+    {
+      "name": "fx-fireball-loop",
+      "file": "anims/fx-fireball-loop.png",
+      "frames": 4,
+      "cell_w": 182,
+      "cell_h": 94,
+      "anchor": [
+        91,
+        47
+      ],
+      "anchor_note": "effect center",
+      "fps": 9,
+      "loop": true,
+      "blend": "additive",
+      "preview": "previews/fx-fireball-loop.gif"
+    },
+    {
+      "name": "fx-fireball-impact",
+      "file": "anims/fx-fireball-impact.png",
+      "frames": 3,
+      "cell_w": 180,
+      "cell_h": 174,
+      "anchor": [
+        90,
+        87
+      ],
+      "anchor_note": "effect center",
+      "fps": 9,
+      "loop": false,
+      "blend": "additive",
+      "preview": "previews/fx-fireball-impact.gif"
+    },
+    {
+      "name": "fx-lightning",
+      "file": "anims/fx-lightning.png",
+      "frames": 4,
+      "cell_w": 86,
+      "cell_h": 364,
+      "anchor": [
+        43,
+        362
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": true,
+      "blend": "additive",
+      "preview": "previews/fx-lightning.gif"
+    },
+    {
+      "name": "fx-levelup",
+      "file": "anims/fx-levelup.png",
+      "frames": 5,
+      "cell_w": 124,
+      "cell_h": 224,
+      "anchor": [
+        62,
+        222
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": false,
+      "blend": "additive",
+      "preview": "previews/fx-levelup.gif"
+    },
+    {
+      "name": "fx-lootbeam",
+      "file": "anims/fx-lootbeam.png",
+      "frames": 4,
+      "cell_w": 41,
+      "cell_h": 264,
+      "anchor": [
+        20,
+        262
+      ],
+      "anchor_note": "feet/ground point inside each cell, same in every frame",
+      "fps": 9,
+      "loop": true,
+      "blend": "additive",
+      "preview": "previews/fx-lootbeam-shimmer.gif"
+    }
+  ],
+  "animations_note": "Each animation is a horizontal strip of equal-size cells; frame i is x=i*cell_w. All frames of a character share one scale and one anchor so they can be swapped without jitter. *-left/*-right pairs are mirrors where noted. fx-lootbeam is white-gold: tint it per rarity (orange/purple/blue) and draw additively. FX use additive blending (alpha = glow).",
+  "previews": {
+    "combined": "previews/all-anims.gif",
+    "scene": "preview-scene.png",
+    "contact_sheet": "contact-sheet.png"
+  }
+}
