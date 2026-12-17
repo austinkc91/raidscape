@@ -516,12 +516,12 @@
       return true;
     }
 
-    function add(type, x, y, tier) {
+    function add(type, x, y, tier, seedOverride) {
       const d = CONTAINER_TYPES[type];
       const c = {
         type: type, name: d.name, icon: d.icon,
         x: x, y: y, w: d.w, h: d.h, r: d.r, solid: d.solid,
-        seed: (Math.floor(rng() * 1e9)) >>> 0,
+        seed: seedOverride !== undefined ? seedOverride : ((Math.floor(rng() * 1e9)) >>> 0),
         tier: tier,
         state: 'closed',       // closed | opened | empty
         items: null,
@@ -534,6 +534,35 @@
         world.colliders.push({ x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2 });
       }
       return c;
+    }
+
+    // Starter cache beside the skeleton pack's camp: a tier-3 vault coffer and
+    // crystal shrine on a fixed seed (epic + rare + magic roll) so the first
+    // camp teaches loot and the rarity-tinted beams read clearly. Preferred
+    // offsets sit at the camp's ruin cache; if the seed's props block them,
+    // scan rings around the camp for the nearest open spot.
+    function placeStarter(type, tier, camp, preferred, opts) {
+      for (let i = 0; i < preferred.length; i++) {
+        const x = camp.x + preferred[i][0], y = camp.y + preferred[i][1];
+        if (spotOk(x, y, type, opts)) return add(type, x, y, tier, 8);
+      }
+      for (let d = 80; d <= 220; d += 20) {
+        for (let a = 0; a < TAU; a += TAU / 16) {
+          const x = camp.x + Math.cos(a) * d, y = camp.y + Math.sin(a) * d;
+          if (spotOk(x, y, type, opts)) return add(type, x, y, tier, 8);
+        }
+      }
+      return null;
+    }
+    const camps = RS.PACK_CAMPS;
+    if (camps && camps.length) {
+      const camp = camps[seed % camps.length];
+      placeStarter('locker', 3, camp,
+        [[188, -18], [-188, -18], [0, -120], [0, 120]],
+        { pad: 8, spawnPad: 170, gap: 96 });
+      placeStarter('wreck', 3, camp,
+        [[-17, 80], [17, 80], [0, -120], [0, 120]],
+        { pad: 12, spawnPad: 320, gap: 118 });
     }
 
     // 1. One reliquary chest near the drop point, in the open, so players learn to loot.

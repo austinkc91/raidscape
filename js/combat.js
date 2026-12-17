@@ -556,6 +556,7 @@
     this.cancelWindup();
     this.attackCd = atk.cooldown;
     this.burstLeft = 0;
+    if (enemyArtStyle(this)) this.attackAnimT = 0.444;
 
     // shockwave visuals
     RS.Render.spawnExplosion(tx, ty, atk.radius * 0.55, true);
@@ -892,6 +893,7 @@
     this.player = player;
     this.raid = raid;
     this.camera = camera;
+    this.seed = seed;
     this.rng = U.mulberry32((seed ^ 0x9e3779b9) >>> 0);
     this.enemies = [];
     this.projectiles = [];
@@ -947,15 +949,24 @@
     }
     const packsPlaced = [];
     const packs = RS.ENEMY_POPULATION;
+    const camps = RS.PACK_CAMPS || [];
     for (let i = 0; i < packs.length; i++) {
       const pop = packs[i];
       const def = RS.ENEMY_TYPES[pop.type];
       if (!def) continue;
-      // Choose a pack centre (bosses and single spawns use the standard clear spot).
-      let center = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
+      // Prefer a hand-placed pack camp (rotated by seed); fall back to a
+      // random clear spot if the camp is blocked or too close to the drop.
+      let center = null;
+      if (camps.length) {
+        const camp = camps[(this.seed + i) % camps.length];
+        if (spotClearForPack(camp.x, camp.y, def) &&
+            Math.hypot(camp.x - world.spawn.x, camp.y - world.spawn.y) >= CFG.combat.spawnMinDist) {
+          center = { x: camp.x, y: camp.y };
+        }
+      }
+      if (!center) center = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
       packsPlaced.push({ x: center.x, y: center.y });
       const count = pop.count || 1;
-      let hasElite = false;
       for (let k = 0; k < count; k++) {
         let x = center.x, y = center.y;
         if (k > 0) {
@@ -983,18 +994,14 @@
         if (def.boss) {
           en.promote('boss', null);
         } else if (count >= 3) {
-          const roll = rng();
-          if (roll < 0.16) {
-            en.promote('champion', pickAffix());
-            hasElite = true;
-          } else if (roll < 0.40) {
+          if (k === 0) {
+            // The pack leader is always an Elite so every full pack fields a
+            // non-normal enemy and the target bar opens on a gold Elite.
             en.promote('elite', null);
-            hasElite = true;
-          } else if (k === count - 1 && !hasElite) {
-            // Every full pack fields at least one elite or champion.
-            if (rng() < 0.5) { en.promote('champion', pickAffix()); }
-            else { en.promote('elite', null); }
-            hasElite = true;
+          } else {
+            const roll = rng();
+            if (roll < 0.16) en.promote('champion', pickAffix());
+            else if (roll < 0.40) en.promote('elite', null);
           }
         } else if (count === 2 && k === 0 && rng() < 0.25) {
           en.promote('elite', null);
@@ -3178,9 +3185,12 @@
     ctx.restore();
   }
 
-  // ---- Art-pack enemy characters (skeletons, goblins, zombies) ----
-  // Enemies without art in the pack (spider, raider, wraith, cultist, golem,
-  // lich) keep the procedural OSRS art and are simply shadowed / layered in.
+  // ---- Art-pack enemy characters ----
+  // Every enemy kind draws from the painted character strips in the pack so all
+  // of them read as pack-scale painted creatures. Kinds that have no dedicated
+  // art (spider, scavenger, wraith, cultist, golem, lich) borrow the closest
+  // pack body and recolour it with a translucent tint overlay to give each kind
+  // its own identity while keeping the painted shading and silhouettes.
   function enemyArtStyle(e) {
     if (e.kind === 'skeleton') {
       if (e.rank === 'champion') {
@@ -3188,8 +3198,36 @@
       }
       return { prefix: 'skeleton-warrior', idleKey: 'chars/skeleton-warrior-idle', idleH: 256, cellH: 168, scale: 0.68, shadowR: 28 };
     }
-    if (e.kind === 'goblin') return { prefix: 'goblin', idleKey: 'chars/goblin-idle', idleH: 224, cellH: 141, scale: 0.68, shadowR: 21 };
-    if (e.kind === 'zombie') return { prefix: 'zombie', idleKey: 'chars/zombie-idle', idleH: 256, cellH: 187, scale: 0.70, shadowR: 24 };
+    if (e.kind === 'goblin') {
+      return { prefix: 'goblin', idleKey: 'chars/goblin-idle', idleH: 224, cellH: 141, scale: 0.68, shadowR: 21 };
+    }
+    if (e.kind === 'zombie') {
+      return { prefix: 'zombie', idleKey: 'chars/zombie-idle', idleH: 256, cellH: 187, scale: 0.70, shadowR: 24 };
+    }
+    if (e.kind === 'spider') {
+      // Quick, low-slung crawler: goblin body tinted deep violet-moss.
+      return { prefix: 'goblin', idleKey: 'chars/goblin-idle', idleH: 224, cellH: 141, scale: 0.70, shadowR: 22, tint: '#4a3a72', tintAlpha: 0.46 };
+    }
+    if (e.kind === 'raider') {
+      // Hostile scavenger: ragged zombie body tinted warm amber leather.
+      return { prefix: 'zombie', idleKey: 'chars/zombie-idle', idleH: 256, cellH: 187, scale: 0.72, shadowR: 26, tint: '#a86e34', tintAlpha: 0.36 };
+    }
+    if (e.kind === 'wraith') {
+      // Hollow wraith: spectral skeleton in pale blue-violet, slightly translucent.
+      return { prefix: 'skeleton-warrior', idleKey: 'chars/skeleton-warrior-idle', idleH: 256, cellH: 168, scale: 0.70, shadowR: 26, tint: '#8fa8ff', tintAlpha: 0.52, alpha: 0.86 };
+    }
+    if (e.kind === 'cultist') {
+      // Ash cultist: hooded zombie body tinted crimson robes.
+      return { prefix: 'zombie', idleKey: 'chars/zombie-idle', idleH: 256, cellH: 187, scale: 0.70, shadowR: 25, tint: '#c0392e', tintAlpha: 0.46 };
+    }
+    if (e.kind === 'golem') {
+      // Stone golem: large champion frame tinted weathered stone grey.
+      return { prefix: 'skeleton-champion', idleKey: 'chars/skeleton-champion-idle', idleH: 256, cellH: 177, scale: 0.92, shadowR: 36, tint: '#9b9587', tintAlpha: 0.5 };
+    }
+    if (e.kind === 'lich') {
+      // Mini-boss lich: champion frame tinted royal violet.
+      return { prefix: 'skeleton-champion', idleKey: 'chars/skeleton-champion-idle', idleH: 256, cellH: 177, scale: 0.92, shadowR: 36, tint: '#7a50c4', tintAlpha: 0.5 };
+    }
     return null;
   }
 
@@ -3198,19 +3236,33 @@
     return st ? st.cellH * st.scale * (e.scale || 1) : 0;
   }
 
+  // Draw a pack strip frame; tinted styles use the pre-shaded cached strip so
+  // the painted shading stays visible and transparent pixels stay clean.
+  function drawPackFrame(ctx, st, name, scale, frame, t, alpha) {
+    const A = RS.Assets;
+    const opts = { scale: scale };
+    if (alpha !== undefined) opts.alpha = alpha;
+    if (frame !== undefined) opts.frame = frame; else opts.t = t;
+    if (st.tint) return A.drawShadedAnim(ctx, name, st.tint, st.tintAlpha, 0, 0, opts);
+    return A.drawAnim(ctx, name, 0, 0, opts);
+  }
+
   function drawArtEnemy(ctx, e, st, time, s, h) {
     const A = RS.Assets;
     if (!A || !A.hasAnim) return;
     const scale = st.scale * s;
+    const baseAlpha = st.alpha !== undefined ? st.alpha : 1;
     ctx.save();
     ctx.translate(e.x, e.y);
 
     if (!e.alive) {
-      const alpha = U.clamp(1 - (e.deadT - 2.6) * 0.13, 0.22, 1);
+      const alpha = U.clamp(1 - (e.deadT - 2.6) * 0.13, 0.22, 1) * baseAlpha;
       if (A.hasAnim(st.prefix + '-death')) {
-        A.drawAnim(ctx, st.prefix + '-death', 0, 0, { scale: scale, t: e.deadT, alpha: alpha });
+        drawPackFrame(ctx, st, st.prefix + '-death', scale, undefined, e.deadT, alpha);
       } else if (A.hasImage(st.idleKey)) {
-        A.drawAsset(ctx, st.idleKey, 0, 0, scale * st.cellH / st.idleH, { alpha: alpha });
+        const isc = scale * st.cellH / st.idleH;
+        if (st.tint) A.drawShadedAsset(ctx, st.idleKey, st.tint, st.tintAlpha, 0, 0, isc, { alpha: alpha });
+        else A.drawAsset(ctx, st.idleKey, 0, 0, isc, { alpha: alpha });
       }
       ctx.restore();
       return;
@@ -3243,14 +3295,16 @@
       const a = A.getAnim(animName);
       if (a) {
         frame = U.clamp(frame, 0, a.frames - 1);
-        A.drawAnim(ctx, animName, 0, 0, { scale: scale, frame: frame });
+        drawPackFrame(ctx, st, animName, scale, frame, undefined, baseAlpha);
       }
     } else if (A.hasImage(st.idleKey)) {
       bob = Math.sin(time * 2.4 + e.phase) * 1.2;
       ctx.translate(0, bob);
-      A.drawAsset(ctx, st.idleKey, 0, 0, scale * st.cellH / st.idleH);
+      const isc = scale * st.cellH / st.idleH;
+      if (st.tint) A.drawShadedAsset(ctx, st.idleKey, st.tint, st.tintAlpha, 0, 0, isc, { alpha: baseAlpha });
+      else A.drawAsset(ctx, st.idleKey, 0, 0, isc, { alpha: baseAlpha });
     } else if (A.hasAnim(st.prefix + '-walk-front')) {
-      A.drawAnim(ctx, st.prefix + '-walk-front', 0, 0, { scale: scale, frame: 0 });
+      drawPackFrame(ctx, st, st.prefix + '-walk-front', scale, 0, undefined, baseAlpha);
     }
 
     // Hurt flash over the torso for hit feedback.
