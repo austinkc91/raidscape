@@ -133,7 +133,7 @@ skeleton (ranged shards), zombie, goblin, spider, raider (hostile scavenger) —
 - Keep data (items, recipes, enemies, skills, maps) in data-driven tables so content is easy to add.
 
 ## Workflow rules
-- **Do not write `/tmp` Puppeteer or pixel-measuring scripts; edit the game code directly and let the gate take screenshots.** The gate raid screenshots (`*-raid.png`) are staged combat moments (player teleported next to a container, Frost Nova cast, blue `0` miss splat), not the raid start; judge spawn from the un-staged `*-raid-spawn.png` shots.
+- **This model is text-only: never inspect PNG/JPG screenshots or mockups with Python, PIL, sips, Puppeteer, or bash, and never run `gate.sh` or `smoke.js` yourself. Read only the relevant JS/HTML/CSS files from the code map below, edit the code directly, and finish — the loop's gate runs tests and screenshots automatically after you finish.**
 - **Do not run git commit, git push, or change branches.** The loop around you commits and publishes your work after an automated check (page loads in headless Chrome on desktop and iPhone sizes with zero console errors, all JS parses).
 - Don't delete the work of earlier tasks unless you are replacing it with something better.
 - Update README.md's feature list when you add something players would notice.
