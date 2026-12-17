@@ -266,17 +266,32 @@
     { id: 'gilded',  title: 'Gilded',      color: '#ffd166', rarity: 'legendary', hpMul: 1.18, dmgMul: 1.15 },
   ];
 
+  // Hand-placed pack camps scattered across the isle. Packs rotate through
+  // these so raids vary while every pack is clustered in a clear open camp
+  // (index 0 and 1 sit on the ruin approaches near the skirmish lanes).
+  RS.PACK_CAMPS = [
+    { x: 500,  y: 1040 },
+    { x: 2630, y: 370  },
+    { x: 2100, y: 1250 },
+    { x: 900,  y: 600  },
+    { x: 2700, y: 1700 },
+    { x: 1200, y: 2000 },
+    { x: 2008, y: 508  },
+    { x: 2300, y: 1800 },
+    { x: 1300, y: 300  },
+  ];
+
   // Raid population. Count = how many of each type patrol the crypt; packs
   // spawn clustered together so encounters feel like Diablo monster groups.
   RS.ENEMY_POPULATION = [
-    { type: 'skeleton', count: 3 },
-    { type: 'goblin',   count: 3 },
-    { type: 'zombie',   count: 3 },
-    { type: 'spider',   count: 4 },
-    { type: 'wraith',   count: 2 },
-    { type: 'cultist',  count: 2 },
-    { type: 'raider',   count: 3 },
-    { type: 'golem',    count: 2 },
+    { type: 'skeleton', count: 5 },
+    { type: 'goblin',   count: 4 },
+    { type: 'zombie',   count: 4 },
+    { type: 'spider',   count: 2 },
+    { type: 'raider',   count: 1 },
+    { type: 'wraith',   count: 1 },
+    { type: 'cultist',  count: 1 },
+    { type: 'golem',    count: 1 },
     { type: 'lich',     count: 1 },
   ];
 })();

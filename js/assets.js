@@ -271,6 +271,88 @@
     return true;
   }
 
+  // Build a cached sprite that keeps the painted shading and overlays a tint
+  // silhouette only on the opaque pixels (source-atop), so the transparent
+  // background stays clean.
+  function shadedAnim(name, color, tintAlpha) {
+    const cacheKey = 'shaded:' + name + '|' + color + '|' + tintAlpha;
+    if (tintCache[cacheKey]) return tintCache[cacheKey];
+    const a = byName[name];
+    if (!a || !a.img) return null;
+    const cv = document.createElement('canvas');
+    cv.width = a.img.width;
+    cv.height = a.img.height;
+    const c = cv.getContext('2d');
+    c.drawImage(a.img, 0, 0);
+    const sil = tintedStrip(name, color);
+    if (sil) {
+      c.globalAlpha = tintAlpha;
+      c.globalCompositeOperation = 'source-atop';
+      c.drawImage(sil, 0, 0);
+    }
+    tintCache[cacheKey] = cv;
+    return cv;
+  }
+
+  function shadedStill(key, color, tintAlpha) {
+    const cacheKey = 'shaded-still:' + key + '|' + color + '|' + tintAlpha;
+    if (tintCache[cacheKey]) return tintCache[cacheKey];
+    const a = byKey[key];
+    if (!a || !a.img) return null;
+    const cv = document.createElement('canvas');
+    cv.width = a.img.width;
+    cv.height = a.img.height;
+    const c = cv.getContext('2d');
+    c.drawImage(a.img, 0, 0);
+    c.globalAlpha = tintAlpha;
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = color;
+    c.fillRect(0, 0, cv.width, cv.height);
+    tintCache[cacheKey] = cv;
+    return cv;
+  }
+
+  // Draw an animation strip frame with a translucent tint overlay baked onto
+  // the painted art (keeps shading, cleans up transparent pixels).
+  function drawShadedAnim(ctx, name, color, tintAlpha, x, y, opts) {
+    const a = byName[name];
+    const cv = shadedAnim(name, color, tintAlpha);
+    if (!a || !cv) return false;
+    opts = opts || {};
+    const f = frameFor(a, opts);
+    const s = opts.scale || 1;
+    ctx.save();
+    if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
+    if (a.blend === 'additive' || opts.blend === 'lighter' || opts.blend === 'additive') {
+      ctx.globalCompositeOperation = 'lighter';
+    }
+    ctx.translate(x, y);
+    if (opts.rot) ctx.rotate(opts.rot);
+    ctx.scale(s * (opts.flip ? -1 : 1), s);
+    ctx.drawImage(cv, f * a.cell_w, 0, a.cell_w, a.cell_h, -a.anchor[0], -a.anchor[1], a.cell_w, a.cell_h);
+    ctx.restore();
+    return true;
+  }
+
+  // Draw a still image with a translucent tint overlay baked onto the art.
+  function drawShadedAsset(ctx, key, color, tintAlpha, x, y, scale, opts) {
+    const a = byKey[key];
+    const cv = shadedStill(key, color, tintAlpha);
+    if (!a || !cv) return false;
+    opts = opts || {};
+    const s = scale || 1;
+    const ax = a.anchor ? a.anchor[0] : a.w / 2;
+    const ay = a.anchor ? a.anchor[1] : a.h;
+    ctx.save();
+    if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
+    ctx.translate(x, y);
+    if (opts.flip) ctx.scale(-1, 1);
+    ctx.scale(s, s);
+    ctx.drawImage(cv, 0, 0, a.w, a.h, -ax, -ay, a.w, a.h);
+    ctx.restore();
+    return true;
+  }
+
   // Draw the current frame of an idle still image scaled to match an animation cell.
   // `cellH` is the animation cell height and `idleH` the idle image's height, so the
   // standing pose lines up with the walk / attack strips at the same apparent size.
@@ -300,6 +382,8 @@
     drawAsset: drawAsset,
     drawAnim: drawAnim,
     drawTintedAnim: drawTintedAnim,
+    drawShadedAnim: drawShadedAnim,
+    drawShadedAsset: drawShadedAsset,
     drawIdleStill: drawIdleStill,
     tintedStrip: tintedStrip,
     frameFor: frameFor,
