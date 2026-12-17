@@ -1068,9 +1068,38 @@
     }
   };
 
-  Combat.prototype.drawSplats = function (ctx, time, zoom) {
+  Combat.prototype.drawSplats = function (ctx, time, zoom, oxArg, oyArg, viewW, viewH) {
     const z = zoom || 1;
     const cs = 1 / z;
+    const W = viewW || window.innerWidth || 1280;
+    const H = viewH || window.innerHeight || 800;
+    const ox = oxArg || 0;
+    const oy = oyArg || 0;
+
+    let anyActive = false;
+    for (let i = 0; i < this.splatPool.length; i++) {
+      const s = this.splatPool[i];
+      if (s.active && s.anchor) { anyActive = true; break; }
+    }
+    if (!anyActive) return;
+
+    // Screen-space safe area plus HUD panels (target bar, timer, orbs,
+    // minimap, touch controls) so hitsplats never clip at the screen edge or
+    // hide behind the elite target bar.
+    const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
+    let obs = [], obsN = 0;
+    if (RS.UI && RS.UI.collectObstacles) {
+      obsN = RS.UI.collectObstacles(W, H);
+      obs = RS.UI.obstacles || [];
+    }
+    const half = 21;
+    const edge = 8;
+    const pad = 4;
+    const minX = insets.l + edge + half;
+    const maxX = Math.max(minX, W - insets.r - edge - half);
+    const minY = insets.t + edge + half;
+    const maxY = Math.max(minY, H - insets.b - edge - half);
+
     for (let i = 0; i < this.splatPool.length; i++) {
       const s = this.splatPool[i];
       if (!s.active || !s.anchor) continue;
@@ -1101,11 +1130,42 @@
         ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
       }
 
+      // Keep the splat clear of the viewport edges and HUD panels: nudge it
+      // below panels sitting above it (like the elite target bar) and above
+      // panels below it, then clamp inside the safe play area.
+      const sx = ox + ax * z;
+      const sy = oy + anchor.y * z + ayScreen;
+      let tx = U.clamp(sx, minX, maxX);
+      let ty = U.clamp(sy, minY, maxY);
+      const hit = half + pad;
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = false;
+        for (let k = 0; k < obsN; k++) {
+          const o = obs[k];
+          if (tx + hit > o.l && tx - hit < o.r && ty + hit > o.t && ty - hit < o.b) {
+            const above = o.t - hit;
+            const below = o.b + hit;
+            const dAbove = Math.abs(ty - above);
+            const dBelow = Math.abs(ty - below);
+            let ny = ty;
+            const canBelow = below >= minY && below <= maxY;
+            const canAbove = above >= minY && above <= maxY;
+            if (canBelow && (!canAbove || dBelow <= dAbove)) ny = below;
+            else if (canAbove) ny = above;
+            if (ny !== ty) { ty = ny; moved = true; }
+          }
+        }
+        ty = U.clamp(ty, minY, maxY);
+        if (!moved) break;
+      }
+      const dxScreen = tx - sx;
+      const dyScreen = ty - sy;
+
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(ax, anchor.y);
       ctx.scale(cs, cs);          // drawing units below are screen px
-      ctx.translate(0, ayScreen);
+      ctx.translate(dxScreen, ayScreen + dyScreen);
       ctx.scale(scale, scale);
 
       // OSRS-style 4-lobed splat blob.

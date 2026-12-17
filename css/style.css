@@ -2386,7 +2386,8 @@ html,body{background:#0f0a05}
   flex:none;background:none;border:0;padding:0;pointer-events:none;
   font-family:Georgia, serif;
 }
-#hud .orb-prayer{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#hud .orb-prayer,
+#hud .orb-run{pointer-events:auto;cursor:pointer;touch-action:manipulation}
 #hud .orb-ring{
   position:relative;width:46px;height:46px;border-radius:50%;overflow:hidden;
   background:radial-gradient(circle at 38% 30%,#2a2015 0%,#140e08 60%,#0a0604 100%);
@@ -2402,6 +2403,12 @@ html,body{background:#0f0a05}
 #hud .orb-hp .orb-fill{background:linear-gradient(180deg,#ff8a7a 0%,#e0322c 35%,#9a1a16 100%)}
 #hud .orb-prayer .orb-fill{background:linear-gradient(180deg,#fff3b0 0%,#ffd166 35%,#c98a1c 100%)}
 #hud .orb-mana .orb-fill{background:linear-gradient(180deg,#a8dcff 0%,#4a8fe6 38%,#2450b5 100%)}
+#hud .orb-run .orb-fill{background:linear-gradient(180deg,#bfe6ff 0%,#4a8fe6 40%,#2450b5 100%)}
+#hud .orb-ico{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  z-index:2;color:#e9e2c8;pointer-events:none;
+}
+#hud .orb-ico svg{width:62%;height:62%;display:block}
 #hud .orb-num{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font:800 14px/1 Georgia, serif;color:#fff8e4;font-variant-numeric:tabular-nums;
@@ -2415,6 +2422,13 @@ html,body{background:#0f0a05}
 #hud .orb-hp.crit .orb-ring{border-color:#ff5d5d;animation:orbPulse .9s ease-in-out infinite}
 #hud .orb-prayer.on .orb-ring{border-color:#ffe066;box-shadow:0 0 12px rgba(255,224,102,.75),0 3px 10px rgba(0,0,0,.55)}
 #hud .orb-prayer:active .orb-ring{transform:scale(.95)}
+#hud .orb-run.armed .orb-ring{border-color:#ffd166}
+#hud .orb-run.sprinting .orb-ring{border-color:#ffe066;box-shadow:0 0 14px rgba(255,224,102,.8),0 3px 10px rgba(0,0,0,.55)}
+#hud .orb-run.sprinting .orb-ico{color:#fff8d0}
+#hud .orb-run.sprinting .orb-label{color:#ffe066}
+#hud .orb-run.low .orb-ring{border-color:#ffb066}
+#hud .orb-run.exhausted .orb-ring{border-color:#ff5d5d;opacity:.72}
+#hud .orb-run:active .orb-ring{transform:scale(.95)}
 #hud .orb-mana.low .orb-ring{border-color:#6aa8ff}
 @keyframes orbPulse{
   0%,100%{box-shadow:0 0 4px rgba(255,93,93,.3),inset 0 2px 4px rgba(0,0,0,.8)}

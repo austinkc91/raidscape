@@ -94,32 +94,40 @@
       self.attackId = null;
       self.abilityQueue.length = 0;
       self.prayerPressed = false;
+      if (self._syncSprintBtn) self._syncSprintBtn();
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { self.keys.clear(); self.releaseSticks(); self.mouse.down = false; self.touchSprint = false; self.sprintId = null; self.touchAttack = false; self.touchAttackTap = false; self.attackId = null; }
+      if (document.hidden) {
+        self.keys.clear(); self.releaseSticks(); self.mouse.down = false; self.touchSprint = false;
+        self.sprintId = null; self.touchAttack = false; self.touchAttackTap = false; self.attackId = null;
+        if (self._syncSprintBtn) self._syncSprintBtn();
+      }
     });
 
-    // --- Touch sprint (hold) ---
+    // --- Sprint orb (tap toggles sprint; Shift still holds on desktop) ---
     const sprintBtn = document.getElementById('btn-sprint');
+    const syncSprintBtn = function () {
+      if (!sprintBtn) return;
+      sprintBtn.classList.toggle('armed', !!self.touchSprint);
+      sprintBtn.setAttribute('aria-pressed', self.touchSprint ? 'true' : 'false');
+    };
+    self._syncSprintBtn = syncSprintBtn;
     if (sprintBtn) {
-      sprintBtn.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'mouse') return;
-        e.preventDefault();
-        e.stopPropagation();
-        self.usedTouch = true;
-        self.touchSprint = true;
-        self.sprintId = e.pointerId;
-        try { sprintBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      });
-      const endSprint = function (e) {
-        if (self.sprintId === e.pointerId || e.pointerType === 'mouse') {
-          self.touchSprint = false;
-          self.sprintId = null;
-        }
+      let sawPointer = false;
+      const toggleSprint = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        self.touchSprint = !self.touchSprint;
+        syncSprintBtn();
       };
-      sprintBtn.addEventListener('pointerup', endSprint);
-      sprintBtn.addEventListener('pointercancel', endSprint);
-      sprintBtn.addEventListener('lostpointercapture', endSprint);
+      sprintBtn.addEventListener('pointerdown', function (e) {
+        sawPointer = true;
+        toggleSprint(e);
+      });
+      sprintBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (sawPointer) { sawPointer = false; return; }
+        toggleSprint(e);
+      });
     }
 
     // --- Touch attack button (hold to swing / cast) ---
@@ -230,6 +238,7 @@
     this.prayerPressed = false;
     this.touchSprint = false;
     this.sprintId = null;
+    if (this._syncSprintBtn) this._syncSprintBtn();
     this.touchAttack = false;
     this.touchAttackTap = false;
     this.attackId = null;

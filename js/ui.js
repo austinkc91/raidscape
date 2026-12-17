@@ -69,6 +69,9 @@
     el.orbMana = document.getElementById('orb-mana');
     el.orbManaVal = document.getElementById('orb-mana-val');
     el.orbManaFill = document.getElementById('orb-mana-fill');
+    el.orbRun = document.getElementById('btn-sprint');
+    el.orbRunFill = document.getElementById('orb-run-fill');
+    el.orbRunIco = document.getElementById('orb-run-ico');
 
     el.targetBar = document.getElementById('target-bar');
     el.tbFrame = document.getElementById('tb-frame');
@@ -137,7 +140,7 @@
     if (el.attackIco) el.attackIco.innerHTML = RS.Icons.svg('sword');
     if (el.packIco) el.packIco.innerHTML = RS.Icons.svg('pack');
     if (el.healIco) el.healIco.innerHTML = RS.Icons.svg('heal');
-    if (el.sprintBtn) el.sprintBtn.innerHTML = RS.Icons.svg('bolt');
+    if (el.orbRunIco) el.orbRunIco.innerHTML = RS.Icons.svg('bolt');
     const tabPack = document.getElementById('inv-tab-pack');
     const tabCoin = document.getElementById('inv-tab-coin');
     const tabWeight = document.getElementById('inv-tab-weight');
@@ -1054,10 +1057,14 @@
     const manaLow = manaFrac <= 0.2;
     if (el.orbMana) el.orbMana.classList.toggle('low', manaLow);
 
-    // --- Sprint button ---
+    // --- Sprint orb ---
     if (el.sprintBtn) {
       const stMax = Math.max(1, player.maxStamina || 100);
       const stFrac = U.clamp((player.stamina || 0) / stMax, 0, 1);
+      if (Math.abs(stFrac - cache.staminaFrac) > 0.002) {
+        cache.staminaFrac = stFrac;
+        if (el.orbRunFill) el.orbRunFill.style.transform = 'scaleY(' + stFrac.toFixed(3) + ')';
+      }
       const sKey = player.exhausted ? 'ex' : (player.sprinting ? 'run' : (stFrac <= 0.25 ? 'low' : ''));
       if (sKey !== cache.sprintBtn) {
         cache.sprintBtn = sKey;

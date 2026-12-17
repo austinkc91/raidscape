@@ -357,7 +357,7 @@
     if (combat) combat.drawProjectiles(ctx);
     if (combat) combat.drawEffects(ctx, state.time);
     if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
-    if (combat) combat.drawSplats(ctx, state.time, zoom);
+    if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
     if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
     RS.Render.drawFloats(ctx, zoom);
     ctx.restore();
