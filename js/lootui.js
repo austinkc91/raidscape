@@ -4,7 +4,7 @@
   const Items = RS.Items;
 
   const el = {};
-  const state = { loot: null, container: null, tab: 'container' };
+  const state = { loot: null, container: null, tab: 'container', lore: null };
 
   function init() {
     el.modal = document.getElementById('loot-modal');
@@ -24,12 +24,33 @@
     el.capValue = document.getElementById('loot-cap-value');
     el.takeAll = document.getElementById('loot-take-all');
     el.done = document.getElementById('loot-done');
+
+    // Lore journal modal (read a note, pause, dismiss).
+    el.loreModal = document.getElementById('lore-modal');
+    el.loreCard = el.loreModal ? el.loreModal.querySelector('.lore-card') : null;
+    el.loreIco = document.getElementById('lore-head-ico');
+    el.loreKicker = document.getElementById('lore-kicker');
+    el.loreTitle = document.getElementById('lore-title');
+    el.loreClose = document.getElementById('lore-close');
+    el.loreText = document.getElementById('lore-text');
+    el.loreSource = document.getElementById('lore-source');
+    el.loreXp = document.getElementById('lore-xp');
+    el.loreDone = document.getElementById('lore-done');
+
+    if (el.loreModal) {
+      if (el.loreClose) el.loreClose.addEventListener('click', closeLore);
+      if (el.loreDone) el.loreDone.addEventListener('click', closeLore);
+      el.loreModal.addEventListener('click', function (e) {
+        if (e.target === el.loreModal) closeLore();
+      });
+    }
+
     if (!el.modal) return;
 
-    el.closeBtn.addEventListener('click', close);
-    el.done.addEventListener('click', close);
+    el.closeBtn.addEventListener('click', closeLoot);
+    el.done.addEventListener('click', closeLoot);
     el.modal.addEventListener('click', function (e) {
-      if (e.target === el.modal) close();
+      if (e.target === el.modal) closeLoot();
     });
     el.takeAll.addEventListener('click', function () {
       if (!state.loot || !state.container) return;
@@ -59,9 +80,13 @@
       }
     });
     window.addEventListener('keydown', function (e) {
-      if (e.code === 'Escape' && isOpen()) {
+      if (e.code !== 'Escape') return;
+      if (isLoreOpen()) {
         e.preventDefault();
-        close();
+        closeLore();
+      } else if (isLootOpen()) {
+        e.preventDefault();
+        closeLoot();
       }
     });
   }
@@ -102,9 +127,10 @@
   }
 
   function openBackpack(lootSys) {
-    if (isOpen()) {
+    if (isLoreOpen()) closeLore();
+    if (isLootOpen()) {
       // Toggle: pressing the pack button while it is already open closes it.
-      if (!state.container) { close(); return; }
+      if (!state.container) { closeLoot(); return; }
     }
     state.loot = lootSys;
     state.container = null;
@@ -114,14 +140,49 @@
     render();
   }
 
+  // Open the lore journal sheet for a read note. `firstTime` controls the
+  // kicker/XP line; the XP itself was already awarded by the loot system.
+  function openLore(info, firstTime, xpAwarded) {
+    if (!el.loreModal || !info) return;
+    state.lore = info;
+    if (el.loreIco) el.loreIco.innerHTML = RS.Icons.svg('journal');
+    if (el.loreKicker) el.loreKicker.textContent = firstTime ? 'NEW JOURNAL ENTRY' : 'JOURNAL · ALREADY READ';
+    if (el.loreTitle) el.loreTitle.textContent = info.title || 'Tattered Journal';
+    if (el.loreText) el.loreText.textContent = info.text || '';
+    if (el.loreSource) el.loreSource.textContent = info.source ? 'Found at: ' + info.source : '';
+    if (el.loreXp) {
+      if (firstTime && xpAwarded > 0) {
+        el.loreXp.textContent = '+' + xpAwarded + ' Scavenging XP awarded · saved to your journal log';
+        el.loreXp.classList.add('fresh');
+        el.loreXp.classList.remove('repeat');
+      } else {
+        el.loreXp.textContent = 'Already read — no XP awarded';
+        el.loreXp.classList.remove('fresh');
+        el.loreXp.classList.add('repeat');
+      }
+    }
+    el.loreModal.classList.remove('hidden');
+    el.loreModal.setAttribute('aria-hidden', 'false');
+    if (el.loreCard) el.loreCard.scrollTop = 0;
+  }
+
+  function closeLore() {
+    if (!el.loreModal || el.loreModal.classList.contains('hidden')) return;
+    el.loreModal.classList.add('hidden');
+    el.loreModal.setAttribute('aria-hidden', 'true');
+    state.lore = null;
+    // Reset held input once the sheet closes, matching the loot window.
+    if (!isLootOpen() && RS.LootUI.onClose) RS.LootUI.onClose();
+  }
+
   function show() {
     el.modal.classList.remove('hidden');
     el.modal.setAttribute('aria-hidden', 'false');
     if (el.card) el.card.scrollTop = 0;
   }
 
-  function close() {
-    if (!isOpen()) return;
+  function closeLoot() {
+    if (!isLootOpen()) return;
     el.modal.classList.add('hidden');
     el.modal.setAttribute('aria-hidden', 'true');
     state.loot = null;
@@ -130,8 +191,22 @@
     if (RS.LootUI.onClose) RS.LootUI.onClose();
   }
 
-  function isOpen() {
+  // Close any open loot or lore sheet (used when leaving the raid).
+  function close() {
+    closeLore();
+    if (isLootOpen()) closeLoot();
+  }
+
+  function isLootOpen() {
     return !!(el.modal && !el.modal.classList.contains('hidden'));
+  }
+
+  function isLoreOpen() {
+    return !!(el.loreModal && !el.loreModal.classList.contains('hidden'));
+  }
+
+  function isOpen() {
+    return isLootOpen() || isLoreOpen();
   }
 
   function rowHtml(def, count, opts) {
@@ -273,8 +348,12 @@
     init,
     openLoot,
     openBackpack,
+    openLore,
+    closeLore,
     close,
     isOpen,
+    isLootOpen,
+    isLoreOpen,
     render,
     onClose: null,
     el,

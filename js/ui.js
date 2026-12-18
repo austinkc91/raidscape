@@ -56,6 +56,8 @@
     invKey: '', invVal: '', invSlots: '', invWeight: '', invFull: null,
     packSlots: '', packFull: null,
     ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
+    buffKey: '', buffTime: '', buffFrac: -1, buffLow: null, buffSub: '',
+    restKey: '', restSub: '',
   };
 
   function escHtml(s) {
@@ -132,6 +134,18 @@
     el.healIco = document.getElementById('heal-ico');
     el.healCount = document.getElementById('heal-count');
 
+    // Active shrine buff + campfire rest status pills.
+    el.hudBuff = document.getElementById('hud-buff');
+    el.hbIco = document.getElementById('hb-ico');
+    el.hbName = document.getElementById('hb-name');
+    el.hbTime = document.getElementById('hb-time');
+    el.hbSub = document.getElementById('hb-sub');
+    el.hbFill = document.getElementById('hb-fill');
+    el.hudRest = document.getElementById('hud-rest');
+    el.hrIco = document.getElementById('hr-ico');
+    el.hrName = document.getElementById('hr-name');
+    el.hrSub = document.getElementById('hr-sub');
+
     el.invPanel = document.getElementById('inventory-panel');
     el.invGrid = document.getElementById('inv-grid');
     el.invValue = document.getElementById('inv-value');
@@ -158,6 +172,7 @@
     if (el.packIco) el.packIco.innerHTML = RS.Icons.svg('pack');
     if (el.healIco) el.healIco.innerHTML = RS.Icons.svg('heal');
     if (el.orbRunIco) el.orbRunIco.innerHTML = RS.Icons.svg('bolt');
+    if (el.hrIco) el.hrIco.innerHTML = RS.Icons.svg('flame');
     const tabPack = document.getElementById('inv-tab-pack');
     const tabCoin = document.getElementById('inv-tab-coin');
     const tabWeight = document.getElementById('inv-tab-weight');
@@ -632,6 +647,8 @@
     addObstacleEl(el.interactPrompt);
     addObstacleEl(el.hint);
     addObstacleEl(el.itemMenu);
+    addObstacleEl(el.hudBuff);
+    addObstacleEl(el.hudRest);
     if (touch && layout) {
       addObstacleCircle(layout.leftStick, layout.ghostR, 8);
       addObstacleCircle(layout.attack, layout.attack.r, 6);
@@ -687,6 +704,8 @@
     cache.invKey = ''; cache.invVal = ''; cache.invSlots = ''; cache.invWeight = ''; cache.invFull = null;
     cache.packSlots = ''; cache.packFull = null;
     cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
+    cache.buffKey = ''; cache.buffTime = ''; cache.buffFrac = -1; cache.buffLow = null; cache.buffSub = '';
+    cache.restKey = ''; cache.restSub = '';
     for (let i = 0; i < spellBtns.length; i++) spellBtns[i].lastKey = '';
     closeItemMenu();
   }
@@ -1509,6 +1528,71 @@
       }
     }
 
+    // --- Crystal Shrine buff pill (name, effect, countdown + bar) ---
+    const buff = player.alive ? player.buff : null;
+    if (buff) {
+      const bKey = 'b|' + buff.id;
+      if (cache.buffKey !== bKey) {
+        cache.buffKey = bKey;
+        if (el.hudBuff) {
+          el.hudBuff.classList.remove('hidden');
+          el.hudBuff.style.setProperty('--bc', buff.color || '#ffd166');
+        }
+        if (el.hbIco) el.hbIco.innerHTML = RS.Icons.svg(buff.icon || 'bolt');
+        if (el.hbName) el.hbName.textContent = buff.name || 'Blessing';
+        cache.buffLow = null;
+        cache.buffTime = '';
+        cache.buffFrac = -1;
+        cache.buffSub = '';
+      }
+      const subText = buff.kind === 'shield'
+        ? (buff.desc || '') + ' · ' + Math.max(0, Math.round(buff.shield)) + '/' + buff.shieldMax + ' left'
+        : (buff.desc || '');
+      if (subText !== cache.buffSub) {
+        cache.buffSub = subText;
+        if (el.hbSub) el.hbSub.textContent = subText;
+      }
+      const secs = Math.max(0, Math.ceil(buff.t));
+      const tStr = Math.floor(secs / 60) + ':' + (secs % 60 < 10 ? '0' : '') + (secs % 60);
+      if (tStr !== cache.buffTime) {
+        cache.buffTime = tStr;
+        if (el.hbTime) el.hbTime.textContent = tStr;
+      }
+      const frac = U.clamp(buff.t / Math.max(1, buff.dur), 0, 1);
+      if (Math.abs(frac - cache.buffFrac) > 0.004) {
+        cache.buffFrac = frac;
+        if (el.hbFill) el.hbFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+      }
+      const low = buff.t <= 10;
+      if (low !== cache.buffLow) {
+        cache.buffLow = low;
+        if (el.hudBuff) el.hudBuff.classList.toggle('low', low);
+      }
+    } else if (cache.buffKey !== '') {
+      cache.buffKey = '';
+      cache.buffTime = '';
+      cache.buffFrac = -1;
+      cache.buffLow = null;
+      cache.buffSub = '';
+      if (el.hudBuff) el.hudBuff.classList.add('hidden');
+    }
+
+    // --- Campfire rest pill (shown while standing on a stone-ring fire) ---
+    const resting = !!(player.alive && player.atCampfire);
+    const restKey = resting ? 'r' : '';
+    if (restKey !== cache.restKey) {
+      cache.restKey = restKey;
+      cache.restSub = '';
+      if (el.hudRest) el.hudRest.classList.toggle('hidden', !resting);
+    }
+    if (resting) {
+      const restSub = player.hp < player.maxHp ? 'Campfire · recovering HP' : 'Campfire · safe from camp foes';
+      if (restSub !== cache.restSub) {
+        cache.restSub = restSub;
+        if (el.hrSub) el.hrSub.textContent = restSub;
+      }
+    }
+
     // --- Timer ---
     const tl = Math.max(0, raid.timeLeft);
     const ts = U.fmtTime(tl);
@@ -1603,14 +1687,16 @@
       const showPrompt = !!(player.alive && !extractingNow && (searching || near));
       const locked = !!(near && near.locked && near.state === 'closed');
       const hasKey = locked && lootSys.hasKey();
+      const isJournal = !!(near && near.journal);
       const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : '';
+      const journalTag = isJournal ? '|J' : '';
       let ipKey = '';
       if (showPrompt) {
         if (searching) {
           const frac = U.clamp(searching.t / searching.time, 0, 1);
           ipKey = 's|' + searching.c.name + '|' + Math.round(frac * 50);
         } else {
-          ipKey = 'n|' + near.name + '|' + near.state + lockTag;
+          ipKey = 'n|' + near.name + '|' + near.state + lockTag + journalTag;
         }
       }
       if (ipKey !== cache.ipKey) {
@@ -1622,7 +1708,7 @@
           if (searching) {
             if (el.interactPrompt) {
               el.interactPrompt.classList.add('searching');
-              el.interactPrompt.classList.remove('locked');
+              el.interactPrompt.classList.remove('locked', 'journal');
             }
             if (el.ipLabel) el.ipLabel.textContent = (searching.c.prog || 'SEARCHING') + ' ' + searching.c.name.toUpperCase();
             const frac = U.clamp(searching.t / searching.time, 0, 1);
@@ -1632,9 +1718,11 @@
             if (el.interactPrompt) {
               el.interactPrompt.classList.remove('searching');
               el.interactPrompt.classList.toggle('locked', locked && !hasKey);
+              el.interactPrompt.classList.toggle('journal', isJournal);
             }
             let text;
-            if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
+            if (isJournal) text = 'READ ' + near.name.toUpperCase();
+            else if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
             else if (locked) text = 'LOCKED ' + near.name.toUpperCase() + ' · NEED KEY';
             else if (near.isNode) text = near.verb + ' ' + near.name.toUpperCase();
             else if (near.state === 'opened') text = 'LOOT ' + near.name.toUpperCase();
@@ -1655,15 +1743,17 @@
       // Touch interact button
       if (el.interactBtn) {
         const btnKey = showPrompt
-          ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state + lockTag)
+          ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state + lockTag + journalTag)
           : '';
         if (btnKey !== cache.interactBtnKey) {
           cache.interactBtnKey = btnKey;
           el.interactBtn.classList.toggle('hidden', !btnKey);
           el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
           el.interactBtn.classList.toggle('locked', !!(btnKey && locked && !hasKey));
+          el.interactBtn.classList.toggle('journal', !!(btnKey && isJournal));
           if (btnKey && el.interactLabel) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
+            else if (isJournal) el.interactLabel.textContent = 'READ';
             else if (locked && hasKey) el.interactLabel.textContent = 'UNLOCK';
             else if (locked) el.interactLabel.textContent = 'LOCKED';
             else if (near.isNode) el.interactLabel.textContent = String(near.verb).toUpperCase();

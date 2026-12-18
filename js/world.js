@@ -461,6 +461,7 @@
     this.floorPatches = [];
     this.ruinWalls = [];
     this.fireProps = [];
+    this.campfires = [];
     this.fenceProps = [];
     this.sortedProps = [];
     this._sceneList = [];
@@ -1063,6 +1064,24 @@
       shadow: opts.shadow || { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
     });
     this._addCollider({ x: x, y: y - 4, r: opts.r !== undefined ? opts.r : Math.max(12, artW * 0.16) });
+    if (fireType === 'campfire') {
+      // Safe rest spot: a warm circle around the stone-ring campfire.
+      this.campfires.push({ x: x, y: y, r: Math.max(128, visW * 1.2) });
+    }
+  };
+
+  // Returns the campfire whose safe rest radius covers (x, y) (expanded by
+  // optional `pad`), or null. Campfires are safe spots: resting restores HP
+  // and nearby camp enemies will not follow the player onto one.
+  World.prototype.campfireAt = function (x, y, pad) {
+    const extra = pad || 0;
+    for (let i = 0; i < this.campfires.length; i++) {
+      const f = this.campfires[i];
+      const rr = f.r + extra;
+      const dx = x - f.x, dy = y - f.y;
+      if (dx * dx + dy * dy <= rr * rr) return f;
+    }
+    return null;
   };
 
   // True when a point sits at least `pad` px clear of all road lanes (used by

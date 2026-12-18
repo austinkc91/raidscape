@@ -63,6 +63,13 @@
     this.kills = 0;
     this.lastDamage = 0;
 
+    // --- shrine buff + campfire rest state ---
+    this.buff = null;
+    this.atCampfire = false;
+    this.restHealAcc = 0;
+    this.restFloatT = 0;
+    this.restEmberT = 0;
+
     // --- art-pack animation + knockback state ---
     this.actionAnim = null;     // 'cast' | 'melee' | null
     this.actionT = 0;
@@ -102,6 +109,24 @@
     return true;
   };
 
+  // Grant a temporary shrine buff (replaces any active one).
+  Player.prototype.grantBuff = function (def) {
+    this.buff = {
+      id: def.id, name: def.name, kind: def.kind, icon: def.icon, color: def.color,
+      desc: def.desc, dur: def.dur, t: def.dur,
+      shield: def.shield || 0, shieldMax: def.shield || 0,
+    };
+    return this.buff;
+  };
+
+  Player.prototype.hasBuff = function (kind) {
+    return !!(this.buff && this.buff.kind === kind);
+  };
+
+  Player.prototype.damageMul = function () {
+    return this.hasBuff('damage') ? 1.25 : 1;
+  };
+
   Player.prototype.takeDamage = function (amount, fromAngle) {
     if (!this.alive || this.invuln > 0) return false;
     const defStats = RS.Skills ? RS.Skills.defenceStats() : { dr: 0, prayerDR: 0.05 };
@@ -110,15 +135,34 @@
     let mult = 1 - dr;
     if (this.prayerOn) mult *= (1 - (defStats.prayerDR || 0.05));
     const final = Math.max(1, Math.round(amount * mult));
-    this.lastDamage = final;
-    this.hp = Math.max(0, this.hp - final);
-    this.hurtFlash = 1;
+
+    // Crystal ward: a shield buff soaks damage before it reaches hitpoints.
+    let hpDamage = final;
+    if (this.buff && this.buff.kind === 'shield' && this.buff.shield > 0) {
+      const absorbed = Math.min(this.buff.shield, final);
+      this.buff.shield -= absorbed;
+      hpDamage = final - absorbed;
+      if (hpDamage <= 0) {
+        RS.Render.spawnSparks(this.x, this.y - 10, 5, '#8fe6ff');
+        RS.Render.spawnFloat('WARD -' + absorbed, this.x, this.y - 34, '#8fe6ff', 12);
+      }
+      if (this.buff.shield <= 0) {
+        this.buff = null;
+        RS.Render.spawnFloat('WARD BROKEN', this.x, this.y - 46, '#c9b48a', 13);
+      }
+    }
+
+    this.lastDamage = hpDamage;
+    this.hurtFlash = hpDamage > 0 ? 1 : 0.35;
     this.invuln = CFG.combat.hitInvuln;
     this.hitDir = fromAngle;
     this.hitDirT = 1.2;
-    this.hitAnimT = 0.222;
-    RS.Audio.hurt();
-    if (RS.Skills) RS.Skills.addXp('defence', final * 1.5);
+    this.hitAnimT = hpDamage > 0 ? 0.222 : 0;
+    if (hpDamage > 0) {
+      this.hp = Math.max(0, this.hp - hpDamage);
+      RS.Audio.hurt();
+      if (RS.Skills) RS.Skills.addXp('defence', hpDamage * 1.5);
+    }
     if (this.hp <= 0) {
       this.alive = false;
       this.deathT = 0;
@@ -126,9 +170,12 @@
       this.vy = 0;
       this.knockVx = 0;
       this.knockVy = 0;
-    } else {
+      this.buff = null;
+      this.atCampfire = false;
+      RS.LootUI && RS.LootUI.closeLore && RS.LootUI.closeLore();
+    } else if (hpDamage > 0) {
       // Knock the wizard back from the attacker, capped so it never feels floaty.
-      const kb = U.clamp(64 + final * 4, 64, 250);
+      const kb = U.clamp(64 + hpDamage * 4, 64, 250);
       this.knockVx += Math.cos(fromAngle) * kb;
       this.knockVy += Math.sin(fromAngle) * kb;
     }
@@ -160,7 +207,18 @@
       this.speed = 0;
       this.moving = false;
       this.sprinting = false;
+      this.buff = null;
+      this.atCampfire = false;
       return;
+    }
+
+    // Shrine buff timer (expires gracefully, a short float tells the player).
+    if (this.buff) {
+      this.buff.t -= dt;
+      if (this.buff.t <= 0) {
+        this.buff = null;
+        RS.Render.spawnFloat('BUFF FADED', this.x, this.y - 36, '#c9b48a', 12);
+      }
     }
 
     // One-shot animation timers (cast / melee / hit).
@@ -211,8 +269,39 @@
       this.prayer = Math.min(this.maxPrayer, this.prayer + 3.2 * dt);
     }
 
+    // Campfire rest: standing in the warm circle of a stone-ring campfire
+    // slowly restores hitpoints (with a gentle ember/float tick).
+    const cf = (world && world.campfireAt) ? world.campfireAt(this.x, this.y) : null;
+    this.atCampfire = !!cf;
+    if (cf) {
+      if (this.hp < this.maxHp) {
+        const before = this.hp;
+        this.hp = Math.min(this.maxHp, this.hp + 2.4 * dt);
+        this.restHealAcc += this.hp - before;
+        this.restFloatT -= dt;
+        this.restEmberT -= dt;
+        if (this.restEmberT <= 0) {
+          this.restEmberT = 0.32;
+          RS.Render.spawnSparks(cf.x + (Math.random() - 0.5) * 30, cf.y - 12, 2, '#ffb45a');
+        }
+        if (this.restFloatT <= 0) {
+          this.restFloatT = 0.9;
+          const amt = Math.round(this.restHealAcc);
+          this.restHealAcc = 0;
+          if (amt > 0) RS.Render.spawnFloat('+' + amt + ' HP', this.x, this.y - 34, '#8dff8a', 12);
+        }
+      } else {
+        this.restHealAcc = 0;
+        this.restFloatT = 0;
+      }
+    } else {
+      this.restHealAcc = 0;
+      this.restFloatT = 0;
+    }
+
     // Mana regenerates steadily from the implement's regen rate and Magic skill.
-    const regenRate = (this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1);
+    // The Crystal Shrine's attunement buff doubles it while active.
+    const regenRate = (this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) * (this.hasBuff('mana') ? 2 : 1);
     if (regenRate > 0 && this.mana < this.manaMax) {
       this.mana = Math.min(this.manaMax, this.mana + regenRate * dt);
     }
@@ -246,7 +335,7 @@
     this.sprinting = sprinting;
 
     const terrainMul = (world && world.moveMulAt) ? world.moveMulAt(this.x, this.y) : 1;
-    const maxSpeed = CFG.player.speed * terrainMul * (sprinting ? end.sprintMul : 1);
+    const maxSpeed = CFG.player.speed * terrainMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1);
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);

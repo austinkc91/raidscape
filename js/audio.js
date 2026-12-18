@@ -630,6 +630,31 @@
     noise(0.11, 0.09, 3400, 3.0, 0.07, 1500);
   }
 
+  // Reading a lore journal: soft paper flutter and a warm chime, brighter on
+  // the first read when XP is awarded.
+  function loreRead(firstTime) {
+    noise(0.14, 0.04, 2400, 1.6, 0, 4200);
+    tone(392, 523.25, 0.16, 'triangle', 0.05);
+    tone(523.25, 659.25, 0.18, 'sine', 0.045, 0.06);
+    if (firstTime) {
+      tone(783.99, 783.99, 0.22, 'sine', 0.055, 0.13);
+      tone(1046.5, 1046.5, 0.3, 'sine', 0.04, 0.19);
+      noise(0.2, 0.03, 3600, 1.8, 0.1, 5200);
+    } else {
+      tone(587.33, 587.33, 0.16, 'sine', 0.035, 0.12);
+    }
+  }
+
+  // Crystal Shrine boon: warm ascending shimmer as the buff takes hold.
+  function shrineBuff() {
+    tone(261.63, 523.25, 0.32, 'triangle', 0.09);
+    tone(523.25, 783.99, 0.34, 'sine', 0.07, 0.05);
+    tone(783.99, 1046.5, 0.36, 'sine', 0.06, 0.11);
+    tone(1046.5, 1568, 0.4, 'triangle', 0.05, 0.17);
+    noise(0.32, 0.04, 1800, 1.4, 0.02, 4200);
+    noise(0.2, 0.03, 4200, 1.8, 0.16, 6400);
+  }
+
   function heal() {
     // Warm restorative glow
     tone(420, 760, 0.16, 'sine', 0.1);
@@ -806,6 +831,7 @@
     shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, keyUnlock, breakObject, heal,
+    loreRead, shrineBuff,
     levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter,
     ambientStart, ambientStop,
     applySettings, setVolume, setMuted, isMuted, getVolume,
