@@ -744,13 +744,13 @@
         }
         ctx.stroke();
       } else if (p.kind === 7) {
-        // Tumbling stone chip or dark iron shard.
+        // Tumbling stone chip, dark iron shard or splintered wood chip.
         const s = p.size * (0.75 + 0.5 * f);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.globalAlpha = p.alpha * Math.min(1, f * 2.2);
-        ctx.fillStyle = p.col === 1 ? 'rgba(116,110,128,1)' : 'rgba(68,62,86,1)';
+        ctx.fillStyle = p.col === 2 ? 'rgba(152,104,52,1)' : (p.col === 1 ? 'rgba(116,110,128,1)' : 'rgba(68,62,86,1)');
         ctx.beginPath();
         ctx.moveTo(-s, -s * 0.5);
         ctx.lineTo(s * 0.8, -s * 0.7);
@@ -758,7 +758,7 @@
         ctx.lineTo(-s * 0.6, s * 0.8);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = p.col === 1 ? 'rgba(214,200,230,0.28)' : 'rgba(255,196,130,0.24)';
+        ctx.fillStyle = p.col === 2 ? 'rgba(246,208,150,0.34)' : (p.col === 1 ? 'rgba(214,200,230,0.28)' : 'rgba(255,196,130,0.24)');
         ctx.beginPath();
         ctx.moveTo(-s, -s * 0.5);
         ctx.lineTo(s * 0.8, -s * 0.7);

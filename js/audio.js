@@ -612,6 +612,24 @@
     tone(150, 120, 0.1, 'triangle', 0.05, 0.09);
   }
 
+  // Iron key turning in a ward-lock: metallic click, then a bright released chime.
+  function keyUnlock() {
+    tone(1500, 920, 0.05, 'square', 0.04);
+    noise(0.06, 0.055, 3100, 2.4, 0, 1300);
+    tone(540, 810, 0.13, 'triangle', 0.075, 0.05);
+    tone(1080, 1620, 0.16, 'sine', 0.06, 0.08);
+    tone(1620, 1620, 0.24, 'sine', 0.045, 0.14);
+  }
+
+  // Smashed barrel or crate: hollow wooden thump, splinter crackle, falling shards.
+  function breakObject() {
+    noise(0.18, 0.2, 900, 1.1, 0, 260, 'lowpass');
+    noise(0.12, 0.14, 2600, 2.0, 0.01, 700);
+    tone(230, 72, 0.16, 'triangle', 0.14);
+    tone(96, 48, 0.22, 'sine', 0.12, 0.02);
+    noise(0.11, 0.09, 3400, 3.0, 0.07, 1500);
+  }
+
   function heal() {
     // Warm restorative glow
     tone(420, 760, 0.16, 'sine', 0.1);
@@ -787,7 +805,7 @@
     unlock, click, deploy, step, extractTick, extractStart, extracted, portalOpen, mia, kia,
     shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
-    uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
+    uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, keyUnlock, breakObject, heal,
     levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter,
     ambientStart, ambientStop,
     applySettings, setVolume, setMuted, isMuted, getVolume,

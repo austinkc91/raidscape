@@ -773,6 +773,7 @@
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const c = cell[i];
+          if (c.disabled) continue;
           const dx = x - c.x, dy = y - c.y;
           if (c.r !== undefined) {
             const rr = r + c.r;
@@ -793,7 +794,9 @@
 
   // Segment blocking test for projectiles and line of sight. Walks the
   // spatial hash cells the segment touches instead of scanning every collider.
-  World.prototype.segBlocked = function (ax, ay, bx, by) {
+  // `skipBreakables` ignores smashable barrel/crate colliders so callers can
+  // resolve a breakable hit first and then test for walls behind it.
+  World.prototype.segBlocked = function (ax, ay, bx, by, skipBreakables) {
     const dx = bx - ax, dy = by - ay;
     const minx = Math.min(ax, bx), maxx = Math.max(ax, bx);
     const miny = Math.min(ay, by), maxy = Math.max(ay, by);
@@ -817,6 +820,8 @@
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const c = cell[i];
+          if (c.disabled) continue;
+          if (skipBreakables && c.container && c.container.breakable) continue;
           if (st[c._idx] === gen) continue;
           st[c._idx] = gen;
           if (c.r !== undefined) {
@@ -869,6 +874,7 @@
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const c = cell[i];
+          if (c.disabled) continue;
           if (stamp[c._idx] === gen) continue;
           stamp[c._idx] = gen;
           out.push(c);
@@ -1749,6 +1755,9 @@
       const con = cons[i];
       if (con.type === 'crate' || con.type === 'locker') addShadow(con.x + 2, con.y + 6, 50, 18, 0.34);
       else if (con.type === 'wreck') addShadow(con.x + 1, con.y + 5, 28, 12, 0.3);
+      // Barrels, crates and key stashes are smashed/opened in play, so they
+      // draw their own soft shadow with the entity rather than baking it into
+      // the ground scatter chunk (which would leave a ghost shadow behind).
     }
     const nodes = this.nodes || [];
     for (let i = 0; i < nodes.length; i++) addShadow(nodes[i].x + 2, nodes[i].y + 5, 26, 10, 0.3);

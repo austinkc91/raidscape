@@ -200,6 +200,9 @@
     combat.onEnemyDeath = function (enemy) {
       lootSys.onEnemyDeath(enemy);
     };
+    combat.onBreakable = function (c, ix, iy, ang) {
+      lootSys.breakContainer(c, ix, iy, ang);
+    };
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
     };
@@ -238,8 +241,8 @@
     state.lastDangerAnnounced = state.dangerTier;
     state.lastDangerAnnounceT = state.time;
     const controlsHint = input.isTouchUI()
-      ? 'Cast spells · tap foes with Attack · loot chests & nodes · extract'
-      : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · H heal · I pack';
+      ? 'Cast spells · tap foes with Attack · smash barrels & crates · unlock chests with keys · extract'
+      : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · smash barrels & crates · H heal · I pack';
     if (spawnBiome && RS.UI.showRegionBanner) RS.UI.showRegionBanner(spawnBiome, controlsHint, 7);
     else RS.UI.showHint(controlsHint, 7);
     RS.Audio.ambientStart();
