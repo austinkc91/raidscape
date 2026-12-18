@@ -178,6 +178,70 @@
     ],
   };
 
+  // ------------------------------------------------------------ mob camps
+  // Enemies live in placed camps, dens, ruin guards and roadside guard posts.
+  // Each camp is a fixed place: its roster, headcount and toughness follow the
+  // danger tier of the territory it sits in (`RS.DangerZones.at`). Camp foes
+  // patrol and idle around their own camp, only notice the player up close,
+  // and give up the chase once the player is well away from camp. A cleared
+  // camp stays quiet until its own late-raid respawn timer fires.
+  RS.CAMP_KINDS = {
+    camp:       { label: 'Camp',        radius: 190, leashPad: 640, sizeMul: 1.0,  color: '#ffd166' },
+    den:        { label: 'Den',         radius: 155, leashPad: 600, sizeMul: 0.85, color: '#c9a4ff' },
+    ruin_guard: { label: 'Ruin Guard',  radius: 170, leashPad: 620, sizeMul: 1.0,  color: '#ffb066' },
+    guard_post: { label: 'Guard Post',  radius: 140, leashPad: 580, sizeMul: 0.7,  color: '#8fe4a0' },
+    lair:       { label: 'Boss Lair',   radius: 560, leashPad: 360, sizeMul: 1.0,  color: '#ffcf40' },
+  };
+
+  // Roster templates per danger tier (base headcount; scaled by the tier's
+  // enemyMul, the camp kind's sizeMul and the raid modifier's enemyMul).
+  // Regions override these in js/regions.js to keep their monster flavour.
+  RS.CAMP_ROSTERS = {
+    safe: [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 2 }],
+    mid:  [{ type: 'skeleton', count: 2 }, { type: 'goblin', count: 1 }, { type: 'zombie', count: 1 }],
+    hot:  [{ type: 'cultist', count: 2 }, { type: 'raider', count: 1 }, { type: 'skeleton', count: 1 }],
+  };
+
+  // Hand-placed mob camps across Whispering Woods. Pack camps double as camp
+  // grounds; dens sit in the wilds, ruin guards watch the five ruin yards and
+  // guard posts stand beside lanes and bridge approaches. Bosses keep their
+  // own lairs in RS.BOSS_LAIRS and spawn separately.
+  RS.MOB_CAMPS = [
+    // Camps (pack grounds)
+    { id: 'camp_starter',   kind: 'camp', name: 'Wayfarer Camp',      x: 12360, y: 8460,  radius: 180 },
+    { id: 'camp_mossback',  kind: 'camp', name: 'Mossback Camp',      x: 10100, y: 4700,  radius: 190 },
+    { id: 'camp_emberdeep', kind: 'camp', name: 'Emberdeep Camp',     x: 15600, y: 5400,  radius: 190 },
+    { id: 'camp_eastroad',  kind: 'camp', name: 'Eastroad Camp',      x: 21000, y: 6300,  radius: 190 },
+    { id: 'camp_bloodfen',  kind: 'camp', name: 'Bloodfen Camp',      x: 19800, y: 10800, radius: 190 },
+    { id: 'camp_barrow',    kind: 'camp', name: 'Barrow Camp',        x: 16800, y: 13000, radius: 190 },
+    { id: 'camp_mirefen',   kind: 'camp', name: 'Mirefen Camp',       x: 10800, y: 12800, radius: 190 },
+    { id: 'camp_wardens',   kind: 'camp', name: 'Wardens Camp',       x: 7300,  y: 9000,  radius: 190 },
+    { id: 'camp_witchwood', kind: 'camp', name: 'Witchwood Camp',     x: 3800,  y: 4500,  radius: 190 },
+    { id: 'camp_westwood',  kind: 'camp', name: 'Westwood Camp',      x: 1900,  y: 6500,  radius: 190 },
+
+    // Dens (wilderness monster lairs)
+    { id: 'den_mossback',   kind: 'den', name: 'Mossback Den',        x: 11500, y: 2200,  radius: 150 },
+    { id: 'den_westwood',   kind: 'den', name: 'Westwood Den',        x: 3300,  y: 9800,  radius: 150 },
+    { id: 'den_witchlight', kind: 'den', name: 'Witchlight Den',      x: 1400,  y: 4200,  radius: 150 },
+    { id: 'den_hollow',     kind: 'den', name: 'Hollow Den',          x: 16800, y: 12200, radius: 160,
+      roster: [{ type: 'lich', count: 1 }, { type: 'wraith', count: 1 }, { type: 'skeleton', count: 1 }] },
+
+    // Ruin guards (posted in front of each ruin yard)
+    { id: 'ruin_ossuary',   kind: 'ruin_guard', name: 'Ossuary Guards',       x: 9152,  y: 12620, radius: 170 },
+    { id: 'ruin_wizard',    kind: 'ruin_guard', name: 'Wizard Tower Guards',  x: 2240,  y: 5560,  radius: 170 },
+    { id: 'ruin_mill',      kind: 'ruin_guard', name: 'Haunted Mill Guards',  x: 15040, y: 3600,  radius: 170 },
+    { id: 'ruin_chapel',    kind: 'ruin_guard', name: 'Ruined Chapel Guards', x: 17152, y: 11880, radius: 170 },
+    { id: 'ruin_reliquary', kind: 'ruin_guard', name: 'Reliquary Guards',     x: 19392, y: 5190,  radius: 170 },
+
+    // Roadside guard posts (lanes, bridge approaches and crossroads)
+    { id: 'post_bridge_east', kind: 'guard_post', name: 'Bridge Post',      x: 5850,  y: 6200,  radius: 140 },
+    { id: 'post_bridge_west', kind: 'guard_post', name: 'West Bridge Post', x: 4950,  y: 5400,  radius: 140 },
+    { id: 'post_east',        kind: 'guard_post', name: 'East Road Post',   x: 18800, y: 7980,  radius: 140 },
+    { id: 'post_south',       kind: 'guard_post', name: 'South Road Post',  x: 11120, y: 11650, radius: 140 },
+    { id: 'post_north',       kind: 'guard_post', name: 'North Road Post',  x: 11850, y: 3100,  radius: 140 },
+    { id: 'post_west',        kind: 'guard_post', name: 'West Road Post',   x: 8600,  y: 8190,  radius: 140 },
+  ];
+
   RS.SPAWN = { x: 11900, y: 8000 };
 
   // The starter pack camp sits in a cleared meadow just east of the drop point

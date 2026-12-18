@@ -107,8 +107,30 @@
     return { x: world.w / 2, y: world.h / 2 };
   }
 
-  function buildWaypoints(world, rng, x, y, r) {
+  // Camp patrol waypoints: four open spots around the camp centre so camp
+  // foes idle and wander inside their own home patch rather than roving the
+  // whole map. Laid out with the camp's seed rng at spawn.
+  function buildWaypoints(world, rng, x, y, r, camp) {
     const pts = [];
+    if (camp) {
+      const cx = camp.x, cy = camp.y;
+      const maxR = Math.max(60, Math.min(camp.radius * 0.82, 260));
+      const minR = Math.max(28, Math.min(camp.radius * 0.32, 90));
+      for (let i = 0; i < 4; i++) {
+        for (let tries = 0; tries < 30; tries++) {
+          const a = rng() * TAU;
+          const d = minR + rng() * Math.max(1, maxR - minR);
+          const px = U.clamp(cx + Math.cos(a) * d, 90, world.w - 90);
+          const py = U.clamp(cy + Math.sin(a) * d, 90, world.h - 90);
+          if (world.isBlocked(px, py, r + 12)) continue;
+          if (!losClear(world, cx, cy, px, py)) continue;
+          pts.push({ x: px, y: py });
+          break;
+        }
+      }
+      if (pts.length === 0) pts.push({ x: cx, y: cy });
+      return pts;
+    }
     for (let i = 0; i < 4; i++) {
       for (let tries = 0; tries < 30; tries++) {
         const a = rng() * TAU;
@@ -123,6 +145,63 @@
     }
     if (pts.length === 0) pts.push({ x: x, y: y });
     return pts;
+  }
+
+  // Scale a camp roster to a headcount multiplier. Boss entries (the Lich and
+  // lair bosses) stay unique, while the rest are distributed proportionally
+  // so Monster Swarm's +40% grows the camp without cloning bosses.
+  function scaleCampRoster(roster, mul) {
+    const out = [];
+    if (!roster || !roster.length) return out;
+    const entries = [];
+    let baseTotal = 0;
+    for (let i = 0; i < roster.length; i++) {
+      const r = roster[i];
+      const def = RS.ENEMY_TYPES[r.type];
+      if (!def) continue;
+      const base = Math.max(1, r.count || 1);
+      entries.push({ type: r.type, base: base, boss: !!def.boss, _frac: 0, _out: 0 });
+      baseTotal += base;
+    }
+    if (!entries.length) return out;
+    const total = Math.max(1, Math.round(baseTotal * mul));
+    let bossCount = 0;
+    let scaleBase = 0;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].boss) bossCount++;
+      else scaleBase += entries[i].base;
+    }
+    const remaining = Math.max(0, total - bossCount);
+    let assigned = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (e.boss) { e._out = 1; continue; }
+      const exact = scaleBase > 0 ? remaining * e.base / scaleBase : 0;
+      const c = Math.floor(exact);
+      e._out = c;
+      e._frac = exact - c;
+      assigned += c;
+    }
+    let left = remaining - assigned;
+    if (left > 0) {
+      const order = [];
+      for (let i = 0; i < entries.length; i++) if (!entries[i].boss) order.push(i);
+      order.sort(function (a, b) { return entries[b]._frac - entries[a]._frac || a - b; });
+      for (let k = 0; k < order.length && left > 0; k++) {
+        entries[order[k]]._out += 1;
+        left--;
+      }
+      for (let i = 0; i < entries.length && left > 0; i++) {
+        if (entries[i].boss) continue;
+        entries[i]._out += 1;
+        left--;
+      }
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (e._out > 0) out.push({ type: e.type, count: e._out });
+    }
+    return out;
   }
 
   function isHeavy(kind) {
@@ -147,9 +226,71 @@
   }
 
   // =====================================================================
+  // Camp — a placed home for a group of enemies. Camp members patrol and
+  // fight around this centre, wake only their own camp-mates, give up when
+  // the player is far away, and come back on a late-raid timer once cleared.
+  // =====================================================================
+  function Camp(def, zone, tier, duration, rng) {
+    const kinds = RS.CAMP_KINDS || {};
+    const kindCfg = kinds[def.kind] || kinds.camp || {};
+    this.id = def.id || ((def.kind || 'camp') + '_' + Math.round(def.x) + '_' + Math.round(def.y));
+    this.kind = def.kind || 'camp';
+    this.label = kindCfg.label || 'Camp';
+    this.name = def.name || this.label;
+    this.x = def.x;
+    this.y = def.y;
+    this.radius = def.radius || kindCfg.radius || 180;
+    const rank = tier && tier.rank !== undefined ? tier.rank : 1;
+    this.leash = this.radius + (kindCfg.leashPad || 620) + rank * 60;
+    this.zone = zone || null;
+    this.tier = tier || null;
+    this.tierName = zone && zone.tier ? zone.tier : 'mid';
+    this.sizeMul = kindCfg.sizeMul || 1;
+    this.color = kindCfg.color || '#ffd166';
+    this.members = [];
+    this.spawnPlan = [];
+    this.cleared = false;
+    this.respawnAt = 0;
+    this.respawned = 0;
+    const r1 = rng ? rng() : Math.random();
+    const r2 = rng ? rng() : Math.random();
+    const r3 = rng ? rng() : Math.random();
+    this.minRespawnFrac = 0.5 + r1 * 0.18;
+    this.respawnDelay = Math.max(45, (duration || CFG.raidDuration || 600) * (0.14 + 0.03 * rank + r2 * 0.05));
+    this.seed = ((r3 * 0xffffffff) >>> 0) || 1;
+    this.lair = null;
+    this.isBoss = false;
+    this.def = def;
+  }
+
+  Camp.prototype.aliveCount = function () {
+    let n = 0;
+    for (let i = 0; i < this.members.length; i++) if (this.members[i].alive) n++;
+    return n;
+  };
+
+  // A camp's fight stays at its camp: only its own members hear the call, and
+  // only while the disturbance is within the camp's leash.
+  Camp.prototype.alert = function (c, source, x, y) {
+    if (this.isBoss) return;
+    if (Math.hypot(x - this.x, y - this.y) > this.leash) return;
+    for (let i = 0; i < this.members.length; i++) {
+      const m = this.members[i];
+      if (!m.alive || m === source || m.state === 'combat') continue;
+      if (Math.hypot(m.x - x, m.y - y) > (m.def.alertRadius || 480)) continue;
+      m.state = 'combat';
+      m.alertT = m.def.loseTime;
+      m.lastSeenX = x;
+      m.lastSeenY = y;
+      m.attackCd = Math.max(m.attackCd, 0.3 + Math.random() * 0.3);
+      m.wpWait = 0;
+    }
+  };
+
+  // =====================================================================
   // Enemy
   // =====================================================================
-  function Enemy(kind, x, y, rng, world, zone, zoneTier) {
+  function Enemy(kind, x, y, rng, world, zone, zoneTier, camp) {
     const def = RS.ENEMY_TYPES[kind];
     this.kind = kind;
     this.def = def;
@@ -175,7 +316,12 @@
     this.removed = false;
     this.angle = rng() * TAU;
     this.targetAngle = this.angle;
-    this.state = 'patrol'; // patrol | combat | search
+    this.state = 'patrol'; // patrol | combat | search | returning
+    // The camp this foe belongs to (null for loose enemies / legacy worlds).
+    this.camp = camp || null;
+    this.homeX = camp ? camp.x : x;
+    this.homeY = camp ? camp.y : y;
+    this.returnT = 0;
     this.lastSeenX = x;
     this.lastSeenY = y;
     this.alertT = 0;
@@ -189,7 +335,7 @@
     this.knockVy = 0;
     this.flash = 0;
     this.phase = rng() * TAU;
-    this.waypoints = buildWaypoints(world, rng, x, y, def.r);
+    this.waypoints = buildWaypoints(world, rng, x, y, def.r, camp);
     this.wpIdx = 0;
     this.wpWait = rng() * 1.5;
     this.wpT = 0;
@@ -257,6 +403,12 @@
     const d = Math.hypot(dx, dy);
     const def = this.def;
     if (d > def.sight) return false;
+    // Camp foes only notice the player while they are inside their camp's
+    // territory; a player well away from camp is never spotted.
+    if (this.camp) {
+      const pd = Math.hypot(p.x - this.camp.x, p.y - this.camp.y);
+      if (pd > this.camp.leash) return false;
+    }
     if (!losClear(world, this.x, this.y, p.x, p.y)) return false;
     if (d <= def.closeSense) return true;
     const diff = Math.abs(U.angleDiff(this.angle, Math.atan2(dy, dx)));
@@ -269,6 +421,7 @@
     this.lastSeenY = y;
     if (this.state === 'combat') {
       this.alertT = Math.max(this.alertT, this.def.loseTime * 0.7);
+      if (this.camp) this.camp.alert(c, this, x, y);
       return;
     }
     this.state = 'combat';
@@ -276,6 +429,64 @@
     this.attackCd = Math.max(this.attackCd, 0.3 + Math.random() * 0.3);
     this.wpWait = 0;
     c._notifyAlert(this);
+    // Only this enemy's own camp hears the call; neighbouring camps stay out
+    // of the fight.
+    if (this.camp) this.camp.alert(c, this, x, y);
+  };
+
+  // Give up the chase and head home once the player is well away from the
+  // camp (or the enemy itself has strayed far from it).
+  Enemy.prototype.giveUpAndReturn = function () {
+    this.cancelWindup();
+    this.burstLeft = 0;
+    this.searchT = 0;
+    this.returnT = 0;
+    this.stuckCount = 0;
+    this.stuckT = 0;
+    this.detourT = 0;
+    this.coverT = 0;
+    this.hasCover = false;
+    this.wpWait = 0;
+    this.state = 'returning';
+  };
+
+  Enemy.prototype.updateReturn = function (dt, c) {
+    const camp = this.camp;
+    if (!camp) {
+      this.state = 'patrol';
+      this.wpWait = 0.5 + Math.random() * 1.2;
+      this.brake(dt, c);
+      return;
+    }
+    let d = Math.hypot(camp.x - this.x, camp.y - this.y);
+    this.returnT += dt;
+    // If a returning foe has been stuck on props for a while and the camp is
+    // safely off-screen from the player, quietly reset it to its camp ground.
+    if (this.returnT > 14) {
+      if (!c._campOnScreen(camp) && !c.world.isBlocked(camp.x, camp.y, this.r)) {
+        this.x = camp.x;
+        this.y = camp.y;
+        this.vx = 0;
+        this.vy = 0;
+        this.knockVx = 0;
+        this.knockVy = 0;
+        d = 0;
+      }
+    }
+    if (d <= Math.max(40, camp.radius * 0.2)) {
+      this.state = 'patrol';
+      this.wpIdx = this.waypoints.length ? Math.floor(Math.random() * this.waypoints.length) : 0;
+      this.wpWait = 0.5 + Math.random() * 1.4;
+      this.wpT = 0;
+      this.stuckCount = 0;
+      this.stuckT = 0;
+      this.detourT = 0;
+      this.brake(dt, c);
+      return;
+    }
+    const sp = this.def.speed * 0.72;
+    this.steer(dt, c, camp.x, camp.y, sp);
+    this.face(Math.atan2(this.vy, this.vx));
   };
 
   // Steer toward (tx,ty) at `speed` with acceleration, wall sliding and a
@@ -378,11 +589,37 @@
     const dx = p.x - this.x, dy = p.y - this.y;
     const dist = Math.hypot(dx, dy);
 
-    if (this.state === 'patrol') {
-      this.updatePatrol(dt, c);
-      if (canSee) this.alert(c, p.x, p.y);
+    if (this.state === 'returning') {
+      if (canSee) {
+        this.alert(c, p.x, p.y);
+      } else {
+        this.updateReturn(dt, c);
+      }
       this.applyTurn(dt);
       return;
+    }
+
+    if (this.state === 'patrol') {
+      this.updatePatrol(dt, c);
+      if (canSee) {
+        this.alert(c, p.x, p.y);
+      } else if (this.camp && Math.hypot(this.x - this.camp.x, this.y - this.camp.y) > this.camp.radius + 90) {
+        this.giveUpAndReturn();
+      }
+      this.applyTurn(dt);
+      return;
+    }
+
+    // Camp-bound give-up: a chasing enemy walks home once the player has
+    // left the camp's territory, or once the enemy strays too far from it.
+    if (this.camp && this.state !== 'patrol') {
+      const pd = Math.hypot(p.x - this.camp.x, p.y - this.camp.y);
+      const ed = Math.hypot(this.x - this.camp.x, this.y - this.camp.y);
+      if (pd > this.camp.leash || ed > this.camp.leash * 1.25) {
+        this.giveUpAndReturn();
+        this.applyTurn(dt);
+        return;
+      }
     }
 
     if (this.state === 'search') {
@@ -394,9 +631,13 @@
       if (canSee) {
         this.alert(c, p.x, p.y);
       } else if (this.searchT <= 0) {
-        this.state = 'patrol';
-        this.wpWait = 0;
-        this.stuckCount = 0;
+        if (this.camp) {
+          this.giveUpAndReturn();
+        } else {
+          this.state = 'patrol';
+          this.wpWait = 0;
+          this.stuckCount = 0;
+        }
       }
       this.applyTurn(dt);
       return;
@@ -958,6 +1199,10 @@
     this.camera = camera;
     this.seed = seed;
     this.rng = U.mulberry32((seed ^ 0x9e3779b9) >>> 0);
+    // Separate deterministic stream for camp respawn timers so camp state
+    // stays stable regardless of combat roll order.
+    this.campRng = U.mulberry32((seed ^ 0x51ed270b) >>> 0);
+    this.camps = [];
     this.enemies = [];
     this.projectiles = [];
     this.maxProjectiles = CFG.combat.maxProjectiles;
@@ -996,18 +1241,21 @@
   Combat.prototype._spawnEnemies = function () {
     const world = this.world;
     const rng = this.rng;
+    const campRng = this.campRng || rng;
     const affixes = RS.CHAMPION_AFFIXES || [];
     const pickAffix = function () { return affixes.length ? affixes[Math.floor(rng() * affixes.length)] : null; };
     const zones = world.zones || RS.ZONES;
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
-    const zonePacks = world.zonePacks || RS.ZONE_PACKS || null;
     const mod = world.modifier || null;
     const enemyMul = mod && mod.enemyMul ? mod.enemyMul : 1;
     const modEliteBoost = !!(mod && mod.eliteBoost);
     const minSpawnDist = CFG.combat.spawnMinDist;
-    const packsPlaced = [];
     const bossLairs = world.bossLairs || RS.BOSS_LAIRS || [];
     const self = this;
+
+    const campDefs = world.mobCamps || RS.MOB_CAMPS || [];
+    const campRosters = world.campRosters || RS.CAMP_ROSTERS || null;
+    const duration = this.raid && this.raid.duration ? this.raid.duration : (CFG.raidDuration || 600);
 
     function extractionClear(px, py, pad) {
       for (let z = 0; z < zones.length; z++) {
@@ -1017,8 +1265,8 @@
       return true;
     }
 
-    // Boss lairs are reserved clearings: packs never wander into them and the
-    // boss is spawned separately inside its own ring.
+    // Boss lairs are reserved clearings: camps never spill into them and each
+    // boss is spawned separately inside its own lair camp.
     function lairClear(px, py, pad) {
       for (let i = 0; i < bossLairs.length; i++) {
         const l = bossLairs[i];
@@ -1027,35 +1275,39 @@
       return true;
     }
 
-    function packSpotOk(px, py, def, zone, ownPack) {
-      if (px < 90 || py < 90 || px > world.w - 90 || py > world.h - 90) return false;
-      if (world.isBlocked(px, py, def.r + 10)) return false;
-      if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
-      if (!extractionClear(px, py, 130)) return false;
-      if (!lairClear(px, py, 130)) return false;
-      if (zone) {
-        const d = Math.hypot(px - zone.x, py - zone.y);
-        if (d > zone.radius - 16) return false;
-        if (RS.DangerZones && RS.DangerZones.at && RS.DangerZones.at(dangerZones, px, py) !== zone) return false;
+    // Resolve a camp's ground position. Hand-placed camp centres are almost
+    // always clear, but if a wall/tree/boulder or a portal landed on one we
+    // snap it to the nearest free spot inside the camp's own clearing.
+    function placeCampCenter(def) {
+      const r = 20;
+      if (!world.isBlocked(def.x, def.y, r) &&
+          extractionClear(def.x, def.y, 150) &&
+          lairClear(def.x, def.y, 130)) {
+        return { x: def.x, y: def.y };
       }
-      for (let i = 0; i < packsPlaced.length; i++) {
-        const p = packsPlaced[i];
-        if (p === ownPack) continue;
-        if (Math.hypot(px - p.x, py - p.y) < 96) return false;
+      const rad = def.radius || 180;
+      for (let d = 24; d <= rad; d += 16) {
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * TAU + d * 0.013;
+          const px = def.x + Math.cos(a) * d;
+          const py = def.y + Math.sin(a) * d;
+          if (px < 90 || py < 90 || px > world.w - 90 || py > world.h - 90) continue;
+          if (world.isBlocked(px, py, r)) continue;
+          if (!extractionClear(px, py, 150)) continue;
+          if (!lairClear(px, py, 130)) continue;
+          return { x: px, y: py };
+        }
       }
-      return true;
+      return { x: def.x, y: def.y };
     }
 
-    function memberSpotOk(px, py, def, zone) {
+    function memberSpotOk(px, py, def, camp) {
       if (px < 90 || py < 90 || px > world.w - 90 || py > world.h - 90) return false;
       if (world.isBlocked(px, py, def.r + 8)) return false;
+      if (Math.hypot(px - camp.x, py - camp.y) > camp.radius) return false;
       if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
       if (!extractionClear(px, py, 130)) return false;
       if (!lairClear(px, py, 110)) return false;
-      if (zone) {
-        const d = Math.hypot(px - zone.x, py - zone.y);
-        if (d > zone.radius - 10) return false;
-      }
       for (let i = 0; i < self.enemies.length; i++) {
         const e = self.enemies[i];
         if (Math.hypot(px - e.x, py - e.y) < def.r + e.r + 16) return false;
@@ -1063,9 +1315,103 @@
       return true;
     }
 
+    function rosterFor(def, zone, tier, camp) {
+      let roster = null;
+      if (def.roster && def.roster.length) {
+        roster = def.roster;
+      } else {
+        const tierName = (zone && zone.tier) || 'mid';
+        roster = (campRosters && campRosters[tierName]) || (RS.CAMP_ROSTERS && RS.CAMP_ROSTERS[tierName]) || null;
+      }
+      if (!roster || !roster.length) return [];
+      const mul = (tier && tier.enemyMul ? tier.enemyMul : 1) * (camp.sizeMul || 1) * enemyMul;
+      return scaleCampRoster(roster, mul);
+    }
+
+    function placeMember(def, camp) {
+      // The camp leader starts on the camp ground itself.
+      if (memberSpotOk(camp.x, camp.y, def, camp)) return { x: camp.x, y: camp.y };
+      for (let tries = 0; tries < 60; tries++) {
+        const a = rng() * TAU;
+        const d = 24 + rng() * Math.max(40, camp.radius * 0.55);
+        const px = camp.x + Math.cos(a) * d;
+        const py = camp.y + Math.sin(a) * d;
+        if (memberSpotOk(px, py, def, camp)) return { x: px, y: py };
+      }
+      for (let d = camp.radius * 0.9; d >= 30; d -= 14) {
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * TAU + rng() * 0.12;
+          const px = camp.x + Math.cos(a) * d;
+          const py = camp.y + Math.sin(a) * d;
+          if (memberSpotOk(px, py, def, camp)) return { x: px, y: py };
+        }
+      }
+      return null;
+    }
+
+    // Build and place one camp from its data record: resolve the danger tier
+    // it sits in, scale the roster by tier / camp kind / modifier, and scatter
+    // its members inside the camp clearing. The spawn plan is kept so a
+    // cleared camp can return later with the same roster and ranks.
+    function spawnCamp(def) {
+      const center = placeCampCenter(def);
+      const zone = RS.DangerZones && RS.DangerZones.at ? RS.DangerZones.at(dangerZones, center.x, center.y) : null;
+      const tier = RS.DangerZones && RS.DangerZones.tierOf ? RS.DangerZones.tierOf(zone) : RS.ZONE_TIERS.mid;
+      const campDef = Object.assign({}, def, { x: center.x, y: center.y });
+      const camp = new Camp(campDef, zone, tier, duration, campRng);
+      self.camps.push(camp);
+      const roster = rosterFor(def, zone, tier, camp);
+      const queue = [];
+      let nonBossTotal = 0;
+      for (let i = 0; i < roster.length; i++) {
+        const r = roster[i];
+        const rdef = RS.ENEMY_TYPES[r.type];
+        if (!rdef) continue;
+        if (!rdef.boss) nonBossTotal += r.count;
+        for (let k = 0; k < r.count; k++) queue.push(r.type);
+      }
+      const champCut = modEliteBoost ? 0.30 : (tier.champCut || 0.16);
+      const eliteCut = modEliteBoost ? 0.62 : (tier.eliteCut || 0.40);
+      const soloEliteChance = modEliteBoost ? 0.5 : (tier.eliteBoost ? 0.4 : (tier.soloElite || 0.25));
+      let nonBossPlaced = 0;
+      for (let i = 0; i < queue.length; i++) {
+        const type = queue[i];
+        const edef = RS.ENEMY_TYPES[type];
+        if (!edef) continue;
+        const spot = placeMember(edef, camp);
+        if (!spot) continue;
+        let rank = 'normal';
+        let affix = null;
+        if (edef.boss) {
+          rank = 'boss';
+        } else {
+          const leader = nonBossPlaced === 0;
+          nonBossPlaced++;
+          if (nonBossTotal >= 3) {
+            if (leader) rank = 'elite';
+            else {
+              const roll = rng();
+              if (roll < champCut) { rank = 'champion'; affix = pickAffix(); }
+              else if (roll < eliteCut) rank = 'elite';
+            }
+          } else if (nonBossTotal === 2 && leader && rng() < soloEliteChance) {
+            rank = 'elite';
+          }
+        }
+        const en = new Enemy(type, spot.x, spot.y, rng, world, zone, tier, camp);
+        if (rank === 'boss') en.promote('boss', null);
+        else if (rank === 'champion') en.promote('champion', affix);
+        else if (rank === 'elite') en.promote('elite', null);
+        camp.members.push(en);
+        camp.spawnPlan.push({ type: type, x: spot.x, y: spot.y, rank: rank, affix: affix });
+        self.enemies.push(en);
+      }
+    }
+
     // Spawn one boss inside each marked lair. The boss patrols a ring inside
     // its clearing and wakes when it sees the player, fighting with the heavy
-    // telegraphed slam + secondary bolt pattern.
+    // telegraphed slam + secondary bolt pattern. Each lair is registered as a
+    // boss camp: it has no mates and never respawns.
     function spawnBosses() {
       const lairs = world.bossLairs || bossLairs;
       for (let i = 0; i < lairs.length; i++) {
@@ -1086,8 +1432,12 @@
           }
         }
         const zone = RS.DangerZones && RS.DangerZones.at ? RS.DangerZones.at(dangerZones, bx, by) : null;
-        const tier = RS.DangerZones && RS.DangerZones.tierOf ? RS.DangerZones.tierOf(zone) : null;
-        const en = new Enemy(lair.boss, bx, by, rng, world, zone, tier);
+        const tier = RS.DangerZones && RS.DangerZones.tierOf ? RS.DangerZones.tierOf(zone) : RS.ZONE_TIERS.mid;
+        const camp = new Camp({ id: lair.id, kind: 'lair', name: lair.name, x: lair.x, y: lair.y, radius: lair.radius }, zone, tier, duration, campRng);
+        camp.isBoss = true;
+        camp.lair = lair;
+        self.camps.push(camp);
+        const en = new Enemy(lair.boss, bx, by, rng, world, zone, tier, camp);
         en.promote('boss', null);
         en.lair = lair;
         lair.slain = false;
@@ -1104,153 +1454,13 @@
         en.waypoints = wps;
         en.wpIdx = 0;
         en.wpWait = rng() * 1.5;
+        camp.members.push(en);
         self.enemies.push(en);
       }
     }
 
-    function findPackCenter(zone, def, pack) {
-      // Safe-zone packs sit in the outer band of the clearing so they stay
-      // clear of the drop point and spawn clearing.
-      const safeTier = zone.tier === 'safe';
-      const minFrac = safeTier ? 0.76 : 0.22;
-      const maxFrac = safeTier ? 0.95 : 0.82;
-      for (let tries = 0; tries < 160; tries++) {
-        const ang = rng() * TAU;
-        const frac = minFrac + rng() * (maxFrac - minFrac);
-        const px = zone.x + Math.cos(ang) * zone.radius * frac;
-        const py = zone.y + Math.sin(ang) * zone.radius * frac;
-        if (packSpotOk(px, py, def, zone, pack)) return { x: px, y: py };
-      }
-      for (let d = zone.radius * 0.8; d >= 34; d -= 16) {
-        for (let a = 0; a < 32; a++) {
-          const ang = a * TAU / 32 + rng() * 0.08;
-          const px = zone.x + Math.cos(ang) * d;
-          const py = zone.y + Math.sin(ang) * d;
-          if (packSpotOk(px, py, def, zone, pack)) return { x: px, y: py };
-        }
-      }
-      return null;
-    }
-
-    function spawnPack(zone, tier, pop) {
-      const def = RS.ENEMY_TYPES[pop.type];
-      if (!def) return;
-      const pack = { x: zone.x, y: zone.y };
-      const center = findPackCenter(zone, def, pack);
-      if (!center) return;
-      pack.x = center.x;
-      pack.y = center.y;
-      packsPlaced.push(pack);
-      const baseCount = pop.count || 1;
-      const count = Math.max(1, Math.round(baseCount * enemyMul * (tier.enemyMul || 1)));
-      const champCut = modEliteBoost ? 0.30 : (tier.champCut || 0.16);
-      const eliteCut = modEliteBoost ? 0.62 : (tier.eliteCut || 0.40);
-      const soloEliteChance = modEliteBoost ? 0.5 : (tier.eliteBoost ? 0.4 : (tier.soloElite || 0.25));
-      for (let k = 0; k < count; k++) {
-        let ex = center.x, ey = center.y;
-        if (k > 0) {
-          let placed = false;
-          for (let tries = 0; tries < 60; tries++) {
-            const a = rng() * TAU;
-            const d = 40 + rng() * 98;
-            const px = center.x + Math.cos(a) * d;
-            const py = center.y + Math.sin(a) * d;
-            if (!memberSpotOk(px, py, def, zone)) continue;
-            ex = px; ey = py; placed = true;
-            break;
-          }
-          if (!placed) {
-            for (let tries = 0; tries < 100; tries++) {
-              const a = rng() * TAU;
-              const d = zone.radius * (0.25 + rng() * 0.55);
-              const px = zone.x + Math.cos(a) * d;
-              const py = zone.y + Math.sin(a) * d;
-              if (!memberSpotOk(px, py, def, zone)) continue;
-              ex = px; ey = py; placed = true;
-              break;
-            }
-          }
-          if (!placed) continue;
-        }
-        const en = new Enemy(pop.type, ex, ey, rng, world, zone, tier);
-        if (def.boss) {
-          en.promote('boss', null);
-        } else if (count >= 3) {
-          if (k === 0) {
-            // The pack leader is always an Elite so every full pack fields a
-            // non-normal enemy and the target bar opens on a gold Elite.
-            en.promote('elite', null);
-          } else {
-            const roll = rng();
-            if (roll < champCut) en.promote('champion', pickAffix());
-            else if (roll < eliteCut) en.promote('elite', null);
-          }
-        } else if (count === 2 && k === 0 && rng() < soloEliteChance) {
-          en.promote('elite', null);
-        }
-        self.enemies.push(en);
-      }
-    }
-
-    if (zonePacks && dangerZones.length) {
-      const byTier = { hot: [], mid: [], safe: [] };
-      for (let i = 0; i < dangerZones.length; i++) {
-        const z = dangerZones[i];
-        if (byTier[z.tier]) byTier[z.tier].push(z);
-      }
-      const tierOrder = ['hot', 'mid', 'safe'];
-      for (let ti = 0; ti < tierOrder.length; ti++) {
-        const tierName = tierOrder[ti];
-        const list = byTier[tierName];
-        const groups = zonePacks[tierName] || [];
-        if (!list.length || !groups.length) continue;
-        for (let zi = 0; zi < list.length; zi++) {
-          const zone = list[zi];
-          const tier = RS.DangerZones ? RS.DangerZones.tierOf(zone) : null;
-          if (!tier) continue;
-          const packs = groups[zi % groups.length];
-          for (let pi = 0; pi < packs.length; pi++) spawnPack(zone, tier, packs[pi]);
-        }
-      }
-      spawnBosses();
-      return;
-    }
-
-    // Fallback for worlds without zone packs: scatter the region population.
-    const packs = world.population || RS.ENEMY_POPULATION;
-    for (let i = 0; i < packs.length; i++) {
-      const pop = packs[i];
-      const def = RS.ENEMY_TYPES[pop.type];
-      if (!def) continue;
-      const center = findFreeSpot(world, rng, def.r, minSpawnDist, this.enemies, 96);
-      packsPlaced.push({ x: center.x, y: center.y });
-      const count = Math.max(1, Math.round((pop.count || 1) * enemyMul));
-      for (let k = 0; k < count; k++) {
-        let x = center.x, y = center.y;
-        if (k > 0) {
-          for (let tries = 0; tries < 40; tries++) {
-            const a = rng() * TAU;
-            const d = 46 + rng() * 92;
-            const px = center.x + Math.cos(a) * d;
-            const py = center.y + Math.sin(a) * d;
-            if (world.isBlocked(px, py, def.r + 8)) continue;
-            if (!extractionClear(px, py, 130)) continue;
-            if (!lairClear(px, py, 110)) continue;
-            if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) continue;
-            let tooClose = false;
-            for (let e = 0; e < this.enemies.length; e++) {
-              if (Math.hypot(px - this.enemies[e].x, py - this.enemies[e].y) < def.r + this.enemies[e].r + 16) { tooClose = true; break; }
-            }
-            if (tooClose) continue;
-            x = px; y = py;
-            break;
-          }
-        }
-        const en = new Enemy(pop.type, x, y, rng, world);
-        if (def.boss) en.promote('boss', null);
-        else if (count >= 3 && k === 0) en.promote('elite', null);
-        this.enemies.push(en);
-      }
+    for (let i = 0; i < campDefs.length; i++) {
+      spawnCamp(campDefs[i]);
     }
     spawnBosses();
   };
@@ -1468,11 +1678,33 @@
     }
   };
 
+  // Nearest non-boss camp that a disturbance at (x,y) belongs to. Camps are
+  // spaced far apart, so at most one camp owns any given spot on the map.
+  Combat.prototype.campAt = function (x, y) {
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < this.camps.length; i++) {
+      const camp = this.camps[i];
+      if (camp.isBoss) continue;
+      const d = Math.hypot(camp.x - x, camp.y - y);
+      if (d <= camp.leash && d < bestD) { best = camp; bestD = d; }
+    }
+    return best;
+  };
+
   Combat.prototype.makeNoise = function (x, y, radius) {
+    // Noise wakes only the camp it belongs to, and only that camp's members
+    // within earshot. Neighbouring camps stay asleep, so one fight never
+    // snowballs into a map-wide swarm.
+    const camp = this.campAt(x, y);
     const list = this.enemies;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.alive) continue;
+      if (camp) {
+        if (e.camp !== camp) continue;
+      } else if (e.camp) {
+        continue;
+      }
       const d = Math.hypot(e.x - x, e.y - y);
       if (d > radius) continue;
       if (e.state === 'combat') {
@@ -1480,9 +1712,72 @@
         if (!e.sees(this.player, this.world)) {
           e.lastSeenX = x; e.lastSeenY = y;
         }
+      } else if (e.state === 'returning') {
+        e.state = 'combat';
+        e.alertT = e.def.loseTime;
+        e.lastSeenX = x;
+        e.lastSeenY = y;
+        e.attackCd = Math.max(e.attackCd, 0.3 + Math.random() * 0.3);
       } else {
         e.alert(this, x, y);
       }
+    }
+  };
+
+  // Per-frame camp upkeep: mark a camp cleared once every member is down,
+  // arm its late-raid respawn timer, and bring it back when the timer has
+  // elapsed while the camp is far from the player (so foes never pop in
+  // near the player out of nowhere).
+  Combat.prototype.updateCamps = function (dt) {
+    const dur = this.raid && this.raid.duration ? this.raid.duration : CFG.raidDuration;
+    for (let i = 0; i < this.camps.length; i++) {
+      const camp = this.camps[i];
+      if (camp.isBoss) continue;
+      if (!camp.cleared) {
+        let alive = 0;
+        for (let j = 0; j < camp.members.length; j++) if (camp.members[j].alive) alive++;
+        if (alive === 0 && camp.spawnPlan.length > 0) {
+          camp.cleared = true;
+          camp.respawnAt = Math.max(this.time + camp.respawnDelay, dur * camp.minRespawnFrac);
+        }
+        continue;
+      }
+      if (camp.respawned > 0 || this.time < camp.respawnAt) continue;
+      // Only return while the camp clearing is completely off-screen, so
+      // respawned foes never pop in where the player can see them.
+      if (this._campOnScreen(camp)) continue;
+      this._respawnCamp(camp);
+    }
+  };
+
+  // True while any part of the camp clearing (its centre plus radius, padded)
+  // sits inside the current camera viewport.
+  Combat.prototype._campOnScreen = function (camp) {
+    const cam = this.camera;
+    const zoom = (cam && cam.zoom) ? cam.zoom : 1;
+    const cx = cam ? cam.x : this.player.x;
+    const cy = cam ? cam.y : this.player.y;
+    const vw = (window.innerWidth || 1280) / zoom;
+    const vh = (window.innerHeight || 720) / zoom;
+    const pad = (camp.radius || 190) + 60;
+    return Math.abs(camp.x - cx) <= vw / 2 + pad && Math.abs(camp.y - cy) <= vh / 2 + pad;
+  };
+
+  Combat.prototype._respawnCamp = function (camp) {
+    camp.cleared = false;
+    camp.respawnAt = 0;
+    camp.respawned++;
+    camp.members = [];
+    const plan = camp.spawnPlan;
+    const rng = this.campRng || this.rng;
+    for (let i = 0; i < plan.length; i++) {
+      const p = plan[i];
+      const en = new Enemy(p.type, p.x, p.y, rng, this.world, camp.zone, camp.tier, camp);
+      if (p.rank === 'boss') en.promote('boss', null);
+      else if (p.rank === 'champion') en.promote('champion', p.affix || null);
+      else if (p.rank === 'elite') en.promote('elite', null);
+      camp.members.push(en);
+      this.enemies.push(en);
     }
   };
 
@@ -1987,6 +2282,7 @@
         for (let i = list.length - 1; i >= 0; i--) if (list[i].removed) list.splice(i, 1);
       }
     }
+    this.updateCamps(dt);
     this.updateProjectiles(dt);
     this.updateFx(dt);
     this.updateSplats(dt);
