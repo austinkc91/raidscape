@@ -27,10 +27,36 @@
   }
 
   function fetchEtag() {
-    return fetch(indexHref(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+    // Unique query so the CDN edge can't answer with the previous deploy's ETag.
+    var u = indexHref() + '?__cb=' + Date.now().toString(36);
+    return fetch(u, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      if (r && r.ok) showBuild(r.headers.get('last-modified'));
       return r && r.ok ? r.headers.get('etag') : null;
     }).catch(function () { return null; });
   }
+
+  // Small build stamp (deploy time) in the bottom-left corner, hidden mid-raid.
+  var buildEl = null, buildShown = null;
+  function showBuild(lm) {
+    try {
+      if (!buildShown && lm) {
+        var d = new Date(lm);
+        if (!isNaN(d)) buildShown = 'Build ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+          d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      if (!buildShown || !document.body) return;
+      if (!buildEl) {
+        buildEl = document.createElement('div');
+        buildEl.id = 'rs-build';
+        buildEl.style.cssText = 'position:fixed;left:calc(6px + env(safe-area-inset-left));bottom:calc(4px + env(safe-area-inset-bottom));' +
+          'font:11px/1.2 sans-serif;color:rgba(255,240,200,.55);pointer-events:none;z-index:9999;';
+        document.body.appendChild(buildEl);
+      }
+      buildEl.textContent = buildShown;
+      buildEl.style.display = inRaid() ? 'none' : 'block';
+    } catch (e) {}
+  }
+  setInterval(function () { if (buildEl) buildEl.style.display = inRaid() ? 'none' : 'block'; }, 1000);
 
   function inRaid() {
     try { return !!(window.__game && window.__game.screen === 'raid'); } catch (e) { return false; }
