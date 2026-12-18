@@ -14,6 +14,7 @@
     titleTime: 0,
     lastBeep: 0,
     zonesWereInside: [],
+    zonesWereOpen: [],
     enduranceDist: 0,
   };
 
@@ -192,6 +193,7 @@
 
     state.lastBeep = 0;
     state.zonesWereInside = raid.zones.map(function () { return false; });
+    state.zonesWereOpen = raid.zones.map(function (z) { return z.open !== false; });
     RS.Pause.close();
     if (RS.Settings) RS.Settings.close();
     input.reset();
@@ -319,9 +321,16 @@
         }
         if (lootSys) lootSys.update(dt, input);
 
-        // zone enter bursts
+        // zone enter bursts and late-portal openings
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
+          if (z.open && !state.zonesWereOpen[i]) {
+            RS.Render.burstEmbers(z.x, z.y, 18);
+            RS.Render.spawnFloat(z.name.toUpperCase() + ' OPEN', z.x, z.y - 46, '#b8ffcc', 20);
+            RS.Audio.portalOpen();
+            RS.UI.showHint(z.name + ' has opened — a new gate awaits', 4);
+            state.zonesWereOpen[i] = true;
+          }
           if (z.inside && !state.zonesWereInside[i]) {
             RS.Render.burstEmbers(z.x, z.y, 10);
             RS.Audio.extractStart();
@@ -363,6 +372,7 @@
     ctx.translate(-cx, -cy);
     titleWorld.draw(ctx, cx, cy, W / zoom, H / zoom);
     RS.Render.drawHotZones(ctx, titleWorld.dangerZones, state.time);
+    RS.Render.drawLairs(ctx, titleWorld.bossLairs, state.time, null);
     RS.Render.drawZones(ctx, { zones: titleZones, activeZone: null }, state.time);
     ctx.restore();
     RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, ox, oy, state.time, zoom);
@@ -389,6 +399,7 @@
     // particles sit beneath the y-sorted actor layer.
     world.drawGround(ctx, cx, cy, vw, vh);
     RS.Render.drawHotZones(ctx, world.dangerZones, state.time);
+    RS.Render.drawLairs(ctx, world.bossLairs, state.time, combat);
     RS.Render.drawZones(ctx, raid, state.time);
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
@@ -659,7 +670,10 @@
       api.titleWorld = titleWorld;
       titleCam = new RS.Camera();
       titleZones = RS.ZONES.map(function (z) {
-        return { id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius, progress: 0, inside: false };
+        return {
+          id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius,
+          progress: 0, inside: false, open: true, opensAfter: 0, openAt: 0,
+        };
       });
       resize();
       last = performance.now();

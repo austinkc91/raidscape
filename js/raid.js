@@ -18,10 +18,13 @@
     this.outcome = null;
     const zoneSrc = (region && region.zones) || RS.ZONES;
     this.zones = zoneSrc.map(function (z) {
+      const opensAfter = z.opensAfter || 0;
+      const openAt = opensAfter > 0 ? opensAfter * this.duration : 0;
       return {
         id: z.id, code: z.code, name: z.name,
         x: z.x, y: z.y, radius: z.radius,
         progress: 0, inside: false, _dist: 0, _wasInside: false,
+        opensAfter: opensAfter, openAt: openAt, open: openAt <= 0,
       };
     });
     this.activeZone = null; // zone currently extracting (highest progress)
@@ -47,8 +50,11 @@
       const z = this.zones[i];
       const d = Math.hypot(player.x - z.x, player.y - z.y);
       z._dist = d;
+      if (z.openAt > 0 && !z.open && this.elapsed >= z.openAt) z.open = true;
       z._wasInside = z.inside;
-      z.inside = d <= z.radius - 8;
+      // Late portals stay sealed until they open: no extraction progress can
+      // accumulate while the ward is locked.
+      z.inside = z.open && d <= z.radius - 8;
       if (z.inside) z.progress = Math.min(CFG.extractTime, z.progress + dt);
       else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
       if (z.progress > 0 && (!top || z.progress > top.progress)) top = z;

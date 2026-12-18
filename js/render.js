@@ -12,6 +12,14 @@
   const DASH_ZONE = [14, 12];
   const DASH_STICK = [3, 7];
 
+  function hexA(hex, a) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#') return 'rgba(255,214,140,' + a.toFixed(3) + ')';
+    let h = hex.slice(1);
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
+  }
+
   // ---------- fog-of-war / lantern cone (offscreen canvas) ----------
   // The crypt sits under a deep indigo night haze. The raider carries a
   // flickering lantern: a soft ambient halo around them plus a directional
@@ -584,6 +592,19 @@
     if (raid && raid.state === 'active') {
       for (let zi = 0; zi < raid.zones.length; zi++) {
         const z = raid.zones[zi];
+        if (z.open === false) {
+          // Locked portal: sparse amber motes drifting off the dormant seal.
+          if (Math.random() < dt * 0.55) {
+            const a = Math.random() * TAU;
+            const rr = Math.sqrt(Math.random()) * (z.radius - 20);
+            spawnPart(1, z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr,
+              (Math.random() - 0.5) * 8, -10 - Math.random() * 18,
+              0.9 + Math.random() * 1.0,
+              1.1 + Math.random() * 1.4,
+              0.55);
+          }
+          continue;
+        }
         const rate = (z.inside ? 7 : 2.0) + (z.progress > 0 ? 4 : 0);
         if (Math.random() < dt * rate) {
           const a = Math.random() * TAU;
@@ -777,29 +798,304 @@
     }
   }
 
-  // ---------- extraction zones (world space): glowing rune circles and
-  // arcane sigils with rising embers and a violet-gold pillar of light ----------
+  // Padlock emblem for sealed late-opening portals.
+  function drawPortalLock(ctx, color, scale) {
+    ctx.save();
+    ctx.scale(scale || 1, scale || 1);
+    // shackle
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, -8, 11.5, Math.PI, 0);
+    ctx.stroke();
+    // body
+    U.roundRect(ctx, -17, -4, 34, 26, 4.8);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,12,6,0.92)';
+    ctx.lineWidth = 2.3;
+    ctx.stroke();
+    // keyhole
+    ctx.fillStyle = 'rgba(20,12,6,0.94)';
+    ctx.beginPath(); ctx.arc(0, 7, 4.1, 0, TAU); ctx.fill();
+    ctx.fillRect(-1.7, 9, 3.4, 8.2);
+    ctx.restore();
+  }
+
+  // Crown emblem drawn at a boss lair's centre (monochrome canvas icon, no emoji).
+  function drawLairEmblem(ctx, alive, col, pulse) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(16,10,5,0.62)';
+    ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill();
+    ctx.strokeStyle = alive ? hexA(col, 0.72 + 0.20 * pulse) : 'rgba(160,146,122,0.6)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.stroke();
+    const crownCol = alive ? col : '#a99c84';
+    ctx.fillStyle = crownCol;
+    ctx.strokeStyle = 'rgba(20,12,6,0.9)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-15, 13);
+    ctx.lineTo(-15, -5);
+    ctx.lineTo(-8, 3);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(8, 3);
+    ctx.lineTo(15, -5);
+    ctx.lineTo(15, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // crown band
+    ctx.fillStyle = 'rgba(20,12,6,0.85)';
+    U.roundRect(ctx, -15, 13, 30, 4.5, 1.5);
+    ctx.fill();
+    // gems
+    ctx.fillStyle = alive ? '#fff6dc' : 'rgba(220,210,190,0.7)';
+    ctx.beginPath(); ctx.arc(0, 1, 2.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(-8.5, 7, 1.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(8.5, 7, 1.5, 0, TAU); ctx.fill();
+    if (!alive) {
+      // Slain mark: dark slash across the crown.
+      ctx.strokeStyle = 'rgba(24,16,8,0.86)';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, -7); ctx.lineTo(8, 8); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Boss lairs (world space): a coloured ward ring with a crown emblem and a
+  // banner. The ring pulses while the boss lives and dims to a dashed grey ring
+  // once its master is slain.
+  function drawLairs(ctx, lairs, time, combat) {
+    if (!lairs || !lairs.length) return;
+    for (let i = 0; i < lairs.length; i++) {
+      const lair = lairs[i];
+      const col = lair.color || '#ffcf40';
+      const alive = !lair.slain;
+      const seedA = (i + 1) * 1.4;
+      const pulse = 0.5 + 0.5 * Math.sin(time * (alive ? 2.0 : 1.2) + seedA);
+      ctx.save();
+      ctx.translate(lair.x, lair.y);
+
+      // Soft ground aura inside/outside the ring.
+      const g = ctx.createRadialGradient(0, 0, lair.radius * 0.4, 0, 0, lair.radius * 1.2);
+      if (alive) {
+        g.addColorStop(0, hexA(col, 0.06 + 0.04 * pulse));
+        g.addColorStop(0.7, hexA(col, 0.08 + 0.05 * pulse));
+        g.addColorStop(0.9, hexA(col, 0.12 + 0.06 * pulse));
+        g.addColorStop(1, hexA(col, 0));
+      } else {
+        g.addColorStop(0, 'rgba(160,145,120,0.02)');
+        g.addColorStop(0.75, 'rgba(160,145,120,0.04)');
+        g.addColorStop(1, 'rgba(160,145,120,0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, lair.radius * 1.2, 0, TAU); ctx.fill();
+
+      // Soft filled ring wash
+      ctx.fillStyle = alive ? hexA(col, 0.05 + 0.03 * pulse) : 'rgba(140,125,100,0.03)';
+      ctx.beginPath(); ctx.arc(0, 0, lair.radius, 0, TAU); ctx.fill();
+
+      // Outer ring: solid glow when alive; dashed dim when slain.
+      if (alive) {
+        ctx.strokeStyle = hexA(col, 0.18 + 0.12 * pulse);
+        ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(0, 0, lair.radius, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = hexA(col, 0.72 + 0.22 * pulse);
+        ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.arc(0, 0, lair.radius, 0, TAU); ctx.stroke();
+      } else {
+        ctx.save();
+        ctx.setLineDash(DASH_ZONE);
+        ctx.strokeStyle = 'rgba(165,150,125,0.42)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, lair.radius, 0, TAU); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Inner ward ring: slowly rotating dashed ring in the boss colour.
+      ctx.save();
+      ctx.rotate(time * (alive ? 0.35 : 0.12) + seedA);
+      ctx.setLineDash(DASH_ZONE);
+      ctx.strokeStyle = alive ? hexA(col, 0.45 + 0.25 * pulse) : 'rgba(150,138,115,0.34)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, lair.radius - 14, 0, TAU); ctx.stroke();
+      ctx.restore();
+
+      // Orbiting boss-coloured ward ticks at the cardinal points.
+      ctx.save();
+      ctx.rotate(-time * (alive ? 0.2 : 0.08));
+      const tickCol = alive ? hexA(col, 0.70 + 0.20 * pulse) : 'rgba(160,148,125,0.5)';
+      ctx.strokeStyle = tickCol;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + Math.PI / 4;
+        const c = Math.cos(a), s = Math.sin(a);
+        ctx.beginPath();
+        ctx.moveTo(c * (lair.radius + 5), s * (lair.radius + 5));
+        ctx.lineTo(c * (lair.radius + 13), s * (lair.radius + 13));
+        ctx.stroke();
+        ctx.fillStyle = tickCol;
+        ctx.beginPath();
+        ctx.arc(c * (lair.radius + 16.5), s * (lair.radius + 16.5), 2.2, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Crown emblem at the lair centre.
+      drawLairEmblem(ctx, alive, col, pulse);
+
+      // Banner above the ring.
+      const label = lair.name.toUpperCase() + (alive ? '  ·  BOSS LAIR' : '  ·  SLAIN');
+      ctx.font = '700 20px ' + FONT_MONO;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(8,5,2,0.92)';
+      ctx.strokeText(label, 0, -lair.radius - 28);
+      ctx.fillStyle = alive ? col : '#a99c84';
+      ctx.fillText(label, 0, -lair.radius - 28);
+
+      ctx.restore();
+    }
+  }
+
+  // ---------- extraction zones (world space): glowing emerald rune circles for
+  // open portals, dormant amber lock rings with countdowns for late-opening
+  // portals, and a rising pillar of light while extracting ----------
   function drawZones(ctx, raid, time) {
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
+      const open = z.open !== false;
       const active = raid.activeZone === z;
       const seedA = (i + 1) * 1.7;
-      const pulse = 0.5 + 0.5 * Math.sin(time * 2.3 + seedA);
       ctx.save();
       ctx.translate(z.x, z.y);
 
-      // Soft ember-and-violet arcane glow
+      if (!open) {
+        // Sealed late portal: dormant amber ring, padlock emblem and a banner
+        // counting down to the moment the ward opens. No extraction progress
+        // can accumulate here while it is locked.
+        const total = z.openAt || 0;
+        const elapsed = raid.elapsed || 0;
+        const remaining = Math.max(0, total - elapsed);
+        const waitFrac = total > 0 ? U.clamp(elapsed / total, 0, 1) : 0;
+        const near = remaining > 0 && remaining <= 30;
+        const pulse = 0.5 + 0.5 * Math.sin(time * (near ? 6.4 : 2.1) + seedA);
+
+        const g = ctx.createRadialGradient(0, 0, z.radius * 0.3, 0, 0, z.radius * 1.22);
+        g.addColorStop(0, 'rgba(215,165,90,' + (0.04 + 0.03 * pulse + (near ? 0.04 : 0)).toFixed(3) + ')');
+        g.addColorStop(0.65, 'rgba(160,120,70,' + (0.03 + 0.02 * pulse).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(120,90,50,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.22, 0, TAU); ctx.fill();
+
+        // Faint inner hexagram (sealed sigil, slow turn).
+        ctx.save();
+        ctx.rotate(time * 0.12 + seedA);
+        ctx.strokeStyle = 'rgba(200,165,110,' + (0.14 + 0.10 * pulse).toFixed(3) + ')';
+        ctx.lineWidth = 1.4;
+        const sr = z.radius * 0.58;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a0 = k * TAU / 6, a1 = a0 + TAU / 3;
+          ctx.moveTo(Math.cos(a0) * sr, Math.sin(a0) * sr);
+          ctx.lineTo(Math.cos(a1) * sr, Math.sin(a1) * sr);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Dormant dashed outer ring (slowly turning).
+        ctx.save();
+        ctx.rotate(-time * 0.3 + seedA);
+        ctx.setLineDash(DASH_ZONE);
+        ctx.strokeStyle = 'rgba(205,170,112,' + (0.50 + 0.28 * pulse + (near ? 0.12 : 0)).toFixed(3) + ')';
+        ctx.lineWidth = near ? 3.4 : 3;
+        ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.stroke();
+        ctx.restore();
+
+        // Inner dashed ring, counter-rotating.
+        ctx.save();
+        ctx.rotate(time * 0.5 + seedA);
+        ctx.setLineDash(DASH_ZONE);
+        ctx.strokeStyle = 'rgba(120,100,70,' + (0.35 + 0.20 * pulse).toFixed(3) + ')';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(0, 0, z.radius - 11, 0, TAU); ctx.stroke();
+        ctx.restore();
+
+        // Countdown arc filling clockwise toward the unlock moment.
+        if (waitFrac > 0) {
+          ctx.strokeStyle = near ? '#ffd27a' : 'rgba(235,190,120,0.9)';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, 0, z.radius, -Math.PI / 2, -Math.PI / 2 + TAU * waitFrac);
+          ctx.stroke();
+        }
+
+        // Amber rune ticks at the cardinal diagonals.
+        ctx.save();
+        ctx.rotate(-time * 0.16);
+        ctx.strokeStyle = 'rgba(215,180,120,' + (0.40 + 0.25 * pulse).toFixed(3) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2 + Math.PI / 4;
+          const c = Math.cos(a), s = Math.sin(a);
+          ctx.beginPath();
+          ctx.moveTo(c * (z.radius + 5), s * (z.radius + 5));
+          ctx.lineTo(c * (z.radius + 11), s * (z.radius + 11));
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Padlock emblem at centre with a faint dark backing disc.
+        const lockCol = near ? '#ffdc96' : '#cfb07a';
+        ctx.fillStyle = 'rgba(16,10,5,' + (0.42 + 0.12 * pulse).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(0, 0, 31, 0, TAU); ctx.fill();
+        ctx.strokeStyle = hexA(lockCol, 0.72 + 0.18 * pulse);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, 31, 0, TAU); ctx.stroke();
+        drawPortalLock(ctx, lockCol, 1);
+
+        // Banner above ring with the portal name and countdown.
+        const label = z.name.toUpperCase() + '  ·  OPENS IN ' + U.fmtTime(remaining);
+        ctx.font = '700 20px ' + FONT_MONO;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(8,5,2,0.92)';
+        ctx.strokeText(label, 0, -z.radius - 28);
+        ctx.fillStyle = near ? '#ffe4a8' : '#f2d6a2';
+        ctx.fillText(label, 0, -z.radius - 28);
+
+        ctx.restore();
+        continue;
+      }
+
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.3 + seedA);
+
+      // Soft emerald arcane glow
       const g = ctx.createRadialGradient(0, 0, z.radius * 0.3, 0, 0, z.radius * 1.28);
-      g.addColorStop(0, 'rgba(255,150,70,' + (0.05 + 0.05 * pulse + (active ? 0.1 : 0)).toFixed(3) + ')');
-      g.addColorStop(0.55, 'rgba(110,190,130,' + (0.04 + 0.04 * pulse + (active ? 0.07 : 0)).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(80,160,100,0)');
+      g.addColorStop(0, 'rgba(130,245,165,' + (0.06 + 0.05 * pulse + (active ? 0.10 : 0)).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(70,205,120,' + (0.05 + 0.04 * pulse + (active ? 0.08 : 0)).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(50,170,100,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.28, 0, TAU); ctx.fill();
+
+      // Wide soft emerald halo ring
+      ctx.strokeStyle = 'rgba(80,235,130,' + (0.14 + 0.10 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.stroke();
 
       // Rotating hexagram sigil inscribed in the ring
       ctx.save();
       ctx.rotate(time * 0.18 + seedA);
-      ctx.strokeStyle = 'rgba(150,230,170,' + (0.22 + 0.14 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(160,250,185,' + (0.24 + 0.16 * pulse).toFixed(3) + ')';
       ctx.lineWidth = 1.6;
       const sr = z.radius * 0.58;
       ctx.beginPath();
@@ -812,24 +1108,24 @@
       ctx.stroke();
       ctx.restore();
 
-      // Main rune ring
-      ctx.strokeStyle = 'rgba(255,178,96,' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
-      ctx.lineWidth = 3;
+      // Main emerald rune ring
+      ctx.strokeStyle = active ? 'rgba(160,255,190,' + (0.85 + 0.10 * pulse).toFixed(3) + ')' : 'rgba(95,235,145,' + (0.66 + 0.26 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = active ? 3.8 : 3.1;
       ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.stroke();
 
       // Rotating dashed inner ring
       ctx.save();
       ctx.rotate(time * 0.4 + seedA);
-      ctx.strokeStyle = 'rgba(140,225,170,' + (0.38 + 0.24 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(175,250,190,' + (0.42 + 0.24 * pulse).toFixed(3) + ')';
       ctx.lineWidth = 2;
       ctx.setLineDash(DASH_ZONE);
       ctx.beginPath(); ctx.arc(0, 0, z.radius - 11, 0, TAU); ctx.stroke();
       ctx.restore();
 
-      // Four rotating rune ticks with violet tips
+      // Four rotating rune ticks with mint tips
       ctx.save();
       ctx.rotate(-time * 0.22);
-      ctx.strokeStyle = 'rgba(255,200,130,0.75)';
+      ctx.strokeStyle = 'rgba(145,245,170,0.85)';
       ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
       for (let k = 0; k < 4; k++) {
@@ -839,21 +1135,21 @@
         ctx.moveTo(c * (z.radius + 5), s * (z.radius + 5));
         ctx.lineTo(c * (z.radius + 13), s * (z.radius + 13));
         ctx.stroke();
-        ctx.fillStyle = 'rgba(160,235,180,0.75)';
+        ctx.fillStyle = 'rgba(230,255,200,0.9)';
         ctx.beginPath();
         ctx.arc(c * (z.radius + 16.5), s * (z.radius + 16.5), 2.1, 0, TAU);
         ctx.fill();
       }
       ctx.restore();
 
-      // Progress fill + arc
+      // Progress fill + gold extraction arc
       if (z.progress > 0) {
         const frac = Math.min(1, z.progress / CFG.extractTime);
-        ctx.fillStyle = 'rgba(255,150,70,' + (0.10 + 0.16 * frac).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(255,190,90,' + (0.10 + 0.16 * frac).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(0, 0, z.radius - 3, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(100,190,130,' + (0.08 + 0.14 * frac).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(100,235,150,' + (0.10 + 0.16 * frac).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(0, 0, z.radius * 0.7, 0, TAU); ctx.fill();
-        ctx.strokeStyle = '#ffd08a';
+        ctx.strokeStyle = '#ffd166';
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -866,14 +1162,17 @@
         ctx.stroke();
       }
 
-      // Glowing letter glyph: violet halo behind a warm gold rune.
+      // Glowing letter glyph: emerald halo behind a pale mint rune.
       ctx.font = '900 96px ' + FONT_MONO;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(120,200,140,' + (0.12 + 0.12 * pulse).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(100,235,145,' + (0.14 + 0.12 * pulse).toFixed(3) + ')';
       ctx.fillText(z.code, 0, 0);
       ctx.font = '900 72px ' + FONT_MONO;
-      ctx.fillStyle = 'rgba(255,185,110,' + (0.20 + 0.14 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8,5,2,0.48)';
+      ctx.strokeText(z.code, 0, 0);
+      ctx.fillStyle = 'rgba(205,255,180,' + (0.88 + 0.10 * pulse).toFixed(3) + ')';
       ctx.fillText(z.code, 0, 0);
 
       // Extraction beam: a rising arcane pillar of light, orbiting embers and
@@ -885,11 +1184,11 @@
         const shimmer = 0.85 + 0.15 * Math.sin(time * 11);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        // Ground halo swell: warm ember base bleeding into violet arcane aura
+        // Ground halo swell: warm ember base bleeding into emerald arcane aura
         const bg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.radius * 1.05);
-        bg.addColorStop(0, 'rgba(255,205,150,' + (0.20 * boost * shimmer).toFixed(3) + ')');
-        bg.addColorStop(0.45, 'rgba(110,200,140,' + (0.14 * boost * shimmer).toFixed(3) + ')');
-        bg.addColorStop(1, 'rgba(70,160,100,0)');
+        bg.addColorStop(0, 'rgba(255,215,160,' + (0.20 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(0.45, 'rgba(110,235,160,' + (0.16 * boost * shimmer).toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(70,190,110,0)');
         ctx.fillStyle = bg;
         ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.05, 0, TAU); ctx.fill();
 
@@ -897,9 +1196,9 @@
         const h = 150 + 60 * frac;
         const pw = 24 + 10 * frac;
         const pg = ctx.createLinearGradient(0, 0, 0, -h);
-        pg.addColorStop(0, 'rgba(210,235,180,' + (0.42 * boost * shimmer).toFixed(3) + ')');
-        pg.addColorStop(0.4, 'rgba(100,180,130,' + (0.24 * boost * shimmer).toFixed(3) + ')');
-        pg.addColorStop(1, 'rgba(60,140,90,0)');
+        pg.addColorStop(0, 'rgba(215,245,190,' + (0.42 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(0.4, 'rgba(90,215,150,' + (0.26 * boost * shimmer).toFixed(3) + ')');
+        pg.addColorStop(1, 'rgba(60,170,100,0)');
         ctx.fillStyle = pg;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.5, 0);
@@ -908,11 +1207,11 @@
         ctx.lineTo(pw * 0.5, 0);
         ctx.closePath();
         ctx.fill();
-        // Bright core column: warm white fading to cyan
+        // Bright core column: warm white fading to mint green
         const pg2 = ctx.createLinearGradient(0, 0, 0, -h * 0.8);
         pg2.addColorStop(0, 'rgba(255,250,235,' + (0.5 * boost * shimmer).toFixed(3) + ')');
-        pg2.addColorStop(0.6, 'rgba(230,240,190,' + (0.22 * boost * shimmer).toFixed(3) + ')');
-        pg2.addColorStop(1, 'rgba(140,220,150,0)');
+        pg2.addColorStop(0.6, 'rgba(225,255,200,' + (0.24 * boost * shimmer).toFixed(3) + ')');
+        pg2.addColorStop(1, 'rgba(140,235,160,0)');
         ctx.fillStyle = pg2;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.18, 0);
@@ -922,14 +1221,14 @@
         ctx.closePath();
         ctx.fill();
 
-        // Expanding rune pulse rings rolling outward: violet and warm gold
+        // Expanding rune pulse rings rolling outward: emerald and warm gold
         for (let k = 0; k < 2; k++) {
           const ph = ((time * 0.9 + k * 0.5 + seedA) % 1);
           const rr = z.radius * (0.25 + ph * 0.85);
           const a = (1 - ph) * (1 - ph) * 0.5 * boost;
           ctx.strokeStyle = k === 0
-            ? 'rgba(150,230,170,' + a.toFixed(3) + ')'
-            : 'rgba(255,205,140,' + (a * 0.8).toFixed(3) + ')';
+            ? 'rgba(150,245,175,' + a.toFixed(3) + ')'
+            : 'rgba(255,210,140,' + (a * 0.8).toFixed(3) + ')';
           ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
         }
@@ -944,8 +1243,8 @@
           const my = Math.sin(a0) * rr * 0.6 - rise * 70;
           const ma = (1 - rise) * boost;
           ctx.fillStyle = m % 2 === 0
-            ? 'rgba(255,205,135,' + (ma * 0.9).toFixed(3) + ')'
-            : 'rgba(170,240,160,' + (ma * 0.85).toFixed(3) + ')';
+            ? 'rgba(255,210,140,' + (ma * 0.9).toFixed(3) + ')'
+            : 'rgba(175,250,170,' + (ma * 0.85).toFixed(3) + ')';
           ctx.beginPath();
           ctx.arc(mx, my, 1.8 + 1.4 * (1 - rise), 0, TAU);
           ctx.fill();
@@ -1051,9 +1350,12 @@
     if (my < bounds.t + 8) return;
     ctx.save();
     ctx.translate(x, my);
+    const open = z.open !== false;
     const s = active ? 1.15 : 1;
-    ctx.globalAlpha = active ? 0.9 : 0.62;
-    ctx.fillStyle = active ? '#ffd492' : 'rgba(222,194,132,0.85)';
+    ctx.globalAlpha = active ? 0.9 : (open ? 0.62 : 0.48);
+    ctx.fillStyle = active ? '#ffd492'
+      : open ? 'rgba(150,240,175,0.85)'
+      : 'rgba(196,160,102,0.8)';
     ctx.beginPath();
     ctx.moveTo(0, -7 * s);
     ctx.lineTo(5.5 * s, 0);
@@ -1061,7 +1363,7 @@
     ctx.lineTo(-5.5 * s, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,230,170,0.5)';
+    ctx.strokeStyle = open ? 'rgba(225,255,205,0.5)' : 'rgba(230,195,130,0.42)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
@@ -1213,13 +1515,13 @@
     const pulse = 0.42 + 0.14 * Math.sin(time * 3 + z.x * 0.01);
     ctx.globalCompositeOperation = 'lighter';
     const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
-    hg.addColorStop(0, active ? 'rgba(255,180,90,0.32)' : 'rgba(230,190,110,0.16)');
-    hg.addColorStop(1, 'rgba(255,180,90,0)');
+    hg.addColorStop(0, active ? 'rgba(255,180,90,0.32)' : 'rgba(100,235,145,0.20)');
+    hg.addColorStop(1, active ? 'rgba(255,180,90,0)' : 'rgba(100,235,145,0)');
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = active ? 0.72 : pulse;
-    ctx.strokeStyle = active ? '#f5c97a' : 'rgba(222,192,128,0.82)';
+    ctx.strokeStyle = active ? '#f5c97a' : 'rgba(160,245,185,0.85)';
     ctx.lineWidth = 1.8;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -1368,8 +1670,9 @@
         !pointInObstacles(sx, sy, obs, obsN, 8);
       if (onScreen) {
         drawZoneTag(ctx, W, H, sx, sy, z.radius * zoom, z, dist, active, hudBounds, obs, obsN);
-      } else if (!extracting) {
+      } else if (!extracting && z.open !== false) {
         // While extracting the prompt owns the bottom of the screen; skip arrows then.
+        // Sealed late portals stay minimap-only; no off-screen pointers to a locked gate.
         placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
       }
     }
@@ -1585,6 +1888,7 @@
     drawVignette,
     drawAtmosphere,
     drawZones,
+    drawLairs,
     drawHotZones,
     updateParticles,
     drawParticles,

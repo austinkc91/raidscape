@@ -33,10 +33,27 @@
   };
 
   // Extraction wards. Coordinates are world pixels (centre of the ward).
+  // Eight green portals ring the forest. `opensAfter` (fraction of raid
+  // duration) keeps three of them sealed until late in the raid — they show a
+  // locked amber ring and a countdown, then open with a warning chime.
   RS.ZONES = [
-    { id: 'north', code: 'A', name: 'Moon Gate',     x: 1600, y: 168,  radius: 84 },
-    { id: 'east',  code: 'B', name: 'Vesper Shrine', x: 3056, y: 1280, radius: 84 },
-    { id: 'south', code: 'C', name: 'Ashen Gate',    x: 896,  y: 2272, radius: 84 },
+    { id: 'north',    code: 'A', name: 'Moon Gate',        x: 1600, y: 168,  radius: 84 },
+    { id: 'east',     code: 'B', name: 'Vesper Shrine',    x: 3056, y: 1280, radius: 84 },
+    { id: 'south',    code: 'C', name: 'Ashen Gate',       x: 896,  y: 2272, radius: 84 },
+    { id: 'west',     code: 'D', name: 'Westwood Gate',    x: 200,  y: 1240, radius: 84 },
+    { id: 'oldwood',  code: 'E', name: 'Oldwood Gate',     x: 560,  y: 150,  radius: 84 },
+    { id: 'emberwatch', code: 'F', name: 'Emberwatch Gate', x: 2820, y: 1100, radius: 84, opensAfter: 0.45 },
+    { id: 'duskwood', code: 'G', name: 'Duskwood Gate',    x: 2700, y: 2150, radius: 84, opensAfter: 0.6 },
+    { id: 'mirefen',  code: 'H', name: 'Mirefen Gate',     x: 2080, y: 2240, radius: 84, opensAfter: 0.7 },
+  ];
+
+  // Boss lairs: three marked clearings in the woods, each home to one of the
+  // Whispering Woods bosses. A boss wakes inside its lair ring and fights
+  // there; once slain the lair ring dims on the minimap and in the world.
+  RS.BOSS_LAIRS = [
+    { id: 'goblin_warlord', boss: 'goblin_warlord', name: 'Goblin Warlord',  short: 'Warlord',   x: 980,  y: 520,  radius: 140, color: '#ff6a4a' },
+    { id: 'elder_treant',   boss: 'elder_treant',   name: 'Elder Treant',    short: 'Treant',    x: 1430, y: 900,  radius: 140, color: '#8fe4a0' },
+    { id: 'wolf_matriarch', boss: 'wolf_matriarch', name: 'Wolf Matriarch',  short: 'Matriarch', x: 2500, y: 1080, radius: 140, color: '#9cc7ff' },
   ];
 
   // ------------------------------------------------------------ danger zones
@@ -345,6 +362,7 @@
     },
     lich: {
       name: 'Lich of the Hollow', kind: 'lich', elite: true, boss: true,
+      rankLabel: 'Mini-boss', rankColor: '#d8b4ff',
       hp: 320, r: 27, speed: 92, accel: 600, turn: 5,
       sight: 540, fov: 2.4, closeSense: 120, loseTime: 5.0,
       alertRadius: 680, knockResist: 0.25, lootTier: 4,
@@ -358,6 +376,56 @@
         },
       },
     },
+    // Whispering Woods bosses. Each guards a marked lair, telegraphs a heavy
+    // ground slam with a long windup, and lobs secondary bolts while closing.
+    goblin_warlord: {
+      name: 'Goblin Warlord', kind: 'goblin_warlord', elite: true, boss: true,
+      fxColor: '#ff8a4c',
+      hp: 360, r: 24, speed: 190, accel: 1400, turn: 8,
+      sight: 520, fov: 2.5, closeSense: 110, loseTime: 4.5,
+      alertRadius: 620, knockResist: 0.35, lootTier: 4,
+      attack: {
+        kind: 'heavy', range: 350, windup: 0.95, telegraphLock: 0.62,
+        radius: 110, damage: 32, cooldown: 2.5,
+        secondary: {
+          kind: 'ranged', range: 520, damage: 9, cooldown: 2.0,
+          burst: 2, burstGap: 0.14, boltSpeed: 760, spread: 0.08, boltR: 3.8,
+          glow: '#ff9a4c', accuracy: 0.88,
+        },
+      },
+    },
+    elder_treant: {
+      name: 'Elder Treant', kind: 'elder_treant', elite: true, boss: true,
+      fxColor: '#9be8a4',
+      hp: 480, r: 30, speed: 70, accel: 480, turn: 4,
+      sight: 520, fov: 2.4, closeSense: 130, loseTime: 5.5,
+      alertRadius: 660, knockResist: 0.2, lootTier: 4,
+      attack: {
+        kind: 'heavy', range: 380, windup: 1.3, telegraphLock: 0.66,
+        radius: 136, damage: 38, cooldown: 3.2,
+        secondary: {
+          kind: 'ranged', range: 540, damage: 10, cooldown: 2.4,
+          burst: 3, burstGap: 0.15, boltSpeed: 680, spread: 0.10, boltR: 4.2,
+          glow: '#9be8a4', accuracy: 0.85,
+        },
+      },
+    },
+    wolf_matriarch: {
+      name: 'Wolf Matriarch', kind: 'wolf_matriarch', elite: true, boss: true,
+      fxColor: '#9cc7ff',
+      hp: 400, r: 25, speed: 245, accel: 1800, turn: 10,
+      sight: 560, fov: 2.6, closeSense: 120, loseTime: 4.2,
+      alertRadius: 620, knockResist: 0.3, lootTier: 4,
+      attack: {
+        kind: 'heavy', range: 340, windup: 0.9, telegraphLock: 0.55,
+        radius: 96, damage: 30, cooldown: 2.2,
+        secondary: {
+          kind: 'ranged', range: 480, damage: 8, cooldown: 1.8,
+          burst: 2, burstGap: 0.12, boltSpeed: 840, spread: 0.07, boltR: 3.6,
+          glow: '#9cc7ff', accuracy: 0.9,
+        },
+      },
+    },
   };
 
   // Elite / champion promotion used when spawning packs. Elites get a gold name
@@ -366,7 +434,7 @@
     normal:    { label: '',         color: '#f1e7cf', hpMul: 1.0, dmgMul: 1.0, scale: 1.00, tierBonus: 0 },
     elite:     { label: 'Elite',    color: '#ffd166', hpMul: 1.7, dmgMul: 1.30, scale: 1.14, tierBonus: 1 },
     champion:  { label: 'Champion', color: '#ffd166', hpMul: 2.5, dmgMul: 1.50, scale: 1.28, tierBonus: 1 },
-    boss:      { label: 'Mini-boss', color: '#ffcf40', hpMul: 1.0, dmgMul: 1.0, scale: 1.00, tierBonus: 0 },
+    boss:      { label: 'Boss',     color: '#ffcf40', hpMul: 1.0, dmgMul: 1.0, scale: 1.16, tierBonus: 2 },
   };
 
   RS.CHAMPION_AFFIXES = [

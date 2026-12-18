@@ -26,6 +26,15 @@
   const MM_S = MM_SIZE / 3200;   // world 3200 wide -> 160px
   const MM_Y0 = 19.2;            // world 2432 tall -> 121.6px, vertically centred
 
+  // '#rrggbb' -> rgba() string with the given alpha.
+  function hexA(hex, a) {
+    const h = String(hex || '').replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16) || 255;
+    const g = parseInt(h.substring(2, 4), 16) || 207;
+    const b = parseInt(h.substring(4, 6), 16) || 64;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
+  }
+
   // Reusable obstacle list for HUD-safe canvas overlays (extraction pointers/tags).
   const obstacles = [];
   let obstacleCount = 0;
@@ -951,20 +960,49 @@
       c.restore();
     }
 
-    // extraction circles: pulsing emerald rings, gold when active
+    // extraction portals: emerald rings when open, gold when the active
+    // extraction, and dashed amber seals with a padlock when still locked.
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const px = z.x * s, py = y0 + z.y * s;
       const active = raid.activeZone === z;
+      const open = z.open !== false;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
+      if (!open) {
+        const near = (z.openAt || 0) - (raid.elapsed || 0) <= 30;
+        c.save();
+        c.translate(px, py);
+        c.setLineDash([3, 2]);
+        c.strokeStyle = near ? 'rgba(255,220,150,0.95)' : 'rgba(214,178,110,0.85)';
+        c.lineWidth = 1.3;
+        c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        // padlock glyph
+        c.strokeStyle = near ? '#ffe1a4' : '#d7b57a';
+        c.fillStyle = near ? '#ffe1a4' : '#d7b57a';
+        c.lineWidth = 1.1;
+        c.beginPath(); c.arc(0, -1.2, 1.7, Math.PI, 0); c.stroke();
+        c.fillRect(-2.4, -0.9, 4.8, 3.4);
+        c.restore();
+        continue;
+      }
       const ringR = 3.4 + 2 * pulse + (active ? 1.4 : 0);
       c.fillStyle = active
         ? 'rgba(255,214,120,' + (0.28 + 0.3 * pulse).toFixed(3) + ')'
-        : 'rgba(120,230,140,' + (0.20 + 0.24 * pulse).toFixed(3) + ')';
+        : 'rgba(120,235,155,' + (0.22 + 0.26 * pulse).toFixed(3) + ')';
       c.beginPath(); c.arc(px, py, ringR, 0, TAU); c.fill();
       c.strokeStyle = active ? '#ffd166' : '#8fe4a0';
       c.lineWidth = 1.4;
       c.beginPath(); c.arc(px, py, 4.2, 0, TAU); c.stroke();
+      // active extraction progress wedge
+      if (active && z.progress > 0) {
+        const frac = Math.min(1, z.progress / CFG.extractTime);
+        c.strokeStyle = '#ffe9a8';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(px, py, 5.8, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+        c.stroke();
+      }
       c.fillStyle = active ? '#ffe9a8' : '#c8f7cf';
       c.beginPath(); c.arc(px, py, 1.8, 0, TAU); c.fill();
     }
@@ -974,6 +1012,7 @@
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
+        if (e.lair) continue; // lair bosses read through their crown marker below
         const px = e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
         const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
@@ -987,6 +1026,63 @@
         }
         c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
       }
+    }
+
+    // boss lairs: coloured crown markers on dark backing discs. Fallen bosses
+    // dim out to a grey dashed ring so the map records where they were slain;
+    // an alerted boss rings its crown in pulsing red.
+    const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const px = l.x * s, py = y0 + l.y * s;
+      const slain = !!l.slain;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + i * 1.9);
+      const col = l.color || '#ffcf40';
+      let alerted = false;
+      if (!slain && combat && combat.enemies) {
+        for (let k = 0; k < combat.enemies.length; k++) {
+          const e = combat.enemies[k];
+          if (e.alive && e.lair === l && e.state === 'combat') { alerted = true; break; }
+        }
+      }
+      c.save();
+      c.translate(px, py);
+      if (alerted) {
+        const ap = 0.5 + 0.5 * Math.sin(time * 8 + i);
+        c.strokeStyle = 'rgba(255,110,80,' + (0.5 + 0.4 * ap).toFixed(3) + ')';
+        c.lineWidth = 1.4;
+        c.beginPath(); c.arc(0, 0, 9.4 + ap * 1.3, 0, TAU); c.stroke();
+      }
+      c.fillStyle = slain ? 'rgba(18,14,10,0.62)' : 'rgba(18,12,6,' + (0.62 + 0.14 * pulse).toFixed(3) + ')';
+      c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.fill();
+      if (slain) {
+        c.setLineDash([2.4, 1.8]);
+        c.strokeStyle = 'rgba(176,166,150,0.75)';
+        c.lineWidth = 1.3;
+        c.beginPath(); c.arc(0, 0, 7.2, 0, TAU); c.stroke();
+        c.setLineDash([]);
+      } else {
+        c.strokeStyle = col;
+        c.globalAlpha = 0.78 + 0.22 * pulse;
+        c.lineWidth = 1.5;
+        c.beginPath(); c.arc(0, 0, 7.2, 0, TAU); c.stroke();
+        c.globalAlpha = 1;
+        c.fillStyle = hexA(col, 0.22 + 0.18 * pulse);
+        c.beginPath(); c.arc(0, 0, 6.4, 0, TAU); c.fill();
+      }
+      // crown emblem
+      c.fillStyle = slain ? 'rgba(190,180,162,0.85)' : '#ffe9a8';
+      c.beginPath();
+      c.moveTo(-3.6, 2.6);
+      c.lineTo(-4.2, -1.6);
+      c.lineTo(-1.6, 0.2);
+      c.lineTo(0, -2.9);
+      c.lineTo(1.6, 0.2);
+      c.lineTo(4.2, -1.6);
+      c.lineTo(3.6, 2.6);
+      c.closePath();
+      c.fill();
+      c.restore();
     }
 
     // zone labels: short territory name + danger tier, drawn over the map
@@ -1265,16 +1361,34 @@
     if (warn !== cache.warn) { cache.warn = warn; if (el.timerPanel) el.timerPanel.classList.toggle('warn', warn); }
     if (danger !== cache.danger) { cache.danger = danger; if (el.timerPanel) el.timerPanel.classList.toggle('danger', danger); }
 
-    // Nearest extraction line under the timer.
+    // Nearest open extraction line under the timer. Sealed late portals are
+    // excluded; when no open portal exists fall back to the closest sealed one
+    // and show its unlock countdown instead of a distance.
     let nearest = null, nearestD = Infinity;
+    let sealed = null, sealedD = Infinity;
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (d < nearestD) { nearestD = d; nearest = z; }
+      if (z.open !== false) {
+        if (d < nearestD) { nearestD = d; nearest = z; }
+      } else if (d < sealedD) { sealedD = d; sealed = z; }
     }
     const az = raid.activeZone;
-    const zoneText = az ? az.code + ' ' + az.name : (nearest ? nearest.code + ' ' + nearest.name : '');
-    const zoneDist = az && az.inside ? 'IN ZONE' : (nearest ? Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m' : '—');
+    let zoneText, zoneDist;
+    if (az) {
+      zoneText = az.code + ' ' + az.name;
+      zoneDist = az.inside ? 'IN ZONE' : Math.max(0, Math.round((az._dist - az.radius) * CFG.metersPerPx)) + ' m';
+    } else if (nearest) {
+      zoneText = nearest.code + ' ' + nearest.name;
+      zoneDist = Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m';
+    } else if (sealed) {
+      const remain = Math.max(0, (sealed.openAt || 0) - (raid.elapsed || 0));
+      zoneText = sealed.code + ' ' + sealed.name + ' (LOCKED)';
+      zoneDist = 'OPENS ' + U.fmtTime(remain);
+    } else {
+      zoneText = '';
+      zoneDist = '—';
+    }
     if (zoneText !== cache.zoneText) {
       cache.zoneText = zoneText;
       if (el.tzText) el.tzText.textContent = zoneText;
