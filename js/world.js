@@ -354,7 +354,8 @@
     this.seed = seed;
     this.region = region || (RS.Regions && RS.Regions.get ? RS.Regions.get('isle') : null) || {
       id: 'isle', spawn: RS.SPAWN, zones: RS.ZONES, buildings: RS.BUILDINGS,
-      packCamps: RS.PACK_CAMPS, population: RS.ENEMY_POPULATION, floorExtras: null,
+      packCamps: RS.PACK_CAMPS, mobCamps: RS.MOB_CAMPS, campRosters: RS.CAMP_ROSTERS,
+      population: RS.ENEMY_POPULATION, floorExtras: null,
       theme: { grassFallback: '#33472a', dirtFallback: '#6b5a3c', flagFallback: '#7b7863', tint: null },
     };
     this.modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
@@ -370,6 +371,8 @@
     this.zones = this.region.zones;
     this.buildings = this.region.buildings;
     this.packCamps = this.region.packCamps;
+    this.mobCamps = this.region.mobCamps || RS.MOB_CAMPS || [];
+    this.campRosters = this.region.campRosters || RS.CAMP_ROSTERS || null;
     this.population = this.region.population;
     this.zonePacks = this.region.zonePacks || RS.ZONE_PACKS;
     this.dangerZones = RS.DangerZones ? RS.DangerZones.forRegion(this.region) : RS.DANGER_ZONES;
@@ -798,6 +801,15 @@
       const c = camps[i];
       const dx = x - c.x, dy = y - c.y;
       const rr = 205 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    // Mob camps, dens, ruin guards and guard posts are kept clear of trees
+    // and boulders too, so every camp sits in its own open pocket.
+    const mobCamps = this.mobCamps || [];
+    for (let i = 0; i < mobCamps.length; i++) {
+      const c = mobCamps[i];
+      const dx = x - c.x, dy = y - c.y;
+      const rr = (c.radius || 160) + 70 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
     const villages = RS.VILLAGES || [];

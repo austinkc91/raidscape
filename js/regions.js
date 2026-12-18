@@ -28,6 +28,8 @@
       zones: RS.ZONES,
       buildings: RS.BUILDINGS,
       packCamps: RS.PACK_CAMPS,
+      mobCamps: RS.MOB_CAMPS,
+      campRosters: RS.CAMP_ROSTERS,
       population: RS.ENEMY_POPULATION,
       zonePacks: RS.ZONE_PACKS,
       floorExtras: null,
@@ -73,7 +75,7 @@
       tierBonus: 1,
       rewardLine: '+20% loot value · loot tier +1 · Soul Gems',
       tags: ['Ash waste', 'Cultists & golems', 'Soul Gems'],
-      monsters: 'Cultists · Golems · Raiders · Ember packs',
+      monsters: 'Cultists · Golems · Raiders · Ember camps',
       lootLine: 'Soul Gems, Frost Crystals, Runesteel, epic gear',
       spawn: RS.SPAWN,
       zones: [
@@ -94,6 +96,12 @@
         { name: 'ASHEN KEEP', x0: 299, y0: 74, x1: 306, y1: 80 },
       ],
       packCamps: RS.PACK_CAMPS,
+      mobCamps: RS.MOB_CAMPS,
+      campRosters: {
+        safe: [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 2 }],
+        mid:  [{ type: 'cultist', count: 1 }, { type: 'raider', count: 1 }, { type: 'goblin', count: 2 }],
+        hot:  [{ type: 'cultist', count: 2 }, { type: 'golem', count: 1 }, { type: 'raider', count: 1 }],
+      },
       population: [
         { type: 'cultist', count: 3 },
         { type: 'golem', count: 2 },
@@ -178,7 +186,7 @@
       tierBonus: 1,
       rewardLine: '+35% loot value · loot tier +1 · Void Hearts',
       tags: ['Drowned ruins', 'Wraiths & undead', 'Void Hearts'],
-      monsters: 'Skeletons · Wraiths · Zombies · Lich packs',
+      monsters: 'Skeletons · Wraiths · Zombies · Lich dens',
       lootLine: 'Void Hearts, Frost Crystals, Arcane Cores, legendary gear',
       spawn: RS.SPAWN,
       zones: [
@@ -199,6 +207,12 @@
         { name: 'SILENT NAVE', x0: 299, y0: 74, x1: 306, y1: 80 },
       ],
       packCamps: RS.PACK_CAMPS,
+      mobCamps: RS.MOB_CAMPS,
+      campRosters: {
+        safe: [{ type: 'skeleton', count: 2 }, { type: 'zombie', count: 2 }],
+        mid:  [{ type: 'skeleton', count: 2 }, { type: 'wraith', count: 1 }, { type: 'zombie', count: 1 }],
+        hot:  [{ type: 'wraith', count: 2 }, { type: 'skeleton', count: 1 }, { type: 'golem', count: 1 }],
+      },
       population: [
         { type: 'skeleton', count: 6 },
         { type: 'zombie', count: 4 },
@@ -288,7 +302,7 @@
     },
     {
       id: 'swarm', name: 'Monster Swarm', short: 'SWARM',
-      desc: '+40% foes in every pack · +25% loot value · +80 Hitpoints XP.',
+      desc: '+40% foes in every camp (each camp stays in its own territory) · +25% loot value · +80 Hitpoints XP.',
       durationMul: 1, enemyMul: 1.4, rewardMul: 1.25, eliteBoost: false,
       xpBonus: [{ skill: 'hitpoints', xp: 80 }],
     },

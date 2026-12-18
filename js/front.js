@@ -310,7 +310,7 @@
     const contract = RS.Contracts ? RS.Contracts.today() : null;
     const completed = RS.Contracts ? RS.Contracts.isCompletedToday() : false;
 
-    let enemyText = 'Normal packs';
+    let enemyText = 'Normal camps';
     if (mod && mod.enemyMul !== 1) {
       enemyText = '+' + Math.round((mod.enemyMul - 1) * 100) + '% hostiles' + (mod.eliteBoost ? ' · more elites' : '');
     } else if (mod && mod.eliteBoost) {
