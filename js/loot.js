@@ -630,7 +630,9 @@
       };
       list.push(c);
       if (c.solid) {
-        world.colliders.push({ x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2 });
+        const col = { x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2 };
+        if (world._addCollider) world._addCollider(col);
+        else world.colliders.push(col);
       }
       return c;
     }
@@ -655,13 +657,35 @@
     }
     const camps = world.packCamps || RS.PACK_CAMPS;
     if (camps && camps.length) {
-      const camp = camps[seed % camps.length];
+      const camp = RS.STARTER_CAMP || camps[0];
       placeStarter('locker', 3, camp,
         [[188, -18], [-188, -18], [0, -120], [0, 120]],
         { pad: 8, spawnPad: 170, gap: 96 });
       placeStarter('wreck', 3, camp,
         [[-17, 80], [17, 80], [0, -120], [0, 120]],
         { pad: 12, spawnPad: 320, gap: 118 });
+    }
+
+    // A reliquary crate tucked near each of the outlying pack camps so every
+    // fight has a reward nearby. Ring-scan around the camp for open ground.
+    function placeNear(type, tier, cx, cy, preferred, opts) {
+      for (let i = 0; i < preferred.length; i++) {
+        const x = cx + preferred[i][0], y = cy + preferred[i][1];
+        if (spotOk(x, y, type, opts)) return add(type, x, y, tier);
+      }
+      for (let d = 80; d <= 220; d += 20) {
+        for (let a = 0; a < TAU; a += TAU / 16) {
+          const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+          if (spotOk(x, y, type, opts)) return add(type, x, y, tier);
+        }
+      }
+      return null;
+    }
+    for (let i = 1; i < camps.length; i++) {
+      const c = camps[i];
+      placeNear('crate', rng() < 0.35 ? 2 : 1, c.x, c.y,
+        [[180, -40], [-180, -40], [0, 150], [0, -150]],
+        { pad: 8, spawnPad: 110, gap: 80 });
     }
 
     // 1. One reliquary chest near the drop point, in the open, so players learn to loot.
@@ -765,6 +789,38 @@
       for (let k = 0; k < (cfg.lockers || 0); k++) placeInZone(zone, 'locker', cfg.containerBaseTier, lockerOpts);
     }
 
+    // 4. Vault coffers beside each village so the riverside hamlets reward a
+    // detour.
+    const villages = RS.VILLAGES || [];
+    for (let vi = 0; vi < villages.length; vi++) {
+      const v = villages[vi];
+      placeNear('locker', rng() < 0.4 ? 3 : 2, v.x, v.y,
+        [[-260, -120], [260, -120], [0, 240], [0, -240]],
+        { pad: 6, spawnPad: 110, gap: 80 });
+    }
+
+    // 5. Crystal shrines and reliquary chests scattered across the big region
+    // outside the danger territories so exploration always finds loot.
+    for (let i = 0; i < 14; i++) {
+      for (let a = 0; a < 140; a++) {
+        const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
+        const y = TILE * 2.6 + rng() * (world.h - TILE * 5.2);
+        if (insideBuilding(x, y, 46)) continue;
+        if (!spotOk(x, y, 'wreck', { pad: 12, gap: 118, spawnPad: 320 })) continue;
+        add('wreck', x, y, rng() < 0.45 ? 3 : 2);
+        break;
+      }
+    }
+    for (let i = 0; i < 28; i++) {
+      for (let a = 0; a < 160; a++) {
+        const x = TILE * 2.2 + rng() * (world.w - TILE * 4.4);
+        const y = TILE * 2.2 + rng() * (world.h - TILE * 4.4);
+        if (!spotOk(x, y, 'crate', { pad: 9, gap: 92, spawnPad: 120 })) continue;
+        add('crate', x, y, rng() < 0.28 ? 2 : 1);
+        break;
+      }
+    }
+
     return list;
   }
 
@@ -849,7 +905,9 @@
         searchT: 0, popT: 0,
       };
       list.push(n);
-      world.colliders.push({ x: x, y: y, r: d.r });
+      const col = { x: x, y: y, r: d.r };
+      if (world._addCollider) world._addCollider(col);
+      else world.colliders.push(col);
       return n;
     }
 
@@ -917,6 +975,28 @@
       const scrapOpts = { pad: 9, gap: 108, spawnPad: 150, outdoor: false };
       for (let k = 0; k < (cfg.oreNodes || 0); k++) placeNodeInZone(zone, 'ore', oreOpts);
       for (let k = 0; k < (cfg.scrapNodes || 0); k++) placeNodeInZone(zone, 'scrap', scrapOpts);
+    }
+
+    // Scattered ore veins and ruined reliquaries across the big region so
+    // Gathering and Scavenging have resources between the danger territories.
+    for (let i = 0; i < 12; i++) {
+      for (let a = 0; a < 180; a++) {
+        const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
+        const y = TILE * 2.6 + rng() * (world.h - TILE * 5.2);
+        if (insideBuilding(x, y, 40)) continue;
+        if (!spotOk(x, y, 'ore', { pad: 10, gap: 120, spawnPad: 300, outdoor: true })) continue;
+        add('ore', x, y);
+        break;
+      }
+    }
+    for (let i = 0; i < 18; i++) {
+      for (let a = 0; a < 180; a++) {
+        const x = TILE * 2.4 + rng() * (world.w - TILE * 4.8);
+        const y = TILE * 2.4 + rng() * (world.h - TILE * 4.8);
+        if (!spotOk(x, y, 'scrap', { pad: 9, gap: 108, spawnPad: 210, outdoor: true })) continue;
+        add('scrap', x, y);
+        break;
+      }
     }
 
     return list;

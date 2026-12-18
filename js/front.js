@@ -602,6 +602,7 @@
     closeConfirm,
     isConfirmOpen,
     afterReset,
+    onReset: afterReset,
     state,
     drawRegionPreview,
   };

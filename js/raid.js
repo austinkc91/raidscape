@@ -17,9 +17,10 @@
     this.damageDealt = 0;
     this.outcome = null;
     const zoneSrc = (region && region.zones) || RS.ZONES;
+    const duration = this.duration;
     this.zones = zoneSrc.map(function (z) {
       const opensAfter = z.opensAfter || 0;
-      const openAt = opensAfter > 0 ? opensAfter * this.duration : 0;
+      const openAt = opensAfter > 0 ? opensAfter * duration : 0;
       return {
         id: z.id, code: z.code, name: z.name,
         x: z.x, y: z.y, radius: z.radius,

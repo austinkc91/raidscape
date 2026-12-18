@@ -1,11 +1,14 @@
 // Raidscape — raid world built from the Raidscape art pack.
-// An angled 3/4 forest clearing with wide open play lanes: dark mossy grass,
-// dirt paths, a handful of compact ruin yards (broken wall facade, gate
-// pillars and rubble boulders), grove clusters, campfire spots, extraction
-// pads, a dense forest rim along the edges and baked vegetation + shadows. The
-// ground is pre-rendered once into a world canvas; solid props are drawn
-// y-sorted each frame with the actors so characters can pass behind walls and
-// trees.
+// Whispering Woods: a large open forest region with mossy grass, dirt lanes,
+// a winding river spanned by a stone bridge, two ruined villages, ruin yards,
+// groves, campfires/braziers, extraction pads and a dense forest rim.
+//
+// Ground is drawn live from the art-pack tile patterns (grass, dirt, flagstone)
+// and scattered detail is cached in 1024 px chunks (rendered at half resolution
+// and reused via a small LRU cache). Only tiles, props, scatter chunks, fire
+// glows and enemies that intersect the camera view are drawn each frame, and
+// colliders live in a spatial hash grid so physics and line-of-sight stay fast
+// on phones.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -24,27 +27,21 @@
   const BORDER_BAND = 58;
 
   // ---- shared prop tables (art key, scale, footprint radius, shadow) ----
-  // Layout scales (colliders, footprints, placement rng) are kept at their
-  // original values so raid generation stays deterministic; the *_ART_MUL
-  // factors only change how big the art is drawn. Art is tuned against the
-  // wizard's world height (205 * 0.72 = 147.6 px): ruin walls read about
-  // wizard height or a little taller, trees tower well above the wizard, and
-  // chests stay small beside them.
   const WALL_SCALE = 0.34;
-  const WALL_ART_MUL = 0.37 / 0.34;   // long wall 398 * 0.37 = 147 px = wizard height
+  const WALL_ART_MUL = 0.37 / 0.34;
   const PILLAR_TALL_SCALE = 0.42;
   const PILLAR_SHORT_SCALE = 0.42;
   const BRAZIER_SCALE = 0.46;
-  const TREE_SCALE_MUL = 1.18;        // tree art 0.45-0.6 of 512px -> ~1.8x wizard
-  const BOULDER_ART_MUL = 0.75;       // mossy boulders drawn at ~0.27-0.36
-  const CAMPFIRE_ART_MUL = 0.84;      // campfire ring drawn at ~0.30-0.34
+  const TREE_SCALE_MUL = 1.18;
+  const BOULDER_ART_MUL = 0.75;
+  const CAMPFIRE_ART_MUL = 0.84;
 
   // Art-pack tile keys.
   const TILE_GRASS = 'tiles/ground-mossy-grass';
   const TILE_DIRT = 'tiles/ground-dirt-path';
   const TILE_FLAG = 'tiles/ground-flagstone';
 
-  // Decal key groups baked into the ground.
+  // Decal key groups baked into the scatter chunks.
   const DECAL_TUFTS = [];
   const DECAL_MIXED = [];
   const DECAL_WHITE = [];
@@ -62,116 +59,154 @@
     { key: 'props/grass-clump-tall', weight: 26, minS: 0.30, maxS: 0.44 },
     { key: 'props/bush-round', weight: 18, minS: 0.28, maxS: 0.40 },
   ];
+  let COVER_WEIGHT_SUM = 0;
+  for (let i = 0; i < COVER_KEYS.length; i++) COVER_WEIGHT_SUM += COVER_KEYS[i].weight;
 
-  // Wide dirt lanes radiating from the drop-point clearing to each extraction
-  // ward and out to the ruin yards. Every lane runs through open ground so
-  // players have room to kite and fight along it.
+  // ---- river helpers (computed once from RS.RIVER) ----
+  const RIVER = RS.RIVER || null;
+  const RIVER_HW = RIVER ? RIVER.halfWidth : 0;
+  const RIVER_SHORE = RIVER ? RIVER.shoreWidth : 0;
+  let RIVER_MINX = 0, RIVER_MAXX = 0, RIVER_MINY = 0, RIVER_MAXY = 0;
+  if (RIVER && RIVER.points && RIVER.points.length) {
+    for (let i = 0; i < RIVER.points.length; i++) {
+      const p = RIVER.points[i];
+      if (i === 0) { RIVER_MINX = RIVER_MAXX = p[0]; RIVER_MINY = RIVER_MAXY = p[1]; }
+      else {
+        if (p[0] < RIVER_MINX) RIVER_MINX = p[0];
+        if (p[0] > RIVER_MAXX) RIVER_MAXX = p[0];
+        if (p[1] < RIVER_MINY) RIVER_MINY = p[1];
+        if (p[1] > RIVER_MAXY) RIVER_MAXY = p[1];
+      }
+    }
+    RIVER_MINX -= RIVER_HW + RIVER_SHORE;
+    RIVER_MAXX += RIVER_HW + RIVER_SHORE;
+    RIVER_MINY -= RIVER_HW + RIVER_SHORE;
+    RIVER_MAXY += RIVER_HW + RIVER_SHORE;
+  }
+  const BRIDGE = RS.BRIDGE || null;
+  const BRIDGE_COS = BRIDGE ? Math.cos(BRIDGE.angle) : 1;
+  const BRIDGE_SIN = BRIDGE ? Math.sin(BRIDGE.angle) : 0;
+
+  // Wide dirt lanes threading Whispering Woods. Paths branch off the three
+  // extraction lanes, the river bridge, the villages and the ruin yards.
   const PATH_LINES = [
-    // North lane: drop point to Moon Gate, between the Ossuary and Ember Forge.
-    [[1600, 168], [1625, 330], [1610, 560], [1620, 830], [1630, 1090], [1632, 1600]],
-    // East lane: drop point to Vesper Shrine across the open east meadow.
-    [[1632, 1600], [1890, 1550], [2180, 1470], [2500, 1400], [2810, 1330], [3056, 1280]],
-    // South lane: drop point to Ashen Gate, past the Reliquary.
-    [[1632, 1600], [1490, 1800], [1350, 1970], [1170, 2110], [990, 2200], [896, 2272]],
-    // Ossuary spur: north lane out past the yard front to its campfire spot.
-    [[1610, 560], [1370, 590], [1130, 630], [900, 710], [700, 760], [560, 770]],
-    // Ember Forge spur: east lane up to the forge's campfire front.
-    [[2180, 1470], [2200, 1250], [2240, 1050], [2340, 880], [2380, 740]],
-    // West spur: clearing out to Warden's Hall's open front (clear of the campfire).
-    [[1632, 1600], [1470, 1580], [1310, 1560], [1170, 1500], [1010, 1450], [850, 1430]],
-    // Reliquary spur: branches off the south lane along the Reliquary yard front.
-    [[1350, 1970], [1180, 2020], [1000, 2040], [880, 2030], [740, 2040], [600, 2060]],
-    // Cathedral spur: branches off the east lane around the yard flank to its front.
-    [[2810, 1330], [2900, 1450], [2930, 1600], [2920, 1800], [2860, 1980], [2780, 2040], [2528, 2040]],
-    // Oldwood Gate lane: north lane out past the Ossuary's upper flank to the gate.
-    [[1610, 560], [1380, 430], [1180, 300], [980, 240], [880, 235], [680, 270], [560, 275], [560, 150]],
-    // Goblin Warlord lair spur: short side lane off the north lane into the grove clearing.
-    [[1610, 560], [1370, 580], [1170, 600], [1030, 570], [980, 520]],
-    // Elder Treant lair spur: branches off the north lane at the old warden oak.
-    [[1620, 830], [1500, 865], [1430, 900]],
-    // Wolf Matriarch lair spur: climbs from the east meadow lane to the matriarch's den.
-    [[2500, 1400], [2500, 1240], [2500, 1080]],
-    // Westwood Gate lane: clearing west past Warden's Hall to the western gate.
-    [[850, 1430], [700, 1520], [520, 1545], [320, 1560], [220, 1430], [200, 1340], [200, 1240]],
-    // Emberwatch Gate lane: east lane north-east up to the late-opening gate.
-    [[2810, 1330], [2820, 1220], [2820, 1100]],
-    // Duskwood Gate lane: cathedral spur down to the late-opening south-east gate.
-    [[2780, 2040], [2700, 2150]],
-    // Mirefen Gate lane: south lane east along the fen to the late-opening gate.
-    [[1490, 1800], [1750, 2050], [1950, 2180], [2080, 2240]],
+    // Spawn clearing -> Moon Gate (north).
+    [[11900, 8000], [11840, 6900], [11720, 5700], [11780, 4400], [11850, 3100], [11930, 1800], [12000, 900], [12000, 520]],
+    // Spawn clearing -> Vesper Shrine (east).
+    [[11900, 8000], [13200, 7950], [14500, 7920], [15800, 7980], [17200, 8040], [18600, 8010], [20000, 7980], [21400, 7990], [22400, 8000], [23300, 8000]],
+    // Spawn clearing -> Ashen Gate (south).
+    [[11900, 8000], [11720, 8900], [11530, 9900], [11350, 10850], [11120, 11650], [10850, 12450], [10610, 13220], [10470, 14000], [10420, 14800], [10400, 15400]],
+    // Spawn clearing -> river bridge (east end), the main west lane.
+    [[11900, 8000], [11000, 8020], [9800, 8020], [8600, 8190], [8020, 7930], [7420, 7430], [6780, 6900], [6190, 6390], [5608, 5838]],
+    // Bridge (west end) -> Lumber Village front.
+    [[5032, 5522], [4740, 5390], [4440, 5040], [4120, 4600], [3800, 4200], [3600, 3600], [3500, 2960]],
+    // Bridge (west end) -> Wizard Tower front.
+    [[5032, 5522], [4620, 5120], [4200, 4850], [3720, 4780], [3200, 4980], [2700, 5250], [2240, 5560]],
+    // Lumber Village -> Wizard Tower connector.
+    [[3500, 2960], [3280, 3600], [2900, 4300], [2600, 4950], [2380, 5350], [2240, 5560]],
+    // North lane -> Haunted Mill yard front.
+    [[11930, 1800], [13300, 1950], [14600, 2400], [15100, 2800], [15040, 3300], [15040, 3600]],
+    // North lane -> Reliquary yard front.
+    [[11930, 1800], [14200, 1700], [16600, 1680], [18500, 1800], [19500, 2500], [19600, 3800], [19392, 5190]],
+    // East lane -> Ruined Chapel yard front.
+    [[21400, 7990], [22000, 8900], [22500, 9900], [22200, 10800], [21200, 11500], [19500, 11900], [17600, 12050], [17152, 11880]],
+    // South lane -> The Ossuary yard front.
+    [[11120, 11650], [10500, 11750], [9800, 12000], [9300, 12350], [9152, 12600], [9152, 12690]],
+    // South lane -> Stilt Village front.
+    [[11350, 10850], [10400, 10450], [9400, 10150], [8600, 9950], [8000, 10400], [7500, 10850], [6900, 11280]],
+    // South-west trail along the river's west bank.
+    [[10850, 12450], [9700, 12550], [8500, 12900], [7300, 13150], [6000, 13350], [5200, 13550], [4500, 13800]],
+    // West lane spur up the river's west bank toward the stone mine.
+    [[5032, 5522], [4700, 5000], [4500, 4700], [4300, 4900], [4100, 5300], [3800, 5600], [3500, 6000]],
+    // Bridge west end -> Westwood Gate (west rim).
+    [[5032, 5522], [4300, 6100], [3400, 6700], [2400, 7200], [1700, 7600], [1400, 8000]],
+    // Lumber Village -> Oldwood Gate (north-west rim).
+    [[3500, 2960], [3100, 2200], [3000, 1600], [3400, 1100], [3600, 900]],
+    // East lane -> Emberwatch Gate (late-opening east gate).
+    [[21400, 7990], [21400, 7500], [21300, 7200]],
+    // East lane / Ruined Chapel spur -> Duskwood Gate (late-opening south-east gate).
+    [[19500, 11900], [20000, 12600], [20300, 13300], [20500, 14000]],
+    // South lane -> Mirefen Gate (late-opening south gate).
+    [[10850, 12450], [12000, 13000], [13200, 13600], [14400, 14200], [15600, 14800]],
+    // North lane -> Goblin Warlord lair (south-east of the Haunted Mill lane).
+    [[11780, 4400], [10800, 3900], [9800, 3500], [8700, 2900]],
+    // North lane -> Elder Treant lair (north of the drop point).
+    [[11840, 6900], [11400, 6700], [10900, 6500]],
+    // Haunted Mill yard front -> Wolf Matriarch lair (east woods).
+    [[15040, 3600], [15900, 3750], [16800, 3900]],
   ];
 
-  // Hand-placed ruin fragments framing the spawn clearing: four pieces with
-  // wide gaps (a broken ring around a ~420 px open clearing) plus two tall
-  // gate pillars. Nothing sits inside the clearing except the campfire.
-  const EXTRA_WALLS = [
-    { key: 'props/ruin-wall-long', x: 1185, y: 1400, kind: 'long' },
-    { key: 'props/ruin-wall-long', x: 2079, y: 1420, kind: 'long', flip: true },
-    { key: 'props/ruin-wall-low', x: 1220, y: 1815, kind: 'low' },
-    { key: 'props/ruin-wall-corner', x: 2020, y: 1850, kind: 'corner' },
-  ];
-  const EXTRA_PILLARS = [
-    { key: 'props/ruin-pillar-tall', x: 1105, y: 1560, scale: PILLAR_TALL_SCALE },
-    { key: 'props/ruin-pillar-tall', x: 2155, y: 1580, scale: PILLAR_TALL_SCALE },
-  ];
-  // Grove landmarks: small clusters of trees in open ground off the lanes.
-  // Trees stay out of the play lanes and the clearing; the rim forest frames
-  // the whole isle as the border.
-  const GROVE_TREES = [
-    // West grove, between Warden's Hall and the clearing.
-    { key: 'props/tree-oak', x: 1000, y: 1280, scale: 0.44, r: 21 },
-    { key: 'props/tree-pine', x: 1105, y: 1215, scale: 0.44, r: 12 },
-    { key: 'props/tree-pine-2', x: 1080, y: 1305, scale: 0.45, r: 14 },
-    // North grove, west of the north lane.
-    { key: 'props/tree-pine', x: 1160, y: 450, scale: 0.44, r: 12 },
-    { key: 'props/tree-pine-2', x: 1275, y: 480, scale: 0.45, r: 15 },
-    { key: 'props/tree-oak', x: 1210, y: 520, scale: 0.46, r: 21 },
-    // East grove, in the open east meadow above the east lane.
-    { key: 'props/tree-pine', x: 2700, y: 860, scale: 0.44, r: 12 },
-    { key: 'props/tree-pine-2', x: 2820, y: 890, scale: 0.45, r: 15 },
-    { key: 'props/tree-oak', x: 2760, y: 975, scale: 0.46, r: 21 },
-    // South-east grove, tucked between the Cathedral and the rim forest.
-    { key: 'props/tree-pine', x: 3010, y: 1870, scale: 0.44, r: 12 },
-    { key: 'props/tree-oak', x: 3030, y: 1960, scale: 0.44, r: 21 },
-    { key: 'props/tree-pine-2', x: 2970, y: 2070, scale: 0.45, r: 14 },
-  ];
-  // Campfire spots: one in the spawn clearing, one at each ruin yard's front.
-  const CAMPFIRES = [
-    { x: 1480, y: 1520, scale: 0.4 },
-    { x: 544, y: 804, scale: 0.36 },
-    { x: 2400, y: 804, scale: 0.36 },
-    { x: 544, y: 2084, scale: 0.36 },
-    { x: 2528, y: 2084, scale: 0.36 },
-  ];
-  // Braziers mark the extraction approaches and Warden's Hall gate.
-  const BRAZIERS = [
-    { x: 1490, y: 330, scale: 0.34 },
-    { x: 1710, y: 330, scale: 0.34 },
-    { x: 2890, y: 1250, scale: 0.34 },
-    { x: 1000, y: 2130, scale: 0.34 },
-    { x: 790, y: 2130, scale: 0.34 },
-    { x: 330, y: 1480, scale: 0.34 },
-    { x: 890, y: 1480, scale: 0.34 },
-    // Westwood Gate approach.
-    { x: 330, y: 1150, scale: 0.34 },
-    { x: 330, y: 1330, scale: 0.34 },
-    // Oldwood Gate approach.
-    { x: 450, y: 280, scale: 0.34 },
-    { x: 670, y: 280, scale: 0.34 },
-    // Emberwatch Gate approach.
-    { x: 2710, y: 1262, scale: 0.34 },
-    { x: 2930, y: 1262, scale: 0.34 },
-    // Duskwood Gate approach.
-    { x: 2590, y: 2150, scale: 0.34 },
-    { x: 2810, y: 2150, scale: 0.34 },
-    // Mirefen Gate approach.
-    { x: 1970, y: 2240, scale: 0.34 },
-    { x: 2190, y: 2240, scale: 0.34 },
-  ];
+  // ---- path segments + bounding info for fast culling/exclusion ----
+  const PATH_SEGS = [];
+  for (let i = 0; i < PATH_LINES.length; i++) {
+    const pts = PATH_LINES[i];
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1];
+      PATH_SEGS.push({
+        ax: a[0], ay: a[1], bx: b[0], by: b[1],
+        minx: Math.min(a[0], b[0]), maxx: Math.max(a[0], b[0]),
+        miny: Math.min(a[1], b[1]), maxy: Math.max(a[1], b[1]),
+      });
+    }
+  }
 
+  // ---- chunked scatter cache constants ----
+  const CHUNK = 1024;
+  const CHUNK_SCALE = 0.5;
+  const CHUNK_PX = CHUNK * CHUNK_SCALE;
+  const CHUNK_CACHE_MAX = 16;
+  const SCATTER_MARGIN = 160;
+  const DECAL_CELL = 80;
+  const COVER_CELL = 160;
+  const DECAL_P = 0.95;
+  const COVER_P = 0.92;
+  const GRID_CELL = 256;
+  const GRID_COLS = Math.ceil(WW / GRID_CELL);
+  const GRID_ROWS = Math.ceil(WH / GRID_CELL);
+
+  // ---- deterministic cell hashing / rng ----
+  function cellHash(seed, gx, gy, salt) {
+    let h = (seed | 0) ^ Math.imul(gx | 0, 374761393) ^ Math.imul(gy | 0, 668265263) ^ (salt | 0);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) || 1;
+  }
+  function cellRng(seed, gx, gy, salt) {
+    let a = cellHash(seed, gx, gy, salt);
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Scatter asset metadata cache (key -> bbox relative to anchor).
+  const SCATTER_META = {};
+  function scatterMeta(key) {
+    let m = SCATTER_META[key];
+    if (m) return m;
+    const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
+    if (!a) { m = { w: 0, h: 0, ax: 0, ay: 0 }; SCATTER_META[key] = m; return m; }
+    const ax = a.anchor ? a.anchor[0] : a.w / 2;
+    const ay = a.anchor ? a.anchor[1] : a.h;
+    m = { w: a.w, h: a.h, ax: ax, ay: ay };
+    SCATTER_META[key] = m;
+    return m;
+  }
   // ---------- small helpers ----------
   function dist(x0, y0, x1, y1) {
     return Math.hypot(x1 - x0, y1 - y0);
+  }
+
+  function segDist2(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const ex = ax + dx * t - px, ey = ay + dy * t - py;
+    return ex * ex + ey * ey;
   }
 
   function clampX(v) { return Math.max(80, Math.min(WW - 80, v)); }
@@ -207,7 +242,7 @@
   }
 
   function pickWeightedKind(rng, kinds) {
-    if (!kinds || !kinds.length) return { key: 'props/tree-pine', r: 12 };
+    if (!kinds || !kinds.length) return { key: 'props/tree-pine', r: 12, w: 1 };
     let total = 0;
     for (let i = 0; i < kinds.length; i++) total += kinds[i].w || 1;
     let r = rng() * total;
@@ -266,13 +301,28 @@
     c.lineTo(last[0], last[1]);
   }
 
+  function straightPolyline(c, pts) {
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  }
+
+  // Canvas-scoped pattern cache (patterns are tied to a 2D context).
+  const PATTERN_CACHE = new WeakMap();
   function getPattern(c, key, fallbackColor) {
+    let map = PATTERN_CACHE.get(c);
+    if (!map) { map = {}; PATTERN_CACHE.set(c, map); }
+    if (map[key] !== undefined) return map[key];
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
+    let val = fallbackColor;
     if (a && a.img) {
-      const p = c.createPattern(a.img, 'repeat');
-      if (p) return p;
+      try {
+        const p = c.createPattern(a.img, 'repeat');
+        if (p) val = p;
+      } catch (e) { /* fall back to flat colour */ }
     }
-    return fallbackColor;
+    map[key] = val;
+    return val;
   }
 
   function drawSoftShadow(c, x, y, rx, ry, alpha) {
@@ -288,6 +338,12 @@
     c.arc(0, 0, 1, 0, TAU);
     c.fill();
     c.restore();
+  }
+
+  // Ellipse pads cache precomputed cos/sin so hit-testing is cheap.
+  function makeEllipse(x, y, rx, ry, rot) {
+    const r = rot || 0;
+    return { kind: 'ellipse', x: x, y: y, rx: rx, ry: ry, rot: r, cs: Math.cos(r), sn: Math.sin(r) };
   }
 
   // =====================================================================
@@ -327,18 +383,23 @@
     this.doors = [];
     this.containers = [];
     this.nodes = [];
-    this.paths = this.region.paths || (this.region.id === 'isle' ? PATH_LINES : buildRegionPaths(this.region));
+    this.paths = this.region.paths || PATH_LINES;
     this.floorPatches = [];
     this.ruinWalls = [];
     this.fireProps = [];
     this.sortedProps = [];
     this._sceneList = [];
+    this._grid = new Array(GRID_COLS * GRID_ROWS);
+    this._shadowBuckets = new Array(GRID_COLS * GRID_ROWS);
+    this._chunks = new Map();
+    this._neededChunks = new Set();
+    this._mossPatches = [];
     this._buildMap(seed);
+    this._buildMoss(seed);
     this._buildProps(seed);
-    this._buildColliders();
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
-    this._prerender();
+    this._buildShadowIndex();
     this._buildMinimap();
   }
 
@@ -351,32 +412,196 @@
     return this.tileAt(tx, ty) === T.WALL;
   };
 
-  // World bounds + solid prop colliders. Tile WALL is only the out-of-bounds
-  // marker; inside the map everything is open forest floor, so props do the blocking.
+  // ---- spatial hash colliders ----
+  World.prototype._addCollider = function (c) {
+    c._idx = this.colliders.length;
+    this.colliders.push(c);
+    // Insert into every grid cell overlapping the collider's bounding box.
+    let x0, x1, y0, y1;
+    if (c.r !== undefined) {
+      x0 = c.x - c.r; x1 = c.x + c.r;
+      y0 = c.y - c.r; y1 = c.y + c.r;
+    } else {
+      x0 = c.x - c.w / 2; x1 = c.x + c.w / 2;
+      y0 = c.y - c.h / 2; y1 = c.y + c.h / 2;
+    }
+    const gx0 = Math.max(0, Math.floor(x0 / GRID_CELL));
+    const gx1 = Math.min(GRID_COLS - 1, Math.floor(x1 / GRID_CELL));
+    const gy0 = Math.max(0, Math.floor(y0 / GRID_CELL));
+    const gy1 = Math.min(GRID_ROWS - 1, Math.floor(y1 / GRID_CELL));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const idx = gy * GRID_COLS + gx;
+        let cell = this._grid[idx];
+        if (!cell) { cell = []; this._grid[idx] = cell; }
+        cell.push(c);
+      }
+    }
+    return c;
+  };
+
+  // ---- river / bridge geometry ----
+  World.prototype.riverNear = function (x, y, margin) {
+    if (!RIVER || !RIVER.points || RIVER.points.length < 2) return false;
+    const m = margin || 0;
+    if (x < RIVER_MINX - m || x > RIVER_MAXX + m || y < RIVER_MINY - m || y > RIVER_MAXY + m) return false;
+    const hw = RIVER_HW + m;
+    const hw2 = hw * hw;
+    const pts = RIVER.points;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i][0], ay = pts[i][1], bx = pts[i + 1][0], by = pts[i + 1][1];
+      if (x < Math.min(ax, bx) - hw || x > Math.max(ax, bx) + hw ||
+          y < Math.min(ay, by) - hw || y > Math.max(ay, by) + hw) continue;
+      const dx = bx - ax, dy = by - ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const ex = ax + dx * t - x, ey = ay + dy * t - y;
+      if (ex * ex + ey * ey <= hw2) return true;
+    }
+    return false;
+  };
+
+  // Rotated-rect test for the bridge deck. `margin` expands the deck.
+  World.prototype.onBridge = function (x, y, margin) {
+    if (!BRIDGE) return false;
+    const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
+    const lx = dx * BRIDGE_COS + dy * BRIDGE_SIN;
+    const ly = -dx * BRIDGE_SIN + dy * BRIDGE_COS;
+    const hl = BRIDGE.length / 2 + (margin || 0);
+    const hw = BRIDGE.width / 2 + (margin || 0);
+    return Math.abs(lx) <= hl && Math.abs(ly) <= hw;
+  };
+
+  // World bounds + river + solid prop colliders (spatial hash query).
   World.prototype.isBlocked = function (x, y, r) {
     r = r || 0;
     if (x < PLAY_MARGIN + r || y < PLAY_MARGIN + r || x > WW - PLAY_MARGIN - r || y > WH - PLAY_MARGIN - r) return true;
-    const cols = this.colliders;
-    for (let i = 0; i < cols.length; i++) {
-      const c = cols[i];
-      const dx = x - c.x, dy = y - c.y;
-      if (c.r !== undefined) {
-        const rr = r + c.r;
-        if (dx * dx + dy * dy < rr * rr) return true;
-      } else {
-        const reach = c.br + r;
-        if (dx * dx + dy * dy > reach * reach) continue;
-        const cx = x < c.x - c.w / 2 ? c.x - c.w / 2 : (x > c.x + c.w / 2 ? c.x + c.w / 2 : x);
-        const cy = y < c.y - c.h / 2 ? c.y - c.h / 2 : (y > c.y + c.h / 2 ? c.y + c.h / 2 : y);
-        const ex = x - cx, ey = y - cy;
-        if (ex * ex + ey * ey < r * r) return true;
+    if (this.riverNear(x, y, r)) {
+      // The bridge deck is the only walkable crossing over the channel.
+      const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
+      const ly = -dx * BRIDGE_SIN + dy * BRIDGE_COS;
+      const lx = dx * BRIDGE_COS + dy * BRIDGE_SIN;
+      const okDeck = BRIDGE && Math.abs(lx) <= BRIDGE.length / 2 + 6 && Math.abs(ly) <= Math.max(8, BRIDGE.width / 2 - r * 0.35);
+      if (!okDeck) return true;
+    }
+    const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
+    const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + r) / GRID_CELL));
+    const gy0 = Math.max(0, Math.floor((y - r) / GRID_CELL));
+    const gy1 = Math.min(GRID_ROWS - 1, Math.floor((y + r) / GRID_CELL));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const cell = this._grid[gy * GRID_COLS + gx];
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i++) {
+          const c = cell[i];
+          const dx = x - c.x, dy = y - c.y;
+          if (c.r !== undefined) {
+            const rr = r + c.r;
+            if (dx * dx + dy * dy < rr * rr) return true;
+          } else {
+            const reach = c.br + r;
+            if (dx * dx + dy * dy > reach * reach) continue;
+            const cx = x < c.x - c.w / 2 ? c.x - c.w / 2 : (x > c.x + c.w / 2 ? c.x + c.w / 2 : x);
+            const cy = y < c.y - c.h / 2 ? c.y - c.h / 2 : (y > c.y + c.h / 2 ? c.y + c.h / 2 : y);
+            const ex = x - cx, ey = y - cy;
+            if (ex * ex + ey * ey < r * r) return true;
+          }
+        }
       }
     }
     return false;
   };
 
+  // Segment blocking test for projectiles and line of sight. Walks the
+  // spatial hash cells the segment touches instead of scanning every collider.
+  World.prototype.segBlocked = function (ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const minx = Math.min(ax, bx), maxx = Math.max(ax, bx);
+    const miny = Math.min(ay, by), maxy = Math.max(ay, by);
+    const gx0 = Math.max(0, Math.floor(minx / GRID_CELL));
+    const gx1 = Math.min(GRID_COLS - 1, Math.floor(maxx / GRID_CELL));
+    const gy0 = Math.max(0, Math.floor(miny / GRID_CELL));
+    const gy1 = Math.min(GRID_ROWS - 1, Math.floor(maxy / GRID_CELL));
+    // Candidate colliders are gathered from the cells whose rectangle overlaps
+    // the segment's bounding box. Each collider may appear in several cells;
+    // dedupe with a stamp array.
+    const stamp = this._segStamp || (this._segStamp = new Int32Array(this.colliders.length + 64));
+    if (stamp.length < this.colliders.length) {
+      this._segStamp = new Int32Array(this.colliders.length + 64);
+    }
+    const st = this._segStamp;
+    const gen = (this._segGen = (this._segGen || 0) + 1);
+    let hit = false;
+    for (let gy = gy0; gy <= gy1 && !hit; gy++) {
+      for (let gx = gx0; gx <= gx1 && !hit; gx++) {
+        const cell = this._grid[gy * GRID_COLS + gx];
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i++) {
+          const c = cell[i];
+          if (st[c._idx] === gen) continue;
+          st[c._idx] = gen;
+          if (c.r !== undefined) {
+            if (segDist2(c.x, c.y, ax, ay, bx, by) < c.r * c.r) { hit = true; break; }
+          } else {
+            // Segment vs AABB (slab test).
+            const x0 = c.x - c.w / 2, x1 = c.x + c.w / 2;
+            const y0 = c.y - c.h / 2, y1 = c.y + c.h / 2;
+            let t0 = 0, t1 = 1;
+            if (Math.abs(dx) < 1e-6) {
+              if (ax < x0 || ax > x1) continue;
+            } else {
+              let ta = (x0 - ax) / dx, tb = (x1 - ax) / dx;
+              if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+              if (ta > t0) t0 = ta;
+              if (tb < t1) t1 = tb;
+              if (t0 > t1) continue;
+            }
+            if (Math.abs(dy) < 1e-6) {
+              if (ay < y0 || ay > y1) continue;
+            } else {
+              let ta = (y0 - ay) / dy, tb = (y1 - ay) / dy;
+              if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+              if (ta > t0) t0 = ta;
+              if (tb < t1) t1 = tb;
+              if (t0 > t1) continue;
+            }
+            hit = true;
+          }
+        }
+      }
+    }
+    return hit;
+  };
+
+  // Gather colliders whose bounding boxes overlap the square around (x,y).
+  // Used by enemy cover-seeking so it only looks at nearby props.
+  World.prototype.nearColliders = function (x, y, radius, out) {
+    out = out || [];
+    out.length = 0;
+    const gx0 = Math.max(0, Math.floor((x - radius) / GRID_CELL));
+    const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + radius) / GRID_CELL));
+    const gy0 = Math.max(0, Math.floor((y - radius) / GRID_CELL));
+    const gy1 = Math.min(GRID_ROWS - 1, Math.floor((y + radius) / GRID_CELL));
+    const stamp = this._segStamp || (this._segStamp = new Int32Array(this.colliders.length + 64));
+    const gen = (this._segGen = (this._segGen || 0) + 1);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const cell = this._grid[gy * GRID_COLS + gx];
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i++) {
+          const c = cell[i];
+          if (stamp[c._idx] === gen) continue;
+          stamp[c._idx] = gen;
+          out.push(c);
+        }
+      }
+    }
+    return out;
+  };
+
   // True when (x,y) is within `rad` px of a ruin wall base — loot lockers use
-  // this to tuck themselves beside walls, the way the old crypt rooms did.
+  // this to tuck themselves beside walls.
   World.prototype.isNearRuinWall = function (x, y, rad) {
     const walls = this.ruinWalls;
     for (let i = 0; i < walls.length; i++) {
@@ -389,10 +614,33 @@
   World.prototype.onFlagstone = function (x, y) {
     const patches = this.floorPatches;
     for (let i = 0; i < patches.length; i++) {
-      if (insideEllipse(x, y, patches[i])) return true;
+      const e = patches[i];
+      if (e.kind === 'bridge') {
+        const dx = x - e.x, dy = y - e.y;
+        const lx = dx * e.cs + dy * e.sn;
+        const ly = -dx * e.sn + dy * e.cs;
+        if (Math.abs(lx) <= e.length / 2 && Math.abs(ly) <= e.width / 2) return true;
+        continue;
+      }
+      const dx = x - e.x, dy = y - e.y;
+      const lx = dx * e.cs + dy * e.sn;
+      const ly = -dx * e.sn + dy * e.cs;
+      const nx = lx / e.rx, ny = ly / e.ry;
+      if (nx * nx + ny * ny <= 1) return true;
     }
     return false;
   };
+
+  // Path proximity test used to keep trees/boulders off the lanes.
+  function pathNear(x, y, tol) {
+    const tol2 = tol * tol;
+    for (let i = 0; i < PATH_SEGS.length; i++) {
+      const s = PATH_SEGS[i];
+      if (x < s.minx - tol || x > s.maxx + tol || y < s.miny - tol || y > s.maxy + tol) continue;
+      if (segDist2(x, y, s.ax, s.ay, s.bx, s.by) < tol2) return true;
+    }
+    return false;
+  }
 
   // ---------------------------------------------------------------- map
   World.prototype._buildMap = function (seed) {
@@ -401,14 +649,27 @@
     this.tiles.fill(T.ASPHALT);
   };
 
-  // ---------------------------------------------------------------- props
-  World.prototype._addCircleCollider = function (x, y, r) {
-    this.colliders.push({ x: x, y: y, r: r });
-  };
-  World.prototype._addBoxCollider = function (x, y, w, h) {
-    this.colliders.push({ x: x, y: y, w: w, h: h, br: Math.hypot(w, h) / 2 });
+  // ---------------------------------------------------------------- moss
+  World.prototype._buildMoss = function (seed) {
+    const patches = this._mossPatches;
+    const CELL = 1400;
+    const cxCount = Math.ceil(WW / CELL);
+    const cyCount = Math.ceil(WH / CELL);
+    for (let gy = 0; gy < cyCount; gy++) {
+      for (let gx = 0; gx < cxCount; gx++) {
+        const rng = cellRng(seed, gx, gy, 0x51a7e5);
+        const count = Math.floor(rng() * 4);
+        for (let k = 0; k < count; k++) {
+          const x = gx * CELL + rng() * CELL;
+          const y = gy * CELL + rng() * CELL;
+          const r = 170 + rng() * 240;
+          patches.push({ x: x, y: y, r: r, rot: rng() * TAU, dark: rng() < 0.55 });
+        }
+      }
+    }
   };
 
+  // ---------------------------------------------------------------- props
   World.prototype._addProp = function (key, x, y, scale, opts) {
     opts = opts || {};
     const p = {
@@ -453,7 +714,7 @@
       halfW: w / 2,
       shadow: { rx: visW * 0.38, ry: 13, ox: 2, oy: 4, alpha: 0.34 },
     });
-    this._addBoxCollider(x, cy, w, h);
+    this._addCollider({ x: x, y: cy, w: w, h: h, br: Math.hypot(w, h) / 2 });
   };
 
   World.prototype._addPillar = function (key, x, y, scale) {
@@ -463,7 +724,7 @@
     this._addProp(key, x, y, scale, {
       shadow: { rx: artW * 0.34, ry: 12, ox: 2, oy: 4, alpha: 0.32 },
     });
-    this._addCircleCollider(x, y - 6, r);
+    this._addCollider({ x: x, y: y - 6, r: r });
   };
 
   World.prototype._addTree = function (key, x, y, scale, r, flip) {
@@ -474,7 +735,7 @@
       flip: flip,
       shadow: { rx: base * f, ry: base * 0.36 * f, ox: 3, oy: 5, alpha: 0.36 },
     });
-    this._addCircleCollider(x, y - 4, r);
+    this._addCollider({ x: x, y: y - 4, r: r });
   };
 
   World.prototype._addBoulder = function (key, x, y, scale, flip) {
@@ -485,7 +746,7 @@
       flip: flip,
       shadow: { rx: visW * 0.44, ry: 16, ox: 2, oy: 5, alpha: 0.34 },
     });
-    this._addCircleCollider(x, y - 8, Math.max(20, artW * 0.29));
+    this._addCollider({ x: x, y: y - 8, r: Math.max(20, artW * 0.29) });
   };
 
   World.prototype._addFire = function (key, x, y, scale, fireType, artMul) {
@@ -497,18 +758,73 @@
       fireType: fireType,
       shadow: { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
     });
-    this._addCircleCollider(x, y - 4, Math.max(12, artW * 0.16));
+    this._addCollider({ x: x, y: y - 4, r: Math.max(12, artW * 0.16) });
+  };
+
+  // True when a tree/boulder can be placed at (x,y) without crowding the
+  // river, bridge, zones, spawn, camps, villages, ruin yards, lanes or pads.
+  World.prototype._landmarkClear = function (x, y, pad) {
+    pad = pad || 0;
+    if (x < 130 || y < 130 || x > WW - 130 || y > WH - 130) return false;
+    if (RIVER && x > RIVER_MINX - pad && x < RIVER_MAXX + pad && y > RIVER_MINY - pad && y < RIVER_MAXY + pad) {
+      if (this.riverNear(x, y, RIVER_SHORE + pad)) return false;
+    }
+    if (BRIDGE) {
+      const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
+      const rr = BRIDGE.length / 2 + 95 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const zones = this.zones || [];
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const dx = x - z.x, dy = y - z.y;
+      const rr = z.radius + 110 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const lairs = this.bossLairs || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const dx = x - l.x, dy = y - l.y;
+      const rr = l.radius + 80 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    {
+      const dx = x - this.spawn.x, dy = y - this.spawn.y;
+      const rr = 430 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const camps = this.packCamps || [];
+    for (let i = 0; i < camps.length; i++) {
+      const c = camps[i];
+      const dx = x - c.x, dy = y - c.y;
+      const rr = 205 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const villages = RS.VILLAGES || [];
+    for (let i = 0; i < villages.length; i++) {
+      const v = villages[i];
+      const dx = x - v.x, dy = y - v.y;
+      const rr = 530 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const buildings = this.buildings || [];
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      const x0 = b.x0 * TILE - 130 - pad, x1 = (b.x1 + 1) * TILE + 130 + pad;
+      const y0 = b.y0 * TILE - 130 - pad, y1 = (b.y1 + 1) * TILE + 130 + pad;
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return false;
+    }
+    if (pathNear(x, y, 145 + pad)) return false;
+    if (this.onFlagstone(x, y)) return false;
+    return true;
   };
 
   World.prototype._buildProps = function (seed) {
     const rng = U.mulberry32((seed ^ 0x2c1b3c6d) >>> 0);
     this._buildFloorPatches(rng);
 
-    // ---- ruin yards: compact landmarks around the five building footprints ----
-    // Each yard has a broken back facade: corner fragments at the back corners
-    // with one long wall between them and wide gaps (never a closed pocket),
-    // two tall gate pillars at the open front corners and rubble boulders
-    // tucked beside the back corners. The front and flanks stay fully open.
+    // ---- ruin yards around the five building footprints ----
+    const yardCenters = [];
     for (let i = 0; i < this.buildings.length; i++) {
       const b = this.buildings[i];
       const rx0 = b.x0 * TILE;
@@ -518,92 +834,205 @@
       const rw = rx1 - rx0;
       const backY = ry0 + 26;
 
-      // Corner towers at the back corners of the yard.
       this._addWall('props/ruin-wall-corner', rx0 + 46, ry0 + 44, WALL_SCALE * 1.02, 'corner', { flip: false });
       this._addWall('props/ruin-wall-corner', rx1 - 46, ry0 + 44, WALL_SCALE * 1.02, 'corner', { flip: true });
 
-      // One crumbling long wall between the corner towers, with wide gaps at
-      // either end (~90 px visual, ~165 px collider) so the facade reads as
-      // separate ruin fragments and never encloses a pocket.
       const isLow = rng() < 0.28;
       const key = isLow ? 'props/ruin-wall-low' : 'props/ruin-wall-long';
       this._addWall(key, rx0 + rw * 0.5 + (rng() - 0.5) * 10, backY + (rng() - 0.5) * 8,
         WALL_SCALE * (isLow ? 0.94 : 1), isLow ? 'low' : 'long', { flip: rng() < 0.5 });
 
-      // Tall pillars frame the open front corners of the yard.
       this._addPillar('props/ruin-pillar-tall', rx0 + 70, ry1 - 34, PILLAR_TALL_SCALE);
       this._addPillar('props/ruin-pillar-tall', rx1 - 70, ry1 - 34, PILLAR_TALL_SCALE);
 
-      // Mossy rubble boulders tucked outside the back corners.
       this._addBoulder('props/rocks-mossy-boulders', rx0 - 30 + (rng() - 0.5) * 14, ry0 + 100 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
       this._addBoulder('props/rocks-mossy-boulders', rx1 + 30 + (rng() - 0.5) * 14, ry0 + 120 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
+
+      yardCenters.push({ x: rx0 + rw * 0.5, y: ry1 + 100, scale: 0.36 });
     }
 
-    // ---- hand-placed ruin fragments framing the spawn clearing ----
-    for (let i = 0; i < EXTRA_WALLS.length; i++) {
-      const w = EXTRA_WALLS[i];
-      const mul = w.kind === 'low' ? 0.94 : (w.kind === 'corner' ? 1.02 : 1);
-      this._addWall(w.key, w.x, w.y, WALL_SCALE * mul, w.kind, { flip: !!w.flip });
-    }
-    for (let i = 0; i < EXTRA_PILLARS.length; i++) {
-      const p = EXTRA_PILLARS[i];
-      this._addPillar(p.key, p.x, p.y, p.scale);
+    // ---- ruined villages: cottage wall fragments, pillars, a campfire and braziers ----
+    const villages = RS.VILLAGES || [];
+    const villageCenters = [];
+    for (let vi = 0; vi < villages.length; vi++) {
+      const v = villages[vi];
+      for (let h = 0; h < v.huts.length; h++) {
+        const hx = v.huts[h][0], hy = v.huts[h][1];
+        const flip = ((vi + h) % 2) === 0;
+        const dir = flip ? -1 : 1;
+        this._addWall('props/ruin-wall-low', hx + dir * 8, hy + 8, WALL_SCALE * 0.9, 'low', { flip: flip });
+        this._addWall('props/ruin-wall-corner', hx - dir * 135, hy - 6, WALL_SCALE * 0.86, 'corner', { flip: dir < 0 });
+        this._addPillar('props/ruin-pillar-short', hx + dir * 150, hy + 42, PILLAR_SHORT_SCALE * 0.92);
+        if (h % 2 === 0) {
+          this._addBoulder('props/rocks-mossy-boulders', hx - dir * 95, hy - 40, 0.24 + rng() * 0.05, rng() < 0.5);
+        }
+      }
+      villageCenters.push({ x: v.x, y: v.y, scale: 0.38 });
     }
 
-    // ---- dense forest rim along the edges (region border) ----
+    // ---- spawn clearing ruins: four wall fragments + two tall gate pillars ----
+    const sp = this.spawn;
+    this._addWall('props/ruin-wall-long', sp.x - 447, sp.y - 200, WALL_SCALE, 'long', { flip: false });
+    this._addWall('props/ruin-wall-long', sp.x + 447, sp.y - 180, WALL_SCALE, 'long', { flip: true });
+    this._addWall('props/ruin-wall-low', sp.x - 412, sp.y + 215, WALL_SCALE * 0.94, 'low', { flip: false });
+    this._addWall('props/ruin-wall-corner', sp.x + 388, sp.y + 250, WALL_SCALE * 1.02, 'corner', { flip: false });
+    this._addPillar('props/ruin-pillar-tall', sp.x - 527, sp.y - 40, PILLAR_TALL_SCALE);
+    this._addPillar('props/ruin-pillar-tall', sp.x + 523, sp.y - 20, PILLAR_TALL_SCALE);
+
+    // ---- dense forest rim along all four edges ----
     const theme = this.region.theme || {};
     const borderKinds = theme.rimKinds || [
-      { key: 'props/tree-pine', r: 12, w: 1 },
-      { key: 'props/tree-pine-2', r: 15, w: 1 },
-      { key: 'props/tree-oak', r: 22, w: 1 },
+      { key: 'props/tree-pine', r: 12, w: 3 },
+      { key: 'props/tree-pine-2', r: 15, w: 3 },
+      { key: 'props/tree-oak', r: 22, w: 2 },
       { key: 'props/tree-dead', r: 13, w: 1 },
     ];
-    const rimY0 = BORDER_BAND * 0.55;
-    const rimY1 = WH - BORDER_BAND * 0.55;
-    const rimX0 = BORDER_BAND * 0.6;
-    const rimX1 = WW - BORDER_BAND * 0.6;
-    function rimTree(x, y) {
+    const rim = (x, y) => {
+      if (RIVER && this.riverNear(x, y, RIVER_HW + 30)) return;
       const k = pickWeightedKind(rng, borderKinds);
       const s = k.key === 'props/tree-oak' ? 0.42 + rng() * 0.08 : 0.38 + rng() * 0.09;
       this._addTree(k.key, x, y, s, k.r, rng() < 0.5);
-    }
-    // top edge
-    for (let x = 18; x <= WW - 18; x += 82 + rng() * 46) {
-      rimTree.call(this, x, rimY0 + rng() * 22 - 8);
-    }
-    // bottom edge
-    for (let x = 30; x <= WW - 30; x += 88 + rng() * 46) {
-      rimTree.call(this, x, rimY1 - rng() * 20 + 10);
-    }
-    // left edge
-    for (let y = 40; y <= WH - 40; y += 78 + rng() * 40) {
-      rimTree.call(this, rimX0 + rng() * 20 - 8, y);
-    }
-    // right edge
-    for (let y = 56; y <= WH - 56; y += 80 + rng() * 40) {
-      rimTree.call(this, rimX1 - rng() * 20 + 8, y);
-    }
-    // Fill rim gaps with undergrowth (ferns/bushes baked as cover, not colliders).
-
-    // ---- grove landmarks: clusters of trees in open ground off the lanes ----
-    const groveKeys = theme.groveKeys || GROVE_TREES;
-    for (let i = 0; i < GROVE_TREES.length; i++) {
-      const t = GROVE_TREES[i];
-      let key = t.key;
-      if (theme.groveKeys && i < theme.groveKeys.length) {
-        const g = theme.groveKeys[i];
-        key = typeof g === 'string' ? g : g.key;
+    };
+    // Two staggered rows along each edge so the rim reads as a dense forest wall.
+    const rimBand = 44;
+    for (let row = 0; row < 2; row++) {
+      const off = row === 0 ? 22 : rimBand + 24;
+      for (let x = 18 + row * 20; x <= WW - 18; x += 76 + rng() * 44) {
+        rim(x + (rng() - 0.5) * 24, off + (rng() - 0.5) * 26);
       }
-      this._addTree(key, t.x, t.y, t.scale, t.r, rng() < 0.5);
+      for (let x = 26 - row * 18; x <= WW - 26; x += 80 + rng() * 44) {
+        rim(x + (rng() - 0.5) * 24, WH - off - (rng() - 0.5) * 26);
+      }
+    }
+    for (let row = 0; row < 2; row++) {
+      const off = row === 0 ? 22 : rimBand + 24;
+      for (let y = 26 + row * 20; y <= WH - 26; y += 78 + rng() * 40) {
+        rim(off + (rng() - 0.5) * 26, y + (rng() - 0.5) * 24);
+      }
+      for (let y = 30 - row * 16; y <= WH - 30; y += 80 + rng() * 40) {
+        rim(WW - off - (rng() - 0.5) * 26, y + (rng() - 0.5) * 24);
+      }
     }
 
-    // ---- campfires & braziers ----
-    const fires = this.region.id === 'isle' ? CAMPFIRES : regionCampfires(this.region);
-    for (let i = 0; i < fires.length; i++) {
-      const f = fires[i];
+    // ---- interior copses: small tree clusters on a deterministic grid ----
+    const copseCell = 520;
+    const copseCols = Math.ceil(WW / copseCell);
+    const copseRows = Math.ceil(WH / copseCell);
+    const defaultTreeKinds = [
+      { key: 'props/tree-pine', r: 12, minS: 0.38, maxS: 0.46 },
+      { key: 'props/tree-pine-2', r: 15, minS: 0.39, maxS: 0.48 },
+      { key: 'props/tree-oak', r: 22, minS: 0.42, maxS: 0.50 },
+      { key: 'props/tree-dead', r: 13, minS: 0.38, maxS: 0.46 },
+    ];
+    function treeKindFor(key) {
+      if (key === 'props/tree-oak') return { key: key, r: 22, minS: 0.42, maxS: 0.50 };
+      if (key === 'props/tree-pine-2') return { key: key, r: 15, minS: 0.39, maxS: 0.48 };
+      if (key === 'props/tree-dead') return { key: key, r: 13, minS: 0.38, maxS: 0.46 };
+      return { key: key, r: 12, minS: 0.38, maxS: 0.46 };
+    }
+    const TREE_KINDS = (theme.groveKeys && theme.groveKeys.length)
+      ? theme.groveKeys.map(function (gk) { return treeKindFor(typeof gk === 'string' ? gk : gk.key); })
+      : defaultTreeKinds;
+    for (let gy = 0; gy < copseRows; gy++) {
+      for (let gx = 0; gx < copseCols; gx++) {
+        const crng = cellRng(seed, gx, gy, 0x9e3779b1);
+        if (crng() > 0.38) continue;
+        const bx = gx * copseCell + 60 + crng() * (copseCell - 120);
+        const by = gy * copseCell + 60 + crng() * (copseCell - 120);
+        const count = 3 + Math.floor(crng() * 3);
+        for (let k = 0; k < count; k++) {
+          const a = crng() * TAU;
+          const d = 30 + crng() * 150;
+          const tx = bx + Math.cos(a) * d;
+          const ty = by + Math.sin(a) * d;
+          if (!this._landmarkClear(tx, ty, 16)) continue;
+          const tk = TREE_KINDS[Math.floor(crng() * TREE_KINDS.length)];
+          const s = tk.minS + crng() * (tk.maxS - tk.minS);
+          this._addTree(tk.key, tx, ty, s, tk.r, crng() < 0.5);
+        }
+      }
+    }
+
+    // ---- scattered lone trees and boulders for forest texture ----
+    for (let i = 0; i < 420; i++) {
+      const tx = 150 + rng() * (WW - 300);
+      const ty = 150 + rng() * (WH - 300);
+      if (!this._landmarkClear(tx, ty, 8)) continue;
+      const tk = TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)];
+      const s = tk.minS + rng() * (tk.maxS - tk.minS);
+      this._addTree(tk.key, tx, ty, s, tk.r, rng() < 0.5);
+    }
+    for (let i = 0; i < 150; i++) {
+      const bx = 150 + rng() * (WW - 300);
+      const by = 150 + rng() * (WH - 300);
+      if (!this._landmarkClear(bx, by, 6)) continue;
+      this._addBoulder('props/rocks-mossy-boulders', bx, by, 0.26 + rng() * 0.14, rng() < 0.5);
+    }
+
+    // ---- campfires: spawn clearing, ruin yards, villages ----
+    this._addFire('props/campfire-stone-ring', sp.x - 152, sp.y - 80, 0.4, 'campfire', CAMPFIRE_ART_MUL);
+    for (let i = 0; i < yardCenters.length; i++) {
+      const f = yardCenters[i];
       this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL);
     }
-    const braziers = this.region.id === 'isle' ? BRAZIERS : regionBraziers(this.region);
+    for (let i = 0; i < villageCenters.length; i++) {
+      const f = villageCenters[i];
+      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL);
+    }
+
+    // ---- braziers: extraction approaches, village entries, bridge ends ----
+    const braziers = [
+      // Moon Gate approach.
+      { x: 11680, y: 760, scale: 0.34 },
+      { x: 12320, y: 760, scale: 0.34 },
+      // Vesper Shrine approach.
+      { x: 22860, y: 7770, scale: 0.34 },
+      { x: 22860, y: 8230, scale: 0.34 },
+      // Ashen Gate approach.
+      { x: 10160, y: 15240, scale: 0.34 },
+      { x: 10160, y: 15560, scale: 0.34 },
+      // Westwood Gate approach.
+      { x: 1520, y: 7700, scale: 0.34 },
+      { x: 1680, y: 8060, scale: 0.34 },
+      // Oldwood Gate approach.
+      { x: 3430, y: 1110, scale: 0.34 },
+      { x: 3670, y: 1150, scale: 0.34 },
+      // Emberwatch Gate approach.
+      { x: 21150, y: 7520, scale: 0.34 },
+      { x: 21480, y: 7520, scale: 0.34 },
+      // Duskwood Gate approach.
+      { x: 20340, y: 13720, scale: 0.34 },
+      { x: 20660, y: 13720, scale: 0.34 },
+      // Mirefen Gate approach.
+      { x: 15380, y: 14540, scale: 0.34 },
+      { x: 15780, y: 14540, scale: 0.34 },
+      // Boss lair thresholds.
+      { x: 8520, y: 3520, scale: 0.34 },
+      { x: 8880, y: 3520, scale: 0.34 },
+      { x: 10720, y: 7120, scale: 0.34 },
+      { x: 11080, y: 7120, scale: 0.34 },
+      { x: 16620, y: 4520, scale: 0.34 },
+      { x: 16980, y: 4520, scale: 0.34 },
+      // Lumber Village entries.
+      { x: 3200, y: 2900, scale: 0.34 },
+      { x: 3800, y: 2900, scale: 0.34 },
+      // Stilt Village entries.
+      { x: 6520, y: 11340, scale: 0.34 },
+      { x: 7280, y: 11340, scale: 0.34 },
+    ];
+    if (BRIDGE) {
+      const hl = BRIDGE.length / 2, hw = BRIDGE.width / 2;
+      const nx = -BRIDGE_SIN, ny = BRIDGE_COS;
+      for (let e = -1; e <= 1; e += 2) {
+        const ex = BRIDGE.x + BRIDGE_COS * hl * e;
+        const ey = BRIDGE.y + BRIDGE_SIN * hl * e;
+        for (let side = -1; side <= 1; side += 2) {
+          this._addPillar('props/ruin-pillar-short', ex + nx * (hw + 36) * side, ey + ny * (hw + 36) * side, PILLAR_SHORT_SCALE * 0.85);
+          this._addFire('props/brazier', ex + BRIDGE_COS * 46 * e + nx * (hw + 30) * side,
+            ey + BRIDGE_SIN * 46 * e + ny * (hw + 30) * side, 0.3, 'brazier');
+        }
+      }
+    }
     for (let i = 0; i < braziers.length; i++) {
       const b = braziers[i];
       this._addFire('props/brazier', b.x, b.y, b.scale, 'brazier');
@@ -617,265 +1046,129 @@
 
   World.prototype._buildFloorPatches = function (rng) {
     const patches = [];
-    // Ruin yards: irregular flagstone pads (two overlapping ellipses per yard,
-    // fitted inside the yard footprint so the stone reads as a ruined floor).
+    // Ruin yards: irregular flagstone pads (two overlapping ellipses per yard).
     for (let i = 0; i < this.buildings.length; i++) {
       const b = this.buildings[i];
       const x0 = b.x0 * TILE, y0 = b.y0 * TILE;
       const x1 = (b.x1 + 1) * TILE, y1 = (b.y1 + 1) * TILE;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const rw = x1 - x0, rh = y1 - y0;
-      patches.push({ x: cx + (rng() - 0.5) * 24, y: cy + 12, rx: rw * 0.36, ry: rh * 0.38, rot: (rng() - 0.5) * 0.2 });
-      patches.push({ x: cx + (rng() - 0.5) * 90, y: cy + rh * 0.14, rx: rw * 0.24, ry: rh * 0.24, rot: (rng() - 0.5) * 0.4 });
+      patches.push(makeEllipse(cx + (rng() - 0.5) * 24, cy + 12, rw * 0.36, rh * 0.38, (rng() - 0.5) * 0.2));
+      patches.push(makeEllipse(cx + (rng() - 0.5) * 90, cy + rh * 0.14, rw * 0.24, rh * 0.24, (rng() - 0.5) * 0.4));
     }
     // Extraction wards sit on stone pads.
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
-      patches.push({ x: z.x, y: z.y, rx: z.radius + 8, ry: z.radius + 8, rot: 0 });
+      patches.push(makeEllipse(z.x, z.y, z.radius + 8, z.radius + 8, 0));
     }
     // Boss lairs sit on worn flagstone pads in the woods.
-    const lairs = this.bossLairs || RS.BOSS_LAIRS || [];
+    const lairs = this.bossLairs || [];
     for (let i = 0; i < lairs.length; i++) {
       const l = lairs[i];
-      patches.push({ x: l.x, y: l.y, rx: l.radius * 0.86, ry: l.radius * 0.62, rot: 0 });
+      patches.push(makeEllipse(l.x, l.y, l.radius * 0.86, l.radius * 0.62, 0));
     }
-    // Region floor extras: spawn clearing flat + outcrops.
-    const sp = this.spawn;
-    if (this.region.floorExtras && this.region.floorExtras.length) {
-      for (let i = 0; i < this.region.floorExtras.length; i++) {
-        patches.push(this.region.floorExtras[i]);
-      }
-    } else {
-      patches.push({ x: sp.x + 138, y: sp.y + 190, rx: 168, ry: 112, rot: 0.12 });
-      patches.push({ x: sp.x + 8, y: sp.y + 30, rx: 86, ry: 58, rot: 0 });
-      patches.push({ x: 1250, y: 620, rx: 108, ry: 74, rot: 0.4 });
-      patches.push({ x: 2050, y: 1160, rx: 88, ry: 62, rot: -0.3 });
-      patches.push({ x: 760, y: 1420, rx: 96, ry: 68, rot: 0.2 });
-      patches.push({ x: 2740, y: 1250, rx: 92, ry: 64, rot: 0.35 });
+    // Spawn clearing flat and the starter camp pad beside it.
+    patches.push(makeEllipse(this.spawn.x + 140, this.spawn.y + 190, 168, 112, 0.12));
+    patches.push(makeEllipse(this.spawn.x + 10, this.spawn.y + 30, 86, 58, 0));
+    const sc = RS.STARTER_CAMP;
+    if (sc) patches.push(makeEllipse(sc.x, sc.y, 135, 96, 0.18));
+    // Village flagstone pads.
+    const villages = RS.VILLAGES || [];
+    for (let i = 0; i < villages.length; i++) {
+      const v = villages[i];
+      patches.push(makeEllipse(v.x, v.y, 430, 330, 0.08));
+      patches.push(makeEllipse(v.x - 140, v.y + 60, 190, 130, -0.25));
+    }
+    // Bridge deck (rotated stone deck).
+    if (BRIDGE) {
+      patches.push({
+        kind: 'bridge', x: BRIDGE.x, y: BRIDGE.y,
+        length: BRIDGE.length, width: BRIDGE.width,
+        cs: BRIDGE_COS, sn: BRIDGE_SIN,
+      });
+    }
+    // Flagstone outcrops scattered through the woods.
+    for (let i = 0; i < 14; i++) {
+      const rngO = cellRng(this.seed, i, 7, 0x3c6ef372);
+      const x = 300 + rngO() * (WW - 600);
+      const y = 300 + rngO() * (WH - 600);
+      if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && this.riverNear(x, y, RIVER_SHORE + 40)) continue;
+      patches.push(makeEllipse(x, y, 70 + rngO() * 46, 48 + rngO() * 30, (rngO() - 0.5) * 0.8));
     }
     this.floorPatches = patches;
   };
 
-  World.prototype._buildColliders = function () {
-    // Prop colliders are registered as props are placed; nothing extra needed.
-  };
-
-  // ---------------------------------------------------------------- prerender
-  World.prototype._prerender = function () {
-    const cv = document.createElement('canvas');
-    cv.width = WW;
-    cv.height = WH;
-    const c = cv.getContext('2d');
-    const rng = U.mulberry32((this.seed ^ 0x51a7e5) >>> 0);
-    this._paintGround(c, rng);
-    this._paintScatter(c, rng);
-    this._paintTint(c);
-    this._paintShadows(c);
-    this._paintLights(c);
-    this.canvas = cv;
-  };
-
-  World.prototype._paintTint = function (c) {
-    const theme = this.region.theme || {};
-    if (!theme.tint) return;
-    c.save();
-    c.fillStyle = theme.tint;
-    c.fillRect(0, 0, WW, WH);
-    c.restore();
-  };
-
-  World.prototype._paintGround = function (c, rng) {
-    const theme = this.region.theme || {};
-    // Mossy grass base.
-    c.fillStyle = getPattern(c, TILE_GRASS, theme.grassFallback || '#33472a');
-    c.fillRect(0, 0, WW, WH);
-
-    // Large soft patches to break the tile repetition and deepen the moss.
-    const patchDark = theme.patchDark || '#101d0a';
-    const patchLight = theme.patchLight || '#6f8c3c';
-    for (let i = 0; i < 34; i++) {
-      const x = rng() * WW, y = rng() * WH;
-      const r = 170 + rng() * 240;
-      const dark = rng() < 0.55;
-      c.save();
-      c.globalAlpha = dark ? 0.16 : 0.1;
-      c.fillStyle = dark ? patchDark : patchLight;
-      c.beginPath();
-      c.ellipse(x, y, r, r * 0.75, rng() * TAU, 0, TAU);
-      c.fill();
-      c.restore();
+  // ---------------------------------------------------------------- scatter index
+  // Shadows are bucketed by grid cell so chunk rendering only looks at nearby ones.
+  World.prototype._buildShadowIndex = function () {
+    const buckets = this._shadowBuckets;
+    function addShadow(x, y, rx, ry, alpha) {
+      const gx = Math.max(0, Math.floor(x / GRID_CELL));
+      const gy = Math.max(0, Math.floor(y / GRID_CELL));
+      const idx = gy * GRID_COLS + gx;
+      let b = buckets[idx];
+      if (!b) { b = []; buckets[idx] = b; }
+      b.push({ x: x, y: y, rx: rx, ry: ry, alpha: alpha });
     }
-
-    // Dirt paths (three passes for a soft feathered edge).
-    const dirt = getPattern(c, TILE_DIRT, theme.dirtFallback || '#6b5a3c');
-    const passes = [[236, 0.24], [178, 0.56], [128, 0.92]];
-    for (let p = 0; p < passes.length; p++) {
-      c.save();
-      c.strokeStyle = dirt;
-      c.globalAlpha = passes[p][1];
-      c.lineWidth = passes[p][0];
-      c.lineJoin = 'round';
-      c.lineCap = 'round';
-      for (let i = 0; i < this.paths.length; i++) {
-        smoothPolyline(c, this.paths[i]);
-        c.stroke();
-      }
-      c.restore();
-    }
-
-    // Flagstone pads: dirt halo first, then cracked stone.
-    const flag = getPattern(c, TILE_FLAG, theme.flagFallback || '#7b7863');
-    const patches = this.floorPatches;
-    for (let i = 0; i < patches.length; i++) {
-      const e = patches[i];
-      c.save();
-      c.strokeStyle = dirt;
-      c.globalAlpha = 0.42;
-      c.lineWidth = 36;
-      c.fillStyle = dirt;
-      c.beginPath();
-      c.ellipse(e.x, e.y, e.rx + 30, e.ry + 30, e.rot || 0, 0, TAU);
-      c.fill();
-      c.restore();
-    }
-    for (let i = 0; i < patches.length; i++) {
-      const e = patches[i];
-      c.save();
-      c.fillStyle = flag;
-      c.globalAlpha = 0.92;
-      c.beginPath();
-      c.ellipse(e.x, e.y, e.rx, e.ry, e.rot || 0, 0, TAU);
-      c.fill();
-      c.restore();
-    }
-
-    // Darken the rim toward the forest wall (soft edge shading).
-    const edge = 120;
-    const sides = [
-      [0, 0, WW, edge, 0, 0, 0, edge],
-      [0, WH, WW, WH - edge, 0, WH, 0, WH - edge],
-      [0, 0, edge, WH, 0, 0, edge, 0],
-      [WW, 0, WW - edge, WH, WW, 0, WW - edge, 0],
-    ];
-    for (let i = 0; i < sides.length; i++) {
-      const s = sides[i];
-      const g = c.createLinearGradient(s[4], s[5], s[6], s[7]);
-      g.addColorStop(0, 'rgba(6,5,2,0.62)');
-      g.addColorStop(1, 'rgba(6,5,2,0)');
-      c.fillStyle = g;
-      c.fillRect(s[0], s[1], Math.abs(s[2] - s[0]), Math.abs(s[3] - s[1]));
-    }
-  };
-
-  World.prototype._paintScatter = function (c, rng) {
-    const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
-    if (!draw) return;
-    const theme = this.region.theme || {};
-    const zones = this.zones;
-    const coverKeys = theme.coverKeys || COVER_KEYS;
-    function inZone(x, y, pad) {
-      for (let i = 0; i < zones.length; i++) {
-        const z = zones[i];
-        if (Math.hypot(x - z.x, y - z.y) < z.radius + pad) return true;
-      }
-      return false;
-    }
-    function pick(arr) { return arr[Math.floor(rng() * arr.length)]; }
-
-    // Decals scattered across the grass.
-    const total = theme.decalTotal || 1500;
-    const tuftCut = theme.tuftCut || 0.44;
-    const mixedCut = theme.mixedCut || 0.74;
-    for (let i = 0; i < total; i++) {
-      const x = 24 + rng() * (WW - 48);
-      const y = 24 + rng() * (WH - 48);
-      if (inZone(x, y, 4)) continue;
-      const onStone = this.onFlagstone(x, y);
-      const roll = rng();
-      if (onStone) {
-        if (roll < 0.25) {
-          draw(c, pick(DECAL_TUFTS), x, y, 0.28 + rng() * 0.3, { flip: rng() < 0.5, alpha: 0.7 });
-        }
-        continue;
-      }
-      let key;
-      if (roll < tuftCut) key = pick(DECAL_TUFTS);
-      else if (roll < mixedCut) key = pick(DECAL_MIXED);
-      else key = pick(DECAL_WHITE);
-      draw(c, key, x, y, 0.3 + rng() * 0.42, { flip: rng() < 0.5 });
-    }
-
-    // Medium vegetation (flower patches, ferns, grass clumps, bushes) baked in.
-    let weightSum = 0;
-    for (let i = 0; i < coverKeys.length; i++) weightSum += coverKeys[i].weight;
-    let placed = 0, tries = 0;
-    const coverMax = theme.coverMax || 300;
-    while (placed < coverMax && tries < coverMax * 3) {
-      tries++;
-      const x = 40 + rng() * (WW - 80);
-      const y = 40 + rng() * (WH - 80);
-      if (inZone(x, y, 10) || this.onFlagstone(x, y)) continue;
-      // avoid heavily overlapping ruin wall bases
-      if (this.isNearRuinWall(x, y, 30)) continue;
-      let r = rng() * weightSum, pickIdx = coverKeys.length - 1;
-      for (let k = 0; k < coverKeys.length; k++) {
-        r -= coverKeys[k].weight;
-        if (r <= 0) { pickIdx = k; break; }
-      }
-      const ck = coverKeys[pickIdx];
-      const s = ck.minS + rng() * (ck.maxS - ck.minS);
-      draw(c, ck.key, x, y, s, { flip: rng() < 0.5 });
-      placed++;
-    }
-
-    // Small rubble chips around ruin wall bases, blending walls into the earth.
-    for (let i = 0; i < this.ruinWalls.length; i++) {
-      const w = this.ruinWalls[i];
-      for (let k = 0; k < 4; k++) {
-        const px = w.x + (rng() - 0.5) * w.halfW * 2.1;
-        const py = w.y + 2 + rng() * 10;
-        c.save();
-        c.fillStyle = rng() < 0.5 ? 'rgba(92,90,78,0.55)' : 'rgba(62,70,44,0.5)';
-        c.beginPath();
-        c.ellipse(px, py, 3 + rng() * 5, 2 + rng() * 3, rng() * TAU, 0, TAU);
-        c.fill();
-        c.restore();
-      }
-    }
-  };
-
-  World.prototype._paintShadows = function (c) {
     const props = this.props;
     for (let i = 0; i < props.length; i++) {
       const p = props[i];
       if (!p.shadow) continue;
-      drawSoftShadow(c, p.x + (p.shadow.ox || 0), p.y + (p.shadow.oy || 4), p.shadow.rx, p.shadow.ry, p.shadow.alpha);
+      addShadow(p.x + (p.shadow.ox || 0), p.y + (p.shadow.oy || 4), p.shadow.rx, p.shadow.ry, p.shadow.alpha);
     }
-    // Baked shadows for loot containers / nodes (placed before prerender).
     const cons = this.containers || [];
     for (let i = 0; i < cons.length; i++) {
       const con = cons[i];
-      if (con.type === 'crate' || con.type === 'locker') {
-        drawSoftShadow(c, con.x + 2, con.y + 6, 50, 18, 0.34);
-      } else if (con.type === 'wreck') {
-        drawSoftShadow(c, con.x + 1, con.y + 5, 28, 12, 0.3);
-      }
+      if (con.type === 'crate' || con.type === 'locker') addShadow(con.x + 2, con.y + 6, 50, 18, 0.34);
+      else if (con.type === 'wreck') addShadow(con.x + 1, con.y + 5, 28, 12, 0.3);
     }
     const nodes = this.nodes || [];
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      drawSoftShadow(c, n.x + 2, n.y + 5, 26, 10, 0.3);
-    }
+    for (let i = 0; i < nodes.length; i++) addShadow(nodes[i].x + 2, nodes[i].y + 5, 26, 10, 0.3);
   };
 
-  World.prototype._paintLights = function (c) {
+  // ---------------------------------------------------------------- scatter chunk rendering
+  World.prototype._renderScatter = function (c, cx, cy) {
+    const x0 = cx * CHUNK, y0 = cy * CHUNK;
+    const x1 = Math.min(WW, x0 + CHUNK), y1 = Math.min(WH, y0 + CHUNK);
+    const qx0 = x0 - SCATTER_MARGIN, qy0 = y0 - SCATTER_MARGIN;
+    const qx1 = x1 + SCATTER_MARGIN, qy1 = y1 + SCATTER_MARGIN;
+    c.setTransform(CHUNK_SCALE, 0, 0, CHUNK_SCALE, -x0 * CHUNK_SCALE, -y0 * CHUNK_SCALE);
+
+    const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
+    const self = this;
+    const seed = this.seed;
+    const theme = this.region.theme || {};
+    const zones = this.zones || [];
+    const coverKeys = (theme.coverKeys && theme.coverKeys.length) ? theme.coverKeys : COVER_KEYS;
+    let coverWeightSum = 0;
+    for (let i = 0; i < coverKeys.length; i++) coverWeightSum += coverKeys[i].weight || 1;
+    const tuftCut = theme.tuftCut || 0.44;
+    const mixedCut = theme.mixedCut || 0.74;
+    const density = theme.decalTotal ? Math.min(1, theme.decalTotal / 1500) : 1;
+    const decalP = DECAL_P * density;
+    const coverP = COVER_P * density;
+
+    function inZone(x, y, pad) {
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const dx = x - z.x, dy = y - z.y;
+        const rr = z.radius + pad;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      return false;
+    }
+
+    // ---- baked fire glow (additive) ----
     const fires = this.fireProps;
-    if (!fires.length) return;
-    c.save();
-    c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
       const radius = f.fireType === 'campfire' ? 150 : 78;
+      const reach = radius + 10;
+      if (f.x < qx0 - reach || f.x > qx1 + reach || f.y - 14 < qy0 - reach || f.y - 14 > qy1 + reach) continue;
+      // Quick reject against the chunk rect itself (not the expanded query rect).
+      if (f.x + reach < x0 || f.x - reach > x1 || f.y - 14 + reach < y0 || f.y - 14 - reach > y1) continue;
+      c.save();
+      c.globalCompositeOperation = 'lighter';
       const g = c.createRadialGradient(f.x, f.y - 14, 0, f.x, f.y - 14, radius);
       if (f.fireType === 'campfire') {
         g.addColorStop(0, 'rgba(255,176,86,0.26)');
@@ -890,13 +1183,376 @@
       c.beginPath();
       c.arc(f.x, f.y - 14, radius, 0, TAU);
       c.fill();
+      c.restore();
     }
-    c.restore();
+
+    // ---- baked shadows from nearby props / containers / nodes ----
+    const shadowReach = 130;
+    const sgx0 = Math.max(0, Math.floor((qx0 - shadowReach) / GRID_CELL));
+    const sgx1 = Math.min(GRID_COLS - 1, Math.floor((qx1 + shadowReach) / GRID_CELL));
+    const sgy0 = Math.max(0, Math.floor((qy0 - shadowReach) / GRID_CELL));
+    const sgy1 = Math.min(GRID_ROWS - 1, Math.floor((qy1 + shadowReach) / GRID_CELL));
+    for (let gy = sgy0; gy <= sgy1; gy++) {
+      for (let gx = sgx0; gx <= sgx1; gx++) {
+        const b = this._shadowBuckets[gy * GRID_COLS + gx];
+        if (!b) continue;
+        for (let i = 0; i < b.length; i++) {
+          const s = b[i];
+          const reach = Math.max(s.rx, s.ry) * 1.15;
+          if (s.x + reach < x0 || s.x - reach > x1 || s.y + reach < y0 || s.y - reach > y1) continue;
+          drawSoftShadow(c, s.x, s.y, s.rx, s.ry, s.alpha);
+        }
+      }
+    }
+
+    // ---- rubble chips around ruin walls ----
+    const walls = this.ruinWalls;
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      const reach = w.halfW * 1.1 + 12;
+      if (w.x + reach < x0 || w.x - reach > x1 || w.y + 16 < y0 || w.y - 16 > y1) continue;
+      for (let k = 0; k < 4; k++) {
+        const rr = cellRng(seed, i, k, 0x77f1a3);
+        const px = w.x + (rr() - 0.5) * w.halfW * 2.1;
+        const py = w.y + 2 + rr() * 10;
+        const e1 = rr(), e2 = rr(), e3 = rr(), e4 = rr(), e5 = rr();
+        if (px + 8 < x0 || px - 8 > x1 || py + 6 < y0 || py - 6 > y1) continue;
+        c.save();
+        c.fillStyle = e1 < 0.5 ? 'rgba(92,90,78,0.55)' : 'rgba(62,70,44,0.5)';
+        c.beginPath();
+        c.ellipse(px, py, 3 + e2 * 5, 2 + e3 * 3, e4 * TAU, 0, TAU);
+        c.fill();
+        c.restore();
+      }
+    }
+
+    if (!draw) return;
+
+    function bboxIntersects(m, x, y, s, flip) {
+      const left = x - (flip ? (m.w - m.ax) : m.ax) * s;
+      const right = x + (flip ? m.ax : (m.w - m.ax)) * s;
+      const top = y - m.ay * s;
+      const bottom = y + (m.h - m.ay) * s;
+      return right > x0 && left < x1 && bottom > y0 && top < y1;
+    }
+
+    // ---- decal cells ----
+    const dgx0 = Math.floor(qx0 / DECAL_CELL);
+    const dgx1 = Math.floor(qx1 / DECAL_CELL);
+    const dgy0 = Math.floor(qy0 / DECAL_CELL);
+    const dgy1 = Math.floor(qy1 / DECAL_CELL);
+    for (let gy = dgy0; gy <= dgy1; gy++) {
+      for (let gx = dgx0; gx <= dgx1; gx++) {
+        const rng = cellRng(seed, gx, gy, 0x1b873593);
+        if (rng() > decalP) continue;
+        const x = gx * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
+        const y = gy * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
+        if (x < 12 || y < 12 || x > WW - 12 || y > WH - 12) continue;
+        const onStone = self.onFlagstone(x, y);
+        const r2 = rng(), r3 = rng(), r4 = rng(), r5 = rng();
+        if (!onStone) {
+          if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE * 0.45)) continue;
+          if (inZone(x, y, 4)) continue;
+          const roll = r3;
+          let key, alpha, scale;
+          if (roll < tuftCut) key = DECAL_TUFTS[Math.floor(r4 * DECAL_TUFTS.length)];
+          else if (roll < mixedCut) key = DECAL_MIXED[Math.floor(r4 * DECAL_MIXED.length)];
+          else key = DECAL_WHITE[Math.floor(r4 * DECAL_WHITE.length)];
+          scale = 0.3 + r2 * 0.42;
+          alpha = undefined;
+          const m = scatterMeta(key);
+          const flip = r5 < 0.5;
+          if (!bboxIntersects(m, x, y, scale, flip)) continue;
+          draw(c, key, x, y, scale, { flip: flip, alpha: alpha });
+        } else {
+          // Stone pads get sparse grass tufts tinted translucently.
+          if (r3 >= 0.25) continue;
+          const key = DECAL_TUFTS[Math.floor(r4 * DECAL_TUFTS.length)];
+          const scale = 0.28 + r2 * 0.3;
+          const m = scatterMeta(key);
+          const flip = r5 < 0.5;
+          if (!bboxIntersects(m, x, y, scale, flip)) continue;
+          draw(c, key, x, y, scale, { flip: flip, alpha: 0.7 });
+        }
+      }
+    }
+
+    // ---- cover cells (flower patches, ferns, grass clumps, bushes) ----
+    const cgx0 = Math.floor(qx0 / COVER_CELL);
+    const cgx1 = Math.floor(qx1 / COVER_CELL);
+    const cgy0 = Math.floor(qy0 / COVER_CELL);
+    const cgy1 = Math.floor(qy1 / COVER_CELL);
+    for (let gy = cgy0; gy <= cgy1; gy++) {
+      for (let gx = cgx0; gx <= cgx1; gx++) {
+        const rng = cellRng(seed, gx, gy, 0x2545f491);
+        if (rng() > coverP) continue;
+        const x = gx * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
+        const y = gy * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
+        if (x < 40 || y < 40 || x > WW - 40 || y > WH - 40) continue;
+        if (inZone(x, y, 10) || self.onFlagstone(x, y)) continue;
+        if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE + 8)) continue;
+        if (self.isNearRuinWall(x, y, 30)) continue;
+        const r2 = rng(), r3 = rng(), r4 = rng();
+        let r = r2 * coverWeightSum;
+        let pickIdx = coverKeys.length - 1;
+        for (let k = 0; k < coverKeys.length; k++) {
+          r -= (coverKeys[k].weight || 1);
+          if (r <= 0) { pickIdx = k; break; }
+        }
+        const ck = coverKeys[pickIdx];
+        const scale = ck.minS + r3 * (ck.maxS - ck.minS);
+        const flip = r4 < 0.5;
+        const m = scatterMeta(ck.key);
+        if (!bboxIntersects(m, x, y, scale, flip)) continue;
+        draw(c, ck.key, x, y, scale, { flip: flip });
+      }
+    }
+  };
+
+  World.prototype._ensureChunk = function (cx, cy) {
+    const key = cx + ',' + cy;
+    let ch = this._chunks.get(key);
+    if (ch) {
+      // Refresh LRU order.
+      this._chunks.delete(key);
+      this._chunks.set(key, ch);
+      return ch;
+    }
+    const cv = document.createElement('canvas');
+    cv.width = CHUNK_PX;
+    cv.height = CHUNK_PX;
+    this._renderScatter(cv.getContext('2d'), cx, cy);
+    ch = { canvas: cv, cx: cx, cy: cy };
+    this._chunks.set(key, ch);
+    return ch;
+  };
+
+  World.prototype._drawScatterChunks = function (ctx, left, top, right, bottom) {
+    const chunksX = Math.ceil(WW / CHUNK);
+    const chunksY = Math.ceil(WH / CHUNK);
+    const cx0 = Math.max(0, Math.floor(left / CHUNK));
+    const cx1 = Math.min(chunksX - 1, Math.floor(right / CHUNK));
+    const cy0 = Math.max(0, Math.floor(top / CHUNK));
+    const cy1 = Math.min(chunksY - 1, Math.floor(bottom / CHUNK));
+    if (cx0 > cx1 || cy0 > cy1) return;
+
+    const needed = this._neededChunks;
+    needed.clear();
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) needed.add(cx + ',' + cy);
+    }
+    // Render any chunks that are not cached yet.
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) this._ensureChunk(cx, cy);
+    }
+    // Evict the oldest chunks that are not needed for this frame.
+    while (this._chunks.size > CHUNK_CACHE_MAX) {
+      let evictKey = null;
+      for (const k of this._chunks.keys()) {
+        if (!needed.has(k)) { evictKey = k; break; }
+      }
+      if (!evictKey) break;
+      this._chunks.delete(evictKey);
+    }
+    // Blit the visible intersection of each needed chunk (no overdraw).
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const ch = this._chunks.get(cx + ',' + cy);
+        if (!ch) continue;
+        const x0 = cx * CHUNK, y0 = cy * CHUNK;
+        const x1 = Math.min(WW, x0 + CHUNK), y1 = Math.min(WH, y0 + CHUNK);
+        const sx0 = Math.max(x0, left), sy0 = Math.max(y0, top);
+        const sx1 = Math.min(x1, right), sy1 = Math.min(y1, bottom);
+        if (sx1 <= sx0 || sy1 <= sy0) continue;
+        const srcX = (sx0 - x0) * CHUNK_SCALE;
+        const srcY = (sy0 - y0) * CHUNK_SCALE;
+        const srcW = (sx1 - sx0) * CHUNK_SCALE;
+        const srcH = (sy1 - sy0) * CHUNK_SCALE;
+        ctx.drawImage(ch.canvas, srcX, srcY, srcW, srcH, sx0, sy0, sx1 - sx0, sy1 - sy0);
+      }
+    }
+  };
+
+  // ---------------------------------------------------------------- ground drawing (live)
+  World.prototype._drawBaseGround = function (ctx, left, top, right, bottom, camX, camY, viewW, viewH) {
+    const sx = Math.max(0, left), sy = Math.max(0, top);
+    const ex = Math.min(WW, right), ey = Math.min(WH, bottom);
+    if (ex <= sx || ey <= sy) return;
+    const theme = this.region.theme || {};
+    const dirt = getPattern(ctx, theme.dirtKey || TILE_DIRT, theme.dirtFallback || '#6b5a3c');
+    const flag = getPattern(ctx, theme.flagKey || TILE_FLAG, theme.flagFallback || '#7b7863');
+    const patchDark = theme.patchDark || '#101d0a';
+    const patchLight = theme.patchLight || '#6f8c3c';
+
+    // Mossy grass base — pattern anchored in world coordinates so the tile
+    // texture scrolls naturally with the camera.
+    ctx.save();
+    ctx.fillStyle = getPattern(ctx, theme.grassKey || TILE_GRASS, theme.grassFallback || '#33472a');
+    ctx.fillRect(sx, sy, ex - sx, ey - sy);
+
+    // Soft moss patches, culled to the view rectangle.
+    for (let i = 0; i < this._mossPatches.length; i++) {
+      const m = this._mossPatches[i];
+      if (m.x + m.r < sx || m.x - m.r > ex || m.y + m.r * 0.75 < sy || m.y - m.r * 0.75 > ey) continue;
+      ctx.globalAlpha = m.dark ? 0.16 : 0.1;
+      ctx.fillStyle = m.dark ? patchDark : patchLight;
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y, m.r, m.r * 0.75, m.rot, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // ---- river (culled by the river's bounding box) ----
+    if (RIVER && RIVER.points && RIVER.points.length > 1) {
+      if (RIVER_MAXX > sx && RIVER_MINX < ex && RIVER_MAXY > sy && RIVER_MINY < ey) {
+        const bank = RIVER_HW + RIVER_SHORE;
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // Muddy banks: dirt tile pattern, feathered outer band then denser shore.
+        ctx.strokeStyle = dirt;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = bank * 2;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        ctx.globalAlpha = 0.66;
+        ctx.lineWidth = bank * 1.45;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        // Dark wet bank edge.
+        ctx.strokeStyle = 'rgba(32,46,38,0.85)';
+        ctx.lineWidth = RIVER_HW * 2 + 10;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        // Riverbed water base: dirt tile texture washed blue.
+        ctx.strokeStyle = dirt;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = RIVER_HW * 2;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#2c5670';
+        ctx.lineWidth = RIVER_HW * 2 - 8;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        // Mid channel and pale centre highlight.
+        ctx.globalAlpha = 0.6;
+        ctx.strokeStyle = '#3f7594';
+        ctx.lineWidth = RIVER_HW * 1.15;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = '#7fb3c9';
+        ctx.lineWidth = RIVER_HW * 0.45;
+        straightPolyline(ctx, RIVER.points);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // ---- dirt lanes (three feathered passes, culled to the view rect) ----
+    const passes = [[236, 0.24], [178, 0.56], [128, 0.92]];
+    ctx.save();
+    ctx.strokeStyle = dirt;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (let p = 0; p < passes.length; p++) {
+      ctx.globalAlpha = passes[p][1];
+      ctx.lineWidth = passes[p][0];
+      const halfW = passes[p][0] / 2 + 8;
+      for (let i = 0; i < this.paths.length; i++) {
+        const pts = this.paths[i];
+        // Segment-level cull: skip lanes whose bbox misses the view.
+        let minx = pts[0][0], maxx = pts[0][0], miny = pts[0][1], maxy = pts[0][1];
+        for (let k = 1; k < pts.length; k++) {
+          if (pts[k][0] < minx) minx = pts[k][0];
+          if (pts[k][0] > maxx) maxx = pts[k][0];
+          if (pts[k][1] < miny) miny = pts[k][1];
+          if (pts[k][1] > maxy) maxy = pts[k][1];
+        }
+        if (maxx + halfW < sx || minx - halfW > ex || maxy + halfW < sy || miny - halfW > ey) continue;
+        smoothPolyline(ctx, pts);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // ---- flagstone pads (dirt halo, then cracked stone), culled ----
+    const patches = this.floorPatches;
+    for (let i = 0; i < patches.length; i++) {
+      const e = patches[i];
+      if (e.kind === 'bridge') continue;
+      const reach = Math.max(e.rx, e.ry) + 32;
+      if (e.x + reach < sx || e.x - reach > ex || e.y + reach < sy || e.y - reach > ey) continue;
+      ctx.save();
+      ctx.fillStyle = dirt;
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, e.rx + 30, e.ry + 30, e.rot, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    for (let i = 0; i < patches.length; i++) {
+      const e = patches[i];
+      if (e.kind === 'bridge') continue;
+      const reach = Math.max(e.rx, e.ry) + 2;
+      if (e.x + reach < sx || e.x - reach > ex || e.y + reach < sy || e.y - reach > ey) continue;
+      ctx.save();
+      ctx.fillStyle = flag;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, e.rx, e.ry, e.rot, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ---- bridge deck (rotated flagstone slab with dirt halo and stone edging) ----
+    if (BRIDGE) {
+      const hl = BRIDGE.length / 2, hw = BRIDGE.width / 2;
+      const bx = BRIDGE.x, by = BRIDGE.y;
+      const reachX = Math.abs(BRIDGE_COS * hl) + Math.abs(BRIDGE_SIN * hw) + 30;
+      const reachY = Math.abs(BRIDGE_SIN * hl) + Math.abs(BRIDGE_COS * hw) + 30;
+      if (bx + reachX > sx && bx - reachX < ex && by + reachY > sy && by - reachY < ey) {
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(BRIDGE.angle);
+        ctx.fillStyle = dirt;
+        ctx.globalAlpha = 0.42;
+        ctx.fillRect(-hl - 24, -hw - 24, BRIDGE.length + 48, BRIDGE.width + 48);
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = flag;
+        ctx.fillRect(-hl, -hw, BRIDGE.length, BRIDGE.width);
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#463c2e';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(-hl, -hw, BRIDGE.length, BRIDGE.width);
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = '#e8dfc4';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-hl + 9, -hw + 9, BRIDGE.length - 18, BRIDGE.width - 18);
+        ctx.restore();
+      }
+    }
+
+    // ---- rim darkening toward the forest wall (only near edges) ----
+    const edge = 120;
+    ctx.save();
+    function rimShade(x0, y0, x1, y1, gx0, gy0, gx1, gy1, rx, ry, rw, rh) {
+      const g = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+      g.addColorStop(0, 'rgba(6,5,2,0.62)');
+      g.addColorStop(1, 'rgba(6,5,2,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(rx, ry, rw, rh);
+    }
+    if (top < edge) rimShade(0, 0, WW, edge, 0, 0, 0, edge, 0, 0, WW, Math.min(edge, WH));
+    if (bottom > WH - edge) rimShade(0, WH, WW, WH - edge, 0, WH, 0, WH - edge, 0, WH - edge, WW, edge);
+    if (left < edge) rimShade(0, 0, edge, WH, 0, 0, edge, 0, 0, 0, edge, WH);
+    if (right > WW - edge) rimShade(WW, 0, WW - edge, WH, WW, 0, WW - edge, 0, WW - edge, 0, edge, WH);
+    ctx.restore();
   };
 
   // ---------------------------------------------------------------- scene
-  // Fills the shared scene list with visible props and returns it. Callers push
-  // loot, enemies and the player, then sort the list by base Y.
   World.prototype.beginScene = function (camX, camY, viewW, viewH) {
     const list = this._sceneList;
     list.length = 0;
@@ -917,7 +1573,6 @@
     if (draw) {
       draw(ctx, p.key, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
     } else {
-      // Minimal fallback if the art pack failed to load.
       ctx.save();
       ctx.fillStyle = p.key.indexOf('wall') !== -1 ? '#8b7f68' : (p.key.indexOf('tree') !== -1 ? '#39502c' : '#6b5c44');
       ctx.fillRect(p.x - 24 * p.scale, p.y - 90 * p.scale, 48 * p.scale, 90 * p.scale);
@@ -928,18 +1583,28 @@
   World.prototype.drawProps = function (ctx, camX, camY, viewW, viewH) {
     const list = this.beginScene(camX, camY, viewW, viewH);
     list.sort(function (a, b) { return a.sortY - b.sortY; });
-    for (let i = 0; i < list.length; i++) {
-      this.drawProp(ctx, list[i]);
-    }
+    for (let i = 0; i < list.length; i++) this.drawProp(ctx, list[i]);
   };
 
   World.prototype.drawGround = function (ctx, camX, camY, viewW, viewH) {
-    const sx = Math.max(0, Math.floor(camX - viewW / 2 - 2));
-    const sy = Math.max(0, Math.floor(camY - viewH / 2 - 2));
-    const ex = Math.min(WW, Math.ceil(camX + viewW / 2 + 2));
-    const ey = Math.min(WH, Math.ceil(camY + viewH / 2 + 2));
-    const sw = ex - sx, sh = ey - sy;
-    if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    const left = camX - viewW / 2 - 2;
+    const top = camY - viewH / 2 - 2;
+    const right = camX + viewW / 2 + 2;
+    const bottom = camY + viewH / 2 + 2;
+    if (right <= 0 || bottom <= 0 || left >= WW || top >= WH) return;
+    this._drawBaseGround(ctx, left, top, right, bottom, camX, camY, viewW, viewH);
+    this._drawScatterChunks(ctx, left, top, right, bottom);
+    const theme = this.region.theme || {};
+    if (theme.tint) {
+      const sx = Math.max(0, left), sy = Math.max(0, top);
+      const ex = Math.min(WW, right), ey = Math.min(WH, bottom);
+      if (ex > sx && ey > sy) {
+        ctx.save();
+        ctx.fillStyle = theme.tint;
+        ctx.fillRect(sx, sy, ex - sx, ey - sy);
+        ctx.restore();
+      }
+    }
   };
 
   World.prototype.draw = function (ctx, camX, camY, viewW, viewH) {
@@ -950,82 +1615,123 @@
   // ---------------------------------------------------------------- minimap
   World.prototype._buildMinimap = function () {
     const SIZE = 160;
-    const S = SIZE / WW;
-    const Y0 = (SIZE - WH * S) / 2;
+    // Fit the world into the square, preserving aspect ratio (whichever axis
+    // is longer sets the scale). The map is centred horizontally and vertically.
+    const S = SIZE / Math.max(WW, WH);
+    const drawW = WW * S;
+    const drawH = WH * S;
+    const X0 = (SIZE - drawW) / 2;
+    const Y0 = (SIZE - drawH) / 2;
     const cv = document.createElement('canvas');
     cv.width = SIZE;
     cv.height = SIZE;
     const c = cv.getContext('2d');
-    const mm = (this.region.theme && this.region.theme.minimap) || {
-      border: '#111d12', field: '#34462a', path: 'rgba(186,158,108,0.78)',
-      patch: 'rgba(146,140,118,0.72)', wall: '#c9bda0', pillar: '#b9b09a',
-      boulder: '#8a8978', tree: '#26391d', deadTree: '#4b5640',
+    c.setTransform(S, 0, 0, S, X0, Y0);
+
+    const theme = this.region.theme || {};
+    const mm = theme.minimap || {
+      border: '#111d12', field: '#34462a',
+      path: 'rgba(186,158,108,0.78)', patch: 'rgba(146,140,118,0.72)',
+      wall: '#c9bda0', pillar: '#b9b09a', boulder: '#8a8978',
+      tree: '#26391d', deadTree: '#4b5640',
       zoneFill: 'rgba(150,220,170,0.28)', zone: '#a8e6b4',
       campfire: '#ff9d44', brazier: '#ffd27a',
     };
 
-    // Region rim, then the playable field.
+    // Deep forest rim, then the mossy playable field.
     c.fillStyle = mm.border;
-    c.fillRect(0, 0, SIZE, SIZE);
+    c.fillRect(0, 0, WW, WH);
     c.fillStyle = mm.field;
-    c.fillRect(PLAY_MARGIN * S, Y0 + PLAY_MARGIN * S, (WW - PLAY_MARGIN * 2) * S, (WH - PLAY_MARGIN * 2) * S);
+    c.fillRect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
 
-    // Soft field variation.
-    for (let i = 0; i < 12; i++) {
+    // Soft field variation (normalised for the big world, 30 blobs).
+    for (let i = 0; i < 30; i++) {
       const rng = U.mulberry32((this.seed + 17 * i) >>> 0);
-      const x = (0.12 + rng() * 0.76) * SIZE;
-      const y = Y0 + (0.12 + rng() * 0.76) * SIZE * 1.14;
+      const x = (0.05 + rng() * 0.9) * WW;
+      const y = (0.05 + rng() * 0.9) * WH;
       c.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.18)';
       c.beginPath();
-      c.arc(x, y, 12 + rng() * 16, 0, TAU);
+      c.arc(x, y, 1400 + rng() * 2600, 0, TAU);
       c.fill();
     }
 
-    // Dirt paths.
+    // River and muddy banks.
+    if (RIVER && RIVER.points && RIVER.points.length > 1) {
+      c.save();
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(120,100,72,0.55)';
+      c.lineWidth = RIVER_HW * 2 + RIVER_SHORE * 2;
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      c.strokeStyle = '#4f86a4';
+      c.lineWidth = RIVER_HW * 2;
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      c.strokeStyle = 'rgba(160,210,232,0.5)';
+      c.lineWidth = RIVER_HW * 0.7;
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      c.restore();
+    }
+
+    // Forest trees first (texture), then lanes, pads, bridge and landmarks on top.
+    for (let i = 0; i < this.props.length; i++) {
+      const p = this.props[i];
+      if (p.key.indexOf('tree-') === -1) continue;
+      c.fillStyle = p.key === 'props/tree-dead' ? mm.deadTree : mm.tree;
+      c.beginPath();
+      c.arc(p.x, p.y, p.key === 'props/tree-oak' ? 78 : 52, 0, TAU);
+      c.fill();
+    }
+
+    // Dirt lanes.
     c.strokeStyle = mm.path;
-    c.lineWidth = 3.2;
+    c.lineWidth = 236;
     c.lineJoin = 'round';
     c.lineCap = 'round';
     for (let i = 0; i < this.paths.length; i++) {
-      c.save();
-      c.setTransform(S, 0, 0, S, 0, Y0);
       smoothPolyline(c, this.paths[i]);
       c.stroke();
-      c.restore();
     }
 
     // Flagstone pads.
     c.fillStyle = mm.patch;
     for (let i = 0; i < this.floorPatches.length; i++) {
       const e = this.floorPatches[i];
+      if (e.kind === 'bridge') continue;
       c.beginPath();
-      c.ellipse(e.x * S, Y0 + e.y * S, e.rx * S, e.ry * S, e.rot || 0, 0, TAU);
+      c.ellipse(e.x, e.y, e.rx, e.ry, e.rot, 0, TAU);
       c.fill();
     }
 
-    // Props: walls/pillars stone, trees dark, fires amber.
+    // Bridge deck highlight.
+    if (BRIDGE) {
+      c.save();
+      c.translate(BRIDGE.x, BRIDGE.y);
+      c.rotate(BRIDGE.angle);
+      c.fillStyle = mm.wall;
+      c.fillRect(-BRIDGE.length / 2, -BRIDGE.width / 2, BRIDGE.length, BRIDGE.width);
+      c.restore();
+    }
+
+    // Ruin walls, pillars, boulders and fires.
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
-      const px = p.x * S, py = Y0 + p.y * S;
       if (p.fireType) {
         c.fillStyle = p.fireType === 'campfire' ? mm.campfire : mm.brazier;
         c.beginPath();
-        c.arc(px, py, 1.9, 0, TAU);
+        c.arc(p.x, p.y, p.fireType === 'campfire' ? 110 : 80, 0, TAU);
         c.fill();
       } else if (p.ruinWall) {
         c.fillStyle = mm.wall;
-        c.fillRect(px - 2.6, py - 1.2, 5.2, 2.4);
-      } else if (p.key.indexOf('tree-') !== -1) {
-        c.fillStyle = p.key === 'props/tree-dead' ? mm.deadTree : mm.tree;
-        c.beginPath();
-        c.arc(px, py, p.key === 'props/tree-oak' ? 2.8 : 2.1, 0, TAU);
-        c.fill();
+        c.fillRect(p.x - p.halfW, p.y - 30, p.halfW * 2, 60);
       } else if (p.key.indexOf('pillar') !== -1) {
         c.fillStyle = mm.pillar;
-        c.fillRect(px - 1.3, py - 1.8, 2.6, 3.4);
+        c.fillRect(p.x - 40, p.y - 50, 80, 100);
       } else if (p.key.indexOf('boulders') !== -1) {
         c.fillStyle = mm.boulder;
-        c.fillRect(px - 2, py - 1.4, 4, 2.8);
+        c.fillRect(p.x - 50, p.y - 38, 100, 76);
       }
     }
 
@@ -1034,17 +1740,22 @@
       const z = this.zones[i];
       c.fillStyle = mm.zoneFill;
       c.strokeStyle = mm.zone;
-      c.lineWidth = 1.3;
+      c.lineWidth = 120;
       c.beginPath();
-      c.arc(z.x * S, Y0 + z.y * S, z.radius * S, 0, TAU);
+      c.arc(z.x, z.y, z.radius * 1.7, 0, TAU);
       c.fill();
       c.stroke();
     }
 
+    // Store geometry used by the HUD minimap to place overlays.
+    this.minimapS = S;
+    this.minimapX0 = X0;
+    this.minimapY0 = Y0;
     this.minimap = cv;
   };
 
   RS.World = World;
   RS.World.generate = function (seed, region, modifier) { return new World(seed, region, modifier); };
   RS.World.PLAY_MARGIN = PLAY_MARGIN;
+  RS.World.pathNear = pathNear;
 })();

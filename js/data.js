@@ -4,10 +4,10 @@
 
   RS.CFG = {
     tile: 64,
-    cols: 50,
-    rows: 38,
-    worldW: 50 * 64,   // 3200
-    worldH: 38 * 64,   // 2432
+    cols: 375,
+    rows: 250,
+    worldW: 375 * 64,  // 24000 — Whispering Woods, a large open forest region
+    worldH: 250 * 64,  // 16000
     raidDuration: 600, // 10 minutes
     extractTime: 3.0,  // seconds standing in a zone
     extractDecay: 2.4, // progress lost per second outside
@@ -37,23 +37,23 @@
   // duration) keeps three of them sealed until late in the raid — they show a
   // locked amber ring and a countdown, then open with a warning chime.
   RS.ZONES = [
-    { id: 'north',    code: 'A', name: 'Moon Gate',        x: 1600, y: 168,  radius: 84 },
-    { id: 'east',     code: 'B', name: 'Vesper Shrine',    x: 3056, y: 1280, radius: 84 },
-    { id: 'south',    code: 'C', name: 'Ashen Gate',       x: 896,  y: 2272, radius: 84 },
-    { id: 'west',     code: 'D', name: 'Westwood Gate',    x: 200,  y: 1240, radius: 84 },
-    { id: 'oldwood',  code: 'E', name: 'Oldwood Gate',     x: 560,  y: 150,  radius: 84 },
-    { id: 'emberwatch', code: 'F', name: 'Emberwatch Gate', x: 2820, y: 1100, radius: 84, opensAfter: 0.45 },
-    { id: 'duskwood', code: 'G', name: 'Duskwood Gate',    x: 2700, y: 2150, radius: 84, opensAfter: 0.6 },
-    { id: 'mirefen',  code: 'H', name: 'Mirefen Gate',     x: 2080, y: 2240, radius: 84, opensAfter: 0.7 },
+    { id: 'north',      code: 'A', name: 'Moon Gate',        x: 12000, y: 520,   radius: 84 },
+    { id: 'east',       code: 'B', name: 'Vesper Shrine',    x: 23300, y: 8000,  radius: 84 },
+    { id: 'south',      code: 'C', name: 'Ashen Gate',       x: 10400, y: 15400, radius: 84 },
+    { id: 'west',       code: 'D', name: 'Westwood Gate',    x: 1400,  y: 8000,  radius: 84 },
+    { id: 'oldwood',    code: 'E', name: 'Oldwood Gate',     x: 3600,  y: 900,   radius: 84 },
+    { id: 'emberwatch', code: 'F', name: 'Emberwatch Gate',  x: 21300, y: 7200,  radius: 84, opensAfter: 0.45 },
+    { id: 'duskwood',   code: 'G', name: 'Duskwood Gate',    x: 20500, y: 14000, radius: 84, opensAfter: 0.6 },
+    { id: 'mirefen',    code: 'H', name: 'Mirefen Gate',     x: 15600, y: 14800, radius: 84, opensAfter: 0.7 },
   ];
 
   // Boss lairs: three marked clearings in the woods, each home to one of the
   // Whispering Woods bosses. A boss wakes inside its lair ring and fights
   // there; once slain the lair ring dims on the minimap and in the world.
   RS.BOSS_LAIRS = [
-    { id: 'goblin_warlord', boss: 'goblin_warlord', name: 'Goblin Warlord',  short: 'Warlord',   x: 980,  y: 520,  radius: 140, color: '#ff6a4a' },
-    { id: 'elder_treant',   boss: 'elder_treant',   name: 'Elder Treant',    short: 'Treant',    x: 1430, y: 900,  radius: 140, color: '#8fe4a0' },
-    { id: 'wolf_matriarch', boss: 'wolf_matriarch', name: 'Wolf Matriarch',  short: 'Matriarch', x: 2500, y: 1080, radius: 140, color: '#9cc7ff' },
+    { id: 'goblin_warlord', boss: 'goblin_warlord', name: 'Goblin Warlord',  short: 'Warlord',   x: 8700,  y: 2900, radius: 560, color: '#ff6a4a' },
+    { id: 'elder_treant',   boss: 'elder_treant',   name: 'Elder Treant',    short: 'Treant',    x: 10900, y: 6500, radius: 560, color: '#8fe4a0' },
+    { id: 'wolf_matriarch', boss: 'wolf_matriarch', name: 'Wolf Matriarch',  short: 'Matriarch', x: 16800, y: 3900, radius: 560, color: '#9cc7ff' },
   ];
 
   // ------------------------------------------------------------ danger zones
@@ -62,7 +62,8 @@
   //   mid   — the open forest lanes between ruins (standard packs)
   //   hot   — glowing orange-ring pockets around the richest ruin yards:
   //           denser, tougher packs, extra chests, higher-tier loot rolls.
-  // Coordinates are world pixels (centre of the territory circle).
+  // Coordinates are world pixels (centre of the territory circle) spread
+  // across the 24,000 x 16,000 Whispering Woods region.
   RS.ZONE_TIERS = {
     safe: {
       rank: 0, label: 'SAFE', color: '#8fe4a0',
@@ -95,16 +96,16 @@
 
   RS.DANGER_ZONES = [
     // Hot zones: glowing orange rings around the richest ruin pockets.
-    { id: 'emberdeep',  name: 'Emberdeep Hollow',   short: 'Ember',   tier: 'hot',  x: 2350, y: 420,  radius: 380 },
-    { id: 'bloodfen',   name: 'Bloodfen Barrow',    short: 'Blood',   tier: 'hot',  x: 2520, y: 1780, radius: 360 },
-    { id: 'witchlight', name: 'Witchlight Ossuary', short: 'Witch',   tier: 'hot',  x: 620,  y: 680,  radius: 360 },
+    { id: 'emberdeep',  name: 'Emberdeep Hollow',   short: 'Ember',   tier: 'hot',  x: 15040, y: 3500,  radius: 2000 },
+    { id: 'bloodfen',   name: 'Bloodfen Barrow',    short: 'Blood',   tier: 'hot',  x: 17120, y: 11600, radius: 2000 },
+    { id: 'witchlight', name: 'Witchlight Ossuary', short: 'Witch',   tier: 'hot',  x: 2240,  y: 5340,  radius: 2000 },
     // Mid zones: open forest lanes and the secondary ruin yards.
-    { id: 'mossback',   name: 'Mossback Downs',     short: 'Mossback', tier: 'mid', x: 1280, y: 360,  radius: 340 },
-    { id: 'wardens',    name: "Warden's March",     short: 'Wardens', tier: 'mid',  x: 860,  y: 1180, radius: 450 },
-    { id: 'reliquary',  name: 'Reliquary Fen',      short: 'Reliq',   tier: 'mid',  x: 560,  y: 1760, radius: 360 },
-    { id: 'mirefen',    name: 'Mirefen Hollow',     short: 'Mire',    tier: 'mid',  x: 1280, y: 2200, radius: 240 },
+    { id: 'mossback',   name: 'Mossback Downs',     short: 'Mossback', tier: 'mid', x: 9800,  y: 3000,  radius: 1800 },
+    { id: 'wardens',    name: "Warden's March",     short: 'Wardens', tier: 'mid',  x: 6450,  y: 7600,  radius: 2200 },
+    { id: 'reliquary',  name: 'Reliquary Fen',      short: 'Reliq',   tier: 'mid',  x: 4200,  y: 11500, radius: 2200 },
+    { id: 'mirefen',    name: 'Mirefen Hollow',     short: 'Mire',    tier: 'mid',  x: 10000, y: 13800, radius: 1600 },
     // Safe zone: the drop-point clearing and its outskirts.
-    { id: 'haven',      name: "Wayfarer's Rest",    short: 'Haven',   tier: 'safe', x: 1632, y: 1600, radius: 560 },
+    { id: 'haven',      name: "Wayfarer's Rest",    short: 'Haven',   tier: 'safe', x: 11900, y: 8000,  radius: 1500 },
   ];
 
   RS.DangerZones = {
@@ -177,27 +178,51 @@
     ],
   };
 
-  RS.SPAWN = { x: 1632, y: 1600 };
+  RS.SPAWN = { x: 11900, y: 8000 };
 
-  // Openings cut into the perimeter wall so extraction gates read as exits.
-  RS.BORDER_OPENINGS = [
-    { side: 'top',    from: 23, to: 26 },
-    { side: 'right',  from: 18, to: 21 },
-    { side: 'bottom', from: 12, to: 15 },
+  // The starter pack camp sits in a cleared meadow just east of the drop point
+  // so every raid opens with a nearby fight and the guaranteed starter cache.
+  RS.STARTER_CAMP = { x: 12360, y: 8460 };
+
+  // Whispering Woods river: a winding north-south river splitting the west
+  // half of the region. `halfWidth` is the impassable water channel; the wider
+  // shore is muddy earth. The stone bridge spans the river where the main west
+  // lane crosses it.
+  RS.RIVER = {
+    halfWidth: 150,
+    shoreWidth: 90,
+    points: [
+      [6100, -40], [6320, 1500], [6420, 3000], [6200, 4300], [5320, 5680],
+      [4750, 6950], [4860, 8000], [5360, 9050], [5860, 10150], [6070, 11750],
+      [6400, 13400], [6700, 14850], [6820, 16040],
+    ],
+  };
+  RS.BRIDGE = { x: 5320, y: 5680, angle: 0.5, length: 660, width: 112 };
+
+  // Small riverside forest villages built from ruin walls, pillars, campfires,
+  // braziers and flagstone pads. `huts` are the ruined cottage centres.
+  RS.VILLAGES = [
+    {
+      id: 'lumber', name: 'Lumber Village', x: 3500, y: 2500,
+      huts: [[3200, 2280], [3800, 2280], [3200, 2720], [3800, 2720]],
+    },
+    {
+      id: 'stilt', name: 'Stilt Village', x: 6900, y: 10800,
+      huts: [[6600, 10600], [7200, 10600], [6600, 10990], [7200, 10990]],
+    },
   ];
 
-  // Ruined yards of the Hollow Crypt. Rectangles in tile coordinates (inclusive).
-  // Each yard is a compact landmark: a flagstone pad with a broken back facade
-  // of wall fragments and two gate pillars; the front (south edge) is open so
-  // chests sit in the yard and players can kite freely through the wall gaps.
-  // Yards sit around the isle with wide open lanes between them and the drop
-  // point clearing kept clear.
+  // Ruin yards scattered through Whispering Woods. Rectangles in tile
+  // coordinates (inclusive). Each yard is a compact landmark: a flagstone pad
+  // with a broken back facade of wall fragments and two gate pillars; the front
+  // (south edge) is open so chests sit in the yard and players can kite freely
+  // through the wall gaps.
   RS.BUILDINGS = [
-    { name: 'THE OSSUARY', x0: 4, y0: 5, x1: 12, y1: 10, floor: RS.TILE.CONCRETE, doors: [] },
-    { name: 'EMBER FORGE', x0: 33, y0: 5, x1: 41, y1: 10, floor: RS.TILE.GRATE, doors: [] },
-    { name: "WARDEN'S HALL", x0: 5, y0: 16, x1: 13, y1: 21, floor: RS.TILE.CONCRETE, doors: [] },
-    { name: 'RELIQUARY', x0: 4, y0: 25, x1: 12, y1: 30, floor: RS.TILE.CONCRETE, doors: [] },
-    { name: 'RUINED CATHEDRAL', x0: 35, y0: 25, x1: 43, y1: 30, floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'THE OSSUARY',  x0: 139, y0: 191, x1: 146, y1: 197, floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'WIZARD TOWER', x0: 31,  y0: 80,  x1: 38,  y1: 86,  floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'HAUNTED MILL', x0: 231, y0: 50,  x1: 238, y1: 56,  floor: RS.TILE.GRATE, doors: [] },
+    { name: 'RUINED CHAPEL', x0: 264, y0: 178, x1: 271, y1: 184, floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'RELIQUARY',    x0: 299, y0: 74,  x1: 306, y1: 80,  floor: RS.TILE.CONCRETE, doors: [] },
   ];
 
   // Hand-placed interior cover: [type, x, y, vertical]
@@ -445,31 +470,40 @@
     { id: 'gilded',  title: 'Gilded',      color: '#ffd166', rarity: 'legendary', hpMul: 1.18, dmgMul: 1.15 },
   ];
 
-  // Hand-placed pack camps scattered across the isle in open ground. Packs
-  // rotate through these so raids vary while every pack is clustered in a
-  // clear camp beside a ruin yard or lane, never jammed against walls.
+  // Hand-placed pack camps scattered across Whispering Woods in open ground.
+  // Index 0 is the starter camp beside the drop point; the rest rotate by seed
+  // so raids vary while every pack stays in a cleared meadow, lane or landmark.
   RS.PACK_CAMPS = [
-    { x: 520,  y: 900  },
-    { x: 1300, y: 300  },
-    { x: 2650, y: 240  },
-    { x: 900,  y: 600  },
-    { x: 2700, y: 1700 },
-    { x: 1200, y: 2000 },
-    { x: 2008, y: 508  },
-    { x: 2300, y: 1890 },
-    { x: 1250, y: 1000 },
+    { x: 12360, y: 8460 },  // starter camp (always pack 0)
+    { x: 10100, y: 4700 },
+    { x: 15600, y: 5400 },
+    { x: 16800, y: 3900 },
+    { x: 21000, y: 6300 },
+    { x: 19800, y: 10800 },
+    { x: 16800, y: 13000 },
+    { x: 14000, y: 13000 },
+    { x: 10800, y: 12800 },
+    { x: 9300,  y: 10900 },
+    { x: 7300,  y: 9000 },
+    { x: 4000,  y: 7200 },
+    { x: 3800,  y: 4500 },
+    { x: 4200,  y: 2200 },
+    { x: 1900,  y: 6500 },
+    { x: 5200,  y: 12000 },
+    { x: 5600,  y: 13600 },
+    { x: 7600,  y: 14200 },
   ];
 
-  // Raid population. Count = how many of each type patrol the crypt; packs
+  // Raid population. Count = how many of each type patrol the region; packs
   // spawn clustered together so encounters feel like Diablo monster groups.
   RS.ENEMY_POPULATION = [
-    { type: 'skeleton', count: 5 },
-    { type: 'goblin',   count: 4 },
-    { type: 'zombie',   count: 4 },
-    { type: 'spider',   count: 2 },
-    { type: 'raider',   count: 1 },
-    { type: 'wraith',   count: 1 },
-    { type: 'cultist',  count: 1 },
+    { type: 'skeleton', count: 6 },
+    { type: 'goblin',   count: 5 },
+    { type: 'zombie',   count: 5 },
+    { type: 'spider',   count: 3 },
+    { type: 'raider',   count: 2 },
+    { type: 'wraith',   count: 2 },
+    { type: 'cultist',  count: 2 },
     { type: 'golem',    count: 1 },
     { type: 'lich',     count: 1 },
   ];

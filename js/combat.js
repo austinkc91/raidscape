@@ -51,6 +51,8 @@
 
   // Does the straight line cross a wall tile or a solid prop?
   function worldSegBlocked(world, ax, ay, bx, by) {
+    // Fast spatial-hash path (see world.js segBlocked).
+    if (world && typeof world.segBlocked === 'function') return world.segBlocked(ax, ay, bx, by);
     const dx = bx - ax, dy = by - ay;
     const len = Math.hypot(dx, dy);
     const steps = Math.max(1, Math.ceil(len / 14));
@@ -759,12 +761,17 @@
   Enemy.prototype.findCover = function (c, preferFar) {
     const world = c.world;
     const p = c.player;
-    const cols = world.colliders;
+    // Only consider props within cover-search reach of this enemy.
+    const cols = (typeof world.nearColliders === 'function')
+      ? world.nearColliders(this.x, this.y, 360)
+      : world.colliders;
     const r = this.r;
     let best = -1e9, bx = 0, by = 0, found = false;
     const maxCheck = Math.min(cols.length, 90);
     for (let n = 0; n < maxCheck; n++) {
-      const col = cols[(n * 7 + ((this.phase * 13) | 0)) % cols.length];
+      const col = cols.length > 90
+        ? cols[(n * 7 + ((this.phase * 13) | 0)) % cols.length]
+        : cols[n];
       const extent = col.r !== undefined ? col.r : Math.max(col.w, col.h) * 0.55;
       const dEnemy = Math.hypot(col.x - this.x, col.y - this.y);
       if (dEnemy > 340 || dEnemy < 8) continue;
@@ -3689,6 +3696,8 @@
     const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
     const left = cx - viewW / 2 - 130, right = cx + viewW / 2 + 130;
     const top = cy - viewH / 2 - 260, bottom = cy + viewH / 2 + 50;
+    this._viewLeft = left; this._viewRight = right;
+    this._viewTop = top; this._viewBottom = bottom;
     const enemies = this.enemies;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -3703,8 +3712,16 @@
 
   Combat.prototype.drawEnemyOverlays = function (ctx, time, zoom) {
     const list = this.enemies;
+    // Cull health plates to the camera view captured by collectEnemies so
+    // off-screen enemies cost nothing on large maps.
+    const hasView = this._viewLeft !== undefined;
+    const left = this._viewLeft, right = this._viewRight;
+    const top = this._viewTop, bottom = this._viewBottom;
     for (let i = 0; i < list.length; i++) {
-      if (!list[i].removed) osrsHealthPlate(ctx, list[i], time, zoom);
+      const e = list[i];
+      if (e.removed) continue;
+      if (hasView && (e.x < left || e.x > right || e.y < top || e.y > bottom)) continue;
+      osrsHealthPlate(ctx, e, time, zoom);
     }
   };
 

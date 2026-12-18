@@ -23,8 +23,10 @@
   let portraitLocked = false;
 
   const MM_SIZE = 160;
-  const MM_S = MM_SIZE / 3200;   // world 3200 wide -> 160px
-  const MM_Y0 = 19.2;            // world 2432 tall -> 121.6px, vertically centred
+  // Fallbacks for the legacy 3200x2432 map; live worlds publish minimapS /
+  // minimapX0 / minimapY0 from js/world.js and these are used when present.
+  const MM_S = MM_SIZE / 3200;
+  const MM_Y0 = 19.2;
 
   // '#rrggbb' -> rgba() string with the given alpha.
   function hexA(hex, a) {
@@ -897,14 +899,16 @@
   function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     if (!mmCtx || !world || !world.minimap) return;
     const c = mmCtx;
-    const s = MM_S, y0 = MM_Y0;
+    const s = world.minimapS || MM_S;
+    const y0 = world.minimapY0 !== undefined ? world.minimapY0 : MM_Y0;
+    const x0 = world.minimapX0 || 0;
     c.clearRect(0, 0, MM_SIZE, MM_SIZE);
     c.save();
     c.beginPath();
     c.arc(MM_SIZE / 2, MM_SIZE / 2, MM_SIZE / 2, 0, TAU);
     c.clip();
 
-    // base terrain map (160x160, map occupies y0..y0+121.6)
+    // base terrain map (160x160, aspect-fit inside the square with offsets)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
     // danger territories: tinted rings sized to the zone. Hot zones glow
@@ -916,7 +920,7 @@
       const z = dangerZones[i];
       const t = dz && dz.tierOf ? dz.tierOf(z) : null;
       if (!t) continue;
-      const px = z.x * s, py = y0 + z.y * s, r = z.radius * s;
+      const px = x0 + z.x * s, py = y0 + z.y * s, r = z.radius * s;
       const hot = z.tier === 'hot';
       const cur = z === playerZone;
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.3);
@@ -950,12 +954,12 @@
     const vw = viewW / zoom, vh = viewH / zoom;
     c.strokeStyle = 'rgba(255,226,170,0.30)';
     c.lineWidth = 1.1;
-    c.strokeRect(cam.x * s - vw * s / 2, y0 + cam.y * s - vh * s / 2, vw * s, vh * s);
+    c.strokeRect(x0 + cam.x * s - vw * s / 2, y0 + cam.y * s - vh * s / 2, vw * s, vh * s);
 
     // loot markers (containers, nodes, drops)
     if (lootSys && lootSys.drawMinimap) {
       c.save();
-      c.translate(0, y0);
+      c.translate(x0, y0);
       lootSys.drawMinimap(c, s);
       c.restore();
     }
@@ -964,7 +968,7 @@
     // extraction, and dashed amber seals with a padlock when still locked.
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
-      const px = z.x * s, py = y0 + z.y * s;
+      const px = x0 + z.x * s, py = y0 + z.y * s;
       const active = raid.activeZone === z;
       const open = z.open !== false;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
@@ -1013,7 +1017,7 @@
         const e = combat.enemies[i];
         if (!e.alive) continue;
         if (e.lair) continue; // lair bosses read through their crown marker below
-        const px = e.x * s, py = y0 + e.y * s;
+        const px = x0 + e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
         const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
         if (alerted) {
@@ -1034,7 +1038,7 @@
     const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
     for (let i = 0; i < lairs.length; i++) {
       const l = lairs[i];
-      const px = l.x * s, py = y0 + l.y * s;
+      const px = x0 + l.x * s, py = y0 + l.y * s;
       const slain = !!l.slain;
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + i * 1.9);
       const col = l.color || '#ffcf40';
@@ -1095,7 +1099,7 @@
         const z = dangerZones[i];
         const t = dz.tierOf ? dz.tierOf(z) : null;
         if (!t) continue;
-        const px = z.x * s, py = y0 + z.y * s;
+        const px = x0 + z.x * s, py = y0 + z.y * s;
         const name = String(z.short || z.name || '').toUpperCase();
         const hot = z.tier === 'hot';
         const cur = z === playerZone;
@@ -1117,7 +1121,7 @@
 
     // player arrow
     c.save();
-    c.translate(player.x * s, y0 + player.y * s);
+    c.translate(x0 + player.x * s, y0 + player.y * s);
     c.rotate(player.angle);
     c.fillStyle = '#fff6dc';
     c.beginPath();
