@@ -20,6 +20,7 @@
   let menuIndex = -1;
   let menuOpen = false;
   let orbsInLeft = false;
+  let portraitLocked = false;
 
   const MM_SIZE = 160;
   const MM_S = MM_SIZE / 3200;   // world 3200 wide -> 160px
@@ -53,6 +54,7 @@
   function init() {
     el.title = document.getElementById('title');
     el.base = document.getElementById('base');
+    el.rotateOverlay = document.getElementById('rotate-overlay');
     el.hud = document.getElementById('hud');
     el.deploy = document.getElementById('deploy');
     el.titleCareer = document.getElementById('title-career');
@@ -631,6 +633,26 @@
       }
     }
     return obstacleCount;
+  }
+
+  // ---------------------------------------------------- portrait lock overlay
+  // Shown when a phone / touch viewport is held in portrait. While locked the
+  // raid update loop is frozen in main.js and resumes as soon as the device
+  // is rotated to landscape.
+  function setPortraitLocked(locked) {
+    locked = !!locked;
+    if (locked === portraitLocked) return;
+    portraitLocked = locked;
+    if (el.rotateOverlay) {
+      el.rotateOverlay.classList.toggle('hidden', !locked);
+      el.rotateOverlay.setAttribute('aria-hidden', locked ? 'false' : 'true');
+    }
+    document.body.classList.toggle('portrait-locked', locked);
+    if (locked) closeItemMenu();
+  }
+
+  function isPortraitLocked() {
+    return portraitLocked;
   }
 
   // ------------------------------------------------------------ cache / screens
@@ -1248,6 +1270,8 @@
     updateLayout: updateLayout,
     getTouchLayout: function () { return touchLayout; },
     positionHint: positionHint,
+    setPortraitLocked: setPortraitLocked,
+    isPortraitLocked: isPortraitLocked,
     el: el,
   };
 })();
