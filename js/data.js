@@ -486,29 +486,102 @@
     { name: 'RELIQUARY',    x0: 299, y0: 74,  x1: 306, y1: 80,  floor: RS.TILE.CONCRETE, doors: [] },
   ];
 
-  // ------------------------------------------------- cave entrances & trails
-  // Outlying caves reachable by a dirt trail that branches off the lane
-  // network. Each cave mouth is built from reused ruin walls/pillars tinted
-  // dark rock, lit by a brazier and a pulsing glow from the mouth. `trail` is
-  // a polyline starting on an existing lane and ending at the cave mouth.
-  RS.CAVE_ENTRANCES = [
+  // ------------------------------------- cave / crypt / mine entrances & trails
+  // Eight dungeon entrances spread across the biome regions: two mines, two
+  // crypts and four caves (matching the world-map dungeon markers: Frostpeak
+  // Mine, Stone Mine, Haven Crypts, Stilt Crypt, Spider Den, Gloomfang Cave,
+  // Sunken Hollow and Silverwater Grotto). Each entrance is a far-visible
+  // landmark reachable by a dirt trail that branches off the lane network, and
+  // walking up to it and pressing interact steps into its interior dungeon.
+  // `kind` drives the reused, tinted art-pack mouth (mine adit, crypt doorway,
+  // cave mouth); `trail` is a polyline starting on an existing lane and ending
+  // at the entrance; `difficulty` sets the interior danger tier; `hallRoster`
+  // and `sanctumRoster` are the two interior camps (guard hall + sanctum).
+  RS.DUNGEON_LOOT = [
+    { type: 'crate',   x: 430,  y: 1290 },
+    { type: 'crate',   x: 1960, y: 1320 },
+    { type: 'locker',  x: 1850, y: 1030, locked: true },
+    { type: 'barrel',  x: 560,  y: 1340 },
+    { type: 'barrel',  x: 900,  y: 1370 },
+    { type: 'cratebox', x: 1440, y: 1360 },
+    { type: 'locker',  x: 540,  y: 650,  locked: true },
+    { type: 'crate',   x: 1880, y: 660  },
+    { type: 'crate',   x: 780,  y: 430  },
+    { type: 'wreck',   x: 1700, y: 450  },
+    { type: 'keycache', x: 2060, y: 500 },
+    { type: 'barrel',  x: 330,  y: 650  },
+    { type: 'cratebox', x: 2080, y: 800 },
+  ];
+
+  RS.DUNGEONS = [
     {
-      id: 'frostpeak', name: 'Frostpeak Grotto', x: 20300, y: 3000, glow: '#7fd4ff', clearR: 230,
+      id: 'frostpeak_mine', name: 'Frostpeak Mine', short: 'Frostpeak', kind: 'mine', biome: 'highlands',
+      difficulty: 'mid', glow: '#ffb066', clearR: 230, x: 20300, y: 3000,
       trail: [[19500, 2500], [19900, 2700], [20300, 3000]],
+      hallRoster: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'cultist', count: 1 }, { type: 'goblin', count: 1 }],
+      boss: null,
     },
     {
-      id: 'haven', name: 'Haven Grotto', x: 13300, y: 10100, glow: '#8fe4b0', clearR: 230,
+      id: 'haven_crypts', name: 'Haven Crypts', short: 'Haven Crypts', kind: 'crypt', biome: 'ruins',
+      difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 13300, y: 10100,
       trail: [[10500, 11750], [11700, 11100], [12700, 10600], [13300, 10100]],
+      hallRoster: [{ type: 'skeleton', count: 2 }, { type: 'cultist', count: 1 }],
+      sanctumRoster: [{ type: 'lich', count: 1 }, { type: 'skeleton', count: 1 }, { type: 'wraith', count: 1 }],
+      boss: 'lich',
     },
     {
-      id: 'sunken', name: 'Sunken Hollow', x: 2600, y: 12200, glow: '#ffd98a', clearR: 230,
+      id: 'sunken_hollow', name: 'Sunken Hollow', short: 'Sunken', kind: 'cave', biome: 'mirebog',
+      difficulty: 'hot', glow: '#ffd98a', clearR: 230, x: 2600, y: 12200,
       trail: [[6000, 13350], [4600, 13150], [3400, 12850], [2600, 12200]],
+      hallRoster: [{ type: 'zombie', count: 2 }, { type: 'spider', count: 1 }],
+      sanctumRoster: [{ type: 'wraith', count: 2 }, { type: 'cultist', count: 1 }, { type: 'spider', count: 1 }],
+      boss: null,
     },
     {
-      id: 'silverwater', name: 'Silverwater Grotto', x: 16300, y: 15250, glow: '#7fd4ff', clearR: 230,
-      trail: [[15600, 14800], [16000, 14950], [16300, 15250]],
+      id: 'silverwater_grotto', name: 'Silverwater Grotto', short: 'Grotto', kind: 'cave', biome: 'shore',
+      difficulty: 'mid', glow: '#7fd4ff', clearR: 230, x: 16000, y: 15350,
+      trail: [[15600, 14800], [15800, 15050], [16000, 15350]],
+      hallRoster: [{ type: 'spider', count: 2 }, { type: 'raider', count: 1 }],
+      sanctumRoster: [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }],
+      boss: null,
+    },
+    {
+      id: 'stone_mine', name: 'Stone Mine', short: 'Stone Mine', kind: 'mine', biome: 'pines',
+      difficulty: 'mid', glow: '#ffb066', clearR: 230, x: 5600, y: 2800,
+      trail: [[4620, 5120], [5000, 4300], [5350, 3500], [5600, 2800]],
+      hallRoster: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'goblin', count: 1 }, { type: 'cultist', count: 1 }],
+      boss: null,
+    },
+    {
+      id: 'spider_den', name: 'Spider Den', short: 'Spider Den', kind: 'cave', biome: 'pines',
+      difficulty: 'mid', glow: '#8fe4b0', clearR: 230, x: 9500, y: 1400,
+      trail: [[11930, 1800], [11200, 1600], [10400, 1480], [9800, 1430], [9500, 1400]],
+      hallRoster: [{ type: 'spider', count: 2 }, { type: 'goblin', count: 1 }],
+      sanctumRoster: [{ type: 'spider', count: 2 }, { type: 'wraith', count: 1 }, { type: 'raider', count: 1 }],
+      boss: null,
+    },
+    {
+      id: 'stilt_crypt', name: 'Stilt Crypt', short: 'Stilt Crypt', kind: 'crypt', biome: 'mirebog',
+      difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 7700, y: 11600,
+      trail: [[6900, 11280], [7300, 11450], [7700, 11600]],
+      hallRoster: [{ type: 'zombie', count: 2 }, { type: 'wraith', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'skeleton', count: 1 }, { type: 'cultist', count: 1 }],
+      boss: null,
+    },
+    {
+      id: 'gloomfang_cave', name: 'Gloomfang Cave', short: 'Gloomfang', kind: 'cave', biome: 'highlands',
+      difficulty: 'hot', glow: '#c8a2ff', clearR: 230, x: 15900, y: 4800,
+      trail: [[15040, 3600], [15300, 4000], [15650, 4350], [15900, 4800]],
+      hallRoster: [{ type: 'raider', count: 2 }, { type: 'goblin', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }],
+      boss: null,
     },
   ];
+  // Existing cave-entrance systems (trails, prop clearing, key stashes, minimap
+  // markers) read RS.CAVE_ENTRANCES; the dungeon table now feeds them.
+  RS.CAVE_ENTRANCES = RS.DUNGEONS;
 
   // -------------------------------------------- far-visible landmarks
   // Ruined watchtowers, giant dead trees, lit shrines and smoke-pluming signal

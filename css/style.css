@@ -2548,6 +2548,7 @@ html,body{background:#0f0a05}
   box-shadow:0 0 4px rgba(143,228,160,.8);border:1px solid rgba(0,0,0,.4);
 }
 #hud .tz-dot.active{background:#ffd166;box-shadow:0 0 6px rgba(255,209,102,.9)}
+#hud .tz-dot.dungeon{background:#8fd8ff;box-shadow:0 0 6px rgba(143,216,255,.9)}
 #hud .tz-text{
   flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
   font:700 9px/1.2 Georgia, serif;color:#f1e7cf;letter-spacing:.03em;
@@ -3058,6 +3059,10 @@ html,body{background:#0f0a05}
 #hud .interact-prompt.journal .ip-key{background:linear-gradient(180deg,#ffe27a,#c98a1c);color:#241506;border-color:#a67a20}
 #hud .interact-prompt.journal .ip-label{color:#ffe9b0}
 #hud .aux-btn.journal{border-color:#ffd166;color:#ffe9b0;background:rgba(52,38,16,.88)}
+#hud .interact-prompt.portal{border-color:#7fd4ff;box-shadow:0 5px 16px rgba(0,0,0,.5),0 0 18px rgba(127,212,255,.3),inset 0 1px 0 rgba(235,250,255,.3)}
+#hud .interact-prompt.portal .ip-key{background:linear-gradient(180deg,#c9f2ff,#3a8fc4);color:#08131c;border-color:#2e7ba8}
+#hud .interact-prompt.portal .ip-label{color:#d9f4ff}
+#hud .aux-btn.portal{border-color:#7fd4ff;color:#d9f4ff;background:rgba(18,40,56,.86)}
 
 /* Active shrine buff + campfire rest pills, tucked under the top-left cluster. */
 #hud .hud-buffs{

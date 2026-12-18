@@ -456,6 +456,7 @@
     this.paths = buildRegionPaths(this.region);
     this.landmarks = RS.LANDMARKS || [];
     this.caveEntrances = RS.CAVE_ENTRANCES || [];
+    this.dungeons = RS.DUNGEONS || this.caveEntrances;
     this.crossroads = RS.CROSSROADS || [];
     this.landmarkFx = [];
     this.floorPatches = [];
@@ -1223,18 +1224,87 @@
   };
 
   World.prototype._buildCaveEntrance = function (cv) {
+    const kind = cv.kind || 'cave';
     const rock = { color: '#686b62', alpha: 0.46 };
     const x = cv.x, y = cv.y;
-    // A dark tinted low wall reads as a cave mouth, framed by rock pillars
-    // and boulders, with a brazier lighting the entrance.
-    this._addWall('props/ruin-wall-low', x, y - 24, 0.7, 'low', {
-      flip: false, tint: { color: '#14110c', alpha: 0.92 },
-      shadow: { rx: 130, ry: 22, ox: 0, oy: 5, alpha: 0.4 },
-    });
-    this._addPillar('props/ruin-pillar-tall', x - 135, y - 6, 0.7, { tint: rock, r: 30, flip: false });
-    this._addPillar('props/ruin-pillar-tall', x + 135, y - 6, 0.7, { tint: rock, r: 30, flip: true });
-    this._addBoulder('props/rocks-mossy-boulders', x - 190, y + 16, 0.52, true, { tint: rock });
-    this._addBoulder('props/rocks-mossy-boulders', x + 190, y + 16, 0.5, false, { tint: rock });
+
+    if (kind === 'mine') {
+      // Timber adit: dark mouth wall, heavy timber posts, a timber headframe
+      // slab rising behind the mouth and mossy rock buttresses.
+      const timber = { color: '#8a6a42', alpha: 0.78 };
+      const beamTint = { color: '#7a5a36', alpha: 0.84 };
+      const rockMine = { color: '#6e5e44', alpha: 0.5 };
+      this._addWall('props/ruin-wall-low', x, y - 24, 0.82, 'low', {
+        flip: false, tint: { color: '#1c150c', alpha: 0.9 },
+        shadow: { rx: 150, ry: 24, ox: 0, oy: 5, alpha: 0.42 },
+      });
+      this._addPillar('props/ruin-pillar-short', x - 128, y - 10, 0.62, { tint: timber, r: 26, flip: false });
+      this._addPillar('props/ruin-pillar-short', x + 128, y - 10, 0.62, { tint: timber, r: 26, flip: true });
+      // Headframe timber beam over the adit (decorative, no collider).
+      this._addProp('props/ruin-wall-low', x, y - 150, 0.44, {
+        tint: beamTint,
+        shadow: { rx: 120, ry: 16, ox: 0, oy: 4, alpha: 0.32 },
+      });
+      // Taller rock pillars behind the posts make the adit read from afar.
+      this._addPillar('props/ruin-pillar-tall', x - 265, y - 40, 0.52, {
+        tint: rockMine, r: 30, flip: false, noCollider: true,
+        shadow: { rx: 44, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
+      });
+      this._addPillar('props/ruin-pillar-tall', x + 265, y - 40, 0.52, {
+        tint: rockMine, r: 30, flip: true, noCollider: true,
+        shadow: { rx: 44, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
+      });
+      this._addBoulder('props/rocks-mossy-boulders', x - 205, y + 16, 0.54, true, { tint: rockMine });
+      this._addBoulder('props/rocks-mossy-boulders', x + 205, y + 16, 0.52, false, { tint: rockMine });
+      this._addBoulder('props/rocks-mossy-boulders', x - 305, y - 10, 0.42, true, { tint: rockMine });
+      this._addBoulder('props/rocks-mossy-boulders', x + 305, y - 10, 0.4, false, { tint: rockMine });
+    } else if (kind === 'crypt') {
+      // Stone crypt facade: corner walls and a pediment slab behind a dark
+      // mouth wall, framed by stone pillars, mossy boulders and a brazier.
+      const stone = { color: '#5c5b68', alpha: 0.5 };
+      const stoneDark = { color: '#3b3a48', alpha: 0.62 };
+      const stoneBack = { color: '#2e2d3a', alpha: 0.72 };
+      this._addWall('props/ruin-wall-corner', x - 170, y - 10, 0.56, 'corner', { tint: stoneDark, flip: false });
+      this._addWall('props/ruin-wall-corner', x + 170, y - 10, 0.56, 'corner', { tint: stoneDark, flip: true });
+      this._addProp('props/ruin-wall-low', x, y - 180, 0.55, {
+        tint: stoneBack,
+        shadow: { rx: 150, ry: 20, ox: 0, oy: 5, alpha: 0.38 },
+      });
+      this._addWall('props/ruin-wall-low', x, y - 24, 0.9, 'low', {
+        flip: false, tint: { color: '#161422', alpha: 0.92 },
+        shadow: { rx: 160, ry: 24, ox: 0, oy: 5, alpha: 0.44 },
+      });
+      this._addPillar('props/ruin-pillar-tall', x - 135, y - 6, 0.72, { tint: stone, r: 30, flip: false });
+      this._addPillar('props/ruin-pillar-tall', x + 135, y - 6, 0.72, { tint: stone, r: 30, flip: true });
+      this._addBoulder('props/rocks-mossy-boulders', x - 205, y + 16, 0.5, true, { tint: stone });
+      this._addBoulder('props/rocks-mossy-boulders', x + 205, y + 16, 0.48, false, { tint: stone });
+    } else {
+      // Cave mouth: dark tinted low wall framed by rock pillars, an overhang
+      // slab rising behind and mossy boulders.
+      this._addProp('props/ruin-wall-low', x, y - 170, 0.42, {
+        tint: rock,
+        shadow: { rx: 120, ry: 18, ox: 0, oy: 5, alpha: 0.36 },
+      });
+      this._addWall('props/ruin-wall-low', x, y - 24, 0.72, 'low', {
+        flip: false, tint: { color: '#14110c', alpha: 0.92 },
+        shadow: { rx: 132, ry: 22, ox: 0, oy: 5, alpha: 0.4 },
+      });
+      this._addPillar('props/ruin-pillar-tall', x - 135, y - 6, 0.7, { tint: rock, r: 30, flip: false });
+      this._addPillar('props/ruin-pillar-tall', x + 135, y - 6, 0.7, { tint: rock, r: 30, flip: true });
+      this._addPillar('props/ruin-pillar-tall', x - 265, y - 40, 0.56, {
+        tint: rock, r: 30, flip: false, noCollider: true,
+        shadow: { rx: 46, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
+      });
+      this._addPillar('props/ruin-pillar-tall', x + 265, y - 40, 0.56, {
+        tint: rock, r: 30, flip: true, noCollider: true,
+        shadow: { rx: 46, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
+      });
+      this._addBoulder('props/rocks-mossy-boulders', x - 190, y + 16, 0.52, true, { tint: rock });
+      this._addBoulder('props/rocks-mossy-boulders', x + 190, y + 16, 0.5, false, { tint: rock });
+      this._addBoulder('props/rocks-mossy-boulders', x - 300, y - 10, 0.4, true, { tint: rock });
+      this._addBoulder('props/rocks-mossy-boulders', x + 300, y - 10, 0.38, false, { tint: rock });
+    }
+
     // Brazier sits beside the trail end, clear of the road.
     let ux = 0, uy = -1;
     if (cv.trail && cv.trail.length >= 2) {
@@ -1245,7 +1315,7 @@
     }
     const nx = -uy, ny = ux;
     this._addFire('props/brazier', x + nx * 130 + ux * 20, y + ny * 130 + uy * 20, 0.34, 'brazier', 1, { smoke: true });
-    this.landmarkFx.push({ type: 'cave', x: x, y: y, color: cv.glow || '#7fd4ff', name: cv.name });
+    this.landmarkFx.push({ type: 'cave', kind: kind, x: x, y: y, color: cv.glow || '#7fd4ff', name: cv.name });
   };
 
   World.prototype._buildCrossroads = function () {
@@ -1726,7 +1796,10 @@
     const caves = this.caveEntrances || [];
     for (let i = 0; i < caves.length; i++) {
       const cv = caves[i];
-      patches.push(makeEllipse(cv.x, cv.y + 8, 104, 60, 0.05));
+      const kind = cv.kind || 'cave';
+      if (kind === 'mine') patches.push(makeEllipse(cv.x, cv.y + 8, 118, 66, 0.05));
+      else if (kind === 'crypt') patches.push(makeEllipse(cv.x, cv.y + 8, 126, 68, 0.05));
+      else patches.push(makeEllipse(cv.x, cv.y + 8, 104, 60, 0.05));
     }
     // Flagstone outcrops scattered through the woods, weighted by biome:
     // rocky highlands and old ruins are strewn with stone slabs, while the
@@ -2663,17 +2736,44 @@
       }
     }
 
-    // Cave entrances: dark mouth with a pale stone rim.
+    // Dungeon entrances: kind-coloured portal markers with a dark mouth and a
+    // glowing rim — mine (amber), crypt (violet), cave (emerald). They read at
+    // a glance on the minimap as places you can step inside.
     const caves = this.caveEntrances || [];
     for (let i = 0; i < caves.length; i++) {
       const cv = caves[i];
-      c.fillStyle = 'rgba(20,17,12,0.95)';
-      c.strokeStyle = 'rgba(220,210,180,0.9)';
-      c.lineWidth = 26;
+      const kind = cv.kind || 'cave';
+      const col = cv.glow || (kind === 'mine' ? '#ffb066' : (kind === 'crypt' ? '#c8a0ff' : '#8fe4b0'));
+      c.save();
+      c.globalAlpha = 0.5;
+      c.fillStyle = col;
       c.beginPath();
-      c.ellipse(cv.x, cv.y, 96, 62, 0, 0, TAU);
+      c.arc(cv.x, cv.y, 225, 0, TAU);
       c.fill();
+      c.globalAlpha = 1;
+      c.fillStyle = 'rgba(18,15,11,0.96)';
+      c.beginPath();
+      c.ellipse(cv.x, cv.y, 130, 84, 0, 0, TAU);
+      c.fill();
+      c.strokeStyle = col;
+      c.lineWidth = 42;
+      c.beginPath();
+      c.ellipse(cv.x, cv.y, 130, 84, 0, 0, TAU);
       c.stroke();
+      c.fillStyle = col;
+      if (kind === 'mine') {
+        c.fillRect(cv.x - 54, cv.y - 9, 108, 18);
+        c.fillRect(cv.x - 80, cv.y - 62, 20, 52);
+        c.fillRect(cv.x + 60, cv.y - 62, 20, 52);
+      } else if (kind === 'crypt') {
+        c.fillRect(cv.x - 14, cv.y - 44, 28, 88);
+        c.fillRect(cv.x - 50, cv.y - 12, 100, 18);
+      } else {
+        c.beginPath();
+        c.arc(cv.x, cv.y, 36, 0, TAU);
+        c.fill();
+      }
+      c.restore();
     }
 
     // Crossroads signpost markers.

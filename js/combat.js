@@ -268,6 +268,8 @@
     this.seed = ((r3 * 0xffffffff) >>> 0) || 1;
     this.lair = null;
     this.isBoss = false;
+    this.noRespawn = !!def.noRespawn;   // dungeon interior camps never respawn
+    this.isDungeonCamp = false;
     this.keyClaimed = false;   // cleared camps uncover a key stash once per raid
     this.def = def;
   }
@@ -1520,6 +1522,192 @@
     spawnBosses();
   };
 
+  // =====================================================================
+  // Dungeon interiors — a cave/crypt/mine entrance swaps the active world to
+  // a compact two-room DungeonWorld. The overworld state (world, enemies,
+  // camps, target) is parked on `_outer` while the raider is inside so the
+  // raid continues seamlessly when they leave through the exit gate.
+  // =====================================================================
+  Combat.prototype._spawnDungeonEnemies = function (session) {
+    if (!session || session.spawned) return;
+    session.spawned = true;
+    const world = session.world;
+    const def = session.def;
+    const tier = session.tier || RS.ZONE_TIERS.mid;
+    const zone = session.zone || world.zone;
+    const mod = world.modifier || null;
+    const enemyMul = mod && mod.enemyMul ? mod.enemyMul : 1;
+    const modEliteBoost = !!(mod && mod.eliteBoost);
+    const affixes = RS.CHAMPION_AFFIXES || [];
+    const rng = session.rng || (session.rng = U.mulberry32((world.seed ^ 0x51ed270b) >>> 0));
+    const pickAffix = function () { return affixes.length ? affixes[Math.floor(rng() * affixes.length)] : null; };
+    const enemies = session.enemies || (session.enemies = []);
+    const camps = session.camps || (session.camps = []);
+    const scaleRosterFn = (RS.Dungeons && RS.Dungeons.scaleRoster) || scaleCampRoster;
+    const duration = this.raid && this.raid.duration ? this.raid.duration : (CFG.raidDuration || 600);
+    const minSpawnDist = 170;
+
+    // Promotions climb with the dungeon tier; Gilded Hunt stacks its own
+    // boost on top of the tier cuts rather than replacing them.
+    const champCut = Math.min(0.85, (tier.champCut || 0.16) + (modEliteBoost ? 0.12 : 0));
+    const eliteCut = Math.min(0.95, (tier.eliteCut || 0.40) + (modEliteBoost ? 0.18 : 0));
+    const soloEliteChance = Math.min(0.9, Math.max(tier.soloElite || 0.25, modEliteBoost ? 0.5 : 0));
+
+    function spotOk(px, py, edef, camp) {
+      if (world.isBlocked(px, py, edef.r + 8)) return false;
+      if (world.campfireAt && world.campfireAt(px, py, edef.r + 26)) return false;
+      if (Math.hypot(px - camp.x, py - camp.y) > camp.radius) return false;
+      if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (Math.hypot(px - e.x, py - e.y) < edef.r + e.r + 16) return false;
+      }
+      return true;
+    }
+
+    function placeMember(edef, camp) {
+      if (spotOk(camp.x, camp.y, edef, camp)) return { x: camp.x, y: camp.y };
+      for (let tries = 0; tries < 80; tries++) {
+        const a = rng() * TAU;
+        const d = 20 + rng() * Math.max(40, camp.radius * 0.6);
+        const px = camp.x + Math.cos(a) * d;
+        const py = camp.y + Math.sin(a) * d;
+        if (spotOk(px, py, edef, camp)) return { x: px, y: py };
+      }
+      for (let d = camp.radius * 0.95; d >= 30; d -= 12) {
+        for (let k = 0; k < 28; k++) {
+          const a = (k / 28) * TAU + rng() * 0.1;
+          const px = camp.x + Math.cos(a) * d;
+          const py = camp.y + Math.sin(a) * d;
+          if (spotOk(px, py, edef, camp)) return { x: px, y: py };
+        }
+      }
+      return null;
+    }
+
+    function spawnInteriorCamp(campDef, roster, leaderMode) {
+      const camp = new Camp(campDef, zone, tier, duration, rng);
+      camp.isBoss = false;
+      camp.noRespawn = true;
+      camp.isDungeonCamp = true;
+      // Dungeon camps chase the raider across the whole chamber; the rooms are
+      // small so a long leash keeps guards fighting rather than giving up.
+      camp.leash = 12000;
+      camp.zone = zone;
+      camp.tier = tier;
+      camp.tierName = (zone && zone.tier) || (def.difficulty === 'hot' ? 'hot' : 'mid');
+      camps.push(camp);
+      const mul = (tier.enemyMul || 1) * enemyMul;
+      const scaled = scaleRosterFn(roster || [], mul);
+      let nonBossTotal = 0;
+      let hasBoss = false;
+      for (let i = 0; i < scaled.length; i++) {
+        const rdef = RS.ENEMY_TYPES[scaled[i].type];
+        if (!rdef) continue;
+        if (rdef.boss) hasBoss = true;
+        else nonBossTotal += scaled[i].count;
+      }
+      let nonBossPlaced = 0;
+      for (let i = 0; i < scaled.length; i++) {
+        const s = scaled[i];
+        const edef = RS.ENEMY_TYPES[s.type];
+        if (!edef) continue;
+        for (let k = 0; k < s.count; k++) {
+          const spot = placeMember(edef, camp);
+          if (!spot) continue;
+          let rank = 'normal';
+          let affix = null;
+          if (edef.boss) {
+            rank = 'boss';
+          } else {
+            const leader = nonBossPlaced === 0;
+            nonBossPlaced++;
+            if (leader) {
+              if (leaderMode === 'champion') { rank = 'champion'; affix = pickAffix(); }
+              else if (leaderMode === 'elite' || hasBoss) rank = 'elite';
+              else if (nonBossTotal >= 3) rank = 'elite';
+              else if (rng() < soloEliteChance) rank = 'elite';
+            } else if (nonBossTotal >= 3) {
+              const roll = rng();
+              if (roll < champCut) { rank = 'champion'; affix = pickAffix(); }
+              else if (roll < eliteCut) rank = 'elite';
+            } else if (nonBossTotal === 2 && rng() < soloEliteChance) {
+              rank = 'elite';
+            }
+          }
+          const en = new Enemy(s.type, spot.x, spot.y, rng, world, zone, tier, camp);
+          if (rank === 'boss') en.promote('boss', null);
+          else if (rank === 'champion') en.promote('champion', affix);
+          else if (rank === 'elite') en.promote('elite', null);
+          camp.members.push(en);
+          camp.spawnPlan.push({ type: s.type, x: spot.x, y: spot.y, rank: rank, affix: affix });
+          enemies.push(en);
+        }
+      }
+    }
+
+    const hallRoster = def.hallRoster || [];
+    const sanctumRoster = def.sanctumRoster || [];
+    let sanctumHasBoss = false;
+    for (let i = 0; i < sanctumRoster.length; i++) {
+      const d = RS.ENEMY_TYPES[sanctumRoster[i].type];
+      if (d && d.boss) sanctumHasBoss = true;
+    }
+    const hall = world.hallCamp || { x: 620, y: 1160, radius: 230 };
+    const sanctum = world.sanctumCamp || { x: 1720, y: 630, radius: 240 };
+    spawnInteriorCamp({
+      id: def.id + '_hall', kind: 'camp', name: def.name + ' Guard Hall',
+      x: hall.x, y: hall.y, radius: hall.radius, noRespawn: true,
+    }, hallRoster, 'elite');
+    spawnInteriorCamp({
+      id: def.id + '_sanctum', kind: 'camp', name: def.name + ' Sanctum',
+      x: sanctum.x, y: sanctum.y, radius: sanctum.radius, noRespawn: true,
+    }, sanctumRoster, sanctumHasBoss ? 'elite' : 'champion');
+  };
+
+  Combat.prototype.enterDungeonWorld = function (session, overworld) {
+    if (!session) return;
+    if (!this._outer) {
+      this._outer = {
+        world: this.world, enemies: this.enemies, camps: this.camps,
+        target: this.target, hover: this.hover,
+      };
+    }
+    this.world = session.world;
+    this.enemies = session.enemies || (session.enemies = []);
+    this.camps = session.camps || (session.camps = []);
+    this.target = null;
+    this.hover = null;
+    this.targetT = 0;
+    for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
+    this.fx.length = 0;
+    for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
+    if (!session.spawned) this._spawnDungeonEnemies(session);
+  };
+
+  Combat.prototype.exitDungeonWorld = function (session) {
+    if (session && session.enemies) {
+      for (let i = 0; i < session.enemies.length; i++) {
+        const e = session.enemies[i];
+        if (!e.alive || e.removed) continue;
+        e.giveUpAndReturn();
+      }
+    }
+    const outer = this._outer;
+    if (outer) {
+      this.world = outer.world;
+      this.enemies = outer.enemies;
+      this.camps = outer.camps;
+      this._outer = null;
+    }
+    this.target = null;
+    this.hover = null;
+    this.targetT = 0;
+    for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
+    this.fx.length = 0;
+    for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
+  };
+
   Combat.prototype.setTarget = function (en) {
     if (!en || !en.alive) return;
     this.target = en;
@@ -1787,7 +1975,7 @@
     const dur = this.raid && this.raid.duration ? this.raid.duration : CFG.raidDuration;
     for (let i = 0; i < this.camps.length; i++) {
       const camp = this.camps[i];
-      if (camp.isBoss) continue;
+      if (camp.isBoss || camp.noRespawn) continue;
       if (!camp.cleared) {
         let alive = 0;
         for (let j = 0; j < camp.members.length; j++) if (camp.members[j].alive) alive++;

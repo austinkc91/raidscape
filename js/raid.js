@@ -35,7 +35,12 @@
     this._py = null;
   }
 
-  Raid.prototype.update = function (dt, player) {
+  // `indoor` is true while the raider is inside a dungeon interior: the
+  // overworld extraction portals are not reachable, so progress decays and
+  // no zone counts as active. Late portals still open on schedule (the timer
+  // keeps running) and the raid can still end by death, timeout or extraction
+  // once back outside.
+  Raid.prototype.update = function (dt, player, indoor) {
     if (this.state !== 'active') return;
     this.elapsed += dt;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -49,15 +54,21 @@
     let top = null;
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
-      const d = Math.hypot(player.x - z.x, player.y - z.y);
-      z._dist = d;
       if (z.openAt > 0 && !z.open && this.elapsed >= z.openAt) z.open = true;
       z._wasInside = z.inside;
-      // Late portals stay sealed until they open: no extraction progress can
-      // accumulate while the ward is locked.
-      z.inside = z.open && d <= z.radius - 8;
-      if (z.inside) z.progress = Math.min(CFG.extractTime, z.progress + dt);
-      else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
+      if (indoor) {
+        z._dist = 0;
+        z.inside = false;
+        z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
+      } else {
+        const d = Math.hypot(player.x - z.x, player.y - z.y);
+        z._dist = d;
+        // Late portals stay sealed until they open: no extraction progress can
+        // accumulate while the ward is locked.
+        z.inside = z.open && d <= z.radius - 8;
+        if (z.inside) z.progress = Math.min(CFG.extractTime, z.progress + dt);
+        else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);
+      }
       if (z.progress > 0 && (!top || z.progress > top.progress)) top = z;
     }
     this.activeZone = top;
