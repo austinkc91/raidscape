@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v7';
+  const CACHE_VERSION = 'v8';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -18,6 +18,7 @@
     'icons/icon-192.png',
     'icons/icon-512.png',
     'icons/icon-maskable-512.png',
+    'vendor/three.min.js',
     'js/utils.js',
     'js/items.js',
     'js/data.js',
@@ -36,6 +37,7 @@
     'js/raid.js',
     'js/combat.js',
     'js/render.js',
+    'js/scene3d.js',
     'js/ui.js',
     'js/lootui.js',
     'js/pause.js',

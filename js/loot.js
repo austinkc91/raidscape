@@ -466,8 +466,18 @@
     const H = viewH || window.innerHeight || 800;
     const camX = cam ? cam.x + (cam.shakeX || 0) : con.x;
     const camY = cam ? cam.y + (cam.shakeY || 0) : con.y;
-    const screenX = (con.x - camX) * zoom + W / 2;
-    const screenY = (con.y - camY) * zoom + H / 2;
+    const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
+    let screenX, screenY;
+    if (s3d) {
+      // Project the container's top (mouth) from the 3D camera.
+      const sp = RS.Scene3D.containerScreen(con);
+      if (!sp.ok) return;
+      screenX = sp.x;
+      screenY = sp.y;
+    } else {
+      screenX = (con.x - camX) * zoom + W / 2;
+      screenY = (con.y - camY) * zoom + H / 2;
+    }
     // Only show labels when the container itself sits in the view; a chest
     // just below the bottom edge would otherwise pin its label to the HUD.
     if (screenX < 24 || screenX > W - 24 || screenY < 48 || screenY > H - 20) return;
@@ -480,15 +490,18 @@
     const step = compact ? 17 : 19;
     const padX = compact ? 12 : 16;
     const total = max * step - (step - ph);
-    // Stacked labels hug the chest mouth and grow upward, with the compact
-    // beams rising just past them, like the mockup's chest. They are
-    // counter-scaled so the text stays legible at any camera zoom: the chest
-    // base is the local origin, and local units are screen pixels.
-    const t0 = geo.labelTop * zoom - total;
+    // Stacked labels hug the chest mouth and grow upward. In 3D the container
+    // mouth projects to screenY, so the stack hangs just above it. Local units
+    // are screen pixels in both renderers.
+    const t0 = s3d ? -total - 4 : geo.labelTop * zoom - total;
 
     ctx.save();
-    ctx.translate(con.x, con.y);
-    ctx.scale(cs, cs);
+    if (s3d) {
+      ctx.translate(screenX, screenY);
+    } else {
+      ctx.translate(con.x, con.y);
+      ctx.scale(cs, cs);
+    }
     ctx.font = '700 ' + (compact ? 10 : 11) + 'px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -523,13 +536,23 @@
 
     let playerRect = null;
     if (player) {
-      const px = (player.x - camX) * zoom + W / 2;
-      const py = (player.y - camY) * zoom + H / 2;
-      const halfW = 44 * zoom;
-      playerRect = {
-        l: px - halfW, r: px + halfW,
-        t: py - 146 * zoom - 6, b: py + 8 * zoom,
-      };
+      if (s3d) {
+        const ps = RS.Scene3D.playerScreen(player);
+        if (ps.ok) {
+          playerRect = {
+            l: ps.x - 34, r: ps.x + 34,
+            t: ps.headY - 6, b: ps.feetY + 8,
+          };
+        }
+      } else {
+        const px = (player.x - camX) * zoom + W / 2;
+        const py = (player.y - camY) * zoom + H / 2;
+        const halfW = 44 * zoom;
+        playerRect = {
+          l: px - halfW, r: px + halfW,
+          t: py - 146 * zoom - 6, b: py + 8 * zoom,
+        };
+      }
     }
 
     const pad = 6;
@@ -3846,11 +3869,23 @@
       if (!nodeKind) {
         ryOff = sc.type === 'drop' ? 56 : (sc.type === 'wreck' ? 154 : (sc.type === 'locker' ? 126 : 142));
       }
-      // Counter-scaled so the ring keeps its size at any camera zoom.
       ctx.save();
-      ctx.translate(sc.x, sc.y);
-      ctx.scale(1 / zoom, 1 / zoom);
-      ctx.translate(0, -ryOff * zoom);
+      if (RS.Scene3D && RS.Scene3D.ready) {
+        // 3D: the ring floats above the projected container mouth.
+        const sp = RS.Scene3D.containerScreen(sc);
+        if (sp.ok) {
+          ctx.translate(sp.x, sp.y - 8);
+        } else {
+          const vw2 = viewW || window.innerWidth || 1280;
+          const vh2 = viewH || window.innerHeight || 800;
+          ctx.translate(vw2 / 2, vh2 / 2);
+        }
+      } else {
+        // Counter-scaled so the ring keeps its size at any camera zoom.
+        ctx.translate(sc.x, sc.y);
+        ctx.scale(1 / zoom, 1 / zoom);
+        ctx.translate(0, -ryOff * zoom);
+      }
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(20,14,8,0.85)';
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
