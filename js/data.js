@@ -56,61 +56,195 @@
     { id: 'wolf_matriarch', boss: 'wolf_matriarch', name: 'Wolf Matriarch',  short: 'Matriarch', x: 16800, y: 3900, radius: 560, color: '#9cc7ff' },
   ];
 
-  // ------------------------------------------------------------ danger zones
-  // The forest is split into named territories with clear danger tiers:
-  //   safe  — the drop-point clearing (lighter packs, plain loot)
-  //   mid   — the open forest lanes between ruins (standard packs)
-  //   hot   — glowing orange-ring pockets around the richest ruin yards:
-  //           denser, tougher packs, extra chests, higher-tier loot rolls.
-  // Coordinates are world pixels (centre of the territory circle) spread
-  // across the 24,000 x 16,000 Whispering Woods region.
+  // ------------------------------------------------------------ danger gradient
+  // Danger climbs the deeper you push from the drop point. The spawn clearing
+  // and its outskirts are SAFE, the woodland belt is MID, and the deep woods
+  // are HOT; named hot zones and boss lairs are always hot, while extraction
+  // gates sit in safe pockets so an early exit is always reachable.
+  // Each tier blends from its shallow values to its `*Deep` values as depth
+  // grows, so camp size, elite/champion promotions, enemy toughness, loot
+  // tiers, chest rolls and harvest yields all rise smoothly with distance.
+  RS.DANGER_GRADIENT = {
+    safeRadius: 2800,      // Haven clearing + safe outskirts around the drop point
+    midRadius: 6200,       // woodland belt between the spawn and the deep woods
+    deepRadius: 8000,      // full-depth hot woods
+    gateSafeRadius: 1050,  // calm pocket around every extraction gate (early exits)
+    lairPad: 120,          // boss lairs are hot right out to their ward ring
+  };
+
   RS.ZONE_TIERS = {
     safe: {
       rank: 0, label: 'SAFE', color: '#8fe4a0',
-      enemyMul: 0.8, eliteBoost: false, champCut: 0.10, eliteCut: 0.25, soloElite: 0.18,
-      hpMul: 1.0, dmgMul: 1.0,
-      lootTierBonus: 0, extraRolls: 0,
-      containerBaseTier: 1, containerTierBonus: 0,
+      enemyMul: 0.80, enemyMulDeep: 1.00,
+      eliteBoost: false,
+      champCut: 0.06, champCutDeep: 0.12,
+      eliteCut: 0.14, eliteCutDeep: 0.28,
+      soloElite: 0.10, soloEliteDeep: 0.22,
+      hpMul: 1.00, hpMulDeep: 1.06,
+      dmgMul: 1.00, dmgMulDeep: 1.03,
+      lootTierBonus: 0, lootTierBonusDeep: 0,
+      extraRolls: 0, extraRollsDeep: 0,
+      containerBaseTier: 1, containerTierBonus: 0, containerTierBonusDeep: 0,
       chests: 1, shrines: 0, lockers: 0,
-      nodeCount: 0, nodeYieldBonus: 0,
+      nodeCount: 0, nodeYieldBonus: 0, nodeYieldBonusDeep: 0,
     },
     mid: {
       rank: 1, label: 'MID', color: '#ffd166',
-      enemyMul: 1.0, eliteBoost: false, champCut: 0.16, eliteCut: 0.40, soloElite: 0.25,
-      hpMul: 1.12, dmgMul: 1.08,
-      lootTierBonus: 0, extraRolls: 0,
-      containerBaseTier: 2, containerTierBonus: 0,
+      enemyMul: 1.00, enemyMulDeep: 1.20,
+      eliteBoost: false,
+      champCut: 0.12, champCutDeep: 0.24,
+      eliteCut: 0.28, eliteCutDeep: 0.48,
+      soloElite: 0.22, soloEliteDeep: 0.34,
+      hpMul: 1.06, hpMulDeep: 1.20,
+      dmgMul: 1.03, dmgMulDeep: 1.10,
+      lootTierBonus: 0, lootTierBonusDeep: 0,
+      extraRolls: 0, extraRollsDeep: 1,
+      containerBaseTier: 2, containerTierBonus: 0, containerTierBonusDeep: 1,
       chests: 1, shrines: 1, lockers: 0,
-      nodeCount: 2, nodeYieldBonus: 0,
+      nodeCount: 2, nodeYieldBonus: 0, nodeYieldBonusDeep: 1,
     },
     hot: {
       rank: 2, label: 'HOT', color: '#ff8a4c',
-      enemyMul: 1.3, eliteBoost: true, champCut: 0.30, eliteCut: 0.60, soloElite: 0.40,
-      hpMul: 1.3, dmgMul: 1.18,
-      lootTierBonus: 1, extraRolls: 1,
-      containerBaseTier: 2, containerTierBonus: 1,
+      enemyMul: 1.20, enemyMulDeep: 1.50,
+      eliteBoost: true,
+      champCut: 0.24, champCutDeep: 0.40,
+      eliteCut: 0.48, eliteCutDeep: 0.68,
+      soloElite: 0.34, soloEliteDeep: 0.50,
+      hpMul: 1.20, hpMulDeep: 1.42,
+      dmgMul: 1.10, dmgMulDeep: 1.22,
+      lootTierBonus: 1, lootTierBonusDeep: 1,
+      extraRolls: 1, extraRollsDeep: 2,
+      containerBaseTier: 2, containerTierBonus: 1, containerTierBonusDeep: 2,
       chests: 2, shrines: 2, lockers: 1,
-      nodeCount: 3, nodeYieldBonus: 1,
+      nodeCount: 3, nodeYieldBonus: 1, nodeYieldBonusDeep: 2,
     },
   };
 
+  // Named territories still carry their own tier identity: hot territories
+  // (and boss lairs) are always hot, the haven clearing caps at safe, and mid
+  // territories follow the depth gradient (so the deep Reliquary Fen is hot).
   RS.DANGER_ZONES = [
-    // Hot zones: glowing orange rings around the richest ruin pockets.
+    // Hot zones: glowing orange rings around the deepest, richest ruin pockets.
     { id: 'emberdeep',  name: 'Emberdeep Hollow',   short: 'Ember',   tier: 'hot',  x: 15040, y: 3500,  radius: 2000 },
     { id: 'bloodfen',   name: 'Bloodfen Barrow',    short: 'Blood',   tier: 'hot',  x: 17120, y: 11600, radius: 2000 },
     { id: 'witchlight', name: 'Witchlight Ossuary', short: 'Witch',   tier: 'hot',  x: 2240,  y: 5340,  radius: 2000 },
-    // Mid zones: open forest lanes and the secondary ruin yards.
+    { id: 'reliquary',  name: 'Reliquary Fen',      short: 'Reliq',   tier: 'hot',  x: 4200,  y: 11500, radius: 2200 },
+    // Mid zones: woodland belt around the drop point.
     { id: 'mossback',   name: 'Mossback Downs',     short: 'Mossback', tier: 'mid', x: 9800,  y: 3000,  radius: 1800 },
     { id: 'wardens',    name: "Warden's March",     short: 'Wardens', tier: 'mid',  x: 6450,  y: 7600,  radius: 2200 },
-    { id: 'reliquary',  name: 'Reliquary Fen',      short: 'Reliq',   tier: 'mid',  x: 4200,  y: 11500, radius: 2200 },
     { id: 'mirefen',    name: 'Mirefen Hollow',     short: 'Mire',    tier: 'mid',  x: 10000, y: 13800, radius: 1600 },
     // Safe zone: the drop-point clearing and its outskirts.
     { id: 'haven',      name: "Wayfarer's Rest",    short: 'Haven',   tier: 'safe', x: 11900, y: 8000,  radius: 1500 },
   ];
 
+  // Gradient ring descriptors returned by DangerZones.at() for points outside
+  // the named territories (so every point maps to a territory-like record).
+  RS.DANGER_RINGS = {
+    safe: { id: 'outskirts', name: 'Safe Outskirts', short: 'Outskirts', tier: 'safe' },
+    mid:  { id: 'midwoods',  name: 'Mid Woods',      short: 'Mid Woods', tier: 'mid' },
+    hot:  { id: 'deepwoods', name: 'Deep Woods',     short: 'Deep Woods', tier: 'hot' },
+  };
+
+  function dangerLerp(base, key, t) {
+    const a = base[key] !== undefined ? base[key] : 0;
+    const b = base[key + 'Deep'] !== undefined ? base[key + 'Deep'] : a;
+    return a + (b - a) * t;
+  }
+
+  function dangerLerpInt(base, key, t) {
+    return Math.round(dangerLerp(base, key, t));
+  }
+
+  // Resolve the danger tier and depth progress (0..1) for a point. Order:
+  //   1. extraction gate pocket -> safe (early exit outposts)
+  //   2. boss lair -> hot (full depth)
+  //   3. named hot territory -> hot (full depth)
+  //   4. gradient band from the drop point (safe -> mid -> hot)
+  //   5. named safe territory caps at safe; mid territories follow the band.
+  function resolveDanger(x, y, zones) {
+    const grad = RS.DANGER_GRADIENT || {};
+    const spawn = RS.SPAWN || { x: 0, y: 0 };
+    const dist = Math.hypot(x - spawn.x, y - spawn.y);
+    const safeR = grad.safeRadius || 2800;
+    const midR = grad.midRadius || 6200;
+    const deepR = grad.deepRadius || 8000;
+
+    const gateR = grad.gateSafeRadius || 1050;
+    const gates = RS.ZONES || [];
+    for (let i = 0; i < gates.length; i++) {
+      if (Math.hypot(x - gates[i].x, y - gates[i].y) <= gates[i].radius + gateR) {
+        return { name: 'safe', t: 0, dist: dist, source: 'gate' };
+      }
+    }
+
+    const lairs = RS.BOSS_LAIRS || [];
+    const lairPad = grad.lairPad !== undefined ? grad.lairPad : 120;
+    for (let i = 0; i < lairs.length; i++) {
+      if (Math.hypot(x - lairs[i].x, y - lairs[i].y) <= lairs[i].radius + lairPad) {
+        return { name: 'hot', t: 1, dist: dist, source: 'lair' };
+      }
+    }
+
+    const list = zones || RS.DANGER_ZONES || [];
+    let zone = null, zoneRank = -1, zoneDist = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const z = list[i];
+      const d = Math.hypot(x - z.x, y - z.y);
+      if (d <= z.radius) {
+        const rank = (RS.ZONE_TIERS[z.tier] || RS.ZONE_TIERS.mid).rank;
+        if (rank > zoneRank || (rank === zoneRank && d < zoneDist)) {
+          zone = z; zoneRank = rank; zoneDist = d;
+        }
+      }
+    }
+    if (zone && zone.tier === 'hot') {
+      return { name: 'hot', t: 1, dist: dist, source: 'zone', zone: zone };
+    }
+
+    let name, t;
+    if (dist <= safeR) {
+      name = 'safe'; t = safeR > 0 ? dist / safeR : 0;
+    } else if (dist <= midR) {
+      name = 'mid'; t = (dist - safeR) / (midR - safeR);
+    } else {
+      name = 'hot'; t = deepR > midR ? Math.min(1, (dist - midR) / (deepR - midR)) : 1;
+    }
+    if (zone && zone.tier === 'safe') {
+      name = 'safe'; t = safeR > 0 ? Math.min(1, dist / safeR) : 0;
+    } else if (zone && zone.tier === 'mid' && name === 'safe') {
+      name = 'mid'; t = 0;
+    }
+    t = Math.max(0, Math.min(1, t));
+    return { name: name, t: t, dist: dist, source: zone ? 'zone' : 'gradient', zone: zone };
+  }
+
+  function buildDangerTier(res) {
+    const base = RS.ZONE_TIERS[res.name] || RS.ZONE_TIERS.mid;
+    const t = res.t;
+    const tier = Object.assign({}, base);
+    tier.key = res.name;
+    tier.depth = t;
+    tier.enemyMul = dangerLerp(base, 'enemyMul', t);
+    tier.hpMul = dangerLerp(base, 'hpMul', t);
+    tier.dmgMul = dangerLerp(base, 'dmgMul', t);
+    tier.champCut = dangerLerp(base, 'champCut', t);
+    tier.eliteCut = dangerLerp(base, 'eliteCut', t);
+    tier.soloElite = dangerLerp(base, 'soloElite', t);
+    tier.lootTierBonus = dangerLerpInt(base, 'lootTierBonus', t);
+    tier.extraRolls = dangerLerpInt(base, 'extraRolls', t);
+    tier.containerTierBonus = dangerLerpInt(base, 'containerTierBonus', t);
+    tier.nodeYieldBonus = dangerLerpInt(base, 'nodeYieldBonus', t);
+    return tier;
+  }
+
   RS.DangerZones = {
     tiers: RS.ZONE_TIERS,
     list: RS.DANGER_ZONES,
+    rings: RS.DANGER_RINGS,
+    gradient: RS.DANGER_GRADIENT,
+    // Low-allocation point lookup for per-frame callers (minimap): returns the
+    // raw territory (or null) plus resolved tier name and depth progress.
+    resolve: function (x, y, zones) { return resolveDanger(x, y, zones); },
     // Clone the base territory layout for a region, applying its zone names.
     forRegion: function (region) {
       const names = region && region.zoneNames;
@@ -128,34 +262,60 @@
         return copy;
       });
     },
-    tierOf: function (zone) {
-      return RS.ZONE_TIERS[(zone && zone.tier) || 'mid'] || RS.ZONE_TIERS.mid;
+    zoneId: function (zone) { return zone ? zone.id : null; },
+    depthAt: function (x, y) {
+      const spawn = RS.SPAWN || { x: 0, y: 0 };
+      return Math.hypot(x - spawn.x, y - spawn.y);
     },
-    // Highest danger tier containing the point; falls back to the nearest
-    // territory (normalised by radius) so every point maps to a zone.
+    tierNameAt: function (x, y, zones) {
+      return resolveDanger(x, y, zones).name;
+    },
+    tierForPoint: function (x, y, zones) {
+      return buildDangerTier(resolveDanger(x, y, zones));
+    },
+    // Danger tier for a territory or resolved zone. Raw territory records
+    // resolve the gradient at their centre (cached); wrappers from at() carry
+    // the point-specific tier in `_tier`.
+    tierOf: function (zone) {
+      if (!zone) return RS.ZONE_TIERS.mid;
+      if (zone._tier) return zone._tier;
+      if (zone.x !== undefined && zone.y !== undefined) {
+        if (!zone._gradientTier) {
+          zone._gradientTier = buildDangerTier(resolveDanger(zone.x, zone.y, RS.DANGER_ZONES));
+        }
+        return zone._gradientTier;
+      }
+      return RS.ZONE_TIERS[zone.tier] || RS.ZONE_TIERS.mid;
+    },
+    // Territory (or gradient ring) at a point, carrying the gradient-resolved
+    // tier for that exact spot in `_tier`.
     at: function (zones, x, y) {
       zones = zones || RS.DANGER_ZONES;
-      if (!zones || !zones.length) return null;
-      let best = null, bestRank = -1, bestDist = Infinity;
-      let nearest = null, nearestNorm = Infinity;
-      for (let i = 0; i < zones.length; i++) {
-        const z = zones[i];
-        const d = Math.hypot(x - z.x, y - z.y);
-        if (d <= z.radius) {
-          const rank = RS.ZONE_TIERS[z.tier] ? RS.ZONE_TIERS[z.tier].rank : 1;
-          if (rank > bestRank || (rank === bestRank && d < bestDist)) {
-            best = z;
-            bestRank = rank;
-            bestDist = d;
-          }
-        }
-        const norm = d / (z.radius || 1);
-        if (norm < nearestNorm) {
-          nearestNorm = norm;
-          nearest = z;
-        }
+      const res = resolveDanger(x, y, zones);
+      const base = res.zone;
+      let out;
+      if (base) {
+        out = {
+          id: base.id, name: base.name, short: base.short,
+          tier: res.name, baseTier: base.tier,
+          x: base.x, y: base.y, radius: base.radius,
+          gradient: true,
+        };
+      } else {
+        const ring = RS.DANGER_RINGS[res.name] || RS.DANGER_RINGS.mid;
+        const spawn = RS.SPAWN || { x: 0, y: 0 };
+        const grad = RS.DANGER_GRADIENT || {};
+        const rad = res.name === 'safe' ? grad.safeRadius : (res.name === 'mid' ? grad.midRadius : grad.deepRadius);
+        out = {
+          id: ring.id, name: ring.name, short: ring.short,
+          tier: res.name, baseTier: ring.tier,
+          x: spawn.x, y: spawn.y, radius: rad || 0,
+          gradient: true,
+        };
       }
-      return best || nearest;
+      out._tier = buildDangerTier(res);
+      out._depth = res;
+      return out;
     },
   };
 

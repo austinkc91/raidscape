@@ -19,6 +19,9 @@
     biomeId: null,
     lastBiomeAnnouncedId: null,
     lastBiomeAnnounceT: -99,
+    dangerTier: null,
+    lastDangerAnnounced: null,
+    lastDangerAnnounceT: -99,
   };
 
   let titleWorld = null;
@@ -229,6 +232,11 @@
     state.biomeId = spawnBiome ? spawnBiome.id : null;
     state.lastBiomeAnnouncedId = state.biomeId;
     state.lastBiomeAnnounceT = state.time;
+    state.dangerTier = RS.DangerZones && RS.DangerZones.tierNameAt
+      ? RS.DangerZones.tierNameAt(player.x, player.y, world.dangerZones)
+      : null;
+    state.lastDangerAnnounced = state.dangerTier;
+    state.lastDangerAnnounceT = state.time;
     const controlsHint = input.isTouchUI()
       ? 'Cast spells · tap foes with Attack · loot chests & nodes · extract'
       : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · H heal · I pack';
@@ -383,6 +391,26 @@
       if (!frozen) {
         camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
         player.update(dt, input, world, camera, W, H, onStep);
+
+        // danger gradient: announce the depth band when pushing deeper or
+        // falling back to the safe outskirts (float only, so it never clobbers
+        // the biome banner's follow-up hint).
+        const dangerKey = RS.DangerZones && RS.DangerZones.tierNameAt
+          ? RS.DangerZones.tierNameAt(player.x, player.y, world.dangerZones)
+          : null;
+        if (dangerKey && dangerKey !== state.dangerTier) {
+          state.dangerTier = dangerKey;
+          const rapidDanger = state.lastDangerAnnounced === dangerKey &&
+            state.time - state.lastDangerAnnounceT < 1.5;
+          if (!rapidDanger) {
+            state.lastDangerAnnounced = dangerKey;
+            state.lastDangerAnnounceT = state.time;
+            const tdef = RS.ZONE_TIERS[dangerKey] || RS.ZONE_TIERS.mid;
+            const label = dangerKey === 'safe' ? 'SAFE OUTSKIRTS'
+              : (dangerKey === 'mid' ? 'MID WOODS' : 'DEEP WOODS');
+            RS.Render.spawnFloat(label, player.x, player.y - 64, tdef.color || '#ffe066', 16);
+          }
+        }
 
         // biome region entry: announce the region name when crossing a border
         const biome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;

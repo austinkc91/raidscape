@@ -1379,9 +1379,11 @@
         if (!rdef.boss) nonBossTotal += r.count;
         for (let k = 0; k < r.count; k++) queue.push(r.type);
       }
-      const champCut = modEliteBoost ? 0.30 : (tier.champCut || 0.16);
-      const eliteCut = modEliteBoost ? 0.62 : (tier.eliteCut || 0.40);
-      const soloEliteChance = modEliteBoost ? 0.5 : (tier.eliteBoost ? 0.4 : (tier.soloElite || 0.25));
+      // The gradient-resolved tier carries champion/elite cuts that climb with
+      // depth; Gilded Hunt stacks its own boost on top rather than replacing it.
+      const champCut = Math.min(0.85, (tier.champCut || 0.16) + (modEliteBoost ? 0.12 : 0));
+      const eliteCut = Math.min(0.95, (tier.eliteCut || 0.40) + (modEliteBoost ? 0.18 : 0));
+      const soloEliteChance = Math.min(0.9, Math.max(tier.soloElite || 0.25, modEliteBoost ? 0.5 : 0));
       let nonBossPlaced = 0;
       for (let i = 0; i < queue.length; i++) {
         const type = queue[i];
