@@ -1949,7 +1949,7 @@
         }
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.computeBoundingSphere();
+        mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
         this.propGroup.add(mesh);
         this._propMeshes.push(mesh);
