@@ -493,6 +493,9 @@
   // simple perpendicular detour when stuck on props. Integrates position.
   Enemy.prototype.steer = function (dt, c, tx, ty, speed) {
     const world = c.world;
+    // Swamp mud drags at every monster too — the same terrain multiplier the
+    // player walks under (0.58 inside Mirebog mud pools, 1 elsewhere).
+    if (world && world.moveMulAt) speed *= world.moveMulAt(this.x, this.y);
     if (this.slowT > 0) speed *= 0.62;
     let dx = tx - this.x, dy = ty - this.y;
     const dist = Math.hypot(dx, dy);
@@ -1321,7 +1324,13 @@
         roster = def.roster;
       } else {
         const tierName = (zone && zone.tier) || 'mid';
-        roster = (campRosters && campRosters[tierName]) || (RS.CAMP_ROSTERS && RS.CAMP_ROSTERS[tierName]) || null;
+        // Each biome region fields its own monsters in its camps. Biome rosters
+        // take priority; region campRosters and the global table are fallbacks.
+        const biome = world.biomeAt ? world.biomeAt(camp.x, camp.y) : null;
+        const biomeRosters = biome && biome.campRosters ? biome.campRosters : null;
+        roster = (biomeRosters && biomeRosters[tierName]) ||
+                 (campRosters && campRosters[tierName]) ||
+                 (RS.CAMP_ROSTERS && RS.CAMP_ROSTERS[tierName]) || null;
       }
       if (!roster || !roster.length) return [];
       const mul = (tier && tier.enemyMul ? tier.enemyMul : 1) * (camp.sizeMul || 1) * enemyMul;

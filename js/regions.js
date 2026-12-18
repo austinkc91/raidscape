@@ -301,6 +301,10 @@
       short: 'PINES',
       kicker: 'DEEP PINE WOODS',
       desc: 'Old pines and needle-strewn forest floor around Lumber Village and the Oldwood gate.',
+      harvest: 'wood',
+      harvestCount: 14,
+      campRosters: RS.BIOME_PACKS.pines,
+      hint: 'Chop Oldwood pines for logs · goblins and scavengers prowl here',
       poly: [[0, 0], [10800, 0], [9900, 4500], [9200, 6200], [7700, 7500], [0, 8700]],
       label: [4000, 3800],
       labelColor: '#bfe6a0',
@@ -360,6 +364,10 @@
       short: 'FROST',
       kicker: 'ROCKY HIGHLANDS',
       desc: 'Cold, stony uplands stepping up toward Frostpeak, dotted with boulders and frost-rimed pines.',
+      harvest: 'ore',
+      harvestCount: 12,
+      campRosters: RS.BIOME_PACKS.highlands,
+      hint: 'Mine rune ore veins · stone golems and cultists guard the foothills',
       poly: [[10800, 0], [24000, 0], [24000, 6300], [18400, 6000], [15600, 5600], [13200, 5200], [11500, 4900], [9900, 4500]],
       label: [19600, 1700],
       labelColor: '#d6ecff',
@@ -419,6 +427,10 @@
       short: 'MIREBOG',
       kicker: 'MURKY SWAMP',
       desc: 'A sodden bog of dead trees, reeds and slow mud pools that drag at every step.',
+      harvest: 'herb',
+      harvestCount: 12,
+      campRosters: RS.BIOME_PACKS.mirebog,
+      hint: 'Pick swamp herbs · mud pools slow you and every monster',
       poly: [[0, 8700], [7700, 7500], [8600, 7900], [9100, 9000], [9000, 10400], [8600, 16000], [0, 16000]],
       label: [4500, 14400],
       labelColor: '#d8e0a0',
@@ -478,6 +490,10 @@
       short: 'RUINS',
       kicker: 'OLD RUINS & VILLAGES',
       desc: 'The broken heart of the woods: tumbled walls, pillars and ruined village plots on warm stone-dust ground.',
+      harvest: 'scrap',
+      harvestCount: 10,
+      campRosters: RS.BIOME_PACKS.ruins,
+      hint: 'Gather ruined reliquaries · skeletons and cultists hold the ruins',
       poly: [[7700, 7500], [9200, 6200], [9900, 4500], [11500, 4900], [13200, 5200], [15600, 5600], [18400, 6000], [24000, 6300], [24000, 13100], [20000, 13500], [18200, 13100], [16600, 12800], [13200, 13000], [12600, 16000], [8600, 16000], [9000, 10400], [9100, 9000], [8600, 7900]],
       label: [14500, 9800],
       labelColor: '#ffdc9a',
@@ -538,6 +554,10 @@
       short: 'SHORE',
       kicker: 'LAKESHORE & RIVERBANK',
       desc: 'Pale sand and reeds along the Silverwater lake and the winding riverbank.',
+      harvest: 'fish',
+      harvestCount: 8,
+      campRosters: RS.BIOME_PACKS.shore,
+      hint: 'Fish the Silverwater shore · spiders and scavengers hunt the bank',
       poly: [[12600, 16000], [13200, 13000], [16600, 12800], [18200, 13100], [20000, 13500], [24000, 13100], [24000, 16000]],
       label: [19000, 15450],
       labelColor: '#d6f0e0',
@@ -634,6 +654,17 @@
     get: biomeFor,
     has: function (id) { return !!biomeFor(id); },
     inPoly: inPoly,
+    // Camp roster for a biome's danger tier (safe / mid / hot), or null.
+    rosterFor: function (id, tierName) {
+      const b = biomeFor(id);
+      if (!b || !b.campRosters) return null;
+      return b.campRosters[tierName] || null;
+    },
+    // Harvest resource node type placed in a biome.
+    harvestFor: function (id) {
+      const b = biomeFor(id);
+      return b && b.harvest ? b.harvest : null;
+    },
   };
 
   // ------------------------------------------------------------ raid modifiers

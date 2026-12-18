@@ -72,7 +72,7 @@
       lootTierBonus: 0, extraRolls: 0,
       containerBaseTier: 1, containerTierBonus: 0,
       chests: 1, shrines: 0, lockers: 0,
-      oreNodes: 0, scrapNodes: 0, nodeYieldBonus: 0,
+      nodeCount: 0, nodeYieldBonus: 0,
     },
     mid: {
       rank: 1, label: 'MID', color: '#ffd166',
@@ -81,7 +81,7 @@
       lootTierBonus: 0, extraRolls: 0,
       containerBaseTier: 2, containerTierBonus: 0,
       chests: 1, shrines: 1, lockers: 0,
-      oreNodes: 1, scrapNodes: 1, nodeYieldBonus: 0,
+      nodeCount: 2, nodeYieldBonus: 0,
     },
     hot: {
       rank: 2, label: 'HOT', color: '#ff8a4c',
@@ -90,7 +90,7 @@
       lootTierBonus: 1, extraRolls: 1,
       containerBaseTier: 2, containerTierBonus: 1,
       chests: 2, shrines: 2, lockers: 1,
-      oreNodes: 2, scrapNodes: 1, nodeYieldBonus: 1,
+      nodeCount: 3, nodeYieldBonus: 1,
     },
   };
 
@@ -200,6 +200,39 @@
     safe: [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 2 }],
     mid:  [{ type: 'skeleton', count: 2 }, { type: 'goblin', count: 1 }, { type: 'zombie', count: 1 }],
     hot:  [{ type: 'cultist', count: 2 }, { type: 'raider', count: 1 }, { type: 'skeleton', count: 1 }],
+  };
+
+  // Biome camp rosters: every biome region of Whispering Woods fields its own
+  // monsters. The roster is picked from the danger tier of the territory the
+  // camp sits in (safe / mid / hot) and is still scaled by tier enemyMul, camp
+  // kind sizeMul and the raid modifier. Camps with an explicit roster (such as
+  // the Lich den) keep their hand-placed roster.
+  RS.BIOME_PACKS = {
+    pines: {   // Oldwood Pines — goblins and scavengers (wolves once wolf art exists)
+      safe: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
+      mid:  [{ type: 'goblin', count: 2 }, { type: 'raider', count: 2 }],
+      hot:  [{ type: 'goblin', count: 3 }, { type: 'raider', count: 2 }],
+    },
+    mirebog: { // Mirebog swamp — zombies, spiders and wraiths
+      safe: [{ type: 'zombie', count: 2 }, { type: 'spider', count: 1 }],
+      mid:  [{ type: 'zombie', count: 2 }, { type: 'spider', count: 2 }, { type: 'wraith', count: 1 }],
+      hot:  [{ type: 'zombie', count: 2 }, { type: 'spider', count: 2 }, { type: 'wraith', count: 2 }],
+    },
+    ruins: {   // Ruined Haven — skeletons and cultists
+      safe: [{ type: 'skeleton', count: 2 }, { type: 'cultist', count: 1 }],
+      mid:  [{ type: 'skeleton', count: 2 }, { type: 'cultist', count: 2 }],
+      hot:  [{ type: 'skeleton', count: 3 }, { type: 'cultist', count: 2 }],
+    },
+    highlands: { // Frostpeak Foothills — golems and cultists
+      safe: [{ type: 'golem', count: 1 }, { type: 'cultist', count: 1 }],
+      mid:  [{ type: 'golem', count: 1 }, { type: 'cultist', count: 2 }],
+      hot:  [{ type: 'golem', count: 2 }, { type: 'cultist', count: 2 }],
+    },
+    shore: {   // Silverwater Shore — spiders and scavengers
+      safe: [{ type: 'spider', count: 2 }, { type: 'raider', count: 1 }],
+      mid:  [{ type: 'spider', count: 2 }, { type: 'raider', count: 2 }],
+      hot:  [{ type: 'spider', count: 3 }, { type: 'raider', count: 2 }],
+    },
   };
 
   // Hand-placed mob camps across Whispering Woods. Pack camps double as camp

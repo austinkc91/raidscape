@@ -394,7 +394,7 @@
           if (RS.UI.showRegionBanner && !rapidToggle) {
             state.lastBiomeAnnouncedId = biome.id;
             state.lastBiomeAnnounceT = state.time;
-            RS.UI.showRegionBanner(biome);
+            RS.UI.showRegionBanner(biome, biome.hint || null, 5.5);
             RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
             RS.Audio.regionEnter();
           }

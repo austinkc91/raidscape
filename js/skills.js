@@ -132,9 +132,9 @@
     },
     salvaging: {
       name: 'Gathering', icon: 'skill_salvaging', color: '#8fe4b0',
-      desc: 'XP from mining rune ore veins and gathering ruin rubble.',
+      desc: 'XP from chopping pines, mining ore, picking swamp herbs, fishing the shore and gathering ruin rubble.',
       unlocks: [
-        { level: 1,  name: 'Harvester',            text: 'Harvest ore veins and rubble for XP',   harvestMul: 1.00, yieldBonus: 0 },
+        { level: 1,  name: 'Harvester',            text: 'Harvest ore, logs, herbs, fish and rubble', harvestMul: 1.00, yieldBonus: 0 },
         { level: 5,  name: 'Sure Hands',           text: 'Harvest 15% faster',                    harvestMul: 0.85, yieldBonus: 0 },
         { level: 10, name: 'Efficient Gathering',  text: '+1 yield from every node',              harvestMul: 0.85, yieldBonus: 1 },
         { level: 20, name: 'Deep Pick I',          text: 'Harvest 30% faster',                    harvestMul: 0.70, yieldBonus: 1 },
