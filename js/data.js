@@ -263,6 +263,10 @@
   };
   RS.BRIDGE = { x: 5320, y: 5680, angle: 0.5, length: 660, width: 112 };
 
+  // Silverwater lake in the south-east lakeshore biome. The ellipse itself is
+  // impassable water; the wide pale sand shore around it is walkable.
+  RS.LAKE = { x: 18800, y: 14300, rx: 950, ry: 540, shore: 130 };
+
   // Small riverside forest villages built from ruin walls, pillars, campfires,
   // braziers and flagstone pads. `huts` are the ruined cottage centres.
   RS.VILLAGES = [

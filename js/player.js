@@ -245,7 +245,8 @@
     }
     this.sprinting = sprinting;
 
-    const maxSpeed = CFG.player.speed * (sprinting ? end.sprintMul : 1);
+    const terrainMul = (world && world.moveMulAt) ? world.moveMulAt(this.x, this.y) : 1;
+    const maxSpeed = CFG.player.speed * terrainMul * (sprinting ? end.sprintMul : 1);
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);

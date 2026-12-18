@@ -13,6 +13,7 @@
   let hintTimer = 0;
   let hintFade = 0;
   let hintVisible = false;
+  let hintNext = null;
   let touchLayout = null;
   let touchLayoutKey = '';
   let currentLoot = null;
@@ -708,20 +709,39 @@
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
       el.hint.classList.add('hidden');
-      el.hint.classList.remove('fading');
+      el.hint.classList.remove('fading', 'region');
       hintTimer = 0;
       hintFade = 0;
       hintVisible = false;
+      hintNext = null;
       closeItemMenu();
     }
   }
 
   function showHint(text, seconds) {
+    hintNext = null;
     el.hint.textContent = text;
-    el.hint.classList.remove('hidden', 'fading');
+    el.hint.classList.remove('hidden', 'fading', 'region');
+    el.hint.style.removeProperty('--rc');
     hintTimer = seconds;
     hintFade = 0;
     hintVisible = true;
+    positionHint();
+  }
+
+  // Announce arriving in a biome region: a gold-trimmed OSRS banner naming the
+  // region and its character, tinted with the region's minimap label colour.
+  // An optional follow-up hint is shown once the banner expires.
+  function showRegionBanner(b, thenText, thenSeconds) {
+    if (!el.hint || !b) return;
+    el.hint.textContent = b.name.toUpperCase() + ' — ' + String(b.kicker || '').toUpperCase();
+    el.hint.classList.remove('hidden', 'fading');
+    el.hint.classList.add('region');
+    el.hint.style.setProperty('--rc', b.labelColor || '#ffe066');
+    hintTimer = 3.2;
+    hintFade = 0;
+    hintVisible = true;
+    hintNext = thenText ? { text: thenText, seconds: thenSeconds || 6 } : null;
     positionHint();
   }
 
@@ -740,7 +760,15 @@
   function tick(dt) {
     if (hintTimer > 0) {
       hintTimer -= dt;
-      if (hintTimer <= 0) fadeHint();
+      if (hintTimer <= 0) {
+        if (hintNext) {
+          const nx = hintNext;
+          hintNext = null;
+          showHint(nx.text, nx.seconds);
+        } else {
+          fadeHint();
+        }
+      }
     } else if (hintFade > 0) {
       hintFade -= dt;
       if (hintFade <= 0) {
@@ -1086,6 +1114,40 @@
       c.lineTo(3.6, 2.6);
       c.closePath();
       c.fill();
+      c.restore();
+    }
+
+    // biome labels: the region name over each biome area, tinted by the biome
+    // label colour, with the player's current biome brighter and larger so
+    // walking into a new region reads on the minimap.
+    const biomes = RS.Biomes && RS.Biomes.list ? RS.Biomes.list : [];
+    const curBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
+    if (biomes.length) {
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < biomes.length; i++) {
+        const b = biomes[i];
+        if (!b.label) continue;
+        const px = x0 + b.label[0] * s, py = y0 + b.label[1] * s;
+        const cur = b === curBiome;
+        c.font = '700 ' + (cur ? 8.8 : 7.4) + 'px Georgia, serif';
+        c.lineWidth = cur ? 2.7 : 2.3;
+        c.strokeStyle = 'rgba(8,5,2,0.92)';
+        const text = String(b.short || b.name || '').toUpperCase();
+        c.strokeText(text, px, py);
+        c.globalAlpha = cur ? 1 : 0.68;
+        c.fillStyle = b.labelColor || '#f1e7cf';
+        c.fillText(text, px, py);
+        if (cur) {
+          c.globalAlpha = 0.9;
+          c.fillStyle = 'rgba(255,236,170,0.9)';
+          c.beginPath();
+          c.arc(px, py + 9.2, 1.25, 0, TAU);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      }
       c.restore();
     }
 
@@ -1530,6 +1592,7 @@
     resetCache,
     showScreen,
     showHint,
+    showRegionBanner,
     tick,
     updateTitleCareer,
     showResult,

@@ -669,6 +669,16 @@
     tone(1046.5, 1046.5, 0.28, 'sine', 0.03, 0.26);
   }
 
+  // A soft arrival chime when the raider crosses into a new biome region:
+  // a rising open fifth (D4 -> A4 -> D5) with a faint wind-wash.
+  function regionEnter() {
+    tone(293.66, 293.66, 0.55, 'sine', 0.045);
+    tone(440.0, 440.0, 0.6, 'triangle', 0.03, 0.05);
+    tone(587.33, 587.33, 0.7, 'sine', 0.026, 0.11);
+    tone(880.0, 880.0, 0.35, 'sine', 0.014, 0.19);
+    noise(0.55, 0.025, 1600, 0.9, 0.03, 340);
+  }
+
   // The ambient bed is built once and kept alive for the page lifetime; only
   // its gain is faded in/out. (Stopping/disconnecting live nodes mid-ramp can
   // upset some WebAudio implementations.)
@@ -778,7 +788,7 @@
     shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,
-    levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone,
+    levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter,
     ambientStart, ambientStop,
     applySettings, setVolume, setMuted, isMuted, getVolume,
   };
