@@ -219,7 +219,7 @@
         b.dx = e.clientX - b.ox;
         b.dy = e.clientY - b.oy;
         b.mag = Math.hypot(b.dx, b.dy);
-        b.engaged = b.mag >= DRAG_DEAD;
+        b.engaged = b.mag >= DRAG_DEAD / sensitivity();
         return;
       }
       if (e.pointerType !== 'touch') return;
@@ -354,12 +354,18 @@
     return v;
   };
 
+  function sensitivity() {
+    const s = RS.Save && RS.Save.data && RS.Save.data.settings;
+    const v = s && typeof s.sensitivity === 'number' ? s.sensitivity : 1;
+    return U.clamp(v, 0.4, 2.0);
+  }
+
   // Is the attack trigger held? Desktop: left mouse. Touch: right stick pushed
   // out, or the big Attack button held / dragged.
   Input.prototype.wantFire = function () {
     if (this.touchAttack) { this.touchAttackTap = false; return true; }
     if (this.touchAttackTap) { this.touchAttackTap = false; return true; }
-    if (this.right.active && this.right.mag > STICK_RADIUS * FIRE) return true;
+    if (this.right.active && this.right.mag > STICK_RADIUS * FIRE / sensitivity()) return true;
     if (!this.usedTouch || this.mouseActive) return this.mouse.down;
     return false;
   };
@@ -375,7 +381,7 @@
 
     const s = this.left;
     if (s.active && s.mag > STICK_RADIUS * DEAD) {
-      const m = Math.min(1, s.mag / STICK_RADIUS);
+      const m = Math.min(1, (s.mag / STICK_RADIUS) * sensitivity());
       const nx = s.dx / s.mag, ny = s.dy / s.mag;
       x += nx * m; y += ny * m;
     }

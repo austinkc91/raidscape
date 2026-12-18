@@ -3,7 +3,7 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 8;
+  const VERSION = 9;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
@@ -60,8 +60,9 @@
   function defaults() {
     return {
       version: VERSION,
-      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0 },
-      settings: { muted: false, volume: 0.7 },
+      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0, contracts: 0 },
+      settings: { muted: false, volume: 0.7, screenShake: true, sensitivity: 1.0 },
+      contracts: { day: '', completed: false, total: 0 },
       skills: defaultSkills(),
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
@@ -219,6 +220,7 @@
     out.stats.bestTimeLeft = num(st.bestTimeLeft, 0);
     out.stats.lootExtracted = num(st.lootExtracted, 0);
     out.stats.crafted = Math.floor(num(st.crafted, 0));
+    out.stats.contracts = Math.floor(num(st.contracts, 0));
     const se = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     // v5 stored a single `sound` boolean; treat sound:false as muted and keep
     // the familiar field name readable for older clients while adding volume.
@@ -226,6 +228,16 @@
     let vol = se.volume;
     if (typeof vol !== 'number' || !isFinite(vol)) vol = 0.7;
     out.settings.volume = U.clamp(vol, 0, 1);
+    out.settings.screenShake = se.screenShake !== false;
+    let sens = se.sensitivity;
+    if (typeof sens !== 'number' || !isFinite(sens)) sens = 1.0;
+    out.settings.sensitivity = U.clamp(sens, 0.4, 2.0);
+    // Daily contract progress; a missing/mismatched day resets the completion
+    // flag so a new contract is offered each day.
+    const cs = raw.contracts && typeof raw.contracts === 'object' ? raw.contracts : {};
+    out.contracts.day = typeof cs.day === 'string' ? cs.day : '';
+    out.contracts.completed = cs.completed === true;
+    out.contracts.total = Math.floor(num(cs.total, 0));
 
     // Skills: read current ids, then fold legacy combat/melee/crafting/endurance
     // XP forward so progress earned before the OSRS skill rework is never lost.
@@ -491,11 +503,31 @@
     return data.stats.crafted;
   }
 
+  // Mark today's daily contract complete and count it in career stats.
+  function recordContract(dayKey) {
+    data.contracts.day = dayKey || '';
+    data.contracts.completed = true;
+    data.contracts.total = Math.max(0, Math.floor(num(data.contracts.total, 0))) + 1;
+    data.stats.contracts = Math.max(0, Math.floor(num(data.stats.contracts, 0))) + 1;
+    save();
+    return data;
+  }
+
+  // Wipe the save back to a fresh raider (confirm-gated in the settings UI).
+  function resetSave() {
+    data = defaults();
+    try { window.localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    save();
+    return data;
+  }
+
   RS.Save = {
     load,
     save,
     recordRaid,
     recordCraft,
+    recordContract,
+    resetSave,
     stashCount,
     stashCountAny,
     stashValue,

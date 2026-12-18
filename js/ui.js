@@ -54,6 +54,7 @@
   function init() {
     el.title = document.getElementById('title');
     el.base = document.getElementById('base');
+    el.select = document.getElementById('raid-select');
     el.rotateOverlay = document.getElementById('rotate-overlay');
     el.hud = document.getElementById('hud');
     el.deploy = document.getElementById('deploy');
@@ -132,6 +133,8 @@
     el.resultTitle = document.getElementById('result-title');
     el.resultSub = document.getElementById('result-sub');
     el.resultStats = document.getElementById('result-stats');
+    el.resultLoot = document.getElementById('result-loot');
+    el.resultBonus = document.getElementById('result-bonus');
     el.resultXp = document.getElementById('result-xp');
     el.resultReturn = document.getElementById('result-return');
     el.resultRedeploy = document.getElementById('result-redeploy');
@@ -684,6 +687,10 @@
       el.base.classList.toggle('hidden', name !== 'base');
       el.base.setAttribute('aria-hidden', name !== 'base');
     }
+    if (el.select) {
+      el.select.classList.toggle('hidden', name !== 'select');
+      el.select.setAttribute('aria-hidden', name !== 'select');
+    }
     el.hud.classList.toggle('hidden', name !== 'raid');
     el.hud.setAttribute('aria-hidden', name !== 'raid');
     el.result.classList.toggle('hidden', name !== 'result');
@@ -741,21 +748,53 @@
     else el.titleCareer.textContent = 'TOTAL LEVEL ' + total + '  ·  RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
   }
 
+  function rarityColor(key) {
+    const r = RS.RARITY && RS.RARITY[key];
+    return r && r.color ? r.color : '#c9bda0';
+  }
+
+  function lootRows(list, mode) {
+    if (!list || !list.length) {
+      return '<div class="rl-empty">' + (mode === 'lost' ? 'Nothing in the pack' : 'No loot recovered') + '</div>';
+    }
+    let h = '';
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      h += '<div class="rl-row">' +
+        '<span class="rl-dot" style="background:' + rarityColor(it.rarity) + '"></span>' +
+        '<span class="rl-name">' + escHtml(it.name) + '</span>' +
+        '<span class="rl-qty">×' + it.count + '</span>' +
+        '<span class="rl-val">' + RS.Items.fmtValue(it.value) + '</span>' +
+        '</div>';
+    }
+    return h;
+  }
+
+  function lootGroup(title, list, sumLabel, mode) {
+    return '<div class="rl-group' + (mode === 'lost' ? ' lost' : '') + '">' +
+      '<div class="rl-head"><span>' + title + '</span><span>' + sumLabel + '</span></div>' +
+      lootRows(list, mode) + '</div>';
+  }
+
   function showResult(outcome, raid, saveData, summary, xpSummary) {
     const extracted = outcome === 'extracted';
     const killed = outcome === 'killed';
     const val = summary ? RS.Items.fmtValue(summary.value) : '0 gp';
     const cnt = summary ? String(summary.count) : '0';
+    const regionName = summary && summary.regionName ? summary.regionName : '';
+    const modName = summary && summary.modifierName ? summary.modifierName : '';
     el.resultCard.classList.toggle('mia', !extracted);
     el.resultCard.classList.toggle('kia', killed);
     el.resultCard.classList.toggle('extracted', extracted);
-    el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'YOU FELL IN THE RUINS' : 'TIME EXPIRED');
+    const outcomeKicker = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'YOU FELL IN THE RUINS' : 'TIME EXPIRED');
+    el.resultKicker.textContent = regionName ? regionName.toUpperCase() + ' · ' + outcomeKicker : outcomeKicker;
     el.resultTitle.textContent = extracted ? 'EXTRACTED' : (killed ? 'KILLED IN ACTION' : 'MISSING IN ACTION');
+    const modNote = modName && summary && summary.modifierId !== 'standard' ? ' · ' + modName : '';
     el.resultSub.textContent = extracted
-      ? 'You held the circle and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
+      ? 'You held the circle in ' + (regionName || 'the ruins') + modNote + ' and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
       : (killed
-        ? 'You were cut down in the raid. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
-        : 'The raid clock ran out before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
+        ? 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
+        : 'The raid clock ran out in ' + (regionName || 'the ruins') + modNote + ' before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
     const st = saveData.stats;
     const stats = [
@@ -775,9 +814,57 @@
     }
     el.resultStats.innerHTML = html;
 
+    // Itemised loot gained / lost with values.
+    if (el.resultLoot) {
+      let lh = '';
+      if (extracted) {
+        const gained = summary.gained || [];
+        let gv = 0;
+        for (let i = 0; i < gained.length; i++) gv += gained[i].value;
+        lh += lootGroup('LOOT GAINED', gained, gained.length + ' stacks · ' + RS.Items.fmtValue(gv), 'gained');
+        const gear = summary.gear || [];
+        if (gear.length) {
+          let rv = 0;
+          for (let i = 0; i < gear.length; i++) rv += gear[i].value;
+          lh += lootGroup('GEAR RECOVERED', gear, gear.length + ' stacks · ' + RS.Items.fmtValue(rv), 'gained');
+        }
+      } else {
+        const lost = summary.lost || [];
+        let lv = 0;
+        for (let i = 0; i < lost.length; i++) lv += lost[i].value;
+        lh += lootGroup('LOOT LOST', lost, lost.length + ' stacks · ' + RS.Items.fmtValue(lv), 'lost');
+        const gearLost = summary.gearLost || [];
+        if (gearLost.length) {
+          let rv = 0;
+          for (let i = 0; i < gearLost.length; i++) rv += gearLost[i].value;
+          lh += lootGroup('GEAR LOST', gearLost, gearLost.length + ' stacks · ' + RS.Items.fmtValue(rv), 'lost');
+        }
+      }
+      el.resultLoot.innerHTML = lh;
+      el.resultLoot.classList.remove('hidden');
+    }
+
+    // Region / modifier / daily-contract bonus lines.
+    if (el.resultBonus) {
+      const lines = summary.bonusLines || [];
+      if (lines.length) {
+        let bh = '<div class="rb-head"><span>BONUS REWARDS</span><span>added to your bank</span></div><div class="rb-list">';
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          bh += '<div class="rb-row ' + (line.tone || 'accent') + '"><span class="rb-label">' + escHtml(line.label) + '</span><span class="rb-val">' + escHtml(line.value) + '</span></div>';
+        }
+        bh += '</div>';
+        el.resultBonus.innerHTML = bh;
+        el.resultBonus.classList.remove('hidden');
+      } else {
+        el.resultBonus.innerHTML = '';
+        el.resultBonus.classList.add('hidden');
+      }
+    }
+
     if (el.resultXp) {
       if (xpSummary && xpSummary.rows && xpSummary.rows.length) {
-        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked in your stash' : 'kept even on death') + '</span></div><div class="rx-list">';
+        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked with your skills' : 'kept even on death') + '</span></div><div class="rx-list">';
         for (let i = 0; i < xpSummary.rows.length; i++) {
           const row = xpSummary.rows[i];
           xh += '<div class="rx-row" style="--sc:' + row.color + '">' +

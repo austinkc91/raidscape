@@ -89,7 +89,7 @@
     return 1 + Math.floor(rng() * max);
   }
 
-  function rollFromTable(tier, rolls, rng) {
+  function rollFromTable(tier, rolls, rng, bonus) {
     const table = TABLES[tier] || TABLES[1];
     const items = [];
     const mul = RS.Skills ? RS.Skills.rarityWeightMul : null;
@@ -102,19 +102,28 @@
       }
       mergeStack(items, id, rollQuantity(RS.ITEMS[id], rng, tier));
     }
+    // Region-specific bonus drops (e.g. Soul Gems in the Foundry).
+    if (bonus && bonus.length) {
+      for (let i = 0; i < bonus.length; i++) {
+        const b = bonus[i];
+        if (!RS.ITEMS[b.id] || rng() >= b.chance) continue;
+        const def = RS.ITEMS[b.id];
+        mergeStack(items, b.id, rollQuantity(def, rng, tier));
+      }
+    }
     return items;
   }
 
   // Roll the contents of a map container the first time it is searched.
   function rollContainer(con) {
     const rng = U.mulberry32((con.seed ^ 0x9e3779b9) >>> 0);
-    const tier = con.tier || 1;
+    const tier = U.clamp(con.tier || 1, 1, 4);
     let rolls;
     if (con.type === 'crate') rolls = tier >= 2 ? 2 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
     else if (con.type === 'locker') rolls = 2 + Math.floor(rng() * 2);
     else if (con.type === 'wreck') rolls = 2 + Math.floor(rng() * 3);
     else rolls = 1 + Math.floor(rng() * 2);
-    const items = rollFromTable(tier, rolls, rng);
+    const items = rollFromTable(tier, rolls, rng, con.bonus);
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
@@ -483,14 +492,17 @@
 
   // Roll an enemy's drop. Returns [{id, count}] and never an empty list.
   function rollEnemyDrop(enemy) {
-    const tier = U.clamp(enemy && enemy.lootTier ? enemy.lootTier : 1, 1, 4);
+    const region = enemy && enemy.region;
+    const tierBonus = (region && region.tierBonus) || 0;
+    const tier = U.clamp((enemy && enemy.lootTier ? enemy.lootTier : 1) + tierBonus, 1, 4);
+    const bonus = region && region.loot ? region.loot.bonus : null;
     const rng = Math.random;
     let rolls;
     if (tier === 1) rolls = 1 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 2) rolls = 2 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 3) rolls = 3 + (rng() < 0.55 ? 1 : 0);
     else rolls = 4 + (rng() < 0.6 ? 1 : 0);
-    const items = rollFromTable(tier, rolls, rng);
+    const items = rollFromTable(tier, rolls, rng, bonus);
     if (!items.length) items.push({ id: 'scrap_metal', count: 1 });
     return items;
   }
@@ -501,6 +513,12 @@
     const TILE = CFG.tile;
     const list = [];
     world.containers = list;
+    const region = world.region || null;
+    const regionId = region ? region.id : 'isle';
+    const tierBonus = (region && region.tierBonus) || 0;
+    const bonus = region && region.loot ? region.loot.bonus : null;
+    const zones = world.zones || RS.ZONES;
+    const buildings = world.buildings || RS.BUILDINGS;
 
     function tooClose(x, y, minD) {
       for (let i = 0; i < list.length; i++) {
@@ -517,8 +535,8 @@
       const r = d.r + pad;
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
-      for (let i = 0; i < RS.ZONES.length; i++) {
-        const z = RS.ZONES[i];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
       }
       const sp = opts.spawnPad !== undefined ? opts.spawnPad : 130;
@@ -536,7 +554,8 @@
         type: type, name: d.name, icon: d.icon,
         x: x, y: y, w: d.w, h: d.h, r: d.r, solid: d.solid,
         seed: seedOverride !== undefined ? seedOverride : ((Math.floor(rng() * 1e9)) >>> 0),
-        tier: tier,
+        tier: U.clamp(tier + tierBonus, 1, 4),
+        bonus: bonus, regionId: regionId,
         state: 'closed',       // closed | opened | empty
         items: null,
         searchTime: d.searchTime,
@@ -568,7 +587,7 @@
       }
       return null;
     }
-    const camps = RS.PACK_CAMPS;
+    const camps = world.packCamps || RS.PACK_CAMPS;
     if (camps && camps.length) {
       const camp = camps[seed % camps.length];
       placeStarter('locker', 3, camp,
@@ -594,13 +613,13 @@
     }
 
     // 2. Vault coffers inside the five ruins.
-    const order = RS.BUILDINGS.map(function (_, i) { return i; });
+    const order = buildings.map(function (_, i) { return i; });
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
     }
     for (let oi = 0; oi < order.length; oi++) {
-      const b = RS.BUILDINGS[order[oi]];
+      const b = buildings[order[oi]];
       let placed = false;
       for (let a = 0; a < 80 && !placed; a++) {
         const tx = b.x0 + 1 + Math.floor(rng() * Math.max(1, b.x1 - b.x0 - 1));
@@ -623,8 +642,8 @@
     }
 
     function insideBuilding(x, y, pad) {
-      for (let i = 0; i < RS.BUILDINGS.length; i++) {
-        const b = RS.BUILDINGS[i];
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
         const x0 = b.x0 * TILE - pad, x1 = (b.x1 + 1) * TILE + pad;
         const y0 = b.y0 * TILE - pad, y1 = (b.y1 + 1) * TILE + pad;
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
@@ -670,10 +689,12 @@
     const list = [];
     world.nodes = list;
     const cons = world.containers || [];
+    const zones = world.zones || RS.ZONES;
+    const buildings = world.buildings || RS.BUILDINGS;
 
     function insideBuilding(x, y, pad) {
-      for (let i = 0; i < RS.BUILDINGS.length; i++) {
-        const b = RS.BUILDINGS[i];
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
         const x0 = b.x0 * TILE - pad, x1 = (b.x1 + 1) * TILE + pad;
         const y0 = b.y0 * TILE - pad, y1 = (b.y1 + 1) * TILE + pad;
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
@@ -698,8 +719,8 @@
       const r = d.r + pad;
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
-      for (let i = 0; i < RS.ZONES.length; i++) {
-        const z = RS.ZONES[i];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
       }
       const sp = opts.spawnPad !== undefined ? opts.spawnPad : 140;
@@ -1925,6 +1946,29 @@
   };
 
   // --- raid outcome
+  function itemize(stacks) {
+    const out = [];
+    for (let i = 0; i < stacks.length; i++) {
+      const st = stacks[i];
+      const d = RS.ITEMS[st.id];
+      if (!d) continue;
+      out.push({
+        id: st.id, name: d.name, count: st.count,
+        value: d.value * st.count, rarity: d.rarity || 'common', cat: d.cat || '',
+      });
+    }
+    out.sort(function (a, b) { return b.value - a.value; });
+    return out;
+  }
+
+  function gearStacks(inv) {
+    const stacks = [];
+    for (let i = 0; i < inv.consumables.length; i++) stacks.push(inv.consumables[i]);
+    if (inv.weaponId) stacks.push({ id: inv.weaponId, count: 1 });
+    if (inv.armorId) stacks.push({ id: inv.armorId, count: 1 });
+    return stacks;
+  }
+
   LootSystem.prototype.extract = function () {
     const items = [];
     for (let i = 0; i < this.inv.items.length; i++) items.push({ id: this.inv.items[i].id, count: this.inv.items[i].count });
@@ -1938,15 +1982,30 @@
       value += d.value * items[i].count;
       count += items[i].count;
     }
+    const gained = itemize(this.inv.items);
+    const gear = itemize(gearStacks(this.inv));
+    let gearValue = 0;
+    for (let i = 0; i < gear.length; i++) gearValue += gear[i].value;
     RS.Save.addToStash(items, true);
-    return { value: value, count: count, lootValue: this.inv.carriedValue(), items: items };
+    return {
+      value: value, count: count, lootValue: this.inv.carriedValue(), items: items,
+      gained: gained, gear: gear, gearValue: gearValue,
+    };
   };
 
   LootSystem.prototype.lose = function () {
-    const value = this.inv.atRisk + this.inv.carriedValue();
+    const lost = itemize(this.inv.items);
+    const gearLost = itemize(gearStacks(this.inv));
+    let gearValue = 0;
+    for (let i = 0; i < gearLost.length; i++) gearValue += gearLost[i].value;
+    const packValue = this.inv.carriedValue();
+    const value = this.inv.atRisk + packValue;
     let count = 0;
     for (let i = 0; i < this.inv.items.length; i++) count += this.inv.items[i].count;
-    return { value: value, count: count, lootValue: this.inv.carriedValue(), items: [] };
+    return {
+      value: value, count: count, lootValue: packValue, items: [],
+      lost: lost, gearLost: gearLost, gearValue: gearValue, packValue: packValue,
+    };
   };
 
   // --- drawing (world space)
