@@ -41,6 +41,9 @@
     rare_core: '<path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M12 7l4.2 2.5v5L12 17l-4.2-2.5v-5z" fill="currentColor" stroke="none" opacity=".32"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
     void_core: '<path d="M12 20.5S4 15.5 4 9.5A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.5c0 6-8 11-8 11z"/><path d="M12 8.5v8M9 11.5l3 2 3-2" opacity=".7"/>',
     biogel: '<path d="M12 3.5c3.4 4.2 6.4 6.9 6.4 10.6a6.4 6.4 0 0 1-12.8 0C5.6 10.4 8.6 7.7 12 3.5z"/><path d="M12 9.5v8.5M9.4 13.2l2.6-2.2 2.6 2.2" opacity=".7"/>',
+    logs: '<ellipse cx="6" cy="14" rx="2.4" ry="3"/><path d="M6 11h12v6H6z"/><ellipse cx="18" cy="14" rx="2.4" ry="3"/><ellipse cx="6" cy="14" rx="1" ry="1.5"/><ellipse cx="9" cy="7" rx="2.4" ry="3"/><path d="M9 4h9v6H9z"/><ellipse cx="18" cy="7" rx="2.4" ry="3"/><ellipse cx="9" cy="7" rx="1" ry="1.5"/>',
+    herb: '<path d="M12 21V8.6"/><path d="M12 12.4c-3.6 0-6.2-2.2-6.8-5.8 3.6-.4 6.4 1.4 6.8 5.8z"/><path d="M12 16.2c3.6 0 6.2-2.2 6.8-5.8-3.6-.4-6.4 1.4-6.8 5.8z"/><path d="M12 8.4c.2-3 1.7-4.8 4.2-5.6" opacity=".6"/>',
+    fish: '<path d="M3.5 12c3-4.8 7.6-6 11-5 2.8.8 4.6 2.8 5.6 5-1 2.2-2.8 4.2-5.6 5-3.4 1-8-.2-11-5z"/><circle cx="15.8" cy="10.8" r="1.1" fill="currentColor" stroke="none"/><path d="M8.4 8.6c1.2 1.1 1.2 5.8 0 6.8" opacity=".7"/><path d="M20.5 12l1.8-2.8v5.6z" fill="currentColor" stroke="none" opacity=".6"/>',
     ether: '<path d="M9.5 3.5h5M10.5 3.5v4.2L6 17.2a2.2 2.2 0 0 0 2 3h8a2.2 2.2 0 0 0 2-3l-4.5-9.5V3.5"/><path d="M8.2 14.5c2.4-1.6 4.2 1.4 6.4 0 .8-.5 1.4-.4 2-.2" opacity=".7"/>',
     alloy_plate: '<path d="M3.6 9.2 12 4.6l8.4 4.6v5.4L12 19.2l-8.4-4.6z"/><path d="M3.6 9.2 12 13.8l8.4-4.6M12 13.8v5.4"/><path d="M12 7l1.3 2.2 2.4.4-1.8 1.5.5 2.5L12 12.4l-2.4 1.2.5-2.5-1.8-1.5 2.4-.4z" fill="currentColor" stroke="none" opacity=".5"/>',
     soul_gem: '<path d="M12 2.6 19.4 8 16.3 20h-8.6L4.6 8z"/><path d="M12 6.6 15.9 9.4 14.4 16h-4.8L8.1 9.4z" fill="currentColor" stroke="none" opacity=".4"/><circle cx="12" cy="11.4" r="2.1" fill="currentColor" stroke="none"/><path d="M12 2.6v3.4M7.2 11.2l3.5-1.8" opacity=".55"/>',
@@ -198,6 +201,16 @@
       value: 18, weight: 0.5, maxStack: 20,
       desc: 'Luminous sap drawn from enchanted roots. The base for poultices, salves and tonics.',
     },
+    logs: {
+      id: 'logs', name: 'Pine Logs', cat: 'material', rarity: 'common',
+      value: 14, weight: 1.8, maxStack: 20,
+      desc: 'Split from the old pines of Oldwood. Seasoned firewood prized by camp craftsmen.',
+    },
+    herb: {
+      id: 'herb', name: 'Swamp Herb', cat: 'material', rarity: 'uncommon',
+      value: 28, weight: 0.4, maxStack: 20,
+      desc: 'Bitter bogwort picked from the Mirebog mud. A keen ingredient for salves and poultices.',
+    },
     ether: {
       id: 'ether', name: 'Runic Essence', cat: 'material', rarity: 'common',
       value: 26, weight: 0.6, maxStack: 20,
@@ -239,6 +252,11 @@
       id: 'greater_mana', name: 'Grand Magic Potion', cat: 'consumable', rarity: 'uncommon',
       value: 120, weight: 0.6, maxStack: 3, restoreMana: 110,
       desc: 'Concentrated aether in a stoppered vial. Restores 110 mana.',
+    },
+    fish: {
+      id: 'fish', name: 'Silverwater Fish', cat: 'consumable', rarity: 'common',
+      value: 45, weight: 0.5, maxStack: 5, heal: 18,
+      desc: 'A fresh catch from the Silverwater lake. Restores 18 hitpoints.',
     },
     rune_fire: {
       id: 'rune_fire', name: 'Fire Rune', cat: 'consumable', rarity: 'common',

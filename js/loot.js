@@ -825,10 +825,23 @@
   }
 
   // ------------------------------------------------------------ harvest nodes
+  // Each biome has its own harvestable resource:
+  //   pines      — Oldwood Pine trees (CHOP)      -> logs
+  //   highlands  — Rune Ore Veins (MINE)          -> ore
+  //   mirebog    — Mirebog Herbs (PICK)           -> herb
+  //   ruins      — Ruined Reliquaries (GATHER)    -> scrap_metal
+  //   shore      — Silverwater Fishing Spots (FISH) -> fish
   const NODE_TYPES = {
-    ore:   { name: 'Rune Ore Vein',   verb: 'MINE',  prog: 'MINING',    icon: 'ore',        item: 'ore',        yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 26, r: 28, w: 62, h: 50, solid: true },
-    scrap: { name: 'Ruined Reliquary', verb: 'GATHER', prog: 'GATHERING', icon: 'scrap_metal', item: 'scrap_metal', yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true },
+    ore:   { name: 'Rune Ore Vein',   verb: 'MINE',  prog: 'MINING',      icon: 'ore',        item: 'ore',        yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 26, r: 28, w: 62, h: 50, solid: true,  harvest: 'ore' },
+    scrap: { name: 'Ruined Reliquary', verb: 'GATHER', prog: 'GATHERING',  icon: 'scrap_metal', item: 'scrap_metal', yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true,  harvest: 'scrap' },
+    wood:  { name: 'Oldwood Pine',     verb: 'CHOP',  prog: 'WOODCUTTING', icon: 'logs',       item: 'logs',       yieldMin: 1, yieldMax: 2, harvestTime: 2.6, xp: 24, r: 20, w: 40, h: 90, solid: true,  harvest: 'wood' },
+    herb:  { name: 'Mirebog Herb',     verb: 'PICK',  prog: 'HERBALISM',   icon: 'herb',       item: 'herb',       yieldMin: 1, yieldMax: 2, harvestTime: 1.9, xp: 20, r: 18, w: 56, h: 40, solid: false, harvest: 'herb' },
+    fish:  { name: 'Silverwater Fishing Spot', verb: 'FISH', prog: 'FISHING', icon: 'fish', item: 'fish', yieldMin: 1, yieldMax: 2, harvestTime: 2.4, xp: 22, r: 18, w: 60, h: 44, solid: false, harvest: 'fish' },
   };
+  // Spark / float colours per harvest node kind.
+  const NODE_SPARK = { ore: '#ffb066', wood: '#f0d090', herb: '#a8f0b0', fish: '#9fe0ff', scrap: '#a9c8ff' };
+  // Minimap diamond colours per harvest node kind.
+  const NODE_MAP = { ore: '#ff8a3d', wood: '#e6c47c', herb: '#8fe3b4', fish: '#7fc8ff', scrap: '#9fd0ff' };
 
   function buildMapNodes(world, seed) {
     const rng = U.mulberry32((seed ^ 0x3a71c0de) >>> 0);
@@ -885,12 +898,21 @@
       return true;
     }
 
+    const NODE_OPTS = {
+      ore:   { pad: 10, gap: 120, spawnPad: 150 },
+      scrap: { pad: 9,  gap: 108, spawnPad: 150 },
+      wood:  { pad: 10, gap: 120, spawnPad: 150 },
+      herb:  { pad: 8,  gap: 96,  spawnPad: 150 },
+      fish:  { pad: 8,  gap: 90,  spawnPad: 180 },
+    };
+
     function add(type, x, y) {
       const d = NODE_TYPES[type];
       const dz = RS.DangerZones;
       const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
       const zone = dz && dz.at ? dz.at(dangerZones, x, y) : null;
       const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
+      const biome = world.biomeAt ? world.biomeAt(x, y) : null;
       const n = {
         isNode: true, type: type, name: d.name, verb: d.verb, prog: d.prog,
         icon: d.icon, item: d.item,
@@ -899,26 +921,30 @@
         state: 'ready',       // ready | depleted
         harvestTime: d.harvestTime,
         xp: d.xp, yieldMin: d.yieldMin, yieldMax: d.yieldMax,
+        biomeId: biome ? biome.id : null,
         zoneId: zone ? zone.id : null,
         zoneName: zone ? zone.name : null,
         yieldBonus: zt ? (zt.nodeYieldBonus || 0) : 0,
         searchT: 0, popT: 0,
       };
       list.push(n);
-      const col = { x: x, y: y, r: d.r };
-      if (world._addCollider) world._addCollider(col);
-      else world.colliders.push(col);
+      if (d.solid) {
+        const col = { x: x, y: y, r: d.r };
+        if (world._addCollider) world._addCollider(col);
+        else world.colliders.push(col);
+      }
       return n;
     }
 
     function nearSpawn(type, minD, maxD) {
+      const opts = Object.assign({}, NODE_OPTS[type] || {}, { pad: 8, spawnPad: 140, gap: 56 });
       for (let a = 0; a < 140; a++) {
         const ang = rng() * TAU;
         const dist = minD + rng() * (maxD - minD);
         const x = world.spawn.x + Math.cos(ang) * dist;
         const y = world.spawn.y + Math.sin(ang) * dist;
         if (insideBuilding(x, y, 20)) continue;
-        if (!spotOk(x, y, type, { pad: 8, spawnPad: 140, gap: 56 })) continue;
+        if (!spotOk(x, y, type, opts)) continue;
         const mx = world.spawn.x + Math.cos(ang) * dist * 0.55;
         const my = world.spawn.y + Math.sin(ang) * dist * 0.55;
         if (world.isBlocked(mx, my, 18)) continue;
@@ -928,13 +954,16 @@
       return false;
     }
 
-    // Starter nodes right outside the drop point: one ruined reliquary and one
-    // rune ore vein in the safe clearing.
-    nearSpawn('scrap', 170, 330);
-    nearSpawn('ore', 200, 370);
+    // Starter nodes right outside the drop point use the drop point's own
+    // biome resource so the clearing teaches that region's gathering.
+    const spawnBiome = world.biomeAt ? world.biomeAt(world.spawn.x, world.spawn.y) : null;
+    const starterType = (spawnBiome && NODE_TYPES[spawnBiome.harvest] && spawnBiome.harvest !== 'fish')
+      ? spawnBiome.harvest : 'scrap';
+    nearSpawn(starterType, 170, 330);
+    nearSpawn(starterType, 200, 370);
 
-    // Harvest nodes are seeded per danger zone. Hot zones carry extra ore
-    // veins and reliquaries, and their nodes yield a bonus item.
+    // Harvest nodes are seeded per danger zone with the biome's own resource.
+    // Hot zones carry more nodes and every node there yields a bonus item.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
     const dz = RS.DangerZones;
     function placeNodeInZone(zone, type, opts, tries) {
@@ -942,6 +971,10 @@
       function valid(x, y) {
         if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 30) return false;
         if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        if (opts && opts.biomeId && world.biomeAt) {
+          const bAt = world.biomeAt(x, y);
+          if (bAt && bAt.id !== opts.biomeId) return false;
+        }
         return spotOk(x, y, type, opts || {});
       }
       for (let a = 0; a < (tries || 150); a++) {
@@ -971,31 +1004,86 @@
       if (!cfg) continue;
       // Nodes may sit in the open ruin yards (the zone centre is often a
       // yard); solid walls and pillars still block placement via isBlocked.
-      const oreOpts = { pad: 10, gap: 120, spawnPad: 150, outdoor: false };
-      const scrapOpts = { pad: 9, gap: 108, spawnPad: 150, outdoor: false };
-      for (let k = 0; k < (cfg.oreNodes || 0); k++) placeNodeInZone(zone, 'ore', oreOpts);
-      for (let k = 0; k < (cfg.scrapNodes || 0); k++) placeNodeInZone(zone, 'scrap', scrapOpts);
+      const biome = world.biomeAt ? world.biomeAt(zone.x, zone.y) : null;
+      const type = (biome && NODE_TYPES[biome.harvest]) ? biome.harvest : 'scrap';
+      const count = cfg.nodeCount || 0;
+      const opts = Object.assign({ outdoor: false, spawnPad: 150, biomeId: biome ? biome.id : null }, NODE_OPTS[type] || {});
+      for (let k = 0; k < count; k++) placeNodeInZone(zone, type, opts);
     }
 
-    // Scattered ore veins and ruined reliquaries across the big region so
-    // Gathering and Scavenging have resources between the danger territories.
-    for (let i = 0; i < 12; i++) {
-      for (let a = 0; a < 180; a++) {
-        const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
-        const y = TILE * 2.6 + rng() * (world.h - TILE * 5.2);
-        if (insideBuilding(x, y, 40)) continue;
-        if (!spotOk(x, y, 'ore', { pad: 10, gap: 120, spawnPad: 300, outdoor: true })) continue;
-        add('ore', x, y);
-        break;
+    // Biome resources scattered across the region: pine trees to chop in the
+    // pines, ore rocks in the rocky highlands, herbs in the swamp, ruined
+    // reliquaries in the ruins and fishing spots around the Silverwater shore.
+    const biomes = RS.Biomes && RS.Biomes.list ? RS.Biomes.list : [];
+    function polyBounds(poly) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i];
+        if (p[0] < x0) x0 = p[0];
+        if (p[0] > x1) x1 = p[0];
+        if (p[1] < y0) y0 = p[1];
+        if (p[1] > y1) y1 = p[1];
       }
+      return { x0: x0, y0: y0, x1: x1, y1: y1 };
     }
-    for (let i = 0; i < 18; i++) {
-      for (let a = 0; a < 180; a++) {
-        const x = TILE * 2.4 + rng() * (world.w - TILE * 4.8);
-        const y = TILE * 2.4 + rng() * (world.h - TILE * 4.8);
-        if (!spotOk(x, y, 'scrap', { pad: 9, gap: 108, spawnPad: 210, outdoor: true })) continue;
-        add('scrap', x, y);
-        break;
+    function placeLakeFish(biome, count) {
+      const LAKE = RS.LAKE;
+      if (!LAKE) return 0;
+      const opts = Object.assign({}, NODE_OPTS.fish, { spawnPad: 220, outdoor: true });
+      let made = 0;
+      // First pass: evenly spaced spots around the walkable sand shore band.
+      for (let i = 0; i < count * 8 && made < count; i++) {
+        const ang = (i / (count * 8)) * TAU + rng() * 0.4;
+        const factor = 1.06 + rng() * 0.07;
+        const x = LAKE.x + Math.cos(ang) * LAKE.rx * factor;
+        const y = LAKE.y + Math.sin(ang) * LAKE.ry * factor;
+        if (!RS.Biomes.inPoly(biome.poly, x, y)) continue;
+        const bAt = world.biomeAt ? world.biomeAt(x, y) : null;
+        if (bAt && bAt.id !== biome.id) continue;
+        if (insideBuilding(x, y, 30)) continue;
+        if (!spotOk(x, y, 'fish', opts)) continue;
+        add('fish', x, y);
+        made++;
+      }
+      // Fallback scan of the shore band in case props crowded out a spot.
+      for (let f = 1.06; f <= 1.14 && made < count; f += 0.02) {
+        for (let k = 0; k < 36 && made < count; k++) {
+          const ang = k * TAU / 36 + rng() * 0.1;
+          const x = LAKE.x + Math.cos(ang) * LAKE.rx * f;
+          const y = LAKE.y + Math.sin(ang) * LAKE.ry * f;
+          if (!RS.Biomes.inPoly(biome.poly, x, y)) continue;
+          const bAt = world.biomeAt ? world.biomeAt(x, y) : null;
+          if (bAt && bAt.id !== biome.id) continue;
+          if (!spotOk(x, y, 'fish', opts)) continue;
+          add('fish', x, y);
+          made++;
+        }
+      }
+      return made;
+    }
+    for (let bi = 0; bi < biomes.length; bi++) {
+      const biome = biomes[bi];
+      const type = biome.harvest;
+      if (!type || !NODE_TYPES[type]) continue;
+      const count = biome.harvestCount || 10;
+      if (type === 'fish') {
+        placeLakeFish(biome, count);
+        continue;
+      }
+      const opts = Object.assign({}, NODE_OPTS[type], { spawnPad: 300, outdoor: true });
+      const bounds = polyBounds(biome.poly);
+      for (let i = 0; i < count; i++) {
+        for (let a = 0; a < 240; a++) {
+          const x = bounds.x0 + TILE * 1.6 + rng() * (bounds.x1 - bounds.x0 - TILE * 3.2);
+          const y = bounds.y0 + TILE * 1.6 + rng() * (bounds.y1 - bounds.y0 - TILE * 3.2);
+          if (!RS.Biomes.inPoly(biome.poly, x, y)) continue;
+          const bAt = world.biomeAt ? world.biomeAt(x, y) : null;
+          if (bAt && bAt.id !== biome.id) continue;
+          if (insideBuilding(x, y, 40)) continue;
+          if (!spotOk(x, y, type, opts)) continue;
+          add(type, x, y);
+          break;
+        }
       }
     }
 
@@ -1567,8 +1655,14 @@
   }
 
   function drawNodeArt(ctx, node, time) {
-    if (node.type === 'ore') osrsOreArt(ctx, node, time);
-    else osrsScrapArt(ctx, node, time);
+    switch (node.type) {
+      case 'ore': return osrsOreArt(ctx, node, time);
+      case 'scrap': return osrsScrapArt(ctx, node, time);
+      case 'wood': return drawWoodNodeArt(ctx, node, time);
+      case 'herb': return drawHerbNodeArt(ctx, node, time);
+      case 'fish': return drawFishNodeArt(ctx, node, time);
+      default: return osrsScrapArt(ctx, node, time);
+    }
   }
 
   function drawContainerArt(ctx, con, time) {
@@ -1829,7 +1923,7 @@
           if (s.tickT <= 0) {
             s.tickT = 0.42;
             RS.Audio.mineTick();
-            RS.Render.spawnSparks(c.x + (Math.random() - 0.5) * 26, c.y + (Math.random() - 0.5) * 14, 2, '#ffb066');
+            RS.Render.spawnSparks(c.x + (Math.random() - 0.5) * 26, c.y + (Math.random() - 0.5) * 14, 2, NODE_SPARK[c.type] || '#ffb066');
           }
         }
         if (s.t >= s.time) {
@@ -1968,8 +2062,8 @@
     }
     const def = RS.ITEMS[node.item];
     RS.Render.spawnFloat('+' + added + ' ' + (def ? def.name.toUpperCase() : String(node.item).toUpperCase()), node.x, node.y - 32, '#ffd28a', 13);
-    RS.Render.spawnSparks(node.x, node.y, 10, '#ffb066');
-    RS.Render.spawnSmoke(node.x, node.y, -Math.PI / 2, 26);
+    RS.Render.spawnSparks(node.x, node.y, 10, NODE_SPARK[node.type] || '#ffb066');
+    if (node.type === 'ore' || node.type === 'scrap') RS.Render.spawnSmoke(node.x, node.y, -Math.PI / 2, 26);
     RS.Audio.harvestDone();
     if (RS.Skills) {
       RS.Skills.addXp('salvaging', node.xp + added * RS.Skills.TUNING.salvageXpPerItem);
@@ -2319,7 +2413,7 @@
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.strokeStyle = c.isNode
-        ? (c.type === 'ore' ? 'rgba(255,176,102,' + (0.35 + 0.35 * p).toFixed(3) + ')' : 'rgba(140,210,255,' + (0.35 + 0.35 * p).toFixed(3) + ')')
+        ? hexA(NODE_SPARK[c.type] || '#8cd2ff', 0.35 + 0.35 * p)
         : 'rgba(255,160,90,' + (0.35 + 0.35 * p).toFixed(3) + ')';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([8, 6]);
@@ -2345,7 +2439,7 @@
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = 'rgba(150,180,210,0.28)';
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = nodeKind ? (sc.type === 'ore' ? '#ffb066' : '#7fc8ff') : '#ff9a4d';
+      ctx.strokeStyle = nodeKind ? (NODE_SPARK[sc.type] || '#7fc8ff') : '#ff9a4d';
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
       ctx.font = '800 9px ui-monospace, Menlo, Consolas, monospace';
@@ -2379,7 +2473,7 @@
       const n = this.nodes[i];
       if (n.state !== 'ready') continue;
       const px = n.x * s, py = n.y * s;
-      c.fillStyle = n.type === 'ore' ? 'rgba(255,176,102,0.95)' : 'rgba(150,215,255,0.9)';
+      c.fillStyle = hexA(NODE_MAP[n.type] || '#9fd0ff', 0.95);
       c.beginPath();
       c.moveTo(px, py - 2.6); c.lineTo(px + 2.2, py); c.lineTo(px, py + 2.6); c.lineTo(px - 2.2, py);
       c.closePath();
@@ -2684,6 +2778,205 @@
     ctx.restore();
   }
 
+  // Chop-able pine from the art pack; a felled stump when depleted.
+  function drawWoodNodeArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    ctx.save();
+    ctx.lineJoin = 'round';
+    oShadow(ctx, 34, 12, 5, 7);
+    if (!depleted) {
+      const p = 0.5 + 0.5 * Math.sin(time * 2.8 + (node.seed % 60));
+      const has = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage('props/tree-pine');
+      // Amber glow pooling at the trunk base marks a choppable pine.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, -10, 2, 0, -10, 56);
+      g.addColorStop(0, 'rgba(255,214,130,' + (0.22 + 0.14 * p).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(255,176,80,' + (0.09 + 0.06 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,160,60,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(0, -10, 56, 34, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      if (has) {
+        const key = (node.seed % 3 === 0) ? 'props/tree-pine-2' : 'props/tree-pine';
+        RS.Assets.drawAsset(ctx, key, 0, 0, 0.4, {});
+      } else {
+        // Fallback: OSRS-flavoured pine.
+        oRR(ctx, -5, -22, 10, 24, 3, '#6d4f30', OL, 2.2);
+        ctx.fillStyle = '#8c6a44'; ctx.fillRect(-3, -20, 3, 20);
+        const tiers = [
+          { y: -60, w: 44, h: 30, c: '#2f6a3a' },
+          { y: -88, w: 36, h: 28, c: '#3a7a44' },
+          { y: -112, w: 26, h: 24, c: '#46914e' },
+        ];
+        for (let i = 0; i < tiers.length; i++) {
+          const t = tiers[i];
+          oShape(ctx, t.c, OL, 2.2, function (c) {
+            c.moveTo(0, t.y - t.h);
+            c.lineTo(t.w * 0.5, t.y);
+            c.lineTo(t.w * 0.3, t.y);
+            c.lineTo(t.w * 0.62, t.y + 12);
+            c.lineTo(-t.w * 0.62, t.y + 12);
+            c.lineTo(-t.w * 0.3, t.y);
+            c.lineTo(-t.w * 0.5, t.y);
+          });
+        }
+        oShape(ctx, '#3a7a44', null, 0, function (c) {
+          c.moveTo(0, -100); c.lineTo(13, -84); c.lineTo(-13, -84);
+        });
+      }
+      // Chopping notch / amber mark on the trunk face.
+      const mx = 6, my = -8;
+      ctx.fillStyle = hexA('#ffe6a0', 0.55 + 0.4 * p);
+      ctx.beginPath(); ctx.ellipse(mx, my, 4.6, 2.4, 0.25, 0, TAU); ctx.fill();
+      ctx.strokeStyle = OL; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(mx - 4, my + 1); ctx.lineTo(mx + 4, my - 2); ctx.stroke();
+      // A couple of drifting wood chips.
+      for (let i = 0; i < 3; i++) {
+        const ph = time * 1.5 + i * 2.1 + (node.seed % 7);
+        const dx = -9 + i * 9 + Math.sin(ph) * 3;
+        const dy = -22 - i * 6 + Math.cos(ph * 1.3) * 2;
+        ctx.fillStyle = hexA('#f0d090', 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(ph)));
+        ctx.beginPath(); ctx.arc(dx, dy, 1.5, 0, TAU); ctx.fill();
+      }
+    } else {
+      // Felled stump with rings and a split notch.
+      oRR(ctx, -15, -22, 30, 22, 4, '#6b4d2f', OL, 2.2);
+      ctx.fillStyle = '#8a6a45'; ctx.fillRect(-13, -20, 4, 18);
+      ctx.fillStyle = '#3f2c18'; ctx.fillRect(-2, -18, 3, 18);
+      oShape(ctx, '#a9824e', OL, 2, function (c) { c.ellipse(0, -22, 14, 6.5, 0, 0, TAU); });
+      oShape(ctx, '#c8a06b', null, 0, function (c) { c.ellipse(0, -22, 10, 4.4, 0, 0, TAU); });
+      ctx.strokeStyle = '#6b4d2f'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(0, -22, 5, 2.2, 0, 0, TAU); ctx.stroke();
+      // Fallen split logs beside the stump.
+      ctx.save(); ctx.translate(16, 4); ctx.rotate(-0.25);
+      oRR(ctx, -9, -5, 18, 9, 3, '#7a5a37', OL, 1.8);
+      ctx.fillStyle = '#a9824e'; ctx.fillRect(-7, -3, 14, 2.2);
+      ctx.restore();
+      ctx.save(); ctx.translate(-18, 2); ctx.rotate(0.35);
+      oRR(ctx, -7, -4, 14, 8, 2.5, '#6d4f30', OL, 1.8);
+      ctx.fillStyle = '#9a744a'; ctx.fillRect(-5, -2, 10, 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Mirebog herb patch: pack flowers when ready, picked-over stems when depleted.
+  function drawHerbNodeArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    const has = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage('props/flowers-purple-patch');
+    ctx.save();
+    ctx.lineJoin = 'round';
+    oShadow(ctx, 28, 9, 2, 4);
+    const p = 0.5 + 0.5 * Math.sin(time * 3.1 + (node.seed % 50));
+    if (!depleted) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, -12, 2, 0, -12, 42);
+      g.addColorStop(0, 'rgba(160,255,170,' + (0.18 + 0.12 * p).toFixed(3) + ')');
+      g.addColorStop(0.5, 'rgba(110,220,130,' + (0.08 + 0.05 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(80,200,100,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(0, -12, 42, 28, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      if (has) {
+        RS.Assets.drawAsset(ctx, 'props/flowers-purple-patch', 0, 0, 0.3, {});
+      } else {
+        for (let i = 0; i < 5; i++) {
+          const sx = -18 + i * 9 + Math.sin(i * 1.7) * 2;
+          ctx.strokeStyle = '#3f7a3c'; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(sx, 4); ctx.lineTo(sx + 2, -15); ctx.stroke();
+          ctx.fillStyle = i % 2 ? '#c58ce0' : '#9c6cc0';
+          ctx.strokeStyle = OL; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(sx + 2, -18, 4.2, 0, TAU); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffe6a0';
+          ctx.beginPath(); ctx.arc(sx + 2, -18, 1.4, 0, TAU); ctx.fill();
+        }
+      }
+      // Sparkling motes over the patch.
+      for (let i = 0; i < 3; i++) {
+        const ph = time * 1.8 + i * 2.3 + (node.seed % 9);
+        const mx = -12 + i * 12 + Math.sin(ph) * 2;
+        const my = -34 + Math.cos(ph * 1.2) * 3;
+        ctx.fillStyle = hexA('#c9ffd0', 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(ph)));
+        ctx.beginPath(); ctx.arc(mx, my, 1.5, 0, TAU); ctx.fill();
+      }
+    } else {
+      if (has) RS.Assets.drawAsset(ctx, 'props/flowers-white-patch', 0, 0, 0.26, { alpha: 0.4 });
+      // Bare picked stems.
+      for (let i = 0; i < 4; i++) {
+        const sx = -16 + i * 10;
+        ctx.strokeStyle = '#4f6a44'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(sx, 4); ctx.lineTo(sx + 1, -10); ctx.stroke();
+        ctx.fillStyle = '#5d7a52';
+        ctx.beginPath(); ctx.ellipse(sx - 1, -8, 2.4, 1.4, 0.6, 0, TAU); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Silverwater fishing spot: shoreline ripples, bobber and a fish under the
+  // water (procedural, since the art pack ships no fishing or water creature art).
+  function drawFishNodeArt(ctx, node, time) {
+    const depleted = node.state !== 'ready';
+    const p = 0.5 + 0.5 * Math.sin(time * 2.6 + (node.seed % 70));
+    ctx.save();
+    ctx.lineJoin = 'round';
+    if (!depleted) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+      g.addColorStop(0, 'rgba(120,220,255,' + (0.2 + 0.14 * p).toFixed(3) + ')');
+      g.addColorStop(0.6, 'rgba(70,170,240,' + (0.08 + 0.05 * p).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(40,130,220,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(0, 0, 34, 20, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    // Ripple rings on the water.
+    for (let i = 0; i < 3; i++) {
+      const rr = 13 + i * 8 + (depleted ? 0 : (i === 0 ? p * 3 : 0));
+      ctx.strokeStyle = depleted
+        ? 'rgba(140,160,180,' + (0.5 - i * 0.12).toFixed(3) + ')'
+        : 'rgba(160,230,255,' + (0.7 - i * 0.16).toFixed(3) + ')';
+      ctx.lineWidth = 2.2 - i * 0.45;
+      ctx.beginPath(); ctx.ellipse(0, 3, rr, rr * 0.42, 0, 0, TAU); ctx.stroke();
+    }
+    if (depleted) {
+      ctx.strokeStyle = 'rgba(180,200,215,0.6)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-12, 2); ctx.lineTo(-6, 6); ctx.moveTo(4, 4); ctx.lineTo(11, 2); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    // Fish silhouette under the surface.
+    oShape(ctx, '#86cfea', OL, 1.7, function (c) {
+      c.moveTo(-19, 5); c.lineTo(-12, 8);
+      c.bezierCurveTo(-7, 1, 5, 1, 11, 6);
+      c.bezierCurveTo(7, 11, -2, 14, -12, 10);
+      c.lineTo(-19, 13); c.lineTo(-17, 8); c.closePath();
+    });
+    ctx.fillStyle = '#d8f4ff';
+    ctx.beginPath(); ctx.ellipse(-2, 6, 3.4, 2.2, -0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = OL;
+    ctx.beginPath(); ctx.arc(4, 6.6, 1.2, 0, TAU); ctx.fill();
+    // Bobber floating on the ripple with a short line to the shore.
+    ctx.strokeStyle = 'rgba(235,246,255,0.8)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(16, 3); ctx.quadraticCurveTo(24, -8, 28, -20); ctx.stroke();
+    const bob = p * 1.6;
+    oShape(ctx, '#d8493c', OL, 1.8, function (c) { c.arc(14, -1 + bob, 5.4, 0, TAU); });
+    ctx.fillStyle = '#f7e9df';
+    ctx.beginPath(); ctx.arc(14, -1 + bob, 3.1, 0.15, Math.PI - 0.4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.arc(12.6, -2.8 + bob, 1.4, 0, TAU); ctx.fill();
+    // Splash glints.
+    for (let i = 0; i < 2; i++) {
+      const ph = time * 2.1 + i * 2.6 + (node.seed % 8);
+      ctx.fillStyle = hexA('#d8f4ff', 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(ph)));
+      ctx.beginPath(); ctx.arc(-8 + i * 16, -4 + Math.cos(ph) * 2, 1.3, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Overlay rings and progress meters sized for the art-pack chests & shrines.
   LootSystem.prototype.drawOverlay = function (ctx, time, cam, viewW, viewH) {
     if (this.search) {
@@ -2707,7 +3000,7 @@
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = 'rgba(143,123,85,0.45)';
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = nodeKind ? (sc.type === 'ore' ? '#ffb066' : '#9fd8ff') : '#ffd166';
+      ctx.strokeStyle = nodeKind ? (NODE_SPARK[sc.type] || '#9fd8ff') : '#ffd166';
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
       ctx.font = '800 9px Georgia, serif';
@@ -2745,7 +3038,7 @@
       const n = this.nodes[i];
       if (n.state !== 'ready') continue;
       const px = n.x * s, py = n.y * s;
-      c.fillStyle = n.type === 'ore' ? '#ff8a3d' : '#8fe3b4';
+      c.fillStyle = NODE_MAP[n.type] || '#8fe3b4';
       c.beginPath();
       c.moveTo(px, py - 2.4); c.lineTo(px + 2.1, py); c.lineTo(px, py + 2.4); c.lineTo(px - 2.1, py);
       c.closePath(); c.fill();
