@@ -40,12 +40,15 @@
     vigGrad = null;
   }
 
-  function drawFog(ctx, W, H, dpr, hx, hy, angle, time, lights) {
+  function drawFog(ctx, W, H, dpr, hx, hy, angle, time, lights, darkness) {
     if (!fctx || fogW !== W || fogH !== H || fogDpr !== dpr) resize(W, H, dpr);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
     // Soft dusk haze so the painted forest stays readable in lantern light.
-    fctx.fillStyle = 'rgba(10, 7, 4, 0.44)';
+    // Dungeon interiors pass a deeper darkness so only the raider's lantern
+    // and the fires hold back the dark.
+    const darkA = (typeof darkness === 'number') ? darkness : 0.44;
+    fctx.fillStyle = 'rgba(10, 7, 4, ' + darkA.toFixed(3) + ')';
     fctx.fillRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'destination-out';
 
@@ -1640,8 +1643,9 @@
     ctx.restore();
   }
 
-  function drawHudOverlay(ctx, W, H, dpr, raid, player, cam, input, time) {
+  function drawHudOverlay(ctx, W, H, dpr, raid, player, cam, input, time, world) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const indoor = !!(world && world.isDungeon);
     const compact = W <= 560;
     const touch = input.isTouchUI();
     const zoom = (cam && cam.zoom) || 1;
@@ -1660,7 +1664,8 @@
     let placedN = 0;
     let ptrSlot = 0;
 
-    for (let i = 0; i < raid.zones.length; i++) {
+    // Overworld extraction portals are not drawn while inside a dungeon.
+    for (let i = 0; !indoor && i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const sx = z.x * zoom + ox, sy = z.y * zoom + oy;
       const active = raid.activeZone === z;
@@ -2004,13 +2009,43 @@
         ctx.fill();
         ctx.restore();
       } else if (e.type === 'cave') {
+        // Far-visible entrance landmark: a pulsing coloured beam column rising
+        // from the mouth plus a broad glow pool so the cave reads from afar.
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const poolR = 104 * z;
+        const pg = ctx.createRadialGradient(sx, sy + 4 * z, 0, sx, sy + 4 * z, poolR);
+        pg.addColorStop(0, hexA(e.color, 0.28 + 0.14 * pulse));
+        pg.addColorStop(0.5, hexA(e.color, 0.12));
+        pg.addColorStop(1, hexA(e.color, 0));
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 4 * z, poolR, poolR * 0.6, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        const assets = RS.Assets;
+        if (assets && assets.drawTintedAnim) {
+          const beamBaseY = sy - 16 * z;
+          ctx.save();
+          ctx.globalAlpha = 0.30 + 0.16 * pulse;
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', e.color, sx, beamBaseY, {
+            scale: 0.86 * z, t: time * 0.75 + i * 0.29, alpha: 1,
+          });
+          ctx.restore();
+          ctx.save();
+          ctx.globalAlpha = 0.24 + 0.12 * pulse;
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', '#fff6d8', sx, beamBaseY, {
+            scale: 0.52 * z, t: time * 0.95 + 0.4 + i * 0.29, alpha: 1,
+          });
+          ctx.restore();
+        }
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.translate(sx, sy - 56 * z);
         ctx.scale(1, 0.68);
-        const glowR = 88 * z;
+        const glowR = 98 * z;
         const g = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
-        const a = 0.20 + 0.12 * pulse;
+        const a = 0.24 + 0.12 * pulse;
         g.addColorStop(0, hexA(e.color, a));
         g.addColorStop(0.55, hexA(e.color, a * 0.45));
         g.addColorStop(1, hexA(e.color, 0));
@@ -2019,6 +2054,53 @@
         ctx.arc(0, 0, glowR, 0, TAU);
         ctx.fill();
         ctx.restore();
+      } else if (e.type === 'exit') {
+        // Dungeon exit gate: a golden pulsing beam column and warm pool so
+        // the way out reads from anywhere in the chamber.
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const poolR = 80 * z;
+        const pg = ctx.createRadialGradient(sx, sy, 0, sx, sy, poolR);
+        pg.addColorStop(0, hexA(e.color, 0.28 + 0.12 * pulse));
+        pg.addColorStop(0.5, hexA(e.color, 0.12));
+        pg.addColorStop(1, hexA(e.color, 0));
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, poolR, poolR * 0.55, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        const assets = RS.Assets;
+        if (assets && assets.drawTintedAnim) {
+          const beamBaseY = sy - 30 * z;
+          ctx.save();
+          ctx.globalAlpha = 0.34 + 0.16 * pulse;
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', e.color, sx, beamBaseY, {
+            scale: 0.95 * z, t: time * 0.7 + i * 0.37, alpha: 1,
+          });
+          ctx.restore();
+          ctx.save();
+          ctx.globalAlpha = 0.28 + 0.14 * pulse;
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', '#fff2c4', sx, beamBaseY, {
+            scale: 0.62 * z, t: time * 0.9 + 0.5 + i * 0.37, alpha: 1,
+          });
+          ctx.restore();
+        }
+        // Floating EXIT label just off the arch (screen space, on top of props
+        // and actors) so the way out reads clearly from anywhere in the hall.
+        const lx = sx + 120 * z, ly = sy - 130 * z;
+        if (lx > 16 && lx < W - 16 && ly > 16 && ly < H - 16) {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '700 12px Georgia, serif';
+          ctx.lineWidth = 3.4;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(18,12,4,0.92)';
+          ctx.strokeText('EXIT', lx, ly);
+          ctx.fillStyle = '#ffe9a8';
+          ctx.fillText('EXIT', lx, ly);
+          ctx.restore();
+        }
       }
     }
     ctx.restore();

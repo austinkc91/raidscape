@@ -22,25 +22,31 @@
     dangerTier: null,
     lastDangerAnnounced: null,
     lastDangerAnnounceT: -99,
+    insideDungeon: false,
+    dungeonId: null,
+    dungeonName: null,
   };
 
   let titleWorld = null;
   let titleCam = null;
   let titleZones = null;
   let world = null;
+  let overworld = null;
   let player = null;
   let camera = null;
   let raid = null;
   let combat = null;
   let input = null;
   let lootSys = null;
+  let dungeonSession = null;
+  let dungeonSessions = {};
   let last = 0;
 
   // Reused screen-space light list punched through the fog for fire spells.
   const fogLights = [];
   const FIRE_SPELL_NAMES = { firebolt: 1, firestorm: 1, cinderburst: 1 };
 
-  const api = { screen: 'title', state: state };
+  const api = { screen: 'title', state: state, insideDungeon: false, dungeon: null };
   window.__game = api;
 
   function setScreen(name) {
@@ -172,11 +178,19 @@
       RS.Skills.startSession();
     }
     state.enduranceDist = 0;
+    dungeonSession = null;
+    dungeonSessions = {};
+    state.insideDungeon = false;
+    state.dungeonId = null;
+    state.dungeonName = null;
+    api.insideDungeon = false;
+    api.dungeon = null;
 
     const seed = (opts && opts.seed != null)
       ? (((opts.seed >>> 0) || 1))
       : (((Math.random() * 0xffffffff) >>> 0) || 1);
     world = RS.World.generate(seed, region, modifier);
+    overworld = world;
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
       armor: plan.armorDef,
@@ -203,6 +217,8 @@
     combat.onBreakable = function (c, ix, iy, ang) {
       lootSys.breakContainer(c, ix, iy, ang);
     };
+    lootSys.onEnterDungeon = function (con) { enterDungeon(con); };
+    lootSys.onExitDungeon = function (con) { exitDungeon(con); };
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
     };
@@ -248,6 +264,162 @@
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
+  }
+
+  // -------------------------------------------------------------- dungeons
+  // Keep held movement keys across the world swap so a player walking into a
+  // cave mouth while holding W keeps walking inside.
+  function resetInputKeepKeys() {
+    if (!input) return;
+    const held = input.keys ? Array.from(input.keys) : [];
+    input.reset();
+    for (let i = 0; i < held.length; i++) input.keys.add(held[i]);
+  }
+
+  function syncOverworldTracking() {
+    const b = overworld.biomeAt ? overworld.biomeAt(player.x, player.y) : null;
+    state.biomeId = b ? b.id : null;
+    state.lastBiomeAnnouncedId = state.biomeId;
+    state.lastBiomeAnnounceT = state.time;
+    const dtier = RS.DangerZones && RS.DangerZones.tierNameAt
+      ? RS.DangerZones.tierNameAt(player.x, player.y, overworld.dangerZones)
+      : null;
+    state.dangerTier = dtier;
+    state.lastDangerAnnounced = dtier;
+    state.lastDangerAnnounceT = state.time;
+  }
+
+  // Step through a cave / crypt / mine entrance portal into its interior
+  // dungeon. Each dungeon keeps one session per raid so cleared chests and
+  // slain foes persist if the raider leaves and returns.
+  function enterDungeon(con) {
+    if (!con || !overworld || !player || !combat || !raid || !lootSys) return false;
+    if (state.screen !== 'raid' || raid.state !== 'active') return false;
+    if (state.insideDungeon) return false;
+    const def = RS.Dungeons ? RS.Dungeons.get(con.dungeonId) : null;
+    if (!def) return false;
+    let session = dungeonSessions[def.id];
+    if (!session) {
+      const seed = ((overworld.seed ^ 0x7f3a11c5) >>> 0) || 1;
+      const dWorld = RS.Dungeons.createWorld(def, overworld, seed);
+      session = {
+        id: def.id, def: def, world: dWorld,
+        enemies: [], camps: [], spawned: false,
+        zone: dWorld.zone, tier: dWorld.tier,
+        rng: U.mulberry32(((dWorld.seed ^ 0x51ed270b) >>> 0) || 1),
+      };
+      dungeonSessions[def.id] = session;
+    }
+    dungeonSession = session;
+
+    world = session.world;
+    api.world = world;
+    combat.enterDungeonWorld(session, overworld);
+    lootSys.setWorld(session.world);
+
+    // Arrive at the hall's south end, facing north toward the doorway.
+    player.x = session.world.spawn.x;
+    player.y = session.world.spawn.y;
+    player.vx = 0; player.vy = 0;
+    player.angle = -Math.PI / 2;
+    player.targetAngle = -Math.PI / 2;
+    resetInputKeepKeys();
+
+    // Overworld extraction portals are out of reach indoors: clear any
+    // progress that was charging on the way in and keep the travel anchor
+    // at the entry point so the teleport adds no distance.
+    raid._px = player.x;
+    raid._py = player.y;
+    state.enduranceDist = raid.distance;
+    for (let i = 0; i < raid.zones.length; i++) {
+      const z = raid.zones[i];
+      z.progress = 0;
+      z.inside = false;
+      z._wasInside = false;
+    }
+    raid.activeZone = null;
+    state.zonesWereInside = raid.zones.map(function () { return false; });
+    state.lastBeep = 0;
+
+    camera.snap(player.x, player.y);
+    camera.clampTo(world, W, H);
+
+    // Indoor biome/danger announcements are suppressed until we're back out.
+    state.dangerTier = null;
+    state.lastDangerAnnounced = null;
+    state.lastDangerAnnounceT = -99;
+    state.biomeId = null;
+    state.lastBiomeAnnouncedId = null;
+    state.lastBiomeAnnounceT = -99;
+
+    state.insideDungeon = true;
+    state.dungeonId = def.id;
+    state.dungeonName = def.name;
+    api.insideDungeon = true;
+    api.dungeon = def.id;
+
+    RS.Render.resetParticles();
+    RS.Render.burstEmbers(player.x, player.y - 24, 14);
+    RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
+    RS.Audio.dungeonEnter();
+    RS.UI.showHint('Entered ' + def.name + ' — loot the hall and sanctum, then leave by the exit gate', 6);
+    RS.UI.resetCache();
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    return true;
+  }
+
+  // Leave the interior dungeon and land just outside its cave mouth.
+  function exitDungeon() {
+    if (!dungeonSession || !overworld || !player || !combat || !raid || !lootSys) return false;
+    const session = dungeonSession;
+    const def = session.def;
+    combat.exitDungeonWorld(session);
+    world = overworld;
+    api.world = world;
+    lootSys.setWorld(overworld);
+    const landing = RS.Dungeons.landingPoint(overworld, def);
+    player.x = landing.x;
+    player.y = landing.y;
+    player.vx = 0; player.vy = 0;
+    player.angle = Math.PI / 2;
+    player.targetAngle = Math.PI / 2;
+    resetInputKeepKeys();
+    raid._px = player.x;
+    raid._py = player.y;
+    state.enduranceDist = raid.distance;
+    camera.snap(player.x, player.y);
+    camera.clampTo(world, W, H);
+
+    dungeonSession = null;
+    state.insideDungeon = false;
+    state.dungeonId = null;
+    state.dungeonName = null;
+    api.insideDungeon = false;
+    api.dungeon = null;
+    syncOverworldTracking();
+
+    RS.Render.resetParticles();
+    RS.Render.burstEmbers(player.x, player.y - 24, 14);
+    RS.Render.spawnFloat(def.name.toUpperCase() + ' LEFT BEHIND', player.x, player.y - 70, '#ffe066', 16);
+    RS.Audio.dungeonExit();
+    RS.UI.showHint('Left ' + def.name + ' — back outside', 4);
+    RS.UI.resetCache();
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    return true;
+  }
+
+  function debugEnterDungeon(id) {
+    if (state.screen !== 'raid' || state.insideDungeon || !lootSys) return false;
+    const portals = lootSys.containers || [];
+    for (let i = 0; i < portals.length; i++) {
+      const c = portals[i];
+      if (c.portal && c.dungeonId === id) return enterDungeon(c);
+    }
+    return false;
+  }
+
+  function debugExitDungeon() {
+    return exitDungeon();
   }
 
   function returnToTitle() {
@@ -395,44 +567,48 @@
         camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
         player.update(dt, input, world, camera, W, H, onStep);
 
-        // danger gradient: announce the depth band when pushing deeper or
-        // falling back to the safe outskirts (float only, so it never clobbers
-        // the biome banner's follow-up hint).
-        const dangerKey = RS.DangerZones && RS.DangerZones.tierNameAt
-          ? RS.DangerZones.tierNameAt(player.x, player.y, world.dangerZones)
-          : null;
-        if (dangerKey && dangerKey !== state.dangerTier) {
-          state.dangerTier = dangerKey;
-          const rapidDanger = state.lastDangerAnnounced === dangerKey &&
-            state.time - state.lastDangerAnnounceT < 1.5;
-          if (!rapidDanger) {
-            state.lastDangerAnnounced = dangerKey;
-            state.lastDangerAnnounceT = state.time;
-            const tdef = RS.ZONE_TIERS[dangerKey] || RS.ZONE_TIERS.mid;
-            const label = dangerKey === 'safe' ? 'SAFE OUTSKIRTS'
-              : (dangerKey === 'mid' ? 'MID WOODS' : 'DEEP WOODS');
-            RS.Render.spawnFloat(label, player.x, player.y - 64, tdef.color || '#ffe066', 16);
+        // danger gradient / biome announcements: overworld-only, since the
+        // interior dungeon has no biome polygons or danger zones.
+        if (!state.insideDungeon) {
+          // danger gradient: announce the depth band when pushing deeper or
+          // falling back to the safe outskirts (float only, so it never clobbers
+          // the biome banner's follow-up hint).
+          const dangerKey = RS.DangerZones && RS.DangerZones.tierNameAt
+            ? RS.DangerZones.tierNameAt(player.x, player.y, world.dangerZones)
+            : null;
+          if (dangerKey && dangerKey !== state.dangerTier) {
+            state.dangerTier = dangerKey;
+            const rapidDanger = state.lastDangerAnnounced === dangerKey &&
+              state.time - state.lastDangerAnnounceT < 1.5;
+            if (!rapidDanger) {
+              state.lastDangerAnnounced = dangerKey;
+              state.lastDangerAnnounceT = state.time;
+              const tdef = RS.ZONE_TIERS[dangerKey] || RS.ZONE_TIERS.mid;
+              const label = dangerKey === 'safe' ? 'SAFE OUTSKIRTS'
+                : (dangerKey === 'mid' ? 'MID WOODS' : 'DEEP WOODS');
+              RS.Render.spawnFloat(label, player.x, player.y - 64, tdef.color || '#ffe066', 16);
+            }
           }
-        }
 
-        // biome region entry: announce the region name when crossing a border
-        const biome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
-        if (biome && biome.id !== state.biomeId) {
-          state.biomeId = biome.id;
-          // Suppress only rapid back-and-forth toggling of the same region.
-          const rapidToggle = state.lastBiomeAnnouncedId === biome.id &&
-            state.time - state.lastBiomeAnnounceT < 1.5;
-          if (RS.UI.showRegionBanner && !rapidToggle) {
-            state.lastBiomeAnnouncedId = biome.id;
-            state.lastBiomeAnnounceT = state.time;
-            RS.UI.showRegionBanner(biome, biome.hint || null, 5.5);
-            RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
-            RS.Audio.regionEnter();
+          // biome region entry: announce the region name when crossing a border
+          const biome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
+          if (biome && biome.id !== state.biomeId) {
+            state.biomeId = biome.id;
+            // Suppress only rapid back-and-forth toggling of the same region.
+            const rapidToggle = state.lastBiomeAnnouncedId === biome.id &&
+              state.time - state.lastBiomeAnnounceT < 1.5;
+            if (RS.UI.showRegionBanner && !rapidToggle) {
+              state.lastBiomeAnnouncedId = biome.id;
+              state.lastBiomeAnnounceT = state.time;
+              RS.UI.showRegionBanner(biome, biome.hint || null, 5.5);
+              RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
+              RS.Audio.regionEnter();
+            }
           }
         }
 
         combat.update(dt, input);
-        raid.update(dt, player);
+        raid.update(dt, player, state.insideDungeon);
         if (RS.Skills) {
           const delta = raid.distance - state.enduranceDist;
           state.enduranceDist = raid.distance;
@@ -517,12 +693,16 @@
     ctx.scale(zoom, zoom);
     ctx.translate(-cx, -cy);
 
-    // Painted forest ground, extraction rings, telegraphs and ambient
-    // particles sit beneath the y-sorted actor layer.
+    // Painted ground, extraction rings, telegraphs and ambient particles sit
+    // beneath the y-sorted actor layer. Dungeon interiors have no overworld
+    // zones, lairs or danger rings to draw.
+    const indoor = !!world.isDungeon;
     world.drawGround(ctx, cx, cy, vw, vh);
-    RS.Render.drawHotZones(ctx, world.dangerZones, state.time);
-    RS.Render.drawLairs(ctx, world.bossLairs, state.time, combat);
-    RS.Render.drawZones(ctx, raid, state.time);
+    if (!indoor) {
+      RS.Render.drawHotZones(ctx, world.dangerZones, state.time);
+      RS.Render.drawLairs(ctx, world.bossLairs, state.time, combat);
+      RS.Render.drawZones(ctx, raid, state.time);
+    }
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
 
@@ -574,14 +754,15 @@
         fogLights.push(fx.x * zoom + ox, fx.y * zoom + oy, r);
       }
     }
-    RS.Render.drawFog(ctx, W, H, dpr, px, py, player.angle, state.time, fogLights);
+    RS.Render.drawFog(ctx, W, H, dpr, px, py, player.angle, state.time, fogLights,
+      indoor ? 0.60 : undefined);
     RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     RS.Render.drawLandmarkFx(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
     if (hudVisible) {
-      RS.Render.drawHudOverlay(ctx, W, H, dpr, raid, player, camera, input, state.time);
+      RS.Render.drawHudOverlay(ctx, W, H, dpr, raid, player, camera, input, state.time, world);
     }
   }
 
@@ -692,6 +873,11 @@
     api.input = input;
     api.deploy = deploy;
     api.debugTeleport = debugTeleport;
+    api.enterDungeon = enterDungeon;
+    api.exitDungeon = exitDungeon;
+    api.debugEnterDungeon = debugEnterDungeon;
+    api.debugExitDungeon = debugExitDungeon;
+    api.dungeons = RS.Dungeons;
     api.goHome = goHome;
     api.goTitle = goTitle;
     api.returnToTitle = returnToTitle;

@@ -630,6 +630,27 @@
     noise(0.11, 0.09, 3400, 3.0, 0.07, 1500);
   }
 
+  // Stepping into a cave, crypt or mine: a low stone rumble, a soft portal
+  // whoosh and a rising warm shimmer as the dark swallows the lantern light.
+  function dungeonEnter() {
+    noise(0.24, 0.08, 520, 1.1, 0, 260, 'lowpass');
+    tone(196, 98, 0.32, 'triangle', 0.1);
+    tone(98, 65, 0.42, 'sine', 0.09, 0.04);
+    tone(392, 587.33, 0.24, 'sine', 0.06, 0.1);
+    tone(587.33, 880, 0.2, 'sine', 0.045, 0.18);
+    noise(0.22, 0.04, 3200, 1.8, 0.12, 4800);
+  }
+
+  // Stepping back out through the dungeon exit gate: a bright ascending
+  // whoosh with a warm bell as daylight and the Woods return.
+  function dungeonExit() {
+    noise(0.22, 0.05, 2400, 1.6, 0, 4200);
+    tone(220, 440, 0.22, 'triangle', 0.08);
+    tone(523.25, 783.99, 0.2, 'sine', 0.055, 0.06);
+    tone(783.99, 1046.5, 0.24, 'sine', 0.05, 0.13);
+    tone(1046.5, 1046.5, 0.2, 'sine', 0.035, 0.2);
+  }
+
   // Reading a lore journal: soft paper flutter and a warm chime, brighter on
   // the first read when XP is awarded.
   function loreRead(firstTime) {
@@ -831,7 +852,7 @@
     shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, keyUnlock, breakObject, heal,
-    loreRead, shrineBuff,
+    loreRead, shrineBuff, dungeonEnter, dungeonExit,
     levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter,
     ambientStart, ambientStop,
     applySettings, setVolume, setMuted, isMuted, getVolume,

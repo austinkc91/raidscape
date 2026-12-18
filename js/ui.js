@@ -943,6 +943,102 @@
   }
 
   // ------------------------------------------------------------ minimap
+  // Interior dungeon map: the chamber plan (walls, doorway, fires, exit gate)
+  // baked by DungeonWorld, plus live markers (exit ring, loot, enemies, the
+  // raider arrow) and a compact name/tier tag in the void bands.
+  function drawDungeonMinimap(c, player, world, cam, viewW, viewH, time, combat, lootSys) {
+    const s = world.minimapS || MM_S;
+    const x0 = world.minimapX0 || 0;
+    const y0 = world.minimapY0 !== undefined ? world.minimapY0 : MM_Y0;
+    const tierKey = world.tierName === 'hot' ? 'hot' : 'mid';
+
+    // camera viewport rectangle (the zoomed-out view covers part of the hall)
+    if (cam) {
+      const zoom = cam.zoom || 1;
+      const vw = viewW / zoom, vh = viewH / zoom;
+      c.strokeStyle = 'rgba(255,226,170,0.30)';
+      c.lineWidth = 1.1;
+      c.strokeRect(x0 + cam.x * s - vw * s / 2, y0 + cam.y * s - vh * s / 2, vw * s, vh * s);
+    }
+
+    // loot markers (containers, nodes, drops) — portal pseudo-containers are
+    // skipped inside loot.js so the chamber plan keeps its exit ring.
+    if (lootSys && lootSys.drawMinimap) {
+      c.save();
+      c.translate(x0, y0);
+      lootSys.drawMinimap(c, s);
+      c.restore();
+    }
+
+    // exit gate: pulsing gold ring with a bright core.
+    const exit = world.exit || { x: world.w / 2, y: world.h - 135 };
+    const ex = x0 + exit.x * s, ey = y0 + exit.y * s;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
+    c.fillStyle = 'rgba(255,209,102,' + (0.24 + 0.3 * pulse).toFixed(3) + ')';
+    c.beginPath(); c.arc(ex, ey, 3.4 + 2 * pulse, 0, TAU); c.fill();
+    c.strokeStyle = '#ffd166';
+    c.lineWidth = 1.5;
+    c.beginPath(); c.arc(ex, ey, 4.8, 0, TAU); c.stroke();
+    c.fillStyle = '#fff1c4';
+    c.beginPath(); c.arc(ex, ey, 1.8, 0, TAU); c.fill();
+
+    // hostiles: dim pips while unaware, pulsing red when alerted; gold for champions.
+    if (combat && combat.enemies) {
+      for (let i = 0; i < combat.enemies.length; i++) {
+        const e = combat.enemies[i];
+        if (!e.alive || e.removed) continue;
+        const px = x0 + e.x * s, py = y0 + e.y * s;
+        const alerted = e.state === 'combat';
+        const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
+        if (alerted) {
+          const p2 = 0.5 + 0.5 * Math.sin(time * 8 + i);
+          c.fillStyle = champion ? 'rgba(255,209,102,0.72)' : 'rgba(255,93,93,' + (0.35 + 0.35 * p2).toFixed(3) + ')';
+          c.beginPath(); c.arc(px, py, (champion ? 3.6 : 3.0) + p2, 0, TAU); c.fill();
+          c.fillStyle = champion ? '#ffd166' : '#ff6b5a';
+        } else {
+          c.fillStyle = champion ? 'rgba(255,209,102,0.5)' : 'rgba(255,150,110,0.55)';
+        }
+        c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
+      }
+    }
+
+    // player arrow
+    c.save();
+    c.translate(x0 + player.x * s, y0 + player.y * s);
+    c.rotate(player.angle);
+    c.fillStyle = '#fff6dc';
+    c.beginPath();
+    c.moveTo(6.8, 0); c.lineTo(-4.4, -4.4); c.lineTo(-2.2, 0); c.lineTo(-4.4, 4.4);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(255,170,70,0.95)';
+    c.lineWidth = 1.2;
+    c.stroke();
+    c.restore();
+
+    // compact name + tier tag in the top void band and EXIT in the bottom band
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '700 8.4px Georgia, serif';
+    c.lineWidth = 2.2;
+    c.strokeStyle = 'rgba(8,5,2,0.92)';
+    const def = world.def || {};
+    const shortName = String(def.short || world.name || '').toUpperCase();
+    const tierLabel = tierKey === 'hot' ? 'HOT' : 'MID';
+    const tag = shortName + ' · ' + tierLabel;
+    const tagColor = tierKey === 'hot' ? '#ffd08a' : '#ffe8a8';
+    c.strokeText(tag, MM_SIZE / 2, 14.5);
+    c.fillStyle = tagColor;
+    c.fillText(tag, MM_SIZE / 2, 14.5);
+    c.font = '700 7.2px Georgia, serif';
+    c.lineWidth = 2;
+    c.strokeText('EXIT', MM_SIZE / 2, MM_SIZE - 12);
+    c.fillStyle = '#ffe9a8';
+    c.fillText('EXIT', MM_SIZE / 2, MM_SIZE - 12);
+    c.restore();
+  }
+
   function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     if (!mmCtx || !world || !world.minimap) return;
     const c = mmCtx;
@@ -957,6 +1053,25 @@
 
     // base terrain map (160x160, aspect-fit inside the square with offsets)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
+
+    // Interior dungeons use their chamber plan instead of the overworld
+    // gradient rings, zones and biome labels.
+    if (world.isDungeon) {
+      drawDungeonMinimap(c, player, world, cam, viewW, viewH, time, combat, lootSys);
+      c.restore();
+      const tierKey = world.tierName === 'hot' ? 'hot' : 'mid';
+      const tdef = RS.ZONE_TIERS[tierKey] || null;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
+      c.save();
+      c.beginPath();
+      c.arc(MM_SIZE / 2, MM_SIZE / 2, MM_SIZE / 2 - 1.4, 0, TAU);
+      c.strokeStyle = (tdef && tdef.color) || (tierKey === 'hot' ? '#ff8a4c' : '#ffd166');
+      c.globalAlpha = tierKey === 'hot' ? (0.55 + 0.38 * pulse) : 0.85;
+      c.lineWidth = tierKey === 'hot' ? 2.8 : 2.2;
+      c.stroke();
+      c.restore();
+      return;
+    }
 
     // danger gradient: a green -> amber -> orange wash and rings centred on the
     // drop point so the map reads at a glance: safe spawn outskirts, mid woods
@@ -1606,33 +1721,46 @@
     if (warn !== cache.warn) { cache.warn = warn; if (el.timerPanel) el.timerPanel.classList.toggle('warn', warn); }
     if (danger !== cache.danger) { cache.danger = danger; if (el.timerPanel) el.timerPanel.classList.toggle('danger', danger); }
 
-    // Nearest open extraction line under the timer. Sealed late portals are
-    // excluded; when no open portal exists fall back to the closest sealed one
-    // and show its unlock countdown instead of a distance.
-    let nearest = null, nearestD = Infinity;
-    let sealed = null, sealedD = Infinity;
-    for (let i = 0; i < raid.zones.length; i++) {
-      const z = raid.zones[i];
-      const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (z.open !== false) {
-        if (d < nearestD) { nearestD = d; nearest = z; }
-      } else if (d < sealedD) { sealedD = d; sealed = z; }
-    }
     const az = raid.activeZone;
-    let zoneText, zoneDist;
-    if (az) {
-      zoneText = az.code + ' ' + az.name;
-      zoneDist = az.inside ? 'IN ZONE' : Math.max(0, Math.round((az._dist - az.radius) * CFG.metersPerPx)) + ' m';
-    } else if (nearest) {
-      zoneText = nearest.code + ' ' + nearest.name;
-      zoneDist = Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m';
-    } else if (sealed) {
-      const remain = Math.max(0, (sealed.openAt || 0) - (raid.elapsed || 0));
-      zoneText = sealed.code + ' ' + sealed.name + ' (LOCKED)';
-      zoneDist = 'OPENS ' + U.fmtTime(remain);
+    let zoneText, zoneDist, zoneMode;
+    if (world && world.isDungeon) {
+      // Interior dungeon: show the hall name and the walk to the exit gate
+      // instead of overworld extraction portals.
+      const def = world.def || {};
+      zoneText = String(def.short || world.name || 'DUNGEON').toUpperCase();
+      const exit = world.exit || { x: world.w / 2, y: world.h - 135, r: 70 };
+      const dExit = Math.hypot(exit.x - player.x, exit.y - player.y);
+      const exitM = Math.max(0, Math.round((dExit - (exit.r || 70)) * CFG.metersPerPx));
+      zoneDist = exitM <= 2 ? 'AT EXIT' : 'EXIT ' + exitM + ' m';
+      zoneMode = 'dungeon';
     } else {
-      zoneText = '';
-      zoneDist = '—';
+      // Nearest open extraction line under the timer. Sealed late portals are
+      // excluded; when no open portal exists fall back to the closest sealed one
+      // and show its unlock countdown instead of a distance.
+      let nearest = null, nearestD = Infinity;
+      let sealed = null, sealedD = Infinity;
+      for (let i = 0; i < raid.zones.length; i++) {
+        const z = raid.zones[i];
+        const d = Math.hypot(z.x - player.x, z.y - player.y);
+        if (z.open !== false) {
+          if (d < nearestD) { nearestD = d; nearest = z; }
+        } else if (d < sealedD) { sealedD = d; sealed = z; }
+      }
+      if (az) {
+        zoneText = az.code + ' ' + az.name;
+        zoneDist = az.inside ? 'IN ZONE' : Math.max(0, Math.round((az._dist - az.radius) * CFG.metersPerPx)) + ' m';
+      } else if (nearest) {
+        zoneText = nearest.code + ' ' + nearest.name;
+        zoneDist = Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m';
+      } else if (sealed) {
+        const remain = Math.max(0, (sealed.openAt || 0) - (raid.elapsed || 0));
+        zoneText = sealed.code + ' ' + sealed.name + ' (LOCKED)';
+        zoneDist = 'OPENS ' + U.fmtTime(remain);
+      } else {
+        zoneText = '';
+        zoneDist = '—';
+      }
+      zoneMode = az ? 'zone' : 'nearest';
     }
     if (zoneText !== cache.zoneText) {
       cache.zoneText = zoneText;
@@ -1642,10 +1770,12 @@
       cache.zoneDist = zoneDist;
       if (el.tzDist) el.tzDist.textContent = zoneDist;
     }
-    const zoneMode = az ? 'zone' : 'nearest';
     if (zoneMode !== cache.zoneMode) {
       cache.zoneMode = zoneMode;
-      if (el.tzIco) el.tzIco.classList.toggle('active', !!az);
+      if (el.tzIco) {
+        el.tzIco.classList.toggle('active', !!az);
+        el.tzIco.classList.toggle('dungeon', zoneMode === 'dungeon');
+      }
     }
 
     // --- Target bar ---
@@ -1688,15 +1818,18 @@
       const locked = !!(near && near.locked && near.state === 'closed');
       const hasKey = locked && lootSys.hasKey();
       const isJournal = !!(near && near.journal);
+      const isPortal = !!(near && near.portal);
+      const dungeonShort = world && world.isDungeon ? ((world.def && world.def.short) || world.name || '') : '';
       const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : '';
       const journalTag = isJournal ? '|J' : '';
+      const portalTag = isPortal ? '|P' + (near.portalKind || 'enter') + '|' + near.name : '';
       let ipKey = '';
       if (showPrompt) {
         if (searching) {
           const frac = U.clamp(searching.t / searching.time, 0, 1);
           ipKey = 's|' + searching.c.name + '|' + Math.round(frac * 50);
         } else {
-          ipKey = 'n|' + near.name + '|' + near.state + lockTag + journalTag;
+          ipKey = 'n|' + near.name + '|' + near.state + lockTag + journalTag + portalTag;
         }
       }
       if (ipKey !== cache.ipKey) {
@@ -1708,7 +1841,7 @@
           if (searching) {
             if (el.interactPrompt) {
               el.interactPrompt.classList.add('searching');
-              el.interactPrompt.classList.remove('locked', 'journal');
+              el.interactPrompt.classList.remove('locked', 'journal', 'portal');
             }
             if (el.ipLabel) el.ipLabel.textContent = (searching.c.prog || 'SEARCHING') + ' ' + searching.c.name.toUpperCase();
             const frac = U.clamp(searching.t / searching.time, 0, 1);
@@ -1719,9 +1852,13 @@
               el.interactPrompt.classList.remove('searching');
               el.interactPrompt.classList.toggle('locked', locked && !hasKey);
               el.interactPrompt.classList.toggle('journal', isJournal);
+              el.interactPrompt.classList.toggle('portal', isPortal);
             }
             let text;
-            if (isJournal) text = 'READ ' + near.name.toUpperCase();
+            if (isPortal) {
+              if (near.portalKind === 'exit') text = 'LEAVE ' + (String(dungeonShort || 'THE DUNGEON').toUpperCase());
+              else text = 'ENTER ' + near.name.toUpperCase();
+            } else if (isJournal) text = 'READ ' + near.name.toUpperCase();
             else if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
             else if (locked) text = 'LOCKED ' + near.name.toUpperCase() + ' · NEED KEY';
             else if (near.isNode) text = near.verb + ' ' + near.name.toUpperCase();
@@ -1743,7 +1880,7 @@
       // Touch interact button
       if (el.interactBtn) {
         const btnKey = showPrompt
-          ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state + lockTag + journalTag)
+          ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state + lockTag + journalTag + portalTag)
           : '';
         if (btnKey !== cache.interactBtnKey) {
           cache.interactBtnKey = btnKey;
@@ -1751,8 +1888,10 @@
           el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
           el.interactBtn.classList.toggle('locked', !!(btnKey && locked && !hasKey));
           el.interactBtn.classList.toggle('journal', !!(btnKey && isJournal));
+          el.interactBtn.classList.toggle('portal', !!(btnKey && isPortal));
           if (btnKey && el.interactLabel) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
+            else if (isPortal) el.interactLabel.textContent = near.portalKind === 'exit' ? 'EXIT' : 'ENTER';
             else if (isJournal) el.interactLabel.textContent = 'READ';
             else if (locked && hasKey) el.interactLabel.textContent = 'UNLOCK';
             else if (locked) el.interactLabel.textContent = 'LOCKED';

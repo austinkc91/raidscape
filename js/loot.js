@@ -1131,6 +1131,89 @@
       placeHiddenKeyCache(v.x, v.y, 330, 520, v.name + ' Key Stash');
     }
 
+    // 8. Dungeon portals: each cave/crypt/mine entrance is a glowing doorway
+    // pseudo-container at the mouth. Interacting steps the raider inside.
+    const dungeons = RS.DUNGEONS || [];
+    for (let di = 0; di < dungeons.length; di++) {
+      const d = dungeons[di];
+      list.push({
+        type: 'dungeon', name: d.name, icon: 'key', portal: true, portalKind: 'enter',
+        dungeonId: d.id, dungeonKind: d.kind || 'cave', glow: d.glow || '#7fd4ff',
+        x: d.x, y: d.y + 34, w: 0, h: 0, r: 58, solid: false,
+        seed: 0, tier: 1, bonus: null, regionId: regionId,
+        zoneId: d.id, zoneName: d.name, extraRolls: 0,
+        state: 'closed', items: [], glintRank: 0,
+        glintColor: RS.RARITY.common.color,
+        locked: false, lockedDenyT: 0, searchTime: 0, searchT: 0, popT: 0,
+        breakable: false, broken: false, keyCache: false, journal: false,
+        isPortal: true, source: null,
+      });
+    }
+
+    return list;
+  }
+
+  // Loot for a dungeon interior: chests, vault coffers, crystal shrines,
+  // smashable barrels/crates, a key stash and a guaranteed Iron Key cache laid
+  // out per RS.DUNGEON_LOOT. Tiers climb with the dungeon's danger tier
+  // (containerTierBonus + extraRolls), so hot dungeons reward deeper pushes.
+  function buildDungeonLoot(world, def, tier, seed) {
+    const rng = U.mulberry32((seed ^ 0x5d7e2a1b) >>> 0);
+    const list = [];
+    world.containers = list;
+    world.nodes = [];
+    world.breakables = world.breakables || [];
+    const loot = RS.DUNGEON_LOOT || [];
+    const tierBonus = tier && tier.containerTierBonus ? tier.containerTierBonus : 0;
+    const extraRolls = tier && tier.extraRolls ? tier.extraRolls : 0;
+    const regionId = (world.region && world.region.id) || 'isle';
+    for (let i = 0; i < loot.length; i++) {
+      const e = loot[i];
+      const d = CONTAINER_TYPES[e.type];
+      if (!d) continue;
+      const isKeyCache = !!d.keyCache;
+      const locked = !!e.locked && !isKeyCache;
+      const baseTier = (e.type === 'barrel' || e.type === 'cratebox') ? 1 : 2;
+      const c = {
+        type: e.type, name: d.name, icon: d.icon,
+        x: e.x, y: e.y, w: d.w, h: d.h, r: d.r, solid: d.solid,
+        seed: (Math.floor(rng() * 1e9)) >>> 0,
+        tier: U.clamp(baseTier + tierBonus, 1, 4),
+        bonus: null, regionId: regionId,
+        zoneId: def.id, zoneName: def.name,
+        extraRolls: extraRolls,
+        state: 'closed',
+        items: isKeyCache ? [{ id: 'key', count: 1 }] : null,
+        locked: locked, vaultBonus: locked, lockedDenyT: 0,
+        searchTime: d.searchTime, searchT: 0, popT: 0,
+        breakable: !!d.breakable, broken: false,
+        keyCache: isKeyCache, journal: false, loreId: null, loreNote: null,
+        source: null, read: false,
+      };
+      ensureGlint(c);
+      list.push(c);
+      if (d.breakable) world.breakables.push(c);
+      if (c.solid) {
+        const col = { x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2, container: c };
+        if (world._addCollider) world._addCollider(col);
+        else world.colliders.push(col);
+        c._collider = col;
+      }
+    }
+    // Exit gate portal: interacting steps the raider back out to the overworld.
+    const exit = world.exit || { x: 1200, y: 1425, r: 70 };
+    list.push({
+      type: 'exit', name: 'Exit Gate', icon: 'key', portal: true, portalKind: 'exit',
+      dungeonId: def.id, dungeonKind: def.kind || 'cave', glow: '#ffd166',
+      x: exit.x, y: exit.y, w: 0, h: 0, r: exit.r || 70, solid: false,
+      seed: 0, tier: 1, bonus: null, regionId: regionId,
+      zoneId: def.id, zoneName: def.name, extraRolls: 0,
+      state: 'closed', items: [], glintRank: 0,
+      glintColor: RS.RARITY.common.color,
+      locked: false, lockedDenyT: 0, searchTime: 0, searchT: 0, popT: 0,
+      breakable: false, broken: false, keyCache: false, journal: false,
+      isPortal: true, source: null,
+    });
     return list;
   }
 
@@ -1889,6 +1972,8 @@
       case 'cratebox': return drawCrateArt(ctx, con, time);
       case 'keycache': return drawKeyCacheArt(ctx, con, time);
       case 'journal': return drawJournalArt(ctx, con, time);
+      case 'dungeon': if (RS.Dungeons) RS.Dungeons.drawEntranceArt(ctx, con, time); return;
+      case 'exit': if (RS.Dungeons) RS.Dungeons.drawExitArt(ctx, con, time); return;
     }
   }
 
@@ -2470,7 +2555,25 @@
     this.near = null;     // nearest interactable container / harvest node
     this.healCd = 0;
     this.lastError = '';
+    // Dungeon hooks wired in main.js: stepping through an entrance portal
+    // swaps the world to the interior dungeon, and the exit gate swaps back.
+    this.onEnterDungeon = null;
+    this.onExitDungeon = null;
   }
+
+  // Swap the loot system to another world (entering / leaving a dungeon)
+  // without losing the carried pack or healing cooldown.
+  LootSystem.prototype.setWorld = function (world) {
+    this.world = world;
+    this.containers = world.containers || (world.containers = []);
+    for (let i = 0; i < this.containers.length; i++) ensureGlint(this.containers[i]);
+    this.nodes = world.nodes || (world.nodes = []);
+    if (this.search) {
+      this.search.c.searchT = 0;
+      this.search = null;
+    }
+    this.near = null;
+  };
 
   LootSystem.prototype.update = function (dt, input) {
     this.healCd = Math.max(0, this.healCd - dt);
@@ -2549,6 +2652,15 @@
     if (this.search) { this.cancelSearch(); return; }
     const c = this.near;
     if (!c || !this.player.alive || c.broken || c.breakable) return;
+    // Dungeon entrance / exit portals: step inside or leave.
+    if (c.portal) {
+      if (c.portalKind === 'exit') {
+        if (this.onExitDungeon) this.onExitDungeon(c);
+      } else if (this.onEnterDungeon) {
+        this.onEnterDungeon(c);
+      }
+      return;
+    }
     if (c.journal) { this.readJournal(c); return; }
     if (c.isNode) {
       if (c.state !== 'ready') return;
@@ -2785,7 +2897,7 @@
         const ang = a * TAU / 20 + d * 0.17;
         const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
         if (world.isBlocked(x, y, 30)) continue;
-        if (RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 80)) continue;
+        if (!world.isDungeon && RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 80)) continue;
         if (world.nearLandmark && world.nearLandmark(x, y, 80)) continue;
         let close = false;
         for (let i = 0; i < this.containers.length; i++) {
@@ -3771,6 +3883,7 @@
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
       const con = list[i];
+      if (con.portal) continue;
       if (con.broken || con.state === 'empty') continue;
       const px = con.x * s, py = con.y * s;
       if (con.type === 'drop') {
@@ -3819,6 +3932,7 @@
     rollEnemyDrop,
     buildMapContainers,
     buildMapNodes,
+    buildDungeonLoot,
     SHRINE_BUFFS,
     shrineBuffFor,
     LORE_NOTES,
