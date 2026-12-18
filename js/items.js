@@ -97,6 +97,9 @@
     wreckIco: '<path d="M12 2.5 14.5 7h4.8l-3.4 4.2 1.3 5.4L12 13.8l-5.2 2.8 1.3-5.4L4.7 7h4.8z"/><path d="M12 13.8V21M8.5 21h7"/>',
     pile: '<path d="M3.5 16.5c2-3.5 5-5.5 8.5-5.5s6.5 2 8.5 5.5z"/><path d="M7.5 11c.5-2.5 2.4-4 4.5-4s4 1.5 4.5 4"/><path d="M8 19.5h8"/>',
     lock: '<rect x="5.2" y="10.4" width="13.6" height="9.6" rx="2"/><path d="M8.2 10.4V8a3.8 3.8 0 0 1 7.6 0v2.4"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/>',
+    barrel: '<path d="M7.2 4.5h9.6c1.5 0 2.7 3.4 2.7 7.5s-1.2 7.5-2.7 7.5H7.2C5.7 19.5 4.5 16.1 4.5 12s1.2-7.5 2.7-7.5z"/><path d="M5.2 8.6h13.6M5.2 15.4h13.6"/><path d="M9.2 5v14M14.8 5v14" opacity=".55"/>',
+    woodcrate: '<rect x="4" y="5" width="16" height="14" rx="1.2"/><path d="M4 9.4h16M4 14.6h16"/><path d="M8.4 5v14M15.6 5v14" opacity=".55"/><path d="M6.2 7.2 9 5.2h6l2.8 2M6.2 16.8 9 18.8h6l2.8-2" opacity=".6"/>',
+    key: '<circle cx="8" cy="8" r="3.6"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none" opacity=".6"/><path d="M10.6 10.6 20 20"/><path d="M15.8 15.8l2.3-2.3M18.2 18.2l2.3-2.3"/>',
     bolt: '<path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z" fill="currentColor" stroke="none" opacity=".35"/><path d="M13.4 2.6 5.2 13.6h5.1L8.6 21.4l8.2-11.2h-5l1.6-7.6z"/>',
     mana: '<path d="M12 3.2c3.1 3.9 5.8 6.4 5.8 9.7a5.8 5.8 0 0 1-11.6 0c0-3.3 2.7-5.8 5.8-9.7z"/><path d="M9.5 12.5a2.5 2.5 0 0 0 2.5 2.5" opacity=".7"/>',
     // ability glyphs
@@ -160,6 +163,11 @@
       id: 'coins', name: 'Coins', cat: 'material', rarity: 'common',
       value: 1, weight: 0.01, maxStack: 9999, icon: 'coin',
       desc: 'Stamped gold pieces carried by monsters and sealed in chests. Spend them at the camp bank to fund your next raid.',
+    },
+    key: {
+      id: 'key', name: 'Iron Key', cat: 'material', rarity: 'uncommon',
+      value: 90, weight: 0.25, maxStack: 5, icon: 'key',
+      desc: 'A warded iron key stamped with old sigils. Opens locked chests and vaults; consumed when turned, and lost if you fall in the raid.',
     },
     scrap_metal: {
       id: 'scrap_metal', name: 'Iron Bar', cat: 'material', rarity: 'common',
@@ -622,6 +630,7 @@
         return parts.join(' · ') || 'Consumable';
       }
       if (def.id === 'coins') return 'Currency';
+      if (def.id === 'key') return 'Opens locked chests & vaults';
       return RS.RARITY[def.rarity].name + ' material';
     },
     // Detail stat rows for the item sheet.

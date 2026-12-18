@@ -1601,13 +1601,16 @@
       const searching = lootSys.search;
       const near = lootSys.near;
       const showPrompt = !!(player.alive && !extractingNow && (searching || near));
+      const locked = !!(near && near.locked && near.state === 'closed');
+      const hasKey = locked && lootSys.hasKey();
+      const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : '';
       let ipKey = '';
       if (showPrompt) {
         if (searching) {
           const frac = U.clamp(searching.t / searching.time, 0, 1);
           ipKey = 's|' + searching.c.name + '|' + Math.round(frac * 50);
         } else {
-          ipKey = 'n|' + near.name + '|' + near.state;
+          ipKey = 'n|' + near.name + '|' + near.state + lockTag;
         }
       }
       if (ipKey !== cache.ipKey) {
@@ -1617,15 +1620,26 @@
         } else {
           if (el.interactPrompt) el.interactPrompt.classList.remove('hidden');
           if (searching) {
-            if (el.interactPrompt) el.interactPrompt.classList.add('searching');
+            if (el.interactPrompt) {
+              el.interactPrompt.classList.add('searching');
+              el.interactPrompt.classList.remove('locked');
+            }
             if (el.ipLabel) el.ipLabel.textContent = (searching.c.prog || 'SEARCHING') + ' ' + searching.c.name.toUpperCase();
             const frac = U.clamp(searching.t / searching.time, 0, 1);
             if (el.ipFill) el.ipFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
             cache.ipFill = frac;
           } else {
-            if (el.interactPrompt) el.interactPrompt.classList.remove('searching');
-            const nearVerb = near.isNode ? near.verb : (near.state === 'opened' ? 'LOOT' : 'SEARCH');
-            if (el.ipLabel) el.ipLabel.textContent = nearVerb + ' ' + near.name.toUpperCase();
+            if (el.interactPrompt) {
+              el.interactPrompt.classList.remove('searching');
+              el.interactPrompt.classList.toggle('locked', locked && !hasKey);
+            }
+            let text;
+            if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
+            else if (locked) text = 'LOCKED ' + near.name.toUpperCase() + ' · NEED KEY';
+            else if (near.isNode) text = near.verb + ' ' + near.name.toUpperCase();
+            else if (near.state === 'opened') text = 'LOOT ' + near.name.toUpperCase();
+            else text = 'SEARCH ' + near.name.toUpperCase();
+            if (el.ipLabel) el.ipLabel.textContent = text;
             if (el.ipFill) el.ipFill.style.transform = 'scaleX(0)';
             cache.ipFill = 0;
           }
@@ -1640,13 +1654,18 @@
 
       // Touch interact button
       if (el.interactBtn) {
-        const btnKey = showPrompt ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state) : '';
+        const btnKey = showPrompt
+          ? (searching ? 's|' + searching.c.name : 'n|' + near.name + '|' + near.state + lockTag)
+          : '';
         if (btnKey !== cache.interactBtnKey) {
           cache.interactBtnKey = btnKey;
           el.interactBtn.classList.toggle('hidden', !btnKey);
           el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
+          el.interactBtn.classList.toggle('locked', !!(btnKey && locked && !hasKey));
           if (btnKey && el.interactLabel) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
+            else if (locked && hasKey) el.interactLabel.textContent = 'UNLOCK';
+            else if (locked) el.interactLabel.textContent = 'LOCKED';
             else if (near.isNode) el.interactLabel.textContent = String(near.verb).toUpperCase();
             else if (near.state === 'opened') el.interactLabel.textContent = 'LOOT';
             else el.interactLabel.textContent = 'SEARCH';

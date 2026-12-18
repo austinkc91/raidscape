@@ -17,7 +17,17 @@
     locker: { name: 'Vault Coffer',     icon: 'locker',   searchTime: 1.15, w: 34, h: 40, r: 23, solid: true },
     wreck:  { name: 'Crystal Shrine',   icon: 'wreckIco', searchTime: 1.5, w: 58, h: 44, r: 31, solid: true },
     drop:   { name: 'Remains Pile',     icon: 'pile',     searchTime: DROP_SEARCH_TIME, w: 30, h: 30, r: 16, solid: false },
+    // Smashable props: broken by weapon swings, spells and abilities rather
+    // than searched. They stand solid until smashed and sometimes burst loot.
+    barrel:   { name: 'Oak Barrel',   icon: 'barrel',   searchTime: 0,    w: 28, h: 34, r: 20, solid: true,  breakable: true, smashHp: 1 },
+    cratebox: { name: 'Wooden Crate', icon: 'woodcrate', searchTime: 0,   w: 36, h: 28, r: 22, solid: true,  breakable: true, smashHp: 1 },
+    // A hidden key stash found on the map (or dropped when a camp is cleared).
+    keycache: { name: 'Hidden Key Stash', icon: 'key',   searchTime: 0.45, w: 24, h: 24, r: 18, solid: false, keyCache: true },
   };
+
+  // Breakable drop table: coins and potions dominate, with a little tier loot.
+  // Empty barrels/crates just burst debris and smoke.
+  const BREAKABLE_POTIONS = ['bandage', 'mana_potion', 'bandage', 'mana_potion', 'greater_mana', 'medkit', 'rune_fire', 'rune_frost', 'rune_storm', 'ether'];
 
   // Weighted tables per tier. Higher tiers hold rarer loot.
   const TABLES = {
@@ -128,22 +138,70 @@
 
   // Roll the contents of a map container the first time it is searched.
   function rollContainer(con) {
+    if (con.type === 'keycache') return [{ id: 'key', count: 1 }];
     const rng = U.mulberry32((con.seed ^ 0x9e3779b9) >>> 0);
-    const tier = U.clamp(con.tier || 1, 1, 4);
+    // Locked vaults hold an extra-tiered purse for whoever brings a key. The
+    // bonus is kept on `vaultBonus` so unlocking (clearing `locked`) does not
+    // weaken the roll when the chest is finally searched.
+    const vault = !!(con.vaultBonus || con.locked);
+    const tier = U.clamp((con.tier || 1) + (vault ? 1 : 0), 1, 4);
     let rolls;
     if (con.type === 'crate') rolls = tier >= 2 ? 2 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
     else if (con.type === 'locker') rolls = 2 + Math.floor(rng() * 2);
     else if (con.type === 'wreck') rolls = 2 + Math.floor(rng() * 3);
     else rolls = 1 + Math.floor(rng() * 2);
     rolls += con.extraRolls || 0;
+    if (vault) rolls += 1;
     const items = rollFromTable(tier, rolls, rng, con.bonus);
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
+  }
+
+  // Roll a smashed barrel/crate's burst: coins, potions and occasional tier loot.
+  // Deep-area breakables use the danger gradient tier for richer stacks.
+  function rollBreakableDrop(con) {
+    const tier = U.clamp(con.tier || 1, 1, 4);
+    if (Math.random() > (con.type === 'cratebox' ? 0.76 : 0.62)) return [];
+    const items = [];
+    // Coin purse.
+    if (Math.random() < 0.8) {
+      const base = tier >= 3 ? 8 : 3;
+      const span = tier >= 3 ? 46 : 20;
+      mergeStack(items, 'coins', base + Math.floor(Math.random() * span));
+    }
+    // Potion / poultice / rune.
+    if (Math.random() < 0.5) {
+      const pool = BREAKABLE_POTIONS;
+      const id = pool[Math.floor(Math.random() * Math.min(pool.length, tier >= 3 ? pool.length : 4))];
+      if (RS.ITEMS[id]) mergeStack(items, id, 1);
+    }
+    // Occasional tier loot from the standard table (gear/rarity rolls included).
+    if (Math.random() < 0.32) {
+      const table = TABLES[tier] || TABLES[1];
+      const id = pickWeighted(table, Math.random, RS.Skills ? RS.Skills.rarityWeightMul : null);
+      const def = RS.ITEMS[id];
+      if (def) {
+        let outId = id;
+        if ((def.cat === 'weapon' || def.cat === 'armor') && RS.Items && RS.Items.randomAffixVariant && Math.random() < (AFFIX_CHANCE[tier] || 0.1)) {
+          outId = RS.Items.randomAffixVariant(id, Math.random) || id;
+        }
+        const qty = def.id === 'coins' ? 1 : rollQuantity(def, Math.random, tier);
+        if (def.id !== 'coins') mergeStack(items, outId, qty);
+      }
+    }
+    return items;
   }
 
   // Highest rarity tier among a container's (seeded) contents. Deterministic
   // for closed containers, so a glint can tease rare loot before it's opened.
   function ensureGlint(con) {
     if (con.glintRank !== undefined) return con;
+    // Smashable props roll their drop only when smashed, so they never carry
+    // a closed-container rarity glint.
+    if (con.breakable) {
+      con.glintRank = 0;
+      con.glintColor = RS.RARITY.common.color;
+      return con;
+    }
     const items = con.items || rollContainer(con);
     let rank = 0;
     for (let i = 0; i < items.length; i++) {
@@ -174,6 +232,8 @@
       return { scale: CHEST_SCALE, beamBase: -38, beamScale: 0.34, labelTop: -38, glintY: -88 };
     }
     if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, beamScale: 0.38, labelTop: -62, glintY: -95 };
+    if (con.type === 'keycache') return { scale: 0.24, beamBase: -18, beamScale: 0.28, labelTop: -22, glintY: -36 };
+    if (con.type === 'barrel' || con.type === 'cratebox') return { scale: 0.30, beamBase: -18, beamScale: 0.26, labelTop: -22, glintY: -36 };
     if (con.bossDrop) return { scale: 0.48, beamBase: -12, beamScale: 0.36, labelTop: -26, glintY: -32 };
     return { scale: 0.4, beamBase: -8, beamScale: 0.26, labelTop: -20, glintY: -24 };
   }
@@ -608,8 +668,9 @@
       return true;
     }
 
-    function add(type, x, y, tier, seedOverride, zoneOverride) {
+    function add(type, x, y, tier, seedOverride, zoneOverride, extra) {
       const d = CONTAINER_TYPES[type];
+      extra = extra || {};
       const dz = RS.DangerZones;
       const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
       // Resolve at the exact spot so the depth gradient drives container tier
@@ -618,8 +679,10 @@
       const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
       const zoneTierBonus = zt ? (zt.containerTierBonus || 0) : 0;
       const zoneExtraRolls = zt ? (zt.extraRolls || 0) : 0;
+      const isKeyCache = type === 'keycache';
+      const locked = !!extra.locked && !isKeyCache;
       const c = {
-        type: type, name: d.name, icon: d.icon,
+        type: type, name: extra.name || d.name, icon: d.icon,
         x: x, y: y, w: d.w, h: d.h, r: d.r, solid: d.solid,
         seed: seedOverride !== undefined ? seedOverride : ((Math.floor(rng() * 1e9)) >>> 0),
         tier: U.clamp(tier + tierBonus + zoneTierBonus, 1, 4),
@@ -628,16 +691,24 @@
         zoneName: zone ? zone.name : null,
         extraRolls: zoneExtraRolls,
         state: 'closed',       // closed | opened | empty
-        items: null,
+        items: isKeyCache ? [{ id: 'key', count: 1 }] : null,
+        locked: locked,
+        vaultBonus: locked,
+        lockedDenyT: 0,
         searchTime: d.searchTime,
         searchT: 0,
         popT: 0,
+        breakable: !!d.breakable,
+        broken: false,
+        keyCache: isKeyCache,
       };
       list.push(c);
+      if (d.breakable) (world.breakables || (world.breakables = [])).push(c);
       if (c.solid) {
-        const col = { x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2 };
+        const col = { x: c.x, y: c.y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2, container: c };
         if (world._addCollider) world._addCollider(col);
         else world.colliders.push(col);
+        c._collider = col;
       }
       return c;
     }
@@ -731,7 +802,8 @@
           if (!nearWall) continue;
         }
         if (!spotOk(x, y, 'locker', { pad: 3, gap: 86, spawnPad: 170 })) continue;
-        add('locker', x, y, rng() < 0.32 ? 3 : 2);
+        // Ruin-yard vault coffers are locked: bring a key or break in elsewhere.
+        add('locker', x, y, rng() < 0.32 ? 3 : 2, undefined, undefined, { locked: true });
         placed = true;
       }
     }
@@ -749,6 +821,8 @@
     // 3. Per-zone loot: hot zones get extra shrines, chests and vault
     // coffers, mid zones a shrine and chest, and the safe clearing a chest.
     // Tiers follow the zone tier table so hot-zone containers roll rarer loot.
+    // Hot-zone chests and vault coffers are locked (deep-area secrets); their
+    // rolled contents also gain a tier and an extra stack once unlocked.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
     const dz = RS.DangerZones;
     function placeInZone(zone, type, tier, opts, tries) {
@@ -764,13 +838,14 @@
         if (opts && opts.outdoor && insideBuilding(x, y, 46)) return false;
         return spotOk(x, y, type, opts || {});
       }
+      const extra = { locked: !!(opts && opts.locked) };
       for (let a = 0; a < (tries || 140); a++) {
         const ang = rng() * TAU;
         const frac = 0.22 + rng() * 0.66;
         const x = zone.x + Math.cos(ang) * zone.radius * frac;
         const y = zone.y + Math.sin(ang) * zone.radius * frac;
         if (!valid(x, y)) continue;
-        add(type, x, y, tier);
+        add(type, x, y, tier, undefined, undefined, extra);
         return true;
       }
       for (let d = zone.radius * 0.72; d >= 34; d -= 18) {
@@ -779,7 +854,7 @@
           const x = zone.x + Math.cos(ang) * d;
           const y = zone.y + Math.sin(ang) * d;
           if (!valid(x, y)) continue;
-          add(type, x, y, tier);
+          add(type, x, y, tier, undefined, undefined, extra);
           return true;
         }
       }
@@ -789,9 +864,10 @@
       const zone = dangerZones[zi];
       const cfg = dz ? dz.tierOf(zone) : null;
       if (!cfg) continue;
-      const chestOpts = { pad: 9, gap: 96, spawnPad: 140 };
+      const hotZone = zone.tier === 'hot' || cfg.key === 'hot';
+      const chestOpts = { pad: 9, gap: 96, spawnPad: 140, locked: hotZone };
       const shrineOpts = { pad: 12, gap: 118, spawnPad: 150, outdoor: true };
-      const lockerOpts = { pad: 4, gap: 100, spawnPad: 140 };
+      const lockerOpts = { pad: 4, gap: 100, spawnPad: 140, locked: hotZone };
       for (let k = 0; k < (cfg.chests || 0); k++) placeInZone(zone, 'crate', cfg.containerBaseTier, chestOpts);
       for (let k = 0; k < (cfg.shrines || 0); k++) placeInZone(zone, 'wreck', cfg.containerBaseTier + 1, shrineOpts);
       for (let k = 0; k < (cfg.lockers || 0); k++) placeInZone(zone, 'locker', cfg.containerBaseTier, lockerOpts);
@@ -827,6 +903,122 @@
         add('crate', x, y, rng() < 0.28 ? 2 : 1);
         break;
       }
+    }
+
+    // 6. Smashable barrels and wooden crates around camps, villages, ruins
+    // and roadsides. They stand solid until smashed by a weapon swing, spell
+    // or ability, then burst debris and sometimes coins, potions or loot.
+    function placeOpen(type, tier, cx, cy, preferred, opts, maxD) {
+      for (let i = 0; i < preferred.length; i++) {
+        const x = cx + preferred[i][0], y = cy + preferred[i][1];
+        if (spotOk(x, y, type, opts)) return add(type, x, y, tier);
+      }
+      for (let d = 54; d <= (maxD || 250); d += 18) {
+        for (let a = 0; a < 20; a++) {
+          const ang = a * TAU / 20 + d * 0.09;
+          const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
+          if (spotOk(x, y, type, opts)) return add(type, x, y, tier);
+        }
+      }
+      return null;
+    }
+    const smashOpts = { pad: 6, spawnPad: 130, gap: 62 };
+
+    // Starter camp: two barrels and two crates beside the drop clearing.
+    if (camps && camps.length) {
+      const sc = RS.STARTER_CAMP || camps[0];
+      placeOpen('barrel', 1, sc.x, sc.y, [[210, 70], [-215, 60], [150, 160], [-160, -120]], smashOpts, 280);
+      placeOpen('barrel', 1, sc.x, sc.y, [[260, -40], [-250, 100], [60, 210], [-80, -190]], smashOpts, 280);
+      placeOpen('cratebox', 2, sc.x, sc.y, [[170, -150], [-190, 140], [230, 110], [-240, -70]], smashOpts, 280);
+      placeOpen('cratebox', 2, sc.x, sc.y, [[-100, 190], [80, -200], [270, 40], [-280, 20]], smashOpts, 280);
+    }
+    // Other pack camps: a barrel and a crate apiece around each camp.
+    for (let i = 1; i < camps.length; i++) {
+      const c = camps[i];
+      placeOpen('barrel', 1, c.x, c.y, [[150, 90], [-150, 80], [130, -140], [-140, -130]], smashOpts, 230);
+      placeOpen('cratebox', 2, c.x, c.y, [[-160, 100], [170, 80], [-140, -150], [150, -140]], smashOpts, 230);
+    }
+
+    // Village yards: barrels and crates stacked beside the huts.
+    for (let vi = 0; vi < villages.length; vi++) {
+      const v = villages[vi];
+      placeOpen('barrel', 1, v.x, v.y, [[180, 120], [-190, 110], [200, -130], [-210, -120]], smashOpts, 300);
+      placeOpen('barrel', 1, v.x, v.y, [[90, 210], [-100, 200], [220, 10], [-230, 20]], smashOpts, 300);
+      placeOpen('cratebox', 2, v.x, v.y, [[-120, 180], [130, 170], [250, -60], [-260, -70]], smashOpts, 300);
+      placeOpen('cratebox', 2, v.x, v.y, [[160, -190], [-170, -180], [40, 240], [-40, -250]], smashOpts, 300);
+    }
+
+    // Ruin yards: one barrel and one crate on the yard's fringe.
+    for (let bi = 0; bi < buildings.length; bi++) {
+      const b = buildings[bi];
+      const bcx = ((b.x0 + b.x1 + 1) / 2) * TILE;
+      const bcy = ((b.y0 + b.y1 + 1) / 2) * TILE;
+      const halfW = ((b.x1 - b.x0 + 1) / 2) * TILE;
+      const halfH = ((b.y1 - b.y0 + 1) / 2) * TILE;
+      const ruinOpts = { pad: 6, spawnPad: 150, gap: 64 };
+      placeOpen('barrel', 1, bcx, bcy,
+        [[halfW + 44, halfH + 20], [-halfW - 44, halfH + 20], [halfW + 40, -halfH - 30], [-halfW - 40, -halfH - 30], [0, halfH + 66]],
+        ruinOpts, 320);
+      placeOpen('cratebox', 2, bcx, bcy,
+        [[halfW + 60, -halfH - 10], [-halfW - 60, -halfH - 10], [halfW + 60, halfH + 50], [-halfW - 60, halfH + 50], [0, -halfH - 70]],
+        ruinOpts, 320);
+    }
+
+    // Roadside clutter: barrels and crates set just off the lanes and trails.
+    const paths = world.paths || [];
+    let roadsideMade = 0;
+    for (let pi = 0; pi < paths.length && roadsideMade < 14; pi++) {
+      const pts = paths[pi];
+      if (!pts || pts.length < 2) continue;
+      for (let si = 0; si < pts.length - 1 && roadsideMade < 14; si++) {
+        const ax = pts[si][0], ay = pts[si][1];
+        const bx = pts[si + 1][0], by = pts[si + 1][1];
+        const dx = bx - ax, dy = by - ay;
+        const len = Math.hypot(dx, dy);
+        if (len < 200) continue;
+        const n = Math.max(1, Math.floor(len / 520));
+        for (let k = 0; k < n && roadsideMade < 14; k++) {
+          const t = (k + 0.5) / n + (rng() - 0.5) * 0.14;
+          const px = ax + dx * t, py = ay + dy * t;
+          const nx = -dy / len, ny = dx / len;
+          const side = rng() < 0.5 ? -1 : 1;
+          const off = 134 + rng() * 48;
+          const x = px + nx * off * side, y = py + ny * off * side;
+          const type = rng() < 0.5 ? 'barrel' : 'cratebox';
+          if (!spotOk(x, y, type, { pad: 6, spawnPad: 150, gap: 70 })) continue;
+          add(type, x, y, type === 'cratebox' ? 2 : 1);
+          roadsideMade++;
+        }
+      }
+    }
+
+    // 7. Hidden key stashes: tucked near cave mouths, shrines and village
+    // outskirts. Each holds one Iron Key for a locked chest or vault.
+    function placeHiddenKeyCache(cx, cy, minR, maxR, label) {
+      for (let d = minR; d <= maxR; d += 24) {
+        for (let a = 0; a < 24; a++) {
+          const ang = a * TAU / 24 + d * 0.031;
+          const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
+          if (!spotOk(x, y, 'keycache', { pad: 8, spawnPad: 130, gap: 68 })) continue;
+          return add('keycache', x, y, 1, undefined, undefined, { name: label });
+        }
+      }
+      return null;
+    }
+    const caves = world.caveEntrances || RS.CAVE_ENTRANCES || [];
+    for (let i = 0; i < caves.length; i++) {
+      const c = caves[i];
+      placeHiddenKeyCache(c.x, c.y, (c.clearR || 230) + 104, (c.clearR || 230) + 360, c.name + ' Key Stash');
+    }
+    const landmarks = world.landmarks || RS.LANDMARKS || [];
+    const shrines = landmarks.filter(function (l) { return l.kind === 'shrine'; });
+    for (let i = 0; i < Math.min(2, shrines.length); i++) {
+      const l = shrines[i];
+      placeHiddenKeyCache(l.x, l.y, (l.clearR || 220) + 104, (l.clearR || 220) + 360, l.name + ' Key Stash');
+    }
+    for (let vi = 0; vi < villages.length; vi++) {
+      const v = villages[vi];
+      placeHiddenKeyCache(v.x, v.y, 330, 520, v.name + ' Key Stash');
     }
 
     return list;
@@ -1104,108 +1296,6 @@
     return list;
   }
 
-  // ------------------------------------------------------------- drawing
-  function drawCrateArt(ctx, con, time) {
-    const w = 46, h = 38;
-    const open = con.state !== 'closed';
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.46)';
-    U.roundRect(ctx, -w / 2 + 5, -h / 2 + 7, w, h, 7);
-    ctx.fill();
-
-    if (open) {
-      U.roundRect(ctx, -w / 2, -h / 2, w, h, 6);
-      const ig = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-      ig.addColorStop(0, '#0d0b1c');
-      ig.addColorStop(1, '#241a3a');
-      ctx.fillStyle = ig;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(6,4,12,0.92)';
-      ctx.lineWidth = 2.3;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(170,140,255,0.22)';
-      ctx.lineWidth = 1.2;
-      U.roundRect(ctx, -w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 3);
-      ctx.stroke();
-      // lid propped open
-      ctx.save();
-      ctx.translate(0, -h / 2 - 6);
-      ctx.rotate(-0.18);
-      U.roundRect(ctx, -w / 2, -8, w, 15, 4);
-      const lg = ctx.createLinearGradient(0, -8, 0, 7);
-      lg.addColorStop(0, '#7c6c50');
-      lg.addColorStop(0.5, '#4c3f2c');
-      lg.addColorStop(1, '#241b10');
-      ctx.fillStyle = lg;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(6,4,10,0.92)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(232,188,110,0.85)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 3, -4.5); ctx.lineTo(w / 2 - 3, -4.5); ctx.stroke();
-      ctx.fillStyle = '#e8c07a';
-      ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(60,36,10,0.8)';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-      ctx.restore();
-      if (con.items && con.items.length) {
-        const p = 0.5 + 0.5 * Math.sin(time * 4 + (con.seed % 50));
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = 'rgba(190,150,255,' + (0.18 + 0.24 * p).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(-5, 3, 10 + p * 2, 0, TAU); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = 'rgba(225,205,255,' + (0.55 + 0.4 * p).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(-5, 3, 2.4, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.arc(6, 6, 1.8, 0, TAU); ctx.fill();
-      }
-    } else {
-      U.roundRect(ctx, -w / 2, -h / 2, w, h, 6);
-      const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-      g.addColorStop(0, '#6e5d43');
-      g.addColorStop(0.45, '#4a3d2c');
-      g.addColorStop(1, '#241b11');
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(6,4,8,0.95)';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      // arched lid band
-      ctx.fillStyle = '#3a2e1e';
-      U.roundRect(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, 9, 3);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(232,188,110,0.8)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 4, -h / 2 + 6.5); ctx.lineTo(w / 2 - 4, -h / 2 + 6.5); ctx.stroke();
-      // iron bands
-      ctx.fillStyle = '#2a2b36';
-      ctx.fillRect(-w / 2 + 5, -h / 2 + 12, 4, h - 16);
-      ctx.fillRect(w / 2 - 9, -h / 2 + 12, 4, h - 16);
-      // rune medallion latch
-      ctx.fillStyle = '#1c1428';
-      ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#e8c07a';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(0, 0, 8.2, 0, TAU); ctx.stroke();
-      const p = 0.5 + 0.5 * Math.sin(time * 3.4 + (con.seed % 60));
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(190,150,255,' + (0.25 + 0.25 * p).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = 'rgba(220,195,255,' + (0.6 + 0.4 * p).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, TAU); ctx.fill();
-      // corner rivets
-      ctx.fillStyle = 'rgba(10,8,12,0.7)';
-      for (let i = 0; i < 4; i++) {
-        const rx = (i % 2 === 0 ? -1 : 1) * (w / 2 - 7), ry = (i < 2 ? -1 : 1) * (h / 2 - 7);
-        ctx.beginPath(); ctx.arc(rx, ry, 1.5, 0, TAU); ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
 
   function drawLockerArt(ctx, con, time) {
     const w = 34, h = 40;
@@ -1685,6 +1775,230 @@
       case 'locker': return drawChestArt(ctx, con, time, CHEST_SCALE, 'steel');
       case 'wreck': return drawShrineArt(ctx, con, time);
       case 'drop': return osrsDropArt(ctx, con, time);
+      case 'barrel': return drawBarrelArt(ctx, con, time);
+      case 'cratebox': return drawCrateArt(ctx, con, time);
+      case 'keycache': return drawKeyCacheArt(ctx, con, time);
+    }
+  }
+
+  // Soft elliptical ground shadow drawn with a smashable prop or key stash so
+  // it vanishes along with the entity (no ghost shadow baked into the ground).
+  function drawBreakableShadow(ctx, rx, ry, alpha) {
+    ctx.save();
+    ctx.translate(2, 4);
+    ctx.scale(rx, ry);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, 'rgba(8,5,2,' + alpha.toFixed(3) + ')');
+    g.addColorStop(0.52, 'rgba(8,5,2,' + (alpha * 0.72).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(8,5,2,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Art-pack stone brazier tinted oak-brown and rebuilt as a wooden barrel with
+  // a lid, stave lines, iron hoops and a tap. (No barrel art in the pack.)
+  function drawBarrelArt(ctx, con, time) {
+    const key = 'props/brazier';
+    const ok = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
+    if (!ok) { osrsChestArt(ctx, con, time); return; }
+    drawBreakableShadow(ctx, 26, 12, 0.3);
+    const scale = 0.30;
+    RS.Assets.drawShadedAsset(ctx, key, '#a5682f', 0.86, 0, 0, scale, { alpha: 1 });
+    // The brazier bowl becomes the barrel body; overlay the lid and hoops.
+    ctx.save();
+    ctx.lineJoin = 'round';
+    // Lid dome hiding the flame.
+    ctx.fillStyle = '#3c2510';
+    ctx.strokeStyle = '#140c05';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -85, 11.5, 11.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    // Flat rim ellipse.
+    ctx.fillStyle = '#553619';
+    ctx.beginPath();
+    ctx.ellipse(0, -76.5, 16.2, 4.6, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#140c05';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(225,185,130,0.65)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(0, -76.5, 13.5, 3.1, 0, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+
+    // Stave grain down the barrel belly.
+    ctx.strokeStyle = 'rgba(40,22,8,0.62)';
+    ctx.lineWidth = 1.1;
+    for (let k = -2; k <= 2; k++) {
+      const bx = k * 5.6;
+      ctx.beginPath();
+      ctx.moveTo(bx * 0.92, -75);
+      ctx.quadraticCurveTo(bx * 1.1, -66, bx * 0.92, -56.5);
+      ctx.stroke();
+    }
+    // Iron hoops wrapping the front of the barrel.
+    function hoop(cy, rx, ry) {
+      ctx.strokeStyle = '#2a1d10';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.strokeStyle = '#b6a17c';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = '#171008';
+      ctx.beginPath();
+      ctx.arc(-rx, cy, 1.6, 0, TAU); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(rx, cy, 1.6, 0, TAU); ctx.fill();
+    }
+    hoop(-72.5, 15.6, 3.6);
+    hoop(-60.5, 16.0, 3.4);
+    // Wooden tap / bung on the barrel front.
+    ctx.fillStyle = '#2c1c0c';
+    ctx.beginPath(); ctx.ellipse(0, -65.5, 4.4, 4.4, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#0f0a04';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = '#e8c878';
+    ctx.beginPath(); ctx.arc(0, -65.5, 1.6, 0, TAU); ctx.fill();
+    // Tiny highlight glint so barrels pop from the ground.
+    const p = 0.5 + 0.5 * Math.sin(time * 2.1 + (con.seed % 40) * 0.2);
+    ctx.fillStyle = 'rgba(255,235,190,' + (0.25 + 0.35 * p).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(-9, -69, 1.1 + p * 0.9, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // Art-pack treasure chest tinted to weathered crate wood, with plank seams,
+  // cross-bracing and iron corner straps. (No crate art in the pack.)
+  function drawCrateArt(ctx, con, time) {
+    const key = 'props/treasure-chest-open';
+    const ok = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
+    if (!ok) { osrsChestArt(ctx, con, time); return; }
+    drawBreakableShadow(ctx, 30, 12, 0.3);
+    const scale = 0.30;
+    RS.Assets.drawShadedAsset(ctx, key, '#b07a3c', 0.84, 0, 0, scale, { alpha: 1 });
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    // Plank seams across the front and lid.
+    ctx.strokeStyle = 'rgba(35,20,8,0.6)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-26, -49); ctx.lineTo(27, -52);
+    ctx.moveTo(-27, -24); ctx.lineTo(27, -25);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-16, -80); ctx.lineTo(-12, -49);
+    ctx.moveTo(4, -88); ctx.lineTo(6, -53);
+    ctx.stroke();
+    // Front cross-brace (X-shaped slats).
+    ctx.strokeStyle = '#6b4520';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-22, -49); ctx.lineTo(22, -25);
+    ctx.moveTo(22, -49); ctx.lineTo(-22, -25);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,10,4,0.72)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-22, -48); ctx.lineTo(22, -24);
+    ctx.moveTo(22, -48); ctx.lineTo(-22, -24);
+    ctx.stroke();
+    // Iron corner straps with rivets.
+    function strap(x) {
+      ctx.fillStyle = '#4a4034';
+      ctx.strokeStyle = '#0d0905';
+      ctx.lineWidth = 1.2;
+      U.roundRect(ctx, x - 3.2, -58, 6.4, 33, 1.6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#d8c08a';
+      ctx.beginPath(); ctx.arc(x, -52, 1.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, -32, 1.3, 0, TAU); ctx.fill();
+    }
+    strap(-22);
+    strap(22);
+    // Lid board highlight.
+    ctx.strokeStyle = 'rgba(235,205,150,0.45)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-20, -80); ctx.lineTo(8, -86);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hidden key stash: a gold-tinted chest with a floating iron key emblem and a
+  // pulsing amber halo so it reads as a secret to open. (No key art in the pack.)
+  function drawKeyCacheArt(ctx, con, time) {
+    const key = 'props/treasure-chest-open';
+    const ok = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
+    if (!ok) { osrsChestArt(ctx, con, time); return; }
+    drawBreakableShadow(ctx, 18, 8, 0.26);
+    const scale = 0.24;
+    const open = con.state !== 'closed';
+    const empty = con.state === 'empty';
+    const p = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed % 60) * 0.17);
+    // Pulsing golden halo behind the stash.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(0, -30, 2, 0, -30, 42 + 8 * p);
+    halo.addColorStop(0, 'rgba(255,214,110,' + (open ? 0.18 : (0.34 + 0.16 * p)).toFixed(3) + ')');
+    halo.addColorStop(0.55, 'rgba(255,170,60,' + (open ? 0.07 : 0.13).toFixed(3) + ')');
+    halo.addColorStop(1, 'rgba(255,150,40,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.ellipse(0, -30, 42 + 8 * p, 30 + 5 * p, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+    RS.Assets.drawShadedAsset(ctx, key, '#e0b64a', 0.6, 0, 0, scale, { alpha: empty ? 0.55 : 1 });
+    if (!open) {
+      // Floating iron key emblem above the stash.
+      const bob = Math.sin(time * 2.2 + (con.seed % 30) * 0.21) * 2.4;
+      ctx.save();
+      ctx.translate(0, -56 + bob);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      // Glow behind the key.
+      ctx.globalCompositeOperation = 'lighter';
+      const kg = ctx.createRadialGradient(0, 0, 1, 0, 0, 20);
+      kg.addColorStop(0, 'rgba(255,230,130,' + (0.4 + 0.25 * p).toFixed(3) + ')');
+      kg.addColorStop(1, 'rgba(255,190,60,0)');
+      ctx.fillStyle = kg;
+      ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      // Bow ring + shaft + teeth.
+      ctx.strokeStyle = '#3a2a0c';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.arc(-4, -1, 4.4, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(-4, -1, 4.4, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = '#3a2a0c';
+      ctx.lineWidth = 4.4;
+      ctx.beginPath(); ctx.moveTo(-0.5, 2.2); ctx.lineTo(9.6, 8.4); ctx.stroke();
+      ctx.strokeStyle = '#ffe08a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-0.5, 2.2); ctx.lineTo(9.6, 8.4); ctx.stroke();
+      ctx.strokeStyle = '#3a2a0c';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(4.2, 5.2); ctx.lineTo(6.6, 2.4); ctx.moveTo(7.4, 7.3); ctx.lineTo(9.8, 4.5); ctx.stroke();
+      ctx.restore();
+      // Twinkling glint.
+      glintStar(ctx, 9, -48 + bob * 0.4, 3.2 + 2.6 * p, 0.35 + 0.65 * p);
+    } else if (!empty) {
+      // Warm glint escaping the opened stash.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,224,140,' + (0.25 + 0.15 * p).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(0, -26, 26, 14, 0, 0, TAU); ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -1703,11 +2017,52 @@
     RS.Assets.drawAsset(ctx, key, 0, 0, scale, { alpha: empty ? 0.52 : 1 });
 
     if (!open) {
+      const locked = !!con.locked;
+      if (locked) {
+        // Locked chest / vault: pulsing amber ward halo, chain across the lid
+        // and a heavy brass padlock. The halo flares when a key-less attempt
+        // is made, so the player instantly reads "this needs a key".
+        const p = 0.5 + 0.5 * Math.sin(time * 3.2 + (con.seed % 60));
+        const deny = con.lockedDenyT > 0 ? con.lockedDenyT : 0;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const haloR = 46 * u + 8 * u * p + deny * 16 * u;
+        const hg = ctx.createRadialGradient(0, -34 * u, 2, 0, -34 * u, haloR);
+        hg.addColorStop(0, 'rgba(255,200,92,' + (0.28 + 0.18 * p + deny * 0.4).toFixed(3) + ')');
+        hg.addColorStop(0.55, 'rgba(255,150,60,' + (0.11 + 0.07 * p).toFixed(3) + ')');
+        hg.addColorStop(1, 'rgba(255,140,40,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.ellipse(0, -34 * u, haloR, haloR * 0.82, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        // Chain sagging across the lid.
+        ctx.save();
+        ctx.strokeStyle = '#241908';
+        ctx.lineWidth = 2.4 * u;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-20 * u, -40 * u);
+        ctx.quadraticCurveTo(0, -31 * u, 20 * u, -40 * u);
+        ctx.stroke();
+        ctx.strokeStyle = deny > 0 ? '#ff8a4a' : '#ffd166';
+        ctx.lineWidth = 1.3 * u;
+        ctx.beginPath();
+        ctx.moveTo(-20 * u, -40 * u);
+        ctx.quadraticCurveTo(0, -31 * u, 20 * u, -40 * u);
+        ctx.stroke();
+        ctx.restore();
+      }
       // Brass padlock on the chest front: closed chests are unlooted.
       const py = -26 * u;
+      const ls = locked ? 1.28 : 1;
+      const deny = con.lockedDenyT > 0 ? con.lockedDenyT : 0;
       ctx.save();
+      ctx.translate(0, py);
+      ctx.scale(ls, ls);
+      ctx.translate(0, -py);
       ctx.lineJoin = 'round';
-      ctx.fillStyle = '#d9b45a';
+      ctx.fillStyle = locked ? (deny > 0.5 ? '#ff9a5c' : '#f2c258') : '#d9b45a';
       ctx.strokeStyle = '#1b130b';
       ctx.lineWidth = 1.5;
       U.roundRect(ctx, -7 * u, py - 2 * u, 14 * u, 12 * u, 2.4 * u);
@@ -1718,15 +2073,24 @@
       ctx.beginPath();
       ctx.arc(0, py - 2 * u, 5 * u, Math.PI, 0);
       ctx.stroke();
-      ctx.strokeStyle = '#f0cf7a';
+      ctx.strokeStyle = locked ? '#ffe08a' : '#f0cf7a';
       ctx.lineWidth = 2.2 * u;
       ctx.beginPath();
       ctx.arc(0, py - 2 * u, 4.2 * u, Math.PI, 0);
       ctx.stroke();
-      ctx.fillStyle = '#2b1e0c';
-      ctx.beginPath();
-      ctx.arc(0, py + 4 * u, 1.8 * u, 0, TAU);
-      ctx.fill();
+      if (locked) {
+        // Keyhole ring + slot on the locked padlock.
+        ctx.fillStyle = '#2b1e0c';
+        ctx.beginPath();
+        ctx.arc(0, py + 3.2 * u, 2.1 * u, 0, TAU);
+        ctx.fill();
+        ctx.fillRect(-0.8 * u, py + 4.6 * u, 1.6 * u, 2.8 * u);
+      } else {
+        ctx.fillStyle = '#2b1e0c';
+        ctx.beginPath();
+        ctx.arc(0, py + 4 * u, 1.8 * u, 0, TAU);
+        ctx.fill();
+      }
       ctx.restore();
     } else if (!empty) {
       // Warm glow pouring out of the open chest mouth.
@@ -1907,6 +2271,7 @@
     for (let i = 0; i < this.containers.length; i++) {
       const c = this.containers[i];
       if (c.popT > 0) c.popT = Math.max(0, c.popT - dt * 3);
+      if (c.lockedDenyT > 0) c.lockedDenyT = Math.max(0, c.lockedDenyT - dt);
       if (c.state === 'closed') c.searchT = 0;
     }
     for (let i = 0; i < this.nodes.length; i++) {
@@ -1949,6 +2314,7 @@
   };
 
   LootSystem.prototype._isInteractable = function (c) {
+    if (c.broken || c.breakable) return false;
     if (c.isNode) return c.state === 'ready';
     if (c.state === 'closed') return true;
     return c.state === 'opened' && c.items && c.items.length > 0;
@@ -1975,7 +2341,7 @@
   LootSystem.prototype.tryInteract = function () {
     if (this.search) { this.cancelSearch(); return; }
     const c = this.near;
-    if (!c || !this.player.alive) return;
+    if (!c || !this.player.alive || c.broken || c.breakable) return;
     if (c.isNode) {
       if (c.state !== 'ready') return;
       const time = c.harvestTime * RS.Skills.harvestSpeedMul();
@@ -1990,9 +2356,69 @@
       return;
     }
     if (c.state !== 'closed') return;
+    // Locked chests and vault coffers demand an Iron Key: the key is turned
+    // and consumed, then the search proceeds as normal.
+    if (c.locked) {
+      if (!this.hasKey()) {
+        c.lockedDenyT = 1.4;
+        RS.Audio.deny();
+        RS.Render.spawnFloat('LOCKED · NEED A KEY', c.x, c.y - c.h * 0.8, '#ffb066', 13);
+        return;
+      }
+      this.consumeKey();
+      c.locked = false;
+      RS.Audio.keyUnlock();
+      RS.Render.spawnSparks(c.x, c.y - c.h * 0.35, 10, '#ffd166');
+      RS.Render.spawnGlint(c.x, c.y - c.h * 0.6, '#ffd166');
+      RS.Render.spawnShockwave(c.x, c.y, 32);
+      RS.Render.spawnFloat('UNLOCKED', c.x, c.y - c.h * 0.9, '#ffe08a', 13);
+    }
     this.search = { c: c, t: 0, time: c.searchTime * RS.Skills.scavengeSpeedMul(), kind: 'container' };
     c.searchT = 0;
     RS.Audio.searchStart();
+  };
+
+  // Does the pack hold at least one Iron Key?
+  LootSystem.prototype.hasKey = function () {
+    return this.inv.count(this.inv.items, 'key') > 0;
+  };
+
+  // Spend one Iron Key from the pack. Returns false when none is held.
+  LootSystem.prototype.consumeKey = function () {
+    for (let i = 0; i < this.inv.items.length; i++) {
+      const st = this.inv.items[i];
+      if (st.id !== 'key') continue;
+      st.count -= 1;
+      if (st.count <= 0) this.inv.items.splice(i, 1);
+      return true;
+    }
+    return false;
+  };
+
+  // Called by combat when a barrel or crate is smashed. Marks it broken,
+  // releases its collider, rolls the burst drop (coins, potions, tier loot)
+  // and awards a little Scavenging XP.
+  LootSystem.prototype.breakContainer = function (c, ix, iy, ang) {
+    if (!c || !c.breakable || c.broken) return null;
+    c.broken = true;
+    c.state = 'empty';
+    c.searchT = 0;
+    c.popT = 0;
+    if (c._collider) c._collider.disabled = true;
+    if (this.search && this.search.c === c) this.cancelSearch();
+    const items = rollBreakableDrop(c);
+    let drop = null;
+    if (items.length) {
+      drop = this._spawnDrop(c.x + (Math.random() - 0.5) * 12, c.y + (Math.random() - 0.5) * 8, items, c.tier || 1, 'Debris Pile');
+      RS.Render.spawnGlint(drop.x, drop.y - 12, drop.glintColor || '#ffcf8a');
+    }
+    if (RS.Skills) {
+      const tn = RS.Skills.TUNING || {};
+      const tier = c.tier || 1;
+      const xp = Math.max(3, Math.round((tn.dropXpBase || 8) * 0.5 + tier * 2));
+      RS.Skills.addXp('scavenging', xp);
+    }
+    return drop;
   };
 
   LootSystem.prototype.cancelSearch = function () {
@@ -2028,9 +2454,9 @@
     }
   };
 
-  LootSystem.prototype._spawnDrop = function (x, y, items, tier) {
+  LootSystem.prototype._spawnDrop = function (x, y, items, tier, name) {
     const c = {
-      type: 'drop', name: 'Remains Pile', icon: 'pile',
+      type: 'drop', name: name || 'Remains Pile', icon: 'pile',
       x: x, y: y, w: 30, h: 30, r: 16, solid: false,
       seed: (Math.floor(Math.random() * 1e9)) >>> 0,
       tier: tier || 1,
@@ -2084,35 +2510,94 @@
     }
   };
 
+  // A small hidden key stash dropped in the world or uncovered at a cleared camp.
+  LootSystem.prototype.spawnKeyCache = function (x, y, name) {
+    const c = {
+      type: 'keycache', name: name || 'Hidden Key Stash', icon: 'key',
+      x: x, y: y, w: 24, h: 24, r: 18, solid: false,
+      seed: (Math.floor(Math.random() * 1e9)) >>> 0,
+      tier: 1, bonus: null,
+      regionId: (this.world.region && this.world.region.id) || 'isle',
+      zoneId: null, zoneName: null, extraRolls: 0,
+      state: 'closed',
+      items: [{ id: 'key', count: 1 }],
+      locked: false, lockedDenyT: 0,
+      searchTime: 0.45, searchT: 0, popT: 1,
+      breakable: false, broken: false, keyCache: true,
+    };
+    ensureGlint(c);
+    this.containers.push(c);
+    RS.Render.spawnGlint(c.x, c.y - 14, '#ffe066');
+    return c;
+  };
+
+  // Find open ground within (or beside) a camp clearing for a key stash.
+  LootSystem.prototype.spawnKeyCacheNear = function (cx, cy, radius, name) {
+    const world = this.world;
+    const rad = Math.max(70, radius || 190);
+    for (let d = 34; d <= rad; d += 16) {
+      for (let a = 0; a < 20; a++) {
+        const ang = a * TAU / 20 + d * 0.17;
+        const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
+        if (world.isBlocked(x, y, 30)) continue;
+        if (RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 80)) continue;
+        if (world.nearLandmark && world.nearLandmark(x, y, 80)) continue;
+        let close = false;
+        for (let i = 0; i < this.containers.length; i++) {
+          const c = this.containers[i];
+          if (Math.hypot(c.x - x, c.y - y) < 52) { close = true; break; }
+        }
+        if (close) continue;
+        return this.spawnKeyCache(x, y, name);
+      }
+    }
+    return this.spawnKeyCache(cx, cy, name);
+  };
+
   LootSystem.prototype.onEnemyDeath = function (enemy) {
     if (!enemy || !enemy.dropLoot) return;
     let items = enemy.dropLoot.items;
     if (!items) items = rollEnemyDrop(enemy);
-    if (!items.length) return;
     const boss = !!(enemy.def && enemy.def.boss);
-    const c = {
-      type: 'drop', name: boss ? enemy.def.name + ' Spoils' : 'Remains Pile', icon: 'pile',
-      x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
-      seed: (Math.floor(Math.random() * 1e9)) >>> 0,
-      tier: enemy.lootTier || 1,
-      state: 'closed',
-      items: items,
-      searchTime: DROP_SEARCH_TIME,
-      searchT: 0,
-      popT: 1,
-      drop: true,
-      bossDrop: boss,
-    };
-    ensureGlint(c);
-    this.containers.push(c);
-    if (boss) {
-      RS.Render.spawnSparks(c.x, c.y - 4, 22, c.glintColor || '#ffcf40');
-      RS.Render.spawnGlint(c.x, c.y - 16, c.glintColor || '#ffcf40');
-      RS.Render.spawnGlint(c.x + 14, c.y - 6, c.glintColor || '#ffcf40');
-    } else if ((c.glintRank || 0) >= 2) {
-      const col = c.glintColor || '#ffb066';
-      RS.Render.spawnSparks(c.x, c.y - 4, 10, col);
-      RS.Render.spawnGlint(c.x, c.y - 12, col);
+    const rank = enemy.rank || (boss ? 'boss' : 'normal');
+    // Iron Keys: champions and bosses always carry one, elites often do.
+    const keyChance = (rank === 'boss' || rank === 'champion') ? 1 : (rank === 'elite' ? 0.45 : 0);
+    if (keyChance > 0 && Math.random() < keyChance) {
+      mergeStack(items, 'key', 1);
+      enemy.dropLoot.keyDropped = true;
+    }
+    if (items.length) {
+      const c = {
+        type: 'drop', name: boss ? enemy.def.name + ' Spoils' : 'Remains Pile', icon: 'pile',
+        x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
+        seed: (Math.floor(Math.random() * 1e9)) >>> 0,
+        tier: enemy.lootTier || 1,
+        state: 'closed',
+        items: items,
+        searchTime: DROP_SEARCH_TIME,
+        searchT: 0,
+        popT: 1,
+        drop: true,
+        bossDrop: boss,
+      };
+      ensureGlint(c);
+      this.containers.push(c);
+      if (boss) {
+        RS.Render.spawnSparks(c.x, c.y - 4, 22, c.glintColor || '#ffcf40');
+        RS.Render.spawnGlint(c.x, c.y - 16, c.glintColor || '#ffcf40');
+        RS.Render.spawnGlint(c.x + 14, c.y - 6, c.glintColor || '#ffcf40');
+      } else if ((c.glintRank || 0) >= 2) {
+        const col = c.glintColor || '#ffb066';
+        RS.Render.spawnSparks(c.x, c.y - 4, 10, col);
+        RS.Render.spawnGlint(c.x, c.y - 12, col);
+      }
+    }
+    // Clearing a camp (every member down) uncovers a hidden key stash at the
+    // camp once per raid. Boss lairs drop their key on the boss instead.
+    const camp = enemy.camp;
+    if (camp && !camp.isBoss && !camp.keyClaimed && camp.aliveCount() === 0) {
+      camp.keyClaimed = true;
+      this.spawnKeyCacheNear(camp.x, camp.y, camp.radius, camp.name + ' Key Stash');
     }
   };
 
@@ -2338,7 +2823,7 @@
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
-      if (c.state === 'empty') continue;
+      if (c.broken || c.state === 'empty') continue;
       if (!(c.x > cx - vw / 2 - 160 && c.x < cx + vw / 2 + 160 && c.y > cy - vh / 2 - 300 && c.y < cy + vh / 2 + 60)) continue;
       ctx.save();
       ctx.translate(c.x, c.y);
@@ -2359,6 +2844,7 @@
     const py = this.player ? this.player.y : Infinity;
     for (let i = 0; i < this.containers.length; i++) {
       const c = this.containers[i];
+      if (c.broken) continue;
       if (c.x > left && c.x < right && c.y > top && c.y < bottom) {
         const chestSort = Math.min(c.y, py - 0.1);
         if (lootItemsOf(c)) {
@@ -3034,15 +3520,27 @@
   };
 
   // OSRS-coloured minimap markers (gold chests, amber ore, emerald salvage).
+  // Locked chests/vaults read as amber padlock dots, hidden key stashes as
+  // bright gold diamonds, and smashed barrels/crates disappear.
   LootSystem.prototype.drawMinimap = function (c, s) {
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
       const con = list[i];
-      if (con.state === 'empty') continue;
+      if (con.broken || con.state === 'empty') continue;
       const px = con.x * s, py = con.y * s;
       if (con.type === 'drop') {
         c.fillStyle = '#ffb347';
         c.beginPath(); c.arc(px, py, 1.9, 0, TAU); c.fill();
+      } else if (con.type === 'keycache') {
+        c.fillStyle = con.state === 'closed' ? '#ffe066' : '#a8934a';
+        c.beginPath();
+        c.moveTo(px, py - 3); c.lineTo(px + 2.6, py); c.lineTo(px, py + 3); c.lineTo(px - 2.6, py);
+        c.closePath(); c.fill();
+      } else if (con.state === 'closed' && con.locked) {
+        c.fillStyle = '#e8a02c';
+        c.fillRect(px - 2, py - 2, 4, 4);
+        c.fillStyle = '#3a2c12';
+        c.fillRect(px - 0.8, py - 0.8, 1.6, 1.6);
       } else {
         c.fillStyle = con.state === 'closed' ? '#ffd166' : '#b89a63';
         c.fillRect(px - 1.5, py - 1.5, 3, 3);

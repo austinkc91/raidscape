@@ -2966,6 +2966,9 @@ html,body{background:#0f0a05}
 #hud .interact-prompt.searching{border-color:#ffb066}
 #hud .interact-prompt.searching .ip-bar{display:block}
 #hud .ip-fill{display:block;height:100%;width:100%;background:linear-gradient(180deg,#ffd166,#c98a1c);transform-origin:left center;transform:scaleX(0);border-radius:1px}
+#hud .interact-prompt.locked{border-color:#e8a02c;box-shadow:0 5px 16px rgba(0,0,0,.5),0 0 16px rgba(255,170,60,.26),inset 0 1px 0 rgba(255,235,190,.25)}
+#hud .interact-prompt.locked .ip-label{color:#ffd894}
+#hud .aux-btn.locked{border-color:#e8a02c;color:#ffcf8a;background:rgba(48,32,12,.86)}
 
 /* ---------- Touch HUD sizing ---------- */
 #hud.ui-touch .hud-top{gap:6px}

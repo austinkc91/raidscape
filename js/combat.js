@@ -50,9 +50,11 @@
   }
 
   // Does the straight line cross a wall tile or a solid prop?
-  function worldSegBlocked(world, ax, ay, bx, by) {
+  // `skipBreakables` ignores smashable barrel/crate colliders so swings and
+  // spells can reach a barrel/crate (the caller tests breakables separately).
+  function worldSegBlocked(world, ax, ay, bx, by, skipBreakables) {
     // Fast spatial-hash path (see world.js segBlocked).
-    if (world && typeof world.segBlocked === 'function') return world.segBlocked(ax, ay, bx, by);
+    if (world && typeof world.segBlocked === 'function') return world.segBlocked(ax, ay, bx, by, skipBreakables);
     const dx = bx - ax, dy = by - ay;
     const len = Math.hypot(dx, dy);
     const steps = Math.max(1, Math.ceil(len / 14));
@@ -65,6 +67,8 @@
     const cols = world.colliders;
     for (let i = 0; i < cols.length; i++) {
       const c = cols[i];
+      if (c.disabled) continue;
+      if (skipBreakables && c.container && c.container.breakable) continue;
       if (c.r !== undefined) {
         if (segCircleDist2(ax, ay, bx, by, c.x, c.y) < c.r * c.r) return true;
       } else {
@@ -260,6 +264,7 @@
     this.seed = ((r3 * 0xffffffff) >>> 0) || 1;
     this.lair = null;
     this.isBoss = false;
+    this.keyClaimed = false;   // cleared camps uncover a key stash once per raid
     this.def = def;
   }
 
@@ -1228,6 +1233,7 @@
     this.onKill = function () {};
     this.onPlayerHit = function () {};
     this.onEnemyDeath = null;
+    this.onBreakable = null;   // wired in main.js: loot rolls the smash drop
     // Target tracking for the Diablo-style target bar (hit target / hovered foe).
     this.target = null;
     this.targetT = 0;
@@ -1916,6 +1922,82 @@
     this.makeNoise(p.x, p.y, def.noise || 0);
   };
 
+  // Find the nearest intact barrel/crate that the segment from (ax,ay) to
+  // (bx,by) touches. Returns { con, x, y, t } or null.
+  Combat.prototype._findBreakableHit = function (ax, ay, bx, by, pr) {
+    const list = this.world.breakables;
+    if (!list || !list.length) return null;
+    let best = null, bestT = Infinity;
+    const dx = bx - ax, dy = by - ay;
+    const segLen2 = dx * dx + dy * dy;
+    const minx = Math.min(ax, bx), maxx = Math.max(ax, bx);
+    const miny = Math.min(ay, by), maxy = Math.max(ay, by);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c.broken) continue;
+      const rr = c.r + (pr || 0) * 0.5;
+      if (c.x < minx - rr || c.x > maxx + rr || c.y < miny - rr || c.y > maxy + rr) continue;
+      const fx = ax - c.x, fy = ay - c.y;
+      let t;
+      if (segLen2 < 1e-6) {
+        if (fx * fx + fy * fy <= rr * rr) t = 0; else continue;
+      } else {
+        const bq = 2 * (fx * dx + fy * dy);
+        const cq = fx * fx + fy * fy - rr * rr;
+        const disc = bq * bq - 4 * segLen2 * cq;
+        if (disc < 0) continue;
+        const sq = Math.sqrt(disc);
+        t = (-bq - sq) / (2 * segLen2);
+        if (t < 0) t = 0;
+        if (t > 1) continue;
+      }
+      if (t < bestT) {
+        bestT = t;
+        best = { con: c, x: ax + dx * t, y: ay + dy * t, t: t };
+      }
+    }
+    return best;
+  };
+
+  // Smash a barrel or crate: debris burst, smoke, shake, audio, then hand off
+  // to loot (which releases the collider, rolls the burst drop and grants XP).
+  Combat.prototype._hitBreakable = function (c, ix, iy, ang) {
+    if (!c || !c.breakable || c.broken) return;
+    if (typeof this.onBreakable === 'function') {
+      this.onBreakable(c, ix, iy, ang);
+    }
+    if (!c.broken) {
+      c.broken = true;
+      c.state = 'empty';
+      c.popT = 0;
+      if (c._collider) c._collider.disabled = true;
+    }
+    const dir = ang + Math.PI;
+    RS.Render.spawnDebris(c.x, c.y, 10, dir, 2);
+    RS.Render.spawnSparks(c.x, c.y, 8, '#ffcf8a');
+    RS.Render.spawnShockwave(c.x, c.y, 26);
+    RS.Render.spawnSmoke(c.x, c.y, ang, 30);
+    RS.Render.spawnSmoke(c.x + 6, c.y - 4, ang + 1.2, 24);
+    RS.Render.hitStop(0.05);
+    RS.Audio.breakObject();
+    if (this.camera) this.camera.addShake(0.28);
+    RS.Render.spawnFloat('SMASHED', c.x, c.y - 34, '#ffd28a', 12);
+  };
+
+  // Smash any breakables close to a lightning arc segment.
+  Combat.prototype._breakAlongSegment = function (ax, ay, bx, by, width) {
+    const list = this.world.breakables;
+    if (!list || !list.length) return;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c.broken) continue;
+      const rr = c.r + (width || 0);
+      if (segCircleDist2(ax, ay, bx, by, c.x, c.y) <= rr * rr) {
+        this._hitBreakable(c, c.x, c.y, Math.atan2(c.y - ay, c.x - ax));
+      }
+    }
+  };
+
   Combat.prototype.performMelee = function () {
     const p = this.player;
     const w = p.weapon;
@@ -1947,6 +2029,21 @@
         continue;
       }
       this._applyDamage(e, dmg, angTo, 'melee', e.x, e.y, true);
+    }
+    // Smash barrels and crates caught in the swing arc.
+    const breakables = this.world.breakables;
+    if (breakables && breakables.length) {
+      for (let i = 0; i < breakables.length; i++) {
+        const c = breakables[i];
+        if (c.broken) continue;
+        const dx = c.x - p.x, dy = c.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > reach + c.r) continue;
+        const angTo = Math.atan2(dy, dx);
+        if (Math.abs(U.angleDiff(aim, angTo)) > halfArc + Math.atan2(c.r, Math.max(d, 1))) continue;
+        if (worldSegBlocked(this.world, p.x, p.y, c.x, c.y, true)) continue;
+        this._hitBreakable(c, c.x, c.y, angTo);
+      }
     }
     this.fx.push({ type: 'slash', x: p.x, y: p.y, ang: aim, arc: halfArc, reach: reach, color: def.glow || '#e6dfd2', t: 0, life: 0.22 });
     RS.Audio.cast(def);
@@ -2048,6 +2145,17 @@
         this._applyDamage(e, dmg, ang, 'magic', e.x, e.y, true);
         e.slowT = Math.max(e.slowT, 3.2);
       }
+      // Frost nova bursts barrels and crates within its ring.
+      const brk = this.world.breakables;
+      if (brk && brk.length) {
+        for (let i = 0; i < brk.length; i++) {
+          const c = brk[i];
+          if (c.broken) continue;
+          const d = Math.hypot(c.x - p.x, c.y - p.y);
+          if (d > radius + c.r) continue;
+          this._hitBreakable(c, c.x, c.y, Math.atan2(c.y - p.y, c.x - p.x));
+        }
+      }
       this.fx.push({ type: 'nova', x: p.x, y: p.y, radius: radius, t: 0, life: 0.6, color: '#9ae8ff' });
       RS.Render.spawnShockwave(p.x, p.y, radius * 0.7);
       RS.Render.spawnSparks(p.x, p.y, 12, '#9ae8ff');
@@ -2109,6 +2217,13 @@
       if (chains.length === 0) {
         chains.push(buildBoltPath(startX, startY, p.x + Math.cos(aim) * 360, p.y + Math.sin(aim) * 360, this.rng));
       }
+      // Lightning arcs burst barrels and crates they crackle past.
+      for (let ci = 0; ci < chains.length; ci++) {
+        const pts = chains[ci];
+        for (let k = 0; k < pts.length - 1; k++) {
+          this._breakAlongSegment(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, 14);
+        }
+      }
       this.fx.push({ type: 'lightning', chains: chains, t: 0, life: 0.42, color: '#ffe66a' });
       RS.Audio.ability('chain_lightning');
       if (this.camera) this.camera.addShake(0.35);
@@ -2137,6 +2252,21 @@
       b.px = b.x; b.py = b.y;
       const nx = b.x + b.vx * dt;
       const ny = b.y + b.vy * dt;
+
+      // Player spells and arrows burst barrels/crates before hitting walls,
+      // as long as no wall stands in front of the breakable.
+      if (b.owner === 0) {
+        const brkHit = this._findBreakableHit(b.px, b.py, nx, ny, b.r);
+        if (brkHit && !worldSegBlocked(world, b.px, b.py, brkHit.x, brkHit.y, true)) {
+          const ang = Math.atan2(b.vy, b.vx);
+          if (isFireSpell(b.spell)) this.spawnFireImpact(brkHit.x, brkHit.y, 0.9, 0.3);
+          else if (isLightningSpell(b.spell)) this.spawnLightningStrike(brkHit.x, brkHit.y, 0.4, 0.28);
+          else RS.Render.spawnWallImpact(brkHit.x, brkHit.y, ang);
+          this._hitBreakable(brkHit.con, brkHit.x, brkHit.y, ang);
+          b.active = false;
+          continue;
+        }
+      }
 
       // world hit (tiles + props) along the segment
       if (worldSegBlocked(world, b.px, b.py, nx, ny)) {
@@ -2253,6 +2383,17 @@
             if (d > fx.radius + e.r) continue;
             const ang = Math.atan2(e.y - fx.y, e.x - fx.x);
             this._applyDamage(e, dmg, ang, 'magic', e.x, e.y, true);
+          }
+          // Meteor blast bursts barrels and crates in its crater.
+          const brk = this.world.breakables;
+          if (brk && brk.length) {
+            for (let k = 0; k < brk.length; k++) {
+              const c = brk[k];
+              if (c.broken) continue;
+              const d = Math.hypot(c.x - fx.x, c.y - fx.y);
+              if (d > fx.radius + c.r) continue;
+              this._hitBreakable(c, c.x, c.y, Math.atan2(c.y - fx.y, c.x - fx.x));
+            }
           }
           RS.Render.spawnExplosion(fx.x, fx.y, fx.radius * 0.6, true);
           RS.Render.spawnShockwave(fx.x, fx.y, fx.radius);
