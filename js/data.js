@@ -48,28 +48,18 @@
     { side: 'bottom', from: 12, to: 15 },
   ];
 
-  // Ruined halls of the Hollow Crypt. Rectangles in tile coordinates (inclusive).
+  // Ruined yards of the Hollow Crypt. Rectangles in tile coordinates (inclusive).
+  // Each yard is a compact landmark: a flagstone pad with a broken back facade
+  // of wall fragments and two gate pillars; the front (south edge) is open so
+  // chests sit in the yard and players can kite freely through the wall gaps.
+  // Yards sit around the isle with wide open lanes between them and the drop
+  // point clearing kept clear.
   RS.BUILDINGS = [
-    {
-      name: 'THE OSSUARY', x0: 5, y0: 5, x1: 16, y1: 13, floor: RS.TILE.CONCRETE,
-      doors: [[10, 13], [11, 13], [16, 8], [16, 9]],
-    },
-    {
-      name: 'EMBER FORGE', x0: 33, y0: 4, x1: 45, y1: 13, floor: RS.TILE.GRATE,
-      doors: [[33, 8], [33, 9], [38, 13], [39, 13]],
-    },
-    {
-      name: "WARDEN'S HALL", x0: 21, y0: 15, x1: 29, y1: 22, floor: RS.TILE.CONCRETE,
-      doors: [[24, 15], [25, 15], [24, 22], [25, 22], [21, 18], [21, 19], [29, 18], [29, 19]],
-    },
-    {
-      name: 'RELIQUARY', x0: 5, y0: 24, x1: 16, y1: 33, floor: RS.TILE.CONCRETE,
-      doors: [[16, 28], [16, 29], [10, 24], [11, 24]],
-    },
-    {
-      name: 'RUINED CATHEDRAL', x0: 34, y0: 25, x1: 45, y1: 34, floor: RS.TILE.CONCRETE,
-      doors: [[34, 29], [34, 30], [39, 25], [40, 25]],
-    },
+    { name: 'THE OSSUARY', x0: 4, y0: 5, x1: 12, y1: 10, floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'EMBER FORGE', x0: 33, y0: 5, x1: 41, y1: 10, floor: RS.TILE.GRATE, doors: [] },
+    { name: "WARDEN'S HALL", x0: 5, y0: 16, x1: 13, y1: 21, floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'RELIQUARY', x0: 4, y0: 25, x1: 12, y1: 30, floor: RS.TILE.CONCRETE, doors: [] },
+    { name: 'RUINED CATHEDRAL', x0: 35, y0: 25, x1: 43, y1: 30, floor: RS.TILE.CONCRETE, doors: [] },
   ];
 
   // Hand-placed interior cover: [type, x, y, vertical]
@@ -266,19 +256,19 @@
     { id: 'gilded',  title: 'Gilded',      color: '#ffd166', rarity: 'legendary', hpMul: 1.18, dmgMul: 1.15 },
   ];
 
-  // Hand-placed pack camps scattered across the isle. Packs rotate through
-  // these so raids vary while every pack is clustered in a clear open camp
-  // (index 0 and 1 sit on the ruin approaches near the skirmish lanes).
+  // Hand-placed pack camps scattered across the isle in open ground. Packs
+  // rotate through these so raids vary while every pack is clustered in a
+  // clear camp beside a ruin yard or lane, never jammed against walls.
   RS.PACK_CAMPS = [
-    { x: 500,  y: 1040 },
-    { x: 2630, y: 370  },
-    { x: 2100, y: 1250 },
+    { x: 520,  y: 900  },
+    { x: 1300, y: 300  },
+    { x: 2650, y: 240  },
     { x: 900,  y: 600  },
     { x: 2700, y: 1700 },
     { x: 1200, y: 2000 },
     { x: 2008, y: 508  },
-    { x: 2300, y: 1800 },
-    { x: 1300, y: 300  },
+    { x: 2300, y: 1890 },
+    { x: 1250, y: 1000 },
   ];
 
   // Raid population. Count = how many of each type patrol the crypt; packs
