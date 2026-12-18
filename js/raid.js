@@ -3,15 +3,21 @@
   const RS = window.RS = window.RS || {};
   const CFG = RS.CFG;
 
-  function Raid() {
-    this.duration = CFG.raidDuration;
+  function Raid(region, modifier) {
+    region = region || (RS.Regions ? RS.Regions.get('isle') : null);
+    modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
+    this.region = region || null;
+    this.modifier = modifier || null;
+    const baseDur = region && region.duration ? region.duration : CFG.raidDuration;
+    this.duration = Math.round(baseDur * (modifier ? modifier.durationMul : 1));
     this.timeLeft = this.duration;
     this.elapsed = 0;
     this.state = 'active'; // active | extracted | mia | killed
     this.kills = 0;
     this.damageDealt = 0;
     this.outcome = null;
-    this.zones = RS.ZONES.map(function (z) {
+    const zoneSrc = (region && region.zones) || RS.ZONES;
+    this.zones = zoneSrc.map(function (z) {
       return {
         id: z.id, code: z.code, name: z.name,
         x: z.x, y: z.y, radius: z.radius,

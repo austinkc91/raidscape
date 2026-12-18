@@ -3,6 +3,11 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U;
 
+  function shakeEnabled() {
+    const s = RS.Save && RS.Save.data && RS.Save.data.settings;
+    return !s || s.screenShake !== false;
+  }
+
   function Camera() {
     this.x = 0;
     this.y = 0;
@@ -41,12 +46,14 @@
   };
 
   Camera.prototype.addShake = function (amount) {
+    if (!shakeEnabled()) return;
     this.trauma = Math.min(1, this.trauma + amount);
   };
 
   // Directional recoil impulse (pixels, decays quickly). Feels like the camera
   // nudges opposite the shot instead of just jittering in place.
   Camera.prototype.kick = function (kx, ky) {
+    if (!shakeEnabled()) return;
     this.kickX += kx;
     this.kickY += ky;
   };
@@ -70,7 +77,7 @@
 
     // Shake: trauma decays, offset is trauma^2 scaled noise plus the kick.
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
-    const amp = this.trauma * this.trauma * 14;
+    const amp = shakeEnabled() ? this.trauma * this.trauma * 14 : 0;
     if (amp > 0.05) {
       this.shakeX = (Math.random() * 2 - 1) * amp + this.kickX;
       this.shakeY = (Math.random() * 2 - 1) * amp + this.kickY;

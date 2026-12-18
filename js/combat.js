@@ -84,8 +84,9 @@
       if (world.isBlocked(x, y, r + 14)) continue;
       if (Math.hypot(x - world.spawn.x, y - world.spawn.y) < minSpawnDist) continue;
       let ok = true;
-      for (let i = 0; i < RS.ZONES.length; i++) {
-        const z = RS.ZONES[i];
+      const zones = world.zones || RS.ZONES;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
         if (Math.hypot(x - z.x, y - z.y) < z.radius + 130) { ok = false; break; }
       }
       if (!ok) continue;
@@ -142,6 +143,8 @@
     const def = RS.ENEMY_TYPES[kind];
     this.kind = kind;
     this.def = def;
+    this.region = world.region || null;
+    this.regionId = this.region ? this.region.id : null;
     this.x = x;
     this.y = y;
     this.vx = 0;
@@ -935,11 +938,17 @@
     const rng = this.rng;
     const affixes = RS.CHAMPION_AFFIXES || [];
     const pickAffix = function () { return affixes.length ? affixes[Math.floor(rng() * affixes.length)] : null; };
+    const zones = world.zones || RS.ZONES;
+    const mod = world.modifier || null;
+    const enemyMul = mod && mod.enemyMul ? mod.enemyMul : 1;
+    const eliteBoost = !!(mod && mod.eliteBoost);
+    const champCut = eliteBoost ? 0.30 : 0.16;
+    const eliteCut = eliteBoost ? 0.62 : 0.40;
     function spotClearForPack(px, py, def) {
       if (px < 80 || py < 80 || px > world.w - 80 || py > world.h - 80) return false;
       if (world.isBlocked(px, py, def.r + 8)) return false;
-      for (let z = 0; z < RS.ZONES.length; z++) {
-        const zn = RS.ZONES[z];
+      for (let z = 0; z < zones.length; z++) {
+        const zn = zones[z];
         if (Math.hypot(px - zn.x, py - zn.y) < zn.radius + 120) return false;
       }
       for (let i = 0; i < packsPlaced.length; i++) {
@@ -948,8 +957,8 @@
       return true;
     }
     const packsPlaced = [];
-    const packs = RS.ENEMY_POPULATION;
-    const camps = RS.PACK_CAMPS || [];
+    const packs = world.population || RS.ENEMY_POPULATION;
+    const camps = world.packCamps || RS.PACK_CAMPS || [];
     for (let i = 0; i < packs.length; i++) {
       const pop = packs[i];
       const def = RS.ENEMY_TYPES[pop.type];
@@ -966,7 +975,8 @@
       }
       if (!center) center = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
       packsPlaced.push({ x: center.x, y: center.y });
-      const count = pop.count || 1;
+      const baseCount = pop.count || 1;
+      const count = Math.max(1, Math.round(baseCount * enemyMul));
       for (let k = 0; k < count; k++) {
         let x = center.x, y = center.y;
         if (k > 0) {
@@ -1000,10 +1010,10 @@
             en.promote('elite', null);
           } else {
             const roll = rng();
-            if (roll < 0.16) en.promote('champion', pickAffix());
-            else if (roll < 0.40) en.promote('elite', null);
+            if (roll < champCut) en.promote('champion', pickAffix());
+            else if (roll < eliteCut) en.promote('elite', null);
           }
-        } else if (count === 2 && k === 0 && rng() < 0.25) {
+        } else if (count === 2 && k === 0 && rng() < (eliteBoost ? 0.5 : 0.25)) {
           en.promote('elite', null);
         }
         this.enemies.push(en);

@@ -142,6 +142,73 @@
     return Math.hypot(x1 - x0, y1 - y0);
   }
 
+  function clampX(v) { return Math.max(80, Math.min(WW - 80, v)); }
+  function clampY(v) { return Math.max(80, Math.min(WH - 80, v)); }
+
+  // Auto lanes from the drop point out to each ward and each ruin yard front.
+  function buildRegionPaths(region) {
+    const sp = region.spawn;
+    const out = [];
+    function lane(tx, ty) {
+      const dx = tx - sp.x, dy = ty - sp.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const off = len > 700 ? 64 : 28;
+      const pts = [];
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4;
+        const wob = Math.sin(t * Math.PI) * off;
+        pts.push([sp.x + dx * t + nx * wob, sp.y + dy * t + ny * wob]);
+      }
+      return pts;
+    }
+    for (let i = 0; i < region.zones.length; i++) {
+      out.push(lane(region.zones[i].x, region.zones[i].y));
+    }
+    for (let i = 0; i < region.buildings.length; i++) {
+      const b = region.buildings[i];
+      const cx = ((b.x0 + b.x1 + 1) / 2) * TILE;
+      const fy = (b.y1 + 1) * TILE + 72;
+      out.push(lane(cx, fy));
+    }
+    return out;
+  }
+
+  function pickWeightedKind(rng, kinds) {
+    if (!kinds || !kinds.length) return { key: 'props/tree-pine', r: 12 };
+    let total = 0;
+    for (let i = 0; i < kinds.length; i++) total += kinds[i].w || 1;
+    let r = rng() * total;
+    for (let i = 0; i < kinds.length; i++) {
+      r -= (kinds[i].w || 1);
+      if (r <= 0) return kinds[i];
+    }
+    return kinds[kinds.length - 1];
+  }
+
+  function regionCampfires(region) {
+    const fires = [{ x: region.spawn.x - 152, y: region.spawn.y - 80, scale: 0.4 }];
+    for (let i = 0; i < region.buildings.length; i++) {
+      const b = region.buildings[i];
+      fires.push({
+        x: ((b.x0 + b.x1 + 1) / 2) * TILE,
+        y: (b.y1 + 1) * TILE + 100,
+        scale: 0.36,
+      });
+    }
+    return fires;
+  }
+
+  function regionBraziers(region) {
+    const out = [];
+    for (let i = 0; i < region.zones.length; i++) {
+      const z = region.zones[i];
+      out.push({ x: clampX(z.x - 110), y: clampY(z.y + 162), scale: 0.34 });
+      out.push({ x: clampX(z.x + 110), y: clampY(z.y + 162), scale: 0.34 });
+    }
+    return out;
+  }
+
   function insideEllipse(px, py, e) {
     const dx = px - e.x, dy = py - e.y;
     const cs = Math.cos(e.rot || 0), sn = Math.sin(e.rot || 0);
@@ -194,9 +261,15 @@
   // =====================================================================
   // World
   // =====================================================================
-  function World(seed) {
+  function World(seed, region, modifier) {
     seed = (seed >>> 0) || 1;
     this.seed = seed;
+    this.region = region || (RS.Regions && RS.Regions.get ? RS.Regions.get('isle') : null) || {
+      id: 'isle', spawn: RS.SPAWN, zones: RS.ZONES, buildings: RS.BUILDINGS,
+      packCamps: RS.PACK_CAMPS, population: RS.ENEMY_POPULATION, floorExtras: null,
+      theme: { grassFallback: '#33472a', dirtFallback: '#6b5a3c', flagFallback: '#7b7863', tint: null },
+    };
+    this.modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     this.cols = COLS;
     this.rows = ROWS;
     this.tile = TILE;
@@ -205,11 +278,15 @@
     this.tiles = new Uint8Array(COLS * ROWS);
     this.props = [];
     this.colliders = [];
-    this.spawn = { x: RS.SPAWN.x, y: RS.SPAWN.y };
+    this.spawn = { x: this.region.spawn.x, y: this.region.spawn.y };
+    this.zones = this.region.zones;
+    this.buildings = this.region.buildings;
+    this.packCamps = this.region.packCamps;
+    this.population = this.region.population;
     this.doors = [];
     this.containers = [];
     this.nodes = [];
-    this.paths = PATH_LINES;
+    this.paths = this.region.paths || (this.region.id === 'isle' ? PATH_LINES : buildRegionPaths(this.region));
     this.floorPatches = [];
     this.ruinWalls = [];
     this.fireProps = [];
@@ -391,8 +468,8 @@
     // with one long wall between them and wide gaps (never a closed pocket),
     // two tall gate pillars at the open front corners and rubble boulders
     // tucked beside the back corners. The front and flanks stay fully open.
-    for (let i = 0; i < RS.BUILDINGS.length; i++) {
-      const b = RS.BUILDINGS[i];
+    for (let i = 0; i < this.buildings.length; i++) {
+      const b = this.buildings[i];
       const rx0 = b.x0 * TILE;
       const ry0 = b.y0 * TILE;
       const rx1 = (b.x1 + 1) * TILE;
@@ -432,19 +509,20 @@
       this._addPillar(p.key, p.x, p.y, p.scale);
     }
 
-    // ---- dense forest rim along the edges (the isle's border) ----
-    const borderKinds = [
-      { key: 'props/tree-pine', r: 12 },
-      { key: 'props/tree-pine-2', r: 15 },
-      { key: 'props/tree-oak', r: 22 },
-      { key: 'props/tree-dead', r: 13 },
+    // ---- dense forest rim along the edges (region border) ----
+    const theme = this.region.theme || {};
+    const borderKinds = theme.rimKinds || [
+      { key: 'props/tree-pine', r: 12, w: 1 },
+      { key: 'props/tree-pine-2', r: 15, w: 1 },
+      { key: 'props/tree-oak', r: 22, w: 1 },
+      { key: 'props/tree-dead', r: 13, w: 1 },
     ];
     const rimY0 = BORDER_BAND * 0.55;
     const rimY1 = WH - BORDER_BAND * 0.55;
     const rimX0 = BORDER_BAND * 0.6;
     const rimX1 = WW - BORDER_BAND * 0.6;
     function rimTree(x, y) {
-      const k = borderKinds[Math.floor(rng() * borderKinds.length)];
+      const k = pickWeightedKind(rng, borderKinds);
       const s = k.key === 'props/tree-oak' ? 0.42 + rng() * 0.08 : 0.38 + rng() * 0.09;
       this._addTree(k.key, x, y, s, k.r, rng() < 0.5);
     }
@@ -467,18 +545,26 @@
     // Fill rim gaps with undergrowth (ferns/bushes baked as cover, not colliders).
 
     // ---- grove landmarks: clusters of trees in open ground off the lanes ----
+    const groveKeys = theme.groveKeys || GROVE_TREES;
     for (let i = 0; i < GROVE_TREES.length; i++) {
       const t = GROVE_TREES[i];
-      this._addTree(t.key, t.x, t.y, t.scale, t.r, rng() < 0.5);
+      let key = t.key;
+      if (theme.groveKeys && i < theme.groveKeys.length) {
+        const g = theme.groveKeys[i];
+        key = typeof g === 'string' ? g : g.key;
+      }
+      this._addTree(key, t.x, t.y, t.scale, t.r, rng() < 0.5);
     }
 
     // ---- campfires & braziers ----
-    for (let i = 0; i < CAMPFIRES.length; i++) {
-      const f = CAMPFIRES[i];
+    const fires = this.region.id === 'isle' ? CAMPFIRES : regionCampfires(this.region);
+    for (let i = 0; i < fires.length; i++) {
+      const f = fires[i];
       this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL);
     }
-    for (let i = 0; i < BRAZIERS.length; i++) {
-      const b = BRAZIERS[i];
+    const braziers = this.region.id === 'isle' ? BRAZIERS : regionBraziers(this.region);
+    for (let i = 0; i < braziers.length; i++) {
+      const b = braziers[i];
       this._addFire('props/brazier', b.x, b.y, b.scale, 'brazier');
     }
 
@@ -492,8 +578,8 @@
     const patches = [];
     // Ruin yards: irregular flagstone pads (two overlapping ellipses per yard,
     // fitted inside the yard footprint so the stone reads as a ruined floor).
-    for (let i = 0; i < RS.BUILDINGS.length; i++) {
-      const b = RS.BUILDINGS[i];
+    for (let i = 0; i < this.buildings.length; i++) {
+      const b = this.buildings[i];
       const x0 = b.x0 * TILE, y0 = b.y0 * TILE;
       const x1 = (b.x1 + 1) * TILE, y1 = (b.y1 + 1) * TILE;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -502,20 +588,24 @@
       patches.push({ x: cx + (rng() - 0.5) * 90, y: cy + rh * 0.14, rx: rw * 0.24, ry: rh * 0.24, rot: (rng() - 0.5) * 0.4 });
     }
     // Extraction wards sit on stone pads.
-    for (let i = 0; i < RS.ZONES.length; i++) {
-      const z = RS.ZONES[i];
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
       patches.push({ x: z.x, y: z.y, rx: z.radius + 8, ry: z.radius + 8, rot: 0 });
     }
-    // Spawn clearing + the chest flat beside it.
-    patches.push({ x: 1770, y: 1790, rx: 168, ry: 112, rot: 0.12 });
-    patches.push({ x: 1640, y: 1630, rx: 86, ry: 58, rot: 0 });
-    // A few smaller flagstone outcrops in the open woods.
-    patches.push({ x: 1250, y: 620, rx: 108, ry: 74, rot: 0.4 });
-    patches.push({ x: 2050, y: 1160, rx: 88, ry: 62, rot: -0.3 });
-    patches.push({ x: 760, y: 1420, rx: 96, ry: 68, rot: 0.2 });
-    patches.push({ x: 2740, y: 1250, rx: 92, ry: 64, rot: 0.35 });
-    patches.push({ x: 1500, y: 2080, rx: 102, ry: 70, rot: -0.25 });
-    patches.push({ x: 2380, y: 2180, rx: 90, ry: 64, rot: 0.15 });
+    // Region floor extras: spawn clearing flat + outcrops.
+    const sp = this.spawn;
+    if (this.region.floorExtras && this.region.floorExtras.length) {
+      for (let i = 0; i < this.region.floorExtras.length; i++) {
+        patches.push(this.region.floorExtras[i]);
+      }
+    } else {
+      patches.push({ x: sp.x + 138, y: sp.y + 190, rx: 168, ry: 112, rot: 0.12 });
+      patches.push({ x: sp.x + 8, y: sp.y + 30, rx: 86, ry: 58, rot: 0 });
+      patches.push({ x: 1250, y: 620, rx: 108, ry: 74, rot: 0.4 });
+      patches.push({ x: 2050, y: 1160, rx: 88, ry: 62, rot: -0.3 });
+      patches.push({ x: 760, y: 1420, rx: 96, ry: 68, rot: 0.2 });
+      patches.push({ x: 2740, y: 1250, rx: 92, ry: 64, rot: 0.35 });
+    }
     this.floorPatches = patches;
   };
 
@@ -532,24 +622,37 @@
     const rng = U.mulberry32((this.seed ^ 0x51a7e5) >>> 0);
     this._paintGround(c, rng);
     this._paintScatter(c, rng);
+    this._paintTint(c);
     this._paintShadows(c);
     this._paintLights(c);
     this.canvas = cv;
   };
 
+  World.prototype._paintTint = function (c) {
+    const theme = this.region.theme || {};
+    if (!theme.tint) return;
+    c.save();
+    c.fillStyle = theme.tint;
+    c.fillRect(0, 0, WW, WH);
+    c.restore();
+  };
+
   World.prototype._paintGround = function (c, rng) {
+    const theme = this.region.theme || {};
     // Mossy grass base.
-    c.fillStyle = getPattern(c, TILE_GRASS, '#33472a');
+    c.fillStyle = getPattern(c, TILE_GRASS, theme.grassFallback || '#33472a');
     c.fillRect(0, 0, WW, WH);
 
     // Large soft patches to break the tile repetition and deepen the moss.
+    const patchDark = theme.patchDark || '#101d0a';
+    const patchLight = theme.patchLight || '#6f8c3c';
     for (let i = 0; i < 34; i++) {
       const x = rng() * WW, y = rng() * WH;
       const r = 170 + rng() * 240;
       const dark = rng() < 0.55;
       c.save();
       c.globalAlpha = dark ? 0.16 : 0.1;
-      c.fillStyle = dark ? '#101d0a' : '#6f8c3c';
+      c.fillStyle = dark ? patchDark : patchLight;
       c.beginPath();
       c.ellipse(x, y, r, r * 0.75, rng() * TAU, 0, TAU);
       c.fill();
@@ -557,7 +660,7 @@
     }
 
     // Dirt paths (three passes for a soft feathered edge).
-    const dirt = getPattern(c, TILE_DIRT, '#6b5a3c');
+    const dirt = getPattern(c, TILE_DIRT, theme.dirtFallback || '#6b5a3c');
     const passes = [[236, 0.24], [178, 0.56], [128, 0.92]];
     for (let p = 0; p < passes.length; p++) {
       c.save();
@@ -574,7 +677,7 @@
     }
 
     // Flagstone pads: dirt halo first, then cracked stone.
-    const flag = getPattern(c, TILE_FLAG, '#7b7863');
+    const flag = getPattern(c, TILE_FLAG, theme.flagFallback || '#7b7863');
     const patches = this.floorPatches;
     for (let i = 0; i < patches.length; i++) {
       const e = patches[i];
@@ -620,9 +723,12 @@
   World.prototype._paintScatter = function (c, rng) {
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
     if (!draw) return;
+    const theme = this.region.theme || {};
+    const zones = this.zones;
+    const coverKeys = theme.coverKeys || COVER_KEYS;
     function inZone(x, y, pad) {
-      for (let i = 0; i < RS.ZONES.length; i++) {
-        const z = RS.ZONES[i];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
         if (Math.hypot(x - z.x, y - z.y) < z.radius + pad) return true;
       }
       return false;
@@ -630,7 +736,9 @@
     function pick(arr) { return arr[Math.floor(rng() * arr.length)]; }
 
     // Decals scattered across the grass.
-    const total = 1500;
+    const total = theme.decalTotal || 1500;
+    const tuftCut = theme.tuftCut || 0.44;
+    const mixedCut = theme.mixedCut || 0.74;
     for (let i = 0; i < total; i++) {
       const x = 24 + rng() * (WW - 48);
       const y = 24 + rng() * (WH - 48);
@@ -644,29 +752,30 @@
         continue;
       }
       let key;
-      if (roll < 0.44) key = pick(DECAL_TUFTS);
-      else if (roll < 0.74) key = pick(DECAL_MIXED);
+      if (roll < tuftCut) key = pick(DECAL_TUFTS);
+      else if (roll < mixedCut) key = pick(DECAL_MIXED);
       else key = pick(DECAL_WHITE);
       draw(c, key, x, y, 0.3 + rng() * 0.42, { flip: rng() < 0.5 });
     }
 
     // Medium vegetation (flower patches, ferns, grass clumps, bushes) baked in.
     let weightSum = 0;
-    for (let i = 0; i < COVER_KEYS.length; i++) weightSum += COVER_KEYS[i].weight;
+    for (let i = 0; i < coverKeys.length; i++) weightSum += coverKeys[i].weight;
     let placed = 0, tries = 0;
-    while (placed < 300 && tries < 900) {
+    const coverMax = theme.coverMax || 300;
+    while (placed < coverMax && tries < coverMax * 3) {
       tries++;
       const x = 40 + rng() * (WW - 80);
       const y = 40 + rng() * (WH - 80);
       if (inZone(x, y, 10) || this.onFlagstone(x, y)) continue;
       // avoid heavily overlapping ruin wall bases
       if (this.isNearRuinWall(x, y, 30)) continue;
-      let r = rng() * weightSum, pickIdx = COVER_KEYS.length - 1;
-      for (let k = 0; k < COVER_KEYS.length; k++) {
-        r -= COVER_KEYS[k].weight;
+      let r = rng() * weightSum, pickIdx = coverKeys.length - 1;
+      for (let k = 0; k < coverKeys.length; k++) {
+        r -= coverKeys[k].weight;
         if (r <= 0) { pickIdx = k; break; }
       }
-      const ck = COVER_KEYS[pickIdx];
+      const ck = coverKeys[pickIdx];
       const s = ck.minS + rng() * (ck.maxS - ck.minS);
       draw(c, ck.key, x, y, s, { flip: rng() < 0.5 });
       placed++;
@@ -800,26 +909,33 @@
     cv.width = SIZE;
     cv.height = SIZE;
     const c = cv.getContext('2d');
+    const mm = (this.region.theme && this.region.theme.minimap) || {
+      border: '#111d12', field: '#34462a', path: 'rgba(186,158,108,0.78)',
+      patch: 'rgba(146,140,118,0.72)', wall: '#c9bda0', pillar: '#b9b09a',
+      boulder: '#8a8978', tree: '#26391d', deadTree: '#4b5640',
+      zoneFill: 'rgba(150,220,170,0.28)', zone: '#a8e6b4',
+      campfire: '#ff9d44', brazier: '#ffd27a',
+    };
 
-    // Deep forest rim, then the mossy playable field.
-    c.fillStyle = '#111d12';
+    // Region rim, then the playable field.
+    c.fillStyle = mm.border;
     c.fillRect(0, 0, SIZE, SIZE);
-    c.fillStyle = '#34462a';
+    c.fillStyle = mm.field;
     c.fillRect(PLAY_MARGIN * S, Y0 + PLAY_MARGIN * S, (WW - PLAY_MARGIN * 2) * S, (WH - PLAY_MARGIN * 2) * S);
 
-    // Soft moss variation.
+    // Soft field variation.
     for (let i = 0; i < 12; i++) {
       const rng = U.mulberry32((this.seed + 17 * i) >>> 0);
       const x = (0.12 + rng() * 0.76) * SIZE;
       const y = Y0 + (0.12 + rng() * 0.76) * SIZE * 1.14;
-      c.fillStyle = i % 2 ? 'rgba(74,96,52,0.5)' : 'rgba(24,36,18,0.45)';
+      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.18)';
       c.beginPath();
       c.arc(x, y, 12 + rng() * 16, 0, TAU);
       c.fill();
     }
 
     // Dirt paths.
-    c.strokeStyle = 'rgba(186,158,108,0.78)';
+    c.strokeStyle = mm.path;
     c.lineWidth = 3.2;
     c.lineJoin = 'round';
     c.lineCap = 'round';
@@ -832,7 +948,7 @@
     }
 
     // Flagstone pads.
-    c.fillStyle = 'rgba(146,140,118,0.72)';
+    c.fillStyle = mm.patch;
     for (let i = 0; i < this.floorPatches.length; i++) {
       const e = this.floorPatches[i];
       c.beginPath();
@@ -840,37 +956,37 @@
       c.fill();
     }
 
-    // Props: walls/pillars light stone, trees deep green, fires amber.
+    // Props: walls/pillars stone, trees dark, fires amber.
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
       const px = p.x * S, py = Y0 + p.y * S;
       if (p.fireType) {
-        c.fillStyle = p.fireType === 'campfire' ? '#ff9d44' : '#ffd27a';
+        c.fillStyle = p.fireType === 'campfire' ? mm.campfire : mm.brazier;
         c.beginPath();
         c.arc(px, py, 1.9, 0, TAU);
         c.fill();
       } else if (p.ruinWall) {
-        c.fillStyle = '#c9bda0';
+        c.fillStyle = mm.wall;
         c.fillRect(px - 2.6, py - 1.2, 5.2, 2.4);
       } else if (p.key.indexOf('tree-') !== -1) {
-        c.fillStyle = p.key === 'props/tree-dead' ? '#4b5640' : '#26391d';
+        c.fillStyle = p.key === 'props/tree-dead' ? mm.deadTree : mm.tree;
         c.beginPath();
         c.arc(px, py, p.key === 'props/tree-oak' ? 2.8 : 2.1, 0, TAU);
         c.fill();
       } else if (p.key.indexOf('pillar') !== -1) {
-        c.fillStyle = '#b9b09a';
+        c.fillStyle = mm.pillar;
         c.fillRect(px - 1.3, py - 1.8, 2.6, 3.4);
       } else if (p.key.indexOf('boulders') !== -1) {
-        c.fillStyle = '#8a8978';
+        c.fillStyle = mm.boulder;
         c.fillRect(px - 2, py - 1.4, 4, 2.8);
       }
     }
 
     // Extraction wards.
-    for (let i = 0; i < RS.ZONES.length; i++) {
-      const z = RS.ZONES[i];
-      c.fillStyle = 'rgba(150,220,170,0.28)';
-      c.strokeStyle = '#a8e6b4';
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      c.fillStyle = mm.zoneFill;
+      c.strokeStyle = mm.zone;
       c.lineWidth = 1.3;
       c.beginPath();
       c.arc(z.x * S, Y0 + z.y * S, z.radius * S, 0, TAU);
@@ -882,6 +998,6 @@
   };
 
   RS.World = World;
-  RS.World.generate = function (seed) { return new World(seed); };
+  RS.World.generate = function (seed, region, modifier) { return new World(seed, region, modifier); };
   RS.World.PLAY_MARGIN = PLAY_MARGIN;
 })();

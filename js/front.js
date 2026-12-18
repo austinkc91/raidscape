@@ -1,0 +1,608 @@
+// Raidscape — front end: title menu (Continue / New Game / Settings), Raid
+// Select screen (regions with painted previews, risk, rewards, modifiers and
+// the daily contract), confirm dialogs and the result-screen helpers.
+(function () {
+  const RS = window.RS = window.RS || {};
+  const U = RS.U;
+  const TAU = U.TAU;
+
+  const el = {};
+  let callbacks = { goHome: null, deploy: null };
+  let selectOpen = false;
+  let confirmCb = null;
+  let confirmOpen = false;
+  const state = { regionId: 'isle', modifierId: 'standard' };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function hashStr(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function fmtNum(n) {
+    if (RS.Items && RS.Items.fmtValue) return RS.Items.fmtValue(n);
+    return String(n) + ' gp';
+  }
+
+  function itemName(id) {
+    const d = RS.ITEMS && RS.ITEMS[id];
+    return d ? d.name : id;
+  }
+
+  function skillName(id) {
+    const s = RS.SKILLS && RS.SKILLS[id];
+    return s ? s.name : id;
+  }
+
+  // ---------------------------------------------------------- region preview
+  function paintTiles(c, img, tileSize, W, H) {
+    if (!img) return;
+    for (let y = 0; y < H; y += tileSize) {
+      for (let x = 0; x < W; x += tileSize) {
+        c.drawImage(img, 0, 0, 512, 512, x, y, tileSize, tileSize);
+      }
+    }
+  }
+
+  function previewTintColor(region) {
+    const tint = region.theme && region.theme.tint;
+    return tint || null;
+  }
+
+  function drawRegionPreview(cv, region) {
+    const c = cv.getContext('2d');
+    if (!c) return;
+    const W = cv.width, H = cv.height;
+    const theme = region.theme || {};
+    const rng = U.mulberry32((hashStr(region.id) ^ 0x9e3779b9) >>> 0);
+    const assets = RS.Assets;
+    function img(key) {
+      if (!assets || !assets.get) return null;
+      const a = assets.get(key);
+      return a && a.img ? a.img : null;
+    }
+    function draw(key, x, y, scale, flip) {
+      let ok = false;
+      if (assets && assets.drawAsset) ok = assets.drawAsset(c, key, x, y, scale, { flip: !!flip });
+      return ok;
+    }
+
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = theme.grassFallback || '#33472a';
+    c.fillRect(0, 0, W, H);
+    paintTiles(c, img('tiles/ground-mossy-grass'), 108, W, H);
+
+    // Dirt lane across the lower ground.
+    c.save();
+    c.beginPath();
+    c.ellipse(W * 0.5, H * 0.86, W * 0.64, H * 0.24, 0, 0, TAU);
+    c.clip();
+    c.fillStyle = theme.dirtFallback || '#6b5a3c';
+    c.fillRect(0, 0, W, H);
+    paintTiles(c, img('tiles/ground-dirt-path'), 86, W, H);
+    c.restore();
+
+    // Flagstone pad under the ruin yard.
+    c.save();
+    c.beginPath();
+    c.ellipse(W * 0.5, H * 0.68, W * 0.25, H * 0.17, 0, 0, TAU);
+    c.clip();
+    c.fillStyle = theme.flagFallback || '#7b7863';
+    c.fillRect(0, 0, W, H);
+    paintTiles(c, img('tiles/ground-flagstone'), 70, W, H);
+    c.restore();
+
+    // Region mood tint.
+    const tint = previewTintColor(region);
+    if (tint) {
+      c.save();
+      c.fillStyle = tint;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+
+    // Painted props, y-sorted. The layout echoes the region: rim/grove trees,
+    // a ruin wall, gate pillars, a chest, a fire and a region-flavoured foe.
+    const rimKinds = (theme.rimKinds || [
+      { key: 'props/tree-pine' }, { key: 'props/tree-pine-2' }, { key: 'props/tree-oak' }, { key: 'props/tree-dead' },
+    ]).map(function (k) { return k.key; });
+    const groveKeys = (theme.groveKeys || rimKinds).slice();
+    const treePool = rimKinds.concat(groveKeys);
+    const treeKey = function (i) { return treePool[(i + Math.floor(rng() * treePool.length)) % treePool.length]; };
+
+    const props = [];
+    props.push({ key: treeKey(0), x: 38 + rng() * 12, y: 84 + rng() * 10, scale: 0.17 + rng() * 0.03, flip: rng() < 0.5 });
+    props.push({ key: treeKey(1), x: 92 + rng() * 10, y: 72 + rng() * 8, scale: 0.15 + rng() * 0.03, flip: rng() < 0.5 });
+    props.push({ key: treeKey(2), x: 300 + rng() * 12, y: 76 + rng() * 8, scale: 0.16 + rng() * 0.03, flip: rng() < 0.5 });
+    props.push({ key: treeKey(3), x: 338 + rng() * 8, y: 92 + rng() * 10, scale: 0.18 + rng() * 0.03, flip: rng() < 0.5 });
+    props.push({ key: treeKey(4), x: 252 + rng() * 10, y: 64 + rng() * 8, scale: 0.14 + rng() * 0.03, flip: rng() < 0.5 });
+
+    props.push({ key: 'props/ruin-wall-long', x: W * 0.5, y: H * 0.55, scale: 0.135, flip: rng() < 0.5 });
+    props.push({ key: 'props/ruin-pillar-tall', x: W * 0.5 - 66, y: H * 0.62, scale: 0.15 });
+    props.push({ key: 'props/ruin-pillar-tall', x: W * 0.5 + 66, y: H * 0.62, scale: 0.15 });
+    props.push({ key: 'props/treasure-chest-open', x: W * 0.5, y: H * 0.72, scale: 0.125 });
+    props.push({ key: 'props/campfire-stone-ring', x: 62, y: H * 0.76, scale: 0.11 });
+    props.push({ key: 'props/brazier', x: 300, y: H * 0.72, scale: 0.11 });
+
+    // Region foe sprite + the raider.
+    let foeKey = 'chars/skeleton-warrior-idle';
+    if (region.id === 'foundry') foeKey = 'chars/goblin-idle';
+    else if (region.id === 'isle') foeKey = 'chars/skeleton-warrior-idle';
+    props.push({ key: foeKey, x: 112, y: H * 0.77, scale: 0.16, flip: region.id !== 'isle' });
+    props.push({ key: 'chars/wizard-idle', x: 272, y: H * 0.78, scale: 0.16 });
+
+    props.sort(function (a, b) { return a.y - b.y; });
+
+    // Soft shadows under the key props.
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.24)';
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      c.beginPath();
+      c.ellipse(p.x, p.y + 3, 14 + p.scale * 60, 5 + p.scale * 12, 0, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (!draw(p.key, p.x, p.y, p.scale, p.flip)) {
+        // Fallback block if the art pack has not decoded yet.
+        c.save();
+        c.fillStyle = p.key.indexOf('tree') !== -1 ? '#3f5d33' : '#8b7f68';
+        c.fillRect(p.x - 10, p.y - 34 * p.scale * 2, 20, 34 * p.scale * 2);
+        c.restore();
+      }
+    }
+
+    // Accent glow rim + gentle vignette so previews read as framed scenes.
+    const accent = region.theme && region.theme.preview ? region.theme.preview.accent : '#ffd166';
+    const vg = c.createLinearGradient(0, 0, 0, H);
+    vg.addColorStop(0, 'rgba(0,0,0,0.18)');
+    vg.addColorStop(0.6, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.42)');
+    c.fillStyle = vg;
+    c.fillRect(0, 0, W, H);
+    c.save();
+    c.strokeStyle = accent;
+    c.globalAlpha = 0.55;
+    c.lineWidth = 2;
+    c.strokeRect(1, 1, W - 2, H - 2);
+    c.restore();
+  }
+
+  // ------------------------------------------------------------ rendering
+  function renderContract() {
+    const wrap = el.contract;
+    if (!wrap || !RS.Contracts) return;
+    const contract = RS.Contracts.today();
+    if (!contract) { wrap.innerHTML = ''; return; }
+    const region = RS.Regions.get(contract.region);
+    const completed = RS.Contracts.isCompletedToday();
+    const itemDef = RS.ITEMS[contract.item] || null;
+    const itemLabel = itemDef ? itemDef.name : contract.item;
+    let xpText = '';
+    for (let i = 0; i < contract.rewardXp.length; i++) {
+      const r = contract.rewardXp[i];
+      xpText += (xpText ? ' · ' : '') + '+' + r.xp + ' ' + skillName(r.skill) + ' XP';
+    }
+    const accent = (region.theme && region.theme.preview && region.theme.preview.accent) || '#ffd166';
+    let h = '<div class="contract-card' + (completed ? ' completed' : '') + '" style="--accent:' + accent + '">' +
+      '<div class="contract-ico">' + RS.Icons.svg('scroll') + '</div>' +
+      '<div class="contract-main">' +
+        '<div class="contract-kicker">DAILY CONTRACT · ' + RS.Contracts.dayKey() + '</div>' +
+        '<div class="contract-title">' + esc(contract.title) + '</div>' +
+        '<div class="contract-desc">' + esc(contract.desc) + '</div>' +
+        '<div class="contract-meta">' +
+          '<span class="contract-chip">' + esc(region.name) + '</span>' +
+          '<span class="contract-chip">' + contract.count + ' × ' + esc(itemLabel) + '</span>' +
+          '<span class="contract-chip">' + esc(RS.Regions.riskLabel ? RS.Regions.riskLabel(region) : region.riskLabel) + ' risk</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="contract-side">' +
+        '<div class="contract-reward">' + fmtNum(contract.rewardCoins) + '</div>' +
+        '<div class="contract-reward-xp">' + esc(xpText) + '</div>' +
+        '<div class="contract-status ' + (completed ? 'done' : 'open') + '">' + (completed ? 'COMPLETED TODAY' : 'AVAILABLE TODAY') + '</div>' +
+        '<button class="mini-btn contract-go" type="button" data-contract-region="' + esc(contract.region) + '">SET COURSE</button>' +
+      '</div>' +
+    '</div>';
+    wrap.innerHTML = h;
+  }
+
+  function renderRegions() {
+    const wrap = el.regions;
+    if (!wrap || !RS.Regions) return;
+    const contract = RS.Contracts ? RS.Contracts.today() : null;
+    const list = RS.Regions.list;
+    let h = '';
+    for (let i = 0; i < list.length; i++) {
+      const region = list[i];
+      const selected = region.id === state.regionId;
+      const rc = RS.Regions.riskClass(region);
+      const accent = (region.theme && region.theme.preview && region.theme.preview.accent) || '#ffd166';
+      const glow = (region.theme && region.theme.preview && region.theme.preview.glow) || 'rgba(255,209,102,.4)';
+      const bonusPct = RS.Regions.rewardSummary(region, null);
+      let tags = '';
+      for (let t = 0; t < region.tags.length; t++) tags += '<span class="region-tag">' + esc(region.tags[t]) + '</span>';
+      let pips = '';
+      for (let p = 1; p <= 4; p++) pips += '<span class="risk-pip' + (p <= region.risk ? ' on' : '') + '"></span>';
+      const contractHere = contract && contract.region === region.id;
+      h += '<button class="region-card ' + rc + (selected ? ' selected' : '') + '" type="button" role="option" data-region="' + esc(region.id) + '" aria-selected="' + (selected ? 'true' : 'false') + '" style="--accent:' + accent + ';--glow:' + glow + '">' +
+        '<div class="region-preview-wrap">' +
+          '<canvas class="region-preview" data-preview="' + esc(region.id) + '" width="360" height="170"></canvas>' +
+          '<div class="region-badge-row">' +
+            '<span class="risk-badge ' + rc + '">' + esc(region.riskLabel) + ' RISK</span>' +
+            '<span class="risk-pips">' + pips + '</span>' +
+          '</div>' +
+          (contractHere ? '<span class="contract-pin">DAILY CONTRACT</span>' : '') +
+        '</div>' +
+        '<div class="region-body">' +
+          '<div class="region-kicker">' + esc(region.kicker) + '</div>' +
+          '<h4 class="region-name">' + esc(region.name) + '</h4>' +
+          '<p class="region-desc">' + esc(region.desc) + '</p>' +
+          '<div class="region-tags">' + tags + '</div>' +
+          '<div class="region-facts">' +
+            '<div class="rf-row"><span>Monsters</span><strong>' + esc(region.monsters) + '</strong></div>' +
+            '<div class="rf-row"><span>Loot</span><strong>' + esc(region.lootLine) + '</strong></div>' +
+            '<div class="rf-row"><span>Timer</span><strong>' + RS.Regions.fmtDuration(region.duration) + '</strong></div>' +
+            '<div class="rf-row"><span>Rewards</span><strong class="accent">' + esc(region.rewardLine) + '</strong></div>' +
+          '</div>' +
+        '</div>' +
+      '</button>';
+    }
+    wrap.innerHTML = h;
+    if (el.regionCount) el.regionCount.textContent = list.length + ' regions';
+
+    // Paint every preview canvas from the art pack.
+    const canvases = wrap.querySelectorAll('.region-preview');
+    for (let i = 0; i < canvases.length; i++) {
+      const cv = canvases[i];
+      const rid = cv.getAttribute('data-preview');
+      if (RS.Regions.has(rid)) drawRegionPreview(cv, RS.Regions.get(rid));
+    }
+  }
+
+  function modifierSummary(mod) {
+    if (!mod || mod.id === 'standard') return 'No extra pressure · base rewards';
+    const bits = [];
+    if (mod.durationMul !== 1) bits.push((mod.durationMul < 1 ? '-' : '+') + Math.round(Math.abs(1 - mod.durationMul) * 100) + '% timer');
+    if (mod.rewardMul !== 1) bits.push('+' + Math.round((mod.rewardMul - 1) * 100) + '% loot value');
+    if (mod.enemyMul !== 1) bits.push('+' + Math.round((mod.enemyMul - 1) * 100) + '% hostiles');
+    if (mod.eliteBoost) bits.push('more Champions & Elites');
+    for (let i = 0; i < (mod.xpBonus || []).length; i++) {
+      const xb = mod.xpBonus[i];
+      bits.push('+' + xb.xp + ' ' + skillName(xb.skill) + ' XP');
+    }
+    return bits.join(' · ');
+  }
+
+  function renderModifiers() {
+    const wrap = el.modifiers;
+    if (!wrap || !RS.Modifiers) return;
+    const list = RS.Modifiers.list;
+    let h = '';
+    for (let i = 0; i < list.length; i++) {
+      const mod = list[i];
+      const selected = mod.id === state.modifierId;
+      h += '<button class="mod-card' + (selected ? ' selected' : '') + '" type="button" role="option" data-modifier="' + esc(mod.id) + '" aria-selected="' + (selected ? 'true' : 'false') + '">' +
+        '<div class="mod-head"><span class="mod-name">' + esc(mod.name) + '</span><span class="mod-tag">' + esc(mod.short) + '</span></div>' +
+        '<p class="mod-desc">' + esc(mod.desc) + '</p>' +
+        '<div class="mod-bonus">' + esc(modifierSummary(mod)) + '</div>' +
+      '</button>';
+    }
+    wrap.innerHTML = h;
+  }
+
+  function renderBrief() {
+    const wrap = el.brief;
+    if (!wrap || !RS.Regions) return;
+    const region = RS.Regions.get(state.regionId);
+    const mod = RS.Modifiers.get(state.modifierId);
+    const dur = Math.round(region.duration * (mod ? mod.durationMul : 1));
+    const pct = RS.Regions.rewardSummary(region, mod);
+    const contract = RS.Contracts ? RS.Contracts.today() : null;
+    const completed = RS.Contracts ? RS.Contracts.isCompletedToday() : false;
+
+    let enemyText = 'Normal packs';
+    if (mod && mod.enemyMul !== 1) {
+      enemyText = '+' + Math.round((mod.enemyMul - 1) * 100) + '% hostiles' + (mod.eliteBoost ? ' · more elites' : '');
+    } else if (mod && mod.eliteBoost) {
+      enemyText = 'More Champions & Elites';
+    }
+
+    const xpBits = [];
+    if (region.xpMul && region.xpMul !== 1) xpBits.push('+' + Math.round((region.xpMul - 1) * 100) + '% raid XP');
+    for (let i = 0; i < ((mod && mod.xpBonus) || []).length; i++) {
+      const xb = mod.xpBonus[i];
+      xpBits.push('+' + xb.xp + ' ' + skillName(xb.skill) + ' XP');
+    }
+    const xpText = xpBits.length ? xpBits.join(' · ') : 'Base raid XP';
+
+    let contractText = '—';
+    let contractTone = '';
+    if (contract) {
+      if (contract.region === region.id) {
+        contractText = contract.count + ' × ' + itemName(contract.item) + (completed ? ' · completed today' : ' · bonus on extract');
+        contractTone = completed ? '' : 'accent';
+      } else {
+        contractText = 'Today’s contract is in ' + RS.Regions.get(contract.region).name;
+      }
+    }
+
+    const lo = RS.Save.validateLoadout(false);
+    const wdef = lo.weapon ? RS.ITEMS[lo.weapon] : null;
+    const adef = lo.armor ? RS.ITEMS[lo.armor] : null;
+    let gearText = wdef ? wdef.name : 'No weapon selected';
+    if (adef) gearText += ' · ' + adef.name;
+    let medCount = 0;
+    for (let i = 0; i < 2; i++) if (lo.meds[i]) medCount++;
+    if (medCount) gearText += ' · ' + medCount + ' med' + (medCount === 1 ? '' : 's');
+    const riskVal = RS.Save.loadoutValue(lo);
+
+    let h = '<div class="brief-head"><span>RAID BRIEF</span><span class="brief-pair">' + esc(region.name) + ' · ' + esc(mod.name) + '</span></div>' +
+      '<div class="brief-rows">' +
+        '<div class="brief-row"><span>Risk</span><strong class="' + RS.Regions.riskClass(region) + '">' + esc(region.riskLabel) + '</strong></div>' +
+        '<div class="brief-row"><span>Timer</span><strong>' + RS.Regions.fmtDuration(dur) + '</strong></div>' +
+        '<div class="brief-row"><span>Hostiles</span><strong>' + esc(enemyText) + '</strong></div>' +
+        '<div class="brief-row"><span>Loot value</span><strong class="accent">' + (pct > 0 ? '+' + pct + '%' : 'Base') + '</strong></div>' +
+        '<div class="brief-row"><span>Loot tier</span><strong>' + (region.tierBonus ? 'Tier +' + region.tierBonus : 'Base tier') + '</strong></div>' +
+        '<div class="brief-row"><span>Skill XP</span><strong>' + esc(xpText) + '</strong></div>' +
+        '<div class="brief-row"><span>Daily contract</span><strong class="' + contractTone + '">' + esc(contractText) + '</strong></div>' +
+      '</div>' +
+      '<div class="brief-loadout' + (wdef ? '' : ' missing') + '">' +
+        '<div class="brief-loadout-head"><span>LOADOUT AT RISK</span><strong>' + fmtNum(riskVal) + '</strong></div>' +
+        '<div class="brief-loadout-gear">' + esc(gearText) + '</div>' +
+        (wdef ? '' : '<div class="brief-loadout-warn">Return to Camp to select a weapon before deploying.</div>') +
+      '</div>' +
+      (mod && mod.id !== 'standard' ? '<div class="brief-mod-note">' + esc(mod.desc) + '</div>' : '');
+    wrap.innerHTML = h;
+  }
+
+  function updateDock() {
+    if (!el.dockRegion) return;
+    const region = RS.Regions.get(state.regionId);
+    const mod = RS.Modifiers.get(state.modifierId);
+    const lo = RS.Save.validateLoadout(false);
+    const wdef = lo.weapon ? RS.ITEMS[lo.weapon] : null;
+    const ready = !!wdef;
+    el.dockRegion.textContent = region.name;
+    el.dockMod.textContent = (mod ? mod.name : 'Standard Run').toUpperCase();
+    el.dockGear.textContent = ready ? wdef.name : 'No weapon selected';
+    el.dockGear.classList.toggle('none', !ready);
+    if (el.deployBtn) {
+      el.deployBtn.disabled = !ready;
+      el.deployBtn.classList.toggle('disabled', !ready);
+      el.deployBtn.setAttribute('aria-label', ready ? 'Launch raid in ' + region.name : 'Select a weapon to launch');
+    }
+    if (el.deployLabel) el.deployLabel.textContent = ready ? 'Launch Raid' : 'Select weapon';
+    if (el.dockKicker) el.dockKicker.textContent = ready ? 'READY TO DEPLOY' : 'GEAR NEEDED';
+  }
+
+  function renderStats() {
+    if (el.stashValue) el.stashValue.textContent = fmtNum(RS.Save.stashValue());
+    if (el.atRisk) {
+      const lo = RS.Save.validateLoadout(false);
+      el.atRisk.textContent = fmtNum(RS.Save.loadoutValue(lo));
+    }
+  }
+
+  function renderAll() {
+    if (!RS.Regions) return;
+    renderStats();
+    renderContract();
+    renderRegions();
+    renderModifiers();
+    renderBrief();
+    updateDock();
+  }
+
+  function refresh() {
+    renderAll();
+  }
+
+  // -------------------------------------------------------------- select
+  function selectRegion(id) {
+    if (!RS.Regions.has(id)) return;
+    state.regionId = id;
+    if (RS.Audio) RS.Audio.click();
+    renderAll();
+  }
+
+  function selectModifier(id) {
+    if (!RS.Modifiers.get(id)) return;
+    state.modifierId = id;
+    if (RS.Audio) RS.Audio.click();
+    renderAll();
+  }
+
+  function open() {
+    selectOpen = true;
+    if (RS.Save) RS.Save.validateLoadout(true);
+    renderAll();
+  }
+
+  function close() {
+    selectOpen = false;
+  }
+
+  function isOpen() { return selectOpen; }
+
+  // -------------------------------------------------------------- confirm
+  function confirm(opts, cb) {
+    opts = opts || {};
+    if (!el.confirmModal) { if (cb) cb(); return; }
+    el.confirmKicker.textContent = opts.kicker || 'CONFIRM';
+    el.confirmTitle.textContent = opts.title || 'Are you sure?';
+    el.confirmBody.textContent = opts.body || '';
+    el.confirmOk.textContent = opts.okLabel || 'Confirm';
+    el.confirmCancel.textContent = opts.cancelLabel || 'Cancel';
+    el.confirmCard.classList.toggle('danger', !!opts.danger);
+    confirmCb = cb || null;
+    confirmOpen = true;
+    el.confirmModal.classList.remove('hidden');
+    el.confirmModal.setAttribute('aria-hidden', 'false');
+    if (RS.Audio) RS.Audio.uiOpen();
+  }
+
+  function closeConfirm(confirmed) {
+    if (!confirmOpen) return;
+    confirmOpen = false;
+    el.confirmModal.classList.add('hidden');
+    el.confirmModal.setAttribute('aria-hidden', 'true');
+    if (RS.Audio) RS.Audio.uiClose();
+    const cb = confirmCb;
+    confirmCb = null;
+    if (confirmed && cb) cb();
+  }
+
+  function isConfirmOpen() { return confirmOpen; }
+
+  function startNewGame() {
+    confirm({
+      kicker: 'NEW GAME',
+      title: 'Start a fresh raider?',
+      body: 'This wipes your current bank, loadout, skills, XP, career and today’s contract progress. A fresh starter kit will be issued.',
+      okLabel: 'Start fresh',
+      cancelLabel: 'Keep my save',
+      danger: true,
+    }, function () {
+      RS.Save.resetSave();
+      if (RS.Audio) RS.Audio.applySettings();
+      if (RS.Settings) RS.Settings.syncUi();
+      if (RS.UI) RS.UI.updateTitleCareer();
+      if (RS.Home && RS.Home.isOpen()) RS.Home.refresh();
+      state.regionId = 'isle';
+      state.modifierId = 'standard';
+      if (selectOpen) renderAll();
+      if (callbacks.goHome) callbacks.goHome();
+    });
+  }
+
+  function afterReset() {
+    state.regionId = 'isle';
+    state.modifierId = 'standard';
+    if (RS.Settings) RS.Settings.syncUi();
+    if (selectOpen) renderAll();
+    if (RS.UI && RS.UI.updateTitleCareer) RS.UI.updateTitleCareer();
+  }
+
+  // ---------------------------------------------------------------- init
+  function init(cbs) {
+    callbacks = cbs || {};
+    el.regions = document.getElementById('select-regions');
+    el.modifiers = document.getElementById('select-modifiers');
+    el.contract = document.getElementById('select-contract');
+    el.brief = document.getElementById('select-brief');
+    el.regionCount = document.getElementById('select-region-count');
+    el.stashValue = document.getElementById('select-stash-value');
+    el.atRisk = document.getElementById('select-at-risk');
+    el.backBtn = document.getElementById('select-back');
+    el.deployBtn = document.getElementById('select-deploy');
+    el.deployLabel = document.getElementById('select-deploy-label');
+    el.dockKicker = document.getElementById('select-dock-kicker');
+    el.dockRegion = document.getElementById('select-dock-region');
+    el.dockMod = document.getElementById('select-dock-mod');
+    el.dockGear = document.getElementById('select-dock-gear');
+    el.confirmModal = document.getElementById('confirm-modal');
+    el.confirmCard = el.confirmModal ? el.confirmModal.querySelector('.confirm-card') : null;
+    el.confirmKicker = document.getElementById('confirm-kicker');
+    el.confirmTitle = document.getElementById('confirm-title');
+    el.confirmBody = document.getElementById('confirm-body');
+    el.confirmOk = document.getElementById('confirm-ok');
+    el.confirmCancel = document.getElementById('confirm-cancel');
+    el.newGameBtn = document.getElementById('title-newgame');
+
+    if (el.newGameBtn) {
+      el.newGameBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
+        startNewGame();
+      });
+    }
+
+    if (el.backBtn) {
+      el.backBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (RS.Audio) RS.Audio.click();
+        if (callbacks.goHome) callbacks.goHome();
+      });
+    }
+
+    if (el.regions) {
+      el.regions.addEventListener('click', function (e) {
+        const card = e.target.closest('[data-region]');
+        if (!card) return;
+        selectRegion(card.getAttribute('data-region'));
+      });
+    }
+
+    if (el.modifiers) {
+      el.modifiers.addEventListener('click', function (e) {
+        const card = e.target.closest('[data-modifier]');
+        if (!card) return;
+        selectModifier(card.getAttribute('data-modifier'));
+      });
+    }
+
+    if (el.contract) {
+      el.contract.addEventListener('click', function (e) {
+        const go = e.target.closest('[data-contract-region]');
+        if (!go) return;
+        const rid = go.getAttribute('data-contract-region');
+        if (RS.Regions.has(rid)) selectRegion(rid);
+      });
+    }
+
+    if (el.deployBtn) {
+      el.deployBtn.addEventListener('click', function () {
+        if (el.deployBtn.disabled) return;
+        if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
+        if (callbacks.deploy) {
+          callbacks.deploy({ region: state.regionId, modifier: state.modifierId, strict: true });
+        }
+      });
+    }
+
+    if (el.confirmModal) {
+      el.confirmModal.addEventListener('click', function (e) {
+        if (e.target === el.confirmModal) closeConfirm(false);
+      });
+      el.confirmOk.addEventListener('click', function () { closeConfirm(true); });
+      el.confirmCancel.addEventListener('click', function () { closeConfirm(false); });
+    }
+
+    window.addEventListener('keydown', function (e) {
+      if (!confirmOpen) return;
+      if (e.code === 'Escape' || e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeConfirm(false);
+      } else if (e.code === 'Enter' && e.target !== el.confirmCancel && e.target !== el.confirmOk) {
+        e.preventDefault();
+        closeConfirm(true);
+      }
+    }, true);
+  }
+
+  RS.Front = {
+    init,
+    open,
+    close,
+    refresh,
+    renderAll,
+    isOpen,
+    confirm,
+    closeConfirm,
+    isConfirmOpen,
+    afterReset,
+    state,
+    drawRegionPreview,
+  };
+})();

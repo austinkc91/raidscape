@@ -655,9 +655,9 @@
     if (el.deployBtn) {
       el.deployBtn.disabled = !ready;
       el.deployBtn.classList.toggle('disabled', !ready);
-      el.deployBtn.setAttribute('aria-label', ready ? 'Enter the raid' : 'Select a weapon to deploy');
+      el.deployBtn.setAttribute('aria-label', ready ? 'Open raid select' : 'Select a weapon to deploy');
     }
-    if (el.deployLabel) el.deployLabel.textContent = ready ? 'Enter the raid' : 'Select weapon';
+    if (el.deployLabel) el.deployLabel.textContent = ready ? 'Choose Raid' : 'Select weapon';
   }
 
   function renderBanner() {
