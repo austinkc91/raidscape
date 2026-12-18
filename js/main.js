@@ -16,6 +16,9 @@
     zonesWereInside: [],
     zonesWereOpen: [],
     enduranceDist: 0,
+    biomeId: null,
+    lastBiomeAnnouncedId: null,
+    lastBiomeAnnounceT: -99,
   };
 
   let titleWorld = null;
@@ -222,12 +225,15 @@
     setScreen('raid');
     RS.UI.updateLayout(W, H, input.isTouchUI());
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
-    RS.UI.showHint(
-      input.isTouchUI()
-        ? 'Cast spells · tap foes with Attack · loot chests & nodes · extract'
-        : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · H heal · I pack',
-      7
-    );
+    const spawnBiome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
+    state.biomeId = spawnBiome ? spawnBiome.id : null;
+    state.lastBiomeAnnouncedId = state.biomeId;
+    state.lastBiomeAnnounceT = state.time;
+    const controlsHint = input.isTouchUI()
+      ? 'Cast spells · tap foes with Attack · loot chests & nodes · extract'
+      : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · H heal · I pack';
+    if (spawnBiome && RS.UI.showRegionBanner) RS.UI.showRegionBanner(spawnBiome, controlsHint, 7);
+    else RS.UI.showHint(controlsHint, 7);
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -377,6 +383,23 @@
       if (!frozen) {
         camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
         player.update(dt, input, world, camera, W, H, onStep);
+
+        // biome region entry: announce the region name when crossing a border
+        const biome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
+        if (biome && biome.id !== state.biomeId) {
+          state.biomeId = biome.id;
+          // Suppress only rapid back-and-forth toggling of the same region.
+          const rapidToggle = state.lastBiomeAnnouncedId === biome.id &&
+            state.time - state.lastBiomeAnnounceT < 1.5;
+          if (RS.UI.showRegionBanner && !rapidToggle) {
+            state.lastBiomeAnnouncedId = biome.id;
+            state.lastBiomeAnnounceT = state.time;
+            RS.UI.showRegionBanner(biome);
+            RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
+            RS.Audio.regionEnter();
+          }
+        }
+
         combat.update(dt, input);
         raid.update(dt, player);
         if (RS.Skills) {

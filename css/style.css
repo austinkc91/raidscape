@@ -2901,6 +2901,21 @@ html,body{background:#0f0a05}
   animation:fadeIn .4s ease both;
 }
 #hud .hint.fading{animation:hintOut .45s ease forwards}
+#hud .hint.region{
+  border-color:var(--rc,#d6a24a);
+  color:#ffe9c4;
+  font-weight:700;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  padding:7px 18px;
+  background:linear-gradient(180deg,rgba(66,50,28,.96),rgba(28,20,10,.97));
+  box-shadow:0 5px 18px rgba(0,0,0,.55),0 0 16px rgba(255,190,90,.22),inset 0 1px 0 rgba(255,240,190,.3);
+  animation:regionIn .45s cubic-bezier(.2,.9,.3,1.1) both;
+}
+@keyframes regionIn{
+  0%{opacity:0;transform:translateX(-50%) translateY(-8px) scale(.94);}
+  100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
+}
 
 #hud .extract-prompt{
   position:absolute;left:50%;bottom:130px;transform:translateX(-50%);

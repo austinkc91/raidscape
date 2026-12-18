@@ -87,6 +87,42 @@
   const BRIDGE_COS = BRIDGE ? Math.cos(BRIDGE.angle) : 1;
   const BRIDGE_SIN = BRIDGE ? Math.sin(BRIDGE.angle) : 0;
 
+  // Biomes partition the Whispering Woods map (regions.js). The lake sits in
+  // the south-east Silverwater Shore biome.
+  const BIOMES = RS.Biomes && RS.Biomes.list ? RS.Biomes.list : [];
+  const LAKE = RS.LAKE || null;
+
+  // Trace a world-space polygon path on a canvas (does not fill/stroke).
+  function tracePoly(c, pts) {
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.closePath();
+  }
+
+  // Quick AABB test for a polygon against a world-space rect.
+  function polyBoxHit(poly, minx, miny, maxx, maxy) {
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i];
+      if (p[0] < bx0) bx0 = p[0];
+      if (p[0] > bx1) bx1 = p[0];
+      if (p[1] < by0) by0 = p[1];
+      if (p[1] > by1) by1 = p[1];
+    }
+    return bx1 > minx && bx0 < maxx && by1 > miny && by0 < maxy;
+  }
+
+  function pointInPoly(poly, x, y) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
   // Wide dirt lanes threading Whispering Woods. Paths branch off the three
   // extraction lanes, the river bridge, the villages and the ruin yards.
   const PATH_LINES = [
@@ -397,8 +433,14 @@
     this._chunks = new Map();
     this._neededChunks = new Set();
     this._mossPatches = [];
+    this.biomes = BIOMES;
+    this.biomePatches = {};
+    this.mudPools = [];
+    this.ruinFragments = [];
     this._buildMap(seed);
     this._buildMoss(seed);
+    this._buildMud(seed);
+    this._buildBiomeDetails(seed);
     this._buildProps(seed);
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
@@ -476,6 +518,171 @@
     return Math.abs(lx) <= hl && Math.abs(ly) <= hw;
   };
 
+  // Impassable Silverwater lake water. The wide sand shore around it is
+  // walkable; `margin` expands the blocked ellipse.
+  World.prototype.lakeNear = function (x, y, margin) {
+    if (!LAKE) return false;
+    const m = margin || 0;
+    const nx = (x - LAKE.x) / (LAKE.rx + m);
+    const ny = (y - LAKE.y) / (LAKE.ry + m);
+    return nx * nx + ny * ny <= 1;
+  };
+
+  // ---------------------------------------------------------------- biomes
+  World.prototype.biomeAt = function (x, y) {
+    if (RS.Biomes && RS.Biomes.at) return RS.Biomes.at(x, y);
+    return null;
+  };
+
+  // Deterministic mud pools scattered through Mirebog. Each pool is a soft
+  // ellipse that slows walking; pools are kept clear of wards, villages, the
+  // spawn clearing and the bridge.
+  World.prototype._buildMud = function (seed) {
+    const pools = this.mudPools;
+    if (!RS.Biomes) return;
+    const biome = RS.Biomes.get('mirebog');
+    if (!biome || !biome.poly) return;
+    const CELL = 680;
+    const cols = Math.ceil(WW / CELL);
+    const rows = Math.ceil(WH / CELL);
+    const zones = this.zones || [];
+    const lairs = this.bossLairs || [];
+    const villages = RS.VILLAGES || [];
+    const buildings = this.buildings || [];
+    const nearLandmark = (x, y) => {
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const dx = x - z.x, dy = y - z.y;
+        if (dx * dx + dy * dy < (z.radius + 150) * (z.radius + 150)) return true;
+      }
+      for (let i = 0; i < lairs.length; i++) {
+        const l = lairs[i];
+        const dx = x - l.x, dy = y - l.y;
+        if (dx * dx + dy * dy < (l.radius + 80) * (l.radius + 80)) return true;
+      }
+      for (let i = 0; i < villages.length; i++) {
+        const v = villages[i];
+        const dx = x - v.x, dy = y - v.y;
+        if (dx * dx + dy * dy < 520 * 520) return true;
+      }
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        const x0 = b.x0 * TILE - 100, x1 = (b.x1 + 1) * TILE + 100;
+        const y0 = b.y0 * TILE - 100, y1 = (b.y1 + 1) * TILE + 100;
+        if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
+      }
+      const dxs = x - this.spawn.x, dys = y - this.spawn.y;
+      if (dxs * dxs + dys * dys < 480 * 480) return true;
+      const sc = RS.STARTER_CAMP;
+      if (sc) {
+        const dx = x - sc.x, dy = y - sc.y;
+        if (dx * dx + dy * dy < 420 * 420) return true;
+      }
+      const packCamps = this.packCamps || [];
+      for (let i = 0; i < packCamps.length; i++) {
+        const c = packCamps[i];
+        const dx = x - c.x, dy = y - c.y;
+        if (dx * dx + dy * dy < 380 * 380) return true;
+      }
+      const mobCamps = this.mobCamps || [];
+      for (let i = 0; i < mobCamps.length; i++) {
+        const c = mobCamps[i];
+        const dx = x - c.x, dy = y - c.y;
+        const rr = (c.radius || 160) + 160;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      if (BRIDGE) {
+        const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
+        const rr = BRIDGE.length / 2 + 300;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      return false;
+    }
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const cxp = gx * CELL + CELL * 0.5, cyp = gy * CELL + CELL * 0.5;
+        if (!RS.Biomes.inPoly(biome.poly, cxp, cyp)) continue;
+        const rng = cellRng(seed, gx, gy, 0x4d7564);
+        const count = 1 + Math.floor(rng() * 2);
+        for (let k = 0; k < count; k++) {
+          const x = gx * CELL + rng() * CELL;
+          const y = gy * CELL + rng() * CELL;
+          if (!RS.Biomes.inPoly(biome.poly, x, y)) continue;
+          if (nearLandmark(x, y)) continue;
+          if (RIVER && this.riverNear(x, y, RIVER_HW + 20)) continue;
+          const rx = 70 + rng() * 90;
+          const ry = 46 + rng() * 58;
+          const rot = (rng() - 0.5) * 0.8;
+          pools.push({
+            x: x, y: y, rx: rx, ry: ry, rot: rot,
+            cs: Math.cos(rot), sn: Math.sin(rot),
+          });
+        }
+      }
+    }
+  };
+
+  // True while (x,y) sits in a slow mud pool.
+  World.prototype.mudAt = function (x, y) {
+    const pools = this.mudPools;
+    if (!pools || !pools.length) return null;
+    for (let i = 0; i < pools.length; i++) {
+      const p = pools[i];
+      const dx = x - p.x, dy = y - p.y;
+      if (dx > p.rx + p.ry || dx < -(p.rx + p.ry) || dy > p.rx + p.ry || dy < -(p.rx + p.ry)) continue;
+      const lx = dx * p.cs + dy * p.sn;
+      const ly = -dx * p.sn + dy * p.cs;
+      if ((lx * lx) / (p.rx * p.rx) + (ly * ly) / (p.ry * p.ry) <= 1) return p;
+    }
+    return null;
+  };
+
+  // Walking speed multiplier at (x,y): slow mud drags the wizard down.
+  World.prototype.moveMulAt = function (x, y) {
+    if (this.mudAt(x, y)) {
+      const b = RS.Biomes && RS.Biomes.get ? RS.Biomes.get('mirebog') : null;
+      return (b && b.speedMul) || 0.58;
+    }
+    return 1;
+  };
+
+  // Precompute soft ground-detail patches (pine litter, frost, dust, sand)
+  // inside each biome so the ground reads differently at a glance.
+  World.prototype._buildBiomeDetails = function (seed) {
+    const out = this.biomePatches;
+    for (let bi = 0; bi < BIOMES.length; bi++) {
+      const b = BIOMES[bi];
+      const specs = (b.theme && b.theme.groundPatches) || [];
+      if (!specs.length) continue;
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      for (let i = 0; i < b.poly.length; i++) {
+        const p = b.poly[i];
+        if (p[0] < bx0) bx0 = p[0];
+        if (p[0] > bx1) bx1 = p[0];
+        if (p[1] < by0) by0 = p[1];
+        if (p[1] > by1) by1 = p[1];
+      }
+      const rng = U.mulberry32((seed ^ (0x9e37 + bi * 7919)) >>> 0);
+      const list = [];
+      for (let s = 0; s < specs.length; s++) {
+        const spec = specs[s];
+        let made = 0, tries = 0;
+        while (made < spec.count && tries < spec.count * 6) {
+          tries++;
+          const x = bx0 + rng() * (bx1 - bx0);
+          const y = by0 + rng() * (by1 - by0);
+          if (!pointInPoly(b.poly, x, y)) continue;
+          if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + 60)) continue;
+          const rx = spec.rx[0] + rng() * (spec.rx[1] - spec.rx[0]);
+          const ry = spec.ry[0] + rng() * (spec.ry[1] - spec.ry[0]);
+          list.push({ x: x, y: y, rx: rx, ry: ry, rot: (rng() - 0.5) * 0.6, color: spec.color, alpha: spec.alpha });
+          made++;
+        }
+      }
+      out[b.id] = list;
+    }
+  };
+
   // World bounds + river + solid prop colliders (spatial hash query).
   World.prototype.isBlocked = function (x, y, r) {
     r = r || 0;
@@ -488,6 +695,7 @@
       const okDeck = BRIDGE && Math.abs(lx) <= BRIDGE.length / 2 + 6 && Math.abs(ly) <= Math.max(8, BRIDGE.width / 2 - r * 0.35);
       if (!okDeck) return true;
     }
+    if (LAKE && this.lakeNear(x, y, r)) return true;
     const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
     const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + r) / GRID_CELL));
     const gy0 = Math.max(0, Math.floor((y - r) / GRID_CELL));
@@ -689,6 +897,7 @@
       fireType: opts.fireType || null,
       wallKind: opts.wallKind || null,
       halfW: opts.halfW || 0,
+      tint: opts.tint || null,
       shadow: opts.shadow || null,
     };
     this.props.push(p);
@@ -730,23 +939,27 @@
     this._addCollider({ x: x, y: y - 6, r: r });
   };
 
-  World.prototype._addTree = function (key, x, y, scale, r, flip) {
+  World.prototype._addTree = function (key, x, y, scale, r, flip, opts) {
+    opts = opts || {};
     scale *= TREE_SCALE_MUL;
     const base = key === 'props/tree-oak' ? 62 : (key === 'props/tree-pine-2' ? 33 : (key === 'props/tree-dead' ? 34 : 27));
     const f = scale / 0.44;
     this._addProp(key, x, y, scale, {
       flip: flip,
+      tint: opts.tint || null,
       shadow: { rx: base * f, ry: base * 0.36 * f, ox: 3, oy: 5, alpha: 0.36 },
     });
     this._addCollider({ x: x, y: y - 4, r: r });
   };
 
-  World.prototype._addBoulder = function (key, x, y, scale, flip) {
+  World.prototype._addBoulder = function (key, x, y, scale, flip, opts) {
+    opts = opts || {};
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
     const artW = a ? a.w * scale : 130;
     const visW = artW * BOULDER_ART_MUL;
     this._addProp(key, x, y, scale * BOULDER_ART_MUL, {
       flip: flip,
+      tint: opts.tint || null,
       shadow: { rx: visW * 0.44, ry: 16, ox: 2, oy: 5, alpha: 0.34 },
     });
     this._addCollider({ x: x, y: y - 8, r: Math.max(20, artW * 0.29) });
@@ -826,6 +1039,15 @@
       const y0 = b.y0 * TILE - 130 - pad, y1 = (b.y1 + 1) * TILE + 130 + pad;
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return false;
     }
+    if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + pad)) return false;
+    if (this.mudAt && this.mudAt(x, y)) return false;
+    const frags = this.ruinFragments || [];
+    for (let i = 0; i < frags.length; i++) {
+      const f = frags[i];
+      const dx = x - f.x, dy = y - f.y;
+      const rr = 130 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
     if (pathNear(x, y, 145 + pad)) return false;
     if (this.onFlagstone(x, y)) return false;
     return true;
@@ -891,8 +1113,9 @@
     this._addPillar('props/ruin-pillar-tall', sp.x - 527, sp.y - 40, PILLAR_TALL_SCALE);
     this._addPillar('props/ruin-pillar-tall', sp.x + 523, sp.y - 20, PILLAR_TALL_SCALE);
 
-    // ---- dense forest rim along all four edges ----
+    // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
+    const biomeAt = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at : function () { return null; };
     const borderKinds = theme.rimKinds || [
       { key: 'props/tree-pine', r: 12, w: 3 },
       { key: 'props/tree-pine-2', r: 15, w: 3 },
@@ -901,9 +1124,12 @@
     ];
     const rim = (x, y) => {
       if (RIVER && this.riverNear(x, y, RIVER_HW + 30)) return;
-      const k = pickWeightedKind(rng, borderKinds);
+      const b = biomeAt(x, y);
+      const kinds = (b && b.theme && b.theme.rimKinds) ? b.theme.rimKinds : borderKinds;
+      const k = pickWeightedKind(rng, kinds);
       const s = k.key === 'props/tree-oak' ? 0.42 + rng() * 0.08 : 0.38 + rng() * 0.09;
-      this._addTree(k.key, x, y, s, k.r, rng() < 0.5);
+      const tint = k.tint ? { color: k.tint, alpha: k.tintAlpha || 0.25 } : null;
+      this._addTree(k.key, x, y, s, k.r, rng() < 0.5, tint ? { tint: tint } : null);
     };
     // Two staggered rows along each edge so the rim reads as a dense forest wall.
     const rimBand = 44;
@@ -926,6 +1152,35 @@
       }
     }
 
+    // ---- scattered old ruin fragments across the Ruined Haven biome ----
+    // Broken wall stumps and short pillars dot the old-ruins belt so it reads
+    // as one continuous ruined settlement rather than only the landmark yards.
+    const fragCell = 1400;
+    const fragCols = Math.ceil(WW / fragCell);
+    const fragRows = Math.ceil(WH / fragCell);
+    for (let gy = 0; gy < fragRows; gy++) {
+      for (let gx = 0; gx < fragCols; gx++) {
+        const frng = cellRng(seed, gx, gy, 0x57a1c3);
+        const fx = gx * fragCell + 180 + frng() * (fragCell - 360);
+        const fy = gy * fragCell + 180 + frng() * (fragCell - 360);
+        const fb = biomeAt(fx, fy);
+        if (!fb || fb.id !== 'ruins') continue;
+        const chance = (fb.theme && fb.theme.ruinFragments !== undefined) ? fb.theme.ruinFragments : 0.6;
+        if (frng() > chance) continue;
+        if (!this._landmarkClear(fx, fy, 26)) continue;
+        if (this.nearColliders(fx, fy, 115).length) continue;
+        const r = frng();
+        if (r < 0.5) {
+          this._addWall('props/ruin-wall-low', fx, fy, WALL_SCALE * 0.66, 'low', { flip: frng() < 0.5 });
+        } else if (r < 0.82) {
+          this._addPillar('props/ruin-pillar-short', fx, fy, PILLAR_SHORT_SCALE * 0.72);
+        } else {
+          this._addWall('props/ruin-wall-corner', fx, fy, WALL_SCALE * 0.72, 'corner', { flip: frng() < 0.5 });
+        }
+        this.ruinFragments.push({ x: fx, y: fy });
+      }
+    }
+
     // ---- interior copses: small tree clusters on a deterministic grid ----
     const copseCell = 520;
     const copseCols = Math.ceil(WW / copseCell);
@@ -945,40 +1200,76 @@
     const TREE_KINDS = (theme.groveKeys && theme.groveKeys.length)
       ? theme.groveKeys.map(function (gk) { return treeKindFor(typeof gk === 'string' ? gk : gk.key); })
       : defaultTreeKinds;
+    function treeKindsFor(b) {
+      if (b && b.theme && b.theme.treeKinds && b.theme.treeKinds.length) return b.theme.treeKinds;
+      return TREE_KINDS;
+    }
+    const addTreeKind = (tk, tx, ty, flip, s) => {
+      const tint = tk.tint ? { color: tk.tint, alpha: tk.tintAlpha || 0.25 } : null;
+      this._addTree(tk.key, tx, ty, s, tk.r, flip, tint ? { tint: tint } : null);
+    };
     for (let gy = 0; gy < copseRows; gy++) {
       for (let gx = 0; gx < copseCols; gx++) {
         const crng = cellRng(seed, gx, gy, 0x9e3779b1);
-        if (crng() > 0.38) continue;
+        const cb = biomeAt(gx * copseCell + copseCell * 0.5, gy * copseCell + copseCell * 0.5);
+        const ct = (cb && cb.theme) || theme;
+        const chance = ct.copseChance !== undefined ? ct.copseChance : 0.38;
+        if (crng() > chance) continue;
         const bx = gx * copseCell + 60 + crng() * (copseCell - 120);
         const by = gy * copseCell + 60 + crng() * (copseCell - 120);
-        const count = 3 + Math.floor(crng() * 3);
+        const cmin = ct.copseMin !== undefined ? ct.copseMin : 3;
+        const cmax = ct.copseMax !== undefined ? ct.copseMax : 5;
+        const count = cmin + Math.floor(crng() * (cmax - cmin + 1));
         for (let k = 0; k < count; k++) {
           const a = crng() * TAU;
           const d = 30 + crng() * 150;
           const tx = bx + Math.cos(a) * d;
           const ty = by + Math.sin(a) * d;
           if (!this._landmarkClear(tx, ty, 16)) continue;
-          const tk = TREE_KINDS[Math.floor(crng() * TREE_KINDS.length)];
+          const tb = biomeAt(tx, ty);
+          const tk = pickWeightedKind(crng, treeKindsFor(tb));
           const s = tk.minS + crng() * (tk.maxS - tk.minS);
-          this._addTree(tk.key, tx, ty, s, tk.r, crng() < 0.5);
+          addTreeKind(tk, tx, ty, crng() < 0.5, s);
         }
       }
     }
 
     // ---- scattered lone trees and boulders for forest texture ----
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 620; i++) {
       const tx = 150 + rng() * (WW - 300);
       const ty = 150 + rng() * (WH - 300);
       if (!this._landmarkClear(tx, ty, 8)) continue;
-      const tk = TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)];
+      const b = biomeAt(tx, ty);
+      const bt = (b && b.theme) || theme;
+      const chance = bt.loneTreeChance !== undefined ? bt.loneTreeChance : 0.7;
+      if (rng() > chance) continue;
+      const tk = pickWeightedKind(rng, treeKindsFor(b));
       const s = tk.minS + rng() * (tk.maxS - tk.minS);
-      this._addTree(tk.key, tx, ty, s, tk.r, rng() < 0.5);
+      addTreeKind(tk, tx, ty, rng() < 0.5, s);
     }
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 420; i++) {
       const bx = 150 + rng() * (WW - 300);
       const by = 150 + rng() * (WH - 300);
       if (!this._landmarkClear(bx, by, 6)) continue;
-      this._addBoulder('props/rocks-mossy-boulders', bx, by, 0.26 + rng() * 0.14, rng() < 0.5);
+      const b = biomeAt(bx, by);
+      const bt = (b && b.theme) || theme;
+      const chance = bt.boulderChance !== undefined ? bt.boulderChance : 0.42;
+      if (rng() > chance) continue;
+      const sMin = bt.boulderMinS !== undefined ? bt.boulderMinS : 0.26;
+      const sMax = bt.boulderMaxS !== undefined ? bt.boulderMaxS : 0.4;
+      const tint = bt.boulderTint ? { color: bt.boulderTint, alpha: bt.boulderTintAlpha || 0.2 } : null;
+      const opts = tint ? { tint: tint } : null;
+      this._addBoulder('props/rocks-mossy-boulders', bx, by, sMin + rng() * (sMax - sMin), rng() < 0.5, opts);
+      // Rocky highlands: boulders gather in outcrop clusters.
+      if (b && b.id === 'highlands' && rng() < 0.45) {
+        for (let k = 0; k < 2; k++) {
+          const ox = bx + (rng() - 0.5) * 95;
+          const oy = by + (rng() - 0.5) * 75;
+          if (!this._landmarkClear(ox, oy, 4)) continue;
+          if (this.nearColliders(ox, oy, 42).length) continue;
+          this._addBoulder('props/rocks-mossy-boulders', ox, oy, sMin + rng() * (sMax - sMin), rng() < 0.5, opts);
+        }
+      }
     }
 
     // ---- campfires: spawn clearing, ruin yards, villages ----
@@ -1099,13 +1390,23 @@
         cs: BRIDGE_COS, sn: BRIDGE_SIN,
       });
     }
-    // Flagstone outcrops scattered through the woods.
-    for (let i = 0; i < 14; i++) {
+    // Flagstone outcrops scattered through the woods, weighted by biome:
+    // rocky highlands and old ruins are strewn with stone slabs, while the
+    // bog and pine forest keep only a few.
+    const OUTCROP_P = { highlands: 0.95, ruins: 0.9, shore: 0.55, pines: 0.32, mirebog: 0.12 };
+    for (let i = 0; i < 48; i++) {
       const rngO = cellRng(this.seed, i, 7, 0x3c6ef372);
       const x = 300 + rngO() * (WW - 600);
       const y = 300 + rngO() * (WH - 600);
+      const b = RS.Biomes && RS.Biomes.at ? RS.Biomes.at(x, y) : null;
+      const p = b && OUTCROP_P[b.id] !== undefined ? OUTCROP_P[b.id] : 0.4;
+      if (rngO() > p) continue;
+      const rx = 70 + rngO() * 46, ry = 48 + rngO() * 30, rot = (rngO() - 0.5) * 0.8;
       if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && this.riverNear(x, y, RIVER_SHORE + 40)) continue;
-      patches.push(makeEllipse(x, y, 70 + rngO() * 46, 48 + rngO() * 30, (rngO() - 0.5) * 0.8));
+      if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + 40)) continue;
+      if (this.mudAt && this.mudAt(x, y)) continue;
+      const sizeMul = (b && b.id === 'highlands') ? 1.18 : 1;
+      patches.push(makeEllipse(x, y, rx * sizeMul, ry * sizeMul, rot));
     }
     this.floorPatches = patches;
   };
@@ -1147,18 +1448,12 @@
     c.setTransform(CHUNK_SCALE, 0, 0, CHUNK_SCALE, -x0 * CHUNK_SCALE, -y0 * CHUNK_SCALE);
 
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
+    const shaded = RS.Assets && RS.Assets.drawShadedAsset ? RS.Assets.drawShadedAsset : null;
+    const biomeAt = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at : function () { return null; };
     const self = this;
     const seed = this.seed;
     const theme = this.region.theme || {};
     const zones = this.zones || [];
-    const coverKeys = (theme.coverKeys && theme.coverKeys.length) ? theme.coverKeys : COVER_KEYS;
-    let coverWeightSum = 0;
-    for (let i = 0; i < coverKeys.length; i++) coverWeightSum += coverKeys[i].weight || 1;
-    const tuftCut = theme.tuftCut || 0.44;
-    const mixedCut = theme.mixedCut || 0.74;
-    const density = theme.decalTotal ? Math.min(1, theme.decalTotal / 1500) : 1;
-    const decalP = DECAL_P * density;
-    const coverP = COVER_P * density;
 
     function inZone(x, y, pad) {
       for (let i = 0; i < zones.length; i++) {
@@ -1248,34 +1543,45 @@
       return right > x0 && left < x1 && bottom > y0 && top < y1;
     }
 
-    // ---- decal cells ----
+    // ---- decal cells: biome-flavoured grass tufts / flowers / litter ----
     const dgx0 = Math.floor(qx0 / DECAL_CELL);
     const dgx1 = Math.floor(qx1 / DECAL_CELL);
     const dgy0 = Math.floor(qy0 / DECAL_CELL);
     const dgy1 = Math.floor(qy1 / DECAL_CELL);
     for (let gy = dgy0; gy <= dgy1; gy++) {
       for (let gx = dgx0; gx <= dgx1; gx++) {
+        const bcx = gx * DECAL_CELL + DECAL_CELL * 0.5;
+        const bcy = gy * DECAL_CELL + DECAL_CELL * 0.5;
+        const b = biomeAt(bcx, bcy);
+        const bt = (b && b.theme) || theme;
+        const bDensity = bt.decalTotal ? Math.min(1, bt.decalTotal / 1500) : 1;
         const rng = cellRng(seed, gx, gy, 0x1b873593);
-        if (rng() > decalP) continue;
+        if (rng() > DECAL_P * bDensity) continue;
         const x = gx * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
         const y = gy * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
         if (x < 12 || y < 12 || x > WW - 12 || y > WH - 12) continue;
         const onStone = self.onFlagstone(x, y);
         const r2 = rng(), r3 = rng(), r4 = rng(), r5 = rng();
+        const dTint = bt.decalTint;
+        const dTintAlpha = bt.decalTintAlpha || 0.3;
+        const tuftCut = bt.tuftCut || 0.44;
+        const mixedCut = bt.mixedCut || 0.74;
         if (!onStone) {
           if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE * 0.45)) continue;
+          if (LAKE && self.lakeNear(x, y, (LAKE.shore || 130) * 0.5)) continue;
+          if (self.mudAt(x, y)) continue;
           if (inZone(x, y, 4)) continue;
           const roll = r3;
-          let key, alpha, scale;
+          let key, scale;
           if (roll < tuftCut) key = DECAL_TUFTS[Math.floor(r4 * DECAL_TUFTS.length)];
           else if (roll < mixedCut) key = DECAL_MIXED[Math.floor(r4 * DECAL_MIXED.length)];
           else key = DECAL_WHITE[Math.floor(r4 * DECAL_WHITE.length)];
           scale = 0.3 + r2 * 0.42;
-          alpha = undefined;
           const m = scatterMeta(key);
           const flip = r5 < 0.5;
           if (!bboxIntersects(m, x, y, scale, flip)) continue;
-          draw(c, key, x, y, scale, { flip: flip, alpha: alpha });
+          if (dTint && shaded) shaded(c, key, dTint, dTintAlpha, x, y, scale, { flip: flip });
+          else draw(c, key, x, y, scale, { flip: flip });
         } else {
           // Stone pads get sparse grass tufts tinted translucently.
           if (r3 >= 0.25) continue;
@@ -1296,27 +1602,38 @@
     const cgy1 = Math.floor(qy1 / COVER_CELL);
     for (let gy = cgy0; gy <= cgy1; gy++) {
       for (let gx = cgx0; gx <= cgx1; gx++) {
+        const bcx = gx * COVER_CELL + COVER_CELL * 0.5;
+        const bcy = gy * COVER_CELL + COVER_CELL * 0.5;
+        const b = biomeAt(bcx, bcy);
+        const bt = (b && b.theme) || theme;
+        const cKeys = (bt.coverKeys && bt.coverKeys.length) ? bt.coverKeys : COVER_KEYS;
+        const bDensity = bt.decalTotal ? Math.min(1, bt.decalTotal / 1500) : 1;
         const rng = cellRng(seed, gx, gy, 0x2545f491);
-        if (rng() > coverP) continue;
+        if (rng() > COVER_P * bDensity) continue;
         const x = gx * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
         const y = gy * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
         if (x < 40 || y < 40 || x > WW - 40 || y > WH - 40) continue;
         if (inZone(x, y, 10) || self.onFlagstone(x, y)) continue;
         if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE + 8)) continue;
+        if (LAKE && self.lakeNear(x, y, (LAKE.shore || 130) + 8)) continue;
+        if (self.mudAt(x, y)) continue;
         if (self.isNearRuinWall(x, y, 30)) continue;
         const r2 = rng(), r3 = rng(), r4 = rng();
-        let r = r2 * coverWeightSum;
-        let pickIdx = coverKeys.length - 1;
-        for (let k = 0; k < coverKeys.length; k++) {
-          r -= (coverKeys[k].weight || 1);
+        let weightSum = 0;
+        for (let k = 0; k < cKeys.length; k++) weightSum += cKeys[k].weight || 1;
+        let r = r2 * weightSum;
+        let pickIdx = cKeys.length - 1;
+        for (let k = 0; k < cKeys.length; k++) {
+          r -= (cKeys[k].weight || 1);
           if (r <= 0) { pickIdx = k; break; }
         }
-        const ck = coverKeys[pickIdx];
+        const ck = cKeys[pickIdx];
         const scale = ck.minS + r3 * (ck.maxS - ck.minS);
         const flip = r4 < 0.5;
         const m = scatterMeta(ck.key);
         if (!bboxIntersects(m, x, y, scale, flip)) continue;
-        draw(c, ck.key, x, y, scale, { flip: flip });
+        if (ck.tint && shaded) shaded(c, ck.key, ck.tint, ck.tintAlpha || 0.25, x, y, scale, { flip: flip });
+        else draw(c, ck.key, x, y, scale, { flip: flip });
       }
     }
   };
@@ -1393,26 +1710,171 @@
     const theme = this.region.theme || {};
     const dirt = getPattern(ctx, theme.dirtKey || TILE_DIRT, theme.dirtFallback || '#6b5a3c');
     const flag = getPattern(ctx, theme.flagKey || TILE_FLAG, theme.flagFallback || '#7b7863');
-    const patchDark = theme.patchDark || '#101d0a';
-    const patchLight = theme.patchLight || '#6f8c3c';
+    const grassBase = getPattern(ctx, theme.grassKey || TILE_GRASS, theme.grassFallback || '#33472a');
+    const biomes = this.biomes || [];
+    const biomeCount = biomes.length;
 
-    // Mossy grass base — pattern anchored in world coordinates so the tile
-    // texture scrolls naturally with the camera.
+    // Biome ground fills. Each biome clips to its polygon, paints the mossy
+    // grass pattern, applies its own colour wash and moss / detail patches, so
+    // the border between biomes is a crisp, obvious line on screen.
     ctx.save();
-    ctx.fillStyle = getPattern(ctx, theme.grassKey || TILE_GRASS, theme.grassFallback || '#33472a');
-    ctx.fillRect(sx, sy, ex - sx, ey - sy);
+    ctx.beginPath();
+    ctx.rect(sx, sy, ex - sx, ey - sy);
+    ctx.clip();
 
-    // Soft moss patches, culled to the view rectangle.
-    for (let i = 0; i < this._mossPatches.length; i++) {
-      const m = this._mossPatches[i];
-      if (m.x + m.r < sx || m.x - m.r > ex || m.y + m.r * 0.75 < sy || m.y - m.r * 0.75 > ey) continue;
-      ctx.globalAlpha = m.dark ? 0.16 : 0.1;
-      ctx.fillStyle = m.dark ? patchDark : patchLight;
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y, m.r, m.r * 0.75, m.rot, 0, TAU);
-      ctx.fill();
+    if (biomeCount) {
+      for (let bi = 0; bi < biomeCount; bi++) {
+        const b = biomes[bi];
+        if (!polyBoxHit(b.poly, sx, sy, ex, ey)) continue;
+        const bt = b.theme || theme;
+        ctx.save();
+        tracePoly(ctx, b.poly);
+        ctx.clip();
+        ctx.fillStyle = getPattern(ctx, bt.grassKey || theme.grassKey || TILE_GRASS, bt.grassFallback || theme.grassFallback || '#33472a');
+        ctx.fillRect(sx, sy, ex - sx, ey - sy);
+        const grassTint = bt.grassTint || bt.groundTint;
+        if (grassTint) {
+          ctx.fillStyle = grassTint;
+          ctx.fillRect(sx, sy, ex - sx, ey - sy);
+        }
+        const patchDark = bt.patchDark || theme.patchDark || '#101d0a';
+        const patchLight = bt.patchLight || theme.patchLight || '#6f8c3c';
+        const moss = this._mossPatches;
+        for (let i = 0; i < moss.length; i++) {
+          const m = moss[i];
+          if (m.x + m.r < sx || m.x - m.r > ex || m.y + m.r * 0.75 < sy || m.y - m.r * 0.75 > ey) continue;
+          if (!pointInPoly(b.poly, m.x, m.y)) continue;
+          ctx.globalAlpha = m.dark ? 0.16 : 0.1;
+          ctx.fillStyle = m.dark ? patchDark : patchLight;
+          ctx.beginPath();
+          ctx.ellipse(m.x, m.y, m.r, m.r * 0.75, m.rot, 0, TAU);
+          ctx.fill();
+        }
+        const patches = this.biomePatches && this.biomePatches[b.id];
+        if (patches && patches.length) {
+          for (let i = 0; i < patches.length; i++) {
+            const p = patches[i];
+            const reach = Math.max(p.rx, p.ry);
+            if (p.x + reach < sx || p.x - reach > ex || p.y + reach < sy || p.y - reach > ey) continue;
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, p.rx, p.ry, p.rot, 0, TAU);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      // ---- Mirebog slow mud pools (walkable, murky, wet sheen) ----
+      const pools = this.mudPools;
+      if (pools && pools.length) {
+        for (let i = 0; i < pools.length; i++) {
+          const p = pools[i];
+          const reach = Math.max(p.rx, p.ry) + 24;
+          if (p.x + reach < sx || p.x - reach > ex || p.y + reach < sy || p.y - reach > ey) continue;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = '#221a0c';
+          ctx.beginPath(); ctx.ellipse(0, 0, p.rx + 12, p.ry + 10, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = dirt;
+          ctx.beginPath(); ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.58;
+          ctx.fillStyle = '#3a2e14';
+          ctx.beginPath(); ctx.ellipse(0, 0, p.rx * 0.92, p.ry * 0.9, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.4;
+          ctx.fillStyle = '#9c9656';
+          ctx.beginPath(); ctx.ellipse(-p.rx * 0.22, -p.ry * 0.18, p.rx * 0.46, p.ry * 0.3, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.34;
+          ctx.strokeStyle = '#beb46e';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(0, 0, p.rx * 0.72, p.ry * 0.72, 0, 0, TAU); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // ---- Silverwater lake: sandy shore band and tinted water basin ----
+      if (LAKE) {
+        const shore = LAKE.shore || 130;
+        const lx = LAKE.x, ly = LAKE.y;
+        const rxs = LAKE.rx + shore, rys = LAKE.ry + shore;
+        if (lx + rxs > sx && lx - rxs < ex && ly + rys > sy && ly - rys < ey) {
+          ctx.save();
+          ctx.globalAlpha = 0.86;
+          ctx.fillStyle = dirt;
+          ctx.beginPath(); ctx.ellipse(lx, ly, rxs, rys, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.56;
+          ctx.fillStyle = '#c9b888';
+          ctx.beginPath(); ctx.ellipse(lx, ly, rxs, rys, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.5;
+          ctx.fillStyle = '#e6d4a2';
+          ctx.beginPath(); ctx.ellipse(lx, ly, rxs * 0.86, rys * 0.86, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.86;
+          ctx.fillStyle = '#2c3a2c';
+          ctx.beginPath(); ctx.ellipse(lx, ly, LAKE.rx + 14, LAKE.ry + 14, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = dirt;
+          ctx.beginPath(); ctx.ellipse(lx, ly, LAKE.rx, LAKE.ry, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = '#2d5f6b';
+          ctx.beginPath(); ctx.ellipse(lx, ly, LAKE.rx, LAKE.ry, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.6;
+          ctx.fillStyle = '#3f7f8c';
+          ctx.beginPath(); ctx.ellipse(lx, ly, LAKE.rx * 0.72, LAKE.ry * 0.72, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.36;
+          ctx.fillStyle = '#9fd8e0';
+          ctx.beginPath(); ctx.ellipse(lx - LAKE.rx * 0.2, ly - LAKE.ry * 0.16, LAKE.rx * 0.36, LAKE.ry * 0.24, 0, 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.6;
+          ctx.strokeStyle = '#d8ecd0';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.ellipse(lx, ly, LAKE.rx, LAKE.ry, 0, 0, TAU); ctx.stroke();
+          ctx.globalAlpha = 0.35;
+          ctx.strokeStyle = '#b8a678';
+          ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.ellipse(lx, ly, rxs, rys, 0, 0, TAU); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    } else {
+      // Fallback single-region look (same as the original green forest).
+      ctx.fillStyle = grassBase;
+      ctx.fillRect(sx, sy, ex - sx, ey - sy);
+      const patchDark = theme.patchDark || '#101d0a';
+      const patchLight = theme.patchLight || '#6f8c3c';
+      for (let i = 0; i < this._mossPatches.length; i++) {
+        const m = this._mossPatches[i];
+        if (m.x + m.r < sx || m.x - m.r > ex || m.y + m.r * 0.75 < sy || m.y - m.r * 0.75 > ey) continue;
+        ctx.globalAlpha = m.dark ? 0.16 : 0.1;
+        ctx.fillStyle = m.dark ? patchDark : patchLight;
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y, m.r, m.r * 0.75, m.rot, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
+
+    // ---- biome border bands: dark seam + pale rim along polygon edges ----
+    if (biomeCount) {
+      for (let bi = 0; bi < biomeCount; bi++) {
+        const b = biomes[bi];
+        if (!polyBoxHit(b.poly, sx, sy, ex, ey)) continue;
+        ctx.save();
+        tracePoly(ctx, b.poly);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(12,10,6,0.30)';
+        ctx.lineWidth = 46;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,236,180,0.15)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // ---- river (culled by the river's bounding box) ----
     if (RIVER && RIVER.points && RIVER.points.length > 1) {
@@ -1582,7 +2044,10 @@
 
   World.prototype.drawProp = function (ctx, p) {
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
-    if (draw) {
+    const shaded = RS.Assets && RS.Assets.drawShadedAsset ? RS.Assets.drawShadedAsset : null;
+    if (p.tint && shaded) {
+      shaded(ctx, p.key, p.tint.color, p.tint.alpha, p.x, p.y, p.scale, { flip: p.flip });
+    } else if (draw) {
       draw(ctx, p.key, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
     } else {
       ctx.save();
@@ -1650,21 +2115,55 @@
       campfire: '#ff9d44', brazier: '#ffd27a',
     };
 
-    // Deep forest rim, then the mossy playable field.
+    const biomeAt = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at : function () { return null; };
+    const biomes = this.biomes || [];
+
+    // Deep forest rim, then the playable field: each biome fills its own
+    // polygon with its minimap field colour, so biome borders show clearly.
     c.fillStyle = mm.border;
     c.fillRect(0, 0, WW, WH);
-    c.fillStyle = mm.field;
-    c.fillRect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
+    c.save();
+    c.beginPath();
+    c.rect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
+    c.clip();
+    if (biomes.length) {
+      for (let bi = 0; bi < biomes.length; bi++) {
+        const b = biomes[bi];
+        const bm = (b.theme && b.theme.minimap) || mm;
+        c.save();
+        tracePoly(c, b.poly);
+        c.clip();
+        c.fillStyle = bm.field || mm.field;
+        c.fillRect(0, 0, WW, WH);
+        // Soft in-biome variation blobs (3 per biome).
+        for (let k = 0; k < 3; k++) {
+          const rng = U.mulberry32((this.seed + 31 * bi + 13 * k) >>> 0);
+          const x = (0.05 + rng() * 0.9) * WW;
+          const y = (0.05 + rng() * 0.9) * WH;
+          c.fillStyle = k % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.14)';
+          c.beginPath();
+          c.arc(x, y, 1500 + rng() * 2400, 0, TAU);
+          c.fill();
+        }
+        c.restore();
+      }
+    } else {
+      c.fillStyle = mm.field;
+      c.fillRect(0, 0, WW, WH);
+    }
+    c.restore();
 
-    // Soft field variation (normalised for the big world, 30 blobs).
-    for (let i = 0; i < 30; i++) {
-      const rng = U.mulberry32((this.seed + 17 * i) >>> 0);
-      const x = (0.05 + rng() * 0.9) * WW;
-      const y = (0.05 + rng() * 0.9) * WH;
-      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.18)';
-      c.beginPath();
-      c.arc(x, y, 1400 + rng() * 2600, 0, TAU);
-      c.fill();
+    // Biome border seams.
+    if (biomes.length) {
+      for (let bi = 0; bi < biomes.length; bi++) {
+        c.save();
+        tracePoly(c, biomes[bi].poly);
+        c.strokeStyle = 'rgba(12,10,6,0.6)';
+        c.lineWidth = 210;
+        c.lineJoin = 'round';
+        c.stroke();
+        c.restore();
+      }
     }
 
     // River and muddy banks.
@@ -1687,11 +2186,39 @@
       c.restore();
     }
 
-    // Forest trees first (texture), then lanes, pads, bridge and landmarks on top.
+    // Silverwater lake (pale shore band + water).
+    if (LAKE) {
+      c.save();
+      const shore = LAKE.shore || 130;
+      c.fillStyle = 'rgba(214, 198, 158, 0.95)';
+      c.beginPath(); c.ellipse(LAKE.x, LAKE.y, LAKE.rx + shore, LAKE.ry + shore, 0, 0, TAU); c.fill();
+      c.fillStyle = '#2f6874';
+      c.beginPath(); c.ellipse(LAKE.x, LAKE.y, LAKE.rx, LAKE.ry, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(140, 210, 222, 0.55)';
+      c.beginPath(); c.ellipse(LAKE.x - LAKE.rx * 0.2, LAKE.y - LAKE.ry * 0.18, LAKE.rx * 0.4, LAKE.ry * 0.28, 0, 0, TAU); c.fill();
+      c.restore();
+    }
+
+    // Mirebog mud pools as dark murky dots.
+    if (this.mudPools && this.mudPools.length) {
+      c.fillStyle = 'rgba(62, 54, 26, 0.92)';
+      for (let i = 0; i < this.mudPools.length; i++) {
+        const p = this.mudPools[i];
+        c.beginPath();
+        c.ellipse(p.x, p.y, p.rx * 1.25, p.ry * 1.25, p.rot, 0, TAU);
+        c.fill();
+      }
+    }
+
+    // Forest trees first (texture, coloured by the biome they stand in), then
+    // lanes, pads, bridge and landmarks on top.
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
       if (p.key.indexOf('tree-') === -1) continue;
-      c.fillStyle = p.key === 'props/tree-dead' ? mm.deadTree : mm.tree;
+      const b = biomeAt(p.x, p.y);
+      const bm = (b && b.theme && b.theme.minimap) || mm;
+      const dead = p.key === 'props/tree-dead';
+      c.fillStyle = dead ? (bm.deadTree || mm.deadTree) : (bm.tree || mm.tree);
       c.beginPath();
       c.arc(p.x, p.y, p.key === 'props/tree-oak' ? 78 : 52, 0, TAU);
       c.fill();
@@ -1707,11 +2234,13 @@
       c.stroke();
     }
 
-    // Flagstone pads.
-    c.fillStyle = mm.patch;
+    // Flagstone pads, tinted by the biome they sit in.
     for (let i = 0; i < this.floorPatches.length; i++) {
       const e = this.floorPatches[i];
       if (e.kind === 'bridge') continue;
+      const b = biomeAt(e.x, e.y);
+      const bm = (b && b.theme && b.theme.minimap) || mm;
+      c.fillStyle = bm.patch || mm.patch;
       c.beginPath();
       c.ellipse(e.x, e.y, e.rx, e.ry, e.rot, 0, TAU);
       c.fill();
@@ -1736,13 +2265,19 @@
         c.arc(p.x, p.y, p.fireType === 'campfire' ? 110 : 80, 0, TAU);
         c.fill();
       } else if (p.ruinWall) {
-        c.fillStyle = mm.wall;
+        const b = biomeAt(p.x, p.y);
+        const bm = (b && b.theme && b.theme.minimap) || mm;
+        c.fillStyle = bm.wall || mm.wall;
         c.fillRect(p.x - p.halfW, p.y - 30, p.halfW * 2, 60);
       } else if (p.key.indexOf('pillar') !== -1) {
-        c.fillStyle = mm.pillar;
+        const b = biomeAt(p.x, p.y);
+        const bm = (b && b.theme && b.theme.minimap) || mm;
+        c.fillStyle = bm.pillar || mm.pillar;
         c.fillRect(p.x - 40, p.y - 50, 80, 100);
       } else if (p.key.indexOf('boulders') !== -1) {
-        c.fillStyle = mm.boulder;
+        const b = biomeAt(p.x, p.y);
+        const bm = (b && b.theme && b.theme.minimap) || mm;
+        c.fillStyle = bm.boulder || mm.boulder;
         c.fillRect(p.x - 50, p.y - 38, 100, 76);
       }
     }
