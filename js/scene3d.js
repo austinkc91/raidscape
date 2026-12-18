@@ -63,6 +63,8 @@
   const _Y = new THREE.Vector3(0, 1, 0);
   const _X = new THREE.Vector3(1, 0, 0);
   const _Z = new THREE.Vector3(0, 0, 1);
+  const _cullFrustum = new THREE.Frustum();
+  const _cullBox = new THREE.Box3();
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function smoothstep(t) { return t * t * (3 - 2 * t); }
@@ -148,6 +150,98 @@
     out.computeVertexNormals();
     out.computeBoundingSphere();
     return out;
+  }
+
+  // Shared time uniforms for wind-swayed vegetation and animated water.
+  const SWAY_TIME = { value: 0 };
+  const WATER_TIME = { value: 0 };
+
+  // Add a per-vertex "flex" weight (local units, amplitude-scaled) so the
+  // sway vertex shader can bend upper tree canopies and grass blades while
+  // keeping trunks and roots anchored. Vertices below `startY` stay still.
+  function setFlex(geo, startY, endY, amp) {
+    const pos = geo.attributes.position;
+    const arr = new Float32Array(pos.count);
+    const range = Math.max(1, endY - startY);
+    for (let i = 0; i < pos.count; i++) {
+      let t = (pos.getY(i) - startY) / range;
+      t = t < 0 ? 0 : (t > 1 ? 1 : t);
+      arr[i] = t * amp;
+    }
+    geo.setAttribute('aFlex', new THREE.BufferAttribute(arr, 1));
+    return geo;
+  }
+
+  // Tapered cylinder rooted at its base so limbs can pivot from their anchor.
+  function taperCyl(rTop, rBottom, len, sides, color, x, y, z, rx, ry, rz) {
+    const g = new THREE.CylinderGeometry(rTop, rBottom, len, sides, 1);
+    g.translate(0, len / 2, 0);
+    return part(g, color, x || 0, y || 0, z || 0, rx || 0, ry || 0, rz || 0);
+  }
+
+  // Vertex-colored Lambert material with gentle wind sway driven by the
+  // per-vertex `aFlex` attribute. Instances phase their sway from world
+  // position so neighbouring trees/grass move organically. `transparent`
+  // builds the ghosted canopy copy used when a tree occludes the player.
+  function makeSwayMat(transparent) {
+    const mat = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      transparent: !!transparent,
+      opacity: transparent ? 0.24 : 1,
+      depthWrite: !transparent
+    });
+    mat.onBeforeCompile = function (shader) {
+      shader.uniforms.uSwayTime = SWAY_TIME;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nattribute float aFlex;')
+        .replace('#include <begin_vertex>', [
+          '#include <begin_vertex>',
+          'float swayPh = 0.0;',
+          '#ifdef USE_INSTANCING',
+          'swayPh = instanceMatrix[3].x * 0.011 + instanceMatrix[3].z * 0.017;',
+          '#endif',
+          'float swayAmp = sin(uSwayTime * 1.12 + swayPh) * 0.62 + sin(uSwayTime * 0.43 + swayPh * 1.73) * 0.38;',
+          'transformed.x += swayAmp * aFlex * 0.85;',
+          'transformed.z += swayAmp * aFlex * 0.5;'
+        ].join('\n'));
+    };
+    mat.customProgramCacheKey = function () { return transparent ? 'rs-sway-fade' : 'rs-sway'; };
+    return mat;
+  }
+
+  // Sparkling water material: vertex ripples + animated glint bands in the
+  // fragment stage. Vertices live in world coordinates (mesh sits at origin).
+  function makeWaterMat() {
+    const mat = new THREE.MeshLambertMaterial({
+      vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false
+    });
+    mat.onBeforeCompile = function (shader) {
+      shader.uniforms.uWaterTime = WATER_TIME;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;')
+        .replace('#include <begin_vertex>', [
+          '#include <begin_vertex>',
+          'vWaterXZ = position.xz;',
+          'float wt = uWaterTime;',
+          'float w1 = sin(position.x * 0.0105 + position.z * 0.0072 + wt * 1.45);',
+          'float w2 = sin(position.x * 0.021 - position.z * 0.0185 - wt * 0.95);',
+          'float w3 = sin(position.x * 0.004 - position.z * 0.005 + wt * 0.6);',
+          'transformed.y += w1 * 0.75 + w2 * 0.32 + w3 * 0.45;'
+        ].join('\n'));
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;')
+        .replace('#include <color_fragment>', [
+          '#include <color_fragment>',
+          'float wt = uWaterTime;',
+          'float s1 = sin(vWaterXZ.x * 0.036 + vWaterXZ.y * 0.021 + wt * 1.9) * 0.5 + 0.5;',
+          'float s2 = sin(vWaterXZ.x * 0.017 - vWaterXZ.y * 0.030 - wt * 1.3 + 1.7) * 0.5 + 0.5;',
+          'float glint = smoothstep(0.62, 0.95, s1 * s2 * 1.35);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.12 + vec3(0.16, 0.24, 0.22), glint);',
+          'diffuseColor.rgb *= 0.94 + 0.10 * (sin(vWaterXZ.x * 0.012 + vWaterXZ.y * 0.009 + wt * 1.1) * 0.5 + 0.5);'
+        ].join('\n'));
+    };
+    mat.customProgramCacheKey = function () { return 'rs-water'; };
+    return mat;
   }
 
   // ======================================================== biome terrain
@@ -694,15 +788,15 @@
     if (river && river.points && river.points.length >= 2 && RIVER_SEGS) {
       const hw = river.halfWidth || 150;
       const ribbonHalf = 158;
-      const fracs = [-1, -0.72, -0.36, 0.36, 0.72, 1];
-      const cols = ['#8ad4f0', '#62b7e4', '#3d93d8', '#3d93d8', '#62b7e4', '#8ad4f0'];
+      const fracs = [-1, -0.76, -0.5, -0.24, 0.24, 0.5, 0.76, 1];
+      const cols = ['#9ad8f4', '#6fc0ee', '#4da2e4', '#3790dc', '#4da2e4', '#6fc0ee', '#9ad8f4'];
       const samples = [];
       for (let k = 0; k < river.points.length - 1; k++) {
         const a = river.points[k], b = river.points[k + 1];
         const dx = b[0] - a[0], dy = b[1] - a[1];
         const len = Math.hypot(dx, dy);
         if (len < 1) continue;
-        const n = Math.max(1, Math.ceil(len / 90));
+        const n = Math.max(1, Math.ceil(len / 60));
         const tx = dx / len, ty = dy / len;
         for (let j = 0; j < n; j++) {
           const t = j / n;
@@ -716,7 +810,7 @@
 
       for (let s = 0; s < samples.length - 1; s++) {
         const a = samples[s], b = samples[s + 1];
-        for (let band = 0; band < 5; band++) {
+        for (let band = 0; band < fracs.length - 1; band++) {
           const o0 = fracs[band] * ribbonHalf, o1 = fracs[band + 1] * ribbonHalf;
           const ax0 = a.x + a.nx * o0, ay0 = a.y + a.ny * o0;
           const ax1 = a.x + a.nx * o1, ay1 = a.y + a.ny * o1;
@@ -735,12 +829,13 @@
         }
       }
     }
-    // Silverwater lake ellipse disc.
+    // Silverwater lake ellipse disc: six concentric colour bands for the
+    // animated ripple shader to shimmer across.
     const lake = RS.LAKE;
     if (lake) {
-      const segs = 40;
-      const rings = [0, 0.62, 0.86, 1.0];
-      const ringCols = ['#3c92d8', '#4a9fe0', '#6fbcec', '#8ad4f0'];
+      const segs = 56;
+      const rings = [0, 0.32, 0.55, 0.76, 0.92, 1.0];
+      const ringCols = ['#3188d8', '#449ae4', '#58adec', '#74c0f2', '#9ad6fa'];
       for (let r = 0; r < rings.length - 1; r++) {
         const r0 = rings[r], r1 = rings[r + 1];
         _tmpCol.setStyle(ringCols[r]);
@@ -769,9 +864,7 @@
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({
-      vertexColors: true, transparent: true, opacity: 0.87, depthWrite: false
-    });
+    const mat = makeWaterMat();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = false;
     mesh.castShadow = false;
@@ -965,52 +1058,398 @@
   // =============================================== prop geometry builders
   const GEO = {};
 
+  // ---- trees ------------------------------------------------------------
   function buildPine(variant) {
     const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(7, 12, 160, 6, 1), '#7b5633', 0, 80, 0));
     if (variant === 'pine') {
-      parts.push(part(new THREE.ConeGeometry(86, 180, 7, 1), '#2c9643', 0, 250, 0));
-      parts.push(part(new THREE.ConeGeometry(66, 160, 7, 1), '#3eae50', 0, 360, 0));
-      parts.push(part(new THREE.ConeGeometry(46, 140, 7, 1), '#56c15a', 0, 455, 0));
-    } else {
-      parts.push(part(new THREE.CylinderGeometry(6, 10, 180, 6, 1), '#6b4c2f', 0, 90, 0));
-      parts.push(part(new THREE.ConeGeometry(72, 170, 7, 1), '#2e8f58', 0, 265, 0));
-      parts.push(part(new THREE.ConeGeometry(54, 160, 7, 1), '#40a76b', 0, 365, 0));
-      parts.push(part(new THREE.ConeGeometry(36, 130, 7, 1), '#53b97b', 0, 455, 0));
+      // Trunk with flared root collar and root buttresses.
+      parts.push(taperCyl(10, 15, 250, 7, '#7c5532', 0, 0, 0));
+      parts.push(part(new THREE.CylinderGeometry(14, 19, 50, 7, 1), '#6b4628', 0, 25, 0));
+      parts.push(taperCyl(3, 8, 46, 5, '#6b4628', 10, 0, 5, 0.55, 0, -0.75));
+      parts.push(taperCyl(3, 8, 44, 5, '#6b4628', -11, 0, -4, 0, 0, 0.7));
+      parts.push(taperCyl(2, 6, 36, 5, '#6b4628', -2, 0, 14, -0.8, 0, 0));
+      // Bare branch stubs under the canopy.
+      parts.push(taperCyl(2, 6, 82, 5, '#745230', -13, 195, 6, 0, 0, 0.85));
+      parts.push(taperCyl(2, 6, 74, 5, '#745230', 12, 200, -5, 0.7, 0, -0.8));
+      // Four-tier canopy, deep green at the bottom rising to sunlit tips.
+      parts.push(part(new THREE.ConeGeometry(96, 195, 8, 1), '#2f8d3e', 3, 302, -4, 0.04, 0.35, -0.03));
+      parts.push(part(new THREE.ConeGeometry(83, 180, 8, 1), '#3fa04c', -5, 396, 6, -0.03, 1.3, 0.04));
+      parts.push(part(new THREE.ConeGeometry(65, 165, 8, 1), '#53b55a', 4, 486, 0, 0.03, 2.1, -0.03));
+      parts.push(part(new THREE.ConeGeometry(43, 140, 7, 1), '#6ec867', 0, 558, 0, 0, 0.7, 0));
+      // Small drooping side skirts give the pine a fuller silhouette.
+      parts.push(part(new THREE.ConeGeometry(34, 90, 6, 1), '#349442', -74, 290, 10, 0, 0, 0.7));
+      parts.push(part(new THREE.ConeGeometry(32, 86, 6, 1), '#3ea14d', 76, 296, -12, 0, 0, -0.7));
+      return setFlex(mergeParts(parts), 230, 630, 15);
     }
-    return mergeParts(parts);
+    // pine-2: tall, slim, cool teal needles.
+    parts.push(taperCyl(7, 12, 300, 6, '#6d4a2c', 0, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(11, 16, 42, 6, 1), '#5c3d24', 0, 21, 0));
+    parts.push(taperCyl(3, 7, 42, 5, '#5c3d24', 9, 0, 4, 0.6, 0, -0.7));
+    parts.push(taperCyl(3, 7, 40, 5, '#5c3d24', -9, 0, -4, 0, 0, 0.7));
+    parts.push(taperCyl(2, 5, 64, 5, '#64452a', 4, 232, 0, 0, 0, 0.6));
+    parts.push(part(new THREE.ConeGeometry(74, 190, 7, 1), '#2d8a6a', 2, 360, -3, 0.03, 0.2, -0.02));
+    parts.push(part(new THREE.ConeGeometry(62, 175, 7, 1), '#3ba079', -4, 458, 4, -0.03, 1.1, 0.03));
+    parts.push(part(new THREE.ConeGeometry(47, 160, 7, 1), '#50b58a', 4, 548, 0, 0.03, 2.0, -0.03));
+    parts.push(part(new THREE.ConeGeometry(32, 130, 6, 1), '#67c59f', 0, 630, 0));
+    parts.push(part(new THREE.ConeGeometry(28, 86, 6, 1), '#37a17b', 56, 305, -8, 0, 0, -0.65));
+    parts.push(part(new THREE.ConeGeometry(26, 82, 6, 1), '#44ab86', -58, 310, 6, 0, 0, 0.65));
+    return setFlex(mergeParts(parts), 270, 700, 16);
   }
 
   function buildOak() {
     const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(14, 20, 190, 6, 1), '#7d5a36', 0, 95, 0));
-    parts.push(part(new THREE.IcosahedronGeometry(108, 0), '#3fa03e', 0, 300, 0, 0, 0.5, 0, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(84, 0), '#56b348', -125, 270, 20, 0.3, 1.0, 0.2));
-    parts.push(part(new THREE.IcosahedronGeometry(84, 0), '#5fbc50', 125, 285, -25, 0.4, 2.2, 0.3));
-    parts.push(part(new THREE.IcosahedronGeometry(76, 0), '#6ec758', 15, 390, 10, 0.6, 1.5, 0.2));
-    parts.push(part(new THREE.IcosahedronGeometry(70, 0), '#4aa644', -45, 400, -15, 0.2, 0.9, 0.4));
-    return mergeParts(parts);
+    // Thick trunk, flared root collar and spreading root buttresses.
+    parts.push(taperCyl(15, 24, 235, 7, '#7c5733', 0, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(22, 29, 46, 7, 1), '#6a4829', 0, 23, 0));
+    parts.push(taperCyl(5, 11, 56, 5, '#6a4829', 15, 0, 7, 0.5, 0, -0.8));
+    parts.push(taperCyl(5, 11, 52, 5, '#6a4829', -17, 0, -6, 0, 0, 0.8));
+    parts.push(taperCyl(4, 9, 44, 5, '#6a4829', 1, 0, 19, -0.9, 0, 0));
+    // Spreading limbs that carry the broad crown.
+    parts.push(taperCyl(8, 14, 165, 6, '#734e2c', -7, 192, 4, 0, 0, 0.72));
+    parts.push(taperCyl(8, 14, 155, 6, '#734e2c', 8, 198, -4, 0.55, 0, -0.8));
+    parts.push(taperCyl(6, 11, 140, 6, '#80602f', 2, 228, 10, -0.55, 0.4, 0));
+    // Broad, rounded crown: clustered low-poly foliage lobes, bright sunlit tops.
+    parts.push(part(new THREE.IcosahedronGeometry(118, 0), '#3f9e3b', 0, 370, 0, 0.4, 0.8, 0.1, 1.12, 0.92, 1.12));
+    parts.push(part(new THREE.IcosahedronGeometry(92, 0), '#4aa844', -128, 325, 26, 0.3, 1.6, 0.3, 1.05, 0.9, 1.05));
+    parts.push(part(new THREE.IcosahedronGeometry(90, 0), '#58b44d', 134, 338, -28, 0.4, 2.4, 0.2, 1.02, 0.9, 1.02));
+    parts.push(part(new THREE.IcosahedronGeometry(84, 0), '#6ac258', 14, 472, 12, 0.6, 1.2, 0.2, 1.0, 0.92, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(74, 0), '#5cb04b', -52, 478, -18, 0.2, 2.0, 0.4, 1.0, 0.88, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(70, 0), '#76cc62', 58, 486, 34, 0.5, 0.5, 0.1, 0.95, 0.9, 0.95));
+    parts.push(part(new THREE.IcosahedronGeometry(72, 0), '#4a9f3f', -112, 415, -46, 0.4, 1.9, 0.5, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(68, 0), '#59b24b', 118, 422, 42, 0.7, 1.1, 0.2, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(74, 0), '#418f39', 0, 310, 70, 0.3, 2.6, 0.2, 1.05, 0.88, 1.05));
+    return setFlex(mergeParts(parts), 240, 556, 11);
   }
 
   function buildDeadTree() {
     const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(9, 22, 230, 6, 1), '#b7aa96', 0, 115, 0));
-    parts.push(part(new THREE.ConeGeometry(16, 180, 5, 1), '#a59a86', 55, 300, 0, 0, 0, -0.82));
-    parts.push(part(new THREE.ConeGeometry(16, 160, 5, 1), '#a59a86', -48, 280, 0, 0, 0, 0.92));
-    parts.push(part(new THREE.ConeGeometry(14, 170, 5, 1), '#b1a592', 5, 340, 0, 0, 0, 0.1));
-    parts.push(part(new THREE.ConeGeometry(12, 120, 5, 1), '#a59a86', 0, 320, 38, 0.9, 0, 0));
-    parts.push(part(new THREE.ConeGeometry(10, 90, 5, 1), '#9c9080', 28, 200, 0, 0, 0, -1.25));
-    parts.push(part(new THREE.IcosahedronGeometry(26, 0), '#8f8474', -6, 6, 0, 0.3, 0.4, 0.2));
+    // Gnarled pale swamp trunk with a knotted base and twisted upper stem.
+    parts.push(taperCyl(9, 22, 250, 6, '#b2a48c', 0, 0, 0, 0.06, 0, 0.05));
+    parts.push(part(new THREE.DodecahedronGeometry(25, 0), '#9d9079', -4, 12, 3, 0.4, 0.8, 0.3, 1.12, 0.82, 1.12));
+    parts.push(taperCyl(4, 10, 62, 5, '#a79a82', 14, 0, 5, 0.55, 0, -0.9));
+    parts.push(taperCyl(4, 10, 56, 5, '#a79a82', -16, 0, -4, 0, 0, 0.85));
+    parts.push(taperCyl(3, 8, 48, 5, '#9a8d78', 1, 0, 17, -1.0, 0, 0));
+    parts.push(taperCyl(5, 10, 160, 6, '#aba08a', 7, 225, 2, 0.1, 0.5, -0.28));
+    // Bare angular limbs reaching out in every direction.
+    parts.push(taperCyl(3, 9, 160, 5, '#9f9380', -8, 235, 0, 0, 0, 0.9));
+    parts.push(taperCyl(2, 6, 110, 5, '#b1a58d', -70, 300, 0, 0.3, 0, 1.35));
+    parts.push(taperCyl(3, 9, 165, 5, '#9f9380', 10, 250, 6, 0.72, 0, -0.86));
+    parts.push(taperCyl(2, 6, 105, 5, '#b1a58d', 72, 330, 22, 0.2, 0, -1.35));
+    parts.push(taperCyl(3, 8, 130, 5, '#9a8e7a', 0, 270, -10, -0.85, 0, 0.2));
+    parts.push(taperCyl(2, 6, 96, 5, '#b5a891', 0, 350, -76, -0.9, 0, -0.2));
+    parts.push(taperCyl(2, 7, 120, 5, '#a79b84', -6, 285, 8, 0.5, 0.3, 0.75));
+    parts.push(taperCyl(2, 6, 82, 5, '#9c907b', -8, 355, 12, 0.2, 0, -0.55));
+    parts.push(taperCyl(2, 5, 58, 5, '#b9ac95', 2, 372, 2, 0, 0, 0.3));
+    // Moss, lichen and a ragged crown remnant clinging to the limbs.
+    parts.push(part(new THREE.IcosahedronGeometry(22, 0), '#6d7c3a', -20, 360, -8, 0.3, 0.5, 0.2, 1.0, 0.8, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(16, 0), '#7a893f', 54, 352, 28, 0.5, 1.2, 0.2, 1.0, 0.7, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#5d6d32', 1, 130, 6, 0.2, 0.8, 0.3, 0.8, 1.3, 0.8));
+    return setFlex(mergeParts(parts), 160, 440, 9);
+  }
+
+  function buildGiantDeadTree() {
+    const parts = [];
+    // Massive twisted trunk with a hollow scar and flared roots.
+    parts.push(taperCyl(25, 62, 370, 7, '#bcae96', 0, 0, 0, 0.05, 0, 0.04));
+    parts.push(part(new THREE.CylinderGeometry(58, 74, 76, 7, 1), '#a99b84', 0, 38, 0));
+    parts.push(taperCyl(11, 28, 135, 5, '#a2947e', 28, 0, 13, 0.6, 0, -1.05));
+    parts.push(taperCyl(11, 28, 135, 5, '#a2947e', -30, 0, -10, 0, 0, 1.05));
+    parts.push(taperCyl(9, 24, 120, 5, '#9c8e79', 3, 0, 42, -1.05, 0, 0));
+    parts.push(taperCyl(8, 22, 115, 5, '#b0a28b', -9, 0, -34, 0.9, 0, 0.4));
+    parts.push(part(new THREE.DodecahedronGeometry(30, 0), '#6b5e4a', 16, 230, 8, 0.3, 0.8, 0.2, 1.1, 0.85, 0.9));
+    // Giant limbs sweeping outward and upward.
+    parts.push(taperCyl(9, 26, 240, 6, '#b0a28b', -26, 300, 0, 0, 0, 0.72));
+    parts.push(taperCyl(5, 14, 100, 5, '#bfb29b', -184, 460, 8, 0.1, 0, 1.25));
+    parts.push(taperCyl(9, 26, 230, 6, '#b0a28b', 30, 315, -10, 0.5, 0, -0.72));
+    parts.push(taperCyl(5, 14, 95, 5, '#bfb29b', 182, 470, -55, 0.2, 0, -1.25));
+    parts.push(taperCyl(8, 22, 240, 6, '#a89a84', 6, 330, -8, -0.75, 0.3, 0.15));
+    parts.push(taperCyl(4, 12, 130, 5, '#b7aa94', 18, 480, -150, -0.9, 0, -0.2));
+    parts.push(taperCyl(8, 20, 225, 6, '#a89a84', -8, 310, 12, 0.62, 0.2, 0.35));
+    parts.push(taperCyl(4, 12, 130, 5, '#b7aa94', -55, 470, 86, 0.8, 0, 0.3));
+    // Top crown spires.
+    parts.push(taperCyl(6, 15, 150, 5, '#b9ac96', 2, 355, 4, 0, 0, 0.12));
+    parts.push(taperCyl(4, 9, 95, 5, '#c6b9a2', 4, 480, 2, 0, 0, 0.4));
+    // Moss tufts and hanging moss strands.
+    parts.push(part(new THREE.IcosahedronGeometry(36, 0), '#6f803c', -195, 510, 8, 0.3, 0.6, 0.2, 1.0, 0.8, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#7c8d42', 215, 515, -55, 0.4, 1.4, 0.3, 1.0, 0.75, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(24, 0), '#5f7032', 5, 555, 0, 0.2, 0.9, 0.2, 0.9, 1.0, 0.9));
+    parts.push(part(new THREE.IcosahedronGeometry(20, 0), '#76863e', -10, 180, 8, 0.3, 0.5, 0.2, 0.8, 1.4, 0.8));
+    parts.push(part(new THREE.ConeGeometry(6, 70, 4, 1), '#5c6c30', -155, 425, 10, Math.PI, 0, 0.1));
+    parts.push(part(new THREE.ConeGeometry(5, 62, 4, 1), '#677634', 160, 430, -38, Math.PI, 0, 0));
+    parts.push(part(new THREE.ConeGeometry(5, 58, 4, 1), '#5a6a2e', 0, 425, -92, Math.PI, 0, 0));
+    return setFlex(mergeParts(parts), 220, 600, 9);
+  }
+
+  // ---- rocks and cliffs --------------------------------------------------
+  function buildBoulder() {
+    const parts = [];
+    parts.push(part(new THREE.DodecahedronGeometry(100, 0), '#9aa396', 0, 60, 0, 0.18, 0.8, 0.12, 1.18, 0.82, 1.08));
+    parts.push(part(new THREE.DodecahedronGeometry(64, 0), '#828d82', -92, 44, 26, 0.4, 1.4, 0.3, 1.0, 0.8, 0.95));
+    parts.push(part(new THREE.DodecahedronGeometry(50, 0), '#6d8160', 86, 40, -22, 0.5, 2.1, 0.2));
+    parts.push(part(new THREE.IcosahedronGeometry(46, 0), '#b5bfb2', 14, 96, -26, 0.3, 0.7, 0.4, 1.0, 0.72, 1.0));
+    // Moss caps and lichen patches.
+    parts.push(part(new THREE.IcosahedronGeometry(60, 0), '#5f8f45', -18, 96, 6, 0.25, 0.4, 0.1, 1.1, 0.35, 0.95));
+    parts.push(part(new THREE.IcosahedronGeometry(38, 0), '#6fa054', 72, 82, 18, 0.35, 1.4, 0.2, 0.95, 0.4, 0.9));
+    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#518a3f', -76, 84, -36, 0.3, 0.9, 0.3, 1.0, 0.42, 0.9));
+    // Small grass tufts sprouting from the moss.
+    parts.push(part(new THREE.ConeGeometry(6, 30, 4, 1), '#78c25c', 30, 130, 8, 0.2, 0, 0.2));
+    parts.push(part(new THREE.ConeGeometry(5, 26, 4, 1), '#88cf68', -8, 128, 30, 0.1, 0, -0.3));
+    parts.push(part(new THREE.ConeGeometry(5, 24, 4, 1), '#70ba58', 40, 110, -20, 0, 0, 0.3));
+    // Boulders are built slightly oversized and scaled down by the prop
+    // scale (0.2–0.4), so this lands them at a chunky knee-to-waist height.
+    const geo = mergeParts(parts);
+    geo.scale(1.4, 1.4, 1.4);
+    geo.computeBoundingSphere();
+    return geo;
+  }
+
+  function buildCliffOutcrop() {
+    const parts = [];
+    // Broad base buttresses of mossy highland rock. The base block sinks below
+    // the anchor so the outcrop stays planted on rolling highland slopes.
+    parts.push(part(new THREE.BoxGeometry(250, 140, 200), '#878a80', 0, 30, 0, 0.03, 0.22, 0.02));
+    parts.push(part(new THREE.DodecahedronGeometry(122, 0), '#989c92', 0, 96, 0, 0.12, 0.4, 0.08, 1.0, 1.15, 0.95));
+    parts.push(part(new THREE.DodecahedronGeometry(92, 0), '#7d8279', -98, 84, 28, 0.25, 0.9, 0.15, 1.0, 1.18, 0.95));
+    parts.push(part(new THREE.DodecahedronGeometry(80, 0), '#727972', 98, 76, -30, 0.2, 1.5, 0.1, 1.0, 1.2, 0.9));
+    // Upper rock ledge and secondary pillar.
+    parts.push(part(new THREE.BoxGeometry(176, 60, 134), '#a6ab9f', -12, 176, 6, 0.03, 0.5, -0.02));
+    parts.push(part(new THREE.DodecahedronGeometry(68, 0), '#b1b6aa', -12, 228, 0, 0.1, 0.7, 0.05, 1.05, 0.8, 0.95));
+    parts.push(part(new THREE.BoxGeometry(102, 48, 88), '#959b90', 86, 154, -24, -0.04, 1.1, 0.04));
+    parts.push(part(new THREE.DodecahedronGeometry(46, 0), '#c4c9bd', 84, 192, -24, 0.2, 0.3, 0.1, 1.0, 0.7, 1.0));
+    // Mossy caps and lichen patches on the ledges.
+    parts.push(part(new THREE.IcosahedronGeometry(72, 0), '#5d8f48', -8, 198, 0, 0.15, 0.5, 0.1, 1.15, 0.32, 0.95));
+    parts.push(part(new THREE.IcosahedronGeometry(42, 0), '#6fa454', 86, 198, -24, 0.2, 1.2, 0.1, 1.0, 0.36, 0.9));
+    parts.push(part(new THREE.IcosahedronGeometry(38, 0), '#4f8040', -76, 132, 34, 0.3, 0.8, 0.2, 1.0, 0.45, 0.9));
+    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#72a155', 26, 150, -42, 0.25, 1.6, 0.15, 1.0, 0.4, 0.85));
+    // Exposed ore veins: glowing rune crystals in amber, gold and sky-blue.
+    parts.push(part(new THREE.OctahedronGeometry(24, 0), '#ffd968', -52, 140, 52, 0.3, 0.6, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(18, 0), '#ffb54c', -30, 164, 64, 0.4, 1.1, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(16, 0), '#ffe9a0', 24, 116, 70, 0.2, 0.8, 0.4));
+    parts.push(part(new THREE.OctahedronGeometry(20, 0), '#8fe6ff', 74, 140, 52, 0.3, 0.3, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(14, 0), '#c9f4ff', 48, 164, 44, 0.5, 1.4, 0.1));
+    parts.push(part(new THREE.OctahedronGeometry(18, 0), '#ffd166', -86, 172, -12, 0.2, 0.9, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(14, 0), '#ffe27a', 30, 240, 30, 0.3, 0.2, 0.4));
+    parts.push(part(new THREE.OctahedronGeometry(12, 0), '#ffcf5c', -44, 248, -8, 0.4, 1.0, 0.3));
+    // Loose rock chips around the base.
+    parts.push(part(new THREE.DodecahedronGeometry(24, 0), '#9ea399', 130, 18, 34, 0.3, 1.0, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(20, 0), '#8b9087', -132, 16, -30, 0.2, 0.6, 0.4));
+    parts.push(part(new THREE.DodecahedronGeometry(18, 0), '#b5bab0', 36, 14, 82, 0.4, 1.4, 0.1));
     return mergeParts(parts);
   }
 
-  function buildBoulder() {
+  // ---- undergrowth geometry builders -------------------------------------
+  const VEG_GEO = {};
+
+  function buildGrassTuft() {
     const parts = [];
-    parts.push(part(new THREE.IcosahedronGeometry(96, 0), '#9aa79b', 0, 68, 0, 0.2, 0.8, 0.1, 1.1, 0.82, 1.05));
-    parts.push(part(new THREE.IcosahedronGeometry(62, 0), '#849189', -86, 48, 24, 0.4, 1.4, 0.3));
-    parts.push(part(new THREE.IcosahedronGeometry(46, 0), '#6f8f5a', 80, 42, -20, 0.5, 2.1, 0.2));
-    parts.push(part(new THREE.IcosahedronGeometry(38, 0), '#b3bcad', 12, 98, -28, 0.3, 0.7, 0.4));
+    const blades = [
+      [-8, -4, 0.35, 0.0, 30, '#4f9a44'],
+      [0, 2, 0.05, 0.15, 38, '#62b04c'],
+      [9, -2, -0.4, 0.0, 32, '#58a648'],
+      [-4, 8, 0.7, 0.0, 27, '#48903f'],
+      [5, 7, -0.75, 0.0, 25, '#6bb752'],
+      [1, -8, 0.1, 0.8, 29, '#5aa84a'],
+      [-11, 3, 0.55, 0.2, 22, '#43883b'],
+      [11, 2, -0.6, 0.3, 23, '#4d9641']
+    ];
+    for (let i = 0; i < blades.length; i++) {
+      const b = blades[i];
+      const g = new THREE.ConeGeometry(3.6, b[4], 3, 1);
+      g.translate(0, b[4] / 2, 0);
+      parts.push(part(g, b[5], b[0], 0, b[1], b[2], b[3], 0, 1, 1, 0.62));
+    }
+    parts.push(part(new THREE.CylinderGeometry(10, 13, 5, 6, 1), '#3c7437', 0, 2, 0));
+    return setFlex(mergeParts(parts), 4, 38, 4.5);
+  }
+
+  function buildGrassClump() {
+    const parts = [];
+    const blades = [
+      [-11, -5, 0.5, 0.0, 50, '#4b9540'],
+      [-2, -1, 0.12, 0.2, 62, '#63b24d'],
+      [8, -6, -0.48, 0.0, 54, '#57a547'],
+      [15, 1, -0.72, 0.0, 44, '#6bb952'],
+      [-8, 7, 0.76, 0.0, 47, '#46903d'],
+      [6, 9, -0.86, 0.0, 42, '#5eb04c'],
+      [1, -10, 0.08, 0.9, 56, '#5aa84a'],
+      [-16, 4, 0.6, 0.25, 38, '#408839'],
+      [14, 6, -0.7, 0.3, 40, '#4d9641'],
+      [2, 4, 0.25, -0.15, 58, '#6fc458'],
+      [-5, -8, -0.3, 0.35, 46, '#539d45'],
+      [4, 11, 0.42, 0.4, 36, '#6bb852']
+    ];
+    for (let i = 0; i < blades.length; i++) {
+      const b = blades[i];
+      const g = new THREE.ConeGeometry(4.2, b[4], 3, 1);
+      g.translate(0, b[4] / 2, 0);
+      parts.push(part(g, b[5], b[0], 0, b[1], b[2], b[3], 0, 1, 1, 0.6));
+    }
+    parts.push(part(new THREE.CylinderGeometry(14, 18, 6, 6, 1), '#38703a', 0, 3, 0));
+    return setFlex(mergeParts(parts), 6, 62, 5.5);
+  }
+
+  function buildFern() {
+    const parts = [];
+    // Low dark centre and arching fronds radiating in a fan.
+    parts.push(part(new THREE.CylinderGeometry(8, 12, 9, 6, 1), '#2f6b35', 0, 4, 0));
+    const fronds = [
+      [0.0, 1.10, 0.95, '#3f8f3e'],
+      [0.78, 1.05, 1.10, '#4ba246'],
+      [1.58, 1.18, 0.92, '#5bb550'],
+      [2.36, 1.00, 1.06, '#6cc45c'],
+      [3.14, 1.12, 1.02, '#4a9640'],
+      [3.92, 1.04, 0.90, '#58ad4b'],
+      [4.71, 1.16, 1.08, '#4f9f44'],
+      [5.50, 1.08, 0.94, '#62b554']
+    ];
+    for (let i = 0; i < fronds.length; i++) {
+      const f = fronds[i];
+      const g = new THREE.ConeGeometry(10, 50, 4, 2);
+      g.translate(0, 25, 0);
+      parts.push(part(g, f[3], 0, 7, 0, f[1], f[0], 0, 1, f[2], 0.42));
+    }
+    return setFlex(mergeParts(parts), 8, 56, 5.0);
+  }
+
+  function buildBush() {
+    const parts = [];
+    parts.push(part(new THREE.IcosahedronGeometry(31, 0), '#398a37', 0, 27, 0, 0.2, 0.5, 0.1, 1.08, 0.92, 1.08));
+    parts.push(part(new THREE.IcosahedronGeometry(24, 0), '#47a042', -25, 27, 12, 0.3, 1.4, 0.2, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(23, 0), '#57b24c', 26, 26, -12, 0.4, 2.1, 0.3, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(20, 0), '#69c05a', 2, 47, 4, 0.3, 1.0, 0.2, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(18, 0), '#44a040', -12, 45, -12, 0.4, 2.5, 0.1, 1.0, 0.9, 1.0));
+    return setFlex(mergeParts(parts), 10, 64, 2.8);
+  }
+
+  function buildFloweringBush() {
+    const parts = [];
+    parts.push(part(new THREE.IcosahedronGeometry(29, 0), '#3c8e39', 0, 26, 0, 0.2, 0.5, 0.1, 1.06, 0.9, 1.06));
+    parts.push(part(new THREE.IcosahedronGeometry(23, 0), '#4ca246', -24, 26, 11, 0.3, 1.4, 0.2, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(22, 0), '#5bb550', 25, 25, -11, 0.4, 2.1, 0.3, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(19, 0), '#70c862', 2, 45, 4, 0.3, 1.0, 0.2, 1.0, 0.9, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(17, 0), '#489d41', -12, 44, -12, 0.4, 2.5, 0.1, 1.0, 0.9, 1.0));
+    const blossoms = [
+      [-25, 44, 16, 6.5, '#fff3c2'], [18, 52, 10, 6.0, '#ffd9e6'],
+      [0, 56, -8, 5.5, '#fff7d8'], [-10, 38, -24, 5.5, '#ffc7da'],
+      [34, 40, 16, 5.0, '#ffe6a3'], [12, 38, 32, 5.0, '#ffe0f0'],
+      [-34, 30, -6, 5.0, '#fff0b0'], [30, 28, -24, 4.5, '#ffd1e3']
+    ];
+    for (let i = 0; i < blossoms.length; i++) {
+      const b = blossoms[i];
+      parts.push(part(new THREE.OctahedronGeometry(b[3], 0), b[4], b[0], b[1], b[2], 0.2, 0.4, 0.1));
+    }
+    return setFlex(mergeParts(parts), 10, 62, 2.6);
+  }
+
+  function addFlowerParts(parts, x, z, h, color, core) {
+    const g = new THREE.CylinderGeometry(0.9, 1.8, h, 4, 1, true);
+    g.translate(0, h / 2, 0);
+    parts.push(part(g, '#4d8e3e', x, 0, z));
+    parts.push(part(new THREE.OctahedronGeometry(6.0, 0), color, x, h + 1.5, z, 0, 0.4, 0, 1, 0.72, 1));
+    parts.push(part(new THREE.OctahedronGeometry(2.4, 0), core, x, h + 3.6, z, 0, 0.4, 0, 1, 0.8, 1));
+  }
+
+  function buildFlowerSprig() {
+    const parts = [];
+    addFlowerParts(parts, -4, -2, 24, '#fff6d8', '#ffd166');
+    addFlowerParts(parts, 6, 4, 30, '#ffe066', '#fff2b0');
+    addFlowerParts(parts, -9, 7, 20, '#ff9cc8', '#fff6d8');
+    parts.push(part(new THREE.ConeGeometry(5, 18, 3, 1), '#4a923f', 0, 9, 0, 0.3, 0, 0.3));
+    return setFlex(mergeParts(parts), 6, 40, 3.2);
+  }
+
+  function buildFlowerPatch() {
+    const parts = [];
+    addFlowerParts(parts, -11, -5, 28, '#fff6d8', '#ffd166');
+    addFlowerParts(parts, 0, 3, 38, '#ffe066', '#fff2b0');
+    addFlowerParts(parts, 12, -4, 32, '#ff9cc8', '#fff6d8');
+    addFlowerParts(parts, -4, 9, 24, '#c59bff', '#ffe066');
+    addFlowerParts(parts, 9, 10, 26, '#9bd6ff', '#fff2b0');
+    addFlowerParts(parts, -15, 5, 20, '#ffd0e8', '#fff6d8');
+    parts.push(part(new THREE.ConeGeometry(7, 20, 4, 1), '#4d9442', -2, 10, 0, 0.4, 0, -0.35));
+    return setFlex(mergeParts(parts), 8, 50, 3.5);
+  }
+
+  function buildMushroom() {
+    const parts = [];
+    const shrooms = [
+      [-9, 2, 20, 12, 10, '#d9a65e'],
+      [6, -5, 26, 13, 11, '#d98a4a'],
+      [1, 8, 16, 10, 8, '#e6c68c']
+    ];
+    for (let i = 0; i < shrooms.length; i++) {
+      const s = shrooms[i];
+      const stemG = new THREE.CylinderGeometry(2.6, 3.6, s[2], 4, 1, true);
+      stemG.translate(0, s[2] / 2, 0);
+      parts.push(part(stemG, '#f0e6c4', s[0], 0, s[1]));
+      parts.push(part(new THREE.ConeGeometry(s[3], s[4] * 1.25, 6, 1), s[5], s[0], s[2] + s[4] * 0.35, s[1], 0, 0, 0, 1, 0.82, 1));
+      parts.push(part(new THREE.IcosahedronGeometry(s[3] * 0.34, 0), '#fff3d0', s[0] - s[3] * 0.3, s[2] + s[4] * 0.62, s[1] + s[3] * 0.3));
+    }
+    parts.push(part(new THREE.IcosahedronGeometry(10, 0), '#4f8a3a', 0, 3, 0, 0.2, 0.5, 0.1, 1.4, 0.35, 1.4));
+    return setFlex(mergeParts(parts), 4, 36, 2.0);
+  }
+
+  function buildReed() {
+    const parts = [];
+    const stalks = [
+      [-8, 0, 0.10, 0.04, 82, '#5c8a3e'],
+      [4, 3, -0.09, 0.07, 96, '#6e9a48'],
+      [11, -3, 0.15, -0.05, 76, '#4f7c35'],
+      [-2, -8, -0.07, 0.12, 88, '#639144'],
+      [7, 9, 0.05, -0.10, 72, '#578438'],
+      [0, 2, 0.0, 0.0, 100, '#74a04e']
+    ];
+    for (let i = 0; i < stalks.length; i++) {
+      const s = stalks[i];
+      const len = s[4];
+      const g = new THREE.CylinderGeometry(1.1, 2.1, len, 4, 1, true);
+      g.translate(0, len / 2, 0);
+      parts.push(part(g, s[5], s[0], 0, s[1], s[2], 0, s[3]));
+      // Tilted stalk tip for the cattail head.
+      const rx = s[2], rz = s[3];
+      const tipX = s[0] - len * Math.sin(rz) * Math.cos(rx);
+      const tipY = len * Math.cos(rz) * Math.cos(rx);
+      const tipZ = s[1] + len * Math.cos(rz) * Math.sin(rx);
+      parts.push(taperCyl(2.6, 3.4, 15, 4, '#8a6338', tipX, tipY - 9, tipZ, rx, 0, rz));
+    }
+    // Broad swamp leaves arching out from the root.
+    parts.push(part(new THREE.ConeGeometry(9, 46, 4, 1), '#56813a', 0, 23, 0, 1.15, 0.4, 0));
+    parts.push(part(new THREE.ConeGeometry(8, 42, 4, 1), '#678f40', 0, 21, 0, 0.6, 2.6, 0));
+    parts.push(part(new THREE.ConeGeometry(7, 38, 4, 1), '#4a7432', 0, 19, 0, -1.1, 1.7, 0));
+    return setFlex(mergeParts(parts), 8, 96, 5.5);
+  }
+
+  function buildPebble() {
+    const parts = [];
+    parts.push(part(new THREE.DodecahedronGeometry(12, 0), '#a7ada0', 0, 8, 0, 0.2, 0.6, 0.1, 1.15, 0.7, 1.0));
+    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#8f968c', 13, 6, 6, 0.3, 1.4, 0.2, 1.0, 0.75, 1.0));
+    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#c1c7bb', -9, 5, -7, 0.4, 2.2, 0.3));
     return mergeParts(parts);
+  }
+
+  function buildShoreRock() {
+    const parts = [];
+    parts.push(part(new THREE.DodecahedronGeometry(32, 0), '#a8b2b0', 0, 22, 0, 0.15, 0.6, 0.1, 1.25, 0.72, 1.05));
+    parts.push(part(new THREE.DodecahedronGeometry(22, 0), '#8e9b9b', -30, 16, 18, 0.3, 1.4, 0.2, 1.0, 0.7, 0.95));
+    parts.push(part(new THREE.IcosahedronGeometry(18, 0), '#cbd3cd', 24, 28, -14, 0.3, 0.8, 0.2, 1.0, 0.62, 0.95));
+    parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#7c8c88', 6, 8, 30, 0.2, 1.8, 0.3, 1.0, 0.5, 1.0));
+    return mergeParts(parts);
+  }
+
+  function initVegGeos() {
+    if (VEG_GEO._inited) return;
+    VEG_GEO._inited = true;
+    VEG_GEO.grassTuft = buildGrassTuft();
+    VEG_GEO.grassClump = buildGrassClump();
+    VEG_GEO.fern = buildFern();
+    VEG_GEO.bush = buildBush();
+    VEG_GEO.floweringBush = buildFloweringBush();
+    VEG_GEO.flowerSprig = buildFlowerSprig();
+    VEG_GEO.flowerPatch = buildFlowerPatch();
+    VEG_GEO.mushroom = buildMushroom();
+    VEG_GEO.reed = buildReed();
+    VEG_GEO.pebble = buildPebble();
+    VEG_GEO.shoreRock = buildShoreRock();
   }
 
   function buildWallLong() {
@@ -1099,6 +1538,12 @@
     return mergeParts(parts);
   }
 
+  const TREE_GEO_KEYS = [
+    'props/tree-pine', 'props/tree-pine-2', 'props/tree-oak',
+    'props/tree-dead', 'props/tree-dead-giant'
+  ];
+  const FADE_CAP = 128;
+
   function initPropGeos() {
     if (GEO._inited) return;
     GEO._inited = true;
@@ -1106,7 +1551,9 @@
     GEO['props/tree-pine-2'] = buildPine('pine2');
     GEO['props/tree-oak'] = buildOak();
     GEO['props/tree-dead'] = buildDeadTree();
+    GEO['props/tree-dead-giant'] = buildGiantDeadTree();
     GEO['props/rocks-mossy-boulders'] = buildBoulder();
+    GEO['props/cliff-outcrop'] = buildCliffOutcrop();
     GEO['props/ruin-wall-long'] = buildWallLong();
     GEO['props/ruin-wall-low'] = buildWallLow();
     GEO['props/ruin-wall-corner'] = buildWallCorner();
@@ -1114,6 +1561,381 @@
     GEO['props/ruin-pillar-short'] = buildPillarShort();
     GEO['props/campfire-stone-ring'] = buildCampfire();
     GEO['props/brazier'] = buildBrazier();
+    // Canopy descriptors (local geometry units) used by the occlusion fade:
+    // centre height of the crown and its approximate radius.
+    GEO['props/tree-pine'].userData.canopy = { y: 418, r: 128 };
+    GEO['props/tree-pine-2'].userData.canopy = { y: 478, r: 110 };
+    GEO['props/tree-oak'].userData.canopy = { y: 420, r: 172 };
+    GEO['props/tree-dead'].userData.canopy = { y: 300, r: 150 };
+    GEO['props/tree-dead-giant'].userData.canopy = { y: 390, r: 280 };
+    initVegGeos();
+  }
+
+  // Ghosted canopy copies used to keep the player visible behind trees.
+  // One small dynamic InstancedMesh per tree geometry key (capacity FADE_CAP).
+  function initTreeFadeMeshes(s3d) {
+    s3d._fadeMeshes = {};
+    s3d._fadeMat = makeSwayMat(true);
+    for (let i = 0; i < TREE_GEO_KEYS.length; i++) {
+      const key = TREE_GEO_KEYS[i];
+      const geo = GEO[key];
+      if (!geo) continue;
+      const mesh = new THREE.InstancedMesh(geo, s3d._fadeMat, FADE_CAP);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      mesh.receiveShadow = false;
+      mesh.count = 0;
+      mesh.renderOrder = 5;
+      mesh.matrixAutoUpdate = false;
+      s3d.propGroup.add(mesh);
+      s3d._fadeMeshes[key] = mesh;
+    }
+  }
+
+  // ---- 3D undergrowth scatter ---------------------------------------------
+  // Grass tufts, wildflowers, ferns, bushes, reeds, mushrooms, pebbles and
+  // Silverwater shore rocks are generated deterministically per grid cell and
+  // instanced in 2000px chunks so frustum culling keeps the draw cost low.
+  const VEG_CHUNK = 2000;
+  const VEG_TINT = {
+    pines:     [0.94, 1.0, 0.93],
+    highlands: [0.88, 0.97, 1.08],
+    mirebog:   [1.04, 1.0, 0.78],
+    ruins:     [1.08, 0.99, 0.85],
+    shore:     [0.96, 1.04, 1.0]
+  };
+  const VEG_DETAIL = {
+    pines:     [['grassTuft', 58], ['grassClump', 14], ['flowerSprig', 8], ['pebble', 10], ['mushroom', 10]],
+    highlands: [['grassTuft', 42], ['grassClump', 12], ['flowerSprig', 12], ['pebble', 28], ['mushroom', 6]],
+    mirebog:   [['grassTuft', 40], ['grassClump', 10], ['mushroom', 26], ['reed', 10], ['pebble', 8], ['flowerSprig', 6]],
+    ruins:     [['grassTuft', 44], ['grassClump', 16], ['flowerSprig', 24], ['pebble', 8], ['mushroom', 8]],
+    shore:     [['grassTuft', 46], ['grassClump', 14], ['flowerSprig', 20], ['pebble', 14], ['mushroom', 6]]
+  };
+  const VEG_COVER = {
+    pines:     [['fern', 30], ['bush', 26], ['grassClump', 22], ['flowerPatch', 10], ['floweringBush', 12]],
+    highlands: [['fern', 24], ['bush', 20], ['grassClump', 16], ['flowerPatch', 18], ['floweringBush', 8]],
+    mirebog:   [['reed', 30], ['fern', 20], ['mushroom', 20], ['bush', 10], ['grassClump', 16], ['floweringBush', 4]],
+    ruins:     [['bush', 18], ['fern', 20], ['grassClump', 14], ['flowerPatch', 26], ['floweringBush', 16]],
+    shore:     [['reed', 24], ['fern', 18], ['bush', 14], ['grassClump', 18], ['flowerPatch', 16], ['floweringBush', 10]]
+  };
+  const VEG_DENSITY = {
+    pines: 0.58, highlands: 0.42, mirebog: 0.5, ruins: 0.52, shore: 0.48
+  };
+  const VEG_SCALE = {
+    grassTuft:     { detail: [0.72, 1.42] },
+    grassClump:    { detail: [0.56, 0.95], cover: [0.86, 1.35] },
+    flowerSprig:   { detail: [0.82, 1.38] },
+    flowerPatch:   { cover: [0.86, 1.32] },
+    mushroom:      { detail: [0.72, 1.32], cover: [1.15, 2.0] },
+    reed:          { detail: [0.6, 0.9], cover: [0.95, 1.45] },
+    pebble:        { detail: [0.75, 1.5] },
+    fern:          { cover: [0.78, 1.45] },
+    bush:          { cover: [0.72, 1.24] },
+    floweringBush: { cover: [0.72, 1.18] },
+    shoreRock:     { special: [0.85, 1.7] }
+  };
+
+  function buildVegScatter(world, scene3d) {
+    initVegGeos();
+    if (!RS.Biomes || !RS.Biomes.at) return;
+    const biomeAt = RS.Biomes.at;
+    const pathNear = RS.World && RS.World.pathNear ? RS.World.pathNear : null;
+    const river = RS.RIVER, lake = RS.LAKE, bridge = RS.BRIDGE;
+    const W = world.w || 24000, H = world.h || 16000;
+    const zones = world.zones || [];
+    const lairs = world.bossLairs || [];
+    const camps = world.packCamps || [];
+    const mobCamps = world.mobCamps || [];
+    const containers = world.containers || [];
+    const nodes = world.nodes || [];
+    const mudAt = world.mudAt ? function (x, z) { return !!world.mudAt(x, z); } : null;
+
+    const buckets = {};
+
+    function bucketFor(x, z) {
+      const ck = Math.floor(x / VEG_CHUNK) + '|' + Math.floor(z / VEG_CHUNK);
+      let bk = buckets[ck];
+      if (!bk) bk = buckets[ck] = {};
+      return bk;
+    }
+
+    function addVeg(type, x, z, s, tint, rng) {
+      const bk = bucketFor(x, z);
+      let list = bk[type];
+      if (!list) list = bk[type] = [];
+      const ry = rng() * TAU;
+      const j = 0.92 + 0.16 * rng();
+      const dr = 1 + (rng() - 0.5) * 0.06;
+      const dg = 1 + (rng() - 0.5) * 0.06;
+      const db = 1 + (rng() - 0.5) * 0.06;
+      list.push({
+        x: x, y: scene3d.meshHeightRaw(x, z), z: z, ry: ry, s: s,
+        r: tint[0] * j * dr, g: tint[1] * j * dg, b: tint[2] * j * db
+      });
+    }
+
+    function inZone(x, z, pad) {
+      for (let i = 0; i < zones.length; i++) {
+        const q = zones[i];
+        const rr = (q.radius || 84) + pad;
+        const dx = x - q.x, dy = z - q.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      return false;
+    }
+    function inLair(x, z, pad) {
+      for (let i = 0; i < lairs.length; i++) {
+        const l = lairs[i];
+        const rr = (l.radius || 120) + pad;
+        const dx = x - l.x, dy = z - l.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      return false;
+    }
+    function inCamp(x, z, pad) {
+      for (let i = 0; i < camps.length; i++) {
+        const c = camps[i];
+        const rr = (c.radius || 150) + pad;
+        const dx = x - c.x, dy = z - c.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      for (let i = 0; i < mobCamps.length; i++) {
+        const c = mobCamps[i];
+        const rr = (c.radius || 160) + pad;
+        const dx = x - c.x, dy = z - c.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      return false;
+    }
+
+    function nearLoot(x, z, pad) {
+      for (let i = 0; i < containers.length; i++) {
+        const c = containers[i];
+        const rr = Math.max(c.w || 0, c.h || 0) * 0.5 + pad;
+        const dx = x - c.x, dy = z - c.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const rr = Math.max(n.w || 0, n.h || 0) * 0.5 + pad;
+        const dx = x - n.x, dy = z - n.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+      return false;
+    }
+
+    function spotOk(x, z, biomeId, cat, type) {
+      if (x < 100 || z < 100 || x > W - 100 || z > H - 100) return false;
+      if (pathNear && pathNear(x, z, 84)) return false;
+      if (world.onFlagstone(x, z)) return false;
+      if (world.nearLandmark(x, z, 16)) return false;
+      if (river && world.riverNear(x, z, 70)) return false;
+      if (lake && world.lakeNear(x, z, 12)) return false;
+      if (cat === 'cover') {
+        if (inLair(x, z, 20)) return false;
+        if (inZone(x, z, 16)) return false;
+        if (inCamp(x, z, 26)) return false;
+        if (nearLoot(x, z, 42)) return false;
+      } else if (inZone(x, z, 8)) {
+        return false;
+      }
+      if (nearLoot(x, z, 8)) return false;
+      if (world.isBlocked(x, z, cat === 'cover' ? 16 : 10)) return false;
+      if (biomeId === 'mirebog' && mudAt && mudAt(x, z)) {
+        if (type !== 'reed' && type !== 'mushroom' && type !== 'grassTuft' && type !== 'grassClump') return false;
+      }
+      return true;
+    }
+
+    function pickWeighted(list, r) {
+      let total = 0;
+      for (let i = 0; i < list.length; i++) total += list[i][1];
+      let v = r * total;
+      for (let i = 0; i < list.length; i++) {
+        v -= list[i][1];
+        if (v <= 0) return list[i][0];
+      }
+      return list[list.length - 1][0];
+    }
+
+    function pickScale(type, cat, r) {
+      const sc = VEG_SCALE[type] || {};
+      const range = sc[cat] || sc.detail || sc.cover || sc.special || [0.8, 1.2];
+      return range[0] + r * (range[1] - range[0]);
+    }
+
+    // Detail cells: grass tufts, small flowers, pebbles and mushrooms.
+    const detailCell = 124;
+    const dCols = Math.ceil(W / detailCell), dRows = Math.ceil(H / detailCell);
+    const rngD = U.mulberry32((world.seed ^ 0x1b873593) >>> 0);
+    for (let gy = 0; gy < dRows; gy++) {
+      for (let gx = 0; gx < dCols; gx++) {
+        const x = gx * detailCell + 6 + rngD() * (detailCell - 12);
+        const z = gy * detailCell + 6 + rngD() * (detailCell - 12);
+        const b = biomeAt(x, z);
+        if (!b) continue;
+        if (rngD() > (VEG_DENSITY[b.id] || 0.45)) continue;
+        const type = pickWeighted(VEG_DETAIL[b.id] || VEG_DETAIL.pines, rngD());
+        const s = pickScale(type, 'detail', rngD());
+        if (!spotOk(x, z, b.id, 'detail', type)) continue;
+        addVeg(type, x, z, s, VEG_TINT[b.id] || [1, 1, 1], rngD);
+      }
+    }
+
+    // Cover cells: bushes, ferns, taller grass clumps, flower patches and
+    // flowering bushes.
+    const coverCell = 196;
+    const cCols = Math.ceil(W / coverCell), cRows = Math.ceil(H / coverCell);
+    const rngC = U.mulberry32((world.seed ^ 0x2545f491) >>> 0);
+    for (let gy = 0; gy < cRows; gy++) {
+      for (let gx = 0; gx < cCols; gx++) {
+        const x = gx * coverCell + 10 + rngC() * (coverCell - 20);
+        const z = gy * coverCell + 10 + rngC() * (coverCell - 20);
+        const b = biomeAt(x, z);
+        if (!b) continue;
+        if (rngC() > (VEG_DENSITY[b.id] || 0.45) * 1.16) continue;
+        const type = pickWeighted(VEG_COVER[b.id] || VEG_COVER.pines, rngC());
+        const s = pickScale(type, 'cover', rngC());
+        if (!spotOk(x, z, b.id, 'cover', type)) continue;
+        addVeg(type, x, z, s, VEG_TINT[b.id] || [1, 1, 1], rngC);
+      }
+    }
+
+    // Riverbank reeds and occasional shore rocks hugging the creek waterline.
+    if (river && river.points && river.points.length >= 2) {
+      const ribbonHalf = 158;
+      const rngR = U.mulberry32((world.seed ^ 0x3c6ef372) >>> 0);
+      for (let k = 0; k < river.points.length - 1; k++) {
+        const a = river.points[k], b = river.points[k + 1];
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const n = Math.max(1, Math.ceil(len / 100));
+        const nx = -dy / len, ny = dx / len;
+        for (let j = 0; j < n; j++) {
+          const t = (j + rngR() * 0.8) / n;
+          const sx = a[0] + dx * t, sy = a[1] + dy * t;
+          for (let side = -1; side <= 1; side += 2) {
+            if (rngR() > 0.72) continue;
+            const off = ribbonHalf + 14 + rngR() * 44;
+            const px = sx + nx * off * side, py = sy + ny * off * side;
+            if (px < 120 || py < 120 || px > W - 120 || py > H - 120) continue;
+            if (pathNear && pathNear(px, py, 42)) continue;
+            if (world.onFlagstone(px, py)) continue;
+            if (world.nearLandmark(px, py, 20)) continue;
+            if (bridge && world.onBridge && world.onBridge(px, py, 80)) continue;
+            if (world.isBlocked(px, py, 10)) continue;
+            const b = biomeAt(px, py);
+            if (!b) continue;
+            const tint = VEG_TINT[b.id] || [1, 1, 1];
+            addVeg('reed', px, py, 0.92 + rngR() * 0.55, tint, rngR);
+            if (rngR() < 0.26) {
+              const rx2 = px + nx * 24 * side + (rngR() - 0.5) * 26;
+              const rz2 = py + ny * 24 * side + (rngR() - 0.5) * 26;
+              if (rx2 > 120 && rz2 > 120 && rx2 < W - 120 && rz2 < H - 120 &&
+                  !world.isBlocked(rx2, rz2, 12) && !(pathNear && pathNear(rx2, rz2, 32))) {
+                addVeg('shoreRock', rx2, rz2, 0.65 + rngR() * 0.55, tint, rngR);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Silverwater lake: reeds at the waterline and pale rocks around the shore.
+    if (lake) {
+      const rngL = U.mulberry32((world.seed ^ 0x7a6f1b2d) >>> 0);
+      const reedN = 54;
+      for (let i = 0; i < reedN; i++) {
+        const ang = (i / reedN) * TAU + (rngL() - 0.5) * 0.14;
+        const f = 1.02 + rngL() * 0.06;
+        const px = lake.x + Math.cos(ang) * lake.rx * f;
+        const py = lake.y + Math.sin(ang) * lake.ry * f;
+        if (px < 120 || py < 120 || px > W - 120 || py > H - 120) continue;
+        if (world.lakeNear(px, py, 12)) continue;
+        if (pathNear && pathNear(px, py, 50)) continue;
+        if (world.onFlagstone(px, py)) continue;
+        if (world.nearLandmark(px, py, 24)) continue;
+        if (world.isBlocked(px, py, 8)) continue;
+        const b = biomeAt(px, py) || { id: 'shore' };
+        const tint = VEG_TINT[b.id] || [1, 1, 1];
+        addVeg('reed', px, py, 0.92 + rngL() * 0.55, tint, rngL);
+      }
+      const rockN = 64;
+      for (let i = 0; i < rockN; i++) {
+        const ang = (i / rockN) * TAU + rngL() * 0.5;
+        const f = 1.04 + rngL() * 0.10;
+        const px = lake.x + Math.cos(ang) * lake.rx * f;
+        const py = lake.y + Math.sin(ang) * lake.ry * f;
+        if (px < 130 || py < 130 || px > W - 130 || py > H - 130) continue;
+        if (pathNear && pathNear(px, py, 66)) continue;
+        if (world.onFlagstone(px, py)) continue;
+        if (world.nearLandmark(px, py, 26)) continue;
+        if (world.isBlocked(px, py, 14)) continue;
+        const b = biomeAt(px, py) || { id: 'shore' };
+        const tint = VEG_TINT[b.id] || [1, 1, 1];
+        addVeg('shoreRock', px, py, 0.9 + rngL() * 0.8, tint, rngL);
+        if (rngL() < 0.45) {
+          const rx2 = px + (rngL() - 0.5) * 52;
+          const rz2 = py + (rngL() - 0.5) * 52;
+          if (rx2 > 130 && rz2 > 130 && rx2 < W - 130 && rz2 < H - 130 &&
+              !world.isBlocked(rx2, rz2, 14) && !(pathNear && pathNear(rx2, rz2, 40))) {
+            addVeg('shoreRock', rx2, rz2, 0.5 + rngL() * 0.45, tint, rngL);
+          }
+        }
+      }
+    }
+
+    // Turn the per-chunk buckets into instanced meshes.
+    if (!scene3d._vegMeshes) scene3d._vegMeshes = [];
+    scene3d._vegMeshes.length = 0;
+    let swayMat = scene3d._swayMat;
+    let propMat = scene3d._propMat;
+    if (!swayMat) scene3d._swayMat = swayMat = makeSwayMat(false);
+    if (!propMat) scene3d._propMat = propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    for (const ck in buckets) {
+      const bk = buckets[ck];
+      for (const type in bk) {
+        const list = bk[type];
+        if (!list || !list.length) continue;
+        const geo = VEG_GEO[type];
+        if (!geo) continue;
+        const mat = (type === 'pebble' || type === 'shoreRock') ? propMat : swayMat;
+        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false; // per-chunk culling via _updateChunkCulling
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const gbs = geo.boundingSphere;
+        const gcx = gbs.center.x, gcy = gbs.center.y, gcz = gbs.center.z, gr = gbs.radius;
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+        for (let i = 0; i < list.length; i++) {
+          const it = list[i];
+          instMat(mesh, i, it.x, it.y, it.z, 0, it.ry, 0, it.s, it.s, it.s);
+          _col.setRGB(it.r, it.g, it.b);
+          mesh.setColorAt(i, _col);
+          const rw = gr * it.s;
+          const icx = it.x + gcx * it.s, icy = it.y + gcy * it.s, icz = it.z + gcz * it.s;
+          if (icx - rw < minX) minX = icx - rw;
+          if (icx + rw > maxX) maxX = icx + rw;
+          if (icy - rw < minY) minY = icy - rw;
+          if (icy + rw > maxY) maxY = icy + rw;
+          if (icz - rw < minZ) minZ = icz - rw;
+          if (icz + rw > maxZ) maxZ = icz + rw;
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.userData.rsBox = new THREE.Box3(
+          new THREE.Vector3(minX, minY, minZ),
+          new THREE.Vector3(maxX, maxY, maxZ)
+        );
+        mesh.matrixAutoUpdate = false;
+        scene3d.propGroup.add(mesh);
+        scene3d._vegMeshes.push(mesh);
+      }
+    }
   }
 
   // =============================================== enemy geometry builders
@@ -1738,6 +2560,17 @@
     this.fxGroup = null;
     this._worldMeshes = [];
     this._propMeshes = [];
+    this._vegMeshes = [];
+    this._treeEntries = [];
+    this._treeChunks = {};
+    this._faded = [];
+    this._fadeFrame = {};
+    this._fadeMeshes = null;
+    this._fadeMat = null;
+    this._fadeOut = { x: 0, y: 0, ok: false };
+    this._fadeOut2 = { x: 0, y: 0, ok: false };
+    this._propMat = null;
+    this._swayMat = null;
     this._fires = [];
     this._hgrid = null;
     this._gridCols = 0;
@@ -1823,7 +2656,10 @@
       this.scene.add(this.dynGroup);
       this.scene.add(this.fxGroup);
 
+      this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      this._swayMat = makeSwayMat(false);
       initPropGeos();
+      initTreeFadeMeshes(this);
       initEnemyGeos();
       initContainerGeos();
       initFxMeshes(this);
@@ -1862,6 +2698,21 @@
       // Chunk meshes share cached prop geometries and materials: don't dispose.
     }
     this._propMeshes.length = 0;
+    for (let i = 0; i < this._vegMeshes.length; i++) {
+      this.propGroup.remove(this._vegMeshes[i]);
+      // Vegetation shares cached VEG_GEO geometries and materials.
+    }
+    this._vegMeshes.length = 0;
+    if (this._fadeMeshes) {
+      for (const k in this._fadeMeshes) {
+        const fm = this._fadeMeshes[k];
+        if (fm) fm.count = 0;
+      }
+    }
+    this._fadeFrame = {};
+    this._faded.length = 0;
+    this._treeEntries.length = 0;
+    this._treeChunks = {};
     this._fires.length = 0;
     this._hgrid = null;
     _bridgeH = null;
@@ -1887,10 +2738,14 @@
     }
     this._buildPropChunks(world);
     this._buildFireList(world);
+    if (!world.isDungeon) buildVegScatter(world, this);
   };
 
   Scene3D.prototype._buildPropChunks = function (world) {
     const props = world.props || [];
+    this._treeEntries = [];
+    this._treeChunks = {};
+    this._faded.length = 0;
     if (!props.length) return;
     const chunks = {};
     for (let i = 0; i < props.length; i++) {
@@ -1907,17 +2762,29 @@
       const byKey = {};
       for (let i = 0; i < list.length; i++) {
         const p = list[i];
-        if (!byKey[p.key]) byKey[p.key] = [];
-        byKey[p.key].push(p);
+        const gkey = (p.key === 'props/tree-dead' && p.giant) ? 'props/tree-dead-giant' : p.key;
+        if (!byKey[gkey]) byKey[gkey] = [];
+        byKey[gkey].push(p);
       }
       for (const key in byKey) {
         const geo = GEO[key] || GEO['props/tree-pine'];
         const arr = byKey[key];
-        const mat = this._propMat || (this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true }));
+        const isTree = key.indexOf('tree') !== -1;
+        const mat = isTree
+          ? (this._swayMat || (this._swayMat = makeSwayMat(false)))
+          : (this._propMat || (this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true })));
         const mesh = new THREE.InstancedMesh(geo, mat, arr.length);
+        if (isTree) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.frustumCulled = false; // per-chunk culling via _updateChunkCulling
         const tintCol = new THREE.Color();
+        const canopy = geo.userData && geo.userData.canopy ? geo.userData.canopy : null;
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const gbs = geo.boundingSphere;
+        const gcx = gbs.center.x, gcy = gbs.center.y, gcz = gbs.center.z, gr = gbs.radius;
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
         for (let i = 0; i < arr.length; i++) {
           const p = arr[i];
           const x = p.x, z = p.y;
@@ -1925,7 +2792,6 @@
           let ry;
           const isWall = p.ruinWall || (key.indexOf('ruin-wall') !== -1);
           const isPillar = key.indexOf('ruin-pillar') !== -1;
-          const isTree = key.indexOf('tree') !== -1;
           const isBoulder = key.indexOf('boulder') !== -1;
           if (isWall) ry = -(p.rot || 0) + (p.flip ? Math.PI : 0);
           else if (isPillar) ry = -(p.rot || 0) + hash(Math.floor(x), Math.floor(z), 7) * 0.5 - 0.25;
@@ -1934,6 +2800,14 @@
           else ry = -(p.rot || 0);
           const s = p.scale || 1;
           instMat(mesh, i, x, h, z, 0, ry, 0, s, s, s);
+          const rw = gr * s;
+          const icx = x + gcx * s, icy = h + gcy * s, icz = z + gcz * s;
+          if (icx - rw < minX) minX = icx - rw;
+          if (icx + rw > maxX) maxX = icx + rw;
+          if (icy - rw < minY) minY = icy - rw;
+          if (icy + rw > maxY) maxY = icy + rw;
+          if (icz - rw < minZ) minZ = icz - rw;
+          if (icz + rw > maxZ) maxZ = icz + rw;
           // tint + gentle brightness jitter
           let r = 1, g = 1, b = 1;
           if (p.tint && p.tint.color) {
@@ -1944,16 +2818,111 @@
             b = 1 + (tintCol.b - 1) * a;
           }
           const j = 0.94 + 0.12 * hash(Math.floor(x), Math.floor(z), 11);
-          _col.setRGB(r * j, g * j, b * j);
+          const cr = r * j, cg = g * j, cb = b * j;
+          _col.setRGB(cr, cg, cb);
           mesh.setColorAt(i, _col);
+          if (isTree && canopy) {
+            const entry = {
+              mesh: mesh, idx: i, geoKey: key,
+              x: x, z: z, h: h, ry: ry, s: s,
+              r: cr, g: cg, b: cb,
+              canopyY: canopy.y, canopyR: canopy.r
+            };
+            this._treeEntries.push(entry);
+            let bucket = this._treeChunks[k];
+            if (!bucket) bucket = this._treeChunks[k] = [];
+            bucket.push(entry);
+          }
         }
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.userData.rsBox = new THREE.Box3(
+          new THREE.Vector3(minX, minY, minZ),
+          new THREE.Vector3(maxX, maxY, maxZ)
+        );
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
         this.propGroup.add(mesh);
         this._propMeshes.push(mesh);
       }
+    }
+  };
+
+  // Canopy occlusion fade: any tree on the camera side of the player whose
+  // projected crown overlaps the player's screen box is swapped for a
+  // translucent ghost copy (restoring the original the moment it clears).
+  Scene3D.prototype._updateTreeFade = function (player) {
+    const faded = this._faded;
+    for (let i = 0; i < faded.length; i++) {
+      const e = faded[i];
+      instMat(e.mesh, e.idx, e.x, e.h, e.z, 0, e.ry, 0, e.s, e.s, e.s);
+      e.mesh.instanceMatrix.needsUpdate = true;
+    }
+    faded.length = 0;
+
+    const frame = this._fadeFrame;
+    for (const k in frame) frame[k].length = 0;
+
+    const entries = this._treeEntries;
+    if (player && entries.length && this._fadeMeshes) {
+      const p = this.playerScreen(player);
+      if (p.ok) {
+        const px = p.x;
+        const pHeight = Math.abs(p.feetY - p.headY);
+        const centerY = (p.headY + p.feetY) * 0.5;
+        const halfH = pHeight * 0.5 + 6;
+        const halfW = pHeight * 0.22 + 8;
+        const cx = Math.floor(player.x / CHUNK);
+        const cy = Math.floor(player.y / CHUNK);
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const bucket = this._treeChunks[(cx + dx) + '|' + (cy + dy)];
+            if (!bucket) continue;
+            for (let i = 0; i < bucket.length; i++) {
+              const e = bucket[i];
+              // Only trees between the player and the camera (world y greater
+              // than the player's; the camera sits at +y of the target).
+              if (e.z <= player.y - 2) continue;
+              const sCanopy = e.canopyR * e.s;
+              if (Math.abs(e.x - player.x) > sCanopy + 220) continue;
+              if (e.z - player.y > 1150) continue;
+              const offY = e.canopyY * e.s;
+              const out = this._projectWorld(e.x, e.h + offY, e.z, this._fadeOut);
+              if (!out.ok) continue;
+              const out2 = this._projectWorld(e.x + sCanopy, e.h + offY, e.z, this._fadeOut2);
+              if (!out2.ok) continue;
+              const rpx = Math.abs(out2.x - out.x);
+              const nx = clamp(out.x, px - halfW, px + halfW);
+              const ny = clamp(out.y, centerY - halfH, centerY + halfH);
+              const ddx = out.x - nx, ddy = out.y - ny;
+              if (ddx * ddx + ddy * ddy >= rpx * rpx) continue;
+              const key = e.geoKey;
+              let list = frame[key];
+              if (!list) list = frame[key] = [];
+              if (list.length >= FADE_CAP) continue;
+              instMat(e.mesh, e.idx, e.x, e.h, e.z, 0, e.ry, 0, 0, 0, 0);
+              e.mesh.instanceMatrix.needsUpdate = true;
+              faded.push(e);
+              list.push(e);
+            }
+          }
+        }
+      }
+    }
+
+    for (const key in this._fadeMeshes) {
+      const fm = this._fadeMeshes[key];
+      const list = frame[key];
+      const n = list ? Math.min(list.length, FADE_CAP) : 0;
+      fm.count = n;
+      for (let i = 0; i < n; i++) {
+        const e = list[i];
+        instMat(fm, i, e.x, e.h, e.z, 0, e.ry, 0, e.s, e.s, e.s);
+        _col.setRGB(e.r, e.g, e.b);
+        fm.setColorAt(i, _col);
+      }
+      fm.instanceMatrix.needsUpdate = true;
+      if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
     }
   };
 
@@ -2938,21 +3907,53 @@
     this.pushGlow(z.x, h + 2.0, z.y, z.radius * 1.16, '#ff7a2c', 0.2 + 0.12 * pulse);
   };
 
+  // Frustum-cull the instanced prop and vegetation chunk meshes. r149's
+  // built-in InstancedMesh culling only tests the shared geometry's
+  // origin-space bounds, so each chunk stores a world-space AABB and we
+  // toggle `visible` against the camera frustum. The prop margin keeps trees
+  // just outside the view so their shadows still fall into the frame.
+  Scene3D.prototype._updateChunkCulling = function () {
+    if (!this._camValid) return;
+    _cullFrustum.setFromProjectionMatrix(this._vp);
+    const props = this._propMeshes;
+    for (let i = 0; i < props.length; i++) {
+      const m = props[i];
+      const box = m.userData.rsBox;
+      if (!box) continue;
+      _cullBox.min.set(box.min.x - 450, box.min.y - 60, box.min.z - 280);
+      _cullBox.max.set(box.max.x + 450, box.max.y + 60, box.max.z + 280);
+      m.visible = _cullFrustum.intersectsBox(_cullBox);
+    }
+    const veg = this._vegMeshes;
+    for (let i = 0; i < veg.length; i++) {
+      const m = veg[i];
+      const box = m.userData.rsBox;
+      if (!box) continue;
+      _cullBox.min.set(box.min.x - 120, box.min.y - 40, box.min.z - 120);
+      _cullBox.max.set(box.max.x + 120, box.max.y + 40, box.max.z + 120);
+      m.visible = _cullFrustum.intersectsBox(_cullBox);
+    }
+  };
+
   // ------------------------------------------------------------ render entry
   Scene3D.prototype.render = function (opts) {
     if (!this.ready || !this.renderer || !this.scene) return;
     const time = opts.time || 0;
     this._time = time;
+    SWAY_TIME.value = time;
+    WATER_TIME.value = time;
     if (opts.world) {
       if (this.world !== opts.world) this.setWorld(opts.world);
       else if (opts.world.isDungeon && this._gridCols > 0) this.setWorld(opts.world);
     }
     const cam = opts.cam || this._lastCam;
     this.syncCamera(cam);
+    this._updateChunkCulling();
     this._resetFx();
     this._updateFlames(time);
 
     const mode = opts.mode || 'raid';
+    this._updateTreeFade(mode === 'raid' ? opts.player : null);
     if (mode === 'title') {
       this.playerMesh.visible = false;
       for (const k in this.enemyMeshes) {

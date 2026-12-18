@@ -475,6 +475,7 @@
     this.biomePatches = {};
     this.mudPools = [];
     this.ruinFragments = [];
+    this.cliffProps = [];
     this._buildMap(seed);
     this._buildMoss(seed);
     this._buildMud(seed);
@@ -977,6 +978,7 @@
       smoke: !!opts.smoke,
       smokeBig: !!opts.smokeBig,
       fence: !!opts.fence,
+      giant: !!opts.giant,
     };
     this.props.push(p);
     if (opts.fireType) this.fireProps.push(p);
@@ -1033,6 +1035,7 @@
     this._addProp(key, x, y, scale, {
       flip: flip,
       tint: opts.tint || null,
+      giant: opts.giant,
       shadow: { rx: base * f, ry: base * 0.36 * f, ox: 3, oy: 5, alpha: 0.36 },
     });
     this._addCollider({ x: x, y: y - 4, r: r });
@@ -1158,7 +1161,7 @@
     }
     const nx = -uy, ny = ux;
     // The giant pale dead tree is the focal landmark.
-    this._addTree('props/tree-dead', x, y, 1.08, 70, false, { tint: pale });
+    this._addTree('props/tree-dead', x, y, 1.08, 70, false, { tint: pale, giant: true });
     // Smaller dead trees flank it. Candidate spots sit well clear of every
     // lane so crowns never hang over a road; the first two clear spots win.
     const treeSpots = [
@@ -1407,6 +1410,13 @@
       const rr = 130 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
+    const cliffs = this.cliffProps || [];
+    for (let i = 0; i < cliffs.length; i++) {
+      const c = cliffs[i];
+      const dx = x - c.x, dy = y - c.y;
+      const rr = c.r + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
     if (pathNear(x, y, 145 + pad)) return false;
     if (this.nearLandmark(x, y, pad)) return false;
     const fences = this.fenceProps || [];
@@ -1558,6 +1568,49 @@
           this._addWall('props/ruin-wall-corner', fx, fy, WALL_SCALE * 0.72, 'corner', { flip: frng() < 0.5 });
         }
         this.ruinFragments.push({ x: fx, y: fy });
+      }
+    }
+
+    // ---- rocky cliff outcrops with ore veins in the highlands ----
+    // Stacked rock ledges and exposed rune-ore crystals dot the Frostpeak
+    // foothills. They are solid (with a collider) and pushed into cliffProps
+    // so copse/lone trees placed later keep clear of them.
+    const cliffCell = 1150;
+    const cliffCols = Math.ceil(WW / cliffCell);
+    const cliffRows = Math.ceil(WH / cliffCell);
+    for (let gy = 0; gy < cliffRows; gy++) {
+      for (let gx = 0; gx < cliffCols; gx++) {
+        const crng = cellRng(seed, gx, gy, 0x4c1ff0);
+        const fx = gx * cliffCell + 140 + crng() * (cliffCell - 280);
+        const fy = gy * cliffCell + 140 + crng() * (cliffCell - 280);
+        const cb = biomeAt(fx, fy);
+        if (!cb || cb.id !== 'highlands') continue;
+        if (crng() > 0.5) continue;
+        if (!this._landmarkClear(fx, fy, 80)) continue;
+        const scale = 0.85 + crng() * 0.35;
+        let tooClose = false;
+        for (let i = 0; i < this.cliffProps.length; i++) {
+          const c = this.cliffProps[i];
+          const dx = fx - c.x, dy = fy - c.y;
+          const rr = c.r + 195 * scale;
+          if (dx * dx + dy * dy < rr * rr) { tooClose = true; break; }
+        }
+        if (tooClose) continue;
+        // Keep clear of rim trees, boulders and other solid props so the
+        // rock mass never grows through existing colliders.
+        const cr = 145 * scale;
+        const nearC = this.nearColliders(fx, fy, cr + 90);
+        for (let i = 0; i < nearC.length; i++) {
+          const c = nearC[i];
+          const dx = fx - c.x, dy = fy - c.y;
+          const rr = cr + (c.r || 0);
+          if (dx * dx + dy * dy < rr * rr) { tooClose = true; break; }
+        }
+        if (tooClose) continue;
+        const rot = crng() * TAU;
+        this._addProp('props/cliff-outcrop', fx, fy, scale, { rot: rot });
+        this._addCollider({ x: fx, y: fy - 8, r: 145 * scale });
+        this.cliffProps.push({ x: fx, y: fy, r: 195 * scale });
       }
     }
 
