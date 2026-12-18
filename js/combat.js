@@ -88,6 +88,8 @@
       const x = 110 + rng() * (world.w - 220);
       const y = 110 + rng() * (world.h - 220);
       if (world.isBlocked(x, y, r + 14)) continue;
+      // Campfires are safe rest spots: never spawn a foe on or near one.
+      if (world.campfireAt && world.campfireAt(x, y, r + 30)) continue;
       if (Math.hypot(x - world.spawn.x, y - world.spawn.y) < minSpawnDist) continue;
       let ok = true;
       const zones = world.zones || RS.ZONES;
@@ -127,6 +129,7 @@
           const px = U.clamp(cx + Math.cos(a) * d, 90, world.w - 90);
           const py = U.clamp(cy + Math.sin(a) * d, 90, world.h - 90);
           if (world.isBlocked(px, py, r + 12)) continue;
+          if (world.campfireAt && world.campfireAt(px, py, r + 20)) continue;
           if (!losClear(world, cx, cy, px, py)) continue;
           pts.push({ x: px, y: py });
           break;
@@ -142,6 +145,7 @@
         const px = U.clamp(x + Math.cos(a) * d, 90, world.w - 90);
         const py = U.clamp(y + Math.sin(a) * d, 90, world.h - 90);
         if (world.isBlocked(px, py, r + 12)) continue;
+        if (world.campfireAt && world.campfireAt(px, py, r + 20)) continue;
         if (!losClear(world, x, y, px, py)) continue;
         pts.push({ x: px, y: py });
         break;
@@ -404,6 +408,9 @@
 
   Enemy.prototype.sees = function (p, world) {
     if (!p.alive) return false;
+    // Campfires are safe rest spots: a raider resting by the fire is not
+    // noticed by camp foes, so they never follow onto the warm ring.
+    if (world && world.campfireAt && world.campfireAt(p.x, p.y)) return false;
     const dx = p.x - this.x, dy = p.y - this.y;
     const d = Math.hypot(dx, dy);
     const def = this.def;
@@ -520,11 +527,27 @@
     const mvx = this.vx + this.knockVx;
     const mvy = this.vy + this.knockVy;
     const ox = this.x, oy = this.y;
+    const fireOld = world && world.campfireAt ? world.campfireAt(this.x, this.y, this.r) : null;
     const nx = this.x + mvx * dt;
-    if (!world.isBlocked(nx, this.y, this.r)) this.x = nx;
+    const fireNX = world && world.campfireAt ? world.campfireAt(nx, this.y, this.r) : null;
+    // Campfires are safe spots: monsters stop at the warm ring and never walk
+    // onto one. If knockback pushed a foe inside, only outward steps are let
+    // through so it drifts back out to the rim.
+    let xOk = !world.isBlocked(nx, this.y, this.r);
+    if (fireNX) {
+      if (!fireOld || fireNX !== fireOld) xOk = false;
+      else if (Math.hypot(nx - fireNX.x, this.y - fireNX.y) <= Math.hypot(this.x - fireOld.x, this.y - fireOld.y)) xOk = false;
+    }
+    if (xOk) this.x = nx;
     else { this.vx *= 0.3; this.knockVx *= 0.4; }
     const ny = this.y + mvy * dt;
-    if (!world.isBlocked(this.x, ny, this.r)) this.y = ny;
+    const fireNY = world && world.campfireAt ? world.campfireAt(this.x, ny, this.r) : null;
+    let yOk = !world.isBlocked(this.x, ny, this.r);
+    if (fireNY) {
+      if (!fireOld || fireNY !== fireOld) yOk = false;
+      else if (Math.hypot(this.x - fireNY.x, ny - fireNY.y) <= Math.hypot(this.x - fireOld.x, this.y - fireOld.y)) yOk = false;
+    }
+    if (yOk) this.y = ny;
     else { this.vy *= 0.3; this.knockVy *= 0.4; }
 
     const moved = Math.hypot(this.x - ox, this.y - oy);
@@ -846,14 +869,15 @@
       RS.Render.spawnCastFlash(tx, ty, this.windupAng, 1.5, 1.2);
     }
 
-    if (p.alive) {
+    const sheltered = !!(c.world && c.world.campfireAt && c.world.campfireAt(p.x, p.y));
+    if (p.alive && !sheltered) {
       const d = Math.hypot(p.x - tx, p.y - ty);
       if (d <= atk.radius + CFG.combat.playerHitRadius) {
         // falloff at the edge of the blast
         const fall = 1 - U.clamp((d - atk.radius * 0.5) / (atk.radius * 0.7), 0, 0.45);
         const dmg = Math.round(atk.damage * fall * this.dmgMul);
         if (p.takeDamage(dmg, Math.atan2(p.y - ty, p.x - tx))) {
-          c.onPlayerHit(dmg, tx, ty);
+          c.onPlayerHit(p.lastDamage || dmg, tx, ty);
         }
       }
     }
@@ -918,6 +942,11 @@
     RS.Audio.enemyCast(false, this.kind);
     if (!p.alive) return;
     if (d > atk.range + this.r + 26 || !losClear(c.world, this.x, this.y, p.x, p.y)) return;
+    // Campfire shelter: swings at a resting raider miss harmlessly.
+    if (c.world && c.world.campfireAt && c.world.campfireAt(p.x, p.y)) {
+      c.spawnSplat(p, '0', 'miss');
+      return;
+    }
     const acc = atk.accuracy || 0.8;
     if (c.rng() > acc) {
       c.spawnSplat(p, '0', 'miss');
@@ -927,15 +956,21 @@
     const applied = p.takeDamage(dmg, ang);
     if (applied) {
       const dealt = p.lastDamage || dmg;
-      c.spawnSplat(p, String(dealt), 'hit');
-      RS.Render.spawnBlood(p.x, p.y, ang, 5);
-      RS.Render.spawnDebris(p.x, p.y, 1, ang + Math.PI, 1);
-      RS.Render.hitStop(p.alive ? 0.05 : 0.15);
-      if (c.camera) {
-        c.camera.addShake(p.alive ? 0.28 : 0.55);
-        c.camera.kick(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4);
+      if (dealt > 0) {
+        c.spawnSplat(p, String(dealt), 'hit');
+        RS.Render.spawnBlood(p.x, p.y, ang, 5);
+        RS.Render.spawnDebris(p.x, p.y, 1, ang + Math.PI, 1);
+        RS.Render.hitStop(p.alive ? 0.05 : 0.15);
+        if (c.camera) {
+          c.camera.addShake(p.alive ? 0.28 : 0.55);
+          c.camera.kick(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4);
+        }
+        c.onPlayerHit(dealt, this.x, this.y);
+      } else {
+        // Shield buff soaked the blow entirely: blue 0 splat + ward sparks.
+        c.spawnSplat(p, '0', 'miss');
+        RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
       }
-      c.onPlayerHit(dealt, this.x, this.y);
     } else {
       c.spawnSplat(p, '0', 'miss');
     }
@@ -1291,7 +1326,8 @@
       const r = 20;
       if (!world.isBlocked(def.x, def.y, r) &&
           extractionClear(def.x, def.y, 150) &&
-          lairClear(def.x, def.y, 130)) {
+          lairClear(def.x, def.y, 130) &&
+          !(world.campfireAt && world.campfireAt(def.x, def.y, 150))) {
         return { x: def.x, y: def.y };
       }
       const rad = def.radius || 180;
@@ -1304,6 +1340,7 @@
           if (world.isBlocked(px, py, r)) continue;
           if (!extractionClear(px, py, 150)) continue;
           if (!lairClear(px, py, 130)) continue;
+          if (world.campfireAt && world.campfireAt(px, py, 150)) continue;
           return { x: px, y: py };
         }
       }
@@ -1313,6 +1350,7 @@
     function memberSpotOk(px, py, def, camp) {
       if (px < 90 || py < 90 || px > world.w - 90 || py > world.h - 90) return false;
       if (world.isBlocked(px, py, def.r + 8)) return false;
+      if (world.campfireAt && world.campfireAt(px, py, def.r + 30)) return false;
       if (Math.hypot(px - camp.x, py - camp.y) > camp.radius) return false;
       if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
       if (!extractionClear(px, py, 130)) return false;
@@ -1853,6 +1891,8 @@
   // Shared damage application for melee, abilities and projectile hits.
   Combat.prototype._applyDamage = function (en, dmg, ang, skillId, hx, hy, silent) {
     if (!en || !en.alive) return false;
+    // Crystal Shrine's Wrath buff boosts all player damage by 25%.
+    if (this.player && this.player.damageMul) dmg = Math.round(dmg * this.player.damageMul());
     const killed = en.hit(dmg, ang, this, hx, hy);
     this.raid.damageDealt += dmg;
     this.setTarget(en);
@@ -2328,6 +2368,12 @@
           const rr = CFG.combat.playerHitRadius + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {
             const ang = Math.atan2(b.vy, b.vx);
+            // Campfire shelter: bolts fizzle over the safe fire ring.
+            if (world.campfireAt && world.campfireAt(player.x, player.y)) {
+              RS.Render.spawnSparks(nx, ny, 4, '#ffb45a');
+              b.active = false;
+              continue;
+            }
             if (this.rng() > b.accuracy) {
               // Enemy bolt went wide: blue 0 hitsplat over the player.
               this.spawnSplat(player, '0', 'miss');
@@ -2337,16 +2383,22 @@
             }
             const applied = player.takeDamage(b.damage, ang);
             if (applied) {
-              const dealt = player.lastDamage || b.damage;
-              this.spawnSplat(player, String(dealt), 'hit', !player.alive);
-              RS.Render.spawnBlood(player.x, player.y, ang, 7);
-              RS.Render.spawnDebris(player.x, player.y, 2, ang + Math.PI, 1);
-              RS.Render.hitStop(player.alive ? 0.065 : 0.16);
-              if (this.camera) {
-                this.camera.addShake(player.alive ? 0.36 : 0.7);
-                this.camera.kick(Math.cos(ang) * 3, Math.sin(ang) * 3);
+              const dealt = player.lastDamage;
+              if (dealt > 0) {
+                this.spawnSplat(player, String(dealt), 'hit', !player.alive);
+                RS.Render.spawnBlood(player.x, player.y, ang, 7);
+                RS.Render.spawnDebris(player.x, player.y, 2, ang + Math.PI, 1);
+                RS.Render.hitStop(player.alive ? 0.065 : 0.16);
+                if (this.camera) {
+                  this.camera.addShake(player.alive ? 0.36 : 0.7);
+                  this.camera.kick(Math.cos(ang) * 3, Math.sin(ang) * 3);
+                }
+                this.onPlayerHit(dealt, b.px, b.py);
+              } else {
+                // Shield buff soaked the bolt entirely: blue 0 splat + ward sparks.
+                this.spawnSplat(player, '0', 'miss');
+                RS.Render.spawnSparks(player.x, player.y - 10, 6, '#8fe6ff');
               }
-              this.onPlayerHit(dealt, b.px, b.py);
             } else {
               this.spawnSplat(player, '0', 'miss');
             }

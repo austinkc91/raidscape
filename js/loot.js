@@ -23,7 +23,56 @@
     cratebox: { name: 'Wooden Crate', icon: 'woodcrate', searchTime: 0,   w: 36, h: 28, r: 22, solid: true,  breakable: true, smashHp: 1 },
     // A hidden key stash found on the map (or dropped when a camp is cleared).
     keycache: { name: 'Hidden Key Stash', icon: 'key',   searchTime: 0.45, w: 24, h: 24, r: 18, solid: false, keyCache: true },
+    // Lore journals left in abandoned camps, ruin yards and villages. Reading
+    // one shows a short note about the Woods and awards XP the first time.
+    journal: { name: 'Tattered Journal', icon: 'journal', searchTime: 0,    w: 26, h: 30, r: 15, solid: false, journal: true },
   };
+
+  // Crystal Shrine buffs. The shrine's seed picks one deterministically, so a
+  // given shrine always offers the same boon. Buffs are temporary; the HUD
+  // shows the active buff and a countdown bar while it lasts.
+  const SHRINE_BUFFS = [
+    { id: 'swift',      name: 'Swift Step',      kind: 'speed',  icon: 'bolt',   color: '#ffd166', desc: '+25% movement speed',        dur: 50 },
+    { id: 'wrath',      name: 'Crystal Wrath',   kind: 'damage', icon: 'sword',  color: '#ff8a4c', desc: '+25% damage dealt',          dur: 45 },
+    { id: 'attunement', name: 'Mana Attunement', kind: 'mana',   icon: 'mana',   color: '#62c6ff', desc: 'Mana regen doubled',         dur: 60 },
+    { id: 'ward',       name: 'Crystal Ward',    kind: 'shield', icon: 'shield', color: '#8fe6ff', desc: 'Absorbs 40 damage',          dur: 90, shield: 40 },
+  ];
+
+  function shrineBuffFor(con) {
+    const idx = ((con.seed >>> 0) % SHRINE_BUFFS.length);
+    return SHRINE_BUFFS[idx] || SHRINE_BUFFS[0];
+  }
+
+  // Lore journals: short OSRS-style scraps about the Whispering Woods. Each is
+  // read once for XP (persisted in the save's `lore` map).
+  const LORE_NOTES = [
+    { id: 'wayfarer', title: 'The Wayfarer\'s Journal', source: 'Drop Clearing', xp: 20,
+      text: 'First night in the Whispering Woods, and already the old road has forgotten my name. The raiders here light stone-ring campfires and swear the flames keep the wild things at bay; I believe them, for nothing crept near the embers. If you find a crystal shrine half-buried in moss, wake it. The old wards still listen.' },
+    { id: 'mossback', title: 'Mossback Camp Notes', source: 'Mossback Camp', xp: 24,
+      text: 'Three days camped under the grey eaves of Mossback and still no sign of the keep\'s gold. The moss grows thicker with every mile west, swallowing the old flagstones. A word to the wise: rest by the fire before pushing deeper. The woods are quieter than they look, and the quiet is a trap.' },
+    { id: 'emberdeep', title: 'Emberdeep Ledger', source: 'Emberdeep Camp', xp: 26,
+      text: 'Forty crates of forge-ash hauled out of Emberdeep before the cultists drove us off. The yard fires burn blue at dusk and the earth smells of hot iron. Down here the loot is richer, but so are the guardians. Bring a key, or expect a locked coffer.' },
+    { id: 'bloodfen', title: 'Bloodfen Hunter\'s Notes', source: 'Bloodfen Camp', xp: 26,
+      text: 'Bloodfen is shallow red pools and broken fences. The beasts patrol in packs and never travel alone, and they lose heart once the trail leaves their own ground. Cut the pack leader first and the rest scatter into the reeds. Do not linger past the gate lights after dusk.' },
+    { id: 'mirefen', title: 'Mirefen Herbalist\'s Note', source: 'Mirefen Camp', xp: 24,
+      text: 'The mud here drinks a walker\'s strength; even monsters slow to a crawl in the Mirebog. Gather herbs where the water stands still, and keep a campfire between you and the fen. The old folk say the Woods remember every traveller who rests by the flame.' },
+    { id: 'ruin_plaque', title: 'A Weathered Yard Plaque', source: 'The Ossuary', xp: 28,
+      text: 'Here stood the keep\'s quiet yard, where masons laid every stone by hand and carved old wards into the lintels. The walls fell to moss and rumour, yet the flagstones still hold a little of the keep\'s warmth. Looters who respect the ruins find their coffers open.' },
+    { id: 'ruin_tower', title: 'A Wizard\'s Marginalia', source: 'Wizard Tower', xp: 30,
+      text: 'From this tower the wardens watched the lanes and the long dark of the Woods. I write this on the last page of my ledger: the crystal shrines are older than the keep itself. Whoever wakes one may borrow its strength, though the loan is brief.' },
+    { id: 'ruin_mill', title: 'The Miller\'s Last Entry', source: 'Haunted Mill', xp: 28,
+      text: 'The mill wheels turned on the river\'s patience for sixty summers, feeding the hamlets and the keep alike. When the foundations cracked, the river took the grain and the stones sank into moss. I left these notes on the yard\'s sill for whoever comes to rebuild.' },
+    { id: 'ruin_chapel', title: 'A Chapel Vow', source: 'Ruined Chapel', xp: 30,
+      text: 'We vow to keep a fire lit in this chapel yard, for travellers come weary from the deep Woods and need a place to rest. The campfire beside the broken wall is older than any prayer carved here. Stand near it and you will heal; the wild things will not follow you onto it.' },
+    { id: 'ruin_reliquary', title: 'Reliquary Index', source: 'Reliquary', xp: 32,
+      text: 'Every relic kept here was bound with the same ward: a pale crystal no larger than a thumb, humming when the wind changes. The keep\'s scholars believed shrines and reliquaries were twin halves of one blessing. Never leave a vault sealed if you can find the key.' },
+    { id: 'lumber_village', title: 'Lumber Village Notice', source: 'Lumber Village', xp: 22,
+      text: 'Notice to travellers passing Lumber Village: the timber crews have gone west, but the village campfire still burns. Take a moment by the flame before entering the Woods. Barrels and crates are stacked beside the huts, and the old field journal lies near the square.' },
+    { id: 'stilt_village', title: 'A Fisherman\'s Note', source: 'Stilt Village', xp: 22,
+      text: 'Stilt Village rides the river\'s southern reach, where reeds hold the huts up and fog keeps the fishermen in. The Silverwater lake lies far to the east, but the fishing spots here run full of silver-fin. Leave a note if you pass; the next traveller will thank you.' },
+  ];
+  const LORE_BY_ID = {};
+  for (let li = 0; li < LORE_NOTES.length; li++) LORE_BY_ID[LORE_NOTES[li].id] = LORE_NOTES[li];
 
   // Breakable drop table: coins and potions dominate, with a little tier loot.
   // Empty barrels/crates just burst debris and smoke.
@@ -139,6 +188,7 @@
   // Roll the contents of a map container the first time it is searched.
   function rollContainer(con) {
     if (con.type === 'keycache') return [{ id: 'key', count: 1 }];
+    if (con.journal) return [];
     const rng = U.mulberry32((con.seed ^ 0x9e3779b9) >>> 0);
     // Locked vaults hold an extra-tiered purse for whoever brings a key. The
     // bonus is kept on `vaultBonus` so unlocking (clearing `locked`) does not
@@ -197,7 +247,7 @@
     if (con.glintRank !== undefined) return con;
     // Smashable props roll their drop only when smashed, so they never carry
     // a closed-container rarity glint.
-    if (con.breakable) {
+    if (con.breakable || con.journal) {
       con.glintRank = 0;
       con.glintColor = RS.RARITY.common.color;
       return con;
@@ -233,6 +283,7 @@
     }
     if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, beamScale: 0.38, labelTop: -62, glintY: -95 };
     if (con.type === 'keycache') return { scale: 0.24, beamBase: -18, beamScale: 0.28, labelTop: -22, glintY: -36 };
+    if (con.type === 'journal') return { scale: 0.18, beamBase: -14, beamScale: 0.26, labelTop: -18, glintY: -42 };
     if (con.type === 'barrel' || con.type === 'cratebox') return { scale: 0.30, beamBase: -18, beamScale: 0.26, labelTop: -22, glintY: -36 };
     if (con.bossDrop) return { scale: 0.48, beamBase: -12, beamScale: 0.36, labelTop: -26, glintY: -32 };
     return { scale: 0.4, beamBase: -8, beamScale: 0.26, labelTop: -20, glintY: -24 };
@@ -680,9 +731,12 @@
       const zoneTierBonus = zt ? (zt.containerTierBonus || 0) : 0;
       const zoneExtraRolls = zt ? (zt.extraRolls || 0) : 0;
       const isKeyCache = type === 'keycache';
-      const locked = !!extra.locked && !isKeyCache;
+      const isJournal = !!d.journal;
+      const locked = !!extra.locked && !isKeyCache && !isJournal;
+      const loreId = isJournal ? extra.loreId : null;
+      const loreNote = loreId ? (LORE_BY_ID[loreId] || null) : null;
       const c = {
-        type: type, name: extra.name || d.name, icon: d.icon,
+        type: type, name: extra.name || (loreNote ? loreNote.title : d.name), icon: d.icon,
         x: x, y: y, w: d.w, h: d.h, r: d.r, solid: d.solid,
         seed: seedOverride !== undefined ? seedOverride : ((Math.floor(rng() * 1e9)) >>> 0),
         tier: U.clamp(tier + tierBonus + zoneTierBonus, 1, 4),
@@ -691,7 +745,7 @@
         zoneName: zone ? zone.name : null,
         extraRolls: zoneExtraRolls,
         state: 'closed',       // closed | opened | empty
-        items: isKeyCache ? [{ id: 'key', count: 1 }] : null,
+        items: isKeyCache ? [{ id: 'key', count: 1 }] : (isJournal ? [] : null),
         locked: locked,
         vaultBonus: locked,
         lockedDenyT: 0,
@@ -701,6 +755,11 @@
         breakable: !!d.breakable,
         broken: false,
         keyCache: isKeyCache,
+        journal: isJournal,
+        loreId: loreId,
+        loreNote: loreNote,
+        source: extra.source || (loreNote ? loreNote.source : null),
+        read: isJournal ? !!(RS.Save && RS.Save.isLoreRead ? RS.Save.isLoreRead(loreId) : false) : false,
       };
       list.push(c);
       if (d.breakable) (world.breakables || (world.breakables = [])).push(c);
@@ -744,15 +803,15 @@
 
     // A reliquary crate tucked near each of the outlying pack camps so every
     // fight has a reward nearby. Ring-scan around the camp for open ground.
-    function placeNear(type, tier, cx, cy, preferred, opts) {
+    function placeNear(type, tier, cx, cy, preferred, opts, extra) {
       for (let i = 0; i < preferred.length; i++) {
         const x = cx + preferred[i][0], y = cy + preferred[i][1];
-        if (spotOk(x, y, type, opts)) return add(type, x, y, tier);
+        if (spotOk(x, y, type, opts)) return add(type, x, y, tier, undefined, undefined, extra);
       }
       for (let d = 80; d <= 220; d += 20) {
         for (let a = 0; a < TAU; a += TAU / 16) {
           const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
-          if (spotOk(x, y, type, opts)) return add(type, x, y, tier);
+          if (spotOk(x, y, type, opts)) return add(type, x, y, tier, undefined, undefined, extra);
         }
       }
       return null;
@@ -762,6 +821,21 @@
       placeNear('crate', rng() < 0.35 ? 2 : 1, c.x, c.y,
         [[180, -40], [-180, -40], [0, 150], [0, -150]],
         { pad: 8, spawnPad: 110, gap: 80 });
+    }
+
+    // Lore journals in abandoned camps: the drop clearing and the four
+    // outlying pack camps each keep a tattered note for anyone who stops.
+    const campNotes = ['wayfarer', 'mossback', 'emberdeep', 'bloodfen', 'mirefen'];
+    for (let ci = 0; ci < camps.length && ci < campNotes.length; ci++) {
+      const c = camps[ci];
+      const note = LORE_BY_ID[campNotes[ci]];
+      if (!note) continue;
+      const zoneAt = RS.DangerZones && RS.DangerZones.at && world.dangerZones ? RS.DangerZones.at(world.dangerZones, c.x, c.y) : null;
+      const source = ci === 0 ? 'Drop Clearing' : (zoneAt && zoneAt.name ? zoneAt.name : note.source);
+      placeNear('journal', 1, c.x, c.y,
+        ci === 0 ? [[-120, 70], [130, 70], [0, 165], [0, -165]] : [[-130, 75], [130, 75], [0, 160], [0, -160]],
+        { pad: 10, spawnPad: ci === 0 ? 90 : 110, gap: 86 },
+        { loreId: campNotes[ci], source: source });
     }
 
     // 1. One reliquary chest near the drop point, in the open, so players learn to loot.
@@ -816,6 +890,34 @@
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
       }
       return false;
+    }
+
+    // Lore journals in the ruin yards: tucked beside each yard's broken walls
+    // and old flagstones. Buildings map to the five ruin notes by name, with
+    // a cyclic fallback for other regions' yards.
+    const RUIN_NOTE_IDS = ['ruin_plaque', 'ruin_tower', 'ruin_mill', 'ruin_chapel', 'ruin_reliquary'];
+    function ruinNoteFor(b, idx) {
+      const nm = (b.name || '').toUpperCase();
+      if (nm.indexOf('OSS') >= 0 || nm.indexOf('FOUNDRY') >= 0 || nm.indexOf('VAULT') >= 0) return 'ruin_plaque';
+      if (nm.indexOf('TOWER') >= 0 || nm.indexOf('CHAPTER') >= 0) return 'ruin_tower';
+      if (nm.indexOf('MILL') >= 0 || nm.indexOf('REL') >= 0) return 'ruin_mill';
+      if (nm.indexOf('CHAPEL') >= 0 || nm.indexOf('NAVE') >= 0 || nm.indexOf('CATHEDRAL') >= 0) return 'ruin_chapel';
+      if (nm.indexOf('KEEP') >= 0 || nm.indexOf('YARD') >= 0) return 'ruin_reliquary';
+      return RUIN_NOTE_IDS[idx % RUIN_NOTE_IDS.length];
+    }
+    for (let bi = 0; bi < buildings.length; bi++) {
+      const b = buildings[bi];
+      const bcx = ((b.x0 + b.x1 + 1) / 2) * TILE;
+      const bcy = ((b.y0 + b.y1 + 1) / 2) * TILE;
+      const halfW = ((b.x1 - b.x0 + 1) / 2) * TILE;
+      const halfH = ((b.y1 - b.y0 + 1) / 2) * TILE;
+      const loreId = ruinNoteFor(b, bi);
+      const note = LORE_BY_ID[loreId];
+      if (!note) continue;
+      placeNear('journal', 1, bcx, bcy,
+        [[0, 0], [halfW * 0.45, 0], [-halfW * 0.45, 0], [0, halfH * 0.5], [halfW * 0.3, halfH * 0.5], [-halfW * 0.3, -halfH * 0.4]],
+        { pad: 10, spawnPad: 150, gap: 84 },
+        { loreId: loreId, source: b.name || note.source });
     }
 
     // 3. Per-zone loot: hot zones get extra shrines, chests and vault
@@ -874,13 +976,21 @@
     }
 
     // 4. Vault coffers beside each village so the riverside hamlets reward a
-    // detour.
+    // detour, plus a villager's journal left near the square.
     const villages = RS.VILLAGES || [];
+    const villageNotes = ['lumber_village', 'stilt_village'];
     for (let vi = 0; vi < villages.length; vi++) {
       const v = villages[vi];
       placeNear('locker', rng() < 0.4 ? 3 : 2, v.x, v.y,
         [[-260, -120], [260, -120], [0, 240], [0, -240]],
         { pad: 6, spawnPad: 110, gap: 80 });
+      const loreId = villageNotes[vi % villageNotes.length];
+      const note = LORE_BY_ID[loreId];
+      if (!note) continue;
+      placeNear('journal', 1, v.x, v.y,
+        [[-130, 70], [130, 70], [0, 175], [0, -175], [-90, -90]],
+        { pad: 10, spawnPad: 100, gap: 86 },
+        { loreId: loreId, source: v.name || note.source });
     }
 
     // 5. Crystal shrines and reliquary chests scattered across the big region
@@ -1778,6 +1888,7 @@
       case 'barrel': return drawBarrelArt(ctx, con, time);
       case 'cratebox': return drawCrateArt(ctx, con, time);
       case 'keycache': return drawKeyCacheArt(ctx, con, time);
+      case 'journal': return drawJournalArt(ctx, con, time);
     }
   }
 
@@ -2120,7 +2231,15 @@
     }
   }
 
-  // Art-pack stone brazier repurposed as a crystal shrine, with a cool cyan aura.
+  // Parse "#rrggbb" to "r,g,b" for rgba gradient strings.
+  function hexRgb(hex) {
+    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    return r + ',' + g + ',' + b;
+  }
+
+  // Art-pack stone brazier repurposed as a crystal shrine. Its aura takes the
+  // colour of the boon it grants (Swift Step, Crystal Wrath, Mana Attunement
+  // or Crystal Ward) so each shrine reads as its buff at a glance.
   function drawShrineArt(ctx, con, time) {
     const key = 'props/brazier';
     const ok = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
@@ -2131,29 +2250,116 @@
     RS.Assets.drawAsset(ctx, key, 0, 0, scale, { alpha: empty ? 0.55 : 1 });
     const p = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed % 70));
     const gy = -86 * (scale / 0.5);
+    const bdef = shrineBuffFor(con);
+    const rgb = hexRgb(bdef.color || '#7fd4ff');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createRadialGradient(0, gy, 2, 0, gy, (36 + 7 * p) * (scale / 0.5));
-    g.addColorStop(0, 'rgba(170,240,255,' + ((open ? 0.44 : 0.24) + 0.2 * p).toFixed(3) + ')');
-    g.addColorStop(0.5, 'rgba(90,190,255,' + ((open ? 0.2 : 0.1) + 0.1 * p).toFixed(3) + ')');
-    g.addColorStop(1, 'rgba(90,190,255,0)');
+    g.addColorStop(0, 'rgba(' + rgb + ',' + ((open ? 0.34 : 0.24) + 0.2 * p).toFixed(3) + ')');
+    g.addColorStop(0.5, 'rgba(' + rgb + ',' + ((open ? 0.14 : 0.1) + 0.1 * p).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(' + rgb + ',0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.ellipse(0, gy, (36 + 7 * p) * (scale / 0.5), (24 + 4 * p) * (scale / 0.5), 0, 0, TAU);
     ctx.fill();
-    if (open && !empty) {
+    if (!empty) {
       // Crystal sparks drifting up from the bowl.
       for (let i = 0; i < 4; i++) {
         const tt = (time * 0.5 + i * 0.27) % 1;
         const mx = Math.sin(i * 1.7 + time * 1.3) * 10 * (scale / 0.5);
         const my = gy - 8 * (scale / 0.5) - tt * 46 * (scale / 0.5);
-        ctx.fillStyle = 'rgba(190,248,255,' + ((1 - tt) * 0.8).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(' + rgb + ',' + ((1 - tt) * 0.8).toFixed(3) + ')';
         ctx.beginPath();
         ctx.arc(mx, my, 1.2 + (1 - tt) * 1.4, 0, TAU);
         ctx.fill();
       }
     }
     ctx.restore();
+  }
+
+  // Art-pack journal: a tattered note resting on a mossy boulder, painted as a
+  // small open ledger with a wax seal and an amber glow while unread. (No
+  // journal/scroll prop exists in the art pack, so the stone base is tinted
+  // pack art and the book is drawn on top, following the barrel/crate pattern.)
+  function drawJournalArt(ctx, con, time) {
+    const read = con.read || con.state !== 'closed';
+    const seed = con.seed % 89;
+    const p = 0.5 + 0.5 * Math.sin(time * 2.4 + seed * 0.17);
+    const key = 'props/rocks-mossy-boulders';
+    const hasBase = RS.Assets && RS.Assets.hasImage && RS.Assets.hasImage(key);
+    drawBreakableShadow(ctx, 24, 10, 0.28);
+    // Warm ochre tint on the pack boulder so it reads as a stone lectern.
+    if (hasBase) RS.Assets.drawShadedAsset(ctx, key, '#c9a878', 0.5, 0, 0, 0.17, { alpha: 0.95 });
+
+    // Amber halo: bright while unread, faint once the note has been read.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const hy = -42;
+    const hr = 30 + 6 * p;
+    const hg = ctx.createRadialGradient(0, hy, 1, 0, hy, hr);
+    hg.addColorStop(0, read ? 'rgba(255,222,150,0.18)' : 'rgba(255,214,110,' + (0.36 + 0.22 * p).toFixed(3) + ')');
+    hg.addColorStop(0.55, read ? 'rgba(255,190,90,0.06)' : 'rgba(255,180,60,0.14)');
+    hg.addColorStop(1, 'rgba(255,160,40,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.ellipse(0, hy, hr, hr * 0.72, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // The journal itself: a small open ledger with a curling page.
+    ctx.save();
+    ctx.translate(0, -44);
+    ctx.rotate(-0.06 + Math.sin(time * 1.1 + seed * 0.1) * 0.015);
+    // Back cover.
+    ctx.fillStyle = '#5a3d21';
+    ctx.strokeStyle = '#24160a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-13, 5); ctx.lineTo(-11, -9); ctx.lineTo(11, -9); ctx.lineTo(13, 5);
+    ctx.lineTo(9, 8); ctx.lineTo(-9, 8); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Pages: two facing leaves.
+    ctx.fillStyle = read ? '#d9c9a5' : '#f4e7c6';
+    ctx.strokeStyle = '#7a5b2f';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-11, -7.5); ctx.lineTo(-1, -8.4); ctx.lineTo(-1, 5.4); ctx.lineTo(-11, 4.5); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1, -8.4); ctx.lineTo(11, -7.5); ctx.lineTo(11, 4.5); ctx.lineTo(1, 5.4); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Spine crease.
+    ctx.strokeStyle = '#8f7248';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(0, -8.4); ctx.lineTo(0, 5.4); ctx.stroke();
+    // Hand-written script lines (3 per page).
+    ctx.strokeStyle = read ? 'rgba(70,48,24,0.5)' : 'rgba(56,36,16,0.8)';
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      const ly = -5.2 + k * 3.2;
+      ctx.beginPath(); ctx.moveTo(-9.2, ly); ctx.lineTo(-2.4, ly - 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2.4, ly - 0.5); ctx.lineTo(9.2, ly); ctx.stroke();
+    }
+    // Wax seal on the right page.
+    ctx.fillStyle = '#b5372e';
+    ctx.beginPath(); ctx.arc(7.2, 2.2, 2.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#5f1a14';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(7.2, 2.2, 2.2, 0, TAU); ctx.stroke();
+    ctx.restore();
+
+    // Floating glints over an unread note.
+    if (!read) {
+      const bob = Math.sin(time * 2.2 + seed * 0.21) * 2;
+      glintStar(ctx, 10, -48 + bob * 0.4, 2.6 + 2.2 * p, 0.4 + 0.6 * p);
+    } else {
+      // Faint warm mote drifting up once read.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const tt = (time * 0.5) % 1;
+      ctx.fillStyle = 'rgba(255,220,150,' + ((1 - tt) * 0.5).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(Math.sin(time * 1.4 + seed) * 6, -46 - tt * 28, 1.2 + (1 - tt), 0, TAU); ctx.fill();
+      ctx.restore();
+    }
   }
 
   // ------------------------------------------------------------ inventory
@@ -2314,6 +2520,7 @@
   };
 
   LootSystem.prototype._isInteractable = function (c) {
+    if (c.journal) return true;
     if (c.broken || c.breakable) return false;
     if (c.isNode) return c.state === 'ready';
     if (c.state === 'closed') return true;
@@ -2342,6 +2549,7 @@
     if (this.search) { this.cancelSearch(); return; }
     const c = this.near;
     if (!c || !this.player.alive || c.broken || c.breakable) return;
+    if (c.journal) { this.readJournal(c); return; }
     if (c.isNode) {
       if (c.state !== 'ready') return;
       const time = c.harvestTime * RS.Skills.harvestSpeedMul();
@@ -2376,6 +2584,34 @@
     this.search = { c: c, t: 0, time: c.searchTime * RS.Skills.scavengeSpeedMul(), kind: 'container' };
     c.searchT = 0;
     RS.Audio.searchStart();
+  };
+
+  // Read a lore journal: opens the note modal and awards Scavenging XP only
+  // the first time that note is read (persisted across raids).
+  LootSystem.prototype.readJournal = function (c) {
+    const note = c.loreNote || (c.loreId && LORE_BY_ID[c.loreId]) || null;
+    if (!note) return;
+    let first = false;
+    if (RS.Save && RS.Save.markLoreRead) {
+      first = RS.Save.markLoreRead(note.id);
+    } else {
+      if (!readJournal._seen) readJournal._seen = {};
+      if (!readJournal._seen[note.id]) { readJournal._seen[note.id] = true; first = true; }
+    }
+    const xpAwarded = first ? (note.xp || 0) : 0;
+    if (first && xpAwarded > 0 && RS.Skills) RS.Skills.addXp('scavenging', xpAwarded);
+    c.read = true;
+    c.state = 'opened';
+    c.popT = 1;
+    c.searchT = 0;
+    RS.Audio.loreRead(first);
+    RS.Render.spawnGlint(c.x, c.y - 30, '#ffd166');
+    RS.Render.spawnSparks(c.x, c.y - 24, first ? 8 : 4, first ? '#ffe08a' : '#c9b48a');
+    if (first && xpAwarded > 0) RS.Render.spawnFloat('+' + xpAwarded + ' XP', c.x, c.y - 54, '#ffe066', 13);
+    RS.LootUI.openLore({
+      id: note.id, title: note.title, text: note.text,
+      source: c.source || note.source || '', xp: note.xp || 0,
+    }, first, xpAwarded);
   };
 
   // Does the pack hold at least one Iron Key?
@@ -2434,6 +2670,15 @@
     c.popT = 1;
     ensureGlint(c);
     RS.Audio.searchDone(c.glintRank || 0);
+    // Crystal Shrines bestow a temporary buff when searched.
+    if (c.type === 'wreck' && this.player && this.player.grantBuff) {
+      const bdef = shrineBuffFor(c);
+      this.player.grantBuff(bdef);
+      RS.Audio.shrineBuff();
+      RS.Render.spawnShockwave(c.x, c.y, 46);
+      RS.Render.spawnGlint(c.x, c.y - 52, bdef.color);
+      RS.Render.spawnFloat(bdef.name.toUpperCase(), c.x, c.y - c.h * 1.1, bdef.color, 14);
+    }
     if ((c.glintRank || 0) >= 2) {
       const col = c.glintColor || '#ffb066';
       RS.Render.spawnSparks(c.x, c.y - c.h * 0.35, 8, col);
@@ -3531,6 +3776,13 @@
       if (con.type === 'drop') {
         c.fillStyle = '#ffb347';
         c.beginPath(); c.arc(px, py, 1.9, 0, TAU); c.fill();
+      } else if (con.journal) {
+        // Tattered journal: pale parchment page when unread, dimmed once read.
+        c.fillStyle = con.read ? '#8a7446' : '#f6dfa6';
+        c.fillRect(px - 2, py - 2.2, 4, 4.4);
+        c.fillStyle = '#3a2c12';
+        c.fillRect(px - 0.9, py - 1.1, 1.8, 1);
+        c.fillRect(px - 0.9, py + 0.5, 1.8, 1);
       } else if (con.type === 'keycache') {
         c.fillStyle = con.state === 'closed' ? '#ffe066' : '#a8934a';
         c.beginPath();
@@ -3567,6 +3819,14 @@
     rollEnemyDrop,
     buildMapContainers,
     buildMapNodes,
+    SHRINE_BUFFS,
+    shrineBuffFor,
+    LORE_NOTES,
+  };
+  RS.Lore = {
+    NOTES: LORE_NOTES,
+    byId: function (id) { return LORE_BY_ID[id] || null; },
+    count: function () { return LORE_NOTES.length; },
   };
   RS.RaidInventory = RaidInventory;
   RS.LootSystem = LootSystem;

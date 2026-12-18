@@ -3,7 +3,7 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 9;
+  const VERSION = 10;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
@@ -64,6 +64,7 @@
       settings: { muted: false, volume: 0.7, screenShake: true, sensitivity: 1.0 },
       contracts: { day: '', completed: false, total: 0 },
       skills: defaultSkills(),
+      lore: {},
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
     };
@@ -305,8 +306,40 @@
     else if (hadStash) out.loadout = fillLoadoutDefaults(out.stash, { weapon: null, armor: null, meds: [null, null] });
     // else: keep starter defaults (valid against starter stash)
 
+    // Lore journals already read (id -> true). Unknown junk is dropped and the
+    // map stays empty for older saves so first reads still award XP.
+    const lr = raw.lore && typeof raw.lore === 'object' && !Array.isArray(raw.lore) ? raw.lore : null;
+    if (lr) {
+      const keys = Object.keys(lr);
+      for (let i = 0; i < keys.length; i++) {
+        if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && lr[keys[i]]) out.lore[keys[i]] = true;
+      }
+    }
+
     out.version = VERSION;
     return out;
+  }
+
+  // Lore journal reads persist across raids. Returns true only the first time
+  // a note is read so the XP reward is awarded exactly once.
+  function markLoreRead(id) {
+    if (typeof id !== 'string' || !id) return false;
+    if (data.lore && data.lore[id]) return false;
+    if (!data.lore) data.lore = {};
+    data.lore[id] = true;
+    save();
+    return true;
+  }
+
+  function isLoreRead(id) {
+    return !!(data.lore && data.lore[id]);
+  }
+
+  function loreCount() {
+    if (!data.lore) return 0;
+    let n = 0;
+    for (const k in data.lore) if (data.lore[k]) n++;
+    return n;
   }
 
   function load() {
@@ -527,6 +560,9 @@
     recordRaid,
     recordCraft,
     recordContract,
+    markLoreRead,
+    isLoreRead,
+    loreCount,
     resetSave,
     stashCount,
     stashCountAny,

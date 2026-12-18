@@ -324,6 +324,27 @@
     <div class="ep-bar"><div class="ep-fill" id="ep-fill"></div></div>
     <div class="ep-hint">Hold position inside the circle</div>
   </div>
+  <!-- Active Crystal Shrine buff + campfire rest status pills -->
+  <div class="hud-buffs" id="hud-buffs">
+    <div class="hud-buff hidden" id="hud-buff">
+      <span class="hb-ico" id="hb-ico"></span>
+      <div class="hb-body">
+        <div class="hb-top">
+          <span class="hb-name" id="hb-name"></span>
+          <span class="hb-time" id="hb-time"></span>
+        </div>
+        <div class="hb-sub" id="hb-sub"></div>
+        <div class="hb-bar"><span class="hb-fill" id="hb-fill"></span></div>
+      </div>
+    </div>
+    <div class="hud-rest hidden" id="hud-rest">
+      <span class="hr-ico" id="hr-ico"></span>
+      <div class="hr-body">
+        <div class="hr-name" id="hr-name">RESTING</div>
+        <div class="hr-sub" id="hr-sub">Campfire · recovering HP</div>
+      </div>
+    </div>
+  </div>
   <div class="interact-prompt hidden" id="interact-prompt">
     <span class="ip-key" id="ip-key">E</span>
     <span class="ip-label" id="ip-label">SEARCH CHEST</span>
@@ -525,6 +546,32 @@
     <div class="loot-actions">
       <button id="loot-take-all" class="btn btn-primary btn-sm" type="button">TAKE ALL</button>
       <button id="loot-done" class="btn btn-ghost btn-sm" type="button">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lore journal sheet (reading a tattered note left in the Woods) -->
+<div id="lore-modal" class="modal-backdrop lore-backdrop hidden" aria-hidden="true">
+  <div class="lore-card" role="dialog" aria-modal="true" aria-label="Journal entry">
+    <div class="lore-head">
+      <div class="lore-head-ico" id="lore-head-ico"></div>
+      <div class="lore-head-txt">
+        <div class="lore-kicker" id="lore-kicker">JOURNAL ENTRY</div>
+        <div class="lore-title" id="lore-title">Tattered Journal</div>
+      </div>
+      <button id="lore-close" class="icon-btn" type="button" aria-label="Close journal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
+      </button>
+    </div>
+    <div class="lore-body">
+      <div class="lore-paper">
+        <p class="lore-text" id="lore-text"></p>
+      </div>
+      <div class="lore-source" id="lore-source"></div>
+      <div class="lore-xp" id="lore-xp"></div>
+    </div>
+    <div class="lore-actions">
+      <button id="lore-done" class="btn btn-primary btn-sm" type="button">CLOSE JOURNAL</button>
     </div>
   </div>
 </div>
