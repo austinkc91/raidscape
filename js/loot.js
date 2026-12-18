@@ -1004,14 +1004,16 @@
     const villageNotes = ['lumber_village', 'stilt_village'];
     for (let vi = 0; vi < villages.length; vi++) {
       const v = villages[vi];
+      // Preferred spots sit on the cobbled square, clear of the fountain,
+      // benches, stalls and the town campfire (fallback ring-scan covers the rest).
       placeNear('locker', rng() < 0.4 ? 3 : 2, v.x, v.y,
-        [[-260, -120], [260, -120], [0, 240], [0, -240]],
+        [[140, 30], [-165, -95], [55, -150], [-40, -110]],
         { pad: 6, spawnPad: 110, gap: 80 });
       const loreId = villageNotes[vi % villageNotes.length];
       const note = LORE_BY_ID[loreId];
       if (!note) continue;
       placeNear('journal', 1, v.x, v.y,
-        [[-130, 70], [130, 70], [0, 175], [0, -175], [-90, -90]],
+        [[230, 170], [-70, 85], [-30, 190], [-110, -160], [100, 90]],
         { pad: 10, spawnPad: 100, gap: 86 },
         { loreId: loreId, source: v.name || note.source });
     }
@@ -1072,13 +1074,14 @@
       placeOpen('cratebox', 2, c.x, c.y, [[-160, 100], [170, 80], [-140, -150], [150, -140]], smashOpts, 230);
     }
 
-    // Village yards: barrels and crates stacked beside the huts.
+    // Village yards: barrels and crates stacked on the cobbled square, clear of
+    // the fountain, stalls, benches and the town campfire.
     for (let vi = 0; vi < villages.length; vi++) {
       const v = villages[vi];
-      placeOpen('barrel', 1, v.x, v.y, [[180, 120], [-190, 110], [200, -130], [-210, -120]], smashOpts, 300);
-      placeOpen('barrel', 1, v.x, v.y, [[90, 210], [-100, 200], [220, 10], [-230, 20]], smashOpts, 300);
-      placeOpen('cratebox', 2, v.x, v.y, [[-120, 180], [130, 170], [250, -60], [-260, -70]], smashOpts, 300);
-      placeOpen('cratebox', 2, v.x, v.y, [[160, -190], [-170, -180], [40, 240], [-40, -250]], smashOpts, 300);
+      placeOpen('barrel', 1, v.x, v.y, [[-170, 60], [30, 115], [-40, -150], [210, 40]], smashOpts, 300);
+      placeOpen('barrel', 1, v.x, v.y, [[-80, -165], [-60, 75], [40, -190], [150, -90]], smashOpts, 300);
+      placeOpen('cratebox', 2, v.x, v.y, [[230, -40], [-260, -70], [110, -50], [-30, -170]], smashOpts, 300);
+      placeOpen('cratebox', 2, v.x, v.y, [[110, -130], [-60, 100], [70, 70], [-60, -60]], smashOpts, 300);
     }
 
     // Ruin yards: one barrel and one crate on the yard's fringe.

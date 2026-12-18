@@ -938,7 +938,7 @@
 
     for (let i = 0; i < patches.length; i++) {
       const e = patches[i];
-      if (e.kind === 'bridge') continue;
+      if (e.kind === 'bridge' || e.town) continue;
       const lighten = 0.94 + 0.1 * hash(Math.floor(e.x), Math.floor(e.y), 91);
       addFan(e.x, e.y, e.rx, e.ry, e.rot || 0, lighten);
     }
@@ -1108,6 +1108,380 @@
     mesh.rotation.y = -BRIDGE.angle;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    scene3d.worldGroup.add(mesh);
+    scene3d._worldMeshes.push(mesh);
+  }
+
+  // ---- OSRS-style town walls, towers, gate piers and cobbled paving --------
+  // Curtain walls, round corner towers and open road gates are baked into one
+  // merged flat-shaded mesh per world; the cobbled town squares and lanes are
+  // a custom draped buffer geometry so they sit cleanly above the dirt roads.
+  const TOWN_WALL_BLOCK = ['#c9bd9e', '#bfb294', '#d2c6a7', '#b7ab90', '#ccc0a2', '#c1b598', '#d8cdb0'];
+  const TOWN_ROOF_SLATE = '#7d9fc9';
+
+  function buildTownWalls(world, scene3d) {
+    const towns = world.townLayouts || [];
+    if (!towns.length) return;
+    const parts = [];
+
+    function addWallRun(ax, az, bx, bz, th, h, seed) {
+      const alongX = Math.abs(bx - ax) >= Math.abs(bz - az);
+      const len = alongX ? Math.abs(bx - ax) : Math.abs(bz - az);
+      if (len < 8) return;
+      const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+      // Wide stone plinth.
+      if (alongX) parts.push(part(new THREE.BoxGeometry(len + 6, 12, th + 10), '#8a8170', cx, h + 6, cz));
+      else parts.push(part(new THREE.BoxGeometry(th + 10, 12, len + 6), '#8a8170', cx, h + 6, cz));
+      // Staggered masonry courses.
+      const rows = 3, rowH = 22, blockL = 58;
+      const minA = alongX ? Math.min(ax, bx) : Math.min(az, bz);
+      const maxA = alongX ? Math.max(ax, bx) : Math.max(az, bz);
+      for (let r = 0; r < rows; r++) {
+        const y = h + 12 + r * rowH + rowH / 2;
+        let a0 = minA - ((r % 2) ? 29 : 0);
+        let k = 0;
+        while (a0 < maxA) {
+          const a = Math.max(minA, a0);
+          const b = Math.min(maxA, a0 + blockL);
+          if (b - a > 8) {
+            const ci = Math.floor(hash(a + seed * 7, r * 13 + k, 5) * TOWN_WALL_BLOCK.length) % TOWN_WALL_BLOCK.length;
+            const m = (a + b) / 2;
+            if (alongX) parts.push(part(new THREE.BoxGeometry(b - a - 2.4, rowH - 2, th + 4), TOWN_WALL_BLOCK[ci], m, y, cz));
+            else parts.push(part(new THREE.BoxGeometry(th + 4, rowH - 2, b - a - 2.4), TOWN_WALL_BLOCK[ci], cx, y, m));
+          }
+          a0 += blockL; k++;
+        }
+      }
+      const top = h + 12 + rows * rowH; // 78
+      // Coping slab and lighter cap.
+      if (alongX) {
+        parts.push(part(new THREE.BoxGeometry(len + 4, 8, th + 8), '#ded3b5', cx, top + 4, cz));
+        parts.push(part(new THREE.BoxGeometry(len + 4, 3, th + 9), '#efe5cc', cx, top + 9.5, cz));
+      } else {
+        parts.push(part(new THREE.BoxGeometry(th + 8, 8, len + 4), '#ded3b5', cx, top + 4, cz));
+        parts.push(part(new THREE.BoxGeometry(th + 9, 3, len + 4), '#efe5cc', cx, top + 9.5, cz));
+      }
+      // Battlement merlons spaced evenly along the run.
+      const nMer = Math.max(1, Math.floor(len / 76));
+      const span = (nMer - 1) * 76;
+      const first = minA + (len - span) / 2;
+      for (let m = 0; m < nMer; m++) {
+        const c = first + m * 76;
+        if (alongX) {
+          parts.push(part(new THREE.BoxGeometry(26, 11, th + 6), '#d2c6a7', c, top + 13.5, cz));
+          parts.push(part(new THREE.BoxGeometry(26, 3, th + 8), '#efe5cc', c, top + 20.5, cz));
+        } else {
+          parts.push(part(new THREE.BoxGeometry(th + 6, 11, 26), '#d2c6a7', cx, top + 13.5, c));
+          parts.push(part(new THREE.BoxGeometry(th + 8, 3, 26), '#efe5cc', cx, top + 20.5, c));
+        }
+      }
+      // Moss draped over the plinth and a lower course.
+      const m1 = minA + 30 + (hash(seed, 1, 3) * 70);
+      const m2 = minA + len * 0.62 + (hash(seed, 2, 4) * 50);
+      if (alongX) {
+        parts.push(part(new THREE.BoxGeometry(44, 5, th + 12), MOSS_A, m1, h + 13.2, cz, 0.12, 0.25, 0.1));
+        parts.push(part(new THREE.BoxGeometry(34, 5, th + 12), MOSS_B, m2, h + 35.2, cz, 0.1, 0.3, 0.12));
+      } else {
+        parts.push(part(new THREE.BoxGeometry(th + 12, 5, 44), MOSS_A, cx, h + 13.2, m1, 0.12, 0.25, 0.1));
+        parts.push(part(new THREE.BoxGeometry(th + 12, 5, 34), MOSS_B, cx, h + 35.2, m2, 0.1, 0.3, 0.12));
+      }
+    }
+
+    function addTower(tx, ty, h, r, roofHex, accentHex) {
+      parts.push(part(new THREE.CylinderGeometry(r + 7, r + 10, 24, 8, 1), '#8f8672', tx, h + 8, ty));
+      parts.push(part(new THREE.CylinderGeometry(r - 1, r + 4, 88, 8, 1), '#c4b897', tx, h + 62, ty));
+      parts.push(part(new THREE.CylinderGeometry(r + 1.6, r + 3.4, 9, 8, 1), '#ded3b5', tx, h + 44, ty));
+      parts.push(part(new THREE.CylinderGeometry(r - 0.4, r + 1.4, 9, 8, 1), '#ded3b5', tx, h + 86, ty));
+      parts.push(part(new THREE.CylinderGeometry(r + 3, r + 3, 10, 8, 1), '#e2d8bc', tx, h + 111, ty));
+      // Crenellations around the parapet drum.
+      for (let k = 0; k < 8; k++) {
+        const a = k * TAU / 8 + TAU / 16;
+        parts.push(part(new THREE.BoxGeometry(14, 12, 14), '#d2c6a7',
+          tx + Math.cos(a) * (r + 1.4), h + 122, ty + Math.sin(a) * (r + 1.4), 0, -a, 0));
+      }
+      // Slate cone roof with an overhanging rim.
+      parts.push(part(new THREE.CylinderGeometry(r + 2, r + 4, 5, 8, 1), '#5f7dab', tx, h + 124.5, ty));
+      parts.push(part(new THREE.CylinderGeometry(1.5, r + 1.5, 42, 8, 1), roofHex, tx, h + 146, ty));
+      // Finial pole, golden orb and pennant.
+      parts.push(part(new THREE.CylinderGeometry(2.4, 3.4, 26, 5, 1), '#8a6a42', tx, h + 180, ty));
+      parts.push(part(new THREE.SphereGeometry(6, 6, 5), '#ffd166', tx, h + 194, ty));
+      parts.push(part(new THREE.BoxGeometry(28, 14, 3), accentHex, tx + 18, h + 198, ty));
+      parts.push(part(new THREE.BoxGeometry(28, 4, 3.4), '#f0c060', tx + 18, h + 200.5, ty));
+      // Moss on the plinth rim.
+      parts.push(part(new THREE.BoxGeometry(24, 6, 20), MOSS_B, tx + r * 0.7, h + 20.5, ty + 22, 0.2, 0.6, 0.15));
+    }
+
+    function addGate(gate, vx, vy, h, layout, v, ti) {
+      const PW = gate.pierW, PD = gate.pierD, PH = layout.pierH;
+      const dirS = gate.dir === 'north' ? 1 : -1; // world z direction toward the town
+      const accent = (v.theme && v.theme.accent) || '#e9a23b';
+      const half = gate.half;
+      // Stone threshold slab spanning the opening at cobble height.
+      parts.push(part(new THREE.BoxGeometry(half * 2, 3, PD + 4), '#e2d8bc', vx + gate.cx, h + 3.4, gate.y));
+      for (let pi = 0; pi < gate.piers.length; pi++) {
+        const pier = gate.piers[pi];
+        const px = pier.x, py = pier.y;
+        parts.push(part(new THREE.BoxGeometry(PW + 8, 12, PD + 8), '#8a8170', px, h + 6, py));
+        const ch = 24;
+        for (let c = 0; c < 4; c++) {
+          const col = TOWN_WALL_BLOCK[(c + pi + ti + 2) % TOWN_WALL_BLOCK.length];
+          parts.push(part(new THREE.BoxGeometry(PW + 4, ch - 2, PD + 4), col, px, h + 12 + c * ch + ch / 2, py));
+        }
+        const capY = h + 12 + 4 * ch; // 108
+        parts.push(part(new THREE.BoxGeometry(PW + 8, 9, PD + 8), '#ded3b5', px, capY + 4.5, py));
+        parts.push(part(new THREE.BoxGeometry(PW - 4, 5, PD - 4), '#efe5cc', px, capY + 11.5, py));
+        // Lantern crowning the pier (warm amber core on four faces).
+        const ly = capY + 28; // 136
+        parts.push(part(new THREE.BoxGeometry(20, 4, 20), '#52493c', px, capY + 17, py));
+        parts.push(part(new THREE.BoxGeometry(18, 22, 18), '#3e3526', px, ly, py));
+        parts.push(part(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', px - 9.4, ly, py));
+        parts.push(part(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', px + 9.4, ly, py));
+        parts.push(part(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', px, ly, py - 9.4));
+        parts.push(part(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', px, ly, py + 9.4));
+        parts.push(part(new THREE.BoxGeometry(22, 4, 22), '#52493c', px, ly + 13, py));
+        parts.push(part(new THREE.SphereGeometry(4.2, 6, 5), '#ffd166', px, ly + 16.5, py));
+        // Carved shield plaque on the outer and town-facing faces.
+        const outZ = py + dirS * (PD / 2 + 2.2);
+        parts.push(part(new THREE.BoxGeometry(22, 30, 4), '#f7ecd0', px, h + 62, outZ));
+        parts.push(part(new THREE.BoxGeometry(12, 16, 4.6), accent, px, h + 62, outZ + dirS * 1.4));
+        parts.push(part(new THREE.BoxGeometry(22, 4, 5), '#8a6a42', px, h + 79, outZ));
+        const inZ = py - dirS * (PD / 2 + 2.2);
+        parts.push(part(new THREE.BoxGeometry(22, 30, 4), '#f7ecd0', px, h + 62, inZ));
+        parts.push(part(new THREE.BoxGeometry(12, 16, 4.6), accent, px, h + 62, inZ - dirS * 1.4));
+        // Timber gate leaf swung open inward on the town side of the pier.
+        const mirror = pier.mirror || 1;
+        const dirX = -mirror * 0.5, dirZ = dirS * 0.866;
+        const leafLen = 54;
+        const hx = px - mirror * (PW / 2 - 3), hz = py + dirS * (PD / 2 - 1);
+        const lcx = hx + dirX * leafLen / 2, lcz = hz + dirZ * leafLen / 2;
+        const ry = Math.atan2(-dirZ, dirX);
+        parts.push(part(new THREE.BoxGeometry(leafLen, 68, 6), '#a9793a', lcx, h + 38, lcz, 0, ry, 0));
+        parts.push(part(new THREE.BoxGeometry(leafLen - 8, 6, 7.6), '#52493c', lcx, h + 52, lcz, 0, ry, 0));
+        parts.push(part(new THREE.BoxGeometry(leafLen - 8, 6, 7.6), '#52493c', lcx, h + 22, lcz, 0, ry, 0));
+        parts.push(part(new THREE.BoxGeometry(leafLen - 12, 4, 7.6), '#8a6a42', lcx, h + 70, lcz, 0, ry, 0));
+        const endX = hx + dirX * leafLen, endZ = hz + dirZ * leafLen;
+        parts.push(part(new THREE.SphereGeometry(3.6, 6, 5), '#52493c', endX - dirX * 9, h + 44, endZ - dirZ * 9));
+        parts.push(part(new THREE.BoxGeometry(12, 9, 10), '#52493c', hx + dirX * 3, h + 38, hz + dirZ * 3, 0, ry, 0));
+      }
+    }
+
+    for (let ti = 0; ti < towns.length; ti++) {
+      const layout = towns[ti];
+      const v = layout.v;
+      const h = scene3d.meshHeightRaw(v.x, v.y);
+      const theme = v.theme || {};
+      const roofHex = theme.roof || TOWN_ROOF_SLATE;
+      _tmpCol.setStyle(roofHex).multiplyScalar(0.74);
+      const roofDark = '#' + _tmpCol.getHexString();
+      const accent = theme.accent || '#e9a23b';
+      for (let i = 0; i < layout.wallRuns.length; i++) {
+        const r = layout.wallRuns[i];
+        if (r.side === 'S' || r.side === 'N') {
+          addWallRun(v.x + r.x0, r.y, v.x + r.x1, r.y, layout.wallTh, h, ti * 31 + i * 17 + 3);
+        } else {
+          addWallRun(r.x, v.y + r.y0, r.x, v.y + r.y1, layout.wallTh, h, ti * 37 + i * 19 + 7);
+        }
+      }
+      for (let i = 0; i < layout.towers.length; i++) {
+        const tw = layout.towers[i];
+        addTower(tw.x, tw.y, h, layout.towerR, roofDark, accent);
+      }
+      for (let i = 0; i < layout.gates.length; i++) {
+        addGate(layout.gates[i], v.x, v.y, h, layout, v, ti);
+      }
+    }
+
+    if (!parts.length) return;
+    const geo = mergeParts(parts);
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    scene3d.worldGroup.add(mesh);
+    scene3d._worldMeshes.push(mesh);
+  }
+
+  function buildTownGround(world, scene3d) {
+    const towns = world.townLayouts || [];
+    if (!towns.length) return;
+    const positions = [];
+    const colors = [];
+    const _tc = new THREE.Color();
+
+    function tri(ax, az, bx, bz, cx, cz, yy, colHex) {
+      // Auto-orient so the face points up (+Y normal) whatever the corner order.
+      const cross = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+      if (cross < 0) {
+        const tx = bx, tz = bz;
+        bx = cx; bz = cz; cx = tx; cz = tz;
+      }
+      _tc.setStyle(colHex);
+      const r = _tc.r, g = _tc.g, b = _tc.b;
+      positions.push(ax, yy, az, bx, yy, bz, cx, yy, cz);
+      colors.push(r, g, b, r, g, b, r, g, b);
+    }
+    function quad(ax, az, bx, bz, cx, cz, dx, dz, yy, colHex) {
+      tri(ax, az, bx, bz, cx, cz, yy, colHex);
+      tri(ax, az, cx, cz, dx, dz, yy, colHex);
+    }
+    function rect(x0, z0, x1, z1, yy, colHex) {
+      quad(x0, z0, x1, z0, x1, z1, x0, z1, yy, colHex);
+    }
+
+    function insideRound(x, z, halfX, halfY, r) {
+      const ax = Math.abs(x), az = Math.abs(z);
+      if (ax > halfX || az > halfY) return false;
+      if (ax <= halfX - r || az <= halfY - r) return true;
+      const cx = ax - (halfX - r), cz = az - (halfY - r);
+      return cx * cx + cz * cz <= r * r;
+    }
+
+    const cobblePal = ['#c9bfa8', '#bdb298', '#d2c8af', '#b0a68e', '#c4b99f', '#a89f88'];
+    const mortar = '#877e6b';
+    const curbLight = '#d6cbb0';
+    const curbDark = '#a89e83';
+
+    for (let ti = 0; ti < towns.length; ti++) {
+      const layout = towns[ti];
+      const v = layout.v;
+      const vx = v.x, vy = v.y;
+      const H = layout.H;
+      const padH = scene3d.meshHeightRaw(vx, vy);
+      const baseY = padH + 2.5;
+      const cobY = padH + 2.7;
+      const curbY = padH + 2.9;
+      const pav = layout.paving || { halfX: 260, halfY: 200, cornerR: 72, cell: 32 };
+      const halfX = pav.halfX, halfY = pav.halfY, cornerR = pav.cornerR;
+      const cols = Math.max(4, Math.round((halfX * 2) / pav.cell));
+      const rows = Math.max(4, Math.round((halfY * 2) / pav.cell));
+      const cellW = (halfX * 2) / cols, cellH = (halfY * 2) / rows;
+
+      // Cobbled square (rounded-rect paving): mortar underlay + inset stones.
+      for (let ry = 0; ry < rows; ry++) {
+        const z0 = -halfY + ry * cellH, z1 = z0 + cellH;
+        for (let rx = 0; rx < cols; rx++) {
+          const x0 = -halfX + rx * cellW, x1 = x0 + cellW;
+          const cIn = [insideRound(x0, z0, halfX, halfY, cornerR), insideRound(x1, z0, halfX, halfY, cornerR),
+            insideRound(x1, z1, halfX, halfY, cornerR), insideRound(x0, z1, halfX, halfY, cornerR)];
+          const anyIn = cIn[0] || cIn[1] || cIn[2] || cIn[3];
+          if (!anyIn) continue;
+          rect(vx + x0, vy + z0, vx + x1, vy + z1, baseY, mortar);
+          if (!(cIn[0] && cIn[1] && cIn[2] && cIn[3])) continue;
+          const ins = 3.2;
+          const hs = hash(vx + rx, vy + ry, 11 + ti * 3);
+          let col = cobblePal[Math.floor(hs * cobblePal.length) % cobblePal.length];
+          if (hs > 0.955) col = '#9aa47c'; // occasional mossy stone
+          rect(vx + x0 + ins, vy + z0 + ins, vx + x1 - ins, vy + z1 - ins, cobY, col);
+          // Lighter worn cap on some stones for a cobble highlight.
+          if (hs > 0.7) {
+            rect(vx + x0 + ins + 4, vy + z0 + ins + 4, vx + x1 - ins - 4, vy + z1 - ins - 4, cobY + 0.06,
+              cobblePal[(Math.floor(hs * 97) + 2) % cobblePal.length]);
+          }
+        }
+      }
+
+      // Curb ring framing the paving (light inner band, darker outer rim).
+      const rimW = 18, lightW = 12;
+      const sLane = layout.lanes[0] || { cx: 0, half: 62 };
+      const sCx = sLane.cx, sHalf = sLane.half;
+      const nLane = layout.lanes[1] && layout.lanes[1].open ? layout.lanes[1] : null;
+      const nCx = nLane ? nLane.cx : 0, nHalf = nLane ? nLane.half : 0;
+      const gapS = rimW, gapN = rimW;
+      // Bottom edge (south, z from halfY to halfY+rimW).
+      const edgeL = -(halfX - cornerR), edgeR = halfX - cornerR;
+      rect(vx + edgeL, vy + halfY, vx + sCx - sHalf - gapS, vy + halfY + lightW, curbY, curbLight);
+      rect(vx + sCx + sHalf + gapS, vy + halfY, vx + edgeR, vy + halfY + lightW, curbY, curbLight);
+      rect(vx + edgeL, vy + halfY + lightW, vx + sCx - sHalf - gapS, vy + halfY + rimW, curbY, curbDark);
+      rect(vx + sCx + sHalf + gapS, vy + halfY + lightW, vx + edgeR, vy + halfY + rimW, curbY, curbDark);
+      // Top edge (north, z from -halfY-rimW to -halfY).
+      if (nLane) {
+        rect(vx + edgeL, vy - halfY - lightW, vx + nCx - nHalf - gapN, vy - halfY, curbY, curbLight);
+        rect(vx + nCx + nHalf + gapN, vy - halfY - lightW, vx + edgeR, vy - halfY, curbY, curbLight);
+        rect(vx + edgeL, vy - halfY - rimW, vx + nCx - nHalf - gapN, vy - halfY - lightW, curbY, curbDark);
+        rect(vx + nCx + nHalf + gapN, vy - halfY - rimW, vx + edgeR, vy - halfY - lightW, curbY, curbDark);
+      } else {
+        rect(vx + edgeL, vy - halfY - lightW, vx + edgeR, vy - halfY, curbY, curbLight);
+        rect(vx + edgeL, vy - halfY - rimW, vx + edgeR, vy - halfY - lightW, curbY, curbDark);
+      }
+      // Left and right edges.
+      rect(vx - halfX - lightW, vy - (halfY - cornerR), vx - halfX, vy + (halfY - cornerR), curbY, curbLight);
+      rect(vx - halfX - rimW, vy - (halfY - cornerR), vx - halfX - lightW, vy + (halfY - cornerR), curbY, curbDark);
+      rect(vx + halfX, vy - (halfY - cornerR), vx + halfX + lightW, vy + (halfY - cornerR), curbY, curbLight);
+      rect(vx + halfX + lightW, vy - (halfY - cornerR), vx + halfX + rimW, vy + (halfY - cornerR), curbY, curbDark);
+
+      // Corner curb arcs.
+      const cornerDefs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+      for (let c = 0; c < cornerDefs.length; c++) {
+        const sx = cornerDefs[c][0], sz = cornerDefs[c][1];
+        const ccx = sx * (halfX - cornerR), ccz = sz * (halfY - cornerR);
+        // Arc angle range for the quadrant (sweeps a quarter circle).
+        const a0 = sx > 0 ? (sz > 0 ? 0 : -Math.PI / 2) : (sz > 0 ? Math.PI / 2 : Math.PI);
+        const a1 = a0 + Math.PI / 2;
+        const segs = 8;
+        for (let s = 0; s < segs; s++) {
+          const t0 = a0 + (a1 - a0) * (s / segs), t1 = a0 + (a1 - a0) * ((s + 1) / segs);
+          const cos0 = Math.cos(t0), sin0 = Math.sin(t0), cos1 = Math.cos(t1), sin1 = Math.sin(t1);
+          // Inner light band (r..r+lightW) and outer dark rim (r+lightW..r+rimW).
+          quad(vx + ccx + cornerR * cos0, vy + ccz + cornerR * sin0,
+            vx + ccx + (cornerR + lightW) * cos0, vy + ccz + (cornerR + lightW) * sin0,
+            vx + ccx + (cornerR + lightW) * cos1, vy + ccz + (cornerR + lightW) * sin1,
+            vx + ccx + cornerR * cos1, vy + ccz + cornerR * sin1, curbY, curbLight);
+          quad(vx + ccx + (cornerR + lightW) * cos0, vy + ccz + (cornerR + lightW) * sin0,
+            vx + ccx + (cornerR + rimW) * cos0, vy + ccz + (cornerR + rimW) * sin0,
+            vx + ccx + (cornerR + rimW) * cos1, vy + ccz + (cornerR + rimW) * sin1,
+            vx + ccx + (cornerR + lightW) * cos1, vy + ccz + (cornerR + lightW) * sin1, curbY, curbDark);
+        }
+      }
+
+      // Cobbled lanes running from the paving out through the road gates.
+      function addLane(cx, half, zFrom, zTo) {
+        const laneW = half * 2;
+        const lx0 = cx - half, lx1 = cx + half;
+        const len = zTo - zFrom;
+        if (len <= 0) return;
+        rect(vx + lx0, vy + zFrom, vx + lx1, vy + zTo, baseY, mortar);
+        const lCols = 4;
+        const lRows = Math.max(2, Math.round(len / 30));
+        const lcw = laneW / lCols, lch = len / lRows;
+        for (let ry = 0; ry < lRows; ry++) {
+          const z0 = zFrom + ry * lch, z1 = z0 + lch;
+          for (let rx = 0; rx < lCols; rx++) {
+            const x0 = lx0 + rx * lcw, x1 = x0 + lcw;
+            const ins = 2.6;
+            const hs = hash(vx + x0, vy + z0, 23 + ti * 5);
+            let col = cobblePal[Math.floor(hs * cobblePal.length) % cobblePal.length];
+            if (hs > 0.95) col = '#9aa47c';
+            rect(vx + x0 + ins, vy + z0 + ins, vx + x1 - ins, vy + z1 - ins, cobY, col);
+            if (hs > 0.7) {
+              rect(vx + x0 + ins + 3.5, vy + z0 + ins + 3.5, vx + x1 - ins - 3.5, vy + z1 - ins - 3.5,
+                cobY + 0.06, cobblePal[(Math.floor(hs * 89) + 3) % cobblePal.length]);
+            }
+          }
+        }
+        // Stone curbs flanking the lane.
+        rect(vx + lx0 - rimW, vy + zFrom, vx + lx0 - lightW, vy + zTo, curbY, curbDark);
+        rect(vx + lx0 - lightW, vy + zFrom, vx + lx0, vy + zTo, curbY, curbLight);
+        rect(vx + lx1 + lightW, vy + zFrom, vx + lx1 + rimW, vy + zTo, curbY, curbDark);
+        rect(vx + lx1, vy + zFrom, vx + lx1 + lightW, vy + zTo, curbY, curbLight);
+      }
+      addLane(sCx, sHalf, halfY, H + 12);
+      if (nLane) addLane(nCx, nHalf, -(H + 12), -halfY);
+    }
+
+    if (!positions.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     scene3d.worldGroup.add(mesh);
     scene3d._worldMeshes.push(mesh);
   }
@@ -1820,12 +2194,13 @@
     const parts = [];
     const ruined = style === 'ruined';
     const slate = style === 'slate';
+    const red = style === 'red';
     const wallCol = ruined ? '#d9cba8' : (slate ? '#efe5d0' : '#f4e7c2');
-    const roofTop = slate ? '#7b9bc8' : '#edc473';
-    const roofMid = slate ? '#6585b4' : '#ddae52';
-    const roofLow = slate ? '#54739e' : '#c8953c';
-    const ridgeCol = slate ? '#48628a' : '#b98534';
-    const shutterCol = slate ? '#6f9bb5' : '#7da060';
+    const roofTop = slate ? '#7b9bc8' : (red ? '#c25a40' : '#edc473');
+    const roofMid = slate ? '#6585b4' : (red ? '#ad4c36' : '#ddae52');
+    const roofLow = slate ? '#54739e' : (red ? '#943e2b' : '#c8953c');
+    const ridgeCol = slate ? '#48628a' : (red ? '#7c3222' : '#b98534');
+    const shutterCol = slate ? '#6f9bb5' : (red ? '#6f9b55' : '#7da060');
     const timber = TIMBER_DARK;
     const timberB = TIMBER_MID;
 
@@ -1935,8 +2310,8 @@
     } else {
       // Ridge cap and eave lip.
       parts.push(part(new THREE.BoxGeometry(318, 14, 24), ridgeCol, 0, 276, 0));
-      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : '#a9792f', 0, 163, 99, A, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : '#a9792f', 0, 163, -99, -A, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : (red ? '#7a3a2a' : '#a9792f'), 0, 163, 99, A, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : (red ? '#7a3a2a' : '#a9792f'), 0, 163, -99, -A, 0, 0));
     }
     // Gable ends (stepped plaster triangles with timber trim and attic window).
     for (let side = -1; side <= 1; side += 2) {
@@ -1973,6 +2348,753 @@
     parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 46, 40, 112));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 20, 4, 1), '#5d8a3a', -44, 30, 112));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 46, 28, 112));
+    return mergeParts(parts);
+  }
+
+  // ---- town buildings ------------------------------------------------------
+  // All town buildings are centered on their local origin, face +Z (the cobbled
+  // square) and match the collision footprints declared in RS.TOWN.footprints.
+
+  // Two-storey timber-framed inn/tavern: stone base course, cream plaster,
+  // jetty beam, red-brown or blue-teal slate roof, warm windows, oak door, a
+  // chimney and a bracketed hanging sign (golden saw blade or silver fish).
+  function buildTavern(variant) {
+    const fish = variant === 'fish';
+    const parts = [];
+    const wallCol = fish ? '#f3ebd9' : '#f5e6c0';
+    const roofTop = fish ? '#6f9fc0' : '#c25a40';
+    const roofMid = fish ? '#5a88aa' : '#ad4c36';
+    const roofLow = fish ? '#4a7596' : '#943e2b';
+    const ridgeCol = fish ? '#3f6484' : '#7c3222';
+    const eaveCol = fish ? '#365575' : '#7a3a2a';
+    const accent = fish ? '#5fc4e8' : '#e9a23b';
+    const shutterCol = fish ? '#5f9bb8' : '#7da060';
+    const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
+
+    // Foundation plinth, stone base course and doorstep.
+    parts.push(part(new THREE.BoxGeometry(320, 16, 248), '#9c9582', 0, 8, 0));
+    parts.push(part(new THREE.BoxGeometry(296, 12, 232), '#b6ac94', 0, 16, 0));
+    parts.push(part(new THREE.BoxGeometry(96, 8, 36), '#b6ac94', 0, 4, 114));
+    parts.push(part(new THREE.BoxGeometry(74, 8, 26), '#c9bfa5', 0, 12, 106));
+    // Stone ground-floor band + cream plaster ground floor.
+    parts.push(part(new THREE.BoxGeometry(296, 46, 212), '#c3b494', 0, 37, 0));
+    parts.push(part(new THREE.BoxGeometry(288, 90, 208), wallCol, 0, 103, 0));
+    // Timber sill beam, jetty ledge beam and upper-storey plaster.
+    parts.push(part(new THREE.BoxGeometry(296, 12, 214), timber, 0, 149, 0));
+    parts.push(part(new THREE.BoxGeometry(302, 10, 220), timberL, 0, 157, 0));
+    parts.push(part(new THREE.BoxGeometry(276, 96, 198), wallCol, 0, 207, 0));
+    parts.push(part(new THREE.BoxGeometry(282, 12, 202), timberB, 0, 257, 0));
+    // Timber corner posts and half-timbered studs/braces on the front.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(14, 164, 14), timber, sx * 138, 96, 100));
+      parts.push(part(new THREE.BoxGeometry(14, 104, 14), timber, sx * 130, 208, 100));
+    }
+    parts.push(part(new THREE.BoxGeometry(12, 92, 8), timber, -62, 208, 100.8, 0, 0, 0.55));
+    parts.push(part(new THREE.BoxGeometry(12, 92, 8), timber, 62, 208, 100.8, 0, 0, -0.55));
+    parts.push(part(new THREE.BoxGeometry(10, 94, 8), timberB, 0, 208, 100.8));
+    parts.push(part(new THREE.BoxGeometry(9, 94, 8), timberB, -96, 208, 100.8));
+    parts.push(part(new THREE.BoxGeometry(9, 94, 8), timberB, 96, 208, 100.8));
+    // Side-wall studs and rails.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(10, 130, 12), timberB, sx * 144, 90, 46));
+      parts.push(part(new THREE.BoxGeometry(10, 130, 12), timberB, sx * 144, 90, -46));
+      parts.push(part(new THREE.BoxGeometry(10, 96, 12), timberB, sx * 141, 206, 0));
+    }
+
+    // Pitched roof: three overlapping bands per slope + ridge cap and eave lips.
+    const ridgeY = 392, eaveY = 262, eaveZ = 124;
+    const slope = Math.atan2(ridgeY - eaveY, eaveZ);
+    const strips = [
+      { z: 26, col: roofTop },
+      { z: 64, col: roofMid },
+      { z: 101, col: roofLow }
+    ];
+    for (let s = 0; s < strips.length; s++) {
+      const st = strips[s];
+      const sy = ridgeY - (ridgeY - eaveY) * st.z / eaveZ;
+      for (let side = -1; side <= 1; side += 2) {
+        parts.push(part(new THREE.BoxGeometry(324, 10, 54), st.col, 0, sy, side * st.z, side > 0 ? slope : -slope, 0, 0));
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(330, 14, 22), ridgeCol, 0, ridgeY + 7, 0));
+    parts.push(part(new THREE.BoxGeometry(322, 6, 12), eaveCol, 0, eaveY - 2, eaveZ, slope, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(322, 6, 12), eaveCol, 0, eaveY - 2, -eaveZ, -slope, 0, 0));
+    // Gable ends: stepped plaster triangles, timber trim and attic windows.
+    for (let side = -1; side <= 1; side += 2) {
+      const gx = side * 160;
+      parts.push(part(new THREE.BoxGeometry(10, 70, 168), wallCol, gx, 296, 0));
+      parts.push(part(new THREE.BoxGeometry(10, 60, 100), wallCol, gx, 356, 0));
+      parts.push(part(new THREE.BoxGeometry(14, 150, 14), timber, gx + side * 1, 195, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 40, 40), '#6a4222', gx + side * 5, 300, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 32, 32), '#ffdf95', gx + side * 5.8, 300, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 32, 4), '#6a4222', gx + side * 6, 300, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 32), '#6a4222', gx + side * 6, 300, 0));
+    }
+
+    // Oak front door with timber jambs, lintel, iron straps and golden handle.
+    parts.push(part(new THREE.BoxGeometry(56, 96, 8), '#7c4a26', 0, 67, 107.5));
+    parts.push(part(new THREE.BoxGeometry(10, 104, 12), '#6a4222', -31, 70, 108));
+    parts.push(part(new THREE.BoxGeometry(10, 104, 12), '#6a4222', 31, 70, 108));
+    parts.push(part(new THREE.BoxGeometry(80, 12, 14), '#6a4222', 0, 121, 108));
+    parts.push(part(new THREE.BoxGeometry(40, 5, 3), '#52493c', -10, 84, 111.5));
+    parts.push(part(new THREE.BoxGeometry(40, 5, 3), '#52493c', -10, 56, 111.5));
+    parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', 16, 68, 112));
+
+    // Ground-floor windows (warm amber glass, timber frames, mullions, shutters).
+    for (let side = -1; side <= 1; side += 2) {
+      const wx = side * 88;
+      parts.push(part(new THREE.BoxGeometry(58, 56, 6), '#6a4222', wx, 94, 104.5));
+      parts.push(part(new THREE.BoxGeometry(46, 46, 5), '#ffdf95', wx, 94, 106));
+      parts.push(part(new THREE.BoxGeometry(4, 46, 3), '#6a4222', wx, 94, 108));
+      parts.push(part(new THREE.BoxGeometry(46, 4, 3), '#6a4222', wx, 94, 108));
+      parts.push(part(new THREE.BoxGeometry(60, 6, 12), '#8a5a30', wx, 64, 107));
+      parts.push(part(new THREE.BoxGeometry(14, 48, 4), shutterCol, wx + side * 33, 94, 105.8));
+    }
+    // Upper-storey windows.
+    for (let side = -1; side <= 1; side += 2) {
+      const wx = side * 84;
+      parts.push(part(new THREE.BoxGeometry(52, 48, 6), '#6a4222', wx, 208, 100.5));
+      parts.push(part(new THREE.BoxGeometry(40, 38, 5), '#ffe8a8', wx, 208, 102));
+      parts.push(part(new THREE.BoxGeometry(4, 38, 3), '#6a4222', wx, 208, 104));
+      parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', wx, 208, 104));
+      parts.push(part(new THREE.BoxGeometry(54, 5, 10), '#8a5a30', wx, 181, 103));
+    }
+    // Side windows on both gable walls.
+    for (let side = -1; side <= 1; side += 2) {
+      const xw = side * 146;
+      parts.push(part(new THREE.BoxGeometry(5, 50, 46), '#6a4222', xw, 94, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 40, 36), '#ffdf95', xw + side * 1.2, 94, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 40, 4), '#6a4222', xw + side * 1.8, 94, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 36), '#6a4222', xw + side * 1.8, 94, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 42, 38), '#6a4222', side * 142, 208, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 34, 30), '#ffe8a8', side * 142.8, 208, 0));
+    }
+
+    // Chimney on the front roof slope (stone stack with cap and golden finial).
+    parts.push(part(new THREE.BoxGeometry(56, 70, 56), '#b7b0a2', 104, 330, 48));
+    parts.push(part(new THREE.BoxGeometry(48, 44, 48), '#c3bcad', 104, 382, 48));
+    parts.push(part(new THREE.BoxGeometry(58, 10, 58), '#8f897d', 104, 408, 48));
+    parts.push(part(new THREE.BoxGeometry(48, 6, 48), '#6f6a5f', 104, 413, 48));
+    parts.push(part(new THREE.BoxGeometry(4, 26, 4), '#6f5632', 104, 432, 48));
+    parts.push(part(new THREE.BoxGeometry(22, 10, 3), accent, 114, 444, 48, 0, 0, 0.15));
+
+    // Bracketed hanging tavern sign (saw blade for Lumber, fish for Stilt).
+    parts.push(part(new THREE.BoxGeometry(7, 7, 74), timber, -116, 240, 130, -0.14, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(7, 7, 44), timberB, -116, 222, 110, 0.55, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(3, 24, 3), '#52493c', -116, 232, 166));
+    parts.push(part(new THREE.BoxGeometry(78, 54, 5), '#f7ecd0', -116, 204, 166));
+    parts.push(part(new THREE.BoxGeometry(84, 6, 6), timber, -116, 233, 166.5));
+    parts.push(part(new THREE.BoxGeometry(84, 6, 6), timber, -116, 175, 166.5));
+    parts.push(part(new THREE.BoxGeometry(6, 64, 6), timber, -155, 204, 166.5));
+    parts.push(part(new THREE.BoxGeometry(6, 64, 6), timber, -77, 204, 166.5));
+    if (fish) {
+      // Painted silver fish on the board.
+      parts.push(part(new THREE.SphereGeometry(12, 8, 5), '#5fc4e8', -114, 206, 170, 0, 0, 0, 1.9, 0.85, 0.35));
+      parts.push(part(new THREE.BoxGeometry(20, 26, 4), '#3f9ac4', -90, 206, 170, 0, 0, 0.62, 1, 1, 1));
+      parts.push(part(new THREE.BoxGeometry(22, 14, 4), '#7fdcf4', -116, 206, 170.6));
+      parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#2a2f36', -128, 209, 171));
+      parts.push(part(new THREE.BoxGeometry(46, 4, 3), '#3f86b8', -114, 187, 170));
+      parts.push(part(new THREE.BoxGeometry(30, 4, 3), '#3f86b8', -104, 180, 170));
+    } else {
+      // Painted golden saw blade on the board.
+      parts.push(part(new THREE.BoxGeometry(44, 16, 4), '#e9a23b', -114, 206, 170, 0, 0, 0.28));
+      parts.push(part(new THREE.BoxGeometry(38, 7, 4), '#ffd166', -114, 206, 170.5, 0, 0, 0.28));
+      parts.push(part(new THREE.BoxGeometry(16, 10, 4), '#a9792f', -88, 192, 170, 0, 0, -0.5));
+      parts.push(part(new THREE.BoxGeometry(22, 6, 4), '#7a4e28', -92, 216, 170));
+      for (let t = -2; t <= 2; t++) {
+        parts.push(part(new THREE.BoxGeometry(7, 8, 4), '#c9862c', -116 + t * 7.2, 196 + t * 1.5, 170));
+      }
+      parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#7a4e28', -142, 217, 171));
+    }
+    // Door lantern on an iron bracket beside the doorway.
+    parts.push(part(new THREE.BoxGeometry(5, 5, 30), '#52493c', 54, 132, 112));
+    parts.push(part(new THREE.BoxGeometry(3, 14, 3), '#52493c', 54, 124, 126));
+    parts.push(part(new THREE.BoxGeometry(18, 22, 18), '#3e3526', 54, 110, 126));
+    parts.push(part(new THREE.BoxGeometry(12, 15, 12), '#ffe6a0', 54, 110, 127));
+    parts.push(part(new THREE.BoxGeometry(20, 4, 20), '#52493c', 54, 122, 126));
+
+    // Moss, ivy and doorstep flowers; casks by the door.
+    parts.push(part(new THREE.BoxGeometry(60, 7, 60), MOSS_B, -142, 18, 80));
+    parts.push(part(new THREE.BoxGeometry(9, 62, 4), MOSS_B, -128, 250, 101));
+    parts.push(part(new THREE.BoxGeometry(70, 8, 70), MOSS_A, 112, 300, 30));
+    parts.push(part(new THREE.IcosahedronGeometry(7, 0), '#e9a8b8', -50, 46, 116));
+    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 42, 42, 114));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 20, 4, 1), '#5d8a3a', -50, 32, 116));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 42, 30, 114));
+    parts.push(part(new THREE.CylinderGeometry(15, 17, 30, 7, 1), '#8a5a30', -138, 31, 114));
+    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 7, 1), '#52493c', -138, 24, 114));
+    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 7, 1), '#52493c', -138, 36, 114));
+    parts.push(part(new THREE.CylinderGeometry(13, 15, 26, 7, 1), '#7a4e28', -118, 29, 120));
+    parts.push(part(new THREE.CylinderGeometry(14, 14, 4, 7, 1), '#52493c', -118, 30, 120));
+    return mergeParts(parts);
+  }
+
+  // Stone-and-timber smithy: stone forge hall with an open front bay, glowing
+  // forge hearth and tall chimney, iron anvil on a stone block, tool rack and a
+  // slate roof. The forge hearth sits at local (-82, 92) — the flame anchor in
+  // world.js matches this position.
+  function buildSmithy() {
+    const parts = [];
+    const stoneA = '#cbbd9d', stoneB = '#b9ab8a', stoneC = '#ded2b2';
+    const slateTop = '#7b9bc8', slateMid = '#6585b4', slateLow = '#54739e', slateRidge = '#48628a';
+    const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
+
+    // Foundation plinth and worn stone step.
+    parts.push(part(new THREE.BoxGeometry(290, 14, 260), '#9c9582', 0, 7, 0));
+    parts.push(part(new THREE.BoxGeometry(270, 10, 240), '#b6ac94', 0, 15, 0));
+    parts.push(part(new THREE.BoxGeometry(88, 8, 32), '#b6ac94', 62, 4, 118));
+
+    // Stone forge hall at the back with a base course; stone corner piers at
+    // the open front bay.
+    parts.push(part(new THREE.BoxGeometry(270, 150, 170), stoneA, 0, 90, -40));
+    parts.push(part(new THREE.BoxGeometry(274, 44, 174), stoneB, 0, 40, -40));
+    parts.push(part(new THREE.BoxGeometry(36, 166, 36), stoneC, -128, 98, 114));
+    parts.push(part(new THREE.BoxGeometry(36, 166, 36), stoneC, 128, 98, 114));
+    parts.push(part(new THREE.BoxGeometry(38, 12, 40), '#e8dcbd', -128, 178, 114));
+    parts.push(part(new THREE.BoxGeometry(38, 12, 40), '#e8dcbd', 128, 178, 114));
+    // Brick courses on the forge-hall front wall (z = 45).
+    addBrickCourseX(parts, -135, 135, 49, 92, 34, 8, 5, STONE_PALETTE, true, 4);
+    // Timber front lintel, centre post and lintel beam.
+    parts.push(part(new THREE.BoxGeometry(290, 16, 24), timber, 0, 170, 118));
+    parts.push(part(new THREE.BoxGeometry(16, 160, 16), timber, 8, 90, 118));
+    parts.push(part(new THREE.BoxGeometry(10, 10, 22), timberB, 8, 132, 118));
+    parts.push(part(new THREE.BoxGeometry(60, 10, 12), timberB, -96, 160, 120));
+
+    // Forge hearth (front-left bay): stone base, iron rim, glowing coal bed and
+    // embers, with a chimney breast rising to the stack above the roof.
+    parts.push(part(new THREE.BoxGeometry(88, 34, 68), '#8f8570', -82, 24, 86));
+    parts.push(part(new THREE.BoxGeometry(74, 8, 56), '#5e5647', -82, 42, 86));
+    parts.push(part(new THREE.BoxGeometry(64, 6, 46), '#ff923a', -82, 46, 86));
+    parts.push(part(new THREE.BoxGeometry(40, 4, 28), '#ffe36a', -82, 50, 86));
+    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#c9c2ae', -118, 24, 70, 0.3, 0.7, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b7ac94', -52, 22, 72, 0.2, 1.1, 0.3));
+    parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#ffb056', -60, 54, 76, 0.4, 0.6, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#ffcf6a', -96, 55, 82, 0.2, 0.9, 0.3));
+    parts.push(part(new THREE.DodecahedronGeometry(5, 0), '#ff923a', -70, 55, 92, 0.5, 1.4, 0.2));
+    parts.push(part(new THREE.BoxGeometry(80, 146, 26), stoneB, -82, 90, 50));
+    parts.push(part(new THREE.BoxGeometry(86, 16, 30), '#e2d6b7', -82, 168, 50));
+    // Tall forge chimney stack through the roof (smoke-tinted cap).
+    parts.push(part(new THREE.BoxGeometry(60, 74, 60), stoneB, -82, 300, 46));
+    parts.push(part(new THREE.BoxGeometry(54, 34, 54), stoneA, -82, 360, 46));
+    parts.push(part(new THREE.BoxGeometry(46, 30, 46), stoneB, -82, 394, 46));
+    parts.push(part(new THREE.BoxGeometry(66, 10, 66), '#8f897d', -82, 418, 46));
+    parts.push(part(new THREE.BoxGeometry(50, 6, 50), '#6f6a5f', -82, 423, 46));
+
+    // Anvil on a stone pedestal in the open working bay (front-right).
+    parts.push(part(new THREE.BoxGeometry(48, 36, 48), '#c3b494', 86, 20, 62));
+    parts.push(part(new THREE.BoxGeometry(40, 9, 24), '#4f5a66', 86, 45, 62));
+    parts.push(part(new THREE.BoxGeometry(62, 15, 28), '#5c6a78', 86, 53, 62));
+    parts.push(part(new THREE.BoxGeometry(26, 10, 14), '#4f5a66', 118, 53, 62, 0, 0, -0.22));
+    parts.push(part(new THREE.BoxGeometry(72, 6, 24), '#8fa0b0', 86, 62, 62));
+    parts.push(part(new THREE.BoxGeometry(44, 4, 11), '#ffb45a', 86, 66, 62));
+    parts.push(part(new THREE.BoxGeometry(30, 4, 8), '#ffe36a', 86, 68.4, 62));
+    // Tool rack on the right pier: hammer and tongs.
+    parts.push(part(new THREE.BoxGeometry(8, 36, 8), timber, 138, 116, 126, 0, 0, 0.42));
+    parts.push(part(new THREE.BoxGeometry(24, 12, 12), '#5c6a78', 150, 132, 126, 0, 0, 0.42));
+    parts.push(part(new THREE.BoxGeometry(6, 34, 6), '#3e444d', 124, 116, 130, 0.2, 0, -0.3));
+    parts.push(part(new THREE.BoxGeometry(6, 26, 6), '#3e444d', 118, 116, 130, -0.2, 0, -0.3));
+    // Emblem plaque on the left pier: golden hammer.
+    parts.push(part(new THREE.BoxGeometry(62, 40, 4), timberL, -128, 132, 134));
+    parts.push(part(new THREE.BoxGeometry(24, 12, 3), '#ffd166', -128, 136, 136));
+    parts.push(part(new THREE.BoxGeometry(6, 24, 3), '#ffd166', -128, 124, 136));
+    parts.push(part(new THREE.BoxGeometry(66, 5, 4), timber, -128, 154, 134.5));
+    parts.push(part(new THREE.BoxGeometry(66, 5, 4), timber, -128, 110, 134.5));
+
+    // Pitched slate roof (ridge along X), ridge cap, eave lips and gables.
+    const ridgeY = 300, eaveY = 190, eaveZ = 130;
+    const slope = Math.atan2(ridgeY - eaveY, eaveZ);
+    const strips = [
+      { z: 26, col: slateTop },
+      { z: 64, col: slateMid },
+      { z: 101, col: slateLow }
+    ];
+    for (let s = 0; s < strips.length; s++) {
+      const st = strips[s];
+      const sy = ridgeY - (ridgeY - eaveY) * st.z / eaveZ;
+      for (let side = -1; side <= 1; side += 2) {
+        parts.push(part(new THREE.BoxGeometry(300, 10, 54), st.col, 0, sy, side * st.z, side > 0 ? slope : -slope, 0, 0));
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(306, 14, 22), slateRidge, 0, ridgeY + 7, 0));
+    parts.push(part(new THREE.BoxGeometry(298, 6, 12), '#365575', 0, eaveY - 2, eaveZ, slope, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(298, 6, 12), '#365575', 0, eaveY - 2, -eaveZ, -slope, 0, 0));
+    for (let side = -1; side <= 1; side += 2) {
+      const gx = side * 145;
+      parts.push(part(new THREE.BoxGeometry(10, 74, 130), stoneA, gx, 228, 0));
+      parts.push(part(new THREE.BoxGeometry(10, 50, 72), stoneA, gx, 284, 0));
+      parts.push(part(new THREE.BoxGeometry(12, 110, 12), timberB, gx + side * 1, 236, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 34, 34), '#6a4222', gx + side * 5, 244, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 26, 26), '#ffdf95', gx + side * 5.8, 244, 0));
+    }
+    // Side windows of the forge hall and a back window.
+    for (let side = -1; side <= 1; side += 2) {
+      const xw = side * 136;
+      parts.push(part(new THREE.BoxGeometry(5, 48, 44), '#6a4222', xw, 96, -58));
+      parts.push(part(new THREE.BoxGeometry(4, 38, 34), '#ffdf95', xw + side * 1.2, 96, -58));
+      parts.push(part(new THREE.BoxGeometry(3, 38, 4), '#6a4222', xw + side * 1.8, 96, -58));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 34), '#6a4222', xw + side * 1.8, 96, -58));
+    }
+    parts.push(part(new THREE.BoxGeometry(54, 44, 5), '#6a4222', 0, 96, -122.5));
+    parts.push(part(new THREE.BoxGeometry(44, 36, 4), '#ffdf95', 0, 96, -123.2));
+    parts.push(part(new THREE.BoxGeometry(4, 36, 3), '#6a4222', 0, 96, -123.8));
+    parts.push(part(new THREE.BoxGeometry(44, 4, 3), '#6a4222', 0, 96, -123.8));
+
+    // Moss, ivy and flowers at the forge doorstep.
+    parts.push(part(new THREE.BoxGeometry(60, 8, 60), MOSS_B, -130, 180, 100));
+    parts.push(part(new THREE.BoxGeometry(50, 7, 40), MOSS_C, 60, 18, 118));
+    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', 30, 44, 124));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 30, 30, 124));
+    return mergeParts(parts);
+  }
+
+  // Stone guardhouse: coursed masonry keep with a flat crenellated roof, a
+  // round corner turret with a slate spire and golden banner, oak door, shield
+  // plaque, warm windows and door lanterns.
+  function buildGuardhouse() {
+    const parts = [];
+    const stoneA = '#cbbd9d', stoneB = '#b9ab8a', stoneC = '#ded2b2';
+    const slateTop = '#7b9bc8', slateMid = '#6585b4', slateLow = '#54739e', slateRidge = '#48628a';
+    const timber = TIMBER_DARK, timberB = TIMBER_MID;
+
+    // Foundation plinth, base band and doorstep.
+    parts.push(part(new THREE.BoxGeometry(300, 14, 236), '#9c9582', 0, 7, 0));
+    parts.push(part(new THREE.BoxGeometry(284, 10, 220), '#b6ac94', 0, 15, 0));
+    parts.push(part(new THREE.BoxGeometry(92, 8, 34), '#b6ac94', 0, 4, 108));
+    parts.push(part(new THREE.BoxGeometry(72, 8, 26), '#c9bfa5', 0, 12, 100));
+
+    // Stone keep body: base course, main walls, coursed brick rows on the front.
+    parts.push(part(new THREE.BoxGeometry(276, 44, 212), stoneB, 0, 38, 0));
+    parts.push(part(new THREE.BoxGeometry(268, 124, 204), stoneA, 0, 94, 0));
+    // Corner quoins.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(22, 164, 22), stoneC, sx * 130, 94, 100));
+    }
+    // Parapet band and flat roof deck.
+    parts.push(part(new THREE.BoxGeometry(284, 22, 220), stoneC, 0, 172, 0));
+    parts.push(part(new THREE.BoxGeometry(250, 8, 186), '#9a937d', 0, 186, 0));
+    // Crenellation merlons (front-right merlon sits under the turret).
+    for (let m = -2; m <= 2; m++) {
+      if (m !== 2) parts.push(part(new THREE.BoxGeometry(32, 28, 24), stoneC, m * 52, 200, 104));
+      parts.push(part(new THREE.BoxGeometry(32, 28, 24), stoneC, m * 52, 200, -104));
+    }
+    for (let m = -1; m <= 1; m++) {
+      parts.push(part(new THREE.BoxGeometry(24, 28, 32), stoneC, 122, 200, m * 64));
+      parts.push(part(new THREE.BoxGeometry(24, 28, 32), stoneC, -122, 200, m * 64));
+    }
+
+    // Round corner turret (front-right) with slate spire, golden finial and banner.
+    parts.push(part(new THREE.CylinderGeometry(44, 48, 18, 8, 1), stoneB, 104, 22, 66));
+    parts.push(part(new THREE.CylinderGeometry(38, 44, 150, 8, 1), stoneA, 104, 112, 66));
+    parts.push(part(new THREE.CylinderGeometry(41, 43, 10, 8, 1), stoneC, 104, 164, 66));
+    parts.push(part(new THREE.CylinderGeometry(42, 42, 16, 8, 1), stoneC, 104, 196, 66));
+    parts.push(part(new THREE.CylinderGeometry(34, 36, 6, 8, 1), '#9a937d', 104, 207, 66));
+    parts.push(part(new THREE.ConeGeometry(46, 58, 8, 1), slateLow, 104, 240, 66));
+    parts.push(part(new THREE.ConeGeometry(38, 14, 8, 1), slateMid, 104, 226, 66));
+    parts.push(part(new THREE.BoxGeometry(12, 46, 5), '#4f4637', 104, 134, 104));
+    parts.push(part(new THREE.SphereGeometry(7, 6, 5), '#ffd166', 104, 272, 66));
+    parts.push(part(new THREE.CylinderGeometry(2.5, 3, 68, 5, 1), '#6f5632', 104, 304, 66));
+    parts.push(part(new THREE.BoxGeometry(38, 22, 3), '#ffd166', 123, 328, 66, 0, 0, 0.08));
+    parts.push(part(new THREE.BoxGeometry(14, 4, 4), '#7c4a26', 123, 328, 68));
+    parts.push(part(new THREE.BoxGeometry(4, 14, 4), '#7c4a26', 123, 328, 68));
+
+    // Oak front door with stone jambs, lintel and iron straps.
+    parts.push(part(new THREE.BoxGeometry(56, 92, 8), '#7c4a26', 0, 60, 103.5));
+    parts.push(part(new THREE.BoxGeometry(12, 100, 14), stoneC, -32, 64, 104));
+    parts.push(part(new THREE.BoxGeometry(12, 100, 14), stoneC, 32, 64, 104));
+    parts.push(part(new THREE.BoxGeometry(82, 12, 16), '#e2d6b7', 0, 114, 104));
+    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 82, 107.8));
+    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 50, 107.8));
+    parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', 16, 64, 108.2));
+    // Golden shield plaque above the doorway.
+    parts.push(part(new THREE.BoxGeometry(58, 46, 5), '#7c4a26', 0, 148, 104));
+    parts.push(part(new THREE.BoxGeometry(50, 38, 4), '#ffd166', 0, 148, 105.5));
+    parts.push(part(new THREE.BoxGeometry(50, 12, 4), '#c98a2a', 0, 134, 105.8));
+    parts.push(part(new THREE.BoxGeometry(10, 24, 4), '#7c4a26', 0, 150, 106.2));
+    parts.push(part(new THREE.BoxGeometry(24, 8, 4), '#7c4a26', 0, 142, 106.2));
+    // Front windows.
+    for (let side = -1; side <= 1; side += 2) {
+      const wx = side * 84;
+      parts.push(part(new THREE.BoxGeometry(50, 46, 6), '#6a4222', wx, 126, 103.2));
+      parts.push(part(new THREE.BoxGeometry(40, 36, 5), '#ffe8a8', wx, 126, 104.6));
+      parts.push(part(new THREE.BoxGeometry(4, 36, 3), '#6a4222', wx, 126, 106.4));
+      parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', wx, 126, 106.4));
+      parts.push(part(new THREE.BoxGeometry(52, 6, 12), '#8a5a30', wx, 99, 105));
+    }
+    // Door lanterns on iron brackets.
+    for (let side = -1; side <= 1; side += 2) {
+      const lx = side * 58;
+      parts.push(part(new THREE.BoxGeometry(4, 4, 22), '#52493c', lx, 150, 110));
+      parts.push(part(new THREE.BoxGeometry(3, 12, 3), '#52493c', lx, 144, 120));
+      parts.push(part(new THREE.BoxGeometry(15, 19, 15), '#3e3526', lx, 132, 120));
+      parts.push(part(new THREE.BoxGeometry(10, 13, 10), '#ffe6a0', lx, 132, 121));
+      parts.push(part(new THREE.BoxGeometry(17, 4, 17), '#52493c', lx, 142, 120));
+    }
+    // Side and back windows.
+    for (let side = -1; side <= 1; side += 2) {
+      const xw = side * 136;
+      parts.push(part(new THREE.BoxGeometry(5, 46, 42), '#6a4222', xw, 96, -30));
+      parts.push(part(new THREE.BoxGeometry(4, 36, 32), '#ffdf95', xw + side * 1.2, 96, -30));
+      parts.push(part(new THREE.BoxGeometry(3, 36, 4), '#6a4222', xw + side * 1.8, 96, -30));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 32), '#6a4222', xw + side * 1.8, 96, -30));
+    }
+    parts.push(part(new THREE.BoxGeometry(50, 42, 5), '#6a4222', 0, 96, -102.5));
+    parts.push(part(new THREE.BoxGeometry(40, 32, 4), '#ffdf95', 0, 96, -103.2));
+    parts.push(part(new THREE.BoxGeometry(4, 32, 3), '#6a4222', 0, 96, -103.8));
+    parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', 0, 96, -103.8));
+
+    // Moss, ivy and doorstep flowers.
+    parts.push(part(new THREE.BoxGeometry(60, 7, 60), MOSS_B, -132, 18, 80));
+    parts.push(part(new THREE.BoxGeometry(8, 54, 4), MOSS_B, -122, 222, 104));
+    parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_A, 110, 187, 60));
+    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', -48, 44, 110));
+    parts.push(part(new THREE.IcosahedronGeometry(5, 0), '#ffd166', 40, 40, 108));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', -48, 30, 110));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 16, 4, 1), '#5d8a3a', 40, 28, 108));
+    return mergeParts(parts);
+  }
+
+  // Stone chapel: coursed masonry nave with corner buttresses, a steep teal
+  // slate roof, arched oak door, stained-glass windows, a bell-cote on the
+  // ridge and a golden sun-disc finial.
+  function buildChapel() {
+    const parts = [];
+    const stoneA = '#d3c6a4', stoneB = '#b9ab8a', stoneC = '#ded2b2';
+    const roofTop = '#6f9fc0', roofMid = '#5a88aa', roofLow = '#4a7596', ridgeCol = '#3f6484';
+    const timber = TIMBER_DARK, timberB = TIMBER_MID;
+
+    // Foundation plinth, base band and arched stone step.
+    parts.push(part(new THREE.BoxGeometry(292, 14, 272), '#9c9582', 0, 7, 0));
+    parts.push(part(new THREE.BoxGeometry(280, 10, 254), '#b6ac94', 0, 15, 0));
+    parts.push(part(new THREE.BoxGeometry(98, 8, 34), '#b6ac94', 0, 4, 126));
+    parts.push(part(new THREE.BoxGeometry(74, 8, 26), '#c9bfa5', 0, 12, 118));
+
+    // Stone nave walls, base course and corner buttresses.
+    parts.push(part(new THREE.BoxGeometry(258, 42, 244), stoneB, 0, 39, 0));
+    parts.push(part(new THREE.BoxGeometry(250, 140, 236), stoneA, 0, 98, 0));
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(26, 168, 30), stoneC, sx * 120, 90, 110));
+      parts.push(part(new THREE.BoxGeometry(26, 168, 30), stoneC, sx * 120, 90, -110));
+      parts.push(part(new THREE.BoxGeometry(30, 12, 34), '#e8dcbd', sx * 120, 176, 110));
+      parts.push(part(new THREE.BoxGeometry(30, 12, 34), '#e8dcbd', sx * 120, 176, -110));
+    }
+
+    // Arched oak door with stone jambs, lintel and pointed arch cap.
+    parts.push(part(new THREE.BoxGeometry(56, 98, 8), '#7a4a28', 0, 64, 122.8));
+    parts.push(part(new THREE.BoxGeometry(12, 104, 14), stoneC, -34, 66, 123));
+    parts.push(part(new THREE.BoxGeometry(12, 104, 14), stoneC, 34, 66, 123));
+    parts.push(part(new THREE.BoxGeometry(90, 14, 16), '#e2d6b7', 0, 118, 123));
+    parts.push(part(new THREE.BoxGeometry(44, 18, 12), '#e2d6b7', 0, 130, 123, 0, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 86, 126.8));
+    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 52, 126.8));
+    parts.push(part(new THREE.SphereGeometry(5.5, 6, 5), '#ffd166', 16, 68, 127.2));
+    parts.push(part(new THREE.BoxGeometry(6, 40, 4), '#8a5a30', 0, 66, 127));
+
+    // Stained-glass front windows (blue and amber panes) with stone surrounds.
+    const glassCols = ['#7fb7ff', '#ffcf8a'];
+    for (let side = -1; side <= 1; side += 2) {
+      const wx = side * 66;
+      const gc = glassCols[side > 0 ? 1 : 0];
+      parts.push(part(new THREE.BoxGeometry(46, 92, 6), '#6a5a3a', wx, 94, 119.2));
+      parts.push(part(new THREE.BoxGeometry(36, 80, 5), gc, wx, 94, 120.6));
+      parts.push(part(new THREE.BoxGeometry(5, 80, 3), '#6a5a3a', wx, 94, 122.4));
+      parts.push(part(new THREE.BoxGeometry(36, 5, 3), '#6a5a3a', wx, 94, 122.4));
+      parts.push(part(new THREE.BoxGeometry(36, 8, 3), '#ffdf95', wx, 118, 122.4));
+      parts.push(part(new THREE.BoxGeometry(20, 10, 6), '#6a5a3a', wx, 143, 119.6));
+      parts.push(part(new THREE.BoxGeometry(14, 7, 4), '#ffcf8a', wx, 143, 121.4));
+      parts.push(part(new THREE.BoxGeometry(52, 6, 12), '#8a5a30', wx, 66, 121));
+    }
+    // Rose window above the door.
+    parts.push(part(new THREE.CylinderGeometry(17, 17, 5, 10, 1), '#6a5a3a', 0, 158, 119.2, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(13, 13, 4, 10, 1), '#8fb7e8', 0, 158, 120.6, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(4, 26, 2.5), '#6a5a3a', 0, 158, 121.6));
+    parts.push(part(new THREE.BoxGeometry(26, 4, 2.5), '#6a5a3a', 0, 158, 121.6));
+    // Side stained-glass windows.
+    for (let side = -1; side <= 1; side += 2) {
+      const xw = side * 126;
+      parts.push(part(new THREE.BoxGeometry(5, 78, 36), '#6a5a3a', xw, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 68, 28), side > 0 ? '#ffcf8a' : '#7fb7ff', xw + side * 1.2, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 68, 4), '#6a5a3a', xw + side * 1.8, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 28), '#6a5a3a', xw + side * 1.8, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(5, 70, 32), '#6a5a3a', xw, 96, -62));
+      parts.push(part(new THREE.BoxGeometry(4, 60, 24), '#8fb7e8', xw + side * 1.2, 96, -62));
+    }
+
+    // Steep slate roof (ridge along X), ridge cap, eave lips and gables.
+    const ridgeY = 380, eaveY = 174, eaveZ = 136;
+    const slope = Math.atan2(ridgeY - eaveY, eaveZ);
+    const strips = [
+      { z: 28, col: roofTop },
+      { z: 68, col: roofMid },
+      { z: 106, col: roofLow }
+    ];
+    for (let s = 0; s < strips.length; s++) {
+      const st = strips[s];
+      const sy = ridgeY - (ridgeY - eaveY) * st.z / eaveZ;
+      for (let side = -1; side <= 1; side += 2) {
+        parts.push(part(new THREE.BoxGeometry(296, 10, 56), st.col, 0, sy, side * st.z, side > 0 ? slope : -slope, 0, 0));
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(300, 14, 22), ridgeCol, 0, ridgeY + 7, 0));
+    parts.push(part(new THREE.BoxGeometry(292, 6, 12), '#365575', 0, eaveY - 2, eaveZ, slope, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(292, 6, 12), '#365575', 0, eaveY - 2, -eaveZ, -slope, 0, 0));
+    for (let side = -1; side <= 1; side += 2) {
+      const gx = side * 146;
+      parts.push(part(new THREE.BoxGeometry(10, 104, 140), stoneA, gx, 250, 0));
+      parts.push(part(new THREE.BoxGeometry(10, 62, 78), stoneA, gx, 338, 0));
+      parts.push(part(new THREE.BoxGeometry(12, 130, 12), timberB, gx + side * 1, 270, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 34, 34), '#6a5a3a', gx + side * 5, 300, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 26, 26), '#ffcf8a', gx + side * 5.8, 300, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 26, 4), '#6a5a3a', gx + side * 6, 300, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 26), '#6a5a3a', gx + side * 6, 300, 0));
+    }
+
+    // Bell-cote on the ridge: stone lantern tower, bell, slate spire and the
+    // golden sun-disc finial with radiating rays.
+    parts.push(part(new THREE.BoxGeometry(46, 70, 46), stoneB, 0, 412, 0));
+    parts.push(part(new THREE.BoxGeometry(42, 52, 42), stoneA, 0, 432, 0));
+    parts.push(part(new THREE.BoxGeometry(28, 34, 5), '#4f4637', 0, 434, 22));
+    parts.push(part(new THREE.BoxGeometry(28, 34, 5), '#4f4637', 0, 434, -22));
+    parts.push(part(new THREE.CylinderGeometry(7, 9, 16, 6, 1), '#ffd166', 0, 426, 8));
+    parts.push(part(new THREE.BoxGeometry(48, 10, 48), stoneC, 0, 456, 0));
+    parts.push(part(new THREE.ConeGeometry(46, 86, 6, 1), roofLow, 0, 500, 0));
+    parts.push(part(new THREE.ConeGeometry(40, 20, 6, 1), roofMid, 0, 482, 0));
+    parts.push(part(new THREE.SphereGeometry(7, 6, 5), '#ffd166', 0, 548, 0));
+    parts.push(part(new THREE.CylinderGeometry(15, 15, 5, 10, 1), '#ffd166', 0, 566, 0, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(10, 10, 4, 10, 1), '#fff2b0', 0, 566, 1.6, Math.PI / 2, 0, 0));
+    for (let r = 0; r < 8; r++) {
+      const a = r * Math.PI / 4;
+      parts.push(part(new THREE.BoxGeometry(6, 22, 3), '#ffd166', Math.sin(a) * 24, 566 + Math.cos(a) * 24, 0.6, 0, 0, -a));
+    }
+
+    // Moss, ivy and flowers at the chapel door.
+    parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_B, -124, 20, 96));
+    parts.push(part(new THREE.BoxGeometry(60, 7, 50), MOSS_C, 100, 18, -100));
+    parts.push(part(new THREE.BoxGeometry(8, 56, 4), MOSS_B, -120, 240, 120));
+    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', -48, 44, 124));
+    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 44, 40, 122));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', -48, 30, 124));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 16, 4, 1), '#5d8a3a', 44, 28, 122));
+    return mergeParts(parts);
+  }
+
+  // Wooden market stall with a striped cloth awning, trestle counter and
+  // colourful wares (produce, fish, cloth bolts or trade goods). Front faces +Z.
+  function buildStall(variant) {
+    const parts = [];
+    const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
+    const colA = variant === 'fish' ? '#4fa6c8' : (variant === 'cloth' ? '#c9554a' : (variant === 'goods' ? '#e0a03c' : '#7fc45a'));
+    const colB = variant === 'cloth' ? '#f2c96a' : '#f6ead0';
+    const emblemCol = variant === 'fish' ? '#9fe3ff' : (variant === 'cloth' ? '#e0a03c' : (variant === 'goods' ? '#b8742a' : '#8fc45a'));
+
+    // Stone footing slab.
+    parts.push(part(new THREE.BoxGeometry(106, 8, 86), '#b6ac94', 0, 4, 0));
+    // Timber corner posts (taller front posts carry the awning).
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(9, 118, 9), timber, sx * 48, 63, 38));
+      parts.push(part(new THREE.BoxGeometry(9, 100, 9), timber, sx * 48, 54, -38));
+      parts.push(part(new THREE.BoxGeometry(6, 6, 50), timberB, sx * 44, 82, -22, 0.9, 0, 0));
+    }
+    // Counter: front panel, top board and legs.
+    parts.push(part(new THREE.BoxGeometry(102, 38, 8), timber, 0, 26, 37));
+    parts.push(part(new THREE.BoxGeometry(106, 7, 34), timberL, 0, 46, 20));
+    parts.push(part(new THREE.BoxGeometry(104, 6, 34), timberB, 0, 42, 20));
+    parts.push(part(new THREE.BoxGeometry(8, 38, 8), timber, -46, 22, 20));
+    parts.push(part(new THREE.BoxGeometry(8, 38, 8), timber, 46, 22, 20));
+    parts.push(part(new THREE.BoxGeometry(8, 6, 30), timberL, 0, 20, 37, 0, 0, 0.25));
+    // Back trestle shelf.
+    parts.push(part(new THREE.BoxGeometry(100, 8, 22), timber, 0, 86, -34));
+    parts.push(part(new THREE.BoxGeometry(8, 8, 26), timberB, -47, 82, -34, 0.2, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(8, 8, 26), timberB, 47, 82, -34, 0.2, 0, 0));
+
+    // Striped cloth awning sloping down toward the back, with a scalloped valance.
+    const awnRx = -0.26;
+    for (let k = 0; k < 5; k++) {
+      const cx = -44 + k * 22;
+      parts.push(part(new THREE.BoxGeometry(21.2, 3.4, 84), k % 2 ? colB : colA, cx, 114, 2, awnRx, 0, 0));
+    }
+    parts.push(part(new THREE.BoxGeometry(112, 10, 6), colA, 0, 124, 44));
+    for (let k = 0; k < 5; k++) {
+      const cx = -44 + k * 22;
+      parts.push(part(new THREE.BoxGeometry(19, 9, 4), k % 2 ? colB : colA, cx, 116, 45));
+    }
+    parts.push(part(new THREE.BoxGeometry(108, 6, 8), colB, 0, 103, -38));
+    parts.push(part(new THREE.BoxGeometry(30, 4, 8), timberB, 0, 100, 42));
+    // Hanging sign board on the front-left post.
+    parts.push(part(new THREE.BoxGeometry(4, 4, 20), timber, -48, 104, 44));
+    parts.push(part(new THREE.BoxGeometry(34, 24, 4), '#f7ecd0', -48, 86, 48));
+    parts.push(part(new THREE.BoxGeometry(38, 4, 5), timber, -48, 99, 48.5));
+    parts.push(part(new THREE.BoxGeometry(38, 4, 5), timber, -48, 73, 48.5));
+    parts.push(part(new THREE.BoxGeometry(30, 6, 4), emblemCol, -48, 86, 49.6));
+
+    // Wares displayed on the counter.
+    if (variant === 'fish') {
+      parts.push(part(new THREE.BoxGeometry(40, 10, 24), '#8a6a42', -26, 54, 18));
+      const fishCols = ['#7fb7d8', '#a8d8ee', '#5f9fc4'];
+      for (let f = 0; f < 3; f++) {
+        const fx = -4 + f * 15, fz = 12 + f * 5;
+        parts.push(part(new THREE.SphereGeometry(6.5, 8, 5), fishCols[f], fx, 56, fz, 0, 0, 0, 2.0, 0.62, 0.9));
+        parts.push(part(new THREE.BoxGeometry(10, 10, 3), fishCols[f], fx - 12, 56, fz, 0, 0, 0.6));
+        parts.push(part(new THREE.SphereGeometry(1.6, 5, 4), '#2a2f36', fx - 6, 58, fz + 3));
+      }
+      parts.push(part(new THREE.CylinderGeometry(9, 7, 8, 7, 1), '#c9d8e2', 36, 55, 16));
+      parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#8fd7ee', 36, 59, 16));
+    } else if (variant === 'cloth') {
+      parts.push(part(new THREE.BoxGeometry(36, 12, 22), '#c9554a', -28, 54, 18));
+      parts.push(part(new THREE.BoxGeometry(34, 12, 22), '#e0a03c', -6, 62, 20));
+      parts.push(part(new THREE.BoxGeometry(30, 11, 20), '#3f9ac4', 16, 54, 16));
+      parts.push(part(new THREE.BoxGeometry(30, 10, 18), '#7fb7d8', 34, 55, 18, 0, 0, 0.1));
+      parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 26, 7, 1), '#e9a8b8', 8, 55, 30, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(5, 5, 26, 7, 1), '#f2c96a', -24, 60, 30, 0, 0, Math.PI / 2));
+    } else if (variant === 'goods') {
+      parts.push(part(new THREE.BoxGeometry(38, 14, 26), '#b8874a', -26, 55, 18));
+      parts.push(part(new THREE.BoxGeometry(30, 4, 3), '#7a5a30', -26, 60, 20, 0, 0, 0.5));
+      parts.push(part(new THREE.CylinderGeometry(8, 6, 15, 7, 1), '#c9764a', 6, 56, 16));
+      parts.push(part(new THREE.CylinderGeometry(9, 9, 3, 7, 1), '#a85a36', 6, 62, 16));
+      parts.push(part(new THREE.CylinderGeometry(7, 5, 13, 7, 1), '#d9a06a', 20, 55, 24));
+      parts.push(part(new THREE.BoxGeometry(22, 10, 13), '#e2b56a', 36, 54, 12, 0, 0.2, 0));
+      parts.push(part(new THREE.CylinderGeometry(8, 8, 13, 7, 1), '#c9b48a', -45, 55, 10));
+    } else {
+      parts.push(part(new THREE.BoxGeometry(34, 12, 24), '#b8874a', -30, 54, 18));
+      parts.push(part(new THREE.SphereGeometry(8, 7, 5), '#e9782e', -4, 59, 15, 0, 0, 0, 1, 0.8, 1));
+      parts.push(part(new THREE.SphereGeometry(7, 7, 5), '#f08a3a', 8, 57, 24, 0, 0, 0, 1, 0.82, 1));
+      parts.push(part(new THREE.SphereGeometry(6, 7, 5), '#d9463c', 24, 56, 14));
+      parts.push(part(new THREE.SphereGeometry(6, 7, 5), '#c93a34', 36, 56, 24));
+      parts.push(part(new THREE.IcosahedronGeometry(7, 0), '#8fc45a', 14, 57, 8, 0.4, 0.7, 0.2));
+      parts.push(part(new THREE.ConeGeometry(4, 14, 5, 1), '#e9782e', 28, 60, 30, 0, 0, 0.6));
+      parts.push(part(new THREE.CylinderGeometry(8, 8, 14, 7, 1), '#c9b48a', -46, 55, 12));
+    }
+    return mergeParts(parts);
+  }
+
+  // Stone well: eight-sided stone drum with a brimming water surface, timber
+  // posts and crossbeam, pitched roof, crank axle and rope-hung bucket.
+  function buildTownWell() {
+    const parts = [];
+    const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
+    parts.push(part(new THREE.CylinderGeometry(41, 44, 10, 8, 1), '#9c9582', 0, 5, 0));
+    parts.push(part(new THREE.CylinderGeometry(36, 39, 28, 8, 1), '#c2b59a', 0, 21, 0));
+    for (let k = 0; k < 8; k++) {
+      const a = k * TAU / 8;
+      parts.push(part(new THREE.BoxGeometry(20, 28, 13), k % 2 ? '#b9ab8a' : '#d4c7a5', Math.cos(a) * 34, 18, Math.sin(a) * 34, 0, Math.PI / 2 - a, 0));
+    }
+    parts.push(part(new THREE.CylinderGeometry(40, 41, 6, 8, 1), '#ded2b2', 0, 38, 0));
+    parts.push(part(new THREE.CylinderGeometry(32, 32, 2.6, 8, 1), '#3fa6c8', 0, 42, 0));
+    parts.push(part(new THREE.CylinderGeometry(21, 21, 1.6, 8, 1), '#8fe0f2', 0, 42.8, 0));
+    // Timber posts, crossbeam and braces.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(8, 116, 8), timber, sx * 36, 60, 0));
+      parts.push(part(new THREE.BoxGeometry(6, 6, 56), timberB, sx * 27, 108, 0, 0, 0, sx * 0.86));
+    }
+    parts.push(part(new THREE.BoxGeometry(92, 8, 8), timber, 0, 118, 0));
+    parts.push(part(new THREE.BoxGeometry(10, 8, 6), timberL, 0, 124, 0));
+    // Pitched roof.
+    parts.push(part(new THREE.BoxGeometry(90, 6, 42), '#7b9bc8', 0, 153.8, 16, 0.65, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(90, 6, 42), '#6585b4', 0, 153.8, -16, -0.65, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(94, 8, 14), '#48628a', 0, 172, 0));
+    parts.push(part(new THREE.BoxGeometry(92, 5, 10), '#3f5a7f', 0, 138, 34, 0.65, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(92, 5, 10), '#3f5a7f', 0, 138, -34, -0.65, 0, 0));
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(8, 28, 62), '#efe5d0', sx * 43, 154, 0));
+      parts.push(part(new THREE.BoxGeometry(8, 14, 38), '#efe5d0', sx * 43, 168, 0));
+    }
+    // Crank axle, handle, rope and bucket.
+    parts.push(part(new THREE.BoxGeometry(30, 8, 8), '#8a6a42', 0, 98, 0));
+    parts.push(part(new THREE.BoxGeometry(6, 26, 6), '#6a4a2a', 24, 84, 0, 0, 0, 0.5));
+    parts.push(part(new THREE.CylinderGeometry(2.2, 2.2, 34, 5, 1), '#d8c8a8', 0, 92, 9));
+    parts.push(part(new THREE.CylinderGeometry(8, 9, 15, 7, 1), '#a9793a', 0, 72, 9));
+    parts.push(part(new THREE.CylinderGeometry(9.4, 9.4, 2, 7, 1), '#52493c', 0, 77, 9));
+    parts.push(part(new THREE.CylinderGeometry(9.4, 9.4, 2, 7, 1), '#52493c', 0, 67, 9));
+    parts.push(part(new THREE.CylinderGeometry(8.6, 8.6, 1.4, 7, 1), '#2f9fd0', 0, 78, 9));
+    // Moss, flowers and stone flags.
+    parts.push(part(new THREE.BoxGeometry(30, 6, 22), MOSS_B, -36, 12, 12));
+    parts.push(part(new THREE.IcosahedronGeometry(4.5, 0), '#e9a8b8', 20, 14, 26));
+    parts.push(part(new THREE.IcosahedronGeometry(4, 0), '#ffd166', 34, 14, 20));
+    return mergeParts(parts);
+  }
+
+  // Tiered octagonal stone fountain: wide basin with brimming bright water,
+  // pedestal, two upper bowls and a golden fish spout at the crown.
+  function buildTownFountain() {
+    const parts = [];
+    const stoneA = '#c2b59a', stoneB = '#ded2b2', stoneC = '#b9ab8a';
+    parts.push(part(new THREE.CylinderGeometry(59, 60, 10, 8, 1), '#9c9582', 0, 5, 0));
+    parts.push(part(new THREE.CylinderGeometry(49, 53, 28, 8, 1), stoneA, 0, 23, 0));
+    // Basin rim blocks (open top so the water disc sits inside the rim).
+    for (let k = 0; k < 8; k++) {
+      const a = k * TAU / 8 + Math.PI / 8;
+      parts.push(part(new THREE.BoxGeometry(34, 9, 14), stoneB, Math.cos(a) * 49, 39, Math.sin(a) * 49, 0, Math.PI / 2 - a, 0));
+    }
+    parts.push(part(new THREE.CylinderGeometry(46, 46, 2.8, 8, 1), '#3fb6dc', 0, 39.8, 0));
+    parts.push(part(new THREE.CylinderGeometry(31, 31, 1.8, 8, 1), '#8fe6ff', 0, 40.6, 0));
+    // Central pedestal and lower bowl.
+    parts.push(part(new THREE.CylinderGeometry(14, 18, 48, 8, 1), stoneA, 0, 58, 0));
+    parts.push(part(new THREE.CylinderGeometry(16, 18, 8, 8, 1), stoneC, 0, 83, 0));
+    parts.push(part(new THREE.CylinderGeometry(27, 24, 9, 8, 1), stoneA, 0, 88, 0));
+    parts.push(part(new THREE.CylinderGeometry(23, 23, 2.6, 8, 1), '#4fc8ea', 0, 93.4, 0));
+    parts.push(part(new THREE.CylinderGeometry(14, 14, 1.6, 8, 1), '#a8f0ff', 0, 94.2, 0));
+    // Upper pedestal and small bowl.
+    parts.push(part(new THREE.CylinderGeometry(8, 10, 26, 8, 1), stoneB, 0, 104, 0));
+    parts.push(part(new THREE.CylinderGeometry(16, 14, 7, 8, 1), stoneA, 0, 119, 0));
+    parts.push(part(new THREE.CylinderGeometry(13, 13, 2.4, 8, 1), '#4fc8ea', 0, 123.4, 0));
+    parts.push(part(new THREE.CylinderGeometry(8, 8, 1.5, 8, 1), '#a8f0ff', 0, 124.1, 0));
+    // Golden fish statue / spout at the crown.
+    parts.push(part(new THREE.CylinderGeometry(2.5, 3, 16, 5, 1), '#e9a23b', 0, 134, 0));
+    parts.push(part(new THREE.SphereGeometry(8, 8, 5), '#5fc4e8', 0, 148, 0, 0, 0, 0, 2.1, 0.9, 0.7));
+    parts.push(part(new THREE.BoxGeometry(16, 20, 5), '#3f9ac4', -19, 148, 0, 0, 0, 0.62));
+    parts.push(part(new THREE.SphereGeometry(2, 5, 4), '#2a2f36', 12, 151, 4));
+    parts.push(part(new THREE.CylinderGeometry(1.6, 1.6, 14, 4, 1), '#e9a23b', 14, 132, 0));
+    // Water spouts from the lower bowl rim.
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2 + Math.PI / 4;
+      const sx = Math.cos(a) * 25, sz = Math.sin(a) * 25;
+      parts.push(part(new THREE.BoxGeometry(3, 34, 3), '#8fe6ff', sx, 76, sz, 0.18 * Math.sin(a), 0, -0.18 * Math.cos(a)));
+      parts.push(part(new THREE.BoxGeometry(4, 10, 4), '#5fc4e8', sx + 5 * Math.cos(a), 58, sz + 5 * Math.sin(a), 0, 0, 0));
+    }
+    // Moss and flowers around the basin rim.
+    parts.push(part(new THREE.BoxGeometry(24, 5, 20), MOSS_B, -38, 11, 30));
+    parts.push(part(new THREE.BoxGeometry(20, 5, 16), MOSS_A, 40, 11, -28));
+    parts.push(part(new THREE.IcosahedronGeometry(4.5, 0), '#e9a8b8', 40, 13, 24));
+    parts.push(part(new THREE.IcosahedronGeometry(4, 0), '#ffd166', -34, 13, -26));
+    return mergeParts(parts);
+  }
+
+  // Warm lamppost: stone footing, timber post, iron bracket and a glowing
+  // amber lantern.
+  function buildLamppost() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(24, 10, 24), '#9c9582', 0, 5, 0));
+    parts.push(part(new THREE.BoxGeometry(18, 8, 18), '#b6ac94', 0, 14, 0));
+    parts.push(part(new THREE.BoxGeometry(8, 92, 8), TIMBER_DARK, 0, 58, 0));
+    parts.push(part(new THREE.BoxGeometry(6, 6, 32), TIMBER_MID, 0, 90, 10, 0.55, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(4, 4, 26), '#52493c', 0, 100, 14, 0.14, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(3, 8, 3), '#52493c', 0, 101, 24));
+    parts.push(part(new THREE.BoxGeometry(22, 4, 22), '#52493c', 0, 100, 24));
+    parts.push(part(new THREE.BoxGeometry(20, 24, 20), '#3e3526', 0, 86, 24));
+    parts.push(part(new THREE.BoxGeometry(13, 16, 13), '#ffe6a0', 0, 86, 25.2));
+    parts.push(part(new THREE.BoxGeometry(18, 3, 18), '#52493c', 0, 72, 24));
+    parts.push(part(new THREE.SphereGeometry(4, 6, 5), '#ffd166', 0, 103, 24));
+    return mergeParts(parts);
+  }
+
+  // Slatted timber park bench with stone-feel legs and a backrest. Front +Z.
+  function buildTownBench() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(80, 6, 26), TIMBER_LIGHT, 0, 47, 2));
+    parts.push(part(new THREE.BoxGeometry(76, 2, 5), TIMBER_MID, 0, 49.6, 12));
+    parts.push(part(new THREE.BoxGeometry(76, 2, 5), TIMBER_MID, 0, 49.6, 2));
+    parts.push(part(new THREE.BoxGeometry(76, 2, 5), TIMBER_MID, 0, 49.6, -8));
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(10, 40, 10), '#9c9582', sx * 33, 20, 4));
+      parts.push(part(new THREE.BoxGeometry(10, 46, 10), TIMBER_DARK, sx * 36, 46, -10));
+    }
+    parts.push(part(new THREE.BoxGeometry(76, 8, 6), TIMBER_MID, 0, 56, -12));
+    parts.push(part(new THREE.BoxGeometry(76, 8, 6), TIMBER_LIGHT, 0, 66, -12));
+    parts.push(part(new THREE.BoxGeometry(76, 8, 6), TIMBER_MID, 0, 76, -12));
+    parts.push(part(new THREE.BoxGeometry(84, 7, 8), TIMBER_DARK, 0, 80, -12));
+    parts.push(part(new THREE.BoxGeometry(8, 5, 24), TIMBER_DARK, -37, 52, 2));
+    parts.push(part(new THREE.BoxGeometry(8, 5, 24), TIMBER_DARK, 37, 52, 2));
+    parts.push(part(new THREE.BoxGeometry(6, 5, 30), TIMBER_DARK, -37, 30, 4, 0, 0, 0.1));
+    parts.push(part(new THREE.BoxGeometry(6, 5, 30), TIMBER_DARK, 37, 30, 4, 0, 0, -0.1));
     return mergeParts(parts);
   }
 
@@ -2477,7 +3599,21 @@
     GEO['props/ruin-arch'] = buildRuinArch();
     GEO['props/village-hut-thatch'] = buildCottage('thatch');
     GEO['props/village-hut-slate'] = buildCottage('slate');
+    GEO['props/village-hut-red'] = buildCottage('red');
     GEO['props/village-hut-ruined'] = buildCottage('ruined');
+    GEO['props/town-inn-saw'] = buildTavern('saw');
+    GEO['props/town-inn-fish'] = buildTavern('fish');
+    GEO['props/town-smithy'] = buildSmithy();
+    GEO['props/town-guardhouse'] = buildGuardhouse();
+    GEO['props/town-chapel'] = buildChapel();
+    GEO['props/town-stall-produce'] = buildStall('produce');
+    GEO['props/town-stall-fish'] = buildStall('fish');
+    GEO['props/town-stall-cloth'] = buildStall('cloth');
+    GEO['props/town-stall-goods'] = buildStall('goods');
+    GEO['props/town-well'] = buildTownWell();
+    GEO['props/town-fountain'] = buildTownFountain();
+    GEO['props/town-lamppost'] = buildLamppost();
+    GEO['props/town-bench'] = buildTownBench();
     GEO['props/watchtower'] = buildWatchtower();
     GEO['props/shrine'] = buildShrine();
     GEO['props/signal-fire'] = buildSignalFire();
@@ -3723,6 +4859,8 @@
       buildPadMesh(world, this);
       buildMudMesh(world, this);
       buildBridgeMesh(this);
+      buildTownGround(world, this);
+      buildTownWalls(world, this);
     }
     this._buildPropChunks(world);
     this._buildFireList(world);
@@ -4688,6 +5826,32 @@
           this.pushGlow(lx, lh + 2.2, ly, 300, '#ff9a3c', 0.16 + 0.08 * pulse);
           this.pushThinRing(lx, lh + 2.6, ly, 150, '#ffb84a', 0.38 + 0.18 * pulse, 0);
           this.pushBolt(lx, lh + 205, ly, 14 + 4 * pulse, '#ffd166', 1.0 + 0.4 * pulse);
+        }
+      }
+    }
+
+    // Town lights: warm lantern glows at gate piers and lampposts, fountain
+    // shimmer and a gentle well glow.
+    const townLights = world.townLights || [];
+    if (!indoor && townLights.length) {
+      for (let i = 0; i < townLights.length; i++) {
+        const L = townLights[i];
+        const lx = L.x, ly = L.y;
+        const lh = this.meshHeightRaw(lx, ly);
+        const ph = L.ph || 0;
+        const col = L.color || '#ffd98a';
+        const flick = 0.84 + 0.12 * Math.sin(t * 6.3 + ph) + 0.06 * Math.sin(t * 11.7 + ph * 2);
+        if (L.kind === 'lantern') {
+          this.pushGlow(lx, lh + L.h, ly, L.r * 0.4, col, 0.30 * flick);
+          this.pushGlow(lx, lh + 2.6, ly, L.r * 0.78, col, 0.11 * flick);
+        } else if (L.kind === 'well') {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.5 + ph);
+          this.pushGlow(lx, lh + L.h, ly, L.r * 0.42, col, 0.14 + 0.05 * pulse);
+          this.pushThinRing(lx, lh + 2.9, ly, 50, col, 0.26 + 0.1 * pulse, 0);
+        } else if (L.kind === 'fountain') {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + ph);
+          this.pushGlow(lx, lh + L.h, ly, L.r * 0.5, col, 0.24 + 0.1 * pulse);
+          this.pushThinRing(lx, lh + 2.9, ly, 62, '#5fd0f0', 0.30 + 0.12 * pulse, 0);
         }
       }
     }

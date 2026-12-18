@@ -1342,6 +1342,31 @@
       c.restore();
     }
 
+    // town labels: walled towns get their short name under the cobbled
+    // square on the minimap, brighter when the player is inside one.
+    const villages = RS.VILLAGES || [];
+    if (villages.length) {
+      const inTown = RS.World && RS.World.inTown;
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < villages.length; i++) {
+        const v = villages[i];
+        const px = x0 + v.x * s, py = y0 + v.y * s + (v.labelSide === 'above' ? -8.6 : 8.4);
+        const cur = inTown && inTown(v, player.x, player.y, 30);
+        const text = String(v.short || v.name || '').toUpperCase();
+        c.font = '700 ' + (cur ? 7.2 : 6.2) + 'px Georgia, serif';
+        c.lineWidth = cur ? 2.4 : 2;
+        c.strokeStyle = 'rgba(8,5,2,0.92)';
+        c.strokeText(text, px, py);
+        c.globalAlpha = cur ? 1 : 0.8;
+        c.fillStyle = v.labelColor || '#ffd166';
+        c.fillText(text, px, py);
+        c.globalAlpha = 1;
+      }
+      c.restore();
+    }
+
     // zone labels: short territory name + gradient-resolved danger tier, drawn
     // over the map with a dark outline so they read at every minimap size.
     if (dangerZones.length && dz) {

@@ -460,16 +460,107 @@
   // impassable water; the wide pale sand shore around it is walkable.
   RS.LAKE = { x: 18800, y: 14300, rx: 950, ry: 540, shore: 130 };
 
-  // Small riverside forest villages built from ruin walls, pillars, campfires,
-  // braziers and flagstone pads. `huts` are the ruined cottage centres.
+  // ---- OSRS-style walled towns -------------------------------------------
+  // Shared town layout: a square of stone curtain wall (half-side `wallHalf`)
+  // with round corner towers, gate piers where the lanes enter, a cobbled
+  // market square and a flattening ground pad. Building/stall offsets in each
+  // village entry are relative to the town centre; `face` gives the front-door
+  // heading ('south' = +Y, 'north' = -Y, 'east' = +X, 'west' = -X).
+  RS.TOWN = {
+    wallHalf: 470, wallH: 76, wallTh: 32,
+    towerR: 44, towerH: 118,
+    pierW: 36, pierH: 120, pierGap: 4,
+    paving: { halfX: 260, halfY: 200, cornerR: 72, cell: 32 },
+    laneHalf: 62, laneHalfNorth: 52,
+    padR: 720, arrivePad: 30,
+    // Collision footprints (local half-width along X, half-depth along Z, or
+    // radius for round props). The 3D meshes in scene3d.js match these sizes.
+    footprints: {
+      'props/village-hut-thatch': { hw: 155, hd: 113 },
+      'props/village-hut-slate':  { hw: 155, hd: 113 },
+      'props/village-hut-red':    { hw: 155, hd: 113 },
+      'props/village-hut-ruined': { hw: 155, hd: 113 },
+      'props/town-inn-saw':       { hw: 160, hd: 124 },
+      'props/town-inn-fish':      { hw: 160, hd: 124 },
+      'props/town-guardhouse':    { hw: 150, hd: 118 },
+      'props/town-chapel':        { hw: 146, hd: 136 },
+      'props/town-smithy':        { hw: 145, hd: 130 },
+      'props/town-stall-produce': { hw: 55, hd: 46 },
+      'props/town-stall-fish':    { hw: 55, hd: 46 },
+      'props/town-stall-cloth':   { hw: 55, hd: 46 },
+      'props/town-stall-goods':   { hw: 55, hd: 46 },
+      'props/town-well':          { r: 46 },
+      'props/town-fountain':      { r: 60 },
+      'props/town-lamppost':      { r: 10 },
+      'props/town-bench':         { hw: 40, hd: 16 },
+    },
+  };
+
+  // Two memorable OSRS-style settlements: Lumber Village (a timber town with
+  // sawmill coin, an inn with a hanging saw sign, a guardhouse, smithy, cottages,
+  // market stalls and a stone well) and Stilt Village (a fishing village with a
+  // chapel, fish-tavern, smithy, cottages, stalls and a tiered fountain).
   RS.VILLAGES = [
     {
-      id: 'lumber', name: 'Lumber Village', x: 3500, y: 2500,
-      huts: [[3200, 2280], [3800, 2280], [3200, 2720], [3800, 2720]],
+      id: 'lumber', name: 'Lumber Village', short: 'Lumber',
+      kicker: 'THE GOLDEN SAW', labelColor: '#ffd166', labelSide: 'above',
+      desc: 'Timber town of sawdust and coin — tavern, guardhouse, smithy and a cobbled square around the old stone well.',
+      theme: { roof: '#b5523c', accent: '#e9a23b', banner: 'saw' },
+      x: 3500, y: 2500,
+      gates: [{ dir: 'south', cx: 0, half: 112 }, { dir: 'north', cx: 0, half: 96 }],
+      fountain: { key: 'props/town-well', x: 0, y: 0 },
+      campfire: { x: 180, y: 150, scale: 0.38 },
+      buildings: [
+        { key: 'props/town-inn-saw',    x: -270, y: -318, face: 'south' },
+        { key: 'props/town-guardhouse', x: 262,  y: -330, face: 'south' },
+        { key: 'props/town-smithy',     x: -270, y: 310,  face: 'north' },
+        { key: 'props/village-hut-red', x: 282,  y: 306,  face: 'north' },
+        { key: 'props/village-hut-slate', x: -330, y: -20, face: 'east' },
+      ],
+      stalls: [
+        { key: 'props/town-stall-produce', x: 325, y: -140, face: 'west' },
+        { key: 'props/town-stall-goods',   x: 325, y: -18,  face: 'west' },
+        { key: 'props/town-stall-cloth',   x: 325, y: 104,  face: 'west' },
+      ],
+      benches: [
+        { x: -100, y: 150, face: 'north' },
+        { x: 80,   y: 160, face: 'north' },
+        { x: -120, y: 60,  face: 'east' },
+      ],
+      lamps: [
+        { x: -185, y: -175 }, { x: 195, y: -165 }, { x: -195, y: 170 }, { x: 195, y: 170 },
+      ],
     },
     {
-      id: 'stilt', name: 'Stilt Village', x: 6900, y: 10800,
-      huts: [[6600, 10600], [7200, 10600], [6600, 10990], [7200, 10990]],
+      id: 'stilt', name: 'Stilt Village', short: 'Stilt',
+      kicker: 'THE SILVER CATCH', labelColor: '#9fe3ff',
+      desc: 'Fishing village of reeds and river fog — chapel, tavern, smithy and fish stalls around a tiered stone fountain.',
+      theme: { roof: '#4f8f9e', accent: '#5fc4e8', banner: 'fish' },
+      x: 6900, y: 10800,
+      gates: [{ dir: 'south', cx: 0, half: 112 }],
+      fountain: { key: 'props/town-fountain', x: 0, y: 0 },
+      campfire: { x: 180, y: 150, scale: 0.38 },
+      buildings: [
+        { key: 'props/town-chapel',     x: -265, y: -312, face: 'south' },
+        { key: 'props/town-inn-fish',   x: 272,  y: -320, face: 'south' },
+        { key: 'props/town-smithy',     x: -270, y: 310,  face: 'north' },
+        { key: 'props/village-hut-thatch', x: -282, y: 306, face: 'north' },
+        { key: 'props/village-hut-red', x: 282,  y: 306,  face: 'north' },
+        { key: 'props/village-hut-slate', x: -330, y: 10, face: 'east' },
+      ],
+      stalls: [
+        { key: 'props/town-stall-fish',    x: 325, y: -125, face: 'west' },
+        { key: 'props/town-stall-produce', x: 325, y: -3,   face: 'west' },
+        { key: 'props/town-stall-cloth',   x: 325, y: 119,  face: 'west' },
+      ],
+      benches: [
+        { x: -100, y: 150, face: 'north' },
+        { x: 80,   y: 160, face: 'north' },
+        { x: -120, y: 60,  face: 'east' },
+      ],
+      lamps: [
+        { x: -150, y: -140 }, { x: 195, y: -165 }, { x: -195, y: 170 }, { x: 195, y: 170 },
+      ],
     },
   ];
 
@@ -618,7 +709,7 @@
     { name: 'North Fork', x: 11760, y: 1800 },
     { name: 'East Fork', x: 21520, y: 7870 },
     { name: 'South Fork', x: 11330, y: 11750 },
-    { name: 'Lumber Fork', x: 3647, y: 2875 },
+    { name: 'Lumber Fork', x: 3700, y: 3035 },
     { name: 'Mill Fork', x: 14820, y: 3720 },
     { name: 'Chapel Fork', x: 19456, y: 11736 },
     { name: 'Stilt Fork', x: 11514, y: 10894 },

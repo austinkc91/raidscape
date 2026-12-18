@@ -19,6 +19,9 @@
     biomeId: null,
     lastBiomeAnnouncedId: null,
     lastBiomeAnnounceT: -99,
+    townId: null,
+    lastTownAnnouncedId: null,
+    lastTownAnnounceT: -99,
     dangerTier: null,
     lastDangerAnnounced: null,
     lastDangerAnnounceT: -99,
@@ -258,6 +261,9 @@
       : null;
     state.lastDangerAnnounced = state.dangerTier;
     state.lastDangerAnnounceT = state.time;
+    state.townId = null;
+    state.lastTownAnnouncedId = null;
+    state.lastTownAnnounceT = state.time;
     const controlsHint = input.isTouchUI()
       ? 'Cast spells · tap foes with Attack · smash barrels & crates · unlock chests with keys · extract'
       : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · smash barrels & crates · H heal · I pack';
@@ -289,6 +295,9 @@
     state.dangerTier = dtier;
     state.lastDangerAnnounced = dtier;
     state.lastDangerAnnounceT = state.time;
+    state.townId = null;
+    state.lastTownAnnouncedId = null;
+    state.lastTownAnnounceT = state.time;
   }
 
   // Step through a cave / crypt / mine entrance portal into its interior
@@ -608,6 +617,32 @@
               RS.UI.showRegionBanner(biome, biome.hint || null, 5.5);
               RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
               RS.Audio.regionEnter();
+            }
+          }
+
+          // Town entry: announce the walled town on arrival with its banner
+          // and a floating nameplate over the cobbled square.
+          const villages = RS.VILLAGES || [];
+          const arrivePad = (RS.TOWN && RS.TOWN.arrivePad) || 30;
+          let townV = null;
+          if (RS.World && RS.World.inTown) {
+            for (let vi = 0; vi < villages.length; vi++) {
+              if (RS.World.inTown(villages[vi], player.x, player.y, arrivePad)) { townV = villages[vi]; break; }
+            }
+          }
+          const townId = townV ? townV.id : null;
+          if (townId !== state.townId) {
+            state.townId = townId;
+            if (townV) {
+              const rapidTown = state.lastTownAnnouncedId === townId &&
+                state.time - state.lastTownAnnounceT < 1.5;
+              if (RS.UI.showRegionBanner && !rapidTown) {
+                state.lastTownAnnouncedId = townId;
+                state.lastTownAnnounceT = state.time;
+                RS.UI.showRegionBanner(townV, townV.desc || null, 6);
+                RS.Render.spawnFloat(townV.name.toUpperCase(), player.x, player.y - 52, townV.labelColor || '#ffe066', 18);
+                RS.Audio.regionEnter();
+              }
             }
           }
         }
