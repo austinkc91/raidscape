@@ -83,6 +83,22 @@
     [[1350, 1970], [1180, 2020], [1000, 2040], [880, 2030], [740, 2040], [600, 2060]],
     // Cathedral spur: branches off the east lane around the yard flank to its front.
     [[2810, 1330], [2900, 1450], [2930, 1600], [2920, 1800], [2860, 1980], [2780, 2040], [2528, 2040]],
+    // Oldwood Gate lane: north lane out past the Ossuary's upper flank to the gate.
+    [[1610, 560], [1380, 430], [1180, 300], [980, 240], [880, 235], [680, 270], [560, 275], [560, 150]],
+    // Goblin Warlord lair spur: short side lane off the north lane into the grove clearing.
+    [[1610, 560], [1370, 580], [1170, 600], [1030, 570], [980, 520]],
+    // Elder Treant lair spur: branches off the north lane at the old warden oak.
+    [[1620, 830], [1500, 865], [1430, 900]],
+    // Wolf Matriarch lair spur: climbs from the east meadow lane to the matriarch's den.
+    [[2500, 1400], [2500, 1240], [2500, 1080]],
+    // Westwood Gate lane: clearing west past Warden's Hall to the western gate.
+    [[850, 1430], [700, 1520], [520, 1545], [320, 1560], [220, 1430], [200, 1340], [200, 1240]],
+    // Emberwatch Gate lane: east lane north-east up to the late-opening gate.
+    [[2810, 1330], [2820, 1220], [2820, 1100]],
+    // Duskwood Gate lane: cathedral spur down to the late-opening south-east gate.
+    [[2780, 2040], [2700, 2150]],
+    // Mirefen Gate lane: south lane east along the fen to the late-opening gate.
+    [[1490, 1800], [1750, 2050], [1950, 2180], [2080, 2240]],
   ];
 
   // Hand-placed ruin fragments framing the spawn clearing: four pieces with
@@ -133,8 +149,24 @@
     { x: 1710, y: 330, scale: 0.34 },
     { x: 2890, y: 1250, scale: 0.34 },
     { x: 1000, y: 2130, scale: 0.34 },
+    { x: 790, y: 2130, scale: 0.34 },
     { x: 330, y: 1480, scale: 0.34 },
     { x: 890, y: 1480, scale: 0.34 },
+    // Westwood Gate approach.
+    { x: 330, y: 1150, scale: 0.34 },
+    { x: 330, y: 1330, scale: 0.34 },
+    // Oldwood Gate approach.
+    { x: 450, y: 280, scale: 0.34 },
+    { x: 670, y: 280, scale: 0.34 },
+    // Emberwatch Gate approach.
+    { x: 2710, y: 1262, scale: 0.34 },
+    { x: 2930, y: 1262, scale: 0.34 },
+    // Duskwood Gate approach.
+    { x: 2590, y: 2150, scale: 0.34 },
+    { x: 2810, y: 2150, scale: 0.34 },
+    // Mirefen Gate approach.
+    { x: 1970, y: 2240, scale: 0.34 },
+    { x: 2190, y: 2240, scale: 0.34 },
   ];
 
   // ---------- small helpers ----------
@@ -285,6 +317,13 @@
     this.population = this.region.population;
     this.zonePacks = this.region.zonePacks || RS.ZONE_PACKS;
     this.dangerZones = RS.DangerZones ? RS.DangerZones.forRegion(this.region) : RS.DANGER_ZONES;
+    const lairSrc = this.region.bossLairs || RS.BOSS_LAIRS || [];
+    this.bossLairs = lairSrc.map(function (l) {
+      return {
+        id: l.id, boss: l.boss, name: l.name, short: l.short,
+        x: l.x, y: l.y, radius: l.radius, color: l.color, slain: false,
+      };
+    });
     this.doors = [];
     this.containers = [];
     this.nodes = [];
@@ -593,6 +632,12 @@
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
       patches.push({ x: z.x, y: z.y, rx: z.radius + 8, ry: z.radius + 8, rot: 0 });
+    }
+    // Boss lairs sit on worn flagstone pads in the woods.
+    const lairs = this.bossLairs || RS.BOSS_LAIRS || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      patches.push({ x: l.x, y: l.y, rx: l.radius * 0.86, ry: l.radius * 0.62, rot: 0 });
     }
     // Region floor extras: spawn clearing flat + outcrops.
     const sp = this.spawn;

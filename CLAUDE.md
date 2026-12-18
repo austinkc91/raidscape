@@ -38,7 +38,7 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 |---|---|---|
 | js/utils.js | 77 | `RS.U` math helpers (clamp, lerp, dist, rng) |
 | js/items.js | 639 | `RS.RARITY` 5, `RS.SPELLS` 16, SVG `RS.Icons` 122, `RS.AFFIXES` 134, item table 149, affix variants 488, `RS.Items` API 537 |
-| js/data.js | ~384 | Static tables: `RS.CFG` 5 (tile 64, world 3200×2432, raid 600 s, camera follow/lookAhead/viewHeight), `RS.TILE` 27, `RS.ZONES` (extraction wards) 36, `RS.ZONE_TIERS` 45 (safe/mid/hot danger rules: pack density, toughness, loot tier, chests/nodes), `RS.DANGER_ZONES` 80 (8 named territory circles), `RS.DangerZones` 102 (region clone + `at`/`tierOf` lookup), `RS.ZONE_PACKS` 155 (per-zone rosters), `RS.SPAWN`, `RS.ABILITIES`, `RS.ENEMY_TYPES`, `RS.RANK_INFO`, `RS.CHAMPION_AFFIXES`, `RS.ENEMY_POPULATION` |
+| js/data.js | ~384 | Static tables: `RS.CFG` 5 (tile 64, world 3200×2432, raid 600 s, camera follow/lookAhead/viewHeight), `RS.TILE` 27, `RS.ZONES` 39 (8 green extraction portals, three with `opensAfter` late-open fractions), `RS.BOSS_LAIRS` 53 (Goblin Warlord, Elder Treant, Wolf Matriarch), `RS.ZONE_TIERS` 66, `RS.DANGER_ZONES` 96 (8 named territory circles), `RS.DangerZones` 110 (region clone + `at`/`tierOf` lookup), `RS.ZONE_PACKS`, `RS.SPAWN`, `RS.ABILITIES`, `RS.ENEMY_TYPES` (includes boss defs with telegraphed heavy attacks + secondary bolts), `RS.RANK_INFO` (incl. `boss`), `RS.CHAMPION_AFFIXES`, `RS.ENEMY_POPULATION` |
 | js/assets.js | 309 | Art pack loader: `ASSET_LIST` (image keys, sizes, anchors) 8, animation strips 76, `load()` 142, `get`/`getAnim`, `drawAsset` 198, `drawAnim` 217, `drawTintedAnim` 254 (tinted FX like loot beams), `drawIdleStill` 277, `RS.Assets` 294 |
 | js/skills.js | 602 | `RS.SKILLS` data 27, XP curve/levels 222–300, skill effects 303–370, addXp 391, XP popups 420, level-up banners 466 |
 | js/save.js | 515 | Versioned save (v8): defaults 60, migrate 209, load/save 300, stash API 317, loadout API 385, recordRaid 468 |
@@ -49,7 +49,7 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 | js/loot.js | 2455 | Loot tables/containers/inventory — see below |
 | js/world.js | 949 | Raid world from the art pack — see below |
 | js/player.js | 1035 | Player wizard — see below |
-| js/raid.js | 81 | `Raid` session: timer, extraction progress `update` 28, `fail` 70 |
+| js/raid.js | ~95 | `Raid` session: timer, extraction progress `update` ~37 (late portals stay sealed until `elapsed >= openAt`, cannot accumulate progress while locked), `fail` ~82 |
 | js/combat.js | 3398 | Combat, enemies, projectiles, enemy art — see below |
 | js/render.js | 1471 | Effects, zones, screen-space overlays — see below |
 | js/ui.js | 1252 | DOM HUD, touch layout, minimap, screens — see below |
@@ -67,7 +67,7 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 ### js/main.js (583) — bootstrap, loop, screens
 - `window.__game` debug handle 33; `setScreen` 35; `resize` 41 (canvas size, `RS.UI.updateLayout`).
 - Flow: `goHome` 58, `goTitle` 70, `deploy` 83 (builds world, player at `world.spawn`, combat, loot), `finishRaid` 195.
-- `updateRaid` 239; `renderTitle` 292; **`renderRaid` 314** = camera zoom (scale) + translate → `world.drawGround` → zones → particles → y-sorted scene (`world.beginScene`, `lootSys.collectDrawables`, `combat.collectEnemies`, player; sorted by `_sortY`) → `lootSys.drawBeams` → overlays → fog/fire glows/atmosphere/vignette → `RS.Render.drawHudOverlay`.
+- `updateRaid` ~298 (late-portal opening feedback: `RS.Audio.portalOpen()`, ember burst, float, hint); `renderTitle` ~351; **`renderRaid` ~374** = camera zoom (scale) + translate → `world.drawGround` → hot zones + `RS.Render.drawLairs` → zones → telegraphs → particles → y-sorted scene (`world.beginScene`, `lootSys.collectDrawables`, `combat.collectEnemies`, player; sorted by `_sortY`) → projectiles/effects/overlays → fog/fire glows/atmosphere/vignette → `RS.Render.drawHudOverlay`.
 - `frame` 386 loop; `init` 466 (loads art via `RS.Assets.load()` ~561, then starts the loop).
 
 ### js/world.js (949) — raid world from art pack
@@ -79,13 +79,13 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 ### js/combat.js (3398) — combat and enemies
 - Geometry/line of sight 18–78; enemy spawn spots `findFreeSpot` 80.
 - `Enemy` 141: promote to elite/champion 209, AI `update` 323; behaviours: patrol 410, skirmish orbit 437, heavy slam 481, chargers 586/`strike` 628, cultists 662; `castBolt` 768, `hit` 783, `die` 821.
-- `Combat` 890; **enemy spawning** `_spawnEnemies` ~950 (zone pack rosters from `world.zonePacks`, packed into `world.dangerZones`; hot packs are denser/tougher and loot scales with zone tier); target 1007–1033; **hitsplats** 1035–1195 (`drawSplats` 1071, clamped clear of HUD obstacles).
+- `Combat` 890; **enemy spawning** `_spawnEnemies` ~950 (zone pack rosters from `world.zonePacks`, packed into `world.dangerZones`; hot packs are denser/tougher and loot scales with zone tier; `spawnBosses` places each lair boss in its `world.bossLairs` ring and assigns `en.lair`; pack/node/loot placement excludes lair rings); target; **hitsplats** (`drawSplats`, clamped clear of HUD obstacles). Boss heavy AI shares `updateHeavy` (`def.attack.secondary` bursts), boss-coloured telegraphs (`telegraphPalette`), and boss death/`lair.slain` marking.
 - Projectiles `spawnProjectile` 1262; **damage** `_applyDamage` 1291; player attack `castPlayerAttack` 1323, `performMelee` 1362; abilities /`tryAbility` 1437; `updateProjectiles` 1564; `update` 1715.
 - Drawing: procedural enemy art 1850–2600 (wraith, skeleton, cultist, golem, lich), `drawTelegraphs` 2605, `drawProjectiles` 2626 (fireball art), `drawEffects` 2710 (impacts, lightning art), `osrsEnemyArt` 2902.
-- **Art-pack enemies** 3184: `enemyArtStyle` 3184 (skeleton, goblin, zombie use pack strips; others fall back to procedural art), `drawArtEnemy` 3201; **health bars** `osrsHealthPlate` 3275 (small HP bar only, no stacked nameplates); `drawEnemyEntity` 3310; `collectEnemies` 3364 (y-sort), `drawEnemyOverlays` 3381.
+- **Art-pack enemies** ~3449: `enemyArtStyle` (skeleton, goblin, zombie use pack strips; bosses use tinted goblin/champion/zombie bodies; others fall back to procedural art), `drawArtEnemy`; **health bars** `osrsHealthPlate` (small HP bar only; bosses get a wider 88px bar); `drawEnemyEntity`, `collectEnemies` (y-sort), `drawEnemyOverlays`.
 
 ### js/loot.js (2455) — loot, containers, pack
-- Loot tables/rolls 49–138; glints 173; **loot beams** `drawLootBeams` 219 (uses `fx-lootbeam` strip); loot labels `drawLootLabels` 306 (clamped clear of HUD obstacles).
+- Loot tables/rolls 49–138 (`TABLES`, `BOSS_GEAR_TABLE`/`BOSS_CORE_TABLE` 51, `rollBossDrop` 510 — tier-4 burst with 96% affix chance + guaranteed gear/core rolls, `rollEnemyDrop` routes boss defs there); glints 173; **loot beams** `drawLootBeams` 219 (uses `fx-lootbeam` strip; `bossDrop` containers get a larger beam/glint/label geo); loot labels `drawLootLabels` 306 (clamped clear of HUD obstacles). Boss spoils piles are named `<BOSS> Spoils` in `onEnemyDeath`.
 - Container placement `buildMapContainers` 485 (starter cache + ruin coffers, then per-zone chests/shrines/coffers tagged with zone tier); harvest nodes `buildMapNodes` 624 (starter nodes near spawn, then per-zone ore veins/reliquaries with hot-zone yield bonus).
 - Container art 735–1415 (`drawChestArt` 1315 and `drawShrineArt` 1383 use pack images); `RaidInventory` (28 slots, weight).
 - `LootSystem` 1510: `update` 1528, interact/search, `_spawnDrop`, harvest, `onEnemyDeath`, take/drop/use, heal, `extract`, `lose`.
@@ -93,11 +93,11 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 
 ### js/render.js (1471) — effects and overlays
 - Fog/lantern 16–86, vignette 87, atmosphere 102; hit-stop 225; particles pool, `updateParticles` 512, `drawParticles` 584; floating text.
-- Extraction zones `drawZones` 765; glowing orange-ring hot zones `drawHotZones` ~960 (called from `main.js` `renderRaid`/`renderTitle`); subtle off-screen edge chevrons `drawEdgeArrow` 1094; touch sticks drawing; `drawHudOverlay` 1219; damage overlay `drawDamageOverlay` 1331; fire glows `drawFireGlows` 1409.
+- Extraction zones `drawZones` ~957 (emerald open portals; sealed late portals draw dormant amber dashed rings, padlock emblem, countdown arc/banner, no progress beam); boss lairs `drawLairs` ~872 (coloured ward ring, crown emblem, `BOSS LAIR`/`SLAIN` banner, dim dashed ring when slain; exported on `RS.Render`); glowing orange-ring hot zones `drawHotZones` ~1261 (called from `main.js` `renderRaid`/`renderTitle`); subtle off-screen edge chevrons `drawEdgeArrow` (open portals only); touch sticks drawing; `drawHudOverlay` (skips sealed portals); damage overlay; fire glows.
 
 ### js/ui.js (1252) — DOM HUD
 - `init` 53, spell buttons 257, item menu 320; safe insets 352; **touch layout** `computeTouchLayout` 366, `applyTouchLayout` 492, `updateLayout` 547; HUD obstacle rects `collectObstacles` 603; `showScreen` 656; hints 678; `showResult` 721.
-- `drawMinimap` 778 (danger-zone rings + short zone name/danger labels, hot rings pulse orange, current zone highlighted); target bar `updateTarget` 862; spells 888; inventory grid 934/955; per-frame `updateHud` 1005 (includes RUN orb `#btn-sprint`).
+- `drawMinimap` ~888 (danger-zone rings + short zone name/danger labels, hot rings pulse orange, current zone highlighted; extraction portals as emerald rings / gold active ring with progress wedge / dashed amber padlock when sealed; boss lairs as coloured crown discs, grey dashed when slain, pulsing red ring when alerted); target bar `updateTarget`; spells; inventory grid; per-frame `updateHud` (timer zone line prefers nearest open portal, falls back to sealed portal + `OPENS` countdown; includes RUN orb `#btn-sprint`).
 
 ### js/player.js (1035) — player wizard
 - `Player` 8; heal/mana/prayer/damage 77–138; `playAnim` 139; movement/collision `update` 145; older implement art 302; **`draw` 912** draws the wizard from pack strips (`wizard-idle/walk-*/cast/melee/hit/death`) — the earlier `draw` at 467 and the older implement art 302 and 738–911 are overridden.

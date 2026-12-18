@@ -46,6 +46,18 @@
     ],
   };
 
+  // Boss spoils: a guaranteed weapon/armour roll and a guaranteed rare core /
+  // consumable roll on top of the tier-4 burst. Only boss kills use these.
+  const BOSS_GEAR_TABLE = [
+    ['staff_void', 3.2], ['titan', 2.8], ['staff_inferno', 3.0], ['staff_tempest', 3.0],
+    ['stormbow', 3.0], ['exo', 2.6], ['tome_ruin', 2.2], ['orb_thunder', 1.8],
+    ['plates', 2.0], ['wand_glacial', 1.5],
+  ];
+  const BOSS_CORE_TABLE = [
+    ['void_core', 2.4], ['rare_core', 2.6], ['soul_gem', 1.8], ['rune_void', 1.5],
+    ['rune_storm', 1.4], ['greater_mana', 1.4], ['stim', 1.2], ['coolant', 1.2], ['circuit', 1.2],
+  ];
+
   function pickWeighted(table, rng, weightMul) {
     let total = 0;
     for (let i = 0; i < table.length; i++) {
@@ -162,6 +174,7 @@
       return { scale: CHEST_SCALE, beamBase: -38, beamScale: 0.34, labelTop: -38, glintY: -88 };
     }
     if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, beamScale: 0.38, labelTop: -62, glintY: -95 };
+    if (con.bossDrop) return { scale: 0.48, beamBase: -12, beamScale: 0.36, labelTop: -26, glintY: -32 };
     return { scale: 0.4, beamBase: -8, beamScale: 0.26, labelTop: -20, glintY: -24 };
   }
 
@@ -491,6 +504,38 @@
     ctx.restore();
   }
 
+  // Boss loot: the best rarity chances in the game. A big tier-4 burst (all
+  // rolls have a 96% affix chance), a guaranteed boss-table gear roll, a
+  // guaranteed core/consumable roll, and doubled region bonus chances.
+  function rollBossDrop(enemy, tierBonus, zoneRolls, bonus, rng) {
+    const items = [];
+    const mul = RS.Skills ? RS.Skills.rarityWeightMul : null;
+    function addRolled(table, count, affixChance) {
+      for (let i = 0; i < count; i++) {
+        let id = pickWeighted(table, rng, mul);
+        const baseDef = RS.ITEMS[id];
+        if (baseDef && (baseDef.cat === 'weapon' || baseDef.cat === 'armor') &&
+            RS.Items && RS.Items.randomAffixVariant && rng() < affixChance) {
+          id = RS.Items.randomAffixVariant(id, rng) || id;
+        }
+        mergeStack(items, id, rollQuantity(RS.ITEMS[id], rng, 4));
+      }
+    }
+    const burst = 6 + Math.floor(rng() * 3) + zoneRolls + tierBonus;
+    addRolled(TABLES[4], burst, 0.96);
+    addRolled(BOSS_GEAR_TABLE, 1, 0.95);
+    addRolled(BOSS_CORE_TABLE, 1, 1);
+    if (bonus && bonus.length) {
+      for (let i = 0; i < bonus.length; i++) {
+        const b = bonus[i];
+        if (!RS.ITEMS[b.id] || rng() >= Math.min(1, b.chance * 2)) continue;
+        mergeStack(items, b.id, rollQuantity(RS.ITEMS[b.id], rng, 4));
+      }
+    }
+    if (!items.length) items.push({ id: 'rare_core', count: 2 });
+    return items;
+  }
+
   // Roll an enemy's drop. Returns [{id, count}] and never an empty list.
   function rollEnemyDrop(enemy) {
     const region = enemy && enemy.region;
@@ -500,6 +545,8 @@
     const tier = U.clamp((enemy && enemy.lootTier ? enemy.lootTier : 1) + tierBonus, 1, 4);
     const bonus = region && region.loot ? region.loot.bonus : null;
     const rng = Math.random;
+    const isBoss = !!(enemy && enemy.def && enemy.def.boss);
+    if (isBoss) return rollBossDrop(enemy, tierBonus, zoneRolls, bonus, rng);
     let rolls;
     if (tier === 1) rolls = 1 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 2) rolls = 2 + (rng() < 0.5 ? 1 : 0);
@@ -542,6 +589,11 @@
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
+      }
+      const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+      for (let i = 0; i < lairs.length; i++) {
+        const l = lairs[i];
+        if (Math.hypot(l.x - x, l.y - y) < l.radius + 90) return false;
       }
       const sp = opts.spawnPad !== undefined ? opts.spawnPad : 130;
       if (Math.hypot(world.spawn.x - x, world.spawn.y - y) < sp) return false;
@@ -761,6 +813,11 @@
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
+      }
+      const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+      for (let i = 0; i < lairs.length; i++) {
+        const l = lairs[i];
+        if (Math.hypot(l.x - x, l.y - y) < l.radius + 90) return false;
       }
       const sp = opts.spawnPad !== undefined ? opts.spawnPad : 140;
       if (Math.hypot(world.spawn.x - x, world.spawn.y - y) < sp) return false;
@@ -1844,8 +1901,9 @@
     let items = enemy.dropLoot.items;
     if (!items) items = rollEnemyDrop(enemy);
     if (!items.length) return;
+    const boss = !!(enemy.def && enemy.def.boss);
     const c = {
-      type: 'drop', name: 'Remains Pile', icon: 'pile',
+      type: 'drop', name: boss ? enemy.def.name + ' Spoils' : 'Remains Pile', icon: 'pile',
       x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
       seed: (Math.floor(Math.random() * 1e9)) >>> 0,
       tier: enemy.lootTier || 1,
@@ -1855,10 +1913,15 @@
       searchT: 0,
       popT: 1,
       drop: true,
+      bossDrop: boss,
     };
     ensureGlint(c);
     this.containers.push(c);
-    if ((c.glintRank || 0) >= 2) {
+    if (boss) {
+      RS.Render.spawnSparks(c.x, c.y - 4, 22, c.glintColor || '#ffcf40');
+      RS.Render.spawnGlint(c.x, c.y - 16, c.glintColor || '#ffcf40');
+      RS.Render.spawnGlint(c.x + 14, c.y - 6, c.glintColor || '#ffcf40');
+    } else if ((c.glintRank || 0) >= 2) {
       const col = c.glintColor || '#ffb066';
       RS.Render.spawnSparks(c.x, c.y - 4, 10, col);
       RS.Render.spawnGlint(c.x, c.y - 12, col);
