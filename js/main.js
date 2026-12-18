@@ -29,6 +29,10 @@
   let lootSys = null;
   let last = 0;
 
+  // Reused screen-space light list punched through the fog for fire spells.
+  const fogLights = [];
+  const FIRE_SPELL_NAMES = { firebolt: 1, firestorm: 1, cinderburst: 1 };
+
   const api = { screen: 'title', state: state };
   window.__game = api;
 
@@ -363,7 +367,24 @@
     ctx.restore();
 
     const px = player.x * zoom + ox, py = player.y * zoom + oy;
-    RS.Render.drawFog(ctx, W, H, dpr, px, py, player.angle, state.time);
+    fogLights.length = 0;
+    if (combat) {
+      const shots = combat.projectiles;
+      for (let i = 0; i < shots.length; i++) {
+        const b = shots[i];
+        if (!b.active || b.owner !== 0 || !FIRE_SPELL_NAMES[b.spell]) continue;
+        fogLights.push(b.x * zoom + ox, b.y * zoom + oy, 96 * zoom);
+      }
+      const fxList = combat.fx;
+      for (let i = 0; i < fxList.length; i++) {
+        const fx = fxList[i];
+        if (fx.type !== 'fireImpact') continue;
+        const f = U.clamp(fx.t / fx.life, 0, 1);
+        const r = (70 * (fx.scale || 0.95) * (1 - f * 0.35)) * zoom;
+        fogLights.push(fx.x * zoom + ox, fx.y * zoom + oy, r);
+      }
+    }
+    RS.Render.drawFog(ctx, W, H, dpr, px, py, player.angle, state.time, fogLights);
     RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);

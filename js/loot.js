@@ -141,16 +141,18 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
   }
 
-  // Art-pack loot geometry: chest art scale + beam/label anchor heights per type.
+  // Art-pack loot geometry: chest art scale + beam/label anchors per type.
   // Chests are 0.34 (98 world px tall, ~0.66 of the wizard's 147.6px height)
-  // so they read small next to the wizard like the mockup.
+  // so they read small next to the wizard like the mockup. Loot beams are
+  // compact (about chest height) and labels hug the chest mouth instead of
+  // towering into the sky over the wizard.
   const CHEST_SCALE = 0.34;
   function lootGeo(con) {
     if (con.type === 'crate' || con.type === 'locker') {
-      return { scale: CHEST_SCALE, beamBase: -38, labelTop: -99, glintY: -88 };
+      return { scale: CHEST_SCALE, beamBase: -38, beamScale: 0.34, labelTop: -38, glintY: -88 };
     }
-    if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, labelTop: -134, glintY: -95 };
-    return { scale: 0.4, beamBase: -8, labelTop: -54, glintY: -24 };
+    if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, beamScale: 0.38, labelTop: -62, glintY: -95 };
+    return { scale: 0.4, beamBase: -8, beamScale: 0.26, labelTop: -20, glintY: -24 };
   }
 
   function glintStar(ctx, x, y, s, a) {
@@ -233,7 +235,7 @@
     const n = Math.min(beams.length, 3);
     const isDrop = con.type === 'drop';
     const seedPh = (con.seed % 29) * 0.13;
-    const spread = n === 1 ? 0 : (n === 2 ? 20 : 34);
+    const spread = n === 1 ? 0 : (n === 2 ? 18 : 30);
     const baseY = geo.beamBase;
     const assets = RS.Assets;
     const useArt = !!(assets && assets.hasAnim && assets.hasAnim('fx-lootbeam'));
@@ -245,7 +247,8 @@
       const tx = n === 1 ? 0 : ((i / (n - 1)) - 0.5) * 2;
       const bx = tx * spread;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3.1 + i * 1.3 + seedPh);
-      const scale = (isDrop ? 0.36 : 0.56) + b.rank * 0.04 + 0.015 * pulse;
+      // Compact beams: roughly chest height, with a small boost for rarity.
+      const scale = geo.beamScale + b.rank * 0.02 + 0.008 * pulse;
       const beamH = 262 * scale;
       const topY = baseY - beamH;
 
@@ -336,17 +339,23 @@
     if (screenX < 24 || screenX > W - 24 || screenY < 48 || screenY > H - 20) return;
 
     const geo = lootGeo(con);
-    const ph = 18, step = 20;
+    // Compact plates on phones (where the camera zooms far out), a touch
+    // larger on desktop. Counter-scaled by 1/zoom so text stays legible.
+    const compact = zoom < 0.55;
+    const ph = compact ? 15 : 17;
+    const step = compact ? 17 : 19;
+    const padX = compact ? 12 : 16;
     const total = max * step - (step - ph);
-    // Stacked labels sit above the chest lid, with the beams rising past them.
-    // They are counter-scaled so the text stays legible at any camera zoom:
-    // the chest base is the local origin, and local units are screen pixels.
+    // Stacked labels hug the chest mouth and grow upward, with the compact
+    // beams rising just past them, like the mockup's chest. They are
+    // counter-scaled so the text stays legible at any camera zoom: the chest
+    // base is the local origin, and local units are screen pixels.
     const t0 = geo.labelTop * zoom - total;
 
     ctx.save();
     ctx.translate(con.x, con.y);
     ctx.scale(cs, cs);
-    ctx.font = '700 11px Georgia, "Times New Roman", serif';
+    ctx.font = '700 ' + (compact ? 10 : 11) + 'px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -355,7 +364,7 @@
     for (let i = 0; i < max; i++) {
       const it = chosen[i];
       const label = it.def.name + (it.count > 1 ? ' ×' + it.count : '');
-      const pw = Math.min(ctx.measureText(label).width + 18, 250);
+      const pw = Math.min(ctx.measureText(label).width + padX, 250);
       if (pw > maxPw) maxPw = pw;
     }
 
@@ -399,18 +408,23 @@
       return false;
     };
     let bestOff = off0, bestTop = top0, bestScore = Infinity, found = false;
+    const maxShiftX = maxPw * 0.5 + 44;
+    const maxShiftY = 80;
     const consider = function (off, top) {
       const x0 = screenX + off - maxPw / 2, x1 = screenX + off + maxPw / 2;
       const y0 = screenY + top, y1 = y0 + total;
       if (x0 < minX || x1 > maxX || y0 < minY || y1 > maxY) return;
       if (blocked(x0, y0, x1, y1)) return;
+      // Stay attached to the chest: labels never jump far across the screen.
+      if (Math.abs(off - off0) > maxShiftX || Math.abs(top - top0) > maxShiftY) return;
       const sc = Math.abs(top - top0) + Math.abs(off - off0) * 0.6;
       if (sc < bestScore) { bestScore = sc; bestOff = off; bestTop = top; found = true; }
     };
 
-    // Horizontal candidates: centered, edges of the play area, and either side
-    // of the wizard (nearest side first).
-    const xCands = [off0, xLo, xHi];
+    // Horizontal candidates: centered, a small nudge either side of the chest,
+    // and the nearest clear side of the wizard if they stand right on it.
+    const sideOff = maxPw * 0.5 + 16;
+    const xCands = [off0, off0 - sideOff, off0 + sideOff];
     if (playerRect) {
       const leftOff = playerRect.l - screenX - maxPw / 2 - 10;
       const rightOff = playerRect.r - screenX + maxPw / 2 + 10;
@@ -420,7 +434,7 @@
     for (let xi = 0; xi < xCands.length; xi++) {
       const off = U.clamp(xCands[xi], xLo, xHi);
       const x0 = screenX + off - maxPw / 2, x1 = screenX + off + maxPw / 2;
-      const yCands = [top0, tLo, tHi];
+      const yCands = [top0, top0 - 12, top0 + 12];
       for (let k = 0; k < obsN; k++) {
         const o = obs[k];
         if (x1 > o.l - pad && x0 < o.r + pad) {
@@ -445,7 +459,7 @@
       const rar = RS.RARITY[it.def.rarity] || RS.RARITY.uncommon;
       const label = it.def.name + (it.count > 1 ? ' ×' + it.count : '');
       const tw = ctx.measureText(label).width;
-      const pw = Math.min(tw + 18, 250);
+      const pw = Math.min(tw + padX, 250);
       const py = stackTop + i * step;
       const plateOff = U.clamp(off, minX - screenX + pw / 2, Math.max(minX - screenX + pw / 2, maxX - screenX - pw / 2));
       const plateX = plateOff - pw / 2;

@@ -1259,7 +1259,7 @@
   function isLightningSpell(spell) { return !!LIGHTNING_SPELLS[spell]; }
 
   Combat.prototype.spawnFireImpact = function (x, y, scale, life) {
-    this.fx.push({ type: 'fireImpact', x: x, y: y, scale: scale || 0.84, t: 0, life: life || 0.36 });
+    this.fx.push({ type: 'fireImpact', x: x, y: y, scale: scale || 0.95, t: 0, life: life || 0.36 });
   };
 
   Combat.prototype.spawnLightningStrike = function (x, y, scale, life) {
@@ -1580,7 +1580,7 @@
       b.t += dt;
       b.life -= dt;
       if (b.life <= 0) {
-        if (b.owner === 0 && isFireSpell(b.spell)) this.spawnFireImpact(b.x, b.y, 0.72, 0.28);
+        if (b.owner === 0 && isFireSpell(b.spell)) this.spawnFireImpact(b.x, b.y, 0.84, 0.28);
         b.active = false;
         continue;
       }
@@ -1600,7 +1600,7 @@
         RS.Render.spawnWallImpact(ix, iy, Math.atan2(b.vy, b.vx));
         RS.Render.spawnSparks(ix, iy, 3, b.color);
         if (b.owner === 0) {
-          if (isFireSpell(b.spell)) this.spawnFireImpact(ix, iy, 0.84, 0.36);
+          if (isFireSpell(b.spell)) this.spawnFireImpact(ix, iy, 0.98, 0.36);
           else if (isLightningSpell(b.spell)) this.spawnLightningStrike(ix, iy, 0.45, 0.32);
         }
         b.active = false;
@@ -1624,11 +1624,11 @@
               this.spawnSplat(en, '0', 'miss');
               this.setTarget(en);
               RS.Render.spawnSmoke(nx, ny, ang, 10);
-              if (isFireSpell(b.spell)) this.spawnFireImpact(nx, ny, 0.7, 0.3);
+              if (isFireSpell(b.spell)) this.spawnFireImpact(nx, ny, 0.82, 0.3);
               hitAny = true;
               break;
             }
-            if (isFireSpell(b.spell)) this.spawnFireImpact(en.x, en.y - 26, 0.9, 0.36);
+            if (isFireSpell(b.spell)) this.spawnFireImpact(en.x, en.y - 26, 1.06, 0.36);
             else if (isLightningSpell(b.spell)) this.spawnLightningStrike(en.x, en.y, 0.52, 0.38);
             this._applyDamage(en, b.damage, ang, skillId, hx, hy);
             if (b.pierce > 0) {
@@ -2640,41 +2640,42 @@
       const b = shots[i];
       if (!b.active) continue;
 
-      // Art-pack fireball for fire spells: animated strip aligned to velocity.
+      // Art-pack fireball for fire spells: a big painted fireball with its
+      // glowing head on the projectile and a fiery trail streaming behind.
       if (b.owner === 0 && isFireSpell(b.spell) && RS.Assets && RS.Assets.hasAnim('fx-fireball-loop')) {
         const ang = Math.atan2(b.vy, b.vx);
-        const scale = 0.62 + Math.max(0, b.r - 2.6) * 0.085;
-        const pulse = 0.5 + 0.5 * Math.sin(b.t * 14);
-        const headX = b.x + Math.cos(ang) * 6 * scale;
-        const headY = b.y + Math.sin(ang) * 6 * scale;
-        // Warm halo at the fireball head.
-        const gr = 24 + 10 * scale + pulse * 4;
-        const rg = ctx.createRadialGradient(headX, headY, 1, headX, headY, gr);
-        rg.addColorStop(0, 'rgba(255,246,200,' + (0.72 + 0.12 * pulse).toFixed(3) + ')');
-        rg.addColorStop(0.35, 'rgba(255,170,80,0.46)');
-        rg.addColorStop(1, 'rgba(255,110,40,0)');
+        // Bold scale so the fireball reads clearly next to the wizard.
+        const scale = 1.12 + Math.max(0, b.r - 2.6) * 0.1;
+        const pulse = 0.5 + 0.5 * Math.sin(b.t * 16);
+        // The painted head sits ~36px right of the strip anchor; shifting the
+        // strip left by that much lands the blazing head on the projectile.
+        const headOff = 36 * scale;
+        // Warm bloom halo around the fireball head.
+        const gr = 40 * scale + pulse * 5;
+        const rg = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, gr);
+        rg.addColorStop(0, 'rgba(255,250,214,' + (0.85 + 0.1 * pulse).toFixed(3) + ')');
+        rg.addColorStop(0.3, 'rgba(255,190,90,0.5)');
+        rg.addColorStop(0.65, 'rgba(255,110,36,0.24)');
+        rg.addColorStop(1, 'rgba(255,70,20,0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.ellipse(headX, headY, gr, gr * 0.72, ang, 0, TAU);
+        ctx.arc(b.x, b.y, gr, 0, TAU);
         ctx.fill();
-        // Glowing ember trail behind the fireball.
         ctx.save();
-        ctx.translate(headX, headY);
+        ctx.translate(b.x, b.y);
         ctx.rotate(ang);
-        const tailLen = 60 + 40 * scale;
+        // Soft trailing heat glow behind the painted trail.
+        const tailLen = 128 * scale;
         const lg = ctx.createLinearGradient(0, 0, -tailLen, 0);
-        lg.addColorStop(0, 'rgba(255,200,100,0.6)');
-        lg.addColorStop(0.45, 'rgba(255,130,55,0.26)');
+        lg.addColorStop(0, 'rgba(255,205,120,0.42)');
+        lg.addColorStop(0.5, 'rgba(255,130,55,0.2)');
         lg.addColorStop(1, 'rgba(255,80,30,0)');
-        ctx.strokeStyle = lg;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 9 * scale + 4;
+        ctx.fillStyle = lg;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(-tailLen, 0);
-        ctx.stroke();
-        // Animated fireball strip; head is aligned to the projectile position.
-        RS.Assets.drawAnim(ctx, 'fx-fireball-loop', -59 * scale, 0, { scale: scale, t: b.t * 1.7, rot: 0, alpha: 1 });
+        ctx.ellipse(-tailLen * 0.45, 0, tailLen * 0.55, 21 * scale, 0, 0, TAU);
+        ctx.fill();
+        // Animated painted fireball strip, head riding the projectile point.
+        RS.Assets.drawAnim(ctx, 'fx-fireball-loop', -headOff, 0, { scale: scale, t: b.t * 1.7, rot: 0, alpha: 1 });
         ctx.restore();
         continue;
       }
@@ -2812,15 +2813,15 @@
         ctx.beginPath(); ctx.arc(fx.x0, fx.y0, 7 * (1 - f), 0, TAU); ctx.stroke();
         ctx.restore();
       } else if (fx.type === 'fireImpact') {
-        const s = fx.scale || 0.84;
+        const s = fx.scale || 0.95;
         const hasArt = RS.Assets && RS.Assets.hasAnim && RS.Assets.hasAnim('fx-fireball-impact');
         const fade = 1 - f;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const gr = 42 * s + 12 * f;
+        const gr = 52 * s + 16 * f;
         const rg = ctx.createRadialGradient(fx.x, fx.y, 2, fx.x, fx.y, gr);
-        rg.addColorStop(0, 'rgba(255,238,180,' + (0.42 * fade).toFixed(3) + ')');
-        rg.addColorStop(0.5, 'rgba(255,165,75,' + (0.22 * fade).toFixed(3) + ')');
+        rg.addColorStop(0, 'rgba(255,244,200,' + (0.58 * fade).toFixed(3) + ')');
+        rg.addColorStop(0.42, 'rgba(255,170,72,' + (0.32 * fade).toFixed(3) + ')');
         rg.addColorStop(1, 'rgba(255,90,30,0)');
         ctx.fillStyle = rg;
         ctx.beginPath(); ctx.arc(fx.x, fx.y, gr, 0, TAU); ctx.fill();

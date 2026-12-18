@@ -32,7 +32,7 @@
     vigGrad = null;
   }
 
-  function drawFog(ctx, W, H, dpr, hx, hy, angle, time) {
+  function drawFog(ctx, W, H, dpr, hx, hy, angle, time, lights) {
     if (!fctx || fogW !== W || fogH !== H || fogDpr !== dpr) resize(W, H, dpr);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
@@ -78,6 +78,23 @@
     wedge(half, coneLen, 0.56 * flick, 0.32 * flick, 0);
     wedge(half * 0.68, coneLen * 1.02, 0.80 * flick, 0.56 * flick, 0.06 * flick);
     fctx.restore();
+
+    // Glowing spell lights punch soft holes in the haze so fireballs and
+    // their impacts stay vivid even when they fly beyond the lantern cone.
+    if (lights && lights.length) {
+      for (let i = 0; i < lights.length; i += 3) {
+        const lx = lights[i], ly = lights[i + 1], lr = lights[i + 2];
+        if (lr <= 0) continue;
+        const lg = fctx.createRadialGradient(lx, ly, 0, lx, ly, lr);
+        lg.addColorStop(0, 'rgba(0,0,0,0.86)');
+        lg.addColorStop(0.5, 'rgba(0,0,0,0.58)');
+        lg.addColorStop(1, 'rgba(0,0,0,0)');
+        fctx.fillStyle = lg;
+        fctx.beginPath();
+        fctx.arc(lx, ly, lr, 0, TAU);
+        fctx.fill();
+      }
+    }
 
     fctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(fog, 0, 0, W, H);
