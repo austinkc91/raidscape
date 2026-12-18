@@ -208,7 +208,7 @@
   const FENCE_OFFSET = 130;
   const FENCE_SPACING = 90;
   const FENCE_SCALE = 0.16;
-  const FENCE_COLLIDER_R = 32;
+  const FENCE_COLLIDER_R = 42;
   const FENCE_TINT = { color: '#43403a', alpha: 0.46 };
   const FENCE_SHADOW = { rx: 31, ry: 9, ox: 0, oy: 3, alpha: 0.32 };
   const FENCE_RUNS = [
@@ -979,6 +979,9 @@
       smokeBig: !!opts.smokeBig,
       fence: !!opts.fence,
       giant: !!opts.giant,
+      fireOnly: !!opts.fireOnly,
+      fireH: opts.fireH,
+      glowMul: opts.glowMul || 1,
     };
     this.props.push(p);
     if (opts.fireType) this.fireProps.push(p);
@@ -1027,6 +1030,28 @@
     if (!opts.noCollider) this._addCollider({ x: x, y: y - 6, r: r });
   };
 
+  // A ruined stone gateway arch with two pier colliders.
+  World.prototype._addArch = function (x, y, scale, opts) {
+    opts = opts || {};
+    const s = scale || 1;
+    const rot = opts.rot || 0;
+    this._addProp('props/ruin-arch', x, y, s, {
+      rot: rot,
+      tint: opts.tint || null,
+      shadow: opts.shadow || { rx: 86 * s, ry: 16, ox: 2, oy: 5, alpha: 0.32 },
+    });
+    if (!opts.noCollider) {
+      const c = Math.cos(rot), sn = Math.sin(rot);
+      for (let side = -1; side <= 1; side += 2) {
+        this._addCollider({
+          x: x + c * side * 78 * s,
+          y: y + sn * side * 78 * s - 4,
+          r: 25 * s,
+        });
+      }
+    }
+  };
+
   World.prototype._addTree = function (key, x, y, scale, r, flip, opts) {
     opts = opts || {};
     scale *= TREE_SCALE_MUL;
@@ -1062,15 +1087,20 @@
     const visW = artW * mul;
     this._addProp(key, x, y, scale * mul, {
       fireType: fireType,
+      fireOnly: !!opts.fireOnly,
+      fireH: opts.fireH,
+      glowMul: opts.glowMul,
       smoke: opts.smoke,
       smokeBig: opts.smokeBig,
       tint: opts.tint || null,
-      shadow: opts.shadow || { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
+      shadow: opts.fireOnly ? null : (opts.shadow || { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 }),
     });
-    this._addCollider({ x: x, y: y - 4, r: opts.r !== undefined ? opts.r : Math.max(12, artW * 0.16) });
+    if (!opts.noCollider) {
+      this._addCollider({ x: x, y: y - 4, r: opts.r !== undefined ? opts.r : Math.max(12, artW * 0.16) });
+    }
     if (fireType === 'campfire') {
       // Safe rest spot: a warm circle around the stone-ring campfire.
-      this.campfires.push({ x: x, y: y, r: Math.max(128, visW * 1.2) });
+      this.campfires.push({ x: x, y: y, r: opts.safeR !== undefined ? opts.safeR : Math.max(128, visW * 1.2) });
     }
   };
 
@@ -1094,10 +1124,10 @@
     return !pathNear(x, y, pad);
   }
 
-  // ---- funnel walls (reused low-wall slabs, tinted weathered stone) ----
-  World.prototype._addFencePiece = function (x, y) {
-    this._addProp('props/ruin-wall-low', x, y, FENCE_SCALE, {
-      tint: FENCE_TINT,
+  // ---- lane fences (rustic wooden post-and-rail segments) ----
+  World.prototype._addFencePiece = function (x, y, rot) {
+    this._addProp('props/wood-fence', x, y, 1, {
+      rot: rot || 0,
       fence: true,
       shadow: FENCE_SHADOW,
     });
@@ -1115,37 +1145,34 @@
       if (len < 1) continue;
       const ux = dx / len, uy = dy / len;
       const nx = -uy, ny = ux;
+      // The fence segment's local +X runs along the lane.
+      const rot = Math.atan2(uy, ux);
       for (let k = 0; k < run.count; k++) {
         const s = (k + 0.5) * FENCE_SPACING;
         for (let side = -1; side <= 1; side += 2) {
           this._addFencePiece(
             a[0] + ux * s + nx * FENCE_OFFSET * side,
-            a[1] + uy * s + ny * FENCE_OFFSET * side
+            a[1] + uy * s + ny * FENCE_OFFSET * side,
+            rot
           );
         }
       }
     }
   };
 
-  // ---- far-visible landmarks (reused, tinted art-pack props) ----
+  // ---- far-visible landmarks (real 3D structures) ----
   World.prototype._buildWatchtower = function (lm) {
-    const stone = { color: '#5c6159', alpha: 0.34 };
-    const wallTint = { color: '#4c463b', alpha: 0.44 };
     const x = lm.x, y = lm.y;
-    // Stacked tall pillars and broken walls read as a crumbling watchtower.
-    this._addPillar('props/ruin-pillar-tall', x + 20, y - 36, 1.5, {
-      tint: stone, r: 40, shadow: { rx: 92, ry: 22, ox: 3, oy: 6, alpha: 0.38 },
+    // A tall round stone keep with a crenellated parapet and a lit beacon bowl
+    // at its crown.
+    this._addProp('props/watchtower', x, y, 1, {
+      shadow: { rx: 120, ry: 26, ox: 4, oy: 8, alpha: 0.36 },
     });
-    this._addPillar('props/ruin-pillar-tall', x - 28, y + 8, 1.12, { tint: stone, r: 26, flip: true });
-    this._addPillar('props/ruin-pillar-short', x - 102, y + 16, 0.72, { tint: stone, r: 20 });
-    this._addWall('props/ruin-wall-corner', x - 6, y - 4, 0.72, 'corner', {
-      flip: false, tint: wallTint, shadow: { rx: 105, ry: 18, ox: 2, oy: 5, alpha: 0.36 },
+    this._addCollider({ x: x, y: y - 4, r: 98 });
+    // Beacon flame at the crown (fire-only anchor; the tower mesh holds the bowl).
+    this._addFire('props/brazier', x, y, 0.9, 'brazier', 1, {
+      fireOnly: true, fireH: 466, glowMul: 2.6, smoke: true, noCollider: true,
     });
-    this._addWall('props/ruin-wall-low', x + 112, y + 22, 0.58, 'low', {
-      flip: true, tint: wallTint, shadow: { rx: 78, ry: 14, ox: 2, oy: 4, alpha: 0.34 },
-    });
-    // A beacon brazier marks the watchtower from afar.
-    this._addFire('props/brazier', x + 55, y + 42, 0.42, 'brazier', 1, { smoke: true });
     this.landmarkFx.push({ type: 'tower', x: x, y: y, topY: y - 590, name: lm.name });
   };
 
@@ -1197,115 +1224,56 @@
   };
 
   World.prototype._buildShrine = function (lm) {
-    const stone = { color: '#63675c', alpha: 0.34 };
-    const wallTint = { color: '#4c463b', alpha: 0.42 };
     const x = lm.x, y = lm.y;
-    // Ruined low-wall backdrop, two tall flanking pillars, a central lit
-    // brazier and smaller side braziers marking the shrine.
-    this._addWall('props/ruin-wall-low', x, y - 44, 0.82, 'low', {
-      flip: false, tint: wallTint, shadow: { rx: 128, ry: 20, ox: 2, oy: 5, alpha: 0.36 },
+    // An open-air stone shrine: stepped dais, four columns, a golden pediment
+    // with a sun emblem and a glowing altar bowl (flame-only anchor).
+    this._addProp('props/shrine', x, y, 1, {
+      shadow: { rx: 150, ry: 24, ox: 4, oy: 8, alpha: 0.34 },
     });
-    this._addPillar('props/ruin-pillar-tall', x - 112, y, 0.92, { tint: stone, r: 22, flip: false });
-    this._addPillar('props/ruin-pillar-tall', x + 112, y, 0.92, { tint: stone, r: 22, flip: true });
-    this._addFire('props/brazier', x, y + 14, 0.5, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', x - 100, y + 38, 0.28, 'brazier');
-    this._addFire('props/brazier', x + 100, y + 38, 0.28, 'brazier');
+    // Back wall and front column colliders; the altar bowl gets a small one.
+    this._addCollider({ x: x, y: y - 85, w: 240, h: 40, br: Math.hypot(240, 40) / 2 });
+    this._addCollider({ x: x - 98, y: y + 24, r: 24 });
+    this._addCollider({ x: x + 98, y: y + 24, r: 24 });
+    this._addFire('props/brazier', x, y + 14, 0.5, 'brazier', 1, {
+      fireOnly: true, fireH: 122, glowMul: 2.4, r: 28,
+    });
+    // Braziers flanking the approach steps.
+    this._addFire('props/brazier', x - 132, y + 158, 0.28, 'brazier');
+    this._addFire('props/brazier', x + 132, y + 158, 0.28, 'brazier');
     this.landmarkFx.push({ type: 'shrine', x: x, y: y, color: lm.glow || '#ffd98a', name: lm.name });
   };
 
   World.prototype._buildSignalFire = function (lm) {
     const x = lm.x, y = lm.y;
-    const stone = { color: '#63675c', alpha: 0.34 };
-    // A big stone-ring campfire whose tall smoke plume and warm glow can be
-    // spotted across the woods, ringed by a broken wall and boulders.
-    this._addFire('props/campfire-stone-ring', x, y, 0.62, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, smokeBig: true });
-    this._addWall('props/ruin-wall-low', x, y - 42, 0.56, 'low', {
-      flip: false, tint: { color: '#4c463b', alpha: 0.4 }, shadow: { rx: 80, ry: 13, ox: 2, oy: 4, alpha: 0.3 },
+    // A great stone-ringed pyre with carved standing stones and a timber
+    // tripod; a big flame + warm glow marks it from across the woods.
+    this._addProp('props/signal-fire', x, y, 1, {
+      shadow: { rx: 105, ry: 22, ox: 3, oy: 7, alpha: 0.34 },
     });
-    this._addBoulder('props/rocks-mossy-boulders', x - 95, y + 25, 0.44, true, { tint: stone });
-    this._addBoulder('props/rocks-mossy-boulders', x + 95, y + 25, 0.42, false, { tint: stone });
+    this._addCollider({ x: x, y: y - 4, r: 86 });
+    this._addFire('props/campfire-stone-ring', x, y, 1.1, 'campfire', CAMPFIRE_ART_MUL, {
+      fireOnly: true, fireH: 46, glowMul: 2.8, smoke: true, smokeBig: true, noCollider: true, safeR: 300,
+    });
+    this.landmarkFx.push({ type: 'signal_fire', x: x, y: y, name: lm.name });
   };
 
   World.prototype._buildCaveEntrance = function (cv) {
     const kind = cv.kind || 'cave';
-    const rock = { color: '#686b62', alpha: 0.46 };
     const x = cv.x, y = cv.y;
-
+    const key = kind === 'mine' ? 'props/mine-entrance'
+      : (kind === 'crypt' ? 'props/crypt-entrance' : 'props/cave-mouth');
+    // Real 3D entrance facade: rock mouth, stone crypt portal or timber mine adit.
+    this._addProp(key, x, y, 1, {
+      shadow: { rx: 140, ry: 26, ox: 3, oy: 7, alpha: 0.36 },
+    });
+    // Block the dark recess behind the mouth and the rock jambs/columns.
+    this._addCollider({ x: x, y: y - 44, w: 240, h: 64, br: Math.hypot(240, 64) / 2 });
+    this._addCollider({ x: x - 150, y: y - 10, r: 44 });
+    this._addCollider({ x: x + 150, y: y - 10, r: 44 });
     if (kind === 'mine') {
-      // Timber adit: dark mouth wall, heavy timber posts, a timber headframe
-      // slab rising behind the mouth and mossy rock buttresses.
-      const timber = { color: '#8a6a42', alpha: 0.78 };
-      const beamTint = { color: '#7a5a36', alpha: 0.84 };
-      const rockMine = { color: '#6e5e44', alpha: 0.5 };
-      this._addWall('props/ruin-wall-low', x, y - 24, 0.82, 'low', {
-        flip: false, tint: { color: '#1c150c', alpha: 0.9 },
-        shadow: { rx: 150, ry: 24, ox: 0, oy: 5, alpha: 0.42 },
-      });
-      this._addPillar('props/ruin-pillar-short', x - 128, y - 10, 0.62, { tint: timber, r: 26, flip: false });
-      this._addPillar('props/ruin-pillar-short', x + 128, y - 10, 0.62, { tint: timber, r: 26, flip: true });
-      // Headframe timber beam over the adit (decorative, no collider).
-      this._addProp('props/ruin-wall-low', x, y - 150, 0.44, {
-        tint: beamTint,
-        shadow: { rx: 120, ry: 16, ox: 0, oy: 4, alpha: 0.32 },
-      });
-      // Taller rock pillars behind the posts make the adit read from afar.
-      this._addPillar('props/ruin-pillar-tall', x - 265, y - 40, 0.52, {
-        tint: rockMine, r: 30, flip: false, noCollider: true,
-        shadow: { rx: 44, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
-      });
-      this._addPillar('props/ruin-pillar-tall', x + 265, y - 40, 0.52, {
-        tint: rockMine, r: 30, flip: true, noCollider: true,
-        shadow: { rx: 44, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
-      });
-      this._addBoulder('props/rocks-mossy-boulders', x - 205, y + 16, 0.54, true, { tint: rockMine });
-      this._addBoulder('props/rocks-mossy-boulders', x + 205, y + 16, 0.52, false, { tint: rockMine });
-      this._addBoulder('props/rocks-mossy-boulders', x - 305, y - 10, 0.42, true, { tint: rockMine });
-      this._addBoulder('props/rocks-mossy-boulders', x + 305, y - 10, 0.4, false, { tint: rockMine });
-    } else if (kind === 'crypt') {
-      // Stone crypt facade: corner walls and a pediment slab behind a dark
-      // mouth wall, framed by stone pillars, mossy boulders and a brazier.
-      const stone = { color: '#5c5b68', alpha: 0.5 };
-      const stoneDark = { color: '#3b3a48', alpha: 0.62 };
-      const stoneBack = { color: '#2e2d3a', alpha: 0.72 };
-      this._addWall('props/ruin-wall-corner', x - 170, y - 10, 0.56, 'corner', { tint: stoneDark, flip: false });
-      this._addWall('props/ruin-wall-corner', x + 170, y - 10, 0.56, 'corner', { tint: stoneDark, flip: true });
-      this._addProp('props/ruin-wall-low', x, y - 180, 0.55, {
-        tint: stoneBack,
-        shadow: { rx: 150, ry: 20, ox: 0, oy: 5, alpha: 0.38 },
-      });
-      this._addWall('props/ruin-wall-low', x, y - 24, 0.9, 'low', {
-        flip: false, tint: { color: '#161422', alpha: 0.92 },
-        shadow: { rx: 160, ry: 24, ox: 0, oy: 5, alpha: 0.44 },
-      });
-      this._addPillar('props/ruin-pillar-tall', x - 135, y - 6, 0.72, { tint: stone, r: 30, flip: false });
-      this._addPillar('props/ruin-pillar-tall', x + 135, y - 6, 0.72, { tint: stone, r: 30, flip: true });
-      this._addBoulder('props/rocks-mossy-boulders', x - 205, y + 16, 0.5, true, { tint: stone });
-      this._addBoulder('props/rocks-mossy-boulders', x + 205, y + 16, 0.48, false, { tint: stone });
-    } else {
-      // Cave mouth: dark tinted low wall framed by rock pillars, an overhang
-      // slab rising behind and mossy boulders.
-      this._addProp('props/ruin-wall-low', x, y - 170, 0.42, {
-        tint: rock,
-        shadow: { rx: 120, ry: 18, ox: 0, oy: 5, alpha: 0.36 },
-      });
-      this._addWall('props/ruin-wall-low', x, y - 24, 0.72, 'low', {
-        flip: false, tint: { color: '#14110c', alpha: 0.92 },
-        shadow: { rx: 132, ry: 22, ox: 0, oy: 5, alpha: 0.4 },
-      });
-      this._addPillar('props/ruin-pillar-tall', x - 135, y - 6, 0.7, { tint: rock, r: 30, flip: false });
-      this._addPillar('props/ruin-pillar-tall', x + 135, y - 6, 0.7, { tint: rock, r: 30, flip: true });
-      this._addPillar('props/ruin-pillar-tall', x - 265, y - 40, 0.56, {
-        tint: rock, r: 30, flip: false, noCollider: true,
-        shadow: { rx: 46, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
-      });
-      this._addPillar('props/ruin-pillar-tall', x + 265, y - 40, 0.56, {
-        tint: rock, r: 30, flip: true, noCollider: true,
-        shadow: { rx: 46, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
-      });
-      this._addBoulder('props/rocks-mossy-boulders', x - 190, y + 16, 0.52, true, { tint: rock });
-      this._addBoulder('props/rocks-mossy-boulders', x + 190, y + 16, 0.5, false, { tint: rock });
-      this._addBoulder('props/rocks-mossy-boulders', x - 300, y - 10, 0.4, true, { tint: rock });
-      this._addBoulder('props/rocks-mossy-boulders', x + 300, y - 10, 0.38, false, { tint: rock });
+      // Timber adit posts on either side of the opening.
+      this._addCollider({ x: x - 82, y: y - 2, r: 22 });
+      this._addCollider({ x: x + 82, y: y - 2, r: 22 });
     }
 
     // Brazier sits beside the trail end, clear of the road.
@@ -1323,19 +1291,14 @@
 
   World.prototype._buildCrossroads = function () {
     const crosses = this.crossroads || [];
-    const postTint = { color: '#7a5a36', alpha: 0.72 };
-    const boardTint = { color: '#a67c4a', alpha: 0.55 };
     for (let i = 0; i < crosses.length; i++) {
       const c = crosses[i];
-      // Tinted short pillar reads as a weathered timber signpost; a tilted
-      // low-wall slab on top acts as the cross-arm direction board.
-      this._addPillar('props/ruin-pillar-short', c.x, c.y, 0.28, {
-        tint: postTint, r: 15, shadow: { rx: 26, ry: 8, ox: 2, oy: 3, alpha: 0.3 },
+      // A carved timber signpost with two arrow boards pointing along the lanes.
+      this._addProp('props/signpost', c.x, c.y, 1, {
+        rot: (i % 2 === 0) ? 0 : 0.22,
+        shadow: { rx: 44, ry: 12, ox: 2, oy: 4, alpha: 0.3 },
       });
-      this._addProp('props/ruin-wall-low', c.x + 4, c.y - 70, 0.14, {
-        tint: boardTint, rot: (i % 2 === 0) ? -0.22 : 0.22, sortOff: 82,
-        shadow: { rx: 28, ry: 6, ox: 1, oy: 2, alpha: 0.24 },
-      });
+      this._addCollider({ x: c.x, y: c.y - 6, r: 16 });
     }
   };
 
@@ -1456,27 +1419,44 @@
       this._addPillar('props/ruin-pillar-tall', rx0 + 70, ry1 - 34, PILLAR_TALL_SCALE);
       this._addPillar('props/ruin-pillar-tall', rx1 - 70, ry1 - 34, PILLAR_TALL_SCALE);
 
+      // A crumbling stone gateway arch marks the front entrance of the yard.
+      this._addArch(rx0 + rw * 0.5, ry1 - 42, 0.95, {
+        rot: 0,
+        shadow: { rx: 84, ry: 18, ox: 3, oy: 6, alpha: 0.32 },
+      });
+
       this._addBoulder('props/rocks-mossy-boulders', rx0 - 30 + (rng() - 0.5) * 14, ry0 + 100 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
       this._addBoulder('props/rocks-mossy-boulders', rx1 + 30 + (rng() - 0.5) * 14, ry0 + 120 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
 
       yardCenters.push({ x: rx0 + rw * 0.5, y: ry1 + 100, scale: 0.36 });
     }
 
-    // ---- ruined villages: cottage wall fragments, pillars, a campfire and braziers ----
+    // ---- villages: timber-framed cottages (thatch, slate and ruined) facing
+    // the village square, with a campfire and braziers in the centre ----
     const villages = RS.VILLAGES || [];
     const villageCenters = [];
     for (let vi = 0; vi < villages.length; vi++) {
       const v = villages[vi];
       for (let h = 0; h < v.huts.length; h++) {
         const hx = v.huts[h][0], hy = v.huts[h][1];
-        const flip = ((vi + h) % 2) === 0;
-        const dir = flip ? -1 : 1;
-        this._addWall('props/ruin-wall-low', hx + dir * 8, hy + 8, WALL_SCALE * 0.9, 'low', { flip: flip });
-        this._addWall('props/ruin-wall-corner', hx - dir * 135, hy - 6, WALL_SCALE * 0.86, 'corner', { flip: dir < 0 });
-        this._addPillar('props/ruin-pillar-short', hx + dir * 150, hy + 42, PILLAR_SHORT_SCALE * 0.92);
-        if (h % 2 === 0) {
-          this._addBoulder('props/rocks-mossy-boulders', hx - dir * 95, hy - 40, 0.24 + rng() * 0.05, rng() < 0.5);
-        }
+        // Front of the cottage (+Z) faces the village centre.
+        const rot = Math.atan2(-(v.x - hx), (v.y - hy));
+        const style = ((vi + h) % 4 === 3) ? 'ruined'
+          : (((vi + h) % 2) ? 'slate' : 'thatch');
+        const key = 'props/village-hut-' + style;
+        this._addProp(key, hx, hy, 1, {
+          rot: rot,
+          shadow: { rx: 150, ry: 26, ox: 4, oy: 8, alpha: 0.34 },
+        });
+        // Tight world-aligned bounds around the rotated cottage footprint.
+        const c = Math.cos(rot), sn = Math.sin(rot);
+        const halfW = 155 * Math.abs(c) + 115 * Math.abs(sn);
+        const halfD = 155 * Math.abs(sn) + 115 * Math.abs(c);
+        this._addCollider({
+          x: hx, y: hy - 6,
+          w: halfW * 2, h: halfD * 2,
+          br: Math.hypot(halfW * 2, halfD * 2) / 2,
+        });
       }
       villageCenters.push({ x: v.x, y: v.y, scale: 0.38 });
     }
@@ -1560,12 +1540,15 @@
         if (!this._landmarkClear(fx, fy, 26)) continue;
         if (this.nearColliders(fx, fy, 115).length) continue;
         const r = frng();
-        if (r < 0.5) {
+        if (r < 0.46) {
           this._addWall('props/ruin-wall-low', fx, fy, WALL_SCALE * 0.66, 'low', { flip: frng() < 0.5 });
-        } else if (r < 0.82) {
+        } else if (r < 0.74) {
           this._addPillar('props/ruin-pillar-short', fx, fy, PILLAR_SHORT_SCALE * 0.72);
-        } else {
+        } else if (r < 0.88) {
           this._addWall('props/ruin-wall-corner', fx, fy, WALL_SCALE * 0.72, 'corner', { flip: frng() < 0.5 });
+        } else {
+          // A weathered gateway arch adds variety among the scattered fragments.
+          this._addArch(fx, fy, 0.82, { rot: (frng() - 0.5) * 0.5 });
         }
         this.ruinFragments.push({ x: fx, y: fy });
       }
@@ -1759,27 +1742,14 @@
     if (BRIDGE) {
       const hl = BRIDGE.length / 2, hw = BRIDGE.width / 2;
       const nx = -BRIDGE_SIN, ny = BRIDGE_COS;
+      // Warm braziers flank the approach at each end of the wooden bridge
+      // (the bridge mesh itself carries the stone abutments and railings).
       for (let e = -1; e <= 1; e += 2) {
         const ex = BRIDGE.x + BRIDGE_COS * hl * e;
         const ey = BRIDGE.y + BRIDGE_SIN * hl * e;
         for (let side = -1; side <= 1; side += 2) {
-          this._addPillar('props/ruin-pillar-short', ex + nx * (hw + 36) * side, ey + ny * (hw + 36) * side, PILLAR_SHORT_SCALE * 0.85);
-          this._addFire('props/brazier', ex + BRIDGE_COS * 46 * e + nx * (hw + 30) * side,
-            ey + BRIDGE_SIN * 46 * e + ny * (hw + 30) * side, 0.3, 'brazier');
-        }
-      }
-      // Tinted timber rail posts line both bridge edges so the deck reads as a
-      // funneled crossing. Decorative only (no colliders).
-      const railTint = { color: '#6b4d2e', alpha: 0.62 };
-      for (let side = -1; side <= 1; side += 2) {
-        for (let lx = -hl + 40; lx <= hl - 40; lx += 70) {
-          const ly = (hw - 6) * side;
-          const rx = BRIDGE.x + lx * BRIDGE_COS - ly * BRIDGE_SIN;
-          const ry = BRIDGE.y + lx * BRIDGE_SIN + ly * BRIDGE_COS;
-          this._addPillar('props/ruin-pillar-short', rx, ry, 0.13, {
-            tint: railTint, noCollider: true,
-            shadow: { rx: 10, ry: 4, ox: 1, oy: 2, alpha: 0.24 },
-          });
+          this._addFire('props/brazier', ex + BRIDGE_COS * 46 * e + nx * (hw + 36) * side,
+            ey + BRIDGE_SIN * 46 * e + ny * (hw + 36) * side, 0.3, 'brazier');
         }
       }
     }
