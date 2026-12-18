@@ -17,6 +17,8 @@
     this.kickY = 0;
     this.trauma = 0;
     this.zoom = 1;
+    // User zoom for the 3D camera rig (1 = default framing, 0.7–1.85).
+    this.userZoom = 1;
   }
 
   Camera.prototype.snap = function (x, y) {
@@ -38,11 +40,20 @@
 
   Camera.prototype.clampTo = function (world, viewW, viewH) {
     this.zoom = this.zoomFor(viewW, viewH);
-    const vw = viewW / this.zoom, vh = viewH / this.zoom;
+    const uz = this.userZoom || 1;
+    const vw = viewW / this.zoom / uz, vh = viewH / this.zoom / uz;
     if (world.w <= vw) this.x = world.w / 2;
     else this.x = U.clamp(this.x, vw / 2, world.w - vw / 2);
     if (world.h <= vh) this.y = world.h / 2;
     else this.y = U.clamp(this.y, vh / 2, world.h - vh / 2);
+  };
+
+  // Multiply the user zoom (mouse wheel / pinch). Clamped so the view never
+  // goes so wide the world pops in at the edges or so tight it's disorienting.
+  Camera.prototype.zoomBy = function (factor) {
+    if (!(factor > 0)) return this.userZoom || 1;
+    this.userZoom = U.clamp((this.userZoom || 1) * factor, 0.7, 1.85);
+    return this.userZoom;
   };
 
   Camera.prototype.addShake = function (amount) {

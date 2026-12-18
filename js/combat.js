@@ -1815,30 +1815,54 @@
       // Screen-space rise: the blob floats up 10px and stacks 13px per hit.
       const rise = -10 * f - s.stack * 13;
       const ax = anchor.x;
+      const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
 
-      // Vertical offset from the actor's feet in screen px. Actor art is
-      // world-scaled, so convert its height with zoom; the splat itself stays
-      // a fixed readable size on screen.
-      let ayScreen;
-      if (anchor instanceof Enemy) {
-        const st = enemyArtStyle(anchor);
-        const es = anchor.scale || 1;
-        // Place the splat above the enemy's health bar so the two never overlap.
-        const artTopScreen = st ? st.cellH * st.scale * es * z : (anchor.r || 15) * es * 1.55 * z;
-        ayScreen = -artTopScreen - 34 + rise;
-      } else if (anchor instanceof RS.Player) {
-        // Float the player's miss splat clear above the wizard's hat so it
-        // never covers the wizard.
-        ayScreen = -205 * 0.72 * z - 15.5 - 6 + rise;
+      // Anchor the splat above the actor. In 3D mode the anchor is projected
+      // from the camera at the actor's head height; the blob itself stays a
+      // fixed readable screen size.
+      let sx, sy;
+      let ayScreen = 0;
+      if (s3d) {
+        if (anchor instanceof Enemy) {
+          const sp = RS.Scene3D.enemyScreen(anchor);
+          if (!sp.ok) continue;
+          // Clear of the health plate sitting over the enemy's head.
+          sx = sp.x;
+          sy = sp.headY - 40 + rise;
+        } else if (anchor instanceof RS.Player) {
+          const sp = RS.Scene3D.playerScreen(anchor);
+          if (!sp.ok) continue;
+          // Float the player's miss splat clear above the wizard's hat.
+          sx = sp.x;
+          sy = sp.headY - 20 + rise;
+        } else {
+          const sp = RS.Scene3D.screenAt(anchor.x, anchor.y, (anchor.r || 15) * 0.6 + 8 + 26);
+          if (!sp.ok) continue;
+          sx = sp.x;
+          sy = sp.y + rise;
+        }
       } else {
-        ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
+        // 2D fallback: vertical offset from the actor's feet in screen px.
+        if (anchor instanceof Enemy) {
+          const st = enemyArtStyle(anchor);
+          const es = anchor.scale || 1;
+          // Place the splat above the enemy's health bar so the two never overlap.
+          const artTopScreen = st ? st.cellH * st.scale * es * z : (anchor.r || 15) * es * 1.55 * z;
+          ayScreen = -artTopScreen - 34 + rise;
+        } else if (anchor instanceof RS.Player) {
+          // Float the player's miss splat clear above the wizard's hat so it
+          // never covers the wizard.
+          ayScreen = -205 * 0.72 * z - 15.5 - 6 + rise;
+        } else {
+          ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
+        }
+        sx = ox + ax * z;
+        sy = oy + anchor.y * z + ayScreen;
       }
 
       // Keep the splat clear of the viewport edges and HUD panels: nudge it
       // below panels sitting above it (like the elite target bar) and above
       // panels below it, then clamp inside the safe play area.
-      const sx = ox + ax * z;
-      const sy = oy + anchor.y * z + ayScreen;
       let tx = U.clamp(sx, minX, maxX);
       let ty = U.clamp(sy, minY, maxY);
       const hit = half + pad;
@@ -1867,10 +1891,16 @@
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(ax, anchor.y);
-      ctx.scale(cs, cs);          // drawing units below are screen px
-      ctx.translate(dxScreen, ayScreen + dyScreen);
-      ctx.scale(scale, scale);
+      if (s3d) {
+        // 3D: the blob is drawn in screen pixels at the projected anchor.
+        ctx.translate(tx, ty);
+        ctx.scale(scale, scale);
+      } else {
+        ctx.translate(ax, anchor.y);
+        ctx.scale(cs, cs);          // drawing units below are screen px
+        ctx.translate(dxScreen, ayScreen + dyScreen);
+        ctx.scale(scale, scale);
+      }
 
       // OSRS-style 4-lobed splat blob.
       const R = 15.5;
@@ -2687,12 +2717,19 @@
     this.targetT = Math.max(0, this.targetT - dt);
     this.hover = null;
     if (input && input.mouseActive) {
-      const cam = this.camera;
-      const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
-      const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
-      const zoom = (cam && cam.zoom) || 1;
-      const wx = cx + (input.mouse.x - window.innerWidth / 2) / zoom;
-      const wy = cy + (input.mouse.y - window.innerHeight / 2) / zoom;
+      let wx, wy;
+      if (RS.Scene3D && RS.Scene3D.ready) {
+        const hit = RS.Scene3D.screenToWorld(input.mouse.x, input.mouse.y);
+        if (hit) { wx = hit.x; wy = hit.y; }
+      }
+      if (wx === undefined) {
+        const cam = this.camera;
+        const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+        const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
+        const zoom = (cam && cam.zoom) || 1;
+        wx = cx + (input.mouse.x - window.innerWidth / 2) / zoom;
+        wy = cy + (input.mouse.y - window.innerHeight / 2) / zoom;
+      }
       let best = null, bestD = Infinity;
       const list = this.enemies;
       for (let i = 0; i < list.length; i++) {
@@ -4295,21 +4332,36 @@
     const s = e.scale || 1;
     const showBar = e.state === 'combat' || e.hpBarT > 0;
     if (!showBar) return;
-    const st = enemyArtStyle(e);
     const ranked = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
-    // Screen-px height of the enemy art above its feet.
-    const artTopScreen = st ? st.cellH * st.scale * s * z : e.r * s * 1.55 * z;
-    // The bar sits over the enemy's head at a legible fixed screen size;
-    // bosses get a wider bar so their big health pool reads clearly.
-    const maxW = e.rank === 'boss' ? 88 : 60;
-    const w = st ? U.clamp(Math.round(st.shadowR * 2.0 * s * z), 18, maxW) : U.clamp(Math.round(e.r * 2.4 * s * z), 18, maxW);
-    const h = 5;
     const frac = U.clamp(e.hp / Math.max(1, e.maxHp), 0, 1);
-    ctx.save();
-    // Convert to screen-pixel units anchored at the enemy's feet.
-    ctx.translate(e.x, e.y);
-    ctx.scale(cs, cs);
-    ctx.translate(0, -artTopScreen - 12);
+    const h = 5;
+    const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
+    let w;
+    if (s3d) {
+      const sp = RS.Scene3D.enemyScreen(e);
+      if (!sp.ok) return;
+      const W = RS.Scene3D._w || window.innerWidth || 1280;
+      const H = RS.Scene3D._h || window.innerHeight || 800;
+      // Skip plates for enemies whose head is well outside the viewport.
+      if (sp.x < -30 || sp.x > W + 30 || sp.headY < -20 || sp.headY > H + 60) return;
+      // Bosses get a wide bar; everyone else scales gently with size.
+      w = e.rank === 'boss' ? 88 : U.clamp(Math.round(44 * s), 26, 60);
+      ctx.save();
+      ctx.translate(sp.x, sp.headY - 12);
+    } else {
+      const st = enemyArtStyle(e);
+      // Screen-px height of the enemy art above its feet.
+      const artTopScreen = st ? st.cellH * st.scale * s * z : e.r * s * 1.55 * z;
+      // The bar sits over the enemy's head at a legible fixed screen size;
+      // bosses get a wider bar so their big health pool reads clearly.
+      const maxW = e.rank === 'boss' ? 88 : 60;
+      w = st ? U.clamp(Math.round(st.shadowR * 2.0 * s * z), 18, maxW) : U.clamp(Math.round(e.r * 2.4 * s * z), 18, maxW);
+      ctx.save();
+      // Convert to screen-pixel units anchored at the enemy's feet.
+      ctx.translate(e.x, e.y);
+      ctx.scale(cs, cs);
+      ctx.translate(0, -artTopScreen - 12);
+    }
     // OSRS-style dark bar with red health fill
     ctx.fillStyle = 'rgba(14,9,5,0.92)';
     U.roundRect(ctx, -w / 2 - 1.5, -1.5, w + 3, h + 3, 2); ctx.fill();

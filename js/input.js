@@ -47,6 +47,9 @@
     this.attackId = null;
     this.abilityQueue = [];
     this.forcedAim = null;   // debug/staging override (see main.debugTeleport)
+    // Pinch-to-zoom bookkeeping (touch): pointerId -> { x, y }.
+    this.touchPts = new Map();
+    this._pinch = { active: false, idA: null, idB: null, lastDist: 0 };
     this._bind();
   }
 
@@ -106,15 +109,30 @@
       self.attackId = null;
       self.abilityQueue.length = 0;
       self.prayerPressed = false;
+      self.touchPts.clear();
+      self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
       if (self._syncSprintBtn) self._syncSprintBtn();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         self.keys.clear(); self.releaseSticks(); self._clearButtonDrag(); self.mouse.down = false; self.touchSprint = false;
         self.sprintId = null; self.touchAttack = false; self.touchAttackTap = false; self.attackId = null;
+        self.touchPts.clear();
+        self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
         if (self._syncSprintBtn) self._syncSprintBtn();
       }
     });
+
+    // Mouse-wheel zoom (desktop). Positive deltaY zooms out, negative zooms in.
+    canvas.addEventListener('wheel', function (e) {
+      if (RS.Scene3D && RS.Scene3D.ready) {
+        e.preventDefault();
+        let dy = e.deltaY;
+        if (e.deltaMode === 1) dy *= 16;
+        else if (e.deltaMode === 2) dy *= window.innerHeight || 800;
+        RS.Scene3D.zoomBy(Math.exp(-dy * 0.0015));
+      }
+    }, { passive: false });
 
     // --- Sprint orb (tap toggles sprint; Shift still holds on desktop) ---
     const sprintBtn = document.getElementById('btn-sprint');
@@ -197,12 +215,38 @@
       return null;
     }
 
+    // Pinch-to-zoom: two touches that start close together zoom the 3D camera
+    // instead of driving sticks. Touches that start far apart (the usual twin
+    // sticks, left + right thumb) keep their stick behavior.
+    const PINCH_MAX = 460;
+
     function onDown(e) {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();
       self.usedTouch = true;
       self.mouseActive = false;
       syncTouchClass(self);
+      self.touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (self.touchPts.size === 2) {
+        let otherId = null, otherPt = null;
+        self.touchPts.forEach(function (p, id) {
+          if (id !== e.pointerId) { otherId = id; otherPt = p; }
+        });
+        if (otherPt) {
+          const d = Math.hypot(e.clientX - otherPt.x, e.clientY - otherPt.y);
+          if (d <= PINCH_MAX) {
+            self._pinch.active = true;
+            self._pinch.idA = otherId;
+            self._pinch.idB = e.pointerId;
+            self._pinch.lastDist = Math.max(1, d);
+            self.releaseSticks();
+            return;
+          }
+        }
+      }
+      if (self._pinch.active) return;
+
       const s = assignStick(e.clientX);
       if (!s) return;
       s.active = true;
@@ -223,6 +267,22 @@
         return;
       }
       if (e.pointerType !== 'touch') return;
+      const pt = self.touchPts.get(e.pointerId);
+      if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
+      if (self._pinch.active) {
+        e.preventDefault();
+        if (e.pointerId === self._pinch.idA || e.pointerId === self._pinch.idB) {
+          const a = self.touchPts.get(self._pinch.idA);
+          const c = self.touchPts.get(self._pinch.idB);
+          if (a && c) {
+            const d = Math.max(1, Math.hypot(a.x - c.x, a.y - c.y));
+            const factor = d / self._pinch.lastDist;
+            self._pinch.lastDist = d;
+            if (RS.Scene3D && RS.Scene3D.ready) RS.Scene3D.zoomBy(factor);
+          }
+        }
+        return;
+      }
       const s = (self.left.id === e.pointerId) ? self.left : (self.right.id === e.pointerId ? self.right : null);
       if (!s) return;
       e.preventDefault();
@@ -244,6 +304,14 @@
         self._clearButtonDrag();
       }
       if (e.pointerType !== 'touch') return;
+      self.touchPts.delete(e.pointerId);
+      if (self._pinch.active && (e.pointerId === self._pinch.idA || e.pointerId === self._pinch.idB)) {
+        self._pinch.active = false;
+        self._pinch.idA = null;
+        self._pinch.idB = null;
+        self.releaseSticks();
+        return;
+      }
       if (self.left.id === e.pointerId) self._clearStick(self.left);
       if (self.right.id === e.pointerId) self._clearStick(self.right);
     }
@@ -318,6 +386,10 @@
     this.attackId = null;
     this.abilityQueue.length = 0;
     this.forcedAim = null;
+    this.touchPts.clear();
+    this._pinch.active = false;
+    this._pinch.idA = null;
+    this._pinch.idB = null;
   };
 
   Input.prototype.consumeInteract = function () {
@@ -402,9 +474,18 @@
       return Math.atan2(b.dy, b.dx);
     }
     if (!this.usedTouch || this.mouseActive) {
-      const zoom = (cam && cam.zoom) || 1;
-      const wx = cam.x + (this.mouse.x - W / 2) / zoom;
-      const wy = cam.y + (this.mouse.y - H / 2) / zoom;
+      // 3D: raycast the cursor to the ground spot under it. Fall back to the
+      // flat 2D camera mapping if the 3D scene isn't available.
+      let wx, wy;
+      if (RS.Scene3D && RS.Scene3D.ready) {
+        const hit = RS.Scene3D.screenToWorld(this.mouse.x, this.mouse.y);
+        if (hit) { wx = hit.x; wy = hit.y; }
+      }
+      if (wx === undefined) {
+        const zoom = (cam && cam.zoom) || 1;
+        wx = cam.x + (this.mouse.x - W / 2) / zoom;
+        wy = cam.y + (this.mouse.y - H / 2) / zoom;
+      }
       return Math.atan2(wy - player.y, wx - player.x);
     }
     return null;

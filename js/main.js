@@ -118,6 +118,7 @@
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
     RS.Render.resize(W, H, dpr);
+    if (RS.Scene3D && RS.Scene3D.resize) RS.Scene3D.resize(W, H, dpr);
     RS.UI.updateLayout(W, H);
     updatePortraitLock();
     // Keep the camera zoom + bounds in sync when the window/orientation changes
@@ -191,6 +192,7 @@
       : (((Math.random() * 0xffffffff) >>> 0) || 1);
     world = RS.World.generate(seed, region, modifier);
     overworld = world;
+    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
       armor: plan.armorDef,
@@ -316,6 +318,7 @@
     api.world = world;
     combat.enterDungeonWorld(session, overworld);
     lootSys.setWorld(session.world);
+    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(session.world);
 
     // Arrive at the hall's south end, facing north toward the doorway.
     player.x = session.world.spawn.x;
@@ -377,6 +380,7 @@
     world = overworld;
     api.world = world;
     lootSys.setWorld(overworld);
+    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(overworld);
     const landing = RS.Dungeons.landingPoint(overworld, def);
     player.x = landing.x;
     player.y = landing.y;
@@ -565,6 +569,7 @@
       const frozen = RS.Render.hitStopTick(dt);
       if (!frozen) {
         camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
+        if (RS.Scene3D && RS.Scene3D.syncCamera) RS.Scene3D.syncCamera(camera);
         player.update(dt, input, world, camera, W, H, onStep);
 
         // danger gradient / biome announcements: overworld-only, since the
@@ -657,6 +662,20 @@
   function renderTitle(dt) {
     state.titleTime += dt;
     titleCam.drift(state.titleTime, titleWorld, W, H);
+    const S3 = RS.Scene3D;
+    if (S3 && S3.ready) {
+      // 3D title world (terrain, props, zones, lairs, hot zones, fires).
+      S3.render({
+        mode: 'title', cam: titleCam, world: titleWorld,
+        zones: titleZones, time: state.titleTime
+      });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      RS.Render.drawAtmosphere(ctx, W, H, W / 2, H / 2, 0, state.time);
+      RS.Render.drawVignette(ctx, W, H);
+      return;
+    }
+    // Legacy 2D fallback when WebGL is unavailable.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#070b10';
     ctx.fillRect(0, 0, W, H);
@@ -680,6 +699,50 @@
   function sortScene(a, b) { return a._sortY - b._sortY; }
 
   function renderRaid(hudVisible) {
+    const S3 = RS.Scene3D;
+    if (S3 && S3.ready) {
+      const indoor = !!world.isDungeon;
+      // 3D world: terrain, props, actors, loot, projectiles, effects, zones,
+      // lairs, hot zones and fire glow pools.
+      S3.render({
+        mode: 'raid', cam: camera, world: world,
+        player: player, combat: combat, lootSys: lootSys, raid: raid,
+        zones: raid.zones, activeZone: raid.activeZone,
+        time: state.time
+      });
+
+      // Transparent 2D overlay: screen-space feedback projected from the 3D
+      // camera. World-space 2D draws (ground, sprites, fog, beams) are skipped.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const zoom = camera.zoom || 1;
+      const cx = camera.x + camera.shakeX, cy = camera.y + camera.shakeY;
+      const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
+
+      RS.Render.drawParticles(ctx, state.time);
+      if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
+      if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
+      if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
+      RS.Render.drawFloats(ctx, zoom);
+
+      let hx = W / 2, hy = H / 2;
+      if (player) {
+        const ps = S3.playerScreen(player);
+        if (ps.ok) {
+          hx = ps.x;
+          hy = ps.feetY - (ps.feetY - ps.headY) * 0.5;
+        }
+      }
+      RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
+      RS.Render.drawVignette(ctx, W, H);
+      if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
+      if (hudVisible) {
+        RS.Render.drawHudOverlay(ctx, W, H, dpr, raid, player, camera, input, state.time, world);
+      }
+      return;
+    }
+
+    // Legacy 2D fallback when WebGL is unavailable.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#070b10';
     ctx.fillRect(0, 0, W, H);
@@ -931,6 +994,7 @@
     };
     RS.Home.onTitle = function () { goTitle(); };
 
+    if (RS.Scene3D && RS.Scene3D.init) RS.Scene3D.init();
     resize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', function () {
@@ -993,6 +1057,7 @@
           progress: 0, inside: false, open: true, opensAfter: 0, openAt: 0,
         };
       });
+      if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(titleWorld);
       resize();
       last = performance.now();
       requestAnimationFrame(frame);

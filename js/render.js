@@ -115,105 +115,91 @@
     const key = W + 'x' + H;
     if (key !== vigKey || !vigGrad) {
       vigKey = key;
-      vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.8);
+      vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.82);
       vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vigGrad.addColorStop(1, 'rgba(10, 6, 2, 0.46)');
+      vigGrad.addColorStop(0.72, 'rgba(36,44,30,0.05)');
+      vigGrad.addColorStop(1, 'rgba(30,38,24,0.20)');
     }
     ctx.fillStyle = vigGrad;
     ctx.fillRect(0, 0, W, H);
   }
 
-  // ---------- atmosphere (screen space): warm ember lantern tint with an
-  // arcane violet fringe, drifting crypt mist, rising embers, dust motes and
-  // subtle violet/cyan wisps. Deterministic and allocation-light.
+  // ---------- atmosphere (screen space): bright warm sunlit haze — a soft
+  // golden sun wash from the upper right, pale drifting mist banks, golden
+  // pollen/dust motes and a subtle grass-green ambient halo around the raider.
+  // Deterministic and allocation-light.
   function drawAtmosphere(ctx, W, H, hx, hy, angle, time) {
     const minDim = Math.min(W, H);
     const flick = 0.94 + 0.06 * Math.sin(time * 8.3) * Math.sin(time * 3.1);
 
-    // Warm lantern cone + arcane violet fringe + ember/violet halo.
+    // Warm golden sun wash from the upper right, additive so it brightens the
+    // 3D scene without muddying the vibrant palette.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const coneLen = U.clamp(minDim * 1.12, 340, 760);
+    const sunX = W * 0.84, sunY = H * 0.06;
+    const sunR = Math.max(W, H) * 0.9;
+    const sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
+    sg.addColorStop(0, 'rgba(255,238,178,' + (0.15 * flick).toFixed(3) + ')');
+    sg.addColorStop(0.36, 'rgba(255,222,140,' + (0.065 * flick).toFixed(3) + ')');
+    sg.addColorStop(1, 'rgba(255,210,120,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft golden light shaft in the facing direction.
+    const coneLen = U.clamp(minDim * 1.15, 360, 820);
     ctx.save();
     ctx.translate(hx, hy);
     ctx.rotate(angle);
     const cg = ctx.createRadialGradient(0, 0, 6, 0, 0, coneLen);
-    cg.addColorStop(0, 'rgba(255,214,150,' + (0.11 * flick).toFixed(3) + ')');
-    cg.addColorStop(0.42, 'rgba(255,178,92,' + (0.05 * flick).toFixed(3) + ')');
-    cg.addColorStop(1, 'rgba(255,150,70,0)');
+    cg.addColorStop(0, 'rgba(255,232,170,' + (0.09 * flick).toFixed(3) + ')');
+    cg.addColorStop(0.45, 'rgba(255,206,118,' + (0.045 * flick).toFixed(3) + ')');
+    cg.addColorStop(1, 'rgba(255,190,90,0)');
     ctx.fillStyle = cg;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, coneLen, -0.36, 0.36);
-    ctx.closePath();
-    ctx.fill();
-    const cg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, coneLen * 0.62);
-    cg2.addColorStop(0, 'rgba(170,200,110,0.045)');
-    cg2.addColorStop(1, 'rgba(110,160,80,0)');
-    ctx.fillStyle = cg2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, coneLen * 0.62, -0.52, 0.52);
+    ctx.arc(0, 0, coneLen, -0.34, 0.34);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    const haloR = 92;
+
+    // Grass-green ambient bounce halo around the raider.
+    const haloR = 120;
     const hg = ctx.createRadialGradient(hx, hy, 4, hx, hy, haloR);
-    hg.addColorStop(0, 'rgba(255,210,150,' + (0.10 * flick).toFixed(3) + ')');
-    hg.addColorStop(0.45, 'rgba(255,175,95,0.045)');
-    hg.addColorStop(0.72, 'rgba(160,195,105,0.05)');
-    hg.addColorStop(1, 'rgba(100,160,80,0)');
+    hg.addColorStop(0, 'rgba(214,244,160,' + (0.07 * flick).toFixed(3) + ')');
+    hg.addColorStop(0.5, 'rgba(150,210,110,0.035)');
+    hg.addColorStop(1, 'rgba(110,170,80,0)');
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(hx, hy, haloR, 0, TAU); ctx.fill();
     ctx.restore();
 
-    // Slow drifting banks of dark mystical mist.
+    // Pale drifting sunlit haze banks.
     ctx.save();
     for (let i = 0; i < 3; i++) {
-      const bx = W * (0.2 + 0.3 * i) + Math.sin(time * (0.09 + i * 0.03) + i * 2.1) * W * 0.16;
-      const by = H * (0.34 + 0.18 * i) + Math.cos(time * (0.07 + i * 0.02) + i) * H * 0.14;
-      const rr = Math.max(W, H) * (0.34 + 0.05 * i);
+      const bx = W * (0.22 + 0.28 * i) + Math.sin(time * (0.08 + i * 0.03) + i * 2.1) * W * 0.14;
+      const by = H * (0.3 + 0.2 * i) + Math.cos(time * (0.06 + i * 0.02) + i) * H * 0.12;
+      const rr = Math.max(W, H) * (0.36 + 0.05 * i);
       const fg = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
-      fg.addColorStop(0, 'rgba(92,76,48,0.05)');
-      fg.addColorStop(0.6, 'rgba(74,60,38,0.025)');
-      fg.addColorStop(1, 'rgba(64,52,32,0)');
+      fg.addColorStop(0, 'rgba(244,252,255,0.05)');
+      fg.addColorStop(0.55, 'rgba(228,244,250,0.027)');
+      fg.addColorStop(1, 'rgba(214,238,246,0)');
       ctx.fillStyle = fg;
       ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
     }
     ctx.restore();
 
-    // Floating embers, pale dust motes and arcane wisps, all lit additively.
+    // Golden dust motes and pale pollen drifting in the sunlight.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-
-    // Embers rising slowly from the crypt floor.
-    const embers = 12;
-    for (let i = 0; i < embers; i++) {
+    const motes = 22;
+    for (let i = 0; i < motes; i++) {
       const seedX = (i * 137.508 + (i * i) * 7.3 + 0.37) % 1;
       const seedY = (i * 91.71 + (i * i) * 3.1 + 0.51) % 1;
-      const sp = 8 + ((i * 29) % 7) * 2.6;
-      const x = ((seedX * W + Math.sin(time * 0.5 + i * 1.9) * 26 + time * 4.5) % W + W) % W;
+      const sp = 5 + ((i * 29) % 7) * 1.7;
+      const x = ((seedX * W + Math.sin(time * 0.5 + i * 1.9) * 24 + time * 6) % W + W) % W;
       const y = ((seedY * H - time * sp) % H + H) % H;
-      const tw = 0.34 + 0.3 * Math.sin(time * (1.7 + (i % 5) * 0.4) + i * 2.1);
-      const sz = 1.1 + ((i * 13) % 5) * 0.42;
-      ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,205,130,1)' : 'rgba(255,152,76,1)';
-      ctx.globalAlpha = Math.max(0, tw);
-      ctx.beginPath();
-      ctx.arc(x, y, sz, 0, TAU);
-      ctx.fill();
-    }
-
-    // Pale dust motes drifting diagonally.
-    ctx.fillStyle = 'rgba(232,222,188,1)';
-    const n = 26;
-    for (let i = 0; i < n; i++) {
-      const seedX = (i * 137.508 + (i * i) * 7.3) % 1;
-      const seedY = (i * 91.71 + (i * i) * 3.1) % 1;
-      const seedV = 1 + ((i * 53) % 5);
-      const x = ((seedX * W + time * (6 + seedV * 2.4)) % W + W) % W;
-      const y = ((seedY * H + Math.sin(time * 0.6 + i * 1.7) * 18 + time * 3.2) % H + H) % H;
-      const tw = 0.24 + 0.24 * Math.sin(time * (1.4 + (i % 4) * 0.35) + i * 2.3);
-      const sz = 0.8 + ((i * 17) % 4) * 0.4;
+      const tw = 0.2 + 0.2 * Math.sin(time * (1.6 + (i % 5) * 0.4) + i * 2.1);
+      const sz = 1.0 + ((i * 13) % 5) * 0.36;
+      ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,240,190,1)' : 'rgba(255,220,150,1)';
       ctx.globalAlpha = Math.max(0, tw);
       ctx.beginPath();
       ctx.arc(x, y, sz, 0, TAU);
@@ -452,6 +438,9 @@
   function drawFloats(ctx, zoom) {
     const z = zoom || 1;
     const cs = 1 / z;
+    const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
+    const W = (RS.Scene3D && RS.Scene3D._w) || window.innerWidth || 1280;
+    const H = (RS.Scene3D && RS.Scene3D._h) || window.innerHeight || 800;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -462,15 +451,27 @@
       const alpha = Math.min(1, frac * 2.2);
       const scale = 1 + (1 - frac) * 0.25;
       ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.scale(cs, cs);       // floats stay a fixed readable screen size
       ctx.globalAlpha = alpha;
       ctx.font = '800 ' + Math.round(f.size * scale) + 'px ui-monospace, Menlo, Consolas, monospace';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(8,5,18,0.86)';
-      ctx.strokeText(f.text, 0, 0);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, 0, 0);
+      if (s3d) {
+        // Project the float's world position above the terrain to screen px.
+        const sp = RS.Scene3D.screenAt(f.x, f.y, 90);
+        if (!sp.ok) { ctx.restore(); continue; }
+        const sx = sp.x;
+        const sy = sp.y - (1 - frac) * 10;
+        if (sx < 30 || sx > W - 30 || sy < 30 || sy > H - 20) { ctx.restore(); continue; }
+        ctx.strokeText(f.text, sx, sy);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, sx, sy);
+      } else {
+        ctx.translate(f.x, f.y);
+        ctx.scale(cs, cs);       // floats stay a fixed readable screen size
+        ctx.strokeText(f.text, 0, 0);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, 0, 0);
+      }
       ctx.restore();
     }
     ctx.restore();
@@ -622,8 +623,14 @@
     }
   }
 
+  // Height above the terrain (world px) at which each particle kind floats in
+  // the 3D scene.
+  const PARTICLE_H = [8, 30, 30, 20, 40, 30, 3, 26, 40];
+
   function drawParticles(ctx, time) {
     const A = RS.Assets;
+    const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
+    const k = s3d ? RS.Scene3D.pixelScale() : 1;
     if (A && A.hasAnim) {
       for (let i = 0; i < MAXLU; i++) {
         const lu = lvlUps[i];
@@ -631,7 +638,17 @@
         const fade = Math.max(0, Math.min(1, (lu.dur - lu.t) / 0.24));
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        A.drawAnim(ctx, 'fx-levelup', lu.x, lu.y, { scale: 0.92, t: lu.t, alpha: fade });
+        if (s3d) {
+          const sp = RS.Scene3D.screenAt(lu.x, lu.y, 60);
+          if (sp.ok) {
+            ctx.translate(sp.x, sp.y);
+            ctx.scale(k, k);
+            ctx.translate(-lu.x, -lu.y);
+            A.drawAnim(ctx, 'fx-levelup', lu.x, lu.y, { scale: 0.92, t: lu.t, alpha: fade });
+          }
+        } else {
+          A.drawAnim(ctx, 'fx-levelup', lu.x, lu.y, { scale: 0.92, t: lu.t, alpha: fade });
+        }
         ctx.restore();
       }
     }
@@ -639,6 +656,17 @@
       const p = parts[i];
       if (!p.active) continue;
       const f = Math.max(0, p.life / p.maxLife);
+      if (s3d) {
+        const sp = RS.Scene3D.screenAt(p.x, p.y, PARTICLE_H[p.kind] || 0);
+        if (!sp.ok) continue;
+        const sw = RS.Scene3D._w || window.innerWidth || 1280;
+        const sh = RS.Scene3D._h || window.innerHeight || 800;
+        if (sp.x < -180 || sp.x > sw + 180 || sp.y < -180 || sp.y > sh + 180) continue;
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.scale(k, k);
+        ctx.translate(-p.x, -p.y);
+      }
       if (p.kind === 0) {
         // Pale ash/dust mote.
         ctx.fillStyle = 'rgba(196,186,218,' + (p.alpha * f).toFixed(3) + ')';
@@ -798,6 +826,7 @@
         ctx.fill();
         ctx.restore();
       }
+      if (s3d) ctx.restore();
     }
   }
 
@@ -1664,21 +1693,57 @@
     let placedN = 0;
     let ptrSlot = 0;
 
+    const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
+    // Player chest in screen px (used by the touch aim line, hit marker and
+    // damage flash when the 3D scene is active).
+    let chestX = W / 2, chestY = H / 2, chestOk = false;
+    if (s3d && player) {
+      const ps = RS.Scene3D.playerScreen(player);
+      if (ps.ok) {
+        chestX = ps.x;
+        chestY = ps.feetY - (ps.feetY - ps.headY) * 0.5;
+        chestOk = true;
+      }
+    }
+
     // Overworld extraction portals are not drawn while inside a dungeon.
     for (let i = 0; !indoor && i < raid.zones.length; i++) {
       const z = raid.zones[i];
-      const sx = z.x * zoom + ox, sy = z.y * zoom + oy;
       const active = raid.activeZone === z;
       const dist = distLabel(z, player);
-      const onScreen = sx > hudBounds.l + 12 && sx < hudBounds.r - 12 &&
-        sy > hudBounds.t + 12 && sy < hudBounds.b - 12 &&
-        !pointInObstacles(sx, sy, obs, obsN, 8);
-      if (onScreen) {
-        drawZoneTag(ctx, W, H, sx, sy, z.radius * zoom, z, dist, active, hudBounds, obs, obsN);
-      } else if (!extracting && z.open !== false) {
-        // While extracting the prompt owns the bottom of the screen; skip arrows then.
-        // Sealed late portals stay minimap-only; no off-screen pointers to a locked gate.
-        placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+      if (s3d) {
+        const zs = RS.Scene3D.zoneScreen(z);
+        if (zs.ok) {
+          const sx = zs.x, sy = zs.y, zr = zs.radius;
+          const onScreen = sx > hudBounds.l + 12 && sx < hudBounds.r - 12 &&
+            sy > hudBounds.t + 12 && sy < hudBounds.b - 12 &&
+            !pointInObstacles(sx, sy, obs, obsN, 8);
+          if (onScreen) {
+            drawZoneTag(ctx, W, H, sx, sy, zr, z, dist, active, hudBounds, obs, obsN);
+          } else if (!extracting && z.open !== false) {
+            // While extracting the prompt owns the bottom of the screen; skip arrows then.
+            // Sealed late portals stay minimap-only; no off-screen pointers to a locked gate.
+            // Point using the world delta so the arrow reads correctly even for
+            // zones behind the camera or far off-screen.
+            const dx = z.x - player.x, dy = z.y - player.y;
+            placedN = drawEdgeArrow(ctx, W, H, z, W / 2 + dx * 60, H / 2 + dy * 60, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+          }
+        } else if (!extracting && z.open !== false) {
+          const dx = z.x - player.x, dy = z.y - player.y;
+          placedN = drawEdgeArrow(ctx, W, H, z, W / 2 + dx * 60, H / 2 + dy * 60, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+        }
+      } else {
+        const sx = z.x * zoom + ox, sy = z.y * zoom + oy;
+        const onScreen = sx > hudBounds.l + 12 && sx < hudBounds.r - 12 &&
+          sy > hudBounds.t + 12 && sy < hudBounds.b - 12 &&
+          !pointInObstacles(sx, sy, obs, obsN, 8);
+        if (onScreen) {
+          drawZoneTag(ctx, W, H, sx, sy, z.radius * zoom, z, dist, active, hudBounds, obs, obsN);
+        } else if (!extracting && z.open !== false) {
+          // While extracting the prompt owns the bottom of the screen; skip arrows then.
+          // Sealed late portals stay minimap-only; no off-screen pointers to a locked gate.
+          placedN = drawEdgeArrow(ctx, W, H, z, sx, sy, dist, active, time, obs, obsN, placedPtrs, placedN, ptrSlot++);
+        }
       }
     }
 
@@ -1705,9 +1770,16 @@
           radius: RS.INPUT_STICK_RADIUS || 54,
         }, r, false, false, knobR);
         if (ba.engaged && player) {
-          const px = player.x * zoom + ox;
-          const py = player.y * zoom + oy - 85 * zoom;
-          const len = Math.max(84, 220 * zoom);
+          let px, py, len;
+          if (s3d) {
+            px = chestOk ? chestX : W / 2;
+            py = chestOk ? chestY : H / 2;
+            len = 210;
+          } else {
+            px = player.x * zoom + ox;
+            py = player.y * zoom + oy - 85 * zoom;
+            len = Math.max(84, 220 * zoom);
+          }
           drawAimLine(ctx, px, py, Math.atan2(ba.dy, ba.dx), len, time);
         }
       }
@@ -1744,8 +1816,8 @@
     // Hit marker: an arcane sigil burst around the reticle on desktop, around
     // the raider on touch.
     if (hitT > 0) {
-      const mhx = touch ? player.x * zoom + ox : input.mouse.x;
-      const mhy = touch ? player.y * zoom + oy : input.mouse.y;
+      const mhx = touch ? (s3d && chestOk ? chestX : player.x * zoom + ox) : input.mouse.x;
+      const mhy = touch ? (s3d && chestOk ? chestY : player.y * zoom + oy) : input.mouse.y;
       const k = hitT / (hitKill ? 0.34 : 0.18);
       const spread = hitKill ? 13 : 9;
       const len = hitKill ? 8 : 6;
@@ -1822,10 +1894,22 @@
       ctx.restore();
     }
     if (player.hitDirT > 0 && player.alive) {
-      const zoom = (cam && cam.zoom) || 1;
-      const cx = cam.x + cam.shakeX, cy = cam.y + cam.shakeY;
-      const px = W / 2 + (player.x - cx) * zoom;
-      const py = H / 2 + (player.y - cy) * zoom;
+      let px, py;
+      if (RS.Scene3D && RS.Scene3D.ready) {
+        const ps = RS.Scene3D.playerScreen(player);
+        if (ps.ok) {
+          px = ps.x;
+          py = ps.feetY - (ps.feetY - ps.headY) * 0.5;
+        } else {
+          px = W / 2;
+          py = H / 2;
+        }
+      } else {
+        const zoom = (cam && cam.zoom) || 1;
+        const cx = cam.x + cam.shakeX, cy = cam.y + cam.shakeY;
+        px = W / 2 + (player.x - cx) * zoom;
+        py = H / 2 + (player.y - cy) * zoom;
+      }
       const k = Math.min(1, player.hitDirT / 1.2);
       // hitDir is the spell's travel direction; the attacker is behind it.
       const ang = player.hitDir + Math.PI;
