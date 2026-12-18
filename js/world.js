@@ -1,9 +1,11 @@
 // Raidscape — raid world built from the Raidscape art pack.
-// An angled 3/4 forest clearing: dark mossy grass, dirt paths, flagstone ruin
-// yards, crumbling mossy walls and pillars, dense edge forest, scattered trees,
-// boulders, campfires, braziers and baked vegetation + shadows. The ground is
-// pre-rendered once into a world canvas; solid props are drawn y-sorted each
-// frame with the actors so characters can pass behind walls and trees.
+// An angled 3/4 forest clearing with wide open play lanes: dark mossy grass,
+// dirt paths, a handful of compact ruin yards (broken wall facade, gate
+// pillars and rubble boulders), grove clusters, campfire spots, extraction
+// pads, a dense forest rim along the edges and baked vegetation + shadows. The
+// ground is pre-rendered once into a world canvas; solid props are drawn
+// y-sorted each frame with the actors so characters can pass behind walls and
+// trees.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -61,63 +63,78 @@
     { key: 'props/bush-round', weight: 18, minS: 0.28, maxS: 0.40 },
   ];
 
-  // Winding dirt paths through the forest.
+  // Wide dirt lanes radiating from the drop-point clearing to each extraction
+  // ward and out to the ruin yards. Every lane runs through open ground so
+  // players have room to kite and fight along it.
   const PATH_LINES = [
-    [[1600, 168], [1660, 380], [1510, 640], [1690, 880], [1570, 1130], [1632, 1600]],
-    [[1632, 1600], [1880, 1660], [2150, 1520], [2530, 1460], [2790, 1360], [3056, 1280]],
-    [[1632, 1600], [1490, 1840], [1330, 2010], [1120, 2140], [896, 2272]],
-    [[1510, 640], [1310, 560], [1050, 540], [810, 600], [610, 610]],
-    [[1690, 880], [1960, 790], [2220, 670], [2490, 570]],
-    [[1490, 1840], [1250, 1770], [950, 1760], [672, 1830]],
-    [[1880, 1660], [2150, 1720], [2380, 1790], [2528, 1890]],
-    [[2530, 1460], [2500, 1650], [2528, 1890]],
+    // North lane: drop point to Moon Gate, between the Ossuary and Ember Forge.
+    [[1600, 168], [1625, 330], [1610, 560], [1620, 830], [1630, 1090], [1632, 1600]],
+    // East lane: drop point to Vesper Shrine across the open east meadow.
+    [[1632, 1600], [1890, 1550], [2180, 1470], [2500, 1400], [2810, 1330], [3056, 1280]],
+    // South lane: drop point to Ashen Gate, past the Reliquary.
+    [[1632, 1600], [1490, 1800], [1350, 1970], [1170, 2110], [990, 2200], [896, 2272]],
+    // Ossuary spur: north lane out past the yard front to its campfire spot.
+    [[1610, 560], [1370, 590], [1130, 630], [900, 710], [700, 760], [560, 770]],
+    // Ember Forge spur: east lane up to the forge's campfire front.
+    [[2180, 1470], [2200, 1250], [2240, 1050], [2340, 880], [2380, 740]],
+    // West spur: clearing out to Warden's Hall's open front (clear of the campfire).
+    [[1632, 1600], [1470, 1580], [1310, 1560], [1170, 1500], [1010, 1450], [850, 1430]],
+    // Reliquary spur: branches off the south lane along the Reliquary yard front.
+    [[1350, 1970], [1180, 2020], [1000, 2040], [880, 2030], [740, 2040], [600, 2060]],
+    // Cathedral spur: branches off the east lane around the yard flank to its front.
+    [[2810, 1330], [2900, 1450], [2930, 1600], [2920, 1800], [2860, 1980], [2780, 2040], [2528, 2040]],
   ];
 
-  // Hand-placed ruin fragments framing the spawn clearing (the Warden's Hall
-  // is just north of it); these give the immediate phone view a strong ruin feel.
+  // Hand-placed ruin fragments framing the spawn clearing: four pieces with
+  // wide gaps (a broken ring around a ~420 px open clearing) plus two tall
+  // gate pillars. Nothing sits inside the clearing except the campfire.
   const EXTRA_WALLS = [
-    { key: 'props/ruin-wall-long', x: 1170, y: 1560, kind: 'long' },
-    { key: 'props/ruin-wall-low', x: 1230, y: 1700, kind: 'low' },
-    { key: 'props/ruin-wall-corner', x: 1320, y: 1820, kind: 'corner', flip: true },
-    { key: 'props/ruin-wall-long', x: 2060, y: 1560, kind: 'long', flip: true },
-    { key: 'props/ruin-wall-low', x: 2000, y: 1700, kind: 'low', flip: true },
-    { key: 'props/ruin-wall-corner', x: 1910, y: 1820, kind: 'corner' },
+    { key: 'props/ruin-wall-long', x: 1185, y: 1400, kind: 'long' },
+    { key: 'props/ruin-wall-long', x: 2079, y: 1420, kind: 'long', flip: true },
+    { key: 'props/ruin-wall-low', x: 1220, y: 1815, kind: 'low' },
+    { key: 'props/ruin-wall-corner', x: 2020, y: 1850, kind: 'corner' },
   ];
   const EXTRA_PILLARS = [
-    { key: 'props/ruin-pillar-tall', x: 1110, y: 1660, scale: PILLAR_TALL_SCALE },
-    { key: 'props/ruin-pillar-tall', x: 2140, y: 1680, scale: PILLAR_TALL_SCALE },
-    { key: 'props/ruin-pillar-short', x: 1250, y: 1460, scale: PILLAR_SHORT_SCALE },
-    { key: 'props/ruin-pillar-short', x: 1990, y: 1470, scale: PILLAR_SHORT_SCALE },
+    { key: 'props/ruin-pillar-tall', x: 1105, y: 1560, scale: PILLAR_TALL_SCALE },
+    { key: 'props/ruin-pillar-tall', x: 2155, y: 1580, scale: PILLAR_TALL_SCALE },
   ];
-  // Hand-placed trees around the clearing so the phone view always has framed forest.
-  const EXTRA_TREES = [
-    { key: 'props/tree-oak', x: 1090, y: 1540, scale: 0.46, r: 22 },
-    { key: 'props/tree-pine', x: 2140, y: 1640, scale: 0.44, r: 12 },
-    { key: 'props/tree-pine-2', x: 1260, y: 1880, scale: 0.46, r: 15 },
-    { key: 'props/tree-oak', x: 2010, y: 1870, scale: 0.47, r: 23 },
-    { key: 'props/tree-dead', x: 1380, y: 1420, scale: 0.42, r: 13 },
-    { key: 'props/tree-pine', x: 1920, y: 1440, scale: 0.42, r: 12 },
+  // Grove landmarks: small clusters of trees in open ground off the lanes.
+  // Trees stay out of the play lanes and the clearing; the rim forest frames
+  // the whole isle as the border.
+  const GROVE_TREES = [
+    // West grove, between Warden's Hall and the clearing.
+    { key: 'props/tree-oak', x: 1000, y: 1280, scale: 0.44, r: 21 },
+    { key: 'props/tree-pine', x: 1105, y: 1215, scale: 0.44, r: 12 },
+    { key: 'props/tree-pine-2', x: 1080, y: 1305, scale: 0.45, r: 14 },
+    // North grove, west of the north lane.
+    { key: 'props/tree-pine', x: 1160, y: 450, scale: 0.44, r: 12 },
+    { key: 'props/tree-pine-2', x: 1275, y: 480, scale: 0.45, r: 15 },
+    { key: 'props/tree-oak', x: 1210, y: 520, scale: 0.46, r: 21 },
+    // East grove, in the open east meadow above the east lane.
+    { key: 'props/tree-pine', x: 2700, y: 860, scale: 0.44, r: 12 },
+    { key: 'props/tree-pine-2', x: 2820, y: 890, scale: 0.45, r: 15 },
+    { key: 'props/tree-oak', x: 2760, y: 975, scale: 0.46, r: 21 },
+    // South-east grove, tucked between the Cathedral and the rim forest.
+    { key: 'props/tree-pine', x: 3010, y: 1870, scale: 0.44, r: 12 },
+    { key: 'props/tree-oak', x: 3030, y: 1960, scale: 0.44, r: 21 },
+    { key: 'props/tree-pine-2', x: 2970, y: 2070, scale: 0.45, r: 14 },
   ];
-  // Campfires: one right beside the spawn clearing, others near ruin yards.
+  // Campfire spots: one in the spawn clearing, one at each ruin yard's front.
   const CAMPFIRES = [
     { x: 1480, y: 1520, scale: 0.4 },
-    { x: 1130, y: 640, scale: 0.38 },
-    { x: 2380, y: 620, scale: 0.38 },
-    { x: 840, y: 1840, scale: 0.38 },
-    { x: 2700, y: 1920, scale: 0.38 },
-    { x: 1790, y: 1180, scale: 0.36 },
+    { x: 544, y: 804, scale: 0.36 },
+    { x: 2400, y: 804, scale: 0.36 },
+    { x: 544, y: 2084, scale: 0.36 },
+    { x: 2528, y: 2084, scale: 0.36 },
   ];
-  // Braziers mark ruin thresholds and extraction approaches.
+  // Braziers mark the extraction approaches and Warden's Hall gate.
   const BRAZIERS = [
-    { x: 1385, y: 1370, scale: 0.38 },
-    { x: 1880, y: 1380, scale: 0.38 },
-    { x: 640, y: 860, scale: 0.36 },
-    { x: 2860, y: 860, scale: 0.36 },
-    { x: 640, y: 2150, scale: 0.36 },
-    { x: 2860, y: 2180, scale: 0.36 },
-    { x: 1620, y: 300, scale: 0.34 },
-    { x: 2980, y: 1290, scale: 0.34 },
-    { x: 920, y: 2250, scale: 0.34 },
+    { x: 1490, y: 330, scale: 0.34 },
+    { x: 1710, y: 330, scale: 0.34 },
+    { x: 2890, y: 1250, scale: 0.34 },
+    { x: 1000, y: 2130, scale: 0.34 },
+    { x: 330, y: 1480, scale: 0.34 },
+    { x: 890, y: 1480, scale: 0.34 },
   ];
 
   // ---------- small helpers ----------
@@ -365,106 +382,57 @@
     this._addCircleCollider(x, y - 4, Math.max(12, artW * 0.16));
   };
 
-  World.prototype._treeBlocked = function (x, y, r, minTreeDist) {
-    // Keep trees off ruin floors and away from the spawn / extraction wards.
-    for (let i = 0; i < RS.BUILDINGS.length; i++) {
-      const b = RS.BUILDINGS[i];
-      const x0 = b.x0 * TILE - 55, y0 = b.y0 * TILE - 55;
-      const x1 = (b.x1 + 1) * TILE + 55, y1 = (b.y1 + 1) * TILE + 55;
-      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
-    }
-    if (dist(x, y, this.spawn.x, this.spawn.y) < 260) return true;
-    for (let i = 0; i < RS.ZONES.length; i++) {
-      const z = RS.ZONES[i];
-      if (dist(x, y, z.x, z.y) < z.radius + 110) return true;
-    }
-    if (this.isBlocked(x, y, r + 46)) return true;
-    for (let i = 0; i < this.props.length; i++) {
-      const p = this.props[i];
-      if (p.x > x - minTreeDist && p.x < x + minTreeDist && p.y > y - minTreeDist && p.y < y + minTreeDist) {
-        // Only reject against trees (canopies overlap heavily otherwise).
-        if (p.key.indexOf('tree-') !== -1) return true;
-      }
-    }
-    return false;
-  };
-
   World.prototype._buildProps = function (seed) {
     const rng = U.mulberry32((seed ^ 0x2c1b3c6d) >>> 0);
     this._buildFloorPatches(rng);
 
-    // ---- ruin yards built around the five building footprints ----
+    // ---- ruin yards: compact landmarks around the five building footprints ----
+    // Each yard has a broken back facade: corner fragments at the back corners
+    // with one long wall between them and wide gaps (never a closed pocket),
+    // two tall gate pillars at the open front corners and rubble boulders
+    // tucked beside the back corners. The front and flanks stay fully open.
     for (let i = 0; i < RS.BUILDINGS.length; i++) {
       const b = RS.BUILDINGS[i];
       const rx0 = b.x0 * TILE;
       const ry0 = b.y0 * TILE;
       const rx1 = (b.x1 + 1) * TILE;
       const ry1 = (b.y1 + 1) * TILE;
-      const rw = rx1 - rx0, rh = ry1 - ry0;
-      const wallW = 512 * WALL_SCALE;
+      const rw = rx1 - rx0;
+      const backY = ry0 + 26;
 
-      // Top wall row: crumbling long walls with gaps.
-      const topY = ry0 + 26;
-      const startX = rx0 + wallW * 0.5;
-      const endX = rx1 - wallW * 0.5;
-      const step = wallW * 0.82;
-      let placed = 0;
-      for (let x = startX; x <= endX + 0.5; x += step) {
-        const jitterX = x + (rng() - 0.5) * 22;
-        const jitterY = topY + (rng() - 0.5) * 8;
-        if (rng() < 0.24) continue;
-        const isLow = rng() < 0.16;
-        const key = isLow ? 'props/ruin-wall-low' : 'props/ruin-wall-long';
-        this._addWall(key, jitterX, jitterY, WALL_SCALE * (isLow ? 0.94 : 1), isLow ? 'low' : 'long', {
-          flip: rng() < 0.5,
-        });
-        placed++;
-      }
-      if (placed === 0) this._addWall('props/ruin-wall-long', (rx0 + rx1) / 2, topY, WALL_SCALE, 'long');
-
-      // Corner towers at the top corners of the yard.
+      // Corner towers at the back corners of the yard.
       this._addWall('props/ruin-wall-corner', rx0 + 46, ry0 + 44, WALL_SCALE * 1.02, 'corner', { flip: false });
       this._addWall('props/ruin-wall-corner', rx1 - 46, ry0 + 44, WALL_SCALE * 1.02, 'corner', { flip: true });
 
-      // Tall pillars down both flanks (the bottom edge stays open so chests
-      // tucked inside the ruin are never hidden behind walls).
-      const sideY0 = ry0 + 170;
-      const sideY1 = ry1 - 130;
-      for (let y = sideY0; y <= sideY1; y += 148) {
-        if (rng() < 0.62) {
-          this._addPillar('props/ruin-pillar-tall', rx0 + 40 + (rng() - 0.5) * 10, y + (rng() - 0.5) * 16, PILLAR_TALL_SCALE);
-        }
-        if (rng() < 0.62) {
-          this._addPillar('props/ruin-pillar-tall', rx1 - 40 + (rng() - 0.5) * 10, y + 30 + (rng() - 0.5) * 16, PILLAR_TALL_SCALE);
-        }
-      }
-      // A short broken pillar near each front corner.
-      if (rng() < 0.7) this._addPillar('props/ruin-pillar-short', rx0 + 72, ry1 - 26, PILLAR_SHORT_SCALE);
-      if (rng() < 0.7) this._addPillar('props/ruin-pillar-short', rx1 - 72, ry1 - 26, PILLAR_SHORT_SCALE);
+      // One crumbling long wall between the corner towers, with wide gaps at
+      // either end (~90 px visual, ~165 px collider) so the facade reads as
+      // separate ruin fragments and never encloses a pocket.
+      const isLow = rng() < 0.28;
+      const key = isLow ? 'props/ruin-wall-low' : 'props/ruin-wall-long';
+      this._addWall(key, rx0 + rw * 0.5 + (rng() - 0.5) * 10, backY + (rng() - 0.5) * 8,
+        WALL_SCALE * (isLow ? 0.94 : 1), isLow ? 'low' : 'long', { flip: rng() < 0.5 });
 
-      // Mossy rubble boulders tucked around the ruin.
-      const boulderSpots = [
-        [rx0 - 34, ry0 + 92], [rx1 + 34, ry0 + 112], [rx0 - 26, ry1 - 70], [rx1 + 26, ry1 - 90],
-      ];
-      for (let k = 0; k < boulderSpots.length; k++) {
-        if (rng() < 0.72) {
-          this._addBoulder('props/rocks-mossy-boulders', boulderSpots[k][0] + (rng() - 0.5) * 30, boulderSpots[k][1] + (rng() - 0.5) * 24, 0.36 + rng() * 0.08, rng() < 0.5);
-        }
-      }
-      this._lastRuin = { rx0: rx0, ry0: ry0, rx1: rx1, ry1: ry1, rw: rw, rh: rh };
+      // Tall pillars frame the open front corners of the yard.
+      this._addPillar('props/ruin-pillar-tall', rx0 + 70, ry1 - 34, PILLAR_TALL_SCALE);
+      this._addPillar('props/ruin-pillar-tall', rx1 - 70, ry1 - 34, PILLAR_TALL_SCALE);
+
+      // Mossy rubble boulders tucked outside the back corners.
+      this._addBoulder('props/rocks-mossy-boulders', rx0 - 30 + (rng() - 0.5) * 14, ry0 + 100 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
+      this._addBoulder('props/rocks-mossy-boulders', rx1 + 30 + (rng() - 0.5) * 14, ry0 + 120 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
     }
 
     // ---- hand-placed ruin fragments framing the spawn clearing ----
     for (let i = 0; i < EXTRA_WALLS.length; i++) {
       const w = EXTRA_WALLS[i];
-      this._addWall(w.key, w.x, w.y, WALL_SCALE, w.kind, { flip: !!w.flip });
+      const mul = w.kind === 'low' ? 0.94 : (w.kind === 'corner' ? 1.02 : 1);
+      this._addWall(w.key, w.x, w.y, WALL_SCALE * mul, w.kind, { flip: !!w.flip });
     }
     for (let i = 0; i < EXTRA_PILLARS.length; i++) {
       const p = EXTRA_PILLARS[i];
       this._addPillar(p.key, p.x, p.y, p.scale);
     }
 
-    // ---- dense forest rim along the edges ----
+    // ---- dense forest rim along the edges (the isle's border) ----
     const borderKinds = [
       { key: 'props/tree-pine', r: 12 },
       { key: 'props/tree-pine-2', r: 15 },
@@ -498,40 +466,10 @@
     }
     // Fill rim gaps with undergrowth (ferns/bushes baked as cover, not colliders).
 
-    // ---- hand-placed clearing trees ----
-    for (let i = 0; i < EXTRA_TREES.length; i++) {
-      const t = EXTRA_TREES[i];
+    // ---- grove landmarks: clusters of trees in open ground off the lanes ----
+    for (let i = 0; i < GROVE_TREES.length; i++) {
+      const t = GROVE_TREES[i];
       this._addTree(t.key, t.x, t.y, t.scale, t.r, rng() < 0.5);
-    }
-
-    // ---- scattered trees in the forest ----
-    const scatterKinds = [
-      { key: 'props/tree-pine', r: 11, s0: 0.38, s1: 0.48 },
-      { key: 'props/tree-pine-2', r: 14, s0: 0.38, s1: 0.48 },
-      { key: 'props/tree-oak', r: 21, s0: 0.42, s1: 0.5 },
-      { key: 'props/tree-dead', r: 12, s0: 0.38, s1: 0.46 },
-    ];
-    const treeTargets = 40;
-    let treesPlaced = 0;
-    for (let a = 0; a < 700 && treesPlaced < treeTargets; a++) {
-      const x = 140 + rng() * (WW - 280);
-      const y = 140 + rng() * (WH - 280);
-      const k = scatterKinds[Math.floor(rng() * scatterKinds.length)];
-      if (this._treeBlocked(x, y, k.r, 104)) continue;
-      const s = k.s0 + rng() * (k.s1 - k.s0);
-      this._addTree(k.key, x, y, s, k.r, rng() < 0.5);
-      treesPlaced++;
-    }
-
-    // ---- scattered mossy boulders ----
-    let bouldersPlaced = 0;
-    for (let a = 0; a < 260 && bouldersPlaced < 12; a++) {
-      const x = 130 + rng() * (WW - 260);
-      const y = 130 + rng() * (WH - 260);
-      if (this._treeBlocked(x, y, 30, 100)) continue;
-      if (this.isBlocked(x, y, 30)) continue;
-      this._addBoulder('props/rocks-mossy-boulders', x, y, 0.36 + rng() * 0.12, rng() < 0.5);
-      bouldersPlaced++;
     }
 
     // ---- campfires & braziers ----
@@ -552,16 +490,16 @@
 
   World.prototype._buildFloorPatches = function (rng) {
     const patches = [];
-    // Ruin yards: irregular flagstone pads (two or three overlapping ellipses).
+    // Ruin yards: irregular flagstone pads (two overlapping ellipses per yard,
+    // fitted inside the yard footprint so the stone reads as a ruined floor).
     for (let i = 0; i < RS.BUILDINGS.length; i++) {
       const b = RS.BUILDINGS[i];
       const x0 = b.x0 * TILE, y0 = b.y0 * TILE;
       const x1 = (b.x1 + 1) * TILE, y1 = (b.y1 + 1) * TILE;
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + 18;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const rw = x1 - x0, rh = y1 - y0;
-      patches.push({ x: cx + (rng() - 0.5) * 30, y: cy + (rng() - 0.5) * 20, rx: rw * 0.3, ry: rh * 0.31, rot: (rng() - 0.5) * 0.28 });
-      patches.push({ x: cx + rw * 0.14 * (rng() < 0.5 ? -1 : 1), y: cy + rh * 0.12, rx: rw * 0.21, ry: rh * 0.24, rot: (rng() - 0.5) * 0.5 });
-      patches.push({ x: cx - rw * 0.1, y: cy - rh * 0.06, rx: rw * 0.23, ry: rh * 0.19, rot: (rng() - 0.5) * 0.5 });
+      patches.push({ x: cx + (rng() - 0.5) * 24, y: cy + 12, rx: rw * 0.36, ry: rh * 0.38, rot: (rng() - 0.5) * 0.2 });
+      patches.push({ x: cx + (rng() - 0.5) * 90, y: cy + rh * 0.14, rx: rw * 0.24, ry: rh * 0.24, rot: (rng() - 0.5) * 0.4 });
     }
     // Extraction wards sit on stone pads.
     for (let i = 0; i < RS.ZONES.length; i++) {
@@ -571,11 +509,11 @@
     // Spawn clearing + the chest flat beside it.
     patches.push({ x: 1770, y: 1790, rx: 168, ry: 112, rot: 0.12 });
     patches.push({ x: 1640, y: 1630, rx: 86, ry: 58, rot: 0 });
-    // A few smaller flagstone outcrops in the woods.
+    // A few smaller flagstone outcrops in the open woods.
     patches.push({ x: 1250, y: 620, rx: 108, ry: 74, rot: 0.4 });
     patches.push({ x: 2050, y: 1160, rx: 88, ry: 62, rot: -0.3 });
     patches.push({ x: 760, y: 1420, rx: 96, ry: 68, rot: 0.2 });
-    patches.push({ x: 2560, y: 480, rx: 92, ry: 64, rot: 0.35 });
+    patches.push({ x: 2740, y: 1250, rx: 92, ry: 64, rot: 0.35 });
     patches.push({ x: 1500, y: 2080, rx: 102, ry: 70, rot: -0.25 });
     patches.push({ x: 2380, y: 2180, rx: 90, ry: 64, rot: 0.15 });
     this.floorPatches = patches;
