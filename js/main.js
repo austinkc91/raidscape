@@ -362,6 +362,7 @@
     ctx.scale(zoom, zoom);
     ctx.translate(-cx, -cy);
     titleWorld.draw(ctx, cx, cy, W / zoom, H / zoom);
+    RS.Render.drawHotZones(ctx, titleWorld.dangerZones, state.time);
     RS.Render.drawZones(ctx, { zones: titleZones, activeZone: null }, state.time);
     ctx.restore();
     RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, ox, oy, state.time, zoom);
@@ -387,6 +388,7 @@
     // Painted forest ground, extraction rings, telegraphs and ambient
     // particles sit beneath the y-sorted actor layer.
     world.drawGround(ctx, cx, cy, vw, vh);
+    RS.Render.drawHotZones(ctx, world.dangerZones, state.time);
     RS.Render.drawZones(ctx, raid, state.time);
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);

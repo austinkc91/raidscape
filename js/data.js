@@ -39,6 +39,127 @@
     { id: 'south', code: 'C', name: 'Ashen Gate',    x: 896,  y: 2272, radius: 84 },
   ];
 
+  // ------------------------------------------------------------ danger zones
+  // The forest is split into named territories with clear danger tiers:
+  //   safe  — the drop-point clearing (lighter packs, plain loot)
+  //   mid   — the open forest lanes between ruins (standard packs)
+  //   hot   — glowing orange-ring pockets around the richest ruin yards:
+  //           denser, tougher packs, extra chests, higher-tier loot rolls.
+  // Coordinates are world pixels (centre of the territory circle).
+  RS.ZONE_TIERS = {
+    safe: {
+      rank: 0, label: 'SAFE', color: '#8fe4a0',
+      enemyMul: 0.8, eliteBoost: false, champCut: 0.10, eliteCut: 0.25, soloElite: 0.18,
+      hpMul: 1.0, dmgMul: 1.0,
+      lootTierBonus: 0, extraRolls: 0,
+      containerBaseTier: 1, containerTierBonus: 0,
+      chests: 1, shrines: 0, lockers: 0,
+      oreNodes: 0, scrapNodes: 0, nodeYieldBonus: 0,
+    },
+    mid: {
+      rank: 1, label: 'MID', color: '#ffd166',
+      enemyMul: 1.0, eliteBoost: false, champCut: 0.16, eliteCut: 0.40, soloElite: 0.25,
+      hpMul: 1.12, dmgMul: 1.08,
+      lootTierBonus: 0, extraRolls: 0,
+      containerBaseTier: 2, containerTierBonus: 0,
+      chests: 1, shrines: 1, lockers: 0,
+      oreNodes: 1, scrapNodes: 1, nodeYieldBonus: 0,
+    },
+    hot: {
+      rank: 2, label: 'HOT', color: '#ff8a4c',
+      enemyMul: 1.3, eliteBoost: true, champCut: 0.30, eliteCut: 0.60, soloElite: 0.40,
+      hpMul: 1.3, dmgMul: 1.18,
+      lootTierBonus: 1, extraRolls: 1,
+      containerBaseTier: 2, containerTierBonus: 1,
+      chests: 2, shrines: 2, lockers: 1,
+      oreNodes: 2, scrapNodes: 1, nodeYieldBonus: 1,
+    },
+  };
+
+  RS.DANGER_ZONES = [
+    // Hot zones: glowing orange rings around the richest ruin pockets.
+    { id: 'emberdeep',  name: 'Emberdeep Hollow',   short: 'Ember',   tier: 'hot',  x: 2350, y: 420,  radius: 380 },
+    { id: 'bloodfen',   name: 'Bloodfen Barrow',    short: 'Blood',   tier: 'hot',  x: 2520, y: 1780, radius: 360 },
+    { id: 'witchlight', name: 'Witchlight Ossuary', short: 'Witch',   tier: 'hot',  x: 620,  y: 680,  radius: 360 },
+    // Mid zones: open forest lanes and the secondary ruin yards.
+    { id: 'mossback',   name: 'Mossback Downs',     short: 'Mossback', tier: 'mid', x: 1280, y: 360,  radius: 340 },
+    { id: 'wardens',    name: "Warden's March",     short: 'Wardens', tier: 'mid',  x: 860,  y: 1180, radius: 450 },
+    { id: 'reliquary',  name: 'Reliquary Fen',      short: 'Reliq',   tier: 'mid',  x: 560,  y: 1760, radius: 360 },
+    { id: 'mirefen',    name: 'Mirefen Hollow',     short: 'Mire',    tier: 'mid',  x: 1280, y: 2200, radius: 240 },
+    // Safe zone: the drop-point clearing and its outskirts.
+    { id: 'haven',      name: "Wayfarer's Rest",    short: 'Haven',   tier: 'safe', x: 1632, y: 1600, radius: 560 },
+  ];
+
+  RS.DangerZones = {
+    tiers: RS.ZONE_TIERS,
+    list: RS.DANGER_ZONES,
+    // Clone the base territory layout for a region, applying its zone names.
+    forRegion: function (region) {
+      const names = region && region.zoneNames;
+      if (!names) return RS.DANGER_ZONES;
+      return RS.DANGER_ZONES.map(function (z) {
+        const copy = Object.assign({}, z);
+        const n = names[z.id];
+        if (n) {
+          if (typeof n === 'string') copy.name = n;
+          else {
+            copy.name = n.name || copy.name;
+            copy.short = n.short || copy.short;
+          }
+        }
+        return copy;
+      });
+    },
+    tierOf: function (zone) {
+      return RS.ZONE_TIERS[(zone && zone.tier) || 'mid'] || RS.ZONE_TIERS.mid;
+    },
+    // Highest danger tier containing the point; falls back to the nearest
+    // territory (normalised by radius) so every point maps to a zone.
+    at: function (zones, x, y) {
+      zones = zones || RS.DANGER_ZONES;
+      if (!zones || !zones.length) return null;
+      let best = null, bestRank = -1, bestDist = Infinity;
+      let nearest = null, nearestNorm = Infinity;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const d = Math.hypot(x - z.x, y - z.y);
+        if (d <= z.radius) {
+          const rank = RS.ZONE_TIERS[z.tier] ? RS.ZONE_TIERS[z.tier].rank : 1;
+          if (rank > bestRank || (rank === bestRank && d < bestDist)) {
+            best = z;
+            bestRank = rank;
+            bestDist = d;
+          }
+        }
+        const norm = d / (z.radius || 1);
+        if (norm < nearestNorm) {
+          nearestNorm = norm;
+          nearest = z;
+        }
+      }
+      return best || nearest;
+    },
+  };
+
+  // Zone pack roster: one pack group per territory in zone order within each
+  // tier. Hot zones field tougher enemy types, larger packs and the mini-boss.
+  RS.ZONE_PACKS = {
+    safe: [
+      [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 2 }],
+    ],
+    mid: [
+      [{ type: 'skeleton', count: 2 }, { type: 'goblin', count: 2 }],       // Mossback Downs
+      [{ type: 'zombie', count: 2 }, { type: 'raider', count: 1 }],         // Warden's March
+      [{ type: 'skeleton', count: 2 }, { type: 'wraith', count: 1 }],       // Reliquary Fen
+      [{ type: 'spider', count: 2 }, { type: 'goblin', count: 1 }],         // Mirefen Hollow
+    ],
+    hot: [
+      [{ type: 'cultist', count: 2 }, { type: 'raider', count: 1 }, { type: 'skeleton', count: 2 }],        // Emberdeep Hollow
+      [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }, { type: 'lich', count: 1 }], // Bloodfen Barrow
+      [{ type: 'skeleton', count: 3 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }],           // Witchlight Ossuary
+    ],
+  };
+
   RS.SPAWN = { x: 1632, y: 1600 };
 
   // Openings cut into the perimeter wall so extraction gates read as exits.

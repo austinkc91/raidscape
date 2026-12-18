@@ -29,6 +29,7 @@
       buildings: RS.BUILDINGS,
       packCamps: RS.PACK_CAMPS,
       population: RS.ENEMY_POPULATION,
+      zonePacks: RS.ZONE_PACKS,
       floorExtras: [
         { x: 1770, y: 1790, rx: 168, ry: 112, rot: 0.12 },
         { x: 1640, y: 1630, rx: 86, ry: 58, rot: 0 },
@@ -108,6 +109,32 @@
         { type: 'wraith', count: 1 },
         { type: 'lich', count: 1 },
       ],
+      zoneNames: {
+        emberdeep: { name: 'Furnace Mouth', short: 'Furnace' },
+        bloodfen: { name: 'Smelters Deep', short: 'Smelters' },
+        witchlight: { name: 'Ashen Pits', short: 'Ashen' },
+        mossback: { name: 'Bellows Flats', short: 'Bellows' },
+        wardens: { name: 'Cinder Walk', short: 'Cinder' },
+        reliquary: { name: 'Ember Yard', short: 'Ember' },
+        mirefen: { name: 'Ashfall Hollow', short: 'Ashfall' },
+        haven: { name: 'Slagside Camp', short: 'Slagside' },
+      },
+      zonePacks: {
+        safe: [
+          [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 1 }],
+        ],
+        mid: [
+          [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 2 }],
+          [{ type: 'raider', count: 2 }, { type: 'zombie', count: 1 }],
+          [{ type: 'cultist', count: 1 }, { type: 'golem', count: 1 }],
+          [{ type: 'spider', count: 2 }, { type: 'raider', count: 1 }],
+        ],
+        hot: [
+          [{ type: 'cultist', count: 2 }, { type: 'golem', count: 1 }, { type: 'raider', count: 2 }],
+          [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }, { type: 'lich', count: 1 }],
+          [{ type: 'golem', count: 2 }, { type: 'cultist', count: 2 }, { type: 'raider', count: 1 }],
+        ],
+      },
       floorExtras: [
         { x: 1720, y: 1480, rx: 168, ry: 112, rot: 0.1 },
         { x: 1608, y: 1390, rx: 86, ry: 58, rot: 0 },
@@ -190,6 +217,32 @@
         { type: 'raider', count: 1 },
         { type: 'lich', count: 1 },
       ],
+      zoneNames: {
+        emberdeep: { name: 'Ossuary Deep', short: 'Ossuary' },
+        bloodfen: { name: "Lich's Seat", short: 'Lich' },
+        witchlight: { name: 'Vault Mouth', short: 'Vault' },
+        mossback: { name: 'Gravewalk', short: 'Gravewalk' },
+        wardens: { name: 'Bonefield', short: 'Bonefield' },
+        reliquary: { name: 'Silent Steps', short: 'Silent' },
+        mirefen: { name: 'Drowned Row', short: 'Drowned' },
+        haven: { name: 'Candlewick Landing', short: 'Candle' },
+      },
+      zonePacks: {
+        safe: [
+          [{ type: 'skeleton', count: 2 }, { type: 'zombie', count: 1 }],
+        ],
+        mid: [
+          [{ type: 'skeleton', count: 2 }, { type: 'spider', count: 1 }],
+          [{ type: 'zombie', count: 2 }, { type: 'skeleton', count: 1 }],
+          [{ type: 'wraith', count: 2 }, { type: 'skeleton', count: 1 }],
+          [{ type: 'spider', count: 2 }, { type: 'zombie', count: 1 }],
+        ],
+        hot: [
+          [{ type: 'skeleton', count: 3 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }],
+          [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }, { type: 'lich', count: 1 }, { type: 'golem', count: 1 }],
+          [{ type: 'wraith', count: 2 }, { type: 'skeleton', count: 2 }, { type: 'golem', count: 1 }, { type: 'raider', count: 1 }],
+        ],
+      },
       floorExtras: [
         { x: 1720, y: 1430, rx: 168, ry: 112, rot: 0.1 },
         { x: 1608, y: 1340, rx: 86, ry: 58, rot: 0 },

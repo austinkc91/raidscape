@@ -123,6 +123,7 @@
     else if (con.type === 'locker') rolls = 2 + Math.floor(rng() * 2);
     else if (con.type === 'wreck') rolls = 2 + Math.floor(rng() * 3);
     else rolls = 1 + Math.floor(rng() * 2);
+    rolls += con.extraRolls || 0;
     const items = rollFromTable(tier, rolls, rng, con.bonus);
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
@@ -494,6 +495,8 @@
   function rollEnemyDrop(enemy) {
     const region = enemy && enemy.region;
     const tierBonus = (region && region.tierBonus) || 0;
+    const zoneTier = enemy && enemy.zoneTier ? enemy.zoneTier : null;
+    const zoneRolls = zoneTier ? (zoneTier.extraRolls || 0) : 0;
     const tier = U.clamp((enemy && enemy.lootTier ? enemy.lootTier : 1) + tierBonus, 1, 4);
     const bonus = region && region.loot ? region.loot.bonus : null;
     const rng = Math.random;
@@ -502,6 +505,7 @@
     else if (tier === 2) rolls = 2 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 3) rolls = 3 + (rng() < 0.55 ? 1 : 0);
     else rolls = 4 + (rng() < 0.6 ? 1 : 0);
+    rolls += zoneRolls;
     const items = rollFromTable(tier, rolls, rng, bonus);
     if (!items.length) items.push({ id: 'scrap_metal', count: 1 });
     return items;
@@ -544,18 +548,28 @@
       for (let i = 0; i < world.doors.length; i++) {
         if (Math.hypot(world.doors[i].x - x, world.doors[i].y - y) < 62) return false;
       }
+      if (opts.outdoor && insideBuilding(x, y, 46)) return false;
       if (tooClose(x, y, opts.gap || 96)) return false;
       return true;
     }
 
-    function add(type, x, y, tier, seedOverride) {
+    function add(type, x, y, tier, seedOverride, zoneOverride) {
       const d = CONTAINER_TYPES[type];
+      const dz = RS.DangerZones;
+      const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+      const zone = zoneOverride || (dz && dz.at ? dz.at(dangerZones, x, y) : null);
+      const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
+      const zoneTierBonus = zt ? (zt.containerTierBonus || 0) : 0;
+      const zoneExtraRolls = zt ? (zt.extraRolls || 0) : 0;
       const c = {
         type: type, name: d.name, icon: d.icon,
         x: x, y: y, w: d.w, h: d.h, r: d.r, solid: d.solid,
         seed: seedOverride !== undefined ? seedOverride : ((Math.floor(rng() * 1e9)) >>> 0),
-        tier: U.clamp(tier + tierBonus, 1, 4),
+        tier: U.clamp(tier + tierBonus + zoneTierBonus, 1, 4),
         bonus: bonus, regionId: regionId,
+        zoneId: zone ? zone.id : null,
+        zoneName: zone ? zone.name : null,
+        extraRolls: zoneExtraRolls,
         state: 'closed',       // closed | opened | empty
         items: null,
         searchTime: d.searchTime,
@@ -651,27 +665,52 @@
       return false;
     }
 
-    // 3. Crystal shrines out in the ruined yards.
-    for (let i = 0; i < 5; i++) {
-      for (let a = 0; a < 140; a++) {
-        const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
-        const y = TILE * 2.6 + rng() * (world.h - TILE * 5.2);
-        if (insideBuilding(x, y, 46)) continue;
-        if (!spotOk(x, y, 'wreck', { pad: 12, gap: 118, spawnPad: 320 })) continue;
-        add('wreck', x, y, rng() < 0.45 ? 3 : 2);
-        break;
+    // 3. Per-zone loot: hot zones get extra shrines, chests and vault
+    // coffers, mid zones a shrine and chest, and the safe clearing a chest.
+    // Tiers follow the zone tier table so hot-zone containers roll rarer loot.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const dz = RS.DangerZones;
+    function placeInZone(zone, type, tier, opts, tries) {
+      const cfg = dz ? dz.tierOf(zone) : null;
+      if (!cfg) return false;
+      const dzList = world.dangerZones || RS.DANGER_ZONES;
+      function valid(x, y) {
+        if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 26) return false;
+        if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        if (opts && opts.outdoor && insideBuilding(x, y, 46)) return false;
+        return spotOk(x, y, type, opts || {});
       }
+      for (let a = 0; a < (tries || 140); a++) {
+        const ang = rng() * TAU;
+        const frac = 0.22 + rng() * 0.66;
+        const x = zone.x + Math.cos(ang) * zone.radius * frac;
+        const y = zone.y + Math.sin(ang) * zone.radius * frac;
+        if (!valid(x, y)) continue;
+        add(type, x, y, tier, undefined, zone);
+        return true;
+      }
+      for (let d = zone.radius * 0.72; d >= 34; d -= 18) {
+        for (let a = 0; a < 32; a++) {
+          const ang = a * TAU / 32 + rng() * 0.08;
+          const x = zone.x + Math.cos(ang) * d;
+          const y = zone.y + Math.sin(ang) * d;
+          if (!valid(x, y)) continue;
+          add(type, x, y, tier, undefined, zone);
+          return true;
+        }
+      }
+      return false;
     }
-
-    // 4. Reliquary chests scattered anywhere walkable.
-    for (let i = 0; i < 7; i++) {
-      for (let a = 0; a < 160; a++) {
-        const x = TILE * 2.2 + rng() * (world.w - TILE * 4.4);
-        const y = TILE * 2.2 + rng() * (world.h - TILE * 4.4);
-        if (!spotOk(x, y, 'crate', { pad: 9, gap: 92, spawnPad: 120 })) continue;
-        add('crate', x, y, rng() < 0.28 ? 2 : 1);
-        break;
-      }
+    for (let zi = 0; zi < dangerZones.length; zi++) {
+      const zone = dangerZones[zi];
+      const cfg = dz ? dz.tierOf(zone) : null;
+      if (!cfg) continue;
+      const chestOpts = { pad: 9, gap: 96, spawnPad: 140 };
+      const shrineOpts = { pad: 12, gap: 118, spawnPad: 150, outdoor: true };
+      const lockerOpts = { pad: 4, gap: 100, spawnPad: 140 };
+      for (let k = 0; k < (cfg.chests || 0); k++) placeInZone(zone, 'crate', cfg.containerBaseTier, chestOpts);
+      for (let k = 0; k < (cfg.shrines || 0); k++) placeInZone(zone, 'wreck', cfg.containerBaseTier + 1, shrineOpts);
+      for (let k = 0; k < (cfg.lockers || 0); k++) placeInZone(zone, 'locker', cfg.containerBaseTier, lockerOpts);
     }
 
     return list;
@@ -735,6 +774,10 @@
 
     function add(type, x, y) {
       const d = NODE_TYPES[type];
+      const dz = RS.DangerZones;
+      const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+      const zone = dz && dz.at ? dz.at(dangerZones, x, y) : null;
+      const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
       const n = {
         isNode: true, type: type, name: d.name, verb: d.verb, prog: d.prog,
         icon: d.icon, item: d.item,
@@ -743,6 +786,9 @@
         state: 'ready',       // ready | depleted
         harvestTime: d.harvestTime,
         xp: d.xp, yieldMin: d.yieldMin, yieldMax: d.yieldMax,
+        zoneId: zone ? zone.id : null,
+        zoneName: zone ? zone.name : null,
+        yieldBonus: zt ? (zt.nodeYieldBonus || 0) : 0,
         searchT: 0, popT: 0,
       };
       list.push(n);
@@ -767,31 +813,53 @@
       return false;
     }
 
-    // Starter nodes right outside the drop point: one ruined reliquary and one rune ore vein.
+    // Starter nodes right outside the drop point: one ruined reliquary and one
+    // rune ore vein in the safe clearing.
     nearSpawn('scrap', 170, 330);
     nearSpawn('ore', 200, 370);
 
-    // Rune ore veins out in the ruins and old yards.
-    for (let i = 0; i < 3; i++) {
-      for (let a = 0; a < 180; a++) {
-        const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
-        const y = TILE * 2.6 + rng() * (world.h - TILE * 5.2);
-        if (insideBuilding(x, y, 40)) continue;
-        if (!spotOk(x, y, 'ore', { pad: 10, gap: 120, spawnPad: 300, outdoor: true })) continue;
-        add('ore', x, y);
-        break;
+    // Harvest nodes are seeded per danger zone. Hot zones carry extra ore
+    // veins and reliquaries, and their nodes yield a bonus item.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const dz = RS.DangerZones;
+    function placeNodeInZone(zone, type, opts, tries) {
+      const dzList = world.dangerZones || RS.DANGER_ZONES;
+      function valid(x, y) {
+        if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 30) return false;
+        if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        return spotOk(x, y, type, opts || {});
       }
+      for (let a = 0; a < (tries || 150); a++) {
+        const ang = rng() * TAU;
+        const frac = 0.24 + rng() * 0.64;
+        const x = zone.x + Math.cos(ang) * zone.radius * frac;
+        const y = zone.y + Math.sin(ang) * zone.radius * frac;
+        if (!valid(x, y)) continue;
+        add(type, x, y);
+        return true;
+      }
+      for (let d = zone.radius * 0.72; d >= 36; d -= 18) {
+        for (let a = 0; a < 32; a++) {
+          const ang = a * TAU / 32 + rng() * 0.08;
+          const x = zone.x + Math.cos(ang) * d;
+          const y = zone.y + Math.sin(ang) * d;
+          if (!valid(x, y)) continue;
+          add(type, x, y);
+          return true;
+        }
+      }
+      return false;
     }
-
-    // Ruined reliquaries scattered across the sector.
-    for (let i = 0; i < 5; i++) {
-      for (let a = 0; a < 180; a++) {
-        const x = TILE * 2.4 + rng() * (world.w - TILE * 4.8);
-        const y = TILE * 2.4 + rng() * (world.h - TILE * 4.8);
-        if (!spotOk(x, y, 'scrap', { pad: 9, gap: 108, spawnPad: 210, outdoor: true })) continue;
-        add('scrap', x, y);
-        break;
-      }
+    for (let zi = 0; zi < dangerZones.length; zi++) {
+      const zone = dangerZones[zi];
+      const cfg = dz ? dz.tierOf(zone) : null;
+      if (!cfg) continue;
+      // Nodes may sit in the open ruin yards (the zone centre is often a
+      // yard); solid walls and pillars still block placement via isBlocked.
+      const oreOpts = { pad: 10, gap: 120, spawnPad: 150, outdoor: false };
+      const scrapOpts = { pad: 9, gap: 108, spawnPad: 150, outdoor: false };
+      for (let k = 0; k < (cfg.oreNodes || 0); k++) placeNodeInZone(zone, 'ore', oreOpts);
+      for (let k = 0; k < (cfg.scrapNodes || 0); k++) placeNodeInZone(zone, 'scrap', scrapOpts);
     }
 
     return list;
@@ -1744,7 +1812,7 @@
     this.search = null;
     const bonus = RS.Skills ? RS.Skills.harvestYieldBonus() : 0;
     const base = node.yieldMin + Math.floor(Math.random() * (node.yieldMax - node.yieldMin + 1));
-    const total = base + bonus;
+    const total = base + bonus + (node.yieldBonus || 0);
     const fit = this.inv.maxFit(node.item, total);
     if (fit <= 0) {
       node.searchT = 0;
