@@ -705,13 +705,21 @@
   }
 
   // ---- roads (ribbon mesh) ------------------------------------------------
+  // A worn dirt track: ragged grassy shoulders, darker wheel ruts either side
+  // of a bright, slightly crowned worn centre.
   function buildRoadMesh(world, scene3d) {
     const paths = world.paths || [];
     const positions = [];
     const colors = [];
-    const halfW = 65;
-    const fracs = [-1, -0.84, -0.4, 0.4, 0.84, 1];
-    const bandCols = ['#b08a50', '#c9a565', '#ddb77c', '#ddb77c', '#c9a565', '#b08a50'];
+    const halfW = 76;
+    const fracs = [-1, -0.88, -0.66, -0.44, -0.2, 0.2, 0.44, 0.66, 0.88, 1];
+    const bandCols = ['#a98048', '#c39b5e', '#b48e55', '#d2ab6d', '#e2bd85', '#d2ab6d', '#b48e55', '#c39b5e', '#a98048'];
+    function edgeAt(s) {
+      return halfW * (0.88 + 0.12 * Math.sin(s.x * 0.017 + s.y * 0.023) + 0.05 * Math.sin(s.x * 0.071 - s.y * 0.043));
+    }
+    function liftAt(f) {
+      return 1.55 + 0.7 * (1 - Math.abs(f));
+    }
 
     for (let pi = 0; pi < paths.length; pi++) {
       const pts = paths[pi];
@@ -727,30 +735,40 @@
         const tx = dx / len, ty = dy / len;
         for (let j = 0; j < n; j++) {
           const t = j / n;
-          samples.push({ x: a[0] + dx * t, y: a[1] + dy * t, nx: -ty, ny: tx, skip: onBridgeDeck(a[0] + dx * t, a[1] + dy * t, 90) });
+          samples.push({ x: a[0] + dx * t, y: a[1] + dy * t, nx: -ty, ny: tx });
         }
       }
       const lastSeg = pts[pts.length - 1];
       const prev = pts[pts.length - 2];
       const ldx = lastSeg[0] - prev[0], ldy = lastSeg[1] - prev[1];
       const llen = Math.hypot(ldx, ldy) || 1;
-      samples.push({ x: lastSeg[0], y: lastSeg[1], nx: -ldy / llen, ny: ldx / llen, skip: onBridgeDeck(lastSeg[0], lastSeg[1], 90) });
+      samples.push({ x: lastSeg[0], y: lastSeg[1], nx: -ldy / llen, ny: ldx / llen });
 
       for (let s = 0; s < samples.length - 1; s++) {
         const a = samples[s], b = samples[s + 1];
-        if (a.skip || b.skip) continue;
-        for (let band = 0; band < 5; band++) {
-          const o0 = fracs[band] * halfW, o1 = fracs[band + 1] * halfW;
-          const ax0 = a.x + a.nx * o0, ay0 = a.y + a.ny * o0;
-          const ax1 = a.x + a.nx * o1, ay1 = a.y + a.ny * o1;
-          const bx0 = b.x + b.nx * o0, by0 = b.y + b.ny * o0;
-          const bx1 = b.x + b.nx * o1, by1 = b.y + b.ny * o1;
-          const hA0 = scene3d.meshHeightRaw(ax0, ay0) + 1.7;
-          const hA1 = scene3d.meshHeightRaw(ax1, ay1) + 1.7;
-          const hB0 = scene3d.meshHeightRaw(bx0, by0) + 1.7;
-          const hB1 = scene3d.meshHeightRaw(bx1, by1) + 1.7;
+        // The wooden bridge deck covers this stretch; skip ribbon quads whose
+        // midpoint falls on the bridge (the sloped bridge ramps meet the road).
+        if (onBridgeDeck((a.x + b.x) / 2, (a.y + b.y) / 2, 0)) continue;
+        for (let band = 0; band < 9; band++) {
+          const f0 = fracs[band], f1 = fracs[band + 1];
+          let a0 = f0, a1 = f1, b0 = f0, b1 = f1;
+          // Ragged outer shoulders: the very edge wanders wider and narrower.
+          if (band === 0) {
+            a0 = -edgeAt(a) / halfW; b0 = -edgeAt(b) / halfW;
+          } else if (band === 8) {
+            a1 = edgeAt(a) / halfW; b1 = edgeAt(b) / halfW;
+          }
+          const oa0 = a0 * halfW, oa1 = a1 * halfW, ob0 = b0 * halfW, ob1 = b1 * halfW;
+          const ax0 = a.x + a.nx * oa0, ay0 = a.y + a.ny * oa0;
+          const ax1 = a.x + a.nx * oa1, ay1 = a.y + a.ny * oa1;
+          const bx0 = b.x + b.nx * ob0, by0 = b.y + b.ny * ob0;
+          const bx1 = b.x + b.nx * ob1, by1 = b.y + b.ny * ob1;
+          const hA0 = scene3d.meshHeightRaw(ax0, ay0) + liftAt(a0);
+          const hA1 = scene3d.meshHeightRaw(ax1, ay1) + liftAt(a1);
+          const hB0 = scene3d.meshHeightRaw(bx0, by0) + liftAt(b0);
+          const hB1 = scene3d.meshHeightRaw(bx1, by1) + liftAt(b1);
           _tmpCol.setStyle(bandCols[band]);
-          const jitter = 0.96 + 0.08 * hash(Math.floor(ax0), Math.floor(ay0), 311);
+          const jitter = 0.95 + 0.09 * hash(Math.floor(ax0), Math.floor(ay0), 311);
           const r = _tmpCol.r * jitter, g = _tmpCol.g * jitter, bl = _tmpCol.b * jitter;
           // Triangle A: a0, a1, b0 ; Triangle B: b0, a1, b1 (up-facing winding)
           const quad = [
@@ -995,18 +1013,100 @@
   }
 
   // ---- bridge deck --------------------------------------------------------
+  // A charming wooden bridge spanning the creek: plank deck on longitudinal
+  // beams, stone end abutments, curb beams, post-and-rail railings along both
+  // sides and sloped plank ramps meeting the dirt road at each end.
   function buildBridgeMesh(scene3d) {
     if (!BRIDGE) return;
     const h = _bridgeH !== null ? _bridgeH : (computeBase(BRIDGE.x, BRIDGE.y) + 6);
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(BRIDGE.length, 10, BRIDGE.width), '#b6af98', 0, -5, 0));
-    parts.push(part(new THREE.BoxGeometry(BRIDGE.length - 20, 2, BRIDGE.width - 18), '#c9c2ab', 0, 1, 0));
+    const halfL = BRIDGE.length / 2;   // 330
+    const halfW = BRIDGE.width / 2;    // 56
+    const deckHalf = 54;
+
+    // Stone abutment blocks flanking each bridge end (with caps and moss).
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        parts.push(part(new THREE.BoxGeometry(50, 44, 28), '#a49c87', sx * 334, 6, sz * 68));
+        parts.push(part(new THREE.BoxGeometry(54, 8, 32), '#e4d8b8', sx * 334, 30, sz * 68));
+        parts.push(part(new THREE.BoxGeometry(38, 7, 26), MOSS_A, sx * 334, 35, sz * 68, 0.1, 0.3, 0.1));
+        parts.push(part(new THREE.BoxGeometry(44, 9, 25), '#8f8672', sx * 334, 5, sz * 68));
+        parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', sx * 350, 9, sz * 82, 0.3, 0.7, 0.2));
+      }
+    }
+    // Longitudinal timber beams carrying the deck.
+    parts.push(part(new THREE.BoxGeometry(654, 10, 14), '#6b4423', 0, -2, -36));
+    parts.push(part(new THREE.BoxGeometry(654, 10, 14), '#7a4e28', 0, -2, 0));
+    parts.push(part(new THREE.BoxGeometry(654, 10, 14), '#6b4423', 0, -2, 36));
+    // Cross joists under the deck every 60px.
+    for (let k = -5; k <= 5; k++) {
+      parts.push(part(new THREE.BoxGeometry(12, 8, 104), '#8a5a30', k * 60, -4, 0));
+    }
+    // Plank deck rows (alternating warm timber; thin gaps read as board joints).
+    const plankCols = ['#c99a5f', '#b98a52', '#d4a76c', '#ad7c46', '#c2935a', '#d1a266'];
+    const nRows = 22;
+    const rowW = (deckHalf * 2) / nRows;
+    for (let i = 0; i < nRows; i++) {
+      const cx = -deckHalf + i * rowW + rowW / 2;
+      const col = plankCols[(i * 3 + 1) % plankCols.length];
+      parts.push(part(new THREE.BoxGeometry(rowW - 1.3, 5, deckHalf * 2), col, cx, 2.2, 0));
+      if (i % 3 === 1) {
+        parts.push(part(new THREE.BoxGeometry(rowW - 8, 0.9, 7), '#8f6a3d', cx - 1, 4.75, (i % 2 ? 24 : -24)));
+      }
+    }
+    // Stone threshold slabs at the deck ends.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      parts.push(part(new THREE.BoxGeometry(12, 5, 108), '#cfc4a8', sx * 324, 2.2, 0));
+      parts.push(part(new THREE.BoxGeometry(10, 4, 104), '#b6ab90', sx * 333, 1.8, 0));
+    }
+    // Curb beams along both edges of the deck.
+    parts.push(part(new THREE.BoxGeometry(646, 10, 10), '#966238', 0, 6, -deckHalf + 5));
+    parts.push(part(new THREE.BoxGeometry(646, 10, 10), '#966238', 0, 6, deckHalf - 5));
+    parts.push(part(new THREE.BoxGeometry(646, 3, 11), '#b8854c', 0, 11.2, -deckHalf + 5));
+    parts.push(part(new THREE.BoxGeometry(646, 3, 11), '#b8854c', 0, 11.2, deckHalf - 5));
+    // Railings: posts every 110px along both sides, with two rails.
+    const postXs = [-280, -168, -56, 56, 168, 280];
+    for (let pi = 0; pi < postXs.length; pi++) {
+      const px = postXs[pi];
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const pz = sz * 57;
+        parts.push(part(new THREE.BoxGeometry(17, 9, 17), '#6f5332', px, 10.5, pz));
+        parts.push(part(new THREE.BoxGeometry(13, 70, 13), '#a4763f', px, 45, pz));
+        parts.push(part(new THREE.BoxGeometry(4, 56, 14), '#8a6235', px - 4, 45, pz));
+        parts.push(part(new THREE.BoxGeometry(4, 48, 14), '#8a6235', px + 4, 44, pz));
+        parts.push(part(new THREE.BoxGeometry(16, 6, 16), '#c89658', px, 80, pz));
+        parts.push(part(new THREE.SphereGeometry(4.5, 6, 5), '#d9b378', px, 86, pz));
+        if (pi % 2 === 0) {
+          parts.push(part(new THREE.BoxGeometry(18, 7, 17), MOSS_A, px, 15, pz, 0.1, 0.3, 0.1));
+        }
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#c09054', 0, 38, -59));
+    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#c09054', 0, 38, 59));
+    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#b27f44', 0, 60, -59));
+    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#b27f44', 0, 60, 59));
+    // Sloped plank ramps descending to the dirt road at each end.
+    const rampA = Math.atan2(8.7, 90);
+    const rampSlices = [
+      { x: 345, y: 3.25, col: '#c99a5f' },
+      { x: 375, y: 0.35, col: '#b98a52' },
+      { x: 405, y: -2.55, col: '#a9793f' }
+    ];
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let r = 0; r < rampSlices.length; r++) {
+        const sl = rampSlices[r];
+        parts.push(part(new THREE.BoxGeometry(32, 4, 108), sl.col, sx * sl.x, sl.y, 0, 0, 0, -sx * rampA));
+      }
+      // Side runners on the ramp.
+      parts.push(part(new THREE.BoxGeometry(84, 6, 8), '#966238', sx * 376, 1.0, -52, 0, 0, -sx * rampA));
+      parts.push(part(new THREE.BoxGeometry(84, 6, 8), '#966238', sx * 376, 1.0, 52, 0, 0, -sx * rampA));
+    }
     const geo = mergeParts(parts);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(BRIDGE.x, h, BRIDGE.y);
     mesh.rotation.y = -BRIDGE.angle;
-    mesh.castShadow = false;
+    mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene3d.worldGroup.add(mesh);
     scene3d._worldMeshes.push(mesh);
@@ -1452,57 +1552,868 @@
     VEG_GEO.shoreRock = buildShoreRock();
   }
 
+  // ---- shared masonry palette / bricklaying helpers ------------------------
+  // Walls are built from staggered courses of chunky stone blocks (flat-shaded
+  // boxes) so the ruins read as real medieval masonry rather than single slabs.
+  const STONE_PALETTE = ['#c9bb9a', '#b9ab8a', '#d4c7a5', '#aa9a7c', '#cfc19e'];
+  const STONE_TOP = '#e4d8b8';
+  const STONE_PLINTH = '#8a7e68';
+  const STONE_BACK = '#928567';
+  const MOSS_A = '#86ac54';
+  const MOSS_B = '#739c44';
+  const MOSS_C = '#628a39';
+  const TIMBER_DARK = '#7a4e28';
+  const TIMBER_MID = '#966238';
+  const TIMBER_LIGHT = '#b8854c';
+
+  function addBrickCourseX(parts, x0, x1, z, y, h, depth, cols, palette, stagger, seed) {
+    const total = x1 - x0;
+    for (let i = 0; i < cols; i++) {
+      let bx0, bx1;
+      if (stagger) {
+        const half = total / (cols * 2);
+        bx0 = (i === 0) ? x0 : (i === cols - 1 ? x1 - half : x0 + total * (i - 0.5) / cols);
+        bx1 = (i === 0) ? x0 + half : (i === cols - 1 ? x1 : x0 + total * (i + 0.5) / cols);
+      } else {
+        bx0 = x0 + total * i / cols;
+        bx1 = x0 + total * (i + 1) / cols;
+      }
+      const w = bx1 - bx0;
+      if (w <= 0.5) continue;
+      const col = palette[(seed + i + (stagger ? 1 : 0)) % palette.length];
+      parts.push(part(new THREE.BoxGeometry(w - 1.4, h - 1.4, depth), col, (bx0 + bx1) / 2, y + h / 2, z));
+    }
+  }
+
+  function addBrickCourseZ(parts, z0, z1, x, y, h, depth, cols, palette, stagger, seed) {
+    const total = z1 - z0;
+    for (let i = 0; i < cols; i++) {
+      let bz0, bz1;
+      if (stagger) {
+        const half = total / (cols * 2);
+        bz0 = (i === 0) ? z0 : (i === cols - 1 ? z1 - half : z0 + total * (i - 0.5) / cols);
+        bz1 = (i === 0) ? z0 + half : (i === cols - 1 ? z1 : z0 + total * (i + 0.5) / cols);
+      } else {
+        bz0 = z0 + total * i / cols;
+        bz1 = z0 + total * (i + 1) / cols;
+      }
+      const w = bz1 - bz0;
+      if (w <= 0.5) continue;
+      const col = palette[(seed + i + (stagger ? 1 : 0)) % palette.length];
+      parts.push(part(new THREE.BoxGeometry(depth, h - 1.4, w - 1.4), col, x, y + h / 2, (bz0 + bz1) / 2));
+    }
+  }
+
   function buildWallLong() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(512, 310, 90), '#a49e8b', 0, 155, 0));
-    parts.push(part(new THREE.BoxGeometry(512, 12, 92), '#8c8675', 0, 95, 0));
-    parts.push(part(new THREE.BoxGeometry(512, 46, 104), '#beb8a2', 0, 333, 0));
-    parts.push(part(new THREE.BoxGeometry(140, 44, 104), '#c8c1ab', -170, 378, 0));
-    parts.push(part(new THREE.BoxGeometry(140, 44, 104), '#c8c1ab', 170, 378, 0));
-    parts.push(part(new THREE.BoxGeometry(150, 14, 100), '#7d955a', -150, 360, 0));
-    parts.push(part(new THREE.BoxGeometry(70, 60, 92), '#8f8a79', 250, 240, 0));
-    parts.push(part(new THREE.BoxGeometry(90, 30, 96), '#7a8f56', 90, 372, 0));
+    // Stepped foundation plinth.
+    parts.push(part(new THREE.BoxGeometry(524, 14, 104), '#7f7562', 0, 7, 0));
+    parts.push(part(new THREE.BoxGeometry(514, 12, 96), STONE_PLINTH, 0, 20, 0));
+    // Darker backing core gives the wall depth behind the brick faces.
+    parts.push(part(new THREE.BoxGeometry(498, 288, 64), STONE_BACK, 0, 164, -12));
+    // Three staggered brick courses (y 24..312).
+    for (let c = 0; c < 3; c++) {
+      addBrickCourseX(parts, -252, 252, 0, 24 + c * 96, 96, 84, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 1);
+    }
+    // End buttresses with caps.
+    parts.push(part(new THREE.BoxGeometry(40, 300, 92), '#c7b998', -246, 164, 2));
+    parts.push(part(new THREE.BoxGeometry(40, 300, 92), '#bfb191', 246, 164, 2));
+    parts.push(part(new THREE.BoxGeometry(48, 22, 100), STONE_TOP, -246, 326, 2));
+    parts.push(part(new THREE.BoxGeometry(48, 22, 100), STONE_TOP, 246, 326, 2));
+    // Intact left stretch: coping and crenellations.
+    parts.push(part(new THREE.BoxGeometry(230, 20, 94), STONE_TOP, -137, 322, 2));
+    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -240, 347, 2));
+    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -168, 347, 2));
+    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -96, 347, 2));
+    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -24, 347, 2));
+    // Broken right stretch: jagged broken bricks and a fallen chunk.
+    parts.push(part(new THREE.BoxGeometry(76, 20, 86), '#d8ccab', 44, 322, 0));
+    parts.push(part(new THREE.BoxGeometry(54, 18, 84), '#c2b493', 116, 318, 0, 0.14, 0.1, -0.18));
+    parts.push(part(new THREE.BoxGeometry(58, 26, 86), '#b7a98a', 188, 298, 0, 0.05, 0.25, 0.08));
+    parts.push(part(new THREE.BoxGeometry(50, 24, 80), '#c9bb9a', 214, 24, 46, 0.35, 0.5, 0.22));
+    parts.push(part(new THREE.DodecahedronGeometry(16, 0), '#b3a586', 150, 13, 62, 0.4, 0.8, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(11, 0), '#9e9073', 88, 10, 66, 0.2, 1.5, 0.3));
+    // Moss drape on the coping, ivy on the face, mossy plinth.
+    parts.push(part(new THREE.BoxGeometry(112, 12, 96), MOSS_A, -168, 334, 2));
+    parts.push(part(new THREE.BoxGeometry(86, 10, 100), MOSS_B, -168, 20, 0));
+    parts.push(part(new THREE.BoxGeometry(58, 22, 5), MOSS_B, -206, 40, 43.5));
+    parts.push(part(new THREE.BoxGeometry(12, 78, 4), MOSS_B, -128, 272, 44.5));
+    parts.push(part(new THREE.BoxGeometry(8, 48, 4), MOSS_C, -114, 250, 44.5));
+    parts.push(part(new THREE.BoxGeometry(10, 64, 4), MOSS_B, 76, 264, 43.5));
+    // Ruined window niche, sill and lintel on the front face.
+    parts.push(part(new THREE.BoxGeometry(46, 60, 2.5), '#5a5140', 0, 196, 42.5));
+    parts.push(part(new THREE.BoxGeometry(58, 9, 12), STONE_TOP, 0, 164, 44));
+    parts.push(part(new THREE.BoxGeometry(58, 10, 12), STONE_TOP, 0, 232, 44));
+    parts.push(part(new THREE.BoxGeometry(4, 56, 2.5), '#7b6f56', 122, 132, 43.2, 0, 0, 0.08));
+    parts.push(part(new THREE.BoxGeometry(4, 42, 2.5), '#7b6f56', -44, 232, 43.2, 0, 0, -0.1));
     return mergeParts(parts);
   }
 
   function buildWallLow() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(448, 330, 80), '#9d9784', 0, 165, 0));
-    parts.push(part(new THREE.BoxGeometry(448, 10, 82), '#857f6e', 0, 90, 0));
-    parts.push(part(new THREE.BoxGeometry(448, 46, 92), '#b8b29c', 0, 353, 0));
-    parts.push(part(new THREE.BoxGeometry(120, 14, 90), '#7d955a', 130, 372, 0));
-    parts.push(part(new THREE.BoxGeometry(70, 44, 86), '#a39d8a', -150, 330, 0));
+    parts.push(part(new THREE.BoxGeometry(462, 12, 92), '#7f7562', 0, 6, 0));
+    parts.push(part(new THREE.BoxGeometry(452, 10, 86), STONE_PLINTH, 0, 16, 0));
+    parts.push(part(new THREE.BoxGeometry(438, 184, 60), STONE_BACK, 0, 110, -12));
+    for (let c = 0; c < 2; c++) {
+      addBrickCourseX(parts, -220, 220, 0, 20 + c * 88, 88, 78, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 3);
+    }
+    // End buttresses.
+    parts.push(part(new THREE.BoxGeometry(34, 192, 84), '#c7b998', -220, 112, 2));
+    parts.push(part(new THREE.BoxGeometry(34, 192, 84), '#bfb191', 220, 112, 2));
+    parts.push(part(new THREE.BoxGeometry(42, 18, 92), STONE_TOP, -220, 210, 2));
+    parts.push(part(new THREE.BoxGeometry(42, 18, 92), STONE_TOP, 220, 210, 2));
+    // Intact left stretch with coping and two merlons.
+    parts.push(part(new THREE.BoxGeometry(180, 18, 88), STONE_TOP, -130, 208, 2));
+    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -204, 230, 2));
+    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -96, 230, 2));
+    // Broken right stretch: jagged blocks, fallen rubble.
+    parts.push(part(new THREE.BoxGeometry(74, 16, 80), '#d8ccab', 42, 206, 0));
+    parts.push(part(new THREE.BoxGeometry(52, 18, 78), '#c2b493', 112, 194, 0, 0.12, 0.2, -0.16));
+    parts.push(part(new THREE.BoxGeometry(44, 24, 80), '#b7a98a', 176, 172, 0, 0.06, 0.3, -0.12));
+    parts.push(part(new THREE.BoxGeometry(42, 22, 68), '#c9bb9a', 212, 22, 38, 0.3, 0.5, 0.25));
+    parts.push(part(new THREE.DodecahedronGeometry(14, 0), '#b3a586', 152, 12, 48, 0.4, 0.8, 0.2));
+    // Moss, ivy and mossy plinth.
+    parts.push(part(new THREE.BoxGeometry(86, 10, 88), MOSS_A, -150, 214, 2));
+    parts.push(part(new THREE.BoxGeometry(70, 8, 86), MOSS_B, -170, 16, 0));
+    parts.push(part(new THREE.BoxGeometry(10, 64, 4), MOSS_B, 66, 158, 40.5));
+    parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, 54, 146, 40.5));
+    // Ruined niche with sill/lintel.
+    parts.push(part(new THREE.BoxGeometry(38, 50, 2.5), '#5a5140', -34, 110, 40.5));
+    parts.push(part(new THREE.BoxGeometry(46, 8, 10), STONE_TOP, -34, 88, 42));
+    parts.push(part(new THREE.BoxGeometry(46, 8, 10), STONE_TOP, -34, 132, 42));
     return mergeParts(parts);
   }
 
   function buildWallCorner() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(398, 310, 90), '#a49e8b', 0, 155, 90));
-    parts.push(part(new THREE.BoxGeometry(90, 310, 398), '#a49e8b', -155, 155, -44));
-    parts.push(part(new THREE.BoxGeometry(398, 46, 104), '#beb8a2', 0, 333, 90));
-    parts.push(part(new THREE.BoxGeometry(104, 46, 398), '#beb8a2', -155, 333, -44));
-    parts.push(part(new THREE.BoxGeometry(104, 44, 104), '#c8c1ab', -155, 378, 90));
-    parts.push(part(new THREE.BoxGeometry(60, 40, 104), '#c8c1ab', 170, 378, 90));
-    parts.push(part(new THREE.BoxGeometry(104, 40, 60), '#c8c1ab', -155, 378, -230));
-    parts.push(part(new THREE.BoxGeometry(130, 12, 96), '#7d955a', 80, 360, 90));
+    // Wing A (along X, centred at z = 90).
+    parts.push(part(new THREE.BoxGeometry(410, 12, 96), '#7f7562', 0, 6, 90));
+    parts.push(part(new THREE.BoxGeometry(400, 10, 90), STONE_PLINTH, 0, 16, 90));
+    parts.push(part(new THREE.BoxGeometry(380, 270, 60), STONE_BACK, 0, 160, 76));
+    for (let c = 0; c < 3; c++) {
+      addBrickCourseX(parts, -195, 195, 90, 20 + c * 90, 90, 80, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 5);
+    }
+    // Wing A broken top: intact left stretch + jagged right stretch.
+    parts.push(part(new THREE.BoxGeometry(150, 18, 88), STONE_TOP, -116, 286, 92));
+    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -182, 308, 92));
+    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -80, 308, 92));
+    parts.push(part(new THREE.BoxGeometry(62, 16, 80), '#d8ccab', 44, 286, 90));
+    parts.push(part(new THREE.BoxGeometry(48, 18, 78), '#c2b493', 108, 276, 90, 0.14, 0.2, -0.16));
+    parts.push(part(new THREE.BoxGeometry(46, 24, 80), '#b7a98a', 168, 254, 90, 0.06, 0.3, -0.1));
+    parts.push(part(new THREE.BoxGeometry(46, 22, 72), '#c9bb9a', 178, 22, 140, 0.3, 0.5, 0.25));
+    // Wing B (along Z at x = -155), z from -243..155.
+    parts.push(part(new THREE.BoxGeometry(96, 12, 408), '#7f7562', -155, 6, -44));
+    parts.push(part(new THREE.BoxGeometry(90, 10, 400), STONE_PLINTH, -155, 16, -44));
+    parts.push(part(new THREE.BoxGeometry(60, 270, 380), STONE_BACK, -143, 160, -44));
+    for (let c = 0; c < 3; c++) {
+      addBrickCourseZ(parts, -243, 155, -155, 20 + c * 90, 90, 80, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 7);
+    }
+    // Wing B broken top: intact stretch toward the corner, jagged far end.
+    parts.push(part(new THREE.BoxGeometry(88, 18, 150), STONE_TOP, -155, 286, 38));
+    parts.push(part(new THREE.BoxGeometry(90, 28, 44), '#efe3c4', -155, 308, 108));
+    parts.push(part(new THREE.BoxGeometry(90, 28, 44), '#efe3c4', -155, 308, 10));
+    parts.push(part(new THREE.BoxGeometry(80, 16, 62), '#d8ccab', -155, 286, -96));
+    parts.push(part(new THREE.BoxGeometry(78, 18, 48), '#c2b493', -155, 276, -160, 0.16, 0.2, 0.14));
+    parts.push(part(new THREE.BoxGeometry(80, 24, 46), '#b7a98a', -155, 254, -210, 0.1, 0.3, 0.06));
+    parts.push(part(new THREE.BoxGeometry(72, 22, 46), '#c9bb9a', -155, 22, -205, 0.25, 0.5, 0.3));
+    // Corner junction pier (tallest point) with cap, merlon and moss.
+    parts.push(part(new THREE.BoxGeometry(104, 330, 104), '#d2c6a5', -155, 165, 90));
+    parts.push(part(new THREE.BoxGeometry(110, 22, 110), STONE_TOP, -155, 340, 90));
+    parts.push(part(new THREE.BoxGeometry(54, 34, 54), '#efe3c4', -155, 366, 90));
+    parts.push(part(new THREE.BoxGeometry(84, 12, 108), MOSS_A, -155, 350, 90));
+    // Moss and ivy.
+    parts.push(part(new THREE.BoxGeometry(100, 10, 90), MOSS_B, -155, 16, -180));
+    parts.push(part(new THREE.BoxGeometry(84, 10, 92), MOSS_A, -155, 296, 90));
+    parts.push(part(new THREE.BoxGeometry(12, 70, 4), MOSS_B, -132, 232, 134));
+    parts.push(part(new THREE.BoxGeometry(4, 68, 12), MOSS_B, -111.5, 224, 20));
+    // Small niche on wing A front.
+    parts.push(part(new THREE.BoxGeometry(36, 46, 2.5), '#5a5140', -60, 160, 133));
+    parts.push(part(new THREE.BoxGeometry(44, 8, 10), STONE_TOP, -60, 142, 134));
+    parts.push(part(new THREE.BoxGeometry(44, 8, 10), STONE_TOP, -60, 178, 134));
     return mergeParts(parts);
   }
 
   function buildPillarTall() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(100, 46, 100), '#8f8875', 0, 23, 0));
-    parts.push(part(new THREE.CylinderGeometry(23, 27, 340, 6, 1), '#c2bba5', 0, 220, 0));
-    parts.push(part(new THREE.BoxGeometry(98, 40, 98), '#d2cbb5', 0, 410, 0));
-    parts.push(part(new THREE.BoxGeometry(60, 12, 100), '#8a8f70', 0, 392, 0));
+    parts.push(part(new THREE.BoxGeometry(116, 16, 116), '#7f7562', 0, 8, 0));
+    parts.push(part(new THREE.BoxGeometry(104, 22, 104), STONE_PLINTH, 0, 27, 0));
+    parts.push(part(new THREE.CylinderGeometry(30, 34, 18, 8, 1), '#bfb192', 0, 46, 0));
+    parts.push(part(new THREE.CylinderGeometry(24, 28, 320, 8, 1), '#cfc1a1', 0, 215, 0));
+    parts.push(part(new THREE.CylinderGeometry(27, 28, 10, 8, 1), '#b9ab8b', 0, 190, 0));
+    parts.push(part(new THREE.CylinderGeometry(24, 26, 10, 8, 1), '#b9ab8b', 0, 292, 0));
+    parts.push(part(new THREE.BoxGeometry(100, 22, 100), '#ded2b2', 0, 390, 0));
+    parts.push(part(new THREE.BoxGeometry(76, 14, 76), '#e6dabc', 0, 408, 0, 0.1, 0.4, 0.12));
+    parts.push(part(new THREE.BoxGeometry(40, 22, 44), '#c4b694', 20, 402, 16, 0.5, 0.8, 0.5));
+    parts.push(part(new THREE.BoxGeometry(50, 22, 60), '#c9bb9a', 40, 11, 62, 0.3, 0.5, 0.25));
+    parts.push(part(new THREE.BoxGeometry(56, 8, 56), MOSS_A, -14, 40, 18, 0.1, 0.3, 0.1));
+    parts.push(part(new THREE.BoxGeometry(8, 80, 4), MOSS_B, 22, 240, 27));
+    parts.push(part(new THREE.BoxGeometry(10, 44, 5), MOSS_B, 0, 372, 49));
+    parts.push(part(new THREE.BoxGeometry(20, 10, 10), MOSS_C, 26, 410, 8));
     return mergeParts(parts);
   }
 
   function buildPillarShort() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(140, 44, 140), '#8f8875', 0, 22, 0));
-    parts.push(part(new THREE.CylinderGeometry(30, 34, 230, 6, 1), '#b6af99', 0, 159, 0));
-    parts.push(part(new THREE.BoxGeometry(100, 36, 100), '#a8a18d', 0, 292, 0, 0.16, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(70, 14, 100), '#8f8875', 0, 274, 0));
+    parts.push(part(new THREE.BoxGeometry(156, 16, 156), '#7f7562', 0, 8, 0));
+    parts.push(part(new THREE.BoxGeometry(140, 20, 140), STONE_PLINTH, 0, 26, 0));
+    parts.push(part(new THREE.CylinderGeometry(36, 40, 20, 8, 1), '#bfb192', 0, 44, 0));
+    parts.push(part(new THREE.CylinderGeometry(30, 35, 206, 8, 1), '#cdbf9f', 0, 157, 0));
+    parts.push(part(new THREE.CylinderGeometry(34, 35, 10, 8, 1), '#b9ab8b', 0, 158, 0));
+    parts.push(part(new THREE.BoxGeometry(96, 18, 96), '#ded2b2', 0, 270, 0, 0.14, 0.25, 0.12));
+    parts.push(part(new THREE.BoxGeometry(60, 26, 56), '#c4b694', 16, 286, 10, 0.3, 0.6, 0.3));
+    parts.push(part(new THREE.BoxGeometry(44, 18, 50), '#c9bb9a', 58, 14, 74, 0.3, 0.5, 0.25));
+    parts.push(part(new THREE.DodecahedronGeometry(11, 0), '#b3a586', 44, 11, 52, 0.2, 0.8, 0.2));
+    parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_A, -18, 44, 20, 0.1, 0.3, 0.1));
+    parts.push(part(new THREE.BoxGeometry(10, 60, 4), MOSS_B, 26, 130, 27.5));
+    parts.push(part(new THREE.BoxGeometry(8, 50, 5), MOSS_C, -20, 238, 20));
+    return mergeParts(parts);
+  }
+
+  // A ruined stone gateway arch: brick piers under a semicircle of wedge blocks,
+  // one pier intact and one crumbled with the top of the arch broken away.
+  function buildRuinArch() {
+    const parts = [];
+    const pal = STONE_PALETTE;
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * 78;
+      parts.push(part(new THREE.BoxGeometry(60, 12, 64), STONE_PLINTH, px, 6, 0));
+      const courses = side < 0 ? 4 : 3;
+      for (let c = 0; c < courses; c++) {
+        const col = pal[(c + (side < 0 ? 0 : 2)) % pal.length];
+        parts.push(part(new THREE.BoxGeometry(44, 36, 46), col, px, 12 + c * 38 + 18, 0));
+      }
+      if (side < 0) {
+        parts.push(part(new THREE.BoxGeometry(54, 12, 54), STONE_TOP, px, 163, 0));
+      } else {
+        parts.push(part(new THREE.BoxGeometry(40, 20, 44), '#c2b493', px + 4, 131, 0, 0.15, 0.2, -0.2));
+        parts.push(part(new THREE.BoxGeometry(38, 24, 40), '#c9bb9a', px + 36, 14, 38, 0.3, 0.5, 0.25));
+      }
+    }
+    // Arch ring of wedge blocks (springing from the left pier, broken near the top).
+    const cx = 0, cy = 164, rad = 78;
+    for (let k = 0; k <= 8; k++) {
+      const a = k * Math.PI / 8;
+      if (k === 5 || k === 6) continue; // collapsed top-right segment
+      const bx = cx + Math.cos(a) * rad;
+      const by = cy + Math.sin(a) * rad;
+      const col = pal[(k + 1) % pal.length];
+      parts.push(part(new THREE.BoxGeometry(24, 17, 48), col, bx, by, 0, 0, 0, a + Math.PI / 2));
+    }
+    // Keystone at the crown, plus a cracked fallen wedge and rubble.
+    parts.push(part(new THREE.BoxGeometry(30, 22, 52), STONE_TOP, 0, cy + rad + 2, 0));
+    parts.push(part(new THREE.BoxGeometry(26, 18, 44), '#c2b493', 58, 224, 26, 0.3, 0.4, 0.5));
+    parts.push(part(new THREE.DodecahedronGeometry(15, 0), '#b3a586', -112, 12, 44, 0.4, 0.8, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(11, 0), '#c9bb9a', 118, 10, 30, 0.2, 1.4, 0.3));
+    // Moss along the intact pier and arch crown.
+    parts.push(part(new THREE.BoxGeometry(58, 10, 58), MOSS_A, -78, 165, 0));
+    parts.push(part(new THREE.BoxGeometry(54, 9, 50), MOSS_B, -100, 12, 8));
+    parts.push(part(new THREE.BoxGeometry(30, 10, 50), MOSS_B, -8, 250, 2, 0.1, 0, 0.3));
+    parts.push(part(new THREE.BoxGeometry(8, 58, 5), MOSS_B, -78, 110, 24.5));
+    return mergeParts(parts);
+  }
+
+  // ---- village cottages ---------------------------------------------------
+  // Timber-framed medieval cottages with cream plaster walls, pitched thatch or
+  // slate roofs, warm lit windows, an oak door and a stone chimney. The ruined
+  // variant keeps a collapsed roof exposing rafters and a crumbled side wall.
+  function buildCottage(style) {
+    const parts = [];
+    const ruined = style === 'ruined';
+    const slate = style === 'slate';
+    const wallCol = ruined ? '#d9cba8' : (slate ? '#efe5d0' : '#f4e7c2');
+    const roofTop = slate ? '#7b9bc8' : '#edc473';
+    const roofMid = slate ? '#6585b4' : '#ddae52';
+    const roofLow = slate ? '#54739e' : '#c8953c';
+    const ridgeCol = slate ? '#48628a' : '#b98534';
+    const shutterCol = slate ? '#6f9bb5' : '#7da060';
+    const timber = TIMBER_DARK;
+    const timberB = TIMBER_MID;
+
+    // Foundation plinth + doorstep.
+    parts.push(part(new THREE.BoxGeometry(310, 14, 226), '#9c9582', 0, 7, 0));
+    parts.push(part(new THREE.BoxGeometry(84, 8, 34), '#b6ac94', 0, 4, 110));
+    parts.push(part(new THREE.BoxGeometry(66, 8, 26), '#c9bfa5', 0, 12, 100));
+
+    if (!ruined) {
+      // Plaster wall body.
+      parts.push(part(new THREE.BoxGeometry(270, 140, 180), wallCol, 0, 90, 0));
+    } else {
+      // Ruined cottage: three wall sides remain, the right side crumbled low.
+      parts.push(part(new THREE.BoxGeometry(12, 130, 180), wallCol, -132, 88, 0));
+      parts.push(part(new THREE.BoxGeometry(270, 130, 12), wallCol, 0, 88, 84));
+      parts.push(part(new THREE.BoxGeometry(270, 130, 12), wallCol, 0, 88, -84));
+      parts.push(part(new THREE.BoxGeometry(12, 68, 180), wallCol, 132, 56, 0));
+      parts.push(part(new THREE.BoxGeometry(30, 26, 30), '#c9bb9a', 132, 70, 20, 0.3, 0.2, 0.4));
+      parts.push(part(new THREE.BoxGeometry(80, 16, 90), '#d9cba8', 136, 16, -44, 0.2, 0.4, 0.1));
+    }
+    // Timber sill beam, corner posts and eaves plate.
+    parts.push(part(new THREE.BoxGeometry(278, 14, 188), timber, 0, 24, 0));
+    parts.push(part(new THREE.BoxGeometry(282, 12, 190), timberB, 0, 158, 0));
+    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, -132, 90, 88));
+    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, 132, 90, 88));
+    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, -132, 90, -88));
+    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, 132, 90, -88));
+    parts.push(part(new THREE.BoxGeometry(10, 70, 8), timber, 50, 96, 91, 0, 0, 0.5));
+    parts.push(part(new THREE.BoxGeometry(10, 70, 8), timber, -50, 96, 91, 0, 0, -0.5));
+    // Side wall timber studs and horizontal rail.
+    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, 137, 90, 45));
+    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, 137, 90, -45));
+    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, -137, 90, 45));
+    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, -137, 90, -45));
+
+    // Front door (oak, iron straps and a golden ring handle).
+    parts.push(part(new THREE.BoxGeometry(52, 94, 8), ruined ? '#6f4a26' : '#8a5a30', 0, 76, 91));
+    parts.push(part(new THREE.BoxGeometry(9, 102, 12), '#6a4222', -29, 76, 92));
+    parts.push(part(new THREE.BoxGeometry(9, 102, 12), '#6a4222', 29, 76, 92));
+    parts.push(part(new THREE.BoxGeometry(72, 11, 14), '#6a4222', 0, 130, 92));
+    parts.push(part(new THREE.BoxGeometry(38, 4.5, 3), '#52493c', -11, 88, 95.5));
+    parts.push(part(new THREE.BoxGeometry(38, 4.5, 3), '#52493c', -11, 60, 95.5));
+    parts.push(part(new THREE.SphereGeometry(4.5, 6, 5), '#ffd166', 14, 74, 95.8));
+    if (ruined) {
+      // Boards nailed across the doorway and a gap in the door planks.
+      parts.push(part(new THREE.BoxGeometry(58, 8, 4), '#a57c4a', 0, 100, 96, 0, 0, 0.18));
+      parts.push(part(new THREE.BoxGeometry(44, 14, 4), '#3a2a18', -8, 40, 95.5));
+    }
+
+    // Front windows: warm amber glass, dark timber frames, mullions and shutters.
+    const glassCol = ruined ? '#3b3d38' : '#ffdf95';
+    for (let side = -1; side <= 1; side += 2) {
+      const wx = side * 88;
+      parts.push(part(new THREE.BoxGeometry(50, 52, 6), '#6a4222', wx, 98, 91));
+      parts.push(part(new THREE.BoxGeometry(40, 42, 5), glassCol, wx, 98, 92.5));
+      parts.push(part(new THREE.BoxGeometry(4, 42, 3), '#6a4222', wx, 98, 94.6));
+      parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', wx, 98, 94.6));
+      parts.push(part(new THREE.BoxGeometry(54, 6, 12), '#8a5a30', wx, 69, 93));
+      if (!ruined) {
+        parts.push(part(new THREE.BoxGeometry(14, 46, 4), shutterCol, wx + side * 30, 98, 92));
+        parts.push(part(new THREE.BoxGeometry(14, 46, 4), shutterCol, wx - side * 30, 98, 92));
+      } else if (side > 0) {
+        // One shutter hangs askew on the ruined cottage.
+        parts.push(part(new THREE.BoxGeometry(14, 46, 4), shutterCol, wx + 26, 98, 92, 0, 0, 0.35));
+      }
+    }
+    // Side windows on the east and west walls (visible from the 3/4 camera).
+    for (let side = -1; side <= 1; side += 2) {
+      const xw = side * 135;
+      parts.push(part(new THREE.BoxGeometry(5, 48, 48), '#6a4222', xw + side * 1, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 38, 38), glassCol, xw + side * 2, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 38, 4), '#6a4222', xw + side * 2.5, 96, 0));
+      parts.push(part(new THREE.BoxGeometry(3, 4, 38), '#6a4222', xw + side * 2.5, 96, 0));
+    }
+
+    // Roof strips: three overlapping bands per slope (thatch straw or slate tiles).
+    const A = Math.atan2(110, 100);
+    const strips = [
+      { z: 16.7, y: 251.7, col: roofTop },
+      { z: 50, y: 215, col: roofMid },
+      { z: 83.3, y: 178.3, col: roofLow }
+    ];
+    const roofX = ruined ? [-30, 155] : [-155, 155];
+    for (let s = 0; s < strips.length; s++) {
+      const st = strips[s];
+      for (let side = -1; side <= 1; side += 2) {
+        if (ruined && side < 0) continue;          // back slope gone in the ruin
+        const rx = side > 0 ? A : -A;
+        const zc = side > 0 ? st.z : -st.z;
+        const seg = roofX;
+        parts.push(part(new THREE.BoxGeometry(seg[1] - seg[0], 10, 52), st.col, (seg[0] + seg[1]) / 2, st.y, zc, rx, 0, 0));
+      }
+    }
+    if (ruined) {
+      // The right-hand bay still carries a patch of thatch; the left bay is
+      // open to the sky with exposed roof rafters.
+      parts.push(part(new THREE.BoxGeometry(110, 10, 52), roofMid, 100, 215, -50, -A, 0, 0));
+      for (let r = 0; r < 4; r++) {
+        const rx = -30 - r * 34;
+        parts.push(part(new THREE.BoxGeometry(8, 8, 148), timber, rx, 215, 50, A, 0, 0));
+        parts.push(part(new THREE.BoxGeometry(8, 8, 148), timberB, rx, 215, -50, -A, 0, 0));
+      }
+      parts.push(part(new THREE.BoxGeometry(8, 8, 160), timber, -30, 270, 0));
+      parts.push(part(new THREE.BoxGeometry(10, 10, 110), timber, -90, 246, 60, 0.4, 0.3, 0.5));
+      parts.push(part(new THREE.BoxGeometry(26, 10, 34), roofLow, -128, 30, 92, 0.3, 0.4, 0.2));
+      parts.push(part(new THREE.BoxGeometry(18, 8, 30), roofMid, -92, 20, 104, 0.2, 0.6, 0.3));
+    } else {
+      // Ridge cap and eave lip.
+      parts.push(part(new THREE.BoxGeometry(318, 14, 24), ridgeCol, 0, 276, 0));
+      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : '#a9792f', 0, 163, 99, A, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : '#a9792f', 0, 163, -99, -A, 0, 0));
+    }
+    // Gable ends (stepped plaster triangles with timber trim and attic window).
+    for (let side = -1; side <= 1; side += 2) {
+      if (ruined && side < 0) continue;
+      const gx = side * 150;
+      parts.push(part(new THREE.BoxGeometry(10, 60, 150), wallCol, gx, 190, 0));
+      parts.push(part(new THREE.BoxGeometry(10, 60, 86), wallCol, gx, 242, 0));
+      parts.push(part(new THREE.BoxGeometry(12, 112, 12), timber, gx + side * 1, 212, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 30, 30), '#6a4222', gx + side * 4, 222, 0));
+      parts.push(part(new THREE.BoxGeometry(4, 22, 22), ruined ? '#3b3d38' : '#ffdf95', gx + side * 4.8, 222, 0));
+    }
+
+    // Stone chimney on the front slope (weathered brick courses and cap).
+    if (ruined) {
+      // Freestanding chimney shaft rising from the surviving wall top.
+      parts.push(part(new THREE.BoxGeometry(50, 110, 50), '#b7b0a2', 96, 200, 44));
+      parts.push(part(new THREE.BoxGeometry(46, 40, 46), '#c3bcad', 96, 262, 44));
+    } else {
+      parts.push(part(new THREE.BoxGeometry(52, 34, 52), '#b7b0a2', 96, 218, 44));
+      parts.push(part(new THREE.BoxGeometry(46, 38, 46), '#c3bcad', 96, 250, 44));
+    }
+    parts.push(part(new THREE.BoxGeometry(40, 36, 40), '#a8a195', 96, 280, 44));
+    parts.push(part(new THREE.BoxGeometry(56, 10, 56), '#8f897d', 96, 300, 44));
+    parts.push(part(new THREE.BoxGeometry(46, 6, 46), '#6f6a5f', 96, 305, 44));
+    parts.push(part(new THREE.BoxGeometry(24, 4, 4), '#ffd166', 96, 312, 44, 0, 0.6, 0.4));
+
+    // Moss and ivy touches, plus a couple of flowers at the doorstep.
+    parts.push(part(new THREE.BoxGeometry(60, 7, 60), MOSS_B, -142, 16, 80));
+    parts.push(part(new THREE.BoxGeometry(9, 64, 4), MOSS_B, -128, 250, 92));
+    parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, -116, 228, 92));
+    parts.push(part(new THREE.BoxGeometry(70, 8, 70), MOSS_A, 110, 218, 60));
+    parts.push(part(new THREE.BoxGeometry(50, 7, 20), MOSS_C, -40, 28, 94));
+    parts.push(part(new THREE.IcosahedronGeometry(7, 0), '#e9a8b8', -44, 44, 112));
+    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 46, 40, 112));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 20, 4, 1), '#5d8a3a', -44, 30, 112));
+    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 46, 28, 112));
+    return mergeParts(parts);
+  }
+
+  // ---- watchtower landmark -------------------------------------------------
+  // A tall round stone keep with corner buttresses, arrow slits, a crenellated
+  // parapet, a beacon bowl at the crown and a crimson pennant.
+  function buildWatchtower() {
+    const parts = [];
+    parts.push(part(new THREE.CylinderGeometry(120, 134, 20, 8, 1), '#a89c84', 0, 10, 0));
+    parts.push(part(new THREE.CylinderGeometry(102, 114, 14, 8, 1), '#b8ad96', 0, 27, 0));
+    // Tapered tower shaft with stone ring courses.
+    parts.push(part(new THREE.CylinderGeometry(76, 98, 320, 8, 1), '#c9bc9e', 0, 194, 0));
+    parts.push(part(new THREE.CylinderGeometry(103, 106, 14, 8, 1), '#ada18a', 0, 110, 0));
+    parts.push(part(new THREE.CylinderGeometry(93, 96, 13, 8, 1), '#ada18a', 0, 200, 0));
+    parts.push(part(new THREE.CylinderGeometry(85, 88, 12, 8, 1), '#ada18a', 0, 290, 0));
+    // Corner buttresses around the shaft.
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2;
+      const bx = Math.cos(a) * 86, bz = Math.sin(a) * 86;
+      parts.push(part(new THREE.BoxGeometry(44, 240, 34), '#bfb293', bx, 160, bz, 0, -a, 0));
+    }
+    // Doorway at the base (dark oak door with stone lintel).
+    parts.push(part(new THREE.BoxGeometry(48, 86, 8), '#6b5635', 0, 72, 97));
+    parts.push(part(new THREE.BoxGeometry(10, 94, 12), '#8d8166', -28, 72, 98));
+    parts.push(part(new THREE.BoxGeometry(10, 94, 12), '#8d8166', 28, 72, 98));
+    parts.push(part(new THREE.BoxGeometry(74, 12, 14), '#a89c84', 0, 121, 98));
+    parts.push(part(new THREE.BoxGeometry(36, 5, 3), '#52493c', -8, 90, 100));
+    parts.push(part(new THREE.BoxGeometry(36, 5, 3), '#52493c', -8, 58, 100));
+    // Arrow slits on the front face.
+    parts.push(part(new THREE.BoxGeometry(12, 44, 5), '#4f4637', -22, 215, 85.5));
+    parts.push(part(new THREE.BoxGeometry(12, 44, 5), '#4f4637', 22, 215, 85.5));
+    parts.push(part(new THREE.BoxGeometry(12, 40, 5), '#4f4637', 0, 300, 83));
+    // Crenellated parapet and merlons.
+    parts.push(part(new THREE.CylinderGeometry(96, 96, 26, 8, 1), '#c2b597', 0, 367, 0));
+    parts.push(part(new THREE.CylinderGeometry(94, 96, 10, 8, 1), '#ded2b2', 0, 383, 0));
+    for (let k = 0; k < 8; k++) {
+      const a = k * TAU / 8 + Math.PI / 8;
+      parts.push(part(new THREE.BoxGeometry(32, 34, 26), '#d6caa9', Math.cos(a) * 86, 394, Math.sin(a) * 86, 0, -a, 0));
+    }
+    // Beacon platform, stone pedestal and iron bowl.
+    parts.push(part(new THREE.CylinderGeometry(64, 70, 12, 8, 1), '#8a5c33', 0, 416, 0));
+    parts.push(part(new THREE.CylinderGeometry(34, 42, 18, 8, 1), '#c0b49a', 0, 432, 0));
+    parts.push(part(new THREE.CylinderGeometry(52, 38, 24, 8, 1), '#8f8570', 0, 444, 0));
+    parts.push(part(new THREE.CylinderGeometry(54, 54, 8, 8, 1), '#d2c7ab', 0, 458, 0));
+    parts.push(part(new THREE.CylinderGeometry(42, 42, 8, 8, 1), '#ff9a3c', 0, 462, 0));
+    // Pennant pole and crimson banner with a golden emblem.
+    parts.push(part(new THREE.CylinderGeometry(2.5, 3.5, 116, 5, 1), '#6f5632', -64, 466, 0));
+    parts.push(part(new THREE.BoxGeometry(48, 30, 4), '#cc5b4a', -88, 494, 0, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(16, 4, 5), '#ffd166', -88, 494, 0));
+    parts.push(part(new THREE.BoxGeometry(4, 16, 5), '#ffd166', -88, 494, 0));
+    // Moss, ivy and flagstones.
+    parts.push(part(new THREE.BoxGeometry(34, 10, 30), MOSS_A, -80, 392, 12));
+    parts.push(part(new THREE.BoxGeometry(10, 70, 5), MOSS_B, -44, 250, 76));
+    parts.push(part(new THREE.BoxGeometry(8, 44, 5), MOSS_C, -30, 232, 74));
+    parts.push(part(new THREE.BoxGeometry(64, 9, 64), MOSS_B, 58, 38, 46));
+    return mergeParts(parts);
+  }
+
+  // ---- lit shrine ----------------------------------------------------------
+  // A classical open-air shrine: stepped stone dais, four fluted columns under
+  // a golden-roofed pediment with a radiant sun emblem, and a glowing altar
+  // bowl in front (flame FX added separately).
+  function buildShrine() {
+    const parts = [];
+    // Stepped dais and front steps.
+    parts.push(part(new THREE.BoxGeometry(380, 8, 250), '#c1b697', 0, 4, 0));
+    parts.push(part(new THREE.BoxGeometry(350, 8, 220), '#cfc4a6', 0, 12, 0));
+    parts.push(part(new THREE.BoxGeometry(320, 8, 190), '#dbd0b1', 0, 20, 0));
+    parts.push(part(new THREE.BoxGeometry(156, 8, 42), '#d4c9aa', 0, 4, 88));
+    parts.push(part(new THREE.BoxGeometry(132, 8, 38), '#c4b998', 0, 12, 70));
+    // Back wall with a rune tablet.
+    parts.push(part(new THREE.BoxGeometry(240, 190, 40), '#c8bc9c', 0, 128, -85));
+    parts.push(part(new THREE.BoxGeometry(250, 16, 48), STONE_TOP, 0, 232, -85));
+    parts.push(part(new THREE.BoxGeometry(60, 74, 3), '#5a5140', 0, 130, -62.5));
+    parts.push(part(new THREE.BoxGeometry(34, 40, 4), '#ffd166', 0, 132, -60.5));
+    parts.push(part(new THREE.BoxGeometry(16, 22, 5), '#fff2c0', 0, 132, -60));
+    // Four columns: front pair and back pair.
+    const cols = [[-98, 34], [98, 34], [-98, -64], [98, -64]];
+    for (let k = 0; k < cols.length; k++) {
+      const cx = cols[k][0], cz = cols[k][1];
+      parts.push(part(new THREE.BoxGeometry(50, 12, 50), '#b3a788', cx, 30, cz));
+      parts.push(part(new THREE.CylinderGeometry(20, 23, 12, 8, 1), '#c9bc9e', cx, 40, cz));
+      parts.push(part(new THREE.CylinderGeometry(16, 19, 198, 8, 1), '#d8ccb0', cx, 149, cz));
+      parts.push(part(new THREE.CylinderGeometry(19, 20, 8, 8, 1), '#b9ad90', cx, 104, cz));
+      parts.push(part(new THREE.CylinderGeometry(18, 19, 8, 8, 1), '#b9ad90', cx, 196, cz));
+      parts.push(part(new THREE.BoxGeometry(48, 18, 48), '#e8dcbe', cx, 253, cz));
+      parts.push(part(new THREE.BoxGeometry(44, 10, 44), '#ded2b4', cx, 267, cz));
+    }
+    // Architrave beam across the columns.
+    parts.push(part(new THREE.BoxGeometry(236, 12, 150), '#c6b998', 0, 270, -18));
+    parts.push(part(new THREE.BoxGeometry(240, 6, 154), '#e3d7b8', 0, 278, -18));
+    // Gabled roof (ridge along Z, slopes down left/right) in warm gold tiles.
+    const A = Math.atan2(96, 156);
+    const roofStrips = [
+      { x: 26, y: 326, col: '#e7b968' },
+      { x: 78, y: 294, col: '#d7a956' },
+      { x: 130, y: 262, col: '#c39444' }
+    ];
+    for (let s = 0; s < roofStrips.length; s++) {
+      const st = roofStrips[s];
+      parts.push(part(new THREE.BoxGeometry(64, 10, 154), st.col, st.x, st.y, -25, 0, 0, -A));
+      parts.push(part(new THREE.BoxGeometry(64, 10, 154), st.col, -st.x, st.y, -25, 0, 0, A));
+    }
+    parts.push(part(new THREE.BoxGeometry(22, 12, 160), '#f0c879', 0, 344, -25));
+    // Front pediment: stepped stone triangle facing the camera.
+    parts.push(part(new THREE.BoxGeometry(300, 28, 12), '#e3d7b9', 0, 260, 49));
+    parts.push(part(new THREE.BoxGeometry(220, 28, 12), '#ebdfc1', 0, 284, 49));
+    parts.push(part(new THREE.BoxGeometry(130, 26, 12), '#f2e6c9', 0, 308, 49));
+    parts.push(part(new THREE.BoxGeometry(56, 24, 12), '#fbf0d6', 0, 331, 49));
+    // Radiant golden sun emblem on the pediment.
+    parts.push(part(new THREE.CylinderGeometry(30, 30, 8, 16, 1), '#e8b84a', 0, 284, 57, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(20, 20, 8, 14, 1), '#ffd166', 0, 284, 60, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(11, 11, 8, 12, 1), '#fff4c4', 0, 284, 62, Math.PI / 2, 0, 0));
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      const rx2 = Math.cos(a) * 44, ry2 = 284 + Math.sin(a) * 44;
+      parts.push(part(new THREE.ConeGeometry(5, 20, 4, 1), '#ffcf5c', rx2, ry2, 55, 0, 0, a - Math.PI / 2));
+    }
+    // Altar pedestal and glowing bowl at local z = +14 (flame FX added separately).
+    parts.push(part(new THREE.BoxGeometry(76, 12, 76), '#b6aa8c', 0, 26, 14));
+    parts.push(part(new THREE.BoxGeometry(48, 56, 48), '#c9bc9e', 0, 56, 14));
+    parts.push(part(new THREE.BoxGeometry(54, 8, 54), '#d8ccb0', 0, 88, 14));
+    parts.push(part(new THREE.CylinderGeometry(42, 34, 26, 8, 1), '#8f8570', 0, 104, 14));
+    parts.push(part(new THREE.CylinderGeometry(44, 44, 5, 8, 1), '#e8c66e', 0, 114, 14));
+    parts.push(part(new THREE.CylinderGeometry(32, 32, 7, 8, 1), '#ff9a3c', 0, 118, 14));
+    parts.push(part(new THREE.CylinderGeometry(16, 16, 7, 8, 1), '#ffe36a', 0, 121, 14));
+    // Moss and ivy touches.
+    parts.push(part(new THREE.BoxGeometry(80, 7, 64), MOSS_B, -128, 23, 40));
+    parts.push(part(new THREE.BoxGeometry(9, 56, 4), MOSS_B, -98, 222, 30));
+    parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, -90, 205, 29));
+    parts.push(part(new THREE.BoxGeometry(60, 8, 60), MOSS_A, 98, 250, -40));
+    parts.push(part(new THREE.BoxGeometry(50, 7, 40), MOSS_C, 124, 21, -60));
+    return mergeParts(parts);
+  }
+
+  // ---- signal fire landmark ------------------------------------------------
+  // A great stone-ringed pyre ringed by carved standing stones and stacked
+  // timber, with glowing embers and a raised flame (FX added separately).
+  function buildSignalFire() {
+    const parts = [];
+    const stoneCols = ['#a89c84', '#8f836d', '#bfb298', '#978b75'];
+    // Ring of big hearth stones.
+    for (let k = 0; k < 10; k++) {
+      const a = k * TAU / 10 + 0.3;
+      const sx = Math.cos(a) * 88, sz = Math.sin(a) * 88;
+      parts.push(part(new THREE.DodecahedronGeometry(24, 0), stoneCols[k % 4], sx, 16, sz, 0.3, a, 0.2, 1.1, 0.9, 1.05));
+    }
+    // Charred inner hearth and crossed logs.
+    parts.push(part(new THREE.CylinderGeometry(34, 40, 12, 8, 1), '#5c4a2c', 0, 8, 0));
+    parts.push(part(new THREE.CylinderGeometry(9, 10, 130, 5, 1), '#7a4e28', 0, 26, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.CylinderGeometry(8, 9, 112, 5, 1), '#8a5a30', 6, 28, 14, 0, 0.5, Math.PI / 2));
+    parts.push(part(new THREE.CylinderGeometry(8, 9, 112, 5, 1), '#6b4322', -8, 28, -14, 0, -0.5, Math.PI / 2));
+    parts.push(part(new THREE.CylinderGeometry(7, 8, 90, 5, 1), '#93613a', 0, 40, 4, 0, 0.7, Math.PI / 2 + 0.3));
+    parts.push(part(new THREE.DodecahedronGeometry(26, 0), '#ffb45a', 0, 36, 0, 0.2, 0.5, 0.1, 1.1, 0.6, 1.1));
+    // Four carved standing stones around the pyre with rune bands.
+    const mon = [[-122, 12, 120, 0.35], [122, 14, 136, -0.35], [-48, -96, 104, 0.55], [52, -98, 96, -0.4]];
+    for (let k = 0; k < mon.length; k++) {
+      const m = mon[k];
+      const h = m[2];
+      parts.push(part(new THREE.BoxGeometry(38, 14, 44), STONE_PLINTH, m[0], 7, m[1], 0, m[3], 0));
+      parts.push(part(new THREE.BoxGeometry(28, h - 30, 30), stoneCols[k % 4], m[0], 14 + (h - 30) / 2, m[1], 0.06 * (k % 2 ? -1 : 1), m[3], 0.06));
+      parts.push(part(new THREE.BoxGeometry(24, 6, 26), STONE_TOP, m[0], 14 + h - 30 + 2, m[1], 0, m[3], 0));
+      parts.push(part(new THREE.BoxGeometry(30, 8, 33), '#ffd166', m[0], 14 + (h - 30) * 0.72, m[1], 0, m[3], 0));
+      parts.push(part(new THREE.BoxGeometry(30, 4, 33), '#ffe9a0', m[0], 14 + (h - 30) * 0.45, m[1], 0, m[3], 0));
+      parts.push(part(new THREE.BoxGeometry(20, 10, 22), MOSS_A, m[0], 20, m[1], 0.1, m[3] + 0.4, 0.1));
+    }
+    // A leaning timber tripod over the pyre (signal beacon frame).
+    parts.push(part(new THREE.BoxGeometry(10, 170, 10), TIMBER_DARK, -26, 88, 14, 0, 0, -0.42));
+    parts.push(part(new THREE.BoxGeometry(10, 170, 10), TIMBER_MID, 26, 88, 14, 0, 0, 0.42));
+    parts.push(part(new THREE.BoxGeometry(10, 160, 10), TIMBER_DARK, 0, 86, -28, -0.36, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(56, 8, 12), TIMBER_LIGHT, 0, 162, 12));
+    parts.push(part(new THREE.BoxGeometry(30, 22, 30), '#c9a45a', 0, 172, 8));
+    return mergeParts(parts);
+  }
+
+  // ---- lane fence ----------------------------------------------------------
+  // A rustic post-and-rail wooden fence, one segment long (90 world px), with
+  // stout posts, two rails, mossy post bases and a little gravel.
+  function buildWoodFence() {
+    const parts = [];
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * 37;
+      parts.push(part(new THREE.BoxGeometry(18, 9, 20), '#6f5332', px, 4.5, 0));
+      parts.push(part(new THREE.BoxGeometry(14, 76, 14), '#a4763f', px, 44, 0));
+      parts.push(part(new THREE.BoxGeometry(17, 6, 17), '#c89658', px, 83, 0));
+      parts.push(part(new THREE.BoxGeometry(5, 60, 15), '#8a6235', px - 4, 42, 0.5));
+      parts.push(part(new THREE.BoxGeometry(5, 50, 15), '#8a6235', px + 4, 40, -0.5));
+      parts.push(part(new THREE.BoxGeometry(20, 8, 16), MOSS_A, px, 13, 2, 0.1, 0.4, 0.1));
+      parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#b8ad96', px + 3, 4, 10, 0.3, 0.7, 0.2));
+    }
+    parts.push(part(new THREE.BoxGeometry(88, 7, 6), '#c09054', 0, 60, 3));
+    parts.push(part(new THREE.BoxGeometry(88, 7, 6), '#b27f44', 0, 36, 3));
+    parts.push(part(new THREE.BoxGeometry(24, 5, 8), '#d9b378', 0, 60, 6.5, 0, 0.5, 0));
+    parts.push(part(new THREE.BoxGeometry(24, 5, 8), '#d9b378', 0, 36, 6.5, 0, -0.5, 0));
+    return mergeParts(parts);
+  }
+
+  // ---- crossroads signpost -------------------------------------------------
+  // A tall timber signpost on a stone footing with two carved arrow boards and
+  // a coiled rope.
+  function buildSignpost() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(42, 12, 42), '#a89e87', 0, 6, 0));
+    parts.push(part(new THREE.BoxGeometry(34, 8, 34), '#b8ad96', 0, 14, 0));
+    parts.push(part(new THREE.BoxGeometry(18, 166, 18), '#a2713b', 0, 88, 0));
+    parts.push(part(new THREE.BoxGeometry(5, 130, 19), '#8a5c33', -5, 84, 1));
+    parts.push(part(new THREE.BoxGeometry(5, 116, 19), '#8a5c33', 5, 84, -1));
+    parts.push(part(new THREE.BoxGeometry(24, 8, 24), '#c89658', 0, 171, 0));
+    parts.push(part(new THREE.SphereGeometry(7, 8, 6), '#ffd166', 0, 184, 0));
+    // Rope coil around the post.
+    parts.push(part(new THREE.CylinderGeometry(15, 15, 16, 8, 1), '#cfa96c', 0, 84, 0));
+    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 8, 1), '#8a6a3a', 0, 89, 0));
+    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 8, 1), '#8a6a3a', 0, 79, 0));
+    // Upper board pointing left.
+    parts.push(part(new THREE.BoxGeometry(94, 24, 8), '#dcb478', -40, 140, 9));
+    parts.push(part(new THREE.BoxGeometry(96, 4, 9), '#8a5c33', -40, 153, 9));
+    parts.push(part(new THREE.BoxGeometry(96, 4, 9), '#8a5c33', -40, 127, 9));
+    parts.push(part(new THREE.ConeGeometry(13, 26, 4, 1), '#dcb478', -86, 140, 9, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.BoxGeometry(52, 3.5, 2), '#6f4a26', -44, 146, 13.2));
+    parts.push(part(new THREE.BoxGeometry(40, 3.5, 2), '#6f4a26', -48, 136, 13.2));
+    parts.push(part(new THREE.BoxGeometry(26, 3.5, 2), '#6f4a26', -55, 131, 13.2));
+    // Lower board pointing right.
+    parts.push(part(new THREE.BoxGeometry(92, 22, 8), '#cba369', 42, 104, 9));
+    parts.push(part(new THREE.BoxGeometry(94, 4, 9), '#8a5c33', 42, 116, 9));
+    parts.push(part(new THREE.BoxGeometry(94, 4, 9), '#8a5c33', 42, 92, 9));
+    parts.push(part(new THREE.ConeGeometry(12, 24, 4, 1), '#cba369', 86, 104, 9, 0, 0, -Math.PI / 2));
+    parts.push(part(new THREE.BoxGeometry(48, 3.5, 2), '#6f4a26', 46, 108, 13.2));
+    parts.push(part(new THREE.BoxGeometry(36, 3.5, 2), '#6f4a26', 42, 99, 13.2));
+    parts.push(part(new THREE.BoxGeometry(24, 3.5, 2), '#6f4a26', 36, 94, 13.2));
+    // Iron nail plates and a mossy footing.
+    parts.push(part(new THREE.BoxGeometry(26, 10, 4), '#5b5245', 0, 140, 13.5));
+    parts.push(part(new THREE.BoxGeometry(26, 10, 4), '#5b5245', 0, 104, 13.5));
+    parts.push(part(new THREE.BoxGeometry(26, 8, 10), MOSS_A, -14, 12, 16, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', 20, 8, 14, 0.2, 0.8, 0.2));
+    return mergeParts(parts);
+  }
+
+  // ---- cave, crypt and mine entrances -------------------------------------
+  function buildCaveMouth() {
+    const parts = [];
+    // Deep dark mouth recess (behind the dungeon portal arch).
+    parts.push(part(new THREE.BoxGeometry(132, 190, 30), '#241c12', 0, 95, -42));
+    parts.push(part(new THREE.SphereGeometry(66, 10, 8), '#1b150d', 0, 178, -46, 0, 0, 0, 1, 1, 0.55));
+    parts.push(part(new THREE.BoxGeometry(90, 16, 8), '#3a2c1a', 0, 190, -30));
+    parts.push(part(new THREE.BoxGeometry(10, 52, 6), '#3a2c1a', 0, 170, -26));
+    // Stalactites and stalagmites around the opening.
+    parts.push(part(new THREE.ConeGeometry(11, 48, 5, 1), '#a99f8b', -34, 220, -27, Math.PI, 0, 0));
+    parts.push(part(new THREE.ConeGeometry(9, 40, 5, 1), '#b8ae99', 28, 228, -26, Math.PI, 0, 0));
+    parts.push(part(new THREE.ConeGeometry(12, 52, 5, 1), '#c0b6a0', -48, 22, -26));
+    parts.push(part(new THREE.ConeGeometry(10, 44, 5, 1), '#b0a690', 50, 20, -25));
+    // Rock jambs (left and right) rising to a heavy overhanging lintel.
+    const leftRocks = [
+      [-130, 52, 2, 58, '#9a9182', 0.2, 0.6, 0.1, 1.15, 1.3, 1.0],
+      [-134, 118, -8, 46, '#b0a795', 0.1, 1.2, 0.2, 1.1, 1.35, 1.0],
+      [-140, 184, -18, 38, '#8e8574', 0.2, 0.8, 0.1, 1.1, 1.4, 1.0],
+      [-122, 232, -30, 30, '#a9a08d', 0.3, 0.5, 0.2, 1.1, 1.2, 1.0]
+    ];
+    const rightRocks = [
+      [128, 50, 0, 60, '#989080', 0.15, 1.4, 0.2, 1.15, 1.25, 1.0],
+      [136, 116, -6, 48, '#aea491', 0.2, 0.3, 0.1, 1.1, 1.3, 1.0],
+      [142, 182, -16, 40, '#908777', 0.1, 1.8, 0.2, 1.1, 1.35, 1.0],
+      [124, 230, -28, 30, '#a8a08d', 0.25, 0.9, 0.1, 1.1, 1.25, 1.0]
+    ];
+    for (let k = 0; k < leftRocks.length; k++) {
+      const r = leftRocks[k];
+      parts.push(part(new THREE.IcosahedronGeometry(r[3], 0), r[4], r[0], r[1], r[2], r[5], r[6], r[7], r[8], r[9], r[10]));
+    }
+    for (let k = 0; k < rightRocks.length; k++) {
+      const r = rightRocks[k];
+      parts.push(part(new THREE.DodecahedronGeometry(r[3], 0), r[4], r[0], r[1], r[2], r[5], r[6], r[7], r[8], r[9], r[10]));
+    }
+    // Overhanging rock lintel and crown chunks.
+    parts.push(part(new THREE.BoxGeometry(170, 52, 84), '#a69d8b', 0, 262, -16, 0.14, 0, -0.06));
+    parts.push(part(new THREE.IcosahedronGeometry(32, 0), '#93897a', -82, 254, -10, 0.2, 0.7, 0.1, 1.1, 1.1, 1.0));
+    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#989080', 84, 250, -8, 0.3, 0.3, 0.2, 1.1, 1.1, 1.0));
+    parts.push(part(new THREE.BoxGeometry(124, 38, 62), '#b7ad99', 10, 288, -22, 0.12, 0, 0.05));
+    parts.push(part(new THREE.DodecahedronGeometry(26, 0), '#c2b8a3', -18, 318, -22, 0.2, 0.6, 0.1, 1.2, 0.8, 1.1));
+    // Moss caps and ivy curtains.
+    parts.push(part(new THREE.BoxGeometry(118, 12, 76), MOSS_A, 4, 322, -18, 0.1, 0, 0.04));
+    parts.push(part(new THREE.BoxGeometry(70, 10, 60), MOSS_B, -112, 148, 16, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.BoxGeometry(60, 9, 54), MOSS_C, 118, 76, 22, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.BoxGeometry(10, 74, 5), MOSS_B, -58, 264, -6));
+    parts.push(part(new THREE.BoxGeometry(8, 56, 5), MOSS_C, 64, 268, -4));
+    // Glowing crystal clusters on the rock faces.
+    parts.push(part(new THREE.OctahedronGeometry(14, 0), '#8fe6ff', -156, 92, 22, 0.2, 0.5, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(10, 0), '#ffe9a8', -142, 70, 30, 0.3, 0.2, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(15, 0), '#ffd166', 148, 148, 16, 0.2, 0.8, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(10, 0), '#8fe6ff', 160, 76, 24, 0.1, 0.4, 0.2));
+    // Scattered forecourt rocks.
+    parts.push(part(new THREE.DodecahedronGeometry(16, 0), '#b3a98f', -96, 10, 74, 0.3, 0.6, 0.2, 1.2, 0.7, 1.0));
+    parts.push(part(new THREE.DodecahedronGeometry(13, 0), '#a0957f', 108, 9, 80, 0.2, 1.3, 0.3, 1.2, 0.7, 1.0));
+    return mergeParts(parts);
+  }
+
+  function buildCryptEntrance() {
+    const parts = [];
+    // Pale stone paving leading up to the doorway.
+    parts.push(part(new THREE.BoxGeometry(210, 4, 80), '#c0bacb', 0, 2, 52));
+    parts.push(part(new THREE.BoxGeometry(156, 4, 36), '#cac4d6', 0, 2, 98));
+    // Foundation and base plinth.
+    parts.push(part(new THREE.BoxGeometry(360, 14, 188), '#8e89a0', 0, 7, -18));
+    parts.push(part(new THREE.BoxGeometry(340, 16, 174), '#a9a3b9', 0, 20, -18));
+    // Masonry facade walls flanking the doorway.
+    parts.push(part(new THREE.BoxGeometry(120, 210, 60), '#c9c3d6', -100, 140, -30));
+    parts.push(part(new THREE.BoxGeometry(120, 210, 60), '#c9c3d6', 100, 140, -30));
+    addBrickCourseX(parts, -160, -40, -30, 50, 70, 62, 2, ['#c9c3d6', '#bcb6c9', '#d4cedf', '#b3adc0'], false, 1);
+    addBrickCourseX(parts, -160, -40, -30, 120, 70, 62, 2, ['#bcb6c9', '#d4cedf', '#b3adc0', '#c9c3d6'], false, 2);
+    addBrickCourseX(parts, -160, -40, -30, 190, 70, 62, 2, ['#d4cedf', '#b3adc0', '#c9c3d6', '#bcb6c9'], false, 3);
+    addBrickCourseX(parts, 40, 160, -30, 50, 70, 62, 2, ['#c9c3d6', '#bcb6c9', '#d4cedf', '#b3adc0'], false, 4);
+    addBrickCourseX(parts, 40, 160, -30, 120, 70, 62, 2, ['#bcb6c9', '#d4cedf', '#b3adc0', '#c9c3d6'], false, 5);
+    addBrickCourseX(parts, 40, 160, -30, 190, 70, 62, 2, ['#d4cedf', '#b3adc0', '#c9c3d6', '#bcb6c9'], false, 6);
+    // Dark doorway recess behind a carved stone arch ring.
+    parts.push(part(new THREE.BoxGeometry(88, 200, 44), '#211c2e', 0, 128, -38));
+    parts.push(part(new THREE.SphereGeometry(44, 12, 8), '#211c2e', 0, 210, -42, 0, 0, 0, 1, 1, 0.55));
+    parts.push(part(new THREE.BoxGeometry(20, 86, 3), '#5d5478', 0, 104, -16));
+    parts.push(part(new THREE.BoxGeometry(10, 46, 3), '#7d6fb0', 0, 110, -14.5));
+    parts.push(part(new THREE.BoxGeometry(34, 10, 4), '#ffe0a0', 0, 130, -12));
+    // Doorway jambs and arch ring blocks (lavender stone).
+    const pal = ['#cfc9db', '#bdb7ca', '#ded8ea', '#b0aac4'];
+    for (let side = -1; side <= 1; side += 2) {
+      const jx = side * 62;
+      parts.push(part(new THREE.BoxGeometry(24, 156, 48), '#c4becf', jx, 84, 2));
+      parts.push(part(new THREE.BoxGeometry(34, 14, 54), '#ded8ea', jx, 168, 2));
+      parts.push(part(new THREE.BoxGeometry(36, 12, 56), STONE_PLINTH, jx, 14, 2));
+      parts.push(part(new THREE.BoxGeometry(12, 80, 20), '#bcb6c9', jx, 96, 4));
+    }
+    for (let k = 0; k <= 8; k++) {
+      const a = k * Math.PI / 8;
+      const bx = Math.cos(a) * 58;
+      const by = 172 + Math.sin(a) * 58;
+      parts.push(part(new THREE.BoxGeometry(22, 16, 44), pal[(k + 2) % pal.length], bx, by, 4, 0, 0, a + Math.PI / 2));
+    }
+    parts.push(part(new THREE.BoxGeometry(28, 24, 48), '#e8c982', 0, 238, 4));
+    parts.push(part(new THREE.BoxGeometry(14, 8, 50), '#fff0b0', 0, 238, 4));
+    // Entablature with glowing runes.
+    parts.push(part(new THREE.BoxGeometry(300, 44, 92), '#c6c0d3', 0, 272, -38));
+    parts.push(part(new THREE.BoxGeometry(304, 10, 96), '#e8c982', 0, 247, -38));
+    parts.push(part(new THREE.BoxGeometry(120, 12, 4), '#ffe0a0', 0, 264, 8.5));
+    parts.push(part(new THREE.BoxGeometry(60, 8, 4), '#ffe9c0', -70, 264, 8.5));
+    parts.push(part(new THREE.BoxGeometry(60, 8, 4), '#ffe9c0', 70, 264, 8.5));
+    // Stepped pediment with a golden sun-eye medallion.
+    parts.push(part(new THREE.BoxGeometry(210, 34, 72), '#bfb9cc', 0, 308, -40));
+    parts.push(part(new THREE.BoxGeometry(150, 30, 64), '#c8c2d5', 0, 338, -40));
+    parts.push(part(new THREE.BoxGeometry(80, 28, 54), '#d2ccdf', 0, 366, -40));
+    parts.push(part(new THREE.SphereGeometry(16, 10, 8), '#e8c982', 0, 386, -40));
+    parts.push(part(new THREE.CylinderGeometry(22, 22, 6, 14, 1), '#e8c982', 0, 308, -6, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(15, 15, 6, 12, 1), '#5b5470', 0, 308, -3.5, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(7, 7, 6, 10, 1), '#ffe9b0', 0, 308, -1.5, Math.PI / 2, 0, 0));
+    // Tall flanking columns.
+    for (let side = -1; side <= 1; side += 2) {
+      const cx = side * 132;
+      parts.push(part(new THREE.BoxGeometry(60, 28, 60), STONE_PLINTH, cx, 32, -10));
+      parts.push(part(new THREE.CylinderGeometry(24, 28, 230, 8, 1), '#cfc9db', cx, 160, -10));
+      parts.push(part(new THREE.CylinderGeometry(27, 27, 8, 8, 1), '#b3adc0', cx, 115, -10));
+      parts.push(part(new THREE.CylinderGeometry(25, 25, 8, 8, 1), '#b3adc0', cx, 210, -10));
+      parts.push(part(new THREE.BoxGeometry(58, 22, 58), '#ded8ea', cx, 286, -10));
+      parts.push(part(new THREE.BoxGeometry(44, 14, 44), '#cfc9db', cx, 304, -10));
+      parts.push(part(new THREE.BoxGeometry(60, 9, 60), MOSS_A, cx, 46, 2));
+      parts.push(part(new THREE.BoxGeometry(9, 56, 5), MOSS_B, cx + side * 4, 238, 8));
+    }
+    // Weathered boulders at the base and moss on the entablature.
+    parts.push(part(new THREE.DodecahedronGeometry(18, 0), '#b3adc0', -172, 12, 44, 0.3, 0.5, 0.2, 1.15, 0.85, 1.0));
+    parts.push(part(new THREE.DodecahedronGeometry(15, 0), '#a7a1b4', 178, 11, 40, 0.2, 1.2, 0.3, 1.15, 0.85, 1.0));
+    parts.push(part(new THREE.BoxGeometry(90, 8, 70), MOSS_B, -80, 245, -38));
+    parts.push(part(new THREE.BoxGeometry(60, 9, 60), MOSS_C, 128, 20, 32));
+    return mergeParts(parts);
+  }
+
+  function buildMineEntrance() {
+    const parts = [];
+    // Dark adit mouth with rounded roof.
+    parts.push(part(new THREE.BoxGeometry(122, 150, 34), '#241b10', 0, 75, -22));
+    parts.push(part(new THREE.SphereGeometry(61, 10, 8), '#241b10', 0, 150, -25, 0, 0, 0, 1, 1, 0.55));
+    parts.push(part(new THREE.BoxGeometry(80, 14, 8), '#3b2c1a', 0, 196, -8));
+    // Heavy timber posts, lintel and braces around the mouth.
+    parts.push(part(new THREE.BoxGeometry(28, 176, 32), '#9c6c3e', -82, 88, 6));
+    parts.push(part(new THREE.BoxGeometry(28, 176, 32), '#9c6c3e', 82, 88, 6));
+    parts.push(part(new THREE.BoxGeometry(8, 150, 33), '#825731', -86, 88, 7));
+    parts.push(part(new THREE.BoxGeometry(8, 150, 33), '#825731', 86, 88, 7));
+    parts.push(part(new THREE.BoxGeometry(214, 30, 36), '#a87746', 0, 192, 6));
+    parts.push(part(new THREE.BoxGeometry(196, 10, 37), '#7f5430', 0, 202, 6));
+    parts.push(part(new THREE.BoxGeometry(186, 24, 30), '#946438', 0, 222, -4));
+    parts.push(part(new THREE.BoxGeometry(18, 90, 20), '#7d5330', -58, 150, 8, 0, 0, -0.55));
+    parts.push(part(new THREE.BoxGeometry(18, 90, 20), '#7d5330', 58, 150, 8, 0, 0, 0.55));
+    parts.push(part(new THREE.BoxGeometry(44, 9, 5), '#5b5245', -82, 172, 22));
+    parts.push(part(new THREE.BoxGeometry(44, 9, 5), '#5b5245', 82, 172, 22));
+    // Sloped plank roof over the adit.
+    parts.push(part(new THREE.BoxGeometry(176, 13, 72), '#8a5c33', 0, 238, 10, 0.24, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(176, 8, 72), '#a87746', 0, 244, 8, 0.24, 0, 0));
+    // Tall timber A-frame headframe converging above the roof.
+    const legLen = 382.7, legA = Math.atan2(130, 360);
+    parts.push(part(new THREE.BoxGeometry(22, legLen, 24), '#966238', -65, 180, -6, 0, 0, -legA));
+    parts.push(part(new THREE.BoxGeometry(22, legLen, 24), '#966238', 65, 180, -6, 0, 0, legA));
+    parts.push(part(new THREE.BoxGeometry(8, legLen - 20, 25), '#7d5330', -70, 180, -6, 0, 0, -legA));
+    parts.push(part(new THREE.BoxGeometry(8, legLen - 20, 25), '#7d5330', 70, 180, -6, 0, 0, legA));
+    parts.push(part(new THREE.BoxGeometry(112, 12, 20), '#8a5c33', 0, 224, -4));
+    parts.push(part(new THREE.BoxGeometry(78, 10, 18), '#a87746', 0, 294, -4));
+    parts.push(part(new THREE.BoxGeometry(26, 14, 24), '#b8935c', 0, 350, -4));
+    parts.push(part(new THREE.BoxGeometry(22, 10, 22), '#d2ab72', 0, 362, -4));
+    // Pulley wheel at the peak.
+    parts.push(part(new THREE.CylinderGeometry(27, 27, 11, 12, 1), '#c9a45a', 0, 376, -4, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(12, 12, 14, 8, 1), '#7b5a35', 0, 376, -4, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(6, 44, 6), '#6b5638', 0, 352, -4));
+    parts.push(part(new THREE.BoxGeometry(42, 5, 5), '#ffd166', 0, 376, -4, 0, 0, 0.7));
+    // Ore cart parked beside the adit with a small golden ore heap.
+    parts.push(part(new THREE.BoxGeometry(52, 28, 46), '#93633a', 112, 30, 52));
+    parts.push(part(new THREE.BoxGeometry(56, 6, 50), '#b4854e', 112, 46, 52));
+    parts.push(part(new THREE.BoxGeometry(46, 4, 40), '#3f2e1a', 112, 48, 52));
+    parts.push(part(new THREE.OctahedronGeometry(9, 0), '#ffd166', 102, 55, 52));
+    parts.push(part(new THREE.OctahedronGeometry(8, 0), '#ffb066', 120, 54, 48));
+    parts.push(part(new THREE.OctahedronGeometry(7, 0), '#ffe9a0', 116, 56, 60));
+    for (let k = 0; k < 4; k++) {
+      const wx = 112 + (k % 2 === 0 ? -18 : 18);
+      const wz = 52 + (k < 2 ? -17 : 17);
+      parts.push(part(new THREE.CylinderGeometry(10, 10, 6, 8, 1), '#4f4a44', wx, 12, wz, 0, 0, Math.PI / 2));
+    }
+    // Rail track emerging from the mouth toward the portal arch.
+    parts.push(part(new THREE.BoxGeometry(5, 5, 44), '#8b8f96', -18, 5, 10));
+    parts.push(part(new THREE.BoxGeometry(5, 5, 44), '#8b8f96', 18, 5, 10));
+    for (let k = 0; k < 3; k++) {
+      parts.push(part(new THREE.BoxGeometry(46, 5, 9), '#6f5232', 0, 3, 2 + k * 14));
+    }
+    // Rock buttresses with amber ore crystals.
+    const rocks = [
+      [-168, 44, 0, 50, '#9b8f7a'], [-186, 104, -20, 38, '#b0a48f'], [-152, 152, -34, 30, '#8f836d'],
+      [170, 46, 2, 52, '#a89b84'], [190, 108, -18, 36, '#b8ac96'], [156, 150, -30, 28, '#93876f']
+    ];
+    for (let k = 0; k < rocks.length; k++) {
+      const r = rocks[k];
+      parts.push(part(new THREE.IcosahedronGeometry(r[3], 0), r[4], r[0], r[1], r[2], 0.15, k * 0.8, 0.1, 1.1, 1.35, 1.0));
+    }
+    parts.push(part(new THREE.OctahedronGeometry(17, 0), '#ffd166', -168, 84, 26, 0.2, 0.5, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(12, 0), '#ffb066', -140, 50, 34, 0.3, 0.2, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(15, 0), '#ffd166', 172, 86, 22, 0.2, 0.8, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(11, 0), '#ffe9a0', 192, 64, 26, 0.1, 0.4, 0.2));
+    // Moss and ivy touches.
+    parts.push(part(new THREE.BoxGeometry(76, 10, 66), MOSS_A, 172, 86, 20, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.BoxGeometry(58, 9, 56), MOSS_B, -164, 42, 20, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.BoxGeometry(9, 66, 5), MOSS_B, -62, 180, 20));
+    parts.push(part(new THREE.BoxGeometry(8, 46, 5), MOSS_C, 62, 168, 20));
+    parts.push(part(new THREE.BoxGeometry(80, 8, 60), MOSS_C, 0, 256, 16, 0.2, 0.3, 0.05));
     return mergeParts(parts);
   }
 
@@ -1518,6 +2429,7 @@
     parts.push(part(new THREE.CylinderGeometry(7, 7, 130, 5, 1), '#8a5a30', 10, 30, 18, 0, 0.4, Math.PI / 2));
     parts.push(part(new THREE.CylinderGeometry(7, 7, 130, 5, 1), '#6b4322', -10, 30, -18, 0, -0.4, Math.PI / 2));
     parts.push(part(new THREE.DodecahedronGeometry(30, 0), '#5c4a2c', 0, 12, 0, 0.2, 0.5, 0.1));
+    parts.push(part(new THREE.CylinderGeometry(14, 14, 4, 8, 1), '#ff923a', 0, 27, 0));
     return mergeParts(parts);
   }
 
@@ -1527,7 +2439,10 @@
     parts.push(part(new THREE.CylinderGeometry(52, 38, 40, 8, 1), '#7d7462', 0, 90, 0));
     parts.push(part(new THREE.CylinderGeometry(56, 56, 14, 8, 1), '#978c72', 0, 118, 0));
     parts.push(part(new THREE.CylinderGeometry(44, 44, 8, 8, 1), '#ff923a', 0, 126, 0));
+    parts.push(part(new THREE.CylinderGeometry(20, 20, 5, 8, 1), '#ffe36a', 0, 128, 0));
     parts.push(part(new THREE.BoxGeometry(90, 8, 14), '#5e5647', 0, 132, 0, 0.2, 0.6, 0));
+    parts.push(part(new THREE.BoxGeometry(14, 30, 14), '#8f8570', -40, 24, 20, 0.2, 0.4, 0.1));
+    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#b7ac94', 42, 8, 18, 0.3, 0.7, 0.2));
     return mergeParts(parts);
   }
 
@@ -1559,6 +2474,18 @@
     GEO['props/ruin-wall-corner'] = buildWallCorner();
     GEO['props/ruin-pillar-tall'] = buildPillarTall();
     GEO['props/ruin-pillar-short'] = buildPillarShort();
+    GEO['props/ruin-arch'] = buildRuinArch();
+    GEO['props/village-hut-thatch'] = buildCottage('thatch');
+    GEO['props/village-hut-slate'] = buildCottage('slate');
+    GEO['props/village-hut-ruined'] = buildCottage('ruined');
+    GEO['props/watchtower'] = buildWatchtower();
+    GEO['props/shrine'] = buildShrine();
+    GEO['props/signal-fire'] = buildSignalFire();
+    GEO['props/wood-fence'] = buildWoodFence();
+    GEO['props/signpost'] = buildSignpost();
+    GEO['props/cave-mouth'] = buildCaveMouth();
+    GEO['props/crypt-entrance'] = buildCryptEntrance();
+    GEO['props/mine-entrance'] = buildMineEntrance();
     GEO['props/campfire-stone-ring'] = buildCampfire();
     GEO['props/brazier'] = buildBrazier();
     // Canopy descriptors (local geometry units) used by the occlusion fade:
@@ -2383,6 +3310,10 @@
       const m = new THREE.InstancedMesh(geo, mat, cap);
       m.frustumCulled = false;
       m.renderOrder = order || 10;
+      // Pre-create instanceColor (all white) so the first compiled program for
+      // this material always includes USE_INSTANCING_COLOR, even when the
+      // first mesh rendered is an empty instance of a shared material.
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
       s3d.fxGroup.add(m);
       return m;
     }
@@ -2403,12 +3334,12 @@
     s3d.glowMesh = makeInst(glowGeo, additiveMat({ map: glowTex }), 460, 8);
 
     // octahedron bolts / glints
-    s3d.boltMesh = makeInst(new THREE.OctahedronGeometry(1, 0), additiveMat(), 160, 11);
+    s3d.boltMesh = makeInst(new THREE.OctahedronGeometry(1, 0), additiveMat(), 260, 11);
 
     // zone beam columns
     const beamColGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
     beamColGeo.translate(0, 0.5, 0);
-    s3d.zbeamMesh = makeInst(beamColGeo, additiveMat({ opacity: 0.5 }), 32, 9);
+    s3d.zbeamMesh = makeInst(beamColGeo, additiveMat({ opacity: 0.5 }), 64, 9);
 
     // loot beams
     s3d.beamMesh = makeInst(makeBeamGeometry(), additiveMat({ map: beamTex, opacity: 1 }), 320, 10);
@@ -2439,6 +3370,60 @@
     const crownGeo = mergeParts(crownParts);
     s3d.crownMesh = makeInst(crownGeo, lambertVC, 10, 0);
     s3d.crownMesh.castShadow = false;
+
+    // stone gateway arch for extraction portals (tinted per zone state)
+    const archParts = [];
+    archParts.push(part(new THREE.BoxGeometry(200, 3, 58), '#9c9280', 0, 1.5, 0));
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * 78;
+      archParts.push(part(new THREE.BoxGeometry(60, 12, 68), '#8a806d', px, 9, 0));
+      archParts.push(part(new THREE.BoxGeometry(46, 190, 52), '#cfc4a8', px, 110, 0));
+      archParts.push(part(new THREE.BoxGeometry(50, 10, 56), '#b6ab90', px, 30, 0));
+      archParts.push(part(new THREE.BoxGeometry(50, 10, 56), '#b6ab90', px, 110, 0));
+      archParts.push(part(new THREE.BoxGeometry(50, 10, 56), '#b6ab90', px, 190, 0));
+      archParts.push(part(new THREE.BoxGeometry(56, 14, 62), '#e6dbbe', px, 212, 0));
+      archParts.push(part(new THREE.BoxGeometry(50, 8, 56), '#d8ccb0', px, 223, 0));
+      archParts.push(part(new THREE.BoxGeometry(12, 140, 4), '#d9c089', px, 110, 27));
+      archParts.push(part(new THREE.BoxGeometry(6, 90, 4.5), '#5c5240', px, 110, 27.5));
+      archParts.push(part(new THREE.BoxGeometry(52, 8, 54), MOSS_A, px - side * 6, 26, 0));
+      archParts.push(part(new THREE.BoxGeometry(8, 46, 4), MOSS_B, px, 146, 27));
+      archParts.push(part(new THREE.OctahedronGeometry(15, 0), '#f2fbff', px, 240, 0, 0.2, 0.6, 0.1));
+    }
+    for (let k = 0; k <= 8; k++) {
+      const a = k * Math.PI / 8;
+      const bx = Math.cos(a) * 80;
+      const by = 214 + Math.sin(a) * 80;
+      archParts.push(part(new THREE.BoxGeometry(26, 20, 46), STONE_PALETTE[(k + 1) % STONE_PALETTE.length], bx, by, 0, 0, 0, a + Math.PI / 2));
+    }
+    archParts.push(part(new THREE.BoxGeometry(34, 24, 52), STONE_TOP, 0, 308, 0));
+    archParts.push(part(new THREE.BoxGeometry(20, 12, 54), '#d9c089', 0, 308, 0));
+    archParts.push(part(new THREE.OctahedronGeometry(14, 0), '#f2fbff', 0, 326, 0, 0.2, 0.6, 0.1));
+    archParts.push(part(new THREE.BoxGeometry(50, 7, 46), MOSS_B, -20, 298, 4, 0.2, 0.2, 0.2));
+    const archGeo = mergeParts(archParts);
+    s3d.archMesh = makeInst(archGeo, lambertVC, 12, 0);
+    s3d.archMesh.castShadow = true;
+    s3d.archMesh.receiveShadow = true;
+
+    // standing-stone ward obelisks ringing boss lairs (tinted per lair)
+    const wardParts = [];
+    wardParts.push(part(new THREE.BoxGeometry(74, 12, 74), '#8a7f6b', 0, 6, 0));
+    wardParts.push(part(new THREE.BoxGeometry(56, 10, 56), '#bfb298', 0, 16, 0));
+    wardParts.push(part(new THREE.CylinderGeometry(15, 23, 168, 4, 1), '#cdc0a2', 0, 104, 0));
+    wardParts.push(part(new THREE.CylinderGeometry(21, 23, 10, 4, 1), '#b1a487', 0, 94, 0));
+    wardParts.push(part(new THREE.BoxGeometry(46, 14, 46), '#e6dbbe', 0, 196, 0));
+    wardParts.push(part(new THREE.BoxGeometry(34, 20, 34), '#d4c8aa', 0, 212, 0));
+    wardParts.push(part(new THREE.CylinderGeometry(18, 22, 8, 4, 1), '#a89c84', 0, 224, 0));
+    wardParts.push(part(new THREE.OctahedronGeometry(15, 0), '#f2fbff', 0, 238, 0, 0.2, 0.6, 0.1));
+    wardParts.push(part(new THREE.BoxGeometry(26, 62, 6), '#b9ad90', 0, 104, 15));
+    wardParts.push(part(new THREE.BoxGeometry(16, 38, 3), '#ffe08a', 0, 104, 18.2));
+    wardParts.push(part(new THREE.BoxGeometry(48, 8, 48), MOSS_B, -4, 22, 4));
+    wardParts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b8ad96', -30, 8, 12, 0.3, 0.7, 0.2));
+    wardParts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b8ad96', 30, 8, 12, 0.2, 1.1, 0.3));
+    wardParts.push(part(new THREE.BoxGeometry(8, 44, 4), MOSS_C, 14, 130, 14));
+    const wardGeo = mergeParts(wardParts);
+    s3d.wardMesh = makeInst(wardGeo, lambertVC, 32, 0);
+    s3d.wardMesh.castShadow = true;
+    s3d.wardMesh.receiveShadow = true;
 
     // slash arc
     const arcGeo = new THREE.RingGeometry(0.72, 1.0, 20, 1, -0.6, 1.2);
@@ -2489,6 +3474,7 @@
     m.frustumCulled = false;
     if (opts && opts.castShadow) m.castShadow = true;
     if (opts && opts.receiveShadow) m.receiveShadow = true;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
     s3d.dynGroup.add(m);
     return m;
   }
@@ -2540,6 +3526,7 @@
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.receiveShadow = false;
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(info.cap * 3).fill(1), 3);
     s3d.dynGroup.add(mesh);
     entry = { mesh: mesh, cap: info.cap, n: 0, seen: new Uint8Array(info.cap) };
     s3d.enemyMeshes[kind] = entry;
@@ -2589,6 +3576,7 @@
     // effect instance counters
     this._ringN = 0; this._thinN = 0; this._glowN = 0; this._boltN = 0;
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
+    this._archN = 0; this._wardN = 0;
     this._metN = 0; this._glintN = 0; this._projN = 0; this._beamN = 0;
     this._flameN = 0; this._segN = 0;
     this._projOut = { x: 0, y: 0, ok: false };
@@ -2751,6 +3739,7 @@
     for (let i = 0; i < props.length; i++) {
       const p = props[i];
       if (!p || !p.key) continue;
+      if (p.fireOnly) continue; // flame-only anchors (beacons, altars, pyres) carry no geometry
       const cx = Math.floor(p.x / CHUNK);
       const cy = Math.floor(p.y / CHUNK);
       const k = cx + '|' + cy;
@@ -2934,11 +3923,13 @@
       const h = this.meshHeightRaw(p.x, p.y);
       const isCamp = p.fireType === 'campfire';
       const s = p.scale || 0.4;
+      const base = p.fireH !== undefined ? p.fireH : (isCamp ? 26 : 128) * s;
+      const glowR = (isCamp ? 155 : 100) * s * (p.glowMul || 1);
       this._fires.push({
         x: p.x, z: p.y, y: h, scale: s, type: p.fireType,
         ph: (i * 0.77 + 0.3) % TAU,
-        base: (isCamp ? 26 : 128) * s,
-        glowR: (isCamp ? 155 : 100) * s,
+        base: base,
+        glowR: glowR,
         big: !!p.smokeBig
       });
     }
@@ -3563,6 +4554,39 @@
     _col.multiplyScalar(brightness);
     mesh.setColorAt(i, _col);
   };
+  // Mix a stone arch's vertex colours toward `tintHex` by `alpha` (0 = natural
+  // stone). The tint is linearised and darkened before mixing because the
+  // renderer outputs sRGB under bright sun while instance colours are treated
+  // as linear — a plain sRGB multiply washes out to pale cream.
+  function tintStone(hex, alpha) {
+    hexToColor(hex, _col);
+    const k = 0.45;
+    const lr = Math.pow(_col.r, 2.2) * k, lg = Math.pow(_col.g, 2.2) * k, lb = Math.pow(_col.b, 2.2) * k;
+    _col.setRGB(1 + (lr - 1) * alpha, 1 + (lg - 1) * alpha, 1 + (lb - 1) * alpha);
+    return _col;
+  }
+  Scene3D.prototype.pushArch = function (x, y, z, tintHex, alpha, scale) {
+    const mesh = this.archMesh;
+    const i = this._archN;
+    if (!mesh || i >= mesh.instanceMatrix.count) return;
+    this._archN++;
+    const s = scale || 1;
+    setInstMat(mesh, i, x, y, z, 0, 0, 0, s, s, s);
+    if (tintHex && alpha > 0) tintStone(tintHex, alpha);
+    else _col.setRGB(1, 1, 1);
+    mesh.setColorAt(i, _col);
+  };
+  Scene3D.prototype.pushWard = function (x, y, z, tintHex, alpha, scale) {
+    const mesh = this.wardMesh;
+    const i = this._wardN;
+    if (!mesh || i >= mesh.instanceMatrix.count) return;
+    this._wardN++;
+    const s = scale || 1;
+    setInstMat(mesh, i, x, y, z, 0, 0, 0, s, s, s);
+    if (tintHex && alpha > 0) tintStone(tintHex, alpha);
+    else _col.setRGB(1, 1, 1);
+    mesh.setColorAt(i, _col);
+  };
 
   // Add a line segment to the lightning buffer.
   function addLineSeg(x0, y0, z0, x1, y1, z1, r, g, b) {
@@ -3580,6 +4604,7 @@
   Scene3D.prototype._resetFx = function () {
     this._ringN = 0; this._thinN = 0; this._glowN = 0; this._boltN = 0;
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
+    this._archN = 0; this._wardN = 0;
     this._metN = 0; this._glintN = 0; this._projN = 0; this._beamN = 0;
     this._segN = 0;
   };
@@ -3601,6 +4626,8 @@
     flushInst(m.zbeamMesh, m._zbeamN);
     flushInst(m.padlockMesh, m._padN);
     flushInst(m.crownMesh, m._crownN);
+    flushInst(m.archMesh, m._archN);
+    flushInst(m.wardMesh, m._wardN);
     flushInst(m.arcMesh, m._arcN);
     flushInst(m.meteorMesh, m._metN);
     flushInst(m.glintMesh, m._glintN);
@@ -3628,6 +4655,41 @@
       const r = f.glowR * flick;
       const h = f.y + 1.6;
       this.pushGlow(f.x, h, f.z, r, '#ff9a3c', 0.34 + 0.14 * flick);
+    }
+
+    // Landmark FX: glowing shrines, watchtower beacons, cave mouths and signal fires.
+    const lmfx = world.landmarkFx || [];
+    if (!indoor) {
+      for (let i = 0; i < lmfx.length; i++) {
+        const fx = lmfx[i];
+        if (!fx) continue;
+        const lx = fx.x, ly = fx.y;
+        const lh = this.meshHeightRaw(lx, ly);
+        if (fx.type === 'shrine') {
+          const col = fx.color || '#ffd98a';
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.9 + lx * 0.01);
+          this.pushGlow(lx, lh + 2.2, ly, 200, col, 0.20 + 0.09 * pulse);
+          this.pushZBeam(lx, lh + 118, ly + 14, 11, 230 + 40 * pulse, col, 0.5 + 0.22 * pulse);
+          this.pushBolt(lx, lh + 290, ly, 12 + 3 * pulse, col, 1.0 + 0.3 * pulse);
+          this.pushThinRing(lx, lh + 2.6, ly, 132, col, 0.42 + 0.18 * pulse, t * 0.3);
+        } else if (fx.type === 'tower') {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + lx * 0.01);
+          this.pushGlow(lx, lh + 2.2, ly, 185, '#ffd166', 0.16 + 0.07 * pulse);
+          this.pushBolt(lx, lh + 470, ly, 15 + 3.5 * pulse, '#ffd166', 1.1 + 0.4 * pulse);
+          this.pushThinRing(lx, lh + 2.6, ly, 110, '#ffd166', 0.32 + 0.14 * pulse, 0);
+        } else if (fx.type === 'cave') {
+          const col = fx.color || '#7fd4ff';
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + lx * 0.01);
+          this.pushGlow(lx, lh + 4, ly - 34, 105, col, 0.28 + 0.12 * pulse);
+          this.pushZBeam(lx, lh + 26, ly - 36, 15, 130, col, 0.34 + 0.15 * pulse);
+          this.pushBolt(lx, lh + 178, ly - 30, 10 + 2.5 * pulse, col, 0.85 + 0.28 * pulse);
+        } else if (fx.type === 'signal_fire') {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 2.3 + lx * 0.01);
+          this.pushGlow(lx, lh + 2.2, ly, 300, '#ff9a3c', 0.16 + 0.08 * pulse);
+          this.pushThinRing(lx, lh + 2.6, ly, 150, '#ffb84a', 0.38 + 0.18 * pulse, 0);
+          this.pushBolt(lx, lh + 205, ly, 14 + 4 * pulse, '#ffd166', 1.0 + 0.4 * pulse);
+        }
+      }
     }
 
     if (mode === 'title') {
@@ -3845,27 +4907,40 @@
     const r = z.radius || 84;
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.1 + z.x * 0.01);
     const prog = clamp((z.progress || 0) / 3.0, 0, 1);
+    const archS = 0.9;
     if (open) {
       const baseCol = active ? '#ffd166' : '#5be29a';
       const bright = active ? 1.35 + 0.3 * pulse : 0.95 + 0.2 * pulse;
+      // Stone gateway arch tinted by the portal's state.
+      this.pushArch(z.x, h, z.y, baseCol, 0.85, archS);
       this.pushRing(z.x, h + 2.4, z.y, r, baseCol, bright, 0);
       this.pushThinRing(z.x, h + 2.4, z.y, r * 0.86, active ? '#ffe9b0' : '#b8ffcc', 0.75 + 0.25 * pulse, t * 0.3);
       this.pushGlow(z.x, h + 2.0, z.y, r * 1.55, baseCol, 0.24 + 0.1 * pulse);
       this.pushZBeam(z.x, h + 2, z.y, r * 0.36, 300 + 60 * pulse, baseCol, (active ? 0.8 : 0.42) + 0.2 * pulse);
+      // Crystal finials glow at the arch crown and pylons.
+      const cyr = archS;
+      this.pushBolt(z.x, h + 326 * cyr, z.y, 12 + 3 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 1.25 : 0.95) + 0.3 * pulse);
+      this.pushBolt(z.x - 78 * cyr, h + 240 * cyr, z.y, 10 + 2.5 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 1.1 : 0.85) + 0.3 * pulse);
+      this.pushBolt(z.x + 78 * cyr, h + 240 * cyr, z.y, 10 + 2.5 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 1.1 : 0.85) + 0.3 * pulse);
       if (active && prog > 0) {
         this.pushThinRing(z.x, h + 2.4, z.y, r * Math.max(0.12, prog), '#fff2c0', 1.2 + 0.3 * pulse, 0);
         this.pushGlow(z.x, h + 2.0, z.y, r * (0.6 + 0.6 * prog), '#ffe8a0', 0.4 + 0.25 * pulse);
       }
     } else {
-      // Sealed late portal: dormant amber ring + padlock emblem.
+      // Sealed late portal: dormant stone arch, dim amber crystals, ring + padlock.
       const bright = 0.72 + 0.18 * Math.sin(t * 1.4 + z.x * 0.01);
+      const dim = 0.42 + 0.14 * Math.sin(t * 1.4 + z.x * 0.01);
+      this.pushArch(z.x, h, z.y, '#c8a052', 0.85, archS);
       this.pushRing(z.x, h + 2.4, z.y, r, '#c8a052', bright, 0);
       this.pushGlow(z.x, h + 2.0, z.y, r * 1.3, '#b08434', 0.15 + 0.05 * Math.sin(t * 1.4));
+      this.pushBolt(z.x, h + 326 * archS, z.y, 7 + 1.5 * dim, '#ffb84a', dim);
+      this.pushBolt(z.x - 78 * archS, h + 240 * archS, z.y, 6 + 1.2 * dim, '#ffb84a', dim);
+      this.pushBolt(z.x + 78 * archS, h + 240 * archS, z.y, 6 + 1.2 * dim, '#ffb84a', dim);
       const pi = this._padN;
       if (pi < this.padlockMesh.instanceMatrix.count) {
         this._padN++;
-        const ps = 1.25 + 0.05 * Math.sin(t * 2.4);
-        setInstMat(this.padlockMesh, pi, z.x, h + 62 + Math.sin(t * 2.0) * 4, z.y, 0, 0, 0, ps, ps, ps);
+        const ps = 1.15 + 0.05 * Math.sin(t * 2.4);
+        setInstMat(this.padlockMesh, pi, z.x, h + 140 + Math.sin(t * 2.0) * 4, z.y, 0, 0, 0, ps, ps, ps);
         this.padlockMesh.setColorAt(pi, _white);
       }
     }
@@ -3884,6 +4959,27 @@
       this.pushRing(lair.x, h + 2.6, lair.y, lair.radius, '#a09478', 0.55, 0);
       this.pushThinRing(lair.x, h + 2.6, lair.y, lair.radius - 14, '#8c8170', 0.35, 0);
       this.pushGlow(lair.x, h + 2.0, lair.y, lair.radius * 1.1, '#a09478', 0.12);
+    }
+    // Ring of ward obelisks on the lair pad ellipse (alive ones tinted with the
+    // lair colour and topped by pulsing crystals; slain ones turn to dull stone).
+    const rx = lair.radius * 0.86, ry = lair.radius * 0.62;
+    const indoor = this.world && this.world.isDungeon;
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4 + Math.PI / 8;
+      const wx = lair.x + Math.cos(a) * rx;
+      const wy = lair.y + Math.sin(a) * ry;
+      const wh = indoor ? 0 : this.meshHeightRaw(wx, wy);
+      const ws = 1.1;
+      this.pushWard(wx, wh, wy, alive ? col : '#8c8170', alive ? 0.85 : 0.7, ws);
+      if (alive) {
+        this.pushGlow(wx, wh + 1.6, wy, 72, col, 0.18 + 0.09 * pulse);
+        this.pushBolt(wx, wh + 238 * ws + Math.sin(t * 2.4 + k) * 5, wy, 13 + 4 * pulse, col, 1.3 + 0.4 * pulse);
+        if (k % 2 === 0) {
+          this.pushZBeam(wx, wh + 30, wy, 5, 150 + 24 * pulse, col, 0.46 + 0.16 * pulse);
+        }
+      } else {
+        this.pushBolt(wx, wh + 238 * ws, wy, 5, '#a09478', 0.4);
+      }
     }
     // Crown emblem floating above the lair centre.
     const ci = this._crownN;
