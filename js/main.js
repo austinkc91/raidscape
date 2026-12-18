@@ -466,6 +466,7 @@
     RS.Render.drawZones(ctx, { zones: titleZones, activeZone: null }, state.time);
     ctx.restore();
     RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, ox, oy, state.time, zoom);
+    RS.Render.drawLandmarkFx(ctx, W, H, dpr, titleWorld, titleCam, ox, oy, state.time, zoom);
     RS.Render.drawVignette(ctx, W, H);
   }
 
@@ -544,6 +545,7 @@
     }
     RS.Render.drawFog(ctx, W, H, dpr, px, py, player.angle, state.time, fogLights);
     RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
+    RS.Render.drawLandmarkFx(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);

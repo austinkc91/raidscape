@@ -1865,7 +1865,7 @@
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
       const sx = f.x * z + ox, sy = f.y * z + oy;
-      const r = (f.fireType === 'campfire' ? 78 : 62) * z;
+      const r = (f.smokeBig ? 128 : (f.fireType === 'campfire' ? 78 : 62)) * z;
       if (sx < -r || sx > W + r || sy < -r - 40 || sy > H + r) continue;
       const cy = f.fireType === 'campfire' ? sy - 12 * z : sy - 30 * z;
       const flick = 0.9 + 0.06 * Math.sin(time * 8.3 + i * 1.7) + 0.05 * Math.sin(time * 15.7 + i * 2.9);
@@ -1881,9 +1881,153 @@
     ctx.restore();
   }
 
+  // Soft smoke puff sprite shared by every smoke plume.
+  let smokeSprite = null;
+  function getSmokeSprite() {
+    if (smokeSprite) return smokeSprite;
+    const cv = document.createElement('canvas');
+    cv.width = 96;
+    cv.height = 96;
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+    g.addColorStop(0, 'rgba(228,220,204,0.52)');
+    g.addColorStop(0.38, 'rgba(205,196,178,0.40)');
+    g.addColorStop(0.72, 'rgba(170,162,148,0.18)');
+    g.addColorStop(1, 'rgba(140,132,120,0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(48, 48, 48, 0, TAU);
+    c.fill();
+    smokeSprite = cv;
+    return cv;
+  }
+
+  // Landmark FX drawn after the fog so smoke plumes, shrine beacon beams,
+  // cave mouth glows and watchtower beacons read from far away:
+  //   - campfires/braziers flagged `smoke`/`smokeBig` puff drifting smoke
+  //   - lit shrines emit a pulsing golden loot-beam column
+  //   - cave mouths pulse with a soft coloured glow
+  //   - watchtower crowns glow with a warm beacon halo
+  function drawLandmarkFx(ctx, W, H, dpr, world, cam, ox, oy, time, zoom) {
+    if (!world) return;
+    const z = zoom || (cam && cam.zoom) || 1;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fires = world.fireProps || [];
+    const sprite = getSmokeSprite();
+    for (let i = 0; i < fires.length; i++) {
+      const f = fires[i];
+      if (!f.smoke) continue;
+      const sx = f.x * z + ox, sy = f.y * z + oy;
+      const big = f.smokeBig;
+      const plumeH = (big ? 300 : 150) * z;
+      const spread = (big ? 42 : 22) * z;
+      const puffs = big ? 9 : 5;
+      if (sx < -140 || sx > W + 140 || sy < -plumeH - 60 || sy > H + 160 + plumeH) continue;
+      const baseY = sy - (f.fireType === 'campfire' ? 18 : 38) * z;
+      const seed = (f.x * 0.013 + f.y * 0.007) % 6.283;
+      const speed = big ? 0.11 : 0.17;
+      ctx.globalCompositeOperation = 'source-over';
+      for (let k = 0; k < puffs; k++) {
+        const life = (time * speed + k / puffs) % 1;
+        if (life < 0.001) continue;
+        const rise = life * life * 0.35 + life * 0.65;
+        const drift = Math.sin(life * 3.4 + seed + k * 1.31) * spread * (0.25 + life * 0.9)
+          + life * spread * 0.5;
+        const r = (big ? (16 + life * 46) : (10 + life * 28)) * z;
+        const fadeIn = Math.min(1, life * 6);
+        const a = (1 - life) * fadeIn * (big ? 0.62 : 0.48);
+        ctx.globalAlpha = a;
+        ctx.drawImage(sprite, sx + drift - r, baseY - rise * plumeH - r, r * 2, r * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    const fx = world.landmarkFx || [];
+    for (let i = 0; i < fx.length; i++) {
+      const e = fx[i];
+      const sx = e.x * z + ox, sy = e.y * z + oy;
+      const tall = e.type === 'tower' ? 620 * z : 0;
+      if (sx < -220 || sx > W + 220 || sy < -480 || sy > H + 240 + tall) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.7);
+      if (e.type === 'shrine') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const poolR = 74 * z;
+        const pg = ctx.createRadialGradient(sx, sy - 6 * z, 0, sx, sy - 6 * z, poolR);
+        pg.addColorStop(0, hexA(e.color, 0.36 + 0.1 * pulse));
+        pg.addColorStop(0.4, hexA(e.color, 0.16));
+        pg.addColorStop(1, hexA(e.color, 0));
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 6 * z, poolR, poolR * 0.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        const assets = RS.Assets;
+        if (assets && assets.drawTintedAnim) {
+          const beamBaseY = sy - 30 * z;
+          ctx.save();
+          ctx.globalAlpha = 0.42 + 0.18 * pulse;
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', e.color, sx, beamBaseY, {
+            scale: 1.05 * z, t: time * 0.7 + i * 0.37, alpha: 1,
+          });
+          ctx.restore();
+          ctx.save();
+          ctx.globalAlpha = 0.32 + 0.16 * pulse;
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', '#fff2c4', sx, beamBaseY, {
+            scale: 0.68 * z, t: time * 0.9 + 0.5 + i * 0.37, alpha: 1,
+          });
+          ctx.restore();
+        }
+      } else if (e.type === 'tower') {
+        const topScreenY = (e.topY || e.y - 590) * z + oy;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const flick = 0.86 + 0.1 * Math.sin(time * 6.3 + i * 1.1) + 0.06 * Math.sin(time * 11.7 + i * 2.3);
+        const haloR = 62 * z;
+        const hg = ctx.createRadialGradient(sx, topScreenY, 0, sx, topScreenY, haloR);
+        hg.addColorStop(0, 'rgba(255,226,150,' + (0.5 * flick).toFixed(3) + ')');
+        hg.addColorStop(0.34, 'rgba(255,178,80,' + (0.24 * flick).toFixed(3) + ')');
+        hg.addColorStop(1, 'rgba(255,140,40,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(sx, topScreenY, haloR, 0, TAU);
+        ctx.fill();
+        const coreR = 17 * z;
+        const cg = ctx.createRadialGradient(sx, topScreenY, 0, sx, topScreenY, coreR);
+        cg.addColorStop(0, 'rgba(255,244,200,' + (0.7 * flick).toFixed(3) + ')');
+        cg.addColorStop(0.5, 'rgba(255,200,110,' + (0.32 * flick).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(255,160,60,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(sx, topScreenY, coreR, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      } else if (e.type === 'cave') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(sx, sy - 56 * z);
+        ctx.scale(1, 0.68);
+        const glowR = 88 * z;
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
+        const a = 0.20 + 0.12 * pulse;
+        g.addColorStop(0, hexA(e.color, a));
+        g.addColorStop(0.55, hexA(e.color, a * 0.45));
+        g.addColorStop(1, hexA(e.color, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, glowR, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   RS.Render = {
     resize,
     drawFireGlows,
+    drawLandmarkFx,
     drawFog,
     drawVignette,
     drawAtmosphere,

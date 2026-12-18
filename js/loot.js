@@ -586,6 +586,9 @@
       const r = d.r + pad;
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
+      // Keep loot off the painted lanes, trails and far-visible landmarks.
+      if (RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 110)) return false;
+      if (world.nearLandmark && world.nearLandmark(x, y, 90)) return false;
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
@@ -879,6 +882,9 @@
       const r = d.r + pad;
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
+      // Harvest nodes stay off lanes/trails and landmark courtyards.
+      if (RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 100)) return false;
+      if (world.nearLandmark && world.nearLandmark(x, y, 80)) return false;
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
