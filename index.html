@@ -446,6 +446,33 @@
   <div class="detail-actions" id="detail-actions"></div>
 </div>
 
+<!-- Landscape-only notice for touch devices held upright -->
+<div id="rotate-overlay" class="rotate-overlay hidden" role="alert" aria-hidden="true">
+  <div class="rotate-card">
+    <div class="rotate-emblem" aria-hidden="true">
+      <svg class="rotate-ico" viewBox="0 0 96 96" fill="none">
+        <circle cx="48" cy="48" r="40" stroke="currentColor" stroke-width="1.2" opacity=".22"/>
+        <g class="rotate-phone">
+          <rect x="34" y="18" width="28" height="60" rx="7" stroke="currentColor" stroke-width="3"/>
+          <rect x="40" y="23" width="16" height="2.6" rx="1.3" fill="currentColor" opacity=".6"/>
+          <circle cx="48" cy="70" r="2.4" fill="currentColor" opacity=".75"/>
+        </g>
+        <path d="M16 50a32 32 0 0 0 8 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M14 60l11 9 1-13z" fill="currentColor"/>
+        <path d="M80 46a32 32 0 0 0-8-17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M82 36l-11-9-1 13z" fill="currentColor"/>
+      </svg>
+    </div>
+    <div class="rotate-kicker">LANDSCAPE ONLY</div>
+    <h2 class="rotate-title">ROTATE YOUR DEVICE</h2>
+    <p class="rotate-sub">Raidscape is played in landscape. Turn your phone sideways to continue your raid.</p>
+    <div class="rotate-status">
+      <span class="rotate-dot" aria-hidden="true"></span>
+      <span>Paused &middot; resumes automatically</span>
+    </div>
+  </div>
+</div>
+
 <script src="js/utils.js"></script>
 <script src="js/items.js"></script>
 <script src="js/data.js"></script>

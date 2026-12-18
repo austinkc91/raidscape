@@ -42,6 +42,60 @@
     RS.UI.showScreen(name);
   }
 
+  // ------------------------------------------- landscape-only phone handling
+  // Phones and narrow touch viewports are played in landscape. In portrait the
+  // raid update loop freezes and the rotate overlay covers the game.
+  function isTouchLike() {
+    if (window.matchMedia) {
+      if (window.matchMedia('(pointer: coarse)').matches) return true;
+      if (window.matchMedia('(any-pointer: coarse)').matches) return true;
+    }
+    if ((navigator.maxTouchPoints || 0) > 0) return true;
+    if ('ontouchstart' in window) return true;
+    if (document.body.classList.contains('touch-ui')) return true;
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPod|iPad|Android|Mobile/i.test(ua);
+  }
+
+  function shouldLockPortrait() {
+    if (window.innerHeight <= window.innerWidth) return false;
+    return isTouchLike() || window.innerWidth <= 600;
+  }
+
+  function updatePortraitLock() {
+    const locked = shouldLockPortrait();
+    const was = RS.UI.isPortraitLocked();
+    RS.UI.setPortraitLocked(locked);
+    if (locked && !was) {
+      RS.UI.closeZones();
+      if (input) input.reset();
+    }
+  }
+
+  let lastLandscapeLockTry = 0;
+  function requestLandscapeLock(force) {
+    if (!(isTouchLike() || window.innerWidth <= 600)) return;
+    const so = window.screen && window.screen.orientation;
+    if (!so || typeof so.lock !== 'function') return;
+    const now = Date.now();
+    if (!force && now - lastLandscapeLockTry < 1500) return;
+    lastLandscapeLockTry = now;
+    try {
+      const p = so.lock('landscape');
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (err) {
+      // Unsupported or requires fullscreen: the user rotates the device.
+    }
+  }
+
+  function wireOrientationLock() {
+    const onGesture = function () { requestLandscapeLock(false); };
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('touchstart', onGesture, { passive: true });
+    window.addEventListener('click', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture, { passive: true });
+  }
+
   function resize() {
     W = Math.max(1, window.innerWidth || 375);
     H = Math.max(1, window.innerHeight || 667);
@@ -52,6 +106,7 @@
     canvas.style.height = H + 'px';
     RS.Render.resize(W, H, dpr);
     RS.UI.updateLayout(W, H);
+    updatePortraitLock();
     // Keep the camera zoom + bounds in sync when the window/orientation changes
     // while a raid (or the title drift) is running.
     if (camera && world) camera.clampTo(world, W, H);
@@ -245,7 +300,7 @@
       finishRaid();
       return;
     }
-    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen());
+    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || RS.UI.isPortraitLocked();
     if (!paused) {
       // Hit-stop: freeze gameplay updates for a few frames while the render
       // loop keeps animating (zone beams, fog, HUD stay alive).
@@ -425,7 +480,7 @@
     // Skills: XP popups, level-up banners, and throttled saves run on every screen.
     if (RS.Skills) {
       const raidActive = state.screen === 'raid';
-      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()));
+      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || RS.UI.isPortraitLocked());
       RS.Skills.update(dt, {
         W: W, H: H,
         player: raidActive ? player : null,
@@ -527,7 +582,7 @@
     RS.Pause.onOpen = function () { RS.UI.closeZones(); if (input) input.reset(); };
     RS.Pause.onClose = function () { if (input) input.reset(); };
     RS.Pause.canOpen = function () {
-      return state.screen === 'raid' && !(RS.LootUI && RS.LootUI.isOpen()) && !(RS.Settings && RS.Settings.isOpen());
+      return state.screen === 'raid' && !RS.UI.isPortraitLocked() && !(RS.LootUI && RS.LootUI.isOpen()) && !(RS.Settings && RS.Settings.isOpen());
     };
     RS.Pause.isTouch = function () { return input ? input.isTouchUI() : false; };
     RS.Pause.getInfo = function () {
@@ -548,8 +603,20 @@
 
     resize();
     window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', function () { setTimeout(resize, 80); });
+    window.addEventListener('orientationchange', function () {
+      updatePortraitLock();
+      setTimeout(function () { resize(); updatePortraitLock(); }, 80);
+    });
+    if (window.matchMedia) {
+      const portraitQuery = window.matchMedia('(orientation: portrait)');
+      if (portraitQuery.addEventListener) {
+        portraitQuery.addEventListener('change', updatePortraitLock);
+      } else if (portraitQuery.addListener) {
+        portraitQuery.addListener(updatePortraitLock);
+      }
+    }
 
+    wireOrientationLock();
     suppressTouchGestures();
     registerServiceWorker();
 
