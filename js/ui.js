@@ -939,29 +939,86 @@
     // base terrain map (160x160, aspect-fit inside the square with offsets)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
-    // danger territories: tinted rings sized to the zone. Hot zones glow
-    // orange and pulse; the current zone reads brighter.
+    // danger gradient: a green -> amber -> orange wash and rings centred on the
+    // drop point so the map reads at a glance: safe spawn outskirts, mid woods
+    // belt, then deep hot woods. Extraction gates sit in calm green pockets so
+    // the edge portals always read as safe early exits.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
     const dz = RS.DangerZones;
-    const playerZone = dz && dz.at ? dz.at(dangerZones, player.x, player.y) : null;
+    const grad = (dz && dz.gradient) || RS.DANGER_GRADIENT || {};
+    const spawn = world.spawn || RS.SPAWN || { x: 0, y: 0 };
+    const sx = x0 + spawn.x * s, sy = y0 + spawn.y * s;
+    const safeR = (grad.safeRadius || 2800) * s;
+    const midR = (grad.midRadius || 6200) * s;
+    const deepR = (grad.deepRadius || 8000) * s;
+    const gateR = (grad.gateSafeRadius || 1050) * s;
+    const maxR = Math.hypot(Math.max(spawn.x, world.w - spawn.x), Math.max(spawn.y, world.h - spawn.y)) * s;
+
+    c.save();
+    c.beginPath();
+    c.rect(x0, y0, world.w * s, world.h * s);
+    c.clip();
+    const rg = c.createRadialGradient(sx, sy, 0, sx, sy, maxR);
+    rg.addColorStop(0, 'rgba(126,232,166,0.14)');
+    rg.addColorStop(Math.min(1, safeR / maxR), 'rgba(126,232,166,0.10)');
+    rg.addColorStop(Math.min(1, midR / maxR), 'rgba(255,206,104,0.13)');
+    rg.addColorStop(Math.min(1, deepR / maxR), 'rgba(255,130,64,0.17)');
+    rg.addColorStop(1, 'rgba(255,84,46,0.22)');
+    c.fillStyle = rg;
+    c.beginPath(); c.arc(sx, sy, maxR, 0, TAU); c.fill();
+
+    // Gate safe pockets (emerald halos around the eight extraction wards).
+    const gates = RS.ZONES || [];
+    for (let i = 0; i < gates.length; i++) {
+      const gx = x0 + gates[i].x * s, gy = y0 + gates[i].y * s;
+      const gr = gateR + gates[i].radius * s;
+      c.fillStyle = 'rgba(110,235,165,0.14)';
+      c.beginPath(); c.arc(gx, gy, gr, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(143,228,160,0.5)';
+      c.lineWidth = 0.9;
+      c.beginPath(); c.arc(gx, gy, gr, 0, TAU); c.stroke();
+    }
+
+    // Gradient rings: safe clearing edge, mid belt edge, deep woods edge.
+    function dangerRing(r, color, width, dash) {
+      if (r <= 0.5) return;
+      c.save();
+      if (dash) c.setLineDash(dash);
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.beginPath(); c.arc(sx, sy, r, 0, TAU); c.stroke();
+      c.restore();
+    }
+    dangerRing(safeR, 'rgba(143,228,160,0.78)', 1.3, null);
+    dangerRing(midR, 'rgba(255,209,102,0.80)', 1.4, null);
+    dangerRing(deepR, 'rgba(255,138,76,0.62)', 1.2, [2.6, 1.8]);
+    c.restore();
+
+    // Named territory rings, coloured by their gradient-resolved danger tier.
+    // Hot zones glow orange and pulse; the player's current territory reads
+    // brighter. Gradient-only areas are covered by the rings above.
+    const playerRes = dz && dz.resolve ? dz.resolve(player.x, player.y, dangerZones) : null;
+    const playerZone = playerRes && playerRes.zone ? playerRes.zone : null;
+    const playerZoneId = playerZone ? playerZone.id : null;
+    const playerTierKey = playerRes ? playerRes.name : null;
     for (let i = 0; i < dangerZones.length; i++) {
       const z = dangerZones[i];
       const t = dz && dz.tierOf ? dz.tierOf(z) : null;
       if (!t) continue;
       const px = x0 + z.x * s, py = y0 + z.y * s, r = z.radius * s;
-      const hot = z.tier === 'hot';
-      const cur = z === playerZone;
+      const tierKey = t.key || z.tier;
+      const cur = playerZoneId !== null && z.id === playerZoneId;
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.3);
       c.save();
-      if (hot) {
+      if (tierKey === 'hot') {
         c.fillStyle = 'rgba(255,118,38,' + (0.11 + 0.07 * pulse + (cur ? 0.04 : 0)).toFixed(3) + ')';
-      } else if (z.tier === 'mid') {
+      } else if (tierKey === 'mid') {
         c.fillStyle = 'rgba(255,200,90,' + (0.055 + (cur ? 0.05 : 0)).toFixed(3) + ')';
       } else {
         c.fillStyle = 'rgba(120,230,160,' + (0.045 + (cur ? 0.05 : 0)).toFixed(3) + ')';
       }
       c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill();
-      if (hot) {
+      if (tierKey === 'hot') {
         c.strokeStyle = 'rgba(255,138,48,' + (0.68 + 0.26 * pulse).toFixed(3) + ')';
         c.lineWidth = 1.6 + pulse * 0.8;
         c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke();
@@ -1151,8 +1208,8 @@
       c.restore();
     }
 
-    // zone labels: short territory name + danger tier, drawn over the map
-    // with a dark outline so they read at every minimap size.
+    // zone labels: short territory name + gradient-resolved danger tier, drawn
+    // over the map with a dark outline so they read at every minimap size.
     if (dangerZones.length && dz) {
       c.save();
       c.textAlign = 'center';
@@ -1163,13 +1220,13 @@
         if (!t) continue;
         const px = x0 + z.x * s, py = y0 + z.y * s;
         const name = String(z.short || z.name || '').toUpperCase();
-        const hot = z.tier === 'hot';
-        const cur = z === playerZone;
+        const tierKey = t.key || z.tier;
+        const cur = playerZoneId !== null && z.id === playerZoneId;
         c.font = '700 ' + (cur ? 9.2 : 8.2) + 'px Georgia, serif';
         c.lineWidth = 2.6;
         c.strokeStyle = 'rgba(8,5,2,0.9)';
         c.strokeText(name, px, py - 2.6);
-        c.fillStyle = hot ? '#ffd08a' : (z.tier === 'mid' ? '#ffe8a8' : '#c2f2d2');
+        c.fillStyle = tierKey === 'hot' ? '#ffd08a' : (tierKey === 'mid' ? '#ffe8a8' : '#c2f2d2');
         c.fillText(name, px, py - 2.6);
         c.font = '700 ' + (cur ? 7 : 6.2) + 'px Georgia, serif';
         c.lineWidth = 2.2;
@@ -1180,6 +1237,29 @@
       }
       c.restore();
     }
+
+    // danger ring labels: SAFE at the bottom of the spawn ring, MID at the top
+    // of the woodland belt ring and HOT just beyond the deep-woods ring.
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '700 8px Georgia, serif';
+    c.lineWidth = 2.4;
+    c.strokeStyle = 'rgba(8,5,2,0.9)';
+    const ringLabels = [
+      { text: 'SAFE', x: sx, y: sy + safeR + 5.2, color: '#c6f6d4' },
+      { text: 'MID', x: sx, y: sy - midR - 5.4, color: '#ffe8a8' },
+      { text: 'HOT', x: sx + deepR + 6.5, y: sy, color: '#ffd08a' },
+    ];
+    for (let i = 0; i < ringLabels.length; i++) {
+      const rl = ringLabels[i];
+      if (rl.y < y0 + 4 || rl.y > y0 + world.h * s - 4) continue;
+      if (rl.x < x0 + 4 || rl.x > x0 + world.w * s - 4) continue;
+      c.strokeText(rl.text, rl.x, rl.y);
+      c.fillStyle = rl.color;
+      c.fillText(rl.text, rl.x, rl.y);
+    }
+    c.restore();
 
     // player arrow
     c.save();
@@ -1196,6 +1276,21 @@
     c.restore();
 
     c.restore();
+
+    // minimap rim tinted by the player's current danger tier so the danger of
+    // the area you're standing in reads clearly even on small phone maps.
+    const curTier = playerTierKey ? (RS.ZONE_TIERS[playerTierKey] || null) : null;
+    if (curTier) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
+      c.save();
+      c.beginPath();
+      c.arc(MM_SIZE / 2, MM_SIZE / 2, MM_SIZE / 2 - 1.4, 0, TAU);
+      c.strokeStyle = curTier.color || '#ffd166';
+      c.globalAlpha = playerTierKey === 'hot' ? (0.55 + 0.38 * pulse) : 0.85;
+      c.lineWidth = playerTierKey === 'hot' ? 2.8 : 2.2;
+      c.stroke();
+      c.restore();
+    }
   }
 
   // ------------------------------------------------------------ target bar

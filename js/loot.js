@@ -612,7 +612,9 @@
       const d = CONTAINER_TYPES[type];
       const dz = RS.DangerZones;
       const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
-      const zone = zoneOverride || (dz && dz.at ? dz.at(dangerZones, x, y) : null);
+      // Resolve at the exact spot so the depth gradient drives container tier
+      // bonuses and bonus rolls (zoneOverride only when at() is unavailable).
+      const zone = (dz && dz.at) ? dz.at(dangerZones, x, y) : zoneOverride;
       const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
       const zoneTierBonus = zt ? (zt.containerTierBonus || 0) : 0;
       const zoneExtraRolls = zt ? (zt.extraRolls || 0) : 0;
@@ -755,7 +757,10 @@
       const dzList = world.dangerZones || RS.DANGER_ZONES;
       function valid(x, y) {
         if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 26) return false;
-        if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        if (dz && dz.at) {
+          const found = dz.at(dzList, x, y);
+          if (!found || dz.zoneId(found) !== zone.id) return false;
+        }
         if (opts && opts.outdoor && insideBuilding(x, y, 46)) return false;
         return spotOk(x, y, type, opts || {});
       }
@@ -765,7 +770,7 @@
         const x = zone.x + Math.cos(ang) * zone.radius * frac;
         const y = zone.y + Math.sin(ang) * zone.radius * frac;
         if (!valid(x, y)) continue;
-        add(type, x, y, tier, undefined, zone);
+        add(type, x, y, tier);
         return true;
       }
       for (let d = zone.radius * 0.72; d >= 34; d -= 18) {
@@ -774,7 +779,7 @@
           const x = zone.x + Math.cos(ang) * d;
           const y = zone.y + Math.sin(ang) * d;
           if (!valid(x, y)) continue;
-          add(type, x, y, tier, undefined, zone);
+          add(type, x, y, tier);
           return true;
         }
       }
@@ -976,7 +981,10 @@
       const dzList = world.dangerZones || RS.DANGER_ZONES;
       function valid(x, y) {
         if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 30) return false;
-        if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        if (dz && dz.at) {
+          const found = dz.at(dzList, x, y);
+          if (!found || dz.zoneId(found) !== zone.id) return false;
+        }
         if (opts && opts.biomeId && world.biomeAt) {
           const bAt = world.biomeAt(x, y);
           if (bAt && bAt.id !== opts.biomeId) return false;

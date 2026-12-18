@@ -249,6 +249,7 @@
           '<p class="region-desc">' + esc(region.desc) + '</p>' +
           '<div class="region-tags">' + tags + '</div>' +
           '<div class="region-facts">' +
+            '<div class="rf-row"><span>Danger</span><strong>Safe spawn → Hot deep</strong></div>' +
             '<div class="rf-row"><span>Monsters</span><strong>' + esc(region.monsters) + '</strong></div>' +
             '<div class="rf-row"><span>Loot</span><strong>' + esc(region.lootLine) + '</strong></div>' +
             '<div class="rf-row"><span>Timer</span><strong>' + RS.Regions.fmtDuration(region.duration) + '</strong></div>' +
@@ -349,6 +350,7 @@
     let h = '<div class="brief-head"><span>RAID BRIEF</span><span class="brief-pair">' + esc(region.name) + ' · ' + esc(mod.name) + '</span></div>' +
       '<div class="brief-rows">' +
         '<div class="brief-row"><span>Risk</span><strong class="' + RS.Regions.riskClass(region) + '">' + esc(region.riskLabel) + '</strong></div>' +
+        '<div class="brief-row"><span>Danger</span><strong>Safe spawn → Hot deep</strong></div>' +
         '<div class="brief-row"><span>Timer</span><strong>' + RS.Regions.fmtDuration(dur) + '</strong></div>' +
         '<div class="brief-row"><span>Hostiles</span><strong>' + esc(enemyText) + '</strong></div>' +
         '<div class="brief-row"><span>Loot value</span><strong class="accent">' + (pct > 0 ? '+' + pct + '%' : 'Base') + '</strong></div>' +
