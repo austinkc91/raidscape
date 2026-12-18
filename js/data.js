@@ -326,6 +326,71 @@
     { name: 'RELIQUARY',    x0: 299, y0: 74,  x1: 306, y1: 80,  floor: RS.TILE.CONCRETE, doors: [] },
   ];
 
+  // ------------------------------------------------- cave entrances & trails
+  // Outlying caves reachable by a dirt trail that branches off the lane
+  // network. Each cave mouth is built from reused ruin walls/pillars tinted
+  // dark rock, lit by a brazier and a pulsing glow from the mouth. `trail` is
+  // a polyline starting on an existing lane and ending at the cave mouth.
+  RS.CAVE_ENTRANCES = [
+    {
+      id: 'frostpeak', name: 'Frostpeak Grotto', x: 20300, y: 3000, glow: '#7fd4ff', clearR: 230,
+      trail: [[19500, 2500], [19900, 2700], [20300, 3000]],
+    },
+    {
+      id: 'haven', name: 'Haven Grotto', x: 13300, y: 10100, glow: '#8fe4b0', clearR: 230,
+      trail: [[10500, 11750], [11700, 11100], [12700, 10600], [13300, 10100]],
+    },
+    {
+      id: 'sunken', name: 'Sunken Hollow', x: 2600, y: 12200, glow: '#ffd98a', clearR: 230,
+      trail: [[6000, 13350], [4600, 13150], [3400, 12850], [2600, 12200]],
+    },
+    {
+      id: 'silverwater', name: 'Silverwater Grotto', x: 16300, y: 15250, glow: '#7fd4ff', clearR: 230,
+      trail: [[15600, 14800], [16000, 14950], [16300, 15250]],
+    },
+  ];
+
+  // -------------------------------------------- far-visible landmarks
+  // Ruined watchtowers, giant dead trees, lit shrines and smoke-pluming signal
+  // fires. Each landmark is assembled from reused art-pack props and has a
+  // `trail` that branches off the road network and leads travellers to it.
+  RS.LANDMARKS = [
+    { id: 'tower_frostpeak', kind: 'tower', name: 'Frostpeak Watchtower', x: 17600, y: 2500, clearR: 230,
+      trail: [[16600, 1680], [17100, 2100], [17600, 2500]] },
+    { id: 'tower_oldwood', kind: 'tower', name: 'Oldwood Watchtower', x: 4600, y: 1500, clearR: 230,
+      trail: [[3400, 1100], [3900, 1300], [4600, 1500]] },
+    { id: 'tower_haven', kind: 'tower', name: 'Haven Watchtower', x: 13100, y: 8900, clearR: 230,
+      trail: [[13200, 7950], [13200, 8500], [13100, 8900]] },
+    { id: 'tree_drowned', kind: 'dead_tree', name: 'The Drowned Titan', x: 4300, y: 12700, clearR: 300,
+      trail: [[5200, 13550], [4850, 13150], [4300, 12700]] },
+    { id: 'tree_grey', kind: 'dead_tree', name: 'The Grey Titan', x: 16900, y: 15120, clearR: 300,
+      trail: [[16400, 14920], [16900, 15120]] },
+    { id: 'shrine_dawn', kind: 'shrine', name: 'Shrine of the Dawn', x: 14600, y: 2700, glow: '#ffd98a', clearR: 220,
+      trail: [[14200, 1700], [14600, 2200], [14600, 2700]] },
+    { id: 'shrine_marsh', kind: 'shrine', name: 'Shrine of the Marsh', x: 7600, y: 10200, glow: '#9fe6b8', clearR: 220,
+      trail: [[8000, 10400], [7600, 10200]] },
+    { id: 'shrine_lake', kind: 'shrine', name: 'Shrine of the Lake', x: 18500, y: 15500, glow: '#ffe3a0', clearR: 220,
+      trail: [[18500, 15180], [18500, 15500]] },
+    { id: 'fire_frostpeak', kind: 'signal_fire', name: 'Frostpeak Signal Fire', x: 15930, y: 3570, clearR: 180 },
+    { id: 'fire_silverwater', kind: 'signal_fire', name: 'Silverwater Signal Fire', x: 17883, y: 15274, clearR: 180 },
+    { id: 'fire_mirefen', kind: 'signal_fire', name: 'Mirefen Signal Fire', x: 7933, y: 13182, clearR: 180 },
+  ];
+
+  // Signpost-style crossroads markers where lanes fork. Each is a tinted
+  // timber post with a cross-arm board, placed beside the fork.
+  RS.CROSSROADS = [
+    { name: 'Drop Point', x: 12040, y: 8250 },
+    { name: 'East Bridge', x: 5488, y: 5958 },
+    { name: 'West Bridge', x: 4784, y: 5960 },
+    { name: 'North Fork', x: 11760, y: 1800 },
+    { name: 'East Fork', x: 21520, y: 7870 },
+    { name: 'South Fork', x: 11330, y: 11750 },
+    { name: 'Lumber Fork', x: 3647, y: 2875 },
+    { name: 'Mill Fork', x: 14820, y: 3720 },
+    { name: 'Chapel Fork', x: 19456, y: 11736 },
+    { name: 'Stilt Fork', x: 11514, y: 10894 },
+  ];
+
   // Hand-placed interior cover: [type, x, y, vertical]
   RS.INTERIOR_PROPS = [
     // Ossuary

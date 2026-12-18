@@ -170,12 +170,27 @@
     [[11840, 6900], [11400, 6700], [10900, 6500]],
     // Haunted Mill yard front -> Wolf Matriarch lair (east woods).
     [[15040, 3600], [15900, 3750], [16800, 3900]],
+    // Lake shore trail: Mirefen Gate -> Duskwood Gate along Silverwater's south shore.
+    [[15600, 14800], [16400, 14920], [17300, 15050], [18500, 15180], [19800, 15180], [20700, 14700], [20500, 14000]],
   ];
+
+  // Cave and landmark trails declared in data.js join the shared lane network,
+  // so every road (and every funnel/landmark approach) is painted, shown on
+  // the minimap and respected by prop/loot exclusion.
+  const BASE_PATHS = PATH_LINES.slice();
+  const CAVE_LIST = RS.CAVE_ENTRANCES || [];
+  for (let i = 0; i < CAVE_LIST.length; i++) {
+    if (CAVE_LIST[i].trail) BASE_PATHS.push(CAVE_LIST[i].trail);
+  }
+  const LANDMARK_LIST = RS.LANDMARKS || [];
+  for (let i = 0; i < LANDMARK_LIST.length; i++) {
+    if (LANDMARK_LIST[i].trail) BASE_PATHS.push(LANDMARK_LIST[i].trail);
+  }
 
   // ---- path segments + bounding info for fast culling/exclusion ----
   const PATH_SEGS = [];
-  for (let i = 0; i < PATH_LINES.length; i++) {
-    const pts = PATH_LINES[i];
+  for (let i = 0; i < BASE_PATHS.length; i++) {
+    const pts = BASE_PATHS[i];
     for (let k = 0; k < pts.length - 1; k++) {
       const a = pts[k], b = pts[k + 1];
       PATH_SEGS.push({
@@ -185,6 +200,39 @@
       });
     }
   }
+
+  // ---- funnel walls along lane edges / bridge approach ----
+  // Each run places `count` weathered low-wall slabs per side at 90 px
+  // intervals, 130 px off the lane centre, so the broken walls channel travel
+  // down the road and onto the bridge.
+  const FENCE_OFFSET = 130;
+  const FENCE_SPACING = 90;
+  const FENCE_SCALE = 0.16;
+  const FENCE_COLLIDER_R = 32;
+  const FENCE_TINT = { color: '#43403a', alpha: 0.46 };
+  const FENCE_SHADOW = { rx: 31, ry: 9, ox: 0, oy: 3, alpha: 0.32 };
+  const FENCE_RUNS = [
+    { pts: PATH_LINES[3], seg: 6, count: 4 },  // main west lane -> stone bridge
+    { pts: PATH_LINES[14], seg: 1, count: 2 }, // bridge west road toward Westwood Gate
+    { pts: PATH_LINES[2], seg: 7, count: 2 },  // south lane -> Ashen Gate
+    { pts: PATH_LINES[4], seg: 4, count: 2 },  // Lumber Village entrance
+    { pts: PATH_LINES[0], seg: 2, count: 2 },  // north lane
+    { pts: PATH_LINES[8], seg: 3, count: 2 },  // Reliquary road
+    { pts: PATH_LINES[21], seg: 1, count: 2 }, // Wolf Matriarch road
+    { pts: PATH_LINES[11], seg: 1, count: 2 }, // Stilt Village road
+    { pts: PATH_LINES[15], seg: 2, count: 2 }, // Oldwood Gate road
+    { pts: PATH_LINES[18], seg: 2, count: 2 }, // Mirefen Gate road
+    { pts: PATH_LINES[17], seg: 1, count: 2 }, // Duskwood Gate road
+    { pts: PATH_LINES[1], seg: 6, count: 2 },  // east lane
+    { pts: PATH_LINES[9], seg: 4, count: 2 },  // Ruined Chapel road
+    { pts: PATH_LINES[22], seg: 2, count: 2 }, // lake shore trail (mid)
+    { pts: PATH_LINES[22], seg: 4, count: 2 }, // lake shore trail (east)
+    { pts: RS.CAVE_ENTRANCES && RS.CAVE_ENTRANCES[0] ? RS.CAVE_ENTRANCES[0].trail : null, seg: 1, count: 2 },
+    { pts: RS.CAVE_ENTRANCES && RS.CAVE_ENTRANCES[1] ? RS.CAVE_ENTRANCES[1].trail : null, seg: 2, count: 2 },
+    { pts: RS.CAVE_ENTRANCES && RS.CAVE_ENTRANCES[2] ? RS.CAVE_ENTRANCES[2].trail : null, seg: 2, count: 2 },
+    { pts: RS.LANDMARKS && RS.LANDMARKS[0] ? RS.LANDMARKS[0].trail : null, seg: 1, count: 2 },
+    { pts: RS.LANDMARKS && RS.LANDMARKS[1] ? RS.LANDMARKS[1].trail : null, seg: 1, count: 2 },
+  ];
 
   // ---- chunked scatter cache constants ----
   const CHUNK = 1024;
@@ -248,31 +296,14 @@
   function clampX(v) { return Math.max(80, Math.min(WW - 80, v)); }
   function clampY(v) { return Math.max(80, Math.min(WH - 80, v)); }
 
-  // Auto lanes from the drop point out to each ward and each ruin yard front.
+  // Painted lanes for a region: the shared Whispering Woods road network
+  // (spawn lanes to the eight gates, bridge and village/boss spurs) plus every
+  // cave and landmark trail, and any region-specific lanes declared in
+  // `region.paths`.
   function buildRegionPaths(region) {
-    const sp = region.spawn;
-    const out = [];
-    function lane(tx, ty) {
-      const dx = tx - sp.x, dy = ty - sp.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      const off = len > 700 ? 64 : 28;
-      const pts = [];
-      for (let i = 0; i <= 4; i++) {
-        const t = i / 4;
-        const wob = Math.sin(t * Math.PI) * off;
-        pts.push([sp.x + dx * t + nx * wob, sp.y + dy * t + ny * wob]);
-      }
-      return pts;
-    }
-    for (let i = 0; i < region.zones.length; i++) {
-      out.push(lane(region.zones[i].x, region.zones[i].y));
-    }
-    for (let i = 0; i < region.buildings.length; i++) {
-      const b = region.buildings[i];
-      const cx = ((b.x0 + b.x1 + 1) / 2) * TILE;
-      const fy = (b.y1 + 1) * TILE + 72;
-      out.push(lane(cx, fy));
+    const out = BASE_PATHS.slice();
+    if (region && region.paths && region.paths.length) {
+      for (let i = 0; i < region.paths.length; i++) out.push(region.paths[i]);
     }
     return out;
   }
@@ -422,10 +453,15 @@
     this.doors = [];
     this.containers = [];
     this.nodes = [];
-    this.paths = this.region.paths || PATH_LINES;
+    this.paths = buildRegionPaths(this.region);
+    this.landmarks = RS.LANDMARKS || [];
+    this.caveEntrances = RS.CAVE_ENTRANCES || [];
+    this.crossroads = RS.CROSSROADS || [];
+    this.landmarkFx = [];
     this.floorPatches = [];
     this.ruinWalls = [];
     this.fireProps = [];
+    this.fenceProps = [];
     this.sortedProps = [];
     this._sceneList = [];
     this._grid = new Array(GRID_COLS * GRID_ROWS);
@@ -528,6 +564,35 @@
     return nx * nx + ny * ny <= 1;
   };
 
+  // True when (x,y) sits within `pad` px of a landmark, cave mouth or
+  // crossroads marker. Scatter props, mud pools and loot placements stay
+  // clear of these focal landmarks.
+  World.prototype.nearLandmark = function (x, y, pad) {
+    pad = pad || 0;
+    const lms = this.landmarks || [];
+    for (let i = 0; i < lms.length; i++) {
+      const l = lms[i];
+      const rr = (l.clearR || 160) + pad;
+      const dx = x - l.x, dy = y - l.y;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    const caves = this.caveEntrances || [];
+    for (let i = 0; i < caves.length; i++) {
+      const c = caves[i];
+      const rr = (c.clearR || 230) + pad;
+      const dx = x - c.x, dy = y - c.y;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    const crosses = this.crossroads || [];
+    for (let i = 0; i < crosses.length; i++) {
+      const c = crosses[i];
+      const rr = 80 + pad;
+      const dx = x - c.x, dy = y - c.y;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    return false;
+  };
+
   // ---------------------------------------------------------------- biomes
   World.prototype.biomeAt = function (x, y) {
     if (RS.Biomes && RS.Biomes.at) return RS.Biomes.at(x, y);
@@ -596,6 +661,8 @@
         const rr = BRIDGE.length / 2 + 300;
         if (dx * dx + dy * dy < rr * rr) return true;
       }
+      if (this.nearLandmark(x, y, 150)) return true;
+      if (pathNear(x, y, 280)) return true;
       return false;
     }
     for (let gy = 0; gy < rows; gy++) {
@@ -899,10 +966,14 @@
       halfW: opts.halfW || 0,
       tint: opts.tint || null,
       shadow: opts.shadow || null,
+      smoke: !!opts.smoke,
+      smokeBig: !!opts.smokeBig,
+      fence: !!opts.fence,
     };
     this.props.push(p);
     if (opts.fireType) this.fireProps.push(p);
     if (opts.ruinWall) this.ruinWalls.push(p);
+    if (opts.fence) this.fenceProps.push(p);
     return p;
   };
 
@@ -921,22 +992,29 @@
     }
     this._addProp(key, x, y, scale * WALL_ART_MUL, {
       flip: opts.flip,
+      rot: opts.rot || 0,
+      tint: opts.tint || null,
       ruinWall: true,
       wallKind: kind,
       halfW: w / 2,
-      shadow: { rx: visW * 0.38, ry: 13, ox: 2, oy: 4, alpha: 0.34 },
+      shadow: opts.shadow || { rx: visW * 0.38, ry: 13, ox: 2, oy: 4, alpha: 0.34 },
     });
     this._addCollider({ x: x, y: cy, w: w, h: h, br: Math.hypot(w, h) / 2 });
   };
 
-  World.prototype._addPillar = function (key, x, y, scale) {
+  World.prototype._addPillar = function (key, x, y, scale, opts) {
+    opts = opts || {};
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
     const artW = a ? a.w * scale : 70;
-    const r = Math.max(12, artW * 0.24);
+    const r = opts.r !== undefined ? opts.r : Math.max(12, artW * 0.24);
     this._addProp(key, x, y, scale, {
-      shadow: { rx: artW * 0.34, ry: 12, ox: 2, oy: 4, alpha: 0.32 },
+      flip: opts.flip,
+      rot: opts.rot || 0,
+      tint: opts.tint || null,
+      sortOff: opts.sortOff || 0,
+      shadow: opts.shadow || { rx: artW * 0.34, ry: 12, ox: 2, oy: 4, alpha: 0.32 },
     });
-    this._addCollider({ x: x, y: y - 6, r: r });
+    if (!opts.noCollider) this._addCollider({ x: x, y: y - 6, r: r });
   };
 
   World.prototype._addTree = function (key, x, y, scale, r, flip, opts) {
@@ -965,16 +1043,202 @@
     this._addCollider({ x: x, y: y - 8, r: Math.max(20, artW * 0.29) });
   };
 
-  World.prototype._addFire = function (key, x, y, scale, fireType, artMul) {
+  World.prototype._addFire = function (key, x, y, scale, fireType, artMul, opts) {
+    opts = opts || {};
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
     const artW = a ? a.w * scale : 110;
     const mul = artMul || 1;
     const visW = artW * mul;
     this._addProp(key, x, y, scale * mul, {
       fireType: fireType,
-      shadow: { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
+      smoke: opts.smoke,
+      smokeBig: opts.smokeBig,
+      tint: opts.tint || null,
+      shadow: opts.shadow || { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 },
     });
-    this._addCollider({ x: x, y: y - 4, r: Math.max(12, artW * 0.16) });
+    this._addCollider({ x: x, y: y - 4, r: opts.r !== undefined ? opts.r : Math.max(12, artW * 0.16) });
+  };
+
+  // True when a point sits at least `pad` px clear of all road lanes (used by
+  // dead-tree grove props so flanking trees never land on the lane).
+  function roadClear(x, y, pad) {
+    return !pathNear(x, y, pad);
+  }
+
+  // ---- funnel walls (reused low-wall slabs, tinted weathered stone) ----
+  World.prototype._addFencePiece = function (x, y) {
+    this._addProp('props/ruin-wall-low', x, y, FENCE_SCALE, {
+      tint: FENCE_TINT,
+      fence: true,
+      shadow: FENCE_SHADOW,
+    });
+    this._addCollider({ x: x, y: y - 12, r: FENCE_COLLIDER_R });
+  };
+
+  World.prototype._buildFences = function () {
+    for (let i = 0; i < FENCE_RUNS.length; i++) {
+      const run = FENCE_RUNS[i];
+      const pts = run.pts;
+      if (!pts || run.seg + 1 >= pts.length) continue;
+      const a = pts[run.seg], b = pts[run.seg + 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      const ux = dx / len, uy = dy / len;
+      const nx = -uy, ny = ux;
+      for (let k = 0; k < run.count; k++) {
+        const s = (k + 0.5) * FENCE_SPACING;
+        for (let side = -1; side <= 1; side += 2) {
+          this._addFencePiece(
+            a[0] + ux * s + nx * FENCE_OFFSET * side,
+            a[1] + uy * s + ny * FENCE_OFFSET * side
+          );
+        }
+      }
+    }
+  };
+
+  // ---- far-visible landmarks (reused, tinted art-pack props) ----
+  World.prototype._buildWatchtower = function (lm) {
+    const stone = { color: '#5c6159', alpha: 0.34 };
+    const wallTint = { color: '#4c463b', alpha: 0.44 };
+    const x = lm.x, y = lm.y;
+    // Stacked tall pillars and broken walls read as a crumbling watchtower.
+    this._addPillar('props/ruin-pillar-tall', x + 20, y - 36, 1.5, {
+      tint: stone, r: 40, shadow: { rx: 92, ry: 22, ox: 3, oy: 6, alpha: 0.38 },
+    });
+    this._addPillar('props/ruin-pillar-tall', x - 28, y + 8, 1.12, { tint: stone, r: 26, flip: true });
+    this._addPillar('props/ruin-pillar-short', x - 102, y + 16, 0.72, { tint: stone, r: 20 });
+    this._addWall('props/ruin-wall-corner', x - 6, y - 4, 0.72, 'corner', {
+      flip: false, tint: wallTint, shadow: { rx: 105, ry: 18, ox: 2, oy: 5, alpha: 0.36 },
+    });
+    this._addWall('props/ruin-wall-low', x + 112, y + 22, 0.58, 'low', {
+      flip: true, tint: wallTint, shadow: { rx: 78, ry: 14, ox: 2, oy: 4, alpha: 0.34 },
+    });
+    // A beacon brazier marks the watchtower from afar.
+    this._addFire('props/brazier', x + 55, y + 42, 0.42, 'brazier', 1, { smoke: true });
+    this.landmarkFx.push({ type: 'tower', x: x, y: y, topY: y - 590, name: lm.name });
+  };
+
+  World.prototype._buildDeadTree = function (lm) {
+    const pale = { color: '#a49e86', alpha: 0.22 };
+    const x = lm.x, y = lm.y;
+    let ux = 0, uy = 1;
+    if (lm.trail && lm.trail.length >= 2) {
+      const a = lm.trail[lm.trail.length - 2], b = lm.trail[lm.trail.length - 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len > 0) { ux = dx / len; uy = dy / len; }
+    }
+    const nx = -uy, ny = ux;
+    // The giant pale dead tree is the focal landmark.
+    this._addTree('props/tree-dead', x, y, 1.08, 70, false, { tint: pale });
+    // Smaller dead trees flank it. Candidate spots sit well clear of every
+    // lane so crowns never hang over a road; the first two clear spots win.
+    const treeSpots = [
+      [x + nx * 280, y + ny * 280],
+      [x - nx * 280, y - ny * 280],
+      [x + nx * 270 + ux * 150, y + ny * 270 + uy * 150],
+      [x - nx * 270 + ux * 150, y - ny * 270 + uy * 150],
+    ];
+    const treeScale = [0.62, 0.56];
+    let treesPlaced = 0;
+    for (let i = 0; i < treeSpots.length && treesPlaced < 2; i++) {
+      const sp = treeSpots[i];
+      if (!roadClear(sp[0], sp[1], 250)) continue;
+      this._addTree('props/tree-dead', sp[0], sp[1], treeScale[treesPlaced], 18, treesPlaced === 1, { tint: pale });
+      treesPlaced++;
+    }
+    // Weathered boulders at the roots.
+    const rockTint = { color: '#7a7564', alpha: 0.25 };
+    const rockSpots = [
+      [x + nx * 200, y + ny * 200],
+      [x - nx * 200, y - ny * 200],
+      [x + nx * 250 + ux * 90, y + ny * 250 + uy * 90],
+      [x - nx * 250 + ux * 90, y - ny * 250 + uy * 90],
+      [x + ux * 220, y + uy * 220],
+    ];
+    let rocksPlaced = 0;
+    for (let i = 0; i < rockSpots.length && rocksPlaced < 2; i++) {
+      const sp = rockSpots[i];
+      if (!roadClear(sp[0], sp[1], 180)) continue;
+      this._addBoulder('props/rocks-mossy-boulders', sp[0], sp[1], rocksPlaced === 0 ? 0.52 : 0.48, rocksPlaced === 1, { tint: rockTint });
+      rocksPlaced++;
+    }
+  };
+
+  World.prototype._buildShrine = function (lm) {
+    const stone = { color: '#63675c', alpha: 0.34 };
+    const wallTint = { color: '#4c463b', alpha: 0.42 };
+    const x = lm.x, y = lm.y;
+    // Ruined low-wall backdrop, two tall flanking pillars, a central lit
+    // brazier and smaller side braziers marking the shrine.
+    this._addWall('props/ruin-wall-low', x, y - 44, 0.82, 'low', {
+      flip: false, tint: wallTint, shadow: { rx: 128, ry: 20, ox: 2, oy: 5, alpha: 0.36 },
+    });
+    this._addPillar('props/ruin-pillar-tall', x - 112, y, 0.92, { tint: stone, r: 22, flip: false });
+    this._addPillar('props/ruin-pillar-tall', x + 112, y, 0.92, { tint: stone, r: 22, flip: true });
+    this._addFire('props/brazier', x, y + 14, 0.5, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', x - 100, y + 38, 0.28, 'brazier');
+    this._addFire('props/brazier', x + 100, y + 38, 0.28, 'brazier');
+    this.landmarkFx.push({ type: 'shrine', x: x, y: y, color: lm.glow || '#ffd98a', name: lm.name });
+  };
+
+  World.prototype._buildSignalFire = function (lm) {
+    const x = lm.x, y = lm.y;
+    const stone = { color: '#63675c', alpha: 0.34 };
+    // A big stone-ring campfire whose tall smoke plume and warm glow can be
+    // spotted across the woods, ringed by a broken wall and boulders.
+    this._addFire('props/campfire-stone-ring', x, y, 0.62, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, smokeBig: true });
+    this._addWall('props/ruin-wall-low', x, y - 42, 0.56, 'low', {
+      flip: false, tint: { color: '#4c463b', alpha: 0.4 }, shadow: { rx: 80, ry: 13, ox: 2, oy: 4, alpha: 0.3 },
+    });
+    this._addBoulder('props/rocks-mossy-boulders', x - 95, y + 25, 0.44, true, { tint: stone });
+    this._addBoulder('props/rocks-mossy-boulders', x + 95, y + 25, 0.42, false, { tint: stone });
+  };
+
+  World.prototype._buildCaveEntrance = function (cv) {
+    const rock = { color: '#686b62', alpha: 0.46 };
+    const x = cv.x, y = cv.y;
+    // A dark tinted low wall reads as a cave mouth, framed by rock pillars
+    // and boulders, with a brazier lighting the entrance.
+    this._addWall('props/ruin-wall-low', x, y - 24, 0.7, 'low', {
+      flip: false, tint: { color: '#14110c', alpha: 0.92 },
+      shadow: { rx: 130, ry: 22, ox: 0, oy: 5, alpha: 0.4 },
+    });
+    this._addPillar('props/ruin-pillar-tall', x - 135, y - 6, 0.7, { tint: rock, r: 30, flip: false });
+    this._addPillar('props/ruin-pillar-tall', x + 135, y - 6, 0.7, { tint: rock, r: 30, flip: true });
+    this._addBoulder('props/rocks-mossy-boulders', x - 190, y + 16, 0.52, true, { tint: rock });
+    this._addBoulder('props/rocks-mossy-boulders', x + 190, y + 16, 0.5, false, { tint: rock });
+    // Brazier sits beside the trail end, clear of the road.
+    let ux = 0, uy = -1;
+    if (cv.trail && cv.trail.length >= 2) {
+      const a = cv.trail[cv.trail.length - 2], b = cv.trail[cv.trail.length - 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len > 0) { ux = dx / len; uy = dy / len; }
+    }
+    const nx = -uy, ny = ux;
+    this._addFire('props/brazier', x + nx * 130 + ux * 20, y + ny * 130 + uy * 20, 0.34, 'brazier', 1, { smoke: true });
+    this.landmarkFx.push({ type: 'cave', x: x, y: y, color: cv.glow || '#7fd4ff', name: cv.name });
+  };
+
+  World.prototype._buildCrossroads = function () {
+    const crosses = this.crossroads || [];
+    const postTint = { color: '#7a5a36', alpha: 0.72 };
+    const boardTint = { color: '#a67c4a', alpha: 0.55 };
+    for (let i = 0; i < crosses.length; i++) {
+      const c = crosses[i];
+      // Tinted short pillar reads as a weathered timber signpost; a tilted
+      // low-wall slab on top acts as the cross-arm direction board.
+      this._addPillar('props/ruin-pillar-short', c.x, c.y, 0.28, {
+        tint: postTint, r: 15, shadow: { rx: 26, ry: 8, ox: 2, oy: 3, alpha: 0.3 },
+      });
+      this._addProp('props/ruin-wall-low', c.x + 4, c.y - 70, 0.14, {
+        tint: boardTint, rot: (i % 2 === 0) ? -0.22 : 0.22, sortOff: 82,
+        shadow: { rx: 28, ry: 6, ox: 1, oy: 2, alpha: 0.24 },
+      });
+    }
   };
 
   // True when a tree/boulder can be placed at (x,y) without crowding the
@@ -1049,6 +1313,14 @@
       if (dx * dx + dy * dy < rr * rr) return false;
     }
     if (pathNear(x, y, 145 + pad)) return false;
+    if (this.nearLandmark(x, y, pad)) return false;
+    const fences = this.fenceProps || [];
+    for (let i = 0; i < fences.length; i++) {
+      const f = fences[i];
+      const dx = x - f.x, dy = y - f.y;
+      const rr = 72 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
     if (this.onFlagstone(x, y)) return false;
     return true;
   };
@@ -1112,6 +1384,19 @@
     this._addWall('props/ruin-wall-corner', sp.x + 388, sp.y + 250, WALL_SCALE * 1.02, 'corner', { flip: false });
     this._addPillar('props/ruin-pillar-tall', sp.x - 527, sp.y - 40, PILLAR_TALL_SCALE);
     this._addPillar('props/ruin-pillar-tall', sp.x + 523, sp.y - 20, PILLAR_TALL_SCALE);
+
+    // ---- far-visible landmarks, cave entrances, crossroads and funnel walls ----
+    const lms = this.landmarks || [];
+    for (let i = 0; i < lms.length; i++) {
+      const lm = lms[i];
+      if (lm.kind === 'tower') this._buildWatchtower(lm);
+      else if (lm.kind === 'dead_tree') this._buildDeadTree(lm);
+      else if (lm.kind === 'shrine') this._buildShrine(lm);
+      else if (lm.kind === 'signal_fire') this._buildSignalFire(lm);
+    }
+    for (let i = 0; i < this.caveEntrances.length; i++) this._buildCaveEntrance(this.caveEntrances[i]);
+    this._buildCrossroads();
+    this._buildFences();
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
@@ -1273,14 +1558,14 @@
     }
 
     // ---- campfires: spawn clearing, ruin yards, villages ----
-    this._addFire('props/campfire-stone-ring', sp.x - 152, sp.y - 80, 0.4, 'campfire', CAMPFIRE_ART_MUL);
+    this._addFire('props/campfire-stone-ring', sp.x - 152, sp.y - 80, 0.4, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, smokeBig: true });
     for (let i = 0; i < yardCenters.length; i++) {
       const f = yardCenters[i];
-      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL);
+      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL, { smoke: true });
     }
     for (let i = 0; i < villageCenters.length; i++) {
       const f = villageCenters[i];
-      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL);
+      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL, { smoke: true });
     }
 
     // ---- braziers: extraction approaches, village entries, bridge ends ----
@@ -1333,6 +1618,20 @@
           this._addPillar('props/ruin-pillar-short', ex + nx * (hw + 36) * side, ey + ny * (hw + 36) * side, PILLAR_SHORT_SCALE * 0.85);
           this._addFire('props/brazier', ex + BRIDGE_COS * 46 * e + nx * (hw + 30) * side,
             ey + BRIDGE_SIN * 46 * e + ny * (hw + 30) * side, 0.3, 'brazier');
+        }
+      }
+      // Tinted timber rail posts line both bridge edges so the deck reads as a
+      // funneled crossing. Decorative only (no colliders).
+      const railTint = { color: '#6b4d2e', alpha: 0.62 };
+      for (let side = -1; side <= 1; side += 2) {
+        for (let lx = -hl + 40; lx <= hl - 40; lx += 70) {
+          const ly = (hw - 6) * side;
+          const rx = BRIDGE.x + lx * BRIDGE_COS - ly * BRIDGE_SIN;
+          const ry = BRIDGE.y + lx * BRIDGE_SIN + ly * BRIDGE_COS;
+          this._addPillar('props/ruin-pillar-short', rx, ry, 0.13, {
+            tint: railTint, noCollider: true,
+            shadow: { rx: 10, ry: 4, ox: 1, oy: 2, alpha: 0.24 },
+          });
         }
       }
     }
@@ -1390,6 +1689,20 @@
         cs: BRIDGE_COS, sn: BRIDGE_SIN,
       });
     }
+    // Landmark stone pads: watchtowers, lit shrines and cave mouths sit on
+    // worn flagstone; signal fires clear a small stone hearth.
+    const lms = this.landmarks || [];
+    for (let i = 0; i < lms.length; i++) {
+      const lm = lms[i];
+      if (lm.kind === 'tower') patches.push(makeEllipse(lm.x, lm.y + 6, 122, 72, 0.08));
+      else if (lm.kind === 'shrine') patches.push(makeEllipse(lm.x, lm.y + 6, 134, 74, 0.06));
+      else if (lm.kind === 'signal_fire') patches.push(makeEllipse(lm.x, lm.y + 4, 98, 58, 0.1));
+    }
+    const caves = this.caveEntrances || [];
+    for (let i = 0; i < caves.length; i++) {
+      const cv = caves[i];
+      patches.push(makeEllipse(cv.x, cv.y + 8, 104, 60, 0.05));
+    }
     // Flagstone outcrops scattered through the woods, weighted by biome:
     // rocky highlands and old ruins are strewn with stone slabs, while the
     // bog and pine forest keep only a few.
@@ -1405,6 +1718,8 @@
       if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && this.riverNear(x, y, RIVER_SHORE + 40)) continue;
       if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + 40)) continue;
       if (this.mudAt && this.mudAt(x, y)) continue;
+      if (this.nearLandmark(x, y, 80)) continue;
+      if (pathNear(x, y, 150)) continue;
       const sizeMul = (b && b.id === 'highlands') ? 1.18 : 1;
       patches.push(makeEllipse(x, y, rx * sizeMul, ry * sizeMul, rot));
     }
@@ -1469,7 +1784,7 @@
     const fires = this.fireProps;
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
-      const radius = f.fireType === 'campfire' ? 150 : 78;
+      const radius = f.smokeBig ? 200 : (f.fireType === 'campfire' ? 150 : 78);
       const reach = radius + 10;
       if (f.x < qx0 - reach || f.x > qx1 + reach || f.y - 14 < qy0 - reach || f.y - 14 > qy1 + reach) continue;
       // Quick reject against the chunk rect itself (not the expanded query rect).
@@ -2046,7 +2361,7 @@
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
     const shaded = RS.Assets && RS.Assets.drawShadedAsset ? RS.Assets.drawShadedAsset : null;
     if (p.tint && shaded) {
-      shaded(ctx, p.key, p.tint.color, p.tint.alpha, p.x, p.y, p.scale, { flip: p.flip });
+      shaded(ctx, p.key, p.tint.color, p.tint.alpha, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
     } else if (draw) {
       draw(ctx, p.key, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
     } else {
@@ -2262,7 +2577,7 @@
       if (p.fireType) {
         c.fillStyle = p.fireType === 'campfire' ? mm.campfire : mm.brazier;
         c.beginPath();
-        c.arc(p.x, p.y, p.fireType === 'campfire' ? 110 : 80, 0, TAU);
+        c.arc(p.x, p.y, p.fireType === 'campfire' ? (p.smokeBig ? 150 : 110) : 80, 0, TAU);
         c.fill();
       } else if (p.ruinWall) {
         const b = biomeAt(p.x, p.y);
@@ -2280,6 +2595,67 @@
         c.fillStyle = bm.boulder || mm.boulder;
         c.fillRect(p.x - 50, p.y - 38, 100, 76);
       }
+    }
+
+    // Landmark markers: watchtower spires, giant dead trees, lit shrines.
+    // (Signal fires show as enlarged campfire dots in the prop loop above.)
+    const lms = this.landmarks || [];
+    for (let i = 0; i < lms.length; i++) {
+      const lm = lms[i];
+      if (lm.kind === 'tower') {
+        c.fillStyle = 'rgba(232,226,200,0.95)';
+        c.beginPath();
+        c.moveTo(lm.x, lm.y - 320);
+        c.lineTo(lm.x + 65, lm.y);
+        c.lineTo(lm.x - 65, lm.y);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffd166';
+        c.beginPath();
+        c.arc(lm.x, lm.y - 300, 46, 0, TAU);
+        c.fill();
+      } else if (lm.kind === 'dead_tree') {
+        c.fillStyle = 'rgba(214,206,182,0.95)';
+        c.beginPath();
+        c.arc(lm.x, lm.y - 60, 120, 0, TAU);
+        c.fill();
+        c.strokeStyle = 'rgba(30,26,18,0.7)';
+        c.lineWidth = 24;
+        c.stroke();
+      } else if (lm.kind === 'shrine') {
+        c.strokeStyle = '#ffd166';
+        c.lineWidth = 30;
+        c.beginPath();
+        c.arc(lm.x, lm.y, 95, 0, TAU);
+        c.stroke();
+        c.fillStyle = '#fff0b8';
+        c.beginPath();
+        c.arc(lm.x, lm.y, 42, 0, TAU);
+        c.fill();
+      }
+    }
+
+    // Cave entrances: dark mouth with a pale stone rim.
+    const caves = this.caveEntrances || [];
+    for (let i = 0; i < caves.length; i++) {
+      const cv = caves[i];
+      c.fillStyle = 'rgba(20,17,12,0.95)';
+      c.strokeStyle = 'rgba(220,210,180,0.9)';
+      c.lineWidth = 26;
+      c.beginPath();
+      c.ellipse(cv.x, cv.y, 96, 62, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+
+    // Crossroads signpost markers.
+    const crosses = this.crossroads || [];
+    c.fillStyle = 'rgba(240,216,160,0.95)';
+    for (let i = 0; i < crosses.length; i++) {
+      const cr = crosses[i];
+      c.beginPath();
+      c.arc(cr.x, cr.y, 46, 0, TAU);
+      c.fill();
     }
 
     // Extraction wards.

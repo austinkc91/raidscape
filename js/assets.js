@@ -346,6 +346,7 @@
     ctx.save();
     if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
     ctx.translate(x, y);
+    if (opts.rot) ctx.rotate(opts.rot);
     if (opts.flip) ctx.scale(-1, 1);
     ctx.scale(s, s);
     ctx.drawImage(cv, 0, 0, a.w, a.h, -ax, -ay, a.w, a.h);
