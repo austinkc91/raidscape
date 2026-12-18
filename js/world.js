@@ -156,8 +156,9 @@
     [[5032, 5522], [4700, 5000], [4500, 4700], [4300, 4900], [4100, 5300], [3800, 5600], [3500, 6000]],
     // Bridge west end -> Westwood Gate (west rim).
     [[5032, 5522], [4300, 6100], [3400, 6700], [2400, 7200], [1700, 7600], [1400, 8000]],
-    // Lumber Village -> Oldwood Gate (north-west rim).
-    [[3500, 2960], [3100, 2200], [3000, 1600], [3400, 1100], [3600, 900]],
+    // Lumber Village -> Oldwood Gate (north-west rim): leaves through the
+    // town's north gate, then bends north-west toward the gate.
+    [[3500, 2960], [3500, 2500], [3500, 2030], [3500, 1780], [3200, 1630], [3000, 1600], [3400, 1100], [3600, 900]],
     // East lane -> Emberwatch Gate (late-opening east gate).
     [[21400, 7990], [21400, 7500], [21300, 7200]],
     // East lane / Ruined Chapel spur -> Duskwood Gate (late-opening south-east gate).
@@ -220,7 +221,7 @@
     { pts: PATH_LINES[8], seg: 3, count: 2 },  // Reliquary road
     { pts: PATH_LINES[21], seg: 1, count: 2 }, // Wolf Matriarch road
     { pts: PATH_LINES[11], seg: 1, count: 2 }, // Stilt Village road
-    { pts: PATH_LINES[15], seg: 2, count: 2 }, // Oldwood Gate road
+    { pts: PATH_LINES[15], seg: 5, count: 2 }, // Oldwood Gate road
     { pts: PATH_LINES[18], seg: 2, count: 2 }, // Mirefen Gate road
     { pts: PATH_LINES[17], seg: 1, count: 2 }, // Duskwood Gate road
     { pts: PATH_LINES[1], seg: 6, count: 2 },  // east lane
@@ -233,6 +234,82 @@
     { pts: RS.LANDMARKS && RS.LANDMARKS[0] ? RS.LANDMARKS[0].trail : null, seg: 1, count: 2 },
     { pts: RS.LANDMARKS && RS.LANDMARKS[1] ? RS.LANDMARKS[1].trail : null, seg: 1, count: 2 },
   ];
+
+  // ---- OSRS-style town layout ---------------------------------------------
+  // Resolves RS.VILLAGES entries into world-space curtain walls, corner towers,
+  // gate piers and paving lanes. Collision (world.js), the 3D wall/cobble
+  // meshes (scene3d.js) and the minimap all consume this one layout.
+  function townFaceRot(face) {
+    switch (face) {
+      case 'north': return Math.PI;
+      case 'east': return -Math.PI / 2;
+      case 'west': return Math.PI / 2;
+      default: return 0;
+    }
+  }
+
+  function townLayout(v) {
+    const T = RS.TOWN || {};
+    const H = T.wallHalf || 470;
+    const PW = T.pierW || 36;
+    const gates = (v.gates || []).map(function (g) {
+      const half = g.half || 112;
+      const cx = g.cx || 0;
+      const off = half + PW / 2;
+      const gy = g.dir === 'north' ? v.y - H : v.y + H;
+      return {
+        dir: g.dir, cx: cx, half: half, pierOff: off,
+        pierW: PW, pierD: PW + 8, cut: half + PW,
+        piers: [
+          { x: v.x + cx - off, y: gy, side: g.dir === 'north' ? 'N' : 'S', gate: g.dir, mirror: -1 },
+          { x: v.x + cx + off, y: gy, side: g.dir === 'north' ? 'N' : 'S', gate: g.dir, mirror: 1 },
+        ],
+      };
+    });
+    const towers = [
+      { x: v.x - H, y: v.y - H, corner: 'NW' },
+      { x: v.x + H, y: v.y - H, corner: 'NE' },
+      { x: v.x - H, y: v.y + H, corner: 'SW' },
+      { x: v.x + H, y: v.y + H, corner: 'SE' },
+    ];
+    const wallRuns = [];
+    const southGate = gates.filter(function (g) { return g.dir === 'south'; })[0];
+    const northGate = gates.filter(function (g) { return g.dir === 'north'; })[0];
+    if (southGate) {
+      wallRuns.push({ side: 'S', x0: -H, x1: southGate.cx - southGate.cut, y: v.y + H });
+      wallRuns.push({ side: 'S', x0: southGate.cx + southGate.cut, x1: H, y: v.y + H });
+    } else {
+      wallRuns.push({ side: 'S', x0: -H, x1: H, y: v.y + H });
+    }
+    if (northGate) {
+      wallRuns.push({ side: 'N', x0: -H, x1: northGate.cx - northGate.cut, y: v.y - H });
+      wallRuns.push({ side: 'N', x0: northGate.cx + northGate.cut, x1: H, y: v.y - H });
+    } else {
+      wallRuns.push({ side: 'N', x0: -H, x1: H, y: v.y - H });
+    }
+    wallRuns.push({ side: 'W', x: v.x - H, y0: -H, y1: H });
+    wallRuns.push({ side: 'E', x: v.x + H, y0: -H, y1: H });
+    const paving = T.paving || { halfX: 260, halfY: 200, cornerR: 72, cell: 32 };
+    const southCx = southGate ? southGate.cx : 0;
+    const lanes = [
+      { dir: 'south', half: T.laneHalf || 62, cx: southCx },
+      { dir: 'north', half: T.laneHalfNorth || 52, cx: northGate ? northGate.cx : 0, open: !!northGate },
+    ];
+    return {
+      v: v, x: v.x, y: v.y, H: H, wallH: T.wallH || 76, wallTh: T.wallTh || 32,
+      towerR: T.towerR || 44, towerH: T.towerH || 118,
+      pierW: PW, pierH: T.pierH || 120,
+      gates: gates, towers: towers, wallRuns: wallRuns, paving: paving, lanes: lanes,
+    };
+  }
+
+  // True when (x,y) sits inside a town's walled footprint (expanded by `pad`).
+  function inTown(v, x, y, pad) {
+    const H = ((RS.TOWN && RS.TOWN.wallHalf) || 470) + (pad || 0);
+    return Math.abs(x - v.x) <= H && Math.abs(y - v.y) <= H;
+  }
+  RS.World = RS.World || {};
+  RS.World.inTown = inTown;
 
   // ---- chunked scatter cache constants ----
   const CHUNK = 1024;
@@ -459,6 +536,8 @@
     this.dungeons = RS.DUNGEONS || this.caveEntrances;
     this.crossroads = RS.CROSSROADS || [];
     this.landmarkFx = [];
+    this.townLayouts = (RS.VILLAGES || []).map(townLayout);
+    this.townLights = [];
     this.floorPatches = [];
     this.ruinWalls = [];
     this.fireProps = [];
@@ -629,9 +708,7 @@
         if (dx * dx + dy * dy < (l.radius + 80) * (l.radius + 80)) return true;
       }
       for (let i = 0; i < villages.length; i++) {
-        const v = villages[i];
-        const dx = x - v.x, dy = y - v.y;
-        if (dx * dx + dy * dy < 520 * 520) return true;
+        if (inTown(villages[i], x, y, 60)) return true;
       }
       for (let i = 0; i < buildings.length; i++) {
         const b = buildings[i];
@@ -1352,10 +1429,7 @@
     }
     const villages = RS.VILLAGES || [];
     for (let i = 0; i < villages.length; i++) {
-      const v = villages[i];
-      const dx = x - v.x, dy = y - v.y;
-      const rr = 530 + pad;
-      if (dx * dx + dy * dy < rr * rr) return false;
+      if (inTown(villages[i], x, y, 90 + pad)) return false;
     }
     const buildings = this.buildings || [];
     for (let i = 0; i < buildings.length; i++) {
@@ -1431,34 +1505,191 @@
       yardCenters.push({ x: rx0 + rw * 0.5, y: ry1 + 100, scale: 0.36 });
     }
 
-    // ---- villages: timber-framed cottages (thatch, slate and ruined) facing
-    // the village square, with a campfire and braziers in the centre ----
-    const villages = RS.VILLAGES || [];
-    const villageCenters = [];
-    for (let vi = 0; vi < villages.length; vi++) {
-      const v = villages[vi];
-      for (let h = 0; h < v.huts.length; h++) {
-        const hx = v.huts[h][0], hy = v.huts[h][1];
-        // Front of the cottage (+Z) faces the village centre.
-        const rot = Math.atan2(-(v.x - hx), (v.y - hy));
-        const style = ((vi + h) % 4 === 3) ? 'ruined'
-          : (((vi + h) % 2) ? 'slate' : 'thatch');
-        const key = 'props/village-hut-' + style;
-        this._addProp(key, hx, hy, 1, {
-          rot: rot,
-          shadow: { rx: 150, ry: 26, ox: 4, oy: 8, alpha: 0.34 },
+    // ---- OSRS-style walled towns ------------------------------------------
+    // Each town is a cobbled square ringed by timber-framed inn/tavern,
+    // smithy (forge + anvil), guardhouse or chapel, cottages and market stalls,
+    // enclosed by a low stone curtain wall with round corner towers and open
+    // road gates. All collision footprints match the 3D meshes in scene3d.js.
+    const towns = this.townLayouts || [];
+    const T = RS.TOWN || {};
+    const fp = T.footprints || {};
+    const shadowByKey = {
+      'props/town-inn-saw': { rx: 176, ry: 28, ox: 5, oy: 9, alpha: 0.34 },
+      'props/town-inn-fish': { rx: 176, ry: 28, ox: 5, oy: 9, alpha: 0.34 },
+      'props/town-guardhouse': { rx: 166, ry: 26, ox: 5, oy: 9, alpha: 0.34 },
+      'props/town-chapel': { rx: 162, ry: 26, ox: 5, oy: 9, alpha: 0.34 },
+      'props/town-smithy': { rx: 160, ry: 26, ox: 5, oy: 9, alpha: 0.34 },
+      'props/town-stall-produce': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
+      'props/town-stall-fish': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
+      'props/town-stall-cloth': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
+      'props/town-stall-goods': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
+      'props/town-bench': { rx: 34, ry: 11, ox: 2, oy: 4, alpha: 0.3 },
+      'props/town-lamppost': { rx: 15, ry: 9, ox: 2, oy: 4, alpha: 0.28 },
+    };
+    for (let ti = 0; ti < towns.length; ti++) {
+      const layout = towns[ti];
+      const v = layout.v;
+      const vx = v.x, vy = v.y;
+      // Curtain-wall segment colliders (between gate piers).
+      for (let i = 0; i < layout.wallRuns.length; i++) {
+        const r = layout.wallRuns[i];
+        if (r.side === 'S' || r.side === 'N') {
+          const len = r.x1 - r.x0;
+          if (len <= 0) continue;
+          this._addCollider({
+            x: vx + (r.x0 + r.x1) / 2, y: r.y,
+            w: len, h: layout.wallTh + 2,
+            br: Math.hypot(len, layout.wallTh + 2) / 2,
+          });
+        } else {
+          const len = r.y1 - r.y0;
+          this._addCollider({
+            x: r.x, y: vy + (r.y0 + r.y1) / 2,
+            w: layout.wallTh + 2, h: len,
+            br: Math.hypot(layout.wallTh + 2, len) / 2,
+          });
+        }
+      }
+      // Round corner towers.
+      for (let i = 0; i < layout.towers.length; i++) {
+        const tw = layout.towers[i];
+        this._addCollider({ x: tw.x, y: tw.y, r: layout.towerR - 2 });
+      }
+      // Gate piers, their lanterns, and the flanking braziers just outside.
+      for (let gi = 0; gi < layout.gates.length; gi++) {
+        const g = layout.gates[gi];
+        for (let p = 0; p < g.piers.length; p++) {
+          const pier = g.piers[p];
+          this._addCollider({
+            x: pier.x, y: pier.y,
+            w: g.pierW, h: g.pierD,
+            br: Math.hypot(g.pierW, g.pierD) / 2,
+          });
+          this.townLights.push({
+            x: pier.x, y: pier.y, h: layout.pierH + 16, r: 92,
+            color: '#ffd98a', kind: 'lantern',
+            ph: ti * 1.7 + p * 2.1 + gi * 1.3,
+          });
+        }
+        const gy = g.dir === 'north' ? vy - layout.H - 48 : vy + layout.H + 48;
+        const bxOff = 166;
+        this._addFire('props/brazier', vx + g.cx - bxOff, gy, 0.34, 'brazier');
+        this._addFire('props/brazier', vx + g.cx + bxOff, gy, 0.34, 'brazier');
+      }
+      // Well or fountain at the heart of the cobbled square.
+      if (v.fountain) {
+        const f = v.fountain;
+        const fx = vx + f.x, fy = vy + f.y;
+        const fpt = fp[f.key] || { r: 48 };
+        this._addProp(f.key, fx, fy, 1, {
+          rot: 0,
+          shadow: { rx: 54, ry: 16, ox: 2, oy: 6, alpha: 0.34 },
         });
-        // Tight world-aligned bounds around the rotated cottage footprint.
-        const c = Math.cos(rot), sn = Math.sin(rot);
-        const halfW = 155 * Math.abs(c) + 115 * Math.abs(sn);
-        const halfD = 155 * Math.abs(sn) + 115 * Math.abs(c);
+        this._addCollider({ x: fx, y: fy, r: fpt.r });
+        this.townLights.push({
+          x: fx, y: fy, h: f.key === 'props/town-fountain' ? 64 : 44,
+          r: 128, color: f.key === 'props/town-fountain' ? '#8fe6ff' : '#ffe2a4',
+          kind: f.key === 'props/town-fountain' ? 'fountain' : 'well',
+          ph: ti * 2.3,
+        });
+      }
+      // Town campfire: the safe-rest spot in the cobbled square.
+      if (v.campfire) {
+        const cf = v.campfire;
+        this._addFire('props/campfire-stone-ring', vx + cf.x, vy + cf.y,
+          cf.scale || 0.38, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, safeR: 110 });
+      }
+      // Buildings: inn/tavern, smithy, guardhouse/chapel and cottages.
+      const buildings = v.buildings || [];
+      for (let bi = 0; bi < buildings.length; bi++) {
+        const b = buildings[bi];
+        const rot = townFaceRot(b.face || 'south');
+        const bx = vx + b.x, by = vy + b.y;
+        const fpt = fp[b.key] || { hw: 150, hd: 115 };
+        this._addProp(b.key, bx, by, 1, {
+          rot: rot,
+          shadow: shadowByKey[b.key] || { rx: 150, ry: 26, ox: 4, oy: 8, alpha: 0.34 },
+        });
+        const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+        const halfW = fpt.hw * cs + fpt.hd * sn;
+        const halfD = fpt.hw * sn + fpt.hd * cs;
         this._addCollider({
-          x: hx, y: hy - 6,
-          w: halfW * 2, h: halfD * 2,
+          x: bx, y: by, w: halfW * 2, h: halfD * 2,
+          br: Math.hypot(halfW * 2, halfD * 2) / 2,
+        });
+        // Smithy forge hearth: flame-only anchor matched to the 3D forge bowl
+        // at local (-82, 92) on the building (front-left as it faces the square).
+        if (b.key === 'props/town-smithy') {
+          const lx = -82, lz = 88;
+          const fx = bx + lx * Math.cos(rot) - lz * Math.sin(rot);
+          const fy = by + lx * Math.sin(rot) + lz * Math.cos(rot);
+          this._addFire('props/brazier', fx, fy, 0.7, 'brazier', 1, {
+            fireOnly: true, noCollider: true, fireH: 47, glowMul: 1.6,
+          });
+        } else if (b.key === 'props/town-inn-saw' || b.key === 'props/town-inn-fish') {
+          // Warm door lantern over the tavern entrance (local 54, 126).
+          const lx = 54, lz = 126;
+          const fx = bx + lx * Math.cos(rot) - lz * Math.sin(rot);
+          const fy = by + lx * Math.sin(rot) + lz * Math.cos(rot);
+          this.townLights.push({
+            x: fx, y: fy, h: 110, r: 74, color: '#ffd98a', kind: 'lantern',
+            ph: ti * 1.9 + bi * 1.3,
+          });
+        }
+      }
+      // Wooden market stalls with colourful cloth awnings.
+      const stalls = v.stalls || [];
+      for (let si = 0; si < stalls.length; si++) {
+        const s = stalls[si];
+        const rot = townFaceRot(s.face || 'south');
+        const sx = vx + s.x, sy = vy + s.y;
+        const fpt = fp[s.key] || { hw: 55, hd: 46 };
+        this._addProp(s.key, sx, sy, 1, {
+          rot: rot,
+          shadow: shadowByKey[s.key] || { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
+        });
+        const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+        const halfW = fpt.hw * cs + fpt.hd * sn;
+        const halfD = fpt.hw * sn + fpt.hd * cs;
+        this._addCollider({
+          x: sx, y: sy, w: halfW * 2, h: halfD * 2,
           br: Math.hypot(halfW * 2, halfD * 2) / 2,
         });
       }
-      villageCenters.push({ x: v.x, y: v.y, scale: 0.38 });
+      // Wooden benches around the square.
+      const benches = v.benches || [];
+      for (let bi = 0; bi < benches.length; bi++) {
+        const b = benches[bi];
+        const rot = townFaceRot(b.face || 'north');
+        const bx = vx + b.x, by = vy + b.y;
+        const fpt = fp['props/town-bench'] || { hw: 40, hd: 16 };
+        this._addProp('props/town-bench', bx, by, 1, {
+          rot: rot,
+          shadow: shadowByKey['props/town-bench'],
+        });
+        const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+        const halfW = fpt.hw * cs + fpt.hd * sn;
+        const halfD = fpt.hw * sn + fpt.hd * cs;
+        this._addCollider({
+          x: bx, y: by, w: halfW * 2, h: halfD * 2,
+          br: Math.hypot(halfW * 2, halfD * 2) / 2,
+        });
+      }
+      // Warm lampposts at the corners of the cobbled square.
+      const lamps = v.lamps || [];
+      for (let li = 0; li < lamps.length; li++) {
+        const l = lamps[li];
+        const lx = vx + l.x, ly = vy + l.y;
+        this._addProp('props/town-lamppost', lx, ly, 1, {
+          rot: (li % 2) ? Math.PI / 2 : -Math.PI / 2,
+          shadow: shadowByKey['props/town-lamppost'],
+        });
+        this._addCollider({ x: lx, y: ly, r: 10 });
+        this.townLights.push({
+          x: lx, y: ly, h: 90, r: 96, color: '#ffd98a', kind: 'lantern',
+          ph: ti * 3.1 + li * 1.6,
+        });
+      }
     }
 
     // ---- spawn clearing ruins: four wall fragments + two tall gate pillars ----
@@ -1694,12 +1925,9 @@
       const f = yardCenters[i];
       this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL, { smoke: true });
     }
-    for (let i = 0; i < villageCenters.length; i++) {
-      const f = villageCenters[i];
-      this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL, { smoke: true });
-    }
+    // (Town campfires and gate-flanking braziers are placed in the town loop.)
 
-    // ---- braziers: extraction approaches, village entries, bridge ends ----
+    // ---- braziers: extraction approaches, bridge ends ----
     const braziers = [
       // Moon Gate approach.
       { x: 11680, y: 760, scale: 0.34 },
@@ -1732,12 +1960,6 @@
       { x: 11080, y: 7120, scale: 0.34 },
       { x: 16620, y: 4520, scale: 0.34 },
       { x: 16980, y: 4520, scale: 0.34 },
-      // Lumber Village entries.
-      { x: 3200, y: 2900, scale: 0.34 },
-      { x: 3800, y: 2900, scale: 0.34 },
-      // Stilt Village entries.
-      { x: 6520, y: 11340, scale: 0.34 },
-      { x: 7280, y: 11340, scale: 0.34 },
     ];
     if (BRIDGE) {
       const hl = BRIDGE.length / 2, hw = BRIDGE.width / 2;
@@ -1792,12 +2014,16 @@
     patches.push(makeEllipse(this.spawn.x + 10, this.spawn.y + 30, 86, 58, 0));
     const sc = RS.STARTER_CAMP;
     if (sc) patches.push(makeEllipse(sc.x, sc.y, 135, 96, 0.18));
-    // Village flagstone pads.
-    const villages = RS.VILLAGES || [];
-    for (let i = 0; i < villages.length; i++) {
-      const v = villages[i];
-      patches.push(makeEllipse(v.x, v.y, 430, 330, 0.08));
-      patches.push(makeEllipse(v.x - 140, v.y + 60, 190, 130, -0.25));
+    // Town ground pads: one wide flat ellipse per town that levels the cobbled
+    // square, curtain walls and corner towers. `town: true` tells the 3D pad
+    // mesh, minimap and legacy 2D pad loops to skip it (towns draw their own
+    // cobblestone paving and walls).
+    const towns = RS.VILLAGES || [];
+    for (let i = 0; i < towns.length; i++) {
+      const v = towns[i];
+      const e = makeEllipse(v.x, v.y, (RS.TOWN && RS.TOWN.padR) || 720, (RS.TOWN && RS.TOWN.padR) || 720, 0);
+      e.town = true;
+      patches.push(e);
     }
     // Bridge deck (rotated stone deck).
     if (BRIDGE) {
@@ -1841,6 +2067,11 @@
       if (this.mudAt && this.mudAt(x, y)) continue;
       if (this.nearLandmark(x, y, 80)) continue;
       if (pathNear(x, y, 150)) continue;
+      let inTownArea = false;
+      for (let ti = 0; ti < towns.length; ti++) {
+        if (inTown(towns[ti], x, y, 80)) { inTownArea = true; break; }
+      }
+      if (inTownArea) continue;
       const sizeMul = (b && b.id === 'highlands') ? 1.18 : 1;
       patches.push(makeEllipse(x, y, rx * sizeMul, ry * sizeMul, rot));
     }
@@ -2391,11 +2622,76 @@
     }
     ctx.restore();
 
+    // ---- OSRS-style towns (legacy 2D fallback): cobbled square + lanes ----
+    const townList = RS.VILLAGES || [];
+    const townLays = this.townLayouts || [];
+    for (let ti = 0; ti < townList.length; ti++) {
+      const v = townList[ti];
+      const lay = townLays[ti];
+      if (!lay) continue;
+      const P = lay.paving;
+      const reach = lay.H + 60;
+      if (v.x + reach < sx || v.x - reach > ex || v.y + reach < sy || v.y - reach > ey) continue;
+      ctx.save();
+      // dirt halo
+      ctx.fillStyle = dirt;
+      ctx.globalAlpha = 0.34;
+      ctx.fillRect(v.x - P.halfX - 26, v.y - P.halfY - 26, P.halfX * 2 + 52, P.halfY * 2 + 52);
+      // cobbled paving (rounded rect + lanes)
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = '#c9bfa4';
+      ctx.beginPath();
+      const rr = P.cornerR;
+      ctx.moveTo(v.x - P.halfX + rr, v.y - P.halfY);
+      ctx.lineTo(v.x + P.halfX - rr, v.y - P.halfY);
+      ctx.quadraticCurveTo(v.x + P.halfX, v.y - P.halfY, v.x + P.halfX, v.y - P.halfY + rr);
+      ctx.lineTo(v.x + P.halfX, v.y + P.halfY - rr);
+      ctx.quadraticCurveTo(v.x + P.halfX, v.y + P.halfY, v.x + P.halfX - rr, v.y + P.halfY);
+      ctx.lineTo(v.x - P.halfX + rr, v.y + P.halfY);
+      ctx.quadraticCurveTo(v.x - P.halfX, v.y + P.halfY, v.x - P.halfX, v.y + P.halfY - rr);
+      ctx.lineTo(v.x - P.halfX, v.y - P.halfY + rr);
+      ctx.quadraticCurveTo(v.x - P.halfX, v.y - P.halfY, v.x - P.halfX + rr, v.y - P.halfY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#b7ac92';
+      for (let li = 0; li < lay.lanes.length; li++) {
+        const ln = lay.lanes[li];
+        if (!ln.open && ln.dir === 'north') continue;
+        const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.H;
+        const y1 = ln.dir === 'south' ? v.y + lay.H : v.y - P.halfY;
+        ctx.fillRect(v.x + ln.cx - ln.half, y0, ln.half * 2, y1 - y0);
+      }
+      // stone wall ring
+      ctx.fillStyle = '#d8ccb0';
+      ctx.strokeStyle = '#4a4032';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < lay.wallRuns.length; i++) {
+        const r = lay.wallRuns[i];
+        if (r.side === 'S' || r.side === 'N') {
+          ctx.fillRect(v.x + r.x0, r.y - lay.wallTh / 2, r.x1 - r.x0, lay.wallTh);
+        } else {
+          ctx.fillRect(r.x - lay.wallTh / 2, v.y + r.y0, lay.wallTh, r.y1 - r.y0);
+        }
+      }
+      // corner towers
+      ctx.fillStyle = '#efe4c6';
+      ctx.strokeStyle = '#5c5040';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < lay.towers.length; i++) {
+        const tw = lay.towers[i];
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, lay.towerR, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // ---- flagstone pads (dirt halo, then cracked stone), culled ----
     const patches = this.floorPatches;
     for (let i = 0; i < patches.length; i++) {
       const e = patches[i];
-      if (e.kind === 'bridge') continue;
+      if (e.kind === 'bridge' || e.town) continue;
       const reach = Math.max(e.rx, e.ry) + 32;
       if (e.x + reach < sx || e.x - reach > ex || e.y + reach < sy || e.y - reach > ey) continue;
       ctx.save();
@@ -2408,7 +2704,7 @@
     }
     for (let i = 0; i < patches.length; i++) {
       const e = patches[i];
-      if (e.kind === 'bridge') continue;
+      if (e.kind === 'bridge' || e.town) continue;
       const reach = Math.max(e.rx, e.ry) + 2;
       if (e.x + reach < sx || e.x - reach > ex || e.y + reach < sy || e.y - reach > ey) continue;
       ctx.save();
@@ -2673,10 +2969,11 @@
       c.stroke();
     }
 
-    // Flagstone pads, tinted by the biome they sit in.
+    // Flagstone pads, tinted by the biome they sit in (town pads are skipped —
+    // towns paint their own cobbled paving below).
     for (let i = 0; i < this.floorPatches.length; i++) {
       const e = this.floorPatches[i];
-      if (e.kind === 'bridge') continue;
+      if (e.kind === 'bridge' || e.town) continue;
       const b = biomeAt(e.x, e.y);
       const bm = (b && b.theme && b.theme.minimap) || mm;
       c.fillStyle = bm.patch || mm.patch;
@@ -2692,6 +2989,104 @@
       c.rotate(BRIDGE.angle);
       c.fillStyle = mm.wall;
       c.fillRect(-BRIDGE.length / 2, -BRIDGE.width / 2, BRIDGE.length, BRIDGE.width);
+      c.restore();
+    }
+
+    // OSRS-style towns: cobbled square, wall ring with open gate gaps, round
+    // corner towers, coloured roof blocks and the well/fountain at the centre.
+    const townCols = {
+      'props/town-inn-saw': '#c25a40',
+      'props/town-inn-fish': '#4f8f9e',
+      'props/town-guardhouse': '#9aa7a0',
+      'props/town-chapel': '#54739e',
+      'props/town-smithy': '#7b9bc8',
+      'props/village-hut-thatch': '#ddae52',
+      'props/village-hut-slate': '#6585b4',
+      'props/village-hut-red': '#c25a40',
+      'props/town-stall-produce': '#8fc45a',
+      'props/town-stall-fish': '#5fc4e8',
+      'props/town-stall-cloth': '#d68a5a',
+      'props/town-stall-goods': '#d8b25c'
+    };
+    const townList = RS.VILLAGES || [];
+    const tlays = this.townLayouts || [];
+    const fp = (RS.TOWN && RS.TOWN.footprints) || {};
+    for (let ti = 0; ti < townList.length; ti++) {
+      const v = townList[ti];
+      const lay = tlays[ti];
+      if (!lay) continue;
+      c.save();
+      // cobbled square + lanes
+      c.fillStyle = 'rgba(214, 204, 178, 0.96)';
+      const P = lay.paving;
+      c.fillRect(v.x - P.halfX, v.y - P.halfY, P.halfX * 2, P.halfY * 2);
+      c.fillStyle = 'rgba(198, 186, 158, 0.92)';
+      for (let li = 0; li < lay.lanes.length; li++) {
+        const ln = lay.lanes[li];
+        if (!ln.open && ln.dir === 'north') continue;
+        const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.H;
+        const y1 = ln.dir === 'south' ? v.y + lay.H : v.y - P.halfY;
+        c.fillRect(v.x + ln.cx - ln.half, y0, ln.half * 2, y1 - y0);
+      }
+      // wall ring (stone) with the gate openings left open
+      c.strokeStyle = '#efe4c6';
+      c.lineWidth = 100;
+      c.lineCap = 'butt';
+      c.beginPath();
+      for (let i = 0; i < lay.wallRuns.length; i++) {
+        const r = lay.wallRuns[i];
+        if (r.side === 'S' || r.side === 'N') {
+          c.moveTo(v.x + r.x0, r.y);
+          c.lineTo(v.x + r.x1, r.y);
+        } else {
+          c.moveTo(r.x, v.y + r.y0);
+          c.lineTo(r.x, v.y + r.y1);
+        }
+      }
+      c.stroke();
+      // corner towers
+      c.fillStyle = '#f5ecd0';
+      c.strokeStyle = '#5c5040';
+      c.lineWidth = 40;
+      for (let i = 0; i < lay.towers.length; i++) {
+        const tw = lay.towers[i];
+        c.beginPath();
+        c.arc(tw.x, tw.y, lay.towerR * 1.12, 0, TAU);
+        c.fill();
+        c.stroke();
+      }
+      // building roof blocks
+      for (let bi = 0; bi < v.buildings.length; bi++) {
+        const b = v.buildings[bi];
+        const rot = townFaceRot(b.face || 'south');
+        const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+        const fpt = fp[b.key] || { hw: 150, hd: 115 };
+        const hw = fpt.hw * cs + fpt.hd * sn;
+        const hd = fpt.hw * sn + fpt.hd * cs;
+        c.fillStyle = townCols[b.key] || '#b8a888';
+        c.fillRect(v.x + b.x - hw, v.y + b.y - hd, hw * 2, hd * 2);
+      }
+      // market stall canopies
+      for (let si = 0; si < v.stalls.length; si++) {
+        const s = v.stalls[si];
+        const rot = townFaceRot(s.face || 'south');
+        const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+        const fpt = fp[s.key] || { hw: 55, hd: 46 };
+        const hw = fpt.hw * cs + fpt.hd * sn;
+        const hd = fpt.hw * sn + fpt.hd * cs;
+        c.fillStyle = townCols[s.key] || '#d8b25c';
+        c.fillRect(v.x + s.x - hw, v.y + s.y - hd, hw * 2, hd * 2);
+      }
+      // well / fountain at the heart of the square
+      if (v.fountain) {
+        c.fillStyle = v.fountain.key === 'props/town-fountain' ? '#5fc4e8' : '#ffe9a8';
+        c.beginPath();
+        c.arc(v.x + v.fountain.x, v.y + v.fountain.y, 86, 0, TAU);
+        c.fill();
+        c.strokeStyle = '#5c5040';
+        c.lineWidth = 32;
+        c.stroke();
+      }
       c.restore();
     }
 
