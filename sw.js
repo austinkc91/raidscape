@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v4';
+  const CACHE_VERSION = 'v6';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -21,6 +21,7 @@
     'js/utils.js',
     'js/items.js',
     'js/data.js',
+    'js/regions.js',
     'js/assets.js',
     'js/skills.js',
     'js/save.js',
@@ -39,6 +40,7 @@
     'js/pause.js',
     'js/settings.js',
     'js/home.js',
+    'js/front.js',
     'js/main.js',
     UPDATE_SRC,
     'assets/art/anims/fx-fireball-impact.png',
@@ -209,7 +211,20 @@
     return url.pathname === scopePath || /\/index\.html$/.test(url.pathname);
   }
 
+  // Code files (HTML/JS/CSS/JSON/manifest) get a unique query so GitHub Pages'
+  // CDN (max-age=600) can't hand back a stale copy right after a deploy.
+  // Images/audio keep normal fetching. The cache key stays the plain URL.
+  function isCode(url) {
+    return url.pathname.endsWith('/') || /\.(html|js|css|json|webmanifest)$/.test(url.pathname);
+  }
   function safeFetch(request) {
+    const url = new URL(request.url);
+    if (isCode(url)) {
+      url.searchParams.set('__cb', Date.now().toString(36));
+      return fetch(url.href, { cache: 'no-store', credentials: 'same-origin' }).catch(function () {
+        return fetch(request);
+      });
+    }
     return fetch(request, { cache: 'no-store' }).catch(function () {
       return fetch(request);
     });

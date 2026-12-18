@@ -14,6 +14,7 @@
     titleTime: 0,
     lastBeep: 0,
     zonesWereInside: [],
+    zonesWereOpen: [],
     enduranceDist: 0,
   };
 
@@ -120,6 +121,7 @@
     RS.Pause.close();
     RS.LootUI.close();
     if (RS.Settings) RS.Settings.close();
+    if (RS.Front) RS.Front.close();
     if (input) input.reset();
     RS.Render.resetParticles();
     RS.Home.show();
@@ -133,6 +135,7 @@
     RS.Home.hide();
     RS.LootUI.close();
     if (RS.Settings) RS.Settings.close();
+    if (RS.Front) RS.Front.close();
     if (input) input.reset();
     RS.Render.resetParticles();
     setScreen('title');
@@ -156,13 +159,18 @@
     }
     if (!plan) { goHome(); return false; }
     RS.Audio.deploy();
-    RS.Skills.startSession();
+    const region = RS.Regions ? RS.Regions.get((opts && opts.region) || 'isle') : null;
+    const modifier = RS.Modifiers ? RS.Modifiers.get((opts && opts.modifier) || 'standard') : null;
+    if (RS.Skills) {
+      RS.Skills.setRaidXpMul(region && region.xpMul ? region.xpMul : 1);
+      RS.Skills.startSession();
+    }
     state.enduranceDist = 0;
 
     const seed = (opts && opts.seed != null)
       ? (((opts.seed >>> 0) || 1))
       : (((Math.random() * 0xffffffff) >>> 0) || 1);
-    world = RS.World.generate(seed);
+    world = RS.World.generate(seed, region, modifier);
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
       armor: plan.armorDef,
@@ -171,7 +179,7 @@
     camera = new RS.Camera();
     camera.snap(player.x, player.y);
     camera.clampTo(world, W, H);
-    raid = new RS.Raid();
+    raid = new RS.Raid(region, modifier);
     combat = new RS.Combat(world, player, raid, camera, seed);
     lootSys = new RS.LootSystem(world, player, raid, camera, {
       weaponId: plan.weaponId,
@@ -192,8 +200,10 @@
 
     state.lastBeep = 0;
     state.zonesWereInside = raid.zones.map(function () { return false; });
+    state.zonesWereOpen = raid.zones.map(function (z) { return z.open !== false; });
     RS.Pause.close();
     if (RS.Settings) RS.Settings.close();
+    if (RS.Front) RS.Front.close();
     input.reset();
     RS.Render.resetParticles();
     RS.Home.hide();
@@ -262,12 +272,71 @@
       timeLeft: raid.timeLeft,
       kills: raid.kills,
     };
+    const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
+    const region = raid.region || (RS.Regions ? RS.Regions.get('isle') : null);
+    const mod = raid.modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
+    summary.regionId = region ? region.id : 'isle';
+    summary.regionName = region ? region.name : '';
+    summary.modifierId = mod ? mod.id : 'standard';
+    summary.modifierName = mod ? mod.name : '';
+    summary.bonusLines = [];
+
+    if (outcome === 'extracted') {
+      const bonusLines = summary.bonusLines;
+      let bonusCoins = 0;
+      const rewardMul = (region && region.rewardMul ? region.rewardMul : 1) *
+        (mod && mod.rewardMul ? mod.rewardMul : 1);
+      if (rewardMul > 1 && summary.value > 0) {
+        const bonus = Math.round(summary.value * (rewardMul - 1));
+        if (bonus > 0) {
+          bonusCoins += bonus;
+          const pct = Math.round((rewardMul - 1) * 100);
+          bonusLines.push({
+            label: 'Loot value bonus (+' + pct + '%)',
+            value: '+' + RS.Items.fmtValue(bonus),
+            tone: 'accent',
+          });
+        }
+      }
+      if (mod && mod.xpBonus && mod.xpBonus.length && RS.Skills) {
+        for (let i = 0; i < mod.xpBonus.length; i++) {
+          const xb = mod.xpBonus[i];
+          RS.Skills.addXp(xb.skill, xb.xp, { xpMul: 1 });
+        }
+      }
+      if (RS.Contracts && RS.Save && RS.Save.recordContract) {
+        const contract = RS.Contracts.today();
+        if (contract && !RS.Contracts.isCompletedToday() &&
+            RS.Contracts.meets(summary, summary.regionId, contract)) {
+          const ccoins = contract.rewardCoins || 0;
+          bonusCoins += ccoins;
+          bonusLines.push({
+            label: 'Daily contract · ' + contract.title,
+            value: '+' + RS.Items.fmtValue(ccoins),
+            tone: 'accent',
+          });
+          if (RS.Skills && contract.rewardXp) {
+            for (let i = 0; i < contract.rewardXp.length; i++) {
+              const rx = contract.rewardXp[i];
+              RS.Skills.addXp(rx.skill, rx.xp, { xpMul: 1 });
+            }
+          }
+          RS.Save.recordContract(RS.Contracts.dayKey());
+        }
+      }
+      if (bonusCoins > 0 && RS.Save && RS.Save.addToStash) {
+        RS.Save.addToStash([{ id: 'coins', count: bonusCoins }], true);
+        summary.bonusCoins = bonusCoins;
+      }
+    }
     if (outcome === 'extracted' && RS.Skills) {
       RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }
     const xpSummary = RS.Skills ? RS.Skills.sessionSummary() : null;
-    if (RS.Skills) RS.Skills.endSession();
-    const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
+    if (RS.Skills) {
+      RS.Skills.endSession();
+      RS.Skills.setRaidXpMul(1);
+    }
     const saveData = RS.Save.recordRaid(outcome, stats, summary);
     RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
     setScreen('result');
@@ -319,9 +388,16 @@
         }
         if (lootSys) lootSys.update(dt, input);
 
-        // zone enter bursts
+        // zone enter bursts and late-portal openings
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
+          if (z.open && !state.zonesWereOpen[i]) {
+            RS.Render.burstEmbers(z.x, z.y, 18);
+            RS.Render.spawnFloat(z.name.toUpperCase() + ' OPEN', z.x, z.y - 46, '#b8ffcc', 20);
+            RS.Audio.portalOpen();
+            RS.UI.showHint(z.name + ' has opened — a new gate awaits', 4);
+            state.zonesWereOpen[i] = true;
+          }
           if (z.inside && !state.zonesWereInside[i]) {
             RS.Render.burstEmbers(z.x, z.y, 10);
             RS.Audio.extractStart();
@@ -362,6 +438,8 @@
     ctx.scale(zoom, zoom);
     ctx.translate(-cx, -cy);
     titleWorld.draw(ctx, cx, cy, W / zoom, H / zoom);
+    RS.Render.drawHotZones(ctx, titleWorld.dangerZones, state.time);
+    RS.Render.drawLairs(ctx, titleWorld.bossLairs, state.time, null);
     RS.Render.drawZones(ctx, { zones: titleZones, activeZone: null }, state.time);
     ctx.restore();
     RS.Render.drawFireGlows(ctx, W, H, dpr, titleWorld, titleCam, ox, oy, state.time, zoom);
@@ -387,6 +465,8 @@
     // Painted forest ground, extraction rings, telegraphs and ambient
     // particles sit beneath the y-sorted actor layer.
     world.drawGround(ctx, cx, cy, vw, vh);
+    RS.Render.drawHotZones(ctx, world.dangerZones, state.time);
+    RS.Render.drawLairs(ctx, world.bossLairs, state.time, combat);
     RS.Render.drawZones(ctx, raid, state.time);
     if (combat) combat.drawTelegraphs(ctx, state.time);
     RS.Render.drawParticles(ctx, state.time);
@@ -551,6 +631,7 @@
     RS.Audio.applySettings();
     wireAudioUnlock();
     RS.Home.init();
+    if (RS.Front && RS.Front.init) RS.Front.init({ goHome: goHome, deploy: deploy });
     input = new RS.Input(canvas);
     api.input = input;
     api.deploy = deploy;
@@ -598,7 +679,14 @@
         raid.fail('mia');
       }
     };
-    RS.Home.onDeploy = function () { deploy({ strict: true }); };
+    RS.Home.onDeploy = function () {
+      if (RS.Front) {
+        RS.Front.open();
+        setScreen('select');
+      } else {
+        deploy({ strict: true });
+      }
+    };
     RS.Home.onTitle = function () { goTitle(); };
 
     resize();
@@ -629,7 +717,8 @@
       RS.Audio.unlock();
       // Redeploy uses the current loadout when valid; otherwise deploy()'s
       // non-strict fallback equips a spare stash weapon or emergency issue.
-      deploy();
+      const frontState = RS.Front && RS.Front.state ? RS.Front.state : null;
+      deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId } : undefined);
     });
 
     window.addEventListener('keydown', function (e) {
@@ -657,7 +746,10 @@
       api.titleWorld = titleWorld;
       titleCam = new RS.Camera();
       titleZones = RS.ZONES.map(function (z) {
-        return { id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius, progress: 0, inside: false };
+        return {
+          id: z.id, code: z.code, name: z.name, x: z.x, y: z.y, radius: z.radius,
+          progress: 0, inside: false, open: true, opensAfter: 0, openAt: 0,
+        };
       });
       resize();
       last = performance.now();

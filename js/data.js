@@ -33,11 +33,150 @@
   };
 
   // Extraction wards. Coordinates are world pixels (centre of the ward).
+  // Eight green portals ring the forest. `opensAfter` (fraction of raid
+  // duration) keeps three of them sealed until late in the raid — they show a
+  // locked amber ring and a countdown, then open with a warning chime.
   RS.ZONES = [
-    { id: 'north', code: 'A', name: 'Moon Gate',     x: 12000, y: 520,   radius: 84 },
-    { id: 'east',  code: 'B', name: 'Vesper Shrine', x: 23300, y: 8000,  radius: 84 },
-    { id: 'south', code: 'C', name: 'Ashen Gate',    x: 10400, y: 15400, radius: 84 },
+    { id: 'north',      code: 'A', name: 'Moon Gate',        x: 12000, y: 520,   radius: 84 },
+    { id: 'east',       code: 'B', name: 'Vesper Shrine',    x: 23300, y: 8000,  radius: 84 },
+    { id: 'south',      code: 'C', name: 'Ashen Gate',       x: 10400, y: 15400, radius: 84 },
+    { id: 'west',       code: 'D', name: 'Westwood Gate',    x: 1400,  y: 8000,  radius: 84 },
+    { id: 'oldwood',    code: 'E', name: 'Oldwood Gate',     x: 3600,  y: 900,   radius: 84 },
+    { id: 'emberwatch', code: 'F', name: 'Emberwatch Gate',  x: 21300, y: 7200,  radius: 84, opensAfter: 0.45 },
+    { id: 'duskwood',   code: 'G', name: 'Duskwood Gate',    x: 20500, y: 14000, radius: 84, opensAfter: 0.6 },
+    { id: 'mirefen',    code: 'H', name: 'Mirefen Gate',     x: 15600, y: 14800, radius: 84, opensAfter: 0.7 },
   ];
+
+  // Boss lairs: three marked clearings in the woods, each home to one of the
+  // Whispering Woods bosses. A boss wakes inside its lair ring and fights
+  // there; once slain the lair ring dims on the minimap and in the world.
+  RS.BOSS_LAIRS = [
+    { id: 'goblin_warlord', boss: 'goblin_warlord', name: 'Goblin Warlord',  short: 'Warlord',   x: 8700,  y: 2900, radius: 560, color: '#ff6a4a' },
+    { id: 'elder_treant',   boss: 'elder_treant',   name: 'Elder Treant',    short: 'Treant',    x: 10900, y: 6500, radius: 560, color: '#8fe4a0' },
+    { id: 'wolf_matriarch', boss: 'wolf_matriarch', name: 'Wolf Matriarch',  short: 'Matriarch', x: 16800, y: 3900, radius: 560, color: '#9cc7ff' },
+  ];
+
+  // ------------------------------------------------------------ danger zones
+  // The forest is split into named territories with clear danger tiers:
+  //   safe  — the drop-point clearing (lighter packs, plain loot)
+  //   mid   — the open forest lanes between ruins (standard packs)
+  //   hot   — glowing orange-ring pockets around the richest ruin yards:
+  //           denser, tougher packs, extra chests, higher-tier loot rolls.
+  // Coordinates are world pixels (centre of the territory circle) spread
+  // across the 24,000 x 16,000 Whispering Woods region.
+  RS.ZONE_TIERS = {
+    safe: {
+      rank: 0, label: 'SAFE', color: '#8fe4a0',
+      enemyMul: 0.8, eliteBoost: false, champCut: 0.10, eliteCut: 0.25, soloElite: 0.18,
+      hpMul: 1.0, dmgMul: 1.0,
+      lootTierBonus: 0, extraRolls: 0,
+      containerBaseTier: 1, containerTierBonus: 0,
+      chests: 1, shrines: 0, lockers: 0,
+      oreNodes: 0, scrapNodes: 0, nodeYieldBonus: 0,
+    },
+    mid: {
+      rank: 1, label: 'MID', color: '#ffd166',
+      enemyMul: 1.0, eliteBoost: false, champCut: 0.16, eliteCut: 0.40, soloElite: 0.25,
+      hpMul: 1.12, dmgMul: 1.08,
+      lootTierBonus: 0, extraRolls: 0,
+      containerBaseTier: 2, containerTierBonus: 0,
+      chests: 1, shrines: 1, lockers: 0,
+      oreNodes: 1, scrapNodes: 1, nodeYieldBonus: 0,
+    },
+    hot: {
+      rank: 2, label: 'HOT', color: '#ff8a4c',
+      enemyMul: 1.3, eliteBoost: true, champCut: 0.30, eliteCut: 0.60, soloElite: 0.40,
+      hpMul: 1.3, dmgMul: 1.18,
+      lootTierBonus: 1, extraRolls: 1,
+      containerBaseTier: 2, containerTierBonus: 1,
+      chests: 2, shrines: 2, lockers: 1,
+      oreNodes: 2, scrapNodes: 1, nodeYieldBonus: 1,
+    },
+  };
+
+  RS.DANGER_ZONES = [
+    // Hot zones: glowing orange rings around the richest ruin pockets.
+    { id: 'emberdeep',  name: 'Emberdeep Hollow',   short: 'Ember',   tier: 'hot',  x: 15040, y: 3500,  radius: 2000 },
+    { id: 'bloodfen',   name: 'Bloodfen Barrow',    short: 'Blood',   tier: 'hot',  x: 17120, y: 11600, radius: 2000 },
+    { id: 'witchlight', name: 'Witchlight Ossuary', short: 'Witch',   tier: 'hot',  x: 2240,  y: 5340,  radius: 2000 },
+    // Mid zones: open forest lanes and the secondary ruin yards.
+    { id: 'mossback',   name: 'Mossback Downs',     short: 'Mossback', tier: 'mid', x: 9800,  y: 3000,  radius: 1800 },
+    { id: 'wardens',    name: "Warden's March",     short: 'Wardens', tier: 'mid',  x: 6450,  y: 7600,  radius: 2200 },
+    { id: 'reliquary',  name: 'Reliquary Fen',      short: 'Reliq',   tier: 'mid',  x: 4200,  y: 11500, radius: 2200 },
+    { id: 'mirefen',    name: 'Mirefen Hollow',     short: 'Mire',    tier: 'mid',  x: 10000, y: 13800, radius: 1600 },
+    // Safe zone: the drop-point clearing and its outskirts.
+    { id: 'haven',      name: "Wayfarer's Rest",    short: 'Haven',   tier: 'safe', x: 11900, y: 8000,  radius: 1500 },
+  ];
+
+  RS.DangerZones = {
+    tiers: RS.ZONE_TIERS,
+    list: RS.DANGER_ZONES,
+    // Clone the base territory layout for a region, applying its zone names.
+    forRegion: function (region) {
+      const names = region && region.zoneNames;
+      if (!names) return RS.DANGER_ZONES;
+      return RS.DANGER_ZONES.map(function (z) {
+        const copy = Object.assign({}, z);
+        const n = names[z.id];
+        if (n) {
+          if (typeof n === 'string') copy.name = n;
+          else {
+            copy.name = n.name || copy.name;
+            copy.short = n.short || copy.short;
+          }
+        }
+        return copy;
+      });
+    },
+    tierOf: function (zone) {
+      return RS.ZONE_TIERS[(zone && zone.tier) || 'mid'] || RS.ZONE_TIERS.mid;
+    },
+    // Highest danger tier containing the point; falls back to the nearest
+    // territory (normalised by radius) so every point maps to a zone.
+    at: function (zones, x, y) {
+      zones = zones || RS.DANGER_ZONES;
+      if (!zones || !zones.length) return null;
+      let best = null, bestRank = -1, bestDist = Infinity;
+      let nearest = null, nearestNorm = Infinity;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const d = Math.hypot(x - z.x, y - z.y);
+        if (d <= z.radius) {
+          const rank = RS.ZONE_TIERS[z.tier] ? RS.ZONE_TIERS[z.tier].rank : 1;
+          if (rank > bestRank || (rank === bestRank && d < bestDist)) {
+            best = z;
+            bestRank = rank;
+            bestDist = d;
+          }
+        }
+        const norm = d / (z.radius || 1);
+        if (norm < nearestNorm) {
+          nearestNorm = norm;
+          nearest = z;
+        }
+      }
+      return best || nearest;
+    },
+  };
+
+  // Zone pack roster: one pack group per territory in zone order within each
+  // tier. Hot zones field tougher enemy types, larger packs and the mini-boss.
+  RS.ZONE_PACKS = {
+    safe: [
+      [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 2 }],
+    ],
+    mid: [
+      [{ type: 'skeleton', count: 2 }, { type: 'goblin', count: 2 }],       // Mossback Downs
+      [{ type: 'zombie', count: 2 }, { type: 'raider', count: 1 }],         // Warden's March
+      [{ type: 'skeleton', count: 2 }, { type: 'wraith', count: 1 }],       // Reliquary Fen
+      [{ type: 'spider', count: 2 }, { type: 'goblin', count: 1 }],         // Mirefen Hollow
+    ],
+    hot: [
+      [{ type: 'cultist', count: 2 }, { type: 'raider', count: 1 }, { type: 'skeleton', count: 2 }],        // Emberdeep Hollow
+      [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }, { type: 'lich', count: 1 }], // Bloodfen Barrow
+      [{ type: 'skeleton', count: 3 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }],           // Witchlight Ossuary
+    ],
+  };
 
   RS.SPAWN = { x: 11900, y: 8000 };
 
@@ -248,6 +387,7 @@
     },
     lich: {
       name: 'Lich of the Hollow', kind: 'lich', elite: true, boss: true,
+      rankLabel: 'Mini-boss', rankColor: '#d8b4ff',
       hp: 320, r: 27, speed: 92, accel: 600, turn: 5,
       sight: 540, fov: 2.4, closeSense: 120, loseTime: 5.0,
       alertRadius: 680, knockResist: 0.25, lootTier: 4,
@@ -261,6 +401,56 @@
         },
       },
     },
+    // Whispering Woods bosses. Each guards a marked lair, telegraphs a heavy
+    // ground slam with a long windup, and lobs secondary bolts while closing.
+    goblin_warlord: {
+      name: 'Goblin Warlord', kind: 'goblin_warlord', elite: true, boss: true,
+      fxColor: '#ff8a4c',
+      hp: 360, r: 24, speed: 190, accel: 1400, turn: 8,
+      sight: 520, fov: 2.5, closeSense: 110, loseTime: 4.5,
+      alertRadius: 620, knockResist: 0.35, lootTier: 4,
+      attack: {
+        kind: 'heavy', range: 350, windup: 0.95, telegraphLock: 0.62,
+        radius: 110, damage: 32, cooldown: 2.5,
+        secondary: {
+          kind: 'ranged', range: 520, damage: 9, cooldown: 2.0,
+          burst: 2, burstGap: 0.14, boltSpeed: 760, spread: 0.08, boltR: 3.8,
+          glow: '#ff9a4c', accuracy: 0.88,
+        },
+      },
+    },
+    elder_treant: {
+      name: 'Elder Treant', kind: 'elder_treant', elite: true, boss: true,
+      fxColor: '#9be8a4',
+      hp: 480, r: 30, speed: 70, accel: 480, turn: 4,
+      sight: 520, fov: 2.4, closeSense: 130, loseTime: 5.5,
+      alertRadius: 660, knockResist: 0.2, lootTier: 4,
+      attack: {
+        kind: 'heavy', range: 380, windup: 1.3, telegraphLock: 0.66,
+        radius: 136, damage: 38, cooldown: 3.2,
+        secondary: {
+          kind: 'ranged', range: 540, damage: 10, cooldown: 2.4,
+          burst: 3, burstGap: 0.15, boltSpeed: 680, spread: 0.10, boltR: 4.2,
+          glow: '#9be8a4', accuracy: 0.85,
+        },
+      },
+    },
+    wolf_matriarch: {
+      name: 'Wolf Matriarch', kind: 'wolf_matriarch', elite: true, boss: true,
+      fxColor: '#9cc7ff',
+      hp: 400, r: 25, speed: 245, accel: 1800, turn: 10,
+      sight: 560, fov: 2.6, closeSense: 120, loseTime: 4.2,
+      alertRadius: 620, knockResist: 0.3, lootTier: 4,
+      attack: {
+        kind: 'heavy', range: 340, windup: 0.9, telegraphLock: 0.55,
+        radius: 96, damage: 30, cooldown: 2.2,
+        secondary: {
+          kind: 'ranged', range: 480, damage: 8, cooldown: 1.8,
+          burst: 2, burstGap: 0.12, boltSpeed: 840, spread: 0.07, boltR: 3.6,
+          glow: '#9cc7ff', accuracy: 0.9,
+        },
+      },
+    },
   };
 
   // Elite / champion promotion used when spawning packs. Elites get a gold name
@@ -269,7 +459,7 @@
     normal:    { label: '',         color: '#f1e7cf', hpMul: 1.0, dmgMul: 1.0, scale: 1.00, tierBonus: 0 },
     elite:     { label: 'Elite',    color: '#ffd166', hpMul: 1.7, dmgMul: 1.30, scale: 1.14, tierBonus: 1 },
     champion:  { label: 'Champion', color: '#ffd166', hpMul: 2.5, dmgMul: 1.50, scale: 1.28, tierBonus: 1 },
-    boss:      { label: 'Mini-boss', color: '#ffcf40', hpMul: 1.0, dmgMul: 1.0, scale: 1.00, tierBonus: 0 },
+    boss:      { label: 'Boss',     color: '#ffcf40', hpMul: 1.0, dmgMul: 1.0, scale: 1.16, tierBonus: 2 },
   };
 
   RS.CHAMPION_AFFIXES = [

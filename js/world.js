@@ -118,6 +118,22 @@
     [[10850, 12450], [9700, 12550], [8500, 12900], [7300, 13150], [6000, 13350], [5200, 13550], [4500, 13800]],
     // West lane spur up the river's west bank toward the stone mine.
     [[5032, 5522], [4700, 5000], [4500, 4700], [4300, 4900], [4100, 5300], [3800, 5600], [3500, 6000]],
+    // Bridge west end -> Westwood Gate (west rim).
+    [[5032, 5522], [4300, 6100], [3400, 6700], [2400, 7200], [1700, 7600], [1400, 8000]],
+    // Lumber Village -> Oldwood Gate (north-west rim).
+    [[3500, 2960], [3100, 2200], [3000, 1600], [3400, 1100], [3600, 900]],
+    // East lane -> Emberwatch Gate (late-opening east gate).
+    [[21400, 7990], [21400, 7500], [21300, 7200]],
+    // East lane / Ruined Chapel spur -> Duskwood Gate (late-opening south-east gate).
+    [[19500, 11900], [20000, 12600], [20300, 13300], [20500, 14000]],
+    // South lane -> Mirefen Gate (late-opening south gate).
+    [[10850, 12450], [12000, 13000], [13200, 13600], [14400, 14200], [15600, 14800]],
+    // North lane -> Goblin Warlord lair (south-east of the Haunted Mill lane).
+    [[11780, 4400], [10800, 3900], [9800, 3500], [8700, 2900]],
+    // North lane -> Elder Treant lair (north of the drop point).
+    [[11840, 6900], [11400, 6700], [10900, 6500]],
+    // Haunted Mill yard front -> Wolf Matriarch lair (east woods).
+    [[15040, 3600], [15900, 3750], [16800, 3900]],
   ];
 
   // ---- path segments + bounding info for fast culling/exclusion ----
@@ -179,7 +195,6 @@
     SCATTER_META[key] = m;
     return m;
   }
-
   // ---------- small helpers ----------
   function dist(x0, y0, x1, y1) {
     return Math.hypot(x1 - x0, y1 - y0);
@@ -192,6 +207,82 @@
     if (t < 0) t = 0; else if (t > 1) t = 1;
     const ex = ax + dx * t - px, ey = ay + dy * t - py;
     return ex * ex + ey * ey;
+  }
+
+  function clampX(v) { return Math.max(80, Math.min(WW - 80, v)); }
+  function clampY(v) { return Math.max(80, Math.min(WH - 80, v)); }
+
+  // Auto lanes from the drop point out to each ward and each ruin yard front.
+  function buildRegionPaths(region) {
+    const sp = region.spawn;
+    const out = [];
+    function lane(tx, ty) {
+      const dx = tx - sp.x, dy = ty - sp.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const off = len > 700 ? 64 : 28;
+      const pts = [];
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4;
+        const wob = Math.sin(t * Math.PI) * off;
+        pts.push([sp.x + dx * t + nx * wob, sp.y + dy * t + ny * wob]);
+      }
+      return pts;
+    }
+    for (let i = 0; i < region.zones.length; i++) {
+      out.push(lane(region.zones[i].x, region.zones[i].y));
+    }
+    for (let i = 0; i < region.buildings.length; i++) {
+      const b = region.buildings[i];
+      const cx = ((b.x0 + b.x1 + 1) / 2) * TILE;
+      const fy = (b.y1 + 1) * TILE + 72;
+      out.push(lane(cx, fy));
+    }
+    return out;
+  }
+
+  function pickWeightedKind(rng, kinds) {
+    if (!kinds || !kinds.length) return { key: 'props/tree-pine', r: 12, w: 1 };
+    let total = 0;
+    for (let i = 0; i < kinds.length; i++) total += kinds[i].w || 1;
+    let r = rng() * total;
+    for (let i = 0; i < kinds.length; i++) {
+      r -= (kinds[i].w || 1);
+      if (r <= 0) return kinds[i];
+    }
+    return kinds[kinds.length - 1];
+  }
+
+  function regionCampfires(region) {
+    const fires = [{ x: region.spawn.x - 152, y: region.spawn.y - 80, scale: 0.4 }];
+    for (let i = 0; i < region.buildings.length; i++) {
+      const b = region.buildings[i];
+      fires.push({
+        x: ((b.x0 + b.x1 + 1) / 2) * TILE,
+        y: (b.y1 + 1) * TILE + 100,
+        scale: 0.36,
+      });
+    }
+    return fires;
+  }
+
+  function regionBraziers(region) {
+    const out = [];
+    for (let i = 0; i < region.zones.length; i++) {
+      const z = region.zones[i];
+      out.push({ x: clampX(z.x - 110), y: clampY(z.y + 162), scale: 0.34 });
+      out.push({ x: clampX(z.x + 110), y: clampY(z.y + 162), scale: 0.34 });
+    }
+    return out;
+  }
+
+  function insideEllipse(px, py, e) {
+    const dx = px - e.x, dy = py - e.y;
+    const cs = Math.cos(e.rot || 0), sn = Math.sin(e.rot || 0);
+    const lx = dx * cs + dy * sn;
+    const ly = -dx * sn + dy * cs;
+    const nx = lx / e.rx, ny = ly / e.ry;
+    return nx * nx + ny * ny <= 1;
   }
 
   function smoothPolyline(c, pts) {
@@ -258,9 +349,15 @@
   // =====================================================================
   // World
   // =====================================================================
-  function World(seed) {
+  function World(seed, region, modifier) {
     seed = (seed >>> 0) || 1;
     this.seed = seed;
+    this.region = region || (RS.Regions && RS.Regions.get ? RS.Regions.get('isle') : null) || {
+      id: 'isle', spawn: RS.SPAWN, zones: RS.ZONES, buildings: RS.BUILDINGS,
+      packCamps: RS.PACK_CAMPS, population: RS.ENEMY_POPULATION, floorExtras: null,
+      theme: { grassFallback: '#33472a', dirtFallback: '#6b5a3c', flagFallback: '#7b7863', tint: null },
+    };
+    this.modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     this.cols = COLS;
     this.rows = ROWS;
     this.tile = TILE;
@@ -269,11 +366,24 @@
     this.tiles = new Uint8Array(COLS * ROWS);
     this.props = [];
     this.colliders = [];
-    this.spawn = { x: RS.SPAWN.x, y: RS.SPAWN.y };
+    this.spawn = { x: this.region.spawn.x, y: this.region.spawn.y };
+    this.zones = this.region.zones;
+    this.buildings = this.region.buildings;
+    this.packCamps = this.region.packCamps;
+    this.population = this.region.population;
+    this.zonePacks = this.region.zonePacks || RS.ZONE_PACKS;
+    this.dangerZones = RS.DangerZones ? RS.DangerZones.forRegion(this.region) : RS.DANGER_ZONES;
+    const lairSrc = this.region.bossLairs || RS.BOSS_LAIRS || [];
+    this.bossLairs = lairSrc.map(function (l) {
+      return {
+        id: l.id, boss: l.boss, name: l.name, short: l.short,
+        x: l.x, y: l.y, radius: l.radius, color: l.color, slain: false,
+      };
+    });
     this.doors = [];
     this.containers = [];
     this.nodes = [];
-    this.paths = PATH_LINES;
+    this.paths = this.region.paths || PATH_LINES;
     this.floorPatches = [];
     this.ruinWalls = [];
     this.fireProps = [];
@@ -664,11 +774,18 @@
       const rr = BRIDGE.length / 2 + 95 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
-    const zones = RS.ZONES || [];
+    const zones = this.zones || [];
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
       const dx = x - z.x, dy = y - z.y;
       const rr = z.radius + 110 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const lairs = this.bossLairs || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const dx = x - l.x, dy = y - l.y;
+      const rr = l.radius + 80 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
     {
@@ -676,7 +793,7 @@
       const rr = 430 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
-    const camps = RS.PACK_CAMPS || [];
+    const camps = this.packCamps || [];
     for (let i = 0; i < camps.length; i++) {
       const c = camps[i];
       const dx = x - c.x, dy = y - c.y;
@@ -690,8 +807,9 @@
       const rr = 530 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
     }
-    for (let i = 0; i < RS.BUILDINGS.length; i++) {
-      const b = RS.BUILDINGS[i];
+    const buildings = this.buildings || [];
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
       const x0 = b.x0 * TILE - 130 - pad, x1 = (b.x1 + 1) * TILE + 130 + pad;
       const y0 = b.y0 * TILE - 130 - pad, y1 = (b.y1 + 1) * TILE + 130 + pad;
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return false;
@@ -707,8 +825,8 @@
 
     // ---- ruin yards around the five building footprints ----
     const yardCenters = [];
-    for (let i = 0; i < RS.BUILDINGS.length; i++) {
-      const b = RS.BUILDINGS[i];
+    for (let i = 0; i < this.buildings.length; i++) {
+      const b = this.buildings[i];
       const rx0 = b.x0 * TILE;
       const ry0 = b.y0 * TILE;
       const rx1 = (b.x1 + 1) * TILE;
@@ -762,15 +880,16 @@
     this._addPillar('props/ruin-pillar-tall', sp.x + 523, sp.y - 20, PILLAR_TALL_SCALE);
 
     // ---- dense forest rim along all four edges ----
-    const borderKinds = [
-      { key: 'props/tree-pine', r: 12 },
-      { key: 'props/tree-pine-2', r: 15 },
-      { key: 'props/tree-oak', r: 22 },
-      { key: 'props/tree-dead', r: 13 },
+    const theme = this.region.theme || {};
+    const borderKinds = theme.rimKinds || [
+      { key: 'props/tree-pine', r: 12, w: 3 },
+      { key: 'props/tree-pine-2', r: 15, w: 3 },
+      { key: 'props/tree-oak', r: 22, w: 2 },
+      { key: 'props/tree-dead', r: 13, w: 1 },
     ];
     const rim = (x, y) => {
       if (RIVER && this.riverNear(x, y, RIVER_HW + 30)) return;
-      const k = borderKinds[Math.floor(rng() * borderKinds.length)];
+      const k = pickWeightedKind(rng, borderKinds);
       const s = k.key === 'props/tree-oak' ? 0.42 + rng() * 0.08 : 0.38 + rng() * 0.09;
       this._addTree(k.key, x, y, s, k.r, rng() < 0.5);
     };
@@ -799,12 +918,21 @@
     const copseCell = 520;
     const copseCols = Math.ceil(WW / copseCell);
     const copseRows = Math.ceil(WH / copseCell);
-    const TREE_KINDS = [
+    const defaultTreeKinds = [
       { key: 'props/tree-pine', r: 12, minS: 0.38, maxS: 0.46 },
       { key: 'props/tree-pine-2', r: 15, minS: 0.39, maxS: 0.48 },
       { key: 'props/tree-oak', r: 22, minS: 0.42, maxS: 0.50 },
       { key: 'props/tree-dead', r: 13, minS: 0.38, maxS: 0.46 },
     ];
+    function treeKindFor(key) {
+      if (key === 'props/tree-oak') return { key: key, r: 22, minS: 0.42, maxS: 0.50 };
+      if (key === 'props/tree-pine-2') return { key: key, r: 15, minS: 0.39, maxS: 0.48 };
+      if (key === 'props/tree-dead') return { key: key, r: 13, minS: 0.38, maxS: 0.46 };
+      return { key: key, r: 12, minS: 0.38, maxS: 0.46 };
+    }
+    const TREE_KINDS = (theme.groveKeys && theme.groveKeys.length)
+      ? theme.groveKeys.map(function (gk) { return treeKindFor(typeof gk === 'string' ? gk : gk.key); })
+      : defaultTreeKinds;
     for (let gy = 0; gy < copseRows; gy++) {
       for (let gx = 0; gx < copseCols; gx++) {
         const crng = cellRng(seed, gx, gy, 0x9e3779b1);
@@ -854,14 +982,41 @@
 
     // ---- braziers: extraction approaches, village entries, bridge ends ----
     const braziers = [
+      // Moon Gate approach.
       { x: 11680, y: 760, scale: 0.34 },
       { x: 12320, y: 760, scale: 0.34 },
+      // Vesper Shrine approach.
       { x: 22860, y: 7770, scale: 0.34 },
       { x: 22860, y: 8230, scale: 0.34 },
+      // Ashen Gate approach.
       { x: 10160, y: 15240, scale: 0.34 },
       { x: 10160, y: 15560, scale: 0.34 },
+      // Westwood Gate approach.
+      { x: 1520, y: 7700, scale: 0.34 },
+      { x: 1680, y: 8060, scale: 0.34 },
+      // Oldwood Gate approach.
+      { x: 3430, y: 1110, scale: 0.34 },
+      { x: 3670, y: 1150, scale: 0.34 },
+      // Emberwatch Gate approach.
+      { x: 21150, y: 7520, scale: 0.34 },
+      { x: 21480, y: 7520, scale: 0.34 },
+      // Duskwood Gate approach.
+      { x: 20340, y: 13720, scale: 0.34 },
+      { x: 20660, y: 13720, scale: 0.34 },
+      // Mirefen Gate approach.
+      { x: 15380, y: 14540, scale: 0.34 },
+      { x: 15780, y: 14540, scale: 0.34 },
+      // Boss lair thresholds.
+      { x: 8520, y: 3520, scale: 0.34 },
+      { x: 8880, y: 3520, scale: 0.34 },
+      { x: 10720, y: 7120, scale: 0.34 },
+      { x: 11080, y: 7120, scale: 0.34 },
+      { x: 16620, y: 4520, scale: 0.34 },
+      { x: 16980, y: 4520, scale: 0.34 },
+      // Lumber Village entries.
       { x: 3200, y: 2900, scale: 0.34 },
       { x: 3800, y: 2900, scale: 0.34 },
+      // Stilt Village entries.
       { x: 6520, y: 11340, scale: 0.34 },
       { x: 7280, y: 11340, scale: 0.34 },
     ];
@@ -892,8 +1047,8 @@
   World.prototype._buildFloorPatches = function (rng) {
     const patches = [];
     // Ruin yards: irregular flagstone pads (two overlapping ellipses per yard).
-    for (let i = 0; i < RS.BUILDINGS.length; i++) {
-      const b = RS.BUILDINGS[i];
+    for (let i = 0; i < this.buildings.length; i++) {
+      const b = this.buildings[i];
       const x0 = b.x0 * TILE, y0 = b.y0 * TILE;
       const x1 = (b.x1 + 1) * TILE, y1 = (b.y1 + 1) * TILE;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -902,9 +1057,15 @@
       patches.push(makeEllipse(cx + (rng() - 0.5) * 90, cy + rh * 0.14, rw * 0.24, rh * 0.24, (rng() - 0.5) * 0.4));
     }
     // Extraction wards sit on stone pads.
-    for (let i = 0; i < RS.ZONES.length; i++) {
-      const z = RS.ZONES[i];
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
       patches.push(makeEllipse(z.x, z.y, z.radius + 8, z.radius + 8, 0));
+    }
+    // Boss lairs sit on worn flagstone pads in the woods.
+    const lairs = this.bossLairs || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      patches.push(makeEllipse(l.x, l.y, l.radius * 0.86, l.radius * 0.62, 0));
     }
     // Spawn clearing flat and the starter camp pad beside it.
     patches.push(makeEllipse(this.spawn.x + 140, this.spawn.y + 190, 168, 112, 0.12));
@@ -976,7 +1137,16 @@
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
     const self = this;
     const seed = this.seed;
-    const zones = RS.ZONES || [];
+    const theme = this.region.theme || {};
+    const zones = this.zones || [];
+    const coverKeys = (theme.coverKeys && theme.coverKeys.length) ? theme.coverKeys : COVER_KEYS;
+    let coverWeightSum = 0;
+    for (let i = 0; i < coverKeys.length; i++) coverWeightSum += coverKeys[i].weight || 1;
+    const tuftCut = theme.tuftCut || 0.44;
+    const mixedCut = theme.mixedCut || 0.74;
+    const density = theme.decalTotal ? Math.min(1, theme.decalTotal / 1500) : 1;
+    const decalP = DECAL_P * density;
+    const coverP = COVER_P * density;
 
     function inZone(x, y, pad) {
       for (let i = 0; i < zones.length; i++) {
@@ -1074,7 +1244,7 @@
     for (let gy = dgy0; gy <= dgy1; gy++) {
       for (let gx = dgx0; gx <= dgx1; gx++) {
         const rng = cellRng(seed, gx, gy, 0x1b873593);
-        if (rng() > DECAL_P) continue;
+        if (rng() > decalP) continue;
         const x = gx * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
         const y = gy * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
         if (x < 12 || y < 12 || x > WW - 12 || y > WH - 12) continue;
@@ -1085,8 +1255,8 @@
           if (inZone(x, y, 4)) continue;
           const roll = r3;
           let key, alpha, scale;
-          if (roll < 0.44) key = DECAL_TUFTS[Math.floor(r4 * DECAL_TUFTS.length)];
-          else if (roll < 0.74) key = DECAL_MIXED[Math.floor(r4 * DECAL_MIXED.length)];
+          if (roll < tuftCut) key = DECAL_TUFTS[Math.floor(r4 * DECAL_TUFTS.length)];
+          else if (roll < mixedCut) key = DECAL_MIXED[Math.floor(r4 * DECAL_MIXED.length)];
           else key = DECAL_WHITE[Math.floor(r4 * DECAL_WHITE.length)];
           scale = 0.3 + r2 * 0.42;
           alpha = undefined;
@@ -1115,7 +1285,7 @@
     for (let gy = cgy0; gy <= cgy1; gy++) {
       for (let gx = cgx0; gx <= cgx1; gx++) {
         const rng = cellRng(seed, gx, gy, 0x2545f491);
-        if (rng() > COVER_P) continue;
+        if (rng() > coverP) continue;
         const x = gx * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
         const y = gy * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
         if (x < 40 || y < 40 || x > WW - 40 || y > WH - 40) continue;
@@ -1123,13 +1293,13 @@
         if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE + 8)) continue;
         if (self.isNearRuinWall(x, y, 30)) continue;
         const r2 = rng(), r3 = rng(), r4 = rng();
-        let r = r2 * COVER_WEIGHT_SUM;
-        let pickIdx = COVER_KEYS.length - 1;
-        for (let k = 0; k < COVER_KEYS.length; k++) {
-          r -= COVER_KEYS[k].weight;
+        let r = r2 * coverWeightSum;
+        let pickIdx = coverKeys.length - 1;
+        for (let k = 0; k < coverKeys.length; k++) {
+          r -= (coverKeys[k].weight || 1);
           if (r <= 0) { pickIdx = k; break; }
         }
-        const ck = COVER_KEYS[pickIdx];
+        const ck = coverKeys[pickIdx];
         const scale = ck.minS + r3 * (ck.maxS - ck.minS);
         const flip = r4 < 0.5;
         const m = scatterMeta(ck.key);
@@ -1208,13 +1378,16 @@
     const sx = Math.max(0, left), sy = Math.max(0, top);
     const ex = Math.min(WW, right), ey = Math.min(WH, bottom);
     if (ex <= sx || ey <= sy) return;
-    const dirt = getPattern(ctx, TILE_DIRT, '#6b5a3c');
-    const flag = getPattern(ctx, TILE_FLAG, '#7b7863');
+    const theme = this.region.theme || {};
+    const dirt = getPattern(ctx, theme.dirtKey || TILE_DIRT, theme.dirtFallback || '#6b5a3c');
+    const flag = getPattern(ctx, theme.flagKey || TILE_FLAG, theme.flagFallback || '#7b7863');
+    const patchDark = theme.patchDark || '#101d0a';
+    const patchLight = theme.patchLight || '#6f8c3c';
 
     // Mossy grass base — pattern anchored in world coordinates so the tile
     // texture scrolls naturally with the camera.
     ctx.save();
-    ctx.fillStyle = getPattern(ctx, TILE_GRASS, '#33472a');
+    ctx.fillStyle = getPattern(ctx, theme.grassKey || TILE_GRASS, theme.grassFallback || '#33472a');
     ctx.fillRect(sx, sy, ex - sx, ey - sy);
 
     // Soft moss patches, culled to the view rectangle.
@@ -1222,7 +1395,7 @@
       const m = this._mossPatches[i];
       if (m.x + m.r < sx || m.x - m.r > ex || m.y + m.r * 0.75 < sy || m.y - m.r * 0.75 > ey) continue;
       ctx.globalAlpha = m.dark ? 0.16 : 0.1;
-      ctx.fillStyle = m.dark ? '#101d0a' : '#6f8c3c';
+      ctx.fillStyle = m.dark ? patchDark : patchLight;
       ctx.beginPath();
       ctx.ellipse(m.x, m.y, m.r, m.r * 0.75, m.rot, 0, TAU);
       ctx.fill();
@@ -1421,6 +1594,17 @@
     if (right <= 0 || bottom <= 0 || left >= WW || top >= WH) return;
     this._drawBaseGround(ctx, left, top, right, bottom, camX, camY, viewW, viewH);
     this._drawScatterChunks(ctx, left, top, right, bottom);
+    const theme = this.region.theme || {};
+    if (theme.tint) {
+      const sx = Math.max(0, left), sy = Math.max(0, top);
+      const ex = Math.min(WW, right), ey = Math.min(WH, bottom);
+      if (ex > sx && ey > sy) {
+        ctx.save();
+        ctx.fillStyle = theme.tint;
+        ctx.fillRect(sx, sy, ex - sx, ey - sy);
+        ctx.restore();
+      }
+    }
   };
 
   World.prototype.draw = function (ctx, camX, camY, viewW, viewH) {
@@ -1444,18 +1628,28 @@
     const c = cv.getContext('2d');
     c.setTransform(S, 0, 0, S, X0, Y0);
 
+    const theme = this.region.theme || {};
+    const mm = theme.minimap || {
+      border: '#111d12', field: '#34462a',
+      path: 'rgba(186,158,108,0.78)', patch: 'rgba(146,140,118,0.72)',
+      wall: '#c9bda0', pillar: '#b9b09a', boulder: '#8a8978',
+      tree: '#26391d', deadTree: '#4b5640',
+      zoneFill: 'rgba(150,220,170,0.28)', zone: '#a8e6b4',
+      campfire: '#ff9d44', brazier: '#ffd27a',
+    };
+
     // Deep forest rim, then the mossy playable field.
-    c.fillStyle = '#111d12';
+    c.fillStyle = mm.border;
     c.fillRect(0, 0, WW, WH);
-    c.fillStyle = '#34462a';
+    c.fillStyle = mm.field;
     c.fillRect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
 
-    // Soft moss variation (normalised for the big world, 30 blobs).
+    // Soft field variation (normalised for the big world, 30 blobs).
     for (let i = 0; i < 30; i++) {
       const rng = U.mulberry32((this.seed + 17 * i) >>> 0);
       const x = (0.05 + rng() * 0.9) * WW;
       const y = (0.05 + rng() * 0.9) * WH;
-      c.fillStyle = i % 2 ? 'rgba(74,96,52,0.5)' : 'rgba(24,36,18,0.45)';
+      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.18)';
       c.beginPath();
       c.arc(x, y, 1400 + rng() * 2600, 0, TAU);
       c.fill();
@@ -1485,14 +1679,14 @@
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
       if (p.key.indexOf('tree-') === -1) continue;
-      c.fillStyle = p.key === 'props/tree-dead' ? '#4b5640' : '#26391d';
+      c.fillStyle = p.key === 'props/tree-dead' ? mm.deadTree : mm.tree;
       c.beginPath();
       c.arc(p.x, p.y, p.key === 'props/tree-oak' ? 78 : 52, 0, TAU);
       c.fill();
     }
 
     // Dirt lanes.
-    c.strokeStyle = 'rgba(186,158,108,0.78)';
+    c.strokeStyle = mm.path;
     c.lineWidth = 236;
     c.lineJoin = 'round';
     c.lineCap = 'round';
@@ -1502,7 +1696,7 @@
     }
 
     // Flagstone pads.
-    c.fillStyle = 'rgba(146,140,118,0.72)';
+    c.fillStyle = mm.patch;
     for (let i = 0; i < this.floorPatches.length; i++) {
       const e = this.floorPatches[i];
       if (e.kind === 'bridge') continue;
@@ -1516,36 +1710,36 @@
       c.save();
       c.translate(BRIDGE.x, BRIDGE.y);
       c.rotate(BRIDGE.angle);
-      c.fillStyle = '#c9bda0';
+      c.fillStyle = mm.wall;
       c.fillRect(-BRIDGE.length / 2, -BRIDGE.width / 2, BRIDGE.length, BRIDGE.width);
       c.restore();
     }
 
-    // Ruin walls, pillars, boulders and fires (amber).
+    // Ruin walls, pillars, boulders and fires.
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
       if (p.fireType) {
-        c.fillStyle = p.fireType === 'campfire' ? '#ff9d44' : '#ffd27a';
+        c.fillStyle = p.fireType === 'campfire' ? mm.campfire : mm.brazier;
         c.beginPath();
         c.arc(p.x, p.y, p.fireType === 'campfire' ? 110 : 80, 0, TAU);
         c.fill();
       } else if (p.ruinWall) {
-        c.fillStyle = '#c9bda0';
+        c.fillStyle = mm.wall;
         c.fillRect(p.x - p.halfW, p.y - 30, p.halfW * 2, 60);
       } else if (p.key.indexOf('pillar') !== -1) {
-        c.fillStyle = '#b9b09a';
+        c.fillStyle = mm.pillar;
         c.fillRect(p.x - 40, p.y - 50, 80, 100);
       } else if (p.key.indexOf('boulders') !== -1) {
-        c.fillStyle = '#8a8978';
+        c.fillStyle = mm.boulder;
         c.fillRect(p.x - 50, p.y - 38, 100, 76);
       }
     }
 
     // Extraction wards.
-    for (let i = 0; i < RS.ZONES.length; i++) {
-      const z = RS.ZONES[i];
-      c.fillStyle = 'rgba(150,220,170,0.30)';
-      c.strokeStyle = '#a8e6b4';
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      c.fillStyle = mm.zoneFill;
+      c.strokeStyle = mm.zone;
       c.lineWidth = 120;
       c.beginPath();
       c.arc(z.x, z.y, z.radius * 1.7, 0, TAU);
@@ -1561,7 +1755,7 @@
   };
 
   RS.World = World;
-  RS.World.generate = function (seed) { return new World(seed); };
+  RS.World.generate = function (seed, region, modifier) { return new World(seed, region, modifier); };
   RS.World.PLAY_MARGIN = PLAY_MARGIN;
   RS.World.pathNear = pathNear;
 })();

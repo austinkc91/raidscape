@@ -28,6 +28,15 @@
   const MM_S = MM_SIZE / 3200;
   const MM_Y0 = 19.2;
 
+  // '#rrggbb' -> rgba() string with the given alpha.
+  function hexA(hex, a) {
+    const h = String(hex || '').replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16) || 255;
+    const g = parseInt(h.substring(2, 4), 16) || 207;
+    const b = parseInt(h.substring(4, 6), 16) || 64;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
+  }
+
   // Reusable obstacle list for HUD-safe canvas overlays (extraction pointers/tags).
   const obstacles = [];
   let obstacleCount = 0;
@@ -56,6 +65,7 @@
   function init() {
     el.title = document.getElementById('title');
     el.base = document.getElementById('base');
+    el.select = document.getElementById('raid-select');
     el.rotateOverlay = document.getElementById('rotate-overlay');
     el.hud = document.getElementById('hud');
     el.deploy = document.getElementById('deploy');
@@ -134,6 +144,8 @@
     el.resultTitle = document.getElementById('result-title');
     el.resultSub = document.getElementById('result-sub');
     el.resultStats = document.getElementById('result-stats');
+    el.resultLoot = document.getElementById('result-loot');
+    el.resultBonus = document.getElementById('result-bonus');
     el.resultXp = document.getElementById('result-xp');
     el.resultReturn = document.getElementById('result-return');
     el.resultRedeploy = document.getElementById('result-redeploy');
@@ -686,6 +698,10 @@
       el.base.classList.toggle('hidden', name !== 'base');
       el.base.setAttribute('aria-hidden', name !== 'base');
     }
+    if (el.select) {
+      el.select.classList.toggle('hidden', name !== 'select');
+      el.select.setAttribute('aria-hidden', name !== 'select');
+    }
     el.hud.classList.toggle('hidden', name !== 'raid');
     el.hud.setAttribute('aria-hidden', name !== 'raid');
     el.result.classList.toggle('hidden', name !== 'result');
@@ -743,21 +759,53 @@
     else el.titleCareer.textContent = 'TOTAL LEVEL ' + total + '  ·  RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
   }
 
+  function rarityColor(key) {
+    const r = RS.RARITY && RS.RARITY[key];
+    return r && r.color ? r.color : '#c9bda0';
+  }
+
+  function lootRows(list, mode) {
+    if (!list || !list.length) {
+      return '<div class="rl-empty">' + (mode === 'lost' ? 'Nothing in the pack' : 'No loot recovered') + '</div>';
+    }
+    let h = '';
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      h += '<div class="rl-row">' +
+        '<span class="rl-dot" style="background:' + rarityColor(it.rarity) + '"></span>' +
+        '<span class="rl-name">' + escHtml(it.name) + '</span>' +
+        '<span class="rl-qty">×' + it.count + '</span>' +
+        '<span class="rl-val">' + RS.Items.fmtValue(it.value) + '</span>' +
+        '</div>';
+    }
+    return h;
+  }
+
+  function lootGroup(title, list, sumLabel, mode) {
+    return '<div class="rl-group' + (mode === 'lost' ? ' lost' : '') + '">' +
+      '<div class="rl-head"><span>' + title + '</span><span>' + sumLabel + '</span></div>' +
+      lootRows(list, mode) + '</div>';
+  }
+
   function showResult(outcome, raid, saveData, summary, xpSummary) {
     const extracted = outcome === 'extracted';
     const killed = outcome === 'killed';
     const val = summary ? RS.Items.fmtValue(summary.value) : '0 gp';
     const cnt = summary ? String(summary.count) : '0';
+    const regionName = summary && summary.regionName ? summary.regionName : '';
+    const modName = summary && summary.modifierName ? summary.modifierName : '';
     el.resultCard.classList.toggle('mia', !extracted);
     el.resultCard.classList.toggle('kia', killed);
     el.resultCard.classList.toggle('extracted', extracted);
-    el.resultKicker.textContent = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'YOU FELL IN THE RUINS' : 'TIME EXPIRED');
+    const outcomeKicker = extracted ? 'EXTRACTION COMPLETE' : (killed ? 'YOU FELL IN THE RUINS' : 'TIME EXPIRED');
+    el.resultKicker.textContent = regionName ? regionName.toUpperCase() + ' · ' + outcomeKicker : outcomeKicker;
     el.resultTitle.textContent = extracted ? 'EXTRACTED' : (killed ? 'KILLED IN ACTION' : 'MISSING IN ACTION');
+    const modNote = modName && summary && summary.modifierId !== 'standard' ? ' · ' + modName : '';
     el.resultSub.textContent = extracted
-      ? 'You held the circle and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
+      ? 'You held the circle in ' + (regionName || 'the ruins') + modNote + ' and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
       : (killed
-        ? 'You were cut down in the raid. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
-        : 'The raid clock ran out before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
+        ? 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
+        : 'The raid clock ran out in ' + (regionName || 'the ruins') + modNote + ' before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
     const st = saveData.stats;
     const stats = [
@@ -777,9 +825,57 @@
     }
     el.resultStats.innerHTML = html;
 
+    // Itemised loot gained / lost with values.
+    if (el.resultLoot) {
+      let lh = '';
+      if (extracted) {
+        const gained = summary.gained || [];
+        let gv = 0;
+        for (let i = 0; i < gained.length; i++) gv += gained[i].value;
+        lh += lootGroup('LOOT GAINED', gained, gained.length + ' stacks · ' + RS.Items.fmtValue(gv), 'gained');
+        const gear = summary.gear || [];
+        if (gear.length) {
+          let rv = 0;
+          for (let i = 0; i < gear.length; i++) rv += gear[i].value;
+          lh += lootGroup('GEAR RECOVERED', gear, gear.length + ' stacks · ' + RS.Items.fmtValue(rv), 'gained');
+        }
+      } else {
+        const lost = summary.lost || [];
+        let lv = 0;
+        for (let i = 0; i < lost.length; i++) lv += lost[i].value;
+        lh += lootGroup('LOOT LOST', lost, lost.length + ' stacks · ' + RS.Items.fmtValue(lv), 'lost');
+        const gearLost = summary.gearLost || [];
+        if (gearLost.length) {
+          let rv = 0;
+          for (let i = 0; i < gearLost.length; i++) rv += gearLost[i].value;
+          lh += lootGroup('GEAR LOST', gearLost, gearLost.length + ' stacks · ' + RS.Items.fmtValue(rv), 'lost');
+        }
+      }
+      el.resultLoot.innerHTML = lh;
+      el.resultLoot.classList.remove('hidden');
+    }
+
+    // Region / modifier / daily-contract bonus lines.
+    if (el.resultBonus) {
+      const lines = summary.bonusLines || [];
+      if (lines.length) {
+        let bh = '<div class="rb-head"><span>BONUS REWARDS</span><span>added to your bank</span></div><div class="rb-list">';
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          bh += '<div class="rb-row ' + (line.tone || 'accent') + '"><span class="rb-label">' + escHtml(line.label) + '</span><span class="rb-val">' + escHtml(line.value) + '</span></div>';
+        }
+        bh += '</div>';
+        el.resultBonus.innerHTML = bh;
+        el.resultBonus.classList.remove('hidden');
+      } else {
+        el.resultBonus.innerHTML = '';
+        el.resultBonus.classList.add('hidden');
+      }
+    }
+
     if (el.resultXp) {
       if (xpSummary && xpSummary.rows && xpSummary.rows.length) {
-        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked in your stash' : 'kept even on death') + '</span></div><div class="rx-list">';
+        let xh = '<div class="rx-head"><span>SKILL XP</span><span>' + (extracted ? 'banked with your skills' : 'kept even on death') + '</span></div><div class="rx-list">';
         for (let i = 0; i < xpSummary.rows.length; i++) {
           const row = xpSummary.rows[i];
           xh += '<div class="rx-row" style="--sc:' + row.color + '">' +
@@ -815,6 +911,44 @@
     // base terrain map (160x160, aspect-fit inside the square with offsets)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
+    // danger territories: tinted rings sized to the zone. Hot zones glow
+    // orange and pulse; the current zone reads brighter.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const dz = RS.DangerZones;
+    const playerZone = dz && dz.at ? dz.at(dangerZones, player.x, player.y) : null;
+    for (let i = 0; i < dangerZones.length; i++) {
+      const z = dangerZones[i];
+      const t = dz && dz.tierOf ? dz.tierOf(z) : null;
+      if (!t) continue;
+      const px = x0 + z.x * s, py = y0 + z.y * s, r = z.radius * s;
+      const hot = z.tier === 'hot';
+      const cur = z === playerZone;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.3);
+      c.save();
+      if (hot) {
+        c.fillStyle = 'rgba(255,118,38,' + (0.11 + 0.07 * pulse + (cur ? 0.04 : 0)).toFixed(3) + ')';
+      } else if (z.tier === 'mid') {
+        c.fillStyle = 'rgba(255,200,90,' + (0.055 + (cur ? 0.05 : 0)).toFixed(3) + ')';
+      } else {
+        c.fillStyle = 'rgba(120,230,160,' + (0.045 + (cur ? 0.05 : 0)).toFixed(3) + ')';
+      }
+      c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill();
+      if (hot) {
+        c.strokeStyle = 'rgba(255,138,48,' + (0.68 + 0.26 * pulse).toFixed(3) + ')';
+        c.lineWidth = 1.6 + pulse * 0.8;
+        c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke();
+        c.strokeStyle = 'rgba(255,220,150,' + (0.26 + 0.20 * pulse).toFixed(3) + ')';
+        c.lineWidth = 0.9;
+        c.beginPath(); c.arc(px, py, r - 1.6, 0, TAU); c.stroke();
+      } else {
+        c.globalAlpha = cur ? 0.92 : 0.52;
+        c.strokeStyle = t.color;
+        c.lineWidth = cur ? 1.4 : 0.9;
+        c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke();
+      }
+      c.restore();
+    }
+
     // camera viewport (the zoomed-out view covers more of the world map)
     const zoom = (cam && cam.zoom) || 1;
     const vw = viewW / zoom, vh = viewH / zoom;
@@ -830,20 +964,49 @@
       c.restore();
     }
 
-    // extraction circles: pulsing emerald rings, gold when active
+    // extraction portals: emerald rings when open, gold when the active
+    // extraction, and dashed amber seals with a padlock when still locked.
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const px = x0 + z.x * s, py = y0 + z.y * s;
       const active = raid.activeZone === z;
+      const open = z.open !== false;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
+      if (!open) {
+        const near = (z.openAt || 0) - (raid.elapsed || 0) <= 30;
+        c.save();
+        c.translate(px, py);
+        c.setLineDash([3, 2]);
+        c.strokeStyle = near ? 'rgba(255,220,150,0.95)' : 'rgba(214,178,110,0.85)';
+        c.lineWidth = 1.3;
+        c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        // padlock glyph
+        c.strokeStyle = near ? '#ffe1a4' : '#d7b57a';
+        c.fillStyle = near ? '#ffe1a4' : '#d7b57a';
+        c.lineWidth = 1.1;
+        c.beginPath(); c.arc(0, -1.2, 1.7, Math.PI, 0); c.stroke();
+        c.fillRect(-2.4, -0.9, 4.8, 3.4);
+        c.restore();
+        continue;
+      }
       const ringR = 3.4 + 2 * pulse + (active ? 1.4 : 0);
       c.fillStyle = active
         ? 'rgba(255,214,120,' + (0.28 + 0.3 * pulse).toFixed(3) + ')'
-        : 'rgba(120,230,140,' + (0.20 + 0.24 * pulse).toFixed(3) + ')';
+        : 'rgba(120,235,155,' + (0.22 + 0.26 * pulse).toFixed(3) + ')';
       c.beginPath(); c.arc(px, py, ringR, 0, TAU); c.fill();
       c.strokeStyle = active ? '#ffd166' : '#8fe4a0';
       c.lineWidth = 1.4;
       c.beginPath(); c.arc(px, py, 4.2, 0, TAU); c.stroke();
+      // active extraction progress wedge
+      if (active && z.progress > 0) {
+        const frac = Math.min(1, z.progress / CFG.extractTime);
+        c.strokeStyle = '#ffe9a8';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(px, py, 5.8, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+        c.stroke();
+      }
       c.fillStyle = active ? '#ffe9a8' : '#c8f7cf';
       c.beginPath(); c.arc(px, py, 1.8, 0, TAU); c.fill();
     }
@@ -853,6 +1016,7 @@
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
+        if (e.lair) continue; // lair bosses read through their crown marker below
         const px = x0 + e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
         const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
@@ -866,6 +1030,93 @@
         }
         c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
       }
+    }
+
+    // boss lairs: coloured crown markers on dark backing discs. Fallen bosses
+    // dim out to a grey dashed ring so the map records where they were slain;
+    // an alerted boss rings its crown in pulsing red.
+    const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const px = x0 + l.x * s, py = y0 + l.y * s;
+      const slain = !!l.slain;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + i * 1.9);
+      const col = l.color || '#ffcf40';
+      let alerted = false;
+      if (!slain && combat && combat.enemies) {
+        for (let k = 0; k < combat.enemies.length; k++) {
+          const e = combat.enemies[k];
+          if (e.alive && e.lair === l && e.state === 'combat') { alerted = true; break; }
+        }
+      }
+      c.save();
+      c.translate(px, py);
+      if (alerted) {
+        const ap = 0.5 + 0.5 * Math.sin(time * 8 + i);
+        c.strokeStyle = 'rgba(255,110,80,' + (0.5 + 0.4 * ap).toFixed(3) + ')';
+        c.lineWidth = 1.4;
+        c.beginPath(); c.arc(0, 0, 9.4 + ap * 1.3, 0, TAU); c.stroke();
+      }
+      c.fillStyle = slain ? 'rgba(18,14,10,0.62)' : 'rgba(18,12,6,' + (0.62 + 0.14 * pulse).toFixed(3) + ')';
+      c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.fill();
+      if (slain) {
+        c.setLineDash([2.4, 1.8]);
+        c.strokeStyle = 'rgba(176,166,150,0.75)';
+        c.lineWidth = 1.3;
+        c.beginPath(); c.arc(0, 0, 7.2, 0, TAU); c.stroke();
+        c.setLineDash([]);
+      } else {
+        c.strokeStyle = col;
+        c.globalAlpha = 0.78 + 0.22 * pulse;
+        c.lineWidth = 1.5;
+        c.beginPath(); c.arc(0, 0, 7.2, 0, TAU); c.stroke();
+        c.globalAlpha = 1;
+        c.fillStyle = hexA(col, 0.22 + 0.18 * pulse);
+        c.beginPath(); c.arc(0, 0, 6.4, 0, TAU); c.fill();
+      }
+      // crown emblem
+      c.fillStyle = slain ? 'rgba(190,180,162,0.85)' : '#ffe9a8';
+      c.beginPath();
+      c.moveTo(-3.6, 2.6);
+      c.lineTo(-4.2, -1.6);
+      c.lineTo(-1.6, 0.2);
+      c.lineTo(0, -2.9);
+      c.lineTo(1.6, 0.2);
+      c.lineTo(4.2, -1.6);
+      c.lineTo(3.6, 2.6);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+
+    // zone labels: short territory name + danger tier, drawn over the map
+    // with a dark outline so they read at every minimap size.
+    if (dangerZones.length && dz) {
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < dangerZones.length; i++) {
+        const z = dangerZones[i];
+        const t = dz.tierOf ? dz.tierOf(z) : null;
+        if (!t) continue;
+        const px = x0 + z.x * s, py = y0 + z.y * s;
+        const name = String(z.short || z.name || '').toUpperCase();
+        const hot = z.tier === 'hot';
+        const cur = z === playerZone;
+        c.font = '700 ' + (cur ? 9.2 : 8.2) + 'px Georgia, serif';
+        c.lineWidth = 2.6;
+        c.strokeStyle = 'rgba(8,5,2,0.9)';
+        c.strokeText(name, px, py - 2.6);
+        c.fillStyle = hot ? '#ffd08a' : (z.tier === 'mid' ? '#ffe8a8' : '#c2f2d2');
+        c.fillText(name, px, py - 2.6);
+        c.font = '700 ' + (cur ? 7 : 6.2) + 'px Georgia, serif';
+        c.lineWidth = 2.2;
+        c.strokeStyle = 'rgba(8,5,2,0.9)';
+        c.strokeText(t.label, px, py + 6.6);
+        c.fillStyle = t.color;
+        c.fillText(t.label, px, py + 6.6);
+      }
+      c.restore();
     }
 
     // player arrow
@@ -1114,16 +1365,34 @@
     if (warn !== cache.warn) { cache.warn = warn; if (el.timerPanel) el.timerPanel.classList.toggle('warn', warn); }
     if (danger !== cache.danger) { cache.danger = danger; if (el.timerPanel) el.timerPanel.classList.toggle('danger', danger); }
 
-    // Nearest extraction line under the timer.
+    // Nearest open extraction line under the timer. Sealed late portals are
+    // excluded; when no open portal exists fall back to the closest sealed one
+    // and show its unlock countdown instead of a distance.
     let nearest = null, nearestD = Infinity;
+    let sealed = null, sealedD = Infinity;
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
       const d = Math.hypot(z.x - player.x, z.y - player.y);
-      if (d < nearestD) { nearestD = d; nearest = z; }
+      if (z.open !== false) {
+        if (d < nearestD) { nearestD = d; nearest = z; }
+      } else if (d < sealedD) { sealedD = d; sealed = z; }
     }
     const az = raid.activeZone;
-    const zoneText = az ? az.code + ' ' + az.name : (nearest ? nearest.code + ' ' + nearest.name : '');
-    const zoneDist = az && az.inside ? 'IN ZONE' : (nearest ? Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m' : '—');
+    let zoneText, zoneDist;
+    if (az) {
+      zoneText = az.code + ' ' + az.name;
+      zoneDist = az.inside ? 'IN ZONE' : Math.max(0, Math.round((az._dist - az.radius) * CFG.metersPerPx)) + ' m';
+    } else if (nearest) {
+      zoneText = nearest.code + ' ' + nearest.name;
+      zoneDist = Math.max(0, Math.round((nearestD - nearest.radius) * CFG.metersPerPx)) + ' m';
+    } else if (sealed) {
+      const remain = Math.max(0, (sealed.openAt || 0) - (raid.elapsed || 0));
+      zoneText = sealed.code + ' ' + sealed.name + ' (LOCKED)';
+      zoneDist = 'OPENS ' + U.fmtTime(remain);
+    } else {
+      zoneText = '';
+      zoneDist = '—';
+    }
     if (zoneText !== cache.zoneText) {
       cache.zoneText = zoneText;
       if (el.tzText) el.tzText.textContent = zoneText;

@@ -46,6 +46,18 @@
     ],
   };
 
+  // Boss spoils: a guaranteed weapon/armour roll and a guaranteed rare core /
+  // consumable roll on top of the tier-4 burst. Only boss kills use these.
+  const BOSS_GEAR_TABLE = [
+    ['staff_void', 3.2], ['titan', 2.8], ['staff_inferno', 3.0], ['staff_tempest', 3.0],
+    ['stormbow', 3.0], ['exo', 2.6], ['tome_ruin', 2.2], ['orb_thunder', 1.8],
+    ['plates', 2.0], ['wand_glacial', 1.5],
+  ];
+  const BOSS_CORE_TABLE = [
+    ['void_core', 2.4], ['rare_core', 2.6], ['soul_gem', 1.8], ['rune_void', 1.5],
+    ['rune_storm', 1.4], ['greater_mana', 1.4], ['stim', 1.2], ['coolant', 1.2], ['circuit', 1.2],
+  ];
+
   function pickWeighted(table, rng, weightMul) {
     let total = 0;
     for (let i = 0; i < table.length; i++) {
@@ -89,7 +101,7 @@
     return 1 + Math.floor(rng() * max);
   }
 
-  function rollFromTable(tier, rolls, rng) {
+  function rollFromTable(tier, rolls, rng, bonus) {
     const table = TABLES[tier] || TABLES[1];
     const items = [];
     const mul = RS.Skills ? RS.Skills.rarityWeightMul : null;
@@ -102,19 +114,29 @@
       }
       mergeStack(items, id, rollQuantity(RS.ITEMS[id], rng, tier));
     }
+    // Region-specific bonus drops (e.g. Soul Gems in the Foundry).
+    if (bonus && bonus.length) {
+      for (let i = 0; i < bonus.length; i++) {
+        const b = bonus[i];
+        if (!RS.ITEMS[b.id] || rng() >= b.chance) continue;
+        const def = RS.ITEMS[b.id];
+        mergeStack(items, b.id, rollQuantity(def, rng, tier));
+      }
+    }
     return items;
   }
 
   // Roll the contents of a map container the first time it is searched.
   function rollContainer(con) {
     const rng = U.mulberry32((con.seed ^ 0x9e3779b9) >>> 0);
-    const tier = con.tier || 1;
+    const tier = U.clamp(con.tier || 1, 1, 4);
     let rolls;
     if (con.type === 'crate') rolls = tier >= 2 ? 2 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
     else if (con.type === 'locker') rolls = 2 + Math.floor(rng() * 2);
     else if (con.type === 'wreck') rolls = 2 + Math.floor(rng() * 3);
     else rolls = 1 + Math.floor(rng() * 2);
-    const items = rollFromTable(tier, rolls, rng);
+    rolls += con.extraRolls || 0;
+    const items = rollFromTable(tier, rolls, rng, con.bonus);
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
@@ -152,6 +174,7 @@
       return { scale: CHEST_SCALE, beamBase: -38, beamScale: 0.34, labelTop: -38, glintY: -88 };
     }
     if (con.type === 'wreck') return { scale: 0.44, beamBase: -65, beamScale: 0.38, labelTop: -62, glintY: -95 };
+    if (con.bossDrop) return { scale: 0.48, beamBase: -12, beamScale: 0.36, labelTop: -26, glintY: -32 };
     return { scale: 0.4, beamBase: -8, beamScale: 0.26, labelTop: -20, glintY: -24 };
   }
 
@@ -481,16 +504,56 @@
     ctx.restore();
   }
 
+  // Boss loot: the best rarity chances in the game. A big tier-4 burst (all
+  // rolls have a 96% affix chance), a guaranteed boss-table gear roll, a
+  // guaranteed core/consumable roll, and doubled region bonus chances.
+  function rollBossDrop(enemy, tierBonus, zoneRolls, bonus, rng) {
+    const items = [];
+    const mul = RS.Skills ? RS.Skills.rarityWeightMul : null;
+    function addRolled(table, count, affixChance) {
+      for (let i = 0; i < count; i++) {
+        let id = pickWeighted(table, rng, mul);
+        const baseDef = RS.ITEMS[id];
+        if (baseDef && (baseDef.cat === 'weapon' || baseDef.cat === 'armor') &&
+            RS.Items && RS.Items.randomAffixVariant && rng() < affixChance) {
+          id = RS.Items.randomAffixVariant(id, rng) || id;
+        }
+        mergeStack(items, id, rollQuantity(RS.ITEMS[id], rng, 4));
+      }
+    }
+    const burst = 6 + Math.floor(rng() * 3) + zoneRolls + tierBonus;
+    addRolled(TABLES[4], burst, 0.96);
+    addRolled(BOSS_GEAR_TABLE, 1, 0.95);
+    addRolled(BOSS_CORE_TABLE, 1, 1);
+    if (bonus && bonus.length) {
+      for (let i = 0; i < bonus.length; i++) {
+        const b = bonus[i];
+        if (!RS.ITEMS[b.id] || rng() >= Math.min(1, b.chance * 2)) continue;
+        mergeStack(items, b.id, rollQuantity(RS.ITEMS[b.id], rng, 4));
+      }
+    }
+    if (!items.length) items.push({ id: 'rare_core', count: 2 });
+    return items;
+  }
+
   // Roll an enemy's drop. Returns [{id, count}] and never an empty list.
   function rollEnemyDrop(enemy) {
-    const tier = U.clamp(enemy && enemy.lootTier ? enemy.lootTier : 1, 1, 4);
+    const region = enemy && enemy.region;
+    const tierBonus = (region && region.tierBonus) || 0;
+    const zoneTier = enemy && enemy.zoneTier ? enemy.zoneTier : null;
+    const zoneRolls = zoneTier ? (zoneTier.extraRolls || 0) : 0;
+    const tier = U.clamp((enemy && enemy.lootTier ? enemy.lootTier : 1) + tierBonus, 1, 4);
+    const bonus = region && region.loot ? region.loot.bonus : null;
     const rng = Math.random;
+    const isBoss = !!(enemy && enemy.def && enemy.def.boss);
+    if (isBoss) return rollBossDrop(enemy, tierBonus, zoneRolls, bonus, rng);
     let rolls;
     if (tier === 1) rolls = 1 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 2) rolls = 2 + (rng() < 0.5 ? 1 : 0);
     else if (tier === 3) rolls = 3 + (rng() < 0.55 ? 1 : 0);
     else rolls = 4 + (rng() < 0.6 ? 1 : 0);
-    const items = rollFromTable(tier, rolls, rng);
+    rolls += zoneRolls;
+    const items = rollFromTable(tier, rolls, rng, bonus);
     if (!items.length) items.push({ id: 'scrap_metal', count: 1 });
     return items;
   }
@@ -501,6 +564,12 @@
     const TILE = CFG.tile;
     const list = [];
     world.containers = list;
+    const region = world.region || null;
+    const regionId = region ? region.id : 'isle';
+    const tierBonus = (region && region.tierBonus) || 0;
+    const bonus = region && region.loot ? region.loot.bonus : null;
+    const zones = world.zones || RS.ZONES;
+    const buildings = world.buildings || RS.BUILDINGS;
 
     function tooClose(x, y, minD) {
       for (let i = 0; i < list.length; i++) {
@@ -517,26 +586,42 @@
       const r = d.r + pad;
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
-      for (let i = 0; i < RS.ZONES.length; i++) {
-        const z = RS.ZONES[i];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
+      }
+      const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+      for (let i = 0; i < lairs.length; i++) {
+        const l = lairs[i];
+        if (Math.hypot(l.x - x, l.y - y) < l.radius + 90) return false;
       }
       const sp = opts.spawnPad !== undefined ? opts.spawnPad : 130;
       if (Math.hypot(world.spawn.x - x, world.spawn.y - y) < sp) return false;
       for (let i = 0; i < world.doors.length; i++) {
         if (Math.hypot(world.doors[i].x - x, world.doors[i].y - y) < 62) return false;
       }
+      if (opts.outdoor && insideBuilding(x, y, 46)) return false;
       if (tooClose(x, y, opts.gap || 96)) return false;
       return true;
     }
 
-    function add(type, x, y, tier, seedOverride) {
+    function add(type, x, y, tier, seedOverride, zoneOverride) {
       const d = CONTAINER_TYPES[type];
+      const dz = RS.DangerZones;
+      const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+      const zone = zoneOverride || (dz && dz.at ? dz.at(dangerZones, x, y) : null);
+      const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
+      const zoneTierBonus = zt ? (zt.containerTierBonus || 0) : 0;
+      const zoneExtraRolls = zt ? (zt.extraRolls || 0) : 0;
       const c = {
         type: type, name: d.name, icon: d.icon,
         x: x, y: y, w: d.w, h: d.h, r: d.r, solid: d.solid,
         seed: seedOverride !== undefined ? seedOverride : ((Math.floor(rng() * 1e9)) >>> 0),
-        tier: tier,
+        tier: U.clamp(tier + tierBonus + zoneTierBonus, 1, 4),
+        bonus: bonus, regionId: regionId,
+        zoneId: zone ? zone.id : null,
+        zoneName: zone ? zone.name : null,
+        extraRolls: zoneExtraRolls,
         state: 'closed',       // closed | opened | empty
         items: null,
         searchTime: d.searchTime,
@@ -570,7 +655,7 @@
       }
       return null;
     }
-    const camps = RS.PACK_CAMPS;
+    const camps = world.packCamps || RS.PACK_CAMPS;
     if (camps && camps.length) {
       const camp = RS.STARTER_CAMP || camps[0];
       placeStarter('locker', 3, camp,
@@ -618,13 +703,13 @@
     }
 
     // 2. Vault coffers inside the five ruins.
-    const order = RS.BUILDINGS.map(function (_, i) { return i; });
+    const order = buildings.map(function (_, i) { return i; });
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
     }
     for (let oi = 0; oi < order.length; oi++) {
-      const b = RS.BUILDINGS[order[oi]];
+      const b = buildings[order[oi]];
       let placed = false;
       for (let a = 0; a < 80 && !placed; a++) {
         const tx = b.x0 + 1 + Math.floor(rng() * Math.max(1, b.x1 - b.x0 - 1));
@@ -647,8 +732,8 @@
     }
 
     function insideBuilding(x, y, pad) {
-      for (let i = 0; i < RS.BUILDINGS.length; i++) {
-        const b = RS.BUILDINGS[i];
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
         const x0 = b.x0 * TILE - pad, x1 = (b.x1 + 1) * TILE + pad;
         const y0 = b.y0 * TILE - pad, y1 = (b.y1 + 1) * TILE + pad;
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
@@ -656,7 +741,56 @@
       return false;
     }
 
-    // 3. Vault coffers beside each village and crystal shrines across the region.
+    // 3. Per-zone loot: hot zones get extra shrines, chests and vault
+    // coffers, mid zones a shrine and chest, and the safe clearing a chest.
+    // Tiers follow the zone tier table so hot-zone containers roll rarer loot.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const dz = RS.DangerZones;
+    function placeInZone(zone, type, tier, opts, tries) {
+      const cfg = dz ? dz.tierOf(zone) : null;
+      if (!cfg) return false;
+      const dzList = world.dangerZones || RS.DANGER_ZONES;
+      function valid(x, y) {
+        if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 26) return false;
+        if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        if (opts && opts.outdoor && insideBuilding(x, y, 46)) return false;
+        return spotOk(x, y, type, opts || {});
+      }
+      for (let a = 0; a < (tries || 140); a++) {
+        const ang = rng() * TAU;
+        const frac = 0.22 + rng() * 0.66;
+        const x = zone.x + Math.cos(ang) * zone.radius * frac;
+        const y = zone.y + Math.sin(ang) * zone.radius * frac;
+        if (!valid(x, y)) continue;
+        add(type, x, y, tier, undefined, zone);
+        return true;
+      }
+      for (let d = zone.radius * 0.72; d >= 34; d -= 18) {
+        for (let a = 0; a < 32; a++) {
+          const ang = a * TAU / 32 + rng() * 0.08;
+          const x = zone.x + Math.cos(ang) * d;
+          const y = zone.y + Math.sin(ang) * d;
+          if (!valid(x, y)) continue;
+          add(type, x, y, tier, undefined, zone);
+          return true;
+        }
+      }
+      return false;
+    }
+    for (let zi = 0; zi < dangerZones.length; zi++) {
+      const zone = dangerZones[zi];
+      const cfg = dz ? dz.tierOf(zone) : null;
+      if (!cfg) continue;
+      const chestOpts = { pad: 9, gap: 96, spawnPad: 140 };
+      const shrineOpts = { pad: 12, gap: 118, spawnPad: 150, outdoor: true };
+      const lockerOpts = { pad: 4, gap: 100, spawnPad: 140 };
+      for (let k = 0; k < (cfg.chests || 0); k++) placeInZone(zone, 'crate', cfg.containerBaseTier, chestOpts);
+      for (let k = 0; k < (cfg.shrines || 0); k++) placeInZone(zone, 'wreck', cfg.containerBaseTier + 1, shrineOpts);
+      for (let k = 0; k < (cfg.lockers || 0); k++) placeInZone(zone, 'locker', cfg.containerBaseTier, lockerOpts);
+    }
+
+    // 4. Vault coffers beside each village so the riverside hamlets reward a
+    // detour.
     const villages = RS.VILLAGES || [];
     for (let vi = 0; vi < villages.length; vi++) {
       const v = villages[vi];
@@ -664,6 +798,9 @@
         [[-260, -120], [260, -120], [0, 240], [0, -240]],
         { pad: 6, spawnPad: 110, gap: 80 });
     }
+
+    // 5. Crystal shrines and reliquary chests scattered across the big region
+    // outside the danger territories so exploration always finds loot.
     for (let i = 0; i < 14; i++) {
       for (let a = 0; a < 140; a++) {
         const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
@@ -674,8 +811,6 @@
         break;
       }
     }
-
-    // 4. Reliquary chests scattered anywhere walkable.
     for (let i = 0; i < 28; i++) {
       for (let a = 0; a < 160; a++) {
         const x = TILE * 2.2 + rng() * (world.w - TILE * 4.4);
@@ -701,10 +836,12 @@
     const list = [];
     world.nodes = list;
     const cons = world.containers || [];
+    const zones = world.zones || RS.ZONES;
+    const buildings = world.buildings || RS.BUILDINGS;
 
     function insideBuilding(x, y, pad) {
-      for (let i = 0; i < RS.BUILDINGS.length; i++) {
-        const b = RS.BUILDINGS[i];
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
         const x0 = b.x0 * TILE - pad, x1 = (b.x1 + 1) * TILE + pad;
         const y0 = b.y0 * TILE - pad, y1 = (b.y1 + 1) * TILE + pad;
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
@@ -729,9 +866,14 @@
       const r = d.r + pad;
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
-      for (let i = 0; i < RS.ZONES.length; i++) {
-        const z = RS.ZONES[i];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
         if (Math.hypot(z.x - x, z.y - y) < z.radius + 70) return false;
+      }
+      const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+      for (let i = 0; i < lairs.length; i++) {
+        const l = lairs[i];
+        if (Math.hypot(l.x - x, l.y - y) < l.radius + 90) return false;
       }
       const sp = opts.spawnPad !== undefined ? opts.spawnPad : 140;
       if (Math.hypot(world.spawn.x - x, world.spawn.y - y) < sp) return false;
@@ -745,6 +887,10 @@
 
     function add(type, x, y) {
       const d = NODE_TYPES[type];
+      const dz = RS.DangerZones;
+      const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+      const zone = dz && dz.at ? dz.at(dangerZones, x, y) : null;
+      const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
       const n = {
         isNode: true, type: type, name: d.name, verb: d.verb, prog: d.prog,
         icon: d.icon, item: d.item,
@@ -753,6 +899,9 @@
         state: 'ready',       // ready | depleted
         harvestTime: d.harvestTime,
         xp: d.xp, yieldMin: d.yieldMin, yieldMax: d.yieldMax,
+        zoneId: zone ? zone.id : null,
+        zoneName: zone ? zone.name : null,
+        yieldBonus: zt ? (zt.nodeYieldBonus || 0) : 0,
         searchT: 0, popT: 0,
       };
       list.push(n);
@@ -779,11 +928,57 @@
       return false;
     }
 
-    // Starter nodes right outside the drop point: one ruined reliquary and one rune ore vein.
+    // Starter nodes right outside the drop point: one ruined reliquary and one
+    // rune ore vein in the safe clearing.
     nearSpawn('scrap', 170, 330);
     nearSpawn('ore', 200, 370);
 
-    // Rune ore veins out in the ruins and old yards.
+    // Harvest nodes are seeded per danger zone. Hot zones carry extra ore
+    // veins and reliquaries, and their nodes yield a bonus item.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const dz = RS.DangerZones;
+    function placeNodeInZone(zone, type, opts, tries) {
+      const dzList = world.dangerZones || RS.DANGER_ZONES;
+      function valid(x, y) {
+        if (Math.hypot(x - zone.x, y - zone.y) > zone.radius - 30) return false;
+        if (dz && dz.at && dz.at(dzList, x, y) !== zone) return false;
+        return spotOk(x, y, type, opts || {});
+      }
+      for (let a = 0; a < (tries || 150); a++) {
+        const ang = rng() * TAU;
+        const frac = 0.24 + rng() * 0.64;
+        const x = zone.x + Math.cos(ang) * zone.radius * frac;
+        const y = zone.y + Math.sin(ang) * zone.radius * frac;
+        if (!valid(x, y)) continue;
+        add(type, x, y);
+        return true;
+      }
+      for (let d = zone.radius * 0.72; d >= 36; d -= 18) {
+        for (let a = 0; a < 32; a++) {
+          const ang = a * TAU / 32 + rng() * 0.08;
+          const x = zone.x + Math.cos(ang) * d;
+          const y = zone.y + Math.sin(ang) * d;
+          if (!valid(x, y)) continue;
+          add(type, x, y);
+          return true;
+        }
+      }
+      return false;
+    }
+    for (let zi = 0; zi < dangerZones.length; zi++) {
+      const zone = dangerZones[zi];
+      const cfg = dz ? dz.tierOf(zone) : null;
+      if (!cfg) continue;
+      // Nodes may sit in the open ruin yards (the zone centre is often a
+      // yard); solid walls and pillars still block placement via isBlocked.
+      const oreOpts = { pad: 10, gap: 120, spawnPad: 150, outdoor: false };
+      const scrapOpts = { pad: 9, gap: 108, spawnPad: 150, outdoor: false };
+      for (let k = 0; k < (cfg.oreNodes || 0); k++) placeNodeInZone(zone, 'ore', oreOpts);
+      for (let k = 0; k < (cfg.scrapNodes || 0); k++) placeNodeInZone(zone, 'scrap', scrapOpts);
+    }
+
+    // Scattered ore veins and ruined reliquaries across the big region so
+    // Gathering and Scavenging have resources between the danger territories.
     for (let i = 0; i < 12; i++) {
       for (let a = 0; a < 180; a++) {
         const x = TILE * 2.6 + rng() * (world.w - TILE * 5.2);
@@ -794,8 +989,6 @@
         break;
       }
     }
-
-    // Ruined reliquaries scattered across the sector.
     for (let i = 0; i < 18; i++) {
       for (let a = 0; a < 180; a++) {
         const x = TILE * 2.4 + rng() * (world.w - TILE * 4.8);
@@ -1756,7 +1949,7 @@
     this.search = null;
     const bonus = RS.Skills ? RS.Skills.harvestYieldBonus() : 0;
     const base = node.yieldMin + Math.floor(Math.random() * (node.yieldMax - node.yieldMin + 1));
-    const total = base + bonus;
+    const total = base + bonus + (node.yieldBonus || 0);
     const fit = this.inv.maxFit(node.item, total);
     if (fit <= 0) {
       node.searchT = 0;
@@ -1788,8 +1981,9 @@
     let items = enemy.dropLoot.items;
     if (!items) items = rollEnemyDrop(enemy);
     if (!items.length) return;
+    const boss = !!(enemy.def && enemy.def.boss);
     const c = {
-      type: 'drop', name: 'Remains Pile', icon: 'pile',
+      type: 'drop', name: boss ? enemy.def.name + ' Spoils' : 'Remains Pile', icon: 'pile',
       x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
       seed: (Math.floor(Math.random() * 1e9)) >>> 0,
       tier: enemy.lootTier || 1,
@@ -1799,10 +1993,15 @@
       searchT: 0,
       popT: 1,
       drop: true,
+      bossDrop: boss,
     };
     ensureGlint(c);
     this.containers.push(c);
-    if ((c.glintRank || 0) >= 2) {
+    if (boss) {
+      RS.Render.spawnSparks(c.x, c.y - 4, 22, c.glintColor || '#ffcf40');
+      RS.Render.spawnGlint(c.x, c.y - 16, c.glintColor || '#ffcf40');
+      RS.Render.spawnGlint(c.x + 14, c.y - 6, c.glintColor || '#ffcf40');
+    } else if ((c.glintRank || 0) >= 2) {
       const col = c.glintColor || '#ffb066';
       RS.Render.spawnSparks(c.x, c.y - 4, 10, col);
       RS.Render.spawnGlint(c.x, c.y - 12, col);
@@ -1958,6 +2157,29 @@
   };
 
   // --- raid outcome
+  function itemize(stacks) {
+    const out = [];
+    for (let i = 0; i < stacks.length; i++) {
+      const st = stacks[i];
+      const d = RS.ITEMS[st.id];
+      if (!d) continue;
+      out.push({
+        id: st.id, name: d.name, count: st.count,
+        value: d.value * st.count, rarity: d.rarity || 'common', cat: d.cat || '',
+      });
+    }
+    out.sort(function (a, b) { return b.value - a.value; });
+    return out;
+  }
+
+  function gearStacks(inv) {
+    const stacks = [];
+    for (let i = 0; i < inv.consumables.length; i++) stacks.push(inv.consumables[i]);
+    if (inv.weaponId) stacks.push({ id: inv.weaponId, count: 1 });
+    if (inv.armorId) stacks.push({ id: inv.armorId, count: 1 });
+    return stacks;
+  }
+
   LootSystem.prototype.extract = function () {
     const items = [];
     for (let i = 0; i < this.inv.items.length; i++) items.push({ id: this.inv.items[i].id, count: this.inv.items[i].count });
@@ -1971,15 +2193,30 @@
       value += d.value * items[i].count;
       count += items[i].count;
     }
+    const gained = itemize(this.inv.items);
+    const gear = itemize(gearStacks(this.inv));
+    let gearValue = 0;
+    for (let i = 0; i < gear.length; i++) gearValue += gear[i].value;
     RS.Save.addToStash(items, true);
-    return { value: value, count: count, lootValue: this.inv.carriedValue(), items: items };
+    return {
+      value: value, count: count, lootValue: this.inv.carriedValue(), items: items,
+      gained: gained, gear: gear, gearValue: gearValue,
+    };
   };
 
   LootSystem.prototype.lose = function () {
-    const value = this.inv.atRisk + this.inv.carriedValue();
+    const lost = itemize(this.inv.items);
+    const gearLost = itemize(gearStacks(this.inv));
+    let gearValue = 0;
+    for (let i = 0; i < gearLost.length; i++) gearValue += gearLost[i].value;
+    const packValue = this.inv.carriedValue();
+    const value = this.inv.atRisk + packValue;
     let count = 0;
     for (let i = 0; i < this.inv.items.length; i++) count += this.inv.items[i].count;
-    return { value: value, count: count, lootValue: this.inv.carriedValue(), items: [] };
+    return {
+      value: value, count: count, lootValue: packValue, items: [],
+      lost: lost, gearLost: gearLost, gearValue: gearValue, packValue: packValue,
+    };
   };
 
   // --- drawing (world space)

@@ -377,6 +377,13 @@
   let bannerTimer = 0;
   let bannerOut = false;
   let dirty = false;
+  let raidXpMul = 1;
+
+  // Region XP multiplier applied while a raid session is live (reset to 1 when
+  // the raid finishes so bonus XP and camp XP are never scaled twice).
+  function setRaidXpMul(m) {
+    raidXpMul = (typeof m === 'number' && isFinite(m) && m > 0) ? m : 1;
+  }
   let saveT = 0;
   let session = { active: false, xp: {}, levels: [] };
 
@@ -390,6 +397,8 @@
 
   function addXp(id, amount, opts) {
     if (!RS.SKILLS[id] || !(amount > 0) || !isFinite(amount)) return 0;
+    const mult = (opts && typeof opts.xpMul === 'number') ? opts.xpMul : raidXpMul;
+    if (mult !== 1) amount = amount * mult;
     const d = data();
     if (!d) return 0;
     if (!d[id] || typeof d[id] !== 'object') d[id] = { xp: 0 };
@@ -572,6 +581,7 @@
     startSession,
     endSession,
     sessionSummary,
+    setRaidXpMul,
     level: levelOf,
     xp: xpOf,
     info,

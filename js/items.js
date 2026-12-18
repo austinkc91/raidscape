@@ -43,6 +43,7 @@
     biogel: '<path d="M12 3.5c3.4 4.2 6.4 6.9 6.4 10.6a6.4 6.4 0 0 1-12.8 0C5.6 10.4 8.6 7.7 12 3.5z"/><path d="M12 9.5v8.5M9.4 13.2l2.6-2.2 2.6 2.2" opacity=".7"/>',
     ether: '<path d="M9.5 3.5h5M10.5 3.5v4.2L6 17.2a2.2 2.2 0 0 0 2 3h8a2.2 2.2 0 0 0 2-3l-4.5-9.5V3.5"/><path d="M8.2 14.5c2.4-1.6 4.2 1.4 6.4 0 .8-.5 1.4-.4 2-.2" opacity=".7"/>',
     alloy_plate: '<path d="M3.6 9.2 12 4.6l8.4 4.6v5.4L12 19.2l-8.4-4.6z"/><path d="M3.6 9.2 12 13.8l8.4-4.6M12 13.8v5.4"/><path d="M12 7l1.3 2.2 2.4.4-1.8 1.5.5 2.5L12 12.4l-2.4 1.2.5-2.5-1.8-1.5 2.4-.4z" fill="currentColor" stroke="none" opacity=".5"/>',
+    soul_gem: '<path d="M12 2.6 19.4 8 16.3 20h-8.6L4.6 8z"/><path d="M12 6.6 15.9 9.4 14.4 16h-4.8L8.1 9.4z" fill="currentColor" stroke="none" opacity=".4"/><circle cx="12" cy="11.4" r="2.1" fill="currentColor" stroke="none"/><path d="M12 2.6v3.4M7.2 11.2l3.5-1.8" opacity=".55"/>',
     rune_fire: '<path d="M12 2.8 20 8v8l-8 5.2L4 16V8z"/><path d="M12 8.2c1.2 1.4 2.2 2.5 2.2 4a2.2 2.2 0 0 1-4.4 0c0-1.5 1-2.6 2.2-4z" fill="currentColor" stroke="none" opacity=".6"/>',
     rune_frost: '<path d="M12 2.8 20 8v8l-8 5.2L4 16V8z"/><path d="M12 7.6v8.8M8.4 9.6l7.2 6.8M15.6 9.6l-7.2 6.8" opacity=".7"/>',
     rune_storm: '<path d="M12 2.8 20 8v8l-8 5.2L4 16V8z"/><path d="M12.8 7.2 9.6 12h2.6l-.9 4 3.6-5.2h-2.6z" fill="currentColor" stroke="none" opacity=".7"/>',
@@ -206,6 +207,11 @@
       id: 'alloy_plate', name: 'Runesteel Plate', cat: 'material', rarity: 'uncommon',
       value: 70, weight: 1.4, maxStack: 20,
       desc: 'Smelted rune ore pressed into a plate and etched with ward sigils. The backbone of armour and weapon crafting.',
+    },
+    soul_gem: {
+      id: 'soul_gem', name: 'Soul Gem', cat: 'material', rarity: 'epic',
+      value: 320, weight: 0.4, maxStack: 5,
+      desc: 'A trapped ember-soul crystal found in the Ember Foundry and the drowned crypts. Prized by runewrights and worth a fortune in the bank.',
     },
 
     // ---- consumables (healing and mana)

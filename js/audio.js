@@ -203,6 +203,17 @@
     noise(0.5, 0.05, 2400, 0.6, 0.28, 5200);
   }
 
+  function portalOpen() {
+    // Rising emerald swell: a sealed ward unlocking late in the raid.
+    tone(180, 760, 0.55, 'triangle', 0.1);
+    tone(240, 980, 0.6, 'sine', 0.06, 0.04);
+    tone(760, 1520, 0.42, 'sine', 0.05, 0.14);
+    noise(0.45, 0.05, 600, 1.5, 0.02, 2600);
+    tone(1046.5, 1046.5, 0.5, 'sine', 0.05, 0.3);
+    tone(1318.5, 1318.5, 0.55, 'triangle', 0.035, 0.36);
+    tone(1568, 1568, 0.6, 'sine', 0.03, 0.42);
+  }
+
   function mia() {
     // Dark descending lament
     tone(220, 68, 1.0, 'triangle', 0.14);
@@ -347,6 +358,24 @@
       tone(246, 230, 0.6, 'triangle', 0.06 * v, 0.02);
       tone(82, 62, 0.8, 'sawtooth', 0.06 * v, 0.02);
       noise(0.5, 0.07 * v, 520, 1.4, 0.03, 160, 'lowpass');
+    } else if (kind === 'goblin_warlord') {
+      // War-horn blast with a ragged goblin roar.
+      tone(150, 92, 0.42, 'sawtooth', 0.12 * v);
+      tone(300, 188, 0.32, 'sawtooth', 0.06 * v, 0.03);
+      noise(0.38, 0.12 * v, 360, 1.3, 0, 160, 'lowpass');
+      tone(110, 78, 0.5, 'triangle', 0.09 * v, 0.08);
+    } else if (kind === 'elder_treant') {
+      // Deep groaning bark and rustling leaves.
+      tone(84, 60, 0.72, 'sine', 0.13 * v);
+      tone(126, 98, 0.6, 'triangle', 0.07 * v, 0.05);
+      noise(0.55, 0.08 * v, 620, 1.5, 0.04, 240, 'lowpass');
+      noise(0.42, 0.04 * v, 2600, 2.4, 0.08, 900);
+    } else if (kind === 'wolf_matriarch') {
+      // Rising huntress howl with a throaty growl underneath.
+      tone(240, 620, 0.46, 'sine', 0.1 * v);
+      tone(360, 900, 0.4, 'triangle', 0.05 * v, 0.06);
+      tone(120, 90, 0.55, 'sawtooth', 0.07 * v, 0.02);
+      noise(0.42, 0.09 * v, 520, 1.2, 0, 200, 'lowpass');
     } else {
       // Generic hostile incantation
       noise(0.16, 0.1 * v, 900, 1.2, 0, 350);
@@ -434,6 +463,24 @@
       tone(220, 200, 0.5, 'sine', 0.06);
       tone(440, 400, 0.3, 'sine', 0.03, 0.02);
       tone(110, 86, 0.55, 'triangle', 0.055, 0.04);
+    } else if (kind === 'goblin_warlord') {
+      // War-horn blast with a ragged goblin roar.
+      tone(150, 92, 0.42, 'sawtooth', 0.12);
+      tone(300, 188, 0.32, 'sawtooth', 0.06, 0.03);
+      noise(0.38, 0.12, 360, 1.3, 0, 160, 'lowpass');
+      tone(110, 78, 0.5, 'triangle', 0.09, 0.08);
+    } else if (kind === 'elder_treant') {
+      // Deep groaning bark and rustling leaves.
+      tone(84, 60, 0.72, 'sine', 0.13);
+      tone(126, 98, 0.6, 'triangle', 0.07, 0.05);
+      noise(0.55, 0.08, 620, 1.5, 0.04, 240, 'lowpass');
+      noise(0.42, 0.04, 2600, 2.4, 0.08, 900);
+    } else if (kind === 'wolf_matriarch') {
+      // Rising huntress howl with a throaty growl underneath.
+      tone(240, 620, 0.46, 'sine', 0.1);
+      tone(360, 900, 0.4, 'triangle', 0.05, 0.06);
+      tone(120, 90, 0.55, 'sawtooth', 0.07, 0.02);
+      noise(0.42, 0.09, 520, 1.2, 0, 200, 'lowpass');
     } else if (kind === 'drone') {
       tone(880, 1180, 0.08, 'sine', 0.05);
       tone(1180, 1480, 0.06, 'triangle', 0.04, 0.08);
@@ -727,7 +774,7 @@
   }
 
   RS.Audio = {
-    unlock, click, deploy, step, extractTick, extractStart, extracted, mia, kia,
+    unlock, click, deploy, step, extractTick, extractStart, extracted, portalOpen, mia, kia,
     shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, heal,

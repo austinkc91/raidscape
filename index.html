@@ -26,7 +26,7 @@
 
 <!-- Title / home screen -->
 <div id="title" class="screen title">
-  <button id="title-settings-btn" class="icon-btn screen-settings-btn" type="button" data-settings-open aria-label="Sound settings">
+  <button id="title-settings-btn" class="icon-btn screen-settings-btn" type="button" data-settings-open aria-label="Settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
   </button>
   <div class="title-inner">
@@ -40,10 +40,20 @@
     <div class="title-kicker">THE RANSACKED ISLE // EXTRACT OR PERISH</div>
     <h1>RAIDSCAPE</h1>
     <p class="tagline">Raid the ruins. Loot the hoards. Extract before the clock runs out.</p>
-    <button id="deploy" class="btn btn-primary btn-deploy">
-      <span>Enter Camp</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+    <div class="title-menu">
+      <button id="deploy" class="btn btn-primary btn-deploy">
+        <span id="title-continue-label">Continue</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="title-newgame" class="btn btn-ghost btn-newgame" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6L20 9.4l-4 4 .9 6.1L12 16.6 7.1 19.5 8 13.4l-4-4 5.4-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>New Game</span>
+      </button>
+      <button id="title-settings-link" class="btn btn-ghost btn-settings-link" type="button" data-settings-open>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M4.6 6.9l1.7 1.7M17.7 15.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.6 17.1l1.7-1.7M17.7 8.6l1.7-1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Settings</span>
+      </button>
+    </div>
     <div class="title-controls desktop-only">
       <div class="ctrl"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
       <div class="ctrl">
@@ -79,7 +89,10 @@
     </div>
     <div class="title-career" id="title-career">NO RAIDS LOGGED</div>
   </div>
-  <div class="title-foot">THE RANSACKED ISLE · RUINED KEEP &amp; CRYPTS · 10 MINUTE RAID WINDOW</div>
+  <div class="title-foot">
+    <div class="title-credits">Raidscape · A browser extraction RPG · OSRS look · Diablo combat · Arc Raiders loop · Painted art pack &amp; synthesized WebAudio</div>
+    <div class="title-subfoot">THE RANSACKED ISLE · EMBER FOUNDRY · SUNKEN CRYPTS · DAILY CONTRACT ROTATION</div>
+  </div>
 </div>
 
 <!-- Home Base: stash, loadout and deployment -->
@@ -170,6 +183,67 @@
       </div>
       <button id="base-deploy" class="btn btn-primary btn-deploy-base base-dock-btn disabled" type="button" disabled aria-label="Select a weapon to deploy">
         <span id="base-deploy-label">Select weapon</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+      </button>
+    </footer>
+  </div>
+</div>
+
+<!-- Raid Select: regions, modifiers and the daily contract -->
+<div id="raid-select" class="screen select hidden" aria-hidden="true">
+  <div class="select-shell">
+    <header class="select-top">
+      <div class="select-brand">
+        <button id="select-back" class="icon-btn" type="button" aria-label="Back to camp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+        </button>
+        <div class="select-brand-txt">
+          <div class="select-kicker">THE CAMP // RAID SELECT</div>
+          <h2>CHOOSE A RAID</h2>
+        </div>
+      </div>
+      <div class="select-stats">
+        <div class="base-stat"><span>BANK VALUE</span><strong id="select-stash-value">0 gp</strong></div>
+        <div class="base-stat"><span>GEAR AT RISK</span><strong id="select-at-risk">0 gp</strong></div>
+      </div>
+      <button class="icon-btn" type="button" data-settings-open aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </header>
+
+    <div class="select-contract" id="select-contract" aria-live="polite"></div>
+
+    <main class="select-main">
+      <section class="select-regions-wrap">
+        <div class="select-section-head">
+          <h3>REGIONS</h3>
+          <span id="select-region-count">3 regions</span>
+        </div>
+        <div class="select-regions" id="select-regions" role="listbox" aria-label="Raid regions"></div>
+      </section>
+      <aside class="select-side">
+        <section class="select-mods-wrap">
+          <div class="select-section-head">
+            <h3>RAID MODIFIER</h3>
+            <span>Optional bonus</span>
+          </div>
+          <div class="select-mods" id="select-modifiers" role="listbox" aria-label="Raid modifiers"></div>
+        </section>
+        <section class="select-brief" id="select-brief"></section>
+      </aside>
+    </main>
+
+    <footer class="select-dock" id="select-dock" aria-label="Launch">
+      <div class="select-dock-info">
+        <span class="select-dock-kicker" id="select-dock-kicker">SELECTED RAID</span>
+        <span class="select-dock-summary">
+          <strong id="select-dock-region">—</strong>
+          <span class="select-dock-mod" id="select-dock-mod">STANDARD RUN</span>
+          <span class="select-dock-gear none" id="select-dock-gear">No weapon selected</span>
+        </span>
+      </div>
+      <button id="select-deploy" class="btn btn-primary btn-deploy-base select-dock-btn disabled" type="button" disabled aria-label="Select a weapon to launch">
+        <span id="select-deploy-label">Select weapon</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
       </button>
     </footer>
@@ -344,9 +418,11 @@
     <h2 id="result-title">EXTRACTED</h2>
     <p class="result-sub" id="result-sub"></p>
     <div class="result-stats" id="result-stats"></div>
+    <div class="result-loot" id="result-loot"></div>
+    <div class="result-bonus" id="result-bonus"></div>
     <div class="result-xp hidden" id="result-xp"></div>
     <div class="result-actions">
-      <button id="result-return" class="btn btn-primary"><span>Return to Camp</span></button>
+      <button id="result-return" class="btn btn-primary"><span>Continue to Camp</span></button>
       <button id="result-redeploy" class="btn btn-ghost"><span>Redeploy</span></button>
     </div>
   </div>
@@ -354,13 +430,13 @@
 
 <!-- Sound settings panel -->
 <div id="settings-modal" class="modal-backdrop settings-backdrop hidden" aria-hidden="true">
-  <div id="settings-card" class="settings-card" role="dialog" aria-modal="true" aria-label="Sound settings">
+  <div id="settings-card" class="settings-card" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="settings-head">
       <div class="settings-head-ico">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </div>
       <div class="settings-head-txt">
-        <div class="settings-kicker">SOUND // SETTINGS</div>
+        <div class="settings-kicker">CAMP // SETTINGS</div>
         <h3>SETTINGS</h3>
       </div>
       <button id="settings-close" class="icon-btn" type="button" aria-label="Close settings">
@@ -383,6 +459,32 @@
         </div>
         <button id="settings-mute" class="settings-switch" type="button" role="switch" aria-checked="false" aria-label="Mute all audio">
           <span class="settings-switch-knob"></span>
+        </button>
+      </div>
+      <div class="settings-row settings-row-toggle">
+        <div class="settings-toggle-txt">
+          <span class="settings-label">SCREEN SHAKE</span>
+          <span class="settings-sub" id="settings-shake-state">Hit shake and recoil are on</span>
+        </div>
+        <button id="settings-shake" class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle screen shake">
+          <span class="settings-switch-knob"></span>
+        </button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-label-row">
+          <label class="settings-label" for="settings-sens">CONTROL SENSITIVITY</label>
+          <output class="settings-value" id="settings-sens-val" for="settings-sens">100%</output>
+        </div>
+        <input id="settings-sens" class="settings-slider settings-slider-sens" type="range" min="40" max="200" step="5" value="100" aria-label="Control sensitivity">
+        <div class="settings-scale"><span>LOW</span><span>HIGH</span></div>
+      </div>
+      <div class="settings-row settings-row-danger">
+        <div class="settings-toggle-txt">
+          <span class="settings-label">RESET SAVE</span>
+          <span class="settings-sub">Erase bank, skills, career and contract progress. Cannot be undone.</span>
+        </div>
+        <button id="settings-reset" class="btn btn-danger btn-sm" type="button">
+          <span>Reset Save</span>
         </button>
       </div>
       <div class="settings-note">Audio unlocks on your first tap or click. Changes save automatically.</div>
@@ -446,6 +548,19 @@
   <div class="detail-actions" id="detail-actions"></div>
 </div>
 
+<!-- Confirm dialog (New Game, Reset Save) -->
+<div id="confirm-modal" class="modal-backdrop confirm-backdrop hidden" aria-hidden="true">
+  <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+    <div class="confirm-kicker" id="confirm-kicker">CONFIRM</div>
+    <h3 id="confirm-title">Are you sure?</h3>
+    <p id="confirm-body"></p>
+    <div class="confirm-actions">
+      <button id="confirm-cancel" class="btn btn-ghost" type="button">Cancel</button>
+      <button id="confirm-ok" class="btn btn-primary" type="button">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <!-- Landscape-only notice for touch devices held upright -->
 <div id="rotate-overlay" class="rotate-overlay hidden" role="alert" aria-hidden="true">
   <div class="rotate-card">
@@ -476,6 +591,7 @@
 <script src="js/utils.js"></script>
 <script src="js/items.js"></script>
 <script src="js/data.js"></script>
+<script src="js/regions.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/save.js"></script>
@@ -494,6 +610,7 @@
 <script src="js/pause.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/home.js"></script>
+<script src="js/front.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
