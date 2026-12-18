@@ -2840,6 +2840,7 @@
           new THREE.Vector3(minX, minY, minZ),
           new THREE.Vector3(maxX, maxY, maxZ)
         );
+        mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
         this.propGroup.add(mesh);
         this._propMeshes.push(mesh);
