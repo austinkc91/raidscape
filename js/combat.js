@@ -139,19 +139,27 @@
   // =====================================================================
   // Enemy
   // =====================================================================
-  function Enemy(kind, x, y, rng, world) {
+  function Enemy(kind, x, y, rng, world, zone, zoneTier) {
     const def = RS.ENEMY_TYPES[kind];
     this.kind = kind;
     this.def = def;
     this.region = world.region || null;
     this.regionId = this.region ? this.region.id : null;
+    // Danger territory the enemy spawned in (hot zones scale health/damage
+    // and raise its loot tier).
+    const dz = RS.DangerZones;
+    this.zone = zone || (dz && dz.at ? dz.at(world.dangerZones || RS.DANGER_ZONES, x, y) : null);
+    this.zoneTier = zoneTier || (dz && dz.tierOf ? dz.tierOf(this.zone) : null);
+    const zoneHp = this.zoneTier && this.zoneTier.hpMul ? this.zoneTier.hpMul : 1;
+    const zoneDmg = this.zoneTier && this.zoneTier.dmgMul ? this.zoneTier.dmgMul : 1;
+    const zoneLoot = this.zoneTier ? (this.zoneTier.lootTierBonus || 0) : 0;
     this.x = x;
     this.y = y;
     this.vx = 0;
     this.vy = 0;
     this.r = def.r;
-    this.hp = def.hp;
-    this.maxHp = def.hp;
+    this.hp = Math.max(1, Math.round(def.hp * zoneHp));
+    this.maxHp = this.hp;
     this.alive = true;
     this.deadT = 0;
     this.removed = false;
@@ -198,12 +206,12 @@
     this.coverRefY = 0;
     this.slowT = 0;        // frost nova slow
     this.moving = false;
-    this.lootTier = def.lootTier;
+    this.lootTier = Math.min(4, (def.lootTier || 1) + zoneLoot);
     this.dropLoot = null;
     // Elite / champion promotion (set by Combat._spawnEnemies).
     this.rank = def.boss ? 'boss' : 'normal';
     this.affix = null;
-    this.dmgMul = 1;
+    this.dmgMul = zoneDmg;
     this.scale = 1;
     this.rankLabel = '';
     this.rankColor = '#f1e7cf';
@@ -213,15 +221,19 @@
     const info = RS.RANK_INFO[rank] || RS.RANK_INFO.normal;
     this.rank = rank;
     this.affix = affix || null;
-    const hpMul = info.hpMul * (affix && affix.hpMul ? affix.hpMul : 1);
-    const dmgMul = info.dmgMul * (affix && affix.dmgMul ? affix.dmgMul : 1);
+    const zt = this.zoneTier;
+    const zoneHp = zt && zt.hpMul ? zt.hpMul : 1;
+    const zoneDmg = zt && zt.dmgMul ? zt.dmgMul : 1;
+    const zoneLoot = zt ? (zt.lootTierBonus || 0) : 0;
+    const hpMul = info.hpMul * (affix && affix.hpMul ? affix.hpMul : 1) * zoneHp;
+    const dmgMul = info.dmgMul * (affix && affix.dmgMul ? affix.dmgMul : 1) * zoneDmg;
     this.maxHp = Math.max(1, Math.round(this.def.hp * hpMul));
     this.hp = this.maxHp;
     this.dmgMul = dmgMul;
     this.scale = info.scale;
     this.rankLabel = info.label;
     this.rankColor = affix ? affix.color : info.color;
-    this.lootTier = Math.min(4, (this.def.lootTier || 1) + info.tierBonus);
+    this.lootTier = Math.min(4, (this.def.lootTier || 1) + info.tierBonus + zoneLoot);
   };
 
   Enemy.prototype.displayName = function () {
@@ -939,68 +951,122 @@
     const affixes = RS.CHAMPION_AFFIXES || [];
     const pickAffix = function () { return affixes.length ? affixes[Math.floor(rng() * affixes.length)] : null; };
     const zones = world.zones || RS.ZONES;
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const zonePacks = world.zonePacks || RS.ZONE_PACKS || null;
     const mod = world.modifier || null;
     const enemyMul = mod && mod.enemyMul ? mod.enemyMul : 1;
-    const eliteBoost = !!(mod && mod.eliteBoost);
-    const champCut = eliteBoost ? 0.30 : 0.16;
-    const eliteCut = eliteBoost ? 0.62 : 0.40;
-    function spotClearForPack(px, py, def) {
-      if (px < 80 || py < 80 || px > world.w - 80 || py > world.h - 80) return false;
-      if (world.isBlocked(px, py, def.r + 8)) return false;
+    const modEliteBoost = !!(mod && mod.eliteBoost);
+    const minSpawnDist = CFG.combat.spawnMinDist;
+    const packsPlaced = [];
+    const self = this;
+
+    function extractionClear(px, py, pad) {
       for (let z = 0; z < zones.length; z++) {
         const zn = zones[z];
-        if (Math.hypot(px - zn.x, py - zn.y) < zn.radius + 120) return false;
-      }
-      for (let i = 0; i < packsPlaced.length; i++) {
-        if (Math.hypot(px - packsPlaced[i].x, py - packsPlaced[i].y) < 90) return false;
+        if (Math.hypot(px - zn.x, py - zn.y) < zn.radius + pad) return false;
       }
       return true;
     }
-    const packsPlaced = [];
-    const packs = world.population || RS.ENEMY_POPULATION;
-    const camps = world.packCamps || RS.PACK_CAMPS || [];
-    for (let i = 0; i < packs.length; i++) {
-      const pop = packs[i];
-      const def = RS.ENEMY_TYPES[pop.type];
-      if (!def) continue;
-      // Prefer a hand-placed pack camp (rotated by seed); fall back to a
-      // random clear spot if the camp is blocked or too close to the drop.
-      let center = null;
-      if (camps.length) {
-        const camp = camps[(this.seed + i) % camps.length];
-        if (spotClearForPack(camp.x, camp.y, def) &&
-            Math.hypot(camp.x - world.spawn.x, camp.y - world.spawn.y) >= CFG.combat.spawnMinDist) {
-          center = { x: camp.x, y: camp.y };
+
+    function packSpotOk(px, py, def, zone, ownPack) {
+      if (px < 90 || py < 90 || px > world.w - 90 || py > world.h - 90) return false;
+      if (world.isBlocked(px, py, def.r + 10)) return false;
+      if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
+      if (!extractionClear(px, py, 130)) return false;
+      if (zone) {
+        const d = Math.hypot(px - zone.x, py - zone.y);
+        if (d > zone.radius - 16) return false;
+        if (RS.DangerZones && RS.DangerZones.at && RS.DangerZones.at(dangerZones, px, py) !== zone) return false;
+      }
+      for (let i = 0; i < packsPlaced.length; i++) {
+        const p = packsPlaced[i];
+        if (p === ownPack) continue;
+        if (Math.hypot(px - p.x, py - p.y) < 96) return false;
+      }
+      return true;
+    }
+
+    function memberSpotOk(px, py, def, zone) {
+      if (px < 90 || py < 90 || px > world.w - 90 || py > world.h - 90) return false;
+      if (world.isBlocked(px, py, def.r + 8)) return false;
+      if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
+      if (!extractionClear(px, py, 130)) return false;
+      if (zone) {
+        const d = Math.hypot(px - zone.x, py - zone.y);
+        if (d > zone.radius - 10) return false;
+      }
+      for (let i = 0; i < self.enemies.length; i++) {
+        const e = self.enemies[i];
+        if (Math.hypot(px - e.x, py - e.y) < def.r + e.r + 16) return false;
+      }
+      return true;
+    }
+
+    function findPackCenter(zone, def, pack) {
+      // Safe-zone packs sit in the outer band of the clearing so they stay
+      // clear of the drop point and spawn clearing.
+      const safeTier = zone.tier === 'safe';
+      const minFrac = safeTier ? 0.76 : 0.22;
+      const maxFrac = safeTier ? 0.95 : 0.82;
+      for (let tries = 0; tries < 160; tries++) {
+        const ang = rng() * TAU;
+        const frac = minFrac + rng() * (maxFrac - minFrac);
+        const px = zone.x + Math.cos(ang) * zone.radius * frac;
+        const py = zone.y + Math.sin(ang) * zone.radius * frac;
+        if (packSpotOk(px, py, def, zone, pack)) return { x: px, y: py };
+      }
+      for (let d = zone.radius * 0.8; d >= 34; d -= 16) {
+        for (let a = 0; a < 32; a++) {
+          const ang = a * TAU / 32 + rng() * 0.08;
+          const px = zone.x + Math.cos(ang) * d;
+          const py = zone.y + Math.sin(ang) * d;
+          if (packSpotOk(px, py, def, zone, pack)) return { x: px, y: py };
         }
       }
-      if (!center) center = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
-      packsPlaced.push({ x: center.x, y: center.y });
+      return null;
+    }
+
+    function spawnPack(zone, tier, pop) {
+      const def = RS.ENEMY_TYPES[pop.type];
+      if (!def) return;
+      const pack = { x: zone.x, y: zone.y };
+      const center = findPackCenter(zone, def, pack);
+      if (!center) return;
+      pack.x = center.x;
+      pack.y = center.y;
+      packsPlaced.push(pack);
       const baseCount = pop.count || 1;
-      const count = Math.max(1, Math.round(baseCount * enemyMul));
+      const count = Math.max(1, Math.round(baseCount * enemyMul * (tier.enemyMul || 1)));
+      const champCut = modEliteBoost ? 0.30 : (tier.champCut || 0.16);
+      const eliteCut = modEliteBoost ? 0.62 : (tier.eliteCut || 0.40);
+      const soloEliteChance = modEliteBoost ? 0.5 : (tier.eliteBoost ? 0.4 : (tier.soloElite || 0.25));
       for (let k = 0; k < count; k++) {
-        let x = center.x, y = center.y;
+        let ex = center.x, ey = center.y;
         if (k > 0) {
           let placed = false;
-          for (let tries = 0; tries < 40; tries++) {
+          for (let tries = 0; tries < 60; tries++) {
             const a = rng() * TAU;
-            const d = 46 + rng() * 92;
+            const d = 40 + rng() * 98;
             const px = center.x + Math.cos(a) * d;
             const py = center.y + Math.sin(a) * d;
-            if (!spotClearForPack(px, py, def)) continue;
-            let tooClose = false;
-            for (let e = 0; e < this.enemies.length; e++) {
-              if (Math.hypot(px - this.enemies[e].x, py - this.enemies[e].y) < def.r + this.enemies[e].r + 16) { tooClose = true; break; }
-            }
-            if (tooClose) continue;
-            x = px; y = py; placed = true;
+            if (!memberSpotOk(px, py, def, zone)) continue;
+            ex = px; ey = py; placed = true;
             break;
           }
           if (!placed) {
-            const alt = findFreeSpot(world, rng, def.r, CFG.combat.spawnMinDist, this.enemies, 96);
-            x = alt.x; y = alt.y;
+            for (let tries = 0; tries < 100; tries++) {
+              const a = rng() * TAU;
+              const d = zone.radius * (0.25 + rng() * 0.55);
+              const px = zone.x + Math.cos(a) * d;
+              const py = zone.y + Math.sin(a) * d;
+              if (!memberSpotOk(px, py, def, zone)) continue;
+              ex = px; ey = py; placed = true;
+              break;
+            }
           }
+          if (!placed) continue;
         }
-        const en = new Enemy(pop.type, x, y, rng, world);
+        const en = new Enemy(pop.type, ex, ey, rng, world, zone, tier);
         if (def.boss) {
           en.promote('boss', null);
         } else if (count >= 3) {
@@ -1013,9 +1079,68 @@
             if (roll < champCut) en.promote('champion', pickAffix());
             else if (roll < eliteCut) en.promote('elite', null);
           }
-        } else if (count === 2 && k === 0 && rng() < (eliteBoost ? 0.5 : 0.25)) {
+        } else if (count === 2 && k === 0 && rng() < soloEliteChance) {
           en.promote('elite', null);
         }
+        self.enemies.push(en);
+      }
+    }
+
+    if (zonePacks && dangerZones.length) {
+      const byTier = { hot: [], mid: [], safe: [] };
+      for (let i = 0; i < dangerZones.length; i++) {
+        const z = dangerZones[i];
+        if (byTier[z.tier]) byTier[z.tier].push(z);
+      }
+      const tierOrder = ['hot', 'mid', 'safe'];
+      for (let ti = 0; ti < tierOrder.length; ti++) {
+        const tierName = tierOrder[ti];
+        const list = byTier[tierName];
+        const groups = zonePacks[tierName] || [];
+        if (!list.length || !groups.length) continue;
+        for (let zi = 0; zi < list.length; zi++) {
+          const zone = list[zi];
+          const tier = RS.DangerZones ? RS.DangerZones.tierOf(zone) : null;
+          if (!tier) continue;
+          const packs = groups[zi % groups.length];
+          for (let pi = 0; pi < packs.length; pi++) spawnPack(zone, tier, packs[pi]);
+        }
+      }
+      return;
+    }
+
+    // Fallback for worlds without zone packs: scatter the region population.
+    const packs = world.population || RS.ENEMY_POPULATION;
+    for (let i = 0; i < packs.length; i++) {
+      const pop = packs[i];
+      const def = RS.ENEMY_TYPES[pop.type];
+      if (!def) continue;
+      const center = findFreeSpot(world, rng, def.r, minSpawnDist, this.enemies, 96);
+      packsPlaced.push({ x: center.x, y: center.y });
+      const count = Math.max(1, Math.round((pop.count || 1) * enemyMul));
+      for (let k = 0; k < count; k++) {
+        let x = center.x, y = center.y;
+        if (k > 0) {
+          for (let tries = 0; tries < 40; tries++) {
+            const a = rng() * TAU;
+            const d = 46 + rng() * 92;
+            const px = center.x + Math.cos(a) * d;
+            const py = center.y + Math.sin(a) * d;
+            if (world.isBlocked(px, py, def.r + 8)) continue;
+            if (!extractionClear(px, py, 130)) continue;
+            if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) continue;
+            let tooClose = false;
+            for (let e = 0; e < this.enemies.length; e++) {
+              if (Math.hypot(px - this.enemies[e].x, py - this.enemies[e].y) < def.r + this.enemies[e].r + 16) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            x = px; y = py;
+            break;
+          }
+        }
+        const en = new Enemy(pop.type, x, y, rng, world);
+        if (def.boss) en.promote('boss', null);
+        else if (count >= 3 && k === 0) en.promote('elite', null);
         this.enemies.push(en);
       }
     }

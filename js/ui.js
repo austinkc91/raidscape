@@ -898,6 +898,44 @@
     // base terrain map (160x160, map occupies y0..y0+121.6)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
+    // danger territories: tinted rings sized to the zone. Hot zones glow
+    // orange and pulse; the current zone reads brighter.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const dz = RS.DangerZones;
+    const playerZone = dz && dz.at ? dz.at(dangerZones, player.x, player.y) : null;
+    for (let i = 0; i < dangerZones.length; i++) {
+      const z = dangerZones[i];
+      const t = dz && dz.tierOf ? dz.tierOf(z) : null;
+      if (!t) continue;
+      const px = z.x * s, py = y0 + z.y * s, r = z.radius * s;
+      const hot = z.tier === 'hot';
+      const cur = z === playerZone;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.3);
+      c.save();
+      if (hot) {
+        c.fillStyle = 'rgba(255,118,38,' + (0.11 + 0.07 * pulse + (cur ? 0.04 : 0)).toFixed(3) + ')';
+      } else if (z.tier === 'mid') {
+        c.fillStyle = 'rgba(255,200,90,' + (0.055 + (cur ? 0.05 : 0)).toFixed(3) + ')';
+      } else {
+        c.fillStyle = 'rgba(120,230,160,' + (0.045 + (cur ? 0.05 : 0)).toFixed(3) + ')';
+      }
+      c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill();
+      if (hot) {
+        c.strokeStyle = 'rgba(255,138,48,' + (0.68 + 0.26 * pulse).toFixed(3) + ')';
+        c.lineWidth = 1.6 + pulse * 0.8;
+        c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke();
+        c.strokeStyle = 'rgba(255,220,150,' + (0.26 + 0.20 * pulse).toFixed(3) + ')';
+        c.lineWidth = 0.9;
+        c.beginPath(); c.arc(px, py, r - 1.6, 0, TAU); c.stroke();
+      } else {
+        c.globalAlpha = cur ? 0.92 : 0.52;
+        c.strokeStyle = t.color;
+        c.lineWidth = cur ? 1.4 : 0.9;
+        c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke();
+      }
+      c.restore();
+    }
+
     // camera viewport (the zoomed-out view covers more of the world map)
     const zoom = (cam && cam.zoom) || 1;
     const vw = viewW / zoom, vh = viewH / zoom;
@@ -949,6 +987,36 @@
         }
         c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
       }
+    }
+
+    // zone labels: short territory name + danger tier, drawn over the map
+    // with a dark outline so they read at every minimap size.
+    if (dangerZones.length && dz) {
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < dangerZones.length; i++) {
+        const z = dangerZones[i];
+        const t = dz.tierOf ? dz.tierOf(z) : null;
+        if (!t) continue;
+        const px = z.x * s, py = y0 + z.y * s;
+        const name = String(z.short || z.name || '').toUpperCase();
+        const hot = z.tier === 'hot';
+        const cur = z === playerZone;
+        c.font = '700 ' + (cur ? 9.2 : 8.2) + 'px Georgia, serif';
+        c.lineWidth = 2.6;
+        c.strokeStyle = 'rgba(8,5,2,0.9)';
+        c.strokeText(name, px, py - 2.6);
+        c.fillStyle = hot ? '#ffd08a' : (z.tier === 'mid' ? '#ffe8a8' : '#c2f2d2');
+        c.fillText(name, px, py - 2.6);
+        c.font = '700 ' + (cur ? 7 : 6.2) + 'px Georgia, serif';
+        c.lineWidth = 2.2;
+        c.strokeStyle = 'rgba(8,5,2,0.9)';
+        c.strokeText(t.label, px, py + 6.6);
+        c.fillStyle = t.color;
+        c.fillText(t.label, px, py + 6.6);
+      }
+      c.restore();
     }
 
     // player arrow

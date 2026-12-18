@@ -956,6 +956,72 @@
     }
   }
 
+  // ---------- hot danger zones (world space): glowing orange territory rings
+  // around the richest ruin pockets. The ring pulses, a dashed inner ward
+  // rotates slowly and ember ticks orbit the perimeter.
+  function drawHotZones(ctx, zones, time) {
+    if (!zones || !zones.length) return;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (z.tier !== 'hot') continue;
+      const seedA = (i + 1) * 1.9;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 1.9 + seedA);
+      ctx.save();
+      ctx.translate(z.x, z.y);
+
+      // Warm ground glow bleeding inside and just outside the ring.
+      const g = ctx.createRadialGradient(0, 0, z.radius * 0.42, 0, 0, z.radius * 1.16);
+      g.addColorStop(0, 'rgba(255,110,30,0)');
+      g.addColorStop(0.68, 'rgba(255,110,30,' + (0.03 + 0.03 * pulse).toFixed(3) + ')');
+      g.addColorStop(0.88, 'rgba(255,120,40,' + (0.09 + 0.06 * pulse).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,70,20,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, z.radius * 1.16, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,105,28,' + (0.045 + 0.025 * pulse).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.fill();
+
+      // Wide soft outer glow, then crisp orange ring.
+      ctx.strokeStyle = 'rgba(255,150,60,' + (0.20 + 0.12 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,148,48,' + (0.74 + 0.22 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(0, 0, z.radius, 0, TAU); ctx.stroke();
+
+      // Rotating dashed inner ward ring.
+      ctx.save();
+      ctx.rotate(time * 0.32 + seedA);
+      ctx.strokeStyle = 'rgba(255,205,120,' + (0.34 + 0.24 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([16, 22]);
+      ctx.beginPath(); ctx.arc(0, 0, z.radius - 12, 0, TAU); ctx.stroke();
+      ctx.restore();
+
+      // Orbiting ember ticks around the perimeter.
+      for (let k = 0; k < 8; k++) {
+        const a = k * TAU / 8 + time * 0.26;
+        const ex = Math.cos(a) * z.radius;
+        const ey = Math.sin(a) * z.radius;
+        ctx.fillStyle = 'rgba(255,' + Math.round(168 + 46 * pulse) + ',92,' + (0.55 + 0.35 * pulse).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.4 + pulse * 1.3, 0, TAU);
+        ctx.fill();
+      }
+
+      // Zone name banner floating just above the ring.
+      const label = z.name.toUpperCase() + '  ·  HOT ZONE';
+      ctx.font = '700 20px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(10,5,2,0.78)';
+      ctx.strokeText(label, 0, -z.radius - 22);
+      ctx.fillStyle = '#ffb066';
+      ctx.fillText(label, 0, -z.radius - 22);
+      ctx.restore();
+    }
+  }
+
   // ---------- HUD overlay (screen space) ----------
   function distLabel(z, player) {
     const d = Math.max(0, Math.hypot(z.x - player.x, z.y - player.y) - z.radius);
@@ -1519,6 +1585,7 @@
     drawVignette,
     drawAtmosphere,
     drawZones,
+    drawHotZones,
     updateParticles,
     drawParticles,
     resetParticles,

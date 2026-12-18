@@ -283,6 +283,8 @@
     this.buildings = this.region.buildings;
     this.packCamps = this.region.packCamps;
     this.population = this.region.population;
+    this.zonePacks = this.region.zonePacks || RS.ZONE_PACKS;
+    this.dangerZones = RS.DangerZones ? RS.DangerZones.forRegion(this.region) : RS.DANGER_ZONES;
     this.doors = [];
     this.containers = [];
     this.nodes = [];

@@ -38,7 +38,7 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 |---|---|---|
 | js/utils.js | 77 | `RS.U` math helpers (clamp, lerp, dist, rng) |
 | js/items.js | 639 | `RS.RARITY` 5, `RS.SPELLS` 16, SVG `RS.Icons` 122, `RS.AFFIXES` 134, item table 149, affix variants 488, `RS.Items` API 537 |
-| js/data.js | 282 | Static tables: `RS.CFG` 5 (tile 64, world 3200×2432, raid 600 s, camera follow/lookAhead/viewHeight), `RS.TILE` 27, `RS.ZONES` (extraction) 36, `RS.SPAWN` 42, `RS.ABILITIES` 128, `RS.ENEMY_TYPES` 151, `RS.RANK_INFO` 254, `RS.CHAMPION_AFFIXES` 261, `RS.ENEMY_POPULATION` 271 |
+| js/data.js | ~384 | Static tables: `RS.CFG` 5 (tile 64, world 3200×2432, raid 600 s, camera follow/lookAhead/viewHeight), `RS.TILE` 27, `RS.ZONES` (extraction wards) 36, `RS.ZONE_TIERS` 45 (safe/mid/hot danger rules: pack density, toughness, loot tier, chests/nodes), `RS.DANGER_ZONES` 80 (8 named territory circles), `RS.DangerZones` 102 (region clone + `at`/`tierOf` lookup), `RS.ZONE_PACKS` 155 (per-zone rosters), `RS.SPAWN`, `RS.ABILITIES`, `RS.ENEMY_TYPES`, `RS.RANK_INFO`, `RS.CHAMPION_AFFIXES`, `RS.ENEMY_POPULATION` |
 | js/assets.js | 309 | Art pack loader: `ASSET_LIST` (image keys, sizes, anchors) 8, animation strips 76, `load()` 142, `get`/`getAnim`, `drawAsset` 198, `drawAnim` 217, `drawTintedAnim` 254 (tinted FX like loot beams), `drawIdleStill` 277, `RS.Assets` 294 |
 | js/skills.js | 602 | `RS.SKILLS` data 27, XP curve/levels 222–300, skill effects 303–370, addXp 391, XP popups 420, level-up banners 466 |
 | js/save.js | 515 | Versioned save (v8): defaults 60, migrate 209, load/save 300, stash API 317, loadout API 385, recordRaid 468 |
@@ -79,25 +79,25 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 ### js/combat.js (3398) — combat and enemies
 - Geometry/line of sight 18–78; enemy spawn spots `findFreeSpot` 80.
 - `Enemy` 141: promote to elite/champion 209, AI `update` 323; behaviours: patrol 410, skirmish orbit 437, heavy slam 481, chargers 586/`strike` 628, cultists 662; `castBolt` 768, `hit` 783, `die` 821.
-- `Combat` 890; **enemy spawning** `_spawnEnemies` 931 (from `RS.ENEMY_POPULATION`); target 1007–1033; **hitsplats** 1035–1195 (`drawSplats` 1071, clamped clear of HUD obstacles).
+- `Combat` 890; **enemy spawning** `_spawnEnemies` ~950 (zone pack rosters from `world.zonePacks`, packed into `world.dangerZones`; hot packs are denser/tougher and loot scales with zone tier); target 1007–1033; **hitsplats** 1035–1195 (`drawSplats` 1071, clamped clear of HUD obstacles).
 - Projectiles `spawnProjectile` 1262; **damage** `_applyDamage` 1291; player attack `castPlayerAttack` 1323, `performMelee` 1362; abilities /`tryAbility` 1437; `updateProjectiles` 1564; `update` 1715.
 - Drawing: procedural enemy art 1850–2600 (wraith, skeleton, cultist, golem, lich), `drawTelegraphs` 2605, `drawProjectiles` 2626 (fireball art), `drawEffects` 2710 (impacts, lightning art), `osrsEnemyArt` 2902.
 - **Art-pack enemies** 3184: `enemyArtStyle` 3184 (skeleton, goblin, zombie use pack strips; others fall back to procedural art), `drawArtEnemy` 3201; **health bars** `osrsHealthPlate` 3275 (small HP bar only, no stacked nameplates); `drawEnemyEntity` 3310; `collectEnemies` 3364 (y-sort), `drawEnemyOverlays` 3381.
 
 ### js/loot.js (2455) — loot, containers, pack
 - Loot tables/rolls 49–138; glints 173; **loot beams** `drawLootBeams` 219 (uses `fx-lootbeam` strip); loot labels `drawLootLabels` 306 (clamped clear of HUD obstacles).
-- Container placement `buildMapContainers` 485 (keeps containers off the spawn via `spawnPad`); harvest nodes `buildMapNodes` 624.
+- Container placement `buildMapContainers` 485 (starter cache + ruin coffers, then per-zone chests/shrines/coffers tagged with zone tier); harvest nodes `buildMapNodes` 624 (starter nodes near spawn, then per-zone ore veins/reliquaries with hot-zone yield bonus).
 - Container art 735–1415 (`drawChestArt` 1315 and `drawShrineArt` 1383 use pack images); `RaidInventory` (28 slots, weight).
 - `LootSystem` 1510: `update` 1528, interact/search, `_spawnDrop`, harvest, `onEnemyDeath`, take/drop/use, heal, `extract`, `lose`.
 - Drawing: `drawBeams` 1912, `collectDrawables` 1929, `drawBeamEntity` 1963, `drawEntity` 1971; overlays/minimap defined twice (later ones win).
 
 ### js/render.js (1471) — effects and overlays
 - Fog/lantern 16–86, vignette 87, atmosphere 102; hit-stop 225; particles pool, `updateParticles` 512, `drawParticles` 584; floating text.
-- Extraction zones `drawZones` 765; subtle off-screen edge chevrons `drawEdgeArrow` 1094; touch sticks drawing; `drawHudOverlay` 1219; damage overlay `drawDamageOverlay` 1331; fire glows `drawFireGlows` 1409.
+- Extraction zones `drawZones` 765; glowing orange-ring hot zones `drawHotZones` ~960 (called from `main.js` `renderRaid`/`renderTitle`); subtle off-screen edge chevrons `drawEdgeArrow` 1094; touch sticks drawing; `drawHudOverlay` 1219; damage overlay `drawDamageOverlay` 1331; fire glows `drawFireGlows` 1409.
 
 ### js/ui.js (1252) — DOM HUD
 - `init` 53, spell buttons 257, item menu 320; safe insets 352; **touch layout** `computeTouchLayout` 366, `applyTouchLayout` 492, `updateLayout` 547; HUD obstacle rects `collectObstacles` 603; `showScreen` 656; hints 678; `showResult` 721.
-- `drawMinimap` 778; target bar `updateTarget` 862; spells 888; inventory grid 934/955; per-frame `updateHud` 1005 (includes RUN orb `#btn-sprint`).
+- `drawMinimap` 778 (danger-zone rings + short zone name/danger labels, hot rings pulse orange, current zone highlighted); target bar `updateTarget` 862; spells 888; inventory grid 934/955; per-frame `updateHud` 1005 (includes RUN orb `#btn-sprint`).
 
 ### js/player.js (1035) — player wizard
 - `Player` 8; heal/mana/prayer/damage 77–138; `playAnim` 139; movement/collision `update` 145; older implement art 302; **`draw` 912** draws the wizard from pack strips (`wizard-idle/walk-*/cast/melee/hit/death`) — the earlier `draw` at 467 and the older implement art 302 and 738–911 are overridden.
@@ -119,7 +119,7 @@ skeleton (ranged shards), zombie, goblin, spider, raider (hostile scavenger) —
 - **HUD (DOM):** `js/ui.js` (`updateHud`, target bar, orbs, spells, inventory) + ids in `index.html` + `css/style.css`. **Canvas HUD overlays** (sticks, zone pointers, damage flash): `render.js` `drawHudOverlay`.
 - **Nameplates / health bars over enemies:** `combat.js` `osrsHealthPlate` ~3275 via `drawEnemyOverlays` 3381; hitsplats `drawSplats` 1071; target bar `ui.js` `updateTarget` 862.
 - **Loot beams / drops:** `loot.js` `drawLootBeams` 219, `drawLootLabels` 306, `LootSystem.drawBeams` 1912, `drawBeamEntity` 1963, called from `main.js` `renderRaid`; beam strip `fx-lootbeam` in `assets.js`.
-- **Player spawn:** `data.js` `RS.SPAWN` 42 → `world.spawn` (world.js 191) → `main.js` `deploy` 83. **Enemy spawn:** `combat.js` `_spawnEnemies` 931 + `data.js` `RS.ENEMY_POPULATION`. **Containers/nodes:** `loot.js` 485 / 624.
+- **Player spawn:** `data.js` `RS.SPAWN` 42 → `world.spawn` (world.js 191) → `main.js` `deploy` 83. **Enemy spawn:** `combat.js` `_spawnEnemies` ~950 + `world.dangerZones` / `world.zonePacks` (`data.js` `RS.DANGER_ZONES`, `RS.ZONE_PACKS`; `regions.js` `zoneNames` / `zonePacks`). **Containers/nodes:** `loot.js` 485 / 624 (placed per danger zone; hot zones get more and higher-tier chests/nodes).
 - **Enemies / sprites:** stats `data.js` `RS.ENEMY_TYPES`; AI and art `combat.js` (art-pack enemies 3184+, procedural 1850+); strips in `assets/art/anims/`, idles in `assets/art/chars/`.
 - **Player sprite / animation:** `player.js` `draw` 912, `playAnim` 139.
 - **Input / buttons:** `input.js` (binding, sticks, consume* actions, `wantSprint` 334); touch button placement `ui.js` `computeTouchLayout` 366; button elements in `index.html` (RUN orb `#btn-sprint` 230, `css/style.css` `#hud .orb-run` 2390).
