@@ -32,13 +32,13 @@ You are building **Raidscape**, a polished browser game. You own the code; make 
 ## Code map
 All game code is classic scripts on `window.RS` (`const RS = window.RS`), loaded in this order by `index.html`:
 utils → items → data → assets → skills → save → crafting → audio → input → camera → loot → world → player → raid → combat → render → ui → lootui → pause → settings → home → main.
-Line numbers are approximate and shift as code changes. **Big files: combat.js (~3.4k), loot.js (~2.4k), render.js (~1.5k), ui.js (~1.2k), player.js (~1.1k) — grep for the function/section name below and read only that range; do not read these files whole.**
+Line numbers are approximate and shift as code changes. **Big files: combat.js (~3.5k), loot.js (~2.5k), world.js (~1.6k), render.js (~1.5k), ui.js (~1.3k), player.js (~1.0k) — grep for the function/section name below and read only that range; do not read these files whole.**
 
 | File | Lines | Purpose |
 |---|---|---|
 | js/utils.js | 77 | `RS.U` math helpers (clamp, lerp, dist, rng) |
 | js/items.js | 639 | `RS.RARITY` 5, `RS.SPELLS` 16, SVG `RS.Icons` 122, `RS.AFFIXES` 134, item table 149, affix variants 488, `RS.Items` API 537 |
-| js/data.js | 282 | Static tables: `RS.CFG` 5 (tile 64, world 3200×2432, raid 600 s, camera follow/lookAhead/viewHeight), `RS.TILE` 27, `RS.ZONES` (extraction) 36, `RS.SPAWN` 42, `RS.ABILITIES` 128, `RS.ENEMY_TYPES` 151, `RS.RANK_INFO` 254, `RS.CHAMPION_AFFIXES` 261, `RS.ENEMY_POPULATION` 271 |
+| js/data.js | 320 | Static tables: `RS.CFG` 5 (tile 64, world 24000×16000 / 375×250 tiles, raid 600 s, camera follow/lookAhead/viewHeight), `RS.TILE` 27, `RS.ZONES` (extraction) 36, `RS.SPAWN` 42, `RS.RIVER` 52, `RS.BRIDGE` 61, `RS.VILLAGES` 65, `RS.BUILDINGS` (ruin yards) 81, `RS.ABILITIES` 142, `RS.ENEMY_TYPES` 165, `RS.PACK_CAMPS` 286, `RS.ENEMY_POPULATION` 309 |
 | js/assets.js | 309 | Art pack loader: `ASSET_LIST` (image keys, sizes, anchors) 8, animation strips 76, `load()` 142, `get`/`getAnim`, `drawAsset` 198, `drawAnim` 217, `drawTintedAnim` 254 (tinted FX like loot beams), `drawIdleStill` 277, `RS.Assets` 294 |
 | js/skills.js | 602 | `RS.SKILLS` data 27, XP curve/levels 222–300, skill effects 303–370, addXp 391, XP popups 420, level-up banners 466 |
 | js/save.js | 515 | Versioned save (v8): defaults 60, migrate 209, load/save 300, stash API 317, loadout API 385, recordRaid 468 |
@@ -46,13 +46,13 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 | js/audio.js | 738 | Synthesized WebAudio: unlock 117, volume 124–156, UI 158, spell sounds 222, hits/kills 358, abilities 465, loot/inventory 517, skills/harvest 576, crafting 606, ambient 628 |
 | js/input.js | 340 | `Input`: key/mouse/touch binding 42, twin sticks, consumeInteract/Heal/Pack/Ability/Prayer 249–277, `wantFire` 285, `getMove` 294, `getAim` 314, `wantSprint` 334 |
 | js/camera.js | 97 | `Camera`: snap 17, clampTo 27, addShake 34, kick 40, follow `update` 45 (uses `CFG.camera`), title drift 75; `zoom` field 14, computed by `zoomFor` 29 from `CFG.camera.viewHeight` and applied as a scale in `main.js` `renderRaid` |
-| js/loot.js | 2455 | Loot tables/containers/inventory — see below |
-| js/world.js | 949 | Raid world from the art pack — see below |
+| js/loot.js | 2531 | Loot tables/containers/inventory — see below |
+| js/world.js | 1567 | Raid world from the art pack — see below |
 | js/player.js | 1035 | Player wizard — see below |
 | js/raid.js | 81 | `Raid` session: timer, extraction progress `update` 28, `fail` 70 |
-| js/combat.js | 3398 | Combat, enemies, projectiles, enemy art — see below |
+| js/combat.js | 3475 | Combat, enemies, projectiles, enemy art — see below |
 | js/render.js | 1471 | Effects, zones, screen-space overlays — see below |
-| js/ui.js | 1252 | DOM HUD, touch layout, minimap, screens — see below |
+| js/ui.js | 1281 | DOM HUD, touch layout, minimap, screens — see below |
 | js/lootui.js | 282 | Loot window / backpack DOM panel: openLoot 96, openBackpack 104, render 151 |
 | js/pause.js | 113 | Raid pause menu |
 | js/settings.js | 133 | Sound settings panel |
@@ -70,13 +70,13 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 - `updateRaid` 239; `renderTitle` 292; **`renderRaid` 314** = camera zoom (scale) + translate → `world.drawGround` → zones → particles → y-sorted scene (`world.beginScene`, `lootSys.collectDrawables`, `combat.collectEnemies`, player; sorted by `_sortY`) → `lootSys.drawBeams` → overlays → fog/fire glows/atmosphere/vignette → `RS.Render.drawHudOverlay`.
 - `frame` 386 loop; `init` 466 (loads art via `RS.Assets.load()` ~561, then starts the loop).
 
-### js/world.js (949) — raid world from art pack
-- `World` 180, spawn from `RS.SPAWN` 191; tile queries 201–245; **collision** `isBlocked` 221 over `this.colliders`.
-- Prop builders 260–353 (`_addProp`, `_addWall`, `_addPillar`, `_addTree`, `_addBoulder`, `_addFire`); **layout** `_buildProps` 392 (hand-placed ruin fragments framing the spawn clearing ~457); floor patches; colliders.
-- Ground pre-render: `_prerender` 589, `_paintGround` 602, `_paintScatter` 682 (decals), shadows 739, lights 763.
-- Scene: `beginScene` 806, `drawProp` 821, `drawGround` 842; minimap image.
+### js/world.js (1567) — raid world from art pack (Whispering Woods, 24000×16000)
+- `World` 261; spawn from `RS.SPAWN`; tile queries; river/bridge geometry `riverNear`/`onBridge`; **collision** `isBlocked` 367 and `segBlocked` 408 use a spatial hash grid (`_addCollider`, `nearColliders`); `onFlagstone` (ellipse pads + bridge deck); `_landmarkClear`.
+- Prop builders 550–660 (`_addProp`, `_addWall`, `_addPillar`, `_addTree`, `_addBoulder`, `_addFire`); **layout** `_buildProps` 704 (ruin yards from `RS.BUILDINGS`, village huts/campfires/braziers, spawn ruins, rim forest, interior copses, scattered trees/boulders, campfires, bridge pillars/braziers); `_buildFloorPatches` 892; `_buildMoss`; `_buildShadowIndex`.
+- Ground: live tile-pattern base + river + lanes + pads + bridge in `_drawBaseGround` 1207; scatter chunks `_renderScatter` 969, `_ensureChunk`, `_drawScatterChunks` 1160 (1024 px chunks at half-res, LRU 16, deterministic per-cell decals/cover/shadows/fire glows); `drawGround` 1416, `beginScene`/`drawProp`/`drawProps`.
+- Minimap `_buildMinimap` 1432 (river, lanes, pads, bridge, props, zones; publishes `minimapS`/`minimapX0`/`minimapY0`).
 
-### js/combat.js (3398) — combat and enemies
+### js/combat.js (3475) — combat and enemies
 - Geometry/line of sight 18–78; enemy spawn spots `findFreeSpot` 80.
 - `Enemy` 141: promote to elite/champion 209, AI `update` 323; behaviours: patrol 410, skirmish orbit 437, heavy slam 481, chargers 586/`strike` 628, cultists 662; `castBolt` 768, `hit` 783, `die` 821.
 - `Combat` 890; **enemy spawning** `_spawnEnemies` 931 (from `RS.ENEMY_POPULATION`); target 1007–1033; **hitsplats** 1035–1195 (`drawSplats` 1071, clamped clear of HUD obstacles).
@@ -84,7 +84,7 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 - Drawing: procedural enemy art 1850–2600 (wraith, skeleton, cultist, golem, lich), `drawTelegraphs` 2605, `drawProjectiles` 2626 (fireball art), `drawEffects` 2710 (impacts, lightning art), `osrsEnemyArt` 2902.
 - **Art-pack enemies** 3184: `enemyArtStyle` 3184 (skeleton, goblin, zombie use pack strips; others fall back to procedural art), `drawArtEnemy` 3201; **health bars** `osrsHealthPlate` 3275 (small HP bar only, no stacked nameplates); `drawEnemyEntity` 3310; `collectEnemies` 3364 (y-sort), `drawEnemyOverlays` 3381.
 
-### js/loot.js (2455) — loot, containers, pack
+### js/loot.js (2531) — loot, containers, pack
 - Loot tables/rolls 49–138; glints 173; **loot beams** `drawLootBeams` 219 (uses `fx-lootbeam` strip); loot labels `drawLootLabels` 306 (clamped clear of HUD obstacles).
 - Container placement `buildMapContainers` 485 (keeps containers off the spawn via `spawnPad`); harvest nodes `buildMapNodes` 624.
 - Container art 735–1415 (`drawChestArt` 1315 and `drawShrineArt` 1383 use pack images); `RaidInventory` (28 slots, weight).
@@ -95,7 +95,7 @@ Line numbers are approximate and shift as code changes. **Big files: combat.js (
 - Fog/lantern 16–86, vignette 87, atmosphere 102; hit-stop 225; particles pool, `updateParticles` 512, `drawParticles` 584; floating text.
 - Extraction zones `drawZones` 765; subtle off-screen edge chevrons `drawEdgeArrow` 1094; touch sticks drawing; `drawHudOverlay` 1219; damage overlay `drawDamageOverlay` 1331; fire glows `drawFireGlows` 1409.
 
-### js/ui.js (1252) — DOM HUD
+### js/ui.js (1281) — DOM HUD
 - `init` 53, spell buttons 257, item menu 320; safe insets 352; **touch layout** `computeTouchLayout` 366, `applyTouchLayout` 492, `updateLayout` 547; HUD obstacle rects `collectObstacles` 603; `showScreen` 656; hints 678; `showResult` 721.
 - `drawMinimap` 778; target bar `updateTarget` 862; spells 888; inventory grid 934/955; per-frame `updateHud` 1005 (includes RUN orb `#btn-sprint`).
 
@@ -124,7 +124,7 @@ skeleton (ranged shards), zombie, goblin, spider, raider (hostile scavenger) —
 - **Player sprite / animation:** `player.js` `draw` 912, `playAnim` 139.
 - **Input / buttons:** `input.js` (binding, sticks, consume* actions, `wantSprint` 334); touch button placement `ui.js` `computeTouchLayout` 366; button elements in `index.html` (RUN orb `#btn-sprint` 230, `css/style.css` `#hud .orb-run` 2390).
 - **Asset loading:** `assets.js` `ASSET_LIST` + `load()`; started in `main.js` `init`; add new files to `sw.js` precache.
-- **World layout / props / collision:** `world.js` `_buildProps` 392, `_paintGround` 602, `isBlocked` 221.
+- **World layout / props / collision:** `world.js` `_buildProps` 704, `_drawBaseGround` 1207, `_renderScatter` 969, `isBlocked` 367, `segBlocked` 408.
 - **Screens / raid flow / results:** `main.js` flow 58–230, `ui.js` `showScreen`/`showResult`, `home.js`.
 - **Orientation / landscape:** `css/style.css` media queries; `ui.js` `computeTouchLayout` checks `W > H`; `main.js` `resize`.
 

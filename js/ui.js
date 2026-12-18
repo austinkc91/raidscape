@@ -23,8 +23,10 @@
   let portraitLocked = false;
 
   const MM_SIZE = 160;
-  const MM_S = MM_SIZE / 3200;   // world 3200 wide -> 160px
-  const MM_Y0 = 19.2;            // world 2432 tall -> 121.6px, vertically centred
+  // Fallbacks for the legacy 3200x2432 map; live worlds publish minimapS /
+  // minimapX0 / minimapY0 from js/world.js and these are used when present.
+  const MM_S = MM_SIZE / 3200;
+  const MM_Y0 = 19.2;
 
   // Reusable obstacle list for HUD-safe canvas overlays (extraction pointers/tags).
   const obstacles = [];
@@ -801,14 +803,16 @@
   function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     if (!mmCtx || !world || !world.minimap) return;
     const c = mmCtx;
-    const s = MM_S, y0 = MM_Y0;
+    const s = world.minimapS || MM_S;
+    const y0 = world.minimapY0 !== undefined ? world.minimapY0 : MM_Y0;
+    const x0 = world.minimapX0 || 0;
     c.clearRect(0, 0, MM_SIZE, MM_SIZE);
     c.save();
     c.beginPath();
     c.arc(MM_SIZE / 2, MM_SIZE / 2, MM_SIZE / 2, 0, TAU);
     c.clip();
 
-    // base terrain map (160x160, map occupies y0..y0+121.6)
+    // base terrain map (160x160, aspect-fit inside the square with offsets)
     c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
     // camera viewport (the zoomed-out view covers more of the world map)
@@ -816,12 +820,12 @@
     const vw = viewW / zoom, vh = viewH / zoom;
     c.strokeStyle = 'rgba(255,226,170,0.30)';
     c.lineWidth = 1.1;
-    c.strokeRect(cam.x * s - vw * s / 2, y0 + cam.y * s - vh * s / 2, vw * s, vh * s);
+    c.strokeRect(x0 + cam.x * s - vw * s / 2, y0 + cam.y * s - vh * s / 2, vw * s, vh * s);
 
     // loot markers (containers, nodes, drops)
     if (lootSys && lootSys.drawMinimap) {
       c.save();
-      c.translate(0, y0);
+      c.translate(x0, y0);
       lootSys.drawMinimap(c, s);
       c.restore();
     }
@@ -829,7 +833,7 @@
     // extraction circles: pulsing emerald rings, gold when active
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
-      const px = z.x * s, py = y0 + z.y * s;
+      const px = x0 + z.x * s, py = y0 + z.y * s;
       const active = raid.activeZone === z;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
       const ringR = 3.4 + 2 * pulse + (active ? 1.4 : 0);
@@ -849,7 +853,7 @@
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
-        const px = e.x * s, py = y0 + e.y * s;
+        const px = x0 + e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
         const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
         if (alerted) {
@@ -866,7 +870,7 @@
 
     // player arrow
     c.save();
-    c.translate(player.x * s, y0 + player.y * s);
+    c.translate(x0 + player.x * s, y0 + player.y * s);
     c.rotate(player.angle);
     c.fillStyle = '#fff6dc';
     c.beginPath();
