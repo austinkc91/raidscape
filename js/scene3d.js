@@ -485,7 +485,10 @@
       const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
       const offU = hash(i, 3, 211) * 16.0;
       const offV = hash(i, 5, 223) * 16.0;
-      const uvArr = fillUVs(g, srcType, p, offU, offV);
+      // Raw organic geometry (hand-built meshes) carries its own world-pixel
+      // UVs and per-vertex linear colours; standard primitives use the UV
+      // projection heuristics and a single part colour.
+      const uvArr = (p.rawUV && g.attributes.uv) ? g.attributes.uv.array : fillUVs(g, srcType, p, offU, offV);
       _eul.set(p.rx, p.ry, p.rz, 'YXZ');
       _quat.setFromEuler(_eul);
       _pos.set(p.x, p.y, p.z);
@@ -495,7 +498,9 @@
       if (!g.attributes.normal) g.computeVertexNormals();
       const tileIdx = resolveTile(p.color, p.tile, fb);
       const cnt = g.attributes.position.count;
-      converted.push({ geo: g, col: new THREE.Color(p.color), uv: uvArr, tile: tileIdx });
+      const colAttr = g.attributes.color;
+      const vcol = (colAttr && colAttr.count === cnt) ? colAttr.array : null;
+      converted.push({ geo: g, col: new THREE.Color(p.color), vcol: vcol, uv: uvArr, tile: tileIdx });
       total += cnt;
     }
     const posArr = new Float32Array(total * 3);
@@ -512,11 +517,15 @@
       normArr.set(g.attributes.normal.array, off * 3);
       uvOut.set(c.uv, off * 2);
       tileOut.fill(c.tile, off, off + cnt);
-      const col = c.col;
-      for (let k = 0; k < cnt; k++) {
-        colArr[(off + k) * 3] = col.r;
-        colArr[(off + k) * 3 + 1] = col.g;
-        colArr[(off + k) * 3 + 2] = col.b;
+      if (c.vcol) {
+        colArr.set(c.vcol, off * 3);
+      } else {
+        const col = c.col;
+        for (let k = 0; k < cnt; k++) {
+          colArr[(off + k) * 3] = col.r;
+          colArr[(off + k) * 3 + 1] = col.g;
+          colArr[(off + k) * 3 + 2] = col.b;
+        }
       }
       off += cnt;
       g.dispose();
@@ -3907,382 +3916,1383 @@
   // =============================================== prop geometry builders
   const GEO = {};
 
+  // ---- organic geometry toolkit ------------------------------------------
+  // Hand-built triangle meshes carrying per-vertex linear colours and
+  // world-pixel UVs (one atlas tile repeat per UV_TILE px). Parts made from
+  // these skip the primitive UV heuristics (`rawUV`) and supply their own
+  // colour attribute, so lumpy leaf masses, ridged trunks, curved grass
+  // ribbons and weathered rocks merge through the same atlas material.
+  function rawPart(geo, tile, x, y, z, rx, ry, rz, sx, sy, sz) {
+    const p = part(geo, '#ffffff', x || 0, y || 0, z || 0, rx || 0, ry || 0, rz || 0, sx, sy, sz, tile);
+    p.rawUV = true;
+    return p;
+  }
+  function colLin(hex) { return linHex(hex); }
+  function colScale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+  function colMix(a, b, t) {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+
+  // Euler rotation in Three's 'YXZ' order (Z first, then X, then Y).
+  function rotYXZ(x, y, z, rx, ry, rz) {
+    let c = Math.cos(rz), s = Math.sin(rz);
+    const x1 = x * c - y * s, y1 = x * s + y * c;
+    c = Math.cos(rx); s = Math.sin(rx);
+    const y2 = y1 * c - z * s, z2 = y1 * s + z * c;
+    c = Math.cos(ry); s = Math.sin(ry);
+    return [x1 * c + z2 * s, y2, -x1 * s + z2 * c];
+  }
+
+  function RawMesh() {
+    this.pos = []; this.nrm = []; this.col = []; this.uv = [];
+  }
+  RawMesh.prototype.vert = function (x, y, z, nx, ny, nz, c, u, v) {
+    this.pos.push(x, y, z);
+    this.nrm.push(nx, ny, nz);
+    this.col.push(c[0], c[1], c[2]);
+    this.uv.push(u, v);
+  };
+  RawMesh.prototype.triFlat = function (a, b, c, ca, cb, cc, ua, ub, uc) {
+    const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+    const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (l > 1e-9) { nx /= l; ny /= l; nz /= l; } else { nx = 0; ny = 1; nz = 0; }
+    this.vert(a[0], a[1], a[2], nx, ny, nz, ca, ua[0], ua[1]);
+    this.vert(b[0], b[1], b[2], nx, ny, nz, cb, ub[0], ub[1]);
+    this.vert(c[0], c[1], c[2], nx, ny, nz, cc, uc[0], uc[1]);
+  };
+  RawMesh.prototype.geometry = function () {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.nrm), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
+    g.computeBoundingSphere();
+    return g;
+  };
+
+  // Shared unit-sphere grids for lumpy organic blobs.
+  const _blobTpl = {};
+  function blobTpl(w, h) {
+    const key = w + 'x' + h;
+    let t = _blobTpl[key];
+    if (!t) {
+      const g = new THREE.SphereGeometry(1, w, h);
+      const pa = g.attributes.position.array;
+      const ua = g.attributes.uv.array;
+      const ia = g.index ? g.index.array : null;
+      t = _blobTpl[key] = { pos: pa, uv: ua, idx: ia, n: pa.length / 3 };
+      g.dispose();
+    }
+    return t;
+  }
+
+  // Add a lumpy, noise-displaced ellipsoid: the organic building block for
+  // leaf clusters, moss caps, blossoms, mushroom caps and weathered rocks.
+  // o: {x,y,z, rx,ry,rz, rotX,rotY,rotZ, lump, seed, color, top, bottom,
+  //     segW, segH, smooth (default true)}
+  function addBlob(mesh, o) {
+    const segW = o.segW || 5;
+    const segH = o.segH || 3;
+    const tpl = blobTpl(segW, segH);
+    const pos = tpl.pos, uv = tpl.uv, idx = tpl.idx, n = tpl.n;
+    const rx = o.rx, ry = o.ry === undefined ? rx : o.ry, rz = o.rz === undefined ? rx : o.rz;
+    const cx = o.x || 0, cy = o.y || 0, cz = o.z || 0;
+    const rotX = o.rotX || 0, rotY = o.rotY || 0, rotZ = o.rotZ || 0;
+    const amp = o.lump === undefined ? 0.16 : o.lump;
+    const seed = o.seed || 1;
+    const smooth = o.smooth !== false;
+    const base = colLin(o.color || '#ffffff');
+    const topC = o.top ? (Array.isArray(o.top) ? o.top : colLin(o.top)) : colScale(base, 1.28);
+    const botC = o.bottom ? (Array.isArray(o.bottom) ? o.bottom : colLin(o.bottom)) : colScale(base, 0.60);
+    const ph1 = seed * 0.71 + 1.3, ph2 = seed * 1.29 + 2.7, ph3 = seed * 2.13 + 0.9;
+    const repsU = Math.max(1, Math.round(TAU * (rx + rz) * 0.5 / UV_TILE));
+    const repsV = Math.max(1, Math.round(Math.PI * ry / UV_TILE));
+    const uOff = hash(seed | 0, 7, 91) * 8.0;
+    const vOff = hash(seed | 0, 11, 97) * 8.0;
+    const tp = new Float32Array(n * 3);
+    const tc = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const dx = pos[i * 3], dy = pos[i * 3 + 1], dz = pos[i * 3 + 2];
+      const lump = 0.6 * Math.sin(dx * 3.1 + ph1) * Math.sin(dy * 2.7 + ph2)
+        + 0.42 * Math.sin(dz * 2.4 + ph3 + dx * 2.2)
+        + 0.26 * Math.sin((dx + dz) * 3.6 + ph2 * 0.5) * Math.cos(dy * 3.1 + ph1);
+      const lf = 1 + amp * lump;
+      const rv = rotYXZ(dx * rx * lf, dy * ry * lf, dz * rz * lf, rotX, rotY, rotZ);
+      tp[i * 3] = cx + rv[0];
+      tp[i * 3 + 1] = cy + rv[1];
+      tp[i * 3 + 2] = cz + rv[2];
+      // soft sunlit top-to-bottom gradient
+      const tt = clamp((dy + 1) * 0.5, 0, 1);
+      const c = colMix(botC, topC, tt);
+      const jit = 0.93 + 0.14 * hash(Math.floor(dx * 47 + seed * 3.7), Math.floor(dz * 41 + seed * 1.9), 43);
+      tc[i * 3] = c[0] * jit; tc[i * 3 + 1] = c[1] * jit; tc[i * 3 + 2] = c[2] * jit;
+    }
+    const faceCount = idx ? idx.length / 3 : n / 3;
+    const faceN = new Float32Array(faceCount * 3);
+    let sn = null;
+    if (smooth) sn = new Float32Array(n * 3);
+    for (let f = 0; f < faceCount; f++) {
+      const i0 = idx ? idx[f * 3] : f * 3;
+      const i1 = idx ? idx[f * 3 + 1] : f * 3 + 1;
+      const i2 = idx ? idx[f * 3 + 2] : f * 3 + 2;
+      const ax = tp[i0 * 3], ay = tp[i0 * 3 + 1], az = tp[i0 * 3 + 2];
+      const e1x = tp[i1 * 3] - ax, e1y = tp[i1 * 3 + 1] - ay, e1z = tp[i1 * 3 + 2] - az;
+      const e2x = tp[i2 * 3] - ax, e2y = tp[i2 * 3 + 1] - ay, e2z = tp[i2 * 3 + 2] - az;
+      let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (l > 1e-9) { nx /= l; ny /= l; nz /= l; } else { nx = 0; ny = 1; nz = 0; }
+      faceN[f * 3] = nx; faceN[f * 3 + 1] = ny; faceN[f * 3 + 2] = nz;
+      if (sn) {
+        sn[i0 * 3] += nx; sn[i0 * 3 + 1] += ny; sn[i0 * 3 + 2] += nz;
+        sn[i1 * 3] += nx; sn[i1 * 3 + 1] += ny; sn[i1 * 3 + 2] += nz;
+        sn[i2 * 3] += nx; sn[i2 * 3 + 1] += ny; sn[i2 * 3 + 2] += nz;
+      }
+    }
+    if (sn) {
+      for (let i = 0; i < n; i++) {
+        const x = sn[i * 3], y = sn[i * 3 + 1], z = sn[i * 3 + 2];
+        const l = Math.sqrt(x * x + y * y + z * z) || 1;
+        sn[i * 3] = x / l; sn[i * 3 + 1] = y / l; sn[i * 3 + 2] = z / l;
+      }
+    }
+    for (let f = 0; f < faceCount; f++) {
+      const i0 = idx ? idx[f * 3] : f * 3;
+      const i1 = idx ? idx[f * 3 + 1] : f * 3 + 1;
+      const i2 = idx ? idx[f * 3 + 2] : f * 3 + 2;
+      const nx = sn ? sn[i0 * 3] : faceN[f * 3];
+      const ny = sn ? sn[i0 * 3 + 1] : faceN[f * 3 + 1];
+      const nz = sn ? sn[i0 * 3 + 2] : faceN[f * 3 + 2];
+      const write = function (i, bx, by, bz) {
+        mesh.pos.push(tp[i * 3], tp[i * 3 + 1], tp[i * 3 + 2]);
+        mesh.nrm.push(bx, by, bz);
+        mesh.col.push(tc[i * 3], tc[i * 3 + 1], tc[i * 3 + 2]);
+        mesh.uv.push(uv[i * 2] * repsU + uOff, uv[i * 2 + 1] * repsV + vOff);
+      };
+      if (sn) {
+        write(i0, sn[i0 * 3], sn[i0 * 3 + 1], sn[i0 * 3 + 2]);
+        write(i1, sn[i1 * 3], sn[i1 * 3 + 1], sn[i1 * 3 + 2]);
+        write(i2, sn[i2 * 3], sn[i2 * 3 + 1], sn[i2 * 3 + 2]);
+      } else {
+        const fx = faceN[f * 3], fy = faceN[f * 3 + 1], fz = faceN[f * 3 + 2];
+        write(i0, fx, fy, fz);
+        write(i1, fx, fy, fz);
+        write(i2, fx, fy, fz);
+      }
+    }
+  }
+
+  // Add a tapered, ridged, bent trunk or limb along a list of rings
+  // ({x,y,z,r, twist?}). Bark UVs run vertically along the limb's arc length.
+  function addTrunk(mesh, o) {
+    const rings = o.rings;
+    const sides = o.sides || 7;
+    const ridges = o.ridges || 5;
+    const ridgeAmp = o.ridgeAmp === undefined ? 0.16 : o.ridgeAmp;
+    const ridgePhase = o.phase || 0;
+    const seed = o.seed || 1;
+    const base = colLin(o.color || '#7c5532');
+    const hi = o.hi ? colLin(o.hi) : colScale(base, 1.26);
+    const lo = o.lo ? colLin(o.lo) : colScale(base, 0.58);
+    const ringN = rings.length;
+    if (ringN < 2) return;
+    const arcs = [0];
+    for (let k = 1; k < ringN; k++) {
+      const a = rings[k - 1], b = rings[k];
+      arcs[k] = arcs[k - 1] + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    }
+    let rSum = 0;
+    for (let k = 0; k < ringN; k++) rSum += rings[k].r;
+    const rAvg = rSum / ringN;
+    const repsU = Math.max(1, Math.round(TAU * rAvg / UV_TILE));
+    const uOff = hash(seed, 17, 71) * 6.0;
+    const vOff = hash(seed, 19, 73) * 6.0;
+    const grid = [];
+    for (let k = 0; k < ringN; k++) {
+      const ring = rings[k];
+      let tx, ty, tz;
+      if (k === 0) {
+        tx = rings[1].x - ring.x; ty = rings[1].y - ring.y; tz = rings[1].z - ring.z;
+      } else if (k === ringN - 1) {
+        tx = ring.x - rings[k - 1].x; ty = ring.y - rings[k - 1].y; tz = ring.z - rings[k - 1].z;
+      } else {
+        tx = rings[k + 1].x - rings[k - 1].x; ty = rings[k + 1].y - rings[k - 1].y; tz = rings[k + 1].z - rings[k - 1].z;
+      }
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      // Perpendicular basis with u × v = tangent so the quad winding stays outward.
+      const refZ = Math.abs(ty) > 0.75 ? 0 : 1;
+      const refX = Math.abs(ty) > 0.75 ? 1 : 0;
+      const d0 = refX * tx + refZ * tz;
+      let ux = refX - tx * d0, uy = -ty * d0, uz = refZ - tz * d0;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      ux /= ul; uy /= ul; uz /= ul;
+      const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+      const twist = ring.twist || 0;
+      const hT = ringN > 1 ? k / (ringN - 1) : 0;
+      const row = [];
+      for (let j = 0; j <= sides; j++) {
+        const ang = (j / sides) * TAU + twist;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const ridge = Math.cos(ridges * ang + ridgePhase + k * 0.55 + seed * 0.3);
+        const wobble = 1 + 0.04 * Math.sin(ang * 5.1 + k * 1.7 + seed);
+        const r = ring.r * (1 + ridgeAmp * ridge * wobble);
+        const px = ring.x + (ux * ca + vx * sa) * r;
+        const py = ring.y + (uy * ca + vy * sa) * r;
+        const pz = ring.z + (uz * ca + vz * sa) * r;
+        const ridgeT = ridge * 0.5 + 0.5;
+        const c0 = colMix(lo, hi, clamp(0.20 + 0.62 * ridgeT + 0.16 * hT, 0, 1));
+        const jitter = 0.90 + 0.20 * hash(j + k * 13 + seed, k, 37);
+        row.push({
+          p: [px, py, pz],
+          c: [c0[0] * jitter, c0[1] * jitter, c0[2] * jitter],
+          u: [((j / sides) * repsU) + uOff, (arcs[k] / UV_TILE) + vOff]
+        });
+      }
+      grid.push(row);
+    }
+    for (let k = 0; k < ringN - 1; k++) {
+      const rA = grid[k], rB = grid[k + 1];
+      for (let j = 0; j < sides; j++) {
+        const A = rA[j], B = rA[j + 1], C = rB[j], D = rB[j + 1];
+        mesh.triFlat(A.p, B.p, C.p, A.c, B.c, C.c, A.u, B.u, C.u);
+        mesh.triFlat(B.p, D.p, C.p, B.c, D.c, C.c, B.u, D.u, C.u);
+      }
+    }
+  }
+
+  // Sample the centreline of a limb definition array
+  // [x0,y0,z0, dx,dy,dz, len, r0, r1, steps, sagX,sagY,sagZ] at parameter t.
+  function limbPoint(L, t) {
+    const dl = Math.hypot(L[3], L[4], L[5]) || 1;
+    const bend = Math.sin(t * Math.PI);
+    return [
+      L[0] + (L[3] / dl) * L[6] * t + L[10] * bend,
+      L[1] + (L[4] / dl) * L[6] * t + L[11] * bend,
+      L[2] + (L[5] / dl) * L[6] * t + L[12] * bend
+    ];
+  }
+
+  // Sample a curved limb from (x0,y0,z0) along (dx,dy,dz) for `len` px,
+  // tapering from r0 to r1, with mid-span sag offsets.
+  function limbRings(x0, y0, z0, dx, dy, dz, len, r0, r1, steps, sagX, sagY, sagZ) {
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    dx /= dl; dy /= dl; dz /= dl;
+    const rings = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const bend = Math.sin(t * Math.PI);
+      rings.push({
+        x: x0 + dx * len * t + (sagX || 0) * bend,
+        y: y0 + dy * len * t + (sagY || 0) * bend,
+        z: z0 + dz * len * t + (sagZ || 0) * bend,
+        r: r0 + (r1 - r0) * Math.pow(t, 0.85)
+      });
+    }
+    return rings;
+  }
+  function trunkRings(n, fn) {
+    const rings = [];
+    for (let i = 0; i <= n; i++) rings.push(fn(i / n));
+    return rings;
+  }
+
+  // Add a curved ribbon strip (grass blade, fern frond, hanging moss strand).
+  // Ribbons are emitted double-sided so they read from every camera angle.
+  // o: {x,y,z, heading (radians around Y), lean, height, width, segs, bend,
+  //     colBase, colTip, seed, hang (default false)}
+  function addRibbon(mesh, o) {
+    const hx = o.x || 0, hy = o.y || 0, hz = o.z || 0;
+    const heading = o.heading || 0;
+    const lean = o.lean === undefined ? 0.3 : o.lean;
+    const height = o.height;
+    const width = o.width === undefined ? 5 : o.width;
+    const segs = o.segs || 3;
+    const bend = o.bend || 0;
+    const hang = !!o.hang;
+    const seed = o.seed || 1;
+    const cBase = colLin(o.colBase || '#3e7d37');
+    const cTip = colLin(o.colTip || '#8ad868');
+    const uOff = hash(seed, 23, 111) * 5.0;
+    const vOff = hash(seed, 29, 113) * 5.0;
+    const dirX = Math.cos(heading), dirZ = Math.sin(heading);
+    const sideX = -dirZ, sideZ = dirX;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const along = hang ? 1 : 1;
+      // Horizontal drift: lean grows toward the tip (plus a bend curl)
+      const drift = height * (lean * t * t + bend * Math.sin(t * Math.PI) * t);
+      const y = hang ? hy - height * t * (0.92 + 0.08 * Math.sin(t * Math.PI)) : hy + height * t * (1 - 0.06 * t);
+      const cx = hx + dirX * drift;
+      const cz = hz + dirZ * drift;
+      const taper = hang ? Math.pow(1 - t, 1.05) : Math.pow(1 - t, 0.85);
+      const w = width * taper * (0.72 + 0.5 * Math.sin(Math.min(1, t * 1.7) * Math.PI * 0.5));
+      const c = colMix(cBase, cTip, clamp(t * 0.95 + 0.05 * hash(seed, i, 117), 0, 1));
+      pts.push({
+        c: [cx, y, cz],
+        s: [sideX * w * 0.5, 0, sideZ * w * 0.5],
+        col: c,
+        t: t
+      });
+    }
+    function emitStrip(flip) {
+      for (let i = 0; i < segs; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const al = [a.c[0] - a.s[0], a.c[1], a.c[2] - a.s[2]];
+        const ar = [a.c[0] + a.s[0], a.c[1], a.c[2] + a.s[2]];
+        const bl = [b.c[0] - b.s[0], b.c[1], b.c[2] - b.s[2]];
+        const br = [b.c[0] + b.s[0], b.c[1], b.c[2] + b.s[2]];
+        const u0 = [uOff + 0.0, vOff + a.t * height / UV_TILE];
+        const u1 = [uOff + width / UV_TILE, vOff + a.t * height / UV_TILE];
+        const u2 = [uOff + 0.0, vOff + b.t * height / UV_TILE];
+        const u3 = [uOff + width / UV_TILE, vOff + b.t * height / UV_TILE];
+        const isTip = b.t >= 0.999;
+        const tris = isTip
+          ? [[al, ar, b.c, a.col, a.col, b.col, u0, u1, u2]]
+          : [
+              [al, ar, br, a.col, a.col, b.col, u0, u1, u3],
+              [al, br, bl, a.col, b.col, b.col, u0, u3, u2]
+            ];
+        for (let ti = 0; ti < tris.length; ti++) {
+          const tr = tris[ti];
+          if (flip) mesh.triFlat(tr[0], tr[2], tr[1], tr[3], tr[5], tr[4], tr[6], tr[8], tr[7]);
+          else mesh.triFlat(tr[0], tr[1], tr[2], tr[3], tr[4], tr[5], tr[6], tr[7], tr[8]);
+        }
+      }
+    }
+    emitStrip(false);
+    emitStrip(true);
+  }
+
   // ---- trees ------------------------------------------------------------
   function buildPine(variant) {
-    const parts = [];
-    if (variant === 'pine') {
-      // Trunk with flared root collar and root buttresses.
-      parts.push(taperCyl(10, 15, 250, 7, '#7c5532', 0, 0, 0));
-      parts.push(part(new THREE.CylinderGeometry(14, 19, 50, 7, 1), '#6b4628', 0, 25, 0));
-      parts.push(taperCyl(3, 8, 46, 5, '#6b4628', 10, 0, 5, 0.55, 0, -0.75));
-      parts.push(taperCyl(3, 8, 44, 5, '#6b4628', -11, 0, -4, 0, 0, 0.7));
-      parts.push(taperCyl(2, 6, 36, 5, '#6b4628', -2, 0, 14, -0.8, 0, 0));
-      // Bare branch stubs under the canopy.
-      parts.push(taperCyl(2, 6, 82, 5, '#745230', -13, 195, 6, 0, 0, 0.85));
-      parts.push(taperCyl(2, 6, 74, 5, '#745230', 12, 200, -5, 0.7, 0, -0.8));
-      // Four-tier canopy, deep green at the bottom rising to sunlit tips.
-      parts.push(part(new THREE.ConeGeometry(96, 195, 8, 1), '#2f8d3e', 3, 302, -4, 0.04, 0.35, -0.03));
-      parts.push(part(new THREE.ConeGeometry(83, 180, 8, 1), '#3fa04c', -5, 396, 6, -0.03, 1.3, 0.04));
-      parts.push(part(new THREE.ConeGeometry(65, 165, 8, 1), '#53b55a', 4, 486, 0, 0.03, 2.1, -0.03));
-      parts.push(part(new THREE.ConeGeometry(43, 140, 7, 1), '#6ec867', 0, 558, 0, 0, 0.7, 0));
-      // Small drooping side skirts give the pine a fuller silhouette.
-      parts.push(part(new THREE.ConeGeometry(34, 90, 6, 1), '#349442', -74, 290, 10, 0, 0, 0.7));
-      parts.push(part(new THREE.ConeGeometry(32, 86, 6, 1), '#3ea14d', 76, 296, -12, 0, 0, -0.7));
-      return setFlex(mergeParts(parts, 'foliage'), 230, 630, 15);
+    const barkMesh = new RawMesh();
+    const leafMesh = new RawMesh();
+    const slim = variant !== 'pine';
+    const trunkH = slim ? 300 : 260;
+    const bendX = slim ? 7 : 5;
+    const bendZ = slim ? -4 : -3;
+    const bark = slim ? '#6b4f37' : '#805a34';
+    const barkHi = slim ? '#9a7b5a' : '#b58553';
+    const barkLo = slim ? '#3e2b1c' : '#51351d';
+    const topY = slim ? 700 : 640;
+
+    // Gnarled tapered trunk with a gentle bend and knotted root collar.
+    addTrunk(barkMesh, {
+      rings: trunkRings(5, function (t) {
+        const bend = Math.sin(t * Math.PI) * 0.4 + t * t;
+        return {
+          x: bendX * bend, y: t * trunkH, z: bendZ * bend,
+          r: (slim ? 13.5 : 16.5) * (1 - 0.72 * t) * (1 + 0.11 * Math.sin(t * 6.2)),
+          twist: t * 0.8
+        };
+      }),
+      sides: 7, ridges: 5, ridgeAmp: 0.17, ridgePhase: 0.6, seed: 31,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    addTrunk(barkMesh, {
+      rings: [{ x: 0, y: -5, z: 0, r: 22 }, { x: 0, y: 10, z: 0, r: 19 }, { x: 0, y: 32, z: 0, r: 16 }],
+      sides: 6, ridges: 4, ridgeAmp: 0.2, ridgePhase: 2.1, seed: 37,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    // Root buttresses splayed out at the base.
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + 0.55 + hash(i, 3, 31) * 0.5;
+      addTrunk(barkMesh, {
+        rings: limbRings(Math.cos(a) * 9, 5, Math.sin(a) * 9, Math.cos(a), -0.32, Math.sin(a),
+          40 + hash(i, 5, 37) * 12, 8, 2.6, 2, Math.sin(a + 1.5) * 7, 0, Math.cos(a + 1.5) * 7),
+        sides: 5, ridges: 3, ridgeAmp: 0.2, seed: 41 + i, color: bark, hi: barkHi, lo: barkLo
+      });
     }
-    // pine-2: tall, slim, cool teal needles.
-    parts.push(taperCyl(7, 12, 300, 6, '#6d4a2c', 0, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(11, 16, 42, 6, 1), '#5c3d24', 0, 21, 0));
-    parts.push(taperCyl(3, 7, 42, 5, '#5c3d24', 9, 0, 4, 0.6, 0, -0.7));
-    parts.push(taperCyl(3, 7, 40, 5, '#5c3d24', -9, 0, -4, 0, 0, 0.7));
-    parts.push(taperCyl(2, 5, 64, 5, '#64452a', 4, 232, 0, 0, 0, 0.6));
-    parts.push(part(new THREE.ConeGeometry(74, 190, 7, 1), '#2d8a6a', 2, 360, -3, 0.03, 0.2, -0.02));
-    parts.push(part(new THREE.ConeGeometry(62, 175, 7, 1), '#3ba079', -4, 458, 4, -0.03, 1.1, 0.03));
-    parts.push(part(new THREE.ConeGeometry(47, 160, 7, 1), '#50b58a', 4, 548, 0, 0.03, 2.0, -0.03));
-    parts.push(part(new THREE.ConeGeometry(32, 130, 6, 1), '#67c59f', 0, 630, 0));
-    parts.push(part(new THREE.ConeGeometry(28, 86, 6, 1), '#37a17b', 56, 305, -8, 0, 0, -0.65));
-    parts.push(part(new THREE.ConeGeometry(26, 82, 6, 1), '#44ab86', -58, 310, 6, 0, 0, 0.65));
-    return setFlex(mergeParts(parts, 'foliage'), 270, 700, 16);
+    // Bare branch stubs poking out under the boughs.
+    addTrunk(barkMesh, {
+      rings: limbRings(-10, trunkH * 0.7, 4, -0.86, 0.55, 0.2, 54, 5.5, 2, 1, 4, -4, 2),
+      sides: 4, ridges: 3, ridgeAmp: 0.15, seed: 53, color: bark, hi: barkHi, lo: barkLo
+    });
+    addTrunk(barkMesh, {
+      rings: limbRings(11, trunkH * 0.78, -5, 0.86, 0.62, -0.24, 48, 5.5, 2, 1, -4, -3, -2),
+      sides: 4, ridges: 3, ridgeAmp: 0.15, seed: 59, color: bark, hi: barkHi, lo: barkLo
+    });
+
+    // Layered drooping needle boughs: lumpy lobes ringing the trunk in tiers
+    // that narrow and brighten toward the sunlit crown.
+    const palette = slim
+      ? ['#1b7d6c', '#259580', '#33aa8c', '#48c1a1', '#67d6b4', '#8be7c8']
+      : ['#227b36', '#2e9243', '#3da54e', '#53b85a', '#6bca63', '#88d96e'];
+    const tiers = slim ? [
+      { y: 382, ring: 56, lobe: 37, count: 5, tilt: 0.62, drop: 14, seed: 101 },
+      { y: 466, ring: 44, lobe: 31, count: 5, tilt: 0.55, drop: 12, seed: 103 },
+      { y: 544, ring: 34, lobe: 25, count: 4, tilt: 0.48, drop: 10, seed: 107 },
+      { y: 612, ring: 23, lobe: 19, count: 4, tilt: 0.4, drop: 8, seed: 109 },
+      { y: 668, ring: 12, lobe: 13, count: 3, tilt: 0.25, drop: 5, seed: 113 }
+    ] : [
+      { y: 316, ring: 65, lobe: 43, count: 5, tilt: 0.62, drop: 14, seed: 121 },
+      { y: 392, ring: 54, lobe: 36, count: 5, tilt: 0.58, drop: 12, seed: 123 },
+      { y: 464, ring: 43, lobe: 29, count: 4, tilt: 0.52, drop: 10, seed: 127 },
+      { y: 534, ring: 32, lobe: 22, count: 4, tilt: 0.44, drop: 8, seed: 131 },
+      { y: 598, ring: 19, lobe: 16, count: 3, tilt: 0.3, drop: 5, seed: 137 }
+    ];
+    for (let ti = 0; ti < tiers.length; ti++) {
+      const tier = tiers[ti];
+      const baseAng = hash(tier.seed, ti, 139) * TAU;
+      for (let l = 0; l < tier.count; l++) {
+        const a = baseAng + (l / tier.count) * TAU + (hash(tier.seed + l, ti, 141) - 0.5) * 0.4;
+        const jitter = hash(tier.seed + l * 3, ti, 143);
+        const col = palette[Math.min(palette.length - 1, ti + (jitter > 0.62 ? 1 : 0))];
+        addBlob(leafMesh, {
+          x: Math.cos(a) * tier.ring + (jitter - 0.5) * 12,
+          y: tier.y - tier.drop + (hash(tier.seed + l, ti, 147) - 0.5) * 14,
+          z: Math.sin(a) * tier.ring + (jitter - 0.5) * 12,
+          rx: tier.lobe * (0.82 + 0.2 * hash(tier.seed + l, ti, 149)),
+          ry: tier.lobe * (0.98 + 0.18 * hash(tier.seed + l, ti, 151)),
+          rz: tier.lobe * (0.82 + 0.2 * hash(tier.seed + l, ti, 153)),
+          rotY: -a, rotZ: -(tier.tilt + (jitter - 0.5) * 0.18),
+          rotX: (hash(tier.seed + l, ti, 157) - 0.5) * 0.35,
+          lump: 0.18, seed: tier.seed + l * 7, color: col,
+          top: palette[Math.min(palette.length - 1, ti + 2 + (l % 2))],
+          bottom: palette[Math.max(0, ti - 1)],
+          segW: ti < 2 ? 5 : 4, segH: 3
+        });
+      }
+    }
+    // Drooping skirt lobes at the lowest tier widen the silhouette.
+    for (let s = 0; s < 2; s++) {
+      const a = (s === 0 ? 1.5 : 4.55) + hash(s, 5, 161) * 0.5;
+      addBlob(leafMesh, {
+        x: Math.cos(a) * (tiers[0].ring + 10), y: tiers[0].y - 30, z: Math.sin(a) * (tiers[0].ring + 10),
+        rx: tiers[0].lobe * 0.82, ry: tiers[0].lobe * 0.92, rz: tiers[0].lobe * 0.82,
+        rotY: -a, rotZ: -0.78, lump: 0.2, seed: 171 + s, color: palette[0],
+        top: palette[2], bottom: palette[0], segW: 4, segH: 3
+      });
+    }
+    // Sunlit crown cap and a pair of bright top tufts.
+    const lastTier = tiers[tiers.length - 1];
+    addBlob(leafMesh, {
+      x: bendX, y: lastTier.y + 24, z: bendZ, rx: lastTier.lobe * 0.85, ry: lastTier.lobe * 1.15, rz: lastTier.lobe * 0.85,
+      rotZ: -0.12, lump: 0.2, seed: 181, color: palette[4],
+      top: palette[5], bottom: palette[2], segW: 5, segH: 3
+    });
+    addBlob(leafMesh, {
+      x: bendX + 12, y: lastTier.y + 38, z: bendZ - 7, rx: 10, ry: 15, rz: 10,
+      rotZ: -0.42, lump: 0.16, seed: 185, color: palette[5], top: palette[5], bottom: palette[3], segW: 4, segH: 3
+    });
+    addBlob(leafMesh, {
+      x: bendX - 9, y: lastTier.y + 34, z: bendZ + 9, rx: 9, ry: 13, rz: 9,
+      rotZ: 0.36, lump: 0.16, seed: 189, color: palette[4], top: palette[5], bottom: palette[3], segW: 4, segH: 3
+    });
+
+    return setFlex(mergeParts([
+      rawPart(barkMesh.geometry(), 'bark'),
+      rawPart(leafMesh.geometry(), 'foliage')
+    ], 'foliage'), trunkH * 0.45, topY, slim ? 16 : 15);
   }
 
   function buildOak() {
-    const parts = [];
-    // Thick trunk, flared root collar and spreading root buttresses.
-    parts.push(taperCyl(15, 24, 235, 7, '#7c5733', 0, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(22, 29, 46, 7, 1), '#6a4829', 0, 23, 0));
-    parts.push(taperCyl(5, 11, 56, 5, '#6a4829', 15, 0, 7, 0.5, 0, -0.8));
-    parts.push(taperCyl(5, 11, 52, 5, '#6a4829', -17, 0, -6, 0, 0, 0.8));
-    parts.push(taperCyl(4, 9, 44, 5, '#6a4829', 1, 0, 19, -0.9, 0, 0));
-    // Spreading limbs that carry the broad crown.
-    parts.push(taperCyl(8, 14, 165, 6, '#734e2c', -7, 192, 4, 0, 0, 0.72));
-    parts.push(taperCyl(8, 14, 155, 6, '#734e2c', 8, 198, -4, 0.55, 0, -0.8));
-    parts.push(taperCyl(6, 11, 140, 6, '#80602f', 2, 228, 10, -0.55, 0.4, 0));
-    // Broad, rounded crown: clustered low-poly foliage lobes, bright sunlit tops.
-    parts.push(part(new THREE.IcosahedronGeometry(118, 0), '#3f9e3b', 0, 370, 0, 0.4, 0.8, 0.1, 1.12, 0.92, 1.12));
-    parts.push(part(new THREE.IcosahedronGeometry(92, 0), '#4aa844', -128, 325, 26, 0.3, 1.6, 0.3, 1.05, 0.9, 1.05));
-    parts.push(part(new THREE.IcosahedronGeometry(90, 0), '#58b44d', 134, 338, -28, 0.4, 2.4, 0.2, 1.02, 0.9, 1.02));
-    parts.push(part(new THREE.IcosahedronGeometry(84, 0), '#6ac258', 14, 472, 12, 0.6, 1.2, 0.2, 1.0, 0.92, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(74, 0), '#5cb04b', -52, 478, -18, 0.2, 2.0, 0.4, 1.0, 0.88, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(70, 0), '#76cc62', 58, 486, 34, 0.5, 0.5, 0.1, 0.95, 0.9, 0.95));
-    parts.push(part(new THREE.IcosahedronGeometry(72, 0), '#4a9f3f', -112, 415, -46, 0.4, 1.9, 0.5, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(68, 0), '#59b24b', 118, 422, 42, 0.7, 1.1, 0.2, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(74, 0), '#418f39', 0, 310, 70, 0.3, 2.6, 0.2, 1.05, 0.88, 1.05));
-    return setFlex(mergeParts(parts, 'foliage'), 240, 556, 11);
+    const barkMesh = new RawMesh();
+    const leafMesh = new RawMesh();
+    const bark = '#805a35';
+    const barkHi = '#b58552';
+    const barkLo = '#4f331b';
+
+    // Thick, gently bent trunk with a flared root collar.
+    addTrunk(barkMesh, {
+      rings: trunkRings(6, function (t) {
+        const bend = Math.sin(t * Math.PI * 1.25) * 0.5 + t * t;
+        return {
+          x: 8 * bend + t * 4, y: t * 252,
+          z: Math.cos(t * 2.2) * 5 - t * 5,
+          r: 27 * (1 - 0.60 * t) * (1 + 0.1 * Math.sin(t * 7.4)),
+          twist: t * 0.7
+        };
+      }),
+      sides: 6, ridges: 6, ridgeAmp: 0.2, ridgePhase: 1.3, seed: 67,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    addTrunk(barkMesh, {
+      rings: [{ x: 0, y: -7, z: 0, r: 36 }, { x: 1, y: 12, z: 0, r: 31 }, { x: 2, y: 42, z: 0, r: 26 }],
+      sides: 6, ridges: 5, ridgeAmp: 0.22, ridgePhase: 0.4, seed: 71,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + 0.4 + hash(i, 4, 73) * 0.55;
+      addTrunk(barkMesh, {
+        rings: limbRings(Math.cos(a) * 13, 6, Math.sin(a) * 13, Math.cos(a), -0.3, Math.sin(a),
+          58 + hash(i, 7, 79) * 16, 12, 4, 2, Math.sin(a + 1.2) * 9, 0, Math.cos(a + 1.2) * 9),
+        sides: 5, ridges: 4, ridgeAmp: 0.22, seed: 81 + i, color: bark, hi: barkHi, lo: barkLo
+      });
+    }
+    // Spreading limbs carrying the broad crown.
+    const limbs = [
+      [-1, 190, 0, -0.72, 0.70, 0.20, 170, 15, 4.5, 2, 12, 22, 8],
+      [1, 198, 0, 0.74, 0.72, -0.20, 165, 15, 4.5, 2, -12, 22, -8],
+      [0, 205, 0, 0.26, 0.78, 0.58, 150, 13, 4.2, 2, 8, 18, 12],
+      [0, 210, 0, -0.30, 0.82, -0.70, 150, 13, 4.2, 2, -10, 16, -10],
+      [0, 236, 0, 0.08, 1.0, -0.12, 136, 11, 3.8, 2, 4, 10, -4]
+    ];
+    for (let i = 0; i < limbs.length; i++) {
+      const L = limbs[i];
+      addTrunk(barkMesh, {
+        rings: limbRings(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7], L[8], L[9], L[10], L[11], L[12]),
+        sides: 5, ridges: 4, ridgeAmp: 0.18, seed: 91 + i * 3, color: bark, hi: barkHi, lo: barkLo
+      });
+    }
+    // Secondary forks reaching into the crown lobes, rooted on the limbs.
+    const forks = [
+      [limbs[0], 0.62, -0.64, 0.72, 0.36, 78, 7, 2.4, 5, 9, 4],
+      [limbs[1], 0.62, 0.66, 0.70, -0.36, 72, 7, 2.4, -5, 8, -4],
+      [limbs[2], 0.60, 0.36, 0.72, 0.64, 66, 6.5, 2.2, 4, 7, 6],
+      [limbs[3], 0.60, -0.36, 0.74, -0.64, 62, 6.5, 2.2, -4, 6, -6]
+    ];
+    for (let i = 0; i < forks.length; i++) {
+      const F = forks[i];
+      const p0 = limbPoint(F[0], F[1]);
+      addTrunk(barkMesh, {
+        rings: limbRings(p0[0], p0[1], p0[2], F[2], F[3], F[4], F[5], F[6], F[7], 2, F[8], F[9], F[10]),
+        sides: 4, ridges: 3, ridgeAmp: 0.16, seed: 131 + i, color: bark, hi: barkHi, lo: barkLo
+      });
+    }
+
+    // Broad, rounded crown: overlapping lumpy leaf masses with bright
+    // sunlit tops and deeper greens on the underside.
+    const crown = [
+      [0, 398, 0, 96, '#2f8f3c', '#54b958', '#286b31', 6, 4],
+      [-122, 348, 30, 74, '#3fa04a', '#6cc663', '#2d7c36', 5, 3],
+      [124, 354, -28, 72, '#47aa4c', '#79d16d', '#31883a', 5, 3],
+      [6, 466, 18, 72, '#5cb84d', '#8add78', '#3b9142', 5, 3],
+      [-64, 478, -24, 60, '#69c257', '#9ae883', '#468f44', 5, 3],
+      [76, 470, 34, 57, '#7bcf62', '#abf08c', '#509644', 5, 3],
+      [-112, 418, -52, 65, '#378c3a', '#62bc5a', '#286b31', 4, 3],
+      [118, 422, 44, 62, '#44a648', '#75ca6a', '#308039', 4, 3],
+      [0, 338, 86, 66, '#357f36', '#5ab954', '#25642c', 4, 3],
+      [4, 360, -88, 68, '#3c8a3c', '#66c05d', '#2b7132', 4, 3],
+      [-12, 518, 12, 42, '#8ad46d', '#b9f295', '#5ca554', 5, 3],
+      [48, 506, -18, 38, '#79ca62', '#a8ed88', '#4f9447', 4, 3]
+    ];
+    for (let i = 0; i < crown.length; i++) {
+      const L = crown[i];
+      const hr = hash(i, 7, 271);
+      addBlob(leafMesh, {
+        x: L[0] + (hr - 0.5) * 16, y: L[1] + (hash(i, 11, 273) - 0.5) * 10, z: L[2] + (hash(i, 13, 277) - 0.5) * 16,
+        rx: L[3] * (0.94 + 0.12 * hr), ry: L[3] * (0.86 + 0.12 * hash(i, 17, 279)), rz: L[3] * (0.94 + 0.1 * hash(i, 19, 281)),
+        rotX: (hash(i, 23, 283) - 0.5) * 0.45, rotY: hr * TAU, rotZ: (hash(i, 29, 287) - 0.5) * 0.35,
+        lump: 0.17, seed: 291 + i * 5, color: L[4], top: L[5], bottom: L[6],
+        segW: L[7], segH: L[8]
+      });
+    }
+    return setFlex(mergeParts([
+      rawPart(barkMesh.geometry(), 'bark'),
+      rawPart(leafMesh.geometry(), 'foliage')
+    ], 'foliage'), 235, 560, 11);
   }
 
   function buildDeadTree() {
-    const parts = [];
-    // Gnarled pale swamp trunk with a knotted base and twisted upper stem.
-    parts.push(taperCyl(9, 22, 250, 6, '#b2a48c', 0, 0, 0, 0.06, 0, 0.05));
-    parts.push(part(new THREE.DodecahedronGeometry(25, 0), '#9d9079', -4, 12, 3, 0.4, 0.8, 0.3, 1.12, 0.82, 1.12));
-    parts.push(taperCyl(4, 10, 62, 5, '#a79a82', 14, 0, 5, 0.55, 0, -0.9));
-    parts.push(taperCyl(4, 10, 56, 5, '#a79a82', -16, 0, -4, 0, 0, 0.85));
-    parts.push(taperCyl(3, 8, 48, 5, '#9a8d78', 1, 0, 17, -1.0, 0, 0));
-    parts.push(taperCyl(5, 10, 160, 6, '#aba08a', 7, 225, 2, 0.1, 0.5, -0.28));
-    // Bare angular limbs reaching out in every direction.
-    parts.push(taperCyl(3, 9, 160, 5, '#9f9380', -8, 235, 0, 0, 0, 0.9));
-    parts.push(taperCyl(2, 6, 110, 5, '#b1a58d', -70, 300, 0, 0.3, 0, 1.35));
-    parts.push(taperCyl(3, 9, 165, 5, '#9f9380', 10, 250, 6, 0.72, 0, -0.86));
-    parts.push(taperCyl(2, 6, 105, 5, '#b1a58d', 72, 330, 22, 0.2, 0, -1.35));
-    parts.push(taperCyl(3, 8, 130, 5, '#9a8e7a', 0, 270, -10, -0.85, 0, 0.2));
-    parts.push(taperCyl(2, 6, 96, 5, '#b5a891', 0, 350, -76, -0.9, 0, -0.2));
-    parts.push(taperCyl(2, 7, 120, 5, '#a79b84', -6, 285, 8, 0.5, 0.3, 0.75));
-    parts.push(taperCyl(2, 6, 82, 5, '#9c907b', -8, 355, 12, 0.2, 0, -0.55));
-    parts.push(taperCyl(2, 5, 58, 5, '#b9ac95', 2, 372, 2, 0, 0, 0.3));
-    // Moss, lichen and a ragged crown remnant clinging to the limbs.
-    parts.push(part(new THREE.IcosahedronGeometry(22, 0), '#6d7c3a', -20, 360, -8, 0.3, 0.5, 0.2, 1.0, 0.8, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(16, 0), '#7a893f', 54, 352, 28, 0.5, 1.2, 0.2, 1.0, 0.7, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#5d6d32', 1, 130, 6, 0.2, 0.8, 0.3, 0.8, 1.3, 0.8));
-    return setFlex(mergeParts(parts, 'bark'), 160, 440, 9);
+    const barkMesh = new RawMesh();
+    const mossMesh = new RawMesh();
+    const bark = '#b6ab95';
+    const barkHi = '#d8cfbc';
+    const barkLo = '#7e7562';
+
+    // Gnarled pale swamp trunk with a knotted, twisted stem.
+    addTrunk(barkMesh, {
+      rings: [
+        { x: 0, y: -4, z: 0, r: 22 },
+        { x: -2, y: 24, z: 3, r: 19, twist: 0.2 },
+        { x: 3, y: 80, z: 1, r: 16, twist: 0.5 },
+        { x: 8, y: 140, z: 5, r: 13, twist: 0.8 },
+        { x: 10, y: 195, z: 7, r: 10, twist: 1.1 },
+        { x: 5, y: 238, z: 2, r: 8, twist: 1.4 },
+        { x: -2, y: 270, z: -3, r: 6, twist: 1.7 },
+        { x: 2, y: 298, z: -1, r: 3.6 }
+      ],
+      sides: 6, ridges: 6, ridgeAmp: 0.22, ridgePhase: 1.7, seed: 151,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    // Knotted root collar and buttresses.
+    addBlob(barkMesh, {
+      x: 0, y: 12, z: 0, rx: 30, ry: 21, rz: 27, lump: 0.22, seed: 155,
+      color: '#a79c88', top: '#c8beaa', bottom: '#7a7160', segW: 6, segH: 4, smooth: false
+    });
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + 0.5 + hash(i, 2, 157) * 0.6;
+      addTrunk(barkMesh, {
+        rings: limbRings(Math.cos(a) * 10, 6, Math.sin(a) * 10, Math.cos(a), -0.24, Math.sin(a),
+          42 + hash(i, 6, 159) * 14, 10, 3.2, 2, Math.sin(a + 1.4) * 7, 0, Math.cos(a + 1.4) * 7),
+        sides: 5, ridges: 4, ridgeAmp: 0.2, seed: 163 + i, color: '#a79c88', hi: barkHi, lo: barkLo
+      });
+    }
+    // Bare, angular limbs reaching out in every direction.
+    const limbs = [
+      [-1, 214, 2, -0.86, 0.50, 0.10, 140, 10, 2.4, 2, 8, 10, 4],
+      [4, 232, 4, 0.84, 0.60, -0.10, 136, 9, 2.2, 2, -8, 8, -4],
+      [6, 210, 2, 0.25, 0.78, -0.75, 125, 9, 2.2, 2, 4, 12, -8],
+      [2, 222, 0, -0.35, 0.72, 0.80, 120, 9, 2.1, 2, -5, 10, 8],
+      [2, 252, 0, 0.10, 0.98, 0.14, 118, 8, 1.9, 2, 5, 6, -3],
+      [4, 256, -2, -0.62, 0.85, -0.30, 106, 8, 2.0, 2, -7, 8, -4]
+    ];
+    for (let i = 0; i < limbs.length; i++) {
+      const L = limbs[i];
+      addTrunk(barkMesh, {
+        rings: limbRings(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7], L[8], L[9], L[10], L[11], L[12]),
+        sides: 5, ridges: 4, ridgeAmp: 0.18, seed: 171 + i * 3,
+        color: i % 2 ? '#a79b85' : '#b1a68f', hi: barkHi, lo: barkLo
+      });
+    }
+    // Twigs fork off the limbs, rooted at each limb's outer stretch.
+    const twigs = [
+      [limbs[0], 0.85, -0.65, 0.62, 0.25, 46, 4.6, 1.3, 3, 4, 3],
+      [limbs[1], 0.85, 0.62, 0.70, -0.35, 48, 4.6, 1.3, -3, 3, -3],
+      [limbs[2], 0.85, 0.15, 0.70, -0.72, 46, 4.2, 1.2, 2, 3, -2],
+      [limbs[3], 0.85, 0.05, 0.72, 0.60, 40, 4.2, 1.2, -2, 2, 2],
+      [limbs[4], 0.85, 0.28, 0.90, 0.20, 44, 4.0, 1.1, 2, 2, 1]
+    ];
+    for (let i = 0; i < twigs.length; i++) {
+      const T = twigs[i];
+      const p0 = limbPoint(T[0], T[1]);
+      addTrunk(barkMesh, {
+        rings: limbRings(p0[0], p0[1], p0[2], T[2], T[3], T[4], T[5], T[6], T[7], 2, T[8], T[9], T[10]),
+        sides: 4, ridges: 3, ridgeAmp: 0.15, seed: 191 + i, color: '#bfb49c', hi: barkHi, lo: barkLo
+      });
+    }
+    // Mossy lichen clumps clinging to the limbs, trunk and root flare.
+    const lm0 = limbPoint(limbs[0], 0.72);
+    addBlob(mossMesh, {
+      x: lm0[0], y: lm0[1] + 6, z: lm0[2], rx: 24, ry: 17, rz: 20, lump: 0.22, seed: 203, segW: 5, segH: 3, smooth: false,
+      color: '#718542', top: '#93aa55', bottom: '#4e6030'
+    });
+    const lm1 = limbPoint(limbs[1], 0.65);
+    addBlob(mossMesh, {
+      x: lm1[0], y: lm1[1] + 5, z: lm1[2], rx: 20, ry: 14, rz: 18, lump: 0.22, seed: 207, segW: 4, segH: 3, smooth: false,
+      color: '#7c9148', top: '#a0b85c', bottom: '#586b34'
+    });
+    addBlob(mossMesh, {
+      x: 8, y: 136, z: 13, rx: 14, ry: 21, rz: 13, lump: 0.22, seed: 211, segW: 4, segH: 3, smooth: false,
+      color: '#62753a', top: '#82954c', bottom: '#44552a'
+    });
+    addBlob(mossMesh, {
+      x: -14, y: 26, z: 26, rx: 20, ry: 10, rz: 16, lump: 0.18, seed: 213, segW: 4, segH: 3, smooth: false,
+      color: '#6b7d3c', top: '#87994c', bottom: '#4b5b2d'
+    });
+    return setFlex(mergeParts([
+      rawPart(barkMesh.geometry(), 'bark'),
+      rawPart(mossMesh.geometry(), 'moss')
+    ], 'bark'), 160, 470, 9);
   }
 
   function buildGiantDeadTree() {
-    const parts = [];
-    // Massive twisted trunk with a hollow scar and flared roots.
-    parts.push(taperCyl(25, 62, 370, 7, '#bcae96', 0, 0, 0, 0.05, 0, 0.04));
-    parts.push(part(new THREE.CylinderGeometry(58, 74, 76, 7, 1), '#a99b84', 0, 38, 0));
-    parts.push(taperCyl(11, 28, 135, 5, '#a2947e', 28, 0, 13, 0.6, 0, -1.05));
-    parts.push(taperCyl(11, 28, 135, 5, '#a2947e', -30, 0, -10, 0, 0, 1.05));
-    parts.push(taperCyl(9, 24, 120, 5, '#9c8e79', 3, 0, 42, -1.05, 0, 0));
-    parts.push(taperCyl(8, 22, 115, 5, '#b0a28b', -9, 0, -34, 0.9, 0, 0.4));
-    parts.push(part(new THREE.DodecahedronGeometry(30, 0), '#6b5e4a', 16, 230, 8, 0.3, 0.8, 0.2, 1.1, 0.85, 0.9));
+    const barkMesh = new RawMesh();
+    const mossMesh = new RawMesh();
+    const bark = '#bcae96';
+    const barkHi = '#e0d4bd';
+    const barkLo = '#847a65';
+
+    // Massive twisted trunk with gnarled bends and a hollow scar.
+    addTrunk(barkMesh, {
+      rings: [
+        { x: 0, y: -8, z: 0, r: 62 },
+        { x: 2, y: 70, z: 4, r: 55, twist: 0.3 },
+        { x: -8, y: 150, z: -4, r: 47, twist: 0.7 },
+        { x: 10, y: 235, z: 8, r: 40, twist: 1.1 },
+        { x: 3, y: 310, z: -3, r: 32, twist: 1.5 },
+        { x: -6, y: 375, z: 4, r: 22, twist: 1.9 },
+        { x: 2, y: 430, z: 2, r: 11, twist: 2.3 }
+      ],
+      sides: 7, ridges: 7, ridgeAmp: 0.24, ridgePhase: 0.9, seed: 221,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    // Hollow scar and a ring of flared roots gripping the ground.
+    addBlob(barkMesh, {
+      x: 18, y: 228, z: 20, rx: 20, ry: 28, rz: 16, rotZ: 0.25, lump: 0.24, seed: 225,
+      color: '#574b39', top: '#6f614a', bottom: '#352c21', segW: 6, segH: 4, smooth: false
+    });
+    for (let i = 0; i < 5; i++) {
+      const a = i * TAU / 5 + 0.35 + hash(i, 9, 227) * 0.5;
+      addTrunk(barkMesh, {
+        rings: limbRings(Math.cos(a) * 28, 4, Math.sin(a) * 28, Math.cos(a), -0.42, Math.sin(a),
+          100 + hash(i, 11, 229) * 30, 26, 8, 2, Math.sin(a + 1.3) * 20, 0, Math.cos(a + 1.3) * 20),
+        sides: 6, ridges: 5, ridgeAmp: 0.22, seed: 231 + i, color: '#aa9c85', hi: barkHi, lo: barkLo
+      });
+    }
     // Giant limbs sweeping outward and upward.
-    parts.push(taperCyl(9, 26, 240, 6, '#b0a28b', -26, 300, 0, 0, 0, 0.72));
-    parts.push(taperCyl(5, 14, 100, 5, '#bfb29b', -184, 460, 8, 0.1, 0, 1.25));
-    parts.push(taperCyl(9, 26, 230, 6, '#b0a28b', 30, 315, -10, 0.5, 0, -0.72));
-    parts.push(taperCyl(5, 14, 95, 5, '#bfb29b', 182, 470, -55, 0.2, 0, -1.25));
-    parts.push(taperCyl(8, 22, 240, 6, '#a89a84', 6, 330, -8, -0.75, 0.3, 0.15));
-    parts.push(taperCyl(4, 12, 130, 5, '#b7aa94', 18, 480, -150, -0.9, 0, -0.2));
-    parts.push(taperCyl(8, 20, 225, 6, '#a89a84', -8, 310, 12, 0.62, 0.2, 0.35));
-    parts.push(taperCyl(4, 12, 130, 5, '#b7aa94', -55, 470, 86, 0.8, 0, 0.3));
-    // Top crown spires.
-    parts.push(taperCyl(6, 15, 150, 5, '#b9ac96', 2, 355, 4, 0, 0, 0.12));
-    parts.push(taperCyl(4, 9, 95, 5, '#c6b9a2', 4, 480, 2, 0, 0, 0.4));
-    // Moss tufts and hanging moss strands.
-    parts.push(part(new THREE.IcosahedronGeometry(36, 0), '#6f803c', -195, 510, 8, 0.3, 0.6, 0.2, 1.0, 0.8, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#7c8d42', 215, 515, -55, 0.4, 1.4, 0.3, 1.0, 0.75, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(24, 0), '#5f7032', 5, 555, 0, 0.2, 0.9, 0.2, 0.9, 1.0, 0.9));
-    parts.push(part(new THREE.IcosahedronGeometry(20, 0), '#76863e', -10, 180, 8, 0.3, 0.5, 0.2, 0.8, 1.4, 0.8));
-    parts.push(part(new THREE.ConeGeometry(6, 70, 4, 1), '#5c6c30', -155, 425, 10, Math.PI, 0, 0.1));
-    parts.push(part(new THREE.ConeGeometry(5, 62, 4, 1), '#677634', 160, 430, -38, Math.PI, 0, 0));
-    parts.push(part(new THREE.ConeGeometry(5, 58, 4, 1), '#5a6a2e', 0, 425, -92, Math.PI, 0, 0));
-    return setFlex(mergeParts(parts, 'bark'), 220, 600, 9);
+    const limbs = [
+      [-24, 306, 4, -0.88, 0.42, 0.12, 248, 25, 7, 3, 18, 30, 8],
+      [26, 318, -8, 0.86, 0.50, -0.14, 238, 25, 7, 3, -18, 28, -8],
+      [6, 330, -4, 0.20, 0.62, -0.76, 225, 22, 6, 3, 10, 28, -16],
+      [-8, 316, 6, -0.34, 0.55, 0.78, 218, 21, 6, 3, -10, 26, 16],
+      [4, 350, 0, -0.44, 0.88, 0.18, 205, 18, 5, 3, -10, 18, 4],
+      [2, 355, 2, 0.42, 0.90, -0.16, 195, 17, 5, 3, 10, 16, -4]
+    ];
+    for (let i = 0; i < limbs.length; i++) {
+      const L = limbs[i];
+      addTrunk(barkMesh, {
+        rings: limbRings(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7], L[8], L[9], L[10], L[11], L[12]),
+        sides: 6, ridges: 5, ridgeAmp: 0.2, seed: 241 + i * 3,
+        color: i % 2 ? '#b0a28b' : '#a89a84', hi: barkHi, lo: barkLo
+      });
+    }
+    // Sweeping secondary limbs forking off the main limbs, plus crown spires.
+    const spires = [];
+    const forkDefs = [
+      { from: 0, t: 0.82, dx: -0.55, dy: 0.80, dz: 0.25, len: 105, r0: 12, r1: 3.2, sag: [-10, 10, 5] },
+      { from: 1, t: 0.82, dx: 0.56, dy: 0.78, dz: -0.22, len: 100, r0: 12, r1: 3.2, sag: [10, 10, -5] },
+      { from: 2, t: 0.80, dx: 0.30, dy: 0.75, dz: -0.55, len: 92, r0: 11, r1: 3, sag: [5, 10, -8] },
+      { from: 3, t: 0.80, dx: -0.30, dy: 0.72, dz: 0.60, len: 88, r0: 10, r1: 3, sag: [-5, 10, 8] },
+      { from: 4, t: 0.85, dx: -0.30, dy: 0.90, dz: 0.10, len: 88, r0: 11, r1: 2.8, sag: [-5, 10, 2] },
+      { from: 5, t: 0.85, dx: 0.30, dy: 0.92, dz: -0.15, len: 82, r0: 10, r1: 2.6, sag: [5, 10, -2] }
+    ];
+    for (let i = 0; i < forkDefs.length; i++) {
+      const F = forkDefs[i];
+      const p0 = limbPoint(limbs[F.from], F.t);
+      spires.push([p0[0], p0[1], p0[2], F.dx, F.dy, F.dz, F.len, F.r0, F.r1, 2, F.sag[0], F.sag[1], F.sag[2]]);
+    }
+    // Two gnarly mid-limb forks arching up from the sweeping limbs.
+    const fm0 = limbPoint(limbs[0], 0.55);
+    spires.push([fm0[0], fm0[1], fm0[2], -0.20, 0.92, 0.15, 76, 9, 2.6, 2, -6, 8, 4]);
+    const fm1 = limbPoint(limbs[1], 0.55);
+    spires.push([fm1[0], fm1[1], fm1[2], 0.38, 0.85, -0.35, 72, 9, 2.6, 2, 6, 8, -4]);
+    // Crown spire rising from the trunk top.
+    spires.push([2, 430, 2, 0.04, 0.96, 0.06, 128, 14, 4.5, 2, 6, 10, -3]);
+    for (let i = 0; i < spires.length; i++) {
+      const S = spires[i];
+      addTrunk(barkMesh, {
+        rings: limbRings(S[0], S[1], S[2], S[3], S[4], S[5], S[6], S[7], S[8], S[9], S[10], S[11], S[12]),
+        sides: 5, ridges: 4, ridgeAmp: 0.18, seed: 261 + i, color: '#bfb29b', hi: barkHi, lo: barkLo
+      });
+    }
+    // Moss tufts crowning the limb tips and clinging to the trunk.
+    function addMossTuft(L, t, rx, ry, rz, seed, col, top, bot, w, h) {
+      const p = limbPoint(L, t);
+      addBlob(mossMesh, {
+        x: p[0], y: p[1] + ry * 0.12, z: p[2], rx: rx, ry: ry, rz: rz, lump: 0.22, seed: seed,
+        segW: w, segH: h, smooth: false, color: col, top: top, bottom: bot
+      });
+    }
+    addMossTuft(limbs[0], 0.98, 38, 26, 32, 271, '#6f803c', '#93aa50', '#4c5c2c', 6, 4);
+    addMossTuft(limbs[1], 0.98, 34, 23, 29, 273, '#7c8d42', '#a0b85a', '#566632', 5, 3);
+    addMossTuft(limbs[4], 1.0, 26, 20, 24, 275, '#5f7032', '#82954a', '#415026', 5, 3);
+    addMossTuft(limbs[2], 0.95, 24, 18, 22, 279, '#6c7d3b', '#8fa04e', '#485829', 5, 3);
+    addMossTuft(limbs[3], 0.95, 24, 18, 22, 283, '#6f803c', '#93aa50', '#4c5c2c', 5, 3);
+    addBlob(mossMesh, {
+      x: -22, y: 178, z: 30, rx: 22, ry: 32, rz: 20, lump: 0.22, seed: 277, segW: 4, segH: 3, smooth: false,
+      color: '#76863e', top: '#99aa52', bottom: '#4d5b2c'
+    });
+    addBlob(mossMesh, {
+      x: 24, y: 12, z: 40, rx: 30, ry: 14, rz: 24, lump: 0.18, seed: 281, segW: 4, segH: 3, smooth: false,
+      color: '#69793a', top: '#87994c', bottom: '#49572c'
+    });
+    // Hanging moss strands dangling from the sweeping limbs.
+    const strandDefs = [
+      { from: 0, t: 0.78, len: 64, r: 6 },
+      { from: 1, t: 0.78, len: 58, r: 5.5 },
+      { from: 2, t: 0.75, len: 72, r: 5.5 },
+      { from: 3, t: 0.75, len: 54, r: 5 },
+      { from: 4, t: 0.60, len: 48, r: 5 },
+      { from: 0, t: 0.50, len: 46, r: 4.5 },
+      { from: 1, t: 0.45, len: 50, r: 4.5 }
+    ];
+    for (let i = 0; i < strandDefs.length; i++) {
+      const D = strandDefs[i];
+      const a = limbPoint(limbs[D.from], D.t);
+      const r = D.r, len = D.len;
+      addTrunk(mossMesh, {
+        rings: [
+          { x: a[0], y: a[1], z: a[2], r: r },
+          { x: a[0] + 3, y: a[1] - len * 0.36, z: a[2] + 2, r: r * 0.66 },
+          { x: a[0] - 2, y: a[1] - len * 0.72, z: a[2] - 1, r: r * 0.4 },
+          { x: a[0] + 2, y: a[1] - len, z: a[2] + 2, r: r * 0.18 }
+        ],
+        sides: 4, ridges: 3, ridgeAmp: 0.15, phase: i, seed: 291 + i,
+        color: i % 2 ? '#5c6c30' : '#677634', hi: '#8ea354', lo: '#3d4a1f'
+      });
+    }
+    return setFlex(mergeParts([
+      rawPart(barkMesh.geometry(), 'bark'),
+      rawPart(mossMesh.geometry(), 'moss')
+    ], 'bark'), 220, 600, 9);
   }
 
   // ---- rocks and cliffs --------------------------------------------------
+  // Weathered, naturally displaced boulders with lumpy moss caps and a few
+  // grass ribbons sprouting from the crevices.
   function buildBoulder() {
-    const parts = [];
-    parts.push(part(new THREE.DodecahedronGeometry(100, 0), '#9aa396', 0, 60, 0, 0.18, 0.8, 0.12, 1.18, 0.82, 1.08));
-    parts.push(part(new THREE.DodecahedronGeometry(64, 0), '#828d82', -92, 44, 26, 0.4, 1.4, 0.3, 1.0, 0.8, 0.95));
-    parts.push(part(new THREE.DodecahedronGeometry(50, 0), '#6d8160', 86, 40, -22, 0.5, 2.1, 0.2));
-    parts.push(part(new THREE.IcosahedronGeometry(46, 0), '#b5bfb2', 14, 96, -26, 0.3, 0.7, 0.4, 1.0, 0.72, 1.0));
-    // Moss caps and lichen patches.
-    parts.push(part(new THREE.IcosahedronGeometry(60, 0), '#5f8f45', -18, 96, 6, 0.25, 0.4, 0.1, 1.1, 0.35, 0.95));
-    parts.push(part(new THREE.IcosahedronGeometry(38, 0), '#6fa054', 72, 82, 18, 0.35, 1.4, 0.2, 0.95, 0.4, 0.9));
-    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#518a3f', -76, 84, -36, 0.3, 0.9, 0.3, 1.0, 0.42, 0.9));
-    // Small grass tufts sprouting from the moss.
-    parts.push(part(new THREE.ConeGeometry(6, 30, 4, 1), '#78c25c', 30, 130, 8, 0.2, 0, 0.2));
-    parts.push(part(new THREE.ConeGeometry(5, 26, 4, 1), '#88cf68', -8, 128, 30, 0.1, 0, -0.3));
-    parts.push(part(new THREE.ConeGeometry(5, 24, 4, 1), '#70ba58', 40, 110, -20, 0, 0, 0.3));
-    // Boulders are built slightly oversized and scaled down by the prop
-    // scale (0.2–0.4), so this lands them at a chunky knee-to-waist height.
-    const geo = mergeParts(parts, 'stone');
+    const rock = new RawMesh();
+    const moss = new RawMesh();
+    const veg = new RawMesh();
+    addBlob(rock, {
+      x: 0, y: 58, z: 0, rx: 100, ry: 66, rz: 92, lump: 0.28, seed: 311,
+      color: '#98a295', top: '#c6ccbf', bottom: '#667066', segW: 6, segH: 4, smooth: false
+    });
+    addBlob(rock, {
+      x: -88, y: 42, z: 24, rx: 66, ry: 52, rz: 60, rotX: 0.12, rotY: 0.7, lump: 0.3, seed: 313,
+      color: '#858f83', top: '#b3baab', bottom: '#5d665d', segW: 5, segH: 3, smooth: false
+    });
+    addBlob(rock, {
+      x: 84, y: 40, z: -20, rx: 56, ry: 46, rz: 52, rotY: 2.1, rotZ: 0.1, lump: 0.3, seed: 317,
+      color: '#7f9083', top: '#a8b9a3', bottom: '#59685c', segW: 5, segH: 3, smooth: false
+    });
+    addBlob(rock, {
+      x: 14, y: 96, z: -24, rx: 44, ry: 32, rz: 42, rotY: 0.5, lump: 0.26, seed: 319,
+      color: '#b8c0b3', top: '#d9dfd3', bottom: '#8a9488', segW: 4, segH: 3, smooth: false
+    });
+    // Moss caps draping the crown and shoulders.
+    addBlob(moss, {
+      x: -18, y: 100, z: 6, rx: 64, ry: 19, rz: 56, lump: 0.2, seed: 331,
+      color: '#69a24e', top: '#96c874', bottom: '#4b7d38', segW: 5, segH: 3
+    });
+    addBlob(moss, {
+      x: 64, y: 84, z: 16, rx: 38, ry: 14, rz: 34, lump: 0.22, seed: 333,
+      color: '#74ab56', top: '#9ed07b', bottom: '#517f3c', segW: 4, segH: 3
+    });
+    addBlob(moss, {
+      x: -68, y: 86, z: -34, rx: 30, ry: 12, rz: 28, lump: 0.2, seed: 337,
+      color: '#5c9445', top: '#86bb67', bottom: '#417035', segW: 4, segH: 3
+    });
+    // Grass blades sprouting out of the moss.
+    const tufts = [
+      [26, 110, 6, 0.35, 32, '#7ec95a'], [-8, 108, 28, 1.9, 28, '#8dd466'],
+      [40, 102, -18, -0.9, 26, '#70bc55']
+    ];
+    for (let i = 0; i < tufts.length; i++) {
+      const t = tufts[i];
+      for (let b = 0; b < 3; b++) {
+        addRibbon(veg, {
+          x: t[0] + (hash(i, b, 341) - 0.5) * 7, y: t[1] - 4, z: t[2] + (hash(i, b, 343) - 0.5) * 7,
+          heading: t[3] + (b - 1) * 0.55, lean: 0.34, height: t[4] * (0.82 + hash(i, b, 347) * 0.3),
+          width: 4.6, segs: 2, bend: 3.5, colBase: '#5ea245', colTip: t[5], seed: 351 + i * 5 + b
+        });
+      }
+    }
+    const geo = mergeParts([
+      rawPart(rock.geometry(), 'stone'),
+      rawPart(moss.geometry(), 'moss'),
+      rawPart(veg.geometry(), 'foliage')
+    ], 'stone');
+    // Built slightly oversized; the prop scale (0.2–0.4) lands it at a chunky
+    // knee-to-waist height.
     geo.scale(1.4, 1.4, 1.4);
     geo.computeBoundingSphere();
     return geo;
   }
 
+  // Rounded highland cliff outcrop: stacked weathered rock masses (no boxes)
+  // with mossy ledges and exposed glowing rune-ore crystals.
   function buildCliffOutcrop() {
-    const parts = [];
-    // Broad base buttresses of mossy highland rock. The base block sinks below
-    // the anchor so the outcrop stays planted on rolling highland slopes.
-    parts.push(part(new THREE.BoxGeometry(250, 140, 200), '#878a80', 0, 30, 0, 0.03, 0.22, 0.02));
-    parts.push(part(new THREE.DodecahedronGeometry(122, 0), '#989c92', 0, 96, 0, 0.12, 0.4, 0.08, 1.0, 1.15, 0.95));
-    parts.push(part(new THREE.DodecahedronGeometry(92, 0), '#7d8279', -98, 84, 28, 0.25, 0.9, 0.15, 1.0, 1.18, 0.95));
-    parts.push(part(new THREE.DodecahedronGeometry(80, 0), '#727972', 98, 76, -30, 0.2, 1.5, 0.1, 1.0, 1.2, 0.9));
-    // Upper rock ledge and secondary pillar.
-    parts.push(part(new THREE.BoxGeometry(176, 60, 134), '#a6ab9f', -12, 176, 6, 0.03, 0.5, -0.02));
-    parts.push(part(new THREE.DodecahedronGeometry(68, 0), '#b1b6aa', -12, 228, 0, 0.1, 0.7, 0.05, 1.05, 0.8, 0.95));
-    parts.push(part(new THREE.BoxGeometry(102, 48, 88), '#959b90', 86, 154, -24, -0.04, 1.1, 0.04));
-    parts.push(part(new THREE.DodecahedronGeometry(46, 0), '#c4c9bd', 84, 192, -24, 0.2, 0.3, 0.1, 1.0, 0.7, 1.0));
+    const rock = new RawMesh();
+    const moss = new RawMesh();
+    // Broad base buttresses sinking slightly below the anchor so the outcrop
+    // stays planted on rolling highland slopes.
+    addBlob(rock, {
+      x: 0, y: 54, z: 0, rx: 132, ry: 76, rz: 100, lump: 0.28, seed: 361,
+      color: '#868c80', top: '#b4b9aa', bottom: '#5b6057', segW: 7, segH: 4, smooth: false
+    });
+    addBlob(rock, {
+      x: -96, y: 64, z: 26, rx: 84, ry: 66, rz: 78, rotY: 0.9, lump: 0.3, seed: 363,
+      color: '#7d8479', top: '#a8ad9f', bottom: '#535951', segW: 5, segH: 3, smooth: false
+    });
+    addBlob(rock, {
+      x: 98, y: 58, z: -30, rx: 82, ry: 68, rz: 76, rotY: 1.6, lump: 0.3, seed: 367,
+      color: '#747c74', top: '#9ea59b', bottom: '#4e5550', segW: 5, segH: 3, smooth: false
+    });
+    // Central stack and upper ledge.
+    addBlob(rock, {
+      x: 0, y: 132, z: 0, rx: 104, ry: 84, rz: 90, rotY: 0.4, lump: 0.26, seed: 369,
+      color: '#949a8d', top: '#bfc4b5', bottom: '#666c64', segW: 6, segH: 4, smooth: false
+    });
+    addBlob(rock, {
+      x: -12, y: 212, z: 2, rx: 80, ry: 60, rz: 72, rotY: 1.1, lump: 0.24, seed: 371,
+      color: '#a3a89c', top: '#ced3c4', bottom: '#747b70', segW: 6, segH: 4, smooth: false
+    });
+    // Secondary pillar and cap rock.
+    addBlob(rock, {
+      x: 86, y: 168, z: -24, rx: 48, ry: 62, rz: 46, rotY: 2.3, lump: 0.26, seed: 373,
+      color: '#999f92', top: '#c4c9bb', bottom: '#6c736a', segW: 5, segH: 3, smooth: false
+    });
+    addBlob(rock, {
+      x: 86, y: 230, z: -24, rx: 32, ry: 24, rz: 30, lump: 0.24, seed: 375,
+      color: '#c2c7b9', top: '#e0e4d7', bottom: '#969c8f', segW: 4, segH: 3, smooth: false
+    });
     // Mossy caps and lichen patches on the ledges.
-    parts.push(part(new THREE.IcosahedronGeometry(72, 0), '#5d8f48', -8, 198, 0, 0.15, 0.5, 0.1, 1.15, 0.32, 0.95));
-    parts.push(part(new THREE.IcosahedronGeometry(42, 0), '#6fa454', 86, 198, -24, 0.2, 1.2, 0.1, 1.0, 0.36, 0.9));
-    parts.push(part(new THREE.IcosahedronGeometry(38, 0), '#4f8040', -76, 132, 34, 0.3, 0.8, 0.2, 1.0, 0.45, 0.9));
-    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#72a155', 26, 150, -42, 0.25, 1.6, 0.15, 1.0, 0.4, 0.85));
-    // Exposed ore veins: glowing rune crystals in amber, gold and sky-blue.
-    parts.push(part(new THREE.OctahedronGeometry(24, 0), '#ffd968', -52, 140, 52, 0.3, 0.6, 0.2));
-    parts.push(part(new THREE.OctahedronGeometry(18, 0), '#ffb54c', -30, 164, 64, 0.4, 1.1, 0.3));
-    parts.push(part(new THREE.OctahedronGeometry(16, 0), '#ffe9a0', 24, 116, 70, 0.2, 0.8, 0.4));
-    parts.push(part(new THREE.OctahedronGeometry(20, 0), '#8fe6ff', 74, 140, 52, 0.3, 0.3, 0.2));
-    parts.push(part(new THREE.OctahedronGeometry(14, 0), '#c9f4ff', 48, 164, 44, 0.5, 1.4, 0.1));
-    parts.push(part(new THREE.OctahedronGeometry(18, 0), '#ffd166', -86, 172, -12, 0.2, 0.9, 0.3));
-    parts.push(part(new THREE.OctahedronGeometry(14, 0), '#ffe27a', 30, 240, 30, 0.3, 0.2, 0.4));
-    parts.push(part(new THREE.OctahedronGeometry(12, 0), '#ffcf5c', -44, 248, -8, 0.4, 1.0, 0.3));
+    addBlob(moss, {
+      x: -8, y: 252, z: 0, rx: 68, ry: 17, rz: 60, lump: 0.2, seed: 381,
+      color: '#62994c', top: '#92c370', bottom: '#477536', segW: 5, segH: 3
+    });
+    addBlob(moss, {
+      x: 86, y: 218, z: -24, rx: 36, ry: 12, rz: 33, lump: 0.22, seed: 383,
+      color: '#74a956', top: '#9fd17b', bottom: '#517f3c', segW: 4, segH: 3
+    });
+    addBlob(moss, {
+      x: -76, y: 118, z: 34, rx: 36, ry: 13, rz: 34, lump: 0.22, seed: 387,
+      color: '#5b9445', top: '#87bb68', bottom: '#427034', segW: 4, segH: 3
+    });
+    addBlob(moss, {
+      x: 26, y: 152, z: -42, rx: 30, ry: 12, rz: 26, lump: 0.22, seed: 389,
+      color: '#72a755', top: '#9cd078', bottom: '#4e7c3a', segW: 4, segH: 3
+    });
     // Loose rock chips around the base.
-    parts.push(part(new THREE.DodecahedronGeometry(24, 0), '#9ea399', 130, 18, 34, 0.3, 1.0, 0.2));
-    parts.push(part(new THREE.DodecahedronGeometry(20, 0), '#8b9087', -132, 16, -30, 0.2, 0.6, 0.4));
-    parts.push(part(new THREE.DodecahedronGeometry(18, 0), '#b5bab0', 36, 14, 82, 0.4, 1.4, 0.1));
+    const chips = [
+      [128, 16, 34, 22, 14, 20, '#a4a99c', 1.0],
+      [-130, 14, -30, 18, 12, 17, '#8f9488', 1.2],
+      [36, 12, 82, 16, 10, 15, '#b6bbb0', 1.4]
+    ];
+    for (let i = 0; i < chips.length; i++) {
+      const c = chips[i];
+      addBlob(rock, {
+        x: c[0], y: c[1], z: c[2], rx: c[3], ry: c[4], rz: c[5], rotY: c[7], lump: 0.26, seed: 401 + i,
+        color: c[6], top: colScale(colLin(c[6]), 1.25), bottom: colScale(colLin(c[6]), 0.68),
+        segW: 4, segH: 3, smooth: false
+      });
+    }
+    const parts = [
+      rawPart(rock.geometry(), 'stone'),
+      rawPart(moss.geometry(), 'moss')
+    ];
+    // Exposed ore veins: glowing rune crystals in amber, gold and sky-blue,
+    // seated on the rock shoulders and ledges where they protrude visibly.
+    parts.push(part(new THREE.OctahedronGeometry(22, 0), '#ffd968', -55, 112, 50, 0.3, 0.6, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(17, 0), '#ffb54c', -30, 128, 44, 0.4, 1.1, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(15, 0), '#ffe9a0', 38, 108, 68, 0.2, 0.8, 0.4));
+    parts.push(part(new THREE.OctahedronGeometry(19, 0), '#8fe6ff', 72, 100, -62, 0.3, 0.3, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(13, 0), '#c9f4ff', 42, 156, 78, 0.5, 1.4, 0.1));
+    parts.push(part(new THREE.OctahedronGeometry(17, 0), '#ffd166', -96, 100, -44, 0.2, 0.9, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(13, 0), '#ffe27a', 22, 240, 56, 0.3, 0.2, 0.4));
+    parts.push(part(new THREE.OctahedronGeometry(12, 0), '#ffcf5c', -46, 250, 50, 0.4, 1.0, 0.3));
+    parts.push(part(new THREE.OctahedronGeometry(11, 0), '#8fe6ff', -52, 172, -70, 0.3, 0.7, 0.2));
     return mergeParts(parts, 'stone');
   }
 
   // ---- undergrowth geometry builders -------------------------------------
   const VEG_GEO = {};
 
+  // Soft grass blade (curved double-sided ribbon) — shared by tufts, clumps,
+  // mossy boulder sprinkles and hedge edging.
+  function grassBlade(mesh, x, z, heading, lean, height, width, colBase, colTip, seed, bend, segs) {
+    addRibbon(mesh, {
+      x: x, y: 0, z: z, heading: heading, lean: lean, height: height, width: width,
+      segs: segs === undefined ? 3 : segs, bend: bend === undefined ? 4 : bend,
+      colBase: colBase, colTip: colTip, seed: seed
+    });
+  }
+
   function buildGrassTuft() {
-    const parts = [];
+    const mesh = new RawMesh();
     const blades = [
-      [-8, -4, 0.35, 0.0, 30, '#4f9a44'],
-      [0, 2, 0.05, 0.15, 38, '#62b04c'],
-      [9, -2, -0.4, 0.0, 32, '#58a648'],
-      [-4, 8, 0.7, 0.0, 27, '#48903f'],
-      [5, 7, -0.75, 0.0, 25, '#6bb752'],
-      [1, -8, 0.1, 0.8, 29, '#5aa84a'],
-      [-11, 3, 0.55, 0.2, 22, '#43883b'],
-      [11, 2, -0.6, 0.3, 23, '#4d9641']
+      [-8, -4, 0.35, 0.38, 30], [0, 2, 0.05, 0.30, 36], [9, -2, -0.40, 0.34, 32],
+      [-4, 8, 0.72, 0.32, 27], [5, 7, -0.75, 0.36, 25], [1, -8, 0.10, 0.40, 29],
+      [-11, 3, 0.55, 0.3, 23], [11, 2, -0.62, 0.34, 24]
     ];
     for (let i = 0; i < blades.length; i++) {
       const b = blades[i];
-      const g = new THREE.ConeGeometry(3.6, b[4], 3, 1);
-      g.translate(0, b[4] / 2, 0);
-      parts.push(part(g, b[5], b[0], 0, b[1], b[2], b[3], 0, 1, 1, 0.62));
+      const hr = hash(i, 3, 421);
+      grassBlade(mesh, b[0], b[1], b[2], b[3], b[4] * (0.9 + hr * 0.25), 5.4,
+        i % 2 ? '#3d7f36' : '#4c9a42', i % 2 ? '#9ad976' : '#86cf66', 431 + i, 4.5, 3);
     }
-    parts.push(part(new THREE.CylinderGeometry(10, 13, 5, 6, 1), '#3c7437', 0, 2, 0));
-    return setFlex(mergeParts(parts, 'foliage'), 4, 38, 4.5);
+    // Low mossy base mound that hides the blade roots.
+    addBlob(mesh, {
+      x: 0, y: 2, z: 0, rx: 11, ry: 4.6, rz: 11, lump: 0.18, seed: 441, segW: 4, segH: 2,
+      color: '#3a7c39', top: '#5fa552', bottom: '#2c602c'
+    });
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 5, 38, 4.5);
   }
 
   function buildGrassClump() {
-    const parts = [];
+    const mesh = new RawMesh();
     const blades = [
-      [-11, -5, 0.5, 0.0, 50, '#4b9540'],
-      [-2, -1, 0.12, 0.2, 62, '#63b24d'],
-      [8, -6, -0.48, 0.0, 54, '#57a547'],
-      [15, 1, -0.72, 0.0, 44, '#6bb952'],
-      [-8, 7, 0.76, 0.0, 47, '#46903d'],
-      [6, 9, -0.86, 0.0, 42, '#5eb04c'],
-      [1, -10, 0.08, 0.9, 56, '#5aa84a'],
-      [-16, 4, 0.6, 0.25, 38, '#408839'],
-      [14, 6, -0.7, 0.3, 40, '#4d9641'],
-      [2, 4, 0.25, -0.15, 58, '#6fc458'],
-      [-5, -8, -0.3, 0.35, 46, '#539d45'],
-      [4, 11, 0.42, 0.4, 36, '#6bb852']
+      [-11, -5, 0.50, 0.30, 46], [-2, -1, 0.12, 0.26, 58], [8, -6, -0.48, 0.34, 50],
+      [15, 1, -0.72, 0.36, 42], [-8, 7, 0.76, 0.32, 46], [6, 9, -0.86, 0.34, 40],
+      [1, -10, 0.08, 0.36, 54], [-16, 4, 0.60, 0.3, 36], [14, 6, -0.70, 0.32, 39],
+      [2, 4, 0.25, 0.30, 60], [-5, -8, -0.30, 0.38, 44], [4, 11, 0.42, 0.4, 35]
     ];
     for (let i = 0; i < blades.length; i++) {
       const b = blades[i];
-      const g = new THREE.ConeGeometry(4.2, b[4], 3, 1);
-      g.translate(0, b[4] / 2, 0);
-      parts.push(part(g, b[5], b[0], 0, b[1], b[2], b[3], 0, 1, 1, 0.6));
+      const hr = hash(i, 5, 451);
+      grassBlade(mesh, b[0], b[1], b[2], b[3], b[4] * (0.88 + hr * 0.28), 6.6,
+        i % 2 ? '#448c3b' : '#529f46', i % 2 ? '#9dd979' : '#8cd569', 461 + i, 7.0, 3);
     }
-    parts.push(part(new THREE.CylinderGeometry(14, 18, 6, 6, 1), '#38703a', 0, 3, 0));
-    return setFlex(mergeParts(parts, 'foliage'), 6, 62, 5.5);
+    addBlob(mesh, {
+      x: 0, y: 3, z: 0, rx: 16, ry: 6.5, rz: 16, lump: 0.18, seed: 471, segW: 4, segH: 2,
+      color: '#3c7a3b', top: '#61a854', bottom: '#2e5f2e'
+    });
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 64, 5.5);
   }
 
   function buildFern() {
-    const parts = [];
-    // Low dark centre and arching fronds radiating in a fan.
-    parts.push(part(new THREE.CylinderGeometry(8, 12, 9, 6, 1), '#2f6b35', 0, 4, 0));
+    const mesh = new RawMesh();
+    // Low leafy crown, then arching fronds radiating outward as curved ribbons.
+    addBlob(mesh, {
+      x: 0, y: 4, z: 0, rx: 12, ry: 7, rz: 12, lump: 0.18, seed: 481, segW: 4, segH: 2,
+      color: '#2f6b35', top: '#4b8e48', bottom: '#235427'
+    });
     const fronds = [
-      [0.0, 1.10, 0.95, '#3f8f3e'],
-      [0.78, 1.05, 1.10, '#4ba246'],
-      [1.58, 1.18, 0.92, '#5bb550'],
-      [2.36, 1.00, 1.06, '#6cc45c'],
-      [3.14, 1.12, 1.02, '#4a9640'],
-      [3.92, 1.04, 0.90, '#58ad4b'],
-      [4.71, 1.16, 1.08, '#4f9f44'],
-      [5.50, 1.08, 0.94, '#62b554']
+      [0.0, 0.46, 44, 10.5], [0.78, 0.44, 48, 10.0], [1.58, 0.47, 46, 10.5], [2.36, 0.42, 43, 9.6],
+      [3.14, 0.46, 45, 10.0], [3.92, 0.44, 42, 9.4], [4.71, 0.47, 47, 10.4], [5.50, 0.44, 43, 9.8]
     ];
     for (let i = 0; i < fronds.length; i++) {
       const f = fronds[i];
-      const g = new THREE.ConeGeometry(10, 50, 4, 2);
-      g.translate(0, 25, 0);
-      parts.push(part(g, f[3], 0, 7, 0, f[1], f[0], 0, 1, f[2], 0.42));
+      const hr = hash(i, 3, 491);
+      addRibbon(mesh, {
+        x: 0, y: 7, z: 0, heading: f[0], lean: f[1], height: f[2] * (0.92 + hr * 0.2), width: f[3],
+        segs: 4, bend: 9, colBase: '#2f7434', colTip: i % 2 ? '#9bd979' : '#8ed26c', seed: 493 + i
+      });
     }
-    return setFlex(mergeParts(parts, 'foliage'), 8, 56, 5.0);
+    // Young upright fronds in the centre.
+    for (let i = 0; i < 3; i++) {
+      const a = i * TAU / 3 + 0.4;
+      addRibbon(mesh, {
+        x: 0, y: 7, z: 0, heading: a, lean: 0.12, height: 30 + i * 4, width: 7, segs: 3,
+        bend: 5, colBase: '#367c38', colTip: '#a2dd7e', seed: 501 + i
+      });
+    }
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 56, 5.0);
   }
 
   function buildBush() {
-    const parts = [];
-    parts.push(part(new THREE.IcosahedronGeometry(31, 0), '#398a37', 0, 27, 0, 0.2, 0.5, 0.1, 1.08, 0.92, 1.08));
-    parts.push(part(new THREE.IcosahedronGeometry(24, 0), '#47a042', -25, 27, 12, 0.3, 1.4, 0.2, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(23, 0), '#57b24c', 26, 26, -12, 0.4, 2.1, 0.3, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(20, 0), '#69c05a', 2, 47, 4, 0.3, 1.0, 0.2, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(18, 0), '#44a040', -12, 45, -12, 0.4, 2.5, 0.1, 1.0, 0.9, 1.0));
-    return setFlex(mergeParts(parts, 'foliage'), 10, 64, 2.8);
+    const mesh = new RawMesh();
+    addBlob(mesh, {
+      x: 0, y: 27, z: 0, rx: 33, ry: 25, rz: 32, lump: 0.2, seed: 511, segW: 5, segH: 3,
+      color: '#398a37', top: '#6cc45c', bottom: '#25682b'
+    });
+    addBlob(mesh, {
+      x: -26, y: 26, z: 12, rx: 24, ry: 21, rz: 23, rotY: 1.2, lump: 0.22, seed: 513, segW: 4, segH: 3,
+      color: '#47a042', top: '#79cf66', bottom: '#2e7533'
+    });
+    addBlob(mesh, {
+      x: 27, y: 25, z: -12, rx: 23, ry: 20, rz: 22, rotY: 2.4, lump: 0.22, seed: 517, segW: 4, segH: 3,
+      color: '#57b24c', top: '#8ad974', bottom: '#367f39'
+    });
+    addBlob(mesh, {
+      x: 3, y: 46, z: 5, rx: 21, ry: 17, rz: 20, lump: 0.2, seed: 519, segW: 4, segH: 3,
+      color: '#69c05a', top: '#9be37f', bottom: '#3d8c3f'
+    });
+    addBlob(mesh, {
+      x: -13, y: 44, z: -12, rx: 18, ry: 15, rz: 17, rotY: 0.8, lump: 0.22, seed: 521, segW: 4, segH: 3,
+      color: '#44a040', top: '#78cd65', bottom: '#2c7a35'
+    });
+    // A couple of bright leaf ribbons poking out for a soft, feathery edge.
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + 0.55;
+      addRibbon(mesh, {
+        x: Math.cos(a) * 22, y: 26, z: Math.sin(a) * 22, heading: a, lean: 0.5, height: 30,
+        width: 8, segs: 3, bend: 8, colBase: '#3f9240', colTip: '#a0de7e', seed: 531 + i
+      });
+    }
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 10, 64, 2.8);
   }
 
   function buildFloweringBush() {
-    const parts = [];
-    parts.push(part(new THREE.IcosahedronGeometry(29, 0), '#3c8e39', 0, 26, 0, 0.2, 0.5, 0.1, 1.06, 0.9, 1.06));
-    parts.push(part(new THREE.IcosahedronGeometry(23, 0), '#4ca246', -24, 26, 11, 0.3, 1.4, 0.2, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(22, 0), '#5bb550', 25, 25, -11, 0.4, 2.1, 0.3, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(19, 0), '#70c862', 2, 45, 4, 0.3, 1.0, 0.2, 1.0, 0.9, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(17, 0), '#489d41', -12, 44, -12, 0.4, 2.5, 0.1, 1.0, 0.9, 1.0));
+    const mesh = new RawMesh();
+    addBlob(mesh, {
+      x: 0, y: 26, z: 0, rx: 30, ry: 23, rz: 30, lump: 0.2, seed: 541, segW: 5, segH: 3,
+      color: '#3c8e39', top: '#6ec45e', bottom: '#28692d'
+    });
+    addBlob(mesh, {
+      x: -24, y: 26, z: 11, rx: 22, ry: 19, rz: 22, rotY: 1.1, lump: 0.22, seed: 543, segW: 4, segH: 3,
+      color: '#4ca246', top: '#7cd168', bottom: '#327b37'
+    });
+    addBlob(mesh, {
+      x: 25, y: 25, z: -11, rx: 22, ry: 19, rz: 21, rotY: 2.3, lump: 0.22, seed: 547, segW: 4, segH: 3,
+      color: '#5bb550', top: '#8bd977', bottom: '#397e3c'
+    });
+    addBlob(mesh, {
+      x: 2, y: 44, z: 4, rx: 19, ry: 15, rz: 18, lump: 0.2, seed: 549, segW: 4, segH: 3,
+      color: '#70c862', top: '#9ce681', bottom: '#418f42'
+    });
+    // Rounded petals clustered over the foliage — sunlit cream, gold and pink.
     const blossoms = [
-      [-25, 44, 16, 6.5, '#fff3c2'], [18, 52, 10, 6.0, '#ffd9e6'],
-      [0, 56, -8, 5.5, '#fff7d8'], [-10, 38, -24, 5.5, '#ffc7da'],
-      [34, 40, 16, 5.0, '#ffe6a3'], [12, 38, 32, 5.0, '#ffe0f0'],
-      [-34, 30, -6, 5.0, '#fff0b0'], [30, 28, -24, 4.5, '#ffd1e3']
+      [-25, 44, 16, 6.2, '#fff3c2', '#ffe6a3'], [18, 52, 10, 5.8, '#ffd9e6', '#ffc2d6'],
+      [0, 56, -8, 5.4, '#fff7d8', '#ffedb6'], [-10, 38, -24, 5.2, '#ffc7da', '#ffb2cd'],
+      [34, 40, 16, 5.0, '#ffe6a3', '#ffd785'], [12, 38, 32, 4.9, '#ffe0f0', '#ffc7e0'],
+      [-34, 30, -6, 4.8, '#fff0b0', '#ffe08f'], [30, 28, -24, 4.4, '#ffd1e3', '#ffb6d2']
     ];
     for (let i = 0; i < blossoms.length; i++) {
       const b = blossoms[i];
-      parts.push(part(new THREE.OctahedronGeometry(b[3], 0), b[4], b[0], b[1], b[2], 0.2, 0.4, 0.1));
+      const hr = hash(i, 7, 551);
+      addBlob(mesh, {
+        x: b[0], y: b[1], z: b[2], rx: b[3], ry: b[3] * 0.72, rz: b[3],
+        rotX: (hr - 0.5) * 0.5, rotY: hr * 3.1, rotZ: (hr - 0.5) * 0.3,
+        lump: 0.14, seed: 553 + i, segW: 3, segH: 2,
+        color: b[4], top: '#ffffff', bottom: b[5]
+      });
     }
-    return setFlex(mergeParts(parts, 'foliage'), 10, 62, 2.6);
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 10, 62, 2.6);
   }
 
-  function addFlowerParts(parts, x, z, h, color, core) {
-    const g = new THREE.CylinderGeometry(0.9, 1.8, h, 4, 1, true);
-    g.translate(0, h / 2, 0);
-    parts.push(part(g, '#4d8e3e', x, 0, z));
-    parts.push(part(new THREE.OctahedronGeometry(6.0, 0), color, x, h + 1.5, z, 0, 0.4, 0, 1, 0.72, 1));
-    parts.push(part(new THREE.OctahedronGeometry(2.4, 0), core, x, h + 3.6, z, 0, 0.4, 0, 1, 0.8, 1));
+  // A single flower head: curved stem ribbon, ring of rounded petals and a
+  // warm pollen core.
+  function addFlowerHead(mesh, x, z, h, petalCol, coreCol, seed) {
+    // Stem curving gently upward.
+    addRibbon(mesh, {
+      x: x, y: 0, z: z, heading: seed * 1.7, lean: 0.16, height: h, width: 3.2, segs: 2, bend: 2.5,
+      colBase: '#3f7d38', colTip: '#6fb257', seed: seed
+    });
+    const tilt = 0.35 * (hash(seed, 3, 571) - 0.5);
+    const dirX = Math.cos(seed * 1.7), dirZ = Math.sin(seed * 1.7);
+    const headX = x + dirX * h * 0.18 + 1.5, headY = h, headZ = z + dirZ * h * 0.18 + 1.5;
+    for (let p = 0; p < 5; p++) {
+      const a = p * TAU / 5 + seed * 0.6;
+      const pr = 4.6 + 1.6 * hash(seed + p, 5, 573);
+      addBlob(mesh, {
+        x: headX + Math.cos(a) * 3.2, y: headY + 1.2, z: headZ + Math.sin(a) * 3.2,
+        rx: pr * 0.85, ry: pr * 0.45, rz: pr * 0.85,
+        rotZ: tilt + (hash(seed + p, 7, 577) - 0.5) * 0.4,
+        rotX: Math.cos(a) * 0.35, rotY: -a + Math.PI / 2,
+        lump: 0.12, seed: 581 + seed + p, segW: 3, segH: 2,
+        color: petalCol, top: '#ffffff', bottom: petalCol
+      });
+    }
+    addBlob(mesh, {
+      x: headX, y: headY + 3.2, z: headZ, rx: 3.0, ry: 2.2, rz: 3.0, lump: 0.1, seed: 591 + seed,
+      segW: 3, segH: 2, color: coreCol, top: '#fffbe8', bottom: coreCol
+    });
   }
 
   function buildFlowerSprig() {
-    const parts = [];
-    addFlowerParts(parts, -4, -2, 24, '#fff6d8', '#ffd166');
-    addFlowerParts(parts, 6, 4, 30, '#ffe066', '#fff2b0');
-    addFlowerParts(parts, -9, 7, 20, '#ff9cc8', '#fff6d8');
-    parts.push(part(new THREE.ConeGeometry(5, 18, 3, 1), '#4a923f', 0, 9, 0, 0.3, 0, 0.3));
-    return setFlex(mergeParts(parts, 'foliage'), 6, 40, 3.2);
+    const mesh = new RawMesh();
+    addFlowerHead(mesh, -4, -2, 24, '#fff6d8', '#ffd166', 1);
+    addFlowerHead(mesh, 6, 4, 30, '#ffe066', '#fff2b0', 2);
+    addFlowerHead(mesh, -9, 7, 20, '#ff9cc8', '#fff6d8', 3);
+    // A few small grass blades around the stems.
+    grassBlade(mesh, -1, 1, 0.4, 0.35, 22, 4.6, '#40873b', '#86cf66', 601, 3.5, 2);
+    grassBlade(mesh, 2, -1, 2.2, 0.32, 18, 4.2, '#4b9440', '#90d470', 603, 3, 2);
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 6, 40, 3.2);
   }
 
   function buildFlowerPatch() {
-    const parts = [];
-    addFlowerParts(parts, -11, -5, 28, '#fff6d8', '#ffd166');
-    addFlowerParts(parts, 0, 3, 38, '#ffe066', '#fff2b0');
-    addFlowerParts(parts, 12, -4, 32, '#ff9cc8', '#fff6d8');
-    addFlowerParts(parts, -4, 9, 24, '#c59bff', '#ffe066');
-    addFlowerParts(parts, 9, 10, 26, '#9bd6ff', '#fff2b0');
-    addFlowerParts(parts, -15, 5, 20, '#ffd0e8', '#fff6d8');
-    parts.push(part(new THREE.ConeGeometry(7, 20, 4, 1), '#4d9442', -2, 10, 0, 0.4, 0, -0.35));
-    return setFlex(mergeParts(parts, 'foliage'), 8, 50, 3.5);
+    const mesh = new RawMesh();
+    addFlowerHead(mesh, -11, -5, 28, '#fff6d8', '#ffd166', 4);
+    addFlowerHead(mesh, 0, 3, 38, '#ffe066', '#fff2b0', 5);
+    addFlowerHead(mesh, 12, -4, 32, '#ff9cc8', '#fff6d8', 6);
+    addFlowerHead(mesh, -4, 9, 24, '#c59bff', '#ffe066', 7);
+    addFlowerHead(mesh, 9, 10, 26, '#9bd6ff', '#fff2b0', 8);
+    addFlowerHead(mesh, -15, 5, 20, '#ffd0e8', '#fff6d8', 9);
+    // Clover-like leaves between the blooms.
+    addBlob(mesh, {
+      x: -2, y: 9, z: 0, rx: 10, ry: 6, rz: 10, lump: 0.18, seed: 611, segW: 4, segH: 2,
+      color: '#4a9442', top: '#72bd5b', bottom: '#367537'
+    });
+    grassBlade(mesh, 2, 4, 1.0, 0.4, 26, 5.2, '#468f40', '#8ed46c', 613, 4, 2);
+    grassBlade(mesh, -8, 6, 2.6, 0.38, 23, 5.0, '#4a9442', '#92d66f', 615, 3.6, 2);
+    grassBlade(mesh, 8, -8, -0.4, 0.34, 21, 4.8, '#418a3d', '#88d067', 617, 3.4, 2);
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 50, 3.5);
   }
 
   function buildMushroom() {
-    const parts = [];
+    const mesh = new RawMesh();
     const shrooms = [
-      [-9, 2, 20, 12, 10, '#d9a65e'],
-      [6, -5, 26, 13, 11, '#d98a4a'],
-      [1, 8, 16, 10, 8, '#e6c68c']
+      [-9, 2, 20, 11.5, 9.5, '#d9a65e', '#f3d6a4', '#a9793c'],
+      [6, -5, 27, 12.5, 10.5, '#d98a4a', '#f6c992', '#a26330'],
+      [1, 8, 15, 9.5, 7.5, '#e6c68c', '#fbe9c2', '#b89954']
     ];
     for (let i = 0; i < shrooms.length; i++) {
       const s = shrooms[i];
-      const stemG = new THREE.CylinderGeometry(2.6, 3.6, s[2], 4, 1, true);
-      stemG.translate(0, s[2] / 2, 0);
-      parts.push(part(stemG, '#f0e6c4', s[0], 0, s[1]));
-      parts.push(part(new THREE.ConeGeometry(s[3], s[4] * 1.25, 6, 1), s[5], s[0], s[2] + s[4] * 0.35, s[1], 0, 0, 0, 1, 0.82, 1));
-      parts.push(part(new THREE.IcosahedronGeometry(s[3] * 0.34, 0), '#fff3d0', s[0] - s[3] * 0.3, s[2] + s[4] * 0.62, s[1] + s[3] * 0.3));
+      // Tapered stem with a slight bend.
+      addTrunk(mesh, {
+        rings: [
+          { x: s[0], y: 0, z: s[1], r: 4.2 },
+          { x: s[0] + 1.0, y: s[2] * 0.5, z: s[1] + 0.6, r: 3.2 },
+          { x: s[0] + 1.2, y: s[2], z: s[1] + 0.8, r: 2.6 }
+        ],
+        sides: 5, ridges: 3, ridgeAmp: 0.08, seed: 621 + i,
+        color: '#efe2bf', hi: '#fff6dc', lo: '#c0ae85'
+      });
+      // Rounded domed cap with a softly glowing rim.
+      addBlob(mesh, {
+        x: s[0] + 1.2, y: s[2] + s[4] * 0.42, z: s[1] + 0.8,
+        rx: s[3], ry: s[4] * 0.72, rz: s[3], rotY: i * 1.3, lump: 0.16, seed: 631 + i,
+        segW: 5, segH: 3, color: s[5], top: s[6], bottom: s[7]
+      });
+      // Pale spots on the cap.
+      for (let k = 0; k < 2; k++) {
+        const a = k * 2.3 + i;
+        addBlob(mesh, {
+          x: s[0] + 1.2 + Math.cos(a) * s[3] * 0.34, y: s[2] + s[4] * 1.01, z: s[1] + 0.8 + Math.sin(a) * s[3] * 0.34,
+          rx: s[3] * 0.26, ry: s[3] * 0.13, rz: s[3] * 0.26, lump: 0.1, seed: 641 + i * 3 + k,
+          segW: 3, segH: 2, color: '#fff4d4', top: '#fffbe8', bottom: '#f0dcb4'
+        });
+      }
     }
-    parts.push(part(new THREE.IcosahedronGeometry(10, 0), '#4f8a3a', 0, 3, 0, 0.2, 0.5, 0.1, 1.4, 0.35, 1.4));
-    return setFlex(mergeParts(parts, 'foliage'), 4, 36, 2.0);
+    // Mossy base cushion.
+    addBlob(mesh, {
+      x: 0, y: 3, z: 0, rx: 13, ry: 4.5, rz: 13, lump: 0.18, seed: 651, segW: 4, segH: 2,
+      color: '#4f8a3a', top: '#72b358', bottom: '#37622b'
+    });
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 4, 38, 2.0);
   }
 
   function buildReed() {
-    const parts = [];
+    const mesh = new RawMesh();
     const stalks = [
-      [-8, 0, 0.10, 0.04, 82, '#5c8a3e'],
-      [4, 3, -0.09, 0.07, 96, '#6e9a48'],
-      [11, -3, 0.15, -0.05, 76, '#4f7c35'],
-      [-2, -8, -0.07, 0.12, 88, '#639144'],
-      [7, 9, 0.05, -0.10, 72, '#578438'],
-      [0, 2, 0.0, 0.0, 100, '#74a04e']
+      [-8, 0, 0.10, 0.04, 82, '#5c8a3e'], [4, 3, -0.09, 0.07, 96, '#6e9a48'],
+      [11, -3, 0.15, -0.05, 76, '#4f7c35'], [-2, -8, -0.07, 0.12, 88, '#639144'],
+      [7, 9, 0.05, -0.10, 72, '#578438'], [0, 2, 0.0, 0.0, 100, '#74a04e']
     ];
     for (let i = 0; i < stalks.length; i++) {
       const s = stalks[i];
       const len = s[4];
-      const g = new THREE.CylinderGeometry(1.1, 2.1, len, 4, 1, true);
-      g.translate(0, len / 2, 0);
-      parts.push(part(g, s[5], s[0], 0, s[1], s[2], 0, s[3]));
-      // Tilted stalk tip for the cattail head.
-      const rx = s[2], rz = s[3];
-      const tipX = s[0] - len * Math.sin(rz) * Math.cos(rx);
-      const tipY = len * Math.cos(rz) * Math.cos(rx);
-      const tipZ = s[1] + len * Math.cos(rz) * Math.sin(rx);
-      parts.push(taperCyl(2.6, 3.4, 15, 4, '#8a6338', tipX, tipY - 9, tipZ, rx, 0, rz));
+      // Gentle bend along the stalk via a 3-ring tapered trunk.
+      const tipX = s[0] + len * Math.sin(s[3]) * 0.55 - len * Math.sin(s[2]) * 0.4;
+      const tipZ = s[1] + len * Math.sin(s[2]) * 0.55 + len * Math.sin(s[3]) * 0.4;
+      addTrunk(mesh, {
+        rings: [
+          { x: s[0], y: 0, z: s[1], r: 2.4 },
+          { x: s[0] + (tipX - s[0]) * 0.45, y: len * 0.5, z: s[1] + (tipZ - s[1]) * 0.45, r: 1.7 },
+          { x: tipX, y: len, z: tipZ, r: 1.1 }
+        ],
+        sides: 4, ridges: 3, ridgeAmp: 0.06, seed: 661 + i,
+        color: '#4c7b39', hi: s[5], lo: '#35592a'
+      });
+      // Rounded brown cattail head near the tip.
+      addBlob(mesh, {
+        x: tipX - (tipX - s[0]) * 0.07, y: len - 12, z: tipZ - (tipZ - s[1]) * 0.07,
+        rx: 3.2, ry: 8.6, rz: 3.2, rotZ: -(tipX - s[0]) / len * 0.5, rotX: (tipZ - s[1]) / len * 0.5,
+        lump: 0.12, seed: 671 + i, segW: 4, segH: 3, color: '#9b7441', top: '#c69a5c', bottom: '#6b4b28'
+      });
     }
-    // Broad swamp leaves arching out from the root.
-    parts.push(part(new THREE.ConeGeometry(9, 46, 4, 1), '#56813a', 0, 23, 0, 1.15, 0.4, 0));
-    parts.push(part(new THREE.ConeGeometry(8, 42, 4, 1), '#678f40', 0, 21, 0, 0.6, 2.6, 0));
-    parts.push(part(new THREE.ConeGeometry(7, 38, 4, 1), '#4a7432', 0, 19, 0, -1.1, 1.7, 0));
-    return setFlex(mergeParts(parts, 'foliage'), 8, 96, 5.5);
+    // Broad swamp leaves arching out from the root (soft curved ribbons).
+    const leaves = [
+      [0.2, 0.44, 48, 9.2, '#56813a', '#8cba64'],
+      [2.8, 0.46, 44, 8.6, '#678f40', '#a1ca76'],
+      [4.4, 0.44, 40, 8.0, '#4a7432', '#7baa58'],
+      [1.4, 0.5, 36, 7.2, '#5f8d3c', '#95c26a']
+    ];
+    for (let i = 0; i < leaves.length; i++) {
+      const l = leaves[i];
+      addRibbon(mesh, {
+        x: 0, y: 6, z: 0, heading: l[0], lean: l[1], height: l[2], width: l[3], segs: 4, bend: 10,
+        colBase: l[4], colTip: l[5], seed: 681 + i
+      });
+    }
+    // Root cushion.
+    addBlob(mesh, {
+      x: 0, y: 2, z: 0, rx: 12, ry: 4.2, rz: 12, lump: 0.18, seed: 691, segW: 4, segH: 2,
+      color: '#4a7c3c', top: '#6da25a', bottom: '#356030'
+    });
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 100, 5.5);
   }
 
   function buildPebble() {
-    const parts = [];
-    parts.push(part(new THREE.DodecahedronGeometry(12, 0), '#a7ada0', 0, 8, 0, 0.2, 0.6, 0.1, 1.15, 0.7, 1.0));
-    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#8f968c', 13, 6, 6, 0.3, 1.4, 0.2, 1.0, 0.75, 1.0));
-    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#c1c7bb', -9, 5, -7, 0.4, 2.2, 0.3));
-    return mergeParts(parts, 'stone');
+    const rock = new RawMesh();
+    addBlob(rock, {
+      x: 0, y: 8, z: 0, rx: 13, ry: 8.6, rz: 12, lump: 0.26, seed: 701, segW: 4, segH: 2, smooth: false,
+      color: '#a4aa9d', top: '#c8cdc1', bottom: '#7b8176'
+    });
+    addBlob(rock, {
+      x: 13, y: 6, z: 6, rx: 8.6, ry: 6, rz: 8.4, rotY: 1.4, lump: 0.28, seed: 703, segW: 3, segH: 2, smooth: false,
+      color: '#8e968b', top: '#b1b7aa', bottom: '#697068'
+    });
+    addBlob(rock, {
+      x: -9, y: 5, z: -7, rx: 7.2, ry: 5.2, rz: 7, rotY: 2.2, lump: 0.24, seed: 705, segW: 3, segH: 2, smooth: false,
+      color: '#c1c7bb', top: '#e1e6da', bottom: '#989e92'
+    });
+    return mergeParts([rawPart(rock.geometry(), 'stone')], 'stone');
   }
 
   function buildShoreRock() {
-    const parts = [];
-    parts.push(part(new THREE.DodecahedronGeometry(32, 0), '#a8b2b0', 0, 22, 0, 0.15, 0.6, 0.1, 1.25, 0.72, 1.05));
-    parts.push(part(new THREE.DodecahedronGeometry(22, 0), '#8e9b9b', -30, 16, 18, 0.3, 1.4, 0.2, 1.0, 0.7, 0.95));
-    parts.push(part(new THREE.IcosahedronGeometry(18, 0), '#cbd3cd', 24, 28, -14, 0.3, 0.8, 0.2, 1.0, 0.62, 0.95));
-    parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#7c8c88', 6, 8, 30, 0.2, 1.8, 0.3, 1.0, 0.5, 1.0));
-    return mergeParts(parts, 'stone');
+    const rock = new RawMesh();
+    const moss = new RawMesh();
+    addBlob(rock, {
+      x: 0, y: 22, z: 0, rx: 40, ry: 26, rz: 34, rotY: 0.4, lump: 0.28, seed: 711, segW: 6, segH: 4, smooth: false,
+      color: '#a3adaa', top: '#d0d8d2', bottom: '#77837f'
+    });
+    addBlob(rock, {
+      x: -30, y: 16, z: 18, rx: 24, ry: 17, rz: 23, rotY: 1.3, lump: 0.28, seed: 713, segW: 5, segH: 3, smooth: false,
+      color: '#8e9b99', top: '#b9c5c1', bottom: '#657471'
+    });
+    addBlob(rock, {
+      x: 24, y: 28, z: -14, rx: 21, ry: 15, rz: 20, rotY: 2.1, lump: 0.26, seed: 715, segW: 5, segH: 3, smooth: false,
+      color: '#c2ccc7', top: '#e8f0ea', bottom: '#919e99'
+    });
+    addBlob(rock, {
+      x: 6, y: 8, z: 30, rx: 17, ry: 10, rz: 16, rotY: 0.9, lump: 0.26, seed: 717, segW: 4, segH: 3, smooth: false,
+      color: '#83948f', top: '#a9b7b2', bottom: '#5e6e6a'
+    });
+    // Wet pale shell-sand band around the waterline.
+    addBlob(rock, {
+      x: 0, y: 7, z: 0, rx: 46, ry: 7, rz: 40, lump: 0.14, seed: 719, segW: 5, segH: 2, smooth: false,
+      color: '#b9c4be', top: '#dde5df', bottom: '#93a19b'
+    });
+    addBlob(moss, {
+      x: 8, y: 38, z: 4, rx: 24, ry: 9, rz: 20, lump: 0.2, seed: 721, segW: 4, segH: 3,
+      color: '#5c9446', top: '#87bc68', bottom: '#417035'
+    });
+    addBlob(moss, {
+      x: -26, y: 26, z: 20, rx: 16, ry: 7, rz: 14, lump: 0.2, seed: 723, segW: 4, segH: 2,
+      color: '#6ca250', top: '#93c875', bottom: '#4c7d39'
+    });
+    return mergeParts([
+      rawPart(rock.geometry(), 'stone'),
+      rawPart(moss.geometry(), 'moss')
+    ], 'stone');
+  }
+
+  // Fallen mossy log: a broken, bark-ridged trunk lying along local X with
+  // mossy lumps, a hollow pale wood-break cap and a snapped branch stub.
+  function buildFallenLog() {
+    const barkMesh = new RawMesh();
+    const woodMesh = new RawMesh();
+    const mossMesh = new RawMesh();
+    const bark = '#7e5f3e', barkHi = '#b38658', barkLo = '#503a24';
+    const rings = [
+      { x: -68, y: 12, z: 4, r: 12, twist: 0.2 },
+      { x: -38, y: 14.5, z: 2, r: 16.5, twist: 0.6 },
+      { x: 0, y: 13, z: -2, r: 17.5, twist: 1.0 },
+      { x: 36, y: 15, z: 1, r: 15.5, twist: 1.4 },
+      { x: 66, y: 12, z: -3, r: 11.5, twist: 1.8 }
+    ];
+    addTrunk(barkMesh, {
+      rings: rings, sides: 7, ridges: 5, ridgeAmp: 0.2, ridgePhase: 0.8, seed: 731,
+      color: bark, hi: barkHi, lo: barkLo
+    });
+    // Pale splintered wood discs at each broken end.
+    addBlob(woodMesh, {
+      x: -68, y: 12, z: 4, rx: 12, ry: 11.5, rz: 12, rotZ: 0.1, rotY: 0.4, lump: 0.22, seed: 733,
+      segW: 5, segH: 3, smooth: false, color: '#d7bd90', top: '#f0dcb4', bottom: '#a98d5c'
+    });
+    addBlob(woodMesh, {
+      x: 67, y: 12, z: -3, rx: 11, ry: 10.5, rz: 11, rotZ: -0.15, rotY: 1.3, lump: 0.24, seed: 735,
+      segW: 4, segH: 3, smooth: false, color: '#d2b789', top: '#eed9b1', bottom: '#a38658'
+    });
+    // Snapped branch stub rising from the log.
+    addTrunk(barkMesh, {
+      rings: limbRings(10, 26, -1, 0.32, 0.9, 0.1, 34, 6.5, 2.4, 1, 3, 2, 2),
+      sides: 5, ridges: 4, ridgeAmp: 0.18, seed: 737, color: bark, hi: barkHi, lo: barkLo
+    });
+    // Moss cushions and hanging tufts along the top and sides.
+    addBlob(mossMesh, {
+      x: -24, y: 28, z: 2, rx: 26, ry: 10, rz: 20, rotY: 0.3, lump: 0.2, seed: 741, segW: 5, segH: 3,
+      color: '#679a4c', top: '#93c270', bottom: '#4a7837'
+    });
+    addBlob(mossMesh, {
+      x: 20, y: 29, z: -2, rx: 22, ry: 9, rz: 17, rotY: 0.8, lump: 0.22, seed: 743, segW: 4, segH: 3,
+      color: '#74a854', top: '#9ed27b', bottom: '#517f3c'
+    });
+    addBlob(mossMesh, {
+      x: -54, y: 22, z: 6, rx: 14, ry: 8, rz: 13, lump: 0.2, seed: 745, segW: 4, segH: 2,
+      color: '#5b9446', top: '#86bb67', bottom: '#407035'
+    });
+    // Grass blades sprouting off the mossy top.
+    for (let i = 0; i < 5; i++) {
+      const gx = -42 + i * 20 + (hash(i, 3, 751) - 0.5) * 8;
+      addRibbon(mossMesh, {
+        x: gx, y: 30, z: -2 + (hash(i, 5, 753) - 0.5) * 10,
+        heading: hash(i, 7, 757) * TAU, lean: 0.38, height: 22 + hash(i, 9, 759) * 9, width: 5,
+        segs: 2, bend: 4, colBase: '#5c9b46', colTip: '#9ad974', seed: 761 + i
+      });
+    }
+    // Rooty knots and broken wood chips on the ground beside the log.
+    addBlob(barkMesh, {
+      x: -52, y: 4, z: 14, rx: 16, ry: 9, rz: 14, rotY: 0.6, lump: 0.24, seed: 771, segW: 4, segH: 3, smooth: false,
+      color: '#6e5236', top: '#98744e', bottom: '#47321e'
+    });
+    addBlob(woodMesh, {
+      x: 76, y: 4, z: 8, rx: 8, ry: 4, rz: 6, rotY: 1.1, lump: 0.2, seed: 773, segW: 3, segH: 2, smooth: false,
+      color: '#cdb288', top: '#e8d4ad', bottom: '#a0875a'
+    });
+    return mergeParts([
+      rawPart(barkMesh.geometry(), 'bark'),
+      rawPart(woodMesh.geometry(), 'timber'),
+      rawPart(mossMesh.geometry(), 'moss')
+    ], 'bark');
   }
 
   function initVegGeos() {
@@ -5988,30 +6998,47 @@
   }
 
   // ---- hedged farm field hedge piece (one 100px segment) -------------------
+  // Soft lumpy bush masses chained along the segment, with berry blossoms and
+  // leafy side lobes — no boxy core.
   function buildHedge() {
-    const parts = [];
-    const greens = ['#4f8f3a', '#5ea043', '#3f7a30', '#6fb04a', '#57a03e'];
-    const tips = ['#8cc45e', '#7fb853', '#97cf68'];
-    parts.push(part(new THREE.BoxGeometry(96, 34, 30), '#3d6d2f', 0, 17, 0));
-    const lumpXs = [-46, -30, -14, 2, 18, 34, 46];
-    for (let i = 0; i < lumpXs.length; i++) {
-      const lx = lumpXs[i];
+    const mesh = new RawMesh();
+    const greens = ['#4a8c3a', '#5ea043', '#3f7a30', '#6fb04a', '#57a03e'];
+    const tops = ['#7db85c', '#8fc468', '#6ba94e'];
+    for (let i = 0; i < 7; i++) {
+      const lx = -44 + i * 14.6;
       const r = 15 + ((i * 7) % 5) * 1.5;
-      const y = 24 + ((i * 3) % 4) * 2;
-      const lz = ((i * 5) % 7 - 3) * 2;
-      parts.push(part(new THREE.IcosahedronGeometry(r, 0), greens[i % greens.length], lx, y, lz, 0.2 * (i % 3), i * 0.7, 0.1, 1.05, 0.95, 1.0));
-      parts.push(part(new THREE.IcosahedronGeometry(7 + (i % 3) * 1.2, 0), tips[i % tips.length], lx + 2, y + 14, lz - 2, 0.3, i * 1.1, 0.2));
-      parts.push(part(new THREE.DodecahedronGeometry(10, 0), greens[(i + 2) % greens.length], lx, y - 4, 8, 0.2, i * 0.5, 0.1));
-      parts.push(part(new THREE.DodecahedronGeometry(9, 0), greens[(i + 4) % greens.length], lx, y - 4, -8, 0.3, i * 0.9, 0.2));
+      const y = 22 + ((i * 3) % 4) * 2;
+      const lz = ((i * 5) % 7 - 3) * 2.4;
+      addBlob(mesh, {
+        x: lx, y: y, z: lz, rx: r * 1.08, ry: r * 0.92, rz: r * 0.95,
+        rotY: i * 0.73, rotX: (hash(i, 2, 811) - 0.5) * 0.3, lump: 0.22, seed: 812 + i,
+        segW: 4, segH: 3, color: greens[i % greens.length],
+        top: tops[i % tops.length], bottom: '#2e6027'
+      });
     }
+    // Front and rear lower lobes fill the base of the hedge.
     for (let k = 0; k < 6; k++) {
-      const bx = -40 + k * 15.5, by = 30 + (k % 3) * 4, bz = (k % 2 ? 12 : -12);
-      parts.push(part(new THREE.SphereGeometry(3.2, 6, 5), (k % 2 ? '#d9534a' : '#f2c14e'), bx, by, bz));
+      const lx = -40 + k * 16;
+      addBlob(mesh, {
+        x: lx, y: 12, z: (k % 2 ? 9 : -9), rx: 11, ry: 9, rz: 10,
+        rotY: k * 0.5, lump: 0.22, seed: 821 + k, segW: 3, segH: 2,
+        color: greens[(k + 2) % greens.length], top: tops[(k + 1) % tops.length], bottom: '#2b5c26'
+      });
     }
-    for (let k = 0; k < 5; k++) {
-      parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#6f6048', -40 + k * 20, 6, (k % 2 ? 8 : -8), 0.3, k * 0.8, 0.2, 1.2, 0.8, 1.0));
+    // Berry blossoms dotted over the hedge.
+    const berries = [
+      [-38, 35, 9, '#e0524a'], [-22, 39, -6, '#f4c64e'], [-4, 40, 8, '#e0524a'],
+      [14, 37, -8, '#f4c64e'], [34, 34, 7, '#e0524a'], [-10, 31, 12, '#f4c64e'],
+      [26, 44, 4, '#f4c64e']
+    ];
+    for (let k = 0; k < berries.length; k++) {
+      const b = berries[k];
+      addBlob(mesh, {
+        x: b[0], y: b[1], z: b[2], rx: 3.4, ry: 2.6, rz: 3.4, lump: 0.1, seed: 841 + k,
+        segW: 3, segH: 2, color: b[3], top: '#fff0b0', bottom: b[3]
+      });
     }
-    return mergeParts(parts, 'foliage');
+    return mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage');
   }
 
   // ---- abandoned cart ------------------------------------------------------
@@ -6328,13 +7355,14 @@
     GEO['props/trough'] = buildTrough();
     GEO['props/fishing-dock'] = buildFishingDock();
     GEO['props/lookout-ruin'] = buildLookoutRuin();
+    GEO['props/fallen-log'] = buildFallenLog();
     // Canopy descriptors (local geometry units) used by the occlusion fade:
     // centre height of the crown and its approximate radius.
-    GEO['props/tree-pine'].userData.canopy = { y: 418, r: 128 };
-    GEO['props/tree-pine-2'].userData.canopy = { y: 478, r: 110 };
-    GEO['props/tree-oak'].userData.canopy = { y: 420, r: 172 };
-    GEO['props/tree-dead'].userData.canopy = { y: 300, r: 150 };
-    GEO['props/tree-dead-giant'].userData.canopy = { y: 390, r: 280 };
+    GEO['props/tree-pine'].userData.canopy = { y: 450, r: 115 };
+    GEO['props/tree-pine-2'].userData.canopy = { y: 520, r: 100 };
+    GEO['props/tree-oak'].userData.canopy = { y: 430, r: 195 };
+    GEO['props/tree-dead'].userData.canopy = { y: 320, r: 140 };
+    GEO['props/tree-dead-giant'].userData.canopy = { y: 480, r: 270 };
     initVegGeos();
   }
 
