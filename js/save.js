@@ -3,7 +3,7 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 11;
+  const VERSION = 12;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
@@ -66,6 +66,7 @@
       skills: defaultSkills(),
       lore: {},
       explored: {},
+      discoveries: {},
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
     };
@@ -332,6 +333,19 @@
       }
     }
 
+    // First-discovery record (place id -> true). Each place pays its Agility
+    // XP reward once; junk entries and oversized keys are dropped so old or
+    // corrupted saves never break and simply re-award on the next visit.
+    const dv = raw.discoveries && typeof raw.discoveries === 'object' && !Array.isArray(raw.discoveries) ? raw.discoveries : null;
+    if (dv) {
+      const keys = Object.keys(dv);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (typeof k !== 'string' || !k || k.length >= 80) continue;
+        if (dv[k]) out.discoveries[k] = true;
+      }
+    }
+
     out.version = VERSION;
     return out;
   }
@@ -356,6 +370,35 @@
     let n = 0;
     for (const k in data.lore) if (data.lore[k]) n++;
     return n;
+  }
+
+  // First-discovery record. Returns true only the first time a place is
+  // reached so the discovery XP reward is paid exactly once.
+  function markDiscovered(id) {
+    if (typeof id !== 'string' || !id || id.length >= 80) return false;
+    if (data.discoveries && data.discoveries[id]) return false;
+    if (!data.discoveries) data.discoveries = {};
+    data.discoveries[id] = true;
+    save();
+    return true;
+  }
+
+  function isDiscovered(id) {
+    return !!(data.discoveries && data.discoveries[id]);
+  }
+
+  function discoveredCount() {
+    if (!data.discoveries) return 0;
+    let n = 0;
+    for (const k in data.discoveries) if (data.discoveries[k]) n++;
+    return n;
+  }
+
+  function getDiscoveries() {
+    const out = {};
+    if (!data.discoveries) return out;
+    for (const k in data.discoveries) if (data.discoveries[k]) out[k] = true;
+    return out;
   }
 
   // Explored-map memory (fog of war) per region. Returns the packed bitmask
@@ -595,6 +638,10 @@
     markLoreRead,
     isLoreRead,
     loreCount,
+    markDiscovered,
+    isDiscovered,
+    discoveredCount,
+    getDiscoveries,
     getExplored,
     setExplored,
     resetSave,

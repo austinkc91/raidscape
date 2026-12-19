@@ -765,6 +765,18 @@
     noise(0.55, 0.025, 1600, 0.9, 0.03, 340);
   }
 
+  // First-discovery reward: a bright rising harp arpeggio (G4 -> C5 -> E5 ->
+  // G5) capped by a high shimmer, distinct from the softer region arrival
+  // wash so a new place reads as a reward.
+  function discover() {
+    tone(392.0, 392.0, 0.24, 'triangle', 0.06, 0);
+    tone(523.25, 523.25, 0.28, 'triangle', 0.052, 0.06);
+    tone(659.25, 659.25, 0.34, 'sine', 0.045, 0.12);
+    tone(783.99, 783.99, 0.5, 'sine', 0.04, 0.19);
+    tone(1174.66, 1174.66, 0.44, 'sine', 0.024, 0.27);
+    noise(0.4, 0.018, 5200, 1.7, 0.06, 3800);
+  }
+
   // The ambient bed is built once and kept alive for the page lifetime; only
   // its gain is faded in/out. (Stopping/disconnecting live nodes mid-ramp can
   // upset some WebAudio implementations.)
@@ -875,7 +887,7 @@
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, keyUnlock, breakObject, heal,
     loreRead, shrineBuff, dungeonEnter, dungeonExit, trapSpring,
-    levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter,
+    levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter, discover,
     ambientStart, ambientStop,
     applySettings, setVolume, setMuted, isMuted, getVolume,
   };

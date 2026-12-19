@@ -117,6 +117,9 @@
       <button id="base-settings-btn" class="icon-btn" type="button" data-settings-open aria-label="Sound settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
+      <button id="base-map-btn" class="icon-btn" type="button" aria-label="Open world map" title="World map (M)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5l6-2 6 2 6-2v15l-6 2-6-2-6 2z"/><path d="M9 3.5v15M15 5.5v15"/></svg>
+      </button>
       <button id="base-title-btn" class="icon-btn" type="button" aria-label="Back to title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M5.8 10v9.5h12.4V10M10 19.5v-5.5h4v5.5"/></svg>
       </button>
@@ -310,7 +313,7 @@
           <span class="orb-label">RUN</span>
         </button>
       </div>
-      <div class="minimap-wrap" id="minimap-wrap" aria-label="Minimap">
+      <div class="minimap-wrap" id="minimap-wrap" aria-label="Minimap — click to open world map">
         <canvas id="minimap" width="160" height="160"></canvas>
       </div>
     </div>
@@ -609,6 +612,42 @@
   </div>
 </div>
 
+<!-- World map atlas: discovered places with icons, names and fog of war -->
+<div id="world-map-modal" class="modal-backdrop map-backdrop hidden" aria-hidden="true">
+  <div class="map-card" role="dialog" aria-modal="true" aria-label="World map">
+    <div class="map-head">
+      <div class="map-head-ico" id="map-head-ico"></div>
+      <div class="map-head-txt">
+        <div class="map-kicker" id="map-kicker">ATLAS OF THE WHISPERING WOODS</div>
+        <h3 class="map-title" id="map-title">WORLD MAP</h3>
+      </div>
+      <button id="map-close" class="icon-btn" type="button" aria-label="Close world map" title="Close (Esc)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
+      </button>
+    </div>
+    <div class="map-body">
+      <div class="map-stage" id="map-stage">
+        <canvas id="world-map-canvas" aria-label="World map"></canvas>
+      </div>
+      <aside class="map-side" aria-label="Discovered places">
+        <div class="map-progress">
+          <div class="map-progress-row">
+            <span class="map-progress-label">DISCOVERED</span>
+            <strong class="map-progress-count" id="map-count">0 / 0</strong>
+          </div>
+          <div class="map-progress-bar"><div class="map-progress-fill" id="map-progress-fill"></div></div>
+          <div class="map-progress-xp">
+            <span>AGILITY XP BANKED</span>
+            <strong id="map-xp-val">+0 XP</strong>
+          </div>
+        </div>
+        <div class="map-list" id="map-list"></div>
+      </aside>
+    </div>
+    <div class="map-foot">Click the minimap or press <kbd>M</kbd> to open this atlas · <kbd>Esc</kbd> closes · undiscovered places stay hidden under the fog</div>
+  </div>
+</div>
+
 <!-- Landscape-only notice for touch devices held upright -->
 <div id="rotate-overlay" class="rotate-overlay hidden" role="alert" aria-hidden="true">
   <div class="rotate-card">
@@ -657,6 +696,7 @@
 <script src="js/render.js"></script>
 <script src="js/scene3d.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/discovery.js"></script>
 <script src="js/lootui.js"></script>
 <script src="js/pause.js"></script>
 <script src="js/settings.js"></script>

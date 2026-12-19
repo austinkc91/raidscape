@@ -14,6 +14,7 @@
   let hintFade = 0;
   let hintVisible = false;
   let hintNext = null;
+  let hintQueue = [];
   let touchLayout = null;
   let touchLayoutKey = '';
   let currentLoot = null;
@@ -728,11 +729,12 @@
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
       el.hint.classList.add('hidden');
-      el.hint.classList.remove('fading', 'region');
+      el.hint.classList.remove('fading', 'region', 'discover');
       hintTimer = 0;
       hintFade = 0;
       hintVisible = false;
       hintNext = null;
+      hintQueue = [];
       closeItemMenu();
     }
   }
@@ -740,24 +742,98 @@
   function showHint(text, seconds) {
     hintNext = null;
     el.hint.textContent = text;
-    el.hint.classList.remove('hidden', 'fading', 'region');
+    el.hint.classList.remove('hidden', 'fading', 'region', 'discover');
     el.hint.style.removeProperty('--rc');
+    el.hint.style.removeProperty('--dc');
     hintTimer = seconds;
     hintFade = 0;
     hintVisible = true;
     positionHint();
   }
 
+  // OSRS-style discovery banner markup: a category icon, a gold "You have
+  // discovered" kicker with the place name, and the Agility XP chip.
+  function discoveryBannerHtml(info) {
+    const icon = (RS.Icons && info && info.icon) ? RS.Icons.svg(info.icon) : '';
+    const name = escHtml(info && info.name ? info.name : '');
+    const xp = info && info.xp ? Math.round(info.xp) : 0;
+    return '<span class="disc-ico">' + icon + '</span>' +
+      '<span class="disc-txt">' +
+        '<span class="disc-kicker">YOU HAVE DISCOVERED</span>' +
+        '<strong class="disc-name">' + name + '</strong>' +
+      '</span>' +
+      (xp ? '<span class="disc-xp">+' + xp + ' <em>AGILITY XP</em></span>' : '');
+  }
+
+  function showQueuedHint(entry) {
+    if (!el.hint || !entry) return;
+    if (entry.html) el.hint.innerHTML = entry.html;
+    else el.hint.textContent = entry.text || '';
+    el.hint.classList.remove('hidden', 'fading', 'region');
+    el.hint.classList.toggle('discover', !!entry.discover);
+    if (entry.discover) {
+      el.hint.style.setProperty('--dc', entry.color || '#ffd166');
+      el.hint.style.removeProperty('--rc');
+    } else {
+      el.hint.style.removeProperty('--dc');
+      el.hint.style.removeProperty('--rc');
+    }
+    hintTimer = entry.seconds || 3;
+    hintFade = 0;
+    hintVisible = true;
+    hintNext = null;
+    positionHint();
+  }
+
+  // Announce a first discovery with the OSRS-style message. By default the
+  // newest discovery takes the spotlight immediately (replacing a plain hint
+  // or region banner on screen) while preserving any follow-up hint in the
+  // queue. Pass `defer` to queue it behind whatever is showing (used for the
+  // cave discovery that follows the dungeon-entry hint).
+  function showDiscovery(info, seconds, defer) {
+    if (!el.hint || !info) return;
+    const entry = {
+      html: discoveryBannerHtml(info),
+      discover: true,
+      color: info.color || '#ffd166',
+      seconds: seconds || 3.6,
+    };
+    if (defer) {
+      // Queue behind whatever is currently showing; if nothing is live
+      // (e.g. the previous hint was dismissed), show it immediately instead
+      // of leaving it stranded in the queue.
+      if (hintVisible && hintTimer > 0) { hintQueue.push(entry); return; }
+      defer = false;
+    }
+    if (hintVisible && hintTimer > 0 && hintNext) {
+      hintQueue.push({ text: hintNext.text, seconds: hintNext.seconds });
+    }
+    hintNext = null;
+    showQueuedHint(entry);
+  }
+
   // Announce arriving in a biome region: a gold-trimmed OSRS banner naming the
   // region and its character, tinted with the region's minimap label colour.
-  // An optional follow-up hint is shown once the banner expires.
-  function showRegionBanner(b, thenText, thenSeconds) {
+  // An optional follow-up hint is shown once the banner expires. When
+  // `discover` carries a first-discovery award, the banner reads
+  // "You have discovered ..." with the icon and Agility XP reward.
+  function showRegionBanner(b, thenText, thenSeconds, discover) {
     if (!el.hint || !b) return;
-    el.hint.textContent = b.name.toUpperCase() + ' — ' + String(b.kicker || '').toUpperCase();
+    if (discover) {
+      el.hint.innerHTML = discoveryBannerHtml({
+        name: b.name, icon: discover.icon || 'disc_biome', xp: discover.xp, color: b.labelColor || '#ffe066'
+      });
+      el.hint.classList.add('discover');
+      el.hint.style.setProperty('--dc', b.labelColor || '#ffe066');
+    } else {
+      el.hint.textContent = b.name.toUpperCase() + ' — ' + String(b.kicker || '').toUpperCase();
+      el.hint.classList.remove('discover');
+      el.hint.style.removeProperty('--dc');
+    }
     el.hint.classList.remove('hidden', 'fading');
     el.hint.classList.add('region');
     el.hint.style.setProperty('--rc', b.labelColor || '#ffe066');
-    hintTimer = 3.2;
+    hintTimer = discover ? 3.8 : 3.2;
     hintFade = 0;
     hintVisible = true;
     hintNext = thenText ? { text: thenText, seconds: thenSeconds || 6 } : null;
@@ -784,6 +860,8 @@
           const nx = hintNext;
           hintNext = null;
           showHint(nx.text, nx.seconds);
+        } else if (hintQueue.length) {
+          showQueuedHint(hintQueue.shift());
         } else {
           fadeHint();
         }
@@ -793,7 +871,7 @@
       if (hintFade <= 0) {
         hintFade = 0;
         el.hint.classList.add('hidden');
-        el.hint.classList.remove('fading');
+        el.hint.classList.remove('fading', 'discover');
       }
     }
   }
@@ -1090,6 +1168,43 @@
 
   function flushFog() {
     if (fogState && fogState.cache && fogState.cache.dirty) fogSave(fogState.cache);
+  }
+
+  // Detached fog snapshot for the full world-map view. Syncs the saved
+  // explored bitmask into the cached mask without adopting fogState, so the
+  // atlas can render a region whose raid fog cache is not currently attached.
+  function fogFor(world) {
+    if (!world || world.isDungeon) return null;
+    const regionId = (world.region && world.region.id) || 'isle';
+    let cache = fogCache[regionId];
+    if (!cache) {
+      cache = {
+        bits: new Uint8Array(FOG_W * FOG_H),
+        mask: document.createElement('canvas'),
+        mctx: null,
+        packed: null,
+        dirty: false,
+        saveAt: 0,
+        lastX: -1e9,
+        lastY: -1e9,
+      };
+      cache.mask.width = FOG_MASK_W;
+      cache.mask.height = FOG_MASK_H;
+      cache.mctx = cache.mask.getContext('2d');
+      fogCache[regionId] = cache;
+    }
+    const saved = (RS.Save && RS.Save.getExplored) ? RS.Save.getExplored(regionId) : '';
+    if (cache.packed === null || saved !== cache.packed) {
+      fogUnpack(saved || '', cache.bits);
+      fogRebuildMask(cache);
+      cache.packed = saved || '';
+      cache.dirty = false;
+    }
+    return {
+      mask: cache.mask, bits: cache.bits,
+      w: FOG_W, h: FOG_H, maskW: FOG_MASK_W, maskH: FOG_MASK_H,
+      regionId: regionId,
+    };
   }
 
   // ------------------------------------------------------------ minimap
@@ -1514,6 +1629,9 @@
       for (let i = 0; i < biomes.length; i++) {
         const b = biomes[i];
         if (!b.label) continue;
+        // Discovered biomes are drawn by RS.Discovery as icon + name markers
+        // above the fog veil, so skip the plain under-fog label here.
+        if (RS.Discovery && RS.Discovery.isBiomeDiscovered && RS.Discovery.isBiomeDiscovered(b.id)) continue;
         const px = x0 + b.label[0] * s, py = y0 + b.label[1] * s;
         const cur = b === curBiome;
         c.font = '700 ' + (cur ? 8.8 : 7.4) + 'px Georgia, serif';
@@ -1546,6 +1664,8 @@
       c.textBaseline = 'middle';
       for (let i = 0; i < villages.length; i++) {
         const v = villages[i];
+        // Discovered villages get an icon + name marker above the fog veil.
+        if (RS.Discovery && RS.Discovery.isVillageDiscovered && RS.Discovery.isVillageDiscovered(v.id)) continue;
         const px = x0 + v.x * s, py = y0 + v.y * s + (v.labelSide === 'above' ? -8.6 : 8.4);
         const cur = inTown && inTown(v, player.x, player.y, 30);
         const text = String(v.short || v.name || '').toUpperCase();
@@ -1623,6 +1743,15 @@
       c.imageSmoothingEnabled = true;
       c.drawImage(fog.mask, 0, 0, FOG_MASK_W, FOG_MASK_H, x0, y0, world.w * s, world.h * s);
       c.restore();
+    }
+
+    // First-discovery markers: only places recorded in the save are drawn,
+    // above the fog veil so their icon and name read clearly. Undiscovered
+    // places are never drawn (they remain hidden under the fog / unmarked).
+    if (RS.Discovery && RS.Discovery.drawMinimapMarkers) {
+      RS.Discovery.drawMinimapMarkers(c, x0, y0, s, world, {
+        player: player, time: time, raid: raid, viewW: viewW, viewH: viewH,
+      });
     }
 
     // player arrow
@@ -2168,6 +2297,7 @@
     showScreen,
     showHint,
     showRegionBanner,
+    showDiscovery,
     tick,
     updateTitleCareer,
     showResult,
@@ -2180,6 +2310,7 @@
     closeZones: function () { closeItemMenu(); },
     updateLayout: updateLayout,
     flushFog: flushFog,
+    fogFor: fogFor,
     getTouchLayout: function () { return touchLayout; },
     positionHint: positionHint,
     setPortraitLocked: setPortraitLocked,
