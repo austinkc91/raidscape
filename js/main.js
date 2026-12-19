@@ -543,6 +543,7 @@
       RS.Skills.endSession();
       RS.Skills.setRaidXpMul(1);
     }
+    if (RS.UI && RS.UI.flushFog) RS.UI.flushFog();
     const saveData = RS.Save.recordRaid(outcome, stats, summary);
     RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
     setScreen('result');
