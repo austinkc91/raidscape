@@ -133,6 +133,8 @@
     disc_lair: '<path d="M4.2 19.4 5.6 8.4l4 3.6L12 6l2.4 6 4-3.6 1.4 11z"/><path d="M4.8 16h14.4"/><circle cx="12" cy="12.6" r="1.2" fill="currentColor" stroke="none"/>',
     disc_cave: '<path d="M3.8 20.6V12c0-4.5 3.5-7.8 8.2-7.8s8.2 3.3 8.2 7.8v8.6z"/><path d="M8.4 20.6v-6.2c0-2.5 1.5-4.1 3.6-4.1s3.6 1.6 3.6 4.1v6.2" fill="currentColor" stroke="none" opacity=".35"/>',
     disc_extraction: '<path d="M12 2.8v3.6M12 17.6v3.6M2.8 12h3.6M17.6 12h3.6"/><circle cx="12" cy="12" r="5.3"/><path d="M12 8.6 15 12l-3 3.4L9 12z" fill="currentColor" stroke="none" opacity=".6"/>',
+    disc_spawn: '<path d="M12 2.8v13.6M7.2 11.4 12 16.2l4.8-4.8"/><path d="M4.2 20.6h15.6"/>',
+    disc_hot: '<circle cx="12" cy="12" r="8.4" stroke-dasharray="3 2.4"/><path d="M12 6.4c1.4 2 3 3.5 3 5.8a3 3 0 0 1-6 0c0-2.3 1.6-3.8 3-5.8z" fill="currentColor" stroke="none" opacity=".6"/>',
     disc_map: '<path d="M3.6 5.8 9 4l6 1.8L20.4 4v14.2L15 20l-6-1.8L3.6 20z"/><path d="M9 4v14.2M15 5.8V20"/><circle cx="12" cy="11.2" r="2.1" fill="currentColor" stroke="none" opacity=".5"/>',
     // contract / objective glyphs
     scroll: '<path d="M6.4 3.6h9.2a2.4 2.4 0 0 1 2.4 2.4v13.2a2.2 2.2 0 0 1-2.2 2.2H7.2a2.4 2.4 0 0 1-2.4-2.4V5.6"/><path d="M6.4 3.6a2 2 0 0 1 2 2v.9"/><path d="M8.4 8.2h6.8M8.4 11.2h6.8M8.4 14.2h4.4"/>',

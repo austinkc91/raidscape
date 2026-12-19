@@ -1398,19 +1398,19 @@
     const fog = fogUpdate(world, player);
 
     // danger gradient: a green -> amber -> orange wash and rings centred on the
-    // drop point so the map reads at a glance: safe spawn outskirts, mid woods
-    // belt, then deep hot woods. Extraction gates sit in calm green pockets so
-    // the edge portals always read as safe early exits.
+    // Haven hub (RS.SPAWN), the same hub the danger gradient is measured from.
+    // It stays fixed whichever drop point the raider chose: the safe core, the
+    // mid woods belt, then deep hot woods, with hot zones glowing inside.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
     const dz = RS.DangerZones;
     const grad = (dz && dz.gradient) || RS.DANGER_GRADIENT || {};
-    const spawn = world.spawn || RS.SPAWN || { x: 0, y: 0 };
-    const sx = x0 + spawn.x * s, sy = y0 + spawn.y * s;
+    const hub = RS.SPAWN || world.spawn || { x: 0, y: 0 };
+    const sx = x0 + hub.x * s, sy = y0 + hub.y * s;
     const safeR = (grad.safeRadius || 2800) * s;
     const midR = (grad.midRadius || 6200) * s;
     const deepR = (grad.deepRadius || 8000) * s;
     const gateR = (grad.gateSafeRadius || 1050) * s;
-    const maxR = Math.hypot(Math.max(spawn.x, world.w - spawn.x), Math.max(spawn.y, world.h - spawn.y)) * s;
+    const maxR = Math.hypot(Math.max(hub.x, world.w - hub.x), Math.max(hub.y, world.h - hub.y)) * s;
 
     c.save();
     c.beginPath();

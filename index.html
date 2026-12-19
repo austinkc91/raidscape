@@ -227,6 +227,20 @@
         <div class="select-regions" id="select-regions" role="listbox" aria-label="Raid regions"></div>
       </section>
       <aside class="select-side">
+        <section class="select-drop-wrap" aria-label="Drop-in spawn point">
+          <div class="select-section-head">
+            <h3>DROP POINT</h3>
+            <span id="select-drop-count">9 drop points</span>
+          </div>
+          <div class="select-drop">
+            <div class="select-drop-map-wrap">
+              <canvas id="select-drop-map" aria-label="Drop-point map — tap a pin to choose your spawn"></canvas>
+              <button id="select-drop-map-btn" class="select-drop-map-btn" type="button" aria-label="Open full world map">WORLD MAP</button>
+            </div>
+            <div class="select-drop-list" id="select-drop-list" role="radiogroup" aria-label="Drop-in spawn points"></div>
+            <p class="select-drop-note" id="select-drop-note"></p>
+          </div>
+        </section>
         <section class="select-mods-wrap">
           <div class="select-section-head">
             <h3>RAID MODIFIER</h3>
@@ -244,6 +258,7 @@
         <span class="select-dock-summary">
           <strong id="select-dock-region">—</strong>
           <span class="select-dock-mod" id="select-dock-mod">STANDARD RUN</span>
+          <span class="select-dock-spawn" id="select-dock-spawn">Haven · SAFE</span>
           <span class="select-dock-gear none" id="select-dock-gear">No weapon selected</span>
         </span>
       </div>
@@ -641,6 +656,20 @@
     <div class="map-body">
       <div class="map-stage" id="map-stage">
         <canvas id="world-map-canvas" aria-label="World map"></canvas>
+        <div class="map-legend" id="map-legend" aria-label="Map legend">
+          <div class="map-legend-head">
+            <span class="map-legend-brand">RAIDSCAPE</span>
+            <span class="map-legend-sub">WORLD MAP</span>
+          </div>
+          <div class="map-legend-grid">
+            <div class="map-legend-item" data-lg="boss"><span class="lg-badge lg-boss" data-lg-ico="disc_lair"></span><span class="lg-label">Boss</span></div>
+            <div class="map-legend-item" data-lg="hot"><span class="lg-badge lg-hot" data-lg-ico="disc_hot"></span><span class="lg-label">Hot Zone</span></div>
+            <div class="map-legend-item" data-lg="extraction"><span class="lg-badge lg-extraction" data-lg-ico="disc_extraction"></span><span class="lg-label">Extraction</span></div>
+            <div class="map-legend-item" data-lg="spawn"><span class="lg-badge lg-spawn" data-lg-ico="disc_spawn"></span><span class="lg-label">Spawn</span></div>
+            <div class="map-legend-item" data-lg="dungeon"><span class="lg-badge lg-dungeon" data-lg-ico="disc_cave"></span><span class="lg-label">Dungeon</span></div>
+            <div class="map-legend-item" data-lg="town"><span class="lg-badge lg-town" data-lg-ico="disc_village"></span><span class="lg-label">Town</span></div>
+          </div>
+        </div>
       </div>
       <aside class="map-side" aria-label="Discovered places">
         <div class="map-progress">

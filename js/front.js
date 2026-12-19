@@ -11,7 +11,25 @@
   let selectOpen = false;
   let confirmCb = null;
   let confirmOpen = false;
-  const state = { regionId: 'isle', modifierId: 'standard', contractId: null };
+  const state = { regionId: 'isle', modifierId: 'standard', contractId: null, spawnId: 'haven' };
+
+  function currentSpawn() {
+    if (RS.SpawnPoints) return RS.SpawnPoints.get(state.spawnId);
+    return { id: 'haven', name: 'Haven Drop', short: 'Haven', cat: 'haven', tier: 'safe',
+      x: RS.SPAWN ? RS.SPAWN.x : 11900, y: RS.SPAWN ? RS.SPAWN.y : 8000, desc: '', hint: '' };
+  }
+
+  function currentSpawnRisk() {
+    if (RS.SpawnPoints) return RS.SpawnPoints.riskOf(currentSpawn());
+    return { tier: 'safe', label: 'SAFE', color: '#8fe4a0' };
+  }
+
+  function titleWorld() {
+    const game = window.__game;
+    if (game && game.titleWorld) return game.titleWorld;
+    if (game && game.world && !game.world.isDungeon) return game.world;
+    return null;
+  }
 
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -342,6 +360,75 @@
     }
   }
 
+  // Drop-in spawn picker: a compact map of the world (boss crowns, hot-zone
+  // rings, extraction gates and spawn pins) beside the selectable drop points.
+  // Edge / Haven drops show SAFE; hot-zone drops show HOT so the risk of the
+  // chosen start is clear before launching.
+  function renderDrop() {
+    const wrap = el.dropList;
+    if (!wrap || !RS.SpawnPoints) return;
+    const spawns = RS.SpawnPoints.list;
+    const selected = currentSpawn();
+    const groups = [
+      { key: 'haven', label: 'SAFE CORE' },
+      { key: 'edge', label: 'EDGE · EASY' },
+      { key: 'hot', label: 'HOT ZONE · RISKY' },
+    ];
+    let h = '';
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = groups[gi];
+      let groupHtml = '';
+      for (let i = 0; i < spawns.length; i++) {
+        const sp = spawns[i];
+        if (sp.cat !== g.key) continue;
+        const risk = RS.SpawnPoints.riskOf(sp);
+        const isSel = sp.id === selected.id;
+        groupHtml += '<button class="drop-card' + (isSel ? ' selected' : '') + (sp.cat === 'haven' ? ' wide' : '') + '" type="button" role="radio" aria-checked="' + (isSel ? 'true' : 'false') + '" data-spawn-id="' + esc(sp.id) + '" title="' + esc(sp.name + ' — ' + risk.label + ': ' + (sp.hint || sp.desc || '')) + '">' +
+          '<span class="drop-name">' + esc(sp.short || sp.name) + '</span>' +
+          '<span class="drop-risk ' + risk.tier + '">' + esc(risk.label) + '</span>' +
+        '</button>';
+      }
+      if (!groupHtml) continue;
+      h += '<div class="drop-group-head ' + g.key + '"><span>' + esc(g.label) + '</span></div>' + groupHtml;
+    }
+    wrap.innerHTML = h;
+    if (el.dropCount) el.dropCount.textContent = spawns.length + ' drop points';
+    const risk = RS.SpawnPoints.riskOf(selected);
+    if (el.dropNote) {
+      el.dropNote.className = 'select-drop-note risk-' + risk.tier;
+      el.dropNote.innerHTML = '<strong>' + esc(selected.name) + '</strong><span class="drop-note-risk">' + esc(risk.label) + '</span><span class="drop-note-hint">' + esc(selected.hint || selected.desc || '') + '</span>';
+    }
+    if (el.dropMap && RS.Discovery && RS.Discovery.drawDropMap) {
+      const world = titleWorld();
+      if (world) {
+        RS.Discovery.drawDropMap(el.dropMap, {
+          world: world,
+          spawns: spawns,
+          selectedId: selected.id,
+        });
+      }
+    }
+  }
+
+  function selectSpawn(id) {
+    if (RS.SpawnPoints && !RS.SpawnPoints.has(id)) return;
+    state.spawnId = RS.SpawnPoints ? RS.SpawnPoints.get(id).id : id;
+    if (RS.Audio) RS.Audio.click();
+    renderAll();
+  }
+
+  function openDropMap() {
+    if (!RS.Discovery || !RS.Discovery.openMap) return;
+    const world = titleWorld();
+    if (!world) return;
+    if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
+    RS.Discovery.openMap(world, null, {
+      mode: 'select',
+      spawnId: state.spawnId,
+      onPick: function (id) { selectSpawn(id); },
+    });
+  }
+
   function modifierSummary(mod) {
     if (!mod || mod.id === 'standard') return 'No extra pressure · base rewards';
     const bits = [];
@@ -420,10 +507,13 @@
     if (medCount) gearText += ' · ' + medCount + ' med' + (medCount === 1 ? '' : 's');
     const riskVal = RS.Save.loadoutValue(lo);
 
+    const spawn = currentSpawn();
+    const spawnRisk = currentSpawnRisk();
     let h = '<div class="brief-head"><span>RAID BRIEF</span><span class="brief-pair">' + esc(region.name) + ' · ' + esc(mod.name) + '</span></div>' +
       '<div class="brief-rows">' +
         '<div class="brief-row"><span>Risk</span><strong class="' + RS.Regions.riskClass(region) + '">' + esc(region.riskLabel) + '</strong></div>' +
-        '<div class="brief-row"><span>Danger</span><strong>Safe spawn → Hot deep</strong></div>' +
+        '<div class="brief-row"><span>Drop point</span><strong class="tone-' + spawnRisk.tier + '">' + esc(spawn.name) + ' · ' + esc(spawnRisk.label) + '</strong></div>' +
+        '<div class="brief-row"><span>Danger</span><strong>Safe core → Hot deep</strong></div>' +
         '<div class="brief-row"><span>Timer</span><strong>' + RS.Regions.fmtDuration(dur) + '</strong></div>' +
         '<div class="brief-row"><span>Hostiles</span><strong>' + esc(enemyText) + '</strong></div>' +
         '<div class="brief-row"><span>Loot value</span><strong class="accent">' + (pct > 0 ? '+' + pct + '%' : 'Base') + '</strong></div>' +
@@ -445,6 +535,8 @@
     const region = RS.Regions.get(state.regionId);
     const mod = RS.Modifiers.get(state.modifierId);
     const contract = currentContract();
+    const spawn = currentSpawn();
+    const spawnRisk = currentSpawnRisk();
     const lo = RS.Save.validateLoadout(false);
     const wdef = lo.weapon ? RS.ITEMS[lo.weapon] : null;
     const ready = !!wdef;
@@ -452,15 +544,20 @@
     el.dockMod.textContent = (mod ? mod.name : 'Standard Run').toUpperCase();
     el.dockGear.textContent = ready ? wdef.name : 'No weapon selected';
     el.dockGear.classList.toggle('none', !ready);
+    if (el.dockSpawn) {
+      el.dockSpawn.textContent = (spawn.short || spawn.name) + ' · ' + spawnRisk.label;
+      el.dockSpawn.className = 'select-dock-spawn tone-' + spawnRisk.tier;
+      el.dockSpawn.title = spawn.name + ' drop — ' + spawnRisk.label;
+    }
     if (el.deployBtn) {
       el.deployBtn.disabled = !ready;
       el.deployBtn.classList.toggle('disabled', !ready);
       el.deployBtn.setAttribute('aria-label', ready
-        ? 'Launch raid in ' + region.name + (contract ? ' — ' + contract.short : '')
+        ? 'Launch raid in ' + region.name + ' — drop at ' + spawn.name + ' (' + spawnRisk.label + ')' + (contract ? ' — ' + contract.short : '')
         : 'Select a weapon to launch');
     }
     if (el.deployLabel) el.deployLabel.textContent = ready ? 'Launch Raid' : 'Select weapon';
-    if (el.dockKicker) el.dockKicker.textContent = ready ? 'READY TO DEPLOY · ' + (contract ? contract.short : 'NO CONTRACT') : 'GEAR NEEDED';
+    if (el.dockKicker) el.dockKicker.textContent = ready ? 'READY TO DEPLOY · ' + spawnRisk.label + ' DROP · ' + (contract ? contract.short : 'NO CONTRACT') : 'GEAR NEEDED';
   }
 
   function renderStats() {
@@ -477,6 +574,7 @@
     renderStats();
     renderContract();
     renderRegions();
+    renderDrop();
     renderModifiers();
     renderBrief();
     updateDock();
@@ -516,7 +614,13 @@
     selectOpen = true;
     if (RS.Save) RS.Save.validateLoadout(true);
     ensureContractSelection();
+    if (RS.SpawnPoints && !RS.SpawnPoints.has(state.spawnId)) state.spawnId = RS.SpawnPoints.defaultId;
     renderAll();
+    // The select screen is shown just after open(); redraw the compact drop
+    // map once the canvas has real layout dimensions.
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () { if (selectOpen) renderDrop(); });
+    }
   }
 
   function close() {
@@ -572,6 +676,7 @@
       state.regionId = 'isle';
       state.modifierId = 'standard';
       state.contractId = null;
+      state.spawnId = RS.SpawnPoints ? RS.SpawnPoints.defaultId : 'haven';
       if (selectOpen) renderAll();
       if (callbacks.goHome) callbacks.goHome();
     });
@@ -581,6 +686,7 @@
     state.regionId = 'isle';
     state.modifierId = 'standard';
     state.contractId = null;
+    state.spawnId = RS.SpawnPoints ? RS.SpawnPoints.defaultId : 'haven';
     if (RS.Settings) RS.Settings.syncUi();
     if (selectOpen) renderAll();
     if (RS.UI && RS.UI.updateTitleCareer) RS.UI.updateTitleCareer();
@@ -593,6 +699,11 @@
     el.modifiers = document.getElementById('select-modifiers');
     el.contract = document.getElementById('select-contract');
     el.brief = document.getElementById('select-brief');
+    el.dropList = document.getElementById('select-drop-list');
+    el.dropMap = document.getElementById('select-drop-map');
+    el.dropCount = document.getElementById('select-drop-count');
+    el.dropNote = document.getElementById('select-drop-note');
+    el.dropMapBtn = document.getElementById('select-drop-map-btn');
     el.regionCount = document.getElementById('select-region-count');
     el.stashValue = document.getElementById('select-stash-value');
     el.atRisk = document.getElementById('select-at-risk');
@@ -602,6 +713,7 @@
     el.dockKicker = document.getElementById('select-dock-kicker');
     el.dockRegion = document.getElementById('select-dock-region');
     el.dockMod = document.getElementById('select-dock-mod');
+    el.dockSpawn = document.getElementById('select-dock-spawn');
     el.dockGear = document.getElementById('select-dock-gear');
     el.confirmModal = document.getElementById('confirm-modal');
     el.confirmCard = el.confirmModal ? el.confirmModal.querySelector('.confirm-card') : null;
@@ -652,12 +764,53 @@
       });
     }
 
+    if (el.dropList) {
+      el.dropList.addEventListener('click', function (e) {
+        const card = e.target.closest('[data-spawn-id]');
+        if (!card) return;
+        selectSpawn(card.getAttribute('data-spawn-id'));
+      });
+    }
+
+    if (el.dropMap) {
+      el.dropMap.addEventListener('click', function (e) {
+        if (RS.Discovery && RS.Discovery.hitDropMap) {
+          const id = RS.Discovery.hitDropMap(el.dropMap, e.clientX, e.clientY);
+          if (id) selectSpawn(id);
+        }
+      });
+    }
+
+    if (el.dropMapBtn) {
+      el.dropMapBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openDropMap();
+      });
+    }
+
+    let dropResizeRaf = 0;
+    function scheduleDropRedraw() {
+      if (!selectOpen || dropResizeRaf) return;
+      dropResizeRaf = requestAnimationFrame(function () {
+        dropResizeRaf = 0;
+        if (selectOpen) renderDrop();
+      });
+    }
+    window.addEventListener('resize', scheduleDropRedraw);
+    if (typeof ResizeObserver === 'function' && el.dropMap) {
+      try {
+        const ro = new ResizeObserver(function () { scheduleDropRedraw(); });
+        ro.observe(el.dropMap.parentNode || el.dropMap);
+      } catch (err) { /* window resize covers it */ }
+    }
+
     if (el.deployBtn) {
       el.deployBtn.addEventListener('click', function () {
         if (el.deployBtn.disabled) return;
         if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
         if (callbacks.deploy) {
-          callbacks.deploy({ region: state.regionId, modifier: state.modifierId, contractId: state.contractId, strict: true });
+          callbacks.deploy({ region: state.regionId, modifier: state.modifierId, contractId: state.contractId, spawnId: state.spawnId, strict: true });
         }
       });
     }
@@ -696,6 +849,9 @@
     afterReset,
     onReset: afterReset,
     state,
+    selectSpawn,
+    openDropMap,
+    currentSpawn,
     drawRegionPreview,
   };
 })();

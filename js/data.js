@@ -441,6 +441,98 @@
 
   RS.SPAWN = { x: 11900, y: 8000 };
 
+  // ------------------------------------------------------------ drop-in spawns
+  // Where you drop into a raid. The safe core is the old Haven drop clearing;
+  // the edge spawns sit in the calm pockets around extraction gates (early,
+  // easy starts with safe camps); the hot-zone spawns drop straight into one
+  // of the named hot territories, where camps resolve to HOT immediately and
+  // loot rolls at the richer hot tier. `RS.DangerZones.resolve` at each point
+  // gives the same SAFE / HOT risk shown in the picker and the world map.
+  RS.SPAWN_POINTS = [
+    { id: 'haven', name: 'Haven Drop', short: 'Haven', cat: 'haven', catLabel: 'Safe core', tier: 'safe',
+      x: 11900, y: 8000,
+      desc: 'The old drop clearing · starter camp, cache and safe lanes close by',
+      hint: 'Easy start · safe camps and starter loot right beside you' },
+    { id: 'north', name: 'Moon Gate Edge', short: 'Moon Gate', cat: 'edge', catLabel: 'Edge · easy', tier: 'safe',
+      x: 12000, y: 860,
+      desc: 'Calm rim pocket by Moon Gate · safe start with an early exit in reach',
+      hint: 'Easy start · safe camps, quick early extraction at Moon Gate' },
+    { id: 'south', name: 'Ashen Gate Edge', short: 'Ashen Gate', cat: 'edge', catLabel: 'Edge · easy', tier: 'safe',
+      x: 10400, y: 15100,
+      desc: 'Quiet south rim by Ashen Gate · safe camps on the fringe of the woods',
+      hint: 'Easy start · safe camps, close to Ashen Gate' },
+    { id: 'west', name: 'Westwood Gate Edge', short: 'Westwood Gate', cat: 'edge', catLabel: 'Edge · easy', tier: 'safe',
+      x: 1700, y: 8000,
+      desc: 'Western rim pocket by Westwood Gate · calm start away from the hot zones',
+      hint: 'Easy start · safe camps, close to Westwood Gate' },
+    { id: 'oldwood', name: 'Oldwood Gate Edge', short: 'Oldwood Gate', cat: 'edge', catLabel: 'Edge · easy', tier: 'safe',
+      x: 3600, y: 1200,
+      desc: 'Oldwood rim by the north-west gate · safe camps and open lanes',
+      hint: 'Easy start · safe camps, close to Oldwood Gate' },
+    { id: 'emberdeep', name: 'Emberdeep Drop', short: 'Emberdeep', cat: 'hot', catLabel: 'Hot zone · risky', tier: 'hot',
+      x: 14300, y: 2700,
+      desc: 'Inside Emberdeep Hollow · hot camps, champions and richer loot right away',
+      hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+    { id: 'bloodfen', name: 'Bloodfen Drop', short: 'Bloodfen', cat: 'hot', catLabel: 'Hot zone · risky', tier: 'hot',
+      x: 16600, y: 10600,
+      desc: 'Inside Bloodfen Barrow · tough hot camps with the richest loot tier',
+      hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+    { id: 'witchlight', name: 'Witchlight Drop', short: 'Witchlight', cat: 'hot', catLabel: 'Hot zone · risky', tier: 'hot',
+      x: 2600, y: 4000,
+      desc: 'Inside Witchlight Ossuary · hot camps and elite guards from the first step',
+      hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+    { id: 'reliquary', name: 'Reliquary Drop', short: 'Reliquary', cat: 'hot', catLabel: 'Hot zone · risky', tier: 'hot',
+      x: 4400, y: 11700,
+      desc: 'Deep in Reliquary Fen · the deepest hot pocket, full-depth camps and loot',
+      hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+  ];
+
+  RS.SpawnPoints = {
+    list: RS.SPAWN_POINTS,
+    defaultId: 'haven',
+    get: function (id) {
+      if (id) {
+        for (let i = 0; i < RS.SPAWN_POINTS.length; i++) {
+          if (RS.SPAWN_POINTS[i].id === id) return RS.SPAWN_POINTS[i];
+        }
+      }
+      return RS.SPAWN_POINTS[0];
+    },
+    has: function (id) {
+      for (let i = 0; i < RS.SPAWN_POINTS.length; i++) {
+        if (RS.SPAWN_POINTS[i].id === id) return true;
+      }
+      return false;
+    },
+    // Resolve the risk at a drop point exactly as combat and loot do: gate
+    // pockets and the Haven clearing are SAFE, hot territories are HOT.
+    riskOf: function (sp) {
+      const pt = sp || RS.SPAWN_POINTS[0];
+      const dz = RS.DangerZones;
+      const res = dz && dz.resolve ? dz.resolve(pt.x, pt.y, RS.DANGER_ZONES) : { name: pt.tier || 'safe', t: 0, zone: null };
+      const tierKey = res.name || pt.tier || 'safe';
+      const base = (RS.ZONE_TIERS && RS.ZONE_TIERS[tierKey]) || RS.ZONE_TIERS.safe;
+      const tier = dz && dz.tierForPoint ? dz.tierForPoint(pt.x, pt.y, RS.DANGER_ZONES) : null;
+      return {
+        tier: tierKey,
+        label: base.label || String(tierKey).toUpperCase(),
+        color: base.color || '#8fe4a0',
+        zone: res.zone || null,
+        zoneName: res.zone ? (res.zone.name || '') : '',
+        depth: res.t || 0,
+        tierInfo: tier,
+      };
+    },
+    riskFor: function (id) { return this.riskOf(this.get(id)); },
+    // Normalized spawn chosen for a raid; falls back to the region spawn
+    // (RS.SPAWN) when no id is given.
+    resolve: function (id, region) {
+      if (id) return this.get(id);
+      if (region && region.spawn) return { id: 'haven', x: region.spawn.x, y: region.spawn.y, tier: 'safe' };
+      return RS.SPAWN_POINTS[0];
+    },
+  };
+
   // The starter pack camp sits in a cleared meadow just east of the drop point
   // so every raid opens with a nearby fight and the guaranteed starter cache.
   RS.STARTER_CAMP = { x: 12360, y: 8460 };
