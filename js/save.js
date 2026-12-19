@@ -3,7 +3,7 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 12;
+  const VERSION = 13;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
@@ -62,7 +62,7 @@
       version: VERSION,
       stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0, contracts: 0 },
       settings: { muted: false, volume: 0.7, screenShake: true, sensitivity: 1.0 },
-      contracts: { day: '', completed: false, total: 0 },
+      contracts: { day: '', completed: false, ids: [], total: 0 },
       skills: defaultSkills(),
       lore: {},
       explored: {},
@@ -241,6 +241,18 @@
     out.contracts.day = typeof cs.day === 'string' ? cs.day : '';
     out.contracts.completed = cs.completed === true;
     out.contracts.total = Math.floor(num(cs.total, 0));
+    // Per-contract claims for the current day (v13). Old saves only had the
+    // single `completed` flag for the lead daily contract; leave `ids` empty
+    // so RS.Contracts treats that flag as the lead contract's claim.
+    out.contracts.ids = [];
+    if (Array.isArray(cs.ids)) {
+      for (let i = 0; i < cs.ids.length && out.contracts.ids.length < 8; i++) {
+        const id = cs.ids[i];
+        if (typeof id === 'string' && id.length > 0 && id.length <= 48 && out.contracts.ids.indexOf(id) === -1) {
+          out.contracts.ids.push(id);
+        }
+      }
+    }
 
     // Skills: read current ids, then fold legacy combat/melee/crafting/endurance
     // XP forward so progress earned before the OSRS skill rework is never lost.
@@ -611,11 +623,30 @@
     return data.stats.crafted;
   }
 
-  // Mark today's daily contract complete and count it in career stats.
-  function recordContract(dayKey) {
-    data.contracts.day = dayKey || '';
-    data.contracts.completed = true;
-    data.contracts.total = Math.max(0, Math.floor(num(data.contracts.total, 0))) + 1;
+  // Mark a contract claimed for today and count it in career stats. Each
+  // offered contract can be claimed once per day; a new day resets the claim
+  // list. `contractId` is optional for legacy callers (lead contract only).
+  function recordContract(dayKey, contractId) {
+    const key = dayKey || '';
+    if (!data.contracts || typeof data.contracts !== 'object') {
+      data.contracts = { day: '', completed: false, ids: [], total: 0 };
+    }
+    const c = data.contracts;
+    if (c.day !== key) {
+      c.day = key;
+      c.completed = false;
+      c.ids = [];
+    }
+    if (!Array.isArray(c.ids)) c.ids = [];
+    const cid = typeof contractId === 'string' && contractId ? contractId : '';
+    if (cid && c.ids.indexOf(cid) !== -1) {
+      c.completed = true;
+      save();
+      return data;
+    }
+    if (cid) c.ids.push(cid);
+    c.completed = true;
+    c.total = Math.max(0, Math.floor(num(c.total, 0))) + 1;
     data.stats.contracts = Math.max(0, Math.floor(num(data.stats.contracts, 0))) + 1;
     save();
     return data;

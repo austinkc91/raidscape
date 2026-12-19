@@ -695,12 +695,17 @@
     },
   ];
 
-  // ------------------------------------------------------------ daily contract
-  // One rotating contract per region. Day-of-year offset by one so the example
-  // contract (3 Soul Gems from the Foundry) leads the cycle.
+  // ------------------------------------------------------------ contracts
+  // Every raid offers three contracts to pick from before deploy: one rotating
+  // "daily contract" tied to a region and item (the original three CONTRACTS),
+  // plus two rotating objectives that can be chased in any region — a boss
+  // hunt, a highland harvest, a lost-camp clear, locked chests or a dungeon.
+  // The chosen contract is tracked live on the raid HUD and pays coins and XP
+  // only when the raider extracts alive.
   const CONTRACTS = [
     {
-      id: 'foundry_gems', region: 'foundry', item: 'soul_gem', count: 3,
+      id: 'foundry_gems', kind: 'item', region: 'foundry', item: 'soul_gem', count: 3,
+      icon: 'soul_gem', accent: '#ff9a5c',
       title: 'Extract with 3 Soul Gems from the Foundry',
       short: '3 Soul Gems · Foundry',
       desc: 'Smelted deep in the Ember Foundry. Carry three Soul Gems out alive.',
@@ -708,7 +713,8 @@
       rewardXp: [{ skill: 'runecrafting', xp: 300 }],
     },
     {
-      id: 'crypts_heart', region: 'crypts', item: 'void_core', count: 1,
+      id: 'crypts_heart', kind: 'item', region: 'crypts', item: 'void_core', count: 1,
+      icon: 'void_core', accent: '#c8a2ff',
       title: 'Extract with a Void Heart from the Sunken Crypts',
       short: 'Void Heart · Crypts',
       desc: 'A legendary relic still humming in the drowned vaults. Bring one home.',
@@ -716,14 +722,62 @@
       rewardXp: [{ skill: 'magic', xp: 300 }],
     },
     {
-      id: 'isle_ore', region: 'isle', item: 'ore', count: 5,
+      id: 'isle_ore', kind: 'item', region: 'isle', item: 'ore', count: 5,
+      icon: 'ore', accent: '#ffb066',
       title: 'Extract with 5 Rune Ore from the Ransacked Isle',
       short: '5 Rune Ore · Isle',
       desc: 'Mine or loot five Rune Ore from the old keep and carry them out.',
       rewardCoins: 1200,
       rewardXp: [{ skill: 'gathering', xp: 300 }],
     },
+    {
+      id: 'slay_treant', kind: 'boss', boss: 'elder_treant', bossName: 'Elder Treant', count: 1,
+      icon: 'contract_boss', accent: '#8fe4a0',
+      title: 'Slay the Elder Treant',
+      short: 'Slay Elder Treant',
+      desc: 'Hunt down the Elder Treant in its deep-woods lair and cut it down before you extract.',
+      rewardCoins: 900,
+      rewardXp: [{ skill: 'attack', xp: 200 }],
+    },
+    {
+      id: 'ore_highlands', kind: 'harvest', biome: 'highlands', nodeType: 'ore', item: 'ore', count: 5,
+      icon: 'contract_harvest', accent: '#ffb066',
+      title: 'Gather 5 Rune Ore in the highlands',
+      short: '5 Rune Ore · Highlands',
+      desc: 'Mine five Rune Ore from Frostpeak Foothills veins and bring the raid home.',
+      rewardCoins: 1100,
+      rewardXp: [{ skill: 'gathering', xp: 250 }],
+    },
+    {
+      id: 'lost_camp', kind: 'camp', campId: 'camp_lost', campName: 'The Lost Camp', count: 1,
+      icon: 'contract_camp', accent: '#ffd166',
+      title: 'Find the Lost Camp',
+      short: 'Find the Lost Camp',
+      desc: 'Locate the hidden camp in the Ruined Haven and drive out the raiders dug in there.',
+      rewardCoins: 1300,
+      rewardXp: [{ skill: 'scavenging', xp: 220 }],
+    },
+    {
+      id: 'unlock_chests', kind: 'unlock', count: 2,
+      icon: 'contract_unlock', accent: '#ffb066',
+      title: 'Open 2 locked chests',
+      short: 'Open 2 Locked Chests',
+      desc: 'Find Iron Keys, turn two locked chests or vault lockers, then extract.',
+      rewardCoins: 1000,
+      rewardXp: [{ skill: 'scavenging', xp: 200 }],
+    },
+    {
+      id: 'clear_dungeon', kind: 'dungeon', count: 1,
+      icon: 'contract_dungeon', accent: '#c8a2ff',
+      title: 'Clear a dungeon',
+      short: 'Clear a Dungeon',
+      desc: 'Enter a cave, crypt or mine, cut through its rooms and fell the sanctum boss.',
+      rewardCoins: 1400,
+      rewardXp: [{ skill: 'magic', xp: 250 }],
+    },
   ];
+  const ITEM_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind === 'item'; });
+  const OBJECTIVE_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind !== 'item'; });
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
@@ -732,23 +786,270 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
 
-  function today() {
+  function dayOfYear() {
     const d = new Date();
     const start = new Date(d.getFullYear(), 0, 1);
-    const doy = Math.floor((d.getTime() - start.getTime()) / 86400000);
-    const idx = ((doy + 1) % CONTRACTS.length + CONTRACTS.length) % CONTRACTS.length;
-    return CONTRACTS[idx];
+    return Math.floor((d.getTime() - start.getTime()) / 86400000);
   }
 
-  function isCompletedToday() {
+  // Three contracts offered each day: the rotating regional daily contract
+  // plus two consecutive rotating objectives. The pair rotates through the
+  // five objectives so every goal comes around every few days.
+  function offered() {
+    const doy = dayOfYear();
+    const leadIdx = ((doy + 1) % ITEM_CONTRACTS.length + ITEM_CONTRACTS.length) % ITEM_CONTRACTS.length;
+    const lead = ITEM_CONTRACTS[leadIdx];
+    const n = OBJECTIVE_CONTRACTS.length;
+    const a = ((doy + 4) % n + n) % n;
+    const b = (a + 1) % n;
+    return [lead, OBJECTIVE_CONTRACTS[a], OBJECTIVE_CONTRACTS[b]];
+  }
+
+  function today() {
+    const list = offered();
+    return list[0] || null;
+  }
+
+  // Whether a contract was already claimed today. Old v12 saves only stored a
+  // single `completed` flag for the lead daily contract; keep that behaviour
+  // readable while newer saves list every claimed contract id in `ids`.
+  function isCompletedToday(contractId) {
     const save = RS.Save && RS.Save.data;
     const c = save && save.contracts;
-    return !!(c && c.day === dayKey() && c.completed === true);
+    if (!c || c.day !== dayKey()) return false;
+    const ids = Array.isArray(c.ids) ? c.ids : [];
+    if (contractId) {
+      if (ids.indexOf(contractId) !== -1) return true;
+      if (ids.length === 0 && c.completed === true) {
+        const lead = today();
+        return !!(lead && lead.id === contractId);
+      }
+      return false;
+    }
+    return c.completed === true || ids.length > 0;
   }
 
   function contractFor(id) {
     for (let i = 0; i < CONTRACTS.length; i++) if (CONTRACTS[i].id === id) return CONTRACTS[i];
     return null;
+  }
+
+  function countItems(items, id) {
+    if (!items) return 0;
+    let n = 0;
+    for (let i = 0; i < items.length; i++) if (items[i].id === id) n += items[i].count || 0;
+    return n;
+  }
+
+  function fmtCoins(n) {
+    if (RS.Items && RS.Items.fmtValue) return RS.Items.fmtValue(n || 0);
+    return String(n || 0) + ' gp';
+  }
+
+  // Live raid-side tracker for the chosen contract. main.js creates one per
+  // raid, combat/loot hooks feed it events and updateHud renders its progress.
+  function ContractTracker(contract, regionId) {
+    this.contract = contract;
+    this.regionId = regionId || null;
+    this.kind = contract.kind || 'item';
+    this.goal = contract.count || 1;
+    this.count = 0;
+    this.done = false;
+    this.detail = '';
+    this._bossSlain = false;
+    this._dungeonSlain = false;
+    this._harvested = 0;
+    this._unlocks = 0;
+    this._campFound = false;
+    this._campCleared = false;
+  }
+
+  ContractTracker.prototype.regionOk = function () {
+    return !this.contract.region || this.contract.region === this.regionId;
+  };
+
+  ContractTracker.prototype.itemName = function () {
+    const d = RS.ITEMS && RS.ITEMS[this.contract.item];
+    return d ? d.name : String(this.contract.item || '');
+  };
+
+  ContractTracker.prototype.biomeName = function () {
+    const b = RS.Biomes && RS.Biomes.get ? RS.Biomes.get(this.contract.biome) : null;
+    return b ? b.name : String(this.contract.biome || '');
+  };
+
+  ContractTracker.prototype.contractRegionName = function () {
+    const r = regionFor(this.contract.region);
+    return r ? r.name : String(this.contract.region || '');
+  };
+
+  ContractTracker.prototype.fmtDist = function (px, mpp) {
+    return Math.max(0, Math.round(px * mpp)) + ' m';
+  };
+
+  ContractTracker.prototype.itemCount = function (inv) {
+    const id = this.contract.item;
+    let n = 0;
+    if (!inv) return 0;
+    const lists = [inv.items, inv.consumables];
+    for (let l = 0; l < lists.length; l++) {
+      const arr = lists[l];
+      if (!arr) continue;
+      for (let i = 0; i < arr.length; i++) if (arr[i].id === id) n += arr[i].count || 0;
+    }
+    return n;
+  };
+
+  ContractTracker.prototype.update = function (dt, ctx) {
+    ctx = ctx || {};
+    const contract = this.contract;
+    const kind = this.kind;
+    const player = ctx.player || null;
+    const world = ctx.world || null;
+    const combat = ctx.combat || null;
+    const lootSys = ctx.lootSys || null;
+    const mpp = RS.CFG && RS.CFG.metersPerPx ? RS.CFG.metersPerPx : 1 / 16;
+
+    if (kind === 'item') {
+      const inv = lootSys && lootSys.inv;
+      const n = this.itemCount(inv);
+      this.count = Math.min(n, this.goal);
+      this.done = this.regionOk() && this.count >= this.goal;
+      this.detail = this.regionOk() ? 'Carry them out in your pack' : 'Runs in ' + this.contractRegionName();
+    } else if (kind === 'harvest') {
+      this.count = Math.min(this._harvested, this.goal);
+      this.done = this.count >= this.goal;
+      this.detail = 'Harvest ' + this.itemName() + ' in ' + this.biomeName();
+    } else if (kind === 'unlock') {
+      this.count = Math.min(this._unlocks, this.goal);
+      this.done = this.count >= this.goal;
+      this.detail = 'Turn Iron Keys in locked chests or vaults';
+    } else if (kind === 'boss') {
+      if (this._bossSlain) { this.count = 1; this.done = true; }
+      else { this.count = 0; this.done = false; }
+      if (!this.done) {
+        let lair = null;
+        const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
+        for (let i = 0; i < lairs.length; i++) if (lairs[i].boss === contract.boss) { lair = lairs[i]; break; }
+        if (lair && player) {
+          const d = Math.hypot(lair.x - player.x, lair.y - player.y);
+          this.detail = lair.name + ' lair · ' + this.fmtDist(d, mpp);
+        } else {
+          this.detail = 'Hunt the ' + (contract.bossName || 'boss') + ' in its lair';
+        }
+      }
+    } else if (kind === 'camp') {
+      let camp = null;
+      if (combat && combat.camps) {
+        for (let i = 0; i < combat.camps.length; i++) {
+          if (combat.camps[i].id === contract.campId) { camp = combat.camps[i]; break; }
+        }
+      }
+      if (this._campCleared) {
+        this.count = 1; this.done = true;
+      } else if (camp) {
+        const members = camp.members || [];
+        let alive = 0;
+        for (let j = 0; j < members.length; j++) if (members[j].alive) alive++;
+        if (camp.cleared || (members.length > 0 && alive === 0)) {
+          this._campCleared = true; this.count = 1; this.done = true;
+        } else {
+          this.count = 0; this.done = false;
+          const d = player ? Math.hypot(camp.x - player.x, camp.y - player.y) : 0;
+          if (player && d <= camp.radius + 70) this._campFound = true;
+          this.detail = this._campFound ? 'Camp found — clear its raiders'
+            : (camp.name || contract.campName || 'Lost Camp') + ' · ' + this.fmtDist(d, mpp);
+        }
+      } else {
+        this.count = 0; this.done = false;
+        this.detail = 'Search for the lost camp in the Ruined Haven';
+      }
+    } else if (kind === 'dungeon') {
+      if (this._dungeonSlain) { this.count = 1; this.done = true; }
+      else { this.count = 0; this.done = false; }
+      if (!this.done) {
+        if (world && world.isDungeon) {
+          const dn = world.def && world.def.name ? world.def.name : 'dungeon';
+          this.detail = 'Inside ' + dn + ' — clear the sanctum boss';
+        } else if (player && RS.DUNGEONS && RS.DUNGEONS.length) {
+          let best = null, bd = Infinity;
+          for (let i = 0; i < RS.DUNGEONS.length; i++) {
+            const d = RS.DUNGEONS[i];
+            const dist = Math.hypot(d.x - player.x, d.y - player.y);
+            if (dist < bd) { bd = dist; best = d; }
+          }
+          this.detail = best ? best.name + ' · ' + this.fmtDist(bd, mpp) : 'Clear a dungeon sanctum boss';
+        } else {
+          this.detail = 'Clear a dungeon sanctum boss';
+        }
+      }
+    }
+    if (this.done) {
+      if (isCompletedToday(contract.id)) this.detail = 'Claimed today';
+      else this.detail = 'Extract to claim ' + fmtCoins(contract.rewardCoins);
+    }
+  };
+
+  ContractTracker.prototype.onEnemyDeath = function (enemy) {
+    if (!enemy || !enemy.def || !enemy.def.boss) return;
+    if (this.kind === 'boss' && enemy.kind === this.contract.boss) {
+      this._bossSlain = true;
+      this.count = 1;
+      this.done = true;
+    }
+    if (this.kind === 'dungeon' && enemy.camp && enemy.camp.isDungeonCamp) {
+      this._dungeonSlain = true;
+      this.count = 1;
+      this.done = true;
+    }
+  };
+
+  ContractTracker.prototype.onHarvest = function (node, added) {
+    if (!node || !added || this.kind !== 'harvest') return;
+    if (node.type !== this.contract.nodeType || node.item !== this.contract.item) return;
+    if (node.biomeId !== this.contract.biome) return;
+    this._harvested = (this._harvested || 0) + added;
+    this.count = Math.min(this._harvested, this.goal);
+    if (this.count >= this.goal) this.done = true;
+  };
+
+  ContractTracker.prototype.onChestUnlocked = function () {
+    if (this.kind !== 'unlock') return;
+    this._unlocks = (this._unlocks || 0) + 1;
+    this.count = Math.min(this._unlocks, this.goal);
+    if (this.count >= this.goal) this.done = true;
+  };
+
+  ContractTracker.prototype.progressText = function () {
+    return this.count + ' / ' + this.goal;
+  };
+
+  ContractTracker.prototype.fraction = function () {
+    return Math.max(0, Math.min(1, this.count / Math.max(1, this.goal)));
+  };
+
+  ContractTracker.prototype.detailText = function () {
+    return this.detail || '';
+  };
+
+  ContractTracker.prototype.snapshot = function () {
+    return { id: this.contract.id, kind: this.kind, count: this.count, goal: this.goal, done: this.done };
+  };
+
+  function contractMeets(summary, regionId, contract) {
+    if (!summary || !contract) return false;
+    const snap = summary.contractProgress;
+    if (snap && snap.id === contract.id) {
+      if (contract.kind === 'item') {
+        if (contract.region && contract.region !== regionId) return false;
+        return countItems(summary.items || [], contract.item) >= contract.count;
+      }
+      return !!snap.done;
+    }
+    // Legacy path without a tracker snapshot (item contracts only).
+    if (contract.kind && contract.kind !== 'item') return false;
+    if (contract.region && contract.region !== regionId) return false;
+    return countItems(summary.items || [], contract.item) >= contract.count;
   }
 
   function regionFor(id) {
@@ -793,22 +1094,22 @@
 
   RS.Contracts = {
     list: CONTRACTS,
+    offered: offered,
+    offeredFor: function (id) {
+      const list = offered();
+      for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    },
     today: today,
     dayKey: dayKey,
     isCompletedToday: isCompletedToday,
     get: contractFor,
-    countItem: function (items, id) {
-      if (!items) return 0;
-      let n = 0;
-      for (let i = 0; i < items.length; i++) if (items[i].id === id) n += items[i].count || 0;
-      return n;
+    countItem: countItems,
+    meets: contractMeets,
+    createTracker: function (contract, regionId) {
+      return contract ? new ContractTracker(contract, regionId) : null;
     },
-    meets: function (summary, regionId, contract) {
-      if (!summary || !contract) return false;
-      if (contract.region && contract.region !== regionId) return false;
-      const items = summary.items || [];
-      return RS.Contracts.countItem(items, contract.item) >= contract.count;
-    },
+    fmtCoins: fmtCoins,
     fmtDuration: fmtDuration,
     rewardSummary: rewardSummary,
   };

@@ -222,12 +222,28 @@
       meds: plan.meds,
       atRisk: plan.atRisk,
     });
+    // Chosen raid contract: one of the three offered today (falls back to the
+    // lead offered contract for programmatic / Redeploy starts).
+    const offeredContracts = (RS.Contracts && RS.Contracts.offered) ? RS.Contracts.offered() : [];
+    let contract = null;
+    if (opts && opts.contractId) {
+      for (let ci = 0; ci < offeredContracts.length; ci++) {
+        if (offeredContracts[ci].id === opts.contractId) { contract = offeredContracts[ci]; break; }
+      }
+    }
+    if (!contract) contract = offeredContracts[0] || null;
+    raid.contract = contract;
+    raid.contractTracker = (RS.Contracts && RS.Contracts.createTracker && contract)
+      ? RS.Contracts.createTracker(contract, region ? region.id : 'isle')
+      : null;
+    lootSys.contractTracker = raid.contractTracker;
     combat.onKill = function (enemy) {
       raid.kills += 1;
       player.kills += 1;
     };
     combat.onEnemyDeath = function (enemy) {
       lootSys.onEnemyDeath(enemy);
+      if (raid.contractTracker && raid.contractTracker.onEnemyDeath) raid.contractTracker.onEnemyDeath(enemy);
     };
     combat.onBreakable = function (c, ix, iy, ang) {
       lootSys.breakContainer(c, ix, iy, ang);
@@ -258,7 +274,12 @@
     api.lootSys = lootSys;
     api.inventory = lootSys.inv;
     api.seed = seed;
+    api.contract = contract;
+    api.contractTracker = raid.contractTracker;
 
+    if (raid.contractTracker) {
+      raid.contractTracker.update(0, { world: world, player: player, combat: combat, lootSys: lootSys });
+    }
     RS.UI.resetCache();
     setScreen('raid');
     RS.UI.updateLayout(W, H, input.isTouchUI());
@@ -535,13 +556,13 @@
         }
       }
       if (RS.Contracts && RS.Save && RS.Save.recordContract) {
-        const contract = RS.Contracts.today();
-        if (contract && !RS.Contracts.isCompletedToday() &&
+        const contract = raid.contract || RS.Contracts.today();
+        if (contract && !RS.Contracts.isCompletedToday(contract.id) &&
             RS.Contracts.meets(summary, summary.regionId, contract)) {
           const ccoins = contract.rewardCoins || 0;
           bonusCoins += ccoins;
           bonusLines.push({
-            label: 'Daily contract · ' + contract.title,
+            label: 'Contract · ' + contract.title,
             value: '+' + RS.Items.fmtValue(ccoins),
             tone: 'accent',
           });
@@ -551,7 +572,8 @@
               RS.Skills.addXp(rx.skill, rx.xp, { xpMul: 1 });
             }
           }
-          RS.Save.recordContract(RS.Contracts.dayKey());
+          RS.Save.recordContract(RS.Contracts.dayKey(), contract.id);
+          summary.contractClaimed = contract.id;
         }
       }
       if (bonusCoins > 0 && RS.Save && RS.Save.addToStash) {
@@ -736,6 +758,9 @@
           }
         }
         if (lootSys) lootSys.update(dt, input);
+        if (raid.contractTracker) {
+          raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
+        }
 
         // zone enter bursts and late-portal openings
         for (let i = 0; i < raid.zones.length; i++) {
@@ -1146,7 +1171,7 @@
       // Redeploy uses the current loadout when valid; otherwise deploy()'s
       // non-strict fallback equips a spare stash weapon or emergency issue.
       const frontState = RS.Front && RS.Front.state ? RS.Front.state : null;
-      deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId } : undefined);
+      deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId, contractId: frontState.contractId } : undefined);
     });
 
     window.addEventListener('keydown', function (e) {

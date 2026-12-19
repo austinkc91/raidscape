@@ -134,6 +134,13 @@
     disc_cave: '<path d="M3.8 20.6V12c0-4.5 3.5-7.8 8.2-7.8s8.2 3.3 8.2 7.8v8.6z"/><path d="M8.4 20.6v-6.2c0-2.5 1.5-4.1 3.6-4.1s3.6 1.6 3.6 4.1v6.2" fill="currentColor" stroke="none" opacity=".35"/>',
     disc_extraction: '<path d="M12 2.8v3.6M12 17.6v3.6M2.8 12h3.6M17.6 12h3.6"/><circle cx="12" cy="12" r="5.3"/><path d="M12 8.6 15 12l-3 3.4L9 12z" fill="currentColor" stroke="none" opacity=".6"/>',
     disc_map: '<path d="M3.6 5.8 9 4l6 1.8L20.4 4v14.2L15 20l-6-1.8L3.6 20z"/><path d="M9 4v14.2M15 5.8V20"/><circle cx="12" cy="11.2" r="2.1" fill="currentColor" stroke="none" opacity=".5"/>',
+    // contract / objective glyphs
+    scroll: '<path d="M6.4 3.6h9.2a2.4 2.4 0 0 1 2.4 2.4v13.2a2.2 2.2 0 0 1-2.2 2.2H7.2a2.4 2.4 0 0 1-2.4-2.4V5.6"/><path d="M6.4 3.6a2 2 0 0 1 2 2v.9"/><path d="M8.4 8.2h6.8M8.4 11.2h6.8M8.4 14.2h4.4"/>',
+    contract_boss: '<path d="M4.4 19.4V9.6l4 2.8L12 5.4l3.6 7 4-2.8v9.8z"/><path d="M4.4 16.2h15.2"/><circle cx="12" cy="13.2" r="1.5" fill="currentColor" stroke="none" opacity=".7"/><path d="M8 19.4v2M16 19.4v2"/>',
+    contract_harvest: '<path d="M4.6 19.4 13.8 10.2"/><path d="M12.4 7.4c2.2-1.2 4.8-1.6 7.2-1.2.4 2.4 0 5-1.2 7.2-.5.9-1.2 1.6-2.1 2.1l-2-2c.4-1 .7-2 1.1-2.8l-3.4-1.2z"/><path d="M9.4 14.6l-2.8 2.8a1.6 1.6 0 1 1-2.3-2.3l2.8-2.8"/>',
+    contract_camp: '<path d="M12 3.2 21 19.4H3z"/><path d="M12 8.2v6.8"/><path d="M9.2 15.4 12 19.4l2.8-4z" fill="currentColor" stroke="none" opacity=".45"/>',
+    contract_unlock: '<rect x="4.6" y="10.6" width="14.8" height="9.4" rx="1.8"/><path d="M8.2 10.6V7.8a3.8 3.8 0 0 1 7.6 0v1.2"/><path d="M9.2 7.6a3.8 3.8 0 0 1 6.6-2.3"/><circle cx="12" cy="15.3" r="1.5"/><path d="M12 16.8v1.6"/>',
+    contract_dungeon: '<path d="M3.8 20.4V12.2C3.8 7.6 7.4 4.2 12 4.2s8.2 3.4 8.2 8v8.2z"/><path d="M8.6 20.4v-6.2c0-2.4 1.5-4 3.4-4s3.4 1.6 3.4 4v6.2"/><path d="M12 14.2v3.6" opacity=".6"/>',
   };
   RS.ICON_BODIES = ICONS;
 

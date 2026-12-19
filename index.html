@@ -183,6 +183,7 @@
         <span class="base-dock-summary">
           <strong class="base-dock-risk" id="base-dock-risk">0 gp</strong>
           <span class="base-dock-gear none" id="base-dock-gear">No weapon selected</span>
+          <span class="base-dock-contract" id="base-dock-contract">CONTRACT · —</span>
         </span>
       </div>
       <button id="base-deploy" class="btn btn-primary btn-deploy-base base-dock-btn disabled" type="button" disabled aria-label="Select a weapon to deploy">
@@ -328,8 +329,20 @@
     <div class="ep-bar"><div class="ep-fill" id="ep-fill"></div></div>
     <div class="ep-hint">Hold position inside the circle</div>
   </div>
-  <!-- Active Crystal Shrine buff + campfire rest status pills -->
+  <!-- Raid contract tracker + active Crystal Shrine buff + campfire rest pills -->
   <div class="hud-buffs" id="hud-buffs">
+    <div class="hud-contract hidden" id="hud-contract" aria-live="polite">
+      <span class="hc-ico" id="hc-ico"></span>
+      <div class="hc-body">
+        <div class="hc-top">
+          <span class="hc-kicker" id="hc-kicker">CONTRACT</span>
+          <span class="hc-count" id="hc-count">0 / 1</span>
+        </div>
+        <div class="hc-title" id="hc-title"></div>
+        <div class="hc-bar"><span class="hc-fill" id="hc-fill"></span></div>
+        <div class="hc-sub" id="hc-sub"></div>
+      </div>
+    </div>
     <div class="hud-buff hidden" id="hud-buff">
       <span class="hb-ico" id="hb-ico"></span>
       <div class="hb-body">
