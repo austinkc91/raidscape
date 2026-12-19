@@ -15,6 +15,14 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
   }
 
+  // 3D FX helper: emits a pooled 3D particle burst (plus an optional transient
+  // flash light) in the Three.js scene. No-op when the 3D renderer isn't ready.
+  function burst3D(x, y, opts) {
+    if (RS.Scene3D && RS.Scene3D.ready && typeof RS.Scene3D.spawnFx === 'function') {
+      RS.Scene3D.spawnFx(x, y, opts || {});
+    }
+  }
+
   // ------------------------------------------------------------ geometry
   function segCircleDist2(ax, ay, bx, by, cx, cy) {
     const dx = bx - ax, dy = by - ay;
@@ -1113,6 +1121,12 @@
     const dist = Math.hypot(c.player.x - this.x, c.player.y - this.y);
     RS.Audio.enemyCast(dist > 620, this.kind);
     RS.Render.spawnCastFlash(mx, my, a, this.kind === 'cultist' ? 0.7 : (this.kind === 'lich' ? 1.0 : 0.85));
+    // 3D muzzle burst at the enemy's casting hand.
+    const castCol = atk.glow || '#ffd166';
+    burst3D(mx, my, {
+      color: castCol, count: this.kind === 'lich' ? 10 : 6, speed: 140, spread: 14, height: 46, up: 70,
+      flashColor: castCol, flashIntensity: 0.6, flashDist: 480, flashLife: 0.12, flashHeight: 48
+    });
   };
 
   Enemy.prototype.hit = function (dmg, ang, c, hitX, hitY) {
@@ -1135,14 +1149,27 @@
       RS.Render.spawnConstructImpact(hitX, hitY, ang);
       RS.Render.spawnSparks(hitX, hitY, def.boss ? 8 : 4, def.fxColor || '#ffd28a');
       RS.Audio.hitArmor();
+      burst3D(hitX, hitY, {
+        color: def.fxColor || '#ffd28a', count: def.boss ? 14 : 9, speed: 210, spread: 24,
+        debris: 2, debrisColor: '#a8946c',
+        flashColor: def.fxColor || '#ffd28a', flashIntensity: 0.85, flashDist: 520, flashLife: 0.16, flashHeight: 50
+      });
     } else if (this.kind === 'wraith') {
       RS.Render.spawnSparks(hitX, hitY, 5, '#c9a4ff');
       RS.Render.spawnSmoke(hitX, hitY, ang, 20);
       RS.Audio.hit();
+      burst3D(hitX, hitY, {
+        color: '#c9a4ff', count: 9, speed: 170, spread: 20,
+        flashColor: '#c9a4ff', flashIntensity: 0.7, flashDist: 480, flashLife: 0.14, flashHeight: 48
+      });
     } else {
       RS.Render.spawnBlood(hitX, hitY, ang, 6);
       RS.Render.spawnDebris(hitX, hitY, 2, ang, 1);
       RS.Audio.hit();
+      burst3D(hitX, hitY, {
+        color: '#ff8a5c', count: 7, speed: 160, spread: 18, up: 120,
+        flashColor: '#ffb066', flashIntensity: 0.5, flashDist: 420, flashLife: 0.12, flashHeight: 44
+      });
     }
 
     if (this.hp <= 0) {
@@ -1232,6 +1259,51 @@
       RS.Audio.explosion(true);
       RS.Render.hitStop(0.16);
       if (c.camera) c.camera.addShake(0.85);
+    }
+    // 3D death burst: sparks, low-poly debris chunks and a warm flash light.
+    if (this.kind === 'wraith') {
+      burst3D(cx, cy, {
+        color: '#c9a4ff', count: 32, speed: 300, spread: 32,
+        debris: 4, debrisColor: '#b9a4d8',
+        flashColor: '#c9a4ff', flashIntensity: 1.9, flashDist: 900, flashLife: 0.34, flashHeight: 60
+      });
+    } else if (this.kind === 'skeleton') {
+      burst3D(cx, cy, {
+        color: '#efe3c8', count: 26, speed: 270, spread: 28,
+        debris: 7, debrisColor: '#d6cab0',
+        flashColor: '#efe3c8', flashIntensity: 1.5, flashDist: 800, flashLife: 0.3, flashHeight: 56
+      });
+    } else if (this.kind === 'cultist') {
+      burst3D(cx, cy, {
+        color: '#ffb066', count: 24, speed: 260, spread: 26,
+        debris: 5, debrisColor: '#8a6a4a',
+        flashColor: '#ffb066', flashIntensity: 1.5, flashDist: 850, flashLife: 0.3, flashHeight: 54
+      });
+    } else if (this.kind === 'golem') {
+      burst3D(cx, cy, {
+        color: '#ffb066', count: 62, speed: 370, spread: 46,
+        debris: 16, debrisColor: '#8a8474',
+        flashColor: '#ffb066', flashIntensity: 2.7, flashDist: 1050, flashLife: 0.5, flashHeight: 70
+      });
+    } else if (this.kind === 'lich') {
+      burst3D(cx, cy, {
+        color: '#c9a4ff', count: 68, speed: 390, spread: 48,
+        debris: 16, debrisColor: '#b9a4d8',
+        flashColor: '#c9a4ff', flashIntensity: 2.9, flashDist: 1100, flashLife: 0.55, flashHeight: 74
+      });
+    } else if (this.def && this.def.boss) {
+      const fxCol = this.def.fxColor || '#ffcf40';
+      burst3D(cx, cy, {
+        color: fxCol, count: 82, speed: 420, spread: 62,
+        debris: 20, debrisColor: '#b09a6a',
+        flashColor: fxCol, flashIntensity: 3.3, flashDist: 1250, flashLife: 0.65, flashHeight: 80
+      });
+    } else {
+      burst3D(cx, cy, {
+        color: '#c9a4ff', count: 60, speed: 360, spread: 46,
+        debris: 16, debrisColor: '#a894c4',
+        flashColor: '#c9a4ff', flashIntensity: 2.6, flashDist: 1000, flashLife: 0.5, flashHeight: 68
+      });
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
@@ -2082,10 +2154,20 @@
 
   Combat.prototype.spawnFireImpact = function (x, y, scale, life) {
     this.fx.push({ type: 'fireImpact', x: x, y: y, scale: scale || 0.95, t: 0, life: life || 0.36 });
+    const s = scale || 0.95;
+    burst3D(x, y, {
+      color: '#ffb056', count: 18, speed: 230 * Math.min(1.6, s), spread: 28,
+      flashColor: '#ffb056', flashIntensity: 1.8 * s, flashDist: 820, flashLife: 0.2, flashHeight: 40
+    });
   };
 
   Combat.prototype.spawnLightningStrike = function (x, y, scale, life) {
     this.fx.push({ type: 'lightningStrike', x: x, y: y + 4, scale: scale || 0.5, t: 0, life: life || 0.38 });
+    const s = scale || 0.5;
+    burst3D(x, y, {
+      color: '#ffe66a', count: 14, speed: 250, spread: 22, up: 170,
+      flashColor: '#ffe66a', flashIntensity: 2.4 * s + 0.6, flashDist: 900, flashLife: 0.18, flashHeight: 56
+    });
   };
 
   Combat.prototype.spawnProjectile = function (owner, x, y, ang, speed, damage, r, life, color, knock, pierce, kind, spell, accuracy) {
@@ -2181,6 +2263,12 @@
     const power = def.kick || 1;
     const mScale = 0.75 + Math.min(0.5, power * 0.12) + (bolts > 1 ? 0.1 : 0);
     RS.Render.spawnCastFlash(mx, my, aim, mScale, def.kind === 'magic' ? 2 : 0);
+    // 3D muzzle burst + brief coloured light at the cast hand.
+    const castCol = def.glow || '#ffd166';
+    burst3D(mx, my, {
+      color: castCol, count: def.kind === 'magic' ? 7 : 4, speed: 150, spread: 14, height: 38, up: 70,
+      flashColor: castCol, flashIntensity: 0.8, flashDist: 520, flashLife: 0.12, flashHeight: 40
+    });
     if (this.camera) {
       this.camera.addShake(0.04 + Math.min(0.24, power * 0.055));
       const kickAmt = 0.9 + power * 1.05;
@@ -2246,6 +2334,12 @@
     RS.Render.spawnShockwave(c.x, c.y, 26);
     RS.Render.spawnSmoke(c.x, c.y, ang, 30);
     RS.Render.spawnSmoke(c.x + 6, c.y - 4, ang + 1.2, 24);
+    // 3D wood chunks + sparks flying out of the smashed barrel/crate.
+    burst3D(c.x, c.y, {
+      color: '#ffcf8a', count: 13, speed: 200, spread: 24,
+      debris: 10, debrisColor: '#a8783c',
+      flashColor: '#ffcf8a', flashIntensity: 0.9, flashDist: 620, flashLife: 0.18, flashHeight: 36
+    });
     RS.Render.hitStop(0.05);
     RS.Audio.breakObject();
     if (this.camera) this.camera.addShake(0.28);
@@ -2395,6 +2489,14 @@
       this.fx.push({ type: 'blink', x0: x0, y0: y0, x1: tx, y1: ty, t: 0, life: 0.36, color: '#c9a4ff' });
       RS.Render.spawnShockwave(tx, ty, 48);
       RS.Render.spawnSparks(tx, ty, 8, '#c9a4ff');
+      burst3D(tx, ty, {
+        color: '#c9a4ff', count: 20, speed: 220, spread: 26,
+        flashColor: '#c9a4ff', flashIntensity: 1.6, flashDist: 850, flashLife: 0.22, flashHeight: 56
+      });
+      burst3D(x0, y0, {
+        color: '#c9a4ff', count: 10, speed: 160, spread: 18,
+        flashColor: '#c9a4ff', flashIntensity: 0.9, flashDist: 700, flashLife: 0.18, flashHeight: 52
+      });
       RS.Audio.ability('blink');
       if (this.camera) this.camera.addShake(0.28);
       return true;
@@ -2427,6 +2529,11 @@
       this.fx.push({ type: 'nova', x: p.x, y: p.y, radius: radius, t: 0, life: 0.6, color: '#9ae8ff' });
       RS.Render.spawnShockwave(p.x, p.y, radius * 0.7);
       RS.Render.spawnSparks(p.x, p.y, 12, '#9ae8ff');
+      // Frost motes erupting around the wizard + cold flash light.
+      burst3D(p.x, p.y, {
+        color: '#9ae8ff', count: 26, speed: 330, spread: 30, height: 20,
+        flashColor: '#9ae8ff', flashIntensity: 2.0, flashDist: 950, flashLife: 0.3, flashHeight: 48
+      });
       RS.Audio.ability('frost_nova');
       if (this.camera) this.camera.addShake(0.45);
       this.makeNoise(p.x, p.y, 520);
@@ -2682,6 +2789,12 @@
           if (this.camera) this.camera.addShake(0.5);
           RS.Audio.ability('meteor');
           this.spawnFireImpact(fx.x, fx.y - 6, 1.5, 0.44);
+          // 3D meteor blast: embers, flying rock chunks and a hot flash light.
+          burst3D(fx.x, fx.y, {
+            color: '#ffb056', count: 36, speed: 360, spread: 56, height: 28,
+            debris: 14, debrisColor: '#8a8474',
+            flashColor: '#ffb056', flashIntensity: 3.2, flashDist: 1100, flashLife: 0.45, flashHeight: 60
+          });
           this.fx.push({ type: 'blast', x: fx.x, y: fx.y, radius: fx.radius, t: 0, life: 0.45, color: '#ffb056' });
           fxList.splice(i, 1);
           continue;

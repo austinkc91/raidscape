@@ -518,6 +518,13 @@
       break;
     }
     spawnShockwave(x, y, 96);
+    // 3D golden level-up burst + celebratory flash light.
+    if (RS.Scene3D && RS.Scene3D.ready && typeof RS.Scene3D.spawnFx === 'function') {
+      RS.Scene3D.spawnFx(x, y, {
+        color: '#ffe08a', count: 34, speed: 300, spread: 32, height: 20, up: 130,
+        flashColor: '#ffd166', flashIntensity: 2.4, flashDist: 950, flashLife: 0.5, flashHeight: 70
+      });
+    }
     spawnPart(6, x, y, 0, 0, 0.62, 150, 0.55);
     spawnPart(4, x, y, 0, 0, 0.28, 70, 0.85, 0);
     for (let i = 0; i < 18; i++) {

@@ -145,6 +145,12 @@
       if (hpDamage <= 0) {
         RS.Render.spawnSparks(this.x, this.y - 10, 5, '#8fe6ff');
         RS.Render.spawnFloat('WARD -' + absorbed, this.x, this.y - 34, '#8fe6ff', 12);
+        if (RS.Scene3D && RS.Scene3D.ready && typeof RS.Scene3D.spawnFx === 'function') {
+          RS.Scene3D.spawnFx(this.x, this.y, {
+            color: '#8fe6ff', count: 10, speed: 150, spread: 20, height: 40,
+            flashColor: '#8fe6ff', flashIntensity: 0.7, flashDist: 600, flashLife: 0.16, flashHeight: 42
+          });
+        }
       }
       if (this.buff.shield <= 0) {
         this.buff = null;
@@ -162,6 +168,14 @@
       this.hp = Math.max(0, this.hp - hpDamage);
       RS.Audio.hurt();
       if (RS.Skills) RS.Skills.addXp('defence', hpDamage * 1.5);
+      // 3D hit sparks + a brief red flash light on the wizard.
+      if (RS.Scene3D && RS.Scene3D.ready && typeof RS.Scene3D.spawnFx === 'function') {
+        const dying = this.hp <= 0;
+        RS.Scene3D.spawnFx(this.x, this.y, {
+          color: '#ff6a5a', count: dying ? 24 : 12, speed: 190, spread: 26, height: 42,
+          flashColor: '#ff8a5c', flashIntensity: dying ? 1.9 : 0.85, flashDist: 700, flashLife: 0.2, flashHeight: 46
+        });
+      }
     }
     if (this.hp <= 0) {
       this.alive = false;
