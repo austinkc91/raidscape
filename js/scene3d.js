@@ -36,6 +36,9 @@
       render: function () {},
       zoomBy: function () { return 1; },
       screenToWorld: function () { return null; },
+      spawnFx: function () {},
+      flashLight: function () {},
+      _updateFxParticles: function () {},
       screenAt: function () { out.ok = false; out.x = 0; out.y = 0; return out; },
       project: function () { out.ok = false; out.x = 0; out.y = 0; return out; },
       playerScreen: function () { return out; },
@@ -6782,6 +6785,41 @@
     arcGeo.rotateX(-Math.PI / 2);
     s3d.arcMesh = makeInst(arcGeo, additiveMat(), 24, 11);
 
+    // arrow shafts for bow shots (local +X along the flight direction).
+    const arrowParts = [
+      part(new THREE.CylinderGeometry(1.15, 1.15, 48, 4, 1), '#ecd8ae', 0, 0, 0, 0, 0, -Math.PI / 2),
+      part(new THREE.ConeGeometry(2.5, 14, 4, 1), '#fff6d0', 30, 0, 0, 0, 0, -Math.PI / 2),
+      part(new THREE.BoxGeometry(10, 1.5, 3.6), '#e7bf72', -22, 0, 0, 0, 0, 0.55),
+      part(new THREE.BoxGeometry(10, 1.5, 3.6), '#d9b063', -22, 0, 0, 0, 0, -0.55)
+    ];
+    s3d.arrowMesh = makeInst(mergeParts(arrowParts), new THREE.MeshLambertMaterial({ vertexColors: true }), 90, 11);
+    s3d.arrowMesh.castShadow = false;
+
+    // camera-facing soft halos (spell orbs, impacts, fires, portal cores).
+    const haloGeo = new THREE.PlaneGeometry(1, 1);
+    s3d.haloMesh = makeInst(haloGeo, additiveMat({ map: glowTex }), s3d._coarse ? 120 : 180, 8);
+
+    // 3D particle pool: additive billboarded sparks/embers and opaque debris
+    // chunks. Fixed capacity so bursts never allocate per frame.
+    const sparkCap = s3d._coarse ? 280 : 440;
+    const debrisCap = s3d._coarse ? 70 : 110;
+    s3d.fxSparkMesh = makeInst(new THREE.PlaneGeometry(1, 1), additiveMat({ map: glowTex }), sparkCap, 9);
+    s3d.fxSparkMesh.count = 0;
+    const debrisMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    s3d.fxDebrisMesh = makeInst(new THREE.IcosahedronGeometry(1, 0), debrisMat, debrisCap, 3);
+    s3d.fxDebrisMesh.castShadow = false;
+    s3d.fxDebrisMesh.count = 0;
+    s3d._fxParts = [];
+    for (let i = 0; i < sparkCap; i++) {
+      s3d._fxParts.push({
+        active: false, kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+        life: 0, maxLife: 1, size: 3, r: 1, g: 1, b: 1,
+        gravity: 0, drag: 0, rot: 0, spin: 0
+      });
+    }
+    s3d._fxCursor = 0;
+    s3d._fxDebrisCap = debrisCap;
+
     // meteor rock (opaque, not additive)
     const rockMat = new THREE.MeshLambertMaterial({ color: 0x8a7a62 });
     s3d.meteorMesh = makeInst(new THREE.IcosahedronGeometry(1, 1), rockMat, 8, 0);
@@ -6955,7 +6993,21 @@
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
     this._archN = 0; this._wardN = 0;
     this._metN = 0; this._glintN = 0; this._projN = 0; this._beamN = 0;
-    this._flameN = 0; this._segN = 0;
+    this._flameN = 0; this._segN = 0; this._haloN = 0;
+    // Dynamic light pool + 3D particle pool + transient flash lights.
+    this._pointLights = [];
+    this._flashLights = [];
+    this._lightCands = [];
+    this._lightPool = [];
+    for (let lp = 0; lp < 96; lp++) {
+      this._lightPool.push({ x: 0, y: 0, z: 0, color: '#fff', intensity: 0, dist: 0, score: 0 });
+    }
+    this._fxParts = null;
+    this._fxCursor = 0;
+    this._fxDebrisCap = 0;
+    this._fxDt = 0.016;
+    this._fxLastTime = -1;
+    this._fxFrame = 0;
     this._projOut = { x: 0, y: 0, ok: false };
     this._pOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0 };
     this._eOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0, w: 44 };
@@ -7020,6 +7072,19 @@
       sh.normalBias = 2.0;
       this.scene.add(this.dirLight);
       this.scene.add(this.dirLight.target);
+
+      // Pooled point lights for warm fires, landmarks, portals and spell
+      // impacts. The pool is fixed and small (phones get fewer slots); all
+      // lights stay in the scene and unused slots idle at intensity 0, so
+      // shader programs never recompile mid-raid.
+      const lightCap = this._coarse ? 3 : 6;
+      for (let li = 0; li < lightCap; li++) {
+        const pl = new THREE.PointLight(0xffb050, 0, 1100, 2);
+        pl.castShadow = false;
+        pl.position.set(0, -500, 0);
+        this.scene.add(pl);
+        this._pointLights.push(pl);
+      }
 
       this.worldGroup = new THREE.Group();
       this.propGroup = new THREE.Group();
@@ -7314,13 +7379,18 @@
       const isCamp = p.fireType === 'campfire';
       const s = p.scale || 0.4;
       const base = p.fireH !== undefined ? p.fireH : (isCamp ? 26 : 128) * s;
-      const glowR = (isCamp ? 155 : 100) * s * (p.glowMul || 1);
+      // Fire glow pool sized to read clearly at 3D camera distances (campfires
+      // get a wider warm pool than braziers, scaled up for landmarks/pyres).
+      const glowR = Math.max(isCamp ? 110 : 70, (isCamp ? 250 : 150) * s * (p.glowMul || 1));
       this._fires.push({
         x: p.x, z: p.y, y: h, scale: s, type: p.fireType,
         ph: (i * 0.77 + 0.3) % TAU,
         base: base,
         glowR: glowR,
-        big: !!p.smokeBig
+        big: !!p.smokeBig,
+        // Landmark flames (tower beacons, shrine altars, signal-fire pyres)
+        // get their own higher-reach landmark light candidate instead.
+        landmark: !!(p.smokeBig || (p.fireH || 0) >= 100)
       });
     }
   };
@@ -7569,6 +7639,15 @@
     mesh.setMatrixAt(i, _mat4);
   }
   const instMat = setInstMat;
+
+  // Same as setInstMat but with an explicit quaternion (used to billboard
+  // glowing FX quads toward the camera).
+  function setInstMatQuat(mesh, i, x, y, z, quat, sx, sy, sz) {
+    _pos.set(x, y, z);
+    _scl.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+    _mat4.compose(_pos, quat, _scl);
+    mesh.setMatrixAt(i, _mat4);
+  }
 
   function setInstColor(mesh, i, r, g, b) {
     _col.setRGB(r, g, b);
@@ -8585,12 +8664,36 @@
       const wh = indoor ? 0 : this.meshHeightRaw(wx, wy);
       const R = atk.radius;
       const pulse = 0.5 + 0.5 * Math.sin(time * 22);
-      // outer danger ring + rotating inner progress ring + glow fill growing
-      this.pushRing(wx, wh + 1.4, wy, R, col, 0.46 + 0.24 * frac * pulse, 0);
-      this.pushThinRing(wx, wh + 1.9, wy, R - 8, col, 0.85 + 0.35 * pulse, time * 0.4);
-      this.pushGlow(wx, wh + 1.0, wy, R * (0.28 + 0.55 * frac), col, 0.22 + 0.20 * frac * pulse);
+      const flick = 0.8 + 0.2 * Math.sin(time * 38);
+      // Readable ground telegraph: danger edge ring, growing blast fill, a
+      // charge ring sweeping outward from the centre and a soft halo.
+      this.pushRing(wx, wh + 1.4, wy, R, col, 0.72 + 0.35 * frac + 0.22 * pulse, 0);
+      this.pushGlow(wx, wh + 1.0, wy, R * (0.3 + 0.7 * frac), col, 0.28 + 0.34 * frac * pulse);
+      this.pushThinRing(wx, wh + 1.9, wy, Math.max(12, R * (0.15 + 0.85 * frac)), col, 1.0 + 0.45 * pulse, time * 0.4);
+      this.pushHalo(wx, wh + 26 + 40 * frac, wy, 26 + 30 * frac, col, (0.5 + 0.3 * frac) * flick);
+      // Embers drawn inward toward the slam centre as the windup charges.
+      if (frac < 0.95 && Math.random() < (this._coarse ? 0.35 : 0.55)) {
+        hexToColor(col, _tmpCol);
+        const ea = Math.random() * TAU;
+        const er = R * (0.75 + Math.random() * 0.3);
+        this._spawnFxPart(0, wx + Math.cos(ea) * er, wh + 8 + Math.random() * 14, wy + Math.sin(ea) * er,
+          -Math.cos(ea) * (80 + 60 * frac), 30 + Math.random() * 50, -Math.sin(ea) * (80 + 60 * frac),
+          0.4 + 0.25 * frac, 2.2 + 2.4 * frac, _tmpCol.r, _tmpCol.g, _tmpCol.b, 0, 0.4, 0);
+      }
       if (locked) {
-        this.pushThinRing(wx, wh + 2.2, wy, R * 0.3, '#ffffff', 0.55 + 0.35 * pulse, -time * 0.8);
+        // Locked-on slam: crisp white inner rings, rotating crosshair ticks and
+        // a hot centre halo so the exact hit spot reads clearly on the ground.
+        this.pushThinRing(wx, wh + 2.2, wy, R * 0.3, '#ffffff', 0.7 + 0.4 * pulse, -time * 0.8);
+        this.pushThinRing(wx, wh + 2.3, wy, R * 0.15, '#ffffff', 0.55 + 0.3 * pulse, time * 1.1);
+        this.pushHalo(wx, wh + 14, wy, R * 0.42, '#ffffff', 0.36 + 0.2 * pulse);
+        hexToColor('#ffffff', _tmpCol);
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2 + time * 0.5;
+          addLineSeg.call(this,
+            wx + Math.cos(a) * R * 0.5, wh + 8, wy + Math.sin(a) * R * 0.5,
+            wx + Math.cos(a) * R * 0.92, wh + 8, wy + Math.sin(a) * R * 0.92,
+            _tmpCol.r * 0.9, _tmpCol.g * 0.9, _tmpCol.b * 0.9);
+        }
       }
     }
   };
@@ -8843,6 +8946,22 @@
     _col.multiplyScalar(brightness);
     mesh.setColorAt(i, _col);
   };
+  // Camera-facing soft halo (billboarded additive glow). Used for spell orbs,
+  // impacts, fire cores and portal beams so glows read from the 3/4 camera.
+  Scene3D.prototype.pushHalo = function (x, y, z, radius, colorHex, brightness) {
+    const mesh = this.haloMesh;
+    if (!mesh) return;
+    const i = this._haloN;
+    if (i >= mesh.instanceMatrix.count) return;
+    this._haloN++;
+    const q = this.camera ? this.camera.quaternion : null;
+    if (q) setInstMatQuat(mesh, i, x, y, z, q, radius * 2, radius * 2, 1);
+    else setInstMat(mesh, i, x, y, z, 0, 0, 0, radius * 2, radius * 2, 1);
+    hexToColor(colorHex, _col);
+    _col.multiplyScalar(brightness);
+    mesh.setColorAt(i, _col);
+  };
+
   Scene3D.prototype.pushGlint = function (x, y, z, size, colorHex, brightness) {
     const mesh = this.glintMesh;
     const i = this._glintN;
@@ -8899,12 +9018,385 @@
     this._segN = seg + 1;
   }
 
+  // =================================================== 3D FX particles & lights
+  // Fixed-size 3D particle pool rendered with two instanced meshes:
+  // billboarded additive glow sprites (sparks, embers, spell motes) and opaque
+  // low-poly debris chunks (wood chips, stone shards). Nothing allocates per
+  // frame; bursts recycle slots from a ring cursor.
+  Scene3D.prototype._spawnFxPart = function (kind, x, y, z, vx, vy, vz, life, size, r, g, b, gravity, drag, spin) {
+    const parts = this._fxParts;
+    if (!parts || !parts.length) return null;
+    for (let k = 0; k < parts.length; k++) {
+      this._fxCursor = (this._fxCursor + 1) % parts.length;
+      const p = parts[this._fxCursor];
+      if (p.active) continue;
+      p.active = true;
+      p.kind = kind;
+      p.x = x; p.y = y; p.z = z;
+      p.vx = vx; p.vy = vy; p.vz = vz;
+      p.life = life; p.maxLife = life;
+      p.size = size;
+      p.r = r; p.g = g; p.b = b;
+      p.gravity = gravity || 0;
+      p.drag = drag || 0;
+      p.rot = Math.random() * TAU;
+      p.spin = spin || 0;
+      return p;
+    }
+    return null;
+  };
+
+  // Spawn a 3D particle burst at a world position. `opts`:
+  //   color, count, height (emission above terrain), jitter, spread, speed,
+  //   up, gravity, drag, sizeMin/sizeMax, lifeMin/lifeMax, dirX/dirY,
+  //   debris (chunk count), debrisColor,
+  //   flashColor/flashIntensity/flashDist/flashLife (transient point light).
+  Scene3D.prototype.spawnFx = function (x, y, opts) {
+    if (!this.ready || !this._fxParts) return;
+    const o = opts || {};
+    const ground = (this.world && this.world.isDungeon) ? 0 : this.meshHeightRaw(x, y);
+    const baseH = ground + (o.height || 0);
+    const count = o.count || 8;
+    const speed = o.speed || 90;
+    const up = o.up || 80;
+    const lifeMin = o.lifeMin || 0.22;
+    const lifeMax = o.lifeMax || 0.55;
+    const sizeMin = o.sizeMin || 2.2;
+    const sizeMax = o.sizeMax || 5;
+    const gravity = o.gravity === undefined ? 160 : o.gravity;
+    const drag = o.drag === undefined ? 1.8 : o.drag;
+    const jitter = o.jitter === undefined ? 12 : o.jitter;
+    const spread = o.spread || 0;
+    const dirX = o.dirX || 0, dirY = o.dirY || 0;
+    hexToColor(o.color || '#ffd28a', _tmpCol);
+    const cr = _tmpCol.r, cg = _tmpCol.g, cb = _tmpCol.b;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU;
+      const sp = speed * (0.35 + Math.random() * 0.95);
+      const px = x + (Math.random() - 0.5) * spread;
+      const pz = y + (Math.random() - 0.5) * spread;
+      const py = baseH + Math.random() * jitter;
+      const vx = Math.cos(a) * sp + dirX;
+      const vz = Math.sin(a) * sp + dirY;
+      const vy = up * (0.45 + Math.random());
+      const life = lifeMin + Math.random() * Math.max(0.01, lifeMax - lifeMin);
+      const size = sizeMin + Math.random() * Math.max(0.01, sizeMax - sizeMin);
+      this._spawnFxPart(0, px, py, pz, vx, vy, vz, life, size, cr, cg, cb, gravity, drag, 0);
+    }
+    const debris = o.debris || 0;
+    if (debris > 0) {
+      hexToColor(o.debrisColor || '#8a6a3c', _tmpCol);
+      const dr = _tmpCol.r, dg = _tmpCol.g, db = _tmpCol.b;
+      for (let i = 0; i < debris; i++) {
+        const a = Math.random() * TAU;
+        const sp = speed * (0.6 + Math.random() * 0.9);
+        const px = x + (Math.random() - 0.5) * spread;
+        const pz = y + (Math.random() - 0.5) * spread;
+        const py = baseH + 8 + Math.random() * jitter;
+        const dsize = 2.4 + Math.random() * 3.6;
+        const dlife = 0.55 + Math.random() * 0.55;
+        this._spawnFxPart(1, px, py, pz,
+          Math.cos(a) * sp + dirX * 0.5, 90 + Math.random() * 160, Math.sin(a) * sp + dirY * 0.5,
+          dlife, dsize, dr, dg, db, 520, 0.6, (Math.random() - 0.5) * 18);
+      }
+    }
+    if (o.flashColor && o.flashIntensity) {
+      this.flashLight(x, baseH + (o.flashHeight || 30), y, o.flashColor, o.flashIntensity,
+        o.flashDist || 800, o.flashLife || 0.22);
+    }
+  };
+
+  // Transient point light flash (decays over `life` seconds).
+  Scene3D.prototype.flashLight = function (x, y, z, colorHex, intensity, dist, life) {
+    this._flashLights.push({
+      x: x, y: y, z: z, color: colorHex, intensity: intensity,
+      dist: dist || 800, life: life || 0.2, t: 0
+    });
+  };
+
+  Scene3D.prototype._updateFxParticles = function (dt, time) {
+    const parts = this._fxParts;
+    const sparkMesh = this.fxSparkMesh;
+    const debrisMesh = this.fxDebrisMesh;
+    if (!parts || !sparkMesh || !debrisMesh) return;
+    const sparkCap = sparkMesh.instanceMatrix.count;
+    const debrisCap = debrisMesh.instanceMatrix.count;
+    const camQuat = this.camera ? this.camera.quaternion : null;
+    let sn = 0, dn = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.active = false; continue; }
+      p.vy -= p.gravity * dt;
+      if (p.drag > 0) {
+        const k = Math.max(0, 1 - p.drag * dt);
+        p.vx *= k; p.vy *= k; p.vz *= k;
+      }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const frac = p.life / p.maxLife;
+      if (p.kind === 0) {
+        if (sn >= sparkCap) continue;
+        const s = p.size * (0.5 + 0.5 * frac);
+        const fade = frac < 0.3 ? frac / 0.3 : 1;
+        if (camQuat) setInstMatQuat(sparkMesh, sn, p.x, p.y, p.z, camQuat, s * 2, s * 2, 1);
+        else setInstMat(sparkMesh, sn, p.x, p.y, p.z, 0, 0, 0, s * 2, s * 2, 1);
+        _col.setRGB(p.r * fade, p.g * fade, p.b * fade);
+        sparkMesh.setColorAt(sn, _col);
+        sn++;
+      } else {
+        if (dn >= debrisCap) continue;
+        p.rot += p.spin * dt;
+        const fade = frac < 0.25 ? frac / 0.25 : 1;
+        const s = p.size * (0.45 + 0.55 * Math.min(1, frac * 2));
+        setInstMat(debrisMesh, dn, p.x, p.y, p.z, p.rot * 0.7, p.rot, 0, s, s * 0.72, s);
+        _col.setRGB(p.r * fade, p.g * fade, p.b * fade);
+        debrisMesh.setColorAt(dn, _col);
+        dn++;
+      }
+    }
+    sparkMesh.count = sn;
+    debrisMesh.count = dn;
+    if (sn > 0) {
+      sparkMesh.instanceMatrix.needsUpdate = true;
+      sparkMesh.instanceColor.needsUpdate = true;
+    }
+    if (dn > 0) {
+      debrisMesh.instanceMatrix.needsUpdate = true;
+      debrisMesh.instanceColor.needsUpdate = true;
+    }
+  };
+
+  function lightCmp(a, b) { return b.score - a.score; }
+
+  function pushLightCandidate(cands, pool, focusX, focusY, x, wy, y, colorHex, intensity, dist, boost) {
+    if (!pool.length) return;
+    const d = Math.hypot(x - focusX, y - focusY);
+    if (d > 2600) return; // lights far off-screen would only waste a slot
+    const c = pool.pop();
+    c.x = x; c.y = wy; c.z = y;
+    c.color = colorHex;
+    c.intensity = intensity;
+    c.dist = dist;
+    c.score = (boost || 0) + intensity * 900 / (1 + d / 320);
+    cands.push(c);
+  }
+
+  // Bounded dynamic point-light pool: picks the highest-priority nearby fires,
+  // landmarks, portals, lairs, spell impacts and transient flash lights and
+  // assigns them to the pooled lights. Unused slots idle at intensity 0.
+  Scene3D.prototype._updateLights = function (mode, opts, time) {
+    const lights = this._pointLights;
+    if (!lights || !lights.length) return;
+    const cap = lights.length;
+    const dt = this._fxDt || 0.016;
+    const cands = this._lightCands;
+    const pool = this._lightPool;
+    cands.length = 0;
+    const cam = opts.cam || this._lastCam;
+    const focusX = cam ? cam.x : 0;
+    const focusY = cam ? cam.y : 0;
+    const indoor = !!(this.world && this.world.isDungeon);
+    const world = this.world;
+
+    function add(x, wy, y, colorHex, intensity, dist, boost) {
+      pushLightCandidate(cands, pool, focusX, focusY, x, wy, y, colorHex, intensity, dist, boost);
+    }
+
+    // Warm fires: campfires, braziers and landmark pyres.
+    const fires = this._fires;
+    for (let i = 0; i < fires.length; i++) {
+      const f = fires[i];
+      if (f.landmark) continue;
+      const d = Math.hypot(f.x - focusX, f.z - focusY);
+      if (d > 1500) continue;
+      const flick = 0.86 + 0.14 * Math.sin(time * 7.1 + f.ph) + 0.06 * Math.sin(time * 13.3 + f.ph * 2);
+      const isCamp = f.type === 'campfire';
+      const sizeK = f.scale ? clamp(f.scale * 1.4, 0.8, 1.5) : 1;
+      const intensity = (isCamp ? (f.big ? 1.7 : 1.25) : 0.95) * flick * sizeK;
+      add(f.x, f.y + f.base + 40, f.z, isCamp ? '#ffb14a' : '#ffa040',
+        intensity, isCamp ? (f.big ? 1250 : 1000) : 760, 30);
+    }
+
+    // Landmark FX (shrine altars, signal fires, cave mouths, watchtower beacons).
+    if (!indoor) {
+      const lmfx = world && world.landmarkFx ? world.landmarkFx : [];
+      for (let i = 0; i < lmfx.length; i++) {
+        const fx = lmfx[i];
+        if (!fx) continue;
+        const lx = fx.x, ly = fx.y;
+        const d = Math.hypot(lx - focusX, ly - focusY);
+        if (d > 2000) continue;
+        const lh = this.meshHeightRaw(lx, ly);
+        if (fx.type === 'shrine') {
+          add(lx, lh + 150, ly, fx.color || '#ffd98a', 1.45, 1500, 70);
+        } else if (fx.type === 'signal_fire') {
+          add(lx, lh + 70, ly, '#ffb04a', 1.8, 1500, 80);
+        } else if (fx.type === 'cave') {
+          add(lx, lh + 70, ly - 30, fx.color || '#7fd4ff', 1.05, 1100, 50);
+        } else if (fx.type === 'tower') {
+          add(lx, lh + 470, ly, '#ffd166', 0.8, 1200, 30);
+        }
+      }
+    }
+
+    // Town lanterns, wells and fountains.
+    if (!indoor) {
+      const townLights = world && world.townLights ? world.townLights : [];
+      for (let i = 0; i < townLights.length; i++) {
+        const L = townLights[i];
+        const lx = L.x, ly = L.y;
+        const d = Math.hypot(lx - focusX, ly - focusY);
+        if (d > 1300) continue;
+        const lh = this.meshHeightRaw(lx, ly);
+        const ph = L.ph || 0;
+        const col = L.color || '#ffd98a';
+        const flick = 0.86 + 0.12 * Math.sin(time * 6.3 + ph);
+        if (L.kind === 'lantern') {
+          add(lx, lh + L.h, ly, col, 0.9 * flick, 820, 20);
+        } else if (L.kind === 'well' || L.kind === 'fountain') {
+          add(lx, lh + L.h + 20, ly, L.kind === 'fountain' ? '#7fd8ff' : col, 0.6, 700, 10);
+        }
+      }
+    }
+
+    // Extraction portals and boss lairs (overworld).
+    if (!indoor) {
+      const zones = opts.zones || [];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (!z || z.open === false) continue;
+        const h = this.meshHeightRaw(z.x, z.y);
+        const active = opts.activeZone === z || (z.progress || 0) > 0.02 || z.inside;
+        const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + z.x * 0.01);
+        add(z.x, h + 180, z.y, active ? '#ffd166' : '#5be29a', (active ? 1.6 : 1.15) + 0.35 * pulse, 1400, 35);
+      }
+      const lairs = world && world.bossLairs ? world.bossLairs : [];
+      for (let i = 0; i < lairs.length; i++) {
+        const lair = lairs[i];
+        if (!lair || lair.slain) continue;
+        const h = this.meshHeightRaw(lair.x, lair.y);
+        const pulse = 0.5 + 0.5 * Math.sin(time * 2.0 + lair.x * 0.001);
+        add(lair.x, h + 160, lair.y, lair.color || '#ffcf40', 1.2 + 0.3 * pulse, 1350, 30);
+      }
+    }
+
+    // Dungeon exit gates and loot portal arches.
+    if (indoor && world && world.exit) {
+      const ex = world.exit;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
+      add(ex.x, 95, ex.y, '#ffd166', 1.35 + 0.3 * pulse, 950, 50);
+    }
+    const lootSys = opts.lootSys;
+    if (lootSys && lootSys.containers) {
+      for (let i = 0; i < lootSys.containers.length; i++) {
+        const con = lootSys.containers[i];
+        if (!con || con.broken || !con.portal) continue;
+        const h = indoor ? 0 : this.meshHeightRaw(con.x, con.y);
+        const glowCol = con.glow || (con.portalKind === 'exit' ? '#ffd166' : '#7fd4ff');
+        const pulse = 0.5 + 0.5 * Math.sin(time * 2.3 + i * 1.7);
+        add(con.x, h + 80, con.y, glowCol, 1.1 + 0.3 * pulse, 950, 40);
+      }
+    }
+
+    // Combat spell/impact lights.
+    const combat = opts.combat;
+    if (combat) {
+      const fxList = combat.fx || [];
+      for (let i = 0; i < fxList.length; i++) {
+        const fx = fxList[i];
+        const f = clamp(fx.t / fx.life, 0, 1);
+        if (fx.type === 'fireImpact') {
+          const fade = 1 - f;
+          const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+          add(fx.x, h + 30, fx.y, '#ffb056', 2.3 * (fx.scale || 0.95) * fade, 850, 420 * fade);
+        } else if (fx.type === 'blast') {
+          const fade = 1 - f;
+          const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+          add(fx.x, h + 30, fx.y, fx.color || '#ffb056', 2.1 * fade, 900, 420 * fade);
+        } else if (fx.type === 'meteor') {
+          if (!fx.exploded) {
+            const mf = clamp(fx.t / fx.fall, 0, 1);
+            const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+            add(fx.x, h + 24, fx.y, '#ff9a3c', 1.4 + 1.2 * mf, 950, 350 + 200 * mf);
+          }
+        } else if (fx.type === 'lightningStrike') {
+          const fade = clamp(1 - (f - 0.7) / 0.3, 0, 1) * (0.75 + 0.25 * Math.sin(time * 55 + fx.x));
+          const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+          add(fx.x, h + 48, fx.y, '#ffe66a', 2.6 * (fx.scale || 0.5) + 0.6, 950, 450 * fade);
+        } else if (fx.type === 'lightning') {
+          const chains = fx.chains || [];
+          if (chains.length && chains[0] && chains[0][0]) {
+            const p0 = chains[0][0];
+            const h0 = indoor ? 0 : this.meshHeightRaw(p0.x, p0.y);
+            add(p0.x, h0 + 46, p0.y, fx.color || '#ffe66a', 1.8 * (1 - f), 850, 300 * (1 - f));
+          }
+        } else if (fx.type === 'nova') {
+          const fade = 1 - f;
+          const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+          add(fx.x, h + 22, fx.y, fx.color || '#9ae8ff', 1.7 * fade, 900, 380 * fade);
+        } else if (fx.type === 'blink') {
+          const alpha = 1 - f;
+          const h0 = indoor ? 0 : this.meshHeightRaw(fx.x0, fx.y0);
+          add(fx.x0, h0 + 40, fx.y0, fx.color || '#c9a4ff', 1.3 * alpha, 800, 300 * alpha);
+        } else if (fx.type === 'slash') {
+          const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+          add(fx.x, h + 40, fx.y, fx.color || '#ffe8b0', 0.8 * (1 - f), 520, 120 * (1 - f));
+        }
+      }
+      const shots = combat.projectiles || [];
+      for (let i = 0; i < shots.length; i++) {
+        const b = shots[i];
+        if (!b.active) continue;
+        const h = indoor ? 0 : this.meshHeightRaw(b.x, b.y);
+        const sp = b.spell || '';
+        const magical = b.kind === 'magic' || sp === 'firebolt' || sp === 'firestorm' || sp === 'cinderburst' ||
+          sp === 'frostshard' || sp === 'frostbolt' || sp === 'arcanemissile' || sp === 'voidlance' ||
+          sp === 'chainlightning' || sp === 'thunderbolt' || sp === 'tempestbolt' || sp === 'stormarrow';
+        if (magical) {
+          add(b.x, h + 44, b.y, b.color || '#ffd166', b.owner === 0 ? 1.1 : 0.65, 620, 220);
+        }
+      }
+    }
+
+    // Transient flash lights from bursts / hits / smashes / level-ups.
+    const flash = this._flashLights;
+    for (let i = flash.length - 1; i >= 0; i--) {
+      const fl = flash[i];
+      fl.t += dt;
+      if (fl.t >= fl.life) {
+        flash.splice(i, 1);
+        continue;
+      }
+      const fade = 1 - fl.t / fl.life;
+      add(fl.x, fl.y, fl.z, fl.color, fl.intensity * fade, fl.dist, 240 * fade);
+    }
+
+    cands.sort(lightCmp);
+    for (let i = 0; i < cap; i++) {
+      const L = lights[i];
+      if (i < cands.length) {
+        const c = cands[i];
+        L.position.set(c.x, c.y, c.z);
+        hexToColor(c.color, _tmpCol);
+        L.color.copy(_tmpCol);
+        L.intensity = c.intensity;
+        L.distance = c.dist;
+      } else {
+        L.intensity = 0;
+      }
+    }
+    // Return candidate objects to the pool for reuse next frame.
+    for (let i = 0; i < cands.length; i++) pool.push(cands[i]);
+    cands.length = 0;
+  };
+
   Scene3D.prototype._resetFx = function () {
     this._ringN = 0; this._thinN = 0; this._glowN = 0; this._boltN = 0;
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
     this._archN = 0; this._wardN = 0;
     this._metN = 0; this._glintN = 0; this._projN = 0; this._beamN = 0;
-    this._segN = 0;
+    this._segN = 0; this._haloN = 0; this._arrowN = 0;
   };
 
   Scene3D.prototype._flushFx = function () {
@@ -8930,6 +9422,8 @@
     flushInst(m.meteorMesh, m._metN);
     flushInst(m.glintMesh, m._glintN);
     flushInst(m.beamMesh, m._beamN);
+    flushInst(m.haloMesh, m._haloN);
+    flushInst(m.arrowMesh, m._arrowN);
 
     if (m.lightningLines) {
       const geo = m.lightningLines.geometry;
@@ -8940,19 +9434,36 @@
   };
 
   // ------------------------------------------------------------ effects
-  Scene3D.prototype._updateEffects = function (mode, opts, time) {
+  Scene3D.prototype._updateEffects = function (mode, opts, time, dt) {
     const world = this.world;
     if (!world) { this._flushFx(); return; }
     const indoor = !!world.isDungeon;
     const t = time || 0;
+    const stepDt = dt || 0.016;
 
-    // Fires: warm glow pools on the ground.
+    // Fires: warm glow pools on the ground + flame halos + drifting embers.
     for (let i = 0; i < this._fires.length; i++) {
       const f = this._fires[i];
       const flick = 0.8 + 0.15 * Math.sin(t * 7.1 + f.ph) + 0.05 * Math.sin(t * 13.3 + f.ph * 2);
       const r = f.glowR * flick;
       const h = f.y + 1.6;
       this.pushGlow(f.x, h, f.z, r, '#ff9a3c', 0.34 + 0.14 * flick);
+      // Only nearby fires get halos/embers so the FX instance caps stay free
+      // for spell impacts and the per-frame work stays bounded on phones.
+      const dCam = this._lastCam ? Math.hypot(f.x - this._lastCam.x, f.z - this._lastCam.y) : 0;
+      if (dCam < 1300 && !f.landmark) {
+        // Soft camera-facing halo over the flame body.
+        this.pushHalo(f.x, f.y + f.base + 40 * f.scale, f.z, 26 + 24 * f.scale, '#ffb056', 0.44 * flick);
+      }
+      // Embers drifting up from nearby fires (bounded rate, pooled slots).
+      if (dCam < 1050 && !f.landmark && Math.random() < stepDt * (f.type === 'campfire' ? 5.5 : 3.2)) {
+        const sc = f.scale || 0.4;
+        this._spawnFxPart(0,
+          f.x + (Math.random() - 0.5) * 16 * sc, f.y + f.base + 8 * sc, f.z + (Math.random() - 0.5) * 12 * sc,
+          (Math.random() - 0.5) * 16, 34 + Math.random() * 42, (Math.random() - 0.5) * 16,
+          0.55 + Math.random() * 0.65, 1.6 + Math.random() * 1.8,
+          1.0, 0.62, 0.22, -8, 0.8, 0);
+      }
     }
 
     // Landmark FX: glowing shrines, watchtower beacons, cave mouths and signal fires.
@@ -8970,22 +9481,44 @@
           this.pushZBeam(lx, lh + 118, ly + 14, 11, 230 + 40 * pulse, col, 0.5 + 0.22 * pulse);
           this.pushBolt(lx, lh + 290, ly, 12 + 3 * pulse, col, 1.0 + 0.3 * pulse);
           this.pushThinRing(lx, lh + 2.6, ly, 132, col, 0.42 + 0.18 * pulse, t * 0.3);
+          this.pushHalo(lx, lh + 300, ly, 56 + 10 * pulse, col, 0.62 + 0.26 * pulse);
+          const dS = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
+          if (dS < 1200 && Math.random() < stepDt * 3.0) {
+            this._spawnFxPart(0, lx + (Math.random() - 0.5) * 70, lh + 40 + Math.random() * 120, ly + (Math.random() - 0.5) * 70,
+              (Math.random() - 0.5) * 12, 30 + Math.random() * 44, (Math.random() - 0.5) * 12,
+              0.7 + Math.random() * 0.6, 1.8 + Math.random() * 1.8, 1.0, 0.86, 0.5, 4, 0.8, 0);
+          }
         } else if (fx.type === 'tower') {
           const pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + lx * 0.01);
           this.pushGlow(lx, lh + 2.2, ly, 185, '#ffd166', 0.16 + 0.07 * pulse);
           this.pushBolt(lx, lh + 470, ly, 15 + 3.5 * pulse, '#ffd166', 1.1 + 0.4 * pulse);
           this.pushThinRing(lx, lh + 2.6, ly, 110, '#ffd166', 0.32 + 0.14 * pulse, 0);
+          this.pushHalo(lx, lh + 470, ly, 46 + 8 * pulse, '#ffd166', 0.55 + 0.2 * pulse);
         } else if (fx.type === 'cave') {
           const col = fx.color || '#7fd4ff';
           const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + lx * 0.01);
           this.pushGlow(lx, lh + 4, ly - 34, 105, col, 0.28 + 0.12 * pulse);
           this.pushZBeam(lx, lh + 26, ly - 36, 15, 130, col, 0.34 + 0.15 * pulse);
           this.pushBolt(lx, lh + 178, ly - 30, 10 + 2.5 * pulse, col, 0.85 + 0.28 * pulse);
+          this.pushHalo(lx, lh + 178, ly - 30, 34 + 7 * pulse, col, 0.52 + 0.2 * pulse);
+          const dC = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
+          if (dC < 1200 && Math.random() < stepDt * 2.2) {
+            this._spawnFxPart(0, lx + (Math.random() - 0.5) * 80, lh + 6 + Math.random() * 40, ly - 30 + (Math.random() - 0.5) * 60,
+              (Math.random() - 0.5) * 10, 12 + Math.random() * 30, (Math.random() - 0.5) * 10,
+              0.8 + Math.random() * 0.8, 1.7 + Math.random() * 1.6, 0.55, 0.85, 1.0, 3, 0.7, 0);
+          }
         } else if (fx.type === 'signal_fire') {
           const pulse = 0.5 + 0.5 * Math.sin(t * 2.3 + lx * 0.01);
           this.pushGlow(lx, lh + 2.2, ly, 300, '#ff9a3c', 0.16 + 0.08 * pulse);
           this.pushThinRing(lx, lh + 2.6, ly, 150, '#ffb84a', 0.38 + 0.18 * pulse, 0);
           this.pushBolt(lx, lh + 205, ly, 14 + 4 * pulse, '#ffd166', 1.0 + 0.4 * pulse);
+          this.pushHalo(lx, lh + 205, ly, 60 + 12 * pulse, '#ffb056', 0.6 + 0.24 * pulse);
+          const dF = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
+          if (dF < 1200 && Math.random() < stepDt * 3.4) {
+            this._spawnFxPart(0, lx + (Math.random() - 0.5) * 30, lh + 44 + Math.random() * 20, ly + (Math.random() - 0.5) * 30,
+              (Math.random() - 0.5) * 20, 46 + Math.random() * 60, (Math.random() - 0.5) * 20,
+              0.7 + Math.random() * 0.8, 2.0 + Math.random() * 2.2, 1.0, 0.58, 0.2, -8, 0.8, 0);
+          }
         }
       }
     }
@@ -9004,6 +9537,8 @@
         if (L.kind === 'lantern') {
           this.pushGlow(lx, lh + L.h, ly, L.r * 0.4, col, 0.30 * flick);
           this.pushGlow(lx, lh + 2.6, ly, L.r * 0.78, col, 0.11 * flick);
+          const dT = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
+          if (dT < 1300) this.pushHalo(lx, lh + L.h, ly, L.r * 0.36, col, 0.44 * flick);
         } else if (L.kind === 'well') {
           const pulse = 0.5 + 0.5 * Math.sin(t * 1.5 + ph);
           this.pushGlow(lx, lh + L.h, ly, L.r * 0.42, col, 0.14 + 0.05 * pulse);
@@ -9050,6 +9585,7 @@
       this.pushGlow(ex.x, h + 1.5, ex.y, ex.r * 1.15, '#ffd166', 0.34 + 0.12 * pulse);
       this.pushRing(ex.x, h + 2, ex.y, ex.r, '#ffd166', 0.9 + 0.2 * pulse, 0);
       this.pushThinRing(ex.x, h + 2, ex.y, ex.r * 0.86, '#ffe9a8', 0.7 + 0.25 * pulse, 0);
+      this.pushHalo(ex.x, h + 90, ex.y, ex.r * 0.85, '#ffd166', 0.52 + 0.2 * pulse);
     }
 
     // Loot containers: beams, portal glows, glints already pushed by
@@ -9065,6 +9601,7 @@
         const rad = con.portalKind === 'exit' ? 58 : 44;
         this.pushGlow(con.x, h + 1.6, con.y, rad * 1.5, glowCol, 0.36 + 0.14 * pulse);
         this.pushZBeam(con.x, h + 4, con.y, rad * 0.62, 90, glowCol, 0.42 + 0.16 * pulse);
+        this.pushHalo(con.x, h + 72, con.y, rad * 0.85, glowCol, 0.52 + 0.2 * pulse);
         continue;
       }
       if (con.state === 'empty') continue;
@@ -9105,25 +9642,100 @@
       }
     }
 
-    // Combat projectiles, effects.
+    // Combat projectiles: arrows get proper 3D shafts, spells/enemy bolts get a
+    // comet head with a white-hot core, camera-facing halo, family ring and a
+    // spark trail. All pooled and bounded.
     const combat = opts.combat;
     if (combat) {
       const shots = combat.projectiles || [];
       for (let i = 0; i < shots.length; i++) {
         const b = shots[i];
         if (!b.active) continue;
-        const idx = this._projN;
-        if (idx >= this.projMesh.instanceMatrix.count) break;
-        this._projN++;
         const h = indoor ? 0 : this.meshHeightRaw(b.x, b.y);
-        const speed = Math.hypot(b.vx || 0, b.vy || 0) || 1;
         const ang = Math.atan2(b.vy || 0, b.vx || 0);
+        const cosA = Math.cos(ang), sinA = Math.sin(ang);
         const scale = b.r || 9;
-        setInstMat(this.projMesh, idx, b.x, h + 44, b.y, 0, -ang, 0, scale * 1.7, scale * 1.05, scale * 1.05);
+        const y3 = h + 44;
         const cHex = b.color || '#ffd166';
-        hexToColor(cHex, _col);
-        _col.multiplyScalar(1.5);
-        this.projMesh.setColorAt(idx, _col);
+        const spell = b.spell || '';
+        const isArrow = b.kind === 'ranged' || spell === 'arrow' || spell === 'moonarrow';
+        const isEnemy = b.kind === 'enemy';
+        const isFrost = /frost/i.test(spell);
+        const isStorm = /thunder|tempest|storm|lightning/i.test(spell);
+        const isArcane = /arcane|void/i.test(spell);
+        const isFire = /fire|flame|cinder|ember/i.test(spell);
+        const isMoon = /moon/i.test(spell);
+
+        if (isArrow) {
+          const as = 0.82;
+          const ai = this._arrowN;
+          if (ai < this.arrowMesh.instanceMatrix.count) {
+            this._arrowN++;
+            setInstMat(this.arrowMesh, ai, b.x - cosA * 20 * as, y3, b.y - sinA * 20 * as, 0, -ang, 0, as, as, as);
+            if (isMoon) _col.setRGB(0.9, 0.96, 1.18);
+            else _col.setRGB(1.0, 0.98, 0.92);
+            this.arrowMesh.setColorAt(ai, _col);
+          }
+          this.pushHalo(b.x, y3, b.y, 16 + scale * 0.35, isMoon ? '#cfe4ff' : '#ffe9a8', 0.4);
+          this.pushBolt(b.x, y3, b.y, Math.max(4, scale * 0.42), isMoon ? '#f4fbff' : '#fff2c0', 0.9);
+        } else {
+          const idx = this._projN;
+          if (idx < this.projMesh.instanceMatrix.count) {
+            this._projN++;
+            setInstMat(this.projMesh, idx, b.x, y3, b.y, 0, -ang, 0, scale * 2.25, scale * 1.06, scale * 1.06);
+            hexToColor(cHex, _col);
+            _col.multiplyScalar(isEnemy ? 1.25 : 1.55);
+            this.projMesh.setColorAt(idx, _col);
+          }
+          // Tail orb trailing behind the head for fire/storm/arcane comets.
+          if (!isEnemy && (isFire || isStorm || isArcane)) {
+            const ti = this._projN;
+            if (ti < this.projMesh.instanceMatrix.count) {
+              this._projN++;
+              setInstMat(this.projMesh, ti, b.x - cosA * scale * 1.15, y3 - 1, b.y - sinA * scale * 1.15, 0, -ang, 0, scale * 1.1, scale * 0.72, scale * 0.72);
+              hexToColor(cHex, _col);
+              _col.multiplyScalar(0.72);
+              this.projMesh.setColorAt(ti, _col);
+            }
+          }
+          const coreHex = isFrost ? '#e8fbff' : isStorm ? '#fffde0' : isArcane ? '#efe0ff' : '#fff3cc';
+          this.pushBolt(b.x, y3, b.y, Math.max(3.5, scale * 0.55), coreHex, isEnemy ? 1.1 : 1.45);
+          this.pushHalo(b.x, y3, b.y, isEnemy ? 17 + scale * 1.1 : 22 + scale * 1.6, cHex, isEnemy ? 0.4 : 0.55);
+          // Thin aerial ring around non-fire spell orbs (frost, storm, arcane, moon).
+          if (isFrost || isStorm || isArcane || isMoon) {
+            const ringHex = isFrost ? '#9ae8ff' : isStorm ? '#ffe66a' : isArcane ? '#c9a4ff' : '#cfe4ff';
+            this.pushThinRing(b.x, y3 + 2, b.y, 20 + scale * 0.9, ringHex, 0.32 + 0.12 * Math.sin(t * 12 + b.x * 0.1), 0);
+          }
+        }
+
+        // Particle trail: emit pooled sparks every ~12 px travelled (bounded
+        // so a swarm of projectiles never exhausts the spark pool).
+        const trailStep = this._coarse ? 16 : 12;
+        if (b.t <= 0.004 || b.t < (b._fxPrevT || 0) || b._fxTrailX === undefined) {
+          b._fxTrailX = b.x; b._fxTrailY = b.y; b._fxPrevT = b.t;
+        } else {
+          const tx = b._fxTrailX, ty = b._fxTrailY;
+          const dx = b.x - tx, dy = b.y - ty;
+          if (dx * dx + dy * dy >= trailStep * trailStep) {
+            b._fxTrailX = b.x; b._fxTrailY = b.y;
+            hexToColor(cHex, _tmpCol);
+            const cr = _tmpCol.r, cg = _tmpCol.g, cb = _tmpCol.b;
+            const n = (isFire && !isEnemy && !this._coarse) ? 2 : 1;
+            for (let k = 0; k < n; k++) {
+              this._spawnFxPart(0,
+                b.x - cosA * (6 + Math.random() * 10) + (Math.random() - 0.5) * 7,
+                y3 - 4 + (Math.random() - 0.5) * 8,
+                b.y - sinA * (6 + Math.random() * 10) + (Math.random() - 0.5) * 7,
+                -cosA * (14 + Math.random() * 18) + (Math.random() - 0.5) * 14,
+                (isFire ? 18 : 8) + Math.random() * 18,
+                -sinA * (14 + Math.random() * 18) + (Math.random() - 0.5) * 14,
+                isEnemy ? 0.2 + Math.random() * 0.18 : 0.24 + Math.random() * 0.22,
+                isEnemy ? 2.2 + Math.random() * 1.8 : 2.8 + Math.random() * 2.4,
+                cr, cg, cb, isFire ? -10 : 4, 0.9, 0);
+            }
+          }
+          b._fxPrevT = b.t;
+        }
       }
 
       const fxList = combat.fx || [];
@@ -9133,29 +9745,70 @@
         if (fx.type === 'slash') {
           const alpha = 1 - f;
           const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
-          this.pushArc(fx.x, h + 6, fx.y, fx.reach || 120, fx.ang || 0, fx.color || '#e6dfd2', alpha * 1.35);
+          const arcHalf = fx.arc || 0.75;
+          const reach = fx.reach || 120;
+          const col = fx.color || '#e6dfd2';
+          const ang = fx.ang || 0;
+          // Sweeping melee arc: thick trail + hot inner edge + soft halo at the
+          // swing front, with sparks thrown off along the blade path.
+          this.pushArc(fx.x, h + 6, fx.y, reach, ang, col, alpha * 1.35);
+          this.pushArc(fx.x, h + 7, fx.y, reach * 0.78, ang, '#fff6e0', alpha * 0.95);
+          const front = ang - arcHalf * 0.55 * (1 - f) + arcHalf * 0.35;
+          this.pushHalo(fx.x + Math.cos(front) * reach * 0.6, h + 18, fx.y + Math.sin(front) * reach * 0.6, 30 + 16 * alpha, col, 0.42 * alpha);
+          if (f < 0.85 && Math.random() < (this._coarse ? 0.4 : 0.65)) {
+            hexToColor(col, _tmpCol);
+            const sa = ang + (Math.random() - 0.5) * 2 * arcHalf;
+            const sr = reach * (0.55 + Math.random() * 0.4);
+            this._spawnFxPart(0, fx.x + Math.cos(sa) * sr, h + 8 + Math.random() * 12, fx.y + Math.sin(sa) * sr,
+              Math.cos(sa) * 30 + (Math.random() - 0.5) * 40, 60 + Math.random() * 120, Math.sin(sa) * 30 + (Math.random() - 0.5) * 40,
+              0.24 + Math.random() * 0.2, 2.2 + Math.random() * 2.2, _tmpCol.r, _tmpCol.g, _tmpCol.b, 260, 0.5, 0);
+          }
         } else if (fx.type === 'nova') {
           const ease = 1 - Math.pow(1 - f, 3);
           const r = fx.radius * (0.15 + 0.85 * ease);
           const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
-          this.pushRing(fx.x, h + 2.5, fx.y, r, fx.color || '#9ae8ff', 1.25 * (1 - f));
+          const col = fx.color || '#9ae8ff';
+          this.pushRing(fx.x, h + 2.5, fx.y, r, col, 1.25 * (1 - f));
           this.pushThinRing(fx.x, h + 2.5, fx.y, r * 0.84, '#eef8ff', 0.8 * (1 - f), f * 1.6);
+          this.pushGlow(fx.x, h + 2.0, fx.y, r * 0.9, col, 0.32 * (1 - f));
+          this.pushHalo(fx.x, h + 28, fx.y, 60 + r * 0.35, col, 0.42 * (1 - f));
+          if (f < 0.85 && Math.random() < (this._coarse ? 0.55 : 0.8)) {
+            hexToColor(col, _tmpCol);
+            const na = Math.random() * TAU;
+            const nr = r * (0.3 + Math.random() * 0.65);
+            this._spawnFxPart(0, fx.x + Math.cos(na) * nr, h + 6 + Math.random() * 16, fx.y + Math.sin(na) * nr,
+              Math.cos(na) * 46, 44 + Math.random() * 90, Math.sin(na) * 46,
+              0.35 + Math.random() * 0.3, 2.6 + Math.random() * 2.6, _tmpCol.r, _tmpCol.g, _tmpCol.b, 90, 0.7, 0);
+          }
         } else if (fx.type === 'blast') {
           const ease = 1 - Math.pow(1 - f, 3);
           const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
           const col = fx.color || '#ffb056';
-          this.pushRing(fx.x, h + 2.5, fx.y, fx.radius * (0.4 + 0.6 * ease), col, 1.1 * (1 - f));
+          const rr = fx.radius * (0.4 + 0.6 * ease);
+          this.pushRing(fx.x, h + 2.5, fx.y, rr, col, 1.1 * (1 - f));
+          this.pushRing(fx.x, h + 3.2, fx.y, rr * 0.66, '#ffe9c0', 0.72 * (1 - f));
           this.pushGlow(fx.x, h + 2.0, fx.y, fx.radius * ease, col, 0.5 * (1 - f));
+          this.pushHalo(fx.x, h + 30, fx.y, 48 + rr * 0.4, col, 0.5 * (1 - f));
+          if (f < 0.85 && Math.random() < (this._coarse ? 0.55 : 0.8)) {
+            hexToColor(col, _tmpCol);
+            const ba = Math.random() * TAU;
+            const br = rr * (0.25 + Math.random() * 0.6);
+            this._spawnFxPart(0, fx.x + Math.cos(ba) * br, h + 6 + Math.random() * 14, fx.y + Math.sin(ba) * br,
+              Math.cos(ba) * 55, 50 + Math.random() * 100, Math.sin(ba) * 55,
+              0.3 + Math.random() * 0.3, 2.6 + Math.random() * 2.6, _tmpCol.r, _tmpCol.g, _tmpCol.b, -20, 0.7, 0);
+          }
         } else if (fx.type === 'meteor') {
           if (fx.exploded) continue;
           const mf = clamp(fx.t / fx.fall, 0, 1);
           const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
           const pulse = 0.5 + 0.5 * Math.sin(t * 24);
           const radius = fx.radius || 112;
-          // Ground target ring + glow pool.
+          // Ground target ring, closing inner ring, glow pool and beacon column.
           this.pushRing(fx.x, h + 2.5, fx.y, radius * (1 - mf * 0.55), '#ffcf90', 0.7 + 0.3 * mf);
+          this.pushThinRing(fx.x, h + 2.5, fx.y, radius * (0.42 + 0.2 * mf), '#ffe9c0', 0.5 + 0.3 * mf, 0);
           this.pushGlow(fx.x, h + 2.0, fx.y, radius, '#ff8a3c', 0.25 + 0.3 * mf);
-          // Falling rock from the sky.
+          this.pushZBeam(fx.x, h + 2, fx.y, 6 + 6 * mf, 860, '#ffb056', 0.12 + 0.2 * mf);
+          // Falling rock from the sky with halo + hot core + ember trail.
           const fallY = h + (1 - mf) * 900 + 40;
           const idx = this._metN;
           if (idx < this.meteorMesh.instanceMatrix.count) {
@@ -9171,6 +9824,13 @@
             _col.multiplyScalar(1.4 + 0.5 * pulse);
             this.boltMesh.setColorAt(bi, _col);
           }
+          this.pushHalo(fx.x, fallY + 8, fx.y, 34 + 46 * mf, '#ffb056', 0.55 + 0.25 * mf);
+          if (Math.random() < (this._coarse ? 0.6 : 0.9)) {
+            hexToColor('#ffb056', _tmpCol);
+            this._spawnFxPart(0, fx.x + (Math.random() - 0.5) * 26, fallY + 8 + Math.random() * 24, fx.y + (Math.random() - 0.5) * 26,
+              (Math.random() - 0.5) * 36, 30 + Math.random() * 70, (Math.random() - 0.5) * 36,
+              0.35 + Math.random() * 0.4, 2.8 + Math.random() * 3.2, _tmpCol.r * 1.1, _tmpCol.g * 0.85, _tmpCol.b * 0.6, -12, 0.8, 0);
+          }
         } else if (fx.type === 'fireImpact') {
           const s = fx.scale || 0.95;
           const fade = 1 - f;
@@ -9178,33 +9838,90 @@
           const r = (70 * s + 20 * f);
           this.pushGlow(fx.x, h + 30, fx.y, r, '#ffb056', 0.72 * fade);
           this.pushBolt(fx.x, h + 42, fx.y, 14 * s + 8 * f, '#ffe9c0', 1.1 * fade);
+          this.pushRing(fx.x, h + 2.5, fx.y, 24 * s + 68 * s * f, '#ffcf90', 1.1 * fade);
+          this.pushHalo(fx.x, h + 44, fx.y, r * 0.85, '#ffb056', 0.8 * fade);
+          if (f < 0.62 && Math.random() < (this._coarse ? 0.65 : 0.92)) {
+            hexToColor('#ffb056', _tmpCol);
+            const fa = Math.random() * TAU;
+            const fr = (18 + 46 * f) * s;
+            this._spawnFxPart(0, fx.x + Math.cos(fa) * fr, h + 12 + Math.random() * 16, fx.y + Math.sin(fa) * fr,
+              Math.cos(fa) * (36 + 46 * f), 70 + Math.random() * 130, Math.sin(fa) * (36 + 46 * f),
+              0.35 + Math.random() * 0.45, 2.6 + Math.random() * 3.4, _tmpCol.r * 1.1, _tmpCol.g * 0.85, _tmpCol.b * 0.62, -30, 0.7, 0);
+          }
         } else if (fx.type === 'lightningStrike') {
           const fade = clamp(1 - (f - 0.7) / 0.3, 0, 1);
+          const flick = 0.72 + 0.28 * Math.sin(t * 61 + fx.x * 0.3);
           const s = fx.scale || 0.5;
           const h = indoor ? 0 : this.meshHeightRaw(fx.x, fx.y);
+          const col = fx.color || '#ffe66a';
           this.pushGlow(fx.x, h + 20, fx.y, 46 * s + 12, '#ffe66a', 0.55 * fade);
           this.pushBolt(fx.x, h + 70 * s, fx.y, 9 * s + 6 * fade, '#fff4b0', 1.25 * fade);
+          this.pushRing(fx.x, h + 2.5, fx.y, 26 * s + 72 * s * (1 - fade * 0.8), '#ffe66a', 1.15 * fade);
+          this.pushHalo(fx.x, h + 30, fx.y, 44 * s + 20, '#ffe66a', 0.72 * fade * flick);
+          // Jagged bolt from the sky to the impact point (flickers each frame).
+          hexToColor(col, _tmpCol);
+          const lr = _tmpCol.r * fade * flick * 1.35, lg = _tmpCol.g * fade * flick * 1.35, lb = _tmpCol.b * fade * flick * 1.15;
+          const topJ = (Math.random() - 0.5) * 110;
+          const topZ = (Math.random() - 0.5) * 90;
+          const yTop = h + 620;
+          const yMidA = h + 440, yMidB = h + 260, yMidC = h + 120;
+          const xA = fx.x + topJ, zA = fx.y + topZ;
+          const xB = fx.x + topJ * 0.45 + (Math.random() - 0.5) * 50, zB = fx.y + topZ * 0.45 + (Math.random() - 0.5) * 46;
+          const xC = fx.x + (Math.random() - 0.5) * 44, zC = fx.y + (Math.random() - 0.5) * 40;
+          const xD = fx.x + (Math.random() - 0.5) * 20, zD = fx.y + (Math.random() - 0.5) * 18;
+          addLineSeg.call(this, xA, yTop, zA, xB, yMidA, zB, lr, lg, lb);
+          addLineSeg.call(this, xB, yMidA, zB, xC, yMidB, zC, lr, lg, lb);
+          addLineSeg.call(this, xC, yMidB, zC, xD, yMidC, zD, lr, lg, lb);
+          addLineSeg.call(this, xD, yMidC, zD, fx.x, h + 24, fx.y, lr, lg, lb);
+          // Fork off the main bolt.
+          addLineSeg.call(this, xB, yMidA, zB, fx.x + (Math.random() - 0.5) * 130, h + 300, fx.y + (Math.random() - 0.5) * 110, lr * 0.8, lg * 0.8, lb * 0.8);
+          this.pushBolt(xA, yTop, zA, 11 + 5 * fade, '#fffbe0', fade * flick * 1.2);
+          this.pushBolt(xC, yMidB, zC, 9 + 4 * fade, '#fffbe0', fade * flick * 1.15);
+          if (f < 0.3 && Math.random() < (this._coarse ? 0.5 : 0.8)) {
+            hexToColor('#ffe66a', _tmpCol);
+            const la = Math.random() * TAU;
+            this._spawnFxPart(0, fx.x + Math.cos(la) * 16, h + 10 + Math.random() * 16, fx.y + Math.sin(la) * 16,
+              Math.cos(la) * (40 + 60 * f), 70 + Math.random() * 140, Math.sin(la) * (40 + 60 * f),
+              0.3 + Math.random() * 0.35, 2.4 + Math.random() * 3.2, _tmpCol.r, _tmpCol.g, _tmpCol.b * 0.85, -20, 0.7, 0);
+          }
         } else if (fx.type === 'blink') {
           const alpha = 1 - f;
           const h0 = indoor ? 0 : this.meshHeightRaw(fx.x0, fx.y0);
           const h1 = indoor ? 0 : this.meshHeightRaw(fx.x1, fx.y1);
-          hexToColor(fx.color || '#c9a4ff', _tmpCol);
+          const col = fx.color || '#c9a4ff';
+          hexToColor(col, _tmpCol);
           addLineSeg.call(this, fx.x0, h0 + 40, fx.y0, fx.x1, h1 + 40, fx.y1,
             _tmpCol.r * alpha * 1.2, _tmpCol.g * alpha * 1.2, _tmpCol.b * alpha * 1.2);
+          this.pushHalo(fx.x0, h0 + 42, fx.y0, 30 + 10 * alpha, col, 0.7 * alpha);
+          this.pushHalo(fx.x1, h1 + 42, fx.y1, 30 + 10 * alpha, col, 0.7 * alpha);
+          this.pushBolt(fx.x0, h0 + 40, fx.y0, 12 + 4 * alpha, '#fff2ff', 1.0 * alpha);
+          this.pushBolt(fx.x1, h1 + 40, fx.y1, 12 + 4 * alpha, '#fff2ff', 1.0 * alpha);
         } else if (fx.type === 'lightning') {
           const alpha = 1 - f;
           const flick = 0.65 + 0.35 * Math.sin(t * 55 + fx.t * 30);
           const chains = fx.chains || [];
-          hexToColor(fx.color || '#ffe66a', _tmpCol);
+          const col = fx.color || '#ffe66a';
+          hexToColor(col, _tmpCol);
           const rr = _tmpCol.r * alpha * flick * 1.1, gg = _tmpCol.g * alpha * flick * 1.1, bb = _tmpCol.b * alpha * flick * 1.1;
           for (let c = 0; c < chains.length; c++) {
             const pts = chains[c];
             if (!pts || pts.length < 2) continue;
+            // Node halo/bolt at the chain origin.
+            const p0 = pts[0];
+            const hp0 = indoor ? 0 : this.meshHeightRaw(p0.x, p0.y);
+            this.pushHalo(p0.x, hp0 + 44, p0.y, 24, col, 0.6 * alpha * flick);
+            this.pushBolt(p0.x, hp0 + 44, p0.y, 8 + 3 * alpha, '#fffbe0', 1.1 * alpha * flick);
             for (let k = 0; k < pts.length - 1; k++) {
               const a = pts[k], b = pts[k + 1];
               const hA = indoor ? 0 : this.meshHeightRaw(a.x, a.y);
               const hB = indoor ? 0 : this.meshHeightRaw(b.x, b.y);
-              addLineSeg.call(this, a.x, hA + 44, a.y, b.x, hB + 44, b.y, rr, gg, bb);
+              // Raised zig-zag arc between chain nodes so bolts hop in the air.
+              const mx = (a.x + b.x) * 0.5, mz = (a.y + b.y) * 0.5;
+              const lift = 24 + 12 * Math.sin(t * 47 + k * 1.9 + c * 0.7);
+              const mh = ((hA + hB) * 0.5) + 44 + lift;
+              const jmx = mx + (Math.random() - 0.5) * 10, jmz = mz + (Math.random() - 0.5) * 10;
+              addLineSeg.call(this, a.x, hA + 44, a.y, jmx, mh, jmz, rr, gg, bb);
+              addLineSeg.call(this, jmx, mh, jmz, b.x, hB + 44, b.y, rr, gg, bb);
               // Bright bolt beads along the chain.
               if (k % 2 === 0) {
                 const bi = this._boltN;
@@ -9241,6 +9958,7 @@
       this.pushThinRing(z.x, h + 2.4, z.y, r * 0.86, active ? '#ffe9b0' : '#b8ffcc', 0.75 + 0.25 * pulse, t * 0.3);
       this.pushGlow(z.x, h + 2.0, z.y, r * 1.55, baseCol, 0.24 + 0.1 * pulse);
       this.pushZBeam(z.x, h + 2, z.y, r * 0.36, 300 + 60 * pulse, baseCol, (active ? 0.8 : 0.42) + 0.2 * pulse);
+      this.pushHalo(z.x, h + 326 * archS, z.y, 52 + 12 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 0.68 : 0.48) + 0.22 * pulse);
       // Crystal finials glow at the arch crown and pylons.
       const cyr = archS;
       this.pushBolt(z.x, h + 326 * cyr, z.y, 12 + 3 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 1.25 : 0.95) + 0.3 * pulse);
@@ -9279,6 +9997,7 @@
       this.pushRing(lair.x, h + 2.6, lair.y, lair.radius, col, 1.05 + 0.28 * pulse, 0);
       this.pushThinRing(lair.x, h + 2.6, lair.y, lair.radius - 14, col, 0.75 + 0.25 * pulse, 0);
       this.pushGlow(lair.x, h + 2.0, lair.y, lair.radius * 1.25, col, 0.28 + 0.12 * pulse);
+      this.pushHalo(lair.x, h + 110, lair.y, lair.radius * 0.5, col, 0.42 + 0.18 * pulse);
     } else {
       this.pushRing(lair.x, h + 2.6, lair.y, lair.radius, '#a09478', 0.55, 0);
       this.pushThinRing(lair.x, h + 2.6, lair.y, lair.radius - 14, '#8c8170', 0.35, 0);
@@ -9362,6 +10081,12 @@
     this._time = time;
     SWAY_TIME.value = time;
     WATER_TIME.value = time;
+    // Delta time for particle/light decay (clamped so tab-switch jumps don't
+    // fling sparks across the map).
+    const rawDt = this._fxLastTime >= 0 ? time - this._fxLastTime : 0.016;
+    const dt = rawDt > 0 ? Math.min(rawDt, 0.05) : 0.016;
+    this._fxLastTime = time;
+    this._fxDt = dt;
     if (opts.world) {
       if (this.world !== opts.world) this.setWorld(opts.world);
       else if (opts.world.isDungeon && this._gridCols > 0) this.setWorld(opts.world);
@@ -9374,6 +10099,7 @@
 
     const mode = opts.mode || 'raid';
     this._updateTreeFade(mode === 'raid' ? opts.player : null);
+    this._updateLights(mode, opts, time);
     if (mode === 'title') {
       if (this.playerRig) this.playerRig.root.visible = false;
       for (const k in this.enemyRigs) {
@@ -9383,13 +10109,14 @@
         this._finishEnemyRig(entry);
       }
       this._updateContainers(null, time);
-      this._updateEffects('title', opts, time);
+      this._updateEffects('title', opts, time, dt);
     } else {
       this._updatePlayer(opts.player, time);
       this._updateEnemies(opts.combat, time);
       this._updateContainers(opts.lootSys, time);
-      this._updateEffects('raid', opts, time);
+      this._updateEffects('raid', opts, time, dt);
     }
+    this._updateFxParticles(dt, time);
     this.renderer.render(this.scene, this.camera);
   };
 
