@@ -942,6 +942,156 @@
     }
   }
 
+  // ------------------------------------------------------------ fog of war
+  // The overworld minimap starts veiled in dark fog. Walking reveals a soft
+  // radius around the wizard; revealed cells stay clear for the rest of the
+  // raid and are remembered between raids per region in the versioned save
+  // (like the OSRS world map). The grid is 96x64 cells across the world and
+  // the mask canvas is 2x finer so bilinear scaling softens the fog edges.
+  const FOG_W = 96, FOG_H = 64;
+  const FOG_MASK_W = FOG_W * 2, FOG_MASK_H = FOG_H * 2;
+  const FOG_REVEAL_R = 1600;   // world units revealed around the player
+  const FOG_REVEAL_STEP = 36;  // re-scan once the player has moved this far
+  const FOG_SAVE_EVERY_MS = 1200;
+  const fogCache = {};
+  let fogState = null;
+
+  function fogPack(bits) {
+    const nBytes = (FOG_W * FOG_H) >> 3;
+    let s = '';
+    for (let b = 0; b < nBytes; b++) {
+      let byte = 0;
+      for (let k = 0; k < 8; k++) {
+        if (bits[b * 8 + k]) byte |= (1 << k);
+      }
+      s += String.fromCharCode(byte);
+    }
+    return window.btoa(s);
+  }
+
+  function fogUnpack(str, bits) {
+    bits.fill(0);
+    if (!str) return;
+    let raw;
+    try { raw = window.atob(str); } catch (e) { return; }
+    if (raw.length !== ((FOG_W * FOG_H) >> 3)) return;
+    for (let b = 0; b < raw.length; b++) {
+      const byte = raw.charCodeAt(b) & 255;
+      for (let k = 0; k < 8; k++) {
+        if (byte & (1 << k)) bits[b * 8 + k] = 1;
+      }
+    }
+  }
+
+  function fogRebuildMask(cache) {
+    const mc = cache.mctx;
+    const img = mc.createImageData(FOG_MASK_W, FOG_MASK_H);
+    const d = img.data;
+    const bits = cache.bits;
+    for (let y = 0; y < FOG_MASK_H; y++) {
+      const gy = y >> 1;
+      for (let x = 0; x < FOG_MASK_W; x++) {
+        const gx = x >> 1;
+        const o = (y * FOG_MASK_W + x) * 4;
+        if (bits[gy * FOG_W + gx]) {
+          d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = 0;
+        } else {
+          // mottled dark fog so unexplored land reads as a shadowed void
+          const n = (gx * 7 + gy * 13 + ((gx ^ gy) & 3)) % 11;
+          d[o] = 8 + (n & 3);
+          d[o + 1] = 10 + (n & 2);
+          d[o + 2] = 8;
+          d[o + 3] = 246 + (n & 7);
+        }
+      }
+    }
+    mc.putImageData(img, 0, 0);
+  }
+
+  function fogAttach(world) {
+    const regionId = (world.region && world.region.id) || 'isle';
+    let cache = fogCache[regionId];
+    const saved = (RS.Save && RS.Save.getExplored) ? RS.Save.getExplored(regionId) : '';
+    if (!cache) {
+      cache = {
+        bits: new Uint8Array(FOG_W * FOG_H),
+        mask: document.createElement('canvas'),
+        mctx: null,
+        packed: null,
+        dirty: false,
+        saveAt: 0,
+        lastX: -1e9,
+        lastY: -1e9,
+      };
+      cache.mask.width = FOG_MASK_W;
+      cache.mask.height = FOG_MASK_H;
+      cache.mctx = cache.mask.getContext('2d');
+      fogCache[regionId] = cache;
+    }
+    // Re-sync when the save changed underneath us (reset save, other tab).
+    if (cache.packed === null || saved !== cache.packed) {
+      fogUnpack(saved || '', cache.bits);
+      fogRebuildMask(cache);
+      cache.packed = saved || '';
+      cache.dirty = false;
+    }
+    fogState = { world: world, regionId: regionId, cache: cache };
+    // Force a fresh reveal around the player's new position on attach.
+    cache.lastX = -1e9;
+    cache.lastY = -1e9;
+    return cache;
+  }
+
+  function fogReveal(world, player, cache) {
+    const cw = world.w / FOG_W, ch = world.h / FOG_H;
+    const R = FOG_REVEAL_R;
+    const gx0 = Math.max(0, Math.floor((player.x - R) / cw));
+    const gx1 = Math.min(FOG_W - 1, Math.floor((player.x + R) / cw));
+    const gy0 = Math.max(0, Math.floor((player.y - R) / ch));
+    const gy1 = Math.min(FOG_H - 1, Math.floor((player.y + R) / ch));
+    const bits = cache.bits;
+    let changed = false;
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const dy = (gy + 0.5) * ch - player.y;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const dx = (gx + 0.5) * cw - player.x;
+        if (dx * dx + dy * dy > R * R) continue;
+        const idx = gy * FOG_W + gx;
+        if (bits[idx]) continue;
+        bits[idx] = 1;
+        cache.mctx.clearRect(gx * 2, gy * 2, 2, 2);
+        changed = true;
+      }
+    }
+    cache.lastX = player.x;
+    cache.lastY = player.y;
+    if (changed) cache.dirty = true;
+  }
+
+  function fogSave(cache) {
+    if (!cache || !cache.dirty) return;
+    cache.dirty = false;
+    cache.saveAt = Date.now();
+    cache.packed = fogPack(cache.bits);
+    const regionId = fogState ? fogState.regionId : null;
+    if (regionId && RS.Save && RS.Save.setExplored) RS.Save.setExplored(regionId, cache.packed);
+  }
+
+  function fogUpdate(world, player) {
+    if (!world || !player || world.isDungeon) return null;
+    const cache = (fogState && fogState.world === world) ? fogState.cache : fogAttach(world);
+    const dx = player.x - cache.lastX, dy = player.y - cache.lastY;
+    if (cache.lastX <= -1e8 || dx * dx + dy * dy >= FOG_REVEAL_STEP * FOG_REVEAL_STEP) {
+      fogReveal(world, player, cache);
+    }
+    if (cache.dirty && Date.now() - cache.saveAt >= FOG_SAVE_EVERY_MS) fogSave(cache);
+    return cache;
+  }
+
+  function flushFog() {
+    if (fogState && fogState.cache && fogState.cache.dirty) fogSave(fogState.cache);
+  }
+
   // ------------------------------------------------------------ minimap
   // Interior dungeon map: the chamber plan (walls, doorway, fires, exit gate)
   // baked by DungeonWorld, plus live markers (exit ring, loot, enemies, the
@@ -1113,6 +1263,9 @@
       c.restore();
       return;
     }
+
+    // fog of war: reveal the area around the player before painting overlays.
+    const fog = fogUpdate(world, player);
 
     // danger gradient: a green -> amber -> orange wash and rings centred on the
     // drop point so the map reads at a glance: safe spawn outskirts, mid woods
@@ -1460,6 +1613,17 @@
       c.fillText(rl.text, rl.x, rl.y);
     }
     c.restore();
+
+    // fog of war veil: unexplored cells stay dark, covering terrain, roads,
+    // zones, loot and landmarks until the player walks within range. Drawn
+    // over every overlay so hidden areas reveal nothing, with the player's
+    // arrow drawn afterwards so their position is always visible.
+    if (fog) {
+      c.save();
+      c.imageSmoothingEnabled = true;
+      c.drawImage(fog.mask, 0, 0, FOG_MASK_W, FOG_MASK_H, x0, y0, world.w * s, world.h * s);
+      c.restore();
+    }
 
     // player arrow
     c.save();
@@ -2015,6 +2179,7 @@
     dismissHint,
     closeZones: function () { closeItemMenu(); },
     updateLayout: updateLayout,
+    flushFog: flushFog,
     getTouchLayout: function () { return touchLayout; },
     positionHint: positionHint,
     setPortraitLocked: setPortraitLocked,

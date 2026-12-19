@@ -3,7 +3,7 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 10;
+  const VERSION = 11;
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
@@ -65,6 +65,7 @@
       contracts: { day: '', completed: false, total: 0 },
       skills: defaultSkills(),
       lore: {},
+      explored: {},
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
     };
@@ -316,6 +317,21 @@
       }
     }
 
+    // Explored map (fog of war) remembered across raids, keyed by region id.
+    // Each value is a packed bitmask string; junk / oversized entries are
+    // dropped so bad or old saves never break.
+    const ex = raw.explored && typeof raw.explored === 'object' && !Array.isArray(raw.explored) ? raw.explored : null;
+    if (ex) {
+      const keys = Object.keys(ex);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = ex[k];
+        if (typeof k !== 'string' || !k || k.length >= 64) continue;
+        if (typeof v !== 'string' || v.length > 4096 || !/^[A-Za-z0-9+/=]*$/.test(v)) continue;
+        out.explored[k] = v;
+      }
+    }
+
     out.version = VERSION;
     return out;
   }
@@ -340,6 +356,22 @@
     let n = 0;
     for (const k in data.lore) if (data.lore[k]) n++;
     return n;
+  }
+
+  // Explored-map memory (fog of war) per region. Returns the packed bitmask
+  // string, or '' when the region has never been explored.
+  function getExplored(regionId) {
+    if (typeof regionId !== 'string' || !regionId) return '';
+    if (!data.explored) return '';
+    const v = data.explored[regionId];
+    return typeof v === 'string' ? v : '';
+  }
+
+  function setExplored(regionId, packed, skipSave) {
+    if (typeof regionId !== 'string' || !regionId) return;
+    if (!data.explored) data.explored = {};
+    data.explored[regionId] = typeof packed === 'string' ? packed : '';
+    if (!skipSave) save();
   }
 
   function load() {
@@ -563,6 +595,8 @@
     markLoreRead,
     isLoreRead,
     loreCount,
+    getExplored,
+    setExplored,
     resetSave,
     stashCount,
     stashCountAny,
