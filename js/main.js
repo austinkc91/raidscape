@@ -56,6 +56,7 @@
   function setScreen(name) {
     state.screen = name;
     api.screen = name;
+    if (RS.Discovery && RS.Discovery.isMapOpen() && name !== 'raid' && name !== 'base') RS.Discovery.closeMap();
     RS.UI.showScreen(name);
   }
 
@@ -83,6 +84,11 @@
     const locked = shouldLockPortrait();
     const was = RS.UI.isPortraitLocked();
     RS.UI.setPortraitLocked(locked);
+    if (locked) {
+      // The world-map atlas is landscape-only like the rest of the game; fold
+      // it away when the device turns upright so the rotate notice shows.
+      if (RS.Discovery && RS.Discovery.isMapOpen()) RS.Discovery.closeMap();
+    }
     if (locked && !was) {
       RS.UI.closeZones();
       if (input) input.reset();
@@ -138,6 +144,7 @@
     RS.Pause.close();
     RS.LootUI.close();
     if (RS.Settings) RS.Settings.close();
+    if (RS.Discovery) RS.Discovery.closeMap();
     if (RS.Front) RS.Front.close();
     if (input) input.reset();
     RS.Render.resetParticles();
@@ -152,6 +159,7 @@
     RS.Home.hide();
     RS.LootUI.close();
     if (RS.Settings) RS.Settings.close();
+    if (RS.Discovery) RS.Discovery.closeMap();
     if (RS.Front) RS.Front.close();
     if (input) input.reset();
     RS.Render.resetParticles();
@@ -235,6 +243,7 @@
     state.zonesWereOpen = raid.zones.map(function (z) { return z.open !== false; });
     RS.Pause.close();
     if (RS.Settings) RS.Settings.close();
+    if (RS.Discovery) RS.Discovery.closeMap();
     if (RS.Front) RS.Front.close();
     input.reset();
     RS.Render.resetParticles();
@@ -269,8 +278,13 @@
     const controlsHint = input.isTouchUI()
       ? 'Cast spells · tap foes with Attack · smash barrels & crates · unlock chests with keys · extract'
       : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · smash barrels & crates · H heal · I pack';
-    if (spawnBiome && RS.UI.showRegionBanner) RS.UI.showRegionBanner(spawnBiome, controlsHint, 7);
+    const spawnDiscover = (RS.Discovery && spawnBiome) ? RS.Discovery.discoverBiome(world, spawnBiome) : null;
+    if (spawnBiome && RS.UI.showRegionBanner) RS.UI.showRegionBanner(spawnBiome, controlsHint, 7, spawnDiscover);
     else RS.UI.showHint(controlsHint, 7);
+    if (spawnDiscover) {
+      RS.Render.burstEmbers(player.x, player.y - 12, 10);
+      RS.Audio.discover();
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -311,6 +325,10 @@
     if (state.insideDungeon) return false;
     const def = RS.Dungeons ? RS.Dungeons.get(con.dungeonId) : null;
     if (!def) return false;
+    // Mark the cave mouth as discovered when stepping into its interior even
+    // if the player entered via a debug/staging hook that skipped the overworld
+    // proximity update.
+    const caveDisc = RS.Discovery ? RS.Discovery.markCave(overworld, def.id) : null;
     let session = dungeonSessions[def.id];
     if (!session) {
       const seed = ((overworld.seed ^ 0x7f3a11c5) >>> 0) || 1;
@@ -378,6 +396,12 @@
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
     RS.Audio.dungeonEnter();
     RS.UI.showHint('Entered ' + def.name + ' — clear the guard hall, vault gallery and boss sanctum, watch the floor traps, then leave by the exit gate', 6);
+    if (caveDisc && RS.UI.showDiscovery) {
+      // Queued behind the dungeon-entry hint so the OSRS discovery banner
+      // appears once the hint expires, with its Agility XP already banked.
+      RS.UI.showDiscovery({ name: caveDisc.name, icon: caveDisc.icon, xp: caveDisc.xp, color: caveDisc.color }, 3.8, true);
+      RS.Audio.discover();
+    }
     RS.UI.resetCache();
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     return true;
@@ -593,7 +617,7 @@
       finishRaid();
       return;
     }
-    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || RS.UI.isPortraitLocked();
+    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked();
     if (!paused) {
       // Hit-stop: freeze gameplay updates for a few frames while the render
       // loop keeps animating (zone beams, fog, HUD stay alive).
@@ -627,6 +651,8 @@
           }
 
           // biome region entry: announce the region name when crossing a border
+          let biomeDisc = null;
+          let townDisc = null;
           const biome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
           if (biome && biome.id !== state.biomeId) {
             state.biomeId = biome.id;
@@ -636,9 +662,15 @@
             if (RS.UI.showRegionBanner && !rapidToggle) {
               state.lastBiomeAnnouncedId = biome.id;
               state.lastBiomeAnnounceT = state.time;
-              RS.UI.showRegionBanner(biome, biome.hint || null, 5.5);
+              biomeDisc = RS.Discovery ? RS.Discovery.discoverBiome(world, biome) : null;
+              RS.UI.showRegionBanner(biome, biome.hint || null, 5.5, biomeDisc);
               RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
-              RS.Audio.regionEnter();
+              if (biomeDisc) {
+                RS.Render.burstEmbers(player.x, player.y - 10, 10);
+                RS.Audio.discover();
+              } else {
+                RS.Audio.regionEnter();
+              }
             }
           }
 
@@ -661,12 +693,24 @@
               if (RS.UI.showRegionBanner && !rapidTown) {
                 state.lastTownAnnouncedId = townId;
                 state.lastTownAnnounceT = state.time;
-                RS.UI.showRegionBanner(townV, townV.desc || null, 6);
+                townDisc = RS.Discovery ? RS.Discovery.discoverVillage(world, townV) : null;
+                RS.UI.showRegionBanner(townV, townV.desc || null, 6, townDisc);
                 RS.Render.spawnFloat(townV.name.toUpperCase(), player.x, player.y - 52, townV.labelColor || '#ffe066', 18);
-                RS.Audio.regionEnter();
+                if (townDisc) {
+                  RS.Render.burstEmbers(player.x, player.y - 10, 10);
+                  RS.Audio.discover();
+                } else {
+                  RS.Audio.regionEnter();
+                }
               }
             }
           }
+
+          // First-discovery check for landmarks, boss lairs, cave mouths and
+          // extraction wards (biomes/villages were awarded above on arrival).
+          // Queue behind a biome/town banner shown this frame so it isn't
+          // replaced mid-display.
+          if (RS.Discovery) RS.Discovery.update(world, player, state, !!(biomeDisc || townDisc));
         } else {
           // Interior dungeon room announcement: float the room name whenever
           // the raider crosses a doorway into a new room (hall / gallery /
@@ -930,7 +974,7 @@
     // Skills: XP popups, level-up banners, and throttled saves run on every screen.
     if (RS.Skills) {
       const raidActive = state.screen === 'raid';
-      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || RS.UI.isPortraitLocked());
+      const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked());
       RS.Skills.update(dt, {
         W: W, H: H,
         player: raidActive ? player : null,
@@ -995,6 +1039,7 @@
     api.skills = RS.Skills;
     api.crafting = RS.Crafting;
     RS.UI.init();
+    if (RS.Discovery && RS.Discovery.init) RS.Discovery.init();
     RS.LootUI.init();
     RS.Settings.init();
     RS.Pause.init();
@@ -1011,6 +1056,13 @@
     api.debugEnterDungeon = debugEnterDungeon;
     api.debugExitDungeon = debugExitDungeon;
     api.dungeons = RS.Dungeons;
+    if (RS.Discovery) {
+      api.discovery = RS.Discovery;
+      api.openWorldMap = RS.Discovery.openMap;
+      api.closeWorldMap = RS.Discovery.closeMap;
+      api.isWorldMapOpen = RS.Discovery.isMapOpen;
+      api.toggleWorldMap = RS.Discovery.toggleMap;
+    }
     api.goHome = goHome;
     api.goTitle = goTitle;
     api.returnToTitle = returnToTitle;
@@ -1038,7 +1090,7 @@
     RS.Pause.onOpen = function () { RS.UI.closeZones(); if (input) input.reset(); };
     RS.Pause.onClose = function () { if (input) input.reset(); };
     RS.Pause.canOpen = function () {
-      return state.screen === 'raid' && !RS.UI.isPortraitLocked() && !(RS.LootUI && RS.LootUI.isOpen()) && !(RS.Settings && RS.Settings.isOpen());
+      return state.screen === 'raid' && !RS.UI.isPortraitLocked() && !(RS.LootUI && RS.LootUI.isOpen()) && !(RS.Settings && RS.Settings.isOpen()) && !(RS.Discovery && RS.Discovery.isMapOpen());
     };
     RS.Pause.isTouch = function () { return input ? input.isTouchUI() : false; };
     RS.Pause.getInfo = function () {

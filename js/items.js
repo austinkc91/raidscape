@@ -126,6 +126,14 @@
     skill_smithing: '<path d="M3.6 13.4c2.6-2.8 5.6-4.2 9-4.2 2 0 3.4.8 4 2.2 2.4 0 4.2 1.4 4.6 3.4H4.4c-.6-1-.8-1.4-.8-1.4z"/><path d="M11 5.4l2.2-2.6 2 1.6-2 2.8z"/><path d="M5 19.8h14"/>',
     skill_agility: '<path d="M5 19.4c2.6-4.8 5.4-7.6 9-10.4 1.5-1.2 2.6-2.6 3.4-4.6"/><path d="M15.2 3.4l4 1.6-1.8 3.6z"/><path d="M6.8 8.2l4.8 1.8M10.6 13.6l5.2 1.2" opacity=".65"/>',
     prayer: '<path d="M12 2.6l1.5 4.2 4.3.2-3.3 2.7 1.1 4.1L12 11.1 8.4 13.8l1.1-4.1L6.2 7l4.3-.2z"/><path d="M8.6 15.2c0 1.8 1.5 3.4 3.4 4.8 1.9-1.4 3.4-3 3.4-4.8"/>',
+    // discovery / atlas glyphs
+    disc_biome: '<path d="M2.8 19.8 8.8 7.6l4.2 6.4 2.4-3.4 6.4 9.2z"/><circle cx="18.6" cy="5.4" r="2.1"/><path d="M7 19.8l1.8-3.9 1.8 2.5" opacity=".6"/>',
+    disc_landmark: '<path d="M7.6 21V6.6h8.8V21"/><path d="M7.6 6.6V3.2h2.5v1.7h3.8V3.2h2.5v3.4"/><path d="M10.8 9.6h2.4v2.4h-2.4zM10.2 21v-3.6h3.6V21"/><path d="M17.8 2.6h3.6l-1.2 1.5 1.2 1.5h-3.6"/>',
+    disc_village: '<path d="M3.6 11.6 12 4l8.4 7.6"/><path d="M6.2 10.2V20.4h11.6V10.2"/><path d="M10 20.4v-5.2h4v5.2"/><path d="M9 12.6h1.5M13.5 12.6H15" opacity=".7"/>',
+    disc_lair: '<path d="M4.2 19.4 5.6 8.4l4 3.6L12 6l2.4 6 4-3.6 1.4 11z"/><path d="M4.8 16h14.4"/><circle cx="12" cy="12.6" r="1.2" fill="currentColor" stroke="none"/>',
+    disc_cave: '<path d="M3.8 20.6V12c0-4.5 3.5-7.8 8.2-7.8s8.2 3.3 8.2 7.8v8.6z"/><path d="M8.4 20.6v-6.2c0-2.5 1.5-4.1 3.6-4.1s3.6 1.6 3.6 4.1v6.2" fill="currentColor" stroke="none" opacity=".35"/>',
+    disc_extraction: '<path d="M12 2.8v3.6M12 17.6v3.6M2.8 12h3.6M17.6 12h3.6"/><circle cx="12" cy="12" r="5.3"/><path d="M12 8.6 15 12l-3 3.4L9 12z" fill="currentColor" stroke="none" opacity=".6"/>',
+    disc_map: '<path d="M3.6 5.8 9 4l6 1.8L20.4 4v14.2L15 20l-6-1.8L3.6 20z"/><path d="M9 4v14.2M15 5.8V20"/><circle cx="12" cy="11.2" r="2.1" fill="currentColor" stroke="none" opacity=".5"/>',
   };
   RS.ICON_BODIES = ICONS;
 

@@ -50,7 +50,7 @@ Line numbers are approximate and shift as code changes. **Big files: scene3d.js 
 | js/dungeons.js | 1205 | **Dungeon interiors** (`RS.Dungeons`): 8 cave/crypt/mine dungeon kinds, danger-tier interpolation, roster scaling, `DungeonWorld` three-room interiors (hall → gallery → sanctum) with traps, rooms and baked minimap — see below |
 | js/assets.js | 309 | 2D art pack loader (minimap, UI icons, legacy 2D fallback): `ASSET_LIST` (image keys, sizes, anchors) 8, animation strips 76, `load()` 142, `get`/`getAnim`, `drawAsset` 198 (supports `rot`), `drawAnim` 217, `drawTintedAnim` 254 (tinted FX like loot beams), `drawShadedAsset` (supports `rot`, flip, tint alpha), `drawIdleStill` 277, `RS.Assets` 294 |
 | js/skills.js | 602 | `RS.SKILLS` data 27, XP curve/levels 222–300, skill effects 303–370, addXp 391, XP popups 420, level-up banners 466 |
-| js/save.js | 515 | Versioned save (v8): defaults 60, migrate 209, load/save 300, stash API 317, loadout API 385, recordRaid 468 |
+| js/save.js | 515 | Versioned save (v12): defaults 60, migrate 209, load/save 300, stash API 317, loadout API 385, recordRaid 468; `lore` and `discoveries` records (`markLoreRead`, `markDiscovered`/`isDiscovered`/`getDiscoveries`) for once-only XP |
 | js/crafting.js | 302 | Runecrafting bench recipes 17, `check` 177, `craft` 230 |
 | js/audio.js | 882 | Synthesized WebAudio: unlock (AudioContext resume) 117, volume 124–156, UI 158, spell sounds 222, hits/kills 358, abilities 465, loot/inventory 517 (incl. `deny`, `keyUnlock`, `breakObject` ~610–631), skills/harvest 576, crafting 606, ambient 628, dungeon `dungeonEnter` 635 / `dungeonExit` 646 / `trapSpring` 656 |
 | js/input.js | 340 | `Input`: key/mouse/touch binding 42, twin sticks, consumeInteract/Heal/Pack/Ability/Prayer 249–277, `wantFire` 285, `getMove` 294, `getAim` 314 (3D raycast to ground spot under the cursor when `RS.Scene3D` is ready, 2D fallback), `wantSprint` 334; wheel + two-finger pinch zoom call `RS.Scene3D.zoomBy` (`touchPts`/`_pinch`) |
@@ -62,15 +62,16 @@ Line numbers are approximate and shift as code changes. **Big files: scene3d.js 
 | js/combat.js | ~4.8k | Combat, enemies, camps, dungeon traps, projectiles, breakable smashing, screen-space hitsplats/health plates — see below |
 | js/render.js | 2065 | Effects, screen-space overlays (particles, floats, vignette, atmosphere, touch sticks, edge arrows, damage overlay) — see below |
 | js/ui.js | ~2.0k | DOM HUD, touch layout, minimap, screens — see below |
+| js/discovery.js | ~870 | **First-discovery XP & world map atlas** (`RS.Discovery`): place registry for biomes/villages/landmarks/boss lairs/caves/extractions, proximity detection + once-only Agility XP (`discoverBiome`/`discoverVillage`/`markCave`/`update`), OSRS "You have discovered…" hint queue (`showDiscovery`/`showRegionBanner` in ui.js), `drawMinimapMarkers` (icon badges + names above the fog), and the full world-map modal (`#world-map-modal`, `openMap`/`closeMap`/`toggleMap`, click minimap or press M, Esc closes, canvas atlas under the fog mask + discovered list/progress) |
 | js/lootui.js | 282 | Loot window / backpack DOM panel: openLoot 96, openBackpack 104, render 151 |
 | js/pause.js | 113 | Raid pause menu |
 | js/settings.js | 133 | Sound settings panel |
 | js/home.js | 753 | Home Base screen: loadout 179, stash 315, detail sheet 375, crafting UI 464, skills tab 672 |
 | js/main.js | ~1.1k | Bootstrap/loop, 3D scene assembly, dungeon enter/exit and legacy 2D fallback — see below |
 | js/pwa-update.js | 110 | Deploy checker injected by sw.js (reloads when a new build is live, never mid-raid) |
-| index.html | 472 | All DOM: screens `#title`, `#base`, `#hud`, `#pause-menu`, `#result`, `#loot-modal`, `#settings-modal`; canvases `#scene3d` (WebGL 3D, z-index 0) beneath `#game` (transparent 2D overlay, z-index 1); script tags load `vendor/three.min.js` first and `js/scene3d.js` after `js/render.js`; HUD ids `#target-bar`, `#orb-*`, `#btn-sprint` (touch-only RUN orb), `#minimap`, `#spellbar`, `#hud-pack`; touch buttons `#btn-attack`, `#btn-interact`, `#btn-heal`, `#touch-spells` |
+| index.html | 472 | All DOM: screens `#title`, `#base`, `#hud`, `#pause-menu`, `#result`, `#loot-modal`, `#settings-modal`, `#world-map-modal`; canvases `#scene3d` (WebGL 3D, z-index 0) beneath `#game` (transparent 2D overlay, z-index 1); script tags load `vendor/three.min.js` first, `js/discovery.js` after `js/ui.js` and `js/scene3d.js` after `js/render.js`; HUD ids `#target-bar`, `#orb-*`, `#btn-sprint` (touch-only RUN orb), `#minimap`, `#spellbar`, `#hud-pack`; touch buttons `#btn-attack`, `#btn-interact`, `#btn-heal`, `#touch-spells` |
 | css/style.css | ~3k | All styling; `#scene3d`/`#game` fixed full-screen layering (`#game` transparent); lightened title overlay so the 3D world shows through; touch/landscape media queries around 1274–1700 and 2650–2900 (`#hud.ui-portrait` rules) |
-| sw.js | 265 | Service worker + precache list (`CACHE_VERSION` v9; includes `vendor/three.min.js`, `js/scene3d.js` and `js/dungeons.js`) |
+| sw.js | 265 | Service worker + precache list (`CACHE_VERSION` v10; includes `vendor/three.min.js`, `js/scene3d.js`, `js/dungeons.js` and `js/discovery.js`) |
 | assets/art/ | — | 2D art pack: `tiles/`, `props/` (+ `props/decals/`), `chars/`, `anims/` (sprite strips), `manifest.json` — used by minimap/UI/legacy fallback |
 
 ### js/main.js (~1.1k) — bootstrap, loop, screens
