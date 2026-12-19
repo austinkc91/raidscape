@@ -122,7 +122,12 @@
   function resize() {
     W = Math.max(1, window.innerWidth || 375);
     H = Math.max(1, window.innerHeight || 667);
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap the 2D overlay (hitsplats, floats, particles, fog) lower on phones
+    // than on desktop so the transparent layer stays cheap to fill alongside
+    // the WebGL scene. WebGL itself caps at 1.5 on coarse pointers in scene3d.
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      document.body.classList.contains('touch-ui');
+    dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     canvas.style.width = W + 'px';
@@ -256,6 +261,12 @@
     combat.onBreakable = function (c, ix, iy, ang) {
       lootSys.breakContainer(c, ix, iy, ang);
     };
+    combat.onAttack = function () {
+      if (RS.Onboarding) RS.Onboarding.markStep('attack');
+    };
+    lootSys.onLoot = function () {
+      if (RS.Onboarding) RS.Onboarding.markStep('loot');
+    };
     lootSys.onEnterDungeon = function (con) { enterDungeon(con); };
     lootSys.onExitDungeon = function (con) { exitDungeon(con); };
     combat.onPlayerHit = function (dmg, sx, sy) {
@@ -310,9 +321,19 @@
     const controlsHint = input.isTouchUI()
       ? 'Cast spells · tap foes with Attack · smash barrels & crates · unlock chests with keys · extract'
       : 'WASD move · Click to cast/swing · 1-4 abilities · P prayer · Shift sprint · E interact · smash barrels & crates · H heal · I pack';
+    // First-raid guided tutorial: returns a guide card for the first unfinished
+    // step, or null once the tutorial is complete (then the plain controls hint
+    // takes over). Never repeats after extraction completes it.
+    const guideEntry = RS.Onboarding ? RS.Onboarding.begin(input.isTouchUI(), player) : null;
     const spawnDiscover = (RS.Discovery && spawnBiome) ? RS.Discovery.discoverBiome(world, spawnBiome) : null;
-    if (spawnBiome && RS.UI.showRegionBanner) RS.UI.showRegionBanner(spawnBiome, controlsHint, 7, spawnDiscover);
-    else RS.UI.showHint(controlsHint, 7);
+    if (spawnBiome && RS.UI.showRegionBanner) {
+      if (guideEntry) RS.UI.showRegionBanner(spawnBiome, null, 0, spawnDiscover, guideEntry);
+      else RS.UI.showRegionBanner(spawnBiome, controlsHint, 7, spawnDiscover);
+    } else if (guideEntry) {
+      RS.UI.showGuideEntry(guideEntry);
+    } else {
+      RS.UI.showHint(controlsHint, 7);
+    }
     if (spawnDiscover) {
       RS.Render.burstEmbers(player.x, player.y - 12, 10);
       RS.Audio.discover();
@@ -601,6 +622,7 @@
       RS.Skills.setRaidXpMul(1);
     }
     if (RS.UI && RS.UI.flushFog) RS.UI.flushFog();
+    if (RS.Onboarding) RS.Onboarding.onExtract(outcome);
     const saveData = RS.Save.recordRaid(outcome, stats, summary);
     RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
     setScreen('result');
@@ -761,6 +783,7 @@
 
         combat.update(dt, input);
         raid.update(dt, player, state.insideDungeon);
+        if (RS.Onboarding) RS.Onboarding.update(dt, { player: player, raid: raid, combat: combat, lootSys: lootSys });
         if (RS.Skills) {
           const delta = raid.distance - state.enduranceDist;
           state.enduranceDist = raid.distance;
@@ -1102,6 +1125,8 @@
     api.goHome = goHome;
     api.goTitle = goTitle;
     api.returnToTitle = returnToTitle;
+    api.UI = RS.UI;
+    api.onboarding = RS.Onboarding;
     RS.UI.onAbility = function (id) {
       if (state.screen === 'raid' && player && player.alive && input) input.queueAbility(id);
     };

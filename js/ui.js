@@ -15,6 +15,9 @@
   let hintVisible = false;
   let hintNext = null;
   let hintQueue = [];
+  let hintCurrent = null;
+  let lastObstacleTime = 0;
+  let lastMinimapDrawTime = -1;
   let touchLayout = null;
   let touchLayoutKey = '';
   let currentLoot = null;
@@ -644,8 +647,19 @@
     addObstacle(pos.x - r - p, pos.y - r - p, pos.x + r + p, pos.y + r + p);
   }
 
-  // Fills the shared obstacle list with every visible HUD panel plus touch controls.
+  // Fills the shared obstacle list with every visible HUD panel plus touch
+  // controls. Layout reads (getBoundingClientRect) force a style recalc, so
+  // on phones the list is refreshed at ~7 Hz instead of every frame; it is
+  // re-read immediately whenever the layout key changes or resetCache runs.
   function collectObstacles(W, H, touch) {
+    const now = (window.performance && performance.now) ? performance.now() : Date.now();
+    const throttleMs = touch ? 150 : 80;
+    if (obstacleCount > 0 && now - lastObstacleTime < throttleMs) {
+      const beforeKey = touchLayoutKey;
+      updateLayout(W, H, touch);
+      if (touchLayoutKey === beforeKey) return obstacleCount;
+    }
+    lastObstacleTime = now;
     obstacleCount = 0;
     const layout = updateLayout(W, H, touch);
     addObstacleEl(el.pauseBtn);
@@ -702,6 +716,8 @@
 
   // ------------------------------------------------------------ cache / screens
   function resetCache() {
+    lastObstacleTime = 0;
+    lastMinimapDrawTime = -1;
     cache.time = '';
     cache.warn = null;
     cache.danger = null;
@@ -744,20 +760,24 @@
     el.result.setAttribute('aria-hidden', name !== 'result');
     if (name !== 'raid') {
       el.hint.classList.add('hidden');
-      el.hint.classList.remove('fading', 'region', 'discover');
+      el.hint.classList.remove('fading', 'region', 'discover', 'guide');
       hintTimer = 0;
       hintFade = 0;
       hintVisible = false;
       hintNext = null;
       hintQueue = [];
+      hintCurrent = null;
       closeItemMenu();
     }
   }
 
   function showHint(text, seconds) {
     hintNext = null;
+    // A plain hint replaces any stale first-raid guide card still queued.
+    if (hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
+    hintCurrent = { text: text, seconds: seconds };
     el.hint.textContent = text;
-    el.hint.classList.remove('hidden', 'fading', 'region', 'discover');
+    el.hint.classList.remove('hidden', 'fading', 'region', 'discover', 'guide');
     el.hint.style.removeProperty('--rc');
     el.hint.style.removeProperty('--dc');
     hintTimer = seconds;
@@ -786,7 +806,11 @@
     else el.hint.textContent = entry.text || '';
     el.hint.classList.remove('hidden', 'fading', 'region');
     el.hint.classList.toggle('discover', !!entry.discover);
+    el.hint.classList.toggle('guide', !!entry.guide);
     if (entry.discover) {
+      el.hint.style.setProperty('--dc', entry.color || '#ffd166');
+      el.hint.style.removeProperty('--rc');
+    } else if (entry.guide) {
       el.hint.style.setProperty('--dc', entry.color || '#ffd166');
       el.hint.style.removeProperty('--rc');
     } else {
@@ -797,6 +821,7 @@
     hintFade = 0;
     hintVisible = true;
     hintNext = null;
+    hintCurrent = entry;
     positionHint();
   }
 
@@ -820,8 +845,9 @@
       if (hintVisible && hintTimer > 0) { hintQueue.push(entry); return; }
       defer = false;
     }
-    if (hintVisible && hintTimer > 0 && hintNext) {
-      hintQueue.push({ text: hintNext.text, seconds: hintNext.seconds });
+    if (hintVisible && hintTimer > 0) {
+      if (hintNext) hintQueue.push(hintNext);
+      if (el.hint.classList.contains('guide') && hintCurrent) hintQueue.push(hintCurrent);
     }
     hintNext = null;
     showQueuedHint(entry);
@@ -832,7 +858,7 @@
   // An optional follow-up hint is shown once the banner expires. When
   // `discover` carries a first-discovery award, the banner reads
   // "You have discovered ..." with the icon and Agility XP reward.
-  function showRegionBanner(b, thenText, thenSeconds, discover) {
+  function showRegionBanner(b, thenText, thenSeconds, discover, thenEntry) {
     if (!el.hint || !b) return;
     if (discover) {
       el.hint.innerHTML = discoveryBannerHtml({
@@ -845,14 +871,38 @@
       el.hint.classList.remove('discover');
       el.hint.style.removeProperty('--dc');
     }
-    el.hint.classList.remove('hidden', 'fading');
+    el.hint.classList.remove('hidden', 'fading', 'guide');
     el.hint.classList.add('region');
     el.hint.style.setProperty('--rc', b.labelColor || '#ffe066');
     hintTimer = discover ? 3.8 : 3.2;
     hintFade = 0;
     hintVisible = true;
+    hintCurrent = { region: true, name: b.name, seconds: hintTimer };
     hintNext = thenText ? { text: thenText, seconds: thenSeconds || 6 } : null;
+    if (thenEntry) {
+      if (thenText) hintQueue.push(thenEntry);
+      else hintNext = thenEntry;
+    }
     positionHint();
+  }
+
+  // Show a first-raid guide card. `defer` lets a live region or discovery
+  // banner finish its beat first: the new guide becomes the banner's follow-up
+  // (replacing any stale follow-up guide), and stale queued guide cards are
+  // dropped so a completed step can never resurface. Otherwise the card
+  // replaces whatever hint is on screen immediately.
+  function showGuideEntry(entry, defer) {
+    if (!el.hint || !entry) return;
+    const bannerLive = hintVisible && hintTimer > 0 &&
+      (el.hint.classList.contains('region') || el.hint.classList.contains('discover'));
+    if (defer && bannerLive) {
+      hintQueue = hintQueue.filter(function (q) { return !q.guide; });
+      hintQueue.push(entry);
+      hintNext = null;
+      return;
+    }
+    hintNext = null;
+    showQueuedHint(entry);
   }
 
   function fadeHint() {
@@ -874,7 +924,8 @@
         if (hintNext) {
           const nx = hintNext;
           hintNext = null;
-          showHint(nx.text, nx.seconds);
+          if (nx && (nx.guide || nx.discover || nx.html)) showQueuedHint(nx);
+          else showHint(nx.text, nx.seconds);
         } else if (hintQueue.length) {
           showQueuedHint(hintQueue.shift());
         } else {
@@ -886,7 +937,8 @@
       if (hintFade <= 0) {
         hintFade = 0;
         el.hint.classList.add('hidden');
-        el.hint.classList.remove('fading', 'discover');
+        el.hint.classList.remove('fading', 'discover', 'guide');
+        hintCurrent = null;
       }
     }
   }
@@ -1362,6 +1414,14 @@
 
   function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
     if (!mmCtx || !world || !world.minimap) return;
+    // The minimap repaint (fog, gradient rings, markers, loot pins) is the
+    // heaviest DOM-canvas work each frame. On touch devices throttle it to
+    // ~11 Hz; desktop keeps the full-rate redraw.
+    const touchUI = document.body.classList.contains('touch-ui');
+    if (touchUI && lastMinimapDrawTime >= 0 && time >= 0) {
+      if (time - lastMinimapDrawTime < 0.09 && time >= lastMinimapDrawTime) return;
+    }
+    lastMinimapDrawTime = time;
     const c = mmCtx;
     const s = world.minimapS || MM_S;
     const y0 = world.minimapY0 !== undefined ? world.minimapY0 : MM_Y0;
@@ -2369,6 +2429,12 @@
     showHint,
     showRegionBanner,
     showDiscovery,
+    showGuideEntry,
+    queueHint: function (entry) {
+      if (!el.hint || !entry) return;
+      if (!hintVisible || hintTimer <= 0) showQueuedHint(entry);
+      else hintQueue.push(entry);
+    },
     tick,
     updateTitleCareer,
     showResult,

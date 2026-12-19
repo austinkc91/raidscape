@@ -75,7 +75,7 @@
   RS.ZONE_TIERS = {
     safe: {
       rank: 0, label: 'SAFE', color: '#8fe4a0',
-      enemyMul: 0.80, enemyMulDeep: 1.00,
+      enemyMul: 0.75, enemyMulDeep: 0.95,
       eliteBoost: false,
       champCut: 0.06, champCutDeep: 0.12,
       eliteCut: 0.14, eliteCutDeep: 0.28,
@@ -401,7 +401,10 @@
   // own lairs in RS.BOSS_LAIRS and spawn separately.
   RS.MOB_CAMPS = [
     // Camps (pack grounds)
-    { id: 'camp_starter',   kind: 'camp', name: 'Wayfarer Camp',      x: 12360, y: 8460,  radius: 180 },
+    // The starter camp is the gentlest first fight: two light foes, no cultist
+    // ranged burst, so a brand-new raider can win it with the starter wand.
+    { id: 'camp_starter',   kind: 'camp', name: 'Wayfarer Camp',      x: 12360, y: 8460,  radius: 180,
+      roster: [{ type: 'goblin', count: 2 }, { type: 'skeleton', count: 1 }] },
     { id: 'camp_mossback',  kind: 'camp', name: 'Mossback Camp',      x: 10100, y: 4700,  radius: 190 },
     { id: 'camp_emberdeep', kind: 'camp', name: 'Emberdeep Camp',     x: 15600, y: 5400,  radius: 190 },
     { id: 'camp_eastroad',  kind: 'camp', name: 'Eastroad Camp',      x: 21000, y: 6300,  radius: 190 },
@@ -1037,38 +1040,38 @@
   RS.ENEMY_TYPES = {
     skeleton: {
       name: 'Crypt Skeleton', kind: 'skeleton',
-      hp: 44, r: 14, speed: 205, accel: 1200, turn: 9,
+      hp: 40, r: 14, speed: 205, accel: 1200, turn: 9,
       sight: 440, fov: 2.4, closeSense: 80, loseTime: 3.2,
       alertRadius: 520, knockResist: 0.55, lootTier: 1,
       attack: {
         kind: 'ranged', range: 320, keepMin: 110, keepMax: 200,
-        damage: 5, cooldown: 1.1, burst: 2, burstGap: 0.12, accuracy: 0.8,
+        damage: 4, cooldown: 1.1, burst: 2, burstGap: 0.12, accuracy: 0.8,
         boltSpeed: 760, spread: 0.1, boltR: 3.2, glow: '#e8dcc0',
       },
     },
     zombie: {
       name: 'Hollow Zombie', kind: 'zombie',
-      hp: 52, r: 15, speed: 130, accel: 700, turn: 4.5,
+      hp: 48, r: 15, speed: 130, accel: 700, turn: 4.5,
       sight: 340, fov: 2.4, closeSense: 96, loseTime: 4.2,
       alertRadius: 440, knockResist: 0.3, lootTier: 1,
       attack: {
         kind: 'melee', range: 78, reach: 64, windup: 0.34, cooldown: 1.4,
-        damage: 11, lunge: 16, accuracy: 0.72,
+        damage: 10, lunge: 16, accuracy: 0.72,
       },
     },
     goblin: {
       name: 'Crypt Goblin', kind: 'goblin',
-      hp: 26, r: 12, speed: 215, accel: 1600, turn: 10,
+      hp: 24, r: 12, speed: 215, accel: 1600, turn: 10,
       sight: 380, fov: 2.6, closeSense: 70, loseTime: 2.8,
       alertRadius: 480, knockResist: 0.8, lootTier: 1,
       attack: {
         kind: 'melee', range: 72, reach: 60, windup: 0.2, cooldown: 0.85,
-        damage: 6, lunge: 24, accuracy: 0.8,
+        damage: 5, lunge: 24, accuracy: 0.8,
       },
     },
     spider: {
       name: 'Giant Spider', kind: 'spider',
-      hp: 30, r: 13, speed: 245, accel: 2000, turn: 11,
+      hp: 26, r: 13, speed: 245, accel: 2000, turn: 11,
       sight: 340, fov: 2.8, closeSense: 78, loseTime: 2.5,
       alertRadius: 440, knockResist: 0.75, lootTier: 1,
       attack: {
@@ -1078,33 +1081,33 @@
     },
     raider: {
       name: 'Hostile Scavenger', kind: 'raider',
-      hp: 70, r: 15, speed: 192, accel: 1400, turn: 9,
+      hp: 64, r: 15, speed: 192, accel: 1400, turn: 9,
       sight: 480, fov: 2.5, closeSense: 92, loseTime: 3.4,
       alertRadius: 520, knockResist: 0.6, lootTier: 2,
       attack: {
         kind: 'melee', range: 92, reach: 70, windup: 0.28, cooldown: 1.15,
-        damage: 13, lunge: 18, accuracy: 0.84,
+        damage: 12, lunge: 18, accuracy: 0.84,
       },
     },
     wraith: {
       name: 'Hollow Wraith', kind: 'wraith',
-      hp: 34, r: 13, speed: 198, accel: 1150, turn: 8,
+      hp: 30, r: 13, speed: 198, accel: 1150, turn: 8,
       sight: 430, fov: 2.5, closeSense: 82, loseTime: 3.0,
       alertRadius: 520, knockResist: 0.7, lootTier: 1,
       attack: {
         kind: 'ranged', range: 380, keepMin: 150, keepMax: 250,
-        damage: 6, cooldown: 1.25, burst: 2, burstGap: 0.11, accuracy: 0.82,
+        damage: 5, cooldown: 1.25, burst: 2, burstGap: 0.11, accuracy: 0.82,
         boltSpeed: 690, spread: 0.085, boltR: 4, glow: '#a98cff',
       },
     },
     cultist: {
       name: 'Ash Cultist', kind: 'cultist',
-      hp: 58, r: 14, speed: 198, accel: 1500, turn: 9,
+      hp: 52, r: 14, speed: 198, accel: 1500, turn: 9,
       sight: 480, fov: 2.1, closeSense: 70, loseTime: 3.6,
       alertRadius: 560, knockResist: 0.5, lootTier: 2,
       attack: {
         kind: 'ranged', range: 430, keepMin: 190, keepMax: 340,
-        damage: 8, cooldown: 1.5, burst: 3, burstGap: 0.13, accuracy: 0.85,
+        damage: 7, cooldown: 1.5, burst: 3, burstGap: 0.13, accuracy: 0.85,
         boltSpeed: 780, spread: 0.075, boltR: 3.5, glow: '#ff6b8e',
       },
     },

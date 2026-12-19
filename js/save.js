@@ -3,7 +3,11 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 13;
+  const VERSION = 14;
+  const ONBOARDING_STEPS = ['move', 'attack', 'loot', 'extract'];
+  function freshOnboarding() {
+    return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
+  }
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function defaultSkills() {
@@ -67,6 +71,7 @@
       lore: {},
       explored: {},
       discoveries: {},
+      onboarding: freshOnboarding(),
       stash: cloneStarter(),
       loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
     };
@@ -358,8 +363,74 @@
       }
     }
 
+    // First-time onboarding progress (v14). Saved so the guided first raid
+    // never repeats a step the raider has already done, and never appears
+    // again once the tutorial is finished. Legacy saves with prior
+    // extractions are treated as completed so veterans aren't interrupted.
+    const onb = raw.onboarding && typeof raw.onboarding === 'object' ? raw.onboarding : null;
+    if (onb) {
+      if (onb.completed === true) out.onboarding.completed = true;
+      const st = onb.steps && typeof onb.steps === 'object' ? onb.steps : null;
+      if (st) {
+        for (let i = 0; i < ONBOARDING_STEPS.length; i++) {
+          const k = ONBOARDING_STEPS[i];
+          if (st[k] === true) out.onboarding.steps[k] = true;
+        }
+      }
+    }
+    if (out.stats.extractions > 0) {
+      out.onboarding.completed = true;
+      for (let i = 0; i < ONBOARDING_STEPS.length; i++) out.onboarding.steps[ONBOARDING_STEPS[i]] = true;
+    } else if (out.stats.raids > 0) {
+      // Returning raiders who haven't extracted yet keep only the steps they
+      // haven't demonstrated; fresh saves start the full guided raid.
+      out.onboarding.steps.move = true;
+      if (out.stats.kills > 0) out.onboarding.steps.attack = true;
+      if (out.stats.lootExtracted > 0 || out.stats.crafted > 0) out.onboarding.steps.loot = true;
+    }
+
     out.version = VERSION;
     return out;
+  }
+
+  // ------------------------------------------------------------ onboarding
+  function onboardingState() {
+    if (!data.onboarding || typeof data.onboarding !== 'object') data.onboarding = freshOnboarding();
+    if (!data.onboarding.steps || typeof data.onboarding.steps !== 'object') data.onboarding.steps = freshOnboarding().steps;
+    return data.onboarding;
+  }
+  function getOnboardingSteps() {
+    const ob = onboardingState();
+    return {
+      move: !!ob.steps.move, attack: !!ob.steps.attack,
+      loot: !!ob.steps.loot, extract: !!ob.steps.extract,
+    };
+  }
+  function isOnboardingComplete() {
+    const ob = onboardingState();
+    return ob.completed === true;
+  }
+  function markOnboardingStep(key) {
+    if (ONBOARDING_STEPS.indexOf(key) === -1) return false;
+    const ob = onboardingState();
+    if (ob.steps[key]) return false;
+    ob.steps[key] = true;
+    save();
+    return true;
+  }
+  function completeOnboarding() {
+    const ob = onboardingState();
+    if (ob.completed) return false;
+    ob.completed = true;
+    for (let i = 0; i < ONBOARDING_STEPS.length; i++) ob.steps[ONBOARDING_STEPS[i]] = true;
+    save();
+    return true;
+  }
+  function resetOnboarding() {
+    const ob = onboardingState();
+    ob.completed = false;
+    ob.steps = freshOnboarding().steps;
+    save();
   }
 
   // Lore journal reads persist across raids. Returns true only the first time
@@ -675,6 +746,11 @@
     getDiscoveries,
     getExplored,
     setExplored,
+    isOnboardingComplete,
+    getOnboardingSteps,
+    markOnboardingStep,
+    completeOnboarding,
+    resetOnboarding,
     resetSave,
     stashCount,
     stashCountAny,
