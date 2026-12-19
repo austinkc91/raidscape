@@ -558,12 +558,29 @@
   // -------------------------------------------------------------- update
   function onStep(p) {
     RS.Audio.step(p.sprinting);
+    const a = p.angle || 0;
+    const wp = p.walkPhase || 0;
     const s = Math.max(1, p.speed);
+    const stride = Math.min(1.25, Math.max(0.25, p.speed / 252));
+    // Dust puffs kick up at the foot that is swinging forward this step:
+    // left foot is local -z, right foot +z; forward along the facing.
+    const swing = Math.sin(wp);
+    const side = swing > 0 ? -1 : 1;
+    const fwd = 88 * Math.sin(Math.max(0.12, Math.abs(swing)) * 0.45 * stride) * 0.86;
+    const fx = p.x + Math.cos(a) * fwd - side * 11 * Math.sin(a);
+    const fy = p.y + Math.sin(a) * fwd + side * 11 * Math.cos(a);
     RS.Render.spawnDust(
-      p.x - (p.vx / s) * 12 + (Math.random() - 0.5) * 8,
-      p.y - (p.vy / s) * 12 + (Math.random() - 0.5) * 8,
+      fx + (Math.random() - 0.5) * 6,
+      fy + (Math.random() - 0.5) * 6,
       p.vx / s, p.vy / s
     );
+    if (p.sprinting) {
+      RS.Render.spawnDust(
+        fx - Math.cos(a) * 16 + (Math.random() - 0.5) * 8,
+        fy - Math.sin(a) * 16 + (Math.random() - 0.5) * 8,
+        p.vx / s, p.vy / s
+      );
+    }
   }
 
   function updateRaid(dt) {

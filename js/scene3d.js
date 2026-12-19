@@ -16,7 +16,7 @@
   const PITCH = 54 * Math.PI / 180;
   const FOV = 40;
   const BASE_DIST = 1085;
-  const PLAYER_H = 168;
+  const PLAYER_H = 174;   // hooded head top of the articulated rig (world px)
   const WATER_Y = -14;
   const CELL = 240;
   const CHUNK = 3000;
@@ -71,6 +71,22 @@
   const _Y = new THREE.Vector3(0, 1, 0);
   const _X = new THREE.Vector3(1, 0, 0);
   const _Z = new THREE.Vector3(0, 0, 1);
+  const _DOWN = new THREE.Vector3(0, -1, 0);
+  // Scratch vectors/quaternions for the articulated player rig animation.
+  const _pv1 = new THREE.Vector3();
+  const _pv2 = new THREE.Vector3();
+  const _pv3 = new THREE.Vector3();
+  const _pv4 = new THREE.Vector3();
+  const _pv5 = new THREE.Vector3();
+  const _pv6 = new THREE.Vector3();
+  const _pq1 = new THREE.Quaternion();
+  const _pq2 = new THREE.Quaternion();
+  const _pq3 = new THREE.Quaternion();
+  const _pq4 = new THREE.Quaternion();
+  const _pq5 = new THREE.Quaternion();
+  const _pe1 = new THREE.Euler();
+  const _pe2 = new THREE.Euler();
+  const _pe3 = new THREE.Euler();
   const _cullFrustum = new THREE.Frustum();
   const _cullBox = new THREE.Box3();
 
@@ -4865,21 +4881,746 @@
   }
 
   // ================================================= player model
-  function buildPlayerGeo() {
+  // Articulated low-poly OSRS adventurer. A jointed rig (hips/torso, head,
+  // arms, legs, cloak, satchel) with a weapon family (wands, orbs, staves,
+  // tomes, swords, scimitars, axes, maces, bows) and an armour-matched shield
+  // that swap with the equipped loadout. All motion is procedural (idle breath,
+  // walk/run stride, footfall, melee windup/follow-through, spell cast thrust &
+  // recoil, bow draw/release, hit flinch, death collapse).
+  const PLAYER_HIP_Y = 88;
+  const PLAYER_HEAD_Y = 50;            // torso-local neck pivot
+  const PLAYER_SHOULDER_Y = 40;
+  const PLAYER_SHOULDER_Z = 23;
+  const PLAYER_UPPER = 30;
+  const PLAYER_FOREARM = 26;
+  const PLAYER_THIGH = 44;
+  const PLAYER_SKIN = '#e8b98a';
+  const PLAYER_SHOULDER_L = new THREE.Vector3(0, PLAYER_SHOULDER_Y, -PLAYER_SHOULDER_Z);
+  const PLAYER_SHOULDER_R = new THREE.Vector3(0, PLAYER_SHOULDER_Y, PLAYER_SHOULDER_Z);
+  const PLAYER_ARMOR_TINT = {
+    vest: '#8a6238', rig: '#8f98a8', plates: '#4c6fa8', exo: '#7c5cc4', titan: '#d9a441'
+  };
+  const PLAYER_WEAPON_CACHE = {};
+  // Bow geometry constants: grip at origin, limbs arc back to tips at -24.
+  const BOW_RAD = 48;
+  const BOW_ARC = Math.PI / 3;
+  const BOW_TIP_X = -BOW_RAD + BOW_RAD * Math.cos(BOW_ARC);
+  const BOW_TIP_Y = BOW_RAD * Math.sin(BOW_ARC);
+  const BOW_DRAW = 22;
+
+  function shadeHex(hex, f) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#') return hex;
+    let h = hex.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    const target = f >= 0 ? 255 : 0;
+    const a = Math.abs(f);
+    function h2(v) {
+      const c = Math.round(v + (target - v) * a);
+      return ('0' + Math.min(255, Math.max(0, c)).toString(16)).slice(-2);
+    }
+    return '#' + h2(r) + h2(g) + h2(b);
+  }
+
+  function playerArmorInfo(armorDef) {
+    const raw = armorDef && armorDef.id ? String(armorDef.id) : '';
+    const k = raw.indexOf('~');
+    const id = raw ? (k >= 0 ? raw.slice(0, k) : raw) : null;
+    const base = id ? (PLAYER_ARMOR_TINT[id] || '#8a6238') : '#7b5a34';
+    let rarity = '#d9a24b';
+    if (armorDef && RS.RARITY) rarity = (RS.RARITY[armorDef.rarity] || RS.RARITY.common).color || '#d9a24b';
+    return { id: id, base: base, light: shadeHex(base, 0.28), dark: shadeHex(base, -0.34), trim: '#d9a24b', rarity: rarity };
+  }
+
+  function extrudeGeo(shape, depth) {
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false, curveSegments: 3 });
+    geo.translate(0, 0, -depth / 2);
+    return geo;
+  }
+
+  // ---- torso (hips origin; y=0 at the hip line, shoulders at y=40) ---------
+  function buildPlayerTorsoGeo(armorDef) {
+    const A = playerArmorInfo(armorDef);
+    const armored = !!A.id;
     const parts = [];
-    parts.push(part(new THREE.ConeGeometry(36, 84, 7, 1), '#3860cc', 0, 42, 0));
-    parts.push(part(new THREE.CylinderGeometry(33, 34, 9, 7, 1), '#e8b84a', 0, 72, 0));
-    parts.push(part(new THREE.CylinderGeometry(18, 25, 34, 7, 1), '#4a75da', 0, 94, 0));
-    parts.push(part(new THREE.CylinderGeometry(7, 7, 30, 5, 1), '#4a75da', 0, 94, 23, 0, 0, 0.45));
-    parts.push(part(new THREE.CylinderGeometry(7, 7, 30, 5, 1), '#4a75da', 0, 94, -23, 0, 0, -0.45));
-    parts.push(part(new THREE.SphereGeometry(12, 8, 6), '#f3cfa6', 0, 122, 0));
-    parts.push(part(new THREE.CylinderGeometry(24, 26, 5, 7, 1), '#3359b8', 0, 132, 0));
-    parts.push(part(new THREE.ConeGeometry(20, 36, 7, 1), '#2a4fa8', 0, 150, 0));
-    parts.push(part(new THREE.CylinderGeometry(3.5, 4.5, 120, 6, 1), '#8a6a3a', 20, 60, -14, 0, 0, -0.12));
-    parts.push(part(new THREE.SphereGeometry(9, 8, 6), '#ffe27a', 14, 123, -14));
-    parts.push(part(new THREE.CylinderGeometry(30, 32, 3, 7, 1), '#2b49a0', 0, 82, 0));
+    // Breeches and leather belt with buckle.
+    parts.push(part(new THREE.CylinderGeometry(14.5, 16.5, 16, 8, 1), '#3d4a2a', 0, 2, 0, 0, 0, 0, 0.98, 1, 1.05));
+    parts.push(part(new THREE.BoxGeometry(33.2, 6, 40), '#7a5330', 0, 9.5, 0));
+    parts.push(part(new THREE.BoxGeometry(33.8, 1.6, 40.6), A.trim, 0, 12.2, 0));
+    parts.push(part(new THREE.BoxGeometry(2.2, 6.6, 9), '#e6b84f', 17.2, 9.5, 0));
+    parts.push(part(new THREE.BoxGeometry(2.6, 4.4, 5.4), '#7a5330', 17.5, 9.5, 0));
+
+    // Tunic / breastplate body.
+    parts.push(part(new THREE.CylinderGeometry(21, 18.4, 33, 8, 1), armored ? A.base : '#7b5a34', 0, 27.5, 0, 0, 0, 0, 0.85, 1, 1.08));
+    if (armored) {
+      parts.push(part(new THREE.CylinderGeometry(21.4, 19.6, 25, 8, 1), A.light, 0, 30, 0, 0, 0, 0, 0.9, 1, 1.085));
+      parts.push(part(new THREE.BoxGeometry(4, 19, 22), A.base, 17.6, 30, 0));
+      for (let b = 0; b < 3; b++) {
+        parts.push(part(new THREE.BoxGeometry(1.6, 1.8, 22), A.light, 19.4, 23 + b * 7, 0));
+      }
+      parts.push(part(new THREE.BoxGeometry(4, 21, 24), A.dark, -17.6, 29, 0));
+      parts.push(part(new THREE.OctahedronGeometry(5.0, 0), A.trim, 19.5, 33, 0, 0, 0, 0, 0.42, 1.0, 1.0));
+      parts.push(part(new THREE.OctahedronGeometry(4.2, 0), A.rarity, 20.3, 33, 0, 0, 0, 0, 0.38, 1.0, 1.0));
+      parts.push(part(new THREE.CylinderGeometry(9.4, 10.4, 5, 8, 1), A.light, 0, 43.6, 0, 0, 0, 0, 0.86, 1, 1.08));
+    } else {
+      parts.push(part(new THREE.BoxGeometry(2.2, 8, 36), '#5a4326', 17.2, 28, 0, 0.62, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(2.8, 2.8, 7), '#e6b84f', 18.6, 31, 0, 0, 0, 0));
+      parts.push(part(new THREE.CylinderGeometry(9.6, 11.0, 5, 7, 1), '#3c6a3c', 0, 44.2, 0, 0, 0, 0, 0.86, 1, 1.08));
+    }
+
+    // Shoulder pads (leather or matching plate pauldrons).
+    for (let side = -1; side <= 1; side += 2) {
+      const z = side * 21;
+      parts.push(part(new THREE.SphereGeometry(9.2, 7, 5), armored ? A.base : '#6a5030', 0, 40.6, z, 0, 0, 0, 1.0, 0.94, 1.04));
+      parts.push(part(new THREE.BoxGeometry(7, 3.4, 12), armored ? A.light : '#8a6a42', 2.4, 43.2, z));
+      parts.push(part(new THREE.BoxGeometry(2.2, 2.2, 13), A.trim, 5.8, 42.4, z));
+    }
+
+    // Neck.
+    parts.push(part(new THREE.CylinderGeometry(5.8, 6.6, 9, 6, 1), PLAYER_SKIN, 0, 47, 0));
+
+    // Satchel pack on the back.
+    parts.push(part(new THREE.BoxGeometry(11, 19, 19), '#6b4d2c', -25.5, 27, 0));
+    parts.push(part(new THREE.BoxGeometry(12, 5.5, 20), '#8a6238', -25.7, 35.6, 0));
+    parts.push(part(new THREE.BoxGeometry(3.2, 4.4, 4.4), '#e6b84f', -31.4, 34, 0));
+    parts.push(part(new THREE.BoxGeometry(4, 11, 3.2), '#4f3a22', -25.4, 19, 7.4, 0, 0, 0.12));
+    parts.push(part(new THREE.BoxGeometry(4, 11, 3.2), '#4f3a22', -25.4, 19, -7.4, 0, 0, 0.12));
     return mergeParts(parts);
   }
+
+  // ---- head (origin at the neck pivot) -------------------------------------
+  function buildPlayerHeadGeo() {
+    const parts = [];
+    parts.push(part(new THREE.SphereGeometry(14.2, 7, 5), PLAYER_SKIN, 1.2, 12.5, 0, 0, 0, 0, 0.92, 1.0, 0.9));
+    parts.push(part(new THREE.BoxGeometry(2.6, 4.2, 3.0), '#1f160c', 13.6, 14.0, 5.0));
+    parts.push(part(new THREE.BoxGeometry(2.6, 4.2, 3.0), '#1f160c', 13.6, 14.0, -5.0));
+    parts.push(part(new THREE.BoxGeometry(1.7, 1.5, 5.6), '#4a3520', 13.4, 17.1, 4.9));
+    parts.push(part(new THREE.BoxGeometry(1.7, 1.5, 5.6), '#4a3520', 13.4, 17.1, -4.9));
+    parts.push(part(new THREE.BoxGeometry(3.6, 5, 3.4), '#d3a176', 14.5, 11.2, 0));
+    parts.push(part(new THREE.BoxGeometry(6.4, 5.4, 12.4), '#5a3e24', 10.3, 2.4, 0));
+    parts.push(part(new THREE.BoxGeometry(4.0, 3.6, 6.4), '#d3a176', 12.6, 6.8, 0));
+    // Hooded cowl: dome over the crown, gold circlet rim, back drape, peak.
+    parts.push(part(new THREE.SphereGeometry(15.4, 7, 4, 0, TAU, 0, Math.PI * 0.56), '#3c6a3c', -2.0, 17.4, 0, 0, 0, 0, 1.0, 1.08, 1.02));
+    parts.push(part(new THREE.TorusGeometry(15.7, 1.25, 4, 10), '#d9a24b', -2.0, 17.4, 0, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.SphereGeometry(14.5, 6, 4), '#336030', -6.4, 8.6, 0, 0, 0, 0, 0.85, 1.32, 1.05));
+    parts.push(part(new THREE.ConeGeometry(5.4, 8, 5, 1), '#2f5a30', -4.2, 32.4, 0, 0, 0, 0.34));
+    return mergeParts(parts);
+  }
+
+  // ---- limbs (pivot at origin, limb extends along -Y) ----------------------
+  function buildPlayerUpperArmGeo(armorDef) {
+    const A = playerArmorInfo(armorDef);
+    const sleeve = A.id ? shadeHex(A.base, -0.22) : '#6e5430';
+    return mergeParts([
+      part(new THREE.CylinderGeometry(8.0, 6.4, PLAYER_UPPER, 6, 1), sleeve, 0, -PLAYER_UPPER / 2, 0),
+      part(new THREE.CylinderGeometry(8.4, 8.4, 4, 6, 1), A.trim, 0, -3.2, 0)
+    ]);
+  }
+
+  function buildPlayerForearmGeo(armorDef) {
+    const A = playerArmorInfo(armorDef);
+    const sleeve = A.id ? shadeHex(A.base, -0.12) : '#7b5c34';
+    return mergeParts([
+      part(new THREE.CylinderGeometry(6.3, 5.3, PLAYER_FOREARM, 6, 1), sleeve, 0, -PLAYER_FOREARM / 2, 0),
+      part(new THREE.CylinderGeometry(6.8, 6.3, 8, 6, 1), '#6b4a2c', 0, -19.5, 0),
+      part(new THREE.CylinderGeometry(6.9, 6.9, 2.4, 6, 1), A.trim, 0, -22.5, 0)
+    ]);
+  }
+
+  function buildPlayerHandGeo() {
+    return mergeParts([
+      part(new THREE.SphereGeometry(6.0, 6, 4), PLAYER_SKIN, 0, -3.4, 0, 0, 0, 0, 1.0, 1.12, 0.95),
+      part(new THREE.CylinderGeometry(6.5, 6.5, 3, 6, 1), '#6b4a2c', 0, 0.6, 0)
+    ]);
+  }
+
+  function buildPlayerThighGeo() {
+    return mergeParts([
+      part(new THREE.CylinderGeometry(8.8, 7.4, PLAYER_THIGH, 6, 1), '#3f4a2c', 0, -PLAYER_THIGH / 2, 0),
+      part(new THREE.CylinderGeometry(9.1, 9.1, 4, 6, 1), '#2f381f', 0, -6, 0)
+    ]);
+  }
+
+  function buildPlayerShinGeo() {
+    return mergeParts([
+      part(new THREE.CylinderGeometry(7.2, 6.1, 34, 6, 1), '#4b5a34', 0, -17, 0),
+      part(new THREE.CylinderGeometry(7.7, 7.5, 7, 6, 1), '#5a4226', 0, -32, 0),
+      part(new THREE.CylinderGeometry(7.8, 7.8, 2.2, 6, 1), '#c9a455', 0, -29.5, 0),
+      part(new THREE.BoxGeometry(20, 8.4, 11.5), '#4a3520', 4, -38.8, 0),
+      part(new THREE.BoxGeometry(21, 2.6, 12), '#2c1e10', 4, -42.7, 0),
+      part(new THREE.BoxGeometry(5.4, 4.4, 11.5), '#3b2b18', 13.4, -40.2, 0)
+    ]);
+  }
+
+  // ---- cloak (origin at the shoulder pivot; hangs to the hip line) ----------
+  function buildPlayerCloakGeo() {
+    return mergeParts([
+      part(new THREE.CylinderGeometry(16, 21, 48, 6, 1), '#3a6a3e', 0, -24, 0, 0, 0, 0, 0.34, 1, 1.06),
+      part(new THREE.CylinderGeometry(21.2, 21.2, 3.2, 6, 1), '#2e5632', 0, -43, 0, 0, 0, 0, 0.36, 1, 1.07),
+      part(new THREE.CylinderGeometry(21.5, 21.5, 2.2, 6, 1), '#c9a455', 0, -46.4, 0, 0, 0, 0, 0.36, 1, 1.07),
+      part(new THREE.SphereGeometry(14, 6, 4), '#336030', 0, 0, 0, 0, 0, 0, 0.5, 0.8, 1.05)
+    ]);
+  }
+
+  // ---- shield (profile in XY extruded along Z, rotated to face +X) ----------
+  function shieldOutline(inset) {
+    const k = inset;
+    const s = new THREE.Shape();
+    s.moveTo(-13 * k, 18.5 * k);
+    s.quadraticCurveTo(0, 21.5 * k, 13 * k, 18.5 * k);
+    s.quadraticCurveTo(15.8 * k, 17 * k, 15.4 * k, 10 * k);
+    s.lineTo(14.4 * k, -4 * k);
+    s.quadraticCurveTo(12 * k, -12 * k, 0, -23.5 * k);
+    s.quadraticCurveTo(-12 * k, -12 * k, -14.4 * k, -4 * k);
+    s.lineTo(-15.4 * k, 10 * k);
+    s.quadraticCurveTo(-15.8 * k, 17 * k, -13 * k, 18.5 * k);
+    s.closePath();
+    return s;
+  }
+
+  function buildShieldGeo(armorDef) {
+    const A = playerArmorInfo(armorDef);
+    const parts = [];
+    const rimGeo = extrudeGeo(shieldOutline(1.0), 2.2);
+    rimGeo.rotateY(Math.PI / 2);
+    parts.push(part(rimGeo, A.trim, 0, 0, 0));
+    const plateGeo = extrudeGeo(shieldOutline(0.86), 3.2);
+    plateGeo.rotateY(Math.PI / 2);
+    parts.push(part(plateGeo, shadeHex(A.base, 0.14), 0, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(1.3, 33, 2.4), A.trim, 1.9, -2, 0));
+    parts.push(part(new THREE.CylinderGeometry(6.4, 6.4, 1.5, 8, 1), '#e6b84f', 1.9, -1, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.SphereGeometry(5.2, 7, 5), A.rarity, 2.5, -1, 0));
+    parts.push(part(new THREE.SphereGeometry(1.9, 5, 4), '#e6b84f', 2.4, 14, 8.6));
+    parts.push(part(new THREE.SphereGeometry(1.9, 5, 4), '#e6b84f', 2.4, 14, -8.6));
+    parts.push(part(new THREE.BoxGeometry(2.2, 17, 5), '#4f3a22', -1.8, 4, 6.5));
+    parts.push(part(new THREE.BoxGeometry(2.2, 17, 5), '#4f3a22', -1.8, 4, -6.5));
+    return mergeParts(parts);
+  }
+
+  // ---- weapon templates (local: grip at origin, weapon along +X) -----------
+  function bowTipPoint(theta) {
+    return {
+      x: -BOW_RAD + BOW_RAD * Math.cos(theta),
+      y: BOW_RAD * Math.sin(theta)
+    };
+  }
+
+  function buildBowTemplate(id, glowCol) {
+    const isLong = id === 'longbow';
+    const isStorm = id === 'stormbow';
+    const wood = isLong ? '#c2b49c' : (isStorm ? '#5a4a78' : '#8a5a2c');
+    const woodDark = shadeHex(wood, -0.3);
+    const woodLight = shadeHex(wood, 0.25);
+    const accent = isStorm ? glowCol : (isLong ? '#e6d8b0' : '#e6b84f');
+    const parts = [];
+    const segs = 6;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < segs; i++) {
+        const t1 = (i / segs) * BOW_ARC;
+        const t2 = ((i + 1) / segs) * BOW_ARC;
+        const p1 = bowTipPoint(t1);
+        const p2 = bowTipPoint(t2);
+        const midx = (p1.x + p2.x) * 0.5;
+        const midy = (p1.y + p2.y) * 0.5 * side;
+        const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const ang = Math.atan2((p2.y - p1.y) * side, p2.x - p1.x);
+        parts.push(part(new THREE.BoxGeometry(len + 1.2, 4.8, 4.2), i % 2 ? woodLight : wood, midx, midy, 0, 0, 0, ang));
+      }
+      parts.push(part(new THREE.OctahedronGeometry(3.6, 0), accent, BOW_TIP_X, BOW_TIP_Y * side, 0));
+    }
+    parts.push(part(new THREE.BoxGeometry(11, 8.0, 6.4), '#6b4a2c', 0, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(11.8, 2.2, 6.8), accent, 0, 3.8, 0));
+    parts.push(part(new THREE.BoxGeometry(11.8, 2.2, 6.8), accent, 0, -3.8, 0));
+    parts.push(part(new THREE.BoxGeometry(4.2, 4.2, 4.2), woodDark, -4, 0, 0));
+    return {
+      geo: mergeParts(parts),
+      tip: { x: 6, y: 0, z: 0 },
+      float: null,
+      bow: true,
+      bowTips: { x: BOW_TIP_X, y: BOW_TIP_Y },
+      kind: 'ranged',
+      icon: 'bow',
+      glowCol: glowCol
+    };
+  }
+
+  function getWeaponTemplate(def) {
+    const id = (def && def.id) || 'staff';
+    const icon = (def && def.icon) || '';
+    const kind = (def && def.kind) || 'magic';
+    const glowCol = (def && def.glow) || '#c9a4ff';
+    const mk2 = id.indexOf('mk2') >= 0;
+    const cacheKey = id + '|' + icon + '|' + kind + '|' + glowCol;
+    if (PLAYER_WEAPON_CACHE[cacheKey]) return PLAYER_WEAPON_CACHE[cacheKey];
+
+    let tpl = null;
+    if (icon === 'sword') {
+      const parts = [];
+      parts.push(part(new THREE.CylinderGeometry(2.7, 3.0, 17, 5, 1), '#6b4a2c', -2, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.SphereGeometry(3.5, 5, 4), '#e6b84f', -10.5, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(4.4, 12, 7), '#d9a24b', 8.2, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(4.8, 5.4, 7.4), '#b8913d', 8.2, 0, 0));
+      const tipX = mk2 ? 74 : 68;
+      const shape = new THREE.Shape();
+      shape.moveTo(10, -2.5);
+      shape.lineTo(tipX - 16, -2.2);
+      shape.lineTo(tipX, 0);
+      shape.lineTo(tipX - 16, 2.2);
+      shape.lineTo(10, 2.5);
+      shape.closePath();
+      parts.push(part(extrudeGeo(shape, 2.2), mk2 ? '#e4e9f2' : '#d8dde4', 0, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(tipX - 26, 0.9, 2.4), '#f4f7fc', 10 + (tipX - 26) / 2, 0.6, 0));
+      parts.push(part(new THREE.OctahedronGeometry(mk2 ? 3.2 : 2.6, 0), glowCol, 8.2, 0, 3.6, 0, 0, 0, 0.6, 1, 1));
+      if (mk2) parts.push(part(new THREE.BoxGeometry(46, 0.8, 2.5), glowCol, 36, -0.5, 0, 0, 0, 0, 1, 1, 1));
+      tpl = { geo: mergeParts(parts), tip: { x: tipX, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+    } else if (icon === 'scimitar') {
+      const parts = [];
+      parts.push(part(new THREE.CylinderGeometry(2.7, 3.0, 16, 5, 1), '#6b4a2c', -2, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.SphereGeometry(3.4, 5, 4), '#e6b84f', -10.5, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(4.2, 9.5, 7), '#d9a24b', 8.2, 1.4, 0, 0, 0, 0.32));
+      const shape = new THREE.Shape();
+      shape.moveTo(10, -2.5);
+      shape.lineTo(32, -2.6);
+      shape.quadraticCurveTo(49, -1.8, 58, 5.6);
+      shape.quadraticCurveTo(61, 8.6, 59.5, 11.8);
+      shape.quadraticCurveTo(54, 8.4, 43, 5.6);
+      shape.quadraticCurveTo(27, 3.2, 10, 2.6);
+      shape.closePath();
+      parts.push(part(extrudeGeo(shape, 2.2), '#c8d8ec', 0, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(36, 1.0, 2.4), glowCol, 30, 1.2, 0, 0, 0, 0.3));
+      parts.push(part(new THREE.OctahedronGeometry(2.6, 0), glowCol, 8.2, 1.4, 3.6, 0, 0, 0, 0.6, 1, 1));
+      tpl = { geo: mergeParts(parts), tip: { x: 59, y: 10, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+    } else if (icon === 'axe') {
+      const parts = [];
+      parts.push(part(new THREE.CylinderGeometry(2.9, 2.6, 66, 5, 1), '#8a5a2c', 25, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.2, 3.2, 8, 6, 1), '#d9a24b', 9, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.2, 3.2, 6, 6, 1), '#5a4026', -4, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(4.6, 4.6, 8, 6, 1), '#d9a24b', 53, 0, 0, 0, 0, Math.PI / 2));
+      const shape = new THREE.Shape();
+      shape.moveTo(48, 0);
+      shape.lineTo(56, 0);
+      shape.quadraticCurveTo(57, 13, 72, 17.5);
+      shape.quadraticCurveTo(75.5, 8.5, 70, 0);
+      shape.quadraticCurveTo(75.5, -8.5, 72, -17.5);
+      shape.quadraticCurveTo(57, -13, 56, 0);
+      shape.closePath();
+      parts.push(part(extrudeGeo(shape, 2.4), '#cfd6df', 0, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(11, 1.6, 2.7), '#f2f5fa', 64, 0, 0));
+      parts.push(part(new THREE.OctahedronGeometry(3.0, 0), glowCol, 58, 0, 2.8, 0, 0, 0, 1, 1, 0.5));
+      tpl = { geo: mergeParts(parts), tip: { x: 72, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+    } else if (icon === 'mace') {
+      const parts = [];
+      parts.push(part(new THREE.CylinderGeometry(2.8, 2.5, 58, 5, 1), '#7a5a34', 21, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.2, 3.2, 7, 6, 1), '#d9a24b', 12, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.2, 3.2, 7, 6, 1), '#d9a24b', 42, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.IcosahedronGeometry(10.5, 0), '#b9b2a4', 56, 0, 0));
+      parts.push(part(new THREE.ConeGeometry(2.6, 9, 4, 1), '#8f8a7c', 56, 11.5, 0));
+      parts.push(part(new THREE.ConeGeometry(2.6, 9, 4, 1), '#8f8a7c', 56, -11.5, 0, 0, 0, Math.PI));
+      parts.push(part(new THREE.ConeGeometry(2.6, 9, 4, 1), '#8f8a7c', 56, 0, 11.5, Math.PI / 2, 0, 0));
+      parts.push(part(new THREE.ConeGeometry(2.6, 9, 4, 1), '#8f8a7c', 56, 0, -11.5, -Math.PI / 2, 0, 0));
+      parts.push(part(new THREE.ConeGeometry(3.0, 9, 4, 1), '#8f8a7c', 66.5, 0, 0, 0, 0, -Math.PI / 2));
+      parts.push(part(new THREE.OctahedronGeometry(3.2, 0), glowCol, 56, 0, 5.8, 0, 0, 0, 1, 1, 0.5));
+      tpl = { geo: mergeParts(parts), tip: { x: 67, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+    } else if (icon === 'wand' || icon === 'wand_glacial') {
+      const parts = [];
+      const shaftCol = icon === 'wand_glacial' ? '#a8c4d8' : '#8a5a2c';
+      parts.push(part(new THREE.CylinderGeometry(2.2, 2.7, 30, 5, 1), shaftCol, 6, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.0, 3.0, 6, 6, 1), '#5a4026', -4, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.1, 3.1, 4.5, 6, 1), '#d9a24b', 17, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.6, 3.6, 2.6, 6, 1), '#e6b84f', 20.5, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.OctahedronGeometry(4.6, 0), glowCol, 24.5, 0, 0, 0, 0, 0, 1, 1.1, 1));
+      parts.push(part(new THREE.OctahedronGeometry(2.2, 0), '#ffffff', 25.4, 0.5, 0, 0, 0, 0, 0.5, 1, 1));
+      tpl = { geo: mergeParts(parts), tip: { x: 25, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
+    } else if (icon === 'staff' || icon === 'staff_inferno' || icon === 'staff_void') {
+      const parts = [];
+      const shaftCol = icon === 'staff_void' ? '#6e5a7a' : (icon === 'staff_inferno' ? '#7a5230' : '#8a6a3a');
+      parts.push(part(new THREE.CylinderGeometry(3.0, 2.4, 126, 6, 1), shaftCol, 22, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.6, 3.6, 16, 6, 1), '#5a4026', 0, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.4, 3.4, 4.5, 6, 1), '#d9a24b', 10, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.4, 3.4, 4.5, 6, 1), '#d9a24b', 70, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(4.6, 4.0, 9, 6, 1), '#e6b84f', 84, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.BoxGeometry(17, 3.4, 3.4), '#d9a24b', 94, 6.8, 0, 0, 0, 0.52));
+      parts.push(part(new THREE.BoxGeometry(17, 3.4, 3.4), '#d9a24b', 94, -6.8, 0, 0, 0, -0.52));
+      parts.push(part(new THREE.OctahedronGeometry(8.2, 0), glowCol, 92, 0, 0, 0, 0, 0, 1, 1.15, 1));
+      parts.push(part(new THREE.OctahedronGeometry(3.4, 0), '#ffffff', 93, 0.5, 0, 0, 0, 0, 0.5, 1, 1));
+      tpl = { geo: mergeParts(parts), tip: { x: 92, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
+    } else if (icon === 'orb') {
+      const parts = [];
+      const orbGeo = mergeParts([
+        part(new THREE.IcosahedronGeometry(8.6, 1), glowCol, 0, 0, 0),
+        part(new THREE.SphereGeometry(4.2, 6, 4), '#ffffff', 2.4, 2.4, 0, 0, 0, 0, 0.6, 0.6, 0.6),
+        part(new THREE.TorusGeometry(12.5, 1.5, 4, 10), '#e6b84f', 0, 0, 0),
+        part(new THREE.SphereGeometry(2.2, 5, 4), '#ffe27a', 0, 12.5, 0),
+        part(new THREE.SphereGeometry(2.2, 5, 4), '#ffe27a', 0, -12.5, 0)
+      ]);
+      tpl = {
+        geo: mergeParts([part(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 3, 1), glowCol, 0, 0, 0)]),
+        tip: { x: 0, y: 0, z: 0 },
+        float: { geo: orbGeo, pos: { x: 17, y: 21, z: 0 }, glowPos: { x: 0, y: 0, z: 0 }, radius: 15, spin: 1.5, bobAmp: 2.6, bobRate: 2.2 },
+        bow: false, kind: 'magic', icon: icon, glowCol: glowCol
+      };
+    } else if (icon === 'tome') {
+      const tomeGeo = mergeParts([
+        part(new THREE.BoxGeometry(26, 2.4, 18), '#6b3f24', 0, 0, 0),
+        part(new THREE.BoxGeometry(23, 2.6, 15), '#f2e6c8', 0, 2.2, 0),
+        part(new THREE.BoxGeometry(2.2, 0.4, 14.6), '#8b6b3d', 0, 3.6, 0),
+        part(new THREE.BoxGeometry(2.8, 3.4, 18.2), '#d9a24b', 0, 1.2, 0),
+        part(new THREE.OctahedronGeometry(3.2, 0), glowCol, 0, 4.6, 0, 0, 0, 0, 1, 0.45, 1)
+      ]);
+      tpl = {
+        geo: mergeParts([part(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 3, 1), glowCol, 0, 0, 0)]),
+        tip: { x: 0, y: 0, z: 0 },
+        float: { geo: tomeGeo, pos: { x: 17, y: 22, z: 0 }, glowPos: { x: 0, y: 4.8, z: 0 }, radius: 13, spin: 0.8, bobAmp: 2.2, bobRate: 1.9 },
+        bow: false, kind: 'magic', icon: icon, glowCol: glowCol
+      };
+    } else if (icon === 'shortbow' || icon === 'longbow' || icon === 'stormbow') {
+      tpl = buildBowTemplate(id, glowCol);
+    } else if (kind === 'melee') {
+      // Unknown melee icon falls back to the sword profile.
+      const parts = [];
+      parts.push(part(new THREE.CylinderGeometry(2.7, 3.0, 17, 5, 1), '#6b4a2c', -2, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.SphereGeometry(3.5, 5, 4), '#e6b84f', -10.5, 0, 0));
+      parts.push(part(new THREE.BoxGeometry(4.4, 12, 7), '#d9a24b', 8.2, 0, 0));
+      const shape = new THREE.Shape();
+      shape.moveTo(10, -2.5); shape.lineTo(52, -2.2); shape.lineTo(68, 0); shape.lineTo(52, 2.2); shape.lineTo(10, 2.5); shape.closePath();
+      parts.push(part(extrudeGeo(shape, 2.2), '#d8dde4', 0, 0, 0));
+      parts.push(part(new THREE.OctahedronGeometry(2.6, 0), glowCol, 8.2, 0, 3.6, 0, 0, 0, 0.6, 1, 1));
+      tpl = { geo: mergeParts(parts), tip: { x: 68, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+    } else if (kind === 'ranged') {
+      tpl = buildBowTemplate(id, glowCol);
+    } else {
+      // Generic staff fallback for any other magic implement.
+      const parts = [];
+      parts.push(part(new THREE.CylinderGeometry(3.0, 2.4, 126, 6, 1), '#8a6a3a', 22, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.CylinderGeometry(3.6, 3.6, 16, 6, 1), '#5a4026', 0, 0, 0, 0, 0, Math.PI / 2));
+      parts.push(part(new THREE.OctahedronGeometry(8.2, 0), glowCol, 92, 0, 0, 0, 0, 0, 1, 1.15, 1));
+      tpl = { geo: mergeParts(parts), tip: { x: 92, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
+    }
+    tpl.cacheKey = cacheKey;
+    PLAYER_WEAPON_CACHE[cacheKey] = tpl;
+    return tpl;
+  }
+
+  // Death-pose weapon tilt: the fallen character's grip sits ~8.8 px above the
+  // ground, so a bulky weapon (e.g. the mace head) would poke through the
+  // terrain if held flat. Pitch the weapon about its local Y axis just enough
+  // that its lowest vertex rests on the ground. Cached on the template.
+  function weaponDeathTilt(tpl) {
+    if (tpl._deathTilt !== undefined) return tpl._deathTilt;
+    const g = 7.9; // grip height above ground minus a small roll-tilt margin
+    let tilt = 0;
+    const pa = tpl.geo && tpl.geo.attributes && tpl.geo.attributes.position;
+    if (pa) {
+      for (let i = 0; i < pa.count; i++) {
+        const x = pa.getX(i), z = pa.getZ(i);
+        if (x > 0.01 && z > g) {
+          const r = Math.sqrt(x * x + z * z);
+          const phi = Math.atan2(z, x) - Math.asin(Math.min(1, g / r));
+          if (phi > tilt) tilt = phi;
+        }
+      }
+    }
+    tpl._deathTilt = tilt;
+    return tilt;
+  }
+
+  function buildArrowGeo(glowCol) {
+    const parts = [];
+    parts.push(part(new THREE.CylinderGeometry(1.1, 1.1, 48, 4, 1), '#c7b08a', 24, 0, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.ConeGeometry(2.8, 9, 4, 1), glowCol, 52, 0, 0, 0, 0, -Math.PI / 2));
+    parts.push(part(new THREE.BoxGeometry(7, 2.6, 1.0), '#e8e2d0', -4, 2.6, 0, 0, 0, 0.25));
+    parts.push(part(new THREE.BoxGeometry(7, 2.6, 1.0), '#e8e2d0', -4, -2.6, 0, 0, 0, -0.25));
+    return mergeParts(parts);
+  }
+
+  function disposePlayerWeapon(w) {
+    if (!w) return;
+    // The main and floating geometries are cached per weapon template and
+    // shared between rigs, so only per-instance parts are disposed here.
+    if (w.glowMesh) {
+      w.glowMesh.geometry.dispose();
+      if (w.glowMesh.material) w.glowMesh.material.dispose();
+    }
+    if (w.bowStringTop) w.bowStringTop.geometry.dispose();
+    if (w.bowStringBottom) w.bowStringBottom.geometry.dispose();
+    if (w.arrow) w.arrow.geometry.dispose();
+  }
+
+  function buildPlayerWeapon(tpl, mat) {
+    const group = new THREE.Group();
+    const w = {
+      group: group,
+      tpl: tpl,
+      kind: tpl.kind,
+      icon: tpl.icon,
+      glowCol: tpl.glowCol,
+      tip: tpl.tip,
+      mainMesh: null,
+      floatMesh: null,
+      floatBase: null,
+      glowMesh: null,
+      glowMat: null,
+      bowStringTop: null,
+      bowStringBottom: null,
+      arrow: null,
+      bowTips: tpl.bowTips || null,
+      bowNockX: BOW_TIP_X,
+      arrowOn: false
+    };
+    const mainMesh = new THREE.Mesh(tpl.geo, mat);
+    mainMesh.castShadow = true;
+    mainMesh.receiveShadow = false;
+    group.add(mainMesh);
+    w.mainMesh = mainMesh;
+
+    if (tpl.float) {
+      const fm = new THREE.Mesh(tpl.float.geo, mat);
+      fm.castShadow = false;
+      fm.receiveShadow = false;
+      fm.position.set(tpl.float.pos.x, tpl.float.pos.y, tpl.float.pos.z);
+      group.add(fm);
+      w.floatMesh = fm;
+      w.floatBase = { x: tpl.float.pos.x, y: tpl.float.pos.y, z: tpl.float.pos.z };
+    }
+
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(tpl.glowCol),
+      transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false
+    });
+    const glowGeo = new THREE.SphereGeometry(tpl.float ? tpl.float.radius : (tpl.kind === 'ranged' ? 8 : 11), 8, 6);
+    const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+    glowMesh.renderOrder = 12;
+    glowMesh.visible = false;
+    group.add(glowMesh);
+    w.glowMesh = glowMesh;
+    w.glowMat = glowMat;
+    if (tpl.float) {
+      glowMesh.position.set(tpl.float.glowPos.x, tpl.float.glowPos.y, tpl.float.glowPos.z);
+    } else {
+      glowMesh.position.set(tpl.tip.x, tpl.tip.y, tpl.tip.z);
+    }
+
+    if (tpl.bow) {
+      const strGeo = mergeParts([part(new THREE.CylinderGeometry(0.85, 0.85, 1, 4, 1), '#efe6cc', 0, 0, 0)]);
+      const sTop = new THREE.Mesh(strGeo, mat);
+      const sBot = new THREE.Mesh(strGeo, mat);
+      sTop.castShadow = false; sBot.castShadow = false;
+      sTop.frustumCulled = false; sBot.frustumCulled = false;
+      group.add(sTop); group.add(sBot);
+      w.bowStringTop = sTop;
+      w.bowStringBottom = sBot;
+      const arrow = new THREE.Mesh(buildArrowGeo(tpl.glowCol), mat);
+      arrow.castShadow = false;
+      arrow.visible = false;
+      arrow.frustumCulled = false;
+      group.add(arrow);
+      w.arrow = arrow;
+    }
+    return w;
+  }
+
+  // ---- rig assembly --------------------------------------------------------
+  function createPlayerRig(s3d) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const root = new THREE.Group();
+    root.frustumCulled = false;
+    s3d.dynGroup.add(root);
+
+    function makeMesh(geo) {
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = false;
+      return m;
+    }
+
+    const hips = new THREE.Group();
+    hips.position.set(0, PLAYER_HIP_Y, 0);
+    root.add(hips);
+    const torsoMesh = makeMesh(buildPlayerTorsoGeo(null));
+    hips.add(torsoMesh);
+
+    const cloakGroup = new THREE.Group();
+    cloakGroup.position.set(-19, 42, 0);
+    hips.add(cloakGroup);
+    const cloakMesh = makeMesh(buildPlayerCloakGeo());
+    cloakGroup.add(cloakMesh);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, PLAYER_HEAD_Y, 0);
+    hips.add(headGroup);
+    const headMesh = makeMesh(buildPlayerHeadGeo());
+    headGroup.add(headMesh);
+
+    const hipL = new THREE.Group();
+    hipL.position.set(0, PLAYER_HIP_Y, -11);
+    root.add(hipL);
+    hipL.add(makeMesh(buildPlayerThighGeo()));
+    const kneeL = new THREE.Group();
+    kneeL.position.set(0, -PLAYER_THIGH, 0);
+    hipL.add(kneeL);
+    kneeL.add(makeMesh(buildPlayerShinGeo()));
+
+    const hipR = new THREE.Group();
+    hipR.position.set(0, PLAYER_HIP_Y, 11);
+    root.add(hipR);
+    hipR.add(makeMesh(buildPlayerThighGeo()));
+    const kneeR = new THREE.Group();
+    kneeR.position.set(0, -PLAYER_THIGH, 0);
+    hipR.add(kneeR);
+    kneeR.add(makeMesh(buildPlayerShinGeo()));
+
+    function makeArm(z) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(0, PLAYER_SHOULDER_Y, z);
+      hips.add(shoulder);
+      shoulder.add(makeMesh(buildPlayerUpperArmGeo(null)));
+      const elbow = new THREE.Group();
+      elbow.position.set(0, -PLAYER_UPPER, 0);
+      shoulder.add(elbow);
+      elbow.add(makeMesh(buildPlayerForearmGeo(null)));
+      const hand = new THREE.Group();
+      hand.position.set(0, -PLAYER_FOREARM, 0);
+      elbow.add(hand);
+      hand.add(makeMesh(buildPlayerHandGeo()));
+      return { shoulder: shoulder, elbow: elbow, hand: hand };
+    }
+    const armL = makeArm(-PLAYER_SHOULDER_Z);
+    const armR = makeArm(PLAYER_SHOULDER_Z);
+
+    const shieldHolder = new THREE.Group();
+    shieldHolder.position.set(0, -13, 0);
+    armL.elbow.add(shieldHolder);
+    const backShieldHolder = new THREE.Group();
+    backShieldHolder.position.set(-33, 24, 0);
+    backShieldHolder.rotation.set(0, Math.PI, 0.06);
+    hips.add(backShieldHolder);
+
+    return {
+      root: root,
+      mat: mat,
+      hips: hips,
+      torsoMesh: torsoMesh,
+      cloakGroup: cloakGroup,
+      cloakMesh: cloakMesh,
+      headGroup: headGroup,
+      headMesh: headMesh,
+      hipL: hipL, kneeL: kneeL, hipR: hipR, kneeR: kneeR,
+      shoulderL: armL.shoulder, elbowL: armL.elbow, handL: armL.hand,
+      shoulderR: armR.shoulder, elbowR: armR.elbow, handR: armR.hand,
+      upperArmL: armL.shoulder.children[0], upperArmR: armR.shoulder.children[0],
+      forearmL: armL.elbow.children[0], forearmR: armR.elbow.children[0],
+      shieldHolder: shieldHolder,
+      backShieldHolder: backShieldHolder,
+      shieldMesh: null,
+      weaponObj: null,
+      weaponHand: 'R',
+      weaponId: '', armorId: '', weaponKind: '',
+      stride: 0,
+      turnTwist: 0,
+      bowRecoil: 0,
+      bowPrevElapsed: -1,
+      lastTime: -1
+    };
+  }
+
+  function applyPlayerGear(rig, wdef, adef) {
+    const mat = rig.mat;
+    function setGeo(mesh, geo) {
+      if (mesh.geometry && mesh.geometry !== geo) mesh.geometry.dispose();
+      mesh.geometry = geo;
+    }
+    setGeo(rig.torsoMesh, buildPlayerTorsoGeo(adef));
+    setGeo(rig.upperArmL, buildPlayerUpperArmGeo(adef));
+    setGeo(rig.upperArmR, buildPlayerUpperArmGeo(adef));
+    setGeo(rig.forearmL, buildPlayerForearmGeo(adef));
+    setGeo(rig.forearmR, buildPlayerForearmGeo(adef));
+
+    if (rig.weaponObj) {
+      if (rig.weaponObj.group.parent) rig.weaponObj.group.parent.remove(rig.weaponObj.group);
+      disposePlayerWeapon(rig.weaponObj);
+      rig.weaponObj = null;
+    }
+    const useDef = wdef || (RS.ITEMS && RS.ITEMS.staff);
+    const tpl = getWeaponTemplate(useDef);
+    const weapon = buildPlayerWeapon(tpl, mat);
+    rig.weaponObj = weapon;
+    rig.weaponHand = tpl.kind === 'ranged' ? 'L' : 'R';
+    const hand = rig.weaponHand === 'L' ? rig.handL : rig.handR;
+    hand.add(weapon.group);
+    weapon.group.position.set(0, -3.2, 0);
+
+    if (rig.shieldMesh) {
+      if (rig.shieldMesh.parent) rig.shieldMesh.parent.remove(rig.shieldMesh);
+      rig.shieldMesh.geometry.dispose();
+      rig.shieldMesh = null;
+    }
+    if (adef) {
+      const sm = new THREE.Mesh(buildShieldGeo(adef), mat);
+      sm.castShadow = true;
+      sm.receiveShadow = false;
+      sm.scale.setScalar(0.88);
+      rig.shieldMesh = sm;
+      if (tpl.kind === 'ranged') {
+        rig.backShieldHolder.add(sm);
+      } else {
+        rig.shieldHolder.add(sm);
+      }
+    }
+  }
+
+  Scene3D.prototype._ensurePlayerRig = function (player) {
+    let rig = this.playerRig;
+    if (!rig) {
+      rig = createPlayerRig(this);
+      this.playerRig = rig;
+    }
+    const wdef = (player && player.weapon && player.weapon.def) || null;
+    const adef = (player && player.armorDef) ? player.armorDef : null;
+    const wid = wdef ? wdef.id : '';
+    const aid = adef ? adef.id : '';
+    const wk = wdef ? wdef.kind : '';
+    // Compare ids directly (no per-frame key string allocation).
+    if (wid !== rig.weaponId || aid !== rig.armorId || wk !== rig.weaponKind) {
+      rig.weaponId = wid;
+      rig.armorId = aid;
+      rig.weaponKind = wk;
+      applyPlayerGear(rig, wdef, adef);
+    }
+    return rig;
+  };
+
+  // Right-arm IK for the bow draw: place the drawing wrist on the string nock.
+  function solvePlayerArmIK(shoulderPos, target, upper, fore, hint, outShoulder, outElbow) {
+    _pv1.copy(target).sub(shoulderPos);
+    const d = _pv1.length();
+    const dd = clamp(d, 0.05, upper + fore - 0.5);
+    _pv1.normalize();
+    const a = (upper * upper - fore * fore + dd * dd) / (2 * dd);
+    const h = Math.sqrt(Math.max(0, upper * upper - a * a));
+    _pv2.copy(hint);
+    _pv2.addScaledVector(_pv1, -_pv2.dot(_pv1));
+    const hl = _pv2.length();
+    if (hl < 0.001) _pv2.set(0, 0, 1); else _pv2.multiplyScalar(1 / hl);
+    _pv3.copy(shoulderPos).addScaledVector(_pv1, a).addScaledVector(_pv2, h);
+    _pv1.copy(_pv3).sub(shoulderPos).normalize();
+    outShoulder.setFromUnitVectors(_DOWN, _pv1);
+    _pv1.copy(target).sub(_pv3).normalize();
+    _pv2.copy(_pv1).applyQuaternion(_pq1.copy(outShoulder).invert());
+    outElbow.setFromUnitVectors(_DOWN, _pv2);
+  }
+
+  function smooth01(t) {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function setHandOrientation(hand, shoulderQuat, elbowQuat, desiredQuat) {
+    _pq1.multiplyQuaternions(shoulderQuat, elbowQuat);
+    _pq2.copy(_pq1).invert().multiply(desiredQuat);
+    hand.quaternion.copy(_pq2);
+  }
+
 
   // ================================================= container / node geos
   const CON_GEO = {};
@@ -5331,14 +6072,9 @@
       }
     };
 
-    // player mesh
-    const pGeo = buildPlayerGeo();
-    const pMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    s3d.playerMesh = new THREE.Mesh(pGeo, pMat);
-    s3d.playerMesh.castShadow = true;
-    s3d.playerMesh.receiveShadow = false;
-    s3d.playerMesh.visible = false;
-    s3d.dynGroup.add(s3d.playerMesh);
+    // The articulated player rig is built lazily on first raid render (see
+    // _ensurePlayerRig) so title mode never builds it.
+    s3d.playerRig = null;
 
     s3d.enemyMeshes = {};
     s3d._projOut = { x: 0, y: 0, ok: false };
@@ -6057,24 +6793,412 @@
   };
 
   Scene3D.prototype._updatePlayer = function (player, time) {
-    const mesh = this.playerMesh;
-    if (!mesh) return;
-    if (!player) { mesh.visible = false; return; }
-    mesh.visible = true;
+    if (!this.playerRig && !player) return;
+    let r = this.playerRig;
+    if (!player) { if (r) r.root.visible = false; return; }
+    r = this._ensurePlayerRig(player);
+    r.root.visible = true;
+
+    let dt = 0;
+    if (r.lastTime >= 0 && time >= r.lastTime) dt = Math.min(0.1, time - r.lastTime);
+    r.lastTime = time;
+
     const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(player.x, player.y);
-    const moving = Math.hypot(player.vx || 0, player.vy || 0) > 30;
-    const bob = moving ? Math.abs(Math.sin(time * 9)) * 4 : 0;
+    const angle = player.angle || 0;
     const dead = !player.alive;
-    if (dead) {
-      const tilt = Math.min(1.4, (player.deathT || 0) * 2.4);
-      mesh.position.set(player.x, h + 4, player.y);
-      _quat.setFromAxisAngle(_Y, -(player.angle || 0));
-      _quat2.setFromAxisAngle(_X, -tilt);
-      _quat.multiply(_quat2);
-      mesh.quaternion.copy(_quat);
+    const collapse = dead ? smooth01(clamp((player.deathT || 0) / 0.5, 0, 1)) : 0;
+    const speed = Math.hypot(player.vx || 0, player.vy || 0);
+    r.stride = U.damp(r.stride, clamp(speed / 252, 0, 1.5), 9, dt);
+    if (r.stride < 0.005) r.stride = 0;
+
+    // Root placement: yaw around Y so local +x points along the 2D facing.
+    r.root.position.set(player.x, h, player.y);
+    r.root.quaternion.setFromAxisAngle(_Y, -angle);
+
+    // Shoulders lead the turn toward the aim/movement direction.
+    const yawDelta = U.angleDiff(angle, player.targetAngle || angle);
+    r.turnTwist = U.damp(r.turnTwist, clamp(yawDelta * 0.35, -0.45, 0.45), 14, dt);
+
+    // Action timing (actionT counts down from actionDur).
+    let actionName = null, elapsed = 0, dur = 0.44, p = 0;
+    if (!dead && player.actionAnim && player.actionT > 0) {
+      actionName = player.actionAnim;
+      dur = player.actionDur || 0.44;
+      elapsed = Math.max(0, dur - player.actionT);
+      p = clamp(elapsed / dur, 0, 1);
+    }
+
+    const wobj = r.weaponObj;
+    const weapon = player.weapon || {};
+    const flash = weapon.flash || 0;
+    const kick = weapon.kick || 0;
+    const wdef = weapon.def || null;
+    const wkind = wobj ? wobj.kind : ((wdef && wdef.kind) || 'magic');
+    const isBow = wkind === 'ranged';
+    const hasShield = !!r.shieldMesh;
+
+    // ---- bow draw/release timing -------------------------------------------
+    let bowDraw = 0, bowSnap = -1, arrowOn = false;
+    if (isBow && wobj) {
+      const releaseT = 0.13;
+      if (actionName === 'cast') {
+        const prev = r.bowPrevElapsed;
+        if (elapsed >= releaseT) {
+          bowSnap = elapsed - releaseT;
+          if (prev >= 0 && prev < releaseT) r.bowRecoil = 1;
+        } else {
+          bowDraw = smooth01(clamp(elapsed / releaseT, 0, 1));
+          arrowOn = true;
+        }
+        r.bowPrevElapsed = elapsed;
+      } else {
+        r.bowPrevElapsed = -1;
+      }
     } else {
-      mesh.position.set(player.x, h + bob, player.y);
-      mesh.rotation.set(0, -(player.angle || 0), 0);
+      r.bowPrevElapsed = -1;
+    }
+    r.bowRecoil = Math.max(0, r.bowRecoil - dt * 7);
+
+    // ---- action curves -------------------------------------------------------
+    let meleeWind = 0, meleeSwing = 0;
+    let castThrust = 0, castRaise = 0;
+    if (actionName === 'melee') {
+      meleeWind = smooth01(clamp(p / 0.28, 0, 1)) * (1 - smooth01(clamp((p - 0.24) / 0.16, 0, 1)));
+      meleeSwing = smooth01(clamp((p - 0.24) / 0.38, 0, 1)) * (1 - smooth01(clamp((p - 0.7) / 0.2, 0, 1)));
+    } else if (actionName === 'cast') {
+      const rise = smooth01(clamp(p / 0.26, 0, 1));
+      const fall = smooth01(clamp((p - 0.26) / 0.7, 0, 1));
+      castThrust = rise * (1 - fall);
+      castRaise = rise * (1 - fall * 0.85);
+    }
+
+    // ---- hit flinch ----------------------------------------------------------
+    let flinch = 0, flinchFwd = 0, flinchSide = 0;
+    if (!dead && player.hitAnimT > 0) {
+      flinch = clamp(player.hitAnimT / 0.222, 0, 1);
+      const rel = (player.hitDir || 0) - angle;
+      flinchFwd = Math.cos(rel) * flinch;
+      flinchSide = Math.sin(rel) * flinch;
+    }
+
+    // Hurt tint: red flash on the rig material.
+    const hurt = dead ? 0 : clamp((player.hurtFlash || 0) * 1.1, 0, 1);
+    r.mat.color.setRGB(1, 1 - hurt * 0.45, 1 - hurt * 0.45);
+
+    // ---- weapon glow / floating implements -----------------------------------
+    if (wobj) {
+      const glowBase = wobj.floatMesh ? 0.30 : 0.0;
+      const pulse = wobj.floatMesh ? (0.5 + 0.5 * Math.sin(time * 2.4)) * 0.08 : 0;
+      const op = clamp(glowBase + pulse + flash * 0.85, 0, 1);
+      if (wobj.glowMat) wobj.glowMat.opacity = op;
+      if (wobj.glowMesh) {
+        wobj.glowMesh.visible = op > 0.02;
+        const gs = 1 + flash * 0.7 + (wobj.floatMesh ? pulse * 0.6 : 0);
+        wobj.glowMesh.scale.setScalar(gs);
+      }
+      if (wobj.floatMesh && wobj.floatBase) {
+        const t = wobj.tpl.float;
+        const bobF = Math.sin(time * t.bobRate) * t.bobAmp;
+        wobj.floatMesh.position.set(wobj.floatBase.x, wobj.floatBase.y + bobF, wobj.floatBase.z);
+        wobj.floatMesh.rotation.set(0, time * t.spin, 0);
+        if (wobj.glowMesh) {
+          wobj.glowMesh.position.set(wobj.floatBase.x + t.glowPos.x, wobj.floatBase.y + bobF + t.glowPos.y, wobj.floatBase.z + t.glowPos.z);
+        }
+      }
+    }
+    if (wobj && wobj.kind === 'ranged') {
+      // Bow string + nocked arrow geometry (local to the bow group).
+      const restX = BOW_TIP_X;
+      const drawnX = restX - BOW_DRAW;
+      let nx = restX;
+      if (arrowOn) {
+        nx = restX - BOW_DRAW * bowDraw;
+      } else if (bowSnap >= 0) {
+        const k = clamp(bowSnap / 0.13, 0, 1);
+        const snap = 1 - Math.pow(1 - k, 3);
+        nx = drawnX + (restX - drawnX) * snap + 4.2 * Math.sin(k * Math.PI) * (1 - k);
+      }
+      wobj.bowNockX = nx;
+      const tipX = wobj.bowTips.x, tipY = wobj.bowTips.y;
+      for (let side = -1; side <= 1; side += 2) {
+        const str = side < 0 ? wobj.bowStringTop : wobj.bowStringBottom;
+        if (!str) continue;
+        _pv1.set(nx - tipX, 0 - tipY * side, 0);
+        const len = _pv1.length();
+        _pv1.multiplyScalar(1 / Math.max(0.001, len));
+        _pv2.set((tipX + nx) * 0.5, tipY * side * 0.5, 0);
+        str.position.copy(_pv2);
+        _pq3.setFromUnitVectors(_Y, _pv1);
+        str.quaternion.copy(_pq3);
+        str.scale.set(1, len, 1);
+      }
+      if (wobj.arrow) {
+        wobj.arrow.visible = arrowOn;
+        wobj.arrow.position.set(nx + 2, 0, 0);
+      }
+    }
+
+    // ---- death pose -----------------------------------------------------------
+    if (dead) {
+      const c = collapse;
+      // Forward (prone) collapse: hips sink to the ground and the torso
+      // pitches forward, so the pack/shield stay above the body rather than
+      // being buried under it. Knees fold behind with the lower legs kicked up.
+      // The hip drop lags the fold (c^2) so the legs fold out from under the
+      // body before it lands instead of punching through the ground.
+      const hipsY = PLAYER_HIP_Y - 72 * c * c;
+      r.hips.position.set(0, hipsY, 0);
+      r.hips.rotation.set(0.06 * c, 0, -1.42 * c);
+      r.headGroup.rotation.set(0, 0, -0.75 * c);
+      r.hipL.position.set(0, hipsY, -11);
+      r.hipR.position.set(0, hipsY, 11);
+      r.hipL.rotation.set(0, 0, -1.4 * c);
+      r.hipR.rotation.set(0, 0, -1.38 * c);
+      r.kneeL.rotation.set(0, 0, -1.1 * c);
+      r.kneeR.rotation.set(0, 0, -1.14 * c);
+      // Arms splay out to the sides, hands resting on the ground, blending
+      // from the standing arm pose so the fall starts smoothly. (No forward
+      // bend: in the prone torso torso +X is world-down, so a positive shoulder
+      // rz would drive the arms through the ground.)
+      const armK = 1 - c;
+      r.shoulderL.rotation.set(0.16 * armK + 0.8 * c * c, 0, 0.6 * armK);
+      r.shoulderR.rotation.set(-0.16 * armK - 0.8 * c * c, 0, 0.7 * armK);
+      r.elbowL.rotation.set(0, 0, 0.8 * armK + 0.2 * c * c);
+      r.elbowR.rotation.set(0, 0, 0.7 * armK + 0.15 * c * c);
+      r.handL.rotation.set(0, 0, 0);
+      r.handR.rotation.set(0, 0, 0);
+      if (wobj && wobj.glowMesh) wobj.glowMesh.visible = false;
+      // Flat-on-the-ground hand orientation: local +X points forward along
+      // world +x, local +Y sideways (+world z) and local +Z straight down.
+      const cp = Math.cos(1.42 * c), sp = Math.sin(1.42 * c);
+      _mat4.makeBasis(
+        _pv1.set(cp, sp, 0),
+        _pv2.set(0, 0, 1),
+        _pv3.set(sp, -cp, 0)
+      );
+      _pq4.setFromRotationMatrix(_mat4);
+      if (wobj && wobj.kind !== 'ranged' && r.weaponHand === 'R') {
+        // Blend from the standing rest grip to the flat-on-the-ground grip as
+        // the collapse progresses, so there is no pop at the start of the fall.
+        _pq5.setFromEuler(_pe2.set(0, -0.22, 0.34, 'YXZ'));
+        _pq5.slerp(_pq4, c);
+        _pq1.multiplyQuaternions(r.shoulderR.quaternion, r.elbowR.quaternion);
+        _pq2.copy(_pq1).invert().multiply(_pq5);
+        r.handR.quaternion.copy(_pq2);
+        wobj.group.rotation.y = weaponDeathTilt(wobj.tpl) * c;
+      } else if (wobj && wobj.kind === 'ranged' && r.weaponHand === 'L') {
+        _pq5.setFromEuler(_pe2.set(0, 0.10, 0.06, 'YXZ'));
+        _pq5.slerp(_pq4, c);
+        _pq1.multiplyQuaternions(r.shoulderL.quaternion, r.elbowL.quaternion);
+        _pq2.copy(_pq1).invert().multiply(_pq5);
+        r.handL.quaternion.copy(_pq2);
+      }
+      // Floating implements (orb / tome) settle onto the ground beside the hand,
+      // blending from their hovering pose so nothing jumps at the start of the fall.
+      if (wobj && wobj.floatMesh && wobj.tpl.float) {
+        const fm = wobj.floatMesh;
+        const t = wobj.tpl.float;
+        const gyRel = wobj.group.getWorldPosition(_pv1).y - h;
+        // World-up axis expressed in the weapon group's local frame, so the
+        // resting height is right even with the prone torso's roll tilt.
+        _pq2.copy(wobj.group.getWorldQuaternion(_pq1)).invert();
+        _pv2.set(0, 1, 0).applyQuaternion(_pq2);
+        let restH = 8.75;
+        let restRotX = 0;
+        if (wobj.icon === 'tome') {
+          restRotX = -Math.PI / 2;        // lay the book flat, pages up
+          restH = 1.7;                    // bottom cover rests on the ground
+        }
+        const px = t.pos.x, py = t.pos.y;
+        const pz = (restH - gyRel - px * _pv2.x - py * _pv2.y) / _pv2.z;
+        _pv3.copy(fm.position);
+        _pq3.copy(fm.quaternion);
+        _pv4.set(px, py, pz);
+        _pq4.setFromEuler(_pe3.set(restRotX, 0, 0, 'YXZ'));
+        fm.position.copy(_pv3).lerp(_pv4, c);
+        fm.quaternion.copy(_pq3).slerp(_pq4, c);
+      }
+      if (r.shieldMesh) {
+        if (r.shieldMesh.parent === r.shieldHolder) {
+          // Blend the shield's torso-space orientation from the standing rest
+          // pose (yaw 0.26, pitch 0.04) to the prone rest pose.
+          _pq5.setFromEuler(_pe1.set(0, 0.26 + 0.14 * c, 0.04 - 0.34 * c, 'YXZ'));
+          _pq1.multiplyQuaternions(r.shoulderL.quaternion, r.elbowL.quaternion);
+          _pq2.copy(_pq1).invert().multiply(_pq5);
+          r.shieldHolder.quaternion.copy(_pq2);
+        }
+      }
+      // The cloak drapes over the fallen back down to the ground.
+      r.cloakGroup.rotation.set(0, 0, 0.82 * c);
+      r.cloakGroup.position.set(-19, 42, 0);
+      return;
+    }
+
+    // ======================= alive pose =========================================
+    // Clear any death-pose weapon tilt / floating-implement rest state.
+    if (wobj) wobj.group.rotation.y = 0;
+    const s = clamp(r.stride, 0, 1.5);
+    const strideAmt = Math.min(s, 1);
+    const runLean = clamp((s - 0.85) / 0.55, 0, 1);
+    const wp = player.walkPhase || 0;
+    const breathing = Math.sin(time * 1.9);
+    const idleSway = Math.sin(time * 1.25);
+    const bob = breathing * 1.5 - (0.5 - 0.5 * Math.cos(wp * 2)) * 4.0 * strideAmt;
+
+    const hipSwing = Math.sin(wp) * 0.42 * strideAmt;
+    const hipSwingR = -hipSwing;
+    // Knee flexion peaks while each leg swings forward under the body:
+    // the left leg swings forward around wp=0, the right leg around wp=PI.
+    const bendL = 0.08 + 0.55 * strideAmt * Math.max(0, Math.cos(wp));
+    const bendR = 0.08 + 0.55 * strideAmt * Math.max(0, -Math.cos(wp));
+
+    // ---- hips / torso -------------------------------------------------------
+    const hipsY = PLAYER_HIP_Y + bob;
+    r.hips.position.set(0, hipsY, 0);
+    const leanFwd = 0.05 * strideAmt + 0.15 * runLean - flinchFwd * 0.4;
+    const leanSide = flinchSide * 0.35 - Math.sin(wp) * 0.03 * strideAmt;
+    const meleeTwist = actionName === 'melee' ? (-0.38 * meleeWind + 0.5 * meleeSwing) : 0;
+    r.hips.rotation.set(leanSide, -r.turnTwist + meleeTwist, -leanFwd + (meleeWind * 0.08 - meleeSwing * 0.1));
+
+    // ---- legs ---------------------------------------------------------------
+    r.hipL.position.set(0, hipsY, -11);
+    r.hipR.position.set(0, hipsY, 11);
+    r.hipL.rotation.set(0, 0, hipSwing);
+    r.hipR.rotation.set(0, 0, hipSwingR);
+    r.kneeL.rotation.set(0, 0, -bendL);
+    r.kneeR.rotation.set(0, 0, -bendR);
+
+    // ---- head ---------------------------------------------------------------
+    r.headGroup.position.set(0, PLAYER_HEAD_Y, 0);
+    r.headGroup.rotation.set(
+      Math.sin(time * 0.9) * 0.03 + flinchSide * 0.12 - meleeSwing * 0.14 + castThrust * 0.06,
+      Math.sin(time * 0.7) * 0.06 + r.turnTwist * 0.5 + (actionName === 'melee' ? 0.5 * meleeWind - 0.38 * meleeSwing : 0),
+      -0.04 * strideAmt - 0.08 * runLean + 0.10 * flinchFwd + Math.sin(time * 1.9) * 0.02
+    );
+
+    // ---- cloak sway (trails backward with stride; gentle idle flutter) ------
+    const cloakTrail = strideAmt * 0.30 + runLean * 0.22;
+    const cloakSway = Math.sin(time * 1.7) * 0.05;
+    r.cloakGroup.rotation.set(Math.sin(time * 1.3) * 0.04, 0, -0.04 + cloakSway - cloakTrail + meleeSwing * 0.1);
+    r.cloakGroup.position.set(-19, 42 + breathing * 0.6, 0);
+
+    // ---- arms ---------------------------------------------------------------
+    const armSwing = Math.sin(wp) * 0.24 * strideAmt;
+    const idleArm = Math.sin(time * 1.9 + 0.6) * 0.02;
+
+    // Right arm (weapon arm for melee/magic; free arm for ranged).
+    const rShoulderRx = -0.16;
+    const rShoulderRzBase = 0.70 + idleArm;
+    const rElbowRzBase = 0.70;
+
+    if (isBow) {
+      // Free right arm: relaxed forward, swings a little with the stride.
+      r.shoulderR.rotation.set(rShoulderRx, 0, 0.28 + armSwing + idleArm);
+      r.elbowR.rotation.set(0, 0, 0.85 - Math.max(0, armSwing) * 0.25);
+      r.handR.rotation.set(0, 0, 0);
+    } else if (actionName === 'melee') {
+      // Windup: arm pulls back and up; swing: sweeps forward across the body;
+      // settle: returns to rest.
+      const windRz = rShoulderRzBase + 0.65 * meleeWind - 0.35 * meleeSwing;
+      const windRx = rShoulderRx - 0.3 * meleeWind - 0.12 * meleeSwing;
+      const windElbow = rElbowRzBase + 0.5 * meleeWind - 0.45 * meleeSwing;
+      r.shoulderR.rotation.set(windRx, 0, windRz + armSwing * 0.35);
+      r.elbowR.rotation.set(0, 0, windElbow);
+      r.handR.rotation.set(0, 0, 0);
+    } else if (actionName === 'cast') {
+      const thrustRz = 0.2 * castThrust + 0.1 * castRaise;
+      const thrustRx = -0.3 * castThrust - 0.12 * castRaise;
+      r.shoulderR.rotation.set(rShoulderRx + thrustRx, 0, rShoulderRzBase + thrustRz + armSwing * 0.25);
+      r.elbowR.rotation.set(0, 0, rElbowRzBase + 0.4 * castThrust + 0.1 * castRaise);
+      r.handR.rotation.set(0, 0, 0);
+    } else {
+      r.shoulderR.rotation.set(rShoulderRx - kick * 0.06, 0, rShoulderRzBase + armSwing * 0.35 - kick * 0.1);
+      r.elbowR.rotation.set(0, 0, rElbowRzBase - kick * 0.08);
+      r.handR.rotation.set(0, 0, 0);
+    }
+
+    // Left arm: shield carry (melee/magic) or bow hold (ranged).
+    if (isBow) {
+      r.shoulderL.rotation.set(-0.32, 0, 1.10 - 0.12 * r.bowRecoil);
+      r.elbowL.rotation.set(0, 0, 0.50 + 0.10 * r.bowRecoil);
+      r.handL.rotation.set(0, 0, 0);
+    } else if (actionName === 'melee') {
+      const lRx = 0.16 + 0.5 * meleeSwing * 0.5 + 0.35 * meleeWind;
+      r.shoulderL.rotation.set(lRx, 0, 0.55 - armSwing * 0.3 + 0.2 * meleeSwing - 0.1 * meleeWind);
+      r.elbowL.rotation.set(0, 0, 0.75 + 0.2 * meleeSwing + 0.25 * meleeWind);
+      r.handL.rotation.set(0, 0, 0);
+    } else if (actionName === 'cast') {
+      r.shoulderL.rotation.set(0.16 + 0.2 * castRaise, 0, 0.6 + armSwing * 0.2 + 0.25 * castRaise);
+      r.elbowL.rotation.set(0, 0, 0.8 - 0.1 * castThrust);
+      r.handL.rotation.set(0, 0, 0);
+    } else {
+      r.shoulderL.rotation.set(0.16 + kick * 0.04, 0, 0.6 - armSwing * 0.25 + kick * 0.08);
+      r.elbowL.rotation.set(0, 0, 0.8);
+      r.handL.rotation.set(0, 0, 0);
+    }
+
+    // ---- hand/weapon/shield orientations (torso-space) -----------------------
+    // Compute limb quaternions in torso space: shoulder.quaternion and the
+    // combined shoulder*elbow quaternion.
+    if (isBow && wobj) {
+      // Bow hand orientation in torso space (pitch dips slightly on release).
+      _pq4.setFromEuler(_pe1.set(0, 0.10, 0.06 - r.bowRecoil * 0.14, 'YXZ'));
+      _pq1.multiplyQuaternions(r.shoulderL.quaternion, r.elbowL.quaternion);
+      _pq2.copy(_pq1).invert().multiply(_pq4);
+      r.handL.quaternion.copy(_pq2);
+
+      // Chain the left arm to find the bow grip and the string nock in torso space.
+      // shoulder pivot is (0, 40, -23).
+      _pv4.copy(PLAYER_SHOULDER_L);
+      _pv5.set(0, -PLAYER_UPPER, 0).applyQuaternion(r.shoulderL.quaternion);
+      _pv4.add(_pv5); // elbow position
+      _pv5.set(0, -PLAYER_FOREARM, 0).applyQuaternion(_pq1); // wrist offset (qS*qE)
+      _pv4.add(_pv5); // wrist position
+      _pv6.set(0, -3.2, 0).applyQuaternion(_pq4);
+      _pv4.add(_pv6); // bow grip position
+      // Nock: bow-local (nockX, 0, 0)
+      _pv6.set(wobj.bowNockX, 0, 0).applyQuaternion(_pq4);
+      _pv4.add(_pv6); // nock position in torso space
+
+      // Two-bone IK for the right arm to put the drawing hand on the nock.
+      // hint: elbow hangs below the line to the target
+      solvePlayerArmIK(PLAYER_SHOULDER_R, _pv4, PLAYER_UPPER, PLAYER_FOREARM, _DOWN, _pq3, _pq4);
+      r.shoulderR.quaternion.copy(_pq3);
+      r.elbowR.quaternion.copy(_pq4);
+      _pq1.multiplyQuaternions(_pq3, _pq4);
+      _pq2.copy(_pq1).invert().multiply(_pq5.setFromEuler(_pe2.set(0, 0.25, 0.35, 'YXZ')));
+      r.handR.quaternion.copy(_pq2);
+
+      // Shield slung on the back (no hand-relative compensation).
+    } else if (wobj) {
+      // Weapon hand (right) orientation in torso space.
+      let wy = -0.22, wpitch = 0.34;
+      if (actionName === 'melee') {
+        wy = -0.22 - 0.55 * meleeWind + 0.95 * meleeSwing;
+        wpitch = 0.34 + 0.9 * meleeWind - 0.62 * meleeSwing;
+      } else if (actionName === 'cast') {
+        wy = -0.22 - 0.05 * castThrust;
+        wpitch = 0.34 + 0.45 * castRaise + 0.35 * castThrust - 0.12 * kick;
+      } else {
+        wpitch = 0.34 - 0.06 * kick;
+      }
+      _pq4.setFromEuler(_pe1.set(0, wy, wpitch, 'YXZ'));
+      _pq1.multiplyQuaternions(r.shoulderR.quaternion, r.elbowR.quaternion);
+      _pq2.copy(_pq1).invert().multiply(_pq4);
+      r.handR.quaternion.copy(_pq2);
+
+      // Shield on the left forearm (if armored & not ranged).
+      if (hasShield && r.shieldMesh.parent === r.shieldHolder) {
+        const syaw = 0.26 - 0.3 * meleeSwing + 0.18 * meleeWind;
+        _pq5.setFromEuler(_pe2.set(0, syaw, 0.04 - 0.12 * meleeSwing + 0.06 * meleeWind, 'YXZ'));
+        _pq1.multiplyQuaternions(r.shoulderL.quaternion, r.elbowL.quaternion);
+        _pq2.copy(_pq1).invert().multiply(_pq5);
+        r.shieldHolder.quaternion.copy(_pq2);
+      }
+    } else {
+      // No weapon object (shouldn't happen) — keep hands neutral.
+      r.handR.rotation.set(0, 0, 0);
+      r.handL.rotation.set(0, 0, 0);
     }
   };
 
@@ -6920,7 +8044,7 @@
     const mode = opts.mode || 'raid';
     this._updateTreeFade(mode === 'raid' ? opts.player : null);
     if (mode === 'title') {
-      this.playerMesh.visible = false;
+      if (this.playerRig) this.playerRig.root.visible = false;
       for (const k in this.enemyMeshes) {
         this.enemyMeshes[k].mesh.count = 0;
         this.enemyMeshes[k].n = 0;
