@@ -122,50 +122,400 @@
     return target;
   }
 
+  // ---- hand-painted texture atlas + tile classification -------------------
+  // 16 procedural tiles packed in a 4x4 atlas. Every merged geometry carries
+  // a per-vertex UV (world-pixel units, one repeat per UV_TILE px) and an
+  // `aTile` index selecting its atlas cell. A single shared MeshStandardMaterial
+  // samples albedo, bump and roughness through the atlas, giving surfaces a
+  // hand-painted, sunlit OSRS texture while vertex colours keep the biome
+  // palette vivid.
+  const TILE = {
+    grass: 0, dirt: 1, cobble: 2, bark: 3, timber: 4, plaster: 5, thatch: 6, slate: 7,
+    stone: 8, metal: 9, moss: 10, foliage: 11, mud: 12, cloth: 13, paint: 14, sand: 15
+  };
+  const TILE_NAMES = ['grass', 'dirt', 'cobble', 'bark', 'timber', 'plaster', 'thatch', 'slate',
+    'stone', 'metal', 'moss', 'foliage', 'mud', 'cloth', 'paint', 'sand'];
+  const UV_TILE = 128;
+  let _tileDefault = TILE.stone;
+
+  function tileIndex(v) {
+    if (v === undefined || v === null) return -1;
+    if (typeof v === 'number') { const n = v | 0; return (n >= 0 && n < 16) ? n : -1; }
+    if (typeof v === 'string') {
+      const byName = TILE_NAMES.indexOf(v);
+      if (byName >= 0) return byName;
+      const n = parseInt(v, 10);
+      if (!isNaN(n) && n >= 0 && n < 16) return n;
+    }
+    return -1;
+  }
+
+  function withTileDefault(tile, fn) {
+    const idx = tileIndex(tile);
+    const prev = _tileDefault;
+    if (idx >= 0) _tileDefault = idx;
+    try { return fn(); } finally { _tileDefault = prev; }
+  }
+
+  function hexRgb01(hex) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#') return null;
+    let s = hex.slice(1);
+    if (s.length === 3) s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+    if (s.length !== 6) return null;
+    const n = parseInt(s, 16);
+    if (isNaN(n)) return null;
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+
+  function rgbToHsl(r, g, b) {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (max + min) * 0.5;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h;
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+    return [h, s, l];
+  }
+
+  // Heuristic tile picker for a vertex colour in a builder context (`fb` is the
+  // builder's default tile). Explicit tile tags always win.
+  function classifyTile(hex, fb) {
+    const rgb = hexRgb01(hex);
+    if (!rgb) return fb;
+    const r = rgb[0], g = rgb[1], b = rgb[2];
+    const hsl = rgbToHsl(r, g, b);
+    const h = hsl[0], s = hsl[1], l = hsl[2];
+    if (l < 0.18) return TILE.paint;
+    if (r > 0.86 && g > 0.86 && b > 0.86) {
+      return (fb === TILE.metal || fb === TILE.stone || fb === TILE.timber) ? TILE.metal : TILE.paint;
+    }
+    if (fb === TILE.slate) return TILE.slate;
+
+    if (fb === TILE.stone) {
+      if (s > 0.20 && h >= 70 && h < 180) return TILE.moss;
+      if (s > 0.18 && h >= 175 && h < 275) {
+        if (l > 0.62 && s > 0.45) return TILE.paint;
+        if (h < 235 && s > 0.30 && l < 0.72) return TILE.slate;
+        if (l < 0.38) return TILE.metal;
+        return TILE.stone;
+      }
+      if (s > 0.30 && h >= 275) return TILE.paint;
+      if (s > 0.72 && h >= 32 && h < 70 && l > 0.40) return TILE.metal;
+      if (s > 0.40 && h >= 36 && h < 70 && l <= 0.72) return TILE.metal;
+      if (h < 20 || h >= 340) {
+        if (l > 0.75) return TILE.paint;
+        if (s > 0.4) return TILE.cloth;
+        return TILE.stone;
+      }
+      if (s > 0.55 && h >= 18 && h < 36 && l > 0.45) return TILE.paint;
+      if (s > 0.40 && h >= 8 && h < 46 && l <= 0.68) return TILE.timber;
+      if (s > 0.30 && h >= 46 && h < 80 && l <= 0.72) return TILE.paint;
+      if (s <= 0.20) return l < 0.28 ? TILE.metal : TILE.stone;
+      return TILE.stone;
+    }
+
+    if (fb === TILE.plaster) {
+      if (s > 0.20 && h >= 70 && h < 180) return TILE.moss;
+      if (h >= 175 && h < 275 && s > 0.15) return TILE.paint;
+      if (s > 0.72 && h >= 32 && h < 70 && l > 0.40) return TILE.metal;
+      if (h < 20 || h >= 340) {
+        if (l > 0.75) return TILE.paint;
+        if (s > 0.45) return TILE.cloth;
+        return l > 0.5 ? TILE.plaster : TILE.stone;
+      }
+      if (s > 0.55 && h >= 18 && h < 36 && l > 0.45) return TILE.paint;
+      if (s > 0.30 && h >= 8 && h < 52 && l <= 0.68) return TILE.timber;
+      if (s <= 0.22) return l < 0.32 ? TILE.metal : TILE.stone;
+      return TILE.plaster;
+    }
+
+    if (fb === TILE.timber) {
+      if (s > 0.18 && h >= 70 && h < 180) return TILE.moss;
+      if (s > 0.18 && h >= 175 && h < 275) return (l > 0.62 && s > 0.45) ? TILE.paint : (l < 0.38 ? TILE.slate : TILE.paint);
+      if (s > 0.72 && h >= 32 && h < 70 && l > 0.40) return TILE.metal;
+      if (h < 20 || h >= 340) return l > 0.75 ? TILE.paint : TILE.cloth;
+      if (s > 0.55 && h >= 18 && h < 36 && l > 0.45) return TILE.paint;
+      if (s > 0.30 && h >= 8 && h < 55 && l <= 0.72) return TILE.timber;
+      if (s <= 0.22) return l < 0.30 ? TILE.metal : (l > 0.32 ? TILE.stone : TILE.timber);
+      if (h >= 30 && h < 80 && l > 0.72) return TILE.paint;
+      return TILE.timber;
+    }
+
+    if (fb === TILE.thatch) {
+      if (s > 0.55 && h >= 18 && h < 36 && l > 0.45) return TILE.paint;
+      if (s > 0.30 && h >= 8 && h < 46 && l <= 0.52) return TILE.timber;
+      if (s <= 0.22) return l < 0.30 ? TILE.metal : TILE.stone;
+      return TILE.thatch;
+    }
+
+    if (fb === TILE.foliage) {
+      if (s > 0.16 && h >= 55 && h < 180) return TILE.foliage;
+      if (l >= 0.72) return TILE.paint;
+      if (h >= 8 && h < 62 && l <= 0.72 && l >= 0.18 && s > 0.08) return TILE.bark;
+      if (s > 0.30) return TILE.paint;
+      if (s <= 0.16) return l > 0.35 ? TILE.stone : TILE.paint;
+      return TILE.paint;
+    }
+
+    if (fb === TILE.bark) {
+      if (s > 0.16 && h >= 60 && h < 180) return TILE.foliage;
+      if (h >= 8 && h < 62 && s > 0.08 && l <= 0.74) return TILE.bark;
+      if (l >= 0.72) return TILE.paint;
+      return s > 0.25 ? TILE.paint : TILE.bark;
+    }
+
+    if (fb === TILE.cloth) {
+      if (h >= 16 && h < 50 && l >= 0.60 && s >= 0.28 && s <= 0.72) return TILE.paint;
+      if (s > 0.65 && l > 0.55 && h >= 16 && h < 70) return TILE.paint;
+      if (s > 0.25 && h >= 70 && h < 180) return l > 0.35 ? TILE.paint : TILE.cloth;
+      if (s > 0.20 && h >= 175 && h < 275) return (l > 0.60 && s > 0.55) ? TILE.paint : TILE.cloth;
+      if (s > 0.20 && h >= 275) return l > 0.80 ? TILE.paint : TILE.cloth;
+      if (h < 18 || h >= 340) return l > 0.75 ? TILE.paint : TILE.cloth;
+      if (h >= 18 && h < 36 && s > 0.55 && l > 0.5) return TILE.paint;
+      if (s > 0.72 && h >= 32 && h < 70 && l > 0.40) return TILE.metal;
+      if (h >= 8 && h < 55 && l <= 0.68) return TILE.cloth;
+      if (s <= 0.13 && l < 0.68) return TILE.metal;
+      return TILE.cloth;
+    }
+
+    if (fb === TILE.metal) {
+      if (s > 0.30 && h >= 8 && h < 55 && l <= 0.68) return TILE.timber;
+      if (s <= 0.30) return TILE.metal;
+      if (s > 0.60 && h >= 30 && h < 60 && l > 0.35 && l < 0.90) return TILE.metal;
+      if (h >= 15 && h < 30) return TILE.paint;
+      return TILE.paint;
+    }
+
+    return fb;
+  }
+
+  function resolveTile(hex, explicit, fb) {
+    const idx = tileIndex(explicit);
+    if (idx >= 0) return idx;
+    const fbIdx = tileIndex(fb) >= 0 ? tileIndex(fb) : _tileDefault;
+    return classifyTile(hex, fbIdx);
+  }
+
   // ---- part / merge helpers (r149 UMD has no BufferGeometryUtils) ---------
-  // Build a low-poly vertex-colored geometry by merging transformed primitives.
-  // `part(geo, color, x, y, z, rx, ry, rz, sx, sy, sz)`.
-  function part(geo, color, x, y, z, rx, ry, rz, sx, sy, sz) {
+  // Build a textured vertex-coloured geometry by merging transformed primitives.
+  // `part(geo, color, x, y, z, rx, ry, rz, sx, sy, sz, tile)`; the optional 12th
+  // argument pins an atlas tile name/number instead of using the heuristic.
+  function part(geo, color, x, y, z, rx, ry, rz, sx, sy, sz, tile) {
     return {
       geo: geo, color: color,
       x: x || 0, y: y || 0, z: z || 0,
       rx: rx || 0, ry: ry || 0, rz: rz || 0,
       sx: sx === undefined ? 1 : sx,
       sy: sy === undefined ? 1 : sy,
-      sz: sz === undefined ? 1 : sz
+      sz: sz === undefined ? 1 : sz,
+      tile: tile === undefined ? null : tile
     };
   }
 
-  function mergeParts(parts) {
+  function tilePart(geo, color, tile, x, y, z, rx, ry, rz, sx, sy, sz) {
+    return part(geo, color, x || 0, y || 0, z || 0, rx || 0, ry || 0, rz || 0, sx, sy, sz, tile);
+  }
+
+  // Pin the atlas tile for every part whose colour appears in `colors` and
+  // has no explicit tile yet. Used to override the heuristic for roof tiles,
+  // glass, cloth awnings, iron fittings and similar accents.
+  function tileColors(parts, colors, tile) {
+    const idx = tileIndex(tile);
+    if (idx < 0) return parts;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.tile === null && colors.indexOf(p.color) >= 0) p.tile = idx;
+    }
+    return parts;
+  }
+
+  function partExtents(posAttr) {
+    let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    const cnt = posAttr.count;
+    for (let i = 0; i < cnt; i++) {
+      const x = posAttr.getX(i), y = posAttr.getY(i), z = posAttr.getZ(i);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    return { minX: minX, minY: minY, minZ: minZ, maxX: maxX, maxY: maxY, maxZ: maxZ, w: maxX - minX, h: maxY - minY, d: maxZ - minZ };
+  }
+
+  // Per-vertex UVs for a merged part: UVs are in world-pixel units, one
+  // texture repeat per UV_TILE px. Box / polyhedron faces pick a dominant-axis
+  // projection with grain (v) aligned to the longer in-plane extent.
+  function fillUVs(g, srcType, p, offU, offV) {
+    const posAttr = g.attributes.position;
+    const nrmAttr = g.attributes.normal;
+    const cnt = posAttr.count;
+    const uvArr = new Float32Array(cnt * 2);
+    const ext = partExtents(posAttr);
+    const ax = Math.abs(p.sx), ay = Math.abs(p.sy), az = Math.abs(p.sz);
+    const bw = ext.w * ax, bh = ext.h * ay, bd = ext.d * az;
+    const srcUv = g.attributes.uv;
+    let mode = 'project';
+    if (srcType === 'BoxGeometry') mode = 'box';
+    else if (srcType === 'CylinderGeometry' || srcType === 'ConeGeometry') mode = 'cyl';
+    else if (srcType === 'SphereGeometry') mode = 'sphere';
+    else if (srcType === 'TorusGeometry') mode = 'torus';
+    else if (srcType === 'PlaneGeometry' || srcType === 'CircleGeometry' || srcType === 'RingGeometry') mode = 'plane';
+    else if (srcType === 'ExtrudeGeometry' || srcType === 'ExtrudeBufferGeometry') mode = 'extrude';
+    else if (srcType === 'IcosahedronGeometry' || srcType === 'OctahedronGeometry' || srcType === 'DodecahedronGeometry' ||
+             srcType === 'PolyhedronGeometry' || srcType === 'TetrahedronGeometry') mode = 'poly';
+    else if (srcUv) mode = 'uv';
+
+    if (mode === 'box' && nrmAttr) {
+      for (let i = 0; i < cnt; i++) {
+        const nx = nrmAttr.getX(i), ny = nrmAttr.getY(i), nz = nrmAttr.getZ(i);
+        const x = posAttr.getX(i) * ax, y = posAttr.getY(i) * ay, z = posAttr.getZ(i) * az;
+        const anx = Math.abs(nx), any = Math.abs(ny), anz = Math.abs(nz);
+        let u, v;
+        if (anz >= any && anz >= anx) {
+          if (bh >= bw) { u = x / UV_TILE + offU; v = y / UV_TILE + offV; }
+          else { u = y / UV_TILE + offU; v = x / UV_TILE + offV; }
+        } else if (any >= anx) {
+          if (bd >= bw) { u = x / UV_TILE + offU; v = z / UV_TILE + offV; }
+          else { u = z / UV_TILE + offU; v = x / UV_TILE + offV; }
+        } else {
+          if (bd >= bh) { u = z / UV_TILE + offU; v = y / UV_TILE + offV; }
+          else { u = y / UV_TILE + offU; v = z / UV_TILE + offV; }
+        }
+        uvArr[i * 2] = u; uvArr[i * 2 + 1] = v;
+      }
+    } else if (mode === 'poly') {
+      const nTri = Math.floor(cnt / 3);
+      for (let tr = 0; tr < nTri; tr++) {
+        const i = tr * 3;
+        const x0 = posAttr.getX(i) * ax, y0 = posAttr.getY(i) * ay, z0 = posAttr.getZ(i) * az;
+        const x1 = posAttr.getX(i + 1) * ax, y1 = posAttr.getY(i + 1) * ay, z1 = posAttr.getZ(i + 1) * az;
+        const x2 = posAttr.getX(i + 2) * ax, y2 = posAttr.getY(i + 2) * ay, z2 = posAttr.getZ(i + 2) * az;
+        const e1x = x1 - x0, e1y = y1 - y0, e1z = z1 - z0;
+        const e2x = x2 - x0, e2y = y2 - y0, e2z = z2 - z0;
+        let fnx = e1y * e2z - e1z * e2y, fny = e1z * e2x - e1x * e2z, fnz = e1x * e2y - e1y * e2x;
+        if (fnx === 0 && fny === 0 && fnz === 0) { fnx = 0; fny = 1; fnz = 0; }
+        const anx = Math.abs(fnx), any = Math.abs(fny), anz = Math.abs(fnz);
+        for (let k = 0; k < 3; k++) {
+          const x = posAttr.getX(i + k) * ax, y = posAttr.getY(i + k) * ay, z = posAttr.getZ(i + k) * az;
+          let u, v;
+          if (anz >= any && anz >= anx) {
+            if (bh >= bw) { u = x / UV_TILE + offU; v = y / UV_TILE + offV; }
+            else { u = y / UV_TILE + offU; v = x / UV_TILE + offV; }
+          } else if (any >= anx) {
+            if (bd >= bw) { u = x / UV_TILE + offU; v = z / UV_TILE + offV; }
+            else { u = z / UV_TILE + offU; v = x / UV_TILE + offV; }
+          } else {
+            if (bd >= bh) { u = z / UV_TILE + offU; v = y / UV_TILE + offV; }
+            else { u = y / UV_TILE + offU; v = z / UV_TILE + offV; }
+          }
+          uvArr[(i + k) * 2] = u; uvArr[(i + k) * 2 + 1] = v;
+        }
+      }
+      for (let i = nTri * 3; i < cnt; i++) {
+        uvArr[i * 2] = posAttr.getX(i) * ax / UV_TILE + offU;
+        uvArr[i * 2 + 1] = posAttr.getZ(i) * az / UV_TILE + offV;
+      }
+    } else if (mode === 'cyl') {
+      const repsU = Math.max(1, Math.round(Math.PI * Math.max(bw, bd) / UV_TILE));
+      const vScale = bh / UV_TILE;
+      for (let i = 0; i < cnt; i++) {
+        const tu = srcUv ? srcUv.getX(i) : 0;
+        const tv = srcUv ? srcUv.getY(i) : 0;
+        uvArr[i * 2] = tu * repsU + offU;
+        uvArr[i * 2 + 1] = tv * vScale + offV;
+      }
+    } else if (mode === 'sphere') {
+      const repsU = Math.max(1, Math.round(Math.PI * Math.max(bw, bd) / UV_TILE));
+      const vScale = (Math.PI * bh * 0.5) / UV_TILE;
+      for (let i = 0; i < cnt; i++) {
+        const tu = srcUv ? srcUv.getX(i) : 0;
+        const tv = srcUv ? srcUv.getY(i) : 0;
+        uvArr[i * 2] = tu * repsU + offU;
+        uvArr[i * 2 + 1] = tv * vScale + offV;
+      }
+    } else if (mode === 'torus') {
+      const repsU = Math.max(1, Math.round(Math.PI * bw / UV_TILE));
+      const repsV = Math.max(1, Math.round(Math.PI * bd / UV_TILE));
+      for (let i = 0; i < cnt; i++) {
+        const tu = srcUv ? srcUv.getX(i) : 0;
+        const tv = srcUv ? srcUv.getY(i) : 0;
+        uvArr[i * 2] = tu * repsU + offU;
+        uvArr[i * 2 + 1] = tv * repsV + offV;
+      }
+    } else if (mode === 'plane') {
+      for (let i = 0; i < cnt; i++) {
+        const tu = srcUv ? srcUv.getX(i) : 0;
+        const tv = srcUv ? srcUv.getY(i) : 0;
+        uvArr[i * 2] = tu * bw / UV_TILE + offU;
+        uvArr[i * 2 + 1] = tv * bh / UV_TILE + offV;
+      }
+    } else if (mode === 'extrude') {
+      for (let i = 0; i < cnt; i++) {
+        const tu = srcUv ? srcUv.getX(i) : 0;
+        const tv = srcUv ? srcUv.getY(i) : 0;
+        uvArr[i * 2] = tu * ax / UV_TILE + offU;
+        uvArr[i * 2 + 1] = tv * ay / UV_TILE + offV;
+      }
+    } else if (mode === 'uv') {
+      for (let i = 0; i < cnt; i++) {
+        uvArr[i * 2] = srcUv.getX(i) * bw / UV_TILE + offU;
+        uvArr[i * 2 + 1] = srcUv.getY(i) * bh / UV_TILE + offV;
+      }
+    } else {
+      for (let i = 0; i < cnt; i++) {
+        const x = posAttr.getX(i) * ax, y = posAttr.getY(i) * ay, z = posAttr.getZ(i) * az;
+        if (bw >= bh && bw >= bd) { uvArr[i * 2] = z / UV_TILE + offU; uvArr[i * 2 + 1] = x / UV_TILE + offV; }
+        else if (bh >= bd) { uvArr[i * 2] = z / UV_TILE + offU; uvArr[i * 2 + 1] = y / UV_TILE + offV; }
+        else { uvArr[i * 2] = x / UV_TILE + offU; uvArr[i * 2 + 1] = y / UV_TILE + offV; }
+      }
+    }
+    return uvArr;
+  }
+
+  function mergeParts(parts, defaultTile) {
+    const fb = tileIndex(defaultTile) >= 0 ? tileIndex(defaultTile) : _tileDefault;
     let total = 0;
     const converted = [];
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
-      let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      const srcType = (p.geo.type || '');
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      const offU = hash(i, 3, 211) * 16.0;
+      const offV = hash(i, 5, 223) * 16.0;
+      const uvArr = fillUVs(g, srcType, p, offU, offV);
       _eul.set(p.rx, p.ry, p.rz, 'YXZ');
       _quat.setFromEuler(_eul);
       _pos.set(p.x, p.y, p.z);
       _scl.set(p.sx, p.sy, p.sz);
       _mat4.compose(_pos, _quat, _scl);
       g.applyMatrix4(_mat4);
-      g.computeVertexNormals();
-      converted.push({ geo: g, col: new THREE.Color(p.color) });
-      total += g.attributes.position.count;
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const tileIdx = resolveTile(p.color, p.tile, fb);
+      const cnt = g.attributes.position.count;
+      converted.push({ geo: g, col: new THREE.Color(p.color), uv: uvArr, tile: tileIdx });
+      total += cnt;
     }
     const posArr = new Float32Array(total * 3);
     const normArr = new Float32Array(total * 3);
     const colArr = new Float32Array(total * 3);
+    const uvOut = new Float32Array(total * 2);
+    const tileOut = new Float32Array(total);
     let off = 0;
     for (let i = 0; i < converted.length; i++) {
-      const g = converted[i].geo;
+      const c = converted[i];
+      const g = c.geo;
       const cnt = g.attributes.position.count;
       posArr.set(g.attributes.position.array, off * 3);
       normArr.set(g.attributes.normal.array, off * 3);
-      const c = converted[i].col;
+      uvOut.set(c.uv, off * 2);
+      tileOut.fill(c.tile, off, off + cnt);
+      const col = c.col;
       for (let k = 0; k < cnt; k++) {
-        colArr[(off + k) * 3] = c.r;
-        colArr[(off + k) * 3 + 1] = c.g;
-        colArr[(off + k) * 3 + 2] = c.b;
+        colArr[(off + k) * 3] = col.r;
+        colArr[(off + k) * 3 + 1] = col.g;
+        colArr[(off + k) * 3 + 2] = col.b;
       }
       off += cnt;
       g.dispose();
@@ -174,7 +524,8 @@
     out.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
     out.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
     out.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
-    out.computeVertexNormals();
+    out.setAttribute('uv', new THREE.BufferAttribute(uvOut, 2));
+    out.setAttribute('aTile', new THREE.BufferAttribute(tileOut, 1));
     out.computeBoundingSphere();
     return out;
   }
@@ -206,11 +557,435 @@
     return part(g, color, x || 0, y || 0, z || 0, rx || 0, ry || 0, rz || 0);
   }
 
-  // Vertex-colored Lambert material with gentle wind sway driven by the
-  // per-vertex `aFlex` attribute. Instances phase their sway from world
-  // position so neighbouring trees/grass move organically. `transparent`
-  // builds the ghosted canopy copy used when a tree occludes the player.
+  // ---- hand-painted procedural texture atlas -------------------------------
+  // 16 tiles: grass, dirt, cobble, bark, timber, plaster, thatch, slate,
+  // stone, metal, moss, foliage, mud, cloth, paint, sand. Each cell is a
+  // hand-painted albedo (near-neutral bright tint so vertex colours keep the
+  // vivid OSRS biome palette) plus matching bump and roughness maps. Cells are
+  // padded with wrap-around content so the fragment shader's fract() lookup
+  // wraps seamlessly and mipmaps never bleed between tiles.
+  let _ATLAS = null;
+
+  const _vo = { d1: 0, d2: 0, id: 0, edge: 0 };
+
+  function ss(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function wrapNoise(x, y, cells, seed) {
+    const fx = x * cells, fy = y * cells;
+    const ix = Math.floor(fx), iy = Math.floor(fy);
+    const tx = fx - ix, ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const ix0 = ((ix % cells) + cells) % cells, ix1 = (ix0 + 1) % cells;
+    const iy0 = ((iy % cells) + cells) % cells, iy1 = (iy0 + 1) % cells;
+    const a = hash(ix0, iy0, seed), b = hash(ix1, iy0, seed);
+    const c = hash(ix0, iy1, seed), d = hash(ix1, iy1, seed);
+    const top = a + (b - a) * sx;
+    const bot = c + (d - c) * sx;
+    return top + (bot - top) * sy;
+  }
+
+  function tileFbm(u, v, cells, seed, oct) {
+    let sum = 0, amp = 0.55, norm = 0, c = cells, s = seed;
+    for (let o = 0; o < oct; o++) {
+      sum += wrapNoise(u, v, c, s) * amp;
+      norm += amp;
+      amp *= 0.55;
+      c *= 2;
+      s += 41;
+    }
+    return sum / norm;
+  }
+
+  function tileVoronoi(u, v, cells, seed, out) {
+    const fx = u * cells, fy = v * cells;
+    const cx = Math.floor(fx), cy = Math.floor(fy);
+    let d1 = 1e9, d2 = 1e9, id = 0;
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const ix = cx + ox, iy = cy + oy;
+        const wx = ((ix % cells) + cells) % cells;
+        const wy = ((iy % cells) + cells) % cells;
+        const jx = ix + 0.2 + hash(wx, wy, seed + 3) * 0.6;
+        const jy = iy + 0.2 + hash(wx, wy, seed + 7) * 0.6;
+        const dx = jx - fx, dy = jy - fy;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < d1) { d2 = d1; d1 = d; id = hash(wx, wy, seed + 11); }
+        else if (d < d2) { d2 = d; }
+      }
+    }
+    out.d1 = d1; out.d2 = d2; out.id = id; out.edge = d2 - d1;
+  }
+
+  // out = [r, g, b, bump(0..1), roughness(0..1)]
+  function genTilePixel(t, u, v, out) {
+    let lum = 0.9, tintR = 245, tintG = 245, tintB = 235, bump = 0.5, rough = 0.8;
+    if (t === TILE.grass) {
+      const f = tileFbm(u, v, 4, 11, 2);
+      const blades = wrapNoise(u * 8, v * 2, 8, 23);
+      const tuft = wrapNoise(u * 3, v * 3, 5, 31);
+      const patch = wrapNoise(u, v, 3, 37);
+      lum = 0.84 + 0.12 * f + 0.08 * blades - 0.10 * ss(0.62, 0.9, patch) + 0.05 * ss(0.55, 0.95, tuft);
+      lum = clamp(lum, 0.48, 1.06);
+      rough = 0.82 + 0.08 * f;
+      bump = 0.22 + 0.48 * blades + 0.28 * f + 0.18 * tuft;
+      tintR = 234; tintG = 252; tintB = 206;
+    } else if (t === TILE.dirt) {
+      const f = tileFbm(u, v, 4, 43, 2);
+      const grain = wrapNoise(u * 12, v * 12, 10, 47);
+      const pebN = wrapNoise(u, v, 6, 51);
+      tileVoronoi(u, v, 4, 61, _vo);
+      const crack = 1 - ss(0.02, 0.14, _vo.edge);
+      const pebble = ss(0.72, 0.90, wrapNoise(u, v, 5, 67));
+      lum = 0.80 + 0.14 * f + 0.06 * grain - 0.22 * crack - 0.10 * pebble + 0.10 * ss(0.60, 0.90, pebN);
+      lum = clamp(lum, 0.45, 1.06);
+      rough = 0.85 + 0.06 * f;
+      bump = 0.30 + 0.32 * f + 0.24 * pebble - 0.35 * crack + 0.12 * grain;
+      tintR = 250; tintG = 239; tintB = 212;
+    } else if (t === TILE.cobble) {
+      tileVoronoi(u, v, 5, 101, _vo);
+      const mortar = 1 - ss(0.02, 0.13, _vo.edge);
+      const dome = clamp(1 - _vo.d1 * 1.05, 0, 1);
+      const f = tileFbm(u, v, 5, 107, 2);
+      const grain = wrapNoise(u * 12, v * 12, 10, 111);
+      lum = (0.74 + 0.24 * dome * (0.78 + 0.30 * _vo.id) + 0.08 * f + 0.03 * grain) * (1 - mortar * 0.55);
+      lum = clamp(lum, 0.30, 1.08);
+      rough = 0.70 + 0.10 * f + 0.15 * mortar + 0.06 * (1 - dome);
+      bump = 0.14 + 0.72 * dome * (1 - mortar * 0.8) + 0.14 * f + 0.05 * grain;
+      tintR = 248 + (_vo.id - 0.5) * 10; tintG = 245 + (_vo.id - 0.5) * 6; tintB = 236;
+    } else if (t === TILE.bark) {
+      const f = tileFbm(u, v, 3, 131, 2);
+      const r1 = wrapNoise(u * 4, v * 1, 6, 137);
+      const r2 = wrapNoise(u * 7, v * 2, 7, 139);
+      const ridge = ss(0.48, 0.78, r1 + 0.25 * r2);
+      const groove = ss(0.42, 0.12, r1 + 0.15 * r2);
+      lum = 0.76 + 0.16 * f + 0.20 * ridge - 0.20 * groove;
+      lum = clamp(lum, 0.42, 1.06);
+      rough = 0.84 + 0.05 * f;
+      bump = 0.28 + 0.44 * ridge + 0.20 * f - 0.22 * groove + 0.05 * r2;
+      tintR = 247; tintG = 226; tintB = 199;
+    } else if (t === TILE.timber) {
+      const f = tileFbm(u, v, 4, 151, 2);
+      const g1 = wrapNoise(u * 10, v * 1, 8, 157);
+      const g2 = wrapNoise(u * 4, v * 2, 5, 161);
+      const knot = wrapNoise(u * 2, v * 3, 4, 163);
+      lum = 0.83 + 0.10 * f + 0.10 * g1 - 0.06 * g2 + 0.05 * ss(0.72, 0.92, knot);
+      lum = clamp(lum, 0.55, 1.06);
+      rough = 0.80 + 0.06 * f + 0.04 * g1;
+      bump = 0.30 + 0.40 * g1 + 0.22 * f + 0.10 * g2;
+      tintR = 252; tintG = 234; tintB = 203;
+    } else if (t === TILE.plaster) {
+      const f = tileFbm(u, v, 3, 171, 2);
+      const s1 = wrapNoise(u * 3, v * 2, 6, 177);
+      const s2 = wrapNoise(u * 7, v * 5, 8, 181);
+      const stain = ss(0.72, 0.92, wrapNoise(u, v, 3, 187)) * 0.12;
+      tileVoronoi(u, v, 3, 191, _vo);
+      const crack = (1 - ss(0.015, 0.09, _vo.edge)) * ss(0.45, 0.85, wrapNoise(u, v, 4, 193));
+      lum = 0.88 + 0.09 * f + 0.05 * s1 - 0.04 * s2 - stain - 0.20 * crack;
+      lum = clamp(lum, 0.45, 1.06);
+      rough = 0.72 + 0.08 * f + 0.05 * s1;
+      bump = 0.25 + 0.30 * s1 + 0.25 * s2 - 0.30 * crack + 0.10 * f;
+      tintR = 252; tintG = 246; tintB = 232;
+    } else if (t === TILE.thatch) {
+      const f = tileFbm(u, v, 4, 201, 2);
+      const strand = wrapNoise(u * 1, v * 14, 9, 207);
+      const strand2 = wrapNoise(u * 2, v * 9, 7, 209);
+      const band = (u * 4) - Math.floor(u * 4);
+      const dB = Math.min(band, 1 - band);
+      const seam = 1 - ss(0.0, 0.12, dB);
+      const lip = ss(0.12, 0.35, dB);
+      lum = 0.80 + 0.12 * f + 0.16 * strand + 0.06 * strand2 - 0.20 * seam + 0.04 * lip;
+      lum = clamp(lum, 0.45, 1.07);
+      rough = 0.90 + 0.04 * f;
+      bump = 0.28 + 0.40 * strand + 0.18 * f + 0.10 * strand2 - 0.28 * seam + 0.12 * lip;
+      tintR = 250; tintG = 238; tintB = 185;
+    } else if (t === TILE.slate) {
+      const rowIdx = Math.floor(v * 4);
+      const lv = v * 4 - rowIdx;
+      const uS = u * 3 + ((rowIdx & 1) ? 0.5 : 0.0);
+      const ci = Math.floor(uS);
+      const lu = uS - ci;
+      const cidx = ((ci % 3) + 3) % 3;
+      const gapU = ss(0.01, 0.09, lu);
+      const gapV = ss(0.01, 0.11, lv);
+      const lip = gapU * gapV;
+      const shade = ss(0.78, 1.0, lv) * 0.32 + ss(0.88, 1.0, lu) * 0.10;
+      const id = hash(cidx, rowIdx & 3, 211);
+      const f = tileFbm(u, v, 5, 217, 2);
+      const grain = wrapNoise(u * 10, v * 10, 10, 219);
+      lum = (0.84 + 0.10 * id + 0.08 * f + 0.03 * grain) * (0.40 + 0.60 * lip);
+      lum -= shade * lip * 0.8;
+      lum = clamp(lum, 0.25, 1.06);
+      rough = 0.60 + 0.10 * f + 0.22 * (1 - lip);
+      bump = 0.12 + 0.62 * lip + 0.08 * f - 0.22 * shade * lip;
+      tintR = 234; tintG = 240; tintB = 250;
+    } else if (t === TILE.stone) {
+      const f = tileFbm(u, v, 5, 241, 3);
+      const lichen = ss(0.70, 0.90, wrapNoise(u, v, 4, 243));
+      const speck = wrapNoise(u * 12, v * 12, 12, 247);
+      tileVoronoi(u, v, 4, 251, _vo);
+      const crack = (1 - ss(0.01, 0.12, _vo.edge)) * ss(0.40, 0.70, wrapNoise(u, v, 5, 253));
+      lum = 0.80 + 0.14 * f + 0.04 * speck + 0.08 * lichen - 0.24 * crack;
+      lum = clamp(lum, 0.50, 1.07);
+      rough = 0.84 + 0.05 * f - 0.04 * lichen;
+      bump = 0.26 + 0.34 * f + 0.20 * speck + 0.18 * lichen - 0.32 * crack;
+      tintR = 249 - 32 * lichen; tintG = 245 + 6 * lichen; tintB = 235 - 28 * lichen;
+    } else if (t === TILE.metal) {
+      const f = tileFbm(u, v, 4, 271, 2);
+      const br1 = wrapNoise(u * 9, v * 1, 9, 277);
+      const br2 = wrapNoise(u * 3, v * 2, 4, 281);
+      const scratch = ss(0.78, 0.94, wrapNoise(u * 2, v * 5, 6, 283));
+      lum = 0.84 + 0.10 * f + 0.12 * br1 - 0.06 * br2 - 0.10 * scratch;
+      lum = clamp(lum, 0.50, 1.06);
+      rough = 0.42 + 0.10 * br1 + 0.06 * f + 0.06 * br2 + 0.10 * scratch;
+      bump = 0.32 + 0.28 * br1 + 0.08 * f + 0.20 * scratch;
+      tintR = 240; tintG = 244; tintB = 250;
+    } else if (t === TILE.moss) {
+      const f = tileFbm(u, v, 4, 301, 2);
+      const clump = ss(0.55, 0.85, wrapNoise(u * 4, v * 4, 6, 307));
+      const cl2 = wrapNoise(u * 8, v * 8, 8, 311);
+      lum = 0.74 + 0.14 * f + 0.18 * clump + 0.06 * cl2;
+      lum = clamp(lum, 0.48, 1.06);
+      rough = 0.93 + 0.04 * f;
+      bump = 0.32 + 0.40 * clump + 0.25 * f + 0.15 * cl2;
+      tintR = 224; tintG = 252; tintB = 194;
+    } else if (t === TILE.foliage) {
+      const f = tileFbm(u, v, 4, 321, 2);
+      const leaf = wrapNoise(u * 6, v * 6, 7, 327);
+      const leaf2 = wrapNoise(u * 3, v * 3, 4, 331);
+      const hi = ss(0.62, 0.90, leaf);
+      const lo = ss(0.40, 0.12, leaf);
+      lum = 0.78 + 0.12 * f + 0.20 * hi - 0.18 * lo + 0.05 * leaf2;
+      lum = clamp(lum, 0.42, 1.07);
+      rough = 0.80 + 0.05 * f;
+      bump = 0.30 + 0.38 * hi + 0.22 * f + 0.20 * leaf2;
+      tintR = 230; tintG = 252; tintB = 190;
+    } else if (t === TILE.mud) {
+      const f = tileFbm(u, v, 3, 341, 2);
+      const wet = ss(0.55, 0.85, wrapNoise(u, v, 3, 347));
+      const lump = ss(0.55, 0.85, wrapNoise(u * 4, v * 4, 6, 351));
+      tileVoronoi(u, v, 3, 353, _vo);
+      const crack = (1 - ss(0.01, 0.10, _vo.edge)) * (1 - wet);
+      lum = 0.76 + 0.14 * f + 0.18 * lump - 0.10 * wet - 0.18 * crack;
+      lum = clamp(lum, 0.42, 1.05);
+      rough = 0.92 - 0.42 * wet - 0.08 * lump + 0.05 * f;
+      bump = 0.32 + 0.38 * lump + 0.18 * f - 0.28 * crack + 0.10 * wet;
+      tintR = 246; tintG = 224; tintB = 184;
+    } else if (t === TILE.cloth) {
+      const f = tileFbm(u, v, 4, 361, 2);
+      const weave = Math.sin(u * TAU * 16) * Math.sin(v * TAU * 16);
+      const weave2 = Math.sin(u * TAU * 8 + 0.5) * Math.sin(v * TAU * 8 + 0.5);
+      const fold = wrapNoise(u * 2, v * 4, 4, 367);
+      lum = 0.86 + 0.06 * f + 0.05 * weave + 0.04 * weave2 - 0.08 * ss(0.55, 0.90, fold);
+      lum = clamp(lum, 0.60, 1.07);
+      rough = 0.82 + 0.04 * f + 0.03 * weave2;
+      bump = 0.35 + 0.20 * weave + 0.25 * weave2 + 0.15 * f;
+      tintR = 247; tintG = 243; tintB = 236;
+    } else if (t === TILE.paint) {
+      const f = tileFbm(u, v, 4, 371, 2);
+      const brush = wrapNoise(u * 3, v * 6, 6, 377);
+      const brush2 = wrapNoise(u * 8, v * 3, 7, 381);
+      lum = 0.90 + 0.07 * f + 0.05 * brush - 0.04 * brush2;
+      lum = clamp(lum, 0.70, 1.06);
+      rough = 0.62 + 0.08 * f + 0.05 * brush;
+      bump = 0.34 + 0.20 * brush + 0.16 * brush2 + 0.10 * f;
+      tintR = 252; tintG = 250; tintB = 245;
+    } else if (t === TILE.sand) {
+      const f = tileFbm(u, v, 4, 401, 2);
+      const grain = wrapNoise(u * 14, v * 14, 10, 407);
+      const rip = ss(0.55, 0.85, wrapNoise(u * 2, v * 6, 5, 411));
+      const speck = wrapNoise(u, v, 8, 415);
+      lum = 0.84 + 0.12 * f + 0.07 * grain + 0.08 * rip - 0.06 * ss(0.75, 0.95, speck);
+      lum = clamp(lum, 0.55, 1.07);
+      rough = 0.88 + 0.04 * f;
+      bump = 0.32 + 0.32 * rip + 0.20 * f + 0.12 * grain;
+      tintR = 253; tintG = 242; tintB = 208;
+    }
+    out[0] = clamp(lum * tintR, 0, 255);
+    out[1] = clamp(lum * tintG, 0, 255);
+    out[2] = clamp(lum * tintB, 0, 255);
+    out[3] = clamp(bump, 0, 1);
+    out[4] = clamp(rough, 0.2, 1);
+  }
+
+  function initAtlas(s3d) {
+    if (_ATLAS) return _ATLAS;
+    const coarse = !!s3d._coarse;
+    // Power-of-two atlas (512 on touch, 1024 desktop) keeps mipmaps valid on
+    // WebGL1 and lets Three upload the canvas without an NPOT resize warning.
+    const atlasPx = coarse ? 512 : 1024;
+    const cellPx = atlasPx / 4;
+    const tilePx = Math.floor(cellPx * 0.8); // 102 / 204 content px per tile
+    const border = (cellPx - tilePx) >> 1;   // 13 / 26 px wrap-around padding
+    const doc = document;
+    function makeCanvas() {
+      const c = doc.createElement('canvas');
+      c.width = atlasPx; c.height = atlasPx;
+      return c;
+    }
+    const albedoCanvas = makeCanvas(), bumpCanvas = makeCanvas(), roughCanvas = makeCanvas();
+    const actx = albedoCanvas.getContext('2d'), bctx = bumpCanvas.getContext('2d'), rctx = roughCanvas.getContext('2d');
+    const albedoImg = actx.createImageData(atlasPx, atlasPx);
+    const bumpImg = bctx.createImageData(atlasPx, atlasPx);
+    const roughImg = rctx.createImageData(atlasPx, atlasPx);
+    const aD = albedoImg.data, bD = bumpImg.data, rD = roughImg.data;
+    const out = [0, 0, 0, 0, 0];
+    for (let t = 0; t < 16; t++) {
+      const col = t % 4, row = Math.floor(t / 4);
+      const cellX = col * cellPx, cellY = row * cellPx;
+      for (let dy = 0; dy < cellPx; dy++) {
+        const ly = ((dy - border) % tilePx + tilePx) % tilePx;
+        const v = (ly + 0.5) / tilePx;
+        for (let dx = 0; dx < cellPx; dx++) {
+          const lx = ((dx - border) % tilePx + tilePx) % tilePx;
+          const u = (lx + 0.5) / tilePx;
+          genTilePixel(t, u, v, out);
+          const o = ((cellY + dy) * atlasPx + cellX + dx) * 4;
+          aD[o] = out[0]; aD[o + 1] = out[1]; aD[o + 2] = out[2]; aD[o + 3] = 255;
+          const bv = out[3] * 255 | 0;
+          bD[o] = bv; bD[o + 1] = bv; bD[o + 2] = bv; bD[o + 3] = 255;
+          const rv = out[4] * 255 | 0;
+          rD[o] = rv; rD[o + 1] = rv; rD[o + 2] = rv; rD[o + 3] = 255;
+        }
+      }
+    }
+    actx.putImageData(albedoImg, 0, 0);
+    bctx.putImageData(bumpImg, 0, 0);
+    rctx.putImageData(roughImg, 0, 0);
+    const maxAniso = (s3d.renderer && s3d.renderer.capabilities && s3d.renderer.capabilities.getMaxAnisotropy)
+      ? s3d.renderer.capabilities.getMaxAnisotropy() : 1;
+    function texFrom(canvas) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.anisotropy = Math.min(4, maxAniso || 1);
+      tex.needsUpdate = true;
+      return tex;
+    }
+    _ATLAS = {
+      tilePx: tilePx,
+      atlasPx: atlasPx,
+      map: texFrom(albedoCanvas),
+      bumpMap: texFrom(bumpCanvas),
+      roughnessMap: texFrom(roughCanvas),
+      inset: 0.5 / tilePx,
+      insetLit: (0.5 / tilePx).toFixed(6),
+      insetHiLit: (1 - 0.5 / tilePx).toFixed(6),
+      mats: {}
+    };
+    _ATLAS.mats.mesh = makeAtlasMat('mesh');
+    _ATLAS.mats.sway = makeAtlasMat('sway');
+    _ATLAS.mats['sway-fade'] = makeAtlasMat('sway-fade');
+    return _ATLAS;
+  }
+
+  function atlasFragmentPatch(frag) {
+    const inset = _ATLAS.insetLit, insetHi = _ATLAS.insetHiLit;
+    const atlasFn = [
+      'varying float vRsTile;',
+      'vec2 rsAtlasUv( vec2 raw ) {',
+      '  float t = vRsTile;',
+      '  float cx = mod( t, 4.0 );',
+      '  float cy = floor( t / 4.0 );',
+      '  vec2 origin = vec2( cx * 0.25, 0.75 - cy * 0.25 );',
+      '  vec2 f = fract( raw );',
+      '  f = clamp( f, vec2( ' + inset + ' ), vec2( ' + insetHi + ' ) );',
+      '  return origin + vec2( 0.025, 0.025 ) + f * 0.2;',
+      '}'
+    ].join('\n');
+    const mapChunk = [
+      '#ifdef USE_MAP',
+      '  vec4 sampledDiffuseColor = texture2D( map, rsAtlasUv( vUv ) );',
+      '  diffuseColor *= sampledDiffuseColor;',
+      '#endif'
+    ].join('\n');
+    const roughChunk = [
+      'float roughnessFactor = roughness;',
+      '#ifdef USE_ROUGHNESSMAP',
+      '  vec4 texelRoughness = texture2D( roughnessMap, rsAtlasUv( vUv ) );',
+      '  roughnessFactor *= texelRoughness.g;',
+      '#endif'
+    ].join('\n');
+    const bumpChunk = [
+      '#ifdef USE_BUMPMAP',
+      'uniform sampler2D bumpMap;',
+      'uniform float bumpScale;',
+      'vec2 dHdxy_fwd() {',
+      '  float H = texture2D( bumpMap, rsAtlasUv( vUv ) ).x;',
+      '  vec2 g = vec2( dFdx( H ), dFdy( H ) );',
+      '  return g * bumpScale;',
+      '}',
+      'vec3 perturbNormalArb( vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirection ) {',
+      '  vec3 vSigmaX = dFdx( surf_pos.xyz );',
+      '  vec3 vSigmaY = dFdy( surf_pos.xyz );',
+      '  vec3 vN = surf_norm;',
+      '  vec3 R1 = cross( vSigmaY, vN );',
+      '  vec3 R2 = cross( vN, vSigmaX );',
+      '  float fDet = dot( vSigmaX, R1 ) * faceDirection;',
+      '  vec3 vGrad = sign( fDet ) * ( dHdxy.x * R1 + dHdxy.y * R2 );',
+      '  return normalize( abs( fDet ) * surf_norm - vGrad );',
+      '}',
+      '#endif'
+    ].join('\n');
+    return frag
+      .replace('#include <common>', '#include <common>\n' + atlasFn)
+      .replace('#include <map_fragment>', mapChunk)
+      .replace('#include <roughnessmap_fragment>', roughChunk)
+      .replace('#include <bumpmap_pars_fragment>', bumpChunk);
+  }
+
+  function makeAtlasMat(variant) {
+    const sway = variant === 'sway' || variant === 'sway-fade';
+    const transparent = variant === 'sway-fade';
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: _ATLAS.map,
+      bumpMap: _ATLAS.bumpMap,
+      roughnessMap: _ATLAS.roughnessMap,
+      bumpScale: 1.35,
+      roughness: 1.0,
+      metalness: 0.0,
+      transparent: transparent,
+      opacity: transparent ? 0.24 : 1,
+      depthWrite: !transparent
+    });
+    mat.onBeforeCompile = function (shader) {
+      let vHead = '#include <common>\nattribute float aTile;\nvarying float vRsTile;';
+      if (sway) {
+        shader.uniforms.uSwayTime = SWAY_TIME;
+        vHead += '\nuniform float uSwayTime;\nattribute float aFlex;';
+      }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', vHead)
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRsTile = aTile;');
+      if (sway) {
+        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', [
+          '#include <begin_vertex>',
+          'float swayPh = 0.0;',
+          '#ifdef USE_INSTANCING',
+          'swayPh = instanceMatrix[3].x * 0.011 + instanceMatrix[3].z * 0.017;',
+          '#endif',
+          'float swayAmp = sin(uSwayTime * 1.12 + swayPh) * 0.62 + sin(uSwayTime * 0.43 + swayPh * 1.73) * 0.38;',
+          'transformed.x += swayAmp * aFlex * 0.85;',
+          'transformed.z += swayAmp * aFlex * 0.5;'
+        ].join('\n'));
+      }
+      shader.fragmentShader = atlasFragmentPatch(shader.fragmentShader);
+    };
+    mat.customProgramCacheKey = function () { return 'rs-atlas-' + variant; };
+    return mat;
+  }
+
+  // Wind-swayed vegetation material (atlas textures + gentle sway driven by
+  // `aFlex`). `transparent` builds the ghosted canopy copy used when a tree
+  // occludes the player.
   function makeSwayMat(transparent) {
+    if (_ATLAS && _ATLAS.mats) return _ATLAS.mats[transparent ? 'sway-fade' : 'sway'];
     const mat = new THREE.MeshLambertMaterial({
       vertexColors: true,
       transparent: !!transparent,
@@ -672,6 +1447,19 @@
 
   // ---- build terrain / roads / water / pads --------------------------------
 
+  // Smooth ground normal from the terrain height grid (finite differences of
+  // meshHeightRaw). Used by draped meshes (roads, pads, mud, fields) so they
+  // share the terrain's lighting instead of flat shading.
+  function terrainNormalAt(scene3d, x, y, out) {
+    const e = 90;
+    const hx0 = scene3d.meshHeightRaw(x - e, y), hx1 = scene3d.meshHeightRaw(x + e, y);
+    const hy0 = scene3d.meshHeightRaw(x, y - e), hy1 = scene3d.meshHeightRaw(x, y + e);
+    const nx = -(hx1 - hx0) / (2 * e), nz = -(hy1 - hy0) / (2 * e);
+    const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+    out[0] = nx * inv; out[1] = inv; out[2] = nz * inv;
+    return out;
+  }
+
   function buildTerrainMesh(world, scene3d) {
     const cols = Math.ceil(world.w / CELL);
     const rows = Math.ceil(world.h / CELL);
@@ -701,20 +1489,47 @@
     const triCount = cols * rows * 2;
     const pos = new Float32Array(triCount * 9);
     const col = new Float32Array(triCount * 9);
-    let pi = 0, ci = 0;
+    const nrm = new Float32Array(triCount * 9);
+    const uv = new Float32Array(triCount * 6);
+    const tileA = new Float32Array(triCount * 3);
+    let pi = 0, ci = 0, ni = 0, ui = 0, ti = 0;
 
-    const cPalette = [null, null, null, null];
-    function fillTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) {
+    // Smooth per-node normals from the height grid.
+    const gridNrm = new Float32Array((cols + 1) * (rows + 1) * 3);
+    for (let gy = 0; gy <= rows; gy++) {
+      for (let gx = 0; gx <= cols; gx++) {
+        const xm = gx > 0 ? gx - 1 : gx, xp = gx < cols ? gx + 1 : gx;
+        const ym = gy > 0 ? gy - 1 : gy, yp = gy < rows ? gy + 1 : gy;
+        const spanX = (xp - xm) * CELL || CELL, spanY = (yp - ym) * CELL || CELL;
+        const hL = hgrid[gy * (cols + 1) + xm], hR = hgrid[gy * (cols + 1) + xp];
+        const hU = hgrid[ym * (cols + 1) + gx], hD = hgrid[yp * (cols + 1) + gx];
+        const nx = -(hR - hL) / spanX, nz = -(hD - hU) / spanY;
+        const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+        const gi = (gy * (cols + 1) + gx) * 3;
+        gridNrm[gi] = nx * inv; gridNrm[gi + 1] = inv; gridNrm[gi + 2] = nz * inv;
+      }
+    }
+
+    function fillTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b, tile, ia, ib, ic) {
       pos[pi++] = ax; pos[pi++] = ay; pos[pi++] = az;
       pos[pi++] = bx; pos[pi++] = by; pos[pi++] = bz;
       pos[pi++] = cx; pos[pi++] = cy; pos[pi++] = cz;
       col[ci++] = r; col[ci++] = g; col[ci++] = b;
       col[ci++] = r; col[ci++] = g; col[ci++] = b;
       col[ci++] = r; col[ci++] = g; col[ci++] = b;
+      const a3 = ia * 3, b3 = ib * 3, c3 = ic * 3;
+      nrm[ni++] = gridNrm[a3]; nrm[ni++] = gridNrm[a3 + 1]; nrm[ni++] = gridNrm[a3 + 2];
+      nrm[ni++] = gridNrm[b3]; nrm[ni++] = gridNrm[b3 + 1]; nrm[ni++] = gridNrm[b3 + 2];
+      nrm[ni++] = gridNrm[c3]; nrm[ni++] = gridNrm[c3 + 1]; nrm[ni++] = gridNrm[c3 + 2];
+      uv[ui++] = ax / UV_TILE; uv[ui++] = az / UV_TILE;
+      uv[ui++] = bx / UV_TILE; uv[ui++] = bz / UV_TILE;
+      uv[ui++] = cx / UV_TILE; uv[ui++] = cz / UV_TILE;
+      tileA[ti++] = tile; tileA[ti++] = tile; tileA[ti++] = tile;
     }
     function triColor(wx, wy, out) {
       // Terrain colour from biome palette + organic patch variation.
       const polys = BIOME_POLYS;
+      let sandAmt = 0, bankAmt = 0, dirtAmt = 0;
       let sum = 0, r = 0, g = 0, b = 0;
       let best = -Infinity, bestI = 0;
       for (let i = 0; i < polys.length; i++) {
@@ -759,6 +1574,7 @@
         const d = riverDist(wx, wy);
         if (d > river.halfWidth - 40 && d < river.halfWidth + river.shoreWidth + 30) {
           const sand = clamp((river.halfWidth + river.shoreWidth + 30 - d) / (river.shoreWidth + 30), 0, 1) * 0.72;
+          sandAmt = Math.max(sandAmt, sand);
           _tmpCol.setStyle('#ecd08a');
           rr = rr * (1 - sand) + _tmpCol.r * sand;
           gg = gg * (1 - sand) + _tmpCol.g * sand;
@@ -770,6 +1586,7 @@
         const d = lakeDist(wx, wy);
         if (d > -10 && d < (lake.shore || 130) + 30) {
           const sand = clamp(((lake.shore || 130) + 30 - d) / ((lake.shore || 130) + 30), 0, 1) * 0.7;
+          sandAmt = Math.max(sandAmt, sand);
           _tmpCol.setStyle('#f0d586');
           rr = rr * (1 - sand) + _tmpCol.r * sand;
           gg = gg * (1 - sand) + _tmpCol.g * sand;
@@ -781,6 +1598,7 @@
         const ci = creekNearInfo(wx, wy);
         if (ci && ci.d > ci.hw - 18 && ci.d < ci.hw + ci.shore + 22) {
           const bank = clamp((ci.hw + ci.shore + 22 - ci.d) / (ci.shore + 22), 0, 1) * 0.6;
+          bankAmt = Math.max(bankAmt, bank);
           _tmpCol.setStyle('#a8955a');
           rr = rr * (1 - bank) + _tmpCol.r * bank;
           gg = gg * (1 - bank) + _tmpCol.g * bank;
@@ -790,16 +1608,26 @@
       // Subtle dirt tint under the road ribbon.
       const rw = roadWeight(wx, wy);
       if (rw > 0.55) {
-        const dirtAmt = (rw - 0.55) / 0.45 * 0.7;
+        dirtAmt = (rw - 0.55) / 0.45 * 0.7;
         _tmpCol.setStyle(look.dirt);
         rr = rr * (1 - dirtAmt) + _tmpCol.r * dirtAmt;
         gg = gg * (1 - dirtAmt) + _tmpCol.g * dirtAmt;
         bb = bb * (1 - dirtAmt) + _tmpCol.b * dirtAmt;
       }
       out[0] = rr; out[1] = gg; out[2] = bb;
+      // Surface tile: road dirt, shore sand, creek bank dirt, or biome ground
+      // (stone cracked ground in ruins, sand in shore, grass elsewhere).
+      let tile = TILE.grass;
+      const biomeId = polys[bestI].id;
+      if (biomeId === 'shore') tile = TILE.sand;
+      else if (biomeId === 'ruins') tile = TILE.stone;
+      if (bankAmt > 0.30) tile = TILE.dirt;
+      if (sandAmt > 0.36) tile = TILE.sand;
+      if (rw > 0.55) tile = TILE.dirt;
+      out[3] = tile;
     }
 
-    const cOut = [0, 0, 0];
+    const cOut = [0, 0, 0, 0];
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
         const x0 = Math.min(world.w, gx * CELL);
@@ -813,18 +1641,20 @@
         const h00 = hgrid[i0], h10 = hgrid[i1], h01 = hgrid[i2], h11 = hgrid[i3];
         // Triangle 1 (lower-left): (x0,y0), (x0,y1), (x1,y0)
         triColor((x0 * 2 + x1) / 3, (y0 * 2 + y1) / 3, cOut);
-        fillTri(x0, h00, y0, x0, h01, y1, x1, h10, y0, cOut[0], cOut[1], cOut[2]);
+        fillTri(x0, h00, y0, x0, h01, y1, x1, h10, y0, cOut[0], cOut[1], cOut[2], cOut[3], i0, i2, i1);
         // Triangle 2 (lower-right): (x1,y0), (x0,y1), (x1,y1)
         triColor((x1 + x0 + x1) / 3, (y0 + y1 + y1) / 3, cOut);
-        fillTri(x1, h10, y0, x0, h01, y1, x1, h11, y1, cOut[0], cOut[1], cOut[2]);
+        fillTri(x1, h10, y0, x0, h01, y1, x1, h11, y1, cOut[0], cOut[1], cOut[2], cOut[3], i1, i2, i3);
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(tileA, 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -842,6 +1672,10 @@
     const paths = world.paths || [];
     const positions = [];
     const colors = [];
+    const normals = [];
+    const uvs = [];
+    const tiles = [];
+    const _tn = [0, 0, 0];
     const halfW = 76;
     const fracs = [-1, -0.88, -0.66, -0.44, -0.2, 0.2, 0.44, 0.66, 0.88, 1];
     const bandCols = ['#8a5f32', '#a97844', '#986c3b', '#b78349', '#d1a05c', '#b78349', '#986c3b', '#a97844', '#8a5f32'];
@@ -908,9 +1742,20 @@
             ax0, hA0, ay0, ax1, hA1, ay1, bx0, hB0, by0,
             bx0, hB0, by0, ax1, hA1, ay1, bx1, hB1, by1
           ];
+          // Corner normals from the terrain grid for smooth lighting.
+          const cornerPts = [
+            [ax0, ay0], [ax1, ay1], [bx0, by0],
+            [bx0, by0], [ax1, ay1], [bx1, by1]
+          ];
           for (let v = 0; v < 6; v++) {
-            positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
+            const px = quad[v * 3], py = quad[v * 3 + 1], pz = quad[v * 3 + 2];
+            positions.push(px, py, pz);
             colors.push(r, g, bl);
+            const cp = cornerPts[v];
+            terrainNormalAt(scene3d, cp[0], cp[1], _tn);
+            normals.push(_tn[0], _tn[1], _tn[2]);
+            uvs.push(cp[0] / UV_TILE, cp[1] / UV_TILE);
+            tiles.push(TILE.dirt);
           }
         }
       }
@@ -918,10 +1763,12 @@
     if (!positions.length) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -1090,6 +1937,10 @@
     const patches = world.floorPatches || [];
     const positions = [];
     const colors = [];
+    const normals = [];
+    const uvs = [];
+    const tiles = [];
+    const _tn = [0, 0, 0];
     const segs = 20;
     const rings = [0, 0.6, 0.9, 1.0];
     const ringCols = ['#c6bfa8', '#b3ac94', '#9a937d'];
@@ -1121,9 +1972,17 @@
             x0, z0, y0, x2, z2, y2, x1, z1, y1,
             x1, z1, y1, x2, z2, y2, x3, z3, y3
           ];
+          const cpts = [
+            [x0, y0], [x2, y2], [x1, y1],
+            [x1, y1], [x2, y2], [x3, y3]
+          ];
           for (let v = 0; v < 6; v++) {
             positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
             colors.push(cr, cg, cb);
+            terrainNormalAt(scene3d, cpts[v][0], cpts[v][1], _tn);
+            normals.push(_tn[0], _tn[1], _tn[2]);
+            uvs.push(cpts[v][0] / UV_TILE, cpts[v][1] / UV_TILE);
+            tiles.push(TILE.cobble);
           }
         }
       }
@@ -1138,10 +1997,12 @@
     if (!positions.length) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -1156,6 +2017,10 @@
     if (!pools.length) return;
     const positions = [];
     const colors = [];
+    const normals = [];
+    const uvs = [];
+    const tiles = [];
+    const _tn = [0, 0, 0];
     const segs = 18;
     const rings = [0, 0.6, 1.0];
     const ringCols = ['#7a6238', '#5e4626', '#3f2c17'];
@@ -1184,19 +2049,29 @@
             x0, z0, y0, x2, z2, y2, x1, z1, y1,
             x1, z1, y1, x2, z2, y2, x3, z3, y3
           ];
+          const cpts = [
+            [x0, y0], [x2, y2], [x1, y1],
+            [x1, y1], [x2, y2], [x3, y3]
+          ];
           for (let v = 0; v < 6; v++) {
             positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
             colors.push(cr, cg, cb);
+            terrainNormalAt(scene3d, cpts[v][0], cpts[v][1], _tn);
+            normals.push(_tn[0], _tn[1], _tn[2]);
+            uvs.push(cpts[v][0] / UV_TILE, cpts[v][1] / UV_TILE);
+            tiles.push(TILE.mud);
           }
         }
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -1294,8 +2169,8 @@
       parts.push(part(new THREE.BoxGeometry(84, 6, 8), '#966238', sx * 376, 1.0, -52, 0, 0, -sx * rampA));
       parts.push(part(new THREE.BoxGeometry(84, 6, 8), '#966238', sx * 376, 1.0, 52, 0, 0, -sx * rampA));
     }
-    const geo = mergeParts(parts);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const geo = mergeParts(parts, 'stone');
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(BRIDGE.x, h, BRIDGE.y);
     mesh.rotation.y = -BRIDGE.angle;
@@ -1381,7 +2256,7 @@
 
       // Hanging lantern on the far post: timber bracket and warm amber lamp.
       parts.push(part(new THREE.BoxGeometry(18, 4, 4), '#6f4a26', 68, 72, halfW - 5));
-      parts.push(part(new THREE.BoxGeometry(11, 14, 11), '#ffd98a', 77, 64, halfW - 5));
+      parts.push(tilePart(new THREE.BoxGeometry(11, 14, 11), '#ffd98a', 'paint', 77, 64, halfW - 5));
       parts.push(part(new THREE.BoxGeometry(13, 3, 13), '#6f4a26', 77, 72, halfW - 5));
 
       // Sloped plank ramps descending from the deck (local y 5.2 at |x| = 75)
@@ -1408,8 +2283,8 @@
         parts.push(part(new THREE.BoxGeometry(80, 6, 8), '#966238', sx * 115, runTop - 3, 48, 0, 0, -sx * rampAng));
       }
 
-      const geo = mergeParts(parts);
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const geo = mergeParts(parts, 'stone');
+      const mat = scene3d._atlasMat;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(br.x, baseH, br.y);
       mesh.rotation.y = -br.angle;
@@ -1428,6 +2303,10 @@
     if (!fields.length) return;
     const positions = [];
     const colors = [];
+    const normals = [];
+    const uvs = [];
+    const tiles = [];
+    const _tn = [0, 0, 0];
     const palettes = {
       lumber_wheat: { crop: ['#dcb94c', '#c9a43a'], furrow: ['#9c7a3e', '#8a6a35'] },
       stilt_barley: { crop: ['#b9c96a', '#a6b85a'], furrow: ['#93894a', '#83793f'] },
@@ -1468,9 +2347,14 @@
             A.x, hA, A.y, B.x, hB, B.y, C.x, hC, C.y,
             C.x, hC, C.y, B.x, hB, B.y, D.x, hD, D.y
           ];
+          const cpts = [A, B, C, C, B, D];
           for (let v = 0; v < 6; v++) {
             positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
             colors.push(cr, cg, cb);
+            terrainNormalAt(scene3d, cpts[v].x, cpts[v].y, _tn);
+            normals.push(_tn[0], _tn[1], _tn[2]);
+            uvs.push(cpts[v].x / UV_TILE, cpts[v].y / UV_TILE);
+            tiles.push(TILE.thatch);
           }
         }
       }
@@ -1478,10 +2362,12 @@
     if (!positions.length) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -1578,8 +2464,8 @@
           tx + Math.cos(a) * (r + 1.4), h + 122, ty + Math.sin(a) * (r + 1.4), 0, -a, 0));
       }
       // Slate cone roof with an overhanging rim.
-      parts.push(part(new THREE.CylinderGeometry(r + 2, r + 4, 5, 8, 1), '#5f7dab', tx, h + 124.5, ty));
-      parts.push(part(new THREE.CylinderGeometry(1.5, r + 1.5, 42, 8, 1), roofHex, tx, h + 146, ty));
+      parts.push(tilePart(new THREE.CylinderGeometry(r + 2, r + 4, 5, 8, 1), '#5f7dab', 'slate', tx, h + 124.5, ty));
+      parts.push(tilePart(new THREE.CylinderGeometry(1.5, r + 1.5, 42, 8, 1), roofHex, 'slate', tx, h + 146, ty));
       // Finial pole, golden orb and pennant.
       parts.push(part(new THREE.CylinderGeometry(2.4, 3.4, 26, 5, 1), '#8a6a42', tx, h + 180, ty));
       parts.push(part(new THREE.SphereGeometry(6, 6, 5), '#ffd166', tx, h + 194, ty));
@@ -1610,13 +2496,13 @@
         parts.push(part(new THREE.BoxGeometry(PW - 4, 5, PD - 4), '#efe5cc', px, capY + 11.5, py));
         // Lantern crowning the pier (warm amber core on four faces).
         const ly = capY + 28; // 136
-        parts.push(part(new THREE.BoxGeometry(20, 4, 20), '#52493c', px, capY + 17, py));
-        parts.push(part(new THREE.BoxGeometry(18, 22, 18), '#3e3526', px, ly, py));
-        parts.push(part(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', px - 9.4, ly, py));
-        parts.push(part(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', px + 9.4, ly, py));
-        parts.push(part(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', px, ly, py - 9.4));
-        parts.push(part(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', px, ly, py + 9.4));
-        parts.push(part(new THREE.BoxGeometry(22, 4, 22), '#52493c', px, ly + 13, py));
+        parts.push(tilePart(new THREE.BoxGeometry(20, 4, 20), '#52493c', 'metal', px, capY + 17, py));
+        parts.push(tilePart(new THREE.BoxGeometry(18, 22, 18), '#3e3526', 'metal', px, ly, py));
+        parts.push(tilePart(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', 'paint', px - 9.4, ly, py));
+        parts.push(tilePart(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', 'paint', px + 9.4, ly, py));
+        parts.push(tilePart(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', 'paint', px, ly, py - 9.4));
+        parts.push(tilePart(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', 'paint', px, ly, py + 9.4));
+        parts.push(tilePart(new THREE.BoxGeometry(22, 4, 22), '#52493c', 'metal', px, ly + 13, py));
         parts.push(part(new THREE.SphereGeometry(4.2, 6, 5), '#ffd166', px, ly + 16.5, py));
         // Carved shield plaque on the outer and town-facing faces.
         const outZ = py + dirS * (PD / 2 + 2.2);
@@ -1670,8 +2556,8 @@
     }
 
     if (!parts.length) return;
-    const geo = mergeParts(parts);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const geo = mergeParts(parts, 'stone');
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -1685,7 +2571,10 @@
     const towns = world.townLayouts || [];
     if (!towns.length) return;
     const positions = [];
+    const normals = [];
     const colors = [];
+    const uvs = [];
+    const tiles = [];
     const _tc = new THREE.Color();
 
     function tri(ax, az, bx, bz, cx, cz, yy, colHex) {
@@ -1698,7 +2587,10 @@
       _tc.setStyle(colHex);
       const r = _tc.r, g = _tc.g, b = _tc.b;
       positions.push(ax, yy, az, bx, yy, bz, cx, yy, cz);
+      normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
       colors.push(r, g, b, r, g, b, r, g, b);
+      uvs.push(ax / UV_TILE, az / UV_TILE, bx / UV_TILE, bz / UV_TILE, cx / UV_TILE, cz / UV_TILE);
+      tiles.push(TILE.cobble, TILE.cobble, TILE.cobble);
     }
     function quad(ax, az, bx, bz, cx, cz, dx, dz, yy, colHex) {
       tri(ax, az, bx, bz, cx, cz, yy, colHex);
@@ -1851,10 +2743,12 @@
     if (!positions.length) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -1885,11 +2779,15 @@
     const positions = [];
     const normals = [];
     const colors = [];
+    const uvs = [];
+    const tiles = [];
 
     function pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) {
       positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
       normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
       colors.push(r, g, b, r, g, b, r, g, b);
+      uvs.push(ax / UV_TILE, az / UV_TILE, bx / UV_TILE, bz / UV_TILE, cx / UV_TILE, cz / UV_TILE);
+      tiles.push(TILE.stone, TILE.stone, TILE.stone);
     }
 
     function pushQuadColor(x0, z0, x1, z1, yy, colHex, mul) {
@@ -2073,8 +2971,10 @@
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -2130,7 +3030,7 @@
 
     function buildInst(geo, items, name) {
       if (!items.length) return;
-      const mat = scene3d._propMat || (scene3d._propMat = new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const mat = scene3d._propMat || scene3d._atlasMat || (scene3d._propMat = new THREE.MeshLambertMaterial({ vertexColors: true }));
       const mesh = new THREE.InstancedMesh(geo, mat, items.length);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -2157,30 +3057,30 @@
   function applyWorldEnvironment(scene3d, world) {
     const indoor = !!(world && world.isDungeon);
     if (indoor) {
-      scene3d.scene.background = new THREE.Color(0x18130d);
-      scene3d.renderer.setClearColor(0x18130d, 1);
-      scene3d.scene.fog = new THREE.Fog(0x241c12, 1400, 3200);
+      scene3d.scene.background = new THREE.Color(0x1c160f);
+      scene3d.renderer.setClearColor(0x1c160f, 1);
+      scene3d.scene.fog = new THREE.Fog(0x2b2115, 1500, 3300);
       if (scene3d.hemi) {
         scene3d.hemi.color.setStyle('#c8b596');
         scene3d.hemi.groundColor.setStyle('#453a2c');
-        scene3d.hemi.intensity = 0.56;
+        scene3d.hemi.intensity = 0.66;
       }
       if (scene3d.dirLight) {
         scene3d.dirLight.color.setStyle('#ffdfae');
-        scene3d.dirLight.intensity = 0.82;
+        scene3d.dirLight.intensity = 0.95;
       }
     } else {
-      scene3d.scene.background = new THREE.Color(0x86cdf5);
-      scene3d.renderer.setClearColor(0x86cdf5, 1);
-      scene3d.scene.fog = new THREE.Fog(0xc9e9ff, 2200, 5200);
+      scene3d.scene.background = new THREE.Color(0x8ad2f7);
+      scene3d.renderer.setClearColor(0x8ad2f7, 1);
+      scene3d.scene.fog = new THREE.Fog(0xd5efff, 2400, 5600);
       if (scene3d.hemi) {
-        scene3d.hemi.color.setStyle('#c2ebff');
-        scene3d.hemi.groundColor.setStyle('#b6a878');
-        scene3d.hemi.intensity = 0.72;
+        scene3d.hemi.color.setStyle('#cfefff');
+        scene3d.hemi.groundColor.setStyle('#d2b985');
+        scene3d.hemi.intensity = 0.86;
       }
       if (scene3d.dirLight) {
-        scene3d.dirLight.color.setStyle('#ffe7b0');
-        scene3d.dirLight.intensity = 1.1;
+        scene3d.dirLight.color.setStyle('#ffe9b8');
+        scene3d.dirLight.intensity = 1.28;
       }
     }
   }
@@ -2209,7 +3109,7 @@
       // Small drooping side skirts give the pine a fuller silhouette.
       parts.push(part(new THREE.ConeGeometry(34, 90, 6, 1), '#349442', -74, 290, 10, 0, 0, 0.7));
       parts.push(part(new THREE.ConeGeometry(32, 86, 6, 1), '#3ea14d', 76, 296, -12, 0, 0, -0.7));
-      return setFlex(mergeParts(parts), 230, 630, 15);
+      return setFlex(mergeParts(parts, 'foliage'), 230, 630, 15);
     }
     // pine-2: tall, slim, cool teal needles.
     parts.push(taperCyl(7, 12, 300, 6, '#6d4a2c', 0, 0, 0));
@@ -2223,7 +3123,7 @@
     parts.push(part(new THREE.ConeGeometry(32, 130, 6, 1), '#67c59f', 0, 630, 0));
     parts.push(part(new THREE.ConeGeometry(28, 86, 6, 1), '#37a17b', 56, 305, -8, 0, 0, -0.65));
     parts.push(part(new THREE.ConeGeometry(26, 82, 6, 1), '#44ab86', -58, 310, 6, 0, 0, 0.65));
-    return setFlex(mergeParts(parts), 270, 700, 16);
+    return setFlex(mergeParts(parts, 'foliage'), 270, 700, 16);
   }
 
   function buildOak() {
@@ -2248,7 +3148,7 @@
     parts.push(part(new THREE.IcosahedronGeometry(72, 0), '#4a9f3f', -112, 415, -46, 0.4, 1.9, 0.5, 1.0, 0.9, 1.0));
     parts.push(part(new THREE.IcosahedronGeometry(68, 0), '#59b24b', 118, 422, 42, 0.7, 1.1, 0.2, 1.0, 0.9, 1.0));
     parts.push(part(new THREE.IcosahedronGeometry(74, 0), '#418f39', 0, 310, 70, 0.3, 2.6, 0.2, 1.05, 0.88, 1.05));
-    return setFlex(mergeParts(parts), 240, 556, 11);
+    return setFlex(mergeParts(parts, 'foliage'), 240, 556, 11);
   }
 
   function buildDeadTree() {
@@ -2274,7 +3174,7 @@
     parts.push(part(new THREE.IcosahedronGeometry(22, 0), '#6d7c3a', -20, 360, -8, 0.3, 0.5, 0.2, 1.0, 0.8, 1.0));
     parts.push(part(new THREE.IcosahedronGeometry(16, 0), '#7a893f', 54, 352, 28, 0.5, 1.2, 0.2, 1.0, 0.7, 1.0));
     parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#5d6d32', 1, 130, 6, 0.2, 0.8, 0.3, 0.8, 1.3, 0.8));
-    return setFlex(mergeParts(parts), 160, 440, 9);
+    return setFlex(mergeParts(parts, 'bark'), 160, 440, 9);
   }
 
   function buildGiantDeadTree() {
@@ -2307,7 +3207,7 @@
     parts.push(part(new THREE.ConeGeometry(6, 70, 4, 1), '#5c6c30', -155, 425, 10, Math.PI, 0, 0.1));
     parts.push(part(new THREE.ConeGeometry(5, 62, 4, 1), '#677634', 160, 430, -38, Math.PI, 0, 0));
     parts.push(part(new THREE.ConeGeometry(5, 58, 4, 1), '#5a6a2e', 0, 425, -92, Math.PI, 0, 0));
-    return setFlex(mergeParts(parts), 220, 600, 9);
+    return setFlex(mergeParts(parts, 'bark'), 220, 600, 9);
   }
 
   // ---- rocks and cliffs --------------------------------------------------
@@ -2327,7 +3227,7 @@
     parts.push(part(new THREE.ConeGeometry(5, 24, 4, 1), '#70ba58', 40, 110, -20, 0, 0, 0.3));
     // Boulders are built slightly oversized and scaled down by the prop
     // scale (0.2–0.4), so this lands them at a chunky knee-to-waist height.
-    const geo = mergeParts(parts);
+    const geo = mergeParts(parts, 'stone');
     geo.scale(1.4, 1.4, 1.4);
     geo.computeBoundingSphere();
     return geo;
@@ -2364,7 +3264,7 @@
     parts.push(part(new THREE.DodecahedronGeometry(24, 0), '#9ea399', 130, 18, 34, 0.3, 1.0, 0.2));
     parts.push(part(new THREE.DodecahedronGeometry(20, 0), '#8b9087', -132, 16, -30, 0.2, 0.6, 0.4));
     parts.push(part(new THREE.DodecahedronGeometry(18, 0), '#b5bab0', 36, 14, 82, 0.4, 1.4, 0.1));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   // ---- undergrowth geometry builders -------------------------------------
@@ -2389,7 +3289,7 @@
       parts.push(part(g, b[5], b[0], 0, b[1], b[2], b[3], 0, 1, 1, 0.62));
     }
     parts.push(part(new THREE.CylinderGeometry(10, 13, 5, 6, 1), '#3c7437', 0, 2, 0));
-    return setFlex(mergeParts(parts), 4, 38, 4.5);
+    return setFlex(mergeParts(parts, 'foliage'), 4, 38, 4.5);
   }
 
   function buildGrassClump() {
@@ -2415,7 +3315,7 @@
       parts.push(part(g, b[5], b[0], 0, b[1], b[2], b[3], 0, 1, 1, 0.6));
     }
     parts.push(part(new THREE.CylinderGeometry(14, 18, 6, 6, 1), '#38703a', 0, 3, 0));
-    return setFlex(mergeParts(parts), 6, 62, 5.5);
+    return setFlex(mergeParts(parts, 'foliage'), 6, 62, 5.5);
   }
 
   function buildFern() {
@@ -2438,7 +3338,7 @@
       g.translate(0, 25, 0);
       parts.push(part(g, f[3], 0, 7, 0, f[1], f[0], 0, 1, f[2], 0.42));
     }
-    return setFlex(mergeParts(parts), 8, 56, 5.0);
+    return setFlex(mergeParts(parts, 'foliage'), 8, 56, 5.0);
   }
 
   function buildBush() {
@@ -2448,7 +3348,7 @@
     parts.push(part(new THREE.IcosahedronGeometry(23, 0), '#57b24c', 26, 26, -12, 0.4, 2.1, 0.3, 1.0, 0.9, 1.0));
     parts.push(part(new THREE.IcosahedronGeometry(20, 0), '#69c05a', 2, 47, 4, 0.3, 1.0, 0.2, 1.0, 0.9, 1.0));
     parts.push(part(new THREE.IcosahedronGeometry(18, 0), '#44a040', -12, 45, -12, 0.4, 2.5, 0.1, 1.0, 0.9, 1.0));
-    return setFlex(mergeParts(parts), 10, 64, 2.8);
+    return setFlex(mergeParts(parts, 'foliage'), 10, 64, 2.8);
   }
 
   function buildFloweringBush() {
@@ -2468,7 +3368,7 @@
       const b = blossoms[i];
       parts.push(part(new THREE.OctahedronGeometry(b[3], 0), b[4], b[0], b[1], b[2], 0.2, 0.4, 0.1));
     }
-    return setFlex(mergeParts(parts), 10, 62, 2.6);
+    return setFlex(mergeParts(parts, 'foliage'), 10, 62, 2.6);
   }
 
   function addFlowerParts(parts, x, z, h, color, core) {
@@ -2485,7 +3385,7 @@
     addFlowerParts(parts, 6, 4, 30, '#ffe066', '#fff2b0');
     addFlowerParts(parts, -9, 7, 20, '#ff9cc8', '#fff6d8');
     parts.push(part(new THREE.ConeGeometry(5, 18, 3, 1), '#4a923f', 0, 9, 0, 0.3, 0, 0.3));
-    return setFlex(mergeParts(parts), 6, 40, 3.2);
+    return setFlex(mergeParts(parts, 'foliage'), 6, 40, 3.2);
   }
 
   function buildFlowerPatch() {
@@ -2497,7 +3397,7 @@
     addFlowerParts(parts, 9, 10, 26, '#9bd6ff', '#fff2b0');
     addFlowerParts(parts, -15, 5, 20, '#ffd0e8', '#fff6d8');
     parts.push(part(new THREE.ConeGeometry(7, 20, 4, 1), '#4d9442', -2, 10, 0, 0.4, 0, -0.35));
-    return setFlex(mergeParts(parts), 8, 50, 3.5);
+    return setFlex(mergeParts(parts, 'foliage'), 8, 50, 3.5);
   }
 
   function buildMushroom() {
@@ -2516,7 +3416,7 @@
       parts.push(part(new THREE.IcosahedronGeometry(s[3] * 0.34, 0), '#fff3d0', s[0] - s[3] * 0.3, s[2] + s[4] * 0.62, s[1] + s[3] * 0.3));
     }
     parts.push(part(new THREE.IcosahedronGeometry(10, 0), '#4f8a3a', 0, 3, 0, 0.2, 0.5, 0.1, 1.4, 0.35, 1.4));
-    return setFlex(mergeParts(parts), 4, 36, 2.0);
+    return setFlex(mergeParts(parts, 'foliage'), 4, 36, 2.0);
   }
 
   function buildReed() {
@@ -2546,7 +3446,7 @@
     parts.push(part(new THREE.ConeGeometry(9, 46, 4, 1), '#56813a', 0, 23, 0, 1.15, 0.4, 0));
     parts.push(part(new THREE.ConeGeometry(8, 42, 4, 1), '#678f40', 0, 21, 0, 0.6, 2.6, 0));
     parts.push(part(new THREE.ConeGeometry(7, 38, 4, 1), '#4a7432', 0, 19, 0, -1.1, 1.7, 0));
-    return setFlex(mergeParts(parts), 8, 96, 5.5);
+    return setFlex(mergeParts(parts, 'foliage'), 8, 96, 5.5);
   }
 
   function buildPebble() {
@@ -2554,7 +3454,7 @@
     parts.push(part(new THREE.DodecahedronGeometry(12, 0), '#a7ada0', 0, 8, 0, 0.2, 0.6, 0.1, 1.15, 0.7, 1.0));
     parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#8f968c', 13, 6, 6, 0.3, 1.4, 0.2, 1.0, 0.75, 1.0));
     parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#c1c7bb', -9, 5, -7, 0.4, 2.2, 0.3));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildShoreRock() {
@@ -2563,7 +3463,7 @@
     parts.push(part(new THREE.DodecahedronGeometry(22, 0), '#8e9b9b', -30, 16, 18, 0.3, 1.4, 0.2, 1.0, 0.7, 0.95));
     parts.push(part(new THREE.IcosahedronGeometry(18, 0), '#cbd3cd', 24, 28, -14, 0.3, 0.8, 0.2, 1.0, 0.62, 0.95));
     parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#7c8c88', 6, 8, 30, 0.2, 1.8, 0.3, 1.0, 0.5, 1.0));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function initVegGeos() {
@@ -2676,7 +3576,7 @@
     parts.push(part(new THREE.BoxGeometry(58, 10, 12), STONE_TOP, 0, 232, 44));
     parts.push(part(new THREE.BoxGeometry(4, 56, 2.5), '#7b6f56', 122, 132, 43.2, 0, 0, 0.08));
     parts.push(part(new THREE.BoxGeometry(4, 42, 2.5), '#7b6f56', -44, 232, 43.2, 0, 0, -0.1));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildWallLow() {
@@ -2711,7 +3611,7 @@
     parts.push(part(new THREE.BoxGeometry(38, 50, 2.5), '#5a5140', -34, 110, 40.5));
     parts.push(part(new THREE.BoxGeometry(46, 8, 10), STONE_TOP, -34, 88, 42));
     parts.push(part(new THREE.BoxGeometry(46, 8, 10), STONE_TOP, -34, 132, 42));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildWallCorner() {
@@ -2760,7 +3660,7 @@
     parts.push(part(new THREE.BoxGeometry(36, 46, 2.5), '#5a5140', -60, 160, 133));
     parts.push(part(new THREE.BoxGeometry(44, 8, 10), STONE_TOP, -60, 142, 134));
     parts.push(part(new THREE.BoxGeometry(44, 8, 10), STONE_TOP, -60, 178, 134));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildPillarTall() {
@@ -2779,7 +3679,7 @@
     parts.push(part(new THREE.BoxGeometry(8, 80, 4), MOSS_B, 22, 240, 27));
     parts.push(part(new THREE.BoxGeometry(10, 44, 5), MOSS_B, 0, 372, 49));
     parts.push(part(new THREE.BoxGeometry(20, 10, 10), MOSS_C, 26, 410, 8));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildPillarShort() {
@@ -2796,7 +3696,7 @@
     parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_A, -18, 44, 20, 0.1, 0.3, 0.1));
     parts.push(part(new THREE.BoxGeometry(10, 60, 4), MOSS_B, 26, 130, 27.5));
     parts.push(part(new THREE.BoxGeometry(8, 50, 5), MOSS_C, -20, 238, 20));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   // A ruined stone gateway arch: brick piers under a semicircle of wedge blocks,
@@ -2839,7 +3739,7 @@
     parts.push(part(new THREE.BoxGeometry(54, 9, 50), MOSS_B, -100, 12, 8));
     parts.push(part(new THREE.BoxGeometry(30, 10, 50), MOSS_B, -8, 250, 2, 0.1, 0, 0.3));
     parts.push(part(new THREE.BoxGeometry(8, 58, 5), MOSS_B, -78, 110, 24.5));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   // ---- village cottages ---------------------------------------------------
@@ -3004,7 +3904,10 @@
     parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 46, 40, 112));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 20, 4, 1), '#5d8a3a', -44, 30, 112));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 46, 28, 112));
-    return mergeParts(parts);
+    tileColors(parts, [roofTop, roofMid, roofLow, ridgeCol, '#3f5a7f', '#7a3a2a', '#a9792f'], slate ? 'slate' : 'thatch');
+    tileColors(parts, ['#ffdf95', '#ffe8a8'], 'paint');
+    tileColors(parts, [shutterCol], 'paint');
+    return mergeParts(parts, 'plaster');
   }
 
   // ---- town buildings ------------------------------------------------------
@@ -3182,7 +4085,10 @@
     parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 7, 1), '#52493c', -138, 36, 114));
     parts.push(part(new THREE.CylinderGeometry(13, 15, 26, 7, 1), '#7a4e28', -118, 29, 120));
     parts.push(part(new THREE.CylinderGeometry(14, 14, 4, 7, 1), '#52493c', -118, 30, 120));
-    return mergeParts(parts);
+    tileColors(parts, [roofTop, roofMid, roofLow, ridgeCol, eaveCol], 'slate');
+    tileColors(parts, ['#ffdf95', '#ffe8a8', '#ffe6a0'], 'paint');
+    tileColors(parts, [shutterCol], 'paint');
+    return mergeParts(parts, 'plaster');
   }
 
   // Stone-and-timber smithy: stone forge hall with an open front bay, glowing
@@ -3300,7 +4206,10 @@
     parts.push(part(new THREE.BoxGeometry(50, 7, 40), MOSS_C, 60, 18, 118));
     parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', 30, 44, 124));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 30, 30, 124));
-    return mergeParts(parts);
+    tileColors(parts, [slateTop, slateMid, slateLow, slateRidge, '#365575'], 'slate');
+    tileColors(parts, ['#ffdf95', '#ff923a', '#ffe36a', '#ffb056', '#ffcf6a', '#ffb45a'], 'paint');
+    tileColors(parts, ['#4f5a66', '#5c6a78', '#8fa0b0', '#3e444d', '#ffd166'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   // Stone guardhouse: coursed masonry keep with a flat crenellated roof, a
@@ -3406,7 +4315,10 @@
     parts.push(part(new THREE.IcosahedronGeometry(5, 0), '#ffd166', 40, 40, 108));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', -48, 30, 110));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 16, 4, 1), '#5d8a3a', 40, 28, 108));
-    return mergeParts(parts);
+    tileColors(parts, [slateLow, slateMid], 'slate');
+    tileColors(parts, ['#ffe8a8', '#ffdf95', '#ffe6a0'], 'paint');
+    tileColors(parts, ['#52493c', '#3e3526', '#ffd166'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   // Stone chapel: coursed masonry nave with corner buttresses, a steep teal
@@ -3530,7 +4442,9 @@
     parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 44, 40, 122));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', -48, 30, 124));
     parts.push(part(new THREE.CylinderGeometry(1.5, 2, 16, 4, 1), '#5d8a3a', 44, 28, 122));
-    return mergeParts(parts);
+    tileColors(parts, [roofTop, roofMid, roofLow, ridgeCol, '#365575'], 'slate');
+    tileColors(parts, ['#7fb7ff', '#ffcf8a', '#8fb7e8', '#ffdf95'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   // Wooden market stall with a striped cloth awning, trestle counter and
@@ -3619,7 +4533,8 @@
       parts.push(part(new THREE.ConeGeometry(4, 14, 5, 1), '#e9782e', 28, 60, 30, 0, 0, 0.6));
       parts.push(part(new THREE.CylinderGeometry(8, 8, 14, 7, 1), '#c9b48a', -46, 55, 12));
     }
-    return mergeParts(parts);
+    tileColors(parts, [colA, colB], 'cloth');
+    return mergeParts(parts, 'timber');
   }
 
   // Stone well: eight-sided stone drum with a brimming water surface, timber
@@ -3665,7 +4580,10 @@
     parts.push(part(new THREE.BoxGeometry(30, 6, 22), MOSS_B, -36, 12, 12));
     parts.push(part(new THREE.IcosahedronGeometry(4.5, 0), '#e9a8b8', 20, 14, 26));
     parts.push(part(new THREE.IcosahedronGeometry(4, 0), '#ffd166', 34, 14, 20));
-    return mergeParts(parts);
+    tileColors(parts, ['#7b9bc8', '#6585b4', '#48628a', '#3f5a7f'], 'slate');
+    tileColors(parts, ['#3fa6c8', '#8fe0f2', '#2f9fd0'], 'paint');
+    tileColors(parts, ['#efe5d0'], 'plaster');
+    return mergeParts(parts, 'stone');
   }
 
   // Tiered octagonal stone fountain: wide basin with brimming bright water,
@@ -3711,7 +4629,8 @@
     parts.push(part(new THREE.BoxGeometry(20, 5, 16), MOSS_A, 40, 11, -28));
     parts.push(part(new THREE.IcosahedronGeometry(4.5, 0), '#e9a8b8', 40, 13, 24));
     parts.push(part(new THREE.IcosahedronGeometry(4, 0), '#ffd166', -34, 13, -26));
-    return mergeParts(parts);
+    tileColors(parts, ['#3fb6dc', '#8fe6ff', '#4fc8ea', '#a8f0ff', '#5fc4e8', '#8fe6ff'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   // Warm lamppost: stone footing, timber post, iron bracket and a glowing
@@ -3729,7 +4648,9 @@
     parts.push(part(new THREE.BoxGeometry(13, 16, 13), '#ffe6a0', 0, 86, 25.2));
     parts.push(part(new THREE.BoxGeometry(18, 3, 18), '#52493c', 0, 72, 24));
     parts.push(part(new THREE.SphereGeometry(4, 6, 5), '#ffd166', 0, 103, 24));
-    return mergeParts(parts);
+    tileColors(parts, ['#52493c', '#3e3526'], 'metal');
+    tileColors(parts, ['#ffe6a0'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   // Slatted timber park bench with stone-feel legs and a backrest. Front +Z.
@@ -3751,7 +4672,7 @@
     parts.push(part(new THREE.BoxGeometry(8, 5, 24), TIMBER_DARK, 37, 52, 2));
     parts.push(part(new THREE.BoxGeometry(6, 5, 30), TIMBER_DARK, -37, 30, 4, 0, 0, 0.1));
     parts.push(part(new THREE.BoxGeometry(6, 5, 30), TIMBER_DARK, 37, 30, 4, 0, 0, -0.1));
-    return mergeParts(parts);
+    return mergeParts(parts, 'timber');
   }
 
   // ---- watchtower landmark -------------------------------------------------
@@ -3806,7 +4727,10 @@
     parts.push(part(new THREE.BoxGeometry(10, 70, 5), MOSS_B, -44, 250, 76));
     parts.push(part(new THREE.BoxGeometry(8, 44, 5), MOSS_C, -30, 232, 74));
     parts.push(part(new THREE.BoxGeometry(64, 9, 64), MOSS_B, 58, 38, 46));
-    return mergeParts(parts);
+    tileColors(parts, ['#ff9a3c'], 'paint');
+    tileColors(parts, ['#cc5b4a'], 'cloth');
+    tileColors(parts, ['#ffd166'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   // ---- lit shrine ----------------------------------------------------------
@@ -3883,7 +4807,10 @@
     parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, -90, 205, 29));
     parts.push(part(new THREE.BoxGeometry(60, 8, 60), MOSS_A, 98, 250, -40));
     parts.push(part(new THREE.BoxGeometry(50, 7, 40), MOSS_C, 124, 21, -60));
-    return mergeParts(parts);
+    tileColors(parts, ['#e7b968', '#d7a956', '#c39444', '#f0c879'], 'paint');
+    tileColors(parts, ['#ff9a3c', '#ffe36a'], 'paint');
+    tileColors(parts, ['#ffd166', '#fff2c0', '#fff4c4', '#ffcf5c', '#e8b84a'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   // ---- signal fire landmark ------------------------------------------------
@@ -3923,7 +4850,9 @@
     parts.push(part(new THREE.BoxGeometry(10, 160, 10), TIMBER_DARK, 0, 86, -28, -0.36, 0, 0));
     parts.push(part(new THREE.BoxGeometry(56, 8, 12), TIMBER_LIGHT, 0, 162, 12));
     parts.push(part(new THREE.BoxGeometry(30, 22, 30), '#c9a45a', 0, 172, 8));
-    return mergeParts(parts);
+    tileColors(parts, ['#ffb45a'], 'paint');
+    tileColors(parts, ['#ffd166', '#ffe9a0'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   // ---- lane fence ----------------------------------------------------------
@@ -3945,7 +4874,7 @@
     parts.push(part(new THREE.BoxGeometry(88, 7, 6), '#b27f44', 0, 36, 3));
     parts.push(part(new THREE.BoxGeometry(24, 5, 8), '#d9b378', 0, 60, 6.5, 0, 0.5, 0));
     parts.push(part(new THREE.BoxGeometry(24, 5, 8), '#d9b378', 0, 36, 6.5, 0, -0.5, 0));
-    return mergeParts(parts);
+    return mergeParts(parts, 'timber');
   }
 
   // ---- crossroads signpost -------------------------------------------------
@@ -3985,7 +4914,8 @@
     parts.push(part(new THREE.BoxGeometry(26, 10, 4), '#5b5245', 0, 104, 13.5));
     parts.push(part(new THREE.BoxGeometry(26, 8, 10), MOSS_A, -14, 12, 16, 0.1, 0.4, 0.1));
     parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', 20, 8, 14, 0.2, 0.8, 0.2));
-    return mergeParts(parts);
+    tileColors(parts, ['#5b5245', '#ffd166'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   // ---- cave, crypt and mine entrances -------------------------------------
@@ -4042,7 +4972,8 @@
     // Scattered forecourt rocks.
     parts.push(part(new THREE.DodecahedronGeometry(16, 0), '#b3a98f', -96, 10, 74, 0.3, 0.6, 0.2, 1.2, 0.7, 1.0));
     parts.push(part(new THREE.DodecahedronGeometry(13, 0), '#a0957f', 108, 9, 80, 0.2, 1.3, 0.3, 1.2, 0.7, 1.0));
-    return mergeParts(parts);
+    tileColors(parts, ['#8fe6ff', '#ffe9a8', '#ffd166'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   function buildCryptEntrance() {
@@ -4116,7 +5047,8 @@
     parts.push(part(new THREE.DodecahedronGeometry(15, 0), '#a7a1b4', 178, 11, 40, 0.2, 1.2, 0.3, 1.15, 0.85, 1.0));
     parts.push(part(new THREE.BoxGeometry(90, 8, 70), MOSS_B, -80, 245, -38));
     parts.push(part(new THREE.BoxGeometry(60, 9, 60), MOSS_C, 128, 20, 32));
-    return mergeParts(parts);
+    tileColors(parts, ['#ffe0a0', '#fff0b0', '#ffe9c0', '#ffe9b0'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   function buildMineEntrance() {
@@ -4192,7 +5124,9 @@
     parts.push(part(new THREE.BoxGeometry(9, 66, 5), MOSS_B, -62, 180, 20));
     parts.push(part(new THREE.BoxGeometry(8, 46, 5), MOSS_C, 62, 168, 20));
     parts.push(part(new THREE.BoxGeometry(80, 8, 60), MOSS_C, 0, 256, 16, 0.2, 0.3, 0.05));
-    return mergeParts(parts);
+    tileColors(parts, ['#ffd166', '#ffb066', '#ffe9a0'], 'paint');
+    tileColors(parts, ['#8b8f96'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   function buildCampfire() {
@@ -4208,7 +5142,8 @@
     parts.push(part(new THREE.CylinderGeometry(7, 7, 130, 5, 1), '#6b4322', -10, 30, -18, 0, -0.4, Math.PI / 2));
     parts.push(part(new THREE.DodecahedronGeometry(30, 0), '#5c4a2c', 0, 12, 0, 0.2, 0.5, 0.1));
     parts.push(part(new THREE.CylinderGeometry(14, 14, 4, 8, 1), '#ff923a', 0, 27, 0));
-    return mergeParts(parts);
+    tileColors(parts, ['#ff923a'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   function buildBrazier() {
@@ -4221,14 +5156,16 @@
     parts.push(part(new THREE.BoxGeometry(90, 8, 14), '#5e5647', 0, 132, 0, 0.2, 0.6, 0));
     parts.push(part(new THREE.BoxGeometry(14, 30, 14), '#8f8570', -40, 24, 20, 0.2, 0.4, 0.1));
     parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#b7ac94', 42, 8, 18, 0.3, 0.7, 0.2));
-    return mergeParts(parts);
+    tileColors(parts, ['#ff923a', '#ffe36a'], 'paint');
+    tileColors(parts, ['#5e5647'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   function buildGenericProp() {
     const parts = [];
     parts.push(part(new THREE.CylinderGeometry(16, 22, 70, 6, 1), '#8f8672', 0, 35, 0));
     parts.push(part(new THREE.ConeGeometry(30, 60, 6, 1), '#6f8f5a', 0, 90, 0));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   // ---- hedged farm field hedge piece (one 100px segment) -------------------
@@ -4255,7 +5192,7 @@
     for (let k = 0; k < 5; k++) {
       parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#6f6048', -40 + k * 20, 6, (k % 2 ? 8 : -8), 0.3, k * 0.8, 0.2, 1.2, 0.8, 1.0));
     }
-    return mergeParts(parts);
+    return mergeParts(parts, 'foliage');
   }
 
   // ---- abandoned cart ------------------------------------------------------
@@ -4292,7 +5229,8 @@
     }
     parts.push(part(new THREE.BoxGeometry(30, 5, 22), MOSS_A, -34, 32, 14, 0.1, 0.3, 0.08));
     parts.push(part(new THREE.BoxGeometry(22, 4, 16), MOSS_B, 18, 39, -22, 0.1, 0.5, 0.06));
-    return mergeParts(parts);
+    tileColors(parts, ['#c9ad6a', '#d9c27c', '#d9bd60'], 'thatch');
+    return mergeParts(parts, 'timber');
   }
 
   // ---- roadside stone arch -------------------------------------------------
@@ -4329,7 +5267,7 @@
     parts.push(part(new THREE.BoxGeometry(8, 36, 5), MOSS_B, 72, 248, 22));
     parts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b3ab93', -128, 12, 18, 0.2, 0.5, 0.1));
     parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#a59d86', 132, 11, -20, 0.3, 0.9, 0.2));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   // ---- hay bale ------------------------------------------------------------
@@ -4352,7 +5290,7 @@
     parts.push(part(new THREE.BoxGeometry(4, 17, 25), '#8a6a3a', 4, 38, -2, 0.04, 0.3, 0.16));
     parts.push(part(new THREE.DodecahedronGeometry(5, 0), '#e8d28a', -8, 48, 2, 0.3, 0.6, 0.2));
     parts.push(part(new THREE.BoxGeometry(26, 4, 20), MOSS_A, -10, 5, 12, 0.1, 0.3, 0.1));
-    return mergeParts(parts);
+    return mergeParts(parts, 'thatch');
   }
 
   // ---- stone water trough --------------------------------------------------
@@ -4368,7 +5306,8 @@
     parts.push(part(new THREE.BoxGeometry(30, 4, 26), MOSS_A, -18, 22, 0, 0.1, 0.2, 0.05));
     parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#8f8672', -44, 6, 18, 0.2, 0.5, 0.1));
     parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#b8ad96', 42, 6, -18, 0.3, 0.8, 0.2));
-    return mergeParts(parts);
+    tileColors(parts, ['#4ea6dc', '#7fcbee'], 'paint');
+    return mergeParts(parts, 'stone');
   }
 
   // ---- fishing dock --------------------------------------------------------
@@ -4450,7 +5389,8 @@
       parts.push(part(new THREE.BoxGeometry(16, 5, 16), '#c89658', 5, 32, sz * 34));
     }
     parts.push(part(new THREE.DodecahedronGeometry(10, 0), '#a49c87', -6, -2, 0, 0.2, 0.6, 0.1, 1.2, 0.9, 1.0));
-    return mergeParts(parts);
+    tileColors(parts, ['#ffd98a', '#4ea6dc'], 'paint');
+    return mergeParts(parts, 'timber');
   }
 
   // ---- hilltop lookout ruin ------------------------------------------------
@@ -4507,7 +5447,10 @@
       const d = r * 16;
       parts.push(part(new THREE.BoxGeometry(4, 4, 14), '#b8854c', ladderCx - 0.2367 * d, 48 + 0.966 * d, ladderCz - 0.1 * d, 0, -la, 0.26));
     }
-    return mergeParts(parts);
+    tileColors(parts, ['#ff923a', '#ffe36a'], 'paint');
+    tileColors(parts, ['#c95a44', '#a94c3a'], 'cloth');
+    tileColors(parts, ['#ffd166'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   const TREE_GEO_KEYS = [
@@ -4948,7 +5891,7 @@
     let swayMat = scene3d._swayMat;
     let propMat = scene3d._propMat;
     if (!swayMat) scene3d._swayMat = swayMat = makeSwayMat(false);
-    if (!propMat) scene3d._propMat = propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (!propMat) scene3d._propMat = propMat = (scene3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true }));
     for (const ck in buckets) {
       const bk = buckets[ck];
       for (const type in bk) {
@@ -5189,6 +6132,7 @@
         segPart(b, '#c9c1ab', 0, 30, 0, 0, 6, 0, 3.0, 3.6, 5);
         b.push(part(new THREE.BoxGeometry(5, 20, 18), '#5a4a34', -8, 20, 0, 0.1, 0, 0));
         b.push(part(new THREE.BoxGeometry(4.2, 6, 23), '#5a4a34', 4.2, 4, 0));
+        tileColors(b, ['#5a4a34'], 'cloth');
         return b;
       },
       buildHead: function () {
@@ -5916,22 +6860,34 @@
     };
   }
 
-  function buildEnemyRig(kind) {
+  function enemyRigTile(kind) {
     switch (kind) {
-      case 'skeleton': return skeletonRig();
-      case 'zombie': return zombieRig();
-      case 'goblin': return goblinRig();
-      case 'spider': return spiderRig();
-      case 'raider': return raiderRig();
-      case 'wraith': return wraithRig();
-      case 'cultist': return cultistRig();
-      case 'golem': return golemRig();
-      case 'lich': return lichRig();
-      case 'goblin_warlord': return warlordRig();
-      case 'elder_treant': return treantRig();
-      case 'wolf_matriarch': return wolfRig();
-      default: return golemRig();
+      case 'skeleton': case 'golem': return 'stone';
+      case 'spider': return 'metal';
+      case 'elder_treant': return 'bark';
+      case 'wolf_matriarch': return 'cloth';
+      default: return 'cloth';
     }
+  }
+
+  function buildEnemyRig(kind) {
+    return withTileDefault(enemyRigTile(kind), function () {
+      switch (kind) {
+        case 'skeleton': return skeletonRig();
+        case 'zombie': return zombieRig();
+        case 'goblin': return goblinRig();
+        case 'spider': return spiderRig();
+        case 'raider': return raiderRig();
+        case 'wraith': return wraithRig();
+        case 'cultist': return cultistRig();
+        case 'golem': return golemRig();
+        case 'lich': return lichRig();
+        case 'goblin_warlord': return warlordRig();
+        case 'elder_treant': return treantRig();
+        case 'wolf_matriarch': return wolfRig();
+        default: return golemRig();
+      }
+    });
   }
 
   let _enemyRigsInited = false;
@@ -6054,7 +7010,8 @@
     parts.push(part(new THREE.BoxGeometry(3.2, 4.4, 4.4), '#e6b84f', -31.4, 34, 0));
     parts.push(part(new THREE.BoxGeometry(4, 11, 3.2), '#4f3a22', -25.4, 19, 7.4, 0, 0, 0.12));
     parts.push(part(new THREE.BoxGeometry(4, 11, 3.2), '#4f3a22', -25.4, 19, -7.4, 0, 0, 0.12));
-    return mergeParts(parts);
+    if (armored) tileColors(parts, [A.base, A.light, A.dark, A.trim, A.rarity], 'metal');
+    return mergeParts(parts, 'cloth');
   }
 
   // ---- head (origin at the neck pivot) -------------------------------------
@@ -6073,7 +7030,7 @@
     parts.push(part(new THREE.TorusGeometry(15.7, 1.25, 4, 10), '#d9a24b', -2.0, 17.4, 0, Math.PI / 2, 0, 0));
     parts.push(part(new THREE.SphereGeometry(14.5, 6, 4), '#336030', -6.4, 8.6, 0, 0, 0, 0, 0.85, 1.32, 1.05));
     parts.push(part(new THREE.ConeGeometry(5.4, 8, 5, 1), '#2f5a30', -4.2, 32.4, 0, 0, 0, 0.34));
-    return mergeParts(parts);
+    return mergeParts(parts, 'cloth');
   }
 
   // ---- limbs (pivot at origin, limb extends along -Y) ----------------------
@@ -6083,7 +7040,7 @@
     return mergeParts([
       part(new THREE.CylinderGeometry(8.0, 6.4, PLAYER_UPPER, 6, 1), sleeve, 0, -PLAYER_UPPER / 2, 0),
       part(new THREE.CylinderGeometry(8.4, 8.4, 4, 6, 1), A.trim, 0, -3.2, 0)
-    ]);
+    ], 'cloth');
   }
 
   function buildPlayerForearmGeo(armorDef) {
@@ -6093,21 +7050,21 @@
       part(new THREE.CylinderGeometry(6.3, 5.3, PLAYER_FOREARM, 6, 1), sleeve, 0, -PLAYER_FOREARM / 2, 0),
       part(new THREE.CylinderGeometry(6.8, 6.3, 8, 6, 1), '#6b4a2c', 0, -19.5, 0),
       part(new THREE.CylinderGeometry(6.9, 6.9, 2.4, 6, 1), A.trim, 0, -22.5, 0)
-    ]);
+    ], 'cloth');
   }
 
   function buildPlayerHandGeo() {
     return mergeParts([
       part(new THREE.SphereGeometry(6.0, 6, 4), PLAYER_SKIN, 0, -3.4, 0, 0, 0, 0, 1.0, 1.12, 0.95),
       part(new THREE.CylinderGeometry(6.5, 6.5, 3, 6, 1), '#6b4a2c', 0, 0.6, 0)
-    ]);
+    ], 'cloth');
   }
 
   function buildPlayerThighGeo() {
     return mergeParts([
       part(new THREE.CylinderGeometry(8.8, 7.4, PLAYER_THIGH, 6, 1), '#3f4a2c', 0, -PLAYER_THIGH / 2, 0),
       part(new THREE.CylinderGeometry(9.1, 9.1, 4, 6, 1), '#2f381f', 0, -6, 0)
-    ]);
+    ], 'cloth');
   }
 
   function buildPlayerShinGeo() {
@@ -6118,7 +7075,7 @@
       part(new THREE.BoxGeometry(20, 8.4, 11.5), '#4a3520', 4, -38.8, 0),
       part(new THREE.BoxGeometry(21, 2.6, 12), '#2c1e10', 4, -42.7, 0),
       part(new THREE.BoxGeometry(5.4, 4.4, 11.5), '#3b2b18', 13.4, -40.2, 0)
-    ]);
+    ], 'cloth');
   }
 
   // ---- cloak (origin at the shoulder pivot; hangs to the hip line) ----------
@@ -6128,7 +7085,7 @@
       part(new THREE.CylinderGeometry(21.2, 21.2, 3.2, 6, 1), '#2e5632', 0, -43, 0, 0, 0, 0, 0.36, 1, 1.07),
       part(new THREE.CylinderGeometry(21.5, 21.5, 2.2, 6, 1), '#c9a455', 0, -46.4, 0, 0, 0, 0, 0.36, 1, 1.07),
       part(new THREE.SphereGeometry(14, 6, 4), '#336030', 0, 0, 0, 0, 0, 0, 0.5, 0.8, 1.05)
-    ]);
+    ], 'cloth');
   }
 
   // ---- shield (profile in XY extruded along Z, rotated to face +X) ----------
@@ -6163,7 +7120,7 @@
     parts.push(part(new THREE.SphereGeometry(1.9, 5, 4), '#e6b84f', 2.4, 14, -8.6));
     parts.push(part(new THREE.BoxGeometry(2.2, 17, 5), '#4f3a22', -1.8, 4, 6.5));
     parts.push(part(new THREE.BoxGeometry(2.2, 17, 5), '#4f3a22', -1.8, 4, -6.5));
-    return mergeParts(parts);
+    return mergeParts(parts, 'metal');
   }
 
   // ---- weapon templates (local: grip at origin, weapon along +X) -----------
@@ -6201,8 +7158,9 @@
     parts.push(part(new THREE.BoxGeometry(11.8, 2.2, 6.8), accent, 0, 3.8, 0));
     parts.push(part(new THREE.BoxGeometry(11.8, 2.2, 6.8), accent, 0, -3.8, 0));
     parts.push(part(new THREE.BoxGeometry(4.2, 4.2, 4.2), woodDark, -4, 0, 0));
+    tileColors(parts, [accent], 'metal');
     return {
-      geo: mergeParts(parts),
+      geo: mergeParts(parts, 'timber'),
       tip: { x: 6, y: 0, z: 0 },
       float: null,
       bow: true,
@@ -6241,7 +7199,7 @@
       parts.push(part(new THREE.BoxGeometry(tipX - 26, 0.9, 2.4), '#f4f7fc', 10 + (tipX - 26) / 2, 0.6, 0));
       parts.push(part(new THREE.OctahedronGeometry(mk2 ? 3.2 : 2.6, 0), glowCol, 8.2, 0, 3.6, 0, 0, 0, 0.6, 1, 1));
       if (mk2) parts.push(part(new THREE.BoxGeometry(46, 0.8, 2.5), glowCol, 36, -0.5, 0, 0, 0, 0, 1, 1, 1));
-      tpl = { geo: mergeParts(parts), tip: { x: tipX, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: tipX, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
     } else if (icon === 'scimitar') {
       const parts = [];
       parts.push(part(new THREE.CylinderGeometry(2.7, 3.0, 16, 5, 1), '#6b4a2c', -2, 0, 0, 0, 0, Math.PI / 2));
@@ -6258,7 +7216,7 @@
       parts.push(part(extrudeGeo(shape, 2.2), '#c8d8ec', 0, 0, 0));
       parts.push(part(new THREE.BoxGeometry(36, 1.0, 2.4), glowCol, 30, 1.2, 0, 0, 0, 0.3));
       parts.push(part(new THREE.OctahedronGeometry(2.6, 0), glowCol, 8.2, 1.4, 3.6, 0, 0, 0, 0.6, 1, 1));
-      tpl = { geo: mergeParts(parts), tip: { x: 59, y: 10, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 59, y: 10, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
     } else if (icon === 'axe') {
       const parts = [];
       parts.push(part(new THREE.CylinderGeometry(2.9, 2.6, 66, 5, 1), '#8a5a2c', 25, 0, 0, 0, 0, Math.PI / 2));
@@ -6276,7 +7234,7 @@
       parts.push(part(extrudeGeo(shape, 2.4), '#cfd6df', 0, 0, 0));
       parts.push(part(new THREE.BoxGeometry(11, 1.6, 2.7), '#f2f5fa', 64, 0, 0));
       parts.push(part(new THREE.OctahedronGeometry(3.0, 0), glowCol, 58, 0, 2.8, 0, 0, 0, 1, 1, 0.5));
-      tpl = { geo: mergeParts(parts), tip: { x: 72, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 72, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
     } else if (icon === 'mace') {
       const parts = [];
       parts.push(part(new THREE.CylinderGeometry(2.8, 2.5, 58, 5, 1), '#7a5a34', 21, 0, 0, 0, 0, Math.PI / 2));
@@ -6289,7 +7247,7 @@
       parts.push(part(new THREE.ConeGeometry(2.6, 9, 4, 1), '#8f8a7c', 56, 0, -11.5, -Math.PI / 2, 0, 0));
       parts.push(part(new THREE.ConeGeometry(3.0, 9, 4, 1), '#8f8a7c', 66.5, 0, 0, 0, 0, -Math.PI / 2));
       parts.push(part(new THREE.OctahedronGeometry(3.2, 0), glowCol, 56, 0, 5.8, 0, 0, 0, 1, 1, 0.5));
-      tpl = { geo: mergeParts(parts), tip: { x: 67, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 67, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
     } else if (icon === 'wand' || icon === 'wand_glacial') {
       const parts = [];
       const shaftCol = icon === 'wand_glacial' ? '#a8c4d8' : '#8a5a2c';
@@ -6299,7 +7257,7 @@
       parts.push(part(new THREE.CylinderGeometry(3.6, 3.6, 2.6, 6, 1), '#e6b84f', 20.5, 0, 0, 0, 0, Math.PI / 2));
       parts.push(part(new THREE.OctahedronGeometry(4.6, 0), glowCol, 24.5, 0, 0, 0, 0, 0, 1, 1.1, 1));
       parts.push(part(new THREE.OctahedronGeometry(2.2, 0), '#ffffff', 25.4, 0.5, 0, 0, 0, 0, 0.5, 1, 1));
-      tpl = { geo: mergeParts(parts), tip: { x: 25, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 25, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
     } else if (icon === 'staff' || icon === 'staff_inferno' || icon === 'staff_void') {
       const parts = [];
       const shaftCol = icon === 'staff_void' ? '#6e5a7a' : (icon === 'staff_inferno' ? '#7a5230' : '#8a6a3a');
@@ -6312,7 +7270,7 @@
       parts.push(part(new THREE.BoxGeometry(17, 3.4, 3.4), '#d9a24b', 94, -6.8, 0, 0, 0, -0.52));
       parts.push(part(new THREE.OctahedronGeometry(8.2, 0), glowCol, 92, 0, 0, 0, 0, 0, 1, 1.15, 1));
       parts.push(part(new THREE.OctahedronGeometry(3.4, 0), '#ffffff', 93, 0.5, 0, 0, 0, 0, 0.5, 1, 1));
-      tpl = { geo: mergeParts(parts), tip: { x: 92, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 92, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
     } else if (icon === 'orb') {
       const parts = [];
       const orbGeo = mergeParts([
@@ -6321,23 +7279,25 @@
         part(new THREE.TorusGeometry(12.5, 1.5, 4, 10), '#e6b84f', 0, 0, 0),
         part(new THREE.SphereGeometry(2.2, 5, 4), '#ffe27a', 0, 12.5, 0),
         part(new THREE.SphereGeometry(2.2, 5, 4), '#ffe27a', 0, -12.5, 0)
-      ]);
+      ], 'metal');
       tpl = {
-        geo: mergeParts([part(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 3, 1), glowCol, 0, 0, 0)]),
+        geo: mergeParts([part(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 3, 1), glowCol, 0, 0, 0)], 'metal'),
         tip: { x: 0, y: 0, z: 0 },
         float: { geo: orbGeo, pos: { x: 17, y: 21, z: 0 }, glowPos: { x: 0, y: 0, z: 0 }, radius: 15, spin: 1.5, bobAmp: 2.6, bobRate: 2.2 },
         bow: false, kind: 'magic', icon: icon, glowCol: glowCol
       };
     } else if (icon === 'tome') {
-      const tomeGeo = mergeParts([
+      const tomeParts = [
         part(new THREE.BoxGeometry(26, 2.4, 18), '#6b3f24', 0, 0, 0),
         part(new THREE.BoxGeometry(23, 2.6, 15), '#f2e6c8', 0, 2.2, 0),
         part(new THREE.BoxGeometry(2.2, 0.4, 14.6), '#8b6b3d', 0, 3.6, 0),
         part(new THREE.BoxGeometry(2.8, 3.4, 18.2), '#d9a24b', 0, 1.2, 0),
         part(new THREE.OctahedronGeometry(3.2, 0), glowCol, 0, 4.6, 0, 0, 0, 0, 1, 0.45, 1)
-      ]);
+      ];
+      tileColors(tomeParts, ['#f2e6c8', '#8b6b3d'], 'paint');
+      const tomeGeo = mergeParts(tomeParts, 'metal');
       tpl = {
-        geo: mergeParts([part(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 3, 1), glowCol, 0, 0, 0)]),
+        geo: mergeParts([part(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 3, 1), glowCol, 0, 0, 0)], 'metal'),
         tip: { x: 0, y: 0, z: 0 },
         float: { geo: tomeGeo, pos: { x: 17, y: 22, z: 0 }, glowPos: { x: 0, y: 4.8, z: 0 }, radius: 13, spin: 0.8, bobAmp: 2.2, bobRate: 1.9 },
         bow: false, kind: 'magic', icon: icon, glowCol: glowCol
@@ -6354,7 +7314,7 @@
       shape.moveTo(10, -2.5); shape.lineTo(52, -2.2); shape.lineTo(68, 0); shape.lineTo(52, 2.2); shape.lineTo(10, 2.5); shape.closePath();
       parts.push(part(extrudeGeo(shape, 2.2), '#d8dde4', 0, 0, 0));
       parts.push(part(new THREE.OctahedronGeometry(2.6, 0), glowCol, 8.2, 0, 3.6, 0, 0, 0, 0.6, 1, 1));
-      tpl = { geo: mergeParts(parts), tip: { x: 68, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 68, y: 0, z: 0 }, float: null, bow: false, kind: 'melee', icon: icon, glowCol: glowCol };
     } else if (kind === 'ranged') {
       tpl = buildBowTemplate(id, glowCol);
     } else {
@@ -6363,7 +7323,7 @@
       parts.push(part(new THREE.CylinderGeometry(3.0, 2.4, 126, 6, 1), '#8a6a3a', 22, 0, 0, 0, 0, Math.PI / 2));
       parts.push(part(new THREE.CylinderGeometry(3.6, 3.6, 16, 6, 1), '#5a4026', 0, 0, 0, 0, 0, Math.PI / 2));
       parts.push(part(new THREE.OctahedronGeometry(8.2, 0), glowCol, 92, 0, 0, 0, 0, 0, 1, 1.15, 1));
-      tpl = { geo: mergeParts(parts), tip: { x: 92, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
+      tpl = { geo: mergeParts(parts, 'metal'), tip: { x: 92, y: 0, z: 0 }, float: null, bow: false, kind: 'magic', icon: icon, glowCol: glowCol };
     }
     tpl.cacheKey = cacheKey;
     PLAYER_WEAPON_CACHE[cacheKey] = tpl;
@@ -6399,7 +7359,7 @@
     parts.push(part(new THREE.ConeGeometry(2.8, 9, 4, 1), glowCol, 52, 0, 0, 0, 0, -Math.PI / 2));
     parts.push(part(new THREE.BoxGeometry(7, 2.6, 1.0), '#e8e2d0', -4, 2.6, 0, 0, 0, 0.25));
     parts.push(part(new THREE.BoxGeometry(7, 2.6, 1.0), '#e8e2d0', -4, -2.6, 0, 0, 0, -0.25));
-    return mergeParts(parts);
+    return mergeParts(parts, 'timber');
   }
 
   function disposePlayerWeapon(w) {
@@ -6471,7 +7431,7 @@
     }
 
     if (tpl.bow) {
-      const strGeo = mergeParts([part(new THREE.CylinderGeometry(0.85, 0.85, 1, 4, 1), '#efe6cc', 0, 0, 0)]);
+      const strGeo = mergeParts([part(new THREE.CylinderGeometry(0.85, 0.85, 1, 4, 1), '#efe6cc', 0, 0, 0)], 'cloth');
       const sTop = new THREE.Mesh(strGeo, mat);
       const sBot = new THREE.Mesh(strGeo, mat);
       sTop.castShadow = false; sBot.castShadow = false;
@@ -6491,7 +7451,7 @@
 
   // ---- rig assembly --------------------------------------------------------
   function createPlayerRig(s3d) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = s3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true });
     const root = new THREE.Group();
     root.frustumCulled = false;
     s3d.dynGroup.add(root);
@@ -6724,7 +7684,8 @@
     // dark interior floor so the opened chest reads as a hollow box
     parts.push(part(new THREE.BoxGeometry(60, 2, 42), '#3b2a16', 0, 41, 0));
     parts.push(part(new THREE.BoxGeometry(42, 3, 26), '#ffd88a', 0, 43, 0));
-    return mergeParts(parts);
+    tileColors(parts, ['#c9a455', '#e6c66e', '#fff0a8', '#6b4b28'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   // Lid geometry with its hinge at local (0,0,0) extending along +Z.
@@ -6739,7 +7700,8 @@
     parts.push(part(new THREE.BoxGeometry(5, 8, 3), '#4d3b25', 24, 8, 44.5));
     parts.push(part(new THREE.CylinderGeometry(3.5, 3.5, 10, 6, 1), '#d9b45a', -24, 0, 0, 0, 0, Math.PI / 2));
     parts.push(part(new THREE.CylinderGeometry(3.5, 3.5, 10, 6, 1), '#d9b45a', 24, 0, 0, 0, 0, Math.PI / 2));
-    return mergeParts(parts);
+    tileColors(parts, ['#c9a455', '#d9b45a'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   // Locked-chest overlay: criss-crossed iron chains and a hanging brass padlock.
@@ -6764,7 +7726,8 @@
     parts.push(part(new THREE.BoxGeometry(6.4, 7, 2.4), '#2b1e0c', 0, 27, 30.6));
     parts.push(part(new THREE.BoxGeometry(3.2, 8, 2.4), '#2b1e0c', 0, 22, 30.6));
     parts.push(part(new THREE.TorusGeometry(6, 2.2, 4, 8, Math.PI), '#ffe08a', 0, 35, 27.4));
-    return mergeParts(parts);
+    tileColors(parts, ['#5c5142', '#6d6150', '#6b5f4d', '#5a5040', '#7a6e58', '#d9b45a', '#ffe9a0', '#ffe08a'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   // Crystal Shrine ("wreck" container): stone dais with a crystal cluster the
@@ -6782,7 +7745,8 @@
     parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#958d7a', 24, 8, -12, 0.3, 1.2, 0.2));
     parts.push(part(new THREE.BoxGeometry(26, 2.4, 12), '#739c44', -20, 11, -6, 0.1, 0.4, 0.1));
     parts.push(part(new THREE.BoxGeometry(20, 2.2, 10), '#86ac54', 16, 11, 10, 0.1, 0.9, 0.1));
-    return mergeParts(parts);
+    tileColors(parts, ['#e8c66e', '#ffcf6a'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   function buildShrineCrystalGeo() {
@@ -6794,7 +7758,7 @@
     parts.push(part(new THREE.OctahedronGeometry(6, 0), '#d8d8d8', -8, 46, -17, 0.3, 0.4, 0.6));
     parts.push(part(new THREE.OctahedronGeometry(5, 0), '#ffffff', 10, 60, 10, 0.2, 1.2, 0.4));
     parts.push(part(new THREE.OctahedronGeometry(4, 0), '#dcdcdc', -6, 70, -4, 0.5, 0.6, 0.2));
-    return mergeParts(parts);
+    return mergeParts(parts, 'metal');
   }
 
   // Hidden Iron Key stash: buried gold chest with a hinged lid and floating key.
@@ -6811,7 +7775,8 @@
     parts.push(part(new THREE.BoxGeometry(4, 22, 2.4), '#6d5326', 16, 20, 14.5));
     parts.push(part(new THREE.BoxGeometry(36, 2, 26), '#3f2f16', 0, 32.8, 0));
     parts.push(part(new THREE.BoxGeometry(22, 2.4, 14), '#fff0a0', 0, 34, 0));
-    return mergeParts(parts);
+    tileColors(parts, ['#d9b45a', '#f0d27a', '#f5e6a0', '#fff0a0'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function buildKeyCacheLidGeo() {
@@ -6823,7 +7788,8 @@
     parts.push(part(new THREE.BoxGeometry(4, 2, 31), '#fff0a0', 15, 10, 15));
     parts.push(part(new THREE.CylinderGeometry(2.6, 2.6, 7, 5, 1), '#f0d27a', -17, 0, 0, 0, 0, Math.PI / 2));
     parts.push(part(new THREE.CylinderGeometry(2.6, 2.6, 7, 5, 1), '#f0d27a', 17, 0, 0, 0, 0, Math.PI / 2));
-    return mergeParts(parts);
+    tileColors(parts, ['#e0b84a', '#f2d27a', '#c9a238', '#fff0a0', '#f0d27a'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function buildKeyEmblemGeo() {
@@ -6833,7 +7799,7 @@
     parts.push(part(new THREE.BoxGeometry(10, 4, 4), '#e6c66e', 6, -19, 0));
     parts.push(part(new THREE.BoxGeometry(4, 9, 4), '#e6c66e', 5, -16, 0));
     parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#fff4b0', 0, 21, 0));
-    return mergeParts(parts);
+    return mergeParts(parts, 'metal');
   }
 
   // Lore journal: stone lectern pedestal with an open book, wax seal and candle.
@@ -6850,7 +7816,7 @@
     parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#8f8672', 24, 9, -8, 0.2, 1.2, 0.3));
     parts.push(part(new THREE.BoxGeometry(28, 2.4, 12), '#739c44', -12, 10, -10, 0.1, 0.4, 0.1));
     parts.push(part(new THREE.BoxGeometry(22, 2.2, 10), '#86ac54', 14, 10, 12, 0.1, 0.9, 0.1));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildJournalBookGeo() {
@@ -6867,7 +7833,8 @@
     parts.push(part(new THREE.CylinderGeometry(3, 3, 7, 6, 1), '#e8dcbe', 16, 64, -8));
     parts.push(part(new THREE.CylinderGeometry(3.4, 3.4, 3, 6, 1), '#6b5638', 16, 62.5, -8));
     parts.push(part(new THREE.SphereGeometry(2.2, 6, 5), '#ffd166', 16, 69, -8));
-    return mergeParts(parts);
+    tileColors(parts, ['#f4e7c6'], 'paint');
+    return mergeParts(parts, 'timber');
   }
 
   function buildBarrelGeo() {
@@ -6886,7 +7853,8 @@
     // brass tap and plank hoops detail
     parts.push(part(new THREE.CylinderGeometry(4.5, 4.5, 5, 6, 1), '#c9a455', 22, 26, 0, 0, 0, Math.PI / 2));
     parts.push(part(new THREE.BoxGeometry(7, 4, 3), '#b98d3e', 25, 26, 0));
-    return mergeParts(parts);
+    tileColors(parts, ['#c9a455', '#b98d3e'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function buildCrateBoxGeo() {
@@ -6910,7 +7878,8 @@
     parts.push(part(new THREE.BoxGeometry(58, 5, 54), '#a5773f', 0, 45.5, 0));
     parts.push(part(new THREE.BoxGeometry(6, 40, 4), '#c89a5e', 0, 22, 26.4, 0, 0, 0.72));
     parts.push(part(new THREE.BoxGeometry(8, 8, 3), '#e6c66e', 0, 44, 26.8));
-    return mergeParts(parts);
+    tileColors(parts, ['#4d3f2f', '#e6c66e'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function buildDropGeo() {
@@ -6939,7 +7908,11 @@
     // small blade and hilt
     parts.push(part(new THREE.BoxGeometry(22, 2.6, 5), '#c8ccd4', 2, 9, 8, 0, 0.4, 0.15));
     parts.push(part(new THREE.BoxGeometry(7, 3.4, 4), '#c9a455', 13, 10, 10, 0, 0.4, 0.15));
-    return mergeParts(parts);
+    tileColors(parts, ['#ffd76a', '#ffe89a', '#f0b84a'], 'metal');
+    tileColors(parts, ['#3c7a48', '#4b8a55'], 'cloth');
+    tileColors(parts, ['#8fe6ff', '#ff9a6a', '#d8b0ff', '#d94a4a', '#d8c8a0'], 'paint');
+    tileColors(parts, ['#c8ccd4', '#c9a455'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function buildPortalGeo() {
@@ -6950,7 +7923,7 @@
     parts.push(part(new THREE.BoxGeometry(20, 12, 20), '#8f8875', -40, 6, 0));
     parts.push(part(new THREE.BoxGeometry(20, 12, 20), '#8f8875', 40, 6, 0));
     parts.push(part(new THREE.BoxGeometry(30, 8, 8), '#c9c2ab', 0, 97, 0));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   // ---- dungeon floor traps -------------------------------------------------
@@ -6968,7 +7941,8 @@
       parts.push(part(new THREE.BoxGeometry(9, 5, 9), '#6f6250', Math.cos(a) * 50, 4.5, Math.sin(a) * 50, 0, a, 0));
       parts.push(part(new THREE.BoxGeometry(22, 1.2, 3), '#5c5442', Math.cos(a) * 29, 4.4, Math.sin(a) * 29, 0, -a + Math.PI / 2, 0));
     }
-    return mergeParts(parts);
+    tileColors(parts, ['#8a7d5a'], 'metal');
+    return mergeParts(parts, 'stone');
   }
 
   function buildTrapSpikeGeo() {
@@ -6984,7 +7958,7 @@
     }
     const coneC = new THREE.ConeGeometry(10.5, 40, 5, 1); coneC.translate(0, 20, 0);
     parts.push(part(coneC, '#ece5d2', 0, 0, 0));
-    return mergeParts(parts);
+    return mergeParts(parts, 'metal');
   }
 
   function buildOreNodeGeo() {
@@ -6995,7 +7969,7 @@
     parts.push(part(new THREE.OctahedronGeometry(13, 0), '#ffd166', 2, 54, 0));
     parts.push(part(new THREE.OctahedronGeometry(10, 0), '#ffb066', -22, 46, 16));
     parts.push(part(new THREE.OctahedronGeometry(10, 0), '#ffe066', 24, 52, -8));
-    return mergeParts(parts);
+    return mergeParts(parts, 'stone');
   }
 
   function buildScrapNodeGeo() {
@@ -7006,7 +7980,8 @@
     parts.push(part(new THREE.BoxGeometry(40, 8, 8), '#a9c8ff', 4, 44, 10, 0, 0, 0.9));
     parts.push(part(new THREE.BoxGeometry(30, 6, 8), '#c9b48a', 0, 20, -12, 0.4, 0.5, 0.3));
     parts.push(part(new THREE.OctahedronGeometry(8, 0), '#9fd0ff', 20, 54, -10));
-    return mergeParts(parts);
+    tileColors(parts, ['#9aa4ae', '#8a8f88', '#a9c8ff', '#9fd0ff'], 'metal');
+    return mergeParts(parts, 'metal');
   }
 
   function buildWoodNodeGeo() {
@@ -7018,7 +7993,8 @@
     parts.push(part(new THREE.CylinderGeometry(4, 6, 34, 6, 1), '#8a5f36', -38, 6, 0));
     parts.push(part(new THREE.CylinderGeometry(14, 18, 12, 6, 1), '#6b4526', 42, 6, 0));
     parts.push(part(new THREE.BoxGeometry(4, 20, 30), '#e6c47c', -30, 24, 0, 0, 0, 0.9));
-    return mergeParts(parts);
+    tileColors(parts, ['#e6c47c'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function buildHerbNodeGeo() {
@@ -7029,7 +8005,7 @@
     parts.push(part(new THREE.SphereGeometry(6, 6, 5), '#ff8ab0', -16, 38, 8));
     parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffe27a', 8, 44, -4));
     parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#d8b0ff', 20, 34, 12));
-    return mergeParts(parts);
+    return mergeParts(parts, 'foliage');
   }
 
   function buildFishNodeGeo() {
@@ -7039,7 +8015,9 @@
     parts.push(part(new THREE.SphereGeometry(7, 7, 5), '#ff6a4a', 6, 12, 0));
     parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', -10, 34, 10));
     parts.push(part(new THREE.BoxGeometry(14, 4, 4), '#a9c8ff', 12, 30, -6, 0, 0, 0.4));
-    return mergeParts(parts);
+    tileColors(parts, ['#8fdcff', '#ff6a4a'], 'paint');
+    tileColors(parts, ['#ffd166'], 'metal');
+    return mergeParts(parts, 'timber');
   }
 
   function initContainerGeos() {
@@ -7237,8 +8215,8 @@
     padParts.push(part(new THREE.BoxGeometry(26, 3, 7), '#ffe9a0', 0, 18, 0));
     padParts.push(part(new THREE.TorusGeometry(9, 3, 5, 10, Math.PI), '#ffe08a', 0, 24, 0));
     padParts.push(part(new THREE.BoxGeometry(8, 8, 4), '#2b1e0c', 0, 11, 4));
-    const padGeo = mergeParts(padParts);
-    const lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const padGeo = mergeParts(padParts, 'metal');
+    const lambertVC = s3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true });
     s3d.padlockMesh = makeInst(padGeo, lambertVC, 24, 0);
     s3d.padlockMesh.castShadow = false;
 
@@ -7251,7 +8229,7 @@
       crownParts.push(part(new THREE.ConeGeometry(4, 16, 4, 1), '#ffe27a', Math.cos(a) * 13, 24, Math.sin(a) * 13));
       crownParts.push(part(new THREE.SphereGeometry(3, 5, 4), '#ff9a3c', Math.cos(a) * 13, 33, Math.sin(a) * 13));
     }
-    const crownGeo = mergeParts(crownParts);
+    const crownGeo = mergeParts(crownParts, 'metal');
     s3d.crownMesh = makeInst(crownGeo, lambertVC, 10, 0);
     s3d.crownMesh.castShadow = false;
 
@@ -7283,7 +8261,7 @@
     archParts.push(part(new THREE.BoxGeometry(20, 12, 54), '#d9c089', 0, 308, 0));
     archParts.push(part(new THREE.OctahedronGeometry(14, 0), '#f2fbff', 0, 326, 0, 0.2, 0.6, 0.1));
     archParts.push(part(new THREE.BoxGeometry(50, 7, 46), MOSS_B, -20, 298, 4, 0.2, 0.2, 0.2));
-    const archGeo = mergeParts(archParts);
+    const archGeo = mergeParts(archParts, 'stone');
     s3d.archMesh = makeInst(archGeo, lambertVC, 12, 0);
     s3d.archMesh.castShadow = true;
     s3d.archMesh.receiveShadow = true;
@@ -7304,7 +8282,7 @@
     wardParts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b8ad96', -30, 8, 12, 0.3, 0.7, 0.2));
     wardParts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b8ad96', 30, 8, 12, 0.2, 1.1, 0.3));
     wardParts.push(part(new THREE.BoxGeometry(8, 44, 4), MOSS_C, 14, 130, 14));
-    const wardGeo = mergeParts(wardParts);
+    const wardGeo = mergeParts(wardParts, 'stone');
     s3d.wardMesh = makeInst(wardGeo, lambertVC, 32, 0);
     s3d.wardMesh.castShadow = true;
     s3d.wardMesh.receiveShadow = true;
@@ -7321,7 +8299,8 @@
       part(new THREE.BoxGeometry(10, 1.5, 3.6), '#e7bf72', -22, 0, 0, 0, 0, 0.55),
       part(new THREE.BoxGeometry(10, 1.5, 3.6), '#d9b063', -22, 0, 0, 0, 0, -0.55)
     ];
-    s3d.arrowMesh = makeInst(mergeParts(arrowParts), new THREE.MeshLambertMaterial({ vertexColors: true }), 90, 11);
+    const arrowGeo = mergeParts(arrowParts, 'metal');
+    s3d.arrowMesh = makeInst(arrowGeo, s3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true }), 90, 11);
     s3d.arrowMesh.castShadow = false;
 
     // camera-facing soft halos (spell orbs, impacts, fires, portal cores).
@@ -7434,7 +8413,7 @@
   }
 
   function initDynamicMeshes(s3d) {
-    const lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const lambertVC = s3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true });
     s3d.lambertVC = lambertVC;
     s3d.dyn = {
       chestBase: makeDynMesh(s3d, CON_GEO.chestBase, lambertVC, 400, { castShadow: true }),
@@ -7608,9 +8587,9 @@
       this.renderer = new THREE.WebGLRenderer({
         canvas: el, antialias: !this._coarse, alpha: false, powerPreference: 'high-performance'
       });
-      // Bright clear-sky backdrop; fog only hazes far terrain so the view stays
-      // crisp and saturated.
-      this.renderer.setClearColor(0x86cdf5, 1);
+      // Bright clear-sky backdrop; subtle sunlit haze only at distance so the
+      // foreground stays crisp and saturated while far hills melt into sky.
+      this.renderer.setClearColor(0x8ad2f7, 1);
       if (THREE.sRGBEncoding !== undefined) this.renderer.outputEncoding = THREE.sRGBEncoding;
       // No tone mapping: keeps flat-shaded OSRS colours vivid and saturated
       // (ACES/Reinhard would desaturate the sunlit palette and dull the pop).
@@ -7620,16 +8599,16 @@
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x86cdf5);
-      this.scene.fog = new THREE.Fog(0xc9e9ff, 2200, 5200);
+      this.scene.background = new THREE.Color(0x8ad2f7);
+      this.scene.fog = new THREE.Fog(0xd5efff, 2400, 5600);
       this.camera = new THREE.PerspectiveCamera(FOV, 1, 20, 6000);
 
-      // Crisp golden sunlight + clean sky/earth hemisphere fill. The warm sun
-      // carries most of the light; the cool sky fill keeps shadowed faces
-      // readable and gives shadows a fresh blue-green cast.
-      this.hemi = new THREE.HemisphereLight(0xc2ebff, 0xb6a878, 0.72);
+      // Warm golden sunlight + bright sky/earth hemisphere fill. The sun
+      // carries most of the light; the sky fill keeps shadowed faces readable
+      // and gives shadows a fresh blue-green cast.
+      this.hemi = new THREE.HemisphereLight(0xcfefff, 0xd2b985, 0.86);
       this.scene.add(this.hemi);
-      this.dirLight = new THREE.DirectionalLight(0xffe7b0, 1.1);
+      this.dirLight = new THREE.DirectionalLight(0xffe9b8, 1.28);
       this.dirLight.castShadow = true;
       const sh = this.dirLight.shadow;
       const mapSize = this._coarse ? 1024 : 2048;
@@ -7667,7 +8646,10 @@
       this.scene.add(this.dynGroup);
       this.scene.add(this.fxGroup);
 
-      this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      initAtlas(this);
+      this._atlasMat = _ATLAS.mats.mesh;
+      this.lambertVC = this._atlasMat;
+      this._propMat = this._atlasMat;
       this._swayMat = makeSwayMat(false);
       initPropGeos();
       initTreeFadeMeshes(this);
@@ -7798,7 +8780,7 @@
         const isTree = key.indexOf('tree') !== -1;
         const mat = isTree
           ? (this._swayMat || (this._swayMat = makeSwayMat(false)))
-          : (this._propMat || (this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true })));
+          : (this._propMat || this._atlasMat || (this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true })));
         const mesh = new THREE.InstancedMesh(geo, mat, arr.length);
         if (isTree) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.castShadow = true;
