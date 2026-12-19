@@ -121,6 +121,29 @@
     return { x: world.w / 2, y: world.h / 2 };
   }
 
+  // Dungeon room camps carry an optional `room` rect ({x0,y0,x1,y1}) on the
+  // camp definition. Foes belonging to a room camp stay inside that room:
+  // they never spot or chase a raider through a doorway and walk home if
+  // knocked past the room bounds.
+  function inCampRoom(camp, x, y) {
+    const r = camp && camp.room;
+    if (!r) return true;
+    return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+  }
+
+  // Put every floor trap in a dungeon world back to its idle state.
+  function resetDungeonTraps(world) {
+    const traps = world && world.traps;
+    if (!traps) return;
+    for (let i = 0; i < traps.length; i++) {
+      const tr = traps[i];
+      tr.state = 'idle';
+      tr.t = 0;
+      tr.lit = 0;
+      tr.fired = false;
+    }
+  }
+
   // Camp patrol waypoints: four open spots around the camp centre so camp
   // foes idle and wander inside their own home patch rather than roving the
   // whole map. Laid out with the camp's seed rng at spawn.
@@ -130,12 +153,17 @@
       const cx = camp.x, cy = camp.y;
       const maxR = Math.max(60, Math.min(camp.radius * 0.82, 260));
       const minR = Math.max(28, Math.min(camp.radius * 0.32, 90));
+      const room = camp.room || null;
+      const loX = room ? room.x0 + r + 14 : 90;
+      const hiX = room ? room.x1 - r - 14 : world.w - 90;
+      const loY = room ? room.y0 + r + 14 : 90;
+      const hiY = room ? room.y1 - r - 14 : world.h - 90;
       for (let i = 0; i < 4; i++) {
         for (let tries = 0; tries < 30; tries++) {
           const a = rng() * TAU;
           const d = minR + rng() * Math.max(1, maxR - minR);
-          const px = U.clamp(cx + Math.cos(a) * d, 90, world.w - 90);
-          const py = U.clamp(cy + Math.sin(a) * d, 90, world.h - 90);
+          const px = U.clamp(cx + Math.cos(a) * d, loX, Math.max(loX, hiX));
+          const py = U.clamp(cy + Math.sin(a) * d, loY, Math.max(loY, hiY));
           if (world.isBlocked(px, py, r + 12)) continue;
           if (world.campfireAt && world.campfireAt(px, py, r + 20)) continue;
           if (!losClear(world, cx, cy, px, py)) continue;
@@ -256,8 +284,11 @@
     this.x = def.x;
     this.y = def.y;
     this.radius = def.radius || kindCfg.radius || 180;
+    this.room = def.room || null;   // dungeon room rect confinement (null outdoors)
     const rank = tier && tier.rank !== undefined ? tier.rank : 1;
-    this.leash = this.radius + (kindCfg.leashPad || 620) + rank * 60;
+    if (def.leash !== undefined) this.leash = def.leash;
+    else if (this.room) this.leash = Math.hypot(this.room.x1 - this.room.x0, this.room.y1 - this.room.y0) + 100;
+    else this.leash = this.radius + (kindCfg.leashPad || 620) + rank * 60;
     this.zone = zone || null;
     this.tier = tier || null;
     this.tierName = zone && zone.tier ? zone.tier : 'mid';
@@ -292,10 +323,12 @@
   // only while the disturbance is within the camp's leash.
   Camp.prototype.alert = function (c, source, x, y) {
     if (this.isBoss) return;
+    if (this.room && !inCampRoom(this, x, y)) return;
     if (Math.hypot(x - this.x, y - this.y) > this.leash) return;
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[i];
       if (!m.alive || m === source || m.state === 'combat') continue;
+      if (this.room && !inCampRoom(this, m.x, m.y)) continue;
       if (Math.hypot(m.x - x, m.y - y) > (m.def.alertRadius || 480)) continue;
       m.state = 'combat';
       m.alertT = m.def.loseTime;
@@ -431,6 +464,7 @@
     // Camp foes only notice the player while they are inside their camp's
     // territory; a player well away from camp is never spotted.
     if (this.camp) {
+      if (this.camp.room && !inCampRoom(this.camp, p.x, p.y)) return false;
       const pd = Math.hypot(p.x - this.camp.x, p.y - this.camp.y);
       if (pd > this.camp.leash) return false;
     }
@@ -649,7 +683,8 @@
       this.updatePatrol(dt, c);
       if (canSee) {
         this.alert(c, p.x, p.y);
-      } else if (this.camp && Math.hypot(this.x - this.camp.x, this.y - this.camp.y) > this.camp.radius + 90) {
+      } else if (this.camp && (Math.hypot(this.x - this.camp.x, this.y - this.camp.y) > this.camp.radius + 90 ||
+          (this.camp.room && !inCampRoom(this.camp, this.x, this.y)))) {
         this.giveUpAndReturn();
       }
       this.applyTurn(dt);
@@ -657,11 +692,13 @@
     }
 
     // Camp-bound give-up: a chasing enemy walks home once the player has
-    // left the camp's territory, or once the enemy strays too far from it.
+    // left the camp's territory (or, for dungeon room camps, crossed out of
+    // the room's doorway), or once the enemy strays too far from it.
     if (this.camp && this.state !== 'patrol') {
+      const roomOut = this.camp.room && (!inCampRoom(this.camp, p.x, p.y) || !inCampRoom(this.camp, this.x, this.y));
       const pd = Math.hypot(p.x - this.camp.x, p.y - this.camp.y);
       const ed = Math.hypot(this.x - this.camp.x, this.y - this.camp.y);
-      if (pd > this.camp.leash || ed > this.camp.leash * 1.25) {
+      if (roomOut || pd > this.camp.leash || ed > this.camp.leash * 1.25) {
         this.giveUpAndReturn();
         this.applyTurn(dt);
         return;
@@ -1638,8 +1675,21 @@
     function spotOk(px, py, edef, camp) {
       if (world.isBlocked(px, py, edef.r + 8)) return false;
       if (world.campfireAt && world.campfireAt(px, py, edef.r + 26)) return false;
+      // Room camps keep their members inside their own room rect, inset by
+      // the enemy's radius so it can still walk home along the doorway.
+      if (camp.room) {
+        const rm = camp.room, pad = edef.r + 10;
+        if (px < rm.x0 + pad || px > rm.x1 - pad || py < rm.y0 + pad || py > rm.y1 - pad) return false;
+      }
       if (Math.hypot(px - camp.x, py - camp.y) > camp.radius) return false;
       if (Math.hypot(px - world.spawn.x, py - world.spawn.y) < minSpawnDist) return false;
+      // Never stand a foe on a floor trap plate.
+      if (world.traps) {
+        for (let ti = 0; ti < world.traps.length; ti++) {
+          const tr = world.traps[ti];
+          if (Math.hypot(px - tr.x, py - tr.y) < tr.r + edef.r + 12) return false;
+        }
+      }
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         if (Math.hypot(px - e.x, py - e.y) < edef.r + e.r + 16) return false;
@@ -1672,9 +1722,11 @@
       camp.isBoss = false;
       camp.noRespawn = true;
       camp.isDungeonCamp = true;
-      // Dungeon camps chase the raider across the whole chamber; the rooms are
-      // small so a long leash keeps guards fighting rather than giving up.
-      camp.leash = 12000;
+      camp.room = campDef.room || null;
+      // Each room camp's leash covers its room (the room rect itself is the
+      // hard boundary that makes guards give up at the doorway).
+      camp.leash = campDef.leash !== undefined ? campDef.leash :
+        (camp.room ? Math.hypot(camp.room.x1 - camp.room.x0, camp.room.y1 - camp.room.y0) + 100 : 2400);
       camp.zone = zone;
       camp.tier = tier;
       camp.tierName = (zone && zone.tier) || (def.difficulty === 'hot' ? 'hot' : 'mid');
@@ -1728,22 +1780,41 @@
       }
     }
 
+    // Three room camps stacked north-to-south: guard hall (south, around the
+    // exit gate), vault gallery (middle) and boss sanctum (north). The sanctum
+    // roster puts the dungeon boss first (so it claims the dais centre) and
+    // appends its guards after it.
     const hallRoster = def.hallRoster || [];
-    const sanctumRoster = def.sanctumRoster || [];
+    const galleryRoster = def.galleryRoster || [];
+    const sanctumGuards = def.sanctumRoster || [];
+    const sanctumRoster = [];
     let sanctumHasBoss = false;
-    for (let i = 0; i < sanctumRoster.length; i++) {
-      const d = RS.ENEMY_TYPES[sanctumRoster[i].type];
-      if (d && d.boss) sanctumHasBoss = true;
+    if (def.boss && RS.ENEMY_TYPES[def.boss]) {
+      sanctumRoster.push({ type: def.boss, count: 1 });
+      sanctumHasBoss = true;
     }
-    const hall = world.hallCamp || { x: 620, y: 1160, radius: 230 };
-    const sanctum = world.sanctumCamp || { x: 1720, y: 630, radius: 240 };
+    for (let i = 0; i < sanctumGuards.length; i++) {
+      const d = RS.ENEMY_TYPES[sanctumGuards[i].type];
+      if (d && d.boss) sanctumHasBoss = true;
+      sanctumRoster.push(sanctumGuards[i]);
+    }
+    const hall = world.hallCamp || { x: 620, y: 1360, radius: 210, leash: 1400 };
+    const gallery = world.galleryCamp || { x: 640, y: 990, radius: 200, leash: 1400 };
+    const sanctum = world.sanctumCamp || { x: 1200, y: 590, radius: 230, leash: 1300 };
     spawnInteriorCamp({
       id: def.id + '_hall', kind: 'camp', name: def.name + ' Guard Hall',
-      x: hall.x, y: hall.y, radius: hall.radius, noRespawn: true,
+      x: hall.x, y: hall.y, radius: hall.radius, room: hall.room || null, leash: hall.leash,
+      noRespawn: true,
     }, hallRoster, 'elite');
     spawnInteriorCamp({
-      id: def.id + '_sanctum', kind: 'camp', name: def.name + ' Sanctum',
-      x: sanctum.x, y: sanctum.y, radius: sanctum.radius, noRespawn: true,
+      id: def.id + '_gallery', kind: 'camp', name: def.name + ' Vault Gallery',
+      x: gallery.x, y: gallery.y, radius: gallery.radius, room: gallery.room || null, leash: gallery.leash,
+      noRespawn: true,
+    }, galleryRoster, 'champion');
+    spawnInteriorCamp({
+      id: def.id + '_sanctum', kind: 'camp', name: def.name + ' Boss Sanctum',
+      x: sanctum.x, y: sanctum.y, radius: sanctum.radius, room: sanctum.room || null, leash: sanctum.leash,
+      noRespawn: true,
     }, sanctumRoster, sanctumHasBoss ? 'elite' : 'champion');
   };
 
@@ -1764,6 +1835,7 @@
     for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
     this.fx.length = 0;
     for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
+    resetDungeonTraps(this.world);
     if (!session.spawned) this._spawnDungeonEnemies(session);
   };
 
@@ -1774,6 +1846,7 @@
         if (!e.alive || e.removed) continue;
         e.giveUpAndReturn();
       }
+      resetDungeonTraps(session.world);
     }
     const outer = this._outer;
     if (outer) {
@@ -2804,6 +2877,104 @@
     }
   };
 
+  // Dungeon floor traps: idle plates arm when the raider steps onto their
+  // trigger ring (a short telegraph glow), then fire once (spike pit / rune
+  // ward / ember vent by entrance kind) before cooling down. Damage scales
+  // with the dungeon's danger tier.
+  Combat.prototype.updateTraps = function (dt) {
+    const world = this.world;
+    if (!world || !world.traps || !world.traps.length) return;
+    const p = this.player;
+    if (!p) return;
+    for (let i = 0; i < world.traps.length; i++) {
+      const tr = world.traps[i];
+      if (tr.state === 'idle') {
+        tr.t = 0; tr.lit = 0; tr.fired = false;
+        if (p.alive && Math.hypot(p.x - tr.x, p.y - tr.y) <= tr.triggerR) {
+          tr.state = 'arming';
+          tr.t = tr.telegraph;
+        }
+      } else if (tr.state === 'arming') {
+        const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
+        if (!p.alive || dist > tr.triggerR + 24) {
+          tr.state = 'idle'; tr.t = 0; tr.lit = 0; tr.fired = false;
+          continue;
+        }
+        tr.t -= dt;
+        tr.lit = U.clamp(1 - tr.t / tr.telegraph, 0, 1);
+        if (tr.t <= 0) {
+          tr.state = 'firing';
+          tr.t = tr.fireT;
+          tr.lit = 1;
+          if (!tr.fired) {
+            tr.fired = true;
+            this._triggerTrap(tr, p);
+          }
+        }
+      } else if (tr.state === 'firing') {
+        tr.t -= dt;
+        tr.lit = U.clamp(tr.t / tr.fireT, 0, 1);
+        if (tr.t <= 0) {
+          tr.state = 'cooldown';
+          tr.t = tr.cooldown;
+          tr.lit = 0.5;
+        }
+      } else if (tr.state === 'cooldown') {
+        tr.t -= dt;
+        tr.lit = U.clamp(tr.t / tr.cooldown, 0, 1) * 0.5;
+        if (tr.t <= 0) {
+          tr.state = 'idle';
+          tr.t = 0;
+          tr.lit = 0;
+          tr.fired = false;
+        }
+      }
+    }
+  };
+
+  Combat.prototype._triggerTrap = function (tr, p) {
+    const world = this.world;
+    if (!p || !p.alive) return;
+    const dmgMul = world && world.tier && world.tier.dmgMul ? world.tier.dmgMul : 1;
+    const dmg = Math.max(1, Math.round((tr.baseDamage || 16) * dmgMul));
+    const ang = Math.atan2(p.y - tr.y, p.x - tr.x);
+    const applied = p.takeDamage(dmg, ang);
+    if (RS.Audio && RS.Audio.trapSpring) RS.Audio.trapSpring(tr.kind);
+    if (applied) {
+      const dealt = p.lastDamage || dmg;
+      if (dealt > 0) {
+        this.spawnSplat(p, String(dealt), 'hit');
+        RS.Render.spawnBlood(p.x, p.y, ang, 4);
+        RS.Render.spawnDebris(p.x, p.y, 3, ang + Math.PI, 1);
+        RS.Render.spawnSparks(tr.x, tr.y - 6, 10, tr.color);
+        RS.Render.hitStop(p.alive ? 0.05 : 0.14);
+        if (this.camera) {
+          this.camera.addShake(p.alive ? 0.32 : 0.6);
+          this.camera.kick(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4);
+        }
+        if (this.onPlayerHit) this.onPlayerHit(dealt, tr.x, tr.y);
+      } else {
+        this.spawnSplat(p, '0', 'miss');
+        RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
+      }
+    } else {
+      this.spawnSplat(p, '0', 'miss');
+    }
+    if (RS.Render && RS.Render.spawnFloat) {
+      RS.Render.spawnFloat(tr.name.toUpperCase(), tr.x, tr.y - 42, tr.color, 12);
+    }
+    if (RS.Scene3D && RS.Scene3D.ready && typeof RS.Scene3D.spawnFx === 'function') {
+      const fx = {
+        color: tr.color, count: 18, height: 14, spread: 30, speed: 110,
+        up: 150, gravity: -280, sizeMin: 2.4, sizeMax: 5.4, lifeMin: 0.35, lifeMax: 0.85,
+        flashColor: tr.color, flashIntensity: 1.1, flashDist: 520, flashLife: 0.24, flashHeight: 26,
+      };
+      if (tr.kind === 'ember') { fx.color = '#ffb066'; fx.up = 210; fx.height = 6; fx.flashColor = '#ff8a3c'; }
+      else if (tr.kind === 'runes') { fx.color = '#c8a0ff'; fx.up = 90; fx.count = 14; fx.flashColor = '#b084ff'; }
+      RS.Scene3D.spawnFx(tr.x, tr.y, fx);
+    }
+  };
+
   Combat.prototype.update = function (dt, input) {
     this.time += dt;
     this.alertCd = Math.max(0, this.alertCd - dt);
@@ -2827,6 +2998,7 @@
         for (let i = list.length - 1; i >= 0; i--) if (list[i].removed) list.splice(i, 1);
       }
     }
+    this.updateTraps(dt);
     this.updateCamps(dt);
     this.updateProjectiles(dt);
     this.updateFx(dt);

@@ -970,6 +970,44 @@
       c.restore();
     }
 
+    // floor traps: baked plates overlaid with live state markers (dim orange
+    // idle, pulsing gold while arming, hot red firing, faded cooldown).
+    const traps = world.traps || [];
+    for (let i = 0; i < traps.length; i++) {
+      const tr = traps[i];
+      const px = x0 + tr.x * s, py = y0 + tr.y * s;
+      const pr = Math.max(2.2, tr.r * s * 0.85);
+      const st = tr.state || 'idle';
+      const lit = tr.lit || 0;
+      if (st === 'arming') {
+        const p2 = 0.5 + 0.5 * Math.sin(time * 12 + i);
+        c.fillStyle = 'rgba(255,209,102,' + (0.5 + 0.4 * lit).toFixed(3) + ')';
+        c.beginPath(); c.arc(px, py, pr + 0.8 + 0.8 * p2, 0, TAU); c.fill();
+        c.strokeStyle = '#ffe9a8';
+        c.lineWidth = 1.2;
+        c.beginPath(); c.arc(px, py, pr + 1.4, 0, TAU); c.stroke();
+        c.fillStyle = '#fff2c0';
+        c.beginPath(); c.arc(px, py, 1.3, 0, TAU); c.fill();
+      } else if (st === 'firing') {
+        const p2 = 0.5 + 0.5 * Math.sin(time * 26 + i);
+        c.fillStyle = 'rgba(255,74,60,' + (0.72 + 0.2 * p2).toFixed(3) + ')';
+        c.beginPath(); c.arc(px, py, pr + 1.2 + 1.0 * p2, 0, TAU); c.fill();
+        c.strokeStyle = '#fff2cc';
+        c.lineWidth = 1.4;
+        c.beginPath(); c.arc(px, py, pr + 2.0 + 1.0 * p2, 0, TAU); c.stroke();
+      } else if (st === 'cooldown') {
+        c.fillStyle = 'rgba(170,140,90,0.62)';
+        c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+      } else {
+        const p2 = 0.5 + 0.5 * Math.sin(time * 2.2 + i * 1.3);
+        c.fillStyle = 'rgba(255,154,76,' + (0.4 + 0.25 * p2).toFixed(3) + ')';
+        c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(255,210,140,0.5)';
+        c.lineWidth = 1;
+        c.beginPath(); c.arc(px, py, pr + 0.8, 0, TAU); c.stroke();
+      }
+    }
+
     // exit gate: pulsing gold ring with a bright core.
     const exit = world.exit || { x: world.w / 2, y: world.h - 135 };
     const ex = x0 + exit.x * s, ey = y0 + exit.y * s;
@@ -1016,7 +1054,8 @@
     c.stroke();
     c.restore();
 
-    // compact name + tier tag in the top void band and EXIT in the bottom band
+    // compact name + tier tag in the top void band and room · EXIT in the
+    // bottom band.
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -1031,11 +1070,13 @@
     c.strokeText(tag, MM_SIZE / 2, 14.5);
     c.fillStyle = tagColor;
     c.fillText(tag, MM_SIZE / 2, 14.5);
+    const room = world.roomAt ? world.roomAt(player.x, player.y) : null;
+    const bottomTag = room && room.short ? room.short.toUpperCase() + ' · EXIT' : 'EXIT';
     c.font = '700 7.2px Georgia, serif';
     c.lineWidth = 2;
-    c.strokeText('EXIT', MM_SIZE / 2, MM_SIZE - 12);
+    c.strokeText(bottomTag, MM_SIZE / 2, MM_SIZE - 12);
     c.fillStyle = '#ffe9a8';
-    c.fillText('EXIT', MM_SIZE / 2, MM_SIZE - 12);
+    c.fillText(bottomTag, MM_SIZE / 2, MM_SIZE - 12);
     c.restore();
   }
 
@@ -1752,7 +1793,9 @@
       // Interior dungeon: show the hall name and the walk to the exit gate
       // instead of overworld extraction portals.
       const def = world.def || {};
-      zoneText = String(def.short || world.name || 'DUNGEON').toUpperCase();
+      const baseName = String(def.short || world.name || 'DUNGEON').toUpperCase();
+      const room = world.roomAt ? world.roomAt(player.x, player.y) : null;
+      zoneText = room && room.short ? baseName + ' · ' + room.short.toUpperCase() : baseName;
       const exit = world.exit || { x: world.w / 2, y: world.h - 135, r: 70 };
       const dExit = Math.hypot(exit.x - player.x, exit.y - player.y);
       const exitM = Math.max(0, Math.round((dExit - (exit.r || 70)) * CFG.metersPerPx));

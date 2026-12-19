@@ -586,22 +586,35 @@
   // walking up to it and pressing interact steps into its interior dungeon.
   // `kind` drives the reused, tinted art-pack mouth (mine adit, crypt doorway,
   // cave mouth); `trail` is a polyline starting on an existing lane and ending
-  // at the entrance; `difficulty` sets the interior danger tier; `hallRoster`
-  // and `sanctumRoster` are the two interior camps (guard hall + sanctum).
+  // at the entrance; `difficulty` sets the interior danger tier; `hallRoster`,
+  // `galleryRoster` and `sanctumRoster` are the three room camps (guard hall,
+  // vault gallery, boss sanctum guards); `boss` is the dungeon boss placed in
+  // the final sanctum room (always promoted to boss rank for boss-tier loot).
+  // Loot is laid out across the three rooms: the hall holds smashables and
+  // crates, the gallery a locked vault locker plus a hidden key stash, and the
+  // sanctum two locked vault lockers, a wreck and the boss-room key stash.
   RS.DUNGEON_LOOT = [
-    { type: 'crate',   x: 430,  y: 1290 },
-    { type: 'crate',   x: 1960, y: 1320 },
-    { type: 'locker',  x: 1850, y: 1030, locked: true },
-    { type: 'barrel',  x: 560,  y: 1340 },
-    { type: 'barrel',  x: 900,  y: 1370 },
-    { type: 'cratebox', x: 1440, y: 1360 },
-    { type: 'locker',  x: 540,  y: 650,  locked: true },
-    { type: 'crate',   x: 1880, y: 660  },
-    { type: 'crate',   x: 780,  y: 430  },
-    { type: 'wreck',   x: 1700, y: 450  },
-    { type: 'keycache', x: 2060, y: 500 },
-    { type: 'barrel',  x: 330,  y: 650  },
-    { type: 'cratebox', x: 2080, y: 800 },
+    // Guard hall (south room around the exit gate).
+    { type: 'crate',    x: 330,  y: 1610 },
+    { type: 'barrel',   x: 500,  y: 1640 },
+    { type: 'barrel',   x: 2010, y: 1440 },
+    { type: 'cratebox', x: 1910, y: 1640 },
+    { type: 'crate',    x: 2070, y: 1340 },
+    // Vault gallery (middle room behind the first doorway).
+    { type: 'locker',   x: 380,  y: 870,  locked: true },
+    { type: 'crate',    x: 2010, y: 880  },
+    { type: 'wreck',    x: 470,  y: 1080 },
+    { type: 'barrel',   x: 1890, y: 1080 },
+    { type: 'cratebox', x: 1640, y: 1080 },
+    { type: 'keycache', x: 2070, y: 1090 },
+    // Boss sanctum (north room behind the second doorway).
+    { type: 'locker',   x: 520,  y: 450,  locked: true },
+    { type: 'locker',   x: 1880, y: 450,  locked: true },
+    { type: 'wreck',    x: 560,  y: 690  },
+    { type: 'crate',    x: 1710, y: 690  },
+    { type: 'cratebox', x: 1760, y: 500  },
+    { type: 'crate',    x: 770,  y: 440  },
+    { type: 'keycache', x: 2100, y: 560  },
   ];
 
   RS.DUNGEONS = [
@@ -610,15 +623,17 @@
       difficulty: 'mid', glow: '#ffb066', clearR: 230, x: 20300, y: 3000,
       trail: [[19500, 2500], [19900, 2700], [20300, 3000]],
       hallRoster: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
-      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'cultist', count: 1 }, { type: 'goblin', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'skeleton', count: 1 }, { type: 'goblin', count: 2 }],
+      sanctumRoster: [{ type: 'cultist', count: 1 }, { type: 'golem', count: 1 }],
+      boss: 'goblin_warlord',
     },
     {
       id: 'haven_crypts', name: 'Haven Crypts', short: 'Haven Crypts', kind: 'crypt', biome: 'ruins',
       difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 13300, y: 10100,
       trail: [[10500, 11750], [11700, 11100], [12700, 10600], [13300, 10100]],
       hallRoster: [{ type: 'skeleton', count: 2 }, { type: 'cultist', count: 1 }],
-      sanctumRoster: [{ type: 'lich', count: 1 }, { type: 'skeleton', count: 1 }, { type: 'wraith', count: 1 }],
+      galleryRoster: [{ type: 'wraith', count: 2 }, { type: 'skeleton', count: 1 }],
+      sanctumRoster: [{ type: 'skeleton', count: 1 }, { type: 'wraith', count: 1 }],
       boss: 'lich',
     },
     {
@@ -626,48 +641,54 @@
       difficulty: 'hot', glow: '#ffd98a', clearR: 230, x: 2600, y: 12200,
       trail: [[6000, 13350], [4600, 13150], [3400, 12850], [2600, 12200]],
       hallRoster: [{ type: 'zombie', count: 2 }, { type: 'spider', count: 1 }],
-      sanctumRoster: [{ type: 'wraith', count: 2 }, { type: 'cultist', count: 1 }, { type: 'spider', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'spider', count: 2 }, { type: 'wraith', count: 1 }],
+      sanctumRoster: [{ type: 'cultist', count: 1 }, { type: 'spider', count: 1 }],
+      boss: 'elder_treant',
     },
     {
       id: 'silverwater_grotto', name: 'Silverwater Grotto', short: 'Grotto', kind: 'cave', biome: 'shore',
       difficulty: 'mid', glow: '#7fd4ff', clearR: 230, x: 16000, y: 15350,
       trail: [[15600, 14800], [15800, 15050], [16000, 15350]],
       hallRoster: [{ type: 'spider', count: 2 }, { type: 'raider', count: 1 }],
-      sanctumRoster: [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }, { type: 'golem', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'cultist', count: 1 }, { type: 'wraith', count: 1 }, { type: 'spider', count: 1 }],
+      sanctumRoster: [{ type: 'cultist', count: 1 }, { type: 'skeleton', count: 1 }],
+      boss: 'wolf_matriarch',
     },
     {
       id: 'stone_mine', name: 'Stone Mine', short: 'Stone Mine', kind: 'mine', biome: 'pines',
       difficulty: 'mid', glow: '#ffb066', clearR: 230, x: 5600, y: 2800,
       trail: [[4620, 5120], [5000, 4300], [5350, 3500], [5600, 2800]],
       hallRoster: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
-      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'goblin', count: 1 }, { type: 'cultist', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'goblin', count: 1 }, { type: 'cultist', count: 1 }, { type: 'skeleton', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'goblin', count: 1 }],
+      boss: 'goblin_warlord',
     },
     {
       id: 'spider_den', name: 'Spider Den', short: 'Spider Den', kind: 'cave', biome: 'pines',
       difficulty: 'mid', glow: '#8fe4b0', clearR: 230, x: 9500, y: 1400,
       trail: [[11930, 1800], [11200, 1600], [10400, 1480], [9800, 1430], [9500, 1400]],
       hallRoster: [{ type: 'spider', count: 2 }, { type: 'goblin', count: 1 }],
-      sanctumRoster: [{ type: 'spider', count: 2 }, { type: 'wraith', count: 1 }, { type: 'raider', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'spider', count: 2 }, { type: 'wraith', count: 1 }],
+      sanctumRoster: [{ type: 'spider', count: 1 }, { type: 'raider', count: 1 }],
+      boss: 'lich',
     },
     {
       id: 'stilt_crypt', name: 'Stilt Crypt', short: 'Stilt Crypt', kind: 'crypt', biome: 'mirebog',
       difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 7700, y: 11600,
       trail: [[6900, 11280], [7300, 11450], [7700, 11600]],
       hallRoster: [{ type: 'zombie', count: 2 }, { type: 'wraith', count: 1 }],
-      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'skeleton', count: 1 }, { type: 'cultist', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'wraith', count: 1 }, { type: 'cultist', count: 1 }, { type: 'zombie', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'skeleton', count: 1 }],
+      boss: 'elder_treant',
     },
     {
       id: 'gloomfang_cave', name: 'Gloomfang Cave', short: 'Gloomfang', kind: 'cave', biome: 'highlands',
       difficulty: 'hot', glow: '#c8a2ff', clearR: 230, x: 15900, y: 4800,
       trail: [[15040, 3600], [15300, 4000], [15650, 4350], [15900, 4800]],
       hallRoster: [{ type: 'raider', count: 2 }, { type: 'goblin', count: 1 }],
-      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }],
-      boss: null,
+      galleryRoster: [{ type: 'goblin', count: 1 }, { type: 'cultist', count: 1 }, { type: 'skeleton', count: 1 }],
+      sanctumRoster: [{ type: 'cultist', count: 1 }, { type: 'golem', count: 1 }],
+      boss: 'wolf_matriarch',
     },
   ];
   // Existing cave-entrance systems (trails, prop clearing, key stashes, minimap

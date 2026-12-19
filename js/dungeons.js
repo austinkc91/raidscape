@@ -1,11 +1,13 @@
 // Raidscape — interior dungeon worlds and entrance art for the cave, crypt and
-// mine entrances. Each dungeon is a compact two-room chamber (a guard hall
-// around the exit gate and a sanctum behind a walled doorway), built from the
-// same reused, tinted art-pack props (ruin walls, pillars, boulders, braziers,
-// campfire, painted tile floors) as the overworld. Walking up to an entrance
-// and pressing interact steps inside; the exit gate on the far wall returns the
-// raider to the overworld. Dungeon foes live in two camps (hall + sanctum)
-// that never respawn, so clearing the rooms is lasting loot progress.
+// mine entrances. Each dungeon is a compact three-room chamber — a guard hall
+// around the exit gate, a vault gallery behind the first walled doorway and a
+// boss sanctum behind the second — built from the same reused, tinted art-pack
+// props (ruin walls, pillars, boulders, braziers, campfire, painted tile
+// floors) as the overworld, plus floor traps (spike pits, rune wards or ember
+// vents by entrance kind). Walking up to an entrance and pressing interact
+// steps inside; the exit gate on the far wall returns the raider to the
+// overworld. Dungeon foes live in three room camps that never respawn and never
+// chase across room boundaries, so clearing rooms is lasting loot progress.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -14,8 +16,8 @@
   const TAU = U.TAU;
 
   const DW_W = 2400;
-  const DW_H = 1560;
-  const FLOOR_X0 = 190, FLOOR_Y0 = 360, FLOOR_X1 = 2210, FLOOR_Y1 = 1470;
+  const DW_H = 1860;
+  const FLOOR_X0 = 190, FLOOR_Y0 = 360, FLOOR_X1 = 2210, FLOOR_Y1 = 1710;
   const GRID_CELL = 256;
   const GRID_COLS = Math.ceil(DW_W / GRID_CELL);
   const GRID_ROWS = Math.ceil(DW_H / GRID_CELL);
@@ -24,16 +26,62 @@
   const CAMPFIRE_ART_MUL = 0.84;
 
   // Interior landmarks / anchors (kept in sync with loot.js EXIT pseudo-container).
+  // Three connected rooms stacked north-to-south: boss sanctum (north), vault
+  // gallery (middle), guard hall (south, holding the spawn and exit gate).
   const SPAWN_X = 1200;
-  const SPAWN_Y = 1245;
+  const SPAWN_Y = 1455;
   const EXIT_X = 1200;
-  const EXIT_Y = 1425;
+  const EXIT_Y = 1640;
   const EXIT_R = 70;
+  const EXIT_GAP_X0 = 1040, EXIT_GAP_X1 = 1360;
   const DOORWAY_X = 1200;
-  const DOORWAY_Y = 900;
-  const HALL_CAMP = { x: 620, y: 1160, radius: 230 };
-  const SANCTUM_CAMP = { x: 1720, y: 630, radius: 240 };
-  const CAMPFIRE_X = 1680, CAMPFIRE_Y = 1250;
+  const DOORWAY1_Y = 1160;   // hall <-> gallery doorway
+  const DOORWAY2_Y = 820;    // gallery <-> sanctum doorway
+  const ROOM_X0 = FLOOR_X0, ROOM_X1 = FLOOR_X1;
+
+  // Playable room rects (used by combat.js to keep each room's foes at home;
+  // the doorway bands are inset 20 px so an enemy never chases through a door).
+  const HALL_CAMP = {
+    x: 620, y: 1360, radius: 210, leash: 1400,
+    room: { x0: ROOM_X0, y0: 1180, x1: ROOM_X1, y1: FLOOR_Y1 },
+  };
+  const GALLERY_CAMP = {
+    x: 640, y: 990, radius: 200, leash: 1400,
+    room: { x0: ROOM_X0, y0: 840, x1: ROOM_X1, y1: 1140 },
+  };
+  const SANCTUM_CAMP = {
+    x: 1200, y: 590, radius: 230, leash: 1300,
+    room: { x0: ROOM_X0, y0: FLOOR_Y0, x1: ROOM_X1, y1: 800 },
+  };
+  const CAMPFIRE_X = 1720, CAMPFIRE_Y = 1490;
+
+  // Room bands for HUD/minimap naming (full floor partitions).
+  const ROOM_BANDS = [
+    { id: 'hall',    short: 'Hall',    y0: DOORWAY1_Y, y1: FLOOR_Y1, color: '#ffd166' },
+    { id: 'gallery', short: 'Gallery', y0: DOORWAY2_Y, y1: DOORWAY1_Y, color: '#ffd166' },
+    { id: 'sanctum', short: 'Sanctum', y0: FLOOR_Y0,   y1: DOORWAY2_Y, color: '#ff9a5c' },
+  ];
+  const ROOM_NAMES = {
+    cave:  ['Cave Hall', 'Grotto Gallery', 'Deep Sanctum'],
+    crypt: ['Crypt Hall', 'Vault Gallery', 'Burial Sanctum'],
+    mine:  ['Adit Hall', 'Ore Gallery', 'Deep Sanctum'],
+  };
+
+  // Floor traps: one kind per entrance palette, placed on the flanks of each
+  // room so the central doorway line stays passable while loot sits near them.
+  const TRAP_KINDS = {
+    cave:  { id: 'spikes', name: 'Spike Pit',  color: '#8fe4b0', glow: '#7adca0', baseDamage: 15 },
+    crypt: { id: 'runes',  name: 'Rune Ward',  color: '#c8a0ff', glow: '#b084ff', baseDamage: 17 },
+    mine:  { id: 'ember',  name: 'Ember Vent', color: '#ffb066', glow: '#ff8a3c', baseDamage: 16 },
+  };
+  const TRAP_SPOTS = [
+    { id: 'hall_west',    x: 900,  y: 1320, r: 58, room: 'hall' },
+    { id: 'hall_east',    x: 1480, y: 1320, r: 58, room: 'hall' },
+    { id: 'gallery_west', x: 980,  y: 1010, r: 58, room: 'gallery' },
+    { id: 'gallery_east', x: 1420, y: 1010, r: 58, room: 'gallery' },
+    { id: 'sanctum_west', x: 900,  y: 680,  r: 60, room: 'sanctum' },
+    { id: 'sanctum_east', x: 1500, y: 680,  r: 60, room: 'sanctum' },
+  ];
 
   // Painted-floor palette and tinted prop palettes per entrance kind.
   const KINDS = {
@@ -217,15 +265,34 @@
     this.seed = ((seed >>> 0) || 1);
     this.w = DW_W;
     this.h = DW_H;
+    this.floor = { x0: FLOOR_X0, y0: FLOOR_Y0, x1: FLOOR_X1, y1: FLOOR_Y1 };
     this.region = overworld ? overworld.region : null;
     this.modifier = overworld ? overworld.modifier : null;
     this.tierName = (def.difficulty === 'hot') ? 'hot' : 'mid';
     this.tier = tierFor(def);
     this.glow = def.glow || this.kc.accent;
     this.spawn = { x: SPAWN_X, y: SPAWN_Y };
-    this.exit = { x: EXIT_X, y: EXIT_Y, r: EXIT_R };
+    this.exit = {
+      x: EXIT_X, y: EXIT_Y, r: EXIT_R,
+      gapX0: EXIT_GAP_X0, gapX1: EXIT_GAP_X1,
+    };
     this.hallCamp = HALL_CAMP;
+    this.galleryCamp = GALLERY_CAMP;
     this.sanctumCamp = SANCTUM_CAMP;
+
+    // Three connected rooms with human-readable names per entrance kind.
+    const names = ROOM_NAMES[this.kind] || ROOM_NAMES.cave;
+    this.rooms = [
+      { id: 'hall', name: names[0], short: ROOM_BANDS[0].short, color: ROOM_BANDS[0].color,
+        x0: ROOM_X0, y0: ROOM_BANDS[0].y0, x1: ROOM_X1, y1: ROOM_BANDS[0].y1,
+        combat: this.hallCamp.room },
+      { id: 'gallery', name: names[1], short: ROOM_BANDS[1].short, color: ROOM_BANDS[1].color,
+        x0: ROOM_X0, y0: ROOM_BANDS[1].y0, x1: ROOM_X1, y1: ROOM_BANDS[1].y1,
+        combat: this.galleryCamp.room },
+      { id: 'sanctum', name: names[2], short: ROOM_BANDS[2].short, color: ROOM_BANDS[2].color,
+        x0: ROOM_X0, y0: ROOM_BANDS[2].y0, x1: ROOM_X1, y1: ROOM_BANDS[2].y1,
+        combat: this.sanctumCamp.room },
+    ];
     this.zone = {
       id: def.id, name: def.name, tier: this.tierName, tierKey: this.tierName,
       x: SPAWN_X, y: SPAWN_Y, radius: 900,
@@ -245,17 +312,46 @@
     this.landmarkFx = [];
     this.colliders = [];
     this.doors = [];
+    this.traps = [];
     this._grid = new Array(GRID_COLS * GRID_ROWS);
     this._segStamp = null;
     this._segGen = 0;
     this._sceneList = [];
     this.floorCanvas = null;
     this._buildProps();
+    this.traps = this._buildTraps();
     this.landmarkFx.push({ type: 'exit', x: EXIT_X, y: EXIT_Y, color: '#ffd166', name: def.name });
     if (RS.Loot && RS.Loot.buildDungeonLoot) RS.Loot.buildDungeonLoot(this, def, this.tier, this.seed);
     this._buildFloor();
     this._buildMinimap();
   }
+
+  // Which room (hall/gallery/sanctum) a floor position lies in, or null.
+  DungeonWorld.prototype.roomAt = function (x, y) {
+    const rooms = this.rooms;
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i];
+      if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y < r.y1) return r;
+    }
+    return null;
+  };
+
+  DungeonWorld.prototype._buildTraps = function () {
+    const tk = TRAP_KINDS[this.kind] || TRAP_KINDS.cave;
+    const out = [];
+    for (let i = 0; i < TRAP_SPOTS.length; i++) {
+      const s = TRAP_SPOTS[i];
+      out.push({
+        id: s.id, kind: tk.id, name: tk.name, color: tk.color, glow: tk.glow,
+        x: s.x, y: s.y, r: s.r, room: s.room,
+        triggerR: s.r + 110, telegraph: 0.85, fireT: 0.42, cooldown: 1.9,
+        baseDamage: tk.baseDamage,
+        state: 'idle', t: 0, lit: 0, fired: false,
+        rot: ((s.x * 0.013 + s.y * 0.017) % 1) * TAU,
+      });
+    }
+    return out;
+  };
 
   DungeonWorld.prototype._addCollider = function (c) {
     c._idx = this.colliders.length;
@@ -526,34 +622,53 @@
     const kc = this.kc;
     const x0 = FLOOR_X0, y0 = FLOOR_Y0, x1 = FLOOR_X1, y1 = FLOOR_Y1;
 
-    // ---- north (back) wall of the sanctum: long stone slabs + corner buttresses.
+    // ---- north (back) wall of the boss sanctum: long stone slabs + corner buttresses.
     for (let x = 260; x <= 2180; x += 240) {
       this._addWall('props/ruin-wall-long', x, y0, 0.86, 'long', { tint: kc.wallTint });
     }
     this._addWall('props/ruin-wall-corner', x0 + 45, y0 + 10, 0.56, 'corner', { tint: kc.wallTint, flip: false });
     this._addWall('props/ruin-wall-corner', x1 - 45, y0 + 10, 0.56, 'corner', { tint: kc.wallTint, flip: true });
 
-    // ---- side colonnades: tall pillars lining both walls of the chamber.
-    for (let y = 520; y <= 1320; y += 200) {
+    // ---- side colonnades: tall pillars lining both walls through all three rooms.
+    const sidePillarY = [480, 650, 900, 1070, 1300, 1550];
+    for (let i = 0; i < sidePillarY.length; i++) {
+      const y = sidePillarY[i];
       this._addPillar('props/ruin-pillar-tall', 225, y, 0.72, { tint: kc.pillarTint, r: 32, flip: false });
       this._addPillar('props/ruin-pillar-tall', DW_W - 225, y, 0.72, { tint: kc.pillarTint, r: 32, flip: true });
     }
 
-    // ---- dividing wall between the guard hall and the sanctum, with a
-    //      pillared doorway at its centre. The gap is 184 px wide, wide enough
-    //      for the wizard and every enemy but sealed everywhere else.
-    for (let x = 280; x <= 1000; x += 120) {
-      this._addWall('props/ruin-wall-low', x, DOORWAY_Y, 0.45, 'low', { tint: kc.wallTint, flip: false });
+    // ---- two dividing walls with pillared doorways at their centres: the
+    //      hall/gallery doorway (y=1160) and the gallery/sanctum doorway
+    //      (y=820). Each gap is 184 px wide between the doorway pillars, wide
+    //      enough for the wizard and every enemy but sealed everywhere else.
+    const dividers = [DOORWAY1_Y, DOORWAY2_Y];
+    for (let d = 0; d < dividers.length; d++) {
+      const dy = dividers[d];
+      for (let x = 280; x <= 1000; x += 120) {
+        this._addWall('props/ruin-wall-low', x, dy, 0.45, 'low', { tint: kc.wallTint, flip: false });
+      }
+      for (let x = 1400; x <= 2120; x += 120) {
+        this._addWall('props/ruin-wall-low', x, dy, 0.45, 'low', { tint: kc.wallTint, flip: true });
+      }
+      this._addPillar('props/ruin-pillar-tall', DOORWAY_X - 120, dy, 0.66, { tint: kc.doorTint, r: 28, flip: false });
+      this._addPillar('props/ruin-pillar-tall', DOORWAY_X + 120, dy, 0.66, { tint: kc.doorTint, r: 28, flip: true });
+      // Braziers flanking the doorway on the south side of the wall (hall side
+      // for doorway 1, gallery side for doorway 2), so the threshold glows.
+      this._addFire('props/brazier', DOORWAY_X - 220, dy + 60, 0.36, 'brazier', 1, { smoke: true });
+      this._addFire('props/brazier', DOORWAY_X + 220, dy + 60, 0.36, 'brazier', 1, { smoke: true });
     }
-    for (let x = 1400; x <= 2120; x += 120) {
-      this._addWall('props/ruin-wall-low', x, DOORWAY_Y, 0.45, 'low', { tint: kc.wallTint, flip: true });
-    }
-    this._addPillar('props/ruin-pillar-tall', DOORWAY_X - 120, DOORWAY_Y, 0.66, { tint: kc.doorTint, r: 28, flip: false });
-    this._addPillar('props/ruin-pillar-tall', DOORWAY_X + 120, DOORWAY_Y, 0.66, { tint: kc.doorTint, r: 28, flip: true });
 
-    // ---- braziers flanking the doorway (hall side).
-    this._addFire('props/brazier', DOORWAY_X - 220, DOORWAY_Y + 60, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', DOORWAY_X + 220, DOORWAY_Y + 60, 0.36, 'brazier', 1, { smoke: true });
+    // ---- hall & gallery side braziers (mid-room wall lights).
+    this._addFire('props/brazier', 310, 1420, 0.36, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', DW_W - 310, 1420, 0.36, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', 310, 1000, 0.36, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', DW_W - 310, 1000, 0.36, 'brazier', 1, { smoke: true });
+
+    // ---- boss sanctum braziers: north corners and a pair flanking the boss dais.
+    this._addFire('props/brazier', 330, 430, 0.36, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', DW_W - 330, 430, 0.36, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', 820, 520, 0.36, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', DW_W - 820, 520, 0.36, 'brazier', 1, { smoke: true });
 
     // ---- south (front) wall of the hall: low slabs with a wide opening for
     //      the exit arch, flanked by short pillars and braziers. Kept low so
@@ -562,7 +677,7 @@
     for (let x = 240; x <= 990; x += 150) {
       this._addWall('props/ruin-wall-low', x, y1, 0.30, 'low', { tint: kc.wallTint, flip: false });
     }
-    for (let x = 1440; x <= 2210; x += 150) {
+    for (let x = 1420; x <= 2170; x += 150) {
       this._addWall('props/ruin-wall-low', x, y1, 0.30, 'low', { tint: kc.wallTint, flip: true });
     }
     this._addPillar('props/ruin-pillar-short', EXIT_X - 160, y1 - 30, 0.72, { tint: kc.doorTint, r: 30, flip: false });
@@ -573,10 +688,14 @@
     // ---- safe campfire in the hall (rest spot that dungeon foes won't cross).
     this._addFire('props/campfire-stone-ring', CAMPFIRE_X, CAMPFIRE_Y, 0.56, 'campfire', CAMPFIRE_ART_MUL);
 
-    // ---- corner boulders in the hall.
+    // ---- corner boulders scattered around each room's edge.
     const rockTint = { color: this.kind === 'mine' ? '#6e5e44' : (this.kind === 'crypt' ? '#6c6c7a' : '#686f5e'), alpha: 0.5 };
-    this._addBoulder('props/rocks-mossy-boulders', 330, 1390, 0.46, true, { tint: rockTint });
-    this._addBoulder('props/rocks-mossy-boulders', DW_W - 330, 1390, 0.44, false, { tint: rockTint });
+    this._addBoulder('props/rocks-mossy-boulders', 340, 1240, 0.46, true, { tint: rockTint });
+    this._addBoulder('props/rocks-mossy-boulders', 2050, 1640, 0.44, false, { tint: rockTint });
+    this._addBoulder('props/rocks-mossy-boulders', 340, 1120, 0.42, true, { tint: rockTint });
+    this._addBoulder('props/rocks-mossy-boulders', 2000, 1120, 0.42, false, { tint: rockTint });
+    this._addBoulder('props/rocks-mossy-boulders', 290, 740, 0.44, true, { tint: rockTint });
+    this._addBoulder('props/rocks-mossy-boulders', 2110, 740, 0.42, false, { tint: rockTint });
 
     // Sorting list for drawing.
     const list = this.props.slice();
@@ -614,50 +733,68 @@
 
     if (this.kind === 'mine') {
       // Mine rails and sleepers running from the exit gate up through the
-      // doorway to the back wall, with a warm lantern spill at the exit.
+      // galleries to the back wall, with a warm lantern spill at the exit.
       c.strokeStyle = 'rgba(38,26,14,0.62)';
       c.lineWidth = 9;
-      c.beginPath(); c.moveTo(1200 - 46, 1464); c.lineTo(1200 - 46, 380); c.stroke();
-      c.beginPath(); c.moveTo(1200 + 46, 1464); c.lineTo(1200 + 46, 380); c.stroke();
+      c.beginPath(); c.moveTo(1200 - 46, 1660); c.lineTo(1200 - 46, 372); c.stroke();
+      c.beginPath(); c.moveTo(1200 + 46, 1660); c.lineTo(1200 + 46, 372); c.stroke();
       c.strokeStyle = 'rgba(198,150,86,0.55)';
       c.lineWidth = 3;
-      c.beginPath(); c.moveTo(1200 - 46, 1464); c.lineTo(1200 - 46, 380); c.stroke();
-      c.beginPath(); c.moveTo(1200 + 46, 1464); c.lineTo(1200 + 46, 380); c.stroke();
+      c.beginPath(); c.moveTo(1200 - 46, 1660); c.lineTo(1200 - 46, 372); c.stroke();
+      c.beginPath(); c.moveTo(1200 + 46, 1660); c.lineTo(1200 + 46, 372); c.stroke();
       c.strokeStyle = 'rgba(58,40,20,0.7)';
       c.lineWidth = 10;
-      for (let y = 400; y <= 1450; y += 60) {
+      for (let y = 392; y <= 1640; y += 60) {
         c.beginPath(); c.moveTo(1200 - 76, y); c.lineTo(1200 + 76, y); c.stroke();
       }
-      const g = c.createRadialGradient(1200, 1420, 10, 1200, 1420, 300);
+      // Ore cart / crate marks beside the rails in the gallery.
+      for (let i = 0; i < 3; i++) {
+        const oy = 430 + i * 190;
+        c.fillStyle = 'rgba(26,18,10,0.5)';
+        c.fillRect(1200 + 86, oy - 14, 62, 28);
+        c.fillStyle = 'rgba(160,120,72,0.45)';
+        c.fillRect(1200 + 90, oy - 10, 54, 20);
+      }
+      const g = c.createRadialGradient(1200, 1640, 10, 1200, 1640, 300);
       g.addColorStop(0, 'rgba(255,190,90,0.20)');
       g.addColorStop(1, 'rgba(255,190,90,0)');
       c.fillStyle = g;
       c.fillRect(x0, y0, x1 - x0, y1 - y0);
     } else if (this.kind === 'crypt') {
-      // Glowing rune circles on the doorway threshold and faint ward lines.
-      c.strokeStyle = 'rgba(150, 120, 220, 0.30)';
-      c.lineWidth = 6;
-      c.beginPath(); c.arc(1200, 900, 110, 0, TAU); c.stroke();
-      c.strokeStyle = 'rgba(190, 170, 255, 0.22)';
-      c.lineWidth = 3;
-      c.beginPath(); c.arc(1200, 900, 86, 0, TAU); c.stroke();
-      for (let i = 0; i < 8; i++) {
-        const a = i * TAU / 8;
-        c.fillStyle = 'rgba(190, 170, 255, 0.30)';
-        c.beginPath(); c.arc(1200 + Math.cos(a) * 98, 900 + Math.sin(a) * 98, 5, 0, TAU); c.fill();
+      // Glowing rune circles on each doorway threshold, the boss chamber,
+      // the exit gate and both guard camps.
+      const rings = [
+        [1200, 1160, 110, 6],
+        [1200, 820, 110, 6],
+        [1200, 590, 152, 7],
+        [1200, 1640, 84, 5],
+        [620, 1360, 82, 4],
+        [640, 990, 82, 4],
+      ];
+      for (let i = 0; i < rings.length; i++) {
+        const rr = rings[i];
+        c.strokeStyle = 'rgba(150, 120, 220, 0.30)';
+        c.lineWidth = rr[3];
+        c.beginPath(); c.arc(rr[0], rr[1], rr[2], 0, TAU); c.stroke();
+        c.strokeStyle = 'rgba(190, 170, 255, 0.22)';
+        c.lineWidth = 3;
+        c.beginPath(); c.arc(rr[0], rr[1], rr[2] - 24, 0, TAU); c.stroke();
+        for (let k = 0; k < 8; k++) {
+          const a = k * TAU / 8;
+          c.fillStyle = 'rgba(190, 170, 255, 0.30)';
+          c.beginPath(); c.arc(rr[0] + Math.cos(a) * (rr[2] - 12), rr[1] + Math.sin(a) * (rr[2] - 12), 5, 0, TAU); c.fill();
+        }
       }
       c.strokeStyle = 'rgba(150, 120, 220, 0.16)';
       c.lineWidth = 4;
-      c.beginPath(); c.moveTo(1200, 900); c.lineTo(1200, 380); c.stroke();
-      c.strokeStyle = 'rgba(150, 120, 220, 0.16)';
-      c.lineWidth = 4;
-      c.beginPath(); c.moveTo(1200, 900); c.lineTo(1200, 1450); c.stroke();
+      c.beginPath(); c.moveTo(1200, 1160); c.lineTo(1200, 820); c.stroke();
+      c.beginPath(); c.moveTo(1200, 1160); c.lineTo(1200, 1640); c.stroke();
     } else {
       // Cave: moss blobs and damp patches scattered over the flagstones.
-      for (let i = 0; i < 36; i++) {
+      for (let i = 0; i < 40; i++) {
         const r1 = (this.seed ^ (i * 7919 + 13)) >>> 0;
         const mx = 260 + (r1 % 1880);
-        const my = 400 + ((r1 >>> 9) % 1040);
+        const my = 400 + ((r1 >>> 9) % 1280);
         const rr = 26 + ((r1 >>> 20) % 46);
         c.fillStyle = 'rgba(48, 82, 42, 0.20)';
         c.beginPath(); c.ellipse(mx, my, rr, rr * 0.62, (r1 % 7) * 0.4, 0, TAU); c.fill();
@@ -665,6 +802,33 @@
           c.fillStyle = 'rgba(24, 44, 30, 0.28)';
           c.beginPath(); c.ellipse(mx + 12, my + 4, rr * 0.5, rr * 0.28, 0, 0, TAU); c.fill();
         }
+      }
+    }
+
+    // Trap plates baked on the stone: a dark recessed disc with a glowing
+    // ring tinted to the dungeon's trap kind.
+    for (let i = 0; i < this.traps.length; i++) {
+      const tr = this.traps[i];
+      const r = tr.r;
+      c.fillStyle = 'rgba(16,12,8,0.46)';
+      c.beginPath(); c.arc(tr.x, tr.y, r * 1.06, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(72,62,46,0.55)';
+      c.beginPath(); c.arc(tr.x, tr.y, r * 0.92, 0, TAU); c.fill();
+      c.strokeStyle = hexA(tr.color, 0.62);
+      c.lineWidth = 5;
+      c.beginPath(); c.arc(tr.x, tr.y, r * 0.86, 0, TAU); c.stroke();
+      c.fillStyle = hexA(tr.glow, 0.24);
+      c.beginPath(); c.arc(tr.x, tr.y, r * 0.66, 0, TAU); c.fill();
+      c.fillStyle = hexA(tr.color, 0.55);
+      c.beginPath(); c.arc(tr.x, tr.y, 12, 0, TAU); c.fill();
+      for (let k = 0; k < 4; k++) {
+        const a = k * TAU / 4 + 0.6;
+        const sx = tr.x + Math.cos(a) * r * 0.94;
+        const sy = tr.y + Math.sin(a) * r * 0.94;
+        c.fillStyle = 'rgba(28,22,14,0.8)';
+        c.beginPath(); c.arc(sx, sy, 7, 0, TAU); c.fill();
+        c.fillStyle = hexA(tr.color, 0.7);
+        c.beginPath(); c.arc(sx, sy, 3.4, 0, TAU); c.fill();
       }
     }
     c.restore();
@@ -705,10 +869,10 @@
     }
     c.restore();
 
-    // Deep edge vignette baked over the chamber so the room reads as a
+    // Deep edge vignette baked over the chambers so the rooms read as a
     // closed underground space.
     c.save();
-    const vg = c.createRadialGradient(DW_W / 2, DW_H / 2, 520, DW_W / 2, DW_H / 2, 1180);
+    const vg = c.createRadialGradient(DW_W / 2, DW_H / 2, 600, DW_W / 2, DW_H / 2, 1420);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
     vg.addColorStop(0.72, 'rgba(0,0,0,0.12)');
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
@@ -793,25 +957,54 @@
     c.fillStyle = kc.minimapFloor;
     c.fillRect(FLOOR_X0, FLOOR_Y0, FLOOR_X1 - FLOOR_X0, FLOOR_Y1 - FLOOR_Y0);
 
-    // Walls: north wall, dividing wall with doorway gap, south wall with exit gap.
+    // Walls: north wall, two dividing walls with doorway gaps, south parapet
+    // with the exit gap (1040..1360).
     c.fillStyle = '#c9c0a8';
     c.fillRect(FLOOR_X0, FLOOR_Y0 - 14, FLOOR_X1 - FLOOR_X0, 44);
-    c.fillRect(FLOOR_X0, DOORWAY_Y - 14, 1000 - FLOOR_X0, 44);
-    c.fillRect(1400, DOORWAY_Y - 14, FLOOR_X1 - 1400, 44);
-    c.fillRect(FLOOR_X0, FLOOR_Y1 - 26, 960 - FLOOR_X0, 44);
-    c.fillRect(1440, FLOOR_Y1 - 26, FLOOR_X1 - 1440, 44);
+    const divs = [DOORWAY1_Y, DOORWAY2_Y];
+    for (let d = 0; d < divs.length; d++) {
+      c.fillRect(FLOOR_X0, divs[d] - 14, 1000 - FLOOR_X0, 44);
+      c.fillRect(1400, divs[d] - 14, FLOOR_X1 - 1400, 44);
+    }
+    c.fillRect(FLOOR_X0, FLOOR_Y1 - 26, EXIT_GAP_X0 - FLOOR_X0, 44);
+    c.fillRect(EXIT_GAP_X1, FLOOR_Y1 - 26, FLOOR_X1 - EXIT_GAP_X1, 44);
+
     // Side colonnade pillar dots.
     c.fillStyle = '#a6a08a';
-    for (let y = 520; y <= 1320; y += 200) {
-      c.beginPath(); c.arc(225, y, 42, 0, TAU); c.fill();
-      c.beginPath(); c.arc(DW_W - 225, y, 42, 0, TAU); c.fill();
+    const pillarYs = [480, 650, 900, 1070, 1300, 1550];
+    for (let i = 0; i < pillarYs.length; i++) {
+      const py = pillarYs[i];
+      c.beginPath(); c.arc(225, py, 42, 0, TAU); c.fill();
+      c.beginPath(); c.arc(DW_W - 225, py, 42, 0, TAU); c.fill();
     }
     // Doorway pillars and exit pillars.
     c.fillStyle = '#e3d6b4';
-    c.beginPath(); c.arc(DOORWAY_X - 120, DOORWAY_Y, 44, 0, TAU); c.fill();
-    c.beginPath(); c.arc(DOORWAY_X + 120, DOORWAY_Y, 44, 0, TAU); c.fill();
+    for (let d = 0; d < divs.length; d++) {
+      c.beginPath(); c.arc(DOORWAY_X - 120, divs[d], 44, 0, TAU); c.fill();
+      c.beginPath(); c.arc(DOORWAY_X + 120, divs[d], 44, 0, TAU); c.fill();
+    }
     c.beginPath(); c.arc(EXIT_X - 160, FLOOR_Y1 - 30, 44, 0, TAU); c.fill();
     c.beginPath(); c.arc(EXIT_X + 160, FLOOR_Y1 - 30, 44, 0, TAU); c.fill();
+
+    // Trap markers: baked dark-orange discs with a pale rim, matching the
+    // floor plates.
+    for (let i = 0; i < this.traps.length; i++) {
+      const tr = this.traps[i];
+      c.fillStyle = 'rgba(70,40,18,0.85)';
+      c.beginPath(); c.arc(tr.x, tr.y, tr.r * 0.86, 0, TAU); c.fill();
+      c.strokeStyle = hexA(tr.color, 0.9);
+      c.lineWidth = 18;
+      c.beginPath(); c.arc(tr.x, tr.y, tr.r * 0.7, 0, TAU); c.stroke();
+      c.fillStyle = hexA(tr.color, 0.9);
+      c.beginPath(); c.arc(tr.x, tr.y, tr.r * 0.3, 0, TAU); c.fill();
+    }
+
+    // Boss chamber sigil ring in the sanctum.
+    c.strokeStyle = '#f0c060';
+    c.lineWidth = 14;
+    c.beginPath(); c.arc(1200, 590, 152, 0, TAU); c.stroke();
+    c.fillStyle = '#f0c060';
+    c.beginPath(); c.arc(1200, 590, 26, 0, TAU); c.fill();
 
     // Fires: campfire (bigger, warm orange) and braziers (smaller gold).
     for (let i = 0; i < this.fireProps.length; i++) {
@@ -993,6 +1186,8 @@
   RS.Dungeons = {
     list: RS.DUNGEONS || [],
     KINDS,
+    TRAP_KINDS,
+    ROOM_BANDS,
     DW_W,
     DW_H,
     get,

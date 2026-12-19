@@ -651,6 +651,28 @@
     tone(1046.5, 1046.5, 0.2, 'sine', 0.035, 0.2);
   }
 
+  // A dungeon floor trap springing: spike pit ratchets and thunks, rune wards
+  // zap and chime, ember vents whoosh and crackle.
+  function trapSpring(kind) {
+    if (kind === 'runes') {
+      noise(0.14, 0.07, 4200, 3.0, 0, 1500);
+      tone(880, 440, 0.12, 'sawtooth', 0.085);
+      tone(523.25, 1046.5, 0.22, 'sine', 0.075, 0.03);
+      tone(1046.5, 1568, 0.2, 'triangle', 0.05, 0.09);
+      noise(0.2, 0.04, 3600, 1.8, 0.08, 5400);
+    } else if (kind === 'ember') {
+      noise(0.22, 0.15, 700, 0.9, 0, 2300, 'lowpass');
+      tone(220, 90, 0.24, 'triangle', 0.12);
+      noise(0.12, 0.08, 3200, 2.0, 0.05, 900);
+      tone(132, 66, 0.3, 'sine', 0.09, 0.04);
+    } else {
+      noise(0.14, 0.15, 2600, 2.2, 0, 900);
+      noise(0.16, 0.12, 700, 1.2, 0.02, 300, 'lowpass');
+      tone(170, 62, 0.2, 'triangle', 0.15);
+      noise(0.1, 0.07, 3400, 3.0, 0.1, 1400);
+    }
+  }
+
   // Reading a lore journal: soft paper flutter and a warm chime, brighter on
   // the first read when XP is awarded.
   function loreRead(firstTime) {
@@ -852,7 +874,7 @@
     shoot, enemyShoot, cast: shoot, enemyCast: enemyShoot, empty, hit, hitArmor, impact, kill,
     explosion, blast, hurt, alert, charge, ability, mana,
     uiOpen, uiClose, searchStart, searchDone, pickup, drop, equip, deny, keyUnlock, breakObject, heal,
-    loreRead, shrineBuff, dungeonEnter, dungeonExit,
+    loreRead, shrineBuff, dungeonEnter, dungeonExit, trapSpring,
     levelUp, mineStart, mineTick, harvestDone, craftStart, craftDone, regionEnter,
     ambientStart, ambientStop,
     applySettings, setVolume, setMuted, isMuted, getVolume,
