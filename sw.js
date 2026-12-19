@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v11';
+  const CACHE_VERSION = 'v12';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -21,6 +21,7 @@
     'vendor/three.min.js',
     'js/utils.js',
     'js/items.js',
+    'js/equipment.js',
     'js/data.js',
     'js/regions.js',
     'js/assets.js',

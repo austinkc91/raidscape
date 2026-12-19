@@ -108,6 +108,26 @@
     } else if (a === 'drop') {
       state.loot.dropStack(i);
       render();
+    } else if (a === 'equip') {
+      const res = state.loot.inv.equipFromPack(i);
+      if (!res.ok) {
+        RS.Audio.deny();
+        RS.Render.spawnFloat(res.msg || 'CANNOT EQUIP', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
+      } else {
+        RS.Audio.equip();
+        RS.Render.spawnFloat('EQUIPPED', state.loot.player.x, state.loot.player.y - 34, '#ffd166', 12);
+      }
+      render();
+    } else if (a === 'unequip') {
+      const slot = act.getAttribute('data-slot') || '';
+      const res = state.loot.inv.unequipToPack(slot);
+      if (!res.ok) {
+        RS.Audio.deny();
+        RS.Render.spawnFloat(res.msg || 'CANNOT UNEQUIP', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
+      } else {
+        RS.Audio.equip();
+        render();
+      }
     }
   }
 
@@ -295,6 +315,28 @@
           });
         }
       }
+      // Worn gear (paper-doll summary with unequip buttons).
+      const EQ = RS.Equipment;
+      if (EQ) {
+        html += '<div class="loot-group-title">WORN GEAR</div>';
+        let wornHtml = '';
+        for (let s = 0; s < EQ.SLOT_ORDER.length; s++) {
+          const slot = EQ.SLOT_ORDER[s];
+          const id = inv.gearIds[slot];
+          if (!id) continue;
+          const def = RS.ITEMS[id];
+          if (!def) continue;
+          const slotMeta = EQ.SLOTS[slot];
+          const canTakeOff = slot !== 'weapon';
+          const countTxt = slot === 'ammo' ? ' ×' + inv.ammoCount : '';
+          wornHtml += rowHtml(def, slot === 'ammo' ? inv.ammoCount : 1, {
+            meta: '<span class="lr-slot">' + slotMeta.label + '</span> · ' + Items.summary(def) + countTxt,
+            buttons: '<button class="lr-btn ghost" type="button" data-act="unequip" data-slot="' + slot + '"' + (canTakeOff ? '' : ' disabled title="Weapon stays equipped during a raid"') + '>UNEQUIP</button>',
+          });
+        }
+        if (!wornHtml) wornHtml = '<div class="loot-empty small"><div class="loot-empty-sub">No gear equipped.</div></div>';
+        html += wornHtml;
+      }
       html += '<div class="loot-group-title">PACK <span>' + inv.slotsUsed() + '/' + inv.slots + ' SLOTS · ' + Items.fmtWeight(inv.weight()) + '</span></div>';
       if (!inv.items.length) {
         html += '<div class="loot-empty small">' +
@@ -310,6 +352,12 @@
           if (def.cat === 'consumable' && (def.heal || def.restoreMana)) {
             const canUse = loot.canUse('pack', i);
             btns += '<button class="lr-btn" type="button" data-act="use" data-where="pack" data-i="' + i + '"' + (canUse ? '' : ' disabled') + '>USE</button>';
+          }
+          const gearSlot = EQ ? EQ.slotOf(def) : null;
+          if (gearSlot) {
+            const reqOk = EQ.meetsReq(def, RS.Skills.level);
+            const title = reqOk ? '' : ' title="Skill requirement not met"';
+            btns += '<button class="lr-btn gold" type="button" data-act="equip" data-i="' + i + '"' + (reqOk ? '' : ' disabled') + title + '>EQUIP</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
           html += rowHtml(def, st.count, {

@@ -2275,8 +2275,21 @@
   // Shared damage application for melee, abilities and projectile hits.
   Combat.prototype._applyDamage = function (en, dmg, ang, skillId, hx, hy, silent) {
     if (!en || !en.alive) return false;
-    // Crystal Shrine's Wrath buff boosts all player damage by 25%.
-    if (this.player && this.player.damageMul) dmg = Math.round(dmg * this.player.damageMul());
+    const p = this.player;
+    const gs = (p && p.gearStats) || {};
+    // Crystal Shrine's Wrath buff boosts all player damage by 25%; worn gear
+    // adds its skill damage bonus on top.
+    let mul = p && p.damageMul ? p.damageMul() : 1;
+    if (skillId === 'melee') mul *= 1 + Math.min(0.8, gs.meleeDamageMul || 0);
+    else if (skillId === 'magic') mul *= 1 + Math.min(0.8, gs.magicDamageMul || 0);
+    else if (skillId === 'ranged') mul *= 1 + Math.min(0.8, gs.rangedDamageMul || 0);
+    dmg = dmg * mul;
+    // Roll critical hits from worn gear: +50% base crit damage plus the
+    // gear's crit-damage bonus.
+    const critChance = Math.min(0.75, gs.critChance || 0);
+    const crit = critChance > 0 && this.rng() < critChance;
+    if (crit) dmg = dmg * (1.5 + Math.min(2.0, gs.critMult || 0));
+    dmg = Math.round(dmg);
     const killed = en.hit(dmg, ang, this, hx, hy);
     this.raid.damageDealt += dmg;
     this.setTarget(en);
@@ -2302,7 +2315,7 @@
       }
     }
     RS.Render.registerHit(killed);
-    this.spawnSplat(en, String(Math.round(dmg)), 'hit', false);
+    this.spawnSplat(en, String(Math.round(dmg)), 'hit', crit);
     if (!killed && !silent) RS.Audio.hit();
     return killed;
   };
@@ -2311,12 +2324,14 @@
     const p = this.player;
     const w = p.weapon;
     const def = w.def;
+    const gs = p.gearStats || {};
     const mstats = RS.Skills ? RS.Skills.magicStats() : { spreadMul: 1, damageMul: 1 };
     const rstats = RS.Skills ? RS.Skills.rangedStats() : { damageMul: 1, spreadMul: 1, accuracy: 0.85 };
     const accMul = def.kind === 'magic' ? mstats.spreadMul : rstats.spreadMul;
     const dmgMul = def.kind === 'ranged' ? rstats.damageMul : (mstats.damageMul || 1);
-    const accuracy = def.kind === 'ranged' ? (rstats.accuracy || 0.85)
-      : Math.min(0.96, 0.86 + (1 - (mstats.spreadMul || 1)) * 0.24);
+    const gearAcc = def.kind === 'ranged' ? (gs.rangedAccuracy || 0) : (gs.magicAccuracy || 0);
+    const accuracy = Math.min(0.98, (def.kind === 'ranged' ? (rstats.accuracy || 0.85)
+      : Math.min(0.96, 0.86 + (1 - (mstats.spreadMul || 1)) * 0.24)) + gearAcc);
     const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul;
     const bolts = def.bolts || 1;
     const aim = p.angle;
@@ -2328,10 +2343,11 @@
       const boltAngle = aim + (this.rng() - 0.5) * 2 * spread;
       this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, accuracy);
     }
-    p.mana = Math.max(0, p.mana - def.manaCost);
+    p.mana = Math.max(0, p.mana - def.manaCost * p.manaCostMul());
     if (p.playAnim) p.playAnim('cast', 0.44);
     w.shotsFired += 1;
-    w.cooldown = 1 / def.fireRate;
+    const speedMul = 1 + Math.min(0.5, def.kind === 'ranged' ? (gs.rangedSpeedMul || 0) : (gs.magicSpeedMul || 0));
+    w.cooldown = 1 / (def.fireRate * speedMul);
     w.kick = def.kick;
     w.flash = 1;
     const power = def.kick || 1;
@@ -2439,14 +2455,15 @@
     const p = this.player;
     const w = p.weapon;
     const def = w.def;
+    const gs = p.gearStats || {};
     const mstats = RS.Skills ? RS.Skills.meleeStats() : { damageMul: 1, swingMul: 1, accuracy: 0.85 };
     const aim = p.angle;
     const reach = def.reach || 96;
     const halfArc = def.arc || 0.75;
     const dmg = def.damage * mstats.damageMul;
-    const acc = mstats.accuracy || 0.85;
+    const acc = Math.min(0.99, (mstats.accuracy || 0.85) + (gs.meleeAccuracy || 0));
     if (p.playAnim) p.playAnim('melee', 0.44);
-    w.cooldown = 1 / (def.fireRate * mstats.swingMul);
+    w.cooldown = 1 / (def.fireRate * mstats.swingMul * (1 + Math.min(0.5, gs.meleeSpeedMul || 0)));
     w.kick = def.kick;
     w.flash = 1;
     w.shotsFired += 1;
@@ -2503,7 +2520,7 @@
     if (!firing) return;
     if (w.cooldown > 0) return;
     if (def.kind === 'melee') { this.performMelee(); return; }
-    if (p.mana < def.manaCost) {
+    if (p.mana < def.manaCost * p.manaCostMul()) {
       RS.Audio.empty();
       if (this.lowManaCd <= 0) {
         RS.Render.spawnFloat('LOW MANA', p.x, p.y - 34, '#9fd0ff', 12);
@@ -2539,12 +2556,13 @@
     }
     const cd = this.abilityCd[id] || 0;
     if (cd > 0) { RS.Audio.deny(); return false; }
-    if (p.mana < def.mana) {
+    const cost = def.mana * p.manaCostMul();
+    if (p.mana < cost) {
       RS.Audio.empty();
       RS.Render.spawnFloat('LOW MANA', p.x, p.y - 34, '#9fd0ff', 12);
       return false;
     }
-    p.mana = Math.max(0, p.mana - def.mana);
+    p.mana = Math.max(0, p.mana - cost);
     this.abilityCd[id] = def.cooldown;
     if (this.onAttack) this.onAttack('ability');
     if (p.playAnim) p.playAnim('cast', 0.44);

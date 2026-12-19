@@ -22,8 +22,17 @@
     // --- combat state ---
     const CB = CFG.combat;
     opts = opts || {};
+    this.ammoCount = (typeof opts.ammoCount === 'number' && opts.ammoCount > 0) ? Math.floor(opts.ammoCount) : 0;
+    // Full worn gear map (slot -> def), aggregated through RS.Equipment.
+    this.gearDefs = {};
+    this.gearAgg = null;
+    this.gearStats = {};
     this.armorDef = opts.armor || null;
-    const armorHp = this.armorDef && this.armorDef.bonusHp ? this.armorDef.bonusHp : 0;
+    this.shieldDef = null;
+    this.weaponDef = opts.weapon || RS.ITEMS.staff || RS.ITEMS.wand;
+    this._buildGear(opts.gearDefs || null, opts.ammoCount);
+    const gs = this.gearStats;
+    const armorHp = gs.bonusHp || 0;
     const hpSkill = RS.Skills ? RS.Skills.hitpointsStats().hpBonus : 0;
     const agi = RS.Skills ? RS.Skills.agilityStats() : { maxStamina: 100, regen: 13, sprintMul: 1.45, drain: 16 };
     this.armorHp = armorHp;
@@ -32,10 +41,10 @@
     this.alive = true;
     this.hurtFlash = 0;
 
-    // --- mana pool (driven by the equipped implement + Magic skill + affixes) ---
-    this.armorMana = (this.armorDef && this.armorDef.manaBonus) ? this.armorDef.manaBonus : 0;
+    // --- mana pool (driven by the equipped implement + Magic skill + gear) ---
+    this.armorMana = gs.manaBonus || 0;
     this.magicSkill = RS.Skills ? RS.Skills.magicStats() : { manaBonus: 0, regenMul: 1, spreadMul: 1, damageMul: 1 };
-    const wdef = opts.weapon || RS.ITEMS.staff || RS.ITEMS.wand;
+    const wdef = this.weaponDef;
     this.manaMax = (wdef.manaPool || 0) + this.magicSkill.manaBonus + this.armorMana;
     this.mana = this.manaMax;
     this.weapon = {
@@ -47,7 +56,8 @@
     };
 
     // --- prayer: drains while active, regenerates while resting ---
-    this.maxPrayer = 100;
+    const defLv = RS.Skills ? RS.Skills.level('defence') : 1;
+    this.maxPrayer = 100 + Math.floor(defLv * 0.25) + (gs.prayerBonus || 0);
     this.prayer = this.maxPrayer;
     this.prayerOn = false;
 
@@ -80,6 +90,85 @@
     this._draw = 'player';
     this._sortY = y;
   }
+
+  // Rebuild worn-gear definitions and aggregate stats. Accepts a slot->def or
+  // slot->id map; falls back to legacy weapon/armor options when absent.
+  Player.prototype._buildGear = function (gearDefs, ammoCount) {
+    let source = gearDefs;
+    if (!source) {
+      source = {};
+      if (this.weaponDef) source.weapon = this.weaponDef;
+      if (this.armorDef) source.body = this.armorDef;
+    }
+    const n = (typeof ammoCount === 'number') ? ammoCount : (source.ammo ? 1 : 0);
+    this.gearDefs = {};
+    if (RS.Equipment) {
+      this.gearAgg = RS.Equipment.aggregate(source, { ammoCount: n });
+      this.gearDefs = this.gearAgg.pieces;
+    } else {
+      for (const slot in source) {
+        const v = source[slot];
+        const def = typeof v === 'string' ? RS.Items.get(v) : v;
+        if (def) this.gearDefs[slot] = def;
+      }
+      this.gearAgg = { stats: {}, pieces: this.gearDefs };
+    }
+    this.gearStats = this.gearAgg.stats || {};
+    if (this.gearDefs.body) this.armorDef = this.gearDefs.body;
+    this.shieldDef = this.gearDefs.shield || null;
+    this.armorHp = this.gearStats.bonusHp || 0;
+    this.armorMana = this.gearStats.manaBonus || 0;
+    if (this.gearDefs.weapon) this.weaponDef = this.gearDefs.weapon;
+    if (this.weapon && this.weapon.def !== this.weaponDef) this.weapon.def = this.weaponDef;
+  };
+
+  // Swap worn gear mid-raid (equip / unequip from the pack). Recomputes the
+  // aggregate, then grants any new hitpoints / mana / prayer room immediately.
+  Player.prototype.applyGearDefs = function (gearDefs, ammoCount) {
+    const n = (typeof ammoCount === 'number') ? ammoCount : this.ammoCount;
+    this.ammoCount = n || 0;
+    this._buildGear(gearDefs || {}, this.ammoCount);
+    this._syncVitals(true);
+  };
+
+  Player.prototype._syncVitals = function (adjust) {
+    const gs = this.gearStats || {};
+    const hpSkill = RS.Skills ? RS.Skills.hitpointsStats().hpBonus : 0;
+    const wantHp = CFG.combat.playerMaxHp + (gs.bonusHp || 0) + hpSkill;
+    if (wantHp > this.maxHp) {
+      if (adjust) this.hp = Math.min(wantHp, this.hp + (wantHp - this.maxHp));
+      this.maxHp = wantHp;
+    } else if (wantHp < this.maxHp) {
+      this.maxHp = wantHp;
+      this.hp = Math.min(this.hp, this.maxHp);
+    }
+    this.armorHp = gs.bonusHp || 0;
+    this.magicSkill = RS.Skills ? RS.Skills.magicStats() : this.magicSkill;
+    const wdef = this.weapon.def || this.weaponDef;
+    const wantMana = (wdef.manaPool || 0) + this.magicSkill.manaBonus + (gs.manaBonus || 0);
+    if (wantMana > this.manaMax) {
+      if (adjust) this.mana = Math.min(wantMana, this.mana + (wantMana - this.manaMax));
+      this.manaMax = wantMana;
+    } else if (wantMana < this.manaMax) {
+      this.manaMax = wantMana;
+      this.mana = Math.min(this.mana, this.manaMax);
+    }
+    const defLv = RS.Skills ? RS.Skills.level('defence') : 1;
+    const wantPrayer = 100 + Math.floor(defLv * 0.25) + (gs.prayerBonus || 0);
+    if (wantPrayer > this.maxPrayer) {
+      if (adjust) this.prayer = Math.min(wantPrayer, this.prayer + (wantPrayer - this.maxPrayer));
+      this.maxPrayer = wantPrayer;
+    } else if (wantPrayer < this.maxPrayer) {
+      this.maxPrayer = wantPrayer;
+      this.prayer = Math.min(this.prayer, this.maxPrayer);
+    }
+    this.armorMana = gs.manaBonus || 0;
+  };
+
+  Player.prototype.manaCostMul = function () {
+    const r = (this.gearStats && this.gearStats.manaCostReduction) || 0;
+    return 1 - Math.min(0.7, r);
+  };
 
   Player.prototype.heal = function (amount) {
     if (!this.alive || !(amount > 0)) return 0;
@@ -130,7 +219,8 @@
   Player.prototype.takeDamage = function (amount, fromAngle) {
     if (!this.alive || this.invuln > 0) return false;
     const defStats = RS.Skills ? RS.Skills.defenceStats() : { dr: 0, prayerDR: 0.05 };
-    const armorDr = this.armorDef && this.armorDef.dr ? this.armorDef.dr : 0;
+    const gs = this.gearStats || {};
+    const armorDr = (typeof gs.dr === 'number') ? gs.dr : (this.armorDef && this.armorDef.dr ? this.armorDef.dr : 0);
     const dr = Math.min(0.85, armorDr + (defStats.dr || 0));
     let mult = 1 - dr;
     if (this.prayerOn) mult *= (1 - (defStats.prayerDR || 0.05));
@@ -246,29 +336,7 @@
     if (this.hitAnimT > 0) this.hitAnimT = Math.max(0, this.hitAnimT - dt);
 
     // Skill levels gained mid-raid raise max HP, mana and prayer immediately.
-    if (RS.Skills) {
-      const wantHp = CFG.combat.playerMaxHp + (this.armorHp || 0) + (RS.Skills.hitpointsStats().hpBonus || 0);
-      if (wantHp > this.maxHp) {
-        this.hp = Math.min(wantHp, this.hp + (wantHp - this.maxHp));
-        this.maxHp = wantHp;
-      }
-      this.magicSkill = RS.Skills.magicStats();
-      const wdef = this.weapon.def;
-      const wantMana = (wdef.manaPool || 0) + this.magicSkill.manaBonus + this.armorMana;
-      if (wantMana > this.manaMax) {
-        this.mana = Math.min(wantMana, this.mana + (wantMana - this.manaMax));
-        this.manaMax = wantMana;
-      } else if (wantMana < this.manaMax) {
-        this.manaMax = wantMana;
-        this.mana = Math.min(this.mana, this.manaMax);
-      }
-      const defLv = RS.Skills.level('defence');
-      const wantPrayer = 100 + Math.floor(defLv * 0.25);
-      if (wantPrayer > this.maxPrayer) {
-        this.prayer = Math.min(wantPrayer, this.prayer + (wantPrayer - this.maxPrayer));
-        this.maxPrayer = wantPrayer;
-      }
-    }
+    if (RS.Skills) this._syncVitals(true);
 
     // Prayer toggle (P key / prayer orb). Drains while active, regenerates when off.
     if (input.consumePrayer && input.consumePrayer()) {
@@ -315,7 +383,7 @@
 
     // Mana regenerates steadily from the implement's regen rate and Magic skill.
     // The Crystal Shrine's attunement buff doubles it while active.
-    const regenRate = (this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) * (this.hasBuff('mana') ? 2 : 1);
+    const regenRate = ((this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) + ((this.gearStats && this.gearStats.manaRegenBonus) || 0)) * (this.hasBuff('mana') ? 2 : 1);
     if (regenRate > 0 && this.mana < this.manaMax) {
       this.mana = Math.min(this.manaMax, this.mana + regenRate * dt);
     }
@@ -349,7 +417,8 @@
     this.sprinting = sprinting;
 
     const terrainMul = (world && world.moveMulAt) ? world.moveMulAt(this.x, this.y) : 1;
-    const maxSpeed = CFG.player.speed * terrainMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1);
+    const gearMove = 1 + Math.min(0.35, (this.gearStats && this.gearStats.moveSpeedMul) || 0);
+    const maxSpeed = CFG.player.speed * terrainMul * gearMove * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1);
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);

@@ -498,10 +498,12 @@
     }
 
     const lo = RS.Save.validateLoadout(false);
-    const wdef = lo.weapon ? RS.ITEMS[lo.weapon] : null;
-    const adef = lo.armor ? RS.ITEMS[lo.armor] : null;
+    const gear = lo.gear || {};
+    let gearCount = 0;
+    for (const s in gear) if (gear[s]) gearCount++;
+    const wdef = gear.weapon ? RS.ITEMS[gear.weapon] : null;
     let gearText = wdef ? wdef.name : 'No weapon selected';
-    if (adef) gearText += ' · ' + adef.name;
+    if (gearCount > 1) gearText += ' · ' + gearCount + ' gear pieces';
     let medCount = 0;
     for (let i = 0; i < 2; i++) if (lo.meds[i]) medCount++;
     if (medCount) gearText += ' · ' + medCount + ' med' + (medCount === 1 ? '' : 's');
@@ -538,11 +540,14 @@
     const spawn = currentSpawn();
     const spawnRisk = currentSpawnRisk();
     const lo = RS.Save.validateLoadout(false);
-    const wdef = lo.weapon ? RS.ITEMS[lo.weapon] : null;
+    const gear = lo.gear || {};
+    let pieces = 0;
+    for (const s in gear) if (gear[s]) pieces++;
+    const wdef = gear.weapon ? RS.ITEMS[gear.weapon] : null;
     const ready = !!wdef;
     el.dockRegion.textContent = region.name;
     el.dockMod.textContent = (mod ? mod.name : 'Standard Run').toUpperCase();
-    el.dockGear.textContent = ready ? wdef.name : 'No weapon selected';
+    el.dockGear.textContent = ready ? wdef.name + (pieces > 1 ? ' · ' + pieces + ' pieces' : '') : 'No weapon selected';
     el.dockGear.classList.toggle('none', !ready);
     if (el.dockSpawn) {
       el.dockSpawn.textContent = (spawn.short || spawn.name) + ' · ' + spawnRisk.label;

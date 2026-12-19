@@ -269,6 +269,7 @@
         if (!btn) return;
         e.preventDefault();
         e.stopPropagation();
+        if (btn.disabled) return;
         const act = btn.getAttribute('data-im');
         if (act === 'use' && currentLoot && menuIndex >= 0) {
           if (currentLoot.canUse('pack', menuIndex)) {
@@ -281,6 +282,16 @@
           }
         } else if (act === 'drop' && currentLoot && menuIndex >= 0) {
           currentLoot.dropStack(menuIndex);
+        } else if (act === 'equip' && currentLoot && menuIndex >= 0) {
+          const res = currentLoot.inv.equipFromPack(menuIndex);
+          if (res && res.ok) {
+            RS.Audio.equip();
+            showFloatMsg('Equipped');
+            updateInventory(currentLoot);
+          } else {
+            RS.Audio.deny();
+            showFloatMsg((res && res.msg) || 'Cannot equip');
+          }
         }
         closeItemMenu();
       });
@@ -375,6 +386,13 @@
     if (def && def.cat === 'consumable' && (def.heal || def.restoreMana)) {
       html += '<button type="button" class="im-opt" data-im="use"><span class="im-ico">' +
         RS.Icons.svg(def.heal ? 'heal' : 'mana') + '</span>Use</button>';
+    }
+    const EQ = RS.Equipment;
+    const gearSlot = def && EQ ? EQ.slotOf(def) : null;
+    if (gearSlot) {
+      const okReq = EQ.meetsReq(def, RS.Skills.level);
+      html += '<button type="button" class="im-opt" data-im="equip"' + (okReq ? '' : ' disabled') + ' title="' + (okReq ? 'Equip from pack' : 'Skill requirement not met') + '"><span class="im-ico">' +
+        RS.Icons.svg(EQ.slotIcon(gearSlot)) + '</span>Equip ' + EQ.slotLabel(gearSlot) + '</button>';
     }
     html += '<button type="button" class="im-opt" data-im="drop"><span class="im-ico">' +
       RS.Icons.svg('drop') + '</span>Drop</button>';

@@ -5987,7 +5987,15 @@
     const raw = armorDef && armorDef.id ? String(armorDef.id) : '';
     const k = raw.indexOf('~');
     const id = raw ? (k >= 0 ? raw.slice(0, k) : raw) : null;
-    const base = id ? (PLAYER_ARMOR_TINT[id] || '#8a6238') : '#7b5a34';
+    let base = id ? (PLAYER_ARMOR_TINT[id] || '#8a6238') : '#7b5a34';
+    // Tiered gear tints by its tier family colour; named set pieces take the
+    // set colour so full sets read as a matching outfit in the world.
+    if (armorDef && armorDef.tier && RS.TIERS && RS.TIERS[armorDef.tier] && RS.TIERS[armorDef.tier].color) {
+      base = RS.TIERS[armorDef.tier].color;
+    }
+    if (armorDef && armorDef.setId && RS.SETS && RS.SETS[armorDef.setId] && RS.SETS[armorDef.setId].color) {
+      base = RS.SETS[armorDef.setId].color;
+    }
     let rarity = '#d9a24b';
     if (armorDef && RS.RARITY) rarity = (RS.RARITY[armorDef.rarity] || RS.RARITY.common).color || '#d9a24b';
     return { id: id, base: base, light: shadeHex(base, 0.28), dark: shadeHex(base, -0.34), trim: '#d9a24b', rarity: rarity };
@@ -6585,7 +6593,7 @@
     };
   }
 
-  function applyPlayerGear(rig, wdef, adef) {
+  function applyPlayerGear(rig, wdef, adef, sdef) {
     const mat = rig.mat;
     function setGeo(mesh, geo) {
       if (mesh.geometry && mesh.geometry !== geo) mesh.geometry.dispose();
@@ -6616,8 +6624,8 @@
       rig.shieldMesh.geometry.dispose();
       rig.shieldMesh = null;
     }
-    if (adef) {
-      const sm = new THREE.Mesh(buildShieldGeo(adef), mat);
+    if (sdef) {
+      const sm = new THREE.Mesh(buildShieldGeo(sdef), mat);
       sm.castShadow = true;
       sm.receiveShadow = false;
       sm.scale.setScalar(0.88);
@@ -6638,15 +6646,18 @@
     }
     const wdef = (player && player.weapon && player.weapon.def) || null;
     const adef = (player && player.armorDef) ? player.armorDef : null;
+    const sdef = (player && player.shieldDef) ? player.shieldDef : null;
     const wid = wdef ? wdef.id : '';
     const aid = adef ? adef.id : '';
+    const sid = sdef ? sdef.id : '';
     const wk = wdef ? wdef.kind : '';
     // Compare ids directly (no per-frame key string allocation).
-    if (wid !== rig.weaponId || aid !== rig.armorId || wk !== rig.weaponKind) {
+    if (wid !== rig.weaponId || aid !== rig.armorId || sid !== rig.shieldId || wk !== rig.weaponKind) {
       rig.weaponId = wid;
       rig.armorId = aid;
+      rig.shieldId = sid;
       rig.weaponKind = wk;
-      applyPlayerGear(rig, wdef, adef);
+      applyPlayerGear(rig, wdef, adef, sdef);
     }
     return rig;
   };
