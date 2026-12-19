@@ -1409,6 +1409,25 @@
     this._addCollider({ x: x, y: y - 8, r: Math.max(20, artW * 0.29) });
   };
 
+  // Fallen mossy log: a horizontal prop with a chain of circle colliders
+  // running along its trunk axis (local X maps to world (cos rot, sin rot)).
+  World.prototype._addFallenLog = function (x, y, scale, rot, opts) {
+    opts = opts || {};
+    const r = rot || 0;
+    const ca = Math.cos(r), sa = Math.sin(r);
+    this._addProp('props/fallen-log', x, y, scale, {
+      rot: r,
+      tint: opts.tint || null,
+      shadow: { rx: 76 * scale, ry: 17 * scale, ox: 2, oy: 5, alpha: 0.34 },
+    });
+    const cr = Math.max(12, 16 * scale);
+    const offs = [-60, -30, 0, 30, 60];
+    for (let i = 0; i < offs.length; i++) {
+      const o = offs[i] * scale;
+      this._addCollider({ x: x + ca * o, y: y + sa * o - 4, r: cr });
+    }
+  };
+
   World.prototype._addFire = function (key, x, y, scale, fireType, artMul, opts) {
     opts = opts || {};
     const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
@@ -2442,6 +2461,25 @@
       }
     }
 
+    // ---- fallen mossy logs scattered through woods, bog and ruins ----
+    const logRng = U.mulberry32((seed ^ 0x7f3a51b9) >>> 0);
+    for (let i = 0; i < 280; i++) {
+      const lx = 170 + logRng() * (WW - 340);
+      const ly = 170 + logRng() * (WH - 340);
+      const lb = biomeAt(lx, ly);
+      const lbId = lb && lb.id ? lb.id : '';
+      const chance = lbId === 'pines' ? 0.58 : (lbId === 'mirebog' ? 0.6 : (lbId === 'ruins' ? 0.5 : 0.3));
+      if (logRng() > chance) continue;
+      const sc = 0.86 + logRng() * 0.48;
+      const rot = logRng() * TAU;
+      const ca = Math.cos(rot), sa = Math.sin(rot);
+      if (!this._landmarkClear(lx, ly, 30)) continue;
+      if (!this._landmarkClear(lx + ca * 62 * sc, ly + sa * 62 * sc, 12)) continue;
+      if (!this._landmarkClear(lx - ca * 62 * sc, ly - sa * 62 * sc, 12)) continue;
+      if (this.nearColliders(lx, ly, 26 + 70 * sc).length) continue;
+      this._addFallenLog(lx, ly, sc, rot, null);
+    }
+
     // ---- campfires: spawn clearing, ruin yards, villages ----
     this._addFire('props/campfire-stone-ring', sp.x - 152, sp.y - 80, 0.4, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, smokeBig: true });
     for (let i = 0; i < yardCenters.length; i++) {
@@ -3429,7 +3467,7 @@
     const key = p.key;
     if (key !== 'props/hedge' && key !== 'props/abandoned-cart' && key !== 'props/road-arch' &&
         key !== 'props/hay-bale' && key !== 'props/trough' && key !== 'props/fishing-dock' &&
-        key !== 'props/lookout-ruin') {
+        key !== 'props/lookout-ruin' && key !== 'props/fallen-log') {
       ctx.save();
       ctx.fillStyle = key.indexOf('wall') !== -1 ? '#8b7f68' : (key.indexOf('tree') !== -1 ? '#39502c' : '#6b5c44');
       ctx.fillRect(p.x - 24 * p.scale, p.y - 90 * p.scale, 48 * p.scale, 90 * p.scale);
@@ -3443,20 +3481,51 @@
     ctx.scale(s, s);
     if (key === 'props/hedge') {
       ctx.fillStyle = 'rgba(30,40,20,0.25)';
-      ctx.beginPath(); ctx.ellipse(0, 6, 52, 16, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#3d6d2f';
-      ctx.fillRect(-48, -34, 96, 34);
+      ctx.beginPath(); ctx.ellipse(0, 6, 54, 16, 0, 0, TAU); ctx.fill();
       const greens = ['#4f8f3a', '#5ea043', '#3f7a30', '#6fb04a', '#57a03e'];
+      const tips = ['#8cc45e', '#7fb853', '#97cf68'];
       for (let i = 0; i < 7; i++) {
+        const lx = -44 + i * 14.6, r = 15 + ((i * 7) % 5) * 1.5;
         ctx.fillStyle = greens[i % greens.length];
-        ctx.beginPath(); ctx.arc(-45 + i * 15, -34, 15, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#8cc45e';
-        ctx.beginPath(); ctx.arc(-43 + i * 15, -44, 6, 0, TAU); ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(lx, -22 - ((i * 3) % 4) * 2, r * 1.08, r * 0.92, 0, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = tips[i % tips.length];
+        ctx.beginPath(); ctx.ellipse(lx, -32, r * 0.7, r * 0.45, 0, 0, TAU); ctx.fill();
       }
-      ctx.fillStyle = '#d9534a';
+      ctx.fillStyle = '#e0524a';
       for (let k = 0; k < 4; k++) {
-        ctx.beginPath(); ctx.arc(-36 + k * 24, -32, 3, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(-38 + k * 22, -36, 3, 0, TAU); ctx.fill();
       }
+      ctx.fillStyle = '#f4c64e';
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath(); ctx.arc(-24 + k * 24, -39, 2.6, 0, TAU); ctx.fill();
+      }
+    } else if (key === 'props/fallen-log') {
+      ctx.fillStyle = 'rgba(30,24,12,0.26)';
+      ctx.beginPath(); ctx.ellipse(4, 8, 74, 15, 0, 0, TAU); ctx.fill();
+      // Rounded bark trunk lying along X.
+      ctx.fillStyle = '#7e5f3e';
+      ctx.beginPath();
+      ctx.moveTo(-70, -2);
+      ctx.bezierCurveTo(-64, -32, 60, -34, 70, -6);
+      ctx.bezierCurveTo(72, 8, -64, 12, -70, -2);
+      ctx.fill();
+      ctx.fillStyle = '#b38658';
+      ctx.beginPath(); ctx.ellipse(-2, -20, 46, 8, 0, 0, TAU); ctx.fill();
+      // Pale splintered broken ends.
+      ctx.fillStyle = '#d7bd90';
+      ctx.beginPath(); ctx.ellipse(-68, -3, 10, 13, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(68, -5, 9, 11, 0, 0, TAU); ctx.fill();
+      // Moss cushions and tufts.
+      ctx.fillStyle = '#679a4c';
+      ctx.beginPath(); ctx.ellipse(-26, -26, 25, 10, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#74a854';
+      ctx.beginPath(); ctx.ellipse(20, -27, 20, 9, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#93c270';
+      ctx.beginPath(); ctx.ellipse(-30, -30, 11, 4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#9ed27b';
+      ctx.beginPath(); ctx.ellipse(22, -31, 8, 3, 0, 0, TAU); ctx.fill();
     } else if (key === 'props/abandoned-cart') {
       ctx.fillStyle = 'rgba(30,24,12,0.26)';
       ctx.beginPath(); ctx.ellipse(4, 8, 64, 18, 0, 0, TAU); ctx.fill();
