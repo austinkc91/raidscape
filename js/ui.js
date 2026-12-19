@@ -59,6 +59,8 @@
     ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
     buffKey: '', buffTime: '', buffFrac: -1, buffLow: null, buffSub: '',
     restKey: '', restSub: '',
+    contractKey: '', contractTitle: '', contractCount: '', contractFrac: -1,
+    contractSub: '', contractDone: null,
   };
 
   function escHtml(s) {
@@ -146,6 +148,15 @@
     el.hrIco = document.getElementById('hr-ico');
     el.hrName = document.getElementById('hr-name');
     el.hrSub = document.getElementById('hr-sub');
+
+    // Raid contract tracker panel.
+    el.hudContract = document.getElementById('hud-contract');
+    el.hcIco = document.getElementById('hc-ico');
+    el.hcKicker = document.getElementById('hc-kicker');
+    el.hcCount = document.getElementById('hc-count');
+    el.hcTitle = document.getElementById('hc-title');
+    el.hcFill = document.getElementById('hc-fill');
+    el.hcSub = document.getElementById('hc-sub');
 
     el.invPanel = document.getElementById('inventory-panel');
     el.invGrid = document.getElementById('inv-grid');
@@ -650,6 +661,7 @@
     addObstacleEl(el.itemMenu);
     addObstacleEl(el.hudBuff);
     addObstacleEl(el.hudRest);
+    addObstacleEl(el.hudContract);
     if (touch && layout) {
       addObstacleCircle(layout.leftStick, layout.ghostR, 8);
       addObstacleCircle(layout.attack, layout.attack.r, 6);
@@ -707,6 +719,9 @@
     cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
     cache.buffKey = ''; cache.buffTime = ''; cache.buffFrac = -1; cache.buffLow = null; cache.buffSub = '';
     cache.restKey = ''; cache.restSub = '';
+    cache.contractKey = ''; cache.contractTitle = ''; cache.contractCount = '';
+    cache.contractFrac = -1; cache.contractSub = ''; cache.contractDone = null;
+    if (el.hudContract) el.hudContract.classList.add('hidden');
     for (let i = 0; i < spellBtns.length; i++) spellBtns[i].lastKey = '';
     closeItemMenu();
   }
@@ -2000,6 +2015,62 @@
         el.sprintBtn.classList.toggle('exhausted', !!player.exhausted);
         el.sprintBtn.classList.toggle('low', stFrac <= 0.25);
       }
+    }
+
+    // --- Raid contract tracker (chosen on the raid select screen) ---
+    const tracker = raid.contractTracker || null;
+    if (tracker) {
+      const cKey = tracker.contract.id + '|' + tracker.kind;
+      if (cache.contractKey !== cKey) {
+        cache.contractKey = cKey;
+        cache.contractTitle = '';
+        cache.contractCount = '';
+        cache.contractFrac = -1;
+        cache.contractSub = '';
+        cache.contractDone = null;
+        if (el.hudContract) {
+          el.hudContract.classList.remove('hidden');
+          el.hudContract.classList.remove('done');
+          el.hudContract.style.setProperty('--hc', tracker.contract.accent || '#ffd166');
+        }
+        if (el.hcIco) el.hcIco.innerHTML = RS.Icons.svg(tracker.contract.icon || 'scroll');
+        if (el.hcKicker) el.hcKicker.textContent = tracker.kind === 'item' ? 'DAILY CONTRACT' : 'CONTRACT';
+      }
+      if (el.hcTitle) {
+        const tStr = tracker.contract.short || tracker.contract.title || '';
+        if (tStr !== cache.contractTitle) {
+          cache.contractTitle = tStr;
+          el.hcTitle.textContent = tStr;
+        }
+      }
+      const done = !!tracker.done;
+      const cStr = done ? 'READY' : (tracker.progressText ? tracker.progressText() : (tracker.count + ' / ' + tracker.goal));
+      if (cStr !== cache.contractCount || done !== cache.contractDone) {
+        cache.contractCount = cStr;
+        if (el.hcCount) el.hcCount.textContent = cStr;
+      }
+      if (done !== cache.contractDone) {
+        cache.contractDone = done;
+        if (el.hudContract) el.hudContract.classList.toggle('done', done);
+      }
+      const frac = tracker.fraction ? tracker.fraction() : 0;
+      if (Math.abs(frac - cache.contractFrac) > 0.004) {
+        cache.contractFrac = frac;
+        if (el.hcFill) el.hcFill.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+      }
+      const sub = tracker.detailText ? tracker.detailText() : '';
+      if (sub !== cache.contractSub) {
+        cache.contractSub = sub;
+        if (el.hcSub) el.hcSub.textContent = sub;
+      }
+    } else if (cache.contractKey !== '') {
+      cache.contractKey = '';
+      cache.contractTitle = '';
+      cache.contractCount = '';
+      cache.contractFrac = -1;
+      cache.contractSub = '';
+      cache.contractDone = null;
+      if (el.hudContract) el.hudContract.classList.add('hidden');
     }
 
     // --- Crystal Shrine buff pill (name, effect, countdown + bar) ---

@@ -37,6 +37,7 @@
     el.skillsList = document.getElementById('skills-list');
     el.dockRisk = document.getElementById('base-dock-risk');
     el.dockGear = document.getElementById('base-dock-gear');
+    el.dockContract = document.getElementById('base-dock-contract');
     el.deployBtn = document.getElementById('base-deploy');
     el.deployLabel = document.getElementById('base-deploy-label');
     el.loadoutBody = document.getElementById('loadout-body');
@@ -644,6 +645,17 @@
     renderDock(cur);
   }
 
+  function selectedContract() {
+    if (!RS.Contracts || !RS.Contracts.offered) return null;
+    const list = RS.Contracts.offered();
+    if (!list.length) return null;
+    const id = RS.Front && RS.Front.state ? RS.Front.state.contractId : null;
+    if (id) {
+      for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    }
+    return list[0];
+  }
+
   function renderDock(cur) {
     const wdef = cur.weapon ? RS.ITEMS[cur.weapon] : null;
     const ready = !!wdef;
@@ -651,6 +663,12 @@
     if (el.dockGear) {
       el.dockGear.textContent = ready ? wdef.name : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in stash');
       el.dockGear.classList.toggle('none', !ready);
+    }
+    if (el.dockContract) {
+      const c = selectedContract();
+      el.dockContract.textContent = c
+        ? 'CONTRACT · ' + c.short + ' · +' + Items.fmtValue(c.rewardCoins)
+        : 'CONTRACT · —';
     }
     if (el.deployBtn) {
       el.deployBtn.disabled = !ready;

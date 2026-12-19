@@ -407,6 +407,10 @@
     { id: 'camp_eastroad',  kind: 'camp', name: 'Eastroad Camp',      x: 21000, y: 6300,  radius: 190 },
     { id: 'camp_bloodfen',  kind: 'camp', name: 'Bloodfen Camp',      x: 19800, y: 10800, radius: 190 },
     { id: 'camp_barrow',    kind: 'camp', name: 'Barrow Camp',        x: 16800, y: 13000, radius: 190 },
+    // The Lost Camp: a hidden camp tucked in the southern Ruined Haven,
+    // hunted by the "Find the Lost Camp" raid contract.
+    { id: 'camp_lost',      kind: 'camp', name: 'The Lost Camp',      x: 14500, y: 12650, radius: 180,
+      roster: [{ type: 'raider', count: 2 }, { type: 'skeleton', count: 1 }, { type: 'cultist', count: 1 }] },
     { id: 'camp_mirefen',   kind: 'camp', name: 'Mirefen Camp',       x: 10800, y: 12800, radius: 190 },
     { id: 'camp_wardens',   kind: 'camp', name: 'Wardens Camp',       x: 7300,  y: 9000,  radius: 190 },
     { id: 'camp_witchwood', kind: 'camp', name: 'Witchwood Camp',     x: 3800,  y: 4500,  radius: 190 },

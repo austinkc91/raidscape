@@ -11,7 +11,7 @@
   let selectOpen = false;
   let confirmCb = null;
   let confirmOpen = false;
-  const state = { regionId: 'isle', modifierId: 'standard' };
+  const state = { regionId: 'isle', modifierId: 'standard', contractId: null };
 
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -39,6 +39,71 @@
   function skillName(id) {
     const s = RS.SKILLS && RS.SKILLS[id];
     return s ? s.name : id;
+  }
+
+  function offeredContracts() {
+    if (!RS.Contracts) return [];
+    if (RS.Contracts.offered) return RS.Contracts.offered();
+    const lead = RS.Contracts.today();
+    return lead ? [lead] : [];
+  }
+
+  function currentContract() {
+    const list = offeredContracts();
+    for (let i = 0; i < list.length; i++) if (list[i].id === state.contractId) return list[i];
+    return list[0] || null;
+  }
+
+  function ensureContractSelection() {
+    const list = offeredContracts();
+    if (!list.length) return;
+    let found = null;
+    for (let i = 0; i < list.length; i++) if (list[i].id === state.contractId) { found = list[i]; break; }
+    if (!found) {
+      found = list[0];
+      state.contractId = found.id;
+      if (found.region && RS.Regions.has(found.region)) state.regionId = found.region;
+    }
+  }
+
+  function contractXpText(contract) {
+    let text = '';
+    const xp = contract.rewardXp || [];
+    for (let i = 0; i < xp.length; i++) {
+      const r = xp[i];
+      text += (text ? ' · ' : '') + '+' + r.xp + ' ' + skillName(r.skill) + ' XP';
+    }
+    return text;
+  }
+
+  function contractChips(contract) {
+    const chips = [];
+    if (contract.kind === 'harvest') {
+      const b = RS.Biomes && RS.Biomes.get ? RS.Biomes.get(contract.biome) : null;
+      chips.push(b ? b.name : 'Highlands');
+    } else if (contract.region) {
+      const r = RS.Regions.get(contract.region);
+      chips.push(r ? r.name : contract.region);
+    } else {
+      chips.push('Any region');
+    }
+    if (contract.kind === 'item') chips.push(contract.count + ' × ' + itemName(contract.item));
+    else if (contract.kind === 'harvest') chips.push(contract.count + ' × ' + itemName(contract.item));
+    else if (contract.kind === 'boss') chips.push('Boss lair');
+    else if (contract.kind === 'camp') chips.push('Ruined Haven camp');
+    else if (contract.kind === 'unlock') chips.push('Iron Keys');
+    else if (contract.kind === 'dungeon') chips.push('Sanctum boss');
+    chips.push('Pays on extract');
+    return chips;
+  }
+
+  function contractAccent(contract) {
+    if (contract.accent) return contract.accent;
+    if (contract.region) {
+      const region = RS.Regions.get(contract.region);
+      return (region.theme && region.theme.preview && region.theme.preview.accent) || '#ffd166';
+    }
+    return '#ffd166';
   }
 
   // ---------------------------------------------------------- region preview
@@ -182,44 +247,50 @@
   function renderContract() {
     const wrap = el.contract;
     if (!wrap || !RS.Contracts) return;
-    const contract = RS.Contracts.today();
-    if (!contract) { wrap.innerHTML = ''; return; }
-    const region = RS.Regions.get(contract.region);
-    const completed = RS.Contracts.isCompletedToday();
-    const itemDef = RS.ITEMS[contract.item] || null;
-    const itemLabel = itemDef ? itemDef.name : contract.item;
-    let xpText = '';
-    for (let i = 0; i < contract.rewardXp.length; i++) {
-      const r = contract.rewardXp[i];
-      xpText += (xpText ? ' · ' : '') + '+' + r.xp + ' ' + skillName(r.skill) + ' XP';
+    const list = offeredContracts();
+    if (!list.length) { wrap.innerHTML = ''; return; }
+    const selected = currentContract();
+    let h = '<div class="contract-offer-head">' +
+      '<span class="contract-offer-kicker">CONTRACT · PICK ONE</span>' +
+      '<span class="contract-offer-day">OFFERED TODAY · ' + esc(RS.Contracts.dayKey()) + '</span>' +
+    '</div><div class="contract-cards" role="radiogroup" aria-label="Offered contracts">';
+    for (let i = 0; i < list.length; i++) {
+      const contract = list[i];
+      const isSelected = selected && selected.id === contract.id;
+      const completed = RS.Contracts.isCompletedToday(contract.id);
+      const accent = contractAccent(contract);
+      const chips = contractChips(contract);
+      let chipHtml = '';
+      for (let c = 0; c < chips.length; c++) chipHtml += '<span class="contract-chip">' + esc(chips[c]) + '</span>';
+      const xpText = contractXpText(contract);
+      let status = 'AVAILABLE';
+      let statusClass = 'open';
+      if (completed) { status = 'CLAIMED TODAY'; statusClass = 'done'; }
+      else if (isSelected) { status = 'SELECTED'; statusClass = 'picked'; }
+      h += '<button class="contract-card' + (isSelected ? ' selected' : '') + (completed ? ' completed' : '') + '" type="button" role="radio" aria-checked="' + (isSelected ? 'true' : 'false') + '" data-contract-id="' + esc(contract.id) + '" style="--accent:' + accent + '">' +
+        '<span class="contract-ico">' + RS.Icons.svg(contract.icon || 'scroll') + '</span>' +
+        '<span class="contract-main">' +
+          '<span class="contract-kicker">' + (contract.kind === 'item' ? 'DAILY CONTRACT' : 'OBJECTIVE') + '</span>' +
+          '<span class="contract-title">' + esc(contract.title) + '</span>' +
+          '<span class="contract-desc">' + esc(contract.desc) + '</span>' +
+          '<span class="contract-meta">' + chipHtml + '</span>' +
+        '</span>' +
+        '<span class="contract-side">' +
+          '<span class="contract-reward">' + fmtNum(contract.rewardCoins) + '</span>' +
+          '<span class="contract-reward-xp">' + esc(xpText) + '</span>' +
+          '<span class="contract-status ' + statusClass + '">' + status + '</span>' +
+        '</span>' +
+      '</button>';
     }
-    const accent = (region.theme && region.theme.preview && region.theme.preview.accent) || '#ffd166';
-    let h = '<div class="contract-card' + (completed ? ' completed' : '') + '" style="--accent:' + accent + '">' +
-      '<div class="contract-ico">' + RS.Icons.svg('scroll') + '</div>' +
-      '<div class="contract-main">' +
-        '<div class="contract-kicker">DAILY CONTRACT · ' + RS.Contracts.dayKey() + '</div>' +
-        '<div class="contract-title">' + esc(contract.title) + '</div>' +
-        '<div class="contract-desc">' + esc(contract.desc) + '</div>' +
-        '<div class="contract-meta">' +
-          '<span class="contract-chip">' + esc(region.name) + '</span>' +
-          '<span class="contract-chip">' + contract.count + ' × ' + esc(itemLabel) + '</span>' +
-          '<span class="contract-chip">' + esc(RS.Regions.riskLabel ? RS.Regions.riskLabel(region) : region.riskLabel) + ' risk</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="contract-side">' +
-        '<div class="contract-reward">' + fmtNum(contract.rewardCoins) + '</div>' +
-        '<div class="contract-reward-xp">' + esc(xpText) + '</div>' +
-        '<div class="contract-status ' + (completed ? 'done' : 'open') + '">' + (completed ? 'COMPLETED TODAY' : 'AVAILABLE TODAY') + '</div>' +
-        '<button class="mini-btn contract-go" type="button" data-contract-region="' + esc(contract.region) + '">SET COURSE</button>' +
-      '</div>' +
-    '</div>';
+    h += '</div>';
     wrap.innerHTML = h;
   }
 
   function renderRegions() {
     const wrap = el.regions;
     if (!wrap || !RS.Regions) return;
-    const contract = RS.Contracts ? RS.Contracts.today() : null;
+    const offered = offeredContracts();
+    const selectedContract = currentContract();
     const list = RS.Regions.list;
     let h = '';
     for (let i = 0; i < list.length; i++) {
@@ -233,7 +304,8 @@
       for (let t = 0; t < region.tags.length; t++) tags += '<span class="region-tag">' + esc(region.tags[t]) + '</span>';
       let pips = '';
       for (let p = 1; p <= 4; p++) pips += '<span class="risk-pip' + (p <= region.risk ? ' on' : '') + '"></span>';
-      const contractHere = contract && contract.region === region.id;
+      const contractHere = offered.some(function (c) { return c.region === region.id; });
+      const contractPicked = selectedContract && selectedContract.region === region.id;
       h += '<button class="region-card ' + rc + (selected ? ' selected' : '') + '" type="button" role="option" data-region="' + esc(region.id) + '" aria-selected="' + (selected ? 'true' : 'false') + '" style="--accent:' + accent + ';--glow:' + glow + '">' +
         '<div class="region-preview-wrap">' +
           '<canvas class="region-preview" data-preview="' + esc(region.id) + '" width="360" height="170"></canvas>' +
@@ -241,7 +313,7 @@
             '<span class="risk-badge ' + rc + '">' + esc(region.riskLabel) + ' RISK</span>' +
             '<span class="risk-pips">' + pips + '</span>' +
           '</div>' +
-          (contractHere ? '<span class="contract-pin">DAILY CONTRACT</span>' : '') +
+          (contractHere ? '<span class="contract-pin">' + (contractPicked ? 'CONTRACT PICKED' : 'CONTRACT HERE') + '</span>' : '') +
         '</div>' +
         '<div class="region-body">' +
           '<div class="region-kicker">' + esc(region.kicker) + '</div>' +
@@ -308,8 +380,8 @@
     const mod = RS.Modifiers.get(state.modifierId);
     const dur = Math.round(region.duration * (mod ? mod.durationMul : 1));
     const pct = RS.Regions.rewardSummary(region, mod);
-    const contract = RS.Contracts ? RS.Contracts.today() : null;
-    const completed = RS.Contracts ? RS.Contracts.isCompletedToday() : false;
+    const contract = currentContract();
+    const completed = contract && RS.Contracts ? RS.Contracts.isCompletedToday(contract.id) : false;
 
     let enemyText = 'Normal camps';
     if (mod && mod.enemyMul !== 1) {
@@ -329,11 +401,12 @@
     let contractText = '—';
     let contractTone = '';
     if (contract) {
-      if (contract.region === region.id) {
-        contractText = contract.count + ' × ' + itemName(contract.item) + (completed ? ' · completed today' : ' · bonus on extract');
-        contractTone = completed ? '' : 'accent';
+      if (contract.kind === 'item' && contract.region !== region.id) {
+        contractText = 'Needs ' + RS.Regions.get(contract.region).name + ' — switch region';
+        contractTone = 'warn';
       } else {
-        contractText = 'Today’s contract is in ' + RS.Regions.get(contract.region).name;
+        contractText = contract.short + (completed ? ' · claimed today' : ' · pays on extract');
+        contractTone = completed ? '' : 'accent';
       }
     }
 
@@ -356,7 +429,7 @@
         '<div class="brief-row"><span>Loot value</span><strong class="accent">' + (pct > 0 ? '+' + pct + '%' : 'Base') + '</strong></div>' +
         '<div class="brief-row"><span>Loot tier</span><strong>' + (region.tierBonus ? 'Tier +' + region.tierBonus : 'Base tier') + '</strong></div>' +
         '<div class="brief-row"><span>Skill XP</span><strong>' + esc(xpText) + '</strong></div>' +
-        '<div class="brief-row"><span>Daily contract</span><strong class="' + contractTone + '">' + esc(contractText) + '</strong></div>' +
+        '<div class="brief-row"><span>Contract</span><strong class="' + contractTone + '">' + esc(contractText) + '</strong></div>' +
       '</div>' +
       '<div class="brief-loadout' + (wdef ? '' : ' missing') + '">' +
         '<div class="brief-loadout-head"><span>LOADOUT AT RISK</span><strong>' + fmtNum(riskVal) + '</strong></div>' +
@@ -371,6 +444,7 @@
     if (!el.dockRegion) return;
     const region = RS.Regions.get(state.regionId);
     const mod = RS.Modifiers.get(state.modifierId);
+    const contract = currentContract();
     const lo = RS.Save.validateLoadout(false);
     const wdef = lo.weapon ? RS.ITEMS[lo.weapon] : null;
     const ready = !!wdef;
@@ -381,10 +455,12 @@
     if (el.deployBtn) {
       el.deployBtn.disabled = !ready;
       el.deployBtn.classList.toggle('disabled', !ready);
-      el.deployBtn.setAttribute('aria-label', ready ? 'Launch raid in ' + region.name : 'Select a weapon to launch');
+      el.deployBtn.setAttribute('aria-label', ready
+        ? 'Launch raid in ' + region.name + (contract ? ' — ' + contract.short : '')
+        : 'Select a weapon to launch');
     }
     if (el.deployLabel) el.deployLabel.textContent = ready ? 'Launch Raid' : 'Select weapon';
-    if (el.dockKicker) el.dockKicker.textContent = ready ? 'READY TO DEPLOY' : 'GEAR NEEDED';
+    if (el.dockKicker) el.dockKicker.textContent = ready ? 'READY TO DEPLOY · ' + (contract ? contract.short : 'NO CONTRACT') : 'GEAR NEEDED';
   }
 
   function renderStats() {
@@ -397,6 +473,7 @@
 
   function renderAll() {
     if (!RS.Regions) return;
+    ensureContractSelection();
     renderStats();
     renderContract();
     renderRegions();
@@ -424,9 +501,21 @@
     renderAll();
   }
 
+  function selectContract(id) {
+    const list = offeredContracts();
+    let contract = null;
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) { contract = list[i]; break; }
+    if (!contract) return;
+    state.contractId = contract.id;
+    if (contract.region && RS.Regions.has(contract.region)) state.regionId = contract.region;
+    if (RS.Audio) RS.Audio.click();
+    renderAll();
+  }
+
   function open() {
     selectOpen = true;
     if (RS.Save) RS.Save.validateLoadout(true);
+    ensureContractSelection();
     renderAll();
   }
 
@@ -482,6 +571,7 @@
       if (RS.Home && RS.Home.isOpen()) RS.Home.refresh();
       state.regionId = 'isle';
       state.modifierId = 'standard';
+      state.contractId = null;
       if (selectOpen) renderAll();
       if (callbacks.goHome) callbacks.goHome();
     });
@@ -490,6 +580,7 @@
   function afterReset() {
     state.regionId = 'isle';
     state.modifierId = 'standard';
+    state.contractId = null;
     if (RS.Settings) RS.Settings.syncUi();
     if (selectOpen) renderAll();
     if (RS.UI && RS.UI.updateTitleCareer) RS.UI.updateTitleCareer();
@@ -555,10 +646,9 @@
 
     if (el.contract) {
       el.contract.addEventListener('click', function (e) {
-        const go = e.target.closest('[data-contract-region]');
-        if (!go) return;
-        const rid = go.getAttribute('data-contract-region');
-        if (RS.Regions.has(rid)) selectRegion(rid);
+        const card = e.target.closest('[data-contract-id]');
+        if (!card) return;
+        selectContract(card.getAttribute('data-contract-id'));
       });
     }
 
@@ -567,7 +657,7 @@
         if (el.deployBtn.disabled) return;
         if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
         if (callbacks.deploy) {
-          callbacks.deploy({ region: state.regionId, modifier: state.modifierId, strict: true });
+          callbacks.deploy({ region: state.regionId, modifier: state.modifierId, contractId: state.contractId, strict: true });
         }
       });
     }

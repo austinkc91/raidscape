@@ -2604,6 +2604,8 @@
     // swaps the world to the interior dungeon, and the exit gate swaps back.
     this.onEnterDungeon = null;
     this.onExitDungeon = null;
+    // Raid contract tracker wired in main.js deploy (null in legacy worlds).
+    this.contractTracker = null;
   }
 
   // Swap the loot system to another world (entering / leaving a dungeon)
@@ -2732,6 +2734,9 @@
       }
       this.consumeKey();
       c.locked = false;
+      if (this.contractTracker && this.contractTracker.onChestUnlocked) {
+        this.contractTracker.onChestUnlocked(c);
+      }
       RS.Audio.keyUnlock();
       RS.Render.spawnSparks(c.x, c.y - c.h * 0.35, 10, '#ffd166');
       RS.Render.spawnGlint(c.x, c.y - c.h * 0.6, '#ffd166');
@@ -2899,6 +2904,9 @@
       return;
     }
     const added = this.inv.add(node.item, fit);
+    if (added > 0 && this.contractTracker && this.contractTracker.onHarvest) {
+      this.contractTracker.onHarvest(node, added);
+    }
     node.state = 'depleted';
     node.searchT = 0;
     node.popT = 1;
@@ -3208,6 +3216,7 @@
     return {
       value: value, count: count, lootValue: this.inv.carriedValue(), items: items,
       gained: gained, gear: gear, gearValue: gearValue,
+      contractProgress: this.contractTracker ? this.contractTracker.snapshot() : null,
     };
   };
 
