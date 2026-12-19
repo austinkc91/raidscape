@@ -83,7 +83,7 @@
     1: [
       ['coins', 24], ['scrap_metal', 28], ['wiring', 20], ['ore', 11], ['biogel', 11],
       ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['mana_potion', 7],
-      ['ether', 8], ['circuit', 4], ['medkit', 3], ['scimitar', 2],
+      ['ether', 8], ['circuit', 4], ['medkit', 3], ['scimitar', 2.5],
     ],
     2: [
       ['coins', 16], ['wiring', 14], ['ore', 13], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
@@ -95,7 +95,7 @@
       ['coins', 12], ['circuit', 16], ['coolant', 14], ['rare_core', 12], ['ether', 6],
       ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5],
       ['plates', 3], ['exo', 1.5], ['titan', 0.5],
-      ['staff', 3], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 1.6], ['orb_thunder', 1.3], ['bandage', 5],
+      ['staff', 3.4], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 2.0], ['orb_thunder', 1.6], ['bandage', 5],
     ],
     4: [
       ['coins', 9], ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],
@@ -139,7 +139,7 @@
   }
 
   // Higher tiers roll enchanted (`base~affix`) weapons and armour more often.
-  const AFFIX_CHANCE = { 1: 0.08, 2: 0.38, 3: 0.62, 4: 0.82 };
+  const AFFIX_CHANCE = { 1: 0.12, 2: 0.45, 3: 0.70, 4: 0.88 };
 
   function rollQuantity(def, rng, tier) {
     if (!def) return 1;
@@ -203,6 +203,19 @@
     rolls += con.extraRolls || 0;
     if (vault) rolls += 1;
     const items = rollFromTable(tier, rolls, rng, con.bonus);
+    // Starter cache guarantee: the first raid's cache always holds one rare
+    // armour piece, one epic weapon and one magic weapon on top of its normal
+    // roll, so a new raider can bank a meaningful upgrade from raid one.
+    if (con.starterCache) {
+      const guaranteed = ['plates', 'orb_thunder', 'wand_glacial'];
+      for (let i = 0; i < guaranteed.length; i++) {
+        let found = false;
+        for (let k = 0; k < items.length; k++) {
+          if (items[k].id === guaranteed[i]) { found = true; break; }
+        }
+        if (!found) mergeStack(items, guaranteed[i], 1);
+      }
+    }
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
@@ -790,6 +803,7 @@
         items: isKeyCache ? [{ id: 'key', count: 1 }] : (isJournal ? [] : null),
         locked: locked,
         vaultBonus: locked,
+        starterCache: !!extra.starterCache,
         lockedDenyT: 0,
         searchTime: d.searchTime,
         searchT: 0,
@@ -819,15 +833,16 @@
     // camp teaches loot and the rarity-tinted beams read clearly. Preferred
     // offsets sit at the camp's ruin cache; if the seed's props block them,
     // scan rings around the camp for the nearest open spot.
-    function placeStarter(type, tier, camp, preferred, opts) {
+    function placeStarter(type, tier, camp, preferred, opts, seedOverride, extra) {
+      const seedVal = seedOverride === undefined ? 8 : seedOverride;
       for (let i = 0; i < preferred.length; i++) {
         const x = camp.x + preferred[i][0], y = camp.y + preferred[i][1];
-        if (spotOk(x, y, type, opts)) return add(type, x, y, tier, 8);
+        if (spotOk(x, y, type, opts)) return add(type, x, y, tier, seedVal, undefined, extra);
       }
       for (let d = 80; d <= 220; d += 20) {
         for (let a = 0; a < TAU; a += TAU / 16) {
           const x = camp.x + Math.cos(a) * d, y = camp.y + Math.sin(a) * d;
-          if (spotOk(x, y, type, opts)) return add(type, x, y, tier, 8);
+          if (spotOk(x, y, type, opts)) return add(type, x, y, tier, seedVal, undefined, extra);
         }
       }
       return null;
@@ -837,10 +852,10 @@
       const camp = RS.STARTER_CAMP || camps[0];
       placeStarter('locker', 3, camp,
         [[188, -18], [-188, -18], [0, -120], [0, 120]],
-        { pad: 8, spawnPad: 170, gap: 96 });
+        { pad: 8, spawnPad: 170, gap: 96 }, 8, { starterCache: true });
       placeStarter('wreck', 3, camp,
         [[-17, 80], [17, 80], [0, -120], [0, 120]],
-        { pad: 12, spawnPad: 320, gap: 118 });
+        { pad: 12, spawnPad: 320, gap: 118 }, 31);
     }
 
     // A reliquary crate tucked near each of the outlying pack camps so every
@@ -2604,6 +2619,9 @@
     // swaps the world to the interior dungeon, and the exit gate swaps back.
     this.onEnterDungeon = null;
     this.onExitDungeon = null;
+    // First-raid onboarding hook wired in main.js deploy: fired whenever the
+    // raider opens, smashes or harvests loot.
+    this.onLoot = null;
     // Raid contract tracker wired in main.js deploy (null in legacy worlds).
     this.contractTracker = null;
   }
@@ -2820,6 +2838,7 @@
       const xp = Math.max(3, Math.round((tn.dropXpBase || 8) * 0.5 + tier * 2));
       RS.Skills.addXp('scavenging', xp);
     }
+    if (this.onLoot) this.onLoot('smash');
     return drop;
   };
 
@@ -2863,6 +2882,7 @@
     } else {
       RS.Render.spawnFloat('EMPTY', c.x, c.y - 26, '#9fb0c2', 13);
     }
+    if (this.onLoot) this.onLoot('search');
   };
 
   LootSystem.prototype._spawnDrop = function (x, y, items, tier, name) {
@@ -2922,6 +2942,7 @@
     if (RS.Skills) {
       RS.Skills.addXp('salvaging', node.xp + added * RS.Skills.TUNING.salvageXpPerItem);
     }
+    if (added > 0 && this.onLoot) this.onLoot('harvest');
   };
 
   // A small hidden key stash dropped in the world or uncovered at a cleared camp.
@@ -3035,6 +3056,7 @@
     if (stack.count <= 0) c.items.splice(index, 1);
     if (c.items.length === 0) c.state = 'empty';
     RS.Audio.pickup();
+    if (this.onLoot) this.onLoot('take');
     return added;
   };
 
@@ -3052,7 +3074,10 @@
         if (stack.count <= 0) c.items.splice(i, 1);
       }
     }
-    if (total > 0) RS.Audio.pickup();
+    if (total > 0) {
+      RS.Audio.pickup();
+      if (this.onLoot) this.onLoot('take');
+    }
     if (c.items.length === 0) c.state = 'empty';
     return total;
   };

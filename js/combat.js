@@ -1390,6 +1390,7 @@
     this.onPlayerHit = function () {};
     this.onEnemyDeath = null;
     this.onBreakable = null;   // wired in main.js: loot rolls the smash drop
+    this.onAttack = null;      // wired in main.js: first-raid onboarding step
     // Target tracking for the Diablo-style target bar (hit target / hovered foe).
     this.target = null;
     this.targetT = 0;
@@ -2349,6 +2350,7 @@
     }
     RS.Audio.cast(def);
     this.makeNoise(p.x, p.y, def.noise || 0);
+    if (this.onAttack) this.onAttack('cast');
   };
 
   // Find the nearest intact barrel/crate that the segment from (ax,ay) to
@@ -2488,6 +2490,7 @@
       this.camera.kick(-Math.cos(aim) * k, -Math.sin(aim) * k);
     }
     this.makeNoise(p.x, p.y, def.noise || 0);
+    if (this.onAttack) this.onAttack('melee');
   };
 
   Combat.prototype.updatePlayerWeapon = function (dt, input) {
@@ -2543,6 +2546,7 @@
     }
     p.mana = Math.max(0, p.mana - def.mana);
     this.abilityCd[id] = def.cooldown;
+    if (this.onAttack) this.onAttack('ability');
     if (p.playAnim) p.playAnim('cast', 0.44);
     const aim = (typeof aimOverride === 'number' && isFinite(aimOverride)) ? aimOverride : p.angle;
     if (typeof aimOverride === 'number' && isFinite(aimOverride)) { p.angle = aim; p.targetAngle = aim; }
