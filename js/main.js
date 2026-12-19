@@ -203,7 +203,15 @@
     const seed = (opts && opts.seed != null)
       ? (((opts.seed >>> 0) || 1))
       : (((Math.random() * 0xffffffff) >>> 0) || 1);
-    world = RS.World.generate(seed, region, modifier);
+    // Drop-in spawn: the chosen RS.SPAWN_POINTS entry (edge or hot-zone drop)
+    // or the default Haven/RS.SPAWN. `world.spawn` is what the player starts at.
+    let worldOpts = null;
+    if (opts && opts.spawn && typeof opts.spawn.x === 'number' && typeof opts.spawn.y === 'number') {
+      worldOpts = { spawn: opts.spawn };
+    } else if (RS.SpawnPoints) {
+      worldOpts = { spawn: RS.SpawnPoints.resolve(opts && opts.spawnId, region) };
+    }
+    world = RS.World.generate(seed, region, modifier, worldOpts || undefined);
     overworld = world;
     if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
     player = new RS.Player(world.spawn.x, world.spawn.y, {
@@ -266,6 +274,9 @@
     RS.Home.hide();
 
     api.world = world;
+    api.spawnPoint = world.spawn;
+    api.spawnId = world.spawnId;
+    api.spawnRisk = world.spawnRisk;
     api.player = player;
     api.camera = camera;
     api.raid = raid;
@@ -1171,7 +1182,7 @@
       // Redeploy uses the current loadout when valid; otherwise deploy()'s
       // non-strict fallback equips a spare stash weapon or emergency issue.
       const frontState = RS.Front && RS.Front.state ? RS.Front.state : null;
-      deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId, contractId: frontState.contractId } : undefined);
+      deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId, contractId: frontState.contractId, spawnId: frontState.spawnId } : undefined);
     });
 
     window.addEventListener('keydown', function (e) {

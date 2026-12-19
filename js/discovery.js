@@ -317,6 +317,27 @@
       ctx.bezierCurveTo(14.1, 10.3, 15.6, 11.9, 15.6, 14.4);
       ctx.lineTo(15.6, 20.6); ctx.closePath();
       ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    } else if (kind === 'spawn') {
+      // drop-in arrow: a bold downward arrow over a landing line
+      ctx.beginPath();
+      ctx.moveTo(12, 2.8); ctx.lineTo(12, 15.8);
+      ctx.moveTo(6.4, 11); ctx.lineTo(12, 16.6); ctx.lineTo(17.6, 11);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4.4, 20.6); ctx.lineTo(19.6, 20.6);
+      ctx.stroke();
+    } else if (kind === 'padlock') {
+      ctx.beginPath();
+      ctx.moveTo(8.2, 11.4); ctx.lineTo(8.2, 8.2);
+      ctx.bezierCurveTo(8.2, 5.9, 9.8, 4.4, 12, 4.4);
+      ctx.bezierCurveTo(14.2, 4.4, 15.8, 5.9, 15.8, 8.2);
+      ctx.lineTo(15.8, 11.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(5.6, 11.4); ctx.lineTo(18.4, 11.4);
+      ctx.lineTo(18.4, 19.6); ctx.lineTo(5.6, 19.6); ctx.closePath();
+      ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, 15.4, 1.5, 0, TAU); ctx.fill();
     } else {
       // extraction portal
       ctx.beginPath(); ctx.arc(12, 12, 5.3, 0, TAU); ctx.stroke();
@@ -379,6 +400,184 @@
     ctx.restore();
   }
 
+  // ------------------------------------------------------- map marker art
+  // Boss crowns, hot-zone rings, extraction rings and spawn pins. The full
+  // atlas draws every one of these regardless of fog/discovery (they are fixed
+  // world objectives); discovered biome/village/landmark/cave badges stay
+  // hidden until explored.
+  function drawHotZoneRing(ctx, px, py, r, opts) {
+    opts = opts || {};
+    ctx.save();
+    // warm orange wash, hotter toward the rim
+    const g = ctx.createRadialGradient(px, py, Math.max(1, r * 0.18), px, py, r);
+    g.addColorStop(0, 'rgba(255,120,40,0.02)');
+    g.addColorStop(0.66, 'rgba(255,100,34,0.09)');
+    g.addColorStop(0.9, 'rgba(255,86,26,0.20)');
+    g.addColorStop(1, 'rgba(255,70,20,0.05)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+    // soft outer glow
+    ctx.globalAlpha = 0.38;
+    ctx.strokeStyle = '#ff8a3c';
+    ctx.lineWidth = Math.max(3.4, r * 0.16);
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
+    // crisp rim + inner pale highlight
+    ctx.strokeStyle = '#ff943e';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,232,170,0.82)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2, r - 2.4), 0, TAU); ctx.stroke();
+    // inner dashed ward ring
+    ctx.setLineDash([Math.max(3, r * 0.12), Math.max(2, r * 0.08)]);
+    ctx.strokeStyle = 'rgba(255,178,100,0.62)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(px, py, r * 0.74, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    if (opts.selected) {
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(px, py, r + 4.6, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBossMarker(ctx, px, py, r, opts) {
+    opts = opts || {};
+    const slain = !!opts.slain;
+    const col = opts.color || '#ff6a4a';
+    ctx.save();
+    if (!slain) {
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = '#ff5a44';
+      ctx.beginPath(); ctx.arc(px, py, r + 4.4, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = 'rgba(255,120,96,0.6)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(px, py, r + 2.2, 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = slain ? 'rgba(22,16,12,0.72)' : 'rgba(46,10,6,0.9)';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+    if (slain) ctx.setLineDash([2.6, 2.0]);
+    ctx.strokeStyle = slain ? 'rgba(180,170,152,0.85)' : col;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = 'rgba(255,230,180,0.7)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
+    drawGlyph(ctx, 'lair', px, py, r * 0.66, slain ? '#c8c0ae' : '#ffe9a8');
+    if (opts.alerted && !slain) {
+      ctx.strokeStyle = 'rgba(255,70,54,0.9)';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.arc(px, py, r + 5.6, 0, TAU); ctx.stroke();
+    }
+    if (opts.selected) {
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(px, py, r + 4.6, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath(); ctx.arc(px, py, r + 7.2, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function drawExtractionMarker(ctx, px, py, r, opts) {
+    opts = opts || {};
+    const sealed = !!opts.sealed;
+    const active = !!opts.active;
+    const col = sealed ? '#e6b478' : (active ? '#ffd166' : '#8fe4a0');
+    ctx.save();
+    ctx.globalAlpha = sealed ? 0.24 : (active ? 0.46 : 0.32);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(px, py, r + 3.8, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = sealed ? 'rgba(26,18,8,0.86)' : 'rgba(10,24,16,0.86)';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+    if (sealed) ctx.setLineDash([2.6, 2.0]);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = 'rgba(230,255,240,0.6)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
+    drawGlyph(ctx, sealed ? 'padlock' : 'extraction', px, py, r * 0.62, sealed ? '#f4ddb0' : (active ? '#fff3c8' : '#eaffee'));
+    if (opts.selected) {
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(px, py, r + 4.4, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath(); ctx.arc(px, py, r + 6.8, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function drawSpawnMarker(ctx, px, py, r, opts) {
+    opts = opts || {};
+    const sel = !!opts.selected;
+    const cur = !!opts.current;
+    const hot = !!opts.hot;
+    ctx.save();
+    ctx.globalAlpha = sel || cur ? 0.5 : 0.3;
+    ctx.fillStyle = hot ? '#ff9a5c' : '#6cc4ff';
+    ctx.beginPath(); ctx.arc(px, py, r + 3.8, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(8,18,34,0.92)';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = sel ? '#ffe066' : '#6cc4ff';
+    ctx.lineWidth = sel ? 2.1 : 1.6;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = sel ? 'rgba(255,240,190,0.75)' : 'rgba(200,235,255,0.6)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
+    drawGlyph(ctx, 'spawn', px, py, r * 0.64, sel ? '#fff3c4' : '#e4f6ff');
+    if (sel || cur) {
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.arc(px, py, r + 4.6, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath(); ctx.arc(px, py, r + 7.0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function drawPlayerArrow(ctx, px, py, angle, r) {
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath(); ctx.arc(px, py, r + 2.6, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,209,102,0.85)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(px, py, r + 4.2, 0, TAU); ctx.stroke();
+    ctx.translate(px, py);
+    ctx.rotate(angle || 0);
+    ctx.fillStyle = '#fff8dc';
+    ctx.beginPath();
+    ctx.moveTo(r * 1.5, 0);
+    ctx.lineTo(-r * 1.0, -r * 1.0);
+    ctx.lineTo(-r * 0.48, 0);
+    ctx.lineTo(-r * 1.0, r * 1.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,160,60,0.95)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function rectOverlap(a, b) {
     const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
     const x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
@@ -434,7 +633,13 @@
       bestOverlap = 0;
     }
     ctx.restore();
-    if (skipIfOverlap && !cur && bestOverlap > 0.5) return null;
+    // `skipIfOverlap`: true skips labels with even a small overlap; a number
+    // skips labels whose overlap area exceeds that threshold (px²).
+    if (typeof skipIfOverlap === 'number') {
+      if (!cur && bestOverlap > skipIfOverlap) return null;
+    } else if (skipIfOverlap && !cur && bestOverlap > 0.5) {
+      return null;
+    }
 
     ctx.save();
     roundRectPath(ctx, best.x, best.y, best.w, best.h, cfg.pillR);
@@ -556,9 +761,47 @@
   let mapOpen = false;
   let currentWorld = null;
   let currentPlayer = null;
+  let currentRaid = null;
   let selectedKey = null;
   let mapLayout = null;
+  let mapMode = 'raid';
+  let mapSpawnId = null;
+  let mapOnPick = null;
+  let mapHitTargets = [];
+  let legendEl = null;
+  let footEl = null;
   let lastError = null;
+
+  function legendRectCss() {
+    if (!legendEl || !stage) return null;
+    const lr = legendEl.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    if (!lr.width || !lr.height) return null;
+    return { x: lr.left - sr.left, y: lr.top - sr.top, w: lr.width, h: lr.height };
+  }
+
+  function hitMapSpawn(x, y) {
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < mapHitTargets.length; i++) {
+      const t = mapHitTargets[i];
+      if (!t.spawn) continue;
+      const d = Math.hypot(x - t.x, y - t.y);
+      const hitR = Math.max(18, t.r * 1.9);
+      if (d <= hitR && d < bestD) { bestD = d; best = t.id; }
+    }
+    return best;
+  }
+
+  function mapFootHtml() {
+    if (mapMode === 'select') {
+      const sp = RS.SpawnPoints ? RS.SpawnPoints.get(mapSpawnId) : null;
+      const risk = sp && RS.SpawnPoints ? RS.SpawnPoints.riskOf(sp) : null;
+      const sel = sp ? (escHtml(sp.name) + ' · ' + escHtml(risk ? risk.label : 'SAFE') + ' — ' + escHtml(sp.hint || sp.desc || '')) : '';
+      return (sel ? '<strong class="map-foot-sel">' + sel + '</strong> · ' : '') +
+        'Tap a spawn pin or a drop point to choose · <kbd>Esc</kbd> closes';
+    }
+    return 'Click the minimap or press <kbd>M</kbd> to open this atlas · <kbd>Esc</kbd> closes · undiscovered places stay hidden under the fog';
+  }
 
   function layoutMap() {
     if (!stage || !canvas) return null;
@@ -583,6 +826,7 @@
     const W = lay.cssW, H = lay.cssH, dpr = lay.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    mapHitTargets = [];
 
     // Dark parchment stage with a subtle diagonal hatch.
     const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -609,6 +853,10 @@
     const mapX = (W - mapW) / 2;
     const mapY = (H - mapH) / 2;
     const mapRect = { x: mapX, y: mapY, w: mapW, h: mapH };
+    const mapScale = mapW / world.w;
+    const regionId = (world.region && world.region.id) || 'isle';
+    function mx(x) { return mapX + (x / world.w) * mapW; }
+    function my(y) { return mapY + (y / world.h) * mapH; }
 
     // Shadowed frame behind the map sheet.
     ctx.save();
@@ -617,23 +865,58 @@
     ctx.fill();
     ctx.restore();
 
-    // Base terrain sheet (cropped to the world rect so it fills the sheet).
-    const s = world.minimapS || (160 / world.w);
-    const sx0 = world.minimapX0 || 0;
-    const sy0 = world.minimapY0 !== undefined ? world.minimapY0 : 0;
+    // Base terrain sheet: a high-res atlas sheet built lazily on the world so
+    // the map stays crisp when stretched into the modal (the 160px minimap
+    // sheet is kept for the HUD minimap only).
+    const sheet = world.atlasSheet ? world.atlasSheet() : {
+      canvas: world.minimap,
+      S: world.minimapS || (160 / world.w),
+      X0: world.minimapX0 || 0,
+      Y0: world.minimapY0 !== undefined ? world.minimapY0 : 0,
+    };
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
     ctx.clip();
-    ctx.drawImage(world.minimap, sx0, sy0, world.w * s, world.h * s, mapX, mapY, mapW, mapH);
+    ctx.drawImage(sheet.canvas, sheet.X0, sheet.Y0, world.w * sheet.S, world.h * sheet.S, mapX, mapY, mapW, mapH);
 
     // Fog of war: same explored mask as the minimap. Undiscovered areas stay
-    // dark; discovered markers are drawn on top afterwards.
+    // dark; markers are drawn on top afterwards.
     const fog = fogSnapshot(world);
     if (fog && fog.mask) {
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(fog.mask, 0, 0, fog.maskW, fog.maskH, mapX, mapY, mapW, mapH);
+    }
+
+    // Danger gradient wash + rings centred on the Haven hub (RS.SPAWN), the
+    // same hub combat and loot use. Safe core -> mid belt -> hot deep woods.
+    const hub = RS.SPAWN || { x: 11900, y: 8000 };
+    const grad = RS.DANGER_GRADIENT || {};
+    const hpx = mx(hub.x), hpy = my(hub.y);
+    const safeR = (grad.safeRadius || 2800) * mapScale;
+    const midR = (grad.midRadius || 6200) * mapScale;
+    const deepR = (grad.deepRadius || 8000) * mapScale;
+    const maxR = Math.hypot(Math.max(hub.x, world.w - hub.x), Math.max(hub.y, world.h - hub.y)) * mapScale;
+    if (maxR > 0) {
+      const rg = ctx.createRadialGradient(hpx, hpy, 0, hpx, hpy, maxR);
+      rg.addColorStop(0, 'rgba(126,232,166,0.03)');
+      rg.addColorStop(Math.min(1, safeR / maxR), 'rgba(126,232,166,0.04)');
+      rg.addColorStop(Math.min(1, midR / maxR), 'rgba(255,206,104,0.04)');
+      rg.addColorStop(Math.min(1, deepR / maxR), 'rgba(255,130,64,0.06)');
+      rg.addColorStop(1, 'rgba(255,84,46,0.09)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(hpx, hpy, maxR, 0, TAU); ctx.fill();
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(143,228,160,0.42)';
+      ctx.beginPath(); ctx.arc(hpx, hpy, safeR, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,209,102,0.4)';
+      ctx.beginPath(); ctx.arc(hpx, hpy, midR, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,138,76,0.42)';
+      ctx.beginPath(); ctx.arc(hpx, hpy, deepR, 0, TAU); ctx.stroke();
+      ctx.restore();
     }
 
     // Faint atlas grid lines (every 3000 world units) for a cartographic feel.
@@ -642,73 +925,164 @@
     ctx.lineWidth = 0.7;
     ctx.beginPath();
     for (let gx = 3000; gx < world.w; gx += 3000) {
-      const px = mapX + (gx / world.w) * mapW;
+      const px = mx(gx);
       ctx.moveTo(px, mapY); ctx.lineTo(px, mapY + mapH);
     }
     for (let gy = 3000; gy < world.h; gy += 3000) {
-      const py = mapY + (gy / world.h) * mapH;
+      const py = my(gy);
       ctx.moveTo(mapX, py); ctx.lineTo(mapX + mapW, py);
     }
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    // Discovered places: icon badge + full name pill. Undiscovered places are
-    // not drawn at all and remain hidden under the fog sheet.
+    // Hot-zone rings: drawn under the markers inside the sheet clip so they
+    // never spill past the map border. Every hot territory is shown (the map
+    // is a strategic overview, independent of fog/discovery).
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    const iconR = Math.max(7.5, Math.min(12.5, mapW / 68));
+    const fontPx = Math.max(9.5, Math.min(12.5, mapW / 76 + 5));
+    const zoneFont = Math.max(8.5, fontPx - 0.5);
+    const bossR = Math.max(8, iconR - 0.4);
+    const extR = Math.max(7, iconR - 1.0);
+    const spawnR = Math.max(7.5, iconR - 0.8);
+    const occupied = [];
+    const specs = [];
+    const hitSpecs = [];
+
+    const lr = legendRectCss();
+    if (lr) occupied.push(lr);
+
+    ctx.save();
+    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    ctx.clip();
+    for (let i = 0; i < dangerZones.length; i++) {
+      const z = dangerZones[i];
+      const tier = RS.DangerZones && RS.DangerZones.tierOf ? RS.DangerZones.tierOf(z) : null;
+      const tierKey = tier ? tier.key : z.tier;
+      if (tierKey !== 'hot') continue;
+      const px = mx(z.x), py = my(z.y);
+      const r = Math.max(10, z.radius * mapScale);
+      const selZone = selectedKey === 'zone:' + regionId + ':' + z.id;
+      drawHotZoneRing(ctx, px, py, r, { selected: selZone });
+      occupied.push({ x: px - r * 0.35, y: py - r * 0.35, w: r * 0.7, h: r * 0.7 });
+      specs.push({
+        px: px, py: py, r: Math.min(r * 0.55, 38),
+        text: String(z.name || z.short || '').toUpperCase(),
+        color: '#ffdba8', font: zoneFont, cur: false, priority: 2, skipIfOverlap: false,
+      });
+    }
+    ctx.restore();
+
+    // Boss lairs: crimson crown markers. Slain bosses dim to a grey dashed ring.
+    const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+    const combat = currentRaid ? (window.__game ? window.__game.combat : null) : null;
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const px = mx(l.x), py = my(l.y);
+      let alerted = false;
+      if (!l.slain && combat && combat.enemies) {
+        for (let j = 0; j < combat.enemies.length; j++) {
+          const e = combat.enemies[j];
+          if (e.alive && e.lair === l && e.state === 'combat') { alerted = true; break; }
+        }
+      }
+      const key = 'lair:' + l.id;
+      const selected = selectedKey === key;
+      drawBossMarker(ctx, px, py, bossR, {
+        color: l.color, slain: !!l.slain, alerted: alerted, selected: selected,
+      });
+      occupied.push({ x: px - bossR - 1.5, y: py - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
+      specs.push({
+        px: px, py: py, r: bossR,
+        text: String(l.name || l.short || '').toUpperCase(),
+        color: l.slain ? '#cfc6b2' : '#ffe9a8', font: fontPx, cur: selected,
+        priority: 1, skipIfOverlap: false,
+      });
+      hitSpecs.push({ id: key, x: px, y: py, r: bossR });
+    }
+
+    // Extraction portals: green rings when open, amber dashed padlock when
+    // sealed; active portal turns gold. Every gate is shown.
+    const zones = world.zones || RS.ZONES || [];
+    const raidZones = currentRaid && currentRaid.zones ? currentRaid.zones : null;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const px = mx(z.x), py = my(z.y);
+      const rz = findZoneById(raidZones, z.id);
+      const sealed = rz ? (rz.open === false) : (z.opensAfter !== undefined);
+      const active = !!(rz && rz.inside);
+      const key = 'zone:' + regionId + ':' + z.id;
+      const selected = selectedKey === key;
+      drawExtractionMarker(ctx, px, py, extR, {
+        sealed: sealed, active: active, selected: selected,
+      });
+      occupied.push({ x: px - extR - 1.5, y: py - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
+      specs.push({
+        px: px, py: py, r: extR,
+        text: String(z.name || z.short || z.id).toUpperCase(),
+        color: active ? '#ffe9a8' : (sealed ? '#f0d9a8' : '#bff2c8'),
+        font: fontPx, cur: selected, priority: 3, skipIfOverlap: false,
+      });
+    }
+
+    // Drop-in spawn pins. In raid mode the raid's actual drop point is
+    // highlighted; in select mode the currently picked drop point is.
+    const spawns = RS.SPAWN_POINTS || [];
+    const raidSpawnId = mapMode === 'raid' ? (world.spawnId || null) : null;
+    for (let i = 0; i < spawns.length; i++) {
+      const sp = spawns[i];
+      const px = mx(sp.x), py = my(sp.y);
+      const sel = mapMode === 'select' && sp.id === mapSpawnId;
+      const cur = mapMode === 'raid' && sp.id === raidSpawnId;
+      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: cur, hot: sp.tier === 'hot' });
+      occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
+      const isPick = sel || cur;
+      specs.push({
+        px: px, py: py, r: spawnR,
+        text: String(sp.short || sp.name || '').toUpperCase(),
+        color: isPick ? '#fff3c4' : '#cfe9ff', font: fontPx,
+        cur: isPick, priority: isPick ? 0 : 4,
+        skipIfOverlap: isPick ? false : 28,
+      });
+      hitSpecs.push({ id: sp.id, x: px, y: py, r: spawnR, spawn: true });
+    }
+    mapHitTargets = hitSpecs;
+
+    // Discovered places (biome/village/landmark/cave): icon badge + full name
+    // pill. Undiscovered places stay hidden under the fog. Lair and extraction
+    // entries are excluded here because their dedicated markers above already
+    // show them; those places still count toward discovery progress.
     const places = placesFor(world);
-    const discovered = [];
     for (let i = 0; i < places.length; i++) {
-      if (RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(places[i].key)) discovered.push(places[i]);
-    }
-    discovered.sort(function (a, b) {
-      return CAT_ORDER.indexOf(a.kind) - CAT_ORDER.indexOf(b.kind);
-    });
-
-    if (discovered.length) {
-      const iconR = Math.max(7.5, Math.min(12.5, mapW / 68));
-      const fontPx = Math.max(9.5, Math.min(12.5, mapW / 76 + 5));
-      const occupied = [];
-      const specs = [];
-      for (let i = 0; i < discovered.length; i++) {
-        const p = discovered[i];
-        const px = mapX + (p.x / world.w) * mapW;
-        const py = mapY + (p.y / world.h) * mapH;
-        const selected = selectedKey === p.key;
-        drawBadge(ctx, px, py, iconR, p.color, p.kind, {
-          badgeLine: 1.8, glyphColor: '#fff6dc', selected: selected,
-        });
-        occupied.push({ x: px - iconR - 1.5, y: py - iconR - 1.5, w: iconR * 2 + 3, h: iconR * 2 + 3 });
-        specs.push({
-          px: px, py: py, r: iconR, text: p.name, color: p.color,
-          font: fontPx, cur: selected,
-        });
-      }
-      for (let i = 0; i < specs.length; i++) {
-        const sp = specs[i];
-        placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, mapRect, occupied, MAP_LABEL_CFG, sp.cur);
-      }
+      const p = places[i];
+      if (p.kind === 'lair' || p.kind === 'extraction') continue;
+      if (!RS.Save || !RS.Save.isDiscovered || !RS.Save.isDiscovered(p.key)) continue;
+      const px = mx(p.x), py = my(p.y);
+      const selected = selectedKey === p.key;
+      drawBadge(ctx, px, py, iconR, p.color, p.kind, {
+        badgeLine: 1.8, glyphColor: '#fff6dc', selected: selected,
+      });
+      occupied.push({ x: px - iconR - 1.5, y: py - iconR - 1.5, w: iconR * 2 + 3, h: iconR * 2 + 3 });
+      specs.push({
+        px: px, py: py, r: iconR, text: p.name, color: p.color, font: fontPx,
+        cur: selected, priority: selected ? 1 : 5,
+        skipIfOverlap: selected ? false : 30,
+      });
     }
 
-    // Player arrow when the atlas is opened during a raid.
+    // Name pills: higher-priority markers (selected spawn, bosses, hot zones,
+    // extraction gates) are placed first so they get the clearest spots.
+    specs.sort(function (a, b) { return (a.priority || 0) - (b.priority || 0); });
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, mapRect, occupied, MAP_LABEL_CFG, sp.cur, sp.skipIfOverlap);
+    }
+
+    // Player position arrow when the atlas is opened during a raid. Drawn last
+    // so the raider's position always reads on top of every marker/label.
     if (currentPlayer) {
-      const px = mapX + (currentPlayer.x / world.w) * mapW;
-      const py = mapY + (currentPlayer.y / world.h) * mapH;
-      ctx.save();
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = '#ffe066';
-      ctx.beginPath(); ctx.arc(px, py, iconR0(mapW), 0, TAU); ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.translate(px, py);
-      ctx.rotate(currentPlayer.angle || 0);
-      ctx.fillStyle = '#fff8dc';
-      ctx.beginPath();
-      ctx.moveTo(10, 0); ctx.lineTo(-6.5, -6.5); ctx.lineTo(-3.2, 0); ctx.lineTo(-6.5, 6.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,170,70,0.95)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.restore();
+      drawPlayerArrow(ctx, mx(currentPlayer.x), my(currentPlayer.y), currentPlayer.angle || 0, iconR0(mapW));
     }
 
     // Golden frame around the sheet.
@@ -723,7 +1097,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // Corner compass rose (top-right of the stage).
+    // Corner compass rose (top-right of the stage, below the legend).
     drawCompass(ctx, W - pad - 22, pad + 22, Math.max(12, Math.min(20, Math.min(W, H) * 0.045)));
   }
 
@@ -757,14 +1131,272 @@
     ctx.restore();
   }
 
+  // --------------------------------------------------- drop point preview map
+  // Compact 3:2 world preview drawn on the raid-select drop-point picker.
+  // Shows danger gradient, hot zones, boss lairs, extraction gates and every
+  // drop pin; tapping a pin selects that spawn. Also records hit targets so
+  // front.js can map pointer clicks to a spawn id.
+  function drawDropMap(canvasEl, opts) {
+    if (!canvasEl || !opts || !opts.world) return;
+    const world = opts.world;
+    const cssW = Math.max(140, canvasEl.clientWidth || 360);
+    const cssH = Math.max(90, canvasEl.clientHeight || Math.round(cssW * 2 / 3));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvasEl.width = Math.round(cssW * dpr);
+    canvasEl.height = Math.round(cssH * dpr);
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.imageSmoothingEnabled = true;
+
+    const s = Math.min(cssW / world.w, cssH / world.h);
+    const mapW = world.w * s, mapH = world.h * s;
+    const mapX = (cssW - mapW) / 2, mapY = (cssH - mapH) / 2;
+    const mx = function (x) { return mapX + x * s; };
+    const my = function (y) { return mapY + y * s; };
+    const mapRect = { x: mapX, y: mapY, w: mapW, h: mapH };
+
+    // Underlay: atlas sheet (or the cached minimap sheet) drawn to fill.
+    const sheet = world.atlasSheet ? world.atlasSheet() : {
+      canvas: world.minimap, S: world.minimapS, X0: world.minimapX0, Y0: world.minimapY0,
+    };
+    if (sheet && sheet.canvas) {
+      ctx.save();
+      ctx.beginPath();
+      roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+      ctx.clip();
+      ctx.drawImage(sheet.canvas, sheet.X0, sheet.Y0, world.w * sheet.S, world.h * sheet.S, mapX, mapY, mapW, mapH);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#2b3d26';
+      ctx.fillRect(mapX, mapY, mapW, mapH);
+    }
+
+    // Danger gradient wash centred on the Haven hub (RS.SPAWN).
+    const dz = RS.DangerZones;
+    const grad = (dz && dz.gradient) || RS.DANGER_GRADIENT || {};
+    const hub = RS.SPAWN || world.spawn || { x: world.w / 2, y: world.h / 2 };
+    const sx = mx(hub.x), sy = my(hub.y);
+    const safeR = (grad.safeRadius || 2800) * s;
+    const midR = (grad.midRadius || 6200) * s;
+    const deepR = (grad.deepRadius || 8000) * s;
+    const gateR = (grad.gateSafeRadius || 1050) * s;
+    const maxR = Math.hypot(Math.max(hub.x, world.w - hub.x), Math.max(hub.y, world.h - hub.y)) * s;
+
+    ctx.save();
+    ctx.beginPath();
+    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    ctx.clip();
+
+    const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, maxR);
+    rg.addColorStop(0, 'rgba(126,232,166,0.18)');
+    rg.addColorStop(Math.min(1, safeR / maxR), 'rgba(126,232,166,0.11)');
+    rg.addColorStop(Math.min(1, midR / maxR), 'rgba(255,206,104,0.16)');
+    rg.addColorStop(Math.min(1, deepR / maxR), 'rgba(255,130,64,0.21)');
+    rg.addColorStop(1, 'rgba(255,84,46,0.28)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(sx, sy, maxR, 0, TAU); ctx.fill();
+
+    // Gate safe pockets.
+    const gates = RS.ZONES || [];
+    for (let i = 0; i < gates.length; i++) {
+      const gx = mx(gates[i].x), gy = my(gates[i].y);
+      const gr = Math.max(2.5, (gateR + gates[i].radius) * s);
+      ctx.fillStyle = 'rgba(110,235,165,0.16)';
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(143,228,160,0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, TAU); ctx.stroke();
+    }
+
+    // Gradient rings.
+    function ring(r, color, width, dash) {
+      if (r <= 0.5) return;
+      ctx.save();
+      if (dash) ctx.setLineDash(dash);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+    ring(safeR, 'rgba(143,228,160,0.7)', 1.2, null);
+    ring(midR, 'rgba(255,209,102,0.75)', 1.3, null);
+    ring(deepR, 'rgba(255,138,76,0.6)', 1.1, [2.4, 1.6]);
+    ctx.restore();
+
+    const occupied = [];
+    const markerR = Math.max(6, Math.min(11, Math.min(cssW, cssH) * 0.042));
+    const spawnR = Math.max(5.2, Math.min(8.4, markerR * 0.72));
+    const bossR = Math.max(4.8, Math.min(7.2, markerR * 0.64));
+    const extR = Math.max(4.6, Math.min(6.6, markerR * 0.58));
+    const hitSpecs = [];
+
+    // Hot zone rings.
+    const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    for (let i = 0; i < dangerZones.length; i++) {
+      const z = dangerZones[i];
+      const tier = dz && dz.tierOf ? dz.tierOf(z) : null;
+      if ((tier ? tier.key : z.tier) !== 'hot') continue;
+      const px = mx(z.x), py = my(z.y);
+      const r = Math.max(7, z.radius * s);
+      drawHotZoneRing(ctx, px, py, r, { selected: false });
+      occupied.push({ x: px - r * 0.35, y: py - r * 0.35, w: r * 0.7, h: r * 0.7 });
+    }
+
+    // Boss lairs.
+    const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const px = mx(l.x), py = my(l.y);
+      drawBossMarker(ctx, px, py, bossR, { color: l.color, slain: !!l.slain, alerted: false });
+      occupied.push({ x: px - bossR - 1.5, y: py - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
+    }
+
+    // Extraction portals.
+    const zones = world.zones || RS.ZONES || [];
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const px = mx(z.x), py = my(z.y);
+      drawExtractionMarker(ctx, px, py, extR, { sealed: z.opensAfter !== undefined, active: false });
+      occupied.push({ x: px - extR - 1.5, y: py - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
+    }
+
+    // Drop pins. The selected pin is drawn last so it sits on top.
+    const spawns = (opts.spawns || RS.SPAWN_POINTS || []).slice();
+    spawns.sort(function (a, b) {
+      const sa = a.id === opts.selectedId ? 1 : 0;
+      const sb = b.id === opts.selectedId ? 1 : 0;
+      return sa - sb;
+    });
+    let selSpec = null;
+    for (let i = 0; i < spawns.length; i++) {
+      const sp = spawns[i];
+      const px = mx(sp.x), py = my(sp.y);
+      const sel = sp.id === opts.selectedId;
+      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: false, hot: sp.tier === 'hot' });
+      occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
+      hitSpecs.push({ id: sp.id, x: px, y: py, r: spawnR });
+      if (sel) {
+        selSpec = {
+          px: px, py: py, r: spawnR,
+          text: String(sp.short || sp.name || '').toUpperCase(),
+          color: sp.tier === 'hot' ? '#ffe1b6' : '#fff3c4',
+          font: Math.max(8.5, Math.min(11, cssW * 0.034)),
+        };
+      }
+    }
+
+    if (selSpec) {
+      placeLabel(ctx, selSpec.px, selSpec.py, selSpec.r, selSpec.text, selSpec.color, selSpec.font,
+        mapRect, occupied, {
+          labelPadX: 4, labelPadY: 2, labelGap: 3, pillR: 2.4,
+          pillBg: 'rgba(20,14,8,0.9)', pillStroke: 'rgba(255,209,102,0.65)', pillLine: 0.9,
+        }, true, false);
+    }
+
+    // Frame.
+    ctx.save();
+    ctx.strokeStyle = '#b6964c';
+    ctx.lineWidth = 2;
+    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,238,190,0.5)';
+    ctx.lineWidth = 0.8;
+    roundRectPath(ctx, mapX + 2, mapY + 2, mapW - 4, mapH - 4, 1.4);
+    ctx.stroke();
+    ctx.restore();
+
+    canvasEl._dropLayout = { cssW: cssW, cssH: cssH, markers: hitSpecs };
+  }
+
+  function hitDropMap(canvasEl, clientX, clientY) {
+    if (!canvasEl) return null;
+    const layout = canvasEl._dropLayout;
+    const rect = canvasEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const scaleX = layout ? layout.cssW / rect.width : 1;
+    const scaleY = layout ? layout.cssH / rect.height : 1;
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    const markers = layout ? layout.markers : null;
+    if (!markers || !markers.length) return null;
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < markers.length; i++) {
+      const m = markers[i];
+      const d = Math.hypot(x - m.x, y - m.y);
+      const hitR = Math.max(20, m.r * 2.4);
+      if (d <= hitR && d < bestD) { bestD = d; best = m.id; }
+    }
+    return best;
+  }
+
   // ------------------------------------------------------------- list panel
   function refreshPanel() {
     if (!currentWorld || !countEl) return;
     const world = currentWorld;
-    const places = placesFor(world);
     const region = world.region || {};
+    const regionName = String(region.name || 'The Whispering Woods').toUpperCase();
+    const selectMode = mapMode === 'select';
+
+    if (selectMode) {
+      if (titleEl) titleEl.textContent = 'DROP POINT MAP';
+      if (kickerEl) kickerEl.textContent = 'PICK YOUR DROP POINT · ' + regionName;
+      const spawns = RS.SPAWN_POINTS || [];
+      countEl.textContent = spawns.length + ' drop points';
+      if (fillEl) fillEl.style.width = '100%';
+      if (xpEl) xpEl.textContent = 'SAFE / HOT RISK';
+      if (footEl) footEl.innerHTML = mapFootHtml();
+      if (!listEl) return;
+      const groups = [
+        { key: 'haven', label: 'SAFE CORE', icon: 'disc_spawn' },
+        { key: 'edge', label: 'EDGE · EASY', icon: 'disc_spawn' },
+        { key: 'hot', label: 'HOT ZONE · RISKY', icon: 'disc_hot' },
+      ];
+      let html = '';
+      for (let gi = 0; gi < groups.length; gi++) {
+        const g = groups[gi];
+        let groupHtml = '';
+        let count = 0;
+        for (let i = 0; i < spawns.length; i++) {
+          const sp = spawns[i];
+          if (sp.cat !== g.key) continue;
+          count++;
+          const risk = RS.SpawnPoints.riskOf(sp);
+          const sel = sp.id === mapSpawnId;
+          groupHtml += '<button class="map-row drop-row' + (sel ? ' selected' : '') + '" type="button" data-spawn-id="' + escHtml(sp.id) + '" aria-pressed="' + (sel ? 'true' : 'false') + '" title="' + escHtml(sp.name + ' — ' + risk.label + ': ' + (sp.hint || sp.desc || '')) + '">' +
+            '<span class="map-row-ico" style="color:' + escHtml(risk.color) + '">' + (RS.Icons ? RS.Icons.svg('disc_spawn') : '') + '</span>' +
+            '<span class="map-row-name">' + escHtml(sp.name) + '</span>' +
+            '<span class="drop-risk ' + risk.tier + '">' + escHtml(risk.label) + '</span>' +
+          '</button>';
+        }
+        if (!groupHtml) continue;
+        html += '<div class="map-group">' +
+          '<div class="map-group-head drop-group-head ' + g.key + '">' +
+            '<span class="map-group-ico">' + (RS.Icons ? RS.Icons.svg(g.icon) : '') + '</span>' +
+            '<span class="map-group-name">' + escHtml(g.label) + '</span>' +
+            '<span class="map-group-count">' + count + '</span>' +
+          '</div>' + groupHtml + '</div>';
+      }
+      listEl.innerHTML = html;
+      const rows = listEl.querySelectorAll('.drop-row');
+      for (let i = 0; i < rows.length; i++) {
+        rows[i].addEventListener('click', function () {
+          const id = this.getAttribute('data-spawn-id');
+          if (!id) return;
+          mapSpawnId = id;
+          if (mapOnPick) mapOnPick(id);
+          refreshPanel();
+          drawMap();
+        });
+      }
+      return;
+    }
+
+    // Raid / camp atlas: discovered places and progress.
+    const places = placesFor(world);
     if (titleEl) titleEl.textContent = 'WORLD MAP';
-    if (kickerEl) kickerEl.textContent = 'ATLAS OF ' + String(region.name || 'THE WHISPERING WOODS').toUpperCase();
+    if (kickerEl) kickerEl.textContent = 'ATLAS OF ' + regionName;
 
     let discovered = 0, xpTotal = 0;
     for (let i = 0; i < places.length; i++) {
@@ -776,6 +1408,7 @@
     countEl.textContent = discovered + ' / ' + places.length;
     if (fillEl) fillEl.style.width = (places.length ? (discovered / places.length) * 100 : 0) + '%';
     if (xpEl) xpEl.textContent = '+' + xpTotal + ' XP';
+    if (footEl) footEl.innerHTML = mapFootHtml();
 
     if (!listEl) return;
     let html = '';
@@ -822,13 +1455,18 @@
   }
 
   // ------------------------------------------------------------- open/close
-  function openMap(worldArg, playerArg) {
+  function openMap(worldArg, playerArg, opts) {
     if (mapOpen) return true;
     const game = window.__game;
     const scr = game ? game.screen : null;
-    if (!worldArg && scr !== 'raid' && scr !== 'base') return false;
+    const selectMode = !!(opts && opts.mode === 'select');
+    if (selectMode) {
+      if (scr !== 'select' && !worldArg) return false;
+    } else if (!worldArg && scr !== 'raid' && scr !== 'base') {
+      return false;
+    }
     const world = worldArg || (game && game.world) || (game && game.titleWorld);
-    const raidScreen = worldArg || scr === 'raid';
+    const raidScreen = !selectMode && (worldArg || scr === 'raid');
     const player = playerArg || (raidScreen && game ? game.player : null);
     if (!world || world.isDungeon || !world.minimap) return false;
     if (RS.UI && RS.UI.isPortraitLocked && RS.UI.isPortraitLocked()) return false;
@@ -842,7 +1480,13 @@
     mapOpen = true;
     currentWorld = world;
     currentPlayer = player || null;
+    currentRaid = raidScreen && game ? game.raid : null;
+    mapMode = selectMode ? 'select' : 'raid';
+    mapSpawnId = selectMode ? ((opts && opts.spawnId) || (RS.SpawnPoints ? RS.SpawnPoints.defaultId : null)) : null;
+    mapOnPick = selectMode && opts && opts.onPick ? opts.onPick : null;
+    mapHitTargets = [];
     selectedKey = null;
+    if (modal) modal.classList.toggle('map-select-mode', selectMode);
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
     layoutMap();
@@ -857,10 +1501,16 @@
     mapOpen = false;
     if (modal) {
       modal.classList.add('hidden');
+      modal.classList.remove('map-select-mode');
       modal.setAttribute('aria-hidden', 'true');
     }
     currentWorld = null;
     currentPlayer = null;
+    currentRaid = null;
+    mapMode = 'raid';
+    mapSpawnId = null;
+    mapOnPick = null;
+    mapHitTargets = [];
     selectedKey = null;
     if (RS.Audio && RS.Audio.uiClose) RS.Audio.uiClose();
     const game = window.__game;
@@ -871,6 +1521,16 @@
     if (mapOpen) { closeMap(); return false; }
     const game = window.__game;
     const scr = game ? game.screen : null;
+    if (scr === 'select') {
+      if (RS.Front && RS.Front.isConfirmOpen && RS.Front.isConfirmOpen()) return false;
+      const w = (game && game.titleWorld) || null;
+      const st = RS.Front && RS.Front.state ? RS.Front.state : null;
+      return openMap(w, null, {
+        mode: 'select',
+        spawnId: st ? st.spawnId : null,
+        onPick: function (id) { if (RS.Front && RS.Front.selectSpawn) RS.Front.selectSpawn(id); },
+      });
+    }
     if (scr && scr !== 'raid' && scr !== 'base') return false;
     return openMap();
   }
@@ -889,10 +1549,35 @@
     titleEl = document.getElementById('map-title');
     kickerEl = document.getElementById('map-kicker');
     headIcoEl = document.getElementById('map-head-ico');
+    legendEl = document.getElementById('map-legend');
+    footEl = modal ? modal.querySelector('.map-foot') : null;
     if (headIcoEl && RS.Icons && !headIcoEl.firstChild) headIcoEl.innerHTML = RS.Icons.svg('disc_map');
+    if (RS.Icons && modal) {
+      const badges = modal.querySelectorAll('[data-lg-ico]');
+      for (let i = 0; i < badges.length; i++) {
+        const name = badges[i].getAttribute('data-lg-ico');
+        if (name && !badges[i].firstChild) badges[i].innerHTML = RS.Icons.svg(name);
+      }
+    }
     if (closeBtn) closeBtn.addEventListener('click', function (e) { e.preventDefault(); closeMap(); });
     if (modal) modal.addEventListener('click', function (e) {
       if (e.target === modal) closeMap();
+    });
+    if (canvas) canvas.addEventListener('click', function (e) {
+      if (!mapOpen || mapMode !== 'select') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const cr = canvas.getBoundingClientRect();
+      const x = e.clientX - cr.left;
+      const y = e.clientY - cr.top;
+      const lr = legendRectCss();
+      if (lr && x >= lr.x && x <= lr.x + lr.w && y >= lr.y && y <= lr.y + lr.h) return;
+      const id = hitMapSpawn(x, y);
+      if (!id) return;
+      mapSpawnId = id;
+      if (mapOnPick) mapOnPick(id);
+      refreshPanel();
+      drawMap();
     });
 
     // Click / tap the minimap to open the atlas; 'M' toggles it, Esc closes.
@@ -944,7 +1629,7 @@
       if (isM) {
         const game = window.__game;
         const scr = game ? game.screen : null;
-        if (scr === 'raid' || scr === 'base') {
+        if (scr === 'raid' || scr === 'base' || scr === 'select') {
           e.preventDefault();
           e.stopPropagation();
           if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -989,6 +1674,8 @@
     toggleMap: toggleMap,
     isMapOpen: isMapOpen,
     drawMap: drawMap,
+    drawDropMap: drawDropMap,
+    hitDropMap: hitDropMap,
     getProgress: function (world) {
       const places = placesFor(world || currentWorld);
       let n = 0, total = 0, xp = 0;

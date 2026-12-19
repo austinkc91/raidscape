@@ -624,7 +624,7 @@
   // =====================================================================
   // World
   // =====================================================================
-  function World(seed, region, modifier) {
+  function World(seed, region, modifier, opts) {
     seed = (seed >>> 0) || 1;
     this.seed = seed;
     this.region = region || (RS.Regions && RS.Regions.get ? RS.Regions.get('isle') : null) || {
@@ -642,7 +642,27 @@
     this.tiles = new Uint8Array(COLS * ROWS);
     this.props = [];
     this.colliders = [];
-    this.spawn = { x: this.region.spawn.x, y: this.region.spawn.y };
+
+    // Drop-in spawn: the raid opens at the chosen point (`world.spawn`), not
+    // always the region's RS.SPAWN. Combat, loot and the map all read
+    // `world.spawn`; the danger gradient stays centred on the RS.SPAWN hub.
+    let spawnSrc = null;
+    let spawnId = null;
+    if (opts) {
+      if (opts.spawn && typeof opts.spawn.x === 'number' && typeof opts.spawn.y === 'number') {
+        spawnSrc = opts.spawn;
+        spawnId = opts.spawn.id || null;
+      }
+      if (!spawnSrc && opts.spawnId && RS.SpawnPoints) {
+        spawnSrc = RS.SpawnPoints.get(opts.spawnId);
+        spawnId = spawnSrc.id;
+      }
+    }
+    if (!spawnSrc) spawnSrc = this.region.spawn || RS.SPAWN;
+    if (!spawnId && RS.SpawnPoints && spawnSrc.x === RS.SPAWN.x && spawnSrc.y === RS.SPAWN.y) spawnId = 'haven';
+    this.spawn = { x: spawnSrc.x, y: spawnSrc.y };
+    this.spawnId = spawnId;
+    this.spawnRisk = RS.SpawnPoints ? RS.SpawnPoints.riskOf(spawnSrc) : null;
     this.zones = this.region.zones;
     this.buildings = this.region.buildings;
     this.packCamps = this.region.packCamps;
@@ -3605,8 +3625,11 @@
   };
 
   // ---------------------------------------------------------------- minimap
-  World.prototype._buildMinimap = function () {
-    const SIZE = 160;
+  // Build a minimap sheet at the given pixel size. The HUD minimap uses a 160px
+  // sheet; the full world-map atlas lazily builds a 960px sheet so the map stays
+  // crisp when stretched into the modal.
+  World.prototype._buildMinimapSheet = function (SIZE) {
+    SIZE = SIZE || 160;
     // Fit the world into the square, preserving aspect ratio (whichever axis
     // is longer sets the scale). The map is centred horizontally and vertically.
     const S = SIZE / Math.max(WW, WH);
@@ -4134,15 +4157,29 @@
       c.stroke();
     }
 
-    // Store geometry used by the HUD minimap to place overlays.
-    this.minimapS = S;
-    this.minimapX0 = X0;
-    this.minimapY0 = Y0;
-    this.minimap = cv;
+    return { canvas: cv, S: S, X0: X0, Y0: Y0 };
+  };
+
+  World.prototype._buildMinimap = function () {
+    const sheet = this._buildMinimapSheet(160);
+    this.minimapS = sheet.S;
+    this.minimapX0 = sheet.X0;
+    this.minimapY0 = sheet.Y0;
+    this.minimap = sheet.canvas;
+    this._atlasSheet = null;
+  };
+
+  // High-resolution sheet for the full world-map atlas / drop-point picker.
+  // Built lazily once per world and cached.
+  World.prototype.atlasSheet = function () {
+    if (this._atlasSheet) return this._atlasSheet;
+    const sheet = this._buildMinimapSheet(960);
+    this._atlasSheet = sheet;
+    return sheet;
   };
 
   RS.World = World;
-  RS.World.generate = function (seed, region, modifier) { return new World(seed, region, modifier); };
+  RS.World.generate = function (seed, region, modifier, opts) { return new World(seed, region, modifier, opts); };
   RS.World.PLAY_MARGIN = PLAY_MARGIN;
   RS.World.pathNear = pathNear;
 })();
