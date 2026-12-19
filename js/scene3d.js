@@ -18,7 +18,8 @@
   const BASE_DIST = 1085;
   const PLAYER_H = 174;   // hooded head top of the articulated rig (world px)
   const WATER_Y = -14;
-  const CELL = 240;
+  const CELL = 120;
+  const ROAD_CELL = 240;
   const CHUNK = 3000;
 
   // ---------------------------------------------------------------- fallback
@@ -879,17 +880,16 @@
       mats: {}
     };
     _ATLAS.mats.mesh = makeAtlasMat('mesh');
+    _ATLAS.mats['mesh-blend'] = makeAtlasMat('mesh-blend');
     _ATLAS.mats.sway = makeAtlasMat('sway');
     _ATLAS.mats['sway-fade'] = makeAtlasMat('sway-fade');
     return _ATLAS;
   }
 
-  function atlasFragmentPatch(frag) {
+  function atlasUvHelpers() {
     const inset = _ATLAS.insetLit, insetHi = _ATLAS.insetHiLit;
-    const atlasFn = [
-      'varying float vRsTile;',
-      'vec2 rsAtlasUv( vec2 raw ) {',
-      '  float t = vRsTile;',
+    return [
+      'vec2 rsAtlasUv( vec2 raw, float t ) {',
       '  float cx = mod( t, 4.0 );',
       '  float cy = floor( t / 4.0 );',
       '  vec2 origin = vec2( cx * 0.25, 0.75 - cy * 0.25 );',
@@ -898,25 +898,26 @@
       '  return origin + vec2( 0.025, 0.025 ) + f * 0.2;',
       '}'
     ].join('\n');
-    const mapChunk = [
-      '#ifdef USE_MAP',
-      '  vec4 sampledDiffuseColor = texture2D( map, rsAtlasUv( vUv ) );',
-      '  diffuseColor *= sampledDiffuseColor;',
-      '#endif'
-    ].join('\n');
-    const roughChunk = [
-      'float roughnessFactor = roughness;',
-      '#ifdef USE_ROUGHNESSMAP',
-      '  vec4 texelRoughness = texture2D( roughnessMap, rsAtlasUv( vUv ) );',
-      '  roughnessFactor *= texelRoughness.g;',
-      '#endif'
-    ].join('\n');
+  }
+
+  function atlasBumpHelpers(blend) {
     const bumpChunk = [
       '#ifdef USE_BUMPMAP',
       'uniform sampler2D bumpMap;',
       'uniform float bumpScale;',
       'vec2 dHdxy_fwd() {',
-      '  float H = texture2D( bumpMap, rsAtlasUv( vUv ) ).x;',
+      blend
+        ? '  vec2 rsUvH1 = rsAtlasUv( vUv, floor( vRsTile + 0.5 ) );'
+        : '',
+      blend
+        ? '  vec2 rsUvH2 = rsAtlasUv( vUv, floor( vRsTile2 + 0.5 ) );'
+        : '',
+      blend
+        ? '  float rsMixH = clamp( vRsBlend, 0.0, 1.0 );'
+        : '',
+      blend
+        ? '  float H = mix( texture2D( bumpMap, rsUvH1 ).x, texture2D( bumpMap, rsUvH2 ).x, rsMixH );'
+        : '  float H = texture2D( bumpMap, rsAtlasUv( vUv, vRsTile ) ).x;',
       '  vec2 g = vec2( dFdx( H ), dFdy( H ) );',
       '  return g * bumpScale;',
       '}',
@@ -931,7 +932,56 @@
       '  return normalize( abs( fDet ) * surf_norm - vGrad );',
       '}',
       '#endif'
-    ].join('\n');
+    ].filter(function (line) { return line !== ''; }).join('\n');
+    return bumpChunk;
+  }
+
+  // Patch the standard atlas shader chunks. `blend` adds a second tile layer
+  // (`aTile2`, `aBlend`) so ground surfaces smoothly mix grass, dirt, rock,
+  // mud and sand at pixel level instead of switching tiles per triangle.
+  function atlasFragmentPatch(frag, blend) {
+    const helpers = atlasUvHelpers();
+    let atlasFn;
+    let mapChunk, roughChunk, bumpChunk;
+    if (!blend) {
+      atlasFn = 'varying float vRsTile;\n' + helpers;
+      mapChunk = [
+        '#ifdef USE_MAP',
+        '  vec4 sampledDiffuseColor = texture2D( map, rsAtlasUv( vUv, vRsTile ) );',
+        '  diffuseColor *= sampledDiffuseColor;',
+        '#endif'
+      ].join('\n');
+      roughChunk = [
+        'float roughnessFactor = roughness;',
+        '#ifdef USE_ROUGHNESSMAP',
+        '  vec4 texelRoughness = texture2D( roughnessMap, rsAtlasUv( vUv, vRsTile ) );',
+        '  roughnessFactor *= texelRoughness.g;',
+        '#endif'
+      ].join('\n');
+    } else {
+      atlasFn = 'varying float vRsTile;\nvarying float vRsTile2;\nvarying float vRsBlend;\n' + helpers;
+      mapChunk = [
+        '#ifdef USE_MAP',
+        '  vec2 rsUvM1 = rsAtlasUv( vUv, floor( vRsTile + 0.5 ) );',
+        '  vec2 rsUvM2 = rsAtlasUv( vUv, floor( vRsTile2 + 0.5 ) );',
+        '  float rsMixM = clamp( vRsBlend, 0.0, 1.0 );',
+        '  vec4 sampledDiffuseColor = mix( texture2D( map, rsUvM1 ), texture2D( map, rsUvM2 ), rsMixM );',
+        '  diffuseColor *= sampledDiffuseColor;',
+        '#endif'
+      ].join('\n');
+      roughChunk = [
+        'float roughnessFactor = roughness;',
+        '#ifdef USE_ROUGHNESSMAP',
+        '  vec2 rsUvR1 = rsAtlasUv( vUv, floor( vRsTile + 0.5 ) );',
+        '  vec2 rsUvR2 = rsAtlasUv( vUv, floor( vRsTile2 + 0.5 ) );',
+        '  float rsMixR = clamp( vRsBlend, 0.0, 1.0 );',
+        '  float r1 = texture2D( roughnessMap, rsUvR1 ).g;',
+        '  float r2 = texture2D( roughnessMap, rsUvR2 ).g;',
+        '  roughnessFactor *= mix( r1, r2, rsMixR );',
+        '#endif'
+      ].join('\n');
+    }
+    bumpChunk = atlasBumpHelpers(blend);
     return frag
       .replace('#include <common>', '#include <common>\n' + atlasFn)
       .replace('#include <map_fragment>', mapChunk)
@@ -941,6 +991,7 @@
 
   function makeAtlasMat(variant) {
     const sway = variant === 'sway' || variant === 'sway-fade';
+    const blend = variant === 'mesh-blend';
     const transparent = variant === 'sway-fade';
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -956,13 +1007,18 @@
     });
     mat.onBeforeCompile = function (shader) {
       let vHead = '#include <common>\nattribute float aTile;\nvarying float vRsTile;';
+      if (blend) {
+        vHead += '\nattribute float aTile2;\nattribute float aBlend;\nvarying float vRsTile2;\nvarying float vRsBlend;';
+      }
       if (sway) {
         shader.uniforms.uSwayTime = SWAY_TIME;
         vHead += '\nuniform float uSwayTime;\nattribute float aFlex;';
       }
+      let uvSet = 'vRsTile = aTile;';
+      if (blend) uvSet += '\nvRsTile2 = aTile2;\nvRsBlend = aBlend;';
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', vHead)
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRsTile = aTile;');
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n' + uvSet);
       if (sway) {
         shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', [
           '#include <begin_vertex>',
@@ -975,7 +1031,7 @@
           'transformed.z += swayAmp * aFlex * 0.5;'
         ].join('\n'));
       }
-      shader.fragmentShader = atlasFragmentPatch(shader.fragmentShader);
+      shader.fragmentShader = atlasFragmentPatch(shader.fragmentShader, blend);
     };
     mat.customProgramCacheKey = function () { return 'rs-atlas-' + variant; };
     return mat;
@@ -1011,35 +1067,65 @@
     return mat;
   }
 
-  // Sparkling water material: vertex ripples + animated glint bands in the
-  // fragment stage. Vertices live in world coordinates (mesh sits at origin).
+  // Living water material: translucent rippling water with pixel-level
+  // shimmering sun glints, a soft fresnel sky tint and shoreline foam.
+  // Vertex attributes: `aWave` (ripple amplitude multiplier) and `aFoam`
+  // (shoreline foam proximity, 1 at the bank edge).
   function makeWaterMat() {
-    const mat = new THREE.MeshLambertMaterial({
-      vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false
+    const mat = new THREE.MeshPhongMaterial({
+      vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false,
+      specular: new THREE.Color(0x000000), shininess: 1, side: THREE.FrontSide
     });
     mat.onBeforeCompile = function (shader) {
       shader.uniforms.uWaterTime = WATER_TIME;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;')
+        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nattribute float aWave;\nattribute float aFoam;\nvarying vec2 vWaterXZ;\nvarying vec3 vWorldPos;\nvarying float vFoam;')
         .replace('#include <begin_vertex>', [
           '#include <begin_vertex>',
           'vWaterXZ = position.xz;',
+          'vWorldPos = position;',
+          'vFoam = aFoam;',
           'float wt = uWaterTime;',
+          'float wa = aWave;',
           'float w1 = sin(position.x * 0.0105 + position.z * 0.0072 + wt * 1.45);',
           'float w2 = sin(position.x * 0.021 - position.z * 0.0185 - wt * 0.95);',
           'float w3 = sin(position.x * 0.004 - position.z * 0.005 + wt * 0.6);',
-          'transformed.y += w1 * 0.75 + w2 * 0.32 + w3 * 0.45;'
+          'transformed.y += (w1 * 1.35 + w2 * 0.7 + w3 * 0.9) * wa * (1.0 - 0.82 * aFoam);'
         ].join('\n'));
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;')
+        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;\nvarying vec3 vWorldPos;\nvarying float vFoam;')
         .replace('#include <color_fragment>', [
           '#include <color_fragment>',
           'float wt = uWaterTime;',
-          'float s1 = sin(vWaterXZ.x * 0.036 + vWaterXZ.y * 0.021 + wt * 1.9) * 0.5 + 0.5;',
-          'float s2 = sin(vWaterXZ.x * 0.017 - vWaterXZ.y * 0.030 - wt * 1.3 + 1.7) * 0.5 + 0.5;',
+          'vec2 wxz = vWaterXZ;',
+          'float c1 = cos(wxz.x * 0.0105 + wxz.y * 0.0072 + wt * 1.45);',
+          'float c2 = cos(wxz.x * 0.021 - wxz.y * 0.0185 - wt * 0.95);',
+          'float c3 = cos(wxz.x * 0.004 - wxz.y * 0.005 + wt * 0.6);',
+          'vec2 slope = vec2(c1 * 0.0142 + c2 * 0.0147 + c3 * 0.0032, c1 * 0.0097 - c2 * 0.0130 - c3 * 0.0040);',
+          'float cr1 = cos(wxz.x * 0.058 + wxz.y * 0.042 + wt * 2.2);',
+          'float cr2 = cos(wxz.x * 0.031 - wxz.y * 0.049 - wt * 1.7 + 2.1);',
+          'slope += vec2(cr1 * 0.0175, cr2 * 0.0142);',
+          'vec3 nrm = normalize(vec3(-slope.x * 3.4, 1.0, -slope.y * 3.4));',
+          'vec3 viewDir = normalize(cameraPosition - vWorldPos);',
+          'vec3 sunDir = normalize(vec3(0.42, 0.83, -0.23));',
+          'vec3 halfDir = normalize(sunDir + viewDir);',
+          'float spec = pow(max(dot(nrm, halfDir), 0.0), 36.0);',
+          'vec3 col = diffuseColor.rgb;',
+          'col *= 0.94 + 0.12 * (sin(wxz.x * 0.012 + wxz.y * 0.009 + wt * 1.1) * 0.5 + 0.5);',
+          'float fres = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 2.4);',
+          'col = mix(col, vec3(0.34, 0.62, 0.86), fres * 0.28);',
+          'float s1 = sin(wxz.x * 0.036 + wxz.y * 0.021 + wt * 1.9) * 0.5 + 0.5;',
+          'float s2 = sin(wxz.x * 0.017 - wxz.y * 0.030 - wt * 1.3 + 1.7) * 0.5 + 0.5;',
           'float glint = smoothstep(0.62, 0.95, s1 * s2 * 1.35);',
-          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.14 + vec3(0.09, 0.16, 0.14), glint);',
-          'diffuseColor.rgb *= 0.94 + 0.10 * (sin(vWaterXZ.x * 0.012 + vWaterXZ.y * 0.009 + wt * 1.1) * 0.5 + 0.5);'
+          'col += vec3(1.0, 0.96, 0.82) * spec * 0.62;',
+          'col = mix(col, col * 1.16 + vec3(0.10, 0.16, 0.12), glint * 0.8);',
+          'float foamWave = 0.5 + 0.5 * sin(wxz.x * 0.055 + wxz.y * 0.043 + wt * 2.3);',
+          'float foamWave2 = 0.5 + 0.5 * sin(wxz.x * 0.11 - wxz.y * 0.087 - wt * 3.1);',
+          'float foam = clamp(vFoam + foamWave * 0.26 + foamWave2 * 0.10 - 0.12, 0.0, 1.0);',
+          'foam = smoothstep(0.38, 0.92, foam);',
+          'col = mix(col, vec3(0.96, 0.99, 0.98), foam * 0.9);',
+          'diffuseColor.rgb = col;',
+          'diffuseColor.a = clamp(0.66 + 0.20 * foam + 0.08 * glint, 0.0, 1.0);'
         ].join('\n'));
     };
     mat.customProgramCacheKey = function () { return 'rs-water'; };
@@ -1065,6 +1151,39 @@
   const BIOME_IDS = ['pines', 'highlands', 'mirebog', 'ruins', 'shore'];
   const BIOME_PARAMS = BIOME_IDS.map(function (id) { return BIOME_LOOK[id]; });
 
+  // Working-space linear copies of palette hexes, cached once (authored sRGB
+  // colours are converted to linear at load so the terrain mesh can blend
+  // them without re-parsing CSS strings on every node).
+  const _linCache = {};
+  function linHex(hex) {
+    let c = _linCache[hex];
+    if (!c) {
+      const col = new THREE.Color();
+      col.setStyle(hex);
+      c = _linCache[hex] = [col.r, col.g, col.b];
+    }
+    return c;
+  }
+  // Overlay tile ids / tint colours: dirt, mud, stone (rock), sand, moss, grass.
+  const OVERLAY_TILE = [TILE.dirt, TILE.mud, TILE.stone, TILE.sand, TILE.moss, TILE.grass];
+  const OVERLAY_TINT = [
+    linHex('#a0703f'), linHex('#7d6b45'), linHex('#9ca1a0'),
+    linHex('#e7cd86'), linHex('#6b9745'), linHex('#5a9a3e')
+  ];
+  const TINT_DIRT = linHex('#a97844');
+  const TINT_RIVER_SAND = linHex('#ecd08a');
+  const TINT_LAKE_SAND = linHex('#f0d586');
+  const TINT_CREEK_BANK = linHex('#a8955a');
+  const TINT_MOSS = linHex('#6b9745');
+  const TINT_WET = linHex('#7f7a48');
+  const TINT_ROAD = linHex('#b08a52');
+
+  function biomeGroundTile(id) {
+    if (id === 'shore') return TILE.sand;
+    if (id === 'ruins') return TILE.stone;
+    return TILE.grass;
+  }
+
   // Polygons + per-polygon edge arrays for signed-distance blending.
   let BIOME_POLYS = null;
   function initBiomePolys() {
@@ -1083,7 +1202,13 @@
           l2: (c[0] - a[0]) * (c[0] - a[0]) + (c[1] - a[1]) * (c[1] - a[1])
         });
       }
-      BIOME_POLYS.push({ id: b.id, edges: edges, look: BIOME_LOOK[b.id] || BIOME_LOOK.pines });
+      const look = BIOME_LOOK[b.id] || BIOME_LOOK.pines;
+      BIOME_POLYS.push({
+        id: b.id, edges: edges, look: look,
+        pal: look.colors.map(linHex),
+        dirtLin: linHex(look.dirt),
+        groundTile: biomeGroundTile(b.id)
+      });
     }
   }
 
@@ -1290,14 +1415,232 @@
     return false;
   }
 
+  // ---- sculpted ponds (visual water basins in the mirebog) -----------------
+  // Ponds are placed deterministically inside the mirebog biome: sunken
+  // elliptical basins carved into the terrain with a raised rim, a flat water
+  // disc and reeds/rocks along the bank.
+  let PONDS = null;
+  function pondDistance(p, x, y) {
+    const dx = x - p.x, dy = y - p.y;
+    const lx = dx * p.cs + dy * p.sn;
+    const ly = -dx * p.sn + dy * p.cs;
+    const nx = lx / p.rx, ny = ly / p.ry;
+    const n = Math.sqrt(nx * nx + ny * ny);
+    return (n - 1) * Math.min(p.rx, p.ry);
+  }
+  function pondNorm(p, x, y) {
+    const dx = x - p.x, dy = y - p.y;
+    const lx = dx * p.cs + dy * p.sn;
+    const ly = -dx * p.sn + dy * p.cs;
+    const nx = lx / p.rx, ny = ly / p.ry;
+    return Math.sqrt(nx * nx + ny * ny);
+  }
+  function pondNearInfo(x, y) {
+    if (!PONDS || !PONDS.length) return null;
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < PONDS.length; i++) {
+      const p = PONDS[i];
+      const m = Math.max(p.rx, p.ry) * 1.6 + 40;
+      if (x < p.x - m || x > p.x + m || y < p.y - m || y > p.y + m) continue;
+      const d = pondDistance(p, x, y);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    if (!best || bestD > Math.max(best.rx, best.ry) * 1.4) return null;
+    return { p: best, d: bestD, n: pondNorm(best, x, y) };
+  }
+  function pondDist(x, y) {
+    if (!PONDS || !PONDS.length) return Infinity;
+    let minD = Infinity;
+    for (let i = 0; i < PONDS.length; i++) {
+      const p = PONDS[i];
+      const m = Math.max(p.rx, p.ry) * 1.6 + 40;
+      if (x < p.x - m || x > p.x + m || y < p.y - m || y > p.y + m) continue;
+      const d = pondDistance(p, x, y);
+      if (d < minD) minD = d;
+    }
+    return minD;
+  }
+  function pondNormAt(x, y) {
+    if (!PONDS || !PONDS.length) return 0;
+    let best = 0;
+    for (let i = 0; i < PONDS.length; i++) {
+      const p = PONDS[i];
+      const m = Math.max(p.rx, p.ry) * 1.6 + 40;
+      if (x < p.x - m || x > p.x + m || y < p.y - m || y > p.y + m) continue;
+      const n = pondNorm(p, x, y);
+      if (n < 1.6 && n > best) best = n;
+    }
+    return best;
+  }
+  function pondTintAt(x, y, out) {
+    if (!PONDS || !PONDS.length) return false;
+    const pi = pondNearInfo(x, y);
+    if (!pi || pi.n > 1.55) return false;
+    out[0] = pi.p;
+    return true;
+  }
+
+  function initPonds(world) {
+    PONDS = [];
+    if (!world || world.isDungeon) return;
+    if (!RS.Biomes || !RS.Biomes.get || !RS.Biomes.inPoly) return;
+    const biome = RS.Biomes.get('mirebog');
+    if (!biome || !biome.poly) return;
+    const inPoly = RS.Biomes.inPoly;
+    const lake = RS.LAKE;
+    const seed = world.seed || 1;
+    const cand = [
+      [1550, 11150, 235, 150, 0.32],
+      [3450, 9900, 200, 132, -0.38],
+      [2700, 14350, 250, 160, 0.18],
+      [900, 14400, 170, 118, -0.55],
+      [4450, 14250, 185, 128, 0.72],
+      [1400, 12700, 150, 110, 0.12],
+      [5200, 13300, 190, 124, -0.22],
+      [3650, 12000, 160, 112, 0.44],
+      [600, 10100, 190, 125, -0.3],
+      [2200, 9200, 210, 135, 0.4],
+      [4900, 9600, 200, 128, -0.15],
+      [7300, 9500, 190, 125, 0.5],
+      [1750, 14600, 200, 130, 0.25],
+      [3300, 15200, 210, 135, -0.35]
+    ];
+    const props = world.props || [];
+    const pois = world.pois || [];
+    for (let i = 0; i < cand.length; i++) {
+      const c = cand[i];
+      const x = c[0] + (hash(i, 1, seed) - 0.5) * 160;
+      const y = c[1] + (hash(i, 2, seed) - 0.5) * 160;
+      const rx = c[2], ry = c[3], rot = c[4];
+      // Must sit fully inside the mirebog biome.
+      if (!inPoly(biome.poly, x, y)) continue;
+      if (!inPoly(biome.poly, x + rx * 1.35, y) || !inPoly(biome.poly, x - rx * 1.35, y) ||
+          !inPoly(biome.poly, x, y + ry * 1.35) || !inPoly(biome.poly, x, y - ry * 1.35)) continue;
+      // roadDist() clamps at ROAD_RANGE, so scan the sampled road points
+      // directly for a wide clearance test around the pond.
+      {
+        const clear = rx + 300;
+        const clear2 = clear * clear;
+        let roadClash = false;
+        for (let ci = 0; ci < ROAD_GRID.length; ci++) {
+          const cell = ROAD_GRID[ci];
+          if (!cell) continue;
+          for (let k = 0; k < cell.length; k += 2) {
+            const dx = cell[k] - x, dy = cell[k + 1] - y;
+            if (dx * dx + dy * dy < clear2) { roadClash = true; break; }
+          }
+          if (roadClash) break;
+        }
+        if (roadClash) continue;
+      }
+      if (RS.RIVER && RIVER_SEGS && RIVER_SEGS.length && riverDist(x, y) < rx + 300) continue;
+      if (lake && lakeDist(x, y) < rx + 320) continue;
+      if (CREEK_SEGS && CREEK_SEGS.length) {
+        const ci = creekNearInfo(x, y);
+        if (ci && ci.d < rx + ci.hw + ci.shore + 60) continue;
+      }
+      if (world.nearLandmark && world.nearLandmark(x, y, 140)) continue;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const p = { x: x, y: y, rx: rx, ry: ry, rot: rot, cs: cs, sn: sn };
+      let clash = false;
+      for (let k = 0; k < pois.length; k++) {
+        const q = pois[k];
+        if (Math.hypot(q.x - x, q.y - y) < rx + 220) { clash = true; break; }
+      }
+      if (clash) continue;
+      for (let k = 0; k < PONDS.length; k++) {
+        const q = PONDS[k];
+        if (Math.hypot(q.x - x, q.y - y) < (rx + q.rx) + 420) { clash = true; break; }
+      }
+      if (clash) continue;
+      // Keep ponds clear of flagstone pads / outcrops so the flat pad mesh
+      // never cuts a hole through the carved basin.
+      const patches = world.floorPatches || [];
+      for (let k = 0; k < patches.length; k++) {
+        const e = patches[k];
+        if (!e || e.kind === 'bridge' || e.town) continue;
+        const pr = Math.max(e.rx || 0, e.ry || 0);
+        const dx = e.x - x, dy = e.y - y;
+        const lx = dx * cs + dy * sn;
+        const ly = -dx * sn + dy * cs;
+        if (Math.abs(lx) < rx + pr + 24 && Math.abs(ly) < ry + pr + 24) { clash = true; break; }
+      }
+      if (clash) continue;
+      const mudPools = world.mudPools || [];
+      for (let k = 0; k < mudPools.length; k++) {
+        const m = mudPools[k];
+        if (Math.hypot(m.x - x, m.y - y) < rx + 130) { clash = true; break; }
+      }
+      if (clash) continue;
+      for (let k = 0; k < props.length; k++) {
+        const pr = props[k];
+        if (!pr || pr.fireOnly) continue;
+        if (pondNorm(p, pr.x, pr.y) < 1.16) { clash = true; break; }
+      }
+      if (clash) continue;
+      p.level = computeBase(x, y) - 5.0;
+      PONDS.push(p);
+    }
+  }
+
+  // Coarse indexes for the terrain-height pass: mud pools (240px cells) and
+  // flagstone pads (480px cells) so each grid corner tests only nearby shapes.
+  const MUD_CELL = 240;
+  let MUD_COLS = 0, MUD_ROWS = 0, MUD_GRID = null;
+  const PAD_CELL = 480;
+  let PAD_COLS = 0, PAD_ROWS = 0, PAD_GRID = null;
+  function buildTerrainIndexes(world) {
+    const w = world.w, h = world.h;
+    MUD_COLS = Math.ceil(w / MUD_CELL); MUD_ROWS = Math.ceil(h / MUD_CELL);
+    MUD_GRID = new Array(MUD_COLS * MUD_ROWS);
+    const pools = world.mudPools || [];
+    for (let i = 0; i < pools.length; i++) {
+      const p = pools[i];
+      const r = Math.max(p.rx, p.ry);
+      const x0 = clamp(Math.floor((p.x - r) / MUD_CELL), 0, MUD_COLS - 1);
+      const x1 = clamp(Math.floor((p.x + r) / MUD_CELL), 0, MUD_COLS - 1);
+      const y0 = clamp(Math.floor((p.y - r) / MUD_CELL), 0, MUD_ROWS - 1);
+      const y1 = clamp(Math.floor((p.y + r) / MUD_CELL), 0, MUD_ROWS - 1);
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gx = x0; gx <= x1; gx++) {
+          const idx = gy * MUD_COLS + gx;
+          let cell = MUD_GRID[idx];
+          if (!cell) { cell = []; MUD_GRID[idx] = cell; }
+          cell.push(p);
+        }
+      }
+    }
+    PAD_COLS = Math.ceil(w / PAD_CELL); PAD_ROWS = Math.ceil(h / PAD_CELL);
+    PAD_GRID = new Array(PAD_COLS * PAD_ROWS);
+    const patches = world.floorPatches || [];
+    for (let i = 0; i < patches.length; i++) {
+      const e = patches[i];
+      if (!e || e.kind === 'bridge') continue;
+      const r = Math.max(e.rx || 0, e.ry || 0) * 1.25 + 1;
+      if (r <= 1) continue;
+      const x0 = clamp(Math.floor((e.x - r) / PAD_CELL), 0, PAD_COLS - 1);
+      const x1 = clamp(Math.floor((e.x + r) / PAD_CELL), 0, PAD_COLS - 1);
+      const y0 = clamp(Math.floor((e.y - r) / PAD_CELL), 0, PAD_ROWS - 1);
+      const y1 = clamp(Math.floor((e.y + r) / PAD_CELL), 0, PAD_ROWS - 1);
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gx = x0; gx <= x1; gx++) {
+          const idx = gy * PAD_COLS + gx;
+          let cell = PAD_GRID[idx];
+          if (!cell) { cell = []; PAD_GRID[idx] = cell; }
+          cell.push(e);
+        }
+      }
+    }
+  }
+
   // Road index: sampled road points in a coarse grid for fast proximity tests.
   const ROAD_TOL = 120;
   const ROAD_BLEND = 110;
   const ROAD_RANGE = ROAD_TOL + ROAD_BLEND;   // 230 < CELL so 1-cell neighbours suffice
   let ROAD_COLS = 100, ROAD_ROWS = 67, ROAD_GRID = null;
   function buildRoadIndex(world) {
-    ROAD_COLS = Math.ceil(world.w / CELL);
-    ROAD_ROWS = Math.ceil(world.h / CELL);
+    ROAD_COLS = Math.ceil(world.w / ROAD_CELL);
+    ROAD_ROWS = Math.ceil(world.h / ROAD_CELL);
     ROAD_GRID = new Array(ROAD_COLS * ROAD_ROWS);
     const paths = world.paths || [];
     for (let pi = 0; pi < paths.length; pi++) {
@@ -1312,8 +1655,8 @@
         for (let j = 0; j <= n; j++) {
           const t = j / n;
           const px = a[0] + dx * t, py = a[1] + dy * t;
-          const cx = clamp(Math.floor(px / CELL), 0, ROAD_COLS - 1);
-          const cy = clamp(Math.floor(py / CELL), 0, ROAD_ROWS - 1);
+          const cx = clamp(Math.floor(px / ROAD_CELL), 0, ROAD_COLS - 1);
+          const cy = clamp(Math.floor(py / ROAD_CELL), 0, ROAD_ROWS - 1);
           const idx = cy * ROAD_COLS + cx;
           let cell = ROAD_GRID[idx];
           if (!cell) { cell = []; ROAD_GRID[idx] = cell; }
@@ -1321,11 +1664,13 @@
         }
       }
     }
+    initPonds(world);
+    buildTerrainIndexes(world);
   }
   function roadDist(x, y) {
     if (!ROAD_GRID) return Infinity;
-    const cx = clamp(Math.floor(x / CELL), 0, ROAD_COLS - 1);
-    const cy = clamp(Math.floor(y / CELL), 0, ROAD_ROWS - 1);
+    const cx = clamp(Math.floor(x / ROAD_CELL), 0, ROAD_COLS - 1);
+    const cy = clamp(Math.floor(y / ROAD_CELL), 0, ROAD_ROWS - 1);
     const d2Lim = ROAD_RANGE * ROAD_RANGE;
     let minD2 = d2Lim;
     for (let gy = Math.max(0, cy - 1); gy <= Math.min(ROAD_ROWS - 1, cy + 1); gy++) {
@@ -1352,7 +1697,8 @@
   function padHeightFor(x, y) { return computeBase(x, y) + 0.4; }
 
   // Height field for the terrain grid corners. Order: biome base → road
-  // flattening → river/lake carving → bridge deck → flagstone pads → mud.
+  // flattening → creek channels → sculpted river/lake banks → pond basins →
+  // bridge deck → flagstone pads → mud sag.
   let _bridgeH = null;
   function computeHeight(x, y, world) {
     if (world && world.isDungeon) return 0;
@@ -1363,47 +1709,91 @@
     const rw = roadWeight(x, y);
     if (rw > 0) h = h * (1 - rw) + smoothH * rw;
 
-    // Creek channels: shallow winding streams sunk ~6px into the terrain
-    // (dampened under road ribbons so crossings stay flat for the footbridge).
+    // Tributary creek channels: a shallow winding stream sunk into the ground
+    // with soft shoulders; dampened under road ribbons so crossings stay flat.
     if (CREEK_SEGS && CREEK_SEGS.length) {
       const ci = creekNearInfo(x, y);
       if (ci) {
+        const inner = ci.hw * 0.58;
         let dip = 0;
-        if (ci.d <= ci.hw) dip = 6.0;
-        else if (ci.d < ci.hw + ci.shore) dip = 6.0 * (1 - smoothstep((ci.d - ci.hw) / ci.shore));
+        if (ci.d <= inner) dip = 6.4;
+        else if (ci.d <= ci.hw) dip = 6.4 - 0.6 * smoothstep((ci.d - inner) / (ci.hw - inner));
+        else if (ci.d < ci.hw + ci.shore) dip = 5.8 * (1 - smoothstep((ci.d - ci.hw) / ci.shore));
         if (dip > 0) h -= dip * (1 - rw * 0.9);
       }
     }
 
-    // River channel + banks.
+    // River channel: carved bed shelf, a quick-rising bank rim at least 1.8px
+    // above the waterline (so the water never floats over low bog ground) and
+    // a soft organic blend back into the surrounding terrain.
     const river = RS.RIVER;
     if (river && RIVER_SEGS && RIVER_SEGS.length) {
       const d = riverDist(x, y);
       const hw = river.halfWidth || 150;
       const shore = river.shoreWidth || 90;
-      const bedInner = hw - 40;
-      if (d <= bedInner) h = -28;
-      else if (d <= hw) {
-        const t = smoothstep((d - bedInner) / 40);
-        h = -28 + (-15 + 28) * t;
-      } else if (d < hw + shore) {
-        const t = smoothstep((d - hw) / shore);
-        h = -15 + (h + 15) * t;
+      const bedInner = hw - 36;
+      const rimW = 70;
+      const platW = 120;   // crest bench wide enough that the 120px mesh grid always samples it
+      const bedY = WATER_Y - 13.2;
+      const shelfY = WATER_Y - 1.4;
+      const crest = Math.max(h, WATER_Y + 2.2);
+      if (d <= bedInner) {
+        h = bedY;
+      } else if (d <= hw) {
+        const t = smoothstep((d - bedInner) / 36);
+        h = bedY + (shelfY - bedY) * t;
+      } else if (d <= hw + rimW) {
+        const u = clamp((d - hw) / rimW, 0, 1);
+        const t = 1 - (1 - u) * (1 - u);
+        h = shelfY + (crest - shelfY) * t;
+      } else if (d <= hw + rimW + platW) {
+        h = crest;
+      } else if (d < hw + rimW + platW + shore) {
+        const t = smoothstep((d - hw - rimW - platW) / shore);
+        h = crest + (h - crest) * t;
       }
     }
 
-    // Silverwater lake basin and shore.
+    // Silverwater lake basin and sculpted shore rim.
     const lake = RS.LAKE;
     if (lake) {
       const d = lakeDist(x, y);
       const shore = lake.shore || 130;
-      if (d <= -90) h = -28;
-      else if (d <= 0) {
+      const rimW = 48;
+      const bedY = WATER_Y - 13.2;
+      const shelfY = WATER_Y - 1.4;
+      const crest = Math.max(h, WATER_Y + 2.2);
+      if (d <= -90) {
+        h = bedY;
+      } else if (d <= 0) {
         const t = smoothstep((d + 90) / 90);
-        h = -28 + (-15 + 28) * t;
-      } else if (d < shore) {
-        const t = smoothstep(d / shore);
-        h = -15 + (h + 15) * t;
+        h = bedY + (shelfY - bedY) * t;
+      } else if (d <= rimW) {
+        const u = clamp(d / rimW, 0, 1);
+        const t = 1 - (1 - u) * (1 - u);
+        h = shelfY + (crest - shelfY) * t;
+      } else if (d <= rimW + 18) {
+        h = crest;
+      } else if (d < rimW + 18 + shore) {
+        const t = smoothstep((d - rimW - 18) / shore);
+        h = crest + (h - crest) * t;
+      }
+    }
+
+    // Pond basins (mirebog pools): shallow carved basin with a quick-rising
+    // rim that meets the surrounding terrain.
+    if (PONDS && PONDS.length) {
+      const pi = pondNearInfo(x, y);
+      if (pi) {
+        const n = pi.n;
+        if (n <= 1) {
+          const q = 1 - n;
+          h = pi.p.level - 2.2 * q * q;
+        } else if (n < 1.6) {
+          const u = clamp((n - 1) / 0.6, 0, 1);
+          const t = u * (2 - u);
+          h = pi.p.level + (h - pi.p.level) * t;
+        }
       }
     }
 
@@ -1418,11 +1808,17 @@
       }
     }
 
-    // Flagstone pads.
+    // Flagstone pads (grid-accelerated: only nearby pads are tested).
     const patches = world && world.floorPatches ? world.floorPatches : null;
     if (patches) {
-      for (let i = 0; i < patches.length; i++) {
-        const e = patches[i];
+      let padList = patches;
+      if (PAD_GRID) {
+        const cxP = clamp(Math.floor(x / PAD_CELL), 0, PAD_COLS - 1);
+        const cyP = clamp(Math.floor(y / PAD_CELL), 0, PAD_ROWS - 1);
+        padList = PAD_GRID[cyP * PAD_COLS + cxP] || null;
+      }
+      if (padList) for (let i = 0; i < padList.length; i++) {
+        const e = padList[i];
         if (e.kind === 'bridge') continue;
         const dx = x - e.x, dy = y - e.y;
         const lx = dx * e.cs + dy * e.sn;
@@ -1440,8 +1836,31 @@
       }
     }
 
-    // Mirebog mud pools sag slightly.
-    if (world && world.mudAt && world.mudAt(x, y)) h -= 3.5;
+    // Mirebog mud pools sag slightly (never inside a pond's carved rim, which
+    // would dip the bank below the pond waterline and expose the disc edge).
+    if (world && world.mudAt) {
+      let muddy = false;
+      if (MUD_GRID) {
+        const cxM = clamp(Math.floor(x / MUD_CELL), 0, MUD_COLS - 1);
+        const cyM = clamp(Math.floor(y / MUD_CELL), 0, MUD_ROWS - 1);
+        const mudList = MUD_GRID[cyM * MUD_COLS + cxM];
+        if (mudList) {
+          for (let i = 0; i < mudList.length; i++) {
+            const p = mudList[i];
+            const dx = x - p.x, dy = y - p.y;
+            const lx = dx * p.cs + dy * p.sn;
+            const ly = -dx * p.sn + dy * p.cs;
+            if ((lx * lx) / (p.rx * p.rx) + (ly * ly) / (p.ry * p.ry) <= 1) { muddy = true; break; }
+          }
+        }
+      } else {
+        muddy = !!world.mudAt(x, y);
+      }
+      if (muddy) {
+        const piM = pondNearInfo(x, y);
+        if (!(piM && piM.n < 1.55)) h -= 3.5;
+      }
+    }
     return h;
   }
 
@@ -1460,6 +1879,163 @@
     return out;
   }
 
+  // ---- terrain node evaluation --------------------------------------------
+  // Evaluates one ground point: blended biome colour, its biome ground tile, a
+  // secondary tile (neighbour biome ground tile or feature overlay) and the
+  // blend weight between the two tiles. Results land in the scratch object
+  // `_tn` (no per-node allocation).
+  const _tn = { r: 0, g: 0, b: 0, tile: TILE.grass, tile2: TILE.grass, altW: 0 };
+  function terrainNode(x, y, world) {
+    const polys = BIOME_POLYS;
+    let w1 = -1, i1 = 0, w2 = -1, i2 = 0, sum = 0;
+    if (polys && polys.length) {
+      for (let i = 0; i < polys.length; i++) {
+        const sd = signedDistPoly(x, y, polys[i]);
+        const w = sd >= 0 ? BIOME_BLEND : Math.max(0, BIOME_BLEND + sd);
+        _weights[i] = w;
+        sum += w;
+        if (w > w1) { w2 = w1; i2 = i1; w1 = w; i1 = i; }
+        else if (w > w2) { w2 = w; i2 = i; }
+      }
+    }
+    const dom = polys && polys.length ? polys[i1] : null;
+    const tone = noise(x, y, 850, 777) * 3.999;
+    const idx = clamp(Math.floor(tone), 0, 3);
+    const cn = noise(x, y, 380, 555);
+    const v = 0.88 + 0.22 * cn;
+    let r = 0, g = 0, b = 0;
+    if (sum > 0) {
+      for (let i = 0; i < polys.length; i++) {
+        const w = _weights[i];
+        if (w <= 0) continue;
+        const wn = w / sum;
+        const pc = polys[i].pal[idx];
+        r += pc[0] * wn; g += pc[1] * wn; b += pc[2] * wn;
+      }
+    } else if (dom) {
+      const pc = dom.pal[idx];
+      r = pc[0]; g = pc[1]; b = pc[2];
+    }
+    r *= v; g *= v; b *= v;
+
+    // Primary ground tile (dominant biome) and optional border cross-fade tile.
+    const tile = dom ? dom.groundTile : TILE.grass;
+    let tile2 = tile, altW = 0;
+    if (polys && polys.length && sum > 0 && i2 !== i1 && polys[i2].groundTile !== tile) {
+      tile2 = polys[i2].groundTile;
+      altW = clamp((_weights[i2] / sum) * 1.6, 0, 0.88);
+    }
+
+    // Biome presence weights (for biome-flavoured organic patches).
+    let wPines = 0, wHigh = 0, wMire = 0, wRuins = 0, wShore = 0;
+    if (sum > 0) {
+      for (let i = 0; i < polys.length; i++) {
+        const wn = _weights[i] / sum;
+        if (wn <= 0) continue;
+        const id = polys[i].id;
+        if (id === 'pines') wPines += wn;
+        else if (id === 'highlands') wHigh += wn;
+        else if (id === 'mirebog') wMire += wn;
+        else if (id === 'ruins') wRuins += wn;
+        else if (id === 'shore') wShore += wn;
+      }
+    }
+
+    // ---- overlays: worn dirt shoulders/banks, sand shores, rock, mud, moss --
+    // The dirt texture under the lane fades out just past the ribbon edge so
+    // the road's grassy shoulders sit on grass, not on a dirt-textured verge.
+    const rd = roadDist(x, y);
+    let ovDirt = rd >= 90 ? 0 : (rd <= 40 ? 0.9 : 0.9 * (1 - smoothstep(clamp((rd - 40) / 50, 0, 1))));
+    let ovMud = 0, ovRock = 0, ovSand = 0, ovMoss = 0, ovGrass = 0;
+
+    // Sandy shore bands around the river and the Silverwater lake.
+    const river = RS.RIVER;
+    if (river && RIVER_SEGS && RIVER_SEGS.length) {
+      const d = riverDist(x, y);
+      const hw = river.halfWidth || 150;
+      const shore = river.shoreWidth || 90;
+      const rimW = 70;
+      const platW = 120;
+      const end = hw + rimW + platW + shore + 46;
+      if (d > hw - 8 && d < end) {
+        const t = clamp((d - hw - rimW) / (platW + shore + 46), 0, 1);
+        const nz = noise(x, y, 260, 61);
+        ovSand = Math.max(ovSand, (1 - smoothstep(t)) * (0.62 + 0.44 * nz));
+      }
+    }
+    const lake = RS.LAKE;
+    if (lake) {
+      const d = lakeDist(x, y);
+      const shore = lake.shore || 130;
+      const rimW = 48;
+      const end = rimW + 18 + shore + 46;
+      if (d > -8 && d < end) {
+        const t = clamp((d - rimW - 18) / (shore + 46), 0, 1);
+        const nz = noise(x, y, 260, 61);
+        ovSand = Math.max(ovSand, (1 - smoothstep(t)) * (0.68 + 0.44 * nz));
+      }
+    }
+
+    // Creek muddy banks.
+    if (CREEK_SEGS && CREEK_SEGS.length) {
+      const ci = creekNearInfo(x, y);
+      if (ci && ci.d > ci.hw - 20 && ci.d < ci.hw + ci.shore + 44) {
+        const t = clamp((ci.d - ci.hw + 4) / (ci.shore + 38), 0, 1);
+        ovDirt = Math.max(ovDirt, 0.72 * (1 - smoothstep(t)));
+      }
+    }
+
+    // Pond basins and muddy rims: muddy bed under the water, then a soft
+    // earth bank fading back into the bog turf past the rim.
+    if (PONDS && PONDS.length) {
+      const pi = pondNearInfo(x, y);
+      if (pi && pi.n < 1.64) {
+        const t = clamp((pi.n - 1.0) / 0.56, 0, 1);
+        const rim = 0.78 * (1 - smoothstep(t));
+        const mw = (pi.n <= 1.0 ? 0.92 : rim) * (0.72 + 0.4 * noise(x, y, 300, 91));
+        ovMud = Math.max(ovMud, Math.min(0.95, mw));
+      }
+    }
+
+    // Biome-flavoured organic patches driven by smooth noise fields.
+    const n1 = noise(x, y, 520, 404);
+    const n2 = noise(x, y, 420, 901);
+    const n3 = noise(x, y, 380, 505);
+    ovMud = Math.max(ovMud, wMire * smoothstep(clamp((n1 - 0.52) / 0.34, 0, 1)) * 0.66);
+    ovRock = Math.max(ovRock, wHigh * smoothstep(clamp((n2 - 0.58) / 0.34, 0, 1)) * 0.7);
+    ovMoss = Math.max(ovMoss, wRuins * smoothstep(clamp((n3 - 0.5) / 0.38, 0, 1)) * 0.66);
+    ovDirt = Math.max(ovDirt, wPines * smoothstep(clamp((n2 - 0.64) / 0.32, 0, 1)) * 0.42);
+    ovGrass = Math.max(ovGrass, wShore * smoothstep(clamp((n3 - 0.56) / 0.36, 0, 1)) * 0.6);
+
+    // Tint the blended biome colour with each overlay's earth tone.
+    let t = ovDirt * 0.88;
+    if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[0][0] * t; g = g * (1 - t) + OVERLAY_TINT[0][1] * t; b = b * (1 - t) + OVERLAY_TINT[0][2] * t; }
+    t = ovMud * 0.8;
+    if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[1][0] * t; g = g * (1 - t) + OVERLAY_TINT[1][1] * t; b = b * (1 - t) + OVERLAY_TINT[1][2] * t; }
+    t = ovRock * 0.7;
+    if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[2][0] * t; g = g * (1 - t) + OVERLAY_TINT[2][1] * t; b = b * (1 - t) + OVERLAY_TINT[2][2] * t; }
+    t = ovSand * 0.82;
+    if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[3][0] * t; g = g * (1 - t) + OVERLAY_TINT[3][1] * t; b = b * (1 - t) + OVERLAY_TINT[3][2] * t; }
+    t = ovMoss * 0.72;
+    if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[4][0] * t; g = g * (1 - t) + OVERLAY_TINT[4][1] * t; b = b * (1 - t) + OVERLAY_TINT[4][2] * t; }
+    t = ovGrass * 0.6;
+    if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[5][0] * t; g = g * (1 - t) + OVERLAY_TINT[5][1] * t; b = b * (1 - t) + OVERLAY_TINT[5][2] * t; }
+
+    // Pick the strongest overlay: it becomes the secondary tile when it beats
+    // the biome border cross-fade.
+    let ovW = ovDirt, ovT = OVERLAY_TILE[0];
+    if (ovMud > ovW) { ovW = ovMud; ovT = OVERLAY_TILE[1]; }
+    if (ovRock > ovW) { ovW = ovRock; ovT = OVERLAY_TILE[2]; }
+    if (ovSand > ovW) { ovW = ovSand; ovT = OVERLAY_TILE[3]; }
+    if (ovMoss > ovW) { ovW = ovMoss; ovT = OVERLAY_TILE[4]; }
+    if (ovGrass > ovW) { ovW = ovGrass; ovT = OVERLAY_TILE[5]; }
+    if (ovW > altW) { tile2 = ovT; altW = clamp(ovW, 0, 0.92); }
+
+    _tn.r = r; _tn.g = g; _tn.b = b;
+    _tn.tile = tile; _tn.tile2 = tile2; _tn.altW = altW;
+    return _tn;
+  }
+
   function buildTerrainMesh(world, scene3d) {
     const cols = Math.ceil(world.w / CELL);
     const rows = Math.ceil(world.h / CELL);
@@ -1476,175 +2052,114 @@
     }
     _bridgeH = BRIDGE ? computeBase(BRIDGE.x, BRIDGE.y) + 6 : null;
 
-    const hgrid = new Float32Array((cols + 1) * (rows + 1));
+    const stride = cols + 1;
+    const nodeCount = stride * (rows + 1);
+    const hgrid = new Float32Array(nodeCount);
+    const colGrid = new Float32Array(nodeCount * 3);
+    const altWGrid = new Float32Array(nodeCount);
+    const altTileGrid = new Uint8Array(nodeCount);
+    const domTileGrid = new Uint8Array(nodeCount);
     for (let gy = 0; gy <= rows; gy++) {
       for (let gx = 0; gx <= cols; gx++) {
         const x = Math.min(world.w, gx * CELL);
         const y = Math.min(world.h, gy * CELL);
-        hgrid[gy * (cols + 1) + gx] = computeHeight(x, y, world);
+        const ni = gy * stride + gx;
+        hgrid[ni] = computeHeight(x, y, world);
+        const tn = terrainNode(x, y, world);
+        colGrid[ni * 3] = tn.r; colGrid[ni * 3 + 1] = tn.g; colGrid[ni * 3 + 2] = tn.b;
+        altWGrid[ni] = tn.altW;
+        altTileGrid[ni] = tn.tile2;
+        domTileGrid[ni] = tn.tile;
       }
     }
     scene3d._hgrid = hgrid;
 
-    const triCount = cols * rows * 2;
-    const pos = new Float32Array(triCount * 9);
-    const col = new Float32Array(triCount * 9);
-    const nrm = new Float32Array(triCount * 9);
-    const uv = new Float32Array(triCount * 6);
-    const tileA = new Float32Array(triCount * 3);
-    let pi = 0, ci = 0, ni = 0, ui = 0, ti = 0;
-
     // Smooth per-node normals from the height grid.
-    const gridNrm = new Float32Array((cols + 1) * (rows + 1) * 3);
+    const gridNrm = new Float32Array(nodeCount * 3);
     for (let gy = 0; gy <= rows; gy++) {
       for (let gx = 0; gx <= cols; gx++) {
         const xm = gx > 0 ? gx - 1 : gx, xp = gx < cols ? gx + 1 : gx;
         const ym = gy > 0 ? gy - 1 : gy, yp = gy < rows ? gy + 1 : gy;
         const spanX = (xp - xm) * CELL || CELL, spanY = (yp - ym) * CELL || CELL;
-        const hL = hgrid[gy * (cols + 1) + xm], hR = hgrid[gy * (cols + 1) + xp];
-        const hU = hgrid[ym * (cols + 1) + gx], hD = hgrid[yp * (cols + 1) + gx];
+        const hL = hgrid[gy * stride + xm], hR = hgrid[gy * stride + xp];
+        const hU = hgrid[ym * stride + gx], hD = hgrid[yp * stride + gx];
         const nx = -(hR - hL) / spanX, nz = -(hD - hU) / spanY;
         const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
-        const gi = (gy * (cols + 1) + gx) * 3;
+        const gi = (gy * stride + gx) * 3;
         gridNrm[gi] = nx * inv; gridNrm[gi + 1] = inv; gridNrm[gi + 2] = nz * inv;
       }
     }
 
-    function fillTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b, tile, ia, ib, ic) {
-      pos[pi++] = ax; pos[pi++] = ay; pos[pi++] = az;
-      pos[pi++] = bx; pos[pi++] = by; pos[pi++] = bz;
-      pos[pi++] = cx; pos[pi++] = cy; pos[pi++] = cz;
-      col[ci++] = r; col[ci++] = g; col[ci++] = b;
-      col[ci++] = r; col[ci++] = g; col[ci++] = b;
-      col[ci++] = r; col[ci++] = g; col[ci++] = b;
-      const a3 = ia * 3, b3 = ib * 3, c3 = ic * 3;
-      nrm[ni++] = gridNrm[a3]; nrm[ni++] = gridNrm[a3 + 1]; nrm[ni++] = gridNrm[a3 + 2];
-      nrm[ni++] = gridNrm[b3]; nrm[ni++] = gridNrm[b3 + 1]; nrm[ni++] = gridNrm[b3 + 2];
+    const triCount = cols * rows * 2;
+    const vertCount = triCount * 3;
+    const pos = new Float32Array(vertCount * 3);
+    const col = new Float32Array(vertCount * 3);
+    const nrm = new Float32Array(vertCount * 3);
+    const uv = new Float32Array(vertCount * 2);
+    const tileA = new Float32Array(vertCount);
+    const tileB = new Float32Array(vertCount);
+    const blendA = new Float32Array(vertCount);
+    let pi = 0, ci = 0, ni = 0, ui = 0, vi = 0;
+
+    function emitVert(n, tile1, tile2, blend) {
+      const gx = n % stride, gy = (n - gx) / stride;
+      const x = Math.min(world.w, gx * CELL), y = Math.min(world.h, gy * CELL);
+      pos[pi++] = x; pos[pi++] = hgrid[n]; pos[pi++] = y;
+      const c3 = n * 3;
+      col[ci++] = colGrid[c3]; col[ci++] = colGrid[c3 + 1]; col[ci++] = colGrid[c3 + 2];
       nrm[ni++] = gridNrm[c3]; nrm[ni++] = gridNrm[c3 + 1]; nrm[ni++] = gridNrm[c3 + 2];
-      uv[ui++] = ax / UV_TILE; uv[ui++] = az / UV_TILE;
-      uv[ui++] = bx / UV_TILE; uv[ui++] = bz / UV_TILE;
-      uv[ui++] = cx / UV_TILE; uv[ui++] = cz / UV_TILE;
-      tileA[ti++] = tile; tileA[ti++] = tile; tileA[ti++] = tile;
-    }
-    function triColor(wx, wy, out) {
-      // Terrain colour from biome palette + organic patch variation.
-      const polys = BIOME_POLYS;
-      let sandAmt = 0, bankAmt = 0, dirtAmt = 0;
-      let sum = 0, r = 0, g = 0, b = 0;
-      let best = -Infinity, bestI = 0;
-      for (let i = 0; i < polys.length; i++) {
-        const sd = signedDistPoly(wx, wy, polys[i]);
-        let w;
-        if (sd >= 0) w = BIOME_BLEND; else w = BIOME_BLEND + sd;
-        if (w < 0) w = 0;
-        _weights[i] = w;
-        sum += w;
-        if (sd > best) { best = sd; bestI = i; }
-      }
-      const look = polys[bestI].look;
-      const colors = look.colors;
-      const tone = noise(wx, wy, 850, 777) * 3.999;
-      const idx = clamp(Math.floor(tone), 0, 3);
-      const cn = noise(wx, wy, 380, 555);
-      _tmpCol.setStyle(colors[idx]);
-      let rr = _tmpCol.r, gg = _tmpCol.g, bb = _tmpCol.b;
-      // Soft light/dark patch variation (gentle painterly mottling).
-      const v = 0.90 + 0.19 * cn;
-      rr *= v; gg *= v; bb *= v;
-      if (sum > 0) {
-        // Blend the selected tone between biomes (rare at borders; closest
-        // biome dominates when weights are blended).
-        for (let i = 0; i < polys.length; i++) {
-          if (_weights[i] <= 0 || i === bestI) continue;
-          const w = _weights[i] / sum;
-          // Only tint strongly when the neighbouring biome has meaningful weight.
-          if (w > 0.28) {
-            const c2 = polys[i].look.colors[idx];
-            _tmpCol.setStyle(c2);
-            rr = rr * (1 - w) + _tmpCol.r * w;
-            gg = gg * (1 - w) + _tmpCol.g * w;
-            bb = bb * (1 - w) + _tmpCol.b * w;
-          }
-        }
-      }
-      // Sandy shore bands near river/lake (warm golden sand; converted from
-      // sRGB hex so it sits in the same linear space as the biome palette).
-      const river = RS.RIVER;
-      if (river && RIVER_SEGS && RIVER_SEGS.length) {
-        const d = riverDist(wx, wy);
-        if (d > river.halfWidth - 40 && d < river.halfWidth + river.shoreWidth + 30) {
-          const sand = clamp((river.halfWidth + river.shoreWidth + 30 - d) / (river.shoreWidth + 30), 0, 1) * 0.72;
-          sandAmt = Math.max(sandAmt, sand);
-          _tmpCol.setStyle('#ecd08a');
-          rr = rr * (1 - sand) + _tmpCol.r * sand;
-          gg = gg * (1 - sand) + _tmpCol.g * sand;
-          bb = bb * (1 - sand) + _tmpCol.b * sand;
-        }
-      }
-      const lake = RS.LAKE;
-      if (lake) {
-        const d = lakeDist(wx, wy);
-        if (d > -10 && d < (lake.shore || 130) + 30) {
-          const sand = clamp(((lake.shore || 130) + 30 - d) / ((lake.shore || 130) + 30), 0, 1) * 0.7;
-          sandAmt = Math.max(sandAmt, sand);
-          _tmpCol.setStyle('#f0d586');
-          rr = rr * (1 - sand) + _tmpCol.r * sand;
-          gg = gg * (1 - sand) + _tmpCol.g * sand;
-          bb = bb * (1 - sand) + _tmpCol.b * sand;
-        }
-      }
-      // Muddy mossy banks along tributary creeks (rich wet-earth green-brown).
-      if (CREEK_SEGS && CREEK_SEGS.length) {
-        const ci = creekNearInfo(wx, wy);
-        if (ci && ci.d > ci.hw - 18 && ci.d < ci.hw + ci.shore + 22) {
-          const bank = clamp((ci.hw + ci.shore + 22 - ci.d) / (ci.shore + 22), 0, 1) * 0.6;
-          bankAmt = Math.max(bankAmt, bank);
-          _tmpCol.setStyle('#a8955a');
-          rr = rr * (1 - bank) + _tmpCol.r * bank;
-          gg = gg * (1 - bank) + _tmpCol.g * bank;
-          bb = bb * (1 - bank) + _tmpCol.b * bank;
-        }
-      }
-      // Subtle dirt tint under the road ribbon.
-      const rw = roadWeight(wx, wy);
-      if (rw > 0.55) {
-        dirtAmt = (rw - 0.55) / 0.45 * 0.7;
-        _tmpCol.setStyle(look.dirt);
-        rr = rr * (1 - dirtAmt) + _tmpCol.r * dirtAmt;
-        gg = gg * (1 - dirtAmt) + _tmpCol.g * dirtAmt;
-        bb = bb * (1 - dirtAmt) + _tmpCol.b * dirtAmt;
-      }
-      out[0] = rr; out[1] = gg; out[2] = bb;
-      // Surface tile: road dirt, shore sand, creek bank dirt, or biome ground
-      // (stone cracked ground in ruins, sand in shore, grass elsewhere).
-      let tile = TILE.grass;
-      const biomeId = polys[bestI].id;
-      if (biomeId === 'shore') tile = TILE.sand;
-      else if (biomeId === 'ruins') tile = TILE.stone;
-      if (bankAmt > 0.30) tile = TILE.dirt;
-      if (sandAmt > 0.36) tile = TILE.sand;
-      if (rw > 0.55) tile = TILE.dirt;
-      out[3] = tile;
+      uv[ui++] = x / UV_TILE; uv[ui++] = y / UV_TILE;
+      tileA[vi] = tile1; tileB[vi] = tile2; blendA[vi] = blend; vi++;
     }
 
-    const cOut = [0, 0, 0, 0];
+    function emitCellTri(iA, iB, iC) {
+      // Primary tile: majority biome ground tile among the three corners.
+      const dA = domTileGrid[iA], dB = domTileGrid[iB], dC = domTileGrid[iC];
+      const t1 = (dA === dB || dA === dC) ? dA : dB;
+      // Effective secondary tile per corner: the corner's own dominant biome
+      // tile when it differs from the triangle's primary, otherwise its
+      // overlay/border tile. Corners whose secondary equals the primary do not
+      // vote, so a sparse overlay on one corner still wins over bare corners.
+      const aA = altTileGrid[iA], aB = altTileGrid[iB], aC = altTileGrid[iC];
+      const wA = altWGrid[iA], wB = altWGrid[iB], wC = altWGrid[iC];
+      let sA = aA, w1 = wA, sB = aB, w2 = wB, sC = aC, w3 = wC;
+      if (dA !== t1) { sA = dA; w1 = (aA === dA) ? 1 : (1 - wA); }
+      if (dB !== t1) { sB = dB; w2 = (aB === dB) ? 1 : (1 - wB); }
+      if (dC !== t1) { sC = dC; w3 = (aC === dC) ? 1 : (1 - wC); }
+      if (sA === t1) w1 = 0;
+      if (sB === t1) w2 = 0;
+      if (sC === t1) w3 = 0;
+      // Pick the secondary tile with the greatest summed corner weight.
+      let t2 = t1, bw = 0;
+      if (sA !== t1 && w1 > 0) {
+        const s = w1 + (sB === sA ? w2 : 0) + (sC === sA ? w3 : 0);
+        if (s > bw) { bw = s; t2 = sA; }
+      }
+      if (sB !== t1 && w2 > 0 && sB !== t2) {
+        const s = w2 + (sA === sB ? w1 : 0) + (sC === sB ? w3 : 0);
+        if (s > bw) { bw = s; t2 = sB; }
+      }
+      if (sC !== t1 && w3 > 0 && sC !== t2) {
+        const s = w3 + (sA === sC ? w1 : 0) + (sB === sC ? w2 : 0);
+        if (s > bw) { bw = s; t2 = sC; }
+      }
+      const mixing = bw >= 0.10 && t2 !== t1;
+      if (!mixing) { t2 = t1; }
+      emitVert(iA, t1, t2, mixing ? clamp(sA === t2 ? w1 : 0, 0, 1) : 0);
+      emitVert(iB, t1, t2, mixing ? clamp(sB === t2 ? w2 : 0, 0, 1) : 0);
+      emitVert(iC, t1, t2, mixing ? clamp(sC === t2 ? w3 : 0, 0, 1) : 0);
+    }
+
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
-        const x0 = Math.min(world.w, gx * CELL);
-        const x1 = Math.min(world.w, (gx + 1) * CELL);
-        const y0 = Math.min(world.h, gy * CELL);
-        const y1 = Math.min(world.h, (gy + 1) * CELL);
-        const i0 = gy * (cols + 1) + gx;
-        const i1 = gy * (cols + 1) + gx + 1;
-        const i2 = (gy + 1) * (cols + 1) + gx;
-        const i3 = (gy + 1) * (cols + 1) + gx + 1;
-        const h00 = hgrid[i0], h10 = hgrid[i1], h01 = hgrid[i2], h11 = hgrid[i3];
+        const i0 = gy * stride + gx;
+        const i1 = i0 + 1;
+        const i2 = i0 + stride;
+        const i3 = i2 + 1;
         // Triangle 1 (lower-left): (x0,y0), (x0,y1), (x1,y0)
-        triColor((x0 * 2 + x1) / 3, (y0 * 2 + y1) / 3, cOut);
-        fillTri(x0, h00, y0, x0, h01, y1, x1, h10, y0, cOut[0], cOut[1], cOut[2], cOut[3], i0, i2, i1);
+        emitCellTri(i0, i2, i1);
         // Triangle 2 (lower-right): (x1,y0), (x0,y1), (x1,y1)
-        triColor((x1 + x0 + x1) / 3, (y0 + y1 + y1) / 3, cOut);
-        fillTri(x1, h10, y0, x0, h01, y1, x1, h11, y1, cOut[0], cOut[1], cOut[2], cOut[3], i1, i2, i3);
+        emitCellTri(i1, i2, i3);
       }
     }
     const geo = new THREE.BufferGeometry();
@@ -1653,8 +2168,10 @@
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setAttribute('aTile', new THREE.BufferAttribute(tileA, 1));
+    geo.setAttribute('aTile2', new THREE.BufferAttribute(tileB, 1));
+    geo.setAttribute('aBlend', new THREE.BufferAttribute(blendA, 1));
     geo.computeBoundingSphere();
-    const mat = scene3d._atlasMat;
+    const mat = scene3d._terrainMat || scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -1665,26 +2182,120 @@
     return hgrid;
   }
 
+  // ---- cobble weight ------------------------------------------------------
+  // 1 inside a village square / crossroads roundel, fading to 0 outside over a
+  // short band so dirt lanes cross-fade into cobbles as they reach a village
+  // gate or a junction.
+  function cobbleWeightAt(x, y) {
+    let w = 0;
+    const towns = RS.VILLAGES || [];
+    for (let i = 0; i < towns.length; i++) {
+      const v = towns[i];
+      const edge = Math.max(Math.abs(x - v.x), Math.abs(y - v.y));
+      if (edge < 445) return 1;
+      if (edge < 545) {
+        const t = clamp(1 - (edge - 445) / 100, 0, 1);
+        if (t > w) w = t;
+      }
+    }
+    const crosses = RS.CROSSROADS || [];
+    for (let i = 0; i < crosses.length; i++) {
+      const c = crosses[i];
+      const d = Math.hypot(x - c.x, y - c.y);
+      if (d < 90) return 1;
+      if (d < 170) {
+        const t = clamp(1 - (d - 90) / 80, 0, 1);
+        if (t > w) w = t;
+      }
+    }
+    return w;
+  }
+
   // ---- roads (ribbon mesh) ------------------------------------------------
-  // A worn dirt track: ragged grassy shoulders, darker wheel ruts either side
-  // of a bright, slightly crowned worn centre.
+  // Worn dirt lanes and cobbled village/crossroads stretches. Each ribbon has
+  // ragged grassy shoulders, an irregular stone curb band along each edge,
+  // crown-lit worn dirt in the middle and wheel-rut shading; cobble stretches
+  // cross-fade from dirt along the road, and cobbled crossroads get a
+  // stone-rimmed cobble roundel. Instanced curb setts (one merged mesh) sit
+  // along the lane edges in irregular clusters.
   function buildRoadMesh(world, scene3d) {
     const paths = world.paths || [];
-    const positions = [];
-    const colors = [];
-    const normals = [];
-    const uvs = [];
-    const tiles = [];
+    const positions = [], colors = [], normals = [], uvs = [];
+    const tiles = [], tiles2 = [], blends = [];
     const _tn = [0, 0, 0];
     const halfW = 76;
-    const fracs = [-1, -0.88, -0.66, -0.44, -0.2, 0.2, 0.44, 0.66, 0.88, 1];
-    const bandCols = ['#8a5f32', '#a97844', '#986c3b', '#b78349', '#d1a05c', '#b78349', '#986c3b', '#a97844', '#8a5f32'];
+    const fracs = [-1, -0.9, -0.8, -0.66, -0.46, -0.22, 0.22, 0.46, 0.66, 0.8, 0.9, 1];
+    const dirtCols = ['#9a7644', '#b4854a', '#ad7d42', '#bf8c50', '#c9975a', '#dcb06c', '#c9975a', '#bf8c50', '#ad7d42', '#b4854a', '#9a7644'];
+    const cobbleCols = ['#c8bca2', '#d4c8ae', '#bdb197', '#cbc0a6', '#bfb398', '#dcd1b7', '#bfb398', '#cbc0a6', '#bdb197', '#d4c8ae', '#c8bca2'];
+    const stoneCols = ['#c7b99a', '#b5a889', '#d2c5a6', '#a9997c', '#cfc19e', '#e3d7b7'];
+    const grassTint = linHex('#6fb356');
+    const _dc = new THREE.Color(), _cc = new THREE.Color(), _sc = new THREE.Color();
+    const stoneParts = [];
+
+    // Ragged grassy shoulder edge; stays outside the curb line (frac 0.9) so
+    // the shoulder fringe never folds over the stone edging.
     function edgeAt(s) {
-      return halfW * (0.88 + 0.12 * Math.sin(s.x * 0.017 + s.y * 0.023) + 0.05 * Math.sin(s.x * 0.071 - s.y * 0.043));
+      return halfW * (1.0 + 0.035 * Math.sin(s.x * 0.017 + s.y * 0.023) + 0.015 * Math.sin(s.x * 0.071 - s.y * 0.043) + 0.008 * Math.sin(s.x * 0.19 + s.y * 0.13));
     }
     function liftAt(f) {
-      return 1.55 + 0.7 * (1 - Math.abs(f));
+      const af = Math.abs(f);
+      let lift = 1.32 + 0.9 * (1 - af);
+      if (af > 0.9) lift -= 0.28 * smoothstep(clamp((af - 0.9) / 0.1, 0, 1));
+      return lift;
     }
+
+    function emitRoadVertex(px, py, h, r, g, b, tile1, tile2, blend) {
+      positions.push(px, h, py);
+      colors.push(r, g, b);
+      terrainNormalAt(scene3d, px, py, _tn);
+      normals.push(_tn[0], _tn[1], _tn[2]);
+      uvs.push(px / UV_TILE, py / UV_TILE);
+      tiles.push(tile1); tiles2.push(tile2); blends.push(blend);
+    }
+
+    // Colour + blend for one ribbon corner.
+    function cornerStyle(px, py, band, cob, worn, jitter, isOuter, tile1, tile2) {
+      const isShoulder = (band === 0 || band === 10);
+      const isCurb = (band === 1 || band === 9);
+      const k = clamp(cob, 0, 1);
+      let r, g, b, blend = 0;
+      if (isCurb) {
+        _sc.setStyle(stoneCols[Math.floor(hash(Math.floor(px), Math.floor(py), 17) * stoneCols.length) % stoneCols.length]);
+        r = _sc.r * (0.9 + 0.16 * jitter); g = _sc.g * (0.9 + 0.16 * jitter); b = _sc.b * (0.9 + 0.16 * jitter);
+        if (hash(Math.floor(px), Math.floor(py), 29) > 0.82) {
+          r = r * 0.66 + OVERLAY_TINT[4][0] * 0.46;
+          g = g * 0.66 + OVERLAY_TINT[4][1] * 0.46;
+          b = b * 0.66 + OVERLAY_TINT[4][2] * 0.46;
+        }
+        blend = 0.2 + 0.34 * jitter;
+        // Blend the stone rim toward the road colour a touch.
+        _dc.setStyle(isShoulder ? dirtCols[5] : dirtCols[band]);
+        const t = blend * 0.35;
+        r = r * (1 - t) + _dc.r * t; g = g * (1 - t) + _dc.g * t; b = b * (1 - t) + _dc.b * t;
+      } else {
+        _dc.setStyle(dirtCols[band]);
+        _cc.setStyle(cobbleCols[band]);
+        r = _dc.r * (1 - k) + _cc.r * k;
+        g = _dc.g * (1 - k) + _cc.g * k;
+        b = _dc.b * (1 - k) + _cc.b * k;
+        const wj = 0.9 + 0.2 * worn;
+        r *= wj; g *= wj; b *= wj;
+        if (isShoulder) {
+          blend = isOuter ? 0.74 + 0.18 * jitter : 0.18 + 0.10 * jitter;
+          const t = blend * 0.82;
+          r = r * (1 - t) + grassTint[0] * t;
+          g = g * (1 - t) + grassTint[1] * t;
+          b = b * (1 - t) + grassTint[2] * t;
+        } else if (tile2 === TILE.dirt && tile1 === TILE.cobble) {
+          blend = clamp((1 - k) * 0.96, 0, 1);
+        } else {
+          blend = 0;
+        }
+      }
+      _rc.r = r; _rc.g = g; _rc.b = b; _rc.blend = blend;
+      return _rc;
+    }
+    const _rc = { r: 0, g: 0, b: 0, blend: 0 };
 
     for (let pi = 0; pi < paths.length; pi++) {
       const pts = paths[pi];
@@ -1696,35 +2307,46 @@
         const dx = b[0] - a[0], dy = b[1] - a[1];
         const len = Math.hypot(dx, dy);
         if (len < 1) continue;
-        const n = Math.max(1, Math.ceil(len / 95));
+        const n = Math.max(1, Math.ceil(len / 80));
         const tx = dx / len, ty = dy / len;
         for (let j = 0; j < n; j++) {
           const t = j / n;
-          samples.push({ x: a[0] + dx * t, y: a[1] + dy * t, nx: -ty, ny: tx });
+          const sx = a[0] + dx * t, sy = a[1] + dy * t;
+          samples.push({
+            x: sx, y: sy, nx: -ty, ny: tx, tx: tx, ty: ty,
+            cob: cobbleWeightAt(sx, sy),
+            worn: noise(sx, sy, 360, 333)
+          });
         }
       }
-      const lastSeg = pts[pts.length - 1];
-      const prev = pts[pts.length - 2];
+      const lastSeg = pts[pts.length - 1], prev = pts[pts.length - 2];
       const ldx = lastSeg[0] - prev[0], ldy = lastSeg[1] - prev[1];
       const llen = Math.hypot(ldx, ldy) || 1;
-      samples.push({ x: lastSeg[0], y: lastSeg[1], nx: -ldy / llen, ny: ldx / llen });
+      const lsx = lastSeg[0], lsy = lastSeg[1];
+      samples.push({
+        x: lsx, y: lsy, nx: -ldy / llen, ny: ldx / llen,
+        tx: ldx / llen, ty: ldy / llen,
+        cob: cobbleWeightAt(lsx, lsy),
+        worn: noise(lsx, lsy, 360, 333)
+      });
 
       for (let s = 0; s < samples.length - 1; s++) {
         const a = samples[s], b = samples[s + 1];
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         // The wooden bridge deck covers this stretch; skip ribbon quads whose
         // midpoint falls on the bridge (the sloped bridge ramps meet the road).
-        if (onBridgeDeck((a.x + b.x) / 2, (a.y + b.y) / 2, 0)) continue;
+        if (onBridgeDeck(mx, my, 0)) continue;
         // Creek footbridges carry their own deck and ramps across the water.
-        if (onFootbridgeDeck((a.x + b.x) / 2, (a.y + b.y) / 2, 24)) continue;
-        for (let band = 0; band < 9; band++) {
+        if (onFootbridgeDeck(mx, my, 24)) continue;
+        const cobbled = a.cob > 0.02 || b.cob > 0.02;
+        const jA = hash(Math.floor(a.x), Math.floor(a.y), 311);
+        const jB = hash(Math.floor(b.x), Math.floor(b.y), 311);
+        const isCobNear = cobbled;
+        for (let band = 0; band < fracs.length - 1; band++) {
           const f0 = fracs[band], f1 = fracs[band + 1];
           let a0 = f0, a1 = f1, b0 = f0, b1 = f1;
-          // Ragged outer shoulders: the very edge wanders wider and narrower.
-          if (band === 0) {
-            a0 = -edgeAt(a) / halfW; b0 = -edgeAt(b) / halfW;
-          } else if (band === 8) {
-            a1 = edgeAt(a) / halfW; b1 = edgeAt(b) / halfW;
-          }
+          if (band === 0) { a0 = -edgeAt(a) / halfW; b0 = -edgeAt(b) / halfW; }
+          else if (band === 10) { a1 = edgeAt(a) / halfW; b1 = edgeAt(b) / halfW; }
           const oa0 = a0 * halfW, oa1 = a1 * halfW, ob0 = b0 * halfW, ob1 = b1 * halfW;
           const ax0 = a.x + a.nx * oa0, ay0 = a.y + a.ny * oa0;
           const ax1 = a.x + a.nx * oa1, ay1 = a.y + a.ny * oa1;
@@ -1734,60 +2356,194 @@
           const hA1 = scene3d.meshHeightRaw(ax1, ay1) + liftAt(a1);
           const hB0 = scene3d.meshHeightRaw(bx0, by0) + liftAt(b0);
           const hB1 = scene3d.meshHeightRaw(bx1, by1) + liftAt(b1);
-          _tmpCol.setStyle(bandCols[band]);
-          const jitter = 0.95 + 0.09 * hash(Math.floor(ax0), Math.floor(ay0), 311);
-          const r = _tmpCol.r * jitter, g = _tmpCol.g * jitter, bl = _tmpCol.b * jitter;
+          let tile1, tile2;
+          if (band === 0 || band === 10) {
+            tile1 = cobbled ? TILE.cobble : TILE.dirt;
+            tile2 = TILE.grass;
+          } else if (band === 1 || band === 9) {
+            tile1 = TILE.stone;
+            tile2 = cobbled ? TILE.cobble : TILE.dirt;
+          } else {
+            tile1 = cobbled ? TILE.cobble : TILE.dirt;
+            tile2 = cobbled ? TILE.dirt : tile1;
+          }
+          const cA0 = cornerStyle(ax0, ay0, band, a.cob, a.worn, jA, band === 0, tile1, tile2);
+          const rA0 = cA0.r, gA0 = cA0.g, bA0 = cA0.b, blA0 = cA0.blend;
+          const cA1 = cornerStyle(ax1, ay1, band, a.cob, a.worn, jA, band === 10, tile1, tile2);
+          const rA1 = cA1.r, gA1 = cA1.g, bA1 = cA1.b, blA1 = cA1.blend;
+          const cB0 = cornerStyle(bx0, by0, band, b.cob, b.worn, jB, band === 0, tile1, tile2);
+          const rB0 = cB0.r, gB0 = cB0.g, bB0 = cB0.b, blB0 = cB0.blend;
+          const cB1 = cornerStyle(bx1, by1, band, b.cob, b.worn, jB, band === 10, tile1, tile2);
+          const rB1 = cB1.r, gB1 = cB1.g, bB1 = cB1.b, blB1 = cB1.blend;
           // Triangle A: a0, a1, b0 ; Triangle B: b0, a1, b1 (up-facing winding)
-          const quad = [
-            ax0, hA0, ay0, ax1, hA1, ay1, bx0, hB0, by0,
-            bx0, hB0, by0, ax1, hA1, ay1, bx1, hB1, by1
-          ];
-          // Corner normals from the terrain grid for smooth lighting.
-          const cornerPts = [
-            [ax0, ay0], [ax1, ay1], [bx0, by0],
-            [bx0, by0], [ax1, ay1], [bx1, by1]
-          ];
-          for (let v = 0; v < 6; v++) {
-            const px = quad[v * 3], py = quad[v * 3 + 1], pz = quad[v * 3 + 2];
-            positions.push(px, py, pz);
-            colors.push(r, g, bl);
-            const cp = cornerPts[v];
-            terrainNormalAt(scene3d, cp[0], cp[1], _tn);
-            normals.push(_tn[0], _tn[1], _tn[2]);
-            uvs.push(cp[0] / UV_TILE, cp[1] / UV_TILE);
-            tiles.push(TILE.dirt);
+          emitRoadVertex(ax0, ay0, hA0, rA0, gA0, bA0, tile1, tile2, blA0);
+          emitRoadVertex(ax1, ay1, hA1, rA1, gA1, bA1, tile1, tile2, blA1);
+          emitRoadVertex(bx0, by0, hB0, rB0, gB0, bB0, tile1, tile2, blB0);
+          emitRoadVertex(bx0, by0, hB0, rB0, gB0, bB0, tile1, tile2, blB0);
+          emitRoadVertex(ax1, ay1, hA1, rA1, gA1, bA1, tile1, tile2, blA1);
+          emitRoadVertex(bx1, by1, hB1, rB1, gB1, bB1, tile1, tile2, blB1);
+
+          // Irregular curb setts hugging the ragged edge (skipped on cobbled
+          // stretches and where paving covers the lane).
+          if ((band === 0 || band === 10) && !cobbled) {
+            const eg = fracs[9] * halfW;
+            const east = hash(Math.floor(a.x / 37), Math.floor(a.y / 37), 71);
+            if (east < 0.72) {
+              const side = band === 0 ? -1 : 1;
+              const off = eg + (hash(Math.floor(a.x), Math.floor(a.y), 83) - 0.5) * 7;
+              const px = a.x + a.nx * off * side, py = a.y + a.ny * off * side;
+              if (!(RS.VILLAGES || []).some(function (v) {
+                return Math.abs(px - v.x) < 300 && Math.abs(py - v.y) < 240;
+              }) && !(RS.CROSSROADS || []).some(function (c) { return Math.hypot(px - c.x, py - c.y) < 112; })) {
+                const sw = 11 + hash(Math.floor(a.x), Math.floor(a.y), 91) * 10;
+                const sh = 4.5 + hash(Math.floor(a.x), Math.floor(a.y), 97) * 3.2;
+                const ang = Math.atan2(a.ty, a.tx);
+                stoneParts.push(part(new THREE.BoxGeometry(sw, sh, 9 + hash(Math.floor(a.x), Math.floor(a.y), 101) * 5),
+                  stoneCols[Math.floor(hash(Math.floor(a.x), Math.floor(a.y), 103) * stoneCols.length)],
+                  px, scene3d.meshHeightRaw(px, py) + 1.45 + sh * 0.35, py, 0, -ang + (hash(Math.floor(a.x), Math.floor(a.y), 107) - 0.5) * 0.35, 0));
+                if (hash(Math.floor(a.x), Math.floor(a.y), 109) < 0.34) {
+                  stoneParts.push(part(new THREE.BoxGeometry(sw * 0.7, sh * 0.8, 7),
+                    hash(Math.floor(a.x), Math.floor(a.y), 113) > 0.6 ? '#8ea870' : stoneCols[Math.floor(hash(Math.floor(a.x), Math.floor(a.y), 117) * stoneCols.length)],
+                    px + a.nx * 10 * side + (hash(Math.floor(a.x), Math.floor(a.y), 121) - 0.5) * 12,
+                    scene3d.meshHeightRaw(px, py) + 1.3 + sh * 0.3,
+                    py + a.ny * 10 * side + (hash(Math.floor(a.x), Math.floor(a.y), 123) - 0.5) * 12,
+                    0, -ang + (hash(Math.floor(a.x), Math.floor(a.y), 127) - 0.5) * 0.6, 0));
+                }
+              }
+            }
           }
         }
       }
     }
-    if (!positions.length) return;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
-    geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
-    geo.computeBoundingSphere();
-    const mat = scene3d._atlasMat;
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.receiveShadow = true;
-    mesh.castShadow = false;
-    mesh.matrixAutoUpdate = false;
-    mesh.position.y = 0;
-    scene3d.worldGroup.add(mesh);
-    scene3d._worldMeshes.push(mesh);
+
+    // Cobbled crossroads roundels: an elliptical cobble disc with worn dirt
+    // toward the rim and a ring of mossy stone setts around the edge.
+    const crosses = RS.CROSSROADS || [];
+    for (let ci = 0; ci < crosses.length; ci++) {
+      const c = crosses[ci];
+      const segs = 20;
+      const rings = [0, 0.3, 0.55, 0.72, 0.86, 0.96, 1.05];
+      const ringBlend = [0, 0.06, 0.2, 0.44, 0.86, 1.0, 1.0]; // dirt blend for cobble rings
+      for (let r = 0; r < rings.length - 1; r++) {
+        const r0 = rings[r], r1 = rings[r + 1];
+        const isRim = r === 4 || r === 5;
+        const tile1 = isRim ? TILE.stone : TILE.cobble;
+        const tile2 = isRim ? (r === 5 ? TILE.grass : TILE.cobble) : TILE.dirt;
+        const bl0 = isRim ? (r === 4 ? 0.42 : 0.72) : ringBlend[r];
+        const bl1 = isRim ? (r === 4 ? 0.7 : 0.9) : ringBlend[r + 1];
+        for (let s2 = 0; s2 < segs; s2++) {
+          const a0 = (s2 / segs) * TAU + (hash(ci, s2, 211) - 0.5) * 0.22;
+          const a1 = ((s2 + 1) / segs) * TAU + (hash(ci, s2 + 1, 211) - 0.5) * 0.22;
+          const rad0 = 96 * r0, rad1 = 96 * r1;
+          const x0 = c.x + Math.cos(a0) * rad0, y0 = c.y + Math.sin(a0) * rad0 * 0.86;
+          const x1 = c.x + Math.cos(a0) * rad1, y1 = c.y + Math.sin(a0) * rad1 * 0.86;
+          const x2 = c.x + Math.cos(a1) * rad0, y2 = c.y + Math.sin(a1) * rad0 * 0.86;
+          const x3 = c.x + Math.cos(a1) * rad1, y3 = c.y + Math.sin(a1) * rad1 * 0.86;
+          const lift0 = 2.62 - 1.12 * r0, lift1 = 2.62 - 1.12 * r1;
+          // Heights follow the terrain near each ring vertex.
+          const hz00 = scene3d.meshHeightRaw(x0, y0) + lift0;
+          const hz01 = scene3d.meshHeightRaw(x1, y1) + lift1;
+          const hz10 = scene3d.meshHeightRaw(x2, y2) + lift0;
+          const hz11 = scene3d.meshHeightRaw(x3, y3) + lift1;
+          function roundelCol(px, py, rfrac, isRimRing, bval) {
+            _cc.setStyle(cobbleCols[2 + (rfrac > 0.5 ? 1 : 0)]);
+            let r2 = _cc.r, g2 = _cc.g, b2 = _cc.b;
+            if (isRimRing) {
+              _sc.setStyle(stoneCols[Math.floor(hash(Math.floor(px), Math.floor(py), 233) * stoneCols.length) % stoneCols.length]);
+              r2 = _sc.r; g2 = _sc.g; b2 = _sc.b;
+              if (hash(Math.floor(px), Math.floor(py), 239) > 0.8) { r2 = r2 * 0.7 + OVERLAY_TINT[4][0] * 0.4; g2 = g2 * 0.7 + OVERLAY_TINT[4][1] * 0.4; b2 = b2 * 0.7 + OVERLAY_TINT[4][2] * 0.4; }
+              if (bval > 0.6) {
+                const t2 = bval * 0.55;
+                r2 = r2 * (1 - t2) + grassTint[0] * t2; g2 = g2 * (1 - t2) + grassTint[1] * t2; b2 = b2 * (1 - t2) + grassTint[2] * t2;
+              }
+            } else {
+              const wv = 0.92 + 0.14 * hash(Math.floor(px), Math.floor(py), 241);
+              r2 *= wv; g2 *= wv; b2 *= wv;
+            }
+            _rc.r = r2; _rc.g = g2; _rc.b = b2; _rc.blend = bval;
+            return _rc;
+          }
+          // roundelCol reuses the `_rc` scratch object, so sample and emit
+          // each vertex before the next call overwrites it.
+          // two triangles: (x0,y0)(x2,y2)(x1,y1) and (x1,y1)(x2,y2)(x3,y3)
+          const c00 = roundelCol(x0, y0, r0, isRim, bl0);
+          emitRoadVertex(x0, y0, hz00, c00.r, c00.g, c00.b, tile1, tile2, bl0);
+          const c10 = roundelCol(x2, y2, r0, isRim, bl0);
+          emitRoadVertex(x2, y2, hz10, c10.r, c10.g, c10.b, tile1, tile2, bl0);
+          const c01 = roundelCol(x1, y1, r1, isRim, bl1);
+          emitRoadVertex(x1, y1, hz01, c01.r, c01.g, c01.b, tile1, tile2, bl1);
+          emitRoadVertex(x1, y1, hz01, c01.r, c01.g, c01.b, tile1, tile2, bl1);
+          const c10b = roundelCol(x2, y2, r0, isRim, bl0);
+          emitRoadVertex(x2, y2, hz10, c10b.r, c10b.g, c10b.b, tile1, tile2, bl0);
+          const c11 = roundelCol(x3, y3, r1, isRim, bl1);
+          emitRoadVertex(x3, y3, hz11, c11.r, c11.g, c11.b, tile1, tile2, bl1);
+        }
+      }
+    }
+
+    if (positions.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+      geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
+      geo.setAttribute('aTile2', new THREE.BufferAttribute(new Float32Array(tiles2), 1));
+      geo.setAttribute('aBlend', new THREE.BufferAttribute(new Float32Array(blends), 1));
+      geo.computeBoundingSphere();
+      const mat = scene3d._terrainMat || scene3d._atlasMat;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.position.y = 0;
+      scene3d.worldGroup.add(mesh);
+      scene3d._worldMeshes.push(mesh);
+    }
+
+    // Irregular stone curb setts along the lane edges.
+    if (stoneParts.length) {
+      const sg = mergeParts(stoneParts, 'stone');
+      const sm = new THREE.Mesh(sg, scene3d._atlasMat);
+      sm.receiveShadow = true;
+      sm.castShadow = true;
+      sm.matrixAutoUpdate = false;
+      scene3d.worldGroup.add(sm);
+      scene3d._worldMeshes.push(sm);
+    }
   }
 
-  // ---- river ribbon & lake basin water ------------------------------------
+  // ---- river ribbon, lake basin, creek ribbons and ponds ------------------
+  // Living water mesh: translucent rippling water carrying `aWave` (ripple
+  // amplitude) and `aFoam` (shoreline foam weight) per vertex. The river
+  // ribbon runs a little past the carved bank crest so terrain hides its edge;
+  // the lake disc extends slightly past the rim for the same reason; creek
+  // ribbons drape above the sunk creek bed; ponds are flat discs in sculpted
+  // basins.
   function buildWaterMesh(world, scene3d) {
     const positions = [];
     const colors = [];
+    const waves = [];
+    const foams = [];
+    function pushW(x, y, z, col, wave, foam) {
+      positions.push(x, y, z);
+      colors.push(col[0], col[1], col[2]);
+      waves.push(wave);
+      foams.push(foam);
+    }
     const river = RS.RIVER;
     if (river && river.points && river.points.length >= 2 && RIVER_SEGS) {
       const hw = river.halfWidth || 150;
-      const ribbonHalf = 158;
-      const fracs = [-1, -0.76, -0.5, -0.24, 0.24, 0.5, 0.76, 1];
-      const cols = ['#b0ecf5', '#7fe2ec', '#4cc7e0', '#2ba8c8', '#4cc7e0', '#7fe2ec', '#b0ecf5'];
+      // The ribbon reaches out across the carved rim so terrain interpolation
+      // never leaves a dry bed gap along the bank; the raised bank hides the
+      // excess and the foam ramps up by distance from the centreline.
+      const ribbonHalf = hw + 88;
+      const fracs = [-1, -0.92, -0.8, -0.64, -0.44, -0.22, 0.22, 0.44, 0.64, 0.8, 0.92, 1];
+      const cols = ['#7fd5e4', '#6ccfe4', '#55c3df', '#3eb4d4', '#2fa4ca', '#2393bd', '#2fa4ca', '#3eb4d4', '#55c3df', '#6ccfe4', '#7fd5e4'].map(linHex);
+      function shoreFoam(off) {
+        const u = clamp((Math.abs(off) - hw * 0.30) / (hw * 0.70 + 24), 0, 1);
+        return smoothstep(u);
+      }
       const samples = [];
       for (let k = 0; k < river.points.length - 1; k++) {
         const a = river.points[k], b = river.points[k + 1];
@@ -1814,60 +2570,58 @@
           const ax1 = a.x + a.nx * o1, ay1 = a.y + a.ny * o1;
           const bx0 = b.x + b.nx * o0, by0 = b.y + b.ny * o0;
           const bx1 = b.x + b.nx * o1, by1 = b.y + b.ny * o1;
-          _tmpCol.setStyle(cols[band]);
-          const r = _tmpCol.r, g = _tmpCol.g, bl = _tmpCol.b;
-          const quad = [
-            ax0, WATER_Y, ay0, ax1, WATER_Y, ay1, bx0, WATER_Y, by0,
-            bx0, WATER_Y, by0, ax1, WATER_Y, ay1, bx1, WATER_Y, by1
-          ];
-          for (let v = 0; v < 6; v++) {
-            positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
-            colors.push(r, g, bl);
-          }
+          const col = cols[band];
+          const f0 = shoreFoam(o0), f1 = shoreFoam(o1);
+          // up-facing winding: a0, a1, b0 / b0, a1, b1
+          pushW(ax0, WATER_Y, ay0, col, 1.0, f0);
+          pushW(ax1, WATER_Y, ay1, col, 1.0, f1);
+          pushW(bx0, WATER_Y, by0, col, 1.0, f0);
+          pushW(bx0, WATER_Y, by0, col, 1.0, f0);
+          pushW(ax1, WATER_Y, ay1, col, 1.0, f1);
+          pushW(bx1, WATER_Y, by1, col, 1.0, f1);
         }
       }
     }
-    // Silverwater lake ellipse disc: six concentric colour bands for the
-    // animated ripple shader to shimmer across.
+    // Silverwater lake ellipse disc: concentric colour bands shimmer under the
+    // animated ripple shader; foam ramps up at the shore ring.
     const lake = RS.LAKE;
     if (lake) {
-      const segs = 56;
-      const rings = [0, 0.32, 0.55, 0.76, 0.92, 1.0];
-      const ringCols = ['#1f8ac8', '#35a4d6', '#52bfe2', '#7ad8f0', '#a8ebfa'];
+      const segs = 60;
+      const rings = [0, 0.12, 0.28, 0.46, 0.64, 0.8, 0.92, 0.99, 1.04, 1.08, 1.1];
+      const foamW = [0, 0, 0.01, 0.05, 0.18, 0.42, 0.62, 0.78, 0.92, 1.0, 0.85];
+      const ringCols = ['#1c86bb', '#2495c8', '#31a6d3', '#44b6dc', '#5ec6e6', '#80d6ef', '#a3e2f5', '#bfeef8', '#cff3f9', '#daf7fb'].map(linHex);
       for (let r = 0; r < rings.length - 1; r++) {
         const r0 = rings[r], r1 = rings[r + 1];
-        _tmpCol.setStyle(ringCols[r]);
-        const cr = _tmpCol.r, cg = _tmpCol.g, cb = _tmpCol.b;
-        for (let s = 0; s < segs; s++) {
-          const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
+        const col = ringCols[r];
+        const f0 = foamW[r], f1 = foamW[r + 1];
+        for (let s2 = 0; s2 < segs; s2++) {
+          const a0 = (s2 / segs) * TAU, a1 = ((s2 + 1) / segs) * TAU;
           const x0 = lake.x + Math.cos(a0) * lake.rx * r0, y0 = lake.y + Math.sin(a0) * lake.ry * r0;
           const x1 = lake.x + Math.cos(a0) * lake.rx * r1, y1 = lake.y + Math.sin(a0) * lake.ry * r1;
           const x2 = lake.x + Math.cos(a1) * lake.rx * r0, y2 = lake.y + Math.sin(a1) * lake.ry * r0;
           const x3 = lake.x + Math.cos(a1) * lake.rx * r1, y3 = lake.y + Math.sin(a1) * lake.ry * r1;
-          // two triangles (fan quad, up-facing winding)
-          const quad = [
-            x0, WATER_Y, y0, x2, WATER_Y, y2, x1, WATER_Y, y1,
-            x1, WATER_Y, y1, x2, WATER_Y, y2, x3, WATER_Y, y3
-          ];
-          for (let v = 0; v < 6; v++) {
-            positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
-            colors.push(cr, cg, cb);
-          }
+          pushW(x0, WATER_Y, y0, col, 1.0, f0);
+          pushW(x2, WATER_Y, y2, col, 1.0, f0);
+          pushW(x1, WATER_Y, y1, col, 1.0, f1);
+          pushW(x1, WATER_Y, y1, col, 1.0, f1);
+          pushW(x2, WATER_Y, y2, col, 1.0, f0);
+          pushW(x3, WATER_Y, y3, col, 1.0, f1);
         }
       }
     }
     // Tributary creeks: shallow blue ribbons draped just above the sunk creek
     // bed, skipping stretches hidden under road ribbons and footbridge decks.
     if (CREEKS.length && CREEK_SEGS) {
-      const fracs = [-1, -0.76, -0.5, -0.24, 0.24, 0.5, 0.76, 1];
-      const cols = ['#b6ecf4', '#82dde9', '#5ccae1', '#3aa8c6', '#5ccae1', '#82dde9', '#b6ecf4'];
-      const lift = 2.2;
+      const fracs = [-1, -0.82, -0.55, -0.3, 0.3, 0.55, 0.82, 1];
+      const cols = ['#a5e3ea', '#7ad3e2', '#5cc5dc', '#42b6d0', '#5cc5dc', '#7ad3e2', '#a5e3ea'].map(linHex);
+      const foamW = [1.0, 0.72, 0.34, 0.06, 0.06, 0.34, 0.72, 1.0];
+      const lift = 1.6;
       for (let ci = 0; ci < CREEKS.length; ci++) {
         const cr = CREEKS[ci];
         const pts = cr.points || [];
         if (pts.length < 2) continue;
         const hw = cr.halfWidth || 52;
-        const ribbonHalf = hw + 4;
+        const ribbonHalf = hw + 10;
         const samples = [];
         for (let k = 0; k < pts.length - 1; k++) {
           const a = pts[k], b = pts[k + 1];
@@ -1898,20 +2652,51 @@
             const ax1 = a.x + a.nx * o1, ay1 = a.y + a.ny * o1;
             const bx0 = b.x + b.nx * o0, by0 = b.y + b.ny * o0;
             const bx1 = b.x + b.nx * o1, by1 = b.y + b.ny * o1;
-            _tmpCol.setStyle(cols[band]);
-            const r = _tmpCol.r, g = _tmpCol.g, bl = _tmpCol.b;
             const ha0 = scene3d.meshHeightRaw(ax0, ay0) + lift;
             const ha1 = scene3d.meshHeightRaw(ax1, ay1) + lift;
             const hb0 = scene3d.meshHeightRaw(bx0, by0) + lift;
             const hb1 = scene3d.meshHeightRaw(bx1, by1) + lift;
-            const quad = [
-              ax0, ha0, ay0, ax1, ha1, ay1, bx0, hb0, by0,
-              bx0, hb0, by0, ax1, ha1, ay1, bx1, hb1, by1
-            ];
-            for (let v = 0; v < 6; v++) {
-              positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
-              colors.push(r, g, bl);
-            }
+            const col = cols[band];
+            const f0 = foamW[band], f1 = foamW[band + 1];
+            pushW(ax0, ha0, ay0, col, 0.8, f0);
+            pushW(ax1, ha1, ay1, col, 0.8, f1);
+            pushW(bx0, hb0, by0, col, 0.8, f0);
+            pushW(bx0, hb0, by0, col, 0.8, f0);
+            pushW(ax1, ha1, ay1, col, 0.8, f1);
+            pushW(bx1, hb1, by1, col, 0.8, f1);
+          }
+        }
+      }
+    }
+    // Ponds: flat discs set in the sculpted basins of the mirebog, with foam
+    // ramping at the rim where terrain rises above the waterline.
+    if (PONDS && PONDS.length) {
+      const segs = 22;
+      const rings = [0, 0.24, 0.48, 0.7, 0.85, 0.94, 1.0, 1.06, 1.14];
+      const foamW = [0, 0, 0.02, 0.1, 0.3, 0.6, 0.9, 0.95, 0.9];
+      const ringCols = ['#187aa0', '#218cae', '#2c9dbf', '#3aadcb', '#4fbcd8', '#6ccce4', '#8ddaec', '#b2e7f2'].map(linHex);
+      for (let pi = 0; pi < PONDS.length; pi++) {
+        const p = PONDS[pi];
+        for (let r = 0; r < rings.length - 1; r++) {
+          const r0 = rings[r], r1 = rings[r + 1];
+          const col = ringCols[r];
+          const f0 = foamW[r], f1 = foamW[r + 1];
+          for (let s2 = 0; s2 < segs; s2++) {
+            const a0 = (s2 / segs) * TAU, a1 = ((s2 + 1) / segs) * TAU;
+            const lx0 = Math.cos(a0) * p.rx * r0, ly0 = Math.sin(a0) * p.ry * r0;
+            const lx1 = Math.cos(a0) * p.rx * r1, ly1 = Math.sin(a0) * p.ry * r1;
+            const lx2 = Math.cos(a1) * p.rx * r0, ly2 = Math.sin(a1) * p.ry * r0;
+            const lx3 = Math.cos(a1) * p.rx * r1, ly3 = Math.sin(a1) * p.ry * r1;
+            const x0 = p.x + lx0 * p.cs - ly0 * p.sn, y0 = p.y + lx0 * p.sn + ly0 * p.cs;
+            const x1 = p.x + lx1 * p.cs - ly1 * p.sn, y1 = p.y + lx1 * p.sn + ly1 * p.cs;
+            const x2 = p.x + lx2 * p.cs - ly2 * p.sn, y2 = p.y + lx2 * p.sn + ly2 * p.cs;
+            const x3 = p.x + lx3 * p.cs - ly3 * p.sn, y3 = p.y + lx3 * p.sn + ly3 * p.cs;
+            pushW(x0, p.level, y0, col, 0.35, f0);
+            pushW(x2, p.level, y2, col, 0.35, f0);
+            pushW(x1, p.level, y1, col, 0.35, f1);
+            pushW(x1, p.level, y1, col, 0.35, f1);
+            pushW(x2, p.level, y2, col, 0.35, f0);
+            pushW(x3, p.level, y3, col, 0.35, f1);
           }
         }
       }
@@ -1920,6 +2705,8 @@
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+    geo.setAttribute('aWave', new THREE.BufferAttribute(new Float32Array(waves), 1));
+    geo.setAttribute('aFoam', new THREE.BufferAttribute(new Float32Array(foams), 1));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     const mat = makeWaterMat();
@@ -1940,10 +2727,16 @@
     const normals = [];
     const uvs = [];
     const tiles = [];
+    const tiles2 = [];
+    const blends = [];
     const _tn = [0, 0, 0];
     const segs = 20;
-    const rings = [0, 0.6, 0.9, 1.0];
+    const rings = [0, 0.62, 0.88, 1.0];
     const ringCols = ['#c6bfa8', '#b3ac94', '#9a937d'];
+    // Cobble core fading into grass texture and turf tint at the outer rim so
+    // pads settle into the ground instead of ending on a hard polygon edge.
+    const ringBlend = [0, 0, 0.14, 0.82];
+    const rimTint = linHex('#6fb356');
 
     function addFan(cx, cy, rx, rz, rot, lighten) {
       const cs = Math.cos(rot || 0), sn = Math.sin(rot || 0);
@@ -1951,6 +2744,10 @@
         const r0 = rings[r], r1 = rings[r + 1];
         _tmpCol.setStyle(ringCols[r]);
         const cr = _tmpCol.r * lighten, cg = _tmpCol.g * lighten, cb = _tmpCol.b * lighten;
+        const b0 = ringBlend[r], b1 = ringBlend[r + 1];
+        const w0 = b0 * 0.5, w1 = b1 * 0.5;
+        const c0r = cr * (1 - w0) + rimTint[0] * w0, c0g = cg * (1 - w0) + rimTint[1] * w0, c0b = cb * (1 - w0) + rimTint[2] * w0;
+        const c1r = cr * (1 - w1) + rimTint[0] * w1, c1g = cg * (1 - w1) + rimTint[1] * w1, c1b = cb * (1 - w1) + rimTint[2] * w1;
         for (let s = 0; s < segs; s++) {
           const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
           // local ellipse coords rotated by rot
@@ -1978,11 +2775,15 @@
           ];
           for (let v = 0; v < 6; v++) {
             positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
-            colors.push(cr, cg, cb);
+            // quad verts 2, 3 and 5 sit on the outer ring (r1).
+            const outer = v === 2 || v === 3 || v === 5;
+            if (outer) colors.push(c1r, c1g, c1b); else colors.push(c0r, c0g, c0b);
             terrainNormalAt(scene3d, cpts[v][0], cpts[v][1], _tn);
             normals.push(_tn[0], _tn[1], _tn[2]);
             uvs.push(cpts[v][0] / UV_TILE, cpts[v][1] / UV_TILE);
             tiles.push(TILE.cobble);
+            tiles2.push(TILE.grass);
+            blends.push(outer ? b1 : b0);
           }
         }
       }
@@ -2001,8 +2802,10 @@
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
     geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
+    geo.setAttribute('aTile2', new THREE.BufferAttribute(new Float32Array(tiles2), 1));
+    geo.setAttribute('aBlend', new THREE.BufferAttribute(new Float32Array(blends), 1));
     geo.computeBoundingSphere();
-    const mat = scene3d._atlasMat;
+    const mat = scene3d._terrainMat || scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -2020,10 +2823,16 @@
     const normals = [];
     const uvs = [];
     const tiles = [];
+    const tiles2 = [];
+    const blends = [];
     const _tn = [0, 0, 0];
     const segs = 18;
-    const rings = [0, 0.6, 1.0];
-    const ringCols = ['#7a6238', '#5e4626', '#3f2c17'];
+    const rings = [0, 0.55, 0.8, 1.0];
+    const ringCols = ['#7a6238', '#6b5530', '#8a7448'];
+    // Wet mud core fading through damp earth into mossy grass at the rim so
+    // pools seep softly into the surrounding bog turf.
+    const ringBlend = [0, 0, 0.16, 0.82];
+    const rimTint = OVERLAY_TINT[4];
     for (let i = 0; i < pools.length; i++) {
       const p = pools[i];
       const cs = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
@@ -2031,6 +2840,10 @@
         const r0 = rings[r], r1 = rings[r + 1];
         _tmpCol.setStyle(ringCols[r]);
         const cr = _tmpCol.r, cg = _tmpCol.g, cb = _tmpCol.b;
+        const b0 = ringBlend[r], b1 = ringBlend[r + 1];
+        const w0 = b0 * 0.45, w1 = b1 * 0.45;
+        const c0r = cr * (1 - w0) + rimTint[0] * w0, c0g = cg * (1 - w0) + rimTint[1] * w0, c0b = cb * (1 - w0) + rimTint[2] * w0;
+        const c1r = cr * (1 - w1) + rimTint[0] * w1, c1g = cg * (1 - w1) + rimTint[1] * w1, c1b = cb * (1 - w1) + rimTint[2] * w1;
         for (let s = 0; s < segs; s++) {
           const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
           const lx0 = Math.cos(a0) * p.rx * r0, ly0 = Math.sin(a0) * p.ry * r0;
@@ -2055,11 +2868,15 @@
           ];
           for (let v = 0; v < 6; v++) {
             positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
-            colors.push(cr, cg, cb);
+            // quad verts 2, 3 and 5 sit on the outer ring (r1).
+            const outer = v === 2 || v === 3 || v === 5;
+            if (outer) colors.push(c1r, c1g, c1b); else colors.push(c0r, c0g, c0b);
             terrainNormalAt(scene3d, cpts[v][0], cpts[v][1], _tn);
             normals.push(_tn[0], _tn[1], _tn[2]);
             uvs.push(cpts[v][0] / UV_TILE, cpts[v][1] / UV_TILE);
             tiles.push(TILE.mud);
+            tiles2.push(TILE.grass);
+            blends.push(outer ? b1 : b0);
           }
         }
       }
@@ -2070,8 +2887,10 @@
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
     geo.setAttribute('aTile', new THREE.BufferAttribute(new Float32Array(tiles), 1));
+    geo.setAttribute('aTile2', new THREE.BufferAttribute(new Float32Array(tiles2), 1));
+    geo.setAttribute('aBlend', new THREE.BufferAttribute(new Float32Array(blends), 1));
     geo.computeBoundingSphere();
-    const mat = scene3d._atlasMat;
+    const mat = scene3d._terrainMat || scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -5750,23 +6569,25 @@
       }
     }
 
-    // Riverbank reeds and occasional shore rocks hugging the creek waterline.
+    // Riverbank reeds, river stones and pale shore rocks hugging the waterline
+    // and the raised grassy bank.
     if (river && river.points && river.points.length >= 2) {
-      const ribbonHalf = 158;
+      const hwR = river.halfWidth || 150;
       const rngR = U.mulberry32((world.seed ^ 0x3c6ef372) >>> 0);
       for (let k = 0; k < river.points.length - 1; k++) {
         const a = river.points[k], b = river.points[k + 1];
         const dx = b[0] - a[0], dy = b[1] - a[1];
         const len = Math.hypot(dx, dy);
         if (len < 1) continue;
-        const n = Math.max(1, Math.ceil(len / 100));
+        const n = Math.max(1, Math.ceil(len / 72));
         const nx = -dy / len, ny = dx / len;
         for (let j = 0; j < n; j++) {
           const t = (j + rngR() * 0.8) / n;
           const sx = a[0] + dx * t, sy = a[1] + dy * t;
           for (let side = -1; side <= 1; side += 2) {
-            if (rngR() > 0.72) continue;
-            const off = ribbonHalf + 14 + rngR() * 44;
+            if (rngR() > 0.74) continue;
+            // Reeds & shore rocks on the bank rim just past the waterline.
+            const off = hwR + 17 + rngR() * 34;
             const px = sx + nx * off * side, py = sy + ny * off * side;
             if (px < 120 || py < 120 || px > W - 120 || py > H - 120) continue;
             if (pathNear && pathNear(px, py, 42)) continue;
@@ -5778,12 +6599,23 @@
             if (!b) continue;
             const tint = VEG_TINT[b.id] || [1, 1, 1];
             addVeg('reed', px, py, 0.92 + rngR() * 0.55, tint, rngR);
-            if (rngR() < 0.26) {
-              const rx2 = px + nx * 24 * side + (rngR() - 0.5) * 26;
-              const rz2 = py + ny * 24 * side + (rngR() - 0.5) * 26;
+            if (rngR() < 0.3) {
+              const rx2 = px + nx * 22 * side + (rngR() - 0.5) * 26;
+              const rz2 = py + ny * 22 * side + (rngR() - 0.5) * 26;
               if (rx2 > 120 && rz2 > 120 && rx2 < W - 120 && rz2 < H - 120 &&
                   !world.isBlocked(rx2, rz2, 12) && !(pathNear && pathNear(rx2, rz2, 32))) {
                 addVeg('shoreRock', rx2, rz2, 0.65 + rngR() * 0.55, tint, rngR);
+              }
+            }
+            // River stones and pebbles at the waterline.
+            if (rngR() < 0.5) {
+              const off2 = hwR + 4 + rngR() * 11;
+              const qx = sx + nx * off2 * side + (rngR() - 0.5) * 8;
+              const qy = sy + ny * off2 * side + (rngR() - 0.5) * 8;
+              if (qx > 120 && qy > 120 && qx < W - 120 && qy < H - 120 &&
+                  !(bridge && world.onBridge && world.onBridge(qx, qy, 60)) &&
+                  !world.isBlocked(qx, qy, 6)) {
+                addVeg('pebble', qx, qy, 0.85 + rngR() * 0.7, tint, rngR);
               }
             }
           }
@@ -5809,6 +6641,23 @@
         const b = biomeAt(px, py) || { id: 'shore' };
         const tint = VEG_TINT[b.id] || [1, 1, 1];
         addVeg('reed', px, py, 0.92 + rngL() * 0.55, tint, rngL);
+      }
+      // Pebbles and river stones in the shallows around the waterline.
+      const pebN = 72;
+      for (let i = 0; i < pebN; i++) {
+        const ang = (i / pebN) * TAU + rngL() * 0.5;
+        const f = 0.99 + rngL() * 0.09;
+        const px = lake.x + Math.cos(ang) * lake.rx * f;
+        const py = lake.y + Math.sin(ang) * lake.ry * f;
+        if (px < 130 || py < 130 || px > W - 130 || py > H - 130) continue;
+        if (world.lakeNear(px, py, 12)) continue;
+        if (pathNear && pathNear(px, py, 50)) continue;
+        if (world.onFlagstone(px, py)) continue;
+        if (world.nearLandmark(px, py, 22)) continue;
+        if (world.isBlocked(px, py, 8)) continue;
+        const b = biomeAt(px, py) || { id: 'shore' };
+        const tint = VEG_TINT[b.id] || [1, 1, 1];
+        addVeg('pebble', px, py, 0.8 + rngL() * 0.8, tint, rngL);
       }
       const rockN = 64;
       for (let i = 0; i < rockN; i++) {
@@ -5870,6 +6719,16 @@
               if (!b) continue;
               const tint = VEG_TINT[b.id] || [1, 1, 1];
               addVeg('reed', px, py, 0.9 + rngK() * 0.5, tint, rngK);
+              if (rngK() < 0.5) {
+                // Pebbles and river stones around the creek waterline.
+                const off2 = hw + 2 + rngK() * 8;
+                const qx = sx + nx * off2 * side + (rngK() - 0.5) * 8;
+                const qy = sy + ny * off2 * side + (rngK() - 0.5) * 8;
+                if (qx > 120 && qy > 120 && qx < W - 120 && qy < H - 120 &&
+                    !onFootbridgeDeck(qx, qy, 12) && !world.isBlocked(qx, qy, 4)) {
+                  addVeg('pebble', qx, qy, 0.75 + rngK() * 0.7, tint, rngK);
+                }
+              }
               if (rngK() < 0.24) {
                 const rx2 = px + nx * 20 * side + (rngK() - 0.5) * 24;
                 const rz2 = py + ny * 20 * side + (rngK() - 0.5) * 24;
@@ -5880,6 +6739,41 @@
                 }
               }
             }
+          }
+        }
+      }
+    }
+
+    // Pond banks: reeds, shore rocks and pebbles ringing the mirebog pools.
+    if (PONDS && PONDS.length) {
+      const rngP = U.mulberry32((world.seed ^ 0x51a3c9e7) >>> 0);
+      for (let pi = 0; pi < PONDS.length; pi++) {
+        const p = PONDS[pi];
+        const reedN = 26;
+        for (let i = 0; i < reedN; i++) {
+          const ang = (i / reedN) * TAU + (rngP() - 0.5) * 0.5;
+          const f = 0.96 + rngP() * 0.1;
+          const lx = Math.cos(ang) * p.rx * f, ly = Math.sin(ang) * p.ry * f;
+          const px = p.x + lx * p.cs - ly * p.sn, py = p.y + lx * p.sn + ly * p.cs;
+          if (px < 120 || py < 120 || px > W - 120 || py > H - 120) continue;
+          if (pathNear && pathNear(px, py, 36)) continue;
+          if (world.onFlagstone(px, py)) continue;
+          if (world.nearLandmark(px, py, 18)) continue;
+          if (world.isBlocked(px, py, 8)) continue;
+          const b = biomeAt(px, py) || { id: 'mirebog' };
+          const tint = VEG_TINT[b.id] || [1, 1, 1];
+          addVeg('reed', px, py, 0.9 + rngP() * 0.5, tint, rngP);
+          if (rngP() < 0.3) {
+            const rx2 = px + (rngP() - 0.5) * 26;
+            const rz2 = py + (rngP() - 0.5) * 26;
+            if (rx2 > 120 && rz2 > 120 && rx2 < W - 120 && rz2 < H - 120 && !world.isBlocked(rx2, rz2, 10)) {
+              addVeg('shoreRock', rx2, rz2, 0.6 + rngP() * 0.4, tint, rngP);
+            }
+          }
+          if (rngP() < 0.3) {
+            const px2 = px + (rngP() - 0.5) * 12;
+            const py2 = py + (rngP() - 0.5) * 12;
+            addVeg('pebble', px2, py2, 0.8 + rngP() * 0.6, tint, rngP);
           }
         }
       }
@@ -8648,6 +9542,7 @@
 
       initAtlas(this);
       this._atlasMat = _ATLAS.mats.mesh;
+      this._terrainMat = _ATLAS.mats['mesh-blend'];
       this.lambertVC = this._atlasMat;
       this._propMat = this._atlasMat;
       this._swayMat = makeSwayMat(false);
@@ -8709,6 +9604,9 @@
     this._fires.length = 0;
     this._hgrid = null;
     _bridgeH = null;
+    PONDS = null;
+    MUD_GRID = null;
+    PAD_GRID = null;
     if (this._smokeParts) {
       for (let i = 0; i < this._smokeParts.length; i++) this._smokeParts[i].active = false;
     }
