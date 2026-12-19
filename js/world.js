@@ -92,6 +92,110 @@
   const BIOMES = RS.Biomes && RS.Biomes.list ? RS.Biomes.list : [];
   const LAKE = RS.LAKE || null;
 
+  // ---- creek / footbridge geometry (computed once from RS.CREEKS) ----
+  // Tributary creeks are impassable water channels just like the river; the
+  // wooden footbridges carry lanes and trails across them. `creekNear` tests
+  // the water channel (margin expands it) and `onFootbridge` is the rotated
+  // deck exemption used by collision.
+  const CREEKS = RS.CREEKS || [];
+  const CREEK_SEGS = [];
+  const CREEK_BRIDGES = [];
+  for (let ci = 0; ci < CREEKS.length; ci++) {
+    const cr = CREEKS[ci];
+    const pts = cr.points || [];
+    const hw = cr.halfWidth || 52;
+    const shore = cr.shore || 26;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1];
+      CREEK_SEGS.push({
+        ax: a[0], ay: a[1], bx: b[0], by: b[1],
+        minx: Math.min(a[0], b[0]), maxx: Math.max(a[0], b[0]),
+        miny: Math.min(a[1], b[1]), maxy: Math.max(a[1], b[1]),
+        hw: hw, shore: shore, creek: cr,
+      });
+    }
+    const bridges = cr.bridges || [];
+    for (let k = 0; k < bridges.length; k++) {
+      const br = bridges[k];
+      const ang = br.angle || 0;
+      const len = br.length || 150, wid = br.width || 56;
+      CREEK_BRIDGES.push({
+        creek: cr, x: br.x, y: br.y, angle: ang,
+        cs: Math.cos(ang), sn: Math.sin(ang),
+        length: len, width: wid, halfL: len / 2, halfW: wid / 2,
+      });
+    }
+  }
+
+  // Distance from (x,y) to the nearest creek centreline, or Infinity.
+  function creekDist(x, y) {
+    if (!CREEK_SEGS.length) return Infinity;
+    let minD2 = Infinity;
+    for (let i = 0; i < CREEK_SEGS.length; i++) {
+      const s = CREEK_SEGS[i];
+      const pad = s.hw + s.shore + 2;
+      if (x < s.minx - pad || x > s.maxx + pad || y < s.miny - pad || y > s.maxy + pad) continue;
+      const dx = s.bx - s.ax, dy = s.by - s.ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - s.ax) * dx + (y - s.ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const ex = s.ax + dx * t - x, ey = s.ay + dy * t - y;
+      const d2 = ex * ex + ey * ey;
+      if (d2 < minD2) minD2 = d2;
+    }
+    return Math.sqrt(minD2);
+  }
+
+  // True inside (or within `margin` of) a creek's water channel.
+  function creekNear(x, y, margin) {
+    if (!CREEK_SEGS.length) return false;
+    const m = margin || 0;
+    for (let i = 0; i < CREEK_SEGS.length; i++) {
+      const s = CREEK_SEGS[i];
+      const hw = s.hw + m;
+      if (x < s.minx - hw || x > s.maxx + hw || y < s.miny - hw || y > s.maxy + hw) continue;
+      const dx = s.bx - s.ax, dy = s.by - s.ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - s.ax) * dx + (y - s.ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const ex = s.ax + dx * t - x, ey = s.ay + dy * t - y;
+      if (ex * ex + ey * ey <= hw * hw) return true;
+    }
+    return false;
+  }
+
+  // True inside the creek channel plus its muddy shore bank band.
+  function creekBankNear(x, y, margin) {
+    if (!CREEK_SEGS.length) return false;
+    const m = margin || 0;
+    for (let i = 0; i < CREEK_SEGS.length; i++) {
+      const s = CREEK_SEGS[i];
+      const hw = s.hw + s.shore + m;
+      if (x < s.minx - hw || x > s.maxx + hw || y < s.miny - hw || y > s.maxy + hw) continue;
+      const dx = s.bx - s.ax, dy = s.by - s.ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - s.ax) * dx + (y - s.ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const ex = s.ax + dx * t - x, ey = s.ay + dy * t - y;
+      if (ex * ex + ey * ey <= hw * hw) return true;
+    }
+    return false;
+  }
+
+  // True when (x,y) lies on a creek footbridge deck, with a body radius `r`
+  // (matching the river bridge's deck exemption).
+  function onFootbridge(x, y, r) {
+    const rr = r || 0;
+    for (let i = 0; i < CREEK_BRIDGES.length; i++) {
+      const br = CREEK_BRIDGES[i];
+      const dx = x - br.x, dy = y - br.y;
+      const lx = dx * br.cs + dy * br.sn;
+      const ly = -dx * br.sn + dy * br.cs;
+      if (Math.abs(lx) <= br.halfL + 6 && Math.abs(ly) <= Math.max(8, br.halfW - rr * 0.35)) return true;
+    }
+    return false;
+  }
+
   // Trace a world-space polygon path on a canvas (does not fill/stroke).
   function tracePoly(c, pts) {
     c.beginPath();
@@ -187,6 +291,20 @@
   for (let i = 0; i < LANDMARK_LIST.length; i++) {
     if (LANDMARK_LIST[i].trail) BASE_PATHS.push(LANDMARK_LIST[i].trail);
   }
+  // Roadside POI spur trails (pastures, docks, hilltop lookouts) join the
+  // painted lane network so every POI has a worn path leading to it.
+  const POI_LIST = RS.POIS || [];
+  for (let i = 0; i < POI_LIST.length; i++) {
+    if (POI_LIST[i].trail) BASE_PATHS.push(POI_LIST[i].trail);
+  }
+  // Hedged farm fields: a short spur trail leaves the lane and ends at the
+  // field gate, so the approach is painted like every other lane.
+  const FIELD_LIST = RS.FIELDS || [];
+  for (let i = 0; i < FIELD_LIST.length; i++) {
+    if (FIELD_LIST[i].trail) BASE_PATHS.push(FIELD_LIST[i].trail);
+  }
+  const THICKET_LIST = RS.THICKETS || [];
+  const RIDGE_LIST = RS.RIDGES || [];
 
   // ---- path segments + bounding info for fast culling/exclusion ----
   const PATH_SEGS = [];
@@ -212,6 +330,19 @@
   const FENCE_COLLIDER_R = 42;
   const FENCE_TINT = { color: '#43403a', alpha: 0.46 };
   const FENCE_SHADOW = { rx: 31, ry: 9, ox: 0, oy: 3, alpha: 0.32 };
+
+  // ---- hedged fields, pasture pens and hilltop lookouts ----
+  const HEDGE_LEN = 100;          // 3D hedge piece length at scale 1
+  const HEDGE_ART_SPACING = 84;   // spacing between hedge pieces along a field side
+  const HEDGE_COLLIDER_R = 44;    // collider radius of a scale-1 hedge piece
+  const PASTURE_RX = 132, PASTURE_RY = 110;
+  const PASTURE_FENCE_LEN = 88;   // 3D wood-fence piece length at scale 1
+  const PASTURE_FENCE_R = 42;     // collider radius of a scale-1 wood-fence piece
+  // Wall segment angles of the round lookout ruin (the two segments nearest
+  // local -X are left open as a doorway; keep in sync with scene3d.js).
+  const LOOKOUT_WALL_ANGLES = [0.4, 1.185, 1.97, 4.327, 5.112, 5.898];
+  const LOOKOUT_WALL_R = 70;
+  const LOOKOUT_WALL_COLLIDER_R = 26;
   const FENCE_RUNS = [
     { pts: PATH_LINES[3], seg: 6, count: 4 },  // main west lane -> stone bridge
     { pts: PATH_LINES[14], seg: 1, count: 2 }, // bridge west road toward Westwood Gate
@@ -535,6 +666,12 @@
     this.caveEntrances = RS.CAVE_ENTRANCES || [];
     this.dungeons = RS.DUNGEONS || this.caveEntrances;
     this.crossroads = RS.CROSSROADS || [];
+    this.pois = RS.POIS || [];
+    this.creeks = CREEKS;
+    this.creekBridges = CREEK_BRIDGES;
+    this.fields = RS.FIELDS || [];
+    this.thickets = RS.THICKETS || [];
+    this.ridges = RS.RIDGES || [];
     this.landmarkFx = [];
     this.townLayouts = (RS.VILLAGES || []).map(townLayout);
     this.townLights = [];
@@ -543,6 +680,9 @@
     this.fireProps = [];
     this.campfires = [];
     this.fenceProps = [];
+    this.hedgeProps = [];
+    this.poiProps = [];
+    this.thicketProps = [];
     this.sortedProps = [];
     this._sceneList = [];
     this._grid = new Array(GRID_COLS * GRID_ROWS);
@@ -646,9 +786,30 @@
     return nx * nx + ny * ny <= 1;
   };
 
-  // True when (x,y) sits within `pad` px of a landmark, cave mouth or
-  // crossroads marker. Scatter props, mud pools and loot placements stay
-  // clear of these focal landmarks.
+  // Clearance radius for a roadside POI (pasture pens are large; carts are small).
+  function poiClearR(p) {
+    if (p.kind === 'pasture') return 240;
+    if (p.kind === 'lookout') return 160;
+    if (p.kind === 'dock') return 130;
+    if (p.kind === 'arch') return 130;
+    if (p.kind === 'cart') return 70;
+    return 100;
+  }
+
+  // True when (x,y) lies inside a hedged field rectangle (expanded by `pad`).
+  function fieldRectContains(f, x, y, pad) {
+    const cs = Math.cos(f.rot || 0), sn = Math.sin(f.rot || 0);
+    const dx = x - f.x, dy = y - f.y;
+    const lx = dx * cs + dy * sn;
+    const ly = -dx * sn + dy * cs;
+    const p = pad || 0;
+    return Math.abs(lx) <= f.rx + p && Math.abs(ly) <= f.ry + p;
+  }
+
+  // True when (x,y) sits within `pad` px of a landmark, cave mouth,
+  // crossroads, roadside POI, creek bank or hedged field. Scatter props, mud
+  // pools and loot placements stay clear of these focal places and water
+  // channels.
   World.prototype.nearLandmark = function (x, y, pad) {
     pad = pad || 0;
     const lms = this.landmarks || [];
@@ -672,6 +833,18 @@
       const dx = x - c.x, dy = y - c.y;
       if (dx * dx + dy * dy < rr * rr) return true;
     }
+    const pois = this.pois || [];
+    for (let i = 0; i < pois.length; i++) {
+      const p = pois[i];
+      const rr = poiClearR(p) + pad;
+      const dx = x - p.x, dy = y - p.y;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    const fields = this.fields || [];
+    for (let i = 0; i < fields.length; i++) {
+      if (fieldRectContains(fields[i], x, y, pad + 20)) return true;
+    }
+    if (creekBankNear(x, y, pad)) return true;
     return false;
   };
 
@@ -743,6 +916,14 @@
       }
       if (this.nearLandmark(x, y, 150)) return true;
       if (pathNear(x, y, 280)) return true;
+      if (creekBankNear(x, y, 120)) return true;
+      const pois = this.pois || [];
+      for (let i = 0; i < pois.length; i++) {
+        const p = pois[i];
+        const rr = poiClearR(p) + 80;
+        const dx = x - p.x, dy = y - p.y;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
       return false;
     }
     for (let gy = 0; gy < rows; gy++) {
@@ -820,6 +1001,7 @@
           const y = by0 + rng() * (by1 - by0);
           if (!pointInPoly(b.poly, x, y)) continue;
           if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + 60)) continue;
+          if (creekBankNear(x, y, 40)) continue;
           const rx = spec.rx[0] + rng() * (spec.rx[1] - spec.rx[0]);
           const ry = spec.ry[0] + rng() * (spec.ry[1] - spec.ry[0]);
           list.push({ x: x, y: y, rx: rx, ry: ry, rot: (rng() - 0.5) * 0.6, color: spec.color, alpha: spec.alpha });
@@ -843,6 +1025,10 @@
       if (!okDeck) return true;
     }
     if (LAKE && this.lakeNear(x, y, r)) return true;
+    // Creek channels block movement; wooden footbridge decks are the crossings.
+    if (creekNear(x, y, r)) {
+      if (!onFootbridge(x, y, r)) return true;
+    }
     const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
     const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + r) / GRID_CELL));
     const gy0 = Math.max(0, Math.floor((y - r) / GRID_CELL));
@@ -1004,6 +1190,53 @@
       if (segDist2(x, y, s.ax, s.ay, s.bx, s.by) < tol2) return true;
     }
     return false;
+  }
+
+  // Heading (radians) of the lane segment closest to (x,y), used to turn
+  // crossroads signposts so their arrow boards point along the meeting lanes.
+  function nearestPathAngle(x, y) {
+    let bestD2 = Infinity, bx = 0, by = 0;
+    for (let i = 0; i < PATH_SEGS.length; i++) {
+      const s = PATH_SEGS[i];
+      const dx = s.bx - s.ax, dy = s.by - s.ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - s.ax) * dx + (y - s.ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const ex = s.ax + dx * t - x, ey = s.ay + dy * t - y;
+      const d2 = ex * ex + ey * ey;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bx = dx; by = dy;
+      }
+    }
+    if (bestD2 === Infinity) return 0;
+    return Math.atan2(by, bx);
+  }
+
+  // Deterministic pseudo-random value in [0,1) for placement jitter.
+  function rngHash(a, b) {
+    const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
+  // Walks a polyline at even spacing, carrying the remainder around corners
+  // so consecutive pieces along the run stay evenly spaced.
+  function walkPolyline(pts, spacing, fn) {
+    if (!pts || pts.length < 2) return;
+    let carry = spacing * 0.5;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      const ux = dx / len, uy = dy / len;
+      let s = carry;
+      while (s < len) {
+        fn(a[0] + ux * s, a[1] + uy * s, ux, uy);
+        s += spacing;
+      }
+      carry = s - len;
+    }
   }
 
   // ---------------------------------------------------------------- map
@@ -1370,19 +1603,267 @@
     const crosses = this.crossroads || [];
     for (let i = 0; i < crosses.length; i++) {
       const c = crosses[i];
-      // A carved timber signpost with two arrow boards pointing along the lanes.
+      // A carved timber signpost turned so its two arrow boards point along
+      // the lane meeting at this fork (toward the neighbouring destinations).
+      const laneAng = nearestPathAngle(c.x, c.y);
       this._addProp('props/signpost', c.x, c.y, 1, {
-        rot: (i % 2 === 0) ? 0 : 0.22,
+        rot: laneAng + (i % 2 === 0 ? 0.03 : -0.03),
         shadow: { rx: 44, ry: 12, ox: 2, oy: 4, alpha: 0.3 },
       });
       this._addCollider({ x: c.x, y: c.y - 6, r: 16 });
     }
   };
 
+  // ---- roadside points of interest (carts, stone arches, pasture pens,
+  // fishing docks and hilltop lookout ruins) ----
+  World.prototype._addPastureFencePiece = function (x, y, rot, scale) {
+    this._addProp('props/wood-fence', x, y, scale, {
+      rot: rot,
+      fence: true,
+      shadow: { rx: 31 * scale, ry: 9 * scale, ox: 0, oy: 3, alpha: 0.32 },
+    });
+    this._addCollider({ x: x, y: y - 12 * scale, r: PASTURE_FENCE_R * scale });
+  };
+
+  World.prototype._buildPasture = function (p) {
+    const rx = PASTURE_RX, ry = PASTURE_RY;
+    const rot = p.rot || 0;
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    const toW = (lx, ly) => ({ x: p.x + lx * cs - ly * sn, y: p.y + lx * sn + ly * cs });
+
+    // North and south sides (local z = ±ry), pieces running along local X.
+    const sideLen = rx * 2;
+    const sideN = Math.max(1, Math.round(sideLen / PASTURE_FENCE_LEN));
+    const sidePieceLen = sideLen / sideN;
+    const sideScale = sidePieceLen / PASTURE_FENCE_LEN;
+    for (let sz = -1; sz <= 1; sz += 2) {
+      for (let k = 0; k < sideN; k++) {
+        const lx = -rx + (k + 0.5) * sidePieceLen;
+        const wp = toW(lx, sz * ry);
+        this._addPastureFencePiece(wp.x, wp.y, rot, sideScale);
+      }
+    }
+
+    // East side (local x = +rx), pieces running along local Z.
+    {
+      const n = Math.max(1, Math.round((ry * 2) / PASTURE_FENCE_LEN));
+      const pieceLen = (ry * 2) / n;
+      const sc = pieceLen / PASTURE_FENCE_LEN;
+      for (let k = 0; k < n; k++) {
+        const ly = -ry + (k + 0.5) * pieceLen;
+        const wp = toW(rx, ly);
+        this._addPastureFencePiece(wp.x, wp.y, rot + Math.PI / 2, sc);
+      }
+    }
+
+    // West side (local x = -rx): pieces next to the centre are left out to
+    // leave a walkable gate opening facing the trail.
+    {
+      const n = Math.max(1, Math.round((ry * 2) / 84));
+      const pieceLen = (ry * 2) / n;
+      const sc = pieceLen / PASTURE_FENCE_LEN;
+      for (let k = 0; k < n; k++) {
+        const ly = -ry + (k + 0.5) * pieceLen;
+        if (Math.abs(ly) < 62) continue;
+        const wp = toW(-rx, ly);
+        this._addPastureFencePiece(wp.x, wp.y, rot + Math.PI / 2, sc);
+      }
+    }
+
+    // Hay bales stacked tightly beside the east fence, with the stone water
+    // trough resting against the stack. Keeping the bales overlapping (no
+    // gaps wide enough to stand in) means the pen stays one open walkable
+    // enclosure instead of forming a sealed ring around the middle.
+    const hay = [[18, -36, 0.35], [60, -36, -0.2], [18, 12, 0.15], [60, 12, 0.6]];
+    for (let i = 0; i < hay.length; i++) {
+      const wp = toW(hay[i][0], hay[i][1]);
+      this._addProp('props/hay-bale', wp.x, wp.y, 1, {
+        rot: rot + hay[i][2],
+        shadow: { rx: 36, ry: 10, ox: 2, oy: 5, alpha: 0.32 },
+      });
+      this._addCollider({ x: wp.x, y: wp.y - 4, r: 30 });
+    }
+    const twp = toW(-10, 34);
+    this._addProp('props/trough', twp.x, twp.y, 1, {
+      rot: rot + 0.1,
+      shadow: { rx: 44, ry: 10, ox: 2, oy: 5, alpha: 0.3 },
+    });
+    this._addCollider({ x: twp.x, y: twp.y - 6, r: 26 });
+  };
+
+  World.prototype._buildPois = function () {
+    const pois = this.pois || [];
+    for (let i = 0; i < pois.length; i++) {
+      const p = pois[i];
+      const kind = p.kind;
+      const rot = p.rot || 0;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      if (kind === 'cart') {
+        this._addProp('props/abandoned-cart', p.x, p.y, 1, {
+          rot: rot,
+          shadow: { rx: 84, ry: 22, ox: 3, oy: 6, alpha: 0.34 },
+        });
+        this._addCollider({ x: p.x, y: p.y - 8, r: 48 });
+        this.poiProps.push({ x: p.x, y: p.y, r: 72, kind: 'cart' });
+      } else if (kind === 'arch') {
+        this._addProp('props/road-arch', p.x, p.y, 1, {
+          rot: rot,
+          shadow: { rx: 118, ry: 18, ox: 2, oy: 5, alpha: 0.34 },
+        });
+        for (let side = -1; side <= 1; side += 2) {
+          const lx = 104 * side;
+          this._addCollider({ x: p.x + cs * lx, y: p.y + sn * lx - 6, r: 25 });
+        }
+        this.poiProps.push({ x: p.x, y: p.y, r: 130, kind: 'arch' });
+      } else if (kind === 'pasture') {
+        this._buildPasture(p);
+        this.poiProps.push({ x: p.x, y: p.y, r: 240, kind: 'pasture' });
+      } else if (kind === 'dock') {
+        // Walkable timber pier: no collider, players can fish from the head.
+        this._addProp('props/fishing-dock', p.x, p.y, 1, {
+          rot: rot,
+          shadow: null,
+        });
+        this.poiProps.push({ x: p.x, y: p.y, r: 130, kind: 'dock' });
+      } else if (kind === 'lookout') {
+        this._addProp('props/lookout-ruin', p.x, p.y, 1, {
+          rot: rot,
+          shadow: { rx: 112, ry: 26, ox: 4, oy: 8, alpha: 0.36 },
+        });
+        this._addCollider({ x: p.x, y: p.y - 4, r: 28 });
+        for (let w = 0; w < LOOKOUT_WALL_ANGLES.length; w++) {
+          const a = LOOKOUT_WALL_ANGLES[w];
+          const lx = LOOKOUT_WALL_R * Math.cos(a);
+          const ly = LOOKOUT_WALL_R * Math.sin(a);
+          this._addCollider({
+            x: p.x + lx * cs - ly * sn,
+            y: p.y + lx * sn + ly * cs - 4,
+            r: LOOKOUT_WALL_COLLIDER_R,
+          });
+        }
+        // Ember bowl at the crown of the ruin (the mesh holds the bowl).
+        this._addFire('props/brazier', p.x, p.y, 0.4, 'brazier', 1, {
+          fireOnly: true, fireH: 66, glowMul: 2.0, noCollider: true,
+        });
+        this.poiProps.push({ x: p.x, y: p.y, r: 160, kind: 'lookout' });
+      }
+    }
+  };
+
+  // Hedged farm fields: crop plots ringed by leafy hedgerows with a gap on
+  // the gate side so trails and foot traffic can walk in.
+  World.prototype._buildFields = function () {
+    const fields = this.fields || [];
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i];
+      const rx = f.rx, ry = f.ry;
+      const rot = f.rot || 0;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const gate = f.gate || 'west';
+      let gx = 0, gy = 0;
+      if (gate === 'west') gx = -rx;
+      else if (gate === 'east') gx = rx;
+      else if (gate === 'north') gy = -ry;
+      else if (gate === 'south') gy = ry;
+      const toW = (lx, ly) => ({ x: f.x + lx * cs - ly * sn, y: f.y + lx * sn + ly * cs });
+
+      const addSide = (self, startX, startY, dirX, dirY, sideLen, sideRot, hasGate) => {
+        const n = Math.max(1, Math.round(sideLen / HEDGE_ART_SPACING));
+        const pieceLen = sideLen / n;
+        const sc = pieceLen / HEDGE_LEN;
+        const cr = HEDGE_COLLIDER_R * sc;
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) * pieceLen;
+          const lx = startX + dirX * t, ly = startY + dirY * t;
+          if (hasGate) {
+            const ddx = lx - gx, ddy = ly - gy;
+            if (ddx * ddx + ddy * ddy < 95 * 95) continue;
+          }
+          const wp = toW(lx, ly);
+          // Never grow a hedge through an existing solid collider (town walls,
+          // fences, ruined masonry); adjacent hedge pieces are allowed to meet
+          // at the corners.
+          let hit = false;
+          const near = self.nearColliders(wp.x, wp.y, cr + 12);
+          for (let q = 0; q < near.length; q++) {
+            const c = near[q];
+            if (c.hedge) continue;
+            const dx2 = wp.x - c.x, dy2 = wp.y - c.y;
+            const other = c.r !== undefined ? c.r : (c.br || 0);
+            const rr = cr + other + 2;
+            if (dx2 * dx2 + dy2 * dy2 < rr * rr) { hit = true; break; }
+          }
+          if (hit) continue;
+          self._addProp('props/hedge', wp.x, wp.y, sc, {
+            rot: sideRot,
+            shadow: { rx: 46 * sc, ry: 12 * sc, ox: 1, oy: 4, alpha: 0.3 },
+          });
+          const col = self._addCollider({ x: wp.x, y: wp.y - 3, r: cr });
+          col.hedge = true;
+          self.hedgeProps.push({ x: wp.x, y: wp.y, r: cr });
+        }
+      };
+
+      addSide(this, -rx, -ry, 1, 0, rx * 2, rot, gate === 'north' || gate === 'south');
+      addSide(this, -rx, ry, 1, 0, rx * 2, rot, gate === 'north' || gate === 'south');
+      addSide(this, rx, -ry, 0, 1, ry * 2, rot + Math.PI / 2, gate === 'east' || gate === 'west');
+      addSide(this, -rx, -ry, 0, 1, ry * 2, rot + Math.PI / 2, gate === 'east' || gate === 'west');
+    }
+  };
+
+  // Dense impassable pine thicket walls marking natural borders between
+  // biomes. Trees are packed shoulder-to-shoulder so the wall can only be
+  // crossed at road/trail crossings and natural gaps.
+  World.prototype._buildThickets = function () {
+    const runs = this.thickets || [];
+    for (let r = 0; r < runs.length; r++) {
+      const run = runs[r];
+      const pts = run.pts || run;
+      if (!pts || pts.length < 2) continue;
+      walkPolyline(pts, 64, (x, y) => {
+        const jx = x + (rngHash(x, y) - 0.5) * 10;
+        const jy = y + (rngHash(y, x) - 0.5) * 10;
+        if (!this._landmarkClear(jx, jy, 24, { skipThicket: true })) return;
+        const scale = 0.44 + rngHash(x + 7, y - 3) * 0.07;
+        const key = rngHash(x * 1.3, y * 0.7) < 0.55 ? 'props/tree-pine' : 'props/tree-pine-2';
+        const flip = rngHash(x - 5, y + 9) < 0.5;
+        const tint = rngHash(x + 2, y + 4) < 0.35 ? { color: '#2e6a3c', alpha: 0.2 } : null;
+        this._addTree(key, jx, jy, scale, 26, flip, tint ? { tint: tint } : null);
+        this.thicketProps.push({ x: jx, y: jy, r: 26 });
+      });
+    }
+  };
+
+  // Rocky highland cliff ridges: continuous outcrops that carve passes and
+  // valleys between biomes. Placed before scattered outcrops so those keep
+  // clear of the ridge line.
+  World.prototype._buildRidges = function () {
+    const runs = this.ridges || [];
+    for (let r = 0; r < runs.length; r++) {
+      const run = runs[r];
+      const pts = run.pts || run;
+      if (!pts || pts.length < 2) continue;
+      walkPolyline(pts, 270, (x, y) => {
+        const jx = x + (rngHash(x, y) - 0.5) * 30;
+        const jy = y + (rngHash(y, x) - 0.5) * 30;
+        if (!this._landmarkClear(jx, jy, 170, { skipCliff: true })) return;
+        const scale = 1.0 + rngHash(x + 3, y + 1) * 0.12;
+        const rot = rngHash(x * 1.7, y * 0.9) * TAU;
+        this._addProp('props/cliff-outcrop', jx, jy, scale, { rot: rot });
+        this._addCollider({ x: jx, y: jy - 8, r: 145 * scale });
+        this.cliffProps.push({ x: jx, y: jy, r: 195 * scale });
+      });
+    }
+  };
+
   // True when a tree/boulder can be placed at (x,y) without crowding the
   // river, bridge, zones, spawn, camps, villages, ruin yards, lanes or pads.
-  World.prototype._landmarkClear = function (x, y, pad) {
+  // `opts.skipThicket` / `opts.skipCliff` let a thicket or ridge builder
+  // chain its own pieces without rejecting its neighbours.
+  World.prototype._landmarkClear = function (x, y, pad, opts) {
     pad = pad || 0;
+    const skipThicket = !!(opts && opts.skipThicket);
+    const skipCliff = !!(opts && opts.skipCliff);
     if (x < 130 || y < 130 || x > WW - 130 || y > WH - 130) return false;
     if (RIVER && x > RIVER_MINX - pad && x < RIVER_MAXX + pad && y > RIVER_MINY - pad && y < RIVER_MAXY + pad) {
       if (this.riverNear(x, y, RIVER_SHORE + pad)) return false;
@@ -1448,11 +1929,13 @@
       if (dx * dx + dy * dy < rr * rr) return false;
     }
     const cliffs = this.cliffProps || [];
-    for (let i = 0; i < cliffs.length; i++) {
-      const c = cliffs[i];
-      const dx = x - c.x, dy = y - c.y;
-      const rr = c.r + pad;
-      if (dx * dx + dy * dy < rr * rr) return false;
+    if (!skipCliff) {
+      for (let i = 0; i < cliffs.length; i++) {
+        const c = cliffs[i];
+        const dx = x - c.x, dy = y - c.y;
+        const rr = c.r + pad;
+        if (dx * dx + dy * dy < rr * rr) return false;
+      }
     }
     if (pathNear(x, y, 145 + pad)) return false;
     if (this.nearLandmark(x, y, pad)) return false;
@@ -1462,6 +1945,22 @@
       const dx = x - f.x, dy = y - f.y;
       const rr = 72 + pad;
       if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    const hedges = this.hedgeProps || [];
+    for (let i = 0; i < hedges.length; i++) {
+      const h = hedges[i];
+      const dx = x - h.x, dy = y - h.y;
+      const rr = h.r + 28 + pad;
+      if (dx * dx + dy * dy < rr * rr) return false;
+    }
+    if (!skipThicket) {
+      const thickets = this.thicketProps || [];
+      for (let i = 0; i < thickets.length; i++) {
+        const t = thickets[i];
+        const dx = x - t.x, dy = y - t.y;
+        const rr = t.r + 22 + pad;
+        if (dx * dx + dy * dy < rr * rr) return false;
+      }
     }
     if (this.onFlagstone(x, y)) return false;
     return true;
@@ -1713,6 +2212,10 @@
     for (let i = 0; i < this.caveEntrances.length; i++) this._buildCaveEntrance(this.caveEntrances[i]);
     this._buildCrossroads();
     this._buildFences();
+    this._buildPois();
+    this._buildFields();
+    this._buildThickets();
+    this._buildRidges();
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
@@ -2049,6 +2552,12 @@
       if (kind === 'mine') patches.push(makeEllipse(cv.x, cv.y + 8, 118, 66, 0.05));
       else if (kind === 'crypt') patches.push(makeEllipse(cv.x, cv.y + 8, 126, 68, 0.05));
       else patches.push(makeEllipse(cv.x, cv.y + 8, 104, 60, 0.05));
+    }
+    // Hilltop lookout ruins sit on worn flagstone plinths.
+    const pois = this.pois || [];
+    for (let i = 0; i < pois.length; i++) {
+      const p = pois[i];
+      if (p.kind === 'lookout') patches.push(makeEllipse(p.x, p.y + 4, 165, 110, p.rot || 0));
     }
     // Flagstone outcrops scattered through the woods, weighted by biome:
     // rocky highlands and old ruins are strewn with stone slabs, while the
@@ -2595,6 +3104,62 @@
       }
     }
 
+    // ---- tributary creeks (muddy banks + shallow blue water channel) ----
+    const creekList = this.creeks || [];
+    if (creekList.length) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (let ci = 0; ci < creekList.length; ci++) {
+        const cr = creekList[ci];
+        const pts = cr.points || [];
+        if (pts.length < 2) continue;
+        const hw = cr.halfWidth || 52, shore = cr.shore || 26;
+        const bank = hw + shore;
+        let minx = pts[0][0], maxx = pts[0][0], miny = pts[0][1], maxy = pts[0][1];
+        for (let k = 1; k < pts.length; k++) {
+          if (pts[k][0] < minx) minx = pts[k][0];
+          if (pts[k][0] > maxx) maxx = pts[k][0];
+          if (pts[k][1] < miny) miny = pts[k][1];
+          if (pts[k][1] > maxy) maxy = pts[k][1];
+        }
+        if (maxx + bank < sx || minx - bank > ex || maxy + bank < sy || miny - bank > ey) continue;
+        // Feathered muddy banks.
+        ctx.strokeStyle = dirt;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = bank * 2;
+        straightPolyline(ctx, pts);
+        ctx.stroke();
+        ctx.globalAlpha = 0.62;
+        ctx.lineWidth = bank * 1.4;
+        straightPolyline(ctx, pts);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        // Dark wet bank rim.
+        ctx.strokeStyle = 'rgba(34,50,40,0.8)';
+        ctx.lineWidth = hw * 2 + 8;
+        straightPolyline(ctx, pts);
+        ctx.stroke();
+        // Creek water channel and pale centre highlight.
+        ctx.strokeStyle = '#4d94b4';
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = hw * 2 - 4;
+        straightPolyline(ctx, pts);
+        ctx.stroke();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#76b8d2';
+        ctx.lineWidth = hw * 1.1;
+        straightPolyline(ctx, pts);
+        ctx.stroke();
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = '#b6e0ee';
+        ctx.lineWidth = hw * 0.4;
+        straightPolyline(ctx, pts);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // ---- dirt lanes (three feathered passes, culled to the view rect) ----
     const passes = [[236, 0.24], [178, 0.56], [128, 0.92]];
     ctx.save();
@@ -2621,6 +3186,67 @@
       }
     }
     ctx.restore();
+
+    // ---- hedged farm field crop plots (striped tilled rows) ----
+    const fieldList = this.fields || [];
+    if (fieldList.length) {
+      const crops = {
+        lumber_wheat: ['#d8b84a', '#c9a83e', '#e3c763', '#9c7a3e'],
+        stilt_barley: ['#b7c66a', '#a8b95c', '#c5d47a', '#93894a'],
+        wayfarer: ['#8fb85a', '#7fa84f', '#a3c96a', '#8f7f46']
+      };
+      for (let fi = 0; fi < fieldList.length; fi++) {
+        const f = fieldList[fi];
+        const reach = Math.hypot(f.rx, f.ry) + 8;
+        if (f.x + reach < sx || f.x - reach > ex || f.y + reach < sy || f.y - reach > ey) continue;
+        const pal = crops[f.id] || crops.lumber_wheat;
+        const ix = Math.max(40, f.rx - 30);
+        const iz = Math.max(30, f.ry - 30);
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot || 0);
+        const rows = Math.max(3, Math.round((iz * 2) / 32));
+        const rowH = (iz * 2) / rows;
+        for (let r = 0; r < rows; r++) {
+          ctx.fillStyle = pal[r % pal.length];
+          ctx.globalAlpha = 0.9;
+          ctx.fillRect(-ix, -iz + r * rowH, ix * 2, rowH + 0.5);
+        }
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#4a7a38';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(-f.rx, -f.ry, f.rx * 2, f.ry * 2);
+        ctx.restore();
+      }
+    }
+
+    // ---- creek footbridges (timber decks over the creek crossings) ----
+    const fbList = this.creekBridges || [];
+    if (fbList.length) {
+      for (let bi = 0; bi < fbList.length; bi++) {
+        const br = fbList[bi];
+        const hl = br.halfL + 10, hw = br.halfW;
+        const bx = br.x, by = br.y;
+        if (bx + hl + hw < sx || bx - hl - hw > ex || by + hl + hw < sy || by - hl - hw > ey) continue;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(br.angle);
+        ctx.fillStyle = '#b98a52';
+        ctx.globalAlpha = 0.95;
+        ctx.fillRect(-hl, -hw + 4, hl * 2, hw * 2 - 8);
+        ctx.fillStyle = '#8a6235';
+        ctx.globalAlpha = 0.55;
+        for (let k = -3; k <= 3; k++) ctx.fillRect(k * (hl / 3.5), -hw + 6, 2, hw * 2 - 12);
+        ctx.strokeStyle = '#6f5332';
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(-hl, -hw + 4); ctx.lineTo(hl, -hw + 4);
+        ctx.moveTo(-hl, hw - 4); ctx.lineTo(hl, hw - 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // ---- OSRS-style towns (legacy 2D fallback): cobbled square + lanes ----
     const townList = RS.VILLAGES || [];
@@ -2777,19 +3403,173 @@
     return list;
   };
 
+  // 2D fallback drawings for 3D-only props that have no painted art-pack
+  // sprite (hedges, carts, stone arches, hay bales, troughs, docks, lookouts).
+  function drawFallbackProp(ctx, p) {
+    const key = p.key;
+    if (key !== 'props/hedge' && key !== 'props/abandoned-cart' && key !== 'props/road-arch' &&
+        key !== 'props/hay-bale' && key !== 'props/trough' && key !== 'props/fishing-dock' &&
+        key !== 'props/lookout-ruin') {
+      ctx.save();
+      ctx.fillStyle = key.indexOf('wall') !== -1 ? '#8b7f68' : (key.indexOf('tree') !== -1 ? '#39502c' : '#6b5c44');
+      ctx.fillRect(p.x - 24 * p.scale, p.y - 90 * p.scale, 48 * p.scale, 90 * p.scale);
+      ctx.restore();
+      return;
+    }
+    const s = p.scale || 1;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot || 0);
+    ctx.scale(s, s);
+    if (key === 'props/hedge') {
+      ctx.fillStyle = 'rgba(30,40,20,0.25)';
+      ctx.beginPath(); ctx.ellipse(0, 6, 52, 16, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#3d6d2f';
+      ctx.fillRect(-48, -34, 96, 34);
+      const greens = ['#4f8f3a', '#5ea043', '#3f7a30', '#6fb04a', '#57a03e'];
+      for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = greens[i % greens.length];
+        ctx.beginPath(); ctx.arc(-45 + i * 15, -34, 15, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#8cc45e';
+        ctx.beginPath(); ctx.arc(-43 + i * 15, -44, 6, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = '#d9534a';
+      for (let k = 0; k < 4; k++) {
+        ctx.beginPath(); ctx.arc(-36 + k * 24, -32, 3, 0, TAU); ctx.fill();
+      }
+    } else if (key === 'props/abandoned-cart') {
+      ctx.fillStyle = 'rgba(30,24,12,0.26)';
+      ctx.beginPath(); ctx.ellipse(4, 8, 64, 18, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#9c6b3b';
+      ctx.fillRect(-44, -44, 88, 36);
+      ctx.fillStyle = '#b8854c';
+      ctx.fillRect(-45, -48, 90, 8);
+      ctx.fillStyle = '#7a5330';
+      ctx.beginPath(); ctx.arc(-26, -8, 14, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(-26, -44, 14, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b8854c';
+      ctx.beginPath(); ctx.arc(-26, -8, 6, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(-26, -44, 6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#966238';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(44, -20); ctx.lineTo(98, -20); ctx.stroke();
+      ctx.fillStyle = '#b98a52';
+      ctx.fillRect(8, -30, 30, 24);
+      ctx.fillStyle = '#c9ad6a';
+      ctx.beginPath(); ctx.arc(-14, -10, 11, 0, TAU); ctx.fill();
+    } else if (key === 'props/road-arch') {
+      ctx.fillStyle = 'rgba(30,24,12,0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 6, 128, 22, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#a59d86';
+      ctx.fillRect(-118, -192, 28, 192);
+      ctx.fillRect(90, -192, 28, 192);
+      ctx.fillStyle = '#b3ab93';
+      ctx.fillRect(-124, -38, 38, 38);
+      ctx.fillRect(86, -38, 38, 38);
+      ctx.fillStyle = '#86ac54';
+      ctx.fillRect(-120, -198, 30, 7);
+      ctx.fillRect(90, -198, 30, 7);
+      ctx.strokeStyle = '#b3ab93';
+      ctx.lineWidth = 26;
+      ctx.beginPath();
+      ctx.moveTo(-104, -192);
+      ctx.bezierCurveTo(-84, -318, 84, -318, 104, -192);
+      ctx.stroke();
+      ctx.strokeStyle = '#86ac54';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-38, -296);
+      ctx.quadraticCurveTo(0, -318, 38, -296);
+      ctx.stroke();
+    } else if (key === 'props/hay-bale') {
+      ctx.fillStyle = 'rgba(40,32,12,0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 6, 32, 11, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#dcbf62';
+      ctx.fillRect(-26, -38, 52, 34);
+      ctx.fillStyle = '#e9cf74';
+      ctx.fillRect(-23, -44, 46, 8);
+      ctx.fillStyle = '#8a6a3a';
+      ctx.fillRect(-15, -40, 5, 34);
+      ctx.fillRect(10, -40, 5, 34);
+      ctx.fillStyle = '#d4b455';
+      ctx.fillRect(2, -56, 32, 16);
+    } else if (key === 'props/trough') {
+      ctx.fillStyle = 'rgba(40,32,12,0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 6, 44, 12, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#9a917d';
+      ctx.fillRect(-44, -24, 88, 24);
+      ctx.fillStyle = '#4ea6dc';
+      ctx.fillRect(-36, -23, 72, 5);
+      ctx.fillStyle = '#b3ab93';
+      ctx.fillRect(-45, -28, 90, 7);
+      ctx.fillStyle = '#86ac54';
+      ctx.fillRect(-20, -27, 24, 4);
+    } else if (key === 'props/fishing-dock') {
+      ctx.fillStyle = 'rgba(20,28,30,0.22)';
+      ctx.beginPath(); ctx.ellipse(-72, 6, 84, 26, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b98a52';
+      ctx.fillRect(-150, -26, 150, 52);
+      ctx.fillStyle = '#8a6235';
+      ctx.fillRect(-150, -26, 4, 52);
+      for (let k = -5; k <= 1; k++) ctx.fillRect(k * 24, -24, 2, 48);
+      ctx.strokeStyle = '#6f5332';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-150, -26); ctx.lineTo(-150, -52); ctx.lineTo(-10, -52);
+      ctx.moveTo(-150, 26); ctx.lineTo(-150, 52); ctx.lineTo(-10, 52);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd98a';
+      ctx.beginPath(); ctx.arc(-146, -64, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#93633a';
+      ctx.beginPath(); ctx.arc(-96, -8, 11, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#c99a5f';
+      ctx.fillRect(2, -18, 40, 36);
+      ctx.fillStyle = '#c99a5f';
+      for (let k = 0; k < 3; k++) ctx.fillRect(6 + k * 11, -14 + k * 4, 10, 28 - k * 4);
+    } else if (key === 'props/lookout-ruin') {
+      ctx.fillStyle = 'rgba(30,24,12,0.28)';
+      ctx.beginPath(); ctx.ellipse(0, 6, 116, 30, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#9a937d';
+      ctx.beginPath(); ctx.ellipse(0, -6, 104, 46, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#c6bfa8';
+      ctx.beginPath(); ctx.ellipse(0, -8, 64, 28, 0, 0, TAU); ctx.fill();
+      const wallAngles = [0.4, 1.185, 1.97, 4.327, 5.112, 5.898];
+      const wallH = [38, 62, 48, 52, 70, 42];
+      for (let i = 0; i < wallAngles.length; i++) {
+        const a = wallAngles[i];
+        const wx = Math.cos(a) * 70, wz = Math.sin(a) * 70;
+        ctx.save();
+        ctx.translate(wx, -wz - 20);
+        ctx.fillStyle = i % 2 ? '#b8ad96' : '#a49c87';
+        ctx.fillRect(-21, -wallH[i], 42, wallH[i]);
+        ctx.fillStyle = '#86ac54';
+        ctx.fillRect(-20, -wallH[i] - 6, 40, 6);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#b3ac94';
+      ctx.fillRect(-13, -46, 26, 32);
+      ctx.fillStyle = '#ff923a';
+      ctx.beginPath(); ctx.ellipse(0, -62, 14, 5, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#7a4e28';
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(74, -18); ctx.lineTo(74, -232); ctx.stroke();
+      ctx.fillStyle = '#c95a44';
+      ctx.beginPath(); ctx.moveTo(74, -232); ctx.lineTo(130, -218); ctx.lineTo(74, -202); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   World.prototype.drawProp = function (ctx, p) {
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
     const shaded = RS.Assets && RS.Assets.drawShadedAsset ? RS.Assets.drawShadedAsset : null;
+    let drawn = false;
     if (p.tint && shaded) {
-      shaded(ctx, p.key, p.tint.color, p.tint.alpha, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
-    } else if (draw) {
-      draw(ctx, p.key, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
-    } else {
-      ctx.save();
-      ctx.fillStyle = p.key.indexOf('wall') !== -1 ? '#8b7f68' : (p.key.indexOf('tree') !== -1 ? '#39502c' : '#6b5c44');
-      ctx.fillRect(p.x - 24 * p.scale, p.y - 90 * p.scale, 48 * p.scale, 90 * p.scale);
-      ctx.restore();
+      drawn = shaded(ctx, p.key, p.tint.color, p.tint.alpha, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
     }
+    if (!drawn && draw) {
+      drawn = draw(ctx, p.key, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
+    }
+    if (!drawn) drawFallbackProp(ctx, p);
   };
 
   World.prototype.drawProps = function (ctx, camX, camY, viewW, viewH) {
@@ -2934,6 +3714,33 @@
       c.restore();
     }
 
+    // Tributary creeks: muddy banks and a shallow blue channel.
+    const creekList = this.creeks || [];
+    if (creekList.length) {
+      c.save();
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      for (let ci = 0; ci < creekList.length; ci++) {
+        const cr = creekList[ci];
+        const pts = cr.points || [];
+        if (pts.length < 2) continue;
+        const hw = cr.halfWidth || 52, shore = cr.shore || 26;
+        c.strokeStyle = 'rgba(120,104,70,0.6)';
+        c.lineWidth = (hw + shore) * 2;
+        straightPolyline(c, pts);
+        c.stroke();
+        c.strokeStyle = '#4a82a4';
+        c.lineWidth = hw * 2;
+        straightPolyline(c, pts);
+        c.stroke();
+        c.strokeStyle = 'rgba(160,210,232,0.55)';
+        c.lineWidth = hw * 0.7;
+        straightPolyline(c, pts);
+        c.stroke();
+      }
+      c.restore();
+    }
+
     // Mirebog mud pools as dark murky dots.
     if (this.mudPools && this.mudPools.length) {
       c.fillStyle = 'rgba(62, 54, 26, 0.92)';
@@ -2967,6 +3774,50 @@
     for (let i = 0; i < this.paths.length; i++) {
       smoothPolyline(c, this.paths[i]);
       c.stroke();
+    }
+
+    // Hedged farm fields: striped crop plot inside a hedge outline.
+    const fieldList = this.fields || [];
+    if (fieldList.length) {
+      const cropCols = {
+        lumber_wheat: ['#d9b94c', '#a9823f'],
+        stilt_barley: ['#b6c869', '#8f8a47'],
+        wayfarer: ['#8fb85a', '#8a7a44']
+      };
+      for (let fi = 0; fi < fieldList.length; fi++) {
+        const f = fieldList[fi];
+        const pal = cropCols[f.id] || cropCols.lumber_wheat;
+        c.save();
+        c.translate(f.x, f.y);
+        c.rotate(f.rot || 0);
+        const ix = f.rx - 30, iz = f.ry - 30;
+        const rows = 4;
+        for (let r = 0; r < rows; r++) {
+          c.fillStyle = pal[r % pal.length];
+          c.fillRect(-ix, -iz + r * (iz * 2 / rows), ix * 2, iz * 2 / rows + 0.5);
+        }
+        c.strokeStyle = '#4a7a38';
+        c.lineWidth = 76;
+        c.strokeRect(-f.rx, -f.ry, f.rx * 2, f.ry * 2);
+        c.restore();
+      }
+    }
+
+    // Creek footbridges: small timber decks over the creek crossings.
+    const fbList = this.creekBridges || [];
+    if (fbList.length) {
+      for (let bi = 0; bi < fbList.length; bi++) {
+        const br = fbList[bi];
+        c.save();
+        c.translate(br.x, br.y);
+        c.rotate(br.angle);
+        c.fillStyle = '#d6ae70';
+        c.fillRect(-br.halfL, -br.halfW, br.length, br.width);
+        c.strokeStyle = 'rgba(70,50,26,0.85)';
+        c.lineWidth = 44;
+        c.strokeRect(-br.halfL, -br.halfW, br.length, br.width);
+        c.restore();
+      }
     }
 
     // Flagstone pads, tinted by the biome they sit in (town pads are skipped —
@@ -3113,6 +3964,18 @@
         const bm = (b && b.theme && b.theme.minimap) || mm;
         c.fillStyle = bm.boulder || mm.boulder;
         c.fillRect(p.x - 50, p.y - 38, 100, 76);
+      } else if (p.key.indexOf('cliff-outcrop') !== -1) {
+        c.fillStyle = 'rgba(146,138,118,0.92)';
+        c.beginPath();
+        c.arc(p.x, p.y, 170, 0, TAU);
+        c.fill();
+        c.strokeStyle = 'rgba(66,58,42,0.55)';
+        c.lineWidth = 44;
+        c.stroke();
+        c.fillStyle = 'rgba(188,178,152,0.7)';
+        c.beginPath();
+        c.arc(p.x - 30, p.y - 30, 60, 0, TAU);
+        c.fill();
       }
     }
 
@@ -3202,6 +4065,61 @@
       c.beginPath();
       c.arc(cr.x, cr.y, 46, 0, TAU);
       c.fill();
+    }
+
+    // Roadside points of interest: carts, stone arches, pasture pens,
+    // fishing docks and hilltop lookout ruins.
+    const pois = this.pois || [];
+    for (let i = 0; i < pois.length; i++) {
+      const p = pois[i];
+      const rot = p.rot || 0;
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(rot);
+      if (p.kind === 'cart') {
+        c.fillStyle = '#b98a52';
+        c.fillRect(-56, -28, 112, 56);
+        c.fillStyle = '#7a5330';
+        c.beginPath(); c.arc(-26, -40, 20, 0, TAU); c.fill();
+        c.beginPath(); c.arc(-26, 40, 20, 0, TAU); c.fill();
+      } else if (p.kind === 'arch') {
+        c.fillStyle = 'rgba(232,226,200,0.95)';
+        c.beginPath(); c.arc(-104, 0, 62, 0, TAU); c.fill();
+        c.beginPath(); c.arc(104, 0, 62, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(232,226,200,0.85)';
+        c.lineWidth = 40;
+        c.beginPath();
+        c.arc(0, 0, 104, Math.PI, TAU);
+        c.stroke();
+      } else if (p.kind === 'pasture') {
+        c.strokeStyle = '#e2c789';
+        c.lineWidth = 74;
+        c.strokeRect(-PASTURE_RX, -PASTURE_RY, PASTURE_RX * 2, PASTURE_RY * 2);
+        c.fillStyle = '#d9b96a';
+        c.beginPath(); c.arc(-40, -30, 34, 0, TAU); c.fill();
+        c.beginPath(); c.arc(40, 10, 34, 0, TAU); c.fill();
+        c.fillStyle = '#7fcbee';
+        c.fillRect(-46, 30, 46, 26);
+      } else if (p.kind === 'dock') {
+        c.fillStyle = '#d9b478';
+        c.fillRect(-150, -28, 150, 56);
+        c.strokeStyle = 'rgba(90,60,30,0.8)';
+        c.lineWidth = 34;
+        c.beginPath();
+        c.moveTo(-150, -28); c.lineTo(-150, 28);
+        c.stroke();
+        c.fillStyle = '#ffd98a';
+        c.beginPath(); c.arc(-150, -34, 40, 0, TAU); c.fill();
+      } else if (p.kind === 'lookout') {
+        c.strokeStyle = 'rgba(232,226,200,0.95)';
+        c.lineWidth = 72;
+        c.beginPath(); c.arc(0, 0, 80, 0, TAU); c.stroke();
+        c.fillStyle = '#ff923a';
+        c.beginPath(); c.arc(0, 0, 44, 0, TAU); c.fill();
+        c.fillStyle = '#c95a44';
+        c.beginPath(); c.moveTo(60, -70); c.lineTo(130, -100); c.lineTo(60, -110); c.closePath(); c.fill();
+      }
+      c.restore();
     }
 
     // Extraction wards.

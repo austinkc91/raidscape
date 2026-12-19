@@ -410,6 +410,77 @@
     return Math.abs(lx) <= BRIDGE.length / 2 + (margin || 0) && Math.abs(ly) <= BRIDGE.width / 2 + (margin || 0);
   }
 
+  // ---- tributary creek geometry (from RS.CREEKS) --------------------------
+  // Creeks are shallow winding streams that dip the terrain, tint their muddy
+  // banks and are crossed by wooden footbridges where a lane or trail meets
+  // the water. Segment boxes let height/tint sampling skip distant creeks.
+  const CREEKS = RS.CREEKS || [];
+  let CREEK_SEGS = null;
+  let CREEK_BRIDGES = null;
+  function initCreeks() {
+    if (CREEK_SEGS) return;
+    CREEK_SEGS = [];
+    CREEK_BRIDGES = [];
+    for (let ci = 0; ci < CREEKS.length; ci++) {
+      const cr = CREEKS[ci];
+      const pts = cr.points || [];
+      const hw = cr.halfWidth || 52;
+      const shore = cr.shore || 26;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const a = pts[k], b = pts[k + 1];
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        CREEK_SEGS.push({
+          ax: a[0], ay: a[1], bx: b[0], by: b[1], dx: dx, dy: dy,
+          l2: dx * dx + dy * dy, hw: hw, shore: shore,
+          minx: Math.min(a[0], b[0]), maxx: Math.max(a[0], b[0]),
+          miny: Math.min(a[1], b[1]), maxy: Math.max(a[1], b[1]),
+          creek: cr
+        });
+      }
+      const bridges = cr.bridges || [];
+      for (let k = 0; k < bridges.length; k++) {
+        const br = bridges[k];
+        const ang = br.angle || 0;
+        const len = br.length || 150, wid = br.width || 120;
+        CREEK_BRIDGES.push({
+          creek: cr, x: br.x, y: br.y, angle: ang,
+          cs: Math.cos(ang), sn: Math.sin(ang),
+          length: len, width: wid, halfL: len / 2, halfW: wid / 2
+        });
+      }
+    }
+  }
+  // Nearest creek info for (x,y): distance to its centreline plus channel
+  // half-width and bank shore width; null when far from every creek.
+  function creekNearInfo(x, y) {
+    if (!CREEK_SEGS || !CREEK_SEGS.length) return null;
+    let best = null, bestD2 = Infinity;
+    for (let i = 0; i < CREEK_SEGS.length; i++) {
+      const s = CREEK_SEGS[i];
+      const m = s.hw + s.shore + 40;
+      if (x < s.minx - m || x > s.maxx + m || y < s.miny - m || y > s.maxy + m) continue;
+      const t = clamp(((x - s.ax) * s.dx + (y - s.ay) * s.dy) / (s.l2 || 1), 0, 1);
+      const ex = s.ax + s.dx * t - x, ey = s.ay + s.dy * t - y;
+      const d2 = ex * ex + ey * ey;
+      if (d2 < bestD2) { bestD2 = d2; best = s; }
+    }
+    if (!best) return null;
+    return { d: Math.sqrt(bestD2), hw: best.hw, shore: best.shore };
+  }
+  // True when (x,y) lies on a creek footbridge deck, expanded by `margin`.
+  function onFootbridgeDeck(x, y, margin) {
+    if (!CREEK_BRIDGES || !CREEK_BRIDGES.length) return false;
+    const m = margin || 0;
+    for (let i = 0; i < CREEK_BRIDGES.length; i++) {
+      const br = CREEK_BRIDGES[i];
+      const dx = x - br.x, dy = y - br.y;
+      const lx = dx * br.cs + dy * br.sn;
+      const ly = -dx * br.sn + dy * br.cs;
+      if (Math.abs(lx) <= br.halfL + m && Math.abs(ly) <= br.halfW + m) return true;
+    }
+    return false;
+  }
+
   // Road index: sampled road points in a coarse grid for fast proximity tests.
   const ROAD_TOL = 120;
   const ROAD_BLEND = 110;
@@ -482,6 +553,18 @@
     // Road flattening.
     const rw = roadWeight(x, y);
     if (rw > 0) h = h * (1 - rw) + smoothH * rw;
+
+    // Creek channels: shallow winding streams sunk ~6px into the terrain
+    // (dampened under road ribbons so crossings stay flat for the footbridge).
+    if (CREEK_SEGS && CREEK_SEGS.length) {
+      const ci = creekNearInfo(x, y);
+      if (ci) {
+        let dip = 0;
+        if (ci.d <= ci.hw) dip = 6.0;
+        else if (ci.d < ci.hw + ci.shore) dip = 6.0 * (1 - smoothstep((ci.d - ci.hw) / ci.shore));
+        if (dip > 0) h -= dip * (1 - rw * 0.9);
+      }
+    }
 
     // River channel + banks.
     const river = RS.RIVER;
@@ -656,6 +739,16 @@
           bb = bb * (1 - sand) + 0.62 * sand;
         }
       }
+      // Muddy mossy banks along tributary creeks.
+      if (CREEK_SEGS && CREEK_SEGS.length) {
+        const ci = creekNearInfo(wx, wy);
+        if (ci && ci.d > ci.hw - 18 && ci.d < ci.hw + ci.shore + 22) {
+          const bank = clamp((ci.hw + ci.shore + 22 - ci.d) / (ci.shore + 22), 0, 1) * 0.6;
+          rr = rr * (1 - bank) + 0.72 * bank;
+          gg = gg * (1 - bank) + 0.68 * bank;
+          bb = bb * (1 - bank) + 0.48 * bank;
+        }
+      }
       // Subtle dirt tint under the road ribbon.
       const rw = roadWeight(wx, wy);
       if (rw > 0.55) {
@@ -749,6 +842,8 @@
         // The wooden bridge deck covers this stretch; skip ribbon quads whose
         // midpoint falls on the bridge (the sloped bridge ramps meet the road).
         if (onBridgeDeck((a.x + b.x) / 2, (a.y + b.y) / 2, 0)) continue;
+        // Creek footbridges carry their own deck and ramps across the water.
+        if (onFootbridgeDeck((a.x + b.x) / 2, (a.y + b.y) / 2, 24)) continue;
         for (let band = 0; band < 9; band++) {
           const f0 = fracs[band], f1 = fracs[band + 1];
           let a0 = f0, a1 = f1, b0 = f0, b1 = f1;
@@ -872,6 +967,66 @@
           for (let v = 0; v < 6; v++) {
             positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
             colors.push(cr, cg, cb);
+          }
+        }
+      }
+    }
+    // Tributary creeks: shallow blue ribbons draped just above the sunk creek
+    // bed, skipping stretches hidden under road ribbons and footbridge decks.
+    if (CREEKS.length && CREEK_SEGS) {
+      const fracs = [-1, -0.76, -0.5, -0.24, 0.24, 0.5, 0.76, 1];
+      const cols = ['#a8e2f7', '#7fcbee', '#62b6e6', '#4ea6dc', '#62b6e6', '#7fcbee', '#a8e2f7'];
+      const lift = 2.2;
+      for (let ci = 0; ci < CREEKS.length; ci++) {
+        const cr = CREEKS[ci];
+        const pts = cr.points || [];
+        if (pts.length < 2) continue;
+        const hw = cr.halfWidth || 52;
+        const ribbonHalf = hw + 4;
+        const samples = [];
+        for (let k = 0; k < pts.length - 1; k++) {
+          const a = pts[k], b = pts[k + 1];
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const len = Math.hypot(dx, dy);
+          if (len < 1) continue;
+          const n = Math.max(1, Math.ceil(len / 46));
+          const tx = dx / len, ty = dy / len;
+          for (let j = 0; j < n; j++) {
+            const t = j / n;
+            samples.push({ x: a[0] + dx * t, y: a[1] + dy * t, nx: -ty, ny: tx });
+          }
+        }
+        const lp = pts[pts.length - 1], pp = pts[pts.length - 2];
+        const ldx = lp[0] - pp[0], ldy = lp[1] - pp[1];
+        const llen = Math.hypot(ldx, ldy) || 1;
+        samples.push({ x: lp[0], y: lp[1], nx: -ldy / llen, ny: ldx / llen });
+
+        for (let s = 0; s < samples.length - 1; s++) {
+          const a = samples[s], b = samples[s + 1];
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          if (onFootbridgeDeck(mx, my, 26)) continue;
+          if (onBridgeDeck(mx, my, 12)) continue;
+          if (roadWeight(mx, my) > 0.72) continue;
+          for (let band = 0; band < fracs.length - 1; band++) {
+            const o0 = fracs[band] * ribbonHalf, o1 = fracs[band + 1] * ribbonHalf;
+            const ax0 = a.x + a.nx * o0, ay0 = a.y + a.ny * o0;
+            const ax1 = a.x + a.nx * o1, ay1 = a.y + a.ny * o1;
+            const bx0 = b.x + b.nx * o0, by0 = b.y + b.ny * o0;
+            const bx1 = b.x + b.nx * o1, by1 = b.y + b.ny * o1;
+            _tmpCol.setStyle(cols[band]);
+            const r = _tmpCol.r, g = _tmpCol.g, bl = _tmpCol.b;
+            const ha0 = scene3d.meshHeightRaw(ax0, ay0) + lift;
+            const ha1 = scene3d.meshHeightRaw(ax1, ay1) + lift;
+            const hb0 = scene3d.meshHeightRaw(bx0, by0) + lift;
+            const hb1 = scene3d.meshHeightRaw(bx1, by1) + lift;
+            const quad = [
+              ax0, ha0, ay0, ax1, ha1, ay1, bx0, hb0, by0,
+              bx0, hb0, by0, ax1, ha1, ay1, bx1, hb1, by1
+            ];
+            for (let v = 0; v < 6; v++) {
+              positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
+              colors.push(r, g, bl);
+            }
           }
         }
       }
@@ -1108,6 +1263,191 @@
     mesh.rotation.y = -BRIDGE.angle;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    scene3d.worldGroup.add(mesh);
+    scene3d._worldMeshes.push(mesh);
+  }
+
+  // ---- creek footbridges ---------------------------------------------------
+  // Small wooden bridges crossing the tributary creeks where lanes and trails
+  // meet them: plank deck on longitudinal beams, post-and-rail railings with
+  // a hanging lantern, stone abutments on the banks and sloped plank ramps
+  // meeting the dirt road at each end.
+  function buildFootbridgeMeshes(world, scene3d) {
+    if (!CREEK_BRIDGES || !CREEK_BRIDGES.length) return;
+    const plankCols = ['#c99a5f', '#b98a52', '#d4a76c', '#ad7c46', '#c2935a', '#d1a266'];
+    for (let bi = 0; bi < CREEK_BRIDGES.length; bi++) {
+      const br = CREEK_BRIDGES[bi];
+      const halfL = br.halfL, halfW = br.halfW;
+      const deckHalf = halfL;              // 75 — meets the ramp slices at x = ±75
+      const deckW = halfW - 8;             // 52 (half width of planking)
+      const parts = [];
+      const deckLen = deckHalf * 2;
+      const baseH = scene3d.meshHeightRaw(br.x, br.y);
+
+      // Stone abutment blocks flanking each bridge mouth on the banks.
+      for (let sx = -1; sx <= 1; sx += 2) {
+        for (let sz = -1; sz <= 1; sz += 2) {
+          const ax = sx * (halfL + 4);
+          const az = sz * (halfW + 4);
+          parts.push(part(new THREE.BoxGeometry(24, 30, 22), '#a49c87', ax, 11, az));
+          parts.push(part(new THREE.BoxGeometry(28, 7, 26), '#e4d8b8', ax, 28, az));
+          parts.push(part(new THREE.BoxGeometry(19, 6, 22), MOSS_A, ax, 32, az, 0.1, 0.3, 0.1));
+          parts.push(part(new THREE.BoxGeometry(23, 8, 21), '#8f8672', ax, 4, az));
+        }
+      }
+
+      // Longitudinal beams carrying the deck, with cross joists beneath.
+      parts.push(part(new THREE.BoxGeometry(deckLen + 12, 8, 12), '#6b4423', 0, -1, -36));
+      parts.push(part(new THREE.BoxGeometry(deckLen + 12, 8, 12), '#7a4e28', 0, -1, 0));
+      parts.push(part(new THREE.BoxGeometry(deckLen + 12, 8, 12), '#6b4423', 0, -1, 36));
+      for (let k = -2; k <= 2; k++) {
+        parts.push(part(new THREE.BoxGeometry(10, 6, 102), '#8a5a30', k * 27, -2, 0));
+      }
+
+      // Plank deck rows laid across the bridge width.
+      const nRows = 12;
+      const rowW = deckLen / nRows;
+      for (let i = 0; i < nRows; i++) {
+        const cx = -deckHalf + i * rowW + rowW / 2;
+        const col = plankCols[(i * 3 + 2) % plankCols.length];
+        parts.push(part(new THREE.BoxGeometry(rowW - 1.1, 5, deckW * 2), col, cx, 2.7, 0));
+        if (i % 3 === 1) {
+          parts.push(part(new THREE.BoxGeometry(rowW - 6, 0.8, 7), '#8f6a3d', cx - 1, 5.2, (i % 2 ? 22 : -22)));
+        }
+      }
+
+      // Curb beams along both deck edges.
+      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 9, 9), '#966238', 0, 4.4, -deckW));
+      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 9, 9), '#966238', 0, 4.4, deckW));
+      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 3, 10), '#b8854c', 0, 9.0, -deckW));
+      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 3, 10), '#b8854c', 0, 9.0, deckW));
+
+      // Railings: stout posts every ~38px with two rails along both sides.
+      const postXs = [-58, -20, 20, 58];
+      for (let pi = 0; pi < postXs.length; pi++) {
+        const px = postXs[pi];
+        for (let sz = -1; sz <= 1; sz += 2) {
+          const pz = sz * (halfW - 5);
+          parts.push(part(new THREE.BoxGeometry(12, 68, 12), '#a4763f', px, 38, pz));
+          parts.push(part(new THREE.BoxGeometry(15, 6, 15), '#c89658', px, 74, pz));
+          parts.push(part(new THREE.SphereGeometry(4, 6, 5), '#d9b378', px, 80, pz));
+          if (pi % 2 === 0) {
+            parts.push(part(new THREE.BoxGeometry(14, 6, 14), MOSS_A, px, 11, pz, 0.1, 0.3, 0.1));
+          }
+        }
+      }
+      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#c09054', 0, 40, -(halfW - 5)));
+      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#c09054', 0, 40, halfW - 5));
+      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#b27f44', 0, 58, -(halfW - 5)));
+      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#b27f44', 0, 58, halfW - 5));
+
+      // Hanging lantern on the far post: timber bracket and warm amber lamp.
+      parts.push(part(new THREE.BoxGeometry(18, 4, 4), '#6f4a26', 68, 72, halfW - 5));
+      parts.push(part(new THREE.BoxGeometry(11, 14, 11), '#ffd98a', 77, 64, halfW - 5));
+      parts.push(part(new THREE.BoxGeometry(13, 3, 13), '#6f4a26', 77, 72, halfW - 5));
+
+      // Sloped plank ramps descending from the deck (local y 5.2 at |x| = 75)
+      // to meet the dirt road ribbon at its lifted surface (terrain + 2.25).
+      // End heights come from the actual terrain so ramps never float at the
+      // road join even where the ground dips around a creek.
+      const rampCols = ['#c99a5f', '#b98a52', '#a9793f', '#996d3a'];
+      const rampDs = [85, 105, 125, 145];
+      const rampEndD = 155;
+      for (let sx = -1; sx <= 1; sx += 2) {
+        const ex = br.x + sx * rampEndD * br.cs;
+        const ey = br.y + sx * rampEndD * br.sn;
+        const endTop = (scene3d.meshHeightRaw(ex, ey) + 2.25) - baseH;
+        const slope = (5.2 - endTop) / 80;
+        const rampAng = Math.atan2(slope, 1);
+        for (let r = 0; r < rampDs.length; r++) {
+          const d = rampDs[r];
+          const top = 5.2 - (d - 75) * slope;
+          parts.push(part(new THREE.BoxGeometry(20, 4, 100), rampCols[r], sx * d, top - 2, 0, 0, 0, -sx * rampAng));
+        }
+        // Side runners along the ramp shoulders.
+        const runTop = 5.2 - (115 - 75) * slope;
+        parts.push(part(new THREE.BoxGeometry(80, 6, 8), '#966238', sx * 115, runTop - 3, -48, 0, 0, -sx * rampAng));
+        parts.push(part(new THREE.BoxGeometry(80, 6, 8), '#966238', sx * 115, runTop - 3, 48, 0, 0, -sx * rampAng));
+      }
+
+      const geo = mergeParts(parts);
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(br.x, baseH, br.y);
+      mesh.rotation.y = -br.angle;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene3d.worldGroup.add(mesh);
+      scene3d._worldMeshes.push(mesh);
+    }
+  }
+
+  // ---- hedged farm field crop plots ----------------------------------------
+  // Striped crop rows draped over the terrain inside each hedged field: tilled
+  // furrows alternating with wheat, barley or green crop bands.
+  function buildFieldMesh(world, scene3d) {
+    const fields = world.fields || [];
+    if (!fields.length) return;
+    const positions = [];
+    const colors = [];
+    const palettes = {
+      lumber_wheat: { crop: ['#dcb94c', '#c9a43a'], furrow: ['#9c7a3e', '#8a6a35'] },
+      stilt_barley: { crop: ['#b9c96a', '#a6b85a'], furrow: ['#93894a', '#83793f'] },
+      wayfarer: { crop: ['#8fb85a', '#7da94c'], furrow: ['#8f7f46', '#7d6f3c'] }
+    };
+    const lift = 1.35;
+    for (let fi = 0; fi < fields.length; fi++) {
+      const f = fields[fi];
+      const rx = f.rx, ry = f.ry, rot = f.rot || 0;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const toW = function (lx, ly) {
+        return { x: f.x + lx * cs - ly * sn, y: f.y + lx * sn + ly * cs };
+      };
+      const pal = palettes[f.id] || palettes.lumber_wheat;
+      const insetX = 34, insetY = 34;
+      const ix = Math.max(40, rx - insetX);
+      const iz = Math.max(30, ry - insetY);
+      const cols = Math.max(4, Math.round((ix * 2) / 42));
+      const rows = Math.max(3, Math.round((iz * 2) / 34));
+      const cellW = (ix * 2) / cols;
+      const cellH = (iz * 2) / rows;
+      for (let r = 0; r < rows; r++) {
+        const rowIsFurrow = (r % 2) === 1;
+        const band = rowIsFurrow ? pal.furrow : pal.crop;
+        for (let c = 0; c < cols; c++) {
+          const lx0 = -ix + c * cellW, lx1 = lx0 + cellW;
+          const ly0 = -iz + r * cellH, ly1 = ly0 + cellH;
+          const A = toW(lx0, ly0), B = toW(lx0, ly1);
+          const C = toW(lx1, ly0), D = toW(lx1, ly1);
+          _tmpCol.setStyle(band[(r + c) % band.length]);
+          const jit = 0.94 + 0.12 * hash(Math.floor(A.x), Math.floor(A.y), 413);
+          const cr = _tmpCol.r * jit, cg = _tmpCol.g * jit, cb = _tmpCol.b * jit;
+          const hA = scene3d.meshHeightRaw(A.x, A.y) + lift;
+          const hB = scene3d.meshHeightRaw(B.x, B.y) + lift;
+          const hC = scene3d.meshHeightRaw(C.x, C.y) + lift;
+          const hD = scene3d.meshHeightRaw(D.x, D.y) + lift;
+          const quad = [
+            A.x, hA, A.y, B.x, hB, B.y, C.x, hC, C.y,
+            C.x, hC, C.y, B.x, hB, B.y, D.x, hD, D.y
+          ];
+          for (let v = 0; v < 6; v++) {
+            positions.push(quad[v * 3], quad[v * 3 + 1], quad[v * 3 + 2]);
+            colors.push(cr, cg, cb);
+          }
+        }
+      }
+    }
+    if (!positions.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.matrixAutoUpdate = false;
     scene3d.worldGroup.add(mesh);
     scene3d._worldMeshes.push(mesh);
   }
@@ -3575,6 +3915,285 @@
     return mergeParts(parts);
   }
 
+  // ---- hedged farm field hedge piece (one 100px segment) -------------------
+  function buildHedge() {
+    const parts = [];
+    const greens = ['#4f8f3a', '#5ea043', '#3f7a30', '#6fb04a', '#57a03e'];
+    const tips = ['#8cc45e', '#7fb853', '#97cf68'];
+    parts.push(part(new THREE.BoxGeometry(96, 34, 30), '#3d6d2f', 0, 17, 0));
+    const lumpXs = [-46, -30, -14, 2, 18, 34, 46];
+    for (let i = 0; i < lumpXs.length; i++) {
+      const lx = lumpXs[i];
+      const r = 15 + ((i * 7) % 5) * 1.5;
+      const y = 24 + ((i * 3) % 4) * 2;
+      const lz = ((i * 5) % 7 - 3) * 2;
+      parts.push(part(new THREE.IcosahedronGeometry(r, 0), greens[i % greens.length], lx, y, lz, 0.2 * (i % 3), i * 0.7, 0.1, 1.05, 0.95, 1.0));
+      parts.push(part(new THREE.IcosahedronGeometry(7 + (i % 3) * 1.2, 0), tips[i % tips.length], lx + 2, y + 14, lz - 2, 0.3, i * 1.1, 0.2));
+      parts.push(part(new THREE.DodecahedronGeometry(10, 0), greens[(i + 2) % greens.length], lx, y - 4, 8, 0.2, i * 0.5, 0.1));
+      parts.push(part(new THREE.DodecahedronGeometry(9, 0), greens[(i + 4) % greens.length], lx, y - 4, -8, 0.3, i * 0.9, 0.2));
+    }
+    for (let k = 0; k < 6; k++) {
+      const bx = -40 + k * 15.5, by = 30 + (k % 3) * 4, bz = (k % 2 ? 12 : -12);
+      parts.push(part(new THREE.SphereGeometry(3.2, 6, 5), (k % 2 ? '#d9534a' : '#f2c14e'), bx, by, bz));
+    }
+    for (let k = 0; k < 5; k++) {
+      parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#6f6048', -40 + k * 20, 6, (k % 2 ? 8 : -8), 0.3, k * 0.8, 0.2, 1.2, 0.8, 1.0));
+    }
+    return mergeParts(parts);
+  }
+
+  // ---- abandoned cart ------------------------------------------------------
+  function buildAbandonedCart() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(88, 12, 48), '#9c6b3b', 0, 34, 0, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(84, 6, 44), '#7a5330', 0, 27, 0, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(90, 16, 6), '#b8854c', 0, 40, 23, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(90, 16, 6), '#a9793f', 0, 40, -23, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(8, 44, 46), '#b8854c', -44, 40, 0, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(8, 36, 46), '#a9793f', 43, 38, 0, 0, 0, 0.06));
+    parts.push(part(new THREE.BoxGeometry(8, 6, 48), '#6b4423', -24, 24, 0));
+    parts.push(part(new THREE.BoxGeometry(8, 6, 48), '#6b4423', 24, 24, 0));
+    for (let sz = -1; sz <= 1; sz += 2) {
+      const wx = -26, wy = 17, wz = sz * 27;
+      parts.push(part(new THREE.CylinderGeometry(17, 17, 6, 10, 1), '#8a6235', wx, wy, wz, Math.PI / 2, 0, 0));
+      parts.push(part(new THREE.CylinderGeometry(18.5, 18.5, 2.5, 10, 1), '#5b5245', wx, wy, wz, Math.PI / 2, 0, 0));
+      parts.push(part(new THREE.CylinderGeometry(6, 6, 8, 8, 1), '#b8854c', wx, wy, wz, Math.PI / 2, 0, 0));
+      for (let sp = 0; sp < 4; sp++) {
+        const a = sp * Math.PI / 4 + 0.4;
+        parts.push(part(new THREE.BoxGeometry(2.5, 24, 2.5), '#a9793f', wx + Math.cos(a) * 5, wy + Math.sin(a) * 5, wz, 0, 0, a));
+      }
+    }
+    parts.push(part(new THREE.CylinderGeometry(15, 15, 4, 10, 1), '#8a6235', 46, 14, 36, Math.PI / 2, 0.5, 0.45));
+    parts.push(part(new THREE.BoxGeometry(70, 6, 6), '#966238', 66, 28, -12, 0, 0.2, 0.25));
+    parts.push(part(new THREE.BoxGeometry(70, 6, 6), '#966238', 66, 28, 12, 0, -0.2, 0.25));
+    parts.push(part(new THREE.BoxGeometry(8, 8, 30), '#7a5330', 98, 24, 0));
+    parts.push(part(new THREE.BoxGeometry(30, 24, 28), '#b98a52', 16, 12, 44, 0.15, 0.5, 0.1));
+    parts.push(part(new THREE.BoxGeometry(24, 18, 22), '#a9793f', 32, 9, -46, 0.2, -0.4, 0.1));
+    parts.push(part(new THREE.DodecahedronGeometry(12, 0), '#c9ad6a', -14, 12, 44, 0.2, 0.6, 0.1, 1.2, 0.8, 1.0));
+    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#d9c27c', 8, 8, 58, 0.3, 0.2, 0.2));
+    for (let k = 0; k < 4; k++) {
+      parts.push(part(new THREE.ConeGeometry(4, 16, 4, 1), '#d9bd60', 22 + k * 8, 6, 52 - k * 9, 0.4, k, 0.2));
+    }
+    parts.push(part(new THREE.BoxGeometry(30, 5, 22), MOSS_A, -34, 32, 14, 0.1, 0.3, 0.08));
+    parts.push(part(new THREE.BoxGeometry(22, 4, 16), MOSS_B, 18, 39, -22, 0.1, 0.5, 0.06));
+    return mergeParts(parts);
+  }
+
+  // ---- roadside stone arch -------------------------------------------------
+  function buildRoadArch() {
+    const parts = [];
+    const stone = ['#b3ab93', '#a59d86', '#c6bea2', '#978f79'];
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * 104;
+      parts.push(part(new THREE.BoxGeometry(38, 40, 44), stone[1], px, 20, 0));
+      parts.push(part(new THREE.BoxGeometry(30, 8, 36), stone[2], px, 43, 0));
+      parts.push(part(new THREE.BoxGeometry(28, 130, 30), stone[0], px, 110, 0));
+      parts.push(part(new THREE.BoxGeometry(20, 20, 22), stone[3], px, 180, 0));
+      parts.push(part(new THREE.BoxGeometry(34, 10, 36), stone[2], px, 192, 0));
+      parts.push(part(new THREE.BoxGeometry(28, 7, 30), MOSS_A, px, 199, 0, 0.1, 0.3, 0.1));
+      parts.push(part(new THREE.BoxGeometry(16, 5, 18), MOSS_B, px, 14, 14, 0.1, 0.4, 0.1));
+      parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', px + side * 12, 8, 22, 0.3, 0.7, 0.2));
+    }
+    const archR = 104;
+    const springY = 196;
+    const nBlocks = 11;
+    for (let k = 0; k < nBlocks; k++) {
+      const a = (k + 0.5) / nBlocks * Math.PI;
+      const cx = Math.cos(a) * archR;
+      const cy = springY + Math.sin(a) * archR;
+      const col = (k === 5) ? '#d2c8aa' : stone[k % stone.length];
+      const w = (k === 5) ? 30 : 24;
+      parts.push(part(new THREE.BoxGeometry(w, 26, 36), col, cx, cy, 0, 0, 0, a + Math.PI / 2));
+      if (k === 3 || k === 5 || k === 7) {
+        parts.push(part(new THREE.BoxGeometry(w - 4, 6, 30), MOSS_A, cx, cy + 10, 0, 0, 0, a + Math.PI / 2));
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(7, 42, 5), MOSS_B, -68, 240, 20));
+    parts.push(part(new THREE.BoxGeometry(6, 30, 5), MOSS_C, -60, 228, -22));
+    parts.push(part(new THREE.BoxGeometry(8, 36, 5), MOSS_B, 72, 248, 22));
+    parts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b3ab93', -128, 12, 18, 0.2, 0.5, 0.1));
+    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#a59d86', 132, 11, -20, 0.3, 0.9, 0.2));
+    return mergeParts(parts);
+  }
+
+  // ---- hay bale ------------------------------------------------------------
+  function buildHayBale() {
+    const parts = [];
+    const straw = ['#dcbf62', '#e9cf74', '#c9ad50', '#d4b455'];
+    parts.push(part(new THREE.BoxGeometry(50, 24, 34), straw[0], 0, 15, 0));
+    parts.push(part(new THREE.BoxGeometry(46, 10, 30), straw[1], 0, 27, 0, 0.02, 0.05, 0.02));
+    parts.push(part(new THREE.CylinderGeometry(11, 11, 10, 8, 1), straw[2], -25, 16, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.CylinderGeometry(11, 11, 10, 8, 1), straw[3], 25, 16, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.BoxGeometry(5, 26, 35), '#8a6a3a', -13, 16, 0));
+    parts.push(part(new THREE.BoxGeometry(5, 26, 35), '#8a6a3a', 13, 16, 0));
+    parts.push(part(new THREE.BoxGeometry(52, 3, 36), '#a9854a', 0, 29, 0));
+    const tufts = [[-20, 34, 8, 0.2], [8, 36, -6, -0.3], [22, 31, 12, 0.4], [-6, 10, 20, 0.3]];
+    for (let k = 0; k < tufts.length; k++) {
+      const t = tufts[k];
+      parts.push(part(new THREE.ConeGeometry(4.5, 18, 4, 1), straw[(k + 2) % straw.length], t[0], t[1], t[2], 0.3, t[3], 0.2));
+    }
+    parts.push(part(new THREE.BoxGeometry(34, 16, 24), straw[1], 4, 38, -2, 0.04, 0.3, 0.16));
+    parts.push(part(new THREE.BoxGeometry(4, 17, 25), '#8a6a3a', 4, 38, -2, 0.04, 0.3, 0.16));
+    parts.push(part(new THREE.DodecahedronGeometry(5, 0), '#e8d28a', -8, 48, 2, 0.3, 0.6, 0.2));
+    parts.push(part(new THREE.BoxGeometry(26, 4, 20), MOSS_A, -10, 5, 12, 0.1, 0.3, 0.1));
+    return mergeParts(parts);
+  }
+
+  // ---- stone water trough --------------------------------------------------
+  function buildTrough() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(80, 20, 34), '#9a917d', 0, 10, 0));
+    parts.push(part(new THREE.BoxGeometry(72, 3, 26), '#4ea6dc', 0, 20.5, 0));
+    parts.push(part(new THREE.BoxGeometry(68, 1.2, 22), '#7fcbee', 0, 22.2, 0));
+    parts.push(part(new THREE.BoxGeometry(86, 6, 7), '#b3ab93', 0, 21, 16));
+    parts.push(part(new THREE.BoxGeometry(86, 6, 7), '#b3ab93', 0, 21, -16));
+    parts.push(part(new THREE.BoxGeometry(8, 24, 38), '#a59d86', -40, 13, 0));
+    parts.push(part(new THREE.BoxGeometry(8, 24, 38), '#a59d86', 40, 13, 0));
+    parts.push(part(new THREE.BoxGeometry(30, 4, 26), MOSS_A, -18, 22, 0, 0.1, 0.2, 0.05));
+    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#8f8672', -44, 6, 18, 0.2, 0.5, 0.1));
+    parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#b8ad96', 42, 6, -18, 0.3, 0.8, 0.2));
+    return mergeParts(parts);
+  }
+
+  // ---- fishing dock --------------------------------------------------------
+  // Local +X points from the water's edge toward shore; the pier deck runs
+  // along local -X out over the water with landing steps descending to sand.
+  function buildFishingDock() {
+    const parts = [];
+    const plankCols = ['#c99a5f', '#b98a52', '#d4a76c', '#ad7c46', '#c2935a', '#d1a266'];
+    const deckX0 = -150, deckX1 = -2;
+    const deckLen = deckX1 - deckX0;
+    const halfW = 24;
+    parts.push(part(new THREE.BoxGeometry(deckLen + 6, 8, 10), '#6b4423', (deckX0 + deckX1) / 2, -2.0, -18));
+    parts.push(part(new THREE.BoxGeometry(deckLen + 6, 8, 10), '#7a4e28', (deckX0 + deckX1) / 2, -2.0, 0));
+    parts.push(part(new THREE.BoxGeometry(deckLen + 6, 8, 10), '#6b4423', (deckX0 + deckX1) / 2, -2.0, 18));
+    for (let k = 0; k < 6; k++) {
+      const jx = deckX0 + 12 + k * 24;
+      parts.push(part(new THREE.BoxGeometry(8, 6, 50), '#8a5a30', jx, -2.4, 0));
+    }
+    const nRows = 14;
+    const rowW = deckLen / nRows;
+    for (let i = 0; i < nRows; i++) {
+      const cx = deckX0 + i * rowW + rowW / 2;
+      const col = plankCols[(i * 5 + 3) % plankCols.length];
+      parts.push(part(new THREE.BoxGeometry(rowW - 1.2, 4.5, halfW * 2), col, cx, 3.75, 0));
+      if (i % 3 === 1) {
+        parts.push(part(new THREE.BoxGeometry(rowW - 5, 0.8, 6), '#8f6a3d', cx - 0.5, 6.1, (i % 2 ? 14 : -14)));
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(deckLen, 8, 8), '#966238', (deckX0 + deckX1) / 2, 4.5, -halfW));
+    parts.push(part(new THREE.BoxGeometry(deckLen, 8, 8), '#966238', (deckX0 + deckX1) / 2, 4.5, halfW));
+    parts.push(part(new THREE.BoxGeometry(deckLen, 3, 9), '#b8854c', (deckX0 + deckX1) / 2, 8.8, -halfW));
+    parts.push(part(new THREE.BoxGeometry(deckLen, 3, 9), '#b8854c', (deckX0 + deckX1) / 2, 8.8, halfW));
+    const pileXs = [-142, -110, -78, -46, -16];
+    for (let pi = 0; pi < pileXs.length; pi++) {
+      const px = pileXs[pi];
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const pz = sz * (halfW - 3);
+        parts.push(part(new THREE.CylinderGeometry(5.5, 7, 66, 6, 1), '#6b4423', px, -27, pz));
+        parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 4, 6, 1), '#a4763f', px, 6, pz));
+        if (pi % 2 === 0) {
+          parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 7, 6, 1), MOSS_A, px, -8, pz, 0, 0.3, 0.05));
+        }
+      }
+    }
+    const railXs = [-140, -104, -68, -32, -4];
+    for (let ri = 0; ri < railXs.length; ri++) {
+      const px = railXs[ri];
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const pz = sz * (halfW - 3);
+        parts.push(part(new THREE.BoxGeometry(10, 26, 10), '#a4763f', px, 19, pz));
+        parts.push(part(new THREE.BoxGeometry(12, 4, 12), '#c89658', px, 32, pz));
+      }
+    }
+    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#c09054', -72, 29, -(halfW - 3)));
+    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#c09054', -72, 29, halfW - 3));
+    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#b27f44', -72, 20, -(halfW - 3)));
+    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#b27f44', -72, 20, halfW - 3));
+    // Dock-head lantern post, rope coil and barrel/bucket.
+    parts.push(part(new THREE.BoxGeometry(14, 58, 14), '#a4763f', -146, 32, halfW - 3));
+    parts.push(part(new THREE.BoxGeometry(30, 5, 5), '#6f4a26', -146, 62, halfW - 3 - 10));
+    parts.push(part(new THREE.BoxGeometry(11, 14, 11), '#ffd98a', -146, 55, halfW - 3 - 24));
+    parts.push(part(new THREE.BoxGeometry(13, 3, 13), '#6f4a26', -146, 63, halfW - 3 - 24));
+    parts.push(part(new THREE.CylinderGeometry(9, 9, 9, 8, 1), '#cfa96c', -128, 8.6, 8));
+    parts.push(part(new THREE.CylinderGeometry(8, 8, 7, 8, 1), '#8a6a3a', -128, 12.5, 8));
+    parts.push(part(new THREE.CylinderGeometry(10, 11, 16, 8, 1), '#93633a', -96, 14, -6));
+    parts.push(part(new THREE.CylinderGeometry(11, 11, 3, 8, 1), '#b4854e', -96, 23, -6));
+    parts.push(part(new THREE.CylinderGeometry(9, 9, 2, 8, 1), '#4ea6dc', -96, 24.5, -6));
+    // Shore landing steps descending to the sand at local +X.
+    const stepXs = [7, 16, 25, 34];
+    for (let si = 0; si < stepXs.length; si++) {
+      const sx = stepXs[si];
+      const top = 6.0 - si * 1.0;
+      parts.push(part(new THREE.BoxGeometry(11, 4, 60), si % 2 ? '#b98a52' : '#c99a5f', sx, top - 2, 0));
+      parts.push(part(new THREE.BoxGeometry(11, 6, 6), '#966238', sx, top - 4, 30));
+      parts.push(part(new THREE.BoxGeometry(11, 6, 6), '#966238', sx, top - 4, -30));
+    }
+    for (let sz = -1; sz <= 1; sz += 2) {
+      parts.push(part(new THREE.BoxGeometry(14, 38, 14), '#a4763f', 5, 12, sz * 34));
+      parts.push(part(new THREE.BoxGeometry(16, 5, 16), '#c89658', 5, 32, sz * 34));
+    }
+    parts.push(part(new THREE.DodecahedronGeometry(10, 0), '#a49c87', -6, -2, 0, 0.2, 0.6, 0.1, 1.2, 0.9, 1.0));
+    return mergeParts(parts);
+  }
+
+  // ---- hilltop lookout ruin ------------------------------------------------
+  // Stepped stone plinth ringed by six broken wall segments (a doorway gap
+  // faces local -X) around a central ember pedestal and a tall pennant pole.
+  function buildLookoutRuin() {
+    const parts = [];
+    const stone = ['#a49c87', '#b8ad96', '#8f8672', '#c6bea2'];
+    // Stepped circular plinth.
+    parts.push(part(new THREE.CylinderGeometry(104, 108, 10, 12, 1), '#9a937d', 0, 5, 0));
+    parts.push(part(new THREE.CylinderGeometry(86, 88, 8, 12, 1), '#b3ac94', 0, 13, 0));
+    parts.push(part(new THREE.CylinderGeometry(64, 66, 6, 10, 1), '#c6bfa8', 0, 19, 0));
+    // Broken wall segments around the rim (doorway gap facing local -X).
+    const wallAngles = [0.4, 1.185, 1.97, 4.327, 5.112, 5.898];
+    const wallH = [38, 62, 48, 52, 70, 42];
+    for (let i = 0; i < wallAngles.length; i++) {
+      const a = wallAngles[i];
+      const wx = Math.cos(a) * 70, wz = Math.sin(a) * 70;
+      const h = wallH[i];
+      parts.push(part(new THREE.BoxGeometry(42, h, 24), stone[i % stone.length], wx, 18 + h / 2, wz, 0, -a + Math.PI / 2, 0));
+      parts.push(part(new THREE.BoxGeometry(46, 6, 28), stone[(i + 2) % stone.length], wx, 18 + h + 3, wz, 0, -a + Math.PI / 2, 0.08));
+      parts.push(part(new THREE.BoxGeometry(36, 5, 24), MOSS_A, wx, 22 + h, wz, 0.1, 0.4, 0.1));
+      parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#b3ac94', wx + Math.cos(a + 1.4) * 10, 10, wz + Math.sin(a + 1.4) * 10, 0.2, 0.5, 0.1));
+      // Small square merlon/crenel on taller wall stubs.
+      if (h > 50) {
+        parts.push(part(new THREE.BoxGeometry(14, 16, 22), stone[(i + 1) % stone.length], wx, 18 + h + 13, wz, 0, -a + Math.PI / 2, 0));
+      }
+    }
+    // Central pedestal with a glowing ember bowl (flame anchor sits at y=66).
+    parts.push(part(new THREE.BoxGeometry(34, 14, 34), stone[1], 0, 28, 0));
+    parts.push(part(new THREE.BoxGeometry(24, 22, 24), stone[0], 0, 44, 0));
+    parts.push(part(new THREE.CylinderGeometry(26, 20, 14, 8, 1), stone[2], 0, 60, 0));
+    parts.push(part(new THREE.CylinderGeometry(22, 22, 4, 8, 1), '#ff923a', 0, 67, 0));
+    parts.push(part(new THREE.CylinderGeometry(10, 10, 3, 8, 1), '#ffe36a', 0, 69, 0));
+    parts.push(part(new THREE.BoxGeometry(44, 5, 5), '#5e5647', 0, 58, 14, 0.2, 0.5, 0));
+    // Tall timber pennant pole with a fluttering banner at the rim.
+    parts.push(part(new THREE.BoxGeometry(7, 196, 7), '#7a4e28', 74, 120, 0));
+    parts.push(part(new THREE.BoxGeometry(40, 22, 4), '#c95a44', 96, 194, 0));
+    parts.push(part(new THREE.BoxGeometry(40, 8, 4), '#a94c3a', 96, 176, 0));
+    parts.push(part(new THREE.ConeGeometry(8, 26, 4, 1), '#a4763f', 74, 234, 0, 0, 0, 0.3));
+    parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', 74, 244, 0));
+    // Moss and rubble on the plinth.
+    parts.push(part(new THREE.BoxGeometry(30, 4, 22), MOSS_A, -34, 17.5, 28, 0.1, 0.3, 0.08));
+    parts.push(part(new THREE.BoxGeometry(26, 4, 20), MOSS_B, 36, 17.5, -30, 0.1, 0.4, 0.06));
+    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#8f8672', -58, 12, -36, 0.3, 0.6, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', 56, 11, 40, 0.2, 0.8, 0.1));
+    // Ladder leaning against the north-east wall stub (angle 0.4).
+    const la = 0.4;
+    const lc = Math.cos(la), ls = Math.sin(la);
+    const ladderCx = 70 * lc, ladderCz = 70 * ls;
+    parts.push(part(new THREE.BoxGeometry(5, 84, 5), '#966238', ladderCx - 1.95, 48, ladderCz + 4.6, 0, -la, 0.26));
+    parts.push(part(new THREE.BoxGeometry(5, 84, 5), '#966238', ladderCx + 1.95, 48, ladderCz - 4.6, 0, -la, 0.26));
+    for (let r = -2; r <= 2; r++) {
+      const d = r * 16;
+      parts.push(part(new THREE.BoxGeometry(4, 4, 14), '#b8854c', ladderCx - 0.2367 * d, 48 + 0.966 * d, ladderCz - 0.1 * d, 0, -la, 0.26));
+    }
+    return mergeParts(parts);
+  }
+
   const TREE_GEO_KEYS = [
     'props/tree-pine', 'props/tree-pine-2', 'props/tree-oak',
     'props/tree-dead', 'props/tree-dead-giant'
@@ -3624,6 +4243,13 @@
     GEO['props/mine-entrance'] = buildMineEntrance();
     GEO['props/campfire-stone-ring'] = buildCampfire();
     GEO['props/brazier'] = buildBrazier();
+    GEO['props/hedge'] = buildHedge();
+    GEO['props/abandoned-cart'] = buildAbandonedCart();
+    GEO['props/road-arch'] = buildRoadArch();
+    GEO['props/hay-bale'] = buildHayBale();
+    GEO['props/trough'] = buildTrough();
+    GEO['props/fishing-dock'] = buildFishingDock();
+    GEO['props/lookout-ruin'] = buildLookoutRuin();
     // Canopy descriptors (local geometry units) used by the occlusion fade:
     // centre height of the crown and its approximate radius.
     GEO['props/tree-pine'].userData.canopy = { y: 418, r: 128 };
@@ -3945,6 +4571,56 @@
           if (rx2 > 130 && rz2 > 130 && rx2 < W - 130 && rz2 < H - 130 &&
               !world.isBlocked(rx2, rz2, 14) && !(pathNear && pathNear(rx2, rz2, 40))) {
             addVeg('shoreRock', rx2, rz2, 0.5 + rngL() * 0.45, tint, rngL);
+          }
+        }
+      }
+    }
+
+    // Creek banks: reeds and mossy shore rocks hugging both edges of the
+    // winding streams, skipping stretches covered by footbridges.
+    if (CREEKS.length) {
+      initCreeks();
+      const rngK = U.mulberry32((world.seed ^ 0x6f1a3b5d) >>> 0);
+      for (let ci = 0; ci < CREEKS.length; ci++) {
+        const cr = CREEKS[ci];
+        const pts = cr.points || [];
+        if (pts.length < 2) continue;
+        const hw = cr.halfWidth || 52;
+        for (let k = 0; k < pts.length - 1; k++) {
+          const a = pts[k], b = pts[k + 1];
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const len = Math.hypot(dx, dy);
+          if (len < 1) continue;
+          const n = Math.max(1, Math.ceil(len / 80));
+          const tx = dx / len, ty = dy / len;
+          const nx = -ty, ny = tx;
+          for (let j = 0; j < n; j++) {
+            const t = (j + rngK() * 0.7) / n;
+            const sx = a[0] + dx * t, sy = a[1] + dy * t;
+            for (let side = -1; side <= 1; side += 2) {
+              if (rngK() > 0.68) continue;
+              const off = hw + 6 + rngK() * 10;
+              const px = sx + nx * off * side, py = sy + ny * off * side;
+              if (px < 120 || py < 120 || px > W - 120 || py > H - 120) continue;
+              if (pathNear && pathNear(px, py, 44)) continue;
+              if (world.onFlagstone(px, py)) continue;
+              if (onFootbridgeDeck(px, py, 12)) continue;
+              if (onBridgeDeck(px, py, 60)) continue;
+              if (world.isBlocked(px, py, 4)) continue;
+              const b = biomeAt(px, py);
+              if (!b) continue;
+              const tint = VEG_TINT[b.id] || [1, 1, 1];
+              addVeg('reed', px, py, 0.9 + rngK() * 0.5, tint, rngK);
+              if (rngK() < 0.24) {
+                const rx2 = px + nx * 20 * side + (rngK() - 0.5) * 24;
+                const rz2 = py + ny * 20 * side + (rngK() - 0.5) * 24;
+                if (rx2 > 120 && rz2 > 120 && rx2 < W - 120 && rz2 < H - 120 &&
+                    !world.isBlocked(rx2, rz2, 6) && !(pathNear && pathNear(rx2, rz2, 36)) &&
+                    !onFootbridgeDeck(rx2, rz2, 12)) {
+                  addVeg('shoreRock', rx2, rz2, 0.55 + rngK() * 0.45, tint, rngK);
+                }
+              }
+            }
           }
         }
       }
@@ -4736,6 +5412,7 @@
     try {
       initBiomePolys();
       initRiver();
+      initCreeks();
       this.canvas = el;
       this._coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       this._dprCap = this._coarse ? 1.5 : 2;
@@ -4859,6 +5536,8 @@
       buildPadMesh(world, this);
       buildMudMesh(world, this);
       buildBridgeMesh(this);
+      buildFootbridgeMeshes(world, this);
+      buildFieldMesh(world, this);
       buildTownGround(world, this);
       buildTownWalls(world, this);
     }

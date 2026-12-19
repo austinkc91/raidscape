@@ -737,6 +737,25 @@
       for (let i = 0; i < world.doors.length; i++) {
         if (Math.hypot(world.doors[i].x - x, world.doors[i].y - y) < 62) return false;
       }
+      // Optional open-ground clearance: keeps hidden stashes out of narrow
+      // sealed pockets (e.g. the alley behind a town's market stalls).
+      if (opts.clearR && world.nearColliders) {
+        const clear = opts.clearR;
+        const near = world.nearColliders(x, y, clear + 48);
+        for (let i = 0; i < near.length; i++) {
+          const c = near[i];
+          if (c.disabled) continue;
+          let dist;
+          if (c.r !== undefined) {
+            dist = Math.hypot(x - c.x, y - c.y) - c.r;
+          } else {
+            const cx = Math.max(c.x - c.w / 2, Math.min(x, c.x + c.w / 2));
+            const cy = Math.max(c.y - c.h / 2, Math.min(y, c.y + c.h / 2));
+            dist = Math.hypot(x - cx, y - cy);
+          }
+          if (dist < clear) return false;
+        }
+      }
       if (opts.outdoor && insideBuilding(x, y, 46)) return false;
       if (tooClose(x, y, opts.gap || 96)) return false;
       return true;
@@ -1135,7 +1154,7 @@
         for (let a = 0; a < 24; a++) {
           const ang = a * TAU / 24 + d * 0.031;
           const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
-          if (!spotOk(x, y, 'keycache', { pad: 8, spawnPad: 130, gap: 68 })) continue;
+          if (!spotOk(x, y, 'keycache', { pad: 8, spawnPad: 130, gap: 68, clearR: 62 })) continue;
           return add('keycache', x, y, 1, undefined, undefined, { name: label });
         }
       }
@@ -1154,7 +1173,7 @@
     }
     for (let vi = 0; vi < villages.length; vi++) {
       const v = villages[vi];
-      placeHiddenKeyCache(v.x, v.y, 330, 520, v.name + ' Key Stash');
+      placeHiddenKeyCache(v.x, v.y, 330, 680, v.name + ' Key Stash');
     }
 
     // 8. Dungeon portals: each cave/crypt/mine entrance is a glowing doorway
