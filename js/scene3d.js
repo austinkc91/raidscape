@@ -4712,172 +4712,952 @@
     }
   }
 
-  // =============================================== enemy geometry builders
+  // =============================================== enemy rig builders
+  // Articulated low-poly OSRS monsters. Every enemy kind gets a jointed rig:
+  // root → hips/torso → head, arms; legs; plus extras like a spider abdomen
+  // and leg pairs, a wolf tail, or a treant canopy. Each joint is baked once
+  // as merged vertex-coloured geometry in its pivot-local frame and drawn as
+  // one InstancedMesh per part per kind, so camps of dozens of monsters stay
+  // cheap on phones. All motion is procedural (idle breathing/sway, patrol
+  // stride, alert lunge, melee windup/follow-through, caster thrust, heavy
+  // slam windup/slam, hit flinch/knockback lean, and a collapse death).
   const ENEMY_INFO = {
-    skeleton:       { h: 112, hover: 0,  cap: 400 },
-    zombie:         { h: 108, hover: 0,  cap: 400 },
-    goblin:         { h: 92,  hover: 0,  cap: 400 },
-    spider:         { h: 58,  hover: 0,  cap: 300 },
-    raider:         { h: 116, hover: 0,  cap: 300 },
+    skeleton:       { h: 116, hover: 0,  cap: 400 },
+    zombie:         { h: 107, hover: 0,  cap: 400 },
+    goblin:         { h: 94,  hover: 0,  cap: 400 },
+    spider:         { h: 48,  hover: 0,  cap: 300 },
+    raider:         { h: 127, hover: 0,  cap: 300 },
     wraith:         { h: 134, hover: 22, cap: 300 },
-    cultist:        { h: 118, hover: 0,  cap: 300 },
-    golem:          { h: 168, hover: 0,  cap: 300 },
-    lich:           { h: 152, hover: 16, cap: 100 },
-    goblin_warlord: { h: 205, hover: 0,  cap: 24 },
-    elder_treant:   { h: 280, hover: 0,  cap: 24 },
-    wolf_matriarch: { h: 130, hover: 0,  cap: 24 }
+    cultist:        { h: 122, hover: 0,  cap: 300 },
+    golem:          { h: 167, hover: 0,  cap: 300 },
+    lich:           { h: 149, hover: 16, cap: 100 },
+    goblin_warlord: { h: 198, hover: 0,  cap: 24 },
+    elder_treant:   { h: 285, hover: 0,  cap: 24 },
+    wolf_matriarch: { h: 124, hover: 0,  cap: 24 }
   };
-  const ENEMY_GEO = {};
+  const ENEMY_RIGS = {};
+  const ENEMY_TELEGRAPH_COLORS = {
+    lich: '#e0c8ff',
+    goblin_warlord: '#ffd6aa',
+    elder_treant: '#c8ffd4',
+    wolf_matriarch: '#d8ecff',
+    _default: '#ffb056'
+  };
 
-  function buildEnemyGeo(kind) {
-    const parts = [];
-    if (kind === 'skeleton') {
-      parts.push(part(new THREE.BoxGeometry(11, 42, 11), '#cfc8b4', -9, 21, 0));
-      parts.push(part(new THREE.BoxGeometry(11, 42, 11), '#cfc8b4', 9, 21, 0));
-      parts.push(part(new THREE.CylinderGeometry(14, 19, 46, 6, 1), '#e6e0cd', 0, 66, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 40, 20), '#c9c1ab', 0, 68, 0));
-      parts.push(part(new THREE.SphereGeometry(13, 8, 6), '#f1ead8', 0, 98, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 6), '#2f291d', 12, 100, 4));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 6), '#2f291d', 12, 100, -4));
-      parts.push(part(new THREE.BoxGeometry(8, 38, 8), '#d8d1bd', 0, 72, 20, 0, 0, 0.35));
-      parts.push(part(new THREE.BoxGeometry(8, 38, 8), '#d8d1bd', 0, 72, -20, 0, 0, -0.35));
-      parts.push(part(new THREE.BoxGeometry(44, 6, 8), '#b9b3a4', 34, 80, 22, 0, 0, -0.25));
-      parts.push(part(new THREE.BoxGeometry(4, 16, 4), '#8f856a', 20, 70, 22));
-    } else if (kind === 'zombie') {
-      parts.push(part(new THREE.BoxGeometry(12, 40, 12), '#5e5a52', -10, 20, 0));
-      parts.push(part(new THREE.BoxGeometry(12, 40, 12), '#5e5a52', 10, 20, 0));
-      parts.push(part(new THREE.CylinderGeometry(15, 20, 44, 6, 1), '#6d6a5e', 0, 62, 0));
-      parts.push(part(new THREE.BoxGeometry(18, 8, 26), '#3f5a44', 0, 72, 0));
-      parts.push(part(new THREE.SphereGeometry(13, 8, 6), '#7fa75b', 0, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(34, 8, 8), '#8fae66', 24, 72, 19, 0, 0, 0.1));
-      parts.push(part(new THREE.BoxGeometry(34, 8, 8), '#8fae66', 24, 72, -19, 0, 0, 0.1));
-      parts.push(part(new THREE.BoxGeometry(5, 4, 5), '#2f3a1e', 12, 97, 5));
-      parts.push(part(new THREE.BoxGeometry(5, 4, 5), '#2f3a1e', 12, 97, -5));
-    } else if (kind === 'goblin') {
-      parts.push(part(new THREE.BoxGeometry(9, 28, 9), '#5e3f1e', -8, 14, 0));
-      parts.push(part(new THREE.BoxGeometry(9, 28, 9), '#5e3f1e', 8, 14, 0));
-      parts.push(part(new THREE.CylinderGeometry(13, 17, 34, 6, 1), '#5fb04a', 0, 42, 0));
-      parts.push(part(new THREE.SphereGeometry(15, 8, 6), '#67b852', 0, 74, 0));
-      parts.push(part(new THREE.ConeGeometry(6, 18, 4, 1), '#4a9a3a', 0, 86, 8, 0.6, 0, 0));
-      parts.push(part(new THREE.ConeGeometry(6, 18, 4, 1), '#4a9a3a', 0, 86, -8, -0.6, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 4), '#ffdf6a', 13, 76, 5));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 4), '#ffdf6a', 13, 76, -5));
-      parts.push(part(new THREE.BoxGeometry(8, 30, 8), '#5fb04a', 0, 46, 16, 0, 0, 0.5));
-      parts.push(part(new THREE.BoxGeometry(8, 30, 8), '#5fb04a', 0, 46, -16, 0, 0, -0.5));
-      parts.push(part(new THREE.BoxGeometry(38, 5, 5), '#8a6a3a', 24, 50, 18, 0, 0, -0.3));
-      parts.push(part(new THREE.BoxGeometry(10, 14, 10), '#7a6a4a', 40, 46, 18, 0.3, 0, 0.2));
-    } else if (kind === 'spider') {
-      parts.push(part(new THREE.IcosahedronGeometry(20, 0), '#3b3a4f', 0, 26, 0, 0, 0, 0, 1.2, 0.75, 1.0));
-      parts.push(part(new THREE.IcosahedronGeometry(14, 0), '#5c5a7a', 20, 30, 0, 0, 0, 0, 0.9, 0.7, 0.9));
-      parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffdf6a', 30, 33, 6));
-      parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffdf6a', 30, 33, -6));
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * TAU + 0.35;
-        const cx = Math.cos(a) * 38, cz = Math.sin(a) * 38;
-        parts.push(part(new THREE.BoxGeometry(78, 5, 6), k % 2 ? '#4f4a62' : '#3b3a4f', cx, 22, cz, 0.2, -a, 0, 1, 1, 1));
-      }
-      parts.push(part(new THREE.ConeGeometry(5, 16, 4, 1), '#2b2a3a', 34, 20, 4, 1.2, 0, 0));
-      parts.push(part(new THREE.ConeGeometry(5, 16, 4, 1), '#2b2a3a', 34, 20, -4, 1.2, 0, 0));
-    } else if (kind === 'raider') {
-      parts.push(part(new THREE.BoxGeometry(11, 40, 11), '#4f3d27', -9, 20, 0));
-      parts.push(part(new THREE.BoxGeometry(11, 40, 11), '#4f3d27', 9, 20, 0));
-      parts.push(part(new THREE.CylinderGeometry(15, 20, 48, 6, 1), '#7a5a3a', 0, 64, 0));
-      parts.push(part(new THREE.BoxGeometry(20, 10, 28), '#c04a3a', 2, 80, 0));
-      parts.push(part(new THREE.SphereGeometry(13, 8, 6), '#d9b08a', 0, 102, 0));
-      parts.push(part(new THREE.ConeGeometry(16, 26, 6, 1), '#5f4a34', -3, 114, 0, 0.1, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(8, 36, 8), '#7a5a3a', 0, 72, 19, 0, 0, 0.4));
-      parts.push(part(new THREE.BoxGeometry(8, 36, 8), '#7a5a3a', 0, 72, -19, 0, 0, -0.4));
-      parts.push(part(new THREE.BoxGeometry(46, 5, 5), '#8a6a3a', 34, 74, 20, 0, 0, -0.2));
-      parts.push(part(new THREE.ConeGeometry(5, 14, 4, 1), '#b8c0c8', 57, 76, 20, 0, 0, Math.PI / 2));
-    } else if (kind === 'wraith') {
-      parts.push(part(new THREE.ConeGeometry(30, 100, 6, 1), '#4a4ac8', 0, 50, 0));
-      parts.push(part(new THREE.ConeGeometry(20, 80, 5, 1), '#6a6ae0', 0, 70, 0));
-      parts.push(part(new THREE.SphereGeometry(15, 8, 6), '#2b2b6a', 0, 104, 0));
-      parts.push(part(new THREE.ConeGeometry(22, 26, 6, 1), '#3a3a90', -2, 122, 0, 0.2, 0, 0));
-      parts.push(part(new THREE.SphereGeometry(4, 5, 4), '#bfe8ff', 12, 104, 5));
-      parts.push(part(new THREE.SphereGeometry(4, 5, 4), '#bfe8ff', 12, 104, -5));
-      parts.push(part(new THREE.ConeGeometry(8, 46, 4, 1), '#8a8ae8', 24, 86, 16, 0.5, 0, 0.4));
-      parts.push(part(new THREE.ConeGeometry(8, 46, 4, 1), '#8a8ae8', 24, 86, -16, -0.5, 0, -0.4));
-    } else if (kind === 'cultist') {
-      parts.push(part(new THREE.ConeGeometry(30, 96, 7, 1), '#a03038', 0, 48, 0));
-      parts.push(part(new THREE.CylinderGeometry(16, 24, 40, 7, 1), '#7a2428', 0, 76, 0));
-      parts.push(part(new THREE.SphereGeometry(13, 8, 6), '#e2c4a0', 0, 100, 0));
-      parts.push(part(new THREE.ConeGeometry(19, 30, 6, 1), '#5a1c22', -1, 116, 0, 0.1, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(8, 34, 8), '#a03038', 0, 72, 20, 0, 0, 0.5));
-      parts.push(part(new THREE.BoxGeometry(8, 34, 8), '#a03038', 0, 72, -20, 0, 0, -0.5));
-      parts.push(part(new THREE.BoxGeometry(6, 90, 6), '#d9b45a', 22, 54, 20, 0, 0, 0.15));
-      parts.push(part(new THREE.OctahedronGeometry(9, 0), '#ffdf6a', 30, 104, 20));
-    } else if (kind === 'golem') {
-      parts.push(part(new THREE.BoxGeometry(30, 42, 30), '#6f6a5c', -20, 22, 0));
-      parts.push(part(new THREE.BoxGeometry(30, 42, 30), '#6f6a5c', 20, 22, 0));
-      parts.push(part(new THREE.BoxGeometry(74, 90, 62), '#8f8a78', 0, 88, 0));
-      parts.push(part(new THREE.BoxGeometry(26, 80, 26), '#8a8574', 0, 84, 44, 0, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(26, 80, 26), '#8a8574', 0, 84, -44, 0, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(34, 28, 30), '#7c7766', 0, 150, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 10, 4), '#ffcf40', 16, 152, 16));
-      parts.push(part(new THREE.BoxGeometry(10, 10, 4), '#ffcf40', 16, 152, -16));
-      parts.push(part(new THREE.BoxGeometry(44, 20, 12), '#6f8f5a', -10, 120, 20, 0.2, 0, 0.1));
-      parts.push(part(new THREE.BoxGeometry(36, 16, 12), '#5f7a4a', 16, 70, -20, 0.3, 0, 0.2));
-    } else if (kind === 'lich') {
-      parts.push(part(new THREE.ConeGeometry(27, 104, 6, 1), '#3a3555', 0, 52, 0));
-      parts.push(part(new THREE.CylinderGeometry(17, 24, 36, 6, 1), '#2c2848', 0, 82, 0));
-      parts.push(part(new THREE.SphereGeometry(13, 8, 6), '#e8e2d2', 0, 122, 0));
-      parts.push(part(new THREE.CylinderGeometry(15, 16, 7, 6, 1), '#e8b84a', 0, 137, 0));
-      for (let k = 0; k < 4; k++) {
-        parts.push(part(new THREE.ConeGeometry(4, 13, 4, 1), '#ffe27a', Math.cos(k * Math.PI / 2) * 11, 144, Math.sin(k * Math.PI / 2) * 11));
-      }
-      parts.push(part(new THREE.BoxGeometry(7, 112, 7), '#8a6a3a', 24, 56, 20, 0, 0, 0.12));
-      parts.push(part(new THREE.OctahedronGeometry(11, 0), '#c9a4ff', 26, 124, 20));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 4), '#9ae8ff', 12, 124, 5));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 4), '#9ae8ff', 12, 124, -5));
-    } else if (kind === 'goblin_warlord') {
-      parts.push(part(new THREE.BoxGeometry(18, 60, 18), '#3f5f2a', -16, 30, 0));
-      parts.push(part(new THREE.BoxGeometry(18, 60, 18), '#3f5f2a', 16, 30, 0));
-      parts.push(part(new THREE.CylinderGeometry(28, 40, 84, 6, 1), '#3f9a3a', 0, 88, 0));
-      parts.push(part(new THREE.BoxGeometry(36, 24, 50), '#2f6a2f', 0, 108, 0));
-      parts.push(part(new THREE.SphereGeometry(24, 8, 6), '#4aa544', 0, 150, 0));
-      parts.push(part(new THREE.ConeGeometry(8, 30, 4, 1), '#2f7a2f', -12, 172, 0, 0, 0, 0.35));
-      parts.push(part(new THREE.ConeGeometry(8, 30, 4, 1), '#2f7a2f', 12, 172, 0, 0, 0, -0.35));
-      parts.push(part(new THREE.BoxGeometry(8, 8, 8), '#ffe27a', 20, 152, 8));
-      parts.push(part(new THREE.BoxGeometry(8, 8, 8), '#ffe27a', 20, 152, -8));
-      parts.push(part(new THREE.BoxGeometry(18, 80, 18), '#4aa544', 0, 104, 40, 0, 0, 0.4));
-      parts.push(part(new THREE.BoxGeometry(18, 80, 18), '#4aa544', 0, 104, -40, 0, 0, -0.4));
-      parts.push(part(new THREE.BoxGeometry(88, 14, 12), '#5e5a52', 56, 126, 40, 0, 0, -0.2));
-      parts.push(part(new THREE.BoxGeometry(42, 28, 8), '#8f8a78', 84, 132, 40, 0, 0, -0.2));
-    } else if (kind === 'elder_treant') {
-      parts.push(part(new THREE.CylinderGeometry(26, 38, 150, 6, 1), '#6b4a28', 0, 75, 0));
-      parts.push(part(new THREE.IcosahedronGeometry(72, 0), '#2f8f4a', 0, 220, 0, 0.2, 0.5, 0.1, 1.0, 0.9, 1.0));
-      parts.push(part(new THREE.IcosahedronGeometry(56, 0), '#3fa05a', -70, 195, 20, 0.3, 1.0, 0.2));
-      parts.push(part(new THREE.IcosahedronGeometry(56, 0), '#3fa05a', 70, 205, -20, 0.4, 2.0, 0.3));
-      parts.push(part(new THREE.IcosahedronGeometry(46, 0), '#4fb06a', 10, 270, 10, 0.5, 1.4, 0.2));
-      parts.push(part(new THREE.ConeGeometry(18, 120, 5, 1), '#6b4a28', 0, 130, 0, 0, 0, 1.0));
-      parts.push(part(new THREE.ConeGeometry(18, 120, 5, 1), '#6b4a28', 0, 130, 0, 0, 0, -1.0));
-      parts.push(part(new THREE.BoxGeometry(10, 10, 6), '#ffe27a', 24, 92, 14));
-      parts.push(part(new THREE.BoxGeometry(10, 10, 6), '#ffe27a', 24, 92, -14));
-    } else if (kind === 'wolf_matriarch') {
-      parts.push(part(new THREE.BoxGeometry(95, 50, 62), '#7f8798', 0, 72, 0, 0, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(44, 36, 40), '#8f97a8', 62, 92, 0, 0, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(26, 18, 24), '#b8c0cc', 88, 84, 0));
-      parts.push(part(new THREE.ConeGeometry(12, 20, 4, 1), '#5f6778', 54, 116, 12, 0, 0, 0.1));
-      parts.push(part(new THREE.ConeGeometry(12, 20, 4, 1), '#5f6778', 54, 116, -12, 0, 0, -0.1));
-      parts.push(part(new THREE.BoxGeometry(18, 40, 14), '#6f7788', 30, 24, 22));
-      parts.push(part(new THREE.BoxGeometry(18, 40, 14), '#6f7788', 30, 24, -22));
-      parts.push(part(new THREE.BoxGeometry(18, 40, 14), '#6f7788', -30, 24, 22));
-      parts.push(part(new THREE.BoxGeometry(18, 40, 14), '#6f7788', -30, 24, -22));
-      parts.push(part(new THREE.ConeGeometry(14, 70, 4, 1), '#9aa2b2', -64, 80, 0, 0.5, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 4), '#ffdf6a', 86, 96, 8));
-      parts.push(part(new THREE.BoxGeometry(4, 4, 4), '#ffdf6a', 86, 96, -8));
-    } else {
-      parts.push(part(new THREE.CylinderGeometry(16, 22, 70, 6, 1), '#8a7a6a', 0, 35, 0));
-      parts.push(part(new THREE.SphereGeometry(14, 8, 6), '#c9b48a', 0, 88, 0));
+  // Scratch objects for enemy rig geometry building and per-frame transforms.
+  const _emDir = new THREE.Vector3();
+  const _emQ = new THREE.Quaternion();
+  const _emE = new THREE.Euler();
+  const _emRoot = new THREE.Matrix4();
+  const _emBody = new THREE.Matrix4();
+  const _emHead = new THREE.Matrix4();
+  const _emTmp = new THREE.Matrix4();
+  const _emV = new THREE.Vector3();
+  const _emS = new THREE.Vector3();
+  const _emCol = new THREE.Color();
+
+  // Tapered limb segment from (px,py,pz) to (px+dx,py+dy,pz+dz), baked into
+  // the parts list so the geometry lives in the joint's local frame.
+  function segPart(parts, color, px, py, pz, dx, dy, dz, rBase, rTip, sides) {
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 0.001) return;
+    const g = new THREE.CylinderGeometry(rTip, rBase, len, sides || 6, 1);
+    _emDir.set(dx / len, dy / len, dz / len);
+    _emQ.setFromUnitVectors(_Y, _emDir);
+    _emE.setFromQuaternion(_emQ, 'YXZ');
+    parts.push(part(g, color, px + dx * 0.5, py + dy * 0.5, pz + dz * 0.5, _emE.x, _emE.y, _emE.z));
+  }
+
+  // Cone spike from (px,py,pz) along vector (dx,dy,dz) (length = cone height).
+  function conePart(parts, color, px, py, pz, dx, dy, dz, r, sides) {
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 0.001) return;
+    const g = new THREE.ConeGeometry(r, len, sides || 4, 1);
+    _emDir.set(dx / len, dy / len, dz / len);
+    _emQ.setFromUnitVectors(_Y, _emDir);
+    _emE.setFromQuaternion(_emQ, 'YXZ');
+    parts.push(part(g, color, px + dx * 0.5, py + dy * 0.5, pz + dz * 0.5, _emE.x, _emE.y, _emE.z));
+  }
+
+  // Clawed fingers fanning out from the hand along the forearm direction.
+  function claws(parts, hx, hy, dx, dy, color, r, len, count) {
+    const ang = Math.atan2(dy, dx);
+    const n = count || 3;
+    for (let k = 0; k < n; k++) {
+      const off = (k - (n - 1) / 2) * 0.38;
+      const a = ang + off;
+      conePart(parts, color, hx, hy, 0, Math.cos(a) * len, Math.sin(a) * len, 0, r, 4);
     }
+  }
+
+  // Jointed leg hanging from the hip pivot (origin) to the ground. The
+  // bottom of the foot sits at local y = -cfg.hipY so feet land on the
+  // terrain at the root.
+  function buildLegGeo(cfg) {
+    const parts = [];
+    const len = cfg.hipY;
+    const upper = len * (cfg.legUpperFrac || 0.48);
+    const bootH = cfg.bootH || 4;
+    const bootL = cfg.bootL || 9;
+    const bootW = cfg.bootW || 6;
+    const shin = len - upper - bootH;
+    parts.push(part(new THREE.SphereGeometry(cfg.hipR || 5, 7, 5), cfg.legColor, 0, 0, 0));
+    segPart(parts, cfg.legColor, 0, 0, 0, 0, -upper, 0, cfg.legRTop, cfg.legRMid, 6);
+    parts.push(part(new THREE.SphereGeometry(cfg.kneeR || cfg.legRMid, 6, 4), cfg.kneeColor || cfg.legColor, 0, -upper, 0));
+    segPart(parts, cfg.legColor, 0, -upper, 0, 0, -shin, 0, cfg.legRMid, cfg.legRBot, 6);
+    const footX = cfg.footX === undefined ? 2.5 : cfg.footX;
+    parts.push(part(new THREE.BoxGeometry(bootL, bootH, bootW), cfg.bootColor || cfg.legColor, footX, -len + bootH * 0.5, 0));
     return mergeParts(parts);
   }
 
+  // Jointed arm hanging from the shoulder pivot (origin). Upper arm down to
+  // the elbow, forearm bent forward by cfg.armBend, hand at the tip. The
+  // optional weaponFn adds per-kind weapons in the hand's local frame.
+  function buildArmGeo(cfg, weaponFn, side) {
+    const parts = [];
+    const UL = cfg.armUpper, FL = cfg.armFore, bend = cfg.armBend;
+    parts.push(part(new THREE.SphereGeometry(cfg.shoulderR || 5, 7, 5), cfg.armColor, 0, 0, 0));
+    segPart(parts, cfg.armColor, 0, 0, 0, 0, -UL, 0, cfg.armRTop, cfg.armRBot, 6);
+    if (cfg.sleeveLen) {
+      const sr = cfg.armRTop * 2.06;
+      parts.push(part(new THREE.BoxGeometry(sr, cfg.sleeveLen, sr), cfg.sleeveColor || cfg.armColor, 0, -cfg.sleeveLen * 0.5 - 1, 0));
+    }
+    const foreCol = cfg.armForeColor || cfg.armColor;
+    parts.push(part(new THREE.SphereGeometry(cfg.elbowR || cfg.armRBot * 1.15, 6, 4), foreCol, 0, -UL, 0));
+    const dx = Math.sin(bend), dy = -Math.cos(bend);
+    segPart(parts, foreCol, 0, -UL, 0, dx * FL, dy * FL, 0, cfg.armRBot, cfg.handR || cfg.armRBot * 0.85, 6);
+    const hx = dx * FL, hy = -UL + dy * FL;
+    parts.push(part(new THREE.SphereGeometry(cfg.handR || 4, 6, 5), cfg.handColor || foreCol, hx, hy, 0));
+    if (weaponFn) weaponFn(parts, hx, hy, dx, dy, side);
+    return mergeParts(parts);
+  }
+
+  // Gold/rank plating for humanoids, in the hips-local frame so it rides on
+  // the torso: pauldrons, chest plate, belt plate and a neck collar of spikes.
+  // Vertex colour is near-white so the per-instance rank colour tints it.
+  function humanoidRank(cfg, opts) {
+    const o = opts || {};
+    const parts = [];
+    const sy = cfg.shoulderY, sz = cfg.shoulderZ;
+    const paR = o.pauldronR || 7.2;
+    parts.push(part(new THREE.SphereGeometry(paR, 7, 5), '#fff8e4', 0, sy + 1.5, sz, 0, 0, 0, 1.12, 1.15, 1.0));
+    parts.push(part(new THREE.SphereGeometry(paR, 7, 5), '#fff8e4', 0, sy + 1.5, -sz, 0, 0, 0, 1.12, 1.15, 1.0));
+    // chest plate on the front of the torso
+    const chestY = o.chestY !== undefined ? o.chestY : sy - 6;
+    parts.push(part(new THREE.BoxGeometry(o.chestT || 4.5, o.chestH || 15, o.chestW || 22), '#fff8e4', o.chestX || 9.5, chestY, 0, 0.06, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(o.chestT || 4.5, 5, (o.chestW || 22) * 0.62), '#fff8e4', (o.chestX || 9.5) + 1.2, chestY + 2, 0, 0.06, 0, 0));
+    // belt plate
+    parts.push(part(new THREE.BoxGeometry(o.beltT || 4.8, 7, o.beltW || 24), '#fff8e4', o.beltX || 8.6, 4, 0));
+    // collar spikes rising behind the neck
+    const cR = o.collarR || 2.4, cH = o.collarH || 13, gap = o.collarGap || 9;
+    for (let k = -1; k <= 1; k++) {
+      const baseY = cfg.neckY + 1 + cH * 0.5;
+      conePart(parts, '#fff8e4', 0, baseY, k * gap, k * 3.5, cH, k * 4, cR, 4);
+    }
+    return parts;
+  }
+
+  // Generic humanoid rig: hips → torso/head + arms + two legs, with an
+  // optional rank plating mesh. Builders supply the body/head/rank parts and
+  // the limb dimensions.
+  function makeHumanoid(cfg) {
+    const legGeo = buildLegGeo(cfg);
+    const armL = buildArmGeo(cfg, cfg.weaponL || null, -1);
+    const armR = buildArmGeo(cfg, cfg.weaponR || null, 1);
+    const body = mergeParts(cfg.buildBody());
+    const head = mergeParts(cfg.buildHead());
+    const rank = cfg.buildRank ? mergeParts(cfg.buildRank()) : null;
+    return {
+      hipY: cfg.hipY, hipZ: cfg.hipZ,
+      shoulderY: cfg.shoulderY, shoulderZ: cfg.shoulderZ,
+      neckY: cfg.neckY,
+      hover: cfg.hover || 0,
+      caster: !!cfg.caster,
+      meleeArm: cfg.meleeArm || 'R',
+      twoHanded: !!cfg.twoHanded,
+      amp: cfg.amp || 1,
+      auraR: cfg.auraR || 30,
+      auraH: cfg.auraH || 1,
+      leanIdle: cfg.lean || 0.03,
+      cullR: cfg.cullR || 48,
+      pose: cfg.pose || null,
+      parts: { body: body, head: head, armL: armL, armR: armR, legL: legGeo, legR: legGeo },
+      rank: rank
+    };
+  }
+
+  // ---- skeleton: bony crypt caster, thin limbs, amber eye sockets ----
+  function skeletonRig() {
+    const cfg = {
+      hipY: 62, hipZ: 9, shoulderY: 28, shoulderZ: 12, neckY: 31,
+      lean: 0.03, cullR: 40,
+      legColor: '#d8d1bd', kneeColor: '#e8e2cf', bootColor: '#8f856a', bootH: 4,
+      legRTop: 4.3, legRMid: 3.1, legRBot: 2.3, hipR: 5.2, kneeR: 3.0, footX: 3,
+      armColor: '#e6e0cd', armForeColor: '#d8d1bd', handColor: '#f1ead8',
+      armUpper: 18, armFore: 16, armBend: 0.45, armRTop: 4.6, armRBot: 3.0,
+      shoulderR: 4.8, elbowR: 3.2, handR: 4.2, amp: 0.9, auraR: 30, caster: true,
+      buildBody: function () {
+        const b = [];
+        b.push(part(new THREE.BoxGeometry(15, 8, 21), '#c9c1ab', 0, 1, 0));
+        segPart(b, '#b9b3a4', 0, 4, 0, 0, 22, 0, 2.4, 2.9, 5);
+        b.push(part(new THREE.BoxGeometry(13, 4, 25), '#e8e2cf', 0, 17.5, 0, 0, 0, 0.04));
+        b.push(part(new THREE.BoxGeometry(12.5, 4, 24), '#e8e2cf', 0, 21.5, 0, 0, 0, 0.04));
+        b.push(part(new THREE.BoxGeometry(11.5, 4, 22), '#e8e2cf', 0, 25.5, 0, 0, 0, 0.04));
+        b.push(part(new THREE.BoxGeometry(5, 13, 5), '#d8d1bd', 5.5, 21.5, 0));
+        b.push(part(new THREE.BoxGeometry(7, 4.5, 32), '#d8d1bd', 0, 29, 0));
+        segPart(b, '#c9c1ab', 0, 30, 0, 0, 6, 0, 3.0, 3.6, 5);
+        b.push(part(new THREE.BoxGeometry(5, 20, 18), '#5a4a34', -8, 20, 0, 0.1, 0, 0));
+        b.push(part(new THREE.BoxGeometry(4.2, 6, 23), '#5a4a34', 4.2, 4, 0));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.SphereGeometry(11.5, 8, 6), '#f1ead8', 0, 12, 0));
+        h.push(part(new THREE.BoxGeometry(11, 5.5, 13), '#e6e0cd', 3.5, 5.5, 0));
+        h.push(part(new THREE.BoxGeometry(3.5, 3.5, 24), '#d8d1bd', 7.8, 17.5, 0));
+        h.push(part(new THREE.SphereGeometry(3.4, 6, 4), '#2f291d', 8.8, 13.4, 4.6));
+        h.push(part(new THREE.SphereGeometry(3.4, 6, 4), '#2f291d', 8.8, 13.4, -4.6));
+        h.push(part(new THREE.SphereGeometry(1.3, 5, 4), '#ffdf6a', 10.2, 13.4, 4.6));
+        h.push(part(new THREE.SphereGeometry(1.3, 5, 4), '#ffdf6a', 10.2, 13.4, -4.6));
+        h.push(part(new THREE.BoxGeometry(1.6, 3, 8), '#2f291d', 9.2, 7.4, 0));
+        return h;
+      },
+      buildRank: function () { return humanoidRank(cfg, { chestX: 9.8, chestW: 20, chestH: 14 }); }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- zombie: hunched husk, long reaching arms, ragged clothes ----
+  function zombieRig() {
+    const cfg = {
+      hipY: 54, hipZ: 10, shoulderY: 22, shoulderZ: 12.5, neckY: 30,
+      lean: 0.16, cullR: 42,
+      legColor: '#4a4438', kneeColor: '#3a352e', bootColor: '#2f2a24', bootH: 4.5,
+      legRTop: 5.6, legRMid: 4.4, legRBot: 3.6, hipR: 6.5, kneeR: 4.2, footX: 2.4,
+      armColor: '#7f9a6b', armForeColor: '#93ac78', handColor: '#9ab678',
+      armUpper: 21, armFore: 19, armBend: 0.72, armRTop: 5.2, armRBot: 3.8,
+      sleeveColor: '#3f5a44', sleeveLen: 14, shoulderR: 5.8, elbowR: 3.8, handR: 4.6,
+      amp: 1.0, auraR: 32, meleeArm: 'both', twoHanded: true,
+      weaponL: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#9ab678', 1.4, 8, 3); },
+      weaponR: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#9ab678', 1.4, 8, 3); },
+      buildBody: function () {
+        const b = [];
+        b.push(part(new THREE.CylinderGeometry(15.5, 20, 32, 6, 1), '#7f9a6b', 0, 15, 0));
+        b.push(part(new THREE.BoxGeometry(16, 7, 30), '#3f5a44', 0, 26, 0));
+        b.push(part(new THREE.BoxGeometry(10, 14, 20), '#6d8a5c', -8, 23, 0, 0, 0, 0.2));
+        b.push(part(new THREE.BoxGeometry(4, 12, 8), '#5a6a4a', 11.5, 14, 0));
+        b.push(part(new THREE.BoxGeometry(4, 6, 24), '#3a352e', 0, 5, 0));
+        b.push(part(new THREE.BoxGeometry(3, 7, 9), '#3f5a44', 10, 22, 10, 0, 0, 0.2));
+        b.push(part(new THREE.BoxGeometry(3, 7, 9), '#3f5a44', 10, 22, -10, 0, 0, 0.2));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.SphereGeometry(11, 8, 6), '#8aa66a', 0, 11, 0));
+        h.push(part(new THREE.BoxGeometry(11, 5, 12), '#6f8a5c', 3.5, 5, 0));
+        h.push(part(new THREE.BoxGeometry(2.2, 2.2, 9), '#2f2a1e', 11.5, 8, 0));
+        h.push(part(new THREE.SphereGeometry(3.4, 6, 4), '#2f3a1e', 8.8, 13.8, 4.5));
+        h.push(part(new THREE.SphereGeometry(3.4, 6, 4), '#2f3a1e', 8.8, 13.8, -4.5));
+        h.push(part(new THREE.SphereGeometry(1.1, 5, 4), '#ffe27a', 10.1, 13.8, 4.5));
+        h.push(part(new THREE.SphereGeometry(1.1, 5, 4), '#ffe27a', 10.1, 13.8, -4.5));
+        h.push(part(new THREE.BoxGeometry(8, 3, 12), '#4a4438', -5, 20, 0, 0.2, 0, 0));
+        return h;
+      },
+      buildRank: function () { return humanoidRank(cfg, { chestX: 16.2, chestW: 24, chestH: 14, chestY: 18, beltX: 18.2 }); }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- goblin: small green brawler, big ears and snout, spiked club ----
+  function goblinRig() {
+    const cfg = {
+      hipY: 42, hipZ: 7.5, shoulderY: 17, shoulderZ: 10, neckY: 21,
+      lean: 0.09, cullR: 36,
+      legColor: '#5fb04a', kneeColor: '#4fa03c', bootColor: '#4a3a22', bootH: 3.5,
+      legRTop: 4.2, legRMid: 3.4, legRBot: 2.7, hipR: 5, kneeR: 3.3, footX: 2,
+      armColor: '#5fb04a', armForeColor: '#67b852', handColor: '#67b852',
+      armUpper: 15, armFore: 14, armBend: 0.35, armRTop: 4, armRBot: 2.9,
+      shoulderR: 4.5, elbowR: 2.9, handR: 4, amp: 1.0, auraR: 26, meleeArm: 'R',
+      weaponL: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#4a9a3a', 1.2, 7, 3); },
+      weaponR: function (parts, hx, hy, dx, dy) {
+        const len = 20;
+        segPart(parts, '#8a6a3a', hx, hy, 0, dx * len, dy * len, 0, 2.2, 2.8, 5);
+        const cx = hx + dx * (len + 4), cy = hy + dy * (len + 4);
+        parts.push(part(new THREE.IcosahedronGeometry(6.2, 0), '#8a7a5a', cx, cy, 0));
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 9, dy * 9 + 1, 0, 2, 4);
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 6 + 1, dy * 6, 5.5, 2, 4);
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 6 + 1, dy * 6, -5.5, 2, 4);
+      },
+      buildBody: function () {
+        const b = [];
+        b.push(part(new THREE.CylinderGeometry(12, 16.5, 22, 6, 1), '#5fb04a', 0, 11, 0));
+        b.push(part(new THREE.CylinderGeometry(17, 19, 10, 6, 1), '#7a5a34', 0, 3, 0));
+        b.push(part(new THREE.BoxGeometry(5, 21, 4), '#4a3a22', 0, 6, 0));
+        b.push(part(new THREE.BoxGeometry(3, 5, 24), '#7a5a34', 7, 15, 0));
+        b.push(part(new THREE.BoxGeometry(4, 8, 9), '#7a5a34', 10, 9, 9, 0, 0, 0.25));
+        b.push(part(new THREE.BoxGeometry(4, 8, 9), '#7a5a34', 10, 9, -9, 0, 0, 0.25));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.SphereGeometry(13, 8, 6), '#67b852', 0, 15, 0));
+        conePart(h, '#5fb04a', 8, 13, 0, 15, 0, 0, 6, 5);
+        conePart(h, '#4a9a3a', -1, 19, 11.5, 0, 12, 10, 4, 4);
+        conePart(h, '#4a9a3a', -1, 19, -11.5, 0, 12, -10, 4, 4);
+        h.push(part(new THREE.BoxGeometry(4, 4, 24), '#4a9a3a', 7, 20, 0, 0, 0, 0.1));
+        h.push(part(new THREE.SphereGeometry(3.6, 6, 4), '#ffe27a', 11, 16, 5.2));
+        h.push(part(new THREE.SphereGeometry(3.6, 6, 4), '#ffe27a', 11, 16, -5.2));
+        h.push(part(new THREE.SphereGeometry(1.5, 5, 4), '#2f291d', 12.5, 16, 5.2));
+        h.push(part(new THREE.SphereGeometry(1.5, 5, 4), '#2f291d', 12.5, 16, -5.2));
+        h.push(part(new THREE.BoxGeometry(2, 2.4, 10), '#3a5a22', 13.5, 9.8, 0));
+        conePart(h, '#f4efd8', 13.6, 10, 3.4, 0.6, -4, 0, 1.3, 4);
+        conePart(h, '#f4efd8', 13.6, 10, -3.4, 0.6, -4, 0, 1.3, 4);
+        return h;
+      },
+      buildRank: function () { return humanoidRank(cfg, { chestX: 12.8, chestW: 18, chestH: 12, chestY: 13, beltX: 16, pauldronR: 5.4, collarGap: 6, collarH: 9, collarR: 1.8 }); }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- raider: hostile scavenger, hooded, leather vest, scimitar ----
+  function raiderRig() {
+    const cfg = {
+      hipY: 64, hipZ: 10.5, shoulderY: 27, shoulderZ: 13.5, neckY: 35,
+      lean: 0.04, cullR: 46,
+      legColor: '#4f3d27', kneeColor: '#3a2e1c', bootColor: '#3a2a1c', bootH: 5,
+      legRTop: 5.8, legRMid: 4.6, legRBot: 3.6, hipR: 7, kneeR: 4.4, footX: 2.5,
+      armColor: '#7a5a3a', armForeColor: '#d9b08a', handColor: '#d9b08a',
+      armUpper: 20, armFore: 18, armBend: 0.35, armRTop: 5, armRBot: 3.6,
+      sleeveColor: '#5a4026', sleeveLen: 13, shoulderR: 5.5, elbowR: 3.8, handR: 4.4,
+      amp: 1.0, auraR: 34, meleeArm: 'R',
+      weaponL: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#d9b08a', 1.3, 8, 3); },
+      weaponR: function (parts, hx, hy, dx, dy) {
+        const ang = Math.atan2(dy, dx);
+        parts.push(part(new THREE.BoxGeometry(27, 3.4, 6.2), '#b8c0c8', hx + dx * 18, hy + dy * 18, 0, 0, 0, ang));
+        parts.push(part(new THREE.BoxGeometry(4.5, 3.2, 11), '#8a6a3a', hx + dx * 5, hy + dy * 5, 0, 0, 0, ang));
+        parts.push(part(new THREE.BoxGeometry(9, 2.8, 2.8), '#4a3a22', hx - dx * 2, hy - dy * 2, 0, 0, 0, ang));
+      },
+      buildBody: function () {
+        const b = [];
+        b.push(part(new THREE.CylinderGeometry(17, 21, 34, 6, 1), '#7a5a3a', 0, 17, 0));
+        b.push(part(new THREE.BoxGeometry(4.5, 22, 26), '#5a4026', 8.8, 18, 0));
+        b.push(part(new THREE.CylinderGeometry(21, 22, 6, 6, 1), '#c04a3a', 0, 5, 0));
+        b.push(part(new THREE.BoxGeometry(10, 16, 20), '#4a3a26', -10, 20, 0));
+        b.push(part(new THREE.BoxGeometry(3, 26, 4), '#3a2e1c', 7, 22, 8, 0, 0, 0.5));
+        b.push(part(new THREE.BoxGeometry(5, 5, 5), '#ffcf40', 10.5, 5, 0));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.SphereGeometry(12, 8, 6), '#d9b08a', 0, 13, 0));
+        h.push(part(new THREE.ConeGeometry(14, 16, 6, 1), '#5f4a34', -2, 20, 0, 0, 0, 0.06));
+        h.push(part(new THREE.BoxGeometry(2.4, 3, 24), '#c04a3a', 3, 17, 0));
+        h.push(part(new THREE.SphereGeometry(3, 6, 4), '#2f291d', 9.4, 14.4, 4.5));
+        h.push(part(new THREE.SphereGeometry(3, 6, 4), '#2f291d', 9.4, 14.4, -4.5));
+        h.push(part(new THREE.SphereGeometry(1.1, 5, 4), '#ffe27a', 10.6, 14.4, 4.5));
+        h.push(part(new THREE.SphereGeometry(1.1, 5, 4), '#ffe27a', 10.6, 14.4, -4.5));
+        h.push(part(new THREE.BoxGeometry(7, 8, 12), '#4a3a2a', 6, 4, 0));
+        h.push(part(new THREE.BoxGeometry(8, 4, 5), '#c04a3a', -9, 9, 0, 0, 0, -0.3));
+        return h;
+      },
+      buildRank: function () { return humanoidRank(cfg, { chestX: 17.6, chestW: 24, chestH: 16, chestY: 21, beltX: 19.8 }); }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- cultist: hooded robe caster with a staff orb ----
+  function cultistRig() {
+    const cfg = {
+      hipY: 58, hipZ: 11, shoulderY: 24, shoulderZ: 13, neckY: 34,
+      lean: 0.02, cullR: 42,
+      legColor: '#3a2a1c', kneeColor: '#2f2317', bootColor: '#2f2317', bootH: 4,
+      legRTop: 5, legRMid: 4, legRBot: 3, hipR: 5.5, kneeR: 4, footX: 2,
+      armColor: '#a03038', armForeColor: '#8a2a30', handColor: '#e2c4a0',
+      armUpper: 20, armFore: 18, armBend: 0.45, armRTop: 5.2, armRBot: 3.8,
+      sleeveColor: '#7a2428', sleeveLen: 14, shoulderR: 5.6, elbowR: 3.8, handR: 4.2,
+      amp: 0.9, auraR: 34, caster: true,
+      weaponR: function (parts, hx, hy, dx, dy) {
+        segPart(parts, '#5a3a22', hx, hy + 2, 0, 0, 46, 0, 2.0, 1.6, 5);
+        segPart(parts, '#5a3a22', hx, hy - 24, 0, 0, 20, 0, 2.0, 1.8, 5);
+        parts.push(part(new THREE.OctahedronGeometry(6.5, 0), '#ffdf6a', hx, hy + 51, 0));
+        parts.push(part(new THREE.SphereGeometry(4.2, 6, 5), '#ff8a4c', hx, hy + 51, 0));
+        parts.push(part(new THREE.BoxGeometry(3, 5, 12), '#8a6a3a', hx, hy + 44, 0));
+      },
+      buildBody: function () {
+        const b = [];
+        // robe skirt widening toward the hem; hem lands on the ground.
+        b.push(part(new THREE.CylinderGeometry(17, 26, 60, 7, 1), '#a03038', 0, -28, 0));
+        b.push(part(new THREE.CylinderGeometry(16, 24, 4, 7, 1), '#5a1c22', 0, -56, 0));
+        b.push(part(new THREE.CylinderGeometry(15, 19, 30, 7, 1), '#7a2428', 0, 17, 0));
+        b.push(part(new THREE.BoxGeometry(5, 30, 6), '#5a1c22', 12, 24, 0, 0.15, 0, 0));
+        b.push(part(new THREE.BoxGeometry(4, 6, 24), '#c9a04a', 0, 6, 0));
+        b.push(part(new THREE.BoxGeometry(4, 8, 9), '#5a1c22', 14, 6, 0, 0, 0, -0.3));
+        b.push(part(new THREE.BoxGeometry(11, 5, 8), '#2f2317', 7, -54, 5.5));
+        b.push(part(new THREE.BoxGeometry(11, 5, 8), '#2f2317', 7, -54, -5.5));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.SphereGeometry(11.5, 8, 6), '#e2c4a0', 0, 12, 0));
+        h.push(part(new THREE.ConeGeometry(17.5, 24, 6, 1), '#5a1c22', -1, 18, 0, 0, 0, 0.08));
+        h.push(part(new THREE.BoxGeometry(8, 5, 24), '#4a141a', 5, 19.5, 0, 0, 0, 0.12));
+        h.push(part(new THREE.SphereGeometry(3.2, 6, 4), '#2f1a12', 8.8, 13.4, 4.6));
+        h.push(part(new THREE.SphereGeometry(3.2, 6, 4), '#2f1a12', 8.8, 13.4, -4.6));
+        h.push(part(new THREE.SphereGeometry(1.4, 5, 4), '#ffdf6a', 10.1, 13.4, 4.6));
+        h.push(part(new THREE.SphereGeometry(1.4, 5, 4), '#ffdf6a', 10.1, 13.4, -4.6));
+        h.push(part(new THREE.BoxGeometry(9, 26, 7), '#5a1c22', -9, 8, 0, 0.25, 0, 0));
+        return h;
+      },
+      buildRank: function () {
+        const parts = humanoidRank(cfg, { chestX: 15.8, chestW: 22, chestH: 14, chestY: 20, beltX: 16.8, pauldronR: 6.4 });
+        parts.push(part(new THREE.OctahedronGeometry(5, 0), '#fff8e4', 17, 21, 0));
+        return parts;
+      }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- wraith: floating spectral caster, trailing shroud wisps ----
+  function wraithRig() {
+    const cfg = {
+      hipY: 34, hipZ: 0, shoulderY: 52, shoulderZ: 13, neckY: 62,
+      armColor: '#6a6ad8', armForeColor: '#8a8ae8', handColor: '#bfe8ff',
+      armUpper: 16, armFore: 20, armBend: 0.5, armRTop: 5, armRBot: 3.4,
+      shoulderR: 5.5, elbowR: 3.6, handR: 3.8, amp: 0.85, auraR: 36, caster: true,
+      weaponL: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#bfe8ff', 1.2, 9, 3); },
+      weaponR: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#bfe8ff', 1.2, 9, 3); }
+    };
+    const bodyParts = [];
+    bodyParts.push(part(new THREE.CylinderGeometry(14, 20, 48, 6, 1), '#4a4ac8', 0, 26, 0));
+    bodyParts.push(part(new THREE.CylinderGeometry(19, 27, 30, 6, 1), '#3a3a90', 0, -17, 0));
+    bodyParts.push(part(new THREE.ConeGeometry(11, 56, 5, 1), '#6a6ae0', 0, 22, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(30, 10, 34), '#5a5ad8', 0, 50, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(8, 40, 26), '#3a3a90', -10, 40, 0));
+    bodyParts.push(part(new THREE.CylinderGeometry(21, 22, 6, 6, 1), '#2b2b6a', 0, 8, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(4, 5, 9), '#bfe8ff', 14.5, 9, 0));
+    const headParts = [];
+    headParts.push(part(new THREE.SphereGeometry(13, 8, 6), '#2b2b6a', 0, 14, 0));
+    headParts.push(part(new THREE.ConeGeometry(20, 28, 6, 1), '#3a3a90', 0, 24, 0));
+    headParts.push(part(new THREE.SphereGeometry(3.5, 6, 5), '#bfe8ff', 10, 15, 5));
+    headParts.push(part(new THREE.SphereGeometry(3.5, 6, 5), '#bfe8ff', 10, 15, -5));
+    headParts.push(part(new THREE.SphereGeometry(1.6, 5, 4), '#e8fbff', 11.5, 15, 5));
+    headParts.push(part(new THREE.SphereGeometry(1.6, 5, 4), '#e8fbff', 11.5, 15, -5));
+    // trailing robe wisps hanging under the hem (separate swaying part)
+    const tailParts = [];
+    conePart(tailParts, '#6a6ae0', 0, 0, 0, -8, -20, 0, 6, 5);
+    conePart(tailParts, '#5a5ad8', 0, 0, 0, -12, -15, 8, 5, 4);
+    conePart(tailParts, '#5a5ad8', 0, 0, 0, -12, -15, -8, 5, 4);
+    conePart(tailParts, '#8a8ae8', 0, 0, 0, 4, -18, 0, 4, 4);
+    // rank plating: shoulder runes, chest sigil, crown spikes above the hood
+    const rankParts = [];
+    rankParts.push(part(new THREE.OctahedronGeometry(6.4, 0), '#fff8e4', 0, 53, 13));
+    rankParts.push(part(new THREE.OctahedronGeometry(6.4, 0), '#fff8e4', 0, 53, -13));
+    rankParts.push(part(new THREE.OctahedronGeometry(5, 0), '#fff8e4', 15.5, 36, 0));
+    rankParts.push(part(new THREE.BoxGeometry(4.5, 8, 26), '#fff8e4', 13, 30, 0, 0.1, 0, 0));
+    for (let k = -2; k <= 2; k++) {
+      const z = k * 7;
+      conePart(rankParts, '#fff8e4', 0, 84, z, k * 2, 16, k * 3.4, 2.2, 4);
+    }
+    return {
+      hipY: cfg.hipY, hipZ: 0, shoulderY: cfg.shoulderY, shoulderZ: cfg.shoulderZ, neckY: cfg.neckY,
+      hover: 22, caster: true, meleeArm: 'R', twoHanded: false, amp: cfg.amp, auraR: cfg.auraR, auraH: 1.4,
+      pose: null,
+      parts: {
+        body: mergeParts(bodyParts),
+        head: mergeParts(headParts),
+        armL: buildArmGeo(cfg, cfg.weaponL, -1),
+        armR: buildArmGeo(cfg, cfg.weaponR, 1),
+        tail: mergeParts(tailParts)
+      },
+      tailPivot: [0, -30, 0],
+      rank: mergeParts(rankParts)
+    };
+  }
+
+  // ---- golem: towering stone construct, massive fists and mossy plates ----
+  function golemRig() {
+    const cfg = {
+      hipY: 80, hipZ: 22, shoulderY: 44, shoulderZ: 28, neckY: 54,
+      lean: 0.06, cullR: 70,
+      legColor: '#8a8574', kneeColor: '#7c7766', bootColor: '#6f6a5c', bootH: 10,
+      legRTop: 13, legRMid: 11, legRBot: 9, hipR: 13, kneeR: 11, footX: 3,
+      bootL: 26, bootW: 20,
+      armColor: '#8f8a78', armForeColor: '#8a8574', handColor: '#7c7766',
+      armUpper: 30, armFore: 30, armBend: 0.25, armRTop: 14, armRBot: 12,
+      shoulderR: 14, elbowR: 11.5, handR: 13, amp: 0.7, auraR: 44, auraH: 1.2, meleeArm: 'both', twoHanded: true,
+      weaponL: function (parts, hx, hy) {
+        parts.push(part(new THREE.BoxGeometry(18, 8, 18), '#6f8f5a', hx, hy - 5, 0));
+      },
+      weaponR: function (parts, hx, hy) {
+        parts.push(part(new THREE.BoxGeometry(18, 8, 18), '#6f8f5a', hx, hy - 5, 0));
+      },
+      buildBody: function () {
+        const b = [];
+        b.push(part(new THREE.BoxGeometry(36, 50, 52), '#8f8a78', 0, 26, 0));
+        b.push(part(new THREE.BoxGeometry(30, 16, 40), '#7c7766', 0, 6, 0));
+        b.push(part(new THREE.BoxGeometry(6, 30, 36), '#a09a86', 18.5, 30, 0));
+        b.push(part(new THREE.BoxGeometry(10, 8, 20), '#6f8f5a', 4, 50, 20));
+        b.push(part(new THREE.BoxGeometry(8, 10, 16), '#5f7a4a', -10, 30, -26));
+        b.push(part(new THREE.BoxGeometry(6, 14, 10), '#5f8f4a', 14, 12, 22));
+        b.push(part(new THREE.BoxGeometry(14, 8, 8), '#4a463e', -14, 46, 0, 0, 0, 0.1));
+        b.push(part(new THREE.BoxGeometry(10, 20, 8), '#7c7766', -19, 16, 0, 0.2, 0, 0));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.BoxGeometry(30, 30, 30), '#7c7766', 0, 14, 0));
+        h.push(part(new THREE.BoxGeometry(6, 6, 32), '#a09a86', 14, 20, 0));
+        h.push(part(new THREE.SphereGeometry(3.8, 6, 5), '#ffcf40', 15.5, 13, 7.5));
+        h.push(part(new THREE.SphereGeometry(3.8, 6, 5), '#ffcf40', 15.5, 13, -7.5));
+        h.push(part(new THREE.BoxGeometry(8, 8, 22), '#6f6a5c', 12.5, 4, 0));
+        h.push(part(new THREE.BoxGeometry(18, 5, 22), '#5f8f4a', -3, 25, 0));
+        h.push(part(new THREE.OctahedronGeometry(3.6, 0), '#ffcf40', 11, 23, 0));
+        conePart(h, '#6f8f5a', -8, 25, 0, -4, 8, 0, 5, 4);
+        return h;
+      },
+      buildRank: function () {
+        const parts = humanoidRank(cfg, { chestX: 21.5, chestW: 38, chestH: 28, chestY: 32, pauldronR: 12, beltT: 6.5, beltW: 40, beltX: 18, collarH: 20, collarR: 4, collarGap: 14 });
+        conePart(parts, '#fff8e4', -18, 46, 0, -14, 22, 0, 5, 4);
+        conePart(parts, '#fff8e4', -17, 40, 10, -10, 20, 8, 4, 4);
+        conePart(parts, '#fff8e4', -17, 40, -10, -10, 20, -8, 4, 4);
+        return parts;
+      }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- lich: floating crowned mini-boss, robed skeleton with a staff ----
+  function lichRig() {
+    const cfg = {
+      hipY: 44, hipZ: 0, shoulderY: 60, shoulderZ: 14, neckY: 70,
+      lean: 0.03, cullR: 60,
+      armColor: '#3a3555', armForeColor: '#4a4566', handColor: '#e8e2d2',
+      armUpper: 22, armFore: 22, armBend: 0.55, armRTop: 6.5, armRBot: 4.6,
+      shoulderR: 7.2, elbowR: 4.8, handR: 4.4, amp: 0.9, auraR: 56, auraH: 1.6, caster: true,
+      weaponL: function (parts, hx, hy, dx, dy) { claws(parts, hx, hy, dx, dy, '#e8e2d2', 1.5, 9, 3); },
+      weaponR: function (parts, hx, hy, dx, dy) {
+        segPart(parts, '#5a4a34', hx + 2, hy - 26, 0, 0, 76, 0, 2.2, 1.8, 5);
+        parts.push(part(new THREE.OctahedronGeometry(7.5, 0), '#c9a4ff', hx + 2, hy + 53, 0));
+        parts.push(part(new THREE.SphereGeometry(4.6, 6, 5), '#e0c8ff', hx + 2, hy + 53, 0));
+        parts.push(part(new THREE.BoxGeometry(4, 7, 14), '#8a6a3a', hx + 2, hy + 46, 0));
+        conePart(parts, '#c9a4ff', hx + 2, hy + 40, 0, 0, 14, 0, 2.4, 4);
+        conePart(parts, '#c9a4ff', hx + 2, hy + 40, 0, 4, 12, 5, 2.2, 4);
+        conePart(parts, '#c9a4ff', hx + 2, hy + 40, 0, 4, 12, -5, 2.2, 4);
+      }
+    };
+    const bodyParts = [];
+    // robe skirt widening toward the hem (hem floats above the ground)
+    bodyParts.push(part(new THREE.CylinderGeometry(18, 26, 36, 7, 1), '#2c2848', 0, -6, 0));
+    bodyParts.push(part(new THREE.CylinderGeometry(26, 27, 4, 7, 1), '#8a6a3a', 0, -22, 0));
+    bodyParts.push(part(new THREE.CylinderGeometry(15, 22, 50, 7, 1), '#3a3555', 0, 35, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(6, 20, 26), '#4a4566', 14.2, 44, 0, 0.08, 0, 0));
+    bodyParts.push(part(new THREE.CylinderGeometry(22, 24, 6, 6, 1), '#2b2545', 0, 14, 0));
+    bodyParts.push(part(new THREE.OctahedronGeometry(4.2, 0), '#c9a4ff', 14.8, 36, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(9, 34, 24), '#2b2545', -11, 36, 0, 0.12, 0, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(30, 8, 34), '#4a4566', 0, 58, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(5, 5, 6), '#ffcf40', 9, 16, 0));
+    const headParts = [];
+    headParts.push(part(new THREE.SphereGeometry(12, 8, 6), '#e8e2d2', 0, 14, 0));
+    headParts.push(part(new THREE.BoxGeometry(10, 5, 12), '#d6cfbe', 3.5, 6, 0));
+    headParts.push(part(new THREE.SphereGeometry(3.3, 6, 4), '#241c2f', 9.4, 15, 4.6));
+    headParts.push(part(new THREE.SphereGeometry(3.3, 6, 4), '#241c2f', 9.4, 15, -4.6));
+    headParts.push(part(new THREE.SphereGeometry(1.5, 5, 4), '#9ae8ff', 10.6, 15, 4.6));
+    headParts.push(part(new THREE.SphereGeometry(1.5, 5, 4), '#9ae8ff', 10.6, 15, -4.6));
+    headParts.push(part(new THREE.CylinderGeometry(15, 16, 6, 6, 1), '#e8b84a', 0, 26.5, 0));
+    headParts.push(part(new THREE.BoxGeometry(8, 30, 7), '#2b2545', -10, 8, 0, 0.25, 0, 0));
+    // rank plating (boss): big pauldrons, chest plate, tall crown ring
+    const rankParts = [];
+    rankParts.push(part(new THREE.SphereGeometry(9, 7, 5), '#fff8e4', 0, 62, 14, 0, 0, 0, 1.1, 1.2, 1.0));
+    rankParts.push(part(new THREE.SphereGeometry(9, 7, 5), '#fff8e4', 0, 62, -14, 0, 0, 0, 1.1, 1.2, 1.0));
+    rankParts.push(part(new THREE.BoxGeometry(5, 26, 28), '#fff8e4', 16.8, 46, 0, 0.06, 0, 0));
+    rankParts.push(part(new THREE.BoxGeometry(5.5, 7, 28), '#fff8e4', 20.5, 12, 0));
+    rankParts.push(part(new THREE.CylinderGeometry(17, 18, 5, 6, 1), '#fff8e4', 0, 86, 0));
+    for (let k = -2; k <= 2; k++) {
+      const z = k * 7.2;
+      conePart(rankParts, '#fff8e4', 0, 88, z, k * 1.4, 17, k * 3.2, 2.5, 4);
+    }
+    for (let k = -1; k <= 1; k++) {
+      conePart(rankParts, '#fff8e4', 0, 73, k * 12, k * 4, 16, k * 3, 2.2, 4);
+    }
+    return {
+      hipY: cfg.hipY, hipZ: 0, shoulderY: cfg.shoulderY, shoulderZ: cfg.shoulderZ, neckY: cfg.neckY,
+      hover: 16, caster: true, meleeArm: 'R', twoHanded: false, amp: cfg.amp, auraR: cfg.auraR, auraH: 1.6,
+      pose: null,
+      parts: {
+        body: mergeParts(bodyParts),
+        head: mergeParts(headParts),
+        armL: buildArmGeo(cfg, cfg.weaponL, -1),
+        armR: buildArmGeo(cfg, cfg.weaponR, 1)
+      },
+      rank: mergeParts(rankParts)
+    };
+  }
+
+  // ---- goblin warlord: huge boss goblin in iron plates with a spiked maul ----
+  function warlordRig() {
+    const cfg = {
+      hipY: 88, hipZ: 22, shoulderY: 52, shoulderZ: 30, neckY: 58,
+      lean: 0.05, cullR: 80,
+      legColor: '#3f5f2a', kneeColor: '#35502a', bootColor: '#3a2a1c', bootH: 8,
+      legRTop: 11, legRMid: 9, legRBot: 7.5, hipR: 12, kneeR: 9, footX: 2.5,
+      bootL: 22, bootW: 16,
+      armColor: '#4aa544', armForeColor: '#3f9a3a', handColor: '#3f8a3a',
+      armUpper: 32, armFore: 32, armBend: 0.3, armRTop: 14, armRBot: 12,
+      sleeveColor: '#3f5f2a', sleeveLen: 12, shoulderR: 15, elbowR: 12, handR: 14,
+      amp: 0.8, auraR: 70, auraH: 1.6, meleeArm: 'both', twoHanded: true,
+      weaponL: function (parts, hx, hy) {
+        parts.push(part(new THREE.BoxGeometry(12, 12, 12), '#6a6a62', hx, hy, 0));
+      },
+      weaponR: function (parts, hx, hy, dx, dy) {
+        const len = 34;
+        segPart(parts, '#6a5a3a', hx, hy, 0, dx * len, dy * len, 0, 3.4, 4.2, 5);
+        const cx = hx + dx * (len + 10), cy = hy + dy * (len + 10);
+        parts.push(part(new THREE.IcosahedronGeometry(12, 0), '#8a7a5a', cx, cy, 0));
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 14, dy * 14 + 2, 0, 3.4, 4);
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 10 + 2, dy * 10, 9, 3.2, 4);
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 10 + 2, dy * 10, -9, 3.2, 4);
+        conePart(parts, '#b8a888', cx, cy, 0, dx * 10 - 2, dy * 10 - 2, 0, 3.0, 4);
+        parts.push(part(new THREE.CylinderGeometry(9.5, 9.5, 4, 6, 1), '#5e5a52', cx, cy, 0, 0, 0, 0));
+      },
+      buildBody: function () {
+        const b = [];
+        b.push(part(new THREE.CylinderGeometry(22, 30, 50, 6, 1), '#3f9a3a', 0, 30, 0));
+        b.push(part(new THREE.BoxGeometry(6, 30, 44), '#5e5a52', 22, 32, 0));
+        b.push(part(new THREE.BoxGeometry(4, 8, 8), '#ffcf40', 25, 36, 0));
+        b.push(part(new THREE.CylinderGeometry(30, 33, 12, 6, 1), '#3a5a22', 0, 4, 0));
+        b.push(part(new THREE.BoxGeometry(31, 6, 34), '#5e5a52', 0, 10, 0));
+        b.push(part(new THREE.BoxGeometry(16, 10, 22), '#5e5a52', 0, 48, 20));
+        b.push(part(new THREE.BoxGeometry(16, 10, 22), '#5e5a52', 0, 48, -20));
+        b.push(part(new THREE.BoxGeometry(10, 16, 18), '#2f6a2f', -16, 22, 0));
+        return b;
+      },
+      buildHead: function () {
+        const h = [];
+        h.push(part(new THREE.SphereGeometry(22, 8, 6), '#4aa544', 0, 22, 0));
+        conePart(h, '#3f9a3a', 12, 17, 0, 22, -2, 0, 9, 5);
+        conePart(h, '#3a8a3a', -2, 32, 18, 0, 20, 18, 7, 4);
+        conePart(h, '#3a8a3a', -2, 32, -18, 0, 20, -18, 7, 4);
+        h.push(part(new THREE.BoxGeometry(6, 6, 42), '#2f8a2f', 16, 31, 0, 0, 0, 0.1));
+        h.push(part(new THREE.SphereGeometry(5.4, 6, 4), '#2f2a1e', 18, 25, 8.5));
+        h.push(part(new THREE.SphereGeometry(5.4, 6, 4), '#2f2a1e', 18, 25, -8.5));
+        h.push(part(new THREE.SphereGeometry(2.2, 5, 4), '#ffe27a', 20, 25, 8.5));
+        h.push(part(new THREE.SphereGeometry(2.2, 5, 4), '#ffe27a', 20, 25, -8.5));
+        h.push(part(new THREE.BoxGeometry(2.4, 3, 14), '#2f5a1f', 20, 13, 0));
+        conePart(h, '#f4efd8', 20, 13, 4.8, 1.4, -7, 0, 2, 4);
+        conePart(h, '#f4efd8', 20, 13, -4.8, 1.4, -7, 0, 2, 4);
+        h.push(part(new THREE.CylinderGeometry(24, 23, 8, 6, 1), '#6a6a62', 0, 39, 0));
+        h.push(part(new THREE.BoxGeometry(6, 7, 10), '#8a8a80', 17, 41, 0));
+        return h;
+      },
+      buildRank: function () {
+        const parts = humanoidRank(cfg, { chestX: 26.2, chestW: 42, chestH: 28, chestY: 32, pauldronR: 12, beltT: 6.5, beltW: 44, beltX: 29, collarH: 20, collarR: 3.8, collarGap: 14 });
+        // boss crown ring on the helm
+        parts.push(part(new THREE.CylinderGeometry(24, 25, 6, 6, 1), '#fff8e4', 0, 90, 0));
+        for (let k = -2; k <= 2; k++) {
+          conePart(parts, '#fff8e4', 0, 92, k * 9, k * 2, 19, k * 4.2, 3.4, 4);
+        }
+        parts.push(part(new THREE.OctahedronGeometry(6, 0), '#fff8e4', 26.5, 38, 0));
+        return parts;
+      }
+    };
+    return makeHumanoid(cfg);
+  }
+
+  // ---- spider: scuttling abdomen, 4 leg pairs, fangs, glowing eyes ----
+  function spiderRig() {
+    const bodyParts = [];
+    bodyParts.push(part(new THREE.IcosahedronGeometry(17, 0), '#3f3d54', 6, 0, 0, 0, 0, 0, 1.25, 0.72, 1.3));
+    bodyParts.push(part(new THREE.IcosahedronGeometry(10, 0), '#5a5878', 16, 2, 0, 0, 0, 0, 0.85, 0.8, 0.9));
+    // cluster of eyes
+    bodyParts.push(part(new THREE.SphereGeometry(2.6, 5, 4), '#ffdf6a', 20, 5, 4.2));
+    bodyParts.push(part(new THREE.SphereGeometry(2.6, 5, 4), '#ffdf6a', 20, 5, -4.2));
+    bodyParts.push(part(new THREE.SphereGeometry(1.9, 5, 4), '#ffe27a', 18.2, 7.5, 6.6));
+    bodyParts.push(part(new THREE.SphereGeometry(1.9, 5, 4), '#ffe27a', 18.2, 7.5, -6.6));
+    bodyParts.push(part(new THREE.SphereGeometry(1.3, 4, 3), '#fff4b0', 21.5, 7.4, 0));
+    // fangs
+    conePart(bodyParts, '#2b2a3a', 17, -5, 4.2, 5, -10, 0.5, 3.2, 4);
+    conePart(bodyParts, '#2b2a3a', 17, -5, -4.2, 5, -10, -0.5, 3.2, 4);
+    conePart(bodyParts, '#8a6a3a', 12, -4, 8, 4, -7, 1, 2.2, 4);
+    conePart(bodyParts, '#8a6a3a', 12, -4, -8, 4, -7, -1, 2.2, 4);
+    // cephalothorax markings
+    bodyParts.push(part(new THREE.BoxGeometry(4, 2.4, 20), '#5a5878', 8, 10, 0, 0, 0, 0.05));
+
+    // abdomen pivot (body-local): behind the cephalothorax, sways with breath
+    const abdomenParts = [];
+    abdomenParts.push(part(new THREE.IcosahedronGeometry(15, 0), '#5a5878', -15, 0, 0, 0, 0, 0, 1.2, 1.05, 1.05));
+    abdomenParts.push(part(new THREE.BoxGeometry(24, 4, 14), '#6f6c8c', -15, 7, 0, 0, 0, 0));
+    abdomenParts.push(part(new THREE.BoxGeometry(18, 4, 12), '#6f6c8c', -17, -2, 0, 0, 0, 0));
+    abdomenParts.push(part(new THREE.ConeGeometry(6, 12, 4, 1), '#3f3d54', -34, -1, 0, 0, 0, Math.PI / 2));
+    abdomenParts.push(part(new THREE.ConeGeometry(4, 9, 4, 1), '#3f3d54', -30, 6, 0, 0, 0, Math.PI / 2 - 0.4));
+
+    // Leg builder for a single side: knee bends up and out, foot reaches the
+    // ground at leg-local y = footY. Left/right legs are separate meshes so
+    // each side can lift independently in the scuttle gait and curl up in
+    // the collapse pose.
+    function spiderLegGeo(sgn, footY, spreadZ, frontX) {
+      const parts = [];
+      const z0 = sgn * (spreadZ * 0.35);
+      const kneeZ = sgn * (spreadZ + 11);
+      const footZ = sgn * (spreadZ + 19);
+      const kneeX = frontX * 1.5;
+      const footX = frontX * 2.5;
+      segPart(parts, '#3b3a4f', 0, 0, z0, kneeX, 9, kneeZ - z0, 3.8, 3.0, 5);
+      parts.push(part(new THREE.SphereGeometry(3.2, 6, 4), '#4f4a62', kneeX, 9, kneeZ));
+      segPart(parts, '#4f4a62', kneeX, 9, kneeZ, footX - kneeX, footY - 9, footZ - kneeZ, 3.0, 1.4, 5);
+      parts.push(part(new THREE.SphereGeometry(1.7, 5, 4), '#2b2a3a', footX, footY, footZ));
+      return mergeParts(parts);
+    }
+    const legs = [];
+    // four pairs along the body: front, mid-front, mid-back, back. Pivots sit
+    // on the body centreline at body-local y=-3 (root y = 27); feet reach the
+    // ground at leg-local y = -27.
+    const legDefs = [
+      { pivot: [9, -3, 0], front: 2 },
+      { pivot: [4, -3, 0], front: 1 },
+      { pivot: [-2, -3, 0], front: -1 },
+      { pivot: [-8, -3, 0], front: -2 }
+    ];
+    for (let i = 0; i < legDefs.length; i++) {
+      const d = legDefs[i];
+      for (const sgn of [1, -1]) {
+        legs.push({
+          geo: spiderLegGeo(sgn, -27, 11, d.front),
+          pivot: d.pivot,
+          side: sgn,
+          pair: i,
+          front: i < 2
+        });
+      }
+    }
+
+    // rank plating: dorsal spikes + glowing side saddle plates
+    const rankParts = [];
+    for (let k = 0; k < 4; k++) {
+      conePart(rankParts, '#fff8e4', 10 - k * 7, 10 - k * 1.2, 0, -1, 11, 0, 2.8, 4);
+    }
+    rankParts.push(part(new THREE.BoxGeometry(6, 6, 12), '#fff8e4', 10, 4, 13));
+    rankParts.push(part(new THREE.BoxGeometry(6, 6, 12), '#fff8e4', 10, 4, -13));
+    rankParts.push(part(new THREE.BoxGeometry(8, 4, 10), '#fff8e4', -16, 12, 0));
+
+    return {
+      hipY: 30, hipZ: 0, bodyY: 30, hover: 0, caster: false, amp: 1, auraR: 36, auraH: 0.7, leanIdle: 0.05, cullR: 58,
+      parts: {
+        body: mergeParts(bodyParts),
+        abdomen: mergeParts(abdomenParts)
+      },
+      abdomenPivot: [-2, 3, 0],
+      legs: legs,
+      rank: mergeParts(rankParts)
+    };
+  }
+
+  // ---- elder treant: walking ancient tree, root legs, branch arms, canopy ----
+  function treantRig() {
+    const cfg = {
+      hipY: 40, hipZ: 28, shoulderY: 82, shoulderZ: 36, neckY: 90,
+      legColor: '#6b4a28', kneeColor: '#5a3c20', bootColor: '#5a3c20', bootH: 8,
+      legRTop: 17, legRMid: 14, legRBot: 12, hipR: 16, kneeR: 13, footX: 2,
+      bootL: 32, bootW: 24, legUpperFrac: 0.5,
+      armColor: '#6b4a28', armForeColor: '#7a5530', handColor: '#3fa05a',
+      armUpper: 46, armFore: 50, armBend: 0.35, armRTop: 12, armRBot: 9,
+      shoulderR: 15, elbowR: 10, handR: 10, amp: 0.6, auraR: 90, auraH: 2.0, meleeArm: 'both', twoHanded: true,
+      weaponL: function (parts, hx, hy) {
+        parts.push(part(new THREE.IcosahedronGeometry(15, 0), '#3fa05a', hx, hy, 0, 0.3, 1.0, 0.2, 1.1, 0.85, 1.1));
+        conePart(parts, '#4fb06a', hx, hy, 0, -8, 16, 0, 5, 4);
+        conePart(parts, '#4fb06a', hx, hy, 0, 9, 12, 4, 4, 4);
+      },
+      weaponR: function (parts, hx, hy) {
+        parts.push(part(new THREE.IcosahedronGeometry(15, 0), '#4fb06a', hx, hy, 0, 0.3, 1.0, 0.2, 1.1, 0.85, 1.1));
+        conePart(parts, '#3fa05a', hx, hy, 0, -8, 16, 0, 5, 4);
+        conePart(parts, '#3fa05a', hx, hy, 0, 9, 12, -4, 4, 4);
+      },
+      buildBody: function () {
+        const b = [];
+        // trunk rises from the ground (hips-local -40) to the canopy root
+        b.push(part(new THREE.CylinderGeometry(26, 20, 160, 7, 1), '#6b4a28', 0, 40, 0));
+        b.push(part(new THREE.CylinderGeometry(9, 13, 96, 6, 1), '#7a5530', 16, 82, 0, 0, 0, -0.14));
+        b.push(part(new THREE.CylinderGeometry(8, 12, 80, 6, 1), '#5a3c20', -12, 66, 24, 0.1, 0, 0));
+        b.push(part(new THREE.BoxGeometry(8, 34, 26), '#8a6a3a', 24, 30, 0, 0.1, 0, 0.05));
+        // mossy bark patches
+        b.push(part(new THREE.BoxGeometry(10, 22, 24), '#4a8a4a', -26, 24, -12));
+        b.push(part(new THREE.BoxGeometry(8, 16, 18), '#5f9a5a', 10, 100, 24));
+        b.push(part(new THREE.IcosahedronGeometry(14, 0), '#4a8a4a', -20, 4, 30, 0, 0.8, 0, 1.0, 0.5, 1.0));
+        // carved face on the trunk
+        b.push(part(new THREE.SphereGeometry(3.4, 6, 4), '#ffe27a', 23.6, 78, 9));
+        b.push(part(new THREE.SphereGeometry(3.4, 6, 4), '#ffe27a', 23.6, 78, -9));
+        b.push(part(new THREE.BoxGeometry(4, 10, 14), '#3a2a16', 25.8, 60, 0));
+        b.push(part(new THREE.BoxGeometry(4, 8, 16), '#ffd166', 27, 38, 0));
+        // shoulder knuckles
+        b.push(part(new THREE.BoxGeometry(22, 14, 22), '#7a5530', 0, 82, 26));
+        b.push(part(new THREE.BoxGeometry(22, 14, 22), '#7a5530', 0, 82, -26));
+        return b;
+      },
+      buildHead: function () {
+        // a mossy crest + twig horns atop the trunk; the canopy sits above it
+        const h = [];
+        h.push(part(new THREE.IcosahedronGeometry(13, 0), '#5f9a5a', 0, 0, 0, 0.2, 0.5, 0.1, 1.0, 0.7, 1.0));
+        conePart(h, '#7a5530', 0, 2, 0, 4, 30, 10, 4, 4);
+        conePart(h, '#7a5530', 0, 2, 0, -4, 26, -12, 4, 4);
+        return h;
+      },
+      buildRank: function () {
+        const parts = [];
+        // glowing rune bands around the trunk
+        parts.push(part(new THREE.CylinderGeometry(24, 24.5, 8, 7, 1), '#fff8e4', 0, 8, 0));
+        parts.push(part(new THREE.CylinderGeometry(25.5, 26, 7, 7, 1), '#fff8e4', 0, 64, 0));
+        parts.push(part(new THREE.CylinderGeometry(27, 27.5, 6, 7, 1), '#fff8e4', 0, 104, 0));
+        parts.push(part(new THREE.OctahedronGeometry(8, 0), '#fff8e4', 26.5, 86, 0));
+        // root runes
+        for (let k = -1; k <= 1; k++) {
+          conePart(parts, '#fff8e4', 0, 4, k * 24, k * 4, 14, k * 6, 3, 4);
+        }
+        // glowing gems tucked in the branch elbows
+        parts.push(part(new THREE.OctahedronGeometry(6, 0), '#fff8e4', 0, 84, 34));
+        parts.push(part(new THREE.OctahedronGeometry(6, 0), '#fff8e4', 0, 84, -34));
+        return parts;
+      }
+    };
+    // Build trunk/head/arms/legs with the shared helpers, but replace the
+    // "head" slot with the canopy (pivoting at the canopy root) and add a
+    // separate mossy crest part.
+    const legGeo = buildLegGeo(cfg);
+    const armL = buildArmGeo(cfg, cfg.weaponL, -1);
+    const armR = buildArmGeo(cfg, cfg.weaponR, 1);
+    const body = mergeParts(cfg.buildBody());
+    const crest = mergeParts(cfg.buildHead());
+    const canopyParts = [];
+    canopyParts.push(part(new THREE.IcosahedronGeometry(58, 0), '#2f8f4a', 0, 46, 0, 0.2, 0.5, 0.1, 1.15, 0.82, 1.15));
+    canopyParts.push(part(new THREE.IcosahedronGeometry(44, 0), '#3fa05a', -50, 58, 24, 0.3, 1.0, 0.2, 1.0, 0.86, 1.0));
+    canopyParts.push(part(new THREE.IcosahedronGeometry(44, 0), '#3fa05a', 52, 60, -20, 0.4, 2.0, 0.3, 1.0, 0.86, 1.0));
+    canopyParts.push(part(new THREE.IcosahedronGeometry(38, 0), '#4fb06a', 4, 92, 4, 0.5, 1.4, 0.2, 1.0, 0.85, 1.0));
+    canopyParts.push(part(new THREE.IcosahedronGeometry(30, 0), '#5fc078', 2, 118, 2, 0.3, 2.4, 0.1, 1.0, 0.9, 1.0));
+    canopyParts.push(part(new THREE.IcosahedronGeometry(24, 0), '#3fa05a', -24, 70, -40, 0.6, 1.1, 0.2, 1.0, 0.9, 1.0));
+    canopyParts.push(part(new THREE.IcosahedronGeometry(22, 0), '#4fb06a', 26, 72, 40, 0.2, 0.7, 0.2, 1.0, 0.9, 1.0));
+    const rankParts = mergeParts(cfg.buildRank());
+    return {
+      hipY: cfg.hipY, hipZ: cfg.hipZ, shoulderY: cfg.shoulderY, shoulderZ: cfg.shoulderZ, neckY: cfg.neckY,
+      hover: 0, caster: false, meleeArm: 'both', twoHanded: true, amp: cfg.amp, auraR: cfg.auraR, auraH: 2.0, leanIdle: 0.04, cullR: 110,
+      pose: null,
+      parts: {
+        body: body,
+        head: crest,
+        canopy: mergeParts(canopyParts),
+        armL: armL,
+        armR: armR,
+        legL: legGeo,
+        legR: legGeo
+      },
+      canopyPivot: [0, 100, 0],
+      rank: rankParts
+    };
+  }
+
+  // ---- wolf matriarch: great dire wolf boss, spiked collar, loping legs ----
+  function wolfRig() {
+    // body pivot at bodyY = 58 above the ground; torso is built around it.
+    const bodyParts = [];
+    bodyParts.push(part(new THREE.BoxGeometry(84, 42, 52), '#7f8798', 0, 0, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(54, 34, 44), '#727a8c', -30, 2, 0, 0, 0, 0.08));
+    bodyParts.push(part(new THREE.BoxGeometry(30, 24, 40), '#8a92a4', 27, 14, 0));
+    bodyParts.push(part(new THREE.BoxGeometry(66, 8, 34), '#8f97a8', 8, 21, 0));
+    bodyParts.push(part(new THREE.IcosahedronGeometry(13, 0), '#5f6778', -30, -7, 0, 0, 0.6, 0, 1.0, 0.8, 1.2));
+    // mane ridge along the spine
+    for (let k = -2; k <= 2; k++) {
+      conePart(bodyParts, '#9aa2b2', k * 12, 24, 0, -2, 14 + (k === 0 ? 5 : 0), k * 2, 5, 4);
+    }
+    // rank plating (boss): spiked collar, back ridge spikes, saddle plate
+    const rankParts = [];
+    rankParts.push(part(new THREE.BoxGeometry(11, 8, 58), '#fff8e4', 36, 25, 0));
+    rankParts.push(part(new THREE.BoxGeometry(10, 10, 12), '#fff8e4', 38, 28, 28));
+    rankParts.push(part(new THREE.BoxGeometry(10, 10, 12), '#fff8e4', 38, 28, -28));
+    rankParts.push(part(new THREE.BoxGeometry(9, 6, 24), '#fff8e4', 0, 26, 0));
+    rankParts.push(part(new THREE.BoxGeometry(9, 6, 24), '#fff8e4', -20, 25, 0));
+    rankParts.push(part(new THREE.BoxGeometry(9, 6, 24), '#fff8e4', 18, 26, 0));
+    conePart(rankParts, '#fff8e4', 36, 30, 28, 0, 14, 4, 3.4, 4);
+    conePart(rankParts, '#fff8e4', 36, 30, -28, 0, 14, -4, 3.4, 4);
+    conePart(rankParts, '#fff8e4', 0, 30, 0, -2, 16, 0, 3.4, 4);
+    conePart(rankParts, '#fff8e4', -18, 30, 0, -2, 15, 0, 3.2, 4);
+    // head pivot relative to body pivot (root y = 84)
+    const headParts = [];
+    headParts.push(part(new THREE.BoxGeometry(42, 32, 36), '#8f97a8', 0, 0, 0));
+    headParts.push(part(new THREE.BoxGeometry(24, 16, 22), '#b8c0cc', 19, -6, 0));
+    headParts.push(part(new THREE.SphereGeometry(4.2, 6, 4), '#2b2f3a', 24, 8, 8.6));
+    headParts.push(part(new THREE.SphereGeometry(4.2, 6, 4), '#2b2f3a', 24, 8, -8.6));
+    headParts.push(part(new THREE.SphereGeometry(2.1, 5, 4), '#ffe27a', 25.4, 8.6, 8.6));
+    headParts.push(part(new THREE.SphereGeometry(2.1, 5, 4), '#ffe27a', 25.4, 8.6, -8.6));
+    conePart(headParts, '#5f6778', -9, 12, 11, -4, 26, 3, 5, 4);
+    conePart(headParts, '#5f6778', -9, 12, -11, -4, 26, -3, 5, 4);
+    conePart(headParts, '#6f7788', 0, 16, 0, 0, 28, 0, 4.2, 4);
+    conePart(headParts, '#e8eef5', 29, 1, 5, 5, -7, 0, 2.4, 4);
+    conePart(headParts, '#e8eef5', 29, 1, -5, 5, -7, 0, 2.4, 4);
+    headParts.push(part(new THREE.BoxGeometry(2, 3, 12), '#2b2f3a', 31, -4, 0));
+
+    // four legs hanging from body-local pivots to the ground (root y = 0).
+    // Front pivots at body-local y=-16 (root 42) → reach 42; hind at y=-14
+    // (root 44) → reach 44.
+    const legDefs = [
+      { pivot: [27, -16, 23], front: 1, reach: 42, phase: Math.PI, side: 1 },
+      { pivot: [27, -16, -23], front: 1, reach: 42, phase: 0, side: -1 },
+      { pivot: [-28, -14, 22], front: 0, reach: 44, phase: 0, side: 1 },
+      { pivot: [-28, -14, -22], front: 0, reach: 44, phase: Math.PI, side: -1 }
+    ];
+    const legs = [];
+    for (let i = 0; i < legDefs.length; i++) {
+      const d = legDefs[i];
+      const parts = [];
+      const total = d.reach;
+      const upper = total * 0.46;
+      segPart(parts, '#6f7788', 0, 0, 0, 0, -upper, 0, 7.2, 5.6, 6);
+      parts.push(part(new THREE.SphereGeometry(5.4, 6, 4), '#5f6778', 0, -upper, 0));
+      segPart(parts, '#6f7788', 0, -upper, 0, d.front ? 4 : -4, -(total - upper), 0, 5.6, 3.4, 6);
+      parts.push(part(new THREE.BoxGeometry(14, 4.5, 10), '#5a6272', d.front ? 3.5 : -4.5, -total + 2.2, 0));
+      conePart(parts, '#e8eef5', d.front ? 8 : -6, -total + 2, 3.4, 5, -1.5, 0, 1.6, 4);
+      conePart(parts, '#e8eef5', d.front ? 8 : -6, -total + 2, -3.4, 5, -1.5, 0, 1.6, 4);
+      legs.push({ geo: mergeParts(parts), pivot: d.pivot, front: !!d.front, phase: d.phase, side: d.side });
+    }
+    // tail pivot (body-local, behind the rump)
+    const tailParts = [];
+    segPart(tailParts, '#7f8798', 0, 0, 0, -14, 8, 0, 6, 4.6, 5);
+    segPart(tailParts, '#8f97a8', -14, 8, 0, -12, 12, 0, 4.6, 2.6, 5);
+    conePart(tailParts, '#a8b0be', -26, 20, 0, -6, 10, 0, 3.4, 4);
+
+    return {
+      hipY: 58, hipZ: 0, bodyY: 58, hover: 0, caster: false, amp: 0.9, auraR: 72, auraH: 1.4, leanIdle: 0.02, cullR: 90,
+      parts: {
+        body: mergeParts(bodyParts),
+        head: mergeParts(headParts),
+        tail: mergeParts(tailParts)
+      },
+      rank: mergeParts(rankParts),
+      headPivot: [38, 26, 0],
+      tailPivot: [-42, 4, 0],
+      legs: legs
+    };
+  }
+
+  function buildEnemyRig(kind) {
+    switch (kind) {
+      case 'skeleton': return skeletonRig();
+      case 'zombie': return zombieRig();
+      case 'goblin': return goblinRig();
+      case 'spider': return spiderRig();
+      case 'raider': return raiderRig();
+      case 'wraith': return wraithRig();
+      case 'cultist': return cultistRig();
+      case 'golem': return golemRig();
+      case 'lich': return lichRig();
+      case 'goblin_warlord': return warlordRig();
+      case 'elder_treant': return treantRig();
+      case 'wolf_matriarch': return wolfRig();
+      default: return golemRig();
+    }
+  }
+
+  let _enemyRigsInited = false;
   function initEnemyGeos() {
-    if (ENEMY_GEO._inited) return;
-    ENEMY_GEO._inited = true;
-    for (const k in ENEMY_INFO) ENEMY_GEO[k] = buildEnemyGeo(k);
+    if (_enemyRigsInited) return;
+    _enemyRigsInited = true;
+    for (const k in ENEMY_INFO) ENEMY_RIGS[k] = buildEnemyRig(k);
   }
 
   // ================================================= player model
@@ -6076,27 +6856,57 @@
     // _ensurePlayerRig) so title mode never builds it.
     s3d.playerRig = null;
 
-    s3d.enemyMeshes = {};
+    s3d.enemyRigs = {};
     s3d._projOut = { x: 0, y: 0, ok: false };
     s3d._pOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0 };
     s3d._eOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0, w: 44 };
     s3d._cOut = { x: 0, y: 0, ok: false, topY: 0, feetY: 0 };
   }
 
-  function ensureEnemyMesh(s3d, kind) {
-    let entry = s3d.enemyMeshes[kind];
-    if (entry) return entry;
-    const info = ENEMY_INFO[kind] || { cap: 80 };
-    const geo = ENEMY_GEO[kind] || ENEMY_GEO.golem;
-    const mesh = new THREE.InstancedMesh(geo, s3d.lambertVC, info.cap);
+  // ------------------------------------------------------------ enemy rig helpers
+  function enemyHeavyKind(kind) {
+    return kind === 'golem' || kind === 'lich' ||
+      kind === 'goblin_warlord' || kind === 'elder_treant' || kind === 'wolf_matriarch';
+  }
+
+  function composeTRS(target, px, py, pz, rx, ry, rz, sx, sy, sz) {
+    _emE.set(rx || 0, ry || 0, rz || 0, 'YXZ');
+    _emQ.setFromEuler(_emE);
+    _emV.set(px || 0, py || 0, pz || 0);
+    _emS.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+    target.compose(_emV, _emQ, _emS);
+    return target;
+  }
+
+  function makeEnemyPartMesh(s3d, geo, cap) {
+    const mesh = new THREE.InstancedMesh(geo, s3d.lambertVC, cap);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.receiveShadow = false;
-    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(info.cap * 3).fill(1), 3);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
+    mesh.count = 0;
     s3d.dynGroup.add(mesh);
-    entry = { mesh: mesh, cap: info.cap, n: 0, seen: new Uint8Array(info.cap) };
-    s3d.enemyMeshes[kind] = entry;
+    return mesh;
+  }
+
+  function ensureEnemyRig(s3d, kind) {
+    let entry = s3d.enemyRigs[kind];
+    if (entry) return entry;
+    const rig = ENEMY_RIGS[kind] || ENEMY_RIGS.golem;
+    const info = ENEMY_INFO[kind] || ENEMY_INFO.golem;
+    const cap = info.cap || 80;
+    const parts = {};
+    for (const key in rig.parts) {
+      if (rig.parts[key]) parts[key] = makeEnemyPartMesh(s3d, rig.parts[key], cap);
+    }
+    const legMeshes = [];
+    if (rig.legs) {
+      for (let i = 0; i < rig.legs.length; i++) legMeshes.push(makeEnemyPartMesh(s3d, rig.legs[i].geo, cap));
+    }
+    const rankMesh = rig.rank ? makeEnemyPartMesh(s3d, rig.rank, cap) : null;
+    entry = { rig: rig, cap: cap, parts: parts, legMeshes: legMeshes, rankMesh: rankMesh, n: 0, rankN: 0 };
+    s3d.enemyRigs[kind] = entry;
     return entry;
   }
 
@@ -7202,64 +8012,585 @@
     }
   };
 
-  Scene3D.prototype._updateEnemies = function (combat, time) {
-    const entries = this.enemyMeshes;
-    // Reset counts each frame.
-    for (const k in entries) entries[k].n = 0;
-    if (!combat) {
-      for (const k in entries) {
-        entries[k].mesh.count = 0;
-        entries[k].mesh.instanceMatrix.needsUpdate = true;
+  Scene3D.prototype._finishEnemyRig = function (entry) {
+    const n = entry.n;
+    for (const key in entry.parts) {
+      const mesh = entry.parts[key];
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n > 0) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
+    }
+    for (let i = 0; i < entry.legMeshes.length; i++) {
+      const mesh = entry.legMeshes[i];
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n > 0) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    if (entry.rankMesh) {
+      const rn = entry.rankN;
+      entry.rankMesh.count = rn;
+      entry.rankMesh.visible = rn > 0;
+      if (rn > 0) {
+        entry.rankMesh.instanceMatrix.needsUpdate = true;
+        if (entry.rankMesh.instanceColor) entry.rankMesh.instanceColor.needsUpdate = true;
+      }
+    }
+  };
+
+  Scene3D.prototype._enemyDt = function (time) {
+    const prev = this._enemyTime;
+    let dt = prev === undefined ? 0.016 : time - prev;
+    if (!(dt > 0) || dt > 0.25) dt = 0.016;
+    this._enemyTime = time;
+    return dt;
+  };
+
+  // Per-instance colour helper for enemy part meshes (linear RGB).
+  function setEnemyInstColor(mesh, i, r, g, b) {
+    _emCol.setRGB(r, g, b);
+    mesh.setColorAt(i, _emCol);
+  }
+
+  Scene3D.prototype._updateEnemies = function (combat, time) {
+    const rigs = this.enemyRigs;
+    for (const k in rigs) { rigs[k].n = 0; rigs[k].rankN = 0; }
+    if (!combat) {
+      for (const k in rigs) this._finishEnemyRig(rigs[k]);
       return;
     }
     const list = combat.enemies || [];
+    const indoor = !!(this.world && this.world.isDungeon);
+    const dt = this._enemyDt(time);
+    const canCull = this._camValid && this._cullFrustum;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.removed || !e.kind) continue;
-      const entry = ensureEnemyMesh(this, e.kind);
+      const rig = ENEMY_RIGS[e.kind] || ENEMY_RIGS.golem;
+      const info = ENEMY_INFO[e.kind] || ENEMY_INFO.golem;
+      const entry = ensureEnemyRig(this, e.kind);
       if (entry.n >= entry.cap) continue;
-      const idx = entry.n++;
+
       const s = e.scale || 1;
-      const info = ENEMY_INFO[e.kind] || { h: 110, hover: 0 };
-      const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(e.x, e.y);
       const dead = !e.alive;
-      const hover = info.hover || 0;
-      if (dead) {
-        const tilt = Math.min(1.45, (e.deadT || 0) * 2.6);
-        const baseY = h + 8 + tilt * 12;
-        // local rotation: lie back, then face
-        _eul.set(-tilt, -(e.angle || 0), 0, 'YXZ');
-        _quat.setFromEuler(_eul);
-        _pos.set(e.x, baseY, e.y);
-        _scl.set(s, s, s);
-        _mat4.compose(_pos, _quat, _scl);
-        entry.mesh.setMatrixAt(idx, _mat4);
-      } else {
-        const bobY = hover > 0 ? Math.sin(time * 3.4 + (e.phase || 0)) * 6 : 0;
-        const stepBob = info.hover === 0 ? Math.abs(Math.sin(time * 8 + (e.phase || 0))) * 2 : 0;
-        _eul.set(0, -(e.angle || 0), 0, 'YXZ');
-        _quat.setFromEuler(_eul);
-        _pos.set(e.x, h + hover * s + bobY + stepBob, e.y);
-        _scl.set(s, s, s);
-        _mat4.compose(_pos, _quat, _scl);
-        entry.mesh.setMatrixAt(idx, _mat4);
+      const hover = rig.hover || 0;
+      const h = indoor ? 0 : this.meshHeightRaw(e.x, e.y);
+
+      // Cheap per-enemy gait clock (advanced even when off-screen so motion
+      // resumes smoothly as the enemy scrolls into view).
+      let a = e._a;
+      if (!a) a = e._a = { wp: e.phase || 0, stride: 0 };
+      const speed = Math.hypot(e.vx || 0, e.vy || 0);
+      a.stride = U.damp(a.stride, clamp(speed / 120, 0, 1.25), 9, dt);
+      a.wp += speed * dt * 0.052;
+
+      // Frustum cull: skip enemies outside the camera view. A heavy enemy
+      // winding up keeps its ground telegraph alive even if its body is just
+      // off-screen, because the slam zone sits near the player.
+      if (canCull) {
+        const windingHeavy = !dead && enemyHeavyKind(e.kind) && e.windup >= 0;
+        if (!windingHeavy) {
+          const cullR = (rig.cullR || 48) * s + 26;
+          const halfW = dead ? cullR * 1.7 : cullR;
+          const top = h + (info.h + hover + 16) * s + 12;
+          _cullBox.min.set(e.x - halfW, h - 8, e.y - halfW);
+          _cullBox.max.set(e.x + halfW, top, e.y + halfW);
+          if (!_cullFrustum.intersectsBox(_cullBox)) continue;
+        }
       }
-      // Rank tint + hit flash.
-      let r = 1, g = 1, b = 1;
-      if (e.rank === 'elite') { r = 1.16; g = 1.09; b = 0.82; }
-      else if (e.rank === 'champion') { r = 1.24; g = 1.1; b = 0.72; }
-      else if (e.rank === 'boss') { r = 1.12; g = 0.94; b = 0.72; }
+
+      const idx = entry.n++;
+      const def = e.def || null;
+      const atk = def && def.attack ? def.attack : null;
+      const phase = e.phase || 0;
+      const angle = e.angle || 0;
+      const heavy = enemyHeavyKind(e.kind);
+      const caster = !!rig.caster;
+      const strideAmt = clamp(a.stride, 0, 1.15);
+      const wp = a.wp;
+      const breathe = Math.sin(time * 1.9 + phase * 1.3);
+      const amp = rig.amp || 1;
+
+      // ---- action clocks driven by combat.js fields ----
+      let alertK = 0;
+      if (e.alertAnimT > 0) {
+        const p = 1 - e.alertAnimT / 0.5;
+        const rise = smooth01(clamp(p / 0.16, 0, 1));
+        const fall = smooth01(clamp((p - 0.42) / 0.58, 0, 1));
+        alertK = rise * (1 - fall);
+      }
+      let windupP = -1;
+      if (e.windup >= 0 && atk && atk.windup) windupP = clamp(e.windupT / atk.windup, 0, 1);
+      const animKind = e.attackAnimKind || (caster ? 'cast' : 'melee');
+      let swingK = 0, castK = 0;
+      if (e.attackAnimT > 0) {
+        if (animKind === 'cast') castK = clamp(1 - e.attackAnimT / 0.444, 0, 1);
+        else if (animKind === 'slam') swingK = clamp(1 - e.attackAnimT / 0.444, 0, 1);
+        else {
+          const base = Math.max(0.08, 0.444 - (atk && atk.windup ? atk.windup : 0.2));
+          swingK = clamp(1 - e.attackAnimT / base, 0, 1);
+        }
+      }
+      const hitK = e.hitAnimT > 0 ? clamp(e.hitAnimT / 0.222, 0, 1) : 0;
+      let hitDX = 1, hitDZ = 0;
+      const kvx = e.knockVx || 0, kvy = e.knockVy || 0;
+      if (kvx * kvx + kvy * kvy > 4) {
+        const rel = Math.atan2(kvy, kvx) - angle;
+        hitDX = Math.cos(rel);
+        hitDZ = Math.sin(rel);
+      }
+      const deadT = e.deadT || 0;
+      const deadK = dead ? smooth01(clamp(deadT / 0.42, 0, 1)) : 0;
+
+      // Cast thrust envelope (rises, holds, recoils) shared by casters.
+      let castThrust = 0;
+      if (castK > 0) {
+        const rise = smooth01(clamp(castK / 0.28, 0, 1));
+        const fall = smooth01(clamp((castK - 0.5) / 0.5, 0, 1));
+        castThrust = rise * (1 - fall * 0.85);
+      }
+
+      // Melee swing envelope: -1 on windup (weapon pulled back), then sweeps
+      // to +1 on the strike and settles back to 0.
+      let mr = 0;
+      if (!caster && !heavy) {
+        if (windupP >= 0) mr = -smooth01(windupP);
+        else if (swingK > 0) {
+          const out = smooth01(clamp(swingK / 0.3, 0, 1));
+          const settle = smooth01(clamp((swingK - 0.55) / 0.45, 0, 1));
+          mr = (-1 + 2 * out) * (1 - settle);
+        }
+      }
+      // Heavy slam envelope: arms overhead on windup, sweeping down on strike.
+      let raise = 0, slamDown = 0;
+      if (heavy) {
+        if (windupP >= 0) {
+          raise = smooth01(windupP);
+        } else if (swingK > 0) {
+          const sweep = smooth01(clamp(swingK / 0.3, 0, 1));
+          const settle = smooth01(clamp((swingK - 0.6) / 0.4, 0, 1));
+          slamDown = sweep * (1 - settle);
+          raise = (1 - sweep) * (1 - settle);
+        }
+      }
+
+      // ---- root placement (yaw + scale; alive hop/lunge on alert) ----
+      let rootX = e.x, rootY, rootZ = e.y;
+      if (!dead) {
+        const hopFwd = alertK * 8 * s;
+        rootX = e.x + Math.cos(angle) * hopFwd;
+        rootZ = e.y + Math.sin(angle) * hopFwd;
+        const hoverBob = hover > 0 ? Math.sin(time * 3.4 + phase) * 6 * amp : 0;
+        rootY = h + hover * s + hoverBob + alertK * 4 * s;
+      } else {
+        rootY = h + hover * s * (1 - deadK) + 2.5 * s * deadK;
+      }
+      composeTRS(_emRoot, rootX, rootY, rootZ, 0, -angle, 0, s, s, s);
+
+      // ---- rank tint + hit flash colours for the body parts ----
+      let tr = 1, tg = 1, tb = 1;
+      if (e.rank === 'elite') { tr = 1.13; tg = 1.07; tb = 0.86; }
+      else if (e.rank === 'champion') { tr = 1.20; tg = 1.07; tb = 0.82; }
+      else if (e.rank === 'boss') { tr = 1.08; tg = 0.97; tb = 0.86; }
       const flash = e.hitFlash || 0;
-      const f = 1 + flash * 0.9;
-      setInstColor(entry.mesh, idx, r * f, g * f, b * f);
+      const ff = 1 + flash * 0.9;
+      const br = tr * ff, bg = tg * ff, bb = tb * ff;
+
+      const isTreant = !!entry.parts.canopy;
+      const isWolf = !isTreant && !!rig.headPivot;
+      const isSpider = !isTreant && !isWolf && !!entry.parts.abdomen;
+
+      if (isTreant) {
+        // ================================================= elder treant
+        const hipY = rig.hipY;
+        let hipsY, bodyRx, bodyRy, bodyRz;
+        let canopyRx, canopyRy, canopyRz;
+        let crestRx, crestRy, crestRz;
+        let armLrx, armLry, armLrz, armRrx, armRry, armRrz;
+        let legLrx, legLrz, legRrx, legRrz;
+        if (dead) {
+          hipsY = hipY + (18 - hipY) * deadK + Math.sin(deadK * Math.PI) * 1.4;
+          bodyRz = -1.42 * deadK;
+          bodyRx = 0.14 * deadK;
+          bodyRy = 0.20 * deadK;
+          canopyRx = 0.22 * deadK; canopyRy = 0.28 * deadK; canopyRz = -0.48 * deadK;
+          crestRx = 0.20 * deadK; crestRy = 0.15 * deadK; crestRz = -0.30 * deadK;
+          armLrx = 0.95 * deadK; armLry = 0; armLrz = -0.55 * deadK;
+          armRrx = -0.95 * deadK; armRry = 0; armRrz = -0.55 * deadK;
+          legLrx = 0.40 * deadK; legLrz = -1.30 * deadK;
+          legRrx = -0.40 * deadK; legRrz = -1.30 * deadK;
+        } else {
+          const leanFwd = (rig.leanIdle || 0.04) + 0.04 * strideAmt + 0.16 * alertK + 0.08 * slamDown - 0.12 * raise;
+          hipsY = hipY + breathe * 2.2 * amp + Math.sin(wp * 2) * 1.4 * strideAmt * amp - 7 * raise * amp - 4 * slamDown * amp;
+          bodyRx = Math.sin(time * 0.75 + phase) * 0.02 * amp + 0.05 * Math.sin(wp) * strideAmt * amp;
+          bodyRy = Math.sin(time * 0.6 + phase * 0.8) * 0.03 * amp + 0.05 * Math.sin(wp) * strideAmt;
+          bodyRz = -leanFwd;
+          canopyRx = Math.sin(time * 1.05 + phase) * 0.035 * amp + 0.05 * Math.sin(wp) * strideAmt;
+          canopyRy = Math.sin(time * 0.85 + phase * 1.2) * 0.045 * amp;
+          canopyRz = Math.sin(time * 0.7 + phase) * 0.025 + 0.10 * raise - 0.16 * slamDown - 0.07 * alertK;
+          crestRx = bodyRx * 0.8 + Math.sin(time * 0.9 + phase * 1.1) * 0.02;
+          crestRy = Math.sin(time * 0.7 + phase) * 0.03;
+          crestRz = -0.06 * alertK + 0.08 * raise - 0.10 * slamDown;
+          const armSway = 0.05 * breathe * amp + Math.sin(wp) * 0.12 * strideAmt;
+          armLrx = 0.10 + 0.06 * Math.sin(time * 0.9 + phase) * amp + 0.10 * alertK;
+          armRrx = -0.10 - 0.06 * Math.sin(time * 0.9 + phase) * amp - 0.10 * alertK;
+          armLry = 0; armRry = 0;
+          armLrz = 0.08 + armSway + 0.25 * alertK + raise * (2.6 - 0.08) + slamDown * (0.55 - 2.6);
+          armRrz = 0.08 - armSway + 0.25 * alertK + raise * (2.6 - 0.08) + slamDown * (0.55 - 2.6);
+          armLrx += 0.30 * raise + 0.10 * slamDown;
+          armRrx -= 0.30 * raise - 0.10 * slamDown;
+          const legSwing = 0.34 * strideAmt;
+          legLrz = Math.sin(wp) * legSwing + 0.05 * raise;
+          legRrz = -Math.sin(wp) * legSwing + 0.05 * raise;
+          legLrx = 0.05 + 0.10 * raise + 0.10 * alertK;
+          legRrx = -0.05 - 0.10 * raise - 0.10 * alertK;
+        }
+        composeTRS(_emBody, 0, hipsY, 0, bodyRx, bodyRy, bodyRz, 1, 1, 1);
+        _emBody.premultiply(_emRoot);
+        entry.parts.body.setMatrixAt(idx, _emBody);
+        const cp = rig.canopyPivot || [0, 100, 0];
+        composeTRS(_emHead, cp[0], cp[1], cp[2], canopyRx, canopyRy, canopyRz, 1, 1, 1);
+        _emHead.premultiply(_emBody);
+        entry.parts.canopy.setMatrixAt(idx, _emHead);
+        composeTRS(_emHead, 0, rig.neckY, 0, crestRx, crestRy, crestRz, 1, 1, 1);
+        _emHead.premultiply(_emBody);
+        entry.parts.head.setMatrixAt(idx, _emHead);
+        composeTRS(_emTmp, 0, rig.shoulderY, -rig.shoulderZ, armLrx, armLry, armLrz, 1, 1, 1);
+        _emTmp.premultiply(_emBody);
+        entry.parts.armL.setMatrixAt(idx, _emTmp);
+        composeTRS(_emTmp, 0, rig.shoulderY, rig.shoulderZ, armRrx, armRry, armRrz, 1, 1, 1);
+        _emTmp.premultiply(_emBody);
+        entry.parts.armR.setMatrixAt(idx, _emTmp);
+        composeTRS(_emTmp, 0, hipsY, -rig.hipZ, legLrx, 0, legLrz, 1, 1, 1);
+        _emTmp.premultiply(_emRoot);
+        entry.parts.legL.setMatrixAt(idx, _emTmp);
+        composeTRS(_emTmp, 0, hipsY, rig.hipZ, legRrx, 0, legRrz, 1, 1, 1);
+        _emTmp.premultiply(_emRoot);
+        entry.parts.legR.setMatrixAt(idx, _emTmp);
+        for (const k in entry.parts) setEnemyInstColor(entry.parts[k], idx, br, bg, bb);
+        this._enemyRankFx(e, def, entry, _emBody, s, h, dead, time, phase, atk, windupP, heavy);
+      } else if (isWolf) {
+        // ================================================= wolf matriarch
+        const bodyY = rig.bodyY || 58;
+        const headPiv = rig.headPivot;
+        const tailPiv = rig.tailPivot;
+        let hipsY, bodyRx, bodyRy, bodyRz, headRx, headRy, headRz, tailRx, tailRy, tailRz;
+        if (dead) {
+          hipsY = bodyY + (26 - bodyY) * deadK;
+          bodyRz = -0.20 * deadK;
+          bodyRx = 0.25 * deadK;
+          bodyRy = 0.16 * deadK;
+          headRx = 0.10 * deadK; headRy = 0.10 * deadK; headRz = -0.55 * deadK;
+          tailRx = 0.20 * deadK; tailRy = 0.10 * deadK; tailRz = -0.85 * deadK;
+        } else {
+          const leanFwd = (rig.leanIdle || 0.02) + 0.07 * strideAmt + 0.14 * alertK - 0.42 * raise + 0.30 * slamDown;
+          hipsY = bodyY + breathe * 1.0 * amp + Math.sin(wp * 2) * 1.8 * strideAmt * amp + 7 * raise * amp - 5 * slamDown * amp;
+          bodyRx = Math.sin(wp) * 0.05 * strideAmt + Math.sin(time * 1.2 + phase) * 0.02 * amp;
+          bodyRy = Math.sin(wp) * 0.07 * strideAmt + Math.sin(time * 0.8 + phase) * 0.04 * amp;
+          bodyRz = -leanFwd;
+          headRx = Math.sin(time * 0.7 + phase) * 0.03;
+          headRy = Math.sin(time * 0.9 + phase * 1.2) * 0.06 + 0.06 * Math.sin(wp) * strideAmt - 0.10 * alertK;
+          headRz = 0.06 * breathe + 0.26 * raise - 0.50 * slamDown - 0.20 * alertK + 0.10 * castThrust;
+          tailRx = Math.sin(time * 2.0 + phase) * 0.06;
+          tailRy = Math.sin(time * 2.4 + phase * 0.7) * 0.24 + Math.sin(wp) * 0.10 * strideAmt;
+          tailRz = 0.12 + 0.18 * Math.sin(time * 1.6 + phase) + 0.26 * raise - 0.20 * alertK;
+        }
+        composeTRS(_emBody, 0, hipsY, 0, bodyRx, bodyRy, bodyRz, 1, 1, 1);
+        _emBody.premultiply(_emRoot);
+        entry.parts.body.setMatrixAt(idx, _emBody);
+        composeTRS(_emHead, headPiv[0], headPiv[1], headPiv[2], headRx, headRy, headRz, 1, 1, 1);
+        _emHead.premultiply(_emBody);
+        entry.parts.head.setMatrixAt(idx, _emHead);
+        composeTRS(_emTmp, tailPiv[0], tailPiv[1], tailPiv[2], tailRx, tailRy, tailRz, 1, 1, 1);
+        _emTmp.premultiply(_emBody);
+        entry.parts.tail.setMatrixAt(idx, _emTmp);
+        for (let li = 0; li < rig.legs.length; li++) {
+          const leg = rig.legs[li];
+          const pv = leg.pivot;
+          let lrz = 0, lrx = 0;
+          const side = leg.side || (pv[2] > 0 ? 1 : -1);
+          if (dead) {
+            lrz = leg.front ? -1.30 * deadK : 1.30 * deadK;
+            lrx = side > 0 ? -0.70 * deadK : 0.70 * deadK;
+          } else {
+            const phaseW = wp + leg.phase;
+            lrz = Math.sin(phaseW) * 0.50 * strideAmt;
+            lrx = side > 0 ? -0.06 : 0.06;
+            if (leg.front) {
+              lrz += 0.32 * alertK + 0.85 * raise - 0.55 * slamDown;
+              lrx += (side > 0 ? -1 : 1) * (0.05 + 0.25 * raise + 0.15 * alertK);
+            } else {
+              lrz += -0.15 * raise + 0.15 * slamDown;
+              lrx += (side > 0 ? -1 : 1) * 0.08 * raise;
+            }
+          }
+          composeTRS(_emTmp, pv[0], pv[1], pv[2], lrx, 0, lrz, 1, 1, 1);
+          _emTmp.premultiply(_emBody);
+          entry.legMeshes[li].setMatrixAt(idx, _emTmp);
+        }
+        for (const k in entry.parts) setEnemyInstColor(entry.parts[k], idx, br, bg, bb);
+        for (let li = 0; li < entry.legMeshes.length; li++) setEnemyInstColor(entry.legMeshes[li], idx, br, bg, bb);
+        this._enemyRankFx(e, def, entry, _emBody, s, h, dead, time, phase, atk, windupP, heavy);
+      } else if (isSpider) {
+        // ================================================= giant spider
+        const bodyY = rig.bodyY || 30;
+        let hipsY, bodyRx, bodyRy, bodyRz, abdRx, abdRy, abdRz;
+        if (dead) {
+          hipsY = bodyY + (8 - bodyY) * deadK;
+          bodyRz = -0.30 * deadK;
+          bodyRx = 0.28 * deadK;
+          bodyRy = 0.18 * deadK;
+          abdRx = 0.30 * deadK; abdRy = 0.10 * deadK; abdRz = 0.25 * deadK;
+        } else {
+          const leanFwd = (rig.leanIdle || 0.05) + 0.05 * strideAmt + 0.26 * alertK + 0.24 * mr;
+          hipsY = bodyY + breathe * 1.1 * amp + Math.sin(wp * 2) * 1.4 * strideAmt * amp - 3 * Math.max(0, -mr) * amp;
+          bodyRx = Math.sin(time * 1.3 + phase) * 0.03 * amp + Math.sin(wp) * 0.05 * strideAmt;
+          bodyRy = Math.sin(time * 0.9 + phase) * 0.05 + Math.sin(wp) * 0.06 * strideAmt;
+          bodyRz = -leanFwd;
+          abdRx = Math.sin(time * 1.5 + phase * 0.6) * 0.06 * amp;
+          abdRy = Math.sin(wp) * 0.10 * strideAmt + 0.06 * mr;
+          abdRz = -0.12 * alertK + 0.08 * Math.sin(time * 1.1 + phase);
+        }
+        composeTRS(_emBody, 0, hipsY, 0, bodyRx, bodyRy, bodyRz, 1, 1, 1);
+        _emBody.premultiply(_emRoot);
+        entry.parts.body.setMatrixAt(idx, _emBody);
+        const ap = rig.abdomenPivot || [0, 0, 0];
+        composeTRS(_emTmp, ap[0], ap[1], ap[2], abdRx, abdRy, abdRz, 1, 1, 1);
+        _emTmp.premultiply(_emBody);
+        entry.parts.abdomen.setMatrixAt(idx, _emTmp);
+        for (let li = 0; li < rig.legs.length; li++) {
+          const leg = rig.legs[li];
+          const pv = leg.pivot;
+          const side = leg.side;
+          let lyaw = 0, lrx = 0;
+          if (dead) {
+            lrx = side > 0 ? -1.02 * deadK : 1.02 * deadK;
+            lyaw = (leg.front ? -1 : 1) * side * 0.25 * deadK;
+          } else {
+            const off = leg.pair * Math.PI * 0.5 + (side < 0 ? Math.PI : 0);
+            const phaseW = wp + off;
+            lyaw = Math.sin(phaseW) * 0.28 * strideAmt;
+            const lift = Math.max(0, Math.sin(phaseW + 0.7)) * 0.30 * strideAmt;
+            lrx = (side > 0 ? -1 : 1) * lift;
+            lrx += (side > 0 ? -1 : 1) * 0.04 * Math.abs(Math.sin(time * 1.4 + phase + li * 0.5)) * amp;
+            if (leg.front) {
+              lyaw += 0.30 * alertK + 0.55 * mr;
+              lrx += (side > 0 ? -1 : 1) * (0.20 * alertK + 0.30 * Math.max(0, -mr));
+            }
+          }
+          composeTRS(_emTmp, pv[0], pv[1], pv[2], lrx, lyaw, 0, 1, 1, 1);
+          _emTmp.premultiply(_emBody);
+          entry.legMeshes[li].setMatrixAt(idx, _emTmp);
+        }
+        for (const k in entry.parts) setEnemyInstColor(entry.parts[k], idx, br, bg, bb);
+        for (let li = 0; li < entry.legMeshes.length; li++) setEnemyInstColor(entry.legMeshes[li], idx, br, bg, bb);
+        this._enemyRankFx(e, def, entry, _emBody, s, h, dead, time, phase, atk, windupP, heavy);
+      } else {
+        // ================================================= humanoids, wraith, lich
+        const hipY = rig.hipY;
+        const hasLegs = !!(entry.parts.legL && entry.parts.legR);
+        let hipsY, bodyRx, bodyRy, bodyRz;
+        let headRx, headRy, headRz;
+        let armLrx, armLry, armLrz, armRrx, armRry, armRrz;
+        let legLrx, legLrz, legRrx, legRrz;
+        if (dead) {
+          const groundHip = hover > 0 ? hipY * 0.72 : Math.max(7, hipY * 0.2);
+          hipsY = hipY + (groundHip - hipY) * deadK + Math.sin(deadK * Math.PI) * 0.8;
+          bodyRz = -1.5 * deadK;
+          bodyRx = 0.10 * deadK;
+          bodyRy = 0.22 * deadK;
+          headRx = 0.22 * deadK;
+          headRy = 0.16 * deadK;
+          headRz = -0.28 * deadK;
+          armLrx = 1.18 * deadK; armLry = 0.16 * deadK; armLrz = -0.12 * deadK;
+          armRrx = -1.18 * deadK; armRry = -0.16 * deadK; armRrz = -0.12 * deadK;
+          legLrx = 0.42 * deadK; legLrz = -1.46 * deadK;
+          legRrx = -0.42 * deadK; legRrz = -1.46 * deadK;
+        } else {
+          let leanFwd = (rig.leanIdle || 0.03) + 0.06 * strideAmt;
+          let leanSide = Math.sin(time * 0.9 + phase * 0.7) * 0.015 + Math.sin(wp) * 0.032 * strideAmt;
+          let twist = Math.sin(time * 0.8 + phase) * 0.03 + Math.sin(wp) * 0.05 * strideAmt;
+          let crouch = 0;
+
+          // Aggro alert lunge.
+          leanFwd += 0.30 * alertK;
+          twist -= 0.10 * alertK;
+          crouch -= 2.2 * alertK;
+
+          // Hit flinch / knockback lean.
+          leanFwd -= 0.42 * hitK * hitDX;
+          leanSide -= 0.32 * hitK * hitDZ;
+          twist += 0.14 * hitK * hitDZ;
+
+          // Action poses.
+          if (heavy) {
+            if (raise > 0) {
+              leanFwd -= 0.15 * raise;
+              crouch -= 5.5 * raise * amp;
+            }
+            if (slamDown > 0) {
+              leanFwd += 0.30 * slamDown;
+              crouch -= 3.5 * slamDown * amp;
+              twist -= 0.14 * slamDown;
+            }
+          } else if (mr !== 0) {
+            leanFwd += 0.12 * mr;
+            twist += 0.24 * mr;
+          }
+          if (castThrust > 0) {
+            leanFwd += 0.05 * castThrust;
+            twist += 0.10 * castThrust;
+          }
+
+          hipsY = hipY + breathe * 1.1 * amp + (0.5 - 0.5 * Math.cos(wp * 2)) * 2.4 * strideAmt * amp + crouch;
+          bodyRz = -leanFwd;
+          bodyRx = leanSide;
+          bodyRy = twist;
+
+          headRx = Math.sin(time * 0.7 + phase * 0.9) * 0.04 + leanSide * 0.35 - hitK * hitDZ * 0.3;
+          headRy = Math.sin(time * 1.1 + phase * 0.5) * 0.10 * (1 - alertK) + Math.sin(wp) * 0.05 * strideAmt + twist * 0.35;
+          headRz = Math.sin(time * 0.85 + phase) * 0.04 - 0.02 * strideAmt * Math.cos(wp * 2) * 0.6
+            - 0.20 * alertK + 0.16 * castThrust + 0.10 * mr - 0.18 * slamDown + 0.10 * raise;
+
+          // Arm rest pose: slight elbow-forward hang + breathing sway + stride
+          // counter-swing (left arm back as the left leg comes forward).
+          const baseRz = 0.14 + 0.06 * breathe * amp;
+          const armSwing = 0.30 * strideAmt;
+          armLrx = 0.10; armRrx = -0.10; armLry = 0; armRry = 0;
+          armLrz = baseRz - Math.sin(wp) * armSwing + Math.sin(time * 1.6 + phase * 1.1) * 0.03 * amp;
+          armRrz = baseRz + Math.sin(wp) * armSwing + Math.sin(time * 1.6 + phase * 1.1 + 1.0) * 0.03 * amp;
+
+          // Alert: arms flare forward and out.
+          armLrx += 0.10 * alertK; armRrx -= 0.10 * alertK;
+          armLrz += 0.42 * alertK; armRrz += 0.42 * alertK;
+          // Hit flinch: arms jerk outward.
+          armLrx += 0.30 * hitK; armRrx -= 0.30 * hitK;
+
+          if (caster) {
+            armRrz += castThrust * 1.45;
+            armRrx -= castThrust * 0.22;
+            armLrz += castThrust * 0.35;
+            armLrx += castThrust * 0.14;
+          }
+          if (heavy) {
+            const upRz = 2.7 - baseRz;
+            armLrz += raise * upRz + slamDown * (0.6 - 2.7);
+            armRrz += raise * upRz + slamDown * (0.6 - 2.7);
+            armLrx += 0.35 * raise + 0.10 * slamDown;
+            armRrx -= 0.35 * raise - 0.10 * slamDown;
+            armLry += 0.15 * slamDown;
+            armRry -= 0.15 * slamDown;
+          } else if (!caster && mr !== 0) {
+            if (rig.twoHanded || rig.meleeArm === 'both') {
+              armRrz += mr * 0.85 * 1.15;
+              armLrz += mr * 0.85 * 1.0;
+              armRrx -= 0.18 * mr;
+              armLrx += 0.10 * mr;
+            } else if (rig.meleeArm === 'L') {
+              armLrz += mr * 0.85 * 1.15;
+              armLrx += 0.20 * mr;
+            } else {
+              armRrz += mr * 0.85 * 1.15;
+              armRrx -= 0.20 * mr;
+            }
+          }
+
+          // Legs: patrol stride, alert widen, slam brace, hit spread.
+          const legSwing = 0.62 * strideAmt;
+          legLrz = Math.sin(wp) * legSwing + 0.06 * alertK + 0.14 * (raise + slamDown);
+          legRrz = -Math.sin(wp) * legSwing + 0.06 * alertK + 0.14 * (raise + slamDown);
+          legLrx = 0.06 + 0.12 * alertK + 0.10 * raise + 0.25 * hitK;
+          legRrx = -0.06 - 0.12 * alertK - 0.10 * raise - 0.25 * hitK;
+        }
+
+        composeTRS(_emBody, 0, hipsY, 0, bodyRx, bodyRy, bodyRz, 1, 1, 1);
+        _emBody.premultiply(_emRoot);
+        entry.parts.body.setMatrixAt(idx, _emBody);
+        composeTRS(_emHead, 0, rig.neckY, 0, headRx, headRy, headRz, 1, 1, 1);
+        _emHead.premultiply(_emBody);
+        entry.parts.head.setMatrixAt(idx, _emHead);
+        composeTRS(_emTmp, 0, rig.shoulderY, -rig.shoulderZ, armLrx, armLry, armLrz, 1, 1, 1);
+        _emTmp.premultiply(_emBody);
+        entry.parts.armL.setMatrixAt(idx, _emTmp);
+        composeTRS(_emTmp, 0, rig.shoulderY, rig.shoulderZ, armRrx, armRry, armRrz, 1, 1, 1);
+        _emTmp.premultiply(_emBody);
+        entry.parts.armR.setMatrixAt(idx, _emTmp);
+        if (hasLegs) {
+          composeTRS(_emTmp, 0, hipsY, -rig.hipZ, legLrx, 0, legLrz, 1, 1, 1);
+          _emTmp.premultiply(_emRoot);
+          entry.parts.legL.setMatrixAt(idx, _emTmp);
+          composeTRS(_emTmp, 0, hipsY, rig.hipZ, legRrx, 0, legRrz, 1, 1, 1);
+          _emTmp.premultiply(_emRoot);
+          entry.parts.legR.setMatrixAt(idx, _emTmp);
+        }
+        if (entry.parts.tail) {
+          const tp = rig.tailPivot || [0, -10, 0];
+          let tx, ty, tz;
+          if (dead) {
+            tx = 0.50 * deadK; ty = 0.20 * deadK; tz = 0.40 * deadK;
+          } else {
+            tx = Math.sin(time * 2.1 + phase) * 0.08 + 0.25 * alertK;
+            ty = Math.sin(time * 1.6 + phase * 0.7) * 0.22 + 0.10 * strideAmt * Math.sin(wp);
+            tz = 0.15 * strideAmt * Math.sin(wp * 2) - 0.15 * alertK;
+          }
+          composeTRS(_emTmp, tp[0], tp[1], tp[2], tx, ty, tz, 1, 1, 1);
+          _emTmp.premultiply(_emBody);
+          entry.parts.tail.setMatrixAt(idx, _emTmp);
+        }
+        for (const k in entry.parts) setEnemyInstColor(entry.parts[k], idx, br, bg, bb);
+        this._enemyRankFx(e, def, entry, _emBody, s, h, dead, time, phase, atk, windupP, heavy);
+      }
     }
-    for (const k in entries) {
-      const entry = entries[k];
-      entry.mesh.count = entry.n;
-      if (entry.n > 0) {
-        entry.mesh.instanceMatrix.needsUpdate = true;
-        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+    for (const k in rigs) this._finishEnemyRig(rigs[k]);
+  };
+
+  // Rank plating + ground aura + 3D heavy-slam telegraph rings, called once
+  // per visible enemy from _updateEnemies.
+  Scene3D.prototype._enemyRankFx = function (e, def, entry, bodyMat, s, h, dead, time, phase, atk, windupP, heavy) {
+    const indoor = !!(this.world && this.world.isDungeon);
+    const rank = e.rank || 'normal';
+    if (entry.rankMesh && rank !== 'normal') {
+      const ridx = entry.rankN++;
+      entry.rankMesh.setMatrixAt(ridx, bodyMat);
+      const f = 1 + (e.hitFlash || 0) * 0.75;
+      hexToColor(e.rankColor || '#ffd166', _emCol);
+      setInstColor(entry.rankMesh, ridx, _emCol.r * f, _emCol.g * f, _emCol.b * f);
+    }
+    if (rank !== 'normal' && !dead) {
+      const auraCol = (rank === 'boss' && def && def.fxColor) ? def.fxColor : (e.rankColor || '#ffd166');
+      const ar = (entry.rig.auraR || 30) * s;
+      const pulse = 0.6 + 0.4 * Math.sin(time * 2.6 + phase * 1.4);
+      if (rank === 'boss') {
+        this.pushRing(e.x, h + 1.5, e.y, ar * 1.04, auraCol, 0.55 + 0.25 * pulse, time * 0.25);
+        this.pushThinRing(e.x, h + 1.9, e.y, ar * 1.24, auraCol, 0.44 + 0.20 * pulse, -time * 0.35);
+        this.pushGlow(e.x, h + 1.2, e.y, ar * 1.7, auraCol, 0.18 + 0.08 * pulse);
+      } else if (rank === 'champion') {
+        this.pushThinRing(e.x, h + 1.7, e.y, ar * 1.04, auraCol, 0.58 + 0.28 * pulse, time * 0.4);
+        this.pushGlow(e.x, h + 1.2, e.y, ar * 1.1, auraCol, 0.09 + 0.05 * pulse);
+      } else {
+        this.pushThinRing(e.x, h + 1.7, e.y, ar, auraCol, 0.50 + 0.25 * pulse, time * 0.35);
+        this.pushGlow(e.x, h + 1.2, e.y, ar * 0.9, auraCol, 0.07 + 0.04 * pulse);
+      }
+    }
+    if (heavy && !dead && e.windup >= 0 && atk && atk.radius) {
+      const frac = windupP >= 0 ? windupP : 0;
+      const locked = atk.telegraphLock !== undefined && e.windupT > atk.telegraphLock;
+      const col = ENEMY_TELEGRAPH_COLORS[e.kind] || ENEMY_TELEGRAPH_COLORS._default;
+      const wx = e.windupX, wy = e.windupY;
+      const wh = indoor ? 0 : this.meshHeightRaw(wx, wy);
+      const R = atk.radius;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 22);
+      // outer danger ring + rotating inner progress ring + glow fill growing
+      this.pushRing(wx, wh + 1.4, wy, R, col, 0.46 + 0.24 * frac * pulse, 0);
+      this.pushThinRing(wx, wh + 1.9, wy, R - 8, col, 0.85 + 0.35 * pulse, time * 0.4);
+      this.pushGlow(wx, wh + 1.0, wy, R * (0.28 + 0.55 * frac), col, 0.22 + 0.20 * frac * pulse);
+      if (locked) {
+        this.pushThinRing(wx, wh + 2.2, wy, R * 0.3, '#ffffff', 0.55 + 0.35 * pulse, -time * 0.8);
       }
     }
   };
@@ -8045,9 +9376,11 @@
     this._updateTreeFade(mode === 'raid' ? opts.player : null);
     if (mode === 'title') {
       if (this.playerRig) this.playerRig.root.visible = false;
-      for (const k in this.enemyMeshes) {
-        this.enemyMeshes[k].mesh.count = 0;
-        this.enemyMeshes[k].n = 0;
+      for (const k in this.enemyRigs) {
+        const entry = this.enemyRigs[k];
+        entry.n = 0;
+        entry.rankN = 0;
+        this._finishEnemyRig(entry);
       }
       this._updateContainers(null, time);
       this._updateEffects('title', opts, time);

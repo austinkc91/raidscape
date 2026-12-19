@@ -295,6 +295,7 @@
       m.lastSeenY = y;
       m.attackCd = Math.max(m.attackCd, 0.3 + Math.random() * 0.3);
       m.wpWait = 0;
+      m.alertAnimT = 0.5;
     }
   };
 
@@ -341,6 +342,8 @@
     this.hpBarT = 0;
     this.stagger = 0;
     this.attackAnimT = 0;
+    this.attackAnimKind = 'melee';
+    this.alertAnimT = 0;
     this.hitAnimT = 0;
     this.knockVx = 0;
     this.knockVy = 0;
@@ -440,6 +443,7 @@
     }
     this.state = 'combat';
     this.alertT = this.def.loseTime;
+    this.alertAnimT = 0.5;
     this.attackCd = Math.max(this.attackCd, 0.3 + Math.random() * 0.3);
     this.wpWait = 0;
     c._notifyAlert(this);
@@ -599,6 +603,7 @@
     this.slowT = Math.max(0, this.slowT - dt);
     if (this.hitAnimT > 0) this.hitAnimT = Math.max(0, this.hitAnimT - dt);
     if (this.attackAnimT > 0) this.attackAnimT = Math.max(0, this.attackAnimT - dt);
+    if (this.alertAnimT > 0) this.alertAnimT = Math.max(0, this.alertAnimT - dt);
     if (!this.alive) {
       this.deadT += dt;
       if (this.deadT > 9) this.removed = true;
@@ -856,7 +861,8 @@
     this.cancelWindup();
     this.attackCd = atk.cooldown;
     this.burstLeft = 0;
-    if (enemyArtStyle(this)) this.attackAnimT = 0.444;
+    this.attackAnimT = 0.444;
+    this.attackAnimKind = 'slam';
 
     // shockwave visuals — bosses get a bigger, colour-tinted blast
     const boss = !!(this.def && this.def.boss && this.kind !== 'lich');
@@ -914,7 +920,8 @@
           this.windup = 0;
           this.windupT = 0;
           this.windupAng = ang;
-          if (enemyArtStyle(this)) this.attackAnimT = 0.444;
+          this.attackAnimT = 0.444;
+          this.attackAnimKind = 'melee';
           const lunge = atk.lunge || 16;
           this.knockVx = Math.cos(ang) * lunge * 9;
           this.knockVy = Math.sin(ang) * lunge * 9;
@@ -1099,7 +1106,10 @@
     const my = this.y + Math.sin(ang) * reach + Math.sin(ang + Math.PI / 2) * side;
     c.spawnProjectile(1, mx, my, a, atk.boltSpeed, atk.damage * this.dmgMul, atk.boltR, 2.0, atk.glow, 0, 0, 'enemy', this.kind, atk.accuracy || 0.8);
     this.flash = 1;
-    if (enemyArtStyle(this) && this.attackAnimT <= 0.08) this.attackAnimT = 0.444;
+    if (this.attackAnimT <= 0.08) {
+      this.attackAnimT = 0.444;
+      this.attackAnimKind = 'cast';
+    }
     const dist = Math.hypot(c.player.x - this.x, c.player.y - this.y);
     RS.Audio.enemyCast(dist > 620, this.kind);
     RS.Render.spawnCastFlash(mx, my, a, this.kind === 'cultist' ? 0.7 : (this.kind === 'lich' ? 1.0 : 0.85));
