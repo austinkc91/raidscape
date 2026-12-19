@@ -50,6 +50,14 @@
   }
   if (!THREE) { RS.Scene3D = stub(); return; }
 
+  // Physically-correct linear colour workflow. Authored sRGB palette hexes are
+  // converted to linear on ingest, lit in linear space, and encoded back to
+  // sRGB by the renderer (outputEncoding = sRGBEncoding). With the legacy
+  // pipeline the authored hex values were treated as linear and then gamma-
+  // encoded on output, which is what produced the pale, chalky, washed-out
+  // look. Linear workflow keeps the OSRS palette rich, saturated and sunlit.
+  if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+
   // ================================================================ helpers
   const _white = new THREE.Color(1, 1, 1);
   const _col = new THREE.Color();
@@ -236,7 +244,7 @@
           'float s1 = sin(vWaterXZ.x * 0.036 + vWaterXZ.y * 0.021 + wt * 1.9) * 0.5 + 0.5;',
           'float s2 = sin(vWaterXZ.x * 0.017 - vWaterXZ.y * 0.030 - wt * 1.3 + 1.7) * 0.5 + 0.5;',
           'float glint = smoothstep(0.62, 0.95, s1 * s2 * 1.35);',
-          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.12 + vec3(0.16, 0.24, 0.22), glint);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.14 + vec3(0.09, 0.16, 0.14), glint);',
           'diffuseColor.rgb *= 0.94 + 0.10 * (sin(vWaterXZ.x * 0.012 + vWaterXZ.y * 0.009 + wt * 1.1) * 0.5 + 0.5);'
         ].join('\n'));
     };
@@ -245,12 +253,19 @@
   }
 
   // ======================================================== biome terrain
+  // Biome ground palettes: deep, saturated, sunlit OSRS tones. Each biome has
+  // a clearly different hue family so the world reads at a glance:
+  //   pines     lush emerald grass, warm golden-brown dirt roads
+  //   highlands warm yellow-green grass plateaus + crisp grey-slate rock
+  //   mirebog   rich mossy olive-teal swamp with dark mud pools
+  //   ruins     weathered mossy stone (warm tan + moss green patches)
+  //   shore     warm golden sand with sea-green accents
   const BIOME_LOOK = {
-    pines:     { off: 6,   amp: 17, micro: 7,  dirt: '#b99a66', colors: ['#5fae45', '#6fbb4f', '#4f9c3b', '#7ac35a'] },
-    highlands: { off: 10,  amp: 46, micro: 10, dirt: '#b3b0a0', colors: ['#9aa98e', '#aab7a0', '#87987f', '#bfcab3'] },
-    mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#a49a68', colors: ['#8a9248', '#969b52', '#7a833c', '#a5a65c'] },
-    ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#c1a678', colors: ['#b8a06a', '#c4ad78', '#9aa85e', '#a68e5a'] },
-    shore:     { off: -5,  amp: 6,  micro: 3,  dirt: '#c9b485', colors: ['#ecd9a0', '#f2e3b2', '#b9cd9a', '#d8c28c'] }
+    pines:     { off: 6,   amp: 17, micro: 7,  dirt: '#b17a3f', colors: ['#3a9a32', '#4cab3e', '#33912c', '#68bd52'] },
+    highlands: { off: 10,  amp: 46, micro: 10, dirt: '#9c9482', colors: ['#8ca55a', '#7a9a4c', '#8e989c', '#a4adb0'] },
+    mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#7c7042', colors: ['#5f8c34', '#4f8a4a', '#6e9138', '#84a64c'] },
+    ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#a98c5c', colors: ['#a89262', '#b49d70', '#8a9c5a', '#9b8658'] },
+    shore:     { off: -5,  amp: 6,  micro: 3,  dirt: '#c9a55e', colors: ['#e4bd62', '#d8ad50', '#edc973', '#c7b66d'] }
   };
   const BIOME_BLEND = 650;
   const BIOME_IDS = ['pines', 'highlands', 'mirebog', 'ruins', 'shore'];
@@ -308,7 +323,7 @@
   function computeBase(x, y) {
     const polys = BIOME_POLYS;
     if (!polys || !polys.length) {
-      _off = 6; _amp = 17; _micro = 7; _curDirt = '#b99a66';
+      _off = 6; _amp = 17; _micro = 7; _curDirt = '#b17a3f';
       _macro = ((noise(x, y, 3600, 101) - 0.5) * 1.35 + (noise(x, y, 1500, 131) - 0.5) * 0.65);
       _microN = noise(x, y, 680, 202);
       return _off + _amp * _macro + _micro * (_microN - 0.5) * 2;
@@ -699,8 +714,8 @@
       const cn = noise(wx, wy, 380, 555);
       _tmpCol.setStyle(colors[idx]);
       let rr = _tmpCol.r, gg = _tmpCol.g, bb = _tmpCol.b;
-      // Soft light/dark patch variation.
-      const v = 0.92 + 0.16 * cn;
+      // Soft light/dark patch variation (gentle painterly mottling).
+      const v = 0.90 + 0.19 * cn;
       rr *= v; gg *= v; bb *= v;
       if (sum > 0) {
         // Blend the selected tone between biomes (rare at borders; closest
@@ -718,15 +733,17 @@
           }
         }
       }
-      // Sandy shore bands near river/lake.
+      // Sandy shore bands near river/lake (warm golden sand; converted from
+      // sRGB hex so it sits in the same linear space as the biome palette).
       const river = RS.RIVER;
       if (river && RIVER_SEGS && RIVER_SEGS.length) {
         const d = riverDist(wx, wy);
         if (d > river.halfWidth - 40 && d < river.halfWidth + river.shoreWidth + 30) {
           const sand = clamp((river.halfWidth + river.shoreWidth + 30 - d) / (river.shoreWidth + 30), 0, 1) * 0.72;
-          rr = rr * (1 - sand) + 0.86 * sand;
-          gg = gg * (1 - sand) + 0.78 * sand;
-          bb = bb * (1 - sand) + 0.58 * sand;
+          _tmpCol.setStyle('#ecd08a');
+          rr = rr * (1 - sand) + _tmpCol.r * sand;
+          gg = gg * (1 - sand) + _tmpCol.g * sand;
+          bb = bb * (1 - sand) + _tmpCol.b * sand;
         }
       }
       const lake = RS.LAKE;
@@ -734,19 +751,21 @@
         const d = lakeDist(wx, wy);
         if (d > -10 && d < (lake.shore || 130) + 30) {
           const sand = clamp(((lake.shore || 130) + 30 - d) / ((lake.shore || 130) + 30), 0, 1) * 0.7;
-          rr = rr * (1 - sand) + 0.88 * sand;
-          gg = gg * (1 - sand) + 0.80 * sand;
-          bb = bb * (1 - sand) + 0.62 * sand;
+          _tmpCol.setStyle('#f0d586');
+          rr = rr * (1 - sand) + _tmpCol.r * sand;
+          gg = gg * (1 - sand) + _tmpCol.g * sand;
+          bb = bb * (1 - sand) + _tmpCol.b * sand;
         }
       }
-      // Muddy mossy banks along tributary creeks.
+      // Muddy mossy banks along tributary creeks (rich wet-earth green-brown).
       if (CREEK_SEGS && CREEK_SEGS.length) {
         const ci = creekNearInfo(wx, wy);
         if (ci && ci.d > ci.hw - 18 && ci.d < ci.hw + ci.shore + 22) {
           const bank = clamp((ci.hw + ci.shore + 22 - ci.d) / (ci.shore + 22), 0, 1) * 0.6;
-          rr = rr * (1 - bank) + 0.72 * bank;
-          gg = gg * (1 - bank) + 0.68 * bank;
-          bb = bb * (1 - bank) + 0.48 * bank;
+          _tmpCol.setStyle('#a8955a');
+          rr = rr * (1 - bank) + _tmpCol.r * bank;
+          gg = gg * (1 - bank) + _tmpCol.g * bank;
+          bb = bb * (1 - bank) + _tmpCol.b * bank;
         }
       }
       // Subtle dirt tint under the road ribbon.
@@ -806,7 +825,7 @@
     const colors = [];
     const halfW = 76;
     const fracs = [-1, -0.88, -0.66, -0.44, -0.2, 0.2, 0.44, 0.66, 0.88, 1];
-    const bandCols = ['#a98048', '#c39b5e', '#b48e55', '#d2ab6d', '#e2bd85', '#d2ab6d', '#b48e55', '#c39b5e', '#a98048'];
+    const bandCols = ['#8a5f32', '#a97844', '#986c3b', '#b78349', '#d1a05c', '#b78349', '#986c3b', '#a97844', '#8a5f32'];
     function edgeAt(s) {
       return halfW * (0.88 + 0.12 * Math.sin(s.x * 0.017 + s.y * 0.023) + 0.05 * Math.sin(s.x * 0.071 - s.y * 0.043));
     }
@@ -902,7 +921,7 @@
       const hw = river.halfWidth || 150;
       const ribbonHalf = 158;
       const fracs = [-1, -0.76, -0.5, -0.24, 0.24, 0.5, 0.76, 1];
-      const cols = ['#9ad8f4', '#6fc0ee', '#4da2e4', '#3790dc', '#4da2e4', '#6fc0ee', '#9ad8f4'];
+      const cols = ['#b0ecf5', '#7fe2ec', '#4cc7e0', '#2ba8c8', '#4cc7e0', '#7fe2ec', '#b0ecf5'];
       const samples = [];
       for (let k = 0; k < river.points.length - 1; k++) {
         const a = river.points[k], b = river.points[k + 1];
@@ -948,7 +967,7 @@
     if (lake) {
       const segs = 56;
       const rings = [0, 0.32, 0.55, 0.76, 0.92, 1.0];
-      const ringCols = ['#3188d8', '#449ae4', '#58adec', '#74c0f2', '#9ad6fa'];
+      const ringCols = ['#1f8ac8', '#35a4d6', '#52bfe2', '#7ad8f0', '#a8ebfa'];
       for (let r = 0; r < rings.length - 1; r++) {
         const r0 = rings[r], r1 = rings[r + 1];
         _tmpCol.setStyle(ringCols[r]);
@@ -975,7 +994,7 @@
     // bed, skipping stretches hidden under road ribbons and footbridge decks.
     if (CREEKS.length && CREEK_SEGS) {
       const fracs = [-1, -0.76, -0.5, -0.24, 0.24, 0.5, 0.76, 1];
-      const cols = ['#a8e2f7', '#7fcbee', '#62b6e6', '#4ea6dc', '#62b6e6', '#7fcbee', '#a8e2f7'];
+      const cols = ['#b6ecf4', '#82dde9', '#5ccae1', '#3aa8c6', '#5ccae1', '#82dde9', '#b6ecf4'];
       const lift = 2.2;
       for (let ci = 0; ci < CREEKS.length; ci++) {
         const cr = CREEKS[ci];
@@ -1120,7 +1139,7 @@
     const colors = [];
     const segs = 18;
     const rings = [0, 0.6, 1.0];
-    const ringCols = ['#8a7048', '#7d643e', '#5d4a2b'];
+    const ringCols = ['#7a6238', '#5e4626', '#3f2c17'];
     for (let i = 0; i < pools.length; i++) {
       const p = pools[i];
       const cs = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
@@ -5419,20 +5438,28 @@
       this.renderer = new THREE.WebGLRenderer({
         canvas: el, antialias: !this._coarse, alpha: false, powerPreference: 'high-performance'
       });
-      this.renderer.setClearColor(0x9fd8f5, 1);
+      // Bright clear-sky backdrop; fog only hazes far terrain so the view stays
+      // crisp and saturated.
+      this.renderer.setClearColor(0x86cdf5, 1);
       if (THREE.sRGBEncoding !== undefined) this.renderer.outputEncoding = THREE.sRGBEncoding;
+      // No tone mapping: keeps flat-shaded OSRS colours vivid and saturated
+      // (ACES/Reinhard would desaturate the sunlit palette and dull the pop).
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.renderer.toneMappingExposure = 1.0;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x9fd8f5);
-      this.scene.fog = new THREE.Fog(0xd4ebff, 1300, 3300);
+      this.scene.background = new THREE.Color(0x86cdf5);
+      this.scene.fog = new THREE.Fog(0xc9e9ff, 2200, 5200);
       this.camera = new THREE.PerspectiveCamera(FOV, 1, 20, 6000);
 
-      // Bright warm sun + sky/grass hemisphere fill.
-      this.hemi = new THREE.HemisphereLight(0xdff2ff, 0x78a85c, 0.66);
+      // Crisp golden sunlight + clean sky/earth hemisphere fill. The warm sun
+      // carries most of the light; the cool sky fill keeps shadowed faces
+      // readable and gives shadows a fresh blue-green cast.
+      this.hemi = new THREE.HemisphereLight(0xc2ebff, 0xb6a878, 0.72);
       this.scene.add(this.hemi);
-      this.dirLight = new THREE.DirectionalLight(0xfff0c6, 0.95);
+      this.dirLight = new THREE.DirectionalLight(0xffe7b0, 1.1);
       this.dirLight.castShadow = true;
       const sh = this.dirLight.shadow;
       const mapSize = this._coarse ? 1024 : 2048;
@@ -6372,13 +6399,12 @@
     mesh.setColorAt(i, _col);
   };
   // Mix a stone arch's vertex colours toward `tintHex` by `alpha` (0 = natural
-  // stone). The tint is linearised and darkened before mixing because the
-  // renderer outputs sRGB under bright sun while instance colours are treated
-  // as linear — a plain sRGB multiply washes out to pale cream.
+  // stone). `hexToColor` already yields linear colour under the linear colour
+  // workflow; darken it a little so the tint reads richly under bright sun.
   function tintStone(hex, alpha) {
     hexToColor(hex, _col);
     const k = 0.45;
-    const lr = Math.pow(_col.r, 2.2) * k, lg = Math.pow(_col.g, 2.2) * k, lb = Math.pow(_col.b, 2.2) * k;
+    const lr = _col.r * k, lg = _col.g * k, lb = _col.b * k;
     _col.setRGB(1 + (lr - 1) * alpha, 1 + (lg - 1) * alpha, 1 + (lb - 1) * alpha);
     return _col;
   }
