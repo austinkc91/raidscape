@@ -1,0 +1,385 @@
+// Raidscape — equipment slots, gear aggregation, set bonuses, level
+// requirements and item-comparison math. Classic script on window.RS.
+(function () {
+  const RS = window.RS = window.RS || {};
+
+  const SLOT_ORDER = ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
+  const SLOTS = {
+    head:   { label: 'Head',     short: 'HEAD',   hint: 'Helm, hood or coif',      icon: 'helm' },
+    cape:   { label: 'Cape',     short: 'CAPE',   hint: 'Cloak or cape',           icon: 'cape' },
+    neck:   { label: 'Neck',     short: 'NECK',   hint: 'Amulet or pendant',       icon: 'amulet' },
+    weapon: { label: 'Weapon',   short: 'WEAPON', hint: 'Blade, bow or implement', icon: 'sword' },
+    shield: { label: 'Off-hand', short: 'OFF-HAND', hint: 'Shield or bulwark',     icon: 'shield' },
+    body:   { label: 'Body',     short: 'BODY',   hint: 'Platebody, robe or jerkin', icon: 'plates' },
+    legs:   { label: 'Legs',     short: 'LEGS',   hint: 'Platelegs, robes or chaps', icon: 'legs' },
+    gloves: { label: 'Gloves',   short: 'GLOVES', hint: 'Gauntlets, gloves or bracers', icon: 'gloves' },
+    boots:  { label: 'Boots',    short: 'BOOTS',  hint: 'Worn on your feet',       icon: 'boots' },
+    ring:   { label: 'Ring',     short: 'RING',   hint: 'Ring or band',            icon: 'ring' },
+    ammo:   { label: 'Ammo',     short: 'AMMO',   hint: 'Arrows or runes',         icon: 'arrow' },
+  };
+
+  // Stats that stack across worn gear. Anything not listed is a weapon/attack
+  // field and is read straight off the equipped weapon definition.
+  const STAT_DEFS = [
+    { key: 'bonusHp',           label: 'Hitpoints',        fmt: function (v) { return '+' + Math.round(v); }, pct: false, dir: 'up' },
+    { key: 'dr',                label: 'Damage resistance', fmt: function (v) { return (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'manaBonus',         label: 'Mana pool',        fmt: function (v) { return '+' + Math.round(v); }, pct: false, dir: 'up' },
+    { key: 'manaRegenBonus',    label: 'Mana regen',       fmt: function (v) { return '+' + (Math.round(v * 10) / 10) + ' /s'; }, pct: false, dir: 'up' },
+    { key: 'prayerBonus',       label: 'Prayer',           fmt: function (v) { return '+' + Math.round(v); }, pct: false, dir: 'up' },
+    { key: 'meleeDamageMul',    label: 'Melee damage',     fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'magicDamageMul',    label: 'Magic damage',     fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'rangedDamageMul',   label: 'Ranged damage',    fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'meleeAccuracy',     label: 'Melee accuracy',   fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'magicAccuracy',     label: 'Magic accuracy',   fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'rangedAccuracy',    label: 'Ranged accuracy',  fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'critChance',        label: 'Critical chance',  fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'critMult',          label: 'Critical damage',  fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'meleeSpeedMul',     label: 'Swing speed',      fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'magicSpeedMul',     label: 'Cast speed',       fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'rangedSpeedMul',    label: 'Shot speed',       fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+    { key: 'manaCostReduction', label: 'Mana cost',        fmt: function (v) { return '-' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'down' },
+    { key: 'moveSpeedMul',      label: 'Move speed',       fmt: function (v) { return '+' + (Math.round(v * 1000) / 10) + '%'; }, pct: true, dir: 'up' },
+  ];
+  const STAT_MAP = {};
+  for (let i = 0; i < STAT_DEFS.length; i++) STAT_MAP[STAT_DEFS[i].key] = STAT_DEFS[i];
+
+  // Caps keep stacked gear + set bonuses from breaking the combat maths.
+  const CAPS = {
+    dr: 0.85, critChance: 0.75, critMult: 2.0, manaCostReduction: 0.70,
+    moveSpeedMul: 0.35, meleeDamageMul: 0.80, magicDamageMul: 0.80, rangedDamageMul: 0.80,
+    meleeAccuracy: 0.60, magicAccuracy: 0.60, rangedAccuracy: 0.60,
+    meleeSpeedMul: 0.50, magicSpeedMul: 0.50, rangedSpeedMul: 0.50,
+    manaRegenBonus: 12, prayerBonus: 20,
+  };
+
+  function emptyGear() {
+    const g = {};
+    for (let i = 0; i < SLOT_ORDER.length; i++) g[SLOT_ORDER[i]] = null;
+    return g;
+  }
+
+  function slotOf(def) {
+    if (!def) return null;
+    if (def.slot && SLOTS[def.slot]) return def.slot;
+    if (def.cat === 'weapon') return 'weapon';
+    if (def.cat === 'ammo') return 'ammo';
+    if (def.cat === 'armor') return 'body';
+    return null;
+  }
+
+  function slotLabel(slot) {
+    return SLOTS[slot] ? SLOTS[slot].label : slot;
+  }
+
+  function slotIcon(slot) {
+    return SLOTS[slot] ? SLOTS[slot].icon : 'plus';
+  }
+
+  function defaultLevel(id) {
+    return RS.Skills && RS.Skills.level ? RS.Skills.level(id) : 1;
+  }
+
+  function skillLabel(id) {
+    if (RS.SKILLS && RS.SKILLS[id] && RS.SKILLS[id].name) return RS.SKILLS[id].name;
+    return id.charAt(0).toUpperCase() + id.slice(1);
+  }
+
+  function requirements(def, levelFn) {
+    const rows = [];
+    if (!def || !def.reqs) return rows;
+    const lf = levelFn || defaultLevel;
+    for (const skill in def.reqs) {
+      const req = def.reqs[skill];
+      const have = lf(skill);
+      rows.push({ skill: skill, label: skillLabel(skill), req: req, have: have, ok: have >= req });
+    }
+    return rows;
+  }
+
+  function meetsReq(def, levelFn) {
+    if (!def || !def.reqs) return true;
+    const rows = requirements(def, levelFn);
+    for (let i = 0; i < rows.length; i++) if (!rows[i].ok) return false;
+    return true;
+  }
+
+  function canEquip(slot, def, levelFn) {
+    if (!def || !SLOTS[slot]) return false;
+    const s = slotOf(def);
+    if (s !== slot) return false;
+    return meetsReq(def, levelFn);
+  }
+
+  // Normalise a gear map (slot -> id) or array of defs/ids into slot -> def.
+  function normalize(gearDefs, ammoCount) {
+    const out = {};
+    if (!gearDefs) return out;
+    if (Array.isArray(gearDefs)) {
+      for (let i = 0; i < gearDefs.length; i++) {
+        const v = gearDefs[i];
+        const def = typeof v === 'string' ? RS.Items.get(v) : v;
+        if (!def || def.id === undefined) continue;
+        const slot = slotOf(def);
+        if (!slot) continue;
+        if (slot === 'ammo' && ammoCount !== undefined && ammoCount <= 0) continue;
+        out[slot] = def;
+      }
+      return out;
+    }
+    for (const key in gearDefs) {
+      let v = gearDefs[key];
+      if (!v) continue;
+      const def = typeof v === 'string' ? RS.Items.get(v) : v;
+      if (!def) continue;
+      const slot = SLOTS[key] ? key : slotOf(def);
+      if (!slot || slotOf(def) !== slot) continue;
+      if (slot === 'ammo' && ammoCount !== undefined && ammoCount <= 0) continue;
+      out[slot] = def;
+    }
+    return out;
+  }
+
+  function gearDefsFromIds(gearIds, ammoCount) {
+    return normalize(gearIds || {}, ammoCount);
+  }
+
+  function clampStat(key, v) {
+    if (CAPS[key] !== undefined) return Math.max(0, Math.min(CAPS[key], v));
+    return Math.max(0, v);
+  }
+
+  // Sum worn gear stats, then apply named-set bonuses for every set whose
+  // piece count meets a bonus threshold. Returns:
+  // { stats, pieces, pieceCounts, activeSets, totalWeight, gearValue, ammoCount }
+  function aggregate(gearDefs, opts) {
+    opts = opts || {};
+    const ammoCount = (opts.ammoCount === undefined) ? 1 : Math.max(0, Math.floor(opts.ammoCount || 0));
+    const pieces = normalize(gearDefs, opts.ammoCount === undefined ? undefined : ammoCount);
+    const stats = {};
+    for (let i = 0; i < STAT_DEFS.length; i++) stats[STAT_DEFS[i].key] = 0;
+    const pieceCounts = {};
+    let totalWeight = 0, gearValue = 0, count = 0;
+    for (let i = 0; i < SLOT_ORDER.length; i++) {
+      const slot = SLOT_ORDER[i];
+      const def = pieces[slot];
+      if (!def) continue;
+      count++;
+      const mult = (slot === 'ammo' && opts.ammoCount !== undefined) ? ammoCount : 1;
+      if (mult <= 0) continue;
+      totalWeight += def.weight * mult;
+      gearValue += def.value * mult;
+      for (let s = 0; s < STAT_DEFS.length; s++) {
+        const k = STAT_DEFS[s].key;
+        if (typeof def[k] === 'number' && isFinite(def[k])) stats[k] += def[k];
+      }
+      if (def.setId) pieceCounts[def.setId] = (pieceCounts[def.setId] || 0) + 1;
+    }
+
+    const activeSets = [];
+    for (const setId in pieceCounts) {
+      const set = RS.SETS && RS.SETS[setId];
+      if (!set) continue;
+      const pc = pieceCounts[setId];
+      const bonuses = [];
+      for (let b = 0; b < set.bonuses.length; b++) {
+        const bonus = set.bonuses[b];
+        const active = pc >= bonus.pieces;
+        bonuses.push({ pieces: bonus.pieces, label: bonus.label, active: active, mods: bonus.mods || {} });
+        if (active) {
+          for (const k in bonus.mods) {
+            if (typeof bonus.mods[k] === 'number' && STAT_MAP[k]) stats[k] += bonus.mods[k];
+          }
+        }
+      }
+      activeSets.push({
+        id: setId, name: set.name, color: set.color, pieces: pc, total: set.bonuses.length,
+        bonuses: bonuses, desc: set.desc || '',
+      });
+    }
+    for (const k in CAPS) if (stats[k] > CAPS[k]) stats[k] = CAPS[k];
+    return {
+      stats: stats, pieces: pieces, pieceCounts: pieceCounts, activeSets: activeSets,
+      totalWeight: Math.round(totalWeight * 10) / 10, gearValue: gearValue, count: count, ammoCount: ammoCount,
+    };
+  }
+
+  // Format a single stat row; skips zero values.
+  function wornStatRows(agg, opts) {
+    const rows = [];
+    if (!agg || !agg.stats) return rows;
+    const showZero = opts && opts.showZero;
+    for (let i = 0; i < STAT_DEFS.length; i++) {
+      const d = STAT_DEFS[i];
+      const v = agg.stats[d.key] || 0;
+      if (v <= 0 && !showZero) continue;
+      rows.push({ key: d.key, label: d.label, value: d.fmt(v), raw: v });
+    }
+    return rows;
+  }
+
+  function weaponStatRows(def) {
+    const rows = [];
+    if (!def || def.cat !== 'weapon') return rows;
+    rows.push({ key: 'damage', label: 'Damage', value: String(def.damage) });
+    if (def.kind === 'melee') {
+      rows.push({ key: 'fireRate', label: 'Swing rate', value: def.fireRate + ' /s' });
+      rows.push({ key: 'reach', label: 'Reach', value: (def.reach / 16).toFixed(1) + ' m' });
+    } else {
+      rows.push({ key: 'fireRate', label: 'Cast rate', value: def.fireRate + ' /s' });
+      rows.push({ key: 'manaCost', label: 'Mana cost', value: def.manaCost + ' / cast' });
+      rows.push({ key: 'manaPool', label: 'Mana pool', value: String(def.manaPool) });
+    }
+    if (def.pierce) rows.push({ key: 'pierce', label: 'Pierce', value: String(def.pierce) });
+    return rows;
+  }
+
+  function fmtDelta(d, pct) {
+    if (!d) return '0';
+    const sign = d > 0 ? '+' : '−';
+    if (pct) return sign + (Math.round(Math.abs(d) * 1000) / 10) + '%';
+    if (Math.abs(d) < 0.05) return '0';
+    const n = Math.round(d * 10) / 10;
+    return sign + n;
+  }
+
+  function fmtRawStat(key, v) {
+    const d = STAT_MAP[key];
+    if (!d) return String(v);
+    if (Math.abs(v) < 1e-9) return '0';
+    return d.fmt(v);
+  }
+
+  function fmtWeaponRaw(key, def) {
+    if (!def) return '—';
+    switch (key) {
+      case 'damage': return String(def.damage);
+      case 'fireRate': return def.fireRate + ' /s';
+      case 'manaCost': return def.manaCost !== undefined ? def.manaCost + ' / cast' : '—';
+      case 'manaPool': return def.manaPool !== undefined ? String(def.manaPool) : '—';
+      case 'reach': return def.reach ? (def.reach / 16).toFixed(1) + ' m' : '—';
+      case 'pierce': return def.pierce ? String(def.pierce) : '—';
+    }
+    return '—';
+  }
+
+  // Compare equipping `candidateDef` in `slot` against what is currently worn.
+  // Returns rows with before/after strings, numeric delta and a tone
+  // ('pos' green, 'neg' red, 'flat' neutral), plus set-bonus notes and the
+  // candidate's skill requirements.
+  function compare(candidateDef, slot, gearDefs, levelFn, opts) {
+    opts = opts || {};
+    const ammoCount = opts.ammoCount;
+    const before = aggregate(gearDefs, { ammoCount: ammoCount });
+    const afterMap = {};
+    for (const k in before.pieces) afterMap[k] = before.pieces[k];
+    if (slot) afterMap[slot] = candidateDef || null;
+    // Respect a zero-count ammo stack: no bonus if none are carried.
+    const afterOpts = { ammoCount: (slot === 'ammo' && ammoCount !== undefined) ? ammoCount : undefined };
+    const after = aggregate(afterMap, afterOpts);
+    const current = slot ? (before.pieces[slot] || null) : null;
+    const rows = [];
+
+    for (let i = 0; i < STAT_DEFS.length; i++) {
+      const d = STAT_DEFS[i];
+      const b = before.stats[d.key] || 0;
+      const a = after.stats[d.key] || 0;
+      const delta = a - b;
+      if (Math.abs(delta) < 1e-6 && b === 0 && a === 0) continue;
+      rows.push({
+        key: d.key, label: d.label,
+        before: b > 0 ? d.fmt(b) : '—', after: a > 0 ? d.fmt(a) : '—',
+        delta: delta, deltaStr: fmtDelta(delta, d.pct),
+        tone: delta > 0.0005 ? 'pos' : (delta < -0.0005 ? 'neg' : 'flat'),
+        pct: d.pct,
+      });
+    }
+
+    // Weapon attack fields (read from the item definitions, not the passive
+    // aggregate) so damage, speed and mana cost deltas show for blades/bows.
+    if (slot === 'weapon' && candidateDef) {
+      const fields = [['damage', 'Damage'], ['fireRate', candidateDef.kind === 'melee' ? 'Swing rate' : 'Cast rate'], ['manaCost', 'Mana cost'], ['manaPool', 'Mana pool'], ['reach', 'Reach']];
+      for (let i = 0; i < fields.length; i++) {
+        const key = fields[i][0];
+        const curV = current && typeof current[key] === 'number' ? current[key] : null;
+        const newV = typeof candidateDef[key] === 'number' ? candidateDef[key] : null;
+        if (curV === null && newV === null) continue;
+        const delta = (newV === null ? 0 : newV) - (curV === null ? 0 : curV);
+        // Lower mana cost is better; everything else is "higher is better".
+        let tone;
+        if (key === 'manaCost') tone = delta < 0 ? 'pos' : (delta > 0 ? 'neg' : 'flat');
+        else tone = delta > 0 ? 'pos' : (delta < 0 ? 'neg' : 'flat');
+        let deltaStr = '0';
+        if (delta !== 0) {
+          const sign = delta > 0 ? '+' : '−';
+          deltaStr = sign + (Math.round(Math.abs(delta) * 10) / 10);
+          if (key === 'fireRate' || key === 'manaCost') deltaStr += ' /s';
+        }
+        rows.push({
+          key: key, label: fields[i][1],
+          before: current ? fmtWeaponRaw(key, current) : '—',
+          after: fmtWeaponRaw(key, candidateDef),
+          delta: delta, deltaStr: deltaStr, tone: tone, pct: false,
+        });
+      }
+    }
+
+    // Set bonus notes: sets touched by this slot's candidate/current piece, or
+    // any set whose active bonus state changes.
+    const setNotes = [];
+    const touched = {};
+    if (candidateDef && candidateDef.setId) touched[candidateDef.setId] = true;
+    if (current && current.setId) touched[current.setId] = true;
+    for (let i = 0; i < after.activeSets.length; i++) {
+      const as = after.activeSets[i];
+      if (touched[as.id] || (before.pieceCounts[as.id] || 0) !== (after.pieceCounts[as.id] || 0)) {
+        const bs = before.activeSets.filter(function (x) { return x.id === as.id; })[0] || null;
+        setNotes.push({
+          id: as.id, name: as.name, color: as.color,
+          piecesBefore: before.pieceCounts[as.id] || 0, piecesAfter: after.pieceCounts[as.id] || 0,
+          bonuses: as.bonuses.map(function (bonus, idx) {
+            const wasActive = bs ? bs.bonuses[idx].active : false;
+            return { pieces: bonus.pieces, label: bonus.label, activeBefore: wasActive, activeAfter: bonus.active, changed: wasActive !== bonus.active };
+          }),
+        });
+      }
+    }
+    // Also note a set the candidate belongs to that isn't worn at all yet.
+    if (candidateDef && candidateDef.setId && !after.pieceCounts[candidateDef.setId]) {
+      // (handled above: after always contains the candidate)
+    }
+
+    const reqRows = requirements(candidateDef, levelFn);
+    const lf = levelFn || defaultLevel;
+    return {
+      slot: slot, candidate: candidateDef || null, current: current,
+      rows: rows, setNotes: setNotes, reqRows: reqRows,
+      compatible: candidateDef ? (slotOf(candidateDef) === slot && meetsReq(candidateDef, lf)) : false,
+      alreadyEquipped: !!(candidateDef && current && current.id === candidateDef.id),
+      before: before, after: after,
+    };
+  }
+
+  RS.Equipment = {
+    SLOT_ORDER: SLOT_ORDER,
+    SLOTS: SLOTS,
+    STAT_DEFS: STAT_DEFS,
+    STAT_MAP: STAT_MAP,
+    CAPS: CAPS,
+    emptyGear: emptyGear,
+    slotOf: slotOf,
+    slotLabel: slotLabel,
+    slotIcon: slotIcon,
+    skillLabel: skillLabel,
+    requirements: requirements,
+    meetsReq: meetsReq,
+    canEquip: canEquip,
+    gearDefsFromIds: gearDefsFromIds,
+    aggregate: aggregate,
+    wornStatRows: wornStatRows,
+    weaponStatRows: weaponStatRows,
+    compare: compare,
+    fmtDelta: fmtDelta,
+    fmtRawStat: fmtRawStat,
+    fmtWeaponRaw: fmtWeaponRaw,
+  };
+})();

@@ -84,24 +84,68 @@
       ['coins', 24], ['scrap_metal', 28], ['wiring', 20], ['ore', 11], ['biogel', 11],
       ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['mana_potion', 7],
       ['ether', 8], ['circuit', 4], ['medkit', 3], ['scimitar', 2.5],
+      // bronze & starter-grade gear
+      ['bronze_helm', 2.2], ['bronze_platebody', 2.0], ['bronze_platelegs', 2.0], ['bronze_shield', 2.0],
+      ['bronze_gauntlets', 1.8], ['bronze_boots', 1.8], ['bronze_blade', 2.4],
+      ['mystic_hood', 1.8], ['mystic_robe', 1.6], ['mystic_boots', 1.6], ['mystic_staff', 1.8],
+      ['leather_coif', 1.8], ['leather_jerkin', 1.6], ['leather_chaps', 1.6], ['leather_boots', 1.6],
+      ['wood_bow', 1.8], ['wood_arrows', 2.4], ['traveler_cape', 1.8],
     ],
     2: [
       ['coins', 16], ['wiring', 14], ['ore', 13], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
       ['circuit', 11], ['coolant', 6], ['rune_storm', 6], ['mana_potion', 8], ['greater_mana', 4],
       ['bandage', 8], ['medkit', 9], ['stim', 3],
       ['vest', 4], ['rig', 2], ['wand', 3], ['sword', 3], ['scimitar', 2.4], ['shortbow', 2.6], ['orb', 2],
+      // iron & arcane gear
+      ['iron_helm', 2.2], ['iron_platebody', 2.0], ['iron_platelegs', 2.0], ['iron_shield', 2.0],
+      ['iron_gauntlets', 1.8], ['iron_boots', 1.8], ['iron_blade', 2.2], ['iron_arrows', 1.8],
+      ['arcane_hood', 1.8], ['arcane_robe', 1.6], ['arcane_robelegs', 1.6], ['arcane_wand', 1.8],
+      ['studded_coif', 1.8], ['studded_jerkin', 1.6], ['studded_chaps', 1.6], ['hunter_bow', 1.6],
+      ['scout_cape', 1.6], ['amulet_power', 1.8], ['ring_luck', 1.6], ['ring_sage', 1.0], ['ring_hawk', 1.0],
     ],
     3: [
       ['coins', 12], ['circuit', 16], ['coolant', 14], ['rare_core', 12], ['ether', 6],
       ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5],
       ['plates', 3], ['exo', 1.5], ['titan', 0.5],
       ['staff', 3.4], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 2.0], ['orb_thunder', 1.6], ['bandage', 5],
+      // steel / mithril / lunar gear
+      ['steel_helm', 1.6], ['steel_platebody', 1.4], ['steel_platelegs', 1.4], ['steel_shield', 1.4],
+      ['steel_gauntlets', 1.2], ['steel_boots', 1.2], ['steel_blade', 1.6],
+      ['mithril_helm', 1.4], ['mithril_platebody', 1.2], ['mithril_platelegs', 1.2], ['mithril_shield', 1.2], ['mithril_blade', 1.2],
+      ['lunar_hood', 1.4], ['lunar_robe', 1.2], ['lunar_robelegs', 1.2], ['lunar_orb', 1.1], ['lunar_gloves', 1.0],
+      ['dragonhide_coif', 1.4], ['dragonhide_jerkin', 1.2], ['dragonhide_chaps', 1.2], ['dragonhide_bow', 1.0],
+      ['warden_cape', 1.0], ['amulet_glory', 1.0], ['amulet_arcane', 1.0], ['ring_might', 1.0],
+      ['ring_sage', 1.0], ['ring_hawk', 1.0], ['ring_ward', 0.8],
+      // set pieces start to appear in the deep
+      ['emberforge_helm', 0.35], ['emberforge_platebody', 0.35], ['emberforge_gauntlets', 0.30],
+      ['astral_concord_hood', 0.25], ['astral_concord_robe', 0.25],
+      ['silverwood_coif', 0.30], ['silverwood_bracers', 0.30],
     ],
     4: [
       ['coins', 9], ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],
       ['greater_mana', 8], ['stim', 6], ['coolant', 8], ['circuit', 8],
       ['exo', 3], ['titan', 1.6], ['plates', 3],
       ['staff_inferno', 2.4], ['staff_void', 1.5], ['staff_tempest', 1.6], ['tome_ruin', 2], ['stormbow', 2],
+      // adamant / rune / astral / ranger gear
+      ['adamant_helm', 1.2], ['adamant_platebody', 1.0], ['adamant_platelegs', 1.0], ['adamant_shield', 1.0], ['adamant_blade', 1.1],
+      ['rune_helm', 1.1], ['rune_platebody', 0.9], ['rune_platelegs', 0.9], ['rune_shield', 0.9], ['rune_blade', 1.0],
+      ['rune_gauntlets', 0.9], ['rune_boots', 0.9], ['rune_arrows', 0.9],
+      ['astral_hood', 1.1], ['astral_robe', 0.9], ['astral_robelegs', 0.9], ['astral_staff', 0.8], ['astral_gloves', 0.8], ['astral_boots', 0.8],
+      ['ranger_coif', 1.1], ['ranger_jerkin', 0.9], ['ranger_chaps', 0.9], ['ranger_bow', 0.8], ['ranger_bracers', 0.8], ['ranger_boots', 0.8],
+      ['seer_cape', 0.9], ['amulet_fury', 0.8], ['amulet_warden', 0.6], ['ring_ward', 0.9], ['dragonscale_cape', 0.6],
+      // named set pieces
+      ['emberforge_helm', 0.6], ['emberforge_platebody', 0.6], ['emberforge_platelegs', 0.6], ['emberforge_gauntlets', 0.6], ['emberforge_boots', 0.6],
+      ['astral_concord_hood', 0.5], ['astral_concord_robe', 0.5], ['astral_concord_legs', 0.5], ['astral_concord_gloves', 0.5], ['astral_concord_boots', 0.5],
+      ['silverwood_coif', 0.5], ['silverwood_jerkin', 0.5], ['silverwood_chaps', 0.5], ['silverwood_bracers', 0.5], ['silverwood_boots', 0.5],
+      // dragon / elite / void tier gear (rare)
+      ['dragon_helm', 0.25], ['dragon_platebody', 0.25], ['dragon_platelegs', 0.25], ['dragon_shield', 0.25], ['dragon_gauntlets', 0.2], ['dragon_boots', 0.2],
+      ['dragon_blade', 0.25], ['dragon_arrows', 0.35],
+      ['wyrmward_helm', 0.16], ['wyrmward_platebody', 0.18], ['wyrmward_platelegs', 0.16], ['wyrmward_shield', 0.16], ['wyrmward_boots', 0.14],
+      ['elite_coif', 0.12], ['elite_jerkin', 0.12], ['elite_chaps', 0.12], ['elite_bow', 0.15], ['elite_boots', 0.12],
+      ['void_hood', 0.10], ['void_robe', 0.10], ['void_robelegs', 0.10], ['void_orb', 0.14], ['void_boots', 0.10],
+      // uniques (fixed relic rolls)
+      ['ring_ashes', 0.25], ['ring_tide', 0.25], ['ring_hunt', 0.25], ['helm_warden', 0.2], ['shield_bastion', 0.2], ['boots_sky', 0.25],
+      ['dragonfire_amulet', 0.12], ['bow_stormeye', 0.12], ['staff_archmage', 0.12], ['blade_oathbreaker', 0.12],
     ],
   };
 
@@ -111,6 +155,21 @@
     ['staff_void', 3.2], ['titan', 2.8], ['staff_inferno', 3.0], ['staff_tempest', 3.0],
     ['stormbow', 3.0], ['exo', 2.6], ['tome_ruin', 2.2], ['orb_thunder', 1.8],
     ['plates', 2.0], ['wand_glacial', 1.5],
+    // dragon / wyrmward / elite tier
+    ['wyrmward_helm', 1.2], ['wyrmward_platebody', 1.6], ['wyrmward_platelegs', 1.2], ['wyrmward_shield', 1.2], ['wyrmward_boots', 1.0],
+    ['dragon_blade', 1.6], ['dragon_platebody', 1.4], ['dragon_helm', 1.2], ['dragon_shield', 1.2], ['dragon_platelegs', 1.2], ['dragon_gauntlets', 1.0], ['dragon_boots', 1.0],
+    ['void_orb', 1.2], ['elite_bow', 1.4], ['astral_staff', 1.6], ['ranger_bow', 1.8],
+    ['rune_blade', 1.2], ['rune_platebody', 1.4], ['adamant_blade', 1.2], ['astral_robe', 1.2],
+    // uniques
+    ['dragonfire_amulet', 1.0], ['ring_ashes', 1.1], ['ring_tide', 1.1], ['ring_hunt', 1.1],
+    ['helm_warden', 1.0], ['shield_bastion', 1.0], ['bow_stormeye', 0.9], ['staff_archmage', 0.9],
+    ['blade_oathbreaker', 0.9], ['boots_sky', 1.0],
+    // named set pieces
+    ['emberforge_helm', 0.9], ['emberforge_platebody', 1.0], ['emberforge_platelegs', 0.9], ['emberforge_gauntlets', 0.8], ['emberforge_boots', 0.8],
+    ['astral_concord_hood', 0.8], ['astral_concord_robe', 0.9], ['astral_concord_legs', 0.8], ['astral_concord_gloves', 0.7], ['astral_concord_boots', 0.7],
+    ['silverwood_coif', 0.8], ['silverwood_jerkin', 0.9], ['silverwood_chaps', 0.8], ['silverwood_bracers', 0.7], ['silverwood_boots', 0.7],
+    // ammo bundles
+    ['rune_arrows', 0.8], ['dragon_arrows', 0.7],
   ];
   const BOSS_CORE_TABLE = [
     ['void_core', 2.4], ['rare_core', 2.6], ['soul_gem', 1.8], ['rune_void', 1.5],
@@ -144,6 +203,12 @@
   function rollQuantity(def, rng, tier) {
     if (!def) return 1;
     if (def.cat === 'weapon' || def.cat === 'armor') return 1;
+    if (def.cat === 'ammo') {
+      // Arrows come in bundles; deep chests hold fuller quivers.
+      const base = tier >= 3 ? 14 : 8;
+      const span = tier >= 3 ? 16 : 10;
+      return base + Math.floor(rng() * span);
+    }
     if (def.id === 'coins') {
       // OSRS-style coin stacks: a handful on low tiers, a purse on high tiers.
       const base = tier >= 3 ? 15 : 6;
@@ -2514,12 +2579,159 @@
     this.maxWeight = PACK_WEIGHT;
     this.items = [];            // backpack stacks [{id, count}]
     this.consumables = [];      // brought-in consumables [{id, count}]
-    this.weaponId = opts.weaponId || 'wand';
-    this.armorId = opts.armorId || null;
+    this.gearIds = {};          // worn gear, slot -> item id
+    this.ammoCount = (typeof opts.ammoCount === 'number' && opts.ammoCount > 0) ? Math.floor(opts.ammoCount) : 0;
+    if (opts.gearIds && typeof opts.gearIds === 'object') {
+      for (const slot in opts.gearIds) if (opts.gearIds[slot]) this.gearIds[slot] = opts.gearIds[slot];
+    } else {
+      if (opts.weaponId) this.gearIds.weapon = opts.weaponId;
+      if (opts.armorId) this.gearIds.body = opts.armorId;
+    }
+    if (!this.gearIds.weapon) this.gearIds.weapon = opts.weaponId || 'wand';
+    if (!this.gearIds.body && opts.armorId) this.gearIds.body = opts.armorId;
+    // Drop unknown ids and keep ammo stack count consistent.
+    for (const slot in this.gearIds) if (!RS.ITEMS[this.gearIds[slot]]) delete this.gearIds[slot];
+    if (this.gearIds.ammo && this.ammoCount <= 0) this.ammoCount = 1;
+    if (!this.gearIds.ammo) this.ammoCount = 0;
+    this.weaponId = this.gearIds.weapon || null;
+    this.armorId = this.gearIds.body || null;
     this.atRisk = opts.atRisk || 0;
     const meds = opts.meds || [];
     for (let i = 0; i < meds.length; i++) mergeStack(this.consumables, meds[i], 1);
   }
+
+  // Sum of worn gear values (ammo stacks count by their stack size).
+  RaidInventory.prototype.gearValue = function () {
+    let v = 0;
+    for (const slot in this.gearIds) {
+      const d = RS.ITEMS[this.gearIds[slot]];
+      if (!d) continue;
+      const mult = slot === 'ammo' ? Math.max(0, this.ammoCount || 0) : 1;
+      v += d.value * mult;
+    }
+    return v;
+  };
+
+  RaidInventory.prototype._syncGearAliases = function () {
+    this.weaponId = this.gearIds.weapon || null;
+    this.armorId = this.gearIds.body || null;
+  };
+
+  RaidInventory.prototype._applyToPlayer = function () {
+    if (this.player && this.player.applyGearDefs) {
+      this.player.applyGearDefs(this.gearIds, this.ammoCount);
+    }
+  };
+
+  // Equip an item from the pack. Handles weapon/armour/accessory/ammo slots,
+  // swapping the previously worn piece back into the pack, and validates the
+  // slot and skill requirements. Returns { ok, msg, slot, id }.
+  RaidInventory.prototype.equipFromPack = function (index) {
+    if (index < 0 || index >= this.items.length) return { ok: false, msg: 'EMPTY SLOT' };
+    const st = this.items[index];
+    const def = RS.ITEMS[st.id];
+    if (!def) return { ok: false, msg: 'UNKNOWN ITEM' };
+    const EQ = RS.Equipment;
+    const slot = EQ ? EQ.slotOf(def) : null;
+    if (!slot) return { ok: false, msg: 'CANNOT EQUIP' };
+    const lf = function (s) { return RS.Skills ? RS.Skills.level(s) : 1; };
+    if (EQ && !EQ.meetsReq(def, lf)) {
+      return { ok: false, msg: 'REQUIRES ' + EQ.requirements(def, lf).filter(function (r) { return !r.ok; }).map(function (r) { return r.label.toUpperCase() + ' ' + r.req; }).join(', ') };
+    }
+    const oldId = this.gearIds[slot] || null;
+    if (oldId === def.id && slot !== 'ammo') return { ok: false, msg: 'ALREADY EQUIPPED' };
+
+    if (slot === 'ammo') {
+      const oldDef = oldId ? RS.ITEMS[oldId] : null;
+      const oldCount = this.ammoCount || 0;
+      const mergeSame = oldId === def.id;
+      // Pack capacity after removing the candidate stack, then adding the old
+      // ammo stack back if it is a different item.
+      const packAfterRemove = this.items.length - 1;
+      const oldWeight = (!mergeSame && oldDef) ? oldDef.weight * oldCount : 0;
+      const newWeight = this.weight() - def.weight * st.count + oldWeight;
+      const oldNeedsSlot = (!mergeSame && oldId) ? 1 : 0;
+      const freeSlots = this.slots - packAfterRemove;
+      if (oldNeedsSlot && freeSlots < oldNeedsSlot) return { ok: false, msg: 'PACK FULL' };
+      if (newWeight > this.maxWeight + 1e-6) return { ok: false, msg: 'PACK TOO HEAVY' };
+      this.items.splice(index, 1);
+      if (mergeSame) {
+        this.ammoCount = oldCount + st.count;
+      } else {
+        if (oldId) this._addRawStack(oldId, oldCount);
+        this.gearIds.ammo = def.id;
+        this.ammoCount = st.count;
+      }
+      this._syncGearAliases();
+      this._applyToPlayer();
+      return { ok: true, slot: slot, id: def.id };
+    }
+
+    const oldDef = oldId ? RS.ITEMS[oldId] : null;
+    if (st.count > 1) {
+      // Stack stays in its slot after decrementing; the old piece needs a free
+      // slot and the net weight change must fit.
+      if (oldDef && this.items.length >= this.slots) return { ok: false, msg: 'PACK FULL' };
+      const netWeight = this.weight() - def.weight + (oldDef ? oldDef.weight : 0);
+      if (oldDef && netWeight > this.maxWeight + 1e-6) return { ok: false, msg: 'PACK TOO HEAVY' };
+    } else if (oldDef) {
+      const netWeight = this.weight() - def.weight + oldDef.weight;
+      if (netWeight > this.maxWeight + 1e-6) return { ok: false, msg: 'PACK TOO HEAVY' };
+    }
+
+    // Apply: consume one from the pack stack.
+    st.count -= 1;
+    if (st.count <= 0) this.items.splice(index, 1);
+    if (oldId) this._addRawStack(oldId, 1);
+    this.gearIds[slot] = def.id;
+    this._syncGearAliases();
+    this._applyToPlayer();
+    return { ok: true, slot: slot, id: def.id };
+  };
+
+  // Add a stack without capacity checking (used for swap-backs already
+  // capacity-checked by the caller). Merges with existing stacks of the same id.
+  RaidInventory.prototype._addRawStack = function (id, count) {
+    const def = RS.ITEMS[id];
+    if (!def || count <= 0) return;
+    const maxStack = def.maxStack || 1;
+    let st = this._stack(id);
+    if (st && st.count + count <= maxStack) { st.count += count; return; }
+    if (st) {
+      const room = maxStack - st.count;
+      if (room > 0) { st.count += room; count -= room; }
+    }
+    while (count > 0 && this.items.length < this.slots) {
+      const take = Math.min(count, maxStack);
+      this.items.push({ id: id, count: take });
+      count -= take;
+    }
+  };
+
+  // Unequip a worn slot back into the pack. The weapon cannot be unequipped
+  // mid-raid (you always carry an implement); every other slot is allowed when
+  // the pack has room. Returns { ok, msg, slot, id }.
+  RaidInventory.prototype.unequipToPack = function (slot) {
+    if (!slot || slot === 'weapon') return { ok: false, msg: 'WEAPON STAYS EQUIPPED' };
+    const id = this.gearIds[slot];
+    if (!id) return { ok: false, msg: 'NOTHING EQUIPPED' };
+    const def = RS.ITEMS[id];
+    if (!def) return { ok: false, msg: 'UNKNOWN ITEM' };
+    if (slot === 'ammo') {
+      const n = Math.max(1, this.ammoCount || 1);
+      if (this.maxFit(id, n) < n) return { ok: false, msg: 'PACK FULL' };
+      this.add(id, n);
+      delete this.gearIds.ammo;
+      this.ammoCount = 0;
+    } else {
+      if (this.maxFit(id, 1) < 1) return { ok: false, msg: 'PACK FULL' };
+      this.add(id, 1);
+      delete this.gearIds[slot];
+    }
+    this._syncGearAliases();
+    this._applyToPlayer();
+    return { ok: true, slot: slot, id: id };
+  };
 
   RaidInventory.prototype.slotsUsed = function () { return this.items.length; };
 
@@ -2611,6 +2823,7 @@
     for (let i = 0; i < this.containers.length; i++) ensureGlint(this.containers[i]);
     this.nodes = world.nodes || (world.nodes = []);
     this.inv = new RaidInventory(opts || {});
+    this.inv.player = player;
     this.search = null;   // { c, t, time, kind: 'container' | 'node' }
     this.near = null;     // nearest interactable container / harvest node
     this.healCd = 0;
@@ -3212,11 +3425,27 @@
     return out;
   }
 
+  // Worn gear stacks only (no consumables), in slot order.
+  function gearPieceStacks(inv) {
+    const stacks = [];
+    const EQ = RS.Equipment;
+    const order = EQ ? EQ.SLOT_ORDER : ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
+    for (let i = 0; i < order.length; i++) {
+      const slot = order[i];
+      const id = inv.gearIds && inv.gearIds[slot];
+      if (!id) continue;
+      const count = slot === 'ammo' ? Math.max(0, inv.ammoCount || 0) : 1;
+      if (count <= 0) continue;
+      stacks.push({ id: id, count: count });
+    }
+    return stacks;
+  }
+
   function gearStacks(inv) {
     const stacks = [];
     for (let i = 0; i < inv.consumables.length; i++) stacks.push(inv.consumables[i]);
-    if (inv.weaponId) stacks.push({ id: inv.weaponId, count: 1 });
-    if (inv.armorId) stacks.push({ id: inv.armorId, count: 1 });
+    const gear = gearPieceStacks(inv);
+    for (let i = 0; i < gear.length; i++) stacks.push(gear[i]);
     return stacks;
   }
 
@@ -3224,8 +3453,8 @@
     const items = [];
     for (let i = 0; i < this.inv.items.length; i++) items.push({ id: this.inv.items[i].id, count: this.inv.items[i].count });
     for (let i = 0; i < this.inv.consumables.length; i++) items.push({ id: this.inv.consumables[i].id, count: this.inv.consumables[i].count });
-    if (this.inv.weaponId) items.push({ id: this.inv.weaponId, count: 1 });
-    if (this.inv.armorId) items.push({ id: this.inv.armorId, count: 1 });
+    const gearPieces = gearPieceStacks(this.inv);
+    for (let i = 0; i < gearPieces.length; i++) items.push({ id: gearPieces[i].id, count: gearPieces[i].count });
     let value = 0, count = 0;
     for (let i = 0; i < items.length; i++) {
       const d = RS.ITEMS[items[i].id];
@@ -3251,7 +3480,7 @@
     let gearValue = 0;
     for (let i = 0; i < gearLost.length; i++) gearValue += gearLost[i].value;
     const packValue = this.inv.carriedValue();
-    const value = this.inv.atRisk + packValue;
+    const value = gearValue + packValue;
     let count = 0;
     for (let i = 0; i < this.inv.items.length; i++) count += this.inv.items[i].count;
     return {

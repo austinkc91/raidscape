@@ -222,7 +222,8 @@
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
       armor: plan.armorDef,
-      reserveBonus: plan.reserveBonus,
+      gearDefs: plan.gearDefs,
+      ammoCount: plan.ammoCount,
     });
     camera = new RS.Camera();
     camera.snap(player.x, player.y);
@@ -232,6 +233,8 @@
     lootSys = new RS.LootSystem(world, player, raid, camera, {
       weaponId: plan.weaponId,
       armorId: plan.armorId,
+      gearIds: plan.gearIds,
+      ammoCount: plan.ammoCount,
       meds: plan.meds,
       atRisk: plan.atRisk,
     });

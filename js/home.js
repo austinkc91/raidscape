@@ -59,6 +59,8 @@
     el.detailStats = document.getElementById('detail-stats');
     el.detailMeta = document.getElementById('detail-meta');
     el.detailActions = document.getElementById('detail-actions');
+    el.detailCompare = document.getElementById('detail-compare');
+    el.compare = document.getElementById('gear-compare');
     el.craftTabCount = document.getElementById('craft-tab-count');
     el.craftLvTag = document.getElementById('craft-lv-tag');
     el.craftHead = document.getElementById('craft-head');
@@ -104,12 +106,33 @@
       if (!cell) return;
       const id = cell.getAttribute('data-item');
       if (state.picking) {
-        if (isCompatible(state.picking, id)) assignPick(id);
+        const info = compatInfo(state.picking, id);
+        if (info.compat) assignPick(id);
         else RS.Audio.deny();
         return;
       }
+      hideCompare();
       openDetail(id);
     });
+    // Hover/focus comparison tooltip (desktop pointers only).
+    function canHover() {
+      return !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+    }
+    el.stashGrid.addEventListener('mouseover', function (e) {
+      if (!canHover()) return;
+      const cell = e.target.closest('[data-item]');
+      if (!cell) { hideCompare(); return; }
+      showCompare(cell);
+    });
+    el.stashGrid.addEventListener('mouseleave', hideCompare);
+    el.stashGrid.addEventListener('focusin', function (e) {
+      if (!canHover()) return;
+      const cell = e.target.closest('[data-item]');
+      if (cell) showCompare(cell);
+    });
+    el.stashGrid.addEventListener('focusout', hideCompare);
+    if (el.stashScroll) el.stashScroll.addEventListener('scroll', hideCompare);
+    window.addEventListener('resize', hideCompare);
     el.loadoutBody.addEventListener('click', function (e) {
       const clear = e.target.closest('[data-clear]');
       if (clear) {
@@ -126,8 +149,14 @@
     });
     el.loadoutBody.addEventListener('keydown', function (e) {
       if (e.code !== 'Enter' && e.code !== 'Space') return;
+      const clear = e.target.closest('[data-clear]');
+      if (clear) {
+        e.preventDefault();
+        clearSlot(clear.getAttribute('data-clear'));
+        return;
+      }
       const slot = e.target.closest('[data-slot]');
-      if (!slot) return;
+      if (!slot || slot !== e.target) return;
       e.preventDefault();
       togglePick(slot.getAttribute('data-slot'));
     });
@@ -142,7 +171,7 @@
     el.detailActions.addEventListener('click', function (e) {
       const b = e.target.closest('[data-detail-act]');
       if (!b || b.disabled) return;
-      detailAction(b.getAttribute('data-detail-act'), b.getAttribute('data-item'));
+      detailAction(b.getAttribute('data-detail-act'), b.getAttribute('data-item'), b.getAttribute('data-slot'));
     });
     window.addEventListener('keydown', function (e) {
       if (e.code !== 'Escape' || !isOpen()) return;
@@ -182,11 +211,27 @@
     return RS.Save.validateLoadout(false);
   }
 
+  function slotOrder() {
+    const EQ = RS.Equipment;
+    return EQ ? EQ.SLOT_ORDER : ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
+  }
+
+  function gearDefsOf(cur) {
+    const EQ = RS.Equipment;
+    return EQ ? EQ.gearDefsFromIds(cur.gear, cur.ammoCount) : {};
+  }
+
+  function gearAggOf(cur) {
+    const EQ = RS.Equipment;
+    return EQ ? EQ.aggregate(cur.gear, { ammoCount: cur.ammoCount }) : null;
+  }
+
   function togglePick(slot) {
     if (state.picking === slot) { cancelPicking(); return; }
     state.picking = slot;
     state.selected = null;
     hideDetail();
+    hideCompare();
     RS.Audio.click();
     if (state.tab !== 'stash') { state.tab = 'stash'; renderTabs(); }
     renderAll();
@@ -200,25 +245,43 @@
   }
 
   function pickLabel(slot) {
-    if (slot === 'weapon') return 'SELECT A WEAPON';
-    if (slot === 'armor') return 'SELECT ARMOR';
-    return 'SELECT A POTION OR SALVE';
+    if (slot === 'med0' || slot === 'med1') return 'SELECT A POTION OR SALVE';
+    const EQ = RS.Equipment;
+    const meta = EQ && EQ.SLOTS[slot] ? EQ.SLOTS[slot] : null;
+    if (!meta) return 'SELECT AN ITEM';
+    return 'SELECT ' + meta.label.toUpperCase() + ' — ' + meta.hint.toUpperCase();
+  }
+
+  function compatInfo(slot, id) {
+    const EQ = RS.Equipment;
+    const def = RS.ITEMS[id];
+    if (!def) return { compat: false, locked: false };
+    if (slot === 'med0' || slot === 'med1') {
+      return { compat: def.cat === 'consumable' && !!def.heal, locked: false };
+    }
+    if (!EQ) return { compat: false, locked: false };
+    const s = EQ.slotOf(def);
+    if (s !== slot) return { compat: false, locked: false };
+    if (!EQ.meetsReq(def, RS.Skills.level)) return { compat: false, locked: true };
+    return { compat: true, locked: false };
   }
 
   function isCompatible(slot, id) {
-    const def = RS.ITEMS[id];
-    if (!def) return false;
-    if (slot === 'weapon') return def.cat === 'weapon';
-    if (slot === 'armor') return def.cat === 'armor';
-    return def.cat === 'consumable' && !!def.heal;
+    return compatInfo(slot, id).compat;
   }
 
   function assignPick(id) {
     const cur = lo();
-    if (state.picking === 'weapon') cur.weapon = id;
-    else if (state.picking === 'armor') cur.armor = id;
-    else if (state.picking === 'med0') cur.meds[0] = id;
-    else if (state.picking === 'med1') cur.meds[1] = id;
+    const EQ = RS.Equipment;
+    const def = RS.ITEMS[id];
+    if (state.picking === 'med0' || state.picking === 'med1') {
+      cur.meds[state.picking === 'med0' ? 0 : 1] = id;
+    } else if (EQ && def) {
+      cur.gear[state.picking] = id;
+      if (state.picking === 'ammo') {
+        cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
+      }
+    }
     RS.Save.setLoadout(cur);
     state.picking = null;
     state.selected = null;
@@ -229,10 +292,12 @@
 
   function clearSlot(slot) {
     const cur = lo();
-    if (slot === 'armor') cur.armor = null;
-    else if (slot === 'med0') cur.meds[0] = null;
+    if (slot === 'med0') cur.meds[0] = null;
     else if (slot === 'med1') cur.meds[1] = null;
-    else if (slot === 'weapon') cur.weapon = null;
+    else if (cur.gear && slot in cur.gear) {
+      cur.gear[slot] = null;
+      if (slot === 'ammo') cur.ammoCount = 0;
+    } else if (slot === 'weapon') cur.gear.weapon = null;
     RS.Save.setLoadout(cur);
     RS.Audio.click();
     renderAll();
@@ -244,41 +309,88 @@
     renderAll();
   }
 
+  function slotHtml(slot, id, cur) {
+    const EQ = RS.Equipment;
+    const meta = EQ && EQ.SLOTS[slot] ? EQ.SLOTS[slot] : { label: slot, short: slot.toUpperCase(), hint: '', icon: 'plus' };
+    const def = id ? RS.ITEMS[id] : null;
+    const picking = state.picking === slot;
+    const count = slot === 'ammo' ? Math.max(1, cur.ammoCount || 1) : 1;
+    const sub = def ? (slot === 'ammo' ? '×' + count + ' · ' + Items.summary(def) : Items.summary(def)) : meta.hint;
+    const clearable = def && slot !== 'weapon';
+    const cls = 'lo-slot eq-slot eq-' + slot + ' ' + (def ? 'filled r-' + def.rarity : 'empty') + (picking ? ' picking' : '');
+    let h = '<div class="' + cls + '" data-slot="' + slot + '" role="button" tabindex="0" aria-label="' + meta.label + (def ? ': ' + def.name : ' slot empty') + '">' +
+      '<div class="lo-slot-label">' + meta.short + '</div>' +
+      '<div class="eq-slot-ico">' + (def ? Items.icon(def.id) : RS.Icons.svg(meta.icon)) + '</div>' +
+      '<div class="lo-slot-name">' + (def ? def.name : 'EMPTY') + '</div>' +
+      '<div class="lo-slot-sub">' + sub + '</div>';
+    if (clearable) h += '<button class="lo-clear" type="button" data-clear="' + slot + '" aria-label="Unequip ' + meta.label + '">' + RS.Icons.svg('close') + '</button>';
+    h += '</div>';
+    return h;
+  }
+
+  function statsHtml(cur) {
+    const EQ = RS.Equipment;
+    if (!EQ) return '';
+    const agg = gearAggOf(cur);
+    const wdef = cur.gear.weapon ? RS.ITEMS[cur.gear.weapon] : null;
+    const wrows = EQ.weaponStatRows(wdef);
+    const arows = EQ.wornStatRows(agg);
+    let h = '<div class="eq-stats">' +
+      '<div class="lo-row-label">COMBAT READOUT <span>' + agg.count + (agg.count === 1 ? ' piece worn' : ' pieces worn') + '</span></div>' +
+      '<div class="eq-stat-grid">';
+    for (let i = 0; i < wrows.length; i++) {
+      h += '<span class="eq-stat w"><em>' + wrows[i].label + '</em><strong>' + wrows[i].value + '</strong></span>';
+    }
+    for (let i = 0; i < arows.length; i++) {
+      h += '<span class="eq-stat"><em>' + arows[i].label + '</em><strong>' + arows[i].value + '</strong></span>';
+    }
+    if (!wrows.length && !arows.length) {
+      h += '<span class="eq-stat empty"><em>No gear worn</em><strong>—</strong></span>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  function setsHtml(cur) {
+    const EQ = RS.Equipment;
+    if (!EQ) return '';
+    const agg = gearAggOf(cur);
+    if (!agg || !agg.activeSets.length) return '';
+    let h = '<div class="eq-sets"><div class="lo-row-label">NAMED SETS</div>';
+    for (let i = 0; i < agg.activeSets.length; i++) {
+      const s = agg.activeSets[i];
+      h += '<div class="eq-set" style="--set:' + s.color + '">' +
+        '<div class="eq-set-head"><strong>' + s.name + '</strong><span>' + s.pieces + ' pieces worn</span></div>' +
+        '<div class="eq-set-bonuses">';
+      for (let b = 0; b < s.bonuses.length; b++) {
+        const bonus = s.bonuses[b];
+        h += '<span class="eq-set-bonus ' + (bonus.active ? 'on' : 'off') + '">' +
+          RS.Icons.svg(bonus.active ? 'check' : 'lock') +
+          '<em>' + bonus.pieces + 'pc</em> ' + bonus.label + '</span>';
+      }
+      h += '</div></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
   function loadoutHtml(cur) {
-    const wdef = cur.weapon ? RS.ITEMS[cur.weapon] : null;
-    const adef = cur.armor ? RS.ITEMS[cur.armor] : null;
     const risk = RS.Save.loadoutValue(cur);
     const hasWeapon = RS.Save.hasAnyWeapon();
-    let h = '';
+    const order = slotOrder();
+    let h = '<div class="eq-doll-wrap">' +
+      '<div class="lo-row-label">EQUIPMENT <span>Tap a slot, then pick a piece from the bank</span></div>' +
+      '<div class="eq-grid">';
+    for (let i = 0; i < order.length; i++) {
+      const slot = order[i];
+      h += slotHtml(slot, cur.gear[slot], cur);
+    }
+    h += '</div></div>';
 
-    // --- weapon slot
-    h += '<div class="lo-slot lo-weapon ' + (wdef ? 'filled r-' + wdef.rarity : 'empty') + (state.picking === 'weapon' ? ' picking' : '') + '" data-slot="weapon" role="button" tabindex="0">' +
-      '<div class="lo-slot-label">WEAPON</div>' +
-      '<div class="lo-slot-main">' +
-        '<div class="lo-slot-ico">' + (wdef ? Items.icon(wdef.id) : RS.Icons.svg('plus')) + '</div>' +
-        '<div class="lo-slot-txt">' +
-          '<div class="lo-slot-name">' + (wdef ? wdef.name : 'NO WEAPON SELECTED') + '</div>' +
-          '<div class="lo-slot-sub">' + (wdef ? Items.summary(wdef) : 'Tap to choose from the bank') + '</div>' +
-        '</div>' +
-        (wdef ? '<div class="lo-slot-val">' + Items.fmtValue(wdef.value) + '</div>' : '') +
-      '</div>' +
-    '</div>';
+    h += statsHtml(cur);
+    h += setsHtml(cur);
 
-    // --- armor slot
-    h += '<div class="lo-slot lo-armor ' + (adef ? 'filled r-' + adef.rarity : 'empty') + (state.picking === 'armor' ? ' picking' : '') + '" data-slot="armor" role="button" tabindex="0">' +
-      '<div class="lo-slot-label">ARMOR</div>' +
-      '<div class="lo-slot-main">' +
-        '<div class="lo-slot-ico">' + (adef ? Items.icon(adef.id) : RS.Icons.svg('plus')) + '</div>' +
-        '<div class="lo-slot-txt">' +
-          '<div class="lo-slot-name">' + (adef ? adef.name : 'NO ARMOR') + '</div>' +
-          '<div class="lo-slot-sub">' + (adef ? Items.summary(adef) : 'Tap to equip armor') + '</div>' +
-        '</div>' +
-        (adef ? '<div class="lo-slot-val">' + Items.fmtValue(adef.value) + '</div>' : '') +
-      '</div>' +
-      (adef ? '<button class="lo-clear" type="button" data-clear="armor" aria-label="Unequip armor">' + RS.Icons.svg('close') + '</button>' : '') +
-    '</div>';
-
-    // --- med slots
+    // med slots
     h += '<div class="lo-row-label">POTIONS &amp; SALVES <span>2 slots · tap HEAL in the raid</span></div><div class="lo-meds">';
     for (let i = 0; i < 2; i++) {
       const id = cur.meds[i];
@@ -298,7 +410,7 @@
     }
     h += '</div>';
 
-    // --- risk (the persistent deploy dock holds the launch button)
+    // risk (the persistent deploy dock holds the launch button)
     h += '<div class="lo-risk">' +
       '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(risk) + '</strong></div>' +
       '<div class="lo-risk-sub">Die or run out the clock and it is all lost. Extract and everything you carry returns to the bank.</div>' +
@@ -311,6 +423,104 @@
       '</div>';
     }
     return h;
+  }
+
+  // ------------------------------------------------------- compare tooltip
+  function compareRowsHtml(cmp, compact) {
+    const EQ = RS.Equipment;
+    const cls = compact ? 'ds-cmp' : 'gc-row';
+    let h = '<div class="' + (compact ? 'ds-compare-rows' : 'gc-rows') + '">';
+    for (let i = 0; i < cmp.rows.length; i++) {
+      const r = cmp.rows[i];
+      h += '<div class="' + cls + ' ' + r.tone + '">' +
+        '<span class="' + (compact ? 'ds-cmp-lbl' : 'gc-lbl') + '">' + r.label + '</span>' +
+        '<span class="' + (compact ? 'ds-cmp-ba' : 'gc-val') + '">' + r.before + ' → ' + r.after + '</span>' +
+        '<strong class="' + (compact ? 'ds-cmp-d' : 'gc-delta') + '">' + r.deltaStr + '</strong>' +
+      '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function setNotesHtml(cmp, compact) {
+    if (!cmp.setNotes || !cmp.setNotes.length) return '';
+    let h = '<div class="' + (compact ? 'ds-set-notes' : 'gc-sets') + '">';
+    for (let i = 0; i < cmp.setNotes.length; i++) {
+      const sn = cmp.setNotes[i];
+      h += '<div class="' + (compact ? 'ds-set-note' : 'gc-set') + '" style="--set:' + sn.color + '">' +
+        '<div class="' + (compact ? 'ds-set-head' : 'gc-set-head') + '"><strong>' + sn.name + '</strong><span>' + sn.piecesBefore + ' → ' + sn.piecesAfter + ' pieces</span></div>';
+      for (let b = 0; b < sn.bonuses.length; b++) {
+        const bonus = sn.bonuses[b];
+        let tone = bonus.activeAfter ? (bonus.changed ? 'gain' : 'on') : (bonus.changed ? 'lost' : 'off');
+        h += '<span class="gc-set-bonus ' + tone + '">' + bonus.pieces + 'pc · ' + bonus.label + '</span>';
+      }
+      h += '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function reqHtml(reqRows, compact) {
+    if (!reqRows || !reqRows.length) return '';
+    let h = '<div class="' + (compact ? 'ds-reqs' : 'gc-reqs') + '">';
+    for (let i = 0; i < reqRows.length; i++) {
+      const q = reqRows[i];
+      h += '<span class="' + (compact ? 'ds-req' : 'gc-req') + ' ' + (q.ok ? 'ok' : 'no') + '">' +
+        (compact ? RS.Icons.svg(q.ok ? 'check' : 'lock') : '') +
+        q.label + ' ' + q.req + ' <em>(have ' + q.have + ')</em></span>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function buildCompareHtml(id) {
+    const EQ = RS.Equipment;
+    const def = RS.ITEMS[id];
+    if (!EQ || !def) return '';
+    const slot = EQ.slotOf(def);
+    if (!slot) return '';
+    const cur = lo();
+    const cmp = EQ.compare(def, slot, cur.gear, RS.Skills.level, { ammoCount: cur.ammoCount });
+    const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
+    const tier = RS.TIERS && RS.TIERS[def.tier] ? RS.TIERS[def.tier].name : '';
+    let h = '<div class="gc-head">' +
+      '<span class="gc-slot">' + EQ.slotLabel(slot) + '</span>' +
+      '<strong class="gc-name" style="color:' + rc.color + '">' + def.name + '</strong>' +
+      (tier ? '<span class="gc-tier">' + tier + '</span>' : '') +
+    '</div>';
+    h += reqHtml(cmp.reqRows, false);
+    const curDef = cmp.current;
+    h += '<div class="gc-now">' + (curDef ? 'Worn: <em>' + curDef.name + '</em>' : 'Slot is empty') + '</div>';
+    h += compareRowsHtml(cmp, false);
+    h += setNotesHtml(cmp, false);
+    return h;
+  }
+
+  function showCompare(cell) {
+    if (!el.compare) return;
+    const id = cell.getAttribute('data-item');
+    const html = buildCompareHtml(id);
+    if (!html) { hideCompare(); return; }
+    el.compare.innerHTML = html;
+    el.compare.classList.remove('hidden');
+    el.compare.setAttribute('aria-hidden', 'false');
+    const r = cell.getBoundingClientRect();
+    const tw = el.compare.offsetWidth;
+    const th = el.compare.offsetHeight;
+    let x = r.right + 10;
+    if (x + tw > window.innerWidth - 8) x = r.left - tw - 10;
+    if (x < 8) x = 8;
+    let y = r.top;
+    if (y + th > window.innerHeight - 8) y = window.innerHeight - th - 8;
+    if (y < 8) y = 8;
+    el.compare.style.left = x + 'px';
+    el.compare.style.top = y + 'px';
+  }
+
+  function hideCompare() {
+    if (!el.compare || el.compare.classList.contains('hidden')) return;
+    el.compare.classList.add('hidden');
+    el.compare.setAttribute('aria-hidden', 'true');
   }
 
   // ------------------------------------------------------------------ stash
@@ -334,10 +544,16 @@
   }
 
   function renderStash() {
+    hideCompare();
     const cur = lo();
     const equipped = {};
-    if (cur.weapon) equipped[cur.weapon] = (equipped[cur.weapon] || 0) + 1;
-    if (cur.armor) equipped[cur.armor] = (equipped[cur.armor] || 0) + 1;
+    const gear = cur.gear || {};
+    for (const slot in gear) {
+      const id = gear[slot];
+      if (!id) continue;
+      const n = slot === 'ammo' ? Math.max(1, cur.ammoCount || 1) : 1;
+      equipped[id] = (equipped[id] || 0) + n;
+    }
     for (let i = 0; i < 2; i++) if (cur.meds[i]) equipped[cur.meds[i]] = (equipped[cur.meds[i]] || 0) + 1;
 
     const all = sortedStash();
@@ -352,15 +568,19 @@
       let cls = 'stash-cell r-' + def.rarity;
       if (state.selected === def.id) cls += ' selected';
       if (equipped[def.id]) cls += ' equipped';
+      let locked = false;
       if (state.picking) {
-        cls += isCompatible(state.picking, def.id) ? ' compat' : ' dim';
+        const info = compatInfo(state.picking, def.id);
+        cls += info.compat ? ' compat' : ' dim';
+        if (info.locked) { cls += ' req-lock'; locked = true; }
       }
       const short = def.short || def.name;
-      h += '<button class="' + cls + '" type="button" data-item="' + def.id + '" aria-label="' + def.name + '">' +
+      h += '<button class="' + cls + '" type="button" data-item="' + def.id + '" aria-label="' + def.name + (locked ? ' — skill requirement not met' : '') + '">' +
         '<span class="sc-ico">' + Items.icon(def.id) + '</span>' +
         '<span class="sc-name">' + short + '</span>' +
         '<span class="sc-count">×' + st.count + '</span>' +
         (equipped[def.id] ? '<span class="sc-eq">' + RS.Icons.svg('check') + '</span>' : '') +
+        (locked ? '<span class="sc-lock">' + RS.Icons.svg('lock') + '</span>' : '') +
       '</button>';
     }
     el.stashGrid.innerHTML = h;
@@ -381,11 +601,24 @@
     if (count <= 0) return;
     state.selected = id;
     RS.Audio.click();
+    hideCompare();
 
+    const EQ = RS.Equipment;
     const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
+    const tier = RS.TIERS && RS.TIERS[def.tier] ? RS.TIERS[def.tier] : null;
+    const slot = EQ ? EQ.slotOf(def) : null;
+    const slotMeta = slot && EQ.SLOTS[slot] ? EQ.SLOTS[slot] : null;
+    const cur = lo();
+    const on = !!(slot && cur.gear[slot] === def.id);
+    const reqOk = EQ ? EQ.meetsReq(def, RS.Skills.level) : true;
+
     el.detail.className = 'detail-sheet r-' + def.rarity;
     el.detailIco.innerHTML = Items.icon(def.id);
-    el.detailRarity.textContent = rc.name.toUpperCase() + ' · ' + Items.catLabel(def).toUpperCase();
+    let rarTxt = rc.name.toUpperCase();
+    if (tier) rarTxt += ' · ' + tier.name.toUpperCase() + ' TIER';
+    if (slotMeta) rarTxt += ' · ' + slotMeta.label.toUpperCase();
+    else rarTxt += ' · ' + Items.catLabel(def).toUpperCase();
+    el.detailRarity.textContent = rarTxt;
     el.detailRarity.style.color = rc.color;
     el.detailName.textContent = def.name;
     el.detailSub.textContent = Items.summary(def);
@@ -398,19 +631,32 @@
     }
     el.detailStats.innerHTML = sh;
 
+    // Comparison against what is worn in this slot (or a note for an empty slot).
+    if (el.detailCompare) {
+      let ch = '';
+      if (slot && EQ) {
+        const cmp = EQ.compare(def, slot, cur.gear, RS.Skills.level, { ammoCount: cur.ammoCount });
+        ch += '<div class="lo-row-label">COMPARE WITH WORN <span>' + (cmp.current ? cmp.current.name : 'slot empty') + '</span></div>';
+        ch += reqHtml(cmp.reqRows, true);
+        ch += compareRowsHtml(cmp, true);
+        ch += setNotesHtml(cmp, true);
+      }
+      el.detailCompare.innerHTML = ch;
+      el.detailCompare.classList.toggle('hidden', !ch);
+    }
+
     el.detailMeta.innerHTML =
       '<span>In bank <strong>×' + count + '</strong></span>' +
       '<span>Value <strong>' + Items.fmtValue(def.value) + '</strong> each</span>' +
       '<span>Weight <strong>' + Items.fmtWeight(def.weight) + '</strong> each</span>';
 
-    const cur = lo();
     let ah = '';
-    if (def.cat === 'weapon') {
-      const on = cur.weapon === def.id;
-      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="' + (on ? 'unequip-weapon' : 'equip-weapon') + '" data-item="' + def.id + '">' + (on ? 'Unequip weapon' : 'Equip weapon') + '</button>';
-    } else if (def.cat === 'armor') {
-      const on = cur.armor === def.id;
-      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="' + (on ? 'unequip-armor' : 'equip-armor') + '" data-item="' + def.id + '">' + (on ? 'Unequip armor' : 'Equip armor') + '</button>';
+    if (slot && EQ) {
+      const ammoQty = Math.min(count, def.maxStack || 99);
+      let label = on ? 'Unequip ' + EQ.slotLabel(slot).toLowerCase() : 'Equip ' + EQ.slotLabel(slot).toLowerCase();
+      if (!on && slot === 'ammo') label = 'Equip ammo ×' + ammoQty;
+      if (!on && !reqOk) label = 'Requirement not met';
+      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '"' + (!on && !reqOk ? ' disabled' : '') + '>' + label + '</button>';
     } else if (def.cat === 'consumable' && def.heal) {
       const free = !cur.meds[0] || !cur.meds[1];
       const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
@@ -440,14 +686,20 @@
     renderStash();
   }
 
-  function detailAction(act, id) {
+  function detailAction(act, id, slot) {
     if (act === 'close-detail') { closeDetail(); return; }
     const cur = lo();
-    if (act === 'equip-weapon') cur.weapon = id;
-    else if (act === 'unequip-weapon') cur.weapon = null;
-    else if (act === 'equip-armor') cur.armor = id;
-    else if (act === 'unequip-armor') cur.armor = null;
-    else if (act === 'add-med') {
+    if (act === 'equip-gear') {
+      if (!slot || !RS.Equipment || !RS.ITEMS[id]) return;
+      const def = RS.ITEMS[id];
+      if (!RS.Equipment.meetsReq(def, RS.Skills.level)) { RS.Audio.deny(); return; }
+      cur.gear[slot] = id;
+      if (slot === 'ammo') cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
+    } else if (act === 'unequip-gear') {
+      if (!slot) return;
+      cur.gear[slot] = null;
+      if (slot === 'ammo') cur.ammoCount = 0;
+    } else if (act === 'add-med') {
       if (!cur.meds[0]) cur.meds[0] = id;
       else if (!cur.meds[1]) cur.meds[1] = id;
     } else if (act === 'remove-med') {
@@ -657,11 +909,14 @@
   }
 
   function renderDock(cur) {
-    const wdef = cur.weapon ? RS.ITEMS[cur.weapon] : null;
+    const gear = cur.gear || {};
+    let pieces = 0;
+    for (const s in gear) if (gear[s]) pieces++;
+    const wdef = gear.weapon ? RS.ITEMS[gear.weapon] : null;
     const ready = !!wdef;
     if (el.dockRisk) el.dockRisk.textContent = Items.fmtValue(RS.Save.loadoutValue(cur));
     if (el.dockGear) {
-      el.dockGear.textContent = ready ? wdef.name : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in stash');
+      el.dockGear.textContent = ready ? wdef.name + (pieces > 1 ? ' · ' + pieces + ' pieces' : ' · 1 piece') : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in stash');
       el.dockGear.classList.toggle('none', !ready);
     }
     if (el.dockContract) {
@@ -719,6 +974,7 @@
   }
 
   function renderAll() {
+    hideCompare();
     renderTop();
     renderFilters();
     renderBanner();

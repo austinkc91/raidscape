@@ -3,12 +3,19 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || { clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); } };
   const KEY = 'raidscape.save';
-  const VERSION = 14;
+  const VERSION = 15;
   const ONBOARDING_STEPS = ['move', 'attack', 'loot', 'extract'];
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
   const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
+
+  function emptyGearMap() {
+    const g = {};
+    const order = RS.Equipment ? RS.Equipment.SLOT_ORDER : ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
+    for (let i = 0; i < order.length; i++) g[order[i]] = null;
+    return g;
+  }
 
   function defaultSkills() {
     const out = {};
@@ -22,7 +29,16 @@
     { id: 'wand', count: 1 },
     { id: 'scimitar', count: 1 },
     { id: 'sword', count: 1 },
+    { id: 'bronze_blade', count: 1 },
+    { id: 'wood_bow', count: 1 },
+    { id: 'wood_arrows', count: 20 },
     { id: 'vest', count: 1 },
+    { id: 'bronze_helm', count: 1 },
+    { id: 'bronze_shield', count: 1 },
+    { id: 'bronze_platelegs', count: 1 },
+    { id: 'bronze_boots', count: 1 },
+    { id: 'leather_boots', count: 1 },
+    { id: 'traveler_cape', count: 1 },
     { id: 'mana_potion', count: 2 },
     { id: 'bandage', count: 3 },
     { id: 'medkit', count: 1 },
@@ -33,7 +49,15 @@
     { id: 'biogel', count: 2 },
     { id: 'coins', count: 50 },
   ];
-  const STARTER_LOADOUT = { weapon: 'staff', armor: 'vest', meds: ['bandage', null] };
+  const STARTER_LOADOUT = {
+    gear: {
+      head: 'bronze_helm', cape: 'traveler_cape', neck: null, weapon: 'staff',
+      shield: 'bronze_shield', body: 'vest', legs: 'bronze_platelegs', gloves: null,
+      boots: 'leather_boots', ring: null, ammo: null,
+    },
+    ammoCount: 0,
+    meds: ['bandage', null],
+  };
 
   // Old industrial-era ids that map cleanly onto a fantasy equivalent. Any
   // firearm/ammo id not listed here is simply dropped by sanitizeStacks, and a
@@ -53,12 +77,29 @@
     { id: 'staff', count: 1 },
     { id: 'wand', count: 1 },
     { id: 'sword', count: 1 },
+    { id: 'bronze_helm', count: 1 },
+    { id: 'bronze_shield', count: 1 },
+    { id: 'bronze_platelegs', count: 1 },
+    { id: 'bronze_boots', count: 1 },
+    { id: 'traveler_cape', count: 1 },
     { id: 'mana_potion', count: 2 },
     { id: 'bandage', count: 2 },
   ];
 
   function cloneStarter() {
     return STARTER_STASH.map(function (s) { return { id: s.id, count: s.count }; });
+  }
+
+  function starterLoadout() {
+    const g = emptyGearMap();
+    for (const k in STARTER_LOADOUT.gear) g[k] = STARTER_LOADOUT.gear[k];
+    return {
+      gear: g,
+      ammoCount: STARTER_LOADOUT.ammoCount,
+      meds: STARTER_LOADOUT.meds.slice(),
+      weapon: STARTER_LOADOUT.gear.weapon,
+      armor: STARTER_LOADOUT.gear.body,
+    };
   }
 
   function defaults() {
@@ -73,7 +114,7 @@
       discoveries: {},
       onboarding: freshOnboarding(),
       stash: cloneStarter(),
-      loadout: { weapon: STARTER_LOADOUT.weapon, armor: STARTER_LOADOUT.armor, meds: STARTER_LOADOUT.meds.slice() },
+      loadout: starterLoadout(),
     };
   }
 
@@ -140,43 +181,97 @@
     return !!def && def.cat === 'consumable' && (!!def.heal || !!def.restoreMana);
   }
 
-  // Derive a loadout that is actually backed by the stash. Each pick reserves
-  // its items so the same stack can't be equipped twice.
-  function normalizeLoadout(stash, lo) {
-    const out = { weapon: null, armor: null, meds: [null, null] };
+  function runtimeLevel(id) {
+    return RS.Skills && RS.Skills.level ? RS.Skills.level(id) : 1;
+  }
+
+  function migrateLevel(out, skill) {
+    const tbl = RS.XP_TABLE;
+    if (!tbl) return 1;
+    const max = RS.Skills ? RS.Skills.MAX_LEVEL : 99;
+    let xp = 0;
+    if (out.skills && out.skills[skill]) xp = out.skills[skill].xp || 0;
+    for (let l = max; l >= 1; l--) if (xp >= tbl[l]) return l;
+    return 1;
+  }
+
+  function slotOrder() {
+    if (RS.Equipment) return RS.Equipment.SLOT_ORDER;
+    return ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
+  }
+
+  // Derive a loadout that is actually backed by the stash and satisfies the
+  // skill requirements of every piece. Each pick reserves its items so the
+  // same stack can't be equipped twice (ammo reserves its stack count).
+  function normalizeLoadout(stash, lo, levelFn) {
+    const lf = levelFn || runtimeLevel;
+    const EQ = RS.Equipment;
+    const out = { gear: emptyGearMap(), ammoCount: 0, meds: [null, null], weapon: null, armor: null };
     if (!lo || typeof lo !== 'object') return out;
     const counts = {};
-    for (let i = 0; i < stash.length; i++) counts[stash[i].id] = stash[i].count;
+    for (let i = 0; i < stash.length; i++) counts[stash[i].id] = (counts[stash[i].id] || 0) + stash[i].count;
     const used = {};
-    function canUse(id, cat) {
-      const def = itemDef(id);
-      if (!def || def.cat !== cat) return false;
-      return (counts[id] || 0) - (used[id] || 0) >= 1;
+    function avail(id, need) { return (counts[id] || 0) - (used[id] || 0) >= need; }
+    function reserve(id, need) { used[id] = (used[id] || 0) + need; }
+
+    // Accept the new slot map, plus legacy weapon/armor fields from v14 saves.
+    const map = {};
+    if (lo.gear && typeof lo.gear === 'object') {
+      for (const k in lo.gear) map[k] = lo.gear[k];
     }
-    if (lo.weapon && canUse(lo.weapon, 'weapon')) { out.weapon = lo.weapon; used[lo.weapon] = 1; }
-    if (lo.armor && canUse(lo.armor, 'armor')) { out.armor = lo.armor; used[lo.armor] = 1; }
+    if (!map.weapon && lo.weapon) map.weapon = lo.weapon;
+    if (!map.body && lo.armor) map.body = lo.armor;
+
+    const slots = slotOrder();
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const id = map[slot];
+      const def = itemDef(id);
+      if (!def) continue;
+      if (EQ && EQ.slotOf(def) !== slot) continue;
+      if (EQ && !EQ.meetsReq(def, lf)) continue;
+      if (slot === 'ammo') {
+        let n = Math.floor(num(lo.ammoCount, 0));
+        if (n <= 0) n = 1;
+        n = Math.min(n, def.maxStack || 99);
+        if (!avail(id, n)) continue;
+        out.gear[slot] = id;
+        out.ammoCount = n;
+        reserve(id, n);
+      } else {
+        if (!avail(id, 1)) continue;
+        out.gear[slot] = id;
+        reserve(id, 1);
+      }
+    }
     if (Array.isArray(lo.meds)) {
       for (let i = 0; i < 2; i++) {
         const id = lo.meds[i];
         const def = itemDef(id);
-        if (usableConsumable(def) && canUse(id, 'consumable')) {
+        if (usableConsumable(def) && avail(id, 1)) {
           out.meds[i] = id;
-          used[id] = (used[id] || 0) + 1;
+          reserve(id, 1);
         }
       }
     }
+    out.weapon = out.gear.weapon;
+    out.armor = out.gear.body;
     return out;
   }
 
-  function bestWeaponId(stash) {
+  function bestWeaponId(stash, levelFn, used) {
+    const lf = levelFn || runtimeLevel;
+    const EQ = RS.Equipment;
     const order = RS.RARITY_ORDER || [];
     let bestId = null;
     let bestScore = -Infinity;
     for (let i = 0; i < stash.length; i++) {
       const s = stash[i];
       if (!s || s.count <= 0) continue;
+      if (used && (used[s.id] || 0) >= s.count) continue;
       const def = itemDef(s.id);
       if (!def || def.cat !== 'weapon') continue;
+      if (EQ && !EQ.meetsReq(def, lf)) continue;
       const rank = Math.max(0, order.indexOf(def.rarity));
       const score = rank * 1000000 + (def.value || 0);
       if (score > bestScore) { bestScore = score; bestId = def.id; }
@@ -184,17 +279,56 @@
     return bestId;
   }
 
-  function fillLoadoutDefaults(stash, lo) {
-    if (!lo.weapon) {
-      const best = bestWeaponId(stash);
-      if (best) lo.weapon = best;
+  // Fill empty loadout slots with the best compatible gear from the stash
+  // (weapon first, then head/shield/body/legs/boots/cape/neck/gloves/ring and
+  // finally healing supplies). Ammo is never auto-filled.
+  function fillLoadoutDefaults(stash, lo, levelFn) {
+    const lf = levelFn || runtimeLevel;
+    const EQ = RS.Equipment;
+    const order = RS.RARITY_ORDER || [];
+    if (!lo.gear) lo.gear = emptyGearMap();
+    if (typeof lo.ammoCount !== 'number' || !isFinite(lo.ammoCount)) lo.ammoCount = 0;
+    if (!lo.meds) lo.meds = [null, null];
+    const counts = {};
+    for (let i = 0; i < stash.length; i++) counts[stash[i].id] = (counts[stash[i].id] || 0) + stash[i].count;
+    const used = {};
+    for (const slot in lo.gear) {
+      const id = lo.gear[slot];
+      if (!id) continue;
+      const need = slot === 'ammo' ? Math.max(1, Math.floor(lo.ammoCount || 0)) : 1;
+      used[id] = (used[id] || 0) + need;
+    }
+    for (let i = 0; i < 2; i++) if (lo.meds[i]) used[lo.meds[i]] = (used[lo.meds[i]] || 0) + 1;
+    function free(id) { return (counts[id] || 0) - (used[id] || 0) >= 1; }
+
+    function pickBest(slot) {
+      let bestId = null, bestScore = -Infinity;
+      for (let i = 0; i < stash.length; i++) {
+        const s = stash[i];
+        if (!s || s.count <= 0 || !free(s.id)) continue;
+        const def = itemDef(s.id);
+        if (!def) continue;
+        if (EQ && EQ.slotOf(def) !== slot) continue;
+        if (EQ && !EQ.meetsReq(def, lf)) continue;
+        const rank = Math.max(0, order.indexOf(def.rarity));
+        const score = rank * 1000000 + (def.value || 0);
+        if (score > bestScore) { bestScore = score; bestId = def.id; }
+      }
+      return bestId;
+    }
+
+    if (!lo.gear.weapon) {
+      const best = bestWeaponId(stash, lf, used);
+      if (best) { lo.gear.weapon = best; used[best] = (used[best] || 0) + 1; }
+    }
+    const fillSlots = ['head', 'shield', 'body', 'legs', 'boots', 'cape', 'neck', 'gloves', 'ring'];
+    for (let i = 0; i < fillSlots.length; i++) {
+      const slot = fillSlots[i];
+      if (lo.gear[slot]) continue;
+      const best = pickBest(slot);
+      if (best) { lo.gear[slot] = best; used[best] = (used[best] || 0) + 1; }
     }
     if (!lo.meds[0] || !lo.meds[1]) {
-      const counts = {};
-      for (let i = 0; i < stash.length; i++) counts[stash[i].id] = stash[i].count;
-      const used = {};
-      if (lo.meds[0]) used[lo.meds[0]] = 1;
-      if (lo.meds[1]) used[lo.meds[1]] = 1;
       for (let i = 0; i < 2; i++) {
         if (lo.meds[i]) continue;
         // Prefer healing supplies, then mana supplies, then anything consumable.
@@ -204,13 +338,14 @@
             const def = itemDef(stash[k].id);
             if (!usableConsumable(def)) continue;
             if (pass === 0 && !def.heal) continue;
-            const avail = (counts[stash[k].id] || 0) - (used[stash[k].id] || 0);
-            if (avail >= 1) { pick = stash[k].id; break; }
+            if (free(stash[k].id)) { pick = stash[k].id; break; }
           }
         }
         if (pick) { lo.meds[i] = pick; used[pick] = (used[pick] || 0) + 1; }
       }
     }
+    lo.weapon = lo.gear.weapon;
+    lo.armor = lo.gear.body;
     return lo;
   }
 
@@ -320,9 +455,10 @@
       }
     }
 
+    const migLevel = function (skill) { return migrateLevel(out, skill); };
     const lo = raw.loadout && typeof raw.loadout === 'object' ? raw.loadout : null;
-    if (lo) out.loadout = fillLoadoutDefaults(out.stash, normalizeLoadout(out.stash, lo));
-    else if (hadStash) out.loadout = fillLoadoutDefaults(out.stash, { weapon: null, armor: null, meds: [null, null] });
+    if (lo) out.loadout = fillLoadoutDefaults(out.stash, normalizeLoadout(out.stash, lo, migLevel), migLevel);
+    else if (hadStash) out.loadout = fillLoadoutDefaults(out.stash, { gear: emptyGearMap(), ammoCount: 0, meds: [null, null] }, migLevel);
     // else: keep starter defaults (valid against starter stash)
 
     // Lore journals already read (id -> true). Unknown junk is dropped and the
@@ -587,23 +723,34 @@
 
   // ---------------------------------------------------------- loadout api
   function validateLoadout(commit) {
-    const lo = normalizeLoadout(data.stash, data.loadout);
+    const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
     if (commit) data.loadout = lo;
     return lo;
   }
 
   function setLoadout(lo) {
-    data.loadout = normalizeLoadout(data.stash, lo);
+    data.loadout = normalizeLoadout(data.stash, lo, runtimeLevel);
     save();
     return data.loadout;
   }
 
   function loadoutValue(lo) {
+    if (!lo) return 0;
     let v = 0;
-    function add(id) { const d = itemDef(id); if (d) v += d.value; }
-    if (lo.weapon) add(lo.weapon);
-    if (lo.armor) add(lo.armor);
-    for (let i = 0; i < 2; i++) if (lo.meds[i]) add(lo.meds[i]);
+    if (lo.gear) {
+      for (const slot in lo.gear) {
+        const d = itemDef(lo.gear[slot]);
+        if (!d) continue;
+        const mult = slot === 'ammo' ? Math.max(0, Math.floor(lo.ammoCount || 1)) : 1;
+        v += d.value * mult;
+      }
+    } else {
+      if (lo.weapon) { const d = itemDef(lo.weapon); if (d) v += d.value; }
+      if (lo.armor) { const d = itemDef(lo.armor); if (d) v += d.value; }
+    }
+    for (let i = 0; i < 2; i++) {
+      if (lo.meds && lo.meds[i]) { const d = itemDef(lo.meds[i]); if (d) v += d.value; }
+    }
     return v;
   }
 
@@ -619,11 +766,11 @@
   // can never soft-lock the player out of raiding.
   function claimEmergencyIssue() {
     if (hasAnyWeapon()) return false;
-    addToStash([{ id: 'wand', count: 1 }, { id: 'mana_potion', count: 2 }, { id: 'bandage', count: 2 }], true);
-    const lo = validateLoadout(false);
-    if (!lo.weapon) lo.weapon = 'wand';
-    if (!lo.meds[0]) lo.meds[0] = 'bandage';
-    data.loadout = normalizeLoadout(data.stash, lo);
+    const kit = [];
+    for (let i = 0; i < RESCUE_KIT.length; i++) kit.push({ id: RESCUE_KIT[i].id, count: RESCUE_KIT[i].count });
+    addToStash(kit, true);
+    const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
+    data.loadout = fillLoadoutDefaults(data.stash, lo, runtimeLevel);
     save();
     return true;
   }
@@ -633,12 +780,17 @@
   // Redeploy / debug deploy can start another raid without a trip through the
   // loadout picker. Never touches a valid equipped weapon.
   function autoEquip() {
-    const lo = normalizeLoadout(data.stash, data.loadout);
-    if (!lo.weapon) {
-      const best = bestWeaponId(data.stash);
-      if (best) lo.weapon = best;
+    const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
+    if (!lo.gear.weapon) {
+      const used = {};
+      for (const slot in lo.gear) {
+        const id = lo.gear[slot];
+        if (id) used[id] = (used[id] || 0) + (slot === 'ammo' ? Math.max(1, lo.ammoCount || 1) : 1);
+      }
+      const best = bestWeaponId(data.stash, runtimeLevel, used);
+      if (best) lo.gear.weapon = best;
     }
-    data.loadout = fillLoadoutDefaults(data.stash, lo);
+    data.loadout = fillLoadoutDefaults(data.stash, lo, runtimeLevel);
     save();
     return data.loadout;
   }
@@ -646,22 +798,38 @@
   // Validate the loadout, take it out of the stash and return everything the
   // raid needs. Returns null when there is no weapon to deploy with.
   function prepareDeploy() {
-    const lo = normalizeLoadout(data.stash, data.loadout);
-    if (!lo.weapon) return null;
-    const wdef = RS.ITEMS[lo.weapon];
-    const armorDef = lo.armor ? RS.ITEMS[lo.armor] : null;
-    removeFromStash(lo.weapon, 1);
-    if (lo.armor) removeFromStash(lo.armor, 1);
+    const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
+    const gear = lo.gear;
+    if (!gear.weapon) return null;
+    const wdef = RS.ITEMS[gear.weapon];
+    const armorDef = gear.body ? RS.ITEMS[gear.body] : null;
+    const gearIds = {};
+    const order = slotOrder();
+    for (let i = 0; i < order.length; i++) {
+      const slot = order[i];
+      if (gear[slot]) gearIds[slot] = gear[slot];
+    }
+    for (let i = 0; i < order.length; i++) {
+      const slot = order[i];
+      const id = gear[slot];
+      if (!id) continue;
+      const need = slot === 'ammo' ? Math.max(1, lo.ammoCount || 0) : 1;
+      removeFromStash(id, need);
+    }
     const meds = [];
     for (let i = 0; i < 2; i++) {
       if (lo.meds[i]) { removeFromStash(lo.meds[i], 1); meds.push(lo.meds[i]); }
     }
     save();
+    const gearDefs = RS.Equipment ? RS.Equipment.gearDefsFromIds(gearIds, lo.ammoCount) : {};
     return {
-      weaponId: lo.weapon,
+      weaponId: gear.weapon,
       weaponDef: wdef,
-      armorId: lo.armor,
+      armorId: gear.body,
       armorDef: armorDef,
+      gearIds: gearIds,
+      gearDefs: gearDefs,
+      ammoCount: lo.ammoCount || 0,
       meds: meds,
       atRisk: loadoutValue(lo),
     };
