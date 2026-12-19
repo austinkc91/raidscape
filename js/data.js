@@ -701,18 +701,144 @@
   ];
 
   // Signpost-style crossroads markers where lanes fork. Each is a tinted
-  // timber post with a cross-arm board, placed beside the fork.
+  // timber post with two arrow boards, turned so the boards point along the
+  // two lanes meeting at the fork. `sign` gives the destination words painted
+  // on the boards (first = left/upper board, second = right/lower board).
   RS.CROSSROADS = [
-    { name: 'Drop Point', x: 12040, y: 8250 },
-    { name: 'East Bridge', x: 5488, y: 5958 },
-    { name: 'West Bridge', x: 4784, y: 5960 },
-    { name: 'North Fork', x: 11760, y: 1800 },
-    { name: 'East Fork', x: 21520, y: 7870 },
-    { name: 'South Fork', x: 11330, y: 11750 },
-    { name: 'Lumber Fork', x: 3700, y: 3035 },
-    { name: 'Mill Fork', x: 14820, y: 3720 },
-    { name: 'Chapel Fork', x: 19456, y: 11736 },
-    { name: 'Stilt Fork', x: 11514, y: 10894 },
+    { name: 'Drop Point', x: 12040, y: 8250, sign: ['Moon Gate', 'River Bridge'] },
+    { name: 'East Bridge', x: 5488, y: 5958, sign: ['Westwood', 'Lumber'] },
+    { name: 'West Bridge', x: 4784, y: 5960, sign: ['Lumber', 'Wizard Tower'] },
+    { name: 'North Fork', x: 11760, y: 1800, sign: ['Haunted Mill', 'Reliquary'] },
+    { name: 'East Fork', x: 21520, y: 7870, sign: ['Emberwatch', 'Ruined Chapel'] },
+    { name: 'South Fork', x: 11330, y: 11750, sign: ['Ashen Gate', 'Ossuary'] },
+    { name: 'Lumber Fork', x: 3700, y: 3035, sign: ['Oldwood Gate', 'Wizard Tower'] },
+    { name: 'Mill Fork', x: 14820, y: 3720, sign: ['Haunted Mill', 'Wolf Matriarch'] },
+    { name: 'Chapel Fork', x: 19456, y: 11736, sign: ['Duskwood Gate', 'Emberwatch'] },
+    { name: 'Stilt Fork', x: 11514, y: 10894, sign: ['Stilt Village', 'Mirefen Gate'] },
+  ];
+
+  // Winding tributary creeks feeding the Whispering Woods river and Silverwater
+  // lake. Each creek is an impassable stream channel crossed by wooden
+  // footbridges where a lane or trail meets it. `halfWidth` is the blocked
+  // water channel; `shore` is the muddy bank band. `bridges` carry the crossing
+  // point, the lane heading (angle = atan2(dy, dx) along the road) and deck size.
+  RS.CREEKS = [
+    {
+      id: 'toll', name: 'Toll Creek', halfWidth: 52, shore: 26,
+      points: [
+        [16800, 900], [16300, 1300], [16100, 1600], [16050, 1900],
+        [15500, 2400], [14980, 2720], [14450, 3600], [13000, 4650],
+        [11750, 5050], [10400, 5400], [9000, 5700], [7600, 5500],
+        [6500, 5000], [5800, 5120],
+      ],
+      bridges: [
+        { x: 16086, y: 1684, angle: -0.0083, length: 150, width: 120 }, // Reliquary Road
+        { x: 14991, y: 2713, angle: 0.6747,  length: 150, width: 120 }, // Mill Road
+        { x: 11750, y: 5050, angle: -1.5247, length: 150, width: 120 }, // North lane
+      ],
+    },
+    {
+      id: 'fen', name: 'Fen Brook', halfWidth: 52, shore: 26,
+      points: [
+        [600, 14000], [2200, 13750], [3800, 13550], [4750, 13500],
+        [4900, 13193], [5100, 12950], [5400, 12300], [5550, 11400],
+        [5750, 10600], [5860, 10150],
+      ],
+      bridges: [
+        { x: 4900, y: 13193, angle: -2.9987, length: 150, width: 120 }, // Sunken Hollow trail
+      ],
+    },
+    {
+      id: 'silver', name: 'Silver Run', halfWidth: 52, shore: 26,
+      points: [
+        [21900, 11800], [21200, 12300], [20700, 12800], [20350, 13350],
+        [19700, 13650], [19050, 13760], [18800, 14000],
+      ],
+      bridges: [
+        { x: 20318.5, y: 13364.6, angle: 1.349, length: 150, width: 120 }, // Duskwood Road
+      ],
+    },
+  ];
+
+  // Roadside points of interest tucked along lanes, clearings and shores.
+  // `kind`: cart (abandoned cart), arch (stone arch), pasture (fenced pen
+  // with hay and trough), dock (fishing dock), lookout (hilltop lookout ruin).
+  // Placement keeps each well clear of lanes so the prop flanks the road and
+  // the approach stays walkable.
+  RS.POIS = [
+    // Abandoned carts beside the lanes.
+    { kind: 'cart', name: 'Abandoned Cart', x: 13080, y: 8150, rot: 0.35 },
+    { kind: 'cart', name: 'Abandoned Cart', x: 8920, y: 8410, rot: -0.6 },
+    { kind: 'cart', name: 'Abandoned Cart', x: 16350, y: 8190, rot: 0.15 },
+    { kind: 'cart', name: 'Abandoned Cart', x: 18900, y: 11730, rot: 0.9 },
+    { kind: 'cart', name: 'Abandoned Cart', x: 6220, y: 6000, rot: 1.05 },
+    // Stone arches spanning the roads (walk-through gateways with stone piers
+    // flanking the lane). `rot` turns the span across the road direction.
+    { kind: 'arch', name: 'Old Stone Arch', x: 14020, y: 7926, rot: 1.5477 },
+    { kind: 'arch', name: 'Old Stone Arch', x: 8100, y: 7966, rot: -1.1468 },
+    { kind: 'arch', name: 'Old Stone Arch', x: 11745, y: 5420, rot: 0.0461 },
+    { kind: 'arch', name: 'Old Stone Arch', x: 18500, y: 8013, rot: -1.592 },
+    // Fenced pasture pens near the towns and lanes, each with a short spur
+    // trail to the road network.
+    { kind: 'pasture', name: 'Lumber Pasture', x: 4150, y: 3830, rot: 0.1,
+      trail: [[3800, 4200], [3900, 3980], [4019, 3817]] },
+    { kind: 'pasture', name: 'Stilt Pasture', x: 7400, y: 11680, rot: -0.08,
+      trail: [[6900, 11280], [7150, 11450], [7268, 11690]] },
+    { kind: 'pasture', name: 'Spawn Pasture', x: 13600, y: 8170, rot: 0.05,
+      trail: [[13600, 7938], [13580, 8050], [13468, 8163]] },
+    // Fishing docks on the lake and river shore. The anchor sits at the water's
+    // edge and the pier extends over the water along local -X (so rot points
+    // the pier toward the water). Trail ends at the shore landing steps.
+    { kind: 'dock', name: 'Silverwater Dock', x: 18500, y: 14830, rot: 1.5708,
+      trail: [[18500, 15180], [18500, 14830]] },
+    { kind: 'dock', name: 'Riverbank Dock', x: 4690, y: 8000, rot: 3.1416,
+      trail: [[5032, 5522], [4750, 5900], [4650, 6400], [4500, 7000], [4600, 7600], [4690, 8000]] },
+    // Hilltop lookout ruins with spur trails climbing to them. The trails end
+    // just outside the ruin footprint so the approach stays walkable.
+    { kind: 'lookout', name: 'Frostpeak Lookout', x: 16600, y: 2400, rot: 0.2,
+      trail: [[16086, 1684], [16380, 2050], [16420, 2320]] },
+    { kind: 'lookout', name: 'Oldwood Lookout', x: 6900, y: 2900, rot: -0.15,
+      trail: [[3500, 2030], [4500, 1900], [5600, 2200], [6700, 2860]] },
+  ];
+
+  // Hedged farm fields beside the towns and lanes: a thick hedge rings each
+  // rectangle with a gate opening on one side facing its spur trail. `rx`/`ry`
+  // are half extents along local X/Z; `gate` names the open side.
+  RS.FIELDS = [
+    { id: 'lumber_wheat', name: 'Lumber Wheat Field', x: 4600, y: 2300,
+      rx: 240, ry: 170, rot: 0.05, gate: 'west',
+      trail: [[3500, 1780], [3900, 1850], [4360, 2290]] },
+    { id: 'stilt_barley', name: 'Stilt Barley Field', x: 8030, y: 10940,
+      rx: 230, ry: 160, rot: 0.6, gate: 'west',
+      trail: [[7840, 10544], [7840, 10810]] },
+    { id: 'wayfarer', name: 'Wayfarer Field', x: 12350, y: 9200,
+      rx: 220, ry: 150, rot: 0.3, gate: 'west',
+      trail: [[11663, 9200], [12140, 9135]] },
+  ];
+
+  // Impassable pine thicket walls marking biome borders and corridor edges.
+  // Each polyline is walked at a fixed spacing with dense pine colliders; road
+  // and trail crossings automatically leave gaps that read as natural passes.
+  RS.THICKETS = [
+    // Pines / highlands border wall (the Goblin Warlord road cuts a pass through it).
+    { id: 'border_highlands', pts: [[9700, 4350], [10000, 3400], [10300, 2300], [10650, 900], [10750, 300]] },
+    // Pines / mirebog border wall along the south-west edge of the pines.
+    { id: 'border_mirebog', pts: [[5300, 7850], [4300, 8020], [3300, 8180], [2300, 8340], [1500, 8470]] },
+    // Pine wall west of Lumber Village and the Oldwood road.
+    { id: 'lumber_wall', pts: [[2500, 2600], [2600, 1900], [2800, 1300]] },
+    // Pine wall between the Witchwood and Westwood lanes.
+    { id: 'witchwood_wall', pts: [[3200, 6300], [2700, 5800]] },
+  ];
+
+  // Rocky highland cliff ridges. Each polyline is lined with mossy cliff
+  // outcrops at spacing so they read as a continuous rock ridge with passes
+  // at the ends (and wherever a lane skirts the ridge).
+  RS.RIDGES = [
+    { id: 'frostpeak_east', pts: [[17600, 3200], [18050, 4750]] },
+    { id: 'highlands_south', pts: [[16900, 5900], [18350, 6080]] },
+    { id: 'emberdeep_ridge', pts: [[15500, 4300], [16150, 5050]] },
+    { id: 'frostpeak_mine_ridge', pts: [[20500, 3600], [21050, 5200]] },
+    { id: 'north_ridge', pts: [[12300, 3000], [12650, 3700]] },
   ];
 
   // Hand-placed interior cover: [type, x, y, vertical]
