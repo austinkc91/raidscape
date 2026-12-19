@@ -1869,7 +1869,8 @@
   // highlights, a stone rim apron and kind-specific floor dressing (mine rails
   // and sleepers, crypt rune rings, cave moss and puddles).
   function buildDungeonGround(world, scene3d) {
-    const FLOOR_X0 = 190, FLOOR_Y0 = 360, FLOOR_X1 = 2210, FLOOR_Y1 = 1470;
+    const F = world.floor || { x0: 190, y0: 360, x1: 2210, y1: 1710 };
+    const FLOOR_X0 = F.x0, FLOOR_Y0 = F.y0, FLOOR_X1 = F.x1, FLOOR_Y1 = F.y1;
     const kind = world.kind || 'cave';
     const pal = kind === 'mine'
       ? ['#9a8159', '#a38c66', '#8e7550', '#a88962']
@@ -1932,9 +1933,9 @@
       }
     }
 
-    // Void surround and a carved stone rim apron hugging the chamber.
+    // Void surround and a carved stone rim apron hugging the three chambers.
     pushQuadColor(0, 0, world.w, world.h, -9, '#12100b', 1);
-    pushQuadColor(140, 310, 2260, 1520, -2.2, rimDark, 1);
+    pushQuadColor(FLOOR_X0 - 50, FLOOR_Y0 - 50, FLOOR_X1 + 50, FLOOR_Y1 + 50, -2.2, rimDark, 1);
     pushQuadColor(FLOOR_X0 - 32, FLOOR_Y0 - 32, FLOOR_X1 + 32, FLOOR_Y1 + 32, -1.0, rim, 1);
     pushQuadColor(FLOOR_X0 - 16, FLOOR_Y0 - 16, FLOOR_X1 + 16, FLOOR_Y1 + 16, -0.5, rimDark, 1);
 
@@ -1969,79 +1970,101 @@
       }
     }
 
-    // Doorway and exit thresholds (step slabs under the archways).
-    pushQuadColor(1100, 878, 1300, 922, 1.2, rim, 1.1);
-    pushQuadColor(1100, 878, 1300, 890, 1.4, rim, 1.25);
-    pushQuadColor(1100, 910, 1300, 922, 1.4, rim, 0.82);
-    pushQuadColor(1088, 1400, 1312, 1448, 1.2, rim, 1.1);
-    pushQuadColor(1088, 1400, 1312, 1414, 1.4, rim, 1.25);
-    pushQuadColor(1088, 1434, 1312, 1448, 1.4, rim, 0.82);
+    // Doorway thresholds (step slabs under the two dividing doorways) and the
+    // exit gate slab at the south wall.
+    pushQuadColor(1100, 1136, 1300, 1184, 1.2, rim, 1.1);
+    pushQuadColor(1100, 1136, 1300, 1152, 1.4, rim, 1.25);
+    pushQuadColor(1100, 1172, 1300, 1184, 1.4, rim, 0.82);
+    pushQuadColor(1100, 796, 1300, 844, 1.2, rim, 1.1);
+    pushQuadColor(1100, 796, 1300, 812, 1.4, rim, 1.25);
+    pushQuadColor(1100, 832, 1300, 844, 1.4, rim, 0.82);
+    pushQuadColor(1088, 1610, 1312, 1668, 1.2, rim, 1.1);
+    pushQuadColor(1088, 1610, 1312, 1626, 1.4, rim, 1.25);
+    pushQuadColor(1088, 1652, 1312, 1668, 1.4, rim, 0.82);
 
     if (kind === 'mine') {
-      // Twin iron rails from the exit gate up through the doorway to the back
-      // wall, with wooden sleepers every ~115 px and a couple of carts of ore.
+      // Twin iron rails from the exit gate up through the galleries to the back
+      // wall, with wooden sleepers every ~115 px and ore carts beside them.
       const railL = 1168, railR = 1228;
-      for (let z = 372; z <= 1425; z += 4) {
-        const zn = Math.min(1425, z + 4);
+      for (let z = 372; z <= 1660; z += 4) {
+        const zn = Math.min(1660, z + 4);
         pushQuadColor(railL - 3, z, railL + 3, zn, 1.3, '#6f6552', 1.15);
         pushQuadColor(railR - 3, z, railR + 3, zn, 1.3, '#6f6552', 1.15);
         pushQuadColor(railL - 5, z, railL - 3, zn, 1.3, '#3b352b', 1.0);
         pushQuadColor(railR + 3, z, railR + 5, zn, 1.3, '#3b352b', 1.0);
       }
-      for (let z = 392; z <= 1418; z += 115) {
+      for (let z = 392; z <= 1640; z += 115) {
         pushQuadColor(1136, z, 1260, z + 14, 1.25, '#6f5434', 1.0);
         pushQuadColor(1136, z + 10, 1260, z + 14, 1.35, '#5b4428', 1.0);
       }
-      // Crates/cart marks beside the rails.
-      pushQuadColor(1312, 1118, 1362, 1158, 1.3, '#5d4a2f', 1.0);
-      pushQuadColor(1312, 1118, 1362, 1124, 1.5, '#7f6a45', 1.0);
-      pushQuadColor(1322, 1136, 1344, 1162, 1.6, '#a38c66', 1.0);
+      // Crates/cart marks beside the rails in the hall, gallery and sanctum.
+      const carts = [[1312, 1290], [1312, 960], [1312, 640]];
+      for (let c = 0; c < carts.length; c++) {
+        const cx = carts[c][0], cz = carts[c][1];
+        pushQuadColor(cx, cz, cx + 50, cz + 40, 1.3, '#5d4a2f', 1.0);
+        pushQuadColor(cx, cz, cx + 50, cz + 6, 1.5, '#7f6a45', 1.0);
+        pushQuadColor(cx + 10, cz + 18, cx + 32, cz + 44, 1.6, '#a38c66', 1.0);
+      }
       // Floor grit / dirt drifts (soft darker patches near the walls).
-      for (let k = 0; k < 16; k++) {
+      for (let k = 0; k < 26; k++) {
         const px = 300 + hash(k, 7, 41) * 1700;
-        const pz = 430 + hash(k, 9, 43) * 1000;
+        const pz = 430 + hash(k, 9, 43) * 1220;
         pushDisc(px, pz, 26 + hash(k, 11, 47) * 24, 1.06, '#7b6647', 0.9, 12, hash(k, 13, 53) * TAU, 1.3, 0.8);
       }
     } else if (kind === 'crypt') {
-      // Etched rune rings and arcane sigils on the flagstones.
-      pushRing(1200, 900, 148, 168, 1.5, accent, 0.95, 32, 0.2);
-      pushRing(1200, 900, 168, 176, 1.5, '#f2e6ff', 1.1, 32, 0.2);
-      pushRing(1200, 900, 112, 120, 1.4, accent, 0.75, 28, 0.8);
-      pushRing(1200, 1420, 66, 80, 1.5, accent, 0.9, 24, 0.4);
-      pushRing(620, 1160, 104, 120, 1.4, accent, 0.8, 26, 1.1);
-      pushRing(1720, 630, 110, 126, 1.4, accent, 0.8, 26, 2.0);
-      pushDisc(1200, 900, 42, 1.45, accent, 0.5, 20, 0.2, 1, 1);
-      // Radial sigil ticks around the doorway ring.
-      for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 4 + 0.2;
-        const sx = 1200 + Math.cos(a) * 124, sz = 900 + Math.sin(a) * 124;
-        pushQuadColor(sx - 5, sz - 5, sx + 5, sz + 5, 1.6, '#e8d8ff', 1.1);
+      // Etched rune rings and arcane sigils on the doorway thresholds, the boss
+      // chamber, the exit gate and both guard camps.
+      const rings = [
+        [1200, 1160, 148, 168, 0.95, 0.2],
+        [1200, 820, 148, 168, 0.95, 0.2],
+        [1200, 590, 168, 190, 1.0, 0.5],
+        [1200, 1640, 66, 80, 0.9, 0.4],
+        [620, 1360, 104, 120, 0.8, 1.1],
+        [640, 990, 104, 120, 0.8, 1.1],
+      ];
+      for (let r = 0; r < rings.length; r++) {
+        const rr = rings[r];
+        pushRing(rr[0], rr[1], rr[2], rr[3], 1.5, accent, rr[4], 32, rr[5]);
+        pushRing(rr[0], rr[1], rr[3], rr[3] + 8, 1.5, '#f2e6ff', 1.1, 32, rr[5]);
+        pushRing(rr[0], rr[1], rr[2] - 36, rr[2] - 28, 1.4, accent, 0.75, 28, rr[5] + 0.6);
+      }
+      pushDisc(1200, 590, 46, 1.45, accent, 0.6, 20, 0.5, 1, 1);
+      pushDisc(1200, 1160, 34, 1.45, accent, 0.5, 20, 0.2, 1, 1);
+      pushDisc(1200, 820, 34, 1.45, accent, 0.5, 20, 0.2, 1, 1);
+      // Radial sigil ticks around both doorway rings.
+      for (let d = 0; d < 2; d++) {
+        const dz = d === 0 ? 1160 : 820;
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4 + 0.2;
+          const sx = 1200 + Math.cos(a) * 124, sz = dz + Math.sin(a) * 124;
+          pushQuadColor(sx - 5, sz - 5, sx + 5, sz + 5, 1.6, '#e8d8ff', 1.1);
+        }
       }
       // Candle-wax / shadowy wear patches.
-      for (let k = 0; k < 12; k++) {
+      for (let k = 0; k < 20; k++) {
         const px = 320 + hash(k, 17, 59) * 1650;
-        const pz = 440 + hash(k, 19, 61) * 980;
+        const pz = 440 + hash(k, 19, 61) * 1220;
         pushDisc(px, pz, 20 + hash(k, 23, 67) * 22, 1.06, '#6d6884', 0.86, 12, hash(k, 29, 71) * TAU, 1.2, 0.9);
       }
     } else {
       // Cave: mossy floor patches, shallow puddles and pebbles.
-      for (let k = 0; k < 18; k++) {
+      for (let k = 0; k < 28; k++) {
         const px = 300 + hash(k, 3, 73) * 1700;
-        const pz = 430 + hash(k, 5, 79) * 1000;
+        const pz = 430 + hash(k, 5, 79) * 1220;
         const pr = 24 + hash(k, 7, 83) * 32;
         pushDisc(px, pz, pr, 1.06, '#54704a', 0.95, 14, hash(k, 11, 89) * TAU, 1.25, 0.85);
         pushDisc(px + pr * 0.12, pz + pr * 0.06, pr * 0.55, 1.09, '#628456', 0.9, 10, hash(k, 13, 97) * TAU, 1.2, 0.8);
       }
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < 9; k++) {
         const px = 360 + hash(k, 31, 101) * 1500;
-        const pz = 470 + hash(k, 37, 103) * 920;
+        const pz = 470 + hash(k, 37, 103) * 1140;
         const pr = 26 + hash(k, 41, 107) * 18;
         pushDisc(px, pz, pr, 1.12, '#3f6d72', 1.0, 16, hash(k, 43, 109) * TAU, 1.25, 0.75);
         pushDisc(px - pr * 0.15, pz - pr * 0.08, pr * 0.5, 1.16, '#5f8f93', 1.0, 12, hash(k, 47, 113) * TAU, 1.1, 0.7);
       }
-      for (let k = 0; k < 22; k++) {
+      for (let k = 0; k < 30; k++) {
         const px = 250 + hash(k, 51, 127) * 1800;
-        const pz = 400 + hash(k, 53, 131) * 1040;
+        const pz = 400 + hash(k, 53, 131) * 1240;
         pushDisc(px, pz, 7 + hash(k, 57, 137) * 8, 1.4, '#7f8a80', 1.0, 8, hash(k, 59, 139) * TAU, 1, 0.85);
       }
     }
@@ -2074,32 +2097,35 @@
 
     const longItems = [];
     const lowItems = [];
-    const FLOOR_X0 = 190, FLOOR_Y0 = 360, FLOOR_X1 = 2210, FLOOR_Y1 = 1470;
+    const F = world.floor || { x0: 190, y0: 360, x1: 2210, y1: 1710 };
+    const FLOOR_X0 = F.x0, FLOOR_Y0 = F.y0, FLOOR_X1 = F.x1, FLOOR_Y1 = F.y1;
+    const ex = world.exit || { gapX0: 1040, gapX1: 1360 };
     // North (back) wall, front faces +Z toward the camera.
     const nW = (FLOOR_X1 - FLOOR_X0) / 5;
     const nS = nW / 524;
     for (let k = 0; k < 5; k++) {
-      longItems.push({ x: FLOOR_X0 + nW * (k + 0.5), z: 348, ry: 0, s: nS });
+      longItems.push({ x: FLOOR_X0 + nW * (k + 0.5), z: FLOOR_Y0 - 12, ry: 0, s: nS });
     }
-    // Side walls (left and right), front faces inward toward the chamber.
+    // Side walls (left and right), front faces inward toward the chambers.
     const sideW = (FLOOR_Y1 - FLOOR_Y0) / 3;
     const sideS = sideW / 524;
     for (let k = 0; k < 3; k++) {
       const z = FLOOR_Y0 + sideW * (k + 0.5);
       // Front faces sit right at the floor edge (x = 190 / 2210) so the
       // wizard's body never clips into the masonry when hugging a wall.
-      longItems.push({ x: 160, z: z, ry: Math.PI / 2, s: sideS });
-      longItems.push({ x: 2240, z: z, ry: -Math.PI / 2, s: sideS });
+      longItems.push({ x: FLOOR_X0 - 30, z: z, ry: Math.PI / 2, s: sideS });
+      longItems.push({ x: FLOOR_X1 + 30, z: z, ry: -Math.PI / 2, s: sideS });
     }
     // South (front) parapet, low so it never blocks the 3/4 camera view of the
     // hall. Left and right stretches flank the wide exit arch opening.
     // Six low chunks each side (~75 px tall): low enough that even right in
     // front of the parapet the wizard's feet stay below the camera sight line.
-    const sW = (1040 - FLOOR_X0) / 6;
+    const gapX0 = ex.gapX0 || 1040, gapX1 = ex.gapX1 || 1360;
+    const sW = (gapX0 - FLOOR_X0) / 6;
     const sS = sW / 462; // low-wall geometry is 462 px wide
     for (let k = 0; k < 6; k++) {
-      lowItems.push({ x: FLOOR_X0 + sW * (k + 0.5), z: 1468, ry: 0, s: sS });
-      lowItems.push({ x: 1360 + sW * (k + 0.5), z: 1468, ry: 0, s: sS });
+      lowItems.push({ x: FLOOR_X0 + sW * (k + 0.5), z: FLOOR_Y1 - 2, ry: 0, s: sS });
+      lowItems.push({ x: gapX1 + sW * (k + 0.5), z: FLOOR_Y1 - 2, ry: 0, s: sS });
     }
 
     function buildInst(geo, items, name) {
@@ -6660,6 +6686,7 @@
   // ================================================= container / node geos
   const CON_GEO = {};
   const NODE_GEO = {};
+  const TRAP_GEO = {};
 
   // Chest body (static base with brass trim, lock plate and iron straps).
   function buildChestBaseGeo() {
@@ -6915,6 +6942,40 @@
     return mergeParts(parts);
   }
 
+  // ---- dungeon floor traps -------------------------------------------------
+  // Stone trap plate (recessed pit, metal rim, corner studs, radial grooves)
+  // and the spike cluster that scales up from flat while arming / firing.
+  // Instance colors tint both meshes toward the trap kind's glow colour.
+  function buildTrapPlateGeo() {
+    const parts = [];
+    parts.push(part(new THREE.CylinderGeometry(55, 57, 4, 12, 1), '#b9b29c', 0, 2, 0));
+    parts.push(part(new THREE.CylinderGeometry(45, 45, 1.3, 10, 1), '#4d4637', 0, 4.1, 0));
+    parts.push(part(new THREE.TorusGeometry(45, 2.6, 4, 14), '#8a7d5a', 0, 4.9, 0, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.CylinderGeometry(11, 12, 2.2, 8, 1), '#a89a6c', 0, 5.2, 0));
+    for (let k = 0; k < 4; k++) {
+      const a = k * TAU / 4 + 0.5;
+      parts.push(part(new THREE.BoxGeometry(9, 5, 9), '#6f6250', Math.cos(a) * 50, 4.5, Math.sin(a) * 50, 0, a, 0));
+      parts.push(part(new THREE.BoxGeometry(22, 1.2, 3), '#5c5442', Math.cos(a) * 29, 4.4, Math.sin(a) * 29, 0, -a + Math.PI / 2, 0));
+    }
+    return mergeParts(parts);
+  }
+
+  function buildTrapSpikeGeo() {
+    const parts = [];
+    parts.push(part(new THREE.CylinderGeometry(39, 41, 1.4, 10, 1), '#2c261c', 0, 0.7, 0));
+    const coneA = new THREE.ConeGeometry(9.5, 30, 5, 1); coneA.translate(0, 15, 0);
+    const coneB = new THREE.ConeGeometry(8.5, 24, 5, 1); coneB.translate(0, 12, 0);
+    for (let k = 0; k < 8; k++) {
+      const a = k * TAU / 8 + 0.39;
+      const sx = Math.cos(a) * 33, sz = Math.sin(a) * 33;
+      if (k % 2 === 0) parts.push(part(coneA, '#e2dccb', sx, 0, sz));
+      else parts.push(part(coneB, '#b3ac99', sx, 0, sz));
+    }
+    const coneC = new THREE.ConeGeometry(10.5, 40, 5, 1); coneC.translate(0, 20, 0);
+    parts.push(part(coneC, '#ece5d2', 0, 0, 0));
+    return mergeParts(parts);
+  }
+
   function buildOreNodeGeo() {
     const parts = [];
     parts.push(part(new THREE.IcosahedronGeometry(38, 0), '#7f8780', -14, 38, 6, 0.3, 0.5, 0.2, 1.0, 0.9, 1.0));
@@ -6992,6 +7053,8 @@
     NODE_GEO.wood = buildWoodNodeGeo();
     NODE_GEO.herb = buildHerbNodeGeo();
     NODE_GEO.fish = buildFishNodeGeo();
+    TRAP_GEO.plate = buildTrapPlateGeo();
+    TRAP_GEO.spikes = buildTrapSpikeGeo();
   }
 
   function containerTop(con) {
@@ -7377,6 +7440,8 @@
       journalBase: makeDynMesh(s3d, CON_GEO.journalBase, lambertVC, 50, { castShadow: true }),
       journalBook: makeDynMesh(s3d, CON_GEO.journalBook, lambertVC, 50, { castShadow: false }),
       portal: makeDynMesh(s3d, CON_GEO.portal, lambertVC, 24, { castShadow: true }),
+      trapPlate: makeDynMesh(s3d, TRAP_GEO.plate, lambertVC, 32, { castShadow: false }),
+      trapSpikes: makeDynMesh(s3d, TRAP_GEO.spikes, lambertVC, 32, { castShadow: false }),
       nodes: {
         ore: makeDynMesh(s3d, NODE_GEO.ore, lambertVC, 140, { castShadow: true }),
         scrap: makeDynMesh(s3d, NODE_GEO.scrap, lambertVC, 140, { castShadow: true }),
@@ -9302,6 +9367,21 @@
           this.pushGlow(con.x, h + 2.2, con.y, 34 + con.glintRank * 9, rar.color, 0.18 + 0.1 * pulse);
           this.pushGlint(con.x, h + 44 + 4 * pulse, con.y, 3.4 + 2.2 * pulse + con.glintRank * 0.6, rar.color, 1.0 + 0.35 * pulse);
         }
+        // Boss spoils piles get a larger golden glow, rotating ring, halo,
+        // bright glint and drifting motes so they read as the dungeon prize.
+        if (con.bossDrop && fxNear) {
+          const bp = 0.5 + 0.5 * Math.sin(time * 2.2 + (con.seed || 0) * 0.03);
+          this.pushGlow(con.x, h + 2.4, con.y, 82 + 14 * bp, '#ffd166', 0.34 + 0.16 * bp);
+          this.pushThinRing(con.x, h + 2.8, con.y, 52 + 5 * bp, '#ffe9a8', 0.75 + 0.25 * bp, time * 0.5);
+          this.pushHalo(con.x, h + 68, con.y, 40 + 9 * bp, '#ffd166', 0.48 + 0.2 * bp);
+          this.pushGlint(con.x, h + 68 + 8 * bp, con.y, 5.0 + 2.6 * bp, '#fff2c0', 1.0 + 0.3 * bp);
+          if (Math.random() < stepDt * 6.0) {
+            hexToColor('#ffd166', _tmpCol);
+            this._spawnFxPart(0, con.x + (Math.random() - 0.5) * 44, h + 18 + Math.random() * 40, con.y + (Math.random() - 0.5) * 44,
+              (Math.random() - 0.5) * 18, 30 + Math.random() * 48, (Math.random() - 0.5) * 18,
+              0.55 + Math.random() * 0.7, 2.0 + Math.random() * 2.2, _tmpCol.r, _tmpCol.g, _tmpCol.b, 4, 0.8, 0);
+          }
+        }
         continue;
       }
 
@@ -10266,6 +10346,73 @@
     cands.length = 0;
   };
 
+  // Dungeon floor traps: one tinted stone plate per trap, plus the spike pit
+  // cluster for `spikes`-kind traps. Plate brightness rises through the arming
+  // telegraph, flares while firing, then settles during the cooldown.
+  Scene3D.prototype._updateTraps = function (time) {
+    const dyn = this.dyn;
+    if (!dyn || !dyn.trapPlate || !dyn.trapSpikes) return;
+    const world = this.world;
+    const traps = (world && world.isDungeon && world.traps) ? world.traps : null;
+    if (!traps || !traps.length) {
+      dyn.trapPlate.count = 0;
+      dyn.trapSpikes.count = 0;
+      return;
+    }
+    const plate = dyn.trapPlate;
+    const spikes = dyn.trapSpikes;
+    const plateCap = plate.instanceMatrix.count;
+    const spikeCap = spikes.instanceMatrix.count;
+    const t = time || 0;
+    let pi = 0, si = 0;
+    for (let i = 0; i < traps.length; i++) {
+      const tr = traps[i];
+      const state = tr.state || 'idle';
+      const lit = clamp(tr.lit || 0, 0, 1);
+      const flick = 0.5 + 0.5 * Math.sin(t * 24 + i * 1.7);
+      let bright, mix;
+      if (state === 'arming') { bright = 0.85 + 0.6 * lit; mix = 0.22 + 0.52 * lit; }
+      else if (state === 'firing') { bright = 1.42 + 0.2 * flick; mix = 0.86; }
+      else if (state === 'cooldown') { bright = 0.9 + 0.15 * lit; mix = 0.46; }
+      else { bright = 0.85; mix = 0.14; }
+      if (pi < plateCap) {
+        setInstMat(plate, pi, tr.x, 0.4, tr.y, 0, tr.rot || 0, 0, 1, 1, 1);
+        hexToColor(tr.color || '#ffb066', _tmpCol);
+        _col.setRGB((1 - mix) * bright + _tmpCol.r * mix * bright,
+          (1 - mix) * bright + _tmpCol.g * mix * bright,
+          (1 - mix) * bright + _tmpCol.b * mix * bright);
+        plate.setColorAt(pi, _col);
+        pi++;
+      }
+      if (tr.kind === 'spikes' && si < spikeCap) {
+        let sy;
+        if (state === 'arming') sy = 0.05 + 0.5 * lit;
+        else if (state === 'firing') sy = 1.15 + 0.12 * flick;
+        else if (state === 'cooldown') sy = 0.05 + 0.9 * clamp(tr.t / (tr.cooldown || 2), 0, 1) * 0.75;
+        else sy = 0.05;
+        setInstMat(spikes, si, tr.x, 4.0, tr.y, 0, tr.rot || 0, 0, 1, sy, 1);
+        const sMix = state === 'idle' ? 0.16 : (state === 'firing' ? 0.72 : 0.36);
+        const sBright = state === 'firing' ? 1.25 + 0.2 * flick : (state === 'arming' ? 0.95 + 0.3 * lit : 0.95);
+        hexToColor(tr.color || '#ffb066', _tmpCol);
+        _col.setRGB((1 - sMix) * sBright + _tmpCol.r * sMix * sBright,
+          (1 - sMix) * sBright + _tmpCol.g * sMix * sBright,
+          (1 - sMix) * sBright + _tmpCol.b * sMix * sBright);
+        spikes.setColorAt(si, _col);
+        si++;
+      }
+    }
+    plate.count = pi;
+    spikes.count = si;
+    if (pi > 0) {
+      plate.instanceMatrix.needsUpdate = true;
+      if (plate.instanceColor) plate.instanceColor.needsUpdate = true;
+    }
+    if (si > 0) {
+      spikes.instanceMatrix.needsUpdate = true;
+      if (spikes.instanceColor) spikes.instanceColor.needsUpdate = true;
+    }
+  };
+
   Scene3D.prototype._resetFx = function () {
     this._ringN = 0; this._thinN = 0; this._glowN = 0; this._boltN = 0;
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
@@ -10487,6 +10634,84 @@
       this.pushRing(ex.x, h + 2, ex.y, ex.r, '#ffd166', 0.9 + 0.2 * pulse, 0);
       this.pushThinRing(ex.x, h + 2, ex.y, ex.r * 0.86, '#ffe9a8', 0.7 + 0.25 * pulse, 0);
       this.pushHalo(ex.x, h + 90, ex.y, ex.r * 0.85, '#ffd166', 0.52 + 0.2 * pulse);
+    }
+
+    // Dungeon floor traps: pulsing idle rings, telegraph glow while arming,
+    // burst rings/halo/kind FX while firing and fading rings during cooldown.
+    const traps = world.traps;
+    if (indoor && traps && traps.length) {
+      const camX = this._lastCam ? this._lastCam.x : 0;
+      const camY = this._lastCam ? this._lastCam.y : 0;
+      for (let i = 0; i < traps.length; i++) {
+        const tr = traps[i];
+        const state = tr.state || 'idle';
+        const lit = clamp(tr.lit || 0, 0, 1);
+        const col = tr.color || '#ffb066';
+        const dT = Math.hypot(tr.x - camX, tr.y - camY);
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.9);
+        if (state === 'idle') {
+          if (dT < 1500) {
+            this.pushThinRing(tr.x, 4.2, tr.y, tr.r * 0.9, col, 0.16 + 0.08 * pulse, t * 0.22 + tr.rot);
+          }
+          continue;
+        }
+        if (state === 'arming') {
+          const ringR = tr.r * (0.5 + 0.45 * lit);
+          this.pushThinRing(tr.x, 4.6, tr.y, ringR, col, 0.45 + 0.55 * lit, t * 0.9);
+          this.pushGlow(tr.x, 4.2, tr.y, tr.r * (0.72 + 0.5 * lit), col, 0.13 + 0.25 * lit);
+          if (dT < 1300) {
+            this.pushHalo(tr.x, 24 + 12 * lit, tr.y, 20 + 28 * lit, col, 0.3 + 0.35 * lit);
+            this.pushRing(tr.x, 4.4, tr.y, tr.r * (0.25 + 0.72 * lit), col, 0.35 + 0.5 * lit, 0);
+          }
+          if (dT < 1200 && Math.random() < stepDt * 6.5 * lit) {
+            hexToColor(col, _tmpCol);
+            this._spawnFxPart(0, tr.x + (Math.random() - 0.5) * tr.r * 1.1, 8 + Math.random() * 16 * lit, tr.y + (Math.random() - 0.5) * tr.r * 1.1,
+              (Math.random() - 0.5) * 18, 26 + Math.random() * 46, (Math.random() - 0.5) * 18,
+              0.35 + Math.random() * 0.45, 1.7 + Math.random() * 1.5, _tmpCol.r, _tmpCol.g, _tmpCol.b, -10, 0.8, 0);
+          }
+          continue;
+        }
+        if (state === 'firing') {
+          const flick = 0.5 + 0.5 * Math.sin(t * 27 + i * 2.3);
+          this.pushGlow(tr.x, 4.2, tr.y, tr.r * 1.42, col, 0.5 + 0.24 * flick);
+          this.pushRing(tr.x, 4.6, tr.y, tr.r * 0.94, col, 1.0 + 0.3 * flick, 0);
+          this.pushThinRing(tr.x, 4.9, tr.y, tr.r * 0.6, '#fff2cc', 0.85 + 0.3 * flick, t * 2.0);
+          if (dT < 1400) {
+            this.pushHalo(tr.x, 32 + 12 * flick, tr.y, 34 + 14 * flick, col, 0.52 + 0.22 * flick);
+          }
+          if (tr.kind === 'runes') {
+            for (let k = 0; k < 4; k++) {
+              const a = k * TAU / 4 + t * 2.6 + tr.rot;
+              this.pushBolt(tr.x + Math.cos(a) * tr.r * 0.82, 22 + 8 * flick, tr.y + Math.sin(a) * tr.r * 0.82,
+                5.5 + 1.8 * flick, '#d8b8ff', 0.95 + 0.3 * flick);
+            }
+            if (dT < 1200 && Math.random() < stepDt * 10) {
+              this._spawnFxPart(0, tr.x + (Math.random() - 0.5) * tr.r, 10 + Math.random() * 26, tr.y + (Math.random() - 0.5) * tr.r,
+                (Math.random() - 0.5) * 20, 50 + Math.random() * 60, (Math.random() - 0.5) * 20,
+                0.45 + Math.random() * 0.5, 2.0 + Math.random() * 1.6, 0.82, 0.68, 1.0, 6, 0.7, 0);
+            }
+          } else if (tr.kind === 'ember') {
+            if (dT < 1200 && Math.random() < stepDt * 15) {
+              this._spawnFxPart(0, tr.x + (Math.random() - 0.5) * tr.r * 0.9, 8 + Math.random() * 10, tr.y + (Math.random() - 0.5) * tr.r * 0.9,
+                (Math.random() - 0.5) * 26, 90 + Math.random() * 90, (Math.random() - 0.5) * 26,
+                0.4 + Math.random() * 0.55, 2.0 + Math.random() * 2.0, 1.0, 0.6, 0.22, 30, 0.6, 0);
+            }
+          } else if (tr.kind === 'spikes') {
+            this.pushGlint(tr.x, 46 + 10 * flick, tr.y, 4.8 + 2.0 * flick, '#e2f2d0', 0.8 + 0.3 * flick);
+            if (dT < 1200 && Math.random() < stepDt * 5) {
+              this._spawnFxPart(0, tr.x + (Math.random() - 0.5) * tr.r, 8 + Math.random() * 18, tr.y + (Math.random() - 0.5) * tr.r,
+                (Math.random() - 0.5) * 30, 60 + Math.random() * 70, (Math.random() - 0.5) * 30,
+                0.3 + Math.random() * 0.35, 1.6 + Math.random() * 1.4, 0.75, 0.95, 0.78, -20, 0.7, 0);
+            }
+          }
+          continue;
+        }
+        if (state === 'cooldown') {
+          const fade = clamp(tr.t / (tr.cooldown || 2), 0, 1);
+          this.pushThinRing(tr.x, 4.6, tr.y, tr.r * (0.55 + 0.25 * fade), col, 0.42 * fade, t * 0.4);
+          this.pushGlow(tr.x, 4.2, tr.y, tr.r * 0.7, col, 0.2 * fade);
+        }
+      }
     }
 
     // Loot containers: beams, portal glows, glints already pushed by
@@ -11046,6 +11271,7 @@
     const mode = opts.mode || 'raid';
     this._updateTreeFade(mode === 'raid' ? opts.player : null);
     this._updateLights(mode, opts, time);
+    this._updateTraps(time);
     if (mode === 'title') {
       if (this.playerRig) this.playerRig.root.visible = false;
       for (const k in this.enemyRigs) {

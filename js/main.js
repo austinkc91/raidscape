@@ -28,6 +28,7 @@
     insideDungeon: false,
     dungeonId: null,
     dungeonName: null,
+    roomId: null,
   };
 
   let titleWorld = null;
@@ -187,6 +188,7 @@
     state.insideDungeon = false;
     state.dungeonId = null;
     state.dungeonName = null;
+    state.roomId = null;
     api.insideDungeon = false;
     api.dungeon = null;
 
@@ -367,6 +369,7 @@
     state.insideDungeon = true;
     state.dungeonId = def.id;
     state.dungeonName = def.name;
+    state.roomId = 'hall';
     api.insideDungeon = true;
     api.dungeon = def.id;
 
@@ -374,7 +377,7 @@
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
     RS.Audio.dungeonEnter();
-    RS.UI.showHint('Entered ' + def.name + ' — loot the hall and sanctum, then leave by the exit gate', 6);
+    RS.UI.showHint('Entered ' + def.name + ' — clear the guard hall, vault gallery and boss sanctum, watch the floor traps, then leave by the exit gate', 6);
     RS.UI.resetCache();
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     return true;
@@ -407,6 +410,7 @@
     state.insideDungeon = false;
     state.dungeonId = null;
     state.dungeonName = null;
+    state.roomId = null;
     api.insideDungeon = false;
     api.dungeon = null;
     syncOverworldTracking();
@@ -660,6 +664,19 @@
                 RS.Render.spawnFloat(townV.name.toUpperCase(), player.x, player.y - 52, townV.labelColor || '#ffe066', 18);
                 RS.Audio.regionEnter();
               }
+            }
+          }
+        } else {
+          // Interior dungeon room announcement: float the room name whenever
+          // the raider crosses a doorway into a new room (hall / gallery /
+          // sanctum), so entering the vault gallery or boss sanctum reads clearly.
+          const room = world.roomAt ? world.roomAt(player.x, player.y) : null;
+          const rid = room ? room.id : null;
+          if (rid !== state.roomId) {
+            const prev = state.roomId;
+            state.roomId = rid;
+            if (room && prev && rid !== prev) {
+              RS.Render.spawnFloat(room.name.toUpperCase(), player.x, player.y - 66, room.color || '#ffd166', 16);
             }
           }
         }

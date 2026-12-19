@@ -2946,6 +2946,14 @@
         const ang = a * TAU / 20 + d * 0.17;
         const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
         if (world.isBlocked(x, y, 30)) continue;
+        if (world.traps) {
+          let onTrap = false;
+          for (let ti = 0; ti < world.traps.length; ti++) {
+            const tr = world.traps[ti];
+            if (Math.hypot(x - tr.x, y - tr.y) < tr.r + 26) { onTrap = true; break; }
+          }
+          if (onTrap) continue;
+        }
         if (!world.isDungeon && RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 80)) continue;
         if (world.nearLandmark && world.nearLandmark(x, y, 80)) continue;
         let close = false;
