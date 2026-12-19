@@ -115,10 +115,12 @@
     const key = W + 'x' + H;
     if (key !== vigKey || !vigGrad) {
       vigKey = key;
-      vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.82);
+      // Gentle edge framing only: the 3D WebGL scene underneath must stay
+      // bright and saturated, so keep the corners barely dimmed.
+      vigGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.84);
       vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vigGrad.addColorStop(0.72, 'rgba(36,44,30,0.05)');
-      vigGrad.addColorStop(1, 'rgba(30,38,24,0.20)');
+      vigGrad.addColorStop(0.74, 'rgba(28,34,22,0.02)');
+      vigGrad.addColorStop(1, 'rgba(24,30,18,0.09)');
     }
     ctx.fillStyle = vigGrad;
     ctx.fillRect(0, 0, W, H);
@@ -132,15 +134,15 @@
     const minDim = Math.min(W, H);
     const flick = 0.94 + 0.06 * Math.sin(time * 8.3) * Math.sin(time * 3.1);
 
-    // Warm golden sun wash from the upper right, additive so it brightens the
-    // 3D scene without muddying the vibrant palette.
+    // Warm golden sun wash from the upper right. Kept subtle (low additive
+    // alpha) so it lends sunlit warmth without bleaching the 3D palette.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const sunX = W * 0.84, sunY = H * 0.06;
     const sunR = Math.max(W, H) * 0.9;
     const sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
-    sg.addColorStop(0, 'rgba(255,238,178,' + (0.15 * flick).toFixed(3) + ')');
-    sg.addColorStop(0.36, 'rgba(255,222,140,' + (0.065 * flick).toFixed(3) + ')');
+    sg.addColorStop(0, 'rgba(255,238,178,' + (0.075 * flick).toFixed(3) + ')');
+    sg.addColorStop(0.36, 'rgba(255,222,140,' + (0.032 * flick).toFixed(3) + ')');
     sg.addColorStop(1, 'rgba(255,210,120,0)');
     ctx.fillStyle = sg;
     ctx.fillRect(0, 0, W, H);
@@ -151,8 +153,8 @@
     ctx.translate(hx, hy);
     ctx.rotate(angle);
     const cg = ctx.createRadialGradient(0, 0, 6, 0, 0, coneLen);
-    cg.addColorStop(0, 'rgba(255,232,170,' + (0.09 * flick).toFixed(3) + ')');
-    cg.addColorStop(0.45, 'rgba(255,206,118,' + (0.045 * flick).toFixed(3) + ')');
+    cg.addColorStop(0, 'rgba(255,232,170,' + (0.05 * flick).toFixed(3) + ')');
+    cg.addColorStop(0.45, 'rgba(255,206,118,' + (0.024 * flick).toFixed(3) + ')');
     cg.addColorStop(1, 'rgba(255,190,90,0)');
     ctx.fillStyle = cg;
     ctx.beginPath();
@@ -165,23 +167,23 @@
     // Grass-green ambient bounce halo around the raider.
     const haloR = 120;
     const hg = ctx.createRadialGradient(hx, hy, 4, hx, hy, haloR);
-    hg.addColorStop(0, 'rgba(214,244,160,' + (0.07 * flick).toFixed(3) + ')');
-    hg.addColorStop(0.5, 'rgba(150,210,110,0.035)');
+    hg.addColorStop(0, 'rgba(214,244,160,' + (0.045 * flick).toFixed(3) + ')');
+    hg.addColorStop(0.5, 'rgba(150,210,110,0.022)');
     hg.addColorStop(1, 'rgba(110,170,80,0)');
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(hx, hy, haloR, 0, TAU); ctx.fill();
     ctx.restore();
 
-    // Pale drifting sunlit haze banks.
+    // Very light drifting sunlit haze banks (barely tinted, no chalky wash).
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const bx = W * (0.22 + 0.28 * i) + Math.sin(time * (0.08 + i * 0.03) + i * 2.1) * W * 0.14;
       const by = H * (0.3 + 0.2 * i) + Math.cos(time * (0.06 + i * 0.02) + i) * H * 0.12;
       const rr = Math.max(W, H) * (0.36 + 0.05 * i);
       const fg = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
-      fg.addColorStop(0, 'rgba(244,252,255,0.05)');
-      fg.addColorStop(0.55, 'rgba(228,244,250,0.027)');
-      fg.addColorStop(1, 'rgba(214,238,246,0)');
+      fg.addColorStop(0, 'rgba(250,248,230,0.026)');
+      fg.addColorStop(0.55, 'rgba(236,242,230,0.015)');
+      fg.addColorStop(1, 'rgba(226,238,228,0)');
       ctx.fillStyle = fg;
       ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
     }
@@ -190,14 +192,14 @@
     // Golden dust motes and pale pollen drifting in the sunlight.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const motes = 22;
+    const motes = 20;
     for (let i = 0; i < motes; i++) {
       const seedX = (i * 137.508 + (i * i) * 7.3 + 0.37) % 1;
       const seedY = (i * 91.71 + (i * i) * 3.1 + 0.51) % 1;
       const sp = 5 + ((i * 29) % 7) * 1.7;
       const x = ((seedX * W + Math.sin(time * 0.5 + i * 1.9) * 24 + time * 6) % W + W) % W;
       const y = ((seedY * H - time * sp) % H + H) % H;
-      const tw = 0.2 + 0.2 * Math.sin(time * (1.6 + (i % 5) * 0.4) + i * 2.1);
+      const tw = 0.16 + 0.16 * Math.sin(time * (1.6 + (i % 5) * 0.4) + i * 2.1);
       const sz = 1.0 + ((i * 13) % 5) * 0.36;
       ctx.fillStyle = (i % 3 === 0) ? 'rgba(255,240,190,1)' : 'rgba(255,220,150,1)';
       ctx.globalAlpha = Math.max(0, tw);
