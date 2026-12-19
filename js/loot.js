@@ -2799,6 +2799,10 @@
     c.popT = 0;
     if (c._collider) c._collider.disabled = true;
     if (this.search && this.search.c === c) this.cancelSearch();
+    // Shatter the 3D barrel/crate into tumbling wooden shards and dust.
+    if (RS.Scene3D && RS.Scene3D.ready && RS.Scene3D.shatterContainer) {
+      RS.Scene3D.shatterContainer(c, ang);
+    }
     const items = rollBreakableDrop(c);
     let drop = null;
     if (items.length) {

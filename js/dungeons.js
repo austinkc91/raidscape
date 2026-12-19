@@ -550,24 +550,20 @@
     }
     this._addPillar('props/ruin-pillar-tall', DOORWAY_X - 120, DOORWAY_Y, 0.66, { tint: kc.doorTint, r: 28, flip: false });
     this._addPillar('props/ruin-pillar-tall', DOORWAY_X + 120, DOORWAY_Y, 0.66, { tint: kc.doorTint, r: 28, flip: true });
-    // Timber/stone lintel beam across the doorway (decorative, no collider);
-    // sorts at its base so actors passing south of the doorway draw in front.
-    this._addProp('props/ruin-wall-long', DOORWAY_X, DOORWAY_Y - 10, 0.3, {
-      tint: kc.doorTint, sortOff: 0,
-      shadow: { rx: 90, ry: 12, ox: 0, oy: 4, alpha: 0.28 },
-    });
 
     // ---- braziers flanking the doorway (hall side).
     this._addFire('props/brazier', DOORWAY_X - 220, DOORWAY_Y + 60, 0.36, 'brazier', 1, { smoke: true });
     this._addFire('props/brazier', DOORWAY_X + 220, DOORWAY_Y + 60, 0.36, 'brazier', 1, { smoke: true });
 
     // ---- south (front) wall of the hall: low slabs with a wide opening for
-    //      the exit arch, flanked by short pillars and braziers.
-    for (let x = 240; x <= 960; x += 180) {
-      this._addWall('props/ruin-wall-low', x, y1, 0.8, 'low', { tint: kc.wallTint, flip: false });
+    //      the exit arch, flanked by short pillars and braziers. Kept low so
+    //      the 3/4 camera looking south-to-north never has the front wall
+    //      occlude the wizard standing at the exit gate.
+    for (let x = 240; x <= 990; x += 150) {
+      this._addWall('props/ruin-wall-low', x, y1, 0.30, 'low', { tint: kc.wallTint, flip: false });
     }
-    for (let x = 1440; x <= 2160; x += 180) {
-      this._addWall('props/ruin-wall-low', x, y1, 0.8, 'low', { tint: kc.wallTint, flip: true });
+    for (let x = 1440; x <= 2210; x += 150) {
+      this._addWall('props/ruin-wall-low', x, y1, 0.30, 'low', { tint: kc.wallTint, flip: true });
     }
     this._addPillar('props/ruin-pillar-short', EXIT_X - 160, y1 - 30, 0.72, { tint: kc.doorTint, r: 30, flip: false });
     this._addPillar('props/ruin-pillar-short', EXIT_X + 160, y1 - 30, 0.72, { tint: kc.doorTint, r: 30, flip: true });

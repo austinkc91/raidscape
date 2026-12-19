@@ -1865,38 +1865,191 @@
   }
 
   // ---- dungeon floor ------------------------------------------------------
+  // Builds the carved chamber floor with flagstone tiles, grout seams, bevel
+  // highlights, a stone rim apron and kind-specific floor dressing (mine rails
+  // and sleepers, crypt rune rings, cave moss and puddles).
   function buildDungeonGround(world, scene3d) {
     const FLOOR_X0 = 190, FLOOR_Y0 = 360, FLOOR_X1 = 2210, FLOOR_Y1 = 1470;
+    const kind = world.kind || 'cave';
+    const pal = kind === 'mine'
+      ? ['#9a8159', '#a38c66', '#8e7550', '#a88962']
+      : (kind === 'crypt'
+        ? ['#9896b0', '#a39fb8', '#8f8ca6', '#a29ab4']
+        : ['#8a9c8f', '#93a496', '#7f9184', '#8e9c88']);
+    const grout = kind === 'mine' ? '#5f4c33' : (kind === 'crypt' ? '#55526a' : '#505d56');
+    const rim = kind === 'mine' ? '#6f5a3a' : (kind === 'crypt' ? '#666378' : '#5c6a60');
+    const rimDark = kind === 'mine' ? '#45361f' : (kind === 'crypt' ? '#3f3c50' : '#3a4640');
+    const accent = kind === 'mine' ? '#ffb066' : (kind === 'crypt' ? '#c8a0ff' : '#8fe4b0');
+
     const positions = [];
+    const normals = [];
     const colors = [];
-    function addQuad(x0, y0, x1, y1, yy, colHex) {
+
+    function pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) {
+      positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+      colors.push(r, g, b, r, g, b, r, g, b);
+    }
+
+    function pushQuadColor(x0, z0, x1, z1, yy, colHex, mul) {
       _tmpCol.setStyle(colHex);
-      const r = _tmpCol.r, g = _tmpCol.g, b = _tmpCol.b;
-      const quad = [x0, yy, y0, x0, yy, y1, x1, yy, y0, x1, yy, y0, x0, yy, y1, x1, yy, y1];
-      for (let i = 0; i < 6; i++) {
-        positions.push(quad[i * 3], quad[i * 3 + 1], quad[i * 3 + 2]);
-        colors.push(r, g, b);
+      const m = mul === undefined ? 1 : mul;
+      const r = _tmpCol.r * m, g = _tmpCol.g * m, b = _tmpCol.b * m;
+      pushTri(x0, yy, z0, x0, yy, z1, x1, yy, z0, r, g, b);
+      pushTri(x1, yy, z0, x0, yy, z1, x1, yy, z1, r, g, b);
+    }
+
+    function pushRing(cx, cz, r0, r1, yy, colHex, mul, segs, phase) {
+      _tmpCol.setStyle(colHex);
+      const m = mul === undefined ? 1 : mul;
+      const r = _tmpCol.r * m, g = _tmpCol.g * m, b = _tmpCol.b * m;
+      const n = segs || 28;
+      const ph = phase || 0;
+      for (let s = 0; s < n; s++) {
+        const a0 = (s / n) * TAU + ph, a1 = ((s + 1) / n) * TAU + ph;
+        const ax = cx + Math.cos(a0) * r0, az = cz + Math.sin(a0) * r0;
+        const bx = cx + Math.cos(a0) * r1, bz = cz + Math.sin(a0) * r1;
+        const ccx = cx + Math.cos(a1) * r1, ccz = cz + Math.sin(a1) * r1;
+        const dx = cx + Math.cos(a1) * r0, dz = cz + Math.sin(a1) * r0;
+        pushTri(ax, yy, az, dx, yy, dz, ccx, yy, ccz, r, g, b);
+        pushTri(ax, yy, az, ccx, yy, ccz, bx, yy, bz, r, g, b);
       }
     }
-    // Void surround.
-    addQuad(0, 0, world.w, world.h, -6, '#15130f');
-    // Carved chamber floor (tiled stone blocks for an OSRS flagstone feel).
-    const kind = world.kind || 'cave';
-    const pal = kind === 'mine' ? ['#8c7a5e', '#948267', '#847255']
-      : (kind === 'crypt' ? ['#8b89a2', '#9492ab', '#85839a']
-        : ['#88958a', '#919d90', '#7e8b80']);
+
+    function pushDisc(cx, cz, rad, yy, colHex, mul, segs, phase, sx, sz) {
+      _tmpCol.setStyle(colHex);
+      const m = mul === undefined ? 1 : mul;
+      const r = _tmpCol.r * m, g = _tmpCol.g * m, b = _tmpCol.b * m;
+      const n = segs || 20;
+      const ph = phase || 0;
+      const rx = (sx === undefined ? 1 : sx) * rad;
+      const rz = (sz === undefined ? 1 : sz) * rad;
+      for (let s = 0; s < n; s++) {
+        const a0 = (s / n) * TAU + ph, a1 = ((s + 1) / n) * TAU + ph;
+        pushTri(cx, yy, cz,
+          cx + Math.cos(a1) * rx, yy, cz + Math.sin(a1) * rz,
+          cx + Math.cos(a0) * rx, yy, cz + Math.sin(a0) * rz, r, g, b);
+      }
+    }
+
+    // Void surround and a carved stone rim apron hugging the chamber.
+    pushQuadColor(0, 0, world.w, world.h, -9, '#12100b', 1);
+    pushQuadColor(140, 310, 2260, 1520, -2.2, rimDark, 1);
+    pushQuadColor(FLOOR_X0 - 32, FLOOR_Y0 - 32, FLOOR_X1 + 32, FLOOR_Y1 + 32, -1.0, rim, 1);
+    pushQuadColor(FLOOR_X0 - 16, FLOOR_Y0 - 16, FLOOR_X1 + 16, FLOOR_Y1 + 16, -0.5, rimDark, 1);
+
+    // Grout base under the tiles.
+    pushQuadColor(FLOOR_X0, FLOOR_Y0, FLOOR_X1, FLOOR_Y1, 0, grout, 1);
+
+    // Flagstone tiles with bevel edges, chipped corners and crack lines.
     const tile = 130;
+    const inset = 4.5;
     for (let ty = FLOOR_Y0; ty < FLOOR_Y1; ty += tile) {
       for (let tx = FLOOR_X0; tx < FLOOR_X1; tx += tile) {
-        const x1 = Math.min(FLOOR_X1, tx + tile), y1 = Math.min(FLOOR_Y1, ty + tile);
-        const idx = Math.floor(hash(tx, ty, 9) * pal.length) % pal.length;
-        addQuad(tx, ty, x1, y1, 0, pal[idx]);
+        const x1 = Math.min(FLOOR_X1, tx + tile), z1 = Math.min(FLOOR_Y1, ty + tile);
+        const gx0 = tx + inset, gx1 = x1 - inset, gz0 = ty + inset, gz1 = z1 - inset;
+        if (gx1 - gx0 < 6 || gz1 - gz0 < 6) continue;
+        const h1 = hash(tx, ty, 9);
+        const idx = Math.floor(h1 * pal.length) % pal.length;
+        const mul = 0.95 + hash(tx, ty, 23) * 0.1;
+        pushQuadColor(gx0, gz0, gx1, gz1, 0.8, pal[idx], mul);
+        // north (far) highlight strip + south shadow strip to read the tile relief
+        pushQuadColor(gx0, gz0, gx1, gz0 + 5, 1.0, pal[idx], mul * 1.14);
+        pushQuadColor(gx0, gz1 - 5, gx1, gz1, 1.0, pal[idx], mul * 0.8);
+        // chipped corner / crack on some tiles
+        if (h1 > 0.86) {
+          const cxm = gx0 + 10 + hash(tx, ty, 31) * (gx1 - gx0 - 24);
+          const czm = gz0 + 12 + hash(tx, ty, 37) * (gz1 - gz0 - 24);
+          pushQuadColor(cxm, czm, cxm + 16, czm + 3, 1.1, grout, 1.25);
+          pushQuadColor(cxm + 8, czm + 4, cxm + 24, czm + 7, 1.1, grout, 1.15);
+        } else if (h1 < 0.14) {
+          // worn dark stain
+          pushDisc(tx + 65, ty + 65, 38, 1.05, rimDark, 0.9, 16, h1 * TAU, 1.1, 0.8);
+        }
       }
     }
+
+    // Doorway and exit thresholds (step slabs under the archways).
+    pushQuadColor(1100, 878, 1300, 922, 1.2, rim, 1.1);
+    pushQuadColor(1100, 878, 1300, 890, 1.4, rim, 1.25);
+    pushQuadColor(1100, 910, 1300, 922, 1.4, rim, 0.82);
+    pushQuadColor(1088, 1400, 1312, 1448, 1.2, rim, 1.1);
+    pushQuadColor(1088, 1400, 1312, 1414, 1.4, rim, 1.25);
+    pushQuadColor(1088, 1434, 1312, 1448, 1.4, rim, 0.82);
+
+    if (kind === 'mine') {
+      // Twin iron rails from the exit gate up through the doorway to the back
+      // wall, with wooden sleepers every ~115 px and a couple of carts of ore.
+      const railL = 1168, railR = 1228;
+      for (let z = 372; z <= 1425; z += 4) {
+        const zn = Math.min(1425, z + 4);
+        pushQuadColor(railL - 3, z, railL + 3, zn, 1.3, '#6f6552', 1.15);
+        pushQuadColor(railR - 3, z, railR + 3, zn, 1.3, '#6f6552', 1.15);
+        pushQuadColor(railL - 5, z, railL - 3, zn, 1.3, '#3b352b', 1.0);
+        pushQuadColor(railR + 3, z, railR + 5, zn, 1.3, '#3b352b', 1.0);
+      }
+      for (let z = 392; z <= 1418; z += 115) {
+        pushQuadColor(1136, z, 1260, z + 14, 1.25, '#6f5434', 1.0);
+        pushQuadColor(1136, z + 10, 1260, z + 14, 1.35, '#5b4428', 1.0);
+      }
+      // Crates/cart marks beside the rails.
+      pushQuadColor(1312, 1118, 1362, 1158, 1.3, '#5d4a2f', 1.0);
+      pushQuadColor(1312, 1118, 1362, 1124, 1.5, '#7f6a45', 1.0);
+      pushQuadColor(1322, 1136, 1344, 1162, 1.6, '#a38c66', 1.0);
+      // Floor grit / dirt drifts (soft darker patches near the walls).
+      for (let k = 0; k < 16; k++) {
+        const px = 300 + hash(k, 7, 41) * 1700;
+        const pz = 430 + hash(k, 9, 43) * 1000;
+        pushDisc(px, pz, 26 + hash(k, 11, 47) * 24, 1.06, '#7b6647', 0.9, 12, hash(k, 13, 53) * TAU, 1.3, 0.8);
+      }
+    } else if (kind === 'crypt') {
+      // Etched rune rings and arcane sigils on the flagstones.
+      pushRing(1200, 900, 148, 168, 1.5, accent, 0.95, 32, 0.2);
+      pushRing(1200, 900, 168, 176, 1.5, '#f2e6ff', 1.1, 32, 0.2);
+      pushRing(1200, 900, 112, 120, 1.4, accent, 0.75, 28, 0.8);
+      pushRing(1200, 1420, 66, 80, 1.5, accent, 0.9, 24, 0.4);
+      pushRing(620, 1160, 104, 120, 1.4, accent, 0.8, 26, 1.1);
+      pushRing(1720, 630, 110, 126, 1.4, accent, 0.8, 26, 2.0);
+      pushDisc(1200, 900, 42, 1.45, accent, 0.5, 20, 0.2, 1, 1);
+      // Radial sigil ticks around the doorway ring.
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4 + 0.2;
+        const sx = 1200 + Math.cos(a) * 124, sz = 900 + Math.sin(a) * 124;
+        pushQuadColor(sx - 5, sz - 5, sx + 5, sz + 5, 1.6, '#e8d8ff', 1.1);
+      }
+      // Candle-wax / shadowy wear patches.
+      for (let k = 0; k < 12; k++) {
+        const px = 320 + hash(k, 17, 59) * 1650;
+        const pz = 440 + hash(k, 19, 61) * 980;
+        pushDisc(px, pz, 20 + hash(k, 23, 67) * 22, 1.06, '#6d6884', 0.86, 12, hash(k, 29, 71) * TAU, 1.2, 0.9);
+      }
+    } else {
+      // Cave: mossy floor patches, shallow puddles and pebbles.
+      for (let k = 0; k < 18; k++) {
+        const px = 300 + hash(k, 3, 73) * 1700;
+        const pz = 430 + hash(k, 5, 79) * 1000;
+        const pr = 24 + hash(k, 7, 83) * 32;
+        pushDisc(px, pz, pr, 1.06, '#54704a', 0.95, 14, hash(k, 11, 89) * TAU, 1.25, 0.85);
+        pushDisc(px + pr * 0.12, pz + pr * 0.06, pr * 0.55, 1.09, '#628456', 0.9, 10, hash(k, 13, 97) * TAU, 1.2, 0.8);
+      }
+      for (let k = 0; k < 6; k++) {
+        const px = 360 + hash(k, 31, 101) * 1500;
+        const pz = 470 + hash(k, 37, 103) * 920;
+        const pr = 26 + hash(k, 41, 107) * 18;
+        pushDisc(px, pz, pr, 1.12, '#3f6d72', 1.0, 16, hash(k, 43, 109) * TAU, 1.25, 0.75);
+        pushDisc(px - pr * 0.15, pz - pr * 0.08, pr * 0.5, 1.16, '#5f8f93', 1.0, 12, hash(k, 47, 113) * TAU, 1.1, 0.7);
+      }
+      for (let k = 0; k < 22; k++) {
+        const px = 250 + hash(k, 51, 127) * 1800;
+        const pz = 400 + hash(k, 53, 131) * 1040;
+        pushDisc(px, pz, 7 + hash(k, 57, 137) * 8, 1.4, '#7f8a80', 1.0, 8, hash(k, 59, 139) * TAU, 1, 0.85);
+      }
+    }
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-    geo.computeVertexNormals();
     geo.computeBoundingSphere();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const mesh = new THREE.Mesh(geo, mat);
@@ -1905,6 +2058,105 @@
     mesh.matrixAutoUpdate = false;
     scene3d.worldGroup.add(mesh);
     scene3d._worldMeshes.push(mesh);
+  }
+
+  // Tall instanced stone walls around the dungeon chamber so the interior
+  // reads as an enclosed room instead of floating flagstones over void.
+  function buildDungeonWalls(world, scene3d) {
+    const kc = world.kc || {};
+    const wt = kc.wallTint || { color: '#4a5346', alpha: 0.5 };
+    hexToColor(wt.color, _tmpCol);
+    const a = clamp((wt.alpha || 0.5) * 1.25, 0, 1);
+    const tr = 1 + (_tmpCol.r - 1) * a, tg = 1 + (_tmpCol.g - 1) * a, tb = 1 + (_tmpCol.b - 1) * a;
+    const longGeo = GEO['props/ruin-wall-long'];
+    const lowGeo = GEO['props/ruin-wall-low'];
+    if (!longGeo || !lowGeo) return;
+
+    const longItems = [];
+    const lowItems = [];
+    const FLOOR_X0 = 190, FLOOR_Y0 = 360, FLOOR_X1 = 2210, FLOOR_Y1 = 1470;
+    // North (back) wall, front faces +Z toward the camera.
+    const nW = (FLOOR_X1 - FLOOR_X0) / 5;
+    const nS = nW / 524;
+    for (let k = 0; k < 5; k++) {
+      longItems.push({ x: FLOOR_X0 + nW * (k + 0.5), z: 348, ry: 0, s: nS });
+    }
+    // Side walls (left and right), front faces inward toward the chamber.
+    const sideW = (FLOOR_Y1 - FLOOR_Y0) / 3;
+    const sideS = sideW / 524;
+    for (let k = 0; k < 3; k++) {
+      const z = FLOOR_Y0 + sideW * (k + 0.5);
+      // Front faces sit right at the floor edge (x = 190 / 2210) so the
+      // wizard's body never clips into the masonry when hugging a wall.
+      longItems.push({ x: 160, z: z, ry: Math.PI / 2, s: sideS });
+      longItems.push({ x: 2240, z: z, ry: -Math.PI / 2, s: sideS });
+    }
+    // South (front) parapet, low so it never blocks the 3/4 camera view of the
+    // hall. Left and right stretches flank the wide exit arch opening.
+    // Six low chunks each side (~75 px tall): low enough that even right in
+    // front of the parapet the wizard's feet stay below the camera sight line.
+    const sW = (1040 - FLOOR_X0) / 6;
+    const sS = sW / 462; // low-wall geometry is 462 px wide
+    for (let k = 0; k < 6; k++) {
+      lowItems.push({ x: FLOOR_X0 + sW * (k + 0.5), z: 1468, ry: 0, s: sS });
+      lowItems.push({ x: 1360 + sW * (k + 0.5), z: 1468, ry: 0, s: sS });
+    }
+
+    function buildInst(geo, items, name) {
+      if (!items.length) return;
+      const mat = scene3d._propMat || (scene3d._propMat = new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        setInstMat(mesh, i, it.x, 0, it.z, 0, it.ry, 0, it.s, it.s, it.s);
+        _col.setRGB(tr, tg, tb);
+        mesh.setColorAt(i, _col);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+      mesh.name = name;
+      scene3d.propGroup.add(mesh);
+      scene3d._propMeshes.push(mesh);
+    }
+    buildInst(longGeo, longItems, 'dungeon-walls-long');
+    buildInst(lowGeo, lowItems, 'dungeon-walls-low');
+  }
+
+  // Indoor lighting/atmosphere for dungeons; restores the bright sunlit
+  // overworld environment when returning outside.
+  function applyWorldEnvironment(scene3d, world) {
+    const indoor = !!(world && world.isDungeon);
+    if (indoor) {
+      scene3d.scene.background = new THREE.Color(0x18130d);
+      scene3d.renderer.setClearColor(0x18130d, 1);
+      scene3d.scene.fog = new THREE.Fog(0x241c12, 1400, 3200);
+      if (scene3d.hemi) {
+        scene3d.hemi.color.setStyle('#c8b596');
+        scene3d.hemi.groundColor.setStyle('#453a2c');
+        scene3d.hemi.intensity = 0.56;
+      }
+      if (scene3d.dirLight) {
+        scene3d.dirLight.color.setStyle('#ffdfae');
+        scene3d.dirLight.intensity = 0.82;
+      }
+    } else {
+      scene3d.scene.background = new THREE.Color(0x86cdf5);
+      scene3d.renderer.setClearColor(0x86cdf5, 1);
+      scene3d.scene.fog = new THREE.Fog(0xc9e9ff, 2200, 5200);
+      if (scene3d.hemi) {
+        scene3d.hemi.color.setStyle('#c2ebff');
+        scene3d.hemi.groundColor.setStyle('#b6a878');
+        scene3d.hemi.intensity = 0.72;
+      }
+      if (scene3d.dirLight) {
+        scene3d.dirLight.color.setStyle('#ffe7b0');
+        scene3d.dirLight.intensity = 1.1;
+      }
+    }
   }
 
   // =============================================== prop geometry builders
@@ -6409,79 +6661,246 @@
   const CON_GEO = {};
   const NODE_GEO = {};
 
-  function buildChestClosed() {
+  // Chest body (static base with brass trim, lock plate and iron straps).
+  function buildChestBaseGeo() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(64, 38, 44), '#8a5a2e', 0, 19, 0));
-    parts.push(part(new THREE.BoxGeometry(66, 15, 46), '#936234', 0, 45, 0));
-    parts.push(part(new THREE.BoxGeometry(62, 5, 44), '#c9a455', 0, 40, 0));
-    parts.push(part(new THREE.BoxGeometry(14, 16, 4), '#e6c66e', 0, 31, 23));
-    parts.push(part(new THREE.BoxGeometry(5, 36, 3), '#4d3b25', -20, 19, 23));
-    parts.push(part(new THREE.BoxGeometry(5, 36, 3), '#4d3b25', 20, 19, 23));
-    parts.push(part(new THREE.BoxGeometry(5, 36, 3), '#4d3b25', -20, 19, -23));
-    parts.push(part(new THREE.BoxGeometry(5, 36, 3), '#4d3b25', 20, 19, -23));
-    parts.push(part(new THREE.BoxGeometry(14, 4, 46), '#c9a455', 0, 54, 0));
+    parts.push(part(new THREE.BoxGeometry(72, 6, 52), '#5b4326', 0, 3, 0));
+    parts.push(part(new THREE.BoxGeometry(64, 40, 46), '#8a5a2e', 0, 24, 0));
+    parts.push(part(new THREE.BoxGeometry(58, 32, 2.4), '#9a6b38', 0, 24, 23.2));
+    parts.push(part(new THREE.BoxGeometry(2, 32, 3), '#5d3d20', -18, 24, 24.2));
+    parts.push(part(new THREE.BoxGeometry(2, 32, 3), '#5d3d20', 0, 24, 24.2));
+    parts.push(part(new THREE.BoxGeometry(2, 32, 3), '#5d3d20', 18, 24, 24.2));
+    parts.push(part(new THREE.BoxGeometry(2.4, 32, 38), '#84562d', -32.2, 24, 0));
+    parts.push(part(new THREE.BoxGeometry(2.4, 32, 38), '#84562d', 32.2, 24, 0));
+    parts.push(part(new THREE.BoxGeometry(5, 41, 4), '#4d3f2f', -22, 24, 24.5));
+    parts.push(part(new THREE.BoxGeometry(5, 41, 4), '#4d3f2f', 22, 24, 24.5));
+    parts.push(part(new THREE.BoxGeometry(70, 4, 48), '#c9a455', 0, 43, 0));
+    parts.push(part(new THREE.BoxGeometry(18, 20, 4), '#e6c66e', 0, 31, 24.2));
+    parts.push(part(new THREE.BoxGeometry(16, 3, 2.5), '#fff0a8', 0, 40, 25.2));
+    parts.push(part(new THREE.BoxGeometry(7, 11, 1.6), '#4a351a', 0, 30, 25.6));
+    parts.push(part(new THREE.CylinderGeometry(3, 3, 1.6, 6, 1), '#4a351a', 0, 27, 25.8, Math.PI / 2, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(9, 9, 4), '#6b4b28', -27, 9, 23.4));
+    parts.push(part(new THREE.BoxGeometry(9, 9, 4), '#6b4b28', 27, 9, 23.4));
+    parts.push(part(new THREE.BoxGeometry(9, 9, 4), '#6b4b28', -27, 39, 23.4));
+    parts.push(part(new THREE.BoxGeometry(9, 9, 4), '#6b4b28', 27, 39, 23.4));
+    // dark interior floor so the opened chest reads as a hollow box
+    parts.push(part(new THREE.BoxGeometry(60, 2, 42), '#3b2a16', 0, 41, 0));
+    parts.push(part(new THREE.BoxGeometry(42, 3, 26), '#ffd88a', 0, 43, 0));
     return mergeParts(parts);
   }
 
-  function buildChestOpen() {
+  // Lid geometry with its hinge at local (0,0,0) extending along +Z.
+  function buildChestLidGeo() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(64, 38, 44), '#8a5a2e', 0, 19, 0));
-    parts.push(part(new THREE.BoxGeometry(5, 36, 3), '#4d3b25', -20, 19, 23));
-    parts.push(part(new THREE.BoxGeometry(5, 36, 3), '#4d3b25', 20, 19, 23));
-    parts.push(part(new THREE.BoxGeometry(58, 4, 38), '#3b2a16', 0, 39, 0));
-    parts.push(part(new THREE.BoxGeometry(28, 3, 22), '#ffd88a', 0, 41, 0));
-    parts.push(part(new THREE.BoxGeometry(14, 16, 4), '#e6c66e', 0, 31, 23));
-    parts.push(part(new THREE.BoxGeometry(66, 15, 46), '#936234', 0, 59.85, -13.07, -0.85, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(62, 4, 40), '#c9a455', 0, 54.6, -17.7, -0.85, 0, 0));
+    parts.push(part(new THREE.BoxGeometry(66, 14, 46), '#936234', 0, 7, 23));
+    parts.push(part(new THREE.BoxGeometry(60, 5, 36), '#a87b46', 0, 15.2, 23));
+    parts.push(part(new THREE.BoxGeometry(68, 4, 48), '#c9a455', 0, 4, 22));
+    parts.push(part(new THREE.BoxGeometry(6, 3, 47), '#c9a455', -20, 14.2, 23));
+    parts.push(part(new THREE.BoxGeometry(6, 3, 47), '#c9a455', 20, 14.2, 23));
+    parts.push(part(new THREE.BoxGeometry(5, 8, 3), '#4d3b25', -24, 8, 44.5));
+    parts.push(part(new THREE.BoxGeometry(5, 8, 3), '#4d3b25', 24, 8, 44.5));
+    parts.push(part(new THREE.CylinderGeometry(3.5, 3.5, 10, 6, 1), '#d9b45a', -24, 0, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.CylinderGeometry(3.5, 3.5, 10, 6, 1), '#d9b45a', 24, 0, 0, 0, 0, Math.PI / 2));
+    return mergeParts(parts);
+  }
+
+  // Locked-chest overlay: criss-crossed iron chains and a hanging brass padlock.
+  function buildChestChainGeo() {
+    const parts = [];
+    const chainAng = Math.atan2(32, 60);
+    for (let k = 0; k < 8; k++) {
+      const t = k / 7;
+      parts.push(part(new THREE.BoxGeometry(9, 4.5, 4), k % 2 ? '#5c5142' : '#6d6150',
+        -30 + 60 * t, 8 + 32 * t, 25.6, 0, 0, chainAng));
+    }
+    for (let k = 0; k < 8; k++) {
+      const t = k / 7;
+      parts.push(part(new THREE.BoxGeometry(9, 4.5, 4), k % 2 ? '#6b5f4d' : '#5a5040',
+        30 - 60 * t, 8 + 32 * t, 26.2, 0, 0, -chainAng));
+    }
+    for (let k = 0; k < 6; k++) {
+      parts.push(part(new THREE.BoxGeometry(8, 4, 4), '#7a6e58', -22 + 8.8 * k, 43.5, 24.4));
+    }
+    parts.push(part(new THREE.BoxGeometry(17, 20, 6), '#d9b45a', 0, 26, 27.4));
+    parts.push(part(new THREE.BoxGeometry(17, 3, 6), '#ffe9a0', 0, 35, 27.6));
+    parts.push(part(new THREE.BoxGeometry(6.4, 7, 2.4), '#2b1e0c', 0, 27, 30.6));
+    parts.push(part(new THREE.BoxGeometry(3.2, 8, 2.4), '#2b1e0c', 0, 22, 30.6));
+    parts.push(part(new THREE.TorusGeometry(6, 2.2, 4, 8, Math.PI), '#ffe08a', 0, 35, 27.4));
+    return mergeParts(parts);
+  }
+
+  // Crystal Shrine ("wreck" container): stone dais with a crystal cluster the
+  // instance colour tints to match the shrine buff.
+  function buildShrineBaseGeo() {
+    const parts = [];
+    parts.push(part(new THREE.CylinderGeometry(38, 42, 6, 8, 1), '#8f8672', 0, 3, 0));
+    parts.push(part(new THREE.CylinderGeometry(32, 36, 5, 8, 1), '#a59b84', 0, 8.5, 0));
+    parts.push(part(new THREE.CylinderGeometry(11, 14, 20, 8, 1), '#b9ad90', 0, 21, 0));
+    parts.push(part(new THREE.CylinderGeometry(12, 13, 2.6, 8, 1), '#e8c66e', 0, 26, 0));
+    parts.push(part(new THREE.CylinderGeometry(18, 13, 9, 8, 1), '#8f8570', 0, 35, 0));
+    parts.push(part(new THREE.CylinderGeometry(19, 19, 3, 8, 1), '#e8c66e', 0, 39.5, 0));
+    parts.push(part(new THREE.CylinderGeometry(15, 15, 2, 8, 1), '#ffcf6a', 0, 41, 0));
+    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#a29a86', -24, 8, 12, 0.2, 0.7, 0.3));
+    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#958d7a', 24, 8, -12, 0.3, 1.2, 0.2));
+    parts.push(part(new THREE.BoxGeometry(26, 2.4, 12), '#739c44', -20, 11, -6, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.BoxGeometry(20, 2.2, 10), '#86ac54', 16, 11, 10, 0.1, 0.9, 0.1));
+    return mergeParts(parts);
+  }
+
+  function buildShrineCrystalGeo() {
+    const parts = [];
+    // Pale/white crystal geometry: per-instance colour tints the whole cluster.
+    parts.push(part(new THREE.OctahedronGeometry(13, 0), '#ffffff', 0, 54, 0, 0.1, 0.5, 0.1, 0.95, 1.55, 0.95));
+    parts.push(part(new THREE.OctahedronGeometry(9, 0), '#cfcfcf', -19, 48, 8, 0.2, 0.3, 0.5, 0.9, 1.35, 0.9));
+    parts.push(part(new THREE.OctahedronGeometry(8, 0), '#e8e8e8', 19, 46, -6, 0.4, 0.8, 0.3, 0.9, 1.3, 0.9));
+    parts.push(part(new THREE.OctahedronGeometry(6, 0), '#d8d8d8', -8, 46, -17, 0.3, 0.4, 0.6));
+    parts.push(part(new THREE.OctahedronGeometry(5, 0), '#ffffff', 10, 60, 10, 0.2, 1.2, 0.4));
+    parts.push(part(new THREE.OctahedronGeometry(4, 0), '#dcdcdc', -6, 70, -4, 0.5, 0.6, 0.2));
+    return mergeParts(parts);
+  }
+
+  // Hidden Iron Key stash: buried gold chest with a hinged lid and floating key.
+  function buildKeyCacheBaseGeo() {
+    const parts = [];
+    parts.push(part(new THREE.CylinderGeometry(28, 32, 7, 8, 1), '#5c6a42', 0, 3.5, 0));
+    parts.push(part(new THREE.CylinderGeometry(24, 26, 4, 8, 1), '#8f8672', 0, 8, 0));
+    parts.push(part(new THREE.BoxGeometry(40, 24, 28), '#b8912f', 0, 21, 0));
+    parts.push(part(new THREE.BoxGeometry(42, 3, 30), '#d9b45a', 0, 32, 0));
+    parts.push(part(new THREE.BoxGeometry(34, 4, 2.4), '#f0d27a', 0, 27, 14.4));
+    parts.push(part(new THREE.BoxGeometry(11, 13, 3), '#f5e6a0', 0, 22, 15));
+    parts.push(part(new THREE.BoxGeometry(4, 6, 1.6), '#5a4320', 0, 22, 16.4));
+    parts.push(part(new THREE.BoxGeometry(4, 22, 2.4), '#6d5326', -16, 20, 14.5));
+    parts.push(part(new THREE.BoxGeometry(4, 22, 2.4), '#6d5326', 16, 20, 14.5));
+    parts.push(part(new THREE.BoxGeometry(36, 2, 26), '#3f2f16', 0, 32.8, 0));
+    parts.push(part(new THREE.BoxGeometry(22, 2.4, 14), '#fff0a0', 0, 34, 0));
+    return mergeParts(parts);
+  }
+
+  function buildKeyCacheLidGeo() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(42, 10, 30), '#e0b84a', 0, 5, 15));
+    parts.push(part(new THREE.BoxGeometry(38, 4, 24), '#f2d27a', 0, 10.5, 15));
+    parts.push(part(new THREE.BoxGeometry(44, 3, 31), '#c9a238', 0, 3, 15));
+    parts.push(part(new THREE.BoxGeometry(4, 2, 31), '#fff0a0', -15, 10, 15));
+    parts.push(part(new THREE.BoxGeometry(4, 2, 31), '#fff0a0', 15, 10, 15));
+    parts.push(part(new THREE.CylinderGeometry(2.6, 2.6, 7, 5, 1), '#f0d27a', -17, 0, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.CylinderGeometry(2.6, 2.6, 7, 5, 1), '#f0d27a', 17, 0, 0, 0, 0, Math.PI / 2));
+    return mergeParts(parts);
+  }
+
+  function buildKeyEmblemGeo() {
+    const parts = [];
+    parts.push(part(new THREE.TorusGeometry(8, 3, 4, 10), '#f0d27a', 0, 12, 0));
+    parts.push(part(new THREE.CylinderGeometry(3, 3, 30, 6, 1), '#e6c66e', 0, -8, 0));
+    parts.push(part(new THREE.BoxGeometry(10, 4, 4), '#e6c66e', 6, -19, 0));
+    parts.push(part(new THREE.BoxGeometry(4, 9, 4), '#e6c66e', 5, -16, 0));
+    parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#fff4b0', 0, 21, 0));
+    return mergeParts(parts);
+  }
+
+  // Lore journal: stone lectern pedestal with an open book, wax seal and candle.
+  function buildJournalBaseGeo() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(48, 8, 40), '#8a8070', 0, 4, 0));
+    parts.push(part(new THREE.BoxGeometry(42, 6, 34), '#a59b84', 0, 11, 0));
+    parts.push(part(new THREE.BoxGeometry(34, 44, 26), '#b9ad90', 0, 36, 0));
+    parts.push(part(new THREE.BoxGeometry(44, 6, 32), '#d8ccb0', 0, 61, 0));
+    parts.push(part(new THREE.BoxGeometry(30, 7, 2.2), '#e8c66e', 0, 42, 13.6));
+    parts.push(part(new THREE.BoxGeometry(16, 4, 2.4), '#fff0a0', 0, 44, 14.2));
+    parts.push(part(new THREE.BoxGeometry(18, 12, 2), '#5a5140', 0, 30, 13.4));
+    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#9c9280', -22, 10, 16, 0.3, 0.8, 0.2));
+    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#8f8672', 24, 9, -8, 0.2, 1.2, 0.3));
+    parts.push(part(new THREE.BoxGeometry(28, 2.4, 12), '#739c44', -12, 10, -10, 0.1, 0.4, 0.1));
+    parts.push(part(new THREE.BoxGeometry(22, 2.2, 10), '#86ac54', 14, 10, 12, 0.1, 0.9, 0.1));
+    return mergeParts(parts);
+  }
+
+  function buildJournalBookGeo() {
+    const parts = [];
+    parts.push(part(new THREE.BoxGeometry(32, 3, 26), '#5a3d21', 0, 64.5, 0));
+    parts.push(part(new THREE.BoxGeometry(13.5, 1.6, 22), '#f4e7c6', -8, 67, 0, 0, 0, 0.04));
+    parts.push(part(new THREE.BoxGeometry(13.5, 1.6, 22), '#f4e7c6', 8, 67, 0, 0, 0, -0.04));
+    parts.push(part(new THREE.BoxGeometry(1.2, 2.4, 22), '#8f7248', 0, 66.2, 0));
+    parts.push(part(new THREE.BoxGeometry(1.4, 0.8, 15), '#8b7248', -8, 68.4, 2));
+    parts.push(part(new THREE.BoxGeometry(1.4, 0.8, 15), '#8b7248', 8, 68.4, 2));
+    parts.push(part(new THREE.BoxGeometry(1.4, 0.8, 11), '#8b7248', -8, 68.4, -4));
+    parts.push(part(new THREE.BoxGeometry(1.4, 0.8, 11), '#8b7248', 8, 68.4, -4));
+    parts.push(part(new THREE.SphereGeometry(2.4, 6, 5), '#b5372e', 8, 67.4, 9));
+    parts.push(part(new THREE.CylinderGeometry(3, 3, 7, 6, 1), '#e8dcbe', 16, 64, -8));
+    parts.push(part(new THREE.CylinderGeometry(3.4, 3.4, 3, 6, 1), '#6b5638', 16, 62.5, -8));
+    parts.push(part(new THREE.SphereGeometry(2.2, 6, 5), '#ffd166', 16, 69, -8));
     return mergeParts(parts);
   }
 
   function buildBarrelGeo() {
     const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(22, 22, 50, 8, 1), '#8a5a30', 0, 25, 0));
-    parts.push(part(new THREE.CylinderGeometry(23.5, 23.5, 6, 8, 1), '#4f3d27', 0, 12, 0));
-    parts.push(part(new THREE.CylinderGeometry(23.5, 23.5, 6, 8, 1), '#4f3d27', 0, 38, 0));
-    parts.push(part(new THREE.CylinderGeometry(21, 21, 4, 8, 1), '#a97744', 0, 51, 0));
-    parts.push(part(new THREE.CylinderGeometry(23, 23, 4, 8, 1), '#6a4c2c', 0, 49, 0));
+    parts.push(part(new THREE.CylinderGeometry(22, 23, 46, 8, 1), '#8a5a30', 0, 23, 0));
+    parts.push(part(new THREE.CylinderGeometry(23.8, 23.8, 6, 8, 1), '#4f3d27', 0, 11, 0));
+    parts.push(part(new THREE.CylinderGeometry(23.8, 23.8, 6, 8, 1), '#4f3d27', 0, 35, 0));
+    parts.push(part(new THREE.CylinderGeometry(22.6, 22.6, 4, 8, 1), '#6a4c2c', 0, 46.5, 0));
+    parts.push(part(new THREE.CylinderGeometry(21, 21, 3.6, 8, 1), '#a97744', 0, 48.8, 0));
+    parts.push(part(new THREE.CylinderGeometry(20, 20, 1.4, 8, 1), '#d0a668', 0, 51, 0));
+    // dark stave seams + wood grain highlights
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      parts.push(part(new THREE.BoxGeometry(2.2, 40, 2.2), '#5d3d20', Math.cos(a) * 21.4, 23, Math.sin(a) * 21.4, 0, -a, 0));
+    }
+    // brass tap and plank hoops detail
+    parts.push(part(new THREE.CylinderGeometry(4.5, 4.5, 5, 6, 1), '#c9a455', 22, 26, 0, 0, 0, Math.PI / 2));
+    parts.push(part(new THREE.BoxGeometry(7, 4, 3), '#b98d3e', 25, 26, 0));
     return mergeParts(parts);
   }
 
   function buildCrateBoxGeo() {
     const parts = [];
-    parts.push(part(new THREE.BoxGeometry(56, 48, 52), '#8f6034', 0, 24, 0));
-    parts.push(part(new THREE.BoxGeometry(58, 6, 54), '#b07c46', 0, 30, 0));
-    parts.push(part(new THREE.BoxGeometry(58, 6, 54), '#6f4a26', 0, 10, 0));
-    parts.push(part(new THREE.BoxGeometry(60, 5, 56), '#a5773f', 0, 50, 0));
-    parts.push(part(new THREE.BoxGeometry(6, 46, 6), '#c89a5e', 20, 24, 26, 0, 0, 0.65));
+    parts.push(part(new THREE.BoxGeometry(54, 44, 50), '#8f6034', 0, 22, 0));
+    // plank seams front and sides
+    parts.push(part(new THREE.BoxGeometry(50, 3.2, 1.8), '#6d4824', 0, 12, 25.4));
+    parts.push(part(new THREE.BoxGeometry(50, 3.2, 1.8), '#6d4824', 0, 22, 25.4));
+    parts.push(part(new THREE.BoxGeometry(50, 3.2, 1.8), '#6d4824', 0, 32, 25.4));
+    parts.push(part(new THREE.BoxGeometry(1.8, 3.2, 44), '#6d4824', 27.3, 12, 0));
+    parts.push(part(new THREE.BoxGeometry(1.8, 3.2, 44), '#6d4824', 27.3, 22, 0));
+    parts.push(part(new THREE.BoxGeometry(1.8, 3.2, 44), '#6d4824', 27.3, 32, 0));
+    // iron corner straps
+    parts.push(part(new THREE.BoxGeometry(56, 6, 4), '#4d3f2f', 0, 8, 24.4));
+    parts.push(part(new THREE.BoxGeometry(56, 6, 4), '#4d3f2f', 0, 40, 24.4));
+    parts.push(part(new THREE.BoxGeometry(6, 46, 4), '#4d3f2f', -24, 24, 24.4));
+    parts.push(part(new THREE.BoxGeometry(6, 46, 4), '#4d3f2f', 24, 24, 24.4));
+    parts.push(part(new THREE.BoxGeometry(6, 46, 4), '#4d3f2f', -24, 24, -24.4));
+    parts.push(part(new THREE.BoxGeometry(6, 46, 4), '#4d3f2f', 24, 24, -24.4));
+    // lid lip and diagonal brace
+    parts.push(part(new THREE.BoxGeometry(58, 5, 54), '#a5773f', 0, 45.5, 0));
+    parts.push(part(new THREE.BoxGeometry(6, 40, 4), '#c89a5e', 0, 22, 26.4, 0, 0, 0.72));
+    parts.push(part(new THREE.BoxGeometry(8, 8, 3), '#e6c66e', 0, 44, 26.8));
     return mergeParts(parts);
   }
 
   function buildDropGeo() {
     const parts = [];
-    parts.push(part(new THREE.SphereGeometry(20, 8, 6), '#9a6c3d', 0, 18, 0, 0, 0, 0, 1.1, 0.85, 1.1));
-    parts.push(part(new THREE.SphereGeometry(10, 7, 5), '#b0844a', 16, 30, 12));
-    parts.push(part(new THREE.CylinderGeometry(12, 12, 4, 8, 1), '#ffd76a', -4, 32, 0));
-    parts.push(part(new THREE.CylinderGeometry(7, 7, 3, 8, 1), '#ffe89a', 8, 36, -8));
-    parts.push(part(new THREE.BoxGeometry(8, 6, 4), '#e0b85a', 4, 26, 14, 0.4, 0.6, 0.2));
-    return mergeParts(parts);
-  }
-
-  function buildKeyCacheGeo() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(40, 26, 28), '#c9a238', 0, 13, 0));
-    parts.push(part(new THREE.BoxGeometry(42, 12, 30), '#e8c65a', 0, 32, 0));
-    parts.push(part(new THREE.BoxGeometry(10, 12, 4), '#fff0a0', 0, 26, 15));
-    parts.push(part(new THREE.CylinderGeometry(6, 6, 3, 8, 1), '#fff4b0', 0, 46, 0));
-    parts.push(part(new THREE.ConeGeometry(5, 8, 4, 1), '#fff4b0', 0, 52, 0));
-    return mergeParts(parts);
-  }
-
-  function buildJournalGeo() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(46, 28, 36), '#6f4e2e', 0, 14, 0));
-    parts.push(part(new THREE.BoxGeometry(44, 10, 34), '#d8b978', 0, 36, 0, 0, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(40, 4, 30), '#f6e3b0', 0, 43, 0));
-    parts.push(part(new THREE.BoxGeometry(30, 2, 20), '#8f6a3a', 4, 45.5, 0));
+    parts.push(part(new THREE.CylinderGeometry(29, 33, 8, 9, 1), '#6b5334', 0, 4, 0));
+    parts.push(part(new THREE.CylinderGeometry(24, 27, 5, 9, 1), '#7b603c', 0, 8, 0));
+    // spilled sacks and cloth
+    parts.push(part(new THREE.SphereGeometry(9, 6, 5), '#3c7a48', 14, 11, 12, 0, 0, 0, 1.2, 0.7, 1.0));
+    parts.push(part(new THREE.SphereGeometry(8, 6, 5), '#4b8a55', -16, 10, 10, 0, 0, 0, 1.1, 0.6, 1.0));
+    // coin stacks
+    parts.push(part(new THREE.CylinderGeometry(7, 7, 3, 8, 1), '#ffd76a', -7, 13, 2));
+    parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 3, 8, 1), '#ffe89a', -8, 17, 0));
+    parts.push(part(new THREE.CylinderGeometry(6, 6, 3, 8, 1), '#f0b84a', -9, 20, -2));
+    parts.push(part(new THREE.CylinderGeometry(6, 6, 2.6, 8, 1), '#ffd76a', 9, 12, 8, 0.2, 0.6, 0.1));
+    parts.push(part(new THREE.CylinderGeometry(5, 5, 2.2, 8, 1), '#ffe89a', -2, 11, 14, 0.2, 0.4, 0.2));
+    // gems
+    parts.push(part(new THREE.OctahedronGeometry(5, 0), '#8fe6ff', 4, 16, -8, 0.2, 0.5, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(4.5, 0), '#ff9a6a', 15, 14, 2, 0.3, 0.9, 0.2));
+    parts.push(part(new THREE.OctahedronGeometry(4, 0), '#d8b0ff', -14, 15, 7, 0.1, 0.3, 0.4));
+    // potion bottle
+    parts.push(part(new THREE.SphereGeometry(5.5, 7, 5), '#d94a4a', 12, 16, -4, 0, 0, 0, 0.9, 1.15, 0.9));
+    parts.push(part(new THREE.CylinderGeometry(2.2, 2.8, 6, 6, 1), '#e6dfd0', 12, 22, -4));
+    parts.push(part(new THREE.CylinderGeometry(2.6, 2.6, 2.4, 6, 1), '#8a6a3a', 12, 25.2, -4));
+    // rolled parchment/rune
+    parts.push(part(new THREE.CylinderGeometry(4, 4, 18, 6, 1), '#d8c8a0', -6, 12, -9, 0, 0, Math.PI / 2 + 0.25));
+    // small blade and hilt
+    parts.push(part(new THREE.BoxGeometry(22, 2.6, 5), '#c8ccd4', 2, 9, 8, 0, 0.4, 0.15));
+    parts.push(part(new THREE.BoxGeometry(7, 3.4, 4), '#c9a455', 13, 10, 10, 0, 0.4, 0.15));
     return mergeParts(parts);
   }
 
@@ -6554,14 +6973,20 @@
   function initContainerGeos() {
     if (CON_GEO._inited) return;
     CON_GEO._inited = true;
-    CON_GEO.chestClosed = buildChestClosed();
-    CON_GEO.chestOpen = buildChestOpen();
+    CON_GEO.chestBase = buildChestBaseGeo();
+    CON_GEO.chestLid = buildChestLidGeo();
+    CON_GEO.chestChain = buildChestChainGeo();
     CON_GEO.barrel = buildBarrelGeo();
     CON_GEO.cratebox = buildCrateBoxGeo();
     CON_GEO.drop = buildDropGeo();
-    CON_GEO.keycache = buildKeyCacheGeo();
-    CON_GEO.journal = buildJournalGeo();
+    CON_GEO.keycacheBase = buildKeyCacheBaseGeo();
+    CON_GEO.keycacheLid = buildKeyCacheLidGeo();
+    CON_GEO.keyEmblem = buildKeyEmblemGeo();
+    CON_GEO.journalBase = buildJournalBaseGeo();
+    CON_GEO.journalBook = buildJournalBookGeo();
     CON_GEO.portal = buildPortalGeo();
+    CON_GEO.shrineBase = buildShrineBaseGeo();
+    CON_GEO.shrineCrystal = buildShrineCrystalGeo();
     NODE_GEO.ore = buildOreNodeGeo();
     NODE_GEO.scrap = buildScrapNodeGeo();
     NODE_GEO.wood = buildWoodNodeGeo();
@@ -6571,15 +6996,16 @@
 
   function containerTop(con) {
     if (con.portal) return 105 * 1.55;
+    const open = con.state !== 'closed';
     switch (con.type) {
-      case 'crate': return 54 * 1.8;
-      case 'locker': return 58 * 1.9;
-      case 'wreck': return 62 * 1.5;
+      case 'crate': return (open ? 96 : 64) * 1.8;
+      case 'locker': return (open ? 100 : 68) * 1.9;
+      case 'wreck': return 90 * 1.25;
       case 'barrel': return 55 * 1.2;
       case 'cratebox': return 53 * 1.1;
       case 'drop': return 44 * 1.2;
-      case 'keycache': return 54 * 0.65;
-      case 'journal': return 47 * 0.85;
+      case 'keycache': return 135 * 0.8; // clears the floating key emblem
+      case 'journal': return 78 * 0.95;
       default: return 60;
     }
   }
@@ -6587,6 +7013,7 @@
   // ================================================= FX mesh / texture setup
   let glowTex = null;
   let beamTex = null;
+  let smokeTex = null;
   function makeGlowTexture() {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
@@ -6628,6 +7055,33 @@
     return tex;
   }
 
+  // Soft, lumpy smoke puff sprite (white alpha texture tinted per instance).
+  function makeSmokeTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+    gr.addColorStop(0.72, 'rgba(255,255,255,0.24)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    // Lighter lumpy highlights break up the radial fade.
+    const blobs = [[23, 25, 12], [40, 30, 11], [30, 42, 10], [16, 40, 7], [45, 17, 7], [34, 20, 8]];
+    for (let i = 0; i < blobs.length; i++) {
+      const b = blobs[i];
+      const bg = g.createRadialGradient(b[0], b[1], 1, b[0], b[1], b[2]);
+      bg.addColorStop(0, 'rgba(255,255,255,0.22)');
+      bg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 64, 64);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+
   function makeBeamGeometry() {
     // Two crossed vertical quads, UV 0..1, base at y=0, height 1, width 1.
     const pos = [
@@ -6652,6 +7106,7 @@
   function initFxMeshes(s3d) {
     glowTex = makeGlowTexture();
     beamTex = makeBeamTexture();
+    smokeTex = makeSmokeTexture();
 
     const additiveMat = function (opts) {
       const o = Object.assign({
@@ -6820,6 +7275,40 @@
     s3d._fxCursor = 0;
     s3d._fxDebrisCap = debrisCap;
 
+    // Camera-facing smoke puffs (normal blending, soft alpha texture) for
+    // campfires, braziers and smash dust. Fixed pool; puffs drift upward,
+    // swell and shrink away near the end of life.
+    const smokeCap = s3d._coarse ? 90 : 150;
+    s3d.smokeMesh = makeInst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: smokeTex, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide
+    }), smokeCap, 7);
+    s3d.smokeMesh.count = 0;
+    s3d._smokeParts = [];
+    for (let i = 0; i < smokeCap; i++) {
+      s3d._smokeParts.push({
+        active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+        age: 0, life: 1, size: 20, r: 0.62, g: 0.6, b: 0.56
+      });
+    }
+    s3d._smokeCursor = 0;
+
+    // Tumbling wooden planks/staves shattering out of smashed barrels and
+    // crates. Fixed pool of opaque boxes with gravity, bounce and spin.
+    const shatterCap = s3d._coarse ? 70 : 120;
+    const shatterMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    s3d.shatterMesh = makeInst(new THREE.BoxGeometry(1, 1, 1), shatterMat, shatterCap, 3);
+    s3d.shatterMesh.castShadow = false;
+    s3d.shatterMesh.count = 0;
+    s3d._shatterParts = [];
+    for (let i = 0; i < shatterCap; i++) {
+      s3d._shatterParts.push({
+        active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0,
+        vrx: 0, vry: 0, vrz: 0, sx: 1, sy: 1, sz: 1, age: 0, life: 1,
+        r: 1, g: 1, b: 1, bounced: 0, ground: 0
+      });
+    }
+    s3d._shatterCursor = 0;
+
     // meteor rock (opaque, not additive)
     const rockMat = new THREE.MeshLambertMaterial({ color: 0x8a7a62 });
     s3d.meteorMesh = makeInst(new THREE.IcosahedronGeometry(1, 1), rockMat, 8, 0);
@@ -6865,6 +7354,7 @@
     if (opts && opts.castShadow) m.castShadow = true;
     if (opts && opts.receiveShadow) m.receiveShadow = true;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
+    m.count = 0;
     s3d.dynGroup.add(m);
     return m;
   }
@@ -6873,13 +7363,19 @@
     const lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
     s3d.lambertVC = lambertVC;
     s3d.dyn = {
-      chestClosed: makeDynMesh(s3d, CON_GEO.chestClosed, lambertVC, 400, { castShadow: true }),
-      chestOpen: makeDynMesh(s3d, CON_GEO.chestOpen, lambertVC, 400, { castShadow: true }),
+      chestBase: makeDynMesh(s3d, CON_GEO.chestBase, lambertVC, 400, { castShadow: true }),
+      chestLid: makeDynMesh(s3d, CON_GEO.chestLid, lambertVC, 400, { castShadow: true }),
+      chestChain: makeDynMesh(s3d, CON_GEO.chestChain, lambertVC, 120, { castShadow: false }),
       barrel: makeDynMesh(s3d, CON_GEO.barrel, lambertVC, 240, { castShadow: true }),
       cratebox: makeDynMesh(s3d, CON_GEO.cratebox, lambertVC, 180, { castShadow: true }),
       drop: makeDynMesh(s3d, CON_GEO.drop, lambertVC, 600, { castShadow: true }),
-      keycache: makeDynMesh(s3d, CON_GEO.keycache, lambertVC, 60, { castShadow: true }),
-      journal: makeDynMesh(s3d, CON_GEO.journal, lambertVC, 40, { castShadow: true }),
+      wreckBase: makeDynMesh(s3d, CON_GEO.shrineBase, lambertVC, 80, { castShadow: true }),
+      wreckCrystal: makeDynMesh(s3d, CON_GEO.shrineCrystal, lambertVC, 80, { castShadow: false }),
+      keycacheBase: makeDynMesh(s3d, CON_GEO.keycacheBase, lambertVC, 60, { castShadow: true }),
+      keycacheLid: makeDynMesh(s3d, CON_GEO.keycacheLid, lambertVC, 60, { castShadow: true }),
+      keyEmblem: makeDynMesh(s3d, CON_GEO.keyEmblem, lambertVC, 60, { castShadow: false }),
+      journalBase: makeDynMesh(s3d, CON_GEO.journalBase, lambertVC, 50, { castShadow: true }),
+      journalBook: makeDynMesh(s3d, CON_GEO.journalBook, lambertVC, 50, { castShadow: false }),
       portal: makeDynMesh(s3d, CON_GEO.portal, lambertVC, 24, { castShadow: true }),
       nodes: {
         ore: makeDynMesh(s3d, NODE_GEO.ore, lambertVC, 140, { castShadow: true }),
@@ -7155,6 +7651,14 @@
     this._fires.length = 0;
     this._hgrid = null;
     _bridgeH = null;
+    if (this._smokeParts) {
+      for (let i = 0; i < this._smokeParts.length; i++) this._smokeParts[i].active = false;
+    }
+    if (this._shatterParts) {
+      for (let i = 0; i < this._shatterParts.length; i++) this._shatterParts[i].active = false;
+    }
+    if (this.smokeMesh) this.smokeMesh.count = 0;
+    if (this.shatterMesh) this.shatterMesh.count = 0;
   };
 
   Scene3D.prototype.setWorld = function (world) {
@@ -7163,9 +7667,11 @@
     this.clearWorld();
     this.world = world;
     if (!world) return;
+    applyWorldEnvironment(this, world);
     if (world.isDungeon) {
       this._gridCols = 0; this._gridRows = 0; this._hgrid = null;
       buildDungeonGround(world, this);
+      buildDungeonWalls(world, this);
     } else {
       buildRoadIndex(world);
       buildTerrainMesh(world, this);
@@ -7387,6 +7893,7 @@
         ph: (i * 0.77 + 0.3) % TAU,
         base: base,
         glowR: glowR,
+        smoke: !!p.smoke,
         big: !!p.smokeBig,
         // Landmark flames (tower beacons, shrine altars, signal-fire pyres)
         // get their own higher-reach landmark light candidate instead.
@@ -8709,58 +9216,100 @@
     return { rank: rank, color: rar.color, r: out.r, g: out.g, b: out.b };
   }
 
-  Scene3D.prototype._updateContainers = function (lootSys, time) {
+  // Harvest-node glow colours (shared with the 2D overlay FX).
+  const NODE_FX_COLOR = {
+    ore: '#ffcf6a', scrap: '#9fd0ff', wood: '#e6c47c', herb: '#a6f28a', fish: '#7fd8ff'
+  };
+
+  // Critically-damped spring used to swing chest lids open/closed.
+  function stepLidSpring(con, target, dt) {
+    const d = Math.min(dt || 0.016, 0.033);
+    if (con._lidK === undefined) {
+      con._lidK = target;
+      con._lidV = 0;
+      return con._lidK;
+    }
+    const stiffness = 180, damping = 22;
+    let v = con._lidV || 0;
+    v += (target - con._lidK) * stiffness * d;
+    v *= Math.max(0, 1 - damping * d);
+    con._lidV = v;
+    con._lidK += v * d;
+    if (con._lidK < 0) { con._lidK = 0; con._lidV = 0; }
+    if (con._lidK > 1.06) {
+      con._lidK = 1.06;
+      if (v > 0) con._lidV = 0;
+    }
+    return con._lidK;
+  }
+
+  Scene3D.prototype._updateContainers = function (lootSys, time, dt) {
     const dyn = this.dyn;
     if (!dyn) return;
     const cons = lootSys && lootSys.containers ? lootSys.containers : [];
     const nodes = lootSys && lootSys.nodes ? lootSys.nodes : [];
+    const stepDt = dt || 0.016;
+    const cam = this._lastCam;
+    const camX = cam ? cam.x : 0, camY = cam ? cam.y : 0;
+    const indoor = !!(this.world && this.world.isDungeon);
+    const search = lootSys && lootSys.search ? lootSys.search : null;
 
     // Reset counts for container/nodes meshes.
     const counts = {
-      chestClosed: 0, chestOpen: 0, barrel: 0, cratebox: 0, drop: 0,
-      keycache: 0, journal: 0, portal: 0
+      chestBase: 0, chestLid: 0, chestChain: 0,
+      barrel: 0, cratebox: 0, drop: 0,
+      wreckBase: 0, wreckCrystal: 0,
+      keycacheBase: 0, keycacheLid: 0, keyEmblem: 0,
+      journalBase: 0, journalBook: 0, portal: 0
     };
     const nodeCounts = { ore: 0, scrap: 0, wood: 0, herb: 0, fish: 0 };
 
     for (let i = 0; i < cons.length; i++) {
       const con = cons[i];
       if (!con || con.broken) continue;
+      const h = indoor ? 0 : this.meshHeightRaw(con.x, con.y);
+      const dCam = cam ? Math.hypot(con.x - camX, con.y - camY) : 0;
+      const fxNear = dCam < 1500;
+      const fxTight = dCam < 1000;
+
       if (con.type === 'dungeon' || con.type === 'exit' || con.portal) {
-        // portal arch
         const idx = counts.portal;
         if (idx < dyn.portal.instanceMatrix.count) {
           counts.portal++;
-          const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(con.x, con.y);
           setInstMat(dyn.portal, idx, con.x, h, con.y, 0, -(con.rot || 0), 0, 1.55, 1.55, 1.55);
           const glowCol = con.glow || (con.portalKind === 'exit' ? '#ffd166' : '#7fd4ff');
           hexToColor(glowCol, _col);
           dyn.portal.setColorAt(idx, _col);
         }
-        // portal glow + beam via fx (handled in _updateEffects)
         continue;
       }
+
       if (con.type === 'drop') {
-        // Enemy drops stay visible while loot remains.
-        const stateOk = con.state !== 'empty';
-        if (stateOk && con.items && con.items.length) {
-          const idx = counts.drop;
-          if (idx < dyn.drop.instanceMatrix.count) {
-            counts.drop++;
-            const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(con.x, con.y);
-            const pop = con.popT || 0;
-            const s = 1.2 * (0.55 + 0.45 * Math.min(1, pop / 0.22));
-            setInstMat(dyn.drop, idx, con.x, h, con.y, 0, -(con.seed || 0) * 0.001, 0, s, s, s);
-            dyn.drop.setColorAt(idx, _white);
-          }
+        // Enemy drops pop up on spawn then settle into a loot pile.
+        if (con.state === 'empty' || !con.items || !con.items.length) continue;
+        const idx = counts.drop;
+        if (idx >= dyn.drop.instanceMatrix.count) continue;
+        counts.drop++;
+        const pop = Math.max(0, Math.min(1, con.popT || 0));
+        const s = 1.2 * (1 + 0.12 * pop);
+        const yOff = 9 * pop;
+        const ry = -(con.seed || 0) * 0.001;
+        setInstMat(dyn.drop, idx, con.x, h + yOff, con.y, 0, ry, 0, s, s, s);
+        dyn.drop.setColorAt(idx, _white);
+        if (fxNear && (con.glintRank || 0) >= 1) {
+          const rar = RS.RARITY[RS.RARITY_ORDER[con.glintRank]] || RS.RARITY.uncommon;
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.7 + (con.seed || 0) * 0.05);
+          this.pushGlow(con.x, h + 2.2, con.y, 34 + con.glintRank * 9, rar.color, 0.18 + 0.1 * pulse);
+          this.pushGlint(con.x, h + 44 + 4 * pulse, con.y, 3.4 + 2.2 * pulse + con.glintRank * 0.6, rar.color, 1.0 + 0.35 * pulse);
         }
         continue;
       }
+
       if (con.type === 'barrel' || con.type === 'cratebox') {
         // Smashables stand until broken (hidden above by con.broken).
         const idx = counts[con.type];
         if (idx < dyn[con.type].instanceMatrix.count) {
           counts[con.type]++;
-          const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(con.x, con.y);
           const s = con.type === 'barrel' ? 1.2 : 1.1;
           const ry = hash(Math.floor(con.x), Math.floor(con.y), 17) * TAU;
           setInstMat(dyn[con.type], idx, con.x, h, con.y, 0, ry, 0, s, s, s);
@@ -8768,64 +9317,174 @@
         }
         continue;
       }
+
+      if (con.type === 'wreck') {
+        // Crystal Shrine: stone dais + crystal cluster tinted by its buff.
+        const s = 1.25;
+        const ry = -(con.rot || 0);
+        let bi = counts.wreckBase;
+        if (bi < dyn.wreckBase.instanceMatrix.count) {
+          counts.wreckBase++;
+          setInstMat(dyn.wreckBase, bi, con.x, h, con.y, 0, ry, 0, s, s, s);
+          dyn.wreckBase.setColorAt(bi, _white);
+        }
+        let bdef = null;
+        if (RS.Loot && RS.Loot.shrineBuffFor) bdef = RS.Loot.shrineBuffFor(con);
+        const buffCol = bdef ? bdef.color : '#ffd166';
+        const closed = con.state === 'closed';
+        const pulse = 0.5 + 0.5 * Math.sin(time * 1.9 + (con.seed || 0) * 0.011);
+        hexToColor(buffCol, _tmpCol);
+        const bright = closed ? 1.15 + 0.35 * pulse : 0.62 + 0.1 * pulse;
+        let ci = counts.wreckCrystal;
+        if (ci < dyn.wreckCrystal.instanceMatrix.count) {
+          counts.wreckCrystal++;
+          const sway = 0.04 * Math.sin(time * 1.5 + (con.seed || 0) * 0.007);
+          const bob = closed ? 3 + 3 * pulse : 0;
+          setInstMat(dyn.wreckCrystal, ci, con.x, h + bob, con.y, sway, ry, sway * 0.5, s, s, s);
+          _col.setRGB(_tmpCol.r * bright, _tmpCol.g * bright, _tmpCol.b * bright);
+          dyn.wreckCrystal.setColorAt(ci, _col);
+        }
+        if (fxNear) {
+          this.pushGlow(con.x, h + 2.2, con.y, 74 + 14 * pulse, buffCol, closed ? 0.26 + 0.12 * pulse : 0.1);
+          if (closed) {
+            this.pushThinRing(con.x, h + 2.6, con.y, 66 + 3 * pulse, buffCol, 0.55 + 0.25 * pulse, time * 0.5);
+            this.pushHalo(con.x, h + 74 * s + 8, con.y, 26 + 9 * pulse, buffCol, 0.42 + 0.2 * pulse);
+            this.pushGlint(con.x, h + 88 * s + 4 * pulse, con.y, 3.2 + 2 * pulse, buffCol, 1.0 + 0.35 * pulse);
+            if (fxTight && Math.random() < stepDt * 4.2) {
+              hexToColor(buffCol, _tmpCol);
+              this._spawnFxPart(0, con.x + (Math.random() - 0.5) * 34, h + 30 + Math.random() * 62, con.y + (Math.random() - 0.5) * 34,
+                (Math.random() - 0.5) * 12, 16 + Math.random() * 26, (Math.random() - 0.5) * 12,
+                0.65 + Math.random() * 0.8, 1.8 + Math.random() * 1.8, _tmpCol.r, _tmpCol.g, _tmpCol.b, 4, 0.8, 0);
+            }
+          }
+        }
+        continue;
+      }
+
       if (con.type === 'keycache') {
-        const idx = counts.keycache;
-        if (idx < dyn.keycache.instanceMatrix.count) {
-          counts.keycache++;
-          const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(con.x, con.y);
-          const open = con.state !== 'closed';
-          const s = 0.65;
-          setInstMat(dyn.keycache, idx, con.x, h, con.y, 0, -(con.seed || 0) * 0.001, 0, s, s, s);
-          dyn.keycache.setColorAt(idx, open ? _col.setRGB(0.8, 0.75, 0.6) : _white);
+        // Hidden Iron Key stash: gold chest with hinged lid and a floating key
+        // emblem that spins over it while closed.
+        const s = 0.8;
+        const open = con.state !== 'closed';
+        const ry = -(con.seed || 0) * 0.001;
+        const lidK = stepLidSpring(con, open ? 1 : 0, stepDt);
+        const lidAngle = -lidK * 1.08;
+        let bi = counts.keycacheBase;
+        if (bi < dyn.keycacheBase.instanceMatrix.count) {
+          counts.keycacheBase++;
+          setInstMat(dyn.keycacheBase, bi, con.x, h, con.y, 0, ry, 0, s, s, s);
+          dyn.keycacheBase.setColorAt(bi, _white);
+        }
+        let li = counts.keycacheLid;
+        if (li < dyn.keycacheLid.instanceMatrix.count) {
+          counts.keycacheLid++;
+          const hingeZ = -14 * s;
+          const hx = con.x + hingeZ * Math.sin(ry);
+          const hz = con.y + hingeZ * Math.cos(ry);
+          setInstMat(dyn.keycacheLid, li, hx, h + 32 * s, hz, lidAngle, ry, 0, s, s, s);
+          dyn.keycacheLid.setColorAt(li, _white);
+        }
+        if (!open) {
+          let ei = counts.keyEmblem;
+          if (ei < dyn.keyEmblem.instanceMatrix.count) {
+            counts.keyEmblem++;
+            const seed = (con.seed || 0) * 0.01;
+            const bob = 80 + Math.sin(time * 2.2 + seed) * 7;
+            const es = 0.8 + 0.06 * Math.sin(time * 2.8 + seed);
+            setInstMat(dyn.keyEmblem, ei, con.x, h + bob, con.y, 0, time * 1.6, 0, es, es, es);
+            dyn.keyEmblem.setColorAt(ei, _white);
+          }
+          if (fxNear) {
+            const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + (con.seed || 0) * 0.01);
+            this.pushGlow(con.x, h + 2.2, con.y, 42 + 8 * pulse, '#ffe066', 0.24 + 0.1 * pulse);
+            this.pushThinRing(con.x, h + 2.6, con.y, 34 + 4 * pulse, '#ffe066', 0.55 + 0.25 * pulse, time * 0.8);
+            this.pushHalo(con.x, h + 82, con.y, 22 + 8 * pulse, '#ffe066', 0.4 + 0.18 * pulse);
+            this.pushGlint(con.x, h + 96 + 4 * pulse, con.y, 3 + 2 * pulse, '#ffe066', 1.0 + 0.35 * pulse);
+          }
         }
         continue;
       }
+
       if (con.type === 'journal') {
-        const idx = counts.journal;
-        if (idx < dyn.journal.instanceMatrix.count) {
-          counts.journal++;
-          const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(con.x, con.y);
-          const s = 0.85;
-          setInstMat(dyn.journal, idx, con.x, h, con.y, 0, -(con.rot || 0), 0, s, s, s);
-          dyn.journal.setColorAt(idx, con.read ? _col.setRGB(0.85, 0.82, 0.75) : _white);
+        // Tattered Journal: stone lectern with an open book, wax seal and
+        // candle. Unread journals glow warm; read ones go dim stone-grey.
+        const s = 0.95;
+        const ry = -(con.rot || 0);
+        const read = !!con.read;
+        let bi = counts.journalBase;
+        if (bi < dyn.journalBase.instanceMatrix.count) {
+          counts.journalBase++;
+          setInstMat(dyn.journalBase, bi, con.x, h, con.y, 0, ry, 0, s, s, s);
+          dyn.journalBase.setColorAt(bi, read ? _col.setRGB(0.76, 0.76, 0.72) : _white);
+        }
+        let bki = counts.journalBook;
+        if (bki < dyn.journalBook.instanceMatrix.count) {
+          counts.journalBook++;
+          const bob = read ? 0 : 1.2 * Math.sin(time * 2.0 + (con.seed || 0) * 0.01);
+          setInstMat(dyn.journalBook, bki, con.x, h + bob, con.y, 0, ry, 0, s, s, s);
+          dyn.journalBook.setColorAt(bki, read ? _col.setRGB(0.72, 0.7, 0.65) : _white);
+        }
+        if (!read && fxNear) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + (con.seed || 0) * 0.01);
+          this.pushGlow(con.x, h + 2.2, con.y, 46 + 8 * pulse, '#ffd166', 0.18 + 0.08 * pulse);
+          this.pushHalo(con.x, h + 76 * s, con.y, 15 + 6 * pulse, '#ffe8a0', 0.34 + 0.16 * pulse);
+          this.pushGlint(con.x, h + 84, con.y, 3 + 2 * pulse, '#ffe8a0', 0.9 + 0.3 * pulse);
         }
         continue;
       }
-      // Chests, lockers, shrines/wrecks.
+
+      // Chests (Reliquary) and lockers (Vault Coffer): articulated lid rig.
       const closed = con.state === 'closed';
-      const meshName = closed ? 'chestClosed' : 'chestOpen';
-      const idx = counts[meshName];
-      const mesh = dyn[meshName];
-      if (idx >= mesh.instanceMatrix.count) continue;
-      counts[meshName]++;
-      const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(con.x, con.y);
-      let s = 1.8;
-      if (con.type === 'locker') s = 1.9;
-      else if (con.type === 'wreck') s = 1.5;
-      else if (con.type === 'crate') s = 1.8;
-      const ry = -(con.rot || 0);
+      const lidK = stepLidSpring(con, closed ? 0 : 1, stepDt);
+      const lidAngle = -lidK * 1.1;
       const isLocker = con.type === 'locker';
+      const s = isLocker ? 1.9 : 1.8;
       const sx = s * (isLocker ? 1.12 : 1);
       const sz = s * (isLocker ? 1.22 : 1);
-      setInstMat(mesh, idx, con.x, h, con.y, 0, ry, 0, sx, s, sz);
-      mesh.setColorAt(idx, _white);
+      const ry = -(con.rot || 0);
+      const tintR = isLocker ? 0.86 : 1, tintG = isLocker ? 0.9 : 1, tintB = isLocker ? 1.05 : 1;
 
-      // Locked closed containers: amber ward halo ring + padlock emblem above.
-      if (closed && con.locked) {
-        const pulse = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed || 0) * 0.07);
-        const radius = 46 * s * 0.62 + 6;
-        this.pushRing(con.x, h + 1.5, con.y, radius, '#e8a02c', 0.85 + 0.3 * pulse, 0);
-        const padTop = h + 54 * s + 40;
-        const padIdx = this._padN;
-        if (padIdx < this.padlockMesh.instanceMatrix.count) {
-          this._padN++;
-          const padScale = 0.72 * pulse + 0.35;
-          setInstMat(this.padlockMesh, padIdx, con.x, padTop + Math.sin(time * 2.2 + (con.seed || 0) * 0.05) * 4, con.y, 0, time * 0.8, 0, padScale, padScale, padScale);
-          this.padlockMesh.setColorAt(padIdx, _white);
-        }
+      let bi = counts.chestBase;
+      if (bi < dyn.chestBase.instanceMatrix.count) {
+        counts.chestBase++;
+        setInstMat(dyn.chestBase, bi, con.x, h, con.y, 0, ry, 0, sx, s, sz);
+        dyn.chestBase.setColorAt(bi, _col.setRGB(tintR, tintG, tintB));
       }
-      // Twinkling glint stars over closed containers holding rare+ loot.
-      if (closed && (con.glintRank || 0) >= 2) {
+      let li = counts.chestLid;
+      if (li < dyn.chestLid.instanceMatrix.count) {
+        counts.chestLid++;
+        const hingeZ = -23 * sz;
+        const hx = con.x + hingeZ * Math.sin(ry);
+        const hz = con.y + hingeZ * Math.cos(ry);
+        setInstMat(dyn.chestLid, li, hx, h + 44 * s, hz, lidAngle, ry, 0, sx, s, sz);
+        dyn.chestLid.setColorAt(li, _col.setRGB(tintR, tintG, tintB));
+      }
+
+      // Locked closed chests: iron chain overlay, amber ward ring, padlock.
+      if (closed && con.locked) {
+        let ch = counts.chestChain;
+        if (ch < dyn.chestChain.instanceMatrix.count) {
+          counts.chestChain++;
+          setInstMat(dyn.chestChain, ch, con.x, h, con.y, 0, ry, 0, sx, s, sz);
+          dyn.chestChain.setColorAt(ch, _white);
+        }
+        if (fxNear) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.8 + (con.seed || 0) * 0.07);
+          const radius = 48 * s * 0.64 + 4;
+          this.pushRing(con.x, h + 1.5, con.y, radius, '#e8a02c', 0.85 + 0.3 * pulse, 0);
+          this.pushThinRing(con.x, h + 2.0, con.y, radius * 0.76, '#ffd98a', 0.55 + 0.22 * pulse, time * 0.5);
+          const padTop = h + 62 * s + 52;
+          const padIdx = this._padN;
+          if (padIdx < this.padlockMesh.instanceMatrix.count) {
+            this._padN++;
+            const padScale = 0.68 * pulse + 0.42;
+            setInstMat(this.padlockMesh, padIdx, con.x, padTop + Math.sin(time * 2.2 + (con.seed || 0) * 0.05) * 5, con.y, 0, time * 0.8, 0, padScale, padScale, padScale);
+            this.padlockMesh.setColorAt(padIdx, _white);
+          }
+          this.pushHalo(con.x, padTop + 12, con.y, 28 + 8 * pulse, '#ffcc66', 0.28 + 0.13 * pulse);
+        }
+      } else if (closed && fxNear && (con.glintRank || 0) >= 2) {
+        // Rare closed chests twinkle with a few rarity-coloured stars.
         const order = RS.RARITY_ORDER || [];
         const rar = RS.RARITY[order[con.glintRank]] || RS.RARITY.rare;
         hexToColor(rar.color, _tmpCol);
@@ -8837,14 +9496,23 @@
           if (gi >= this.glintMesh.instanceMatrix.count) break;
           const ph = time * 1.9 + seed * 0.31 + k * 2.1;
           const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ph));
-          const sxOff = (k === 0 ? 0 : (k === 1 ? -con.w * 0.4 : con.w * 0.4));
-          const szOff = (k === 1 ? 1 : (k === 2 ? -2 : 0));
-          const gy = h + 60 * s + 36 + szOff;
+          const sxOff = (k === 0 ? 0 : (k === 1 ? -con.w * 0.45 : con.w * 0.45));
+          const gy = h + 76 * s + 26 + (k === 2 ? -4 : 0);
           this._glintN++;
           const gs = (3.2 + 3.2 * tw) * strength * 1.1;
-          setInstMat(this.glintMesh, gi, con.x + sxOff, gy, con.y + 2, 0.4, time * 2.2 + k, 0.3, gs, gs * 1.4, gs);
+          setInstMat(this.glintMesh, gi, con.x + sxOff, gy, con.y + (k === 1 ? 2 : 0), 0.4, time * 2.2 + k, 0.3, gs, gs * 1.4, gs);
           _col.setRGB(_tmpCol.r * 1.6, _tmpCol.g * 1.6, _tmpCol.b * 1.6);
           this.glintMesh.setColorAt(gi, _col);
+        }
+      }
+
+      if (!closed && fxNear) {
+        // Open chests leak a soft rarity glow from the mouth while loot remains.
+        if ((con.glintRank || 0) >= 1 && con.items && con.items.length) {
+          const rar = RS.RARITY[RS.RARITY_ORDER[con.glintRank]] || RS.RARITY.uncommon;
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + (con.seed || 0) * 0.06);
+          this.pushGlow(con.x, h + 2.2, con.y, 60 + con.glintRank * 12, rar.color, 0.2 + 0.1 * pulse);
+          this.pushHalo(con.x, h + 86 * s, con.y, 28 + 10 * pulse, rar.color, 0.36 + 0.16 * pulse);
         }
       }
     }
@@ -8858,15 +9526,41 @@
       const idx = nodeCounts[type] !== undefined ? nodeCounts[type] : 0;
       if (idx >= mesh.instanceMatrix.count) continue;
       nodeCounts[type] = idx + 1;
-      const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(n.x, n.y);
-      const s = 1.0;
-      setInstMat(mesh, idx, n.x, h, n.y, 0, (n.seed || 0) * 0.001, 0, s, s, s);
+      const h = indoor ? 0 : this.meshHeightRaw(n.x, n.y);
+      const seed = n.seed || 0;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.0 + seed * 0.002);
+      const searching = !!(search && search.c === n);
+      const pop = Math.max(0, Math.min(1, n.popT || 0));
+      const s = 1.0 * (1 + 0.04 * pulse + 0.12 * pop);
+      const ry = seed * 0.001 + 0.06 * Math.sin(time * 0.9 + seed * 0.001);
+      setInstMat(mesh, idx, n.x, h, n.y, 0, ry, 0, s, s, s);
       mesh.setColorAt(idx, _white);
+      const dCam = cam ? Math.hypot(n.x - camX, n.y - camY) : 0;
+      if (dCam < 1300) {
+        const col = NODE_FX_COLOR[type] || '#ffd166';
+        const glowR = (type === 'fish' ? 58 : 68) + 10 * pulse;
+        this.pushGlow(n.x, h + 2.2, n.y, glowR, col, 0.16 + 0.08 * pulse + (searching ? 0.16 : 0));
+        if (searching) {
+          const frac = clamp((search.t || 0) / Math.max(0.01, search.time || 1), 0, 1);
+          this.pushThinRing(n.x, h + 2.6, n.y, 56, col, 0.72 + 0.24 * pulse, time * 0.9);
+          this.pushRing(n.x, h + 2.4, n.y, 56 * Math.max(0.16, frac), col, 1.05 + 0.25 * pulse, 0);
+          this.pushHalo(n.x, h + 58, n.y, 28 + 12 * frac, col, 0.48 + 0.2 * pulse);
+          if (Math.random() < stepDt * 7.0) {
+            hexToColor(col, _tmpCol);
+            this._spawnFxPart(0, n.x + (Math.random() - 0.5) * 32, h + 24 + Math.random() * 36, n.y + (Math.random() - 0.5) * 32,
+              (Math.random() - 0.5) * 36, 40 + Math.random() * 70, (Math.random() - 0.5) * 36,
+              0.35 + Math.random() * 0.35, 2.2 + Math.random() * 1.6, _tmpCol.r, _tmpCol.g, _tmpCol.b, -20, 0.7, 0);
+          }
+        } else if (dCam < 1000) {
+          this.pushGlint(n.x, h + 66 + 4 * pulse, n.y, 2.6 + 1.8 * pulse, col, 0.8 + 0.3 * pulse);
+        }
+      }
     }
 
     // Commit counts.
     for (const name in counts) {
       const m = dyn[name];
+      if (!m) continue;
       m.count = counts[name];
       if (counts[name] > 0) {
         m.instanceMatrix.needsUpdate = true;
@@ -9167,6 +9861,187 @@
     }
   };
 
+  // ---- smoke puffs (campfires, braziers, smash dust) ---------------------
+  Scene3D.prototype._spawnSmokePuff = function (x, y, z, vx, vy, vz, life, size, r, g, b) {
+    const parts = this._smokeParts;
+    if (!parts || !parts.length) return null;
+    for (let k = 0; k < parts.length; k++) {
+      this._smokeCursor = (this._smokeCursor + 1) % parts.length;
+      const p = parts[this._smokeCursor];
+      if (p.active) continue;
+      p.active = true;
+      p.x = x; p.y = y; p.z = z;
+      p.vx = vx; p.vy = vy; p.vz = vz;
+      p.age = 0; p.life = life; p.size = size;
+      p.r = r; p.g = g; p.b = b;
+      return p;
+    }
+    return null;
+  };
+
+  Scene3D.prototype._updateSmoke = function (dt, time) {
+    const mesh = this.smokeMesh;
+    const parts = this._smokeParts;
+    if (!mesh || !parts) return;
+    const cap = mesh.instanceMatrix.count;
+    const camQuat = this.camera ? this.camera.quaternion : null;
+    let n = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (!p.active) continue;
+      p.age += dt;
+      if (p.age >= p.life) { p.active = false; continue; }
+      // Buoyant rise: upward speed bleeds off, lateral drift eases out.
+      p.vy = Math.max(4, p.vy - 14 * dt);
+      const dragK = Math.max(0, 1 - 1.6 * dt);
+      p.vx *= dragK; p.vz *= dragK;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const k = p.age / p.life;
+      // Swell in quickly, then shrink away near the end of life to dissolve.
+      const grow = Math.min(1, k * 3.2);
+      const dissolve = k > 0.62 ? Math.max(0, 1 - (k - 0.62) / 0.38) : 1;
+      const s = p.size * (0.48 + 0.8 * grow) * dissolve;
+      if (s <= 0.1 || n >= cap) continue;
+      if (camQuat) setInstMatQuat(mesh, n, p.x, p.y, p.z, camQuat, s * 1.18, s, 1);
+      else setInstMat(mesh, n, p.x, p.y, p.z, 0, 0, 0, s * 1.18, s, 1);
+      // Cool slightly toward pale grey as the puff thins.
+      const bri = 0.72 + 0.28 * (1 - k * 0.5);
+      _col.setRGB(p.r * bri, p.g * bri, p.b * bri);
+      mesh.setColorAt(n, _col);
+      n++;
+    }
+    mesh.count = n;
+    if (n > 0) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    }
+  };
+
+  // ---- tumbling wooden shards from smashed barrels/crates -----------------
+  Scene3D.prototype._spawnShatterPart = function (x, y, z, vx, vy, vz, sx, sy, sz, life, r, g, b, ground) {
+    const parts = this._shatterParts;
+    if (!parts || !parts.length) return null;
+    for (let k = 0; k < parts.length; k++) {
+      this._shatterCursor = (this._shatterCursor + 1) % parts.length;
+      const p = parts[this._shatterCursor];
+      if (p.active) continue;
+      p.active = true;
+      p.x = x; p.y = y; p.z = z;
+      p.vx = vx; p.vy = vy; p.vz = vz;
+      p.rx = Math.random() * TAU; p.ry = Math.random() * TAU; p.rz = Math.random() * TAU;
+      p.vrx = (Math.random() - 0.5) * 18; p.vry = (Math.random() - 0.5) * 16; p.vrz = (Math.random() - 0.5) * 18;
+      p.sx = sx; p.sy = sy; p.sz = sz;
+      p.age = 0; p.life = life;
+      p.r = r; p.g = g; p.b = b;
+      p.bounced = 0;
+      p.ground = ground;
+      return p;
+    }
+    return null;
+  };
+
+  Scene3D.prototype.shatterContainer = function (con, ang) {
+    if (!this.ready || !this._shatterParts || !con) return;
+    const indoor = !!(this.world && this.world.isDungeon);
+    const h = indoor ? 0 : this.meshHeightRaw(con.x, con.y);
+    const isCrate = con.type === 'cratebox';
+    const angDir = ang || 0;
+    // Shards splatter back along the swing (matching the 2D debris fan),
+    // while dust drifts away from the attacker along the strike direction.
+    const dir = angDir + Math.PI;
+    const px = Math.cos(dir), pz = Math.sin(dir);
+    const sxDir = Math.cos(angDir), szDir = Math.sin(angDir);
+    // Wood tones sampled from the barrel/crate art.
+    const woods = [[0.72, 0.5, 0.28], [0.62, 0.42, 0.22], [0.8, 0.58, 0.34], [0.55, 0.36, 0.18]];
+    const plankN = isCrate ? 14 : 12;
+    for (let i = 0; i < plankN; i++) {
+      const col = woods[(i + Math.floor(Math.random() * 3)) % woods.length];
+      const a = Math.random() * TAU;
+      const outSpeed = 120 + Math.random() * 190;
+      const dx = Math.cos(a) * 0.5 + px * 0.85;
+      const dz = Math.sin(a) * 0.5 + pz * 0.85;
+      const sx = isCrate ? 8 + Math.random() * 10 : 3.2 + Math.random() * 2.4;
+      const sy = isCrate ? 2.6 + Math.random() * 2.0 : 9 + Math.random() * 12;
+      const sz = isCrate ? 3 + Math.random() * 4 : 3 + Math.random() * 2.4;
+      const life = 1.5 + Math.random() * 1.2;
+      this._spawnShatterPart(
+        con.x + (Math.random() - 0.5) * 24, h + 14 + Math.random() * 26, con.y + (Math.random() - 0.5) * 24,
+        dx * outSpeed, 150 + Math.random() * 190, dz * outSpeed,
+        sx, sy, sz, life, col[0], col[1], col[2], h);
+    }
+    // Bigger lid/stave chunks tumbling a little higher.
+    for (let i = 0; i < 4; i++) {
+      const col = woods[i % woods.length];
+      const a = Math.random() * TAU;
+      this._spawnShatterPart(
+        con.x + (Math.random() - 0.5) * 18, h + 24 + Math.random() * 20, con.y + (Math.random() - 0.5) * 18,
+        (Math.cos(a) * 0.6 + px) * (140 + Math.random() * 120),
+        190 + Math.random() * 160,
+        (Math.sin(a) * 0.6 + pz) * (140 + Math.random() * 120),
+        5 + Math.random() * 6, 5 + Math.random() * 6, 16 + Math.random() * 12,
+        1.6 + Math.random() * 1.1, col[0] * 0.9, col[1] * 0.9, col[2] * 0.9, h);
+    }
+    // Dust/smoke puffs rising from the wreckage.
+    const nSmoke = this._coarse ? 3 : 5;
+    for (let i = 0; i < nSmoke; i++) {
+      this._spawnSmokePuff(
+        con.x + (Math.random() - 0.5) * 20, h + 12 + Math.random() * 20, con.y + (Math.random() - 0.5) * 20,
+        (Math.random() - 0.5) * 26 + sxDir * 26, 26 + Math.random() * 38, (Math.random() - 0.5) * 26 + szDir * 26,
+        1.1 + Math.random() * 0.6, 24 + Math.random() * 16,
+        0.72, 0.68, 0.6);
+    }
+    this.flashLight(con.x, h + 40, con.y, '#ffcf8a', 0.9, 620, 0.2);
+  };
+
+  Scene3D.prototype._updateShatter = function (dt) {
+    const mesh = this.shatterMesh;
+    const parts = this._shatterParts;
+    if (!mesh || !parts) return;
+    const cap = mesh.instanceMatrix.count;
+    const gravity = 1050;
+    let n = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (!p.active) continue;
+      p.age += dt;
+      if (p.age >= p.life) { p.active = false; continue; }
+      p.vy -= gravity * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.rx += p.vrx * dt; p.ry += p.vry * dt; p.rz += p.vrz * dt;
+      // Bounce on the ground a couple of times with damping.
+      const rest = Math.max(p.sy, p.sz, p.sx) * 0.35;
+      const floorY = p.ground + rest;
+      if (p.y < floorY && p.vy < 0) {
+        p.y = floorY;
+        if (p.bounced < 2) {
+          p.bounced++;
+          p.vy = -p.vy * 0.38;
+          p.vx *= 0.62; p.vz *= 0.62;
+          p.vrx *= 0.5; p.vry *= 0.5; p.vrz *= 0.5;
+        } else {
+          p.vy = 0;
+          p.vx *= 0.7; p.vz *= 0.7;
+          p.vrx *= 0.3; p.vry *= 0.3; p.vrz *= 0.3;
+        }
+      }
+      if (n >= cap) continue;
+      const frac = p.age / p.life;
+      // Shrink away during the last 30% of life so pieces dissolve cleanly.
+      const fade = frac > 0.7 ? Math.max(0, 1 - (frac - 0.7) / 0.3) : 1;
+      const sc = 0.55 + 0.45 * fade;
+      if (sc <= 0.06) continue;
+      setInstMat(mesh, n, p.x, p.y, p.z, p.rx, p.ry, p.rz, p.sx * sc, p.sy * sc, p.sz * sc);
+      _col.setRGB(p.r, p.g, p.b);
+      mesh.setColorAt(n, _col);
+      n++;
+    }
+    mesh.count = n;
+    if (n > 0) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    }
+  };
+
   function lightCmp(a, b) { return b.score - a.score; }
 
   function pushLightCandidate(cands, pool, focusX, focusY, x, wy, y, colorHex, intensity, dist, boost) {
@@ -9464,6 +10339,32 @@
           0.55 + Math.random() * 0.65, 1.6 + Math.random() * 1.8,
           1.0, 0.62, 0.22, -8, 0.8, 0);
       }
+      // Crackling sparks snapping off nearby campfires and braziers.
+      if (dCam < 950 && !f.landmark && Math.random() < stepDt * (f.type === 'campfire' ? 7.0 : 4.0)) {
+        const sc = f.scale || 0.4;
+        this._spawnFxPart(0,
+          f.x + (Math.random() - 0.5) * 20 * sc, f.y + f.base + 4 * sc, f.z + (Math.random() - 0.5) * 16 * sc,
+          (Math.random() - 0.5) * 44, 70 + Math.random() * 90, (Math.random() - 0.5) * 44,
+          0.24 + Math.random() * 0.3, 1.4 + Math.random() * 1.6,
+          1.0, 0.82, 0.38, -40, 0.6, 0);
+      }
+      // Rising smoke puffs (campfires, braziers, signal fires and landmark
+      // pyres). Soft billboarded sprites that drift upward and dissolve.
+      if (dCam < 1250 && (f.smoke || f.big || f.type === 'campfire')) {
+        const rate = (f.big ? 4.2 : (f.type === 'campfire' ? 2.8 : 1.6)) * (this._coarse ? 0.72 : 1);
+        if (Math.random() < stepDt * rate) {
+          const sc = f.scale || 0.4;
+          const warm = f.type === 'campfire';
+          const size = (f.big ? 30 : 15) + 20 * sc + Math.random() * 8;
+          this._spawnSmokePuff(
+            f.x + (Math.random() - 0.5) * 10 * sc,
+            f.y + f.base + 26 * sc + 6,
+            f.z + (Math.random() - 0.5) * 10 * sc,
+            (Math.random() - 0.5) * 12 + 5, 28 + Math.random() * 26, (Math.random() - 0.5) * 10,
+            1.4 + Math.random() * 0.9, size,
+            warm ? 0.7 : (f.big ? 0.56 : 0.62), warm ? 0.66 : (f.big ? 0.5 : 0.6), warm ? 0.6 : (f.big ? 0.44 : 0.54));
+        }
+      }
     }
 
     // Landmark FX: glowing shrines, watchtower beacons, cave mouths and signal fires.
@@ -9607,6 +10508,11 @@
       if (con.state === 'empty') continue;
       if (!con.items || !con.items.length) continue;
       if ((con.glintRank || 0) < 1) continue;
+      const camC = this._lastCam;
+      const dCon = camC ? Math.hypot(con.x - camC.x, con.y - camC.y) : 0;
+      // Beams are drawn for containers near the camera so the pooled instance
+      // caps stay free for spell impacts on distant loot.
+      if (dCon > 1700) continue;
       // Beams for uncommon+ loot (max 3).
       const beams = [];
       for (let k = 0; k < con.items.length; k++) {
@@ -9619,26 +10525,66 @@
       beams.sort(function (a, b) { return b.rank - a.rank; });
       const n = Math.min(beams.length, 3);
       const seedPh = (con.seed || 0) % 29 * 0.13;
-      const spread = n === 1 ? 0 : (n === 2 ? 18 : 30);
       const isDrop = con.type === 'drop';
-      const baseH = 44;
-      const beamBaseY = h + baseH * 0.55;
-      const beamWidth = 30 + 5;
+      const isWreck = con.type === 'wreck';
+      const isLocker = con.type === 'locker';
+      const closedChest = con.state === 'closed';
+      const spread = n === 1 ? 0 : (n === 2 ? 18 : 30);
+      // Drop beams burst straight out of the loot pile; chest beams rise from
+      // the lid top (closed) or the open mouth (looted) so the light reads as
+      // coming from inside the container.
+      let beamBaseY, beamHBase, beamWidthBase;
+      if (isDrop) {
+        beamBaseY = h + 12 + 8 * Math.min(1, con.popT || 0);
+        beamHBase = 128;
+        beamWidthBase = 28;
+      } else if (isWreck) {
+        beamBaseY = h + 46 * 1.25;
+        beamHBase = 136;
+        beamWidthBase = 30;
+      } else if (con.type === 'crate' || con.type === 'locker') {
+        const cs = isLocker ? 1.9 : 1.8;
+        beamBaseY = h + (closedChest ? 60 : 46) * cs;
+        beamHBase = 132;
+        beamWidthBase = 28;
+      } else {
+        beamBaseY = h + 30;
+        beamHBase = 118;
+        beamWidthBase = 24;
+      }
       for (let bi = 0; bi < n; bi++) {
         const b = beams[bi];
         const tx = n === 1 ? 0 : ((bi / (n - 1)) - 0.5) * 2;
         const bx = con.x + tx * spread;
         const pulse = 0.5 + 0.5 * Math.sin(t * 3.1 + bi * 1.3 + seedPh);
-        const beamH = (isDrop ? 115 : 150) + b.rank * 22 + pulse * 10;
+        const beamH = beamHBase + b.rank * 24 + pulse * 12;
+        const beamWidth = beamWidthBase + b.rank * 3.4;
         const idx = this._beamN;
         if (idx >= this.beamMesh.instanceMatrix.count) break;
         this._beamN++;
         setInstMat(this.beamMesh, idx, bx, beamBaseY, con.y, 0, Math.PI * 0.25 + bi * 0.5, 0, beamWidth, beamH, beamWidth);
         _col.setRGB(b.r * (0.95 + 0.2 * pulse), b.g * (0.95 + 0.2 * pulse), b.b * (0.95 + 0.2 * pulse));
         this.beamMesh.setColorAt(idx, _col);
-        // Ground glow pool at the chest mouth.
-        const poolR = (isDrop ? 22 : 36) + b.rank * 7;
-        this.pushGlow(bx, h + 2.2, con.y, poolR, b.color, 0.34 + 0.14 * pulse);
+        // Ground glow pool + halo at the source of the beam.
+        const poolR = (isDrop ? 26 : 36) + b.rank * 8;
+        this.pushGlow(con.x, h + 2.2, con.y, poolR, b.color, 0.36 + 0.15 * pulse);
+        this.pushHalo(bx, beamBaseY + beamH * 0.08, con.y, 22 + b.rank * 4 + pulse * 4, b.color, 0.4 + 0.16 * pulse);
+        // Rising motes drifting up the beam for rare loot.
+        if (b.rank >= 2 && dCon < 1100 && Math.random() < stepDt * (2.2 + b.rank * 0.7)) {
+          hexToColor(b.color, _tmpCol);
+          this._spawnFxPart(0,
+            con.x + (Math.random() - 0.5) * 24, beamBaseY + 12 + Math.random() * 30, con.y + (Math.random() - 0.5) * 20,
+            (Math.random() - 0.5) * 10, 26 + Math.random() * 38, (Math.random() - 0.5) * 10,
+            0.7 + Math.random() * 0.7, 1.6 + Math.random() * 1.6,
+            _tmpCol.r, _tmpCol.g, _tmpCol.b, -4, 0.9, 0);
+        }
+      }
+      // Drop piles get a pulsing rarity ring + halo on the ground under them.
+      if (isDrop) {
+        const top = beams[0];
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + seedPh);
+        this.pushThinRing(con.x, h + 2.6, con.y, 36 + 5 * pulse + top.rank * 2, top.color, 0.6 + 0.24 * pulse, t * 0.4);
+        this.pushHalo(con.x, h + 28, con.y, 26 + 10 * pulse, top.color, 0.42 + 0.18 * pulse);
       }
     }
 
@@ -10108,14 +11054,16 @@
         entry.rankN = 0;
         this._finishEnemyRig(entry);
       }
-      this._updateContainers(null, time);
+      this._updateContainers(null, time, dt);
       this._updateEffects('title', opts, time, dt);
     } else {
       this._updatePlayer(opts.player, time);
       this._updateEnemies(opts.combat, time);
-      this._updateContainers(opts.lootSys, time);
+      this._updateContainers(opts.lootSys, time, dt);
       this._updateEffects('raid', opts, time, dt);
     }
+    this._updateSmoke(dt, time);
+    this._updateShatter(dt);
     this._updateFxParticles(dt, time);
     this.renderer.render(this.scene, this.camera);
   };
