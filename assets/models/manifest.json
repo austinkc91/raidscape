@@ -2,425 +2,9 @@
   "catalog": "~/raidscape-loop/assets-cc0",
   "outRoot": "assets/models",
   "elapsed_s": 12,
-  "ok": 13,
+  "ok": 5,
   "failed": 0,
   "models": [
-    {
-      "src": "props/kaykit-dungeon-remastered/chest.glb",
-      "dst": "assets/models/props/chest.glb",
-      "bytes": 56176,
-      "rigged": false,
-      "factor": 73.0769,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.85,
-          -0.7458,
-          0
-        ],
-        "max": [
-          0.85,
-          0.7,
-          1.3
-        ],
-        "size": [
-          1.7,
-          1.4458,
-          1.3
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -62.1154,
-          -52.8274,
-          0
-        ],
-        "max": [
-          62.1154,
-          52.8274,
-          95
-        ],
-        "size": [
-          124.2308,
-          105.6549,
-          95
-        ]
-      },
-      "tris_before": 728,
-      "tris_after": 728,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 1,
-      "wrapped": null,
-      "name": "props/chest",
-      "time_s": 0.09
-    },
-    {
-      "src": "props/kaykit-dungeon-remastered/chest_gold.glb",
-      "dst": "assets/models/props/chest_gold.glb",
-      "bytes": 97000,
-      "rigged": false,
-      "factor": 76.9231,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.85,
-          -0.7458,
-          0
-        ],
-        "max": [
-          0.85,
-          0.7,
-          1.3
-        ],
-        "size": [
-          1.7,
-          1.4458,
-          1.3
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -65.3846,
-          -55.6078,
-          0
-        ],
-        "max": [
-          65.3846,
-          55.6078,
-          100
-        ],
-        "size": [
-          130.7692,
-          111.2157,
-          100
-        ]
-      },
-      "tris_before": 1568,
-      "tris_after": 1568,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 1,
-      "wrapped": null,
-      "name": "props/chest_gold",
-      "time_s": 0.1
-    },
-    {
-      "src": "props/kaykit-dungeon-remastered/barrel_large.glb",
-      "dst": "assets/models/props/barrel.glb",
-      "bytes": 40448,
-      "rigged": false,
-      "factor": 55,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.9,
-          -0.9,
-          0
-        ],
-        "max": [
-          0.9,
-          0.9,
-          2
-        ],
-        "size": [
-          1.8,
-          1.8,
-          2
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -49.5,
-          -49.5,
-          0
-        ],
-        "max": [
-          49.5,
-          49.5,
-          110
-        ],
-        "size": [
-          99,
-          99,
-          110
-        ]
-      },
-      "tris_before": 561,
-      "tris_after": 561,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "props/barrel",
-      "time_s": 0.09
-    },
-    {
-      "src": "props/kaykit-medieval-props/crate_A_big.glb",
-      "dst": "assets/models/props/crate.glb",
-      "bytes": 19176,
-      "rigged": false,
-      "factor": 428.5714,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.105,
-          -0.105,
-          0
-        ],
-        "max": [
-          0.105,
-          0.105,
-          0.21
-        ],
-        "size": [
-          0.21,
-          0.21,
-          0.21
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -45,
-          -45,
-          0
-        ],
-        "max": [
-          45,
-          45,
-          90
-        ],
-        "size": [
-          90,
-          90,
-          90
-        ]
-      },
-      "tris_before": 132,
-      "tris_after": 132,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "props/crate",
-      "time_s": 0.09
-    },
-    {
-      "src": "props/kaykit-medieval-props/sack.glb",
-      "dst": "assets/models/props/sack.glb",
-      "bytes": 15688,
-      "rigged": false,
-      "factor": 1082.2376,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.0533,
-          -0.0739,
-          -0.0025
-        ],
-        "max": [
-          0.0533,
-          0.0857,
-          0.0622
-        ],
-        "size": [
-          0.1065,
-          0.1595,
-          0.0647
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -57.6423,
-          -86.3344,
-          0
-        ],
-        "max": [
-          57.6423,
-          86.3344,
-          70
-        ],
-        "size": [
-          115.2846,
-          172.6688,
-          70
-        ]
-      },
-      "tris_before": 92,
-      "tris_after": 92,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "props/sack",
-      "time_s": 0.09
-    },
-    {
-      "src": "props/kaykit-dungeon-remastered/torch_lit.glb",
-      "dst": "assets/models/props/torch.glb",
-      "bytes": 27456,
-      "rigged": false,
-      "factor": 151.0047,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.2751,
-          -0.2751,
-          -0.395
-        ],
-        "max": [
-          0.2751,
-          0.2751,
-          0.7307
-        ],
-        "size": [
-          0.5503,
-          0.5503,
-          1.1258
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -41.5477,
-          -41.5477,
-          0
-        ],
-        "max": [
-          41.5477,
-          41.5477,
-          170
-        ],
-        "size": [
-          83.0954,
-          83.0954,
-          170
-        ]
-      },
-      "tris_before": 270,
-      "tris_after": 270,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "props/torch",
-      "time_s": 0.09
-    },
-    {
-      "src": "props/kaykit-dungeon-remastered/key.glb",
-      "dst": "assets/models/props/key.glb",
-      "bytes": 20620,
-      "rigged": false,
-      "factor": 78.1547,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.195,
-          -0.0709,
-          -0.2014
-        ],
-        "max": [
-          0.7007,
-          0.0709,
-          0.2014
-        ],
-        "size": [
-          0.8957,
-          0.1418,
-          0.4029
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -35,
-          -5.5413,
-          0
-        ],
-        "max": [
-          35,
-          5.5413,
-          31.4869
-        ],
-        "size": [
-          70,
-          11.0826,
-          31.4869
-        ]
-      },
-      "tris_before": 160,
-      "tris_after": 160,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "props/key",
-      "time_s": 0.09
-    },
-    {
-      "src": "props/kenney-survival-kit/signpost-single.glb",
-      "dst": "assets/models/props/signpost.glb",
-      "bytes": 10832,
-      "rigged": false,
-      "factor": 282.5596,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.1123,
-          -0.025,
-          0
-        ],
-        "max": [
-          0.0964,
-          0.018,
-          0.4601
-        ],
-        "size": [
-          0.2086,
-          0.043,
-          0.4601
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -29.476,
-          -6.0719,
-          0
-        ],
-        "max": [
-          29.476,
-          6.0719,
-          130
-        ],
-        "size": [
-          58.952,
-          12.1438,
-          130
-        ]
-      },
-      "tris_before": 28,
-      "tris_after": 28,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "props/signpost",
-      "time_s": 0.08
-    },
     {
       "src": "characters/kaykit-adventurers/Mage.glb",
       "dst": "assets/models/characters/mage.glb",
@@ -2827,6 +2411,1321 @@
           "bbox_center": [
             -0.04,
             0.03
+          ]
+        }
+      }
+    ]
+  },
+  "props": {
+    "generator": "tools/blender/rs_prop_models.py",
+    "report": "assets/models/props/manifest.json",
+    "atlas": "assets/models/props/props_atlas.png",
+    "normalMap": "assets/models/props/props_normal.png",
+    "ok": 26,
+    "origins": {},
+    "models": [
+      {
+        "name": "props/wood_fence",
+        "file": "wood_fence.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/wood_fence.glb",
+        "bytes": 103532,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2148,
+        "tris": 2656,
+        "bounds": {
+          "min": [
+            -49.7,
+            -0.5,
+            -14.3
+          ],
+          "max": [
+            49.7,
+            87.8,
+            17.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -49.7,
+            -0.5,
+            -14.3
+          ],
+          "max": [
+            49.7,
+            87.8,
+            17.8
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            49.6,
+            14.0
+          ],
+          "bbox_center": [
+            0.0,
+            1.75
+          ]
+        }
+      },
+      {
+        "name": "props/signpost",
+        "file": "signpost.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/signpost.glb",
+        "bytes": 96576,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2019,
+        "tris": 2362,
+        "bounds": {
+          "min": [
+            -102,
+            0.3,
+            -21.4
+          ],
+          "max": [
+            103,
+            193.4,
+            27.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -102.0,
+            0.3,
+            -21.4
+          ],
+          "max": [
+            103.0,
+            193.4,
+            27.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            52.0,
+            21.0
+          ],
+          "bbox_center": [
+            0.5,
+            2.82
+          ]
+        }
+      },
+      {
+        "name": "props/hedge",
+        "file": "hedge.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/hedge.glb",
+        "bytes": 109356,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2238,
+        "tris": 3028,
+        "bounds": {
+          "min": [
+            -59.7,
+            1.2,
+            -22.3
+          ],
+          "max": [
+            65.8,
+            47.2,
+            28.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -59.7,
+            1.2,
+            -22.3
+          ],
+          "max": [
+            65.8,
+            47.2,
+            28.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            62.0,
+            25.0
+          ],
+          "bbox_center": [
+            3.04,
+            3.35
+          ]
+        }
+      },
+      {
+        "name": "props/abandoned_cart",
+        "file": "abandoned_cart.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/abandoned_cart.glb",
+        "bytes": 141920,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 3001,
+        "tris": 3366,
+        "bounds": {
+          "min": [
+            -48.3,
+            -2.3,
+            -58.6
+          ],
+          "max": [
+            110.9,
+            62.1,
+            65.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -48.3,
+            -2.3,
+            -58.6
+          ],
+          "max": [
+            110.9,
+            62.1,
+            65.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            109.0,
+            62.0
+          ],
+          "bbox_center": [
+            31.32,
+            3.65
+          ]
+        }
+      },
+      {
+        "name": "props/hay_bale",
+        "file": "hay_bale.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/hay_bale.glb",
+        "bytes": 70468,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1485,
+        "tris": 1566,
+        "bounds": {
+          "min": [
+            -33.1,
+            0.6,
+            -21.5
+          ],
+          "max": [
+            33.1,
+            54.2,
+            25.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -33.1,
+            0.6,
+            -21.5
+          ],
+          "max": [
+            33.1,
+            54.2,
+            25.7
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            32.0,
+            22.0
+          ],
+          "bbox_center": [
+            0.0,
+            2.09
+          ]
+        }
+      },
+      {
+        "name": "props/trough",
+        "file": "trough.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/trough.glb",
+        "bytes": 92436,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1956,
+        "tris": 2088,
+        "bounds": {
+          "min": [
+            -53.9,
+            -0.6,
+            -28.5
+          ],
+          "max": [
+            52.3,
+            31.3,
+            26.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -53.9,
+            -0.6,
+            -28.5
+          ],
+          "max": [
+            52.3,
+            31.3,
+            26.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            50.0,
+            20.0
+          ],
+          "bbox_center": [
+            -0.84,
+            -1.19
+          ]
+        }
+      },
+      {
+        "name": "props/fishing_dock",
+        "file": "fishing_dock.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/fishing_dock.glb",
+        "bytes": 475804,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 10073,
+        "tris": 11868,
+        "bounds": {
+          "min": [
+            -157.2,
+            -60,
+            -40.4
+          ],
+          "max": [
+            46.0,
+            65.4,
+            40.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -157.2,
+            -60.0,
+            -40.4
+          ],
+          "max": [
+            46.0,
+            65.4,
+            40.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            175.0,
+            30.0
+          ],
+          "base_depth": -60.0,
+          "bbox_center": [
+            -55.61,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "props/shrine",
+        "file": "shrine.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/shrine.glb",
+        "bytes": 330684,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 7079,
+        "tris": 7641,
+        "bounds": {
+          "min": [
+            -190.2,
+            0.4,
+            -125.0
+          ],
+          "max": [
+            191.5,
+            359.0,
+            124.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -190.2,
+            0.4,
+            -125.0
+          ],
+          "max": [
+            191.5,
+            359.0,
+            124.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            190.0,
+            125.0
+          ],
+          "fire_anchor": [
+            0.0,
+            122.0,
+            14.0
+          ],
+          "bbox_center": [
+            0.66,
+            -0.05
+          ]
+        }
+      },
+      {
+        "name": "props/signal_fire",
+        "file": "signal_fire.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/signal_fire.glb",
+        "bytes": 231768,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 4810,
+        "tris": 6282,
+        "bounds": {
+          "min": [
+            -146.7,
+            -5.3,
+            -131.5
+          ],
+          "max": [
+            147.3,
+            190.8,
+            130.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -146.7,
+            -5.3,
+            -131.5
+          ],
+          "max": [
+            147.3,
+            190.8,
+            130.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            122.0,
+            108.0
+          ],
+          "fire_anchor": [
+            0.0,
+            46.0,
+            0.0
+          ],
+          "bbox_center": [
+            0.33,
+            -0.65
+          ]
+        }
+      },
+      {
+        "name": "props/campfire",
+        "file": "campfire.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/campfire.glb",
+        "bytes": 104472,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2165,
+        "tris": 2700,
+        "bounds": {
+          "min": [
+            -113.7,
+            -4.1,
+            -109.2
+          ],
+          "max": [
+            108.4,
+            38.8,
+            108.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -113.7,
+            -4.1,
+            -109.2
+          ],
+          "max": [
+            108.4,
+            38.8,
+            108.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            112.0,
+            108.0
+          ],
+          "fire_anchor": [
+            0.0,
+            26.0,
+            0.0
+          ],
+          "bbox_center": [
+            -2.67,
+            -0.62
+          ]
+        }
+      },
+      {
+        "name": "props/brazier",
+        "file": "brazier.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/brazier.glb",
+        "bytes": 82276,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1699,
+        "tris": 2108,
+        "bounds": {
+          "min": [
+            -59.1,
+            -0.9,
+            -58.2
+          ],
+          "max": [
+            59.1,
+            133.8,
+            58.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -59.1,
+            -0.9,
+            -58.2
+          ],
+          "max": [
+            59.1,
+            133.8,
+            58.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            66.0,
+            66.0
+          ],
+          "fire_anchor": [
+            0.0,
+            128.0,
+            0.0
+          ],
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "props/cave_mouth",
+        "file": "cave_mouth.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/cave_mouth.glb",
+        "bytes": 187352,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 3875,
+        "tris": 5114,
+        "bounds": {
+          "min": [
+            -210.7,
+            -11.0,
+            -78
+          ],
+          "max": [
+            209.8,
+            343.3,
+            93.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -210.7,
+            -11.0,
+            -78.0
+          ],
+          "max": [
+            209.8,
+            343.3,
+            93.7
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "entrance",
+          "footprint": [
+            160.0,
+            85.0
+          ],
+          "bbox_center": [
+            -0.46,
+            7.87
+          ]
+        }
+      },
+      {
+        "name": "props/crypt_entrance",
+        "file": "crypt_entrance.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/crypt_entrance.glb",
+        "bytes": 288588,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 6232,
+        "tris": 6272,
+        "bounds": {
+          "min": [
+            -193.9,
+            -5.0,
+            -111.7
+          ],
+          "max": [
+            194.3,
+            411,
+            115.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -193.9,
+            -5.0,
+            -111.7
+          ],
+          "max": [
+            194.3,
+            411.0,
+            115.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "entrance",
+          "footprint": [
+            180.0,
+            94.0
+          ],
+          "bbox_center": [
+            0.15,
+            1.82
+          ]
+        }
+      },
+      {
+        "name": "props/mine_entrance",
+        "file": "mine_entrance.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/mine_entrance.glb",
+        "bytes": 316548,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 6643,
+        "tris": 8190,
+        "bounds": {
+          "min": [
+            -241.9,
+            -23.9,
+            -60.7
+          ],
+          "max": [
+            243.6,
+            401.8,
+            78.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -241.9,
+            -23.9,
+            -60.7
+          ],
+          "max": [
+            243.6,
+            401.8,
+            78.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "entrance",
+          "footprint": [
+            190.0,
+            90.0
+          ],
+          "bbox_center": [
+            0.84,
+            8.89
+          ]
+        }
+      },
+      {
+        "name": "props/chest",
+        "file": "chest.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/chest.glb",
+        "bytes": 114980,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2492,
+        "tris": 2272,
+        "bounds": {
+          "min": [
+            -38.9,
+            0.3,
+            -28.1
+          ],
+          "max": [
+            41.9,
+            47.8,
+            30.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -38.9,
+            0.3,
+            -28.1
+          ],
+          "max": [
+            41.9,
+            47.8,
+            30.3
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "hinge": [
+            0.0,
+            44.0,
+            -23.0
+          ],
+          "top": 44.9,
+          "width": 74.0,
+          "depth": 54.0,
+          "bbox_center": [
+            1.49,
+            1.09
+          ]
+        }
+      },
+      {
+        "name": "props/chest_lid",
+        "file": "chest_lid.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/chest_lid.glb",
+        "bytes": 44828,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 950,
+        "tris": 868,
+        "bounds": {
+          "min": [
+            -34,
+            -3.4,
+            -2.6
+          ],
+          "max": [
+            34,
+            22,
+            50.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -34.0,
+            -3.4,
+            -2.6
+          ],
+          "max": [
+            34.0,
+            22.0,
+            50.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "hinge": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "bbox_center": [
+            0.0,
+            23.73
+          ]
+        }
+      },
+      {
+        "name": "props/chest_chain",
+        "file": "chest_chain.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/chest_chain.glb",
+        "bytes": 91124,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1864,
+        "tris": 2484,
+        "bounds": {
+          "min": [
+            -34.4,
+            2.3,
+            21.4
+          ],
+          "max": [
+            34.4,
+            47.2,
+            33.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -34.4,
+            2.3,
+            21.4
+          ],
+          "max": [
+            34.4,
+            47.2,
+            33.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "overlay": true,
+          "bbox_center": [
+            0.0,
+            27.16
+          ]
+        }
+      },
+      {
+        "name": "props/barrel",
+        "file": "barrel.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/barrel.glb",
+        "bytes": 98772,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2027,
+        "tris": 2676,
+        "bounds": {
+          "min": [
+            -26.1,
+            0,
+            -25.6
+          ],
+          "max": [
+            29,
+            52.2,
+            25.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -26.1,
+            0.0,
+            -25.6
+          ],
+          "max": [
+            29.0,
+            52.2,
+            25.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "top": 50.6,
+          "bbox_center": [
+            1.44,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "props/crate",
+        "file": "crate.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/crate.glb",
+        "bytes": 82516,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1774,
+        "tris": 1648,
+        "bounds": {
+          "min": [
+            -32.9,
+            -0.3,
+            -28.3
+          ],
+          "max": [
+            35.9,
+            52.9,
+            29.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -32.9,
+            -0.3,
+            -28.3
+          ],
+          "max": [
+            35.9,
+            52.9,
+            29.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "top": 48.0,
+          "bbox_center": [
+            1.5,
+            0.57
+          ]
+        }
+      },
+      {
+        "name": "props/keycache_base",
+        "file": "keycache_base.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/keycache_base.glb",
+        "bytes": 75060,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1593,
+        "tris": 1618,
+        "bounds": {
+          "min": [
+            -32,
+            0,
+            -31.5
+          ],
+          "max": [
+            32,
+            34.2,
+            31.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -32.0,
+            0.0,
+            -31.5
+          ],
+          "max": [
+            32.0,
+            34.2,
+            31.5
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "hinge": [
+            0.0,
+            32.0,
+            -14.0
+          ],
+          "top": 33.5,
+          "bbox_center": [
+            0.0,
+            -0.0
+          ]
+        }
+      },
+      {
+        "name": "props/keycache_lid",
+        "file": "keycache_lid.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/keycache_lid.glb",
+        "bytes": 35800,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 750,
+        "tris": 696,
+        "bounds": {
+          "min": [
+            -22,
+            -2.5,
+            -1.9
+          ],
+          "max": [
+            22,
+            15.6,
+            33.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -22.0,
+            -2.5,
+            -1.9
+          ],
+          "max": [
+            22.0,
+            15.6,
+            33.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "hinge": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "bbox_center": [
+            0.0,
+            15.57
+          ]
+        }
+      },
+      {
+        "name": "props/key_emblem",
+        "file": "key_emblem.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/key_emblem.glb",
+        "bytes": 35524,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 697,
+        "tris": 1004,
+        "bounds": {
+          "min": [
+            -11.2,
+            -31.2,
+            -5
+          ],
+          "max": [
+            13.4,
+            26,
+            5
+          ]
+        },
+        "authored": {
+          "min": [
+            -11.2,
+            -31.2,
+            -5.0
+          ],
+          "max": [
+            13.4,
+            26.0,
+            5.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "overlay": true,
+          "bbox_center": [
+            1.11,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "props/journal_base",
+        "file": "journal_base.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/journal_base.glb",
+        "bytes": 63800,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1338,
+        "tris": 1434,
+        "bounds": {
+          "min": [
+            -28.2,
+            0.3,
+            -20.5
+          ],
+          "max": [
+            29.9,
+            64.8,
+            20.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -28.2,
+            0.3,
+            -20.5
+          ],
+          "max": [
+            29.9,
+            64.8,
+            20.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "desk_top": 64.0,
+          "bbox_center": [
+            0.87,
+            -0.03
+          ]
+        }
+      },
+      {
+        "name": "props/journal_book",
+        "file": "journal_book.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/journal_book.glb",
+        "bytes": 53648,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1119,
+        "tris": 1202,
+        "bounds": {
+          "min": [
+            -19.0,
+            52.1,
+            -16.6
+          ],
+          "max": [
+            22.6,
+            77.6,
+            26.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -19.0,
+            52.1,
+            -16.6
+          ],
+          "max": [
+            22.6,
+            77.6,
+            26.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "desk_top": 64.0,
+          "bbox_center": [
+            1.8,
+            4.75
+          ]
+        }
+      },
+      {
+        "name": "props/crystal_shrine_base",
+        "file": "crystal_shrine_base.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/crystal_shrine_base.glb",
+        "bytes": 91980,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 1886,
+        "tris": 2488,
+        "bounds": {
+          "min": [
+            -43,
+            0,
+            -43
+          ],
+          "max": [
+            43,
+            42.9,
+            43
+          ]
+        },
+        "authored": {
+          "min": [
+            -43.0,
+            0.0,
+            -43.0
+          ],
+          "max": [
+            43.0,
+            42.9,
+            43.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "bowl_top": 41.0,
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "props/crystal_cluster",
+        "file": "crystal_cluster.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/crystal_cluster.glb",
+        "bytes": 28684,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 557,
+        "tris": 788,
+        "bounds": {
+          "min": [
+            -20.8,
+            26.8,
+            -14.1
+          ],
+          "max": [
+            20.8,
+            75.0,
+            19.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -20.8,
+            26.8,
+            -14.1
+          ],
+          "max": [
+            20.8,
+            75.0,
+            19.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "overlay": true,
+          "bbox_center": [
+            -0.02,
+            2.64
           ]
         }
       }

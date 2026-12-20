@@ -11863,6 +11863,31 @@
     s3d._pOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0 };
     s3d._eOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0, w: 44 };
     s3d._cOut = { x: 0, y: 0, ok: false, topY: 0, feetY: 0 };
+
+    // Load the home-grown container models (chests, lockers, crates, barrels,
+    // key stash, journal lectern, crystal shrine + lid/overlay pieces) and swap
+    // each model into its dynamic InstancedMesh once settled. The hand-built
+    // CON_GEO stays as the fallback while loading or if a model fails; the
+    // authored origins keep hinges, overlays and floating pieces aligned with
+    // the `_updateContainers` transforms.
+    if (RS.ModelLibrary && RS.ModelLibrary.available) {
+      for (const key in CONTAINER_MODEL_IDS) {
+        const mesh = s3d.dyn[key];
+        if (!mesh) continue;
+        RS.ModelLibrary.load(CONTAINER_MODEL_IDS[key], function (rec) {
+          if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+          const mats = RS.ModelLibrary.materialsFor(rec);
+          if (!mats || !mats.length) return;
+          const oldGeo = mesh.geometry;
+          mesh.geometry = rec.geometry;
+          mesh.material = mats.length === 1 ? mats[0] : mats;
+          if (oldGeo && oldGeo !== rec.geometry && CON_GEO[key] === oldGeo) {
+            CON_GEO[key] = null;
+            oldGeo.dispose();
+          }
+        });
+      }
+    }
   }
 
   // ------------------------------------------------------------ enemy rig helpers
@@ -11914,10 +11939,11 @@
 
   // ================================================= GLB model library
   // Cached `.glb` models for the 3D scene. Home-grown game art lives in
-  // assets/models/ — nature models and building/ruin/bridge/town-wall models
-  // are authored from scratch by the headless Blender generators
-  // (tools/blender/rs_nature_models.py, tools/blender/rs_building_models.py);
-  // staged props, rigged characters and enemies are processed by
+  // assets/models/ — nature models, building/ruin/bridge/town-wall models and
+  // prop/container/entrance models are authored from scratch by the headless
+  // Blender generators (tools/blender/rs_nature_models.py,
+  // tools/blender/rs_building_models.py, tools/blender/rs_prop_models.py);
+  // staged rigged characters and enemies are processed by
   // tools/blender/rs_asset_pipeline.py (config tools/blender/assets.json).
   //
   // Every model loads once (fetch -> THREE.GLTFLoader.parse) and is cached:
@@ -11987,14 +12013,37 @@
     'buildings/gate_pier': 'buildings/gate_pier.glb',
     'buildings/gate_leaf': 'buildings/gate_leaf.glb',
     'buildings/gate_threshold': 'buildings/gate_threshold.glb',
+    // Home-grown town/outdoor props, containers and dungeon entrances
+    // (tools/blender/rs_prop_models.py; props/props_atlas.png +
+    // props_normal.png). Authored at their placement origin (ground y=0,
+    // hinge/flame anchors at the authored positions) so mergeModelScene keeps
+    // the authored origin for every props/* model.
+    'props/wood_fence': 'props/wood_fence.glb',
+    'props/signpost': 'props/signpost.glb',
+    'props/hedge': 'props/hedge.glb',
+    'props/abandoned_cart': 'props/abandoned_cart.glb',
+    'props/hay_bale': 'props/hay_bale.glb',
+    'props/trough': 'props/trough.glb',
+    'props/fishing_dock': 'props/fishing_dock.glb',
+    'props/shrine': 'props/shrine.glb',
+    'props/signal_fire': 'props/signal_fire.glb',
+    'props/campfire': 'props/campfire.glb',
+    'props/brazier': 'props/brazier.glb',
+    'props/cave_mouth': 'props/cave_mouth.glb',
+    'props/crypt_entrance': 'props/crypt_entrance.glb',
+    'props/mine_entrance': 'props/mine_entrance.glb',
     'props/chest': 'props/chest.glb',
-    'props/chest_gold': 'props/chest_gold.glb',
+    'props/chest_lid': 'props/chest_lid.glb',
+    'props/chest_chain': 'props/chest_chain.glb',
     'props/barrel': 'props/barrel.glb',
     'props/crate': 'props/crate.glb',
-    'props/sack': 'props/sack.glb',
-    'props/torch': 'props/torch.glb',
-    'props/key': 'props/key.glb',
-    'props/signpost': 'props/signpost.glb',
+    'props/keycache_base': 'props/keycache_base.glb',
+    'props/keycache_lid': 'props/keycache_lid.glb',
+    'props/key_emblem': 'props/key_emblem.glb',
+    'props/journal_base': 'props/journal_base.glb',
+    'props/journal_book': 'props/journal_book.glb',
+    'props/crystal_shrine_base': 'props/crystal_shrine_base.glb',
+    'props/crystal_cluster': 'props/crystal_cluster.glb',
     'characters/mage': 'characters/mage.glb',
     'characters/knight': 'characters/knight.glb',
     'characters/rogue': 'characters/rogue.glb',
@@ -12002,7 +12051,7 @@
     'enemies/skeleton_mage': 'enemies/skeleton_mage.glb'
   };
 
-  // Prop keys that draw a staged .glb model instead of the hand-built GEO.
+  // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
   // `sway` adds the wind-sway vertex shader (flex weights from `start`
   // fraction of height to the crown, amplitude in model units). `canopy`
   // feeds the tree occlusion fade: `y` is the crown height as a fraction of
@@ -12047,7 +12096,46 @@
     'props/ruin-pillar-short':   { model: 'buildings/pillar_short',    origin: [0.14, -0.28] },
     'props/ruin-arch':           { model: 'buildings/ruin_arch',       origin: [3.06, 9.37] },
     'props/road-arch':           { model: 'buildings/road_arch',       origin: [-0.08, 0.23] },
-    'props/lookout-ruin':        { model: 'buildings/lookout_ruin' }
+    'props/lookout-ruin':        { model: 'buildings/lookout_ruin' },
+    // Home-grown town/outdoor props and dungeon entrances
+    // (tools/blender/rs_prop_models.py). Authored at their placement origin
+    // (keepOrigin merge) so the flame/smoke FX anchors authored in the models
+    // (campfire 26, brazier 128, shrine altar 122, signal-fire pyre 46) line
+    // up with the `_buildFireList` anchors used by js/world.js.
+    'props/wood-fence':          { model: 'props/wood_fence' },
+    'props/signpost':            { model: 'props/signpost' },
+    'props/hedge':               { model: 'props/hedge' },
+    'props/abandoned-cart':      { model: 'props/abandoned_cart' },
+    'props/hay-bale':            { model: 'props/hay_bale' },
+    'props/trough':              { model: 'props/trough' },
+    'props/fishing-dock':        { model: 'props/fishing_dock' },
+    'props/shrine':              { model: 'props/shrine' },
+    'props/signal-fire':         { model: 'props/signal_fire' },
+    'props/campfire-stone-ring': { model: 'props/campfire' },
+    'props/brazier':             { model: 'props/brazier' },
+    'props/cave-mouth':          { model: 'props/cave_mouth' },
+    'props/crypt-entrance':      { model: 'props/crypt_entrance' },
+    'props/mine-entrance':       { model: 'props/mine_entrance' }
+  };
+
+  // Container dyn meshes -> home-grown container models (props/* keep their
+  // authored origins so hinged lids, chain overlays, floating key emblem, book
+  // on the lectern desk and crystal cluster sit at the exact anchors the
+  // `_updateContainers` transforms target). Swapped in on settle; the
+  // hand-built CON_GEO stays as the fallback while loading/failed.
+  const CONTAINER_MODEL_IDS = {
+    chestBase: 'props/chest',
+    chestLid: 'props/chest_lid',
+    chestChain: 'props/chest_chain',
+    barrel: 'props/barrel',
+    cratebox: 'props/crate',
+    wreckBase: 'props/crystal_shrine_base',
+    wreckCrystal: 'props/crystal_cluster',
+    keycacheBase: 'props/keycache_base',
+    keycacheLid: 'props/keycache_lid',
+    keyEmblem: 'props/key_emblem',
+    journalBase: 'props/journal_base',
+    journalBook: 'props/journal_book'
   };
 
   // Home-grown structure models (single/instanced meshes placed by the world
@@ -12231,8 +12319,11 @@
   // Merge every static mesh under a GLTF scene into one non-indexed
   // BufferGeometry with material groups. Vertices are baked in model space so
   // InstancedMesh can place the geometry directly; the result is re-origined
-  // to base y=0 and XZ centre 0. Materials are kept in first-seen order.
-  function mergeModelScene(scene) {
+  // to base y=0 and XZ centre 0 unless `keepOrigin` is set (props/* models are
+  // authored at their placement origin so hinged lids, chain overlays, the
+  // floating key emblem and dock piles keep their exact authored anchors).
+  // Materials are kept in first-seen order.
+  function mergeModelScene(scene, keepOrigin) {
     scene.updateMatrixWorld(true);
     const buckets = {};
     const order = [];
@@ -12316,10 +12407,12 @@
       gOff += b.count;
     }
     geo.computeBoundingBox();
-    const bb = geo.boundingBox;
-    const cx = (bb.min.x + bb.max.x) * 0.5;
-    const cz = (bb.min.z + bb.max.z) * 0.5;
-    geo.translate(-cx, -bb.min.y, -cz);
+    if (!keepOrigin) {
+      const bb = geo.boundingBox;
+      const cx = (bb.min.x + bb.max.x) * 0.5;
+      const cz = (bb.min.z + bb.max.z) * 0.5;
+      geo.translate(-cx, -bb.min.y, -cz);
+    }
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     geo.userData.model = true;
@@ -12422,7 +12515,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;
