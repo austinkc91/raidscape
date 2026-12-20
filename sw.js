@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v16';
+  const CACHE_VERSION = 'v17';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -78,14 +78,34 @@
     'assets/models/buildings/gate_pier.glb',
     'assets/models/buildings/gate_leaf.glb',
     'assets/models/buildings/gate_threshold.glb',
+    'assets/models/props/props_atlas.png',
+    'assets/models/props/props_normal.png',
+    'assets/models/props/wood_fence.glb',
+    'assets/models/props/signpost.glb',
+    'assets/models/props/hedge.glb',
+    'assets/models/props/abandoned_cart.glb',
+    'assets/models/props/hay_bale.glb',
+    'assets/models/props/trough.glb',
+    'assets/models/props/fishing_dock.glb',
+    'assets/models/props/shrine.glb',
+    'assets/models/props/signal_fire.glb',
+    'assets/models/props/campfire.glb',
+    'assets/models/props/brazier.glb',
+    'assets/models/props/cave_mouth.glb',
+    'assets/models/props/crypt_entrance.glb',
+    'assets/models/props/mine_entrance.glb',
     'assets/models/props/chest.glb',
-    'assets/models/props/chest_gold.glb',
+    'assets/models/props/chest_lid.glb',
+    'assets/models/props/chest_chain.glb',
     'assets/models/props/barrel.glb',
     'assets/models/props/crate.glb',
-    'assets/models/props/sack.glb',
-    'assets/models/props/torch.glb',
-    'assets/models/props/key.glb',
-    'assets/models/props/signpost.glb',
+    'assets/models/props/keycache_base.glb',
+    'assets/models/props/keycache_lid.glb',
+    'assets/models/props/key_emblem.glb',
+    'assets/models/props/journal_base.glb',
+    'assets/models/props/journal_book.glb',
+    'assets/models/props/crystal_shrine_base.glb',
+    'assets/models/props/crystal_cluster.glb',
     'assets/models/characters/mage.glb',
     'assets/models/characters/knight.glb',
     'assets/models/characters/rogue.glb',
@@ -93,6 +113,7 @@
     'assets/models/enemies/skeleton_mage.glb',
     'assets/models/manifest.json',
     'assets/models/buildings/manifest.json',
+    'assets/models/props/manifest.json',
     'assets/models/nature/manifest.json',
     'assets/models/CREDITS.md',
     'js/utils.js',
