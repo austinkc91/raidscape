@@ -1,0 +1,396 @@
+{
+  "model": "adventurer.glb",
+  "height": 168.0,
+  "rig": "HeroRig",
+  "bones": [
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "cape",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "thigh_L",
+    "shin_L",
+    "foot_L"
+  ],
+  "clips": {
+    "Idle": {
+      "frames": 60,
+      "fps": 30,
+      "duration": 2.0,
+      "loop": true
+    },
+    "Walk": {
+      "frames": 30,
+      "fps": 30,
+      "duration": 1.0,
+      "loop": true
+    },
+    "Run": {
+      "frames": 20,
+      "fps": 30,
+      "duration": 0.6666666666666666,
+      "loop": true
+    },
+    "Melee": {
+      "frames": 14,
+      "fps": 30,
+      "duration": 0.4666666666666667,
+      "loop": false
+    },
+    "Cast": {
+      "frames": 14,
+      "fps": 30,
+      "duration": 0.4666666666666667,
+      "loop": false
+    },
+    "Bow": {
+      "frames": 14,
+      "fps": 30,
+      "duration": 0.4666666666666667,
+      "loop": false
+    },
+    "Hit": {
+      "frames": 8,
+      "fps": 30,
+      "duration": 0.26666666666666666,
+      "loop": false
+    },
+    "Death": {
+      "frames": 15,
+      "fps": 30,
+      "duration": 0.5,
+      "loop": false
+    }
+  },
+  "animations": [
+    {
+      "name": "Idle",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Walk",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Run",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Melee",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Cast",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Bow",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Hit",
+      "channels": 54,
+      "samplers": 54
+    },
+    {
+      "name": "Death",
+      "channels": 54,
+      "samplers": 54
+    }
+  ],
+  "meshes": [
+    {
+      "name": "HeroBodyMesh",
+      "primitives": 12,
+      "triangles": 12459
+    },
+    {
+      "name": "HeroGearArmorMesh",
+      "primitives": 4,
+      "triangles": 3318
+    },
+    {
+      "name": "HeroGearBootsMesh",
+      "primitives": 2,
+      "triangles": 1212
+    },
+    {
+      "name": "HeroGearCapeMesh",
+      "primitives": 2,
+      "triangles": 1893
+    },
+    {
+      "name": "HeroGearGlovesMesh",
+      "primitives": 2,
+      "triangles": 1432
+    },
+    {
+      "name": "HeroGearHelmMesh",
+      "primitives": 2,
+      "triangles": 1562
+    },
+    {
+      "name": "HeroGearHoodMesh",
+      "primitives": 2,
+      "triangles": 2220
+    },
+    {
+      "name": "HeroGearLegsMesh",
+      "primitives": 2,
+      "triangles": 1208
+    },
+    {
+      "name": "HeroGearPendantMesh",
+      "primitives": 2,
+      "triangles": 784
+    },
+    {
+      "name": "HeroGearQuiverMesh",
+      "primitives": 5,
+      "triangles": 2055
+    },
+    {
+      "name": "HeroGearRingMesh",
+      "primitives": 2,
+      "triangles": 316
+    },
+    {
+      "name": "HeroHairMesh",
+      "primitives": 1,
+      "triangles": 5038
+    },
+    {
+      "name": "HeroShieldKiteMesh",
+      "primitives": 3,
+      "triangles": 1628
+    },
+    {
+      "name": "HeroShieldRoundMesh",
+      "primitives": 3,
+      "triangles": 2220
+    },
+    {
+      "name": "HeroWeaponAxeMesh",
+      "primitives": 4,
+      "triangles": 1488
+    },
+    {
+      "name": "HeroWeaponBowLongMesh",
+      "primitives": 6,
+      "triangles": 2388
+    },
+    {
+      "name": "HeroWeaponBowShortMesh",
+      "primitives": 6,
+      "triangles": 2268
+    },
+    {
+      "name": "HeroWeaponBowStormMesh",
+      "primitives": 6,
+      "triangles": 2556
+    },
+    {
+      "name": "HeroWeaponMaceMesh",
+      "primitives": 4,
+      "triangles": 2688
+    },
+    {
+      "name": "HeroWeaponOrbMesh",
+      "primitives": 3,
+      "triangles": 2008
+    },
+    {
+      "name": "HeroWeaponScimitarMesh",
+      "primitives": 4,
+      "triangles": 1332
+    },
+    {
+      "name": "HeroWeaponStaffMesh",
+      "primitives": 4,
+      "triangles": 1908
+    },
+    {
+      "name": "HeroWeaponSwordMesh",
+      "primitives": 4,
+      "triangles": 1502
+    },
+    {
+      "name": "HeroWeaponTomeMesh",
+      "primitives": 3,
+      "triangles": 1088
+    },
+    {
+      "name": "HeroWeaponWandMesh",
+      "primitives": 4,
+      "triangles": 1372
+    }
+  ],
+  "nodes": [
+    "cape",
+    "head",
+    "neck",
+    "hand_L",
+    "forearm_L",
+    "upperarm_L",
+    "hand_R",
+    "forearm_R",
+    "upperarm_R",
+    "chest",
+    "spine",
+    "foot_L",
+    "shin_L",
+    "thigh_L",
+    "foot_R",
+    "shin_R",
+    "thigh_R",
+    "hips",
+    "neutral_bone",
+    "HeroBody",
+    "HeroGearArmor",
+    "HeroGearBoots",
+    "HeroGearCape",
+    "HeroGearGloves",
+    "HeroGearHelm",
+    "HeroGearHood",
+    "HeroGearLegs",
+    "HeroGearPendant",
+    "HeroGearQuiver",
+    "HeroGearRing",
+    "HeroHair",
+    "HeroShieldKite",
+    "HeroShieldRound",
+    "HeroWeaponAxe",
+    "HeroWeaponBowLong",
+    "HeroWeaponBowShort",
+    "HeroWeaponBowStorm",
+    "HeroWeaponMace",
+    "HeroWeaponOrb",
+    "HeroWeaponScimitar",
+    "HeroWeaponStaff",
+    "HeroWeaponSword",
+    "HeroWeaponTome",
+    "HeroWeaponWand",
+    "HeroRig"
+  ],
+  "materials": [
+    "Cloth",
+    "Skin",
+    "Eye",
+    "Glow",
+    "Hair",
+    "Leather",
+    "ClothDark",
+    "Brass",
+    "Gold",
+    "Cloak",
+    "CloakTrim",
+    "PendantGem",
+    "Armor",
+    "ArmorAccent",
+    "ArmorTrim",
+    "ArmorGem",
+    "BootsPlate",
+    "CapeCloth",
+    "CapeTrim",
+    "GlovesPlate",
+    "HelmMetal",
+    "HelmCloth",
+    "LegsPlate",
+    "PendantMetal",
+    "QuiverLeather",
+    "BowWood",
+    "ArrowMetal",
+    "RingMetal",
+    "RingGem",
+    "ShieldPlate",
+    "ShieldTrim",
+    "ShieldEmblem",
+    "WeaponWood",
+    "WeaponMetal",
+    "WeaponAccent",
+    "WeaponGem",
+    "BowString"
+  ],
+  "atlas": "hero_atlas.png",
+  "normal": "hero_normal.png",
+  "triangles": 57943,
+  "bin_bytes": 2503480,
+  "parts": {
+    "body": "HeroBody",
+    "hair": "HeroHair",
+    "gear": [
+      "HeroGearArmor",
+      "HeroGearHelm",
+      "HeroGearHood",
+      "HeroGearLegs",
+      "HeroGearGloves",
+      "HeroGearBoots",
+      "HeroGearCape",
+      "HeroGearPendant",
+      "HeroGearRing",
+      "HeroGearQuiver"
+    ],
+    "weapons": {
+      "sword": "HeroWeaponSword",
+      "scimitar": "HeroWeaponScimitar",
+      "axe": "HeroWeaponAxe",
+      "mace": "HeroWeaponMace",
+      "wand": "HeroWeaponWand",
+      "orb": "HeroWeaponOrb",
+      "staff": "HeroWeaponStaff",
+      "tome": "HeroWeaponTome",
+      "shortbow": "HeroWeaponBowShort",
+      "longbow": "HeroWeaponBowLong",
+      "stormbow": "HeroWeaponBowStorm"
+    },
+    "shields": [
+      "HeroShieldRound",
+      "HeroShieldKite"
+    ]
+  },
+  "materialTints": {
+    "Armor": "armor tier colour (RS.TIERS[tier].color)",
+    "ArmorAccent": "lighter armor tone",
+    "ArmorTrim": "gold",
+    "ArmorGem": "gem",
+    "HelmMetal": "armor tone",
+    "HelmCloth": "cloth tone",
+    "LegsPlate": "armor tone",
+    "GlovesPlate": "armor tone",
+    "BootsPlate": "armor tone",
+    "CapeCloth": "cape tier colour",
+    "CapeTrim": "gold",
+    "PendantMetal": "gold",
+    "PendantGem": "gem",
+    "RingMetal": "gold",
+    "RingGem": "gem",
+    "WeaponMetal": "weapon tier colour",
+    "WeaponWood": "wood",
+    "WeaponAccent": "gold",
+    "WeaponGem": "weapon glow",
+    "BowWood": "wood",
+    "BowString": "string",
+    "ShieldPlate": "shield tier colour",
+    "ShieldTrim": "gold",
+    "ShieldEmblem": "shield glow",
+    "ArrowMetal": "metal",
+    "Cloak": "cloak colour",
+    "CloakTrim": "gold"
+  }
+}
