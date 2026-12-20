@@ -2,529 +2,9 @@
   "catalog": "~/raidscape-loop/assets-cc0",
   "outRoot": "assets/models",
   "elapsed_s": 12,
-  "ok": 23,
+  "ok": 13,
   "failed": 0,
   "models": [
-    {
-      "src": "buildings/kaykit-medieval-green/building_home_A_green.glb",
-      "dst": "assets/models/buildings/cottage_green.glb",
-      "bytes": 68772,
-      "rigged": false,
-      "factor": 354.8387,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.396,
-          -0.385,
-          0
-        ],
-        "max": [
-          0.396,
-          0.4687,
-          0.93
-        ],
-        "size": [
-          0.792,
-          0.8537,
-          0.93
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -140.509,
-          -151.4543,
-          0
-        ],
-        "max": [
-          140.509,
-          151.4543,
-          330
-        ],
-        "size": [
-          281.0179,
-          302.9086,
-          330
-        ]
-      },
-      "tris_before": 1011,
-      "tris_after": 1011,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/cottage_green",
-      "time_s": 0.12
-    },
-    {
-      "src": "buildings/kaykit-medieval-yellow/building_home_B_yellow.glb",
-      "dst": "assets/models/buildings/cottage_yellow.glb",
-      "bytes": 95800,
-      "rigged": false,
-      "factor": 296.875,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.4388,
-          -0.56,
-          0
-        ],
-        "max": [
-          0.4362,
-          0.5387,
-          1.28
-        ],
-        "size": [
-          0.8749,
-          1.0987,
-          1.28
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -129.8721,
-          -163.0811,
-          0
-        ],
-        "max": [
-          129.8721,
-          163.0811,
-          380
-        ],
-        "size": [
-          259.7443,
-          326.1621,
-          380
-        ]
-      },
-      "tris_before": 1393,
-      "tris_after": 1393,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/cottage_yellow",
-      "time_s": 0.09
-    },
-    {
-      "src": "buildings/kaykit-medieval-red/building_tavern_red.glb",
-      "dst": "assets/models/buildings/tavern_red.glb",
-      "bytes": 185168,
-      "rigged": false,
-      "factor": 286.3996,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.595,
-          -0.63,
-          0
-        ],
-        "max": [
-          0.5767,
-          0.7023,
-          1.3966
-        ],
-        "size": [
-          1.1717,
-          1.3323,
-          1.3967
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -167.7912,
-          -190.7876,
-          0
-        ],
-        "max": [
-          167.7912,
-          190.7876,
-          400
-        ],
-        "size": [
-          335.5825,
-          381.5752,
-          400
-        ]
-      },
-      "tris_before": 2992,
-      "tris_after": 2992,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/tavern_red",
-      "time_s": 0.1
-    },
-    {
-      "src": "buildings/kaykit-medieval-blue/building_blacksmith_blue.glb",
-      "dst": "assets/models/buildings/smithy_blue.glb",
-      "bytes": 137388,
-      "rigged": false,
-      "factor": 334.9898,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.63,
-          -0.6852,
-          -0.0051
-        ],
-        "max": [
-          0.6576,
-          0.56,
-          0.98
-        ],
-        "size": [
-          1.2876,
-          1.2452,
-          0.9851
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -215.6666,
-          -208.5563,
-          0
-        ],
-        "max": [
-          215.6666,
-          208.5563,
-          330
-        ],
-        "size": [
-          431.3333,
-          417.1126,
-          330
-        ]
-      },
-      "tris_before": 2410,
-      "tris_after": 2410,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/smithy_blue",
-      "time_s": 0.1
-    },
-    {
-      "src": "buildings/kaykit-medieval-green/building_barracks_green.glb",
-      "dst": "assets/models/buildings/guardhouse_green.glb",
-      "bytes": 247328,
-      "rigged": false,
-      "factor": 219.5052,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.72,
-          -0.8461,
-          0
-        ],
-        "max": [
-          0.72,
-          0.72,
-          1.6401
-        ],
-        "size": [
-          1.44,
-          1.5661,
-          1.6401
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -158.0443,
-          -171.8808,
-          0
-        ],
-        "max": [
-          158.0443,
-          171.8808,
-          360
-        ],
-        "size": [
-          316.0886,
-          343.7616,
-          360
-        ]
-      },
-      "tris_before": 4007,
-      "tris_after": 4007,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/guardhouse_green",
-      "time_s": 0.11
-    },
-    {
-      "src": "buildings/kaykit-medieval-yellow/building_church_yellow.glb",
-      "dst": "assets/models/buildings/chapel_yellow.glb",
-      "bytes": 104216,
-      "rigged": false,
-      "factor": 261.3924,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.5145,
-          -0.595,
-          0
-        ],
-        "max": [
-          0.5145,
-          0.56,
-          1.645
-        ],
-        "size": [
-          1.029,
-          1.155,
-          1.645
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -134.4854,
-          -150.9544,
-          0
-        ],
-        "max": [
-          134.4854,
-          150.9544,
-          430
-        ],
-        "size": [
-          268.9709,
-          301.9088,
-          430
-        ]
-      },
-      "tris_before": 1601,
-      "tris_after": 1601,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/chapel_yellow",
-      "time_s": 0.1
-    },
-    {
-      "src": "buildings/kaykit-medieval-blue/building_tower_B_blue.glb",
-      "dst": "assets/models/buildings/watchtower_blue.glb",
-      "bytes": 145156,
-      "rigged": false,
-      "factor": 217.2719,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.5987,
-          -0.6913,
-          0
-        ],
-        "max": [
-          0.5987,
-          0.6913,
-          2.4854
-        ],
-        "size": [
-          1.1974,
-          1.3826,
-          2.4854
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -130.0802,
-          -150.2037,
-          0
-        ],
-        "max": [
-          130.0802,
-          150.2037,
-          540
-        ],
-        "size": [
-          260.1605,
-          300.4073,
-          540
-        ]
-      },
-      "tris_before": 2418,
-      "tris_after": 2418,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 1,
-      "wrapped": null,
-      "name": "buildings/watchtower_blue",
-      "time_s": 0.1
-    },
-    {
-      "src": "buildings/kaykit-medieval-neutral/building_destroyed.glb",
-      "dst": "assets/models/buildings/ruin_cottage.glb",
-      "bytes": 69260,
-      "rigged": false,
-      "factor": 301.8376,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.7189,
-          -0.5925,
-          -0.0139
-        ],
-        "max": [
-          0.8204,
-          0.7134,
-          0.98
-        ],
-        "size": [
-          1.5393,
-          1.3059,
-          0.9939
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -232.3056,
-          -197.0875,
-          0
-        ],
-        "max": [
-          232.3056,
-          197.0875,
-          300
-        ],
-        "size": [
-          464.6112,
-          394.175,
-          300
-        ]
-      },
-      "tris_before": 882,
-      "tris_after": 882,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/ruin_cottage",
-      "time_s": 0.09
-    },
-    {
-      "src": "buildings/kaykit-medieval-neutral/wall_straight.glb",
-      "dst": "assets/models/buildings/wall_straight.glb",
-      "bytes": 43272,
-      "rigged": false,
-      "factor": 236.3637,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -1,
-          -0.4,
-          0
-        ],
-        "max": [
-          1,
-          0.4,
-          1.1
-        ],
-        "size": [
-          2,
-          0.8,
-          1.1
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -236.3637,
-          -94.5455,
-          0
-        ],
-        "max": [
-          236.3637,
-          94.5455,
-          260
-        ],
-        "size": [
-          472.7273,
-          189.0909,
-          260
-        ]
-      },
-      "tris_before": 504,
-      "tris_after": 504,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/wall_straight",
-      "time_s": 0.09
-    },
-    {
-      "src": "buildings/kaykit-medieval-neutral/building_bridge_A.glb",
-      "dst": "assets/models/buildings/bridge_stone.glb",
-      "bytes": 37772,
-      "rigged": false,
-      "factor": 155.8847,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.6667,
-          -0.9622,
-          -1
-        ],
-        "max": [
-          0.6667,
-          0.9623,
-          0.25
-        ],
-        "size": [
-          1.3333,
-          1.9245,
-          1.25
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -103.923,
-          -150,
-          0
-        ],
-        "max": [
-          103.923,
-          150,
-          194.8558
-        ],
-        "size": [
-          207.8459,
-          300,
-          194.8558
-        ]
-      },
-      "tris_before": 604,
-      "tris_after": 604,
-      "animations": [],
-      "removed_anims": 0,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": null,
-      "name": "buildings/bridge_stone",
-      "time_s": 0.09
-    },
     {
       "src": "props/kaykit-dungeon-remastered/chest.glb",
       "dst": "assets/models/props/chest.glb",
@@ -1827,6 +1307,1527 @@
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
           "height": 40
+        }
+      }
+    ]
+  },
+  "buildings": {
+    "generator": "tools/blender/rs_building_models.py",
+    "report": "assets/models/buildings/manifest.json",
+    "atlas": "assets/models/buildings/buildings_atlas.png",
+    "normalMap": "assets/models/buildings/buildings_normal.png",
+    "ok": 34,
+    "origins": {
+      "wall_corner": [
+        -2.4,
+        -44.02
+      ]
+    },
+    "models": [
+      {
+        "name": "buildings/cottage_thatch",
+        "file": "cottage_thatch.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/cottage_thatch.glb",
+        "bytes": 201312,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4426,
+        "tris": 3760,
+        "bounds": {
+          "min": [
+            -168.6,
+            -0.2,
+            -113.1
+          ],
+          "max": [
+            168.6,
+            337.2,
+            112.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -168.6,
+            -0.2,
+            -113.1
+          ],
+          "max": [
+            168.6,
+            337.2,
+            112.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            -0.24
+          ]
+        }
+      },
+      {
+        "name": "buildings/cottage_slate",
+        "file": "cottage_slate.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/cottage_slate.glb",
+        "bytes": 203760,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4480,
+        "tris": 3808,
+        "bounds": {
+          "min": [
+            -168.6,
+            -0.1,
+            -112.8
+          ],
+          "max": [
+            168.6,
+            337.2,
+            113.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -168.6,
+            -0.1,
+            -112.8
+          ],
+          "max": [
+            168.6,
+            337.2,
+            113.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.11
+          ]
+        }
+      },
+      {
+        "name": "buildings/cottage_red",
+        "file": "cottage_red.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/cottage_red.glb",
+        "bytes": 203756,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4480,
+        "tris": 3808,
+        "bounds": {
+          "min": [
+            -168.6,
+            -0.5,
+            -113.1
+          ],
+          "max": [
+            168.6,
+            337.2,
+            113.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -168.6,
+            -0.5,
+            -113.1
+          ],
+          "max": [
+            168.6,
+            337.2,
+            113.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.24
+          ]
+        }
+      },
+      {
+        "name": "buildings/cottage_ruined",
+        "file": "cottage_ruined.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/cottage_ruined.glb",
+        "bytes": 144012,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3113,
+        "tris": 2964,
+        "bounds": {
+          "min": [
+            -155.3,
+            -1.6,
+            -113.2
+          ],
+          "max": [
+            189.7,
+            275.4,
+            113.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -155.3,
+            -1.6,
+            -113.2
+          ],
+          "max": [
+            189.7,
+            275.4,
+            113.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            17.2,
+            -0.09
+          ]
+        }
+      },
+      {
+        "name": "buildings/tavern_saw",
+        "file": "tavern_saw.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/tavern_saw.glb",
+        "bytes": 291276,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6471,
+        "tris": 5122,
+        "bounds": {
+          "min": [
+            -170.6,
+            0.3,
+            -128.9
+          ],
+          "max": [
+            170.6,
+            413.2,
+            128.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -170.6,
+            0.3,
+            -128.9
+          ],
+          "max": [
+            170.6,
+            413.2,
+            128.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/tavern_fish",
+        "file": "tavern_fish.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/tavern_fish.glb",
+        "bytes": 293124,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6507,
+        "tris": 5190,
+        "bounds": {
+          "min": [
+            -170.6,
+            0.4,
+            -128.9
+          ],
+          "max": [
+            170.6,
+            413.2,
+            128.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -170.6,
+            0.4,
+            -128.9
+          ],
+          "max": [
+            170.6,
+            413.2,
+            128.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/smithy",
+        "file": "smithy.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/smithy.glb",
+        "bytes": 206520,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4553,
+        "tris": 3784,
+        "bounds": {
+          "min": [
+            -165.9,
+            -0.2,
+            -137.4
+          ],
+          "max": [
+            165.9,
+            381.2,
+            138.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -165.9,
+            -0.2,
+            -137.4
+          ],
+          "max": [
+            165.9,
+            381.2,
+            138.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.77
+          ]
+        }
+      },
+      {
+        "name": "buildings/guardhouse",
+        "file": "guardhouse.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/guardhouse.glb",
+        "bytes": 290332,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6317,
+        "tris": 5994,
+        "bounds": {
+          "min": [
+            -150.4,
+            0.3,
+            -118.0
+          ],
+          "max": [
+            149.9,
+            326,
+            118.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -150.4,
+            0.3,
+            -118.0
+          ],
+          "max": [
+            149.9,
+            326.0,
+            118.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -0.21,
+            0.11
+          ]
+        }
+      },
+      {
+        "name": "buildings/chapel",
+        "file": "chapel.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/chapel.glb",
+        "bytes": 314812,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6898,
+        "tris": 6202,
+        "bounds": {
+          "min": [
+            -166.0,
+            -0.4,
+            -140.9
+          ],
+          "max": [
+            166.0,
+            587,
+            140.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -166.0,
+            -0.4,
+            -140.9
+          ],
+          "max": [
+            166.0,
+            587.0,
+            140.9
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/stall_produce",
+        "file": "stall_produce.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/stall_produce.glb",
+        "bytes": 115868,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2480,
+        "tris": 2494,
+        "bounds": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -2.55,
+            0.88
+          ]
+        }
+      },
+      {
+        "name": "buildings/stall_fish",
+        "file": "stall_fish.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/stall_fish.glb",
+        "bytes": 116988,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2512,
+        "tris": 2468,
+        "bounds": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -2.55,
+            0.88
+          ]
+        }
+      },
+      {
+        "name": "buildings/stall_cloth",
+        "file": "stall_cloth.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/stall_cloth.glb",
+        "bytes": 115868,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2496,
+        "tris": 2388,
+        "bounds": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -2.55,
+            0.88
+          ]
+        }
+      },
+      {
+        "name": "buildings/stall_goods",
+        "file": "stall_goods.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/stall_goods.glb",
+        "bytes": 111148,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2384,
+        "tris": 2348,
+        "bounds": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -67.0,
+            -0.2,
+            -46.3
+          ],
+          "max": [
+            61.9,
+            133.9,
+            48.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -2.55,
+            0.88
+          ]
+        }
+      },
+      {
+        "name": "buildings/town_well",
+        "file": "town_well.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/town_well.glb",
+        "bytes": 115168,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2453,
+        "tris": 2566,
+        "bounds": {
+          "min": [
+            -51.9,
+            -1.0,
+            -43
+          ],
+          "max": [
+            52.4,
+            192,
+            43
+          ]
+        },
+        "authored": {
+          "min": [
+            -51.9,
+            -1.0,
+            -43.0
+          ],
+          "max": [
+            52.4,
+            192.0,
+            43.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.24,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/town_fountain",
+        "file": "town_fountain.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/town_fountain.glb",
+        "bytes": 112816,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2377,
+        "tris": 2680,
+        "bounds": {
+          "min": [
+            -59,
+            -1.0,
+            -59
+          ],
+          "max": [
+            60.1,
+            160.8,
+            59
+          ]
+        },
+        "authored": {
+          "min": [
+            -59.0,
+            -1.0,
+            -59.0
+          ],
+          "max": [
+            60.1,
+            160.8,
+            59.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.57,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/lamppost",
+        "file": "lamppost.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/lamppost.glb",
+        "bytes": 61708,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1282,
+        "tris": 1456,
+        "bounds": {
+          "min": [
+            -12.9,
+            -0.9,
+            -13.1
+          ],
+          "max": [
+            20.1,
+            132.4,
+            18.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -12.9,
+            -0.9,
+            -13.1
+          ],
+          "max": [
+            20.1,
+            132.4,
+            18.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            3.59,
+            2.73
+          ]
+        }
+      },
+      {
+        "name": "buildings/town_bench",
+        "file": "town_bench.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/town_bench.glb",
+        "bytes": 51764,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1085,
+        "tris": 1114,
+        "bounds": {
+          "min": [
+            -42.5,
+            -0.9,
+            -17.1
+          ],
+          "max": [
+            44.0,
+            91.8,
+            18.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -42.5,
+            -0.9,
+            -17.1
+          ],
+          "max": [
+            44.0,
+            91.8,
+            18.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.74,
+            0.52
+          ]
+        }
+      },
+      {
+        "name": "buildings/watchtower",
+        "file": "watchtower.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/watchtower.glb",
+        "bytes": 212168,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4558,
+        "tris": 4706,
+        "bounds": {
+          "min": [
+            -134,
+            0,
+            -134
+          ],
+          "max": [
+            134,
+            537,
+            134
+          ]
+        },
+        "authored": {
+          "min": [
+            -134.0,
+            0.0,
+            -134.0
+          ],
+          "max": [
+            134.0,
+            537.0,
+            134.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/wall_long",
+        "file": "wall_long.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/wall_long.glb",
+        "bytes": 219960,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4748,
+        "tris": 4724,
+        "bounds": {
+          "min": [
+            -269.9,
+            -0.4,
+            -51.9
+          ],
+          "max": [
+            270.0,
+            376.4,
+            52.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -269.9,
+            -0.4,
+            -51.9
+          ],
+          "max": [
+            270.0,
+            376.4,
+            52.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.05,
+            0.15
+          ]
+        }
+      },
+      {
+        "name": "buildings/wall_low",
+        "file": "wall_low.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/wall_low.glb",
+        "bytes": 145264,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3123,
+        "tris": 3108,
+        "bounds": {
+          "min": [
+            -234.2,
+            -0.1,
+            -45.7
+          ],
+          "max": [
+            234.0,
+            272.6,
+            46.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -234.2,
+            -0.1,
+            -45.7
+          ],
+          "max": [
+            234.0,
+            272.6,
+            46.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -0.11,
+            0.25
+          ]
+        }
+      },
+      {
+        "name": "buildings/wall_corner",
+        "file": "wall_corner.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/wall_corner.glb",
+        "bytes": 217200,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4702,
+        "tris": 4572,
+        "bounds": {
+          "min": [
+            -210.1,
+            0.2,
+            -248.4
+          ],
+          "max": [
+            205.3,
+            413,
+            160.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -210.1,
+            0.2,
+            -248.4
+          ],
+          "max": [
+            205.3,
+            413.0,
+            160.3
+          ]
+        },
+        "origin": [
+          -2.4,
+          -44.02
+        ],
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -2.4,
+            -44.02
+          ]
+        }
+      },
+      {
+        "name": "buildings/pillar_tall",
+        "file": "pillar_tall.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/pillar_tall.glb",
+        "bytes": 94784,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1971,
+        "tris": 2374,
+        "bounds": {
+          "min": [
+            -58.0,
+            -0.1,
+            -58.3
+          ],
+          "max": [
+            58.4,
+            429.0,
+            57.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -58.0,
+            -0.1,
+            -58.3
+          ],
+          "max": [
+            58.4,
+            429.0,
+            57.7
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.19,
+            -0.31
+          ]
+        }
+      },
+      {
+        "name": "buildings/pillar_short",
+        "file": "pillar_short.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/pillar_short.glb",
+        "bytes": 87004,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1809,
+        "tris": 2158,
+        "bounds": {
+          "min": [
+            -78.1,
+            0.1,
+            -78.5
+          ],
+          "max": [
+            78.4,
+            316.1,
+            78.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -78.1,
+            0.1,
+            -78.5
+          ],
+          "max": [
+            78.4,
+            316.1,
+            78.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.14,
+            -0.28
+          ]
+        }
+      },
+      {
+        "name": "buildings/ruin_arch",
+        "file": "ruin_arch.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/ruin_arch.glb",
+        "bytes": 169740,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3650,
+        "tris": 3674,
+        "bounds": {
+          "min": [
+            -134.5,
+            -1.1,
+            -45.4
+          ],
+          "max": [
+            140.6,
+            267.9,
+            64.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -134.5,
+            -1.1,
+            -45.4
+          ],
+          "max": [
+            140.6,
+            267.9,
+            64.1
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            3.06,
+            9.37
+          ]
+        }
+      },
+      {
+        "name": "buildings/road_arch",
+        "file": "road_arch.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/road_arch.glb",
+        "bytes": 156556,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3326,
+        "tris": 3636,
+        "bounds": {
+          "min": [
+            -139.5,
+            -0.2,
+            -27.0
+          ],
+          "max": [
+            139.3,
+            318.9,
+            27.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -139.5,
+            -0.2,
+            -27.0
+          ],
+          "max": [
+            139.3,
+            318.9,
+            27.5
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -0.08,
+            0.23
+          ]
+        }
+      },
+      {
+        "name": "buildings/lookout_ruin",
+        "file": "lookout_ruin.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/lookout_ruin.glb",
+        "bytes": 233496,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4958,
+        "tris": 5586,
+        "bounds": {
+          "min": [
+            -108,
+            0,
+            -105.3
+          ],
+          "max": [
+            108,
+            245.6,
+            105.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -108.0,
+            0.0,
+            -105.3
+          ],
+          "max": [
+            108.0,
+            245.6,
+            105.3
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            -0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/bridge_river",
+        "file": "bridge_river.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/bridge_river.glb",
+        "bytes": 458928,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 10007,
+        "tris": 9490,
+        "bounds": {
+          "min": [
+            -422.2,
+            -62.5,
+            -89.1
+          ],
+          "max": [
+            422.0,
+            51.6,
+            88.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -422.2,
+            -62.5,
+            -89.1
+          ],
+          "max": [
+            422.0,
+            51.6,
+            88.8
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": 62.53,
+          "bbox_center": [
+            -0.09,
+            -0.18
+          ]
+        }
+      },
+      {
+        "name": "buildings/footbridge",
+        "file": "footbridge.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/footbridge.glb",
+        "bytes": 297360,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6426,
+        "tris": 6442,
+        "bounds": {
+          "min": [
+            -159.0,
+            -7,
+            -77.8
+          ],
+          "max": [
+            159.4,
+            85,
+            77.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -159.0,
+            -7.0,
+            -77.8
+          ],
+          "max": [
+            159.4,
+            85.0,
+            77.7
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": 7.0,
+          "bbox_center": [
+            0.21,
+            -0.04
+          ]
+        }
+      },
+      {
+        "name": "buildings/town_wall",
+        "file": "town_wall.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/town_wall.glb",
+        "bytes": 82852,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1784,
+        "tris": 1636,
+        "bounds": {
+          "min": [
+            -38.0,
+            -0.3,
+            -22.5
+          ],
+          "max": [
+            38.1,
+            108,
+            25.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -38.0,
+            -0.3,
+            -22.5
+          ],
+          "max": [
+            38.1,
+            108.0,
+            25.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.04,
+            1.57
+          ]
+        }
+      },
+      {
+        "name": "buildings/town_tower_red",
+        "file": "town_tower_red.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/town_tower_red.glb",
+        "bytes": 113892,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2441,
+        "tris": 2440,
+        "bounds": {
+          "min": [
+            -54,
+            -4,
+            -54
+          ],
+          "max": [
+            54,
+            203,
+            54
+          ]
+        },
+        "authored": {
+          "min": [
+            -54.0,
+            -4.0,
+            -54.0
+          ],
+          "max": [
+            54.0,
+            203.0,
+            54.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": 4.0,
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/town_tower_teal",
+        "file": "town_tower_teal.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/town_tower_teal.glb",
+        "bytes": 113896,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2441,
+        "tris": 2440,
+        "bounds": {
+          "min": [
+            -54,
+            -4,
+            -54
+          ],
+          "max": [
+            54,
+            203,
+            54
+          ]
+        },
+        "authored": {
+          "min": [
+            -54.0,
+            -4.0,
+            -54.0
+          ],
+          "max": [
+            54.0,
+            203.0,
+            54.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": 4.0,
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/gate_pier",
+        "file": "gate_pier.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/gate_pier.glb",
+        "bytes": 131272,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2828,
+        "tris": 2742,
+        "bounds": {
+          "min": [
+            -26.2,
+            -0.2,
+            -31.4
+          ],
+          "max": [
+            26.2,
+            146.9,
+            31.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -26.2,
+            -0.2,
+            -31.4
+          ],
+          "max": [
+            26.2,
+            146.9,
+            31.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/gate_leaf",
+        "file": "gate_leaf.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/gate_leaf.glb",
+        "bytes": 40944,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 870,
+        "tris": 744,
+        "bounds": {
+          "min": [
+            -28.4,
+            4.1,
+            -4.8
+          ],
+          "max": [
+            27.1,
+            72.1,
+            5.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -28.4,
+            4.1,
+            -4.8
+          ],
+          "max": [
+            27.1,
+            72.1,
+            5.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": -4.1,
+          "hinge_local_x": -26.34,
+          "bbox_center": [
+            -0.66,
+            0.42
+          ]
+        }
+      },
+      {
+        "name": "buildings/gate_threshold",
+        "file": "gate_threshold.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/gate_threshold.glb",
+        "bytes": 25468,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 514,
+        "tris": 536,
+        "bounds": {
+          "min": [
+            -50.0,
+            2.0,
+            -23.9
+          ],
+          "max": [
+            50.0,
+            7.5,
+            24.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -50.0,
+            2.0,
+            -23.9
+          ],
+          "max": [
+            50.0,
+            7.5,
+            24.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": -1.9,
+          "bbox_center": [
+            -0.04,
+            0.03
+          ]
         }
       }
     ]
