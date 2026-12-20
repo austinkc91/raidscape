@@ -3897,5 +3897,2176 @@
         }
       }
     ]
+  },
+  "fx": {
+    "generator": "tools/blender/rs_fx_models.py",
+    "report": "assets/models/fx/manifest.json",
+    "atlas": "assets/models/fx/fx_atlas.png",
+    "normalMap": "assets/models/fx/fx_normal.png",
+    "ok": 46,
+    "models": [
+      {
+        "name": "fx/loot_pile",
+        "file": "loot_pile.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/loot_pile.glb",
+        "bytes": 66120,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1334,
+        "tris": 1850,
+        "bounds": {
+          "min": [
+            -35.2,
+            0.1,
+            -31.7
+          ],
+          "max": [
+            33.2,
+            11.4,
+            32.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -35.2,
+            0.1,
+            -31.7
+          ],
+          "max": [
+            33.2,
+            11.4,
+            32.1
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot",
+          "width": 62.0,
+          "bbox_center": [
+            -1.0,
+            0.2
+          ]
+        }
+      },
+      {
+        "name": "fx/item_coins",
+        "file": "item_coins.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_coins.glb",
+        "bytes": 97904,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1965,
+        "tris": 2940,
+        "bounds": {
+          "min": [
+            -13.4,
+            0.1,
+            -10.7
+          ],
+          "max": [
+            13.0,
+            10.7,
+            10.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -13.4,
+            0.1,
+            -10.7
+          ],
+          "max": [
+            13.0,
+            10.7,
+            10.5
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "coins",
+          "bbox_center": [
+            -0.18,
+            -0.08
+          ]
+        }
+      },
+      {
+        "name": "fx/item_gem",
+        "file": "item_gem.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_gem.glb",
+        "bytes": 21532,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 407,
+        "tris": 604,
+        "bounds": {
+          "min": [
+            -9.1,
+            0,
+            -9.0
+          ],
+          "max": [
+            9.1,
+            16.7,
+            9.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -9.1,
+            0.0,
+            -9.0
+          ],
+          "max": [
+            9.1,
+            16.7,
+            9.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "gem",
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/item_potion",
+        "file": "item_potion.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_potion.glb",
+        "bytes": 20084,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 377,
+        "tris": 570,
+        "bounds": {
+          "min": [
+            -7,
+            0,
+            -6.7
+          ],
+          "max": [
+            7,
+            19,
+            6.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -7.0,
+            0.0,
+            -6.7
+          ],
+          "max": [
+            7.0,
+            19.0,
+            6.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "potion",
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/item_rune",
+        "file": "item_rune.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_rune.glb",
+        "bytes": 33868,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 705,
+        "tris": 670,
+        "bounds": {
+          "min": [
+            -9.3,
+            0.1,
+            -5.2
+          ],
+          "max": [
+            10.1,
+            20.3,
+            6.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -9.3,
+            0.1,
+            -5.2
+          ],
+          "max": [
+            10.1,
+            20.3,
+            6.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "rune",
+          "bbox_center": [
+            0.43,
+            0.71
+          ]
+        }
+      },
+      {
+        "name": "fx/item_scroll",
+        "file": "item_scroll.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_scroll.glb",
+        "bytes": 35588,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 698,
+        "tris": 1002,
+        "bounds": {
+          "min": [
+            -16.4,
+            0.2,
+            -4.9
+          ],
+          "max": [
+            16.4,
+            10.2,
+            11.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -16.4,
+            0.2,
+            -4.9
+          ],
+          "max": [
+            16.4,
+            10.2,
+            11.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "scroll",
+          "bbox_center": [
+            0.0,
+            3.06
+          ]
+        }
+      },
+      {
+        "name": "fx/item_sword",
+        "file": "item_sword.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_sword.glb",
+        "bytes": 25092,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 490,
+        "tris": 642,
+        "bounds": {
+          "min": [
+            -27.5,
+            -0.0,
+            -7.5
+          ],
+          "max": [
+            28,
+            4.0,
+            7.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -27.5,
+            -0.0,
+            -7.5
+          ],
+          "max": [
+            28.0,
+            4.0,
+            7.5
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "sword",
+          "bbox_center": [
+            0.27,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/item_scimitar",
+        "file": "item_scimitar.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_scimitar.glb",
+        "bytes": 19648,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 373,
+        "tris": 512,
+        "bounds": {
+          "min": [
+            -24.9,
+            0.0,
+            -6.6
+          ],
+          "max": [
+            31.0,
+            3.9,
+            13.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -24.9,
+            0.0,
+            -6.6
+          ],
+          "max": [
+            31.0,
+            3.9,
+            13.6
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "scimitar",
+          "bbox_center": [
+            3.08,
+            3.5
+          ]
+        }
+      },
+      {
+        "name": "fx/item_axe",
+        "file": "item_axe.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_axe.glb",
+        "bytes": 22396,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 426,
+        "tris": 618,
+        "bounds": {
+          "min": [
+            -25.8,
+            0.1,
+            -9.1
+          ],
+          "max": [
+            30.5,
+            5.2,
+            14.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -25.8,
+            0.1,
+            -9.1
+          ],
+          "max": [
+            30.5,
+            5.1,
+            14.8
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "axe",
+          "bbox_center": [
+            2.34,
+            2.85
+          ]
+        }
+      },
+      {
+        "name": "fx/item_mace",
+        "file": "item_mace.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_mace.glb",
+        "bytes": 34016,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 678,
+        "tris": 874,
+        "bounds": {
+          "min": [
+            -24.6,
+            0.1,
+            -7.7
+          ],
+          "max": [
+            24.2,
+            10.9,
+            7.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -24.6,
+            0.1,
+            -7.7
+          ],
+          "max": [
+            24.2,
+            10.9,
+            7.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "mace",
+          "bbox_center": [
+            -0.2,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/item_staff",
+        "file": "item_staff.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_staff.glb",
+        "bytes": 37164,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 736,
+        "tris": 1012,
+        "bounds": {
+          "min": [
+            -32.8,
+            0.2,
+            -3.2
+          ],
+          "max": [
+            39.4,
+            8.0,
+            4.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -32.8,
+            0.2,
+            -3.2
+          ],
+          "max": [
+            39.4,
+            8.0,
+            4.1
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "staff",
+          "bbox_center": [
+            3.3,
+            0.47
+          ]
+        }
+      },
+      {
+        "name": "fx/item_wand",
+        "file": "item_wand.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_wand.glb",
+        "bytes": 27820,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 541,
+        "tris": 758,
+        "bounds": {
+          "min": [
+            -16,
+            0.1,
+            -3.1
+          ],
+          "max": [
+            15.2,
+            6.7,
+            3.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -16.0,
+            0.0,
+            -3.1
+          ],
+          "max": [
+            15.2,
+            6.7,
+            3.2
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "wand",
+          "bbox_center": [
+            -0.4,
+            0.02
+          ]
+        }
+      },
+      {
+        "name": "fx/item_orb",
+        "file": "item_orb.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_orb.glb",
+        "bytes": 25924,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 500,
+        "tris": 716,
+        "bounds": {
+          "min": [
+            -6.4,
+            0,
+            -8.1
+          ],
+          "max": [
+            8.5,
+            17.4,
+            6.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -6.4,
+            0.0,
+            -8.1
+          ],
+          "max": [
+            8.5,
+            17.4,
+            6.6
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "orb",
+          "bbox_center": [
+            1.06,
+            -0.77
+          ]
+        }
+      },
+      {
+        "name": "fx/item_tome",
+        "file": "item_tome.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_tome.glb",
+        "bytes": 58916,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1251,
+        "tris": 1206,
+        "bounds": {
+          "min": [
+            -13.7,
+            0.4,
+            -8.1
+          ],
+          "max": [
+            16.7,
+            6.7,
+            8
+          ]
+        },
+        "authored": {
+          "min": [
+            -13.7,
+            0.4,
+            -8.1
+          ],
+          "max": [
+            16.7,
+            6.6,
+            8.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "tome",
+          "bbox_center": [
+            1.51,
+            -0.06
+          ]
+        }
+      },
+      {
+        "name": "fx/item_bow",
+        "file": "item_bow.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_bow.glb",
+        "bytes": 25572,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 494,
+        "tris": 694,
+        "bounds": {
+          "min": [
+            -18.8,
+            0.0,
+            -14.6
+          ],
+          "max": [
+            -0.9,
+            4.5,
+            14.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -18.8,
+            0.0,
+            -14.6
+          ],
+          "max": [
+            -0.9,
+            4.5,
+            14.3
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "bow",
+          "bbox_center": [
+            -9.83,
+            -0.15
+          ]
+        }
+      },
+      {
+        "name": "fx/item_shield",
+        "file": "item_shield.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_shield.glb",
+        "bytes": 35664,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 721,
+        "tris": 864,
+        "bounds": {
+          "min": [
+            -16.7,
+            0,
+            -21.1
+          ],
+          "max": [
+            16.7,
+            10.8,
+            16.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -16.7,
+            0.0,
+            -21.1
+          ],
+          "max": [
+            16.7,
+            10.8,
+            16.6
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "shield",
+          "bbox_center": [
+            0.0,
+            -2.28
+          ]
+        }
+      },
+      {
+        "name": "fx/item_helm",
+        "file": "item_helm.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_helm.glb",
+        "bytes": 36516,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 736,
+        "tris": 908,
+        "bounds": {
+          "min": [
+            -9.9,
+            0,
+            -9.7
+          ],
+          "max": [
+            9.9,
+            17.6,
+            9.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -9.9,
+            0.0,
+            -9.7
+          ],
+          "max": [
+            9.9,
+            17.6,
+            9.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "helm",
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/item_cuirass",
+        "file": "item_cuirass.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_cuirass.glb",
+        "bytes": 28604,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 558,
+        "tris": 782,
+        "bounds": {
+          "min": [
+            -14,
+            0,
+            -8.5
+          ],
+          "max": [
+            14,
+            19.6,
+            11.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -14.0,
+            0.0,
+            -8.5
+          ],
+          "max": [
+            14.0,
+            19.6,
+            11.1
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "cuirass",
+          "bbox_center": [
+            0.0,
+            1.31
+          ]
+        }
+      },
+      {
+        "name": "fx/item_greaves",
+        "file": "item_greaves.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_greaves.glb",
+        "bytes": 32508,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 632,
+        "tris": 932,
+        "bounds": {
+          "min": [
+            -9.9,
+            0,
+            -8.6
+          ],
+          "max": [
+            9.9,
+            18.9,
+            9.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -9.9,
+            0.0,
+            -8.6
+          ],
+          "max": [
+            9.9,
+            18.9,
+            9.6
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "greaves",
+          "bbox_center": [
+            0.0,
+            0.5
+          ]
+        }
+      },
+      {
+        "name": "fx/item_boots",
+        "file": "item_boots.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_boots.glb",
+        "bytes": 41296,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 814,
+        "tris": 1184,
+        "bounds": {
+          "min": [
+            -10.1,
+            0,
+            -4.9
+          ],
+          "max": [
+            10.1,
+            11.4,
+            8.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -10.1,
+            0.0,
+            -4.9
+          ],
+          "max": [
+            10.1,
+            11.4,
+            8.5
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "boots",
+          "bbox_center": [
+            0.0,
+            1.82
+          ]
+        }
+      },
+      {
+        "name": "fx/item_gloves",
+        "file": "item_gloves.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_gloves.glb",
+        "bytes": 61820,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1282,
+        "tris": 1480,
+        "bounds": {
+          "min": [
+            -16.4,
+            0.1,
+            -6.0
+          ],
+          "max": [
+            15.7,
+            8.3,
+            6.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -16.4,
+            0.1,
+            -6.0
+          ],
+          "max": [
+            15.7,
+            8.3,
+            6.3
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "gloves",
+          "bbox_center": [
+            -0.35,
+            0.17
+          ]
+        }
+      },
+      {
+        "name": "fx/item_ring",
+        "file": "item_ring.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_ring.glb",
+        "bytes": 28712,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 552,
+        "tris": 836,
+        "bounds": {
+          "min": [
+            -6.0,
+            0,
+            -1.9
+          ],
+          "max": [
+            6.0,
+            14.5,
+            8.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -6.0,
+            0.0,
+            -1.9
+          ],
+          "max": [
+            6.0,
+            14.5,
+            8.1
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "ring",
+          "bbox_center": [
+            0.0,
+            3.09
+          ]
+        }
+      },
+      {
+        "name": "fx/item_amulet",
+        "file": "item_amulet.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_amulet.glb",
+        "bytes": 29252,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 572,
+        "tris": 786,
+        "bounds": {
+          "min": [
+            -11.1,
+            0.4,
+            -10.9
+          ],
+          "max": [
+            11.1,
+            13.7,
+            11.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -11.1,
+            0.4,
+            -10.9
+          ],
+          "max": [
+            11.1,
+            13.7,
+            11.4
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "amulet",
+          "bbox_center": [
+            0.0,
+            0.28
+          ]
+        }
+      },
+      {
+        "name": "fx/item_cape",
+        "file": "item_cape.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_cape.glb",
+        "bytes": 28576,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 558,
+        "tris": 770,
+        "bounds": {
+          "min": [
+            -19.5,
+            0.4,
+            -12.6
+          ],
+          "max": [
+            16.7,
+            12.9,
+            12.9
+          ]
+        },
+        "authored": {
+          "min": [
+            -19.5,
+            0.4,
+            -12.6
+          ],
+          "max": [
+            16.7,
+            12.9,
+            12.9
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "cape",
+          "bbox_center": [
+            -1.4,
+            0.15
+          ]
+        }
+      },
+      {
+        "name": "fx/item_ingot",
+        "file": "item_ingot.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_ingot.glb",
+        "bytes": 20804,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 418,
+        "tris": 405,
+        "bounds": {
+          "min": [
+            -15.1,
+            0.1,
+            -10.0
+          ],
+          "max": [
+            15.5,
+            10.2,
+            10.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -15.1,
+            0.1,
+            -10.0
+          ],
+          "max": [
+            15.5,
+            10.2,
+            10.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "ingot",
+          "bbox_center": [
+            0.23,
+            0.02
+          ]
+        }
+      },
+      {
+        "name": "fx/item_logs",
+        "file": "item_logs.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_logs.glb",
+        "bytes": 34692,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 680,
+        "tris": 974,
+        "bounds": {
+          "min": [
+            -26.5,
+            0.1,
+            -7.6
+          ],
+          "max": [
+            24.1,
+            8.8,
+            11.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -26.5,
+            0.1,
+            -7.6
+          ],
+          "max": [
+            24.1,
+            8.8,
+            11.2
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "logs",
+          "bbox_center": [
+            -1.16,
+            1.82
+          ]
+        }
+      },
+      {
+        "name": "fx/item_herb",
+        "file": "item_herb.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_herb.glb",
+        "bytes": 55064,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1142,
+        "tris": 1288,
+        "bounds": {
+          "min": [
+            -7.6,
+            0.2,
+            -5.9
+          ],
+          "max": [
+            13.7,
+            19.4,
+            6.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -7.6,
+            0.2,
+            -5.9
+          ],
+          "max": [
+            13.7,
+            19.4,
+            6.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "herb",
+          "bbox_center": [
+            3.07,
+            0.05
+          ]
+        }
+      },
+      {
+        "name": "fx/item_fish",
+        "file": "item_fish.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_fish.glb",
+        "bytes": 21496,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 413,
+        "tris": 560,
+        "bounds": {
+          "min": [
+            -14,
+            0.6,
+            -6
+          ],
+          "max": [
+            23.8,
+            5.8,
+            7.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -14.0,
+            0.6,
+            -6.0
+          ],
+          "max": [
+            23.8,
+            5.8,
+            7.8
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "fish",
+          "bbox_center": [
+            4.9,
+            0.89
+          ]
+        }
+      },
+      {
+        "name": "fx/item_key",
+        "file": "item_key.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_key.glb",
+        "bytes": 35864,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 709,
+        "tris": 976,
+        "bounds": {
+          "min": [
+            -17.0,
+            0.1,
+            -7.0
+          ],
+          "max": [
+            14.7,
+            12.3,
+            7.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -17.0,
+            0.1,
+            -7.0
+          ],
+          "max": [
+            14.7,
+            12.3,
+            7.5
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "key",
+          "bbox_center": [
+            -1.16,
+            0.25
+          ]
+        }
+      },
+      {
+        "name": "fx/item_arrows",
+        "file": "item_arrows.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_arrows.glb",
+        "bytes": 50952,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1015,
+        "tris": 1448,
+        "bounds": {
+          "min": [
+            -25.7,
+            -0.1,
+            -12.2
+          ],
+          "max": [
+            39.6,
+            6.9,
+            8.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -25.7,
+            -0.0,
+            -12.2
+          ],
+          "max": [
+            39.6,
+            6.9,
+            8.8
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "arrows",
+          "bbox_center": [
+            6.95,
+            -1.72
+          ]
+        }
+      },
+      {
+        "name": "fx/item_ore",
+        "file": "item_ore.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/item_ore.glb",
+        "bytes": 26916,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 522,
+        "tris": 734,
+        "bounds": {
+          "min": [
+            -11.6,
+            0.2,
+            -11.5
+          ],
+          "max": [
+            11.2,
+            21.5,
+            10.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -11.6,
+            0.2,
+            -11.5
+          ],
+          "max": [
+            11.2,
+            21.5,
+            10.6
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "loot_item",
+          "key": "ore",
+          "bbox_center": [
+            -0.22,
+            -0.45
+          ]
+        }
+      },
+      {
+        "name": "fx/node_ore",
+        "file": "node_ore.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/node_ore.glb",
+        "bytes": 74816,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1502,
+        "tris": 2180,
+        "bounds": {
+          "min": [
+            -36.9,
+            0.1,
+            -35.0
+          ],
+          "max": [
+            40.5,
+            44.2,
+            37.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -36.9,
+            0.1,
+            -35.0
+          ],
+          "max": [
+            40.5,
+            44.2,
+            37.4
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "ore",
+          "bbox_center": [
+            1.77,
+            1.23
+          ]
+        }
+      },
+      {
+        "name": "fx/node_scrap",
+        "file": "node_scrap.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/node_scrap.glb",
+        "bytes": 134576,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 2805,
+        "tris": 3452,
+        "bounds": {
+          "min": [
+            -30.3,
+            0.4,
+            -26.7
+          ],
+          "max": [
+            30.1,
+            46.2,
+            28.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -30.3,
+            0.4,
+            -26.7
+          ],
+          "max": [
+            30.1,
+            46.2,
+            28.2
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "scrap",
+          "bbox_center": [
+            -0.09,
+            0.77
+          ]
+        }
+      },
+      {
+        "name": "fx/node_wood",
+        "file": "node_wood.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/node_wood.glb",
+        "bytes": 72108,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1453,
+        "tris": 2057,
+        "bounds": {
+          "min": [
+            -29.7,
+            0,
+            -24.8
+          ],
+          "max": [
+            28.2,
+            42.0,
+            28.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -29.7,
+            0.0,
+            -24.8
+          ],
+          "max": [
+            28.2,
+            42.0,
+            28.4
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "wood",
+          "bbox_center": [
+            -0.73,
+            1.82
+          ]
+        }
+      },
+      {
+        "name": "fx/node_herb",
+        "file": "node_herb.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/node_herb.glb",
+        "bytes": 167624,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 3496,
+        "tris": 4354,
+        "bounds": {
+          "min": [
+            -20.9,
+            0.2,
+            -18.4
+          ],
+          "max": [
+            22.1,
+            52.2,
+            20.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -20.9,
+            0.2,
+            -18.4
+          ],
+          "max": [
+            22.1,
+            52.2,
+            20.6
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "herb",
+          "bbox_center": [
+            0.6,
+            1.1
+          ]
+        }
+      },
+      {
+        "name": "fx/node_fish",
+        "file": "node_fish.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/node_fish.glb",
+        "bytes": 97032,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 1966,
+        "tris": 2788,
+        "bounds": {
+          "min": [
+            -19.3,
+            -0.1,
+            -18.1
+          ],
+          "max": [
+            22.6,
+            36.0,
+            19.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -19.3,
+            -0.1,
+            -18.1
+          ],
+          "max": [
+            22.6,
+            36.0,
+            19.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "fish",
+          "bbox_center": [
+            1.64,
+            0.8
+          ]
+        }
+      },
+      {
+        "name": "fx/slash",
+        "file": "slash.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/slash.glb",
+        "bytes": 12904,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 222,
+        "tris": 372,
+        "bounds": {
+          "min": [
+            0.5,
+            -0.0,
+            -0.7
+          ],
+          "max": [
+            1,
+            0.1,
+            0.7
+          ]
+        },
+        "authored": {
+          "min": [
+            0.5,
+            -0.0,
+            -0.7
+          ],
+          "max": [
+            1.0,
+            0.1,
+            0.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            0.76,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/comet",
+        "file": "comet.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/comet.glb",
+        "bytes": 13520,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 240,
+        "tris": 352,
+        "bounds": {
+          "min": [
+            -1.3,
+            -0.4,
+            -0.4
+          ],
+          "max": [
+            0.7,
+            0.4,
+            0.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -1.3,
+            -0.4,
+            -0.4
+          ],
+          "max": [
+            0.7,
+            0.4,
+            0.4
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            -0.32,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/arrow",
+        "file": "arrow.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/arrow.glb",
+        "bytes": 19428,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 364,
+        "tris": 538,
+        "bounds": {
+          "min": [
+            -29.1,
+            -5.2,
+            -4.9
+          ],
+          "max": [
+            40.2,
+            5.2,
+            3.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -29.1,
+            -5.2,
+            -4.9
+          ],
+          "max": [
+            40.2,
+            5.2,
+            3.1
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": false,
+          "bbox_center": [
+            5.53,
+            -0.93
+          ]
+        }
+      },
+      {
+        "name": "fx/spark",
+        "file": "spark.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/spark.glb",
+        "bytes": 12276,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 235,
+        "tris": 210,
+        "bounds": {
+          "min": [
+            -1,
+            -0.9,
+            -0.0
+          ],
+          "max": [
+            1,
+            0.9,
+            0.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -1.0,
+            -0.9,
+            -0.0
+          ],
+          "max": [
+            1.0,
+            0.9,
+            0.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            0.0,
+            0.01
+          ]
+        }
+      },
+      {
+        "name": "fx/glint",
+        "file": "glint.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/glint.glb",
+        "bytes": 34780,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 740,
+        "tris": 672,
+        "bounds": {
+          "min": [
+            -1,
+            -1,
+            -1
+          ],
+          "max": [
+            1,
+            1,
+            1
+          ]
+        },
+        "authored": {
+          "min": [
+            -1.0,
+            -1.0,
+            -1.0
+          ],
+          "max": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/burst",
+        "file": "burst.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/burst.glb",
+        "bytes": 19544,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 392,
+        "tris": 422,
+        "bounds": {
+          "min": [
+            -1.0,
+            -1.0,
+            -0.1
+          ],
+          "max": [
+            1.0,
+            1.0,
+            0.1
+          ]
+        },
+        "authored": {
+          "min": [
+            -1.0,
+            -1.0,
+            -0.1
+          ],
+          "max": [
+            1.0,
+            1.0,
+            0.1
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "fx/flame",
+        "file": "flame.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/flame.glb",
+        "bytes": 23472,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 426,
+        "tris": 776,
+        "bounds": {
+          "min": [
+            -13.0,
+            0,
+            -13.3
+          ],
+          "max": [
+            13.6,
+            84,
+            13.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -13.0,
+            0.0,
+            -13.3
+          ],
+          "max": [
+            13.6,
+            84.0,
+            13.4
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            0.28,
+            0.05
+          ]
+        }
+      },
+      {
+        "name": "fx/meteor",
+        "file": "meteor.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/meteor.glb",
+        "bytes": 13256,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 233,
+        "tris": 382,
+        "bounds": {
+          "min": [
+            -0.9,
+            -0.9,
+            -0.9
+          ],
+          "max": [
+            0.9,
+            0.9,
+            1.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -0.9,
+            -0.9,
+            -0.9
+          ],
+          "max": [
+            0.9,
+            0.9,
+            1.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": false,
+          "bbox_center": [
+            -0.01,
+            0.05
+          ]
+        }
+      },
+      {
+        "name": "fx/debris",
+        "file": "debris.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/debris.glb",
+        "bytes": 6308,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": false,
+        "vertices": 95,
+        "tris": 146,
+        "bounds": {
+          "min": [
+            -1.0,
+            -0.8,
+            -0.6
+          ],
+          "max": [
+            0.9,
+            0.8,
+            0.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -1.0,
+            -0.8,
+            -0.6
+          ],
+          "max": [
+            0.9,
+            0.8,
+            0.7
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": false,
+          "bbox_center": [
+            -0.04,
+            0.02
+          ]
+        }
+      },
+      {
+        "name": "fx/mote",
+        "file": "mote.glb",
+        "src": "tools/blender/rs_fx_models.py",
+        "dst": "assets/models/fx/mote.glb",
+        "bytes": 20916,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "additive": true,
+        "vertices": 427,
+        "tris": 402,
+        "bounds": {
+          "min": [
+            -1,
+            -1,
+            -0.0
+          ],
+          "max": [
+            1,
+            1,
+            0.0
+          ]
+        },
+        "authored": {
+          "min": [
+            -1.0,
+            -1.0,
+            -0.0
+          ],
+          "max": [
+            1.0,
+            1.0,
+            0.0
+          ]
+        },
+        "texture": "assets/models/fx/fx_atlas.png",
+        "normalMap": "assets/models/fx/fx_normal.png",
+        "meta": {
+          "kind": "fx",
+          "additive": true,
+          "bbox_center": [
+            0.0,
+            0.01
+          ]
+        }
+      }
+    ]
   }
 }

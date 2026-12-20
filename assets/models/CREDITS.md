@@ -149,6 +149,39 @@ This writes the 12 `.glb` files, the atlas/normal textures plus
 `--no-export` writes the textures and previews only; `--atlas-only` regenerates the textures
 without building models.
 
+## Home-grown loot, gathering-node and combat FX models (no external assets)
+
+The 46 models under `assets/models/fx/` are **original, home-grown models** built from scratch
+for Raidscape by the headless Blender generator `tools/blender/rs_fx_models.py`. They cover:
+loot silhouettes resting on the ground pile (`loot_pile` mound plus 30 item kinds — coins, gem,
+potion, rune, scroll, sword, scimitar, axe, mace, staff, wand, orb, tome, bow, shield, helm,
+cuirass, greaves, boots, gloves, ring, amulet, cape, ingot, logs, herb, fish, key, arrows, ore),
+the five gathering-node models (`node_ore`, `node_scrap`, `node_wood`, `node_herb`, `node_fish`),
+and the combat FX meshes (`slash` crescent, `comet` spell head/tail, fletched `arrow`, 8-ray
+`spark`, 3D twinkle `glint`, 12-ray `burst` starburst, layered `flame`, ember-veined `meteor`
+rock, chipped `debris` shard and ambient `mote` firefly). The generator paints a shared
+1024×1024 4×4 texture atlas (`assets/models/fx/fx_atlas.png` — wood, dark wood, pale wood, stone,
+pale stone, dark stone, moss, foliage, iron, gold, cloth, thatch, paint, water, leather, crystal)
+with a matching tangent-space normal map (`assets/models/fx/fx_normal.png`), builds each model's
+smooth-shaded mesh (rounded beveled timber and stone forms, rock-blob mounds, faceted crystals,
+leaf cards, grass tufts, carved weapon silhouettes, glow ray stars and flame tongues), normals
+and per-vertex tints procedurally, and hand-assembles each `.glb` (matte models use the atlas +
+normal map, `doubleSided`, metallic 0, roughness 0.88; additive FX models — slash, comet, spark,
+glint, burst, flame, mote — carry vertex colours only so they glow through additive instancing).
+`fx/*` models are merged with `keepOrigin`: loot piles and items sit on the ground (y≥0), FX
+meshes keep their origin pivots, and the flame anchors at its base.
+
+Rebuild them with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_fx_models.py --
+# optional: --only slash,loot_pile  --previews /tmp/rs_fx/previews  --size 640  --no-export  --atlas-only
+```
+
+This writes the 46 `.glb` files, the atlas/normal textures plus `assets/models/fx/manifest.json`
+(bounds, triangle counts, additive flags and authored metadata). `--no-export` writes the textures
+and previews only; `--atlas-only` regenerates the textures without building models.
+
 ## CC0 staged characters
 
 The remaining staged models (three rigged characters) are built from the CC0 catalog at
@@ -156,7 +189,7 @@ The remaining staged models (three rigged characters) are built from the CC0 cat
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
 `assets/models/manifest.json` records the source, bounds and processing options for each model and
-mirrors the home-grown nature, building, props, hero and enemy manifests. The player hero and all
+mirrors the home-grown nature, building, props, hero, enemy and fx manifests. The player hero and all
 enemy models are not staged CC0 models; they are home-grown and covered by the sections above.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
@@ -178,7 +211,7 @@ blender --background --python tools/blender/rs_asset_pipeline.py -- batch tools/
 Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, and `process <in.glb> <out.glb> ...`
 (recolour, texture palette/desize, animation trimming, decimation, joining, scale/re-origin).
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
-(or `STRUCT_MODEL_IDS`, or `CONTAINER_MODEL_IDS`) in `js/scene3d.js` and in the `sw.js` precache
-list. Note that `tools/blender/assets.json` contains no nature, building, props, hero or enemy
-entries, so the catalog batch cannot overwrite the home-grown nature, building, prop, hero or
-enemy GLBs.
+(or `STRUCT_MODEL_IDS`, `CONTAINER_MODEL_IDS`, or the FX/loot-silhouette loaders in
+`js/scene3d.js`) and in the `sw.js` precache list. Note that `tools/blender/assets.json` contains no nature, building, props, hero, enemy or fx
+entries, so the catalog batch cannot overwrite the home-grown nature, building, prop, hero,
+enemy or fx GLBs.
