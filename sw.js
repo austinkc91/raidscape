@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v18';
+  const CACHE_VERSION = 'v19';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -109,8 +109,21 @@
     'assets/models/characters/mage.glb',
     'assets/models/characters/knight.glb',
     'assets/models/characters/rogue.glb',
-    'assets/models/enemies/skeleton_warrior.glb',
-    'assets/models/enemies/skeleton_mage.glb',
+    'assets/models/enemies/enemy_atlas.png',
+    'assets/models/enemies/enemy_normal.png',
+    'assets/models/enemies/skeleton.glb',
+    'assets/models/enemies/zombie.glb',
+    'assets/models/enemies/goblin.glb',
+    'assets/models/enemies/spider.glb',
+    'assets/models/enemies/raider.glb',
+    'assets/models/enemies/wraith.glb',
+    'assets/models/enemies/cultist.glb',
+    'assets/models/enemies/golem.glb',
+    'assets/models/enemies/lich.glb',
+    'assets/models/enemies/goblin_warlord.glb',
+    'assets/models/enemies/elder_treant.glb',
+    'assets/models/enemies/wolf_matriarch.glb',
+    'assets/models/enemies/manifest.json',
     'assets/models/hero/adventurer.glb',
     'assets/models/hero/hero_atlas.png',
     'assets/models/hero/hero_normal.png',

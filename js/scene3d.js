@@ -12433,6 +12433,7 @@
     s3d.playerRig = null;
 
     s3d.enemyRigs = {};
+    s3d.enemyGlbs = {};
     s3d._projOut = { x: 0, y: 0, ok: false };
     s3d._pOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0 };
     s3d._eOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0, w: 44 };
@@ -12513,14 +12514,194 @@
     return entry;
   }
 
+  // ------------------------------------------------------------ GLB enemy rigs
+  // Home-grown rigged enemy models (tools/blender/rs_enemy_models.py) replace
+  // the hand-built instanced enemy rigs once their `.glb` settles. Each kind
+  // loads lazily on first encounter; rig instances are cloned with
+  // RS.ModelLibrary.createRig and pooled per kind, bound to a visible enemy by
+  // object identity and released back to the pool when the enemy leaves the
+  // view (or is removed). Rigs are driven purely from combat.js enemy fields:
+  // alertAnimT (Alert hop), windup/windupT (Slam raise over the telegraph),
+  // attackAnimT + attackAnimKind (Attack / Cast / Slam), hitAnimT (Hit
+  // flinch), deadT (Death collapse), and the gait clock (Idle/Walk blend).
+  const ENEMY_GLB_KINDS = [
+    'skeleton', 'zombie', 'goblin', 'spider', 'raider', 'wraith', 'cultist',
+    'golem', 'lich', 'goblin_warlord', 'elder_treant', 'wolf_matriarch'
+  ];
+  const ENEMY_GLB_MAX = { lich: 8, goblin_warlord: 8, elder_treant: 8, wolf_matriarch: 8 };
+  const ENEMY_GLB_DEFAULT_MAX = 48;
+
+  function enemyGlbId(kind) {
+    return ENEMY_GLB_KINDS.indexOf(kind) >= 0 ? 'enemies/' + kind : null;
+  }
+
+  function ensureEnemyGlbPool(s3d, kind) {
+    let pool = s3d.enemyGlbs[kind];
+    if (pool) return pool;
+    const id = enemyGlbId(kind);
+    pool = s3d.enemyGlbs[kind] = {
+      kind: kind,
+      id: id,
+      ready: false,
+      loading: false,
+      rigs: [],
+      free: [],
+      bound: new Map(),
+      footY: 0,
+      hScale: 1,
+      max: ENEMY_GLB_MAX[kind] || ENEMY_GLB_DEFAULT_MAX
+    };
+    if (id && RS.ModelLibrary && RS.ModelLibrary.available) {
+      pool.loading = true;
+      RS.ModelLibrary.load(id, function (rec) {
+        pool.loading = false;
+        if (!rec || rec.status !== 'ready' || rec.kind !== 'rigged' || !rec.scene) return;
+        pool.ready = true;
+        const info = ENEMY_INFO[kind] || ENEMY_INFO.golem;
+        const b = rec.bounds;
+        pool.footY = (b && b.min && isFinite(b.min.y)) ? b.min.y : 0;
+        const height = (b && b.max && b.min && isFinite(b.max.y - b.min.y)) ? (b.max.y - b.min.y) : 0;
+        // Normalize the authored model height to ENEMY_INFO.h so the rig keeps
+        // the gameplay footprint and health plates / nameplates sit right above
+        // the crown (rank scaling multiplies this per-enemy scale).
+        pool.hScale = (height > 0.01 && info.h > 0) ? info.h / height : 1;
+      });
+    }
+    return pool;
+  }
+
+  function enemyCloneMaterial(src, matMap, mats) {
+    if (!src) return null;
+    const key = src.name || src.uuid;
+    let m = matMap[key];
+    if (m) return m;
+    m = src.clone();
+    m.metalness = 0;
+    m.roughness = m.roughnessMap ? 0.9 : Math.max(0.78, Math.min(1.0, m.roughness || 1));
+    m.envMap = null;
+    matMap[key] = m;
+    mats.push(m);
+    return m;
+  }
+
+  function createEnemyGlbRig(s3d, pool) {
+    if (!RS.ModelLibrary || !RS.ModelLibrary.available) return null;
+    const base = RS.ModelLibrary.createRig(pool.id);
+    if (!base || !base.root) return null;
+    const root = base.root;
+    root.visible = false;
+    root.frustumCulled = false;
+    s3d.dynGroup.add(root);
+
+    const matMap = {};
+    const mats = [];
+    const skinned = [];
+    let skeleton = null;
+    root.traverse(function (obj) {
+      if (obj.isSkinnedMesh) skinned.push(obj);
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = false;
+        if (obj.isSkinnedMesh) obj.frustumCulled = false;
+        const src = obj.material;
+        if (Array.isArray(src)) {
+          obj.material = src.map(function (m) { return enemyCloneMaterial(m, matMap, mats); });
+        } else if (src) {
+          obj.material = enemyCloneMaterial(src, matMap, mats);
+        }
+      }
+    });
+    // Share one skeleton across every skinned mesh so each rig uploads a single
+    // bone texture per frame (SkeletonUtils.clone builds one per mesh).
+    if (skinned.length) {
+      skeleton = skinned[0].skeleton;
+      for (let i = 1; i < skinned.length; i++) {
+        skinned[i].skeleton = skeleton;
+        skinned[i].bindMatrix.copy(skinned[0].bindMatrix);
+        skinned[i].bindMatrixInverse.copy(skinned[0].bindMatrixInverse);
+      }
+    }
+
+    // Every clip starts at weight 0; _updateEnemyGlb sets clip times and
+    // weights each frame and calls mixer.update(0) to pose the bones.
+    const actions = base.actions;
+    const clipDur = {};
+    for (const name in actions) {
+      const act = actions[name];
+      const looping = name === 'Idle' || name === 'Walk';
+      act.reset();
+      act.setLoop(looping ? THREE.LoopRepeat : THREE.LoopOnce, looping ? Infinity : 1);
+      act.clampWhenFinished = !looping;
+      act.play();
+      act.setEffectiveWeight(0);
+      const clip = act.getClip();
+      clipDur[name] = clip && clip.duration ? clip.duration : 1;
+    }
+
+    return {
+      root: root,
+      mixer: base.mixer,
+      actions: actions,
+      clipDur: clipDur,
+      mats: mats,
+      matMap: matMap,
+      bodyMat: matMap.EnemyBody || mats[0] || null,
+      trimMat: matMap.EnemyTrim || null,
+      skeleton: skeleton,
+      _used: false
+    };
+  }
+
+  Scene3D.prototype._acquireEnemyGlbRig = function (pool, e) {
+    let rig = pool.bound.get(e);
+    if (rig) { rig._used = true; return rig; }
+    rig = pool.free.pop();
+    if (!rig) {
+      if (pool.rigs.length >= pool.max) return null;
+      rig = createEnemyGlbRig(this, pool);
+      if (!rig) return null;
+      pool.rigs.push(rig);
+    }
+    pool.bound.set(e, rig);
+    rig._used = true;
+    rig.root.visible = true;
+    return rig;
+  };
+
+  Scene3D.prototype._releaseEnemyGlbRigs = function () {
+    for (const k in this.enemyGlbs) {
+      const pool = this.enemyGlbs[k];
+      if (!pool.bound.size) continue;
+      pool.bound.forEach(function (rig, e) {
+        if (rig._used) { rig._used = false; return; }
+        pool.bound.delete(e);
+        rig.root.visible = false;
+        pool.free.push(rig);
+      });
+    }
+  };
+
+  Scene3D.prototype._hideEnemyGlbs = function () {
+    if (!this.enemyGlbs) return;
+    for (const k in this.enemyGlbs) {
+      const pool = this.enemyGlbs[k];
+      pool.bound.forEach(function (rig) {
+        rig.root.visible = false;
+      });
+      pool.bound.clear();
+      pool.free = pool.rigs.slice();
+    }
+  };
+
   // ================================================= GLB model library
   // Cached `.glb` models for the 3D scene. Home-grown game art lives in
-  // assets/models/ — nature models, building/ruin/bridge/town-wall models and
-  // prop/container/entrance models are authored from scratch by the headless
+  // assets/models/ — nature, building/ruin/bridge/town-wall, prop/container/
+  // entrance and rigged hero models are authored from scratch by the headless
   // Blender generators (tools/blender/rs_nature_models.py,
-  // tools/blender/rs_building_models.py, tools/blender/rs_prop_models.py);
-  // staged rigged characters and enemies are processed by
-  // tools/blender/rs_asset_pipeline.py (config tools/blender/assets.json).
+  // rs_building_models.py, rs_prop_models.py, rs_hero_models.py), and the 12
+  // rigged enemies (including elites and bosses) by rs_enemy_models.py.
+  // Staged CC0 characters are processed by tools/blender/rs_asset_pipeline.py
+  // (config tools/blender/assets.json).
   //
   // Every model loads once (fetch -> THREE.GLTFLoader.parse) and is cached:
   //  - static models merge their meshes into one BufferGeometry (positions,
@@ -12627,8 +12808,22 @@
     'characters/mage': 'characters/mage.glb',
     'characters/knight': 'characters/knight.glb',
     'characters/rogue': 'characters/rogue.glb',
-    'enemies/skeleton_warrior': 'enemies/skeleton_warrior.glb',
-    'enemies/skeleton_mage': 'enemies/skeleton_mage.glb'
+    // Home-grown rigged enemies (tools/blender/rs_enemy_models.py; shared
+    // enemies/enemy_atlas.png + enemy_normal.png, 8 clips Idle/Walk/Alert/
+    // Attack/Cast/Slam/Hit/Death). Loaded lazily per kind on first encounter
+    // and driven from the combat enemy animation state (see _updateEnemyGlb).
+    'enemies/skeleton': 'enemies/skeleton.glb',
+    'enemies/zombie': 'enemies/zombie.glb',
+    'enemies/goblin': 'enemies/goblin.glb',
+    'enemies/spider': 'enemies/spider.glb',
+    'enemies/raider': 'enemies/raider.glb',
+    'enemies/wraith': 'enemies/wraith.glb',
+    'enemies/cultist': 'enemies/cultist.glb',
+    'enemies/golem': 'enemies/golem.glb',
+    'enemies/lich': 'enemies/lich.glb',
+    'enemies/goblin_warlord': 'enemies/goblin_warlord.glb',
+    'enemies/elder_treant': 'enemies/elder_treant.glb',
+    'enemies/wolf_matriarch': 'enemies/wolf_matriarch.glb'
   };
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
@@ -13388,6 +13583,7 @@
 
   // ------------------------------------------------------------ world setup
   Scene3D.prototype.clearWorld = function () {
+    this._hideEnemyGlbs();
     for (let i = 0; i < this._worldMeshes.length; i++) {
       const m = this._worldMeshes[i];
       this.worldGroup.remove(m);
@@ -14577,8 +14773,10 @@
   Scene3D.prototype._updateEnemies = function (combat, time) {
     const rigs = this.enemyRigs;
     for (const k in rigs) { rigs[k].n = 0; rigs[k].rankN = 0; }
+    if (!this.enemyGlbs) this.enemyGlbs = {};
     if (!combat) {
       for (const k in rigs) this._finishEnemyRig(rigs[k]);
+      this._hideEnemyGlbs();
       return;
     }
     const list = combat.enemies || [];
@@ -14590,9 +14788,6 @@
       if (e.removed || !e.kind) continue;
       const rig = ENEMY_RIGS[e.kind] || ENEMY_RIGS.golem;
       const info = ENEMY_INFO[e.kind] || ENEMY_INFO.golem;
-      const entry = ensureEnemyRig(this, e.kind);
-      if (entry.n >= entry.cap) continue;
-
       const s = e.scale || 1;
       const dead = !e.alive;
       const hover = rig.hover || 0;
@@ -14621,6 +14816,20 @@
         }
       }
 
+      // Home-grown GLB rig path. While the model is loading/failed or the
+      // per-kind pool is at its cap, fall through to the instanced hand-built
+      // rig below.
+      const pool = ensureEnemyGlbPool(this, e.kind);
+      if (pool.ready) {
+        const grig = this._acquireEnemyGlbRig(pool, e);
+        if (grig) {
+          this._updateEnemyGlb(e, rig, pool, grig, time, dt, s, h, dead, hover, a);
+          continue;
+        }
+      }
+
+      const entry = ensureEnemyRig(this, e.kind);
+      if (entry.n >= entry.cap) continue;
       const idx = entry.n++;
       const def = e.def || null;
       const atk = def && def.attack ? def.attack : null;
@@ -15063,15 +15272,180 @@
         this._enemyRankFx(e, def, entry, _emBody, s, h, dead, time, phase, atk, windupP, heavy);
       }
     }
+    this._releaseEnemyGlbRigs();
     for (const k in rigs) this._finishEnemyRig(rigs[k]);
   };
 
+  // Drive one home-grown GLB enemy rig from the combat enemy state: root
+  // placement (terrain height, hover bob, yaw, rank scale), the 8 clips
+  // blended by the combat timers (Idle/Walk gait, Alert hop, Attack/Cast,
+  // Slam windup + strike, Hit flinch, Death collapse), and rank/hit tints on
+  // the cloned EnemyBody + EnemyTrim materials.
+  Scene3D.prototype._updateEnemyGlb = function (e, rig, pool, grig, time, dt, s, h, dead, hover, a) {
+    const def = e.def || null;
+    const atk = def && def.attack ? def.attack : null;
+    const phase = e.phase || 0;
+    const angle = e.angle || 0;
+    const heavy = enemyHeavyKind(e.kind);
+    const caster = !!rig.caster;
+    const amp = rig.amp || 1;
+    const deadT = e.deadT || 0;
+    const deadK = dead ? smooth01(clamp(deadT / 0.4, 0, 1)) : 0;
+    const A = grig.actions;
+    const D = grig.clipDur;
+
+    // ---- root placement (GLB forward is +X, matching the hand-built rigs) ----
+    const footY = pool.footY || 0;
+    const hScale = pool.hScale || 1;
+    const sy = s * hScale;
+    const hoverBob = (!dead && hover > 0) ? Math.sin(time * 3.4 + phase) * 4 * amp * s : 0;
+    const rootY = dead
+      ? h + hover * s * (1 - deadK) - footY * sy
+      : h + hover * s + hoverBob - footY * sy;
+    const root = grig.root;
+    root.position.set(e.x, rootY, e.y);
+    root.rotation.y = -angle;
+    root.scale.set(sy, sy, sy);
+
+    // ---- combat-state clocks ----
+    let windupP = -1;
+    if (heavy && e.windup >= 0 && atk && atk.windup) windupP = clamp(e.windupT / atk.windup, 0, 1);
+    const animKind = e.attackAnimKind || (caster ? 'cast' : 'melee');
+    const hitNow = e.hitAnimT || 0;
+    const alertNow = e.alertAnimT || 0;
+    const atkT = e.attackAnimT || 0;
+
+    const idleDur = D.Idle || 2.0;
+    const walkDur = D.Walk || 1.0;
+    const alertDur = D.Alert || 0.5;
+    const attackDur = D.Attack || 0.6;
+    const castDur = D.Cast || 0.4667;
+    const slamDur = D.Slam || 1.2;
+    const hitDur = D.Hit || 0.2667;
+    const deathDur = D.Death || 1.0;
+
+    let idleW = 0, idleT = 0, walkW = 0, walkT = 0;
+    let alertW = 0, alertT = 0;
+    let actW = 0, actT = 0, actName = '';
+    let hitW = 0, hitT = 0;
+    let deathW = 0, deathT = 0;
+
+    if (dead) {
+      // Weight 1 from the first death frame so the rig shows the Death clip's
+      // standing pose (never the bind pose); the clip collapses from there.
+      deathW = 1;
+      deathT = clamp(deadT, 0, deathDur);
+    } else {
+      // Primary action clip from the combat timers.
+      if (windupP >= 0) {
+        // Heavy slam windup: arms rise to overhead by the telegraph lock,
+        // then hold the charged pose while the ring fills.
+        const lockT = Math.min(atk.windup, Math.max(0.05, atk.telegraphLock || atk.windup * 0.6));
+        const wt = clamp(e.windupT, 0, atk.windup);
+        actName = 'Slam';
+        if (wt <= lockT) actT = (wt / lockT) * 0.58;
+        else actT = 0.58 + ((wt - lockT) / Math.max(0.01, atk.windup - lockT)) * (0.72 - 0.58);
+        actW = smooth01(clamp(e.windupT / 0.08, 0, 1));
+      } else if (atkT > 0) {
+        const elapsed = 0.444 - atkT;
+        if (animKind === 'slam') {
+          actName = 'Slam';
+          actT = 0.72 + clamp(elapsed / 0.444, 0, 1) * (slamDur - 0.72);
+          actW = smooth01(clamp(atkT / 0.07, 0, 1));
+        } else if (animKind === 'cast') {
+          actName = 'Cast';
+          // Raise + thrust by 0.12 s so the gesture lands with the bolt burst,
+          // then recoil back to guard.
+          const thrustFrac = 0.557;
+          if (elapsed <= 0.12) actT = clamp(elapsed / 0.12, 0, 1) * (castDur * thrustFrac);
+          else actT = castDur * thrustFrac + clamp((elapsed - 0.12) / 0.324, 0, 1) * (castDur * (1 - thrustFrac));
+          actW = smooth01(clamp(elapsed / 0.04, 0, 1)) * smooth01(clamp(atkT / 0.08, 0, 1));
+        } else {
+          actName = 'Attack';
+          // Windup into the strike pose (0.517 of the clip) at atk.windup, then
+          // follow through and settle.
+          const w = (atk && atk.windup > 0) ? atk.windup : 0.2;
+          const strikeFrac = 0.517;
+          if (elapsed <= w) actT = clamp(elapsed / w, 0, 1) * (attackDur * strikeFrac);
+          else actT = attackDur * strikeFrac + clamp((elapsed - w) / Math.max(0.01, 0.444 - w), 0, 1) * (attackDur * (1 - strikeFrac));
+          actW = smooth01(clamp(elapsed / 0.04, 0, 1)) * smooth01(clamp(atkT / 0.07, 0, 1));
+        }
+      }
+      if (hitNow > 0) {
+        const hel = 0.222 - hitNow;
+        hitT = clamp(hel / 0.222, 0, 1) * hitDur;
+        hitW = smooth01(clamp(hel / 0.03, 0, 1)) * smooth01(clamp(hitNow / 0.07, 0, 1));
+      }
+      if (alertNow > 0) {
+        const ael = 0.5 - alertNow;
+        alertT = clamp(ael, 0, alertDur);
+        alertW = smooth01(clamp(ael / 0.06, 0, 1)) * smooth01(clamp((0.5 - ael) / 0.16, 0, 1));
+      }
+      // Normalize overlapping one-shots so they share the pose budget.
+      let over = actW + hitW + alertW;
+      if (over > 1) { actW /= over; hitW /= over; alertW /= over; over = 1; }
+      const restW = 1 - over;
+      const moveW = smooth01(clamp(a.stride / 0.45, 0, 1));
+      idleW = (1 - moveW) * restW;
+      walkW = moveW * restW;
+      idleT = ((time + phase * 0.37) % idleDur + idleDur) % idleDur;
+      walkT = (a.wp / TAU - Math.floor(a.wp / TAU)) * walkDur;
+    }
+
+    function setClip(name, t, w) {
+      const act = A[name];
+      if (!act) return;
+      act.time = t;
+      act.setEffectiveWeight(w);
+    }
+    setClip('Idle', idleT, idleW);
+    setClip('Walk', walkT, walkW);
+    setClip('Alert', alertT, alertW);
+    setClip('Attack', actName === 'Attack' ? actT : 0, actName === 'Attack' ? actW : 0);
+    setClip('Cast', actName === 'Cast' ? actT : 0, actName === 'Cast' ? actW : 0);
+    setClip('Slam', actName === 'Slam' ? actT : 0, actName === 'Slam' ? actW : 0);
+    setClip('Hit', hitT, hitW);
+    setClip('Death', deathT, deathW);
+    grig.mixer.update(0);
+
+    // ---- rank tint, hit flash and trim glow ----
+    const rank = e.rank || 'normal';
+    let tr = 1, tg = 1, tb = 1;
+    if (rank === 'elite') { tr = 1.13; tg = 1.07; tb = 0.86; }
+    else if (rank === 'champion') { tr = 1.20; tg = 1.07; tb = 0.82; }
+    else if (rank === 'boss') { tr = 1.08; tg = 0.97; tb = 0.86; }
+    const flash = e.hitFlash || 0;
+    const ff = 1 + flash * 0.9;
+    const bodyMat = grig.bodyMat;
+    if (bodyMat) {
+      bodyMat.color.setRGB(tr * ff, tg * ff, tb * ff);
+    }
+    const trimMat = grig.trimMat;
+    if (trimMat) {
+      const pulse = 0.72 + 0.28 * Math.sin(time * 2.6 + phase * 1.4);
+      if (rank !== 'normal') {
+        hexToColor(e.rankColor || '#ffd166', _emCol);
+        trimMat.color.setRGB(_emCol.r * ff, _emCol.g * ff, _emCol.b * ff);
+        trimMat.emissive.copy(_emCol);
+        trimMat.emissiveIntensity = dead ? 0.06 : (0.30 + 0.24 * pulse + flash * 0.9);
+      } else {
+        trimMat.color.setRGB(ff, ff, ff);
+        trimMat.emissive.setRGB(0, 0, 0);
+        trimMat.emissiveIntensity = 0;
+      }
+    }
+
+    // ---- rank aura rings + heavy-slam telegraph ----
+    this._enemyRankFx(e, def, null, null, s, h, dead, time, phase, atk, windupP, heavy);
+  };
+
   // Rank plating + ground aura + 3D heavy-slam telegraph rings, called once
-  // per visible enemy from _updateEnemies.
+  // per visible enemy from _updateEnemies (entry is null for GLB rigs, which
+  // mark rank by tinting the EnemyTrim material instead of plating meshes).
   Scene3D.prototype._enemyRankFx = function (e, def, entry, bodyMat, s, h, dead, time, phase, atk, windupP, heavy) {
     const indoor = !!(this.world && this.world.isDungeon);
     const rank = e.rank || 'normal';
-    if (entry.rankMesh && rank !== 'normal') {
+    if (entry && entry.rankMesh && rank !== 'normal') {
       const ridx = entry.rankN++;
       entry.rankMesh.setMatrixAt(ridx, bodyMat);
       const f = 1 + (e.hitFlash || 0) * 0.75;
@@ -15080,7 +15454,8 @@
     }
     if (rank !== 'normal' && !dead) {
       const auraCol = (rank === 'boss' && def && def.fxColor) ? def.fxColor : (e.rankColor || '#ffd166');
-      const ar = (entry.rig.auraR || 30) * s;
+      const baseRig = ENEMY_RIGS[e.kind] || ENEMY_RIGS.golem;
+      const ar = (((entry && entry.rig && entry.rig.auraR) || baseRig.auraR || 30)) * s;
       const pulse = 0.6 + 0.4 * Math.sin(time * 2.6 + phase * 1.4);
       if (rank === 'boss') {
         this.pushRing(e.x, h + 1.5, e.y, ar * 1.04, auraCol, 0.55 + 0.25 * pulse, time * 0.25);
@@ -17149,6 +17524,7 @@
         entry.rankN = 0;
         this._finishEnemyRig(entry);
       }
+      this._hideEnemyGlbs();
       this._updateContainers(null, time, dt);
       this._updateEffects('title', opts, time, dt);
     } else {
