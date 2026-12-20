@@ -634,27 +634,42 @@
   function genTilePixel(t, u, v, out) {
     let lum = 0.9, tintR = 245, tintG = 245, tintB = 235, bump = 0.5, rough = 0.8;
     if (t === TILE.grass) {
+      // Lush sunlit turf: soft broad patches (sun-warmed yellow-green vs
+      // deeper emerald shade), fine blade streaks and gentle tufts — no flat
+      // uniform wash and no cracks. The tint is a vivid green multiplier so
+      // the biome vertex colours keep their hue while the texture adds life.
       const f = tileFbm(u, v, 4, 11, 2);
       const blades = wrapNoise(u * 8, v * 2, 8, 23);
       const tuft = wrapNoise(u * 3, v * 3, 5, 31);
       const patch = wrapNoise(u, v, 3, 37);
-      lum = 0.84 + 0.12 * f + 0.08 * blades - 0.10 * ss(0.62, 0.9, patch) + 0.05 * ss(0.55, 0.95, tuft);
-      lum = clamp(lum, 0.48, 1.06);
-      rough = 0.82 + 0.08 * f;
-      bump = 0.22 + 0.48 * blades + 0.28 * f + 0.18 * tuft;
-      tintR = 234; tintG = 252; tintB = 206;
+      const broad = wrapNoise(u, v, 2, 43);
+      const bladeHi = ss(0.62, 0.92, blades);
+      const bladeLo = ss(0.34, 0.10, blades);
+      lum = 0.90 + 0.10 * f + 0.11 * bladeHi - 0.07 * bladeLo + 0.07 * ss(0.54, 0.88, tuft)
+        + 0.06 * ss(0.50, 0.86, broad) - 0.07 * ss(0.68, 0.94, patch);
+      lum = clamp(lum, 0.74, 1.05);
+      rough = 0.84 + 0.06 * f - 0.04 * bladeHi;
+      bump = 0.26 + 0.44 * bladeHi + 0.26 * f + 0.16 * tuft - 0.10 * bladeLo;
+      const warm = ss(0.52, 0.88, broad);
+      const deep = ss(0.48, 0.84, patch);
+      tintR = 214 + 13 * warm - 8 * deep;
+      tintG = 241 + 2 * warm - 3 * deep;
+      tintB = 164 - 8 * warm + 10 * ss(0.60, 0.90, tuft);
     } else if (t === TILE.dirt) {
+      // Packed worn earth: soft mottled soil, fine grain, trampled drift and
+      // scattered pebbles. No Voronoi cracks (those read as dry cracked mud).
       const f = tileFbm(u, v, 4, 43, 2);
       const grain = wrapNoise(u * 12, v * 12, 10, 47);
       const pebN = wrapNoise(u, v, 6, 51);
-      tileVoronoi(u, v, 4, 61, _vo);
-      const crack = 1 - ss(0.02, 0.14, _vo.edge);
-      const pebble = ss(0.72, 0.90, wrapNoise(u, v, 5, 67));
-      lum = 0.80 + 0.14 * f + 0.06 * grain - 0.22 * crack - 0.10 * pebble + 0.10 * ss(0.60, 0.90, pebN);
-      lum = clamp(lum, 0.45, 1.06);
-      rough = 0.85 + 0.06 * f;
-      bump = 0.30 + 0.32 * f + 0.24 * pebble - 0.35 * crack + 0.12 * grain;
-      tintR = 250; tintG = 239; tintB = 212;
+      const pebble = ss(0.74, 0.92, wrapNoise(u, v, 5, 67));
+      const drift = wrapNoise(u, v, 3, 71);
+      const rut = ss(0.42, 0.78, wrapNoise(u * 2, v * 1, 4, 73));
+      lum = 0.84 + 0.12 * f + 0.05 * grain + 0.10 * ss(0.35, 0.75, pebN) - 0.08 * pebble
+        + 0.06 * ss(0.55, 0.85, drift) - 0.05 * rut;
+      lum = clamp(lum, 0.68, 1.04);
+      rough = 0.86 + 0.05 * f - 0.04 * pebble;
+      bump = 0.30 + 0.28 * f + 0.22 * pebble + 0.10 * grain + 0.12 * ss(0.45, 0.8, pebN);
+      tintR = 252; tintG = 236; tintB = 204;
     } else if (t === TILE.cobble) {
       tileVoronoi(u, v, 5, 101, _vo);
       const mortar = 1 - ss(0.02, 0.13, _vo.edge);
@@ -692,13 +707,13 @@
       const s1 = wrapNoise(u * 3, v * 2, 6, 177);
       const s2 = wrapNoise(u * 7, v * 5, 8, 181);
       const stain = ss(0.72, 0.92, wrapNoise(u, v, 3, 187)) * 0.12;
-      tileVoronoi(u, v, 3, 191, _vo);
-      const crack = (1 - ss(0.015, 0.09, _vo.edge)) * ss(0.45, 0.85, wrapNoise(u, v, 4, 193));
-      lum = 0.88 + 0.09 * f + 0.05 * s1 - 0.04 * s2 - stain - 0.20 * crack;
-      lum = clamp(lum, 0.45, 1.06);
-      rough = 0.72 + 0.08 * f + 0.05 * s1;
-      bump = 0.25 + 0.30 * s1 + 0.25 * s2 - 0.30 * crack + 0.10 * f;
-      tintR = 252; tintG = 246; tintB = 232;
+      // Soft brushed streaks and stains instead of a Voronoi crack grid.
+      const streak = ss(0.80, 0.95, wrapNoise(u * 4, v * 9, 6, 189)) * 0.6;
+      lum = 0.90 + 0.07 * f + 0.05 * s1 - 0.04 * s2 - stain - 0.08 * streak;
+      lum = clamp(lum, 0.62, 1.06);
+      rough = 0.74 + 0.07 * f + 0.05 * s1;
+      bump = 0.28 + 0.26 * s1 + 0.22 * s2 - 0.14 * streak + 0.10 * f;
+      tintR = 252; tintG = 247; tintB = 234;
     } else if (t === TILE.thatch) {
       const f = tileFbm(u, v, 4, 201, 2);
       const strand = wrapNoise(u * 1, v * 14, 9, 207);
@@ -736,13 +751,15 @@
       const f = tileFbm(u, v, 5, 241, 3);
       const lichen = ss(0.70, 0.90, wrapNoise(u, v, 4, 243));
       const speck = wrapNoise(u * 12, v * 12, 12, 247);
-      tileVoronoi(u, v, 4, 251, _vo);
-      const crack = (1 - ss(0.01, 0.12, _vo.edge)) * ss(0.40, 0.70, wrapNoise(u, v, 5, 253));
-      lum = 0.80 + 0.14 * f + 0.04 * speck + 0.08 * lichen - 0.24 * crack;
-      lum = clamp(lum, 0.50, 1.07);
-      rough = 0.84 + 0.05 * f - 0.04 * lichen;
-      bump = 0.26 + 0.34 * f + 0.20 * speck + 0.18 * lichen - 0.32 * crack;
-      tintR = 249 - 32 * lichen; tintG = 245 + 6 * lichen; tintB = 235 - 28 * lichen;
+      // Weathered stone mottling and soft lichen streaks — organic rather
+      // than a polygon crack grid.
+      const weather = wrapNoise(u, v, 3, 251);
+      const streak = ss(0.74, 0.92, wrapNoise(u * 5, v * 3, 7, 253));
+      lum = 0.84 + 0.12 * f + 0.04 * speck + 0.09 * lichen + 0.05 * ss(0.4, 0.8, weather) - 0.09 * streak;
+      lum = clamp(lum, 0.62, 1.06);
+      rough = 0.84 + 0.05 * f - 0.05 * lichen + 0.03 * streak;
+      bump = 0.28 + 0.30 * f + 0.18 * speck + 0.16 * lichen + 0.12 * ss(0.45, 0.8, weather) - 0.12 * streak;
+      tintR = 249 - 28 * lichen; tintG = 245 + 8 * lichen; tintB = 235 - 24 * lichen;
     } else if (t === TILE.metal) {
       const f = tileFbm(u, v, 4, 271, 2);
       const br1 = wrapNoise(u * 9, v * 1, 9, 277);
@@ -777,13 +794,14 @@
       const f = tileFbm(u, v, 3, 341, 2);
       const wet = ss(0.55, 0.85, wrapNoise(u, v, 3, 347));
       const lump = ss(0.55, 0.85, wrapNoise(u * 4, v * 4, 6, 351));
-      tileVoronoi(u, v, 3, 353, _vo);
-      const crack = (1 - ss(0.01, 0.10, _vo.edge)) * (1 - wet);
-      lum = 0.76 + 0.14 * f + 0.18 * lump - 0.10 * wet - 0.18 * crack;
-      lum = clamp(lum, 0.42, 1.05);
-      rough = 0.92 - 0.42 * wet - 0.08 * lump + 0.05 * f;
-      bump = 0.32 + 0.38 * lump + 0.18 * f - 0.28 * crack + 0.10 * wet;
-      tintR = 246; tintG = 224; tintB = 184;
+      // Wet bog mud: soft lumps, damp sheen and slow flow streaks — no dry
+      // cracked-polygon pattern.
+      const flow = wrapNoise(u * 2, v * 1, 4, 357);
+      lum = 0.80 + 0.12 * f + 0.16 * lump - 0.10 * wet + 0.05 * ss(0.45, 0.8, flow);
+      lum = clamp(lum, 0.62, 1.04);
+      rough = 0.92 - 0.40 * wet - 0.08 * lump + 0.05 * f;
+      bump = 0.32 + 0.36 * lump + 0.18 * f + 0.08 * flow + 0.08 * wet;
+      tintR = 246; tintG = 226; tintB = 188;
     } else if (t === TILE.cloth) {
       const f = tileFbm(u, v, 4, 361, 2);
       const weave = Math.sin(u * TAU * 16) * Math.sin(v * TAU * 16);
@@ -1143,18 +1161,20 @@
   }
 
   // ======================================================== biome terrain
-  // Biome ground palettes: deep, saturated, sunlit OSRS tones. Each biome has
-  // a clearly different hue family so the world reads at a glance:
-  //   pines     lush emerald grass, warm golden-brown dirt roads
-  //   highlands warm yellow-green grass plateaus + crisp grey-slate rock
-  //   mirebog   rich mossy olive-teal swamp with dark mud pools
-  //   ruins     weathered mossy stone (warm tan + moss green patches)
-  //   shore     warm golden sand with sea-green accents
+  // Biome ground palettes: deep, saturated, sunlit OSRS tones. Open ground is
+  // lush grass everywhere except the sandy shore; dirt lanes, flagstone pads,
+  // mud pools, mossy patches and rock outcrops read as their own surfaces
+  // blended over the grass rather than replacing it.
+  //   pines     lush emerald grass with warm golden-brown dirt lanes
+  //   highlands fresh yellow-green grass plateaus + crisp grey rock outcrops
+  //   mirebog   rich mossy olive-teal swamp with soft wet mud pools
+  //   ruins     sunlit mossy green turf with weathered moss and stone flecks
+  //   shore     warm golden sand with grassy sea-green accents
   const BIOME_LOOK = {
-    pines:     { off: 6,   amp: 17, micro: 7,  dirt: '#b17a3f', colors: ['#3a9a32', '#4cab3e', '#33912c', '#68bd52'] },
-    highlands: { off: 10,  amp: 46, micro: 10, dirt: '#9c9482', colors: ['#8ca55a', '#7a9a4c', '#8e989c', '#a4adb0'] },
-    mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#7c7042', colors: ['#5f8c34', '#4f8a4a', '#6e9138', '#84a64c'] },
-    ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#a98c5c', colors: ['#a89262', '#b49d70', '#8a9c5a', '#9b8658'] },
+    pines:     { off: 6,   amp: 17, micro: 7,  dirt: '#b17a3f', colors: ['#3ea033', '#50b440', '#37962d', '#74c854'] },
+    highlands: { off: 10,  amp: 46, micro: 10, dirt: '#9c9482', colors: ['#6fa64a', '#80b756', '#5e9a3e', '#94c568'] },
+    mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#7c7042', colors: ['#62a038', '#53a04f', '#72a43e', '#8ab850'] },
+    ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#a98c5c', colors: ['#5fa843', '#71b455', '#4e9a3a', '#8cc468'] },
     shore:     { off: -5,  amp: 6,  micro: 3,  dirt: '#c9a55e', colors: ['#e4bd62', '#d8ad50', '#edc973', '#c7b66d'] }
   };
   const BIOME_BLEND = 650;
@@ -1190,7 +1210,6 @@
 
   function biomeGroundTile(id) {
     if (id === 'shore') return TILE.sand;
-    if (id === 'ruins') return TILE.stone;
     return TILE.grass;
   }
 
@@ -1912,7 +1931,10 @@
     const tone = noise(x, y, 850, 777) * 3.999;
     const idx = clamp(Math.floor(tone), 0, 3);
     const cn = noise(x, y, 380, 555);
-    const v = 0.88 + 0.22 * cn;
+    // Broad soft light/shade patches plus a finer turf mottling so grass
+    // reads as natural sunlit turf rather than a flat uniform wash.
+    const micro = noise(x, y, 150, 717);
+    const v = 0.87 + 0.19 * cn + 0.06 * micro;
     let r = 0, g = 0, b = 0;
     if (sum > 0) {
       for (let i = 0; i < polys.length; i++) {
@@ -1991,7 +2013,7 @@
       const ci = creekNearInfo(x, y);
       if (ci && ci.d > ci.hw - 20 && ci.d < ci.hw + ci.shore + 44) {
         const t = clamp((ci.d - ci.hw + 4) / (ci.shore + 38), 0, 1);
-        ovDirt = Math.max(ovDirt, 0.72 * (1 - smoothstep(t)));
+        ovDirt = Math.max(ovDirt, 0.58 * (1 - smoothstep(t)));
       }
     }
 
@@ -2011,11 +2033,13 @@
     const n1 = noise(x, y, 520, 404);
     const n2 = noise(x, y, 420, 901);
     const n3 = noise(x, y, 380, 505);
-    ovMud = Math.max(ovMud, wMire * smoothstep(clamp((n1 - 0.52) / 0.34, 0, 1)) * 0.66);
-    ovRock = Math.max(ovRock, wHigh * smoothstep(clamp((n2 - 0.58) / 0.34, 0, 1)) * 0.7);
-    ovMoss = Math.max(ovMoss, wRuins * smoothstep(clamp((n3 - 0.5) / 0.38, 0, 1)) * 0.66);
-    ovDirt = Math.max(ovDirt, wPines * smoothstep(clamp((n2 - 0.64) / 0.32, 0, 1)) * 0.42);
-    ovGrass = Math.max(ovGrass, wShore * smoothstep(clamp((n3 - 0.56) / 0.36, 0, 1)) * 0.6);
+    ovMud = Math.max(ovMud, wMire * smoothstep(clamp((n1 - 0.56) / 0.32, 0, 1)) * 0.62);
+    ovRock = Math.max(ovRock, wHigh * smoothstep(clamp((n2 - 0.60) / 0.34, 0, 1)) * 0.68);
+    ovMoss = Math.max(ovMoss, wRuins * smoothstep(clamp((n3 - 0.52) / 0.36, 0, 1)) * 0.64);
+    // Ruined Haven: small weathered stone flecks woven into the mossy turf.
+    ovRock = Math.max(ovRock, wRuins * smoothstep(clamp((n2 - 0.68) / 0.28, 0, 1)) * 0.34);
+    ovDirt = Math.max(ovDirt, wPines * smoothstep(clamp((n2 - 0.70) / 0.28, 0, 1)) * 0.30);
+    ovGrass = Math.max(ovGrass, wShore * smoothstep(clamp((n3 - 0.54) / 0.36, 0, 1)) * 0.62);
 
     // Tint the blended biome colour with each overlay's earth tone.
     let t = ovDirt * 0.88;
