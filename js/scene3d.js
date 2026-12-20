@@ -4299,8 +4299,10 @@
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const along = hang ? 1 : 1;
-      // Horizontal drift: lean grows toward the tip (plus a bend curl)
-      const drift = height * (lean * t * t + bend * Math.sin(t * Math.PI) * t);
+      // Horizontal drift: `lean` sets the outward lean at the tip as a
+      // fraction of height, while `bend` adds a gentle mid-span arch measured
+      // in world px (never a huge flat splay across the ground).
+      const drift = height * lean * t * t + bend * Math.sin(t * Math.PI) * t;
       const y = hang ? hy - height * t * (0.92 + 0.08 * Math.sin(t * Math.PI)) : hy + height * t * (1 - 0.06 * t);
       const cx = hx + dirX * drift;
       const cz = hz + dirZ * drift;
@@ -4827,8 +4829,8 @@
     });
     // Grass blades sprouting out of the moss.
     const tufts = [
-      [26, 110, 6, 0.35, 32, '#7ec95a'], [-8, 108, 28, 1.9, 28, '#8dd466'],
-      [40, 102, -18, -0.9, 26, '#70bc55']
+      [26, 110, 6, 0.35, 32, '#7ea955'], [-8, 108, 28, 1.9, 28, '#88b25e'],
+      [40, 102, -18, -0.9, 26, '#75a150']
     ];
     for (let i = 0; i < tufts.length; i++) {
       const t = tufts[i];
@@ -4836,7 +4838,7 @@
         addRibbon(veg, {
           x: t[0] + (hash(i, b, 341) - 0.5) * 7, y: t[1] - 4, z: t[2] + (hash(i, b, 343) - 0.5) * 7,
           heading: t[3] + (b - 1) * 0.55, lean: 0.34, height: t[4] * (0.82 + hash(i, b, 347) * 0.3),
-          width: 4.6, segs: 2, bend: 3.5, colBase: '#5ea245', colTip: t[5], seed: 351 + i * 5 + b
+          width: 4.6, segs: 2, bend: 3.5, colBase: '#558c40', colTip: t[5], seed: 351 + i * 5 + b
         });
       }
     }
@@ -4942,85 +4944,87 @@
   const VEG_GEO = {};
 
   // Soft grass blade (curved double-sided ribbon) — shared by tufts, clumps,
-  // mossy boulder sprinkles and hedge edging.
+  // mossy boulder sprinkles and hedge edging. `height` is the blade's world
+  // height (short for ground cover), `lean` the tip's outward lean as a
+  // fraction of height, and `bend` a gentle mid-blade arch in world px.
   function grassBlade(mesh, x, z, heading, lean, height, width, colBase, colTip, seed, bend, segs) {
     addRibbon(mesh, {
       x: x, y: 0, z: z, heading: heading, lean: lean, height: height, width: width,
-      segs: segs === undefined ? 3 : segs, bend: bend === undefined ? 4 : bend,
+      segs: segs === undefined ? 2 : segs, bend: bend === undefined ? 4 : bend,
       colBase: colBase, colTip: colTip, seed: seed
     });
   }
 
   function buildGrassTuft() {
     const mesh = new RawMesh();
-    const blades = [
-      [-8, -4, 0.35, 0.38, 30], [0, 2, 0.05, 0.30, 36], [9, -2, -0.40, 0.34, 32],
-      [-4, 8, 0.72, 0.32, 27], [5, 7, -0.75, 0.36, 25], [1, -8, 0.10, 0.40, 29],
-      [-11, 3, 0.55, 0.3, 23], [11, 2, -0.62, 0.34, 24]
-    ];
-    for (let i = 0; i < blades.length; i++) {
-      const b = blades[i];
-      const hr = hash(i, 3, 421);
-      grassBlade(mesh, b[0], b[1], b[2], b[3], b[4] * (0.9 + hr * 0.25), 5.4,
-        i % 2 ? '#3d7f36' : '#4c9a42', i % 2 ? '#9ad976' : '#86cf66', 431 + i, 4.5, 3);
+    // A small rosette of short blades leaning gently outward — knee-height at
+    // most and far smaller than the player. Soft natural greens, no neon.
+    const blades = 9;
+    for (let i = 0; i < blades; i++) {
+      const a = i * TAU / blades + (hash(i, 3, 421) - 0.5) * 0.45;
+      const r = 1.6 + hash(i, 5, 423) * 3.2;
+      const hr = hash(i, 7, 425);
+      grassBlade(mesh, Math.cos(a) * r, Math.sin(a) * r, a + (hr - 0.5) * 0.24,
+        0.24 + hr * 0.12, 24 + hash(i, 9, 427) * 8, 5.2,
+        i % 2 ? '#3d6b30' : '#467736', i % 2 ? '#79a24b' : '#82aa53', 431 + i, 3.8, 2);
     }
     // Low mossy base mound that hides the blade roots.
     addBlob(mesh, {
-      x: 0, y: 2, z: 0, rx: 11, ry: 4.6, rz: 11, lump: 0.18, seed: 441, segW: 4, segH: 2,
-      color: '#3a7c39', top: '#5fa552', bottom: '#2c602c'
+      x: 0, y: 2, z: 0, rx: 8.4, ry: 3.4, rz: 8.4, lump: 0.16, seed: 441, segW: 4, segH: 2,
+      color: '#386330', top: '#4d7c3c', bottom: '#2a4e24'
     });
-    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 5, 38, 4.5);
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 3, 33, 2.4);
   }
 
   function buildGrassClump() {
     const mesh = new RawMesh();
-    const blades = [
-      [-11, -5, 0.50, 0.30, 46], [-2, -1, 0.12, 0.26, 58], [8, -6, -0.48, 0.34, 50],
-      [15, 1, -0.72, 0.36, 42], [-8, 7, 0.76, 0.32, 46], [6, 9, -0.86, 0.34, 40],
-      [1, -10, 0.08, 0.36, 54], [-16, 4, 0.60, 0.3, 36], [14, 6, -0.70, 0.32, 39],
-      [2, 4, 0.25, 0.30, 60], [-5, -8, -0.30, 0.38, 44], [4, 11, 0.42, 0.4, 35]
-    ];
-    for (let i = 0; i < blades.length; i++) {
-      const b = blades[i];
-      const hr = hash(i, 5, 451);
-      grassBlade(mesh, b[0], b[1], b[2], b[3], b[4] * (0.88 + hr * 0.28), 6.6,
-        i % 2 ? '#448c3b' : '#529f46', i % 2 ? '#9dd979' : '#8cd569', 461 + i, 7.0, 3);
+    // Taller clump of short, softly leaning blades for cover — still around
+    // knee-to-thigh height on the player, never tall spikes.
+    const blades = 13;
+    for (let i = 0; i < blades; i++) {
+      const a = i * TAU / blades + (hash(i, 3, 451) - 0.5) * 0.4;
+      const r = 2.4 + hash(i, 5, 453) * 5.4;
+      const hr = hash(i, 7, 455);
+      grassBlade(mesh, Math.cos(a) * r, Math.sin(a) * r, a + (hr - 0.5) * 0.22,
+        0.24 + hr * 0.14, 34 + hash(i, 9, 457) * 12, 6.2,
+        i % 2 ? '#3e7133' : '#487a38', i % 2 ? '#7ca750' : '#86b159', 461 + i, 4.6, 2);
     }
     addBlob(mesh, {
-      x: 0, y: 3, z: 0, rx: 16, ry: 6.5, rz: 16, lump: 0.18, seed: 471, segW: 4, segH: 2,
-      color: '#3c7a3b', top: '#61a854', bottom: '#2e5f2e'
+      x: 0, y: 3, z: 0, rx: 11.2, ry: 4.2, rz: 11.2, lump: 0.16, seed: 471, segW: 4, segH: 2,
+      color: '#37622e', top: '#4e7f3b', bottom: '#294b23'
     });
-    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 64, 5.5);
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 4, 45, 2.8);
   }
 
   function buildFern() {
     const mesh = new RawMesh();
-    // Low leafy crown, then arching fronds radiating outward as curved ribbons.
+    // Low leafy crown, then compact arching fronds radiating outward as short
+    // curved ribbons with soft natural greens — a believable fern, not spikes.
     addBlob(mesh, {
-      x: 0, y: 4, z: 0, rx: 12, ry: 7, rz: 12, lump: 0.18, seed: 481, segW: 4, segH: 2,
-      color: '#2f6b35', top: '#4b8e48', bottom: '#235427'
+      x: 0, y: 4, z: 0, rx: 13, ry: 6.4, rz: 13, lump: 0.18, seed: 481, segW: 4, segH: 2,
+      color: '#305f2c', top: '#497a3c', bottom: '#244a22'
     });
     const fronds = [
-      [0.0, 0.46, 44, 10.5], [0.78, 0.44, 48, 10.0], [1.58, 0.47, 46, 10.5], [2.36, 0.42, 43, 9.6],
-      [3.14, 0.46, 45, 10.0], [3.92, 0.44, 42, 9.4], [4.71, 0.47, 47, 10.4], [5.50, 0.44, 43, 9.8]
+      [0.00, 0.86, 29, 8.8], [0.78, 0.82, 32, 8.4], [1.58, 0.88, 30, 9.0], [2.36, 0.84, 27, 8.0],
+      [3.14, 0.86, 31, 8.6], [3.92, 0.82, 26, 7.8], [4.71, 0.88, 30, 8.4], [5.50, 0.84, 27, 8.2]
     ];
     for (let i = 0; i < fronds.length; i++) {
       const f = fronds[i];
       const hr = hash(i, 3, 491);
       addRibbon(mesh, {
-        x: 0, y: 7, z: 0, heading: f[0], lean: f[1], height: f[2] * (0.92 + hr * 0.2), width: f[3],
-        segs: 4, bend: 9, colBase: '#2f7434', colTip: i % 2 ? '#9bd979' : '#8ed26c', seed: 493 + i
+        x: 0, y: 7, z: 0, heading: f[0], lean: f[1], height: f[2] * (0.92 + hr * 0.16), width: f[3],
+        segs: 3, bend: 10, colBase: '#33632e', colTip: i % 2 ? '#88af58' : '#80a852', seed: 493 + i
       });
     }
     // Young upright fronds in the centre.
     for (let i = 0; i < 3; i++) {
       const a = i * TAU / 3 + 0.4;
       addRibbon(mesh, {
-        x: 0, y: 7, z: 0, heading: a, lean: 0.12, height: 30 + i * 4, width: 7, segs: 3,
-        bend: 5, colBase: '#367c38', colTip: '#a2dd7e', seed: 501 + i
+        x: 0, y: 7, z: 0, heading: a, lean: 0.22, height: 15 + i * 3, width: 5.2, segs: 2,
+        bend: 4.5, colBase: '#3c6e34', colTip: '#90b85c', seed: 501 + i
       });
     }
-    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 56, 5.0);
+    return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 7, 37, 2.4);
   }
 
   function buildBush() {
@@ -5050,7 +5054,7 @@
       const a = i * TAU / 4 + 0.55;
       addRibbon(mesh, {
         x: Math.cos(a) * 22, y: 26, z: Math.sin(a) * 22, heading: a, lean: 0.5, height: 30,
-        width: 8, segs: 3, bend: 8, colBase: '#3f9240', colTip: '#a0de7e', seed: 531 + i
+        width: 8, segs: 3, bend: 8, colBase: '#3f7d38', colTip: '#86b75e', seed: 531 + i
       });
     }
     return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 10, 64, 2.8);
@@ -5129,8 +5133,8 @@
     addFlowerHead(mesh, 6, 4, 30, '#ffe066', '#fff2b0', 2);
     addFlowerHead(mesh, -9, 7, 20, '#ff9cc8', '#fff6d8', 3);
     // A few small grass blades around the stems.
-    grassBlade(mesh, -1, 1, 0.4, 0.35, 22, 4.6, '#40873b', '#86cf66', 601, 3.5, 2);
-    grassBlade(mesh, 2, -1, 2.2, 0.32, 18, 4.2, '#4b9440', '#90d470', 603, 3, 2);
+    grassBlade(mesh, -1, 1, 0.4, 0.35, 22, 4.6, '#407434', '#75a04a', 601, 3.5, 2);
+    grassBlade(mesh, 2, -1, 2.2, 0.32, 18, 4.2, '#497c3a', '#7ba752', 603, 3, 2);
     return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 6, 40, 3.2);
   }
 
@@ -5147,9 +5151,9 @@
       x: -2, y: 9, z: 0, rx: 10, ry: 6, rz: 10, lump: 0.18, seed: 611, segW: 4, segH: 2,
       color: '#4a9442', top: '#72bd5b', bottom: '#367537'
     });
-    grassBlade(mesh, 2, 4, 1.0, 0.4, 26, 5.2, '#468f40', '#8ed46c', 613, 4, 2);
-    grassBlade(mesh, -8, 6, 2.6, 0.38, 23, 5.0, '#4a9442', '#92d66f', 615, 3.6, 2);
-    grassBlade(mesh, 8, -8, -0.4, 0.34, 21, 4.8, '#418a3d', '#88d067', 617, 3.4, 2);
+    grassBlade(mesh, 2, 4, 1.0, 0.4, 26, 5.2, '#447c38', '#79a550', 613, 4, 2);
+    grassBlade(mesh, -8, 6, 2.6, 0.38, 23, 5.0, '#487e3a', '#7ea951', 615, 3.6, 2);
+    grassBlade(mesh, 8, -8, -0.4, 0.34, 21, 4.8, '#417637', '#77a34e', 617, 3.4, 2);
     return setFlex(mergeParts([rawPart(mesh.geometry(), 'foliage')], 'foliage'), 8, 50, 3.5);
   }
 
@@ -5353,7 +5357,7 @@
       addRibbon(mossMesh, {
         x: gx, y: 30, z: -2 + (hash(i, 5, 753) - 0.5) * 10,
         heading: hash(i, 7, 757) * TAU, lean: 0.38, height: 22 + hash(i, 9, 759) * 9, width: 5,
-        segs: 2, bend: 4, colBase: '#5c9b46', colTip: '#9ad974', seed: 761 + i
+        segs: 2, bend: 4, colBase: '#558c40', colTip: '#84ae55', seed: 761 + i
       });
     }
     // Rooty knots and broken wood chips on the ground beside the log.
@@ -5622,7 +5626,7 @@
   function kTuft(k, x, y, z, heading, height, seed) {
     addRibbon(k.bucket('foliage'), {
       x: x, y: y, z: z, heading: heading, lean: 0.4, height: height,
-      width: 5, segs: 2, bend: 4.5, colBase: '#4f8f3e', colTip: '#a2de76', seed: seed || 1
+      width: 5, segs: 2, bend: 4.5, colBase: '#4a8039', colTip: '#8fb95c', seed: seed || 1
     });
   }
 
