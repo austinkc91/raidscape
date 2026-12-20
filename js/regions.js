@@ -541,7 +541,7 @@
           { color: 'rgba(150, 112, 64, 0.24)', count: 44, rx: [50, 120], ry: [34, 80], alpha: 0.65 },
         ],
         minimap: {
-          field: '#4c4632',
+          field: '#405a30',
           tree: '#2c3a22', deadTree: '#6a6446',
           path: 'rgba(206,176,126,0.8)', patch: 'rgba(166,158,130,0.8)',
           wall: '#d2c5a6', pillar: '#c4b79c', boulder: '#9a9480',
