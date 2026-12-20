@@ -3,87 +3,6 @@
   "outRoot": "assets/models",
   "models": [
     {
-      "name": "buildings/cottage_green",
-      "src": "buildings/kaykit-medieval-green/building_home_A_green.glb",
-      "dst": "buildings/cottage_green.glb",
-      "height": 330,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/cottage_yellow",
-      "src": "buildings/kaykit-medieval-yellow/building_home_B_yellow.glb",
-      "dst": "buildings/cottage_yellow.glb",
-      "height": 380,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/tavern_red",
-      "src": "buildings/kaykit-medieval-red/building_tavern_red.glb",
-      "dst": "buildings/tavern_red.glb",
-      "height": 400,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/smithy_blue",
-      "src": "buildings/kaykit-medieval-blue/building_blacksmith_blue.glb",
-      "dst": "buildings/smithy_blue.glb",
-      "height": 330,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/guardhouse_green",
-      "src": "buildings/kaykit-medieval-green/building_barracks_green.glb",
-      "dst": "buildings/guardhouse_green.glb",
-      "height": 360,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/chapel_yellow",
-      "src": "buildings/kaykit-medieval-yellow/building_church_yellow.glb",
-      "dst": "buildings/chapel_yellow.glb",
-      "height": 430,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/watchtower_blue",
-      "src": "buildings/kaykit-medieval-blue/building_tower_B_blue.glb",
-      "dst": "buildings/watchtower_blue.glb",
-      "height": 540,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/ruin_cottage",
-      "src": "buildings/kaykit-medieval-neutral/building_destroyed.glb",
-      "dst": "buildings/ruin_cottage.glb",
-      "height": 300,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/wall_straight",
-      "src": "buildings/kaykit-medieval-neutral/wall_straight.glb",
-      "dst": "buildings/wall_straight.glb",
-      "height": 260,
-      "textureSize": 512,
-      "join": true
-    },
-    {
-      "name": "buildings/bridge_stone",
-      "src": "buildings/kaykit-medieval-neutral/building_bridge_A.glb",
-      "dst": "buildings/bridge_stone.glb",
-      "maxDim": 300,
-      "textureSize": 512,
-      "join": true
-    },
-
-    {
       "name": "props/chest",
       "src": "props/kaykit-dungeon-remastered/chest.glb",
       "dst": "props/chest.glb",
@@ -147,7 +66,6 @@
       "textureSize": 512,
       "join": true
     },
-
     {
       "name": "characters/mage",
       "src": "characters/kaykit-adventurers/Mage.glb",

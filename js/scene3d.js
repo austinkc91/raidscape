@@ -2962,6 +2962,18 @@
   function buildBridgeMesh(scene3d) {
     if (!BRIDGE) return;
     const h = _bridgeH !== null ? _bridgeH : (computeBase(BRIDGE.x, BRIDGE.y) + 6);
+    // Home-grown GLB river bridge: authored in the same local frame as the
+    // hand-built GEO (the arch springs below the waterline, hence base_depth).
+    const rec = structModel(scene3d, 'buildings/bridge_river');
+    if (rec) {
+      const mesh = new THREE.Mesh(rec.geo, rec.mat);
+      mesh.position.set(BRIDGE.x, h - rec.depth, BRIDGE.y);
+      mesh.rotation.y = -BRIDGE.angle;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      addStructMesh(scene3d, mesh, false);
+      return;
+    }
     const k = new ArchKit('stone', 71);
     const seed = 71;
     const halfL = BRIDGE.length / 2;   // 330
@@ -3121,8 +3133,7 @@
     mesh.rotation.y = -BRIDGE.angle;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    scene3d.worldGroup.add(mesh);
-    scene3d._worldMeshes.push(mesh);
+    addStructMesh(scene3d, mesh, true);
   }
 
   // ---- creek footbridges ---------------------------------------------------
@@ -3132,6 +3143,29 @@
   // meeting the dirt road at each end.
   function buildFootbridgeMeshes(world, scene3d) {
     if (!CREEK_BRIDGES || !CREEK_BRIDGES.length) return;
+    // Home-grown GLB creek footbridge (authored for the 150x120 deck with
+    // ramps reaching the lane at ±155). Lift each instance so the ramp ends
+    // land on the lifted dirt road ribbon, matching the GEO fallback.
+    const rec = structModel(scene3d, 'buildings/footbridge');
+    if (rec) {
+      for (let bi = 0; bi < CREEK_BRIDGES.length; bi++) {
+        const br = CREEK_BRIDGES[bi];
+        const baseH = scene3d.meshHeightRaw(br.x, br.y);
+        const sx = 155 * br.cs, sz = 155 * br.sn;
+        const endA = scene3d.meshHeightRaw(br.x + sx, br.y + sz) + 2.25 - baseH;
+        const endB = scene3d.meshHeightRaw(br.x - sx, br.y - sz) + 2.25 - baseH;
+        const lift = Math.max(0, (endA + endB) * 0.5);
+        const mesh = new THREE.Mesh(rec.geo, rec.mat);
+        // Lift is measured in authored space (authored y=0 at the ramp ends);
+        // the merged geometry rests its base at 0, so back out rec.depth.
+        mesh.position.set(br.x, baseH + lift - rec.depth, br.y);
+        mesh.rotation.y = -br.angle;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        addStructMesh(scene3d, mesh, false);
+      }
+      return;
+    }
     const plankCols = ['#c99a5f', '#b98a52', '#d4a76c', '#ad7c46', '#c2935a', '#d1a266'];
     for (let bi = 0; bi < CREEK_BRIDGES.length; bi++) {
       const br = CREEK_BRIDGES[bi];
@@ -3236,8 +3270,7 @@
       mesh.rotation.y = -br.angle;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      scene3d.worldGroup.add(mesh);
-      scene3d._worldMeshes.push(mesh);
+      addStructMesh(scene3d, mesh, true);
     }
   }
 
@@ -3332,6 +3365,111 @@
   function buildTownWalls(world, scene3d) {
     const towns = world.townLayouts || [];
     if (!towns.length) return;
+    // Home-grown GLB curtain walls, towers and gates. Every model shares the
+    // authored footprint frame of the GEO fallback: wall bays are 76 long and
+    // tiled along each run (sx = spacing / 76); towers sit at h - baseDepth;
+    // gate piers/thresholds sit at cobble height; gate leaves hinge at the
+    // pier inner edge and swing inward along the gate heading.
+    const wallRec = structModel(scene3d, 'buildings/town_wall');
+    const towerRedRec = structModel(scene3d, 'buildings/town_tower_red');
+    const towerTealRec = structModel(scene3d, 'buildings/town_tower_teal');
+    const pierRec = structModel(scene3d, 'buildings/gate_pier');
+    const leafRec = structModel(scene3d, 'buildings/gate_leaf');
+    const thresholdRec = structModel(scene3d, 'buildings/gate_threshold');
+    if (wallRec && towerRedRec && towerTealRec && pierRec && leafRec && thresholdRec) {
+      const lists = { wall: [], towerRed: [], towerTeal: [], pier: [], leaf: [], threshold: [] };
+      for (let ti = 0; ti < towns.length; ti++) {
+        const layout = towns[ti];
+        const v = layout.v;
+        const h = scene3d.meshHeightRaw(v.x, v.y);
+        const theme = v.theme || {};
+        const roofHex = theme.roof || TOWN_ROOF_SLATE;
+        _tmpCol.setStyle(roofHex);
+        const towerList = _tmpCol.r >= _tmpCol.b ? lists.towerRed : lists.towerTeal;
+        const towerDepth = _tmpCol.r >= _tmpCol.b ? towerRedRec.depth : towerTealRec.depth;
+
+        // Wall runs split into 76-long bays (stretched slightly to tile evenly).
+        for (let i = 0; i < layout.wallRuns.length; i++) {
+          const r = layout.wallRuns[i];
+          const alongX = r.side === 'S' || r.side === 'N';
+          const ax = alongX ? v.x + r.x0 : r.x;
+          const az = alongX ? r.y : v.y + r.y0;
+          const bx = alongX ? v.x + r.x1 : r.x;
+          const bz = alongX ? r.y : v.y + r.y1;
+          const len = alongX ? Math.abs(bx - ax) : Math.abs(bz - az);
+          if (len < 8) continue;
+          const bays = Math.max(1, Math.round(len / 76));
+          const bayLen = len / bays;
+          const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+          const ry = alongX ? 0 : Math.PI / 2;
+          for (let b = 0; b < bays; b++) {
+            const off = -len / 2 + (b + 0.5) * bayLen;
+            lists.wall.push({
+              x: alongX ? cx + off : cx, y: h, z: alongX ? cz : cz + off,
+              ry: ry, sx: bayLen / 76, sy: 1, sz: 1
+            });
+          }
+        }
+
+        // Corner towers (red roof for warm towns, teal for cool roofs).
+        for (let i = 0; i < layout.towers.length; i++) {
+          const tw = layout.towers[i];
+          towerList.push({
+            x: tw.x, y: h - towerDepth, z: tw.y,
+            ry: hash(ti * 17 + i, 5, 23) * TAU, sx: 1, sy: 1, sz: 1
+          });
+        }
+
+        // Gates: threshold slab, pier pair, and the swung-open timber leaves.
+        for (let i = 0; i < layout.gates.length; i++) {
+          const gate = layout.gates[i];
+          const PW = gate.pierW, PD = gate.pierD;
+          const dirS = gate.dir === 'north' ? 1 : -1;
+          const half = gate.half;
+          const gateY = gate.piers.length ? gate.piers[0].y : (gate.dir === 'north' ? v.y - layout.H : v.y + layout.H);
+          lists.threshold.push({
+            x: v.x + gate.cx, y: h - thresholdRec.depth, z: gateY,
+            ry: 0, sx: (half * 2) / 100, sy: 1, sz: 1
+          });
+          for (let pi = 0; pi < gate.piers.length; pi++) {
+            const pier = gate.piers[pi];
+            const px = pier.x, py = pier.y;
+            lists.pier.push({ x: px, y: h, z: py, ry: 0, sx: 1, sy: 1, sz: 1 });
+            const mirror = pier.mirror || 1;
+            const dirX = -mirror * 0.5, dirZ = dirS * 0.866;
+            const leafLen = 54;
+            const hx = px - mirror * (PW / 2 - 3), hz = py + dirS * (PD / 2 - 1);
+            const lcx = hx + dirX * leafLen / 2, lcz = hz + dirZ * leafLen / 2;
+            const ry = Math.atan2(-dirZ, dirX);
+            lists.leaf.push({
+              x: lcx, y: h - leafRec.depth, z: lcz, ry: ry, sx: 1, sy: 1, sz: 1
+            });
+          }
+        }
+      }
+
+      function addInstances(list, rec) {
+        if (!list.length) return;
+        const mesh = new THREE.InstancedMesh(rec.geo, rec.mat, list.length);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        for (let i = 0; i < list.length; i++) {
+          const e = list[i];
+          instMat(mesh, i, e.x, e.y, e.z, 0, e.ry, 0, e.sx, e.sy, e.sz);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        addStructMesh(scene3d, mesh, false);
+      }
+      addInstances(lists.wall, wallRec);
+      addInstances(lists.towerRed, towerRedRec);
+      addInstances(lists.towerTeal, towerTealRec);
+      addInstances(lists.pier, pierRec);
+      addInstances(lists.leaf, leafRec);
+      addInstances(lists.threshold, thresholdRec);
+      return;
+    }
+
     const k = new ArchKit('stone', 91);
     let any = false;
 
@@ -3514,8 +3652,7 @@
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
-    scene3d.worldGroup.add(mesh);
-    scene3d._worldMeshes.push(mesh);
+    addStructMesh(scene3d, mesh, true);
   }
 
   function buildTownGround(world, scene3d) {
@@ -11776,10 +11913,12 @@
   }
 
   // ================================================= GLB model library
-  // Cached `.glb` models for the 3D scene. Game models live in assets/models/
-  // and are produced by the headless Blender pipeline
-  // (tools/blender/rs_asset_pipeline.py, config tools/blender/assets.json)
-  // from the CC0 catalog at ~/raidscape-loop/assets-cc0.
+  // Cached `.glb` models for the 3D scene. Home-grown game art lives in
+  // assets/models/ — nature models and building/ruin/bridge/town-wall models
+  // are authored from scratch by the headless Blender generators
+  // (tools/blender/rs_nature_models.py, tools/blender/rs_building_models.py);
+  // staged props, rigged characters and enemies are processed by
+  // tools/blender/rs_asset_pipeline.py (config tools/blender/assets.json).
   //
   // Every model loads once (fetch -> THREE.GLTFLoader.parse) and is cached:
   //  - static models merge their meshes into one BufferGeometry (positions,
@@ -11814,16 +11953,40 @@
     'nature/reed': 'nature/reed.glb',
     'nature/grass_tuft': 'nature/grass_tuft.glb',
     'nature/grass_clump': 'nature/grass_clump.glb',
-    'buildings/cottage_green': 'buildings/cottage_green.glb',
-    'buildings/cottage_yellow': 'buildings/cottage_yellow.glb',
-    'buildings/tavern_red': 'buildings/tavern_red.glb',
-    'buildings/smithy_blue': 'buildings/smithy_blue.glb',
-    'buildings/guardhouse_green': 'buildings/guardhouse_green.glb',
-    'buildings/chapel_yellow': 'buildings/chapel_yellow.glb',
-    'buildings/watchtower_blue': 'buildings/watchtower_blue.glb',
-    'buildings/ruin_cottage': 'buildings/ruin_cottage.glb',
-    'buildings/wall_straight': 'buildings/wall_straight.glb',
-    'buildings/bridge_stone': 'buildings/bridge_stone.glb',
+    'buildings/cottage_thatch': 'buildings/cottage_thatch.glb',
+    'buildings/cottage_slate': 'buildings/cottage_slate.glb',
+    'buildings/cottage_red': 'buildings/cottage_red.glb',
+    'buildings/cottage_ruined': 'buildings/cottage_ruined.glb',
+    'buildings/tavern_saw': 'buildings/tavern_saw.glb',
+    'buildings/tavern_fish': 'buildings/tavern_fish.glb',
+    'buildings/smithy': 'buildings/smithy.glb',
+    'buildings/guardhouse': 'buildings/guardhouse.glb',
+    'buildings/chapel': 'buildings/chapel.glb',
+    'buildings/stall_produce': 'buildings/stall_produce.glb',
+    'buildings/stall_fish': 'buildings/stall_fish.glb',
+    'buildings/stall_cloth': 'buildings/stall_cloth.glb',
+    'buildings/stall_goods': 'buildings/stall_goods.glb',
+    'buildings/town_well': 'buildings/town_well.glb',
+    'buildings/town_fountain': 'buildings/town_fountain.glb',
+    'buildings/lamppost': 'buildings/lamppost.glb',
+    'buildings/town_bench': 'buildings/town_bench.glb',
+    'buildings/watchtower': 'buildings/watchtower.glb',
+    'buildings/wall_long': 'buildings/wall_long.glb',
+    'buildings/wall_low': 'buildings/wall_low.glb',
+    'buildings/wall_corner': 'buildings/wall_corner.glb',
+    'buildings/pillar_tall': 'buildings/pillar_tall.glb',
+    'buildings/pillar_short': 'buildings/pillar_short.glb',
+    'buildings/ruin_arch': 'buildings/ruin_arch.glb',
+    'buildings/road_arch': 'buildings/road_arch.glb',
+    'buildings/lookout_ruin': 'buildings/lookout_ruin.glb',
+    'buildings/bridge_river': 'buildings/bridge_river.glb',
+    'buildings/footbridge': 'buildings/footbridge.glb',
+    'buildings/town_wall': 'buildings/town_wall.glb',
+    'buildings/town_tower_red': 'buildings/town_tower_red.glb',
+    'buildings/town_tower_teal': 'buildings/town_tower_teal.glb',
+    'buildings/gate_pier': 'buildings/gate_pier.glb',
+    'buildings/gate_leaf': 'buildings/gate_leaf.glb',
+    'buildings/gate_threshold': 'buildings/gate_threshold.glb',
     'props/chest': 'props/chest.glb',
     'props/chest_gold': 'props/chest_gold.glb',
     'props/barrel': 'props/barrel.glb',
@@ -11854,8 +12017,79 @@
     'props/tree-dead-giant': { model: 'nature/tree_dead_giant', sway: { start: 0.52, amp: 10 }, canopy: { y: 0.859, r: 1.209 } },
     'props/rocks-mossy-boulders': { model: 'nature/boulder' },
     'props/cliff-outcrop':   { model: 'nature/cliff_outcrop' },
-    'props/fallen-log':      { model: 'nature/fallen_log' }
+    'props/fallen-log':      { model: 'nature/fallen_log' },
+    // Home-grown village + town buildings, ruin pieces and props. `origin`
+    // is the authored bbox centre offset in XZ (the merged GLB geometry is
+    // recentered on its bbox), so asymmetric models still place from the same
+    // footprint point as the hand-built GEO fallback.
+    'props/village-hut-thatch':  { model: 'buildings/cottage_thatch',  origin: [0, -0.24] },
+    'props/village-hut-slate':   { model: 'buildings/cottage_slate',   origin: [0, 0.11] },
+    'props/village-hut-red':     { model: 'buildings/cottage_red',     origin: [0, 0.24] },
+    'props/village-hut-ruined':  { model: 'buildings/cottage_ruined',  origin: [17.2, -0.09] },
+    'props/town-inn-saw':        { model: 'buildings/tavern_saw' },
+    'props/town-inn-fish':       { model: 'buildings/tavern_fish' },
+    'props/town-smithy':         { model: 'buildings/smithy',          origin: [0, 0.77] },
+    'props/town-guardhouse':     { model: 'buildings/guardhouse',      origin: [-0.21, 0.11] },
+    'props/town-chapel':         { model: 'buildings/chapel' },
+    'props/town-stall-produce':  { model: 'buildings/stall_produce',   origin: [-2.55, 0.88] },
+    'props/town-stall-fish':     { model: 'buildings/stall_fish',      origin: [-2.55, 0.88] },
+    'props/town-stall-cloth':    { model: 'buildings/stall_cloth',     origin: [-2.55, 0.88] },
+    'props/town-stall-goods':    { model: 'buildings/stall_goods',     origin: [-2.55, 0.88] },
+    'props/town-well':           { model: 'buildings/town_well',       origin: [0.24, 0] },
+    'props/town-fountain':       { model: 'buildings/town_fountain',   origin: [0.57, 0] },
+    'props/town-lamppost':       { model: 'buildings/lamppost',        origin: [3.59, 2.73] },
+    'props/town-bench':          { model: 'buildings/town_bench',      origin: [0.74, 0.52] },
+    'props/watchtower':          { model: 'buildings/watchtower' },
+    'props/ruin-wall-long':      { model: 'buildings/wall_long',       origin: [0.05, 0.15] },
+    'props/ruin-wall-low':       { model: 'buildings/wall_low',        origin: [-0.11, 0.25] },
+    'props/ruin-wall-corner':    { model: 'buildings/wall_corner',     origin: [-2.4, -44.02] },
+    'props/ruin-pillar-tall':    { model: 'buildings/pillar_tall',     origin: [0.19, -0.31] },
+    'props/ruin-pillar-short':   { model: 'buildings/pillar_short',    origin: [0.14, -0.28] },
+    'props/ruin-arch':           { model: 'buildings/ruin_arch',       origin: [3.06, 9.37] },
+    'props/road-arch':           { model: 'buildings/road_arch',       origin: [-0.08, 0.23] },
+    'props/lookout-ruin':        { model: 'buildings/lookout_ruin' }
   };
+
+  // Home-grown structure models (single/instanced meshes placed by the world
+  // layout builders rather than prop chunks): river bridge, creek footbridge,
+  // town curtain walls, towers and gates. `STRUCT_BASE_DEPTH` mirrors each
+  // model's authored `base_depth` meta: the merged geometry rests its base at
+  // y=0, so instances sit at (anchorY - base_depth).
+  const STRUCT_MODEL_IDS = [
+    'buildings/bridge_river', 'buildings/footbridge', 'buildings/town_wall',
+    'buildings/town_tower_red', 'buildings/town_tower_teal',
+    'buildings/gate_pier', 'buildings/gate_leaf', 'buildings/gate_threshold'
+  ];
+  const STRUCT_BASE_DEPTH = {
+    'buildings/bridge_river': 62.5,
+    'buildings/footbridge': 7.0,
+    'buildings/town_tower_red': 4.0,
+    'buildings/town_tower_teal': 4.0,
+    'buildings/gate_leaf': -4.1,
+    'buildings/gate_threshold': -1.9
+  };
+
+  // Resolve a ready home-grown structure model (geometry, material, bounds and
+  // authored base depth); null while loading/failed so builders use GEO.
+  function structModel(scene3d, id) {
+    if (!RS.ModelLibrary) return null;
+    const rec = RS.ModelLibrary.get(id);
+    if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return null;
+    const mats = RS.ModelLibrary.materialsFor(rec);
+    if (!mats || !mats.length) return null;
+    const mat = mats.length === 1 ? mats[0] : mats;
+    const depth = STRUCT_BASE_DEPTH[id];
+    return {
+      geo: rec.geometry, mat: mat, bounds: rec.bounds,
+      depth: (depth !== undefined ? depth : 0)
+    };
+  }
+
+  function addStructMesh(scene3d, mesh, ownGeo) {
+    if (ownGeo) mesh.userData.rsOwnGeo = true;
+    scene3d.worldGroup.add(mesh);
+    scene3d._structMeshes.push(mesh);
+  }
 
   const MODEL_CACHE = {};       // id -> record { status, kind, geometry, materials, scene, clips, ... }
   const MODEL_SWAY_MATS = {};   // base material uuid -> sway/fade material clones
@@ -12313,6 +12547,7 @@
     this._worldMeshes = [];
     this._propMeshes = [];
     this._vegMeshes = [];
+    this._structMeshes = [];
     this._treeEntries = [];
     this._treeChunks = {};
     this._faded = [];
@@ -12487,6 +12722,7 @@
       if (m.material && m.material !== this.lambertVC) m.material.dispose();
     }
     this._worldMeshes.length = 0;
+    this._clearStructMeshes();
     for (let i = 0; i < this._propMeshes.length; i++) {
       const m = this._propMeshes[i];
       this.propGroup.remove(m);
@@ -12556,13 +12792,26 @@
     if (!world.isDungeon) buildVegScatter(world, this);
   };
 
-  // Kick off loading for every prop model (each loads once; the cache is
-  // shared across title/raid/dungeon worlds). When a model settles the prop
-  // chunks rebuild once so the GLB geometry replaces the hand-built fallback.
+  // Remove the structure meshes (bridge, footbridges, town walls). Shared GLB
+  // geometry/materials stay cached; hand-built fallback meshes own their
+  // geometry and are disposed here.
+  Scene3D.prototype._clearStructMeshes = function () {
+    for (let i = 0; i < this._structMeshes.length; i++) {
+      const m = this._structMeshes[i];
+      this.worldGroup.remove(m);
+      if (m.userData && m.userData.rsOwnGeo && m.geometry) m.geometry.dispose();
+    }
+    this._structMeshes.length = 0;
+  };
+
+  // Kick off loading for every prop, vegetation and structure model (each
+  // loads once; the cache is shared across title/raid/dungeon worlds). When a
+  // model settles the prop chunks, veg scatter and structures rebuild once so
+  // the GLB geometry replaces the hand-built fallback.
   Scene3D.prototype._requestPropModels = function () {
     if (!RS.ModelLibrary || !RS.ModelLibrary.available) return;
     const self = this;
-    // Collect the unique prop + vegetation model ids this world needs.
+    // Collect the unique prop + vegetation + structure model ids this world needs.
     const ids = [];
     const seen = {};
     function want(id) {
@@ -12576,9 +12825,10 @@
       const spec = VEG_MODELS[type];
       if (spec && spec.model) want(spec.model);
     }
-    // Load the batch in parallel and rebuild prop chunks + veg scatter once
-    // when every still-pending model has settled (already-cached models need
-    // no rebuild — setWorld built with them directly).
+    for (let i = 0; i < STRUCT_MODEL_IDS.length; i++) want(STRUCT_MODEL_IDS[i]);
+    // Load the batch in parallel and rebuild prop chunks + veg scatter + the
+    // structure meshes once every still-pending model has settled (already-
+    // cached models need no rebuild — setWorld built with them directly).
     const req = ++self._modelReqSeq;
     let pending = 0;
     const onSettled = function () {
@@ -12622,7 +12872,8 @@
         return {
           geo: geo, mats: mats, fade: fade, canopy: canopy, model: true,
           material: mats ? (mats.length === 1 ? mats[0] : mats) : null,
-          fadeMaterial: fade ? (fade.length === 1 ? fade[0] : fade) : null
+          fadeMaterial: fade ? (fade.length === 1 ? fade[0] : fade) : null,
+          origin: spec.origin || null
         };
       }
     }
@@ -12634,7 +12885,7 @@
     return {
       geo: geo, mats: mat, fade: null, model: false,
       canopy: geo.userData && geo.userData.canopy ? geo.userData.canopy : null,
-      material: mat, fadeMaterial: this._fadeMat
+      material: mat, fadeMaterial: this._fadeMat, origin: null
     };
   };
 
@@ -12659,6 +12910,12 @@
       }
       this._vegMeshes.length = 0;
       buildVegScatter(world, this);
+      // Structures (river bridge, creek footbridges, town walls/towers/gates)
+      // rebuild once their GLB models settle, swapping in for the GEO fallback.
+      this._clearStructMeshes();
+      buildBridgeMesh(this);
+      buildFootbridgeMeshes(world, this);
+      buildTownWalls(world, this);
     }
   };
 
@@ -12712,6 +12969,7 @@
         mesh.frustumCulled = false; // per-chunk culling via _updateChunkCulling
         const tintCol = new THREE.Color();
         const canopy = res.canopy;
+        const origin = res.origin;
         if (!geo.boundingSphere) geo.computeBoundingSphere();
         const gbs = geo.boundingSphere;
         const gcx = gbs.center.x, gcy = gbs.center.y, gcz = gbs.center.z, gr = gbs.radius;
@@ -12731,9 +12989,18 @@
           else if (isBoulder) ry = hash(Math.floor(x), Math.floor(z), 5) * TAU;
           else ry = -(p.rot || 0);
           const s = p.scale || 1;
-          instMat(mesh, i, x, h, z, 0, ry, 0, s, s, s);
+          // Recentered GLB models with an asymmetric bbox keep their authored
+          // footprint point: shift the instance so the authored origin lands
+          // at (x, z) after rotation and scale.
+          let px = x, pz = z;
+          if (origin) {
+            const cosR = Math.cos(ry), sinR = Math.sin(ry);
+            px = x + s * (origin[0] * cosR + origin[1] * sinR);
+            pz = z + s * (-origin[0] * sinR + origin[1] * cosR);
+          }
+          instMat(mesh, i, px, h, pz, 0, ry, 0, s, s, s);
           const rw = gr * s;
-          const icx = x + gcx * s, icy = h + gcy * s, icz = z + gcz * s;
+          const icx = px + gcx * s, icy = h + gcy * s, icz = pz + gcz * s;
           if (icx - rw < minX) minX = icx - rw;
           if (icx + rw > maxX) maxX = icx + rw;
           if (icy - rw < minY) minY = icy - rw;

@@ -28,21 +28,49 @@ This writes the 19 `.glb` files, the atlas/normal textures plus `assets/models/n
 (bounds, triangle counts, canopy descriptors). `--no-export` writes the textures and previews only;
 `--atlas-only` regenerates the textures without building models.
 
-## CC0 staged models
+## Home-grown building, ruin and bridge models (no external assets)
 
-Buildings, props, rigged characters and rigged enemies are staged from the CC0 catalog at
-`~/raidscape-loop/assets-cc0/` with the headless Blender pipeline in
+The 34 models under `assets/models/buildings/` are **original, home-grown models** built from
+scratch for Raidscape by the headless Blender generator `tools/blender/rs_building_models.py`.
+They cover the village and town buildings (thatched/slate/red/ruined cottages, sawmill and
+fishmonger taverns, smithy, guardhouse, chapel, four market stalls, well, fountain, lamppost,
+bench, watchtower), the crumbling ruin kit (long/low/corner ruin walls, tall/short pillars, ruin
+arch, road arch, lookout ruin), the river bridge and creek footbridge, and the town curtain-wall
+kit (wall bay, red/teal-roof towers, gate pier, gate leaf and gate threshold). The generator
+paints a shared 1024×1024 4×4 texture atlas (`assets/models/buildings/buildings_atlas.png` —
+stone, pale stone, plaster, timber, slate, thatch, red roof, brick, moss, foliage, iron, gold,
+glass, blue glass, water, cloth) with a matching tangent-space normal map
+(`assets/models/buildings/buildings_normal.png`), builds each model's smooth-shaded mesh
+(beveled stone courses, lathe drums, thatch/slate roof courses, timber frames, lanterns, banners,
+ivy/moss and flowers), normals and per-vertex tints procedurally, and assembles the `.glb` by hand
+(base-colour + normal textures, `doubleSided`, metallic 0, roughness 0.88).
+
+Rebuild them with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_building_models.py --
+# optional: --only cottage_thatch,town_tower_red  --previews /tmp/rs_buildings/previews  --size 420  --no-export  --atlas-only
+```
+
+This writes the 34 `.glb` files, the atlas/normal textures plus
+`assets/models/buildings/manifest.json` (bounds, triangle counts, base depths, origin offsets and
+authored metadata).
+
+## CC0 staged props, characters and enemies
+
+The remaining staged models (props, rigged characters and rigged enemies) are built from the CC0
+catalog at `~/raidscape-loop/assets-cc0/` with the headless Blender pipeline in
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
-`assets/models/manifest.json` records the source, bounds and processing options for each model.
+`assets/models/manifest.json` records the source, bounds and processing options for each model and
+mirrors the home-grown nature and building manifests.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
 `~/raidscape-loop/assets-cc0/licenses/` for the full license texts.
 
 | Pack | Author | Source | Models staged |
 |---|---|---|---|
-| KayKit Medieval Hexagon Pack 1.0 | Kay Lousberg (www.kaylousberg.com) | https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | cottages, tavern, smithy, guardhouse, chapel, watchtower, ruin cottage, wall, bridge (`buildings/`) |
-| KayKit Medieval Props (part of Hexagon Pack 1.0) | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | crate, sack (`props/`) |
+| KayKit Medieval Props (part of Hexagon Pack 1.0) | Kay Lousberg (www.kaylousberg.com) | https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | crate, sack (`props/`) |
 | KayKit Dungeon Pack Remastered 1.0 | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0 | chests, barrel, torch, key (`props/`) |
 | Kenney Survival Kit | Kenney | https://kenney.nl | signpost (`props/`) |
 | KayKit Adventurers Character Pack 1.0 | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 | Mage, Knight, Rogue_Hooded rigged characters (`characters/`) |
@@ -60,5 +88,6 @@ blender --background --python tools/blender/rs_asset_pipeline.py -- batch tools/
 Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, and `process <in.glb> <out.glb> ...`
 (recolour, texture palette/desize, animation trimming, decimation, joining, scale/re-origin).
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
-in `js/scene3d.js` and in the `sw.js` precache list. Note that `tools/blender/assets.json` no
-longer contains nature entries, so the catalog batch cannot overwrite the home-grown nature GLBs.
+(or `STRUCT_MODEL_IDS`) in `js/scene3d.js` and in the `sw.js` precache list. Note that
+`tools/blender/assets.json` contains no nature or building entries, so the catalog batch cannot
+overwrite the home-grown nature or building GLBs.
