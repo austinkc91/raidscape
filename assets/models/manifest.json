@@ -2,7 +2,7 @@
   "catalog": "~/raidscape-loop/assets-cc0",
   "outRoot": "assets/models",
   "elapsed_s": 12,
-  "ok": 5,
+  "ok": 3,
   "failed": 0,
   "models": [
     {
@@ -217,148 +217,6 @@
       "wrapped": 979176,
       "name": "characters/rogue",
       "time_s": 1.72
-    },
-    {
-      "src": "enemies/kaykit-skeletons/Skeleton_Warrior.glb",
-      "dst": "assets/models/enemies/skeleton_warrior.glb",
-      "bytes": 1124416,
-      "rigged": true,
-      "factor": 70.7178,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.7547,
-          -0.692,
-          -0.0005
-        ],
-        "max": [
-          0.7636,
-          0.7637,
-          2.5731
-        ],
-        "size": [
-          1.5183,
-          1.4557,
-          2.5736
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -53.6856,
-          -51.4737,
-          0
-        ],
-        "max": [
-          53.6856,
-          51.4737,
-          182
-        ],
-        "size": [
-          107.3713,
-          102.9473,
-          182
-        ]
-      },
-      "tris_before": 5934,
-      "tris_after": 5934,
-      "animations": [
-        "1H_Melee_Attack_Chop",
-        "1H_Ranged_Aiming",
-        "1H_Ranged_Shoot",
-        "2H_Melee_Attack_Chop",
-        "Death_A",
-        "Death_B",
-        "Hit_A",
-        "Hit_B",
-        "Idle",
-        "Idle_Combat",
-        "Running_A",
-        "Skeletons_Awaken_Standing",
-        "Spellcast_Long",
-        "Spellcast_Raise",
-        "Spellcast_Shoot",
-        "Walking_A",
-        "Walking_B",
-        "Walking_D_Skeletons"
-      ],
-      "removed_anims": 77,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": 1124416,
-      "name": "enemies/skeleton_warrior",
-      "time_s": 2.17
-    },
-    {
-      "src": "enemies/kaykit-skeletons/Skeleton_Mage.glb",
-      "dst": "assets/models/enemies/skeleton_mage.glb",
-      "bytes": 1017516,
-      "rigged": true,
-      "factor": 68.1204,
-      "reorigin": true,
-      "bounds_before": {
-        "min": [
-          -0.9137,
-          -0.886,
-          -0.0001
-        ],
-        "max": [
-          0.8839,
-          0.8554,
-          2.6129
-        ],
-        "size": [
-          1.7976,
-          1.7415,
-          2.613
-        ]
-      },
-      "bounds_after": {
-        "min": [
-          -61.2256,
-          -59.3142,
-          0
-        ],
-        "max": [
-          61.2256,
-          59.3142,
-          178
-        ],
-        "size": [
-          122.4512,
-          118.6285,
-          178
-        ]
-      },
-      "tris_before": 4588,
-      "tris_after": 4588,
-      "animations": [
-        "1H_Melee_Attack_Chop",
-        "1H_Ranged_Aiming",
-        "1H_Ranged_Shoot",
-        "2H_Melee_Attack_Chop",
-        "Death_A",
-        "Death_B",
-        "Hit_A",
-        "Hit_B",
-        "Idle",
-        "Idle_Combat",
-        "Running_A",
-        "Skeletons_Awaken_Standing",
-        "Spellcast_Long",
-        "Spellcast_Raise",
-        "Spellcast_Shoot",
-        "Walking_A",
-        "Walking_B",
-        "Walking_D_Skeletons"
-      ],
-      "removed_anims": 77,
-      "decimated": 0,
-      "recoloured_materials": 0,
-      "joined_meshes": 0,
-      "wrapped": 1017516,
-      "name": "enemies/skeleton_mage",
-      "time_s": 2.2
     }
   ],
   "failures": [],
@@ -3726,6 +3584,315 @@
           "bbox_center": [
             -0.02,
             2.64
+          ]
+        }
+      }
+    ]
+  },
+  "enemies": {
+    "generator": "tools/blender/rs_enemy_models.py",
+    "report": "assets/models/enemies/manifest.json",
+    "atlas": "assets/models/enemies/enemy_atlas.png",
+    "normalMap": "assets/models/enemies/enemy_normal.png",
+    "ok": 12,
+    "models": [
+      {
+        "name": "enemies/skeleton",
+        "file": "skeleton.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/skeleton.glb",
+        "bytes": 969444,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Skeleton Shard-Caster",
+        "rig": "EnemyRig_skeleton",
+        "height": 116.0,
+        "tris": 17140,
+        "bounds": {
+          "min": [
+            -11.13,
+            -0.29,
+            -17.2
+          ],
+          "max": [
+            10.32,
+            125.86,
+            20.59
+          ]
+        }
+      },
+      {
+        "name": "enemies/zombie",
+        "file": "zombie.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/zombie.glb",
+        "bytes": 604660,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Shambling Zombie",
+        "rig": "EnemyRig_zombie",
+        "height": 107.0,
+        "tris": 8624,
+        "bounds": {
+          "min": [
+            -11.53,
+            0.6,
+            -15.17
+          ],
+          "max": [
+            9.37,
+            105.56,
+            15.62
+          ]
+        }
+      },
+      {
+        "name": "enemies/goblin",
+        "file": "goblin.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/goblin.glb",
+        "bytes": 575488,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Goblin Clubber",
+        "rig": "EnemyRig_goblin",
+        "height": 94.0,
+        "tris": 8022,
+        "bounds": {
+          "min": [
+            -5.72,
+            0.6,
+            -13.44
+          ],
+          "max": [
+            10.14,
+            92.97,
+            16.86
+          ]
+        }
+      },
+      {
+        "name": "enemies/spider",
+        "file": "spider.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/spider.glb",
+        "bytes": 560584,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Cave Stalker Spider",
+        "rig": "EnemyRig_spider",
+        "height": 48.0,
+        "tris": 7004,
+        "bounds": {
+          "min": [
+            -29.83,
+            0.9,
+            -37.25
+          ],
+          "max": [
+            24.66,
+            42.2,
+            37.25
+          ]
+        }
+      },
+      {
+        "name": "enemies/raider",
+        "file": "raider.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/raider.glb",
+        "bytes": 684676,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Hostile Raider",
+        "rig": "EnemyRig_raider",
+        "height": 127.0,
+        "tris": 10244,
+        "bounds": {
+          "min": [
+            -11.4,
+            0.6,
+            -26.54
+          ],
+          "max": [
+            18.53,
+            127.25,
+            30.61
+          ]
+        }
+      },
+      {
+        "name": "enemies/wraith",
+        "file": "wraith.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/wraith.glb",
+        "bytes": 353356,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Shroud Wraith",
+        "rig": "EnemyRig_wraith",
+        "height": 134.0,
+        "tris": 4242,
+        "bounds": {
+          "min": [
+            -12.32,
+            -0.39,
+            -20.37
+          ],
+          "max": [
+            11.38,
+            135.34,
+            20.37
+          ]
+        }
+      },
+      {
+        "name": "enemies/cultist",
+        "file": "cultist.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/cultist.glb",
+        "bytes": 537996,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Rune Cultist",
+        "rig": "EnemyRig_cultist",
+        "height": 122.0,
+        "tris": 8724,
+        "bounds": {
+          "min": [
+            -10.73,
+            3.66,
+            -20.01
+          ],
+          "max": [
+            10.24,
+            128.22,
+            21.85
+          ]
+        }
+      },
+      {
+        "name": "enemies/golem",
+        "file": "golem.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/golem.glb",
+        "bytes": 643740,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Stone Golem",
+        "rig": "EnemyRig_golem",
+        "height": 167.0,
+        "tris": 9738,
+        "bounds": {
+          "min": [
+            -14.34,
+            0.6,
+            -33.03
+          ],
+          "max": [
+            16.98,
+            162.32,
+            33.03
+          ]
+        }
+      },
+      {
+        "name": "enemies/lich",
+        "file": "lich.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/lich.glb",
+        "bytes": 637136,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Lich Lord",
+        "rig": "EnemyRig_lich",
+        "height": 149.0,
+        "tris": 11152,
+        "bounds": {
+          "min": [
+            -14.3,
+            3.87,
+            -23.09
+          ],
+          "max": [
+            12.83,
+            162.78,
+            27.99
+          ]
+        }
+      },
+      {
+        "name": "enemies/goblin_warlord",
+        "file": "goblin_warlord.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/goblin_warlord.glb",
+        "bytes": 776456,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Goblin Warlord",
+        "rig": "EnemyRig_goblin_warlord",
+        "height": 198.0,
+        "tris": 12516,
+        "bounds": {
+          "min": [
+            -21.2,
+            0.6,
+            -37.5
+          ],
+          "max": [
+            22.32,
+            202.16,
+            66.92
+          ]
+        }
+      },
+      {
+        "name": "enemies/elder_treant",
+        "file": "elder_treant.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/elder_treant.glb",
+        "bytes": 770776,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Elder Treant",
+        "rig": "EnemyRig_elder_treant",
+        "height": 285.0,
+        "tris": 12684,
+        "bounds": {
+          "min": [
+            -33.95,
+            0.08,
+            -56.15
+          ],
+          "max": [
+            33.98,
+            304.95,
+            56.15
+          ]
+        }
+      },
+      {
+        "name": "enemies/wolf_matriarch",
+        "file": "wolf_matriarch.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/wolf_matriarch.glb",
+        "bytes": 851376,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Wolf Matriarch",
+        "rig": "EnemyRig_wolf_matriarch",
+        "height": 124.0,
+        "tris": 14438,
+        "bounds": {
+          "min": [
+            -35.7,
+            1.74,
+            -19.59
+          ],
+          "max": [
+            58.38,
+            113.71,
+            19.59
           ]
         }
       }

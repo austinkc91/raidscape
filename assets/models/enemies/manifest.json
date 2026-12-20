@@ -1,0 +1,1644 @@
+{
+  "model": "enemies/*.glb",
+  "atlas": "enemy_atlas.png",
+  "normal": "enemy_normal.png",
+  "cellNames": [
+    "bone",
+    "flesh",
+    "green_skin",
+    "skin",
+    "crimson",
+    "shroud",
+    "dark_cloth",
+    "leather",
+    "metal",
+    "trim",
+    "wood",
+    "leaf",
+    "fur",
+    "stone",
+    "chitin",
+    "glow"
+  ],
+  "materials": [
+    "EnemyBody",
+    "EnemyTrim"
+  ],
+  "clips": {
+    "Idle": {
+      "frames": 60,
+      "fps": 30,
+      "duration": 2.0,
+      "loop": true
+    },
+    "Walk": {
+      "frames": 30,
+      "fps": 30,
+      "duration": 1.0,
+      "loop": true
+    },
+    "Alert": {
+      "frames": 15,
+      "fps": 30,
+      "duration": 0.5,
+      "loop": false
+    },
+    "Attack": {
+      "frames": 18,
+      "fps": 30,
+      "duration": 0.6,
+      "loop": false
+    },
+    "Cast": {
+      "frames": 14,
+      "fps": 30,
+      "duration": 0.4666666666666667,
+      "loop": false
+    },
+    "Slam": {
+      "frames": 36,
+      "fps": 30,
+      "duration": 1.2,
+      "loop": false
+    },
+    "Hit": {
+      "frames": 8,
+      "fps": 30,
+      "duration": 0.26666666666666666,
+      "loop": false
+    },
+    "Death": {
+      "frames": 30,
+      "fps": 30,
+      "duration": 1.0,
+      "loop": false
+    }
+  },
+  "models": {
+    "skeleton": {
+      "file": "skeleton.glb",
+      "label": "Skeleton Shard-Caster",
+      "rig": "EnemyRig_skeleton",
+      "height": 116.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L",
+        "cape"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Walk",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Alert",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Attack",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Cast",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Slam",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Hit",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Death",
+          "channels": 54,
+          "samplers": 54
+        }
+      ],
+      "meshes": [
+        {
+          "name": "skeletonMesh",
+          "primitives": 2,
+          "triangles": 17140
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 17140,
+      "bin_bytes": 866024,
+      "glb_bytes": 969444
+    },
+    "zombie": {
+      "file": "zombie.glb",
+      "label": "Shambling Zombie",
+      "rig": "EnemyRig_zombie",
+      "height": 107.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Walk",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Alert",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Attack",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Cast",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Slam",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Hit",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Death",
+          "channels": 51,
+          "samplers": 51
+        }
+      ],
+      "meshes": [
+        {
+          "name": "zombieMesh",
+          "primitives": 2,
+          "triangles": 8624
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 8624,
+      "bin_bytes": 507004,
+      "glb_bytes": 604660
+    },
+    "goblin": {
+      "file": "goblin.glb",
+      "label": "Goblin Clubber",
+      "rig": "EnemyRig_goblin",
+      "height": 94.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Walk",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Alert",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Attack",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Cast",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Slam",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Hit",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Death",
+          "channels": 51,
+          "samplers": 51
+        }
+      ],
+      "meshes": [
+        {
+          "name": "goblinMesh",
+          "primitives": 2,
+          "triangles": 8022
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 8022,
+      "bin_bytes": 477652,
+      "glb_bytes": 575488
+    },
+    "spider": {
+      "file": "spider.glb",
+      "label": "Cave Stalker Spider",
+      "rig": "EnemyRig_spider",
+      "height": 48.0,
+      "bones": [
+        "body",
+        "abdomen",
+        "head",
+        "legL1",
+        "legL1_low",
+        "legL2",
+        "legL2_low",
+        "legL3",
+        "legL3_low",
+        "legL4",
+        "legL4_low",
+        "legR1",
+        "legR1_low",
+        "legR2",
+        "legR2_low",
+        "legR3",
+        "legR3_low",
+        "legR4",
+        "legR4_low"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Walk",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Alert",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Attack",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Cast",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Slam",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Hit",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Death",
+          "channels": 57,
+          "samplers": 57
+        }
+      ],
+      "meshes": [
+        {
+          "name": "spiderMesh",
+          "primitives": 2,
+          "triangles": 7004
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 7004,
+      "bin_bytes": 451440,
+      "glb_bytes": 560584
+    },
+    "raider": {
+      "file": "raider.glb",
+      "label": "Hostile Raider",
+      "rig": "EnemyRig_raider",
+      "height": 127.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "cape",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Walk",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Alert",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Attack",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Cast",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Slam",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Hit",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Death",
+          "channels": 54,
+          "samplers": 54
+        }
+      ],
+      "meshes": [
+        {
+          "name": "raiderMesh",
+          "primitives": 2,
+          "triangles": 10244
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 10244,
+      "bin_bytes": 581048,
+      "glb_bytes": 684676
+    },
+    "wraith": {
+      "file": "wraith.glb",
+      "label": "Shroud Wraith",
+      "rig": "EnemyRig_wraith",
+      "height": 134.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "cape"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Walk",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Alert",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Attack",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Cast",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Slam",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Hit",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Death",
+          "channels": 36,
+          "samplers": 36
+        }
+      ],
+      "meshes": [
+        {
+          "name": "wraithMesh",
+          "primitives": 2,
+          "triangles": 4242
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 4242,
+      "bin_bytes": 283352,
+      "glb_bytes": 353356
+    },
+    "cultist": {
+      "file": "cultist.glb",
+      "label": "Rune Cultist",
+      "rig": "EnemyRig_cultist",
+      "height": 122.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "cape",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Walk",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Alert",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Attack",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Cast",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Slam",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Hit",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Death",
+          "channels": 36,
+          "samplers": 36
+        }
+      ],
+      "meshes": [
+        {
+          "name": "cultistMesh",
+          "primitives": 2,
+          "triangles": 8724
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 8724,
+      "bin_bytes": 467984,
+      "glb_bytes": 537996
+    },
+    "golem": {
+      "file": "golem.glb",
+      "label": "Stone Golem",
+      "rig": "EnemyRig_golem",
+      "height": 167.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Walk",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Alert",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Attack",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Cast",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Slam",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Hit",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Death",
+          "channels": 51,
+          "samplers": 51
+        }
+      ],
+      "meshes": [
+        {
+          "name": "golemMesh",
+          "primitives": 2,
+          "triangles": 9738
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 9738,
+      "bin_bytes": 546028,
+      "glb_bytes": 643740
+    },
+    "lich": {
+      "file": "lich.glb",
+      "label": "Lich Lord",
+      "rig": "EnemyRig_lich",
+      "height": 149.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "cape"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Walk",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Alert",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Attack",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Cast",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Slam",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Hit",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Death",
+          "channels": 36,
+          "samplers": 36
+        }
+      ],
+      "meshes": [
+        {
+          "name": "lichMesh",
+          "primitives": 2,
+          "triangles": 11152
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 11152,
+      "bin_bytes": 567092,
+      "glb_bytes": 637136
+    },
+    "goblin_warlord": {
+      "file": "goblin_warlord.glb",
+      "label": "Goblin Warlord",
+      "rig": "EnemyRig_goblin_warlord",
+      "height": 198.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L",
+        "cape"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Walk",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Alert",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Attack",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Cast",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Slam",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Hit",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Death",
+          "channels": 54,
+          "samplers": 54
+        }
+      ],
+      "meshes": [
+        {
+          "name": "goblin_warlordMesh",
+          "primitives": 2,
+          "triangles": 12516
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 12516,
+      "bin_bytes": 673160,
+      "glb_bytes": 776456
+    },
+    "elder_treant": {
+      "file": "elder_treant.glb",
+      "label": "Elder Treant",
+      "rig": "EnemyRig_elder_treant",
+      "height": 285.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L",
+        "canopy"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Walk",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Alert",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Attack",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Cast",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Slam",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Hit",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Death",
+          "channels": 54,
+          "samplers": 54
+        }
+      ],
+      "meshes": [
+        {
+          "name": "elder_treantMesh",
+          "primitives": 2,
+          "triangles": 12684
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 12684,
+      "bin_bytes": 667568,
+      "glb_bytes": 770776
+    },
+    "wolf_matriarch": {
+      "file": "wolf_matriarch.glb",
+      "label": "Wolf Matriarch",
+      "rig": "EnemyRig_wolf_matriarch",
+      "height": 124.0,
+      "bones": [
+        "hips",
+        "chest",
+        "neck",
+        "head",
+        "jaw",
+        "tail1",
+        "tail2",
+        "fthigh_R",
+        "fshin_R",
+        "ffoot_R",
+        "hthigh_R",
+        "hshin_R",
+        "hfoot_R",
+        "fthigh_L",
+        "fshin_L",
+        "ffoot_L",
+        "hthigh_L",
+        "hshin_L",
+        "hfoot_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Walk",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Alert",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Attack",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Cast",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Slam",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Hit",
+          "channels": 57,
+          "samplers": 57
+        },
+        {
+          "name": "Death",
+          "channels": 57,
+          "samplers": 57
+        }
+      ],
+      "meshes": [
+        {
+          "name": "wolf_matriarchMesh",
+          "primitives": 2,
+          "triangles": 14438
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 14438,
+      "bin_bytes": 741816,
+      "glb_bytes": 851376
+    }
+  }
+}

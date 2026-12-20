@@ -25,22 +25,6 @@
       "height": 174,
       "textureSize": 512,
       "keepAnims": "re:^Idle$,re:^Walking_A$,re:^Walking_B$,re:^Running_A$,re:^Running_B$,re:^Spellcast_Long$,re:^Spellcast_Raise$,re:^Spellcast_Shoot$,re:^Spellcasting$,re:^1H_Ranged_Aiming$,re:^1H_Ranged_Shoot$,re:^1H_Melee_Attack_Chop$,re:^2H_Melee_Attack_Chop$,re:^Hit_A$,re:^Hit_B$,re:^Death_A$,re:^Block$,re:^Dodge_Forward$"
-    },
-    {
-      "name": "enemies/skeleton_warrior",
-      "src": "enemies/kaykit-skeletons/Skeleton_Warrior.glb",
-      "dst": "enemies/skeleton_warrior.glb",
-      "height": 182,
-      "textureSize": 512,
-      "keepAnims": "re:^Idle$,re:^Idle_Combat$,re:^Walking_A$,re:^Walking_B$,re:^Walking_D_Skeletons$,re:^Running_A$,re:^1H_Melee_Attack_Chop$,re:^2H_Melee_Attack_Chop$,re:^1H_Ranged_Aiming$,re:^1H_Ranged_Shoot$,re:^Spellcast_Long$,re:^Spellcast_Raise$,re:^Spellcast_Shoot$,re:^Hit_A$,re:^Hit_B$,re:^Death_A$,re:^Death_B$,re:^Skeletons_Awaken_Standing$"
-    },
-    {
-      "name": "enemies/skeleton_mage",
-      "src": "enemies/kaykit-skeletons/Skeleton_Mage.glb",
-      "dst": "enemies/skeleton_mage.glb",
-      "height": 178,
-      "textureSize": 512,
-      "keepAnims": "re:^Idle$,re:^Idle_Combat$,re:^Walking_A$,re:^Walking_B$,re:^Walking_D_Skeletons$,re:^Running_A$,re:^1H_Melee_Attack_Chop$,re:^2H_Melee_Attack_Chop$,re:^1H_Ranged_Aiming$,re:^1H_Ranged_Shoot$,re:^Spellcast_Long$,re:^Spellcast_Raise$,re:^Spellcast_Shoot$,re:^Hit_A$,re:^Hit_B$,re:^Death_A$,re:^Death_B$,re:^Skeletons_Awaken_Standing$"
     }
   ]
 }

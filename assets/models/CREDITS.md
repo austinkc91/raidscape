@@ -118,15 +118,46 @@ This writes `assets/models/hero/adventurer.glb`, the atlas/normal textures plus
 writes the textures and previews only; `--atlas-only` regenerates the textures without building the
 model.
 
-## CC0 staged characters and enemies
+## Home-grown enemy, elite and boss models (no external assets)
 
-The remaining staged models (rigged characters and rigged enemies) are built from the CC0 catalog
-at `~/raidscape-loop/assets-cc0/` with the headless Blender pipeline in
+The 12 rigged enemy models under `assets/models/enemies/` (skeleton, zombie, goblin, spider,
+raider, wraith, cultist, golem, lich, Goblin Warlord, Elder Treant and Wolf Matriarch) are
+**original, home-grown models** built from scratch for Raidscape by the headless Blender generator
+`tools/blender/rs_enemy_models.py`. Each has a distinct silhouette, smooth-shaded skin-bound
+meshes (bone, flesh, shroud, cloth, leather, metal, wood, leaf, fur, stone, chitin and glow
+surfaces), and 8 animation clips driven by the combat enemy state (`Idle`, `Walk`, `Alert`,
+`Attack`, `Cast`, `Slam`, `Hit`, `Death`). The generator paints a shared 1024×1024 4×4 texture
+atlas (`assets/models/enemies/enemy_atlas.png` — bone, flesh, green skin, skin, crimson, shroud,
+dark cloth, leather, metal, trim, wood, leaf, fur, stone, chitin, glow) with a matching
+tangent-space normal map (`assets/models/enemies/enemy_normal.png`), builds the rigged meshes,
+normals and per-vertex tints procedurally, and hand-assembles each `.glb` (two matte materials,
+`EnemyBody` and `EnemyTrim`, metallic 0, roughness 0.86/0.76, `doubleSided`). In the game the rigs
+are cloned with `THREE.SkeletonUtils.clone()` into a per-kind pool and driven from the enemy
+animation state (`_updateEnemyGlb` in `js/scene3d.js`); elites and champions are scaled up and
+tinted in their rank colour, and the hand-built enemy bodies remain as the fallback while the
+GLB loads.
+
+Rebuild them with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_enemy_models.py --
+# optional: --only skeleton,lich  --previews /tmp/rs_enemies/previews  --size 640  --no-export  --atlas-only
+```
+
+This writes the 12 `.glb` files, the atlas/normal textures plus
+`assets/models/enemies/manifest.json` (bounds, bones, clips, triangle counts and durations).
+`--no-export` writes the textures and previews only; `--atlas-only` regenerates the textures
+without building models.
+
+## CC0 staged characters
+
+The remaining staged models (three rigged characters) are built from the CC0 catalog at
+`~/raidscape-loop/assets-cc0/` with the headless Blender pipeline in
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
 `assets/models/manifest.json` records the source, bounds and processing options for each model and
-mirrors the home-grown nature, building, props and hero manifests. The player hero is not a staged
-CC0 model; it is home-grown and covered by the section above.
+mirrors the home-grown nature, building, props, hero and enemy manifests. The player hero and all
+enemy models are not staged CC0 models; they are home-grown and covered by the sections above.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
 `~/raidscape-loop/assets-cc0/licenses/` for the full license texts.
@@ -134,7 +165,6 @@ All source packs are released under **CC0 1.0 Universal (public domain)** — se
 | Pack | Author | Source | Models staged |
 |---|---|---|---|
 | KayKit Adventurers Character Pack 1.0 | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 | Mage, Knight, Rogue_Hooded rigged characters (`characters/`) |
-| KayKit Skeletons Character Pack 1.0 | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 | Skeleton_Warrior, Skeleton_Mage rigged enemies (`enemies/`) |
 
 Original downloads are kept in `~/raidscape-loop/assets-cc0/_src/` (not shipped with the game).
 
@@ -149,5 +179,6 @@ Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, a
 (recolour, texture palette/desize, animation trimming, decimation, joining, scale/re-origin).
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
 (or `STRUCT_MODEL_IDS`, or `CONTAINER_MODEL_IDS`) in `js/scene3d.js` and in the `sw.js` precache
-list. Note that `tools/blender/assets.json` contains no nature, building, props or hero entries, so
-the catalog batch cannot overwrite the home-grown nature, building, prop or hero GLBs.
+list. Note that `tools/blender/assets.json` contains no nature, building, props, hero or enemy
+entries, so the catalog batch cannot overwrite the home-grown nature, building, prop, hero or
+enemy GLBs.
