@@ -17,7 +17,7 @@
   const PITCH = 54 * Math.PI / 180;
   const FOV = 40;
   const BASE_DIST = 1085;
-  const PLAYER_H = 174;   // hooded head top of the articulated rig (world px)
+  const PLAYER_H = 168;   // head top of the GLB hero (world px)
   const WATER_Y = -14;
   const CELL = 120;
   const ROAD_CELL = 240;
@@ -10311,12 +10311,22 @@
   }
 
   // ================================================= player model
-  // Articulated low-poly OSRS adventurer. A jointed rig (hips/torso, head,
-  // arms, legs, cloak, satchel) with a weapon family (wands, orbs, staves,
-  // tomes, swords, scimitars, axes, maces, bows) and an armour-matched shield
-  // that swap with the equipped loadout. All motion is procedural (idle breath,
-  // walk/run stride, footfall, melee windup/follow-through, spell cast thrust &
-  // recoil, bow draw/release, hit flinch, death collapse).
+  // The adventurer hero is a home-grown rigged GLB built from scratch by
+  // tools/blender/rs_hero_models.py (assets/models/hero/adventurer.glb, 168
+  // world px, 19 bones, 8 clips: Idle/Walk/Run/Melee/Cast/Bow/Hit/Death). The
+  // rig is cloned once per raid with SkeletonUtils.clone and driven through its
+  // AnimationMixer (see createHeroRig/applyHeroGear/updateHeroPlayer): idle,
+  // walk and run gait blend by stride speed, Melee/Cast/Bow clips sync to the
+  // combat action timer, Hit flinches blend on top and Death plays the collapse.
+  // Gear meshes toggle with the equipped loadout (helm/hood, body, legs,
+  // gloves, boots, cape, pendant, ring, quiver, shields) and are tinted by
+  // tier/set/rarity colours; the weapon mesh follows the weapon family (magic
+  // wands/orbs/staves/tomes, melee swords/scimitars/axes/maces, bows) and a
+  // ranged weapon slings the round shield on the hero's back. The articulated
+  // hand-built rig below is the fallback while the GLB loads or if WebGL/GLB
+  // loading fails; its motion is procedural (idle breath, walk/run stride,
+  // footfall, melee windup/follow-through, spell cast thrust & recoil, bow
+  // draw/release, hit flinch, death collapse).
   const PLAYER_HIP_Y = 88;
   const PLAYER_HEAD_Y = 50;            // torso-local neck pivot
   const PLAYER_SHOULDER_Y = 40;
@@ -11011,12 +11021,467 @@
     }
   }
 
+  // ---- home-grown GLB hero rig ---------------------------------------------
+  // The adventurer hero is an original, home-grown rigged GLB built from scratch
+  // by tools/blender/rs_hero_models.py (assets/models/hero/adventurer.glb, 168
+  // world px, 19 joints, 8 clips: Idle/Walk/Run/Melee/Cast/Bow/Hit/Death). The
+  // rig is cloned once per raid with SkeletonUtils.clone and driven directly
+  // through its AnimationMixer: idle/walk/run gait blends by stride speed,
+  // Melee/Cast/Bow clips sync to the combat action timer, Hit flinches blend on
+  // top, and Death plays the full collapse. Gear meshes toggle per equipped slot
+  // (helm/hood, body, legs, gloves, boots, cape, pendant, ring, quiver, shields)
+  // and are tinted by tier/set/rarity colours so the weapon, shield and armour
+  // read as the equipped loadout. Ranged weapons sling the round shield on the
+  // hero's back (skinned to the chest joint) instead of the bow arm.
+  const HERO_MODEL_ID = 'hero/adventurer';
+  const HERO_GEAR_COLOR = '#6f8fbe';
+  const HERO_GOLD = '#e8c86e';
+  const HERO_GEM = '#9ae8ff';
+  const HERO_EMBLEM = '#ffd166';
+  const HERO_IDENTITY = new THREE.Matrix4();
+  const HERO_WEAPON_PARTS = [
+    'HeroWeaponAxe', 'HeroWeaponBowLong', 'HeroWeaponBowShort', 'HeroWeaponBowStorm',
+    'HeroWeaponMace', 'HeroWeaponOrb', 'HeroWeaponScimitar', 'HeroWeaponStaff',
+    'HeroWeaponSword', 'HeroWeaponTome', 'HeroWeaponWand'
+  ];
+  // Shield rest frame (glTF root space): dome normal n = forearm direction,
+  // up u = projected forward, side v = n x u. Back mount: dome faces -X (behind
+  // the hero), shield up +Y, side +Z. R = diag(-1,1,1) . [n u v]^T.
+  const HERO_BACK_R = new THREE.Matrix3().set(
+    -0.099054, 0.990534, 0.095091,
+     0.995077, 0.098616, 0.009465,
+     0.000000, 0.095559, -0.995427
+  );
+  const HERO_SHIELD_CENTER = new THREE.Vector3(2.0, 78.5, -26.4);
+  const HERO_BACK_CENTER = new THREE.Vector3(-29.5, 106.0, 0.0);
+  const _heroV = new THREE.Vector3();
+  const _heroN = new THREE.Vector3();
+
+  function heroSlotId(def) { return (def && def.id) ? def.id : ''; }
+
+  function heroGearColor(def, fallback) {
+    if (!def) return fallback;
+    if (def.setId && RS.SETS && RS.SETS[def.setId] && RS.SETS[def.setId].color) return RS.SETS[def.setId].color;
+    if (def.tier && RS.TIERS && RS.TIERS[def.tier] && RS.TIERS[def.tier].color) return RS.TIERS[def.tier].color;
+    if (def.rarity && RS.RARITY && RS.RARITY[def.rarity] && RS.RARITY[def.rarity].color) return RS.RARITY[def.rarity].color;
+    return fallback;
+  }
+
+  function heroRarityColor(def, fallback) {
+    if (def && def.rarity && RS.RARITY && RS.RARITY[def.rarity] && RS.RARITY[def.rarity].color) return RS.RARITY[def.rarity].color;
+    return fallback;
+  }
+
+  function heroCloneMaterial(src, matMap, mats) {
+    if (!src) return null;
+    const key = src.name || src.uuid;
+    let m = matMap[key];
+    if (m) return m;
+    m = src.clone();
+    m.metalness = 0;
+    m.roughness = m.roughnessMap ? 0.9 : Math.max(0.78, Math.min(1.0, m.roughness || 1));
+    m.envMap = null;
+    m.userData.heroOrig = m.color.clone();
+    m.userData.heroTint = m.color.clone();
+    matMap[key] = m;
+    mats.push(m);
+    return m;
+  }
+
+  function heroSetTint(mat, hex) {
+    if (!mat || !mat.color) return;
+    const tint = mat.userData.heroTint || (mat.userData.heroTint = mat.color.clone());
+    if (hex) tint.setStyle(hex);
+    else tint.copy(mat.userData.heroOrig || tint);
+    mat.color.copy(tint);
+  }
+
+  function heroGemGlow(mat, intensity) {
+    if (!mat || !mat.emissive || !mat.userData.heroTint) return;
+    mat.emissive.copy(mat.userData.heroTint);
+    mat.emissiveIntensity = intensity;
+  }
+
+  // Clone a shield primitive's geometry onto the hero's back, skinned to the
+  // chest joint so it follows the torso and stays hidden unless a ranged
+  // weapon is equipped.
+  function buildHeroBackShield(sourceNode, skeleton, chestIdx, parent) {
+    const out = [];
+    if (!sourceNode) return out;
+    const meshes = [];
+    if (sourceNode.isMesh) meshes.push(sourceNode);
+    else sourceNode.traverse(function (o) { if (o.isMesh) meshes.push(o); });
+    for (let i = 0; i < meshes.length; i++) {
+      const src = meshes[i];
+      const geo = src.geometry.clone();
+      const pos = geo.attributes.position;
+      const nor = geo.attributes.normal;
+      for (let v = 0; v < pos.count; v++) {
+        _heroV.set(pos.getX(v), pos.getY(v), pos.getZ(v))
+          .sub(HERO_SHIELD_CENTER).applyMatrix3(HERO_BACK_R).add(HERO_BACK_CENTER);
+        pos.setXYZ(v, _heroV.x, _heroV.y, _heroV.z);
+        if (nor) {
+          _heroN.set(nor.getX(v), nor.getY(v), nor.getZ(v)).applyMatrix3(HERO_BACK_R).normalize();
+          nor.setXYZ(v, _heroN.x, _heroN.y, _heroN.z);
+        }
+      }
+      pos.needsUpdate = true;
+      if (nor) nor.needsUpdate = true;
+      const si = geo.attributes.skinIndex;
+      const sw = geo.attributes.skinWeight;
+      if (si) {
+        for (let v = 0; v < si.count; v++) {
+          si.setX(v, chestIdx); si.setY(v, 0); si.setZ(v, 0); si.setW(v, 0);
+        }
+        si.needsUpdate = true;
+      }
+      if (sw) {
+        for (let v = 0; v < sw.count; v++) {
+          sw.setX(v, 1); sw.setY(v, 0); sw.setZ(v, 0); sw.setW(v, 0);
+        }
+        sw.needsUpdate = true;
+      }
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      const mesh = new THREE.SkinnedMesh(geo, src.material);
+      mesh.name = (src.name || 'HeroShield') + 'Back';
+      mesh.castShadow = true;
+      mesh.receiveShadow = false;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.bindMode = 'attached';
+      mesh.bind(skeleton, HERO_IDENTITY);
+      parent.add(mesh);
+      out.push(mesh);
+    }
+    return out;
+  }
+
+  function createHeroRig(s3d) {
+    if (!RS.ModelLibrary || !RS.ModelLibrary.available) return null;
+    const base = RS.ModelLibrary.createRig(HERO_MODEL_ID);
+    if (!base || !base.root) return null;
+
+    const root = base.root;
+    root.visible = false;
+    root.frustumCulled = false;
+    s3d.dynGroup.add(root);
+
+    const parts = {};
+    const bones = {};
+    const matMap = {};
+    const mats = [];
+    const skinned = [];
+    let skeleton = null;
+    let rigNode = root;
+
+    root.traverse(function (obj) {
+      if (obj.name) {
+        if (obj.isBone) bones[obj.name] = obj;
+        else parts[obj.name] = obj;
+      }
+      if (obj.isSkinnedMesh) skinned.push(obj);
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = false;
+        if (obj.isSkinnedMesh) obj.frustumCulled = false;
+        const src = obj.material;
+        if (Array.isArray(src)) {
+          obj.material = src.map(function (m) { return heroCloneMaterial(m, matMap, mats); });
+        } else if (src) {
+          obj.material = heroCloneMaterial(src, matMap, mats);
+        }
+      }
+    });
+    if (parts.HeroRig) rigNode = parts.HeroRig;
+
+    // Share one skeleton across every skinned mesh (SkeletonUtils.clone makes a
+    // skeleton per mesh) so the renderer uploads the bone texture once per frame.
+    if (skinned.length) {
+      skeleton = skinned[0].skeleton;
+      for (let i = 1; i < skinned.length; i++) skinned[i].skeleton = skeleton;
+    }
+
+    const backShields = { round: [], kite: [] };
+    if (skeleton && bones.chest) {
+      const chestIdx = skeleton.bones.indexOf(bones.chest);
+      if (chestIdx >= 0) {
+        backShields.round = buildHeroBackShield(parts.HeroShieldRound, skeleton, chestIdx, rigNode);
+        backShields.kite = buildHeroBackShield(parts.HeroShieldKite, skeleton, chestIdx, rigNode);
+      }
+    }
+
+    // Start every clip at weight 0; updateHeroPlayer sets times and weights
+    // each frame and calls mixer.update(0) to pose the bones.
+    const actions = base.actions;
+    const clipDur = {};
+    for (const name in actions) {
+      const act = actions[name];
+      act.reset();
+      act.play();
+      act.setEffectiveWeight(0);
+      const clip = act.getClip();
+      clipDur[name] = clip && clip.duration ? clip.duration : 1;
+    }
+
+    return {
+      id: base.id,
+      isHero: true,
+      root: root,
+      mixer: base.mixer,
+      clips: base.clips,
+      actions: actions,
+      clipDur: clipDur,
+      parts: parts,
+      bones: bones,
+      matMap: matMap,
+      mats: mats,
+      backShields: backShields,
+      rigNode: rigNode,
+      weaponGemMat: matMap.WeaponGem || null,
+      weaponPart: 'HeroWeaponStaff',
+      weaponKind: 'magic',
+      weaponIcon: '',
+      weaponGlow: HERO_GEM,
+      gearWeaponId: undefined, gearWeaponIcon: undefined, gearWeaponKind: undefined, gearWeaponGlow: undefined,
+      gearHeadId: undefined, gearCapeId: undefined, gearNeckId: undefined,
+      gearBodyId: undefined, gearLegsId: undefined, gearGlovesId: undefined,
+      gearBootsId: undefined, gearRingId: undefined, gearShieldId: undefined,
+      hurtApplied: -1,
+      hitT: 0,
+      hitPrev: 0,
+      stride: 0,
+      turnTwist: 0,
+      lastTime: -1
+    };
+  }
+
+  function applyHeroGear(rig, player) {
+    const gd = (player && player.gearDefs) || {};
+    const wdef = (player && player.weapon && player.weapon.def) || gd.weapon || null;
+    const head = gd.head || null;
+    const cape = gd.cape || null;
+    const neck = gd.neck || null;
+    const body = gd.body || (player && player.armorDef) || null;
+    const legs = gd.legs || null;
+    const gloves = gd.gloves || null;
+    const boots = gd.boots || null;
+    const ring = gd.ring || null;
+    const shield = gd.shield || (player && player.shieldDef) || null;
+
+    const wkind = (wdef && wdef.kind) || 'magic';
+    const wicon = (wdef && wdef.icon) || '';
+    const wglow = (wdef && wdef.glow) || HERO_GEM;
+
+    // Gear signature: _ensurePlayerRig re-applies tints/visibility on change.
+    rig.gearWeaponId = heroSlotId(wdef);
+    rig.gearWeaponIcon = wicon;
+    rig.gearWeaponKind = wkind;
+    rig.gearWeaponGlow = wglow;
+    rig.gearHeadId = heroSlotId(head);
+    rig.gearCapeId = heroSlotId(cape);
+    rig.gearNeckId = heroSlotId(neck);
+    rig.gearBodyId = heroSlotId(body);
+    rig.gearLegsId = heroSlotId(legs);
+    rig.gearGlovesId = heroSlotId(gloves);
+    rig.gearBootsId = heroSlotId(boots);
+    rig.gearRingId = heroSlotId(ring);
+    rig.gearShieldId = heroSlotId(shield);
+
+    const parts = rig.parts;
+    const mats = rig.matMap;
+    const back = rig.backShields;
+
+    function vis(name, on) { const p = parts[name]; if (p) p.visible = on; }
+
+    // ---- visibility ---------------------------------------------------------
+    const hooded = !!head && (head.icon === 'hood' ||
+      (head.tier && RS.TIERS && RS.TIERS[head.tier] && RS.TIERS[head.tier].family === 'robe'));
+    vis('HeroGearArmor', !!body);
+    vis('HeroGearLegs', !!legs);
+    vis('HeroGearGloves', !!gloves);
+    vis('HeroGearBoots', !!boots);
+    vis('HeroGearCape', !!cape);
+    vis('HeroGearPendant', !!neck);
+    vis('HeroGearRing', !!ring);
+    vis('HeroGearHelm', !!head && !hooded);
+    vis('HeroGearHood', !!head && hooded);
+    vis('HeroHair', !head);
+    vis('HeroGearQuiver', wkind === 'ranged');
+
+    // ---- weapon mesh --------------------------------------------------------
+    let weaponPart = 'HeroWeaponStaff';
+    if (wicon === 'sword') weaponPart = 'HeroWeaponSword';
+    else if (wicon === 'scimitar') weaponPart = 'HeroWeaponScimitar';
+    else if (wicon === 'axe') weaponPart = 'HeroWeaponAxe';
+    else if (wicon === 'mace') weaponPart = 'HeroWeaponMace';
+    else if (wicon === 'wand' || wicon === 'wand_glacial') weaponPart = 'HeroWeaponWand';
+    else if (wicon === 'orb') weaponPart = 'HeroWeaponOrb';
+    else if (wicon === 'staff' || wicon === 'staff_inferno' || wicon === 'staff_void' || wicon === 'staff_tempest') weaponPart = 'HeroWeaponStaff';
+    else if (wicon === 'tome' || wicon === 'tome_ruin') weaponPart = 'HeroWeaponTome';
+    else if (wicon === 'shortbow') weaponPart = 'HeroWeaponBowShort';
+    else if (wicon === 'longbow') weaponPart = 'HeroWeaponBowLong';
+    else if (wicon === 'stormbow') weaponPart = 'HeroWeaponBowStorm';
+    else if (wkind === 'ranged') weaponPart = 'HeroWeaponBowShort';
+    else if (wkind === 'melee') weaponPart = 'HeroWeaponSword';
+    for (let i = 0; i < HERO_WEAPON_PARTS.length; i++) {
+      const wp = HERO_WEAPON_PARTS[i];
+      vis(wp, wp === weaponPart);
+    }
+    rig.weaponPart = weaponPart;
+    rig.weaponKind = wkind;
+    rig.weaponIcon = wicon;
+    rig.weaponGlow = wglow;
+
+    // ---- shields ------------------------------------------------------------
+    // Melee carries the kite shield on the left forearm, magic the round shield;
+    // ranged weapons sling the round shield on the hero's back (chest-skinned).
+    const hasShield = !!shield;
+    vis('HeroShieldKite', hasShield && wkind === 'melee');
+    vis('HeroShieldRound', hasShield && wkind !== 'melee' && wkind !== 'ranged');
+    const backOn = hasShield && wkind === 'ranged';
+    for (let i = 0; i < back.round.length; i++) back.round[i].visible = backOn;
+    for (let i = 0; i < back.kite.length; i++) back.kite[i].visible = false;
+
+    // ---- tint palette -------------------------------------------------------
+    const bodyCol = body ? heroGearColor(body, HERO_GEAR_COLOR) : HERO_GEAR_COLOR;
+    const capeCol = cape ? heroGearColor(cape, '#b63f4f') : '#b63f4f';
+    const headCol = head ? heroGearColor(head, bodyCol) : bodyCol;
+    const shieldCol = shield ? heroGearColor(shield, bodyCol) : bodyCol;
+
+    heroSetTint(mats.Armor, bodyCol);
+    heroSetTint(mats.ArmorAccent, shadeHex(bodyCol, 0.30));
+    heroSetTint(mats.ArmorTrim, HERO_GOLD);
+    heroSetTint(mats.ArmorGem, body ? heroRarityColor(body, '#ffcf6a') : '#ffcf6a');
+    heroSetTint(mats.LegsPlate, legs ? heroGearColor(legs, bodyCol) : bodyCol);
+    heroSetTint(mats.GlovesPlate, gloves ? heroGearColor(gloves, bodyCol) : bodyCol);
+    heroSetTint(mats.BootsPlate, boots ? heroGearColor(boots, bodyCol) : bodyCol);
+    heroSetTint(mats.HelmMetal, headCol);
+    heroSetTint(mats.HelmCloth, shadeHex(head ? heroGearColor(head, '#4668c4') : '#4668c4', 0.18));
+    heroSetTint(mats.Cloak, cape ? shadeHex(capeCol, -0.14) : '#2c7d55');
+    heroSetTint(mats.CloakTrim, HERO_GOLD);
+    heroSetTint(mats.CapeCloth, capeCol);
+    heroSetTint(mats.CapeTrim, HERO_GOLD);
+    heroSetTint(mats.PendantMetal, HERO_GOLD);
+    heroSetTint(mats.PendantGem, neck ? heroRarityColor(neck, HERO_GEM) : HERO_GEM);
+    heroSetTint(mats.RingMetal, HERO_GOLD);
+    heroSetTint(mats.RingGem, ring ? heroRarityColor(ring, HERO_EMBLEM) : HERO_EMBLEM);
+
+    // Weapons: tiered gear takes the tier/set colour on the metal with gold
+    // accents and the weapon's glow on the gem; un-tiered implements read as
+    // rarity-tinted metal with a rarity accent and glow gem.
+    const wTier = !!(wdef && (wdef.setId || wdef.tier));
+    const wCol = wdef ? heroGearColor(wdef, null) : null;
+    const wRar = heroRarityColor(wdef, null);
+    heroSetTint(mats.WeaponMetal, wTier ? (wCol || '#cdd6e0') : shadeHex(wRar || '#cdd6e0', 0.35));
+    heroSetTint(mats.WeaponAccent, wTier ? HERO_GOLD : (wRar || HERO_GOLD));
+    heroSetTint(mats.WeaponGem, wglow);
+    heroSetTint(mats.ArrowMetal, '#cdd6e0');
+    heroSetTint(mats.WeaponWood, null);
+    heroSetTint(mats.BowWood, null);
+    heroSetTint(mats.BowString, null);
+    heroSetTint(mats.QuiverLeather, null);
+
+    heroSetTint(mats.ShieldPlate, shieldCol);
+    heroSetTint(mats.ShieldTrim, HERO_GOLD);
+    heroSetTint(mats.ShieldEmblem, shield ? heroRarityColor(shield, HERO_EMBLEM) : HERO_EMBLEM);
+
+    // ---- gem glow -----------------------------------------------------------
+    heroGemGlow(mats.ArmorGem, 0.20);
+    heroGemGlow(mats.ShieldEmblem, 0.20);
+    heroGemGlow(mats.PendantGem, 0.24);
+    heroGemGlow(mats.RingGem, 0.24);
+    heroGemGlow(mats.WeaponGem, 0.32);
+    rig.weaponGemMat = mats.WeaponGem || null;
+
+    rig.hurtApplied = -1;
+  }
+
+  function heroGearChanged(rig, player) {
+    const gd = (player && player.gearDefs) || {};
+    const wdef = (player && player.weapon && player.weapon.def) || gd.weapon || null;
+    const head = gd.head || null;
+    const cape = gd.cape || null;
+    const neck = gd.neck || null;
+    const body = gd.body || (player && player.armorDef) || null;
+    const legs = gd.legs || null;
+    const gloves = gd.gloves || null;
+    const boots = gd.boots || null;
+    const ring = gd.ring || null;
+    const shield = gd.shield || (player && player.shieldDef) || null;
+    return heroSlotId(wdef) !== rig.gearWeaponId ||
+      ((wdef && wdef.icon) || '') !== rig.gearWeaponIcon ||
+      ((wdef && wdef.kind) || 'magic') !== rig.gearWeaponKind ||
+      ((wdef && wdef.glow) || HERO_GEM) !== rig.gearWeaponGlow ||
+      heroSlotId(head) !== rig.gearHeadId ||
+      heroSlotId(cape) !== rig.gearCapeId ||
+      heroSlotId(neck) !== rig.gearNeckId ||
+      heroSlotId(body) !== rig.gearBodyId ||
+      heroSlotId(legs) !== rig.gearLegsId ||
+      heroSlotId(gloves) !== rig.gearGlovesId ||
+      heroSlotId(boots) !== rig.gearBootsId ||
+      heroSlotId(ring) !== rig.gearRingId ||
+      heroSlotId(shield) !== rig.gearShieldId;
+  }
+
+  // Release the hand-built fallback rig's per-instance geometry (cached weapon
+  // template geometries are shared across rigs and stay alive).
+  function disposeFallbackRig(fb) {
+    if (!fb) return;
+    if (fb.weaponObj) {
+      disposePlayerWeapon(fb.weaponObj);
+      fb.weaponObj = null;
+    }
+    const shared = [];
+    for (const key in PLAYER_WEAPON_CACHE) {
+      const tpl = PLAYER_WEAPON_CACHE[key];
+      if (tpl && tpl.geo) shared.push(tpl.geo);
+      if (tpl && tpl.float && tpl.float.geo) shared.push(tpl.float.geo);
+    }
+    fb.root.traverse(function (obj) {
+      if (!obj.isMesh || !obj.geometry) return;
+      const g = obj.geometry;
+      if (shared.indexOf(g) >= 0) return;
+      if (g._rsDisposed) return;
+      g._rsDisposed = true;
+      g.dispose();
+    });
+  }
+
   Scene3D.prototype._ensurePlayerRig = function (player) {
     let rig = this.playerRig;
     if (!rig) {
+      rig = createHeroRig(this);
+      if (rig) {
+        this.playerRig = rig;
+        applyHeroGear(rig, player);
+        return rig;
+      }
       rig = createPlayerRig(this);
       this.playerRig = rig;
+    } else if (!rig.isHero) {
+      // Upgrade the hand-built fallback to the home-grown GLB hero as soon as
+      // the model settles (createHeroRig returns null while it is loading).
+      const hero = createHeroRig(this);
+      if (hero) {
+        const fb = rig;
+        hero.lastTime = fb.lastTime;
+        hero.stride = fb.stride;
+        hero.turnTwist = fb.turnTwist;
+        if (fb.root.parent) fb.root.parent.remove(fb.root);
+        disposeFallbackRig(fb);
+        rig = hero;
+        this.playerRig = rig;
+        applyHeroGear(rig, player);
+        return rig;
+      }
     }
+
+    if (rig.isHero) {
+      if (heroGearChanged(rig, player)) applyHeroGear(rig, player);
+      return rig;
+    }
+
     const wdef = (player && player.weapon && player.weapon.def) || null;
     const adef = (player && player.armorDef) ? player.armorDef : null;
     const sdef = (player && player.shieldDef) ? player.shieldDef : null;
@@ -11034,6 +11499,114 @@
     }
     return rig;
   };
+
+  // Drive the GLB hero's AnimationMixer for one frame: gait blend by stride,
+  // one-shot action clip synced to the combat action timer, hit flinch overlay
+  // and death collapse; hurt tint and gem glow are applied to the cloned
+  // materials. `mixer.update(0)` evaluates each active action at its own
+  // action.time so clip times are set explicitly and weights drive the blend.
+  function updateHeroPlayer(r, player, time, dt, dead, actionName, elapsed, dur) {
+    const acts = r.actions;
+    const durs = r.clipDur;
+    const stride = clamp(r.stride, 0, 1.5);
+    const moveW = smooth01(clamp(stride / 0.45, 0, 1));
+    const runW = smooth01(clamp((stride - 0.85) / 0.55, 0, 1));
+    const idleW = 1 - moveW;
+    const walkW = moveW * (1 - runW);
+    const runWt = moveW * runW;
+
+    let actClip = null, actW = 0, actTime = 0;
+    let hitW = 0, hitTime = 0;
+    let deathW = 0, deathTime = 0;
+    let restW = 1;
+
+    if (dead) {
+      const dt0 = player.deathT || 0;
+      deathW = smooth01(clamp(dt0 / 0.10, 0, 1));
+      deathTime = clamp(dt0, 0, durs.Death || 0.5);
+      restW = 1 - deathW;
+      r.hitT = 0;
+      r.hitPrev = 0;
+    } else {
+      if (actionName === 'melee') actClip = 'Melee';
+      else if (actionName === 'cast') actClip = (r.weaponKind === 'ranged') ? 'Bow' : 'Cast';
+      if (actClip) {
+        const clipDur = durs[actClip] || 0.4667;
+        const fadeIn = smooth01(clamp(elapsed / 0.06, 0, 1));
+        const fadeOut = smooth01(clamp((dur - elapsed) / 0.07, 0, 1));
+        actW = fadeIn * fadeOut;
+        actTime = Math.min(elapsed, clipDur);
+      }
+
+      // Hit flinch: a new hit (hitAnimT jumping up) restarts the Hit clip;
+      // the clip plays at 1x and fades out at its tail.
+      const hitNow = player.hitAnimT || 0;
+      if (hitNow > 0 && hitNow > r.hitPrev + 0.03) r.hitT = 0.001;
+      r.hitPrev = hitNow;
+      if (r.hitT > 0) {
+        r.hitT += dt;
+        const hitDur = durs.Hit || 0.2667;
+        if (r.hitT >= hitDur) {
+          r.hitT = 0;
+        } else {
+          hitTime = r.hitT;
+          hitW = smooth01(clamp(r.hitT / 0.04, 0, 1)) * smooth01(clamp((hitDur - r.hitT) / 0.07, 0, 1));
+        }
+      }
+
+      if (actW + hitW > 1) {
+        const s = actW + hitW;
+        actW /= s;
+        hitW /= s;
+      }
+      restW = 1 - actW - hitW;
+    }
+
+    const baseW = restW;
+    const idleDur = durs.Idle || 2.0;
+    const walkDur = durs.Walk || 1.0;
+    const runDur = durs.Run || 0.6667;
+    const gaitPhase = (player.walkPhase || 0) / TAU;
+    const gaitFrac = gaitPhase - Math.floor(gaitPhase);
+    const tIdle = ((time % idleDur) + idleDur) % idleDur;
+
+    const A = acts.Idle, W = acts.Walk, R = acts.Run;
+    if (A) { A.time = tIdle; A.setEffectiveWeight(idleW * baseW); }
+    if (W) { W.time = gaitFrac * walkDur; W.setEffectiveWeight(walkW * baseW); }
+    if (R) { R.time = gaitFrac * runDur; R.setEffectiveWeight(runWt * baseW); }
+    if (acts.Melee) acts.Melee.setEffectiveWeight(actClip === 'Melee' ? actW : 0);
+    if (acts.Cast) acts.Cast.setEffectiveWeight(actClip === 'Cast' ? actW : 0);
+    if (acts.Bow) acts.Bow.setEffectiveWeight(actClip === 'Bow' ? actW : 0);
+    if (actClip === 'Melee') acts.Melee.time = actTime;
+    else if (actClip === 'Cast') acts.Cast.time = actTime;
+    else if (actClip === 'Bow') acts.Bow.time = actTime;
+    const H = acts.Hit;
+    if (H) { H.time = hitTime; H.setEffectiveWeight(hitW); }
+    const D = acts.Death;
+    if (D) { D.time = deathTime; D.setEffectiveWeight(deathW); }
+
+    r.mixer.update(0);
+
+    // Hurt tint (red flash) across every cloned hero material.
+    const hurt = dead ? 0 : clamp((player.hurtFlash || 0) * 1.1, 0, 1);
+    if (Math.abs(hurt - r.hurtApplied) > 0.004) {
+      r.hurtApplied = hurt;
+      const k = 1 - hurt * 0.45;
+      for (let i = 0; i < r.mats.length; i++) {
+        const m = r.mats[i];
+        if (!m.color || !m.userData.heroTint) continue;
+        const t = m.userData.heroTint;
+        m.color.r = t.r;
+        m.color.g = t.g * k;
+        m.color.b = t.b * k;
+      }
+    }
+    // Weapon gem glow pulse with the weapon flash.
+    if (r.weaponGemMat) {
+      const flash = (player.weapon && player.weapon.flash) || 0;
+      r.weaponGemMat.emissiveIntensity = dead ? 0.08 : 0.28 + flash * 1.8;
+    }
+  }
 
   // Right-arm IK for the bow draw: place the drawing wrist on the string nock.
   function solvePlayerArmIK(shoulderPos, target, upper, fore, hint, outShoulder, outElbow) {
@@ -11854,8 +12427,9 @@
       }
     };
 
-    // The articulated player rig is built lazily on first raid render (see
-    // _ensurePlayerRig) so title mode never builds it.
+    // The player rig (GLB hero, or the hand-built fallback while it loads) is
+    // built lazily on first raid render (see _ensurePlayerRig) so title mode
+    // never builds it.
     s3d.playerRig = null;
 
     s3d.enemyRigs = {};
@@ -11871,6 +12445,8 @@
     // authored origins keep hinges, overlays and floating pieces aligned with
     // the `_updateContainers` transforms.
     if (RS.ModelLibrary && RS.ModelLibrary.available) {
+      // Warm the home-grown hero GLB so the rig swaps in as soon as it settles.
+      RS.ModelLibrary.load(HERO_MODEL_ID);
       for (const key in CONTAINER_MODEL_IDS) {
         const mesh = s3d.dyn[key];
         if (!mesh) continue;
@@ -12044,6 +12620,10 @@
     'props/journal_book': 'props/journal_book.glb',
     'props/crystal_shrine_base': 'props/crystal_shrine_base.glb',
     'props/crystal_cluster': 'props/crystal_cluster.glb',
+    // Home-grown rigged hero (tools/blender/rs_hero_models.py; 168 world px,
+    // 8 clips Idle/Walk/Run/Melee/Cast/Bow/Hit/Death; hero_atlas.png +
+    // hero_normal.png). Cloned once per raid and driven by its AnimationMixer.
+    'hero/adventurer': 'hero/adventurer.glb',
     'characters/mage': 'characters/mage.glb',
     'characters/knight': 'characters/knight.glb',
     'characters/rogue': 'characters/rogue.glb',
@@ -13564,6 +14144,15 @@
       dur = player.actionDur || 0.44;
       elapsed = Math.max(0, dur - player.actionT);
       p = clamp(elapsed / dur, 0, 1);
+    }
+
+    // ---- home-grown GLB hero ------------------------------------------------
+    // The rig is driven by its AnimationMixer: gait blend by stride, action
+    // clip synced to the combat timer, hit flinch overlay and death collapse.
+    if (r.isHero) {
+      r.root.quaternion.setFromAxisAngle(_Y, -(angle + r.turnTwist));
+      updateHeroPlayer(r, player, time, dt, dead, actionName, elapsed, dur);
+      return;
     }
 
     const wobj = r.weaponObj;

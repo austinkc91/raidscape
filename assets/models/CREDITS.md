@@ -87,6 +87,37 @@ This writes the 26 `.glb` files, the atlas/normal textures plus
 fire-anchor and footprint values). `--no-export` writes the textures and previews only;
 `--atlas-only` regenerates the textures without building models.
 
+## Home-grown player hero (no external assets)
+
+The rigged player hero under `assets/models/hero/adventurer.glb` is an **original, home-grown model**
+built from scratch for Raidscape by the headless Blender generator
+`tools/blender/rs_hero_models.py`. It is a 19-joint, 8-clip (`Idle`, `Walk`, `Run`, `Melee`,
+`Cast`, `Bow`, `Hit`, `Death`) adventurer (~168 world units tall) with skin-bound, smooth-shaded
+geometry for the body, hooded cloak, hood/helm, armour, boots, gloves, cape, pendant, ring, quiver,
+kite/round shields (plus a back-mounted round shield for bows) and weapons for the magic (wand,
+orb, staff, tome), melee (sword, scimitar, axe, mace) and ranged (short, long and storm bows)
+families. The generator paints a shared 1024×1024 4×4 texture atlas
+(`assets/models/hero/hero_atlas.png` — cloth, skin, hair, leather, armour plate, trim, gold, gems,
+wood, metal, bow string and arrow metal cells) with a matching tangent-space normal map
+(`assets/models/hero/hero_normal.png`), builds the meshes, normals and per-vertex tints
+procedurally, and hand-assembles the `.glb` (base-colour + normal textures, `doubleSided`,
+metallic 0, roughness 0.78–0.97, 37 matte materials, ~57.9k triangles). In the game the rig is
+cloned with `THREE.SkeletonUtils.clone()` and its gear parts are toggled and tinted to match the
+equipped loadout (`createHeroRig`/`applyHeroGear` in `js/scene3d.js`); the hand-built articulated
+wizard rig remains as the fallback while the GLB loads.
+
+Rebuild it with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_hero_models.py --
+# optional: --previews /tmp/rs_hero/previews  --size 640  --no-export  --atlas-only
+```
+
+This writes `assets/models/hero/adventurer.glb`, the atlas/normal textures plus
+`assets/models/hero/manifest.json` (bounds, joint/clip counts and triangle totals). `--no-export`
+writes the textures and previews only; `--atlas-only` regenerates the textures without building the
+model.
+
 ## CC0 staged characters and enemies
 
 The remaining staged models (rigged characters and rigged enemies) are built from the CC0 catalog
@@ -94,7 +125,8 @@ at `~/raidscape-loop/assets-cc0/` with the headless Blender pipeline in
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
 `assets/models/manifest.json` records the source, bounds and processing options for each model and
-mirrors the home-grown nature, building and props manifests.
+mirrors the home-grown nature, building, props and hero manifests. The player hero is not a staged
+CC0 model; it is home-grown and covered by the section above.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
 `~/raidscape-loop/assets-cc0/licenses/` for the full license texts.
@@ -117,5 +149,5 @@ Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, a
 (recolour, texture palette/desize, animation trimming, decimation, joining, scale/re-origin).
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
 (or `STRUCT_MODEL_IDS`, or `CONTAINER_MODEL_IDS`) in `js/scene3d.js` and in the `sw.js` precache
-list. Note that `tools/blender/assets.json` contains no nature, building or props entries, so the
-catalog batch cannot overwrite the home-grown nature, building or prop GLBs.
+list. Note that `tools/blender/assets.json` contains no nature, building, props or hero entries, so
+the catalog batch cannot overwrite the home-grown nature, building, prop or hero GLBs.
