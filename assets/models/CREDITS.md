@@ -9,20 +9,24 @@ The nature models under `assets/models/nature/` (trees, bushes, flowering bushes
 mushrooms, reeds, grass tufts/clumps, flower sprigs/patches, pebbles, shore rocks, boulders,
 cliff outcrops and fallen logs) are **original, home-grown models** built from scratch for
 Raidscape by the headless Blender generator `tools/blender/rs_nature_models.py`. They are not
-derived from any downloaded asset pack. The generator paints a shared 512×512 4×4 texture atlas
-(`assets/models/nature/nature_atlas.png` — bark, pine needles, oak leaves, stone, moss, wood,
-petals, mushroom, reed, grass, crystal, shore stone, pebbles) and builds each model's mesh,
-normals and per-vertex tints procedurally, then assembles the `.glb` by hand.
+derived from any downloaded asset pack. The generator paints a shared 1024×1024 4×4 texture atlas
+(`assets/models/nature/nature_atlas.png` — bark, pale bark, pine needles, oak leaves, stone, moss,
+wood, petals, mushroom, reed, grass, crystal, shore stone, pebbles) with a matching tangent-space
+normal map (`assets/models/nature/nature_normal.png`), and builds each model's smooth-shaded mesh
+(ridged bark tubes, leaf-card foliage fans, needle-fringed pine boughs, hexagonal crystal prisms,
+moss cushions and grass blades), normals and per-vertex tints procedurally, then assembles the
+`.glb` by hand (base-colour + normal textures, `doubleSided`, metallic 0, roughness 0.88).
 
 Rebuild them with Blender 5.x:
 
 ```sh
 blender --background --python tools/blender/rs_nature_models.py --
-# optional: --only tree_pine,bush  --previews /tmp/rs_nature/previews  --size 640  --atlas-only
+# optional: --only tree_pine,bush  --previews /tmp/rs_nature/previews  --size 640  --no-export  --atlas-only
 ```
 
-This writes the 19 `.glb` files plus `assets/models/nature/manifest.json` (bounds, triangle
-counts, canopy descriptors).
+This writes the 19 `.glb` files, the atlas/normal textures plus `assets/models/nature/manifest.json`
+(bounds, triangle counts, canopy descriptors). `--no-export` writes the textures and previews only;
+`--atlas-only` regenerates the textures without building models.
 
 ## CC0 staged models
 

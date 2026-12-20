@@ -7,83 +7,86 @@
       "name": "nature/tree_pine",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/tree_pine.glb",
-      "bytes": 92928,
+      "bytes": 350420,
       "rigged": false,
       "homegrown": true,
-      "vertices": 2046,
-      "tris": 2227,
+      "vertices": 7628,
+      "tris": 7656,
       "bounds": {
         "min": [
-          -83.8,
-          -4.5,
-          -98.7
+          -94.8,
+          -10.9,
+          -108.1
         ],
         "max": [
-          91.8,
-          644.9,
-          89.8
+          104.4,
+          666.3,
+          96.3
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "canopy_y": 431.05632595788865,
-        "canopy_r": 124.01714634246827,
-        "height": 648.0
+        "canopy_y": 395.5706714327677,
+        "canopy_r": 110.81451007483892,
+        "height": 690.0
       }
     },
     {
       "name": "nature/tree_pine2",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/tree_pine2.glb",
-      "bytes": 81732,
+      "bytes": 305800,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1791,
-      "tris": 1969,
+      "vertices": 6634,
+      "tris": 6820,
       "bounds": {
         "min": [
-          -61.2,
-          -4.5,
-          -84.3
+          -78.7,
+          -8.8,
+          -93.4
         ],
         "max": [
-          68.5,
-          714.2,
-          75.3
+          93.3,
+          657.3,
+          83.9
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "canopy_y": 504.02679713567096,
-        "canopy_r": 99.15510453033448,
-        "height": 714.0
+        "canopy_y": 398.32906388260915,
+        "canopy_r": 97.92012768171219,
+        "height": 690.0
       }
     },
     {
       "name": "nature/tree_oak",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/tree_oak.glb",
-      "bytes": 71488,
+      "bytes": 382120,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1516,
-      "tris": 1860,
+      "vertices": 8731,
+      "tris": 8880,
       "bounds": {
         "min": [
-          -205.5,
-          -4.7,
-          -191.7
+          -222.2,
+          -15.3,
+          -233.4
         ],
         "max": [
-          201.5,
-          580.7,
-          193.7
+          222.8,
+          589.3,
+          230.5
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "canopy_y": 386.5178140454538,
-        "canopy_r": 216.6801095776847,
+        "canopy_y": 392.4878290542315,
+        "canopy_r": 207.25943030565125,
         "height": 566.0
       }
     },
@@ -91,27 +94,28 @@
       "name": "nature/tree_dead",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/tree_dead.glb",
-      "bytes": 57708,
+      "bytes": 115596,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1240,
-      "tris": 1397,
+      "vertices": 2377,
+      "tris": 3366,
       "bounds": {
         "min": [
-          -131.9,
-          -6.2,
-          -90.2
+          -125.5,
+          -14.5,
+          -96.3
         ],
         "max": [
-          125.8,
-          386.1,
-          91.2
+          121.9,
+          387.6,
+          99.4
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "canopy_y": 369.1257860364583,
-        "canopy_r": 153.51290282980074,
+        "canopy_y": 325.3855265376959,
+        "canopy_r": 148.4955899164154,
         "height": 399.6
       }
     },
@@ -119,27 +123,28 @@
       "name": "nature/tree_dead_giant",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/tree_dead_giant.glb",
-      "bytes": 69588,
+      "bytes": 134832,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1498,
-      "tris": 1716,
+      "vertices": 2759,
+      "tris": 4036,
       "bounds": {
         "min": [
-          -260.2,
-          -11.2,
-          -197.3
+          -248.5,
+          -35.6,
+          -207.4
         ],
         "max": [
-          250.8,
-          578.7,
-          194.0
+          244.4,
+          581.7,
+          208.2
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "canopy_y": 568.7935196419133,
-        "canopy_r": 283.21857208958204,
+        "canopy_y": 494.8808988422097,
+        "canopy_r": 274.4934896693434,
         "height": 615.5
       }
     },
@@ -147,24 +152,25 @@
       "name": "nature/boulder",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/boulder.glb",
-      "bytes": 23892,
+      "bytes": 111068,
       "rigged": false,
       "homegrown": true,
-      "vertices": 517,
-      "tris": 496,
+      "vertices": 2301,
+      "tris": 3092,
       "bounds": {
         "min": [
-          -197.5,
-          -28.5,
-          -161.3
+          -153.4,
+          -11.7,
+          -123.9
         ],
         "max": [
-          202.6,
-          212.2,
-          173.5
+          154.1,
+          177.9,
+          129.2
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 198.0
       }
@@ -173,76 +179,79 @@
       "name": "nature/rock_small",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/rock_small.glb",
-      "bytes": 6108,
+      "bytes": 25936,
       "rigged": false,
       "homegrown": true,
-      "vertices": 106,
-      "tris": 86,
+      "vertices": 511,
+      "tris": 704,
       "bounds": {
         "min": [
-          -16.7,
-          -0.5,
-          -15.0
+          -18.4,
+          -1.0,
+          -15.9
         ],
         "max": [
-          19.8,
-          15.3,
-          13.1
+          20.7,
+          15.8,
+          15.2
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "height": 17.0
+        "height": 18.0
       }
     },
     {
       "name": "nature/shore_rock",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/shore_rock.glb",
-      "bytes": 14412,
+      "bytes": 53096,
       "rigged": false,
       "homegrown": true,
-      "vertices": 295,
-      "tris": 276,
+      "vertices": 1082,
+      "tris": 1476,
       "bounds": {
         "min": [
-          -50.7,
-          -6.2,
-          -36.3
+          -57.2,
+          -4.0,
+          -47.1
         ],
         "max": [
-          43.3,
-          49.5,
-          45.2
+          50.0,
+          63.0,
+          48.3
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "height": 46.0
+        "height": 52.0
       }
     },
     {
       "name": "nature/cliff_outcrop",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/cliff_outcrop.glb",
-      "bytes": 79504,
+      "bytes": 197192,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1809,
-      "tris": 1202,
+      "vertices": 4021,
+      "tris": 6030,
       "bounds": {
         "min": [
-          -180.9,
-          -27.2,
-          -123.8
+          -187.4,
+          -17.0,
+          -122.5
         ],
         "max": [
-          173.4,
-          296.5,
-          120.0
+          179.8,
+          345.4,
+          145.8
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 298.0
       }
@@ -251,51 +260,53 @@
       "name": "nature/fallen_log",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/fallen_log.glb",
-      "bytes": 15284,
+      "bytes": 73156,
       "rigged": false,
       "homegrown": true,
-      "vertices": 306,
-      "tris": 328,
+      "vertices": 1539,
+      "tris": 1720,
       "bounds": {
         "min": [
-          -68.4,
-          -4.8,
-          -18.1
+          -77.3,
+          -3.6,
+          -19.0
         ],
         "max": [
-          79.9,
-          59.0,
-          23.7
+          82.6,
+          60.2,
+          25.7
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "height": 49.0,
-        "length": 136.0
+        "height": 54.0,
+        "length": 144.0
       }
     },
     {
       "name": "nature/bush",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/bush.glb",
-      "bytes": 24792,
+      "bytes": 72404,
       "rigged": false,
       "homegrown": true,
-      "vertices": 519,
-      "tris": 547,
+      "vertices": 1656,
+      "tris": 1530,
       "bounds": {
         "min": [
-          -48.6,
-          2.3,
-          -40.4
+          -74.8,
+          2.5,
+          -68.2
         ],
         "max": [
-          50.1,
-          66.7,
-          44.9
+          77.7,
+          66.9,
+          55.7
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 63.0
       }
@@ -304,24 +315,25 @@
       "name": "nature/flower_bush",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/flower_bush.glb",
-      "bytes": 54796,
+      "bytes": 196024,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1202,
-      "tris": 1058,
+      "vertices": 4356,
+      "tris": 4530,
       "bounds": {
         "min": [
-          -46.0,
+          -74.8,
           2.5,
-          -33.6
+          -68.2
         ],
         "max": [
-          45.1,
-          66.0,
-          36.3
+          77.7,
+          66.9,
+          55.7
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 63.0
       }
@@ -330,24 +342,25 @@
       "name": "nature/flower_patch",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/flower_patch.glb",
-      "bytes": 62424,
+      "bytes": 81344,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1408,
-      "tris": 1275,
+      "vertices": 1742,
+      "tris": 1996,
       "bounds": {
         "min": [
-          -23.7,
+          -24.0,
           0.3,
-          -14.1
+          -15.4
         ],
         "max": [
-          17.2,
-          39.9,
-          19.8
+          25.6,
+          39.7,
+          20.3
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 49.0
       }
@@ -356,50 +369,52 @@
       "name": "nature/fern",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/fern.glb",
-      "bytes": 48504,
+      "bytes": 63884,
       "rigged": false,
       "homegrown": true,
-      "vertices": 1129,
-      "tris": 939,
+      "vertices": 1486,
+      "tris": 1296,
       "bounds": {
         "min": [
-          -27.5,
-          -2.1,
-          -28.6
+          -33.1,
+          -1.8,
+          -35.5
         ],
         "max": [
-          29.2,
-          38.4,
-          31.5
+          34.1,
+          36.8,
+          35.2
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "height": 39.0
+        "height": 40.0
       }
     },
     {
       "name": "nature/mushroom",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/mushroom.glb",
-      "bytes": 20488,
+      "bytes": 84808,
       "rigged": false,
       "homegrown": true,
-      "vertices": 421,
-      "tris": 402,
+      "vertices": 1728,
+      "tris": 2508,
       "bounds": {
         "min": [
-          -19.1,
-          -2.0,
+          -20.3,
+          -1.6,
           -17.0
         ],
         "max": [
-          18.6,
-          38.8,
-          17.7
+          20.8,
+          38.6,
+          17.8
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 40.0
       }
@@ -408,24 +423,25 @@
       "name": "nature/reed",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/reed.glb",
-      "bytes": 23956,
+      "bytes": 50676,
       "rigged": false,
       "homegrown": true,
-      "vertices": 499,
-      "tris": 543,
+      "vertices": 996,
+      "tris": 1542,
       "bounds": {
         "min": [
-          -20.7,
+          -36.7,
           -2.5,
-          -18.3
+          -34.0
         ],
         "max": [
-          24.2,
-          100.5,
-          19.2
+          41.9,
+          120.0,
+          30.6
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 101.0
       }
@@ -434,50 +450,52 @@
       "name": "nature/grass_tuft",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/grass_tuft.glb",
-      "bytes": 5240,
+      "bytes": 11268,
       "rigged": false,
       "homegrown": true,
-      "vertices": 96,
-      "tris": 62,
+      "vertices": 212,
+      "tris": 200,
       "bounds": {
         "min": [
-          -11.4,
-          -1.1,
-          -11.5
+          -15.5,
+          -1.2,
+          -17.0
         ],
         "max": [
-          12.2,
-          29.0,
-          14.5
+          19.1,
+          21.0,
+          18.2
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "height": 31.0
+        "height": 32.0
       }
     },
     {
       "name": "nature/grass_clump",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/grass_clump.glb",
-      "bytes": 7268,
+      "bytes": 14856,
       "rigged": false,
       "homegrown": true,
-      "vertices": 145,
-      "tris": 105,
+      "vertices": 292,
+      "tris": 264,
       "bounds": {
         "min": [
-          -17.2,
-          -1.2,
-          -18.4
+          -21.8,
+          -1.4,
+          -25.2
         ],
         "max": [
-          20.7,
-          41.5,
-          21.5
+          27.8,
+          32.0,
+          26.4
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
         "height": 46.0
       }
@@ -486,26 +504,27 @@
       "name": "nature/flower_sprig",
       "src": "tools/blender/rs_nature_models.py",
       "dst": "assets/models/nature/flower_sprig.glb",
-      "bytes": 33304,
+      "bytes": 43988,
       "rigged": false,
       "homegrown": true,
-      "vertices": 736,
-      "tris": 663,
+      "vertices": 925,
+      "tris": 1058,
       "bounds": {
         "min": [
-          -13.0,
-          -1.3,
-          -7.3
+          -14.3,
+          -0.7,
+          -8.7
         ],
         "max": [
-          11.4,
-          32.4,
-          14.9
+          11.7,
+          32.1,
+          15.3
         ]
       },
       "texture": "assets/models/nature/nature_atlas.png",
+      "normalMap": "assets/models/nature/nature_normal.png",
       "meta": {
-        "height": 39.0
+        "height": 40.0
       }
     }
   ]

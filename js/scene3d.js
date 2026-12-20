@@ -11847,11 +11847,11 @@
   // footprint. Anything not listed falls back to GEO[key] (and stays on the
   // hand-built geometry if its model is still loading or failed).
   const PROP_MODELS = {
-    'props/tree-pine':       { model: 'nature/tree_pine',  sway: { start: 0.42, amp: 14 }, canopy: { y: 0.671, r: 1.363 } },
-    'props/tree-pine-2':     { model: 'nature/tree_pine2', sway: { start: 0.42, amp: 14 }, canopy: { y: 0.708, r: 1.371 } },
-    'props/tree-oak':        { model: 'nature/tree_oak',   sway: { start: 0.45, amp: 10 }, canopy: { y: 0.668, r: 1.094 } },
-    'props/tree-dead':       { model: 'nature/tree_dead',  sway: { start: 0.46, amp: 9 },  canopy: { y: 0.957, r: 1.398 } },
-    'props/tree-dead-giant': { model: 'nature/tree_dead_giant', sway: { start: 0.52, amp: 10 }, canopy: { y: 0.983, r: 1.256 } },
+    'props/tree-pine':       { model: 'nature/tree_pine',  sway: { start: 0.42, amp: 14 }, canopy: { y: 0.600, r: 1.098 } },
+    'props/tree-pine-2':     { model: 'nature/tree_pine2', sway: { start: 0.42, amp: 14 }, canopy: { y: 0.611, r: 1.121 } },
+    'props/tree-oak':        { model: 'nature/tree_oak',   sway: { start: 0.45, amp: 10 }, canopy: { y: 0.674, r: 0.912 } },
+    'props/tree-dead':       { model: 'nature/tree_dead',  sway: { start: 0.46, amp: 9 },  canopy: { y: 0.845, r: 1.341 } },
+    'props/tree-dead-giant': { model: 'nature/tree_dead_giant', sway: { start: 0.52, amp: 10 }, canopy: { y: 0.859, r: 1.209 } },
     'props/rocks-mossy-boulders': { model: 'nature/boulder' },
     'props/cliff-outcrop':   { model: 'nature/cliff_outcrop' },
     'props/fallen-log':      { model: 'nature/fallen_log' }
@@ -11892,18 +11892,25 @@
     }
   }
 
-  function tuneModelTexture(tex) {
+  function tuneModelTexture(tex, linear) {
     if (!tex || !tex.isTexture) return tex;
-    if (tex.encoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+    // Base-colour maps carry sRGB data; normal maps (and other linear data
+    // maps) stay un-encoded so their vectors aren't gamma-distorted.
+    if (linear) {
+      if (tex.encoding !== undefined) tex.encoding = THREE.LinearEncoding;
+    } else if (tex.encoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
     const fp = modelTextureFingerprint(tex);
     if (!fp) return tex;
-    const cached = MODEL_TEX_CACHE[fp];
+    const key = (linear ? 'l:' : 's:') + fp;
+    const cached = MODEL_TEX_CACHE[key];
     if (cached && cached !== tex) {
       tex.dispose();
       return cached;
     }
     tex.anisotropy = 4;
-    MODEL_TEX_CACHE[fp] = tex;
+    MODEL_TEX_CACHE[key] = tex;
     return tex;
   }
 
@@ -11937,7 +11944,10 @@
     mat.metalness = 0;
     if (mat.roughnessMap) mat.roughness = 0.9;
     else mat.roughness = Math.max(0.78, Math.min(1.0, mat.roughness || 1));
-    if (mat.map) mat.map = tuneModelTexture(mat.map);
+    if (mat.map) mat.map = tuneModelTexture(mat.map, false);
+    if (mat.normalMap) mat.normalMap = tuneModelTexture(mat.normalMap, true);
+    if (mat.roughnessMap) mat.roughnessMap = tuneModelTexture(mat.roughnessMap, true);
+    if (mat.metalnessMap) mat.metalnessMap = tuneModelTexture(mat.metalnessMap, true);
     const sig = modelMaterialSignature(mat);
     if (!sig) return mat;
     const cached = MODEL_MAT_CACHE[sig];
