@@ -8,6 +8,7 @@
   const RS = window.RS = window.RS || {};
   const U = RS.U || {};
   const THREE = window.THREE;
+  const PI = Math.PI;
   const TAU = Math.PI * 2;
 
   // Camera rig: angled 3/4 overhead perspective. BASE_DIST is chosen so the
@@ -2915,89 +2916,159 @@
   function buildBridgeMesh(scene3d) {
     if (!BRIDGE) return;
     const h = _bridgeH !== null ? _bridgeH : (computeBase(BRIDGE.x, BRIDGE.y) + 6);
-    const parts = [];
+    const k = new ArchKit('stone', 71);
+    const seed = 71;
     const halfL = BRIDGE.length / 2;   // 330
     const halfW = BRIDGE.width / 2;    // 56
     const deckHalf = 54;
+    const mStone = k.bucket('stone');
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const waterLocal = WATER_Y - h;
+    const deckBottom = -0.6;
 
-    // Stone abutment blocks flanking each bridge end (with caps and moss).
+    // Shallow segmental stone arch spanning the river channel; the springing
+    // sits below the waterline so the piers grip the riverbed.
+    const archHalf = 155, rise = 21;
+    const springY = Math.min(deckBottom - 2 - rise, waterLocal - 4);
+    const crownY = springY + rise;
+    const R = (archHalf * archHalf + rise * rise) / (2 * rise);
+    const cyA = crownY - R;
+    const theta = Math.acos((R - rise) / R);
+    const ringT = 10;
+
+    // --- rounded stone abutments / bridge-end pedestals --------------------
     for (let sx = -1; sx <= 1; sx += 2) {
       for (let sz = -1; sz <= 1; sz += 2) {
-        parts.push(part(new THREE.BoxGeometry(50, 44, 28), '#a49c87', sx * 334, 6, sz * 68));
-        parts.push(part(new THREE.BoxGeometry(54, 8, 32), '#e4d8b8', sx * 334, 30, sz * 68));
-        parts.push(part(new THREE.BoxGeometry(38, 7, 26), MOSS_A, sx * 334, 35, sz * 68, 0.1, 0.3, 0.1));
-        parts.push(part(new THREE.BoxGeometry(44, 9, 25), '#8f8672', sx * 334, 5, sz * 68));
-        parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', sx * 350, 9, sz * 82, 0.3, 0.7, 0.2));
+        kBlock(k, 'stone', sx * 334, 6, sz * 68, 50, 44, 28, '#a49c87', { chamfer: 6, jitter: 0.3, seed: seed + 1 + sx + sz });
+        kBlock(k, 'stone', sx * 334, 30, sz * 68, 54, 8, 32, '#e4d8b8', { chamfer: 4, jitter: 0.22, seed: seed + 3 + sx, topHex: '#efe3c4' });
+        kBlock(k, 'stone', sx * 334, 5, sz * 68, 44, 9, 25, '#8f8672', { chamfer: 3, jitter: 0.22, seed: seed + 5 + sz });
+        kMoss(k, sx * 334, 35, sz * 68, 18, 4, 13, seed + 7 + sx + sz);
+        kRock(k, 'stone', sx * 350, 9, sz * 82, 8, 6, 7, '#b8ad96', seed + 9 + sx, { rotX: 0.3, rotY: 0.7, rotZ: 0.2 });
       }
     }
-    // Longitudinal timber beams carrying the deck.
-    parts.push(part(new THREE.BoxGeometry(654, 10, 14), '#6b4423', 0, -2, -36));
-    parts.push(part(new THREE.BoxGeometry(654, 10, 14), '#7a4e28', 0, -2, 0));
-    parts.push(part(new THREE.BoxGeometry(654, 10, 14), '#6b4423', 0, -2, 36));
-    // Cross joists under the deck every 60px.
-    for (let k = -5; k <= 5; k++) {
-      parts.push(part(new THREE.BoxGeometry(12, 8, 104), '#8a5a30', k * 60, -4, 0));
-    }
-    // Plank deck rows (alternating warm timber; thin gaps read as board joints).
-    const plankCols = ['#c99a5f', '#b98a52', '#d4a76c', '#ad7c46', '#c2935a', '#d1a266'];
-    const nRows = 22;
-    const rowW = (deckHalf * 2) / nRows;
-    for (let i = 0; i < nRows; i++) {
-      const cx = -deckHalf + i * rowW + rowW / 2;
-      const col = plankCols[(i * 3 + 1) % plankCols.length];
-      parts.push(part(new THREE.BoxGeometry(rowW - 1.3, 5, deckHalf * 2), col, cx, 2.2, 0));
-      if (i % 3 === 1) {
-        parts.push(part(new THREE.BoxGeometry(rowW - 8, 0.9, 7), '#8f6a3d', cx - 1, 4.75, (i % 2 ? 24 : -24)));
-      }
-    }
-    // Stone threshold slabs at the deck ends.
+
+    // --- arch ring + keystone ----------------------------------------------
+    kArch(k, 'stone', 0, cyA, 0, R - ringT, R, deckHalf * 2, STONE_PALETTE, {
+      a0: -theta, a1: Math.PI + theta, count: 13, segs: 1
+    });
+    // Keystone boss protruding at the crown.
+    kBlock(k, 'stone', 0, crownY - 4, 0, 26, 10, 114, STONE_TOP, { chamfer: 4, jitter: 0.2, seed: seed + 15, topHex: '#f2e8cb' });
+    // Piers below the springing, into the riverbed.
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(12, 5, 108), '#cfc4a8', sx * 324, 2.2, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 4, 104), '#b6ab90', sx * 333, 1.8, 0));
+      kBlock(k, 'stone', sx * archHalf, springY - 12, 0, 26, 24, deckHalf * 2, '#b9ab8a', { chamfer: 5, jitter: 0.3, seed: seed + 17 + sx, topHex: '#c9bb9a' });
+      kRock(k, 'stone', sx * archHalf, springY - 23, 0, 14, 9, 30, '#8f8672', seed + 19 + sx);
     }
-    // Curb beams along both edges of the deck.
-    parts.push(part(new THREE.BoxGeometry(646, 10, 10), '#966238', 0, 6, -deckHalf + 5));
-    parts.push(part(new THREE.BoxGeometry(646, 10, 10), '#966238', 0, 6, deckHalf - 5));
-    parts.push(part(new THREE.BoxGeometry(646, 3, 11), '#b8854c', 0, 11.2, -deckHalf + 5));
-    parts.push(part(new THREE.BoxGeometry(646, 3, 11), '#b8854c', 0, 11.2, deckHalf - 5));
-    // Railings: posts every 110px along both sides, with two rails.
-    const postXs = [-280, -168, -56, 56, 168, 280];
-    for (let pi = 0; pi < postXs.length; pi++) {
-      const px = postXs[pi];
-      for (let sz = -1; sz <= 1; sz += 2) {
-        const pz = sz * 57;
-        parts.push(part(new THREE.BoxGeometry(17, 9, 17), '#6f5332', px, 10.5, pz));
-        parts.push(part(new THREE.BoxGeometry(13, 70, 13), '#a4763f', px, 45, pz));
-        parts.push(part(new THREE.BoxGeometry(4, 56, 14), '#8a6235', px - 4, 45, pz));
-        parts.push(part(new THREE.BoxGeometry(4, 48, 14), '#8a6235', px + 4, 44, pz));
-        parts.push(part(new THREE.BoxGeometry(16, 6, 16), '#c89658', px, 80, pz));
-        parts.push(part(new THREE.SphereGeometry(4.5, 6, 5), '#d9b378', px, 86, pz));
+
+    // --- spandrel faces above the arch + abutment wings --------------------
+    const spCols = ['#c7b998', '#bcae8f', '#cfc1a1', '#b4a687'];
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const zSp = sign * (deckHalf + 0.2);
+      const hint = [0, 0, sign];
+      const count = 13, a0 = -theta, a1 = Math.PI + theta;
+      for (let w = 0; w < count; w++) {
+        const wa0 = a0 + (a1 - a0) * w / count;
+        const wa1 = a0 + (a1 - a0) * (w + 1) / count;
+        const x0 = R * Math.cos(wa0), y0 = cyA + R * Math.sin(wa0);
+        const x1 = R * Math.cos(wa1), y1 = cyA + R * Math.sin(wa1);
+        const col = colScale(linHex(spCols[(w + (sign > 0 ? 1 : 0)) % spCols.length]), 0.94 + 0.1 * hash(w + seed, sign > 0 ? 3 : 5, 37));
+        kQuad(mStone, [x0, y0, zSp], [x1, y1, zSp], [x1, deckBottom, zSp], [x0, deckBottom, zSp], col, col, colScale(col, 0.94), colScale(col, 0.94), hint, offU, offV);
+      }
+      // Wing walls beyond the arch springing (beveled stone slabs under the deck).
+      const wingTop = deckBottom, wingBot = springY - 6;
+      const wingH = wingTop - wingBot;
+      const wingMid = (wingTop + wingBot) / 2;
+      for (let sx = -1; sx <= 1; sx += 2) {
+        const wx0 = sx * archHalf, wx1 = sx * halfL;
+        const wlen = Math.abs(wx1 - wx0);
+        // Front face block for the wing, flush with z = sign * deckHalf.
+        kBlock(k, 'stone', (wx0 + wx1) / 2, wingMid, sign * (deckHalf - 7), wlen - 2, wingH, 14,
+          spCols[(sx > 0 ? 1 : 2) + (sign > 0 ? 1 : 0)], { chamfer: 5, jitter: 0.25, seed: seed + 21 + sx + sign, sideHex: colScaleHex(spCols[0], 1.04) });
+        // End face at the deck end (closes the wing against the ramp).
+        kBlock(k, 'stone', sx * (halfL - 3), wingMid, 0, 6, wingH, deckHalf * 2, '#a89a80', { chamfer: 3, jitter: 0.22, seed: seed + 25 + sx });
+      }
+    }
+
+    // --- cambered stone deck top (pavers, seams, crown) --------------------
+    const slabN = 6;
+    const slabW = (halfL * 2) / slabN;
+    const crownYTop = 4.9, edgeYTop = 3.8;
+    for (let i = 0; i < slabN; i++) {
+      const xa = -halfL + i * slabW, xb = xa + slabW;
+      const cCrown = linHex(STONE_PALETTE[(i + 2) % STONE_PALETTE.length]);
+      const cLeft = linHex(STONE_PALETTE[(i + 4) % STONE_PALETTE.length]);
+      const cRight = linHex(STONE_PALETTE[(i + 1) % STONE_PALETTE.length]);
+      const f = 0.94 + 0.1 * hash(i + seed, 7, 41);
+      const a = colScale(cCrown, f), b = colScale(cCrown, f * 0.97);
+      // Crown band (flat 68px wide).
+      kQuad(mStone, [xa, crownYTop, -34], [xb, crownYTop, -34], [xb, crownYTop, 34], [xa, crownYTop, 34], a, a, b, b, [0, 1, 0], offU, offV);
+      // Sloped edge bands cambering down to the deck edges.
+      const cl = colScale(cLeft, f * 0.95), cl2 = colScale(cLeft, f * 0.88);
+      kQuad(mStone, [xa, crownYTop, -34], [xb, crownYTop, -34], [xb, edgeYTop, -deckHalf], [xa, edgeYTop, -deckHalf], cl, cl, cl2, cl2, [0, 1, 0], offU, offV);
+      const cr = colScale(cRight, f * 0.95), cr2 = colScale(cRight, f * 0.88);
+      kQuad(mStone, [xa, crownYTop, 34], [xb, crownYTop, 34], [xb, edgeYTop, deckHalf], [xa, edgeYTop, deckHalf], cr, cr, cr2, cr2, [0, 1, 0], offU, offV);
+    }
+    // Transverse seams between pavers.
+    const seamC = linHex('#8f846d');
+    for (let s = 1; s < slabN; s++) {
+      const sx0 = -halfL + s * slabW;
+      kQuad(mStone, [sx0 - 0.7, crownYTop + 0.06, -34], [sx0 + 0.7, crownYTop + 0.06, -34], [sx0 + 0.7, crownYTop + 0.06, 34], [sx0 - 0.7, crownYTop + 0.06, 34], seamC, seamC, seamC, seamC, [0, 1, 0], offU, offV);
+      kQuad(mStone, [sx0 - 0.7, crownYTop + 0.06, -34], [sx0 + 0.7, crownYTop + 0.06, -34], [sx0 + 0.7, edgeYTop + 0.06, -deckHalf], [sx0 - 0.7, edgeYTop + 0.06, -deckHalf], seamC, seamC, seamC, seamC, [0, 1, 0], offU, offV);
+      kQuad(mStone, [sx0 - 0.7, crownYTop + 0.06, 34], [sx0 + 0.7, crownYTop + 0.06, 34], [sx0 + 0.7, edgeYTop + 0.06, deckHalf], [sx0 - 0.7, edgeYTop + 0.06, deckHalf], seamC, seamC, seamC, seamC, [0, 1, 0], offU, offV);
+    }
+    // Deck edge faces (below the parapet, visible at the ends) and end faces.
+    const edgeC = linHex('#bcae8f');
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const zE = sign * (deckHalf - 0.2);
+      kQuad(mStone, [-halfL, edgeYTop, zE], [halfL, edgeYTop, zE], [halfL, deckBottom, zE], [-halfL, deckBottom, zE], edgeC, colScale(edgeC, 0.9), colScale(edgeC, 0.8), colScale(edgeC, 0.86), [0, 0, sign], offU, offV);
+    }
+    for (let sx = -1; sx <= 1; sx += 2) {
+      const xE = sx * (halfL - 0.2);
+      kQuad(mStone, [xE, crownYTop, -deckHalf], [xE, crownYTop, deckHalf], [xE, deckBottom, deckHalf], [xE, deckBottom, -deckHalf], colScale(edgeC, 0.86), colScale(edgeC, 0.86), colScale(edgeC, 0.74), colScale(edgeC, 0.74), [sx, 0, 0], offU, offV);
+    }
+    // Stone end cap slabs.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kBlock(k, 'stone', sx * 324, 2.2, 0, 12, 6, 108, '#cfc4a8', { chamfer: 2.4, jitter: 0.22, seed: seed + 31 + sx, topHex: '#e2d8bc' });
+    }
+
+    // --- parapets: rounded stone walls with newel posts and moss -----------
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const pz = sign * 59.6;
+      kBlock(k, 'stone', 0, 17.5, pz, 636, 27, 11, '#cbbd9d', { chamfer: 4, jitter: 0.26, seed: seed + 35 + sign, topHex: '#ded3b5', sideHex: '#c2b493' });
+      const postXs = [-280, -168, -56, 56, 168, 280];
+      for (let pi = 0; pi < postXs.length; pi++) {
+        const px = postXs[pi];
+        kPost(k, 'stone', px, 4, pz, px, 38, pz, 7.2, 6.2, '#c9bb9a', { sides: 6, ridges: 2, ridgeAmp: 0.04, seed: seed + 41 + pi + sign });
+        kBlock(k, 'stone', px, 41, pz, 20, 10, 20, '#ded3b5', { chamfer: 4, jitter: 0.24, seed: seed + 43 + pi + sign, topHex: '#efe3c4' });
         if (pi % 2 === 0) {
-          parts.push(part(new THREE.BoxGeometry(18, 7, 17), MOSS_A, px, 15, pz, 0.1, 0.3, 0.1));
+          kMoss(k, px, 14, pz, 10, 4, 9, seed + 47 + pi + sign);
         }
       }
+      kMoss(k, -120, 30, pz, 20, 4, 7, seed + 51 + sign);
+      kMoss(k, 80, 30, pz, 16, 4, 7, seed + 53 + sign);
+      kTuft(k, 104, 30, pz, 1.4, 16, seed + 55 + sign);
+      kTuft(k, -224, 30, pz, 2.1, 14, seed + 57 + sign);
     }
-    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#c09054', 0, 38, -59));
-    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#c09054', 0, 38, 59));
-    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#b27f44', 0, 60, -59));
-    parts.push(part(new THREE.BoxGeometry(620, 8, 6), '#b27f44', 0, 60, 59));
-    // Sloped plank ramps descending to the dirt road at each end.
+
+    // --- sloped stone ramps descending to the dirt road at each end --------
     const rampA = Math.atan2(8.7, 90);
     const rampSlices = [
-      { x: 345, y: 3.25, col: '#c99a5f' },
-      { x: 375, y: 0.35, col: '#b98a52' },
-      { x: 405, y: -2.55, col: '#a9793f' }
+      { x: 345, y: 3.25, col: '#c9bb9a' },
+      { x: 375, y: 0.35, col: '#b9ab8a' },
+      { x: 405, y: -2.55, col: '#aa9a7c' }
     ];
     for (let sx = -1; sx <= 1; sx += 2) {
       for (let r = 0; r < rampSlices.length; r++) {
         const sl = rampSlices[r];
-        parts.push(part(new THREE.BoxGeometry(32, 4, 108), sl.col, sx * sl.x, sl.y, 0, 0, 0, -sx * rampA));
+        kBlock(k, 'stone', sx * sl.x, sl.y, 0, 34, 4.5, 108, sl.col, { chamfer: 2.2, jitter: 0.24, rz: -sx * rampA, seed: seed + 61 + r + sx, topHex: '#d6c9ab' });
       }
-      // Side runners on the ramp.
-      parts.push(part(new THREE.BoxGeometry(84, 6, 8), '#966238', sx * 376, 1.0, -52, 0, 0, -sx * rampA));
-      parts.push(part(new THREE.BoxGeometry(84, 6, 8), '#966238', sx * 376, 1.0, 52, 0, 0, -sx * rampA));
+      // Side curb runners on the ramp.
+      kBlock(k, 'stone', sx * 376, 1.0, -52, 84, 6, 8, '#b6ab90', { chamfer: 2, jitter: 0.22, rz: -sx * rampA, seed: seed + 65 + sx });
+      kBlock(k, 'stone', sx * 376, 1.0, 52, 84, 6, 8, '#b6ab90', { chamfer: 2, jitter: 0.22, rz: -sx * rampA, seed: seed + 67 + sx });
+      kTuft(k, sx * 402, -0.5, -44, sx > 0 ? 2.2 : 1.0, 16, seed + 69 + sx);
+      kTuft(k, sx * 356, 4.0, 50, sx > 0 ? 0.8 : 2.4, 14, seed + 71 + sx);
     }
-    const geo = mergeParts(parts, 'stone');
+
+    const geo = k.build();
     const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(BRIDGE.x, h, BRIDGE.y);
@@ -3021,71 +3092,71 @@
       const halfL = br.halfL, halfW = br.halfW;
       const deckHalf = halfL;              // 75 — meets the ramp slices at x = ±75
       const deckW = halfW - 8;             // 52 (half width of planking)
-      const parts = [];
+      const k = new ArchKit('timber', 81 + bi * 11);
+      const seed = 81 + bi * 7;
       const deckLen = deckHalf * 2;
       const baseH = scene3d.meshHeightRaw(br.x, br.y);
 
-      // Stone abutment blocks flanking each bridge mouth on the banks.
+      // Rounded stone abutment blocks flanking each bridge mouth on the banks.
       for (let sx = -1; sx <= 1; sx += 2) {
         for (let sz = -1; sz <= 1; sz += 2) {
           const ax = sx * (halfL + 4);
           const az = sz * (halfW + 4);
-          parts.push(part(new THREE.BoxGeometry(24, 30, 22), '#a49c87', ax, 11, az));
-          parts.push(part(new THREE.BoxGeometry(28, 7, 26), '#e4d8b8', ax, 28, az));
-          parts.push(part(new THREE.BoxGeometry(19, 6, 22), MOSS_A, ax, 32, az, 0.1, 0.3, 0.1));
-          parts.push(part(new THREE.BoxGeometry(23, 8, 21), '#8f8672', ax, 4, az));
+          kBlock(k, 'stone', ax, 11, az, 24, 30, 22, '#a49c87', { chamfer: 5, jitter: 0.3, seed: seed + 1 + sx + sz });
+          kBlock(k, 'stone', ax, 28, az, 28, 7, 26, '#e4d8b8', { chamfer: 3.5, jitter: 0.24, seed: seed + 3 + sx, topHex: '#efe3c4' });
+          kMoss(k, ax, 32, az, 10, 3.6, 9, seed + 5 + sx + sz);
+          kBlock(k, 'stone', ax, 4, az, 23, 8, 21, '#8f8672', { chamfer: 3, jitter: 0.24, seed: seed + 7 + sz });
+          kRock(k, 'stone', ax + sx * 12, 6, az + sz * 8, 7, 5, 6, '#b8ad96', seed + 9 + sx + sz, { rotX: 0.3, rotY: 0.7, rotZ: 0.2 });
         }
       }
 
-      // Longitudinal beams carrying the deck, with cross joists beneath.
-      parts.push(part(new THREE.BoxGeometry(deckLen + 12, 8, 12), '#6b4423', 0, -1, -36));
-      parts.push(part(new THREE.BoxGeometry(deckLen + 12, 8, 12), '#7a4e28', 0, -1, 0));
-      parts.push(part(new THREE.BoxGeometry(deckLen + 12, 8, 12), '#6b4423', 0, -1, 36));
-      for (let k = -2; k <= 2; k++) {
-        parts.push(part(new THREE.BoxGeometry(10, 6, 102), '#8a5a30', k * 27, -2, 0));
+      // Longitudinal log beams carrying the deck, with cross joists beneath.
+      kPost(k, 'timber', -deckHalf - 6, -1, -36, deckHalf + 6, -1, -36, 6, 6, '#6b4423', { sides: 6, ridges: 1, ridgeAmp: 0.06, seed: seed + 11 });
+      kPost(k, 'timber', -deckHalf - 6, -1, 0, deckHalf + 6, -1, 0, 6, 6, '#7a4e28', { sides: 6, ridges: 1, ridgeAmp: 0.06, seed: seed + 12 });
+      kPost(k, 'timber', -deckHalf - 6, -1, 36, deckHalf + 6, -1, 36, 6, 6, '#6b4423', { sides: 6, ridges: 1, ridgeAmp: 0.06, seed: seed + 13 });
+      for (let j = -2; j <= 2; j++) {
+        kBlock(k, 'timber', j * 27, -2, 0, 10, 6, 102, '#8a5a30', { chamfer: 1.8, jitter: 0.2, seed: seed + 15 + j });
       }
 
-      // Plank deck rows laid across the bridge width.
+      // Beveled plank deck rows laid across the bridge width.
       const nRows = 12;
       const rowW = deckLen / nRows;
       for (let i = 0; i < nRows; i++) {
         const cx = -deckHalf + i * rowW + rowW / 2;
         const col = plankCols[(i * 3 + 2) % plankCols.length];
-        parts.push(part(new THREE.BoxGeometry(rowW - 1.1, 5, deckW * 2), col, cx, 2.7, 0));
+        kBlock(k, 'timber', cx, 2.7, 0, rowW - 1.1, 5, deckW * 2, col, { chamfer: 1.4, jitter: 0.18, seed: seed + 21 + i, topHex: colScaleHex(col, 1.05) });
         if (i % 3 === 1) {
-          parts.push(part(new THREE.BoxGeometry(rowW - 6, 0.8, 7), '#8f6a3d', cx - 1, 5.2, (i % 2 ? 22 : -22)));
+          kBlock(k, 'timber', cx - 1, 5.2, (i % 2 ? 22 : -22), rowW - 6, 1.4, 7, '#8f6a3d', { chamfer: 0.6, jitter: 0.1, seed: seed + 25 + i });
         }
       }
 
-      // Curb beams along both deck edges.
-      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 9, 9), '#966238', 0, 4.4, -deckW));
-      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 9, 9), '#966238', 0, 4.4, deckW));
-      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 3, 10), '#b8854c', 0, 9.0, -deckW));
-      parts.push(part(new THREE.BoxGeometry(deckLen + 2, 3, 10), '#b8854c', 0, 9.0, deckW));
+      // Curb logs along both deck edges.
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const cz = sz * deckW;
+        kPost(k, 'timber', -deckHalf - 1, 4.4, cz, deckHalf + 1, 4.4, cz, 4.4, 4.4, '#966238', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: seed + 31 + sz });
+        kPost(k, 'timber', -deckHalf - 1, 9.0, cz, deckHalf + 1, 9.0, cz, 2.4, 2.4, '#b8854c', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: seed + 33 + sz });
+      }
 
-      // Railings: stout posts every ~38px with two rails along both sides.
+      // Railings: stout rounded posts every ~38px with two log rails.
       const postXs = [-58, -20, 20, 58];
       for (let pi = 0; pi < postXs.length; pi++) {
         const px = postXs[pi];
         for (let sz = -1; sz <= 1; sz += 2) {
           const pz = sz * (halfW - 5);
-          parts.push(part(new THREE.BoxGeometry(12, 68, 12), '#a4763f', px, 38, pz));
-          parts.push(part(new THREE.BoxGeometry(15, 6, 15), '#c89658', px, 74, pz));
-          parts.push(part(new THREE.SphereGeometry(4, 6, 5), '#d9b378', px, 80, pz));
-          if (pi % 2 === 0) {
-            parts.push(part(new THREE.BoxGeometry(14, 6, 14), MOSS_A, px, 11, pz, 0.1, 0.3, 0.1));
-          }
+          kPost(k, 'timber', px, 6, pz, px, 72, pz, 5.6, 4.6, '#a4763f', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: seed + 41 + pi + sz });
+          kBlock(k, 'timber', px, 76, pz, 15, 6, 15, '#c89658', { chamfer: 2.4, jitter: 0.2, seed: seed + 43 + pi + sz, topHex: '#d9b378' });
+          kKnob(k, 'timber', px, 81, pz, 4, '#d9b378', { seed: seed + 45 + pi + sz });
+          if (pi % 2 === 0) kMoss(k, px, 12, pz, 8, 3.4, 7, seed + 47 + pi + sz);
         }
       }
-      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#c09054', 0, 40, -(halfW - 5)));
-      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#c09054', 0, 40, halfW - 5));
-      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#b27f44', 0, 58, -(halfW - 5)));
-      parts.push(part(new THREE.BoxGeometry(130, 7, 6), '#b27f44', 0, 58, halfW - 5));
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const pz = sz * (halfW - 5);
+        kPost(k, 'timber', -66, 40, pz, 66, 40, pz, 3.4, 3.4, '#c09054', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: seed + 51 + sz });
+        kPost(k, 'timber', -66, 58, pz, 66, 58, pz, 3.4, 3.4, '#b27f44', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: seed + 53 + sz });
+      }
 
-      // Hanging lantern on the far post: timber bracket and warm amber lamp.
-      parts.push(part(new THREE.BoxGeometry(18, 4, 4), '#6f4a26', 68, 72, halfW - 5));
-      parts.push(tilePart(new THREE.BoxGeometry(11, 14, 11), '#ffd98a', 'paint', 77, 64, halfW - 5));
-      parts.push(part(new THREE.BoxGeometry(13, 3, 13), '#6f4a26', 77, 72, halfW - 5));
+      // Hanging lantern on the far rail post: timber bracket and warm amber lamp.
+      kLantern(k, 77, 64, halfW - 5 - 5.8, 0.72, seed + 61);
 
       // Sloped plank ramps descending from the deck (local y 5.2 at |x| = 75)
       // to meet the dirt road ribbon at its lifted surface (terrain + 2.25).
@@ -3103,15 +3174,16 @@
         for (let r = 0; r < rampDs.length; r++) {
           const d = rampDs[r];
           const top = 5.2 - (d - 75) * slope;
-          parts.push(part(new THREE.BoxGeometry(20, 4, 100), rampCols[r], sx * d, top - 2, 0, 0, 0, -sx * rampAng));
+          kBlock(k, 'timber', sx * d, top - 2, 0, 22, 4.5, 100, rampCols[r], { chamfer: 1.6, jitter: 0.18, rz: -sx * rampAng, seed: seed + 71 + r + sx });
         }
-        // Side runners along the ramp shoulders.
-        const runTop = 5.2 - (115 - 75) * slope;
-        parts.push(part(new THREE.BoxGeometry(80, 6, 8), '#966238', sx * 115, runTop - 3, -48, 0, 0, -sx * rampAng));
-        parts.push(part(new THREE.BoxGeometry(80, 6, 8), '#966238', sx * 115, runTop - 3, 48, 0, 0, -sx * rampAng));
+        // Rounded log runners along the ramp shoulders.
+        for (let sz = -1; sz <= 1; sz += 2) {
+          kPost(k, 'timber', sx * 76, 5.2 - 1 * slope - 2.2, sz * 48, sx * 154, 5.2 - 79 * slope - 2.2, sz * 48, 4, 3.4, '#966238', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: seed + 75 + sz + sx });
+        }
+        kTuft(k, sx * 150, 5.2 - 75 * slope, 44, sx > 0 ? 1.2 : 2.2, 16, seed + 79 + sx);
       }
 
-      const geo = mergeParts(parts, 'stone');
+      const geo = k.build();
       const mat = scene3d._atlasMat;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(br.x, baseH, br.y);
@@ -3214,44 +3286,50 @@
   function buildTownWalls(world, scene3d) {
     const towns = world.townLayouts || [];
     if (!towns.length) return;
-    const parts = [];
+    const k = new ArchKit('stone', 91);
+    let any = false;
 
     function addWallRun(ax, az, bx, bz, th, h, seed) {
       const alongX = Math.abs(bx - ax) >= Math.abs(bz - az);
       const len = alongX ? Math.abs(bx - ax) : Math.abs(bz - az);
       if (len < 8) return;
+      any = true;
       const cx = (ax + bx) / 2, cz = (az + bz) / 2;
-      // Wide stone plinth.
-      if (alongX) parts.push(part(new THREE.BoxGeometry(len + 6, 12, th + 10), '#8a8170', cx, h + 6, cz));
-      else parts.push(part(new THREE.BoxGeometry(th + 10, 12, len + 6), '#8a8170', cx, h + 6, cz));
-      // Staggered masonry courses.
+      // Wide rounded stone plinth.
+      kBlock(k, 'stone', cx, h + 6, cz, alongX ? len + 6 : th + 10, 12, alongX ? th + 10 : len + 6, '#8a8170',
+        { chamfer: 4, jitter: 0.26, seed: seed + 1, topHex: '#a99b80' });
+      // Three staggered courses of rounded stone blocks.
       const rows = 3, rowH = 22, blockL = 58;
       const minA = alongX ? Math.min(ax, bx) : Math.min(az, bz);
       const maxA = alongX ? Math.max(ax, bx) : Math.max(az, bz);
       for (let r = 0; r < rows; r++) {
         const y = h + 12 + r * rowH + rowH / 2;
         let a0 = minA - ((r % 2) ? 29 : 0);
-        let k = 0;
+        let bi = 0;
         while (a0 < maxA) {
           const a = Math.max(minA, a0);
           const b = Math.min(maxA, a0 + blockL);
           if (b - a > 8) {
-            const ci = Math.floor(hash(a + seed * 7, r * 13 + k, 5) * TOWN_WALL_BLOCK.length) % TOWN_WALL_BLOCK.length;
+            const ci = Math.floor(hash(a + seed * 7, r * 13 + bi, 5) * TOWN_WALL_BLOCK.length) % TOWN_WALL_BLOCK.length;
             const m = (a + b) / 2;
-            if (alongX) parts.push(part(new THREE.BoxGeometry(b - a - 2.4, rowH - 2, th + 4), TOWN_WALL_BLOCK[ci], m, y, cz));
-            else parts.push(part(new THREE.BoxGeometry(th + 4, rowH - 2, b - a - 2.4), TOWN_WALL_BLOCK[ci], cx, y, m));
+            const hex = TOWN_WALL_BLOCK[ci];
+            if (alongX) {
+              kBlock(k, 'stone', m, y, cz, b - a - 2.4, rowH - 2, th + 4, hex, { chamfer: 4, jitter: 0.32, seed: seed + r * 5 + bi * 3, topHex: colScaleHex(hex, 1.07) });
+            } else {
+              kBlock(k, 'stone', cx, y, m, th + 4, rowH - 2, b - a - 2.4, hex, { chamfer: 4, jitter: 0.32, seed: seed + r * 5 + bi * 3, topHex: colScaleHex(hex, 1.07) });
+            }
           }
-          a0 += blockL; k++;
+          a0 += blockL; bi++;
         }
       }
-      const top = h + 12 + rows * rowH; // 78
-      // Coping slab and lighter cap.
+      const top = h + 12 + rows * rowH; // h + 78
+      // Coping slab and lighter rounded cap.
       if (alongX) {
-        parts.push(part(new THREE.BoxGeometry(len + 4, 8, th + 8), '#ded3b5', cx, top + 4, cz));
-        parts.push(part(new THREE.BoxGeometry(len + 4, 3, th + 9), '#efe5cc', cx, top + 9.5, cz));
+        kBlock(k, 'stone', cx, top + 4, cz, len + 4, 8, th + 8, '#ded3b5', { chamfer: 3.4, jitter: 0.22, seed: seed + 21, topHex: '#efe5cc' });
+        kBlock(k, 'stone', cx, top + 10, cz, len + 4, 4, th + 9.4, '#efe5cc', { chamfer: 2, jitter: 0.16, seed: seed + 22, topHex: '#f5ecd8' });
       } else {
-        parts.push(part(new THREE.BoxGeometry(th + 8, 8, len + 4), '#ded3b5', cx, top + 4, cz));
-        parts.push(part(new THREE.BoxGeometry(th + 9, 3, len + 4), '#efe5cc', cx, top + 9.5, cz));
+        kBlock(k, 'stone', cx, top + 4, cz, th + 8, 8, len + 4, '#ded3b5', { chamfer: 3.4, jitter: 0.22, seed: seed + 21, topHex: '#efe5cc' });
+        kBlock(k, 'stone', cx, top + 10, cz, th + 9.4, 4, len + 4, '#efe5cc', { chamfer: 2, jitter: 0.16, seed: seed + 22, topHex: '#f5ecd8' });
       }
       // Battlement merlons spaced evenly along the run.
       const nMer = Math.max(1, Math.floor(len / 76));
@@ -3260,86 +3338,83 @@
       for (let m = 0; m < nMer; m++) {
         const c = first + m * 76;
         if (alongX) {
-          parts.push(part(new THREE.BoxGeometry(26, 11, th + 6), '#d2c6a7', c, top + 13.5, cz));
-          parts.push(part(new THREE.BoxGeometry(26, 3, th + 8), '#efe5cc', c, top + 20.5, cz));
+          kBlock(k, 'stone', c, top + 16, cz, 26, 12, th + 6, '#d2c6a7', { chamfer: 3.2, jitter: 0.24, seed: seed + 31 + m, topHex: '#efe5cc' });
+          kBlock(k, 'stone', c, top + 22.6, cz, 26, 3.6, th + 8.2, '#efe5cc', { chamfer: 1.4, jitter: 0.16, seed: seed + 33 + m, topHex: '#f5ecd8' });
         } else {
-          parts.push(part(new THREE.BoxGeometry(th + 6, 11, 26), '#d2c6a7', cx, top + 13.5, c));
-          parts.push(part(new THREE.BoxGeometry(th + 8, 3, 26), '#efe5cc', cx, top + 20.5, c));
+          kBlock(k, 'stone', cx, top + 16, c, th + 6, 12, 26, '#d2c6a7', { chamfer: 3.2, jitter: 0.24, seed: seed + 31 + m, topHex: '#efe5cc' });
+          kBlock(k, 'stone', cx, top + 22.6, c, th + 8.2, 3.6, 26, '#efe5cc', { chamfer: 1.4, jitter: 0.16, seed: seed + 33 + m, topHex: '#f5ecd8' });
         }
       }
-      // Moss draped over the plinth and a lower course.
+      // Moss draped over the plinth and a lower course, plus grass tufts.
       const m1 = minA + 30 + (hash(seed, 1, 3) * 70);
       const m2 = minA + len * 0.62 + (hash(seed, 2, 4) * 50);
       if (alongX) {
-        parts.push(part(new THREE.BoxGeometry(44, 5, th + 12), MOSS_A, m1, h + 13.2, cz, 0.12, 0.25, 0.1));
-        parts.push(part(new THREE.BoxGeometry(34, 5, th + 12), MOSS_B, m2, h + 35.2, cz, 0.1, 0.3, 0.12));
+        kMoss(k, m1, h + 13.2, cz, 22, 4.6, th * 0.5 + 6, seed + 41);
+        kMoss(k, m2, h + 35.2, cz, 17, 4, th * 0.5 + 5, seed + 42);
+        kTuft(k, m1 + 8, h + 15, cz + th * 0.5 + 6, 1.3, 16, seed + 43);
+        kTuft(k, m2 - 6, h + 37, cz - th * 0.5 - 5, 2.2, 14, seed + 44);
       } else {
-        parts.push(part(new THREE.BoxGeometry(th + 12, 5, 44), MOSS_A, cx, h + 13.2, m1, 0.12, 0.25, 0.1));
-        parts.push(part(new THREE.BoxGeometry(th + 12, 5, 34), MOSS_B, cx, h + 35.2, m2, 0.1, 0.3, 0.12));
+        kMoss(k, cx, h + 13.2, m1, th * 0.5 + 6, 4.6, 22, seed + 41);
+        kMoss(k, cx, h + 35.2, m2, th * 0.5 + 5, 4, 17, seed + 42);
+        kTuft(k, cx + th * 0.5 + 6, h + 15, m1 + 8, 1.3, 16, seed + 43);
+        kTuft(k, cx - th * 0.5 - 5, h + 37, m2 - 6, 2.2, 14, seed + 44);
       }
     }
 
     function addTower(tx, ty, h, r, roofHex, accentHex) {
-      parts.push(part(new THREE.CylinderGeometry(r + 7, r + 10, 24, 8, 1), '#8f8672', tx, h + 8, ty));
-      parts.push(part(new THREE.CylinderGeometry(r - 1, r + 4, 88, 8, 1), '#c4b897', tx, h + 62, ty));
-      parts.push(part(new THREE.CylinderGeometry(r + 1.6, r + 3.4, 9, 8, 1), '#ded3b5', tx, h + 44, ty));
-      parts.push(part(new THREE.CylinderGeometry(r - 0.4, r + 1.4, 9, 8, 1), '#ded3b5', tx, h + 86, ty));
-      parts.push(part(new THREE.CylinderGeometry(r + 3, r + 3, 10, 8, 1), '#e2d8bc', tx, h + 111, ty));
-      // Crenellations around the parapet drum.
-      for (let k = 0; k < 8; k++) {
-        const a = k * TAU / 8 + TAU / 16;
-        parts.push(part(new THREE.BoxGeometry(14, 12, 14), '#d2c6a7',
-          tx + Math.cos(a) * (r + 1.4), h + 122, ty + Math.sin(a) * (r + 1.4), 0, -a, 0));
+      any = true;
+      // Rounded stone plinth, drum, carved bands and parapet drum.
+      kPost(k, 'stone', tx, h - 4, ty, tx, h + 20, ty, r + 10, r + 7, '#8f8672', { sides: 10, ridges: 2, ridgeAmp: 0.03, seed: 101 + Math.round(tx) });
+      kPost(k, 'stone', tx, h + 18, ty, tx, h + 106, ty, r + 4, r - 1, '#c4b897', { sides: 10, ridges: 2, ridgeAmp: 0.025, seed: 103 + Math.round(tx) });
+      kPost(k, 'stone', tx, h + 39.5, ty, tx, h + 48.5, ty, r + 3.4, r + 1.6, '#ded3b5', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 105 + Math.round(ty) });
+      kPost(k, 'stone', tx, h + 81.5, ty, tx, h + 90.5, ty, r + 1.4, r - 0.4, '#ded3b5', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 107 + Math.round(ty) });
+      kPost(k, 'stone', tx, h + 106, ty, tx, h + 116, ty, r + 3, r + 3, '#e2d8bc', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 109 });
+      // Crenellation blocks around the parapet drum.
+      for (let c = 0; c < 8; c++) {
+        const a = c * TAU / 8 + TAU / 16;
+        const px = tx + Math.cos(a) * (r + 1.4), pz = ty + Math.sin(a) * (r + 1.4);
+        kBlock(k, 'stone', px, h + 122, pz, 14, 13, 14, '#d2c6a7', { chamfer: 3.2, jitter: 0.22, ry: -a, seed: 111 + c, topHex: '#efe5cc' });
       }
       // Slate cone roof with an overhanging rim.
-      parts.push(tilePart(new THREE.CylinderGeometry(r + 2, r + 4, 5, 8, 1), '#5f7dab', 'slate', tx, h + 124.5, ty));
-      parts.push(tilePart(new THREE.CylinderGeometry(1.5, r + 1.5, 42, 8, 1), roofHex, 'slate', tx, h + 146, ty));
+      kConeRoof(k, 'slate', tx, h + 125, ty, r + 3.4, 42,
+        colScaleHex(roofHex, 1.12), roofHex, colScaleHex(roofHex, 0.7), '#5f7dab',
+        { sides: 8, courses: 3, capR: 6 });
       // Finial pole, golden orb and pennant.
-      parts.push(part(new THREE.CylinderGeometry(2.4, 3.4, 26, 5, 1), '#8a6a42', tx, h + 180, ty));
-      parts.push(part(new THREE.SphereGeometry(6, 6, 5), '#ffd166', tx, h + 194, ty));
-      parts.push(part(new THREE.BoxGeometry(28, 14, 3), accentHex, tx + 18, h + 198, ty));
-      parts.push(part(new THREE.BoxGeometry(28, 4, 3.4), '#f0c060', tx + 18, h + 200.5, ty));
-      // Moss on the plinth rim.
-      parts.push(part(new THREE.BoxGeometry(24, 6, 20), MOSS_B, tx + r * 0.7, h + 20.5, ty + 22, 0.2, 0.6, 0.15));
+      kPost(k, 'timber', tx, h + 165, ty, tx, h + 193, ty, 3.4, 2.4, '#8a6a42', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 115 });
+      kKnob(k, 'metal', tx, h + 194, ty, 6.4, '#ffd166', { seed: 116 });
+      kPennant(k, tx + 1, h + 195, ty, accentHex, 117);
+      // Moss on the plinth rim and drum, grass tufts.
+      kMoss(k, tx + r * 0.7, h + 20.5, ty + 22, 12, 3.6, 10, 121);
+      kMoss(k, tx - r * 0.55, h + 64, ty + r * 0.6, 8, 3, 6, 123);
+      kTuft(k, tx + r * 0.8, h + 19, ty - 10, 1.4, 16, 125);
     }
 
     function addGate(gate, vx, vy, h, layout, v, ti) {
-      const PW = gate.pierW, PD = gate.pierD, PH = layout.pierH;
+      any = true;
+      const PW = gate.pierW, PD = gate.pierD;
       const dirS = gate.dir === 'north' ? 1 : -1; // world z direction toward the town
       const accent = (v.theme && v.theme.accent) || '#e9a23b';
       const half = gate.half;
       // Stone threshold slab spanning the opening at cobble height.
-      parts.push(part(new THREE.BoxGeometry(half * 2, 3, PD + 4), '#e2d8bc', vx + gate.cx, h + 3.4, gate.y));
+      const gateY = gate.piers.length ? gate.piers[0].y : (gate.dir === 'north' ? vy - layout.H : vy + layout.H);
+      kBlock(k, 'stone', vx + gate.cx, h + 3.4, gateY, half * 2, 3, PD + 4, '#e2d8bc', { chamfer: 1.4, jitter: 0.16, seed: 131 + ti, topHex: '#efe3c4' });
       for (let pi = 0; pi < gate.piers.length; pi++) {
         const pier = gate.piers[pi];
         const px = pier.x, py = pier.y;
-        parts.push(part(new THREE.BoxGeometry(PW + 8, 12, PD + 8), '#8a8170', px, h + 6, py));
+        kBlock(k, 'stone', px, h + 6, py, PW + 8, 12, PD + 8, '#8a8170', { chamfer: 4, jitter: 0.26, seed: 141 + ti + pi, topHex: '#a99b80' });
         const ch = 24;
         for (let c = 0; c < 4; c++) {
           const col = TOWN_WALL_BLOCK[(c + pi + ti + 2) % TOWN_WALL_BLOCK.length];
-          parts.push(part(new THREE.BoxGeometry(PW + 4, ch - 2, PD + 4), col, px, h + 12 + c * ch + ch / 2, py));
+          kBlock(k, 'stone', px, h + 12 + c * ch + ch / 2, py, PW + 4, ch - 2, PD + 4, col, { chamfer: 5, jitter: 0.32, seed: 151 + ti * 3 + pi * 5 + c, topHex: colScaleHex(col, 1.06) });
         }
-        const capY = h + 12 + 4 * ch; // 108
-        parts.push(part(new THREE.BoxGeometry(PW + 8, 9, PD + 8), '#ded3b5', px, capY + 4.5, py));
-        parts.push(part(new THREE.BoxGeometry(PW - 4, 5, PD - 4), '#efe5cc', px, capY + 11.5, py));
-        // Lantern crowning the pier (warm amber core on four faces).
-        const ly = capY + 28; // 136
-        parts.push(tilePart(new THREE.BoxGeometry(20, 4, 20), '#52493c', 'metal', px, capY + 17, py));
-        parts.push(tilePart(new THREE.BoxGeometry(18, 22, 18), '#3e3526', 'metal', px, ly, py));
-        parts.push(tilePart(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', 'paint', px - 9.4, ly, py));
-        parts.push(tilePart(new THREE.BoxGeometry(13, 16, 1.6), '#ffe6a0', 'paint', px + 9.4, ly, py));
-        parts.push(tilePart(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', 'paint', px, ly, py - 9.4));
-        parts.push(tilePart(new THREE.BoxGeometry(1.6, 16, 13), '#ffe6a0', 'paint', px, ly, py + 9.4));
-        parts.push(tilePart(new THREE.BoxGeometry(22, 4, 22), '#52493c', 'metal', px, ly + 13, py));
-        parts.push(part(new THREE.SphereGeometry(4.2, 6, 5), '#ffd166', px, ly + 16.5, py));
-        // Carved shield plaque on the outer and town-facing faces.
-        const outZ = py + dirS * (PD / 2 + 2.2);
-        parts.push(part(new THREE.BoxGeometry(22, 30, 4), '#f7ecd0', px, h + 62, outZ));
-        parts.push(part(new THREE.BoxGeometry(12, 16, 4.6), accent, px, h + 62, outZ + dirS * 1.4));
-        parts.push(part(new THREE.BoxGeometry(22, 4, 5), '#8a6a42', px, h + 79, outZ));
-        const inZ = py - dirS * (PD / 2 + 2.2);
-        parts.push(part(new THREE.BoxGeometry(22, 30, 4), '#f7ecd0', px, h + 62, inZ));
-        parts.push(part(new THREE.BoxGeometry(12, 16, 4.6), accent, px, h + 62, inZ - dirS * 1.4));
+        const capY = h + 12 + 4 * ch; // h + 108
+        kBlock(k, 'stone', px, capY + 4.5, py, PW + 8, 9, PD + 8, '#ded3b5', { chamfer: 4, jitter: 0.22, seed: 161 + pi, topHex: '#efe5cc' });
+        kBlock(k, 'stone', px, capY + 11.5, py, PW - 4, 5, PD - 4, '#efe5cc', { chamfer: 2, jitter: 0.16, seed: 163 + pi, topHex: '#f5ecd8' });
+        // Crown lantern on the pier top (warm amber panes on four faces).
+        kCrownLantern(k, px, capY + 14.5, py, 1.0, 171 + pi + ti);
+        // Carved shield plaques on the outer and town-facing faces.
+        kShieldPlaque(k, px, h + 62, py + dirS * (PD / 2 + 2), dirS, accent, 22, 30, 181 + pi);
+        kShieldPlaque(k, px, h + 62, py - dirS * (PD / 2 + 2), -dirS, accent, 22, 30, 183 + pi);
         // Timber gate leaf swung open inward on the town side of the pier.
         const mirror = pier.mirror || 1;
         const dirX = -mirror * 0.5, dirZ = dirS * 0.866;
@@ -3347,13 +3422,15 @@
         const hx = px - mirror * (PW / 2 - 3), hz = py + dirS * (PD / 2 - 1);
         const lcx = hx + dirX * leafLen / 2, lcz = hz + dirZ * leafLen / 2;
         const ry = Math.atan2(-dirZ, dirX);
-        parts.push(part(new THREE.BoxGeometry(leafLen, 68, 6), '#a9793a', lcx, h + 38, lcz, 0, ry, 0));
-        parts.push(part(new THREE.BoxGeometry(leafLen - 8, 6, 7.6), '#52493c', lcx, h + 52, lcz, 0, ry, 0));
-        parts.push(part(new THREE.BoxGeometry(leafLen - 8, 6, 7.6), '#52493c', lcx, h + 22, lcz, 0, ry, 0));
-        parts.push(part(new THREE.BoxGeometry(leafLen - 12, 4, 7.6), '#8a6a42', lcx, h + 70, lcz, 0, ry, 0));
+        kBlock(k, 'timber', lcx, h + 38, lcz, leafLen, 68, 5.4, '#a9793a', { chamfer: 2.4, jitter: 0.18, ry: ry, seed: 191 + pi, topHex: '#c08c4a' });
+        // Iron straps across the leaf.
+        kBlock(k, 'metal', lcx, h + 52, lcz, leafLen - 8, 5, 7.2, '#52493c', { chamfer: 1.2, jitter: 0.1, ry: ry, seed: 193 + pi });
+        kBlock(k, 'metal', lcx, h + 22, lcz, leafLen - 8, 5, 7.2, '#52493c', { chamfer: 1.2, jitter: 0.1, ry: ry, seed: 195 + pi });
+        // Top rail, hinge plate and golden ring handle.
+        kBlock(k, 'timber', lcx, h + 70, lcz, leafLen - 12, 4.4, 7.2, '#8a6a42', { chamfer: 1, jitter: 0.1, ry: ry, seed: 197 + pi });
+        kBlock(k, 'metal', hx + dirX * 3, h + 38, hz + dirZ * 3, 12, 9, 9, '#52493c', { chamfer: 1.4, jitter: 0.1, ry: ry, seed: 199 + pi });
         const endX = hx + dirX * leafLen, endZ = hz + dirZ * leafLen;
-        parts.push(part(new THREE.SphereGeometry(3.6, 6, 5), '#52493c', endX - dirX * 9, h + 44, endZ - dirZ * 9));
-        parts.push(part(new THREE.BoxGeometry(12, 9, 10), '#52493c', hx + dirX * 3, h + 38, hz + dirZ * 3, 0, ry, 0));
+        kKnob(k, 'metal', endX - dirX * 9, h + 44, endZ - dirZ * 9, 3.8, '#ffd166', { seed: 201 + pi });
       }
     }
 
@@ -3383,8 +3460,8 @@
       }
     }
 
-    if (!parts.length) return;
-    const geo = mergeParts(parts, 'stone');
+    if (!any) return;
+    const geo = k.build();
     const mat = scene3d._atlasMat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
@@ -5311,10 +5388,15 @@
     VEG_GEO.shoreRock = buildShoreRock();
   }
 
-  // ---- shared masonry palette / bricklaying helpers ------------------------
-  // Walls are built from staggered courses of chunky stone blocks (flat-shaded
-  // boxes) so the ruins read as real medieval masonry rather than single slabs.
+  // ---- raw-mesh architecture toolkit --------------------------------------
+  // Buildings, ruins, bridges and town props are assembled from hand-built
+  // triangle meshes (rounded worn stone blocks, beveled timber, pitched roofs
+  // with layered courses and overhanging eaves, arch voussoirs and recessed
+  // fittings) rather than stacked boxes. Each atlas tile gets its own RawMesh
+  // bucket; `build()` wraps every bucket as a rawUV part so mergeParts keeps
+  // the authored per-vertex linear colours and world-pixel UVs.
   const STONE_PALETTE = ['#c9bb9a', '#b9ab8a', '#d4c7a5', '#aa9a7c', '#cfc19e'];
+  const STONE_PALE = ['#d6cab0', '#c8bc9f', '#e0d5ba', '#bcb092'];
   const STONE_TOP = '#e4d8b8';
   const STONE_PLINTH = '#8a7e68';
   const STONE_BACK = '#928567';
@@ -5324,251 +5406,1073 @@
   const TIMBER_DARK = '#7a4e28';
   const TIMBER_MID = '#966238';
   const TIMBER_LIGHT = '#b8854c';
+  const TIMBER_PALE = '#cf9f62';
 
-  function addBrickCourseX(parts, x0, x1, z, y, h, depth, cols, palette, stagger, seed) {
-    const total = x1 - x0;
-    for (let i = 0; i < cols; i++) {
-      let bx0, bx1;
-      if (stagger) {
-        const half = total / (cols * 2);
-        bx0 = (i === 0) ? x0 : (i === cols - 1 ? x1 - half : x0 + total * (i - 0.5) / cols);
-        bx1 = (i === 0) ? x0 + half : (i === cols - 1 ? x1 : x0 + total * (i + 0.5) / cols);
-      } else {
-        bx0 = x0 + total * i / cols;
-        bx1 = x0 + total * (i + 1) / cols;
+  function ArchKit(defaultTile, seed) {
+    this.buckets = {};
+    this.defaultTile = defaultTile || 'stone';
+    this.seed = seed || 1;
+    this.uvOffU = hash(this.seed | 0, 7, 131) * 12;
+    this.uvOffV = hash(this.seed | 0, 11, 137) * 12;
+  }
+  ArchKit.prototype.bucket = function (tile) {
+    const t = tile || this.defaultTile;
+    let m = this.buckets[t];
+    if (!m) m = this.buckets[t] = new RawMesh();
+    return m;
+  };
+  ArchKit.prototype.build = function () {
+    const parts = [];
+    for (const t in this.buckets) {
+      const m = this.buckets[t];
+      if (m.pos.length) parts.push(rawPart(m.geometry(), t));
+    }
+    return mergeParts(parts, this.defaultTile);
+  };
+
+  // -- flat-shaded raw primitives --------------------------------------------
+  function kCrossN(a, b, c) {
+    const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+    const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (l > 1e-9) { nx /= l; ny /= l; nz /= l; } else { nx = 0; ny = 1; nz = 0; }
+    return [nx, ny, nz];
+  }
+  // Dominant-axis UV projection (one atlas repeat per UV_TILE world pixels).
+  function kAutoUV(p, n, offU, offV) {
+    const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p[0]; v = p[2]; }
+    else if (az >= ax) { u = p[0]; v = p[1]; }
+    else { u = p[2]; v = p[1]; }
+    return [u / UV_TILE + offU, v / UV_TILE + offV];
+  }
+  // Quad/tri with explicit UVs and an outward hint; winding is corrected so
+  // the face normal agrees with the hint (avoids inverted/backface faces).
+  function kQuadW(m, A, B, C, D, cA, cB, cC, cD, uA, uB, uC, uD, hint) {
+    const n = kCrossN(A, B, C);
+    if (hint && (n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2]) < 0) {
+      let t = B; B = D; D = t;
+      t = cB; cB = cD; cD = t;
+      t = uB; uB = uD; uD = t;
+    }
+    m.triFlat(A, B, C, cA, cB, cC, uA, uB, uC);
+    m.triFlat(A, C, D, cA, cC, cD, uA, uC, uD);
+  }
+  function kTriW(m, A, B, C, cA, cB, cC, uA, uB, uC, hint) {
+    const n = kCrossN(A, B, C);
+    if (hint && (n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2]) < 0) {
+      let t = B; B = C; C = t;
+      t = cB; cB = cC; cC = t;
+      t = uB; uB = uC; uC = t;
+    }
+    m.triFlat(A, B, C, cA, cB, cC, uA, uB, uC);
+  }
+  // World-space flat quad/tri: UVs auto-projected from the facing normal.
+  function kQuad(m, A, B, C, D, cA, cB, cC, cD, hint, offU, offV) {
+    const n = kCrossN(A, B, C);
+    let nh = hint || n;
+    let un = n;
+    if (n[0] * nh[0] + n[1] * nh[1] + n[2] * nh[2] < 0) un = [-n[0], -n[1], -n[2]];
+    kQuadW(m, A, B, C, D, cA, cB, cC, cD,
+      kAutoUV(A, un, offU, offV), kAutoUV(B, un, offU, offV),
+      kAutoUV(C, un, offU, offV), kAutoUV(D, un, offU, offV), nh);
+  }
+  function kTri(m, A, B, C, cA, cB, cC, hint, offU, offV) {
+    const n = kCrossN(A, B, C);
+    const nh = hint || n;
+    let un = n;
+    if (n[0] * nh[0] + n[1] * nh[1] + n[2] * nh[2] < 0) un = [-n[0], -n[1], -n[2]];
+    kTriW(m, A, B, C, cA, cB, cC, kAutoUV(A, un, offU, offV), kAutoUV(B, un, offU, offV), kAutoUV(C, un, offU, offV), nh);
+  }
+  // Vertical (or arbitrary-angle) quad given a start edge and a direction.
+  function kPlane(m, ox, oy, oz, ux, uy, uz, vx, vy, vz, su, sv, c00, c10, c11, c01, hint, offU, offV) {
+    const A = [ox, oy, oz];
+    const B = [ox + ux * su, oy + uy * su, oz + uz * su];
+    const C = [ox + ux * su + vx * sv, oy + uy * su + vy * sv, oz + uz * su + vz * sv];
+    const D = [ox + vx * sv, oy + vy * sv, oz + vz * sv];
+    kQuad(m, A, B, C, D, c00, c10, c11, c01, hint, offU, offV);
+  }
+
+  // -- beveled stone / timber blocks ----------------------------------------
+  // A rounded cuboid with 12 edge bevels and 8 cut corners (44 tris) that reads
+  // as a worn carved stone or chamfered beam instead of a hard-edged box.
+  // opts: { chamfer, rx, ry, rz, jitter, seed, topHex, botHex, sideHex,
+  //         frontHex, backHex }
+  function kBlock(k, tile, cx, cy, cz, sx, sy, sz, hex, opts) {
+    opts = opts || {};
+    const m = k.bucket(tile);
+    const rx = opts.rx || 0, ry = opts.ry || 0, rz = opts.rz || 0;
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const chMax = Math.min(hx, hy, hz) * 0.82;
+    const chRaw = opts.chamfer === undefined ? Math.min(6, chMax) : opts.chamfer;
+    const ch = Math.max(0.2, Math.min(chRaw, chMax));
+    const seed = opts.seed !== undefined ? opts.seed : (k.seed + Math.round(cx * 0.7 + cy * 1.3 + cz * 0.9));
+    const jit = (opts.jitter === undefined ? 0.32 : opts.jitter) * ch * 0.7;
+    const base = colLin(hex);
+    const topC = opts.topHex ? linHex(opts.topHex) : colScale(base, 1.07);
+    const botC = opts.botHex ? linHex(opts.botHex) : colScale(base, 0.78);
+    const sideC = opts.sideHex ? linHex(opts.sideHex) : base;
+    const frontC = opts.frontHex ? linHex(opts.frontHex) : colScale(base, 1.02);
+    const backC = opts.backHex ? linHex(opts.backHex) : colScale(base, 0.87);
+    const vFac = 0.93 + 0.14 * hash(seed, 3, 29);
+    const offU = k.uvOffU + hash(seed, 1, 3) * 3.2;
+    const offV = k.uvOffV + hash(seed, 2, 5) * 3.2;
+    const tf = function (p) {
+      const q = rotYXZ(p[0], p[1], p[2], rx, ry, rz);
+      return [cx + q[0], cy + q[1], cz + q[2]];
+    };
+    const tfN = function (n) { return rotYXZ(n[0], n[1], n[2], rx, ry, rz); };
+    const cache = {};
+    const cut = function (a, b, c) {
+      const key = a + ',' + b + ',' + c;
+      let r = cache[key];
+      if (r) return r;
+      const jx = (hash(seed + a * 3 + b * 5 + c * 7, 1, 11) - 0.5) * jit * 2;
+      const jy = (hash(seed + a * 5 + b * 7 + c * 3, 2, 17) - 0.5) * jit * 2;
+      const jz = (hash(seed + a * 7 + b * 3 + c * 5, 3, 23) - 0.5) * jit * 2;
+      r = {
+        px: [a * hx, b * (hy - ch) + jy, c * (hz - ch) + jz],
+        py: [a * (hx - ch) + jx, b * hy, c * (hz - ch) + jz],
+        pz: [a * (hx - ch) + jx, b * (hy - ch) + jy, c * hz]
+      };
+      cache[key] = r;
+      return r;
+    };
+    function face(pts, localN, hintN, col) {
+      const wpts = pts.map(tf);
+      const uv = pts.map(function (p) { return kAutoUV(p, localN, offU, offV); });
+      const sc = colScale(col, vFac);
+      if (pts.length === 4) kQuadW(m, wpts[0], wpts[1], wpts[2], wpts[3], sc, sc, sc, sc, uv[0], uv[1], uv[2], uv[3], tfN(hintN));
+      else kTriW(m, wpts[0], wpts[1], wpts[2], sc, sc, sc, uv[0], uv[1], uv[2], tfN(hintN));
+    }
+    // Six main faces.
+    face([cut(1, 1, 1).px, cut(1, 1, -1).px, cut(1, -1, -1).px, cut(1, -1, 1).px], [1, 0, 0], [1, 0, 0], colScale(sideC, 0.95));
+    face([cut(-1, 1, -1).px, cut(-1, 1, 1).px, cut(-1, -1, 1).px, cut(-1, -1, -1).px], [-1, 0, 0], [-1, 0, 0], colScale(sideC, 0.92));
+    face([cut(1, 1, 1).py, cut(-1, 1, 1).py, cut(-1, 1, -1).py, cut(1, 1, -1).py], [0, 1, 0], [0, 1, 0], topC);
+    face([cut(1, -1, 1).py, cut(-1, -1, 1).py, cut(-1, -1, -1).py, cut(1, -1, -1).py], [0, -1, 0], [0, -1, 0], botC);
+    face([cut(1, 1, 1).pz, cut(1, -1, 1).pz, cut(-1, -1, 1).pz, cut(-1, 1, 1).pz], [0, 0, 1], [0, 0, 1], frontC);
+    face([cut(1, 1, -1).pz, cut(-1, 1, -1).pz, cut(-1, -1, -1).pz, cut(1, -1, -1).pz], [0, 0, -1], [0, 0, -1], backC);
+    // Twelve edge bevels.
+    const edgeCol = colMix(sideC, topC, 0.3);
+    for (let b = -1; b <= 1; b += 2) {
+      for (let c = -1; c <= 1; c += 2) {
+        const hint = [0, b, c];
+        face([cut(1, b, c).py, cut(-1, b, c).py, cut(-1, b, c).pz, cut(1, b, c).pz], hint, hint, colScale(b > 0 ? edgeCol : colMix(sideC, botC, 0.25), 1.0));
       }
-      const w = bx1 - bx0;
-      if (w <= 0.5) continue;
-      const col = palette[(seed + i + (stagger ? 1 : 0)) % palette.length];
-      parts.push(part(new THREE.BoxGeometry(w - 1.4, h - 1.4, depth), col, (bx0 + bx1) / 2, y + h / 2, z));
+    }
+    for (let a = -1; a <= 1; a += 2) {
+      for (let c = -1; c <= 1; c += 2) {
+        const hint = [a, 0, c];
+        face([cut(a, 1, c).px, cut(a, -1, c).px, cut(a, -1, c).pz, cut(a, 1, c).pz], hint, hint, colScale(sideC, 0.97));
+      }
+    }
+    for (let a = -1; a <= 1; a += 2) {
+      for (let b = -1; b <= 1; b += 2) {
+        const hint = [a, b, 0];
+        face([cut(a, b, 1).px, cut(a, b, -1).px, cut(a, b, -1).py, cut(a, b, 1).py], hint, hint, colScale(sideC, 1.0));
+      }
+    }
+    // Eight corner triangles.
+    for (let a = -1; a <= 1; a += 2) {
+      for (let b = -1; b <= 1; b += 2) {
+        for (let c = -1; c <= 1; c += 2) {
+          const hint = [a, b, c];
+          const p = cut(a, b, c);
+          const col = colScale(colMix(sideC, b > 0 ? topC : botC, 0.35), 0.96);
+          face([p.px, p.py, p.pz], hint, hint, col);
+        }
+      }
     }
   }
 
-  function addBrickCourseZ(parts, z0, z1, x, y, h, depth, cols, palette, stagger, seed) {
-    const total = z1 - z0;
-    for (let i = 0; i < cols; i++) {
-      let bz0, bz1;
-      if (stagger) {
-        const half = total / (cols * 2);
-        bz0 = (i === 0) ? z0 : (i === cols - 1 ? z1 - half : z0 + total * (i - 0.5) / cols);
-        bz1 = (i === 0) ? z0 + half : (i === cols - 1 ? z1 : z0 + total * (i + 0.5) / cols);
-      } else {
-        bz0 = z0 + total * i / cols;
-        bz1 = z0 + total * (i + 1) / cols;
+  // -- rounded stone / moss lumps --------------------------------------------
+  function kRock(k, tile, x, y, z, rx, ry, rz, hex, seed, opts) {
+    opts = opts || {};
+    addBlob(k.bucket(tile), {
+      x: x, y: y, z: z,
+      rx: rx, ry: ry === undefined ? rx : ry, rz: rz === undefined ? rx : rz,
+      rotX: opts.rotX || 0, rotY: opts.rotY || 0, rotZ: opts.rotZ || 0,
+      lump: opts.lump === undefined ? 0.27 : opts.lump, seed: seed || 1,
+      color: hex, top: opts.top || null, bottom: opts.bottom || null,
+      segW: opts.segW || 5, segH: opts.segH || 3,
+      smooth: opts.smooth === undefined ? false : opts.smooth
+    });
+  }
+  function kMoss(k, x, y, z, rx, ry, rz, seed, opts) {
+    opts = opts || {};
+    addBlob(k.bucket('moss'), {
+      x: x, y: y, z: z, rx: rx, ry: ry === undefined ? rx * 0.55 : ry, rz: rz === undefined ? rx : rz,
+      rotX: opts.rotX || 0, rotY: opts.rotY || 0, rotZ: opts.rotZ || 0,
+      lump: 0.24, seed: seed || 1, color: opts.color || '#6fa24a',
+      top: opts.top || '#9bc978', bottom: opts.bottom || '#3f7233',
+      segW: opts.segW || 4, segH: opts.segH || 3
+    });
+  }
+  // Hanging ivy strand (double-sided ribbon in the foliage bucket).
+  function kIvy(k, x, y, z, height, heading, seed, width) {
+    addRibbon(k.bucket('foliage'), {
+      x: x, y: y, z: z, heading: heading || 0.25, lean: 0.03, height: height,
+      width: width || 9, segs: 3, bend: 0.06, hang: true,
+      colBase: '#3f7d38', colTip: '#86c468', seed: seed || 1
+    });
+  }
+  // Grass tufts sprouting from masonry / moss.
+  function kTuft(k, x, y, z, heading, height, seed) {
+    addRibbon(k.bucket('foliage'), {
+      x: x, y: y, z: z, heading: heading, lean: 0.4, height: height,
+      width: 5, segs: 2, bend: 4.5, colBase: '#4f8f3e', colTip: '#a2de76', seed: seed || 1
+    });
+  }
+
+  // -- round posts, logs, poles, rails --------------------------------------
+  // Tapered ridged cylinder using addTrunk (flat-shaded low-poly facets with a
+  // soft top-to-bottom gradient and per-vertex world-pixel UVs).
+  function kPost(k, tile, x0, y0, z0, x1, y1, z1, r0, r1, hex, opts) {
+    opts = opts || {};
+    const m = k.bucket(tile);
+    const rings = [
+      { x: x0, y: y0, z: z0, r: r0 },
+      { x: (x0 + x1) * 0.5, y: (y0 + y1) * 0.5, z: (z0 + z1) * 0.5, r: (r0 + r1) * 0.5 + (opts.bulge || 0) },
+      { x: x1, y: y1, z: z1, r: r1 }
+    ];
+    addTrunk(m, {
+      rings: rings,
+      sides: opts.sides || 6,
+      ridges: opts.ridges || 2,
+      ridgeAmp: opts.ridgeAmp === undefined ? 0.04 : opts.ridgeAmp,
+      ridgePhase: opts.phase || 0,
+      seed: opts.seed || (k.seed * 13 + 7),
+      color: hex,
+      hi: opts.hi || null,
+      lo: opts.lo || null
+    });
+  }
+  // A rounded cap knob (finial, post top, sphere ornament) in a raw tile bucket.
+  function kKnob(k, tile, x, y, z, r, hex, opts) {
+    opts = opts || {};
+    addBlob(k.bucket(tile), {
+      x: x, y: y, z: z, rx: r, ry: opts.ry || r, rz: opts.rz || r,
+      lump: opts.lump === undefined ? 0.08 : opts.lump, seed: opts.seed || 1,
+      color: hex, top: opts.top || null, bottom: opts.bottom || null,
+      segW: opts.segW || 5, segH: opts.segH || 3, smooth: opts.smooth !== false
+    });
+  }
+
+  // -- arch voussoirs --------------------------------------------------------
+  // A true annular sector ring (front/back faces, intrados, extrados, radial
+  // end caps). Used for bridge spans, ruined gateway arches, door and window
+  // heads and the crypt facade. o: { a0, a1, count, segs, skip, frontHexScale }
+  function kArch(k, tile, cx, cy, cz, rI, rO, depth, pal, opts) {
+    opts = opts || {};
+    const a0 = opts.a0 || 0, a1 = opts.a1 === undefined ? Math.PI : opts.a1;
+    const count = opts.count || 9;
+    const segs = opts.segs || 1;
+    const skip = opts.skip || null;
+    const m = k.bucket(tile);
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const zF = cz + depth * 0.5, zB = cz - depth * 0.5;
+    for (let w = 0; w < count; w++) {
+      if (skip && skip(w)) continue;
+      const wa0 = a0 + (a1 - a0) * w / count;
+      const wa1 = a0 + (a1 - a0) * (w + 1) / count;
+      const base = colLin(pal[w % pal.length]);
+      const frontC = colScale(base, opts.frontShade || 1.02);
+      const rimC = colScale(base, 0.9);
+      const backC = colScale(base, 0.7);
+      const inner = [], outer = [];
+      for (let j = 0; j <= segs; j++) {
+        const a = wa0 + (wa1 - wa0) * j / segs;
+        inner.push([cx + rI * Math.cos(a), cy + rI * Math.sin(a)]);
+        outer.push([cx + rO * Math.cos(a), cy + rO * Math.sin(a)]);
       }
-      const w = bz1 - bz0;
-      if (w <= 0.5) continue;
-      const col = palette[(seed + i + (stagger ? 1 : 0)) % palette.length];
-      parts.push(part(new THREE.BoxGeometry(depth, h - 1.4, w - 1.4), col, x, y + h / 2, (bz0 + bz1) / 2));
+      for (let j = 0; j < segs; j++) {
+        const i0 = inner[j], i1 = inner[j + 1], o0 = outer[j], o1 = outer[j + 1];
+        // Front (+Z) and back (-Z) faces.
+        kQuad(m, [i0[0], i0[1], zF], [o0[0], o0[1], zF], [o1[0], o1[1], zF], [i1[0], i1[1], zF], frontC, frontC, frontC, frontC, [0, 0, 1], offU, offV);
+        kQuad(m, [i0[0], i0[1], zB], [o0[0], o0[1], zB], [o1[0], o1[1], zB], [i1[0], i1[1], zB], backC, backC, backC, backC, [0, 0, -1], offU, offV);
+        // Extrados (outer rim).
+        kQuad(m, [o0[0], o0[1], zF], [o1[0], o1[1], zF], [o1[0], o1[1], zB], [o0[0], o0[1], zB], rimC, rimC, backC, backC, [o0[0] - cx, o0[1] - cy, 0], offU, offV);
+        // Intrados (inner rim).
+        kQuad(m, [i0[0], i0[1], zF], [i1[0], i1[1], zF], [i1[0], i1[1], zB], [i0[0], i0[1], zB], rimC, rimC, backC, backC, [cx - i0[0], cy - i0[1], 0], offU, offV);
+      }
+      // Radial end caps at wa0 and wa1.
+      const oA0 = outer[0], iA0 = inner[0], oA1 = outer[segs], iA1 = inner[segs];
+      const nStart = [Math.sin(wa0), -Math.cos(wa0), 0];
+      const nEnd = [-Math.sin(wa1), Math.cos(wa1), 0];
+      kQuad(m, [oA0[0], oA0[1], zF], [iA0[0], iA0[1], zF], [iA0[0], iA0[1], zB], [oA0[0], oA0[1], zB], rimC, rimC, backC, backC, nStart, offU, offV);
+      kQuad(m, [oA1[0], oA1[1], zF], [iA1[0], iA1[1], zF], [iA1[0], iA1[1], zB], [oA1[0], oA1[1], zB], rimC, rimC, backC, backC, nEnd, offU, offV);
     }
+  }
+
+  // -- roof builder ----------------------------------------------------------
+  // Pitched roof ridge along X. Roof spans x0..x1 (overhang included); ridge
+  // at z=ridgeZ and height ridgeY; eaves at |z - ridgeZ| = eaveSpan, height
+  // eaveY. Layered courses (overlapping lifted bands with shadow lips), rounded
+  // ridge log, eave fascia logs, gable end caps and sloped barge boards.
+  // o: { x0,x1, ridgeZ, ridgeY, eaveY, eaveSpan, tile, top, mid, low, ridge,
+  //      eave, courses, sides:[-1,1], thatchFringe, lift, seed }
+  function kRoofX(k, o) {
+    const tile = o.tile || 'thatch';
+    const m = k.bucket(tile);
+    const x0 = o.x0, x1 = o.x1;
+    const rz0 = o.ridgeZ || 0, ry = o.ridgeY, ey = o.eaveY, es = o.eaveSpan;
+    const d = ry - ey;
+    const courses = o.courses || 4;
+    const liftStep = o.lift || 1.4;
+    const offU = k.uvOffU + hash(o.seed || 1, 3, 7) * 2.5;
+    const offV = k.uvOffV + hash(o.seed || 1, 5, 9) * 2.5;
+    const topC = colLin(o.top), lowC = colLin(o.low || o.mid || o.top);
+    const midC = colLin(o.mid || o.top);
+    const ridgeC = colLin(o.ridge || o.mid || o.top);
+    const eaveC = colLin(o.eave || o.low || o.mid || o.top);
+    const sides = o.sides || [1, -1];
+    for (let si = 0; si < sides.length; si++) {
+      const s = sides[si];
+      const hint = [0, es, d * s];
+      const xSign = s > 0 ? 1 : -1;
+      for (let i = 0; i < courses; i++) {
+        const t0 = i / courses, t1 = (i + 1) / courses;
+        const overlap = i > 0 ? Math.min(0.2, 0.8 / courses) : 0;
+        const ts = Math.max(0, t0 - overlap);
+        const zA = rz0 + s * es * ts, zB = rz0 + s * es * t1;
+        const yA = ry - d * ts, yB = ry - d * t1;
+        const lift = (courses - 1 - i) * liftStep + (o.liftBase || 0);
+        const col = i === 0 ? topC : (i === courses - 1 ? lowC : colMix(midC, lowC, (i - 1) / Math.max(1, courses - 2)));
+        const colB = colMix(col, lowC, 0.4);
+        const hFac = 0.92 + 0.16 * hash(i + (o.seed || 1), s > 0 ? 4 : 6, 37);
+        const cA = colScale(col, hFac), cB = colScale(colB, hFac);
+        const A = [x0, yA + lift, zA], B = [x1, yA + lift, zA], C = [x1, yB + lift, zB], D = [x0, yB + lift, zB];
+        kQuad(m, A, B, C, D, cA, cA, cB, cB, hint, offU, offV);
+        // Shadow lip at the lower edge of the course, stepping down onto the
+        // next course (or down to the roof plane at the eave).
+        const lipBot = lift - liftStep;
+        const lipC = colScale(lowC, 0.72);
+        kQuad(m, [x0, yB + lift, zB], [x1, yB + lift, zB], [x1, yB + lipBot, zB], [x0, yB + lipBot, zB], colScale(col, 0.9), colScale(col, 0.9), lipC, lipC, [0, 0, s], offU, offV);
+      }
+      // Eave fascia log along the overhanging edge.
+      const ez = rz0 + s * es;
+      kPost(k, 'timber', x0 - 1, ey - 1.5, ez, x1 + 1, ey - 1.5, ez, 4.2, 4.2, o.eave || '#7a4e28', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: (o.seed || 1) + 3 });
+      if (o.thatchFringe && tile === 'thatch') {
+        const n = Math.max(4, Math.round((x1 - x0) / 26));
+        for (let f = 0; f < n; f++) {
+          const fx = x0 + 12 + (x1 - x0 - 24) * f / Math.max(1, n - 1);
+          const fl = 10 + hash(f + (o.seed || 1), 3, 41) * 9;
+          addRibbon(k.bucket('thatch'), {
+            x: fx, y: ey + 3, z: ez, heading: s > 0 ? Math.PI / 2 : -Math.PI / 2, lean: 0.02,
+            height: fl, width: 5, segs: 2, bend: 0.05, hang: true,
+            colBase: colScale(lowC, 0.9) && '#b98534', colTip: '#e9cf80', seed: f + 9
+          });
+        }
+      }
+    }
+    // Rounded ridge log and finials.
+    kPost(k, 'timber', x0 - 2, ry + 2, rz0, x1 + 2, ry + 2, rz0, 6.5, 6.5, o.ridge || '#8a5a30', { sides: 6, ridges: 1, ridgeAmp: 0.04, seed: (o.seed || 1) + 5 });
+    kKnob(k, tile, x0 - 3, ry + 2, rz0, 5.5, o.ridge || '#8a5a30', { seed: 3 });
+    kKnob(k, tile, x1 + 3, ry + 2, rz0, 5.5, o.ridge || '#8a5a30', { seed: 4 });
+    // Gable end caps (triangles closing the roof overhang) + barge boards.
+    const endCol = colScale(ridgeC, 0.86);
+    const endA = colScale(eaveC, 0.9);
+    kTri(m, [x0, ey, rz0 + es], [x0, ey, rz0 - es], [x0, ry, rz0], endA, endA, endCol, [-1, 0, 0], offU, offV);
+    kTri(m, [x1, ey, rz0 + es], [x1, ey, rz0 - es], [x1, ry, rz0], endA, endA, endCol, [1, 0, 0], offU, offV);
+    for (let s = -1; s <= 1; s += 2) {
+      kPost(k, 'timber', x0 - 2, ry, rz0, x0 - 2, ey, rz0 + s * es, 4.2, 3.6, o.ridge || '#7a4e28', { sides: 5, ridges: 1, ridgeAmp: 0.03, seed: 7 + s });
+      kPost(k, 'timber', x1 + 2, ry, rz0, x1 + 2, ey, rz0 + s * es, 4.2, 3.6, o.ridge || '#7a4e28', { sides: 5, ridges: 1, ridgeAmp: 0.03, seed: 9 + s });
+    }
+    return { ridgeY: ry, eaveY: ey, eaveSpan: es };
+  }
+
+  // Pitched roof ridge along Z (shrine, pedimented halls).
+  function kRoofZ(k, o) {
+    const tile = o.tile || 'slate';
+    const m = k.bucket(tile);
+    const z0 = o.z0, z1 = o.z1;
+    const rx0 = o.ridgeX || 0, ry = o.ridgeY, ey = o.eaveY, es = o.eaveSpan;
+    const d = ry - ey;
+    const courses = o.courses || 3;
+    const liftStep = o.lift || 1.4;
+    const offU = k.uvOffU + hash(o.seed || 1, 3, 7) * 2.5;
+    const offV = k.uvOffV + hash(o.seed || 1, 5, 9) * 2.5;
+    const topC = colLin(o.top), lowC = colLin(o.low || o.mid || o.top);
+    const ridgeC = colLin(o.ridge || o.mid || o.top);
+    const sides = o.sides || [1, -1];
+    for (let si = 0; si < sides.length; si++) {
+      const s = sides[si];
+      const hint = [es * s, es, d * 0.5];
+      for (let i = 0; i < courses; i++) {
+        const t0 = i / courses, t1 = (i + 1) / courses;
+        const overlap = i > 0 ? Math.min(0.2, 0.8 / courses) : 0;
+        const ts = Math.max(0, t0 - overlap);
+        const xA = rx0 + s * es * ts, xB = rx0 + s * es * t1;
+        const yA = ry - d * ts, yB = ry - d * t1;
+        const lift = (courses - 1 - i) * liftStep;
+        const col = i === 0 ? topC : (i === courses - 1 ? lowC : colMix(colLin(o.mid || o.top), lowC, (i - 1) / Math.max(1, courses - 2)));
+        const hFac = 0.92 + 0.16 * hash(i + (o.seed || 1), s > 0 ? 4 : 6, 37);
+        const cA = colScale(col, hFac), cB = colScale(colMix(col, lowC, 0.4), hFac);
+        kQuad(m, [xA, yA + lift, z0], [xA, yA + lift, z1], [xB, yB + lift, z1], [xB, yB + lift, z0], cA, cA, cB, cB, hint, offU, offV);
+        const lipBot = lift - liftStep;
+        const lipC = colScale(lowC, 0.72);
+        kQuad(m, [xB, yB + lift, z0], [xB, yB + lift, z1], [xB, yB + lipBot, z1], [xB, yB + lipBot, z0], colScale(col, 0.9), colScale(col, 0.9), lipC, lipC, [s, 0, 0], offU, offV);
+      }
+      const ex = rx0 + s * es;
+      kPost(k, 'timber', ex, ey - 1.5, z0 - 1, ex, ey - 1.5, z1 + 1, 4.2, 4.2, o.eave || '#7a4e28', { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: (o.seed || 1) + 3 });
+    }
+    kPost(k, 'timber', rx0, ry + 2, z0 - 2, rx0, ry + 2, z1 + 2, 6.2, 6.2, o.ridge || '#8a5a30', { sides: 6, ridges: 1, ridgeAmp: 0.04, seed: (o.seed || 1) + 5 });
+    // End caps at z0 and z1.
+    kTri(m, [rx0 + es, ey, z0], [rx0 - es, ey, z0], [rx0, ry, z0], colScale(lowC, 0.9), colScale(lowC, 0.9), colScale(ridgeC, 0.86), [0, 0, -1], offU, offV);
+    kTri(m, [rx0 + es, ey, z1], [rx0 - es, ey, z1], [rx0, ry, z1], colScale(lowC, 0.9), colScale(lowC, 0.9), colScale(ridgeC, 0.86), [0, 0, 1], offU, offV);
+    return { ridgeY: ry, eaveY: ey, eaveSpan: es };
+  }
+
+  // Conical slate roof (round towers, wells) built as layered courses with an
+  // overhanging eave lip and a rounded apex cap.
+  function kConeRoof(k, tile, cx, cy, cz, rBase, height, topHex, midHex, lowHex, rimHex, opts) {
+    opts = opts || {};
+    const m = k.bucket(tile);
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const sides = opts.sides || 8;
+    const courses = opts.courses || 3;
+    const topC = colLin(topHex), midC = colLin(midHex || topHex), lowC = colLin(lowHex || midHex || topHex);
+    const rimC = colLin(rimHex || lowHex || midHex || topHex);
+    for (let i = 0; i < courses; i++) {
+      const t0 = i / courses, t1 = (i + 1) / courses;
+      const rA = rBase * (1 - t0), rB = rBase * (1 - t1) * 1.04;
+      const yA = cy + height * t0, yB = cy + height * t1;
+      // Gradient from the dark eave at the base to the bright apex.
+      const col = colMix(lowC, topC, clamp((i + 0.5) / courses * 1.15, 0, 1));
+      const cTop = colScale(col, 1.02), cBot = colScale(col, 0.86);
+      for (let s = 0; s < sides; s++) {
+        const a0 = s * TAU / sides + 0.31, a1 = (s + 1) * TAU / sides + 0.31;
+        const pA0 = [cx + Math.cos(a0) * rA, yA, cz + Math.sin(a0) * rA];
+        const pA1 = [cx + Math.cos(a1) * rA, yA, cz + Math.sin(a1) * rA];
+        const pB0 = [cx + Math.cos(a0) * rB, yB, cz + Math.sin(a0) * rB];
+        const pB1 = [cx + Math.cos(a1) * rB, yB, cz + Math.sin(a1) * rB];
+        const hint = [Math.cos(a0), 0.5, Math.sin(a0)];
+        kQuad(m, pA0, pA1, pB1, pB0, cTop, cTop, cBot, cBot, hint, offU, offV);
+      }
+    }
+    // Overhanging eave rim ring and lip skirt.
+    const rimY = cy - 2.5;
+    for (let s = 0; s < sides; s++) {
+      const a0 = s * TAU / sides + 0.31, a1 = (s + 1) * TAU / sides + 0.31;
+      const rO = rBase + 4;
+      kQuad(m,
+        [cx + Math.cos(a0) * rO, rimY, cz + Math.sin(a0) * rO],
+        [cx + Math.cos(a1) * rO, rimY, cz + Math.sin(a1) * rO],
+        [cx + Math.cos(a1) * rO, rimY + 6, cz + Math.sin(a1) * rO],
+        [cx + Math.cos(a0) * rO, rimY + 6, cz + Math.sin(a0) * rO],
+        rimC, rimC, colScale(rimC, 1.12), colScale(rimC, 1.12),
+        [Math.cos(a0), 0, Math.sin(a0)], offU, offV);
+    }
+    kKnob(k, tile, cx, cy + height + 3, cz, opts.capR || 6, topHex, { seed: 4, segW: 5, segH: 3 });
+  }
+
+  // -- window / door fittings ------------------------------------------------
+  // A warmly lit recessed window facing +Z at (x, y, z), where z is the wall's
+  // front face plane. Adds dark reveal, amber glass (gradient), timber frame
+  // jambs/sill/lintel, mullions and optional open shutters. `sillHex` lets
+  // stone walls use stone surrounds.
+  // o: { x, y, z, w, h, glass, frame, shutter, sill, shutters, arched, seed }
+  function kWindowFront(k, o) {
+    const mTim = k.bucket('timber');
+    const mGlass = k.bucket('paint');
+    const offU = k.uvOffU + hash(o.seed || 1, 1, 7) * 2;
+    const offV = k.uvOffV + hash(o.seed || 1, 2, 9) * 2;
+    const x = o.x, y = o.y, z = o.z;
+    const w = o.w, h = o.h;
+    const frameHex = o.frame || '#6a4222';
+    const sillHex = o.sill || '#8a5a30';
+    const glassHex = o.glass || '#ffdf95';
+    const gHi = o.glassHi || '#fff4b8';
+    const gLo = o.glassLo || '#e8a94e';
+    const glassC = linHex(glassHex), gHiC = linHex(gHi), gLoC = linHex(gLo);
+    const frameC = linHex(frameHex), sillC = linHex(sillHex);
+    const zf = z + 1.2; // glass plane (slightly proud of the wall face)
+    const zfRev = z + 0.2; // dark reveal
+    const zFrame = z + 2.6; // frame blocks protrude
+    const halfW = w / 2, halfH = h / 2;
+    // Dark reveal backing.
+    kQuad(k.bucket('stone'), [x - halfW - 2, y - halfH - 2, zfRev], [x + halfW + 2, y - halfH - 2, zfRev],
+      [x + halfW + 2, y + halfH + 2, zfRev], [x - halfW - 2, y + halfH + 2, zfRev], linHex('#4a3b27'), linHex('#4a3b27'), linHex('#4a3b27'), linHex('#4a3b27'), [0, 0, 1], offU, offV);
+    // Warm glass: four-quadrant gradient (bright upper-left to warm lower-right).
+    const cTL = colMix(gHiC, glassC, 0.35), cTR = glassC, cBR = colMix(glassC, gLoC, 0.45), cBL = colMix(glassC, gLoC, 0.3);
+    kQuad(mGlass, [x - halfW, y - halfH, zf], [x + halfW, y - halfH, zf], [x + halfW, y + halfH, zf], [x - halfW, y + halfH, zf],
+      colMix(cBR, cBL, 0.5), colMix(cBR, gLoC, 0.6), colMix(cTR, gHiC, 0.35), colMix(cTL, gHiC, 0.6), [0, 0, 1], offU, offV);
+    // A bright inner pane highlight (upper third) for the lit look.
+    kQuad(mGlass, [x - halfW * 0.72, y + halfH * 0.22, zf + 0.15], [x + halfW * 0.72, y + halfH * 0.22, zf + 0.15],
+      [x + halfW * 0.72, y + halfH * 0.8, zf + 0.15], [x - halfW * 0.72, y + halfH * 0.8, zf + 0.15],
+      colScale(gHiC, 1.0), colScale(gHiC, 1.0), colScale(gHiC, 1.12), colScale(gHiC, 1.12), [0, 0, 1], offU, offV);
+    // Mullions (thin timber bars).
+    const barC = colScale(frameC, 0.85);
+    kQuad(mTim, [x - 1.6, y - halfH, zFrame - 0.4], [x + 1.6, y - halfH, zFrame - 0.4], [x + 1.6, y + halfH, zFrame - 0.4], [x - 1.6, y + halfH, zFrame - 0.4], barC, barC, colScale(frameC, 1.05), colScale(frameC, 1.05), [0, 0, 1], offU, offV);
+    kQuad(mTim, [x - halfW, y - 1.4, zFrame - 0.4], [x + halfW, y - 1.4, zFrame - 0.4], [x + halfW, y + 1.4, zFrame - 0.4], [x - halfW, y + 1.4, zFrame - 0.4], barC, barC, barC, barC, [0, 0, 1], offU, offV);
+    // Frame: jambs, lintel and projecting sill.
+    const jambW = 5.5, jambH = h + 10;
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'timber', x + s * (halfW + jambW * 0.75), y, zFrame, jambW, jambH, 5.2, frameHex, { chamfer: 1.6, seed: 20 + s });
+    }
+    kBlock(k, 'timber', x, y + halfH + 4.5, zFrame, w + 10, 6.5, 6, frameHex, { chamfer: 1.8, seed: 23 });
+    kBlock(k, 'timber', x, y - halfH - 4, zFrame + 1.6, w + 14, 6.5, 12, sillHex, { chamfer: 2.2, seed: 25, topHex: colScaleHex(sillHex, 1.08) });
+    // Optional arched head.
+    if (o.arched) {
+      kArch(k, 'stone', x, y + halfH, zFrame, halfW, halfW + 6, 6.2, ['#d3c6a4', '#c6b998', '#b9ab8a'], { a0: 0, a1: Math.PI, count: 7, segs: 1 });
+    }
+    // Open shutters: hinged at the outer jambs, angled outward.
+    if (o.shutters) {
+      const shHex = o.shutter || '#7da060';
+      const ang = 0.62;
+      const sw = w * 0.48, sh = h * 0.96;
+      const mSh = k.bucket('paint');
+      for (let s = -1; s <= 1; s += 2) {
+        const hingeX = x + s * (halfW + jambW * 0.75);
+        const hingeZ = z + 2.2;
+        const dirX = s * Math.cos(ang), dirZ = Math.sin(ang);
+        const cxp = hingeX + dirX * sw * 0.5, czp = hingeZ + dirZ * sw * 0.5;
+        // Local +X axis along the swung panel; local +Z axis is the panel face normal.
+        const lxx = s * Math.cos(ang), lxz = Math.sin(ang);
+        const nxx = -s * Math.sin(ang), nxz = Math.cos(ang);
+        kBlock(k, 'paint', cxp, y, czp, sw, sh, 3.6, shHex, { chamfer: 1.2, ry: s > 0 ? -ang : Math.PI + ang, seed: 30 + s, frontHex: colScaleHex(shHex, 1.04) });
+        const grooveC = linHex('#5b4124');
+        for (let q = -1; q <= 1; q += 2) {
+          const gx = cxp + lxx * q * sw * 0.2 + nxx * 2.0;
+          const gz = czp + lxz * q * sw * 0.2 + nxz * 2.0;
+          const hx2 = lxx * 0.7, hz2 = lxz * 0.7;
+          kQuad(mTim,
+            [gx - hx2, y - sh * 0.42, gz - hz2], [gx + hx2, y - sh * 0.42, gz + hz2],
+            [gx + hx2, y + sh * 0.42, gz + hz2], [gx - hx2, y + sh * 0.42, gz - hz2],
+            grooveC, grooveC, grooveC, grooveC, [nxx, 0, nxz], offU, offV);
+        }
+        // Iron hinge strap.
+        kBlock(k, 'metal', hingeX + dirX * 4, y + sh * 0.36, hingeZ + dirZ * 4, 14, 3.2, 2, '#52493c', { chamfer: 0.5, ry: s > 0 ? -ang : Math.PI + ang, seed: 38 + s, jitter: 0.1 });
+      }
+    }
+  }
+  // Warm recessed window facing -Z (back walls), mirroring kWindowFront.
+  function kWindowBack(k, x, y, z, w, h, o) {
+    o = o || {};
+    const frameHex = o.frame || '#6a4222', sillHex = o.sill || '#8a5a30';
+    const glassC = linHex(o.glass || '#ffdf95'), gHiC = linHex(o.glassHi || '#fff4b8'), gLoC = linHex(o.glassLo || '#e8a94e');
+    const frameC = linHex(frameHex);
+    const offU = k.uvOffU + hash(o.seed || 1, 1, 7) * 2, offV = k.uvOffV + hash(o.seed || 1, 2, 9) * 2;
+    const halfW = w / 2, halfH = h / 2;
+    const zf = z - 1.2, zr = z - 0.2, zFrame = z - 2.6;
+    const nrm = [0, 0, -1];
+    const mGlass = k.bucket('paint'), mTim = k.bucket('timber');
+    // Dark reveal backing.
+    kQuad(k.bucket('stone'), [x - halfW - 2, y - halfH - 2, zr], [x + halfW + 2, y - halfH - 2, zr],
+      [x + halfW + 2, y + halfH + 2, zr], [x - halfW - 2, y + halfH + 2, zr], linHex('#4a3b27'), linHex('#4a3b27'), linHex('#4a3b27'), linHex('#4a3b27'), nrm, offU, offV);
+    // Warm glass gradient.
+    const cTL = colMix(gHiC, glassC, 0.35), cTR = glassC, cBR = colMix(glassC, gLoC, 0.45), cBL = colMix(glassC, gLoC, 0.3);
+    kQuad(mGlass, [x - halfW, y - halfH, zf], [x + halfW, y - halfH, zf], [x + halfW, y + halfH, zf], [x - halfW, y + halfH, zf],
+      colMix(cBR, cBL, 0.5), colMix(cBR, gLoC, 0.6), colMix(cTR, gHiC, 0.35), colMix(cTL, gHiC, 0.6), nrm, offU, offV);
+    // Bright inner pane highlight.
+    kQuad(mGlass, [x - halfW * 0.72, y + halfH * 0.22, zf - 0.15], [x + halfW * 0.72, y + halfH * 0.22, zf - 0.15],
+      [x + halfW * 0.72, y + halfH * 0.8, zf - 0.15], [x - halfW * 0.72, y + halfH * 0.8, zf - 0.15],
+      colScale(gHiC, 1.0), colScale(gHiC, 1.0), colScale(gHiC, 1.12), colScale(gHiC, 1.12), nrm, offU, offV);
+    // Mullions.
+    const barC = colScale(frameC, 0.85);
+    kQuad(mTim, [x - 1.6, y - halfH, zFrame + 0.4], [x + 1.6, y - halfH, zFrame + 0.4], [x + 1.6, y + halfH, zFrame + 0.4], [x - 1.6, y + halfH, zFrame + 0.4], barC, barC, colScale(frameC, 1.05), colScale(frameC, 1.05), nrm, offU, offV);
+    kQuad(mTim, [x - halfW, y - 1.4, zFrame + 0.4], [x + halfW, y - 1.4, zFrame + 0.4], [x + halfW, y + 1.4, zFrame + 0.4], [x - halfW, y + 1.4, zFrame + 0.4], barC, barC, barC, barC, nrm, offU, offV);
+    // Jambs, lintel and sill.
+    const jambW = 5.5, jambH = h + 10;
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'timber', x + s * (halfW + jambW * 0.75), y, zFrame, jambW, jambH, 5.2, frameHex, { chamfer: 1.6, seed: 20 + s });
+    }
+    kBlock(k, 'timber', x, y + halfH + 4.5, zFrame, w + 10, 6.5, 6, frameHex, { chamfer: 1.8, seed: 23 });
+    kBlock(k, 'timber', x, y - halfH - 4, zFrame - 1.6, w + 14, 6.5, 12, sillHex, { chamfer: 2.2, seed: 25, topHex: colScaleHex(sillHex, 1.08) });
+  }
+
+  // Linear-colour hex helper for shades passed back into kBlock options.
+  function colScaleHex(hex, f) {
+    const c = colLin(hex);
+    const r = clamp(Math.round(c[0] * f * 255), 0, 255);
+    const g = clamp(Math.round(c[1] * f * 255), 0, 255);
+    const b = clamp(Math.round(c[2] * f * 255), 0, 255);
+    // Convert linear back to sRGB hex for linHex re-parsing.
+    const col = new THREE.Color();
+    col.setRGB(r / 255, g / 255, b / 255);
+    col.convertLinearToSRGB();
+    return '#' + col.getHexString();
+  }
+
+  // -- stone courses for walls -----------------------------------------------
+  // Rows of rounded dressed stone blocks along X (front face at zFront). Used
+  // by ruin walls, town curtain walls and stone facades. o: { rows, blockL,
+  //   chamfer, jitter, depth, stagger, seed, skipFn }
+  function kCourseX(k, tile, x0, x1, zFront, yBottom, yTop, depth, palette, opts) {
+    opts = opts || {};
+    const rows = opts.rows || 2;
+    const blockL = opts.blockL || 70;
+    const ch = opts.chamfer === undefined ? 5 : opts.chamfer;
+    const rowH = (yTop - yBottom) / rows;
+    const seed = opts.seed || k.seed;
+    for (let r = 0; r < rows; r++) {
+      const yMid = yBottom + r * rowH + rowH / 2;
+      const stagger = (r % 2 === 1) ? blockL * 0.5 : 0;
+      const a0 = x0 - stagger;
+      const n = Math.ceil((x1 - a0) / blockL);
+      for (let i = 0; i < n; i++) {
+        const bx0 = Math.max(x0, a0 + i * blockL);
+        const bx1 = Math.min(x1, a0 + (i + 1) * blockL);
+        if (bx1 - bx0 < 6) continue;
+        if (opts.skipFn && opts.skipFn(bx0, bx1, r)) continue;
+        const hex = palette[(seed + i + r * 3) % palette.length];
+        const cy = yMid + (hash(seed + i * 7 + r * 3, 4, 31) - 0.5) * rowH * 0.08;
+        kBlock(k, tile, (bx0 + bx1) / 2, cy, zFront - depth / 2, bx1 - bx0 - 1.4, rowH - 1.6, depth, hex,
+          { chamfer: ch, jitter: 0.35, seed: seed + i * 11 + r * 5 });
+      }
+    }
+  }
+  // Same for a wall running along Z with front face at xFront.
+  function kCourseZ(k, tile, z0, z1, xFront, yBottom, yTop, depth, palette, opts) {
+    opts = opts || {};
+    const rows = opts.rows || 2;
+    const blockL = opts.blockL || 70;
+    const ch = opts.chamfer === undefined ? 5 : opts.chamfer;
+    const rowH = (yTop - yBottom) / rows;
+    const seed = opts.seed || k.seed;
+    for (let r = 0; r < rows; r++) {
+      const yMid = yBottom + r * rowH + rowH / 2;
+      const stagger = (r % 2 === 1) ? blockL * 0.5 : 0;
+      const a0 = z0 - stagger;
+      const n = Math.ceil((z1 - a0) / blockL);
+      for (let i = 0; i < n; i++) {
+        const bz0 = Math.max(z0, a0 + i * blockL);
+        const bz1 = Math.min(z1, a0 + (i + 1) * blockL);
+        if (bz1 - bz0 < 6) continue;
+        if (opts.skipFn && opts.skipFn(bz0, bz1, r)) continue;
+        const hex = palette[(seed + i + r * 3) % palette.length];
+        const cy = yMid + (hash(seed + i * 7 + r * 3, 4, 31) - 0.5) * rowH * 0.08;
+        kBlock(k, tile, xFront - depth / 2, cy, (bz0 + bz1) / 2, depth, rowH - 1.6, bz1 - bz0 - 1.4, hex,
+          { chamfer: ch, jitter: 0.35, seed: seed + i * 11 + r * 5 });
+      }
+    }
+  }
+
+  // -- shared small fittings --------------------------------------------------
+  // Iron strap / hinge bar (beveled metal block) on a front (+Z) face.
+  function kStrap(k, x, y, z, len, thick, rotZ, seed) {
+    kBlock(k, 'metal', x, y, z, len, thick || 4, 2.4, '#52493c', { chamfer: 0.7, rz: rotZ || 0, seed: seed || 1, jitter: 0.1 });
+  }
+  // Door lantern: iron bracket, dark cage and a warm glowing pane core.
+  function kLantern(k, x, y, z, size, seed) {
+    const s = size || 1;
+    const m = k.bucket('metal');
+    const offU = k.uvOffU, offV = k.uvOffV;
+    // Bracket arm and hook.
+    kPost(k, 'metal', x, y + 10 * s, z - 6 * s, x, y + 12 * s, z + 8 * s, 1.6 * s, 1.6 * s, '#52493c', { sides: 4, ridgeAmp: 0, seed: (seed || 1) + 1 });
+    kPost(k, 'metal', x, y + 12 * s, z + 8 * s, x, y + 8 * s, z + 8 * s, 1.3 * s, 1.3 * s, '#52493c', { sides: 4, ridgeAmp: 0, seed: (seed || 1) + 2 });
+    // Cage frame (beveled box) and glowing core panes.
+    kBlock(k, 'metal', x, y, z + 8 * s, 13 * s, 19 * s, 13 * s, '#3e3526', { chamfer: 2 * s, seed: (seed || 1) + 3 });
+    const core = k.bucket('paint');
+    const glow = linHex('#ffe6a0'), glowHi = linHex('#fffbe0');
+    kQuad(core, [x - 5 * s, y - 7 * s, z + 14.4 * s], [x + 5 * s, y - 7 * s, z + 14.4 * s], [x + 5 * s, y + 7 * s, z + 14.4 * s], [x - 5 * s, y + 7 * s, z + 14.4 * s], glow, glow, glowHi, glowHi, [0, 0, 1], offU, offV);
+    kQuad(core, [x - 5 * s, y - 7 * s, z + 1.6 * s], [x + 5 * s, y - 7 * s, z + 1.6 * s], [x + 5 * s, y + 7 * s, z + 1.6 * s], [x - 5 * s, y + 7 * s, z + 1.6 * s], glow, glow, glowHi, glowHi, [0, 0, -1], offU, offV);
+    // Top cap and golden finial.
+    kBlock(k, 'metal', x, y + 11 * s, z + 8 * s, 17 * s, 3.4 * s, 17 * s, '#52493c', { chamfer: 1.2 * s, seed: (seed || 1) + 4 });
+    kKnob(k, 'metal', x, y + 14 * s, z + 8 * s, 2.6 * s, '#ffd166', { seed: 5 });
+  }
+  // Free-standing crown lantern (gate piers, well posts, dock posts).
+  function kCrownLantern(k, x, baseY, z, s, seed) {
+    const sd = seed || 1;
+    const mGlass = k.bucket('paint');
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const glow = linHex('#ffe6a0'), glowHi = linHex('#fffbe0');
+    const cage = 18 * s, cageH = 22 * s;
+    const cy = baseY + 3.4 * s + cageH * 0.5;
+    kBlock(k, 'metal', x, baseY + 2 * s, z, 20 * s, 4 * s, 20 * s, '#52493c', { chamfer: 1.4 * s, seed: sd + 1 });
+    kBlock(k, 'metal', x, cy, z, cage, cageH, cage, '#3e3526', { chamfer: 2.2 * s, seed: sd + 2 });
+    const half = cage * 0.36, zf = cage * 0.5 + 0.3;
+    const y0 = cy - cageH * 0.36, y1 = cy + cageH * 0.36;
+    kQuad(mGlass, [x - half, y0, z + zf], [x + half, y0, z + zf], [x + half, y1, z + zf], [x - half, y1, z + zf], glow, glow, glowHi, glowHi, [0, 0, 1], offU, offV);
+    kQuad(mGlass, [x + half, y0, z - zf], [x - half, y0, z - zf], [x - half, y1, z - zf], [x + half, y1, z - zf], glow, glow, glowHi, glowHi, [0, 0, -1], offU, offV);
+    kQuad(mGlass, [x + zf, y0, z + half], [x + zf, y0, z - half], [x + zf, y1, z - half], [x + zf, y1, z + half], glow, glow, glowHi, glowHi, [1, 0, 0], offU, offV);
+    kQuad(mGlass, [x - zf, y0, z - half], [x - zf, y0, z + half], [x - zf, y1, z + half], [x - zf, y1, z - half], glow, glow, glowHi, glowHi, [-1, 0, 0], offU, offV);
+    kBlock(k, 'metal', x, baseY + 3.4 * s + cageH + 2 * s, z, 22 * s, 4 * s, 22 * s, '#52493c', { chamfer: 1.4 * s, seed: sd + 3 });
+    kKnob(k, 'metal', x, baseY + 3.4 * s + cageH + 7.5 * s, z, 3 * s, '#ffd166', { seed: sd + 4 });
+  }
+  // Side-facing window on an X plane (east/west walls). sign is +1 for a
+  // wall whose outer face is +X, -1 for -X. xFace is the wall's outer plane.
+  function kWindowX(k, xFace, y, z, sign, w, h, o) {
+    o = o || {};
+    const mTim = k.bucket('timber');
+    const mGlass = k.bucket('paint');
+    const offU = k.uvOffU + hash(o.seed || 1, 1, 7) * 2;
+    const offV = k.uvOffV + hash(o.seed || 1, 2, 9) * 2;
+    const glassC = linHex(o.glass || '#ffdf95');
+    const gHiC = linHex(o.glassHi || '#fff4b8');
+    const gLoC = linHex(o.glassLo || '#e8a94e');
+    const frameHex = o.frame || '#6a4222';
+    const frameC = linHex(frameHex);
+    const sillHex = o.sill || '#8a5a30';
+    const halfW = w / 2, halfH = h / 2;
+    const xg = xFace + sign * 1.0;   // glass plane
+    const xr = xFace + sign * 0.2;   // dark reveal
+    const nrm = [sign, 0, 0];
+    const rev = linHex('#4a3b27');
+    kQuad(k.bucket('stone'), [xr, y - halfH - 2, z - halfW - 2], [xr, y - halfH - 2, z + halfW + 2], [xr, y + halfH + 2, z + halfW + 2], [xr, y + halfH + 2, z - halfW - 2], rev, rev, rev, rev, nrm, offU, offV);
+    const cA = colMix(gHiC, glassC, 0.4), cB = glassC, cC = colMix(glassC, gLoC, 0.55), cD = colMix(glassC, gLoC, 0.3);
+    kQuad(mGlass, [xg, y - halfH, z - halfW], [xg, y - halfH, z + halfW], [xg, y + halfH, z + halfW], [xg, y + halfH, z - halfW],
+      colMix(cD, cC, 0.4), colMix(cC, gLoC, 0.5), colMix(cB, gHiC, 0.3), colMix(cA, gHiC, 0.55), nrm, offU, offV);
+    // Mullions and frame jambs/lintel/sill.
+    const xm = xFace + sign * 2.2;
+    const bar = colScale(frameC, 0.85);
+    kQuad(mTim, [xm, y - halfH, z - 1.4], [xm, y - halfH, z + 1.4], [xm, y + halfH, z + 1.4], [xm, y + halfH, z - 1.4], bar, bar, colScale(frameC, 1.04), colScale(frameC, 1.04), nrm, offU, offV);
+    kQuad(mTim, [xm, y - 1.3, z - halfW], [xm, y - 1.3, z + halfW], [xm, y + 1.3, z + halfW], [xm, y + 1.3, z - halfW], bar, bar, bar, bar, nrm, offU, offV);
+    kBlock(k, 'timber', xFace + sign * 1.6, y + halfH + 4.5, z, 5, 6.5, w + 10, frameHex, { chamfer: 1.6, seed: 23 });
+    kBlock(k, 'timber', xFace + sign * 3.2, y - halfH - 4, z, 9.5, 6.5, w + 12, sillHex, { chamfer: 2.2, seed: 25 });
+  }
+  // Gable wall triangle facing ±X (plaster triangle closing the roof end).
+  function kGableX(k, tile, xPlane, sign, yEave, ridgeY, halfSpan, thickness, hex, opts) {
+    opts = opts || {};
+    const m = k.bucket(tile);
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const xf = xPlane + sign * thickness * 0.5;
+    const xb = xPlane - sign * thickness * 0.5;
+    const base = colLin(hex);
+    const cBase = colScale(base, 0.9);
+    const cApex = colScale(base, 1.03);
+    kTri(m, [xf, yEave, -halfSpan], [xf, yEave, halfSpan], [xf, ridgeY, 0], cBase, cBase, cApex, [sign, 0, 0], offU, offV);
+    kTri(m, [xb, yEave, -halfSpan], [xb, yEave, halfSpan], [xb, ridgeY, 0], colScale(base, 0.8), colScale(base, 0.8), colScale(base, 0.86), [-sign, 0, 0], offU, offV);
+  }
+  // Recessed oak door facing +Z at wall front plane z. o: {w,h, doorHex,
+  //   jambHex, lintelHex, strapHex, handleHex, plankHex, ruined, arched, seed}
+  function kDoorFront(k, x, y, z, o) {
+    o = o || {};
+    const w = o.w || 52, h = o.h || 94;
+    const doorHex = o.doorHex || '#8a5a30';
+    const frameHex = o.jambHex || '#6a4222';
+    const lintelHex = o.lintelHex || frameHex;
+    const strapHex = o.strapHex || '#52493c';
+    const handleHex = o.handleHex || '#ffd166';
+    const plankHex = o.plankHex || '#5b3c1f';
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const halfW = w / 2, halfH = h / 2;
+    const mTim = k.bucket('timber');
+    const zDoor = z + 2.6;
+    // Door leaf.
+    kBlock(k, 'timber', x, y, zDoor, w, h, 6, doorHex, { chamfer: 2.4, seed: 41, jitter: 0.15 });
+    // Plank grooves on the door face.
+    for (let g = -1; g <= 1; g++) {
+      const gx = x + g * w * 0.28;
+      kQuad(mTim, [gx - 0.7, y - halfH + 2, zDoor + 3.2], [gx + 0.7, y - halfH + 2, zDoor + 3.2], [gx + 0.7, y + halfH - 2, zDoor + 3.2], [gx - 0.7, y + halfH - 2, zDoor + 3.2], linHex(plankHex), linHex(plankHex), linHex(plankHex), linHex(plankHex), [0, 0, 1], offU, offV);
+    }
+    // Jambs and lintel.
+    const jw = 9, jz = z + 3.4;
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'timber', x + s * (halfW + jw * 0.55), y, jz, jw, h + 8, 10, frameHex, { chamfer: 2, seed: 43 + s });
+    }
+    kBlock(k, 'timber', x, y + halfH + 6, jz + 0.4, w + jw * 2.6, 11, 12.5, lintelHex, { chamfer: 2.4, seed: 47 });
+    if (o.arched) {
+      // A little round arch head above the lintel.
+      kArch(k, 'stone', x, y + halfH + 8, jz + 1, halfW + 4, halfW + 10, 7, STONE_PALE, { a0: 0, a1: Math.PI, count: 6, segs: 1 });
+    }
+    // Iron straps, hinge plates and golden ring handle.
+    kBlock(k, 'metal', x - 8, y + 14, zDoor + 3.8, 34, 4.4, 2.2, strapHex, { chamfer: 0.8, seed: 51, jitter: 0.1 });
+    kBlock(k, 'metal', x - 8, y - 16, zDoor + 3.8, 34, 4.4, 2.2, strapHex, { chamfer: 0.8, seed: 53, jitter: 0.1 });
+    kBlock(k, 'metal', x + halfW - 9, y + 2, zDoor + 3.8, 9, 8, 2.2, strapHex, { chamfer: 0.8, seed: 55, jitter: 0.1 });
+    kKnob(k, 'metal', x + 14, y - 4, zDoor + 4.2, 4.4, handleHex, { seed: 57 });
+    if (o.ruined) {
+      kBlock(k, 'timber', x, y + 18, zDoor + 3.2, w + 4, 7, 2.6, '#a57c4a', { chamfer: 1, rz: 0.16, seed: 59 });
+      kBlock(k, 'timber', x - 6, y - 30, zDoor + 3.2, w * 0.8, 12, 2.6, '#3a2a18', { chamfer: 1, seed: 61 });
+    }
+  }
+  // Carved shield plaque on a vertical Z-facing pier face. dir = +1 (faces +Z)
+  // or -1 (faces -Z). z is the plaque face plane.
+  function kShieldPlaque(k, x, y, z, dir, accentHex, w, h, seed) {
+    const m = k.bucket('paint');
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const board = linHex('#f7ecd0');
+    const acc = linHex(accentHex);
+    const bar = linHex('#8a6a42');
+    const zf = z + dir * 1.5;
+    const zz = z + dir * 2.6;
+    const hint = [0, 0, dir];
+    // Board backing block, flush behind the painted face.
+    kBlock(k, 'timber', x, y, z + dir * 0.6, w + 4, h + 6, 1.8, '#7c4a26', { chamfer: 0.8, seed: seed || 3, jitter: 0.1 });
+    // White board face.
+    kQuad(m, [x - w / 2, y - h / 2, zf], [x + w / 2, y - h / 2, zf], [x + w / 2, y + h / 2, zf], [x - w / 2, y + h / 2, zf], colScale(board, 1.02), colScale(board, 1.02), board, board, hint, offU, offV);
+    // Shield emblem (rounded pentagon-ish plate + boss).
+    const sw = w * 0.46, sh = h * 0.52;
+    kQuad(m, [x - sw, y - sh * 0.42, zz], [x, y - sh, zz], [x + sw, y - sh * 0.42, zz], [x + sw, y + sh * 0.5, zz], colScale(acc, 0.86), colScale(acc, 0.8), colScale(acc, 1.05), colScale(acc, 0.98), hint, offU, offV);
+    kTri(m, [x - sw, y + sh * 0.5, zz], [x + sw, y + sh * 0.5, zz], [x, y + sh, zz], colScale(acc, 0.98), colScale(acc, 1.05), colScale(acc, 1.12), hint, offU, offV);
+    kBlock(k, 'metal', x, y + 2, zz + dir * 0.4, 7, 7, 2, '#ffe38a', { chamfer: 2.2, seed: (seed || 3) + 2 });
+    // Header bar.
+    kBlock(k, 'timber', x, y + h / 2 + 4, z + dir * 0.7, w + 8, 4.4, 2.2, '#8a6a42', { chamfer: 1, seed: (seed || 3) + 4 });
+  }
+  // Pennant flag on a pole; pole top at (x, y, z).
+  function kPennant(k, x, y, z, accentHex, seed) {
+    const m = k.bucket('paint');
+    const offU = k.uvOffU, offV = k.uvOffV;
+    const base = linHex(accentHex);
+    const hi = colScale(base, 1.12), lo = colScale(base, 0.78);
+    const A = [x + 1.5, y - 6, z + 0.8], B = [x + 38, y + 3, z + 3.2], C = [x + 30, y - 6, z + 3.2], D = [x + 1.5, y - 14, z + 0.8];
+    kQuad(m, D, A, B, C, lo, hi, colScale(base, 1.0), colScale(base, 0.9), [0.4, 0.2, 1], offU, offV);
+    kQuad(m, [D[0], D[1], z - 0.8], [A[0], A[1], z - 0.8], [B[0], B[1], z - 3.2], [C[0], C[1], z - 3.2], colScale(base, 0.82), colScale(base, 0.94), colScale(base, 0.86), colScale(base, 0.78), [0.4, 0.2, -1], offU, offV);
   }
 
   function buildWallLong() {
-    const parts = [];
-    // Stepped foundation plinth.
-    parts.push(part(new THREE.BoxGeometry(524, 14, 104), '#7f7562', 0, 7, 0));
-    parts.push(part(new THREE.BoxGeometry(514, 12, 96), STONE_PLINTH, 0, 20, 0));
-    // Darker backing core gives the wall depth behind the brick faces.
-    parts.push(part(new THREE.BoxGeometry(498, 288, 64), STONE_BACK, 0, 164, -12));
-    // Three staggered brick courses (y 24..312).
-    for (let c = 0; c < 3; c++) {
-      addBrickCourseX(parts, -252, 252, 0, 24 + c * 96, 96, 84, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 1);
+    const k = new ArchKit('stone', 11);
+    const seed = 11;
+    // Plinth and backing core give the wall real depth behind the stone faces.
+    kBlock(k, 'stone', 0, 8, 0, 524, 16, 104, '#7f7562', { chamfer: 5, jitter: 0.25, seed: seed + 1, topHex: STONE_PLINTH });
+    kBlock(k, 'stone', 0, 166, -10, 500, 288, 68, STONE_BACK, { chamfer: 6, jitter: 0.3, seed: seed + 2 });
+    // Three staggered courses of rounded worn stone, stepping down on the
+    // broken right stretch.
+    kCourseX(k, 'stone', -252, 252, 42, 24, 312, 30, STONE_PALETTE, {
+      rows: 3, blockL: 84, chamfer: 6, seed: seed + 3,
+      skipFn: function (bx0, bx1, r) {
+        if (r === 2 && bx0 > 36) return true;
+        if (r === 1 && bx0 > 160) return true;
+        return false;
+      }
+    });
+    // End buttresses with rounded caps.
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'stone', s * 246, 164, 2, 40, 300, 92, s < 0 ? '#c7b998' : '#bfb191', { chamfer: 7, jitter: 0.28, seed: seed + 5 + s });
+      kBlock(k, 'stone', s * 246, 326, 2, 48, 22, 100, '#ded3b5', { chamfer: 6, jitter: 0.2, seed: seed + 7 + s, topHex: '#efe3c4' });
     }
-    // End buttresses with caps.
-    parts.push(part(new THREE.BoxGeometry(40, 300, 92), '#c7b998', -246, 164, 2));
-    parts.push(part(new THREE.BoxGeometry(40, 300, 92), '#bfb191', 246, 164, 2));
-    parts.push(part(new THREE.BoxGeometry(48, 22, 100), STONE_TOP, -246, 326, 2));
-    parts.push(part(new THREE.BoxGeometry(48, 22, 100), STONE_TOP, 246, 326, 2));
-    // Intact left stretch: coping and crenellations.
-    parts.push(part(new THREE.BoxGeometry(230, 20, 94), STONE_TOP, -137, 322, 2));
-    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -240, 347, 2));
-    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -168, 347, 2));
-    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -96, 347, 2));
-    parts.push(part(new THREE.BoxGeometry(46, 32, 96), '#efe3c4', -24, 347, 2));
-    // Broken right stretch: jagged broken bricks and a fallen chunk.
-    parts.push(part(new THREE.BoxGeometry(76, 20, 86), '#d8ccab', 44, 322, 0));
-    parts.push(part(new THREE.BoxGeometry(54, 18, 84), '#c2b493', 116, 318, 0, 0.14, 0.1, -0.18));
-    parts.push(part(new THREE.BoxGeometry(58, 26, 86), '#b7a98a', 188, 298, 0, 0.05, 0.25, 0.08));
-    parts.push(part(new THREE.BoxGeometry(50, 24, 80), '#c9bb9a', 214, 24, 46, 0.35, 0.5, 0.22));
-    parts.push(part(new THREE.DodecahedronGeometry(16, 0), '#b3a586', 150, 13, 62, 0.4, 0.8, 0.2));
-    parts.push(part(new THREE.DodecahedronGeometry(11, 0), '#9e9073', 88, 10, 66, 0.2, 1.5, 0.3));
-    // Moss drape on the coping, ivy on the face, mossy plinth.
-    parts.push(part(new THREE.BoxGeometry(112, 12, 96), MOSS_A, -168, 334, 2));
-    parts.push(part(new THREE.BoxGeometry(86, 10, 100), MOSS_B, -168, 20, 0));
-    parts.push(part(new THREE.BoxGeometry(58, 22, 5), MOSS_B, -206, 40, 43.5));
-    parts.push(part(new THREE.BoxGeometry(12, 78, 4), MOSS_B, -128, 272, 44.5));
-    parts.push(part(new THREE.BoxGeometry(8, 48, 4), MOSS_C, -114, 250, 44.5));
-    parts.push(part(new THREE.BoxGeometry(10, 64, 4), MOSS_B, 76, 264, 43.5));
-    // Ruined window niche, sill and lintel on the front face.
-    parts.push(part(new THREE.BoxGeometry(46, 60, 2.5), '#5a5140', 0, 196, 42.5));
-    parts.push(part(new THREE.BoxGeometry(58, 9, 12), STONE_TOP, 0, 164, 44));
-    parts.push(part(new THREE.BoxGeometry(58, 10, 12), STONE_TOP, 0, 232, 44));
-    parts.push(part(new THREE.BoxGeometry(4, 56, 2.5), '#7b6f56', 122, 132, 43.2, 0, 0, 0.08));
-    parts.push(part(new THREE.BoxGeometry(4, 42, 2.5), '#7b6f56', -44, 232, 43.2, 0, 0, -0.1));
-    return mergeParts(parts, 'stone');
+    // Intact left stretch: coping stones and crenellation merlons.
+    kBlock(k, 'stone', -137, 322, 2, 230, 20, 94, '#ded3b5', { chamfer: 6, jitter: 0.22, seed: seed + 9, topHex: '#efe3c4' });
+    const merX = [-240, -168, -96, -24];
+    for (let m = 0; m < merX.length; m++) {
+      kBlock(k, 'stone', merX[m], 347, 2, 46, 32, 96, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 11 + m, topHex: '#f4e9cc' });
+    }
+    // Broken right stretch: jagged broken stones, a fallen chunk and rubble.
+    kBlock(k, 'stone', 44, 322, 0, 76, 20, 86, '#d8ccab', { chamfer: 6, jitter: 0.3, rz: 0.08, ry: 0.06, seed: seed + 16 });
+    kBlock(k, 'stone', 116, 318, 0, 54, 18, 84, '#c2b493', { chamfer: 5, jitter: 0.34, rx: 0.14, ry: 0.1, rz: -0.18, seed: seed + 17 });
+    kBlock(k, 'stone', 188, 298, 0, 58, 26, 86, '#b7a98a', { chamfer: 6, jitter: 0.34, rx: 0.05, ry: 0.25, rz: 0.08, seed: seed + 18 });
+    kBlock(k, 'stone', 214, 24, 46, 50, 24, 80, '#c9bb9a', { chamfer: 6, jitter: 0.36, rx: 0.35, ry: 0.5, rz: 0.22, seed: seed + 19 });
+    kRock(k, 'stone', 150, 13, 62, 15, 10, 13, '#b3a586', seed + 20, { rotX: 0.4, rotY: 0.8, rotZ: 0.2, segW: 6, segH: 4 });
+    kRock(k, 'stone', 88, 10, 66, 11, 8, 10, '#9e9073', seed + 21, { rotX: 0.2, rotY: 1.5, rotZ: 0.3 });
+    kRock(k, 'stone', 44, 9, 68, 8, 6, 8, '#b9ab8a', seed + 22);
+    // Moss drape on the coping, mossy plinth, moss lumps and hanging ivy.
+    kMoss(k, -168, 334, 2, 34, 7, 22, seed + 31);
+    kMoss(k, -168, 20, 0, 26, 7, 20, seed + 32);
+    kMoss(k, -206, 40, 44, 14, 11, 3.4, seed + 33);
+    kMoss(k, -128, 272, 44, 5, 24, 3, seed + 34);
+    kMoss(k, -114, 250, 44, 4, 16, 3, seed + 35);
+    kMoss(k, 76, 264, 44, 5, 20, 3, seed + 36);
+    kIvy(k, -128, 300, 44.6, 78, 0.3, seed + 41);
+    kIvy(k, -114, 274, 44.6, 48, -0.2, seed + 42);
+    kIvy(k, 76, 290, 44.6, 64, 0.25, seed + 43);
+    kTuft(k, -190, 332, 50, 1.2, 18, seed + 51);
+    kTuft(k, 40, 333, 44, 2.0, 14, seed + 52);
+    kTuft(k, 150, 14, 76, 0.6, 16, seed + 53);
+    // Ruined window niche with stone sill and lintel on the front face.
+    const mRec = k.bucket('stone');
+    kQuad(mRec, [-23, 166, 42.6], [23, 166, 42.6], [23, 226, 42.6], [-23, 226, 42.6], linHex('#5a5140'), linHex('#5a5140'), linHex('#665c47'), linHex('#665c47'), [0, 0, 1], k.uvOffU, k.uvOffV);
+    kBlock(k, 'stone', 0, 164, 44.5, 58, 9, 12, STONE_TOP, { chamfer: 3, seed: seed + 61, topHex: '#f0e4c6' });
+    kBlock(k, 'stone', 0, 232, 44.5, 58, 10, 12, STONE_TOP, { chamfer: 3, seed: seed + 62, topHex: '#f0e4c6' });
+    // Cracked and skewed stones framing the niche.
+    kBlock(k, 'stone', 122, 132, 43.4, 6, 56, 3, '#7b6f56', { chamfer: 1, rz: 0.08, jitter: 0.2, seed: seed + 63 });
+    kBlock(k, 'stone', -44, 232, 43.4, 6, 42, 3, '#7b6f56', { chamfer: 1, rz: -0.1, jitter: 0.2, seed: seed + 64 });
+    return k.build();
   }
 
   function buildWallLow() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(462, 12, 92), '#7f7562', 0, 6, 0));
-    parts.push(part(new THREE.BoxGeometry(452, 10, 86), STONE_PLINTH, 0, 16, 0));
-    parts.push(part(new THREE.BoxGeometry(438, 184, 60), STONE_BACK, 0, 110, -12));
-    for (let c = 0; c < 2; c++) {
-      addBrickCourseX(parts, -220, 220, 0, 20 + c * 88, 88, 78, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 3);
+    const k = new ArchKit('stone', 21);
+    const seed = 21;
+    kBlock(k, 'stone', 0, 7, 0, 462, 14, 92, '#7f7562', { chamfer: 5, jitter: 0.25, seed: seed + 1, topHex: STONE_PLINTH });
+    kBlock(k, 'stone', 0, 110, -12, 438, 184, 60, STONE_BACK, { chamfer: 5, jitter: 0.3, seed: seed + 2 });
+    kCourseX(k, 'stone', -220, 220, 39, 20, 196, 26, STONE_PALETTE, {
+      rows: 2, blockL: 80, chamfer: 6, seed: seed + 3,
+      skipFn: function (bx0, bx1, r) { return r === 1 && bx0 > 70; }
+    });
+    // End buttresses with caps.
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'stone', s * 220, 112, 2, 34, 192, 84, s < 0 ? '#c7b998' : '#bfb191', { chamfer: 6, jitter: 0.28, seed: seed + 5 + s });
+      kBlock(k, 'stone', s * 220, 210, 2, 42, 18, 92, '#ded3b5', { chamfer: 5, jitter: 0.2, seed: seed + 7 + s, topHex: '#efe3c4' });
     }
-    // End buttresses.
-    parts.push(part(new THREE.BoxGeometry(34, 192, 84), '#c7b998', -220, 112, 2));
-    parts.push(part(new THREE.BoxGeometry(34, 192, 84), '#bfb191', 220, 112, 2));
-    parts.push(part(new THREE.BoxGeometry(42, 18, 92), STONE_TOP, -220, 210, 2));
-    parts.push(part(new THREE.BoxGeometry(42, 18, 92), STONE_TOP, 220, 210, 2));
-    // Intact left stretch with coping and two merlons.
-    parts.push(part(new THREE.BoxGeometry(180, 18, 88), STONE_TOP, -130, 208, 2));
-    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -204, 230, 2));
-    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -96, 230, 2));
-    // Broken right stretch: jagged blocks, fallen rubble.
-    parts.push(part(new THREE.BoxGeometry(74, 16, 80), '#d8ccab', 42, 206, 0));
-    parts.push(part(new THREE.BoxGeometry(52, 18, 78), '#c2b493', 112, 194, 0, 0.12, 0.2, -0.16));
-    parts.push(part(new THREE.BoxGeometry(44, 24, 80), '#b7a98a', 176, 172, 0, 0.06, 0.3, -0.12));
-    parts.push(part(new THREE.BoxGeometry(42, 22, 68), '#c9bb9a', 212, 22, 38, 0.3, 0.5, 0.25));
-    parts.push(part(new THREE.DodecahedronGeometry(14, 0), '#b3a586', 152, 12, 48, 0.4, 0.8, 0.2));
+    // Intact left stretch: coping and two merlons.
+    kBlock(k, 'stone', -130, 208, 2, 180, 18, 88, '#ded3b5', { chamfer: 5, jitter: 0.22, seed: seed + 9, topHex: '#efe3c4' });
+    kBlock(k, 'stone', -204, 230, 2, 44, 28, 90, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 11, topHex: '#f4e9cc' });
+    kBlock(k, 'stone', -96, 230, 2, 44, 28, 90, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 12, topHex: '#f4e9cc' });
+    // Broken right stretch: jagged stones and fallen rubble.
+    kBlock(k, 'stone', 42, 206, 0, 74, 16, 80, '#d8ccab', { chamfer: 5, jitter: 0.32, rz: 0.06, seed: seed + 16 });
+    kBlock(k, 'stone', 112, 194, 0, 52, 18, 78, '#c2b493', { chamfer: 5, jitter: 0.34, rx: 0.12, ry: 0.2, rz: -0.16, seed: seed + 17 });
+    kBlock(k, 'stone', 176, 172, 0, 44, 24, 80, '#b7a98a', { chamfer: 5, jitter: 0.34, rx: 0.06, ry: 0.3, rz: -0.12, seed: seed + 18 });
+    kBlock(k, 'stone', 212, 22, 38, 42, 22, 68, '#c9bb9a', { chamfer: 6, jitter: 0.34, rx: 0.3, ry: 0.5, rz: 0.25, seed: seed + 19 });
+    kRock(k, 'stone', 152, 12, 48, 14, 9, 12, '#b3a586', seed + 20, { rotX: 0.4, rotY: 0.8, rotZ: 0.2, segW: 6, segH: 4 });
+    kRock(k, 'stone', 96, 9, 56, 9, 7, 9, '#a89a80', seed + 21);
     // Moss, ivy and mossy plinth.
-    parts.push(part(new THREE.BoxGeometry(86, 10, 88), MOSS_A, -150, 214, 2));
-    parts.push(part(new THREE.BoxGeometry(70, 8, 86), MOSS_B, -170, 16, 0));
-    parts.push(part(new THREE.BoxGeometry(10, 64, 4), MOSS_B, 66, 158, 40.5));
-    parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, 54, 146, 40.5));
-    // Ruined niche with sill/lintel.
-    parts.push(part(new THREE.BoxGeometry(38, 50, 2.5), '#5a5140', -34, 110, 40.5));
-    parts.push(part(new THREE.BoxGeometry(46, 8, 10), STONE_TOP, -34, 88, 42));
-    parts.push(part(new THREE.BoxGeometry(46, 8, 10), STONE_TOP, -34, 132, 42));
-    return mergeParts(parts, 'stone');
+    kMoss(k, -150, 214, 2, 26, 6, 20, seed + 31);
+    kMoss(k, -170, 16, 0, 22, 6, 20, seed + 32);
+    kMoss(k, 66, 158, 40, 4.4, 22, 3, seed + 33);
+    kMoss(k, 54, 146, 40, 3.4, 14, 3, seed + 34);
+    kIvy(k, 66, 200, 40.6, 64, 0.25, seed + 41);
+    kIvy(k, 54, 180, 40.6, 40, -0.18, seed + 42);
+    kTuft(k, -160, 216, 42, 1.3, 15, seed + 51);
+    kTuft(k, 152, 13, 58, 0.8, 14, seed + 52);
+    // Ruined niche with stone sill and lintel.
+    const mRec = k.bucket('stone');
+    kQuad(mRec, [-53, 85, 39.6], [-15, 85, 39.6], [-15, 135, 39.6], [-53, 135, 39.6], linHex('#5a5140'), linHex('#5a5140'), linHex('#665c47'), linHex('#665c47'), [0, 0, 1], k.uvOffU, k.uvOffV);
+    kBlock(k, 'stone', -34, 88, 41.5, 46, 8, 10, STONE_TOP, { chamfer: 2.6, seed: seed + 61, topHex: '#f0e4c6' });
+    kBlock(k, 'stone', -34, 132, 41.5, 46, 8, 10, STONE_TOP, { chamfer: 2.6, seed: seed + 62, topHex: '#f0e4c6' });
+    return k.build();
   }
 
   function buildWallCorner() {
-    const parts = [];
+    const k = new ArchKit('stone', 31);
+    const seed = 31;
     // Wing A (along X, centred at z = 90).
-    parts.push(part(new THREE.BoxGeometry(410, 12, 96), '#7f7562', 0, 6, 90));
-    parts.push(part(new THREE.BoxGeometry(400, 10, 90), STONE_PLINTH, 0, 16, 90));
-    parts.push(part(new THREE.BoxGeometry(380, 270, 60), STONE_BACK, 0, 160, 76));
-    for (let c = 0; c < 3; c++) {
-      addBrickCourseX(parts, -195, 195, 90, 20 + c * 90, 90, 80, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 5);
-    }
-    // Wing A broken top: intact left stretch + jagged right stretch.
-    parts.push(part(new THREE.BoxGeometry(150, 18, 88), STONE_TOP, -116, 286, 92));
-    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -182, 308, 92));
-    parts.push(part(new THREE.BoxGeometry(44, 28, 90), '#efe3c4', -80, 308, 92));
-    parts.push(part(new THREE.BoxGeometry(62, 16, 80), '#d8ccab', 44, 286, 90));
-    parts.push(part(new THREE.BoxGeometry(48, 18, 78), '#c2b493', 108, 276, 90, 0.14, 0.2, -0.16));
-    parts.push(part(new THREE.BoxGeometry(46, 24, 80), '#b7a98a', 168, 254, 90, 0.06, 0.3, -0.1));
-    parts.push(part(new THREE.BoxGeometry(46, 22, 72), '#c9bb9a', 178, 22, 140, 0.3, 0.5, 0.25));
+    kBlock(k, 'stone', 0, 7, 90, 410, 14, 96, '#7f7562', { chamfer: 5, jitter: 0.25, seed: seed + 1, topHex: STONE_PLINTH });
+    kBlock(k, 'stone', 0, 160, 76, 380, 270, 60, STONE_BACK, { chamfer: 6, jitter: 0.3, seed: seed + 2 });
+    kCourseX(k, 'stone', -195, 195, 130, 20, 290, 30, STONE_PALETTE, {
+      rows: 3, blockL: 84, chamfer: 6, seed: seed + 3,
+      skipFn: function (bx0, bx1, r) {
+        if (r === 2 && bx0 > -36) return true;
+        if (r === 1 && bx0 > 110) return true;
+        return false;
+      }
+    });
+    // Wing A intact left stretch coping/merlons and jagged broken right.
+    kBlock(k, 'stone', -116, 286, 92, 150, 18, 88, '#ded3b5', { chamfer: 5, jitter: 0.22, seed: seed + 5, topHex: '#efe3c4' });
+    kBlock(k, 'stone', -182, 308, 92, 44, 28, 90, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 6, topHex: '#f4e9cc' });
+    kBlock(k, 'stone', -80, 308, 92, 44, 28, 90, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 7, topHex: '#f4e9cc' });
+    kBlock(k, 'stone', 44, 286, 90, 62, 16, 80, '#d8ccab', { chamfer: 5, jitter: 0.32, rz: 0.06, seed: seed + 8 });
+    kBlock(k, 'stone', 108, 276, 90, 48, 18, 78, '#c2b493', { chamfer: 5, jitter: 0.34, rx: 0.14, ry: 0.2, rz: -0.16, seed: seed + 9 });
+    kBlock(k, 'stone', 168, 254, 90, 46, 24, 80, '#b7a98a', { chamfer: 5, jitter: 0.34, rx: 0.06, ry: 0.3, rz: -0.1, seed: seed + 10 });
+    kBlock(k, 'stone', 178, 22, 140, 46, 22, 72, '#c9bb9a', { chamfer: 6, jitter: 0.34, rx: 0.3, ry: 0.5, rz: 0.25, seed: seed + 11 });
+
     // Wing B (along Z at x = -155), z from -243..155.
-    parts.push(part(new THREE.BoxGeometry(96, 12, 408), '#7f7562', -155, 6, -44));
-    parts.push(part(new THREE.BoxGeometry(90, 10, 400), STONE_PLINTH, -155, 16, -44));
-    parts.push(part(new THREE.BoxGeometry(60, 270, 380), STONE_BACK, -143, 160, -44));
-    for (let c = 0; c < 3; c++) {
-      addBrickCourseZ(parts, -243, 155, -155, 20 + c * 90, 90, 80, 4, STONE_PALETTE, c % 2 === 1, c * 2 + 7);
-    }
-    // Wing B broken top: intact stretch toward the corner, jagged far end.
-    parts.push(part(new THREE.BoxGeometry(88, 18, 150), STONE_TOP, -155, 286, 38));
-    parts.push(part(new THREE.BoxGeometry(90, 28, 44), '#efe3c4', -155, 308, 108));
-    parts.push(part(new THREE.BoxGeometry(90, 28, 44), '#efe3c4', -155, 308, 10));
-    parts.push(part(new THREE.BoxGeometry(80, 16, 62), '#d8ccab', -155, 286, -96));
-    parts.push(part(new THREE.BoxGeometry(78, 18, 48), '#c2b493', -155, 276, -160, 0.16, 0.2, 0.14));
-    parts.push(part(new THREE.BoxGeometry(80, 24, 46), '#b7a98a', -155, 254, -210, 0.1, 0.3, 0.06));
-    parts.push(part(new THREE.BoxGeometry(72, 22, 46), '#c9bb9a', -155, 22, -205, 0.25, 0.5, 0.3));
-    // Corner junction pier (tallest point) with cap, merlon and moss.
-    parts.push(part(new THREE.BoxGeometry(104, 330, 104), '#d2c6a5', -155, 165, 90));
-    parts.push(part(new THREE.BoxGeometry(110, 22, 110), STONE_TOP, -155, 340, 90));
-    parts.push(part(new THREE.BoxGeometry(54, 34, 54), '#efe3c4', -155, 366, 90));
-    parts.push(part(new THREE.BoxGeometry(84, 12, 108), MOSS_A, -155, 350, 90));
-    // Moss and ivy.
-    parts.push(part(new THREE.BoxGeometry(100, 10, 90), MOSS_B, -155, 16, -180));
-    parts.push(part(new THREE.BoxGeometry(84, 10, 92), MOSS_A, -155, 296, 90));
-    parts.push(part(new THREE.BoxGeometry(12, 70, 4), MOSS_B, -132, 232, 134));
-    parts.push(part(new THREE.BoxGeometry(4, 68, 12), MOSS_B, -111.5, 224, 20));
+    kBlock(k, 'stone', -155, 7, -44, 96, 14, 408, '#7f7562', { chamfer: 5, jitter: 0.25, seed: seed + 13, topHex: STONE_PLINTH });
+    kBlock(k, 'stone', -143, 160, -44, 60, 270, 380, STONE_BACK, { chamfer: 6, jitter: 0.3, seed: seed + 14 });
+    kCourseZ(k, 'stone', -243, 155, -115, 20, 290, 30, STONE_PALETTE, {
+      rows: 3, blockL: 84, chamfer: 6, seed: seed + 15,
+      skipFn: function (bz0, bz1, r) {
+        if (r === 2 && bz0 < -40) return true;
+        if (r === 1 && bz0 < -140) return true;
+        return false;
+      }
+    });
+    kBlock(k, 'stone', -155, 286, 38, 88, 18, 150, '#ded3b5', { chamfer: 5, jitter: 0.22, seed: seed + 17, topHex: '#efe3c4' });
+    kBlock(k, 'stone', -155, 308, 108, 90, 28, 44, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 18, topHex: '#f4e9cc' });
+    kBlock(k, 'stone', -155, 308, 10, 90, 28, 44, '#e6dabb', { chamfer: 6, jitter: 0.24, seed: seed + 19, topHex: '#f4e9cc' });
+    kBlock(k, 'stone', -155, 286, -96, 80, 16, 62, '#d8ccab', { chamfer: 5, jitter: 0.32, rz: 0.05, seed: seed + 20 });
+    kBlock(k, 'stone', -155, 276, -160, 78, 18, 48, '#c2b493', { chamfer: 5, jitter: 0.34, rx: 0.16, ry: 0.2, rz: 0.14, seed: seed + 21 });
+    kBlock(k, 'stone', -155, 254, -210, 80, 24, 46, '#b7a98a', { chamfer: 5, jitter: 0.34, rx: 0.1, ry: 0.3, rz: 0.06, seed: seed + 22 });
+    kBlock(k, 'stone', -155, 22, -205, 72, 22, 46, '#c9bb9a', { chamfer: 6, jitter: 0.34, rx: 0.25, ry: 0.5, rz: 0.3, seed: seed + 23 });
+    kRock(k, 'stone', -155, 12, -240, 12, 8, 10, '#b3a586', seed + 24, { rotX: 0.4, rotY: 0.7, rotZ: 0.2 });
+
+    // Corner junction pier (tallest point) with rounded cap, merlon and moss.
+    kBlock(k, 'stone', -155, 165, 90, 104, 330, 104, '#d2c6a5', { chamfer: 8, jitter: 0.25, seed: seed + 31 });
+    kBlock(k, 'stone', -155, 340, 90, 110, 22, 110, '#ded3b5', { chamfer: 6, jitter: 0.2, seed: seed + 32, topHex: '#efe3c4' });
+    kBlock(k, 'stone', -155, 366, 90, 54, 34, 54, '#e6dabb', { chamfer: 7, jitter: 0.2, seed: seed + 33, topHex: '#f4e9cc' });
+    kMoss(k, -155, 350, 90, 30, 7, 30, seed + 34);
+    kMoss(k, -155, 17, -180, 24, 6, 22, seed + 35);
+    kMoss(k, -155, 296, 90, 24, 6, 22, seed + 36);
+    kMoss(k, -132, 232, 134, 4.4, 22, 3, seed + 37);
+    kMoss(k, -111.5, 224, 20, 3, 22, 4.4, seed + 38);
+    kIvy(k, -132, 300, 130.6, 70, 0.25, seed + 41);
+    kIvy(k, -111.5, 290, 20, 68, 0.35, seed + 42);
+    kTuft(k, -155, 352, 90, 1.2, 18, seed + 51);
+    kTuft(k, -182, 290, 100, 2.2, 15, seed + 52);
     // Small niche on wing A front.
-    parts.push(part(new THREE.BoxGeometry(36, 46, 2.5), '#5a5140', -60, 160, 133));
-    parts.push(part(new THREE.BoxGeometry(44, 8, 10), STONE_TOP, -60, 142, 134));
-    parts.push(part(new THREE.BoxGeometry(44, 8, 10), STONE_TOP, -60, 178, 134));
-    return mergeParts(parts, 'stone');
+    const mRec = k.bucket('stone');
+    kQuad(mRec, [-78, 137, 130.6], [-42, 137, 130.6], [-42, 183, 130.6], [-78, 183, 130.6], linHex('#5a5140'), linHex('#5a5140'), linHex('#665c47'), linHex('#665c47'), [0, 0, 1], k.uvOffU, k.uvOffV);
+    kBlock(k, 'stone', -60, 142, 131.5, 44, 8, 10, STONE_TOP, { chamfer: 2.6, seed: seed + 61, topHex: '#f0e4c6' });
+    kBlock(k, 'stone', -60, 178, 131.5, 44, 8, 10, STONE_TOP, { chamfer: 2.6, seed: seed + 62, topHex: '#f0e4c6' });
+    return k.build();
   }
 
   function buildPillarTall() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(116, 16, 116), '#7f7562', 0, 8, 0));
-    parts.push(part(new THREE.BoxGeometry(104, 22, 104), STONE_PLINTH, 0, 27, 0));
-    parts.push(part(new THREE.CylinderGeometry(30, 34, 18, 8, 1), '#bfb192', 0, 46, 0));
-    parts.push(part(new THREE.CylinderGeometry(24, 28, 320, 8, 1), '#cfc1a1', 0, 215, 0));
-    parts.push(part(new THREE.CylinderGeometry(27, 28, 10, 8, 1), '#b9ab8b', 0, 190, 0));
-    parts.push(part(new THREE.CylinderGeometry(24, 26, 10, 8, 1), '#b9ab8b', 0, 292, 0));
-    parts.push(part(new THREE.BoxGeometry(100, 22, 100), '#ded2b2', 0, 390, 0));
-    parts.push(part(new THREE.BoxGeometry(76, 14, 76), '#e6dabc', 0, 408, 0, 0.1, 0.4, 0.12));
-    parts.push(part(new THREE.BoxGeometry(40, 22, 44), '#c4b694', 20, 402, 16, 0.5, 0.8, 0.5));
-    parts.push(part(new THREE.BoxGeometry(50, 22, 60), '#c9bb9a', 40, 11, 62, 0.3, 0.5, 0.25));
-    parts.push(part(new THREE.BoxGeometry(56, 8, 56), MOSS_A, -14, 40, 18, 0.1, 0.3, 0.1));
-    parts.push(part(new THREE.BoxGeometry(8, 80, 4), MOSS_B, 22, 240, 27));
-    parts.push(part(new THREE.BoxGeometry(10, 44, 5), MOSS_B, 0, 372, 49));
-    parts.push(part(new THREE.BoxGeometry(20, 10, 10), MOSS_C, 26, 410, 8));
-    return mergeParts(parts, 'stone');
+    const k = new ArchKit('stone', 41);
+    const seed = 41;
+    // Stepped plinth and rounded drum base.
+    kBlock(k, 'stone', 0, 7, 0, 116, 14, 116, '#7f7562', { chamfer: 4, jitter: 0.24, seed: seed + 1, topHex: STONE_PLINTH });
+    kBlock(k, 'stone', 0, 25, 0, 104, 22, 104, STONE_PLINTH, { chamfer: 5, jitter: 0.26, seed: seed + 2, topHex: '#a99b80' });
+    kPost(k, 'stone', 0, 34, 0, 0, 62, 0, 39, 31, '#bfb192', { sides: 8, ridges: 2, ridgeAmp: 0.03, seed: seed + 3 });
+    // Tapered weathered shaft with carved ring bands.
+    kPost(k, 'stone', 0, 60, 0, 0, 370, 0, 30, 24, '#cfc1a1', { sides: 8, ridges: 2, ridgeAmp: 0.025, bulge: 0.8, seed: seed + 4 });
+    kPost(k, 'stone', 0, 185, 0, 0, 196, 0, 28.6, 28.6, '#b9ab8b', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: seed + 5 });
+    kPost(k, 'stone', 0, 287, 0, 0, 298, 0, 26.2, 26.2, '#b9ab8b', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: seed + 6 });
+    // Rounded capital, broken crown chunk and fallen rubble.
+    kBlock(k, 'stone', 0, 390, 0, 100, 22, 100, '#ded2b2', { chamfer: 8, jitter: 0.28, rx: 0.04, rz: 0.02, seed: seed + 7, topHex: '#efe3c4' });
+    kBlock(k, 'stone', 20, 402, 16, 40, 22, 44, '#c4b694', { chamfer: 5, jitter: 0.3, rx: 0.5, ry: 0.8, rz: 0.5, seed: seed + 8 });
+    kBlock(k, 'stone', 40, 11, 62, 50, 22, 60, '#c9bb9a', { chamfer: 6, jitter: 0.34, rx: 0.3, ry: 0.5, rz: 0.25, seed: seed + 9 });
+    kRock(k, 'stone', 58, 8, 48, 12, 8, 10, '#b3a586', seed + 10, { rotX: 0.3, rotY: 0.7, rotZ: 0.2 });
+    kRock(k, 'stone', 20, 7, 78, 9, 6, 8, '#a89a80', seed + 11);
+    // Moss caps, ivy trails and grass tufts.
+    kMoss(k, -14, 40, 18, 22, 6, 16, seed + 21);
+    kMoss(k, 0, 372, 24, 6, 16, 3.4, seed + 22);
+    kMoss(k, 0, 300, 26, 4, 12, 3, seed + 23);
+    kIvy(k, 22, 320, 28.4, 80, 0.3, seed + 31);
+    kIvy(k, 0, 384, 28.4, 44, -0.15, seed + 32);
+    kTuft(k, -22, 36, 20, 1.4, 16, seed + 41);
+    kTuft(k, 26, 402, 10, 2.1, 14, seed + 42);
+    return k.build();
   }
 
   function buildPillarShort() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(156, 16, 156), '#7f7562', 0, 8, 0));
-    parts.push(part(new THREE.BoxGeometry(140, 20, 140), STONE_PLINTH, 0, 26, 0));
-    parts.push(part(new THREE.CylinderGeometry(36, 40, 20, 8, 1), '#bfb192', 0, 44, 0));
-    parts.push(part(new THREE.CylinderGeometry(30, 35, 206, 8, 1), '#cdbf9f', 0, 157, 0));
-    parts.push(part(new THREE.CylinderGeometry(34, 35, 10, 8, 1), '#b9ab8b', 0, 158, 0));
-    parts.push(part(new THREE.BoxGeometry(96, 18, 96), '#ded2b2', 0, 270, 0, 0.14, 0.25, 0.12));
-    parts.push(part(new THREE.BoxGeometry(60, 26, 56), '#c4b694', 16, 286, 10, 0.3, 0.6, 0.3));
-    parts.push(part(new THREE.BoxGeometry(44, 18, 50), '#c9bb9a', 58, 14, 74, 0.3, 0.5, 0.25));
-    parts.push(part(new THREE.DodecahedronGeometry(11, 0), '#b3a586', 44, 11, 52, 0.2, 0.8, 0.2));
-    parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_A, -18, 44, 20, 0.1, 0.3, 0.1));
-    parts.push(part(new THREE.BoxGeometry(10, 60, 4), MOSS_B, 26, 130, 27.5));
-    parts.push(part(new THREE.BoxGeometry(8, 50, 5), MOSS_C, -20, 238, 20));
-    return mergeParts(parts, 'stone');
+    const k = new ArchKit('stone', 51);
+    const seed = 51;
+    kBlock(k, 'stone', 0, 7, 0, 156, 14, 156, '#7f7562', { chamfer: 5, jitter: 0.24, seed: seed + 1, topHex: STONE_PLINTH });
+    kBlock(k, 'stone', 0, 24, 0, 140, 20, 140, STONE_PLINTH, { chamfer: 5, jitter: 0.26, seed: seed + 2, topHex: '#a99b80' });
+    kPost(k, 'stone', 0, 32, 0, 0, 64, 0, 42, 35, '#bfb192', { sides: 8, ridges: 2, ridgeAmp: 0.03, seed: seed + 3 });
+    kPost(k, 'stone', 0, 62, 0, 0, 258, 0, 36, 30, '#cdbf9f', { sides: 8, ridges: 2, ridgeAmp: 0.025, bulge: 0.9, seed: seed + 4 });
+    kPost(k, 'stone', 0, 153, 0, 0, 163, 0, 34.4, 34.4, '#b9ab8b', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: seed + 5 });
+    kBlock(k, 'stone', 0, 270, 0, 96, 18, 96, '#ded2b2', { chamfer: 7, jitter: 0.28, rx: 0.14, ry: 0.25, rz: 0.12, seed: seed + 6, topHex: '#efe3c4' });
+    kBlock(k, 'stone', 16, 286, 10, 60, 26, 56, '#c4b694', { chamfer: 6, jitter: 0.3, rx: 0.3, ry: 0.6, rz: 0.3, seed: seed + 7 });
+    kBlock(k, 'stone', 58, 14, 74, 44, 18, 50, '#c9bb9a', { chamfer: 5, jitter: 0.34, rx: 0.3, ry: 0.5, rz: 0.25, seed: seed + 8 });
+    kRock(k, 'stone', 44, 11, 52, 11, 8, 9, '#b3a586', seed + 9, { rotX: 0.2, rotY: 0.8, rotZ: 0.2 });
+    kRock(k, 'stone', 78, 8, 66, 8, 6, 7, '#a89a80', seed + 10);
+    kMoss(k, -18, 40, 20, 24, 6, 18, seed + 21);
+    kMoss(k, -20, 238, 22, 4, 18, 3.4, seed + 22);
+    kMoss(k, 26, 240, 20, 4, 14, 3, seed + 23);
+    kIvy(k, 26, 200, 28.6, 60, 0.28, seed + 31);
+    kIvy(k, -20, 250, 24, 50, -0.2, seed + 32);
+    kTuft(k, -24, 38, 22, 1.2, 16, seed + 41);
+    kTuft(k, 30, 286, 22, 2.0, 14, seed + 42);
+    return k.build();
   }
 
-  // A ruined stone gateway arch: brick piers under a semicircle of wedge blocks,
-  // one pier intact and one crumbled with the top of the arch broken away.
+  // A ruined stone gateway arch: rounded stone piers under a semicircular ring
+  // of wedge voussoirs, one pier intact and one crumbled with the crown broken
+  // away, mossed and scattered with fallen stone.
   function buildRuinArch() {
-    const parts = [];
+    const k = new ArchKit('stone', 61);
+    const seed = 61;
     const pal = STONE_PALETTE;
     for (let side = -1; side <= 1; side += 2) {
       const px = side * 78;
-      parts.push(part(new THREE.BoxGeometry(60, 12, 64), STONE_PLINTH, px, 6, 0));
+      kBlock(k, 'stone', px, 6, 0, 60, 12, 64, STONE_PLINTH, { chamfer: 4, jitter: 0.25, seed: seed + 1 + side, topHex: '#a99b80' });
       const courses = side < 0 ? 4 : 3;
       for (let c = 0; c < courses; c++) {
         const col = pal[(c + (side < 0 ? 0 : 2)) % pal.length];
-        parts.push(part(new THREE.BoxGeometry(44, 36, 46), col, px, 12 + c * 38 + 18, 0));
+        kBlock(k, 'stone', px, 12 + c * 38 + 18, 0, 44, 36, 46, col, { chamfer: 6, jitter: 0.34, seed: seed + 3 + c + (side < 0 ? 0 : 9) });
       }
       if (side < 0) {
-        parts.push(part(new THREE.BoxGeometry(54, 12, 54), STONE_TOP, px, 163, 0));
+        kBlock(k, 'stone', px, 163, 0, 54, 12, 54, STONE_TOP, { chamfer: 4, jitter: 0.2, seed: seed + 11, topHex: '#f2e8cb' });
       } else {
-        parts.push(part(new THREE.BoxGeometry(40, 20, 44), '#c2b493', px + 4, 131, 0, 0.15, 0.2, -0.2));
-        parts.push(part(new THREE.BoxGeometry(38, 24, 40), '#c9bb9a', px + 36, 14, 38, 0.3, 0.5, 0.25));
+        kBlock(k, 'stone', px + 4, 131, 0, 40, 20, 44, '#c2b493', { chamfer: 5, jitter: 0.34, rx: 0.15, ry: 0.2, rz: -0.2, seed: seed + 12 });
+        kBlock(k, 'stone', px + 36, 14, 38, 38, 24, 40, '#c9bb9a', { chamfer: 6, jitter: 0.34, rx: 0.3, ry: 0.5, rz: 0.25, seed: seed + 13 });
       }
     }
-    // Arch ring of wedge blocks (springing from the left pier, broken near the top).
-    const cx = 0, cy = 164, rad = 78;
-    for (let k = 0; k <= 8; k++) {
-      const a = k * Math.PI / 8;
-      if (k === 5 || k === 6) continue; // collapsed top-right segment
-      const bx = cx + Math.cos(a) * rad;
-      const by = cy + Math.sin(a) * rad;
-      const col = pal[(k + 1) % pal.length];
-      parts.push(part(new THREE.BoxGeometry(24, 17, 48), col, bx, by, 0, 0, 0, a + Math.PI / 2));
-    }
-    // Keystone at the crown, plus a cracked fallen wedge and rubble.
-    parts.push(part(new THREE.BoxGeometry(30, 22, 52), STONE_TOP, 0, cy + rad + 2, 0));
-    parts.push(part(new THREE.BoxGeometry(26, 18, 44), '#c2b493', 58, 224, 26, 0.3, 0.4, 0.5));
-    parts.push(part(new THREE.DodecahedronGeometry(15, 0), '#b3a586', -112, 12, 44, 0.4, 0.8, 0.2));
-    parts.push(part(new THREE.DodecahedronGeometry(11, 0), '#c9bb9a', 118, 10, 30, 0.2, 1.4, 0.3));
-    // Moss along the intact pier and arch crown.
-    parts.push(part(new THREE.BoxGeometry(58, 10, 58), MOSS_A, -78, 165, 0));
-    parts.push(part(new THREE.BoxGeometry(54, 9, 50), MOSS_B, -100, 12, 8));
-    parts.push(part(new THREE.BoxGeometry(30, 10, 50), MOSS_B, -8, 250, 2, 0.1, 0, 0.3));
-    parts.push(part(new THREE.BoxGeometry(8, 58, 5), MOSS_B, -78, 110, 24.5));
-    return mergeParts(parts, 'stone');
+    // Arch ring of wedge voussoirs, broken near the top-right.
+    kArch(k, 'stone', 0, 164, 0, 68, 88, 48, pal, {
+      a0: 0, a1: Math.PI, count: 9, segs: 1,
+      skip: function (w) { return w === 5 || w === 6; }
+    });
+    // Keystone at the crown, cracked fallen wedge and rubble.
+    kBlock(k, 'stone', 0, 246, 0, 32, 26, 56, STONE_TOP, { chamfer: 5, jitter: 0.2, seed: seed + 21, topHex: '#f2e8cb' });
+    kBlock(k, 'stone', 58, 224, 26, 26, 18, 44, '#c2b493', { chamfer: 4, jitter: 0.3, rx: 0.3, ry: 0.4, rz: 0.5, seed: seed + 22 });
+    kBlock(k, 'stone', 132, 12, 46, 30, 16, 34, '#b7a98a', { chamfer: 4, jitter: 0.3, rx: 0.2, ry: 0.6, rz: 0.3, seed: seed + 23 });
+    kRock(k, 'stone', -112, 12, 44, 15, 10, 12, '#b3a586', seed + 24, { rotX: 0.4, rotY: 0.8, rotZ: 0.2, segW: 6, segH: 4 });
+    kRock(k, 'stone', 118, 10, 30, 11, 8, 9, '#c9bb9a', seed + 25, { rotX: 0.2, rotY: 1.4, rotZ: 0.3 });
+    kRock(k, 'stone', 90, 9, 52, 8, 6, 7, '#a89a80', seed + 26);
+    // Moss along the intact pier and arch crown, ivy trails.
+    kMoss(k, -78, 168, 0, 28, 6, 27, seed + 31);
+    kMoss(k, -100, 12, 8, 26, 6, 22, seed + 32);
+    kMoss(k, -8, 250, 2, 15, 5, 24, seed + 33);
+    kMoss(k, -78, 110, 24, 4.2, 26, 3.2, seed + 34);
+    kIvy(k, -78, 205, 24.8, 70, 0.28, seed + 41);
+    kIvy(k, -100, 130, 20, 40, -0.2, seed + 42);
+    kTuft(k, -88, 168, 18, 1.3, 16, seed + 51);
+    kTuft(k, -8, 252, 22, 2.2, 14, seed + 52);
+    kTuft(k, -116, 14, 60, 0.7, 15, seed + 53);
+    return k.build();
   }
 
   // ---- village cottages ---------------------------------------------------
@@ -5576,167 +6480,183 @@
   // slate roofs, warm lit windows, an oak door and a stone chimney. The ruined
   // variant keeps a collapsed roof exposing rafters and a crumbled side wall.
   function buildCottage(style) {
-    const parts = [];
     const ruined = style === 'ruined';
     const slate = style === 'slate';
     const red = style === 'red';
+    const k = new ArchKit('plaster', 211 + (ruined ? 1 : slate ? 2 : red ? 3 : 4));
     const wallCol = ruined ? '#d9cba8' : (slate ? '#efe5d0' : '#f4e7c2');
     const roofTop = slate ? '#7b9bc8' : (red ? '#c25a40' : '#edc473');
     const roofMid = slate ? '#6585b4' : (red ? '#ad4c36' : '#ddae52');
     const roofLow = slate ? '#54739e' : (red ? '#943e2b' : '#c8953c');
     const ridgeCol = slate ? '#48628a' : (red ? '#7c3222' : '#b98534');
+    const eaveCol = slate ? '#3f5a7f' : (red ? '#7a3a2a' : '#a9792f');
     const shutterCol = slate ? '#6f9bb5' : (red ? '#6f9b55' : '#7da060');
-    const timber = TIMBER_DARK;
-    const timberB = TIMBER_MID;
+    const glassCol = ruined ? '#4c4f47' : '#ffdf95';
+    const glassHi = ruined ? '#6a6d63' : '#fff4b8';
+    const glassLo = ruined ? '#31332d' : '#e8a94e';
+    const roofTile = slate ? 'slate' : 'thatch';
 
-    // Foundation plinth + doorstep.
-    parts.push(part(new THREE.BoxGeometry(310, 14, 226), '#9c9582', 0, 7, 0));
-    parts.push(part(new THREE.BoxGeometry(84, 8, 34), '#b6ac94', 0, 4, 110));
-    parts.push(part(new THREE.BoxGeometry(66, 8, 26), '#c9bfa5', 0, 12, 100));
+    // Foundation plinth + doorstep slabs (rounded worn stone).
+    kBlock(k, 'stone', 0, 7, 0, 310, 14, 226, '#9c9582', { chamfer: 4.4, jitter: 0.28, seed: 1, topHex: '#b8ad93', botHex: '#7b7464' });
+    kBlock(k, 'stone', 0, 4, 110, 84, 8, 34, '#b6ac94', { chamfer: 2.6, jitter: 0.2, seed: 2, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 12, 100, 66, 8, 26, '#c9bfa5', { chamfer: 2.6, jitter: 0.2, seed: 3, topHex: '#e0d5b9' });
 
     if (!ruined) {
       // Plaster wall body.
-      parts.push(part(new THREE.BoxGeometry(270, 140, 180), wallCol, 0, 90, 0));
+      kBlock(k, 'plaster', 0, 90, 0, 270, 140, 180, wallCol, { chamfer: 5.5, jitter: 0.26, seed: 4, topHex: colScaleHex(wallCol, 1.04), botHex: colScaleHex(wallCol, 0.86), frontHex: colScaleHex(wallCol, 1.01) });
     } else {
       // Ruined cottage: three wall sides remain, the right side crumbled low.
-      parts.push(part(new THREE.BoxGeometry(12, 130, 180), wallCol, -132, 88, 0));
-      parts.push(part(new THREE.BoxGeometry(270, 130, 12), wallCol, 0, 88, 84));
-      parts.push(part(new THREE.BoxGeometry(270, 130, 12), wallCol, 0, 88, -84));
-      parts.push(part(new THREE.BoxGeometry(12, 68, 180), wallCol, 132, 56, 0));
-      parts.push(part(new THREE.BoxGeometry(30, 26, 30), '#c9bb9a', 132, 70, 20, 0.3, 0.2, 0.4));
-      parts.push(part(new THREE.BoxGeometry(80, 16, 90), '#d9cba8', 136, 16, -44, 0.2, 0.4, 0.1));
+      kBlock(k, 'plaster', -132, 88, 0, 12, 130, 180, wallCol, { chamfer: 4, jitter: 0.3, seed: 4, topHex: colScaleHex(wallCol, 1.02) });
+      kBlock(k, 'plaster', 0, 88, 84, 270, 130, 12, wallCol, { chamfer: 4, jitter: 0.3, seed: 5, topHex: colScaleHex(wallCol, 1.02) });
+      kBlock(k, 'plaster', 0, 88, -84, 270, 130, 12, wallCol, { chamfer: 4, jitter: 0.3, seed: 6, topHex: colScaleHex(wallCol, 1.02) });
+      kBlock(k, 'plaster', 132, 56, 0, 12, 68, 180, wallCol, { chamfer: 4, jitter: 0.34, seed: 7, topHex: colScaleHex(wallCol, 1.03) });
+      // Broken plaster chunks and fallen masonry.
+      kBlock(k, 'plaster', 132, 70, 20, 30, 26, 30, '#c9bb9a', { chamfer: 6, jitter: 0.4, rx: 0.3, ry: 0.2, rz: 0.4, seed: 8, topHex: '#ddd0b0' });
+      kBlock(k, 'plaster', 136, 16, -44, 80, 16, 90, '#d9cba8', { chamfer: 4, jitter: 0.32, rx: 0.2, ry: 0.4, rz: 0.1, seed: 9 });
+      kRock(k, 'stone', 142, 11, 24, 18, 10, 15, '#b8ad96', 10, { rotX: 0.2, rotY: 0.5, rotZ: 0.1 });
+      kRock(k, 'stone', 146, 8, 44, 12, 7, 10, '#a89d85', 11, { rotX: 0.3, rotY: 0.8, rotZ: 0.2 });
+      kRock(k, 'stone', 140, 9, -22, 14, 8, 12, '#b0a58e', 12, { rotX: 0.1, rotY: 0.4, rotZ: 0.2 });
     }
-    // Timber sill beam, corner posts and eaves plate.
-    parts.push(part(new THREE.BoxGeometry(278, 14, 188), timber, 0, 24, 0));
-    parts.push(part(new THREE.BoxGeometry(282, 12, 190), timberB, 0, 158, 0));
-    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, -132, 90, 88));
-    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, 132, 90, 88));
-    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, -132, 90, -88));
-    parts.push(part(new THREE.BoxGeometry(16, 142, 16), timber, 132, 90, -88));
-    parts.push(part(new THREE.BoxGeometry(10, 70, 8), timber, 50, 96, 91, 0, 0, 0.5));
-    parts.push(part(new THREE.BoxGeometry(10, 70, 8), timber, -50, 96, 91, 0, 0, -0.5));
+
+    // Timber sill beam, eaves plate and rounded corner posts.
+    kBlock(k, 'timber', 0, 24, 0, 278, 14, 188, TIMBER_DARK, { chamfer: 3.4, jitter: 0.2, seed: 13, topHex: colScaleHex(TIMBER_DARK, 1.14) });
+    kBlock(k, 'timber', 0, 158, 0, 282, 12, 190, TIMBER_MID, { chamfer: 3, jitter: 0.2, seed: 14, topHex: colScaleHex(TIMBER_MID, 1.12) });
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        kPost(k, 'timber', sx * 132, 22, sz * 88, sx * 132, 162, sz * 88, 8.6, 7.8, TIMBER_DARK, { sides: 5, ridges: 1, ridgeAmp: 0.035, seed: 16 + sx * 2 + sz, hi: TIMBER_MID, lo: '#5b3a1c' });
+        kKnob(k, 'timber', sx * 132, 162, sz * 88, 7.6, TIMBER_MID, { seed: 20 + sx * 2 + sz, lump: 0.14 });
+      }
+    }
+    // Slanted front braces framing the door.
+    for (let side = -1; side <= 1; side += 2) {
+      kPost(k, 'timber', side * 36, 148, 92.4, side * 60, 66, 92.4, 4.2, 4.2, TIMBER_DARK, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 26 + side });
+    }
     // Side wall timber studs and horizontal rail.
-    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, 137, 90, 45));
-    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, 137, 90, -45));
-    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, -137, 90, 45));
-    parts.push(part(new THREE.BoxGeometry(12, 130, 10), timberB, -137, 90, -45));
+    for (let side = -1; side <= 1; side += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        kPost(k, 'timber', side * 137.2, 26, sz * 45, side * 137.2, 156, sz * 45, 4.4, 4.0, TIMBER_MID, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 30 + side + sz });
+      }
+    }
 
     // Front door (oak, iron straps and a golden ring handle).
-    parts.push(part(new THREE.BoxGeometry(52, 94, 8), ruined ? '#6f4a26' : '#8a5a30', 0, 76, 91));
-    parts.push(part(new THREE.BoxGeometry(9, 102, 12), '#6a4222', -29, 76, 92));
-    parts.push(part(new THREE.BoxGeometry(9, 102, 12), '#6a4222', 29, 76, 92));
-    parts.push(part(new THREE.BoxGeometry(72, 11, 14), '#6a4222', 0, 130, 92));
-    parts.push(part(new THREE.BoxGeometry(38, 4.5, 3), '#52493c', -11, 88, 95.5));
-    parts.push(part(new THREE.BoxGeometry(38, 4.5, 3), '#52493c', -11, 60, 95.5));
-    parts.push(part(new THREE.SphereGeometry(4.5, 6, 5), '#ffd166', 14, 74, 95.8));
-    if (ruined) {
-      // Boards nailed across the doorway and a gap in the door planks.
-      parts.push(part(new THREE.BoxGeometry(58, 8, 4), '#a57c4a', 0, 100, 96, 0, 0, 0.18));
-      parts.push(part(new THREE.BoxGeometry(44, 14, 4), '#3a2a18', -8, 40, 95.5));
-    }
+    kDoorFront(k, 0, 76, 90, {
+      w: 52, h: 94, doorHex: ruined ? '#6f4a26' : '#8a5a30', jambHex: '#6a4222', lintelHex: '#6a4222',
+      strapHex: '#52493c', handleHex: '#ffd166', plankHex: '#5b3c1f', ruined: ruined, seed: 37
+    });
 
     // Front windows: warm amber glass, dark timber frames, mullions and shutters.
-    const glassCol = ruined ? '#3b3d38' : '#ffdf95';
     for (let side = -1; side <= 1; side += 2) {
       const wx = side * 88;
-      parts.push(part(new THREE.BoxGeometry(50, 52, 6), '#6a4222', wx, 98, 91));
-      parts.push(part(new THREE.BoxGeometry(40, 42, 5), glassCol, wx, 98, 92.5));
-      parts.push(part(new THREE.BoxGeometry(4, 42, 3), '#6a4222', wx, 98, 94.6));
-      parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', wx, 98, 94.6));
-      parts.push(part(new THREE.BoxGeometry(54, 6, 12), '#8a5a30', wx, 69, 93));
-      if (!ruined) {
-        parts.push(part(new THREE.BoxGeometry(14, 46, 4), shutterCol, wx + side * 30, 98, 92));
-        parts.push(part(new THREE.BoxGeometry(14, 46, 4), shutterCol, wx - side * 30, 98, 92));
-      } else if (side > 0) {
-        // One shutter hangs askew on the ruined cottage.
-        parts.push(part(new THREE.BoxGeometry(14, 46, 4), shutterCol, wx + 26, 98, 92, 0, 0, 0.35));
-      }
+      kWindowFront(k, {
+        x: wx, y: 98, z: 90, w: 44, h: 46,
+        glass: glassCol, glassHi: glassHi, glassLo: glassLo,
+        frame: '#6a4222', sill: '#8a5a30',
+        shutters: !ruined, shutter: shutterCol, seed: 41 + side
+      });
     }
     // Side windows on the east and west walls (visible from the 3/4 camera).
     for (let side = -1; side <= 1; side += 2) {
-      const xw = side * 135;
-      parts.push(part(new THREE.BoxGeometry(5, 48, 48), '#6a4222', xw + side * 1, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 38, 38), glassCol, xw + side * 2, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 38, 4), '#6a4222', xw + side * 2.5, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 38), '#6a4222', xw + side * 2.5, 96, 0));
+      kWindowX(k, side * 135, 96, 0, side, 44, 44, {
+        glass: glassCol, glassHi: glassHi, glassLo: glassLo,
+        frame: '#6a4222', sill: '#8a5a30', seed: 45 + side
+      });
     }
 
-    // Roof strips: three overlapping bands per slope (thatch straw or slate tiles).
-    const A = Math.atan2(110, 100);
-    const strips = [
-      { z: 16.7, y: 251.7, col: roofTop },
-      { z: 50, y: 215, col: roofMid },
-      { z: 83.3, y: 178.3, col: roofLow }
-    ];
-    const roofX = ruined ? [-30, 155] : [-155, 155];
-    for (let s = 0; s < strips.length; s++) {
-      const st = strips[s];
-      for (let side = -1; side <= 1; side += 2) {
-        if (ruined && side < 0) continue;          // back slope gone in the ruin
-        const rx = side > 0 ? A : -A;
-        const zc = side > 0 ? st.z : -st.z;
-        const seg = roofX;
-        parts.push(part(new THREE.BoxGeometry(seg[1] - seg[0], 10, 52), st.col, (seg[0] + seg[1]) / 2, st.y, zc, rx, 0, 0));
+    // Pitched roof: layered thatch straw or slate tiles with eaves, ridge log and overhang.
+    if (!ruined) {
+      kRoofX(k, {
+        x0: -162, x1: 162, ridgeZ: 0, ridgeY: 272, eaveY: 160, eaveSpan: 104,
+        tile: roofTile, top: roofTop, mid: roofMid, low: roofLow, ridge: ridgeCol, eave: eaveCol,
+        courses: 4, thatchFringe: roofTile === 'thatch', lift: 1.7, seed: 51, sides: [1, -1]
+      });
+    } else {
+      // The right-hand bay still carries a patch of thatch on the front slope.
+      kRoofX(k, {
+        x0: -30, x1: 162, ridgeZ: 0, ridgeY: 272, eaveY: 160, eaveSpan: 104,
+        tile: 'thatch', top: roofTop, mid: roofMid, low: roofLow, ridge: ridgeCol, eave: eaveCol,
+        courses: 3, thatchFringe: true, lift: 1.6, seed: 53, sides: [1]
+      });
+      // Partial surviving patch on the back slope over the right bay.
+      const d = 112, es = 104;
+      const z0 = 0, z1 = -es;
+      const y0 = 272, y1 = 160;
+      for (let c = 0; c < 2; c++) {
+        const t0 = c / 3, t1 = (c + 1) / 3;
+        const za = z0 + z1 * t0, zb = z0 + z1 * t1;
+        const ya = y0 + (y1 - y0) * t0, yb = y0 + (y1 - y0) * t1;
+        const col = c === 0 ? roofTop : roofMid;
+        kQuad(k.bucket('thatch'), [56, ya + 2, za], [162, ya + 2, za], [162, yb + 2, zb], [56, yb + 2, zb],
+          colLin(col), colLin(col), colMix(colLin(col), colLin(roofLow), 0.4), colMix(colLin(col), colLin(roofLow), 0.4),
+          [0, es, -d], k.uvOffU, k.uvOffV);
+        kQuad(k.bucket('thatch'), [56, yb + 2, zb], [162, yb + 2, zb], [162, yb - 1.4, zb], [56, yb - 1.4, zb],
+          colScale(colLin(col), 0.9), colScale(colLin(col), 0.9), colLin('#7d5e24'), colLin('#7d5e24'),
+          [0, 0, -1], k.uvOffU, k.uvOffV);
       }
-    }
-    if (ruined) {
-      // The right-hand bay still carries a patch of thatch; the left bay is
-      // open to the sky with exposed roof rafters.
-      parts.push(part(new THREE.BoxGeometry(110, 10, 52), roofMid, 100, 215, -50, -A, 0, 0));
+      // Exposed roof rafters and ridge beam over the open left bay.
       for (let r = 0; r < 4; r++) {
         const rx = -30 - r * 34;
-        parts.push(part(new THREE.BoxGeometry(8, 8, 148), timber, rx, 215, 50, A, 0, 0));
-        parts.push(part(new THREE.BoxGeometry(8, 8, 148), timberB, rx, 215, -50, -A, 0, 0));
+        kPost(k, 'timber', rx, 270, 0, rx, 168, 104, 3.8, 3.2, TIMBER_DARK, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 61 + r });
+        kPost(k, 'timber', rx, 270, 0, rx, 168, -104, 3.8, 3.2, TIMBER_MID, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 63 + r });
       }
-      parts.push(part(new THREE.BoxGeometry(8, 8, 160), timber, -30, 270, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 10, 110), timber, -90, 246, 60, 0.4, 0.3, 0.5));
-      parts.push(part(new THREE.BoxGeometry(26, 10, 34), roofLow, -128, 30, 92, 0.3, 0.4, 0.2));
-      parts.push(part(new THREE.BoxGeometry(18, 8, 30), roofMid, -92, 20, 104, 0.2, 0.6, 0.3));
-    } else {
-      // Ridge cap and eave lip.
-      parts.push(part(new THREE.BoxGeometry(318, 14, 24), ridgeCol, 0, 276, 0));
-      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : (red ? '#7a3a2a' : '#a9792f'), 0, 163, 99, A, 0, 0));
-      parts.push(part(new THREE.BoxGeometry(312, 6, 14), slate ? '#3f5a7f' : (red ? '#7a3a2a' : '#a9792f'), 0, 163, -99, -A, 0, 0));
+      kPost(k, 'timber', -30, 270, 82, -30, 270, -82, 5.2, 4.6, TIMBER_DARK, { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 67 });
+      kBlock(k, 'timber', -90, 246, 60, 9, 9, 110, TIMBER_DARK, { chamfer: 2.2, rx: 0.4, ry: 0.3, rz: 0.5, seed: 69, topHex: colScaleHex(TIMBER_DARK, 1.12) });
+      // Fallen roof chunks beside the cottage.
+      kBlock(k, 'thatch', -128, 30, 92, 26, 10, 34, roofLow, { chamfer: 3.2, rx: 0.3, ry: 0.4, rz: 0.2, seed: 71 });
+      kBlock(k, 'thatch', -92, 20, 104, 18, 8, 30, roofMid, { chamfer: 2.8, rx: 0.2, ry: 0.6, rz: 0.3, seed: 72 });
+      kBlock(k, 'stone', -112, 12, 96, 22, 12, 18, '#c0b49a', { chamfer: 3, rx: 0.3, ry: 0.4, rz: 0.2, seed: 73 });
     }
-    // Gable ends (stepped plaster triangles with timber trim and attic window).
+
+    // Gable ends (plaster triangles with timber trim and an attic window).
     for (let side = -1; side <= 1; side += 2) {
       if (ruined && side < 0) continue;
-      const gx = side * 150;
-      parts.push(part(new THREE.BoxGeometry(10, 60, 150), wallCol, gx, 190, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 60, 86), wallCol, gx, 242, 0));
-      parts.push(part(new THREE.BoxGeometry(12, 112, 12), timber, gx + side * 1, 212, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 30, 30), '#6a4222', gx + side * 4, 222, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 22, 22), ruined ? '#3b3d38' : '#ffdf95', gx + side * 4.8, 222, 0));
+      kGableX(k, 'plaster', side * 150, side, 160, 272, 90, 10, wallCol, { seed: 77 + side });
+      const gxF = side * 155;
+      kBlock(k, 'timber', side * 154.2, 205, 0, 7.6, 80, 13, TIMBER_DARK, { chamfer: 2.2, seed: 79 + side, topHex: colScaleHex(TIMBER_DARK, 1.1) });
+      kWindowX(k, gxF, 216, 0, side, 28, 26, {
+        glass: glassCol, glassHi: glassHi, glassLo: glassLo, frame: '#6a4222', sill: '#8a5a30', seed: 81 + side
+      });
     }
 
-    // Stone chimney on the front slope (weathered brick courses and cap).
+    // Stone chimney on the front slope (weathered courses and cap with a golden weathervane).
     if (ruined) {
-      // Freestanding chimney shaft rising from the surviving wall top.
-      parts.push(part(new THREE.BoxGeometry(50, 110, 50), '#b7b0a2', 96, 200, 44));
-      parts.push(part(new THREE.BoxGeometry(46, 40, 46), '#c3bcad', 96, 262, 44));
+      kBlock(k, 'stone', 96, 200, 44, 50, 110, 50, '#b7b0a2', { chamfer: 5, jitter: 0.26, seed: 85, topHex: '#cdc5b4' });
+      kBlock(k, 'stone', 96, 262, 44, 46, 40, 46, '#c3bcad', { chamfer: 4.6, jitter: 0.24, seed: 86, topHex: '#d8d0bf' });
     } else {
-      parts.push(part(new THREE.BoxGeometry(52, 34, 52), '#b7b0a2', 96, 218, 44));
-      parts.push(part(new THREE.BoxGeometry(46, 38, 46), '#c3bcad', 96, 250, 44));
+      kBlock(k, 'stone', 96, 218, 44, 52, 34, 52, '#b7b0a2', { chamfer: 5, jitter: 0.26, seed: 85, topHex: '#cdc5b4' });
+      kBlock(k, 'stone', 96, 250, 44, 46, 38, 46, '#c3bcad', { chamfer: 4.6, jitter: 0.24, seed: 86, topHex: '#d8d0bf' });
     }
-    parts.push(part(new THREE.BoxGeometry(40, 36, 40), '#a8a195', 96, 280, 44));
-    parts.push(part(new THREE.BoxGeometry(56, 10, 56), '#8f897d', 96, 300, 44));
-    parts.push(part(new THREE.BoxGeometry(46, 6, 46), '#6f6a5f', 96, 305, 44));
-    parts.push(part(new THREE.BoxGeometry(24, 4, 4), '#ffd166', 96, 312, 44, 0, 0.6, 0.4));
+    kBlock(k, 'stone', 96, 280, 44, 40, 36, 40, '#a8a195', { chamfer: 4.2, jitter: 0.24, seed: 87, topHex: '#bcb5a6' });
+    kBlock(k, 'stone', 96, 300, 44, 56, 10, 56, '#8f897d', { chamfer: 3.4, jitter: 0.22, seed: 88, topHex: '#a39d90' });
+    kBlock(k, 'stone', 96, 305, 44, 46, 6, 46, '#6f6a5f', { chamfer: 2.4, jitter: 0.18, seed: 89, topHex: '#8a8478' });
+    kPost(k, 'metal', 96, 305, 44, 96, 316, 44, 2.2, 1.6, '#7d6a3e', { sides: 4, ridgeAmp: 0, seed: 91 });
+    kKnob(k, 'metal', 96, 314, 44, 4.2, '#ffd166', { seed: 92, lump: 0.1 });
+    kBlock(k, 'metal', 96, 309, 44, 26, 3.4, 3.4, '#e0b84e', { chamfer: 1, ry: 0.6, rz: 0.35, seed: 93, jitter: 0.1 });
 
-    // Moss and ivy touches, plus a couple of flowers at the doorstep.
-    parts.push(part(new THREE.BoxGeometry(60, 7, 60), MOSS_B, -142, 16, 80));
-    parts.push(part(new THREE.BoxGeometry(9, 64, 4), MOSS_B, -128, 250, 92));
-    parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, -116, 228, 92));
-    parts.push(part(new THREE.BoxGeometry(70, 8, 70), MOSS_A, 110, 218, 60));
-    parts.push(part(new THREE.BoxGeometry(50, 7, 20), MOSS_C, -40, 28, 94));
-    parts.push(part(new THREE.IcosahedronGeometry(7, 0), '#e9a8b8', -44, 44, 112));
-    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 46, 40, 112));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 20, 4, 1), '#5d8a3a', -44, 30, 112));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 46, 28, 112));
-    tileColors(parts, [roofTop, roofMid, roofLow, ridgeCol, '#3f5a7f', '#7a3a2a', '#a9792f'], slate ? 'slate' : 'thatch');
-    tileColors(parts, ['#ffdf95', '#ffe8a8'], 'paint');
-    tileColors(parts, [shutterCol], 'paint');
-    return mergeParts(parts, 'plaster');
+    // Moss and ivy touches, plus flowers at the doorstep.
+    kMoss(k, -142, 16, 80, 24, 4.4, 22, 101);
+    kMoss(k, 108, 26, 96, 18, 3.6, 12, 102);
+    kMoss(k, -70, 20, 102, 14, 3, 10, 103);
+    if (!ruined) {
+      kMoss(k, 110, 252, 60, 20, 4.2, 20, 104);
+      kMoss(k, -50, 168, 96, 16, 3.4, 9, 105);
+    } else {
+      kMoss(k, 96, 224, 60, 15, 3.4, 14, 104);
+      kMoss(k, 128, 62, 84, 10, 3, 8, 105);
+    }
+    kIvy(k, -128, 276, 92.4, 62, 0.25, 111, 9);
+    kIvy(k, -116, 258, 92.4, 40, -0.2, 112, 8);
+    kIvy(k, 128, 270, 92.4, 44, 0.3, 113, 8);
+    kTuft(k, -138, 18, 86, 1.2, 16, 115);
+    kTuft(k, 122, 20, 90, 2.4, 14, 116);
+    kTuft(k, 132, 18, 96, 0.6, 15, 117);
+    // Flowers: green stems with soft petal blobs.
+    kPost(k, 'foliage', -44, 24, 112, -44, 38, 112, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 121 });
+    kKnob(k, 'paint', -44, 43, 112, 5.6, '#e9a8b8', { seed: 122, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', -44, 47, 112, 2.8, '#fff2b0', { seed: 123, lump: 0.2 });
+    kPost(k, 'foliage', 46, 24, 112, 46, 36, 112, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 125 });
+    kKnob(k, 'paint', 46, 40, 112, 5, '#ffd166', { seed: 126, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', 46, 44, 112, 2.4, '#fff6cc', { seed: 127, lump: 0.2 });
+    return k.build();
   }
 
   // ---- town buildings ------------------------------------------------------
@@ -5748,7 +6668,7 @@
   // chimney and a bracketed hanging sign (golden saw blade or silver fish).
   function buildTavern(variant) {
     const fish = variant === 'fish';
-    const parts = [];
+    const k = new ArchKit('plaster', fish ? 331 : 333);
     const wallCol = fish ? '#f3ebd9' : '#f5e6c0';
     const roofTop = fish ? '#6f9fc0' : '#c25a40';
     const roofMid = fish ? '#5a88aa' : '#ad4c36';
@@ -5759,165 +6679,152 @@
     const shutterCol = fish ? '#5f9bb8' : '#7da060';
     const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
 
-    // Foundation plinth, stone base course and doorstep.
-    parts.push(part(new THREE.BoxGeometry(320, 16, 248), '#9c9582', 0, 8, 0));
-    parts.push(part(new THREE.BoxGeometry(296, 12, 232), '#b6ac94', 0, 16, 0));
-    parts.push(part(new THREE.BoxGeometry(96, 8, 36), '#b6ac94', 0, 4, 114));
-    parts.push(part(new THREE.BoxGeometry(74, 8, 26), '#c9bfa5', 0, 12, 106));
-    // Stone ground-floor band + cream plaster ground floor.
-    parts.push(part(new THREE.BoxGeometry(296, 46, 212), '#c3b494', 0, 37, 0));
-    parts.push(part(new THREE.BoxGeometry(288, 90, 208), wallCol, 0, 103, 0));
+    // Foundation plinth, stone base course and doorstep slabs.
+    kBlock(k, 'stone', 0, 8, 0, 320, 16, 248, '#9c9582', { chamfer: 4.6, jitter: 0.28, seed: 1, topHex: '#b8ad93', botHex: '#7b7464' });
+    kBlock(k, 'stone', 0, 16, 0, 296, 12, 232, '#b6ac94', { chamfer: 4, jitter: 0.24, seed: 2, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 4, 114, 96, 8, 36, '#b6ac94', { chamfer: 2.6, jitter: 0.2, seed: 3, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 12, 106, 74, 8, 26, '#c9bfa5', { chamfer: 2.6, jitter: 0.2, seed: 4, topHex: '#e0d5b9' });
+
+    // Stone ground-floor band and cream plaster ground floor.
+    kBlock(k, 'stone', 0, 37, 0, 296, 46, 212, '#c3b494', { chamfer: 5, jitter: 0.3, seed: 6, topHex: '#dbcdb0', botHex: '#9c8e72' });
+    kBlock(k, 'plaster', 0, 103, 0, 288, 90, 208, wallCol, { chamfer: 5, jitter: 0.26, seed: 7, topHex: colScaleHex(wallCol, 1.04), frontHex: colScaleHex(wallCol, 1.01) });
     // Timber sill beam, jetty ledge beam and upper-storey plaster.
-    parts.push(part(new THREE.BoxGeometry(296, 12, 214), timber, 0, 149, 0));
-    parts.push(part(new THREE.BoxGeometry(302, 10, 220), timberL, 0, 157, 0));
-    parts.push(part(new THREE.BoxGeometry(276, 96, 198), wallCol, 0, 207, 0));
-    parts.push(part(new THREE.BoxGeometry(282, 12, 202), timberB, 0, 257, 0));
-    // Timber corner posts and half-timbered studs/braces on the front.
+    kBlock(k, 'timber', 0, 149, 0, 296, 12, 214, timber, { chamfer: 3.4, jitter: 0.2, seed: 8, topHex: colScaleHex(timber, 1.14) });
+    kBlock(k, 'timber', 0, 157, 0, 302, 10, 220, timberL, { chamfer: 3.2, jitter: 0.2, seed: 9, topHex: colScaleHex(timberL, 1.1) });
+    kBlock(k, 'plaster', 0, 207, 0, 276, 96, 198, wallCol, { chamfer: 5, jitter: 0.26, seed: 10, topHex: colScaleHex(wallCol, 1.04), frontHex: colScaleHex(wallCol, 1.01) });
+    kBlock(k, 'timber', 0, 257, 0, 282, 12, 202, timberB, { chamfer: 3.4, jitter: 0.2, seed: 11, topHex: colScaleHex(timberB, 1.1) });
+
+    // Rounded timber corner posts and half-timbered studs/braces on the front.
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(14, 164, 14), timber, sx * 138, 96, 100));
-      parts.push(part(new THREE.BoxGeometry(14, 104, 14), timber, sx * 130, 208, 100));
+      kPost(k, 'timber', sx * 138, 20, 100, sx * 138, 160, 100, 8, 7.4, timber, { sides: 5, ridges: 1, ridgeAmp: 0.035, seed: 15 + sx, hi: timberB, lo: '#5b3a1c' });
+      kPost(k, 'timber', sx * 130, 158, 100, sx * 130, 256, 100, 7.4, 6.6, timber, { sides: 5, ridges: 1, ridgeAmp: 0.035, seed: 17 + sx, hi: timberB, lo: '#5b3a1c' });
+      kKnob(k, 'timber', sx * 130, 256, 100, 6.4, timberB, { seed: 19 + sx, lump: 0.14 });
+      // Back corner posts complete the silhouette.
+      kPost(k, 'timber', sx * 138, 20, -100, sx * 138, 160, -100, 8, 7.4, timber, { sides: 5, ridges: 1, ridgeAmp: 0.035, seed: 21 + sx, hi: timberB, lo: '#5b3a1c' });
+      kPost(k, 'timber', sx * 130, 158, -100, sx * 130, 256, -100, 7.4, 6.6, timber, { sides: 5, ridges: 1, ridgeAmp: 0.035, seed: 23 + sx, hi: timberB, lo: '#5b3a1c' });
     }
-    parts.push(part(new THREE.BoxGeometry(12, 92, 8), timber, -62, 208, 100.8, 0, 0, 0.55));
-    parts.push(part(new THREE.BoxGeometry(12, 92, 8), timber, 62, 208, 100.8, 0, 0, -0.55));
-    parts.push(part(new THREE.BoxGeometry(10, 94, 8), timberB, 0, 208, 100.8));
-    parts.push(part(new THREE.BoxGeometry(9, 94, 8), timberB, -96, 208, 100.8));
-    parts.push(part(new THREE.BoxGeometry(9, 94, 8), timberB, 96, 208, 100.8));
+    kPost(k, 'timber', -38, 164, 101.2, -86, 254, 101.2, 4.4, 4.4, timber, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 25 });
+    kPost(k, 'timber', 38, 164, 101.2, 86, 254, 101.2, 4.4, 4.4, timber, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 26 });
+    kPost(k, 'timber', 0, 160, 101.2, 0, 254, 101.2, 4.6, 4.4, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 27 });
+    kPost(k, 'timber', -96, 162, 101.2, -96, 254, 101.2, 4.2, 4.0, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 28 });
+    kPost(k, 'timber', 96, 162, 101.2, 96, 254, 101.2, 4.2, 4.0, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 29 });
     // Side-wall studs and rails.
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(10, 130, 12), timberB, sx * 144, 90, 46));
-      parts.push(part(new THREE.BoxGeometry(10, 130, 12), timberB, sx * 144, 90, -46));
-      parts.push(part(new THREE.BoxGeometry(10, 96, 12), timberB, sx * 141, 206, 0));
+      for (let sz = -1; sz <= 1; sz += 2) {
+        kPost(k, 'timber', sx * 144.4, 28, sz * 46, sx * 144.4, 152, sz * 46, 4.4, 4.0, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 31 + sx + sz });
+      }
+      kPost(k, 'timber', sx * 141, 160, 0, sx * 141, 254, 0, 4.4, 4.0, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 35 + sx });
     }
 
-    // Pitched roof: three overlapping bands per slope + ridge cap and eave lips.
-    const ridgeY = 392, eaveY = 262, eaveZ = 124;
-    const slope = Math.atan2(ridgeY - eaveY, eaveZ);
-    const strips = [
-      { z: 26, col: roofTop },
-      { z: 64, col: roofMid },
-      { z: 101, col: roofLow }
-    ];
-    for (let s = 0; s < strips.length; s++) {
-      const st = strips[s];
-      const sy = ridgeY - (ridgeY - eaveY) * st.z / eaveZ;
-      for (let side = -1; side <= 1; side += 2) {
-        parts.push(part(new THREE.BoxGeometry(324, 10, 54), st.col, 0, sy, side * st.z, side > 0 ? slope : -slope, 0, 0));
-      }
-    }
-    parts.push(part(new THREE.BoxGeometry(330, 14, 22), ridgeCol, 0, ridgeY + 7, 0));
-    parts.push(part(new THREE.BoxGeometry(322, 6, 12), eaveCol, 0, eaveY - 2, eaveZ, slope, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(322, 6, 12), eaveCol, 0, eaveY - 2, -eaveZ, -slope, 0, 0));
-    // Gable ends: stepped plaster triangles, timber trim and attic windows.
+    // Pitched slate roof: layered courses, ridge log, eaves and overhang.
+    kRoofX(k, {
+      x0: -164, x1: 164, ridgeZ: 0, ridgeY: 392, eaveY: 262, eaveSpan: 124,
+      tile: 'slate', top: roofTop, mid: roofMid, low: roofLow, ridge: ridgeCol, eave: eaveCol,
+      courses: 4, lift: 1.8, seed: 37, sides: [1, -1]
+    });
+    // Gable ends: plaster triangles with timber trim and attic windows.
     for (let side = -1; side <= 1; side += 2) {
-      const gx = side * 160;
-      parts.push(part(new THREE.BoxGeometry(10, 70, 168), wallCol, gx, 296, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 60, 100), wallCol, gx, 356, 0));
-      parts.push(part(new THREE.BoxGeometry(14, 150, 14), timber, gx + side * 1, 195, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 40, 40), '#6a4222', gx + side * 5, 300, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 32, 32), '#ffdf95', gx + side * 5.8, 300, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 32, 4), '#6a4222', gx + side * 6, 300, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 32), '#6a4222', gx + side * 6, 300, 0));
+      kGableX(k, 'plaster', side * 162, side, 255, 392, 99, 10, wallCol, { seed: 77 + side });
+      kPost(k, 'timber', side * 166.6, 160, 0, side * 166.6, 388, 0, 4.6, 3.4, timber, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 79 + side, hi: timberB });
+      kKnob(k, 'timber', side * 166.6, 388, 0, 4.6, timberB, { seed: 81 + side, lump: 0.12 });
+      kWindowX(k, side * 167, 300, 0, side, 30, 32, {
+        glass: '#ffe8a8', glassHi: '#fff9cc', glassLo: '#eeb95e', frame: '#6a4222', sill: '#8a5a30', seed: 83 + side
+      });
     }
 
     // Oak front door with timber jambs, lintel, iron straps and golden handle.
-    parts.push(part(new THREE.BoxGeometry(56, 96, 8), '#7c4a26', 0, 67, 107.5));
-    parts.push(part(new THREE.BoxGeometry(10, 104, 12), '#6a4222', -31, 70, 108));
-    parts.push(part(new THREE.BoxGeometry(10, 104, 12), '#6a4222', 31, 70, 108));
-    parts.push(part(new THREE.BoxGeometry(80, 12, 14), '#6a4222', 0, 121, 108));
-    parts.push(part(new THREE.BoxGeometry(40, 5, 3), '#52493c', -10, 84, 111.5));
-    parts.push(part(new THREE.BoxGeometry(40, 5, 3), '#52493c', -10, 56, 111.5));
-    parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', 16, 68, 112));
+    kDoorFront(k, 0, 67, 106, {
+      w: 56, h: 96, doorHex: '#7c4a26', jambHex: '#6a4222', lintelHex: '#6a4222',
+      strapHex: '#52493c', handleHex: '#ffd166', plankHex: '#5b3c1f', seed: 39
+    });
 
     // Ground-floor windows (warm amber glass, timber frames, mullions, shutters).
     for (let side = -1; side <= 1; side += 2) {
-      const wx = side * 88;
-      parts.push(part(new THREE.BoxGeometry(58, 56, 6), '#6a4222', wx, 94, 104.5));
-      parts.push(part(new THREE.BoxGeometry(46, 46, 5), '#ffdf95', wx, 94, 106));
-      parts.push(part(new THREE.BoxGeometry(4, 46, 3), '#6a4222', wx, 94, 108));
-      parts.push(part(new THREE.BoxGeometry(46, 4, 3), '#6a4222', wx, 94, 108));
-      parts.push(part(new THREE.BoxGeometry(60, 6, 12), '#8a5a30', wx, 64, 107));
-      parts.push(part(new THREE.BoxGeometry(14, 48, 4), shutterCol, wx + side * 33, 94, 105.8));
+      kWindowFront(k, {
+        x: side * 88, y: 94, z: 106, w: 46, h: 48,
+        glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e',
+        frame: '#6a4222', sill: '#8a5a30', shutters: true, shutter: shutterCol, seed: 41 + side
+      });
     }
     // Upper-storey windows.
     for (let side = -1; side <= 1; side += 2) {
-      const wx = side * 84;
-      parts.push(part(new THREE.BoxGeometry(52, 48, 6), '#6a4222', wx, 208, 100.5));
-      parts.push(part(new THREE.BoxGeometry(40, 38, 5), '#ffe8a8', wx, 208, 102));
-      parts.push(part(new THREE.BoxGeometry(4, 38, 3), '#6a4222', wx, 208, 104));
-      parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', wx, 208, 104));
-      parts.push(part(new THREE.BoxGeometry(54, 5, 10), '#8a5a30', wx, 181, 103));
+      kWindowFront(k, {
+        x: side * 84, y: 208, z: 99, w: 44, h: 38,
+        glass: '#ffe8a8', glassHi: '#fff9cc', glassLo: '#eeb95e',
+        frame: '#6a4222', sill: '#8a5a30', seed: 45 + side
+      });
     }
-    // Side windows on both gable walls.
+    // Side windows on both walls.
     for (let side = -1; side <= 1; side += 2) {
-      const xw = side * 146;
-      parts.push(part(new THREE.BoxGeometry(5, 50, 46), '#6a4222', xw, 94, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 40, 36), '#ffdf95', xw + side * 1.2, 94, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 40, 4), '#6a4222', xw + side * 1.8, 94, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 36), '#6a4222', xw + side * 1.8, 94, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 42, 38), '#6a4222', side * 142, 208, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 34, 30), '#ffe8a8', side * 142.8, 208, 0));
+      kWindowX(k, side * 144, 94, 0, side, 44, 46, {
+        glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e', frame: '#6a4222', sill: '#8a5a30', seed: 51 + side
+      });
+      kWindowX(k, side * 138, 208, 0, side, 38, 36, {
+        glass: '#ffe8a8', glassHi: '#fff9cc', glassLo: '#eeb95e', frame: '#6a4222', sill: '#8a5a30', seed: 53 + side
+      });
     }
 
     // Chimney on the front roof slope (stone stack with cap and golden finial).
-    parts.push(part(new THREE.BoxGeometry(56, 70, 56), '#b7b0a2', 104, 330, 48));
-    parts.push(part(new THREE.BoxGeometry(48, 44, 48), '#c3bcad', 104, 382, 48));
-    parts.push(part(new THREE.BoxGeometry(58, 10, 58), '#8f897d', 104, 408, 48));
-    parts.push(part(new THREE.BoxGeometry(48, 6, 48), '#6f6a5f', 104, 413, 48));
-    parts.push(part(new THREE.BoxGeometry(4, 26, 4), '#6f5632', 104, 432, 48));
-    parts.push(part(new THREE.BoxGeometry(22, 10, 3), accent, 114, 444, 48, 0, 0, 0.15));
+    kBlock(k, 'stone', 104, 330, 48, 56, 70, 56, '#b7b0a2', { chamfer: 5, jitter: 0.26, seed: 71, topHex: '#cdc5b4' });
+    kBlock(k, 'stone', 104, 382, 48, 48, 44, 48, '#c3bcad', { chamfer: 4.6, jitter: 0.24, seed: 72, topHex: '#d8d0bf' });
+    kBlock(k, 'stone', 104, 408, 48, 58, 10, 58, '#8f897d', { chamfer: 3.4, jitter: 0.22, seed: 73, topHex: '#a39d90' });
+    kBlock(k, 'stone', 104, 413, 48, 48, 6, 48, '#6f6a5f', { chamfer: 2.4, jitter: 0.18, seed: 74, topHex: '#8a8478' });
+    kPost(k, 'metal', 104, 413, 48, 104, 434, 48, 2.6, 2.0, '#6f5632', { sides: 4, ridgeAmp: 0, seed: 75 });
+    kKnob(k, 'metal', 104, 432, 48, 4.4, '#ffd166', { seed: 76 });
+    kBlock(k, 'metal', 112, 444, 48, 22, 10, 3, accent, { chamfer: 1, rz: 0.15, seed: 77, jitter: 0.1 });
 
-    // Bracketed hanging tavern sign (saw blade for Lumber, fish for Stilt).
-    parts.push(part(new THREE.BoxGeometry(7, 7, 74), timber, -116, 240, 130, -0.14, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(7, 7, 44), timberB, -116, 222, 110, 0.55, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(3, 24, 3), '#52493c', -116, 232, 166));
-    parts.push(part(new THREE.BoxGeometry(78, 54, 5), '#f7ecd0', -116, 204, 166));
-    parts.push(part(new THREE.BoxGeometry(84, 6, 6), timber, -116, 233, 166.5));
-    parts.push(part(new THREE.BoxGeometry(84, 6, 6), timber, -116, 175, 166.5));
-    parts.push(part(new THREE.BoxGeometry(6, 64, 6), timber, -155, 204, 166.5));
-    parts.push(part(new THREE.BoxGeometry(6, 64, 6), timber, -77, 204, 166.5));
+    // Bracketed hanging tavern sign (golden saw blade for Lumber, silver fish for Stilt).
+    kPost(k, 'timber', -116, 250, 110, -116, 238, 166, 4.2, 4.2, timber, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 81 });
+    kPost(k, 'timber', -116, 240, 110, -116, 240, 166, 3.6, 3.2, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 82 });
+    kPost(k, 'metal', -116, 236, 166, -116, 228, 166, 2.2, 2.0, '#52493c', { sides: 4, ridgeAmp: 0, seed: 83 });
+    kBlock(k, 'plaster', -116, 204, 166, 78, 54, 5, '#f7ecd0', { chamfer: 2.4, seed: 84, jitter: 0.12, topHex: '#fff6dc', frontHex: '#fdf3da' });
+    kBlock(k, 'timber', -116, 233, 166.5, 84, 6, 6, timber, { chamfer: 2.2, seed: 85, topHex: colScaleHex(timber, 1.14) });
+    kBlock(k, 'timber', -116, 175, 166.5, 84, 6, 6, timber, { chamfer: 2.2, seed: 86, topHex: colScaleHex(timber, 1.14) });
+    kBlock(k, 'timber', -155, 204, 166.5, 6, 64, 6, timber, { chamfer: 1.8, seed: 87 });
+    kBlock(k, 'timber', -77, 204, 166.5, 6, 64, 6, timber, { chamfer: 1.8, seed: 88 });
     if (fish) {
       // Painted silver fish on the board.
-      parts.push(part(new THREE.SphereGeometry(12, 8, 5), '#5fc4e8', -114, 206, 170, 0, 0, 0, 1.9, 0.85, 0.35));
-      parts.push(part(new THREE.BoxGeometry(20, 26, 4), '#3f9ac4', -90, 206, 170, 0, 0, 0.62, 1, 1, 1));
-      parts.push(part(new THREE.BoxGeometry(22, 14, 4), '#7fdcf4', -116, 206, 170.6));
-      parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#2a2f36', -128, 209, 171));
-      parts.push(part(new THREE.BoxGeometry(46, 4, 3), '#3f86b8', -114, 187, 170));
-      parts.push(part(new THREE.BoxGeometry(30, 4, 3), '#3f86b8', -104, 180, 170));
+      kKnob(k, 'paint', -114, 206, 170, 17, '#5fc4e8', { ry: 10, rz: 4, lump: 0.22, seed: 91, segW: 6, segH: 4 });
+      kBlock(k, 'paint', -90, 206, 170, 20, 26, 4, '#3f9ac4', { chamfer: 2.2, rz: 0.62, seed: 92, jitter: 0.12 });
+      kKnob(k, 'paint', -116, 210, 170.8, 8, '#7fdcf4', { ry: 4.4, rz: 2.4, lump: 0.12, seed: 93 });
+      kKnob(k, 'paint', -128, 209, 171, 3, '#2a2f36', { lump: 0.1, seed: 94 });
+      kBlock(k, 'paint', -114, 187, 170, 46, 4, 3, '#3f86b8', { chamfer: 1, seed: 95, jitter: 0.1 });
+      kBlock(k, 'paint', -104, 180, 170, 30, 4, 3, '#3f86b8', { chamfer: 1, seed: 96, jitter: 0.1 });
     } else {
       // Painted golden saw blade on the board.
-      parts.push(part(new THREE.BoxGeometry(44, 16, 4), '#e9a23b', -114, 206, 170, 0, 0, 0.28));
-      parts.push(part(new THREE.BoxGeometry(38, 7, 4), '#ffd166', -114, 206, 170.5, 0, 0, 0.28));
-      parts.push(part(new THREE.BoxGeometry(16, 10, 4), '#a9792f', -88, 192, 170, 0, 0, -0.5));
-      parts.push(part(new THREE.BoxGeometry(22, 6, 4), '#7a4e28', -92, 216, 170));
+      kBlock(k, 'paint', -114, 206, 170, 44, 16, 4, '#e9a23b', { chamfer: 2, rz: 0.28, seed: 91, jitter: 0.12, topHex: '#f0b25a' });
+      kBlock(k, 'paint', -114, 206, 170.5, 38, 7, 4, '#ffd166', { chamfer: 1.6, rz: 0.28, seed: 92, jitter: 0.1 });
+      kBlock(k, 'paint', -88, 192, 170, 16, 10, 4, '#a9792f', { chamfer: 1.6, rz: -0.5, seed: 93, jitter: 0.1 });
+      kBlock(k, 'paint', -92, 216, 170, 22, 6, 4, '#7a4e28', { chamfer: 1.4, seed: 94, jitter: 0.1 });
       for (let t = -2; t <= 2; t++) {
-        parts.push(part(new THREE.BoxGeometry(7, 8, 4), '#c9862c', -116 + t * 7.2, 196 + t * 1.5, 170));
+        kBlock(k, 'paint', -116 + t * 7.2, 196 + t * 1.5, 170, 7, 8, 4, '#c9862c', { chamfer: 1.2, rz: 0.28, seed: 95 + t, jitter: 0.1 });
       }
-      parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#7a4e28', -142, 217, 171));
+      kKnob(k, 'paint', -142, 217, 171, 3, '#7a4e28', { lump: 0.1, seed: 96 });
     }
     // Door lantern on an iron bracket beside the doorway.
-    parts.push(part(new THREE.BoxGeometry(5, 5, 30), '#52493c', 54, 132, 112));
-    parts.push(part(new THREE.BoxGeometry(3, 14, 3), '#52493c', 54, 124, 126));
-    parts.push(part(new THREE.BoxGeometry(18, 22, 18), '#3e3526', 54, 110, 126));
-    parts.push(part(new THREE.BoxGeometry(12, 15, 12), '#ffe6a0', 54, 110, 127));
-    parts.push(part(new THREE.BoxGeometry(20, 4, 20), '#52493c', 54, 122, 126));
+    kLantern(k, 54, 112, 112, 1.1, 97);
 
     // Moss, ivy and doorstep flowers; casks by the door.
-    parts.push(part(new THREE.BoxGeometry(60, 7, 60), MOSS_B, -142, 18, 80));
-    parts.push(part(new THREE.BoxGeometry(9, 62, 4), MOSS_B, -128, 250, 101));
-    parts.push(part(new THREE.BoxGeometry(70, 8, 70), MOSS_A, 112, 300, 30));
-    parts.push(part(new THREE.IcosahedronGeometry(7, 0), '#e9a8b8', -50, 46, 116));
-    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 42, 42, 114));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 20, 4, 1), '#5d8a3a', -50, 32, 116));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 42, 30, 114));
-    parts.push(part(new THREE.CylinderGeometry(15, 17, 30, 7, 1), '#8a5a30', -138, 31, 114));
-    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 7, 1), '#52493c', -138, 24, 114));
-    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 7, 1), '#52493c', -138, 36, 114));
-    parts.push(part(new THREE.CylinderGeometry(13, 15, 26, 7, 1), '#7a4e28', -118, 29, 120));
-    parts.push(part(new THREE.CylinderGeometry(14, 14, 4, 7, 1), '#52493c', -118, 30, 120));
-    tileColors(parts, [roofTop, roofMid, roofLow, ridgeCol, eaveCol], 'slate');
-    tileColors(parts, ['#ffdf95', '#ffe8a8', '#ffe6a0'], 'paint');
-    tileColors(parts, [shutterCol], 'paint');
-    return mergeParts(parts, 'plaster');
+    kMoss(k, -142, 18, 80, 24, 4.4, 22, 101);
+    kMoss(k, 112, 352, 40, 20, 4.2, 20, 102);
+    kMoss(k, 58, 24, 100, 14, 3, 12, 103);
+    kIvy(k, -128, 286, 104, 54, 0.25, 111, 9);
+    kIvy(k, 134, 276, 104, 40, -0.2, 112, 8);
+    kTuft(k, -134, 20, 90, 1.2, 16, 115);
+    kTuft(k, 132, 20, 92, 2.4, 14, 116);
+    kPost(k, 'foliage', -50, 28, 116, -50, 42, 116, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 121 });
+    kKnob(k, 'paint', -50, 47, 116, 5.6, '#e9a8b8', { seed: 122, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', -50, 51, 116, 2.8, '#fff2b0', { seed: 123, lump: 0.2 });
+    kPost(k, 'foliage', 42, 26, 114, 42, 38, 114, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 125 });
+    kKnob(k, 'paint', 42, 43, 114, 5, '#ffd166', { seed: 126, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', 42, 47, 114, 2.4, '#fff6cc', { seed: 127, lump: 0.2 });
+    // Oak casks with iron hoops beside the doorway.
+    kPost(k, 'timber', -138, 15, 114, -138, 47, 114, 15.5, 17.5, '#8a5a30', { sides: 8, ridges: 1, ridgeAmp: 0.06, bulge: 2.2, seed: 131, hi: '#a9793a', lo: '#6a4522' });
+    kBlock(k, 'metal', -138, 23.5, 114, 34, 4.5, 34, '#52493c', { chamfer: 1.4, seed: 132, jitter: 0.1 });
+    kBlock(k, 'metal', -138, 36.5, 114, 35, 4.5, 35, '#52493c', { chamfer: 1.4, seed: 133, jitter: 0.1 });
+    kPost(k, 'timber', -117, 15, 120, -117, 43, 120, 13.5, 15, '#7a4e28', { sides: 8, ridges: 1, ridgeAmp: 0.06, bulge: 1.8, seed: 135, hi: '#966238', lo: '#5b3a1c' });
+    kBlock(k, 'metal', -117, 29, 120, 30, 4, 30, '#52493c', { chamfer: 1.2, seed: 136, jitter: 0.1 });
+    return k.build();
   }
 
   // Stone-and-timber smithy: stone forge hall with an open front bay, glowing
@@ -5925,641 +6832,729 @@
   // slate roof. The forge hearth sits at local (-82, 92) — the flame anchor in
   // world.js matches this position.
   function buildSmithy() {
-    const parts = [];
+    const k = new ArchKit('stone', 341);
     const stoneA = '#cbbd9d', stoneB = '#b9ab8a', stoneC = '#ded2b2';
     const slateTop = '#7b9bc8', slateMid = '#6585b4', slateLow = '#54739e', slateRidge = '#48628a';
     const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
 
     // Foundation plinth and worn stone step.
-    parts.push(part(new THREE.BoxGeometry(290, 14, 260), '#9c9582', 0, 7, 0));
-    parts.push(part(new THREE.BoxGeometry(270, 10, 240), '#b6ac94', 0, 15, 0));
-    parts.push(part(new THREE.BoxGeometry(88, 8, 32), '#b6ac94', 62, 4, 118));
+    kBlock(k, 'stone', 0, 7, 0, 290, 14, 260, '#9c9582', { chamfer: 4.4, jitter: 0.28, seed: 1, topHex: '#b8ad93', botHex: '#7b7464' });
+    kBlock(k, 'stone', 0, 15, 0, 270, 10, 240, '#b6ac94', { chamfer: 4, jitter: 0.24, seed: 2, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 62, 4, 118, 88, 8, 32, '#b6ac94', { chamfer: 2.6, jitter: 0.2, seed: 3, topHex: '#cfc3a6' });
 
-    // Stone forge hall at the back with a base course; stone corner piers at
-    // the open front bay.
-    parts.push(part(new THREE.BoxGeometry(270, 150, 170), stoneA, 0, 90, -40));
-    parts.push(part(new THREE.BoxGeometry(274, 44, 174), stoneB, 0, 40, -40));
-    parts.push(part(new THREE.BoxGeometry(36, 166, 36), stoneC, -128, 98, 114));
-    parts.push(part(new THREE.BoxGeometry(36, 166, 36), stoneC, 128, 98, 114));
-    parts.push(part(new THREE.BoxGeometry(38, 12, 40), '#e8dcbd', -128, 178, 114));
-    parts.push(part(new THREE.BoxGeometry(38, 12, 40), '#e8dcbd', 128, 178, 114));
-    // Brick courses on the forge-hall front wall (z = 45).
-    addBrickCourseX(parts, -135, 135, 49, 92, 34, 8, 5, STONE_PALETTE, true, 4);
+    // Stone forge hall at the back with a base course and rounded corner piers.
+    kBlock(k, 'stone', 0, 90, -40, 270, 150, 170, stoneA, { chamfer: 6, jitter: 0.3, seed: 5, topHex: colScaleHex(stoneA, 1.04), botHex: colScaleHex(stoneA, 0.84) });
+    kBlock(k, 'stone', 0, 40, -40, 274, 44, 174, stoneB, { chamfer: 5.5, jitter: 0.32, seed: 6, topHex: colScaleHex(stoneB, 1.06), botHex: colScaleHex(stoneB, 0.84) });
+    for (let side = -1; side <= 1; side += 2) {
+      kBlock(k, 'stone', side * 128, 98, 114, 36, 166, 36, stoneC, { chamfer: 8, jitter: 0.3, seed: 9 + side, topHex: '#f0e4c8', botHex: colScaleHex(stoneC, 0.8) });
+      kBlock(k, 'stone', side * 128, 178, 114, 38, 12, 40, '#e8dcbd', { chamfer: 3.4, jitter: 0.22, seed: 11 + side, topHex: '#f7ecd0' });
+    }
+    // Brick courses on the forge-hall front wall (z = 45, course face z = 49).
+    kCourseX(k, 'stone', -135, 135, 49, 32, 92, 8, STONE_PALETTE, { rows: 2, blockL: 50, chamfer: 3.4, seed: 13 });
     // Timber front lintel, centre post and lintel beam.
-    parts.push(part(new THREE.BoxGeometry(290, 16, 24), timber, 0, 170, 118));
-    parts.push(part(new THREE.BoxGeometry(16, 160, 16), timber, 8, 90, 118));
-    parts.push(part(new THREE.BoxGeometry(10, 10, 22), timberB, 8, 132, 118));
-    parts.push(part(new THREE.BoxGeometry(60, 10, 12), timberB, -96, 160, 120));
+    kBlock(k, 'timber', 0, 170, 118, 290, 16, 24, timber, { chamfer: 5, jitter: 0.2, seed: 15, topHex: colScaleHex(timber, 1.16), botHex: colScaleHex(timber, 0.8) });
+    kPost(k, 'timber', 8, 16, 118, 8, 168, 118, 8.4, 7.2, timber, { sides: 5, ridges: 1, ridgeAmp: 0.035, seed: 17, hi: timberB, lo: '#5b3a1c' });
+    kBlock(k, 'timber', 8, 132, 118, 10, 10, 22, timberB, { chamfer: 2.4, seed: 18, topHex: colScaleHex(timberB, 1.1) });
+    kBlock(k, 'timber', -96, 160, 120, 60, 10, 12, timberB, { chamfer: 2.6, seed: 19, topHex: colScaleHex(timberB, 1.1) });
 
     // Forge hearth (front-left bay): stone base, iron rim, glowing coal bed and
     // embers, with a chimney breast rising to the stack above the roof.
-    parts.push(part(new THREE.BoxGeometry(88, 34, 68), '#8f8570', -82, 24, 86));
-    parts.push(part(new THREE.BoxGeometry(74, 8, 56), '#5e5647', -82, 42, 86));
-    parts.push(part(new THREE.BoxGeometry(64, 6, 46), '#ff923a', -82, 46, 86));
-    parts.push(part(new THREE.BoxGeometry(40, 4, 28), '#ffe36a', -82, 50, 86));
-    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#c9c2ae', -118, 24, 70, 0.3, 0.7, 0.2));
-    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b7ac94', -52, 22, 72, 0.2, 1.1, 0.3));
-    parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#ffb056', -60, 54, 76, 0.4, 0.6, 0.2));
-    parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#ffcf6a', -96, 55, 82, 0.2, 0.9, 0.3));
-    parts.push(part(new THREE.DodecahedronGeometry(5, 0), '#ff923a', -70, 55, 92, 0.5, 1.4, 0.2));
-    parts.push(part(new THREE.BoxGeometry(80, 146, 26), stoneB, -82, 90, 50));
-    parts.push(part(new THREE.BoxGeometry(86, 16, 30), '#e2d6b7', -82, 168, 50));
+    kBlock(k, 'stone', -82, 24, 86, 88, 34, 68, '#8f8570', { chamfer: 6, jitter: 0.3, seed: 21, topHex: '#a79b84', botHex: '#6f6658' });
+    kBlock(k, 'metal', -82, 42, 86, 74, 8, 56, '#5e5647', { chamfer: 2.4, jitter: 0.18, seed: 22, topHex: '#776f5f' });
+    kBlock(k, 'paint', -82, 46, 86, 64, 6, 46, '#ff923a', { chamfer: 2, jitter: 0.12, seed: 23, topHex: '#ffe36a', botHex: '#e06a20' });
+    kBlock(k, 'paint', -82, 50, 86, 40, 4, 28, '#ffe36a', { chamfer: 1.6, jitter: 0.1, seed: 24, topHex: '#fff3b0' });
+    kRock(k, 'stone', -118, 24, 70, 7, 7, 7, '#c9c2ae', 25, { rotX: 0.3, rotY: 0.7, rotZ: 0.2 });
+    kRock(k, 'stone', -52, 22, 72, 8, 8, 8, '#b7ac94', 26, { rotX: 0.2, rotY: 1.1, rotZ: 0.3 });
+    kKnob(k, 'paint', -60, 54, 76, 6, '#ffb056', { lump: 0.42, seed: 27 });
+    kKnob(k, 'paint', -96, 55, 82, 6, '#ffcf6a', { lump: 0.42, seed: 28 });
+    kKnob(k, 'paint', -70, 55, 92, 5, '#ff923a', { lump: 0.42, seed: 29 });
+    kBlock(k, 'stone', -82, 90, 50, 80, 146, 26, stoneB, { chamfer: 5, jitter: 0.28, seed: 31, topHex: colScaleHex(stoneB, 1.05) });
+    kBlock(k, 'stone', -82, 168, 50, 86, 16, 30, '#e2d6b7', { chamfer: 3.6, jitter: 0.22, seed: 32, topHex: '#f0e4c8' });
     // Tall forge chimney stack through the roof (smoke-tinted cap).
-    parts.push(part(new THREE.BoxGeometry(60, 74, 60), stoneB, -82, 300, 46));
-    parts.push(part(new THREE.BoxGeometry(54, 34, 54), stoneA, -82, 360, 46));
-    parts.push(part(new THREE.BoxGeometry(46, 30, 46), stoneB, -82, 394, 46));
-    parts.push(part(new THREE.BoxGeometry(66, 10, 66), '#8f897d', -82, 418, 46));
-    parts.push(part(new THREE.BoxGeometry(50, 6, 50), '#6f6a5f', -82, 423, 46));
+    kBlock(k, 'stone', -82, 300, 46, 60, 74, 60, stoneB, { chamfer: 5, jitter: 0.26, seed: 33, topHex: colScaleHex(stoneB, 1.05) });
+    kBlock(k, 'stone', -82, 360, 46, 54, 34, 54, stoneA, { chamfer: 4.6, jitter: 0.24, seed: 34, topHex: colScaleHex(stoneA, 1.05) });
+    kBlock(k, 'stone', -82, 394, 46, 46, 30, 46, stoneB, { chamfer: 4.2, jitter: 0.24, seed: 35, topHex: colScaleHex(stoneB, 1.05) });
+    kBlock(k, 'stone', -82, 418, 46, 66, 10, 66, '#8f897d', { chamfer: 3.4, jitter: 0.22, seed: 36, topHex: '#a39d90' });
+    kBlock(k, 'stone', -82, 423, 46, 50, 6, 50, '#6f6a5f', { chamfer: 2.4, jitter: 0.18, seed: 37, topHex: '#8a8478' });
 
     // Anvil on a stone pedestal in the open working bay (front-right).
-    parts.push(part(new THREE.BoxGeometry(48, 36, 48), '#c3b494', 86, 20, 62));
-    parts.push(part(new THREE.BoxGeometry(40, 9, 24), '#4f5a66', 86, 45, 62));
-    parts.push(part(new THREE.BoxGeometry(62, 15, 28), '#5c6a78', 86, 53, 62));
-    parts.push(part(new THREE.BoxGeometry(26, 10, 14), '#4f5a66', 118, 53, 62, 0, 0, -0.22));
-    parts.push(part(new THREE.BoxGeometry(72, 6, 24), '#8fa0b0', 86, 62, 62));
-    parts.push(part(new THREE.BoxGeometry(44, 4, 11), '#ffb45a', 86, 66, 62));
-    parts.push(part(new THREE.BoxGeometry(30, 4, 8), '#ffe36a', 86, 68.4, 62));
-    // Tool rack on the right pier: hammer and tongs.
-    parts.push(part(new THREE.BoxGeometry(8, 36, 8), timber, 138, 116, 126, 0, 0, 0.42));
-    parts.push(part(new THREE.BoxGeometry(24, 12, 12), '#5c6a78', 150, 132, 126, 0, 0, 0.42));
-    parts.push(part(new THREE.BoxGeometry(6, 34, 6), '#3e444d', 124, 116, 130, 0.2, 0, -0.3));
-    parts.push(part(new THREE.BoxGeometry(6, 26, 6), '#3e444d', 118, 116, 130, -0.2, 0, -0.3));
+    kBlock(k, 'stone', 86, 20, 62, 48, 36, 48, '#c3b494', { chamfer: 6, jitter: 0.3, seed: 41, topHex: '#ded2b2', botHex: '#9c8e72' });
+    kBlock(k, 'metal', 86, 45, 62, 40, 9, 24, '#4f5a66', { chamfer: 2.4, jitter: 0.16, seed: 42 });
+    kBlock(k, 'metal', 86, 53, 62, 62, 15, 28, '#5c6a78', { chamfer: 3.4, jitter: 0.18, seed: 43, topHex: '#7b8b9c' });
+    kBlock(k, 'metal', 118, 53, 62, 26, 10, 14, '#4f5a66', { chamfer: 2.2, rz: -0.22, seed: 44, jitter: 0.16 });
+    kBlock(k, 'metal', 86, 62, 62, 72, 6, 24, '#8fa0b0', { chamfer: 1.8, jitter: 0.12, seed: 45, topHex: '#b7c6d2' });
+    kBlock(k, 'paint', 86, 66, 62, 44, 4, 11, '#ffb45a', { chamfer: 1.4, jitter: 0.1, seed: 46, topHex: '#ffd98a' });
+    kBlock(k, 'paint', 86, 68.4, 62, 30, 4, 8, '#ffe36a', { chamfer: 1.2, jitter: 0.1, seed: 47, topHex: '#fff3b0' });
+    // Tool rack on the right pier front: hammer and tongs.
+    kPost(k, 'timber', 134, 98, 133.4, 144, 134, 133.4, 3.6, 3.2, timber, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 49 });
+    kBlock(k, 'metal', 151, 132, 134, 24, 12, 12, '#5c6a78', { chamfer: 2.4, rz: 0.42, seed: 50, jitter: 0.14, topHex: '#7b8b9c' });
+    kPost(k, 'metal', 126, 96, 135, 121, 132, 135, 2.6, 2.4, '#3e444d', { sides: 4, ridgeAmp: 0, seed: 51 });
+    kPost(k, 'metal', 119, 96, 135, 114, 132, 135, 2.6, 2.4, '#3e444d', { sides: 4, ridgeAmp: 0, seed: 52 });
     // Emblem plaque on the left pier: golden hammer.
-    parts.push(part(new THREE.BoxGeometry(62, 40, 4), timberL, -128, 132, 134));
-    parts.push(part(new THREE.BoxGeometry(24, 12, 3), '#ffd166', -128, 136, 136));
-    parts.push(part(new THREE.BoxGeometry(6, 24, 3), '#ffd166', -128, 124, 136));
-    parts.push(part(new THREE.BoxGeometry(66, 5, 4), timber, -128, 154, 134.5));
-    parts.push(part(new THREE.BoxGeometry(66, 5, 4), timber, -128, 110, 134.5));
+    kBlock(k, 'timber', -128, 132, 134, 62, 40, 4.6, timberL, { chamfer: 1.8, jitter: 0.12, seed: 53, topHex: colScaleHex(timberL, 1.1) });
+    kBlock(k, 'paint', -128, 136, 137, 24, 12, 3, '#ffd166', { chamfer: 1.2, jitter: 0.1, seed: 54, topHex: '#ffe9a0' });
+    kBlock(k, 'paint', -128, 124, 137, 6, 24, 3, '#ffd166', { chamfer: 1.2, jitter: 0.1, seed: 55, topHex: '#ffe9a0' });
+    kBlock(k, 'timber', -128, 154, 135.6, 66, 5, 4, timber, { chamfer: 1.4, seed: 56 });
+    kBlock(k, 'timber', -128, 110, 135.6, 66, 5, 4, timber, { chamfer: 1.4, seed: 57 });
 
-    // Pitched slate roof (ridge along X), ridge cap, eave lips and gables.
-    const ridgeY = 300, eaveY = 190, eaveZ = 130;
-    const slope = Math.atan2(ridgeY - eaveY, eaveZ);
-    const strips = [
-      { z: 26, col: slateTop },
-      { z: 64, col: slateMid },
-      { z: 101, col: slateLow }
-    ];
-    for (let s = 0; s < strips.length; s++) {
-      const st = strips[s];
-      const sy = ridgeY - (ridgeY - eaveY) * st.z / eaveZ;
-      for (let side = -1; side <= 1; side += 2) {
-        parts.push(part(new THREE.BoxGeometry(300, 10, 54), st.col, 0, sy, side * st.z, side > 0 ? slope : -slope, 0, 0));
-      }
-    }
-    parts.push(part(new THREE.BoxGeometry(306, 14, 22), slateRidge, 0, ridgeY + 7, 0));
-    parts.push(part(new THREE.BoxGeometry(298, 6, 12), '#365575', 0, eaveY - 2, eaveZ, slope, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(298, 6, 12), '#365575', 0, eaveY - 2, -eaveZ, -slope, 0, 0));
+    // Pitched slate roof (ridge along X), ridge log, eaves and gables.
+    kRoofX(k, {
+      x0: -156, x1: 156, ridgeZ: 0, ridgeY: 300, eaveY: 190, eaveSpan: 130,
+      tile: 'slate', top: slateTop, mid: slateMid, low: slateLow, ridge: slateRidge, eave: '#365575',
+      courses: 4, lift: 1.7, seed: 61, sides: [1, -1]
+    });
     for (let side = -1; side <= 1; side += 2) {
-      const gx = side * 145;
-      parts.push(part(new THREE.BoxGeometry(10, 74, 130), stoneA, gx, 228, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 50, 72), stoneA, gx, 284, 0));
-      parts.push(part(new THREE.BoxGeometry(12, 110, 12), timberB, gx + side * 1, 236, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 34, 34), '#6a4222', gx + side * 5, 244, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 26, 26), '#ffdf95', gx + side * 5.8, 244, 0));
+      kGableX(k, 'stone', side * 155, side, 165, 300, 85, 10, stoneA, { seed: 71 + side });
+      kPost(k, 'timber', side * 159.4, 160, 0, side * 159.4, 286, 0, 4.6, 3.6, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 73 + side, hi: colScaleHex(timberB, 1.1) });
+      kWindowX(k, side * 160, 240, 0, side, 24, 24, {
+        glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e', frame: '#6a4222', sill: '#8a5a30', seed: 75 + side
+      });
     }
     // Side windows of the forge hall and a back window.
     for (let side = -1; side <= 1; side += 2) {
-      const xw = side * 136;
-      parts.push(part(new THREE.BoxGeometry(5, 48, 44), '#6a4222', xw, 96, -58));
-      parts.push(part(new THREE.BoxGeometry(4, 38, 34), '#ffdf95', xw + side * 1.2, 96, -58));
-      parts.push(part(new THREE.BoxGeometry(3, 38, 4), '#6a4222', xw + side * 1.8, 96, -58));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 34), '#6a4222', xw + side * 1.8, 96, -58));
+      kWindowX(k, side * 135, 96, -58, side, 38, 40, {
+        glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e', frame: '#6a4222', sill: '#8a5a30', seed: 81 + side
+      });
     }
-    parts.push(part(new THREE.BoxGeometry(54, 44, 5), '#6a4222', 0, 96, -122.5));
-    parts.push(part(new THREE.BoxGeometry(44, 36, 4), '#ffdf95', 0, 96, -123.2));
-    parts.push(part(new THREE.BoxGeometry(4, 36, 3), '#6a4222', 0, 96, -123.8));
-    parts.push(part(new THREE.BoxGeometry(44, 4, 3), '#6a4222', 0, 96, -123.8));
+    kWindowBack(k, 0, 96, -125, 44, 36, {
+      glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e', frame: '#6a4222', sill: '#8a5a30', seed: 83
+    });
 
     // Moss, ivy and flowers at the forge doorstep.
-    parts.push(part(new THREE.BoxGeometry(60, 8, 60), MOSS_B, -130, 180, 100));
-    parts.push(part(new THREE.BoxGeometry(50, 7, 40), MOSS_C, 60, 18, 118));
-    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', 30, 44, 124));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', 30, 30, 124));
-    tileColors(parts, [slateTop, slateMid, slateLow, slateRidge, '#365575'], 'slate');
-    tileColors(parts, ['#ffdf95', '#ff923a', '#ffe36a', '#ffb056', '#ffcf6a', '#ffb45a'], 'paint');
-    tileColors(parts, ['#4f5a66', '#5c6a78', '#8fa0b0', '#3e444d', '#ffd166'], 'metal');
-    return mergeParts(parts, 'stone');
+    kMoss(k, -130, 181, 100, 26, 4.4, 22, 91);
+    kMoss(k, 60, 18, 118, 20, 3.4, 16, 92);
+    kMoss(k, 10, 172, 120, 16, 3.4, 12, 93);
+    kIvy(k, -128, 180, 134.4, 52, 0.25, 94, 9);
+    kTuft(k, -142, 19, 112, 1.2, 16, 95);
+    kTuft(k, 118, 19, 124, 2.4, 14, 96);
+    kPost(k, 'foliage', 30, 26, 124, 30, 40, 124, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 97 });
+    kKnob(k, 'paint', 30, 45, 124, 5.6, '#e9a8b8', { seed: 98, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', 30, 49, 124, 2.8, '#fff2b0', { seed: 99, lump: 0.2 });
+    return k.build();
   }
 
   // Stone guardhouse: coursed masonry keep with a flat crenellated roof, a
   // round corner turret with a slate spire and golden banner, oak door, shield
   // plaque, warm windows and door lanterns.
   function buildGuardhouse() {
-    const parts = [];
+    const k = new ArchKit('stone', 351);
     const stoneA = '#cbbd9d', stoneB = '#b9ab8a', stoneC = '#ded2b2';
     const slateTop = '#7b9bc8', slateMid = '#6585b4', slateLow = '#54739e', slateRidge = '#48628a';
     const timber = TIMBER_DARK, timberB = TIMBER_MID;
 
-    // Foundation plinth, base band and doorstep.
-    parts.push(part(new THREE.BoxGeometry(300, 14, 236), '#9c9582', 0, 7, 0));
-    parts.push(part(new THREE.BoxGeometry(284, 10, 220), '#b6ac94', 0, 15, 0));
-    parts.push(part(new THREE.BoxGeometry(92, 8, 34), '#b6ac94', 0, 4, 108));
-    parts.push(part(new THREE.BoxGeometry(72, 8, 26), '#c9bfa5', 0, 12, 100));
+    // Foundation plinth, base band and doorstep slabs.
+    kBlock(k, 'stone', 0, 7, 0, 300, 14, 236, '#9c9582', { chamfer: 4.4, jitter: 0.28, seed: 1, topHex: '#b8ad93', botHex: '#7b7464' });
+    kBlock(k, 'stone', 0, 15, 0, 284, 10, 220, '#b6ac94', { chamfer: 4, jitter: 0.24, seed: 2, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 4, 108, 92, 8, 34, '#b6ac94', { chamfer: 2.6, jitter: 0.2, seed: 3, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 12, 100, 72, 8, 26, '#c9bfa5', { chamfer: 2.6, jitter: 0.2, seed: 4, topHex: '#e0d5b9' });
 
-    // Stone keep body: base course, main walls, coursed brick rows on the front.
-    parts.push(part(new THREE.BoxGeometry(276, 44, 212), stoneB, 0, 38, 0));
-    parts.push(part(new THREE.BoxGeometry(268, 124, 204), stoneA, 0, 94, 0));
-    // Corner quoins.
+    // Stone keep body: base course, main walls and corner quoins.
+    kBlock(k, 'stone', 0, 38, 0, 276, 44, 212, stoneB, { chamfer: 5.5, jitter: 0.3, seed: 5, topHex: colScaleHex(stoneB, 1.06), botHex: colScaleHex(stoneB, 0.84) });
+    kBlock(k, 'stone', 0, 94, 0, 268, 124, 204, stoneA, { chamfer: 5.5, jitter: 0.3, seed: 6, topHex: colScaleHex(stoneA, 1.05), botHex: colScaleHex(stoneA, 0.84) });
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(22, 164, 22), stoneC, sx * 130, 94, 100));
+      for (let sz = -1; sz <= 1; sz += 2) {
+        kBlock(k, 'stone', sx * 130, 94, sz * 100, 22, 164, 22, stoneC, { chamfer: 5, jitter: 0.24, seed: 9 + sx * 2 + sz, topHex: '#f0e4c8', botHex: colScaleHex(stoneC, 0.8) });
+      }
     }
     // Parapet band and flat roof deck.
-    parts.push(part(new THREE.BoxGeometry(284, 22, 220), stoneC, 0, 172, 0));
-    parts.push(part(new THREE.BoxGeometry(250, 8, 186), '#9a937d', 0, 186, 0));
+    kBlock(k, 'stone', 0, 172, 0, 284, 22, 220, stoneC, { chamfer: 5, jitter: 0.26, seed: 11, topHex: '#f0e4c8', botHex: colScaleHex(stoneC, 0.82) });
+    kBlock(k, 'stone', 0, 186, 0, 250, 8, 186, '#9a937d', { chamfer: 3, jitter: 0.2, seed: 12, topHex: '#b0a88f' });
     // Crenellation merlons (front-right merlon sits under the turret).
     for (let m = -2; m <= 2; m++) {
-      if (m !== 2) parts.push(part(new THREE.BoxGeometry(32, 28, 24), stoneC, m * 52, 200, 104));
-      parts.push(part(new THREE.BoxGeometry(32, 28, 24), stoneC, m * 52, 200, -104));
+      if (m !== 2) kBlock(k, 'stone', m * 52, 200, 104, 32, 28, 24, stoneC, { chamfer: 4.4, jitter: 0.26, seed: 14 + m, topHex: '#f5e9cd' });
+      kBlock(k, 'stone', m * 52, 200, -104, 32, 28, 24, stoneC, { chamfer: 4.4, jitter: 0.26, seed: 15 + m, topHex: '#f5e9cd' });
     }
     for (let m = -1; m <= 1; m++) {
-      parts.push(part(new THREE.BoxGeometry(24, 28, 32), stoneC, 122, 200, m * 64));
-      parts.push(part(new THREE.BoxGeometry(24, 28, 32), stoneC, -122, 200, m * 64));
+      kBlock(k, 'stone', 122, 200, m * 64, 24, 28, 32, stoneC, { chamfer: 4.4, jitter: 0.26, seed: 18 + m, topHex: '#f5e9cd' });
+      kBlock(k, 'stone', -122, 200, m * 64, 24, 28, 32, stoneC, { chamfer: 4.4, jitter: 0.26, seed: 19 + m, topHex: '#f5e9cd' });
     }
 
     // Round corner turret (front-right) with slate spire, golden finial and banner.
-    parts.push(part(new THREE.CylinderGeometry(44, 48, 18, 8, 1), stoneB, 104, 22, 66));
-    parts.push(part(new THREE.CylinderGeometry(38, 44, 150, 8, 1), stoneA, 104, 112, 66));
-    parts.push(part(new THREE.CylinderGeometry(41, 43, 10, 8, 1), stoneC, 104, 164, 66));
-    parts.push(part(new THREE.CylinderGeometry(42, 42, 16, 8, 1), stoneC, 104, 196, 66));
-    parts.push(part(new THREE.CylinderGeometry(34, 36, 6, 8, 1), '#9a937d', 104, 207, 66));
-    parts.push(part(new THREE.ConeGeometry(46, 58, 8, 1), slateLow, 104, 240, 66));
-    parts.push(part(new THREE.ConeGeometry(38, 14, 8, 1), slateMid, 104, 226, 66));
-    parts.push(part(new THREE.BoxGeometry(12, 46, 5), '#4f4637', 104, 134, 104));
-    parts.push(part(new THREE.SphereGeometry(7, 6, 5), '#ffd166', 104, 272, 66));
-    parts.push(part(new THREE.CylinderGeometry(2.5, 3, 68, 5, 1), '#6f5632', 104, 304, 66));
-    parts.push(part(new THREE.BoxGeometry(38, 22, 3), '#ffd166', 123, 328, 66, 0, 0, 0.08));
-    parts.push(part(new THREE.BoxGeometry(14, 4, 4), '#7c4a26', 123, 328, 68));
-    parts.push(part(new THREE.BoxGeometry(4, 14, 4), '#7c4a26', 123, 328, 68));
+    const tx = 104, tz = 66;
+    kPost(k, 'stone', tx, 12, tz, tx, 30, tz, 48, 44, stoneB, { sides: 10, ridges: 2, ridgeAmp: 0.03, seed: 21, hi: colScaleHex(stoneB, 1.06), lo: colScaleHex(stoneB, 0.82) });
+    kPost(k, 'stone', tx, 28, tz, tx, 162, tz, 44, 38, stoneA, { sides: 10, ridges: 2, ridgeAmp: 0.025, seed: 22, hi: colScaleHex(stoneA, 1.05), lo: colScaleHex(stoneA, 0.84) });
+    kPost(k, 'stone', tx, 155, tz, tx, 165, tz, 42.5, 43.5, stoneC, { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 23 });
+    kPost(k, 'stone', tx, 163, tz, tx, 178, tz, 42.5, 41.5, stoneC, { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 24, hi: '#f0e4c8' });
+    kPost(k, 'stone', tx, 177, tz, tx, 188, tz, 40, 36, '#9a937d', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 25 });
+    kConeRoof(k, 'slate', tx, 189, tz, 44, 62, colScaleHex(slateTop, 1.1), slateMid, slateLow, '#5f7dab', { sides: 8, courses: 3, capR: 6 });
+    kBlock(k, 'stone', tx, 132, tz + 38.6, 12, 44, 5, '#4f4637', { chamfer: 2, seed: 27, jitter: 0.1 });
+    kKnob(k, 'metal', tx, 254, tz, 7, '#ffd166', { seed: 28, lump: 0.1 });
+    kPost(k, 'metal', tx, 255, tz, tx, 330, tz, 3.2, 2.4, '#6f5632', { sides: 4, ridgeAmp: 0, seed: 29 });
+    kPennant(k, tx + 1, 332, tz, '#ffd166', 31);
+    kPost(k, 'metal', tx + 19, 332, tz + 0.6, tx + 19, 322, tz + 0.6, 2.2, 2.2, '#7c4a26', { sides: 4, ridgeAmp: 0, seed: 32 });
+    kPost(k, 'metal', tx + 19, 332, tz + 0.6, tx + 9, 332, tz + 0.6, 2.2, 2.2, '#7c4a26', { sides: 4, ridgeAmp: 0, seed: 33 });
 
     // Oak front door with stone jambs, lintel and iron straps.
-    parts.push(part(new THREE.BoxGeometry(56, 92, 8), '#7c4a26', 0, 60, 103.5));
-    parts.push(part(new THREE.BoxGeometry(12, 100, 14), stoneC, -32, 64, 104));
-    parts.push(part(new THREE.BoxGeometry(12, 100, 14), stoneC, 32, 64, 104));
-    parts.push(part(new THREE.BoxGeometry(82, 12, 16), '#e2d6b7', 0, 114, 104));
-    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 82, 107.8));
-    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 50, 107.8));
-    parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', 16, 64, 108.2));
+    kDoorFront(k, 0, 60, 102, {
+      w: 56, h: 92, doorHex: '#7c4a26', jambHex: '#6a4222', lintelHex: '#6a4222',
+      strapHex: '#52493c', handleHex: '#ffd166', plankHex: '#5b3c1f', seed: 41
+    });
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'stone', s * 34.6, 64, 104, 14, 100, 14, stoneC, { chamfer: 3.4, jitter: 0.2, seed: 43 + s, topHex: '#f0e4c8' });
+    }
+    kBlock(k, 'stone', 0, 114, 104, 84, 13, 16, '#e2d6b7', { chamfer: 3, jitter: 0.2, seed: 47, topHex: '#f5e9cd' });
     // Golden shield plaque above the doorway.
-    parts.push(part(new THREE.BoxGeometry(58, 46, 5), '#7c4a26', 0, 148, 104));
-    parts.push(part(new THREE.BoxGeometry(50, 38, 4), '#ffd166', 0, 148, 105.5));
-    parts.push(part(new THREE.BoxGeometry(50, 12, 4), '#c98a2a', 0, 134, 105.8));
-    parts.push(part(new THREE.BoxGeometry(10, 24, 4), '#7c4a26', 0, 150, 106.2));
-    parts.push(part(new THREE.BoxGeometry(24, 8, 4), '#7c4a26', 0, 142, 106.2));
+    kShieldPlaque(k, 0, 148, 102, 1, '#ffd166', 44, 34, 49);
     // Front windows.
     for (let side = -1; side <= 1; side += 2) {
-      const wx = side * 84;
-      parts.push(part(new THREE.BoxGeometry(50, 46, 6), '#6a4222', wx, 126, 103.2));
-      parts.push(part(new THREE.BoxGeometry(40, 36, 5), '#ffe8a8', wx, 126, 104.6));
-      parts.push(part(new THREE.BoxGeometry(4, 36, 3), '#6a4222', wx, 126, 106.4));
-      parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', wx, 126, 106.4));
-      parts.push(part(new THREE.BoxGeometry(52, 6, 12), '#8a5a30', wx, 99, 105));
+      kWindowFront(k, {
+        x: side * 84, y: 126, z: 102, w: 42, h: 38,
+        glass: '#ffe8a8', glassHi: '#fffbe0', glassLo: '#e8b85e',
+        frame: '#6a4222', sill: '#8a5a30', seed: 51 + side
+      });
     }
     // Door lanterns on iron brackets.
     for (let side = -1; side <= 1; side += 2) {
-      const lx = side * 58;
-      parts.push(part(new THREE.BoxGeometry(4, 4, 22), '#52493c', lx, 150, 110));
-      parts.push(part(new THREE.BoxGeometry(3, 12, 3), '#52493c', lx, 144, 120));
-      parts.push(part(new THREE.BoxGeometry(15, 19, 15), '#3e3526', lx, 132, 120));
-      parts.push(part(new THREE.BoxGeometry(10, 13, 10), '#ffe6a0', lx, 132, 121));
-      parts.push(part(new THREE.BoxGeometry(17, 4, 17), '#52493c', lx, 142, 120));
+      kLantern(k, side * 58, 130, 104, 0.95, 55 + side);
     }
     // Side and back windows.
     for (let side = -1; side <= 1; side += 2) {
-      const xw = side * 136;
-      parts.push(part(new THREE.BoxGeometry(5, 46, 42), '#6a4222', xw, 96, -30));
-      parts.push(part(new THREE.BoxGeometry(4, 36, 32), '#ffdf95', xw + side * 1.2, 96, -30));
-      parts.push(part(new THREE.BoxGeometry(3, 36, 4), '#6a4222', xw + side * 1.8, 96, -30));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 32), '#6a4222', xw + side * 1.8, 96, -30));
+      kWindowX(k, side * 134, 96, -30, side, 36, 40, {
+        glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e', frame: '#6a4222', sill: '#8a5a30', seed: 61 + side
+      });
     }
-    parts.push(part(new THREE.BoxGeometry(50, 42, 5), '#6a4222', 0, 96, -102.5));
-    parts.push(part(new THREE.BoxGeometry(40, 32, 4), '#ffdf95', 0, 96, -103.2));
-    parts.push(part(new THREE.BoxGeometry(4, 32, 3), '#6a4222', 0, 96, -103.8));
-    parts.push(part(new THREE.BoxGeometry(40, 4, 3), '#6a4222', 0, 96, -103.8));
+    kWindowBack(k, 0, 96, -102, 44, 36, {
+      glass: '#ffdf95', glassHi: '#fff4b8', glassLo: '#e8a94e', frame: '#6a4222', sill: '#8a5a30', seed: 63
+    });
 
     // Moss, ivy and doorstep flowers.
-    parts.push(part(new THREE.BoxGeometry(60, 7, 60), MOSS_B, -132, 18, 80));
-    parts.push(part(new THREE.BoxGeometry(8, 54, 4), MOSS_B, -122, 222, 104));
-    parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_A, 110, 187, 60));
-    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', -48, 44, 110));
-    parts.push(part(new THREE.IcosahedronGeometry(5, 0), '#ffd166', 40, 40, 108));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', -48, 30, 110));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 16, 4, 1), '#5d8a3a', 40, 28, 108));
-    tileColors(parts, [slateLow, slateMid], 'slate');
-    tileColors(parts, ['#ffe8a8', '#ffdf95', '#ffe6a0'], 'paint');
-    tileColors(parts, ['#52493c', '#3e3526', '#ffd166'], 'metal');
-    return mergeParts(parts, 'stone');
+    kMoss(k, -132, 18, 80, 24, 4.4, 22, 91);
+    kMoss(k, 110, 187, 60, 26, 4.6, 24, 92);
+    kMoss(k, 70, 192, 104, 16, 3.4, 14, 93);
+    kIvy(k, -122, 224, 104.6, 54, 0.25, 94, 9);
+    kIvy(k, -104, 214, 104.6, 38, -0.2, 95, 8);
+    kTuft(k, -136, 19, 86, 1.2, 16, 96);
+    kTuft(k, 130, 19, 92, 2.4, 14, 97);
+    kPost(k, 'foliage', -48, 26, 110, -48, 40, 110, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 98 });
+    kKnob(k, 'paint', -48, 45, 110, 5.6, '#e9a8b8', { seed: 99, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', -48, 49, 110, 2.8, '#fff2b0', { seed: 100, lump: 0.2 });
+    kPost(k, 'foliage', 40, 24, 108, 40, 36, 108, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 102 });
+    kKnob(k, 'paint', 40, 41, 108, 5, '#ffd166', { seed: 103, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', 40, 45, 108, 2.4, '#fff6cc', { seed: 104, lump: 0.2 });
+    return k.build();
   }
 
   // Stone chapel: coursed masonry nave with corner buttresses, a steep teal
   // slate roof, arched oak door, stained-glass windows, a bell-cote on the
   // ridge and a golden sun-disc finial.
   function buildChapel() {
-    const parts = [];
+    const k = new ArchKit('stone', 361);
     const stoneA = '#d3c6a4', stoneB = '#b9ab8a', stoneC = '#ded2b2';
     const roofTop = '#6f9fc0', roofMid = '#5a88aa', roofLow = '#4a7596', ridgeCol = '#3f6484';
     const timber = TIMBER_DARK, timberB = TIMBER_MID;
 
     // Foundation plinth, base band and arched stone step.
-    parts.push(part(new THREE.BoxGeometry(292, 14, 272), '#9c9582', 0, 7, 0));
-    parts.push(part(new THREE.BoxGeometry(280, 10, 254), '#b6ac94', 0, 15, 0));
-    parts.push(part(new THREE.BoxGeometry(98, 8, 34), '#b6ac94', 0, 4, 126));
-    parts.push(part(new THREE.BoxGeometry(74, 8, 26), '#c9bfa5', 0, 12, 118));
+    kBlock(k, 'stone', 0, 7, 0, 292, 14, 272, '#9c9582', { chamfer: 4.4, jitter: 0.28, seed: 1, topHex: '#b8ad93', botHex: '#7b7464' });
+    kBlock(k, 'stone', 0, 15, 0, 280, 10, 254, '#b6ac94', { chamfer: 4, jitter: 0.24, seed: 2, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 4, 126, 98, 8, 34, '#b6ac94', { chamfer: 2.6, jitter: 0.2, seed: 3, topHex: '#cfc3a6' });
+    kBlock(k, 'stone', 0, 12, 118, 74, 8, 26, '#c9bfa5', { chamfer: 2.6, jitter: 0.2, seed: 4, topHex: '#e0d5b9' });
 
     // Stone nave walls, base course and corner buttresses.
-    parts.push(part(new THREE.BoxGeometry(258, 42, 244), stoneB, 0, 39, 0));
-    parts.push(part(new THREE.BoxGeometry(250, 140, 236), stoneA, 0, 98, 0));
+    kBlock(k, 'stone', 0, 39, 0, 258, 42, 244, stoneB, { chamfer: 5.5, jitter: 0.3, seed: 5, topHex: colScaleHex(stoneB, 1.06), botHex: colScaleHex(stoneB, 0.84) });
+    kBlock(k, 'stone', 0, 98, 0, 250, 140, 236, stoneA, { chamfer: 5.5, jitter: 0.3, seed: 6, topHex: colScaleHex(stoneA, 1.05), botHex: colScaleHex(stoneA, 0.84) });
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(26, 168, 30), stoneC, sx * 120, 90, 110));
-      parts.push(part(new THREE.BoxGeometry(26, 168, 30), stoneC, sx * 120, 90, -110));
-      parts.push(part(new THREE.BoxGeometry(30, 12, 34), '#e8dcbd', sx * 120, 176, 110));
-      parts.push(part(new THREE.BoxGeometry(30, 12, 34), '#e8dcbd', sx * 120, 176, -110));
+      for (let sz = -1; sz <= 1; sz += 2) {
+        kBlock(k, 'stone', sx * 120, 90, sz * 110, 26, 168, 30, stoneC, { chamfer: 5, jitter: 0.26, seed: 9 + sx * 2 + sz, topHex: '#f0e4c8', botHex: colScaleHex(stoneC, 0.82) });
+        kBlock(k, 'stone', sx * 120, 176, sz * 110, 30, 12, 34, '#e8dcbd', { chamfer: 3.4, jitter: 0.2, seed: 13 + sx * 2 + sz, topHex: '#f7ecd0' });
+      }
     }
 
-    // Arched oak door with stone jambs, lintel and pointed arch cap.
-    parts.push(part(new THREE.BoxGeometry(56, 98, 8), '#7a4a28', 0, 64, 122.8));
-    parts.push(part(new THREE.BoxGeometry(12, 104, 14), stoneC, -34, 66, 123));
-    parts.push(part(new THREE.BoxGeometry(12, 104, 14), stoneC, 34, 66, 123));
-    parts.push(part(new THREE.BoxGeometry(90, 14, 16), '#e2d6b7', 0, 118, 123));
-    parts.push(part(new THREE.BoxGeometry(44, 18, 12), '#e2d6b7', 0, 130, 123, 0, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 86, 126.8));
-    parts.push(part(new THREE.BoxGeometry(38, 5, 3), '#52493c', -10, 52, 126.8));
-    parts.push(part(new THREE.SphereGeometry(5.5, 6, 5), '#ffd166', 16, 68, 127.2));
-    parts.push(part(new THREE.BoxGeometry(6, 40, 4), '#8a5a30', 0, 66, 127));
+    // Arched oak door with stone jambs, iron straps and golden handle.
+    kDoorFront(k, 0, 64, 118, {
+      w: 56, h: 98, doorHex: '#7a4a28', jambHex: '#6a4222', lintelHex: '#6a4222',
+      strapHex: '#52493c', handleHex: '#ffd166', plankHex: '#5b3c1f', arched: true, seed: 17
+    });
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'stone', s * 34.6, 66, 121.4, 12, 104, 14, stoneC, { chamfer: 3, jitter: 0.2, seed: 19 + s, topHex: '#f0e4c8' });
+    }
+    kBlock(k, 'timber', 0, 66, 124.8, 6, 38, 2, '#8a5a30', { chamfer: 1.4, seed: 21, jitter: 0.1 });
 
-    // Stained-glass front windows (blue and amber panes) with stone surrounds.
+    // Stained-glass front windows (blue and amber panes) with stone arch heads.
     const glassCols = ['#7fb7ff', '#ffcf8a'];
     for (let side = -1; side <= 1; side += 2) {
       const wx = side * 66;
       const gc = glassCols[side > 0 ? 1 : 0];
-      parts.push(part(new THREE.BoxGeometry(46, 92, 6), '#6a5a3a', wx, 94, 119.2));
-      parts.push(part(new THREE.BoxGeometry(36, 80, 5), gc, wx, 94, 120.6));
-      parts.push(part(new THREE.BoxGeometry(5, 80, 3), '#6a5a3a', wx, 94, 122.4));
-      parts.push(part(new THREE.BoxGeometry(36, 5, 3), '#6a5a3a', wx, 94, 122.4));
-      parts.push(part(new THREE.BoxGeometry(36, 8, 3), '#ffdf95', wx, 118, 122.4));
-      parts.push(part(new THREE.BoxGeometry(20, 10, 6), '#6a5a3a', wx, 143, 119.6));
-      parts.push(part(new THREE.BoxGeometry(14, 7, 4), '#ffcf8a', wx, 143, 121.4));
-      parts.push(part(new THREE.BoxGeometry(52, 6, 12), '#8a5a30', wx, 66, 121));
+      kWindowFront(k, {
+        x: wx, y: 94, z: 118, w: 34, h: 68,
+        glass: gc, glassHi: side > 0 ? '#fff5d8' : '#e0f2ff', glassLo: side > 0 ? '#d98a3c' : '#3f7fd0',
+        frame: '#6a5a3a', sill: '#8a5a30', arched: true, seed: 25 + side
+      });
+      // Amber transom strip across the top of each stained pane.
+      kQuad(k.bucket('paint'), [wx - 17, 119, 119.6], [wx + 17, 119, 119.6], [wx + 17, 126, 119.6], [wx - 17, 126, 119.6], linHex('#ffdf95'), linHex('#ffdf95'), linHex('#fff2c0'), linHex('#fff2c0'), [0, 0, 1], k.uvOffU, k.uvOffV);
     }
-    // Rose window above the door.
-    parts.push(part(new THREE.CylinderGeometry(17, 17, 5, 10, 1), '#6a5a3a', 0, 158, 119.2, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(13, 13, 4, 10, 1), '#8fb7e8', 0, 158, 120.6, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(4, 26, 2.5), '#6a5a3a', 0, 158, 121.6));
-    parts.push(part(new THREE.BoxGeometry(26, 4, 2.5), '#6a5a3a', 0, 158, 121.6));
+    // Rose window above the door: stone ring, blue-glass fan disc and cross mullions.
+    kArch(k, 'stone', 0, 158, 118.8, 14, 20, 4, ['#d8ccb0', '#c6b998', '#b9ab8a', '#e3d7b8'], { a0: 0, a1: TAU, count: 10, segs: 1 });
+    const mRose = k.bucket('paint');
+    const rr = 14, nS = 10, czR = 119.6;
+    for (let i = 0; i < nS; i++) {
+      const a0 = i * TAU / nS, a1 = (i + 1) * TAU / nS;
+      const t = 0.5 + 0.5 * Math.cos((a0 + a1) / 2);
+      const rimC = colMix(linHex('#3f6fc0'), linHex('#8fb7e8'), t);
+      const midC = colMix(linHex('#6fa0d8'), linHex('#c8e2f8'), t);
+      kTri(mRose, [0, 158, czR + 0.3], [Math.cos(a0) * rr, 158 + Math.sin(a0) * rr, czR], [Math.cos(a1) * rr, 158 + Math.sin(a1) * rr, czR], linHex('#c8e2f8'), midC, rimC, [0, 0, 1], k.uvOffU, k.uvOffV);
+    }
+    kBlock(k, 'timber', 0, 158, 120.4, 4, 26, 2.6, '#6a5a3a', { chamfer: 1, seed: 31, jitter: 0.08 });
+    kBlock(k, 'timber', 0, 158, 120.4, 26, 4, 2.6, '#6a5a3a', { chamfer: 1, seed: 32, jitter: 0.08 });
     // Side stained-glass windows.
     for (let side = -1; side <= 1; side += 2) {
-      const xw = side * 126;
-      parts.push(part(new THREE.BoxGeometry(5, 78, 36), '#6a5a3a', xw, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 68, 28), side > 0 ? '#ffcf8a' : '#7fb7ff', xw + side * 1.2, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 68, 4), '#6a5a3a', xw + side * 1.8, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 28), '#6a5a3a', xw + side * 1.8, 96, 0));
-      parts.push(part(new THREE.BoxGeometry(5, 70, 32), '#6a5a3a', xw, 96, -62));
-      parts.push(part(new THREE.BoxGeometry(4, 60, 24), '#8fb7e8', xw + side * 1.2, 96, -62));
+      kWindowX(k, side * 125, 96, 0, side, 30, 68, {
+        glass: side > 0 ? '#ffcf8a' : '#7fb7ff', glassHi: side > 0 ? '#fff5d8' : '#e0f2ff',
+        glassLo: side > 0 ? '#d98a3c' : '#3f7fd0', frame: '#6a5a3a', sill: '#8a5a30', seed: 35 + side
+      });
+      kWindowX(k, side * 125, 96, -62, side, 26, 58, {
+        glass: '#8fb7e8', glassHi: '#d8f0ff', glassLo: '#4a7fb0', frame: '#6a5a3a', sill: '#8a5a30', seed: 37 + side
+      });
     }
 
-    // Steep slate roof (ridge along X), ridge cap, eave lips and gables.
-    const ridgeY = 380, eaveY = 174, eaveZ = 136;
-    const slope = Math.atan2(ridgeY - eaveY, eaveZ);
-    const strips = [
-      { z: 28, col: roofTop },
-      { z: 68, col: roofMid },
-      { z: 106, col: roofLow }
-    ];
-    for (let s = 0; s < strips.length; s++) {
-      const st = strips[s];
-      const sy = ridgeY - (ridgeY - eaveY) * st.z / eaveZ;
-      for (let side = -1; side <= 1; side += 2) {
-        parts.push(part(new THREE.BoxGeometry(296, 10, 56), st.col, 0, sy, side * st.z, side > 0 ? slope : -slope, 0, 0));
-      }
-    }
-    parts.push(part(new THREE.BoxGeometry(300, 14, 22), ridgeCol, 0, ridgeY + 7, 0));
-    parts.push(part(new THREE.BoxGeometry(292, 6, 12), '#365575', 0, eaveY - 2, eaveZ, slope, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(292, 6, 12), '#365575', 0, eaveY - 2, -eaveZ, -slope, 0, 0));
+    // Steep slate roof (ridge along X), ridge log, eaves and gables.
+    kRoofX(k, {
+      x0: -156, x1: 156, ridgeZ: 0, ridgeY: 380, eaveY: 174, eaveSpan: 136,
+      tile: 'slate', top: roofTop, mid: roofMid, low: roofLow, ridge: ridgeCol, eave: '#365575',
+      courses: 4, lift: 1.9, seed: 41, sides: [1, -1]
+    });
     for (let side = -1; side <= 1; side += 2) {
-      const gx = side * 146;
-      parts.push(part(new THREE.BoxGeometry(10, 104, 140), stoneA, gx, 250, 0));
-      parts.push(part(new THREE.BoxGeometry(10, 62, 78), stoneA, gx, 338, 0));
-      parts.push(part(new THREE.BoxGeometry(12, 130, 12), timberB, gx + side * 1, 270, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 34, 34), '#6a5a3a', gx + side * 5, 300, 0));
-      parts.push(part(new THREE.BoxGeometry(4, 26, 26), '#ffcf8a', gx + side * 5.8, 300, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 26, 4), '#6a5a3a', gx + side * 6, 300, 0));
-      parts.push(part(new THREE.BoxGeometry(3, 4, 26), '#6a5a3a', gx + side * 6, 300, 0));
+      kGableX(k, 'stone', side * 155, side, 168, 380, 118, 10, stoneA, { seed: 51 + side });
+      kPost(k, 'timber', side * 159.4, 160, 0, side * 159.4, 364, 0, 4.6, 3.4, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 53 + side, hi: colScaleHex(timberB, 1.1) });
+      kWindowX(k, side * 160, 300, 0, side, 28, 30, {
+        glass: '#ffcf8a', glassHi: '#fff5d8', glassLo: '#d98a3c', frame: '#6a5a3a', sill: '#8a5a30', seed: 55 + side
+      });
     }
 
     // Bell-cote on the ridge: stone lantern tower, bell, slate spire and the
     // golden sun-disc finial with radiating rays.
-    parts.push(part(new THREE.BoxGeometry(46, 70, 46), stoneB, 0, 412, 0));
-    parts.push(part(new THREE.BoxGeometry(42, 52, 42), stoneA, 0, 432, 0));
-    parts.push(part(new THREE.BoxGeometry(28, 34, 5), '#4f4637', 0, 434, 22));
-    parts.push(part(new THREE.BoxGeometry(28, 34, 5), '#4f4637', 0, 434, -22));
-    parts.push(part(new THREE.CylinderGeometry(7, 9, 16, 6, 1), '#ffd166', 0, 426, 8));
-    parts.push(part(new THREE.BoxGeometry(48, 10, 48), stoneC, 0, 456, 0));
-    parts.push(part(new THREE.ConeGeometry(46, 86, 6, 1), roofLow, 0, 500, 0));
-    parts.push(part(new THREE.ConeGeometry(40, 20, 6, 1), roofMid, 0, 482, 0));
-    parts.push(part(new THREE.SphereGeometry(7, 6, 5), '#ffd166', 0, 548, 0));
-    parts.push(part(new THREE.CylinderGeometry(15, 15, 5, 10, 1), '#ffd166', 0, 566, 0, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(10, 10, 4, 10, 1), '#fff2b0', 0, 566, 1.6, Math.PI / 2, 0, 0));
+    kBlock(k, 'stone', 0, 412, 0, 48, 80, 46, stoneB, { chamfer: 5, jitter: 0.28, seed: 61, topHex: colScaleHex(stoneB, 1.06) });
+    kBlock(k, 'stone', 0, 440, 0, 42, 30, 38, stoneA, { chamfer: 4.2, jitter: 0.24, seed: 62, topHex: colScaleHex(stoneA, 1.06) });
+    kBlock(k, 'stone', 0, 434, 20.6, 26, 32, 3.2, '#4f4637', { chamfer: 1.4, jitter: 0.12, seed: 63, topHex: '#5f5745' });
+    kBlock(k, 'stone', 0, 434, -20.6, 26, 32, 3.2, '#4f4637', { chamfer: 1.4, jitter: 0.12, seed: 64, topHex: '#5f5745' });
+    kKnob(k, 'paint', 0, 427, 22.4, 7, '#ffd166', { ry: 9, rz: 2.6, lump: 0.16, seed: 65 });
+    kBlock(k, 'stone', 0, 458, 0, 54, 10, 50, stoneC, { chamfer: 3.2, jitter: 0.22, seed: 66, topHex: '#f0e4c8' });
+    kConeRoof(k, 'slate', 0, 463, 0, 32, 80, colScaleHex(roofTop, 1.1), roofMid, roofLow, '#5f7dab', { sides: 8, courses: 3, capR: 5 });
+    kPost(k, 'metal', 0, 540, 0, 0, 566, 0, 2.8, 2.4, '#6f5632', { sides: 4, ridgeAmp: 0, seed: 67 });
+    kKnob(k, 'metal', 0, 550, 0, 7, '#ffd166', { seed: 68, lump: 0.1 });
+    kKnob(k, 'paint', 0, 566, 0, 15, '#ffd166', { ry: 15, rz: 2.6, lump: 0.06, seed: 69, segW: 10, segH: 4 });
+    kKnob(k, 'paint', 0, 566, 1.4, 10, '#fff2b0', { ry: 10, rz: 2.4, lump: 0.06, seed: 70, segW: 8, segH: 4 });
     for (let r = 0; r < 8; r++) {
       const a = r * Math.PI / 4;
-      parts.push(part(new THREE.BoxGeometry(6, 22, 3), '#ffd166', Math.sin(a) * 24, 566 + Math.cos(a) * 24, 0.6, 0, 0, -a));
+      kBlock(k, 'paint', Math.sin(a) * 24, 566 + Math.cos(a) * 24, 0.6, 6, 22, 3, '#ffd166', { chamfer: 1.2, rz: -a, seed: 71 + r, jitter: 0.1, topHex: '#ffe9a0' });
     }
 
     // Moss, ivy and flowers at the chapel door.
-    parts.push(part(new THREE.BoxGeometry(64, 8, 64), MOSS_B, -124, 20, 96));
-    parts.push(part(new THREE.BoxGeometry(60, 7, 50), MOSS_C, 100, 18, -100));
-    parts.push(part(new THREE.BoxGeometry(8, 56, 4), MOSS_B, -120, 240, 120));
-    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#e9a8b8', -48, 44, 124));
-    parts.push(part(new THREE.IcosahedronGeometry(6, 0), '#ffd166', 44, 40, 122));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 18, 4, 1), '#5d8a3a', -48, 30, 124));
-    parts.push(part(new THREE.CylinderGeometry(1.5, 2, 16, 4, 1), '#5d8a3a', 44, 28, 122));
-    tileColors(parts, [roofTop, roofMid, roofLow, ridgeCol, '#365575'], 'slate');
-    tileColors(parts, ['#7fb7ff', '#ffcf8a', '#8fb7e8', '#ffdf95'], 'paint');
-    return mergeParts(parts, 'stone');
+    kMoss(k, -124, 20, 96, 28, 4.4, 24, 91);
+    kMoss(k, 100, 18, -100, 24, 4.2, 20, 92);
+    kMoss(k, 80, 170, 116, 20, 3.8, 16, 93);
+    kIvy(k, -120, 172, 121.2, 56, 0.25, 94, 9);
+    kIvy(k, -104, 164, 121.2, 38, -0.2, 95, 8);
+    kTuft(k, -130, 19, 112, 1.2, 16, 96);
+    kTuft(k, 112, 19, 114, 2.4, 14, 97);
+    kPost(k, 'foliage', -48, 28, 124, -48, 42, 124, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 98 });
+    kKnob(k, 'paint', -48, 47, 124, 5.6, '#e9a8b8', { seed: 99, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', -48, 51, 124, 2.8, '#fff2b0', { seed: 100, lump: 0.2 });
+    kPost(k, 'foliage', 44, 26, 122, 44, 38, 122, 1.6, 1.2, '#5d8a3a', { sides: 4, ridgeAmp: 0.03, seed: 102 });
+    kKnob(k, 'paint', 44, 43, 122, 5.4, '#ffd166', { seed: 103, lump: 0.42, segW: 5, segH: 3 });
+    kKnob(k, 'paint', 44, 47, 122, 2.6, '#fff6cc', { seed: 104, lump: 0.2 });
+    return k.build();
   }
 
   // Wooden market stall with a striped cloth awning, trestle counter and
   // colourful wares (produce, fish, cloth bolts or trade goods). Front faces +Z.
   function buildStall(variant) {
-    const parts = [];
+    const k = new ArchKit('timber', 371);
     const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
     const colA = variant === 'fish' ? '#4fa6c8' : (variant === 'cloth' ? '#c9554a' : (variant === 'goods' ? '#e0a03c' : '#7fc45a'));
     const colB = variant === 'cloth' ? '#f2c96a' : '#f6ead0';
     const emblemCol = variant === 'fish' ? '#9fe3ff' : (variant === 'cloth' ? '#e0a03c' : (variant === 'goods' ? '#b8742a' : '#8fc45a'));
 
     // Stone footing slab.
-    parts.push(part(new THREE.BoxGeometry(106, 8, 86), '#b6ac94', 0, 4, 0));
-    // Timber corner posts (taller front posts carry the awning).
+    kBlock(k, 'stone', 0, 4, 0, 106, 8, 86, '#b6ac94', { chamfer: 3, jitter: 0.22, seed: 1, topHex: '#cfc3a6', botHex: '#847c68' });
+
+    // Timber corner posts (taller front posts carry the awning) with rounded finials and braces.
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(9, 118, 9), timber, sx * 48, 63, 38));
-      parts.push(part(new THREE.BoxGeometry(9, 100, 9), timber, sx * 48, 54, -38));
-      parts.push(part(new THREE.BoxGeometry(6, 6, 50), timberB, sx * 44, 82, -22, 0.9, 0, 0));
+      kPost(k, 'timber', sx * 48, 4, 38, sx * 48, 122, 38, 6.4, 5.2, timber, { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 3 + sx });
+      kKnob(k, 'timber', sx * 48, 126, 38, 4.2, colScaleHex(timber, 1.25), { seed: 5 + sx, lump: 0.16 });
+      kPost(k, 'timber', sx * 48, 4, -38, sx * 48, 104, -38, 5.6, 4.6, timber, { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 7 + sx });
+      kKnob(k, 'timber', sx * 48, 107, -38, 3.6, colScaleHex(timber, 1.25), { seed: 9 + sx, lump: 0.16 });
+      kPost(k, 'timber', sx * 44, 56, -36, sx * 46, 104, -8, 3.4, 2.6, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 11 + sx });
     }
-    // Counter: front panel, top board and legs.
-    parts.push(part(new THREE.BoxGeometry(102, 38, 8), timber, 0, 26, 37));
-    parts.push(part(new THREE.BoxGeometry(106, 7, 34), timberL, 0, 46, 20));
-    parts.push(part(new THREE.BoxGeometry(104, 6, 34), timberB, 0, 42, 20));
-    parts.push(part(new THREE.BoxGeometry(8, 38, 8), timber, -46, 22, 20));
-    parts.push(part(new THREE.BoxGeometry(8, 38, 8), timber, 46, 22, 20));
-    parts.push(part(new THREE.BoxGeometry(8, 6, 30), timberL, 0, 20, 37, 0, 0, 0.25));
-    // Back trestle shelf.
-    parts.push(part(new THREE.BoxGeometry(100, 8, 22), timber, 0, 86, -34));
-    parts.push(part(new THREE.BoxGeometry(8, 8, 26), timberB, -47, 82, -34, 0.2, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(8, 8, 26), timberB, 47, 82, -34, 0.2, 0, 0));
+
+    // Counter: front panel, top boards and turned legs.
+    kBlock(k, 'timber', 0, 26, 37, 102, 38, 8, timber, { chamfer: 2.6, jitter: 0.26, seed: 15, topHex: colScaleHex(timber, 1.12), frontHex: colScaleHex(timber, 0.94) });
+    kBlock(k, 'timber', 0, 46.5, 20, 106, 7, 34, timberL, { chamfer: 2, jitter: 0.2, seed: 16, topHex: colScaleHex(timberL, 1.1) });
+    kBlock(k, 'timber', 0, 41, 20, 104, 6, 34, timberB, { chamfer: 1.8, jitter: 0.18, seed: 17 });
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kPost(k, 'timber', sx * 46, 4, 20, sx * 46, 43, 20, 4.4, 3.8, timber, { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 19 + sx });
+    }
+    kPost(k, 'timber', -43, 4, 38, -38, 26, 44, 3.6, 3, timber, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 21 });
+    kPost(k, 'timber', 43, 4, 38, 38, 26, 44, 3.6, 3, timber, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 22 });
+
+    // Back trestle shelf with angled brackets.
+    kBlock(k, 'timber', 0, 86, -34, 100, 8, 22, timber, { chamfer: 2.2, jitter: 0.22, seed: 24, topHex: colScaleHex(timber, 1.1) });
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kPost(k, 'timber', sx * 47, 76, -40, sx * 47, 88, -30, 3.4, 2.8, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 25 + sx });
+    }
 
     // Striped cloth awning sloping down toward the back, with a scalloped valance.
-    const awnRx = -0.26;
-    for (let k = 0; k < 5; k++) {
-      const cx = -44 + k * 22;
-      parts.push(part(new THREE.BoxGeometry(21.2, 3.4, 84), k % 2 ? colB : colA, cx, 114, 2, awnRx, 0, 0));
+    const awnRx = -0.267;
+    for (let s = 0; s < 5; s++) {
+      const cx = -44 + s * 22;
+      const hex = s % 2 ? colB : colA;
+      kBlock(k, 'cloth', cx, 113.2, 3, 21.2, 3.4, 88, hex, {
+        chamfer: 1.2, rx: awnRx, seed: 31 + s, jitter: 0.16,
+        topHex: colScaleHex(hex, 1.12), botHex: colScaleHex(hex, 0.86), sideHex: colScaleHex(hex, 0.9)
+      });
     }
-    parts.push(part(new THREE.BoxGeometry(112, 10, 6), colA, 0, 124, 44));
-    for (let k = 0; k < 5; k++) {
-      const cx = -44 + k * 22;
-      parts.push(part(new THREE.BoxGeometry(19, 9, 4), k % 2 ? colB : colA, cx, 116, 45));
+    kPost(k, 'timber', -56, 125.4, 46, 56, 125.4, 46, 3.8, 3.8, timber, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 37 });
+    kKnob(k, 'timber', -57.5, 125.4, 46, 4.2, colScaleHex(timber, 1.25), { seed: 38 });
+    kKnob(k, 'timber', 57.5, 125.4, 46, 4.2, colScaleHex(timber, 1.25), { seed: 39 });
+    for (let s = 0; s < 5; s++) {
+      const cx = -44 + s * 22;
+      const hex = s % 2 ? colB : colA;
+      kBlock(k, 'cloth', cx, 119.4, 46.8, 19, 9.4, 3.2, hex, { chamfer: 2.6, seed: 41 + s, jitter: 0.15, topHex: colScaleHex(hex, 1.14), botHex: colScaleHex(hex, 0.8) });
+      kKnob(k, 'cloth', cx, 114.2, 46.8, 4.4, colScaleHex(hex, 0.88), { ry: 4, rz: 1.5, seed: 43 + s, lump: 0.22 });
     }
-    parts.push(part(new THREE.BoxGeometry(108, 6, 8), colB, 0, 103, -38));
-    parts.push(part(new THREE.BoxGeometry(30, 4, 8), timberB, 0, 100, 42));
-    // Hanging sign board on the front-left post.
-    parts.push(part(new THREE.BoxGeometry(4, 4, 20), timber, -48, 104, 44));
-    parts.push(part(new THREE.BoxGeometry(34, 24, 4), '#f7ecd0', -48, 86, 48));
-    parts.push(part(new THREE.BoxGeometry(38, 4, 5), timber, -48, 99, 48.5));
-    parts.push(part(new THREE.BoxGeometry(38, 4, 5), timber, -48, 73, 48.5));
-    parts.push(part(new THREE.BoxGeometry(30, 6, 4), emblemCol, -48, 86, 49.6));
+    kPost(k, 'timber', -55, 101.4, -39.5, 55, 101.4, -39.5, 3.4, 3.4, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 47 });
+    kPost(k, 'timber', -15, 99.8, 44, 15, 99.8, 44, 2.6, 2.6, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 48 });
 
-    // Wares displayed on the counter.
+    // Hanging sign board on the front-left post.
+    kPost(k, 'timber', -48, 114, 36, -48, 114, 52, 2.6, 2.2, timber, { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 51 });
+    kBlock(k, 'plaster', -48, 92, 48.6, 34, 24, 4, '#f7ecd0', { chamfer: 2, seed: 52, jitter: 0.14, topHex: '#fff8e4', botHex: '#d8cdb0' });
+    kBlock(k, 'timber', -48, 104.6, 48.6, 38, 4.4, 5, timber, { chamfer: 1.2, seed: 53 });
+    kBlock(k, 'timber', -48, 79.4, 48.6, 38, 4.4, 5, timber, { chamfer: 1.2, seed: 54 });
     if (variant === 'fish') {
-      parts.push(part(new THREE.BoxGeometry(40, 10, 24), '#8a6a42', -26, 54, 18));
+      kKnob(k, 'paint', -48, 92, 51.2, 9, emblemCol, { ry: 5, rz: 1.6, lump: 0.1, seed: 55 });
+      kKnob(k, 'paint', -56.5, 92, 51.2, 4.4, emblemCol, { ry: 6.5, rz: 1.2, lump: 0.1, seed: 56 });
+    } else if (variant === 'cloth') {
+      for (let i = 0; i < 3; i++) {
+        kBlock(k, 'paint', -54 + i * 6, 92, 51, 3.4, 13, 1.8, i === 1 ? emblemCol : '#c9554a', { chamfer: 0.9, seed: 57 + i });
+      }
+    } else {
+      kKnob(k, 'paint', -48, 92, 51.2, 6.6, emblemCol, { ry: 6.6, rz: 1.7, lump: 0.2, seed: 59 });
+    }
+
+    // Wares displayed on the counter (top board is at y 50).
+    if (variant === 'fish') {
+      kBlock(k, 'timber', -26, 53.4, 18, 40, 6.8, 24, '#8a6a42', { chamfer: 2, seed: 61, topHex: '#b09462' });
       const fishCols = ['#7fb7d8', '#a8d8ee', '#5f9fc4'];
       for (let f = 0; f < 3; f++) {
         const fx = -4 + f * 15, fz = 12 + f * 5;
-        parts.push(part(new THREE.SphereGeometry(6.5, 8, 5), fishCols[f], fx, 56, fz, 0, 0, 0, 2.0, 0.62, 0.9));
-        parts.push(part(new THREE.BoxGeometry(10, 10, 3), fishCols[f], fx - 12, 56, fz, 0, 0, 0.6));
-        parts.push(part(new THREE.SphereGeometry(1.6, 5, 4), '#2a2f36', fx - 6, 58, fz + 3));
+        kKnob(k, 'paint', fx, 56.6, fz, 7, fishCols[f], { ry: 4.4, rz: 2.6, lump: 0.1, seed: 63 + f });
+        kKnob(k, 'paint', fx - 11, 56.4, fz, 4.6, fishCols[f], { ry: 5.6, rz: 1.6, lump: 0.1, seed: 66 + f });
+        kKnob(k, 'paint', fx - 5, 58.4, fz + 2.4, 1.6, '#2a2f36', { lump: 0.04, seed: 69 + f });
       }
-      parts.push(part(new THREE.CylinderGeometry(9, 7, 8, 7, 1), '#c9d8e2', 36, 55, 16));
-      parts.push(part(new THREE.SphereGeometry(3, 6, 5), '#8fd7ee', 36, 59, 16));
+      kPost(k, 'timber', 36, 50, 16, 36, 62, 16, 7.6, 7, '#c9d8e2', { sides: 6, ridges: 0, ridgeAmp: 0, bulge: 0.5, seed: 71 });
+      kKnob(k, 'paint', 36, 61.8, 16, 6.4, '#8fd7ee', { ry: 4.4, rz: 6.4, lump: 0.12, seed: 72 });
     } else if (variant === 'cloth') {
-      parts.push(part(new THREE.BoxGeometry(36, 12, 22), '#c9554a', -28, 54, 18));
-      parts.push(part(new THREE.BoxGeometry(34, 12, 22), '#e0a03c', -6, 62, 20));
-      parts.push(part(new THREE.BoxGeometry(30, 11, 20), '#3f9ac4', 16, 54, 16));
-      parts.push(part(new THREE.BoxGeometry(30, 10, 18), '#7fb7d8', 34, 55, 18, 0, 0, 0.1));
-      parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 26, 7, 1), '#e9a8b8', 8, 55, 30, 0, 0, Math.PI / 2));
-      parts.push(part(new THREE.CylinderGeometry(5, 5, 26, 7, 1), '#f2c96a', -24, 60, 30, 0, 0, Math.PI / 2));
+      kBlock(k, 'cloth', -28, 55.4, 18, 36, 10, 22, '#c9554a', { chamfer: 3, seed: 73, jitter: 0.16, topHex: '#e0766a' });
+      kBlock(k, 'cloth', -6, 63, 20, 34, 10, 22, '#e0a03c', { chamfer: 3, seed: 74, jitter: 0.16, topHex: '#f6c46a' });
+      kBlock(k, 'cloth', 16, 55, 16, 30, 10, 20, '#3f9ac4', { chamfer: 3, seed: 75, jitter: 0.16, topHex: '#62b8dc' });
+      kBlock(k, 'cloth', 34, 55.4, 18, 30, 9, 18, '#7fb7d8', { chamfer: 3, rz: 0.1, seed: 76, jitter: 0.16 });
+      kPost(k, 'cloth', 8, 62, 16, 8, 62, 42, 6.2, 6.2, '#e9a8b8', { sides: 7, ridges: 0, ridgeAmp: 0, bulge: 0.8, seed: 77 });
+      kPost(k, 'cloth', -24, 60, 16, -24, 60, 40, 4.8, 4.8, '#f2c96a', { sides: 7, ridges: 0, ridgeAmp: 0, bulge: 0.7, seed: 78 });
     } else if (variant === 'goods') {
-      parts.push(part(new THREE.BoxGeometry(38, 14, 26), '#b8874a', -26, 55, 18));
-      parts.push(part(new THREE.BoxGeometry(30, 4, 3), '#7a5a30', -26, 60, 20, 0, 0, 0.5));
-      parts.push(part(new THREE.CylinderGeometry(8, 6, 15, 7, 1), '#c9764a', 6, 56, 16));
-      parts.push(part(new THREE.CylinderGeometry(9, 9, 3, 7, 1), '#a85a36', 6, 62, 16));
-      parts.push(part(new THREE.CylinderGeometry(7, 5, 13, 7, 1), '#d9a06a', 20, 55, 24));
-      parts.push(part(new THREE.BoxGeometry(22, 10, 13), '#e2b56a', 36, 54, 12, 0, 0.2, 0));
-      parts.push(part(new THREE.CylinderGeometry(8, 8, 13, 7, 1), '#c9b48a', -45, 55, 10));
+      kBlock(k, 'timber', -26, 56, 18, 38, 12, 26, '#b8874a', { chamfer: 2.4, seed: 79, topHex: '#d8a864' });
+      kPost(k, 'timber', -40, 62, 20, -12, 66, 20, 1.8, 1.6, '#7a5a30', { sides: 4, ridgeAmp: 0.02, seed: 80 });
+      kPost(k, 'paint', 6, 50, 16, 6, 63, 16, 6.4, 5.4, '#c9764a', { sides: 7, ridges: 0, ridgeAmp: 0, bulge: 2.2, seed: 81 });
+      kKnob(k, 'paint', 6, 63.4, 16, 7.6, '#a85a36', { ry: 2.8, rz: 7.6, lump: 0.06, seed: 82 });
+      kPost(k, 'paint', 20, 50, 24, 20, 60, 24, 5.4, 4.6, '#d9a06a', { sides: 7, ridges: 0, ridgeAmp: 0, bulge: 1.8, seed: 83 });
+      kKnob(k, 'paint', 20, 61.4, 24, 5.4, '#b87a48', { ry: 2.4, rz: 5.4, lump: 0.06, seed: 84 });
+      kBlock(k, 'paint', 36, 55, 12, 22, 10, 13, '#e2b56a', { chamfer: 2.6, ry: 0.2, seed: 85 });
+      kPost(k, 'paint', -45, 50, 10, -45, 60, 10, 6.2, 5.2, '#c9b48a', { sides: 7, ridges: 0, ridgeAmp: 0, bulge: 1.8, seed: 86 });
+      kKnob(k, 'paint', -45, 61.4, 10, 6.2, '#a8996f', { ry: 2.4, rz: 6.2, lump: 0.06, seed: 87 });
     } else {
-      parts.push(part(new THREE.BoxGeometry(34, 12, 24), '#b8874a', -30, 54, 18));
-      parts.push(part(new THREE.SphereGeometry(8, 7, 5), '#e9782e', -4, 59, 15, 0, 0, 0, 1, 0.8, 1));
-      parts.push(part(new THREE.SphereGeometry(7, 7, 5), '#f08a3a', 8, 57, 24, 0, 0, 0, 1, 0.82, 1));
-      parts.push(part(new THREE.SphereGeometry(6, 7, 5), '#d9463c', 24, 56, 14));
-      parts.push(part(new THREE.SphereGeometry(6, 7, 5), '#c93a34', 36, 56, 24));
-      parts.push(part(new THREE.IcosahedronGeometry(7, 0), '#8fc45a', 14, 57, 8, 0.4, 0.7, 0.2));
-      parts.push(part(new THREE.ConeGeometry(4, 14, 5, 1), '#e9782e', 28, 60, 30, 0, 0, 0.6));
-      parts.push(part(new THREE.CylinderGeometry(8, 8, 14, 7, 1), '#c9b48a', -46, 55, 12));
+      kBlock(k, 'timber', -30, 55.4, 18, 34, 10, 24, '#b8874a', { chamfer: 2.4, seed: 89, topHex: '#d8a864' });
+      kKnob(k, 'paint', -4, 60.4, 15, 8.2, '#e9782e', { ry: 5.4, rz: 5.6, lump: 0.2, seed: 90 });
+      kKnob(k, 'paint', 8, 58.6, 24, 7.4, '#f08a3a', { ry: 5.6, rz: 5.2, lump: 0.2, seed: 91 });
+      kKnob(k, 'paint', 24, 57.6, 14, 6, '#d9463c', { ry: 5.6, rz: 5.4, lump: 0.12, seed: 92 });
+      kKnob(k, 'paint', 36, 57.4, 24, 6, '#c93a34', { ry: 5.6, rz: 5.4, lump: 0.12, seed: 93 });
+      kKnob(k, 'paint', 14, 60, 8, 7, '#8fc45a', { ry: 6.6, rz: 6.2, lump: 0.4, seed: 94 });
+      kPost(k, 'foliage', 28, 50, 29, 24, 66, 32, 3.4, 1.4, '#5d8a3a', { sides: 4, ridges: 0, ridgeAmp: 0.02, seed: 95 });
+      kKnob(k, 'paint', 24, 67, 32, 4, '#e9782e', { ry: 3, rz: 3, lump: 0.2, seed: 96 });
+      kPost(k, 'paint', -46, 50, 12, -46, 62, 12, 6, 5, '#c9b48a', { sides: 7, ridges: 0, ridgeAmp: 0, bulge: 1.6, seed: 97 });
+      kKnob(k, 'paint', -46, 62.6, 12, 6, '#a8996f', { ry: 2.4, rz: 6, lump: 0.06, seed: 98 });
     }
-    tileColors(parts, [colA, colB], 'cloth');
-    return mergeParts(parts, 'timber');
+    return k.build();
   }
 
   // Stone well: eight-sided stone drum with a brimming water surface, timber
   // posts and crossbeam, pitched roof, crank axle and rope-hung bucket.
   function buildTownWell() {
-    const parts = [];
+    const k = new ArchKit('stone', 381);
     const timber = TIMBER_DARK, timberB = TIMBER_MID, timberL = TIMBER_LIGHT;
-    parts.push(part(new THREE.CylinderGeometry(41, 44, 10, 8, 1), '#9c9582', 0, 5, 0));
-    parts.push(part(new THREE.CylinderGeometry(36, 39, 28, 8, 1), '#c2b59a', 0, 21, 0));
-    for (let k = 0; k < 8; k++) {
-      const a = k * TAU / 8;
-      parts.push(part(new THREE.BoxGeometry(20, 28, 13), k % 2 ? '#b9ab8a' : '#d4c7a5', Math.cos(a) * 34, 18, Math.sin(a) * 34, 0, Math.PI / 2 - a, 0));
+
+    // Octagonal stone plinth and drum.
+    kPost(k, 'stone', 0, 0, 0, 0, 10, 0, 43, 40, '#9c9582', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 1, hi: '#bcae90', lo: '#6e6552' });
+    kPost(k, 'stone', 0, 9, 0, 0, 36, 0, 39, 37, '#c2b59a', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 2, hi: '#e4d6b6', lo: '#93866c' });
+    // Corner quoins around the drum.
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8 + PI / 8;
+      const hex = i % 2 ? '#b9ab8a' : '#d4c7a5';
+      kBlock(k, 'stone', Math.cos(a) * 35.2, 22, Math.sin(a) * 35.2, 20, 26, 9, hex, {
+        chamfer: 2.8, ry: -a + PI / 2, seed: 5 + i, jitter: 0.22, topHex: colScaleHex(hex, 1.1), botHex: colScaleHex(hex, 0.84)
+      });
     }
-    parts.push(part(new THREE.CylinderGeometry(40, 41, 6, 8, 1), '#ded2b2', 0, 38, 0));
-    parts.push(part(new THREE.CylinderGeometry(32, 32, 2.6, 8, 1), '#3fa6c8', 0, 42, 0));
-    parts.push(part(new THREE.CylinderGeometry(21, 21, 1.6, 8, 1), '#8fe0f2', 0, 42.8, 0));
-    // Timber posts, crossbeam and braces.
+    // Rim ring and brimming water surface.
+    kPost(k, 'stone', 0, 35, 0, 0, 45, 0, 41, 39, '#ded2b2', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 13, hi: '#f6ead0', lo: '#a79b82' });
+    kKnob(k, 'paint', 0, 43.8, 0, 36, '#3fa6c8', { ry: 2.6, rz: 36, lump: 0.015, smooth: true, segW: 10, segH: 4, seed: 14, top: '#57bcd8' });
+    kKnob(k, 'paint', 0, 45.2, 0, 21, '#8fe0f2', { ry: 1.8, rz: 21, lump: 0.015, smooth: true, segW: 8, segH: 3, seed: 15 });
+
+    // Timber posts, crossbeam, braces and crank axle.
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(8, 116, 8), timber, sx * 36, 60, 0));
-      parts.push(part(new THREE.BoxGeometry(6, 6, 56), timberB, sx * 27, 108, 0, 0, 0, sx * 0.86));
+      kPost(k, 'timber', sx * 36, 36, 0, sx * 36, 118, 0, 5.2, 4.4, timber, { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 17 + sx });
+      kPost(k, 'timber', sx * 36, 112, 0, sx * 22, 96, 0, 3.2, 2.6, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 19 + sx });
     }
-    parts.push(part(new THREE.BoxGeometry(92, 8, 8), timber, 0, 118, 0));
-    parts.push(part(new THREE.BoxGeometry(10, 8, 6), timberL, 0, 124, 0));
-    // Pitched roof.
-    parts.push(part(new THREE.BoxGeometry(90, 6, 42), '#7b9bc8', 0, 153.8, 16, 0.65, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(90, 6, 42), '#6585b4', 0, 153.8, -16, -0.65, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(94, 8, 14), '#48628a', 0, 172, 0));
-    parts.push(part(new THREE.BoxGeometry(92, 5, 10), '#3f5a7f', 0, 138, 34, 0.65, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(92, 5, 10), '#3f5a7f', 0, 138, -34, -0.65, 0, 0));
+    kPost(k, 'timber', -46, 118, 0, 46, 118, 0, 4.4, 4.4, timber, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 21 });
+    kKnob(k, 'timber', -47, 118, 0, 4.4, colScaleHex(timber, 1.25), { seed: 22 });
+    kKnob(k, 'timber', 47, 118, 0, 4.4, colScaleHex(timber, 1.25), { seed: 23 });
+    kPost(k, 'timber', 0, 98, -20, 0, 98, 20, 4.2, 4.2, '#8a6a42', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 24 });
+    kPost(k, 'timber', 24, 86, 0, 25, 110, 0, 2.8, 2.4, '#6a4a2a', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 25 });
+    kKnob(k, 'timber', 25, 111.4, 0, 3, '#6a4a2a', { seed: 26 });
+
+    // Pitched slate roof (ridge along X) with plaster gable ends.
+    kRoofX(k, {
+      x0: -44, x1: 44, ridgeZ: 0, ridgeY: 172, eaveY: 138, eaveSpan: 36,
+      tile: 'slate', top: '#7b9bc8', mid: '#6585b4', low: '#48628a', ridge: '#48628a', eave: '#3f5a7f',
+      courses: 2, lift: 1.4, seed: 31, sides: [1, -1]
+    });
     for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(8, 28, 62), '#efe5d0', sx * 43, 154, 0));
-      parts.push(part(new THREE.BoxGeometry(8, 14, 38), '#efe5d0', sx * 43, 168, 0));
+      kGableX(k, 'plaster', sx * 41, sx, 138, 172, 36, 6, '#efe5d0', { seed: 35 + sx });
+      kPost(k, 'timber', sx * 43, 136, -2, sx * 43, 164, -2, 2.6, 2.2, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 37 + sx });
+      kPost(k, 'timber', sx * 43, 136, 2, sx * 43, 164, 2, 2.6, 2.2, timberB, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 39 + sx });
     }
-    // Crank axle, handle, rope and bucket.
-    parts.push(part(new THREE.BoxGeometry(30, 8, 8), '#8a6a42', 0, 98, 0));
-    parts.push(part(new THREE.BoxGeometry(6, 26, 6), '#6a4a2a', 24, 84, 0, 0, 0, 0.5));
-    parts.push(part(new THREE.CylinderGeometry(2.2, 2.2, 34, 5, 1), '#d8c8a8', 0, 92, 9));
-    parts.push(part(new THREE.CylinderGeometry(8, 9, 15, 7, 1), '#a9793a', 0, 72, 9));
-    parts.push(part(new THREE.CylinderGeometry(9.4, 9.4, 2, 7, 1), '#52493c', 0, 77, 9));
-    parts.push(part(new THREE.CylinderGeometry(9.4, 9.4, 2, 7, 1), '#52493c', 0, 67, 9));
-    parts.push(part(new THREE.CylinderGeometry(8.6, 8.6, 1.4, 7, 1), '#2f9fd0', 0, 78, 9));
+
+    // Rope coil, bucket and water glint under the crank.
+    kKnob(k, 'timber', 0, 92, 0, 5.4, '#b89a6a', { ry: 5.4, rz: 5.4, lump: 0.08, seed: 41 });
+    kKnob(k, 'timber', 0, 93.6, 0, 4.2, '#d8c8a8', { ry: 2.2, rz: 4.2, lump: 0.06, seed: 42 });
+    kPost(k, 'timber', 0, 88, 9, 0, 94, 9, 1.8, 1.8, '#d8c8a8', { sides: 4, ridgeAmp: 0.02, seed: 43 });
+    kPost(k, 'timber', 0, 66, 9, 0, 82, 9, 8.6, 7.6, '#a9793a', { sides: 7, ridges: 1, ridgeAmp: 0.03, bulge: 0.6, seed: 44, hi: '#cfa660', lo: '#6f4c24' });
+    kPost(k, 'metal', 0, 78.4, 9, 0, 80.2, 9, 8.4, 8.4, '#52493c', { sides: 7, ridges: 0, ridgeAmp: 0, seed: 45 });
+    kPost(k, 'metal', 0, 65.6, 9, 0, 67.4, 9, 8.4, 8.4, '#52493c', { sides: 7, ridges: 0, ridgeAmp: 0, seed: 46 });
+    kKnob(k, 'paint', 0, 80, 9, 7.6, '#2f9fd0', { ry: 1.4, rz: 7.6, lump: 0.01, smooth: true, seed: 47 });
+
     // Moss, flowers and stone flags.
-    parts.push(part(new THREE.BoxGeometry(30, 6, 22), MOSS_B, -36, 12, 12));
-    parts.push(part(new THREE.IcosahedronGeometry(4.5, 0), '#e9a8b8', 20, 14, 26));
-    parts.push(part(new THREE.IcosahedronGeometry(4, 0), '#ffd166', 34, 14, 20));
-    tileColors(parts, ['#7b9bc8', '#6585b4', '#48628a', '#3f5a7f'], 'slate');
-    tileColors(parts, ['#3fa6c8', '#8fe0f2', '#2f9fd0'], 'paint');
-    tileColors(parts, ['#efe5d0'], 'plaster');
-    return mergeParts(parts, 'stone');
+    kMoss(k, -30, 12, 14, 15, 4.4, 11, 51);
+    kMoss(k, 24, 9, -30, 11, 3.8, 9, 52);
+    kTuft(k, 22, 12, 26, 1.1, 13, 53);
+    kTuft(k, 33, 12, 21, 2.6, 11, 54);
+    kKnob(k, 'paint', 20, 13, 26, 4.6, '#e9a8b8', { lump: 0.3, seed: 55 });
+    kKnob(k, 'paint', 34, 13, 20, 4, '#ffd166', { lump: 0.28, seed: 56 });
+    kKnob(k, 'paint', 20, 15.6, 26, 2, '#fff2b0', { lump: 0.1, seed: 57 });
+    return k.build();
   }
 
   // Tiered octagonal stone fountain: wide basin with brimming bright water,
   // pedestal, two upper bowls and a golden fish spout at the crown.
   function buildTownFountain() {
-    const parts = [];
+    const k = new ArchKit('stone', 391);
     const stoneA = '#c2b59a', stoneB = '#ded2b2', stoneC = '#b9ab8a';
-    parts.push(part(new THREE.CylinderGeometry(59, 60, 10, 8, 1), '#9c9582', 0, 5, 0));
-    parts.push(part(new THREE.CylinderGeometry(49, 53, 28, 8, 1), stoneA, 0, 23, 0));
-    // Basin rim blocks (open top so the water disc sits inside the rim).
-    for (let k = 0; k < 8; k++) {
-      const a = k * TAU / 8 + Math.PI / 8;
-      parts.push(part(new THREE.BoxGeometry(34, 9, 14), stoneB, Math.cos(a) * 49, 39, Math.sin(a) * 49, 0, Math.PI / 2 - a, 0));
+
+    // Stepped octagonal plinth and basin wall.
+    kPost(k, 'stone', 0, 0, 0, 0, 10, 0, 59, 57, '#9c9582', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 1, hi: '#b8ab92', lo: '#6e6552' });
+    kPost(k, 'stone', 0, 9, 0, 0, 39, 0, 53, 49, stoneA, { sides: 8, ridges: 0, ridgeAmp: 0, seed: 2, hi: '#e0d1b2', lo: '#93866c' });
+    // Basin rim blocks (rounded voussoirs around the rim so the water sits inside).
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8 + PI / 8;
+      const hex = i % 2 ? stoneB : '#e8dcbd';
+      kBlock(k, 'stone', Math.cos(a) * 48.5, 38.5, Math.sin(a) * 48.5, 34, 9, 14, hex, {
+        chamfer: 2.8, ry: -a + PI / 2, seed: 5 + i, jitter: 0.18, topHex: '#f6ead0', botHex: colScaleHex(hex, 0.84)
+      });
     }
-    parts.push(part(new THREE.CylinderGeometry(46, 46, 2.8, 8, 1), '#3fb6dc', 0, 39.8, 0));
-    parts.push(part(new THREE.CylinderGeometry(31, 31, 1.8, 8, 1), '#8fe6ff', 0, 40.6, 0));
+    kKnob(k, 'paint', 0, 39.8, 0, 46, '#3fb6dc', { ry: 2.8, rz: 46, lump: 0.015, smooth: true, segW: 12, segH: 4, seed: 13, top: '#63cfe8' });
+    kKnob(k, 'paint', 0, 41.6, 0, 31, '#8fe6ff', { ry: 1.8, rz: 31, lump: 0.015, smooth: true, segW: 9, segH: 3, seed: 14 });
+
     // Central pedestal and lower bowl.
-    parts.push(part(new THREE.CylinderGeometry(14, 18, 48, 8, 1), stoneA, 0, 58, 0));
-    parts.push(part(new THREE.CylinderGeometry(16, 18, 8, 8, 1), stoneC, 0, 83, 0));
-    parts.push(part(new THREE.CylinderGeometry(27, 24, 9, 8, 1), stoneA, 0, 88, 0));
-    parts.push(part(new THREE.CylinderGeometry(23, 23, 2.6, 8, 1), '#4fc8ea', 0, 93.4, 0));
-    parts.push(part(new THREE.CylinderGeometry(14, 14, 1.6, 8, 1), '#a8f0ff', 0, 94.2, 0));
+    kPost(k, 'stone', 0, 40, 0, 0, 82, 0, 18, 14, stoneA, { sides: 8, ridges: 0, ridgeAmp: 0, seed: 15, hi: '#e0d1b2', lo: '#93866c' });
+    kPost(k, 'stone', 0, 79, 0, 0, 87, 0, 18, 16, stoneC, { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 16, hi: '#d8c8a8', lo: '#93866c' });
+    kPost(k, 'stone', 0, 86, 0, 0, 93, 0, 24, 26, stoneA, { sides: 8, ridges: 0, ridgeAmp: 0, seed: 17, hi: '#e8dabb', lo: '#93866c' });
+    kKnob(k, 'paint', 0, 92.6, 0, 23, '#4fc8ea', { ry: 2.2, rz: 23, lump: 0.015, smooth: true, segW: 9, segH: 3, seed: 18, top: '#76d6ee' });
+    kKnob(k, 'paint', 0, 93.8, 0, 14, '#a8f0ff', { ry: 1.5, rz: 14, lump: 0.015, smooth: true, segW: 7, segH: 3, seed: 19 });
+
     // Upper pedestal and small bowl.
-    parts.push(part(new THREE.CylinderGeometry(8, 10, 26, 8, 1), stoneB, 0, 104, 0));
-    parts.push(part(new THREE.CylinderGeometry(16, 14, 7, 8, 1), stoneA, 0, 119, 0));
-    parts.push(part(new THREE.CylinderGeometry(13, 13, 2.4, 8, 1), '#4fc8ea', 0, 123.4, 0));
-    parts.push(part(new THREE.CylinderGeometry(8, 8, 1.5, 8, 1), '#a8f0ff', 0, 124.1, 0));
+    kPost(k, 'stone', 0, 94, 0, 0, 118, 0, 10, 8, stoneB, { sides: 8, ridges: 0, ridgeAmp: 0, seed: 20, hi: '#f0e2c4', lo: '#93866c' });
+    kPost(k, 'stone', 0, 117, 0, 0, 123, 0, 14, 16, stoneA, { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 21, hi: '#e8dabb', lo: '#93866c' });
+    kKnob(k, 'paint', 0, 123.2, 0, 13, '#4fc8ea', { ry: 1.9, rz: 13, lump: 0.015, smooth: true, segW: 7, segH: 3, seed: 22, top: '#76d6ee' });
+    kKnob(k, 'paint', 0, 124.2, 0, 8, '#a8f0ff', { ry: 1.4, rz: 8, lump: 0.015, smooth: true, segW: 6, segH: 3, seed: 23 });
+
     // Golden fish statue / spout at the crown.
-    parts.push(part(new THREE.CylinderGeometry(2.5, 3, 16, 5, 1), '#e9a23b', 0, 134, 0));
-    parts.push(part(new THREE.SphereGeometry(8, 8, 5), '#5fc4e8', 0, 148, 0, 0, 0, 0, 2.1, 0.9, 0.7));
-    parts.push(part(new THREE.BoxGeometry(16, 20, 5), '#3f9ac4', -19, 148, 0, 0, 0, 0.62));
-    parts.push(part(new THREE.SphereGeometry(2, 5, 4), '#2a2f36', 12, 151, 4));
-    parts.push(part(new THREE.CylinderGeometry(1.6, 1.6, 14, 4, 1), '#e9a23b', 14, 132, 0));
-    // Water spouts from the lower bowl rim.
-    for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 2 + Math.PI / 4;
+    kPost(k, 'metal', 0, 124, 0, 0, 136, 0, 3, 2.4, '#e9a23b', { sides: 5, ridges: 0, ridgeAmp: 0, seed: 24, hi: '#ffd166', lo: '#a8701f' });
+    kKnob(k, 'paint', 0, 148, 0, 8, '#5fc4e8', { ry: 6.2, rz: 6, lump: 0.06, smooth: true, segW: 8, segH: 4, seed: 25, top: '#a8f0ff' });
+    kKnob(k, 'paint', -16, 151, 0, 5.2, '#3f9ac4', { ry: 9, rz: 2.4, lump: 0.1, seed: 26 });
+    kKnob(k, 'paint', -23, 155, 0, 4.2, '#3f9ac4', { ry: 8, rz: 2, lump: 0.1, seed: 27 });
+    kKnob(k, 'paint', 11, 151.4, 4, 1.8, '#2a2f36', { lump: 0.04, seed: 28 });
+    kPost(k, 'metal', 0, 140, 0, 0, 148, 0, 2, 1.6, '#e9a23b', { sides: 4, ridgeAmp: 0, seed: 29, hi: '#ffd166', lo: '#a8701f' });
+    // Water spouts arcing from the lower bowl rim.
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + PI / 4;
       const sx = Math.cos(a) * 25, sz = Math.sin(a) * 25;
-      parts.push(part(new THREE.BoxGeometry(3, 34, 3), '#8fe6ff', sx, 76, sz, 0.18 * Math.sin(a), 0, -0.18 * Math.cos(a)));
-      parts.push(part(new THREE.BoxGeometry(4, 10, 4), '#5fc4e8', sx + 5 * Math.cos(a), 58, sz + 5 * Math.sin(a), 0, 0, 0));
+      kPost(k, 'paint', sx, 95, sz, sx + Math.cos(a) * 5, 62, sz + Math.sin(a) * 5, 1.8, 1.2, '#8fe6ff', { sides: 4, ridgeAmp: 0.01, seed: 31 + i, hi: '#c8f6ff', lo: '#5fc4e8' });
+      kKnob(k, 'paint', sx + Math.cos(a) * 5.6, 60.5, sz + Math.sin(a) * 5.6, 3, '#5fc4e8', { ry: 4.2, rz: 3, lump: 0.2, seed: 35 + i });
     }
+
     // Moss and flowers around the basin rim.
-    parts.push(part(new THREE.BoxGeometry(24, 5, 20), MOSS_B, -38, 11, 30));
-    parts.push(part(new THREE.BoxGeometry(20, 5, 16), MOSS_A, 40, 11, -28));
-    parts.push(part(new THREE.IcosahedronGeometry(4.5, 0), '#e9a8b8', 40, 13, 24));
-    parts.push(part(new THREE.IcosahedronGeometry(4, 0), '#ffd166', -34, 13, -26));
-    tileColors(parts, ['#3fb6dc', '#8fe6ff', '#4fc8ea', '#a8f0ff', '#5fc4e8', '#8fe6ff'], 'paint');
-    return mergeParts(parts, 'stone');
+    kMoss(k, -36, 11, 31, 12, 4, 10, 41);
+    kMoss(k, 37, 11, -29, 10, 3.6, 8, 42);
+    kTuft(k, 42, 11, 22, 1.2, 13, 43);
+    kTuft(k, -40, 11, -24, 2.8, 11, 44);
+    kKnob(k, 'paint', 40, 13, 24, 4.6, '#e9a8b8', { lump: 0.3, seed: 45 });
+    kKnob(k, 'paint', -34, 13, -26, 4, '#ffd166', { lump: 0.28, seed: 46 });
+    return k.build();
   }
 
   // Warm lamppost: stone footing, timber post, iron bracket and a glowing
   // amber lantern.
   function buildLamppost() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(24, 10, 24), '#9c9582', 0, 5, 0));
-    parts.push(part(new THREE.BoxGeometry(18, 8, 18), '#b6ac94', 0, 14, 0));
-    parts.push(part(new THREE.BoxGeometry(8, 92, 8), TIMBER_DARK, 0, 58, 0));
-    parts.push(part(new THREE.BoxGeometry(6, 6, 32), TIMBER_MID, 0, 90, 10, 0.55, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(4, 4, 26), '#52493c', 0, 100, 14, 0.14, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(3, 8, 3), '#52493c', 0, 101, 24));
-    parts.push(part(new THREE.BoxGeometry(22, 4, 22), '#52493c', 0, 100, 24));
-    parts.push(part(new THREE.BoxGeometry(20, 24, 20), '#3e3526', 0, 86, 24));
-    parts.push(part(new THREE.BoxGeometry(13, 16, 13), '#ffe6a0', 0, 86, 25.2));
-    parts.push(part(new THREE.BoxGeometry(18, 3, 18), '#52493c', 0, 72, 24));
-    parts.push(part(new THREE.SphereGeometry(4, 6, 5), '#ffd166', 0, 103, 24));
-    tileColors(parts, ['#52493c', '#3e3526'], 'metal');
-    tileColors(parts, ['#ffe6a0'], 'paint');
-    return mergeParts(parts, 'stone');
+    const k = new ArchKit('metal', 401);
+    // Stone footing.
+    kBlock(k, 'stone', 0, 5, 0, 24, 10, 24, '#9c9582', { chamfer: 3, jitter: 0.22, seed: 1, topHex: '#b8ad93', botHex: '#6f6755' });
+    kBlock(k, 'stone', 0, 14, 0, 18, 8, 18, '#b6ac94', { chamfer: 2.6, jitter: 0.2, seed: 2, topHex: '#cfc3a6' });
+    // Timber post with iron collar and diagonal brace.
+    kPost(k, 'timber', 0, 17, 0, 0, 98, 0, 4.8, 3.6, TIMBER_DARK, { sides: 5, ridges: 1, ridgeAmp: 0.05, seed: 3, hi: colScaleHex(TIMBER_DARK, 1.2), lo: colScaleHex(TIMBER_DARK, 0.7) });
+    kPost(k, 'metal', 0, 17, 0, 0, 22, 0, 6.4, 5.4, '#52493c', { sides: 6, ridges: 0, ridgeAmp: 0, seed: 4, hi: '#7a6e58', lo: '#2f2a22' });
+    kPost(k, 'metal', 0, 66, 1, 0, 96, 16, 2.2, 1.6, '#52493c', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 5, hi: '#7a6e58', lo: '#2f2a22' });
+    // Iron bracket arm reaching out to the lantern.
+    kPost(k, 'metal', 0, 96, 3, 0, 101, 25, 2.8, 2.2, '#52493c', { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 6, hi: '#7a6e58', lo: '#2f2a22' });
+    kKnob(k, 'metal', 0, 98.6, 6, 3.6, '#52493c', { lump: 0.2, seed: 7 });
+    kPost(k, 'metal', 0, 100, 24, 0, 88, 24, 1.8, 1.6, '#52493c', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 8 });
+    // Lantern: cage base, iron cage frame and glowing amber core.
+    kPost(k, 'metal', 0, 72, 24, 0, 75.6, 24, 10, 9.4, '#52493c', { sides: 6, ridges: 0, ridgeAmp: 0, seed: 9, hi: '#7a6e58', lo: '#2f2a22' });
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        kPost(k, 'metal', sx * 6.8, 75, 24 + sz * 6.8, sx * 6.8, 100, 24 + sz * 6.8, 1.6, 1.5, '#52493c', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 11 + sx + sz * 3, hi: '#7a6e58', lo: '#2f2a22' });
+      }
+    }
+    kBlock(k, 'metal', 0, 86, 24 + 6.8, 14.6, 1.8, 1.8, '#52493c', { chamfer: 0.6, seed: 15 });
+    kBlock(k, 'metal', 0, 86, 24 - 6.8, 14.6, 1.8, 1.8, '#52493c', { chamfer: 0.6, seed: 16 });
+    kBlock(k, 'metal', 6.8, 86, 24, 1.8, 1.8, 14.6, '#52493c', { chamfer: 0.6, seed: 17 });
+    kBlock(k, 'metal', -6.8, 86, 24, 1.8, 1.8, 14.6, '#52493c', { chamfer: 0.6, seed: 18 });
+    kKnob(k, 'paint', 0, 86, 24, 6.4, '#ffe6a0', { ry: 10.6, rz: 6.4, lump: 0.03, smooth: true, segW: 7, segH: 5, seed: 19, top: '#fff6c8', bottom: '#f6b04a' });
+    // Cap roof, base plate and golden finial.
+    kPost(k, 'metal', 0, 99, 24, 0, 101.6, 24, 11.6, 11, '#3e3526', { sides: 6, ridges: 0, ridgeAmp: 0, seed: 21, hi: '#6a5c48', lo: '#221d16' });
+    kKnob(k, 'metal', 0, 103.4, 24, 11, '#52493c', { ry: 4.4, rz: 11, lump: 0.05, segW: 6, segH: 2, seed: 22, top: '#8a7a60' });
+    kPost(k, 'metal', 0, 106, 24, 0, 112, 24, 1.8, 1.4, '#52493c', { sides: 4, ridgeAmp: 0, seed: 23 });
+    kKnob(k, 'metal', 0, 113.6, 24, 3.6, '#ffd166', { ry: 4.2, rz: 3.6, lump: 0.08, seed: 24, top: '#fff2b0', bottom: '#c9932a' });
+    // Moss at the footing.
+    kMoss(k, -8, 16, 8, 7, 2.6, 5.4, 31);
+    kTuft(k, 9, 14, -7, 2.2, 11, 32);
+    return k.build();
   }
 
   // Slatted timber park bench with stone-feel legs and a backrest. Front +Z.
   function buildTownBench() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(80, 6, 26), TIMBER_LIGHT, 0, 47, 2));
-    parts.push(part(new THREE.BoxGeometry(76, 2, 5), TIMBER_MID, 0, 49.6, 12));
-    parts.push(part(new THREE.BoxGeometry(76, 2, 5), TIMBER_MID, 0, 49.6, 2));
-    parts.push(part(new THREE.BoxGeometry(76, 2, 5), TIMBER_MID, 0, 49.6, -8));
-    for (let sx = -1; sx <= 1; sx += 2) {
-      parts.push(part(new THREE.BoxGeometry(10, 40, 10), '#9c9582', sx * 33, 20, 4));
-      parts.push(part(new THREE.BoxGeometry(10, 46, 10), TIMBER_DARK, sx * 36, 46, -10));
+    const k = new ArchKit('timber', 411);
+    // Seat board and slats.
+    kBlock(k, 'timber', 0, 47, 2, 80, 6, 26, TIMBER_LIGHT, { chamfer: 2.2, jitter: 0.2, seed: 1, topHex: colScaleHex(TIMBER_LIGHT, 1.1), botHex: colScaleHex(TIMBER_LIGHT, 0.8) });
+    for (let i = 0; i < 3; i++) {
+      kBlock(k, 'timber', 0, 50.2, 12 - i * 10, 76, 2.4, 5, TIMBER_MID, { chamfer: 1.1, seed: 3 + i, jitter: 0.14, topHex: colScaleHex(TIMBER_MID, 1.12) });
     }
-    parts.push(part(new THREE.BoxGeometry(76, 8, 6), TIMBER_MID, 0, 56, -12));
-    parts.push(part(new THREE.BoxGeometry(76, 8, 6), TIMBER_LIGHT, 0, 66, -12));
-    parts.push(part(new THREE.BoxGeometry(76, 8, 6), TIMBER_MID, 0, 76, -12));
-    parts.push(part(new THREE.BoxGeometry(84, 7, 8), TIMBER_DARK, 0, 80, -12));
-    parts.push(part(new THREE.BoxGeometry(8, 5, 24), TIMBER_DARK, -37, 52, 2));
-    parts.push(part(new THREE.BoxGeometry(8, 5, 24), TIMBER_DARK, 37, 52, 2));
-    parts.push(part(new THREE.BoxGeometry(6, 5, 30), TIMBER_DARK, -37, 30, 4, 0, 0, 0.1));
-    parts.push(part(new THREE.BoxGeometry(6, 5, 30), TIMBER_DARK, 37, 30, 4, 0, 0, -0.1));
-    return mergeParts(parts, 'timber');
+    // Stone-set legs, back posts and armrests.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kBlock(k, 'stone', sx * 33, 20, 4, 10, 40, 10, '#9c9582', { chamfer: 3, jitter: 0.22, seed: 7 + sx, topHex: '#b8ad93', botHex: '#6f6755' });
+      kPost(k, 'timber', sx * 36, 44, -10, sx * 36, 86, -10, 4.6, 3.8, TIMBER_DARK, { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 9 + sx, hi: colScaleHex(TIMBER_DARK, 1.2), lo: colScaleHex(TIMBER_DARK, 0.7) });
+      kKnob(k, 'timber', sx * 36, 87.4, -10, 3.6, colScaleHex(TIMBER_DARK, 1.25), { lump: 0.14, seed: 11 + sx });
+      kBlock(k, 'timber', sx * 37, 52, 2, 8, 5, 24, TIMBER_DARK, { chamfer: 2, seed: 13 + sx, jitter: 0.16, topHex: colScaleHex(TIMBER_DARK, 1.2) });
+      kPost(k, 'timber', sx * 37, 50, 12, sx * 36, 22, 8, 3, 2.6, TIMBER_DARK, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 15 + sx });
+    }
+    // Backrest slats and top rail.
+    kBlock(k, 'timber', 0, 57, -12, 76, 8, 6, TIMBER_MID, { chamfer: 2.4, seed: 17, jitter: 0.18, topHex: colScaleHex(TIMBER_MID, 1.12) });
+    kBlock(k, 'timber', 0, 67, -12, 76, 8, 6, TIMBER_LIGHT, { chamfer: 2.4, seed: 18, jitter: 0.18, topHex: colScaleHex(TIMBER_LIGHT, 1.12) });
+    kBlock(k, 'timber', 0, 77, -12, 76, 8, 6, TIMBER_MID, { chamfer: 2.4, seed: 19, jitter: 0.18, topHex: colScaleHex(TIMBER_MID, 1.12) });
+    kBlock(k, 'timber', 0, 82.6, -12, 84, 7, 8, TIMBER_DARK, { chamfer: 2.6, seed: 20, jitter: 0.18, topHex: colScaleHex(TIMBER_DARK, 1.22) });
+    // Iron nail studs on the armrest ends.
+    kKnob(k, 'metal', -37, 56, 14, 2.4, '#52493c', { rz: 1.6, lump: 0.08, seed: 22 });
+    kKnob(k, 'metal', 37, 56, 14, 2.4, '#52493c', { rz: 1.6, lump: 0.08, seed: 23 });
+    return k.build();
   }
 
   // ---- watchtower landmark -------------------------------------------------
   // A tall round stone keep with corner buttresses, arrow slits, a crenellated
   // parapet, a beacon bowl at the crown and a crimson pennant.
   function buildWatchtower() {
-    const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(120, 134, 20, 8, 1), '#a89c84', 0, 10, 0));
-    parts.push(part(new THREE.CylinderGeometry(102, 114, 14, 8, 1), '#b8ad96', 0, 27, 0));
-    // Tapered tower shaft with stone ring courses.
-    parts.push(part(new THREE.CylinderGeometry(76, 98, 320, 8, 1), '#c9bc9e', 0, 194, 0));
-    parts.push(part(new THREE.CylinderGeometry(103, 106, 14, 8, 1), '#ada18a', 0, 110, 0));
-    parts.push(part(new THREE.CylinderGeometry(93, 96, 13, 8, 1), '#ada18a', 0, 200, 0));
-    parts.push(part(new THREE.CylinderGeometry(85, 88, 12, 8, 1), '#ada18a', 0, 290, 0));
-    // Corner buttresses around the shaft.
-    for (let k = 0; k < 4; k++) {
-      const a = Math.PI / 4 + k * Math.PI / 2;
-      const bx = Math.cos(a) * 86, bz = Math.sin(a) * 86;
-      parts.push(part(new THREE.BoxGeometry(44, 240, 34), '#bfb293', bx, 160, bz, 0, -a, 0));
+    const k = new ArchKit('stone', 421);
+
+    // Stepped octagonal plinth and tapered tower shaft.
+    kPost(k, 'stone', 0, 0, 0, 0, 20, 0, 134, 120, '#a89c84', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 1, hi: '#c2b597', lo: '#7c725c' });
+    kPost(k, 'stone', 0, 19, 0, 0, 34, 0, 114, 102, '#b8ad96', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 2, hi: '#d0c4a6', lo: '#877d64' });
+    kPost(k, 'stone', 0, 33, 0, 0, 354, 0, 98, 76, '#c9bc9e', { sides: 8, ridges: 1, ridgeAmp: 0.018, seed: 3, hi: '#e4d6b8', lo: '#8f8468' });
+    // Stone ring courses around the shaft.
+    kPost(k, 'stone', 0, 103, 0, 0, 117, 0, 106, 103, '#ada18a', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 4, hi: '#c8bc9c', lo: '#847a62' });
+    kPost(k, 'stone', 0, 193, 0, 0, 206, 0, 96, 93, '#ada18a', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 5, hi: '#c8bc9c', lo: '#847a62' });
+    kPost(k, 'stone', 0, 283, 0, 0, 295, 0, 88, 85, '#ada18a', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 6, hi: '#c8bc9c', lo: '#847a62' });
+
+    // Corner buttresses around the shaft with rounded caps.
+    for (let i = 0; i < 4; i++) {
+      const a = PI / 4 + i * PI / 2;
+      const bx = Math.cos(a) * 88, bz = Math.sin(a) * 88;
+      kBlock(k, 'stone', bx, 160, bz, 44, 240, 34, '#bfb293', {
+        chamfer: 8.5, ry: -a, seed: 11 + i, jitter: 0.28,
+        topHex: '#d8caaa', botHex: '#8a7f66', frontHex: colScaleHex('#bfb293', 1.06)
+      });
+      kBlock(k, 'stone', Math.cos(a) * 88, 285, Math.sin(a) * 88, 46, 13, 38, '#e0d3b3', {
+        chamfer: 4.4, ry: -a, seed: 16 + i, jitter: 0.2, topHex: '#f2e5c6', botHex: colScaleHex('#e0d3b3', 0.84)
+      });
     }
-    // Doorway at the base (dark oak door with stone lintel).
-    parts.push(part(new THREE.BoxGeometry(48, 86, 8), '#6b5635', 0, 72, 97));
-    parts.push(part(new THREE.BoxGeometry(10, 94, 12), '#8d8166', -28, 72, 98));
-    parts.push(part(new THREE.BoxGeometry(10, 94, 12), '#8d8166', 28, 72, 98));
-    parts.push(part(new THREE.BoxGeometry(74, 12, 14), '#a89c84', 0, 121, 98));
-    parts.push(part(new THREE.BoxGeometry(36, 5, 3), '#52493c', -8, 90, 100));
-    parts.push(part(new THREE.BoxGeometry(36, 5, 3), '#52493c', -8, 58, 100));
-    // Arrow slits on the front face.
-    parts.push(part(new THREE.BoxGeometry(12, 44, 5), '#4f4637', -22, 215, 85.5));
-    parts.push(part(new THREE.BoxGeometry(12, 44, 5), '#4f4637', 22, 215, 85.5));
-    parts.push(part(new THREE.BoxGeometry(12, 40, 5), '#4f4637', 0, 300, 83));
+
+    // Arched oak doorway at the base with stone jambs and iron straps.
+    kDoorFront(k, 0, 70, 93.6, {
+      w: 48, h: 84, doorHex: '#6b5635', jambHex: '#6a5a3a', lintelHex: '#c8bc9c',
+      strapHex: '#52493c', handleHex: '#ffd166', plankHex: '#4f3c22', arched: true, seed: 21
+    });
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'stone', s * 33.8, 72, 97.4, 12, 96, 13, '#b9ad90', { chamfer: 3.4, jitter: 0.2, seed: 23 + s, topHex: '#e0d3b3', botHex: '#8a7f66' });
+      kBlock(k, 'stone', s * 33.8, 122, 97.4, 16, 10, 15, '#d6caa9', { chamfer: 3, jitter: 0.16, seed: 25 + s, topHex: '#efe2c2' });
+    }
+
+    // Arrow slits on the front and sides with stone frames and dark reveals.
+    const slitH = 44;
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'stone', s * 22, 215, 82.6, 19, 50, 5, '#b9ad90', { chamfer: 1.8, seed: 27 + s, jitter: 0.14, topHex: '#d9cdae' });
+      kBlock(k, 'stone', s * 22, 215, 84.6, 10, 38, 4, '#4a4132', { chamfer: 1.2, seed: 29 + s, topHex: '#3a3327' });
+    }
+    kBlock(k, 'stone', 0, 300, 78.2, 18, 46, 5, '#b9ad90', { chamfer: 1.8, seed: 31, jitter: 0.14, topHex: '#d9cdae' });
+    kBlock(k, 'stone', 0, 300, 80.2, 9, 36, 4, '#4a4132', { chamfer: 1.2, seed: 32, topHex: '#3a3327' });
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kBlock(k, 'stone', sx * 85, 215, 0, 5, 16, 44, '#b9ad90', { chamfer: 1.8, seed: 34 + sx, topHex: '#d9cdae' });
+      kBlock(k, 'stone', sx * 86.6, 215, 0, 4, 36, 12, '#4a4132', { chamfer: 1.2, seed: 36 + sx, topHex: '#3a3327' });
+    }
+
     // Crenellated parapet and merlons.
-    parts.push(part(new THREE.CylinderGeometry(96, 96, 26, 8, 1), '#c2b597', 0, 367, 0));
-    parts.push(part(new THREE.CylinderGeometry(94, 96, 10, 8, 1), '#ded2b2', 0, 383, 0));
-    for (let k = 0; k < 8; k++) {
-      const a = k * TAU / 8 + Math.PI / 8;
-      parts.push(part(new THREE.BoxGeometry(32, 34, 26), '#d6caa9', Math.cos(a) * 86, 394, Math.sin(a) * 86, 0, -a, 0));
+    kPost(k, 'stone', 0, 353, 0, 0, 367, 0, 96, 96, '#c2b597', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 41, hi: '#e2d4b4', lo: '#90856a' });
+    kPost(k, 'stone', 0, 366, 0, 0, 378, 0, 96, 94, '#ded2b2', { sides: 8, ridges: 1, ridgeAmp: 0.012, seed: 42, hi: '#f6ead0', lo: '#a79b82' });
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8 + PI / 8;
+      kBlock(k, 'stone', Math.cos(a) * 86, 392, Math.sin(a) * 86, 32, 34, 26, '#d6caa9', {
+        chamfer: 4.6, ry: -a, seed: 45 + i, jitter: 0.22, topHex: '#f0e4c6', botHex: '#a3977e'
+      });
+      kKnob(k, 'stone', Math.cos(a) * 86, 409, Math.sin(a) * 86, 14, '#e8dcbd', { ry: 4.4, rz: 14, lump: 0.06, seed: 47 + i });
     }
-    // Beacon platform, stone pedestal and iron bowl.
-    parts.push(part(new THREE.CylinderGeometry(64, 70, 12, 8, 1), '#8a5c33', 0, 416, 0));
-    parts.push(part(new THREE.CylinderGeometry(34, 42, 18, 8, 1), '#c0b49a', 0, 432, 0));
-    parts.push(part(new THREE.CylinderGeometry(52, 38, 24, 8, 1), '#8f8570', 0, 444, 0));
-    parts.push(part(new THREE.CylinderGeometry(54, 54, 8, 8, 1), '#d2c7ab', 0, 458, 0));
-    parts.push(part(new THREE.CylinderGeometry(42, 42, 8, 8, 1), '#ff9a3c', 0, 462, 0));
-    // Pennant pole and crimson banner with a golden emblem.
-    parts.push(part(new THREE.CylinderGeometry(2.5, 3.5, 116, 5, 1), '#6f5632', -64, 466, 0));
-    parts.push(part(new THREE.BoxGeometry(48, 30, 4), '#cc5b4a', -88, 494, 0, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(16, 4, 5), '#ffd166', -88, 494, 0));
-    parts.push(part(new THREE.BoxGeometry(4, 16, 5), '#ffd166', -88, 494, 0));
-    // Moss, ivy and flagstones.
-    parts.push(part(new THREE.BoxGeometry(34, 10, 30), MOSS_A, -80, 392, 12));
-    parts.push(part(new THREE.BoxGeometry(10, 70, 5), MOSS_B, -44, 250, 76));
-    parts.push(part(new THREE.BoxGeometry(8, 44, 5), MOSS_C, -30, 232, 74));
-    parts.push(part(new THREE.BoxGeometry(64, 9, 64), MOSS_B, 58, 38, 46));
-    tileColors(parts, ['#ff9a3c'], 'paint');
-    tileColors(parts, ['#cc5b4a'], 'cloth');
-    tileColors(parts, ['#ffd166'], 'metal');
-    return mergeParts(parts, 'stone');
+
+    // Beacon platform, stone pedestal and ember bowl (flame FX sits at y = 466).
+    kPost(k, 'stone', 0, 408, 0, 0, 419, 0, 70, 64, '#8a5c33', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 51, hi: '#b48a58', lo: '#5a3a1e' });
+    kKnob(k, 'stone', 0, 420.4, 0, 64, '#8a5c33', { ry: 4.6, rz: 64, lump: 0.01, smooth: true, segW: 10, segH: 3, seed: 52, top: '#b48a58' });
+    kPost(k, 'stone', 0, 419, 0, 0, 439, 0, 42, 34, '#c0b49a', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 53, hi: '#e4d6b8', lo: '#93866c' });
+    kPost(k, 'stone', 0, 438, 0, 0, 454, 0, 38, 52, '#8f8570', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 54, hi: '#b4a888', lo: '#5f5848' });
+    kPost(k, 'stone', 0, 452, 0, 0, 459, 0, 55, 53, '#d2c7ab', { sides: 8, ridges: 1, ridgeAmp: 0.012, seed: 55, hi: '#efe2c2', lo: '#a3977e' });
+    kKnob(k, 'paint', 0, 461.4, 0, 45, '#ff9a3c', { ry: 4.7, rz: 45, lump: 0.02, smooth: true, segW: 12, segH: 4, seed: 56, top: '#ffe36a', bottom: '#e05a1e' });
+    kKnob(k, 'paint', 0, 462.6, 0, 27, '#ffe36a', { ry: 3.4, rz: 27, lump: 0.02, smooth: true, segW: 8, segH: 3, seed: 57, top: '#fff6c0', bottom: '#ffb84a' });
+
+    // Pennant pole, crimson banner with golden emblem.
+    kPost(k, 'timber', -60, 418, 0, -60, 524, 0, 3.4, 2.4, '#6f5632', { sides: 5, ridges: 1, ridgeAmp: 0.03, seed: 61, hi: '#9a7a4a', lo: '#3f2f18' });
+    kKnob(k, 'metal', -60, 526, 0, 4.2, '#ffd166', { ry: 4.6, rz: 4.2, lump: 0.08, seed: 62, top: '#fff2b0', bottom: '#c9932a' });
+    kPennant(k, -60, 524, 0, '#cc5b4a', 63);
+    kKnob(k, 'metal', -40, 514, 2.6, 3.8, '#ffd166', { rz: 1.4, lump: 0.06, seed: 64 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2 + PI / 4;
+      kKnob(k, 'metal', -40 + Math.cos(a) * 7, 514 + Math.sin(a) * 7, 2.6, 1.8, '#ffe38a', { rz: 1.1, lump: 0.04, seed: 65 + i });
+    }
+
+    // Moss, ivy and tufts.
+    kMoss(k, -78, 22, 70, 26, 5, 22, 71);
+    kMoss(k, 70, 30, -68, 20, 4.2, 16, 72);
+    kMoss(k, -80, 379, 12, 17, 4.6, 13, 73);
+    kMoss(k, 30, 379, -82, 14, 4, 11, 74);
+    kIvy(k, -42, 356, 68, 72, 0.18, 75, 9);
+    kIvy(k, -30, 340, 72, 58, -0.1, 76, 7);
+    kIvy(k, 64, 378, 34, 40, 0.2, 77, 6);
+    kTuft(k, 96, 378, -40, 2.4, 14, 78);
+    kTuft(k, -76, 22, 82, 1.3, 16, 79);
+    return k.build();
   }
 
   // ---- lit shrine ----------------------------------------------------------
@@ -6567,199 +7562,233 @@
   // a golden-roofed pediment with a radiant sun emblem, and a glowing altar
   // bowl in front (flame FX added separately).
   function buildShrine() {
-    const parts = [];
+    const k = new ArchKit('stone', 431);
+    const stoneTop = STONE_TOP;
+
     // Stepped dais and front steps.
-    parts.push(part(new THREE.BoxGeometry(380, 8, 250), '#c1b697', 0, 4, 0));
-    parts.push(part(new THREE.BoxGeometry(350, 8, 220), '#cfc4a6', 0, 12, 0));
-    parts.push(part(new THREE.BoxGeometry(320, 8, 190), '#dbd0b1', 0, 20, 0));
-    parts.push(part(new THREE.BoxGeometry(156, 8, 42), '#d4c9aa', 0, 4, 88));
-    parts.push(part(new THREE.BoxGeometry(132, 8, 38), '#c4b998', 0, 12, 70));
-    // Back wall with a rune tablet.
-    parts.push(part(new THREE.BoxGeometry(240, 190, 40), '#c8bc9c', 0, 128, -85));
-    parts.push(part(new THREE.BoxGeometry(250, 16, 48), STONE_TOP, 0, 232, -85));
-    parts.push(part(new THREE.BoxGeometry(60, 74, 3), '#5a5140', 0, 130, -62.5));
-    parts.push(part(new THREE.BoxGeometry(34, 40, 4), '#ffd166', 0, 132, -60.5));
-    parts.push(part(new THREE.BoxGeometry(16, 22, 5), '#fff2c0', 0, 132, -60));
-    // Four columns: front pair and back pair.
+    kBlock(k, 'stone', 0, 4, 0, 380, 8, 250, '#c1b697', { chamfer: 4.6, jitter: 0.26, seed: 1, topHex: '#dbd0b1', botHex: '#877d64' });
+    kBlock(k, 'stone', 0, 12, 0, 350, 8, 220, '#cfc4a6', { chamfer: 4.4, jitter: 0.24, seed: 2, topHex: '#e7dcbd', botHex: '#93866c' });
+    kBlock(k, 'stone', 0, 20, 0, 320, 8, 190, '#dbd0b1', { chamfer: 4.2, jitter: 0.22, seed: 3, topHex: '#f2e7c8', botHex: '#9c8f74' });
+    kBlock(k, 'stone', 0, 4, 88, 156, 8, 42, '#d4c9aa', { chamfer: 3, jitter: 0.2, seed: 4, topHex: '#eee2c3' });
+    kBlock(k, 'stone', 0, 12, 70, 132, 8, 38, '#c4b998', { chamfer: 3, jitter: 0.2, seed: 5, topHex: '#e0d4b5' });
+
+    // Back wall with rune tablet.
+    kBlock(k, 'stone', 0, 128, -85, 240, 190, 40, '#c8bc9c', { chamfer: 5.4, jitter: 0.3, seed: 7, topHex: colScaleHex('#c8bc9c', 1.06), botHex: colScaleHex('#c8bc9c', 0.84) });
+    kBlock(k, 'stone', 0, 232, -85, 250, 16, 48, stoneTop, { chamfer: 4, jitter: 0.22, seed: 8, topHex: colScaleHex(stoneTop, 1.1), botHex: colScaleHex(stoneTop, 0.84) });
+    kBlock(k, 'stone', 0, 130, -63.2, 60, 74, 3, '#5a5140', { chamfer: 1.4, jitter: 0.14, seed: 9, topHex: '#6f654e' });
+    kKnob(k, 'paint', 0, 132, -60.2, 17, '#ffd166', { ry: 20, rz: 2.8, lump: 0.04, smooth: true, segW: 8, segH: 5, seed: 10, top: '#fff2c0', bottom: '#d89a2e' });
+    kKnob(k, 'paint', 0, 132, -59.2, 8, '#fff2c0', { ry: 10, rz: 2.2, lump: 0.03, smooth: true, segW: 6, segH: 4, seed: 11 });
+    for (let i = 0; i < 4; i++) {
+      const sy = 104 + i * 16;
+      kBlock(k, 'paint', -18, sy, -61.6, 4, 9, 1.8, '#ffd166', { chamfer: 0.8, seed: 13 + i });
+      kBlock(k, 'paint', 18, sy, -61.6, 4, 9, 1.8, '#ffd166', { chamfer: 0.8, seed: 17 + i });
+    }
+
+    // Four fluted columns: front pair and back pair.
     const cols = [[-98, 34], [98, 34], [-98, -64], [98, -64]];
-    for (let k = 0; k < cols.length; k++) {
-      const cx = cols[k][0], cz = cols[k][1];
-      parts.push(part(new THREE.BoxGeometry(50, 12, 50), '#b3a788', cx, 30, cz));
-      parts.push(part(new THREE.CylinderGeometry(20, 23, 12, 8, 1), '#c9bc9e', cx, 40, cz));
-      parts.push(part(new THREE.CylinderGeometry(16, 19, 198, 8, 1), '#d8ccb0', cx, 149, cz));
-      parts.push(part(new THREE.CylinderGeometry(19, 20, 8, 8, 1), '#b9ad90', cx, 104, cz));
-      parts.push(part(new THREE.CylinderGeometry(18, 19, 8, 8, 1), '#b9ad90', cx, 196, cz));
-      parts.push(part(new THREE.BoxGeometry(48, 18, 48), '#e8dcbe', cx, 253, cz));
-      parts.push(part(new THREE.BoxGeometry(44, 10, 44), '#ded2b4', cx, 267, cz));
+    for (let i = 0; i < cols.length; i++) {
+      const cx = cols[i][0], cz = cols[i][1];
+      kBlock(k, 'stone', cx, 30, cz, 50, 12, 50, '#b3a788', { chamfer: 3.6, jitter: 0.22, seed: 21 + i, topHex: '#d6c9a9', botHex: '#83796a' });
+      kPost(k, 'stone', cx, 36, cz, cx, 49, cz, 25, 22, '#c9bc9e', { sides: 8, ridges: 1, ridgeAmp: 0.03, seed: 25 + i, hi: '#e4d6b8', lo: '#93866c' });
+      kPost(k, 'stone', cx, 48, cz, cx, 246, cz, 20, 16, '#d8ccb0', { sides: 8, ridges: 2, ridgeAmp: 0.045, seed: 29 + i, hi: '#f6ead0', lo: '#93866c' });
+      kPost(k, 'stone', cx, 100, cz, cx, 108, cz, 21, 20, '#b9ad90', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 33 + i, hi: '#d8cbaa', lo: '#877d64' });
+      kPost(k, 'stone', cx, 196, cz, cx, 204, cz, 19, 18, '#b9ad90', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 37 + i, hi: '#d8cbaa', lo: '#877d64' });
+      kBlock(k, 'stone', cx, 250, cz, 48, 16, 48, '#e8dcbe', { chamfer: 4.6, jitter: 0.2, seed: 41 + i, topHex: '#fbf0d6', botHex: '#b3a788' });
+      kBlock(k, 'stone', cx, 263.5, cz, 44, 9, 44, '#ded2b4', { chamfer: 3.4, jitter: 0.16, seed: 45 + i, topHex: '#f6ead0' });
     }
-    // Architrave beam across the columns.
-    parts.push(part(new THREE.BoxGeometry(236, 12, 150), '#c6b998', 0, 270, -18));
-    parts.push(part(new THREE.BoxGeometry(240, 6, 154), '#e3d7b8', 0, 278, -18));
-    // Gabled roof (ridge along Z, slopes down left/right) in warm gold tiles.
-    const A = Math.atan2(96, 156);
-    const roofStrips = [
-      { x: 26, y: 326, col: '#e7b968' },
-      { x: 78, y: 294, col: '#d7a956' },
-      { x: 130, y: 262, col: '#c39444' }
-    ];
-    for (let s = 0; s < roofStrips.length; s++) {
-      const st = roofStrips[s];
-      parts.push(part(new THREE.BoxGeometry(64, 10, 154), st.col, st.x, st.y, -25, 0, 0, -A));
-      parts.push(part(new THREE.BoxGeometry(64, 10, 154), st.col, -st.x, st.y, -25, 0, 0, A));
+
+    // Architrave beam across the columns and projecting cornice fascia.
+    kBlock(k, 'stone', 0, 272, -18, 236, 12, 150, '#c6b998', { chamfer: 3.6, jitter: 0.24, seed: 51, topHex: '#e2d6b7', botHex: '#93866c' });
+    kBlock(k, 'stone', 0, 279, -18, 240, 6, 154, '#e3d7b8', { chamfer: 2.6, jitter: 0.18, seed: 52, topHex: '#f7eccf' });
+
+    // Gabled roof (ridge along Z, slopes down left/right) in warm golden tiles.
+    kRoofZ(k, {
+      z0: -100, z1: 52, ridgeX: 0, ridgeY: 344, eaveY: 248, eaveSpan: 156,
+      tile: 'paint', top: '#f6d488', mid: '#e7b968', low: '#c39444', ridge: '#f0c879', eave: '#a07834',
+      courses: 3, lift: 1.6, seed: 55, sides: [1, -1]
+    });
+    // Front pediment: stone gable triangle facing the camera with a recessed tympanum.
+    const mPed = k.bucket('stone');
+    const pLight = linHex('#e3d7b9'), pApex = linHex('#fbf0d6');
+    kTri(mPed, [156, 248, 54.2], [-156, 248, 54.2], [0, 344, 54.2], colScale(pLight, 0.96), colScale(pLight, 0.96), pApex, [0, 0, 1], k.uvOffU, k.uvOffV);
+    kTri(mPed, [112, 254, 54.7], [-112, 254, 54.7], [0, 334, 54.7], colMix(pLight, pApex, 0.5), colMix(pLight, pApex, 0.5), colScale(pApex, 1.05), [0, 0, 1], k.uvOffU, k.uvOffV);
+    // Pediment sill cornice.
+    kBlock(k, 'stone', 0, 246, 48, 322, 10, 16, '#ece0c2', { chamfer: 2.8, jitter: 0.18, seed: 57, topHex: '#fbf0d6', botHex: '#b9ad90' });
+
+    // Radiant golden sun emblem on the tympanum.
+    kKnob(k, 'metal', 0, 291, 56.2, 26, '#e8b84a', { ry: 26, rz: 3.6, lump: 0.05, smooth: true, segW: 10, segH: 4, seed: 61, top: '#ffd166', bottom: '#b87e26' });
+    kKnob(k, 'metal', 0, 291, 58.2, 17, '#ffd166', { ry: 17, rz: 3.2, lump: 0.04, smooth: true, segW: 8, segH: 4, seed: 62, top: '#fff2c0', bottom: '#d89a2e' });
+    kKnob(k, 'metal', 0, 291, 60, 9, '#fff4c4', { ry: 9, rz: 2.6, lump: 0.03, smooth: true, segW: 7, segH: 3, seed: 63 });
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4;
+      const rx2 = Math.cos(a) * 38, ry2 = 291 + Math.sin(a) * 38;
+      kRock(k, 'metal', rx2, ry2, 55.6, 4.2, 11, 2.4, '#ffcf5c', 65 + i, { rotZ: a - PI / 2, lump: 0.04, smooth: true, segW: 5, segH: 3 });
     }
-    parts.push(part(new THREE.BoxGeometry(22, 12, 160), '#f0c879', 0, 344, -25));
-    // Front pediment: stepped stone triangle facing the camera.
-    parts.push(part(new THREE.BoxGeometry(300, 28, 12), '#e3d7b9', 0, 260, 49));
-    parts.push(part(new THREE.BoxGeometry(220, 28, 12), '#ebdfc1', 0, 284, 49));
-    parts.push(part(new THREE.BoxGeometry(130, 26, 12), '#f2e6c9', 0, 308, 49));
-    parts.push(part(new THREE.BoxGeometry(56, 24, 12), '#fbf0d6', 0, 331, 49));
-    // Radiant golden sun emblem on the pediment.
-    parts.push(part(new THREE.CylinderGeometry(30, 30, 8, 16, 1), '#e8b84a', 0, 284, 57, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(20, 20, 8, 14, 1), '#ffd166', 0, 284, 60, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(11, 11, 8, 12, 1), '#fff4c4', 0, 284, 62, Math.PI / 2, 0, 0));
-    for (let k = 0; k < 8; k++) {
-      const a = k * Math.PI / 4;
-      const rx2 = Math.cos(a) * 44, ry2 = 284 + Math.sin(a) * 44;
-      parts.push(part(new THREE.ConeGeometry(5, 20, 4, 1), '#ffcf5c', rx2, ry2, 55, 0, 0, a - Math.PI / 2));
-    }
-    // Altar pedestal and glowing bowl at local z = +14 (flame FX added separately).
-    parts.push(part(new THREE.BoxGeometry(76, 12, 76), '#b6aa8c', 0, 26, 14));
-    parts.push(part(new THREE.BoxGeometry(48, 56, 48), '#c9bc9e', 0, 56, 14));
-    parts.push(part(new THREE.BoxGeometry(54, 8, 54), '#d8ccb0', 0, 88, 14));
-    parts.push(part(new THREE.CylinderGeometry(42, 34, 26, 8, 1), '#8f8570', 0, 104, 14));
-    parts.push(part(new THREE.CylinderGeometry(44, 44, 5, 8, 1), '#e8c66e', 0, 114, 14));
-    parts.push(part(new THREE.CylinderGeometry(32, 32, 7, 8, 1), '#ff9a3c', 0, 118, 14));
-    parts.push(part(new THREE.CylinderGeometry(16, 16, 7, 8, 1), '#ffe36a', 0, 121, 14));
-    // Moss and ivy touches.
-    parts.push(part(new THREE.BoxGeometry(80, 7, 64), MOSS_B, -128, 23, 40));
-    parts.push(part(new THREE.BoxGeometry(9, 56, 4), MOSS_B, -98, 222, 30));
-    parts.push(part(new THREE.BoxGeometry(8, 40, 4), MOSS_C, -90, 205, 29));
-    parts.push(part(new THREE.BoxGeometry(60, 8, 60), MOSS_A, 98, 250, -40));
-    parts.push(part(new THREE.BoxGeometry(50, 7, 40), MOSS_C, 124, 21, -60));
-    tileColors(parts, ['#e7b968', '#d7a956', '#c39444', '#f0c879'], 'paint');
-    tileColors(parts, ['#ff9a3c', '#ffe36a'], 'paint');
-    tileColors(parts, ['#ffd166', '#fff2c0', '#fff4c4', '#ffcf5c', '#e8b84a'], 'metal');
-    return mergeParts(parts, 'stone');
+
+    // Altar pedestal and glowing bowl at local z = +14 (flame FX sits at y = 122).
+    kBlock(k, 'stone', 0, 26, 14, 76, 12, 76, '#b6aa8c', { chamfer: 3.6, jitter: 0.22, seed: 71, topHex: '#d8cbab', botHex: '#83796a' });
+    kPost(k, 'stone', 0, 31, 14, 0, 84, 14, 27, 24, '#c9bc9e', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 72, hi: '#e4d6b8', lo: '#93866c' });
+    kBlock(k, 'stone', 0, 88, 14, 54, 8, 54, '#d8ccb0', { chamfer: 2.8, jitter: 0.18, seed: 73, topHex: '#f2e6c8', botHex: '#a3977e' });
+    kPost(k, 'stone', 0, 91, 14, 0, 117, 14, 34, 42, '#8f8570', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 74, hi: '#b4a888', lo: '#5f5848' });
+    kPost(k, 'metal', 0, 114, 14, 0, 119, 14, 46, 45, '#e8c66e', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 75, hi: '#fff2c0', lo: '#b0883c' });
+    kKnob(k, 'paint', 0, 119.2, 14, 36, '#ff9a3c', { ry: 3.9, rz: 36, lump: 0.02, smooth: true, segW: 10, segH: 4, seed: 76, top: '#ffe36a', bottom: '#e05a1e' });
+    kKnob(k, 'paint', 0, 120.4, 14, 18, '#ffe36a', { ry: 2.8, rz: 18, lump: 0.02, smooth: true, segW: 8, segH: 3, seed: 77, top: '#fff4c4', bottom: '#ffb84a' });
+
+    // Moss, ivy and tufts.
+    kMoss(k, -128, 24, 40, 30, 4.4, 22, 81);
+    kMoss(k, 98, 269, -64, 19, 4.2, 16, 82);
+    kMoss(k, 124, 23, -60, 22, 4, 16, 83);
+    kIvy(k, -98, 238, 50, 60, 0.15, 84, 8);
+    kIvy(k, -104, 230, -64, 48, 0.2, 85, 8);
+    kIvy(k, 98, 232, -44, 36, 0.1, 86, 7);
+    kTuft(k, -112, 22, 34, 1.3, 15, 87);
+    kTuft(k, 116, 22, 30, 2.5, 13, 88);
+    return k.build();
   }
 
   // ---- signal fire landmark ------------------------------------------------
   // A great stone-ringed pyre ringed by carved standing stones and stacked
   // timber, with glowing embers and a raised flame (FX added separately).
   function buildSignalFire() {
-    const parts = [];
+    const k = new ArchKit('stone', 441);
     const stoneCols = ['#a89c84', '#8f836d', '#bfb298', '#978b75'];
-    // Ring of big hearth stones.
-    for (let k = 0; k < 10; k++) {
-      const a = k * TAU / 10 + 0.3;
+    // Ring of big rounded hearth stones.
+    for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10 + 0.3;
       const sx = Math.cos(a) * 88, sz = Math.sin(a) * 88;
-      parts.push(part(new THREE.DodecahedronGeometry(24, 0), stoneCols[k % 4], sx, 16, sz, 0.3, a, 0.2, 1.1, 0.9, 1.05));
+      kRock(k, 'stone', sx, 17, sz, 25, 22, 24, stoneCols[i % 4], 3 + i, { rotX: 0.2, rotY: a, rotZ: 0.18, lump: 0.3, segW: 5, segH: 4, top: colScaleHex(stoneCols[i % 4], 1.14), bottom: colScaleHex(stoneCols[i % 4], 0.74) });
     }
-    // Charred inner hearth and crossed logs.
-    parts.push(part(new THREE.CylinderGeometry(34, 40, 12, 8, 1), '#5c4a2c', 0, 8, 0));
-    parts.push(part(new THREE.CylinderGeometry(9, 10, 130, 5, 1), '#7a4e28', 0, 26, 0, 0, 0, Math.PI / 2));
-    parts.push(part(new THREE.CylinderGeometry(8, 9, 112, 5, 1), '#8a5a30', 6, 28, 14, 0, 0.5, Math.PI / 2));
-    parts.push(part(new THREE.CylinderGeometry(8, 9, 112, 5, 1), '#6b4322', -8, 28, -14, 0, -0.5, Math.PI / 2));
-    parts.push(part(new THREE.CylinderGeometry(7, 8, 90, 5, 1), '#93613a', 0, 40, 4, 0, 0.7, Math.PI / 2 + 0.3));
-    parts.push(part(new THREE.DodecahedronGeometry(26, 0), '#ffb45a', 0, 36, 0, 0.2, 0.5, 0.1, 1.1, 0.6, 1.1));
-    // Four carved standing stones around the pyre with rune bands.
+    // Charred inner hearth.
+    kPost(k, 'stone', 0, 0, 0, 0, 13, 0, 40, 34, '#5c4a2c', { sides: 8, ridges: 1, ridgeAmp: 0.03, seed: 13, hi: '#8a6f48', lo: '#2a2112' });
+    // Crossed logs and glowing ember bed.
+    kPost(k, 'timber', -65, 22, 0, 65, 27, 0, 9, 8, '#7a4e28', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 15, hi: '#b0804a', lo: '#3f2812' });
+    kPost(k, 'timber', -50, 19, 4, 60, 26, 28, 8, 9, '#8a5a30', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 16, hi: '#c09058', lo: '#442c14' });
+    kPost(k, 'timber', -60, 19, -28, 48, 26, -2, 8, 9, '#6b4322', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 17, hi: '#9a6a3a', lo: '#38220f' });
+    kPost(k, 'timber', -48, 35, -14, 46, 31, 22, 7, 8, '#93613a', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 18, hi: '#c89658', lo: '#4a3218' });
+    kKnob(k, 'paint', 0, 26, 0, 24, '#ffb45a', { ry: 10, rz: 24, lump: 0.3, segW: 8, segH: 4, seed: 19, top: '#ffe9a0', bottom: '#e05a1e' });
+    for (let i = 0; i < 4; i++) {
+      const ex = [-24, 15, 6, -10][i], ez = [10, -7, 20, -20][i];
+      kKnob(k, 'paint', ex, 34 + (i % 2) * 4, ez, 6.4 - i * 0.4, '#ffb45a', { ry: 4.4, rz: 6, lump: 0.32, seed: 21 + i, top: '#ffd98a', bottom: '#e05a1e' });
+    }
+    // Four carved standing stones around the pyre with golden rune bands.
     const mon = [[-122, 12, 120, 0.35], [122, 14, 136, -0.35], [-48, -96, 104, 0.55], [52, -98, 96, -0.4]];
-    for (let k = 0; k < mon.length; k++) {
-      const m = mon[k];
+    for (let i = 0; i < mon.length; i++) {
+      const m = mon[i];
       const h = m[2];
-      parts.push(part(new THREE.BoxGeometry(38, 14, 44), STONE_PLINTH, m[0], 7, m[1], 0, m[3], 0));
-      parts.push(part(new THREE.BoxGeometry(28, h - 30, 30), stoneCols[k % 4], m[0], 14 + (h - 30) / 2, m[1], 0.06 * (k % 2 ? -1 : 1), m[3], 0.06));
-      parts.push(part(new THREE.BoxGeometry(24, 6, 26), STONE_TOP, m[0], 14 + h - 30 + 2, m[1], 0, m[3], 0));
-      parts.push(part(new THREE.BoxGeometry(30, 8, 33), '#ffd166', m[0], 14 + (h - 30) * 0.72, m[1], 0, m[3], 0));
-      parts.push(part(new THREE.BoxGeometry(30, 4, 33), '#ffe9a0', m[0], 14 + (h - 30) * 0.45, m[1], 0, m[3], 0));
-      parts.push(part(new THREE.BoxGeometry(20, 10, 22), MOSS_A, m[0], 20, m[1], 0.1, m[3] + 0.4, 0.1));
+      const sx = m[0], sz = m[1], ry = m[3];
+      kBlock(k, 'stone', sx, 7, sz, 38, 14, 44, STONE_PLINTH, { chamfer: 4.4, ry: ry, seed: 31 + i, jitter: 0.24, topHex: STONE_TOP });
+      kBlock(k, 'stone', sx, 14 + (h - 30) / 2, sz, 30, h - 30, 32, stoneCols[i % 4], {
+        chamfer: 8, rx: 0.06 * (i % 2 ? -1 : 1), ry: ry, rz: 0.06, seed: 35 + i, jitter: 0.3,
+        topHex: colScaleHex(stoneCols[i % 4], 1.12), botHex: colScaleHex(stoneCols[i % 4], 0.8)
+      });
+      kBlock(k, 'stone', sx, 14 + h - 30 + 1, sz, 26, 7, 28, STONE_TOP, { chamfer: 3.4, ry: ry, seed: 39 + i, jitter: 0.18, topHex: colScaleHex(STONE_TOP, 1.1) });
+      kBlock(k, 'paint', sx, 14 + (h - 30) * 0.72, sz, 31, 8, 34, '#ffd166', { chamfer: 2.6, ry: ry, rz: 0.06, seed: 43 + i, jitter: 0.12, topHex: '#fff2c0' });
+      kBlock(k, 'paint', sx, 14 + (h - 30) * 0.45, sz, 31, 4, 34, '#ffe9a0', { chamfer: 1.8, ry: ry, rz: 0.06, seed: 47 + i, jitter: 0.1 });
+      kMoss(k, sx, 20, sz, 12, 3.8, 10, 51 + i);
     }
-    // A leaning timber tripod over the pyre (signal beacon frame).
-    parts.push(part(new THREE.BoxGeometry(10, 170, 10), TIMBER_DARK, -26, 88, 14, 0, 0, -0.42));
-    parts.push(part(new THREE.BoxGeometry(10, 170, 10), TIMBER_MID, 26, 88, 14, 0, 0, 0.42));
-    parts.push(part(new THREE.BoxGeometry(10, 160, 10), TIMBER_DARK, 0, 86, -28, -0.36, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(56, 8, 12), TIMBER_LIGHT, 0, 162, 12));
-    parts.push(part(new THREE.BoxGeometry(30, 22, 30), '#c9a45a', 0, 172, 8));
-    tileColors(parts, ['#ffb45a'], 'paint');
-    tileColors(parts, ['#ffd166', '#ffe9a0'], 'metal');
-    return mergeParts(parts, 'stone');
+    // A leaning timber tripod over the pyre (signal beacon frame) with a wrapped tinder bundle.
+    kPost(k, 'timber', -58, 8, 12, -2, 162, 8, 5.6, 4.4, TIMBER_DARK, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 61, hi: colScaleHex(TIMBER_DARK, 1.22), lo: colScaleHex(TIMBER_DARK, 0.7) });
+    kPost(k, 'timber', 58, 8, 12, 2, 162, 8, 5.6, 4.4, TIMBER_MID, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 62, hi: colScaleHex(TIMBER_MID, 1.22), lo: colScaleHex(TIMBER_MID, 0.7) });
+    kPost(k, 'timber', 0, 8, -50, 0, 160, -4, 5.2, 4, TIMBER_DARK, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 63, hi: colScaleHex(TIMBER_DARK, 1.22), lo: colScaleHex(TIMBER_DARK, 0.7) });
+    kPost(k, 'timber', -28, 161, 9, 28, 161, 9, 4.2, 4.2, TIMBER_LIGHT, { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 64, hi: colScaleHex(TIMBER_LIGHT, 1.12), lo: colScaleHex(TIMBER_LIGHT, 0.7) });
+    kKnob(k, 'timber', -29.5, 161, 9, 4.6, colScaleHex(TIMBER_LIGHT, 1.18), { lump: 0.14, seed: 65 });
+    kKnob(k, 'timber', 29.5, 161, 9, 4.6, colScaleHex(TIMBER_LIGHT, 1.18), { lump: 0.14, seed: 66 });
+    kBlock(k, 'cloth', 0, 172, 8, 30, 22, 30, '#c9a45a', { chamfer: 5, seed: 67, jitter: 0.2, topHex: '#e6c47e', botHex: '#8a6a32' });
+    kKnob(k, 'paint', 0, 184, 8, 11, '#ffb45a', { ry: 5.4, rz: 11, lump: 0.25, segW: 6, segH: 3, seed: 68, top: '#ffe9a0', bottom: '#e05a1e' });
+    return k.build();
   }
 
   // ---- lane fence ----------------------------------------------------------
   // A rustic post-and-rail wooden fence, one segment long (90 world px), with
   // stout posts, two rails, mossy post bases and a little gravel.
   function buildWoodFence() {
-    const parts = [];
+    const k = new ArchKit('timber', 451);
+    // Stout posts with rounded caps, mossy bases and gravel.
     for (let side = -1; side <= 1; side += 2) {
       const px = side * 37;
-      parts.push(part(new THREE.BoxGeometry(18, 9, 20), '#6f5332', px, 4.5, 0));
-      parts.push(part(new THREE.BoxGeometry(14, 76, 14), '#a4763f', px, 44, 0));
-      parts.push(part(new THREE.BoxGeometry(17, 6, 17), '#c89658', px, 83, 0));
-      parts.push(part(new THREE.BoxGeometry(5, 60, 15), '#8a6235', px - 4, 42, 0.5));
-      parts.push(part(new THREE.BoxGeometry(5, 50, 15), '#8a6235', px + 4, 40, -0.5));
-      parts.push(part(new THREE.BoxGeometry(20, 8, 16), MOSS_A, px, 13, 2, 0.1, 0.4, 0.1));
-      parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#b8ad96', px + 3, 4, 10, 0.3, 0.7, 0.2));
+      kPost(k, 'timber', px, 2, 0, px, 83, 0, 7.4, 5.8, '#a4763f', { sides: 5, ridges: 1, ridgeAmp: 0.045, seed: 3 + side, hi: '#c89658', lo: '#6f4a24' });
+      kKnob(k, 'timber', px, 84.4, 0, 6.4, '#c89658', { ry: 6.4, rz: 6.4, lump: 0.14, seed: 5 + side, top: '#e6c08a', bottom: '#8a6235' });
+      kMoss(k, px, 10, 2, 9, 3.4, 7, 7 + side);
+      kRock(k, 'stone', px + 3, 4, 10, 5.8, 5, 5.2, '#b8ad96', 9 + side, { lump: 0.25 });
+      kTuft(k, px - 4, 9, -5, 2.2 + side * 0.6, 11, 11 + side);
     }
-    parts.push(part(new THREE.BoxGeometry(88, 7, 6), '#c09054', 0, 60, 3));
-    parts.push(part(new THREE.BoxGeometry(88, 7, 6), '#b27f44', 0, 36, 3));
-    parts.push(part(new THREE.BoxGeometry(24, 5, 8), '#d9b378', 0, 60, 6.5, 0, 0.5, 0));
-    parts.push(part(new THREE.BoxGeometry(24, 5, 8), '#d9b378', 0, 36, 6.5, 0, -0.5, 0));
-    return mergeParts(parts, 'timber');
+    // Two rails running between the posts.
+    kPost(k, 'timber', -44, 60, 3, 44, 60, 3, 4.4, 4.4, '#c09054', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 15, hi: '#e0b073', lo: '#7a532c' });
+    kPost(k, 'timber', -44, 36, 3, 44, 36, 3, 4.2, 4.2, '#b27f44', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 16, hi: '#d8a464', lo: '#7a532c' });
+    // Rail pegs.
+    for (let side = -1; side <= 1; side += 2) {
+      kKnob(k, 'timber', side * 40, 60, 6, 3.4, '#d9b378', { rz: 2.4, lump: 0.14, seed: 17 + side });
+      kKnob(k, 'timber', side * 40, 36, 6, 3.2, '#d9b378', { rz: 2.2, lump: 0.14, seed: 19 + side });
+    }
+    return k.build();
   }
 
   // ---- crossroads signpost -------------------------------------------------
   // A tall timber signpost on a stone footing with two carved arrow boards and
   // a coiled rope.
   function buildSignpost() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(42, 12, 42), '#a89e87', 0, 6, 0));
-    parts.push(part(new THREE.BoxGeometry(34, 8, 34), '#b8ad96', 0, 14, 0));
-    parts.push(part(new THREE.BoxGeometry(18, 166, 18), '#a2713b', 0, 88, 0));
-    parts.push(part(new THREE.BoxGeometry(5, 130, 19), '#8a5c33', -5, 84, 1));
-    parts.push(part(new THREE.BoxGeometry(5, 116, 19), '#8a5c33', 5, 84, -1));
-    parts.push(part(new THREE.BoxGeometry(24, 8, 24), '#c89658', 0, 171, 0));
-    parts.push(part(new THREE.SphereGeometry(7, 8, 6), '#ffd166', 0, 184, 0));
+    const k = new ArchKit('timber', 461);
+    // Stone footing.
+    kBlock(k, 'stone', 0, 6, 0, 42, 12, 42, '#a89e87', { chamfer: 3.8, jitter: 0.24, seed: 1, topHex: '#c2b69c', botHex: '#6f6755' });
+    kBlock(k, 'stone', 0, 14, 0, 34, 8, 34, '#b8ad96', { chamfer: 3, jitter: 0.2, seed: 2, topHex: '#d6caad' });
+    // Tall timber post with a rounded cap and golden finial.
+    kPost(k, 'timber', 0, 17, 0, 0, 170, 0, 8.4, 6.4, '#a2713b', { sides: 5, ridges: 1, ridgeAmp: 0.045, seed: 3, hi: '#c89658', lo: '#6f4a24' });
+    kKnob(k, 'timber', 0, 173, 0, 7.2, '#c89658', { ry: 5.8, rz: 7.2, lump: 0.12, seed: 4, top: '#e8c08a', bottom: '#8a6235' });
+    kPost(k, 'metal', 0, 176, 0, 0, 184, 0, 2.4, 2, '#7a5a30', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 5, hi: '#a08850', lo: '#3f2e16' });
+    kKnob(k, 'metal', 0, 186, 0, 6.8, '#ffd166', { ry: 7.4, rz: 6.8, lump: 0.08, seed: 6, top: '#fff2c0', bottom: '#c9932a' });
+
     // Rope coil around the post.
-    parts.push(part(new THREE.CylinderGeometry(15, 15, 16, 8, 1), '#cfa96c', 0, 84, 0));
-    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 8, 1), '#8a6a3a', 0, 89, 0));
-    parts.push(part(new THREE.CylinderGeometry(16, 16, 4, 8, 1), '#8a6a3a', 0, 79, 0));
-    // Upper board pointing left.
-    parts.push(part(new THREE.BoxGeometry(94, 24, 8), '#dcb478', -40, 140, 9));
-    parts.push(part(new THREE.BoxGeometry(96, 4, 9), '#8a5c33', -40, 153, 9));
-    parts.push(part(new THREE.BoxGeometry(96, 4, 9), '#8a5c33', -40, 127, 9));
-    parts.push(part(new THREE.ConeGeometry(13, 26, 4, 1), '#dcb478', -86, 140, 9, 0, 0, Math.PI / 2));
-    parts.push(part(new THREE.BoxGeometry(52, 3.5, 2), '#6f4a26', -44, 146, 13.2));
-    parts.push(part(new THREE.BoxGeometry(40, 3.5, 2), '#6f4a26', -48, 136, 13.2));
-    parts.push(part(new THREE.BoxGeometry(26, 3.5, 2), '#6f4a26', -55, 131, 13.2));
-    // Lower board pointing right.
-    parts.push(part(new THREE.BoxGeometry(92, 22, 8), '#cba369', 42, 104, 9));
-    parts.push(part(new THREE.BoxGeometry(94, 4, 9), '#8a5c33', 42, 116, 9));
-    parts.push(part(new THREE.BoxGeometry(94, 4, 9), '#8a5c33', 42, 92, 9));
-    parts.push(part(new THREE.ConeGeometry(12, 24, 4, 1), '#cba369', 86, 104, 9, 0, 0, -Math.PI / 2));
-    parts.push(part(new THREE.BoxGeometry(48, 3.5, 2), '#6f4a26', 46, 108, 13.2));
-    parts.push(part(new THREE.BoxGeometry(36, 3.5, 2), '#6f4a26', 42, 99, 13.2));
-    parts.push(part(new THREE.BoxGeometry(24, 3.5, 2), '#6f4a26', 36, 94, 13.2));
-    // Iron nail plates and a mossy footing.
-    parts.push(part(new THREE.BoxGeometry(26, 10, 4), '#5b5245', 0, 140, 13.5));
-    parts.push(part(new THREE.BoxGeometry(26, 10, 4), '#5b5245', 0, 104, 13.5));
-    parts.push(part(new THREE.BoxGeometry(26, 8, 10), MOSS_A, -14, 12, 16, 0.1, 0.4, 0.1));
-    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', 20, 8, 14, 0.2, 0.8, 0.2));
-    tileColors(parts, ['#5b5245', '#ffd166'], 'metal');
-    return mergeParts(parts, 'timber');
+    kPost(k, 'cloth', 0, 76, 0, 0, 92, 0, 15, 15, '#cfa96c', { sides: 8, ridges: 0, ridgeAmp: 0, bulge: 0.6, seed: 11, hi: '#f0cc90', lo: '#8a6a3a' });
+    kPost(k, 'metal', 0, 76.4, 0, 0, 79.6, 0, 16.2, 16.2, '#8a6a3a', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 12, hi: '#b89a62', lo: '#4f3a1c' });
+    kPost(k, 'metal', 0, 88.4, 0, 0, 91.6, 0, 16.2, 16.2, '#8a6a3a', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 13, hi: '#b89a62', lo: '#4f3a1c' });
+
+    // Upper carved arrow board pointing left with a pointed tip.
+    kBlock(k, 'timber', -38, 140, 9, 88, 24, 8, '#dcb478', { chamfer: 2.4, jitter: 0.2, seed: 21, topHex: '#f6d49a', botHex: '#b28c50' });
+    kPost(k, 'timber', -86, 140, 9, -102, 140, 9, 12, 1.4, '#dcb478', { sides: 4, ridges: 0, ridgeAmp: 0, phase: PI / 4, seed: 22, hi: '#f6d49a', lo: '#a8844a' });
+    kBlock(k, 'timber', -39, 153, 9, 96, 4.2, 9.4, '#8a5c33', { chamfer: 1.4, seed: 23, jitter: 0.12 });
+    kBlock(k, 'timber', -39, 127, 9, 96, 4.2, 9.4, '#8a5c33', { chamfer: 1.4, seed: 24, jitter: 0.12 });
+    kBlock(k, 'paint', -44, 146, 13.4, 52, 3.6, 2, '#6f4a26', { chamfer: 0.9, seed: 25 });
+    kBlock(k, 'paint', -48, 136, 13.4, 40, 3.6, 2, '#6f4a26', { chamfer: 0.9, seed: 26 });
+    kBlock(k, 'paint', -55, 131, 13.4, 26, 3.6, 2, '#6f4a26', { chamfer: 0.9, seed: 27 });
+
+    // Lower carved arrow board pointing right with a pointed tip.
+    kBlock(k, 'timber', 41, 104, 9, 84, 22, 8, '#cba369', { chamfer: 2.4, jitter: 0.2, seed: 31, topHex: '#e8c08a', botHex: '#9a7644' });
+    kPost(k, 'timber', 88, 104, 9, 103, 104, 9, 11, 1.4, '#cba369', { sides: 4, ridges: 0, ridgeAmp: 0, phase: PI / 4, seed: 32, hi: '#e8c08a', lo: '#967240' });
+    kBlock(k, 'timber', 42, 116, 9, 94, 4.2, 9.4, '#8a5c33', { chamfer: 1.4, seed: 33, jitter: 0.12 });
+    kBlock(k, 'timber', 42, 92, 9, 94, 4.2, 9.4, '#8a5c33', { chamfer: 1.4, seed: 34, jitter: 0.12 });
+    kBlock(k, 'paint', 46, 108, 13.4, 48, 3.6, 2, '#6f4a26', { chamfer: 0.9, seed: 35 });
+    kBlock(k, 'paint', 42, 99, 13.4, 36, 3.6, 2, '#6f4a26', { chamfer: 0.9, seed: 36 });
+    kBlock(k, 'paint', 36, 94, 13.4, 24, 3.6, 2, '#6f4a26', { chamfer: 0.9, seed: 37 });
+
+    // Iron mounting plates with rivets at the joints.
+    kBlock(k, 'metal', 0, 140, 13.4, 26, 10, 4, '#5b5245', { chamfer: 1.6, seed: 41, jitter: 0.12, topHex: '#7a7060' });
+    kBlock(k, 'metal', 0, 104, 13.4, 26, 10, 4, '#5b5245', { chamfer: 1.6, seed: 42, jitter: 0.12, topHex: '#7a7060' });
+    for (let i = 0; i < 4; i++) {
+      const rx = i < 2 ? -8 : 8, ry2 = i % 2 === 0 ? 143 : 137;
+      kKnob(k, 'metal', rx, ry2, 15.6, 2.2, '#8a8070', { rz: 1.4, lump: 0.06, seed: 43 + i });
+    }
+    // Mossy footing and gravel.
+    kMoss(k, -14, 14, 16, 11, 3.8, 8, 51);
+    kRock(k, 'stone', 20, 8, 14, 6.4, 5.6, 6, '#b8ad96', 52, { lump: 0.26 });
+    kTuft(k, 14, 14, 10, 1.4, 12, 53);
+    return k.build();
   }
 
   // ---- cave, crypt and mine entrances -------------------------------------
   function buildCaveMouth() {
-    const parts = [];
+    const k = new ArchKit('stone', 471);
     // Deep dark mouth recess (behind the dungeon portal arch).
-    parts.push(part(new THREE.BoxGeometry(132, 190, 30), '#241c12', 0, 95, -42));
-    parts.push(part(new THREE.SphereGeometry(66, 10, 8), '#1b150d', 0, 178, -46, 0, 0, 0, 1, 1, 0.55));
-    parts.push(part(new THREE.BoxGeometry(90, 16, 8), '#3a2c1a', 0, 190, -30));
-    parts.push(part(new THREE.BoxGeometry(10, 52, 6), '#3a2c1a', 0, 170, -26));
+    kBlock(k, 'stone', 0, 95, -42, 132, 190, 30, '#241c12', { chamfer: 6, seed: 1, jitter: 0.2, topHex: '#2f2518', botHex: '#14100b' });
+    kKnob(k, 'stone', 0, 178, -44, 60, '#1b150d', { ry: 50, rz: 34, lump: 0.06, smooth: true, segW: 10, segH: 6, seed: 2, top: '#2a2114', bottom: '#0e0a06' });
+    kBlock(k, 'stone', 0, 190, -30, 90, 16, 8, '#3a2c1a', { chamfer: 3, seed: 3, topHex: '#54402a' });
+    kBlock(k, 'stone', 0, 170, -26, 10, 52, 6, '#3a2c1a', { chamfer: 2.4, seed: 4, topHex: '#54402a' });
+
     // Stalactites and stalagmites around the opening.
-    parts.push(part(new THREE.ConeGeometry(11, 48, 5, 1), '#a99f8b', -34, 220, -27, Math.PI, 0, 0));
-    parts.push(part(new THREE.ConeGeometry(9, 40, 5, 1), '#b8ae99', 28, 228, -26, Math.PI, 0, 0));
-    parts.push(part(new THREE.ConeGeometry(12, 52, 5, 1), '#c0b6a0', -48, 22, -26));
-    parts.push(part(new THREE.ConeGeometry(10, 44, 5, 1), '#b0a690', 50, 20, -25));
+    kPost(k, 'stone', -34, 242, -27, -34, 194, -27, 11, 1.6, '#a99f8b', { sides: 5, ridges: 1, ridgeAmp: 0.06, seed: 5, hi: '#d2c8b0', lo: '#6f6758' });
+    kPost(k, 'stone', 28, 248, -26, 28, 208, -26, 9, 1.4, '#b8ae99', { sides: 5, ridges: 1, ridgeAmp: 0.06, seed: 6, hi: '#dfd5c0', lo: '#786f5e' });
+    kPost(k, 'stone', -48, 4, -26, -48, 56, -26, 11, 1.8, '#c0b6a0', { sides: 5, ridges: 1, ridgeAmp: 0.06, seed: 7, hi: '#e8dec8', lo: '#837a68' });
+    kPost(k, 'stone', 50, 4, -25, 50, 48, -25, 9.5, 1.6, '#b0a690', { sides: 5, ridges: 1, ridgeAmp: 0.06, seed: 8, hi: '#dcd2bc', lo: '#756d5c' });
+
     // Rock jambs (left and right) rising to a heavy overhanging lintel.
     const leftRocks = [
       [-130, 52, 2, 58, '#9a9182', 0.2, 0.6, 0.1, 1.15, 1.3, 1.0],
@@ -6773,228 +7802,300 @@
       [142, 182, -16, 40, '#908777', 0.1, 1.8, 0.2, 1.1, 1.35, 1.0],
       [124, 230, -28, 30, '#a8a08d', 0.25, 0.9, 0.1, 1.1, 1.25, 1.0]
     ];
-    for (let k = 0; k < leftRocks.length; k++) {
-      const r = leftRocks[k];
-      parts.push(part(new THREE.IcosahedronGeometry(r[3], 0), r[4], r[0], r[1], r[2], r[5], r[6], r[7], r[8], r[9], r[10]));
+    for (let i = 0; i < leftRocks.length; i++) {
+      const r = leftRocks[i];
+      kRock(k, 'stone', r[0], r[1], r[2], r[3] * r[8] * 0.95, r[3] * r[9] * 0.85, r[3] * r[10] * 0.9, r[4], 11 + i,
+        { rotX: r[5], rotY: r[6], rotZ: r[7], lump: 0.3, segW: 6, segH: 4, top: colScaleHex(r[4], 1.14), bottom: colScaleHex(r[4], 0.7) });
     }
-    for (let k = 0; k < rightRocks.length; k++) {
-      const r = rightRocks[k];
-      parts.push(part(new THREE.DodecahedronGeometry(r[3], 0), r[4], r[0], r[1], r[2], r[5], r[6], r[7], r[8], r[9], r[10]));
+    for (let i = 0; i < rightRocks.length; i++) {
+      const r = rightRocks[i];
+      kRock(k, 'stone', r[0], r[1], r[2], r[3] * r[8] * 0.95, r[3] * r[9] * 0.85, r[3] * r[10] * 0.9, r[4], 15 + i,
+        { rotX: r[5], rotY: r[6], rotZ: r[7], lump: 0.3, segW: 6, segH: 4, top: colScaleHex(r[4], 1.14), bottom: colScaleHex(r[4], 0.7) });
     }
     // Overhanging rock lintel and crown chunks.
-    parts.push(part(new THREE.BoxGeometry(170, 52, 84), '#a69d8b', 0, 262, -16, 0.14, 0, -0.06));
-    parts.push(part(new THREE.IcosahedronGeometry(32, 0), '#93897a', -82, 254, -10, 0.2, 0.7, 0.1, 1.1, 1.1, 1.0));
-    parts.push(part(new THREE.IcosahedronGeometry(30, 0), '#989080', 84, 250, -8, 0.3, 0.3, 0.2, 1.1, 1.1, 1.0));
-    parts.push(part(new THREE.BoxGeometry(124, 38, 62), '#b7ad99', 10, 288, -22, 0.12, 0, 0.05));
-    parts.push(part(new THREE.DodecahedronGeometry(26, 0), '#c2b8a3', -18, 318, -22, 0.2, 0.6, 0.1, 1.2, 0.8, 1.1));
+    kBlock(k, 'stone', 0, 262, -16, 170, 52, 84, '#a69d8b', { chamfer: 12, rx: 0.14, rz: -0.06, seed: 21, jitter: 0.32, topHex: '#cdc3ad', botHex: '#6e6656' });
+    kRock(k, 'stone', -82, 254, -10, 33, 31, 30, '#93897a', 22, { rotX: 0.2, rotY: 0.7, rotZ: 0.1, lump: 0.3, segW: 6, segH: 4 });
+    kRock(k, 'stone', 84, 250, -8, 31, 30, 28, '#989080', 23, { rotX: 0.3, rotY: 0.3, rotZ: 0.2, lump: 0.3, segW: 6, segH: 4 });
+    kBlock(k, 'stone', 10, 288, -22, 124, 38, 62, '#b7ad99', { chamfer: 10, rx: 0.12, rz: 0.05, seed: 24, jitter: 0.3, topHex: '#ded4be', botHex: '#7f7766' });
+    kRock(k, 'stone', -18, 318, -22, 29, 22, 26, '#c2b8a3', 25, { rotX: 0.2, rotY: 0.6, rotZ: 0.1, lump: 0.3, segW: 6, segH: 4, top: '#e6dcc6' });
+
     // Moss caps and ivy curtains.
-    parts.push(part(new THREE.BoxGeometry(118, 12, 76), MOSS_A, 4, 322, -18, 0.1, 0, 0.04));
-    parts.push(part(new THREE.BoxGeometry(70, 10, 60), MOSS_B, -112, 148, 16, 0.1, 0.4, 0.1));
-    parts.push(part(new THREE.BoxGeometry(60, 9, 54), MOSS_C, 118, 76, 22, 0.1, 0.4, 0.1));
-    parts.push(part(new THREE.BoxGeometry(10, 74, 5), MOSS_B, -58, 264, -6));
-    parts.push(part(new THREE.BoxGeometry(8, 56, 5), MOSS_C, 64, 268, -4));
+    kMoss(k, 4, 322, -18, 54, 6.4, 36, 31);
+    kMoss(k, -112, 148, 16, 32, 4.8, 26, 32);
+    kMoss(k, 118, 76, 22, 27, 4.4, 24, 33);
+    kMoss(k, -132, 16, 18, 22, 4, 16, 34);
+    kIvy(k, -58, 296, -6, 74, 0.1, 35, 9);
+    kIvy(k, -40, 284, -4, 46, -0.08, 36, 7);
+    kIvy(k, 64, 300, -4, 56, -0.12, 37, 8);
+    kTuft(k, 84, 296, -2, 2.6, 14, 38);
+    kTuft(k, -90, 286, -4, 1.2, 12, 39);
+
     // Glowing crystal clusters on the rock faces.
-    parts.push(part(new THREE.OctahedronGeometry(14, 0), '#8fe6ff', -156, 92, 22, 0.2, 0.5, 0.2));
-    parts.push(part(new THREE.OctahedronGeometry(10, 0), '#ffe9a8', -142, 70, 30, 0.3, 0.2, 0.3));
-    parts.push(part(new THREE.OctahedronGeometry(15, 0), '#ffd166', 148, 148, 16, 0.2, 0.8, 0.2));
-    parts.push(part(new THREE.OctahedronGeometry(10, 0), '#8fe6ff', 160, 76, 24, 0.1, 0.4, 0.2));
+    const crystals = [
+      [-156, 92, 22, 11, 16, 11, '#8fe6ff', 0.5, 0.2],
+      [-143, 72, 30, 8, 12, 8, '#ffe9a8', 0.2, 0.3],
+      [148, 148, 16, 12, 17, 12, '#ffd166', 0.8, 0.2],
+      [160, 76, 24, 8, 12, 8, '#8fe6ff', 0.4, 0.2]
+    ];
+    for (let i = 0; i < crystals.length; i++) {
+      const c = crystals[i];
+      kRock(k, 'paint', c[0], c[1], c[2], c[3], c[4], c[5], c[6], 41 + i, {
+        rotY: c[7], rotZ: c[8], lump: 0.28, segW: 4, segH: 3, smooth: false,
+        top: colScaleHex(c[6], 1.28), bottom: colScaleHex(c[6], 0.72)
+      });
+    }
+
     // Scattered forecourt rocks.
-    parts.push(part(new THREE.DodecahedronGeometry(16, 0), '#b3a98f', -96, 10, 74, 0.3, 0.6, 0.2, 1.2, 0.7, 1.0));
-    parts.push(part(new THREE.DodecahedronGeometry(13, 0), '#a0957f', 108, 9, 80, 0.2, 1.3, 0.3, 1.2, 0.7, 1.0));
-    tileColors(parts, ['#8fe6ff', '#ffe9a8', '#ffd166'], 'paint');
-    return mergeParts(parts, 'stone');
+    kRock(k, 'stone', -96, 10, 74, 21, 13, 17, '#b3a98f', 51, { rotX: 0.2, rotY: 0.6, rotZ: 0.15, lump: 0.3, segW: 5, segH: 3, top: '#d8ceb6', bottom: '#7f7562' });
+    kRock(k, 'stone', 108, 9, 80, 16, 11, 14, '#a0957f', 52, { rotX: 0.15, rotY: 1.3, rotZ: 0.2, lump: 0.3, segW: 5, segH: 3, top: '#c4baa4', bottom: '#6f6654' });
+    return k.build();
   }
 
   function buildCryptEntrance() {
-    const parts = [];
+    const k = new ArchKit('stone', 481);
     // Pale stone paving leading up to the doorway.
-    parts.push(part(new THREE.BoxGeometry(210, 4, 80), '#c0bacb', 0, 2, 52));
-    parts.push(part(new THREE.BoxGeometry(156, 4, 36), '#cac4d6', 0, 2, 98));
+    kBlock(k, 'stone', 0, 2, 52, 210, 4, 80, '#c0bacb', { chamfer: 2, seed: 1, jitter: 0.18, topHex: '#d6d0df', botHex: '#8a84a0' });
+    kBlock(k, 'stone', 0, 2, 98, 156, 4, 36, '#cac4d6', { chamfer: 2, seed: 2, jitter: 0.18, topHex: '#e0dae8', botHex: '#948eb0' });
     // Foundation and base plinth.
-    parts.push(part(new THREE.BoxGeometry(360, 14, 188), '#8e89a0', 0, 7, -18));
-    parts.push(part(new THREE.BoxGeometry(340, 16, 174), '#a9a3b9', 0, 20, -18));
+    kBlock(k, 'stone', 0, 7, -18, 360, 14, 188, '#8e89a0', { chamfer: 4.6, seed: 3, jitter: 0.26, topHex: '#a9a3b9', botHex: '#655f7c' });
+    kBlock(k, 'stone', 0, 20, -18, 340, 16, 174, '#a9a3b9', { chamfer: 4.4, seed: 4, jitter: 0.24, topHex: '#c4becf', botHex: '#7d7792' });
     // Masonry facade walls flanking the doorway.
-    parts.push(part(new THREE.BoxGeometry(120, 210, 60), '#c9c3d6', -100, 140, -30));
-    parts.push(part(new THREE.BoxGeometry(120, 210, 60), '#c9c3d6', 100, 140, -30));
-    addBrickCourseX(parts, -160, -40, -30, 50, 70, 62, 2, ['#c9c3d6', '#bcb6c9', '#d4cedf', '#b3adc0'], false, 1);
-    addBrickCourseX(parts, -160, -40, -30, 120, 70, 62, 2, ['#bcb6c9', '#d4cedf', '#b3adc0', '#c9c3d6'], false, 2);
-    addBrickCourseX(parts, -160, -40, -30, 190, 70, 62, 2, ['#d4cedf', '#b3adc0', '#c9c3d6', '#bcb6c9'], false, 3);
-    addBrickCourseX(parts, 40, 160, -30, 50, 70, 62, 2, ['#c9c3d6', '#bcb6c9', '#d4cedf', '#b3adc0'], false, 4);
-    addBrickCourseX(parts, 40, 160, -30, 120, 70, 62, 2, ['#bcb6c9', '#d4cedf', '#b3adc0', '#c9c3d6'], false, 5);
-    addBrickCourseX(parts, 40, 160, -30, 190, 70, 62, 2, ['#d4cedf', '#b3adc0', '#c9c3d6', '#bcb6c9'], false, 6);
+    for (let side = -1; side <= 1; side += 2) {
+      kBlock(k, 'stone', side * 100, 140, -30, 120, 210, 60, '#c9c3d6', { chamfer: 6, seed: 7 + side, jitter: 0.28, topHex: '#e0dae8', botHex: '#9a94ac' });
+      const pal1 = ['#c9c3d6', '#bcb6c9', '#d4cedf', '#b3adc0'];
+      kCourseX(k, 'stone', side < 0 ? -160 : 40, side < 0 ? -40 : 160, 2.6, 46, 118, 7, pal1, { rows: 3, blockL: 30, chamfer: 2.2, seed: 11 + side });
+      kCourseX(k, 'stone', side < 0 ? -160 : 40, side < 0 ? -40 : 160, 2.6, 118, 192, 7, pal1, { rows: 3, blockL: 30, chamfer: 2.2, seed: 17 + side });
+      kCourseX(k, 'stone', side < 0 ? -160 : 40, side < 0 ? -40 : 160, 2.6, 192, 232, 7, pal1, { rows: 2, blockL: 30, chamfer: 2.2, seed: 23 + side });
+    }
     // Dark doorway recess behind a carved stone arch ring.
-    parts.push(part(new THREE.BoxGeometry(88, 200, 44), '#211c2e', 0, 128, -38));
-    parts.push(part(new THREE.SphereGeometry(44, 12, 8), '#211c2e', 0, 210, -42, 0, 0, 0, 1, 1, 0.55));
-    parts.push(part(new THREE.BoxGeometry(20, 86, 3), '#5d5478', 0, 104, -16));
-    parts.push(part(new THREE.BoxGeometry(10, 46, 3), '#7d6fb0', 0, 110, -14.5));
-    parts.push(part(new THREE.BoxGeometry(34, 10, 4), '#ffe0a0', 0, 130, -12));
+    kBlock(k, 'stone', 0, 128, -38, 88, 200, 44, '#211c2e', { chamfer: 4, seed: 31, jitter: 0.16, topHex: '#2e2840', botHex: '#120e1c' });
+    kKnob(k, 'stone', 0, 208, -40, 44, '#211c2e', { ry: 40, rz: 26, lump: 0.04, smooth: true, segW: 10, segH: 5, seed: 32, top: '#2e2840', bottom: '#120e1c' });
+    kBlock(k, 'paint', 0, 104, -15.4, 20, 86, 2.6, '#5d5478', { chamfer: 1.4, seed: 33, jitter: 0.12, topHex: '#7a6ca0' });
+    kBlock(k, 'paint', 0, 110, -14.2, 10, 46, 2.6, '#7d6fb0', { chamfer: 1.2, seed: 34, jitter: 0.1, topHex: '#9a8ac8' });
+    kKnob(k, 'paint', 0, 130, -13.2, 17, '#ffe0a0', { ry: 5, rz: 2.4, lump: 0.06, smooth: true, segW: 8, segH: 3, seed: 35, top: '#fff2c0', bottom: '#d8a04a' });
+
     // Doorway jambs and arch ring blocks (lavender stone).
     const pal = ['#cfc9db', '#bdb7ca', '#ded8ea', '#b0aac4'];
     for (let side = -1; side <= 1; side += 2) {
       const jx = side * 62;
-      parts.push(part(new THREE.BoxGeometry(24, 156, 48), '#c4becf', jx, 84, 2));
-      parts.push(part(new THREE.BoxGeometry(34, 14, 54), '#ded8ea', jx, 168, 2));
-      parts.push(part(new THREE.BoxGeometry(36, 12, 56), STONE_PLINTH, jx, 14, 2));
-      parts.push(part(new THREE.BoxGeometry(12, 80, 20), '#bcb6c9', jx, 96, 4));
+      kBlock(k, 'stone', jx, 84, 2, 24, 156, 48, '#c4becf', { chamfer: 4.4, seed: 41 + side, jitter: 0.24, topHex: '#e0dae8', botHex: '#948eb0' });
+      kBlock(k, 'stone', jx, 168, 2, 34, 14, 54, '#ded8ea', { chamfer: 3.4, seed: 43 + side, jitter: 0.2, topHex: '#f6f0ff' });
+      kBlock(k, 'stone', jx, 14, 2, 36, 12, 56, STONE_PLINTH, { chamfer: 3.2, seed: 45 + side, jitter: 0.2, topHex: '#c8bc9c' });
+      kBlock(k, 'stone', jx, 96, 4, 12, 80, 20, '#bcb6c9', { chamfer: 2.4, seed: 47 + side, jitter: 0.18 });
     }
-    for (let k = 0; k <= 8; k++) {
-      const a = k * Math.PI / 8;
-      const bx = Math.cos(a) * 58;
-      const by = 172 + Math.sin(a) * 58;
-      parts.push(part(new THREE.BoxGeometry(22, 16, 44), pal[(k + 2) % pal.length], bx, by, 4, 0, 0, a + Math.PI / 2));
-    }
-    parts.push(part(new THREE.BoxGeometry(28, 24, 48), '#e8c982', 0, 238, 4));
-    parts.push(part(new THREE.BoxGeometry(14, 8, 50), '#fff0b0', 0, 238, 4));
+    kArch(k, 'stone', 0, 166, 4, 48, 62, 44, pal, { a0: 0, a1: Math.PI, count: 9, segs: 1, frontShade: 1.06 });
+    kBlock(k, 'stone', 0, 240, 4, 28, 24, 48, '#e8c982', { chamfer: 4, seed: 51, jitter: 0.18, topHex: '#fff0b0' });
+    kBlock(k, 'paint', 0, 240, 6.4, 14, 9, 3.4, '#fff0b0', { chamfer: 1.4, seed: 52, topHex: '#fffbe0' });
+
     // Entablature with glowing runes.
-    parts.push(part(new THREE.BoxGeometry(300, 44, 92), '#c6c0d3', 0, 272, -38));
-    parts.push(part(new THREE.BoxGeometry(304, 10, 96), '#e8c982', 0, 247, -38));
-    parts.push(part(new THREE.BoxGeometry(120, 12, 4), '#ffe0a0', 0, 264, 8.5));
-    parts.push(part(new THREE.BoxGeometry(60, 8, 4), '#ffe9c0', -70, 264, 8.5));
-    parts.push(part(new THREE.BoxGeometry(60, 8, 4), '#ffe9c0', 70, 264, 8.5));
+    kBlock(k, 'stone', 0, 272, -38, 300, 44, 92, '#c6c0d3', { chamfer: 5, seed: 55, jitter: 0.24, topHex: '#e6e0f0', botHex: '#9a94ac' });
+    kBlock(k, 'stone', 0, 247, -38, 304, 10, 96, '#e8c982', { chamfer: 2.8, seed: 56, jitter: 0.18, topHex: '#fff0b0', botHex: '#a8894a' });
+    kBlock(k, 'stone', 0, 264, 8.4, 140, 24, 2.6, '#8e86a2', { chamfer: 1.2, seed: 57, jitter: 0.12 });
+    kBlock(k, 'paint', 0, 264, 9.6, 120, 12, 4, '#ffe0a0', { chamfer: 1.6, seed: 58, topHex: '#fff6d8' });
+    for (let s = -1; s <= 1; s += 2) {
+      kBlock(k, 'paint', s * 70, 264, 9.6, 60, 8, 4, '#ffe9c0', { chamfer: 1.4, seed: 59 + s, topHex: '#fffbe8' });
+    }
+
     // Stepped pediment with a golden sun-eye medallion.
-    parts.push(part(new THREE.BoxGeometry(210, 34, 72), '#bfb9cc', 0, 308, -40));
-    parts.push(part(new THREE.BoxGeometry(150, 30, 64), '#c8c2d5', 0, 338, -40));
-    parts.push(part(new THREE.BoxGeometry(80, 28, 54), '#d2ccdf', 0, 366, -40));
-    parts.push(part(new THREE.SphereGeometry(16, 10, 8), '#e8c982', 0, 386, -40));
-    parts.push(part(new THREE.CylinderGeometry(22, 22, 6, 14, 1), '#e8c982', 0, 308, -6, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(15, 15, 6, 12, 1), '#5b5470', 0, 308, -3.5, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(7, 7, 6, 10, 1), '#ffe9b0', 0, 308, -1.5, Math.PI / 2, 0, 0));
+    kBlock(k, 'stone', 0, 308, -40, 210, 34, 72, '#bfb9cc', { chamfer: 5, seed: 61, jitter: 0.22, topHex: '#ded8e8', botHex: '#8a84a0' });
+    kBlock(k, 'stone', 0, 338, -40, 150, 30, 64, '#c8c2d5', { chamfer: 4.6, seed: 62, jitter: 0.2, topHex: '#e6e0f0', botHex: '#9a94ac' });
+    kBlock(k, 'stone', 0, 366, -40, 80, 28, 54, '#d2ccdf', { chamfer: 4, seed: 63, jitter: 0.18, topHex: '#efe9fa', botHex: '#a39db6' });
+    kKnob(k, 'metal', 0, 396, -26, 15, '#e8c982', { ry: 15, rz: 10, lump: 0.04, smooth: true, segW: 10, segH: 5, seed: 64, top: '#fff0b0', bottom: '#a8894a' });
+    kKnob(k, 'metal', 0, 308, -4.6, 22, '#e8c982', { ry: 22, rz: 4, lump: 0.03, smooth: true, segW: 10, segH: 4, seed: 65, top: '#fff0b0', bottom: '#a8894a' });
+    kKnob(k, 'stone', 0, 308, -1.2, 15, '#5b5470', { ry: 15, rz: 2.4, lump: 0.02, smooth: true, segW: 8, segH: 3, seed: 66, top: '#6e6684' });
+    kKnob(k, 'metal', 0, 308, 0.2, 7, '#ffe9b0', { ry: 7, rz: 2, lump: 0.02, smooth: true, segW: 6, segH: 3, seed: 67, top: '#fffbe8' });
+
     // Tall flanking columns.
     for (let side = -1; side <= 1; side += 2) {
       const cx = side * 132;
-      parts.push(part(new THREE.BoxGeometry(60, 28, 60), STONE_PLINTH, cx, 32, -10));
-      parts.push(part(new THREE.CylinderGeometry(24, 28, 230, 8, 1), '#cfc9db', cx, 160, -10));
-      parts.push(part(new THREE.CylinderGeometry(27, 27, 8, 8, 1), '#b3adc0', cx, 115, -10));
-      parts.push(part(new THREE.CylinderGeometry(25, 25, 8, 8, 1), '#b3adc0', cx, 210, -10));
-      parts.push(part(new THREE.BoxGeometry(58, 22, 58), '#ded8ea', cx, 286, -10));
-      parts.push(part(new THREE.BoxGeometry(44, 14, 44), '#cfc9db', cx, 304, -10));
-      parts.push(part(new THREE.BoxGeometry(60, 9, 60), MOSS_A, cx, 46, 2));
-      parts.push(part(new THREE.BoxGeometry(9, 56, 5), MOSS_B, cx + side * 4, 238, 8));
+      kBlock(k, 'stone', cx, 32, -10, 60, 28, 60, STONE_PLINTH, { chamfer: 4.6, seed: 71 + side, jitter: 0.22, topHex: '#d8ccb0' });
+      kPost(k, 'stone', cx, 46, -10, cx, 276, -10, 26, 23, '#cfc9db', { sides: 8, ridges: 1, ridgeAmp: 0.025, seed: 73 + side, hi: '#eee8f4', lo: '#938ca8' });
+      kPost(k, 'stone', cx, 111, -10, cx, 119, -10, 27, 27, '#b3adc0', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 75 + side, hi: '#d6d0e2', lo: '#7a7394' });
+      kPost(k, 'stone', cx, 206, -10, cx, 214, -10, 25, 25, '#b3adc0', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 77 + side, hi: '#d6d0e2', lo: '#7a7394' });
+      kBlock(k, 'stone', cx, 286, -10, 58, 22, 58, '#ded8ea', { chamfer: 4.4, seed: 79 + side, jitter: 0.2, topHex: '#f6f0ff', botHex: '#a9a3b9' });
+      kBlock(k, 'stone', cx, 301, -10, 40, 10, 40, '#cfc9db', { chamfer: 3.2, seed: 81 + side, jitter: 0.16, topHex: '#eee8f4' });
+      kMoss(k, cx, 47, 2, 26, 4.2, 22, 83 + side);
+      kIvy(k, cx + side * 4, 274, 12, 52, 0.12 * side, 85 + side, 8);
     }
+
     // Weathered boulders at the base and moss on the entablature.
-    parts.push(part(new THREE.DodecahedronGeometry(18, 0), '#b3adc0', -172, 12, 44, 0.3, 0.5, 0.2, 1.15, 0.85, 1.0));
-    parts.push(part(new THREE.DodecahedronGeometry(15, 0), '#a7a1b4', 178, 11, 40, 0.2, 1.2, 0.3, 1.15, 0.85, 1.0));
-    parts.push(part(new THREE.BoxGeometry(90, 8, 70), MOSS_B, -80, 245, -38));
-    parts.push(part(new THREE.BoxGeometry(60, 9, 60), MOSS_C, 128, 20, 32));
-    tileColors(parts, ['#ffe0a0', '#fff0b0', '#ffe9c0', '#ffe9b0'], 'paint');
-    return mergeParts(parts, 'stone');
+    kRock(k, 'stone', -172, 12, 44, 21, 16, 18, '#b3adc0', 91, { rotX: 0.25, rotY: 0.5, rotZ: 0.2, lump: 0.28, segW: 5, segH: 3, top: '#d8d2e2', bottom: '#7f7994' });
+    kRock(k, 'stone', 178, 11, 40, 17, 14, 16, '#a7a1b4', 92, { rotX: 0.2, rotY: 1.2, rotZ: 0.3, lump: 0.28, segW: 5, segH: 3, top: '#cdc7da', bottom: '#777188' });
+    kMoss(k, -80, 296, -30, 40, 5, 30, 93);
+    kMoss(k, 128, 21, 32, 27, 4.4, 24, 94);
+    kTuft(k, 104, 20, 44, 2.2, 13, 95);
+    kTuft(k, -118, 20, 30, 1.4, 12, 96);
+    return k.build();
   }
 
   function buildMineEntrance() {
-    const parts = [];
+    const k = new ArchKit('timber', 491);
     // Dark adit mouth with rounded roof.
-    parts.push(part(new THREE.BoxGeometry(122, 150, 34), '#241b10', 0, 75, -22));
-    parts.push(part(new THREE.SphereGeometry(61, 10, 8), '#241b10', 0, 150, -25, 0, 0, 0, 1, 1, 0.55));
-    parts.push(part(new THREE.BoxGeometry(80, 14, 8), '#3b2c1a', 0, 196, -8));
-    // Heavy timber posts, lintel and braces around the mouth.
-    parts.push(part(new THREE.BoxGeometry(28, 176, 32), '#9c6c3e', -82, 88, 6));
-    parts.push(part(new THREE.BoxGeometry(28, 176, 32), '#9c6c3e', 82, 88, 6));
-    parts.push(part(new THREE.BoxGeometry(8, 150, 33), '#825731', -86, 88, 7));
-    parts.push(part(new THREE.BoxGeometry(8, 150, 33), '#825731', 86, 88, 7));
-    parts.push(part(new THREE.BoxGeometry(214, 30, 36), '#a87746', 0, 192, 6));
-    parts.push(part(new THREE.BoxGeometry(196, 10, 37), '#7f5430', 0, 202, 6));
-    parts.push(part(new THREE.BoxGeometry(186, 24, 30), '#946438', 0, 222, -4));
-    parts.push(part(new THREE.BoxGeometry(18, 90, 20), '#7d5330', -58, 150, 8, 0, 0, -0.55));
-    parts.push(part(new THREE.BoxGeometry(18, 90, 20), '#7d5330', 58, 150, 8, 0, 0, 0.55));
-    parts.push(part(new THREE.BoxGeometry(44, 9, 5), '#5b5245', -82, 172, 22));
-    parts.push(part(new THREE.BoxGeometry(44, 9, 5), '#5b5245', 82, 172, 22));
+    kBlock(k, 'stone', 0, 75, -22, 122, 150, 34, '#241b10', { chamfer: 6, seed: 1, jitter: 0.2, topHex: '#30251a', botHex: '#120d07' });
+    kKnob(k, 'stone', 0, 148, -25, 60, '#241b10', { ry: 44, rz: 26, lump: 0.05, smooth: true, segW: 10, segH: 6, seed: 2, top: '#30251a', bottom: '#120d07' });
+    kBlock(k, 'stone', 0, 196, -8, 80, 14, 8, '#3b2c1a', { chamfer: 3, seed: 3, topHex: '#564128' });
+
+    // Heavy timber posts with grain grooves, iron straps and braces around the mouth.
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * 82;
+      kPost(k, 'timber', px, 2, 6, px, 176, 6, 15, 12.5, '#9c6c3e', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 5 + side, hi: '#c89658', lo: '#5f3e1e' });
+      kPost(k, 'timber', px + side * 4, 10, 7, px + side * 4, 160, 7, 6.5, 5.5, '#825731', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 7 + side, hi: '#a87746', lo: '#4a3014' });
+      kBlock(k, 'timber', px - 4, 90, 20.4, 3.6, 138, 1.8, '#6f4520', { chamfer: 0.9, seed: 9 + side, jitter: 0.1 });
+      kBlock(k, 'timber', px + 4, 90, 20.4, 3.6, 130, 1.8, '#6f4520', { chamfer: 0.9, seed: 11 + side, jitter: 0.1 });
+      kBlock(k, 'metal', px, 172, 20.2, 42, 10, 5, '#5b5245', { chamfer: 1.6, seed: 13 + side, jitter: 0.12, topHex: '#7a7060' });
+      kKnob(k, 'metal', px - 14, 172, 23, 2.6, '#8a8070', { rz: 1.5, lump: 0.06, seed: 15 + side });
+      kKnob(k, 'metal', px + 14, 172, 23, 2.6, '#8a8070', { rz: 1.5, lump: 0.06, seed: 17 + side });
+      // Diagonal braces from the posts up to the lintel.
+      kPost(k, 'timber', px + side * 2, 110, 8, px - side * 48, 188, 8, 7.4, 6, '#7d5330', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 19 + side, hi: '#a87746', lo: '#4a3014' });
+    }
+    // Log lintel beam across the posts with rounded ends and a plank over-beam.
+    kPost(k, 'timber', -108, 192, 6, 108, 192, 6, 15, 15, '#a87746', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 21, hi: '#d2a064', lo: '#6f4520' });
+    kKnob(k, 'timber', -110, 192, 6, 16.4, '#b8935c', { ry: 16.4, rz: 16.4, lump: 0.12, seed: 22, top: '#e0b477', bottom: '#8a6230' });
+    kKnob(k, 'timber', 110, 192, 6, 16.4, '#b8935c', { ry: 16.4, rz: 16.4, lump: 0.12, seed: 23, top: '#e0b477', bottom: '#8a6230' });
+    kBlock(k, 'timber', 0, 202, 6, 196, 10, 34, '#7f5430', { chamfer: 2.6, seed: 24, jitter: 0.22, topHex: '#a87746', botHex: '#54351a' });
+    kBlock(k, 'timber', 0, 221, -5, 186, 20, 28, '#946438', { chamfer: 3.6, seed: 25, jitter: 0.24, topHex: '#b8935c', botHex: '#5f3e1e' });
+
     // Sloped plank roof over the adit.
-    parts.push(part(new THREE.BoxGeometry(176, 13, 72), '#8a5c33', 0, 238, 10, 0.24, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(176, 8, 72), '#a87746', 0, 244, 8, 0.24, 0, 0));
+    kBlock(k, 'timber', 0, 238, 10, 176, 12, 72, '#8a5c33', { chamfer: 2.6, rx: 0.24, seed: 31, jitter: 0.22, topHex: '#a87746', botHex: '#5f3e1e' });
+    kBlock(k, 'timber', 0, 244.4, 8.4, 176, 7, 72, '#a87746', { chamfer: 2, rx: 0.24, seed: 32, jitter: 0.18, topHex: '#c89658', botHex: '#6f4520' });
+
     // Tall timber A-frame headframe converging above the roof.
-    const legLen = 382.7, legA = Math.atan2(130, 360);
-    parts.push(part(new THREE.BoxGeometry(22, legLen, 24), '#966238', -65, 180, -6, 0, 0, -legA));
-    parts.push(part(new THREE.BoxGeometry(22, legLen, 24), '#966238', 65, 180, -6, 0, 0, legA));
-    parts.push(part(new THREE.BoxGeometry(8, legLen - 20, 25), '#7d5330', -70, 180, -6, 0, 0, -legA));
-    parts.push(part(new THREE.BoxGeometry(8, legLen - 20, 25), '#7d5330', 70, 180, -6, 0, 0, legA));
-    parts.push(part(new THREE.BoxGeometry(112, 12, 20), '#8a5c33', 0, 224, -4));
-    parts.push(part(new THREE.BoxGeometry(78, 10, 18), '#a87746', 0, 294, -4));
-    parts.push(part(new THREE.BoxGeometry(26, 14, 24), '#b8935c', 0, 350, -4));
-    parts.push(part(new THREE.BoxGeometry(22, 10, 22), '#d2ab72', 0, 362, -4));
-    // Pulley wheel at the peak.
-    parts.push(part(new THREE.CylinderGeometry(27, 27, 11, 12, 1), '#c9a45a', 0, 376, -4, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.CylinderGeometry(12, 12, 14, 8, 1), '#7b5a35', 0, 376, -4, Math.PI / 2, 0, 0));
-    parts.push(part(new THREE.BoxGeometry(6, 44, 6), '#6b5638', 0, 352, -4));
-    parts.push(part(new THREE.BoxGeometry(42, 5, 5), '#ffd166', 0, 376, -4, 0, 0, 0.7));
-    // Ore cart parked beside the adit with a small golden ore heap.
-    parts.push(part(new THREE.BoxGeometry(52, 28, 46), '#93633a', 112, 30, 52));
-    parts.push(part(new THREE.BoxGeometry(56, 6, 50), '#b4854e', 112, 46, 52));
-    parts.push(part(new THREE.BoxGeometry(46, 4, 40), '#3f2e1a', 112, 48, 52));
-    parts.push(part(new THREE.OctahedronGeometry(9, 0), '#ffd166', 102, 55, 52));
-    parts.push(part(new THREE.OctahedronGeometry(8, 0), '#ffb066', 120, 54, 48));
-    parts.push(part(new THREE.OctahedronGeometry(7, 0), '#ffe9a0', 116, 56, 60));
-    for (let k = 0; k < 4; k++) {
-      const wx = 112 + (k % 2 === 0 ? -18 : 18);
-      const wz = 52 + (k < 2 ? -17 : 17);
-      parts.push(part(new THREE.CylinderGeometry(10, 10, 6, 8, 1), '#4f4a44', wx, 12, wz, 0, 0, Math.PI / 2));
+    for (let side = -1; side <= 1; side += 2) {
+      kPost(k, 'timber', side * 130, 2, -6, 0, 356, -4, 11, 6, '#966238', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 35 + side, hi: '#c89658', lo: '#5a381c' });
+      kPost(k, 'timber', side * 126, 6, -6, side * 4, 344, -4, 4.8, 2.8, '#7d5330', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 37 + side, hi: '#a87746', lo: '#4a3014' });
     }
+    kPost(k, 'timber', -56, 224, -4, 56, 224, -4, 6.4, 6.4, '#8a5c33', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 39, hi: '#b4854e', lo: '#54351a' });
+    kPost(k, 'timber', -39, 294, -4, 39, 294, -4, 5.2, 5.2, '#a87746', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 40, hi: '#c89658', lo: '#6f4520' });
+    kKnob(k, 'timber', -57.5, 224, -4, 7.4, '#a87746', { ry: 7.4, rz: 7.4, lump: 0.12, seed: 41 });
+    kKnob(k, 'timber', 57.5, 224, -4, 7.4, '#a87746', { ry: 7.4, rz: 7.4, lump: 0.12, seed: 42 });
+    kBlock(k, 'timber', 0, 350, -4, 26, 14, 24, '#b8935c', { chamfer: 3, seed: 43, jitter: 0.2, topHex: '#d6ab72' });
+    kBlock(k, 'timber', 0, 362, -4, 22, 10, 22, '#d2ab72', { chamfer: 2.6, seed: 44, jitter: 0.18, topHex: '#efcf94' });
+
+    // Pulley wheel at the peak with hub, spokes and golden crank handle.
+    kPost(k, 'metal', 0, 348, -4, 0, 370, -4, 3.4, 2.8, '#6b5638', { sides: 5, ridges: 0, ridgeAmp: 0, seed: 45, hi: '#9a8452', lo: '#3a2d18' });
+    kKnob(k, 'metal', 0, 376, -4, 27, '#c9a45a', { ry: 27, rz: 5.6, lump: 0.03, smooth: true, segW: 12, segH: 4, seed: 46, top: '#e8c47a', bottom: '#8a6a30' });
+    for (let s = 0; s < 3; s++) {
+      kBlock(k, 'metal', 0, 376, 2.4, 3.6, 46, 2.2, '#e0c07a', { chamfer: 1, rz: s * PI / 3, seed: 47 + s, jitter: 0.1, topHex: '#fbe9a0' });
+    }
+    kKnob(k, 'metal', 0, 376, 2.8, 10.5, '#7b5a35', { ry: 10.5, rz: 4, lump: 0.05, smooth: true, segW: 8, segH: 3, seed: 51, top: '#a8885a' });
+    kBlock(k, 'metal', 0, 376, 3.6, 42, 5.4, 2.8, '#ffd166', { chamfer: 1.6, rz: 0.7, seed: 52, jitter: 0.1, topHex: '#fff2b0' });
+
+    // Ore cart parked beside the adit with a golden ore heap.
+    kBlock(k, 'timber', 112, 28, 52, 52, 26, 46, '#93633a', { chamfer: 5, seed: 55, jitter: 0.24, topHex: '#b4854e', botHex: '#54351a' });
+    kBlock(k, 'timber', 112, 45, 52, 56, 6, 50, '#b4854e', { chamfer: 2.6, seed: 56, jitter: 0.18, topHex: '#d6a86a' });
+    kBlock(k, 'paint', 112, 47.4, 52, 46, 3, 40, '#3f2e1a', { chamfer: 1.4, seed: 57, topHex: '#5a452a' });
+    const ores = [
+      [102, 54, 52, 9, '#ffd166', 1.0], [120, 53, 48, 8, '#ffb066', 0.85],
+      [116, 55, 60, 7, '#ffe9a0', 0.9], [108, 57, 46, 5.5, '#ffd166', 0.8], [124, 56, 58, 5, '#ffe9a0', 0.8]
+    ];
+    for (let i = 0; i < ores.length; i++) {
+      const o = ores[i];
+      kRock(k, 'paint', o[0], o[1], o[2], o[3] * o[5], o[3] * 0.85, o[3] * 0.8, o[4], 61 + i, { lump: 0.32, segW: 5, segH: 3, smooth: false, top: colScaleHex(o[4], 1.25), bottom: colScaleHex(o[4], 0.72) });
+    }
+    const wheelPos = [[94, 12, 35], [94, 12, 69], [130, 12, 35], [130, 12, 69]];
+    for (let i = 0; i < wheelPos.length; i++) {
+      const w = wheelPos[i];
+      kKnob(k, 'metal', w[0], w[1], w[2], 10, '#4f4a44', { ry: 10, rz: 10, lump: 0.04, smooth: true, segW: 9, segH: 4, seed: 67 + i, top: '#7a746c', bottom: '#2f2c26' });
+      kKnob(k, 'metal', w[0], w[1], w[2], 5.4, '#8a6a3a', { ry: 5.4, rz: 5.4, lump: 0.06, smooth: true, segW: 6, segH: 3, seed: 71 + i });
+      kKnob(k, 'metal', w[0], w[1], w[2], 2.6, '#b8935c', { ry: 2.6, rz: 2.6, lump: 0.06, smooth: true, segW: 5, segH: 2, seed: 75 + i });
+    }
+
     // Rail track emerging from the mouth toward the portal arch.
-    parts.push(part(new THREE.BoxGeometry(5, 5, 44), '#8b8f96', -18, 5, 10));
-    parts.push(part(new THREE.BoxGeometry(5, 5, 44), '#8b8f96', 18, 5, 10));
-    for (let k = 0; k < 3; k++) {
-      parts.push(part(new THREE.BoxGeometry(46, 5, 9), '#6f5232', 0, 3, 2 + k * 14));
+    for (let side = -1; side <= 1; side += 2) {
+      kBlock(k, 'metal', side * 18, 5, 10, 5, 5, 46, '#8b8f96', { chamfer: 1.6, seed: 79 + side, jitter: 0.14, topHex: '#b0b4ba', botHex: '#55595f' });
     }
+    for (let i = 0; i < 4; i++) {
+      kBlock(k, 'timber', 0, 3.5, -2 + i * 12, 48, 5, 9, '#6f5232', { chamfer: 1.6, seed: 81 + i, jitter: 0.18, topHex: '#8a6a45' });
+    }
+
     // Rock buttresses with amber ore crystals.
     const rocks = [
       [-168, 44, 0, 50, '#9b8f7a'], [-186, 104, -20, 38, '#b0a48f'], [-152, 152, -34, 30, '#8f836d'],
       [170, 46, 2, 52, '#a89b84'], [190, 108, -18, 36, '#b8ac96'], [156, 150, -30, 28, '#93876f']
     ];
-    for (let k = 0; k < rocks.length; k++) {
-      const r = rocks[k];
-      parts.push(part(new THREE.IcosahedronGeometry(r[3], 0), r[4], r[0], r[1], r[2], 0.15, k * 0.8, 0.1, 1.1, 1.35, 1.0));
+    for (let i = 0; i < rocks.length; i++) {
+      const r = rocks[i];
+      kRock(k, 'stone', r[0], r[1], r[2], r[3] * 1.12, r[3] * 1.3, r[3] * 0.96, r[4], 91 + i, {
+        rotX: 0.15, rotY: i * 0.8, rotZ: 0.1, lump: 0.3, segW: 6, segH: 4,
+        top: colScaleHex(r[4], 1.14), bottom: colScaleHex(r[4], 0.7)
+      });
     }
-    parts.push(part(new THREE.OctahedronGeometry(17, 0), '#ffd166', -168, 84, 26, 0.2, 0.5, 0.2));
-    parts.push(part(new THREE.OctahedronGeometry(12, 0), '#ffb066', -140, 50, 34, 0.3, 0.2, 0.3));
-    parts.push(part(new THREE.OctahedronGeometry(15, 0), '#ffd166', 172, 86, 22, 0.2, 0.8, 0.2));
-    parts.push(part(new THREE.OctahedronGeometry(11, 0), '#ffe9a0', 192, 64, 26, 0.1, 0.4, 0.2));
-    // Moss and ivy touches.
-    parts.push(part(new THREE.BoxGeometry(76, 10, 66), MOSS_A, 172, 86, 20, 0.1, 0.4, 0.1));
-    parts.push(part(new THREE.BoxGeometry(58, 9, 56), MOSS_B, -164, 42, 20, 0.1, 0.4, 0.1));
-    parts.push(part(new THREE.BoxGeometry(9, 66, 5), MOSS_B, -62, 180, 20));
-    parts.push(part(new THREE.BoxGeometry(8, 46, 5), MOSS_C, 62, 168, 20));
-    parts.push(part(new THREE.BoxGeometry(80, 8, 60), MOSS_C, 0, 256, 16, 0.2, 0.3, 0.05));
-    tileColors(parts, ['#ffd166', '#ffb066', '#ffe9a0'], 'paint');
-    tileColors(parts, ['#8b8f96'], 'metal');
-    return mergeParts(parts, 'stone');
+    const crystals = [
+      [-168, 84, 26, 13, 17, 12, '#ffd166'], [-142, 52, 32, 9, 13, 9, '#ffb066'],
+      [172, 86, 22, 12, 16, 11, '#ffd166'], [192, 64, 26, 8, 12, 8, '#ffe9a0']
+    ];
+    for (let i = 0; i < crystals.length; i++) {
+      const c = crystals[i];
+      kRock(k, 'paint', c[0], c[1], c[2], c[3], c[4], c[5], c[6], 101 + i, { rotY: 0.4 + i * 0.2, rotZ: 0.2, lump: 0.3, segW: 4, segH: 3, smooth: false, top: colScaleHex(c[6], 1.26), bottom: colScaleHex(c[6], 0.74) });
+    }
+
+    // Moss, ivy and tufts.
+    kMoss(k, 172, 86, 20, 38, 5, 32, 111);
+    kMoss(k, -164, 42, 20, 29, 4.6, 27, 112);
+    kIvy(k, -62, 180, 20, 66, 0.14, 113, 9);
+    kIvy(k, -58, 172, 19, 44, -0.1, 114, 7);
+    kIvy(k, 62, 168, 20, 48, -0.14, 115, 8);
+    kMoss(k, 0, 250, 14, 40, 4.2, 29, 116);
+    kTuft(k, 46, 250, 20, 2.3, 14, 117);
+    kTuft(k, -74, 20, 18, 1.3, 12, 118);
+    return k.build();
   }
 
   function buildCampfire() {
-    const parts = [];
+    const k = new ArchKit('stone', 501);
     const stoneCols = ['#9a9381', '#7f7868', '#a8a08d', '#867f6e'];
-    for (let k = 0; k < 8; k++) {
-      const a = k * TAU / 8;
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8;
       const sx = Math.cos(a) * 88, sz = Math.sin(a) * 88;
-      parts.push(part(new THREE.DodecahedronGeometry(21, 0), stoneCols[k % 4], sx, 15, sz, 0.3, a, 0.2));
+      kRock(k, 'stone', sx, 15, sz, 22, 19, 22, stoneCols[i % 4], 3 + i, {
+        rotX: 0.25, rotY: a, rotZ: 0.18, lump: 0.3, segW: 5, segH: 3,
+        top: colScaleHex(stoneCols[i % 4], 1.14), bottom: colScaleHex(stoneCols[i % 4], 0.74)
+      });
     }
-    parts.push(part(new THREE.CylinderGeometry(8, 8, 150, 5, 1), '#7a4e28', 0, 24, 0, 0, 0, Math.PI / 2));
-    parts.push(part(new THREE.CylinderGeometry(7, 7, 130, 5, 1), '#8a5a30', 10, 30, 18, 0, 0.4, Math.PI / 2));
-    parts.push(part(new THREE.CylinderGeometry(7, 7, 130, 5, 1), '#6b4322', -10, 30, -18, 0, -0.4, Math.PI / 2));
-    parts.push(part(new THREE.DodecahedronGeometry(30, 0), '#5c4a2c', 0, 12, 0, 0.2, 0.5, 0.1));
-    parts.push(part(new THREE.CylinderGeometry(14, 14, 4, 8, 1), '#ff923a', 0, 27, 0));
-    tileColors(parts, ['#ff923a'], 'paint');
-    return mergeParts(parts, 'stone');
+    kPost(k, 'timber', -75, 24, 0, 75, 26, 0, 8, 7, '#7a4e28', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 11, hi: '#b0804a', lo: '#3f2812' });
+    kPost(k, 'timber', -58, 29, -6, 60, 31, 30, 7, 7, '#8a5a30', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 12, hi: '#c09058', lo: '#442c14' });
+    kPost(k, 'timber', -60, 30, -32, 58, 32, -8, 7, 7, '#6b4322', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 13, hi: '#9a6a3a', lo: '#38220f' });
+    kPost(k, 'stone', 0, 0, 0, 0, 13, 0, 34, 28, '#5c4a2c', { sides: 8, ridges: 1, ridgeAmp: 0.03, seed: 14, hi: '#8a6f48', lo: '#2a2112' });
+    kKnob(k, 'paint', 0, 25.4, 0, 22, '#ff923a', { ry: 3.2, rz: 22, lump: 0.02, smooth: true, segW: 9, segH: 3, seed: 15, top: '#ffd86a', bottom: '#e05a1e' });
+    kKnob(k, 'paint', 0, 26.4, 0, 12, '#ffe36a', { ry: 2.6, rz: 12, lump: 0.02, smooth: true, segW: 7, segH: 3, seed: 16, top: '#fff6c0', bottom: '#ffb84a' });
+    for (let i = 0; i < 3; i++) {
+      const ea = i * TAU / 3 + 0.6;
+      kKnob(k, 'paint', Math.cos(ea) * 28, 28 + i * 2, Math.sin(ea) * 28, 5, '#ff923a', { ry: 3.6, rz: 5, lump: 0.28, seed: 17 + i, top: '#ffd86a', bottom: '#e05a1e' });
+    }
+    return k.build();
   }
 
   function buildBrazier() {
-    const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(24, 32, 70, 6, 1), '#9a917d', 0, 35, 0));
-    parts.push(part(new THREE.CylinderGeometry(52, 38, 40, 8, 1), '#7d7462', 0, 90, 0));
-    parts.push(part(new THREE.CylinderGeometry(56, 56, 14, 8, 1), '#978c72', 0, 118, 0));
-    parts.push(part(new THREE.CylinderGeometry(44, 44, 8, 8, 1), '#ff923a', 0, 126, 0));
-    parts.push(part(new THREE.CylinderGeometry(20, 20, 5, 8, 1), '#ffe36a', 0, 128, 0));
-    parts.push(part(new THREE.BoxGeometry(90, 8, 14), '#5e5647', 0, 132, 0, 0.2, 0.6, 0));
-    parts.push(part(new THREE.BoxGeometry(14, 30, 14), '#8f8570', -40, 24, 20, 0.2, 0.4, 0.1));
-    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#b7ac94', 42, 8, 18, 0.3, 0.7, 0.2));
-    tileColors(parts, ['#ff923a', '#ffe36a'], 'paint');
-    tileColors(parts, ['#5e5647'], 'metal');
-    return mergeParts(parts, 'stone');
+    const k = new ArchKit('stone', 511);
+    // Stone plinth and tapered pedestal shaft.
+    kBlock(k, 'stone', 0, 5, 0, 66, 10, 66, '#8a806c', { chamfer: 4.4, seed: 1, jitter: 0.24, topHex: '#b0a48c', botHex: '#5e5646' });
+    kPost(k, 'stone', 0, 9, 0, 0, 70, 0, 28, 22, '#9a917d', { sides: 6, ridges: 1, ridgeAmp: 0.04, seed: 2, hi: '#bcb098', lo: '#655c4a' });
+    // Flaring stone bowl and rolled rim ring.
+    kPost(k, 'stone', 0, 70, 0, 0, 110, 0, 36, 52, '#7d7462', { sides: 8, ridges: 0, ridgeAmp: 0, seed: 3, hi: '#a59b85', lo: '#4f483a' });
+    kPost(k, 'stone', 0, 106, 0, 0, 120, 0, 56, 55, '#978c72', { sides: 8, ridges: 1, ridgeAmp: 0.015, seed: 4, hi: '#c8bca0', lo: '#6f6553' });
+    // Glowing ember bed inside the bowl.
+    kKnob(k, 'paint', 0, 121.4, 0, 45, '#ff923a', { ry: 4.8, rz: 45, lump: 0.02, smooth: true, segW: 10, segH: 4, seed: 5, top: '#ffe36a', bottom: '#e05a1e' });
+    kKnob(k, 'paint', 0, 122.8, 0, 21, '#ffe36a', { ry: 3.4, rz: 21, lump: 0.02, smooth: true, segW: 8, segH: 3, seed: 6, top: '#fff6c0', bottom: '#ffb84a' });
+    // Iron fire-grate bars resting over the embers.
+    kPost(k, 'metal', -44, 128, -8, 44, 131, 8, 4.2, 3.6, '#5e5647', { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 7, hi: '#8a8172', lo: '#2f2b24' });
+    kPost(k, 'metal', -40, 129.6, 10, 42, 128.6, -10, 3.8, 3.4, '#5e5647', { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 8, hi: '#8a8172', lo: '#2f2b24' });
+    kKnob(k, 'metal', -45, 128, -8.4, 4.6, '#6f6658', { lump: 0.1, seed: 9 });
+    kKnob(k, 'metal', 45, 131, 8.4, 4.6, '#6f6658', { lump: 0.1, seed: 10 });
+    // Broken stone fragment and a weathered rock beside the brazier.
+    kBlock(k, 'stone', -42, 25, 20, 15, 30, 15, '#8f8570', { chamfer: 5, rx: 0.24, ry: 0.4, rz: 0.16, seed: 11, jitter: 0.28, topHex: '#b0a48c', botHex: '#5e5646' });
+    kMoss(k, -42, 39, 20, 8, 3, 6.4, 12);
+    kRock(k, 'stone', 42, 8, 18, 9.6, 8.4, 9, '#b7ac94', 13, { lump: 0.28, segW: 5, segH: 3, top: '#d8ccb0', bottom: '#7f7560' });
+    return k.build();
   }
 
   function buildGenericProp() {
-    const parts = [];
-    parts.push(part(new THREE.CylinderGeometry(16, 22, 70, 6, 1), '#8f8672', 0, 35, 0));
-    parts.push(part(new THREE.ConeGeometry(30, 60, 6, 1), '#6f8f5a', 0, 90, 0));
-    return mergeParts(parts, 'stone');
+    const k = new ArchKit('stone', 521);
+    // Weathered stone trunk with a mossy conical cap.
+    kPost(k, 'stone', 0, 0, 0, 0, 70, 0, 22, 16, '#8f8672', { sides: 6, ridges: 1, ridgeAmp: 0.06, seed: 1, hi: '#b8ad93', lo: '#5e5545' });
+    kPost(k, 'stone', 0, 60, 0, 0, 72, 0, 28, 24, '#7fa06a', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 2, hi: '#a8cc86', lo: '#3f7233' });
+    kPost(k, 'stone', 0, 70, 0, 0, 118, 0, 24, 1.6, '#6f8f5a', { sides: 6, ridges: 0, ridgeAmp: 0, seed: 3, hi: '#9bc978', lo: '#3f7233' });
+    kMoss(k, -12, 8, 12, 10, 3.4, 8, 4);
+    return k.build();
   }
 
   // ---- hedged farm field hedge piece (one 100px segment) -------------------
@@ -7043,212 +8144,324 @@
 
   // ---- abandoned cart ------------------------------------------------------
   function buildAbandonedCart() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(88, 12, 48), '#9c6b3b', 0, 34, 0, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(84, 6, 44), '#7a5330', 0, 27, 0, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(90, 16, 6), '#b8854c', 0, 40, 23, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(90, 16, 6), '#a9793f', 0, 40, -23, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(8, 44, 46), '#b8854c', -44, 40, 0, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(8, 36, 46), '#a9793f', 43, 38, 0, 0, 0, 0.06));
-    parts.push(part(new THREE.BoxGeometry(8, 6, 48), '#6b4423', -24, 24, 0));
-    parts.push(part(new THREE.BoxGeometry(8, 6, 48), '#6b4423', 24, 24, 0));
+    const k = new ArchKit('timber', 531);
+    // Cart bed and plank sides, tilted slightly on the uneven ground.
+    kBlock(k, 'timber', 0, 34, 0, 88, 12, 48, '#9c6b3b', { chamfer: 4.6, rz: 0.06, seed: 1, jitter: 0.26, topHex: '#c08a54', botHex: '#5f3e1c' });
+    kBlock(k, 'timber', 0, 26.5, 0, 84, 6, 44, '#7a5330', { chamfer: 2.8, rz: 0.06, seed: 2, jitter: 0.2 });
+    for (let sz = -1; sz <= 1; sz += 2) {
+      kBlock(k, 'timber', 0, 40, sz * 23, 90, 16, 6, sz > 0 ? '#b8854c' : '#a9793f', { chamfer: 2.6, rz: 0.06, seed: 3 + sz, jitter: 0.22, topHex: sz > 0 ? '#d6a66a' : '#c8965a' });
+    }
+    kBlock(k, 'timber', -44, 40, 0, 8, 44, 46, '#b8854c', { chamfer: 3, rz: 0.06, seed: 5, jitter: 0.24, topHex: '#d6a66a' });
+    kBlock(k, 'timber', 43, 38, 0, 8, 36, 46, '#a9793f', { chamfer: 3, rz: 0.06, seed: 6, jitter: 0.24, topHex: '#c8965a' });
+    // Axle beams.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kPost(k, 'timber', sx * 24, 24, -24, sx * 24, 24, 24, 4, 4, '#6b4423', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 7 + sx, hi: '#8a6235', lo: '#3f2812' });
+      kKnob(k, 'timber', sx * 24, 24, 24, 4.1, '#8a6235', { ry: 4.1, rz: 4.1, lump: 0.1, seed: 8 + sx, top: '#b8854c', bottom: '#4a3014' });
+      kKnob(k, 'timber', sx * 24, 24, -24, 4.1, '#8a6235', { ry: 4.1, rz: 4.1, lump: 0.1, seed: 9 + sx, top: '#b8854c', bottom: '#4a3014' });
+    }
+    // Two tall wheels on the left axle with iron rims, hubs and wooden spokes.
     for (let sz = -1; sz <= 1; sz += 2) {
       const wx = -26, wy = 17, wz = sz * 27;
-      parts.push(part(new THREE.CylinderGeometry(17, 17, 6, 10, 1), '#8a6235', wx, wy, wz, Math.PI / 2, 0, 0));
-      parts.push(part(new THREE.CylinderGeometry(18.5, 18.5, 2.5, 10, 1), '#5b5245', wx, wy, wz, Math.PI / 2, 0, 0));
-      parts.push(part(new THREE.CylinderGeometry(6, 6, 8, 8, 1), '#b8854c', wx, wy, wz, Math.PI / 2, 0, 0));
+      kKnob(k, 'metal', wx, wy, wz, 18.8, '#5b5245', { ry: 18.8, rz: 1.8, lump: 0.03, smooth: true, segW: 10, segH: 4, seed: 11 + sz, top: '#8a8172', bottom: '#2f2b24' });
+      kKnob(k, 'timber', wx, wy, wz, 16.6, '#8a6235', { ry: 16.6, rz: 3.4, lump: 0.04, smooth: true, segW: 10, segH: 4, seed: 13 + sz, top: '#b8854c', bottom: '#5f3e1c' });
+      kKnob(k, 'timber', wx, wy, wz + sz * 4, 5.8, '#b8854c', { ry: 5.8, rz: 2.6, lump: 0.06, smooth: true, segW: 6, segH: 3, seed: 15 + sz, top: '#d6a66a' });
       for (let sp = 0; sp < 4; sp++) {
-        const a = sp * Math.PI / 4 + 0.4;
-        parts.push(part(new THREE.BoxGeometry(2.5, 24, 2.5), '#a9793f', wx + Math.cos(a) * 5, wy + Math.sin(a) * 5, wz, 0, 0, a));
+        const a = sp * PI / 4 + 0.4;
+        kBlock(k, 'timber', wx + Math.cos(a) * 6, wy + Math.sin(a) * 6, wz + sz * 3.4, 2.8, 24, 2.2, '#a9793f', { chamfer: 0.9, rz: a, seed: 17 + sp + sz * 2, jitter: 0.1 });
       }
     }
-    parts.push(part(new THREE.CylinderGeometry(15, 15, 4, 10, 1), '#8a6235', 46, 14, 36, Math.PI / 2, 0.5, 0.45));
-    parts.push(part(new THREE.BoxGeometry(70, 6, 6), '#966238', 66, 28, -12, 0, 0.2, 0.25));
-    parts.push(part(new THREE.BoxGeometry(70, 6, 6), '#966238', 66, 28, 12, 0, -0.2, 0.25));
-    parts.push(part(new THREE.BoxGeometry(8, 8, 30), '#7a5330', 98, 24, 0));
-    parts.push(part(new THREE.BoxGeometry(30, 24, 28), '#b98a52', 16, 12, 44, 0.15, 0.5, 0.1));
-    parts.push(part(new THREE.BoxGeometry(24, 18, 22), '#a9793f', 32, 9, -46, 0.2, -0.4, 0.1));
-    parts.push(part(new THREE.DodecahedronGeometry(12, 0), '#c9ad6a', -14, 12, 44, 0.2, 0.6, 0.1, 1.2, 0.8, 1.0));
-    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#d9c27c', 8, 8, 58, 0.3, 0.2, 0.2));
-    for (let k = 0; k < 4; k++) {
-      parts.push(part(new THREE.ConeGeometry(4, 16, 4, 1), '#d9bd60', 22 + k * 8, 6, 52 - k * 9, 0.4, k, 0.2));
+    // A wheel fallen off the right axle, lying against the cart.
+    kRock(k, 'metal', 58, 14, 34, 16.2, 16.2, 1.8, '#5b5245', 21, { rotX: 1.25, rotY: 0.5, rotZ: 0.3, lump: 0.03, smooth: true, segW: 10, segH: 4, top: '#8a8172', bottom: '#2f2b24' });
+    kRock(k, 'timber', 58, 14, 34, 14.2, 14.2, 3.2, '#8a6235', 22, { rotX: 1.25, rotY: 0.5, rotZ: 0.3, lump: 0.04, smooth: true, segW: 10, segH: 4, top: '#b8854c', bottom: '#5f3e1c' });
+    // Broken draught shafts resting on the ground.
+    kPost(k, 'timber', 28, 31, 10, 104, 22, 18, 3.6, 2.4, '#966238', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 23, hi: '#c89658', lo: '#5f3e1e' });
+    kKnob(k, 'timber', 104, 22, 18, 2.7, '#b8854c', { ry: 2.7, rz: 2.7, lump: 0.1, seed: 231, top: '#d8a66a', bottom: '#54351a' });
+    kPost(k, 'timber', 28, 31, -10, 104, 22, -18, 3.6, 2.4, '#966238', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 24, hi: '#c89658', lo: '#5f3e1e' });
+    kKnob(k, 'timber', 104, 22, -18, 2.7, '#b8854c', { ry: 2.7, rz: 2.7, lump: 0.1, seed: 241, top: '#d8a66a', bottom: '#54351a' });
+    kPost(k, 'timber', 90, 9, -12, 108, 12, 12, 3.4, 2.8, '#7a5330', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 25, hi: '#a4763f', lo: '#4a3014' });
+    kKnob(k, 'timber', 90, 9, -12, 3.1, '#966238', { ry: 3.1, rz: 3.1, lump: 0.1, seed: 251, top: '#b8854c', bottom: '#4a3014' });
+    kKnob(k, 'timber', 108, 12, 12, 2.8, '#966238', { ry: 2.8, rz: 2.8, lump: 0.1, seed: 252, top: '#b8854c', bottom: '#4a3014' });
+    // Spilled cargo crates and hay.
+    kBlock(k, 'timber', 16, 12, 44, 30, 24, 28, '#b98a52', { chamfer: 4.6, rx: 0.15, ry: 0.5, rz: 0.1, seed: 31, jitter: 0.24, topHex: '#d8aa6a', botHex: '#6f4e26' });
+    kBlock(k, 'timber', 32, 9, -46, 24, 18, 22, '#a9793f', { chamfer: 4.2, rx: 0.2, ry: -0.4, rz: 0.1, seed: 32, jitter: 0.22, topHex: '#c8965a', botHex: '#6f4e26' });
+    kRock(k, 'thatch', -14, 13, 44, 15, 11, 12, '#c9ad6a', 33, { rotX: 0.2, rotY: 0.6, rotZ: 0.1, lump: 0.28, segW: 5, segH: 3, top: '#e6c986', bottom: '#9a7c3a' });
+    kRock(k, 'thatch', 8, 8, 58, 10, 8, 10, '#d9c27c', 34, { rotX: 0.3, rotY: 0.2, rotZ: 0.2, lump: 0.28, segW: 5, segH: 3, top: '#f2dc94', bottom: '#a8893c' });
+    for (let i = 0; i < 4; i++) {
+      const bx = 22 + i * 8, bz = 52 - i * 9;
+      kPost(k, 'thatch', bx, 4, bz, bx + 3, 18 + (i % 2) * 4, bz + 3, 4.2, 1.2, '#d9bd60', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 35 + i, hi: '#f2dc94', lo: '#9a7c3a' });
+      kKnob(k, 'thatch', bx + 3, 18 + (i % 2) * 4, bz + 3, 1.4, '#f0d888', { ry: 1.5, rz: 1.4, lump: 0.1, seed: 351 + i, top: '#fff4bc', bottom: '#c0a052' });
     }
-    parts.push(part(new THREE.BoxGeometry(30, 5, 22), MOSS_A, -34, 32, 14, 0.1, 0.3, 0.08));
-    parts.push(part(new THREE.BoxGeometry(22, 4, 16), MOSS_B, 18, 39, -22, 0.1, 0.5, 0.06));
-    tileColors(parts, ['#c9ad6a', '#d9c27c', '#d9bd60'], 'thatch');
-    return mergeParts(parts, 'timber');
+    kMoss(k, -34, 38, 14, 15, 4, 12, 41);
+    kMoss(k, 18, 42, -22, 12, 3.6, 9, 42);
+    kTuft(k, 44, 8, 30, 1.5, 13, 43);
+    return k.build();
   }
 
   // ---- roadside stone arch -------------------------------------------------
   function buildRoadArch() {
-    const parts = [];
-    const stone = ['#b3ab93', '#a59d86', '#c6bea2', '#978f79'];
+    const k = new ArchKit('stone', 541);
+    const springY = 196, archR = 96;
     for (let side = -1; side <= 1; side += 2) {
       const px = side * 104;
-      parts.push(part(new THREE.BoxGeometry(38, 40, 44), stone[1], px, 20, 0));
-      parts.push(part(new THREE.BoxGeometry(30, 8, 36), stone[2], px, 43, 0));
-      parts.push(part(new THREE.BoxGeometry(28, 130, 30), stone[0], px, 110, 0));
-      parts.push(part(new THREE.BoxGeometry(20, 20, 22), stone[3], px, 180, 0));
-      parts.push(part(new THREE.BoxGeometry(34, 10, 36), stone[2], px, 192, 0));
-      parts.push(part(new THREE.BoxGeometry(28, 7, 30), MOSS_A, px, 199, 0, 0.1, 0.3, 0.1));
-      parts.push(part(new THREE.BoxGeometry(16, 5, 18), MOSS_B, px, 14, 14, 0.1, 0.4, 0.1));
-      parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', px + side * 12, 8, 22, 0.3, 0.7, 0.2));
+      // Rounded stepped plinth, pedestal ring and fluted shaft.
+      kBlock(k, 'stone', px, 20, 0, 42, 40, 46, '#a59d86', { chamfer: 6, seed: 1 + side, jitter: 0.28, topHex: '#c8bea2', botHex: '#6f6755' });
+      kBlock(k, 'stone', px, 43, 0, 32, 8, 38, '#c6bea2', { chamfer: 2.8, seed: 3 + side, jitter: 0.2, topHex: '#e2d6b8', botHex: '#8f8672' });
+      kPost(k, 'stone', px, 47, 0, px, 178, 0, 15.4, 12.4, '#b3ab93', { sides: 8, ridges: 1, ridgeAmp: 0.028, phase: 0.6, seed: 5 + side, hi: '#e0d6b8', lo: '#7f7660' });
+      kPost(k, 'stone', px, 174, 0, px, 191, 0, 15.8, 15.4, '#978f79', { sides: 8, ridges: 1, ridgeAmp: 0.02, seed: 7 + side, hi: '#c2b89b', lo: '#6f6755' });
+      kBlock(k, 'stone', px, 196, 0, 36, 10, 38, '#c6bea2', { chamfer: 3.4, seed: 9 + side, jitter: 0.24, topHex: '#e2d6b8', botHex: '#8f8672' });
+      // Moss caps, creeping patches and grass on the piers.
+      kMoss(k, px, 201, 0, 16, 3.8, 16, 11 + side);
+      kMoss(k, px, 96, 18, 7.5, 20, 4.6, 13 + side, { rotZ: 0.05 });
+      kMoss(k, px, 16, 20, 8, 4.2, 6, 15 + side, { rotY: 0.4 * side });
+      kTuft(k, px + side * 10, 10, 26, 1.2, 13, 17 + side);
+      kRock(k, 'stone', px + side * 13, 8, 22, 8, 7, 8, '#b8ad96', 19 + side, { lump: 0.32, rotY: 0.4 * side, top: '#d8ccb0', bottom: '#7a715e' });
     }
-    const archR = 104;
-    const springY = 196;
-    const nBlocks = 11;
-    for (let k = 0; k < nBlocks; k++) {
-      const a = (k + 0.5) / nBlocks * Math.PI;
-      const cx = Math.cos(a) * archR;
-      const cy = springY + Math.sin(a) * archR;
-      const col = (k === 5) ? '#d2c8aa' : stone[k % stone.length];
-      const w = (k === 5) ? 30 : 24;
-      parts.push(part(new THREE.BoxGeometry(w, 26, 36), col, cx, cy, 0, 0, 0, a + Math.PI / 2));
-      if (k === 3 || k === 5 || k === 7) {
-        parts.push(part(new THREE.BoxGeometry(w - 4, 6, 30), MOSS_A, cx, cy + 10, 0, 0, 0, a + Math.PI / 2));
+    // Arched span with true curved voussoirs, stone key block and moss shoulders.
+    kArch(k, 'stone', 0, springY, 0, 84, 108, 36, ['#b3ab93', '#a59d86', '#c6bea2', '#978f79', '#b3ab93', '#d2c8aa', '#a59d86', '#c6bea2', '#978f79', '#b3ab93', '#c6bea2'], { a0: 0, a1: Math.PI, count: 11, segs: 1, frontShade: 1.05 });
+    // Crown keystone projecting proud of the ring.
+    kBlock(k, 'stone', 0, springY + archR + 1, 0, 30, 34, 41, '#d9cfb0', { chamfer: 4.4, seed: 31, jitter: 0.24, topHex: '#efe2bf', botHex: '#978f79' });
+    kMoss(k, 0, springY + archR + 19, 0, 13, 3.4, 13, 33);
+    kTuft(k, 6, springY + archR + 21, 8, 0.4, 13, 34);
+    // Moss on the voussoir shoulders and ivy trailing down the faces.
+    for (let w = 0; w < 11; w++) {
+      if (w === 3 || w === 7) {
+        const a = (w + 0.5) / 11 * Math.PI;
+        const mx = Math.cos(a) * 108, my = springY + Math.sin(a) * 108;
+        kMoss(k, mx, my + 1.5, 0, 11, 3.6, 12, 35 + w, { rotZ: Math.cos(a) * 0.25 });
+        kTuft(k, mx - 2, my + 4, 10, 0.7, 12, 37 + w);
       }
     }
-    parts.push(part(new THREE.BoxGeometry(7, 42, 5), MOSS_B, -68, 240, 20));
-    parts.push(part(new THREE.BoxGeometry(6, 30, 5), MOSS_C, -60, 228, -22));
-    parts.push(part(new THREE.BoxGeometry(8, 36, 5), MOSS_B, 72, 248, 22));
-    parts.push(part(new THREE.DodecahedronGeometry(10, 0), '#b3ab93', -128, 12, 18, 0.2, 0.5, 0.1));
-    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#a59d86', 132, 11, -20, 0.3, 0.9, 0.2));
-    return mergeParts(parts, 'stone');
+    kIvy(k, -68, 274, 20, 46, 0.12, 39, 8);
+    kIvy(k, -60, 264, -22, 36, -0.08, 40, 7);
+    kIvy(k, 70, 271, 21, 40, -0.1, 41, 8);
+    // Rubble around the footings.
+    kRock(k, 'stone', -128, 12, 18, 10, 9, 10, '#b3ab93', 43, { rotX: 0.2, rotY: 0.5, rotZ: 0.1, lump: 0.3, top: '#d8ccb0', bottom: '#7a715e' });
+    kRock(k, 'stone', 132, 11, -20, 9, 8, 9, '#a59d86', 44, { rotX: 0.3, rotY: 0.9, rotZ: 0.2, lump: 0.3, top: '#c9bea4', bottom: '#716854' });
+    kRock(k, 'stone', -114, 8, -26, 6, 5, 6, '#c6bea2', 45, { rotX: 0.2, rotY: 0.3, rotZ: 0.1, lump: 0.3 });
+    kMoss(k, -128, 20, 18, 7, 3, 7, 46);
+    kTuft(k, 128, 19, -20, 1.6, 14, 47);
+    return k.build();
   }
 
   // ---- hay bale ------------------------------------------------------------
   function buildHayBale() {
-    const parts = [];
-    const straw = ['#dcbf62', '#e9cf74', '#c9ad50', '#d4b455'];
-    parts.push(part(new THREE.BoxGeometry(50, 24, 34), straw[0], 0, 15, 0));
-    parts.push(part(new THREE.BoxGeometry(46, 10, 30), straw[1], 0, 27, 0, 0.02, 0.05, 0.02));
-    parts.push(part(new THREE.CylinderGeometry(11, 11, 10, 8, 1), straw[2], -25, 16, 0, 0, 0, Math.PI / 2));
-    parts.push(part(new THREE.CylinderGeometry(11, 11, 10, 8, 1), straw[3], 25, 16, 0, 0, 0, Math.PI / 2));
-    parts.push(part(new THREE.BoxGeometry(5, 26, 35), '#8a6a3a', -13, 16, 0));
-    parts.push(part(new THREE.BoxGeometry(5, 26, 35), '#8a6a3a', 13, 16, 0));
-    parts.push(part(new THREE.BoxGeometry(52, 3, 36), '#a9854a', 0, 29, 0));
-    const tufts = [[-20, 34, 8, 0.2], [8, 36, -6, -0.3], [22, 31, 12, 0.4], [-6, 10, 20, 0.3]];
-    for (let k = 0; k < tufts.length; k++) {
-      const t = tufts[k];
-      parts.push(part(new THREE.ConeGeometry(4.5, 18, 4, 1), straw[(k + 2) % straw.length], t[0], t[1], t[2], 0.3, t[3], 0.2));
+    const k = new ArchKit('thatch', 551);
+    // Straw skirt at ground level and the rounded main bale.
+    kBlock(k, 'thatch', 0, 2.6, 0, 54, 5.2, 38, '#b39a4a', { chamfer: 2.4, seed: 1, jitter: 0.3, topHex: '#d4b967', botHex: '#7d682c' });
+    kBlock(k, 'thatch', 0, 15, 0, 50, 24, 34, '#dcbf62', { chamfer: 8, seed: 2, jitter: 0.46, topHex: '#f4dc8a', botHex: '#a8893c' });
+    kBlock(k, 'thatch', 0, 27.5, 0, 46, 9, 30, '#e9cf74', { chamfer: 4.4, rx: 0.02, ry: 0.05, rz: 0.02, seed: 3, jitter: 0.34, topHex: '#fff0a6', botHex: '#bda250' });
+    // Bulging rounded straw ends.
+    kKnob(k, 'thatch', -26.5, 16, 0, 6.2, '#c9ad50', { ry: 11, rz: 12.2, lump: 0.12, smooth: true, segW: 6, segH: 4, seed: 5, top: '#ecd076', bottom: '#8f752d' });
+    kKnob(k, 'thatch', 26.5, 16, 0, 6.2, '#d4b455', { ry: 11, rz: 12.2, lump: 0.12, smooth: true, segW: 6, segH: 4, seed: 6, top: '#f0d686', bottom: '#93792f' });
+    // Binding straps with buckles and knots.
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kBlock(k, 'timber', sx * 13, 15.5, 0, 5.4, 27, 36, '#8a6a3a', { chamfer: 2.4, seed: 7 + sx, jitter: 0.2, topHex: '#b09060', botHex: '#54401f' });
+      kBlock(k, 'metal', sx * 13, 21, 17.8, 5.2, 7, 2.8, '#7d7660', { chamfer: 0.9, seed: 9 + sx, jitter: 0.1, topHex: '#a9a08a', botHex: '#403b30' });
+      kKnob(k, 'metal', sx * 13, 21, 19.2, 1.5, '#d9d2b8', { rz: 0.9, seed: 11 + sx, top: '#f6efd4', bottom: '#8a8170' });
+      kKnob(k, 'timber', sx * 13, 28.6, 7, 2.8, '#6f5332', { ry: 2.4, rz: 2.8, lump: 0.12, seed: 13 + sx, top: '#9a7a4a', bottom: '#3f2c14' });
     }
-    parts.push(part(new THREE.BoxGeometry(34, 16, 24), straw[1], 4, 38, -2, 0.04, 0.3, 0.16));
-    parts.push(part(new THREE.BoxGeometry(4, 17, 25), '#8a6a3a', 4, 38, -2, 0.04, 0.3, 0.16));
-    parts.push(part(new THREE.DodecahedronGeometry(5, 0), '#e8d28a', -8, 48, 2, 0.3, 0.6, 0.2));
-    parts.push(part(new THREE.BoxGeometry(26, 4, 20), MOSS_A, -10, 5, 12, 0.1, 0.3, 0.1));
-    return mergeParts(parts, 'thatch');
+    kBlock(k, 'thatch', 0, 32.4, 0, 52, 3.2, 36, '#a9854a', { chamfer: 1.4, seed: 15, jitter: 0.2, topHex: '#c8a468', botHex: '#6f5430' });
+    // Straw tufts poking out of the bale.
+    kPost(k, 'thatch', -20, 32, 8, -23.5, 48, 10.5, 4.4, 1.3, '#c9ad50', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 17, hi: '#ecd076', lo: '#8f752d' });
+    kKnob(k, 'thatch', -23.5, 48, 10.5, 1.4, '#ecd076', { ry: 1.6, rz: 1.4, lump: 0.1, seed: 171, top: '#fff0a6', bottom: '#bda250' });
+    kPost(k, 'thatch', 8, 34, -6, 11.5, 50, -8.5, 4.6, 1.3, '#e9cf74', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 18, hi: '#fff0a6', lo: '#bda250' });
+    kKnob(k, 'thatch', 11.5, 50, -8.5, 1.4, '#fff0a6', { ry: 1.6, rz: 1.4, lump: 0.1, seed: 181, top: '#fff8d0', bottom: '#d4b866' });
+    kPost(k, 'thatch', 22, 31, 12, 25.5, 44.5, 14, 4.2, 1.2, '#d4b455', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 19, hi: '#f0d686', lo: '#93792f' });
+    kKnob(k, 'thatch', 25.5, 44.5, 14, 1.3, '#f0d686', { ry: 1.5, rz: 1.3, lump: 0.1, seed: 191, top: '#fff0a6', bottom: '#bda250' });
+    kPost(k, 'thatch', -6, 11, 20, -4.5, 23, 24.5, 4, 1.1, '#dcbf62', { sides: 4, ridges: 0, ridgeAmp: 0, seed: 20, hi: '#f4dc8a', lo: '#a8893c' });
+    kKnob(k, 'thatch', -4.5, 23, 24.5, 1.2, '#f4dc8a', { ry: 1.4, rz: 1.2, lump: 0.1, seed: 201, top: '#fff8d0', bottom: '#c0a052' });
+    for (let i = 0; i < 3; i++) {
+      const bx = -12 + i * 14;
+      kPost(k, 'thatch', bx, 30.6, 4, bx + 2.2, 38 + i * 1.6, 6, 2.2, 0.9, '#f2dc94', { sides: 3, ridges: 0, ridgeAmp: 0, seed: 21 + i, hi: '#fff4bc', lo: '#c0a052' });
+      kKnob(k, 'thatch', bx + 2.2, 38 + i * 1.6, 6, 1.0, '#fff4bc', { ry: 1.2, rz: 1.0, lump: 0.1, seed: 211 + i, top: '#fffbe0', bottom: '#d4b866' });
+    }
+    // A second smaller bale perched on top, bound and straw-tufted.
+    kBlock(k, 'thatch', 4, 39, -2, 34, 16, 24, '#e9cf74', { chamfer: 5.4, rx: 0.04, ry: 0.3, rz: 0.16, seed: 25, jitter: 0.4, topHex: '#fff0a6', botHex: '#bda250' });
+    kBlock(k, 'timber', 4, 39, -2, 4.8, 17, 25, '#8a6a3a', { chamfer: 2.2, rx: 0.04, ry: 0.3, rz: 0.16, seed: 26, jitter: 0.18, topHex: '#b09060', botHex: '#54401f' });
+    kKnob(k, 'thatch', -8, 49, 2, 5.4, '#e8d28a', { ry: 4.2, rz: 5.4, lump: 0.24, smooth: false, seed: 27, top: '#f8e8a6', bottom: '#b6a060' });
+    // Moss and grass around the base.
+    kMoss(k, -10, 6.5, 12, 13, 4.2, 11, 31);
+    kMoss(k, 21, 5, -14, 8, 3.4, 7, 32);
+    kTuft(k, -27, 4, 10, 1.2, 12, 33);
+    kTuft(k, 29, 4, -8, 0.7, 11, 34);
+    return k.build();
   }
 
   // ---- stone water trough --------------------------------------------------
   function buildTrough() {
-    const parts = [];
-    parts.push(part(new THREE.BoxGeometry(80, 20, 34), '#9a917d', 0, 10, 0));
-    parts.push(part(new THREE.BoxGeometry(72, 3, 26), '#4ea6dc', 0, 20.5, 0));
-    parts.push(part(new THREE.BoxGeometry(68, 1.2, 22), '#7fcbee', 0, 22.2, 0));
-    parts.push(part(new THREE.BoxGeometry(86, 6, 7), '#b3ab93', 0, 21, 16));
-    parts.push(part(new THREE.BoxGeometry(86, 6, 7), '#b3ab93', 0, 21, -16));
-    parts.push(part(new THREE.BoxGeometry(8, 24, 38), '#a59d86', -40, 13, 0));
-    parts.push(part(new THREE.BoxGeometry(8, 24, 38), '#a59d86', 40, 13, 0));
-    parts.push(part(new THREE.BoxGeometry(30, 4, 26), MOSS_A, -18, 22, 0, 0.1, 0.2, 0.05));
-    parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#8f8672', -44, 6, 18, 0.2, 0.5, 0.1));
-    parts.push(part(new THREE.DodecahedronGeometry(6, 0), '#b8ad96', 42, 6, -18, 0.3, 0.8, 0.2));
-    tileColors(parts, ['#4ea6dc', '#7fcbee'], 'paint');
-    return mergeParts(parts, 'stone');
+    const k = new ArchKit('stone', 561);
+    // Rounded stone trough body with chamfered worn edges.
+    kBlock(k, 'stone', 0, 10, 0, 80, 20, 34, '#9a917d', { chamfer: 6, seed: 1, jitter: 0.28, topHex: '#c0b69c', botHex: '#6f6755' });
+    // Rounded rim rails capping the basin, and carved end piers.
+    for (let sz = -1; sz <= 1; sz += 2) {
+      kBlock(k, 'stone', 0, 21.8, sz * 16, 86, 6.6, 7.6, '#b3ab93', { chamfer: 2.4, seed: 3 + sz, jitter: 0.22, topHex: '#d6ccb0', botHex: '#7f7660' });
+    }
+    for (let sx = -1; sx <= 1; sx += 2) {
+      kBlock(k, 'stone', sx * 40, 13, 0, 8, 26, 40, '#a59d86', { chamfer: 3.4, seed: 5 + sx, jitter: 0.22, topHex: '#c9bea4', botHex: '#6f6755' });
+      kKnob(k, 'stone', sx * 40, 26.2, 0, 4.4, '#c6bea2', { ry: 2.2, rz: 5.2, lump: 0.16, seed: 7 + sx, top: '#e2d6b8', bottom: '#8f8672' });
+    }
+    // Water held between the rim rails, with bright ripples and glints.
+    kKnob(k, 'paint', 0, 21.4, 0, 34.4, '#4ea6dc', { ry: 2.6, rz: 12.4, lump: 0.01, smooth: true, segW: 10, segH: 3, seed: 9, top: '#6fc4ec', bottom: '#2c7fb4' });
+    kKnob(k, 'paint', 0, 23.4, 0, 28, '#7fcbee', { ry: 1.4, rz: 9, lump: 0.01, smooth: true, segW: 8, segH: 2, seed: 10, top: '#b8e6f8', bottom: '#5fb8e4' });
+    kKnob(k, 'paint', -10, 24.2, 1, 12, '#a8e0f4', { ry: 1.1, rz: 4.6, lump: 0.01, smooth: true, segW: 6, segH: 2, seed: 11, top: '#e0f6ff', bottom: '#8fd2ec' });
+    kKnob(k, 'paint', 16, 24.1, -2, 8, '#a8e0f4', { ry: 1, rz: 3.4, lump: 0.01, smooth: true, segW: 6, segH: 2, seed: 12, top: '#e0f6ff', bottom: '#8fd2ec' });
+    // Moss patches on the rim, body and end piers, and grass at the footings.
+    kMoss(k, -18, 24.2, 14.6, 12, 3, 4.2, 14);
+    kMoss(k, 24, 24, -14.6, 8, 2.6, 3.8, 15);
+    kMoss(k, -30, 18.4, 17, 9, 3.2, 3, 16, { rotY: 0.3 });
+    kMoss(k, 34, 12, 17, 6, 8, 3, 17, { rotY: -0.2 });
+    kMoss(k, -40, 24.6, 8, 4.4, 2, 4, 18);
+    kTuft(k, -32, 22, 17.5, 1.2, 11, 19);
+    kTuft(k, 36, 22, -17.5, 0.7, 10, 20);
+    // Rubble rocks and grass tufts around the trough.
+    kRock(k, 'stone', -47, 7, 19, 7.4, 6.6, 7, '#8f8672', 21, { rotX: 0.2, rotY: 0.5, rotZ: 0.1, lump: 0.32, top: '#b6ab94', bottom: '#5e5646' });
+    kRock(k, 'stone', 44, 6, -19, 6.2, 5.6, 6, '#b8ad96', 22, { rotX: 0.3, rotY: 0.8, rotZ: 0.2, lump: 0.32, top: '#dad0b8', bottom: '#7a715e' });
+    kRock(k, 'stone', 44, 9, 14, 4.6, 4.2, 4.6, '#9a917d', 23, { lump: 0.3 });
+    kTuft(k, -50, 13, 19, 0.7, 12, 24);
+    kTuft(k, 48, 12, -19, 1.5, 11, 25);
+    kTuft(k, -41, 9, -17, 1.9, 12, 26);
+    return k.build();
   }
 
   // ---- fishing dock --------------------------------------------------------
   // Local +X points from the water's edge toward shore; the pier deck runs
   // along local -X out over the water with landing steps descending to sand.
   function buildFishingDock() {
-    const parts = [];
+    const k = new ArchKit('timber', 571);
     const plankCols = ['#c99a5f', '#b98a52', '#d4a76c', '#ad7c46', '#c2935a', '#d1a266'];
     const deckX0 = -150, deckX1 = -2;
     const deckLen = deckX1 - deckX0;
     const halfW = 24;
-    parts.push(part(new THREE.BoxGeometry(deckLen + 6, 8, 10), '#6b4423', (deckX0 + deckX1) / 2, -2.0, -18));
-    parts.push(part(new THREE.BoxGeometry(deckLen + 6, 8, 10), '#7a4e28', (deckX0 + deckX1) / 2, -2.0, 0));
-    parts.push(part(new THREE.BoxGeometry(deckLen + 6, 8, 10), '#6b4423', (deckX0 + deckX1) / 2, -2.0, 18));
-    for (let k = 0; k < 6; k++) {
-      const jx = deckX0 + 12 + k * 24;
-      parts.push(part(new THREE.BoxGeometry(8, 6, 50), '#8a5a30', jx, -2.4, 0));
+    // Rounded log stringers running under the deck, and cross joists.
+    kPost(k, 'timber', deckX0 - 3, -2.0, -18, deckX1 + 3, -2.0, -18, 4.8, 4.8, '#6b4423', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 1, hi: '#9a6e40', lo: '#3f2812' });
+    kKnob(k, 'timber', deckX0 - 3, -2.0, -18, 4.8, '#8a5a30', { ry: 4.8, rz: 4.8, lump: 0.1, seed: 101, top: '#b4854e', bottom: '#3f2812' });
+    kKnob(k, 'timber', deckX1 + 3, -2.0, -18, 4.8, '#8a5a30', { ry: 4.8, rz: 4.8, lump: 0.1, seed: 102, top: '#b4854e', bottom: '#3f2812' });
+    kPost(k, 'timber', deckX0 - 3, -2.0, 0, deckX1 + 3, -2.0, 0, 4.8, 4.8, '#7a4e28', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 2, hi: '#a4763f', lo: '#4a3014' });
+    kKnob(k, 'timber', deckX0 - 3, -2.0, 0, 4.8, '#8a5a30', { ry: 4.8, rz: 4.8, lump: 0.1, seed: 103, top: '#b4854e', bottom: '#3f2812' });
+    kKnob(k, 'timber', deckX1 + 3, -2.0, 0, 4.8, '#8a5a30', { ry: 4.8, rz: 4.8, lump: 0.1, seed: 104, top: '#b4854e', bottom: '#3f2812' });
+    kPost(k, 'timber', deckX0 - 3, -2.0, 18, deckX1 + 3, -2.0, 18, 4.8, 4.8, '#6b4423', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 3, hi: '#9a6e40', lo: '#3f2812' });
+    kKnob(k, 'timber', deckX0 - 3, -2.0, 18, 4.8, '#8a5a30', { ry: 4.8, rz: 4.8, lump: 0.1, seed: 105, top: '#b4854e', bottom: '#3f2812' });
+    kKnob(k, 'timber', deckX1 + 3, -2.0, 18, 4.8, '#8a5a30', { ry: 4.8, rz: 4.8, lump: 0.1, seed: 106, top: '#b4854e', bottom: '#3f2812' });
+    for (let i = 0; i < 6; i++) {
+      const jx = deckX0 + 12 + i * 24;
+      kPost(k, 'timber', jx, -2.4, -25, jx, -2.4, 25, 3.8, 3.8, '#8a5a30', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 4 + i, hi: '#b4854e', lo: '#4a3014' });
+      kKnob(k, 'timber', jx, -2.4, -25, 3.8, '#966238', { ry: 3.8, rz: 3.8, lump: 0.1, seed: 110 + i, top: '#c09054', bottom: '#4a3014' });
+      kKnob(k, 'timber', jx, -2.4, 25, 3.8, '#966238', { ry: 3.8, rz: 3.8, lump: 0.1, seed: 120 + i, top: '#c09054', bottom: '#4a3014' });
     }
+    // Rounded deck planks with gaps between rows and little worn strips.
     const nRows = 14;
     const rowW = deckLen / nRows;
     for (let i = 0; i < nRows; i++) {
       const cx = deckX0 + i * rowW + rowW / 2;
       const col = plankCols[(i * 5 + 3) % plankCols.length];
-      parts.push(part(new THREE.BoxGeometry(rowW - 1.2, 4.5, halfW * 2), col, cx, 3.75, 0));
+      kBlock(k, 'timber', cx, 3.75, 0, rowW - 1.2, 4.5, halfW * 2, col, { chamfer: 1.8, seed: 10 + i, jitter: 0.24, topHex: colScaleHex(col, 1.12), botHex: colScaleHex(col, 0.76) });
       if (i % 3 === 1) {
-        parts.push(part(new THREE.BoxGeometry(rowW - 5, 0.8, 6), '#8f6a3d', cx - 0.5, 6.1, (i % 2 ? 14 : -14)));
+        kBlock(k, 'timber', cx - 0.5, 6.2, (i % 2 ? 14 : -14), 5.8, 0.9, 5.8, '#8f6a3d', { chamfer: 0.4, seed: 20 + i, jitter: 0.12, topHex: '#b98f5c' });
       }
     }
-    parts.push(part(new THREE.BoxGeometry(deckLen, 8, 8), '#966238', (deckX0 + deckX1) / 2, 4.5, -halfW));
-    parts.push(part(new THREE.BoxGeometry(deckLen, 8, 8), '#966238', (deckX0 + deckX1) / 2, 4.5, halfW));
-    parts.push(part(new THREE.BoxGeometry(deckLen, 3, 9), '#b8854c', (deckX0 + deckX1) / 2, 8.8, -halfW));
-    parts.push(part(new THREE.BoxGeometry(deckLen, 3, 9), '#b8854c', (deckX0 + deckX1) / 2, 8.8, halfW));
+    // Curb logs along both deck edges with rounded end caps and top rails.
+    for (let sz = -1; sz <= 1; sz += 2) {
+      const ez = sz * halfW;
+      kPost(k, 'timber', deckX0, 4.5, ez, deckX1, 4.5, ez, 4.3, 4.3, '#966238', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 30 + sz, hi: '#c09054', lo: '#54351a' });
+      kKnob(k, 'timber', deckX0, 4.5, ez, 4.4, '#b8854c', { ry: 4.4, rz: 4.4, lump: 0.1, seed: 32 + sz, top: '#d8a66a', bottom: '#6f4a24' });
+      kKnob(k, 'timber', deckX1, 4.5, ez, 4.4, '#b8854c', { ry: 4.4, rz: 4.4, lump: 0.1, seed: 34 + sz, top: '#d8a66a', bottom: '#6f4a24' });
+      kPost(k, 'timber', -140, 9.0, ez, -4, 9.0, ez, 2.7, 2.7, '#b8854c', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 36 + sz, hi: '#d8a66a', lo: '#6f4a24' });
+    }
+    // Timber piles driven into the bed with mossy collars and iron-banded tops.
     const pileXs = [-142, -110, -78, -46, -16];
     for (let pi = 0; pi < pileXs.length; pi++) {
       const px = pileXs[pi];
       for (let sz = -1; sz <= 1; sz += 2) {
         const pz = sz * (halfW - 3);
-        parts.push(part(new THREE.CylinderGeometry(5.5, 7, 66, 6, 1), '#6b4423', px, -27, pz));
-        parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 4, 6, 1), '#a4763f', px, 6, pz));
+        kPost(k, 'timber', px, -60, pz, px, 8.2, pz, 7, 5.6, '#6b4423', { sides: 6, ridges: 1, ridgeAmp: 0.05, bulge: 0.3, seed: 40 + pi * 2 + sz, hi: '#a08050', lo: '#3f2812' });
+        kPost(k, 'timber', px, 4.2, pz, px, 7.2, pz, 6.6, 6.4, '#a4763f', { sides: 6, ridges: 0, seed: 50 + pi, hi: '#c89658', lo: '#6f4a24' });
+        kKnob(k, 'timber', px, 8.4, pz, 6.6, '#b8935c', { ry: 2.6, rz: 6.6, lump: 0.14, seed: 60 + pi * 2 + sz, top: '#d8b47a', bottom: '#6f4a24' });
         if (pi % 2 === 0) {
-          parts.push(part(new THREE.CylinderGeometry(6.5, 6.5, 7, 6, 1), MOSS_A, px, -8, pz, 0, 0.3, 0.05));
+          kMoss(k, px, -8, pz, 7.2, 3.6, 7.2, 70 + pi * 2 + sz);
+          kMoss(k, px, 3.8, pz, 6.9, 2.4, 6.9, 72 + pi * 2 + sz, { rotY: 0.4 });
         }
       }
     }
+    // Chunky rail posts with rounded caps and double rails along the walkway.
     const railXs = [-140, -104, -68, -32, -4];
     for (let ri = 0; ri < railXs.length; ri++) {
       const px = railXs[ri];
       for (let sz = -1; sz <= 1; sz += 2) {
         const pz = sz * (halfW - 3);
-        parts.push(part(new THREE.BoxGeometry(10, 26, 10), '#a4763f', px, 19, pz));
-        parts.push(part(new THREE.BoxGeometry(12, 4, 12), '#c89658', px, 32, pz));
+        kPost(k, 'timber', px, 6.5, pz, px, 32, pz, 4.7, 4.0, '#a4763f', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 80 + ri * 2 + sz, hi: '#c89658', lo: '#6f4a24' });
+        kKnob(k, 'timber', px, 33.4, pz, 4.7, '#c89658', { ry: 4.0, rz: 4.7, lump: 0.1, seed: 90 + ri * 2 + sz, top: '#e6b878', bottom: '#8a6235' });
+        kMoss(k, px, 16 + (ri % 2) * 5, pz + sz * 1.8, 3.6, 5.2, 2.4, 95 + ri * 2 + sz, { rotZ: 0.06 });
       }
     }
-    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#c09054', -72, 29, -(halfW - 3)));
-    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#c09054', -72, 29, halfW - 3));
-    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#b27f44', -72, 20, -(halfW - 3)));
-    parts.push(part(new THREE.BoxGeometry(136, 4.5, 4.5), '#b27f44', -72, 20, halfW - 3));
-    // Dock-head lantern post, rope coil and barrel/bucket.
-    parts.push(part(new THREE.BoxGeometry(14, 58, 14), '#a4763f', -146, 32, halfW - 3));
-    parts.push(part(new THREE.BoxGeometry(30, 5, 5), '#6f4a26', -146, 62, halfW - 3 - 10));
-    parts.push(part(new THREE.BoxGeometry(11, 14, 11), '#ffd98a', -146, 55, halfW - 3 - 24));
-    parts.push(part(new THREE.BoxGeometry(13, 3, 13), '#6f4a26', -146, 63, halfW - 3 - 24));
-    parts.push(part(new THREE.CylinderGeometry(9, 9, 9, 8, 1), '#cfa96c', -128, 8.6, 8));
-    parts.push(part(new THREE.CylinderGeometry(8, 8, 7, 8, 1), '#8a6a3a', -128, 12.5, 8));
-    parts.push(part(new THREE.CylinderGeometry(10, 11, 16, 8, 1), '#93633a', -96, 14, -6));
-    parts.push(part(new THREE.CylinderGeometry(11, 11, 3, 8, 1), '#b4854e', -96, 23, -6));
-    parts.push(part(new THREE.CylinderGeometry(9, 9, 2, 8, 1), '#4ea6dc', -96, 24.5, -6));
+    for (let sz = -1; sz <= 1; sz += 2) {
+      const pz = sz * (halfW - 3);
+      kPost(k, 'timber', -140, 29, pz, -4, 29, pz, 2.5, 2.5, '#c09054', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 100 + sz, hi: '#e0b072', lo: '#7f5a30' });
+      kPost(k, 'timber', -140, 20, pz, -4, 20, pz, 2.5, 2.5, '#b27f44', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 102 + sz, hi: '#d49e62', lo: '#6f4a24' });
+    }
+    // Dock-head lantern post: iron arm, framed glass lantern with a warm core.
+    kBlock(k, 'timber', -146, 8, 21, 13, 10, 13, '#8a5a30', { chamfer: 3.2, seed: 110, jitter: 0.24, topHex: '#b4854e', botHex: '#54351a' });
+    kPost(k, 'timber', -146, 5, 21, -146, 61.5, 21, 6, 4.6, '#a4763f', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 111, hi: '#c89658', lo: '#5f3e1a' });
+    kKnob(k, 'timber', -146, 61.8, 21, 4.8, '#b8935c', { ry: 4.2, rz: 4.8, lump: 0.1, seed: 1111, top: '#d8b47a', bottom: '#6f4a24' });
+    kPost(k, 'metal', -146, 60.5, 22, -146, 60.5, -4.5, 2.6, 2.2, '#6f4a26', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 112, hi: '#9a7a4a', lo: '#3f2812' });
+    kKnob(k, 'metal', -146, 60.5, 22.4, 2.7, '#6f4a26', { ry: 2.7, rz: 2.7, lump: 0.1, seed: 1121, top: '#9a7a4a', bottom: '#3f2812' });
+    kKnob(k, 'metal', -146, 60.5, -4.8, 2.4, '#6f4a26', { ry: 2.4, rz: 2.4, lump: 0.1, seed: 1122, top: '#9a7a4a', bottom: '#3f2812' });
+    kPost(k, 'metal', -146, 60.5, -3.4, -146, 55.6, -3.4, 1.4, 1.2, '#3f3524', { sides: 4, ridges: 0, seed: 113, hi: '#6f5f44', lo: '#1f1a12' });
+    kBlock(k, 'metal', -146, 44.2, -3.4, 12.6, 2.2, 12.6, '#3e3526', { chamfer: 1, seed: 114, topHex: '#5a4e38', botHex: '#1f1a12' });
+    for (let sx = -1; sx <= 1; sx += 2) for (let sz = -1; sz <= 1; sz += 2) {
+      kPost(k, 'metal', -146 + sx * 4.5, 45, -3.4 + sz * 4.5, -146 + sx * 4.5, 55.6, -3.4 + sz * 4.5, 1.4, 1.2, '#3e3526', { sides: 4, ridges: 0, seed: 115 + sx * 2 + sz, hi: '#6f5f44', lo: '#1f1a12' });
+    }
+    for (let sz = -1; sz <= 1; sz += 2) {
+      kBlock(k, 'metal', -146, 50.4, -3.4 + sz * 4.5, 8.6, 1.3, 1.5, '#5a4e38', { chamfer: 0.4, seed: 120 + sz });
+    }
+    kKnob(k, 'paint', -146, 50.6, -3.4, 4.8, '#ffd98a', { ry: 6.2, rz: 4.8, lump: 0.02, smooth: true, segW: 6, segH: 4, seed: 121, top: '#fff3c4', bottom: '#f0a83a' });
+    kBlock(k, 'metal', -146, 57.4, -3.4, 15.6, 4.2, 15.6, '#6f4a26', { chamfer: 2.2, seed: 122, jitter: 0.2, topHex: '#9a7a4a', botHex: '#3f2812' });
+    kKnob(k, 'metal', -146, 60.4, -3.4, 3, '#ffd166', { ry: 3.6, rz: 3, lump: 0.06, seed: 123, top: '#fff0a6', bottom: '#c08a2a' });
+    // Rope coil, banded barrel and water bucket on the deck.
+    kKnob(k, 'cloth', -128, 10.6, 8, 10, '#cfa96c', { ry: 4, rz: 10, lump: 0.05, smooth: true, segW: 8, segH: 3, seed: 130, top: '#ecd096', bottom: '#8a6a3a' });
+    kKnob(k, 'cloth', -128, 12.6, 8, 6.8, '#8a6a3a', { ry: 2, rz: 6.8, lump: 0.04, smooth: true, segW: 6, segH: 2, seed: 131, top: '#b08a50', bottom: '#6f5332' });
+    kPost(k, 'timber', -96, 6.4, -6, -96, 22.6, -6, 10, 10.8, '#93633a', { sides: 8, ridges: 0, bulge: 1.2, seed: 132, hi: '#b4854e', lo: '#54351a' });
+    kPost(k, 'metal', -96, 10.6, -6, -96, 12.4, -6, 10.9, 11.2, '#7d7660', { sides: 8, ridges: 0, seed: 133, hi: '#a9a08a', lo: '#403b30' });
+    kPost(k, 'metal', -96, 21.2, -6, -96, 24, -6, 11.2, 10.6, '#7d7660', { sides: 8, ridges: 0, seed: 134, hi: '#a9a08a', lo: '#403b30' });
+    kKnob(k, 'paint', -96, 24.2, -6, 11.0, '#4ea6dc', { ry: 1.8, rz: 11.0, lump: 0.01, smooth: true, segW: 8, segH: 2, seed: 135, top: '#8fd2ec', bottom: '#2c7fb4' });
+    kKnob(k, 'paint', -98, 25, -7, 4.2, '#a8e0f4', { ry: 0.9, rz: 4.2, lump: 0.01, smooth: true, segW: 5, segH: 2, seed: 136, top: '#e0f6ff', bottom: '#8fd2ec' });
     // Shore landing steps descending to the sand at local +X.
     const stepXs = [7, 16, 25, 34];
     for (let si = 0; si < stepXs.length; si++) {
       const sx = stepXs[si];
       const top = 6.0 - si * 1.0;
-      parts.push(part(new THREE.BoxGeometry(11, 4, 60), si % 2 ? '#b98a52' : '#c99a5f', sx, top - 2, 0));
-      parts.push(part(new THREE.BoxGeometry(11, 6, 6), '#966238', sx, top - 4, 30));
-      parts.push(part(new THREE.BoxGeometry(11, 6, 6), '#966238', sx, top - 4, -30));
+      const col = si % 2 ? '#b98a52' : '#c99a5f';
+      kBlock(k, 'timber', sx, top - 2, 0, 11, 4, 60, col, { chamfer: 2.1, seed: 140 + si, jitter: 0.24, topHex: colScaleHex(col, 1.12), botHex: colScaleHex(col, 0.76) });
+      kBlock(k, 'timber', sx, top - 4.4, 30, 11, 6.2, 7, '#966238', { chamfer: 2.1, seed: 145 + si, jitter: 0.22, topHex: '#b8854c', botHex: '#54351a' });
+      kBlock(k, 'timber', sx, top - 4.4, -30, 11, 6.2, 7, '#966238', { chamfer: 2.1, seed: 147 + si, jitter: 0.22, topHex: '#b8854c', botHex: '#54351a' });
+      kKnob(k, 'timber', sx - 3.2, top - 1.3, 18, 1.6, '#8a6235', { ry: 1.2, rz: 1.6, lump: 0.1, seed: 149 + si });
+      kKnob(k, 'timber', sx - 3.2, top - 1.3, -18, 1.6, '#8a6235', { ry: 1.2, rz: 1.6, lump: 0.1, seed: 151 + si });
+      if (si % 2 === 0) kMoss(k, sx + 2, top + 0.6, 24, 4.6, 2.4, 4, 155 + si);
     }
     for (let sz = -1; sz <= 1; sz += 2) {
-      parts.push(part(new THREE.BoxGeometry(14, 38, 14), '#a4763f', 5, 12, sz * 34));
-      parts.push(part(new THREE.BoxGeometry(16, 5, 16), '#c89658', 5, 32, sz * 34));
+      kPost(k, 'timber', 5, -12, sz * 34, 5, 31.5, sz * 34, 6.4, 5.2, '#a4763f', { sides: 6, ridges: 1, ridgeAmp: 0.05, seed: 160 + sz, hi: '#c89658', lo: '#5f3e1a' });
+      kKnob(k, 'timber', 5, 33, sz * 34, 6.4, '#c89658', { ry: 4, rz: 6.4, lump: 0.1, seed: 162 + sz, top: '#e6b878', bottom: '#8a6235' });
+      kMoss(k, 5, 25, sz * 34, 5.8, 4.6, 5.8, 164 + sz);
     }
-    parts.push(part(new THREE.DodecahedronGeometry(10, 0), '#a49c87', -6, -2, 0, 0.2, 0.6, 0.1, 1.2, 0.9, 1.0));
-    tileColors(parts, ['#ffd98a', '#4ea6dc'], 'paint');
-    return mergeParts(parts, 'timber');
+    kRock(k, 'stone', -6, 1.5, 0, 12, 9, 10, '#a49c87', 170, { rotX: 0.2, rotY: 0.6, rotZ: 0.1, lump: 0.32, top: '#c8bea4', bottom: '#716854' });
+    kMoss(k, -9, 8, 3, 7, 2.8, 5, 171);
+    kTuft(k, -12, 8, -6, 1.1, 11, 172);
+    return k.build();
   }
 
   // ---- hilltop lookout ruin ------------------------------------------------
   // Stepped stone plinth ringed by six broken wall segments (a doorway gap
   // faces local -X) around a central ember pedestal and a tall pennant pole.
   function buildLookoutRuin() {
-    const parts = [];
+    const k = new ArchKit('stone', 581);
     const stone = ['#a49c87', '#b8ad96', '#8f8672', '#c6bea2'];
-    // Stepped circular plinth.
-    parts.push(part(new THREE.CylinderGeometry(104, 108, 10, 12, 1), '#9a937d', 0, 5, 0));
-    parts.push(part(new THREE.CylinderGeometry(86, 88, 8, 12, 1), '#b3ac94', 0, 13, 0));
-    parts.push(part(new THREE.CylinderGeometry(64, 66, 6, 10, 1), '#c6bfa8', 0, 19, 0));
+    // Stepped circular plinth built as ridged drums capped with rounded
+    // platform discs so each tier reads as worn, mossy masonry.
+    kPost(k, 'stone', 0, 0, 0, 0, 10, 0, 108, 104, '#9a937d', { sides: 12, ridges: 1, ridgeAmp: 0.018, seed: 1, hi: '#c8bea2', lo: '#6f6755' });
+    kKnob(k, 'stone', 0, 9.4, 0, 105, '#c0b79e', { ry: 3.4, rz: 105, lump: 0.01, smooth: true, segW: 12, segH: 3, seed: 2, top: '#e2d6b8', bottom: '#978f79' });
+    kPost(k, 'stone', 0, 8, 0, 0, 17.4, 0, 88, 86, '#b3ac94', { sides: 12, ridges: 1, ridgeAmp: 0.016, seed: 3, hi: '#e0d6b8', lo: '#7f7660' });
+    kKnob(k, 'stone', 0, 16.4, 0, 87, '#c9c1a8', { ry: 3, rz: 87, lump: 0.01, smooth: true, segW: 12, segH: 3, seed: 4, top: '#ece0c2', bottom: '#a49c87' });
+    kPost(k, 'stone', 0, 16, 0, 0, 22, 0, 66, 64, '#c6bfa8', { sides: 10, ridges: 1, ridgeAmp: 0.014, seed: 5, hi: '#efe4c6', lo: '#8f8672' });
+    kKnob(k, 'stone', 0, 21.2, 0, 65, '#cbc3ab', { ry: 2.8, rz: 65, lump: 0.01, smooth: true, segW: 10, segH: 3, seed: 6, top: '#f2e6ca', bottom: '#a49c87' });
     // Broken wall segments around the rim (doorway gap facing local -X).
     const wallAngles = [0.4, 1.185, 1.97, 4.327, 5.112, 5.898];
     const wallH = [38, 62, 48, 52, 70, 42];
@@ -7256,47 +8469,93 @@
       const a = wallAngles[i];
       const wx = Math.cos(a) * 70, wz = Math.sin(a) * 70;
       const h = wallH[i];
-      parts.push(part(new THREE.BoxGeometry(42, h, 24), stone[i % stone.length], wx, 18 + h / 2, wz, 0, -a + Math.PI / 2, 0));
-      parts.push(part(new THREE.BoxGeometry(46, 6, 28), stone[(i + 2) % stone.length], wx, 18 + h + 3, wz, 0, -a + Math.PI / 2, 0.08));
-      parts.push(part(new THREE.BoxGeometry(36, 5, 24), MOSS_A, wx, 22 + h, wz, 0.1, 0.4, 0.1));
-      parts.push(part(new THREE.DodecahedronGeometry(7, 0), '#b3ac94', wx + Math.cos(a + 1.4) * 10, 10, wz + Math.sin(a + 1.4) * 10, 0.2, 0.5, 0.1));
-      // Small square merlon/crenel on taller wall stubs.
+      const ry = -a + Math.PI / 2;
+      const col = stone[i % stone.length];
+      // Rounded weathered wall stub.
+      kBlock(k, 'stone', wx, 18 + h / 2, wz, 44, h, 26, col, { chamfer: 6, ry: ry, seed: 10 + i, jitter: 0.3, topHex: colScaleHex(col, 1.14), botHex: colScaleHex(col, 0.72) });
+      // Rounded broken cap disc with a mossy crown.
+      kRock(k, 'stone', wx, 18 + h + 1.6, wz, 23, 5, 14, stone[(i + 2) % stone.length], 20 + i, { rotY: ry, lump: 0.08, smooth: true, segW: 8, segH: 3, top: '#e0d6b8', bottom: '#7a715e' });
+      kMoss(k, wx, 18 + h + 5.2, wz, 16, 3.6, 12, 30 + i, { rotY: ry });
+      kTuft(k, wx + Math.sin(a) * 8, 18 + h + 5, wz - Math.cos(a) * 8, 0.9 + i * 0.2, 14, 40 + i);
+      // Moss creeping up the outer wall face.
+      const mr = 84.5;
+      kMoss(k, Math.cos(a) * mr, 20 + h * 0.55, Math.sin(a) * mr, 6.5, Math.min(h * 0.32, 16), 3.4, 50 + i, { rotY: ry });
+      kMoss(k, Math.cos(a) * mr, 23, Math.sin(a) * mr, 8, 4.6, 3.6, 55 + i, { rotY: ry });
+      // Rounded rubble at the wall foot.
+      kRock(k, 'stone', wx + Math.cos(a + 1.4) * 10, 18.4, wz + Math.sin(a + 1.4) * 10, 7.4, 5.6, 6.6, '#b3ac94', 60 + i, { rotX: 0.2, rotY: a + 1.4, rotZ: 0.1, lump: 0.32, top: '#d8ccb0', bottom: '#7a715e' });
+      // Rounded crenel/merlon on the taller wall stubs, capped and mossy.
       if (h > 50) {
-        parts.push(part(new THREE.BoxGeometry(14, 16, 22), stone[(i + 1) % stone.length], wx, 18 + h + 13, wz, 0, -a + Math.PI / 2, 0));
+        const mc = stone[(i + 1) % stone.length];
+        kBlock(k, 'stone', wx, 18 + h + 11, wz, 15, 16, 24, mc, { chamfer: 4.2, ry: ry, seed: 70 + i, jitter: 0.28, topHex: colScaleHex(mc, 1.14), botHex: colScaleHex(mc, 0.7) });
+        kRock(k, 'stone', wx, 18 + h + 21.4, wz, 8.6, 3.2, 12.6, stone[(i + 2) % stone.length], 80 + i, { rotY: ry, lump: 0.08, smooth: true, segW: 6, segH: 3, top: '#e6dabc', bottom: '#8f8672' });
+        kMoss(k, wx, 18 + h + 24, wz, 8, 2.6, 8, 90 + i, { rotY: ry });
       }
     }
     // Central pedestal with a glowing ember bowl (flame anchor sits at y=66).
-    parts.push(part(new THREE.BoxGeometry(34, 14, 34), stone[1], 0, 28, 0));
-    parts.push(part(new THREE.BoxGeometry(24, 22, 24), stone[0], 0, 44, 0));
-    parts.push(part(new THREE.CylinderGeometry(26, 20, 14, 8, 1), stone[2], 0, 60, 0));
-    parts.push(part(new THREE.CylinderGeometry(22, 22, 4, 8, 1), '#ff923a', 0, 67, 0));
-    parts.push(part(new THREE.CylinderGeometry(10, 10, 3, 8, 1), '#ffe36a', 0, 69, 0));
-    parts.push(part(new THREE.BoxGeometry(44, 5, 5), '#5e5647', 0, 58, 14, 0.2, 0.5, 0));
-    // Tall timber pennant pole with a fluttering banner at the rim.
-    parts.push(part(new THREE.BoxGeometry(7, 196, 7), '#7a4e28', 74, 120, 0));
-    parts.push(part(new THREE.BoxGeometry(40, 22, 4), '#c95a44', 96, 194, 0));
-    parts.push(part(new THREE.BoxGeometry(40, 8, 4), '#a94c3a', 96, 176, 0));
-    parts.push(part(new THREE.ConeGeometry(8, 26, 4, 1), '#a4763f', 74, 234, 0, 0, 0, 0.3));
-    parts.push(part(new THREE.SphereGeometry(5, 6, 5), '#ffd166', 74, 244, 0));
-    // Moss and rubble on the plinth.
-    parts.push(part(new THREE.BoxGeometry(30, 4, 22), MOSS_A, -34, 17.5, 28, 0.1, 0.3, 0.08));
-    parts.push(part(new THREE.BoxGeometry(26, 4, 20), MOSS_B, 36, 17.5, -30, 0.1, 0.4, 0.06));
-    parts.push(part(new THREE.DodecahedronGeometry(9, 0), '#8f8672', -58, 12, -36, 0.3, 0.6, 0.2));
-    parts.push(part(new THREE.DodecahedronGeometry(8, 0), '#b8ad96', 56, 11, 40, 0.2, 0.8, 0.1));
-    // Ladder leaning against the north-east wall stub (angle 0.4).
+    kBlock(k, 'stone', 0, 28, 0, 36, 14, 36, '#b8ad96', { chamfer: 4.6, seed: 101, jitter: 0.28, topHex: '#d8ccb0', botHex: '#6f6755' });
+    kBlock(k, 'stone', 0, 44, 0, 26, 22, 26, '#a49c87', { chamfer: 4, seed: 102, jitter: 0.28, topHex: '#c6bea2', botHex: '#6f6755' });
+    kMoss(k, 25, 25, 13, 7.4, 3, 6, 103, { rotY: 0.6 });
+    kMoss(k, -21, 22.4, -15, 5.6, 2.6, 5, 104, { rotY: -0.4 });
+    kPost(k, 'stone', 0, 54, 0, 0, 66.6, 0, 19, 25.6, '#8f8672', { sides: 8, ridges: 1, ridgeAmp: 0.028, seed: 105, hi: '#c6bea2', lo: '#5e5646' });
+    kPost(k, 'stone', 0, 64.2, 0, 0, 67.6, 0, 26.8, 25.4, '#c6bea2', { sides: 8, ridges: 0, ridgeAmp: 0.01, seed: 106, hi: '#e2d6b8', lo: '#7f7660' });
+    kKnob(k, 'paint', 0, 67, 0, 26.4, '#ff923a', { ry: 3.2, rz: 26.4, lump: 0.03, smooth: true, segW: 8, segH: 3, seed: 107, top: '#ffb85c', bottom: '#c8521a' });
+    kKnob(k, 'paint', 0, 68.6, 0, 10, '#ffe36a', { ry: 1.7, rz: 10, lump: 0.03, smooth: true, segW: 6, segH: 3, seed: 108, top: '#fff0a6', bottom: '#ffb04a' });
+    for (let e = 0; e < 3; e++) {
+      const ea = e * 2.1 + 0.6;
+      kKnob(k, 'paint', Math.cos(ea) * 12, 68.2, Math.sin(ea) * 12, 3.4, e % 2 ? '#ffd166' : '#ffb04a', { ry: 2.6, rz: 3.4, lump: 0.12, smooth: false, seed: 110 + e, top: '#ffe8a0', bottom: '#c8521a' });
+    }
+    // Iron poker resting across the bowl.
+    kPost(k, 'metal', -21, 56.5, 22, 21, 60, 8, 2.4, 1.9, '#5e5647', { sides: 4, ridges: 1, ridgeAmp: 0.05, seed: 115, hi: '#9a8e72', lo: '#2f2a20' });
+    kKnob(k, 'metal', -21.6, 56.4, 22.5, 3, '#6f6755', { ry: 3, rz: 3, lump: 0.12, seed: 116, top: '#9a8e72', bottom: '#2f2a20' });
+    kKnob(k, 'metal', 21.6, 60.1, 8.4, 2.8, '#6f6755', { ry: 2.8, rz: 2.8, lump: 0.12, seed: 117, top: '#9a8e72', bottom: '#2f2a20' });
+    // Tall timber pennant pole with a fluttering two-tone banner and golden finial.
+    kPost(k, 'timber', 74, 20, 0, 74, 222, 0, 4.4, 3.0, '#7a4e28', { sides: 6, ridges: 1, ridgeAmp: 0.04, seed: 120, hi: '#a4763f', lo: '#3f2812' });
+    kKnob(k, 'timber', 74, 21.4, 0, 5.6, '#a4763f', { ry: 3.4, rz: 5.6, lump: 0.1, seed: 121, top: '#c89658', bottom: '#54351a' });
+    kKnob(k, 'timber', 74, 222.4, 0, 4.2, '#a4763f', { ry: 3.6, rz: 4.2, lump: 0.08, seed: 122, top: '#c89658', bottom: '#54351a' });
+    kPost(k, 'metal', 74, 224, 0, 74, 238.4, 0, 2.0, 1.2, '#b8935c', { sides: 4, ridges: 0, seed: 123, hi: '#e0c088', lo: '#6f4a24' });
+    kKnob(k, 'metal', 74, 240.8, 0, 4.6, '#ffd166', { ry: 5.4, rz: 4.6, lump: 0.06, smooth: true, segW: 6, segH: 4, seed: 124, top: '#fff0a6', bottom: '#c08a2a' });
+    kPennant(k, 74, 200, 0, '#c95a44', 125);
+    kPennant(k, 74, 186, 0, '#a94c3a', 126);
+    kKnob(k, 'metal', 88, 195, 3.2, 4.8, '#ffd166', { ry: 4.8, rz: 1.2, lump: 0.04, smooth: true, segW: 6, segH: 2, seed: 127, top: '#fff0a6', bottom: '#c08a2a' });
+    kKnob(k, 'paint', 88, 195, 4.2, 2.2, '#c95a44', { ry: 2.2, rz: 0.7, lump: 0.04, smooth: true, segW: 5, segH: 2, seed: 128, top: '#f08a72', bottom: '#8a3a2a' });
+    // Moss and rubble on the plinth and tier rims.
+    kMoss(k, -34, 20.4, 38, 12, 4, 9, 130, { rotY: 0.3 });
+    kMoss(k, 36, 20.2, -32, 10, 3.6, 8, 131, { rotY: -0.4 });
+    kMoss(k, 77, 9, 52, 10, 4, 8, 132, { rotY: 0.5 });
+    kMoss(k, -72, 9, 56, 9, 3.8, 7, 133, { rotY: -0.3 });
+    kMoss(k, -80, 17.4, -36, 8, 3.4, 6, 134, { rotY: 0.2 });
+    kRock(k, 'stone', -58, 14, -36, 9, 8, 9, '#8f8672', 135, { rotX: 0.3, rotY: 0.6, rotZ: 0.2, lump: 0.32, top: '#b6ab94', bottom: '#5e5646' });
+    kRock(k, 'stone', 56, 13, 40, 8, 7, 8, '#b8ad96', 136, { rotX: 0.2, rotY: 0.8, rotZ: 0.1, lump: 0.32, top: '#dad0b8', bottom: '#7a715e' });
+    kRock(k, 'stone', -88, 8, 20, 6, 5.4, 6, '#c6bea2', 137, { lump: 0.3 });
+    kTuft(k, -88, 17, 22, 1.4, 12, 138);
+    kTuft(k, 86, 16, -30, 0.8, 12, 139);
+    kTuft(k, -44, 24, 44, 0.5, 13, 140);
+    // Ladder leaning against the north-east wall stub (angle 0.4), built in
+    // its own tilted frame and mapped to world space.
     const la = 0.4;
-    const lc = Math.cos(la), ls = Math.sin(la);
-    const ladderCx = 70 * lc, ladderCz = 70 * ls;
-    parts.push(part(new THREE.BoxGeometry(5, 84, 5), '#966238', ladderCx - 1.95, 48, ladderCz + 4.6, 0, -la, 0.26));
-    parts.push(part(new THREE.BoxGeometry(5, 84, 5), '#966238', ladderCx + 1.95, 48, ladderCz - 4.6, 0, -la, 0.26));
+    const ladderCx = 70 * Math.cos(la), ladderCz = 70 * Math.sin(la);
+    function ladderPt(lx, ly, lz) {
+      const cz = Math.cos(0.26), sz = Math.sin(0.26);
+      const x1 = lx * cz - ly * sz, y1 = lx * sz + ly * cz;
+      const ca = Math.cos(-la), sa = Math.sin(-la);
+      return [ladderCx + x1 * ca + lz * sa, 48 + y1, ladderCz - x1 * sa + lz * ca];
+    }
+    const railA0 = ladderPt(-1.95, -42, 4.6), railA1 = ladderPt(-1.95, 42, 4.6);
+    const railB0 = ladderPt(1.95, -42, -4.6), railB1 = ladderPt(1.95, 42, -4.6);
+    kPost(k, 'timber', railA0[0], railA0[1], railA0[2], railA1[0], railA1[1], railA1[2], 2.6, 2.2, '#966238', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 141, hi: '#c89658', lo: '#54351a' });
+    kPost(k, 'timber', railB0[0], railB0[1], railB0[2], railB1[0], railB1[1], railB1[2], 2.6, 2.2, '#966238', { sides: 4, ridges: 1, ridgeAmp: 0.04, seed: 142, hi: '#c89658', lo: '#54351a' });
+    kKnob(k, 'timber', railA1[0], railA1[1], railA1[2], 2.7, '#b8854c', { ry: 2.7, rz: 2.7, lump: 0.1, seed: 143, top: '#d8a66a', bottom: '#6f4a24' });
+    kKnob(k, 'timber', railB1[0], railB1[1], railB1[2], 2.7, '#b8854c', { ry: 2.7, rz: 2.7, lump: 0.1, seed: 144, top: '#d8a66a', bottom: '#6f4a24' });
     for (let r = -2; r <= 2; r++) {
       const d = r * 16;
-      parts.push(part(new THREE.BoxGeometry(4, 4, 14), '#b8854c', ladderCx - 0.2367 * d, 48 + 0.966 * d, ladderCz - 0.1 * d, 0, -la, 0.26));
+      const p0 = ladderPt(0, d, -7), p1 = ladderPt(0, d, 7);
+      kPost(k, 'timber', p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 2.1, 2.1, '#b8854c', { sides: 4, ridges: 1, ridgeAmp: 0.03, seed: 150 + r, hi: '#dca86a', lo: '#7f5a30' });
+      kKnob(k, 'timber', p0[0], p0[1], p0[2], 2.2, '#c89658', { ry: 2.2, rz: 2.2, lump: 0.1, seed: 160 + r, top: '#e6b878', bottom: '#6f4a24' });
+      kKnob(k, 'timber', p1[0], p1[1], p1[2], 2.2, '#c89658', { ry: 2.2, rz: 2.2, lump: 0.1, seed: 170 + r, top: '#e6b878', bottom: '#6f4a24' });
     }
-    tileColors(parts, ['#ff923a', '#ffe36a'], 'paint');
-    tileColors(parts, ['#c95a44', '#a94c3a'], 'cloth');
-    tileColors(parts, ['#ffd166'], 'metal');
-    return mergeParts(parts, 'stone');
+    const ladderMoss = ladderPt(3.5, -6, 0);
+    kMoss(k, ladderMoss[0], ladderMoss[1], ladderMoss[2], 4.4, 2.6, 4, 155);
+    return k.build();
   }
 
   const TREE_GEO_KEYS = [
