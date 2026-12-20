@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v12';
+  const CACHE_VERSION = 'v13';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -19,6 +19,44 @@
     'icons/icon-512.png',
     'icons/icon-maskable-512.png',
     'vendor/three.min.js',
+    'vendor/GLTFLoader.js',
+    'vendor/SkeletonUtils.js',
+    'assets/models/nature/tree_pine.glb',
+    'assets/models/nature/tree_pine2.glb',
+    'assets/models/nature/tree_oak.glb',
+    'assets/models/nature/tree_dead.glb',
+    'assets/models/nature/boulder.glb',
+    'assets/models/nature/rock_small.glb',
+    'assets/models/nature/bush.glb',
+    'assets/models/nature/flower_bush.glb',
+    'assets/models/nature/flower_patch.glb',
+    'assets/models/nature/mushroom.glb',
+    'assets/models/nature/fallen_log.glb',
+    'assets/models/buildings/cottage_green.glb',
+    'assets/models/buildings/cottage_yellow.glb',
+    'assets/models/buildings/tavern_red.glb',
+    'assets/models/buildings/smithy_blue.glb',
+    'assets/models/buildings/guardhouse_green.glb',
+    'assets/models/buildings/chapel_yellow.glb',
+    'assets/models/buildings/watchtower_blue.glb',
+    'assets/models/buildings/ruin_cottage.glb',
+    'assets/models/buildings/wall_straight.glb',
+    'assets/models/buildings/bridge_stone.glb',
+    'assets/models/props/chest.glb',
+    'assets/models/props/chest_gold.glb',
+    'assets/models/props/barrel.glb',
+    'assets/models/props/crate.glb',
+    'assets/models/props/sack.glb',
+    'assets/models/props/torch.glb',
+    'assets/models/props/key.glb',
+    'assets/models/props/signpost.glb',
+    'assets/models/characters/mage.glb',
+    'assets/models/characters/knight.glb',
+    'assets/models/characters/rogue.glb',
+    'assets/models/enemies/skeleton_warrior.glb',
+    'assets/models/enemies/skeleton_mage.glb',
+    'assets/models/manifest.json',
+    'assets/models/CREDITS.md',
     'js/utils.js',
     'js/items.js',
     'js/equipment.js',
