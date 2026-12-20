@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v13';
+  const CACHE_VERSION = 'v14';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -25,13 +25,22 @@
     'assets/models/nature/tree_pine2.glb',
     'assets/models/nature/tree_oak.glb',
     'assets/models/nature/tree_dead.glb',
+    'assets/models/nature/tree_dead_giant.glb',
     'assets/models/nature/boulder.glb',
     'assets/models/nature/rock_small.glb',
+    'assets/models/nature/shore_rock.glb',
+    'assets/models/nature/cliff_outcrop.glb',
+    'assets/models/nature/fallen_log.glb',
     'assets/models/nature/bush.glb',
     'assets/models/nature/flower_bush.glb',
     'assets/models/nature/flower_patch.glb',
+    'assets/models/nature/flower_sprig.glb',
+    'assets/models/nature/fern.glb',
     'assets/models/nature/mushroom.glb',
-    'assets/models/nature/fallen_log.glb',
+    'assets/models/nature/reed.glb',
+    'assets/models/nature/grass_tuft.glb',
+    'assets/models/nature/grass_clump.glb',
+    'assets/models/nature/nature_atlas.png',
     'assets/models/buildings/cottage_green.glb',
     'assets/models/buildings/cottage_yellow.glb',
     'assets/models/buildings/tavern_red.glb',
@@ -56,6 +65,7 @@
     'assets/models/enemies/skeleton_warrior.glb',
     'assets/models/enemies/skeleton_mage.glb',
     'assets/models/manifest.json',
+    'assets/models/nature/manifest.json',
     'assets/models/CREDITS.md',
     'js/utils.js',
     'js/items.js',

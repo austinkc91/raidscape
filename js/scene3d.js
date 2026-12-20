@@ -8740,6 +8740,53 @@
     shoreRock:     { special: [0.85, 1.7] }
   };
 
+  // Undergrowth types that draw a home-grown .glb model instead of the hand-
+  // built VEG_GEO geometry. `sway` adds the wind-sway vertex shader; rigid
+  // types (pebbles, shore rocks, mushrooms) keep the model's matte material.
+  // Anything still loading falls back to VEG_GEO.
+  const VEG_MODELS = {
+    grassTuft:     { model: 'nature/grass_tuft',  sway: { start: 0.14, amp: 5 } },
+    grassClump:    { model: 'nature/grass_clump', sway: { start: 0.14, amp: 6 } },
+    flowerSprig:   { model: 'nature/flower_sprig', sway: { start: 0.16, amp: 4 } },
+    flowerPatch:   { model: 'nature/flower_patch', sway: { start: 0.16, amp: 4 } },
+    fern:          { model: 'nature/fern',        sway: { start: 0.24, amp: 6 } },
+    bush:          { model: 'nature/bush',        sway: { start: 0.22, amp: 5 } },
+    floweringBush: { model: 'nature/flower_bush', sway: { start: 0.22, amp: 5 } },
+    reed:          { model: 'nature/reed',        sway: { start: 0.16, amp: 6 } },
+    mushroom:      { model: 'nature/mushroom' },
+    pebble:        { model: 'nature/rock_small' },
+    shoreRock:     { model: 'nature/shore_rock' }
+  };
+
+  // Resolve geometry + material for a vegetation type: the home-grown GLB
+  // model once loaded, otherwise the hand-built VEG_GEO fallback.
+  function resolveVegAsset(type, scene3d) {
+    const spec = VEG_MODELS[type];
+    if (spec && RS.ModelLibrary && RS.ModelLibrary.available) {
+      const rec = RS.ModelLibrary.get(spec.model);
+      if (rec && rec.status === 'ready' && rec.kind === 'static' && rec.geometry) {
+        const geo = rec.geometry;
+        let mat;
+        if (spec.sway) {
+          RS.ModelLibrary.ensureFlex(geo, spec.sway, rec.bounds);
+          const sm = RS.ModelLibrary.swayMaterials(rec);
+          mat = sm ? (sm.length === 1 ? sm[0] : sm) : null;
+        } else {
+          const mats = RS.ModelLibrary.materialsFor(rec);
+          mat = mats ? (mats.length === 1 ? mats[0] : mats) : null;
+        }
+        if (geo && mat) return { geo: geo, mat: mat, model: true };
+      }
+    }
+    const geo = VEG_GEO[type];
+    if (!geo) return null;
+    const rigid = type === 'pebble' || type === 'shoreRock';
+    const mat = rigid
+      ? (scene3d._propMat || scene3d._atlasMat || (scene3d._propMat = new THREE.MeshLambertMaterial({ vertexColors: true })))
+      : (scene3d._swayMat || (scene3d._swayMat = makeSwayMat(false)));
+    return { geo: geo, mat: mat, model: false };
+  }
+
   function buildVegScatter(world, scene3d) {
     initVegGeos();
     if (!RS.Biomes || !RS.Biomes.at) return;
@@ -9116,21 +9163,19 @@
       }
     }
 
-    // Turn the per-chunk buckets into instanced meshes.
+    // Turn the per-chunk buckets into instanced meshes (home-grown GLB model
+    // when loaded, hand-built VEG_GEO fallback otherwise).
     if (!scene3d._vegMeshes) scene3d._vegMeshes = [];
     scene3d._vegMeshes.length = 0;
-    let swayMat = scene3d._swayMat;
-    let propMat = scene3d._propMat;
-    if (!swayMat) scene3d._swayMat = swayMat = makeSwayMat(false);
-    if (!propMat) scene3d._propMat = propMat = (scene3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true }));
     for (const ck in buckets) {
       const bk = buckets[ck];
       for (const type in bk) {
         const list = bk[type];
         if (!list || !list.length) continue;
-        const geo = VEG_GEO[type];
-        if (!geo) continue;
-        const mat = (type === 'pebble' || type === 'shoreRock') ? propMat : swayMat;
+        const res = resolveVegAsset(type, scene3d);
+        if (!res) continue;
+        const geo = res.geo;
+        const mat = res.mat;
         const mesh = new THREE.InstancedMesh(geo, mat, list.length);
         mesh.castShadow = false;
         mesh.receiveShadow = true;
@@ -11754,13 +11799,21 @@
     'nature/tree_pine2': 'nature/tree_pine2.glb',
     'nature/tree_oak': 'nature/tree_oak.glb',
     'nature/tree_dead': 'nature/tree_dead.glb',
+    'nature/tree_dead_giant': 'nature/tree_dead_giant.glb',
     'nature/boulder': 'nature/boulder.glb',
     'nature/rock_small': 'nature/rock_small.glb',
+    'nature/shore_rock': 'nature/shore_rock.glb',
+    'nature/cliff_outcrop': 'nature/cliff_outcrop.glb',
+    'nature/fallen_log': 'nature/fallen_log.glb',
     'nature/bush': 'nature/bush.glb',
     'nature/flower_bush': 'nature/flower_bush.glb',
     'nature/flower_patch': 'nature/flower_patch.glb',
+    'nature/flower_sprig': 'nature/flower_sprig.glb',
+    'nature/fern': 'nature/fern.glb',
     'nature/mushroom': 'nature/mushroom.glb',
-    'nature/fallen_log': 'nature/fallen_log.glb',
+    'nature/reed': 'nature/reed.glb',
+    'nature/grass_tuft': 'nature/grass_tuft.glb',
+    'nature/grass_clump': 'nature/grass_clump.glb',
     'buildings/cottage_green': 'buildings/cottage_green.glb',
     'buildings/cottage_yellow': 'buildings/cottage_yellow.glb',
     'buildings/tavern_red': 'buildings/tavern_red.glb',
@@ -11794,10 +11847,13 @@
   // footprint. Anything not listed falls back to GEO[key] (and stays on the
   // hand-built geometry if its model is still loading or failed).
   const PROP_MODELS = {
-    'props/tree-pine':       { model: 'nature/tree_pine',  sway: { start: 0.42, amp: 14 }, canopy: { y: 0.70, r: 1.0 } },
-    'props/tree-pine-2':     { model: 'nature/tree_pine2', sway: { start: 0.42, amp: 14 }, canopy: { y: 0.74, r: 0.72 } },
-    'props/tree-oak':        { model: 'nature/tree_oak',   sway: { start: 0.45, amp: 10 }, canopy: { y: 0.77, r: 1.22 } },
+    'props/tree-pine':       { model: 'nature/tree_pine',  sway: { start: 0.42, amp: 14 }, canopy: { y: 0.671, r: 1.363 } },
+    'props/tree-pine-2':     { model: 'nature/tree_pine2', sway: { start: 0.42, amp: 14 }, canopy: { y: 0.708, r: 1.371 } },
+    'props/tree-oak':        { model: 'nature/tree_oak',   sway: { start: 0.45, amp: 10 }, canopy: { y: 0.668, r: 1.094 } },
+    'props/tree-dead':       { model: 'nature/tree_dead',  sway: { start: 0.46, amp: 9 },  canopy: { y: 0.957, r: 1.398 } },
+    'props/tree-dead-giant': { model: 'nature/tree_dead_giant', sway: { start: 0.52, amp: 10 }, canopy: { y: 0.983, r: 1.256 } },
     'props/rocks-mossy-boulders': { model: 'nature/boulder' },
+    'props/cliff-outcrop':   { model: 'nature/cliff_outcrop' },
     'props/fallen-log':      { model: 'nature/fallen_log' }
   };
 
@@ -12258,6 +12314,7 @@
     this._propMat = null;
     this._swayMat = null;
     this._propModelDirty = false;
+    this._modelReqSeq = 0;
     this._fires = [];
     this._hgrid = null;
     this._gridCols = 0;
@@ -12427,8 +12484,10 @@
     }
     this._propMeshes.length = 0;
     for (let i = 0; i < this._vegMeshes.length; i++) {
-      this.propGroup.remove(this._vegMeshes[i]);
-      // Vegetation shares cached VEG_GEO geometries and materials.
+      const m = this._vegMeshes[i];
+      this.propGroup.remove(m);
+      // Vegetation shares cached GLB/VEG_GEO geometries and materials.
+      if (m.dispose) m.dispose();
     }
     this._vegMeshes.length = 0;
     if (this._fadeMeshes) {
@@ -12493,10 +12552,36 @@
   Scene3D.prototype._requestPropModels = function () {
     if (!RS.ModelLibrary || !RS.ModelLibrary.available) return;
     const self = this;
-    const onSettled = function () { self._propModelDirty = true; };
+    // Collect the unique prop + vegetation model ids this world needs.
+    const ids = [];
+    const seen = {};
+    function want(id) {
+      if (id && !seen[id]) { seen[id] = 1; ids.push(id); }
+    }
     for (const key in PROP_MODELS) {
       const spec = PROP_MODELS[key];
-      if (spec && spec.model) RS.ModelLibrary.load(spec.model, onSettled);
+      if (spec && spec.model) want(spec.model);
+    }
+    for (const type in VEG_MODELS) {
+      const spec = VEG_MODELS[type];
+      if (spec && spec.model) want(spec.model);
+    }
+    // Load the batch in parallel and rebuild prop chunks + veg scatter once
+    // when every still-pending model has settled (already-cached models need
+    // no rebuild — setWorld built with them directly).
+    const req = ++self._modelReqSeq;
+    let pending = 0;
+    const onSettled = function () {
+      if (req !== self._modelReqSeq) return; // superseded by a newer world
+      pending--;
+      if (pending <= 0) self._propModelDirty = true;
+    };
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      const rec = RS.ModelLibrary.get(id);
+      if (rec && rec.status !== 'loading') continue; // ready/error: no rebuild needed
+      pending++;
+      RS.ModelLibrary.load(id, onSettled);
     }
   };
 
@@ -12554,6 +12639,17 @@
     }
     this._propMeshes.length = 0;
     this._buildPropChunks(world);
+    // Vegetation InstancedMeshes bind the resolved GLB/VEG_GEO geometry and
+    // material, so rebuild the scatter too when models settle.
+    if (!world.isDungeon) {
+      for (let i = 0; i < this._vegMeshes.length; i++) {
+        const m = this._vegMeshes[i];
+        this.propGroup.remove(m);
+        if (m.dispose) m.dispose();
+      }
+      this._vegMeshes.length = 0;
+      buildVegScatter(world, this);
+    }
   };
 
   Scene3D.prototype._buildPropChunks = function (world) {
