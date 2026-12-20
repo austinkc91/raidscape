@@ -53,7 +53,29 @@
     };
     return api;
   }
-  if (!THREE) { RS.Scene3D = stub(); return; }
+  if (!THREE) {
+    RS.Scene3D = stub();
+    RS.ModelLibrary = {
+      available: false,
+      assets: {},
+      propModels: {},
+      register: function () {},
+      load: function (id, cb) {
+        const rec = { id: id, status: 'error', error: 'THREE unavailable', callbacks: [] };
+        if (cb) cb(rec);
+        return rec;
+      },
+      get: function () { return null; },
+      isReady: function () { return false; },
+      preload: function (ids, cb) { if (cb) cb([]); },
+      createRig: function () { return null; },
+      materialsFor: function () { return null; },
+      swayMaterials: function () { return null; },
+      fadeMaterials: function () { return null; },
+      ensureFlex: function () {}
+    };
+    return;
+  }
 
   // Physically-correct linear colour workflow. Authored sRGB palette hexes are
   // converted to linear on ingest, lit in linear space, and encoded back to
@@ -11708,6 +11730,508 @@
     return entry;
   }
 
+  // ================================================= GLB model library
+  // Cached `.glb` models for the 3D scene. Game models live in assets/models/
+  // and are produced by the headless Blender pipeline
+  // (tools/blender/rs_asset_pipeline.py, config tools/blender/assets.json)
+  // from the CC0 catalog at ~/raidscape-loop/assets-cc0.
+  //
+  // Every model loads once (fetch -> THREE.GLTFLoader.parse) and is cached:
+  //  - static models merge their meshes into one BufferGeometry (positions,
+  //    normals and UVs baked in model space, material groups preserved) so
+  //    prop chunks can place them many times through InstancedMesh;
+  //  - rigged models keep their skinned hierarchy and animation clips so actors
+  //    can be cloned with THREE.SkeletonUtils.clone() + THREE.AnimationMixer.
+  //
+  // GLB materials are tuned for the bright sunlit scene: metalness drops to 0
+  // (glTF defaults to 1, which renders flat-colour assets black without an env
+  // map), roughness is matte, base-colour maps stay sRGB, and identical pack
+  // textures/materials are deduped by content fingerprint so shared atlases
+  // upload once.
+  const MODEL_BASE = 'assets/models/';
+  const MODEL_ASSETS = {
+    'nature/tree_pine': 'nature/tree_pine.glb',
+    'nature/tree_pine2': 'nature/tree_pine2.glb',
+    'nature/tree_oak': 'nature/tree_oak.glb',
+    'nature/tree_dead': 'nature/tree_dead.glb',
+    'nature/boulder': 'nature/boulder.glb',
+    'nature/rock_small': 'nature/rock_small.glb',
+    'nature/bush': 'nature/bush.glb',
+    'nature/flower_bush': 'nature/flower_bush.glb',
+    'nature/flower_patch': 'nature/flower_patch.glb',
+    'nature/mushroom': 'nature/mushroom.glb',
+    'nature/fallen_log': 'nature/fallen_log.glb',
+    'buildings/cottage_green': 'buildings/cottage_green.glb',
+    'buildings/cottage_yellow': 'buildings/cottage_yellow.glb',
+    'buildings/tavern_red': 'buildings/tavern_red.glb',
+    'buildings/smithy_blue': 'buildings/smithy_blue.glb',
+    'buildings/guardhouse_green': 'buildings/guardhouse_green.glb',
+    'buildings/chapel_yellow': 'buildings/chapel_yellow.glb',
+    'buildings/watchtower_blue': 'buildings/watchtower_blue.glb',
+    'buildings/ruin_cottage': 'buildings/ruin_cottage.glb',
+    'buildings/wall_straight': 'buildings/wall_straight.glb',
+    'buildings/bridge_stone': 'buildings/bridge_stone.glb',
+    'props/chest': 'props/chest.glb',
+    'props/chest_gold': 'props/chest_gold.glb',
+    'props/barrel': 'props/barrel.glb',
+    'props/crate': 'props/crate.glb',
+    'props/sack': 'props/sack.glb',
+    'props/torch': 'props/torch.glb',
+    'props/key': 'props/key.glb',
+    'props/signpost': 'props/signpost.glb',
+    'characters/mage': 'characters/mage.glb',
+    'characters/knight': 'characters/knight.glb',
+    'characters/rogue': 'characters/rogue.glb',
+    'enemies/skeleton_warrior': 'enemies/skeleton_warrior.glb',
+    'enemies/skeleton_mage': 'enemies/skeleton_mage.glb'
+  };
+
+  // Prop keys that draw a staged .glb model instead of the hand-built GEO.
+  // `sway` adds the wind-sway vertex shader (flex weights from `start`
+  // fraction of height to the crown, amplitude in model units). `canopy`
+  // feeds the tree occlusion fade: `y` is the crown height as a fraction of
+  // model height and `r` the crown radius as a fraction of half the model's
+  // footprint. Anything not listed falls back to GEO[key] (and stays on the
+  // hand-built geometry if its model is still loading or failed).
+  const PROP_MODELS = {
+    'props/tree-pine':       { model: 'nature/tree_pine',  sway: { start: 0.42, amp: 14 }, canopy: { y: 0.70, r: 1.0 } },
+    'props/tree-pine-2':     { model: 'nature/tree_pine2', sway: { start: 0.42, amp: 14 }, canopy: { y: 0.74, r: 0.72 } },
+    'props/tree-oak':        { model: 'nature/tree_oak',   sway: { start: 0.45, amp: 10 }, canopy: { y: 0.77, r: 1.22 } },
+    'props/rocks-mossy-boulders': { model: 'nature/boulder' },
+    'props/fallen-log':      { model: 'nature/fallen_log' }
+  };
+
+  const MODEL_CACHE = {};       // id -> record { status, kind, geometry, materials, scene, clips, ... }
+  const MODEL_SWAY_MATS = {};   // base material uuid -> sway/fade material clones
+  const MODEL_TEX_CACHE = {};   // content fingerprint -> Texture
+  const MODEL_MAT_CACHE = {};   // material signature -> Material
+  const MODEL_MAT_DISPOSED = {};
+  const _mv3 = new THREE.Vector3();
+  const _mn3 = new THREE.Vector3();
+  const _mm3 = new THREE.Matrix3();
+
+  function modelTextureFingerprint(tex) {
+    if (!tex) return null;
+    const img = tex.image || (tex.source && tex.source.data);
+    if (!img) return null;
+    const w = img.width || img.videoWidth || 0;
+    const h = img.height || img.videoHeight || 0;
+    if (!w || !h) return null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 8;
+      c.height = 8;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, 8, 8);
+      const d = ctx.getImageData(0, 0, 8, 8).data;
+      let hash = 2166136261;
+      for (let i = 0; i < d.length; i++) {
+        hash ^= d[i];
+        hash = (hash * 16777619) >>> 0;
+      }
+      return w + 'x' + h + ':' + hash.toString(36);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function tuneModelTexture(tex) {
+    if (!tex || !tex.isTexture) return tex;
+    if (tex.encoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+    const fp = modelTextureFingerprint(tex);
+    if (!fp) return tex;
+    const cached = MODEL_TEX_CACHE[fp];
+    if (cached && cached !== tex) {
+      tex.dispose();
+      return cached;
+    }
+    tex.anisotropy = 4;
+    MODEL_TEX_CACHE[fp] = tex;
+    return tex;
+  }
+
+  function modelMaterialSignature(mat) {
+    if (!mat || !mat.isMeshStandardMaterial) return null;
+    return [
+      mat.color ? mat.color.getHexString() : '-',
+      mat.map ? mat.map.uuid : '-',
+      mat.emissive ? mat.emissive.getHexString() : '-',
+      mat.emissiveMap ? mat.emissiveMap.uuid : '-',
+      mat.normalMap ? mat.normalMap.uuid : '-',
+      mat.roughnessMap ? mat.roughnessMap.uuid : '-',
+      mat.metalnessMap ? mat.metalnessMap.uuid : '-',
+      mat.vertexColors ? 1 : 0,
+      mat.skinning ? 1 : 0,
+      mat.transparent ? 1 : 0,
+      mat.side,
+      mat.depthWrite ? 1 : 0,
+      mat.alphaTest || 0,
+      mat.flatShading ? 1 : 0,
+      Math.round(mat.metalness * 100),
+      Math.round(mat.roughness * 100)
+    ].join('|');
+  }
+
+  function tuneModelMaterial(mat) {
+    if (!mat) return mat;
+    if (!mat.isMeshStandardMaterial) return mat;
+    // No environment map in the scene: metallic PBR surfaces go black, so
+    // every model material is kept matte and diffuses the sunlit palette.
+    mat.metalness = 0;
+    if (mat.roughnessMap) mat.roughness = 0.9;
+    else mat.roughness = Math.max(0.78, Math.min(1.0, mat.roughness || 1));
+    if (mat.map) mat.map = tuneModelTexture(mat.map);
+    const sig = modelMaterialSignature(mat);
+    if (!sig) return mat;
+    const cached = MODEL_MAT_CACHE[sig];
+    if (cached && cached !== mat) {
+      if (!MODEL_MAT_DISPOSED[mat.uuid]) {
+        MODEL_MAT_DISPOSED[mat.uuid] = true;
+        mat.dispose();
+      }
+      return cached;
+    }
+    MODEL_MAT_CACHE[sig] = mat;
+    return mat;
+  }
+
+  // Sway-patched clone of a GLB material. `fade` builds the translucent ghost
+  // used when a tree canopy occludes the player (matches makeSwayMat(true)).
+  function modelSwayMaterial(base, fade) {
+    if (!base) return null;
+    const key = (fade ? 'f:' : 's:') + base.uuid;
+    if (MODEL_SWAY_MATS[key]) return MODEL_SWAY_MATS[key];
+    const mat = base.clone();
+    if (fade) {
+      mat.transparent = true;
+      mat.opacity = 0.24;
+      mat.depthWrite = false;
+    }
+    mat.onBeforeCompile = function (shader) {
+      shader.uniforms.uSwayTime = SWAY_TIME;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nattribute float aFlex;')
+        .replace('#include <begin_vertex>', [
+          '#include <begin_vertex>',
+          'float swayPh = 0.0;',
+          '#ifdef USE_INSTANCING',
+          'swayPh = instanceMatrix[3].x * 0.011 + instanceMatrix[3].z * 0.017;',
+          '#endif',
+          'float swayAmp = sin(uSwayTime * 1.12 + swayPh) * 0.62 + sin(uSwayTime * 0.43 + swayPh * 1.73) * 0.38;',
+          'transformed.x += swayAmp * aFlex * 0.85;',
+          'transformed.z += swayAmp * aFlex * 0.5;'
+        ].join('\n'));
+    };
+    mat.customProgramCacheKey = function () { return fade ? 'rs-model-sway-fade' : 'rs-model-sway'; };
+    MODEL_SWAY_MATS[key] = mat;
+    return mat;
+  }
+
+  // Merge every static mesh under a GLTF scene into one non-indexed
+  // BufferGeometry with material groups. Vertices are baked in model space so
+  // InstancedMesh can place the geometry directly; the result is re-origined
+  // to base y=0 and XZ centre 0. Materials are kept in first-seen order.
+  function mergeModelScene(scene) {
+    scene.updateMatrixWorld(true);
+    const buckets = {};
+    const order = [];
+    let hasColor = false;
+    scene.traverse(function (obj) {
+      if (!obj.isMesh || obj.isSkinnedMesh) return;
+      const geom = obj.geometry;
+      if (!geom || !geom.attributes || !geom.attributes.position) return;
+      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const posAttr = geom.attributes.position;
+      const normAttr = geom.attributes.normal;
+      const uvAttr = geom.attributes.uv;
+      const colAttr = geom.attributes.color;
+      if (colAttr) hasColor = true;
+      const mw = obj.matrixWorld;
+      _mm3.getNormalMatrix(mw);
+      const idx = geom.index;
+      const idxArr = idx ? idx.array : null;
+      const groups = (Array.isArray(obj.material) && geom.groups && geom.groups.length)
+        ? geom.groups
+        : [{ start: 0, count: (idx ? idx.count : posAttr.count), materialIndex: 0 }];
+      for (let gi = 0; gi < groups.length; gi++) {
+        const grp = groups[gi];
+        const mat = matList[grp.materialIndex] || matList[0];
+        if (!mat) continue;
+        let b = buckets[mat.uuid];
+        if (!b) {
+          b = buckets[mat.uuid] = { mat: mat, pos: [], norm: [], uv: [], col: [], count: 0 };
+          order.push(mat.uuid);
+        }
+        const start = grp.start || 0;
+        const count = grp.count !== undefined ? grp.count : (idxArr ? idxArr.length : posAttr.count);
+        const end = Math.min(start + count, idxArr ? idxArr.length : posAttr.count);
+        for (let i = start; i < end; i++) {
+          const vi = idxArr ? idxArr[i] : i;
+          _mv3.fromBufferAttribute(posAttr, vi).applyMatrix4(mw);
+          b.pos.push(_mv3.x, _mv3.y, _mv3.z);
+          if (normAttr) {
+            _mn3.fromBufferAttribute(normAttr, vi).applyMatrix3(_mm3).normalize();
+            b.norm.push(_mn3.x, _mn3.y, _mn3.z);
+          } else {
+            b.norm.push(0, 1, 0);
+          }
+          if (uvAttr) b.uv.push(uvAttr.getX(vi), uvAttr.getY(vi));
+          else b.uv.push(0, 0);
+          if (colAttr) b.col.push(colAttr.getX(vi), colAttr.getY(vi), colAttr.getZ(vi));
+          else b.col.push(1, 1, 1);
+          b.count++;
+        }
+      }
+    });
+    if (!order.length) throw new Error('model has no static meshes');
+
+    let total = 0;
+    for (let i = 0; i < order.length; i++) total += buckets[order[i]].count;
+    const posArr = new Float32Array(total * 3);
+    const normArr = new Float32Array(total * 3);
+    const uvArr = new Float32Array(total * 2);
+    const colArr = new Float32Array(total * 3);
+    const materials = [];
+    let off = 0;
+    for (let i = 0; i < order.length; i++) {
+      const b = buckets[order[i]];
+      posArr.set(b.pos, off * 3);
+      normArr.set(b.norm, off * 3);
+      uvArr.set(b.uv, off * 2);
+      colArr.set(b.col, off * 3);
+      materials.push(b.mat);
+      off += b.count;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+    if (hasColor) geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    let gOff = 0;
+    for (let i = 0; i < order.length; i++) {
+      const b = buckets[order[i]];
+      geo.addGroup(gOff, b.count, i);
+      gOff += b.count;
+    }
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const cx = (bb.min.x + bb.max.x) * 0.5;
+    const cz = (bb.min.z + bb.max.z) * 0.5;
+    geo.translate(-cx, -bb.min.y, -cz);
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    geo.userData.model = true;
+    return { geometry: geo, materials: materials, box: geo.boundingBox.clone() };
+  }
+
+  function disposeModelScene(scene) {
+    scene.traverse(function (obj) {
+      if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+    });
+  }
+
+  function ensureModelFlex(geo, sway, bounds) {
+    if (!geo || !sway || geo.attributes.aFlex) return;
+    const minY = bounds ? bounds.min.y : 0;
+    const maxY = bounds ? bounds.max.y : 100;
+    const h = Math.max(1, maxY - minY);
+    setFlex(geo, minY + h * (sway.start || 0.45), maxY, sway.amp || 12);
+  }
+
+  function findModelSkeleton(scene) {
+    let sk = null;
+    scene.traverse(function (obj) {
+      if (!sk && obj.isSkinnedMesh && obj.skeleton) sk = obj.skeleton;
+    });
+    return sk;
+  }
+
+  function createRigInstance(rec) {
+    const root = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
+      ? THREE.SkeletonUtils.clone(rec.scene)
+      : rec.scene.clone(true);
+    root.traverse(function (obj) {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if (obj.isSkinnedMesh) obj.frustumCulled = false;
+      }
+    });
+    const mixer = new THREE.AnimationMixer(root);
+    const actions = {};
+    for (let i = 0; i < rec.clips.length; i++) {
+      const clip = rec.clips[i];
+      actions[clip.name] = mixer.clipAction(clip);
+    }
+    const rig = {
+      id: rec.id,
+      root: root,
+      mixer: mixer,
+      clips: rec.clips,
+      actions: actions,
+      current: null,
+      play: function (name, opts) {
+        opts = opts || {};
+        const next = actions[name] || (opts.fallback ? actions[opts.fallback] : null);
+        if (!next) return null;
+        const prev = this.current;
+        if (prev === next && !opts.restart) {
+          if (opts.loop === false) next.reset();
+          return next;
+        }
+        next.reset();
+        next.setLoop(opts.loop === false ? THREE.LoopOnce : THREE.LoopRepeat, opts.loop === false ? 1 : Infinity);
+        next.clampWhenFinished = opts.loop === false;
+        next.play();
+        if (prev && prev !== next) {
+          if (opts.fade) { prev.fadeOut(opts.fade); next.fadeIn(opts.fade); }
+          else prev.stop();
+        }
+        this.current = next;
+        return next;
+      },
+      update: function (dt) { mixer.update(dt); },
+      dispose: function () { mixer.stopAllAction(); }
+    };
+    return rig;
+  }
+
+  function buildModelRecord(rec, gltf) {
+    const scene = gltf.scene;
+    scene.updateMatrixWorld(true);
+    let rigged = false;
+    scene.traverse(function (obj) {
+      if (obj.isSkinnedMesh) rigged = true;
+      if (obj.isMesh && obj.material) {
+        if (Array.isArray(obj.material)) obj.material = obj.material.map(tuneModelMaterial);
+        else obj.material = tuneModelMaterial(obj.material);
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if (obj.isSkinnedMesh) obj.frustumCulled = false;
+      }
+    });
+    const clips = gltf.animations || [];
+    if (rigged || clips.length) {
+      rec.kind = 'rigged';
+      rec.scene = scene;
+      rec.clips = clips;
+      rec.animNames = clips.map(function (c) { return c.name; });
+      rec.skeleton = findModelSkeleton(scene);
+      rec.bounds = new THREE.Box3().setFromObject(scene);
+      return rec;
+    }
+    const merged = mergeModelScene(scene);
+    rec.kind = 'static';
+    rec.geometry = merged.geometry;
+    rec.materials = merged.materials;
+    rec.bounds = merged.box;
+    disposeModelScene(scene);
+    return rec;
+  }
+
+  function notifyModelSettled(rec) {
+    const cbs = rec.callbacks;
+    rec.callbacks = [];
+    for (let i = 0; i < cbs.length; i++) {
+      try { cbs[i](rec); } catch (e) { /* listener error */ }
+    }
+  }
+
+  function loadModelRecord(id, cb) {
+    let rec = MODEL_CACHE[id];
+    if (rec) {
+      if (cb) {
+        if (rec.status === 'ready' || rec.status === 'error') cb(rec);
+        else rec.callbacks.push(cb);
+      }
+      return rec;
+    }
+    const file = MODEL_ASSETS[id];
+    if (!file) {
+      rec = { id: id, file: '', status: 'error', error: 'unknown model', callbacks: [] };
+      MODEL_CACHE[id] = rec;
+      if (cb) cb(rec);
+      return rec;
+    }
+    rec = { id: id, file: file, status: 'loading', callbacks: [] };
+    MODEL_CACHE[id] = rec;
+    if (cb) rec.callbacks.push(cb);
+    if (!THREE.GLTFLoader) {
+      rec.status = 'error';
+      rec.error = 'GLTFLoader unavailable';
+      notifyModelSettled(rec);
+      return rec;
+    }
+    const fail = function (err) {
+      if (rec.status === 'ready') return;
+      rec.status = 'error';
+      rec.error = err || 'load failed';
+      notifyModelSettled(rec);
+    };
+    fetch(MODEL_BASE + file).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.arrayBuffer();
+    }).then(function (buf) {
+      const loader = new THREE.GLTFLoader();
+      loader.parse(buf, MODEL_BASE, function (gltf) {
+        try {
+          buildModelRecord(rec, gltf);
+          rec.status = 'ready';
+          notifyModelSettled(rec);
+        } catch (e) {
+          fail(e);
+        }
+      }, fail);
+    }).catch(fail);
+    return rec;
+  }
+
+  RS.ModelLibrary = {
+    available: !!(THREE.GLTFLoader),
+    base: MODEL_BASE,
+    assets: MODEL_ASSETS,
+    propModels: PROP_MODELS,
+    register: function (id, file) { MODEL_ASSETS[id] = file; },
+    load: loadModelRecord,
+    get: function (id) { return MODEL_CACHE[id] || null; },
+    isReady: function (id) {
+      const rec = MODEL_CACHE[id];
+      return !!(rec && rec.status === 'ready');
+    },
+    preload: function (ids, cb) {
+      const list = ids || Object.keys(MODEL_ASSETS);
+      let pending = list.length;
+      if (!pending) { if (cb) cb([]); return; }
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        loadModelRecord(list[i], function (rec) {
+          out.push(rec);
+          pending--;
+          if (!pending && cb) cb(out);
+        });
+      }
+    },
+    createRig: function (id) {
+      const rec = MODEL_CACHE[id];
+      if (!rec || rec.status !== 'ready' || rec.kind !== 'rigged') return null;
+      return createRigInstance(rec);
+    },
+    materialsFor: function (rec) { return rec ? rec.materials : null; },
+    swayMaterials: function (rec) {
+      if (!rec || !rec.materials) return null;
+      if (!rec._swayMats) rec._swayMats = rec.materials.map(function (m) { return modelSwayMaterial(m, false); });
+      return rec._swayMats;
+    },
+    fadeMaterials: function (rec) {
+      if (!rec || !rec.materials) return null;
+      if (!rec._fadeMats) rec._fadeMats = rec.materials.map(function (m) { return modelSwayMaterial(m, true); });
+      return rec._fadeMats;
+    },
+    ensureFlex: ensureModelFlex
+  };
+
   // ================================================= Scene3D
   function Scene3D() {
     this.ready = false;
@@ -11733,6 +12257,7 @@
     this._fadeOut2 = { x: 0, y: 0, ok: false };
     this._propMat = null;
     this._swayMat = null;
+    this._propModelDirty = false;
     this._fires = [];
     this._hgrid = null;
     this._gridCols = 0;
@@ -11957,8 +12482,78 @@
       buildTownWalls(world, this);
     }
     this._buildPropChunks(world);
+    this._requestPropModels();
     this._buildFireList(world);
     if (!world.isDungeon) buildVegScatter(world, this);
+  };
+
+  // Kick off loading for every prop model (each loads once; the cache is
+  // shared across title/raid/dungeon worlds). When a model settles the prop
+  // chunks rebuild once so the GLB geometry replaces the hand-built fallback.
+  Scene3D.prototype._requestPropModels = function () {
+    if (!RS.ModelLibrary || !RS.ModelLibrary.available) return;
+    const self = this;
+    const onSettled = function () { self._propModelDirty = true; };
+    for (const key in PROP_MODELS) {
+      const spec = PROP_MODELS[key];
+      if (spec && spec.model) RS.ModelLibrary.load(spec.model, onSettled);
+    }
+  };
+
+  Scene3D.prototype.loadModel = function (id, cb) {
+    if (!RS.ModelLibrary) return null;
+    return RS.ModelLibrary.load(id, cb);
+  };
+
+  // Resolve the geometry, materials and canopy descriptor for a prop key:
+  // staged GLB model when ready, hand-built GEO fallback while loading/failed.
+  Scene3D.prototype._resolvePropAsset = function (key) {
+    const spec = PROP_MODELS[key];
+    if (spec && RS.ModelLibrary) {
+      const rec = RS.ModelLibrary.get(spec.model);
+      if (rec && rec.status === 'ready' && rec.kind === 'static' && rec.geometry) {
+        const geo = rec.geometry;
+        const sway = !!spec.sway;
+        if (sway) RS.ModelLibrary.ensureFlex(geo, spec.sway, rec.bounds);
+        let canopy = null;
+        if (spec.canopy && rec.bounds) {
+          const b = rec.bounds;
+          const h = b.max.y - b.min.y;
+          const halfXZ = ((b.max.x - b.min.x) + (b.max.z - b.min.z)) / 4;
+          canopy = { y: spec.canopy.y * h, r: spec.canopy.r * halfXZ };
+        }
+        const mats = sway ? RS.ModelLibrary.swayMaterials(rec) : RS.ModelLibrary.materialsFor(rec);
+        const fade = sway ? RS.ModelLibrary.fadeMaterials(rec) : null;
+        return {
+          geo: geo, mats: mats, fade: fade, canopy: canopy, model: true,
+          material: mats ? (mats.length === 1 ? mats[0] : mats) : null,
+          fadeMaterial: fade ? (fade.length === 1 ? fade[0] : fade) : null
+        };
+      }
+    }
+    const geo = GEO[key] || GEO['props/tree-pine'];
+    const isTree = key.indexOf('tree') !== -1;
+    const mat = isTree
+      ? (this._swayMat || (this._swayMat = makeSwayMat(false)))
+      : (this._propMat || this._atlasMat || (this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true })));
+    return {
+      geo: geo, mats: mat, fade: null, model: false,
+      canopy: geo.userData && geo.userData.canopy ? geo.userData.canopy : null,
+      material: mat, fadeMaterial: this._fadeMat
+    };
+  };
+
+  Scene3D.prototype._rebuildPropChunks = function () {
+    const world = this.world;
+    this._propModelDirty = false;
+    if (!world || !this.ready) return;
+    for (let i = 0; i < this._propMeshes.length; i++) {
+      const m = this._propMeshes[i];
+      this.propGroup.remove(m);
+      if (m.dispose) m.dispose();
+    }
+    this._propMeshes.length = 0;
+    this._buildPropChunks(world);
   };
 
   Scene3D.prototype._buildPropChunks = function (world) {
@@ -11966,6 +12561,17 @@
     this._treeEntries = [];
     this._treeChunks = {};
     this._faded.length = 0;
+    // Swap the ghost canopy copies to the resolved geometry/material for each
+    // tree key (GLB model when ready, hand-built fallback otherwise).
+    if (this._fadeMeshes) {
+      for (const fk in this._fadeMeshes) {
+        const fm = this._fadeMeshes[fk];
+        const fres = this._resolvePropAsset(fk);
+        fm.geometry = fres.geo;
+        fm.material = fres.fadeMaterial || this._fadeMat || makeSwayMat(true);
+        fm.count = 0;
+      }
+    }
     if (!props.length) return;
     const chunks = {};
     for (let i = 0; i < props.length; i++) {
@@ -11988,19 +12594,18 @@
         byKey[gkey].push(p);
       }
       for (const key in byKey) {
-        const geo = GEO[key] || GEO['props/tree-pine'];
+        const res = this._resolvePropAsset(key);
+        const geo = res.geo;
         const arr = byKey[key];
         const isTree = key.indexOf('tree') !== -1;
-        const mat = isTree
-          ? (this._swayMat || (this._swayMat = makeSwayMat(false)))
-          : (this._propMat || this._atlasMat || (this._propMat = new THREE.MeshLambertMaterial({ vertexColors: true })));
+        const mat = res.material;
         const mesh = new THREE.InstancedMesh(geo, mat, arr.length);
         if (isTree) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false; // per-chunk culling via _updateChunkCulling
         const tintCol = new THREE.Color();
-        const canopy = geo.userData && geo.userData.canopy ? geo.userData.canopy : null;
+        const canopy = res.canopy;
         if (!geo.boundingSphere) geo.computeBoundingSphere();
         const gbs = geo.boundingSphere;
         const gcx = gbs.center.x, gcy = gbs.center.y, gcz = gbs.center.z, gr = gbs.radius;
@@ -15468,6 +16073,9 @@
       if (this.world !== opts.world) this.setWorld(opts.world);
       else if (opts.world.isDungeon && this._gridCols > 0) this.setWorld(opts.world);
     }
+    // GLB prop models settle asynchronously; rebuild chunks once they arrive
+    // (the mesh height grid is ready from setWorld).
+    if (this._propModelDirty && this.world) this._rebuildPropChunks();
     const cam = opts.cam || this._lastCam;
     this.syncCamera(cam);
     this._updateChunkCulling();

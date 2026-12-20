@@ -1,0 +1,1873 @@
+{
+  "catalog": "~/raidscape-loop/assets-cc0",
+  "outRoot": "assets/models",
+  "elapsed_s": 12.0,
+  "ok": 34,
+  "failed": 0,
+  "models": [
+    {
+      "src": "nature/kenney-nature-kit/tree_pineDefaultA.glb",
+      "dst": "assets/models/nature/tree_pine.glb",
+      "bytes": 16176,
+      "rigged": false,
+      "factor": 414.0156,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.266,
+          -0.266,
+          -0.05
+        ],
+        "max": [
+          0.266,
+          0.266,
+          1.4958
+        ],
+        "size": [
+          0.532,
+          0.532,
+          1.5458
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -110.1199,
+          -110.1199,
+          0.0
+        ],
+        "max": [
+          110.1199,
+          110.1199,
+          640.0
+        ],
+        "size": [
+          220.2397,
+          220.2397,
+          640.0
+        ]
+      },
+      "tris_before": 230,
+      "tris_after": 230,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/tree_pine",
+      "time_s": 0.11
+    },
+    {
+      "src": "nature/kenney-nature-kit/tree_pineRoundC.glb",
+      "dst": "assets/models/nature/tree_pine2.glb",
+      "bytes": 14424,
+      "rigged": false,
+      "factor": 558.7248,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.2402,
+          -0.2774,
+          -0.05
+        ],
+        "max": [
+          0.2402,
+          0.2774,
+          1.2029
+        ],
+        "size": [
+          0.4804,
+          0.5547,
+          1.2529
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -134.2013,
+          -154.9623,
+          -0.0
+        ],
+        "max": [
+          134.2013,
+          154.9623,
+          700.0
+        ],
+        "size": [
+          268.4026,
+          309.9246,
+          700.0
+        ]
+      },
+      "tris_before": 206,
+      "tris_after": 206,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/tree_pine2",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/tree_oak.glb",
+      "dst": "assets/models/nature/tree_oak.glb",
+      "bytes": 13848,
+      "rigged": false,
+      "factor": 456.6806,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.3203,
+          -0.3698,
+          -0.05
+        ],
+        "max": [
+          0.3203,
+          0.3698,
+          1.1762
+        ],
+        "size": [
+          0.6406,
+          0.7396,
+          1.2262
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -146.2643,
+          -168.8914,
+          0.0
+        ],
+        "max": [
+          146.2643,
+          168.8914,
+          560.0
+        ],
+        "size": [
+          292.5286,
+          337.7829,
+          560.0
+        ]
+      },
+      "tris_before": 196,
+      "tris_after": 196,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/tree_oak",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/tree_oak_fall.glb",
+      "dst": "assets/models/nature/tree_dead.glb",
+      "bytes": 13852,
+      "rigged": false,
+      "factor": 383.2855,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.3203,
+          -0.3698,
+          -0.05
+        ],
+        "max": [
+          0.3203,
+          0.3698,
+          1.1762
+        ],
+        "size": [
+          0.6406,
+          0.7396,
+          1.2262
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -122.7575,
+          -141.7482,
+          0.0
+        ],
+        "max": [
+          122.7575,
+          141.7482,
+          470.0
+        ],
+        "size": [
+          245.5151,
+          283.4964,
+          470.0
+        ]
+      },
+      "tris_before": 196,
+      "tris_after": 196,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/tree_dead",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/rock_smallE.glb",
+      "dst": "assets/models/nature/boulder.glb",
+      "bytes": 5864,
+      "rigged": false,
+      "factor": 780.7377,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.1804,
+          -0.1562,
+          -0.05
+        ],
+        "max": [
+          0.1804,
+          0.1562,
+          0.2062
+        ],
+        "size": [
+          0.3608,
+          0.3125,
+          0.2562
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -140.8451,
+          -121.9754,
+          -0.0
+        ],
+        "max": [
+          140.8451,
+          121.9754,
+          200.0
+        ],
+        "size": [
+          281.6902,
+          243.9508,
+          200.0
+        ]
+      },
+      "tris_before": 64,
+      "tris_after": 64,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/boulder",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/rock_smallA.glb",
+      "dst": "assets/models/nature/rock_small.glb",
+      "bytes": 3280,
+      "rigged": false,
+      "factor": 251.0145,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.1804,
+          -0.1804,
+          -0.05
+        ],
+        "max": [
+          0.1804,
+          0.1804,
+          0.1412
+        ],
+        "size": [
+          0.3608,
+          0.3608,
+          0.1912
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -45.283,
+          -45.283,
+          -0.0
+        ],
+        "max": [
+          45.283,
+          45.283,
+          48.0
+        ],
+        "size": [
+          90.566,
+          90.566,
+          48.0
+        ]
+      },
+      "tris_before": 16,
+      "tris_after": 16,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/rock_small",
+      "time_s": 0.07
+    },
+    {
+      "src": "nature/kenney-nature-kit/plant_bushDetailed.glb",
+      "dst": "assets/models/nature/bush.glb",
+      "bytes": 9564,
+      "rigged": false,
+      "factor": 249.715,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.3013,
+          -0.3013,
+          -0.05
+        ],
+        "max": [
+          0.3013,
+          0.3013,
+          0.3104
+        ],
+        "size": [
+          0.6025,
+          0.6025,
+          0.3604
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -75.2321,
+          -75.2321,
+          0.0
+        ],
+        "max": [
+          75.2321,
+          75.2321,
+          90.0
+        ],
+        "size": [
+          150.4642,
+          150.4642,
+          90.0
+        ]
+      },
+      "tris_before": 104,
+      "tris_after": 104,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 1,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/bush",
+      "time_s": 0.07
+    },
+    {
+      "src": "nature/kenney-nature-kit/plant_bush.glb",
+      "dst": "assets/models/nature/flower_bush.glb",
+      "bytes": 4112,
+      "rigged": false,
+      "factor": 327.2739,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.198,
+          -0.198,
+          -0.05
+        ],
+        "max": [
+          0.198,
+          0.198,
+          0.1944
+        ],
+        "size": [
+          0.396,
+          0.396,
+          0.2444
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -64.8002,
+          -64.8002,
+          0.0
+        ],
+        "max": [
+          64.8002,
+          64.8002,
+          80.0
+        ],
+        "size": [
+          129.6005,
+          129.6005,
+          80.0
+        ]
+      },
+      "tris_before": 32,
+      "tris_after": 32,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 1,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/flower_bush",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/flower_yellowB.glb",
+      "dst": "assets/models/nature/flower_patch.glb",
+      "bytes": 10872,
+      "rigged": false,
+      "factor": 315.4574,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.1287,
+          -0.1196,
+          -0.05
+        ],
+        "max": [
+          0.0786,
+          0.1196,
+          0.1085
+        ],
+        "size": [
+          0.2073,
+          0.2392,
+          0.1585
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -32.7026,
+          -37.7255,
+          0.0
+        ],
+        "max": [
+          32.7026,
+          37.7255,
+          50.0
+        ],
+        "size": [
+          65.4052,
+          75.451,
+          50.0
+        ]
+      },
+      "tris_before": 154,
+      "tris_after": 154,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/flower_patch",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/mushroom_red.glb",
+      "dst": "assets/models/nature/mushroom.glb",
+      "bytes": 6448,
+      "rigged": false,
+      "factor": 216.9625,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.0861,
+          -0.1055,
+          -0.05
+        ],
+        "max": [
+          0.0879,
+          0.0954,
+          0.1528
+        ],
+        "size": [
+          0.174,
+          0.2009,
+          0.2028
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -18.8722,
+          -21.7917,
+          -0.0
+        ],
+        "max": [
+          18.8722,
+          21.7917,
+          44.0
+        ],
+        "size": [
+          37.7444,
+          43.5834,
+          44.0
+        ]
+      },
+      "tris_before": 48,
+      "tris_after": 48,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/mushroom",
+      "time_s": 0.08
+    },
+    {
+      "src": "nature/kenney-nature-kit/log_large.glb",
+      "dst": "assets/models/nature/fallen_log.glb",
+      "bytes": 7592,
+      "rigged": false,
+      "factor": 152.0,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.5,
+          -0.2966,
+          -0.05
+        ],
+        "max": [
+          0.5,
+          0.2527,
+          0.3667
+        ],
+        "size": [
+          1.0,
+          0.5493,
+          0.4167
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -76.0,
+          -41.7484,
+          0.0
+        ],
+        "max": [
+          76.0,
+          41.7484,
+          63.3414
+        ],
+        "size": [
+          152.0,
+          83.4969,
+          63.3414
+        ]
+      },
+      "tris_before": 96,
+      "tris_after": 96,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 2,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "nature/fallen_log",
+      "time_s": 0.08
+    },
+    {
+      "src": "buildings/kaykit-medieval-green/building_home_A_green.glb",
+      "dst": "assets/models/buildings/cottage_green.glb",
+      "bytes": 68772,
+      "rigged": false,
+      "factor": 354.8387,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.396,
+          -0.385,
+          -0.0
+        ],
+        "max": [
+          0.396,
+          0.4687,
+          0.93
+        ],
+        "size": [
+          0.792,
+          0.8537,
+          0.93
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -140.509,
+          -151.4543,
+          0.0
+        ],
+        "max": [
+          140.509,
+          151.4543,
+          330.0
+        ],
+        "size": [
+          281.0179,
+          302.9086,
+          330.0
+        ]
+      },
+      "tris_before": 1011,
+      "tris_after": 1011,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/cottage_green",
+      "time_s": 0.12
+    },
+    {
+      "src": "buildings/kaykit-medieval-yellow/building_home_B_yellow.glb",
+      "dst": "assets/models/buildings/cottage_yellow.glb",
+      "bytes": 95800,
+      "rigged": false,
+      "factor": 296.875,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.4388,
+          -0.56,
+          -0.0
+        ],
+        "max": [
+          0.4362,
+          0.5387,
+          1.28
+        ],
+        "size": [
+          0.8749,
+          1.0987,
+          1.28
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -129.8721,
+          -163.0811,
+          0.0
+        ],
+        "max": [
+          129.8721,
+          163.0811,
+          380.0
+        ],
+        "size": [
+          259.7443,
+          326.1621,
+          380.0
+        ]
+      },
+      "tris_before": 1393,
+      "tris_after": 1393,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/cottage_yellow",
+      "time_s": 0.09
+    },
+    {
+      "src": "buildings/kaykit-medieval-red/building_tavern_red.glb",
+      "dst": "assets/models/buildings/tavern_red.glb",
+      "bytes": 185168,
+      "rigged": false,
+      "factor": 286.3996,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.595,
+          -0.63,
+          -0.0
+        ],
+        "max": [
+          0.5767,
+          0.7023,
+          1.3966
+        ],
+        "size": [
+          1.1717,
+          1.3323,
+          1.3967
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -167.7912,
+          -190.7876,
+          -0.0
+        ],
+        "max": [
+          167.7912,
+          190.7876,
+          400.0
+        ],
+        "size": [
+          335.5825,
+          381.5752,
+          400.0
+        ]
+      },
+      "tris_before": 2992,
+      "tris_after": 2992,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/tavern_red",
+      "time_s": 0.1
+    },
+    {
+      "src": "buildings/kaykit-medieval-blue/building_blacksmith_blue.glb",
+      "dst": "assets/models/buildings/smithy_blue.glb",
+      "bytes": 137388,
+      "rigged": false,
+      "factor": 334.9898,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.63,
+          -0.6852,
+          -0.0051
+        ],
+        "max": [
+          0.6576,
+          0.56,
+          0.98
+        ],
+        "size": [
+          1.2876,
+          1.2452,
+          0.9851
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -215.6666,
+          -208.5563,
+          0.0
+        ],
+        "max": [
+          215.6666,
+          208.5563,
+          330.0
+        ],
+        "size": [
+          431.3333,
+          417.1126,
+          330.0
+        ]
+      },
+      "tris_before": 2410,
+      "tris_after": 2410,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/smithy_blue",
+      "time_s": 0.1
+    },
+    {
+      "src": "buildings/kaykit-medieval-green/building_barracks_green.glb",
+      "dst": "assets/models/buildings/guardhouse_green.glb",
+      "bytes": 247328,
+      "rigged": false,
+      "factor": 219.5052,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.72,
+          -0.8461,
+          0.0
+        ],
+        "max": [
+          0.72,
+          0.72,
+          1.6401
+        ],
+        "size": [
+          1.44,
+          1.5661,
+          1.6401
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -158.0443,
+          -171.8808,
+          0.0
+        ],
+        "max": [
+          158.0443,
+          171.8808,
+          360.0
+        ],
+        "size": [
+          316.0886,
+          343.7616,
+          360.0
+        ]
+      },
+      "tris_before": 4007,
+      "tris_after": 4007,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/guardhouse_green",
+      "time_s": 0.11
+    },
+    {
+      "src": "buildings/kaykit-medieval-yellow/building_church_yellow.glb",
+      "dst": "assets/models/buildings/chapel_yellow.glb",
+      "bytes": 104216,
+      "rigged": false,
+      "factor": 261.3924,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.5145,
+          -0.595,
+          -0.0
+        ],
+        "max": [
+          0.5145,
+          0.56,
+          1.645
+        ],
+        "size": [
+          1.029,
+          1.155,
+          1.645
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -134.4854,
+          -150.9544,
+          0.0
+        ],
+        "max": [
+          134.4854,
+          150.9544,
+          430.0
+        ],
+        "size": [
+          268.9709,
+          301.9088,
+          430.0
+        ]
+      },
+      "tris_before": 1601,
+      "tris_after": 1601,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/chapel_yellow",
+      "time_s": 0.1
+    },
+    {
+      "src": "buildings/kaykit-medieval-blue/building_tower_B_blue.glb",
+      "dst": "assets/models/buildings/watchtower_blue.glb",
+      "bytes": 145156,
+      "rigged": false,
+      "factor": 217.2719,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.5987,
+          -0.6913,
+          0.0
+        ],
+        "max": [
+          0.5987,
+          0.6913,
+          2.4854
+        ],
+        "size": [
+          1.1974,
+          1.3826,
+          2.4854
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -130.0802,
+          -150.2037,
+          0.0
+        ],
+        "max": [
+          130.0802,
+          150.2037,
+          540.0
+        ],
+        "size": [
+          260.1605,
+          300.4073,
+          540.0
+        ]
+      },
+      "tris_before": 2418,
+      "tris_after": 2418,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 1,
+      "wrapped": null,
+      "name": "buildings/watchtower_blue",
+      "time_s": 0.1
+    },
+    {
+      "src": "buildings/kaykit-medieval-neutral/building_destroyed.glb",
+      "dst": "assets/models/buildings/ruin_cottage.glb",
+      "bytes": 69260,
+      "rigged": false,
+      "factor": 301.8376,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.7189,
+          -0.5925,
+          -0.0139
+        ],
+        "max": [
+          0.8204,
+          0.7134,
+          0.98
+        ],
+        "size": [
+          1.5393,
+          1.3059,
+          0.9939
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -232.3056,
+          -197.0875,
+          0.0
+        ],
+        "max": [
+          232.3056,
+          197.0875,
+          300.0
+        ],
+        "size": [
+          464.6112,
+          394.175,
+          300.0
+        ]
+      },
+      "tris_before": 882,
+      "tris_after": 882,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/ruin_cottage",
+      "time_s": 0.09
+    },
+    {
+      "src": "buildings/kaykit-medieval-neutral/wall_straight.glb",
+      "dst": "assets/models/buildings/wall_straight.glb",
+      "bytes": 43272,
+      "rigged": false,
+      "factor": 236.3637,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -1.0,
+          -0.4,
+          0.0
+        ],
+        "max": [
+          1.0,
+          0.4,
+          1.1
+        ],
+        "size": [
+          2.0,
+          0.8,
+          1.1
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -236.3637,
+          -94.5455,
+          0.0
+        ],
+        "max": [
+          236.3637,
+          94.5455,
+          260.0
+        ],
+        "size": [
+          472.7273,
+          189.0909,
+          260.0
+        ]
+      },
+      "tris_before": 504,
+      "tris_after": 504,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/wall_straight",
+      "time_s": 0.09
+    },
+    {
+      "src": "buildings/kaykit-medieval-neutral/building_bridge_A.glb",
+      "dst": "assets/models/buildings/bridge_stone.glb",
+      "bytes": 37772,
+      "rigged": false,
+      "factor": 155.8847,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.6667,
+          -0.9622,
+          -1.0
+        ],
+        "max": [
+          0.6667,
+          0.9623,
+          0.25
+        ],
+        "size": [
+          1.3333,
+          1.9245,
+          1.25
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -103.923,
+          -150.0,
+          0.0
+        ],
+        "max": [
+          103.923,
+          150.0,
+          194.8558
+        ],
+        "size": [
+          207.8459,
+          300.0,
+          194.8558
+        ]
+      },
+      "tris_before": 604,
+      "tris_after": 604,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "buildings/bridge_stone",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kaykit-dungeon-remastered/chest.glb",
+      "dst": "assets/models/props/chest.glb",
+      "bytes": 56176,
+      "rigged": false,
+      "factor": 73.0769,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.85,
+          -0.7458,
+          -0.0
+        ],
+        "max": [
+          0.85,
+          0.7,
+          1.3
+        ],
+        "size": [
+          1.7,
+          1.4458,
+          1.3
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -62.1154,
+          -52.8274,
+          0.0
+        ],
+        "max": [
+          62.1154,
+          52.8274,
+          95.0
+        ],
+        "size": [
+          124.2308,
+          105.6549,
+          95.0
+        ]
+      },
+      "tris_before": 728,
+      "tris_after": 728,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 1,
+      "wrapped": null,
+      "name": "props/chest",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kaykit-dungeon-remastered/chest_gold.glb",
+      "dst": "assets/models/props/chest_gold.glb",
+      "bytes": 97000,
+      "rigged": false,
+      "factor": 76.9231,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.85,
+          -0.7458,
+          -0.0
+        ],
+        "max": [
+          0.85,
+          0.7,
+          1.3
+        ],
+        "size": [
+          1.7,
+          1.4458,
+          1.3
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -65.3846,
+          -55.6078,
+          0.0
+        ],
+        "max": [
+          65.3846,
+          55.6078,
+          100.0
+        ],
+        "size": [
+          130.7692,
+          111.2157,
+          100.0
+        ]
+      },
+      "tris_before": 1568,
+      "tris_after": 1568,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 1,
+      "wrapped": null,
+      "name": "props/chest_gold",
+      "time_s": 0.1
+    },
+    {
+      "src": "props/kaykit-dungeon-remastered/barrel_large.glb",
+      "dst": "assets/models/props/barrel.glb",
+      "bytes": 40448,
+      "rigged": false,
+      "factor": 55.0,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.9,
+          -0.9,
+          0.0
+        ],
+        "max": [
+          0.9,
+          0.9,
+          2.0
+        ],
+        "size": [
+          1.8,
+          1.8,
+          2.0
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -49.5,
+          -49.5,
+          0.0
+        ],
+        "max": [
+          49.5,
+          49.5,
+          110.0
+        ],
+        "size": [
+          99.0,
+          99.0,
+          110.0
+        ]
+      },
+      "tris_before": 561,
+      "tris_after": 561,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "props/barrel",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kaykit-medieval-props/crate_A_big.glb",
+      "dst": "assets/models/props/crate.glb",
+      "bytes": 19176,
+      "rigged": false,
+      "factor": 428.5714,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.105,
+          -0.105,
+          0.0
+        ],
+        "max": [
+          0.105,
+          0.105,
+          0.21
+        ],
+        "size": [
+          0.21,
+          0.21,
+          0.21
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -45.0,
+          -45.0,
+          0.0
+        ],
+        "max": [
+          45.0,
+          45.0,
+          90.0
+        ],
+        "size": [
+          90.0,
+          90.0,
+          90.0
+        ]
+      },
+      "tris_before": 132,
+      "tris_after": 132,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "props/crate",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kaykit-medieval-props/sack.glb",
+      "dst": "assets/models/props/sack.glb",
+      "bytes": 15688,
+      "rigged": false,
+      "factor": 1082.2376,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.0533,
+          -0.0739,
+          -0.0025
+        ],
+        "max": [
+          0.0533,
+          0.0857,
+          0.0622
+        ],
+        "size": [
+          0.1065,
+          0.1595,
+          0.0647
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -57.6423,
+          -86.3344,
+          0.0
+        ],
+        "max": [
+          57.6423,
+          86.3344,
+          70.0
+        ],
+        "size": [
+          115.2846,
+          172.6688,
+          70.0
+        ]
+      },
+      "tris_before": 92,
+      "tris_after": 92,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "props/sack",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kaykit-dungeon-remastered/torch_lit.glb",
+      "dst": "assets/models/props/torch.glb",
+      "bytes": 27456,
+      "rigged": false,
+      "factor": 151.0047,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.2751,
+          -0.2751,
+          -0.395
+        ],
+        "max": [
+          0.2751,
+          0.2751,
+          0.7307
+        ],
+        "size": [
+          0.5503,
+          0.5503,
+          1.1258
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -41.5477,
+          -41.5477,
+          0.0
+        ],
+        "max": [
+          41.5477,
+          41.5477,
+          170.0
+        ],
+        "size": [
+          83.0954,
+          83.0954,
+          170.0
+        ]
+      },
+      "tris_before": 270,
+      "tris_after": 270,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "props/torch",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kaykit-dungeon-remastered/key.glb",
+      "dst": "assets/models/props/key.glb",
+      "bytes": 20620,
+      "rigged": false,
+      "factor": 78.1547,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.195,
+          -0.0709,
+          -0.2014
+        ],
+        "max": [
+          0.7007,
+          0.0709,
+          0.2014
+        ],
+        "size": [
+          0.8957,
+          0.1418,
+          0.4029
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -35.0,
+          -5.5413,
+          -0.0
+        ],
+        "max": [
+          35.0,
+          5.5413,
+          31.4869
+        ],
+        "size": [
+          70.0,
+          11.0826,
+          31.4869
+        ]
+      },
+      "tris_before": 160,
+      "tris_after": 160,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "props/key",
+      "time_s": 0.09
+    },
+    {
+      "src": "props/kenney-survival-kit/signpost-single.glb",
+      "dst": "assets/models/props/signpost.glb",
+      "bytes": 10832,
+      "rigged": false,
+      "factor": 282.5596,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.1123,
+          -0.025,
+          0.0
+        ],
+        "max": [
+          0.0964,
+          0.018,
+          0.4601
+        ],
+        "size": [
+          0.2086,
+          0.043,
+          0.4601
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -29.476,
+          -6.0719,
+          0.0
+        ],
+        "max": [
+          29.476,
+          6.0719,
+          130.0
+        ],
+        "size": [
+          58.952,
+          12.1438,
+          130.0
+        ]
+      },
+      "tris_before": 28,
+      "tris_after": 28,
+      "animations": [],
+      "removed_anims": 0,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": null,
+      "name": "props/signpost",
+      "time_s": 0.08
+    },
+    {
+      "src": "characters/kaykit-adventurers/Mage.glb",
+      "dst": "assets/models/characters/mage.glb",
+      "bytes": 973604,
+      "rigged": true,
+      "factor": 64.4537,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -1.0475,
+          -1.3603,
+          -0.0007
+        ],
+        "max": [
+          1.0545,
+          1.0257,
+          2.6989
+        ],
+        "size": [
+          2.102,
+          2.386,
+          2.6996
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -67.7407,
+          -76.8932,
+          -0.0
+        ],
+        "max": [
+          67.7407,
+          76.8932,
+          174.0
+        ],
+        "size": [
+          135.4814,
+          153.7864,
+          174.0
+        ]
+      },
+      "tris_before": 5683,
+      "tris_after": 5683,
+      "animations": [
+        "1H_Melee_Attack_Chop",
+        "1H_Ranged_Aiming",
+        "1H_Ranged_Shoot",
+        "2H_Melee_Attack_Chop",
+        "Block",
+        "Death_A",
+        "Dodge_Forward",
+        "Hit_A",
+        "Hit_B",
+        "Idle",
+        "Running_A",
+        "Running_B",
+        "Spellcast_Long",
+        "Spellcast_Raise",
+        "Spellcast_Shoot",
+        "Spellcasting",
+        "Walking_A",
+        "Walking_B"
+      ],
+      "removed_anims": 58,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": 973604,
+      "name": "characters/mage",
+      "time_s": 1.69
+    },
+    {
+      "src": "characters/kaykit-adventurers/Knight.glb",
+      "dst": "assets/models/characters/knight.glb",
+      "bytes": 1043656,
+      "rigged": true,
+      "factor": 70.9115,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.8001,
+          -2.0938,
+          -0.0006
+        ],
+        "max": [
+          0.9876,
+          0.6073,
+          2.4531
+        ],
+        "size": [
+          1.7877,
+          2.7011,
+          2.4538
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -63.3838,
+          -95.7683,
+          -0.0
+        ],
+        "max": [
+          63.3838,
+          95.7683,
+          174.0
+        ],
+        "size": [
+          126.7676,
+          191.5366,
+          174.0
+        ]
+      },
+      "tris_before": 6952,
+      "tris_after": 6952,
+      "animations": [
+        "1H_Melee_Attack_Chop",
+        "1H_Ranged_Aiming",
+        "1H_Ranged_Shoot",
+        "2H_Melee_Attack_Chop",
+        "Block",
+        "Death_A",
+        "Dodge_Forward",
+        "Hit_A",
+        "Hit_B",
+        "Idle",
+        "Running_A",
+        "Running_B",
+        "Spellcast_Long",
+        "Spellcast_Raise",
+        "Spellcast_Shoot",
+        "Spellcasting",
+        "Walking_A",
+        "Walking_B"
+      ],
+      "removed_anims": 58,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": 1043656,
+      "name": "characters/knight",
+      "time_s": 1.7
+    },
+    {
+      "src": "characters/kaykit-adventurers/Rogue_Hooded.glb",
+      "dst": "assets/models/characters/rogue.glb",
+      "bytes": 979176,
+      "rigged": true,
+      "factor": 66.0352,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -1.1025,
+          -1.0863,
+          -0.3992
+        ],
+        "max": [
+          0.7564,
+          0.5756,
+          2.2357
+        ],
+        "size": [
+          1.8588,
+          1.6619,
+          2.635
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -61.3747,
+          -54.8731,
+          -0.0
+        ],
+        "max": [
+          61.3747,
+          54.8731,
+          174.0
+        ],
+        "size": [
+          122.7494,
+          109.7462,
+          174.0
+        ]
+      },
+      "tris_before": 6035,
+      "tris_after": 6035,
+      "animations": [
+        "1H_Melee_Attack_Chop",
+        "1H_Ranged_Aiming",
+        "1H_Ranged_Shoot",
+        "2H_Melee_Attack_Chop",
+        "Block",
+        "Death_A",
+        "Dodge_Forward",
+        "Hit_A",
+        "Hit_B",
+        "Idle",
+        "Running_A",
+        "Running_B",
+        "Spellcast_Long",
+        "Spellcast_Raise",
+        "Spellcast_Shoot",
+        "Spellcasting",
+        "Walking_A",
+        "Walking_B"
+      ],
+      "removed_anims": 58,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": 979176,
+      "name": "characters/rogue",
+      "time_s": 1.72
+    },
+    {
+      "src": "enemies/kaykit-skeletons/Skeleton_Warrior.glb",
+      "dst": "assets/models/enemies/skeleton_warrior.glb",
+      "bytes": 1124416,
+      "rigged": true,
+      "factor": 70.7178,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.7547,
+          -0.692,
+          -0.0005
+        ],
+        "max": [
+          0.7636,
+          0.7637,
+          2.5731
+        ],
+        "size": [
+          1.5183,
+          1.4557,
+          2.5736
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -53.6856,
+          -51.4737,
+          -0.0
+        ],
+        "max": [
+          53.6856,
+          51.4737,
+          182.0
+        ],
+        "size": [
+          107.3713,
+          102.9473,
+          182.0
+        ]
+      },
+      "tris_before": 5934,
+      "tris_after": 5934,
+      "animations": [
+        "1H_Melee_Attack_Chop",
+        "1H_Ranged_Aiming",
+        "1H_Ranged_Shoot",
+        "2H_Melee_Attack_Chop",
+        "Death_A",
+        "Death_B",
+        "Hit_A",
+        "Hit_B",
+        "Idle",
+        "Idle_Combat",
+        "Running_A",
+        "Skeletons_Awaken_Standing",
+        "Spellcast_Long",
+        "Spellcast_Raise",
+        "Spellcast_Shoot",
+        "Walking_A",
+        "Walking_B",
+        "Walking_D_Skeletons"
+      ],
+      "removed_anims": 77,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": 1124416,
+      "name": "enemies/skeleton_warrior",
+      "time_s": 2.17
+    },
+    {
+      "src": "enemies/kaykit-skeletons/Skeleton_Mage.glb",
+      "dst": "assets/models/enemies/skeleton_mage.glb",
+      "bytes": 1017516,
+      "rigged": true,
+      "factor": 68.1204,
+      "reorigin": true,
+      "bounds_before": {
+        "min": [
+          -0.9137,
+          -0.886,
+          -0.0001
+        ],
+        "max": [
+          0.8839,
+          0.8554,
+          2.6129
+        ],
+        "size": [
+          1.7976,
+          1.7415,
+          2.613
+        ]
+      },
+      "bounds_after": {
+        "min": [
+          -61.2256,
+          -59.3142,
+          -0.0
+        ],
+        "max": [
+          61.2256,
+          59.3142,
+          178.0
+        ],
+        "size": [
+          122.4512,
+          118.6285,
+          178.0
+        ]
+      },
+      "tris_before": 4588,
+      "tris_after": 4588,
+      "animations": [
+        "1H_Melee_Attack_Chop",
+        "1H_Ranged_Aiming",
+        "1H_Ranged_Shoot",
+        "2H_Melee_Attack_Chop",
+        "Death_A",
+        "Death_B",
+        "Hit_A",
+        "Hit_B",
+        "Idle",
+        "Idle_Combat",
+        "Running_A",
+        "Skeletons_Awaken_Standing",
+        "Spellcast_Long",
+        "Spellcast_Raise",
+        "Spellcast_Shoot",
+        "Walking_A",
+        "Walking_B",
+        "Walking_D_Skeletons"
+      ],
+      "removed_anims": 77,
+      "decimated": 0,
+      "recoloured_materials": 0,
+      "joined_meshes": 0,
+      "wrapped": 1017516,
+      "name": "enemies/skeleton_mage",
+      "time_s": 2.2
+    }
+  ],
+  "failures": []
+}
