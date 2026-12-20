@@ -94,6 +94,8 @@
   const _scl = new THREE.Vector3();
   const _quat = new THREE.Quaternion();
   const _quat2 = new THREE.Quaternion();
+  const _fxQ = new THREE.Quaternion();
+  const _fxQZ = new THREE.Quaternion();
   const _eul = new THREE.Euler();
   const _Y = new THREE.Vector3(0, 1, 0);
   const _X = new THREE.Vector3(1, 0, 0);
@@ -12383,6 +12385,59 @@
       part(new THREE.ConeGeometry(7, 62, 5, 1), '#ffe36a', 0, 36, 0)
     ]);
     s3d.flameMesh = makeInst(flameGeo, additiveMat({ vertexColors: true }), 700, 9);
+
+    // ---- home-grown FX GLB models (tools/blender/rs_fx_models.py) ----------
+    // Additive FX pieces swap to vertex-coloured glow geometry (no texture map);
+    // opaque pieces (arrow, meteor, debris) keep the tuned GLB atlas material.
+    // The hand-built stand-ins keep rendering while a model loads or if it fails.
+    s3d._fxGlb = {};
+    const fxAddVC = additiveMat({ vertexColors: true });
+    // Camera-facing impact burst cards (12-ray starburst with a shock ring):
+    // slash fronts, spell impacts, crit flashes and lightning strikes.
+    s3d.burstMesh = makeInst(new THREE.PlaneGeometry(1, 1), additiveMat({ map: glowTex }), s3d._coarse ? 40 : 64, 9);
+    s3d.burstMesh.count = 0;
+    // Ambient dust motes / fireflies drifting over the terrain (billboards).
+    s3d.moteMesh = makeInst(new THREE.PlaneGeometry(1, 1), additiveMat({ map: glowTex }), s3d._coarse ? 30 : 48, 6);
+    s3d.moteMesh.count = 0;
+    s3d._moteParts = [];
+    for (let mi = 0; mi < s3d.moteMesh.instanceMatrix.count; mi++) {
+      s3d._moteParts.push({
+        active: false, x: 0, z: 0, alt: 0, vx: 0, vy: 0, bobAmp: 0, bobSpeed: 0, phase: 0,
+        twSpeed: 0, rot: 0, spin: 0, size: 1, life: 1, age: 0, fadeIn: 0.8, r: 1, g: 1, b: 1
+      });
+    }
+    s3d._moteSeen = false;
+    if (RS.ModelLibrary && RS.ModelLibrary.available) {
+      const loadFxGlb = function (id, mesh, additive, shadow) {
+        RS.ModelLibrary.load(id, function (rec) {
+          if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+          const oldGeo = mesh.geometry;
+          const oldMat = mesh.material;
+          mesh.geometry = rec.geometry;
+          if (additive) {
+            mesh.material = fxAddVC;
+          } else {
+            const mats = RS.ModelLibrary.materialsFor(rec);
+            if (!mats || !mats.length) return;
+            mesh.material = mats.length === 1 ? mats[0] : mats;
+          }
+          if (oldGeo && oldGeo !== rec.geometry) oldGeo.dispose();
+          if (oldMat && oldMat !== s3d._atlasMat && oldMat !== fxAddVC && oldMat !== mesh.material) oldMat.dispose();
+          s3d._fxGlb[id] = true;
+          mesh.castShadow = !!shadow;
+        });
+      };
+      loadFxGlb('fx/slash', s3d.arcMesh, true, false);
+      loadFxGlb('fx/comet', s3d.projMesh, true, false);
+      loadFxGlb('fx/arrow', s3d.arrowMesh, false, false);
+      loadFxGlb('fx/spark', s3d.fxSparkMesh, true, false);
+      loadFxGlb('fx/glint', s3d.glintMesh, true, false);
+      loadFxGlb('fx/flame', s3d.flameMesh, true, false);
+      loadFxGlb('fx/meteor', s3d.meteorMesh, false, false);
+      loadFxGlb('fx/debris', s3d.fxDebrisMesh, false, false);
+      loadFxGlb('fx/burst', s3d.burstMesh, true, false);
+      loadFxGlb('fx/mote', s3d.moteMesh, true, false);
+    }
   }
 
   // ================================================= dynamic meshes
@@ -12396,6 +12451,152 @@
     m.count = 0;
     s3d.dynGroup.add(m);
     return m;
+  }
+
+  // ---- loot silhouettes (home-grown item models on drop piles) -----------
+  // Model scale multipliers applied on top of the drop pile scale so each
+  // item kind reads as a crisp silhouette on the pile.
+  const LOOT_ITEM_SCALE = {
+    'fx/item_coins': 1.3, 'fx/item_gem': 1.45, 'fx/item_potion': 1.25, 'fx/item_rune': 1.2,
+    'fx/item_scroll': 1.05, 'fx/item_sword': 0.9, 'fx/item_scimitar': 0.9, 'fx/item_axe': 0.9,
+    'fx/item_mace': 0.9, 'fx/item_staff': 0.8, 'fx/item_wand': 1.0, 'fx/item_orb': 1.2,
+    'fx/item_tome': 1.08, 'fx/item_bow': 0.95, 'fx/item_shield': 1.05, 'fx/item_helm': 1.1,
+    'fx/item_cuirass': 1.08, 'fx/item_greaves': 1.1, 'fx/item_boots': 1.2, 'fx/item_gloves': 1.1,
+    'fx/item_ring': 1.55, 'fx/item_amulet': 1.4, 'fx/item_cape': 1.0, 'fx/item_ingot': 1.2,
+    'fx/item_logs': 1.0, 'fx/item_herb': 1.02, 'fx/item_fish': 1.2, 'fx/item_key': 1.25,
+    'fx/item_arrows': 0.8, 'fx/item_ore': 1.0
+  };
+
+  function lootItemModelKey(def, id) {
+    if (def) {
+      const icon = def.icon || '';
+      const slot = def.slot || '';
+      const cat = def.cat || '';
+      switch (icon) {
+        case 'coin': return 'fx/item_coins';
+        case 'key': return 'fx/item_key';
+        case 'gem': case 'rare_core': case 'void_core': case 'soul_gem': return 'fx/item_gem';
+        case 'logs': return 'fx/item_logs';
+        case 'herb': return 'fx/item_herb';
+        case 'fish': return 'fx/item_fish';
+        case 'ingot': case 'scrap_metal': case 'alloy_plate': return 'fx/item_ingot';
+        case 'ore': return 'fx/item_ore';
+        case 'wiring': case 'circuit': return 'fx/item_scroll';
+        case 'coolant': case 'ether': case 'biogel': return 'fx/item_potion';
+        case 'bandage': return 'fx/item_scroll';
+        case 'medkit': case 'stim': case 'mana_potion': case 'greater_mana': return 'fx/item_potion';
+        case 'rune_fire': case 'rune_frost': case 'rune_storm': case 'rune_void': return 'fx/item_rune';
+        case 'wand': case 'wand_glacial': return 'fx/item_wand';
+        case 'orb': return 'fx/item_orb';
+        case 'staff': case 'staff_inferno': case 'staff_void': return 'fx/item_staff';
+        case 'tome': return 'fx/item_tome';
+        case 'sword': return 'fx/item_sword';
+        case 'scimitar': return 'fx/item_scimitar';
+        case 'axe': return 'fx/item_axe';
+        case 'mace': return 'fx/item_mace';
+        case 'shortbow': case 'longbow': case 'stormbow': return 'fx/item_bow';
+        case 'arrow': return 'fx/item_arrows';
+        case 'helm': case 'hood': return 'fx/item_helm';
+        case 'plates': case 'robe': case 'vest': case 'exo': case 'rig': case 'titan': return 'fx/item_cuirass';
+        case 'legs': return 'fx/item_greaves';
+        case 'boots': return 'fx/item_boots';
+        case 'gloves': return 'fx/item_gloves';
+        case 'ring': return 'fx/item_ring';
+        case 'amulet': return 'fx/item_amulet';
+        case 'cape': return 'fx/item_cape';
+        case 'shield': return 'fx/item_shield';
+      }
+      if (slot === 'head') return 'fx/item_helm';
+      if (slot === 'body') return 'fx/item_cuirass';
+      if (slot === 'legs') return 'fx/item_greaves';
+      if (slot === 'boots') return 'fx/item_boots';
+      if (slot === 'gloves') return 'fx/item_gloves';
+      if (slot === 'ring') return 'fx/item_ring';
+      if (slot === 'neck') return 'fx/item_amulet';
+      if (slot === 'cape') return 'fx/item_cape';
+      if (slot === 'shield') return 'fx/item_shield';
+      if (cat === 'weapon') return 'fx/item_sword';
+      if (cat === 'armor') return 'fx/item_cuirass';
+      if (cat === 'ammo') return 'fx/item_arrows';
+      if (cat === 'consumable') return 'fx/item_potion';
+      return 'fx/item_scroll';
+    }
+    const low = (id || '').toLowerCase();
+    if (low.indexOf('coin') >= 0) return 'fx/item_coins';
+    if (low.indexOf('gem') >= 0 || low.indexOf('core') >= 0) return 'fx/item_gem';
+    if (low.indexOf('key') >= 0) return 'fx/item_key';
+    if (low.indexOf('rune') >= 0) return 'fx/item_rune';
+    if (low.indexOf('fish') >= 0) return 'fx/item_fish';
+    if (low.indexOf('herb') >= 0) return 'fx/item_herb';
+    if (low.indexOf('log') >= 0 || low.indexOf('wood') >= 0) return 'fx/item_logs';
+    if (low.indexOf('ore') >= 0) return 'fx/item_ore';
+    if (low.indexOf('potion') >= 0 || low.indexOf('ether') >= 0) return 'fx/item_potion';
+    return 'fx/item_scroll';
+  }
+
+  function lootItemRarityRank(def) {
+    if (!def || !def.rarity) return 0;
+    const order = RS.RARITY_ORDER || ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+    const r = order.indexOf(def.rarity);
+    return r < 0 ? 0 : r;
+  }
+
+  // Distinct silhouette models for a drop pile (up to 5, deduped by model and
+  // sorted by rarity then value so the best loot reads first). Cached on the
+  // container and invalidated whenever the item list length changes.
+  function dropSilhouettes(con) {
+    const items = con.items || [];
+    const n = items.length;
+    if (!n) return null;
+    let sig = n + ':' + (items[0] && items[0].id) + ':' + (items[n - 1] && items[n - 1].id);
+    if (con._sil && con._silSig === sig) return con._sil;
+    const out = [];
+    const seen = {};
+    for (let k = 0; k < n; k++) {
+      const it = items[k];
+      if (!it || !it.id) continue;
+      const def = RS.ITEMS ? RS.ITEMS[it.id] : null;
+      const key = lootItemModelKey(def, it.id);
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push({ key: key, rank: lootItemRarityRank(def), value: (def && def.value) || 0, id: it.id });
+    }
+    out.sort(function (a, b) {
+      if (b.rank !== a.rank) return b.rank - a.rank;
+      if (b.value !== a.value) return b.value - a.value;
+      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+    });
+    if (out.length > 5) out.length = 5;
+    con._sil = out;
+    con._silSig = sig;
+    return out;
+  }
+
+  // Lazily create an instanced mesh for one loot silhouette model. Returns the
+  // mesh once loaded, or null while the GLB is loading/failed.
+  function ensureLootItemMesh(s3d, key) {
+    if (!s3d.lootItems) return null;
+    const mesh = s3d.lootItems[key];
+    if (mesh) return mesh;
+    if (s3d.lootItemState[key]) return null;
+    if (!RS.ModelLibrary || !RS.ModelLibrary.available) return null;
+    s3d.lootItemState[key] = 'loading';
+    RS.ModelLibrary.load(key, function (rec) {
+      if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) {
+        s3d.lootItemState[key] = 'error';
+        return;
+      }
+      if (s3d.lootItems[key]) return;
+      const mats = RS.ModelLibrary.materialsFor(rec);
+      if (!mats || !mats.length) {
+        s3d.lootItemState[key] = 'error';
+        return;
+      }
+      const m = makeDynMesh(s3d, rec.geometry, mats.length === 1 ? mats[0] : mats, s3d._coarse ? 36 : 64, { castShadow: true });
+      s3d.lootItems[key] = m;
+      s3d.lootItemState[key] = 'ready';
+    });
+    return null;
   }
 
   function initDynamicMeshes(s3d) {
@@ -12434,6 +12635,8 @@
 
     s3d.enemyRigs = {};
     s3d.enemyGlbs = {};
+    s3d.lootItems = {};
+    s3d.lootItemState = {};
     s3d._projOut = { x: 0, y: 0, ok: false };
     s3d._pOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0 };
     s3d._eOut = { x: 0, y: 0, ok: false, headY: 0, feetY: 0, w: 44 };
@@ -12460,6 +12663,47 @@
           mesh.material = mats.length === 1 ? mats[0] : mats;
           if (oldGeo && oldGeo !== rec.geometry && CON_GEO[key] === oldGeo) {
             CON_GEO[key] = null;
+            oldGeo.dispose();
+          }
+        });
+      }
+
+      // Home-grown loot pile mound (fx/loot_pile) swapped into dyn.drop.
+      const pileMesh = s3d.dyn.drop;
+      if (pileMesh) {
+        RS.ModelLibrary.load('fx/loot_pile', function (rec) {
+          if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+          const mats = RS.ModelLibrary.materialsFor(rec);
+          if (!mats || !mats.length) return;
+          const oldGeo = pileMesh.geometry;
+          pileMesh.geometry = rec.geometry;
+          pileMesh.material = mats.length === 1 ? mats[0] : mats;
+          if (oldGeo && oldGeo !== rec.geometry && CON_GEO.drop === oldGeo) {
+            CON_GEO.drop = null;
+            oldGeo.dispose();
+          }
+        });
+      }
+
+      // Home-grown gathering-node models (fx/node_<type>) swapped into dyn.nodes.
+      const nodeModelIds = {
+        ore: 'fx/node_ore', scrap: 'fx/node_scrap', wood: 'fx/node_wood',
+        herb: 'fx/node_herb', fish: 'fx/node_fish'
+      };
+      const nodeTypes = Object.keys(nodeModelIds);
+      for (let ni = 0; ni < nodeTypes.length; ni++) {
+        const nodeType = nodeTypes[ni];
+        const nodeMesh = s3d.dyn.nodes[nodeType];
+        if (!nodeMesh) continue;
+        RS.ModelLibrary.load(nodeModelIds[nodeType], function (rec) {
+          if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+          const mats = RS.ModelLibrary.materialsFor(rec);
+          if (!mats || !mats.length) return;
+          const oldGeo = nodeMesh.geometry;
+          nodeMesh.geometry = rec.geometry;
+          nodeMesh.material = mats.length === 1 ? mats[0] : mats;
+          if (oldGeo && oldGeo !== rec.geometry && NODE_GEO[nodeType] === oldGeo) {
+            NODE_GEO[nodeType] = null;
             oldGeo.dispose();
           }
         });
@@ -12823,7 +13067,56 @@
     'enemies/lich': 'enemies/lich.glb',
     'enemies/goblin_warlord': 'enemies/goblin_warlord.glb',
     'enemies/elder_treant': 'enemies/elder_treant.glb',
-    'enemies/wolf_matriarch': 'enemies/wolf_matriarch.glb'
+    'enemies/wolf_matriarch': 'enemies/wolf_matriarch.glb',
+    // Home-grown FX, loot silhouettes and gathering-node models
+    // (tools/blender/rs_fx_models.py; fx/fx_atlas.png + fx/fx_normal.png).
+    // Merged with keepOrigin so authored FX origins (0,0,0) and grounded loot stay in place.
+    'fx/loot_pile': 'fx/loot_pile.glb',
+    'fx/item_coins': 'fx/item_coins.glb',
+    'fx/item_gem': 'fx/item_gem.glb',
+    'fx/item_potion': 'fx/item_potion.glb',
+    'fx/item_rune': 'fx/item_rune.glb',
+    'fx/item_scroll': 'fx/item_scroll.glb',
+    'fx/item_sword': 'fx/item_sword.glb',
+    'fx/item_scimitar': 'fx/item_scimitar.glb',
+    'fx/item_axe': 'fx/item_axe.glb',
+    'fx/item_mace': 'fx/item_mace.glb',
+    'fx/item_staff': 'fx/item_staff.glb',
+    'fx/item_wand': 'fx/item_wand.glb',
+    'fx/item_orb': 'fx/item_orb.glb',
+    'fx/item_tome': 'fx/item_tome.glb',
+    'fx/item_bow': 'fx/item_bow.glb',
+    'fx/item_shield': 'fx/item_shield.glb',
+    'fx/item_helm': 'fx/item_helm.glb',
+    'fx/item_cuirass': 'fx/item_cuirass.glb',
+    'fx/item_greaves': 'fx/item_greaves.glb',
+    'fx/item_boots': 'fx/item_boots.glb',
+    'fx/item_gloves': 'fx/item_gloves.glb',
+    'fx/item_ring': 'fx/item_ring.glb',
+    'fx/item_amulet': 'fx/item_amulet.glb',
+    'fx/item_cape': 'fx/item_cape.glb',
+    'fx/item_ingot': 'fx/item_ingot.glb',
+    'fx/item_logs': 'fx/item_logs.glb',
+    'fx/item_herb': 'fx/item_herb.glb',
+    'fx/item_fish': 'fx/item_fish.glb',
+    'fx/item_key': 'fx/item_key.glb',
+    'fx/item_arrows': 'fx/item_arrows.glb',
+    'fx/item_ore': 'fx/item_ore.glb',
+    'fx/node_ore': 'fx/node_ore.glb',
+    'fx/node_scrap': 'fx/node_scrap.glb',
+    'fx/node_wood': 'fx/node_wood.glb',
+    'fx/node_herb': 'fx/node_herb.glb',
+    'fx/node_fish': 'fx/node_fish.glb',
+    'fx/slash': 'fx/slash.glb',
+    'fx/comet': 'fx/comet.glb',
+    'fx/arrow': 'fx/arrow.glb',
+    'fx/spark': 'fx/spark.glb',
+    'fx/glint': 'fx/glint.glb',
+    'fx/burst': 'fx/burst.glb',
+    'fx/flame': 'fx/flame.glb',
+    'fx/meteor': 'fx/meteor.glb',
+    'fx/debris': 'fx/debris.glb',
+    'fx/mote': 'fx/mote.glb'
   };
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
@@ -13290,7 +13583,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;
@@ -13448,7 +13741,7 @@
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
     this._archN = 0; this._wardN = 0;
     this._metN = 0; this._glintN = 0; this._projN = 0; this._beamN = 0;
-    this._flameN = 0; this._segN = 0; this._haloN = 0;
+    this._flameN = 0; this._segN = 0; this._haloN = 0; this._burstN = 0;
     // Dynamic light pool + 3D particle pool + transient flash lights.
     this._pointLights = [];
     this._flashLights = [];
@@ -13629,6 +13922,7 @@
     }
     if (this.smokeMesh) this.smokeMesh.count = 0;
     if (this.shatterMesh) this.shatterMesh.count = 0;
+    this._moteSeen = false;
   };
 
   Scene3D.prototype.setWorld = function (world) {
@@ -15569,6 +15863,7 @@
       journalBase: 0, journalBook: 0, portal: 0
     };
     const nodeCounts = { ore: 0, scrap: 0, wood: 0, herb: 0, fish: 0 };
+    const itemCounts = {};
 
     for (let i = 0; i < cons.length; i++) {
       const con = cons[i];
@@ -15602,6 +15897,50 @@
         const ry = -(con.seed || 0) * 0.001;
         setInstMat(dyn.drop, idx, con.x, h + yOff, con.y, 0, ry, 0, s, s, s);
         dyn.drop.setColorAt(idx, _white);
+        // Distinct loot silhouettes resting on the pile: the highest-rarity
+        // item kinds (up to 5) sit on the mound in deterministic spots, bob
+        // gently and carry a light rarity wash so the drop reads at a glance.
+        const cands = fxNear ? dropSilhouettes(con) : null;
+        if (cands && cands.length) {
+          const seedI = (con.seed || 0) | 0;
+          for (let k = 0; k < cands.length; k++) {
+            const cnd = cands[k];
+            const im = ensureLootItemMesh(this, cnd.key);
+            if (!im) continue;
+            let ci = itemCounts[cnd.key] || 0;
+            if (ci >= im.instanceMatrix.count) continue;
+            itemCounts[cnd.key] = ci + 1;
+            const hs = hash(seedI, k * 7 + 3, 31);
+            const hr = hash(seedI, k * 11 + 5, 47);
+            const hy = hash(seedI, k * 13 + 9, 59);
+            const tiltH = hash(seedI, k * 17 + 1, 71);
+            const longItem = cnd.key === 'fx/item_staff' || cnd.key === 'fx/item_arrows' || cnd.key === 'fx/item_sword' ||
+              cnd.key === 'fx/item_scimitar' || cnd.key === 'fx/item_axe' || cnd.key === 'fx/item_bow' ||
+              cnd.key === 'fx/item_logs' || cnd.key === 'fx/item_scroll' || cnd.key === 'fx/item_cape' || cnd.key === 'fx/item_gloves';
+            const angle = k * (TAU / cands.length) + hs * 0.85 + seedI * 0.013;
+            const rr = (longItem ? (3.2 + hr * 8.5) : (4.5 + hr * 13.5)) * s;
+            const ix = con.x + Math.cos(angle) * rr;
+            const iz = con.y + Math.sin(angle) * rr;
+            const bob = 0.5 + 0.5 * Math.sin(time * 1.6 + seedI * 0.021 + k * 1.7);
+            const iscale = (LOOT_ITEM_SCALE[cnd.key] || 1.0) * s;
+            const tiltAmt = longItem ? 0.10 : 0.06;
+            const rx = (tiltH - 0.5) * 2 * tiltAmt;
+            const rz = (hy - 0.5) * 1.3 * tiltAmt;
+            const ry2 = (hs * 0.6 + seedI * 0.004) * TAU;
+            const iy = h + yOff + (9.8 + bob * 0.5) * s;
+            setInstMat(im, ci, ix, iy, iz, rx, ry2, rz, iscale, iscale, iscale);
+            let tk = cnd.rank > 0 ? 0.07 + 0.05 * cnd.rank : 0;
+            if (con.bossDrop) tk = Math.max(tk, 0.16);
+            if (tk > 0) {
+              const rar = cnd.rank > 0 ? RS.RARITY[RS.RARITY_ORDER[cnd.rank]] : null;
+              hexToColor(rar && rar.color ? rar.color : '#ffd166', _tmpCol);
+              _col.setRGB(1 - tk * (1 - _tmpCol.r), 1 - tk * (1 - _tmpCol.g), 1 - tk * (1 - _tmpCol.b));
+            } else {
+              _col.copy(_white);
+            }
+            im.setColorAt(ci, _col);
+          }
+        }
         if (fxNear && (con.glintRank || 0) >= 1) {
           const rar = RS.RARITY[RS.RARITY_ORDER[con.glintRank]] || RS.RARITY.uncommon;
           const pulse = 0.5 + 0.5 * Math.sin(time * 2.7 + (con.seed || 0) * 0.05);
@@ -15898,6 +16237,18 @@
       }
     }
     this._nodeCounts = nodeCounts;
+    if (this.lootItems) {
+      for (const key in this.lootItems) {
+        const m = this.lootItems[key];
+        if (!m) continue;
+        const cnt = itemCounts[key] || 0;
+        m.count = cnt;
+        if (cnt > 0) {
+          m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        }
+      }
+    }
   };
 
   // ------------------------------------------------------------ effect pushers
@@ -15983,6 +16334,26 @@
     if (i >= mesh.instanceMatrix.count) return;
     this._glintN++;
     setInstMat(mesh, i, x, y, z, 0.4, this._time * 2.4, 0.3, size, size * 1.4, size);
+    hexToColor(colorHex, _col);
+    _col.multiplyScalar(brightness);
+    mesh.setColorAt(i, _col);
+  };
+  // Camera-facing starburst flash (additive 12-ray card). `radius` is the
+  // world-space radius; `rot` spins the burst around the view axis.
+  Scene3D.prototype.pushBurst = function (x, y, z, radius, colorHex, brightness, rot) {
+    const mesh = this.burstMesh;
+    if (!mesh) return;
+    const i = this._burstN;
+    if (i >= mesh.instanceMatrix.count) return;
+    this._burstN++;
+    const camQ = this.camera ? this.camera.quaternion : null;
+    if (camQ) {
+      _fxQ.copy(camQ);
+      _fxQ.multiply(_fxQZ.setFromAxisAngle(_Z, rot || 0));
+      setInstMatQuat(mesh, i, x, y, z, _fxQ, radius, radius, 1);
+    } else {
+      setInstMat(mesh, i, x, y, z, 0, 0, rot || 0, radius, radius, 1);
+    }
     hexToColor(colorHex, _col);
     _col.multiplyScalar(brightness);
     mesh.setColorAt(i, _col);
@@ -16154,8 +16525,14 @@
         if (sn >= sparkCap) continue;
         const s = p.size * (0.5 + 0.5 * frac);
         const fade = frac < 0.3 ? frac / 0.3 : 1;
-        if (camQuat) setInstMatQuat(sparkMesh, sn, p.x, p.y, p.z, camQuat, s * 2, s * 2, 1);
-        else setInstMat(sparkMesh, sn, p.x, p.y, p.z, 0, 0, 0, s * 2, s * 2, 1);
+        p.rot += p.spin * dt;
+        if (camQuat) {
+          _fxQ.copy(camQuat);
+          _fxQ.multiply(_fxQZ.setFromAxisAngle(_Z, p.rot));
+          setInstMatQuat(sparkMesh, sn, p.x, p.y, p.z, _fxQ, s * 1.1, s * 1.1, 1);
+        } else {
+          setInstMat(sparkMesh, sn, p.x, p.y, p.z, 0, 0, p.rot, s * 1.1, s * 1.1, 1);
+        }
         _col.setRGB(p.r * fade, p.g * fade, p.b * fade);
         sparkMesh.setColorAt(sn, _col);
         sn++;
@@ -16179,6 +16556,120 @@
     if (dn > 0) {
       debrisMesh.instanceMatrix.needsUpdate = true;
       debrisMesh.instanceColor.needsUpdate = true;
+    }
+  };
+
+  // ---- ambient dust motes / fireflies ------------------------------------
+  // Biome-tinted additive sparkles drifting over the terrain (warm pollen in
+  // pines, cool mineral motes in highlands, green spores in mirebog, embers in
+  // ruins and salt spray on the shore; warm amber dust indoors). Fixed pool,
+  // respawned around the camera focus so the field always feels alive without
+  // allocating per frame.
+  const MOTE_PALETTES = {
+    pines: ['#ffe9a8', '#f7e07a', '#c8f6b8', '#fff2c8'],
+    highlands: ['#cfe9ff', '#e4f4ff', '#a8d8ff', '#ffffff'],
+    mirebog: ['#c9ff7a', '#e8ff9a', '#ffdf8a', '#a6f28a'],
+    ruins: ['#ffd98a', '#ffe9b8', '#ffc97a'],
+    shore: ['#fff4d8', '#bfefff', '#ffe9c0'],
+    dungeon: ['#ffcf90', '#ffb066', '#ffe0b0'],
+    default: ['#ffe9b0', '#fff2cc']
+  };
+
+  Scene3D.prototype._respawnMote = function (m, cx, cy, range, indoor, fresh) {
+    let x, z;
+    if (indoor && this.world && this.world.floor) {
+      const F = this.world.floor;
+      const x0 = Math.max(F.x0 + 34, cx - range), x1 = Math.min(F.x1 - 34, cx + range);
+      const y0 = Math.max(F.y0 + 34, cy - range), y1 = Math.min(F.y1 - 34, cy + range);
+      x = x0 + Math.random() * Math.max(1, x1 - x0);
+      z = y0 + Math.random() * Math.max(1, y1 - y0);
+    } else {
+      const a = Math.random() * TAU;
+      const r = 70 + Math.random() * Math.max(80, range - 70);
+      x = cx + Math.cos(a) * r;
+      z = cy + Math.sin(a) * r;
+    }
+    let pal = MOTE_PALETTES.default;
+    if (indoor) pal = MOTE_PALETTES.dungeon;
+    else if (RS.Biomes && RS.Biomes.at) {
+      const bio = RS.Biomes.at(x, z);
+      if (bio && bio.id && MOTE_PALETTES[bio.id]) pal = MOTE_PALETTES[bio.id];
+    }
+    hexToColor(pal[(Math.random() * pal.length) | 0], _tmpCol);
+    m.r = _tmpCol.r; m.g = _tmpCol.g; m.b = _tmpCol.b;
+    m.active = true;
+    m.x = x; m.z = z;
+    m.alt = indoor ? (8 + Math.random() * 52) : (14 + Math.random() * 86);
+    m.vy = 2 + Math.random() * 12;
+    m.bobAmp = 2.5 + Math.random() * 7;
+    m.bobSpeed = 0.7 + Math.random() * 1.1;
+    m.phase = Math.random() * TAU;
+    m.twSpeed = 2.4 + Math.random() * 3.0;
+    m.rot = Math.random() * TAU;
+    m.spin = (Math.random() - 0.5) * 1.6;
+    m.size = indoor ? (1.0 + Math.random() * 1.9) : (1.2 + Math.random() * 2.8);
+    m.life = 7 + Math.random() * 8;
+    m.age = fresh ? Math.random() * m.life * 0.6 : 0;
+    m.fadeIn = 0.8 + Math.random() * 0.6;
+    m.vx = (Math.random() - 0.5) * 14;
+  };
+
+  Scene3D.prototype._updateAmbientMotes = function (mode, opts, time, dt) {
+    const mesh = this.moteMesh;
+    const parts = this._moteParts;
+    if (!mesh || !parts || !parts.length) return;
+    const indoor = !!(this.world && this.world.isDungeon);
+    const cam = this._lastCam || opts.cam;
+    const cx = cam ? cam.x : 0, cy = cam ? cam.y : 0;
+    const zoom = (cam && cam.userZoom) || 1;
+    const range = indoor ? 620 : clamp(900 * zoom, 520, 1650);
+    const camQuat = this.camera ? this.camera.quaternion : null;
+    const cap = mesh.instanceMatrix.count;
+    let n = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const m = parts[i];
+      if (!m.active) {
+        if (this._moteSeen) continue;
+        this._respawnMote(m, cx, cy, range, indoor, true);
+      }
+      m.age += dt;
+      if (m.age >= m.life) {
+        this._respawnMote(m, cx, cy, range, indoor, false);
+        m.age = 0;
+      }
+      m.x += m.vx * dt;
+      m.z += m.vy * dt;
+      const dx = m.x - cx, dz = m.z - cy;
+      if (dx * dx + dz * dz > range * range * 1.35) {
+        this._respawnMote(m, cx, cy, range, indoor, true);
+      }
+      if (n >= cap) continue;
+      const g = indoor ? 0 : this.meshHeightRaw(m.x, m.z);
+      const bob = Math.sin(m.age * m.bobSpeed + m.phase) * m.bobAmp;
+      const y = g + m.alt + bob;
+      const fadeIn = Math.min(1, m.age / m.fadeIn);
+      const fadeOut = Math.min(1, (m.life - m.age) / 1.4);
+      const tw = 0.5 + 0.5 * Math.sin(m.age * m.twSpeed + m.phase * 1.7);
+      const fade = fadeIn * Math.max(0, fadeOut);
+      m.rot += m.spin * dt;
+      const s = m.size * (0.85 + 0.3 * tw);
+      if (camQuat) {
+        _fxQ.copy(camQuat);
+        _fxQ.multiply(_fxQZ.setFromAxisAngle(_Z, m.rot));
+        setInstMatQuat(mesh, n, m.x, y, m.z, _fxQ, s, s, 1);
+      } else {
+        setInstMat(mesh, n, m.x, y, m.z, 0, 0, m.rot, s, s, 1);
+      }
+      const bright = fade * (0.34 + 0.56 * tw);
+      _col.setRGB(m.r * bright, m.g * bright, m.b * bright);
+      mesh.setColorAt(n, _col);
+      n++;
+    }
+    this._moteSeen = true;
+    mesh.count = n;
+    if (n > 0) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   };
 
@@ -16659,7 +17150,7 @@
     this._zbeamN = 0; this._padN = 0; this._crownN = 0; this._arcN = 0;
     this._archN = 0; this._wardN = 0;
     this._metN = 0; this._glintN = 0; this._projN = 0; this._beamN = 0;
-    this._segN = 0; this._haloN = 0; this._arrowN = 0;
+    this._segN = 0; this._haloN = 0; this._arrowN = 0; this._burstN = 0;
   };
 
   Scene3D.prototype._flushFx = function () {
@@ -16687,6 +17178,7 @@
     flushInst(m.beamMesh, m._beamN);
     flushInst(m.haloMesh, m._haloN);
     flushInst(m.arrowMesh, m._arrowN);
+    flushInst(m.burstMesh, m._burstN);
 
     if (m.lightningLines) {
       const geo = m.lightningLines.geometry;
@@ -17094,13 +17586,18 @@
           const idx = this._projN;
           if (idx < this.projMesh.instanceMatrix.count) {
             this._projN++;
-            setInstMat(this.projMesh, idx, b.x, y3, b.y, 0, -ang, 0, scale * 2.25, scale * 1.06, scale * 1.06);
+            if (this._fxGlb['fx/comet']) {
+              setInstMat(this.projMesh, idx, b.x - cosA * scale * 1.05, y3, b.y - sinA * scale * 1.05, 0, -ang, 0, scale * 2.25, scale * 2.0, scale * 2.0);
+            } else {
+              setInstMat(this.projMesh, idx, b.x, y3, b.y, 0, -ang, 0, scale * 2.25, scale * 1.06, scale * 1.06);
+            }
             hexToColor(cHex, _col);
             _col.multiplyScalar(isEnemy ? 1.25 : 1.55);
             this.projMesh.setColorAt(idx, _col);
           }
-          // Tail orb trailing behind the head for fire/storm/arcane comets.
-          if (!isEnemy && (isFire || isStorm || isArcane)) {
+          // Tail orb trailing behind the head for fire/storm/arcane comets
+          // (the home-grown comet mesh carries its own tail once loaded).
+          if (!this._fxGlb['fx/comet'] && !isEnemy && (isFire || isStorm || isArcane)) {
             const ti = this._projN;
             if (ti < this.projMesh.instanceMatrix.count) {
               this._projN++;
@@ -17167,6 +17664,7 @@
           this.pushArc(fx.x, h + 7, fx.y, reach * 0.78, ang, '#fff6e0', alpha * 0.95);
           const front = ang - arcHalf * 0.55 * (1 - f) + arcHalf * 0.35;
           this.pushHalo(fx.x + Math.cos(front) * reach * 0.6, h + 18, fx.y + Math.sin(front) * reach * 0.6, 30 + 16 * alpha, col, 0.42 * alpha);
+          this.pushBurst(fx.x + Math.cos(front) * reach * 0.62, h + 14, fx.y + Math.sin(front) * reach * 0.62, 18 + 14 * alpha, '#fff4d8', 0.7 * alpha, front + f * 1.8);
           if (f < 0.85 && Math.random() < (this._coarse ? 0.4 : 0.65)) {
             hexToColor(col, _tmpCol);
             const sa = ang + (Math.random() - 0.5) * 2 * arcHalf;
@@ -17184,6 +17682,7 @@
           this.pushThinRing(fx.x, h + 2.5, fx.y, r * 0.84, '#eef8ff', 0.8 * (1 - f), f * 1.6);
           this.pushGlow(fx.x, h + 2.0, fx.y, r * 0.9, col, 0.32 * (1 - f));
           this.pushHalo(fx.x, h + 28, fx.y, 60 + r * 0.35, col, 0.42 * (1 - f));
+          this.pushBurst(fx.x, h + 10, fx.y, 22 + r * 0.32, col, 0.55 * (1 - f), f * 2.4);
           if (f < 0.85 && Math.random() < (this._coarse ? 0.55 : 0.8)) {
             hexToColor(col, _tmpCol);
             const na = Math.random() * TAU;
@@ -17201,6 +17700,7 @@
           this.pushRing(fx.x, h + 3.2, fx.y, rr * 0.66, '#ffe9c0', 0.72 * (1 - f));
           this.pushGlow(fx.x, h + 2.0, fx.y, fx.radius * ease, col, 0.5 * (1 - f));
           this.pushHalo(fx.x, h + 30, fx.y, 48 + rr * 0.4, col, 0.5 * (1 - f));
+          this.pushBurst(fx.x, h + 16, fx.y, 26 + rr * 0.4, col, 0.7 * (1 - f), f * 1.6);
           if (f < 0.85 && Math.random() < (this._coarse ? 0.55 : 0.8)) {
             hexToColor(col, _tmpCol);
             const ba = Math.random() * TAU;
@@ -17237,6 +17737,7 @@
             this.boltMesh.setColorAt(bi, _col);
           }
           this.pushHalo(fx.x, fallY + 8, fx.y, 34 + 46 * mf, '#ffb056', 0.55 + 0.25 * mf);
+          this.pushBurst(fx.x, fallY, fx.y, 14 + 14 * mf, '#ffd28a', 0.55 + 0.3 * mf, t * 4.5);
           if (Math.random() < (this._coarse ? 0.6 : 0.9)) {
             hexToColor('#ffb056', _tmpCol);
             this._spawnFxPart(0, fx.x + (Math.random() - 0.5) * 26, fallY + 8 + Math.random() * 24, fx.y + (Math.random() - 0.5) * 26,
@@ -17252,6 +17753,7 @@
           this.pushBolt(fx.x, h + 42, fx.y, 14 * s + 8 * f, '#ffe9c0', 1.1 * fade);
           this.pushRing(fx.x, h + 2.5, fx.y, 24 * s + 68 * s * f, '#ffcf90', 1.1 * fade);
           this.pushHalo(fx.x, h + 44, fx.y, r * 0.85, '#ffb056', 0.8 * fade);
+          this.pushBurst(fx.x, h + 40, fx.y, r * 0.72, '#ffdc9a', 0.9 * fade, f * 2.0 + 0.3);
           if (f < 0.62 && Math.random() < (this._coarse ? 0.65 : 0.92)) {
             hexToColor('#ffb056', _tmpCol);
             const fa = Math.random() * TAU;
@@ -17270,6 +17772,7 @@
           this.pushBolt(fx.x, h + 70 * s, fx.y, 9 * s + 6 * fade, '#fff4b0', 1.25 * fade);
           this.pushRing(fx.x, h + 2.5, fx.y, 26 * s + 72 * s * (1 - fade * 0.8), '#ffe66a', 1.15 * fade);
           this.pushHalo(fx.x, h + 30, fx.y, 44 * s + 20, '#ffe66a', 0.72 * fade * flick);
+          this.pushBurst(fx.x, h + 26, fx.y, 28 * s + 12 * fade, '#fff8d0', 0.85 * fade * flick, t * 5.0);
           // Jagged bolt from the sky to the impact point (flickers each frame).
           hexToColor(col, _tmpCol);
           const lr = _tmpCol.r * fade * flick * 1.35, lg = _tmpCol.g * fade * flick * 1.35, lb = _tmpCol.b * fade * flick * 1.15;
@@ -17306,6 +17809,8 @@
             _tmpCol.r * alpha * 1.2, _tmpCol.g * alpha * 1.2, _tmpCol.b * alpha * 1.2);
           this.pushHalo(fx.x0, h0 + 42, fx.y0, 30 + 10 * alpha, col, 0.7 * alpha);
           this.pushHalo(fx.x1, h1 + 42, fx.y1, 30 + 10 * alpha, col, 0.7 * alpha);
+          this.pushBurst(fx.x0, h0 + 40, fx.y0, 22 + 10 * alpha, '#e2d2ff', 0.72 * alpha, t * 2.6);
+          this.pushBurst(fx.x1, h1 + 40, fx.y1, 22 + 10 * alpha, '#e2d2ff', 0.72 * alpha, -t * 2.6);
           this.pushBolt(fx.x0, h0 + 40, fx.y0, 12 + 4 * alpha, '#fff2ff', 1.0 * alpha);
           this.pushBolt(fx.x1, h1 + 40, fx.y1, 12 + 4 * alpha, '#fff2ff', 1.0 * alpha);
         } else if (fx.type === 'lightning') {
@@ -17323,6 +17828,7 @@
             const hp0 = indoor ? 0 : this.meshHeightRaw(p0.x, p0.y);
             this.pushHalo(p0.x, hp0 + 44, p0.y, 24, col, 0.6 * alpha * flick);
             this.pushBolt(p0.x, hp0 + 44, p0.y, 8 + 3 * alpha, '#fffbe0', 1.1 * alpha * flick);
+            this.pushBurst(p0.x, hp0 + 44, p0.y, 16 + 6 * alpha, '#fff7c8', 0.6 * alpha * flick, t * 4.0);
             for (let k = 0; k < pts.length - 1; k++) {
               const a = pts[k], b = pts[k + 1];
               const hA = indoor ? 0 : this.meshHeightRaw(a.x, a.y);
@@ -17536,6 +18042,7 @@
     this._updateSmoke(dt, time);
     this._updateShatter(dt);
     this._updateFxParticles(dt, time);
+    this._updateAmbientMotes(mode, opts, time, dt);
     this.renderer.render(this.scene, this.camera);
   };
 
