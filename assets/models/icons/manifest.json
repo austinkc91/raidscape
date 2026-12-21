@@ -1,0 +1,460 @@
+{
+  "atlas": "icon_atlas.png",
+  "generator": "tools/blender/rs_icon_art.py",
+  "cell": 128,
+  "cols": 16,
+  "rows": 8,
+  "width": 2048,
+  "height": 1024,
+  "count": 112,
+  "cells": {
+    "scrap_metal": [
+      0,
+      0
+    ],
+    "wiring": [
+      1,
+      0
+    ],
+    "ore": [
+      2,
+      0
+    ],
+    "circuit": [
+      3,
+      0
+    ],
+    "coolant": [
+      4,
+      0
+    ],
+    "rare_core": [
+      5,
+      0
+    ],
+    "void_core": [
+      6,
+      0
+    ],
+    "biogel": [
+      7,
+      0
+    ],
+    "logs": [
+      8,
+      0
+    ],
+    "herb": [
+      9,
+      0
+    ],
+    "fish": [
+      10,
+      0
+    ],
+    "ether": [
+      11,
+      0
+    ],
+    "alloy_plate": [
+      12,
+      0
+    ],
+    "soul_gem": [
+      13,
+      0
+    ],
+    "rune_fire": [
+      14,
+      0
+    ],
+    "rune_frost": [
+      15,
+      0
+    ],
+    "rune_storm": [
+      0,
+      1
+    ],
+    "rune_void": [
+      1,
+      1
+    ],
+    "bandage": [
+      2,
+      1
+    ],
+    "medkit": [
+      3,
+      1
+    ],
+    "stim": [
+      4,
+      1
+    ],
+    "mana_potion": [
+      5,
+      1
+    ],
+    "greater_mana": [
+      6,
+      1
+    ],
+    "wand": [
+      7,
+      1
+    ],
+    "orb": [
+      8,
+      1
+    ],
+    "staff": [
+      9,
+      1
+    ],
+    "tome": [
+      10,
+      1
+    ],
+    "staff_inferno": [
+      11,
+      1
+    ],
+    "staff_void": [
+      12,
+      1
+    ],
+    "wand_glacial": [
+      13,
+      1
+    ],
+    "sword": [
+      14,
+      1
+    ],
+    "scimitar": [
+      15,
+      1
+    ],
+    "axe": [
+      0,
+      2
+    ],
+    "mace": [
+      1,
+      2
+    ],
+    "shortbow": [
+      2,
+      2
+    ],
+    "longbow": [
+      3,
+      2
+    ],
+    "stormbow": [
+      4,
+      2
+    ],
+    "vest": [
+      5,
+      2
+    ],
+    "rig": [
+      6,
+      2
+    ],
+    "plates": [
+      7,
+      2
+    ],
+    "exo": [
+      8,
+      2
+    ],
+    "titan": [
+      9,
+      2
+    ],
+    "helm": [
+      10,
+      2
+    ],
+    "hood": [
+      11,
+      2
+    ],
+    "robe": [
+      12,
+      2
+    ],
+    "cape": [
+      13,
+      2
+    ],
+    "amulet": [
+      14,
+      2
+    ],
+    "ring": [
+      15,
+      2
+    ],
+    "legs": [
+      0,
+      3
+    ],
+    "gloves": [
+      1,
+      3
+    ],
+    "boots": [
+      2,
+      3
+    ],
+    "arrow": [
+      3,
+      3
+    ],
+    "coin": [
+      4,
+      3
+    ],
+    "weight": [
+      5,
+      3
+    ],
+    "pack": [
+      6,
+      3
+    ],
+    "search": [
+      7,
+      3
+    ],
+    "close": [
+      8,
+      3
+    ],
+    "trash": [
+      9,
+      3
+    ],
+    "drop": [
+      10,
+      3
+    ],
+    "plus": [
+      11,
+      3
+    ],
+    "minus": [
+      12,
+      3
+    ],
+    "heal": [
+      13,
+      3
+    ],
+    "check": [
+      14,
+      3
+    ],
+    "arrowR": [
+      15,
+      3
+    ],
+    "home": [
+      0,
+      4
+    ],
+    "crate": [
+      1,
+      4
+    ],
+    "locker": [
+      2,
+      4
+    ],
+    "wreckIco": [
+      3,
+      4
+    ],
+    "pile": [
+      4,
+      4
+    ],
+    "lock": [
+      5,
+      4
+    ],
+    "barrel": [
+      6,
+      4
+    ],
+    "woodcrate": [
+      7,
+      4
+    ],
+    "key": [
+      8,
+      4
+    ],
+    "flame": [
+      9,
+      4
+    ],
+    "journal": [
+      10,
+      4
+    ],
+    "shield": [
+      11,
+      4
+    ],
+    "bolt": [
+      12,
+      4
+    ],
+    "mana": [
+      13,
+      4
+    ],
+    "ability_blink": [
+      14,
+      4
+    ],
+    "ability_frost_nova": [
+      15,
+      4
+    ],
+    "ability_meteor": [
+      0,
+      5
+    ],
+    "ability_chain_lightning": [
+      1,
+      5
+    ],
+    "skill_magic": [
+      2,
+      5
+    ],
+    "skill_melee": [
+      3,
+      5
+    ],
+    "skill_ranged": [
+      4,
+      5
+    ],
+    "skill_scavenging": [
+      5,
+      5
+    ],
+    "skill_salvaging": [
+      6,
+      5
+    ],
+    "skill_runecrafting": [
+      7,
+      5
+    ],
+    "skill_endurance": [
+      8,
+      5
+    ],
+    "skill_attack": [
+      9,
+      5
+    ],
+    "skill_strength": [
+      10,
+      5
+    ],
+    "skill_defence": [
+      11,
+      5
+    ],
+    "skill_hitpoints": [
+      12,
+      5
+    ],
+    "skill_crafting": [
+      13,
+      5
+    ],
+    "skill_smithing": [
+      14,
+      5
+    ],
+    "skill_agility": [
+      15,
+      5
+    ],
+    "prayer": [
+      0,
+      6
+    ],
+    "disc_biome": [
+      1,
+      6
+    ],
+    "disc_landmark": [
+      2,
+      6
+    ],
+    "disc_village": [
+      3,
+      6
+    ],
+    "disc_lair": [
+      4,
+      6
+    ],
+    "disc_cave": [
+      5,
+      6
+    ],
+    "disc_extraction": [
+      6,
+      6
+    ],
+    "disc_spawn": [
+      7,
+      6
+    ],
+    "disc_hot": [
+      8,
+      6
+    ],
+    "disc_map": [
+      9,
+      6
+    ],
+    "scroll": [
+      10,
+      6
+    ],
+    "contract_boss": [
+      11,
+      6
+    ],
+    "contract_harvest": [
+      12,
+      6
+    ],
+    "contract_camp": [
+      13,
+      6
+    ],
+    "contract_unlock": [
+      14,
+      6
+    ],
+    "contract_dungeon": [
+      15,
+      6
+    ]
+  }
+}

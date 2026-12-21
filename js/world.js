@@ -3694,9 +3694,12 @@
   };
 
   // ---------------------------------------------------------------- minimap
-  // Build a minimap sheet at the given pixel size. The HUD minimap uses a 160px
-  // sheet; the full world-map atlas lazily builds a 960px sheet so the map stays
-  // crisp when stretched into the modal.
+  // Build a painted minimap sheet at the given pixel size. The HUD minimap uses
+  // a 400 px sheet drawn into the 160-unit circular canvas (so it stays crisp
+  // on Retina / iPhone displays); the full world-map atlas and drop-point
+  // picker lazily build a 960 px sheet. Feature sizes are expressed in logical
+  // minimap pixels (1 logical px = 160 px map) so the art reads the same at
+  // any sheet resolution and scales smoothly.
   World.prototype._buildMinimapSheet = function (SIZE) {
     SIZE = SIZE || 160;
     // Fit the world into the square, preserving aspect ratio (whichever axis
@@ -3706,6 +3709,26 @@
     const drawH = WH * S;
     const X0 = (SIZE - drawW) / 2;
     const Y0 = (SIZE - drawH) / 2;
+    // World units per logical minimap pixel (150 on the 24000-wide map).
+    const UPX = Math.max(WW, WH) / 160;
+    function px(n) { return n * UPX; }
+    // Colour helpers: lighten toward warm sunlight, darken toward deep umber.
+    function hexMix(hex, other, t) {
+      if (typeof hex !== 'string' || hex.charAt(0) !== '#') return hex;
+      const h = parseInt(hex.slice(1), 16);
+      const o = parseInt(other.slice(1), 16);
+      const hr = (h >> 16) & 255, hg = (h >> 8) & 255, hb = h & 255;
+      const or = (o >> 16) & 255, og = (o >> 8) & 255, ob = o & 255;
+      return 'rgb(' + Math.round(hr + (or - hr) * t) + ',' + Math.round(hg + (og - hg) * t) + ',' + Math.round(hb + (ob - hb) * t) + ')';
+    }
+    function light(hex, t) { return hexMix(hex, '#fff4cc', t); }
+    function dark(hex, t) { return hexMix(hex, '#0e0903', t); }
+    function hexA(hex, a) {
+      if (typeof hex !== 'string' || hex.charAt(0) !== '#') return hex;
+      const h = parseInt(hex.slice(1), 16);
+      return 'rgba(' + ((h >> 16) & 255) + ',' + ((h >> 8) & 255) + ',' + (h & 255) + ',' + a + ')';
+    }
+
     const cv = document.createElement('canvas');
     cv.width = SIZE;
     cv.height = SIZE;
@@ -3725,10 +3748,20 @@
     const biomeAt = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at : function () { return null; };
     const biomes = this.biomes || [];
 
-    // Deep forest rim, then the playable field: each biome fills its own
-    // polygon with its minimap field colour, so biome borders show clearly.
+    // Deep forest rim: the whole sheet starts in border colour, with a soft
+    // top-light / bottom-shadow wash for relief.
     c.fillStyle = mm.border;
     c.fillRect(0, 0, WW, WH);
+    const rimGrad = c.createLinearGradient(0, 0, 0, WH);
+    rimGrad.addColorStop(0, 'rgba(8,12,5,0.10)');
+    rimGrad.addColorStop(0.45, 'rgba(8,12,5,0.02)');
+    rimGrad.addColorStop(1, 'rgba(8,12,5,0.34)');
+    c.fillStyle = rimGrad;
+    c.fillRect(0, 0, WW, WH);
+
+    // Playable field: each biome fills its own polygon with its minimap field
+    // colour, a warm sunlit centre wash, mottled glades/meadows and a seeded
+    // micro-speckle so the fields read as painted terrain rather than flat fill.
     c.save();
     c.beginPath();
     c.rect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
@@ -3737,20 +3770,38 @@
       for (let bi = 0; bi < biomes.length; bi++) {
         const b = biomes[bi];
         const bm = (b.theme && b.theme.minimap) || mm;
+        const poly = b.poly || [];
+        let cx = 0, cy = 0;
+        for (let k = 0; k < poly.length; k++) { cx += poly[k][0]; cy += poly[k][1]; }
+        if (poly.length) { cx /= poly.length; cy /= poly.length; }
         c.save();
-        tracePoly(c, b.poly);
+        tracePoly(c, poly);
         c.clip();
         c.fillStyle = bm.field || mm.field;
         c.fillRect(0, 0, WW, WH);
-        // Soft in-biome variation blobs (3 per biome).
-        for (let k = 0; k < 3; k++) {
-          const rng = U.mulberry32((this.seed + 31 * bi + 13 * k) >>> 0);
-          const x = (0.05 + rng() * 0.9) * WW;
-          const y = (0.05 + rng() * 0.9) * WH;
-          c.fillStyle = k % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.14)';
-          c.beginPath();
-          c.arc(x, y, 1500 + rng() * 2400, 0, TAU);
-          c.fill();
+        // sunlit centre wash fading into cooler shade at the biome's edge
+        const rg = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(WW, WH) * 0.44);
+        rg.addColorStop(0, 'rgba(255,246,205,0.14)');
+        rg.addColorStop(0.55, 'rgba(255,246,205,0.04)');
+        rg.addColorStop(1, 'rgba(10,8,4,0.10)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, WW, WH);
+        // soft in-biome variation blobs (glades and meadow patches)
+        for (let k = 0; k < 4; k++) {
+          const rng = RS.U.mulberry32((this.seed + 31 * bi + 13 * k) >>> 0);
+          const x = (0.08 + rng() * 0.84) * WW;
+          const y = (0.08 + rng() * 0.84) * WH;
+          const r = px(8 + rng() * 16);
+          c.fillStyle = k % 2 ? 'rgba(255,246,205,0.10)' : 'rgba(12,14,6,0.16)';
+          c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+        }
+        // micro-speckle: tiny grass-tuft dashes (seeded per biome)
+        const srng = RS.U.mulberry32((this.seed + 57 * bi + 7) >>> 0);
+        c.fillStyle = 'rgba(255,244,200,0.12)';
+        for (let k = 0; k < 46; k++) {
+          const x = srng() * WW, y = srng() * WH;
+          const r = px(0.35 + srng() * 0.6);
+          c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
         }
         c.restore();
       }
@@ -3760,53 +3811,119 @@
     }
     c.restore();
 
-    // Biome border seams.
+    // Biome border seams: dark mossy trench with a pale sunlit rim highlight.
     if (biomes.length) {
       for (let bi = 0; bi < biomes.length; bi++) {
         c.save();
         tracePoly(c, biomes[bi].poly);
-        c.strokeStyle = 'rgba(12,10,6,0.6)';
-        c.lineWidth = 210;
         c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(12,10,6,0.5)';
+        c.lineWidth = px(2.3);
+        c.stroke();
+        c.strokeStyle = 'rgba(18,28,12,0.72)';
+        c.lineWidth = px(1.2);
+        c.stroke();
+        c.strokeStyle = 'rgba(240,230,190,0.34)';
+        c.lineWidth = px(0.42);
         c.stroke();
         c.restore();
       }
     }
 
-    // River and muddy banks.
+    // River and muddy banks, drawn as layered strokes for depth: sandy shore,
+    // deep blue channel, lighter moving water, a glint ribbon and sparkle dashes.
     if (RIVER && RIVER.points && RIVER.points.length > 1) {
       c.save();
       c.lineJoin = 'round';
       c.lineCap = 'round';
-      c.strokeStyle = 'rgba(120,100,72,0.55)';
-      c.lineWidth = RIVER_HW * 2 + RIVER_SHORE * 2;
+      // soft shore drop shadow
+      c.strokeStyle = 'rgba(30,20,8,0.30)';
+      c.lineWidth = px(7.0);
+      c.translate(px(0.12), px(0.18));
       straightPolyline(c, RIVER.points);
       c.stroke();
-      c.strokeStyle = '#4f86a4';
-      c.lineWidth = RIVER_HW * 2;
+      c.translate(-px(0.12), -px(0.18));
+      // sandy bank
+      c.strokeStyle = 'rgba(214,188,132,0.9)';
+      c.lineWidth = px(6.6);
       straightPolyline(c, RIVER.points);
       c.stroke();
-      c.strokeStyle = 'rgba(160,210,232,0.5)';
-      c.lineWidth = RIVER_HW * 0.7;
+      c.strokeStyle = 'rgba(120,96,56,0.5)';
+      c.lineWidth = px(5.2);
       straightPolyline(c, RIVER.points);
       c.stroke();
+      // deep water body
+      c.strokeStyle = '#2c6b93';
+      c.lineWidth = px(4.2);
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      // lighter water along the channel
+      c.strokeStyle = '#4d9ecf';
+      c.lineWidth = px(2.7);
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      // sunlit glint ribbon
+      c.strokeStyle = 'rgba(170,232,255,0.6)';
+      c.lineWidth = px(1.0);
+      c.translate(px(-0.38), px(-0.46));
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      c.translate(px(0.38), px(0.46));
+      // sparkle dashes on the crest
+      c.strokeStyle = 'rgba(255,255,255,0.72)';
+      c.lineWidth = px(0.38);
+      c.setLineDash([px(1.4), px(2.6)]);
+      straightPolyline(c, RIVER.points);
+      c.stroke();
+      c.setLineDash([]);
       c.restore();
     }
 
-    // Silverwater lake (pale shore band + water).
+    // Silverwater lake: pale sandy shore band, gradient basin, sun glint and
+    // ripple arcs, with a crisp shoreline rim.
     if (LAKE) {
       c.save();
       const shore = LAKE.shore || 130;
-      c.fillStyle = 'rgba(214, 198, 158, 0.95)';
-      c.beginPath(); c.ellipse(LAKE.x, LAKE.y, LAKE.rx + shore, LAKE.ry + shore, 0, 0, TAU); c.fill();
-      c.fillStyle = '#2f6874';
-      c.beginPath(); c.ellipse(LAKE.x, LAKE.y, LAKE.rx, LAKE.ry, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(140, 210, 222, 0.55)';
-      c.beginPath(); c.ellipse(LAKE.x - LAKE.rx * 0.2, LAKE.y - LAKE.ry * 0.18, LAKE.rx * 0.4, LAKE.ry * 0.28, 0, 0, TAU); c.fill();
+      const lx = LAKE.x, ly = LAKE.y;
+      const lrx = LAKE.rx * 1.24, lry = LAKE.ry * 1.24;
+      // shore drop shadow
+      c.fillStyle = 'rgba(30,20,8,0.26)';
+      c.beginPath(); c.ellipse(lx + px(0.2), ly + px(0.24), lrx + shore, lry + shore, 0, 0, TAU); c.fill();
+      // sandy rim
+      c.fillStyle = 'rgba(228, 208, 162, 0.96)';
+      c.beginPath(); c.ellipse(lx, ly, lrx + shore, lry + shore, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,246,214,0.75)';
+      c.lineWidth = px(0.42);
+      c.beginPath(); c.ellipse(lx, ly, lrx + shore - px(0.25), lry + shore - px(0.25), 0, 0, TAU); c.stroke();
+      // basin gradient
+      const rg = c.createRadialGradient(lx - lrx * 0.3, ly - lry * 0.3, 1, lx, ly, lrx * 1.5);
+      rg.addColorStop(0, '#8fd9e8');
+      rg.addColorStop(0.34, '#4aa6cc');
+      rg.addColorStop(0.72, '#2c6f99');
+      rg.addColorStop(1, '#1a4468');
+      c.fillStyle = rg;
+      c.beginPath(); c.ellipse(lx, ly, lrx, lry, 0, 0, TAU); c.fill();
+      // shoreline rim
+      c.strokeStyle = 'rgba(16,40,62,0.62)';
+      c.lineWidth = px(0.62);
+      c.beginPath(); c.ellipse(lx, ly, lrx, lry, 0, 0, TAU); c.stroke();
+      // sun glint highlight
+      c.fillStyle = 'rgba(255,255,255,0.42)';
+      c.beginPath(); c.ellipse(lx - lrx * 0.42, ly - lry * 0.4, lrx * 0.46, lry * 0.26, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.52)';
+      c.beginPath(); c.ellipse(lx - lrx * 0.34, ly - lry * 0.36, lrx * 0.19, lry * 0.11, 0, 0, TAU); c.fill();
+      // ripple arcs
+      c.strokeStyle = 'rgba(210,245,255,0.5)';
+      c.lineWidth = px(0.42);
+      for (let k = 0; k < 3; k++) {
+        c.beginPath();
+        c.ellipse(lx + lrx * (0.08 + k * 0.12), ly + lry * (0.06 + k * 0.1), lrx * (0.56 - k * 0.11), lry * (0.32 - k * 0.06), 0, 0, TAU);
+        c.stroke();
+      }
       c.restore();
     }
 
-    // Tributary creeks: muddy banks and a shallow blue channel.
+    // Tributary creeks: sandy banks, a shallow blue channel and a pale glint.
     const creekList = this.creeks || [];
     if (creekList.length) {
       c.save();
@@ -3816,59 +3933,106 @@
         const cr = creekList[ci];
         const pts = cr.points || [];
         if (pts.length < 2) continue;
-        const hw = cr.halfWidth || 52, shore = cr.shore || 26;
-        c.strokeStyle = 'rgba(120,104,70,0.6)';
-        c.lineWidth = (hw + shore) * 2;
+        c.strokeStyle = 'rgba(30,20,8,0.26)';
+        c.lineWidth = px(3.0);
+        c.translate(px(0.08), px(0.12));
         straightPolyline(c, pts);
         c.stroke();
-        c.strokeStyle = '#4a82a4';
-        c.lineWidth = hw * 2;
+        c.translate(-px(0.08), -px(0.12));
+        c.strokeStyle = 'rgba(214,188,132,0.86)';
+        c.lineWidth = px(2.7);
         straightPolyline(c, pts);
         c.stroke();
-        c.strokeStyle = 'rgba(160,210,232,0.55)';
-        c.lineWidth = hw * 0.7;
+        c.strokeStyle = '#3b7ea8';
+        c.lineWidth = px(1.6);
+        straightPolyline(c, pts);
+        c.stroke();
+        c.strokeStyle = '#6fbbe0';
+        c.lineWidth = px(0.85);
+        straightPolyline(c, pts);
+        c.stroke();
+        c.strokeStyle = 'rgba(205,242,255,0.56)';
+        c.lineWidth = px(0.32);
         straightPolyline(c, pts);
         c.stroke();
       }
       c.restore();
     }
 
-    // Mirebog mud pools as dark murky dots.
+    // Mirebog mud pools: murky umber ellipses with a wet rim and gloss.
     if (this.mudPools && this.mudPools.length) {
-      c.fillStyle = 'rgba(62, 54, 26, 0.92)';
       for (let i = 0; i < this.mudPools.length; i++) {
         const p = this.mudPools[i];
-        c.beginPath();
-        c.ellipse(p.x, p.y, p.rx * 1.25, p.ry * 1.25, p.rot, 0, TAU);
-        c.fill();
+        c.fillStyle = 'rgba(70, 54, 26, 0.4)';
+        c.beginPath(); c.ellipse(p.x, p.y, p.rx * 1.55, p.ry * 1.55, p.rot, 0, TAU); c.fill();
+        c.fillStyle = '#49391a';
+        c.beginPath(); c.ellipse(p.x, p.y, p.rx * 1.3, p.ry * 1.3, p.rot, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(168,136,72,0.72)';
+        c.lineWidth = px(0.52);
+        c.beginPath(); c.ellipse(p.x, p.y, p.rx * 1.3, p.ry * 1.3, p.rot, 0, TAU); c.stroke();
+        c.fillStyle = 'rgba(205,175,105,0.42)';
+        c.beginPath(); c.ellipse(p.x - p.rx * 0.26, p.y - p.ry * 0.26, p.rx * 0.5, p.ry * 0.38, p.rot, 0, TAU); c.fill();
       }
     }
 
-    // Forest trees first (texture, coloured by the biome they stand in), then
-    // lanes, pads, bridge and landmarks on top.
+    // Forest canopies first (texture, coloured by the biome they stand in):
+    // each tree is a shaded cluster — drop shadow, darker base, canopy and a
+    // sunlit crown highlight — so forests read as lush painted canopy cover.
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
       if (p.key.indexOf('tree-') === -1) continue;
       const b = biomeAt(p.x, p.y);
       const bm = (b && b.theme && b.theme.minimap) || mm;
       const dead = p.key === 'props/tree-dead';
-      c.fillStyle = dead ? (bm.deadTree || mm.deadTree) : (bm.tree || mm.tree);
-      c.beginPath();
-      c.arc(p.x, p.y, p.key === 'props/tree-oak' ? 78 : 52, 0, TAU);
-      c.fill();
+      const giant = p.key === 'props/tree-dead-giant';
+      let r = 1.4, col = bm.tree || mm.tree;
+      if (dead) { r = 1.35; col = bm.deadTree || mm.deadTree; }
+      else if (giant) { r = 1.9; col = bm.deadTree || mm.deadTree; }
+      else if (p.key === 'props/tree-oak') { r = 2.05; col = bm.tree || mm.tree; }
+      // drop shadow
+      c.fillStyle = 'rgba(10, 14, 5, 0.32)';
+      c.beginPath(); c.ellipse(p.x + px(0.24), p.y + px(0.34), r, r * 0.88, 0, 0, TAU); c.fill();
+      // darker base rim
+      c.fillStyle = dark(col, 0.34);
+      c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+      // canopy body
+      c.fillStyle = col;
+      c.beginPath(); c.arc(p.x, p.y, r * 0.88, 0, TAU); c.fill();
+      // sunlit crown
+      c.fillStyle = light(col, 0.4);
+      c.beginPath(); c.arc(p.x - r * 0.3, p.y - r * 0.32, r * 0.5, 0, TAU); c.fill();
+      if (dead || giant) {
+        c.strokeStyle = dark(col, 0.55);
+        c.lineWidth = px(0.32);
+        c.beginPath(); c.arc(p.x, p.y, r * 0.9, 0, TAU); c.stroke();
+      }
     }
 
-    // Dirt lanes.
-    c.strokeStyle = mm.path;
-    c.lineWidth = 236;
+    // Dirt lanes: soft drop shadow, warm shoulder, theme path fill, worn rut
+    // and a sunlit centre line so the road network reads as a raised ribbon.
+    c.save();
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    for (let i = 0; i < this.paths.length; i++) {
-      smoothPolyline(c, this.paths[i]);
-      c.stroke();
-    }
+    c.strokeStyle = 'rgba(52, 34, 12, 0.34)';
+    c.lineWidth = px(4.6);
+    c.translate(px(0.14), px(0.22));
+    for (let i = 0; i < this.paths.length; i++) { smoothPolyline(c, this.paths[i]); c.stroke(); }
+    c.translate(-px(0.14), -px(0.22));
+    c.strokeStyle = 'rgba(118, 84, 44, 0.9)';
+    c.lineWidth = px(4.2);
+    for (let i = 0; i < this.paths.length; i++) { smoothPolyline(c, this.paths[i]); c.stroke(); }
+    c.strokeStyle = mm.path;
+    c.lineWidth = px(3.4);
+    for (let i = 0; i < this.paths.length; i++) { smoothPolyline(c, this.paths[i]); c.stroke(); }
+    c.strokeStyle = 'rgba(255, 228, 168, 0.4)';
+    c.lineWidth = px(1.5);
+    for (let i = 0; i < this.paths.length; i++) { smoothPolyline(c, this.paths[i]); c.stroke(); }
+    c.strokeStyle = 'rgba(255, 246, 210, 0.58)';
+    c.lineWidth = px(0.6);
+    for (let i = 0; i < this.paths.length; i++) { smoothPolyline(c, this.paths[i]); c.stroke(); }
+    c.restore();
 
-    // Hedged farm fields: striped crop plot inside a hedge outline.
+    // Hedged farm fields: striped crop plot inside a shaded hedge outline.
     const fieldList = this.fields || [];
     if (fieldList.length) {
       const cropCols = {
@@ -3883,31 +4047,58 @@
         c.translate(f.x, f.y);
         c.rotate(f.rot || 0);
         const ix = f.rx - 30, iz = f.ry - 30;
+        // soft plot shadow
+        c.fillStyle = 'rgba(16,14,5,0.36)';
+        c.fillRect(-ix + px(0.22), -iz + px(0.3), ix * 2, iz * 2);
         const rows = 4;
         for (let r = 0; r < rows; r++) {
           c.fillStyle = pal[r % pal.length];
           c.fillRect(-ix, -iz + r * (iz * 2 / rows), ix * 2, iz * 2 / rows + 0.5);
+          // furrow highlight along the top of each strip
+          c.fillStyle = 'rgba(255,248,205,0.22)';
+          c.fillRect(-ix, -iz + r * (iz * 2 / rows), ix * 2, iz * 0.1);
         }
-        c.strokeStyle = '#4a7a38';
-        c.lineWidth = 76;
+        // hedge: dark base, bright body, pale sunlit rim
+        c.strokeStyle = 'rgba(16,24,8,0.82)';
+        c.lineWidth = px(1.7);
         c.strokeRect(-f.rx, -f.ry, f.rx * 2, f.ry * 2);
+        c.strokeStyle = '#57903a';
+        c.lineWidth = px(1.1);
+        c.strokeRect(-f.rx, -f.ry, f.rx * 2, f.ry * 2);
+        c.strokeStyle = 'rgba(192,236,142,0.62)';
+        c.lineWidth = px(0.34);
+        c.strokeRect(-f.rx + px(0.42), -f.ry + px(0.42), f.rx * 2 - px(0.84), f.ry * 2 - px(0.84));
         c.restore();
       }
     }
 
-    // Creek footbridges: small timber decks over the creek crossings.
+    // Creek footbridges: timber decks with rail posts over the creek crossings.
     const fbList = this.creekBridges || [];
     if (fbList.length) {
       for (let bi = 0; bi < fbList.length; bi++) {
         const br = fbList[bi];
+        const L = px(2.4), Wd = px(1.5);
         c.save();
         c.translate(br.x, br.y);
         c.rotate(br.angle);
-        c.fillStyle = '#d6ae70';
-        c.fillRect(-br.halfL, -br.halfW, br.length, br.width);
-        c.strokeStyle = 'rgba(70,50,26,0.85)';
-        c.lineWidth = 44;
-        c.strokeRect(-br.halfL, -br.halfW, br.length, br.width);
+        c.fillStyle = 'rgba(14,10,4,0.36)';
+        c.fillRect(-L / 2 + px(0.16), -Wd / 2 + px(0.2), L, Wd);
+        c.fillStyle = '#d9b273';
+        c.fillRect(-L / 2, -Wd / 2, L, Wd);
+        c.fillStyle = 'rgba(255,236,180,0.52)';
+        c.fillRect(-L / 2, -Wd / 2, L, Wd * 0.36);
+        c.strokeStyle = '#6a4a20';
+        c.lineWidth = px(0.4);
+        c.strokeRect(-L / 2, -Wd / 2, L, Wd);
+        // plank seams and rail posts
+        c.fillStyle = '#5a3d18';
+        c.fillRect(-L / 2 - px(0.22), -Wd / 2 - px(0.26), px(0.58), Wd + px(0.52));
+        c.fillRect(L / 2 - px(0.36), -Wd / 2 - px(0.26), px(0.58), Wd + px(0.52));
+        c.strokeStyle = 'rgba(80,52,20,0.55)';
+        c.lineWidth = px(0.22);
+        for (let k = -1; k <= 1; k++) {
+          c.beginPath(); c.moveTo(k * L / 4, -Wd / 2); c.lineTo(k * L / 4, Wd / 2); c.stroke();
+        }
         c.restore();
       }
     }
@@ -3919,19 +4110,38 @@
       if (e.kind === 'bridge' || e.town) continue;
       const b = biomeAt(e.x, e.y);
       const bm = (b && b.theme && b.theme.minimap) || mm;
+      c.fillStyle = 'rgba(36,28,14,0.28)';
+      c.beginPath(); c.ellipse(e.x + px(0.1), e.y + px(0.15), e.rx + px(0.22), e.ry + px(0.22), e.rot, 0, TAU); c.fill();
       c.fillStyle = bm.patch || mm.patch;
-      c.beginPath();
-      c.ellipse(e.x, e.y, e.rx, e.ry, e.rot, 0, TAU);
-      c.fill();
+      c.beginPath(); c.ellipse(e.x, e.y, e.rx, e.ry, e.rot, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,244,214,0.52)';
+      c.lineWidth = px(0.38);
+      c.beginPath(); c.ellipse(e.x, e.y, Math.max(0.5, e.rx - px(0.34)), Math.max(0.5, e.ry - px(0.34)), e.rot, 0, TAU); c.stroke();
     }
 
-    // Bridge deck highlight.
+    // Bridge deck highlight: stone deck with courses and a pale crest.
     if (BRIDGE) {
+      const bl = px(4.6), bw = px(1.5);
       c.save();
       c.translate(BRIDGE.x, BRIDGE.y);
       c.rotate(BRIDGE.angle);
-      c.fillStyle = mm.wall;
-      c.fillRect(-BRIDGE.length / 2, -BRIDGE.width / 2, BRIDGE.length, BRIDGE.width);
+      c.fillStyle = 'rgba(14,10,4,0.4)';
+      c.fillRect(-bl / 2 + px(0.14), -bw / 2 + px(0.2), bl, bw);
+      c.fillStyle = '#ece0c2';
+      c.fillRect(-bl / 2, -bw / 2, bl, bw);
+      c.fillStyle = 'rgba(255,252,236,0.56)';
+      c.fillRect(-bl / 2, -bw / 2, bl, bw * 0.36);
+      c.strokeStyle = '#6a5a40';
+      c.lineWidth = px(0.42);
+      c.strokeRect(-bl / 2, -bw / 2, bl, bw);
+      c.strokeStyle = 'rgba(110,95,70,0.5)';
+      c.lineWidth = px(0.3);
+      for (let k = -2; k <= 2; k++) {
+        c.beginPath();
+        c.moveTo(k * bl / 6, -bw / 2 + px(0.1));
+        c.lineTo(k * bl / 6, bw / 2 - px(0.1));
+        c.stroke();
+      }
       c.restore();
     }
 
@@ -3960,45 +4170,89 @@
       if (!lay) continue;
       c.save();
       // cobbled square + lanes
-      c.fillStyle = 'rgba(214, 204, 178, 0.96)';
       const P = lay.paving;
+      c.fillStyle = 'rgba(30,22,10,0.26)';
+      c.fillRect(v.x - P.halfX + px(0.15), v.y - P.halfY + px(0.2), P.halfX * 2, P.halfY * 2);
+      const cob = c.createRadialGradient(v.x, v.y, 0, v.x, v.y, P.halfX * 1.35);
+      cob.addColorStop(0, 'rgba(238, 228, 202, 0.98)');
+      cob.addColorStop(0.7, 'rgba(214, 204, 178, 0.96)');
+      cob.addColorStop(1, 'rgba(186, 172, 142, 0.96)');
+      c.fillStyle = cob;
       c.fillRect(v.x - P.halfX, v.y - P.halfY, P.halfX * 2, P.halfY * 2);
-      c.fillStyle = 'rgba(198, 186, 158, 0.92)';
+      // cobble flecks inside the paving
+      c.fillStyle = 'rgba(120, 104, 78, 0.28)';
+      for (let fy = 0; fy < 4; fy++) {
+        for (let fx = 0; fx < 5; fx++) {
+          const dx = (fx - 2) * (P.halfX * 0.36), dy = (fy - 1.5) * (P.halfY * 0.48);
+          if (((fx + fy) & 1) === 0) c.fillRect(v.x + dx - px(0.08), v.y + dy - px(0.08), px(0.5), px(0.34));
+        }
+      }
+      c.strokeStyle = 'rgba(110, 96, 70, 0.72)';
+      c.lineWidth = px(0.4);
+      c.strokeRect(v.x - P.halfX, v.y - P.halfY, P.halfX * 2, P.halfY * 2);
+      c.strokeStyle = 'rgba(255, 246, 222, 0.6)';
+      c.lineWidth = px(0.3);
+      c.strokeRect(v.x - P.halfX + px(0.35), v.y - P.halfY + px(0.35), P.halfX * 2 - px(0.7), P.halfY * 2 - px(0.7));
+      c.fillStyle = 'rgba(206, 192, 164, 0.92)';
       for (let li = 0; li < lay.lanes.length; li++) {
         const ln = lay.lanes[li];
         if (!ln.open && ln.dir === 'north') continue;
         const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.H;
         const y1 = ln.dir === 'south' ? v.y + lay.H : v.y - P.halfY;
         c.fillRect(v.x + ln.cx - ln.half, y0, ln.half * 2, y1 - y0);
+        c.strokeStyle = 'rgba(110, 96, 70, 0.5)';
+        c.lineWidth = px(0.32);
+        c.strokeRect(v.x + ln.cx - ln.half, Math.min(y0, y1), ln.half * 2, Math.abs(y1 - y0));
       }
       // wall ring (stone) with the gate openings left open
-      c.strokeStyle = '#efe4c6';
-      c.lineWidth = 100;
-      c.lineCap = 'butt';
-      c.beginPath();
-      for (let i = 0; i < lay.wallRuns.length; i++) {
-        const r = lay.wallRuns[i];
-        if (r.side === 'S' || r.side === 'N') {
-          c.moveTo(v.x + r.x0, r.y);
-          c.lineTo(v.x + r.x1, r.y);
-        } else {
-          c.moveTo(r.x, v.y + r.y0);
-          c.lineTo(r.x, v.y + r.y1);
+      function wallPath() {
+        c.beginPath();
+        for (let i = 0; i < lay.wallRuns.length; i++) {
+          const r = lay.wallRuns[i];
+          if (r.side === 'S' || r.side === 'N') {
+            c.moveTo(v.x + r.x0, r.y);
+            c.lineTo(v.x + r.x1, r.y);
+          } else {
+            c.moveTo(r.x, v.y + r.y0);
+            c.lineTo(r.x, v.y + r.y1);
+          }
         }
       }
+      c.lineCap = 'butt';
+      c.save();
+      c.translate(px(0.12), px(0.18));
+      wallPath();
+      c.strokeStyle = 'rgba(24,16,8,0.5)';
+      c.lineWidth = px(1.2);
+      c.stroke();
+      c.restore();
+      wallPath();
+      c.strokeStyle = '#5c5040';
+      c.lineWidth = px(1.2);
+      c.stroke();
+      wallPath();
+      c.strokeStyle = '#f0e5c8';
+      c.lineWidth = px(0.86);
+      c.stroke();
+      wallPath();
+      c.strokeStyle = 'rgba(255, 250, 228, 0.7)';
+      c.lineWidth = px(0.3);
       c.stroke();
       // corner towers
-      c.fillStyle = '#f5ecd0';
-      c.strokeStyle = '#5c5040';
-      c.lineWidth = 40;
+      const tr = px(0.86);
       for (let i = 0; i < lay.towers.length; i++) {
         const tw = lay.towers[i];
-        c.beginPath();
-        c.arc(tw.x, tw.y, lay.towerR * 1.12, 0, TAU);
-        c.fill();
-        c.stroke();
+        c.fillStyle = 'rgba(20,14,6,0.4)';
+        c.beginPath(); c.arc(tw.x + px(0.14), tw.y + px(0.2), tr, 0, TAU); c.fill();
+        c.fillStyle = '#f5ecd0';
+        c.beginPath(); c.arc(tw.x, tw.y, tr, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255, 252, 236, 0.72)';
+        c.beginPath(); c.arc(tw.x - tr * 0.3, tw.y - tr * 0.32, tr * 0.48, 0, TAU); c.fill();
+        c.strokeStyle = '#5c5040';
+        c.lineWidth = px(0.38);
+        c.beginPath(); c.arc(tw.x, tw.y, tr, 0, TAU); c.stroke();
       }
-      // building roof blocks
+      // building roof blocks: shaded base, roof ridge inset and dark outline
       for (let bi = 0; bi < v.buildings.length; bi++) {
         const b = v.buildings[bi];
         const rot = townFaceRot(b.face || 'south');
@@ -4006,10 +4260,20 @@
         const fpt = fp[b.key] || { hw: 150, hd: 115 };
         const hw = fpt.hw * cs + fpt.hd * sn;
         const hd = fpt.hw * sn + fpt.hd * cs;
-        c.fillStyle = townCols[b.key] || '#b8a888';
+        const col = townCols[b.key] || '#b8a888';
+        c.fillStyle = 'rgba(20,14,6,0.36)';
+        c.fillRect(v.x + b.x - hw + px(0.12), v.y + b.y - hd + px(0.16), hw * 2, hd * 2);
+        c.fillStyle = col;
         c.fillRect(v.x + b.x - hw, v.y + b.y - hd, hw * 2, hd * 2);
+        c.fillStyle = 'rgba(255, 250, 232, 0.4)';
+        c.fillRect(v.x + b.x - hw + px(0.12), v.y + b.y - hd + px(0.12), hw * 2 - px(0.24), hd * 0.5);
+        c.fillStyle = 'rgba(30, 20, 8, 0.24)';
+        c.fillRect(v.x + b.x - hw, v.y + b.y + hd - hd * 0.4, hw * 2, hd * 0.4);
+        c.strokeStyle = 'rgba(40, 28, 12, 0.72)';
+        c.lineWidth = px(0.36);
+        c.strokeRect(v.x + b.x - hw, v.y + b.y - hd, hw * 2, hd * 2);
       }
-      // market stall canopies
+      // market stall canopies: striped cloth over the stall footprint
       for (let si = 0; si < v.stalls.length; si++) {
         const s = v.stalls[si];
         const rot = townFaceRot(s.face || 'south');
@@ -4017,146 +4281,269 @@
         const fpt = fp[s.key] || { hw: 55, hd: 46 };
         const hw = fpt.hw * cs + fpt.hd * sn;
         const hd = fpt.hw * sn + fpt.hd * cs;
-        c.fillStyle = townCols[s.key] || '#d8b25c';
+        const col = townCols[s.key] || '#d8b25c';
+        c.fillStyle = col;
         c.fillRect(v.x + s.x - hw, v.y + s.y - hd, hw * 2, hd * 2);
+        c.fillStyle = 'rgba(255, 250, 232, 0.46)';
+        c.fillRect(v.x + s.x - hw, v.y + s.y - hd, hw * 2, hd * 0.5);
+        c.fillStyle = 'rgba(24, 16, 6, 0.3)';
+        c.fillRect(v.x + s.x - hw, v.y + s.y, hw * 2, hd);
+        c.strokeStyle = 'rgba(40, 28, 12, 0.7)';
+        c.lineWidth = px(0.34);
+        c.strokeRect(v.x + s.x - hw, v.y + s.y - hd, hw * 2, hd * 2);
       }
       // well / fountain at the heart of the square
       if (v.fountain) {
+        const wf = px(0.7);
+        c.fillStyle = 'rgba(20,14,6,0.4)';
+        c.beginPath(); c.arc(v.x + v.fountain.x + px(0.12), v.y + v.fountain.y + px(0.16), wf, 0, TAU); c.fill();
         c.fillStyle = v.fountain.key === 'props/town-fountain' ? '#5fc4e8' : '#ffe9a8';
-        c.beginPath();
-        c.arc(v.x + v.fountain.x, v.y + v.fountain.y, 86, 0, TAU);
-        c.fill();
+        c.beginPath(); c.arc(v.x + v.fountain.x, v.y + v.fountain.y, wf, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.5)';
+        c.beginPath(); c.arc(v.x + v.fountain.x - wf * 0.3, v.y + v.fountain.y - wf * 0.32, wf * 0.42, 0, TAU); c.fill();
         c.strokeStyle = '#5c5040';
-        c.lineWidth = 32;
-        c.stroke();
+        c.lineWidth = px(0.36);
+        c.beginPath(); c.arc(v.x + v.fountain.x, v.y + v.fountain.y, wf, 0, TAU); c.stroke();
       }
       c.restore();
     }
 
-    // Ruin walls, pillars, boulders and fires.
+    // Ruin walls, pillars, boulders, cliff outcrops and fires.
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i];
       if (p.fireType) {
-        c.fillStyle = p.fireType === 'campfire' ? mm.campfire : mm.brazier;
-        c.beginPath();
-        c.arc(p.x, p.y, p.fireType === 'campfire' ? (p.smokeBig ? 150 : 110) : 80, 0, TAU);
-        c.fill();
+        const camp = p.fireType === 'campfire';
+        const big = camp && p.smokeBig;
+        const gr = camp ? px(big ? 2.7 : 2.1) : px(1.6);
+        const rad = camp ? px(big ? 1.15 : 0.95) : px(0.75);
+        const rg = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr);
+        rg.addColorStop(0, camp ? 'rgba(255,176,86,0.46)' : 'rgba(255,214,130,0.4)');
+        rg.addColorStop(0.6, camp ? 'rgba(255,140,50,0.18)' : 'rgba(255,190,90,0.14)');
+        rg.addColorStop(1, 'rgba(255,120,30,0)');
+        c.fillStyle = rg;
+        c.beginPath(); c.arc(p.x, p.y, gr, 0, TAU); c.fill();
+        c.fillStyle = camp ? mm.campfire : mm.brazier;
+        c.beginPath(); c.arc(p.x, p.y, rad, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(70,36,8,0.6)';
+        c.lineWidth = px(0.36);
+        c.beginPath(); c.arc(p.x, p.y, rad, 0, TAU); c.stroke();
+        c.fillStyle = '#fff3c4';
+        c.beginPath(); c.arc(p.x, p.y, rad * 0.42, 0, TAU); c.fill();
       } else if (p.ruinWall) {
         const b = biomeAt(p.x, p.y);
         const bm = (b && b.theme && b.theme.minimap) || mm;
-        c.fillStyle = bm.wall || mm.wall;
-        c.fillRect(p.x - p.halfW, p.y - 30, p.halfW * 2, 60);
+        const col = bm.wall || mm.wall;
+        const h = px(0.9), hw = p.halfW;
+        c.fillStyle = 'rgba(20,14,6,0.38)';
+        c.fillRect(p.x - hw + px(0.1), p.y - h / 2 + px(0.16), hw * 2, h);
+        c.fillStyle = col;
+        c.fillRect(p.x - hw, p.y - h / 2, hw * 2, h);
+        c.fillStyle = 'rgba(255, 250, 232, 0.62)';
+        c.fillRect(p.x - hw, p.y - h / 2, hw * 2, h * 0.34);
+        c.fillStyle = 'rgba(30, 22, 10, 0.34)';
+        c.fillRect(p.x - hw, p.y + h * 0.2, hw * 2, h * 0.3);
+        c.strokeStyle = 'rgba(38, 26, 12, 0.72)';
+        c.lineWidth = px(0.32);
+        c.strokeRect(p.x - hw, p.y - h / 2, hw * 2, h);
       } else if (p.key.indexOf('pillar') !== -1) {
         const b = biomeAt(p.x, p.y);
         const bm = (b && b.theme && b.theme.minimap) || mm;
-        c.fillStyle = bm.pillar || mm.pillar;
-        c.fillRect(p.x - 40, p.y - 50, 80, 100);
+        const col = bm.pillar || mm.pillar;
+        const r = px(0.62);
+        c.fillStyle = 'rgba(20,14,6,0.38)';
+        c.beginPath(); c.arc(p.x + px(0.12), p.y + px(0.16), r, 0, TAU); c.fill();
+        c.fillStyle = col;
+        c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,250,232,0.6)';
+        c.beginPath(); c.arc(p.x - r * 0.28, p.y - r * 0.3, r * 0.5, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(38,26,12,0.66)';
+        c.lineWidth = px(0.33);
+        c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke();
       } else if (p.key.indexOf('boulders') !== -1) {
         const b = biomeAt(p.x, p.y);
         const bm = (b && b.theme && b.theme.minimap) || mm;
-        c.fillStyle = bm.boulder || mm.boulder;
-        c.fillRect(p.x - 50, p.y - 38, 100, 76);
+        const col = bm.boulder || mm.boulder;
+        const r = px(0.62);
+        c.fillStyle = 'rgba(20,14,6,0.34)';
+        c.beginPath(); c.arc(p.x + px(0.14), p.y + px(0.18), r * 1.05, 0, TAU); c.fill();
+        c.fillStyle = dark(col, 0.2);
+        c.beginPath(); c.arc(p.x - r * 0.5, p.y + r * 0.2, r * 0.82, 0, TAU); c.fill();
+        c.fillStyle = col;
+        c.beginPath(); c.arc(p.x + r * 0.3, p.y - r * 0.2, r, 0, TAU); c.fill();
+        c.fillStyle = light(col, 0.4);
+        c.beginPath(); c.arc(p.x + r * 0.06, p.y - r * 0.48, r * 0.48, 0, TAU); c.fill();
       } else if (p.key.indexOf('cliff-outcrop') !== -1) {
-        c.fillStyle = 'rgba(146,138,118,0.92)';
-        c.beginPath();
-        c.arc(p.x, p.y, 170, 0, TAU);
-        c.fill();
-        c.strokeStyle = 'rgba(66,58,42,0.55)';
-        c.lineWidth = 44;
-        c.stroke();
-        c.fillStyle = 'rgba(188,178,152,0.7)';
-        c.beginPath();
-        c.arc(p.x - 30, p.y - 30, 60, 0, TAU);
-        c.fill();
+        const r = px(2.0);
+        c.fillStyle = 'rgba(20,14,6,0.34)';
+        c.beginPath(); c.arc(p.x + px(0.18), p.y + px(0.24), r, 0, TAU); c.fill();
+        const rg = c.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r * 1.15);
+        rg.addColorStop(0, '#e2dac4');
+        rg.addColorStop(0.5, '#b8ab90');
+        rg.addColorStop(1, '#7d7158');
+        c.fillStyle = rg;
+        c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(60, 52, 36, 0.72)';
+        c.lineWidth = px(0.5);
+        c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke();
+        c.fillStyle = 'rgba(255, 248, 224, 0.56)';
+        c.beginPath(); c.arc(p.x - r * 0.36, p.y - r * 0.38, r * 0.36, 0, TAU); c.fill();
+        // faceted ridge marks
+        c.strokeStyle = 'rgba(70, 60, 42, 0.6)';
+        c.lineWidth = px(0.34);
+        c.beginPath(); c.moveTo(p.x - r * 0.25, p.y + r * 0.5); c.lineTo(p.x + r * 0.05, p.y - r * 0.1); c.lineTo(p.x + r * 0.42, p.y + r * 0.56); c.stroke();
       }
     }
 
-    // Landmark markers: watchtower spires, giant dead trees, lit shrines.
-    // (Signal fires show as enlarged campfire dots in the prop loop above.)
+    // Landmark markers: watchtower spires with glowing beacons, giant pale dead
+    // trees and lit shrines — each with a soft halo so they read on the map.
     const lms = this.landmarks || [];
     for (let i = 0; i < lms.length; i++) {
       const lm = lms[i];
       if (lm.kind === 'tower') {
-        c.fillStyle = 'rgba(232,226,200,0.95)';
-        c.beginPath();
-        c.moveTo(lm.x, lm.y - 320);
-        c.lineTo(lm.x + 65, lm.y);
-        c.lineTo(lm.x - 65, lm.y);
-        c.closePath();
-        c.fill();
+        const hh = px(3.4), hw2 = px(0.92);
+        const rg = c.createRadialGradient(lm.x, lm.y - hh, 0, lm.x, lm.y - hh, px(2.6));
+        rg.addColorStop(0, 'rgba(255,209,102,0.45)');
+        rg.addColorStop(1, 'rgba(255,209,102,0)');
+        c.fillStyle = rg;
+        c.beginPath(); c.arc(lm.x, lm.y - hh, px(2.6), 0, TAU); c.fill();
+        c.fillStyle = 'rgba(20,14,6,0.36)';
+        c.beginPath(); c.moveTo(lm.x + px(0.1), lm.y - hh + px(0.15)); c.lineTo(lm.x + hw2 + px(0.1), lm.y + px(0.18)); c.lineTo(lm.x - hw2 + px(0.1), lm.y + px(0.18)); c.closePath(); c.fill();
+        c.fillStyle = '#efe6c8';
+        c.beginPath(); c.moveTo(lm.x, lm.y - hh); c.lineTo(lm.x + hw2, lm.y); c.lineTo(lm.x, lm.y); c.closePath(); c.fill();
+        c.fillStyle = '#bfb292';
+        c.beginPath(); c.moveTo(lm.x, lm.y - hh); c.lineTo(lm.x - hw2, lm.y); c.lineTo(lm.x, lm.y); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(60,48,28,0.75)';
+        c.lineWidth = px(0.34);
+        c.beginPath(); c.moveTo(lm.x, lm.y - hh); c.lineTo(lm.x + hw2, lm.y); c.lineTo(lm.x - hw2, lm.y); c.closePath(); c.stroke();
+        // beacon flame
         c.fillStyle = '#ffd166';
-        c.beginPath();
-        c.arc(lm.x, lm.y - 300, 46, 0, TAU);
-        c.fill();
+        c.beginPath(); c.arc(lm.x, lm.y - hh, px(0.72), 0, TAU); c.fill();
+        c.fillStyle = '#fff6d4';
+        c.beginPath(); c.arc(lm.x, lm.y - hh, px(0.4), 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(70,40,8,0.7)';
+        c.lineWidth = px(0.3);
+        c.beginPath(); c.arc(lm.x, lm.y - hh, px(0.72), 0, TAU); c.stroke();
       } else if (lm.kind === 'dead_tree') {
-        c.fillStyle = 'rgba(214,206,182,0.95)';
-        c.beginPath();
-        c.arc(lm.x, lm.y - 60, 120, 0, TAU);
-        c.fill();
-        c.strokeStyle = 'rgba(30,26,18,0.7)';
-        c.lineWidth = 24;
-        c.stroke();
+        const r = px(1.35);
+        c.fillStyle = 'rgba(8,10,5,0.32)';
+        c.beginPath(); c.ellipse(lm.x + px(0.22), lm.y + px(0.24), r * 1.05, r * 0.88, 0, 0, TAU); c.fill();
+        // trunk
+        c.fillStyle = '#8b836a';
+        c.fillRect(lm.x - px(0.22), lm.y - px(0.4), px(0.44), px(1.9));
+        c.strokeStyle = 'rgba(36,28,16,0.7)';
+        c.lineWidth = px(0.3);
+        c.strokeRect(lm.x - px(0.22), lm.y - px(0.4), px(0.44), px(1.9));
+        // pale crown clusters
+        for (let k = 0; k < 3; k++) {
+          const ox = (k - 1) * px(0.85), oy = -px(0.95) - (k % 2) * px(0.22);
+          c.fillStyle = '#cdc4a8';
+          c.beginPath(); c.arc(lm.x + ox, lm.y + oy, r, 0, TAU); c.fill();
+          c.fillStyle = 'rgba(255, 248, 222, 0.62)';
+          c.beginPath(); c.arc(lm.x + ox - r * 0.28, lm.y + oy - r * 0.3, r * 0.48, 0, TAU); c.fill();
+          c.strokeStyle = 'rgba(34,28,18,0.72)';
+          c.lineWidth = px(0.34);
+          c.beginPath(); c.arc(lm.x + ox, lm.y + oy, r, 0, TAU); c.stroke();
+        }
+        // branches
+        c.strokeStyle = 'rgba(34,28,18,0.72)';
+        c.lineWidth = px(0.36);
+        c.beginPath(); c.moveTo(lm.x, lm.y - px(0.4)); c.lineTo(lm.x - px(0.6), lm.y - px(1.6)); c.moveTo(lm.x, lm.y - px(0.5)); c.lineTo(lm.x + px(0.7), lm.y - px(1.7)); c.stroke();
       } else if (lm.kind === 'shrine') {
+        const r = px(1.25);
+        const rg = c.createRadialGradient(lm.x, lm.y, r * 0.4, lm.x, lm.y, r * 2.6);
+        rg.addColorStop(0, 'rgba(255,209,102,0.46)');
+        rg.addColorStop(1, 'rgba(255,209,102,0)');
+        c.fillStyle = rg;
+        c.beginPath(); c.arc(lm.x, lm.y, r * 2.6, 0, TAU); c.fill();
+        c.strokeStyle = '#3a2a0e';
+        c.lineWidth = px(0.9);
+        c.beginPath(); c.arc(lm.x, lm.y, r, 0, TAU); c.stroke();
         c.strokeStyle = '#ffd166';
-        c.lineWidth = 30;
-        c.beginPath();
-        c.arc(lm.x, lm.y, 95, 0, TAU);
-        c.stroke();
+        c.lineWidth = px(0.62);
+        c.beginPath(); c.arc(lm.x, lm.y, r, 0, TAU); c.stroke();
         c.fillStyle = '#fff0b8';
-        c.beginPath();
-        c.arc(lm.x, lm.y, 42, 0, TAU);
-        c.fill();
+        c.beginPath(); c.arc(lm.x, lm.y, r * 0.5, 0, TAU); c.fill();
+        // radiant rays
+        c.strokeStyle = 'rgba(255, 224, 130, 0.85)';
+        c.lineWidth = px(0.38);
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4;
+          c.beginPath();
+          c.moveTo(lm.x + Math.cos(a) * r * 1.3, lm.y + Math.sin(a) * r * 1.3);
+          c.lineTo(lm.x + Math.cos(a) * r * 1.85, lm.y + Math.sin(a) * r * 1.85);
+          c.stroke();
+        }
       }
     }
 
-    // Dungeon entrances: kind-coloured portal markers with a dark mouth and a
-    // glowing rim — mine (amber), crypt (violet), cave (emerald). They read at
-    // a glance on the minimap as places you can step inside.
+    // Dungeon entrances: kind-coloured portals with a glowing halo, dark mouth
+    // and a glowing rim — mine (amber), crypt (violet), cave (emerald).
     const caves = this.caveEntrances || [];
     for (let i = 0; i < caves.length; i++) {
       const cv = caves[i];
       const kind = cv.kind || 'cave';
       const col = cv.glow || (kind === 'mine' ? '#ffb066' : (kind === 'crypt' ? '#c8a0ff' : '#8fe4b0'));
+      const rX = px(1.55), rY = px(1.05);
       c.save();
-      c.globalAlpha = 0.5;
-      c.fillStyle = col;
-      c.beginPath();
-      c.arc(cv.x, cv.y, 225, 0, TAU);
-      c.fill();
-      c.globalAlpha = 1;
+      // halo
+      const rg = c.createRadialGradient(cv.x, cv.y, rX * 0.7, cv.x, cv.y, px(3.1));
+      rg.addColorStop(0, hexA(col, 0.62));
+      rg.addColorStop(0.55, hexA(col, 0.34));
+      rg.addColorStop(1, hexA(col, 0));
+      c.fillStyle = rg;
+      c.beginPath(); c.arc(cv.x, cv.y, px(3.1), 0, TAU); c.fill();
+      // dark mouth
       c.fillStyle = 'rgba(18,15,11,0.96)';
-      c.beginPath();
-      c.ellipse(cv.x, cv.y, 130, 84, 0, 0, TAU);
-      c.fill();
+      c.beginPath(); c.ellipse(cv.x, cv.y, rX, rY, 0, 0, TAU); c.fill();
+      // inner glow ring
+      c.strokeStyle = hexA(col, 0.35);
+      c.lineWidth = px(0.35);
+      c.beginPath(); c.ellipse(cv.x, cv.y, rX * 0.72, rY * 0.68, 0, 0, TAU); c.stroke();
+      // glowing rim
       c.strokeStyle = col;
-      c.lineWidth = 42;
-      c.beginPath();
-      c.ellipse(cv.x, cv.y, 130, 84, 0, 0, TAU);
-      c.stroke();
+      c.lineWidth = px(0.6);
+      c.beginPath(); c.ellipse(cv.x, cv.y, rX, rY, 0, 0, TAU); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.42)';
+      c.lineWidth = px(0.24);
+      c.beginPath(); c.ellipse(cv.x - px(0.1), cv.y - px(0.1), rX * 0.86, rY * 0.84, 0, 0, TAU); c.stroke();
+      // kind glyph
       c.fillStyle = col;
       if (kind === 'mine') {
-        c.fillRect(cv.x - 54, cv.y - 9, 108, 18);
-        c.fillRect(cv.x - 80, cv.y - 62, 20, 52);
-        c.fillRect(cv.x + 60, cv.y - 62, 20, 52);
+        const bw = px(0.52);
+        c.fillRect(cv.x - bw * 0.5, cv.y - px(0.12), bw, px(0.24));
+        c.fillRect(cv.x - px(0.82), cv.y - px(0.42), px(0.24), px(0.74));
+        c.fillRect(cv.x + px(0.58), cv.y - px(0.42), px(0.24), px(0.74));
+        c.fillRect(cv.x - px(0.5), cv.y - px(0.62), px(1.0), px(0.16));
       } else if (kind === 'crypt') {
-        c.fillRect(cv.x - 14, cv.y - 44, 28, 88);
-        c.fillRect(cv.x - 50, cv.y - 12, 100, 18);
+        c.fillRect(cv.x - px(0.2), cv.y - px(0.62), px(0.4), px(1.2));
+        c.fillRect(cv.x - px(0.62), cv.y - px(0.2), px(1.24), px(0.26));
+        c.fillRect(cv.x - px(0.32), cv.y - px(0.5), px(0.1), px(0.3));
+        c.fillRect(cv.x + px(0.22), cv.y - px(0.5), px(0.1), px(0.3));
       } else {
-        c.beginPath();
-        c.arc(cv.x, cv.y, 36, 0, TAU);
-        c.fill();
+        c.beginPath(); c.arc(cv.x, cv.y, px(0.5), 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.5)';
+        c.beginPath(); c.arc(cv.x - px(0.14), cv.y - px(0.16), px(0.2), 0, TAU); c.fill();
       }
       c.restore();
     }
 
-    // Crossroads signpost markers.
+    // Crossroads signposts: timber posts with two tilted gold boards.
     const crosses = this.crossroads || [];
-    c.fillStyle = 'rgba(240,216,160,0.95)';
     for (let i = 0; i < crosses.length; i++) {
       const cr = crosses[i];
-      c.beginPath();
-      c.arc(cr.x, cr.y, 46, 0, TAU);
-      c.fill();
+      c.fillStyle = 'rgba(20,14,6,0.34)';
+      c.beginPath(); c.ellipse(cr.x + px(0.1), cr.y + px(0.38), px(0.65), px(0.24), 0, 0, TAU); c.fill();
+      c.fillStyle = '#c9a55c';
+      c.fillRect(cr.x - px(0.18), cr.y - px(0.85), px(0.36), px(1.25));
+      c.fillStyle = '#f3d78e';
+      c.fillRect(cr.x - px(0.09), cr.y - px(0.85), px(0.16), px(1.25));
+      c.fillStyle = '#e6c073';
+      c.save(); c.translate(cr.x, cr.y - px(0.72)); c.rotate(-0.18); c.fillRect(-px(0.7), -px(0.16), px(1.4), px(0.32)); c.restore();
+      c.fillStyle = '#e6c073';
+      c.save(); c.translate(cr.x, cr.y - px(0.42)); c.rotate(0.16); c.fillRect(-px(0.7), -px(0.16), px(1.4), px(0.32)); c.restore();
+      c.strokeStyle = 'rgba(70,44,10,0.8)';
+      c.lineWidth = px(0.3);
+      c.beginPath(); c.arc(cr.x, cr.y, px(0.55), 0, TAU); c.stroke();
     }
 
     // Roadside points of interest: carts, stone arches, pasture pens,
@@ -4169,71 +4556,198 @@
       c.translate(p.x, p.y);
       c.rotate(rot);
       if (p.kind === 'cart') {
+        c.fillStyle = 'rgba(16,10,4,0.36)';
+        c.fillRect(-px(0.9) + px(0.1), -px(0.42) + px(0.14), px(1.8), px(0.84));
         c.fillStyle = '#b98a52';
-        c.fillRect(-56, -28, 112, 56);
+        c.fillRect(-px(0.9), -px(0.42), px(1.8), px(0.84));
+        c.fillStyle = '#e2bd7a';
+        c.fillRect(-px(0.9), -px(0.42), px(1.8), px(0.32));
         c.fillStyle = '#7a5330';
-        c.beginPath(); c.arc(-26, -40, 20, 0, TAU); c.fill();
-        c.beginPath(); c.arc(-26, 40, 20, 0, TAU); c.fill();
+        c.beginPath(); c.arc(-px(0.5), -px(0.62), px(0.36), 0, TAU); c.fill();
+        c.beginPath(); c.arc(-px(0.5), px(0.62), px(0.36), 0, TAU); c.fill();
+        c.strokeStyle = '#4c3212';
+        c.lineWidth = px(0.3);
+        c.beginPath(); c.arc(-px(0.5), -px(0.62), px(0.36), 0, TAU); c.stroke();
+        c.beginPath(); c.arc(-px(0.5), px(0.62), px(0.36), 0, TAU); c.stroke();
+        c.strokeStyle = '#4c3212';
+        c.lineWidth = px(0.34);
+        c.strokeRect(-px(0.9), -px(0.42), px(1.8), px(0.84));
       } else if (p.kind === 'arch') {
-        c.fillStyle = 'rgba(232,226,200,0.95)';
-        c.beginPath(); c.arc(-104, 0, 62, 0, TAU); c.fill();
-        c.beginPath(); c.arc(104, 0, 62, 0, TAU); c.fill();
-        c.strokeStyle = 'rgba(232,226,200,0.85)';
-        c.lineWidth = 40;
-        c.beginPath();
-        c.arc(0, 0, 104, Math.PI, TAU);
-        c.stroke();
+        const rr = px(1.4);
+        c.strokeStyle = 'rgba(60,48,28,0.6)';
+        c.lineWidth = px(0.8);
+        c.beginPath(); c.arc(0, 0, rr, Math.PI, TAU); c.stroke();
+        c.strokeStyle = 'rgba(232,226,200,0.98)';
+        c.lineWidth = px(0.55);
+        c.beginPath(); c.arc(0, 0, rr, Math.PI, TAU); c.stroke();
+        c.strokeStyle = 'rgba(255,250,232,0.7)';
+        c.lineWidth = px(0.2);
+        c.beginPath(); c.arc(0, 0, rr + px(0.28), Math.PI, TAU); c.stroke();
+        c.fillStyle = '#e0d6b8';
+        c.fillRect(-rr - px(0.38), 0, px(0.42), px(0.95));
+        c.fillRect(rr - px(0.04), 0, px(0.42), px(0.95));
+        c.strokeStyle = 'rgba(50,40,22,0.7)';
+        c.lineWidth = px(0.28);
+        c.strokeRect(-rr - px(0.38), 0, px(0.42), px(0.95));
+        c.strokeRect(rr - px(0.04), 0, px(0.42), px(0.95));
       } else if (p.kind === 'pasture') {
+        const rx2 = px(1.5), ry2 = px(1.25);
+        c.strokeStyle = 'rgba(16,24,8,0.8)';
+        c.lineWidth = px(0.9);
+        c.strokeRect(-rx2, -ry2, rx2 * 2, ry2 * 2);
         c.strokeStyle = '#e2c789';
-        c.lineWidth = 74;
-        c.strokeRect(-PASTURE_RX, -PASTURE_RY, PASTURE_RX * 2, PASTURE_RY * 2);
-        c.fillStyle = '#d9b96a';
-        c.beginPath(); c.arc(-40, -30, 34, 0, TAU); c.fill();
-        c.beginPath(); c.arc(40, 10, 34, 0, TAU); c.fill();
+        c.lineWidth = px(0.55);
+        c.strokeRect(-rx2, -ry2, rx2 * 2, ry2 * 2);
+        c.fillStyle = '#f6ecd2';
+        c.beginPath(); c.ellipse(-px(0.55), -px(0.4), px(0.38), px(0.27), 0, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(px(0.35), px(0.18), px(0.36), px(0.25), 0, 0, TAU); c.fill();
+        c.fillStyle = '#8f8466';
+        c.beginPath(); c.arc(-px(0.9), -px(0.42), px(0.15), 0, TAU); c.fill();
+        c.beginPath(); c.arc(px(0.02), px(0.16), px(0.14), 0, TAU); c.fill();
         c.fillStyle = '#7fcbee';
-        c.fillRect(-46, 30, 46, 26);
+        c.fillRect(-px(0.4), px(0.56), px(0.75), px(0.42));
       } else if (p.kind === 'dock') {
+        c.fillStyle = 'rgba(20,12,4,0.34)';
+        c.fillRect(-px(1.9) + px(0.1), -px(0.34) + px(0.12), px(1.9), px(0.68));
         c.fillStyle = '#d9b478';
-        c.fillRect(-150, -28, 150, 56);
-        c.strokeStyle = 'rgba(90,60,30,0.8)';
-        c.lineWidth = 34;
-        c.beginPath();
-        c.moveTo(-150, -28); c.lineTo(-150, 28);
-        c.stroke();
+        c.fillRect(-px(1.9), -px(0.34), px(1.9), px(0.68));
+        c.fillStyle = '#f0d494';
+        c.fillRect(-px(1.9), -px(0.34), px(1.9), px(0.28));
+        c.strokeStyle = 'rgba(90,60,30,0.82)';
+        c.lineWidth = px(0.34);
+        c.strokeRect(-px(1.9), -px(0.34), px(1.9), px(0.68));
+        for (let k = 1; k < 4; k++) {
+          c.beginPath(); c.moveTo(-px(1.9) + k * px(0.475), -px(0.34)); c.lineTo(-px(1.9) + k * px(0.475), px(0.34)); c.stroke();
+        }
+        c.fillStyle = '#6fbbe0';
+        c.beginPath(); c.ellipse(px(0.6), px(0.7), px(1.3), px(0.26), 0, 0, TAU); c.fill();
         c.fillStyle = '#ffd98a';
-        c.beginPath(); c.arc(-150, -34, 40, 0, TAU); c.fill();
+        c.beginPath(); c.arc(-px(1.72), -px(0.62), px(0.42), 0, TAU); c.fill();
+        c.fillStyle = '#fff6d4';
+        c.beginPath(); c.arc(-px(1.72), -px(0.62), px(0.22), 0, TAU); c.fill();
       } else if (p.kind === 'lookout') {
-        c.strokeStyle = 'rgba(232,226,200,0.95)';
-        c.lineWidth = 72;
-        c.beginPath(); c.arc(0, 0, 80, 0, TAU); c.stroke();
+        const rr = px(1.3);
+        c.strokeStyle = 'rgba(40,28,12,0.7)';
+        c.lineWidth = px(1.0);
+        c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke();
+        c.strokeStyle = '#ece0c0';
+        c.lineWidth = px(0.7);
+        c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke();
+        c.strokeStyle = 'rgba(255,250,230,0.7)';
+        c.lineWidth = px(0.22);
+        c.beginPath(); c.arc(0, 0, rr + px(0.32), 0, TAU); c.stroke();
         c.fillStyle = '#ff923a';
-        c.beginPath(); c.arc(0, 0, 44, 0, TAU); c.fill();
+        c.beginPath(); c.arc(0, 0, px(0.78), 0, TAU); c.fill();
+        c.fillStyle = '#ffe9a8';
+        c.beginPath(); c.arc(0, 0, px(0.42), 0, TAU); c.fill();
         c.fillStyle = '#c95a44';
-        c.beginPath(); c.moveTo(60, -70); c.lineTo(130, -100); c.lineTo(60, -110); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(px(0.95), -px(1.15)); c.lineTo(px(2.1), -px(1.6)); c.lineTo(px(0.95), -px(1.82)); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(60,20,10,0.7)';
+        c.lineWidth = px(0.26);
+        c.beginPath(); c.moveTo(px(0.95), -px(1.82)); c.lineTo(px(0.95), px(0.1)); c.stroke();
       }
       c.restore();
     }
 
-    // Extraction wards.
+    // Extraction wards: soft emerald ward halos with a gold-dark rim, an inner
+    // highlight ring and a bright rune core.
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
+      const r = px(2.0);
+      const gr = px(3.2);
+      const rg = c.createRadialGradient(z.x, z.y, r * 0.6, z.x, z.y, gr);
+      rg.addColorStop(0, mm.zoneFill);
+      rg.addColorStop(1, 'rgba(120,220,160,0)');
+      c.fillStyle = rg;
+      c.beginPath(); c.arc(z.x, z.y, gr, 0, TAU); c.fill();
       c.fillStyle = mm.zoneFill;
+      c.beginPath(); c.arc(z.x, z.y, r, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(12,40,22,0.72)';
+      c.lineWidth = px(0.9);
+      c.beginPath(); c.arc(z.x, z.y, r, 0, TAU); c.stroke();
       c.strokeStyle = mm.zone;
-      c.lineWidth = 120;
+      c.lineWidth = px(0.62);
+      c.beginPath(); c.arc(z.x, z.y, r, 0, TAU); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.62)';
+      c.lineWidth = px(0.3);
+      c.beginPath(); c.arc(z.x, z.y, r - px(0.45), 0, TAU); c.stroke();
+      // rune diamond in the centre
+      c.fillStyle = '#fff3d0';
       c.beginPath();
-      c.arc(z.x, z.y, z.radius * 1.7, 0, TAU);
-      c.fill();
-      c.stroke();
+      c.moveTo(z.x, z.y - px(0.7)); c.lineTo(z.x + px(0.7), z.y); c.lineTo(z.x, z.y + px(0.7)); c.lineTo(z.x - px(0.7), z.y);
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(30,70,40,0.8)';
+      c.lineWidth = px(0.28);
+      c.beginPath();
+      c.moveTo(z.x, z.y - px(0.7)); c.lineTo(z.x + px(0.7), z.y); c.lineTo(z.x, z.y + px(0.7)); c.lineTo(z.x - px(0.7), z.y);
+      c.closePath(); c.stroke();
     }
+
+    // Painterly finish: seeded paper grain, warm sunlight wash, corner
+    // vignette and a beveled frame around the map sheet (sheet-pixel space).
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    // grain tile (specks + soft blotches)
+    const tile = document.createElement('canvas');
+    tile.width = 256; tile.height = 256;
+    const tc = tile.getContext('2d');
+    let gseed = ((this.seed | 0) ^ 0x9e3779b9) >>> 0;
+    function grnd() { gseed = (gseed * 1664525 + 1013904223) >>> 0; return gseed / 4294967296; }
+    for (let i = 0; i < 14; i++) {
+      const x = grnd() * 256, y = grnd() * 256, r = 18 + grnd() * 48;
+      tc.fillStyle = grnd() < 0.5 ? 'rgba(255,240,190,0.035)' : 'rgba(18,12,4,0.045)';
+      tc.beginPath(); tc.arc(x, y, r, 0, TAU); tc.fill();
+    }
+    for (let i = 0; i < 420; i++) {
+      const x = grnd() * 256, y = grnd() * 256, r = 0.5 + grnd() * 2.2;
+      tc.fillStyle = grnd() < 0.52 ? 'rgba(255,244,200,' + (0.02 + grnd() * 0.05).toFixed(3) + ')' : 'rgba(16,10,4,' + (0.02 + grnd() * 0.06).toFixed(3) + ')';
+      tc.beginPath(); tc.arc(x, y, r, 0, TAU); tc.fill();
+    }
+    const grain = c.createPattern(tile, 'repeat');
+    if (grain) {
+      c.globalAlpha = 0.9;
+      c.fillStyle = grain;
+      c.fillRect(0, 0, SIZE, SIZE);
+      c.globalAlpha = 1;
+    }
+    // warm sunlight wash from the upper-left
+    const sun = c.createRadialGradient(SIZE * 0.34, SIZE * 0.28, 0, SIZE * 0.34, SIZE * 0.28, SIZE * 0.85);
+    sun.addColorStop(0, 'rgba(255, 246, 208, 0.12)');
+    sun.addColorStop(0.5, 'rgba(255, 246, 208, 0.04)');
+    sun.addColorStop(1, 'rgba(255, 246, 208, 0)');
+    c.fillStyle = sun;
+    c.fillRect(0, 0, SIZE, SIZE);
+    // corner vignette
+    const vig = c.createRadialGradient(SIZE * 0.5, SIZE * 0.5, SIZE * 0.38, SIZE * 0.5, SIZE * 0.5, SIZE * 0.74);
+    vig.addColorStop(0, 'rgba(8, 5, 2, 0)');
+    vig.addColorStop(0.75, 'rgba(8, 5, 2, 0.12)');
+    vig.addColorStop(1, 'rgba(8, 5, 2, 0.34)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, SIZE, SIZE);
+    // beveled frame around the map sheet
+    const fr = Math.max(2, SIZE * 0.008);
+    c.fillStyle = 'rgba(14, 9, 3, 0.55)';
+    c.fillRect(X0 - fr, Y0 - fr, drawW + fr * 2, drawH + fr * 2);
+    c.strokeStyle = 'rgba(255, 222, 150, 0.55)';
+    c.lineWidth = Math.max(1, fr * 0.45);
+    c.strokeRect(X0, Y0, drawW, drawH);
+    c.strokeStyle = 'rgba(20, 12, 4, 0.85)';
+    c.lineWidth = Math.max(1, fr * 0.4);
+    c.strokeRect(X0 - fr * 0.5, Y0 - fr * 0.5, drawW + fr, drawH + fr);
+    c.restore();
 
     return { canvas: cv, S: S, X0: X0, Y0: Y0 };
   };
 
   World.prototype._buildMinimap = function () {
-    const sheet = this._buildMinimapSheet(160);
-    this.minimapS = sheet.S;
-    this.minimapX0 = sheet.X0;
-    this.minimapY0 = sheet.Y0;
+    // Paint the HUD sheet at 400 px so it stays crisp on HiDPI displays, but
+    // publish logical (160-unit) placement numbers for the UI overlay code.
+    const sheet = this._buildMinimapSheet(400);
+    const HUD = 160;
+    const k = HUD / 400;
+    this.minimapS = HUD / Math.max(WW, WH);
+    this.minimapX0 = sheet.X0 * k;
+    this.minimapY0 = sheet.Y0 * k;
     this.minimap = sheet.canvas;
     this._atlasSheet = null;
   };

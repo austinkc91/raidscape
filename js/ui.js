@@ -28,6 +28,11 @@
   let portraitLocked = false;
 
   const MM_SIZE = 160;
+  // Backing-store resolution for the round minimap canvas: 400 px painted sheet
+  // drawn into the 160-unit logical canvas so the art stays crisp on HiDPI
+  // screens and phone displays (2.5 device pixels per logical pixel).
+  const MM_BACKING = 400;
+  const MM_PX = MM_BACKING / MM_SIZE;
   // Fallbacks for the legacy 3200x2432 map; live worlds publish minimapS /
   // minimapX0 / minimapY0 from js/world.js and these are used when present.
   const MM_S = MM_SIZE / 3200;
@@ -181,6 +186,10 @@
     el.resultRedeploy = document.getElementById('result-redeploy');
 
     mmCtx = el.minimap ? el.minimap.getContext('2d') : null;
+    if (el.minimap) {
+      el.minimap.width = MM_BACKING;
+      el.minimap.height = MM_BACKING;
+    }
 
     // Icons for touch buttons and inventory tab strip.
     if (el.attackIco) el.attackIco.innerHTML = RS.Icons.svg('sword');
@@ -1110,9 +1119,10 @@
   // radius around the wizard; revealed cells stay clear for the rest of the
   // raid and are remembered between raids per region in the versioned save
   // (like the OSRS world map). The grid is 96x64 cells across the world and
-  // the mask canvas is 2x finer so bilinear scaling softens the fog edges.
+  // the mask canvas is 4x finer so bilinear scaling softens the fog edges and
+  // the charcoal-brown veil stays painterly at the 400 px HUD sheet resolution.
   const FOG_W = 96, FOG_H = 64;
-  const FOG_MASK_W = FOG_W * 2, FOG_MASK_H = FOG_H * 2;
+  const FOG_MASK_W = FOG_W * 4, FOG_MASK_H = FOG_H * 4;
   const FOG_REVEAL_R = 1600;   // world units revealed around the player
   const FOG_REVEAL_STEP = 36;  // re-scan once the player has moved this far
   const FOG_SAVE_EVERY_MS = 1200;
@@ -1152,18 +1162,21 @@
     const d = img.data;
     const bits = cache.bits;
     for (let y = 0; y < FOG_MASK_H; y++) {
-      const gy = y >> 1;
+      const gy = y >> 2;
       for (let x = 0; x < FOG_MASK_W; x++) {
-        const gx = x >> 1;
+        const gx = x >> 2;
         const o = (y * FOG_MASK_W + x) * 4;
         if (bits[gy * FOG_W + gx]) {
           d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = 0;
         } else {
-          // mottled dark fog so unexplored land reads as a shadowed void
+          // Mottled charcoal-brown fog with wispy diagonal shading so unexplored
+          // land reads as a painted shadowed veil rather than a flat void.
           const n = (gx * 7 + gy * 13 + ((gx ^ gy) & 3)) % 11;
-          d[o] = 8 + (n & 3);
-          d[o + 1] = 10 + (n & 2);
-          d[o + 2] = 8;
+          const wisp = (x * 3 + y * 2 + ((x ^ y) & 7)) % 5;
+          const tone = 4 + ((x + y) & 1) + (wisp === 0 ? 2 : 0);
+          d[o] = 9 + (n & 3) + (tone & 1);
+          d[o + 1] = 7 + (n & 2) + ((tone >> 1) & 1);
+          d[o + 2] = 4 + ((n >> 2) & 1);
           d[o + 3] = 246 + (n & 7);
         }
       }
@@ -1222,7 +1235,7 @@
         const idx = gy * FOG_W + gx;
         if (bits[idx]) continue;
         bits[idx] = 1;
-        cache.mctx.clearRect(gx * 2, gy * 2, 2, 2);
+        cache.mctx.clearRect(gx * 4, gy * 4, 4, 4);
         changed = true;
       }
     }
@@ -1390,17 +1403,40 @@
       }
     }
 
-    // player arrow
+    // player arrow: soft glow, drop shadow, sunlit gold body and rim.
     c.save();
     c.translate(x0 + player.x * s, y0 + player.y * s);
+    const ag = c.createRadialGradient(0, 0, 1, 0, 0, 10.5);
+    ag.addColorStop(0, 'rgba(255, 226, 150, 0.34)');
+    ag.addColorStop(0.7, 'rgba(255, 206, 120, 0.12)');
+    ag.addColorStop(1, 'rgba(255, 200, 110, 0)');
+    c.fillStyle = ag;
+    c.beginPath(); c.arc(0, 0, 10.5, 0, TAU); c.fill();
     c.rotate(player.angle);
-    c.fillStyle = '#fff6dc';
+    c.save();
+    c.translate(0.8, 1.0);
+    c.fillStyle = 'rgba(20, 12, 4, 0.42)';
+    c.beginPath();
+    c.moveTo(7.4, 0); c.lineTo(-5.0, -4.8); c.lineTo(-2.6, 0); c.lineTo(-5.0, 4.8);
+    c.closePath();
+    c.fill();
+    c.restore();
+    const ag2 = c.createLinearGradient(-4, -4, 5, 4);
+    ag2.addColorStop(0, '#fff8dc');
+    ag2.addColorStop(0.55, '#ffd98a');
+    ag2.addColorStop(1, '#f2a84c');
+    c.fillStyle = ag2;
     c.beginPath();
     c.moveTo(6.8, 0); c.lineTo(-4.4, -4.4); c.lineTo(-2.2, 0); c.lineTo(-4.4, 4.4);
     c.closePath();
     c.fill();
-    c.strokeStyle = 'rgba(255,170,70,0.95)';
-    c.lineWidth = 1.2;
+    c.fillStyle = 'rgba(255, 255, 240, 0.72)';
+    c.beginPath();
+    c.moveTo(4.6, -0.4); c.lineTo(-2.2, -2.7); c.lineTo(-1.0, -0.9);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(150, 76, 18, 0.92)';
+    c.lineWidth = 1.15;
     c.stroke();
     c.restore();
 
@@ -1441,6 +1477,10 @@
     }
     lastMinimapDrawTime = time;
     const c = mmCtx;
+    // Draw in the 160-unit logical space on the 400 px backing store so the
+    // painted sheet, fog mask and overlays render at 2.5x crispness.
+    c.setTransform(MM_PX, 0, 0, MM_PX, 0, 0);
+    c.imageSmoothingEnabled = true;
     const s = world.minimapS || MM_S;
     const y0 = world.minimapY0 !== undefined ? world.minimapY0 : MM_Y0;
     const x0 = world.minimapX0 || 0;
@@ -1834,7 +1874,25 @@
     if (fog) {
       c.save();
       c.imageSmoothingEnabled = true;
-      c.drawImage(fog.mask, 0, 0, FOG_MASK_W, FOG_MASK_H, x0, y0, world.w * s, world.h * s);
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(fog.mask, 0, 0, fog.mask.width || FOG_MASK_W, fog.mask.height || FOG_MASK_H, x0, y0, world.w * s, world.h * s);
+      c.restore();
+      // Warm lantern light spilling from the revealed pocket into the fog veil.
+      const lx = x0 + player.x * s, ly = y0 + player.y * s;
+      const lr = FOG_REVEAL_R * s;
+      const lg = c.createRadialGradient(lx, ly, lr * 0.5, lx, ly, lr * 1.18);
+      lg.addColorStop(0, 'rgba(255, 226, 150, 0)');
+      lg.addColorStop(0.62, 'rgba(255, 226, 150, 0.10)');
+      lg.addColorStop(0.86, 'rgba(255, 214, 130, 0.20)');
+      lg.addColorStop(1, 'rgba(255, 200, 110, 0)');
+      c.save();
+      c.fillStyle = lg;
+      c.beginPath(); c.arc(lx, ly, lr * 1.18, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255, 224, 150, 0.28)';
+      c.lineWidth = 0.8;
+      c.setLineDash([2.2, 2.6]);
+      c.beginPath(); c.arc(lx, ly, lr * 0.94, 0, TAU); c.stroke();
+      c.setLineDash([]);
       c.restore();
     }
 
@@ -1847,17 +1905,40 @@
       });
     }
 
-    // player arrow
+    // player arrow: soft ground glow, drop shadow, sunlit gold body and rim.
     c.save();
     c.translate(x0 + player.x * s, y0 + player.y * s);
+    const ag = c.createRadialGradient(0, 0, 1, 0, 0, 10.5);
+    ag.addColorStop(0, 'rgba(255, 226, 150, 0.34)');
+    ag.addColorStop(0.7, 'rgba(255, 206, 120, 0.12)');
+    ag.addColorStop(1, 'rgba(255, 200, 110, 0)');
+    c.fillStyle = ag;
+    c.beginPath(); c.arc(0, 0, 10.5, 0, TAU); c.fill();
     c.rotate(player.angle);
-    c.fillStyle = '#fff6dc';
+    c.save();
+    c.translate(0.8, 1.0);
+    c.fillStyle = 'rgba(20, 12, 4, 0.42)';
+    c.beginPath();
+    c.moveTo(7.4, 0); c.lineTo(-5.0, -4.8); c.lineTo(-2.6, 0); c.lineTo(-5.0, 4.8);
+    c.closePath();
+    c.fill();
+    c.restore();
+    const ag2 = c.createLinearGradient(-4, -4, 5, 4);
+    ag2.addColorStop(0, '#fff8dc');
+    ag2.addColorStop(0.55, '#ffd98a');
+    ag2.addColorStop(1, '#f2a84c');
+    c.fillStyle = ag2;
     c.beginPath();
     c.moveTo(6.8, 0); c.lineTo(-4.4, -4.4); c.lineTo(-2.2, 0); c.lineTo(-4.4, 4.4);
     c.closePath();
     c.fill();
-    c.strokeStyle = 'rgba(255,170,70,0.95)';
-    c.lineWidth = 1.2;
+    c.fillStyle = 'rgba(255, 255, 240, 0.72)';
+    c.beginPath();
+    c.moveTo(4.6, -0.4); c.lineTo(-2.2, -2.7); c.lineTo(-1.0, -0.9);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(150, 76, 18, 0.92)';
+    c.lineWidth = 1.15;
     c.stroke();
     c.restore();
 

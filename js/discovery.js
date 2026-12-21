@@ -370,25 +370,51 @@
     ctx.closePath();
   }
 
+  // Draw a painted medallion from the home-grown icon atlas (disc_* cells,
+  // 128 px art cells) at the given badge radius. Returns false while the atlas
+  // image is still loading so callers fall back to the hand-drawn glyph.
+  function drawAtlasDisc(ctx, px, py, r, name) {
+    const I = RS.Icons;
+    if (!I || !I.img || !I.ready || !I.ready()) return false;
+    const cell = I.cells && I.cells[name];
+    if (!cell) return false;
+    const cs = I.cell || 128;
+    const size = r * 2.34;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(I.img, cell[0] * cs, cell[1] * cs, cs, cs, px - size / 2, py - size / 2, size, size);
+    ctx.restore();
+    return true;
+  }
+
   function drawBadge(ctx, px, py, r, color, kind, opts) {
+    opts = opts || {};
+    const discName = kind === 'biome' ? 'disc_biome'
+      : kind === 'landmark' ? 'disc_landmark'
+      : kind === 'village' ? 'disc_village'
+      : kind === 'cave' ? 'disc_cave' : null;
     ctx.save();
     // soft halo
-    ctx.globalAlpha = 0.20;
+    ctx.globalAlpha = 0.22;
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.arc(px, py, r + 3.4, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
-    // dark backing disc
-    ctx.fillStyle = 'rgba(16,10,4,0.9)';
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = opts.badgeLine || 1.5;
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = 'rgba(255,240,200,0.65)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.2), 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 1;
-    drawGlyph(ctx, kind, px, py, r * 0.65, opts.glyphColor || '#fff6dc');
+    const drawn = discName && drawAtlasDisc(ctx, px, py, r, discName);
+    if (!drawn) {
+      // dark backing disc
+      ctx.fillStyle = 'rgba(16,10,4,0.9)';
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = opts.badgeLine || 1.5;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = 'rgba(255,240,200,0.65)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.2), 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      drawGlyph(ctx, kind, px, py, r * 0.65, opts.glyphColor || '#fff6dc');
+    }
     if (opts.selected) {
       ctx.strokeStyle = '#ffe066';
       ctx.lineWidth = 1.8;
@@ -458,19 +484,38 @@
       ctx.beginPath(); ctx.arc(px, py, r + 2.2, 0, TAU); ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = slain ? 'rgba(22,16,12,0.72)' : 'rgba(46,10,6,0.9)';
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
-    if (slain) ctx.setLineDash([2.6, 2.0]);
-    ctx.strokeStyle = slain ? 'rgba(180,170,152,0.85)' : col;
-    ctx.lineWidth = 1.9;
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = 'rgba(255,230,180,0.7)';
-    ctx.lineWidth = 0.9;
-    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 1;
-    drawGlyph(ctx, 'lair', px, py, r * 0.66, slain ? '#c8c0ae' : '#ffe9a8');
+    const drawn = drawAtlasDisc(ctx, px, py, r, 'disc_lair');
+    if (drawn) {
+      if (slain) {
+        ctx.save();
+        ctx.globalAlpha = 0.62;
+        ctx.fillStyle = 'rgba(20, 15, 10, 0.9)';
+        ctx.beginPath(); ctx.arc(px, py, r * 1.06, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([2.6, 2.0]);
+        ctx.strokeStyle = 'rgba(180,170,152,0.9)';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.arc(px, py, r * 1.1, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.85;
+        drawGlyph(ctx, 'lair', px, py, r * 0.6, '#cfc8b6');
+        ctx.restore();
+      }
+    } else {
+      ctx.fillStyle = slain ? 'rgba(22,16,12,0.72)' : 'rgba(46,10,6,0.9)';
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+      if (slain) ctx.setLineDash([2.6, 2.0]);
+      ctx.strokeStyle = slain ? 'rgba(180,170,152,0.85)' : col;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = 'rgba(255,230,180,0.7)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      drawGlyph(ctx, 'lair', px, py, r * 0.66, slain ? '#c8c0ae' : '#ffe9a8');
+    }
     if (opts.alerted && !slain) {
       ctx.strokeStyle = 'rgba(255,70,54,0.9)';
       ctx.lineWidth = 1.7;
@@ -493,23 +538,37 @@
     const active = !!opts.active;
     const col = sealed ? '#e6b478' : (active ? '#ffd166' : '#8fe4a0');
     ctx.save();
-    ctx.globalAlpha = sealed ? 0.24 : (active ? 0.46 : 0.32);
+    ctx.globalAlpha = sealed ? 0.24 : (active ? 0.5 : 0.36);
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(px, py, r + 3.8, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = sealed ? 'rgba(26,18,8,0.86)' : 'rgba(10,24,16,0.86)';
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
-    if (sealed) ctx.setLineDash([2.6, 2.0]);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 1.9;
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = 'rgba(230,255,240,0.6)';
-    ctx.lineWidth = 0.9;
-    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 1;
-    drawGlyph(ctx, sealed ? 'padlock' : 'extraction', px, py, r * 0.62, sealed ? '#f4ddb0' : (active ? '#fff3c8' : '#eaffee'));
+    const drawn = !sealed && drawAtlasDisc(ctx, px, py, r, 'disc_extraction');
+    if (drawn) {
+      if (active) {
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(px, py, r * 1.1, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = 'rgba(255, 233, 168, 0.8)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.arc(px, py, r * 1.24, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.fillStyle = sealed ? 'rgba(26,18,8,0.86)' : 'rgba(10,24,16,0.86)';
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+      if (sealed) ctx.setLineDash([2.6, 2.0]);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = 'rgba(230,255,240,0.6)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      drawGlyph(ctx, sealed ? 'padlock' : 'extraction', px, py, r * 0.62, sealed ? '#f4ddb0' : (active ? '#fff3c8' : '#eaffee'));
+    }
     if (opts.selected) {
       ctx.strokeStyle = '#ffe066';
       ctx.lineWidth = 2.0;
@@ -531,17 +590,20 @@
     ctx.fillStyle = hot ? '#ff9a5c' : '#6cc4ff';
     ctx.beginPath(); ctx.arc(px, py, r + 3.8, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(8,18,34,0.92)';
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = sel ? '#ffe066' : '#6cc4ff';
-    ctx.lineWidth = sel ? 2.1 : 1.6;
-    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = sel ? 'rgba(255,240,190,0.75)' : 'rgba(200,235,255,0.6)';
-    ctx.lineWidth = 0.9;
-    ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 1;
-    drawGlyph(ctx, 'spawn', px, py, r * 0.64, sel ? '#fff3c4' : '#e4f6ff');
+    const drawn = drawAtlasDisc(ctx, px, py, r, hot ? 'disc_hot' : 'disc_spawn');
+    if (!drawn) {
+      ctx.fillStyle = 'rgba(8,18,34,0.92)';
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = sel ? '#ffe066' : '#6cc4ff';
+      ctx.lineWidth = sel ? 2.1 : 1.6;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = sel ? 'rgba(255,240,190,0.75)' : 'rgba(200,235,255,0.6)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1, r - 1.7), 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      drawGlyph(ctx, 'spawn', px, py, r * 0.64, sel ? '#fff3c4' : '#e4f6ff');
+    }
     if (sel || cur) {
       ctx.strokeStyle = '#ffe066';
       ctx.lineWidth = 1.9;
@@ -739,7 +801,8 @@
         const r = 6.4;
         const z = raid ? findZoneById(raid.zones, p.id) : null;
         const sealed = z && z.open === false;
-        drawGlyph(c, 'extraction', px, py, 4.0, sealed ? '#d9b678' : '#eaffee');
+        const drawn = !sealed && drawAtlasDisc(c, px, py, 4.7, 'disc_extraction');
+        if (!drawn) drawGlyph(c, 'extraction', px, py, 4.0, sealed ? '#d9b678' : '#eaffee');
         occupied.push({ x: px - r, y: py - r, w: r * 2, h: r * 2 });
         specs.push({
           px: px, py: py, r: r,
