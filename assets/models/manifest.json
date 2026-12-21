@@ -6068,5 +6068,1054 @@
         }
       }
     ]
+  },
+  "dungeons": {
+    "generator": "tools/blender/rs_dungeon_models.py",
+    "report": "assets/models/dungeons/manifest.json",
+    "atlas": "assets/models/dungeons/dungeon_atlas.png",
+    "normalMap": "assets/models/dungeons/dungeon_normal.png",
+    "roughnessMap": "assets/models/dungeons/dungeon_rough.png",
+    "ok": 35,
+    "models": [
+      {
+        "name": "dungeons/wall_cave",
+        "file": "wall_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_cave.glb",
+        "bytes": 133672,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2820,
+        "tris": 3198,
+        "bounds": {
+          "min": [
+            -139.82,
+            -1.65,
+            -31.48
+          ],
+          "max": [
+            140.5,
+            282.45,
+            33.67
+          ]
+        },
+        "authored": {
+          "front_z": 30.0,
+          "half_depth": 30.0,
+          "half_width": 135.0,
+          "height": 274.0,
+          "kind": "cave"
+        }
+      },
+      {
+        "name": "dungeons/wall_crypt",
+        "file": "wall_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_crypt.glb",
+        "bytes": 134780,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3016,
+        "tris": 2076,
+        "bounds": {
+          "min": [
+            -142.58,
+            -1.96,
+            -30.12
+          ],
+          "max": [
+            138.08,
+            261.04,
+            31.36
+          ]
+        },
+        "authored": {
+          "front_z": 30.0,
+          "half_depth": 30.0,
+          "half_width": 135.0,
+          "height": 262.0,
+          "kind": "crypt"
+        }
+      },
+      {
+        "name": "dungeons/wall_mine",
+        "file": "wall_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_mine.glb",
+        "bytes": 100640,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2157,
+        "tris": 2114,
+        "bounds": {
+          "min": [
+            -139.28,
+            -0.62,
+            -29.41
+          ],
+          "max": [
+            139.28,
+            262.12,
+            32.95
+          ]
+        },
+        "authored": {
+          "front_z": 30.0,
+          "half_depth": 30.0,
+          "half_width": 135.0,
+          "height": 264.0,
+          "kind": "mine"
+        }
+      },
+      {
+        "name": "dungeons/wall_low_cave",
+        "file": "wall_low_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_low_cave.glb",
+        "bytes": 79736,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1692,
+        "tris": 1728,
+        "bounds": {
+          "min": [
+            -77.4,
+            2.02,
+            -27.55
+          ],
+          "max": [
+            78.96,
+            102.25,
+            27.56
+          ]
+        },
+        "authored": {
+          "front_z": 26.0,
+          "half_depth": 23.0,
+          "half_width": 75.0,
+          "height": 94.0,
+          "kind": "cave",
+          "detail_both_sides": true
+        }
+      },
+      {
+        "name": "dungeons/wall_low_crypt",
+        "file": "wall_low_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_low_crypt.glb",
+        "bytes": 92716,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2082,
+        "tris": 1296,
+        "bounds": {
+          "min": [
+            -75.97,
+            3.57,
+            -27.5
+          ],
+          "max": [
+            75.97,
+            90.92,
+            27.5
+          ]
+        },
+        "authored": {
+          "front_z": 26.0,
+          "half_depth": 23.0,
+          "half_width": 75.0,
+          "height": 94.0,
+          "kind": "crypt",
+          "detail_both_sides": true
+        }
+      },
+      {
+        "name": "dungeons/wall_low_mine",
+        "file": "wall_low_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_low_mine.glb",
+        "bytes": 62640,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1336,
+        "tris": 1252,
+        "bounds": {
+          "min": [
+            -75.97,
+            3.66,
+            -29.65
+          ],
+          "max": [
+            75.97,
+            102.13,
+            29.65
+          ]
+        },
+        "authored": {
+          "front_z": 26.0,
+          "half_depth": 23.0,
+          "half_width": 75.0,
+          "height": 94.0,
+          "kind": "mine",
+          "detail_both_sides": true
+        }
+      },
+      {
+        "name": "dungeons/wall_parapet_cave",
+        "file": "wall_parapet_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_parapet_cave.glb",
+        "bytes": 102136,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2178,
+        "tris": 2220,
+        "bounds": {
+          "min": [
+            -85.98,
+            2.32,
+            -26.08
+          ],
+          "max": [
+            85.98,
+            95.67,
+            26.04
+          ]
+        },
+        "authored": {
+          "front_z": 28.0,
+          "half_depth": 23.0,
+          "half_width": 85.0,
+          "height": 92.0,
+          "kind": "cave",
+          "detail_both_sides": true
+        }
+      },
+      {
+        "name": "dungeons/wall_parapet_crypt",
+        "file": "wall_parapet_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_parapet_crypt.glb",
+        "bytes": 80508,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1782,
+        "tris": 1260,
+        "bounds": {
+          "min": [
+            -85.98,
+            2.57,
+            -27.5
+          ],
+          "max": [
+            85.98,
+            85.87,
+            27.5
+          ]
+        },
+        "authored": {
+          "front_z": 28.0,
+          "half_depth": 23.0,
+          "half_width": 85.0,
+          "height": 92.0,
+          "kind": "crypt",
+          "detail_both_sides": true
+        }
+      },
+      {
+        "name": "dungeons/wall_parapet_mine",
+        "file": "wall_parapet_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/wall_parapet_mine.glb",
+        "bytes": 85108,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1828,
+        "tris": 1716,
+        "bounds": {
+          "min": [
+            -85.98,
+            3.0,
+            -30.57
+          ],
+          "max": [
+            85.98,
+            85.97,
+            30.57
+          ]
+        },
+        "authored": {
+          "front_z": 28.0,
+          "half_depth": 23.0,
+          "half_width": 85.0,
+          "height": 92.0,
+          "kind": "mine",
+          "detail_both_sides": true
+        }
+      },
+      {
+        "name": "dungeons/corner_cave",
+        "file": "corner_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/corner_cave.glb",
+        "bytes": 82240,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1704,
+        "tris": 2066,
+        "bounds": {
+          "min": [
+            -49.99,
+            0.14,
+            -31.24
+          ],
+          "max": [
+            50.23,
+            298.41,
+            35.58
+          ]
+        },
+        "authored": {
+          "front_z": 31.0,
+          "half_depth": 32.0,
+          "half_width": 50.0,
+          "height": 290.0,
+          "kind": "cave"
+        }
+      },
+      {
+        "name": "dungeons/corner_crypt",
+        "file": "corner_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/corner_crypt.glb",
+        "bytes": 53320,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1156,
+        "tris": 900,
+        "bounds": {
+          "min": [
+            -52.33,
+            2.25,
+            -30.8
+          ],
+          "max": [
+            52.04,
+            296.04,
+            34.05
+          ]
+        },
+        "authored": {
+          "front_z": 31.0,
+          "half_depth": 32.0,
+          "half_width": 50.0,
+          "height": 290.0,
+          "kind": "crypt"
+        }
+      },
+      {
+        "name": "dungeons/corner_mine",
+        "file": "corner_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/corner_mine.glb",
+        "bytes": 54372,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1146,
+        "tris": 1142,
+        "bounds": {
+          "min": [
+            -49.57,
+            0.16,
+            -30.94
+          ],
+          "max": [
+            49.49,
+            289.6,
+            34.98
+          ]
+        },
+        "authored": {
+          "front_z": 31.0,
+          "half_depth": 32.0,
+          "half_width": 50.0,
+          "height": 290.0,
+          "kind": "mine"
+        }
+      },
+      {
+        "name": "dungeons/pillar_cave",
+        "file": "pillar_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/pillar_cave.glb",
+        "bytes": 70188,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1430,
+        "tris": 1894,
+        "bounds": {
+          "min": [
+            -39.0,
+            -0.86,
+            -39.0
+          ],
+          "max": [
+            39.0,
+            327.55,
+            39.0
+          ]
+        },
+        "authored": {
+          "footprint_r": 40.0,
+          "height": 335.0,
+          "kind": "cave"
+        }
+      },
+      {
+        "name": "dungeons/pillar_crypt",
+        "file": "pillar_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/pillar_crypt.glb",
+        "bytes": 69224,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1382,
+        "tris": 2056,
+        "bounds": {
+          "min": [
+            -40.0,
+            0.0,
+            -40.0
+          ],
+          "max": [
+            40.0,
+            332.0,
+            40.0
+          ]
+        },
+        "authored": {
+          "footprint_r": 40.0,
+          "height": 334.0,
+          "kind": "crypt"
+        }
+      },
+      {
+        "name": "dungeons/pillar_mine",
+        "file": "pillar_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/pillar_mine.glb",
+        "bytes": 85808,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1761,
+        "tris": 2286,
+        "bounds": {
+          "min": [
+            -40.0,
+            -0.63,
+            -39.0
+          ],
+          "max": [
+            40.0,
+            329.2,
+            39.0
+          ]
+        },
+        "authored": {
+          "footprint_r": 40.0,
+          "height": 330.0,
+          "kind": "mine"
+        }
+      },
+      {
+        "name": "dungeons/arch_doorway_cave",
+        "file": "arch_doorway_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/arch_doorway_cave.glb",
+        "bytes": 127904,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2694,
+        "tris": 3084,
+        "bounds": {
+          "min": [
+            -151.0,
+            -0.68,
+            -31.0
+          ],
+          "max": [
+            151.0,
+            309.98,
+            31.0
+          ]
+        },
+        "authored": {
+          "pillar_x": 120.0,
+          "half_width": 149.0,
+          "half_depth": 20.0,
+          "arch_top": 286.5,
+          "height": 310.0,
+          "kind": "cave"
+        }
+      },
+      {
+        "name": "dungeons/arch_doorway_crypt",
+        "file": "arch_doorway_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/arch_doorway_crypt.glb",
+        "bytes": 140088,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2932,
+        "tris": 3528,
+        "bounds": {
+          "min": [
+            -152.31,
+            0.0,
+            -31.0
+          ],
+          "max": [
+            151.0,
+            286.22,
+            31.0
+          ]
+        },
+        "authored": {
+          "pillar_x": 120.0,
+          "half_width": 149.0,
+          "half_depth": 20.0,
+          "arch_top": 286.5,
+          "height": 286.5,
+          "kind": "crypt"
+        }
+      },
+      {
+        "name": "dungeons/arch_doorway_mine",
+        "file": "arch_doorway_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/arch_doorway_mine.glb",
+        "bytes": 114296,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2353,
+        "tris": 3082,
+        "bounds": {
+          "min": [
+            -153.54,
+            -1.03,
+            -30.22
+          ],
+          "max": [
+            151.0,
+            309.96,
+            30.22
+          ]
+        },
+        "authored": {
+          "pillar_x": 120.0,
+          "half_width": 149.0,
+          "half_depth": 20.0,
+          "arch_top": 286.5,
+          "height": 310.0,
+          "kind": "mine"
+        }
+      },
+      {
+        "name": "dungeons/arch_exit_cave",
+        "file": "arch_exit_cave.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/arch_exit_cave.glb",
+        "bytes": 106040,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2196,
+        "tris": 2756,
+        "bounds": {
+          "min": [
+            -198.54,
+            -0.05,
+            -31.0
+          ],
+          "max": [
+            198.54,
+            209.92,
+            31.0
+          ]
+        },
+        "authored": {
+          "post_x": 160.0,
+          "half_width": 197.0,
+          "half_depth": 26.0,
+          "height": 212.0,
+          "kind": "cave"
+        }
+      },
+      {
+        "name": "dungeons/arch_exit_crypt",
+        "file": "arch_exit_crypt.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/arch_exit_crypt.glb",
+        "bytes": 127792,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2732,
+        "tris": 2808,
+        "bounds": {
+          "min": [
+            -198.54,
+            0.68,
+            -31.0
+          ],
+          "max": [
+            198.54,
+            210.03,
+            31.0
+          ]
+        },
+        "authored": {
+          "post_x": 160.0,
+          "half_width": 197.0,
+          "half_depth": 26.0,
+          "height": 212.0,
+          "kind": "crypt"
+        }
+      },
+      {
+        "name": "dungeons/arch_exit_mine",
+        "file": "arch_exit_mine.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/arch_exit_mine.glb",
+        "bytes": 91660,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1902,
+        "tris": 2320,
+        "bounds": {
+          "min": [
+            -198.54,
+            -0.93,
+            -31.0
+          ],
+          "max": [
+            198.54,
+            192.6,
+            31.0
+          ]
+        },
+        "authored": {
+          "post_x": 160.0,
+          "half_width": 197.0,
+          "half_depth": 26.0,
+          "height": 212.0,
+          "kind": "mine"
+        }
+      },
+      {
+        "name": "dungeons/brazier_dungeon",
+        "file": "brazier_dungeon.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/brazier_dungeon.glb",
+        "bytes": 72656,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1461,
+        "tris": 2090,
+        "bounds": {
+          "min": [
+            -37.9,
+            0.0,
+            -37.9
+          ],
+          "max": [
+            37.9,
+            135.4,
+            37.9
+          ]
+        },
+        "authored": {
+          "footprint_r": 37.0,
+          "height": 134.0,
+          "fire_anchor": [
+            0.0,
+            128.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "dungeons/campfire_dungeon",
+        "file": "campfire_dungeon.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/campfire_dungeon.glb",
+        "bytes": 67336,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1426,
+        "tris": 1434,
+        "bounds": {
+          "min": [
+            -51.43,
+            0.21,
+            -50.98
+          ],
+          "max": [
+            51.1,
+            27.1,
+            51.24
+          ]
+        },
+        "authored": {
+          "footprint_r": 53.0,
+          "height": 44.0,
+          "fire_anchor": [
+            0.0,
+            26.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "dungeons/mine_rail",
+        "file": "mine_rail.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/mine_rail.glb",
+        "bytes": 58544,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1235,
+        "tris": 1244,
+        "bounds": {
+          "min": [
+            -38.92,
+            0.43,
+            -107.73
+          ],
+          "max": [
+            38.92,
+            26.69,
+            107.5
+          ]
+        },
+        "authored": {
+          "rail_x": 30.0,
+          "length": 215.0,
+          "height": 28.0,
+          "rails": [
+            [
+              -30.0,
+              24.0
+            ],
+            [
+              30.0,
+              24.0
+            ]
+          ]
+        }
+      },
+      {
+        "name": "dungeons/mine_cart",
+        "file": "mine_cart.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/mine_cart.glb",
+        "bytes": 83076,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1728,
+        "tris": 2046,
+        "bounds": {
+          "min": [
+            -43.33,
+            1.8,
+            -39.99
+          ],
+          "max": [
+            43.33,
+            72.04,
+            39.99
+          ]
+        },
+        "authored": {
+          "half_width": 41.0,
+          "half_depth": 45.0,
+          "height": 66.0,
+          "wheel_z": [
+            -22.0,
+            22.0
+          ]
+        }
+      },
+      {
+        "name": "dungeons/crystal_cluster",
+        "file": "crystal_cluster.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/crystal_cluster.glb",
+        "bytes": 47028,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 938,
+        "tris": 1304,
+        "bounds": {
+          "min": [
+            -43.83,
+            -7.26,
+            -20.91
+          ],
+          "max": [
+            36.85,
+            77.3,
+            34.45
+          ]
+        },
+        "authored": {
+          "footprint_r": 45.0,
+          "height": 78.0
+        }
+      },
+      {
+        "name": "dungeons/crypt_tomb",
+        "file": "crypt_tomb.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/crypt_tomb.glb",
+        "bytes": 49652,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1068,
+        "tris": 876,
+        "bounds": {
+          "min": [
+            -44.69,
+            1.27,
+            -31.44
+          ],
+          "max": [
+            46.1,
+            91.95,
+            31.44
+          ]
+        },
+        "authored": {
+          "footprint_r": 48.0,
+          "height": 84.0
+        }
+      },
+      {
+        "name": "dungeons/ore_heap",
+        "file": "ore_heap.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/ore_heap.glb",
+        "bytes": 47512,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 948,
+        "tris": 1320,
+        "bounds": {
+          "min": [
+            -48.7,
+            -7.31,
+            -31.01
+          ],
+          "max": [
+            37.6,
+            56.32,
+            28.51
+          ]
+        },
+        "authored": {
+          "footprint_r": 46.0,
+          "height": 66.0
+        }
+      },
+      {
+        "name": "dungeons/rune_ring",
+        "file": "rune_ring.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/rune_ring.glb",
+        "bytes": 138492,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3017,
+        "tris": 2688,
+        "bounds": {
+          "min": [
+            -128.6,
+            -0.19,
+            -128.6
+          ],
+          "max": [
+            128.6,
+            8.39,
+            128.6
+          ]
+        },
+        "authored": {
+          "ring_r": 124.0,
+          "height": 8.0,
+          "rune_radius": 112.5
+        }
+      },
+      {
+        "name": "dungeons/rune_sigil",
+        "file": "rune_sigil.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/rune_sigil.glb",
+        "bytes": 38416,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 755,
+        "tris": 1104,
+        "bounds": {
+          "min": [
+            -40.0,
+            0.0,
+            -40.0
+          ],
+          "max": [
+            40.0,
+            24.0,
+            40.0
+          ]
+        },
+        "authored": {
+          "sigil_r": 40.0,
+          "height": 24.0
+        }
+      },
+      {
+        "name": "dungeons/moss_clump",
+        "file": "moss_clump.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/moss_clump.glb",
+        "bytes": 57484,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1177,
+        "tris": 1454,
+        "bounds": {
+          "min": [
+            -37.01,
+            -3.65,
+            -29.47
+          ],
+          "max": [
+            38.04,
+            29.37,
+            31.84
+          ]
+        },
+        "authored": {
+          "footprint_r": 44.0,
+          "height": 34.0
+        }
+      },
+      {
+        "name": "dungeons/puddle",
+        "file": "puddle.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/puddle.glb",
+        "bytes": 51756,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1082,
+        "tris": 1134,
+        "bounds": {
+          "min": [
+            -48.46,
+            0.75,
+            -48.21
+          ],
+          "max": [
+            48.92,
+            15.8,
+            48.79
+          ]
+        },
+        "authored": {
+          "footprint_r": 46.0,
+          "height": 10.0
+        }
+      },
+      {
+        "name": "dungeons/pebble_cluster",
+        "file": "pebble_cluster.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/pebble_cluster.glb",
+        "bytes": 28320,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 552,
+        "tris": 760,
+        "bounds": {
+          "min": [
+            -32.23,
+            -2.32,
+            -23.6
+          ],
+          "max": [
+            29.62,
+            18.13,
+            25.11
+          ]
+        },
+        "authored": {
+          "footprint_r": 34.0,
+          "height": 14.0
+        }
+      },
+      {
+        "name": "dungeons/trap_plate",
+        "file": "trap_plate.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/trap_plate.glb",
+        "bytes": 72976,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1554,
+        "tris": 1530,
+        "bounds": {
+          "min": [
+            -59.24,
+            -0.54,
+            -58.0
+          ],
+          "max": [
+            59.6,
+            6.0,
+            58.0
+          ]
+        },
+        "authored": {
+          "plate_r": 58.0,
+          "height": 4.4
+        }
+      },
+      {
+        "name": "dungeons/trap_spikes",
+        "file": "trap_spikes.glb",
+        "src": "tools/blender/rs_dungeon_models.py",
+        "dst": "assets/models/dungeons/trap_spikes.glb",
+        "bytes": 22796,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 430,
+        "tris": 664,
+        "bounds": {
+          "min": [
+            -38.0,
+            0.08,
+            -38.0
+          ],
+          "max": [
+            38.0,
+            35.45,
+            38.0
+          ]
+        },
+        "authored": {
+          "base_r": 38.0,
+          "height": 35.0,
+          "spike_count": 9
+        }
+      }
+    ]
   }
 }

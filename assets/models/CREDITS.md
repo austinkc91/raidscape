@@ -200,6 +200,44 @@ This writes the 46 `.glb` files, the atlas/normal textures plus `assets/models/f
 (bounds, triangle counts, additive flags and authored metadata). `--no-export` writes the textures
 and previews only; `--atlas-only` regenerates the textures without building models.
 
+## Home-grown dungeon interior models (no external assets)
+
+The 35 models under `assets/models/dungeons/` are **original, home-grown models** built from
+scratch for Raidscape by the headless Blender generator `tools/blender/rs_dungeon_models.py`.
+They dress the cave, crypt and mine dungeon interiors: coursed perimeter walls
+(`wall_*`, `wall_low_*`, `wall_parapet_*`, `corner_*`), engaged pillars, grand doorway and
+exit arches (`arch_doorway_*`, `arch_exit_*`), wall and stone-ring campfires
+(`brazier_dungeon`, `campfire_dungeon`), mine dressing (`mine_rail`, `mine_cart`,
+`ore_heap`, `crystal_cluster`), crypt dressing (`rune_ring`, `rune_sigil`, `crypt_tomb`)
+and cave dressing (`moss_clump`, `puddle`, `pebble_cluster`), plus the floor-trap kit
+(`trap_plate`, `trap_spikes`). The generator paints a shared 1024×1024 4×4 texture atlas
+(`assets/models/dungeons/dungeon_atlas.png` — flagstone, marble, stone, pale stone, dark
+stone, moss, foliage, wood, dark wood, iron, gold, cloth, paint, water, crystal and ember
+cells, 240 px periodic tile padded by 8 px) with a matching tangent-space normal map
+(`assets/models/dungeons/dungeon_normal.png`) and roughness map
+(`assets/models/dungeons/dungeon_rough.png`), builds each model's smooth-shaded mesh
+(beveled stone courses, merlons, lathe pillars, arch voussoirs and springing, iron rails and
+timber sleepers, faceted crystal clusters, carved tombs, rune rings, moss cushions, water
+puddles and spike cones), normals and per-vertex tints procedurally, and hand-assembles each
+`.glb` (base-colour + normal textures, `doubleSided`, metallic 0, roughness 0.88). The models
+are authored at their placement origin (front faces at the floor edge, flame anchors at the
+brazier bowl / campfire pyre) and merged with `keepOrigin`; the dungeon floor mesh is painted
+from the same atlas by the `_dungeonMat` shader in `js/scene3d.js`, while `js/dungeons.js`
+places the walls, arches, pillars, braziers and dressing with matching colliders and
+per-kind scatter.
+
+Rebuild them with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_dungeon_models.py --
+# optional: --only wall_cave,rune_ring  --previews /tmp/rs_dungeons/previews  --size 480  --no-export  --atlas-only
+```
+
+This writes the 35 `.glb` files, the atlas/normal/roughness textures, `atlas.json` and
+`assets/models/dungeons/manifest.json` (bounds, triangle counts and authored metadata such as
+front offsets, pillar positions, fire anchors, ring radii and footprints). `--no-export` writes
+the textures and previews only; `--atlas-only` regenerates the textures without building models.
+
 ## CC0 staged characters
 
 The remaining staged models (three rigged characters) are built from the CC0 catalog at
@@ -207,8 +245,9 @@ The remaining staged models (three rigged characters) are built from the CC0 cat
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
 `assets/models/manifest.json` records the source, bounds and processing options for each model and
-mirrors the home-grown ground, nature, building, props, hero, enemy and fx manifests. The player hero and all
-enemy models are not staged CC0 models; they are home-grown and covered by the sections above.
+mirrors the home-grown ground, nature, building, props, hero, enemy, fx and dungeon manifests. The
+player hero, all enemy models and all dungeon interior models are not staged CC0 models; they are
+home-grown and covered by the sections above.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
 `~/raidscape-loop/assets-cc0/licenses/` for the full license texts.
@@ -230,6 +269,6 @@ Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, a
 (recolour, texture palette/desize, animation trimming, decimation, joining, scale/re-origin).
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
 (or `STRUCT_MODEL_IDS`, `CONTAINER_MODEL_IDS`, or the FX/loot-silhouette loaders in
-`js/scene3d.js`) and in the `sw.js` precache list. Note that `tools/blender/assets.json` contains no nature, building, props, hero, enemy or fx
+`js/scene3d.js`) and in the `sw.js` precache list. Note that `tools/blender/assets.json` contains no nature, building, props, hero, enemy, fx or dungeon
 entries, so the catalog batch cannot overwrite the home-grown ground, nature, building, prop, hero,
-enemy or fx assets.
+enemy, fx or dungeon assets.

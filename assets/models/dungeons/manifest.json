@@ -1,0 +1,895 @@
+{
+  "generator": "tools/blender/rs_dungeon_models.py",
+  "atlas": "dungeons/dungeon_atlas.png",
+  "normal": "dungeons/dungeon_normal.png",
+  "roughness": "dungeons/dungeon_rough.png",
+  "atlasSize": 1024,
+  "cell": 256,
+  "tile": 240,
+  "pad": 8,
+  "cells": [
+    "flagstone",
+    "marble",
+    "stone",
+    "stone_pale",
+    "stone_dark",
+    "moss",
+    "foliage",
+    "wood",
+    "wood_dark",
+    "iron",
+    "gold",
+    "cloth",
+    "paint",
+    "water",
+    "crystal",
+    "ember"
+  ],
+  "models": {
+    "wall_cave": {
+      "bounds": {
+        "min": [
+          -139.82,
+          -1.65,
+          -31.48
+        ],
+        "max": [
+          140.5,
+          282.45,
+          33.67
+        ]
+      },
+      "triangles": 3198,
+      "vertices": 2820,
+      "meta": {
+        "front_z": 30.0,
+        "half_depth": 30.0,
+        "half_width": 135.0,
+        "height": 274.0,
+        "kind": "cave"
+      },
+      "file": "dungeons/wall_cave.glb",
+      "triangles_glb": 3198
+    },
+    "wall_crypt": {
+      "bounds": {
+        "min": [
+          -142.58,
+          -1.96,
+          -30.12
+        ],
+        "max": [
+          138.08,
+          261.04,
+          31.36
+        ]
+      },
+      "triangles": 2076,
+      "vertices": 3016,
+      "meta": {
+        "front_z": 30.0,
+        "half_depth": 30.0,
+        "half_width": 135.0,
+        "height": 262.0,
+        "kind": "crypt"
+      },
+      "file": "dungeons/wall_crypt.glb",
+      "triangles_glb": 2076
+    },
+    "wall_mine": {
+      "bounds": {
+        "min": [
+          -139.28,
+          -0.62,
+          -29.41
+        ],
+        "max": [
+          139.28,
+          262.12,
+          32.95
+        ]
+      },
+      "triangles": 2114,
+      "vertices": 2157,
+      "meta": {
+        "front_z": 30.0,
+        "half_depth": 30.0,
+        "half_width": 135.0,
+        "height": 264.0,
+        "kind": "mine"
+      },
+      "file": "dungeons/wall_mine.glb",
+      "triangles_glb": 2114
+    },
+    "wall_low_cave": {
+      "bounds": {
+        "min": [
+          -77.4,
+          2.02,
+          -27.55
+        ],
+        "max": [
+          78.96,
+          102.25,
+          27.56
+        ]
+      },
+      "triangles": 1728,
+      "vertices": 1692,
+      "meta": {
+        "front_z": 26.0,
+        "half_depth": 23.0,
+        "half_width": 75.0,
+        "height": 94.0,
+        "kind": "cave",
+        "detail_both_sides": true
+      },
+      "file": "dungeons/wall_low_cave.glb",
+      "triangles_glb": 1728
+    },
+    "wall_low_crypt": {
+      "bounds": {
+        "min": [
+          -75.97,
+          3.57,
+          -27.5
+        ],
+        "max": [
+          75.97,
+          90.92,
+          27.5
+        ]
+      },
+      "triangles": 1296,
+      "vertices": 2082,
+      "meta": {
+        "front_z": 26.0,
+        "half_depth": 23.0,
+        "half_width": 75.0,
+        "height": 94.0,
+        "kind": "crypt",
+        "detail_both_sides": true
+      },
+      "file": "dungeons/wall_low_crypt.glb",
+      "triangles_glb": 1296
+    },
+    "wall_low_mine": {
+      "bounds": {
+        "min": [
+          -75.97,
+          3.66,
+          -29.65
+        ],
+        "max": [
+          75.97,
+          102.13,
+          29.65
+        ]
+      },
+      "triangles": 1252,
+      "vertices": 1336,
+      "meta": {
+        "front_z": 26.0,
+        "half_depth": 23.0,
+        "half_width": 75.0,
+        "height": 94.0,
+        "kind": "mine",
+        "detail_both_sides": true
+      },
+      "file": "dungeons/wall_low_mine.glb",
+      "triangles_glb": 1252
+    },
+    "wall_parapet_cave": {
+      "bounds": {
+        "min": [
+          -85.98,
+          2.32,
+          -26.08
+        ],
+        "max": [
+          85.98,
+          95.67,
+          26.04
+        ]
+      },
+      "triangles": 2220,
+      "vertices": 2178,
+      "meta": {
+        "front_z": 28.0,
+        "half_depth": 23.0,
+        "half_width": 85.0,
+        "height": 92.0,
+        "kind": "cave",
+        "detail_both_sides": true
+      },
+      "file": "dungeons/wall_parapet_cave.glb",
+      "triangles_glb": 2220
+    },
+    "wall_parapet_crypt": {
+      "bounds": {
+        "min": [
+          -85.98,
+          2.57,
+          -27.5
+        ],
+        "max": [
+          85.98,
+          85.87,
+          27.5
+        ]
+      },
+      "triangles": 1260,
+      "vertices": 1782,
+      "meta": {
+        "front_z": 28.0,
+        "half_depth": 23.0,
+        "half_width": 85.0,
+        "height": 92.0,
+        "kind": "crypt",
+        "detail_both_sides": true
+      },
+      "file": "dungeons/wall_parapet_crypt.glb",
+      "triangles_glb": 1260
+    },
+    "wall_parapet_mine": {
+      "bounds": {
+        "min": [
+          -85.98,
+          3.0,
+          -30.57
+        ],
+        "max": [
+          85.98,
+          85.97,
+          30.57
+        ]
+      },
+      "triangles": 1716,
+      "vertices": 1828,
+      "meta": {
+        "front_z": 28.0,
+        "half_depth": 23.0,
+        "half_width": 85.0,
+        "height": 92.0,
+        "kind": "mine",
+        "detail_both_sides": true
+      },
+      "file": "dungeons/wall_parapet_mine.glb",
+      "triangles_glb": 1716
+    },
+    "corner_cave": {
+      "bounds": {
+        "min": [
+          -49.99,
+          0.14,
+          -31.24
+        ],
+        "max": [
+          50.23,
+          298.41,
+          35.58
+        ]
+      },
+      "triangles": 2066,
+      "vertices": 1704,
+      "meta": {
+        "front_z": 31.0,
+        "half_depth": 32.0,
+        "half_width": 50.0,
+        "height": 290.0,
+        "kind": "cave"
+      },
+      "file": "dungeons/corner_cave.glb",
+      "triangles_glb": 2066
+    },
+    "corner_crypt": {
+      "bounds": {
+        "min": [
+          -52.33,
+          2.25,
+          -30.8
+        ],
+        "max": [
+          52.04,
+          296.04,
+          34.05
+        ]
+      },
+      "triangles": 900,
+      "vertices": 1156,
+      "meta": {
+        "front_z": 31.0,
+        "half_depth": 32.0,
+        "half_width": 50.0,
+        "height": 290.0,
+        "kind": "crypt"
+      },
+      "file": "dungeons/corner_crypt.glb",
+      "triangles_glb": 900
+    },
+    "corner_mine": {
+      "bounds": {
+        "min": [
+          -49.57,
+          0.16,
+          -30.94
+        ],
+        "max": [
+          49.49,
+          289.6,
+          34.98
+        ]
+      },
+      "triangles": 1142,
+      "vertices": 1146,
+      "meta": {
+        "front_z": 31.0,
+        "half_depth": 32.0,
+        "half_width": 50.0,
+        "height": 290.0,
+        "kind": "mine"
+      },
+      "file": "dungeons/corner_mine.glb",
+      "triangles_glb": 1142
+    },
+    "pillar_cave": {
+      "bounds": {
+        "min": [
+          -39.0,
+          -0.86,
+          -39.0
+        ],
+        "max": [
+          39.0,
+          327.55,
+          39.0
+        ]
+      },
+      "triangles": 1894,
+      "vertices": 1430,
+      "meta": {
+        "footprint_r": 40.0,
+        "height": 335.0,
+        "kind": "cave"
+      },
+      "file": "dungeons/pillar_cave.glb",
+      "triangles_glb": 1894
+    },
+    "pillar_crypt": {
+      "bounds": {
+        "min": [
+          -40.0,
+          0.0,
+          -40.0
+        ],
+        "max": [
+          40.0,
+          332.0,
+          40.0
+        ]
+      },
+      "triangles": 2056,
+      "vertices": 1382,
+      "meta": {
+        "footprint_r": 40.0,
+        "height": 334.0,
+        "kind": "crypt"
+      },
+      "file": "dungeons/pillar_crypt.glb",
+      "triangles_glb": 2056
+    },
+    "pillar_mine": {
+      "bounds": {
+        "min": [
+          -40.0,
+          -0.63,
+          -39.0
+        ],
+        "max": [
+          40.0,
+          329.2,
+          39.0
+        ]
+      },
+      "triangles": 2286,
+      "vertices": 1761,
+      "meta": {
+        "footprint_r": 40.0,
+        "height": 330.0,
+        "kind": "mine"
+      },
+      "file": "dungeons/pillar_mine.glb",
+      "triangles_glb": 2286
+    },
+    "arch_doorway_cave": {
+      "bounds": {
+        "min": [
+          -151.0,
+          -0.68,
+          -31.0
+        ],
+        "max": [
+          151.0,
+          309.98,
+          31.0
+        ]
+      },
+      "triangles": 3084,
+      "vertices": 2694,
+      "meta": {
+        "pillar_x": 120.0,
+        "half_width": 149.0,
+        "half_depth": 20.0,
+        "arch_top": 286.5,
+        "height": 310.0,
+        "kind": "cave"
+      },
+      "file": "dungeons/arch_doorway_cave.glb",
+      "triangles_glb": 3084
+    },
+    "arch_doorway_crypt": {
+      "bounds": {
+        "min": [
+          -152.31,
+          0.0,
+          -31.0
+        ],
+        "max": [
+          151.0,
+          286.22,
+          31.0
+        ]
+      },
+      "triangles": 3528,
+      "vertices": 2932,
+      "meta": {
+        "pillar_x": 120.0,
+        "half_width": 149.0,
+        "half_depth": 20.0,
+        "arch_top": 286.5,
+        "height": 286.5,
+        "kind": "crypt"
+      },
+      "file": "dungeons/arch_doorway_crypt.glb",
+      "triangles_glb": 3528
+    },
+    "arch_doorway_mine": {
+      "bounds": {
+        "min": [
+          -153.54,
+          -1.03,
+          -30.22
+        ],
+        "max": [
+          151.0,
+          309.96,
+          30.22
+        ]
+      },
+      "triangles": 3082,
+      "vertices": 2353,
+      "meta": {
+        "pillar_x": 120.0,
+        "half_width": 149.0,
+        "half_depth": 20.0,
+        "arch_top": 286.5,
+        "height": 310.0,
+        "kind": "mine"
+      },
+      "file": "dungeons/arch_doorway_mine.glb",
+      "triangles_glb": 3082
+    },
+    "arch_exit_cave": {
+      "bounds": {
+        "min": [
+          -198.54,
+          -0.05,
+          -31.0
+        ],
+        "max": [
+          198.54,
+          209.92,
+          31.0
+        ]
+      },
+      "triangles": 2756,
+      "vertices": 2196,
+      "meta": {
+        "post_x": 160.0,
+        "half_width": 197.0,
+        "half_depth": 26.0,
+        "height": 212.0,
+        "kind": "cave"
+      },
+      "file": "dungeons/arch_exit_cave.glb",
+      "triangles_glb": 2756
+    },
+    "arch_exit_crypt": {
+      "bounds": {
+        "min": [
+          -198.54,
+          0.68,
+          -31.0
+        ],
+        "max": [
+          198.54,
+          210.03,
+          31.0
+        ]
+      },
+      "triangles": 2808,
+      "vertices": 2732,
+      "meta": {
+        "post_x": 160.0,
+        "half_width": 197.0,
+        "half_depth": 26.0,
+        "height": 212.0,
+        "kind": "crypt"
+      },
+      "file": "dungeons/arch_exit_crypt.glb",
+      "triangles_glb": 2808
+    },
+    "arch_exit_mine": {
+      "bounds": {
+        "min": [
+          -198.54,
+          -0.93,
+          -31.0
+        ],
+        "max": [
+          198.54,
+          192.6,
+          31.0
+        ]
+      },
+      "triangles": 2320,
+      "vertices": 1902,
+      "meta": {
+        "post_x": 160.0,
+        "half_width": 197.0,
+        "half_depth": 26.0,
+        "height": 212.0,
+        "kind": "mine"
+      },
+      "file": "dungeons/arch_exit_mine.glb",
+      "triangles_glb": 2320
+    },
+    "brazier_dungeon": {
+      "bounds": {
+        "min": [
+          -37.9,
+          0.0,
+          -37.9
+        ],
+        "max": [
+          37.9,
+          135.4,
+          37.9
+        ]
+      },
+      "triangles": 2090,
+      "vertices": 1461,
+      "meta": {
+        "footprint_r": 37.0,
+        "height": 134.0,
+        "fire_anchor": [
+          0.0,
+          128.0,
+          0.0
+        ]
+      },
+      "file": "dungeons/brazier_dungeon.glb",
+      "triangles_glb": 2090
+    },
+    "campfire_dungeon": {
+      "bounds": {
+        "min": [
+          -51.43,
+          0.21,
+          -50.98
+        ],
+        "max": [
+          51.1,
+          27.1,
+          51.24
+        ]
+      },
+      "triangles": 1434,
+      "vertices": 1426,
+      "meta": {
+        "footprint_r": 53.0,
+        "height": 44.0,
+        "fire_anchor": [
+          0.0,
+          26.0,
+          0.0
+        ]
+      },
+      "file": "dungeons/campfire_dungeon.glb",
+      "triangles_glb": 1434
+    },
+    "mine_rail": {
+      "bounds": {
+        "min": [
+          -38.92,
+          0.43,
+          -107.73
+        ],
+        "max": [
+          38.92,
+          26.69,
+          107.5
+        ]
+      },
+      "triangles": 1244,
+      "vertices": 1235,
+      "meta": {
+        "rail_x": 30.0,
+        "length": 215.0,
+        "height": 28.0,
+        "rails": [
+          [
+            -30.0,
+            24.0
+          ],
+          [
+            30.0,
+            24.0
+          ]
+        ]
+      },
+      "file": "dungeons/mine_rail.glb",
+      "triangles_glb": 1244
+    },
+    "mine_cart": {
+      "bounds": {
+        "min": [
+          -43.33,
+          1.8,
+          -39.99
+        ],
+        "max": [
+          43.33,
+          72.04,
+          39.99
+        ]
+      },
+      "triangles": 2046,
+      "vertices": 1728,
+      "meta": {
+        "half_width": 41.0,
+        "half_depth": 45.0,
+        "height": 66.0,
+        "wheel_z": [
+          -22.0,
+          22.0
+        ]
+      },
+      "file": "dungeons/mine_cart.glb",
+      "triangles_glb": 2046
+    },
+    "crystal_cluster": {
+      "bounds": {
+        "min": [
+          -43.83,
+          -7.26,
+          -20.91
+        ],
+        "max": [
+          36.85,
+          77.3,
+          34.45
+        ]
+      },
+      "triangles": 1304,
+      "vertices": 938,
+      "meta": {
+        "footprint_r": 45.0,
+        "height": 78.0
+      },
+      "file": "dungeons/crystal_cluster.glb",
+      "triangles_glb": 1304
+    },
+    "crypt_tomb": {
+      "bounds": {
+        "min": [
+          -44.69,
+          1.27,
+          -31.44
+        ],
+        "max": [
+          46.1,
+          91.95,
+          31.44
+        ]
+      },
+      "triangles": 876,
+      "vertices": 1068,
+      "meta": {
+        "footprint_r": 48.0,
+        "height": 84.0
+      },
+      "file": "dungeons/crypt_tomb.glb",
+      "triangles_glb": 876
+    },
+    "ore_heap": {
+      "bounds": {
+        "min": [
+          -48.7,
+          -7.31,
+          -31.01
+        ],
+        "max": [
+          37.6,
+          56.32,
+          28.51
+        ]
+      },
+      "triangles": 1320,
+      "vertices": 948,
+      "meta": {
+        "footprint_r": 46.0,
+        "height": 66.0
+      },
+      "file": "dungeons/ore_heap.glb",
+      "triangles_glb": 1320
+    },
+    "rune_ring": {
+      "bounds": {
+        "min": [
+          -128.6,
+          -0.19,
+          -128.6
+        ],
+        "max": [
+          128.6,
+          8.39,
+          128.6
+        ]
+      },
+      "triangles": 2688,
+      "vertices": 3017,
+      "meta": {
+        "ring_r": 124.0,
+        "height": 8.0,
+        "rune_radius": 112.5
+      },
+      "file": "dungeons/rune_ring.glb",
+      "triangles_glb": 2688
+    },
+    "rune_sigil": {
+      "bounds": {
+        "min": [
+          -40.0,
+          0.0,
+          -40.0
+        ],
+        "max": [
+          40.0,
+          24.0,
+          40.0
+        ]
+      },
+      "triangles": 1104,
+      "vertices": 755,
+      "meta": {
+        "sigil_r": 40.0,
+        "height": 24.0
+      },
+      "file": "dungeons/rune_sigil.glb",
+      "triangles_glb": 1104
+    },
+    "moss_clump": {
+      "bounds": {
+        "min": [
+          -37.01,
+          -3.65,
+          -29.47
+        ],
+        "max": [
+          38.04,
+          29.37,
+          31.84
+        ]
+      },
+      "triangles": 1454,
+      "vertices": 1177,
+      "meta": {
+        "footprint_r": 44.0,
+        "height": 34.0
+      },
+      "file": "dungeons/moss_clump.glb",
+      "triangles_glb": 1454
+    },
+    "puddle": {
+      "bounds": {
+        "min": [
+          -48.46,
+          0.75,
+          -48.21
+        ],
+        "max": [
+          48.92,
+          15.8,
+          48.79
+        ]
+      },
+      "triangles": 1134,
+      "vertices": 1082,
+      "meta": {
+        "footprint_r": 46.0,
+        "height": 10.0
+      },
+      "file": "dungeons/puddle.glb",
+      "triangles_glb": 1134
+    },
+    "pebble_cluster": {
+      "bounds": {
+        "min": [
+          -32.23,
+          -2.32,
+          -23.6
+        ],
+        "max": [
+          29.62,
+          18.13,
+          25.11
+        ]
+      },
+      "triangles": 760,
+      "vertices": 552,
+      "meta": {
+        "footprint_r": 34.0,
+        "height": 14.0
+      },
+      "file": "dungeons/pebble_cluster.glb",
+      "triangles_glb": 760
+    },
+    "trap_plate": {
+      "bounds": {
+        "min": [
+          -59.24,
+          -0.54,
+          -58.0
+        ],
+        "max": [
+          59.6,
+          6.0,
+          58.0
+        ]
+      },
+      "triangles": 1530,
+      "vertices": 1554,
+      "meta": {
+        "plate_r": 58.0,
+        "height": 4.4
+      },
+      "file": "dungeons/trap_plate.glb",
+      "triangles_glb": 1530
+    },
+    "trap_spikes": {
+      "bounds": {
+        "min": [
+          -38.0,
+          0.08,
+          -38.0
+        ],
+        "max": [
+          38.0,
+          35.45,
+          38.0
+        ]
+      },
+      "triangles": 664,
+      "vertices": 430,
+      "meta": {
+        "base_r": 38.0,
+        "height": 35.0,
+        "spike_count": 9
+      },
+      "file": "dungeons/trap_spikes.glb",
+      "triangles_glb": 664
+    }
+  },
+  "modelCount": 35
+}
