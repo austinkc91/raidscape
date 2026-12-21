@@ -1,13 +1,17 @@
 // Raidscape — interior dungeon worlds and entrance art for the cave, crypt and
 // mine entrances. Each dungeon is a compact three-room chamber — a guard hall
 // around the exit gate, a vault gallery behind the first walled doorway and a
-// boss sanctum behind the second — built from the same reused, tinted art-pack
-// props (ruin walls, pillars, boulders, braziers, campfire, painted tile
-// floors) as the overworld, plus floor traps (spike pits, rune wards or ember
-// vents by entrance kind). Walking up to an entrance and pressing interact
-// steps inside; the exit gate on the far wall returns the raider to the
-// overworld. Dungeon foes live in three room camps that never respawn and never
-// chase across room boundaries, so clearing rooms is lasting loot progress.
+// boss sanctum behind the second — dressed with home-grown GLB models
+// (assets/models/dungeons/*.glb from tools/blender/rs_dungeon_models.py:
+// coursed walls, corner buttresses, pillars, arch doorways, braziers, campfire,
+// mine rails/carts/ore, crypt rune rings/sigils/tombs, cave crystals/moss/
+// puddles/pebbles, trap plates/spikes) over a dungeon-atlas slab floor rendered
+// by js/scene3d.js, plus floor traps (spike pits, rune wards or ember vents by
+// entrance kind). The legacy 2D fallback draws art-pack stand-ins recorded in
+// each prop's artKey. Walking up to an entrance and pressing interact steps
+// inside; the exit gate on the far wall returns the raider to the overworld.
+// Dungeon foes live in three room camps that never respawn and never chase
+// across room boundaries, so clearing rooms is lasting loot progress.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U;
@@ -21,9 +25,6 @@
   const GRID_CELL = 256;
   const GRID_COLS = Math.ceil(DW_W / GRID_CELL);
   const GRID_ROWS = Math.ceil(DW_H / GRID_CELL);
-  const WALL_ART_MUL = 0.37 / 0.34;
-  const BOULDER_ART_MUL = 0.75;
-  const CAMPFIRE_ART_MUL = 0.84;
 
   // Interior landmarks / anchors (kept in sync with loot.js EXIT pseudo-container).
   // Three connected rooms stacked north-to-south: boss sanctum (north), vault
@@ -83,12 +84,15 @@
     { id: 'sanctum_east', x: 1500, y: 680,  r: 60, room: 'sanctum' },
   ];
 
-  // Painted-floor palette and tinted prop palettes per entrance kind.
+  // Painted-floor palette and prop tint palettes per entrance kind. The 3D
+  // dungeon interiors use the home-grown GLB models (dungeons/*) whose colours
+  // are baked per kind; the tint hints are gentle near-white washes (so the
+  // GLBs keep their authored palette) and feed the legacy 2D art fallback.
   const KINDS = {
     cave: {
-      wallTint: { color: '#4a5346', alpha: 0.5 },
-      pillarTint: { color: '#666f5c', alpha: 0.46 },
-      doorTint: { color: '#5c6654', alpha: 0.64 },
+      wallTint: { color: '#f2faee', alpha: 0.18 },
+      pillarTint: { color: '#ecf7ea', alpha: 0.16 },
+      doorTint: { color: '#f6fff1', alpha: 0.2 },
       tile: 'tiles/ground-flagstone',
       wash: 'rgba(26, 36, 22, 0.34)',
       rim: '#211d14',
@@ -96,9 +100,9 @@
       minimapFloor: '#3b4935',
     },
     crypt: {
-      wallTint: { color: '#43465a', alpha: 0.52 },
-      pillarTint: { color: '#686c84', alpha: 0.46 },
-      doorTint: { color: '#5a5e7e', alpha: 0.7 },
+      wallTint: { color: '#f2ecff', alpha: 0.18 },
+      pillarTint: { color: '#eee8ff', alpha: 0.16 },
+      doorTint: { color: '#f6f0ff', alpha: 0.2 },
       tile: 'tiles/ground-flagstone',
       wash: 'rgba(26, 22, 48, 0.36)',
       rim: '#1b1828',
@@ -106,9 +110,9 @@
       minimapFloor: '#3b3a50',
     },
     mine: {
-      wallTint: { color: '#5a4b36', alpha: 0.5 },
-      pillarTint: { color: '#8a6a42', alpha: 0.72 },
-      doorTint: { color: '#7a5a36', alpha: 0.78 },
+      wallTint: { color: '#fff6e4', alpha: 0.18 },
+      pillarTint: { color: '#fff2dc', alpha: 0.16 },
+      doorTint: { color: '#fff8ea', alpha: 0.2 },
       tile: 'tiles/ground-dirt-path',
       wash: 'rgba(54, 36, 18, 0.36)',
       rim: '#22180c',
@@ -116,6 +120,50 @@
       minimapFloor: '#4b3d25',
     },
   };
+
+  // Deterministic hash used to scatter dressing and vary slab colours.
+  function dHash(a, b, seed) {
+    let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  // Home-grown dungeon interior models (tools/blender/rs_dungeon_models.py,
+  // assets/models/dungeons/*.glb; atlas dungeon_atlas.png). Per-kind walls,
+  // arches, pillars and corner buttresses share the same building kit as the
+  // floor dressing; `art*` keys are the legacy 2D art-pack stand-ins.
+  function dungeonModels(kind) {
+    const k = kind === 'crypt' ? 'crypt' : (kind === 'mine' ? 'mine' : 'cave');
+    return {
+      wall: 'dungeons/wall_' + k,
+      wallLow: 'dungeons/wall_low_' + k,
+      parapet: 'dungeons/wall_parapet_' + k,
+      corner: 'dungeons/corner_' + k,
+      pillar: 'dungeons/pillar_' + k,
+      doorway: 'dungeons/arch_doorway_' + k,
+      exit: 'dungeons/arch_exit_' + k,
+      brazier: 'dungeons/brazier_dungeon',
+      campfire: 'dungeons/campfire_dungeon',
+      rail: 'dungeons/mine_rail',
+      cart: 'dungeons/mine_cart',
+      crystal: 'dungeons/crystal_cluster',
+      tomb: 'dungeons/crypt_tomb',
+      ore: 'dungeons/ore_heap',
+      ring: 'dungeons/rune_ring',
+      sigil: 'dungeons/rune_sigil',
+      moss: 'dungeons/moss_clump',
+      puddle: 'dungeons/puddle',
+      pebbles: 'dungeons/pebble_cluster',
+      artWall: 'props/ruin-wall-long',
+      artLow: 'props/ruin-wall-low',
+      artCorner: 'props/ruin-wall-corner',
+      artPillar: 'props/ruin-pillar-tall',
+      artPillarShort: 'props/ruin-pillar-short',
+      artBrazier: 'props/brazier',
+      artCampfire: 'props/campfire-stone-ring'
+    };
+  }
 
   function hexA(hex, a) {
     const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
@@ -526,178 +574,350 @@
   };
 
   // ---------------------------------------------------------------- props
+  // Dungeon interior props are home-grown GLB models (dungeons/*) placed in
+  // 3D by scene3d.js `_buildPropChunks`. Each prop carries its model key plus
+  // a legacy 2D art-pack stand-in (`artKey`/`artScale`/`artRot`) for the
+  // non-WebGL fallback renderer.
   DungeonWorld.prototype._addProp = function (key, x, y, scale, opts) {
     opts = opts || {};
     const p = {
       _draw: 'prop', key: key, x: x, y: y, scale: scale,
       flip: !!opts.flip, rot: opts.rot || 0,
       sortY: y + (opts.sortOff || 0),
-      solid: true,
-      ruinWall: !!opts.ruinWall, fireType: opts.fireType || null,
-      wallKind: opts.wallKind || null, halfW: opts.halfW || 0,
-      tint: opts.tint || null, shadow: opts.shadow || null,
-      smoke: !!opts.smoke, smokeBig: !!opts.smokeBig, fence: !!opts.fence,
+      solid: opts.solid !== false,
+      ruinWall: false, fireType: opts.fireType || null,
+      tint: opts.tint || null, shadow: null,
+      smoke: !!opts.smoke, smokeBig: !!opts.smokeBig, fence: false,
+      artKey: opts.artKey !== undefined ? opts.artKey : null,
+      artScale: opts.artScale !== undefined ? opts.artScale : 0,
+      artRot: opts.artRot !== undefined ? opts.artRot : (opts.rot || 0),
     };
     p._sortY = p.sortY;
     this.props.push(p);
     if (opts.fireType) this.fireProps.push(p);
-    if (opts.ruinWall) this.ruinWalls.push(p);
-    if (opts.fence) this.fenceProps.push(p);
     return p;
   };
 
-  DungeonWorld.prototype._addWall = function (key, x, y, scale, kind, opts) {
+  DungeonWorld.prototype._addFire = function (key, x, y, scale, fireType, opts) {
     opts = opts || {};
-    const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
-    const artW = a ? a.w * scale : 150;
-    const visW = a ? a.w * scale * WALL_ART_MUL : 150;
-    let w, h, cy;
-    if (kind === 'long') {
-      w = artW * 0.66; h = 34; cy = y - 10;
-    } else if (kind === 'low') {
-      w = artW * 0.6; h = 28; cy = y - 8;
-    } else {
-      w = artW * 0.5; h = 36; cy = y - 10;
-    }
-    this._addProp(key, x, y, scale * WALL_ART_MUL, {
-      flip: opts.flip,
-      rot: opts.rot || 0,
-      tint: opts.tint || null,
-      ruinWall: true,
-      wallKind: kind,
-      halfW: w / 2,
-      shadow: opts.shadow || { rx: visW * 0.36, ry: 13, ox: 2, oy: 4, alpha: 0.4 },
-    });
-    this._addCollider({ x: x, y: cy, w: w, h: h, br: Math.hypot(w, h) / 2 });
-  };
-
-  DungeonWorld.prototype._addPillar = function (key, x, y, scale, opts) {
-    opts = opts || {};
-    const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
-    const artW = a ? a.w * scale : 70;
-    const r = opts.r !== undefined ? opts.r : Math.max(12, artW * 0.24);
+    const isCamp = fireType === 'campfire';
+    const artScale = opts.artScale !== undefined ? opts.artScale : (isCamp ? 0.5 : 0.36);
+    const artKey = opts.artKey || (isCamp ? 'props/campfire-stone-ring' : 'props/brazier');
     this._addProp(key, x, y, scale, {
-      flip: opts.flip,
-      rot: opts.rot || 0,
-      tint: opts.tint || null,
-      sortOff: opts.sortOff || 0,
-      shadow: opts.shadow || { rx: artW * 0.34, ry: 12, ox: 2, oy: 4, alpha: 0.34 },
-    });
-    if (!opts.noCollider) this._addCollider({ x: x, y: y - 6, r: r });
-  };
-
-  DungeonWorld.prototype._addBoulder = function (key, x, y, scale, flip, opts) {
-    opts = opts || {};
-    const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
-    const artW = a ? a.w * scale : 130;
-    const visW = artW * BOULDER_ART_MUL;
-    this._addProp(key, x, y, scale * BOULDER_ART_MUL, {
-      flip: flip,
-      tint: opts.tint || null,
-      shadow: { rx: visW * 0.44, ry: 16, ox: 2, oy: 5, alpha: 0.36 },
-    });
-    this._addCollider({ x: x, y: y - 8, r: Math.max(20, artW * 0.29) });
-  };
-
-  DungeonWorld.prototype._addFire = function (key, x, y, scale, fireType, artMul, opts) {
-    opts = opts || {};
-    const a = RS.Assets && RS.Assets.get ? RS.Assets.get(key) : null;
-    const artW = a ? a.w * scale : 110;
-    const mul = artMul || 1;
-    const visW = artW * mul;
-    this._addProp(key, x, y, scale * mul, {
       fireType: fireType,
-      smoke: opts.smoke,
-      smokeBig: opts.smokeBig,
+      smoke: opts.smoke, smokeBig: opts.smokeBig,
       tint: opts.tint || null,
-      shadow: opts.shadow || { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.32 },
+      rot: opts.rot || 0,
+      artKey: artKey, artScale: artScale, artRot: opts.rot || 0,
+      solid: false
     });
-    this._addCollider({ x: x, y: y - 4, r: opts.r !== undefined ? opts.r : Math.max(12, artW * 0.16) });
-    if (fireType === 'campfire') {
-      this.campfires.push({ x: x, y: y, r: Math.max(128, visW * 1.2) });
+    // The GLB fire anchors are authored at y=26 (campfire) and y=128 (brazier)
+    // model units; scene3d's `_buildFireList` multiplies those by the prop
+    // scale, so the flames line up with the bowls exactly.
+    this._addCollider({ x: x, y: y, r: opts.r !== undefined ? opts.r : (isCamp ? 50 : 28 * scale) });
+    if (isCamp) {
+      this.campfires.push({ x: x, y: y, r: opts.safeR !== undefined ? opts.safeR : 130 });
     }
   };
 
   DungeonWorld.prototype._buildProps = function () {
     const kc = this.kc;
+    const mk = dungeonModels(this.kind);
+    const kind = this.kind;
     const x0 = FLOOR_X0, y0 = FLOOR_Y0, x1 = FLOOR_X1, y1 = FLOOR_Y1;
+    const self = this;
+    const blockers = [];
+    const decoBlockers = [];
+    function block(x, y, r) { blockers.push({ x: x, y: y, r: r }); }
 
-    // ---- north (back) wall of the boss sanctum: long stone slabs + corner buttresses.
-    for (let x = 260; x <= 2180; x += 240) {
-      this._addWall('props/ruin-wall-long', x, y0, 0.86, 'long', { tint: kc.wallTint });
+    function addWall(key, artKey, x, y, scale, rot, tint, artScale, artRot) {
+      self._addProp(key, x, y, scale, {
+        rot: rot || 0, tint: tint || null,
+        artKey: artKey || null,
+        artScale: artScale === undefined ? scale * 0.5 : artScale,
+        artRot: artRot === undefined ? (rot || 0) : artRot
+      });
     }
-    this._addWall('props/ruin-wall-corner', x0 + 45, y0 + 10, 0.56, 'corner', { tint: kc.wallTint, flip: false });
-    this._addWall('props/ruin-wall-corner', x1 - 45, y0 + 10, 0.56, 'corner', { tint: kc.wallTint, flip: true });
+    function addWallBox(x, y, w, h) {
+      self._addCollider({ x: x, y: y, w: w, h: h, br: Math.hypot(w, h) / 2 });
+    }
+    function addPillar(x, y, scale, tint, r) {
+      self._addProp(mk.pillar, x, y, scale, {
+        tint: tint, artKey: mk.artPillar, artScale: 0.72 * scale, artRot: 0
+      });
+      const rr = r !== undefined ? r : 36 * scale;
+      self._addCollider({ x: x, y: y, r: rr });
+      block(x, y, 40 * scale + 8);
+    }
+    function addBrazier(x, y, scale, smoke, tint) {
+      const s = scale || 0.85;
+      self._addFire(mk.brazier, x, y, s, 'brazier', {
+        smoke: smoke !== false, tint: tint || null,
+        artKey: mk.artBrazier, artScale: 0.36 * (s / 0.85), r: 28 * s
+      });
+      block(x, y, 37 * s + 8);
+    }
+    function addDressing(key, artKey, artScale, x, y, scale, rot, colliderR, footprintR) {
+      self._addProp(key, x, y, scale, {
+        rot: rot || 0, tint: null, solid: colliderR > 0,
+        artKey: artKey || null, artScale: artScale || 0, artRot: rot || 0
+      });
+      if (colliderR > 0) self._addCollider({ x: x, y: y, r: colliderR });
+      block(x, y, footprintR + 8);
+    }
 
-    // ---- side colonnades: tall pillars lining both walls through all three rooms.
+    // ---- north (boss sanctum) wall: 8 tall bays of the home-grown wall model
+    //      spanning the whole floor width, flanked by corner buttresses.
+    const nBays = 8;
+    const nSpan = (x1 - x0) / nBays;
+    const nS = nSpan / 270;
+    for (let i = 0; i < nBays; i++) {
+      addWall(mk.wall, mk.artWall, x0 + nSpan * (i + 0.5), y0 - 30 * nS, nS, 0, kc.wallTint, 0.72 * nS, 0);
+    }
+    addWall(mk.corner, mk.artCorner, x0 + 45, y0 - 27, 0.9, 0, kc.wallTint, 0.44, 0);
+    addWall(mk.corner, mk.artCorner, x1 - 45, y0 - 27, 0.9, 0, kc.wallTint, 0.44, 0);
+
+    // ---- side walls: 5 bays per side, fronts facing inward at the floor edge.
+    const sideN = 5;
+    const sideSpan = (y1 - y0) / sideN;
+    const sideS = sideSpan / 270;
+    for (let i = 0; i < sideN; i++) {
+      const cy = y0 + sideSpan * (i + 0.5);
+      addWall(mk.wall, mk.artWall, x0 - 30 * sideS, cy, sideS, -Math.PI / 2, kc.wallTint, 0.72 * sideS, Math.PI / 2);
+      addWall(mk.wall, mk.artWall, x1 + 30 * sideS, cy, sideS, Math.PI / 2, kc.wallTint, 0.72 * sideS, -Math.PI / 2);
+    }
+
+    // ---- side colonnade: tall engaged pillars lining both walls through all
+    //      three rooms (solid, so the player weaves around them).
     const sidePillarY = [480, 650, 900, 1070, 1300, 1550];
     for (let i = 0; i < sidePillarY.length; i++) {
-      const y = sidePillarY[i];
-      this._addPillar('props/ruin-pillar-tall', 225, y, 0.72, { tint: kc.pillarTint, r: 32, flip: false });
-      this._addPillar('props/ruin-pillar-tall', DW_W - 225, y, 0.72, { tint: kc.pillarTint, r: 32, flip: true });
+      const py = sidePillarY[i];
+      addPillar(235, py, 1.0, kc.pillarTint, 36);
+      addPillar(DW_W - 235, py, 1.0, kc.pillarTint, 36);
     }
 
-    // ---- two dividing walls with pillared doorways at their centres: the
-    //      hall/gallery doorway (y=1160) and the gallery/sanctum doorway
-    //      (y=820). Each gap is 184 px wide between the doorway pillars, wide
-    //      enough for the wizard and every enemy but sealed everywhere else.
+    // ---- two dividing walls with grand arch doorways at their centres: the
+    //      hall/gallery doorway (y=1160) and gallery/sanctum doorway (y=820).
+    //      Low-wall bays seal both sides; the 184 px gap between the arch posts
+    //      stays passable for the player, while dungeon foes stay in their rooms.
     const dividers = [DOORWAY1_Y, DOORWAY2_Y];
+    const archHalf = 151;
+    const doorBays = 6;
     for (let d = 0; d < dividers.length; d++) {
       const dy = dividers[d];
-      for (let x = 280; x <= 1000; x += 120) {
-        this._addWall('props/ruin-wall-low', x, dy, 0.45, 'low', { tint: kc.wallTint, flip: false });
+      const lx0 = x0, lx1 = DOORWAY_X - archHalf;
+      const rx0 = DOORWAY_X + archHalf, rx1 = x1;
+      const bwL = (lx1 - lx0) / doorBays;
+      const sL = bwL / 150;
+      for (let i = 0; i < doorBays; i++) {
+        const cx = lx0 + bwL * (i + 0.5);
+        addWall(mk.wallLow, mk.artLow, cx, dy, sL, 0, kc.wallTint, 0.62 * sL, 0);
+        addWallBox(cx, dy, bwL + 1, 56);
       }
-      for (let x = 1400; x <= 2120; x += 120) {
-        this._addWall('props/ruin-wall-low', x, dy, 0.45, 'low', { tint: kc.wallTint, flip: true });
+      const bwR = (rx1 - rx0) / doorBays;
+      const sR = bwR / 150;
+      for (let i = 0; i < doorBays; i++) {
+        const cx = rx0 + bwR * (i + 0.5);
+        addWall(mk.wallLow, mk.artLow, cx, dy, sR, 0, kc.wallTint, 0.62 * sR, 0);
+        addWallBox(cx, dy, bwR + 1, 56);
       }
-      this._addPillar('props/ruin-pillar-tall', DOORWAY_X - 120, dy, 0.66, { tint: kc.doorTint, r: 28, flip: false });
-      this._addPillar('props/ruin-pillar-tall', DOORWAY_X + 120, dy, 0.66, { tint: kc.doorTint, r: 28, flip: true });
+      addWall(mk.doorway, null, DOORWAY_X, dy, 1.0, 0, kc.doorTint, 0, 0);
+      this._addCollider({ x: DOORWAY_X - 120, y: dy, r: 32 });
+      this._addCollider({ x: DOORWAY_X + 120, y: dy, r: 32 });
+      block(DOORWAY_X - 120, dy, 64);
+      block(DOORWAY_X + 120, dy, 64);
       // Braziers flanking the doorway on the south side of the wall (hall side
       // for doorway 1, gallery side for doorway 2), so the threshold glows.
-      this._addFire('props/brazier', DOORWAY_X - 220, dy + 60, 0.36, 'brazier', 1, { smoke: true });
-      this._addFire('props/brazier', DOORWAY_X + 220, dy + 60, 0.36, 'brazier', 1, { smoke: true });
+      addBrazier(DOORWAY_X - 240, dy + 70, 0.85, true, null);
+      addBrazier(DOORWAY_X + 240, dy + 70, 0.85, true, null);
     }
 
     // ---- hall & gallery side braziers (mid-room wall lights).
-    this._addFire('props/brazier', 310, 1420, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', DW_W - 310, 1420, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', 310, 1000, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', DW_W - 310, 1000, 0.36, 'brazier', 1, { smoke: true });
+    addBrazier(325, 1420, 0.85, true, null);
+    addBrazier(DW_W - 325, 1420, 0.85, true, null);
+    addBrazier(325, 1000, 0.85, true, null);
+    addBrazier(DW_W - 325, 1000, 0.85, true, null);
 
     // ---- boss sanctum braziers: north corners and a pair flanking the boss dais.
-    this._addFire('props/brazier', 330, 430, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', DW_W - 330, 430, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', 820, 520, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', DW_W - 820, 520, 0.36, 'brazier', 1, { smoke: true });
+    addBrazier(330, 430, 0.85, true, null);
+    addBrazier(DW_W - 330, 430, 0.85, true, null);
+    addBrazier(820, 520, 0.85, true, null);
+    addBrazier(DW_W - 820, 520, 0.85, true, null);
 
-    // ---- south (front) wall of the hall: low slabs with a wide opening for
-    //      the exit arch, flanked by short pillars and braziers. Kept low so
-    //      the 3/4 camera looking south-to-north never has the front wall
-    //      occlude the wizard standing at the exit gate.
-    for (let x = 240; x <= 990; x += 150) {
-      this._addWall('props/ruin-wall-low', x, y1, 0.30, 'low', { tint: kc.wallTint, flip: false });
+    // ---- south (front) parapet of the hall: 7 merlon-topped parapet bays per
+    //      side flanking the wide exit arch, kept low (~65 px) so the 3/4
+    //      camera looking south-to-north never hides the wizard at the exit.
+    //      Each stretch stops at x=1000 / x=1400, clear of the exit arch wings
+    //      that span 1001..1399.
+    const parSpan = 810;
+    const parBays = 7;
+    const parW = parSpan / parBays;            // 115.71 px per bay
+    const parS = parW / 170;                   // parapet model width 170
+    for (let i = 0; i < parBays; i++) {
+      const zc = 26 * parS;
+      addWall(mk.parapet, mk.artLow, x0 + parW * (i + 0.5), y1 + zc, parS, -Math.PI, kc.wallTint, 0.4, Math.PI);
+      addWall(mk.parapet, mk.artLow, (x1 - parSpan) + parW * (i + 0.5), y1 + zc, parS, -Math.PI, kc.wallTint, 0.4, Math.PI);
     }
-    for (let x = 1420; x <= 2170; x += 150) {
-      this._addWall('props/ruin-wall-low', x, y1, 0.30, 'low', { tint: kc.wallTint, flip: true });
-    }
-    this._addPillar('props/ruin-pillar-short', EXIT_X - 160, y1 - 30, 0.72, { tint: kc.doorTint, r: 30, flip: false });
-    this._addPillar('props/ruin-pillar-short', EXIT_X + 160, y1 - 30, 0.72, { tint: kc.doorTint, r: 30, flip: true });
-    this._addFire('props/brazier', EXIT_X - 320, y1 - 30, 0.36, 'brazier', 1, { smoke: true });
-    this._addFire('props/brazier', EXIT_X + 320, y1 - 30, 0.36, 'brazier', 1, { smoke: true });
+
+    // ---- exit arch (twin posts at x=±160, low threshold sill across the gap)
+    //      at the south gate; the gap matches EXIT_GAP_X0..EXIT_GAP_X1.
+    addWall(mk.exit, null, EXIT_X, 1680, 1.0, 0, kc.doorTint, 0, 0);
+    this._addCollider({ x: EXIT_X - 160, y: 1680, r: 38 });
+    this._addCollider({ x: EXIT_X + 160, y: 1680, r: 38 });
+    block(EXIT_X - 160, 1680, 56);
+    block(EXIT_X + 160, 1680, 56);
+    addBrazier(EXIT_X - 320, 1665, 0.85, true, null);
+    addBrazier(EXIT_X + 320, 1665, 0.85, true, null);
 
     // ---- safe campfire in the hall (rest spot that dungeon foes won't cross).
-    this._addFire('props/campfire-stone-ring', CAMPFIRE_X, CAMPFIRE_Y, 0.56, 'campfire', CAMPFIRE_ART_MUL);
+    this._addFire(mk.campfire, CAMPFIRE_X, CAMPFIRE_Y, 1.1, 'campfire', {
+      smoke: true, artKey: mk.artCampfire, artScale: 0.5, r: 50, safeR: 130
+    });
+    block(CAMPFIRE_X, CAMPFIRE_Y, 70);
 
-    // ---- corner boulders scattered around each room's edge.
-    const rockTint = { color: this.kind === 'mine' ? '#6e5e44' : (this.kind === 'crypt' ? '#6c6c7a' : '#686f5e'), alpha: 0.5 };
-    this._addBoulder('props/rocks-mossy-boulders', 340, 1240, 0.46, true, { tint: rockTint });
-    this._addBoulder('props/rocks-mossy-boulders', 2050, 1640, 0.44, false, { tint: rockTint });
-    this._addBoulder('props/rocks-mossy-boulders', 340, 1120, 0.42, true, { tint: rockTint });
-    this._addBoulder('props/rocks-mossy-boulders', 2000, 1120, 0.42, false, { tint: rockTint });
-    this._addBoulder('props/rocks-mossy-boulders', 290, 740, 0.44, true, { tint: rockTint });
-    this._addBoulder('props/rocks-mossy-boulders', 2110, 740, 0.42, false, { tint: rockTint });
+    // ---- scatter helpers: keep moss, puddles and pebbles off the walls,
+    //      doorway bands, rails, traps, containers, fires, pillars and props.
+    function scatterBlocked(x, y, rad) {
+      if (x < x0 + 64 + rad || x > x1 - 64 - rad || y < y0 + 70 + rad || y > y1 - 34 - rad) return true;
+      for (let d = 0; d < 2; d++) {
+        const dy = d === 0 ? DOORWAY1_Y : DOORWAY2_Y;
+        const inGap = x > 1046 - rad && x < 1354 + rad;
+        if (Math.abs(y - dy) < (inGap ? 36 + rad : 60 + rad)) return true;
+      }
+      // exit arch footprint and the south parapet line
+      if (Math.abs(y - 1680) < 34 + rad && x > 1003 - rad && x < 1397 + rad) return true;
+      // mine rail corridor
+      if (kind === 'mine' && Math.abs(x - 1200) < 76 + rad) return true;
+      for (let i = 0; i < blockers.length; i++) {
+        const b = blockers[i];
+        const rr = b.r + rad;
+        const dx = x - b.x, dy2 = y - b.y;
+        if (dx * dx + dy2 * dy2 < rr * rr) return true;
+      }
+      for (let i = 0; i < decoBlockers.length; i++) {
+        const b = decoBlockers[i];
+        const rr = b.r + rad;
+        const dx = x - b.x, dy2 = y - b.y;
+        if (dx * dx + dy2 * dy2 < rr * rr) return true;
+      }
+      const traps = TRAP_SPOTS;
+      for (let i = 0; i < traps.length; i++) {
+        const tr = traps[i];
+        const rr = tr.r + 18 + rad;
+        const dx = x - tr.x, dy2 = y - tr.y;
+        if (dx * dx + dy2 * dy2 < rr * rr) return true;
+      }
+      const loot = RS.DUNGEON_LOOT || [];
+      for (let i = 0; i < loot.length; i++) {
+        const L = loot[i];
+        const rr = 48 + rad;
+        const dx = x - L.x, dy2 = y - L.y;
+        if (dx * dx + dy2 * dy2 < rr * rr) return true;
+      }
+      if (Math.hypot(x - SPAWN_X, y - SPAWN_Y) < 70 + rad) return true;
+      if (Math.hypot(x - EXIT_X, y - EXIT_Y) < EXIT_R + rad) return true;
+      return false;
+    }
 
-    // Sorting list for drawing.
+    function scatterDecor(key, count, minS, maxS, footprint, salt, seedBase) {
+      for (let k = 0; k < count; k++) {
+        for (let a = 0; a < 36; a++) {
+          const h1 = dHash(k * 31 + a, salt, seedBase);
+          const h2 = dHash(k * 31 + a + 5, salt + 3, seedBase + 1);
+          const px = x0 + 80 + h1 * (x1 - x0 - 160);
+          const py = y0 + 84 + h2 * (y1 - y0 - 184);
+          const s = minS + dHash(k * 31 + a + 11, salt + 7, seedBase + 2) * (maxS - minS);
+          const rot = dHash(k * 31 + a + 17, salt + 11, seedBase + 3) * TAU;
+          if (!scatterBlocked(px, py, footprint * s + 4)) {
+            self._addProp(key, px, py, s, {
+              rot: rot, tint: null, solid: false,
+              artKey: null, artScale: 0, artRot: rot
+            });
+            break;
+          }
+        }
+      }
+    }
+
+    const seedBase = (this.seed % 9973) + 17;
+
+    if (kind === 'mine') {
+      // ---- mine rails: six bays of twin iron rails on timber sleepers running
+      //      from the hall up through the gallery into the sanctum (non-solid,
+      //      like the painted rails of old; the player walks over them).
+      const railStart = 372, railEnd = 1570;
+      const railBays = 6;
+      const rSpan = (railEnd - railStart) / railBays;
+      const rS = rSpan / 215;
+      for (let i = 0; i < railBays; i++) {
+        addWall(mk.rail, null, 1200, railStart + rSpan * (i + 0.5), rS, 0, null, 0, 0);
+      }
+      // Ore carts parked beside the track in each room.
+      const carts = [[1312, 1290, 0.6], [1312, 960, -0.5], [1312, 700, 0.4]];
+      for (let i = 0; i < carts.length; i++) {
+        const cx = carts[i][0], cy = carts[i][1], rot = carts[i][2];
+        addDressing(mk.cart, 'props/treasure-chest-open', 0.5, cx, cy, 0.9, rot, 40, 52);
+      }
+      // Ore heaps and ember crystals piled along the walls.
+      const ores = [[330, 700, 0.85], [2070, 930, 0.8], [350, 1310, 0.75], [2050, 1600, 0.8]];
+      for (let i = 0; i < ores.length; i++) {
+        addDressing(mk.ore, 'props/rocks-mossy-boulders', 0.56, ores[i][0], ores[i][1], ores[i][2],
+          dHash(i, 41, seedBase) * TAU, 24, 46 * ores[i][2]);
+      }
+      const crystals = [[330, 530, 0.85], [2070, 530, 0.85], [1620, 690, 0.8]];
+      for (let i = 0; i < crystals.length; i++) {
+        addDressing(mk.crystal, 'props/rocks-mossy-boulders', 0.62, crystals[i][0], crystals[i][1], crystals[i][2],
+          dHash(i, 43, seedBase) * TAU, 26, 45 * crystals[i][2]);
+      }
+      scatterDecor(mk.pebbles, 16, 0.35, 0.6, 34, 17, seedBase + 100);
+      scatterDecor(mk.moss, 6, 0.35, 0.6, 44, 29, seedBase + 200);
+    } else if (kind === 'crypt') {
+      // ---- crypt rune rings etched on the floor: doorway thresholds, the boss
+      //      dais, the exit gate and both guard camps.
+      const rings = [
+        [1200, DOORWAY1_Y, 1.2], [1200, DOORWAY2_Y, 1.2],
+        [1200, 590, 1.5], [1200, EXIT_Y - 10, 0.6],
+        [620, 1360, 1.0], [640, 990, 1.0]
+      ];
+      for (let i = 0; i < rings.length; i++) {
+        const rx = rings[i][0], ry = rings[i][1], rs = rings[i][2];
+        const rot = dHash(i, 61, seedBase) * TAU;
+        this._addProp(mk.ring, rx, ry, rs, { rot: rot, tint: null, solid: false });
+        decoBlockers.push({ x: rx, y: ry, r: 124 * rs + 10 });
+      }
+      // Arcane sigils: at both doorway thresholds (small, walked over by the
+      // hero) and inside the boss dais ring north of the boss spawn.
+      const sigils = [[DOORWAY_X, DOORWAY1_Y, 0.62], [DOORWAY_X, DOORWAY2_Y, 0.62], [1200, 470, 0.75]];
+      for (let i = 0; i < sigils.length; i++) {
+        const sx = sigils[i][0], sy = sigils[i][1], ss = sigils[i][2];
+        this._addProp(mk.sigil, sx, sy, ss, { rot: dHash(i, 63, seedBase) * TAU, tint: null, solid: false });
+        decoBlockers.push({ x: sx, y: sy, r: 40 * ss + 10 });
+      }
+      // Crypt tombs flanking the boss dais and pale crystal clusters.
+      const tombs = [[330, 620, 0.85], [2060, 640, 0.85]];
+      for (let i = 0; i < tombs.length; i++) {
+        addDressing(mk.tomb, 'props/treasure-chest-open', 0.5, tombs[i][0], tombs[i][1], tombs[i][2], 0, 30, 48 * tombs[i][2]);
+      }
+      const crystals = [[330, 520, 0.85], [2070, 520, 0.85], [420, 1000, 0.85]];
+      for (let i = 0; i < crystals.length; i++) {
+        addDressing(mk.crystal, 'props/rocks-mossy-boulders', 0.62, crystals[i][0], crystals[i][1], crystals[i][2],
+          dHash(i, 65, seedBase) * TAU, 26, 45 * crystals[i][2]);
+      }
+      scatterDecor(mk.pebbles, 14, 0.35, 0.6, 34, 31, seedBase + 300);
+      scatterDecor(mk.moss, 8, 0.35, 0.65, 44, 37, seedBase + 400);
+    } else {
+      // ---- cave crystals, mossy patches, shallow puddles and pebbles.
+      const crystals = [[330, 530, 0.85], [2070, 530, 0.85], [640, 470, 0.8]];
+      for (let i = 0; i < crystals.length; i++) {
+        addDressing(mk.crystal, 'props/rocks-mossy-boulders', 0.62, crystals[i][0], crystals[i][1], crystals[i][2],
+          dHash(i, 67, seedBase) * TAU, 26, 45 * crystals[i][2]);
+      }
+      scatterDecor(mk.moss, 16, 0.4, 0.72, 44, 23, seedBase + 500);
+      scatterDecor(mk.puddle, 6, 0.62, 0.95, 46, 27, seedBase + 600);
+      scatterDecor(mk.pebbles, 16, 0.35, 0.6, 34, 33, seedBase + 700);
+    }
+
+    // Sorting list for the legacy 2D fallback drawing order.
     const list = this.props.slice();
     list.sort(function (a, b) { return a.sortY - b.sortY; });
     this.sortedProps = list;
@@ -909,17 +1129,18 @@
   };
 
   DungeonWorld.prototype.drawProp = function (ctx, p) {
+    // 3D mode renders the GLB models in js/scene3d.js; this is the legacy 2D
+    // fallback path, drawing the art-pack stand-in recorded in artKey.
+    const artKey = p.artKey !== undefined ? p.artKey : p.key;
+    if (!artKey) return;
     const draw = RS.Assets && RS.Assets.drawAsset ? RS.Assets.drawAsset : null;
     const shaded = RS.Assets && RS.Assets.drawShadedAsset ? RS.Assets.drawShadedAsset : null;
+    const artScale = p.artScale !== undefined ? p.artScale : p.scale;
+    const artRot = p.artRot !== undefined ? p.artRot : p.rot;
     if (p.tint && shaded) {
-      shaded(ctx, p.key, p.tint.color, p.tint.alpha, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
+      shaded(ctx, artKey, p.tint.color, p.tint.alpha, p.x, p.y, artScale, { flip: p.flip, rot: artRot });
     } else if (draw) {
-      draw(ctx, p.key, p.x, p.y, p.scale, { flip: p.flip, rot: p.rot });
-    } else {
-      ctx.save();
-      ctx.fillStyle = '#6b5c44';
-      ctx.fillRect(p.x - 24 * p.scale, p.y - 90 * p.scale, 48 * p.scale, 90 * p.scale);
-      ctx.restore();
+      draw(ctx, artKey, p.x, p.y, artScale, { flip: p.flip, rot: artRot });
     }
   };
 

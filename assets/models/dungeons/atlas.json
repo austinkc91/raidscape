@@ -1,0 +1,28 @@
+{
+  "generator": "tools/blender/rs_dungeon_models.py",
+  "atlas": "dungeons/dungeon_atlas.png",
+  "normal": "dungeons/dungeon_normal.png",
+  "roughness": "dungeons/dungeon_rough.png",
+  "size": 1024,
+  "cell": 256,
+  "tile": 240,
+  "pad": 8,
+  "cells": [
+    "flagstone",
+    "marble",
+    "stone",
+    "stone_pale",
+    "stone_dark",
+    "moss",
+    "foliage",
+    "wood",
+    "wood_dark",
+    "iron",
+    "gold",
+    "cloth",
+    "paint",
+    "water",
+    "crystal",
+    "ember"
+  ]
+}
