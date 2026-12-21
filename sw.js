@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v22';
+  const CACHE_VERSION = 'v23';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -226,6 +226,8 @@
     'assets/models/dungeons/wall_parapet_crypt.glb',
     'assets/models/dungeons/wall_parapet_mine.glb',
     'assets/models/CREDITS.md',
+    'assets/models/icons/icon_atlas.png',
+    'assets/models/icons/manifest.json',
     'js/utils.js',
     'js/items.js',
     'js/equipment.js',
