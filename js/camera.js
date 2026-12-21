@@ -65,8 +65,12 @@
   // nudges opposite the shot instead of just jittering in place.
   Camera.prototype.kick = function (kx, ky) {
     if (!shakeEnabled()) return;
-    this.kickX += kx;
-    this.kickY += ky;
+    // The 3D camera sits closer (BASE_DIST 640 vs the legacy 2D view), so the
+    // same world-unit recoil reads ~1.7x stronger on screen; damp it to keep
+    // the recoil feel consistent with the old framing.
+    const f = (RS.Scene3D && RS.Scene3D.ready) ? 0.6 : 1;
+    this.kickX += kx * f;
+    this.kickY += ky * f;
   };
 
   Camera.prototype.update = function (dt, target, aimAngle, lookAhead, world, viewW, viewH) {
@@ -88,7 +92,9 @@
 
     // Shake: trauma decays, offset is trauma^2 scaled noise plus the kick.
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
-    const amp = shakeEnabled() ? this.trauma * this.trauma * 14 : 0;
+    // World units; the 3D camera sits closer now (BASE_DIST 640) so the shake
+    // amplitude is scaled down to keep the same on-screen feel.
+    const amp = shakeEnabled() ? this.trauma * this.trauma * 9 : 0;
     if (amp > 0.05) {
       this.shakeX = (Math.random() * 2 - 1) * amp + this.kickX;
       this.shakeY = (Math.random() * 2 - 1) * amp + this.kickY;

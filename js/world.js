@@ -27,13 +27,18 @@
   const BORDER_BAND = 58;
 
   // ---- shared prop tables (art key, scale, footprint radius, shadow) ----
-  const WALL_SCALE = 0.34;
-  const WALL_ART_MUL = 0.37 / 0.34;
-  const PILLAR_TALL_SCALE = 0.42;
-  const PILLAR_SHORT_SCALE = 0.42;
-  const BRAZIER_SCALE = 0.46;
-  const TREE_SCALE_MUL = 1.18;
-  const BOULDER_ART_MUL = 0.75;
+  // World-prop scales, rebalanced against the 70-px hero and 1.2x town
+  // buildings: ruin walls ~166 px tall (~2.4x hero), tall pillars ~214 px,
+  // short pillars ~145 px, trees and boulders a touch grander, and braziers
+  // chest-high to the adventurer. `*_ART_MUL` converts the legacy 2D art-pack
+  // scale to the home-grown GLB scale so both renderers stay in proportion.
+  const WALL_SCALE = 0.40;
+  const WALL_ART_MUL = 1.1;
+  const PILLAR_TALL_SCALE = 0.50;
+  const PILLAR_SHORT_SCALE = 0.46;
+  const BRAZIER_SCALE = 0.50;
+  const TREE_SCALE_MUL = 1.26;
+  const BOULDER_ART_MUL = 0.90;
   const CAMPFIRE_ART_MUL = 0.84;
 
   // Art-pack tile keys.
@@ -238,12 +243,13 @@
     [[11900, 8000], [11720, 8900], [11530, 9900], [11350, 10850], [11120, 11650], [10850, 12450], [10610, 13220], [10470, 14000], [10420, 14800], [10400, 15400]],
     // Spawn clearing -> river bridge (east end), the main west lane.
     [[11900, 8000], [11000, 8020], [9800, 8020], [8600, 8190], [8020, 7930], [7420, 7430], [6780, 6900], [6190, 6390], [5608, 5838]],
-    // Bridge (west end) -> Lumber Village front.
-    [[5032, 5522], [4740, 5390], [4440, 5040], [4120, 4600], [3800, 4200], [3600, 3600], [3500, 2960]],
+    // Bridge (west end) -> Lumber Village south gate (the wall sits at
+    // v.y + wallHalf = 3111; the cobbled lane mesh takes over inside the gate).
+    [[5032, 5522], [4740, 5390], [4440, 5040], [4120, 4600], [3800, 4200], [3600, 3600], [3500, 3111]],
     // Bridge (west end) -> Wizard Tower front.
     [[5032, 5522], [4620, 5120], [4200, 4850], [3720, 4780], [3200, 4980], [2700, 5250], [2240, 5560]],
-    // Lumber Village -> Wizard Tower connector.
-    [[3500, 2960], [3280, 3600], [2900, 4300], [2600, 4950], [2380, 5350], [2240, 5560]],
+    // Lumber Village south gate -> Wizard Tower connector.
+    [[3500, 3111], [3280, 3600], [2900, 4300], [2600, 4950], [2380, 5350], [2240, 5560]],
     // North lane -> Haunted Mill yard front.
     [[11930, 1800], [13300, 1950], [14600, 2400], [15100, 2800], [15040, 3300], [15040, 3600]],
     // North lane -> Reliquary yard front.
@@ -252,17 +258,21 @@
     [[21400, 7990], [22000, 8900], [22500, 9900], [22200, 10800], [21200, 11500], [19500, 11900], [17600, 12050], [17152, 11880]],
     // South lane -> The Ossuary yard front.
     [[11120, 11650], [10500, 11750], [9800, 12000], [9300, 12350], [9152, 12600], [9152, 12690]],
-    // South lane -> Stilt Village front.
-    [[11350, 10850], [10400, 10450], [9400, 10150], [8600, 9950], [8000, 10400], [7500, 10850], [6900, 11280]],
+    // South lane -> Stilt Village south gate. The wall sits at v.y + wallHalf
+    // (11411), so the approach swings well around the south-east corner tower
+    // and Stilt Crypt, then enters through the gate opening rather than
+    // crossing the curtain wall.
+    [[11350, 10850], [10400, 10450], [9400, 10150], [8600, 9950], [8000, 10400], [8300, 11200], [8300, 12100], [7600, 12250], [7000, 12000], [6900, 11411]],
     // South-west trail along the river's west bank.
     [[10850, 12450], [9700, 12550], [8500, 12900], [7300, 13150], [6000, 13350], [5200, 13550], [4500, 13800]],
     // West lane spur up the river's west bank toward the stone mine.
     [[5032, 5522], [4700, 5000], [4500, 4700], [4300, 4900], [4100, 5300], [3800, 5600], [3500, 6000]],
     // Bridge west end -> Westwood Gate (west rim).
     [[5032, 5522], [4300, 6100], [3400, 6700], [2400, 7200], [1700, 7600], [1400, 8000]],
-    // Lumber Village -> Oldwood Gate (north-west rim): leaves through the
-    // town's north gate, then bends north-west toward the gate.
-    [[3500, 2960], [3500, 2500], [3500, 2030], [3500, 1780], [3200, 1630], [3000, 1600], [3400, 1100], [3600, 900]],
+    // Lumber Village south gate -> Oldwood Gate (north-west rim): runs across
+    // the cobbled square and leaves through the town's north gate, then bends
+    // north-west toward the gate.
+    [[3500, 3111], [3500, 2500], [3500, 2030], [3500, 1780], [3200, 1630], [3000, 1600], [3400, 1100], [3600, 900]],
     // East lane -> Emberwatch Gate (late-opening east gate).
     [[21400, 7990], [21400, 7500], [21300, 7200]],
     // East lane / Ruined Chapel spur -> Duskwood Gate (late-opening south-east gate).
@@ -381,8 +391,9 @@
 
   function townLayout(v) {
     const T = RS.TOWN || {};
-    const H = T.wallHalf || 470;
-    const PW = T.pierW || 36;
+    const H = T.wallHalf || 611;
+    const PW = T.pierW || 86;
+    const PD = T.pierD || 104;
     const gates = (v.gates || []).map(function (g) {
       const half = g.half || 112;
       const cx = g.cx || 0;
@@ -390,7 +401,7 @@
       const gy = g.dir === 'north' ? v.y - H : v.y + H;
       return {
         dir: g.dir, cx: cx, half: half, pierOff: off,
-        pierW: PW, pierD: PW + 8, cut: half + PW,
+        pierW: PW, pierD: PD, cut: half + PW,
         piers: [
           { x: v.x + cx - off, y: gy, side: g.dir === 'north' ? 'N' : 'S', gate: g.dir, mirror: -1 },
           { x: v.x + cx + off, y: gy, side: g.dir === 'north' ? 'N' : 'S', gate: g.dir, mirror: 1 },
@@ -420,23 +431,23 @@
     }
     wallRuns.push({ side: 'W', x: v.x - H, y0: -H, y1: H });
     wallRuns.push({ side: 'E', x: v.x + H, y0: -H, y1: H });
-    const paving = T.paving || { halfX: 260, halfY: 200, cornerR: 72, cell: 32 };
+    const paving = T.paving || { halfX: 338, halfY: 260, cornerR: 100, cell: 38 };
     const southCx = southGate ? southGate.cx : 0;
     const lanes = [
-      { dir: 'south', half: T.laneHalf || 62, cx: southCx },
-      { dir: 'north', half: T.laneHalfNorth || 52, cx: northGate ? northGate.cx : 0, open: !!northGate },
+      { dir: 'south', half: T.laneHalf || 74, cx: southCx },
+      { dir: 'north', half: T.laneHalfNorth || 64, cx: northGate ? northGate.cx : 0, open: !!northGate },
     ];
     return {
-      v: v, x: v.x, y: v.y, H: H, wallH: T.wallH || 76, wallTh: T.wallTh || 32,
-      towerR: T.towerR || 44, towerH: T.towerH || 118,
-      pierW: PW, pierH: T.pierH || 120,
+      v: v, x: v.x, y: v.y, H: H, wallH: T.wallH || 232, wallTh: T.wallTh || 104,
+      towerR: T.towerR || 81, towerH: T.towerH || 310,
+      pierW: PW, pierD: PD, pierH: T.pierH || 242,
       gates: gates, towers: towers, wallRuns: wallRuns, paving: paving, lanes: lanes,
     };
   }
 
   // True when (x,y) sits inside a town's walled footprint (expanded by `pad`).
   function inTown(v, x, y, pad) {
-    const H = ((RS.TOWN && RS.TOWN.wallHalf) || 470) + (pad || 0);
+    const H = ((RS.TOWN && RS.TOWN.wallHalf) || 611) + (pad || 0);
     return Math.abs(x - v.x) <= H && Math.abs(y - v.y) <= H;
   }
   RS.World = RS.World || {};
@@ -1368,15 +1379,15 @@
     this._addProp('props/ruin-arch', x, y, s, {
       rot: rot,
       tint: opts.tint || null,
-      shadow: opts.shadow || { rx: 86 * s, ry: 16, ox: 2, oy: 5, alpha: 0.32 },
+      shadow: opts.shadow || { rx: 96 * s, ry: 18, ox: 2, oy: 5, alpha: 0.32 },
     });
     if (!opts.noCollider) {
       const c = Math.cos(rot), sn = Math.sin(rot);
       for (let side = -1; side <= 1; side += 2) {
         this._addCollider({
-          x: x + c * side * 78 * s,
-          y: y + sn * side * 78 * s - 4,
-          r: 25 * s,
+          x: x + c * side * 88 * s,
+          y: y + sn * side * 88 * s - 4,
+          r: 28 * s,
         });
       }
     }
@@ -1587,8 +1598,8 @@
       fireOnly: true, fireH: 122, glowMul: 2.4, r: 28,
     });
     // Braziers flanking the approach steps.
-    this._addFire('props/brazier', x - 132, y + 158, 0.28, 'brazier');
-    this._addFire('props/brazier', x + 132, y + 158, 0.28, 'brazier');
+    this._addFire('props/brazier', x - 132, y + 158, 0.36, 'brazier');
+    this._addFire('props/brazier', x + 132, y + 158, 0.36, 'brazier');
     this.landmarkFx.push({ type: 'shrine', x: x, y: y, color: lm.glow || '#ffd98a', name: lm.name });
   };
 
@@ -1634,7 +1645,7 @@
       if (len > 0) { ux = dx / len; uy = dy / len; }
     }
     const nx = -uy, ny = ux;
-    this._addFire('props/brazier', x + nx * 130 + ux * 20, y + ny * 130 + uy * 20, 0.34, 'brazier', 1, { smoke: true });
+    this._addFire('props/brazier', x + nx * 130 + ux * 20, y + ny * 130 + uy * 20, 0.46, 'brazier', 1, { smoke: true });
     this.landmarkFx.push({ type: 'cave', kind: kind, x: x, y: y, color: cv.glow || '#7fd4ff', name: cv.name });
   };
 
@@ -1781,7 +1792,7 @@
           });
         }
         // Ember bowl at the crown of the ruin (the mesh holds the bowl).
-        this._addFire('props/brazier', p.x, p.y, 0.4, 'brazier', 1, {
+        this._addFire('props/brazier', p.x, p.y, 0.5, 'brazier', 1, {
           fireOnly: true, fireH: 66, glowMul: 2.0, noCollider: true,
         });
         this.poiProps.push({ x: p.x, y: p.y, r: 160, kind: 'lookout' });
@@ -2032,15 +2043,15 @@
       this._addPillar('props/ruin-pillar-tall', rx1 - 70, ry1 - 34, PILLAR_TALL_SCALE);
 
       // A crumbling stone gateway arch marks the front entrance of the yard.
-      this._addArch(rx0 + rw * 0.5, ry1 - 42, 0.95, {
+      this._addArch(rx0 + rw * 0.5, ry1 - 42, 1.1, {
         rot: 0,
-        shadow: { rx: 84, ry: 18, ox: 3, oy: 6, alpha: 0.32 },
+        shadow: { rx: 100, ry: 20, ox: 3, oy: 6, alpha: 0.32 },
       });
 
       this._addBoulder('props/rocks-mossy-boulders', rx0 - 30 + (rng() - 0.5) * 14, ry0 + 100 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
       this._addBoulder('props/rocks-mossy-boulders', rx1 + 30 + (rng() - 0.5) * 14, ry0 + 120 + (rng() - 0.5) * 16, 0.36 + rng() * 0.06, rng() < 0.5);
 
-      yardCenters.push({ x: rx0 + rw * 0.5, y: ry1 + 100, scale: 0.36 });
+      yardCenters.push({ x: rx0 + rw * 0.5, y: ry1 + 100, scale: 0.44 });
     }
 
     // ---- OSRS-style walled towns ------------------------------------------
@@ -2051,18 +2062,22 @@
     const towns = this.townLayouts || [];
     const T = RS.TOWN || {};
     const fp = T.footprints || {};
+    // Town buildings/stalls/street furniture are authored at the old small
+    // scale; 1.2x brings cottages to ~270-330 px tall with ~115 px doorways so
+    // the 70-px adventurer fits through every door and reads as a real visitor.
+    const TS = 1.2;
     const shadowByKey = {
-      'props/town-inn-saw': { rx: 176, ry: 28, ox: 5, oy: 9, alpha: 0.34 },
-      'props/town-inn-fish': { rx: 176, ry: 28, ox: 5, oy: 9, alpha: 0.34 },
-      'props/town-guardhouse': { rx: 166, ry: 26, ox: 5, oy: 9, alpha: 0.34 },
-      'props/town-chapel': { rx: 162, ry: 26, ox: 5, oy: 9, alpha: 0.34 },
-      'props/town-smithy': { rx: 160, ry: 26, ox: 5, oy: 9, alpha: 0.34 },
-      'props/town-stall-produce': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
-      'props/town-stall-fish': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
-      'props/town-stall-cloth': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
-      'props/town-stall-goods': { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
-      'props/town-bench': { rx: 34, ry: 11, ox: 2, oy: 4, alpha: 0.3 },
-      'props/town-lamppost': { rx: 15, ry: 9, ox: 2, oy: 4, alpha: 0.28 },
+      'props/town-inn-saw': { rx: 211, ry: 34, ox: 6, oy: 11, alpha: 0.34 },
+      'props/town-inn-fish': { rx: 211, ry: 34, ox: 6, oy: 11, alpha: 0.34 },
+      'props/town-guardhouse': { rx: 199, ry: 31, ox: 6, oy: 11, alpha: 0.34 },
+      'props/town-chapel': { rx: 194, ry: 31, ox: 6, oy: 11, alpha: 0.34 },
+      'props/town-smithy': { rx: 192, ry: 31, ox: 6, oy: 11, alpha: 0.34 },
+      'props/town-stall-produce': { rx: 65, ry: 18, ox: 2.4, oy: 6, alpha: 0.3 },
+      'props/town-stall-fish': { rx: 65, ry: 18, ox: 2.4, oy: 6, alpha: 0.3 },
+      'props/town-stall-cloth': { rx: 65, ry: 18, ox: 2.4, oy: 6, alpha: 0.3 },
+      'props/town-stall-goods': { rx: 65, ry: 18, ox: 2.4, oy: 6, alpha: 0.3 },
+      'props/town-bench': { rx: 41, ry: 13, ox: 2.4, oy: 4.8, alpha: 0.3 },
+      'props/town-lamppost': { rx: 18, ry: 11, ox: 2.4, oy: 4.8, alpha: 0.28 },
     };
     for (let ti = 0; ti < towns.length; ti++) {
       const layout = towns[ti];
@@ -2104,29 +2119,33 @@
             br: Math.hypot(g.pierW, g.pierD) / 2,
           });
           this.townLights.push({
-            x: pier.x, y: pier.y, h: layout.pierH + 16, r: 92,
+            // Crown lantern sits at authored y 122.4 on the 1.65x gate_pier
+            // GLB (~202 world px, just under the pier's 243-px cap).
+            x: pier.x, y: pier.y, h: layout.pierH * 0.834, r: 132,
             color: '#ffd98a', kind: 'lantern',
             ph: ti * 1.7 + p * 2.1 + gi * 1.3,
           });
         }
-        const gy = g.dir === 'north' ? vy - layout.H - 48 : vy + layout.H + 48;
-        const bxOff = 166;
-        this._addFire('props/brazier', vx + g.cx - bxOff, gy, 0.34, 'brazier');
-        this._addFire('props/brazier', vx + g.cx + bxOff, gy, 0.34, 'brazier');
+        const gy = g.dir === 'north'
+          ? vy - layout.H - layout.wallTh / 2 - 30
+          : vy + layout.H + layout.wallTh / 2 + 30;
+        const bxOff = g.half + g.pierW + 36;
+        this._addFire('props/brazier', vx + g.cx - bxOff, gy, 0.46, 'brazier');
+        this._addFire('props/brazier', vx + g.cx + bxOff, gy, 0.46, 'brazier');
       }
       // Well or fountain at the heart of the cobbled square.
       if (v.fountain) {
         const f = v.fountain;
         const fx = vx + f.x, fy = vy + f.y;
         const fpt = fp[f.key] || { r: 48 };
-        this._addProp(f.key, fx, fy, 1, {
+        this._addProp(f.key, fx, fy, TS, {
           rot: 0,
-          shadow: { rx: 54, ry: 16, ox: 2, oy: 6, alpha: 0.34 },
+          shadow: { rx: 54 * TS, ry: 16 * TS, ox: 2 * TS, oy: 6 * TS, alpha: 0.34 },
         });
         this._addCollider({ x: fx, y: fy, r: fpt.r });
         this.townLights.push({
-          x: fx, y: fy, h: f.key === 'props/town-fountain' ? 64 : 44,
-          r: 128, color: f.key === 'props/town-fountain' ? '#8fe6ff' : '#ffe2a4',
+          x: fx, y: fy, h: (f.key === 'props/town-fountain' ? 64 : 44) * TS,
+          r: 128 * TS, color: f.key === 'props/town-fountain' ? '#8fe6ff' : '#ffe2a4',
           kind: f.key === 'props/town-fountain' ? 'fountain' : 'well',
           ph: ti * 2.3,
         });
@@ -2135,7 +2154,7 @@
       if (v.campfire) {
         const cf = v.campfire;
         this._addFire('props/campfire-stone-ring', vx + cf.x, vy + cf.y,
-          cf.scale || 0.38, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, safeR: 110 });
+          (cf.scale || 0.38) * TS, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, safeR: 132 });
       }
       // Buildings: inn/tavern, smithy, guardhouse/chapel and cottages.
       const buildings = v.buildings || [];
@@ -2144,9 +2163,9 @@
         const rot = townFaceRot(b.face || 'south');
         const bx = vx + b.x, by = vy + b.y;
         const fpt = fp[b.key] || { hw: 150, hd: 115 };
-        this._addProp(b.key, bx, by, 1, {
+        this._addProp(b.key, bx, by, TS, {
           rot: rot,
-          shadow: shadowByKey[b.key] || { rx: 150, ry: 26, ox: 4, oy: 8, alpha: 0.34 },
+          shadow: shadowByKey[b.key] || { rx: 150 * TS, ry: 26 * TS, ox: 4 * TS, oy: 8 * TS, alpha: 0.34 },
         });
         const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
         const halfW = fpt.hw * cs + fpt.hd * sn;
@@ -2156,21 +2175,22 @@
           br: Math.hypot(halfW * 2, halfD * 2) / 2,
         });
         // Smithy forge hearth: flame-only anchor matched to the 3D forge bowl
-        // at local (-82, 92) on the building (front-left as it faces the square).
+        // at local (-82, 88) on the 1.2x-scaled building (front-left as it
+        // faces the square).
         if (b.key === 'props/town-smithy') {
-          const lx = -82, lz = 88;
+          const lx = -82 * TS, lz = 88 * TS;
           const fx = bx + lx * Math.cos(rot) - lz * Math.sin(rot);
           const fy = by + lx * Math.sin(rot) + lz * Math.cos(rot);
-          this._addFire('props/brazier', fx, fy, 0.7, 'brazier', 1, {
-            fireOnly: true, noCollider: true, fireH: 47, glowMul: 1.6,
+          this._addFire('props/brazier', fx, fy, 0.7 * TS, 'brazier', 1, {
+            fireOnly: true, noCollider: true, fireH: 47 * TS, glowMul: 1.6,
           });
         } else if (b.key === 'props/town-inn-saw' || b.key === 'props/town-inn-fish') {
           // Warm door lantern over the tavern entrance (local 54, 126).
-          const lx = 54, lz = 126;
+          const lx = 54 * TS, lz = 126 * TS;
           const fx = bx + lx * Math.cos(rot) - lz * Math.sin(rot);
           const fy = by + lx * Math.sin(rot) + lz * Math.cos(rot);
           this.townLights.push({
-            x: fx, y: fy, h: 110, r: 74, color: '#ffd98a', kind: 'lantern',
+            x: fx, y: fy, h: 110 * TS, r: 74 * TS, color: '#ffd98a', kind: 'lantern',
             ph: ti * 1.9 + bi * 1.3,
           });
         }
@@ -2182,9 +2202,9 @@
         const rot = townFaceRot(s.face || 'south');
         const sx = vx + s.x, sy = vy + s.y;
         const fpt = fp[s.key] || { hw: 55, hd: 46 };
-        this._addProp(s.key, sx, sy, 1, {
+        this._addProp(s.key, sx, sy, TS, {
           rot: rot,
-          shadow: shadowByKey[s.key] || { rx: 54, ry: 15, ox: 2, oy: 5, alpha: 0.3 },
+          shadow: shadowByKey[s.key] || { rx: 54 * TS, ry: 15 * TS, ox: 2 * TS, oy: 5 * TS, alpha: 0.3 },
         });
         const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
         const halfW = fpt.hw * cs + fpt.hd * sn;
@@ -2201,7 +2221,7 @@
         const rot = townFaceRot(b.face || 'north');
         const bx = vx + b.x, by = vy + b.y;
         const fpt = fp['props/town-bench'] || { hw: 40, hd: 16 };
-        this._addProp('props/town-bench', bx, by, 1, {
+        this._addProp('props/town-bench', bx, by, TS, {
           rot: rot,
           shadow: shadowByKey['props/town-bench'],
         });
@@ -2218,13 +2238,14 @@
       for (let li = 0; li < lamps.length; li++) {
         const l = lamps[li];
         const lx = vx + l.x, ly = vy + l.y;
-        this._addProp('props/town-lamppost', lx, ly, 1, {
+        this._addProp('props/town-lamppost', lx, ly, TS, {
           rot: (li % 2) ? Math.PI / 2 : -Math.PI / 2,
           shadow: shadowByKey['props/town-lamppost'],
         });
-        this._addCollider({ x: lx, y: ly, r: 10 });
+        this._addCollider({ x: lx, y: ly, r: 12 });
         this.townLights.push({
-          x: lx, y: ly, h: 90, r: 96, color: '#ffd98a', kind: 'lantern',
+          // Lamppost GLB lantern glass core is authored at y 100.4.
+          x: lx, y: ly, h: 100.4 * TS, r: 96 * TS, color: '#ffd98a', kind: 'lantern',
           ph: ti * 3.1 + li * 1.6,
         });
       }
@@ -2321,7 +2342,7 @@
           this._addWall('props/ruin-wall-corner', fx, fy, WALL_SCALE * 0.72, 'corner', { flip: frng() < 0.5 });
         } else {
           // A weathered gateway arch adds variety among the scattered fragments.
-          this._addArch(fx, fy, 0.82, { rot: (frng() - 0.5) * 0.5 });
+          this._addArch(fx, fy, 1.0, { rot: (frng() - 0.5) * 0.5 });
         }
         this.ruinFragments.push({ x: fx, y: fy });
       }
@@ -2481,7 +2502,7 @@
     }
 
     // ---- campfires: spawn clearing, ruin yards, villages ----
-    this._addFire('props/campfire-stone-ring', sp.x - 152, sp.y - 80, 0.4, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, smokeBig: true });
+    this._addFire('props/campfire-stone-ring', sp.x - 152, sp.y - 80, 0.46, 'campfire', CAMPFIRE_ART_MUL, { smoke: true, smokeBig: true });
     for (let i = 0; i < yardCenters.length; i++) {
       const f = yardCenters[i];
       this._addFire('props/campfire-stone-ring', f.x, f.y, f.scale, 'campfire', CAMPFIRE_ART_MUL, { smoke: true });
@@ -2491,36 +2512,36 @@
     // ---- braziers: extraction approaches, bridge ends ----
     const braziers = [
       // Moon Gate approach.
-      { x: 11680, y: 760, scale: 0.34 },
-      { x: 12320, y: 760, scale: 0.34 },
+      { x: 11680, y: 760, scale: 0.46 },
+      { x: 12320, y: 760, scale: 0.46 },
       // Vesper Shrine approach.
-      { x: 22860, y: 7770, scale: 0.34 },
-      { x: 22860, y: 8230, scale: 0.34 },
+      { x: 22860, y: 7770, scale: 0.46 },
+      { x: 22860, y: 8230, scale: 0.46 },
       // Ashen Gate approach.
-      { x: 10160, y: 15240, scale: 0.34 },
-      { x: 10160, y: 15560, scale: 0.34 },
+      { x: 10160, y: 15240, scale: 0.46 },
+      { x: 10160, y: 15560, scale: 0.46 },
       // Westwood Gate approach.
-      { x: 1520, y: 7700, scale: 0.34 },
-      { x: 1680, y: 8060, scale: 0.34 },
+      { x: 1520, y: 7700, scale: 0.46 },
+      { x: 1680, y: 8060, scale: 0.46 },
       // Oldwood Gate approach.
-      { x: 3430, y: 1110, scale: 0.34 },
-      { x: 3670, y: 1150, scale: 0.34 },
+      { x: 3430, y: 1110, scale: 0.46 },
+      { x: 3670, y: 1150, scale: 0.46 },
       // Emberwatch Gate approach.
-      { x: 21150, y: 7520, scale: 0.34 },
-      { x: 21480, y: 7520, scale: 0.34 },
+      { x: 21150, y: 7520, scale: 0.46 },
+      { x: 21480, y: 7520, scale: 0.46 },
       // Duskwood Gate approach.
-      { x: 20340, y: 13720, scale: 0.34 },
-      { x: 20660, y: 13720, scale: 0.34 },
+      { x: 20340, y: 13720, scale: 0.46 },
+      { x: 20660, y: 13720, scale: 0.46 },
       // Mirefen Gate approach.
-      { x: 15380, y: 14540, scale: 0.34 },
-      { x: 15780, y: 14540, scale: 0.34 },
+      { x: 15380, y: 14540, scale: 0.46 },
+      { x: 15780, y: 14540, scale: 0.46 },
       // Boss lair thresholds.
-      { x: 8520, y: 3520, scale: 0.34 },
-      { x: 8880, y: 3520, scale: 0.34 },
-      { x: 10720, y: 7120, scale: 0.34 },
-      { x: 11080, y: 7120, scale: 0.34 },
-      { x: 16620, y: 4520, scale: 0.34 },
-      { x: 16980, y: 4520, scale: 0.34 },
+      { x: 8520, y: 3520, scale: 0.46 },
+      { x: 8880, y: 3520, scale: 0.46 },
+      { x: 10720, y: 7120, scale: 0.46 },
+      { x: 11080, y: 7120, scale: 0.46 },
+      { x: 16620, y: 4520, scale: 0.46 },
+      { x: 16980, y: 4520, scale: 0.46 },
     ];
     if (BRIDGE) {
       const hl = BRIDGE.length / 2, hw = BRIDGE.width / 2;
@@ -2532,7 +2553,7 @@
         const ey = BRIDGE.y + BRIDGE_SIN * hl * e;
         for (let side = -1; side <= 1; side += 2) {
           this._addFire('props/brazier', ex + BRIDGE_COS * 46 * e + nx * (hw + 36) * side,
-            ey + BRIDGE_SIN * 46 * e + ny * (hw + 36) * side, 0.3, 'brazier');
+            ey + BRIDGE_SIN * 46 * e + ny * (hw + 36) * side, 0.42, 'brazier');
         }
       }
     }
@@ -2582,7 +2603,7 @@
     const towns = RS.VILLAGES || [];
     for (let i = 0; i < towns.length; i++) {
       const v = towns[i];
-      const e = makeEllipse(v.x, v.y, (RS.TOWN && RS.TOWN.padR) || 720, (RS.TOWN && RS.TOWN.padR) || 720, 0);
+      const e = makeEllipse(v.x, v.y, (RS.TOWN && RS.TOWN.padR) || 1000, (RS.TOWN && RS.TOWN.padR) || 1000, 0);
       e.town = true;
       patches.push(e);
     }

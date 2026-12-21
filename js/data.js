@@ -18,10 +18,11 @@
       accel: 2500,    // px/s^2
       friction: 2900,
     },
-    // `viewHeight` is the world area (px) visible vertically, so the camera
-    // zooms out on short landscape phone screens and the wizard reads about
-    // 1/7 of the viewport height (matching the mockup's wide framing).
-    camera: { follow: 7.0, lookAhead: 44, viewHeight: 1050 },
+    // `viewHeight` is the 2D fallback's visible world area (px). In 3D mode the
+    // camera distance is tuned in scene3d.js (BASE_DIST 640) for the rebalanced
+    // 70-px hero and 611-px walled towns; lookAhead is shortened to match so
+    // the camera still leads the adventurer without pushing it off-centre.
+    camera: { follow: 7.0, lookAhead: 30, viewHeight: 1050 },
   };
 
   RS.TILE = {
@@ -566,39 +567,45 @@
   // village entry are relative to the town centre; `face` gives the front-door
   // heading ('south' = +Y, 'north' = -Y, 'east' = +X, 'west' = -X).
   RS.TOWN = {
-    wallHalf: 470, wallH: 76, wallTh: 32,
-    towerR: 44, towerH: 118,
-    pierW: 36, pierH: 120, pierGap: 4,
-    paving: { halfX: 260, halfY: 200, cornerR: 72, cell: 32 },
-    laneHalf: 62, laneHalfNorth: 52,
-    padR: 720, arrivePad: 30,
+    // Rebalanced town scale (hero 70 px tall): curtain walls 232 px high and
+    // 104 px thick on a 611-px half-side, corner towers 310 px tall with 81 px
+    // radius, gate piers 243 px tall and 86 px wide with a 104 px footprint,
+    // and building footprints at 1.2x the authored GLB dimensions. The hero
+    // fits cleanly through the 192/224-px gate openings, doorways and courtyards.
+    wallHalf: 611, wallH: 232, wallTh: 104,
+    towerR: 81, towerH: 310,
+    pierW: 86, pierD: 104, pierH: 242, pierGap: 5,
+    paving: { halfX: 338, halfY: 260, cornerR: 100, cell: 38 },
+    laneHalf: 74, laneHalfNorth: 64,
+    padR: 1000, arrivePad: 38,
     // Collision footprints (local half-width along X, half-depth along Z, or
-    // radius for round props). The 3D meshes in scene3d.js match these sizes.
+    // radius for round props). Matches the 1.2x-scaled GLB meshes in scene3d.js.
     footprints: {
-      'props/village-hut-thatch': { hw: 155, hd: 113 },
-      'props/village-hut-slate':  { hw: 155, hd: 113 },
-      'props/village-hut-red':    { hw: 155, hd: 113 },
-      'props/village-hut-ruined': { hw: 155, hd: 113 },
-      'props/town-inn-saw':       { hw: 160, hd: 124 },
-      'props/town-inn-fish':      { hw: 160, hd: 124 },
-      'props/town-guardhouse':    { hw: 150, hd: 118 },
-      'props/town-chapel':        { hw: 146, hd: 136 },
-      'props/town-smithy':        { hw: 145, hd: 130 },
-      'props/town-stall-produce': { hw: 55, hd: 46 },
-      'props/town-stall-fish':    { hw: 55, hd: 46 },
-      'props/town-stall-cloth':   { hw: 55, hd: 46 },
-      'props/town-stall-goods':   { hw: 55, hd: 46 },
-      'props/town-well':          { r: 46 },
-      'props/town-fountain':      { r: 60 },
-      'props/town-lamppost':      { r: 10 },
-      'props/town-bench':         { hw: 40, hd: 16 },
+      'props/village-hut-thatch': { hw: 201, hd: 135 },
+      'props/village-hut-slate':  { hw: 201, hd: 135 },
+      'props/village-hut-red':    { hw: 201, hd: 135 },
+      'props/village-hut-ruined': { hw: 201, hd: 135 },
+      'props/town-inn-saw':       { hw: 204, hd: 155 },
+      'props/town-inn-fish':      { hw: 204, hd: 155 },
+      'props/town-guardhouse':    { hw: 180, hd: 142 },
+      'props/town-chapel':        { hw: 199, hd: 169 },
+      'props/town-smithy':        { hw: 199, hd: 166 },
+      'props/town-stall-produce': { hw: 77, hd: 56 },
+      'props/town-stall-fish':    { hw: 77, hd: 56 },
+      'props/town-stall-cloth':   { hw: 77, hd: 56 },
+      'props/town-stall-goods':   { hw: 77, hd: 56 },
+      'props/town-well':          { r: 62 },
+      'props/town-fountain':      { r: 72 },
+      'props/town-lamppost':      { r: 12 },
+      'props/town-bench':         { hw: 52, hd: 21 },
     },
   };
 
   // Two memorable OSRS-style settlements: Lumber Village (a timber town with
   // sawmill coin, an inn with a hanging saw sign, a guardhouse, smithy, cottages,
   // market stalls and a stone well) and Stilt Village (a fishing village with a
-  // chapel, fish-tavern, smithy, cottages, stalls and a tiered fountain).
+  // chapel, fish-tavern, smithy, cottages, stalls and a tiered fountain). All
+  // offsets are laid out for the 611-px walled square with 1.2x-scaled buildings.
   RS.VILLAGES = [
     {
       id: 'lumber', name: 'Lumber Village', short: 'Lumber',
@@ -608,26 +615,26 @@
       x: 3500, y: 2500,
       gates: [{ dir: 'south', cx: 0, half: 112 }, { dir: 'north', cx: 0, half: 96 }],
       fountain: { key: 'props/town-well', x: 0, y: 0 },
-      campfire: { x: 180, y: 150, scale: 0.38 },
+      campfire: { x: 190, y: 190, scale: 0.38 },
       buildings: [
-        { key: 'props/town-inn-saw',    x: -270, y: -318, face: 'south' },
-        { key: 'props/town-guardhouse', x: 262,  y: -330, face: 'south' },
-        { key: 'props/town-smithy',     x: -270, y: 310,  face: 'north' },
-        { key: 'props/village-hut-red', x: 282,  y: 306,  face: 'north' },
-        { key: 'props/village-hut-slate', x: -330, y: -20, face: 'east' },
+        { key: 'props/town-inn-saw',    x: -330, y: -390, face: 'south' },
+        { key: 'props/town-guardhouse', x: 330,  y: -400, face: 'south' },
+        { key: 'props/town-smithy',     x: -328, y: 378,  face: 'north' },
+        { key: 'props/village-hut-red', x: 335,  y: 400,  face: 'north' },
+        { key: 'props/village-hut-slate', x: -405, y: -5, face: 'east' },
       ],
       stalls: [
-        { key: 'props/town-stall-produce', x: 325, y: -140, face: 'west' },
-        { key: 'props/town-stall-goods',   x: 325, y: -18,  face: 'west' },
-        { key: 'props/town-stall-cloth',   x: 325, y: 104,  face: 'west' },
+        { key: 'props/town-stall-produce', x: 422, y: -150, face: 'west' },
+        { key: 'props/town-stall-goods',   x: 422, y: 15,   face: 'west' },
+        { key: 'props/town-stall-cloth',   x: 422, y: 180,  face: 'west' },
       ],
       benches: [
-        { x: -100, y: 150, face: 'north' },
-        { x: 80,   y: 160, face: 'north' },
-        { x: -120, y: 60,  face: 'east' },
+        { x: -110, y: 180, face: 'north' },
+        { x: 90,   y: 185, face: 'north' },
+        { x: -150, y: 60,  face: 'east' },
       ],
       lamps: [
-        { x: -185, y: -175 }, { x: 195, y: -165 }, { x: -195, y: 170 }, { x: 195, y: 170 },
+        { x: -240, y: -210 }, { x: 254, y: -215 }, { x: -235, y: 188 }, { x: 254, y: 221 },
       ],
     },
     {
@@ -638,27 +645,26 @@
       x: 6900, y: 10800,
       gates: [{ dir: 'south', cx: 0, half: 112 }],
       fountain: { key: 'props/town-fountain', x: 0, y: 0 },
-      campfire: { x: 180, y: 150, scale: 0.38 },
+      campfire: { x: 190, y: 190, scale: 0.38 },
       buildings: [
-        { key: 'props/town-chapel',     x: -265, y: -312, face: 'south' },
-        { key: 'props/town-inn-fish',   x: 272,  y: -320, face: 'south' },
-        { key: 'props/town-smithy',     x: -270, y: 310,  face: 'north' },
-        { key: 'props/village-hut-thatch', x: -282, y: 306, face: 'north' },
-        { key: 'props/village-hut-red', x: 282,  y: 306,  face: 'north' },
-        { key: 'props/village-hut-slate', x: -330, y: 10, face: 'east' },
+        { key: 'props/town-chapel',     x: -325, y: -378, face: 'south' },
+        { key: 'props/town-inn-fish',   x: 325,  y: -390, face: 'south' },
+        { key: 'props/town-smithy',     x: -328, y: 378,  face: 'north' },
+        { key: 'props/village-hut-red', x: 335,  y: 400,  face: 'north' },
+        { key: 'props/village-hut-slate', x: -405, y: 10, face: 'east' },
       ],
       stalls: [
-        { key: 'props/town-stall-fish',    x: 325, y: -125, face: 'west' },
-        { key: 'props/town-stall-produce', x: 325, y: -3,   face: 'west' },
-        { key: 'props/town-stall-cloth',   x: 325, y: 119,  face: 'west' },
+        { key: 'props/town-stall-fish',    x: 422, y: -150, face: 'west' },
+        { key: 'props/town-stall-produce', x: 422, y: 15,   face: 'west' },
+        { key: 'props/town-stall-cloth',   x: 422, y: 180,  face: 'west' },
       ],
       benches: [
-        { x: -100, y: 150, face: 'north' },
-        { x: 80,   y: 160, face: 'north' },
-        { x: -120, y: 60,  face: 'east' },
+        { x: -110, y: 180, face: 'north' },
+        { x: 90,   y: 185, face: 'north' },
+        { x: -150, y: 60,  face: 'east' },
       ],
       lamps: [
-        { x: -150, y: -140 }, { x: 195, y: -165 }, { x: -195, y: 170 }, { x: 195, y: 170 },
+        { x: -180, y: -168 }, { x: 254, y: -215 }, { x: -235, y: 188 }, { x: 254, y: 221 },
       ],
     },
   ];
@@ -773,8 +779,8 @@
     },
     {
       id: 'stilt_crypt', name: 'Stilt Crypt', short: 'Stilt Crypt', kind: 'crypt', biome: 'mirebog',
-      difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 7700, y: 11600,
-      trail: [[6900, 11280], [7300, 11450], [7700, 11600]],
+      difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 7850, y: 11800,
+      trail: [[7600, 12250], [7460, 12080], [7650, 11960], [7850, 11800]],
       hallRoster: [{ type: 'zombie', count: 2 }, { type: 'wraith', count: 1 }],
       galleryRoster: [{ type: 'wraith', count: 1 }, { type: 'cultist', count: 1 }, { type: 'zombie', count: 1 }],
       sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'skeleton', count: 1 }],
@@ -831,7 +837,7 @@
     { name: 'North Fork', x: 11760, y: 1800, sign: ['Haunted Mill', 'Reliquary'] },
     { name: 'East Fork', x: 21520, y: 7870, sign: ['Emberwatch', 'Ruined Chapel'] },
     { name: 'South Fork', x: 11330, y: 11750, sign: ['Ashen Gate', 'Ossuary'] },
-    { name: 'Lumber Fork', x: 3700, y: 3035, sign: ['Oldwood Gate', 'Wizard Tower'] },
+    { name: 'Lumber Fork', x: 3690, y: 3500, sign: ['Oldwood Gate', 'Wizard Tower'] },
     { name: 'Mill Fork', x: 14820, y: 3720, sign: ['Haunted Mill', 'Wolf Matriarch'] },
     { name: 'Chapel Fork', x: 19456, y: 11736, sign: ['Duskwood Gate', 'Emberwatch'] },
     { name: 'Stilt Fork', x: 11514, y: 10894, sign: ['Stilt Village', 'Mirefen Gate'] },
@@ -903,9 +909,9 @@
     { kind: 'pasture', name: 'Lumber Pasture', x: 4150, y: 3830, rot: 0.1,
       trail: [[3800, 4200], [3900, 3980], [4019, 3817]] },
     { kind: 'pasture', name: 'Stilt Pasture', x: 7400, y: 11680, rot: -0.08,
-      trail: [[6900, 11280], [7150, 11450], [7268, 11690]] },
+      trail: [[7150, 12062], [7180, 11700], [7268, 11691]] },
     { kind: 'pasture', name: 'Spawn Pasture', x: 13600, y: 8170, rot: 0.05,
-      trail: [[13600, 7938], [13580, 8050], [13468, 8163]] },
+      trail: [[13400, 7945], [13430, 8010], [13445, 8090], [13468, 8163]] },
     // Fishing docks on the lake and river shore. The anchor sits at the water's
     // edge and the pier extends over the water along local -X (so rot points
     // the pier toward the water). Trail ends at the shore landing steps.
@@ -918,7 +924,7 @@
     { kind: 'lookout', name: 'Frostpeak Lookout', x: 16600, y: 2400, rot: 0.2,
       trail: [[16086, 1684], [16380, 2050], [16420, 2320]] },
     { kind: 'lookout', name: 'Oldwood Lookout', x: 6900, y: 2900, rot: -0.15,
-      trail: [[3500, 2030], [4500, 1900], [5600, 2200], [6700, 2860]] },
+      trail: [[3500, 1780], [4100, 1650], [4700, 1750], [5600, 2200], [6700, 2860]] },
   ];
 
   // Hedged farm fields beside the towns and lanes: a thick hedge rings each
@@ -927,10 +933,10 @@
   RS.FIELDS = [
     { id: 'lumber_wheat', name: 'Lumber Wheat Field', x: 4600, y: 2300,
       rx: 240, ry: 170, rot: 0.05, gate: 'west',
-      trail: [[3500, 1780], [3900, 1850], [4360, 2290]] },
+      trail: [[3500, 1780], [4200, 1750], [4250, 2100], [4360, 2290]] },
     { id: 'stilt_barley', name: 'Stilt Barley Field', x: 8030, y: 10940,
       rx: 230, ry: 160, rot: 0.6, gate: 'west',
-      trail: [[7840, 10544], [7840, 10810]] },
+      trail: [[8000, 10400], [7820, 10480], [7820, 10620], [7845, 10720], [7840, 10810]] },
     { id: 'wayfarer', name: 'Wayfarer Field', x: 12350, y: 9200,
       rx: 220, ry: 150, rot: 0.3, gate: 'west',
       trail: [[11663, 9200], [12140, 9135]] },
