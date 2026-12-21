@@ -3,6 +3,24 @@
 Game models live in this folder (`assets/models/`). Every model is a self-contained `.glb`
 (geometry, vertex colours and a shared texture atlas).
 
+## Home-grown ground textures (no external assets)
+
+The ground material set under `assets/models/ground/` is **original, home-grown art** painted from
+scratch for Raidscape by the headless Blender generator `tools/blender/rs_ground_assets.py`. It is a
+1024×1024 4×4 albedo atlas (`ground_atlas.png` — grass, dirt, cobblestone, weathered stone, bark,
+timber, plaster, thatch, slate, metal, moss, foliage, mud, cloth, paint and sand cells, 204 px
+content tile with a 26 px wrap border) with a matching tangent-space normal map (`ground_normal.png`)
+and roughness map (`ground_rough.png`), plus `assets/models/ground/manifest.json`. In the game
+`initAtlas` in `js/scene3d.js` loads these textures at init and maps them onto terrain, roads, pads,
+mud pools and dungeon floors through the patched standard-material shader (per-tile UV repeat,
+normal mapping, roughness, macro-noise wash).
+
+Rebuild the textures with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_ground_assets.py -- --atlas-only
+```
+
 ## Home-grown nature models (no external assets)
 
 The nature models under `assets/models/nature/` (trees, bushes, flowering bushes, ferns,
@@ -189,7 +207,7 @@ The remaining staged models (three rigged characters) are built from the CC0 cat
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
 `assets/models/manifest.json` records the source, bounds and processing options for each model and
-mirrors the home-grown nature, building, props, hero, enemy and fx manifests. The player hero and all
+mirrors the home-grown ground, nature, building, props, hero, enemy and fx manifests. The player hero and all
 enemy models are not staged CC0 models; they are home-grown and covered by the sections above.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
@@ -213,5 +231,5 @@ Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, a
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
 (or `STRUCT_MODEL_IDS`, `CONTAINER_MODEL_IDS`, or the FX/loot-silhouette loaders in
 `js/scene3d.js`) and in the `sw.js` precache list. Note that `tools/blender/assets.json` contains no nature, building, props, hero, enemy or fx
-entries, so the catalog batch cannot overwrite the home-grown nature, building, prop, hero,
-enemy or fx GLBs.
+entries, so the catalog batch cannot overwrite the home-grown ground, nature, building, prop, hero,
+enemy or fx assets.

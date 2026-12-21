@@ -1,0 +1,28 @@
+{
+  "generator": "tools/blender/rs_ground_assets.py",
+  "atlas": "ground/ground_atlas.png",
+  "normal": "ground/ground_normal.png",
+  "roughness": "ground/ground_rough.png",
+  "size": 1024,
+  "cell": 256,
+  "tile": 204,
+  "pad": 26,
+  "cells": [
+    "grass",
+    "dirt",
+    "cobble",
+    "bark",
+    "timber",
+    "plaster",
+    "thatch",
+    "slate",
+    "stone",
+    "metal",
+    "moss",
+    "foliage",
+    "mud",
+    "cloth",
+    "paint",
+    "sand"
+  ]
+}
