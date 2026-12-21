@@ -11,13 +11,24 @@
   const PI = Math.PI;
   const TAU = Math.PI * 2;
 
-  // Camera rig: angled 3/4 overhead perspective. BASE_DIST is chosen so the
-  // visible ground band at the look-at target is ~1050 world px, matching the
-  // 2D camera's framing. Zooming changes the rig distance (world px).
+  // Camera rig: angled 3/4 overhead perspective. BASE_DIST is tuned to the
+  // rebalanced world scale (hero 70 px tall, town walls ~230 px): the visible
+  // ground band at the look-at target is ~840 world px, so the adventurer reads
+  // about 1/12 of the viewport height like an OSRS character on landscape
+  // phones. Zooming changes the rig distance (world px).
   const PITCH = 54 * Math.PI / 180;
   const FOV = 40;
-  const BASE_DIST = 1085;
-  const PLAYER_H = 168;   // head top of the GLB hero (world px)
+  const BASE_DIST = 640;
+  const PLAYER_H = 70;    // head top of the GLB hero (world px, rebalanced)
+  // Home-grown hero GLB is authored 168 px tall; uniform root scale brings it
+  // (and the hand-built fallback rig) down to PLAYER_H so it fits doorways and
+  // stands naturally inside the town/world props.
+  const HERO_AUTHORED_H = 168;
+  const HERO_SCALE = PLAYER_H / HERO_AUTHORED_H;
+  // Enemy GLB/fallback rigs are authored at the old human scale; uniform
+  // ENEMY_SCALE brings humanoids down to ~56-76 px and bosses to 74-171 px so
+  // they stay imposing while matching the adventurer.
+  const ENEMY_SCALE = 0.6;
   const WATER_Y = -14;
   const CELL = 120;
   const ROAD_CELL = 240;
@@ -2542,12 +2553,18 @@
   function cobbleWeightAt(x, y) {
     let w = 0;
     const towns = RS.VILLAGES || [];
+    // Town curtain walls sit at RS.TOWN.wallHalf (611): cobble covers the
+    // paving and gate lanes out to just inside the wall, fading over the
+    // approach outside so dirt lanes cross-fade into cobbles at the gate.
+    const halfTown = (RS.TOWN && RS.TOWN.wallHalf) || 611;
+    const fullEdge = halfTown - 25;
+    const fadeEdge = halfTown + 80;
     for (let i = 0; i < towns.length; i++) {
       const v = towns[i];
       const edge = Math.max(Math.abs(x - v.x), Math.abs(y - v.y));
-      if (edge < 445) return 1;
-      if (edge < 545) {
-        const t = clamp(1 - (edge - 445) / 100, 0, 1);
+      if (edge < fullEdge) return 1;
+      if (edge < fadeEdge) {
+        const t = clamp(1 - (edge - fullEdge) / (fadeEdge - fullEdge), 0, 1);
         if (t > w) w = t;
       }
     }
@@ -2747,7 +2764,7 @@
               const off = eg + (hash(Math.floor(a.x), Math.floor(a.y), 83) - 0.5) * 7;
               const px = a.x + a.nx * off * side, py = a.y + a.ny * off * side;
               if (!(RS.VILLAGES || []).some(function (v) {
-                return Math.abs(px - v.x) < 300 && Math.abs(py - v.y) < 240;
+                return Math.abs(px - v.x) < 378 && Math.abs(py - v.y) < 300;
               }) && !(RS.CROSSROADS || []).some(function (c) { return Math.hypot(px - c.x, py - c.y) < 112; })) {
                 const sw = 11 + hash(Math.floor(a.x), Math.floor(a.y), 91) * 10;
                 const sh = 4.5 + hash(Math.floor(a.x), Math.floor(a.y), 97) * 3.2;
@@ -3741,6 +3758,18 @@
     const leafRec = structModel(scene3d, 'buildings/gate_leaf');
     const thresholdRec = structModel(scene3d, 'buildings/gate_threshold');
     if (wallRec && towerRedRec && towerTealRec && pierRec && leafRec && thresholdRec) {
+      // World-scale factors for the home-grown town structures. The GLBs are
+      // authored at the old small-town scale (76-px wall bays, 108-px towers,
+      // 52-px piers); scaling them ~2.15 / 1.5 / 1.65 makes the curtain wall
+      // ~232 px tall with ~163 px bays, towers ~310 px tall (162 px wide), and
+      // gate piers ~243 px tall (86×104) so a 70-px adventurer fits cleanly
+      // through the gate and stands well below the battlements and eaves.
+      const WALL_SCALE = 2.15;
+      const TOWER_SCALE = 1.5;
+      const PIER_SCALE = 1.65;
+      const LEAF_SCALE = 1.5;
+      const THRESH_SCALE = 1.5;
+      const WALL_BAY = 76 * WALL_SCALE;
       const lists = { wall: [], towerRed: [], towerTeal: [], pier: [], leaf: [], threshold: [] };
       for (let ti = 0; ti < towns.length; ti++) {
         const layout = towns[ti];
@@ -3752,7 +3781,7 @@
         const towerList = _tmpCol.r >= _tmpCol.b ? lists.towerRed : lists.towerTeal;
         const towerDepth = _tmpCol.r >= _tmpCol.b ? towerRedRec.depth : towerTealRec.depth;
 
-        // Wall runs split into 76-long bays (stretched slightly to tile evenly).
+        // Wall runs split into ~163-px bays (stretched slightly to tile evenly).
         for (let i = 0; i < layout.wallRuns.length; i++) {
           const r = layout.wallRuns[i];
           const alongX = r.side === 'S' || r.side === 'N';
@@ -3762,7 +3791,7 @@
           const bz = alongX ? r.y : v.y + r.y1;
           const len = alongX ? Math.abs(bx - ax) : Math.abs(bz - az);
           if (len < 8) continue;
-          const bays = Math.max(1, Math.round(len / 76));
+          const bays = Math.max(1, Math.round(len / WALL_BAY));
           const bayLen = len / bays;
           const cx = (ax + bx) / 2, cz = (az + bz) / 2;
           const ry = alongX ? 0 : Math.PI / 2;
@@ -3770,7 +3799,7 @@
             const off = -len / 2 + (b + 0.5) * bayLen;
             lists.wall.push({
               x: alongX ? cx + off : cx, y: h, z: alongX ? cz : cz + off,
-              ry: ry, sx: bayLen / 76, sy: 1, sz: 1
+              ry: ry, sx: bayLen / 76, sy: WALL_SCALE, sz: WALL_SCALE
             });
           }
         }
@@ -3779,8 +3808,9 @@
         for (let i = 0; i < layout.towers.length; i++) {
           const tw = layout.towers[i];
           towerList.push({
-            x: tw.x, y: h - towerDepth, z: tw.y,
-            ry: hash(ti * 17 + i, 5, 23) * TAU, sx: 1, sy: 1, sz: 1
+            x: tw.x, y: h - towerDepth * TOWER_SCALE, z: tw.y,
+            ry: hash(ti * 17 + i, 5, 23) * TAU,
+            sx: TOWER_SCALE, sy: TOWER_SCALE, sz: TOWER_SCALE
           });
         }
 
@@ -3792,21 +3822,25 @@
           const half = gate.half;
           const gateY = gate.piers.length ? gate.piers[0].y : (gate.dir === 'north' ? v.y - layout.H : v.y + layout.H);
           lists.threshold.push({
-            x: v.x + gate.cx, y: h - thresholdRec.depth, z: gateY,
-            ry: 0, sx: (half * 2) / 100, sy: 1, sz: 1
+            x: v.x + gate.cx, y: h - thresholdRec.depth * THRESH_SCALE, z: gateY,
+            ry: 0, sx: (half * 2) / 100, sy: THRESH_SCALE, sz: PD / 48
           });
           for (let pi = 0; pi < gate.piers.length; pi++) {
             const pier = gate.piers[pi];
             const px = pier.x, py = pier.y;
-            lists.pier.push({ x: px, y: h, z: py, ry: 0, sx: 1, sy: 1, sz: 1 });
+            lists.pier.push({
+              x: px, y: h, z: py, ry: 0,
+              sx: PIER_SCALE, sy: PIER_SCALE, sz: PIER_SCALE
+            });
             const mirror = pier.mirror || 1;
             const dirX = -mirror * 0.5, dirZ = dirS * 0.866;
-            const leafLen = 54;
-            const hx = px - mirror * (PW / 2 - 3), hz = py + dirS * (PD / 2 - 1);
+            const leafLen = 54 * LEAF_SCALE;
+            const hx = px - mirror * (PW / 2 - 5), hz = py + dirS * (PD / 2 - 2);
             const lcx = hx + dirX * leafLen / 2, lcz = hz + dirZ * leafLen / 2;
             const ry = Math.atan2(-dirZ, dirX);
             lists.leaf.push({
-              x: lcx, y: h - leafRec.depth, z: lcz, ry: ry, sx: 1, sy: 1, sz: 1
+              x: lcx, y: h - leafRec.depth * LEAF_SCALE, z: lcz, ry: ry,
+              sx: LEAF_SCALE, sy: LEAF_SCALE, sz: LEAF_SCALE
             });
           }
         }
@@ -3843,16 +3877,19 @@
       if (len < 8) return;
       any = true;
       const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+      // GEO fallback matches the GLB town wall scale (~232 px tall, ~163 px
+      // bays, 104 px thick walls) so the fallback reads the same as the GLBs.
+      const F = 2.15;
       // Wide rounded stone plinth.
-      kBlock(k, 'stone', cx, h + 6, cz, alongX ? len + 6 : th + 10, 12, alongX ? th + 10 : len + 6, '#8a8170',
-        { chamfer: 4, jitter: 0.26, seed: seed + 1, topHex: '#a99b80' });
+      kBlock(k, 'stone', cx, h + 6 * F, cz, alongX ? len + 6 * F : th + 10, 12 * F, alongX ? th + 10 : len + 6 * F, '#8a8170',
+        { chamfer: 4 * F, jitter: 0.26, seed: seed + 1, topHex: '#a99b80' });
       // Three staggered courses of rounded stone blocks.
-      const rows = 3, rowH = 22, blockL = 58;
+      const rows = 3, rowH = 22 * F, blockL = 58 * F;
       const minA = alongX ? Math.min(ax, bx) : Math.min(az, bz);
       const maxA = alongX ? Math.max(ax, bx) : Math.max(az, bz);
       for (let r = 0; r < rows; r++) {
-        const y = h + 12 + r * rowH + rowH / 2;
-        let a0 = minA - ((r % 2) ? 29 : 0);
+        const y = h + (12 + r * 22 + 11) * F;
+        let a0 = minA - ((r % 2) ? 29 * F : 0);
         let bi = 0;
         while (a0 < maxA) {
           const a = Math.max(minA, a0);
@@ -3862,79 +3899,83 @@
             const m = (a + b) / 2;
             const hex = TOWN_WALL_BLOCK[ci];
             if (alongX) {
-              kBlock(k, 'stone', m, y, cz, b - a - 2.4, rowH - 2, th + 4, hex, { chamfer: 4, jitter: 0.32, seed: seed + r * 5 + bi * 3, topHex: colScaleHex(hex, 1.07) });
+              kBlock(k, 'stone', m, y, cz, b - a - 2.4 * F, rowH - 2 * F, th + 4, hex, { chamfer: 4 * F, jitter: 0.32, seed: seed + r * 5 + bi * 3, topHex: colScaleHex(hex, 1.07) });
             } else {
-              kBlock(k, 'stone', cx, y, m, th + 4, rowH - 2, b - a - 2.4, hex, { chamfer: 4, jitter: 0.32, seed: seed + r * 5 + bi * 3, topHex: colScaleHex(hex, 1.07) });
+              kBlock(k, 'stone', cx, y, m, th + 4, rowH - 2 * F, b - a - 2.4 * F, hex, { chamfer: 4 * F, jitter: 0.32, seed: seed + r * 5 + bi * 3, topHex: colScaleHex(hex, 1.07) });
             }
           }
           a0 += blockL; bi++;
         }
       }
-      const top = h + 12 + rows * rowH; // h + 78
+      const top = h + 78 * F;
       // Coping slab and lighter rounded cap.
       if (alongX) {
-        kBlock(k, 'stone', cx, top + 4, cz, len + 4, 8, th + 8, '#ded3b5', { chamfer: 3.4, jitter: 0.22, seed: seed + 21, topHex: '#efe5cc' });
-        kBlock(k, 'stone', cx, top + 10, cz, len + 4, 4, th + 9.4, '#efe5cc', { chamfer: 2, jitter: 0.16, seed: seed + 22, topHex: '#f5ecd8' });
+        kBlock(k, 'stone', cx, top + 4 * F, cz, len + 4 * F, 8 * F, th + 8, '#ded3b5', { chamfer: 3.4 * F, jitter: 0.22, seed: seed + 21, topHex: '#efe5cc' });
+        kBlock(k, 'stone', cx, top + 10 * F, cz, len + 4 * F, 4 * F, th + 9.4, '#efe5cc', { chamfer: 2 * F, jitter: 0.16, seed: seed + 22, topHex: '#f5ecd8' });
       } else {
-        kBlock(k, 'stone', cx, top + 4, cz, th + 8, 8, len + 4, '#ded3b5', { chamfer: 3.4, jitter: 0.22, seed: seed + 21, topHex: '#efe5cc' });
-        kBlock(k, 'stone', cx, top + 10, cz, th + 9.4, 4, len + 4, '#efe5cc', { chamfer: 2, jitter: 0.16, seed: seed + 22, topHex: '#f5ecd8' });
+        kBlock(k, 'stone', cx, top + 4 * F, cz, th + 8, 8 * F, len + 4 * F, '#ded3b5', { chamfer: 3.4 * F, jitter: 0.22, seed: seed + 21, topHex: '#efe5cc' });
+        kBlock(k, 'stone', cx, top + 10 * F, cz, th + 9.4, 4 * F, len + 4 * F, '#efe5cc', { chamfer: 2 * F, jitter: 0.16, seed: seed + 22, topHex: '#f5ecd8' });
       }
       // Battlement merlons spaced evenly along the run.
-      const nMer = Math.max(1, Math.floor(len / 76));
-      const span = (nMer - 1) * 76;
+      const merlonSp = 76 * F;
+      const nMer = Math.max(1, Math.floor(len / merlonSp));
+      const span = (nMer - 1) * merlonSp;
       const first = minA + (len - span) / 2;
       for (let m = 0; m < nMer; m++) {
-        const c = first + m * 76;
+        const c = first + m * merlonSp;
         if (alongX) {
-          kBlock(k, 'stone', c, top + 16, cz, 26, 12, th + 6, '#d2c6a7', { chamfer: 3.2, jitter: 0.24, seed: seed + 31 + m, topHex: '#efe5cc' });
-          kBlock(k, 'stone', c, top + 22.6, cz, 26, 3.6, th + 8.2, '#efe5cc', { chamfer: 1.4, jitter: 0.16, seed: seed + 33 + m, topHex: '#f5ecd8' });
+          kBlock(k, 'stone', c, top + 16 * F, cz, 26 * F, 12 * F, th + 6, '#d2c6a7', { chamfer: 3.2 * F, jitter: 0.24, seed: seed + 31 + m, topHex: '#efe5cc' });
+          kBlock(k, 'stone', c, top + 22.6 * F, cz, 26 * F, 3.6 * F, th + 8.2, '#efe5cc', { chamfer: 1.4 * F, jitter: 0.16, seed: seed + 33 + m, topHex: '#f5ecd8' });
         } else {
-          kBlock(k, 'stone', cx, top + 16, c, th + 6, 12, 26, '#d2c6a7', { chamfer: 3.2, jitter: 0.24, seed: seed + 31 + m, topHex: '#efe5cc' });
-          kBlock(k, 'stone', cx, top + 22.6, c, th + 8.2, 3.6, 26, '#efe5cc', { chamfer: 1.4, jitter: 0.16, seed: seed + 33 + m, topHex: '#f5ecd8' });
+          kBlock(k, 'stone', cx, top + 16 * F, c, th + 6, 12 * F, 26 * F, '#d2c6a7', { chamfer: 3.2 * F, jitter: 0.24, seed: seed + 31 + m, topHex: '#efe5cc' });
+          kBlock(k, 'stone', cx, top + 22.6 * F, c, th + 8.2, 3.6 * F, 26 * F, '#efe5cc', { chamfer: 1.4 * F, jitter: 0.16, seed: seed + 33 + m, topHex: '#f5ecd8' });
         }
       }
       // Moss draped over the plinth and a lower course, plus grass tufts.
-      const m1 = minA + 30 + (hash(seed, 1, 3) * 70);
-      const m2 = minA + len * 0.62 + (hash(seed, 2, 4) * 50);
+      const m1 = minA + 30 * F + (hash(seed, 1, 3) * 70 * F);
+      const m2 = minA + len * 0.62 + (hash(seed, 2, 4) * 50 * F);
       if (alongX) {
-        kMoss(k, m1, h + 13.2, cz, 22, 4.6, th * 0.5 + 6, seed + 41);
-        kMoss(k, m2, h + 35.2, cz, 17, 4, th * 0.5 + 5, seed + 42);
-        kTuft(k, m1 + 8, h + 15, cz + th * 0.5 + 6, 1.3, 16, seed + 43);
-        kTuft(k, m2 - 6, h + 37, cz - th * 0.5 - 5, 2.2, 14, seed + 44);
+        kMoss(k, m1, h + 13.2 * F, cz, 22 * F, 4.6 * F, th * 0.5 + 6, seed + 41);
+        kMoss(k, m2, h + 35.2 * F, cz, 17 * F, 4 * F, th * 0.5 + 5, seed + 42);
+        kTuft(k, m1 + 8 * F, h + 15 * F, cz + th * 0.5 + 6, 1.3 * F, 16, seed + 43);
+        kTuft(k, m2 - 6 * F, h + 37 * F, cz - th * 0.5 - 5, 2.2 * F, 14, seed + 44);
       } else {
-        kMoss(k, cx, h + 13.2, m1, th * 0.5 + 6, 4.6, 22, seed + 41);
-        kMoss(k, cx, h + 35.2, m2, th * 0.5 + 5, 4, 17, seed + 42);
-        kTuft(k, cx + th * 0.5 + 6, h + 15, m1 + 8, 1.3, 16, seed + 43);
-        kTuft(k, cx - th * 0.5 - 5, h + 37, m2 - 6, 2.2, 14, seed + 44);
+        kMoss(k, cx, h + 13.2 * F, m1, th * 0.5 + 6, 4.6 * F, 22 * F, seed + 41);
+        kMoss(k, cx, h + 35.2 * F, m2, th * 0.5 + 5, 4 * F, 17 * F, seed + 42);
+        kTuft(k, cx + th * 0.5 + 6, h + 15 * F, m1 + 8 * F, 1.3 * F, 16, seed + 43);
+        kTuft(k, cx - th * 0.5 - 5, h + 37 * F, m2 - 6 * F, 2.2 * F, 14, seed + 44);
       }
     }
 
     function addTower(tx, ty, h, r, roofHex, accentHex) {
       any = true;
+      // GEO fallback matches the GLB tower scale (VT 1.5 on heights): drum
+      // radius r (81) and ~310 px to the finial orb, so towers dwarf the hero.
+      const VT = 1.5;
       // Rounded stone plinth, drum, carved bands and parapet drum.
-      kPost(k, 'stone', tx, h - 4, ty, tx, h + 20, ty, r + 10, r + 7, '#8f8672', { sides: 10, ridges: 2, ridgeAmp: 0.03, seed: 101 + Math.round(tx) });
-      kPost(k, 'stone', tx, h + 18, ty, tx, h + 106, ty, r + 4, r - 1, '#c4b897', { sides: 10, ridges: 2, ridgeAmp: 0.025, seed: 103 + Math.round(tx) });
-      kPost(k, 'stone', tx, h + 39.5, ty, tx, h + 48.5, ty, r + 3.4, r + 1.6, '#ded3b5', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 105 + Math.round(ty) });
-      kPost(k, 'stone', tx, h + 81.5, ty, tx, h + 90.5, ty, r + 1.4, r - 0.4, '#ded3b5', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 107 + Math.round(ty) });
-      kPost(k, 'stone', tx, h + 106, ty, tx, h + 116, ty, r + 3, r + 3, '#e2d8bc', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 109 });
+      kPost(k, 'stone', tx, h - 4 * VT, ty, tx, h + 20 * VT, ty, r + 10, r + 7, '#8f8672', { sides: 10, ridges: 2, ridgeAmp: 0.03, seed: 101 + Math.round(tx) });
+      kPost(k, 'stone', tx, h + 18 * VT, ty, tx, h + 106 * VT, ty, r + 4, r - 1, '#c4b897', { sides: 10, ridges: 2, ridgeAmp: 0.025, seed: 103 + Math.round(tx) });
+      kPost(k, 'stone', tx, h + 39.5 * VT, ty, tx, h + 48.5 * VT, ty, r + 3.4, r + 1.6, '#ded3b5', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 105 + Math.round(ty) });
+      kPost(k, 'stone', tx, h + 81.5 * VT, ty, tx, h + 90.5 * VT, ty, r + 1.4, r - 0.4, '#ded3b5', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 107 + Math.round(ty) });
+      kPost(k, 'stone', tx, h + 106 * VT, ty, tx, h + 116 * VT, ty, r + 3, r + 3, '#e2d8bc', { sides: 10, ridges: 1, ridgeAmp: 0.02, seed: 109 });
       // Crenellation blocks around the parapet drum.
       for (let c = 0; c < 8; c++) {
         const a = c * TAU / 8 + TAU / 16;
-        const px = tx + Math.cos(a) * (r + 1.4), pz = ty + Math.sin(a) * (r + 1.4);
-        kBlock(k, 'stone', px, h + 122, pz, 14, 13, 14, '#d2c6a7', { chamfer: 3.2, jitter: 0.22, ry: -a, seed: 111 + c, topHex: '#efe5cc' });
+        const px = tx + Math.cos(a) * (r + 2.1), pz = ty + Math.sin(a) * (r + 2.1);
+        kBlock(k, 'stone', px, h + 122 * VT, pz, 14 * VT, 13 * VT, 14 * VT, '#d2c6a7', { chamfer: 3.2 * VT, jitter: 0.22, ry: -a, seed: 111 + c, topHex: '#efe5cc' });
       }
       // Slate cone roof with an overhanging rim.
-      kConeRoof(k, 'slate', tx, h + 125, ty, r + 3.4, 42,
+      kConeRoof(k, 'slate', tx, h + 125 * VT, ty, r + 5.1, 42 * VT,
         colScaleHex(roofHex, 1.12), roofHex, colScaleHex(roofHex, 0.7), '#5f7dab',
-        { sides: 8, courses: 3, capR: 6 });
+        { sides: 8, courses: 3, capR: 9 });
       // Finial pole, golden orb and pennant.
-      kPost(k, 'timber', tx, h + 165, ty, tx, h + 193, ty, 3.4, 2.4, '#8a6a42', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 115 });
-      kKnob(k, 'metal', tx, h + 194, ty, 6.4, '#ffd166', { seed: 116 });
-      kPennant(k, tx + 1, h + 195, ty, accentHex, 117);
+      kPost(k, 'timber', tx, h + 165 * VT, ty, tx, h + 193 * VT, ty, 3.4 * VT, 2.4 * VT, '#8a6a42', { sides: 5, ridges: 1, ridgeAmp: 0.04, seed: 115 });
+      kKnob(k, 'metal', tx, h + 194 * VT, ty, 6.4 * VT, '#ffd166', { seed: 116 });
+      kPennant(k, tx + 1, h + 195 * VT, ty, accentHex, 117);
       // Moss on the plinth rim and drum, grass tufts.
-      kMoss(k, tx + r * 0.7, h + 20.5, ty + 22, 12, 3.6, 10, 121);
-      kMoss(k, tx - r * 0.55, h + 64, ty + r * 0.6, 8, 3, 6, 123);
-      kTuft(k, tx + r * 0.8, h + 19, ty - 10, 1.4, 16, 125);
+      kMoss(k, tx + r * 0.7, h + 20.5 * VT, ty + 33, 12 * VT, 3.6 * VT, 10 * VT, 121);
+      kMoss(k, tx - r * 0.55, h + 64 * VT, ty + r * 0.6, 8 * VT, 3 * VT, 6 * VT, 123);
+      kTuft(k, tx + r * 0.8, h + 19 * VT, ty - 15, 1.4 * VT, 16, 125);
     }
 
     function addGate(gate, vx, vy, h, layout, v, ti) {
@@ -3943,42 +3984,46 @@
       const dirS = gate.dir === 'north' ? 1 : -1; // world z direction toward the town
       const accent = (v.theme && v.theme.accent) || '#e9a23b';
       const half = gate.half;
+      // GEO fallback matches the GLB gate scale: piers 1.65x (PW x PD, ~243 px
+      // tall) and leaves 1.5x (81 long, 102 tall), so the hero fits the gate.
+      const VS = 1.65;
+      const LS = 1.5;
       // Stone threshold slab spanning the opening at cobble height.
       const gateY = gate.piers.length ? gate.piers[0].y : (gate.dir === 'north' ? vy - layout.H : vy + layout.H);
-      kBlock(k, 'stone', vx + gate.cx, h + 3.4, gateY, half * 2, 3, PD + 4, '#e2d8bc', { chamfer: 1.4, jitter: 0.16, seed: 131 + ti, topHex: '#efe3c4' });
+      kBlock(k, 'stone', vx + gate.cx, h + 3.4 * LS, gateY, half * 2, 3 * LS, PD + 4, '#e2d8bc', { chamfer: 1.4 * LS, jitter: 0.16, seed: 131 + ti, topHex: '#efe3c4' });
       for (let pi = 0; pi < gate.piers.length; pi++) {
         const pier = gate.piers[pi];
         const px = pier.x, py = pier.y;
-        kBlock(k, 'stone', px, h + 6, py, PW + 8, 12, PD + 8, '#8a8170', { chamfer: 4, jitter: 0.26, seed: 141 + ti + pi, topHex: '#a99b80' });
-        const ch = 24;
+        kBlock(k, 'stone', px, h + 6 * VS, py, PW + 8 * VS, 12 * VS, PD + 8 * VS, '#8a8170', { chamfer: 4 * VS, jitter: 0.26, seed: 141 + ti + pi, topHex: '#a99b80' });
+        const ch = 24 * VS;
         for (let c = 0; c < 4; c++) {
           const col = TOWN_WALL_BLOCK[(c + pi + ti + 2) % TOWN_WALL_BLOCK.length];
-          kBlock(k, 'stone', px, h + 12 + c * ch + ch / 2, py, PW + 4, ch - 2, PD + 4, col, { chamfer: 5, jitter: 0.32, seed: 151 + ti * 3 + pi * 5 + c, topHex: colScaleHex(col, 1.06) });
+          kBlock(k, 'stone', px, h + (12 + c * 24 + 12) * VS, py, PW + 4, ch - 2 * VS, PD + 4, col, { chamfer: 5 * VS, jitter: 0.32, seed: 151 + ti * 3 + pi * 5 + c, topHex: colScaleHex(col, 1.06) });
         }
-        const capY = h + 12 + 4 * ch; // h + 108
-        kBlock(k, 'stone', px, capY + 4.5, py, PW + 8, 9, PD + 8, '#ded3b5', { chamfer: 4, jitter: 0.22, seed: 161 + pi, topHex: '#efe5cc' });
-        kBlock(k, 'stone', px, capY + 11.5, py, PW - 4, 5, PD - 4, '#efe5cc', { chamfer: 2, jitter: 0.16, seed: 163 + pi, topHex: '#f5ecd8' });
+        const capY = h + 108 * VS; // h + 178.2
+        kBlock(k, 'stone', px, capY + 4.5 * VS, py, PW + 8 * VS, 9 * VS, PD + 8 * VS, '#ded3b5', { chamfer: 4 * VS, jitter: 0.22, seed: 161 + pi, topHex: '#efe5cc' });
+        kBlock(k, 'stone', px, capY + 11.5 * VS, py, PW - 4 * VS, 5 * VS, PD - 4 * VS, '#efe5cc', { chamfer: 2 * VS, jitter: 0.16, seed: 163 + pi, topHex: '#f5ecd8' });
         // Crown lantern on the pier top (warm amber panes on four faces).
-        kCrownLantern(k, px, capY + 14.5, py, 1.0, 171 + pi + ti);
+        kCrownLantern(k, px, capY + 14.5 * VS, py, VS, 171 + pi + ti);
         // Carved shield plaques on the outer and town-facing faces.
-        kShieldPlaque(k, px, h + 62, py + dirS * (PD / 2 + 2), dirS, accent, 22, 30, 181 + pi);
-        kShieldPlaque(k, px, h + 62, py - dirS * (PD / 2 + 2), -dirS, accent, 22, 30, 183 + pi);
+        kShieldPlaque(k, px, h + 62 * VS, py + dirS * (PD / 2 + 2 * VS), dirS, accent, 22 * VS, 30 * VS, 181 + pi);
+        kShieldPlaque(k, px, h + 62 * VS, py - dirS * (PD / 2 + 2 * VS), -dirS, accent, 22 * VS, 30 * VS, 183 + pi);
         // Timber gate leaf swung open inward on the town side of the pier.
         const mirror = pier.mirror || 1;
         const dirX = -mirror * 0.5, dirZ = dirS * 0.866;
-        const leafLen = 54;
-        const hx = px - mirror * (PW / 2 - 3), hz = py + dirS * (PD / 2 - 1);
+        const leafLen = 54 * LS;
+        const hx = px - mirror * (PW / 2 - 5), hz = py + dirS * (PD / 2 - 2);
         const lcx = hx + dirX * leafLen / 2, lcz = hz + dirZ * leafLen / 2;
         const ry = Math.atan2(-dirZ, dirX);
-        kBlock(k, 'timber', lcx, h + 38, lcz, leafLen, 68, 5.4, '#a9793a', { chamfer: 2.4, jitter: 0.18, ry: ry, seed: 191 + pi, topHex: '#c08c4a' });
+        kBlock(k, 'timber', lcx, h + 38 * LS, lcz, leafLen, 68 * LS, 5.4 * LS, '#a9793a', { chamfer: 2.4 * LS, jitter: 0.18, ry: ry, seed: 191 + pi, topHex: '#c08c4a' });
         // Iron straps across the leaf.
-        kBlock(k, 'metal', lcx, h + 52, lcz, leafLen - 8, 5, 7.2, '#52493c', { chamfer: 1.2, jitter: 0.1, ry: ry, seed: 193 + pi });
-        kBlock(k, 'metal', lcx, h + 22, lcz, leafLen - 8, 5, 7.2, '#52493c', { chamfer: 1.2, jitter: 0.1, ry: ry, seed: 195 + pi });
+        kBlock(k, 'metal', lcx, h + 52 * LS, lcz, leafLen - 8 * LS, 5 * LS, 7.2 * LS, '#52493c', { chamfer: 1.2 * LS, jitter: 0.1, ry: ry, seed: 193 + pi });
+        kBlock(k, 'metal', lcx, h + 22 * LS, lcz, leafLen - 8 * LS, 5 * LS, 7.2 * LS, '#52493c', { chamfer: 1.2 * LS, jitter: 0.1, ry: ry, seed: 195 + pi });
         // Top rail, hinge plate and golden ring handle.
-        kBlock(k, 'timber', lcx, h + 70, lcz, leafLen - 12, 4.4, 7.2, '#8a6a42', { chamfer: 1, jitter: 0.1, ry: ry, seed: 197 + pi });
-        kBlock(k, 'metal', hx + dirX * 3, h + 38, hz + dirZ * 3, 12, 9, 9, '#52493c', { chamfer: 1.4, jitter: 0.1, ry: ry, seed: 199 + pi });
+        kBlock(k, 'timber', lcx, h + 70 * LS, lcz, leafLen - 12 * LS, 4.4 * LS, 7.2 * LS, '#8a6a42', { chamfer: 1 * LS, jitter: 0.1, ry: ry, seed: 197 + pi });
+        kBlock(k, 'metal', hx + dirX * 4.5, h + 38 * LS, hz + dirZ * 4.5, 12 * LS, 9 * LS, 9 * LS, '#52493c', { chamfer: 1.4 * LS, jitter: 0.1, ry: ry, seed: 199 + pi });
         const endX = hx + dirX * leafLen, endZ = hz + dirZ * leafLen;
-        kKnob(k, 'metal', endX - dirX * 9, h + 44, endZ - dirZ * 9, 3.8, '#ffd166', { seed: 201 + pi });
+        kKnob(k, 'metal', endX - dirX * 9 * LS, h + 44 * LS, endZ - dirZ * 9 * LS, 3.8 * LS, '#ffd166', { seed: 201 + pi });
       }
     }
 
@@ -4074,7 +4119,7 @@
       const baseY = padH + 2.5;
       const cobY = padH + 2.7;
       const curbY = padH + 2.9;
-      const pav = layout.paving || { halfX: 260, halfY: 200, cornerR: 72, cell: 32 };
+      const pav = layout.paving || { halfX: 338, halfY: 260, cornerR: 100, cell: 38 };
       const halfX = pav.halfX, halfY = pav.halfY, cornerR = pav.cornerR;
       const cols = Math.max(4, Math.round((halfX * 2) / pav.cell));
       const rows = Math.max(4, Math.round((halfY * 2) / pav.cell));
@@ -4106,7 +4151,7 @@
 
       // Curb ring framing the paving (light inner band, darker outer rim).
       const rimW = 18, lightW = 12;
-      const sLane = layout.lanes[0] || { cx: 0, half: 62 };
+      const sLane = layout.lanes[0] || { cx: 0, half: 74 };
       const sCx = sLane.cx, sHalf = sLane.half;
       const nLane = layout.lanes[1] && layout.lanes[1].open ? layout.lanes[1] : null;
       const nCx = nLane ? nLane.cx : 0, nHalf = nLane ? nLane.half : 0;
@@ -9554,19 +9599,21 @@
   // cheap on phones. All motion is procedural (idle breathing/sway, patrol
   // stride, alert lunge, melee windup/follow-through, caster thrust, heavy
   // slam windup/slam, hit flinch/knockback lean, and a collapse death).
+  // Scaled to ENEMY_SCALE (0.6) of the authored heights: humanoids sit near
+  // the 70 px adventurer, while bosses stay proportionally imposing.
   const ENEMY_INFO = {
-    skeleton:       { h: 116, hover: 0,  cap: 400 },
-    zombie:         { h: 107, hover: 0,  cap: 400 },
-    goblin:         { h: 94,  hover: 0,  cap: 400 },
-    spider:         { h: 48,  hover: 0,  cap: 300 },
-    raider:         { h: 127, hover: 0,  cap: 300 },
-    wraith:         { h: 134, hover: 22, cap: 300 },
-    cultist:        { h: 122, hover: 0,  cap: 300 },
-    golem:          { h: 167, hover: 0,  cap: 300 },
-    lich:           { h: 149, hover: 16, cap: 100 },
-    goblin_warlord: { h: 198, hover: 0,  cap: 24 },
-    elder_treant:   { h: 285, hover: 0,  cap: 24 },
-    wolf_matriarch: { h: 124, hover: 0,  cap: 24 }
+    skeleton:       { h: 70,  hover: 0,  cap: 400 },
+    zombie:         { h: 64,  hover: 0,  cap: 400 },
+    goblin:         { h: 56,  hover: 0,  cap: 400 },
+    spider:         { h: 29,  hover: 0,  cap: 300 },
+    raider:         { h: 76,  hover: 0,  cap: 300 },
+    wraith:         { h: 80,  hover: 13, cap: 300 },
+    cultist:        { h: 73,  hover: 0,  cap: 300 },
+    golem:          { h: 100, hover: 0,  cap: 300 },
+    lich:           { h: 89,  hover: 10, cap: 100 },
+    goblin_warlord: { h: 119, hover: 0,  cap: 24 },
+    elder_treant:   { h: 171, hover: 0,  cap: 24 },
+    wolf_matriarch: { h: 74,  hover: 0,  cap: 24 }
   };
   const ENEMY_RIGS = {};
   const ENEMY_TELEGRAPH_COLORS = {
@@ -11073,6 +11120,9 @@
     const mat = s3d._atlasMat || new THREE.MeshLambertMaterial({ vertexColors: true });
     const root = new THREE.Group();
     root.frustumCulled = false;
+    // The hand-built rig is authored in the old 168-px proportions; scale the
+    // root so the fallback matches the rebalanced 70-px hero (and props/towns).
+    root.scale.setScalar(HERO_SCALE);
     s3d.dynGroup.add(root);
 
     function makeMesh(geo) {
@@ -11373,6 +11423,9 @@
     const root = base.root;
     root.visible = false;
     root.frustumCulled = false;
+    // The home-grown hero GLB is authored 168 px tall; uniform root scale
+    // brings it to PLAYER_H (70 px) so it fits doorways and town walls.
+    root.scale.setScalar(HERO_SCALE);
     s3d.dynGroup.add(root);
 
     const parts = {};
@@ -14860,7 +14913,7 @@
 
   Scene3D.prototype.enemyScreen = function (e) {
     const out = this._eOut;
-    const info = ENEMY_INFO[e.kind] || { h: 110, hover: 0 };
+    const info = ENEMY_INFO[e.kind] || { h: 66, hover: 0 };
     const s = e.scale || 1;
     const h = this.world && this.world.isDungeon ? 0 : this.meshHeightRaw(e.x, e.y);
     const zOff = info.h * s + (info.hover || 0) * s;
@@ -15485,7 +15538,7 @@
       const info = ENEMY_INFO[e.kind] || ENEMY_INFO.golem;
       const s = e.scale || 1;
       const dead = !e.alive;
-      const hover = rig.hover || 0;
+      const hover = info.hover || 0;
       const h = indoor ? 0 : this.meshHeightRaw(e.x, e.y);
 
       // Cheap per-enemy gait clock (advanced even when off-screen so motion
@@ -15502,9 +15555,9 @@
       if (canCull) {
         const windingHeavy = !dead && enemyHeavyKind(e.kind) && e.windup >= 0;
         if (!windingHeavy) {
-          const cullR = (rig.cullR || 48) * s + 26;
+          const cullR = (rig.cullR || 48) * ENEMY_SCALE * s + 18;
           const halfW = dead ? cullR * 1.7 : cullR;
-          const top = h + (info.h + hover + 16) * s + 12;
+          const top = h + (info.h + hover + 10) * s + 10;
           _cullBox.min.set(e.x - halfW, h - 8, e.y - halfW);
           _cullBox.max.set(e.x + halfW, top, e.y + halfW);
           if (!_cullFrustum.intersectsBox(_cullBox)) continue;
@@ -15601,17 +15654,20 @@
       }
 
       // ---- root placement (yaw + scale; alive hop/lunge on alert) ----
+      // Hand-built rigs are authored at the old human scale, so root scale
+      // includes ENEMY_SCALE; hop/hover/bob offsets are scaled likewise.
+      const emS = s * ENEMY_SCALE;
       let rootX = e.x, rootY, rootZ = e.y;
       if (!dead) {
-        const hopFwd = alertK * 8 * s;
+        const hopFwd = alertK * 8 * emS;
         rootX = e.x + Math.cos(angle) * hopFwd;
         rootZ = e.y + Math.sin(angle) * hopFwd;
-        const hoverBob = hover > 0 ? Math.sin(time * 3.4 + phase) * 6 * amp : 0;
-        rootY = h + hover * s + hoverBob + alertK * 4 * s;
+        const hoverBob = hover > 0 ? Math.sin(time * 3.4 + phase) * 6 * amp * emS : 0;
+        rootY = h + hover * s + hoverBob + alertK * 4 * emS;
       } else {
-        rootY = h + hover * s * (1 - deadK) + 2.5 * s * deadK;
+        rootY = h + hover * s * (1 - deadK) + 2.5 * emS * deadK;
       }
-      composeTRS(_emRoot, rootX, rootY, rootZ, 0, -angle, 0, s, s, s);
+      composeTRS(_emRoot, rootX, rootY, rootZ, 0, -angle, 0, emS, emS, emS);
 
       // ---- rank tint + hit flash colours for the body parts ----
       let tr = 1, tg = 1, tb = 1;
@@ -15993,7 +16049,7 @@
     const footY = pool.footY || 0;
     const hScale = pool.hScale || 1;
     const sy = s * hScale;
-    const hoverBob = (!dead && hover > 0) ? Math.sin(time * 3.4 + phase) * 4 * amp * s : 0;
+    const hoverBob = (!dead && hover > 0) ? Math.sin(time * 3.4 + phase) * 4 * amp * ENEMY_SCALE * s : 0;
     const rootY = dead
       ? h + hover * s * (1 - deadK) - footY * sy
       : h + hover * s + hoverBob - footY * sy;
@@ -16150,7 +16206,9 @@
     if (rank !== 'normal' && !dead) {
       const auraCol = (rank === 'boss' && def && def.fxColor) ? def.fxColor : (e.rankColor || '#ffd166');
       const baseRig = ENEMY_RIGS[e.kind] || ENEMY_RIGS.golem;
-      const ar = (((entry && entry.rig && entry.rig.auraR) || baseRig.auraR || 30)) * s;
+      // Aura rings are authored at the old enemy scale; bring them down with
+      // ENEMY_SCALE so they hug the rebalanced enemies.
+      const ar = Math.max(12, (((entry && entry.rig && entry.rig.auraR) || baseRig.auraR || 30)) * ENEMY_SCALE * s);
       const pulse = 0.6 + 0.4 * Math.sin(time * 2.6 + phase * 1.4);
       if (rank === 'boss') {
         this.pushRing(e.x, h + 1.5, e.y, ar * 1.04, auraCol, 0.55 + 0.25 * pulse, time * 0.25);
