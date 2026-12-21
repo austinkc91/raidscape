@@ -111,17 +111,21 @@ The rigged player hero under `assets/models/hero/adventurer.glb` is an **origina
 built from scratch for Raidscape by the headless Blender generator
 `tools/blender/rs_hero_models.py`. It is a 19-joint, 8-clip (`Idle`, `Walk`, `Run`, `Melee`,
 `Cast`, `Bow`, `Hit`, `Death`) adventurer (~168 world units tall) with skin-bound, smooth-shaded
-geometry for the body, hooded cloak, hood/helm, armour, boots, gloves, cape, pendant, ring, quiver,
-kite/round shields (plus a back-mounted round shield for bows) and weapons for the magic (wand,
-orb, staff, tome), melee (sword, scimitar, axe, mace) and ranged (short, long and storm bows)
-families. The generator paints a shared 1024×1024 4×4 texture atlas
-(`assets/models/hero/hero_atlas.png` — cloth, skin, hair, leather, armour plate, trim, gold, gems,
-wood, metal, bow string and arrow metal cells) with a matching tangent-space normal map
-(`assets/models/hero/hero_normal.png`), builds the meshes, normals and per-vertex tints
-procedurally, and hand-assembles the `.glb` (base-colour + normal textures, `doubleSided`,
-metallic 0, roughness 0.78–0.97, 37 matte materials, ~57.9k triangles). In the game the rig is
-cloned with `THREE.SkeletonUtils.clone()` and its gear parts are toggled and tinted to match the
-equipped loadout (`createHeroRig`/`applyHeroGear` in `js/scene3d.js`); the hand-built articulated
+geometry for the body, hooded cloak, cape, pendant, ring, quiver, kite/round shields (plus a
+back-mounted round shield for bows) and weapons for the magic (wand, orb, staff, tome), melee
+(sword, scimitar, axe, mace) and ranged (short, long and storm bows) families. Equipped armour
+is authored in three home-grown gear families so the worn pieces follow the equipped tier: forged
+steel plate (helm, platebody, platelegs, gauntlets, boots), pale woven robe cloth (hood, robe,
+robe leggings, gloves, boots) and tan leather hide (coif, jerkin, chaps, bracers, boots), each
+finished with gold trim, brass hardware and gem fittings. The generator paints a shared
+1024×1024 4×4 texture atlas (`assets/models/hero/hero_atlas.png` — skin, hair, cloth, leather,
+dark leather, plate, gold, metal, wood, gem, fur, weave, iron, brass, cloth dark and glow cells)
+with a matching tangent-space normal map (`assets/models/hero/hero_normal.png`), builds the
+meshes, normals and per-vertex tints procedurally, and hand-assembles the `.glb` (base-colour +
+normal textures, `doubleSided`, metallic 0, roughness 0.78–0.97, 56 matte materials, 34 meshes,
+136,141 triangles, ~6.0 MB). In the game the rig is cloned with `THREE.SkeletonUtils.clone()` and
+its gear meshes are selected by tier family and tinted to match the equipped loadout
+(`createHeroRig`/`applyHeroGear`/`heroGearFamily` in `js/scene3d.js`); the hand-built articulated
 wizard rig remains as the fallback while the GLB loads.
 
 Rebuild it with Blender 5.x:

@@ -11268,6 +11268,18 @@
     return fallback;
   }
 
+  // Gear family of a worn piece: 'metal' plate, 'robe' woven cloth or 'leather'
+  // hide. Prefers the tier's family (bronze…dragon / mystic…void / leather…elite)
+  // and falls back to the item icon for un-tiered pieces.
+  function heroGearFamily(def) {
+    if (!def) return '';
+    if (def.tier && RS.TIERS && RS.TIERS[def.tier] && RS.TIERS[def.tier].family) return RS.TIERS[def.tier].family;
+    const icon = def.icon || '';
+    if (icon === 'hood' || icon === 'robe') return 'robe';
+    if (icon === 'vest') return 'leather';
+    return 'metal';
+  }
+
   function heroCloneMaterial(src, matMap, mats) {
     if (!src) return null;
     const key = src.name || src.uuid;
@@ -11443,6 +11455,8 @@
       gearHeadId: undefined, gearCapeId: undefined, gearNeckId: undefined,
       gearBodyId: undefined, gearLegsId: undefined, gearGlovesId: undefined,
       gearBootsId: undefined, gearRingId: undefined, gearShieldId: undefined,
+      gearHeadFam: undefined, gearBodyFam: undefined, gearLegsFam: undefined,
+      gearGlovesFam: undefined, gearBootsFam: undefined,
       hurtApplied: -1,
       hitT: 0,
       hitPrev: 0,
@@ -11469,6 +11483,14 @@
     const wicon = (wdef && wdef.icon) || '';
     const wglow = (wdef && wdef.glow) || HERO_GEM;
 
+    // Gear family per armour slot (metal plate / robe cloth / leather hide) so
+    // the worn pieces follow the equipped tier family.
+    const headFam = heroGearFamily(head);
+    const bodyFam = heroGearFamily(body);
+    const legsFam = heroGearFamily(legs);
+    const glovesFam = heroGearFamily(gloves);
+    const bootsFam = heroGearFamily(boots);
+
     // Gear signature: _ensurePlayerRig re-applies tints/visibility on change.
     rig.gearWeaponId = heroSlotId(wdef);
     rig.gearWeaponIcon = wicon;
@@ -11483,6 +11505,11 @@
     rig.gearBootsId = heroSlotId(boots);
     rig.gearRingId = heroSlotId(ring);
     rig.gearShieldId = heroSlotId(shield);
+    rig.gearHeadFam = headFam;
+    rig.gearBodyFam = bodyFam;
+    rig.gearLegsFam = legsFam;
+    rig.gearGlovesFam = glovesFam;
+    rig.gearBootsFam = bootsFam;
 
     const parts = rig.parts;
     const mats = rig.matMap;
@@ -11491,16 +11518,27 @@
     function vis(name, on) { const p = parts[name]; if (p) p.visible = on; }
 
     // ---- visibility ---------------------------------------------------------
-    const hooded = !!head && (head.icon === 'hood' ||
-      (head.tier && RS.TIERS && RS.TIERS[head.tier] && RS.TIERS[head.tier].family === 'robe'));
-    vis('HeroGearArmor', !!body);
-    vis('HeroGearLegs', !!legs);
-    vis('HeroGearGloves', !!gloves);
-    vis('HeroGearBoots', !!boots);
+    // Robe-tier head gear (and any hood) shows the hood; leather-tier head gear
+    // shows the coif; metal-tier head gear shows the helm. Body/legs/gloves/boots
+    // pick the plate, robe or leather mesh for their own tier family.
+    const hooded = !!head && (head.icon === 'hood' || headFam === 'robe');
+    vis('HeroGearArmor', !!body && bodyFam === 'metal');
+    vis('HeroGearArmorRobe', !!body && bodyFam === 'robe');
+    vis('HeroGearArmorLeather', !!body && bodyFam === 'leather');
+    vis('HeroGearLegs', !!legs && legsFam === 'metal');
+    vis('HeroGearLegsRobe', !!legs && legsFam === 'robe');
+    vis('HeroGearLegsLeather', !!legs && legsFam === 'leather');
+    vis('HeroGearGloves', !!gloves && glovesFam === 'metal');
+    vis('HeroGearGlovesRobe', !!gloves && glovesFam === 'robe');
+    vis('HeroGearGlovesLeather', !!gloves && glovesFam === 'leather');
+    vis('HeroGearBoots', !!boots && bootsFam === 'metal');
+    vis('HeroGearBootsRobe', !!boots && bootsFam === 'robe');
+    vis('HeroGearBootsLeather', !!boots && bootsFam === 'leather');
     vis('HeroGearCape', !!cape);
     vis('HeroGearPendant', !!neck);
     vis('HeroGearRing', !!ring);
-    vis('HeroGearHelm', !!head && !hooded);
+    vis('HeroGearHelm', !!head && !hooded && headFam !== 'leather');
+    vis('HeroGearHelmCoif', !!head && !hooded && headFam === 'leather');
     vis('HeroGearHood', !!head && hooded);
     vis('HeroHair', !head);
     vis('HeroGearQuiver', wkind === 'ranged');
@@ -11540,20 +11578,50 @@
     for (let i = 0; i < back.kite.length; i++) back.kite[i].visible = false;
 
     // ---- tint palette -------------------------------------------------------
+    // Each gear family reads its tier/set colour from the equipped piece:
+    // plate steel tinted by the metal tier, pale woven robe cloth tinted by the
+    // robe tier (with lighter cloth accents and a lighter hood), and tan hide
+    // tinted by the leather tier (with darker hide accents and untinted brass).
     const bodyCol = body ? heroGearColor(body, HERO_GEAR_COLOR) : HERO_GEAR_COLOR;
     const capeCol = cape ? heroGearColor(cape, '#b63f4f') : '#b63f4f';
     const headCol = head ? heroGearColor(head, bodyCol) : bodyCol;
+    const legsCol = legs ? heroGearColor(legs, bodyCol) : bodyCol;
+    const glovesCol = gloves ? heroGearColor(gloves, bodyCol) : bodyCol;
+    const bootsCol = boots ? heroGearColor(boots, bodyCol) : bodyCol;
     const shieldCol = shield ? heroGearColor(shield, bodyCol) : bodyCol;
 
+    // Plate (metal tiers).
     heroSetTint(mats.Armor, bodyCol);
     heroSetTint(mats.ArmorAccent, shadeHex(bodyCol, 0.30));
+    heroSetTint(mats.LegsPlate, legsCol);
+    heroSetTint(mats.GlovesPlate, glovesCol);
+    heroSetTint(mats.BootsPlate, bootsCol);
+    heroSetTint(mats.HelmMetal, headCol);
+    // Robe (robe tiers).
+    heroSetTint(mats.RobeBody, bodyCol);
+    heroSetTint(mats.RobeBodyAccent, shadeHex(bodyCol, 0.22));
+    heroSetTint(mats.LegsRobe, legsCol);
+    heroSetTint(mats.LegsRobeAccent, shadeHex(legsCol, 0.22));
+    heroSetTint(mats.GlovesRobe, glovesCol);
+    heroSetTint(mats.GlovesRobeAccent, shadeHex(glovesCol, 0.22));
+    heroSetTint(mats.BootsRobe, bootsCol);
+    heroSetTint(mats.BootsRobeAccent, shadeHex(bootsCol, 0.22));
+    heroSetTint(mats.HelmCloth, shadeHex(headCol, 0.14));
+    // Leather (leather tiers).
+    heroSetTint(mats.LeatherBody, bodyCol);
+    heroSetTint(mats.LeatherBodyAccent, shadeHex(bodyCol, -0.28));
+    heroSetTint(mats.LegsLeather, legsCol);
+    heroSetTint(mats.LegsLeatherAccent, shadeHex(legsCol, -0.28));
+    heroSetTint(mats.GlovesLeather, glovesCol);
+    heroSetTint(mats.GlovesLeatherAccent, shadeHex(glovesCol, -0.28));
+    heroSetTint(mats.BootsLeather, bootsCol);
+    heroSetTint(mats.BootsLeatherAccent, shadeHex(bootsCol, -0.28));
+    heroSetTint(mats.CoifLeather, headCol);
+    heroSetTint(mats.CoifLeatherAccent, shadeHex(headCol, -0.28));
+    heroSetTint(mats.Brass, null);
+    // Shared gold trim, gems and cape.
     heroSetTint(mats.ArmorTrim, HERO_GOLD);
     heroSetTint(mats.ArmorGem, body ? heroRarityColor(body, '#ffcf6a') : '#ffcf6a');
-    heroSetTint(mats.LegsPlate, legs ? heroGearColor(legs, bodyCol) : bodyCol);
-    heroSetTint(mats.GlovesPlate, gloves ? heroGearColor(gloves, bodyCol) : bodyCol);
-    heroSetTint(mats.BootsPlate, boots ? heroGearColor(boots, bodyCol) : bodyCol);
-    heroSetTint(mats.HelmMetal, headCol);
-    heroSetTint(mats.HelmCloth, shadeHex(head ? heroGearColor(head, '#4668c4') : '#4668c4', 0.18));
     heroSetTint(mats.Cloak, cape ? shadeHex(capeCol, -0.14) : '#2c7d55');
     heroSetTint(mats.CloakTrim, HERO_GOLD);
     heroSetTint(mats.CapeCloth, capeCol);
@@ -11617,7 +11685,12 @@
       heroSlotId(gloves) !== rig.gearGlovesId ||
       heroSlotId(boots) !== rig.gearBootsId ||
       heroSlotId(ring) !== rig.gearRingId ||
-      heroSlotId(shield) !== rig.gearShieldId;
+      heroSlotId(shield) !== rig.gearShieldId ||
+      heroGearFamily(head) !== rig.gearHeadFam ||
+      heroGearFamily(body) !== rig.gearBodyFam ||
+      heroGearFamily(legs) !== rig.gearLegsFam ||
+      heroGearFamily(gloves) !== rig.gearGlovesFam ||
+      heroGearFamily(boots) !== rig.gearBootsFam;
   }
 
   // Release the hand-built fallback rig's per-instance geometry (cached weapon
