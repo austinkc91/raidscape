@@ -18,7 +18,7 @@
   // phones. Zooming changes the rig distance (world px).
   const PITCH = 44 * Math.PI / 180;
   const FOV = 42;
-  const BASE_DIST = 680;
+  const BASE_DIST = 410;
   // Subtle look-ahead: the look-at point sits this many world px ahead
   // (screen-up, -Z) of the camera target so more of the road ahead reads.
   const LOOK_AHEAD = 40;
