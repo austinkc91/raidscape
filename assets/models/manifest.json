@@ -8824,5 +8824,227 @@
         }
       }
     ]
+  },
+  "weapons": {
+    "generator": "tools/blender/rs_weapon_models.py",
+    "report": "assets/models/weapons/manifest.json",
+    "ok": 7,
+    "models": [
+      {
+        "name": "SwordLong",
+        "tris": 1912,
+        "bytes": 95792,
+        "bounds": {
+          "min": [
+            -14.4,
+            -16.8,
+            -3.3
+          ],
+          "max": [
+            14.4,
+            68.2,
+            3.3
+          ],
+          "size": [
+            28.8,
+            85.0,
+            6.6
+          ]
+        },
+        "materials": [
+          "WeaponLeather",
+          "WeaponAccent",
+          "WeaponGem",
+          "WeaponMetal"
+        ],
+        "id": "weapons/sword_long",
+        "dst": "assets/models/weapons/sword_long.glb"
+      },
+      {
+        "name": "Scimitar",
+        "tris": 1208,
+        "bytes": 58348,
+        "bounds": {
+          "min": [
+            -7.25,
+            -14.73,
+            -2.3
+          ],
+          "max": [
+            17.43,
+            64.51,
+            2.3
+          ],
+          "size": [
+            24.68,
+            79.23,
+            4.6
+          ]
+        },
+        "materials": [
+          "WeaponLeather",
+          "WeaponAccent",
+          "WeaponGem",
+          "WeaponMetal"
+        ],
+        "id": "weapons/scimitar",
+        "dst": "assets/models/weapons/scimitar.glb"
+      },
+      {
+        "name": "Battleaxe",
+        "tris": 2504,
+        "bytes": 124688,
+        "bounds": {
+          "min": [
+            -20.4,
+            -23.4,
+            -4.5
+          ],
+          "max": [
+            20.4,
+            65.0,
+            4.5
+          ],
+          "size": [
+            40.8,
+            88.4,
+            9.0
+          ]
+        },
+        "materials": [
+          "WeaponWood",
+          "WeaponLeather",
+          "WeaponAccent",
+          "WeaponGem",
+          "WeaponMetal"
+        ],
+        "id": "weapons/battleaxe",
+        "dst": "assets/models/weapons/battleaxe.glb"
+      },
+      {
+        "name": "Warhammer",
+        "tris": 2192,
+        "bytes": 110832,
+        "bounds": {
+          "min": [
+            -16.2,
+            -24.2,
+            -7.6
+          ],
+          "max": [
+            16.58,
+            59.8,
+            7.6
+          ],
+          "size": [
+            32.78,
+            84.0,
+            15.2
+          ]
+        },
+        "materials": [
+          "WeaponWood",
+          "WeaponLeather",
+          "WeaponAccent",
+          "WeaponMetal",
+          "WeaponGem"
+        ],
+        "id": "weapons/warhammer",
+        "dst": "assets/models/weapons/warhammer.glb"
+      },
+      {
+        "name": "StaffArcane",
+        "tris": 2260,
+        "bytes": 96884,
+        "bounds": {
+          "min": [
+            -6.87,
+            -48.5,
+            -7.02
+          ],
+          "max": [
+            9.02,
+            68.75,
+            8.83
+          ],
+          "size": [
+            15.9,
+            117.25,
+            15.85
+          ]
+        },
+        "materials": [
+          "WeaponWood",
+          "WeaponLeather",
+          "WeaponAccent",
+          "WeaponMetal",
+          "WeaponGem"
+        ],
+        "id": "weapons/staff_arcane",
+        "dst": "assets/models/weapons/staff_arcane.glb"
+      },
+      {
+        "name": "BowLong",
+        "tris": 1736,
+        "bytes": 79888,
+        "bounds": {
+          "min": [
+            -8.44,
+            -40.2,
+            -2.35
+          ],
+          "max": [
+            3.24,
+            40.2,
+            2.35
+          ],
+          "size": [
+            11.68,
+            80.4,
+            4.7
+          ]
+        },
+        "materials": [
+          "WeaponLeather",
+          "WeaponAccent",
+          "WeaponGem",
+          "BowWood",
+          "WeaponMetal",
+          "BowString"
+        ],
+        "id": "weapons/bow_long",
+        "dst": "assets/models/weapons/bow_long.glb"
+      },
+      {
+        "name": "ShieldKite",
+        "tris": 2416,
+        "bytes": 100748,
+        "bounds": {
+          "min": [
+            -15.66,
+            -23.75,
+            -1.19
+          ],
+          "max": [
+            15.63,
+            20.18,
+            9.54
+          ],
+          "size": [
+            31.29,
+            43.93,
+            10.74
+          ]
+        },
+        "materials": [
+          "ShieldPlate",
+          "ShieldTrim",
+          "ShieldEmblem",
+          "WeaponLeather"
+        ],
+        "id": "weapons/shield_kite",
+        "dst": "assets/models/weapons/shield_kite.glb"
+      }
+    ]
   }
 }
