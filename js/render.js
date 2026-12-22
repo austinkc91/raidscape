@@ -2055,7 +2055,7 @@
         const pg = ctx.createRadialGradient(sx, sy - 6 * z, 0, sx, sy - 6 * z, poolR);
         pg.addColorStop(0, hexA(e.color, 0.36 + 0.1 * pulse));
         pg.addColorStop(0.4, hexA(e.color, 0.16));
-        pg.addColorStop(1, hexA(e.color, 0));
+        pg.addColorStop(1, hexA(beamCol, 0));
         ctx.fillStyle = pg;
         ctx.beginPath();
         ctx.ellipse(sx, sy - 6 * z, poolR, poolR * 0.5, 0, 0, TAU);
@@ -2066,7 +2066,7 @@
           const beamBaseY = sy - 30 * z;
           ctx.save();
           ctx.globalAlpha = 0.42 + 0.18 * pulse;
-          assets.drawTintedAnim(ctx, 'fx-lootbeam', e.color, sx, beamBaseY, {
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', beamCol, sx, beamBaseY, {
             scale: 1.05 * z, t: time * 0.7 + i * 0.37, alpha: 1,
           });
           ctx.restore();
@@ -2109,7 +2109,7 @@
         const poolR = 104 * z;
         const pg = ctx.createRadialGradient(sx, sy + 4 * z, 0, sx, sy + 4 * z, poolR);
         pg.addColorStop(0, hexA(e.color, 0.28 + 0.14 * pulse));
-        pg.addColorStop(0.5, hexA(e.color, 0.12));
+        pg.addColorStop(0.5, hexA(beamCol, isSealedHidden ? 0.05 : 0.12));
         pg.addColorStop(1, hexA(e.color, 0));
         ctx.fillStyle = pg;
         ctx.beginPath();
@@ -2147,14 +2147,15 @@
         ctx.arc(0, 0, glowR, 0, TAU);
         ctx.fill();
         ctx.restore();
-      } else if (e.type === 'exit') {
-        // Dungeon exit gate: a golden pulsing beam column and warm pool so
-        // the way out reads from anywhere in the chamber.
+      } else if (e.type === 'exit' || e.type === 'stairs_down' || e.type === 'stairs_up' || e.type === 'hidden_exit') {
+        // Dungeon portals (exit gate, stairs down/up, hidden exit): glowing beam column + label.
+        const isSealedHidden = e.type === 'hidden_exit' && world.hiddenExit && world.hiddenExit.sealed;
+        const beamCol = isSealedHidden ? '#6b7d75' : e.color;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         const poolR = 80 * z;
         const pg = ctx.createRadialGradient(sx, sy, 0, sx, sy, poolR);
-        pg.addColorStop(0, hexA(e.color, 0.28 + 0.12 * pulse));
+        pg.addColorStop(0, hexA(beamCol, (isSealedHidden ? 0.12 : 0.28) + 0.10 * pulse));
         pg.addColorStop(0.5, hexA(e.color, 0.12));
         pg.addColorStop(1, hexA(e.color, 0));
         ctx.fillStyle = pg;
@@ -2189,9 +2190,12 @@
           ctx.lineWidth = 3.4;
           ctx.lineJoin = 'round';
           ctx.strokeStyle = 'rgba(18,12,4,0.92)';
-          ctx.strokeText('EXIT', lx, ly);
-          ctx.fillStyle = '#ffe9a8';
-          ctx.fillText('EXIT', lx, ly);
+          const pillTxt = e.type === 'stairs_down' ? 'STAIRS DOWN'
+            : (e.type === 'stairs_up' ? 'STAIRS UP'
+            : (e.type === 'hidden_exit' ? (isSealedHidden ? 'SEALED EXIT' : 'HIDDEN EXIT') : 'EXIT'));
+          ctx.strokeText(pillTxt, lx, ly);
+          ctx.fillStyle = isSealedHidden ? '#a8b8b0' : (e.color || '#ffe9a8');
+          ctx.fillText(pillTxt, lx, ly);
           ctx.restore();
         }
       }

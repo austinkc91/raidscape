@@ -2180,12 +2180,16 @@
     }
     const hpStr = info.hp + ' / ' + info.maxHp;
     const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + (info.affixTitle || '');
-    if (key === cache.targetKey) return;
-    cache.targetKey = key;
+    const phaseKey = info.boss && info.bossMaxPhases > 1 ? ('|p' + info.bossPhase) : '';
+    const fullKey = key + phaseKey;
+    if (fullKey === cache.targetKey) return;
+    cache.targetKey = fullKey;
     el.targetBar.classList.remove('hidden');
     el.tbName.textContent = info.name;
-    el.tbRank.textContent = info.rankLabel ? info.rankLabel.toUpperCase() : '';
-    el.tbRank.style.display = info.rankLabel ? '' : 'none';
+    const phaseLabel = (info.boss && info.bossMaxPhases > 1) ? (' · P' + info.bossPhase + '/' + info.bossMaxPhases) : '';
+    const rText = (info.rankLabel ? info.rankLabel.toUpperCase() : '') + phaseLabel;
+    el.tbRank.textContent = rText;
+    el.tbRank.style.display = rText ? '' : 'none';
     el.tbHp.textContent = hpStr;
     el.tbFill.style.transform = 'scaleX(' + info.frac.toFixed(3) + ')';
     el.tbFrame.style.setProperty('--tc', info.rankColor || '#f1e7cf');
@@ -2583,10 +2587,25 @@
       const baseName = String(def.short || world.name || 'DUNGEON').toUpperCase();
       const room = world.roomAt ? world.roomAt(player.x, player.y) : null;
       zoneText = room && room.short ? baseName + ' · ' + room.short.toUpperCase() : baseName;
-      const exit = world.exit || { x: world.w / 2, y: world.h - 135, r: 70 };
-      const dExit = Math.hypot(exit.x - player.x, exit.y - player.y);
-      const exitM = Math.max(0, Math.round((dExit - (exit.r || 70)) * CFG.metersPerPx));
-      zoneDist = exitM <= 2 ? 'AT EXIT' : 'EXIT ' + exitM + ' m';
+      const fl = world.floorIndex || 1;
+      const maxFl = world.maxFloors || 1;
+      const flTag = maxFl > 1 ? ('F' + fl + '/' + maxFl + ' · ') : '';
+      if (world.isBottomFloor && world.hiddenExit && !world.hiddenExit.sealed) {
+        const he = world.hiddenExit;
+        const dHe = Math.hypot(he.x - player.x, he.y - player.y);
+        const heM = Math.max(0, Math.round((dHe - (he.r || 66)) * CFG.metersPerPx));
+        zoneDist = flTag + (heM <= 2 ? 'HIDDEN EXIT' : 'ESCAPE ' + heM + ' m');
+      } else if (fl > 1 && world.stairsUp) {
+        const su = world.stairsUp;
+        const dSu = Math.hypot(su.x - player.x, su.y - player.y);
+        const suM = Math.max(0, Math.round((dSu - (su.r || 70)) * CFG.metersPerPx));
+        zoneDist = flTag + (suM <= 2 ? 'STAIRS UP' : 'UP ' + suM + ' m');
+      } else {
+        const exit = world.exit || { x: world.w / 2, y: world.h - 135, r: 70 };
+        const dExit = Math.hypot(exit.x - player.x, exit.y - player.y);
+        const exitM = Math.max(0, Math.round((dExit - (exit.r || 70)) * CFG.metersPerPx));
+        zoneDist = flTag + (exitM <= 2 ? 'AT EXIT' : 'EXIT ' + exitM + ' m');
+      }
       zoneMode = 'dungeon';
     } else {
       // Nearest open extraction line under the timer. Sealed late portals are
@@ -2823,7 +2842,15 @@
             let text;
             if (isPortal) {
               if (near.portalKind === 'exit') text = 'LEAVE ' + (String(dungeonShort || 'THE DUNGEON').toUpperCase());
-              else text = 'ENTER ' + near.name.toUpperCase();
+              else if (near.portalKind === 'stairs_down') text = 'DESCEND TO FLOOR ' + (near.targetFloor || 2);
+              else if (near.portalKind === 'stairs_up') text = 'ASCEND TO FLOOR ' + (near.targetFloor || 1);
+              else if (near.portalKind === 'hidden_exit') text = near.sealed ? 'HIDDEN EXIT · SLAY BOSS' : 'EXTRACT VIA HIDDEN EXIT';
+              else if (near.raidKey) {
+                const kDef = RS.ITEMS && RS.ITEMS[near.raidKey];
+                const kName = kDef ? kDef.name.toUpperCase() : 'RAID KEY';
+                const hasRk = lootSys && lootSys.inv && lootSys.inv.countOf(near.raidKey) > 0;
+                text = hasRk ? ('UNLOCK ' + near.name.toUpperCase()) : ('LOCKED · NEED ' + kName);
+              } else text = 'ENTER ' + near.name.toUpperCase();
             } else if (near.cursedShrine && !near.shrineActivated) text = 'AWAKEN CURSED SHRINE';
             else if (isJournal) text = 'READ ' + near.name.toUpperCase();
             else if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
@@ -2859,7 +2886,16 @@
           el.interactBtn.classList.toggle('portal', !!(btnKey && isPortal));
           if (btnKey && el.interactLabel) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
-            else if (isPortal) el.interactLabel.textContent = near.portalKind === 'exit' ? 'EXIT' : 'ENTER';
+            else if (isPortal) {
+              if (near.portalKind === 'exit') el.interactLabel.textContent = 'EXIT';
+              else if (near.portalKind === 'stairs_down') el.interactLabel.textContent = 'DESCEND';
+              else if (near.portalKind === 'stairs_up') el.interactLabel.textContent = 'ASCEND';
+              else if (near.portalKind === 'hidden_exit') el.interactLabel.textContent = near.sealed ? 'SEALED' : 'EXTRACT';
+              else if (near.raidKey) {
+                const hasRk = lootSys && lootSys.inv && lootSys.inv.countOf(near.raidKey) > 0;
+                el.interactLabel.textContent = hasRk ? 'RAID' : 'LOCKED';
+              } else el.interactLabel.textContent = 'ENTER';
+            }
             else if (isJournal) el.interactLabel.textContent = 'READ';
             else if (locked && hasKey) el.interactLabel.textContent = 'UNLOCK';
             else if (locked) el.interactLabel.textContent = 'LOCKED';

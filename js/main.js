@@ -294,6 +294,9 @@
     };
     lootSys.onEnterDungeon = function (con) { enterDungeon(con); };
     lootSys.onExitDungeon = function (con) { exitDungeon(con); };
+    lootSys.onDescendDungeon = function (con) { changeDungeonFloor(1); };
+    lootSys.onAscendDungeon = function (con) { changeDungeonFloor(-1); };
+    lootSys.onHiddenExitDungeon = function (con) { useHiddenExit(con); };
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
     };
@@ -407,18 +410,44 @@
     // if the player entered via a debug/staging hook that skipped the overworld
     // proximity update.
     const caveDisc = RS.Discovery ? RS.Discovery.markCave(overworld, def.id) : null;
-    let session = dungeonSessions[def.id];
-    if (!session) {
-      const seed = ((overworld.seed ^ 0x7f3a11c5) >>> 0) || 1;
-      const dWorld = RS.Dungeons.createWorld(def, overworld, seed);
-      session = {
-        id: def.id, def: def, world: dWorld,
-        enemies: [], camps: [], spawned: false,
-        zone: dWorld.zone, tier: dWorld.tier,
-        rng: U.mulberry32(((dWorld.seed ^ 0x51ed270b) >>> 0) || 1),
+    let root = dungeonSessions[def.id];
+    if (!root) {
+      root = {
+        id: def.id, def: def, unlocked: !def.raidKey,
+        floors: {}, currentFloor: 1,
+        baseSeed: ((overworld.seed ^ 0x7f3a11c5) >>> 0) || 1,
       };
-      dungeonSessions[def.id] = session;
+      dungeonSessions[def.id] = root;
     }
+    // Endgame Raid Key gate: requires 1 matching Raid Key in the raider's pack.
+    if (def.raidKey && !root.unlocked) {
+      const keyDef = RS.ITEMS && RS.ITEMS[def.raidKey];
+      const keyName = keyDef ? keyDef.name : def.raidKey;
+      const haveKey = lootSys && lootSys.inv ? lootSys.inv.countOf(def.raidKey) : 0;
+      if (haveKey <= 0) {
+        RS.Audio.deny();
+        RS.Render.spawnFloat('LOCKED — NEEDS ' + keyName.toUpperCase(), player.x, player.y - 54, '#ff7b8a', 14);
+        RS.UI.showHint(def.name + ' requires a ' + keyName + ' (drop from deep dungeon bosses or craft at Camp).', 5);
+        return false;
+      }
+      lootSys.inv.remove(def.raidKey, 1);
+      root.unlocked = true;
+      RS.Render.spawnFloat('UNLOCKED WITH ' + keyName.toUpperCase(), player.x, player.y - 54, def.glow || '#ffcf40', 15);
+    }
+    function getFloorSession(rt, fl) {
+      if (!rt.floors[fl]) {
+        const dWorld = RS.Dungeons.createWorld(rt.def, overworld, rt.baseSeed, fl);
+        rt.floors[fl] = {
+          id: rt.def.id, def: rt.def, floorIndex: fl, root: rt, world: dWorld,
+          enemies: [], camps: [], spawned: false,
+          zone: dWorld.zone, tier: dWorld.tier,
+          rng: U.mulberry32(((dWorld.seed ^ 0x51ed270b) >>> 0) || 1),
+        };
+      }
+      return rt.floors[fl];
+    }
+    root.currentFloor = 1;
+    const session = getFloorSession(root, 1);
     dungeonSession = session;
 
     world = session.world;
@@ -473,7 +502,11 @@
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
     RS.Audio.dungeonEnter();
-    RS.UI.showHint('Entered ' + def.name + ' — clear the guard hall, vault gallery and boss sanctum, watch the floor traps, then leave by the exit gate', 6);
+    const maxF = session.world.maxFloors || 1;
+    const floorMsg = maxF > 1
+      ? ('Entered ' + def.name + ' (Floor 1/' + maxF + ') — descend to Floor ' + maxF + ' for the boss & Hidden Exit, or return to Floor 1 to leave.')
+      : ('Entered ' + def.name + ' — clear the guard hall, vault gallery and boss sanctum, watch the floor traps, then leave by the exit gate');
+    RS.UI.showHint(floorMsg, 6);
     if (caveDisc && RS.UI.showDiscovery) {
       // Queued behind the dungeon-entry hint so the OSRS discovery banner
       // appears once the hint expires, with its Agility XP already banked.
@@ -482,6 +515,98 @@
     }
     RS.UI.resetCache();
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    return true;
+  }
+
+  // Step down or up between floors inside a multi-floor dungeon or tower.
+  function changeDungeonFloor(delta) {
+    if (!state.insideDungeon || !dungeonSession || !dungeonSession.root || !overworld || !player || !combat || !lootSys) return false;
+    if (state.screen !== 'raid' || raid.state !== 'active') return false;
+    const root = dungeonSession.root;
+    const def = root.def;
+    const maxF = Math.max(1, def.floors || 1);
+    const nextF = Math.max(1, Math.min(maxF, (root.currentFloor || 1) + delta));
+    if (nextF === root.currentFloor) return false;
+
+    // Park current floor enemies calmly before switching floors.
+    if (dungeonSession.enemies) {
+      for (let i = 0; i < dungeonSession.enemies.length; i++) {
+        const e = dungeonSession.enemies[i];
+        if (e.alive && !e.removed && e.giveUpAndReturn) e.giveUpAndReturn();
+      }
+    }
+
+    if (!root.floors[nextF]) {
+      const dWorld = RS.Dungeons.createWorld(def, overworld, root.baseSeed, nextF);
+      root.floors[nextF] = {
+        id: def.id, def: def, floorIndex: nextF, root: root, world: dWorld,
+        enemies: [], camps: [], spawned: false,
+        zone: dWorld.zone, tier: dWorld.tier,
+        rng: U.mulberry32(((dWorld.seed ^ 0x51ed270b) >>> 0) || 1),
+      };
+    }
+    root.currentFloor = nextF;
+    const nextSession = root.floors[nextF];
+    dungeonSession = nextSession;
+
+    world = nextSession.world;
+    api.world = world;
+    combat.enterDungeonWorld(nextSession, overworld);
+    lootSys.setWorld(nextSession.world);
+    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(nextSession.world);
+
+    // Descending lands at the south spawn facing north; ascending lands just south of the north stairs facing south.
+    if (delta > 0) {
+      player.x = world.spawn.x;
+      player.y = world.spawn.y;
+      player.angle = -Math.PI / 2;
+      player.targetAngle = -Math.PI / 2;
+      state.roomId = 'hall';
+    } else {
+      const sd = world.stairsDown || { x: 1200, y: 455 };
+      player.x = sd.x;
+      player.y = sd.y + 85;
+      player.angle = Math.PI / 2;
+      player.targetAngle = Math.PI / 2;
+      state.roomId = 'sanctum';
+    }
+    player.vx = 0; player.vy = 0;
+    resetInputKeepKeys();
+    raid._px = player.x;
+    raid._py = player.y;
+    camera.snap(player.x, player.y);
+    camera.clampTo(world, W, H);
+
+    RS.Render.resetParticles();
+    RS.Render.burstEmbers(player.x, player.y - 24, 16);
+    const label = def.short.toUpperCase() + ' — FLOOR ' + nextF + '/' + maxF;
+    RS.Render.spawnFloat(label, player.x, player.y - 70, def.glow || '#ff9a5c', 17);
+    if (delta > 0) RS.Audio.dungeonEnter(); else RS.Audio.dungeonExit();
+    if (world.isBottomFloor) {
+      RS.UI.showHint(def.name + ' Floor ' + nextF + '/' + maxF + ' (Bottom) — slay the Sanctum boss to unseal the Hidden Exit!', 5.5);
+    } else {
+      RS.UI.showHint(def.name + ' Floor ' + nextF + '/' + maxF + ' — tougher foes, richer chests. Extraction is only on Floor 1 or the bottom Hidden Exit.', 5);
+    }
+    RS.UI.resetCache();
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    return true;
+  }
+
+  // Extract straight out of the raid via the bottom floor's Hidden Exit once unsealed.
+  function useHiddenExit(con) {
+    if (!state.insideDungeon || !world || !raid || raid.state !== 'active') return false;
+    if (con && con.sealed) {
+      RS.Audio.deny();
+      RS.Render.spawnFloat('SEALED — SLAY THE BOSS', player.x, player.y - 54, '#ff9a5c', 15);
+      RS.UI.showHint('The Hidden Exit is sealed! Defeat the Sanctum boss to open it.', 4.5);
+      return false;
+    }
+    RS.Render.burstEmbers(player.x, player.y - 24, 24);
+    RS.Render.spawnFloat('EXTRACTED VIA HIDDEN EXIT!', player.x, player.y - 70, '#6dffb3', 18);
+    raid.state = 'extracted';
+    raid.outcome = 'extracted';
+    raid.zone = { name: (world.name || 'Dungeon') + ' Hidden Exit' };
+    finishRaid();
     return true;
   }
 
