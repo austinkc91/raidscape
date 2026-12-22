@@ -13028,8 +13028,13 @@
       trapSpikes: makeDynMesh(s3d, TRAP_GEO.spikes, lambertVC, 32, { castShadow: false }),
       nodes: {
         ore: makeDynMesh(s3d, NODE_GEO.ore, lambertVC, 140, { castShadow: true }),
+        ore_mithril: makeDynMesh(s3d, NODE_GEO.ore, lambertVC, 96, { castShadow: true }),
+        ore_runite: makeDynMesh(s3d, NODE_GEO.ore, lambertVC, 96, { castShadow: true }),
         scrap: makeDynMesh(s3d, NODE_GEO.scrap, lambertVC, 140, { castShadow: true }),
         wood: makeDynMesh(s3d, NODE_GEO.wood, lambertVC, 140, { castShadow: true }),
+        wood_willow: makeDynMesh(s3d, NODE_GEO.wood, lambertVC, 96, { castShadow: true }),
+        wood_yew: makeDynMesh(s3d, NODE_GEO.wood, lambertVC, 96, { castShadow: true }),
+        wood_magic: makeDynMesh(s3d, NODE_GEO.wood, lambertVC, 64, { castShadow: true }),
         herb: makeDynMesh(s3d, NODE_GEO.herb, lambertVC, 140, { castShadow: true }),
         fish: makeDynMesh(s3d, NODE_GEO.fish, lambertVC, 140, { castShadow: true })
       }
@@ -13092,10 +13097,19 @@
         });
       }
 
-      // Home-grown gathering-node models (fx/node_<type>) swapped into dyn.nodes.
+      // Home-grown gathering-node models (dedicated Blender nature veins, trees,
+      // herb patches and fishing spots) swapped into dyn.nodes.
       const nodeModelIds = {
-        ore: 'fx/node_ore', scrap: 'fx/node_scrap', wood: 'fx/node_wood',
-        herb: 'fx/node_herb', fish: 'fx/node_fish'
+        ore: 'nature/ore_iron',
+        ore_mithril: 'nature/ore_mithril',
+        ore_runite: 'nature/ore_runite',
+        scrap: 'fx/node_scrap',
+        wood: 'fx/node_wood',
+        wood_willow: 'nature/tree_willow',
+        wood_yew: 'nature/tree_yew',
+        wood_magic: 'nature/tree_magic',
+        herb: 'nature/herb_patch',
+        fish: 'nature/fishing_spot'
       };
       const nodeTypes = Object.keys(nodeModelIds);
       for (let ni = 0; ni < nodeTypes.length; ni++) {
@@ -13399,6 +13413,15 @@
     'nature/tree_pine': 'nature/tree_pine.glb',
     'nature/tree_pine2': 'nature/tree_pine2.glb',
     'nature/tree_oak': 'nature/tree_oak.glb',
+    'nature/tree_willow': 'nature/tree_willow.glb',
+    'nature/tree_yew': 'nature/tree_yew.glb',
+    'nature/tree_magic': 'nature/tree_magic.glb',
+    'nature/ore_iron': 'nature/ore_iron.glb',
+    'nature/ore_mithril': 'nature/ore_mithril.glb',
+    'nature/ore_runite': 'nature/ore_runite.glb',
+    'nature/herb_patch': 'nature/herb_patch.glb',
+    'nature/fishing_pier': 'nature/fishing_pier.glb',
+    'nature/fishing_spot': 'nature/fishing_spot.glb',
     'nature/tree_dead': 'nature/tree_dead.glb',
     'nature/tree_dead_giant': 'nature/tree_dead_giant.glb',
     'nature/boulder': 'nature/boulder.glb',
@@ -13655,7 +13678,10 @@
   const PROP_MODELS = {
     'props/tree-pine':       { model: 'nature/tree_pine',  sway: { start: 0.42, amp: 14 }, canopy: { y: 0.600, r: 1.098 } },
     'props/tree-pine-2':     { model: 'nature/tree_pine2', sway: { start: 0.42, amp: 14 }, canopy: { y: 0.611, r: 1.121 } },
-    'props/tree-oak':        { model: 'nature/tree_oak',   sway: { start: 0.45, amp: 10 }, canopy: { y: 0.674, r: 0.912 } },
+    'props/tree-oak':        { model: 'nature/tree_oak',    sway: { start: 0.45, amp: 10 }, canopy: { y: 0.640, r: 0.920 } },
+    'props/tree-willow':     { model: 'nature/tree_willow', sway: { start: 0.34, amp: 14 }, canopy: { y: 0.644, r: 0.960 } },
+    'props/tree-yew':        { model: 'nature/tree_yew',    sway: { start: 0.44, amp: 9 },  canopy: { y: 0.636, r: 0.890 } },
+    'props/tree-magic':      { model: 'nature/tree_magic',  sway: { start: 0.42, amp: 11 }, canopy: { y: 0.636, r: 0.930 } },
     'props/tree-dead':       { model: 'nature/tree_dead',  sway: { start: 0.46, amp: 9 },  canopy: { y: 0.845, r: 1.341 } },
     'props/tree-dead-giant': { model: 'nature/tree_dead_giant', sway: { start: 0.52, amp: 10 }, canopy: { y: 0.859, r: 1.209 } },
     'props/rocks-mossy-boulders': { model: 'nature/boulder' },
@@ -13720,6 +13746,7 @@
     'props/hay-bale':            { model: 'props/hay_bale' },
     'props/trough':              { model: 'props/trough' },
     'props/fishing-dock':        { model: 'props/fishing_dock' },
+    'props/fishing-pier':        { model: 'nature/fishing_pier' },
     'props/shrine':              { model: 'props/shrine' },
     'props/signal-fire':         { model: 'props/signal_fire' },
     'props/campfire-stone-ring': { model: 'props/campfire' },
@@ -16471,7 +16498,9 @@
 
   // Harvest-node glow colours (shared with the 2D overlay FX).
   const NODE_FX_COLOR = {
-    ore: '#ffcf6a', scrap: '#9fd0ff', wood: '#e6c47c', herb: '#a6f28a', fish: '#7fd8ff'
+    ore: '#ffcf6a', ore_mithril: '#70a8ff', ore_runite: '#4af2e8',
+    scrap: '#9fd0ff', wood: '#e6c47c', wood_willow: '#b6eb7a', wood_yew: '#6cd98a', wood_magic: '#66d9ff',
+    herb: '#a6f28a', fish: '#7fd8ff'
   };
 
   // Critically-damped spring used to swing chest lids open/closed.
@@ -16515,7 +16544,7 @@
       keycacheBase: 0, keycacheLid: 0, keyEmblem: 0,
       journalBase: 0, journalBook: 0, portal: 0
     };
-    const nodeCounts = { ore: 0, scrap: 0, wood: 0, herb: 0, fish: 0 };
+    const nodeCounts = { ore: 0, ore_mithril: 0, ore_runite: 0, scrap: 0, wood: 0, wood_willow: 0, wood_yew: 0, wood_magic: 0, herb: 0, fish: 0 };
     const itemCounts = {};
 
     for (let i = 0; i < cons.length; i++) {
@@ -16836,27 +16865,44 @@
       }
     }
 
-    // Harvest nodes.
+    // Harvest nodes (routed to tier-specific Blender nature/ore/tree GLBs).
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       if (!n || n.state === 'depleted') continue;
       const type = n.type;
-      const mesh = dyn.nodes[type] || dyn.nodes.scrap;
-      const idx = nodeCounts[type] !== undefined ? nodeCounts[type] : 0;
-      if (idx >= mesh.instanceMatrix.count) continue;
-      nodeCounts[type] = idx + 1;
-      const h = indoor ? 0 : this.meshHeightRaw(n.x, n.y);
+      const tier = n.nodeTier || 1;
       const seed = n.seed || 0;
+      let meshKey = type;
+      let baseScale = 1.0;
+      if (type === 'ore') {
+        meshKey = tier >= 3 ? 'ore_runite' : (tier === 2 ? 'ore_mithril' : 'ore');
+      } else if (type === 'wood') {
+        if (tier >= 4 || (tier === 3 && (seed % 5 === 0))) {
+          meshKey = 'wood_magic';
+          baseScale = 0.25;
+        } else if (tier === 3) {
+          meshKey = 'wood_yew';
+          baseScale = 0.25;
+        } else if (tier === 2) {
+          meshKey = 'wood_willow';
+          baseScale = 0.27;
+        }
+      }
+      const mesh = dyn.nodes[meshKey] || dyn.nodes[type] || dyn.nodes.scrap;
+      const idx = nodeCounts[meshKey] !== undefined ? nodeCounts[meshKey] : 0;
+      if (idx >= mesh.instanceMatrix.count) continue;
+      nodeCounts[meshKey] = idx + 1;
+      const h = indoor ? 0 : this.meshHeightRaw(n.x, n.y);
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.0 + seed * 0.002);
       const searching = !!(search && search.c === n);
       const pop = Math.max(0, Math.min(1, n.popT || 0));
-      const s = 1.0 * (1 + 0.04 * pulse + 0.12 * pop);
-      const ry = seed * 0.001 + 0.06 * Math.sin(time * 0.9 + seed * 0.001);
+      const s = baseScale * (1 + 0.04 * pulse + 0.12 * pop);
+      const ry = seed * 0.001 + (baseScale < 0.5 ? 0.015 : 0.06) * Math.sin(time * 0.9 + seed * 0.001);
       setInstMat(mesh, idx, n.x, h, n.y, 0, ry, 0, s, s, s);
       mesh.setColorAt(idx, _white);
       const dCam = cam ? Math.hypot(n.x - camX, n.y - camY) : 0;
       if (dCam < 1300) {
-        const col = NODE_FX_COLOR[type] || '#ffd166';
+        const col = NODE_FX_COLOR[meshKey] || NODE_FX_COLOR[type] || '#ffd166';
         const glowR = (type === 'fish' ? 58 : 68) + 10 * pulse;
         this.pushGlow(n.x, h + 2.2, n.y, glowR, col, 0.16 + 0.08 * pulse + (searching ? 0.16 : 0));
         if (searching) {
