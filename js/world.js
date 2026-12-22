@@ -824,6 +824,7 @@
     this._buildProps(seed);
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
+    if (RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
     this._buildShadowIndex();
     this._buildMinimap();
   }
@@ -979,6 +980,13 @@
       if (fieldRectContains(fields[i], x, y, pad + 20)) return true;
     }
     if (creekBankNear(x, y, pad)) return true;
+    const advPois = (RS.WorldPois && RS.WorldPois.list) || [];
+    for (let i = 0; i < advPois.length; i++) {
+      const ap = advPois[i];
+      const rr = (ap.clearR || 220) + pad;
+      const dx = x - ap.x, dy = y - ap.y;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
     return false;
   };
 
@@ -2672,6 +2680,7 @@
     if (RS.WorldDensity && RS.WorldDensity.build) RS.WorldDensity.build(this, seed);
     if (RS.WorldBiomes && RS.WorldBiomes.build) RS.WorldBiomes.build(this, seed);
     if (RS.WorldRiskLayout && RS.WorldRiskLayout.build) RS.WorldRiskLayout.build(this, seed);
+    if (RS.WorldPois && RS.WorldPois.build) RS.WorldPois.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};

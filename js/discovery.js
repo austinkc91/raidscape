@@ -11,13 +11,14 @@
   const CATS = {
     biome:      { label: 'Biome',         icon: 'disc_biome',      xp: 60,  coins: 80,  color: '#9fdc8a' },
     landmark:   { label: 'Landmark',      icon: 'disc_landmark',   xp: 75,  coins: 100, color: '#ffcf6b' },
+    poi:        { label: 'Adventure POI', icon: 'disc_landmark',   xp: 100, coins: 150, color: '#ffd98a' },
     pass:       { label: 'Mountain Pass', icon: 'disc_landmark',   xp: 90,  coins: 150, color: '#d6ecff' },
     village:    { label: 'Village',       icon: 'disc_village',    xp: 110, coins: 150, color: '#ffd166' },
     lair:       { label: 'Boss Lair',     icon: 'disc_lair',       xp: 100, coins: 180, color: '#ff8a5c' },
     cave:       { label: 'Cave Entrance', icon: 'disc_cave',       xp: 70,  coins: 120, color: '#b9a0ff' },
     extraction: { label: 'Extraction',    icon: 'disc_extraction', xp: 50,  coins: 75,  color: '#8fe4a0' },
   };
-  const CAT_ORDER = ['biome', 'village', 'pass', 'landmark', 'cave', 'lair', 'extraction'];
+  const CAT_ORDER = ['biome', 'village', 'pass', 'landmark', 'poi', 'cave', 'lair', 'extraction'];
 
   // Compact labels used on the tiny minimap. The full atlas shows full names.
   const LANDMARK_SHORT = {
@@ -104,6 +105,20 @@
         x: l.x, y: l.y, r: Math.max(120, l.clearR || 220), icon: CATS.landmark.icon,
         color: l.glow || LANDMARK_COLOR[l.kind] || CATS.landmark.color,
         xp: CATS.landmark.xp, detect: 'circle', ref: l,
+      });
+    }
+
+    const advPois = (RS.WorldPois && RS.WorldPois.list) ? RS.WorldPois.list : [];
+    for (let i = 0; i < advPois.length; i++) {
+      const ap = advPois[i];
+      if (!ap || !ap.id) continue;
+      out.push({
+        key: 'poi:' + ap.id, kind: 'poi', id: ap.id, regionId: regionId,
+        name: ap.name || ap.id, short: ap.short || ap.name || ap.id,
+        x: ap.x, y: ap.y, r: Math.max(150, ap.clearR || 220), icon: CATS.poi.icon,
+        color: ap.color || CATS.poi.color,
+        xp: ap.xp || CATS.poi.xp, coins: ap.coins || CATS.poi.coins,
+        detect: 'circle', ref: ap,
       });
     }
 
@@ -278,6 +293,7 @@
         announce(entry, player, !!deferFirst || out.length > 1);
       }
     }
+    if (RS.WorldPois && RS.WorldPois.updateEncounters) RS.WorldPois.updateEncounters(world, player, state);
     return out || NO_UPDATES;
   }
 
@@ -382,6 +398,14 @@
       ctx.lineTo(18.4, 19.6); ctx.lineTo(5.6, 19.6); ctx.closePath();
       ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
       ctx.beginPath(); ctx.arc(12, 15.4, 1.5, 0, TAU); ctx.fill();
+    } else if (kind === 'poi') {
+      // compass star / ruin relic
+      ctx.beginPath();
+      ctx.moveTo(12, 3.2); ctx.lineTo(14.6, 9.4); ctx.lineTo(20.8, 12);
+      ctx.lineTo(14.6, 14.6); ctx.lineTo(12, 20.8); ctx.lineTo(9.4, 14.6);
+      ctx.lineTo(3.2, 12); ctx.lineTo(9.4, 9.4); ctx.closePath();
+      ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, 12, 2.2, 0, TAU); ctx.fill();
     } else {
       // extraction portal
       ctx.beginPath(); ctx.arc(12, 12, 5.3, 0, TAU); ctx.stroke();
@@ -837,7 +861,7 @@
       const p = discovered[i];
       const px = x0 + p.x * s, py = y0 + p.y * s;
       const cur = p.kind === 'biome' ? (curBiome && curBiome.id === p.biomeId) : (p.kind === 'village' && curTownId === p.id);
-      if (p.kind === 'biome' || p.kind === 'village' || p.kind === 'landmark' || p.kind === 'cave') {
+      if (p.kind === 'biome' || p.kind === 'village' || p.kind === 'landmark' || p.kind === 'poi' || p.kind === 'cave') {
         const r = p.kind === 'biome' ? 5.6 : (p.kind === 'village' ? 5.3 : 4.7);
         drawBadge(c, px, py, r, p.color, p.kind, { badgeLine: 1.25, glyphColor: '#fff6dc' });
         occupied.push({ x: px - r - 0.6, y: py - r - 0.6, w: r * 2 + 1.2, h: r * 2 + 1.2 });
