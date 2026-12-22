@@ -9707,7 +9707,15 @@
     wolf_matriarch:    { h: 74,  hover: 0,  cap: 24 },
     dread_archon:      { h: 152, hover: 0,  cap: 8 },
     obsidian_behemoth: { h: 168, hover: 0,  cap: 8 },
-    abyssal_sovereign: { h: 148, hover: 16, cap: 8 }
+    abyssal_sovereign: { h: 148, hover: 16, cap: 8 },
+    mob_goblin:        { h: 56,  hover: 0,  cap: 400 },
+    mob_skeleton:      { h: 70,  hover: 0,  cap: 400 },
+    mob_bandit:        { h: 76,  hover: 0,  cap: 300 },
+    mob_wolf:          { h: 58,  hover: 0,  cap: 200 },
+    mob_troll:         { h: 96,  hover: 0,  cap: 200 },
+    mob_frost_giant:   { h: 112, hover: 0,  cap: 120 },
+    mob_wraith:        { h: 80,  hover: 13, cap: 300 },
+    mob_dark_knight:   { h: 84,  hover: 0,  cap: 200 }
   };
   const ENEMY_RIGS = {};
   const ENEMY_TELEGRAPH_COLORS = {
@@ -13506,8 +13514,31 @@
   const ENEMY_GLB_KINDS = [
     'skeleton', 'zombie', 'goblin', 'spider', 'raider', 'wraith', 'cultist',
     'golem', 'lich', 'goblin_warlord', 'elder_treant', 'wolf_matriarch',
-    'dread_archon', 'obsidian_behemoth', 'abyssal_sovereign'
+    'dread_archon', 'obsidian_behemoth', 'abyssal_sovereign',
+    'mob_goblin', 'mob_skeleton', 'mob_bandit', 'mob_wolf',
+    'mob_troll', 'mob_frost_giant', 'mob_wraith', 'mob_dark_knight'
   ];
+  function enemyGlbModelKey(e) {
+    if (!e || !e.kind) return null;
+    const k = e.kind;
+    if (k.indexOf('mob_') === 0) return k;
+    if (k === 'goblin') return 'mob_goblin';
+    if (k === 'skeleton') return 'mob_skeleton';
+    if (k === 'raider') return 'mob_bandit';
+    if (k === 'wraith') return 'mob_wraith';
+    if (k === 'wolf' || k === 'wolf_matriarch') return 'mob_wolf';
+    if (k === 'golem') {
+      const nm = (e.name || (e.def && e.def.name) || '');
+      const isFrost = e.regionId === 'frostpeak' || nm.indexOf('Frost') >= 0 || (e.zoneTier && e.zoneTier.tier >= 3);
+      return isFrost ? 'mob_frost_giant' : 'mob_troll';
+    }
+    if (k === 'cultist') {
+      const nm = (e.name || (e.def && e.def.name) || '');
+      const isKnight = !!(e.elite || e.champion || e.worldBoss || nm.indexOf('Dreadknight') >= 0 || (e.zoneTier && e.zoneTier.tier >= 2));
+      return isKnight ? 'mob_dark_knight' : 'cultist';
+    }
+    return k;
+  }
   const ENEMY_GLB_MAX = {
     lich: 8, goblin_warlord: 8, elder_treant: 8, wolf_matriarch: 8,
     dread_archon: 4, obsidian_behemoth: 4, abyssal_sovereign: 4
@@ -13587,10 +13618,13 @@
         obj.receiveShadow = false;
         if (obj.isSkinnedMesh) obj.frustumCulled = false;
         const src = obj.material;
+        const hasVCol = !!(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color);
         if (Array.isArray(src)) {
-          obj.material = src.map(function (m) { return enemyCloneMaterial(m, matMap, mats); });
+          obj.material = src.map(function (m) { const cm = enemyCloneMaterial(m, matMap, mats); if (cm && hasVCol) cm.vertexColors = true; return cm; });
         } else if (src) {
-          obj.material = enemyCloneMaterial(src, matMap, mats);
+          const cm = enemyCloneMaterial(src, matMap, mats);
+          if (cm && hasVCol) cm.vertexColors = true;
+          obj.material = cm;
         }
       }
     });
@@ -13909,6 +13943,15 @@
     'enemies/dread_archon': 'enemies/dread_archon.glb',
     'enemies/obsidian_behemoth': 'enemies/obsidian_behemoth.glb',
     'enemies/abyssal_sovereign': 'enemies/abyssal_sovereign.glb',
+    // Home-grown AAA sculpted monster pack (tools/blender/rs_monster_pack.py)
+    'enemies/mob_goblin': 'enemies/mob_goblin.glb',
+    'enemies/mob_skeleton': 'enemies/mob_skeleton.glb',
+    'enemies/mob_bandit': 'enemies/mob_bandit.glb',
+    'enemies/mob_wolf': 'enemies/mob_wolf.glb',
+    'enemies/mob_troll': 'enemies/mob_troll.glb',
+    'enemies/mob_frost_giant': 'enemies/mob_frost_giant.glb',
+    'enemies/mob_wraith': 'enemies/mob_wraith.glb',
+    'enemies/mob_dark_knight': 'enemies/mob_dark_knight.glb',
     // Home-grown FX, loot silhouettes and gathering-node models
     // (tools/blender/rs_fx_models.py; fx/fx_atlas.png + fx/fx_normal.png).
     // Merged with keepOrigin so authored FX origins (0,0,0) and grounded loot stay in place.
@@ -16262,7 +16305,7 @@
       // Home-grown GLB rig path. While the model is loading/failed or the
       // per-kind pool is at its cap, fall through to the instanced hand-built
       // rig below.
-      const pool = ensureEnemyGlbPool(this, e.kind);
+      const pool = ensureEnemyGlbPool(this, enemyGlbModelKey(e) || e.kind);
       if (pool.ready) {
         const grig = this._acquireEnemyGlbRig(pool, e);
         if (grig) {

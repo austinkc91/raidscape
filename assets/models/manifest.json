@@ -228,17 +228,17 @@
         "min": [
           -33.27,
           -9.2,
-          0.0
+          0
         ],
         "max": [
           33.27,
           9.2,
-          34.0
+          34
         ],
         "size": [
           66.54,
           18.4,
-          34.0
+          34
         ]
       }
     },
@@ -252,17 +252,17 @@
         "min": [
           -16.33,
           -17.2,
-          0.0
+          0
         ],
         "max": [
           16.33,
           17.2,
-          38.0
+          38
         ],
         "size": [
           32.66,
           34.39,
-          38.0
+          38
         ]
       }
     },
@@ -276,17 +276,17 @@
         "min": [
           -18.99,
           -26.83,
-          0.0
+          0
         ],
         "max": [
           18.99,
           26.83,
-          58.0
+          58
         ],
         "size": [
           37.98,
           53.66,
-          58.0
+          58
         ]
       }
     },
@@ -300,17 +300,17 @@
         "min": [
           -14.47,
           -14.15,
-          0.0
+          0
         ],
         "max": [
           14.47,
           14.15,
-          44.0
+          44
         ],
         "size": [
           28.95,
           28.29,
-          44.0
+          44
         ]
       }
     },
@@ -324,17 +324,17 @@
         "min": [
           -23.11,
           -15.89,
-          0.0
+          0
         ],
         "max": [
           23.11,
           15.89,
-          64.0
+          64
         ],
         "size": [
           46.23,
           31.77,
-          64.0
+          64
         ]
       }
     },
@@ -348,17 +348,17 @@
         "min": [
           -24.31,
           -13.38,
-          0.0
+          0
         ],
         "max": [
           24.31,
           13.38,
-          64.0
+          64
         ],
         "size": [
           48.62,
           26.75,
-          64.0
+          64
         ]
       }
     },
@@ -372,17 +372,17 @@
         "min": [
           -12.92,
           -14.19,
-          0.0
+          0
         ],
         "max": [
           12.92,
           14.19,
-          66.0
+          66
         ],
         "size": [
           25.83,
           28.38,
-          66.0
+          66
         ]
       }
     },
@@ -396,17 +396,17 @@
         "min": [
           -25.94,
           -19.37,
-          0.0
+          0
         ],
         "max": [
           25.94,
           19.37,
-          68.0
+          68
         ],
         "size": [
           51.89,
           38.74,
-          68.0
+          68
         ]
       }
     }
@@ -443,9 +443,9 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 396.0,
-          "canopy_r": 118.0,
-          "height": 690.0
+          "canopy_y": 396,
+          "canopy_r": 118,
+          "height": 690
         }
       },
       {
@@ -474,7 +474,7 @@
         "meta": {
           "canopy_y": 398.32906388260915,
           "canopy_r": 97.92012768171219,
-          "height": 690.0
+          "height": 690
         }
       },
       {
@@ -501,9 +501,9 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 396.0,
-          "canopy_r": 218.0,
-          "height": 595.0
+          "canopy_y": 396,
+          "canopy_r": 218,
+          "height": 595
         }
       },
       {
@@ -588,7 +588,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 198.0
+          "height": 198
         }
       },
       {
@@ -603,7 +603,7 @@
         "bounds": {
           "min": [
             -18.4,
-            -1.0,
+            -1,
             -15.9
           ],
           "max": [
@@ -615,7 +615,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 18.0
+          "height": 18
         }
       },
       {
@@ -630,19 +630,19 @@
         "bounds": {
           "min": [
             -57.2,
-            -4.0,
+            -4,
             -47.1
           ],
           "max": [
-            50.0,
-            63.0,
+            50,
+            63,
             48.3
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 52.0
+          "height": 52
         }
       },
       {
@@ -657,7 +657,7 @@
         "bounds": {
           "min": [
             -187.4,
-            -17.0,
+            -17,
             -122.5
           ],
           "max": [
@@ -669,7 +669,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 298.0
+          "height": 298
         }
       },
       {
@@ -685,7 +685,7 @@
           "min": [
             -77.3,
             -3.6,
-            -19.0
+            -19
           ],
           "max": [
             82.6,
@@ -696,8 +696,8 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 54.0,
-          "length": 144.0
+          "height": 54,
+          "length": 144
         }
       },
       {
@@ -724,7 +724,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 63.0
+          "height": 63
         }
       },
       {
@@ -751,7 +751,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 63.0
+          "height": 63
         }
       },
       {
@@ -765,7 +765,7 @@
         "tris": 1996,
         "bounds": {
           "min": [
-            -24.0,
+            -24,
             0.3,
             -15.4
           ],
@@ -778,7 +778,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 49.0
+          "height": 49
         }
       },
       {
@@ -805,7 +805,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 40.0
+          "height": 40
         }
       },
       {
@@ -821,7 +821,7 @@
           "min": [
             -20.3,
             -1.6,
-            -17.0
+            -17
           ],
           "max": [
             20.8,
@@ -832,7 +832,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 40.0
+          "height": 40
         }
       },
       {
@@ -848,18 +848,18 @@
           "min": [
             -36.7,
             -2.5,
-            -34.0
+            -34
           ],
           "max": [
             41.9,
-            120.0,
+            120,
             30.6
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 101.0
+          "height": 101
         }
       },
       {
@@ -875,18 +875,18 @@
           "min": [
             -15.5,
             -1.2,
-            -17.0
+            -17
           ],
           "max": [
             19.1,
-            21.0,
+            21,
             18.2
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 32.0
+          "height": 32
         }
       },
       {
@@ -906,14 +906,14 @@
           ],
           "max": [
             27.8,
-            32.0,
+            32,
             26.4
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 46.0
+          "height": 46
         }
       },
       {
@@ -940,7 +940,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 40.0
+          "height": 40
         }
       },
       {
@@ -967,9 +967,9 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 315.0,
-          "canopy_r": 205.0,
-          "height": 505.0
+          "canopy_y": 315,
+          "canopy_r": 205,
+          "height": 505
         }
       },
       {
@@ -996,9 +996,9 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 392.0,
-          "canopy_r": 222.0,
-          "height": 605.0
+          "canopy_y": 392,
+          "canopy_r": 222,
+          "height": 605
         }
       },
       {
@@ -1017,7 +1017,7 @@
             -220.9
           ],
           "max": [
-            249.0,
+            249,
             622.4,
             250.4
           ]
@@ -1025,9 +1025,9 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 396.0,
-          "canopy_r": 224.0,
-          "height": 602.0
+          "canopy_y": 396,
+          "canopy_r": 224,
+          "height": 602
         }
       },
       {
@@ -1043,12 +1043,12 @@
           "min": [
             -36.5,
             0,
-            -33.0
+            -33
           ],
           "max": [
             34.2,
             56.4,
-            31.0
+            31
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
@@ -1191,7 +1191,7 @@
           "max": [
             28.7,
             34.4,
-            29.0
+            29
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
@@ -3476,7 +3476,7 @@
           "min": [
             -155.1,
             -1,
-            -162.0
+            -162
           ],
           "max": [
             155.1,
@@ -3487,8 +3487,8 @@
         "authored": {
           "min": [
             -155.1,
-            -1.0,
-            -162.0
+            -1,
+            -162
           ],
           "max": [
             155.1,
@@ -3501,7 +3501,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            -0.0,
+            0,
             -14.72
           ]
         }
@@ -3546,8 +3546,8 @@
         "meta": {
           "base_depth": 62.5,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -3568,7 +3568,7 @@
             -94.8
           ],
           "max": [
-            161.0,
+            161,
             368.8,
             94.8
           ]
@@ -3580,7 +3580,7 @@
             -94.8
           ],
           "max": [
-            161.0,
+            161,
             368.8,
             94.8
           ]
@@ -3591,7 +3591,7 @@
         "meta": {
           "bbox_center": [
             -3.4,
-            0.0
+            0
           ]
         }
       },
@@ -3625,7 +3625,7 @@
           ],
           "max": [
             111.9,
-            502.0,
+            502,
             105.5
           ]
         },
@@ -3663,14 +3663,14 @@
         },
         "authored": {
           "min": [
-            -86.0,
-            0.0,
-            -86.0
+            -86,
+            0,
+            -86
           ],
           "max": [
-            86.0,
-            202.0,
-            86.0
+            86,
+            202,
+            86
           ]
         },
         "origin": null,
@@ -3678,8 +3678,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       }
@@ -5397,12 +5397,12 @@
         "tris": 2938,
         "bounds": {
           "min": [
-            -117.0,
+            -117,
             -15.4,
-            -101.0
+            -101
           ],
           "max": [
-            99.0,
+            99,
             352.1,
             110.5
           ]
@@ -5427,7 +5427,7 @@
           ],
           "max": [
             54.3,
-            244.0,
+            244,
             54.5
           ]
         }
@@ -5458,13 +5458,13 @@
         "authored": {
           "min": [
             -92.3,
-            0.0,
-            -55.0
+            0,
+            -55
           ],
           "max": [
-            89.0,
+            89,
             150.5,
-            55.0
+            55
           ]
         },
         "origin": null,
@@ -5474,7 +5474,7 @@
           "kind": "haven_hub_prop",
           "bbox_center": [
             -1.64,
-            0.0
+            0
           ]
         }
       },
@@ -5504,7 +5504,7 @@
         "authored": {
           "min": [
             -79.3,
-            0.0,
+            0,
             -48.6
           ],
           "max": [
@@ -5550,11 +5550,11 @@
         "authored": {
           "min": [
             -91.8,
-            0.0,
-            -60.0
+            0,
+            -60
           ],
           "max": [
-            99.0,
+            99,
             192.3,
             61.5
           ]
@@ -5595,9 +5595,9 @@
         },
         "authored": {
           "min": [
-            -61.0,
-            0.0,
-            -28.0
+            -61,
+            0,
+            -28
           ],
           "max": [
             65.8,
@@ -5641,12 +5641,12 @@
         },
         "authored": {
           "min": [
-            -73.0,
-            0.0,
+            -73,
+            0,
             -39.8
           ],
           "max": [
-            73.0,
+            73,
             175.8,
             39.8
           ]
@@ -5657,8 +5657,8 @@
         "meta": {
           "kind": "haven_hub_prop",
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -5687,14 +5687,14 @@
         },
         "authored": {
           "min": [
-            -86.0,
-            0.0,
-            -86.0
+            -86,
+            0,
+            -86
           ],
           "max": [
-            86.0,
+            86,
             184.9,
-            86.0
+            86
           ]
         },
         "origin": null,
@@ -5703,8 +5703,8 @@
         "meta": {
           "kind": "haven_hub_prop",
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       }
@@ -5715,7 +5715,7 @@
     "report": "assets/models/enemies/manifest.json",
     "atlas": "assets/models/enemies/enemy_atlas.png",
     "normalMap": "assets/models/enemies/enemy_normal.png",
-    "ok": 15,
+    "ok": 23,
     "models": [
       {
         "name": "enemies/skeleton",
@@ -6027,7 +6027,7 @@
         "homegrown": true,
         "label": "Malakor, Dread Archon",
         "rig": "EnemyRig_dread_archon",
-        "height": 225.0,
+        "height": 225,
         "tris": 6276,
         "bounds": {
           "min": [
@@ -6052,7 +6052,7 @@
         "homegrown": true,
         "label": "Vulkath, Obsidian Behemoth",
         "rig": "EnemyRig_obsidian_behemoth",
-        "height": 248.0,
+        "height": 248,
         "tris": 5440,
         "bounds": {
           "min": [
@@ -6077,7 +6077,7 @@
         "homegrown": true,
         "label": "Xal'theris, Abyssal Sovereign",
         "rig": "EnemyRig_abyssal_sovereign",
-        "height": 218.0,
+        "height": 218,
         "tris": 4384,
         "bounds": {
           "min": [
@@ -6089,6 +6089,206 @@
             104.11,
             243.07,
             49.46
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_goblin",
+        "file": "mob_goblin.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_goblin.glb",
+        "bytes": 203544,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Goblin Marauder",
+        "rig": "EnemyRig_mob_goblin",
+        "height": 60,
+        "tris": 3004,
+        "bounds": {
+          "min": [
+            -0.127,
+            0,
+            -0.343
+          ],
+          "max": [
+            0.794,
+            1.353,
+            0.343
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_skeleton",
+        "file": "mob_skeleton.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_skeleton.glb",
+        "bytes": 189080,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Crypt Skeleton",
+        "rig": "EnemyRig_mob_skeleton",
+        "height": 70,
+        "tris": 2524,
+        "bounds": {
+          "min": [
+            -0.14,
+            0,
+            -0.395
+          ],
+          "max": [
+            0.899,
+            1.721,
+            0.334
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_bandit",
+        "file": "mob_bandit.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_bandit.glb",
+        "bytes": 148872,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Highway Bandit",
+        "rig": "EnemyRig_mob_bandit",
+        "height": 76,
+        "tris": 1461,
+        "bounds": {
+          "min": [
+            -0.527,
+            0,
+            -0.343
+          ],
+          "max": [
+            0.874,
+            1.799,
+            0.342
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_wolf",
+        "file": "mob_wolf.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_wolf.glb",
+        "bytes": 150480,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Dire Timber Wolf",
+        "rig": "EnemyRig_mob_wolf",
+        "height": 58,
+        "tris": 1890,
+        "bounds": {
+          "min": [
+            -1.152,
+            0,
+            -0.261
+          ],
+          "max": [
+            1.082,
+            1.217,
+            0.261
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_troll",
+        "file": "mob_troll.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_troll.glb",
+        "bytes": 195472,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Mountain Troll",
+        "rig": "EnemyRig_mob_troll",
+        "height": 96,
+        "tris": 2799,
+        "bounds": {
+          "min": [
+            -0.304,
+            0,
+            -0.667
+          ],
+          "max": [
+            1.195,
+            2.36,
+            0.705
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_frost_giant",
+        "file": "mob_frost_giant.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_frost_giant.glb",
+        "bytes": 188384,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Frost Giant",
+        "rig": "EnemyRig_mob_frost_giant",
+        "height": 112,
+        "tris": 2575,
+        "bounds": {
+          "min": [
+            -0.303,
+            0,
+            -0.664
+          ],
+          "max": [
+            0.967,
+            3.109,
+            0.69
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_wraith",
+        "file": "mob_wraith.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_wraith.glb",
+        "bytes": 139384,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Hollow Wraith",
+        "rig": "EnemyRig_mob_wraith",
+        "height": 80,
+        "tris": 1750,
+        "bounds": {
+          "min": [
+            -0.437,
+            0,
+            -0.412
+          ],
+          "max": [
+            1.191,
+            1.943,
+            0.412
+          ]
+        }
+      },
+      {
+        "name": "enemies/mob_dark_knight",
+        "file": "mob_dark_knight.glb",
+        "src": "tools/blender/rs_monster_pack.py",
+        "dst": "assets/models/enemies/mob_dark_knight.glb",
+        "bytes": 173152,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Dark Knight",
+        "rig": "EnemyRig_mob_dark_knight",
+        "height": 84,
+        "tris": 2055,
+        "bounds": {
+          "min": [
+            -0.735,
+            0,
+            -0.487
+          ],
+          "max": [
+            1.253,
+            2.29,
+            0.484
           ]
         }
       }
@@ -9677,12 +9877,12 @@
         "tris": 2112,
         "bounds": {
           "min": [
-            -160.0,
+            -160,
             -18,
             -96
           ],
           "max": [
-            160.0,
+            160,
             472,
             106
           ]
@@ -9764,7 +9964,7 @@
             -32.4
           ],
           "max": [
-            53.0,
+            53,
             93,
             64.3
           ]
@@ -9847,7 +10047,7 @@
           "max": [
             65.3,
             142,
-            45.0
+            45
           ]
         },
         "texture": "assets/models/landmarks/landmark_atlas.png",
@@ -9895,7 +10095,7 @@
         "bounds": {
           "min": [
             -24.1,
-            -5.0,
+            -5,
             -17.8
           ],
           "max": [
@@ -9961,7 +10161,7 @@
           ],
           "size": [
             28.8,
-            85.0,
+            85,
             6.6
           ]
         },
@@ -10016,13 +10216,13 @@
           ],
           "max": [
             20.4,
-            65.0,
+            65,
             4.5
           ],
           "size": [
             40.8,
             88.4,
-            9.0
+            9
           ]
         },
         "materials": [
@@ -10052,7 +10252,7 @@
           ],
           "size": [
             32.78,
-            84.0,
+            84,
             15.2
           ]
         },
