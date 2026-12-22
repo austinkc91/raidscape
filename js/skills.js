@@ -591,8 +591,13 @@
     bannerOut = false;
   }
 
+  function extractingNow() {
+    return !!(RS.UI && RS.UI.isExtractChanneling && RS.UI.isExtractChanneling());
+  }
+
   function showNextBanner(ctx) {
     if (!el.banner || !levelQueue.length) return;
+    if (extractingNow()) return; // deferred until the extraction channel ends
     const ev = levelQueue.shift();
     const def = RS.SKILLS[ev.id];
     bannerActive = true;
@@ -624,7 +629,9 @@
       pendingTimer -= dt;
       if (pendingTimer <= 0) flushPending(ctx);
     }
-    if (bannerActive) {
+    if (bannerActive && extractingNow()) {
+      // Hold the level-up banner (hidden via body.extract-channeling) until extraction ends.
+    } else if (bannerActive) {
       bannerTimer -= dt;
       if (bannerTimer <= 0.34 && !bannerOut && el.banner) {
         bannerOut = true;

@@ -839,7 +839,9 @@
     }
 
     // 3. Banner timer
-    if (state.banner) {
+    if (state.banner && RS.UI && RS.UI.isExtractChanneling && RS.UI.isExtractChanneling()) {
+      // Hold world-event banners (hidden via body.extract-channeling) until extraction ends.
+    } else if (state.banner) {
       state.banner.t += dt;
       if (state.banner.t >= state.banner.dur) hideBanner();
     }
