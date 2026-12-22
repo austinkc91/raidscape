@@ -3023,6 +3023,10 @@
       }
       return;
     }
+    if (c.cursedShrine) {
+      if (!c.shrineActivated && this.onActivateCursedShrine) this.onActivateCursedShrine(c);
+      return;
+    }
     if (c.journal) { this.readJournal(c); return; }
     if (c.isNode) {
       if (c.state !== 'ready') return;
@@ -3194,6 +3198,7 @@
     } else {
       RS.Render.spawnFloat('EMPTY', c.x, c.y - 26, '#9fb0c2', 13);
     }
+    if (this.onContainerLooted) this.onContainerLooted(c);
     if (this.onLoot) this.onLoot('search');
   };
 

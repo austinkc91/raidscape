@@ -9,14 +9,15 @@
 
   // ------------------------------------------------------------- categories
   const CATS = {
-    biome:      { label: 'Biome',        icon: 'disc_biome',      xp: 60,  color: '#9fdc8a' },
-    landmark:   { label: 'Landmark',     icon: 'disc_landmark',   xp: 75,  color: '#ffcf6b' },
-    village:    { label: 'Village',      icon: 'disc_village',    xp: 110, color: '#ffd166' },
-    lair:       { label: 'Boss Lair',    icon: 'disc_lair',       xp: 100, color: '#ff8a5c' },
-    cave:       { label: 'Cave Entrance',icon: 'disc_cave',       xp: 70,  color: '#b9a0ff' },
-    extraction: { label: 'Extraction',   icon: 'disc_extraction', xp: 50,  color: '#8fe4a0' },
+    biome:      { label: 'Biome',         icon: 'disc_biome',      xp: 60,  coins: 80,  color: '#9fdc8a' },
+    landmark:   { label: 'Landmark',      icon: 'disc_landmark',   xp: 75,  coins: 100, color: '#ffcf6b' },
+    pass:       { label: 'Mountain Pass', icon: 'disc_landmark',   xp: 90,  coins: 150, color: '#d6ecff' },
+    village:    { label: 'Village',       icon: 'disc_village',    xp: 110, coins: 150, color: '#ffd166' },
+    lair:       { label: 'Boss Lair',     icon: 'disc_lair',       xp: 100, coins: 180, color: '#ff8a5c' },
+    cave:       { label: 'Cave Entrance', icon: 'disc_cave',       xp: 70,  coins: 120, color: '#b9a0ff' },
+    extraction: { label: 'Extraction',    icon: 'disc_extraction', xp: 50,  coins: 75,  color: '#8fe4a0' },
   };
-  const CAT_ORDER = ['biome', 'village', 'landmark', 'cave', 'lair', 'extraction'];
+  const CAT_ORDER = ['biome', 'village', 'pass', 'landmark', 'cave', 'lair', 'extraction'];
 
   // Compact labels used on the tiny minimap. The full atlas shows full names.
   const LANDMARK_SHORT = {
@@ -74,6 +75,22 @@
         x: v.x, y: v.y, r: 0, icon: CATS.village.icon,
         color: v.labelColor || CATS.village.color, xp: CATS.village.xp,
         detect: 'village', ref: v,
+      });
+    }
+
+    const passes = (RS.Mountains && RS.Mountains.passes) ? RS.Mountains.passes : [];
+    for (let i = 0; i < passes.length; i++) {
+      const p = passes[i];
+      if (!p || !p.id) continue;
+      const anchor = (p.arches && p.arches[0]) ? p.arches[0]
+        : (p.road && p.road.length ? { x: p.road[Math.floor(p.road.length / 2)][0], y: p.road[Math.floor(p.road.length / 2)][1] } : null);
+      if (!anchor) continue;
+      out.push({
+        key: 'pass:' + p.id, kind: 'pass', id: p.id, regionId: regionId,
+        name: p.name || p.id, short: p.short || p.name || p.id,
+        x: anchor.x, y: anchor.y, r: 340, icon: CATS.pass.icon,
+        color: CATS.pass.color, xp: CATS.pass.xp, coins: CATS.pass.coins,
+        detect: 'circle', ref: p,
       });
     }
 
@@ -168,17 +185,33 @@
     return dx * dx + dy * dy <= place.r * place.r;
   }
 
-  // Mark a place in the save and pay its Agility XP. Returns a discovery
-  // entry only the first time; repeated visits return null.
+  // Mark a place in the save and pay its Agility XP + first-discovery coins,
+  // and unlock any Waystone drop point tied to that location.
   function award(place) {
     if (!place || !RS.Save || !RS.Save.markDiscovered) return null;
     if (!RS.Save.markDiscovered(place.key)) return null;
-    const xp = Math.round(place.xp || 0);
+    const cat = CATS[place.kind] || {};
+    const xp = Math.round(place.xp || cat.xp || 0);
+    const coins = Math.round(place.coins != null ? place.coins : (cat.coins || 0));
     if (xp > 0 && RS.Skills && RS.Skills.addXp) RS.Skills.addXp('agility', xp, { xpMul: 1 });
-    return {
+    if (coins > 0 && RS.Save.addToStash) RS.Save.addToStash([{ id: 'coins', count: coins }], true);
+    let unlockedWaystone = null;
+    if (RS.SpawnPoints && RS.SpawnPoints.forDiscovery) {
+      const ws = RS.SpawnPoints.forDiscovery(place.key);
+      if (ws && RS.Save.unlockWaystone) {
+        RS.Save.unlockWaystone(ws.id);
+        unlockedWaystone = ws;
+      }
+    }
+    const entry = {
       first: true, place: place, key: place.key, kind: place.kind,
-      name: place.name, xp: xp, icon: place.icon, color: place.color,
+      name: place.name, xp: xp, coins: coins, icon: place.icon, color: place.color,
+      unlockedWaystone: unlockedWaystone,
     };
+    if (RS.Discovery && typeof RS.Discovery.onAward === 'function') {
+      try { RS.Discovery.onAward(entry); } catch (err) { /* ignore hook errors */ }
+    }
+    return entry;
   }
 
   function announce(entry, player, defer) {
@@ -186,12 +219,23 @@
     const p = entry.place;
     if (RS.Render && RS.Render.spawnFloat && player) {
       RS.Render.spawnFloat(p.name.toUpperCase(), player.x, player.y - 56, p.color || '#ffe066', 17);
+      if (entry.unlockedWaystone) {
+        RS.Render.spawnFloat('WAYSTONE UNLOCKED: ' + (entry.unlockedWaystone.short || entry.unlockedWaystone.name).toUpperCase(), player.x, player.y - 82, '#8fe6ff', 14);
+      }
     }
     if (RS.Render && RS.Render.burstEmbers && player) RS.Render.burstEmbers(player.x, player.y - 10, 10);
     if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
     if (RS.UI && RS.UI.showDiscovery) {
-      RS.UI.showDiscovery({ name: p.name, icon: p.icon, xp: entry.xp, color: p.color }, 3.8, !!defer);
+      RS.UI.showDiscovery({
+        name: p.name, icon: p.icon, xp: entry.xp, coins: entry.coins,
+        color: p.color, waystone: entry.unlockedWaystone ? (entry.unlockedWaystone.short || entry.unlockedWaystone.name) : null,
+      }, 4.0, !!defer);
     }
+  }
+
+  function discoverPass(world, pass) {
+    if (!pass || !pass.id) return null;
+    return award(findPlace(world, 'pass:' + pass.id));
   }
 
   // Used by main.js for the merged biome/town arrival banners so the
@@ -1142,6 +1186,43 @@
       placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, mapRect, occupied, MAP_LABEL_CFG, sp.cur, sp.skipIfOverlap);
     }
 
+    // Active raid objectives & world encounters on the atlas when in-raid.
+    const liveGame = window.__game;
+    const liveRaid = liveGame && liveGame.screen === 'raid' ? liveGame.raid : null;
+    if (liveRaid && liveRaid.objectives && liveRaid.objectives.length) {
+      for (let i = 0; i < liveRaid.objectives.length; i++) {
+        const obj = liveRaid.objectives[i];
+        if (!obj || obj.done || typeof obj.targetX !== 'number') continue;
+        const ox = mx(obj.targetX), oy = my(obj.targetY);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
+        ctx.beginPath(); ctx.arc(ox, oy, iconR * 1.45, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        ctx.strokeStyle = '#241709';
+        ctx.lineWidth = 1.6;
+        const r = iconR * 0.78;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy - r); ctx.lineTo(ox + r, oy); ctx.lineTo(ox, oy + r); ctx.lineTo(ox - r, oy);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        placeLabel(ctx, ox, oy, iconR, '★ ' + (obj.short || obj.title), '#ffe08a', fontPx, mapRect, occupied, MAP_LABEL_CFG, true, false);
+      }
+    }
+    if (liveRaid && liveRaid.encounters && liveRaid.encounters.length) {
+      for (let i = 0; i < liveRaid.encounters.length; i++) {
+        const enc = liveRaid.encounters[i];
+        if (!enc || enc.done || typeof enc.x !== 'number') continue;
+        const ex = mx(enc.x), ey = my(enc.y);
+        const col = enc.kind === 'caravan' ? '#ffd166' : (enc.kind === 'shrine' ? '#c98aff' : '#ff7b54');
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#1d1208';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(ex, ey, iconR * 0.58, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Player position arrow when the atlas is opened during a raid. Drawn last
     // so the raider's position always reads on top of every marker/label.
     if (currentPlayer) {
@@ -1726,7 +1807,9 @@
     update: update,
     discoverBiome: discoverBiome,
     discoverVillage: discoverVillage,
+    discoverPass: discoverPass,
     markCave: markCave,
+    onAward: null,
     announce: announce,
     isBiomeDiscovered: isBiomeDiscovered,
     isVillageDiscovered: isVillageDiscovered,
