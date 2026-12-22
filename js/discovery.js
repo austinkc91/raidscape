@@ -981,6 +981,42 @@
     return mapLayout;
   }
 
+  function fmtCountdown(sec) {
+    sec = Math.max(0, Math.ceil(sec || 0));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // Compact one-line "Nearest Extract" pill at the top of .map-side (in-raid only).
+  function updateNearestExtractPill(info, raid) {
+    const side = modal ? modal.querySelector('.map-side') : null;
+    if (!side) return;
+    let pill = side.querySelector('#map-nearest-extract');
+    if (!info || !raid) {
+      if (pill) pill.classList.add('hidden');
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'map-nearest-extract';
+      pill.className = 'map-nearest-extract';
+      side.insertBefore(pill, side.firstChild);
+    }
+    pill.classList.remove('hidden');
+    const z = info.z;
+    let status, cls;
+    if (info.open) { status = 'OPEN'; cls = 'open'; }
+    else {
+      const left = info.rz && typeof info.rz.openAt === 'number' ? info.rz.openAt - (raid.elapsed || 0) : 0;
+      status = left > 0 ? 'SEALED ' + fmtCountdown(left) : 'SEALED';
+      cls = 'sealed';
+    }
+    const dist = Math.round(info.d / 24) + ' m';
+    const name = escHtml(String(z.name || z.short || z.id));
+    pill.innerHTML = '<span class="mne-kicker">NEAREST EXTRACT</span><span class="mne-name">' + name + '</span>' +
+      '<span class="mne-status ' + cls + '">' + status + '</span><span class="mne-dist">' + dist + '</span>';
+  }
+
   function drawMap() {
     if (!mapOpen || !canvas || !currentWorld) return;
     const world = currentWorld;
@@ -1063,7 +1099,12 @@
     const fog = fogSnapshot(world);
     if (fog && fog.mask) {
       ctx.imageSmoothingEnabled = true;
+      // Slightly translucent fog so unexplored terrain stays faintly legible
+      // as parchment while explored areas read in full colour.
+      ctx.save();
+      ctx.globalAlpha = 0.72;
       ctx.drawImage(fog.mask, 0, 0, fog.maskW, fog.maskH, mapX, mapY, mapW, mapH);
+      ctx.restore();
     }
 
     // Danger gradient wash + rings centred on the Haven hub (RS.SPAWN), the
@@ -1139,11 +1180,16 @@
       ctx.save();
       roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
       ctx.clip();
-      RS.MapCartography.drawAtlasCartographyOverlays(ctx, world, mx, my, mapRect, {
+      const cartoPlacer = RS.MapCartography.drawAtlasCartographyOverlays(ctx, world, mx, my, mapRect, {
         isFullMap: true,
         zoom: atlasViewport ? atlasViewport.state.zoom : 1,
         occupied: occupied,
       });
+      // The placer works on a copy of the occupied list; copy its placed banners
+      // and reserved icons back so later name pills avoid them.
+      if (cartoPlacer && cartoPlacer.occupied) {
+        for (let ci = occupied.length; ci < cartoPlacer.occupied.length; ci++) occupied.push(cartoPlacer.occupied[ci]);
+      }
       ctx.restore();
     }
 
@@ -1163,7 +1209,7 @@
       specs.push({
         px: px, py: py, r: Math.min(r * 0.55, 38),
         text: String(z.name || z.short || '').toUpperCase(),
-        color: '#ffdba8', font: zoneFont, cur: false, priority: 2, skipIfOverlap: false,
+        color: '#ffdba8', font: zoneFont, cur: false, priority: 2, skipIfOverlap: 40,
       });
     }
     ctx.restore();
@@ -1191,7 +1237,7 @@
         px: px, py: py, r: bossR,
         text: String(l.name || l.short || '').toUpperCase(),
         color: l.slain ? '#cfc6b2' : '#ffe9a8', font: fontPx, cur: selected,
-        priority: 1, skipIfOverlap: false,
+        priority: 1, skipIfOverlap: selected ? false : 60,
       });
       hitSpecs.push({ id: key, x: px, y: py, r: bossR });
     }
@@ -1217,8 +1263,60 @@
         px: px, py: py, r: extR,
         text: String(z.name || z.short || z.id).toUpperCase(),
         color: active ? '#ffe9a8' : (sealed ? '#f0d9a8' : '#bff2c8'),
-        font: fontPx, cur: selected, priority: 3, skipIfOverlap: false,
+        font: fontPx, cur: selected, priority: 3, skipIfOverlap: selected ? false : 40,
       });
+    }
+
+    // Early-raid extraction guidance: always reveal the nearest open gate
+    // (even if undiscovered) and mark other undiscovered gates with dim '?'
+    // rim beacons.
+    const guideRaid = mapMode !== 'select' && currentPlayer && currentRaid && currentRaid.zones ? currentRaid : null;
+    let nearestExt = null;
+    if (guideRaid) {
+      let bestOpen = null, bestOpenD = Infinity, bestAny = null, bestAnyD = Infinity;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const rz = findZoneById(guideRaid.zones, z.id);
+        const open = rz ? rz.open !== false : !(z.opensAfter > 0);
+        const d = Math.hypot(z.x - currentPlayer.x, z.y - currentPlayer.y);
+        const disc = !!(rz && rz.inside) || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
+        const info = { z: z, rz: rz, open: open, d: d, disc: disc };
+        if (d < bestAnyD) { bestAnyD = d; bestAny = info; }
+        if (open && d < bestOpenD) { bestOpenD = d; bestOpen = info; }
+      }
+      nearestExt = bestOpen || bestAny;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const rz = findZoneById(guideRaid.zones, z.id);
+        const disc = !!(rz && rz.inside) || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
+        if (disc) continue;
+        const px = mx(z.x), py = my(z.y);
+        const isNearest = nearestExt && nearestExt.z === z;
+        if (isNearest) {
+          const sealed = rz ? rz.open === false : (z.opensAfter > 0);
+          drawExtractionMarker(ctx, px, py, extR, { sealed: sealed, active: false, selected: false });
+          specs.push({
+            px: px, py: py, r: extR,
+            text: String(z.name || z.short || z.id).toUpperCase(),
+            color: sealed ? '#f0d9a8' : '#bff2c8', font: fontPx, cur: false, priority: 3, skipIfOverlap: false,
+          });
+        } else {
+          ctx.save();
+          ctx.globalAlpha = 0.42;
+          ctx.setLineDash([2.4, 2.2]);
+          ctx.strokeStyle = '#cfe8d4';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(px, py, extR * 0.78, 0, TAU); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = '700 ' + Math.round(extR * 1.05) + 'px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#e6f4e8';
+          ctx.fillText('?', px, py + 0.5);
+          ctx.restore();
+        }
+        occupied.push({ x: px - extR - 1.5, y: py - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
+      }
     }
 
     // Drop-in spawn pins. In raid mode only unlocked spawns (plus the raid's
@@ -1270,6 +1368,15 @@
       });
     }
 
+    // Loot container diamonds and Wilderness corner badges go under the name
+    // pills so POI text always renders cleanly on top.
+    if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
+      RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: mapRect });
+    }
+    if (RS.LootVis && RS.LootVis.drawAtlasContainers && world && world.w && mapMode !== 'select') {
+      RS.LootVis.drawAtlasContainers(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, { world: world, player: currentPlayer });
+    }
+
     // Name pills: higher-priority markers (selected spawn, bosses, hot zones,
     // extraction gates) are placed first so they get the clearest spots.
     specs.sort(function (a, b) { return (a.priority || 0) - (b.priority || 0); });
@@ -1297,7 +1404,7 @@
         ctx.moveTo(ox, oy - r); ctx.lineTo(ox + r, oy); ctx.lineTo(ox, oy + r); ctx.lineTo(ox - r, oy);
         ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
-        placeLabel(ctx, ox, oy, iconR, '★ ' + (obj.short || obj.title), '#ffe08a', fontPx, mapRect, occupied, MAP_LABEL_CFG, true, false);
+        placeLabel(ctx, ox, oy, iconR, '★ ' + (obj.short || obj.title), '#ffe08a', fontPx, mapRect, occupied, MAP_LABEL_CFG, false, 40);
       }
     }
     if (liveRaid && liveRaid.encounters && liveRaid.encounters.length) {
@@ -1318,25 +1425,22 @@
       RS.WorldWaterways.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
-      RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
+      RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: mapRect, placeLabel: placeLabel });
     }
     if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.drawMapOverlay && world && world.w) {
       RS.WorldDungeonApproaches.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, world);
-    }
-    if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
-      RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.WorldRiskLayout && RS.WorldRiskLayout.drawMapOverlay && world && world.w) {
       RS.WorldRiskLayout.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w && !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapGravestone'))) {
-      RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
+      RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: mapRect, placeLabel: placeLabel });
     }
     if (RS.LootVis && RS.LootVis.setAtlasRect && world && world.w) {
       RS.LootVis.setAtlasRect(mapX, mapY, mapW, mapH, world);
     }
     if (RS.LootVis && RS.LootVis.drawMapOverlay && world && world.w) {
-      RS.LootVis.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { world: world, player: currentPlayer });
+      RS.LootVis.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { world: world, player: currentPlayer, skipContainers: mapMode !== 'select' });
     }
     if (RS.RaidEvents && RS.RaidEvents.drawMapOverlay && world && world.w) {
       RS.RaidEvents.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
@@ -1347,6 +1451,28 @@
     if (currentPlayer) {
       drawPlayerArrow(ctx, mx(currentPlayer.x), my(currentPlayer.y), currentPlayer.angle || 0, iconR0(mapW));
     }
+    if (guideRaid && nearestExt && currentPlayer) {
+      const ax = mx(currentPlayer.x), ay = my(currentPlayer.y);
+      const bx = mx(nearestExt.z.x), by = my(nearestExt.z.y);
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const ux = (bx - ax) / len, uy = (by - ay) / len;
+      const startPad = iconR + 4, endPad = extR + 4;
+      if (len > startPad + endPad + 2) {
+        ctx.save();
+        roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
+        ctx.clip();
+        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = nearestExt.open ? '#9ff0b0' : '#f0d9a8';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(ax + ux * startPad, ay + uy * startPad);
+        ctx.lineTo(bx - ux * endPad, by - uy * endPad);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    updateNearestExtractPill(guideRaid ? nearestExt : null, guideRaid);
 
     // Golden frame around the visible sheet.
     ctx.save();

@@ -822,7 +822,7 @@
     ctx.restore();
   }
 
-  function drawMapOverlay(ctx, x0, y0, scale, time, isFullMap) {
+  function drawMapOverlay(ctx, x0, y0, scale, time, isFullMap, opts) {
     const wx = x0 + BOUNDS.minX * scale;
     const wy = y0 + BOUNDS.minY * scale;
     const ww = (BOUNDS.maxX - BOUNDS.minX) * scale;
@@ -855,13 +855,31 @@
     ctx.setLineDash([]);
 
     if (isFullMap) {
-      ctx.font = 'bold 12px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ff8a7a';
-      ctx.fillText('☠ THE WILDERNESS (LVL 1–50)', wx + ww / 2, wy + wh * 0.32);
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillStyle = '#ffc97a';
-      ctx.fillText('⛔ LVL 20 — NO TELEPORTS NORTH', wx + ww / 2, ty - 5);
+      // Compact corner badges stacked in the Wilderness' top-right corner so
+      // they never sit on top of POI labels inside the zone.
+      const occ = opts && opts.occupied;
+      const clip = opts && opts.mapRect;
+      const right = Math.min(wx + ww - 6, clip ? clip.x + clip.w - 4 : Infinity);
+      function badge(text, top, fg, bg, bd) {
+        ctx.font = '700 8.5px Georgia, serif';
+        const tw = ctx.measureText(text).width;
+        const bw = tw + 10, bh = 13;
+        const bx = right - bw;
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = bd;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, top, bw, bh, 3); else ctx.rect(bx, top, bw, bh);
+        ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = fg;
+        ctx.fillText(text, bx + bw / 2, top + bh / 2 + 0.4);
+        if (occ) occ.push({ x: bx, y: top, w: bw, h: bh });
+      }
+      badge('☠ WILDY 1–50', wy + 6, '#ffb0a4', 'rgba(40,8,10,0.86)', 'rgba(255,110,90,0.7)');
+      badge('⛔ L20 NO TP', wy + 22, '#ffd9a0', 'rgba(38,22,6,0.86)', 'rgba(255,184,78,0.7)');
+      ctx.textBaseline = 'alphabetic';
     }
 
     // Active Wilderness death loot piles

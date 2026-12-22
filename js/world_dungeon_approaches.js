@@ -844,8 +844,9 @@
       ctx.fill();
     }
 
-    // Crisp label pill on the full World Map Atlas
-    if (isAtlas) {
+    // Atlas label pill omitted: the atlas already draws collision-placed dungeon
+    // names for discovered caves, and this fixed pill ignored fog and overlaps.
+    if (false && isAtlas) {
       const label = (cv.short || cv.name || '').toUpperCase();
       const tag = isRaid ? 'RAID' : ((cv.floors || 2) + 'F');
       const text = label + ' · ' + tag;
@@ -915,6 +916,9 @@
       ctx.closePath();
       ctx.fill();
 
+      // Boss title pill omitted on the atlas: discovery.js already places the
+      // collision-aware '<BOSS> LAIR' label for the same marker.
+      if (false) {
       // Boss title pill below ring
       const label = (lair.short || lair.name || 'BOSS').toUpperCase() + (slain ? ' (SLAIN)' : ' LAIR');
       ctx.font = '800 9.5px ui-sans-serif, system-ui, -apple-system, sans-serif';
@@ -933,6 +937,7 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, 0, ly + ph * 0.5 + 0.5);
+      }
     }
 
     ctx.restore();
