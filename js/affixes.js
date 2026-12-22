@@ -679,7 +679,7 @@
 
   // Intercept incoming damage on a Shielded enemy. Returns remaining HP damage.
   function absorbDamage(enemy, dmg, combat, hitX, hitY) {
-    if (!enemy || enemy.shieldMax <= 0) return dmg;
+    if (!enemy || !(enemy.shieldMax > 0)) return dmg;
     enemy._shieldRegenCd = 6.0;
     if (enemy.shieldHp <= 0) return dmg;
     const absorbed = Math.min(enemy.shieldHp, dmg);

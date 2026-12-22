@@ -3077,7 +3077,7 @@
         let hitMob = false;
         for (let e = 0; e < enemies.length; e++) {
           const en = enemies[e];
-          if (!en.alive || en === b.sourceEntity) continue;
+          if (!en.alive || en === b.sourceEntity || en.isRivalRaider) continue;
           const rr = en.r + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) <= rr * rr) {
             const ang = Math.atan2(b.vy, b.vx);
@@ -3092,6 +3092,10 @@
           }
         }
         if (hitMob) { b.active = false; continue; }
+        if (b.hostileToPlayer && RS.Followers && RS.Followers.interceptEnemyProjectile && RS.Followers.interceptEnemyProjectile(b, nx, ny, this)) {
+          b.active = false;
+          continue;
+        }
         if (b.hostileToPlayer && player.alive) {
           const rr = CFG.combat.playerHitRadius + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {
