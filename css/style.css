@@ -8076,3 +8076,21 @@ body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:
   }
 }
 
+
+/* Haven Skills tab on iPhone landscape: Attack/Strength and Defence/Hitpoints rows
+   fully visible above the dock; list scrolls with bottom padding so the last row is whole. */
+@media (orientation: landscape) and (max-height: 460px) {
+  #base #panel-skills .skills-scroll { padding: 3px 8px 8px; scroll-padding-bottom: 8px; }
+  #base #panel-skills .skills-list { gap: 4px; padding: 0; }
+  #base #panel-skills .skill-card { padding: 3px 8px; gap: 7px; align-items: center; }
+  #base #panel-skills .skill-ico { width: 30px; height: 30px; }
+  #base #panel-skills .skill-ico svg { width: 18px; height: 18px; }
+  #base #panel-skills .skill-main { gap: 2px; }
+  #base #panel-skills .skill-name { font-size: 12px; }
+  #base #panel-skills .skill-lvl { font-size: 11px; }
+  #base #panel-skills .skill-bar { height: 5px; }
+  #base #panel-skills .skill-xp { font-size: 8.5px; line-height: 1.1; }
+  #base #panel-skills .skill-unlock { font-size: 9.5px; line-height: 1.2; }
+  #base #panel-skills .sk-ms-row { flex-wrap: nowrap; gap: 3px; margin-top: 1px; overflow: hidden; }
+  #base #panel-skills .sk-ms-chip { font-size: 8.5px; padding: 0 5px; white-space: nowrap; }
+}
