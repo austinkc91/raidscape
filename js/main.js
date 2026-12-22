@@ -238,6 +238,9 @@
       meds: plan.meds,
       atRisk: plan.atRisk,
     });
+    lootSys.onNoise = function (x, y, radius) {
+      return combat && combat.makeGatherNoise ? combat.makeGatherNoise(x, y, radius) : 0;
+    };
     // Chosen raid contract: one of the three offered today (falls back to the
     // lead offered contract for programmatic / Redeploy starts).
     const offeredContracts = (RS.Contracts && RS.Contracts.offered) ? RS.Contracts.offered() : [];

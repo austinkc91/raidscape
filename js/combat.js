@@ -2153,6 +2153,36 @@
     }
   };
 
+  // Gathering noise draws nearby monsters within earshot (across camp edges),
+  // making mining/woodcutting/fishing/herblore a real risk/reward choice mid-raid.
+  Combat.prototype.makeGatherNoise = function (x, y, radius) {
+    const r = Math.max(0, radius || 0);
+    if (r <= 0) return 0;
+    const list = this.enemies;
+    let newlyAlerted = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d > r) continue;
+      if (e.state === 'combat') {
+        if (e.alertT < e.def.loseTime * 0.5) e.alertT = e.def.loseTime * 0.5;
+        if (!e.sees(this.player, this.world)) { e.lastSeenX = x; e.lastSeenY = y; }
+      } else if (e.state === 'returning') {
+        e.state = 'combat';
+        e.alertT = e.def.loseTime;
+        e.lastSeenX = x;
+        e.lastSeenY = y;
+        e.attackCd = Math.max(e.attackCd, 0.35 + Math.random() * 0.35);
+        newlyAlerted++;
+      } else {
+        e.alert(this, x, y);
+        newlyAlerted++;
+      }
+    }
+    return newlyAlerted;
+  };
+
   // Per-frame camp upkeep: mark a camp cleared once every member is down,
   // arm its late-raid respawn timer, and bring it back when the timer has
   // elapsed while the camp is far from the player (so foes never pop in
