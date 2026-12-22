@@ -109,7 +109,7 @@
   function defaults() {
     return {
       version: VERSION,
-      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0, contracts: 0 },
+      stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0, salvaged: 0, contracts: 0 },
       settings: { muted: false, volume: 0.7, screenShake: true, sensitivity: 1.0, combatStance: 'balanced' },
       contracts: { day: '', completed: false, ids: [], total: 0 },
       skills: defaultSkills(),
@@ -121,6 +121,7 @@
       unlockedShrines: {},
       onboarding: freshOnboarding(),
       bossLog: {},
+      tempered: {},
       stash: cloneStarter(),
       loadout: starterLoadout(),
     };
@@ -150,11 +151,13 @@
 
   // Keep only valid, positive stacks and merge duplicates. Never trusts the
   // raw save: unknown item ids from older/newer builds are simply dropped.
+  const MAX_STASH_STACKS = 500;
+
   function sanitizeStacks(raw) {
     const out = [];
     const idx = {};
     if (!Array.isArray(raw)) return out;
-    for (let i = 0; i < raw.length && i < 400; i++) {
+    for (let i = 0; i < raw.length && i < MAX_STASH_STACKS; i++) {
       const s = raw[i];
       if (!s || typeof s !== 'object') continue;
       let id = s.id;
@@ -371,6 +374,7 @@
     out.stats.bestTimeLeft = num(st.bestTimeLeft, 0);
     out.stats.lootExtracted = num(st.lootExtracted, 0);
     out.stats.crafted = Math.floor(num(st.crafted, 0));
+    out.stats.salvaged = Math.floor(num(st.salvaged, 0));
     out.stats.contracts = Math.floor(num(st.contracts, 0));
     const se = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     // v5 stored a single `sound` boolean; treat sound:false as muted and keep
@@ -614,6 +618,17 @@
       }
     }
 
+    const tmp = raw.tempered && typeof raw.tempered === 'object' ? raw.tempered : null;
+    if (tmp) {
+      for (const k in tmp) {
+        if (!Object.prototype.hasOwnProperty.call(tmp, k)) continue;
+        let tid = k;
+        if (LEGACY_ID_MAP[tid]) tid = LEGACY_ID_MAP[tid];
+        const lv = Math.floor(num(tmp[k], 0));
+        if (lv >= 1 && lv <= 3 && itemDef(tid)) out.tempered[tid] = lv;
+      }
+    }
+
     out.version = VERSION;
     return out;
   }
@@ -801,9 +816,53 @@
     let v = 0;
     for (let i = 0; i < data.stash.length; i++) {
       const def = itemDef(data.stash[i].id);
-      if (def) v += def.value * data.stash[i].count;
+      if (!def) continue;
+      const eff = (RS.Equipment && RS.Equipment.effectiveDef) ? RS.Equipment.effectiveDef(def) : def;
+      v += eff.value * data.stash[i].count;
     }
     return v;
+  }
+
+  function getTemper(id) {
+    if (!id || !data.tempered || typeof data.tempered !== 'object') return 0;
+    const lv = Math.floor(num(data.tempered[id], 0));
+    return lv > 3 ? 3 : lv;
+  }
+
+  function setTemper(id, level, skipSave) {
+    if (!id || !itemDef(id)) return 0;
+    if (!data.tempered || typeof data.tempered !== 'object') data.tempered = {};
+    const lv = Math.max(0, Math.min(3, Math.floor(num(level, 0))));
+    if (lv <= 0) delete data.tempered[id];
+    else data.tempered[id] = lv;
+    if (!skipSave) save();
+    return lv;
+  }
+
+  function equippedCounts() {
+    const map = {};
+    const lo = data.loadout;
+    if (!lo) return map;
+    const g = lo.gear || {};
+    const order = slotOrder();
+    for (let i = 0; i < order.length; i++) {
+      const s = order[i];
+      const id = g[s];
+      if (!id) continue;
+      const qty = s === 'ammo' ? Math.max(1, Math.floor(num(lo.ammoCount, 1))) : 1;
+      map[id] = (map[id] || 0) + qty;
+    }
+    if (Array.isArray(lo.meds)) {
+      for (let i = 0; i < lo.meds.length; i++) {
+        if (lo.meds[i]) map[lo.meds[i]] = (map[lo.meds[i]] || 0) + 1;
+      }
+    }
+    return map;
+  }
+
+  function spareCount(id) {
+    const eq = equippedCounts();
+    return Math.max(0, stashCount(id) - (eq[id] || 0));
   }
 
   function addToStash(items, skipSave) {
@@ -1041,6 +1100,13 @@
     return data.stats.crafted;
   }
 
+  function recordSalvage(count, skipSave) {
+    const n = Math.max(0, Math.floor(num(count, 1)));
+    data.stats.salvaged = Math.max(0, Math.floor(num(data.stats.salvaged, 0))) + n;
+    if (!skipSave) save();
+    return data.stats.salvaged;
+  }
+
   // Mark a contract claimed for today and count it in career stats. Each
   // offered contract can be claimed once per day; a new day resets the claim
   // list. `contractId` is optional for legacy callers (lead contract only).
@@ -1157,12 +1223,18 @@
     setCombatStance,
     recordRaid,
     recordCraft,
+    recordSalvage,
     recordContract,
     recordBossKill,
     recordBossDrop,
     getBossLog,
     getBossStats,
     totalBossKills,
+    MAX_STASH_STACKS,
+    getTemper,
+    setTemper,
+    equippedCounts,
+    spareCount,
     markLoreRead,
     isLoreRead,
     loreCount,
