@@ -1055,7 +1055,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             -0.24
           ]
         }
@@ -1079,7 +1079,7 @@
           "max": [
             168.6,
             337.2,
-            113.0
+            113
           ]
         },
         "authored": {
@@ -1091,7 +1091,7 @@
           "max": [
             168.6,
             337.2,
-            113.0
+            113
           ]
         },
         "origin": null,
@@ -1099,7 +1099,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.11
           ]
         }
@@ -1143,7 +1143,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.24
           ]
         }
@@ -1167,7 +1167,7 @@
           "max": [
             189.7,
             275.4,
-            113.0
+            113
           ]
         },
         "authored": {
@@ -1179,7 +1179,7 @@
           "max": [
             189.7,
             275.4,
-            113.0
+            113
           ]
         },
         "origin": null,
@@ -1231,8 +1231,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1275,8 +1275,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1319,7 +1319,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.77
           ]
         }
@@ -1338,7 +1338,7 @@
           "min": [
             -150.4,
             0.3,
-            -118.0
+            -118
           ],
           "max": [
             149.9,
@@ -1350,11 +1350,11 @@
           "min": [
             -150.4,
             0.3,
-            -118.0
+            -118
           ],
           "max": [
             149.9,
-            326.0,
+            326,
             118.2
           ]
         },
@@ -1380,25 +1380,25 @@
         "tris": 6202,
         "bounds": {
           "min": [
-            -166.0,
+            -166,
             -0.4,
             -140.9
           ],
           "max": [
-            166.0,
+            166,
             587,
             140.9
           ]
         },
         "authored": {
           "min": [
-            -166.0,
+            -166,
             -0.4,
             -140.9
           ],
           "max": [
-            166.0,
-            587.0,
+            166,
+            587,
             140.9
           ]
         },
@@ -1407,8 +1407,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1424,7 +1424,7 @@
         "tris": 2494,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1436,7 +1436,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1468,7 +1468,7 @@
         "tris": 2468,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1480,7 +1480,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1512,7 +1512,7 @@
         "tris": 2388,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1524,7 +1524,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1556,7 +1556,7 @@
         "tris": 2348,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1568,7 +1568,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1601,7 +1601,7 @@
         "bounds": {
           "min": [
             -51.9,
-            -1.0,
+            -1,
             -43
           ],
           "max": [
@@ -1613,13 +1613,13 @@
         "authored": {
           "min": [
             -51.9,
-            -1.0,
-            -43.0
+            -1,
+            -43
           ],
           "max": [
             52.4,
-            192.0,
-            43.0
+            192,
+            43
           ]
         },
         "origin": null,
@@ -1628,7 +1628,7 @@
         "meta": {
           "bbox_center": [
             0.24,
-            0.0
+            0
           ]
         }
       },
@@ -1645,7 +1645,7 @@
         "bounds": {
           "min": [
             -59,
-            -1.0,
+            -1,
             -59
           ],
           "max": [
@@ -1656,14 +1656,14 @@
         },
         "authored": {
           "min": [
-            -59.0,
-            -1.0,
-            -59.0
+            -59,
+            -1,
+            -59
           ],
           "max": [
             60.1,
             160.8,
-            59.0
+            59
           ]
         },
         "origin": null,
@@ -1672,7 +1672,7 @@
         "meta": {
           "bbox_center": [
             0.57,
-            0.0
+            0
           ]
         }
       },
@@ -1737,7 +1737,7 @@
             -17.1
           ],
           "max": [
-            44.0,
+            44,
             91.8,
             18.1
           ]
@@ -1749,7 +1749,7 @@
             -17.1
           ],
           "max": [
-            44.0,
+            44,
             91.8,
             18.1
           ]
@@ -1788,14 +1788,14 @@
         },
         "authored": {
           "min": [
-            -134.0,
-            0.0,
-            -134.0
+            -134,
+            0,
+            -134
           ],
           "max": [
-            134.0,
-            537.0,
-            134.0
+            134,
+            537,
+            134
           ]
         },
         "origin": null,
@@ -1803,8 +1803,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1825,7 +1825,7 @@
             -51.9
           ],
           "max": [
-            270.0,
+            270,
             376.4,
             52.2
           ]
@@ -1837,7 +1837,7 @@
             -51.9
           ],
           "max": [
-            270.0,
+            270,
             376.4,
             52.2
           ]
@@ -1869,7 +1869,7 @@
             -45.7
           ],
           "max": [
-            234.0,
+            234,
             272.6,
             46.2
           ]
@@ -1881,7 +1881,7 @@
             -45.7
           ],
           "max": [
-            234.0,
+            234,
             272.6,
             46.2
           ]
@@ -1926,7 +1926,7 @@
           ],
           "max": [
             205.3,
-            413.0,
+            413,
             160.3
           ]
         },
@@ -1955,25 +1955,25 @@
         "tris": 2374,
         "bounds": {
           "min": [
-            -58.0,
+            -58,
             -0.1,
             -58.3
           ],
           "max": [
             58.4,
-            429.0,
+            429,
             57.7
           ]
         },
         "authored": {
           "min": [
-            -58.0,
+            -58,
             -0.1,
             -58.3
           ],
           "max": [
             58.4,
-            429.0,
+            429,
             57.7
           ]
         },
@@ -2006,7 +2006,7 @@
           "max": [
             78.4,
             316.1,
-            78.0
+            78
           ]
         },
         "authored": {
@@ -2018,7 +2018,7 @@
           "max": [
             78.4,
             316.1,
-            78.0
+            78
           ]
         },
         "origin": null,
@@ -2089,7 +2089,7 @@
           "min": [
             -139.5,
             -0.2,
-            -27.0
+            -27
           ],
           "max": [
             139.3,
@@ -2101,7 +2101,7 @@
           "min": [
             -139.5,
             -0.2,
-            -27.0
+            -27
           ],
           "max": [
             139.3,
@@ -2143,12 +2143,12 @@
         },
         "authored": {
           "min": [
-            -108.0,
-            0.0,
+            -108,
+            0,
             -105.3
           ],
           "max": [
-            108.0,
+            108,
             245.6,
             105.3
           ]
@@ -2158,8 +2158,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            -0.0
+            0,
+            0
           ]
         }
       },
@@ -2180,7 +2180,7 @@
             -89.1
           ],
           "max": [
-            422.0,
+            422,
             51.6,
             88.8
           ]
@@ -2192,7 +2192,7 @@
             -89.1
           ],
           "max": [
-            422.0,
+            422,
             51.6,
             88.8
           ]
@@ -2220,7 +2220,7 @@
         "tris": 6442,
         "bounds": {
           "min": [
-            -159.0,
+            -159,
             -7,
             -77.8
           ],
@@ -2232,13 +2232,13 @@
         },
         "authored": {
           "min": [
-            -159.0,
-            -7.0,
+            -159,
+            -7,
             -77.8
           ],
           "max": [
             159.4,
-            85.0,
+            85,
             77.7
           ]
         },
@@ -2246,7 +2246,7 @@
         "texture": "assets/models/buildings/buildings_atlas.png",
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
-          "base_depth": 7.0,
+          "base_depth": 7,
           "bbox_center": [
             0.21,
             -0.04
@@ -2265,7 +2265,7 @@
         "tris": 1636,
         "bounds": {
           "min": [
-            -38.0,
+            -38,
             -0.3,
             -22.5
           ],
@@ -2277,13 +2277,13 @@
         },
         "authored": {
           "min": [
-            -38.0,
+            -38,
             -0.3,
             -22.5
           ],
           "max": [
             38.1,
-            108.0,
+            108,
             25.6
           ]
         },
@@ -2321,24 +2321,24 @@
         },
         "authored": {
           "min": [
-            -54.0,
-            -4.0,
-            -54.0
+            -54,
+            -4,
+            -54
           ],
           "max": [
-            54.0,
-            203.0,
-            54.0
+            54,
+            203,
+            54
           ]
         },
         "origin": null,
         "texture": "assets/models/buildings/buildings_atlas.png",
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
-          "base_depth": 4.0,
+          "base_depth": 4,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2366,24 +2366,24 @@
         },
         "authored": {
           "min": [
-            -54.0,
-            -4.0,
-            -54.0
+            -54,
+            -4,
+            -54
           ],
           "max": [
-            54.0,
-            203.0,
-            54.0
+            54,
+            203,
+            54
           ]
         },
         "origin": null,
         "texture": "assets/models/buildings/buildings_atlas.png",
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
-          "base_depth": 4.0,
+          "base_depth": 4,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2426,8 +2426,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2489,26 +2489,26 @@
         "tris": 536,
         "bounds": {
           "min": [
-            -50.0,
-            2.0,
+            -50,
+            2,
             -23.9
           ],
           "max": [
-            50.0,
+            50,
             7.5,
-            24.0
+            24
           ]
         },
         "authored": {
           "min": [
-            -50.0,
-            2.0,
+            -50,
+            2,
             -23.9
           ],
           "max": [
-            50.0,
+            50,
             7.5,
-            24.0
+            24
           ]
         },
         "origin": null,
@@ -2534,7 +2534,7 @@
         "tris": 23428,
         "bounds": {
           "min": [
-            -222.0,
+            -222,
             -0.2,
             -192.3
           ],
@@ -2546,13 +2546,13 @@
         },
         "authored": {
           "min": [
-            -222.0,
+            -222,
             -0.2,
             -192.3
           ],
           "max": [
             222.1,
-            586.0,
+            586,
             191.7
           ]
         },
@@ -2585,7 +2585,7 @@
           "max": [
             210.4,
             389,
-            59.0
+            59
           ]
         },
         "authored": {
@@ -2596,8 +2596,8 @@
           ],
           "max": [
             210.4,
-            389.0,
-            59.0
+            389,
+            59
           ]
         },
         "origin": null,
@@ -2634,14 +2634,14 @@
         },
         "authored": {
           "min": [
-            -72.0,
-            0.0,
-            -72.0
+            -72,
+            0,
+            -72
           ],
           "max": [
-            72.0,
+            72,
             428.2,
-            72.0
+            72
           ]
         },
         "origin": null,
@@ -2649,8 +2649,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2666,9 +2666,9 @@
         "tris": 8974,
         "bounds": {
           "min": [
-            -178.0,
+            -178,
             -0.4,
-            -103.0
+            -103
           ],
           "max": [
             178.2,
@@ -2678,9 +2678,9 @@
         },
         "authored": {
           "min": [
-            -178.0,
+            -178,
             -0.4,
-            -103.0
+            -103
           ],
           "max": [
             178.2,
@@ -2738,7 +2738,7 @@
         "meta": {
           "bbox_center": [
             22.01,
-            0.0
+            0
           ]
         }
       },
@@ -2766,14 +2766,14 @@
         },
         "authored": {
           "min": [
-            -84.0,
-            0.0,
-            -84.0
+            -84,
+            0,
+            -84
           ],
           "max": [
-            84.0,
-            698.0,
-            84.0
+            84,
+            698,
+            84
           ]
         },
         "origin": null,
@@ -2781,8 +2781,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2798,7 +2798,7 @@
         "tris": 13172,
         "bounds": {
           "min": [
-            -181.0,
+            -181,
             -0.1,
             -143.9
           ],
@@ -2810,7 +2810,7 @@
         },
         "authored": {
           "min": [
-            -181.0,
+            -181,
             -0.1,
             -143.9
           ],
@@ -2849,19 +2849,19 @@
           "max": [
             37.2,
             100.6,
-            132.0
+            132
           ]
         },
         "authored": {
           "min": [
             -37.2,
-            0.0,
+            0,
             -132.2
           ],
           "max": [
             37.2,
             100.6,
-            132.0
+            132
           ]
         },
         "origin": null,
@@ -2869,7 +2869,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             -0.07
           ]
         }
@@ -2974,7 +2974,7 @@
         "tris": 6136,
         "bounds": {
           "min": [
-            -138.0,
+            -138,
             0.2,
             -96.9
           ],
@@ -2986,7 +2986,7 @@
         },
         "authored": {
           "min": [
-            -138.0,
+            -138,
             0.2,
             -96.9
           ],
@@ -3045,7 +3045,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             5.81
           ]
         }
@@ -3063,7 +3063,7 @@
         "bounds": {
           "min": [
             -152.6,
-            -0.0,
+            0,
             -92.9
           ],
           "max": [
@@ -3075,7 +3075,7 @@
         "authored": {
           "min": [
             -152.6,
-            -0.0,
+            0,
             -92.9
           ],
           "max": [
@@ -3089,8 +3089,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -3119,7 +3119,7 @@
         "authored": {
           "min": [
             -100.6,
-            -12.0,
+            -12,
             -94.9
           ],
           "max": [
@@ -3133,7 +3133,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             13.01
           ]
         }
@@ -3157,19 +3157,19 @@
           "max": [
             62,
             96.8,
-            26.0
+            26
           ]
         },
         "authored": {
           "min": [
-            -62.0,
+            -62,
             -0.9,
             -24.5
           ],
           "max": [
-            62.0,
+            62,
             96.8,
-            26.0
+            26
           ]
         },
         "origin": null,
@@ -3177,7 +3177,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.75
           ]
         }
@@ -3244,7 +3244,7 @@
           ],
           "max": [
             84.1,
-            238.0,
+            238,
             75.2
           ]
         },
@@ -3256,7 +3256,7 @@
           ],
           "max": [
             84.1,
-            238.0,
+            238,
             75.2
           ]
         },
@@ -3286,7 +3286,7 @@
     "report": "assets/models/props/manifest.json",
     "atlas": "assets/models/props/props_atlas.png",
     "normalMap": "assets/models/props/props_normal.png",
-    "ok": 26,
+    "ok": 32,
     "origins": {},
     "models": [
       {
@@ -4591,6 +4591,311 @@
           "bbox_center": [
             -0.02,
             2.64
+          ]
+        }
+      },
+      {
+        "name": "props/chest_iron",
+        "file": "chest_iron.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/chest_iron.glb",
+        "bytes": 154712,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 3389,
+        "tris": 2912,
+        "bounds": {
+          "min": [
+            -39.7,
+            -0.2,
+            -28.4
+          ],
+          "max": [
+            37.8,
+            64.7,
+            29.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -39.7,
+            -0.2,
+            -28.4
+          ],
+          "max": [
+            37.8,
+            64.7,
+            29.8
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "top": 60.3,
+          "width": 76,
+          "depth": 56,
+          "bbox_center": [
+            -0.98,
+            0.7
+          ]
+        }
+      },
+      {
+        "name": "props/chest_legendary",
+        "file": "chest_legendary.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/chest_legendary.glb",
+        "bytes": 192520,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 4146,
+        "tris": 4176,
+        "bounds": {
+          "min": [
+            -41,
+            0,
+            -30
+          ],
+          "max": [
+            41,
+            76.6,
+            34.6
+          ]
+        },
+        "authored": {
+          "min": [
+            -41,
+            0,
+            -30
+          ],
+          "max": [
+            41,
+            76.6,
+            34.6
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "container",
+          "top": 70.2,
+          "width": 82,
+          "depth": 60,
+          "bbox_center": [
+            0,
+            2.31
+          ]
+        }
+      },
+      {
+        "name": "props/portal_extract",
+        "file": "portal_extract.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/portal_extract.glb",
+        "bytes": 256960,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 5657,
+        "tris": 4840,
+        "bounds": {
+          "min": [
+            -131.5,
+            0,
+            -128
+          ],
+          "max": [
+            131.8,
+            348.2,
+            128
+          ]
+        },
+        "authored": {
+          "min": [
+            -131.5,
+            0,
+            -128
+          ],
+          "max": [
+            131.8,
+            348.2,
+            128
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            204,
+            66
+          ],
+          "crystal_top": 326,
+          "bbox_center": [
+            0.18,
+            0
+          ]
+        }
+      },
+      {
+        "name": "props/waystone_shrine",
+        "file": "waystone_shrine.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/waystone_shrine.glb",
+        "bytes": 103540,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2243,
+        "tris": 2032,
+        "bounds": {
+          "min": [
+            -44,
+            -0.2,
+            -44
+          ],
+          "max": [
+            44,
+            251,
+            44
+          ]
+        },
+        "authored": {
+          "min": [
+            -44,
+            -0.2,
+            -44
+          ],
+          "max": [
+            44,
+            251,
+            44
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            88,
+            88
+          ],
+          "crystal_top": 238,
+          "bbox_center": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "props/gravestone_osrs",
+        "file": "gravestone_osrs.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/gravestone_osrs.glb",
+        "bytes": 123056,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2686,
+        "tris": 2324,
+        "bounds": {
+          "min": [
+            -34.2,
+            -3,
+            -26.1
+          ],
+          "max": [
+            34.4,
+            103.2,
+            45.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -34.2,
+            -3,
+            -26.1
+          ],
+          "max": [
+            34.4,
+            103.2,
+            45.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            66,
+            46
+          ],
+          "bbox_center": [
+            0.11,
+            9.56
+          ]
+        }
+      },
+      {
+        "name": "props/campfire_stone",
+        "file": "campfire_stone.glb",
+        "src": "tools/blender/rs_prop_models.py",
+        "dst": "assets/models/props/campfire_stone.glb",
+        "bytes": 168528,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 3478,
+        "tris": 4620,
+        "bounds": {
+          "min": [
+            -107.9,
+            -4.4,
+            -112.2
+          ],
+          "max": [
+            104.4,
+            40.1,
+            111.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -107.9,
+            -4.4,
+            -112.2
+          ],
+          "max": [
+            104.4,
+            40.1,
+            111.5
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/props/props_atlas.png",
+        "normalMap": "assets/models/props/props_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            114,
+            114
+          ],
+          "fire_anchor": [
+            0,
+            26,
+            0
+          ],
+          "bbox_center": [
+            -1.76,
+            -0.38
           ]
         }
       }

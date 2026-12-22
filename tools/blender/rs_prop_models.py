@@ -2886,6 +2886,604 @@ def build_crystal_cluster():
 # =====================================================================
 #  Model table
 # =====================================================================
+
+
+# =====================================================================
+#  AAA Home-Grown Dungeon & World Props (Chests, Portal, Waystone,
+#  Gravestone, River-Stone Campfire)
+# =====================================================================
+
+def _curved_chest_lid_arch(mb, y_base, half_w, half_d, arch_h, segs, cell, col, col_top, seed=1):
+    """Smooth barrel-vaulted curved chest lid (extruded along X, arched across Z)."""
+    # Build curved barrel shell: segs quads across Z-arch, with solid curved end-caps.
+    pts = []
+    for i in range(segs + 1):
+        t = i / segs  # 0..1 from back (-half_d) to front (+half_d)
+        ang = math.pi * (1.0 - t)  # pi -> 0
+        z = math.cos(ang) * (-half_d)
+        y = y_base + math.sin(ang) * arch_h
+        pts.append((y, z, t))
+
+    # Extruded barrel shell along X in 4 strips for subtle plank shading
+    x_steps = 4
+    ring_verts = []
+    for xi in range(x_steps + 1):
+        xf = xi / x_steps
+        x = -half_w + xf * (2.0 * half_w)
+        row = []
+        for i, (y, z, t) in enumerate(pts):
+            # Subtle crown tint
+            s_top = math.sin(math.pi * t)
+            c = tuple(col[k] * (1.0 - 0.55 * s_top) + col_top[k] * (0.55 * s_top) for k in range(3))
+            uv = cell_uv(cell, xf, t)
+            v = mb.vert(x, y, z, uv, c)
+            row.append(v)
+        ring_verts.append(row)
+
+    for xi in range(x_steps):
+        for i in range(segs):
+            a = ring_verts[xi][i]
+            b = ring_verts[xi + 1][i]
+            c = ring_verts[xi + 1][i + 1]
+            d = ring_verts[xi][i + 1]
+            mb.tri(a, c, b)
+            mb.tri(a, d, c)
+
+    # Solid curved end-caps at x = -half_w and x = +half_w
+    for side in (-1, 1):
+        x = side * half_w
+        n_dir = (float(side), 0.0, 0.0)
+        c_uv = cell_uv(cell, 0.5, 0.5)
+        c_v = mb.vert(x, y_base, 0.0, c_uv, mul_col(col, 0.88), flat=n_dir)
+        edge_vs = []
+        for y, z, t in pts:
+            uv = cell_uv(cell, t, 0.15 + 0.7 * (1.0 - (y - y_base) / max(arch_h, 1.0)))
+            edge_vs.append(mb.vert(x, y, z, uv, mul_col(col, 0.92), flat=n_dir))
+        for i in range(segs):
+            if side > 0:
+                mb.tri(c_v, edge_vs[i], edge_vs[i + 1])
+            else:
+                mb.tri(c_v, edge_vs[i + 1], edge_vs[i])
+
+
+def _curved_lid_strap(mb, cx, y_base, half_d, arch_h, width, thick, segs, cell, col, col_top, add_studs=True, stud_cell=None, stud_col=None, seed=1):
+    """Curved metal strap hugging a barrel-vaulted lid, with optional rivets."""
+    hw = width * 0.5
+    inner_r = []
+    outer_r = []
+    for i in range(segs + 1):
+        t = i / segs
+        ang = math.pi * (1.0 - t)
+        nz = -math.cos(ang)
+        ny = math.sin(ang)
+        z0 = nz * half_d
+        y0 = y_base + ny * arch_h
+        z1 = nz * (half_d + thick)
+        y1 = y_base + ny * (arch_h + thick)
+        inner_r.append((y0, z0, t))
+        outer_r.append((y1, z1, t))
+
+    # Build top face + left/right side faces of the curved strap
+    for i in range(segs):
+        y0a, z0a, ta = inner_r[i]
+        y0b, z0b, tb = inner_r[i + 1]
+        y1a, z1a, _ = outer_r[i]
+        y1b, z1b, _ = outer_r[i + 1]
+        s_top = math.sin(math.pi * 0.5 * (ta + tb))
+        c = tuple(col[k] * (1.0 - 0.5 * s_top) + col_top[k] * (0.5 * s_top) for k in range(3))
+        # Outer curved surface
+        v0 = mb.vert(cx - hw, y1a, z1a, cell_uv(cell, 0.1, ta), c)
+        v1 = mb.vert(cx + hw, y1a, z1a, cell_uv(cell, 0.9, ta), c)
+        v2 = mb.vert(cx + hw, y1b, z1b, cell_uv(cell, 0.9, tb), c)
+        v3 = mb.vert(cx - hw, y1b, z1b, cell_uv(cell, 0.1, tb), c)
+        mb.tri(v0, v2, v1)
+        mb.tri(v0, v3, v2)
+        # Side faces
+        for sx in (-1, 1):
+            x = cx + sx * hw
+            n_dir = (float(sx), 0.0, 0.0)
+            cs = mul_col(c, 0.82)
+            s0 = mb.vert(x, y0a, z0a, cell_uv(cell, 0.2, ta), cs, flat=n_dir)
+            s1 = mb.vert(x, y1a, z1a, cell_uv(cell, 0.8, ta), cs, flat=n_dir)
+            s2 = mb.vert(x, y1b, z1b, cell_uv(cell, 0.8, tb), cs, flat=n_dir)
+            s3 = mb.vert(x, y0b, z0b, cell_uv(cell, 0.2, tb), cs, flat=n_dir)
+            if sx > 0:
+                mb.tri(s0, s1, s2)
+                mb.tri(s0, s2, s3)
+            else:
+                mb.tri(s0, s2, s1)
+                mb.tri(s0, s3, s2)
+
+    if add_studs:
+        sc = stud_cell or cell
+        scol = stud_col or col_top
+        pts = []
+        for frac in (0.14, 0.34, 0.5, 0.66, 0.86):
+            ang = math.pi * (1.0 - frac)
+            sz = -math.cos(ang) * (half_d + thick + 0.9)
+            sy = y_base + math.sin(ang) * (arch_h + thick + 0.9)
+            pts.append((cx, sy, sz))
+        studs(mb, pts, 1.55, sc, scol, seed)
+
+
+def _gem_inlay(mb, cx, cy, cz, r, h, gem_col, bezel_col=GOLD_BRIGHT_TINT, tilt=(0.0, 0.0)):
+    """Faceted gem in a raised gold bezel setting."""
+    ball(mb, cx, cy, cz, r * 1.28, r * 0.65, r * 1.28, 'gold', bezel_col, {'sides': 8, 'rings': 3})
+    crystal(mb, cx, cy - h * 0.15, cz, r, h, gem_col, seed=7, tilt=tilt, sides=6, cell='crystal',
+            base_factor=0.65, tip_factor=0.05)
+
+
+def build_chest_iron():
+    """Curved iron-banded oak chest with ornate brass clasp (zero blocky boxes)."""
+    mb = MB()
+    oak = mul_col(WOOD_TINT, 0.94)
+    oak_hi = mul_col(WOOD_TINT, 1.08)
+    oak_dark = mul_col(WOOD_DARK_TINT, 0.86)
+    iron = mul_col(IRON_DARK_TINT, 0.86)
+    iron_hi = mul_col(IRON_TINT, 0.98)
+    brass = mul_col(GOLD_TINT, 0.92)
+    brass_hi = GOLD_BRIGHT_TINT
+
+    # Sculpted chamfered cobble plinth + moss
+    rbox(mb, 0, 3.0, 0, 76, 6.0, 56, 'stone', mul_col(STONE_TINT, 0.9),
+         {'round': 0.34, 'seg': 2, 'noise': 0.9, 'seed': 41,
+          'col_top': mul_col(STONE_TINT, 1.04), 'col_bot': mul_col(STONE_TINT, 0.72)})
+    moss_patch(mb, -32, 3.2, 22, 8.5, 7.0, (0.76, 0.92, 0.56), 42, n=2)
+    moss_patch(mb, 33, 3.2, -21, 8.0, 6.5, (0.76, 0.92, 0.56), 43, n=2)
+
+    # Tapered oak chest body (3 flared horizontal oak courses for organic taper)
+    courses = [
+        (11.5, 62.0, 12.0, 44.0, mul_col(oak, 0.86)),
+        (23.5, 65.0, 13.0, 46.5, oak),
+        (35.5, 68.0, 12.5, 49.0, oak_hi),
+    ]
+    for idx, (cy, sx, sy, sz, col) in enumerate(courses):
+        rbox(mb, 0, cy, 0, sx, sy, sz, 'wood', col,
+             {'round': 0.24, 'seg': 2, 'noise': 0.45, 'seed': 50 + idx,
+              'col_top': mul_col(col, 1.06), 'col_bot': mul_col(col, 0.84)})
+    # Recessed dark oak plank seam grooves front/back/sides
+    for gy in (17.5, 29.5):
+        rbox(mb, 0, gy, 24.4, 58, 1.8, 1.4, 'wood_dark', oak_dark, {'round': 0.35, 'seg': 1})
+        rbox(mb, 0, gy, -24.4, 58, 1.8, 1.4, 'wood_dark', oak_dark, {'round': 0.35, 'seg': 1})
+        for sx in (-1, 1):
+            rbox(mb, sx * 33.4, gy, 0, 1.4, 1.8, 41, 'wood_dark', oak_dark, {'round': 0.35, 'seg': 1})
+
+    # Forged iron vertical corner pilasters & center-side straps with rivets
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            rbox(mb, sx * 31.8, 24.0, sz * 23.0, 6.8, 37.0, 6.8, 'iron', iron,
+                 {'round': 0.32, 'seg': 2, 'seed': 60 + sx * 2 + sz, 'col_top': iron_hi, 'col_bot': mul_col(iron, 0.72)})
+            studs(mb, [(sx * 32.0, 10.0, sz * 26.2), (sx * 32.0, 24.0, sz * 26.2), (sx * 32.0, 38.0, sz * 26.2)],
+                  1.5, 'iron', iron_hi, 65)
+        # Front & back vertical iron bands
+        rbox(mb, sx * 19.0, 24.0, 24.8, 5.2, 36.5, 2.8, 'iron', iron, {'round': 0.28, 'seg': 1, 'col_top': iron_hi})
+        rbox(mb, sx * 19.0, 24.0, -24.8, 5.2, 36.5, 2.8, 'iron', iron, {'round': 0.28, 'seg': 1, 'col_top': iron_hi})
+        studs(mb, [(sx * 19.0, 11.0, 26.5), (sx * 19.0, 24.0, 26.5), (sx * 19.0, 36.5, 26.5)],
+              1.6, 'iron', iron_hi, 70 + sx)
+        # Forged side carry rings
+        rbox(mb, sx * 34.8, 25.0, 0, 3.0, 8.5, 8.5, 'iron', iron_hi, {'round': 0.35, 'seg': 1})
+        ring(mb, sx * 36.4, 21.0, 0, 5.4, 1.45, axis=(1.0, 0.0, 0.0), cell='iron', col=iron_hi, opts={'segs': 14, 'tubes': 6})
+
+    # Forged iron rim collar between body and curved lid
+    rrect_frame(mb, 0, 41.6, 0, 71.0, 51.5, 4.2, 4.2, 'iron', iron, {'seed': 74})
+
+    # True curved barrel-vaulted oak lid
+    _curved_chest_lid_arch(mb, y_base=42.8, half_w=33.5, half_d=24.8, arch_h=17.5, segs=12,
+                           cell='wood', col=oak, col_top=oak_hi, seed=76)
+    # Curved iron straps wrapping over the barrel-vaulted lid (2 side + 2 inner + center ridge)
+    for sx in (-31.0, -19.0, 19.0, 31.0):
+        w_strap = 4.6 if abs(sx) > 25 else 5.2
+        _curved_lid_strap(mb, sx, y_base=42.8, half_d=24.8, arch_h=17.5, width=w_strap, thick=2.1,
+                          segs=12, cell='iron', col=iron, col_top=iron_hi, add_studs=True, seed=80 + int(sx))
+
+    # Ornate brass clasp, heraldic escutcheon & hinged hasp
+    rbox(mb, 0, 33.5, 25.6, 17.5, 19.0, 3.8, 'gold', brass,
+         {'round': 0.36, 'seg': 2, 'seed': 90, 'col_top': brass_hi, 'col_bot': mul_col(brass, 0.74)})
+    rbox(mb, 0, 33.5, 27.6, 10.5, 12.0, 1.8, 'gold', brass_hi, {'round': 0.4, 'seg': 2})
+    # Sculpted keyhole
+    ball(mb, 0, 35.0, 28.6, 2.3, 2.3, 1.4, 'wood_dark', (0.14, 0.10, 0.07), {'sides': 8, 'rings': 3})
+    rbox(mb, 0, 30.8, 28.6, 1.6, 4.6, 1.4, 'wood_dark', (0.14, 0.10, 0.07), {'round': 0.4, 'seg': 1})
+    # Curved brass hasp wrapping from lid crest over front lip
+    _curved_lid_strap(mb, 0.0, y_base=42.8, half_d=25.0, arch_h=17.5, width=6.4, thick=2.4,
+                      segs=10, cell='gold', col=brass, col_top=brass_hi, add_studs=True, seed=92)
+    rbox(mb, 0, 41.2, 26.8, 8.8, 9.6, 2.6, 'gold', brass_hi, {'round': 0.36, 'seg': 2})
+    studs(mb, [(-6.6, 39.2, 27.6), (6.6, 39.2, 27.6), (-6.6, 27.8, 27.6), (6.6, 27.8, 27.6)],
+          1.45, 'gold', brass_hi, 94)
+
+    # Forged rear hinge knuckles
+    for sx in (-1, 1):
+        pole(mb, (sx * 19.0 - 4.5, 42.6, -25.4), (sx * 19.0 + 4.5, 42.6, -25.4), 2.8, 2.8, 'iron', iron_hi, {'sides': 8, 'rings': 2})
+    return mb
+
+
+def build_chest_legendary():
+    """Ornate gilded oak & gold legendary chest with curved lid, brass clasp & gem inlays."""
+    mb = MB()
+    oak = mul_col(WOOD_DARK_TINT, 0.92)
+    oak_hi = mul_col(WOOD_TINT, 0.96)
+    gold = mul_col(GOLD_TINT, 0.98)
+    gold_hi = GOLD_BRIGHT_TINT
+    ruby = (1.0, 0.18, 0.24)
+    sapphire = (0.24, 0.56, 1.0)
+    emerald = (0.20, 0.94, 0.52)
+
+    # Stepped carved marble-and-gold dais
+    rbox(mb, 0, 3.0, 0, 82, 6.0, 60, 'stone_pale', mul_col(STONE_PALE_TINT, 0.94),
+         {'round': 0.34, 'seg': 2, 'seed': 101, 'col_top': STONE_PALE_TINT, 'col_bot': mul_col(STONE_TINT, 0.78)})
+    rbox(mb, 0, 7.2, 0, 74, 3.4, 53, 'gold', gold, {'round': 0.32, 'seg': 2, 'col_top': gold_hi})
+    # Sculpted corner scroll feet
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            ball(mb, sx * 32.0, 8.8, sz * 23.0, 5.4, 4.6, 5.4, 'gold', gold_hi, {'sides': 10, 'rings': 4})
+
+    # Tapered rich mahogany-oak body
+    courses = [
+        (15.0, 64.0, 12.0, 45.0, mul_col(oak, 0.88)),
+        (27.0, 67.5, 13.0, 48.0, oak),
+        (39.0, 71.0, 12.5, 50.5, oak_hi),
+    ]
+    for idx, (cy, sx, sy, sz, col) in enumerate(courses):
+        rbox(mb, 0, cy, 0, sx, sy, sz, 'wood_dark', col,
+             {'round': 0.26, 'seg': 2, 'noise': 0.35, 'seed': 110 + idx,
+              'col_top': mul_col(col, 1.08), 'col_bot': mul_col(col, 0.84)})
+
+    # Ornate hammered gold corner pilasters & filigree frames
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            rbox(mb, sx * 33.4, 27.5, sz * 24.0, 7.4, 38.0, 7.4, 'gold', gold,
+                 {'round': 0.34, 'seg': 2, 'col_top': gold_hi, 'col_bot': mul_col(gold, 0.76)})
+            ball(mb, sx * 34.4, 45.6, sz * 24.8, 3.6, 3.6, 3.6, 'gold', gold_hi, {'sides': 8, 'rings': 4})
+        # Front & back ornate gold ribs
+        rbox(mb, sx * 19.5, 27.5, 25.8, 5.6, 37.5, 3.0, 'gold', gold, {'round': 0.3, 'seg': 2, 'col_top': gold_hi})
+        rbox(mb, sx * 19.5, 27.5, -25.8, 5.6, 37.5, 3.0, 'gold', gold, {'round': 0.3, 'seg': 2, 'col_top': gold_hi})
+        # Gilded side lion-ring handles
+        ball(mb, sx * 36.2, 28.5, 0, 3.2, 5.2, 5.2, 'gold', gold_hi, {'sides': 10, 'rings': 4})
+        ring(mb, sx * 38.0, 23.5, 0, 5.8, 1.65, axis=(1.0, 0.0, 0.0), cell='gold', col=gold_hi, opts={'segs': 16, 'tubes': 7})
+        # Side emerald inlays
+        _gem_inlay(mb, sx * 35.8, 36.5, 0.0, 3.4, 4.4, emerald, gold_hi, tilt=(0.0, -sx * 1.35))
+
+    # Gilded upper rim collar
+    rrect_frame(mb, 0, 45.2, 0, 74.5, 53.5, 4.6, 4.6, 'gold', gold, {'seed': 120})
+
+    # High-crowned curved barrel-vaulted lid
+    _curved_chest_lid_arch(mb, y_base=46.4, half_w=35.0, half_d=25.8, arch_h=20.0, segs=14,
+                           cell='wood_dark', col=oak, col_top=oak_hi, seed=122)
+    # 5 ornate curved gold straps over the vaulted lid
+    for sx in (-32.6, -19.5, 0.0, 19.5, 32.6):
+        w_s = 6.2 if sx == 0.0 else (4.8 if abs(sx) > 25 else 5.4)
+        _curved_lid_strap(mb, sx, y_base=46.4, half_d=25.8, arch_h=20.0, width=w_s, thick=2.4,
+                          segs=14, cell='gold', col=gold, col_top=gold_hi, add_studs=True, seed=130 + int(sx))
+
+    # Dorsal golden crown crest along the top ridge of the curved lid
+    rbox(mb, 0, 68.0, 0, 52.0, 3.6, 4.4, 'gold', gold_hi, {'round': 0.36, 'seg': 2})
+    # Crown gem inlays along the top ridge (central Ruby flanked by Sapphires & Emeralds)
+    _gem_inlay(mb, 0.0, 70.2, 0.0, 5.0, 7.5, ruby, gold_hi)
+    for sx in (-1, 1):
+        _gem_inlay(mb, sx * 19.5, 69.2, 0.0, 3.8, 5.6, sapphire, gold_hi)
+        # Front curved-lid sapphire inlays
+        _gem_inlay(mb, sx * 19.5, 60.6, 19.2, 3.2, 4.4, sapphire, gold_hi, tilt=(0.72, 0.0))
+        # Front body emerald inlays
+        _gem_inlay(mb, sx * 26.5, 27.5, 26.4, 3.0, 4.0, emerald, gold_hi, tilt=(1.42, 0.0))
+
+    # Ornate golden sun-crest clasp on the front with central faceted ruby
+    ball(mb, 0, 36.5, 26.8, 11.5, 12.2, 3.6, 'gold', gold, {'sides': 14, 'rings': 5, 'col_top': gold_hi})
+    ring(mb, 0, 36.5, 28.4, 8.2, 1.5, axis=(0.0, 0.0, 1.0), cell='gold', col=gold_hi, opts={'segs': 16, 'tubes': 6})
+    _gem_inlay(mb, 0.0, 36.5, 28.8, 4.6, 5.8, ruby, gold_hi, tilt=(1.57, 0.0))
+    # Sun-ray finials around clasp
+    for i in range(8):
+        a = i * TAU / 8.0
+        ball(mb, math.cos(a) * 10.6, 36.5 + math.sin(a) * 11.0, 27.6, 2.0, 2.0, 1.8, 'gold', gold_hi, {'sides': 6, 'rings': 3})
+    return mb
+
+
+def build_portal_extract():
+    """Carved runic stone arch with floating obelisk shards and glowing arcane ring.
+    Matches archMesh anchors (~200w x 330h, top crystal y=326, side crystals x=+-78 y=240)."""
+    mb = MB()
+    stone = mul_col(STONE_TINT, 0.96)
+    stone_hi = STONE_PALE_TINT
+    stone_dk = mul_col(STONE_DARK_TINT, 0.88)
+    arcane = (0.48, 0.94, 1.0)
+    arcane_hi = (0.86, 1.0, 1.0)
+    rune_gold = (1.0, 0.90, 0.56)
+
+    # Stepped octagonal weathered stone threshold dais
+    lathe(mb, 0, 0, [(0.0, 128.0, 0.80), (7.0, 124.0, 0.92), (10.5, 114.0, 1.0)], 12, 'stone', stone_dk)
+    disc(mb, 0, 10.5, 0, 114.0, 'stone', stone, sides=12)
+    rbox(mb, 0, 12.0, 0, 204.0, 5.0, 62.0, 'stone', stone, {'round': 0.25, 'seg': 2, 'noise': 0.9, 'seed': 201})
+
+    # Twin carved fluted stone piers at x = +-78
+    for side in (-1, 1):
+        px = side * 78.0
+        # Stepped moulded pier pedestal
+        rbox(mb, px, 18.0, 0, 62.0, 14.0, 66.0, 'stone_dark', stone_dk, {'round': 0.24, 'seg': 2, 'noise': 0.8, 'seed': 204 + side})
+        rbox(mb, px, 29.0, 0, 54.0, 10.0, 58.0, 'stone', stone, {'round': 0.24, 'seg': 2, 'seed': 206 + side})
+        # Tapered octagonal stone shaft (y = 34..206)
+        lathe(mb, px, 0, [
+            (34.0, 27.0, 0.86), (62.0, 25.5, 0.94), (118.0, 24.0, 0.98),
+            (178.0, 23.0, 1.02), (206.0, 24.5, 1.06)
+        ], 8, 'stone', stone)
+        # Carved horizontal stone bands
+        for by in (78.0, 134.0, 184.0):
+            rbox(mb, px, by, 0, 52.0, 9.0, 54.0, 'stone_pale', stone_hi, {'round': 0.28, 'seg': 2, 'seed': 210 + int(by)})
+        # Scrolled pier capital (y = 206..228)
+        rbox(mb, px, 212.0, 0, 58.0, 13.0, 62.0, 'stone_pale', stone_hi, {'round': 0.26, 'seg': 2, 'seed': 215 + side})
+        rbox(mb, px, 223.0, 0, 50.0, 9.0, 54.0, 'stone', stone, {'round': 0.26, 'seg': 2, 'seed': 217 + side})
+        # Carved recessed rune tablets & glowing sigils on front & back of piers
+        for fz in (-1, 1):
+            rbox(mb, px, 120.0, fz * 24.5, 18.0, 118.0, 4.0, 'stone_dark', stone_dk, {'round': 0.24, 'seg': 1})
+            for gi, gy in enumerate((76.0, 106.0, 136.0, 166.0)):
+                rnd_rune_glyph(mb, px, gy, fz * 27.2, 10.5, 17.0, arcane if gi % 2 == 0 else rune_gold,
+                               seed=220 + side * 7 + gi * 3, depth=2.6, cell='paint')
+        # Shoulder arcane crystal finial (y = 240)
+        crystal(mb, px, 227.0, 0.0, 13.0, 32.0, arcane_hi, seed=230 + side, tilt=(0.06, -side * 0.14), sides=6)
+        # Moss & cobbles at pier base
+        moss_patch(mb, px - side * 12.0, 14.0, 26.0, 14.0, 11.0, (0.74, 0.92, 0.56), 235 + side, n=3)
+        rock_blob(mb, px + side * 24.0, 13.0, -20.0, 11.0, 8.5, 10.0, stone_dk, 238 + side, 'stone', {'sides': 7, 'rings': 4})
+
+    # Sculpted 13-voussoir semicircular stone arch spanning x = -78..+78, center y = 214, R = 80
+    n_vous = 13
+    for k in range(n_vous):
+        a = math.pi * k / (n_vous - 1)
+        bx = math.cos(a) * 80.0
+        by = 214.0 + math.sin(a) * 80.0
+        is_key = (k == n_vous // 2)
+        vw = 32.0 if is_key else 25.0
+        vh = 34.0 if is_key else 24.0
+        vd = 54.0 if is_key else 46.0
+        vcol = stone_hi if is_key else (stone if k % 2 == 0 else stone_dk)
+        rbox(mb, bx, by, 0.0, vh, vw, vd, 'stone', vcol,
+             {'round': 0.22, 'seg': 2, 'rz': a, 'noise': 0.7, 'seed': 240 + k,
+              'col_top': stone_hi, 'col_bot': stone_dk})
+        if is_key:
+            rnd_rune_glyph(mb, 0.0, by, 28.0, 13.0, 18.0, rune_gold, seed=260, depth=2.8, cell='paint')
+            rnd_rune_glyph(mb, 0.0, by, -28.0, 13.0, 18.0, rune_gold, seed=261, depth=2.8, cell='paint')
+
+    # Crown arcane crystal perched above keystone (y = 326)
+    crystal(mb, 0.0, 308.0, 0.0, 14.0, 38.0, arcane_hi, seed=265, tilt=(0.0, 0.04), sides=6)
+    moss_patch(mb, -28.0, 294.0, 12.0, 15.0, 12.0, (0.72, 0.90, 0.54), 268, n=3)
+
+    # Glowing arcane ring hovering inside the archway (centered at y = 160)
+    ring(mb, 0.0, 160.0, 0.0, 56.0, 3.8, axis=(0.0, 0.0, 1.0), cell='crystal', col=arcane, opts={'segs': 28, 'tubes': 8})
+    ring(mb, 0.0, 160.0, 0.0, 46.0, 2.2, axis=(0.0, 0.0, 1.0), cell='paint', col=arcane_hi, opts={'segs': 24, 'tubes': 6})
+    # 12 glowing rune nodes around the arcane ring
+    for i in range(12):
+        a = i * TAU / 12.0
+        rx = math.cos(a) * 51.0
+        ry = 160.0 + math.sin(a) * 51.0
+        ball(mb, rx, ry, 0.0, 3.2, 3.2, 3.2, 'paint', rune_gold if i % 3 == 0 else arcane_hi, {'sides': 7, 'rings': 3})
+
+    # 6 floating runic obelisk shards hovering around the arch & piers
+    shards = [
+        (-116.0, 148.0, 12.0, 11.0, 48.0, (0.14, 0.22)),
+        (116.0, 156.0, -10.0, 11.0, 46.0, (-0.12, -0.20)),
+        (-102.0, 252.0, -14.0, 9.5, 40.0, (0.10, 0.28)),
+        (102.0, 258.0, 14.0, 9.5, 42.0, (-0.10, -0.26)),
+        (-48.0, 316.0, 10.0, 7.5, 32.0, (0.08, 0.34)),
+        (48.0, 318.0, -10.0, 7.5, 32.0, (-0.08, -0.34)),
+    ]
+    for idx, (sx, sy, sz, sr, sh, tilt) in enumerate(shards):
+        crystal(mb, sx, sy, sz, sr, sh, stone_hi, seed=270 + idx, tilt=tilt, sides=5, cell='stone_pale',
+                base_factor=0.15, tip_factor=0.05)
+        # Glowing crystal tip & arcane collar on each floating shard
+        crystal(mb, sx, sy + sh * 0.55, sz, sr * 0.58, sh * 0.42, arcane, seed=280 + idx, tilt=tilt, sides=5,
+                cell='crystal', base_factor=0.5, tip_factor=0.0)
+    return mb
+
+
+def build_waystone_shrine():
+    """Weathered OSRS standing rune monolith on a stepped stone plinth with glowing carved sigils.
+    Matches wardMesh bounds (~80w x 244h, crown crystal y=238)."""
+    mb = MB()
+    stone = mul_col(STONE_TINT, 0.96)
+    stone_hi = STONE_PALE_TINT
+    stone_dk = mul_col(STONE_DARK_TINT, 0.86)
+    arcane = (0.45, 0.92, 1.0)
+    arcane_hi = (0.85, 1.0, 1.0)
+    rune_gold = (1.0, 0.88, 0.50)
+
+    # 3-tier octagonal stepped stone plinth
+    lathe(mb, 0, 0, [(0.0, 44.0, 0.78), (9.0, 42.0, 0.92), (12.0, 39.0, 1.0)], 8, 'stone_dark', stone_dk)
+    disc(mb, 0, 12.0, 0, 39.0, 'stone', stone, sides=8)
+    lathe(mb, 0, 0, [(12.0, 34.0, 0.86), (21.0, 32.0, 0.96), (24.0, 29.0, 1.02)], 8, 'stone', stone)
+    disc(mb, 0, 24.0, 0, 29.0, 'stone_pale', stone_hi, sides=8)
+    lathe(mb, 0, 0, [(24.0, 25.0, 0.90), (31.0, 23.0, 1.0)], 8, 'stone_pale', stone_hi)
+
+    # Weathered standing rune monolith (sculpted hexagonal standing stone with notched shoulders)
+    lathe(mb, 0, 0, [
+        (31.0, 22.0, 0.88),
+        (54.0, 20.5, 0.94),
+        (96.0, 18.5, 0.98),
+        (134.0, 20.0, 1.02),
+        (146.0, 16.5, 0.96),
+        (182.0, 15.0, 1.04),
+        (206.0, 11.5, 1.08),
+        (220.0, 3.5, 1.12),
+    ], 6, 'stone', stone)
+
+    # Sculpted stone collar rings & weathered shoulder notches
+    ring(mb, 0, 96.0, 0, 19.6, 2.8, axis=(0.0, 1.0, 0.0), cell='stone_pale', col=stone_hi, opts={'segs': 12, 'tubes': 6})
+    ring(mb, 0, 146.0, 0, 17.8, 2.6, axis=(0.0, 1.0, 0.0), cell='stone_pale', col=stone_hi, opts={'segs': 12, 'tubes': 6})
+    # Glowing arcane rune belt around collar
+    ring(mb, 0, 146.0, 0, 18.8, 1.4, axis=(0.0, 1.0, 0.0), cell='paint', col=arcane, opts={'segs': 16, 'tubes': 5})
+
+    # Glowing carved sigils on front, back, left & right faces of the monolith
+    for fz in (-1, 1):
+        rbox(mb, 0.0, 108.0, fz * 17.2, 16.0, 94.0, 3.4, 'stone_dark', stone_dk, {'round': 0.28, 'seg': 1})
+        for gi, gy in enumerate((74.0, 100.0, 126.0, 164.0)):
+            w_g = 9.0 if gy < 150 else 7.2
+            rnd_rune_glyph(mb, 0.0, gy, fz * (19.6 if gy < 150 else 15.8), w_g, 15.5,
+                           arcane_hi if gi % 2 == 0 else rune_gold, seed=310 + fz * 5 + gi * 3, depth=2.4, cell='paint')
+    for fx in (-1, 1):
+        for gi, gy in enumerate((82.0, 118.0, 166.0)):
+            rbox(mb, fx * (18.2 if gy < 150 else 14.8), gy, 0.0, 2.2, 13.0, 5.2, 'paint',
+                 arcane if gi % 2 == 0 else rune_gold, {'round': 0.35, 'seg': 1})
+
+    # Hovering faceted crown crystal finial (y = 224..250, center ~238)
+    crystal(mb, 0.0, 223.0, 0.0, 12.0, 28.0, arcane_hi, seed=330, tilt=(0.0, 0.0), sides=6)
+    # 3 orbiting floating rune shards around upper monolith
+    for i in range(3):
+        a = i * TAU / 3.0 + 0.4
+        ox = math.cos(a) * 29.0
+        oz = math.sin(a) * 29.0
+        oy = 178.0 + (i % 2) * 14.0
+        crystal(mb, ox, oy, oz, 5.2, 22.0, arcane, seed=335 + i, tilt=(0.14 * math.sin(a), -0.14 * math.cos(a)), sides=5)
+
+    # Moss cushions, base cobbles & grass tufts
+    moss_patch(mb, -16.0, 13.0, 22.0, 11.0, 9.0, (0.74, 0.92, 0.56), 340, n=3)
+    moss_patch(mb, 18.0, 24.5, -14.0, 9.0, 8.0, (0.74, 0.92, 0.56), 341, n=2)
+    for i in range(4):
+        a = i * TAU / 4.0 + 0.65
+        rock_blob(mb, math.cos(a) * 38.0, 7.0, math.sin(a) * 38.0, 9.0, 6.8, 8.5, stone_dk, 345 + i, 'stone', {'sides': 7, 'rings': 4})
+        tuft(mb, math.cos(a + 0.45) * 42.0, 2.0, math.sin(a + 0.45) * 42.0, 12.0, (0.82, 0.98, 0.68), 350 + i, 4)
+    return mb
+
+
+def build_gravestone_osrs():
+    """Carved mossy medieval tombstone with base plinth and runic plaque."""
+    mb = MB()
+    stone = mul_col(STONE_COOL_TINT, 0.92)
+    stone_hi = STONE_COOL_PALE_TINT
+    stone_dk = mul_col(STONE_DARK_TINT, 0.80)
+    plaque_col = (0.34, 0.36, 0.40)
+    rune_col = (0.78, 0.86, 0.90)
+    moss_col = (0.64, 0.86, 0.48)
+
+    # 2-tier weathered stepped base plinth + grassy earth mound
+    rbox(mb, 0, 5.0, 0, 66.0, 10.0, 42.0, 'stone_dark', stone_dk,
+         {'round': 0.28, 'seg': 2, 'noise': 1.1, 'seed': 401, 'col_top': stone, 'col_bot': mul_col(stone_dk, 0.72)})
+    rbox(mb, 0, 13.5, 0, 56.0, 8.5, 33.0, 'stone', stone,
+         {'round': 0.26, 'seg': 2, 'noise': 0.8, 'seed': 402, 'col_top': stone_hi, 'col_bot': stone_dk})
+    # Subtle earth grave mound in front of tombstone
+    ball(mb, 0, 2.5, 30.0, 26.0, 5.5, 16.0, 'moss', (0.48, 0.56, 0.36), {'sides': 12, 'rings': 5})
+
+    # Sculpted medieval headstone slab (slight natural lean, stepped shoulders)
+    lean = -0.045
+    rbox(mb, 0, 48.0, 0, 44.0, 62.0, 14.0, 'stone', stone,
+         {'round': 0.22, 'seg': 2, 'rz': lean, 'noise': 0.75, 'seed': 405,
+          'col_top': stone_hi, 'col_bot': stone_dk})
+    # Stepped chamfered shoulder blocks
+    for sx in (-1, 1):
+        rbox(mb, sx * 21.5, 71.0, 0, 8.0, 12.0, 15.5, 'stone_pale', stone_hi,
+             {'round': 0.32, 'seg': 2, 'rz': lean, 'seed': 408 + sx})
+
+    # Gothic arched tombstone crown (smooth semicircular arch of carved stone segments)
+    for k in range(9):
+        a = math.pi * k / 8.0
+        ax = math.cos(a) * 19.5
+        ay = 76.0 + math.sin(a) * 21.5
+        rbox(mb, ax, ay, 0.0, 11.5, 9.5, 15.0, 'stone_pale', stone_hi if k in (3, 4, 5) else stone,
+             {'round': 0.3, 'seg': 2, 'rz': a + lean, 'seed': 412 + k})
+    # Solid arched tympanum fill inside the Gothic crown
+    ball(mb, 0, 77.0, 0, 19.5, 20.0, 6.8, 'stone', stone, {'sides': 14, 'rings': 6})
+
+    # Carved medieval stone cross relief at the upper arch
+    rbox(mb, 0, 83.5, 7.6, 4.4, 15.0, 2.6, 'stone_pale', stone_hi, {'round': 0.32, 'seg': 1, 'rz': lean})
+    rbox(mb, 0, 86.0, 7.6, 11.5, 4.0, 2.6, 'stone_pale', stone_hi, {'round': 0.32, 'seg': 1, 'rz': lean})
+
+    # Recessed dark-slate runic plaque with carved epitaph lines & corner studs
+    rbox(mb, 0, 48.0, 7.2, 31.0, 34.0, 2.8, 'stone_dark', plaque_col, {'round': 0.24, 'seg': 2, 'rz': lean})
+    for row_i, ry in enumerate((57.0, 48.0, 39.0)):
+        rnd_rune_glyph(mb, -7.2, ry, 8.8, 9.5, 6.2, rune_col, seed=420 + row_i * 3, depth=1.6, cell='paint')
+        rnd_rune_glyph(mb, 7.2, ry, 8.8, 9.5, 6.2, rune_col, seed=421 + row_i * 3, depth=1.6, cell='paint')
+    studs(mb, [(-13.2, 62.5, 8.6), (13.2, 62.5, 8.6), (-13.2, 33.5, 8.6), (13.2, 33.5, 8.6)],
+          1.3, 'iron', IRON_TINT, 430)
+
+    # Lush creeping moss, ivy vine & small vigil candle on plinth corner
+    moss_patch(mb, -16.0, 79.0, 4.0, 10.0, 7.5, moss_col, 435, n=3)
+    moss_patch(mb, -22.0, 16.5, 10.0, 12.0, 9.5, moss_col, 436, n=3)
+    moss_patch(mb, 20.0, 11.0, -12.0, 10.0, 8.5, moss_col, 437, n=2)
+    ivy_patch(mb, [(-21.0, 22.0, 7.5), (-19.0, 40.0, 7.8), (-17.5, 58.0, 7.8), (-14.0, 74.0, 7.5)],
+              col=(0.56, 0.82, 0.44), seed=438, r=3.8)
+    # Small melted vigil candle on right front plinth corner
+    pole(mb, (21.0, 17.5, 11.0), (21.0, 26.5, 11.0), 3.0, 2.5, 'paint', (0.96, 0.92, 0.80), {'sides': 8, 'rings': 2})
+    ball(mb, 21.0, 27.6, 11.0, 1.4, 2.4, 1.4, 'paint', (1.0, 0.78, 0.30), {'sides': 6, 'rings': 3})
+    # Base pebbles, grass tufts & wildflower
+    for i in range(4):
+        a = i * TAU / 4.0 + 0.5
+        tuft(mb, math.cos(a) * 34.0, 2.0, math.sin(a) * 24.0, 11.0, (0.76, 0.94, 0.62), 440 + i, 4)
+    flower(mb, -28.0, 3.0, 22.0, 9.0, (0.96, 0.92, 0.72), 445)
+    return mb
+
+
+def build_campfire_stone():
+    """Ring of smooth river stones, crossed charred logs, and glowing ember bed.
+    Matches campfire fire anchor [0, 26, 0]."""
+    mb = MB()
+    river_cols = [
+        (0.88, 0.84, 0.78),
+        (0.76, 0.78, 0.80),
+        (0.94, 0.90, 0.82),
+        (0.72, 0.70, 0.68),
+        (0.84, 0.80, 0.72),
+    ]
+    # Tight organic ring of 11 smooth water-worn river stones
+    n_stones = 11
+    for i in range(n_stones):
+        a = i * TAU / n_stones + 0.14
+        rad = 84.0 + math.sin(i * 2.3) * 5.0
+        sx = math.cos(a) * rad
+        sz = math.sin(a) * rad
+        rx = 19.0 + (i % 3) * 3.2
+        ry = 13.5 + ((i + 1) % 3) * 2.4
+        rz = 18.0 + ((i + 2) % 3) * 2.8
+        rock_blob(mb, sx, ry * 0.82, sz, rx, ry, rz, river_cols[i % len(river_cols)],
+                  501 + i, 'stone', {'sides': 10, 'rings': 6})
+        if i % 2 == 0:
+            moss_patch(mb, sx * 1.12, 4.5, sz * 1.12, 9.0, 8.0, (0.76, 0.92, 0.56), 520 + i, n=2)
+    # Small chinking river pebbles tucked between the main stones
+    for i in range(n_stones):
+        a = (i + 0.5) * TAU / n_stones + 0.14
+        px = math.cos(a) * 92.0
+        pz = math.sin(a) * 92.0
+        rock_blob(mb, px, 6.0, pz, 9.5, 6.8, 8.8, river_cols[(i + 2) % len(river_cols)],
+                  535 + i, 'stone_dark', {'sides': 7, 'rings': 4})
+
+    # Scorched ash & charcoal hearth bowl
+    lathe(mb, 0, 0, [(0.0, 68.0, 0.62), (6.0, 60.0, 0.72), (12.0, 48.0, 0.80)], 16, 'stone_dark', (0.30, 0.28, 0.26))
+    disc(mb, 0, 12.2, 0, 48.0, 'paint', (0.28, 0.26, 0.25), sides=16)
+
+    # Glowing ember bed (layered incandescent coals: crimson outer -> orange mid -> white-hot core)
+    ball(mb, 0, 17.5, 0, 38.0, 6.5, 38.0, 'paint', (0.90, 0.26, 0.08),
+         {'sides': 16, 'rings': 6, 'col_top': (1.0, 0.52, 0.14), 'col_bot': (0.48, 0.14, 0.06)})
+    ball(mb, 0, 21.5, 0, 26.0, 5.2, 26.0, 'paint', (1.0, 0.62, 0.18),
+         {'sides': 14, 'rings': 5, 'col_top': (1.0, 0.90, 0.42), 'col_bot': (0.96, 0.36, 0.10)})
+    ball(mb, 0, 24.5, 0, 14.0, 3.8, 14.0, 'paint', (1.0, 0.94, 0.60), {'sides': 12, 'rings': 5})
+    # Scattered glowing ember chunks
+    for i in range(9):
+        ea = i * TAU / 9.0 + 0.35
+        er = 18.0 + (i % 3) * 9.0
+        ex = math.cos(ea) * er
+        ez = math.sin(ea) * er
+        ey = 19.5 + (i % 3) * 2.2
+        ball(mb, ex, ey, ez, 5.2, 3.6, 5.0, 'paint', (1.0, 0.44, 0.12), {'sides': 7, 'rings': 3})
+        ball(mb, ex, ey + 1.8, ez, 2.4, 1.8, 2.4, 'paint', (1.0, 0.90, 0.46), {'sides': 6, 'rings': 3})
+
+    # 5 crossed charred firewood logs resting from stone ring into the ember bed
+    bark_col = mul_col(WOOD_DARK_TINT, 0.72)
+    char_col = (0.24, 0.20, 0.18)
+    for i in range(5):
+        a = i * TAU / 5.0 + 0.28
+        ox = math.cos(a) * 68.0
+        oz = math.sin(a) * 68.0
+        ix = math.cos(a + 0.35) * 10.0
+        iz = math.sin(a + 0.35) * 10.0
+        # Outer bark half
+        mx = ox * 0.45 + ix * 0.55
+        mz = oz * 0.45 + iz * 0.55
+        log(mb, (ox, 17.0, oz), (mx, 25.0, mz), 8.2, 7.4, bark_col, 'wood_dark', seed=550 + i, sides=8, rings=4)
+        # Inner charred tip over the embers
+        log(mb, (mx, 25.0, mz), (ix, 31.5 + (i % 2) * 3.5, iz), 7.2, 5.6, char_col, 'wood_dark', seed=560 + i, sides=7, rings=3)
+
+    # Grass tufts & wildflower outside the river-stone ring
+    for i in range(6):
+        a = i * TAU / 6.0 + 0.4
+        tuft(mb, math.cos(a) * 108.0, 2.0, math.sin(a) * 108.0, 10.5, (0.82, 0.98, 0.68), 575 + i, 4)
+    flower(mb, -104.0, 3.0, 44.0, 8.5, (1.0, 0.92, 0.66), 585)
+    flower(mb, 98.0, 3.0, -52.0, 8.0, (0.98, 0.86, 0.74), 586)
+    return mb
+
+
 BUILDERS = {
     'wood_fence': build_wood_fence,
     'signpost': build_signpost,
@@ -2913,6 +3511,12 @@ BUILDERS = {
     'journal_book': build_journal_book,
     'crystal_shrine_base': build_crystal_shrine_base,
     'crystal_cluster': build_crystal_cluster,
+    'chest_iron': build_chest_iron,
+    'chest_legendary': build_chest_legendary,
+    'portal_extract': build_portal_extract,
+    'waystone_shrine': build_waystone_shrine,
+    'gravestone_osrs': build_gravestone_osrs,
+    'campfire_stone': build_campfire_stone,
 }
 
 MODEL_ORDER = list(BUILDERS.keys())
@@ -2945,6 +3549,12 @@ MODEL_META = {
     'journal_book': {'kind': 'container', 'desk_top': 64.0},
     'crystal_shrine_base': {'kind': 'container', 'bowl_top': 41.0},
     'crystal_cluster': {'kind': 'container', 'overlay': True},
+    'chest_iron': {'kind': 'container', 'top': 60.3, 'width': 76.0, 'depth': 56.0},
+    'chest_legendary': {'kind': 'container', 'top': 70.2, 'width': 82.0, 'depth': 60.0},
+    'portal_extract': {'kind': 'prop', 'footprint': [204.0, 66.0], 'crystal_top': 326.0},
+    'waystone_shrine': {'kind': 'prop', 'footprint': [88.0, 88.0], 'crystal_top': 238.0},
+    'gravestone_osrs': {'kind': 'prop', 'footprint': [66.0, 46.0]},
+    'campfire_stone': {'kind': 'prop', 'footprint': [114.0, 114.0], 'fire_anchor': [0.0, 26.0, 0.0]},
 }
 
 # Authored origins are kept for every model (container hinges, floating
@@ -3327,11 +3937,23 @@ def main():
         bpy.data.meshes.remove(mesh)
     if report:
         report_path = os.path.join(ASSET_DIR, 'manifest.json')
+        merged_models = report
+        if only and os.path.exists(report_path):
+            try:
+                with open(report_path, 'r') as ef:
+                    prev = json.load(ef)
+                by_name = {m['name']: m for m in prev.get('models', [])}
+                for m in report:
+                    by_name[m['name']] = m
+                order_idx = {'props/' + n: i for i, n in enumerate(MODEL_ORDER)}
+                merged_models = sorted(by_name.values(), key=lambda m: order_idx.get(m['name'], 9999))
+            except Exception:
+                merged_models = report
         doc = {
             'generator': 'tools/blender/rs_prop_models.py',
             'outRoot': 'assets/models/props',
-            'ok': len(report),
-            'models': report,
+            'ok': len(merged_models),
+            'models': merged_models,
             'origins': MODEL_ORIGINS,
         }
         with open(report_path, 'w') as f:

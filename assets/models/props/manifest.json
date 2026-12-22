@@ -1,7 +1,7 @@
 {
   "generator": "tools/blender/rs_prop_models.py",
   "outRoot": "assets/models/props",
-  "ok": 26,
+  "ok": 32,
   "models": [
     {
       "name": "props/wood_fence",
@@ -1305,6 +1305,311 @@
         "bbox_center": [
           -0.02,
           2.64
+        ]
+      }
+    },
+    {
+      "name": "props/chest_iron",
+      "file": "chest_iron.glb",
+      "src": "tools/blender/rs_prop_models.py",
+      "dst": "assets/models/props/chest_iron.glb",
+      "bytes": 154712,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 3389,
+      "tris": 2912,
+      "bounds": {
+        "min": [
+          -39.7,
+          -0.2,
+          -28.4
+        ],
+        "max": [
+          37.8,
+          64.7,
+          29.8
+        ]
+      },
+      "authored": {
+        "min": [
+          -39.7,
+          -0.2,
+          -28.4
+        ],
+        "max": [
+          37.8,
+          64.7,
+          29.8
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "container",
+        "top": 60.3,
+        "width": 76.0,
+        "depth": 56.0,
+        "bbox_center": [
+          -0.98,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "props/chest_legendary",
+      "file": "chest_legendary.glb",
+      "src": "tools/blender/rs_prop_models.py",
+      "dst": "assets/models/props/chest_legendary.glb",
+      "bytes": 192520,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 4146,
+      "tris": 4176,
+      "bounds": {
+        "min": [
+          -41,
+          0,
+          -30
+        ],
+        "max": [
+          41,
+          76.6,
+          34.6
+        ]
+      },
+      "authored": {
+        "min": [
+          -41.0,
+          0.0,
+          -30.0
+        ],
+        "max": [
+          41.0,
+          76.6,
+          34.6
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "container",
+        "top": 70.2,
+        "width": 82.0,
+        "depth": 60.0,
+        "bbox_center": [
+          0.0,
+          2.31
+        ]
+      }
+    },
+    {
+      "name": "props/portal_extract",
+      "file": "portal_extract.glb",
+      "src": "tools/blender/rs_prop_models.py",
+      "dst": "assets/models/props/portal_extract.glb",
+      "bytes": 256960,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 5657,
+      "tris": 4840,
+      "bounds": {
+        "min": [
+          -131.5,
+          0,
+          -128
+        ],
+        "max": [
+          131.8,
+          348.2,
+          128
+        ]
+      },
+      "authored": {
+        "min": [
+          -131.5,
+          0.0,
+          -128.0
+        ],
+        "max": [
+          131.8,
+          348.2,
+          128.0
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "prop",
+        "footprint": [
+          204.0,
+          66.0
+        ],
+        "crystal_top": 326.0,
+        "bbox_center": [
+          0.18,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "props/waystone_shrine",
+      "file": "waystone_shrine.glb",
+      "src": "tools/blender/rs_prop_models.py",
+      "dst": "assets/models/props/waystone_shrine.glb",
+      "bytes": 103540,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 2243,
+      "tris": 2032,
+      "bounds": {
+        "min": [
+          -44,
+          -0.2,
+          -44
+        ],
+        "max": [
+          44,
+          251.0,
+          44
+        ]
+      },
+      "authored": {
+        "min": [
+          -44.0,
+          -0.2,
+          -44.0
+        ],
+        "max": [
+          44.0,
+          251.0,
+          44.0
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "prop",
+        "footprint": [
+          88.0,
+          88.0
+        ],
+        "crystal_top": 238.0,
+        "bbox_center": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "props/gravestone_osrs",
+      "file": "gravestone_osrs.glb",
+      "src": "tools/blender/rs_prop_models.py",
+      "dst": "assets/models/props/gravestone_osrs.glb",
+      "bytes": 123056,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 2686,
+      "tris": 2324,
+      "bounds": {
+        "min": [
+          -34.2,
+          -3,
+          -26.1
+        ],
+        "max": [
+          34.4,
+          103.2,
+          45.2
+        ]
+      },
+      "authored": {
+        "min": [
+          -34.2,
+          -3.0,
+          -26.1
+        ],
+        "max": [
+          34.4,
+          103.2,
+          45.2
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "prop",
+        "footprint": [
+          66.0,
+          46.0
+        ],
+        "bbox_center": [
+          0.11,
+          9.56
+        ]
+      }
+    },
+    {
+      "name": "props/campfire_stone",
+      "file": "campfire_stone.glb",
+      "src": "tools/blender/rs_prop_models.py",
+      "dst": "assets/models/props/campfire_stone.glb",
+      "bytes": 168528,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 3478,
+      "tris": 4620,
+      "bounds": {
+        "min": [
+          -107.9,
+          -4.4,
+          -112.2
+        ],
+        "max": [
+          104.4,
+          40.1,
+          111.5
+        ]
+      },
+      "authored": {
+        "min": [
+          -107.9,
+          -4.4,
+          -112.2
+        ],
+        "max": [
+          104.4,
+          40.1,
+          111.5
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "prop",
+        "footprint": [
+          114.0,
+          114.0
+        ],
+        "fire_anchor": [
+          0.0,
+          26.0,
+          0.0
+        ],
+        "bbox_center": [
+          -1.76,
+          -0.38
         ]
       }
     }
