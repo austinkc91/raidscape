@@ -5636,6 +5636,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .ench-altar-grid{grid-template-columns:minmax(0,1fr);gap:8px}
   .ench-gear-list{max-height:135px}
   .bp-grid,.ms-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px}
+}
 /* -------------------------------------------------- 16: Wilderness HUD & Modal */
 .hud-wilderness-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; margin-top: 4px;
