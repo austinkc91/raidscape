@@ -107,6 +107,7 @@
     el.hubBody = document.getElementById('hub-card-body');
     if (!el.base) return;
 
+    if (RS.Enchanting && RS.Enchanting.initPanelEvents) RS.Enchanting.initPanelEvents();
     el.tabs.addEventListener('click', function (e) {
       const b = e.target.closest('[data-tab]');
       if (!b) return;
@@ -1676,6 +1677,15 @@
           '<div class="skill-bar"><div class="skill-fill" style="transform:scaleX(' + s.pct.toFixed(4) + ')"></div></div>' +
           '<div class="skill-xp"><span>' + curText + '</span><span>' + (s.maxed ? 'MAXED' : 'NEXT LV ' + (s.level + 1)) + '</span></div>' +
           nextHtml +
+          (RS.Enchanting && RS.Enchanting.getSkillMilestones ? (function () {
+            const ms = RS.Enchanting.getSkillMilestones(s.id);
+            if (!ms.length) return '';
+            let out = '<div class="sk-ms-row">';
+            for (let k = 0; k < ms.length; k++) {
+              out += '<span class="sk-ms-chip' + (ms[k].unlocked ? ' unlocked' : '') + '" title="' + ms[k].name + ': ' + ms[k].desc + '">Lv' + ms[k].level + ' ' + ms[k].name + '</span>';
+            }
+            return out + '</div>';
+          })() : '') +
         '</div>' +
       '</div>';
     }
@@ -2339,6 +2349,7 @@
     renderLogAndMarket();
     if (RS.Followers && RS.Followers.renderHomePanel) RS.Followers.renderHomePanel();
     renderCraft();
+    if (RS.Enchanting && RS.Enchanting.renderPanel) RS.Enchanting.renderPanel();
     renderTabs();
     if (state.selected) {
       if (RS.Save.stashCount(state.selected) > 0) openDetail(state.selected);
@@ -2382,6 +2393,8 @@
     init,
     show,
     hide,
+    setTab,
+    renderAll,
     refresh: renderAll,
     openDetail,
     isOpen,
