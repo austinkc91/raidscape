@@ -8076,3 +8076,23 @@ body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:
   }
 }
 
+
+/* =====================================================================
+   Fix: Haven Collection Log & Market names truncated (iPhone landscape 844x390)
+   ===================================================================== */
+@media (max-width:920px){
+  /* Collection Log slots: let item names wrap onto a second line instead of "…" */
+  #panel-log .clog-slot .cs-name{
+    white-space:normal;overflow:visible;text-overflow:clip;
+    overflow-wrap:break-word;hyphens:manual;line-height:1.15;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+  }
+  /* Market event title ("Mage Guild Rune Demand") was cut to "Mage Guild Rune…":
+     let it wrap inside the compact top bar */
+  #panel-market .ge-top-bar .ge-event{overflow:visible;align-items:center}
+  #panel-market .ge-top-bar .ge-event strong{
+    white-space:normal;overflow:visible;text-overflow:clip;line-height:1.1;overflow-wrap:break-word;
+  }
+  /* Market item names: wrap rather than ellipsize */
+  #panel-market .ge-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.15}
+}
