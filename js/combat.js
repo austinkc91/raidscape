@@ -2024,6 +2024,7 @@
     slot.crit = !!crit;
     slot.t = 0;
     slot.life = kind === 'miss' ? 1.35 : 1.55;
+    if (kind === 'miss' && RS.Juice && RS.Juice.onMiss) RS.Juice.onMiss(this.player && this.player.weapon && this.player.weapon.def ? this.player.weapon.def.kind : 'melee');
     slot.stack = Math.min(stack, 4);
     slot.seed = Math.random() * TAU;
   };
@@ -2510,7 +2511,10 @@
     }
     RS.Render.registerHit(killed);
     this.spawnSplat(en, String(Math.round(dmg)), 'hit', crit);
-    if (!killed && !silent) RS.Audio.hit();
+    if (!killed && !silent) {
+      RS.Audio.hit();
+      if (RS.Juice && RS.Juice.onHit) RS.Juice.onHit({ crit: crit, kind: skillId === 'magic' ? 'magic' : (skillId === 'ranged' ? 'ranged' : 'melee') });
+    }
     return killed;
   };
 
@@ -2559,6 +2563,7 @@
       this.camera.kick(-Math.cos(aim) * kickAmt, -Math.sin(aim) * kickAmt);
     }
     RS.Audio.cast(def);
+    if (def && def.kind === 'magic' && RS.Juice && RS.Juice.onSpellCast) RS.Juice.onSpellCast(def);
     this.makeNoise(p.x, p.y, def.noise || 0);
     if (this.onAttack) this.onAttack('cast');
   };
