@@ -676,6 +676,10 @@
     const headId = lo && lo.gear && lo.gear.head;
     const headBase = typeof headId === 'string' ? headId.split('~')[0] : '';
     if (headBase === 'helm_slayer') mul += 0.15;
+    if (RS.Enchanting && RS.Enchanting.getPerks) {
+      const pk = RS.Enchanting.getPerks();
+      if (pk && pk.slayerTaskDamage > 0) mul += pk.slayerTaskDamage;
+    }
     return mul;
   }
 

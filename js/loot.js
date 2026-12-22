@@ -3727,8 +3727,10 @@
       if (!needHp && !needMana && !needPrayer && !needStam) {
         return { ok: false, msg: 'Already full' };
       }
-      const healed = def.heal ? p.heal(def.heal) : 0;
-      const restoredMana = def.restoreMana ? p.restoreMana(def.restoreMana) : 0;
+      const healPerks = (RS.Enchanting && RS.Enchanting.getPerks) ? RS.Enchanting.getPerks() : null;
+      const potency = 1 + ((healPerks && healPerks.healPotency) || 0);
+      const healed = def.heal ? p.heal(Math.round(def.heal * potency)) : 0;
+      const restoredMana = def.restoreMana ? p.restoreMana(Math.round(def.restoreMana * potency)) : 0;
       let restoredPrayer = 0;
       if (def.restorePrayer && p.maxPrayer) {
         const beforeP = p.prayer;

@@ -260,8 +260,11 @@
           inputs: [{ id: 'uncut_gem', n: 2 }, { id: 'rare_core', n: 1 }],
         },
       ];
-      for (let i = 0; i < NEW_RECIPES.length; i++) {
-        if (!existing[NEW_RECIPES[i].id]) RS.RECIPES.push(NEW_RECIPES[i]);
+      const fresh = NEW_RECIPES.filter(function (r) { return !existing[r.id]; });
+      if (RS.Crafting && RS.Crafting.registerRecipes) {
+        RS.Crafting.registerRecipes(fresh);
+      } else {
+        for (let i = 0; i < fresh.length; i++) RS.RECIPES.push(fresh[i]);
       }
     }
   }

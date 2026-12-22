@@ -410,7 +410,7 @@
         id: 'ring_sovereign', name: 'Sovereign\'s Signet', short: 'SOVEREIGN RING',
         cat: 'armor', slot: 'ring', tier: 'dragon', rarity: 'legendary',
         value: 5200, weight: 0.2, icon: 'ring', unique: true,
-        reqs: {},
+        reqs: { defence: 40 },
         critChance: 0.07, critMult: 0.25, meleeDamageMul: 0.05, magicDamageMul: 0.05, rangedDamageMul: 0.05,
         desc: 'Royal band forged from an extracted blueprint. +7% crit chance, +25% crit damage, +5% all damage.',
       },
@@ -771,6 +771,13 @@
             capeName: 'Agility Skillcape', emoteText: 'AGILITY MASTERY EMOTE',
             capeStats: { bonusHp: 35, dr: 0.06, prayerBonus: 4, moveSpeedMul: 0.08 } },
     },
+    slayer: {
+      50: { name: 'Task Slayer',       desc: '+5% damage vs Slayer task foes',        mods: { slayerTaskDamage: 0.05 } },
+      75: { name: 'Monster Hunter',    desc: '+8% damage vs Slayer task foes',        mods: { slayerTaskDamage: 0.08 } },
+      99: { name: 'Slayer Mastery',    desc: '+12% damage vs Slayer task foes · Slayer Cape', mods: { slayerTaskDamage: 0.12 },
+            capeName: 'Slayer Skillcape', emoteText: 'SLAYER MASTERY EMOTE',
+            capeStats: { bonusHp: 40, dr: 0.07, prayerBonus: 4, meleeDamageMul: 0.04, rangedDamageMul: 0.04, magicDamageMul: 0.04 } },
+    },
   };
 
   function skillcapeId(skillId) { return 'skillcape_' + skillId; }
@@ -835,7 +842,7 @@
       bonusHp: 0, dr: 0, meleeDamageMul: 0, magicDamageMul: 0, rangedDamageMul: 0,
       meleeAccuracy: 0, meleeSpeedMul: 0, rangedSpeedMul: 0, critChance: 0, critMult: 0,
       manaCostReduction: 0, manaRegenMul: 0, moveSpeedMul: 0, staminaRegenMul: 0, sprintDrainRed: 0,
-      healPotency: 0, searchSpeedMul: 0, extractLootBonus: 0,
+      healPotency: 0, slayerTaskDamage: 0, searchSpeedMul: 0, extractLootBonus: 0,
       craftSaveChance: 0, smithSaveChance: 0, herbloreSaveChance: 0, runecraftBonus: 0,
       enchantChanceBonus: 0, enchantCoinDiscount: 0, enchantMatDiscount: 0,
       gatherMul: {}, yieldBonus: {},

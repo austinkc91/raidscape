@@ -911,18 +911,18 @@
   markGear('staff_inferno_mk2', 'astral', { magic: 35 });
   markGear('staff_void_mk2', 'void', { magic: 55 });
   markGear('sword', 'iron', { attack: 1 });
-  markGear('scimitar', 'rune', { attack: 40 });
-  markGear('axe', 'mithril', { attack: 20 });
-  markGear('mace', 'adamant', { attack: 30 });
+  markGear('scimitar', 'rune', { attack: 28 });
+  markGear('axe', 'mithril', { attack: 12 });
+  markGear('mace', 'adamant', { attack: 18 });
   markGear('sword_mk2', 'iron', { attack: 10 });
   markGear('shortbow', 'leather', { ranged: 1 });
-  markGear('longbow', 'dragonhide', { ranged: 30 });
-  markGear('stormbow', 'ranger', { ranged: 45 });
+  markGear('longbow', 'dragonhide', { ranged: 18 });
+  markGear('stormbow', 'ranger', { ranged: 28 });
   markGear('vest', 'leather', { defence: 1 });
-  markGear('rig', 'steel', { defence: 10 });
-  markGear('plates', 'rune', { defence: 40 });
-  markGear('exo', 'rune', { defence: 50 });
-  markGear('titan', 'dragon', { defence: 60 });
+  markGear('rig', 'steel', { defence: 6 });
+  markGear('plates', 'rune', { defence: 28 });
+  markGear('exo', 'rune', { defence: 32 });
+  markGear('titan', 'dragon', { defence: 40 });
   // Runes sit in the ammo slot for passive bonuses while still restoring mana.
   markGear('rune_fire', 'mystic', { magic: 1 }, { slot: 'ammo', magicDamageMul: 0.02, manaBonus: 4 });
   markGear('rune_frost', 'mystic', { magic: 1 }, { slot: 'ammo', magicDamageMul: 0.02, magicAccuracy: 0.01, manaBonus: 4 });
@@ -1196,19 +1196,19 @@
     id: 'scout_cape', name: "Scout's Cape", short: "SCOUT'S CAPE", cat: 'armor', slot: 'cape', tier: 'iron',
     rarity: 'uncommon', value: 160, weight: 0.5, icon: 'cape', reqs: { defence: 3 },
     stats: { prayerBonus: 3, rangedAccuracy: 0.01, manaBonus: 6 },
-    desc: "A light hunter's cloak. +3 prayer, +1% ranged accuracy, +6 mana pool. Requires Defence 5.",
+    desc: "A light hunter's cloak. +3 prayer, +1% ranged accuracy, +6 mana pool. Requires Defence 3.",
   });
   addGear({
     id: 'warden_cape', name: "Warden's Cape", short: "WARDEN'S CAPE", cat: 'armor', slot: 'cape', tier: 'steel',
     rarity: 'uncommon', value: 380, weight: 0.7, icon: 'cape', reqs: { defence: 6 },
     stats: { prayerBonus: 4, dr: 0.01, bonusHp: 10 },
-    desc: "A sigil-stitched warden's cloak. +4 prayer, +10 hitpoints, 1% damage resistance. Requires Defence 10.",
+    desc: "A sigil-stitched warden's cloak. +4 prayer, +10 hitpoints, 1% damage resistance. Requires Defence 6.",
   });
   addGear({
     id: 'seer_cape', name: "Seer's Cape", short: "SEER'S CAPE", cat: 'armor', slot: 'cape', tier: 'lunar',
     rarity: 'rare', value: 900, weight: 0.7, icon: 'cape', reqs: { magic: 18 },
     stats: { prayerBonus: 4, manaBonus: 15, manaRegenBonus: 0.5, magicAccuracy: 0.01 },
-    desc: "A star-woven seer's cloak. +4 prayer, +15 mana pool, +0.5 mana regen, +1% magic accuracy. Requires Magic 30.",
+    desc: "A star-woven seer's cloak. +4 prayer, +15 mana pool, +0.5 mana regen, +1% magic accuracy. Requires Magic 18.",
   });
   addGear({
     id: 'dragonscale_cape', name: 'Dragonscale Cape', short: 'DRAGONSCALE CAPE', cat: 'armor', slot: 'cape', tier: 'dragon',
@@ -1220,25 +1220,25 @@
     id: 'amulet_power', name: 'Amulet of Power', short: 'AMULET OF POWER', cat: 'armor', slot: 'neck', tier: 'iron',
     rarity: 'uncommon', value: 140, weight: 0.3, icon: 'amulet', reqs: { defence: 3 },
     stats: { prayerBonus: 1, meleeAccuracy: 0.01, magicAccuracy: 0.01, rangedAccuracy: 0.01 },
-    desc: 'A brass pendant hung on a warded chain. +1 prayer, +1% melee, magic and ranged accuracy. Requires Defence 5.',
+    desc: 'A brass pendant hung on a warded chain. +1 prayer, +1% melee, magic and ranged accuracy. Requires Defence 3.',
   });
   addGear({
     id: 'amulet_glory', name: 'Amulet of Glory', short: 'AMULET OF GLORY', cat: 'armor', slot: 'neck', tier: 'mithril',
     rarity: 'rare', value: 520, weight: 0.4, icon: 'amulet', reqs: { defence: 12 },
     stats: { prayerBonus: 2, meleeAccuracy: 0.02, magicAccuracy: 0.02, rangedAccuracy: 0.02, bonusHp: 10 },
-    desc: 'A mithril pendant that steadies the hand. +2 prayer, +2% melee, magic and ranged accuracy, +10 hitpoints. Requires Defence 20.',
+    desc: 'A mithril pendant that steadies the hand. +2 prayer, +2% melee, magic and ranged accuracy, +10 hitpoints. Requires Defence 12.',
   });
   addGear({
     id: 'amulet_fury', name: 'Amulet of Fury', short: 'AMULET OF FURY', cat: 'armor', slot: 'neck', tier: 'rune',
     rarity: 'epic', value: 1500, weight: 0.4, icon: 'amulet', reqs: { defence: 28 },
     stats: { prayerBonus: 3, meleeAccuracy: 0.03, magicAccuracy: 0.03, rangedAccuracy: 0.03, bonusHp: 18, critChance: 0.02 },
-    desc: 'A rune-bound pendant that sharpens every aim. +3 prayer, +3% melee, magic and ranged accuracy, +18 hitpoints, +2% crit chance. Requires Defence 40.',
+    desc: 'A rune-bound pendant that sharpens every aim. +3 prayer, +3% melee, magic and ranged accuracy, +18 hitpoints, +2% crit chance. Requires Defence 28.',
   });
   addGear({
     id: 'amulet_arcane', name: 'Arcane Amulet', short: 'ARCANE AMULET', cat: 'armor', slot: 'neck', tier: 'lunar',
     rarity: 'rare', value: 900, weight: 0.4, icon: 'amulet', reqs: { magic: 18 },
     stats: { prayerBonus: 2, manaBonus: 12, manaRegenBonus: 0.6, magicAccuracy: 0.02 },
-    desc: 'A moonstone pendant that hums with aether. +2 prayer, +12 mana pool, +0.6 mana regen, +2% magic accuracy. Requires Magic 30.',
+    desc: 'A moonstone pendant that hums with aether. +2 prayer, +12 mana pool, +0.6 mana regen, +2% magic accuracy. Requires Magic 18.',
   });
   addGear({
     id: 'amulet_warden', name: 'Warden Amulet', short: 'WARDEN AMULET', cat: 'armor', slot: 'neck', tier: 'dragon',
@@ -1250,19 +1250,19 @@
     id: 'ring_luck', name: 'Ring of Luck', short: 'RING OF LUCK', cat: 'armor', slot: 'ring', tier: 'iron',
     rarity: 'uncommon', value: 180, weight: 0.15, icon: 'ring', reqs: { defence: 3 },
     stats: { critChance: 0.01 },
-    desc: 'A simple iron band set with a lucky stone. +1% critical chance. Requires Defence 5.',
+    desc: 'A simple iron band set with a lucky stone. +1% critical chance. Requires Defence 3.',
   });
   addGear({
     id: 'ring_might', name: 'Ring of Might', short: 'RING OF MIGHT', cat: 'armor', slot: 'ring', tier: 'steel',
     rarity: 'rare', value: 450, weight: 0.2, icon: 'ring', reqs: { attack: 6 },
     stats: { meleeDamageMul: 0.04, critChance: 0.02 },
-    desc: 'A steel signet carved with a warrior sigil. +4% melee damage, +2% critical chance. Requires Attack 10.',
+    desc: 'A steel signet carved with a warrior sigil. +4% melee damage, +2% critical chance. Requires Attack 6.',
   });
   addGear({
     id: 'ring_sage', name: 'Ring of the Sage', short: 'RING OF THE SAGE', cat: 'armor', slot: 'ring', tier: 'arcane',
     rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { magic: 7 },
     stats: { magicDamageMul: 0.05, manaBonus: 8 },
-    desc: 'An arcane band etched with a glyph of focus. +5% magic damage, +8 mana pool. Requires Magic 15.',
+    desc: 'An arcane band etched with a glyph of focus. +5% magic damage, +8 mana pool. Requires Magic 7.',
   });
   // ---- boss & endgame raid unique armor & accessories
   addGear({
@@ -1318,7 +1318,7 @@
     id: 'ring_hawk', name: 'Ring of the Hawk', short: 'RING OF THE HAWK', cat: 'armor', slot: 'ring', tier: 'studded',
     rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { ranged: 7 },
     stats: { rangedDamageMul: 0.05, rangedAccuracy: 0.01 },
-    desc: 'A studded leather band set with a hawk feather. +5% ranged damage, +1% ranged accuracy. Requires Ranged 15.',
+    desc: 'A studded leather band set with a hawk feather. +5% ranged damage, +1% ranged accuracy. Requires Ranged 7.',
   });
   addGear({
     id: 'ring_ward', name: 'Ring of Ward', short: 'RING OF WARD', cat: 'armor', slot: 'ring', tier: 'adamant',
@@ -1344,55 +1344,55 @@
     id: 'dragonfire_amulet', name: 'Dragonfire Amulet', short: 'DRAGONFIRE AMULET', cat: 'armor', slot: 'neck',
     tier: 'dragon', rarity: 'legendary', value: 5200, weight: 0.6, icon: 'amulet', reqs: { defence: 40, magic: 28 },
     unique: true, stats: { prayerBonus: 3, bonusHp: 30, dr: 0.05, meleeDamageMul: 0.05, magicDamageMul: 0.08, critChance: 0.04 },
-    desc: 'A relic pendant that hums with draconic flame. +3 prayer, +30 hitpoints, 5% damage resistance, +5% melee damage, +8% magic damage, +4% critical chance. Requires Defence 50, Magic 35.',
+    desc: 'A relic pendant that hums with draconic flame. +3 prayer, +30 hitpoints, 5% damage resistance, +5% melee damage, +8% magic damage, +4% critical chance. Requires Defence 40, Magic 28.',
   });
   addGear({
     id: 'ring_ashes', name: 'Ring of Ashes', short: 'RING OF ASHES', cat: 'armor', slot: 'ring',
     tier: 'adamant', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { attack: 18 },
     unique: true, stats: { critChance: 0.06, critMult: 0.20, meleeDamageMul: 0.06, bonusHp: 15 },
-    desc: 'A soot-dark band forged in Emberforge. +6% critical chance, +20% critical damage, +6% melee damage, +15 hitpoints. Requires Attack 30.',
+    desc: 'A soot-dark band forged in Emberforge. +6% critical chance, +20% critical damage, +6% melee damage, +15 hitpoints. Requires Attack 18.',
   });
   addGear({
     id: 'ring_tide', name: 'Ring of Tides', short: 'RING OF TIDES', cat: 'armor', slot: 'ring',
     tier: 'lunar', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { magic: 18 },
     unique: true, stats: { manaBonus: 20, manaRegenBonus: 1.2, magicDamageMul: 0.08, manaCostReduction: 0.10 },
-    desc: 'A moonwater band that pools mana like the tide. +20 mana pool, +1.2 mana regen, +8% magic damage, -10% mana cost. Requires Magic 30.',
+    desc: 'A moonwater band that pools mana like the tide. +20 mana pool, +1.2 mana regen, +8% magic damage, -10% mana cost. Requires Magic 18.',
   });
   addGear({
     id: 'ring_hunt', name: 'Ring of the Hunt', short: 'RING OF THE HUNT', cat: 'armor', slot: 'ring',
     tier: 'dragonhide', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { ranged: 18 },
     unique: true, stats: { rangedDamageMul: 0.08, rangedAccuracy: 0.03, critChance: 0.04 },
-    desc: 'A hunter\'s band of dragonhide and bone. +8% ranged damage, +3% ranged accuracy, +4% critical chance. Requires Ranged 30.',
+    desc: 'A hunter\'s band of dragonhide and bone. +8% ranged damage, +3% ranged accuracy, +4% critical chance. Requires Ranged 18.',
   });
   addGear({
     id: 'helm_warden', name: "Warden's Visage", short: "WARDEN'S VISAGE", cat: 'armor', slot: 'head',
     tier: 'rune', rarity: 'epic', value: 3000, weight: 1.4, icon: 'helm', reqs: { defence: 28 },
     unique: true, stats: { bonusHp: 45, dr: 0.12, prayerBonus: 2, manaBonus: 10 },
-    desc: 'A rune-visored helm worn by the keep\'s wardens. +45 hitpoints, 12% damage resistance, +2 prayer, +10 mana pool. Requires Defence 40.',
+    desc: 'A rune-visored helm worn by the keep\'s wardens. +45 hitpoints, 12% damage resistance, +2 prayer, +10 mana pool. Requires Defence 28.',
   });
   addGear({
     id: 'shield_bastion', name: 'Bastion Bulwark', short: 'BASTION BULWARK', cat: 'armor', slot: 'shield',
     tier: 'rune', rarity: 'epic', value: 3200, weight: 3.6, icon: 'shield', reqs: { defence: 28 },
     unique: true, stats: { bonusHp: 55, dr: 0.22, prayerBonus: 2 },
-    desc: 'A runesteel tower shield that anchors any line. +55 hitpoints, 22% damage resistance, +2 prayer. Requires Defence 40.',
+    desc: 'A runesteel tower shield that anchors any line. +55 hitpoints, 22% damage resistance, +2 prayer. Requires Defence 28.',
   });
   addGear({
     id: 'bow_stormeye', name: 'Stormeye Bow', short: 'STORMEYE BOW', cat: 'weapon', kind: 'ranged', slot: 'weapon',
     tier: 'elite', rarity: 'legendary', value: 6200, weight: 3.8, icon: 'stormbow', reqs: { ranged: 42 },
     unique: true, stats: { spell: 'stormarrow', damage: 46, fireRate: 2.5, manaCost: 2.4, manaPool: 50, manaRegen: 9, spread: 0.01, moveSpread: 0.022, speed: 2050, range: 1400, kick: 1.9, boltR: 3.5, glow: '#8fe4ff', noise: 330, knock: 130, critChance: 0.06, critMult: 0.20, pierce: 2 },
-    desc: 'A storm-bound bow whose eye never blinks. 46 damage at 2.5/s, pierces two targets. Requires Ranged 50.',
+    desc: 'A storm-bound bow whose eye never blinks. 46 damage at 2.5/s, pierces two targets. Requires Ranged 42.',
   });
   addGear({
     id: 'staff_archmage', name: "Archmage's Prism", short: "ARCHMAGE'S PRISM", cat: 'weapon', kind: 'magic', slot: 'weapon',
     tier: 'astral', rarity: 'legendary', value: 6400, weight: 4.2, icon: 'staff', reqs: { magic: 36 },
     unique: true, stats: { spell: 'tempestbolt', damage: 34, fireRate: 6.4, manaCost: 3.6, manaPool: 70, manaRegen: 12.5, spread: 0.012, moveSpread: 0.022, speed: 1800, range: 1250, kick: 1.3, boltR: 4.1, glow: '#a8f0ff', noise: 450, knock: 110, critChance: 0.06, critMult: 0.25, pierce: 2 },
-    desc: 'A prismatic staff that splits aether into a rain of bolts. 34 damage at 6.4/s, pierces two targets. Requires Magic 50.',
+    desc: 'A prismatic staff that splits aether into a rain of bolts. 34 damage at 6.4/s, pierces two targets. Requires Magic 36.',
   });
   addGear({
     id: 'blade_oathbreaker', name: 'Oathbreaker', short: 'OATHBREAKER', cat: 'weapon', kind: 'melee', slot: 'weapon',
     tier: 'rune', rarity: 'legendary', value: 6500, weight: 4.0, icon: 'scimitar', reqs: { attack: 36 },
     unique: true, stats: { damage: 68, fireRate: 1.9, reach: 112, arc: 0.9, manaPool: 45, manaRegen: 9.5, kick: 1.4, glow: '#ff7a4d', noise: 260, knock: 160, critChance: 0.07, critMult: 0.20 },
-    desc: 'A rune-edged blade that breaks the oaths of old. 68 damage at 1.9/s, 112 reach. Requires Attack 50.',
+    desc: 'A rune-edged blade that breaks the oaths of old. 68 damage at 1.9/s, 112 reach. Requires Attack 36.',
   });
   // --- quest & slayer rewards (XP lamps + unique gear)
   ITEMS.xp_lamp_small = {
@@ -1444,7 +1444,7 @@
     id: 'boots_sky', name: 'Skystrider Boots', short: 'SKYSTRIDER BOOTS', cat: 'armor', slot: 'boots',
     tier: 'ranger', rarity: 'epic', value: 2400, weight: 0.6, icon: 'boots', reqs: { agility: 15 },
     unique: true, stats: { bonusHp: 18, dr: 0.04, moveSpeedMul: 0.10, prayerBonus: 1 },
-    desc: 'Cloud-stitched boots that lighten every stride. +18 hitpoints, 4% damage resistance, +1 prayer, +10% move speed. Requires Agility 20.',
+    desc: 'Cloud-stitched boots that lighten every stride. +18 hitpoints, 4% damage resistance, +1 prayer, +10% move speed. Requires Agility 15.',
   });
 
   // --- named set items (fixed rolls, set bonuses unlock as pieces are worn)
