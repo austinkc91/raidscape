@@ -995,7 +995,7 @@ def disc(mb, cx, cy, cz, r, cell, col, sides=12, uv_rect=None, normal=(0.0, 1.0,
 
 # ---- pitched roofs --------------------------------------------------------
 def roof_side(mb, cx, ridge_y, eave_y, span, half_len, side, cell, col, courses=4, lift=2.0,
-              thick=2.6, seed=0, nx=2, lip=True):
+              thick=2.6, seed=0, nx=2, lip=True, cz=0.0):
     """One sloped roof plane (from ridge to eave) with layered tile rows."""
     theta = math.atan2(ridge_y - eave_y, span)
     ct = math.cos(theta)
@@ -1011,7 +1011,7 @@ def roof_side(mb, cx, ridge_y, eave_y, span, half_len, side, cell, col, courses=
         x = x0 + (x1 - x0) * ix / nx
         for iv in range(nv + 1):
             t = 1.0 - iv / nv
-            z = side * span * t
+            z = cz + side * span * t
             y = ridge_y + (eave_y - ridge_y) * t + lift
             uu = ix / nx if nx > 1 else 0.5 + 0.5 * math.sin(seed * 0.71)
             vv = t
@@ -1032,7 +1032,7 @@ def roof_side(mb, cx, ridge_y, eave_y, span, half_len, side, cell, col, courses=
         x = x0 + (x1 - x0) * ix / nx
         for iv in range(nv + 1):
             t = 1.0 - iv / nv
-            z = side * span * t
+            z = cz + side * span * t
             y = ridge_y + (eave_y - ridge_y) * t + lift - thick
             mb.vert(x, y, z, cell_uv(cell, ix / nx, 1.0 - t), mul_col(col, 0.74), flat=n_bot)
     for ix in range(nx):
@@ -1049,15 +1049,15 @@ def roof_side(mb, cx, ridge_y, eave_y, span, half_len, side, cell, col, courses=
     for sgn in (-1.0, 1.0):
         ex = x1 if sgn > 0 else x0
         fn = (sgn, 0.0, 0.0)
-        ia = mb.vert(ex, base_y, side * span, cell_uv(cell, 0.0, 1.0), mul_col(col, 0.80), flat=fn)
-        ib = mb.vert(ex, eave_y + lift, side * span, cell_uv(cell, 0.0, 0.96), mul_col(col, 0.86), flat=fn)
-        ic = mb.vert(ex, ridge_y + lift, 0.0, cell_uv(cell, 0.0, 0.05), mul_col(col, 0.86), flat=fn)
-        idv = mb.vert(ex, apex_y, 0.0, cell_uv(cell, 0.0, 0.01), mul_col(col, 0.72), flat=fn)
+        ia = mb.vert(ex, base_y, cz + side * span, cell_uv(cell, 0.0, 1.0), mul_col(col, 0.80), flat=fn)
+        ib = mb.vert(ex, eave_y + lift, cz + side * span, cell_uv(cell, 0.0, 0.96), mul_col(col, 0.86), flat=fn)
+        ic = mb.vert(ex, ridge_y + lift, cz, cell_uv(cell, 0.0, 0.05), mul_col(col, 0.86), flat=fn)
+        idv = mb.vert(ex, apex_y, cz, cell_uv(cell, 0.0, 0.01), mul_col(col, 0.72), flat=fn)
         mb.tri(ia, ib, ic)
         mb.tri(ia, ic, idv)
     if lip:
         lip_y = eave_y + lift
-        lip_z = side * (span + 1.6)
+        lip_z = cz + side * (span + 1.6)
         rbox(mb, cx, lip_y, lip_z, 2.0 * half_len + 4.0, 4.6, 6.6, cell, mul_col(col, 0.95),
              {'round': 0.45, 'seg': 2, 'uv_rect': (0.0, 1.0, 0.76, 0.98), 'seed': seed + 3})
         # timber drip edge beneath the rolled lip
@@ -1065,36 +1065,36 @@ def roof_side(mb, cx, ridge_y, eave_y, span, half_len, side, cell, col, courses=
              {'round': 0.25, 'seg': 1, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 5})
 
 
-def gable(mb, xg, base_y, apex_y, half_span, thk, cell, col, seed=0):
+def gable(mb, xg, base_y, apex_y, half_span, thk, cell, col, seed=0, cz=0.0):
     """Triangular gable wall in the YZ plane with thickness along X."""
     hx = thk * 0.5
     col2 = mul_col(col, 0.96 + 0.04 * hsh(seed + 5, 3))
     for sgn in (-1.0, 1.0):
         fx = xg + sgn * hx
         fn = (sgn, 0.0, 0.0)
-        a = mb.vert(fx, base_y, -half_span, cell_uv(cell, 0.0, 0.0), col2, flat=fn)
-        b = mb.vert(fx, base_y, half_span, cell_uv(cell, 1.0, 0.0), col2, flat=fn)
-        c = mb.vert(fx, apex_y, 0.0, cell_uv(cell, 0.5, 1.0), col2, flat=fn)
+        a = mb.vert(fx, base_y, cz - half_span, cell_uv(cell, 0.0, 0.0), col2, flat=fn)
+        b = mb.vert(fx, base_y, cz + half_span, cell_uv(cell, 1.0, 0.0), col2, flat=fn)
+        c = mb.vert(fx, apex_y, cz, cell_uv(cell, 0.5, 1.0), col2, flat=fn)
         mb.tri(a, b, c)
     # thin cap strip along the ridge and base to round the silhouette
-    rbox(mb, xg, apex_y - 1.2, 0.0, thk + 2.4, 3.2, 8.0, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
+    rbox(mb, xg, apex_y - 1.2, cz, thk + 2.4, 3.2, 8.0, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
          {'round': 0.3, 'seg': 1, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 7})
-    rbox(mb, xg, base_y + 1.2, 0.0, thk + 3.0, 2.8, 2.0 * half_span + 2.0, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
+    rbox(mb, xg, base_y + 1.2, cz, thk + 3.0, 2.8, 2.0 * half_span + 2.0, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
          {'round': 0.3, 'seg': 1, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 9})
 
 
 def add_roof(mb, cx, ridge_y, eave_y, span, roof_half, gable_half, cell, col, courses=4,
              sides=(1, -1), lift=2.0, thick=2.6, seed=0, gable_cell=None, gable_col=None,
-             gable_base=None, gable_thk=9.0, gable_seed=None, barge=True, nx=2):
+             gable_base=None, gable_thk=9.0, gable_seed=None, barge=True, nx=2, cz=0.0):
     """Full pitched roof: two sloped planes, ridge cap, gold knobs, gable
     triangles, bargeboards and optional thatch fringe."""
     for side in sides:
-        roof_side(mb, cx, ridge_y, eave_y, span, roof_half + 2.0, side, cell, col, courses, lift, thick, seed, nx=nx)
+        roof_side(mb, cx, ridge_y, eave_y, span, roof_half + 2.0, side, cell, col, courses, lift, thick, seed, nx=nx, cz=cz)
     # ridge cap
-    rbox(mb, cx, ridge_y + lift + 2.2, 0.0, 2.0 * roof_half + 6.0, 7.6, 15.0, cell, mul_col(col, 0.80),
+    rbox(mb, cx, ridge_y + lift + 2.2, cz, 2.0 * roof_half + 6.0, 7.6, 15.0, cell, mul_col(col, 0.80),
          {'round': 0.4, 'seg': 2, 'uv_rect': (0.0, 1.0, 0.0, 0.22), 'seed': seed + 7, 'shade': 0.95})
     for sgn in (-1.0, 1.0):
-        ball(mb, cx + sgn * (roof_half + 3.0), ridge_y + lift + 4.4, 0.0, 3.6, 3.6, 3.6, 'gold', GOLD_TINT,
+        ball(mb, cx + sgn * (roof_half + 3.0), ridge_y + lift + 4.4, cz, 3.6, 3.6, 3.6, 'gold', GOLD_TINT,
              {'sides': 8, 'rings': 4})
     gb = eave_y - 1.5 if gable_base is None else gable_base
     ap = ridge_y - 1.4
@@ -1102,15 +1102,15 @@ def add_roof(mb, cx, ridge_y, eave_y, span, roof_half, gable_half, cell, col, co
         for sgn in (-1.0, 1.0):
             gx = cx + sgn * gable_half
             gable(mb, gx, gb, ap, span - 3.0, gable_thk,
-                  gable_cell or cell, gable_col or mul_col(col, 0.92), seed=(gable_seed if gable_seed is not None else seed) + int(sgn))
+                  gable_cell or cell, gable_col or mul_col(col, 0.92), seed=(gable_seed if gable_seed is not None else seed) + int(sgn), cz=cz)
     if barge:
         for sgn in (-1.0, 1.0):
             bx = cx + sgn * (roof_half + 2.6)
             for side in sides:
-                pole(mb, (bx, eave_y - 2.0, side * (span * 0.94)), (bx, ridge_y - 2.6, 0.0),
+                pole(mb, (bx, eave_y - 2.0, cz + side * (span * 0.94)), (bx, ridge_y - 2.6, cz),
                      2.5, 1.9, 'timber', TIMBER_DARK_TINT,
                      {'sides': 5, 'rings': 2, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 13 + int(sgn * side)})
-                ball(mb, bx, eave_y - 2.2, side * (span * 0.94), 2.5, 2.5, 2.5, 'timber', TIMBER_LIGHT_TINT,
+                ball(mb, bx, eave_y - 2.2, cz + side * (span * 0.94), 2.5, 2.5, 2.5, 'timber', TIMBER_LIGHT_TINT,
                      {'sides': 6, 'rings': 3})
 
 
@@ -3573,6 +3573,1348 @@ def build_gate_threshold(mb):
 
 
 # =====================================================================
+#  Landmark hubs: Highstone Keep, Port Silverwater, Crossroads Abbey
+#  (castle keep/gatehouse, lighthouse, harbor warehouse/pier/quay,
+#  docked boat, wizard tower, abbey, cloister arcade, library hall)
+# =====================================================================
+def roof_z_side(mb, cxr, cz, ridge_y, eave_y, span, half_len, side, cell, col, courses=4, lift=2.0,
+                thick=2.6, seed=0, nz=2, lip=True):
+    """Sloped roof plane for a ridge running along Z at x = cxr, sloping toward
+    cxr + side * span (roof spans Z from cz - half_len to cz + half_len)."""
+    theta = math.atan2(ridge_y - eave_y, span)
+    ct = math.cos(theta)
+    st = math.sin(theta)
+    n_top = (side * ct, st, 0.0)
+    n_bot = (-side * ct, -st, 0.0)
+    nv = max(2, courses * 2)
+    stride = nv + 1
+    z0, z1 = cz - half_len, cz + half_len
+    idx0 = len(mb.pos)
+    for iz in range(nz + 1):
+        z = z0 + (z1 - z0) * iz / nz
+        for iv in range(nv + 1):
+            t = 1.0 - iv / nv
+            x = cxr + side * span * t
+            y = ridge_y + (eave_y - ridge_y) * t + lift
+            uu = iz / nz if nz > 1 else 0.5 + 0.5 * math.sin(seed * 0.71)
+            vv = t
+            colf = 0.95 + 0.06 * math.sin(iz * 2.1 + seed * 0.37 + iv * 0.85)
+            colf *= 0.88 + 0.15 * t
+            mb.vert(x, y, z, cell_uv(cell, uu, vv), mul_col(col, colf), flat=n_top)
+    for iz in range(nz):
+        for iv in range(nv):
+            a = idx0 + iz * stride + iv
+            b = idx0 + (iz + 1) * stride + iv
+            c = idx0 + (iz + 1) * stride + iv + 1
+            d = idx0 + iz * stride + iv + 1
+            mb.tri(a, b, c)
+            mb.tri(a, c, d)
+    idx0 = len(mb.pos)
+    for iz in range(nz + 1):
+        z = z0 + (z1 - z0) * iz / nz
+        for iv in range(nv + 1):
+            t = 1.0 - iv / nv
+            x = cxr + side * span * t
+            y = ridge_y + (eave_y - ridge_y) * t + lift - thick
+            mb.vert(x, y, z, cell_uv(cell, iz / nz, 1.0 - t), mul_col(col, 0.74), flat=n_bot)
+    for iz in range(nz):
+        for iv in range(nv):
+            a = idx0 + iz * stride + iv
+            b = idx0 + (iz + 1) * stride + iv
+            c = idx0 + (iz + 1) * stride + iv + 1
+            d = idx0 + iz * stride + iv + 1
+            mb.tri(a, c, b)
+            mb.tri(a, d, c)
+    base_y = eave_y + lift - thick
+    apex_y = ridge_y + lift - thick
+    for sgn in (-1.0, 1.0):
+        ez = z1 if sgn > 0 else z0
+        fn = (0.0, 0.0, sgn)
+        ia = mb.vert(cxr + side * span, base_y, ez, cell_uv(cell, 0.0, 1.0), mul_col(col, 0.80), flat=fn)
+        ib = mb.vert(cxr + side * span, eave_y + lift, ez, cell_uv(cell, 0.0, 0.96), mul_col(col, 0.86), flat=fn)
+        ic = mb.vert(cxr, ridge_y + lift, ez, cell_uv(cell, 0.0, 0.05), mul_col(col, 0.86), flat=fn)
+        idv = mb.vert(cxr, apex_y, ez, cell_uv(cell, 0.0, 0.01), mul_col(col, 0.72), flat=fn)
+        mb.tri(ia, ib, ic)
+        mb.tri(ia, ic, idv)
+    if lip:
+        lip_y = eave_y + lift
+        lip_x = cxr + side * (span + 1.6)
+        rbox(mb, lip_x, lip_y, cz, 6.6, 4.6, 2.0 * half_len + 4.0, cell, mul_col(col, 0.95),
+             {'round': 0.45, 'seg': 2, 'uv_rect': (0.0, 1.0, 0.76, 0.98), 'seed': seed + 3})
+        rbox(mb, lip_x - side * 1.4, lip_y - 2.9, cz, 4.0, 2.4, 2.0 * half_len + 2.2, 'timber', mul_col(TIMBER_DARK_TINT, 0.95),
+             {'round': 0.25, 'seg': 1, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 5})
+
+
+def gable_z(mb, zg, cxr, base_y, apex_y, half_span, thk, cell, col, seed=0):
+    """Triangular gable wall in the XY plane with thickness along Z."""
+    hz = thk * 0.5
+    col2 = mul_col(col, 0.96 + 0.04 * hsh(seed + 5, 3))
+    for sgn in (-1.0, 1.0):
+        fz = zg + sgn * hz
+        fn = (0.0, 0.0, sgn)
+        a = mb.vert(cxr - half_span, base_y, fz, cell_uv(cell, 0.0, 0.0), col2, flat=fn)
+        b = mb.vert(cxr + half_span, base_y, fz, cell_uv(cell, 1.0, 0.0), col2, flat=fn)
+        c = mb.vert(cxr, apex_y, fz, cell_uv(cell, 0.5, 1.0), col2, flat=fn)
+        mb.tri(a, b, c)
+    rbox(mb, cxr, apex_y - 1.2, zg, 8.0, 3.2, thk + 2.4, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
+         {'round': 0.3, 'seg': 1, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 7})
+    rbox(mb, cxr, base_y + 1.2, zg, 2.0 * half_span + 2.0, 2.8, thk + 3.0, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
+         {'round': 0.3, 'seg': 1, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 9})
+
+
+def add_roof_z(mb, cxr, cz, ridge_y, eave_y, span, half_len, cell, col, courses=4, sides=(1, -1),
+               lift=2.0, thick=2.6, seed=0, gable_cell=None, gable_col=None, gable_base=None,
+               gable_thk=9.0, gable_seed=None, barge=True, nz=2):
+    """Full pitched roof whose ridge runs along Z at x = cxr (cz = ridge mid)."""
+    for side in sides:
+        roof_z_side(mb, cxr, cz, ridge_y, eave_y, span, half_len + 2.0, side, cell, col, courses, lift, thick, seed, nz=nz)
+    rbox(mb, cxr, ridge_y + lift + 2.2, cz, 15.0, 7.6, 2.0 * half_len + 6.0, cell, mul_col(col, 0.80),
+         {'round': 0.4, 'seg': 2, 'uv_rect': (0.0, 1.0, 0.0, 0.22), 'seed': seed + 7, 'shade': 0.95})
+    for sgn in (-1.0, 1.0):
+        ball(mb, cxr, ridge_y + lift + 4.4, cz + sgn * (half_len + 3.0), 3.6, 3.6, 3.6, 'gold', GOLD_TINT,
+             {'sides': 8, 'rings': 4})
+    gb = eave_y - 1.5 if gable_base is None else gable_base
+    ap = ridge_y - 1.4
+    for sgn in (-1.0, 1.0):
+        zg = cz + sgn * half_len
+        gable_z(mb, zg, cxr, gb, ap, span - 3.0, gable_thk,
+                gable_cell or cell, gable_col or mul_col(col, 0.92),
+                seed=(gable_seed if gable_seed is not None else seed) + int(sgn))
+    if barge:
+        for sgn in (-1.0, 1.0):
+            bz = cz + sgn * (half_len + 2.6)
+            for side in sides:
+                pole(mb, (cxr + side * (span * 0.94), eave_y - 2.0, bz), (cxr, ridge_y - 2.6, bz),
+                     2.5, 1.9, 'timber', TIMBER_DARK_TINT,
+                     {'sides': 5, 'rings': 2, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 13 + int(sgn * side)})
+                ball(mb, cxr + side * (span * 0.94), eave_y - 2.2, bz, 2.5, 2.5, 2.5, 'timber', TIMBER_LIGHT_TINT,
+                     {'sides': 6, 'rings': 3})
+
+
+def banner(mb, x, y_top, z, ry, w, h, col, seed=0, emblem='gold'):
+    """Cloth banner hung from a timber bar on a wall facing local +Z rotated by ry."""
+    fcol = TIMBER_DARK_TINT
+    bx, by, bz = _rotp(x, y_top, z, 0.0, 0.0, 1.2, ry)
+    rbox(mb, bx, by, bz, w + 6.0, 4.0, 3.0, 'timber', fcol, {'round': 0.3, 'seg': 1, 'ry': ry, 'seed': seed + 1})
+    for sx in (-1.0, 1.0):
+        px, py, pz = _rotp(x, y_top, z, sx * (w * 0.5 + 2.0), 0.0, 2.4, ry)
+        ball(mb, px, py, pz, 3.0, 3.0, 3.0, 'gold', GOLD_TINT, {'sides': 6, 'rings': 3})
+    cy_mid = y_top - 4.0 - h * 0.5
+    cx_, cy_, cz_ = _rotp(x, cy_mid, z, 0.0, 0.0, 1.4, ry)
+    rbox(mb, cx_, cy_, cz_, w, h, 2.2, 'cloth', col,
+         {'round': 0.18, 'seg': 2, 'ry': ry, 'noise': 0.7, 'seed': seed + 3, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for k in range(3):
+        fx = -w * 0.30 + k * w * 0.30
+        px, py, pz = _rotp(x, cy_mid, z, fx, 0.0, 2.7, ry)
+        rbox(mb, px, py, pz, 2.0, h * 0.9, 1.4, 'cloth', mul_col(col, 0.84 + 0.08 * k),
+             {'round': 0.4, 'seg': 1, 'ry': ry, 'seed': seed + 6 + k})
+    px, py, pz = _rotp(x, y_top - 4.0 - h + 4.0, z, 0.0, 0.0, 2.0, ry)
+    rbox(mb, px, py, pz, w + 1.0, 5.0, 2.2, 'gold', GOLD_TINT, {'round': 0.35, 'seg': 1, 'ry': ry, 'seed': seed + 9})
+    if emblem == 'gold':
+        ex, ey, ez = _rotp(x, y_top - 4.0 - h * 0.42, z, 0.0, 0.0, 3.2, ry)
+        ball(mb, ex, ey, ez, 5.0, 5.0, 1.6, 'gold', GOLD_TINT, {'sides': 8, 'rings': 3})
+        ex, ey, ez = _rotp(x, y_top - 4.0 - h * 0.42, z, 0.0, 0.0, 3.8, ry)
+        ball(mb, ex, ey, ez, 2.0, 2.0, 1.0, 'glass', (0.6, 0.9, 1.0), {'sides': 6, 'rings': 3})
+
+
+def arrow_slit(mb, x, y, z, ry, w=10.0, h=34.0, seed=0):
+    px, py, pz = _rotp(x, y, z, 0.0, 0.0, 1.6, ry)
+    rbox(mb, px, py, pz, w + 10.0, h + 10.0, 2.4, 'stone_pale', STONE_PALE_TINT,
+         {'round': 0.3, 'seg': 1, 'ry': ry, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    px, py, pz = _rotp(x, y, z, 0.0, 0.0, 2.4, ry)
+    rbox(mb, px, py, pz, w, h, 2.4, 'glass', (0.26, 0.23, 0.19),
+         {'round': 0.3, 'seg': 1, 'ry': ry, 'seed': seed + 1})
+
+
+def build_castle_keep(mb):
+    """Citadel keep for Highstone Keep: crenellated curtain wall, corner drum
+    towers, central donjon with a stepped parapet, great tower and spire
+    (~440 wide x ~384 deep x ~590 tall)."""
+    seed = 1001
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+    wall_cols = [_town_wall_block_col(k) for k in range(1, 8)]
+    RED = (0.84, 0.32, 0.25)
+    GOLD = GOLD_TINT
+
+    # Wide stepped plinth and pale apron.
+    rbox(mb, 0, 6, 0, 444, 12, 384, 'stone', dark,
+         {'round': 0.28, 'seg': 2, 'noise': 0.5, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 13.6, 0, 426, 4.8, 366, 'stone_pale', pale,
+         {'round': 0.26, 'seg': 1, 'noise': 0.2, 'seed': seed + 2, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    # Courtyard paving between the front gate and the donjon door.
+    rbox(mb, 0, 16.2, 126, 74, 1.2, 62, 'stone_pale', pale,
+         {'round': 0.3, 'seg': 1, 'seed': seed + 3, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+
+    def wall_seg(cx_, cz_, sx_, sz_, col_, s_, hgt=96.0, yc=68.0, merlons=None, merlon_dz=0.0):
+        rbox(mb, cx_, yc - 18, cz_, sx_ + 2.0, 30.0, sz_ + 2.0, 'stone', mul_col(col_, 0.92),
+             {'round': 0.3, 'seg': 1, 'noise': 0.3, 'seed': s_, 'uv_rect': (0.0, 1.0, 0.0, 0.8)})
+        rbox(mb, cx_, yc + 4.0, cz_, sx_, hgt, sz_, 'stone', col_,
+             {'round': 0.34, 'seg': 2, 'noise': 0.32, 'seed': s_ + 3, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        rbox(mb, cx_, yc + hgt * 0.5 + 8.0, cz_, sx_ + 1.6, 5.0, sz_ + 2.4, 'stone_pale', pale,
+             {'round': 0.34, 'seg': 1, 'noise': 0.2, 'seed': s_ + 5, 'uv_rect': (0.0, 1.0, 0.0, 0.34)})
+        top_y = yc + hgt * 0.5 + 10.4
+        if merlons is not None:
+            for mi, (mx, mz) in enumerate(merlons):
+                rbox(mb, mx, top_y + 6.0, cz_ + merlon_dz + mz, 24.0, 12.0, 20.0, 'stone', wall_cols[(mi + 2) % 7],
+                     {'round': 0.4, 'seg': 2, 'noise': 0.25, 'seed': s_ + 20 + mi, 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+                rbox(mb, mx, top_y + 12.6, cz_ + merlon_dz + mz, 26.0, 3.6, 22.0, 'stone_pale', pale,
+                     {'round': 0.32, 'seg': 1, 'seed': s_ + 30 + mi, 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+                ball(mb, mx, top_y + 15.4, cz_ + merlon_dz + mz, 3.0, 3.0, 3.0, 'gold', GOLD, {'sides': 6, 'rings': 3})
+
+    # Front curtain wall (z = +152), split around a 132-px gate.
+    wall_seg(-128, 152, 124, 26, wall_cols[0], seed + 101,
+             merlons=[(-42, 0), (0, 0), (42, 0)])
+    wall_seg(128, 152, 124, 26, wall_cols[2], seed + 131,
+             merlons=[(-42, 0), (0, 0), (42, 0)])
+    # Back curtain wall (z = -152).
+    wall_seg(0, -152, 380, 26, wall_cols[4], seed + 161,
+             merlons=[(-165, 0), (-110, 0), (-55, 0), (0, 0), (55, 0), (110, 0), (165, 0)])
+    # Side walls (x = ±180).
+    wall_seg(-180, 0, 26, 304, wall_cols[1], seed + 201,
+             merlons=[(-140, 0), (-93, 0), (-46, 0), (0, 0), (46, 0), (93, 0), (140, 0)])
+    wall_seg(180, 0, 26, 304, wall_cols[3], seed + 241,
+             merlons=[(-140, 0), (-93, 0), (-46, 0), (0, 0), (46, 0), (93, 0), (140, 0)])
+
+    # Front gate piers, lintel, banner, shield plaque and flanking lanterns.
+    for sx in (-1.0, 1.0):
+        rbox(mb, sx * 46, 34, 156, 26, 44, 38, 'stone', mul_col(dark, 0.9),
+             {'round': 0.36, 'seg': 1, 'noise': 0.3, 'seed': seed + 300 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+        rbox(mb, sx * 46, 92, 156, 22, 90, 34, 'stone_pale', pale,
+             {'round': 0.34, 'seg': 2, 'noise': 0.25, 'seed': seed + 305 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.85)})
+        rbox(mb, sx * 46, 140, 156, 26, 5.4, 38, 'stone_pale', pale,
+             {'round': 0.34, 'seg': 1, 'seed': seed + 309 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+        ball(mb, sx * 46, 145, 156, 5.2, 4.6, 5.2, 'gold', GOLD, {'sides': 8, 'rings': 4})
+        arrow_slit(mb, sx * 46, 96, 171.5, 0.0, w=7.0, h=26.0, seed=seed + 313 + int(sx))
+    rbox(mb, 0, 127, 156, 104, 12, 38, 'stone', mul_col(pale, 0.97),
+         {'round': 0.38, 'seg': 2, 'noise': 0.22, 'seed': seed + 320, 'uv_rect': (0.0, 1.0, 0.0, 0.8)})
+    rbox(mb, 0, 134.4, 156, 104, 4.6, 40, 'stone_pale', pale,
+         {'round': 0.34, 'seg': 1, 'seed': seed + 322, 'uv_rect': (0.0, 1.0, 0.0, 0.36)})
+    shield_plaque(mb, 0, 150.0, 173.6, 0.0, w=30.0, h=36.0, col=GOLD, seed=seed + 330)
+    banner(mb, -98, 118.0, 166.0, 0.0, 24.0, 62.0, RED, seed=seed + 340)
+    banner(mb, 98, 118.0, 166.0, 0.0, 24.0, 62.0, RED, seed=seed + 350)
+
+    # Four corner drum towers.
+    tower_spots = [(-180, -152), (180, -152), (-180, 152), (180, 152)]
+    for k, (tx, tz) in enumerate(tower_spots):
+        r = 30.0
+        lathe(mb, tx, tz, [(10, r * 0.9, 0.9), (14, r + 3.0, 0.96), (22, r + 2.6, 1.0), (46, r + 2.2, 0.95)], 10,
+              'stone', mul_col(dark, 0.92), {'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+        lathe(mb, tx, tz, [(22, r + 1.2, 0.94), (30, r + 0.8, 1.0), (120, r - 1.2, 1.0), (150, r - 2.0, 0.97), (162, r - 2.4, 0.94)], 10,
+              'stone', stone_t, {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        for yy, rr in ((62.0, r + 1.0), (118.0, r - 1.4)):
+            lathe(mb, tx, tz, [(yy, rr, 0.92), (yy + 1.6, rr + 2.6, 1.0), (yy + 6.4, rr + 2.6, 1.0), (yy + 8.0, rr, 0.92)], 10,
+                  'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+        # parapet drum and merlons
+        lathe(mb, tx, tz, [(160, r - 2.4, 0.94), (162, r + 2.0, 1.0), (167, r + 2.2, 1.0), (169, r + 1.0, 0.92)], 10,
+              'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+        for c in range(6):
+            a = c * TAU / 6 + TAU / 12
+            px = tx + math.cos(a) * (r + 0.6)
+            pz = tz + math.sin(a) * (r + 0.6)
+            rbox(mb, px, 176.0, pz, 13.0, 12.0, 13.0, 'stone', wall_cols[(c + k) % 7],
+                 {'round': 0.36, 'seg': 2, 'noise': 0.28, 'ry': -a, 'seed': seed + 400 + k * 10 + c, 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+            rbox(mb, px, 183.2, pz, 15.0, 3.4, 15.0, 'stone_pale', pale,
+                 {'round': 0.32, 'seg': 1, 'ry': -a, 'seed': seed + 405 + k * 10 + c, 'uv_rect': (0.0, 1.0, 0.0, 0.34)})
+            ball(mb, px, 185.6, pz, 2.8, 2.8, 2.8, 'gold', GOLD, {'sides': 6, 'rings': 3})
+        cone_roof(mb, tx, tz, 170.0, 46.0, r + 1.0, 4.0, 'slate', SLATE_TINT, bands=4, segs=14, lip_scale=1.05, seed=seed + 450 + k)
+        pole(mb, (tx, 214, tz), (tx, 234, tz), 3.0, 2.2, 'timber', TIMBER_DARK_TINT,
+             {'sides': 6, 'rings': 2, 'seed': seed + 470 + k})
+        ball(mb, tx, 236.2, tz, 5.6, 5.6, 5.6, 'gold', GOLD, {'sides': 8, 'rings': 4})
+        pennant(mb, tx + 1.0, 236.0, tz, 30.0, 13.0, (0.9, 0.62, 0.2), seed=seed + 480 + k, dirx=1.0)
+        # arrow slits on the outer faces
+        a = math.atan2(tz - 0.0, tx - 0.0)
+        rx_ = tx + math.cos(a) * (r - 1.8)
+        rz_ = tz + math.sin(a) * (r - 1.8)
+        arrow_slit(mb, rx_, 104.0, rz_, math.pi * 0.5 - a, w=7.0, h=24.0, seed=seed + 500 + k)
+
+    # Central donjon: dark base course, stone body, quoins and windows.
+    rbox(mb, 0, 30, 0, 240, 36, 206, 'stone', dark,
+         {'round': 0.32, 'seg': 2, 'noise': 0.4, 'seed': seed + 600, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 121, 0, 230, 154, 196, 'stone', stone_t,
+         {'round': 0.3, 'seg': 2, 'noise': 0.36, 'seed': seed + 602, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            rbox(mb, sx * 112, 122, sz * 95, 26, 156, 30, 'stone_pale', pale,
+                 {'round': 0.38, 'seg': 2, 'noise': 0.3, 'seed': seed + 610 + int(sx * 3 + sz), 'uv_rect': (0.0, 1.0, 0.0, 0.9)})
+            rbox(mb, sx * 112, 204, sz * 95, 28, 7.0, 32, 'stone_pale', pale,
+                 {'round': 0.34, 'seg': 1, 'seed': seed + 615 + int(sx * 3 + sz), 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    # parapet coping and merlons on the donjon roof (y ~ 198-214)
+    rbox(mb, 0, 200, 0, 238, 7.0, 204, 'stone_pale', pale,
+         {'round': 0.34, 'seg': 1, 'noise': 0.2, 'seed': seed + 620, 'uv_rect': (0.0, 1.0, 0.0, 0.36)})
+    for mx in (-84.0, -28.0, 28.0, 84.0):
+        for mz in (94.0, -94.0):
+            rbox(mb, mx, 212, mz, 24, 13, 16, 'stone', wall_cols[2], {'round': 0.4, 'seg': 2, 'noise': 0.25, 'seed': seed + 630 + int(mx + mz), 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+            rbox(mb, mx, 219, mz, 26, 3.4, 18, 'stone_pale', pale, {'round': 0.32, 'seg': 1, 'seed': seed + 633 + int(mx + mz), 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+    for mz in (-66.0, 0.0, 66.0):
+        for sx in (-1.0, 1.0):
+            rbox(mb, sx * 110, 212, mz, 16, 13, 24, 'stone', wall_cols[4], {'round': 0.4, 'seg': 2, 'noise': 0.25, 'seed': seed + 640 + int(mz + sx * 7), 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+            rbox(mb, sx * 110, 219, mz, 18, 3.4, 26, 'stone_pale', pale, {'round': 0.32, 'seg': 1, 'seed': seed + 643 + int(mz + sx * 7), 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+
+    # Donjon front door, lanterns, banners and windows.
+    door_at(mb, 0, 64, 99.0, 44, 86, 0.0, door_col=(0.9, 0.84, 0.72), frame_col=TIMBER_DARK_TINT, seed=seed + 700)
+    for sx in (-1.0, 1.0):
+        lantern_at(mb, sx * 42, 92, 104.0, scale=0.82, seed=seed + 705 + int(sx), col=(1.0, 0.86, 0.52))
+        window_at(mb, sx * 72, 146, 99.0, 26, 48, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 710 + int(sx), arch=True)
+        window_at(mb, sx * 72, 68, 99.0, 22, 40, 0.0, 'glass', (1.0, 0.88, 0.62), TIMBER_DARK_TINT,
+                  seed=seed + 714 + int(sx), arch=True)
+        banner(mb, sx * 42, 190.0, 100.4, 0.0, 20.0, 44.0, RED, seed=seed + 720 + int(sx))
+        for wz in (-44.0, 30.0):
+            window_at(mb, sx * 116, 138, wz, 24, 46, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                      seed=seed + 725 + int(sx * 5 + wz), arch=True)
+            window_at(mb, sx * 116, 74, wz, 20, 34, sx * math.pi * 0.5, 'glass', (1.0, 0.88, 0.62), TIMBER_DARK_TINT,
+                      seed=seed + 729 + int(sx * 5 + wz), arch=True)
+    window_at(mb, 0, 140, -99.0, 36, 52, math.pi, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 740, arch=True)
+
+    # Upper hall block above the donjon's rear half.
+    rbox(mb, 0, 232, -38, 170, 74, 118, 'stone', stone_t,
+         {'round': 0.3, 'seg': 2, 'noise': 0.34, 'seed': seed + 750, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    rbox(mb, 0, 268.4, -38, 178, 5.6, 126, 'stone_pale', pale,
+         {'round': 0.34, 'seg': 1, 'noise': 0.2, 'seed': seed + 752, 'uv_rect': (0.0, 1.0, 0.0, 0.36)})
+    for mx in (-66.0, -20.0, 20.0, 66.0):
+        for mz in (20.0, -96.0):
+            rbox(mb, mx, 277.0, mz, 22, 12, 16, 'stone', wall_cols[1], {'round': 0.4, 'seg': 2, 'noise': 0.24, 'seed': seed + 760 + int(mx + mz), 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+            rbox(mb, mx, 283.6, mz, 24, 3.4, 18, 'stone_pale', pale, {'round': 0.32, 'seg': 1, 'seed': seed + 763 + int(mx + mz), 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+    for sx in (-1.0, 1.0):
+        window_at(mb, sx * 48, 244, 21.4, 24, 38, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 770 + int(sx), arch=True)
+        window_at(mb, sx * 86, 238, -32, 22, 40, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 774 + int(sx), arch=True)
+    window_at(mb, 0, 238, -96.0, 30, 36, math.pi, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 780, arch=True)
+
+    # Great central tower rising through the donjon roof to the spire.
+    lathe(mb, 0, 0, [(190, 52.0, 0.92), (198, 54.0, 1.0), (206, 53.0, 0.98), (300, 47.4, 1.0),
+                     (450, 44.0, 0.97), (458, 44.0, 0.94)], 12, 'stone', stone_t,
+          {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for yy, ra, rb in ((296.0, 46.6, 48.6), (402.0, 44.6, 46.4)):
+        lathe(mb, 0, 0, [(yy, ra, 0.92), (yy + 1.4, rb, 1.0), (yy + 8.2, rb, 1.0), (yy + 10.2, ra - 0.8, 0.92)], 12,
+              'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+    # Windows and arrow slits around the great tower (front, sides, back).
+    for k in range(4):
+        ang = k * TAU / 4  # 0=+Z front, PI/2=+X, PI=+Z back, 3PI/2=-X
+        dxs = math.sin(ang); dzs = math.cos(ang)
+        ry_ = ang
+        for yy, rr, ww, hh, ar in ((242.0, 50.2, 20, 36, True), (340.0, 47.2, 18, 34, True), (424.0, 44.8, 16, 26, True)):
+            wx = dxs * (rr + 1.2); wz = dzs * (rr + 1.2)
+            window_at(mb, wx, yy, wz, ww, hh, ry_, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                      seed=seed + 800 + k * 9 + int(yy), arch=ar)
+        arrow_slit(mb, dxs * 49.6, 272.0, dzs * 49.6, ry_, w=7.0, h=26.0, seed=seed + 820 + k)
+    # Parapet drum and merlons.
+    lathe(mb, 0, 0, [(450, 44.0, 0.95), (454, 48.6, 1.0), (460, 48.6, 1.0), (462, 45.4, 0.92)], 12, 'stone_pale', pale,
+          {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+    for c in range(8):
+        a = c * TAU / 8 + TAU / 16
+        px = math.cos(a) * 45.0; pz = math.sin(a) * 45.0
+        rbox(mb, px, 470.0, pz, 17.0, 13.0, 17.0, 'stone', wall_cols[c % 7],
+             {'round': 0.36, 'seg': 2, 'noise': 0.28, 'ry': -a, 'seed': seed + 840 + c, 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+        rbox(mb, px, 477.6, pz, 19.0, 3.6, 19.0, 'stone_pale', pale,
+             {'round': 0.32, 'seg': 1, 'ry': -a, 'seed': seed + 844 + c, 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+        ball(mb, px, 480.2, pz, 3.2, 3.2, 3.2, 'gold', GOLD, {'sides': 6, 'rings': 3})
+    # Great spire roof, finial pole, golden orb and pennant (~590 tall).
+    cone_roof(mb, 0, 0, 462.0, 84.0, 47.4, 3.6, 'slate', SLATE_TINT, bands=4, segs=16, lip_scale=1.06, seed=seed + 860)
+    pole(mb, (0, 546.0, 0), (0, 574.0, 0), 3.6, 2.4, 'timber', TIMBER_DARK_TINT,
+         {'sides': 7, 'rings': 2, 'seed': seed + 870})
+    ball(mb, 0, 576.2, 0, 7.4, 7.4, 7.4, 'gold', GOLD, {'sides': 8, 'rings': 4})
+    pennant(mb, 1.0, 576.0, 0.0, 46.0, 20.0, (0.9, 0.6, 0.2), seed=seed + 874, dirx=1.0)
+    # Banners on the great tower below the parapet.
+    for k in range(4):
+        ang = k * TAU / 4
+        dxs = math.sin(ang); dzs = math.cos(ang)
+        banner(mb, dxs * 44.0, 444.0, dzs * 44.0 + 0.0, ang, 22.0, 40.0, RED, seed=seed + 880 + k)
+
+    # Moss, ivy, tufts and flowers around the plinth and walls.
+    moss_patch(mb, -170.0, 15.6, 120.0, 20.0, 10.0, seed=seed + 900, n=4)
+    moss_patch(mb, 175.0, 15.6, -110.0, 18.0, 9.0, seed=seed + 901, n=3)
+    moss_patch(mb, 130.0, 30.5, 132.0, 14.0, 8.0, seed=seed + 902, n=3)
+    ivy_patch(mb, [(-188, 40, 160), (-186, 80, 164), (-184, 118, 162)], seed=seed + 905, r=3.8)
+    ivy_patch(mb, [(186, 34, -156), (185, 74, -160), (184, 108, -158)], seed=seed + 906, r=3.6)
+    _base_dressing(mb, 208, 170, seed + 910, tufts=2, flowers=3, y=10.0)
+    _base_dressing(mb, 208, -172, seed + 916, tufts=2, flowers=2, y=10.0)
+    _base_dressing(mb, 208, 6, seed + 922, tufts=1, flowers=2, y=10.0)
+
+
+def build_castle_gatehouse(mb):
+    """Grand twin-towered gatehouse for Highstone Keep: twin drum towers,
+    battlemented bridge lintel with a raised portcullis, grand banners and
+    glowing lantern windows (~396 wide x ~104 deep x ~390 tall). Front +Z."""
+    seed = 1011
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+    RED = (0.84, 0.32, 0.25)
+    GOLD = GOLD_TINT
+    wall_cols = [_town_wall_block_col(k) for k in range(1, 8)]
+
+    rbox(mb, 0, 6, 0, 420, 12, 118, 'stone', dark,
+         {'round': 0.28, 'seg': 2, 'noise': 0.5, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 13.4, 0, 404, 4.8, 106, 'stone_pale', pale,
+         {'round': 0.26, 'seg': 1, 'noise': 0.2, 'seed': seed + 2, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+
+    # Twin drum towers at x = ±145, r 44, rising to cone roofs.
+    for sx in (-1.0, 1.0):
+        tx = sx * 145.0
+        r = 44.0
+        lathe(mb, tx, 0, [(12, r * 0.9, 0.9), (16, r + 3.0, 0.96), (24, r + 2.6, 1.0), (56, r + 1.8, 0.94)], 12,
+              'stone', mul_col(dark, 0.92), {'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+        lathe(mb, tx, 0, [(24, r + 1.2, 0.94), (32, r + 0.6, 1.0), (170, r - 2.4, 1.0), (230, r - 4.0, 0.98), (296, r - 4.8, 0.95)], 12,
+              'stone', stone_t, {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        for yy, rr in ((92.0, r + 0.2), (212.0, r - 4.4)):
+            lathe(mb, tx, 0, [(yy, rr, 0.92), (yy + 1.6, rr + 2.8, 1.0), (yy + 7.0, rr + 2.8, 1.0), (yy + 9.0, rr, 0.92)], 12,
+                  'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+        # arrow slits and arched windows around the towers
+        for k in range(4):
+            ang = k * TAU / 4
+            dxs = math.sin(ang); dzs = math.cos(ang)
+            arrow_slit(mb, tx + dxs * (r - 0.6), 132.0, dzs * (r - 0.6), ang, w=7.0, h=28.0, seed=seed + 10 + int(sx * 5) + k)
+            window_at(mb, tx + dxs * (r - 3.4), 252.0, dzs * (r - 3.4), 20, 36, ang, 'glass', (1.0, 0.92, 0.68),
+                      TIMBER_DARK_TINT, seed=seed + 30 + int(sx * 5) + k, arch=True)
+        # parapet drum, merlons, cone roof and finial
+        lathe(mb, tx, 0, [(296, r - 4.8, 0.95), (300, r + 1.0, 1.0), (305, r + 1.2, 1.0), (307, r - 1.4, 0.92)], 12,
+              'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+        for c in range(8):
+            a = c * TAU / 8 + TAU / 16
+            px = tx + math.cos(a) * (r - 1.8)
+            pz = math.sin(a) * (r - 1.8)
+            rbox(mb, px, 317.0, pz, 14.0, 12.0, 14.0, 'stone', wall_cols[(c + 2) % 7],
+                 {'round': 0.36, 'seg': 2, 'noise': 0.28, 'ry': -a, 'seed': seed + 60 + int(sx * 3) + c, 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+            rbox(mb, px, 324.2, pz, 16.0, 3.6, 16.0, 'stone_pale', pale,
+                 {'round': 0.32, 'seg': 1, 'ry': -a, 'seed': seed + 64 + int(sx * 3) + c, 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+            ball(mb, px, 326.8, pz, 2.8, 2.8, 2.8, 'gold', GOLD, {'sides': 6, 'rings': 3})
+        cone_roof(mb, tx, 0, 307.0, 52.0, r + 2.0, 4.2, 'slate', SLATE_TINT, bands=4, segs=14, lip_scale=1.05, seed=seed + 70 + int(sx * 3))
+        pole(mb, (tx, 359.0, 0), (tx, 379.0, 0), 3.4, 2.4, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 2, 'seed': seed + 74 + int(sx * 3)})
+        ball(mb, tx, 381.2, 0, 6.4, 6.4, 6.4, 'gold', GOLD, {'sides': 8, 'rings': 4})
+        pennant(mb, tx + 1.0, 381.0, 0.0, 38.0, 16.0, (0.9, 0.62, 0.2), seed=seed + 78 + int(sx * 3), dirx=1.0)
+        banner(mb, tx, 206.0, r - 3.0, 0.0, 24.0, 62.0, RED, seed=seed + 80 + int(sx * 3))
+        lantern_at(mb, tx, 214.0, r + 1.6, scale=0.74, seed=seed + 84 + int(sx * 3), col=(1.0, 0.86, 0.52))
+
+    # Gate piers at x = ±100 (42 wide, 56 deep), clear passage 158 wide.
+    for sx in (-1.0, 1.0):
+        px_ = sx * 100.0
+        rbox(mb, px_, 34, 0, 46, 40, 60, 'stone', mul_col(dark, 0.9),
+             {'round': 0.34, 'seg': 2, 'noise': 0.34, 'seed': seed + 110 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+        rbox(mb, px_, 150, 0, 40, 204, 50, 'stone', stone_t,
+             {'round': 0.34, 'seg': 2, 'noise': 0.3, 'seed': seed + 114 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        rbox(mb, px_, 88, 0, 43, 8.0, 53, 'stone_pale', pale,
+             {'round': 0.34, 'seg': 1, 'noise': 0.2, 'seed': seed + 118 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+        rbox(mb, px_, 242, 0, 44, 8.0, 54, 'stone_pale', pale,
+             {'round': 0.34, 'seg': 1, 'noise': 0.2, 'seed': seed + 121 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+        shield_plaque(mb, px_, 180.0, 27.0, 0.0, w=22.0, h=28.0, col=GOLD, seed=seed + 125 + int(sx))
+        arrow_slit(mb, px_, 120.0, 26.2, 0.0, w=7.0, h=26.0, seed=seed + 128 + int(sx))
+        lantern_at(mb, px_ - sx * 12.0, 166.0, 30.0, scale=0.7, seed=seed + 131 + int(sx), col=(1.0, 0.86, 0.52))
+
+    # Battlemented bridge lintel spanning the passage (underside at y 216).
+    rbox(mb, 0, 236, 0, 250, 40, 46, 'stone', stone_t,
+         {'round': 0.34, 'seg': 2, 'noise': 0.32, 'seed': seed + 150, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    rbox(mb, 0, 258.6, 0, 260, 5.4, 50, 'stone_pale', pale,
+         {'round': 0.34, 'seg': 1, 'noise': 0.2, 'seed': seed + 153, 'uv_rect': (0.0, 1.0, 0.0, 0.36)})
+    for mx in (-114.0, -70.0, -24.0, 24.0, 70.0, 114.0):
+        rbox(mb, mx, 269.0, 0, 24, 13, 40, 'stone', wall_cols[(int(mx / 24) + 3) % 7],
+             {'round': 0.4, 'seg': 2, 'noise': 0.26, 'seed': seed + 160 + int(mx), 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+        rbox(mb, mx, 276.0, 0, 26, 3.6, 42, 'stone_pale', pale,
+             {'round': 0.32, 'seg': 1, 'seed': seed + 164 + int(mx), 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+    # Raised iron portcullis bars hanging under the arch (clear above the hero).
+    for gx in (-60.0, -40.0, -20.0, 0.0, 20.0, 40.0, 60.0):
+        pole(mb, (gx, 214.0, 0.0), (gx, 238.0, 0.0), 2.2, 1.8, 'iron', mul_col(IRON_TINT, 0.42),
+             {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 170 + int(gx)})
+    rbox(mb, 0, 218.0, 0, 142, 4.2, 4.2, 'iron', mul_col(IRON_TINT, 0.45), {'round': 0.4, 'seg': 1, 'seed': seed + 176})
+    for gx in (-60.0, -30.0, 0.0, 30.0, 60.0):
+        ball(mb, gx, 238.0, 0, 3.4, 3.4, 3.4, 'gold', GOLD, {'sides': 6, 'rings': 3})
+    # Gold keystone and grand banner hung over the gate.
+    ball(mb, 0, 230.0, 24.4, 6.0, 6.0, 3.0, 'gold', GOLD, {'sides': 8, 'rings': 4})
+    banner(mb, 0, 216.0, 24.6, 0.0, 72.0, 96.0, RED, seed=seed + 180, emblem='gold')
+    for sx in (-1.0, 1.0):
+        banner(mb, sx * 44.0, 226.0, 23.4, 0.0, 28.0, 66.0, (0.94, 0.74, 0.28), seed=seed + 185 + int(sx), emblem='gold')
+
+    moss_patch(mb, -130.0, 15.8, 30.0, 18.0, 9.0, seed=seed + 200, n=3)
+    moss_patch(mb, 130.0, 15.8, -30.0, 16.0, 8.0, seed=seed + 201, n=3)
+    ivy_patch(mb, [(134, 40, 43.0), (136, 90, 45.0), (135, 150, 42.0)], seed=seed + 205, r=3.8)
+    ivy_patch(mb, [(-136, 36, -42.0), (-135, 86, -45.0)], seed=seed + 206, r=3.6)
+    _base_dressing(mb, 152, 48, seed + 210, tufts=2, flowers=3, y=10.0)
+    _base_dressing(mb, -152, -50, seed + 216, tufts=2, flowers=2, y=10.0)
+
+
+def build_lighthouse(mb):
+    """Tall round stone harbor lighthouse: stepped plinth, tapered shaft with
+    pale bands, iron balcony gallery, glowing lantern room, slate cone roof
+    and golden finial (~132 dia x ~424 tall)."""
+    seed = 1021
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+
+    # Stepped stone plinth.
+    lathe(mb, 0, 0, [(0, 72.0, 0.88), (6, 70.0, 0.95), (14, 64.0, 1.0), (20, 60.0, 0.96), (22, 56.0, 0.92)], 16,
+          'stone', dark, {'uv_rect': (0.0, 1.0, 0.0, 0.58)})
+    lathe(mb, 0, 0, [(20, 54.0, 0.94), (27, 51.0, 1.0), (32, 48.0, 0.96)], 16, 'stone_pale', pale,
+          {'uv_rect': (0.0, 1.0, 0.0, 0.48)})
+    # Tapered shaft.
+    lathe(mb, 0, 0, [(30, 46.0, 0.92), (58, 44.0, 1.0), (96, 41.6, 1.0), (120, 40.2, 0.98), (180, 37.0, 1.0),
+                     (232, 34.0, 1.0), (250, 33.2, 0.96), (310, 29.6, 1.0)], 16, 'stone', stone_t,
+          {'uv_rect': (0.0, 1.0, 0.0, 0.94)})
+    # Pale stone ring courses at the base and mid-shaft.
+    for yy, ra, rb in ((86.0, 42.0, 44.2), (170.0, 37.6, 39.8), (236.0, 34.6, 36.6)):
+        lathe(mb, 0, 0, [(yy, ra, 0.92), (yy + 1.6, rb, 1.0), (yy + 6.4, rb, 1.0), (yy + 8.2, ra, 0.92)], 16,
+              'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+
+    # Arched front doorway and glowing shaft windows / arrow slits.
+    door_at(mb, 0, 52, 45.6, 32, 64, 0.0, door_col=(0.9, 0.84, 0.72), frame_col=TIMBER_DARK_TINT, seed=seed + 20)
+    for sx in (-1.0, 1.0):
+        pole(mb, (sx * 23.0, 20, 47.0), (sx * 23.0, 86, 47.0), 5.6, 5.0, 'stone_pale', pale,
+             {'sides': 7, 'rings': 2, 'seed': seed + 23 + int(sx)})
+        ball(mb, sx * 23.0, 87.0, 47.0, 5.8, 5.8, 5.8, 'stone_pale', pale, {'sides': 8, 'rings': 4})
+        lantern_at(mb, sx * 34.0, 92.0, 40.0, scale=0.6, seed=seed + 26 + int(sx), col=(1.0, 0.86, 0.52))
+    for k in range(4):
+        ang = k * TAU / 4 + TAU / 8
+        dxs = math.sin(ang); dzs = math.cos(ang)
+        for yy, rr, ww, hh in ((122.0, 39.6, 18, 30), (192.0, 35.6, 16, 26)):
+            window_at(mb, dxs * (rr + 0.8), yy, dzs * (rr + 0.8), ww, hh, ang, 'glass', (1.0, 0.92, 0.68),
+                      TIMBER_DARK_TINT, seed=seed + 40 + k * 7 + int(yy), arch=True)
+        arrow_slit(mb, dxs * 40.2, 60.0, dzs * 40.2, ang, w=6.0, h=22.0, seed=seed + 60 + k)
+        arrow_slit(mb, dxs * 35.2, 150.0, dzs * 35.2, ang, w=6.0, h=22.0, seed=seed + 64 + k)
+        arrow_slit(mb, dxs * 30.2, 268.0, dzs * 30.2, ang, w=6.0, h=20.0, seed=seed + 68 + k)
+
+    # Iron band at the gallery base and the balcony gallery (y 310-336).
+    lathe(mb, 0, 0, [(304, 29.8, 0.95), (308, 31.6, 1.0), (313, 31.6, 0.96)], 16, 'iron', mul_col(IRON_TINT, 0.5),
+          {'uv_rect': (0.0, 1.0, 0.0, 0.8)})
+    lathe(mb, 0, 0, [(312, 34.0, 0.9), (318, 37.0, 1.0), (332, 37.0, 0.98), (336, 36.0, 0.94)], 16, 'stone_pale', pale,
+          {'uv_rect': (0.0, 1.0, 0.0, 0.5)})
+    ring(mb, 0, 336.0, 0, 36.0, 1.8, axis=(0, 1, 0), cell='iron', col=mul_col(IRON_TINT, 0.5), opts={'segs': 16, 'tubes': 4})
+    for c in range(12):
+        a = c * TAU / 12
+        px = math.cos(a) * 35.4; pz = math.sin(a) * 35.4
+        pole(mb, (px, 336.0, pz), (px, 348.0, pz), 1.5, 1.3, 'iron', mul_col(IRON_TINT, 0.52),
+             {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 90 + c})
+        ball(mb, px, 349.4, pz, 1.8, 1.8, 1.8, 'gold', GOLD_TINT, {'sides': 6, 'rings': 3})
+    ring(mb, 0, 347.0, 0, 35.4, 1.4, axis=(0, 1, 0), cell='iron', col=mul_col(IRON_TINT, 0.52), opts={'segs': 16, 'tubes': 4})
+    # Balcony railing stays out of the shaft silhouette.
+    lathe(mb, 0, 0, [(336, 30.0, 0.95), (342, 28.0, 1.0)], 16, 'stone', stone_t, {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+
+    # Lantern room (y 342-382) with glowing glass panes and iron cage posts.
+    lathe(mb, 0, 0, [(342, 25.0, 0.92), (346, 26.6, 1.0), (380, 24.4, 0.98), (382, 22.4, 0.92)], 12, 'stone_pale', pale,
+          {'uv_rect': (0.0, 1.0, 0.0, 0.5)})
+    for k in range(8):
+        a = k * TAU / 8 + TAU / 16
+        dxs = math.sin(a); dzs = math.cos(a)
+        rbox(mb, dxs * 25.8, 362.0, dzs * 25.8, 11.0, 30.0, 3.2, 'glass', (1.0, 0.94, 0.7),
+             {'round': 0.3, 'seg': 1, 'ry': a, 'seed': seed + 120 + k, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        rbox(mb, dxs * 27.0, 362.0, dzs * 27.0, 15.0, 34.0, 2.0, 'iron', mul_col(IRON_TINT, 0.42),
+             {'round': 0.3, 'seg': 1, 'ry': a, 'seed': seed + 124 + k})
+    ring(mb, 0, 362.0, 0, 27.2, 1.6, axis=(0, 1, 0), cell='iron', col=mul_col(IRON_TINT, 0.46), opts={'segs': 14, 'tubes': 4})
+    ring(mb, 0, 380.0, 0, 24.6, 1.8, axis=(0, 1, 0), cell='iron', col=mul_col(IRON_TINT, 0.46), opts={'segs': 14, 'tubes': 4})
+    ball(mb, 0, 362.0, 0, 9.0, 12.0, 9.0, 'glass', (1.0, 0.96, 0.72), {'sides': 10, 'rings': 6,
+                                                                          'col_top': (1.0, 0.99, 0.86)})
+
+    # Slate cone roof, iron finial pole, golden orb and sun disc (~424 tall).
+    cone_roof(mb, 0, 0, 382.0, 30.0, 26.8, 3.2, 'slate', SLATE_TINT, bands=3, segs=16, lip_scale=1.05, seed=seed + 150)
+    pole(mb, (0, 408.0, 0), (0, 418.0, 0), 2.6, 1.8, 'iron', mul_col(IRON_TINT, 0.6), {'sides': 6, 'rings': 1, 'seed': seed + 153})
+    ball(mb, 0, 419.6, 0, 4.6, 4.6, 4.6, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    for k in range(6):
+        ang = TAU * k / 6
+        pole(mb, (math.cos(ang) * 5.0, 419.6 + math.sin(ang) * 5.0, 0), (math.cos(ang) * 9.6, 419.6 + math.sin(ang) * 9.6, 0),
+             1.4, 0.6, 'gold', GOLD_TINT, {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 156 + k})
+
+    moss_patch(mb, -36.0, 22.4, 30.0, 16.0, 10.0, seed=seed + 170, n=3)
+    moss_patch(mb, 38.0, 20.6, -26.0, 14.0, 9.0, seed=seed + 171, n=2)
+    ivy_patch(mb, [(-40, 26, 34.0), (-38, 70, 40.0), (-34, 130, 36.0)], seed=seed + 175, r=3.6)
+    tuft(mb, -50.0, 20.0, 26.0, h=15.0, seed=seed + 180, blades=5)
+    tuft(mb, 48.0, 18.0, -30.0, h=13.0, seed=seed + 181, blades=4)
+    flower(mb, -44.0, 19.0, -34.0, h=10.0, col=(1.0, 0.86, 0.58), seed=seed + 184)
+    flower(mb, 52.0, 19.0, 30.0, h=10.0, col=(0.98, 0.8, 1.0), seed=seed + 185)
+
+
+def build_harbor_warehouse(mb):
+    """Waterfront warehouse: stone ground storey with arched cargo doors,
+    timber loft with hoist boom, pulley and hanging crate, slate roof with
+    timber gables, barrels and ivy (~340 wide x ~190 deep x ~250 tall)."""
+    seed = 1031
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+
+    rbox(mb, 0, 6, 0, 356, 12, 206, 'stone', dark,
+         {'round': 0.28, 'seg': 2, 'noise': 0.5, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 13.4, 0, 340, 4.8, 190, 'stone_pale', pale,
+         {'round': 0.26, 'seg': 1, 'noise': 0.2, 'seed': seed + 2, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    # Stone ground storey (dark base course + stone walls).
+    rbox(mb, 0, 32, 0, 318, 40, 172, 'stone', mul_col(dark, 0.94),
+         {'round': 0.3, 'seg': 2, 'noise': 0.4, 'seed': seed + 4, 'uv_rect': (0.0, 1.0, 0.0, 0.84)})
+    rbox(mb, 0, 80, 0, 310, 96, 164, 'stone', stone_t,
+         {'round': 0.28, 'seg': 2, 'noise': 0.32, 'seed': seed + 6, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            rbox(mb, sx * 148, 86, sz * 76, 26, 116, 26, 'stone_pale', pale,
+                 {'round': 0.36, 'seg': 2, 'noise': 0.26, 'seed': seed + 10 + int(sx * 3 + sz), 'uv_rect': (0.0, 1.0, 0.0, 0.86)})
+    # Arched cargo doors on the front (south) face at z = +82.6.
+    door_at(mb, -70, 50, 82.6, 56, 72, 0.0, door_col=(0.9, 0.84, 0.72), frame_col=TIMBER_DARK_TINT, seed=seed + 20)
+    door_at(mb, 70, 50, 82.6, 56, 72, 0.0, door_col=(0.9, 0.84, 0.72), frame_col=TIMBER_DARK_TINT, seed=seed + 24)
+    for sx in (-1.0, 1.0):
+        pole(mb, (sx * 100.0, 14, 84.0), (sx * 100.0, 88, 84.0), 6.6, 6.0, 'stone_pale', pale,
+             {'sides': 7, 'rings': 2, 'seed': seed + 27 + int(sx)})
+        ball(mb, sx * 100.0, 90.0, 84.0, 6.8, 6.8, 6.8, 'stone_pale', pale, {'sides': 8, 'rings': 4})
+        window_at(mb, sx * 134.0, 84, 82.6, 22, 40, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 30 + int(sx), arch=True)
+        window_at(mb, sx * 164.6, 84, 20, 24, 40, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 34 + int(sx), arch=True)
+        window_at(mb, sx * 164.6, 84, -46, 24, 40, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 38 + int(sx), arch=True)
+    window_at(mb, 0, 92, -82.6, 30, 36, math.pi, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 42, arch=True)
+
+    # Timber loft storey (y 126-186) with corner posts, beams and rail band.
+    rbox(mb, 0, 156, 0, 300, 60, 152, 'timber', TIMBER_TINT,
+         {'round': 0.24, 'seg': 2, 'noise': 0.3, 'seed': seed + 50, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            pole(mb, (sx * 146.0, 128, sz * 72.0), (sx * 146.0, 186, sz * 72.0), 5.6, 4.8, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 6, 'rings': 2, 'seed': seed + 55 + int(sx * 3 + sz)})
+    rbox(mb, 0, 130.4, 0, 304, 5.0, 156, 'timber', TIMBER_DARK_TINT,
+         {'round': 0.32, 'seg': 1, 'noise': 0.16, 'seed': seed + 58})
+    rbox(mb, 0, 183.6, 0, 304, 5.0, 156, 'timber', TIMBER_DARK_TINT,
+         {'round': 0.32, 'seg': 1, 'noise': 0.16, 'seed': seed + 60})
+    # Loft door, balcony ledge and hoist boom with pulley and hanging crate.
+    door_at(mb, 0, 150, 76.8, 34, 52, 0.0, door_col=(0.88, 0.82, 0.68), frame_col=TIMBER_DARK_TINT, seed=seed + 70)
+    rbox(mb, 0, 128.0, 88.0, 76, 4.4, 16, 'timber', TIMBER_DARK_TINT,
+         {'round': 0.3, 'seg': 1, 'seed': seed + 74})
+    pole(mb, (0, 186, 82), (0, 214, 128), 5.2, 3.6, 'timber', TIMBER_DARK_TINT,
+         {'sides': 7, 'rings': 3, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 76})
+    pole(mb, (0, 214, 128), (0, 198, 140), 3.4, 2.2, 'timber', TIMBER_DARK_TINT,
+         {'sides': 6, 'rings': 2, 'seed': seed + 78})
+    ring(mb, 0, 205.0, 132.0, 7.0, 1.6, axis=(0, 0, 1), cell='iron', col=mul_col(IRON_TINT, 0.5),
+         opts={'segs': 10, 'tubes': 4})
+    ball(mb, 0, 214.0, 128.0, 4.6, 4.6, 4.6, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    pole(mb, (0, 205, 132), (0, 156, 132), 1.4, 1.2, 'timber', TIMBER_LIGHT_TINT, {'sides': 5, 'rings': 1, 'caps': False})
+    crate(mb, 0, 132, 132, 32, 22, 26, (0.95, 0.88, 0.74), seed=seed + 80)
+    for sx in (-1.0, 1.0):
+        pole(mb, (sx * 20.0, 156, 132), (sx * 16.0, 206, 132), 1.4, 1.2, 'timber', TIMBER_DARK_TINT,
+             {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 82 + int(sx)})
+    for sx in (-1.0, 1.0):
+        window_at(mb, sx * 96.0, 154, 76.8, 24, 36, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 86 + int(sx), arch=True)
+        window_at(mb, sx * 150.6, 154, 20, 24, 34, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 90 + int(sx), arch=True)
+        window_at(mb, sx * 150.6, 154, -48, 24, 34, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 94 + int(sx), arch=True)
+    window_at(mb, 0, 154, -76.8, 28, 34, math.pi, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 98, arch=True)
+    lantern_at(mb, 44.0, 134.0, 90.0, scale=0.72, seed=seed + 100, col=(1.0, 0.86, 0.52))
+
+    # Slate pitched roof (ridge along X at z = 0) with timber gables.
+    add_roof(mb, 0, 246, 186, 78, 150, 146, 'slate', SLATE_TINT, courses=4, lift=2.2, thick=3.4,
+             seed=seed + 110, gable_cell='timber', gable_col=TIMBER_TINT, gable_thk=10.0)
+    chimney(mb, -92.0, -34.0, 216, 262, 30, 30, seed=seed + 118, col=STONE_TINT)
+    # Roof dormer over the front slope with glowing window.
+    rbox(mb, 96.0, 214, 44, 38, 36, 34, 'timber', TIMBER_TINT,
+         {'round': 0.24, 'seg': 1, 'noise': 0.26, 'seed': seed + 120, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    window_at(mb, 96.0, 216, 62.4, 20, 24, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 122, arch=True)
+    rbox(mb, 96.0, 234, 44, 44, 4.4, 40, 'slate', SLATE_TINT, {'round': 0.34, 'seg': 1, 'seed': seed + 124})
+
+    # Cargo barrels and crates staged at the front corners and loft ledge.
+    barrel(mb, -126, 14, 100, 12, 24, seed=seed + 130)
+    barrel(mb, -100, 14, 102, 11, 22, seed=seed + 131)
+    crate(mb, 126, 14, 102, 26, 20, 24, seed=seed + 132)
+    barrel(mb, 40, 130, 98, 8.5, 17, seed=seed + 133)
+    crate(mb, -38, 130, 100, 20, 15, 18, seed=seed + 134)
+
+    moss_patch(mb, -150.0, 15.8, 80.0, 18.0, 9.0, seed=seed + 140, n=3)
+    moss_patch(mb, 152.0, 15.8, -70.0, 16.0, 8.0, seed=seed + 141, n=2)
+    ivy_patch(mb, [(-148, 40, 80.0), (-147, 90, 82.0), (-146, 124, 80.0)], seed=seed + 145, r=3.8)
+    ivy_patch(mb, [(150, 44, -70.0), (149, 80, -72.0)], seed=seed + 146, r=3.4)
+    _base_dressing(mb, 168, 96, seed + 150, tufts=2, flowers=2, y=10.0)
+    _base_dressing(mb, -168, -100, seed + 156, tufts=2, flowers=2, y=10.0)
+
+
+def build_docked_boat(mb):
+    """Docked wooden sailing boat: lofted plank hull with painted waterline
+    stripe, gunwale rails, stern deckhouse, mast and billowed cloth sail,
+    bowsprit, rigging, anchor, deck cargo and stern lantern. Authored with
+    the waterline at local y 16 (deck y 30-35); JS places it at fixedY -30
+    so the waterline sits at the lake surface (-14)."""
+    seed = 1041
+    hull_col = mul_col(TIMBER_TINT, 0.86)
+    hull_dark = mul_col(TIMBER_DARK_TINT, 0.82)
+    stripe = (0.42, 0.62, 0.88)
+    stripe2 = (0.96, 0.92, 0.84)
+    sail_col = (0.98, 0.94, 0.86)
+
+    # Hull stations: (x, half-beam at deck, keel drop, sheer rise at bow/stern).
+    stations = [
+        (-88.0, 14.0, 16.0, 10.0),   # stern
+        (-72.0, 22.0, 18.0, 6.0),
+        (-42.0, 30.0, 19.0, 2.0),
+        (0.0, 32.0, 19.0, 0.0),
+        (44.0, 28.0, 18.0, 2.0),
+        (76.0, 18.0, 15.0, 7.0),
+        (96.0, 4.0, 10.0, 14.0),    # bow stem
+    ]
+    # Loft hull sides with 4 bands (keel, bilge, waterline stripe, upper, gunwale).
+    def hull_station(x, w, keel_drop, sheer):
+        deck_y = 32.0 + sheer
+        keel_y = 10.0 - keel_drop * 0.15 + 2.0
+        rings = [
+            (0.0, keel_y + 2.0),          # keel centre
+            (0.36, keel_y + 3.6),         # bilge bottom
+            (0.62, 16.0 + sheer * 0.4),   # waterline stripe bottom
+            (0.76, 19.5 + sheer * 0.5),   # waterline stripe top
+            (0.9, deck_y - 6.0),
+            (1.0, deck_y),                # gunwale
+        ]
+        return x, rings, w, deck_y
+
+    hull_bands = []
+    for (x, w, kd, sh) in stations:
+        sx_, rings, w_, dy_ = hull_station(x, w, kd, sh)
+        hull_bands.append((sx_, rings, w_, dy_))
+    # Build each hull side as strips along X with rounded bilge, using
+    # lathe-like columns: 4 lengthwise segments between stations, cross-section
+    # vertices from keel to gunwale for both port (+Z) and starboard (-Z).
+    nSt = len(hull_bands)
+    nRing = 6
+    for side_z in (1.0, -1.0):
+        # hull side shell: points for each station and ring
+        base = len(mb.pos)
+        for si in range(nSt):
+            x, rings, w, dy = hull_bands[si]
+            for ri, (f, y) in enumerate(rings):
+                zz = side_z * w * f
+                # hollow of the hull: near the keel the hull is narrower
+                yy = y
+                colr = hull_col
+                if ri == 2 or ri == 3:
+                    colr = stripe if ri == 3 else stripe2
+                elif ri == 4:
+                    colr = mul_col(hull_col, 0.95)
+                mb.vert(x, yy, zz, cell_uv('timber' if ri != 3 else 'cloth', si / (nSt - 1.0), ri / 5.0), colr,
+                        flat=None)
+        for si in range(nSt - 1):
+            for ri in range(nRing - 1):
+                a = base + si * nRing + ri
+                b = base + (si + 1) * nRing + ri
+                c = base + (si + 1) * nRing + ri + 1
+                d = base + si * nRing + ri + 1
+                if side_z > 0:
+                    mb.tri(a, b, c)
+                    mb.tri(a, c, d)
+                else:
+                    mb.tri(a, c, b)
+                    mb.tri(a, d, c)
+    # Transom (stern) and stem faces closing the hull ends.
+    for (idx, xsgn) in ((0, -1.0), (nSt - 1, 1.0)):
+        x, rings, w, dy = hull_bands[idx]
+        fx = x + xsgn * 0.2
+        fn = (xsgn, 0.0, 0.0)
+        pts = []
+        for side_z in (1.0, -1.0):
+            for ri, (f, y) in enumerate(rings):
+                zz = side_z * w * f
+                pts.append((zz, y))
+        # Fill the end face as a fan from the keel centre.
+        cxv = mb.vert(fx, rings[0][1], 0.0, cell_uv('timber', 0.5, 0.2), hull_dark, flat=fn)
+        rim = []
+        for (zz, yy) in pts:
+            rim.append(mb.vert(fx, yy, zz, cell_uv('timber', 0.5 + zz / (w * 2.0), yy / 44.0), hull_dark, flat=fn))
+        for k in range(len(rim)):
+            mb.tri(cxv, rim[k], rim[(k + 1) % len(rim)])
+
+    # Deck planking spanning the hull top (y = 32 + sheer varies, keep flat 33).
+    deck_y = 33.0
+    for si in range(nSt - 1):
+        x0, w0, dy0 = hull_bands[si][0], hull_bands[si][2], hull_bands[si][3]
+        x1, w1, dy1 = hull_bands[si + 1][0], hull_bands[si + 1][2], hull_bands[si + 1][3]
+        za0, zb0 = -w0 * 0.86, w0 * 0.86
+        za1, zb1 = -w1 * 0.86, w1 * 0.86
+        y0 = max(deck_y, dy0 - 2.6); y1 = max(deck_y, dy1 - 2.6)
+        ia = mb.vert(x0, y0, za0, cell_uv('timber', si * 0.3, 0.1), hull_col, flat=(0, 1, 0))
+        ib = mb.vert(x1, y1, za1, cell_uv('timber', (si + 1) * 0.3, 0.1), hull_col, flat=(0, 1, 0))
+        ic = mb.vert(x1, y1, zb1, cell_uv('timber', (si + 1) * 0.3, 0.9), hull_col, flat=(0, 1, 0))
+        id_ = mb.vert(x0, y0, zb0, cell_uv('timber', si * 0.3, 0.9), hull_col, flat=(0, 1, 0))
+        mb.tri(ia, ib, ic)
+        mb.tri(ia, ic, id_)
+    # Gunwale rails (rounded timber strips) along both sides and around the stern.
+    for side_z in (1.0, -1.0):
+        for si in range(nSt - 1):
+            x0, w0, dy0 = hull_bands[si][0], hull_bands[si][2], hull_bands[si][3]
+            x1, w1, dy1 = hull_bands[si + 1][0], hull_bands[si + 1][2], hull_bands[si + 1][3]
+            p0 = (x0, dy0 + 1.4, side_z * w0)
+            p1 = (x1, dy1 + 1.4, side_z * w1)
+            pole(mb, p0, p1, 2.4, 2.2, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2, 'seed': seed + si + int(side_z)})
+    pole(mb, (-88.0, 43.0, 14.0), (-88.0, 43.0, -14.0), 2.4, 2.4, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 1})
+
+    # Stern deckhouse / cabin with rounded roof, window and lantern.
+    rbox(mb, -66.0, 48.0, 0, 34, 30, 34, 'timber', TIMBER_TINT,
+         {'round': 0.28, 'seg': 2, 'noise': 0.26, 'seed': seed + 30, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    rbox(mb, -66.0, 64.0, 0, 38, 4.4, 38, 'timber', TIMBER_DARK_TINT,
+         {'round': 0.34, 'seg': 1, 'seed': seed + 33})
+    window_at(mb, -66.0, 50.0, 17.6, 16, 18, 0.0, 'glass', (1.0, 0.9, 0.64), TIMBER_DARK_TINT, seed=seed + 35)
+    window_at(mb, -66.0, 50.0, -17.6, 16, 18, math.pi, 'glass', (1.0, 0.9, 0.64), TIMBER_DARK_TINT, seed=seed + 37)
+    lantern_at(mb, -84.0, 56.0, 0.0, scale=0.62, seed=seed + 40, col=(1.0, 0.86, 0.52))
+
+    # Mast, yard, billowed sail, bowsprit and rigging.
+    pole(mb, (8.0, 30.0, 0), (8.0, 168.0, 0), 4.2, 2.6, 'timber', TIMBER_DARK_TINT,
+         {'sides': 8, 'rings': 4, 'bulge': 1.2, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 50})
+    ball(mb, 8.0, 170.0, 0, 4.6, 4.6, 4.6, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    pole(mb, (-26.0, 124.0, 0), (44.0, 118.0, 0), 2.4, 1.8, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2})
+    # Billowed sail: two curved sheets (front and back) between the yard and the mast foot.
+    def sail_sheet(facing, sgn):
+        base = len(mb.pos)
+        nx, ny = 5, 4
+        zbow = 12.0 * facing
+        for ix in range(nx + 1):
+            for iy in range(ny + 1):
+                u = ix / nx; v = iy / ny
+                x = -26.0 + u * 68.0 + 6.0 * math.sin(v * math.pi) * 0.2
+                y = 124.0 - v * 88.0 + (1.0 - abs(u - 0.5) * 2.0) * 4.0
+                bow = math.sin(u * math.pi) * math.sin(v * math.pi) * zbow
+                zz = bow + facing * 0.6
+                colf = 0.86 + 0.16 * math.sin(u * 3.1 + v * 2.4)
+                colr = mul_col(sail_col, colf)
+                if abs(v - 0.5) < 0.08:
+                    colr = mul_col(stripe, 0.9)
+                mb.vert(x, y, zz, cell_uv('cloth', u, v), colr, flat=None)
+        stride = ny + 1
+        for ix in range(nx):
+            for iy in range(ny):
+                a = base + ix * stride + iy
+                b = base + (ix + 1) * stride + iy
+                c = base + (ix + 1) * stride + iy + 1
+                d = base + ix * stride + iy + 1
+                if facing > 0:
+                    mb.tri(a, b, c); mb.tri(a, c, d)
+                else:
+                    mb.tri(a, c, b); mb.tri(a, d, c)
+    sail_sheet(1.0, 1)
+    sail_sheet(-1.0, -1)
+    # Bowsprit and jib rigging.
+    pole(mb, (88.0, 38.0, 0), (132.0, 52.0, 0), 3.2, 1.6, 'timber', TIMBER_DARK_TINT,
+         {'sides': 6, 'rings': 3, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 60})
+    ball(mb, 132.0, 52.0, 0, 2.8, 2.8, 2.8, 'gold', GOLD_TINT, {'sides': 6, 'rings': 3})
+    pole(mb, (8.0, 160.0, 0), (132.0, 52.0, 0), 1.0, 1.0, 'timber', TIMBER_LIGHT_TINT, {'sides': 4, 'rings': 1, 'caps': False})
+    pole(mb, (8.0, 158.0, 0), (-80.0, 44.0, 0), 1.0, 1.0, 'timber', TIMBER_LIGHT_TINT, {'sides': 4, 'rings': 1, 'caps': False})
+    for sx in (-1.0, 1.0):
+        pole(mb, (8.0, 150.0, 0), (sx * 84.0, 40.0, sx * 12.0), 1.0, 1.0, 'timber', TIMBER_LIGHT_TINT,
+             {'sides': 4, 'rings': 1, 'caps': False, 'seed': seed + 64 + int(sx)})
+    # Pennant at the mast head and a small flag at the stern.
+    pennant(mb, 9.0, 172.0, 0.0, 32.0, 13.0, (0.9, 0.6, 0.22), seed=seed + 66, dirx=1.0)
+
+    # Anchor hanging off the bow, deck cargo (barrels/crates), coiled rope.
+    pole(mb, (70.0, 46.0, 0), (70.0, 20.0, 0), 1.6, 1.4, 'iron', mul_col(IRON_TINT, 0.5), {'sides': 5, 'rings': 1})
+    ring(mb, 70.0, 19.0, 0, 8.0, 2.0, axis=(0, 1, 0), cell='iron', col=mul_col(IRON_TINT, 0.45), opts={'segs': 10, 'tubes': 4})
+    rbox(mb, 70.0, 17.4, 0, 4.6, 8.0, 3.0, 'iron', mul_col(IRON_TINT, 0.5), {'round': 0.4, 'seg': 1})
+    barrel(mb, -40.0, 34.0, 10.0, 7.4, 14.5, seed=seed + 70)
+    barrel(mb, -30.0, 34.0, -12.0, 6.6, 13.0, seed=seed + 71)
+    crate(mb, 28.0, 34.0, 6.0, 16, 12, 14, seed=seed + 72)
+    ring(mb, -16.0, 35.0, 14.0, 7.6, 1.8, axis=(0, 1, 0), cell='cloth', col=(0.86, 0.74, 0.5), opts={'segs': 8, 'tubes': 4})
+    ring(mb, -22.0, 35.6, 6.0, 6.8, 1.6, axis=(0, 1, 0), cell='cloth', col=(0.82, 0.7, 0.46), opts={'segs': 8, 'tubes': 4})
+
+
+def build_wizard_tower(mb):
+    """Tall multi-storey stone wizard tower for Crossroads Abbey's enclave:
+    stepped plinth, four tapering storeys with glowing arched windows and
+    balconies, floating rune rings, slates cone roof and golden arcane finial
+    (~164 dia x ~700 tall)."""
+    seed = 1051
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+    ROBO = (0.36, 0.46, 0.86)
+    ROBO2 = (0.88, 0.72, 0.3)
+    rune_col = (0.55, 0.9, 1.0)
+
+    # Stepped plinth and base drum.
+    lathe(mb, 0, 0, [(0, 84.0, 0.88), (6, 82.0, 0.95), (14, 76.0, 1.0), (20, 72.0, 0.96), (22, 68.0, 0.92)], 16,
+          'stone', dark, {'uv_rect': (0.0, 1.0, 0.0, 0.58)})
+    lathe(mb, 0, 0, [(20, 66.0, 0.94), (28, 62.0, 1.0), (34, 58.0, 0.96)], 16, 'stone_pale', pale,
+          {'uv_rect': (0.0, 1.0, 0.0, 0.48)})
+
+    # Tier 1 (y 32-210): broad shaft.
+    lathe(mb, 0, 0, [(32, 56.0, 0.92), (40, 55.4, 1.0), (100, 52.8, 1.0), (160, 50.4, 0.99), (196, 48.0, 1.0), (206, 47.4, 0.96)], 16,
+          'stone', stone_t, {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    # Tier 2 (y 206-378)
+    lathe(mb, 0, 0, [(206, 46.0, 0.94), (214, 44.4, 1.0), (280, 41.6, 1.0), (350, 39.0, 0.99), (368, 37.8, 1.0), (378, 37.2, 0.96)], 16,
+          'stone', mul_col(stone_t, 0.98), {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    # Tier 3 (y 378-520)
+    lathe(mb, 0, 0, [(378, 36.0, 0.94), (386, 34.6, 1.0), (440, 32.6, 1.0), (490, 30.8, 0.99), (512, 29.8, 1.0), (520, 29.2, 0.96)], 16,
+          'stone', mul_col(stone_t, 0.97), {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    # Tier 4 (y 520-580): open-top gallery storey with bigger windows.
+    lathe(mb, 0, 0, [(520, 28.0, 0.94), (528, 27.0, 1.0), (570, 25.6, 1.0), (580, 24.6, 0.95)], 16,
+          'stone', mul_col(stone_t, 0.96), {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    # Pale cornice bands marking each storey.
+    for yy, ra, rb in ((196.0, 46.2, 50.6), (368.0, 36.4, 40.2), (512.0, 28.8, 32.2), (570.0, 24.2, 27.6)):
+        lathe(mb, 0, 0, [(yy, ra, 0.92), (yy + 1.4, rb, 1.0), (yy + 7.2, rb, 1.0), (yy + 9.0, ra - 0.8, 0.92)], 16,
+              'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+    # Balcony rings under the tier 2 and tier 3 cornices.
+    for yy, rr in ((206.0, 44.0), (378.0, 36.0)):
+        ring(mb, 0, yy, 0, rr + 2.6, 2.2, axis=(0, 1, 0), cell='stone_pale', col=pale, opts={'segs': 18, 'tubes': 4})
+        for c in range(10):
+            a = c * TAU / 10 + TAU / 20
+            px = math.cos(a) * (rr + 2.6); pz = math.sin(a) * (rr + 2.6)
+            pole(mb, (px, yy, pz), (px, yy + 18.0, pz), 1.8, 1.5, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 10 + c})
+            ball(mb, px, yy + 19.2, pz, 2.0, 2.0, 2.0, 'gold', GOLD_TINT, {'sides': 6, 'rings': 3})
+        ring(mb, 0, yy + 17.0, 0, rr + 2.6, 1.4, axis=(0, 1, 0), cell='iron', col=mul_col(IRON_TINT, 0.55), opts={'segs': 18, 'tubes': 4})
+
+    # Arched front door with stone jambs and glowing lanterns.
+    door_at(mb, 0, 62, 55.0, 38, 70, 0.0, door_col=(0.62, 0.5, 0.9), frame_col=TIMBER_DARK_TINT, strap_col=GOLD_TINT, seed=seed + 40)
+    for sx in (-1.0, 1.0):
+        pole(mb, (sx * 27.0, 26, 56.6), (sx * 27.0, 100, 56.6), 6.2, 5.6, 'stone_pale', pale,
+             {'sides': 7, 'rings': 2, 'seed': seed + 43 + int(sx)})
+        ball(mb, sx * 27.0, 101.0, 56.6, 6.4, 6.4, 6.4, 'stone_pale', pale, {'sides': 8, 'rings': 4})
+        lantern_at(mb, sx * 36.0, 104.0, 50.0, scale=0.64, seed=seed + 46 + int(sx), col=(0.75, 0.9, 1.0))
+    # Glowing arched windows on each storey, 8 around (front, sides, back, diagonals).
+    def tower_window(y, rr, w, h, k):
+        ang = k * TAU / 8
+        dxs = math.sin(ang); dzs = math.cos(ang)
+        window_at(mb, dxs * (rr + 1.4), y, dzs * (rr + 1.4), w, h, ang, 'glass_blue', (0.88, 0.96, 1.0), TIMBER_DARK_TINT,
+                  seed=seed + 200 + k * 13 + int(y), arch=True)
+        rbox(mb, dxs * (rr + 1.6), y + h * 0.5 + 6.0, dzs * (rr + 1.6), w * 0.4, 5.0, 5.4, 'gold', GOLD_TINT,
+             {'round': 0.3, 'seg': 1, 'ry': ang, 'seed': seed + 205 + k * 7 + int(y)})
+    for k in range(8):
+        tower_window(110.0, 52.2, 20, 34, k)
+        tower_window(170.0, 49.0, 18, 30, k)
+    for k in range(8):
+        tower_window(250.0, 43.0, 20, 38, k)
+        tower_window(322.0, 40.0, 18, 32, k)
+    for k in range(8):
+        tower_window(420.0, 34.6, 18, 34, k)
+        tower_window(478.0, 31.2, 16, 30, k)
+    for k in range(8):
+        tower_window(548.0, 26.6, 16, 26, k)
+
+    # Floating rune rings around the tower (y 300 and 450) with rune glyphs.
+    for yy, rr, tilt in ((300.0, 54.0, 0.12), (450.0, 42.0, -0.1)):
+        ring(mb, 0, yy, 0, rr, 2.0, axis=(math.sin(tilt), 1.0, 0.0), cell='gold', col=ROBO2, opts={'segs': 24, 'tubes': 4})
+        for c in range(6):
+            a = c * TAU / 6
+            px = math.cos(a) * rr; pz = math.sin(a) * rr
+            py = yy + math.sin(tilt) * px
+            ball(mb, px, py, pz, 4.0, 4.0, 2.2, 'glass_blue', rune_col, {'sides': 8, 'rings': 4,
+                                                                          'col_top': (1.0, 0.98, 0.8)})
+            pole(mb, (px, py, pz), (px, py + 8.0, pz), 1.0, 0.4, 'gold', GOLD_TINT, {'sides': 4, 'rings': 1, 'caps': False})
+
+    # Arched roof windows (dormers) on the cone roof and a slate spire.
+    cone_roof(mb, 0, 0, 580.0, 84.0, 27.6, 3.4, 'slate', SLATE_TINT, bands=4, segs=16, lip_scale=1.06, seed=seed + 300)
+    for k in range(4):
+        ang = k * TAU / 4 + TAU / 8
+        dxs = math.sin(ang); dzs = math.cos(ang)
+        window_at(mb, dxs * 20.6, 602.0, dzs * 20.6, 14, 22, ang, 'glass_blue', (0.88, 0.96, 1.0), TIMBER_DARK_TINT,
+                  seed=seed + 310 + k, arch=True)
+    pole(mb, (0, 664.0, 0), (0, 684.0, 0), 3.0, 2.0, 'iron', mul_col(IRON_TINT, 0.6), {'sides': 6, 'rings': 1, 'seed': seed + 315})
+    ball(mb, 0, 686.0, 0, 8.4, 8.4, 8.4, 'glass_blue', (0.85, 0.95, 1.0), {'sides': 10, 'rings': 5, 'col_top': (1.0, 0.98, 0.84)})
+    ring(mb, 0, 686.0, 0, 11.0, 1.6, axis=(0, 1, 0), cell='gold', col=GOLD_TINT, opts={'segs': 14, 'tubes': 4})
+    for k in range(4):
+        ang = TAU * k / 4
+        pole(mb, (math.cos(ang) * 12.0, 686 + math.sin(ang) * 6.0, 0), (math.cos(ang) * 20.0, 686 + math.sin(ang) * 12.0, 0),
+             1.6, 0.7, 'gold', GOLD_TINT, {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 320 + k})
+
+    # Banners hanging from the upper storeys and the tower's base finials.
+    for k in range(4):
+        ang = k * TAU / 4
+        dxs = math.sin(ang); dzs = math.cos(ang)
+        banner(mb, dxs * 26.4, 576.0, dzs * 26.4, ang, 18.0, 34.0, ROBO, seed=seed + 330 + k)
+        banner(mb, dxs * 38.0, 300.0, dzs * 38.0, ang, 16.0, 36.0, ROBO, seed=seed + 335 + k)
+    # Shield plaque above the door.
+    shield_plaque(mb, 0, 124.0, 57.6, 0.0, w=24.0, h=30.0, col=GOLD_TINT, seed=seed + 340)
+
+    moss_patch(mb, -42.0, 23.6, 34.0, 16.0, 10.0, seed=seed + 360, n=3)
+    moss_patch(mb, 44.0, 21.6, -30.0, 14.0, 9.0, seed=seed + 361, n=2)
+    ivy_patch(mb, [(-48, 30, 40.0), (-45, 80, 48.0), (-40, 140, 42.0)], seed=seed + 365, r=3.6)
+    ivy_patch(mb, [(46, 34, -38.0), (44, 74, -44.0)], seed=seed + 366, r=3.4)
+    tuft(mb, -60.0, 22.0, 30.0, h=15.0, seed=seed + 370, blades=5)
+    tuft(mb, 58.0, 20.0, -30.0, h=13.0, seed=seed + 371, blades=4)
+    flower(mb, -50.0, 20.6, -38.0, h=10.0, col=(0.98, 0.86, 1.0), seed=seed + 374)
+    flower(mb, 56.0, 20.6, 34.0, h=10.0, col=(1.0, 0.9, 0.6), seed=seed + 375)
+
+
+def build_abbey(mb):
+    """Grand stone abbey: twin front bell towers with cone roofs, tall nave
+    with stone base course, buttresses and stained-glass windows, pitched
+    slate roof with stone gables, rose window, banners and moss/ivy
+    (~340 wide x ~264 deep x ~572 tall). Front faces +Z."""
+    seed = 1061
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+    RED = (0.84, 0.32, 0.25)
+    BLUE = (0.36, 0.5, 0.88)
+
+    rbox(mb, 0, 7, 0, 362, 14, 286, 'stone', dark,
+         {'round': 0.28, 'seg': 2, 'noise': 0.5, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 14.6, 0, 346, 4.8, 270, 'stone_pale', pale,
+         {'round': 0.26, 'seg': 1, 'noise': 0.2, 'seed': seed + 2, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    rbox(mb, 0, 19.6, 122, 100, 8.0, 26, 'stone_pale', pale, {'round': 0.26, 'seg': 2, 'seed': seed + 3})
+    rbox(mb, 0, 24.2, 112, 76, 8.0, 22, 'stone_pale', pale, {'round': 0.26, 'seg': 1, 'seed': seed + 4})
+
+    # Nave: stone base course, plaster upper walls and buttresses.
+    rbox(mb, 0, 44, 0, 302, 44, 262, 'stone', mul_col(dark, 0.92),
+         {'round': 0.3, 'seg': 2, 'noise': 0.48, 'seed': seed + 6, 'uv_rect': (0.0, 1.0, 0.0, 0.8)})
+    rbox(mb, 0, 104, 0, 294, 142, 254, 'plaster', PLASTER_TINT,
+         {'round': 0.24, 'seg': 2, 'noise': 0.38, 'seed': seed + 7, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            rbox(mb, sx * 144, 94, sz * 116, 26, 166, 28, 'stone', stone_t,
+                 {'round': 0.35, 'seg': 2, 'noise': 0.36, 'seed': seed + 9 + int(sx * 3 + sz), 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+            rbox(mb, sx * 144, 182, sz * 116, 30, 12, 32, 'stone_pale', pale,
+                 {'round': 0.3, 'seg': 1, 'seed': seed + 12 + int(sx * 3 + sz), 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+        # side buttress fins along the nave
+        for bz in (-64.0, 0.0, 64.0):
+            rbox(mb, sx * 150, 76, bz, 14, 128, 20, 'stone', stone_t,
+                 {'round': 0.34, 'seg': 2, 'noise': 0.3, 'seed': seed + 20 + int(sx * 7 + bz), 'uv_rect': (0.0, 1.0, 0.0, 0.94)})
+            rbox(mb, sx * 152, 144, bz, 16, 9, 22, 'stone_pale', pale,
+                 {'round': 0.32, 'seg': 1, 'seed': seed + 23 + int(sx * 7 + bz), 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+
+    # Front door and jambs, stained-glass windows and rose window.
+    door_at(mb, 0, 66, 123, 56, 98, 0.0, door_col=(0.9, 0.84, 0.72), frame_col=TIMBER_DARK_TINT, strap_col=GOLD_TINT, seed=seed + 40)
+    for side in (-1.0, 1.0):
+        pole(mb, (side * 38, 16, 125), (side * 38, 122, 125), 7.0, 6.2, 'stone_pale', pale,
+             {'sides': 7, 'rings': 2, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 44 + int(side)})
+        ball(mb, side * 38, 124, 125, 7.6, 7.6, 7.6, 'stone_pale', pale, {'sides': 8, 'rings': 4})
+        gcell = 'glass_blue' if side < 0 else 'glass'
+        gcol = (0.9, 0.98, 1.0) if side < 0 else (1.0, 0.94, 0.72)
+        window_at(mb, side * 62, 104, 123, 34, 66, 0.0, gcell, gcol, TIMBER_DARK_TINT, seed=seed + 48 + int(side), arch=True)
+        # side stained windows
+        window_at(mb, side * 152, 104, -70, 28, 64, side * math.pi * 0.5, gcell, gcol, TIMBER_DARK_TINT,
+                  seed=seed + 54 + int(side), arch=True)
+        window_at(mb, side * 152, 104, 0, 28, 64, side * math.pi * 0.5, gcell, gcol, TIMBER_DARK_TINT,
+                  seed=seed + 58 + int(side), arch=True)
+        window_at(mb, side * 152, 104, 70, 28, 64, side * math.pi * 0.5, gcell, gcol, TIMBER_DARK_TINT,
+                  seed=seed + 62 + int(side), arch=True)
+    window_at(mb, 0, 110, -128, 44, 56, math.pi, 'glass', (1.0, 0.94, 0.72), TIMBER_DARK_TINT, seed=seed + 66, arch=True)
+    # Rose window above the door.
+    ring(mb, 0, 186, 127.0, 22.0, 3.6, axis=(0, 0, 1), cell='stone_pale', col=pale, opts={'segs': 14, 'tubes': 5})
+    disc(mb, 0, 186, 126.8, 19.2, 'glass_blue', (0.9, 0.98, 1.0), 12, normal=(0, 0, 1))
+    for k in range(8):
+        ang = TAU * k / 8
+        px = math.cos(ang) * 11.6; py = 186 + math.sin(ang) * 11.6
+        ball(mb, px, py, 127.6, 3.6, 3.6, 1.8, 'glass', (1.0, 0.84, 0.5), {'sides': 6, 'rings': 3})
+    ball(mb, 0, 186, 128.4, 4.8, 4.8, 2.2, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    banner(mb, -62, 130.0, 128.4, 0.0, 20.0, 48.0, RED, seed=seed + 70)
+    banner(mb, 62, 130.0, 128.4, 0.0, 20.0, 48.0, RED, seed=seed + 74)
+
+    # Twin front bell towers at (±110, z = +108), r 30, to cone roofs (~540).
+    for sx in (-1.0, 1.0):
+        tx = sx * 110.0
+        tz = 108.0
+        r = 30.0
+        lathe(mb, tx, tz, [(12, r * 0.9, 0.9), (16, r + 3.0, 0.96), (22, r + 2.6, 1.0), (40, r + 2.0, 0.94)], 12,
+              'stone', mul_col(dark, 0.92), {'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+        lathe(mb, tx, tz, [(22, r + 1.2, 0.94), (30, r + 0.8, 1.0), (190, r - 1.4, 1.0), (340, r - 3.0, 0.98), (392, r - 4.0, 0.96)], 12,
+              'stone', stone_t, {'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        for yy, rr in ((120.0, r + 0.4), (300.0, r - 3.4)):
+            lathe(mb, tx, tz, [(yy, rr, 0.92), (yy + 1.6, rr + 2.6, 1.0), (yy + 6.8, rr + 2.6, 1.0), (yy + 8.6, rr, 0.92)], 12,
+                  'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+        # belfry windows and front slit
+        for k in range(4):
+            ang = k * TAU / 4
+            dxs = math.sin(ang); dzs = math.cos(ang)
+            window_at(mb, tx + dxs * (r - 2.2), 356.0, tz + dzs * (r - 2.2), 18, 32, ang, 'glass', (1.0, 0.92, 0.68),
+                      TIMBER_DARK_TINT, seed=seed + 80 + int(sx * 5) + k, arch=True)
+        window_at(mb, tx, 104.0, tz + r + 1.4, 16, 32, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 90 + int(sx), arch=True)
+        # parapet drum, merlons and cone roof
+        lathe(mb, tx, tz, [(392, r - 4.0, 0.95), (396, r + 1.0, 1.0), (401, r + 1.2, 1.0), (403, r - 1.4, 0.92)], 12,
+              'stone_pale', pale, {'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+        for c in range(6):
+            a = c * TAU / 6 + TAU / 12
+            px = tx + math.cos(a) * (r - 1.8); pz = tz + math.sin(a) * (r - 1.8)
+            rbox(mb, px, 413.0, pz, 13.0, 12.0, 13.0, 'stone', stone_t,
+                 {'round': 0.36, 'seg': 2, 'noise': 0.26, 'ry': -a, 'seed': seed + 100 + int(sx * 3) + c, 'uv_rect': (0.0, 1.0, 0.0, 0.7)})
+            rbox(mb, px, 420.2, pz, 15.0, 3.6, 15.0, 'stone_pale', pale,
+                 {'round': 0.32, 'seg': 1, 'ry': -a, 'seed': seed + 104 + int(sx * 3) + c, 'uv_rect': (0.0, 1.0, 0.0, 0.32)})
+            ball(mb, px, 422.8, pz, 2.8, 2.8, 2.8, 'gold', GOLD_TINT, {'sides': 6, 'rings': 3})
+        cone_roof(mb, tx, tz, 403.0, 96.0, r + 2.0, 3.8, 'slate', SLATE_TINT, bands=4, segs=14, lip_scale=1.05, seed=seed + 110 + int(sx * 3))
+        pole(mb, (tx, 499.0, tz), (tx, 520.0, tz), 3.0, 2.0, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2, 'seed': seed + 114 + int(sx * 3)})
+        ball(mb, tx, 521.4, tz, 5.4, 5.4, 5.4, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+        pennant(mb, tx + 1.0, 521.0, tz, 34.0, 15.0, BLUE, seed=seed + 118 + int(sx * 3), dirx=1.0)
+        # golden bell in the belfry window arch
+        ball(mb, tx, 342.0, tz + r + 2.2, 5.2, 7.0, 3.6, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+        shield_plaque(mb, tx, 240.0, tz + r + 1.4, 0.0, w=20.0, h=26.0, col=GOLD_TINT, seed=seed + 125 + int(sx))
+        banner(mb, tx, 300.0, tz + r + 0.6, 0.0, 18.0, 44.0, RED, seed=seed + 130 + int(sx))
+
+    # Pitched slate roof running along Z with stone gables, ridge knobs.
+    add_roof_z(mb, 0, 0, 372, 190, 122, 132, 'slate', SLATE_TINT, courses=4, lift=2.2, thick=3.6,
+               seed=seed + 150, gable_cell='stone', gable_col=stone_t, gable_thk=10.0)
+    # Small roof crest / lantern turret at the rear ridge.
+    rbox(mb, 0, 388, -74, 44, 44, 44, 'stone_pale', pale,
+         {'round': 0.3, 'seg': 2, 'noise': 0.3, 'seed': seed + 160, 'uv_rect': (0.0, 1.0, 0.0, 0.9)})
+    cone_roof(mb, 0, -74, 410.0, 40.0, 25.0, 2.6, 'slate', SLATE_TINT, bands=3, segs=12, lip_scale=1.04, seed=seed + 163)
+    ball(mb, 0, 452.0, -74, 4.0, 4.0, 4.0, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    # Attic windows in the roof sides and rear gable.
+    for side in (-1.0, 1.0):
+        window_at(mb, side * 156, 296, 30, 24, 28, side * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 170 + int(side), arch=True)
+    window_at(mb, 0, 300, -138, 26, 26, math.pi, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 174, arch=True)
+
+    moss_patch(mb, -110, 18, 120, 20, 10, seed=seed + 190, n=4)
+    moss_patch(mb, 112, 18, -110, 18, 9, seed=seed + 191, n=3)
+    moss_patch(mb, 0, 29.4, 70, 22, 8, seed=seed + 192, n=3)
+    ivy_patch(mb, [(-150, 40, 116), (-149, 100, 122), (-146, 150, 118)], seed=seed + 195, r=4.0)
+    ivy_patch(mb, [(148, 32, -108), (148, 76, -112)], seed=seed + 196, r=3.6)
+    _base_dressing(mb, 168, 116, seed + 200, tufts=2, flowers=3, y=14.0)
+    _base_dressing(mb, -168, -116, seed + 206, tufts=2, flowers=2, y=14.0)
+
+
+def build_harbor_pier(mb):
+    """Long timber harbor pier: pilings down to the seabed, plank deck, railings,
+    lamp posts, mooring posts and crates. Authored with local y 0 at the seabed
+    (deck top at local y 60); JS places it at fixedY -39 so the deck sits at
+    world y 21 (above the lake surface at -14). 60 wide, 264 long along Z."""
+    seed = 1071
+    deck_half = 30.0
+    deck_half_len = 132.0
+    # Deck beams and planking (deck top y = 60).
+    rbox(mb, 0, 56.0, 0, 60, 8.0, 264, 'timber', mul_col(TIMBER_DARK_TINT, 0.9),
+         {'round': 0.3, 'seg': 2, 'noise': 0.3, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.86)})
+    # Plank rows across the deck.
+    rows = 17
+    for r in range(rows):
+        zc = -deck_half_len + (r + 0.5) * (264.0 / rows)
+        rbox(mb, 0, 60.6, zc, 60.4, 1.6, 264.0 / rows - 1.2, 'timber', mul_col(TIMBER_TINT, 0.86 + 0.12 * hsh(seed + r, 3)),
+             {'round': 0.25, 'seg': 1, 'seed': seed + 5 + r, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    # Pilings: rows of thick round posts driven down below the waterline.
+    piling_z = [-120, -90, -60, -30, 0, 30, 60, 90, 120]
+    for zi, pz in enumerate(piling_z):
+        for sx in (-1.0, 1.0):
+            for k in range(2):
+                px = sx * (26.0 - k * 12.0)
+                pole(mb, (px, 0.0, pz + k * 4.0 - 2.0), (px, 54.0, pz + k * 4.0 - 2.0), 4.2, 3.4, 'timber', mul_col(TIMBER_DARK_TINT, 0.8 + 0.1 * hsh(seed + zi + k, 5)),
+                     {'sides': 8, 'rings': 3, 'uv_rect': (0.0, 1.0, 0.0, 1.0), 'seed': seed + 10 + zi * 3 + k + int(sx)})
+        # cross braces between pilings
+        for sx in (-1.0, 1.0):
+            pole(mb, (sx * 28.0, 30.0, pz), (sx * 8.0, 46.0, pz), 2.2, 2.0, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 30 + zi + int(sx)})
+    # Waterline moss / seaweed bands around the pilings.
+    for pz in piling_z[::2]:
+        for sx in (-1.0, 1.0):
+            ring(mb, sx * 24.0, 30.0, pz, 4.6, 1.8, axis=(0, 1, 0), cell='moss', col=MOSS_TINT, opts={'segs': 8, 'tubes': 4})
+    # Railings along both long sides with posts and rounded top rails.
+    for sx in (-1.0, 1.0):
+        rx_ = sx * (deck_half - 2.6)
+        for pz in (-118, -84, -50, -16, 18, 52, 86, 118):
+            pole(mb, (rx_, 61.0, pz), (rx_, 82.0, pz), 2.6, 2.2, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 6, 'rings': 2, 'seed': seed + 60 + pz + int(sx)})
+            ball(mb, rx_, 83.4, pz, 2.6, 2.6, 2.6, 'timber', TIMBER_LIGHT_TINT, {'sides': 6, 'rings': 3})
+        pole(mb, (rx_, 80.0, -120), (rx_, 80.0, 120), 2.2, 2.2, 'timber', TIMBER_TINT,
+             {'sides': 6, 'rings': 6, 'seed': seed + 70 + int(sx)})
+        pole(mb, (rx_, 70.0, -120), (rx_, 70.0, 120), 1.8, 1.8, 'timber', TIMBER_TINT,
+             {'sides': 6, 'rings': 6, 'seed': seed + 72 + int(sx)})
+    # Mooring posts with iron rings along the outer sides of the deck.
+    for sx in (-1.0, 1.0):
+        for pz in (-96, -40, 16, 74, 112):
+            mx_ = sx * (deck_half + 1.6)
+            pole(mb, (mx_, 54.0, pz), (mx_, 76.0, pz), 5.0, 4.2, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 8, 'rings': 3, 'bulge': 1.0, 'seed': seed + 80 + pz + int(sx)})
+            ball(mb, mx_, 78.4, pz, 4.4, 4.4, 4.4, 'timber', TIMBER_LIGHT_TINT, {'sides': 7, 'rings': 3})
+            ring(mb, mx_ + sx * 4.4, 70.0, pz, 3.4, 1.2, axis=(sx, 0, 0), cell='iron', col=mul_col(IRON_TINT, 0.5),
+                 opts={'segs': 8, 'tubes': 4})
+    # Lamp posts at the deck corners and the outer end, with glowing lanterns.
+    lamp_spots = [(-24.0, 126.0), (24.0, 126.0), (-24.0, -126.0), (24.0, -126.0), (-24.0, 0.0), (24.0, 0.0)]
+    for k, (lx_, lz_) in enumerate(lamp_spots):
+        pole(mb, (lx_, 60.0, lz_), (lx_, 90.0, lz_), 2.6, 2.0, 'timber', TIMBER_DARK_TINT,
+             {'sides': 6, 'rings': 2, 'seed': seed + 100 + k})
+        pole(mb, (lx_, 90.0, lz_), (lx_ + (3.0 if lx_ > 0 else -3.0), 93.0, lz_), 1.8, 1.4, 'timber', TIMBER_DARK_TINT,
+             {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 104 + k})
+        lantern_at(mb, lx_ + (3.0 if lx_ > 0 else -3.0), 84.0, lz_, scale=0.72, seed=seed + 108 + k, col=(1.0, 0.86, 0.52))
+    # Deck cargo: crates, barrels and coils of rope.
+    crate(mb, -12.0, 61.4, 108.0, 22, 15, 20, seed=seed + 120)
+    barrel(mb, 12.0, 61.4, 104.0, 8.4, 16.0, seed=seed + 121)
+    crate(mb, 10.0, 61.4, -104.0, 20, 14, 18, seed=seed + 122)
+    barrel(mb, -11.0, 61.4, -108.0, 8.0, 15.5, seed=seed + 123)
+    ring(mb, 16.0, 62.0, 30.0, 8.4, 2.0, axis=(0, 1, 0), cell='cloth', col=(0.86, 0.74, 0.5), opts={'segs': 8, 'tubes': 4})
+    ring(mb, -17.0, 62.0, -40.0, 7.6, 1.8, axis=(0, 1, 0), cell='cloth', col=(0.82, 0.7, 0.46), opts={'segs': 8, 'tubes': 4})
+    # Moss on the deck edges and barnacles on the pilings.
+    moss_patch(mb, -25.0, 60.2, 60.0, 8.0, 5.0, seed=seed + 130, n=2)
+    moss_patch(mb, 25.0, 60.2, -60.0, 8.0, 5.0, seed=seed + 131, n=2)
+
+
+def build_stone_quay(mb):
+    """Stone harbor quay wall with mooring bollards, iron rings, a paved
+    walkway and landward steps. Authored at local y 0 = shore ground; the
+    sea-facing wall stands on local -Z (face z ~ -44) and the walkway top sits
+    at local y 26 (z 0..26), stepping down to the land at z 26..42.
+    660 wide x 90 deep x ~62 tall (lantern posts top ~58)."""
+    seed = 1081
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+    wall_cols = [_town_wall_block_col(k) for k in range(1, 8)]
+
+    # Quay wall face (courses of stone blocks from seabed level to walkway).
+    rbox(mb, 0, -10, -32, 660, 44, 30, 'stone', mul_col(dark, 0.9),
+         {'round': 0.3, 'seg': 2, 'noise': 0.4, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.86)})
+    # Three courses of rounded stone blocks along the sea face.
+    for r in range(3):
+        yy = -8 + r * 10.0
+        nb = 11
+        for bi in range(nb):
+            bx = -330 + (bi + 0.5) * (660.0 / nb)
+            if r == 1 and bi % 2 == 0:
+                bx += 26.0
+            col = wall_cols[(bi + r) % 7]
+            rbox(mb, bx, yy, -47.6, 660.0 / nb - 4.0, 8.2, 8.0, 'stone', col,
+                 {'round': 0.4, 'seg': 1, 'noise': 0.28, 'seed': seed + 10 + r * 15 + bi, 'uv_rect': (0.0, 1.0, 0.0, 0.84)})
+    # Wall cap and walkway slab (top y = 26).
+    rbox(mb, 0, 22.4, -18, 668, 4.6, 36, 'stone_pale', pale,
+         {'round': 0.34, 'seg': 2, 'noise': 0.24, 'seed': seed + 40, 'uv_rect': (0.0, 1.0, 0.0, 0.46)})
+    rbox(mb, 0, 24.6, 10, 656, 4.4, 34, 'stone', stone_t,
+         {'round': 0.3, 'seg': 2, 'noise': 0.28, 'seed': seed + 42, 'uv_rect': (0.0, 1.0, 0.0, 0.9)})
+    # Paving flagstones across the walkway (segmented panels with seams).
+    for k in range(10):
+        px = -330 + (k + 0.5) * 66.0
+        rbox(mb, px, 26.2, 10.5, 60.0, 1.6, 27.0, 'stone_pale', mul_col(pale, 0.96 + 0.06 * hsh(seed + k, 4)),
+             {'round': 0.26, 'seg': 1, 'seed': seed + 50 + k, 'uv_rect': (0.0, 1.0, 0.0, 0.5)})
+    # Landward steps descending from the walkway (z 27..44, three tiers).
+    for st in range(3):
+        yy = 24.0 - st * 7.6
+        zz = 27.0 + st * 5.6
+        rbox(mb, 0, yy, zz, 644, 4.4, 6.4, 'stone_pale', mul_col(pale, 0.9 + 0.05 * st),
+             {'round': 0.28, 'seg': 1, 'seed': seed + 60 + st, 'uv_rect': (0.0, 1.0, 0.0, 0.44)})
+    # Mooring bollards along the sea edge (with iron rings and coils of rope).
+    for k, bx in enumerate((-300, -225, -150, -75, 0, 75, 150, 225, 300)):
+        pole(mb, (bx, 26.0, -12.0), (bx, 40.0, -12.0), 8.0, 6.6, 'stone', mul_col(stone_t, 0.92),
+             {'sides': 10, 'rings': 3, 'bulge': 1.6, 'uv_rect': (0.0, 1.0, 0.0, 0.9), 'seed': seed + 70 + k})
+        ball(mb, bx, 41.0, -12.0, 6.4, 5.0, 6.4, 'stone_pale', pale, {'sides': 10, 'rings': 4})
+        ring(mb, bx, 35.0, -5.0, 5.6, 1.8, axis=(0, 0, 1), cell='iron', col=mul_col(IRON_TINT, 0.5),
+             opts={'segs': 10, 'tubes': 4})
+        if k % 2 == 1:
+            ring(mb, bx + 7.0, 28.2, -14.0, 6.4, 2.0, axis=(0, 1, 0), cell='cloth', col=(0.86, 0.74, 0.5), opts={'segs': 8, 'tubes': 4})
+    # Lantern posts along the quay walkway.
+    for k, lx_ in enumerate((-290, -145, 0, 145, 290)):
+        pole(mb, (lx_, 26.0, 22.0), (lx_, 52.0, 22.0), 2.6, 2.0, 'timber', TIMBER_DARK_TINT,
+             {'sides': 6, 'rings': 2, 'seed': seed + 90 + k})
+        pole(mb, (lx_, 52.0, 22.0), (lx_, 55.0, 28.0), 1.8, 1.4, 'timber', TIMBER_DARK_TINT,
+             {'sides': 5, 'rings': 1, 'caps': False, 'seed': seed + 94 + k})
+        lantern_at(mb, lx_, 46.0, 29.0, scale=0.7, seed=seed + 98 + k, col=(1.0, 0.86, 0.52))
+    # Cargo crates and barrels staged on the walkway ends.
+    crate(mb, -300.0, 26.6, 10.0, 24, 16, 20, seed=seed + 110)
+    barrel(mb, 300.0, 26.6, 10.0, 9.2, 17.0, seed=seed + 111)
+    crate(mb, 280.0, 26.6, 14.0, 20, 14, 18, seed=seed + 112)
+    # Moss on the wall foot and walkway seams.
+    moss_patch(mb, -180.0, -2.0, -46.0, 22.0, 8.0, seed=seed + 120, n=3)
+    moss_patch(mb, 170.0, -6.0, -46.0, 20.0, 7.0, seed=seed + 121, n=3)
+    moss_patch(mb, 60.0, 26.8, -8.0, 12.0, 6.0, seed=seed + 122, n=2)
+    tuft(mb, -250.0, 26.4, 22.0, h=11.0, seed=seed + 125, blades=4)
+    tuft(mb, 245.0, 26.4, 20.0, h=10.0, seed=seed + 126, blades=4)
+
+
+def build_cloister_arch(mb):
+    """Stone cloister arcade bay for the Abbey courtyard: two carved pillars
+    carrying a pointed stone arch with moss, ivy and a timber bench.
+    160 wide x 40 deep x ~172 tall."""
+    seed = 1091
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+    # Base slabs and steps.
+    rbox(mb, 0, 5, 0, 164, 10, 44, 'stone', dark,
+         {'round': 0.28, 'seg': 2, 'noise': 0.4, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 11.4, 0, 152, 3.4, 36, 'stone_pale', pale,
+         {'round': 0.26, 'seg': 1, 'noise': 0.2, 'seed': seed + 2, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    # Two carved pillars with capitals.
+    for sx in (-1.0, 1.0):
+        px = sx * 60.0
+        rbox(mb, px, 46, 0, 26, 70, 26, 'stone', stone_t,
+             {'round': 0.42, 'seg': 2, 'noise': 0.34, 'seed': seed + 10 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+        rbox(mb, px, 16, 0, 32, 14, 32, 'stone_pale', pale,
+             {'round': 0.38, 'seg': 2, 'noise': 0.26, 'seed': seed + 14 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.8)})
+        rbox(mb, px, 84, 0, 34, 12, 34, 'stone_pale', pale,
+             {'round': 0.4, 'seg': 2, 'noise': 0.24, 'seed': seed + 18 + int(sx), 'uv_rect': (0.0, 1.0, 0.0, 0.6)})
+        ball(mb, px, 92.0, 0, 5.2, 5.2, 5.2, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    # Arched voussoir ring spanning between the pillars (semi-circular arch).
+    ring(mb, 0, 104.0, 0, 48.0, 6.2, axis=(0, 0, 1), cell='stone_pale', col=pale, opts={'segs': 18, 'tubes': 6})
+    ring(mb, 0, 104.0, 0, 38.0, 2.4, axis=(0, 0, 1), cell='gold', col=GOLD_TINT, opts={'segs': 14, 'tubes': 4})
+    disc(mb, 0, 104.0, 0.6, 36.0, 'glass', (1.0, 0.94, 0.72), 12, normal=(0, 0, 1))
+    disc(mb, 0, 104.0, -0.6, 36.0, 'glass', (1.0, 0.94, 0.72), 12, normal=(0, 0, -1), inward=False)
+    # Tympanum panel and top cross.
+    rbox(mb, 0, 116, 0, 96, 26, 10, 'stone', stone_t,
+         {'round': 0.34, 'seg': 2, 'noise': 0.3, 'seed': seed + 30, 'uv_rect': (0.0, 1.0, 0.0, 0.9)})
+    rbox(mb, 0, 130, 0, 108, 6, 14, 'stone_pale', pale,
+         {'round': 0.34, 'seg': 1, 'seed': seed + 32, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    shield_plaque(mb, 0, 116.0, 5.6, 0.0, w=26.0, h=30.0, col=GOLD_TINT, seed=seed + 34)
+    shield_plaque(mb, 0, 116.0, -5.6, math.pi, w=26.0, h=30.0, col=GOLD_TINT, seed=seed + 36)
+    # Finial lanterns atop the pillars.
+    lantern_at(mb, -60.0, 112.0, 0.0, scale=0.66, seed=seed + 40, col=(1.0, 0.86, 0.52))
+    lantern_at(mb, 60.0, 112.0, 0.0, scale=0.66, seed=seed + 42, col=(1.0, 0.86, 0.52))
+    # Bench tucked under the arch.
+    rbox(mb, 0, 30, -12, 80, 6, 16, 'timber', TIMBER_TINT, {'round': 0.32, 'seg': 1, 'noise': 0.2, 'seed': seed + 50, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    rbox(mb, 0, 38, -19, 80, 12, 4, 'timber', TIMBER_DARK_TINT, {'round': 0.34, 'seg': 1, 'seed': seed + 52})
+    for sx in (-1.0, 1.0):
+        rbox(mb, sx * 30, 18, -12, 7, 24, 12, 'timber', TIMBER_DARK_TINT, {'round': 0.34, 'seg': 1, 'seed': seed + 54 + int(sx)})
+    # Moss, ivy and tufts.
+    moss_patch(mb, -68.0, 11.6, 16.0, 12.0, 7.0, seed=seed + 60, n=3)
+    moss_patch(mb, 68.0, 11.6, -16.0, 11.0, 6.0, seed=seed + 61, n=2)
+    ivy_patch(mb, [(-72, 20, 10), (-68, 50, 11), (-60, 74, 10)], seed=seed + 65, r=3.4)
+    ivy_patch(mb, [(72, 18, -9), (68, 46, -11)], seed=seed + 66, r=3.2)
+    tuft(mb, -74.0, 10.6, 14.0, h=12.0, seed=seed + 70, blades=4)
+    tuft(mb, 72.0, 10.6, 14.0, h=11.0, seed=seed + 71, blades=4)
+    flower(mb, -58.0, 10.2, 18.0, h=9.0, col=(1.0, 0.86, 0.58), seed=seed + 74)
+
+
+def build_library_hall(mb):
+    """Stone study hall / library for the Abbey enclave: tall gothic windows,
+    chimney, steep slate roof, bookshelf bays, lectern desk and ivy.
+    262 wide x 178 deep x ~236 tall."""
+    seed = 1101
+    pale = STONE_PALE_TINT
+    dark = STONE_DARK_TINT
+    stone_t = STONE_TINT
+
+    rbox(mb, 0, 6, 0, 276, 12, 192, 'stone', dark,
+         {'round': 0.28, 'seg': 2, 'noise': 0.5, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 13.4, 0, 262, 4.8, 178, 'stone_pale', pale,
+         {'round': 0.26, 'seg': 1, 'noise': 0.2, 'seed': seed + 2, 'uv_rect': (0.0, 1.0, 0.0, 0.4)})
+    rbox(mb, 0, 42, 0, 244, 60, 166, 'stone', mul_col(dark, 0.92),
+         {'round': 0.3, 'seg': 2, 'noise': 0.42, 'seed': seed + 4, 'uv_rect': (0.0, 1.0, 0.0, 0.82)})
+    rbox(mb, 0, 108, 0, 236, 96, 158, 'stone', stone_t,
+         {'round': 0.28, 'seg': 2, 'noise': 0.34, 'seed': seed + 6, 'uv_rect': (0.0, 1.0, 0.0, 1.0)})
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            rbox(mb, sx * 112, 100, sz * 74, 24, 136, 26, 'stone_pale', pale,
+                 {'round': 0.36, 'seg': 2, 'noise': 0.26, 'seed': seed + 10 + int(sx * 3 + sz), 'uv_rect': (0.0, 1.0, 0.0, 0.86)})
+    # Front arched door, tall gothic windows and glowing side windows.
+    door_at(mb, 0, 68, 79.6, 44, 86, 0.0, door_col=(0.9, 0.84, 0.72), frame_col=TIMBER_DARK_TINT, seed=seed + 20)
+    for sx in (-1.0, 1.0):
+        pole(mb, (sx * 31.0, 20, 81.4), (sx * 31.0, 118, 81.4), 6.4, 5.8, 'stone_pale', pale,
+             {'sides': 7, 'rings': 2, 'seed': seed + 23 + int(sx)})
+        ball(mb, sx * 31.0, 119.0, 81.4, 6.6, 6.6, 6.6, 'stone_pale', pale, {'sides': 8, 'rings': 4})
+        window_at(mb, sx * 76.0, 104, 79.6, 30, 70, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                  seed=seed + 26 + int(sx), arch=True)
+        for wz in (-44.0, 30.0):
+            window_at(mb, sx * 118.6, 108, wz, 28, 66, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT,
+                      seed=seed + 30 + int(sx * 5 + wz), arch=True)
+        shield_plaque(mb, sx * 34.0, 138.0, 79.8, 0.0, w=20.0, h=26.0, col=GOLD_TINT, seed=seed + 36 + int(sx))
+    window_at(mb, 0, 110, -79.6, 34, 60, math.pi, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 40, arch=True)
+    # Sill band and small rose emblem above the door.
+    ring(mb, 0, 156, 80.4, 18.0, 3.0, axis=(0, 0, 1), cell='stone_pale', col=pale, opts={'segs': 12, 'tubes': 5})
+    disc(mb, 0, 156, 80.0, 15.0, 'glass_blue', (0.9, 0.98, 1.0), 10, normal=(0, 0, 1))
+    ball(mb, 0, 156, 81.0, 4.2, 4.2, 2.0, 'gold', GOLD_TINT, {'sides': 8, 'rings': 4})
+    lantern_at(mb, 48.0, 96.0, 82.0, scale=0.66, seed=seed + 44, col=(1.0, 0.86, 0.52))
+
+    # Steep slate roof (ridge along X) with stone gables and chimney.
+    add_roof(mb, 0, 236, 176, 92, 128, 124, 'slate', SLATE_TINT, courses=4, lift=2.2, thick=3.4,
+             seed=seed + 60, gable_cell='stone', gable_col=stone_t, gable_thk=10.0)
+    chimney(mb, -84.0, -36.0, 206, 254, 30, 30, seed=seed + 64, col=STONE_TINT)
+    chimney(mb, 84.0, -36.0, 206, 250, 26, 26, seed=seed + 66, col=STONE_TINT)
+    # Roof dormer with glowing window.
+    rbox(mb, 0, 204, 54, 44, 34, 32, 'stone', stone_t,
+         {'round': 0.26, 'seg': 1, 'noise': 0.26, 'seed': seed + 70, 'uv_rect': (0.0, 1.0, 0.0, 0.9)})
+    window_at(mb, 0, 206, 71.0, 22, 24, 0.0, 'glass', (1.0, 0.92, 0.68), TIMBER_DARK_TINT, seed=seed + 72, arch=True)
+    rbox(mb, 0, 224, 54, 50, 4.6, 38, 'slate', SLATE_TINT, {'round': 0.34, 'seg': 1, 'seed': seed + 74})
+
+    # Porch lectern desk with a book and scrolls (study hall front step).
+    rbox(mb, 0, 22, 100, 50, 8, 26, 'stone_pale', pale, {'round': 0.28, 'seg': 1, 'seed': seed + 80})
+    rbox(mb, 0, 26, 100, 42, 4, 20, 'timber', TIMBER_TINT, {'round': 0.3, 'seg': 1, 'noise': 0.2, 'seed': seed + 82})
+    rbox(mb, 0, 30, 100, 26, 2.4, 16, 'cloth', (0.44, 0.36, 0.72), {'round': 0.3, 'seg': 1, 'seed': seed + 84})
+    ball(mb, -10.0, 31.4, 100, 4.0, 2.2, 3.0, 'gold', GOLD_TINT, {'sides': 6, 'rings': 3})
+    rbox(mb, 16, 29.6, 104, 12, 2.2, 10, 'cloth', (0.96, 0.92, 0.8), {'round': 0.4, 'seg': 1, 'seed': seed + 86})
+
+    moss_patch(mb, -104.0, 15.8, 80.0, 18.0, 9.0, seed=seed + 90, n=3)
+    moss_patch(mb, 106.0, 15.8, -70.0, 16.0, 8.0, seed=seed + 91, n=2)
+    ivy_patch(mb, [(-118, 34, 76.0), (-117, 80, 80.0), (-116, 124, 78.0)], seed=seed + 95, r=3.8)
+    ivy_patch(mb, [(120, 38, -66.0), (119, 78, -70.0)], seed=seed + 96, r=3.4)
+    _base_dressing(mb, 134, 86, seed + 100, tufts=2, flowers=3, y=10.0)
+    _base_dressing(mb, -134, -90, seed + 106, tufts=2, flowers=2, y=10.0)
+
+
+# =====================================================================
 #  Registry
 # =====================================================================
 def _b_cottage(style):
@@ -3634,6 +4976,17 @@ BUILDERS = {
     'gate_pier': build_gate_pier,
     'gate_leaf': build_gate_leaf,
     'gate_threshold': build_gate_threshold,
+    'castle_keep': build_castle_keep,
+    'castle_gatehouse': build_castle_gatehouse,
+    'lighthouse': build_lighthouse,
+    'harbor_warehouse': build_harbor_warehouse,
+    'docked_boat': build_docked_boat,
+    'wizard_tower': build_wizard_tower,
+    'abbey': build_abbey,
+    'harbor_pier': build_harbor_pier,
+    'stone_quay': build_stone_quay,
+    'cloister_arch': build_cloister_arch,
+    'library_hall': build_library_hall,
 }
 
 MODEL_ORDER = list(BUILDERS.keys())

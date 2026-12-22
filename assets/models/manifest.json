@@ -758,7 +758,7 @@
     "report": "assets/models/buildings/manifest.json",
     "atlas": "assets/models/buildings/buildings_atlas.png",
     "normalMap": "assets/models/buildings/buildings_normal.png",
-    "ok": 34,
+    "ok": 45,
     "origins": {
       "wall_corner": [
         -2.4,
@@ -805,7 +805,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             -0.24
           ]
         }
@@ -829,7 +829,7 @@
           "max": [
             168.6,
             337.2,
-            113.0
+            113
           ]
         },
         "authored": {
@@ -841,7 +841,7 @@
           "max": [
             168.6,
             337.2,
-            113.0
+            113
           ]
         },
         "origin": null,
@@ -849,7 +849,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.11
           ]
         }
@@ -893,7 +893,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.24
           ]
         }
@@ -917,7 +917,7 @@
           "max": [
             189.7,
             275.4,
-            113.0
+            113
           ]
         },
         "authored": {
@@ -929,7 +929,7 @@
           "max": [
             189.7,
             275.4,
-            113.0
+            113
           ]
         },
         "origin": null,
@@ -981,8 +981,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1025,8 +1025,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1069,7 +1069,7 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
+            0,
             0.77
           ]
         }
@@ -1088,7 +1088,7 @@
           "min": [
             -150.4,
             0.3,
-            -118.0
+            -118
           ],
           "max": [
             149.9,
@@ -1100,11 +1100,11 @@
           "min": [
             -150.4,
             0.3,
-            -118.0
+            -118
           ],
           "max": [
             149.9,
-            326.0,
+            326,
             118.2
           ]
         },
@@ -1130,25 +1130,25 @@
         "tris": 6202,
         "bounds": {
           "min": [
-            -166.0,
+            -166,
             -0.4,
             -140.9
           ],
           "max": [
-            166.0,
+            166,
             587,
             140.9
           ]
         },
         "authored": {
           "min": [
-            -166.0,
+            -166,
             -0.4,
             -140.9
           ],
           "max": [
-            166.0,
-            587.0,
+            166,
+            587,
             140.9
           ]
         },
@@ -1157,8 +1157,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1174,7 +1174,7 @@
         "tris": 2494,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1186,7 +1186,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1218,7 +1218,7 @@
         "tris": 2468,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1230,7 +1230,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1262,7 +1262,7 @@
         "tris": 2388,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1274,7 +1274,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1306,7 +1306,7 @@
         "tris": 2348,
         "bounds": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1318,7 +1318,7 @@
         },
         "authored": {
           "min": [
-            -67.0,
+            -67,
             -0.2,
             -46.3
           ],
@@ -1351,7 +1351,7 @@
         "bounds": {
           "min": [
             -51.9,
-            -1.0,
+            -1,
             -43
           ],
           "max": [
@@ -1363,13 +1363,13 @@
         "authored": {
           "min": [
             -51.9,
-            -1.0,
-            -43.0
+            -1,
+            -43
           ],
           "max": [
             52.4,
-            192.0,
-            43.0
+            192,
+            43
           ]
         },
         "origin": null,
@@ -1378,7 +1378,7 @@
         "meta": {
           "bbox_center": [
             0.24,
-            0.0
+            0
           ]
         }
       },
@@ -1395,7 +1395,7 @@
         "bounds": {
           "min": [
             -59,
-            -1.0,
+            -1,
             -59
           ],
           "max": [
@@ -1406,14 +1406,14 @@
         },
         "authored": {
           "min": [
-            -59.0,
-            -1.0,
-            -59.0
+            -59,
+            -1,
+            -59
           ],
           "max": [
             60.1,
             160.8,
-            59.0
+            59
           ]
         },
         "origin": null,
@@ -1422,7 +1422,7 @@
         "meta": {
           "bbox_center": [
             0.57,
-            0.0
+            0
           ]
         }
       },
@@ -1487,7 +1487,7 @@
             -17.1
           ],
           "max": [
-            44.0,
+            44,
             91.8,
             18.1
           ]
@@ -1499,7 +1499,7 @@
             -17.1
           ],
           "max": [
-            44.0,
+            44,
             91.8,
             18.1
           ]
@@ -1538,14 +1538,14 @@
         },
         "authored": {
           "min": [
-            -134.0,
-            0.0,
-            -134.0
+            -134,
+            0,
+            -134
           ],
           "max": [
-            134.0,
-            537.0,
-            134.0
+            134,
+            537,
+            134
           ]
         },
         "origin": null,
@@ -1553,8 +1553,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -1575,7 +1575,7 @@
             -51.9
           ],
           "max": [
-            270.0,
+            270,
             376.4,
             52.2
           ]
@@ -1587,7 +1587,7 @@
             -51.9
           ],
           "max": [
-            270.0,
+            270,
             376.4,
             52.2
           ]
@@ -1619,7 +1619,7 @@
             -45.7
           ],
           "max": [
-            234.0,
+            234,
             272.6,
             46.2
           ]
@@ -1631,7 +1631,7 @@
             -45.7
           ],
           "max": [
-            234.0,
+            234,
             272.6,
             46.2
           ]
@@ -1676,7 +1676,7 @@
           ],
           "max": [
             205.3,
-            413.0,
+            413,
             160.3
           ]
         },
@@ -1705,25 +1705,25 @@
         "tris": 2374,
         "bounds": {
           "min": [
-            -58.0,
+            -58,
             -0.1,
             -58.3
           ],
           "max": [
             58.4,
-            429.0,
+            429,
             57.7
           ]
         },
         "authored": {
           "min": [
-            -58.0,
+            -58,
             -0.1,
             -58.3
           ],
           "max": [
             58.4,
-            429.0,
+            429,
             57.7
           ]
         },
@@ -1756,7 +1756,7 @@
           "max": [
             78.4,
             316.1,
-            78.0
+            78
           ]
         },
         "authored": {
@@ -1768,7 +1768,7 @@
           "max": [
             78.4,
             316.1,
-            78.0
+            78
           ]
         },
         "origin": null,
@@ -1839,7 +1839,7 @@
           "min": [
             -139.5,
             -0.2,
-            -27.0
+            -27
           ],
           "max": [
             139.3,
@@ -1851,7 +1851,7 @@
           "min": [
             -139.5,
             -0.2,
-            -27.0
+            -27
           ],
           "max": [
             139.3,
@@ -1893,12 +1893,12 @@
         },
         "authored": {
           "min": [
-            -108.0,
-            0.0,
+            -108,
+            0,
             -105.3
           ],
           "max": [
-            108.0,
+            108,
             245.6,
             105.3
           ]
@@ -1908,8 +1908,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            -0.0
+            0,
+            0
           ]
         }
       },
@@ -1930,7 +1930,7 @@
             -89.1
           ],
           "max": [
-            422.0,
+            422,
             51.6,
             88.8
           ]
@@ -1942,7 +1942,7 @@
             -89.1
           ],
           "max": [
-            422.0,
+            422,
             51.6,
             88.8
           ]
@@ -1970,7 +1970,7 @@
         "tris": 6442,
         "bounds": {
           "min": [
-            -159.0,
+            -159,
             -7,
             -77.8
           ],
@@ -1982,13 +1982,13 @@
         },
         "authored": {
           "min": [
-            -159.0,
-            -7.0,
+            -159,
+            -7,
             -77.8
           ],
           "max": [
             159.4,
-            85.0,
+            85,
             77.7
           ]
         },
@@ -1996,7 +1996,7 @@
         "texture": "assets/models/buildings/buildings_atlas.png",
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
-          "base_depth": 7.0,
+          "base_depth": 7,
           "bbox_center": [
             0.21,
             -0.04
@@ -2015,7 +2015,7 @@
         "tris": 1636,
         "bounds": {
           "min": [
-            -38.0,
+            -38,
             -0.3,
             -22.5
           ],
@@ -2027,13 +2027,13 @@
         },
         "authored": {
           "min": [
-            -38.0,
+            -38,
             -0.3,
             -22.5
           ],
           "max": [
             38.1,
-            108.0,
+            108,
             25.6
           ]
         },
@@ -2071,24 +2071,24 @@
         },
         "authored": {
           "min": [
-            -54.0,
-            -4.0,
-            -54.0
+            -54,
+            -4,
+            -54
           ],
           "max": [
-            54.0,
-            203.0,
-            54.0
+            54,
+            203,
+            54
           ]
         },
         "origin": null,
         "texture": "assets/models/buildings/buildings_atlas.png",
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
-          "base_depth": 4.0,
+          "base_depth": 4,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2116,24 +2116,24 @@
         },
         "authored": {
           "min": [
-            -54.0,
-            -4.0,
-            -54.0
+            -54,
+            -4,
+            -54
           ],
           "max": [
-            54.0,
-            203.0,
-            54.0
+            54,
+            203,
+            54
           ]
         },
         "origin": null,
         "texture": "assets/models/buildings/buildings_atlas.png",
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
-          "base_depth": 4.0,
+          "base_depth": 4,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2176,8 +2176,8 @@
         "normalMap": "assets/models/buildings/buildings_normal.png",
         "meta": {
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2239,26 +2239,26 @@
         "tris": 536,
         "bounds": {
           "min": [
-            -50.0,
-            2.0,
+            -50,
+            2,
             -23.9
           ],
           "max": [
-            50.0,
+            50,
             7.5,
-            24.0
+            24
           ]
         },
         "authored": {
           "min": [
-            -50.0,
-            2.0,
+            -50,
+            2,
             -23.9
           ],
           "max": [
-            50.0,
+            50,
             7.5,
-            24.0
+            24
           ]
         },
         "origin": null,
@@ -2269,6 +2269,490 @@
           "bbox_center": [
             -0.04,
             0.03
+          ]
+        }
+      },
+      {
+        "name": "buildings/castle_keep",
+        "file": "castle_keep.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/castle_keep.glb",
+        "bytes": 1218108,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 26896,
+        "tris": 23428,
+        "bounds": {
+          "min": [
+            -222,
+            -0.2,
+            -192.3
+          ],
+          "max": [
+            222.1,
+            586,
+            191.7
+          ]
+        },
+        "authored": {
+          "min": [
+            -222,
+            -0.2,
+            -192.3
+          ],
+          "max": [
+            222.1,
+            586,
+            191.7
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.02,
+            -0.29
+          ]
+        }
+      },
+      {
+        "name": "buildings/castle_gatehouse",
+        "file": "castle_gatehouse.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/castle_gatehouse.glb",
+        "bytes": 525388,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 11482,
+        "tris": 10734,
+        "bounds": {
+          "min": [
+            -209.8,
+            0.1,
+            -58.9
+          ],
+          "max": [
+            210.4,
+            389,
+            59
+          ]
+        },
+        "authored": {
+          "min": [
+            -209.8,
+            0.1,
+            -58.9
+          ],
+          "max": [
+            210.4,
+            389,
+            59
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.33,
+            0.03
+          ]
+        }
+      },
+      {
+        "name": "buildings/lighthouse",
+        "file": "lighthouse.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/lighthouse.glb",
+        "bytes": 329608,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 7167,
+        "tris": 6884,
+        "bounds": {
+          "min": [
+            -72,
+            0,
+            -72
+          ],
+          "max": [
+            72,
+            428.2,
+            72
+          ]
+        },
+        "authored": {
+          "min": [
+            -72,
+            0,
+            -72
+          ],
+          "max": [
+            72,
+            428.2,
+            72
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "buildings/harbor_warehouse",
+        "file": "harbor_warehouse.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/harbor_warehouse.glb",
+        "bytes": 465044,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 10237,
+        "tris": 8974,
+        "bounds": {
+          "min": [
+            -178,
+            -0.4,
+            -103
+          ],
+          "max": [
+            178.2,
+            277.2,
+            146.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -178,
+            -0.4,
+            -103
+          ],
+          "max": [
+            178.2,
+            277.2,
+            146.3
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.1,
+            21.62
+          ]
+        }
+      },
+      {
+        "name": "buildings/docked_boat",
+        "file": "docked_boat.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/docked_boat.glb",
+        "bytes": 111644,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2375,
+        "tris": 2520,
+        "bounds": {
+          "min": [
+            -90.4,
+            11.1,
+            -34.4
+          ],
+          "max": [
+            134.4,
+            178.5,
+            34.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -90.4,
+            11.2,
+            -34.4
+          ],
+          "max": [
+            134.4,
+            178.5,
+            34.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            22.01,
+            0
+          ]
+        }
+      },
+      {
+        "name": "buildings/wizard_tower",
+        "file": "wizard_tower.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/wizard_tower.glb",
+        "bytes": 1227632,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 27304,
+        "tris": 22308,
+        "bounds": {
+          "min": [
+            -84,
+            0,
+            -84
+          ],
+          "max": [
+            84,
+            698,
+            84
+          ]
+        },
+        "authored": {
+          "min": [
+            -84,
+            0,
+            -84
+          ],
+          "max": [
+            84,
+            698,
+            84
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "buildings/abbey",
+        "file": "abbey.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/abbey.glb",
+        "bytes": 682564,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 15046,
+        "tris": 13172,
+        "bounds": {
+          "min": [
+            -181,
+            -0.1,
+            -143.9
+          ],
+          "max": [
+            181.3,
+            528.5,
+            145.3
+          ]
+        },
+        "authored": {
+          "min": [
+            -181,
+            -0.1,
+            -143.9
+          ],
+          "max": [
+            181.3,
+            528.5,
+            145.3
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.17,
+            0.73
+          ]
+        }
+      },
+      {
+        "name": "buildings/harbor_pier",
+        "file": "harbor_pier.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/harbor_pier.glb",
+        "bytes": 402664,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 8492,
+        "tris": 10216,
+        "bounds": {
+          "min": [
+            -37.2,
+            0,
+            -132.2
+          ],
+          "max": [
+            37.2,
+            100.6,
+            132
+          ]
+        },
+        "authored": {
+          "min": [
+            -37.2,
+            0,
+            -132.2
+          ],
+          "max": [
+            37.2,
+            100.6,
+            132
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0,
+            -0.07
+          ]
+        }
+      },
+      {
+        "name": "buildings/stone_quay",
+        "file": "stone_quay.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/stone_quay.glb",
+        "bytes": 267104,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 5701,
+        "tris": 6228,
+        "bounds": {
+          "min": [
+            -334.2,
+            -32.1,
+            -57.7
+          ],
+          "max": [
+            354.1,
+            62.2,
+            40.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -334.2,
+            -32.1,
+            -57.7
+          ],
+          "max": [
+            354.1,
+            62.2,
+            40.8
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            9.95,
+            -8.46
+          ]
+        }
+      },
+      {
+        "name": "buildings/cloister_arch",
+        "file": "cloister_arch.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/cloister_arch.glb",
+        "bytes": 125840,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2678,
+        "tris": 2836,
+        "bounds": {
+          "min": [
+            -82.1,
+            0.2,
+            -21.9
+          ],
+          "max": [
+            82.1,
+            158.2,
+            22.2
+          ]
+        },
+        "authored": {
+          "min": [
+            -82.1,
+            0.2,
+            -21.9
+          ],
+          "max": [
+            82.1,
+            158.2,
+            22.2
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -0.01,
+            0.13
+          ]
+        }
+      },
+      {
+        "name": "buildings/library_hall",
+        "file": "library_hall.glb",
+        "src": "tools/blender/rs_building_models.py",
+        "dst": "assets/models/buildings/library_hall.glb",
+        "bytes": 315236,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6918,
+        "tris": 6136,
+        "bounds": {
+          "min": [
+            -138,
+            0.2,
+            -96.9
+          ],
+          "max": [
+            138.4,
+            269.2,
+            112.4
+          ]
+        },
+        "authored": {
+          "min": [
+            -138,
+            0.2,
+            -96.9
+          ],
+          "max": [
+            138.4,
+            269.2,
+            112.4
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.18,
+            7.75
           ]
         }
       }
@@ -2324,10 +2808,10 @@
           "kind": "prop",
           "footprint": [
             49.6,
-            14.0
+            14
           ],
           "bbox_center": [
-            0.0,
+            0,
             1.75
           ]
         }
@@ -2352,19 +2836,19 @@
           "max": [
             103,
             193.4,
-            27.0
+            27
           ]
         },
         "authored": {
           "min": [
-            -102.0,
+            -102,
             0.3,
             -21.4
           ],
           "max": [
-            103.0,
+            103,
             193.4,
-            27.0
+            27
           ]
         },
         "origin": null,
@@ -2373,8 +2857,8 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            52.0,
-            21.0
+            52,
+            21
           ],
           "bbox_center": [
             0.5,
@@ -2423,8 +2907,8 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            62.0,
-            25.0
+            62,
+            25
           ],
           "bbox_center": [
             3.04,
@@ -2473,8 +2957,8 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            109.0,
-            62.0
+            109,
+            62
           ],
           "bbox_center": [
             31.32,
@@ -2523,11 +3007,11 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            32.0,
-            22.0
+            32,
+            22
           ],
           "bbox_center": [
-            0.0,
+            0,
             2.09
           ]
         }
@@ -2573,8 +3057,8 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            50.0,
-            20.0
+            50,
+            20
           ],
           "bbox_center": [
             -0.84,
@@ -2600,7 +3084,7 @@
             -40.4
           ],
           "max": [
-            46.0,
+            46,
             65.4,
             40.4
           ]
@@ -2608,11 +3092,11 @@
         "authored": {
           "min": [
             -157.2,
-            -60.0,
+            -60,
             -40.4
           ],
           "max": [
-            46.0,
+            46,
             65.4,
             40.4
           ]
@@ -2623,13 +3107,13 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            175.0,
-            30.0
+            175,
+            30
           ],
-          "base_depth": -60.0,
+          "base_depth": -60,
           "bbox_center": [
             -55.61,
-            0.0
+            0
           ]
         }
       },
@@ -2648,11 +3132,11 @@
           "min": [
             -190.2,
             0.4,
-            -125.0
+            -125
           ],
           "max": [
             191.5,
-            359.0,
+            359,
             124.9
           ]
         },
@@ -2660,11 +3144,11 @@
           "min": [
             -190.2,
             0.4,
-            -125.0
+            -125
           ],
           "max": [
             191.5,
-            359.0,
+            359,
             124.9
           ]
         },
@@ -2674,13 +3158,13 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            190.0,
-            125.0
+            190,
+            125
           ],
           "fire_anchor": [
-            0.0,
-            122.0,
-            14.0
+            0,
+            122,
+            14
           ],
           "bbox_center": [
             0.66,
@@ -2729,13 +3213,13 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            122.0,
-            108.0
+            122,
+            108
           ],
           "fire_anchor": [
-            0.0,
-            46.0,
-            0.0
+            0,
+            46,
+            0
           ],
           "bbox_center": [
             0.33,
@@ -2763,7 +3247,7 @@
           "max": [
             108.4,
             38.8,
-            108.0
+            108
           ]
         },
         "authored": {
@@ -2775,7 +3259,7 @@
           "max": [
             108.4,
             38.8,
-            108.0
+            108
           ]
         },
         "origin": null,
@@ -2784,13 +3268,13 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            112.0,
-            108.0
+            112,
+            108
           ],
           "fire_anchor": [
-            0.0,
-            26.0,
-            0.0
+            0,
+            26,
+            0
           ],
           "bbox_center": [
             -2.67,
@@ -2839,17 +3323,17 @@
         "meta": {
           "kind": "prop",
           "footprint": [
-            66.0,
-            66.0
+            66,
+            66
           ],
           "fire_anchor": [
-            0.0,
-            128.0,
-            0.0
+            0,
+            128,
+            0
           ],
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -2867,7 +3351,7 @@
         "bounds": {
           "min": [
             -210.7,
-            -11.0,
+            -11,
             -78
           ],
           "max": [
@@ -2879,8 +3363,8 @@
         "authored": {
           "min": [
             -210.7,
-            -11.0,
-            -78.0
+            -11,
+            -78
           ],
           "max": [
             209.8,
@@ -2894,8 +3378,8 @@
         "meta": {
           "kind": "entrance",
           "footprint": [
-            160.0,
-            85.0
+            160,
+            85
           ],
           "bbox_center": [
             -0.46,
@@ -2917,7 +3401,7 @@
         "bounds": {
           "min": [
             -193.9,
-            -5.0,
+            -5,
             -111.7
           ],
           "max": [
@@ -2929,12 +3413,12 @@
         "authored": {
           "min": [
             -193.9,
-            -5.0,
+            -5,
             -111.7
           ],
           "max": [
             194.3,
-            411.0,
+            411,
             115.4
           ]
         },
@@ -2944,8 +3428,8 @@
         "meta": {
           "kind": "entrance",
           "footprint": [
-            180.0,
-            94.0
+            180,
+            94
           ],
           "bbox_center": [
             0.15,
@@ -2994,8 +3478,8 @@
         "meta": {
           "kind": "entrance",
           "footprint": [
-            190.0,
-            90.0
+            190,
+            90
           ],
           "bbox_center": [
             0.84,
@@ -3044,13 +3528,13 @@
         "meta": {
           "kind": "container",
           "hinge": [
-            0.0,
-            44.0,
-            -23.0
+            0,
+            44,
+            -23
           ],
           "top": 44.9,
-          "width": 74.0,
-          "depth": 54.0,
+          "width": 74,
+          "depth": 54,
           "bbox_center": [
             1.49,
             1.09
@@ -3082,13 +3566,13 @@
         },
         "authored": {
           "min": [
-            -34.0,
+            -34,
             -3.4,
             -2.6
           ],
           "max": [
-            34.0,
-            22.0,
+            34,
+            22,
             50.1
           ]
         },
@@ -3098,12 +3582,12 @@
         "meta": {
           "kind": "container",
           "hinge": [
-            0.0,
-            0.0,
-            0.0
+            0,
+            0,
+            0
           ],
           "bbox_center": [
-            0.0,
+            0,
             23.73
           ]
         }
@@ -3128,7 +3612,7 @@
           "max": [
             34.4,
             47.2,
-            33.0
+            33
           ]
         },
         "authored": {
@@ -3140,7 +3624,7 @@
           "max": [
             34.4,
             47.2,
-            33.0
+            33
           ]
         },
         "origin": null,
@@ -3150,7 +3634,7 @@
           "kind": "container",
           "overlay": true,
           "bbox_center": [
-            0.0,
+            0,
             27.16
           ]
         }
@@ -3181,11 +3665,11 @@
         "authored": {
           "min": [
             -26.1,
-            0.0,
+            0,
             -25.6
           ],
           "max": [
-            29.0,
+            29,
             52.2,
             25.6
           ]
@@ -3198,7 +3682,7 @@
           "top": 50.6,
           "bbox_center": [
             1.44,
-            0.0
+            0
           ]
         }
       },
@@ -3242,7 +3726,7 @@
         "normalMap": "assets/models/props/props_normal.png",
         "meta": {
           "kind": "container",
-          "top": 48.0,
+          "top": 48,
           "bbox_center": [
             1.5,
             0.57
@@ -3274,12 +3758,12 @@
         },
         "authored": {
           "min": [
-            -32.0,
-            0.0,
+            -32,
+            0,
             -31.5
           ],
           "max": [
-            32.0,
+            32,
             34.2,
             31.5
           ]
@@ -3290,14 +3774,14 @@
         "meta": {
           "kind": "container",
           "hinge": [
-            0.0,
-            32.0,
-            -14.0
+            0,
+            32,
+            -14
           ],
           "top": 33.5,
           "bbox_center": [
-            0.0,
-            -0.0
+            0,
+            0
           ]
         }
       },
@@ -3321,19 +3805,19 @@
           "max": [
             22,
             15.6,
-            33.0
+            33
           ]
         },
         "authored": {
           "min": [
-            -22.0,
+            -22,
             -2.5,
             -1.9
           ],
           "max": [
-            22.0,
+            22,
             15.6,
-            33.0
+            33
           ]
         },
         "origin": null,
@@ -3342,12 +3826,12 @@
         "meta": {
           "kind": "container",
           "hinge": [
-            0.0,
-            0.0,
-            0.0
+            0,
+            0,
+            0
           ],
           "bbox_center": [
-            0.0,
+            0,
             15.57
           ]
         }
@@ -3379,12 +3863,12 @@
           "min": [
             -11.2,
             -31.2,
-            -5.0
+            -5
           ],
           "max": [
             13.4,
-            26.0,
-            5.0
+            26,
+            5
           ]
         },
         "origin": null,
@@ -3395,7 +3879,7 @@
           "overlay": true,
           "bbox_center": [
             1.11,
-            0.0
+            0
           ]
         }
       },
@@ -3439,7 +3923,7 @@
         "normalMap": "assets/models/props/props_normal.png",
         "meta": {
           "kind": "container",
-          "desk_top": 64.0,
+          "desk_top": 64,
           "bbox_center": [
             0.87,
             -0.03
@@ -3459,7 +3943,7 @@
         "tris": 1202,
         "bounds": {
           "min": [
-            -19.0,
+            -19,
             52.1,
             -16.6
           ],
@@ -3471,7 +3955,7 @@
         },
         "authored": {
           "min": [
-            -19.0,
+            -19,
             52.1,
             -16.6
           ],
@@ -3486,7 +3970,7 @@
         "normalMap": "assets/models/props/props_normal.png",
         "meta": {
           "kind": "container",
-          "desk_top": 64.0,
+          "desk_top": 64,
           "bbox_center": [
             1.8,
             4.75
@@ -3518,14 +4002,14 @@
         },
         "authored": {
           "min": [
-            -43.0,
-            0.0,
-            -43.0
+            -43,
+            0,
+            -43
           ],
           "max": [
-            43.0,
+            43,
             42.9,
-            43.0
+            43
           ]
         },
         "origin": null,
@@ -3533,10 +4017,10 @@
         "normalMap": "assets/models/props/props_normal.png",
         "meta": {
           "kind": "container",
-          "bowl_top": 41.0,
+          "bowl_top": 41,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -3559,7 +4043,7 @@
           ],
           "max": [
             20.8,
-            75.0,
+            75,
             19.4
           ]
         },
@@ -3571,7 +4055,7 @@
           ],
           "max": [
             20.8,
-            75.0,
+            75,
             19.4
           ]
         },
@@ -3606,7 +4090,7 @@
         "homegrown": true,
         "label": "Skeleton Shard-Caster",
         "rig": "EnemyRig_skeleton",
-        "height": 116.0,
+        "height": 116,
         "tris": 17140,
         "bounds": {
           "min": [
@@ -3631,7 +4115,7 @@
         "homegrown": true,
         "label": "Shambling Zombie",
         "rig": "EnemyRig_zombie",
-        "height": 107.0,
+        "height": 107,
         "tris": 8624,
         "bounds": {
           "min": [
@@ -3656,7 +4140,7 @@
         "homegrown": true,
         "label": "Goblin Clubber",
         "rig": "EnemyRig_goblin",
-        "height": 94.0,
+        "height": 94,
         "tris": 8022,
         "bounds": {
           "min": [
@@ -3681,7 +4165,7 @@
         "homegrown": true,
         "label": "Cave Stalker Spider",
         "rig": "EnemyRig_spider",
-        "height": 48.0,
+        "height": 48,
         "tris": 7004,
         "bounds": {
           "min": [
@@ -3706,7 +4190,7 @@
         "homegrown": true,
         "label": "Hostile Raider",
         "rig": "EnemyRig_raider",
-        "height": 127.0,
+        "height": 127,
         "tris": 10244,
         "bounds": {
           "min": [
@@ -3731,7 +4215,7 @@
         "homegrown": true,
         "label": "Shroud Wraith",
         "rig": "EnemyRig_wraith",
-        "height": 134.0,
+        "height": 134,
         "tris": 4242,
         "bounds": {
           "min": [
@@ -3756,7 +4240,7 @@
         "homegrown": true,
         "label": "Rune Cultist",
         "rig": "EnemyRig_cultist",
-        "height": 122.0,
+        "height": 122,
         "tris": 8724,
         "bounds": {
           "min": [
@@ -3781,7 +4265,7 @@
         "homegrown": true,
         "label": "Stone Golem",
         "rig": "EnemyRig_golem",
-        "height": 167.0,
+        "height": 167,
         "tris": 9738,
         "bounds": {
           "min": [
@@ -3806,7 +4290,7 @@
         "homegrown": true,
         "label": "Lich Lord",
         "rig": "EnemyRig_lich",
-        "height": 149.0,
+        "height": 149,
         "tris": 11152,
         "bounds": {
           "min": [
@@ -3831,7 +4315,7 @@
         "homegrown": true,
         "label": "Goblin Warlord",
         "rig": "EnemyRig_goblin_warlord",
-        "height": 198.0,
+        "height": 198,
         "tris": 12516,
         "bounds": {
           "min": [
@@ -3856,7 +4340,7 @@
         "homegrown": true,
         "label": "Elder Treant",
         "rig": "EnemyRig_elder_treant",
-        "height": 285.0,
+        "height": 285,
         "tris": 12684,
         "bounds": {
           "min": [
@@ -3881,7 +4365,7 @@
         "homegrown": true,
         "label": "Wolf Matriarch",
         "rig": "EnemyRig_wolf_matriarch",
-        "height": 124.0,
+        "height": 124,
         "tris": 14438,
         "bounds": {
           "min": [
@@ -3945,9 +4429,9 @@
         "normalMap": "assets/models/fx/fx_normal.png",
         "meta": {
           "kind": "loot",
-          "width": 62.0,
+          "width": 62,
           "bbox_center": [
-            -1.0,
+            -1,
             0.2
           ]
         }
@@ -3971,7 +4455,7 @@
             -10.7
           ],
           "max": [
-            13.0,
+            13,
             10.7,
             10.5
           ]
@@ -3983,7 +4467,7 @@
             -10.7
           ],
           "max": [
-            13.0,
+            13,
             10.7,
             10.5
           ]
@@ -4015,24 +4499,24 @@
           "min": [
             -9.1,
             0,
-            -9.0
+            -9
           ],
           "max": [
             9.1,
             16.7,
-            9.0
+            9
           ]
         },
         "authored": {
           "min": [
             -9.1,
-            0.0,
-            -9.0
+            0,
+            -9
           ],
           "max": [
             9.1,
             16.7,
-            9.0
+            9
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -4041,8 +4525,8 @@
           "kind": "loot_item",
           "key": "gem",
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -4072,13 +4556,13 @@
         },
         "authored": {
           "min": [
-            -7.0,
-            0.0,
+            -7,
+            0,
             -6.7
           ],
           "max": [
-            7.0,
-            19.0,
+            7,
+            19,
             6.7
           ]
         },
@@ -4088,8 +4572,8 @@
           "kind": "loot_item",
           "key": "potion",
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -4161,7 +4645,7 @@
           "max": [
             16.4,
             10.2,
-            11.0
+            11
           ]
         },
         "authored": {
@@ -4173,7 +4657,7 @@
           "max": [
             16.4,
             10.2,
-            11.0
+            11
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -4182,7 +4666,7 @@
           "kind": "loot_item",
           "key": "scroll",
           "bbox_center": [
-            0.0,
+            0,
             3.06
           ]
         }
@@ -4202,24 +4686,24 @@
         "bounds": {
           "min": [
             -27.5,
-            -0.0,
+            0,
             -7.5
           ],
           "max": [
             28,
-            4.0,
+            4,
             7.5
           ]
         },
         "authored": {
           "min": [
             -27.5,
-            -0.0,
+            0,
             -7.5
           ],
           "max": [
-            28.0,
-            4.0,
+            28,
+            4,
             7.5
           ]
         },
@@ -4230,7 +4714,7 @@
           "key": "sword",
           "bbox_center": [
             0.27,
-            0.0
+            0
           ]
         }
       },
@@ -4249,11 +4733,11 @@
         "bounds": {
           "min": [
             -24.9,
-            0.0,
+            0,
             -6.6
           ],
           "max": [
-            31.0,
+            31,
             3.9,
             13.6
           ]
@@ -4261,11 +4745,11 @@
         "authored": {
           "min": [
             -24.9,
-            0.0,
+            0,
             -6.6
           ],
           "max": [
-            31.0,
+            31,
             3.9,
             13.6
           ]
@@ -4371,7 +4855,7 @@
           "key": "mace",
           "bbox_center": [
             -0.2,
-            0.0
+            0
           ]
         }
       },
@@ -4395,7 +4879,7 @@
           ],
           "max": [
             39.4,
-            8.0,
+            8,
             4.1
           ]
         },
@@ -4407,7 +4891,7 @@
           ],
           "max": [
             39.4,
-            8.0,
+            8,
             4.1
           ]
         },
@@ -4448,8 +4932,8 @@
         },
         "authored": {
           "min": [
-            -16.0,
-            0.0,
+            -16,
+            0,
             -3.1
           ],
           "max": [
@@ -4496,7 +4980,7 @@
         "authored": {
           "min": [
             -6.4,
-            0.0,
+            0,
             -8.1
           ],
           "max": [
@@ -4549,7 +5033,7 @@
           "max": [
             16.7,
             6.6,
-            8.0
+            8
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -4578,7 +5062,7 @@
         "bounds": {
           "min": [
             -18.8,
-            0.0,
+            0,
             -14.6
           ],
           "max": [
@@ -4590,7 +5074,7 @@
         "authored": {
           "min": [
             -18.8,
-            0.0,
+            0,
             -14.6
           ],
           "max": [
@@ -4637,7 +5121,7 @@
         "authored": {
           "min": [
             -16.7,
-            0.0,
+            0,
             -21.1
           ],
           "max": [
@@ -4652,7 +5136,7 @@
           "kind": "loot_item",
           "key": "shield",
           "bbox_center": [
-            0.0,
+            0,
             -2.28
           ]
         }
@@ -4684,7 +5168,7 @@
         "authored": {
           "min": [
             -9.9,
-            0.0,
+            0,
             -9.7
           ],
           "max": [
@@ -4699,8 +5183,8 @@
           "kind": "loot_item",
           "key": "helm",
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -4730,12 +5214,12 @@
         },
         "authored": {
           "min": [
-            -14.0,
-            0.0,
+            -14,
+            0,
             -8.5
           ],
           "max": [
-            14.0,
+            14,
             19.6,
             11.1
           ]
@@ -4746,7 +5230,7 @@
           "kind": "loot_item",
           "key": "cuirass",
           "bbox_center": [
-            0.0,
+            0,
             1.31
           ]
         }
@@ -4778,7 +5262,7 @@
         "authored": {
           "min": [
             -9.9,
-            0.0,
+            0,
             -8.6
           ],
           "max": [
@@ -4793,7 +5277,7 @@
           "kind": "loot_item",
           "key": "greaves",
           "bbox_center": [
-            0.0,
+            0,
             0.5
           ]
         }
@@ -4825,7 +5309,7 @@
         "authored": {
           "min": [
             -10.1,
-            0.0,
+            0,
             -4.9
           ],
           "max": [
@@ -4840,7 +5324,7 @@
           "kind": "loot_item",
           "key": "boots",
           "bbox_center": [
-            0.0,
+            0,
             1.82
           ]
         }
@@ -4861,7 +5345,7 @@
           "min": [
             -16.4,
             0.1,
-            -6.0
+            -6
           ],
           "max": [
             15.7,
@@ -4873,7 +5357,7 @@
           "min": [
             -16.4,
             0.1,
-            -6.0
+            -6
           ],
           "max": [
             15.7,
@@ -4906,24 +5390,24 @@
         "tris": 836,
         "bounds": {
           "min": [
-            -6.0,
+            -6,
             0,
             -1.9
           ],
           "max": [
-            6.0,
+            6,
             14.5,
             8.1
           ]
         },
         "authored": {
           "min": [
-            -6.0,
-            0.0,
+            -6,
+            0,
             -1.9
           ],
           "max": [
-            6.0,
+            6,
             14.5,
             8.1
           ]
@@ -4934,7 +5418,7 @@
           "kind": "loot_item",
           "key": "ring",
           "bbox_center": [
-            0.0,
+            0,
             3.09
           ]
         }
@@ -4981,7 +5465,7 @@
           "kind": "loot_item",
           "key": "amulet",
           "bbox_center": [
-            0.0,
+            0,
             0.28
           ]
         }
@@ -5049,24 +5533,24 @@
           "min": [
             -15.1,
             0.1,
-            -10.0
+            -10
           ],
           "max": [
             15.5,
             10.2,
-            10.0
+            10
           ]
         },
         "authored": {
           "min": [
             -15.1,
             0.1,
-            -10.0
+            -10
           ],
           "max": [
             15.5,
             10.2,
-            10.0
+            10
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -5148,7 +5632,7 @@
           "max": [
             13.7,
             19.4,
-            6.0
+            6
           ]
         },
         "authored": {
@@ -5160,7 +5644,7 @@
           "max": [
             13.7,
             19.4,
-            6.0
+            6
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -5200,9 +5684,9 @@
         },
         "authored": {
           "min": [
-            -14.0,
+            -14,
             0.6,
-            -6.0
+            -6
           ],
           "max": [
             23.8,
@@ -5235,9 +5719,9 @@
         "tris": 976,
         "bounds": {
           "min": [
-            -17.0,
+            -17,
             0.1,
-            -7.0
+            -7
           ],
           "max": [
             14.7,
@@ -5247,9 +5731,9 @@
         },
         "authored": {
           "min": [
-            -17.0,
+            -17,
             0.1,
-            -7.0
+            -7
           ],
           "max": [
             14.7,
@@ -5295,7 +5779,7 @@
         "authored": {
           "min": [
             -25.7,
-            -0.0,
+            0,
             -12.2
           ],
           "max": [
@@ -5378,7 +5862,7 @@
           "min": [
             -36.9,
             0.1,
-            -35.0
+            -35
           ],
           "max": [
             40.5,
@@ -5390,7 +5874,7 @@
           "min": [
             -36.9,
             0.1,
-            -35.0
+            -35
           ],
           "max": [
             40.5,
@@ -5476,19 +5960,19 @@
           ],
           "max": [
             28.2,
-            42.0,
+            42,
             28.4
           ]
         },
         "authored": {
           "min": [
             -29.7,
-            0.0,
+            0,
             -24.8
           ],
           "max": [
             28.2,
-            42.0,
+            42,
             28.4
           ]
         },
@@ -5570,7 +6054,7 @@
           ],
           "max": [
             22.6,
-            36.0,
+            36,
             19.7
           ]
         },
@@ -5582,7 +6066,7 @@
           ],
           "max": [
             22.6,
-            36.0,
+            36,
             19.7
           ]
         },
@@ -5612,7 +6096,7 @@
         "bounds": {
           "min": [
             0.5,
-            -0.0,
+            0,
             -0.7
           ],
           "max": [
@@ -5624,11 +6108,11 @@
         "authored": {
           "min": [
             0.5,
-            -0.0,
+            0,
             -0.7
           ],
           "max": [
-            1.0,
+            1,
             0.1,
             0.7
           ]
@@ -5640,7 +6124,7 @@
           "additive": true,
           "bbox_center": [
             0.76,
-            0.0
+            0
           ]
         }
       },
@@ -5687,7 +6171,7 @@
           "additive": true,
           "bbox_center": [
             -0.32,
-            0.0
+            0
           ]
         }
       },
@@ -5754,24 +6238,24 @@
           "min": [
             -1,
             -0.9,
-            -0.0
+            0
           ],
           "max": [
             1,
             0.9,
-            0.0
+            0
           ]
         },
         "authored": {
           "min": [
-            -1.0,
+            -1,
             -0.9,
-            -0.0
+            0
           ],
           "max": [
-            1.0,
+            1,
             0.9,
-            0.0
+            0
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -5780,7 +6264,7 @@
           "kind": "fx",
           "additive": true,
           "bbox_center": [
-            0.0,
+            0,
             0.01
           ]
         }
@@ -5811,14 +6295,14 @@
         },
         "authored": {
           "min": [
-            -1.0,
-            -1.0,
-            -1.0
+            -1,
+            -1,
+            -1
           ],
           "max": [
-            1.0,
-            1.0,
-            1.0
+            1,
+            1,
+            1
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -5827,8 +6311,8 @@
           "kind": "fx",
           "additive": true,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -5846,25 +6330,25 @@
         "tris": 422,
         "bounds": {
           "min": [
-            -1.0,
-            -1.0,
+            -1,
+            -1,
             -0.1
           ],
           "max": [
-            1.0,
-            1.0,
+            1,
+            1,
             0.1
           ]
         },
         "authored": {
           "min": [
-            -1.0,
-            -1.0,
+            -1,
+            -1,
             -0.1
           ],
           "max": [
-            1.0,
-            1.0,
+            1,
+            1,
             0.1
           ]
         },
@@ -5874,8 +6358,8 @@
           "kind": "fx",
           "additive": true,
           "bbox_center": [
-            0.0,
-            0.0
+            0,
+            0
           ]
         }
       },
@@ -5893,7 +6377,7 @@
         "tris": 776,
         "bounds": {
           "min": [
-            -13.0,
+            -13,
             0,
             -13.3
           ],
@@ -5905,13 +6389,13 @@
         },
         "authored": {
           "min": [
-            -13.0,
-            0.0,
+            -13,
+            0,
             -13.3
           ],
           "max": [
             13.6,
-            84.0,
+            84,
             13.4
           ]
         },
@@ -5947,7 +6431,7 @@
           "max": [
             0.9,
             0.9,
-            1.0
+            1
           ]
         },
         "authored": {
@@ -5959,7 +6443,7 @@
           "max": [
             0.9,
             0.9,
-            1.0
+            1
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -5987,7 +6471,7 @@
         "tris": 146,
         "bounds": {
           "min": [
-            -1.0,
+            -1,
             -0.8,
             -0.6
           ],
@@ -5999,7 +6483,7 @@
         },
         "authored": {
           "min": [
-            -1.0,
+            -1,
             -0.8,
             -0.6
           ],
@@ -6036,24 +6520,24 @@
           "min": [
             -1,
             -1,
-            -0.0
+            0
           ],
           "max": [
             1,
             1,
-            0.0
+            0
           ]
         },
         "authored": {
           "min": [
-            -1.0,
-            -1.0,
-            -0.0
+            -1,
+            -1,
+            0
           ],
           "max": [
-            1.0,
-            1.0,
-            0.0
+            1,
+            1,
+            0
           ]
         },
         "texture": "assets/models/fx/fx_atlas.png",
@@ -6062,7 +6546,7 @@
           "kind": "fx",
           "additive": true,
           "bbox_center": [
-            0.0,
+            0,
             0.01
           ]
         }
@@ -6100,10 +6584,10 @@
           ]
         },
         "authored": {
-          "front_z": 30.0,
-          "half_depth": 30.0,
-          "half_width": 135.0,
-          "height": 274.0,
+          "front_z": 30,
+          "half_depth": 30,
+          "half_width": 135,
+          "height": 274,
           "kind": "cave"
         }
       },
@@ -6130,10 +6614,10 @@
           ]
         },
         "authored": {
-          "front_z": 30.0,
-          "half_depth": 30.0,
-          "half_width": 135.0,
-          "height": 262.0,
+          "front_z": 30,
+          "half_depth": 30,
+          "half_width": 135,
+          "height": 262,
           "kind": "crypt"
         }
       },
@@ -6160,10 +6644,10 @@
           ]
         },
         "authored": {
-          "front_z": 30.0,
-          "half_depth": 30.0,
-          "half_width": 135.0,
-          "height": 264.0,
+          "front_z": 30,
+          "half_depth": 30,
+          "half_width": 135,
+          "height": 264,
           "kind": "mine"
         }
       },
@@ -6190,10 +6674,10 @@
           ]
         },
         "authored": {
-          "front_z": 26.0,
-          "half_depth": 23.0,
-          "half_width": 75.0,
-          "height": 94.0,
+          "front_z": 26,
+          "half_depth": 23,
+          "half_width": 75,
+          "height": 94,
           "kind": "cave",
           "detail_both_sides": true
         }
@@ -6221,10 +6705,10 @@
           ]
         },
         "authored": {
-          "front_z": 26.0,
-          "half_depth": 23.0,
-          "half_width": 75.0,
-          "height": 94.0,
+          "front_z": 26,
+          "half_depth": 23,
+          "half_width": 75,
+          "height": 94,
           "kind": "crypt",
           "detail_both_sides": true
         }
@@ -6252,10 +6736,10 @@
           ]
         },
         "authored": {
-          "front_z": 26.0,
-          "half_depth": 23.0,
-          "half_width": 75.0,
-          "height": 94.0,
+          "front_z": 26,
+          "half_depth": 23,
+          "half_width": 75,
+          "height": 94,
           "kind": "mine",
           "detail_both_sides": true
         }
@@ -6283,10 +6767,10 @@
           ]
         },
         "authored": {
-          "front_z": 28.0,
-          "half_depth": 23.0,
-          "half_width": 85.0,
-          "height": 92.0,
+          "front_z": 28,
+          "half_depth": 23,
+          "half_width": 85,
+          "height": 92,
           "kind": "cave",
           "detail_both_sides": true
         }
@@ -6314,10 +6798,10 @@
           ]
         },
         "authored": {
-          "front_z": 28.0,
-          "half_depth": 23.0,
-          "half_width": 85.0,
-          "height": 92.0,
+          "front_z": 28,
+          "half_depth": 23,
+          "half_width": 85,
+          "height": 92,
           "kind": "crypt",
           "detail_both_sides": true
         }
@@ -6335,7 +6819,7 @@
         "bounds": {
           "min": [
             -85.98,
-            3.0,
+            3,
             -30.57
           ],
           "max": [
@@ -6345,10 +6829,10 @@
           ]
         },
         "authored": {
-          "front_z": 28.0,
-          "half_depth": 23.0,
-          "half_width": 85.0,
-          "height": 92.0,
+          "front_z": 28,
+          "half_depth": 23,
+          "half_width": 85,
+          "height": 92,
           "kind": "mine",
           "detail_both_sides": true
         }
@@ -6376,10 +6860,10 @@
           ]
         },
         "authored": {
-          "front_z": 31.0,
-          "half_depth": 32.0,
-          "half_width": 50.0,
-          "height": 290.0,
+          "front_z": 31,
+          "half_depth": 32,
+          "half_width": 50,
+          "height": 290,
           "kind": "cave"
         }
       },
@@ -6406,10 +6890,10 @@
           ]
         },
         "authored": {
-          "front_z": 31.0,
-          "half_depth": 32.0,
-          "half_width": 50.0,
-          "height": 290.0,
+          "front_z": 31,
+          "half_depth": 32,
+          "half_width": 50,
+          "height": 290,
           "kind": "crypt"
         }
       },
@@ -6436,10 +6920,10 @@
           ]
         },
         "authored": {
-          "front_z": 31.0,
-          "half_depth": 32.0,
-          "half_width": 50.0,
-          "height": 290.0,
+          "front_z": 31,
+          "half_depth": 32,
+          "half_width": 50,
+          "height": 290,
           "kind": "mine"
         }
       },
@@ -6455,19 +6939,19 @@
         "tris": 1894,
         "bounds": {
           "min": [
-            -39.0,
+            -39,
             -0.86,
-            -39.0
+            -39
           ],
           "max": [
-            39.0,
+            39,
             327.55,
-            39.0
+            39
           ]
         },
         "authored": {
-          "footprint_r": 40.0,
-          "height": 335.0,
+          "footprint_r": 40,
+          "height": 335,
           "kind": "cave"
         }
       },
@@ -6483,19 +6967,19 @@
         "tris": 2056,
         "bounds": {
           "min": [
-            -40.0,
-            0.0,
-            -40.0
+            -40,
+            0,
+            -40
           ],
           "max": [
-            40.0,
-            332.0,
-            40.0
+            40,
+            332,
+            40
           ]
         },
         "authored": {
-          "footprint_r": 40.0,
-          "height": 334.0,
+          "footprint_r": 40,
+          "height": 334,
           "kind": "crypt"
         }
       },
@@ -6511,19 +6995,19 @@
         "tris": 2286,
         "bounds": {
           "min": [
-            -40.0,
+            -40,
             -0.63,
-            -39.0
+            -39
           ],
           "max": [
-            40.0,
+            40,
             329.2,
-            39.0
+            39
           ]
         },
         "authored": {
-          "footprint_r": 40.0,
-          "height": 330.0,
+          "footprint_r": 40,
+          "height": 330,
           "kind": "mine"
         }
       },
@@ -6539,22 +7023,22 @@
         "tris": 3084,
         "bounds": {
           "min": [
-            -151.0,
+            -151,
             -0.68,
-            -31.0
+            -31
           ],
           "max": [
-            151.0,
+            151,
             309.98,
-            31.0
+            31
           ]
         },
         "authored": {
-          "pillar_x": 120.0,
-          "half_width": 149.0,
-          "half_depth": 20.0,
+          "pillar_x": 120,
+          "half_width": 149,
+          "half_depth": 20,
           "arch_top": 286.5,
-          "height": 310.0,
+          "height": 310,
           "kind": "cave"
         }
       },
@@ -6571,19 +7055,19 @@
         "bounds": {
           "min": [
             -152.31,
-            0.0,
-            -31.0
+            0,
+            -31
           ],
           "max": [
-            151.0,
+            151,
             286.22,
-            31.0
+            31
           ]
         },
         "authored": {
-          "pillar_x": 120.0,
-          "half_width": 149.0,
-          "half_depth": 20.0,
+          "pillar_x": 120,
+          "half_width": 149,
+          "half_depth": 20,
           "arch_top": 286.5,
           "height": 286.5,
           "kind": "crypt"
@@ -6606,17 +7090,17 @@
             -30.22
           ],
           "max": [
-            151.0,
+            151,
             309.96,
             30.22
           ]
         },
         "authored": {
-          "pillar_x": 120.0,
-          "half_width": 149.0,
-          "half_depth": 20.0,
+          "pillar_x": 120,
+          "half_width": 149,
+          "half_depth": 20,
           "arch_top": 286.5,
-          "height": 310.0,
+          "height": 310,
           "kind": "mine"
         }
       },
@@ -6634,19 +7118,19 @@
           "min": [
             -198.54,
             -0.05,
-            -31.0
+            -31
           ],
           "max": [
             198.54,
             209.92,
-            31.0
+            31
           ]
         },
         "authored": {
-          "post_x": 160.0,
-          "half_width": 197.0,
-          "half_depth": 26.0,
-          "height": 212.0,
+          "post_x": 160,
+          "half_width": 197,
+          "half_depth": 26,
+          "height": 212,
           "kind": "cave"
         }
       },
@@ -6664,19 +7148,19 @@
           "min": [
             -198.54,
             0.68,
-            -31.0
+            -31
           ],
           "max": [
             198.54,
             210.03,
-            31.0
+            31
           ]
         },
         "authored": {
-          "post_x": 160.0,
-          "half_width": 197.0,
-          "half_depth": 26.0,
-          "height": 212.0,
+          "post_x": 160,
+          "half_width": 197,
+          "half_depth": 26,
+          "height": 212,
           "kind": "crypt"
         }
       },
@@ -6694,19 +7178,19 @@
           "min": [
             -198.54,
             -0.93,
-            -31.0
+            -31
           ],
           "max": [
             198.54,
             192.6,
-            31.0
+            31
           ]
         },
         "authored": {
-          "post_x": 160.0,
-          "half_width": 197.0,
-          "half_depth": 26.0,
-          "height": 212.0,
+          "post_x": 160,
+          "half_width": 197,
+          "half_depth": 26,
+          "height": 212,
           "kind": "mine"
         }
       },
@@ -6723,7 +7207,7 @@
         "bounds": {
           "min": [
             -37.9,
-            0.0,
+            0,
             -37.9
           ],
           "max": [
@@ -6733,12 +7217,12 @@
           ]
         },
         "authored": {
-          "footprint_r": 37.0,
-          "height": 134.0,
+          "footprint_r": 37,
+          "height": 134,
           "fire_anchor": [
-            0.0,
-            128.0,
-            0.0
+            0,
+            128,
+            0
           ]
         }
       },
@@ -6765,12 +7249,12 @@
           ]
         },
         "authored": {
-          "footprint_r": 53.0,
-          "height": 44.0,
+          "footprint_r": 53,
+          "height": 44,
           "fire_anchor": [
-            0.0,
-            26.0,
-            0.0
+            0,
+            26,
+            0
           ]
         }
       },
@@ -6797,17 +7281,17 @@
           ]
         },
         "authored": {
-          "rail_x": 30.0,
-          "length": 215.0,
-          "height": 28.0,
+          "rail_x": 30,
+          "length": 215,
+          "height": 28,
           "rails": [
             [
-              -30.0,
-              24.0
+              -30,
+              24
             ],
             [
-              30.0,
-              24.0
+              30,
+              24
             ]
           ]
         }
@@ -6835,12 +7319,12 @@
           ]
         },
         "authored": {
-          "half_width": 41.0,
-          "half_depth": 45.0,
-          "height": 66.0,
+          "half_width": 41,
+          "half_depth": 45,
+          "height": 66,
           "wheel_z": [
-            -22.0,
-            22.0
+            -22,
+            22
           ]
         }
       },
@@ -6867,8 +7351,8 @@
           ]
         },
         "authored": {
-          "footprint_r": 45.0,
-          "height": 78.0
+          "footprint_r": 45,
+          "height": 78
         }
       },
       {
@@ -6894,8 +7378,8 @@
           ]
         },
         "authored": {
-          "footprint_r": 48.0,
-          "height": 84.0
+          "footprint_r": 48,
+          "height": 84
         }
       },
       {
@@ -6921,8 +7405,8 @@
           ]
         },
         "authored": {
-          "footprint_r": 46.0,
-          "height": 66.0
+          "footprint_r": 46,
+          "height": 66
         }
       },
       {
@@ -6948,8 +7432,8 @@
           ]
         },
         "authored": {
-          "ring_r": 124.0,
-          "height": 8.0,
+          "ring_r": 124,
+          "height": 8,
           "rune_radius": 112.5
         }
       },
@@ -6965,19 +7449,19 @@
         "tris": 1104,
         "bounds": {
           "min": [
-            -40.0,
-            0.0,
-            -40.0
+            -40,
+            0,
+            -40
           ],
           "max": [
-            40.0,
-            24.0,
-            40.0
+            40,
+            24,
+            40
           ]
         },
         "authored": {
-          "sigil_r": 40.0,
-          "height": 24.0
+          "sigil_r": 40,
+          "height": 24
         }
       },
       {
@@ -7003,8 +7487,8 @@
           ]
         },
         "authored": {
-          "footprint_r": 44.0,
-          "height": 34.0
+          "footprint_r": 44,
+          "height": 34
         }
       },
       {
@@ -7030,8 +7514,8 @@
           ]
         },
         "authored": {
-          "footprint_r": 46.0,
-          "height": 10.0
+          "footprint_r": 46,
+          "height": 10
         }
       },
       {
@@ -7057,8 +7541,8 @@
           ]
         },
         "authored": {
-          "footprint_r": 34.0,
-          "height": 14.0
+          "footprint_r": 34,
+          "height": 14
         }
       },
       {
@@ -7075,16 +7559,16 @@
           "min": [
             -59.24,
             -0.54,
-            -58.0
+            -58
           ],
           "max": [
             59.6,
-            6.0,
-            58.0
+            6,
+            58
           ]
         },
         "authored": {
-          "plate_r": 58.0,
+          "plate_r": 58,
           "height": 4.4
         }
       },
@@ -7100,19 +7584,19 @@
         "tris": 664,
         "bounds": {
           "min": [
-            -38.0,
+            -38,
             0.08,
-            -38.0
+            -38
           ],
           "max": [
-            38.0,
+            38,
             35.45,
-            38.0
+            38
           ]
         },
         "authored": {
-          "base_r": 38.0,
-          "height": 35.0,
+          "base_r": 38,
+          "height": 35,
           "spike_count": 9
         }
       }
@@ -7149,7 +7633,7 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "height": 520.0,
+          "height": 520,
           "footprint_r": 339.6,
           "foot_r": 339.6
         }
@@ -7178,7 +7662,7 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "height": 540.0,
+          "height": 540,
           "footprint_r": 350.6,
           "foot_r": 350.6,
           "snow": true
@@ -7208,9 +7692,9 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "length": 960.0,
-          "height": 360.0,
-          "width": 400.0,
+          "length": 960,
+          "height": 360,
+          "width": 400,
           "footprint_r": 184.8,
           "foot_r": 184.8
         }
@@ -7239,9 +7723,9 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "length": 960.0,
-          "height": 380.0,
-          "width": 400.0,
+          "length": 960,
+          "height": 380,
+          "width": 400,
           "footprint_r": 184.8,
           "foot_r": 184.8,
           "snow": true
@@ -7259,24 +7743,24 @@
         "bounds": {
           "min": [
             0,
-            -235.0,
+            -235,
             -116.4
           ],
           "max": [
             480,
             472.1,
-            122.0
+            122
           ]
         },
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "length": 480.0,
-          "height": 420.0,
-          "width": 220.0,
-          "footprint_r": 110.0,
+          "length": 480,
+          "height": 420,
+          "width": 220,
+          "footprint_r": 110,
           "foot_r": 84.7,
-          "depth": 220.0
+          "depth": 220
         }
       },
       {
@@ -7303,12 +7787,12 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "length": 540.0,
-          "height": 560.0,
-          "width": 260.0,
-          "footprint_r": 130.0,
+          "length": 540,
+          "height": 560,
+          "width": 260,
+          "footprint_r": 130,
           "foot_r": 100.1,
-          "depth": 260.0
+          "depth": 260
         }
       },
       {
@@ -7335,7 +7819,7 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "height": 300.0,
+          "height": 300,
           "footprint_r": 184.6,
           "foot_r": 184.6
         }
@@ -7353,7 +7837,7 @@
           "min": [
             -115.4,
             -2.1,
-            -278.0
+            -278
           ],
           "max": [
             93.6,
@@ -7364,14 +7848,14 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "opening_w": 216.0,
-          "opening_h": 228.0,
-          "pier_z": 170.0,
-          "pier_r": 62.0,
-          "height": 444.0,
-          "width": 84.0,
-          "depth": 520.0,
-          "footprint_r": 232.0
+          "opening_w": 216,
+          "opening_h": 228,
+          "pier_z": 170,
+          "pier_r": 62,
+          "height": 444,
+          "width": 84,
+          "depth": 520,
+          "footprint_r": 232
         }
       },
       {
@@ -7398,12 +7882,12 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "height": 234.0,
-          "footprint_r": 86.0,
+          "height": 234,
+          "footprint_r": 86,
           "fire_anchor": [
-            0.0,
-            168.0,
-            0.0
+            0,
+            168,
+            0
           ]
         }
       },
@@ -7431,7 +7915,7 @@
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "height": 172.0,
+          "height": 172,
           "footprint_r": 133.2,
           "foot_r": 133.2
         }
@@ -7447,20 +7931,20 @@
         "tris": 4663,
         "bounds": {
           "min": [
-            -126.0,
+            -126,
             -66.1,
             -149.5
           ],
           "max": [
             130.6,
             138.7,
-            145.0
+            145
           ]
         },
         "texture": "assets/models/mountains/mountain_atlas.png",
         "normalMap": "assets/models/mountains/mountain_normal.png",
         "meta": {
-          "height": 118.0,
+          "height": 118,
           "footprint_r": 144.7,
           "foot_r": 144.7,
           "plat_r": 44.9

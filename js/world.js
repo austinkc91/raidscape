@@ -287,6 +287,18 @@
     [[15040, 3600], [15900, 3750], [16800, 3900]],
     // Lake shore trail: Mirefen Gate -> Duskwood Gate along Silverwater's south shore.
     [[15600, 14800], [16400, 14920], [17300, 15050], [18500, 15180], [19800, 15180], [20700, 14700], [20500, 14000]],
+    // Highstone Keep south gatehouse -> North lane.
+    [[11780, 4400], [12480, 4300], [13120, 4180], [13300, 3970]],
+    // Highstone Keep north gate -> Haunted Mill highway.
+    [[13300, 2330], [13300, 1950]],
+    // Port Silverwater north gate -> Ruined Chapel / Duskwood highway.
+    [[19500, 11900], [18900, 12180], [18460, 12440], [18400, 12660]],
+    // Port Silverwater north gate -> west Ruined Chapel spur.
+    [[17600, 12050], [18050, 12340], [18400, 12660]],
+    // Crossroads Abbey south gate -> main west lane (east toward Haven).
+    [[8600, 8190], [8480, 7750], [8450, 7360]],
+    // Crossroads Abbey south gate -> main west lane (west toward River Bridge).
+    [[7420, 7430], [7980, 7560], [8450, 7560], [8450, 7360]],
   ];
 
   // Mountain pass roads declared in data.js (`RS.Mountains.passes`, e.g. the
@@ -439,17 +451,25 @@
 
   function townLayout(v) {
     const T = RS.TOWN || {};
-    const H = T.wallHalf || 611;
+    const HX = v.wallHalfX || v.wallHalf || T.wallHalf || 611;
+    const HY = v.wallHalfY || v.wallHalf || T.wallHalf || 611;
+    const H = Math.max(HX, HY);
     const PW = T.pierW || 86;
     const PD = T.pierD || 104;
+    const openSides = v.openSides || [];
+    const openS = openSides.indexOf('south') !== -1;
+    const openN = openSides.indexOf('north') !== -1;
+    const openW = openSides.indexOf('west') !== -1;
+    const openE = openSides.indexOf('east') !== -1;
     const gates = (v.gates || []).map(function (g) {
       const half = g.half || 112;
       const cx = g.cx || 0;
       const off = half + PW / 2;
-      const gy = g.dir === 'north' ? v.y - H : v.y + H;
+      const gy = g.dir === 'north' ? v.y - HY : v.y + HY;
+      const cut = g.gatehouse ? Math.max(half + PW, 204) : (half + PW);
       return {
-        dir: g.dir, cx: cx, half: half, pierOff: off,
-        pierW: PW, pierD: PD, cut: half + PW,
+        dir: g.dir, cx: cx, half: half, pierOff: off, gatehouse: !!g.gatehouse,
+        pierW: PW, pierD: PD, cut: cut,
         piers: [
           { x: v.x + cx - off, y: gy, side: g.dir === 'north' ? 'N' : 'S', gate: g.dir, mirror: -1 },
           { x: v.x + cx + off, y: gy, side: g.dir === 'north' ? 'N' : 'S', gate: g.dir, mirror: 1 },
@@ -457,36 +477,46 @@
       };
     });
     const towers = [
-      { x: v.x - H, y: v.y - H, corner: 'NW' },
-      { x: v.x + H, y: v.y - H, corner: 'NE' },
-      { x: v.x - H, y: v.y + H, corner: 'SW' },
-      { x: v.x + H, y: v.y + H, corner: 'SE' },
+      { x: v.x - HX, y: v.y - HY, corner: 'NW' },
+      { x: v.x + HX, y: v.y - HY, corner: 'NE' },
+      { x: v.x - HX, y: v.y + HY, corner: 'SW' },
+      { x: v.x + HX, y: v.y + HY, corner: 'SE' },
     ];
+    if (v.extraTowers && v.extraTowers.length) {
+      for (let i = 0; i < v.extraTowers.length; i++) {
+        const et = v.extraTowers[i];
+        towers.push({ x: v.x + et.x, y: v.y + et.y, corner: et.corner || 'M' });
+      }
+    }
     const wallRuns = [];
     const southGate = gates.filter(function (g) { return g.dir === 'south'; })[0];
     const northGate = gates.filter(function (g) { return g.dir === 'north'; })[0];
-    if (southGate) {
-      wallRuns.push({ side: 'S', x0: -H, x1: southGate.cx - southGate.cut, y: v.y + H });
-      wallRuns.push({ side: 'S', x0: southGate.cx + southGate.cut, x1: H, y: v.y + H });
-    } else {
-      wallRuns.push({ side: 'S', x0: -H, x1: H, y: v.y + H });
+    if (!openS) {
+      if (southGate) {
+        wallRuns.push({ side: 'S', x0: -HX, x1: southGate.cx - southGate.cut, y: v.y + HY });
+        wallRuns.push({ side: 'S', x0: southGate.cx + southGate.cut, x1: HX, y: v.y + HY });
+      } else {
+        wallRuns.push({ side: 'S', x0: -HX, x1: HX, y: v.y + HY });
+      }
     }
-    if (northGate) {
-      wallRuns.push({ side: 'N', x0: -H, x1: northGate.cx - northGate.cut, y: v.y - H });
-      wallRuns.push({ side: 'N', x0: northGate.cx + northGate.cut, x1: H, y: v.y - H });
-    } else {
-      wallRuns.push({ side: 'N', x0: -H, x1: H, y: v.y - H });
+    if (!openN) {
+      if (northGate) {
+        wallRuns.push({ side: 'N', x0: -HX, x1: northGate.cx - northGate.cut, y: v.y - HY });
+        wallRuns.push({ side: 'N', x0: northGate.cx + northGate.cut, x1: HX, y: v.y - HY });
+      } else {
+        wallRuns.push({ side: 'N', x0: -HX, x1: HX, y: v.y - HY });
+      }
     }
-    wallRuns.push({ side: 'W', x: v.x - H, y0: -H, y1: H });
-    wallRuns.push({ side: 'E', x: v.x + H, y0: -H, y1: H });
-    const paving = T.paving || { halfX: 338, halfY: 260, cornerR: 100, cell: 38 };
+    if (!openW) wallRuns.push({ side: 'W', x: v.x - HX, y0: -HY, y1: HY });
+    if (!openE) wallRuns.push({ side: 'E', x: v.x + HX, y0: -HY, y1: HY });
+    const paving = v.paving || T.paving || { halfX: 338, halfY: 260, cornerR: 100, cell: 38 };
     const southCx = southGate ? southGate.cx : 0;
     const lanes = [
-      { dir: 'south', half: T.laneHalf || 74, cx: southCx },
+      { dir: 'south', half: T.laneHalf || 74, cx: southCx, open: !!(southGate || openS) },
       { dir: 'north', half: T.laneHalfNorth || 64, cx: northGate ? northGate.cx : 0, open: !!northGate },
     ];
     return {
-      v: v, x: v.x, y: v.y, H: H, wallH: T.wallH || 232, wallTh: T.wallTh || 104,
+      v: v, x: v.x, y: v.y, H: H, HX: HX, HY: HY, wallH: T.wallH || 232, wallTh: T.wallTh || 104,
       towerR: T.towerR || 81, towerH: T.towerH || 310,
       pierW: PW, pierD: PD, pierH: T.pierH || 242,
       gates: gates, towers: towers, wallRuns: wallRuns, paving: paving, lanes: lanes,
@@ -495,8 +525,10 @@
 
   // True when (x,y) sits inside a town's walled footprint (expanded by `pad`).
   function inTown(v, x, y, pad) {
-    const H = ((RS.TOWN && RS.TOWN.wallHalf) || 611) + (pad || 0);
-    return Math.abs(x - v.x) <= H && Math.abs(y - v.y) <= H;
+    const p = pad || 0;
+    const HX = (v.wallHalfX || v.wallHalf || (RS.TOWN && RS.TOWN.wallHalf) || 611) + p;
+    const HY = (v.wallHalfY || v.wallHalf || (RS.TOWN && RS.TOWN.wallHalf) || 611) + p;
+    return Math.abs(x - v.x) <= HX && Math.abs(y - v.y) <= HY;
   }
   RS.World = RS.World || {};
   RS.World.inTown = inTown;
@@ -753,6 +785,7 @@
     this.ridges = RS.RIDGES || [];
     this.landmarkFx = [];
     this.townLayouts = (RS.VILLAGES || []).map(townLayout);
+    this.harborPiers = [];
     this.townLights = [];
     this.floorPatches = [];
     this.ruinWalls = [];
@@ -858,6 +891,18 @@
 
   // Impassable Silverwater lake water. The wide sand shore around it is
   // walkable; `margin` expands the blocked ellipse.
+  // Walkable timber harbor piers jutting into Silverwater Lake.
+  World.prototype.onHarborPier = function (x, y, margin) {
+    const piers = this.harborPiers;
+    if (!piers || !piers.length) return false;
+    const m = margin || 0;
+    for (let i = 0; i < piers.length; i++) {
+      const p = piers[i];
+      if (Math.abs(x - p.x) <= p.hw - m * 0.25 && Math.abs(y - p.y) <= p.hd + 10) return true;
+    }
+    return false;
+  };
+
   World.prototype.lakeNear = function (x, y, margin) {
     if (!LAKE) return false;
     const m = margin || 0;
@@ -1104,7 +1149,7 @@
       const okDeck = BRIDGE && Math.abs(lx) <= BRIDGE.length / 2 + 6 && Math.abs(ly) <= Math.max(8, BRIDGE.width / 2 - r * 0.35);
       if (!okDeck) return true;
     }
-    if (LAKE && this.lakeNear(x, y, r)) return true;
+    if (LAKE && this.lakeNear(x, y, r) && !this.onHarborPier(x, y, r)) return true;
     // Creek channels block movement; wooden footbridge decks are the crossings.
     if (creekNear(x, y, r)) {
       if (!onFootbridge(x, y, r)) return true;
@@ -2347,25 +2392,27 @@
       // Gate piers, their lanterns, and the flanking braziers just outside.
       for (let gi = 0; gi < layout.gates.length; gi++) {
         const g = layout.gates[gi];
-        for (let p = 0; p < g.piers.length; p++) {
-          const pier = g.piers[p];
-          this._addCollider({
-            x: pier.x, y: pier.y,
-            w: g.pierW, h: g.pierD,
-            br: Math.hypot(g.pierW, g.pierD) / 2,
-          });
-          this.townLights.push({
-            // Crown lantern sits at authored y 122.4 on the 1.65x gate_pier
-            // GLB (~202 world px, just under the pier's 243-px cap).
-            x: pier.x, y: pier.y, h: layout.pierH * 0.834, r: 132,
-            color: '#ffd98a', kind: 'lantern',
-            ph: ti * 1.7 + p * 2.1 + gi * 1.3,
-          });
+        if (!g.gatehouse) {
+          for (let p = 0; p < g.piers.length; p++) {
+            const pier = g.piers[p];
+            this._addCollider({
+              x: pier.x, y: pier.y,
+              w: g.pierW, h: g.pierD,
+              br: Math.hypot(g.pierW, g.pierD) / 2,
+            });
+            this.townLights.push({
+              // Crown lantern sits at authored y 122.4 on the 1.65x gate_pier
+              // GLB (~202 world px, just under the pier's 243-px cap).
+              x: pier.x, y: pier.y, h: layout.pierH * 0.834, r: 132,
+              color: '#ffd98a', kind: 'lantern',
+              ph: ti * 1.7 + p * 2.1 + gi * 1.3,
+            });
+          }
         }
         const gy = g.dir === 'north'
-          ? vy - layout.H - layout.wallTh / 2 - 30
-          : vy + layout.H + layout.wallTh / 2 + 30;
-        const bxOff = g.half + g.pierW + 36;
+          ? vy - layout.HY - layout.wallTh / 2 - 30
+          : vy + layout.HY + layout.wallTh / 2 + 30;
+        const bxOff = g.gatehouse ? 236 : (g.half + g.pierW + 36);
         this._addFire('props/brazier', vx + g.cx - bxOff, gy, 0.46, 'brazier');
         this._addFire('props/brazier', vx + g.cx + bxOff, gy, 0.46, 'brazier');
       }
@@ -2398,18 +2445,34 @@
         const b = buildings[bi];
         const rot = townFaceRot(b.face || 'south');
         const bx = vx + b.x, by = vy + b.y;
+        const bScale = b.scale !== undefined ? b.scale : TS;
         const fpt = fp[b.key] || { hw: 150, hd: 115 };
-        this._addProp(b.key, bx, by, TS, {
+        this._addProp(b.key, bx, by, bScale, {
           rot: rot,
-          shadow: shadowByKey[b.key] || { rx: 150 * TS, ry: 26 * TS, ox: 4 * TS, oy: 8 * TS, alpha: 0.34 },
+          shadow: shadowByKey[b.key] || { rx: 150 * bScale, ry: 26 * bScale, ox: 4 * bScale, oy: 8 * bScale, alpha: 0.34 },
         });
-        const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
-        const halfW = fpt.hw * cs + fpt.hd * sn;
-        const halfD = fpt.hw * sn + fpt.hd * cs;
-        this._addCollider({
-          x: bx, y: by, w: halfW * 2, h: halfD * 2,
-          br: Math.hypot(halfW * 2, halfD * 2) / 2,
-        });
+        if (fpt.r !== undefined) {
+          this._addCollider({ x: bx, y: by, r: fpt.r });
+        } else {
+          const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+          const halfW = fpt.hw * cs + fpt.hd * sn;
+          const halfD = fpt.hw * sn + fpt.hd * cs;
+          this._addCollider({
+            x: bx, y: by, w: halfW * 2, h: halfD * 2,
+            br: Math.hypot(halfW * 2, halfD * 2) / 2,
+          });
+        }
+        if (b.beacon) {
+          this.townLights.push({
+            x: bx, y: by, h: 365 * bScale, r: 280,
+            color: '#ffe4a0', kind: 'lantern', ph: ti * 1.3 + bi,
+          });
+        } else if (b.arcaneBeacon) {
+          this.townLights.push({
+            x: bx, y: by, h: 610 * bScale, r: 280,
+            color: '#c49bff', kind: 'lantern', ph: ti * 1.7 + bi,
+          });
+        }
         // Smithy forge hearth: flame-only anchor matched to the 3D forge bowl
         // at local (-82, 88) on the 1.2x-scaled building (front-left as it
         // faces the square).
@@ -2484,6 +2547,44 @@
           x: lx, y: ly, h: 100.4 * TS, r: 96 * TS, color: '#ffd98a', kind: 'lantern',
           ph: ti * 3.1 + li * 1.6,
         });
+      }
+      // Major city extras: grand gatehouses, stone quays, timber harbor piers, moored boats and cloister arches.
+      const extras = v.extras || [];
+      for (let ei = 0; ei < extras.length; ei++) {
+        const ex = extras[ei];
+        const rot = townFaceRot(ex.face || 'south');
+        const exX = vx + ex.x, exY = vy + ex.y;
+        const exScale = ex.scale !== undefined ? ex.scale : 1.0;
+        const opts = { rot: rot, shadow: ex.walkable ? null : { rx: 110 * exScale, ry: 22 * exScale, ox: 4, oy: 8, alpha: 0.3 } };
+        if (ex.fixedY !== undefined) opts.fixedY = ex.fixedY;
+        this._addProp(ex.key, exX, exY, exScale, opts);
+        if (ex.harborPier) {
+          this.harborPiers.push({ x: exX, y: exY, hw: 34 * exScale, hd: 135 * exScale });
+        } else if (ex.gatehouse) {
+          // Flanking drum-tower colliders leave the central portcullis archway open.
+          this._addCollider({ x: exX - 150 * exScale, y: exY, r: 58 * exScale });
+          this._addCollider({ x: exX + 150 * exScale, y: exY, r: 58 * exScale });
+          this.townLights.push({ x: exX - 120 * exScale, y: exY + 54 * exScale, h: 210 * exScale, r: 150, color: '#ffd98a', kind: 'lantern', ph: ti + ei });
+          this.townLights.push({ x: exX + 120 * exScale, y: exY + 54 * exScale, h: 210 * exScale, r: 150, color: '#ffd98a', kind: 'lantern', ph: ti + ei + 1.5 });
+        } else if (ex.arch) {
+          // Cloister arch pillar colliders at both ends leave the arcade bay walkable.
+          const cs = Math.cos(rot), sn = Math.sin(rot);
+          const pxOff = 68 * exScale;
+          this._addCollider({ x: exX - pxOff * cs, y: exY - pxOff * sn, r: 14 * exScale });
+          this._addCollider({ x: exX + pxOff * cs, y: exY + pxOff * sn, r: 14 * exScale });
+        } else if (!ex.walkable) {
+          const efpt = fp[ex.key];
+          if (efpt) {
+            if (efpt.r !== undefined) {
+              this._addCollider({ x: exX, y: exY, r: efpt.r });
+            } else {
+              const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+              const hw = efpt.hw * cs + efpt.hd * sn;
+              const hd = efpt.hw * sn + efpt.hd * cs;
+              this._addCollider({ x: exX, y: exY, w: hw * 2, h: hd * 2, br: Math.hypot(hw * 2, hd * 2) / 2 });
+            }
+          }
+        }
       }
     }
 
@@ -2841,7 +2942,8 @@
     const towns = RS.VILLAGES || [];
     for (let i = 0; i < towns.length; i++) {
       const v = towns[i];
-      const e = makeEllipse(v.x, v.y, (RS.TOWN && RS.TOWN.padR) || 1000, (RS.TOWN && RS.TOWN.padR) || 1000, 0);
+      const tPad = Math.max((RS.TOWN && RS.TOWN.padR) || 1000, Math.max(v.wallHalfX || v.wallHalf || 611, v.wallHalfY || v.wallHalf || 611) + 400);
+      const e = makeEllipse(v.x, v.y, tPad, tPad, 0);
       e.town = true;
       patches.push(e);
     }
@@ -3600,9 +3702,9 @@
       ctx.fillStyle = '#b7ac92';
       for (let li = 0; li < lay.lanes.length; li++) {
         const ln = lay.lanes[li];
-        if (!ln.open && ln.dir === 'north') continue;
-        const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.H;
-        const y1 = ln.dir === 'south' ? v.y + lay.H : v.y - P.halfY;
+        if (ln.open === false) continue;
+        const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.HY;
+        const y1 = ln.dir === 'south' ? v.y + lay.HY : v.y - P.halfY;
         ctx.fillRect(v.x + ln.cx - ln.half, y0, ln.half * 2, y1 - y0);
       }
       // stone wall ring
@@ -4576,7 +4678,14 @@
       'props/town-stall-produce': '#8fc45a',
       'props/town-stall-fish': '#5fc4e8',
       'props/town-stall-cloth': '#d68a5a',
-      'props/town-stall-goods': '#d8b25c'
+      'props/town-stall-goods': '#d8b25c',
+      'props/castle-keep': '#b8483a',
+      'props/castle-gatehouse': '#a84436',
+      'props/harbor-warehouse': '#4f7b92',
+      'props/harbor-lighthouse': '#e8e2d0',
+      'props/grand-abbey': '#5a5f9e',
+      'props/wizard-tower': '#7d68c4',
+      'props/library-hall': '#626c9e'
     };
     const townList = RS.VILLAGES || [];
     const tlays = this.townLayouts || [];
@@ -4613,9 +4722,9 @@
       c.fillStyle = 'rgba(206, 192, 164, 0.92)';
       for (let li = 0; li < lay.lanes.length; li++) {
         const ln = lay.lanes[li];
-        if (!ln.open && ln.dir === 'north') continue;
-        const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.H;
-        const y1 = ln.dir === 'south' ? v.y + lay.H : v.y - P.halfY;
+        if (ln.open === false) continue;
+        const y0 = ln.dir === 'south' ? v.y + P.halfY : v.y - lay.HY;
+        const y1 = ln.dir === 'south' ? v.y + lay.HY : v.y - P.halfY;
         c.fillRect(v.x + ln.cx - ln.half, y0, ln.half * 2, y1 - y0);
         c.strokeStyle = 'rgba(110, 96, 70, 0.5)';
         c.lineWidth = px(0.32);
@@ -4675,8 +4784,10 @@
         const rot = townFaceRot(b.face || 'south');
         const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
         const fpt = fp[b.key] || { hw: 150, hd: 115 };
-        const hw = fpt.hw * cs + fpt.hd * sn;
-        const hd = fpt.hw * sn + fpt.hd * cs;
+        const rhw = fpt.hw !== undefined ? fpt.hw : (fpt.r || 90);
+        const rhd = fpt.hd !== undefined ? fpt.hd : (fpt.r || 90);
+        const hw = rhw * cs + rhd * sn;
+        const hd = rhw * sn + rhd * cs;
         const col = townCols[b.key] || '#b8a888';
         c.fillStyle = 'rgba(20,14,6,0.36)';
         c.fillRect(v.x + b.x - hw + px(0.12), v.y + b.y - hd + px(0.16), hw * 2, hd * 2);
@@ -5182,4 +5293,5 @@
   RS.World.generate = function (seed, region, modifier, opts) { return new World(seed, region, modifier, opts); };
   RS.World.PLAY_MARGIN = PLAY_MARGIN;
   RS.World.pathNear = pathNear;
+  RS.World.inTown = inTown;
 })();
