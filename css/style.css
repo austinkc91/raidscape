@@ -5972,8 +5972,7 @@ body.touch-ui .shop-cats .filter-chip{
 .hud-fol-btn { padding: 3px 0; border-radius: 4px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; background: rgba(26, 22, 17, 0.85); color: #bfb195; border: 1px solid rgba(190, 162, 106, 0.28); cursor: pointer; touch-action: manipulation; }
 .hud-fol-btn.active { background: rgba(188, 138, 42, 0.45); color: #fff0c2; border-color: rgba(250, 206, 98, 0.85); }
 @media (max-height: 460px) { .hud-follower { width: 158px; padding: 3px 5px; gap: 2px; } .hud-fol-row { font-size: 9.5px; } .hud-fol-btn { padding: 2px 0; font-size: 9px; } }
-/* ============================================================================
-   21: Death Gravestone & Upgradable Safe Pouch
+/* =====================================================================   21: Death Gravestone & Upgradable Safe Pouch
    ============================================================================ */
 .hud-gravestone {
   display: flex; align-items: center; gap: 8px; padding: 5px 10px;
@@ -6142,8 +6141,7 @@ body.touch-ui .shop-cats .filter-chip{
 .mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
 
 
-/* =========================================================================
-   15: Collection Log, Boss Pets, Achievement Diaries, Grand Exchange & Clues
+/* ==================================================================   15: Collection Log, Boss Pets, Achievement Diaries, Grand Exchange & Clues
    ========================================================================= */
 .log-root, .market-root {
   display: flex;
@@ -6640,14 +6638,12 @@ body.touch-ui .shop-cats .filter-chip{
   color: #fff6dc;
 }
 
-/* =====================================================================
-
+/* ==============================================================
 .base[data-tab="followers"] #panel-log, .base[data-tab="followers"] #panel-market { display: none; }
 
 /* ===================================================================== */
 
-/* ==================================================================
-   iPhone Landscape (844x390 / short landscape mobile) UI Polish
+/* ===========================================================   iPhone Landscape (844x390 / short landscape mobile) UI Polish
    ================================================================== */
 @media (orientation: landscape) and (max-height: 450px) {
   /* --- Camp global chrome: reclaim ~60px of vertical scroll space --- */
@@ -7041,8 +7037,7 @@ body.touch-ui .shop-cats .filter-chip{
   .mzb-val{min-width:26px;font-size:8.5px}
 }
 
-/* =========================================================
-   UI fix: title menu, title contrast, raid-select landscape layout
+/* ==================================================   UI fix: title menu, title contrast, raid-select landscape layout
    ========================================================= */
 
 /* Title menu: Continue / New Game / Settings share one clean row */
@@ -7491,8 +7486,7 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   #result-loot .rl-row{font-size:11px;padding:2px 0}
 }
 }
-/* =========================================================================
-   UI Fix #5: Home Base tabs, iPhone landscape chrome, Camp Stables,
+/* ==================================================================   UI Fix #5: Home Base tabs, iPhone landscape chrome, Camp Stables,
    Combat Allies, Grand Exchange, Collection Log & Diaries
    ========================================================================= */
 
@@ -7630,8 +7624,7 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   .market-root > .ge-top-bar .ge-event span{display:none}
 }
 
-/* =========================================================================
-   UI Fix #5b: iPhone landscape Home Base — make Loadout gear & Bank grid readable
+/* ==================================================================   UI Fix #5b: iPhone landscape Home Base — make Loadout gear & Bank grid readable
    ========================================================================= */
 @media (max-height:460px) and (orientation:landscape){
   #base.screen{padding:max(3px,var(--safe-t)) max(8px,var(--safe-r)) max(3px,var(--safe-b)) max(8px,var(--safe-l))}
@@ -7675,8 +7668,7 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   #base .stash-salvage-bar{padding-top:2px;padding-bottom:2px}
 }
 
-/* =====================================================================
-   UI Fix #4: Craft / Enchant / Forge / Bestiary / item detail on iPhone landscape
+/* ==============================================================   UI Fix #4: Craft / Enchant / Forge / Bestiary / item detail on iPhone landscape
    ===================================================================== */
 
 /* Only the active Home Base tab's panel is shown below 1240px (Enchanting used to
@@ -7931,8 +7923,7 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   .lv-atlas-bar{padding:3px 8px;gap:4px}
   .lv-atlas-btn{min-height:22px;padding:2px 7px;font-size:9px}
 }
-/* =====================================================================
-   Bank item detail, quest rewards, Camp Sage badge, Bank grid (iPhone landscape)
+/* ==============================================================   Bank item detail, quest rewards, Camp Sage badge, Bank grid (iPhone landscape)
    ===================================================================== */
 
 /* Item detail: the requirement check / lock icon is an atlas SVG sized 100% of
@@ -8051,3 +8042,26 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 
 /* UI Fix 10: hold world-event banners (e.g. DROP POINT UNLOCKED) while channeling extraction */
 body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:none}
+/* ==============================================================   Leftovers from the bank item detail / quest rewards fix (iPhone landscape)
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 500px){
+  /* VS WORN comparison labels ("Ranged accuracy", "Critical damage", ...) were
+     cut to "RANGED ACC..." in the two-column layout. Give the label the room
+     and let it wrap instead of ellipsizing. */
+  #item-detail .ds-cmp-lbl{
+    flex:1 1 50%;white-space:normal;overflow:visible;text-overflow:clip;
+    overflow-wrap:normal;line-height:1.1;
+  }
+  #item-detail .ds-cmp-ba{flex:0 1 auto}
+  #item-detail .ds-cmp-d{min-width:22px}
+  #item-detail .ds-cmp{align-items:center}
+
+  /* Short item sheets (materials such as Rune Ore) are anchored to the bottom,
+     so their top edge sliced through the Elder Aldric bar. Start every sheet
+     just under the Haven header so the bar is fully covered, never half cut. */
+  #item-detail.detail-sheet{
+    top:calc(var(--safe-t, 0px) + 56px);
+    max-height:none;
+  }
+}
+
