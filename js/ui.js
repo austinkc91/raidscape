@@ -1140,7 +1140,9 @@
     el.resultSub.textContent = extracted
       ? 'You held the circle in ' + (regionName || 'the ruins') + modNote + ' and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
       : (killed
-        ? 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
+        ? (summary && summary.wildernessDeath
+            ? '☠ Slain in Wilderness Lvl ' + summary.wildernessLevel + '. All ' + val + ' in carried and equipped gear dropped in a world loot pile — AI raiders may plunder it before you return!'
+            : 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.')
         : 'The raid clock ran out in ' + (regionName || 'the ruins') + modNote + ' before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
     const st = saveData.stats;

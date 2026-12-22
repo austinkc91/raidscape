@@ -4343,7 +4343,7 @@
     "report": "assets/models/enemies/manifest.json",
     "atlas": "assets/models/enemies/enemy_atlas.png",
     "normalMap": "assets/models/enemies/enemy_normal.png",
-    "ok": 12,
+    "ok": 15,
     "models": [
       {
         "name": "enemies/skeleton",
@@ -4642,6 +4642,81 @@
             58.38,
             113.71,
             19.59
+          ]
+        }
+      },
+      {
+        "name": "enemies/dread_archon",
+        "file": "dread_archon.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/dread_archon.glb",
+        "bytes": 538632,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Malakor, Dread Archon",
+        "rig": "EnemyRig_dread_archon",
+        "height": 225.0,
+        "tris": 6276,
+        "bounds": {
+          "min": [
+            -34.19,
+            0.6,
+            -60.23
+          ],
+          "max": [
+            137.06,
+            253.19,
+            60.25
+          ]
+        }
+      },
+      {
+        "name": "enemies/obsidian_behemoth",
+        "file": "obsidian_behemoth.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/obsidian_behemoth.glb",
+        "bytes": 481340,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Vulkath, Obsidian Behemoth",
+        "rig": "EnemyRig_obsidian_behemoth",
+        "height": 248.0,
+        "tris": 5440,
+        "bounds": {
+          "min": [
+            -41.92,
+            0.6,
+            -69.94
+          ],
+          "max": [
+            33.89,
+            262.27,
+            69.94
+          ]
+        }
+      },
+      {
+        "name": "enemies/abyssal_sovereign",
+        "file": "abyssal_sovereign.glb",
+        "src": "tools/blender/rs_enemy_models.py",
+        "dst": "assets/models/enemies/abyssal_sovereign.glb",
+        "bytes": 366016,
+        "rigged": true,
+        "homegrown": true,
+        "label": "Xal'theris, Abyssal Sovereign",
+        "rig": "EnemyRig_abyssal_sovereign",
+        "height": 218.0,
+        "tris": 4384,
+        "bounds": {
+          "min": [
+            -39.47,
+            1.96,
+            -49.44
+          ],
+          "max": [
+            104.11,
+            243.07,
+            49.46
           ]
         }
       }

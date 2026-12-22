@@ -1512,6 +1512,39 @@
     return { kills: e.kills || 0, firstKillAt: e.firstKillAt || null, lastKillAt: e.lastKillAt || null };
   }
 
+  // ------------------------------------------------- 16: Wilderness death piles
+  function getWildernessPiles() {
+    if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
+    return data.wildernessPiles.slice();
+  }
+  function addWildernessPile(pile) {
+    if (!pile || !pile.items || !pile.items.length) return null;
+    if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
+    const id = 'wp_' + Date.now() + '_' + Math.floor(Math.random() * 1e5);
+    data.wildernessPiles.unshift({
+      id: id, x: Math.round(pile.x || 17400), y: Math.round(pile.y || 3600),
+      level: Math.max(1, Math.floor(pile.level || 1)),
+      items: pile.items.map(function (it) { return { id: it.id, count: it.count }; }),
+      at: Date.now(),
+    });
+    if (data.wildernessPiles.length > 5) data.wildernessPiles.length = 5;
+    save();
+    return id;
+  }
+  function updateWildernessPile(id, items) {
+    if (!Array.isArray(data.wildernessPiles)) return;
+    for (let i = 0; i < data.wildernessPiles.length; i++) {
+      if (data.wildernessPiles[i].id === id) {
+        data.wildernessPiles[i].items = (items || []).map(function (it) { return { id: it.id, count: it.count }; });
+        save(); return;
+      }
+    }
+  }
+  function removeWildernessPile(id) {
+    if (!Array.isArray(data.wildernessPiles)) return;
+    const next = data.wildernessPiles.filter(function (p) { return p.id !== id; });
+    if (next.length !== data.wildernessPiles.length) { data.wildernessPiles = next; save(); }
+  }
   function ensureMounts() {
     if (!data.mounts || typeof data.mounts !== 'object') {
       data.mounts = { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
@@ -1628,6 +1661,10 @@
   }
 
   RS.Save = {
+    getWildernessPiles,
+    addWildernessPile,
+    updateWildernessPile,
+    removeWildernessPile,
     load,
     getMountState,
     unlockMount,
