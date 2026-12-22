@@ -7022,3 +7022,137 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .mzb-btn{width:22px;height:22px;font-size:12px}
   .mzb-val{min-width:26px;font-size:8.5px}
 }
+
+/* =========================================================
+   UI fix: title menu, title contrast, raid-select landscape layout
+   ========================================================= */
+
+/* Title menu: Continue / New Game / Settings share one clean row */
+.title-menu{
+  display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:center;
+  gap:10px;width:100%;max-width:680px;margin:2px 0 0;
+}
+.title-menu .btn{
+  flex:0 1 auto;min-height:48px;min-width:150px;padding:12px 24px;
+  font-size:14px;box-sizing:border-box;white-space:nowrap;
+}
+.title-menu .btn svg{width:18px;height:18px;flex:none}
+.title-menu .btn-deploy{padding:12px 30px;font-size:15px}
+.title-menu .btn-newgame,.title-menu .btn-settings-link{
+  background:linear-gradient(180deg,rgba(76,61,43,.94),rgba(44,36,25,.94));
+}
+
+/* Title contrast: soft dark scrim behind the title block + crisp shadows */
+.title-inner::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  left:50%;top:46%;width:min(760px,120vw);height:118%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse at center,rgba(8,6,3,.62) 0%,rgba(8,6,3,.42) 42%,rgba(8,6,3,.16) 66%,rgba(8,6,3,0) 80%);
+}
+#title .title-kicker{text-shadow:0 1px 2px rgba(0,0,0,.9)}
+#title h1{
+  filter:drop-shadow(0 2px 0 #3a2c16) drop-shadow(0 4px 0 #1b130b) drop-shadow(0 3px 10px rgba(0,0,0,.9)) drop-shadow(0 0 22px rgba(255,209,102,.3));
+}
+#title .tagline{
+  color:#f3e4bf;font-weight:600;
+  text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.85);
+}
+
+/* Deploy dock: contract / region mismatch warning */
+.select-dock-warn{
+  align-self:flex-start;display:inline-flex;align-items:center;gap:4px;
+  margin-top:2px;padding:2px 7px;border-radius:3px;max-width:100%;
+  font:700 9px/1.3 Georgia, serif;letter-spacing:.06em;white-space:nowrap;
+  color:#2b1806;background:linear-gradient(180deg,#ffd166,#f0a52c);
+  border:1px solid #a86a12;box-shadow:0 0 10px rgba(255,176,60,.45);
+  overflow:hidden;text-overflow:ellipsis;
+}
+.select-dock-warn[hidden]{display:none !important}
+
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  .title-menu{gap:8px;flex-wrap:nowrap;margin-top:0}
+  .title-menu .btn{min-height:44px;min-width:0;flex:1 1 0;max-width:190px;padding:8px 14px;font-size:13px}
+  .title-menu .btn-deploy{padding:8px 18px;font-size:14px;min-height:44px}
+}
+
+/* Raid select on short touch landscape (e.g. 844x390) */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
+  /* Daily contract titles: one clean line, ellipsis instead of an orphan 2nd line */
+  .select .contract-title{
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    display:block;-webkit-line-clamp:unset;line-height:1.2;
+  }
+  .select .icon-btn{width:38px;height:38px}
+  .select .icon-btn svg{width:18px;height:18px}
+
+  /* Region cards: size to content so Monsters / Loot / Timer rows are never clipped */
+  .select-regions{grid-auto-rows:max-content;align-content:start}
+  .region-card{height:auto;min-height:0;overflow:visible}
+  .region-card .region-preview-wrap{border-radius:2px 2px 0 0}
+  .region-preview-wrap{height:44px}
+  .region-body{padding:4px 6px 5px;gap:2px}
+  .region-desc{display:none}
+  .region-tags{flex-wrap:nowrap;overflow:hidden;margin-top:1px}
+  .region-tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .region-facts{gap:1px;margin-top:2px;padding-top:2px}
+  .region-facts .rf-row{gap:5px}
+  .region-facts .rf-row{align-items:baseline}
+  .region-facts .rf-row strong{
+    white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+    line-height:1.2;
+  }
+  .rf-row strong{font-size:7.5px}
+
+  /* Right sidebar: compact drop selector, then Modifiers + Brief in view;
+     the long drop list scrolls below them. */
+  .select-side{display:flex;flex-direction:column}
+  .select-drop-wrap,.select-drop{display:contents}
+  .select-drop-wrap > .select-section-head{order:1}
+  .select-drop-map-wrap{order:2;margin:5px 6px 0}
+  .select-drop-note{order:3;margin:4px 6px 0}
+  .select-mods-wrap{order:4;margin-top:5px}
+  .select-brief{order:5}
+  .select-side > *,.select-drop-wrap > *,.select-drop > *{flex:none}
+  .select-drop-list{
+    order:6;margin:4px 6px 6px;max-height:150px;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;touch-action:pan-y;
+  }
+  #select-drop-map{aspect-ratio:auto;height:46px;object-fit:cover}
+  .select-drop-note{padding:2px 5px;min-height:0}
+  .select-drop-note .drop-note-hint{display:none}
+  .select-mods-wrap > .select-section-head{padding:3px 8px;border-top:2px solid #1b130b}
+  .select-mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px 6px}
+  .select-mods .mod-card{padding:4px 6px;min-height:36px;border-width:1px}
+  .select-mods .mod-desc{display:none}
+  .select-mods .mod-bonus{margin-top:1px;font-size:7px}
+  .select-brief{padding:5px 8px 6px}
+  .select-brief .brief-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 8px}
+
+  /* Touch targets >= 36px */
+  .select-drop-map-btn{
+    min-height:36px;min-width:72px;padding:6px 10px;font-size:9px;right:4px;top:4px;
+    justify-content:center;
+  }
+  .drop-card{min-height:36px;padding:4px 6px}
+  .drop-name{font-size:9px}
+  .drop-risk{font-size:6.5px}
+  .select-dock-warn{font-size:8px;padding:2px 6px}
+}
+
+/* Desktop / tablet Choose a Raid: keep Modifiers + Brief in view above the long drop list */
+@media (min-width:641px) and (min-height:561px), (min-width:641px) and (pointer:fine) {
+  .select-side{display:flex;flex-direction:column}
+  .select-side > *,.select-drop-wrap > *,.select-drop > *{flex:none}
+  .select-drop-wrap,.select-drop{display:contents}
+  .select-drop-wrap > .select-section-head{order:1}
+  .select-drop-map-wrap{order:2;margin:8px 10px 0}
+  .select-drop-note{order:3;margin:6px 10px 0}
+  .select-mods-wrap{order:4;margin-top:8px}
+  .select-mods-wrap > .select-section-head{border-top:2px solid #1b130b}
+  .select-brief{order:5}
+  .select-drop-list{
+    order:6;margin:6px 10px 10px;max-height:260px;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  #select-drop-map{aspect-ratio:auto;height:120px;object-fit:cover}
+}

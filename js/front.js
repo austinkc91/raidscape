@@ -583,6 +583,17 @@
         : 'Select a weapon to launch');
     }
     if (el.deployLabel) el.deployLabel.textContent = ready ? 'Launch Raid' : 'Select weapon';
+    // Amber warning when the active contract needs a different region than the one selected.
+    if (el.dockWarn) {
+      const conflict = !!(contract && contract.region && RS.Regions.has(contract.region) && contract.region !== state.regionId);
+      if (conflict) {
+        const need = RS.Regions.get(contract.region);
+        el.dockWarn.textContent = '⚠ CONTRACT NEEDS ' + String(need.name || contract.region).toUpperCase();
+        el.dockWarn.title = (contract.title || contract.short || 'Active contract') + ' — switch region to ' + (need.name || contract.region);
+      }
+      el.dockWarn.hidden = !conflict;
+      el.dockWarn.classList.toggle('hidden', !conflict);
+    }
     if (el.dockKicker) el.dockKicker.textContent = ready ? 'READY TO DEPLOY · ' + spawnRisk.label + ' DROP · ' + (contract ? contract.short : 'NO CONTRACT') : 'GEAR NEEDED';
   }
 
@@ -741,6 +752,7 @@
     el.dockMod = document.getElementById('select-dock-mod');
     el.dockSpawn = document.getElementById('select-dock-spawn');
     el.dockGear = document.getElementById('select-dock-gear');
+    el.dockWarn = document.getElementById('select-dock-warn');
     el.confirmModal = document.getElementById('confirm-modal');
     el.confirmCard = el.confirmModal ? el.confirmModal.querySelector('.confirm-card') : null;
     el.confirmKicker = document.getElementById('confirm-kicker');
