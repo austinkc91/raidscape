@@ -962,7 +962,7 @@
     const caves = this.caveEntrances || [];
     for (let i = 0; i < caves.length; i++) {
       const c = caves[i];
-      const rr = (c.clearR || 230) + pad;
+      const rr = Math.max(c.clearR || 230, c.isRaid ? 380 : 340) + pad;
       const dx = x - c.x, dy = y - c.y;
       if (dx * dx + dy * dy < rr * rr) return true;
     }
@@ -2679,6 +2679,7 @@
       else if (lm.kind === 'lighthouse') this._buildLighthouse(lm);
     }
     for (let i = 0; i < this.caveEntrances.length; i++) this._buildCaveEntrance(this.caveEntrances[i]);
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.buildWorld) RS.WorldDungeonApproaches.buildWorld(this, seed);
     this._buildCrossroads();
     this._buildFences();
     this._buildPois();
@@ -3047,9 +3048,10 @@
     for (let i = 0; i < caves.length; i++) {
       const cv = caves[i];
       const kind = cv.kind || 'cave';
-      if (kind === 'mine') patches.push(makeEllipse(cv.x, cv.y + 8, 118, 66, 0.05));
-      else if (kind === 'crypt') patches.push(makeEllipse(cv.x, cv.y + 8, 126, 68, 0.05));
-      else patches.push(makeEllipse(cv.x, cv.y + 8, 104, 60, 0.05));
+      if (cv.isRaid) patches.push(makeEllipse(cv.x, cv.y + 36, 190, 145, 0.04));
+      else if (kind === 'mine') patches.push(makeEllipse(cv.x, cv.y + 28, 160, 120, 0.05));
+      else if (kind === 'crypt') patches.push(makeEllipse(cv.x, cv.y + 28, 168, 124, 0.05));
+      else patches.push(makeEllipse(cv.x, cv.y + 24, 152, 114, 0.05));
     }
     // Hilltop lookout ruins sit on worn flagstone plinths.
     const pois = this.pois || [];
