@@ -99,47 +99,47 @@
     {
       id: 'pocket_oldwood_cache', name: 'Oldwood Timber Cache',
       x: 5420, y: 3180, tier: 2, extraRolls: 1, color: '#ffd166',
-      containers: ['chest', 'cratebox'], prop: 'props/abandoned-cart'
+      containers: ['crate', 'cratebox'], prop: 'props/abandoned-cart'
     },
     {
       id: 'pocket_crossroads_hollow', name: 'Smuggler\'s Hollow',
       x: 10380, y: 5620, tier: 2, extraRolls: 1, color: '#ffd166',
-      containers: ['chest', 'barrel'], prop: 'props/ruin-wall-corner'
+      containers: ['crate', 'barrel'], prop: 'props/ruin-wall-corner'
     },
     {
       id: 'pocket_silverwater_cove', name: 'Silverwater Wreck Cove',
       x: 17850, y: 14120, tier: 2, extraRolls: 1, color: '#ffd166',
-      containers: ['chest', 'cratebox'], prop: 'props/abandoned-cart'
+      containers: ['crate', 'cratebox'], prop: 'props/abandoned-cart'
     },
     {
       id: 'pocket_mire_reliquary', name: 'Sunken Mire Reliquary',
       x: 5180, y: 10780, tier: 3, extraRolls: 2, color: '#ff8a4c',
-      containers: ['chest', 'cratebox'], prop: 'props/shrine'
+      containers: ['crate', 'cratebox'], prop: 'props/shrine'
     },
     {
       id: 'pocket_witch_vault', name: 'Witch-Cairn Vault',
       x: 2820, y: 13380, tier: 3, extraRolls: 2, color: '#ff8a4c',
-      containers: ['chest', 'chest'], prop: 'props/ruin-arch'
+      containers: ['crate', 'crate'], prop: 'props/ruin-arch'
     },
     {
       id: 'pocket_frost_treasury', name: 'Frostpeak Ridge Treasury',
       x: 12120, y: 2620, tier: 3, extraRolls: 2, color: '#ff8a4c',
-      containers: ['chest', 'cratebox'], prop: 'props/ruin-pillar-tall'
+      containers: ['crate', 'cratebox'], prop: 'props/ruin-pillar-tall'
     },
     {
       id: 'pocket_emberwatch_cache', name: 'Emberwatch High-Pass Cache',
       x: 21420, y: 5580, tier: 3, extraRolls: 2, color: '#ff8a4c',
-      containers: ['chest', 'cratebox'], prop: 'props/ruin-wall-low'
+      containers: ['crate', 'cratebox'], prop: 'props/ruin-wall-low'
     },
     {
       id: 'pocket_wildy_raider_vault', name: 'Wildy Lvl-20 Raider Vault',
       x: 16220, y: 2620, tier: 4, extraRolls: 3, color: '#ff5c4a',
-      containers: ['chest', 'chest'], prop: 'props/wild-bone-altar'
+      containers: ['crate', 'crate'], prop: 'props/wild-bone-altar'
     },
     {
       id: 'pocket_abyssal_hoard', name: 'Abyssal Bone-Altar Hoard',
       x: 20780, y: 1360, tier: 4, extraRolls: 4, color: '#d48cff',
-      containers: ['chest', 'chest'], prop: 'props/wild-ruin-tower'
+      containers: ['crate', 'crate'], prop: 'props/wild-ruin-tower'
     },
   ];
 
@@ -530,7 +530,7 @@
 
     for (let i = 0; i < pockets.length; i++) {
       const lp = pockets[i];
-      const types = lp.containers || ['chest'];
+      const types = lp.containers || ['crate'];
       for (let k = 0; k < types.length; k++) {
         const type = types[k];
         let placed = false;
@@ -540,7 +540,7 @@
           const cy = lp.y + o[1] + (rng ? (rng() - 0.5) * 18 : 0);
           if (!spotOk(cx, cy, type, { pad: 8, spawnPad: 180, gap: 58 })) continue;
           add(type, cx, cy, lp.tier, undefined, { id: lp.id, name: lp.name }, {
-            name: lp.name + (type === 'chest' ? ' Coffer' : ' Stash'),
+            name: lp.name + (type === 'crate' ? ' Coffer' : ' Stash'),
             extraRolls: lp.extraRolls || 1,
           });
           placed = true;

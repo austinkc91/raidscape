@@ -862,6 +862,7 @@
 
     function spotOk(x, y, type, opts) {
       const d = CONTAINER_TYPES[type];
+      if (!d) return false;
       opts = opts || {};
       const pad = opts.pad !== undefined ? opts.pad : 10;
       const r = d.r + pad;
