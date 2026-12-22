@@ -8051,3 +8051,28 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 
 /* UI Fix 10: hold world-event banners (e.g. DROP POINT UNLOCKED) while channeling extraction */
 body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:none}
+
+/* =====================================================================
+   Leftovers from the bank item detail / quest rewards fix (iPhone landscape)
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 500px){
+  /* VS WORN comparison labels ("Ranged accuracy", "Critical damage", ...) were
+     cut to "RANGED ACC..." in the two-column layout. Give the label the room
+     and let it wrap instead of ellipsizing. */
+  #item-detail .ds-cmp-lbl{
+    flex:1 1 50%;white-space:normal;overflow:visible;text-overflow:clip;
+    overflow-wrap:normal;line-height:1.1;
+  }
+  #item-detail .ds-cmp-ba{flex:0 1 auto}
+  #item-detail .ds-cmp-d{min-width:22px}
+  #item-detail .ds-cmp{align-items:center}
+
+  /* Short item sheets (materials such as Rune Ore) are anchored to the bottom,
+     so their top edge sliced through the Elder Aldric bar. Start every sheet
+     just under the Haven header so the bar is fully covered, never half cut. */
+  #item-detail.detail-sheet{
+    top:calc(var(--safe-t, 0px) + 56px);
+    max-height:none;
+  }
+}
+
