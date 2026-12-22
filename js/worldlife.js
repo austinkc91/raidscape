@@ -1256,7 +1256,7 @@
   }
 
   // Minimap & Full World Map overlay (events, shrines, nearby rare spawns)
-  function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
+  function drawMapOverlay(c, x0, y0, s, time, isFullMap, opts) {
     if (!state.active || (state.world && state.world.isDungeon)) return;
     const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.2);
     c.save();
@@ -1286,8 +1286,12 @@
         c.fillStyle = '#dff6ff';
         c.strokeStyle = 'rgba(8, 10, 16, 0.88)';
         c.lineWidth = 2.6;
-        c.strokeText(sh.short + ' Waystone', sx, sy - r - 4);
-        c.fillText(sh.short + ' Waystone', sx, sy - r - 4);
+        if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
+          opts.placeLabel(c, sx, sy, r, sh.short + ' Waystone', '#dff6ff', 10, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1 }, false, 24);
+        } else {
+          c.strokeText(sh.short + ' Waystone', sx, sy - r - 4);
+          c.fillText(sh.short + ' Waystone', sx, sy - r - 4);
+        }
       }
     }
 
@@ -1340,8 +1344,12 @@
         c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
         c.lineWidth = 3;
         const tag = ev.type === 'meteor' ? '★ ' + ev.title : (ev.type === 'world_boss' ? '☠ ' + ev.title : '☣ ' + ev.title);
-        c.strokeText(tag, ex, ey - 14);
-        c.fillText(tag, ex, ey - 14);
+        if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
+          opts.placeLabel(c, ex, ey, 10, tag, ev.color, 10.5, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1 }, false, 40);
+        } else {
+          c.strokeText(tag, ex, ey - 14);
+          c.fillText(tag, ex, ey - 14);
+        }
       }
     }
 

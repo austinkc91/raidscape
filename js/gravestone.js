@@ -965,7 +965,7 @@
     ctx.restore();
   }
 
-  function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
+  function drawMapOverlay(c, x0, y0, s, time, isFullMap, opts) {
     const grave = getActiveGravestone();
     if (!grave) return;
     if (rt.active && rt.world && rt.world.isDungeon) return;
@@ -1012,8 +1012,12 @@
       c.lineWidth = 3;
       c.fillStyle = col;
       const lbl = '✟ GRAVESTONE · ' + fmtTimer(rem) + ' (' + grave.items.length + ')';
-      c.strokeText(lbl, gx, gy - 15);
-      c.fillText(lbl, gx, gy - 15);
+      if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
+        opts.placeLabel(c, gx, gy, 11, lbl, col, 10.5, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1 }, false, 60);
+      } else {
+        c.strokeText(lbl, gx, gy - 15);
+        c.fillText(lbl, gx, gy - 15);
+      }
     }
     c.restore();
   }

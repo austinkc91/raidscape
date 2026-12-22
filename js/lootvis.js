@@ -927,6 +927,54 @@
   }
 
   // ------------------------------------------------------------------ minimap & world map overlay
+  // Atlas loot-container diamonds. Atlas loot filter: 'high' (default: rare+)
+  // | 'all' | 'off', cycled by the compact LOOT button in .lv-atlas-bar.
+  let atlasLootMode = 'high';
+  const ATLAS_LOOT_MODES = ['high', 'all', 'off'];
+  function atlasLootLabel() {
+    return atlasLootMode === 'high' ? 'LOOT: RARE+' : (atlasLootMode === 'all' ? 'LOOT: ALL' : 'LOOT: OFF');
+  }
+  function isExploredAt(world, x, y) {
+    if (!world || !world.w || !world.h) return true;
+    const fog = (RS.Discovery && RS.Discovery.fogFor) ? RS.Discovery.fogFor(world) : ((RS.UI && RS.UI.fogFor) ? RS.UI.fogFor(world) : null);
+    if (!fog || !fog.bits || !fog.w || !fog.h) return true;
+    const gx = U.clamp(Math.floor(x / world.w * fog.w), 0, fog.w - 1);
+    const gy = U.clamp(Math.floor(y / world.h * fog.h), 0, fog.h - 1);
+    return !!fog.bits[gy * fog.w + gx];
+  }
+  function drawAtlasContainers(ctx, x0, y0, s, time, state) {
+    const lv = getSettings();
+    const g = window.__game;
+    const world = (state && state.world) || (g && g.world);
+    const lootSys = (state && state.lootSys) || (g && g.lootSys);
+    if (!lv.mapLoot || atlasLootMode === 'off' || !lootSys || !lootSys.containers) return;
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.2);
+    const list = lootSys.containers;
+    ctx.save();
+    for (let i = 0; i < list.length; i++) {
+      const con = list[i];
+      if (!con || con.broken || con.state === 'empty' || con.portal) continue;
+      if (atlasLootMode !== 'all' && con.type !== 'drop' && con.type !== 'keycache' && (con.glintRank || 0) < 2) continue;
+      // Never reveal loot sitting under unexplored fog.
+      if (!isExploredAt(world, con.x, con.y)) continue;
+      const sum = containerSummary(con);
+      if (!sum.pass) continue;
+      if (atlasLootMode === 'high' && sum.bestRank < 2) continue;
+      const px = x0 + con.x * s, py = y0 + con.y * s;
+      const r = sum.bestRank >= 4 ? 5.2 : (sum.bestRank >= 3 ? 4.3 : 3.4);
+      ctx.fillStyle = hexA(sum.color, 0.25 + 0.2 * pulse);
+      ctx.beginPath(); ctx.arc(px, py, r * 1.7, 0, TAU); ctx.fill();
+      ctx.fillStyle = sum.color;
+      ctx.strokeStyle = '#181006';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(px, py - r); ctx.lineTo(px + r, py); ctx.lineTo(px, py + r); ctx.lineTo(px - r, py);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawMapOverlay(ctx, x0, y0, s, time, isAtlas, state) {
     const lv = getSettings();
     const g = window.__game;
@@ -939,27 +987,11 @@
 
     ctx.save();
 
-    // A. On World Map Atlas, draw filtered loot drops & valuable chests
-    if (isAtlas && lv.mapLoot && lootSys && lootSys.containers) {
-      const list = lootSys.containers;
-      for (let i = 0; i < list.length; i++) {
-        const con = list[i];
-        if (!con || con.broken || con.state === 'empty' || con.portal) continue;
-        if (con.type !== 'drop' && con.type !== 'keycache' && (con.glintRank || 0) < 2) continue;
-        const sum = containerSummary(con);
-        if (!sum.pass) continue;
-        const px = x0 + con.x * s, py = y0 + con.y * s;
-        const r = sum.bestRank >= 4 ? 5.2 : (sum.bestRank >= 3 ? 4.3 : 3.4);
-        ctx.fillStyle = hexA(sum.color, 0.25 + 0.2 * pulse);
-        ctx.beginPath(); ctx.arc(px, py, r * 1.7, 0, TAU); ctx.fill();
-        ctx.fillStyle = sum.color;
-        ctx.strokeStyle = '#181006';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(px, py - r); ctx.lineTo(px + r, py); ctx.lineTo(px, py + r); ctx.lineTo(px - r, py);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-      }
+    // A. On World Map Atlas, draw filtered loot drops & valuable chests.
+    // Normally drawn earlier by drawAtlasContainers (before POI labels); this
+    // path only runs for callers that did not pre-draw them.
+    if (isAtlas && !(state && state.skipContainers)) {
+      drawAtlasContainers(ctx, x0, y0, s, time, state);
     }
 
     // B. On World Map Atlas, draw live threats (alerted foes & elites)
@@ -995,7 +1027,10 @@
     }
 
     // D. Your Gravestone (both minimap & world map)
-    if (lv.mapGravestone && world && !world.isDungeon) {
+    // RS.Gravestone.drawMapOverlay draws the gravestone (atlas + minimap);
+    // skip here so it is not drawn twice.
+    const gsDrawnElsewhere = !!(RS.Gravestone && RS.Gravestone.drawMapOverlay);
+    if (lv.mapGravestone && world && !world.isDungeon && !gsDrawnElsewhere) {
       const gs = getGravestone(currentRegionId(world));
       if (gs) {
         const px = x0 + gs.x * s, py = y0 + gs.y * s;
@@ -1238,6 +1273,7 @@
       html += '<button type="button" class="lv-atlas-btn' + (pt.id === activePingType ? ' on' : '') +
         '" data-ping="' + pt.id + '" style="--pcol:' + pt.color + '">' + pt.label + '</button>';
     }
+    html += '<button type="button" class="lv-atlas-btn lv-atlas-loot' + (atlasLootMode !== 'off' ? ' on' : '') + '" id="lv-atlas-loot" title="Cycle atlas loot markers: Rare+ / All / Off">' + atlasLootLabel() + '</button>';
     html += '<button type="button" class="lv-atlas-btn lv-atlas-clear" id="lv-atlas-clear">Clear</button>';
     bar.innerHTML = html;
     foot.parentElement.insertBefore(bar, foot);
@@ -1254,6 +1290,17 @@
           btns[j].classList.toggle('on', btns[j].getAttribute('data-ping') === activePingType);
         }
         if (RS.Audio && RS.Audio.uiClick) RS.Audio.uiClick();
+      });
+    }
+    const lootBtn = document.getElementById('lv-atlas-loot');
+    if (lootBtn) {
+      lootBtn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        atlasLootMode = ATLAS_LOOT_MODES[(ATLAS_LOOT_MODES.indexOf(atlasLootMode) + 1) % ATLAS_LOOT_MODES.length];
+        lootBtn.textContent = atlasLootLabel();
+        lootBtn.classList.toggle('on', atlasLootMode !== 'off');
+        if (RS.Audio && RS.Audio.uiClick) RS.Audio.uiClick();
+        if (RS.Discovery && RS.Discovery.redrawMap) RS.Discovery.redrawMap();
       });
     }
     const clr = document.getElementById('lv-atlas-clear');
@@ -1322,6 +1369,7 @@
     drawLootLabels: drawLootLabels,
     drawWorldOverlay: drawWorldOverlay,
     drawMapOverlay: drawMapOverlay,
+    drawAtlasContainers: drawAtlasContainers,
     setAtlasRect: setAtlasRect,
     onAtlasClick: onAtlasClick,
     recordDeath: recordDeath,

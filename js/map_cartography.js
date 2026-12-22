@@ -872,7 +872,7 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      if (isFullMap) {
+      if (isFullMap && !(window.RS && RS.Wilderness && RS.Wilderness.drawMapOverlay)) {
         ctx.font = (isTB ? '700 9.5px' : '600 8.5px') + ' Georgia, serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
@@ -899,7 +899,9 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    if (isFullMap && ww > 90) {
+    // Atlas: the oversized centred banner is replaced by RS.Wilderness's compact
+    // corner badges ('WILDY 1–50' / 'L20 NO TP') so it no longer covers POI labels.
+    if (isFullMap && ww > 90 && !(window.RS && RS.Wilderness && RS.Wilderness.drawMapOverlay)) {
       drawRegionBanner(ctx, wx + ww * 0.5, wy + wh * 0.22, '☠ WILDERNESS (LVL 1–50)', {
         fontPx: 10.5, accent: '#e85b4a', color: '#ffd0c6', compact: true,
       }, placer);
