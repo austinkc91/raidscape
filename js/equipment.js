@@ -79,9 +79,28 @@
     return RS.Skills && RS.Skills.level ? RS.Skills.level(id) : 1;
   }
 
+  const SKILL_ABBR = {
+    attack: 'ATK',
+    strength: 'STR',
+    defence: 'DEF',
+    hitpoints: 'HP',
+    magic: 'MAG',
+    ranged: 'RNG',
+    agility: 'AGI',
+    scavenging: 'SCV',
+    salvaging: 'SLV',
+    crafting: 'CRF',
+    smithing: 'SMI',
+    runecrafting: 'RC',
+  };
+
   function skillLabel(id) {
     if (RS.SKILLS && RS.SKILLS[id] && RS.SKILLS[id].name) return RS.SKILLS[id].name;
     return id.charAt(0).toUpperCase() + id.slice(1);
+  }
+
+  function skillAbbr(id) {
+    return SKILL_ABBR[id] || skillLabel(id).slice(0, 3).toUpperCase();
   }
 
   function requirements(def, levelFn) {
@@ -91,9 +110,31 @@
     for (const skill in def.reqs) {
       const req = def.reqs[skill];
       const have = lf(skill);
-      rows.push({ skill: skill, label: skillLabel(skill), req: req, have: have, ok: have >= req });
+      rows.push({ skill: skill, label: skillLabel(skill), abbr: skillAbbr(skill), req: req, have: have, ok: have >= req });
     }
     return rows;
+  }
+
+  function missingReqs(def, levelFn) {
+    const rows = requirements(def, levelFn);
+    const out = [];
+    for (let i = 0; i < rows.length; i++) if (!rows[i].ok) out.push(rows[i]);
+    return out;
+  }
+
+  function lockBadgeText(def, levelFn) {
+    const miss = missingReqs(def, levelFn);
+    if (!miss.length) return '';
+    return miss[0].abbr + ' ' + miss[0].req;
+  }
+
+  function lockReasonText(def, levelFn) {
+    const miss = missingReqs(def, levelFn);
+    if (!miss.length) return '';
+    if (miss.length === 1) {
+      return 'Requires ' + miss[0].label + ' Lv ' + miss[0].req + ' (you are Lv ' + miss[0].have + ')';
+    }
+    return 'Requires ' + miss.map(function (m) { return m.label + ' Lv ' + m.req; }).join(', ');
   }
 
   function meetsReq(def, levelFn) {
@@ -369,8 +410,13 @@
     slotOf: slotOf,
     slotLabel: slotLabel,
     slotIcon: slotIcon,
+    SKILL_ABBR: SKILL_ABBR,
     skillLabel: skillLabel,
+    skillAbbr: skillAbbr,
     requirements: requirements,
+    missingReqs: missingReqs,
+    lockBadgeText: lockBadgeText,
+    lockReasonText: lockReasonText,
     meetsReq: meetsReq,
     canEquip: canEquip,
     gearDefsFromIds: gearDefsFromIds,

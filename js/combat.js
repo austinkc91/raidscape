@@ -2297,19 +2297,47 @@
       const tn = RS.Skills.TUNING;
       const tier = en.lootTier || 1;
       const base = dmg * tn.damageXp + (killed ? tn.killXpPerTier * tier : 0);
+      const stance = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
+      const killDefBonus = killed ? tn.killXpPerTier * tier * 0.5 : 0;
       if (skillId === 'melee') {
-        RS.Skills.addXp('attack', base);
-        RS.Skills.addXp('strength', base);
-        RS.Skills.addXp('hitpoints', base * 0.4);
-        if (killed) RS.Skills.addXp('defence', tn.killXpPerTier * tier * 0.5);
+        if (stance === 'defence') {
+          RS.Skills.addXp('attack', base * 0.25);
+          RS.Skills.addXp('strength', base * 0.25);
+          RS.Skills.addXp('defence', base * 0.90 + killDefBonus);
+        } else if (stance === 'attack') {
+          RS.Skills.addXp('attack', base * 0.85);
+          RS.Skills.addXp('strength', base * 0.55);
+          if (killDefBonus) RS.Skills.addXp('defence', killDefBonus * 0.5);
+        } else {
+          RS.Skills.addXp('attack', base * 0.48);
+          RS.Skills.addXp('strength', base * 0.48);
+          RS.Skills.addXp('defence', base * 0.42 + killDefBonus * 0.5);
+        }
+        RS.Skills.addXp('hitpoints', base * 0.35);
       } else if (skillId === 'magic') {
-        RS.Skills.addXp('magic', base);
-        RS.Skills.addXp('hitpoints', base * 0.4);
-        if (killed) RS.Skills.addXp('defence', tn.killXpPerTier * tier * 0.5);
+        if (stance === 'defence') {
+          RS.Skills.addXp('magic', base * 0.35);
+          RS.Skills.addXp('defence', base * 0.90 + killDefBonus);
+        } else if (stance === 'attack') {
+          RS.Skills.addXp('magic', base * 1.05);
+          if (killDefBonus) RS.Skills.addXp('defence', killDefBonus * 0.5);
+        } else {
+          RS.Skills.addXp('magic', base * 0.68);
+          RS.Skills.addXp('defence', base * 0.42 + killDefBonus * 0.5);
+        }
+        RS.Skills.addXp('hitpoints', base * 0.35);
       } else if (skillId === 'ranged') {
-        RS.Skills.addXp('ranged', base);
-        RS.Skills.addXp('hitpoints', base * 0.4);
-        if (killed) RS.Skills.addXp('defence', tn.killXpPerTier * tier * 0.5);
+        if (stance === 'defence') {
+          RS.Skills.addXp('ranged', base * 0.35);
+          RS.Skills.addXp('defence', base * 0.90 + killDefBonus);
+        } else if (stance === 'attack') {
+          RS.Skills.addXp('ranged', base * 1.05);
+          if (killDefBonus) RS.Skills.addXp('defence', killDefBonus * 0.5);
+        } else {
+          RS.Skills.addXp('ranged', base * 0.68);
+          RS.Skills.addXp('defence', base * 0.42 + killDefBonus * 0.5);
+        }
+        RS.Skills.addXp('hitpoints', base * 0.35);
       } else {
         RS.Skills.addXp(skillId, base);
       }

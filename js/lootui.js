@@ -229,13 +229,21 @@
     return isLootOpen() || isLoreOpen();
   }
 
+  function lockBadgeHtml(def) {
+    const EQ = RS.Equipment;
+    if (!EQ || !def || !EQ.slotOf(def) || EQ.meetsReq(def, RS.Skills.level)) return '';
+    const txt = EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : 'LOCKED';
+    const reason = EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : 'Skill requirement not met';
+    return ' <span class="lr-lock" title="' + reason + '">' + RS.Icons.svg('lock') + '<span>' + txt + '</span></span>';
+  }
+
   function rowHtml(def, count, opts) {
     opts = opts || {};
-    const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
-    let html = '<div class="loot-row r-' + def.rarity + '">' +
+    const badge = opts.showLock ? lockBadgeHtml(def) : '';
+    let html = '<div class="loot-row r-' + def.rarity + (badge ? ' req-lock' : '') + '">' +
       '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
       '<div class="lr-info">' +
-        '<div class="lr-name">' + def.name + '</div>' +
+        '<div class="lr-name">' + def.name + badge + '</div>' +
         '<div class="lr-meta">' + opts.meta + '</div>' +
       '</div>';
     if (opts.buttons) html += '<div class="lr-actions">' + opts.buttons + '</div>';
@@ -288,10 +296,11 @@
           const blocked = fit <= 0;
           const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
           const btnLabel = blocked ? 'FULL' : (fit < st.count ? 'TAKE ' + fit : 'TAKE');
-          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + '" data-take="' + i + '">' +
+          const badge = lockBadgeHtml(def);
+          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '" data-take="' + i + '">' +
             '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
             '<div class="lr-info">' +
-              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span></div>' +
+              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + badge + '</div>' +
               '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
               (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
             '</div>' +
@@ -356,13 +365,16 @@
           const gearSlot = EQ ? EQ.slotOf(def) : null;
           if (gearSlot) {
             const reqOk = EQ.meetsReq(def, RS.Skills.level);
-            const title = reqOk ? '' : ' title="Skill requirement not met"';
-            btns += '<button class="lr-btn gold" type="button" data-act="equip" data-i="' + i + '"' + (reqOk ? '' : ' disabled') + title + '>EQUIP</button>';
+            const badge = !reqOk && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+            const reason = !reqOk && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
+            const title = reqOk ? '' : ' title="' + reason + '"';
+            btns += '<button class="lr-btn ' + (reqOk ? 'gold' : 'locked') + '" type="button" data-act="equip" data-i="' + i + '"' + title + '>' + (reqOk ? 'EQUIP' : (badge || 'LOCKED')) + '</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
           html += rowHtml(def, st.count, {
             meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + ' · ' + Items.summary(def),
             buttons: btns,
+            showLock: true,
           });
         }
       }

@@ -84,42 +84,49 @@
       ['coins', 24], ['scrap_metal', 28], ['wiring', 20], ['ore', 11], ['biogel', 11],
       ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['mana_potion', 7],
       ['ether', 8], ['circuit', 4], ['medkit', 3], ['scimitar', 2.5],
-      // bronze & starter-grade gear
-      ['bronze_helm', 2.2], ['bronze_platebody', 2.0], ['bronze_platelegs', 2.0], ['bronze_shield', 2.0],
-      ['bronze_gauntlets', 1.8], ['bronze_boots', 1.8], ['bronze_blade', 2.4],
-      ['mystic_hood', 1.8], ['mystic_robe', 1.6], ['mystic_boots', 1.6], ['mystic_staff', 1.8],
-      ['leather_coif', 1.8], ['leather_jerkin', 1.6], ['leather_chaps', 1.6], ['leather_boots', 1.6],
-      ['wood_bow', 1.8], ['wood_arrows', 2.4], ['traveler_cape', 1.8],
+      // bronze & starter-grade gear (immediately wearable at Lv 1)
+      ['bronze_helm', 2.6], ['bronze_platebody', 2.4], ['bronze_platelegs', 2.4], ['bronze_shield', 2.4],
+      ['bronze_gauntlets', 2.2], ['bronze_boots', 2.2], ['bronze_blade', 2.8],
+      ['mystic_hood', 2.2], ['mystic_robe', 2.0], ['mystic_boots', 2.0], ['mystic_staff', 2.2],
+      ['leather_coif', 2.2], ['leather_jerkin', 2.0], ['leather_chaps', 2.0], ['leather_boots', 2.0],
+      ['wood_bow', 2.2], ['wood_arrows', 2.6], ['traveler_cape', 2.0],
+      // occasional aspirational Lv 3 iron upgrades in early zones
+      ['iron_blade', 0.55], ['iron_helm', 0.45], ['iron_platebody', 0.40], ['iron_shield', 0.45],
+      ['scout_cape', 0.40], ['amulet_power', 0.40],
     ],
     2: [
       ['coins', 16], ['wiring', 14], ['ore', 13], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
       ['circuit', 11], ['coolant', 6], ['rune_storm', 6], ['mana_potion', 8], ['greater_mana', 4],
       ['bandage', 8], ['medkit', 9], ['stim', 3],
       ['vest', 4], ['rig', 2], ['wand', 3], ['sword', 3], ['scimitar', 2.4], ['shortbow', 2.6], ['orb', 2],
-      // iron & arcane gear
-      ['iron_helm', 2.2], ['iron_platebody', 2.0], ['iron_platelegs', 2.0], ['iron_shield', 2.0],
-      ['iron_gauntlets', 1.8], ['iron_boots', 1.8], ['iron_blade', 2.2], ['iron_arrows', 1.8],
-      ['arcane_hood', 1.8], ['arcane_robe', 1.6], ['arcane_robelegs', 1.6], ['arcane_wand', 1.8],
-      ['studded_coif', 1.8], ['studded_jerkin', 1.6], ['studded_chaps', 1.6], ['hunter_bow', 1.6],
-      ['scout_cape', 1.6], ['amulet_power', 1.8], ['ring_luck', 1.6], ['ring_sage', 1.0], ['ring_hawk', 1.0],
+      // iron gear (Lv 3 — core early-mid progression)
+      ['iron_helm', 2.6], ['iron_platebody', 2.4], ['iron_platelegs', 2.4], ['iron_shield', 2.4],
+      ['iron_gauntlets', 2.1], ['iron_boots', 2.1], ['iron_blade', 2.6], ['iron_arrows', 2.0],
+      ['scout_cape', 1.8], ['amulet_power', 2.0], ['ring_luck', 1.8],
+      // steel / arcane / studded (Lv 6–7 — aspirational upgrades in tier 2)
+      ['steel_helm', 0.9], ['steel_platebody', 0.8], ['steel_blade', 0.9], ['steel_shield', 0.8],
+      ['arcane_hood', 1.2], ['arcane_robe', 1.1], ['arcane_robelegs', 1.1], ['arcane_wand', 1.2],
+      ['studded_coif', 1.2], ['studded_jerkin', 1.1], ['studded_chaps', 1.1], ['hunter_bow', 1.2],
+      ['ring_sage', 0.8], ['ring_hawk', 0.8],
     ],
     3: [
       ['coins', 12], ['circuit', 16], ['coolant', 14], ['rare_core', 12], ['ether', 6],
       ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5],
       ['plates', 3], ['exo', 1.5], ['titan', 0.5],
       ['staff', 3.4], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 2.0], ['orb_thunder', 1.6], ['bandage', 5],
-      // steel / mithril / lunar gear
-      ['steel_helm', 1.6], ['steel_platebody', 1.4], ['steel_platelegs', 1.4], ['steel_shield', 1.4],
-      ['steel_gauntlets', 1.2], ['steel_boots', 1.2], ['steel_blade', 1.6],
-      ['mithril_helm', 1.4], ['mithril_platebody', 1.2], ['mithril_platelegs', 1.2], ['mithril_shield', 1.2], ['mithril_blade', 1.2],
-      ['lunar_hood', 1.4], ['lunar_robe', 1.2], ['lunar_robelegs', 1.2], ['lunar_orb', 1.1], ['lunar_gloves', 1.0],
-      ['dragonhide_coif', 1.4], ['dragonhide_jerkin', 1.2], ['dragonhide_chaps', 1.2], ['dragonhide_bow', 1.0],
-      ['warden_cape', 1.0], ['amulet_glory', 1.0], ['amulet_arcane', 1.0], ['ring_might', 1.0],
-      ['ring_sage', 1.0], ['ring_hawk', 1.0], ['ring_ward', 0.8],
+      // steel (Lv 6) & mithril (Lv 12) core mid-zone gear
+      ['steel_helm', 2.1], ['steel_platebody', 1.9], ['steel_platelegs', 1.9], ['steel_shield', 1.9],
+      ['steel_gauntlets', 1.6], ['steel_boots', 1.6], ['steel_blade', 2.1],
+      ['mithril_helm', 1.6], ['mithril_platebody', 1.4], ['mithril_platelegs', 1.4], ['mithril_shield', 1.4], ['mithril_blade', 1.5],
+      // lunar / dragonhide (Lv 18) aspirational mid-late gear
+      ['lunar_hood', 1.0], ['lunar_robe', 0.9], ['lunar_robelegs', 0.9], ['lunar_orb', 0.9], ['lunar_gloves', 0.8],
+      ['dragonhide_coif', 1.0], ['dragonhide_jerkin', 0.9], ['dragonhide_chaps', 0.9], ['dragonhide_bow', 0.9],
+      ['warden_cape', 1.2], ['amulet_glory', 1.0], ['amulet_arcane', 0.8], ['ring_might', 1.1],
+      ['ring_sage', 0.9], ['ring_hawk', 0.9], ['ring_ward', 0.6],
       // set pieces start to appear in the deep
-      ['emberforge_helm', 0.35], ['emberforge_platebody', 0.35], ['emberforge_gauntlets', 0.30],
-      ['astral_concord_hood', 0.25], ['astral_concord_robe', 0.25],
-      ['silverwood_coif', 0.30], ['silverwood_bracers', 0.30],
+      ['emberforge_helm', 0.30], ['emberforge_platebody', 0.30], ['emberforge_gauntlets', 0.25],
+      ['astral_concord_hood', 0.20], ['astral_concord_robe', 0.20],
+      ['silverwood_coif', 0.25], ['silverwood_bracers', 0.25],
     ],
     4: [
       ['coins', 9], ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],

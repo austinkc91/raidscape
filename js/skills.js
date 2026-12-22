@@ -206,8 +206,8 @@
 
   // XP tuning (also handy for tuning / tests).
   const TUNING = {
-    damageXp: 2,
-    killXpPerTier: 20,
+    damageXp: 2.8,
+    killXpPerTier: 30,
     scavengeXpBase: 12,
     scavengeXpPerTier: 8,
     dropXpBase: 8,
