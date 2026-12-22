@@ -1118,6 +1118,7 @@
       moved: false,
       lastX: 0,
       lastY: 0,
+      minZoom: 1.0,
       pinching: false,
       pinchDist: 0,
       pinchZoom: 1,
@@ -1135,10 +1136,26 @@
       state.panY = clamp(state.panY, -maxY, maxY);
     }
 
-    function setBaseRect(x, y, w, h, stageW, stageH) {
+    function setBaseRect(x, y, w, h, stageW, stageH, minZoom) {
       state.baseRect = { x: x, y: y, w: w, h: h };
       state.stageW = stageW;
       state.stageH = stageH;
+      if (typeof minZoom === 'number' && minZoom > 0) {
+        state.minZoom = Math.min(1, minZoom);
+        if (state.zoom < state.minZoom) state.zoom = state.minZoom;
+      }
+      clampPan();
+    }
+
+    function canPan() {
+      const zw = state.baseRect.w * state.zoom, zh = state.baseRect.h * state.zoom;
+      return zw > state.stageW + 1 || zh > state.stageH + 1;
+    }
+
+    // Pan so the point (sx, sy), given in unzoomed base-rect stage coords, is centred.
+    function centerOn(sx, sy) {
+      state.panX = state.stageW * 0.5 - sx;
+      state.panY = state.stageH * 0.5 - sy;
       clampPan();
     }
 
@@ -1153,7 +1170,7 @@
 
     function zoomAt(factor, pivotX, pivotY) {
       const oldZ = state.zoom;
-      const newZ = clamp(oldZ * factor, MIN_Z, MAX_Z);
+      const newZ = clamp(oldZ * factor, Math.min(MIN_Z, state.minZoom), MAX_Z);
       if (Math.abs(newZ - oldZ) < 0.001) return;
       const b = state.baseRect;
       const cx = b.x + b.w * 0.5 + state.panX;
@@ -1162,7 +1179,8 @@
       state.panX = (cx - pivotX) * ratio + pivotX - (b.x + b.w * 0.5);
       state.panY = (cy - pivotY) * ratio + pivotY - (b.y + b.h * 0.5);
       state.zoom = newZ;
-      if (newZ <= 1.01) { state.zoom = 1; state.panX = 0; state.panY = 0; }
+      if (newZ <= 1.01 && newZ >= 0.99) { state.zoom = 1; }
+      if (!canPan()) { state.panX = 0; state.panY = 0; }
       clampPan();
       if (state.onChange) state.onChange();
     }
@@ -1194,7 +1212,7 @@
         state.moved = false;
         state.lastX = e.clientX;
         state.lastY = e.clientY;
-        if (state.zoom > 1.01) canvasEl.style.cursor = 'grabbing';
+        if (canPan()) canvasEl.style.cursor = 'grabbing';
       });
 
       window.addEventListener('mousemove', function (e) {
@@ -1202,7 +1220,7 @@
         const dx = e.clientX - state.lastX;
         const dy = e.clientY - state.lastY;
         if (Math.hypot(dx, dy) > 4) state.moved = true;
-        if (state.zoom > 1.01) {
+        if (canPan()) {
           state.panX += dx;
           state.panY += dy;
           clampPan();
@@ -1215,7 +1233,7 @@
       window.addEventListener('mouseup', function () {
         if (!state.dragging) return;
         state.dragging = false;
-        canvasEl.style.cursor = state.zoom > 1.01 ? 'grab' : '';
+        canvasEl.style.cursor = canPan() ? 'grab' : '';
       });
 
       canvasEl.addEventListener('dblclick', function (e) {
@@ -1257,9 +1275,9 @@
           const cr = canvasEl.getBoundingClientRect();
           const midX = (t0.clientX + t1.clientX) * 0.5 - cr.left;
           const midY = (t0.clientY + t1.clientY) * 0.5 - cr.top;
-          const targetZ = clamp(state.pinchZoom * (dist / state.pinchDist), MIN_Z, MAX_Z);
+          const targetZ = clamp(state.pinchZoom * (dist / state.pinchDist), Math.min(MIN_Z, state.minZoom), MAX_Z);
           zoomAt(targetZ / state.zoom, midX, midY);
-        } else if (state.dragging && e.touches.length === 1 && state.zoom > 1.01) {
+        } else if (state.dragging && e.touches.length === 1 && canPan()) {
           e.preventDefault();
           const dx = e.touches[0].clientX - state.lastX;
           const dy = e.touches[0].clientY - state.lastY;
@@ -1317,6 +1335,7 @@
       reset: reset,
       bind: bind,
       updateReadout: updateReadout,
+      centerOn: centerOn,
       wasDragged: function () { return state.moved; },
       clearDragged: function () { state.moved = false; },
     };
