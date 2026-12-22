@@ -291,6 +291,7 @@
     'js/worldlife.js',
     'js/juice.js',
     'js/raiders.js',
+  'js/mounts.js',
     'js/gravestone.js',
     'js/front.js',
     'js/main.js',

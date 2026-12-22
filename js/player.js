@@ -255,6 +255,7 @@
     this.hitDirT = 1.2;
     this.hitAnimT = hpDamage > 0 ? 0.222 : 0;
     if (hpDamage > 0) {
+      if (RS.Mounts && RS.Mounts.onPlayerHit) RS.Mounts.onPlayerHit(this, hpDamage);
       this.hp = Math.max(0, this.hp - hpDamage);
       RS.Audio.hurt();
       if (RS.Skills) {
@@ -291,6 +292,7 @@
 
   // Trigger a one-shot wizard animation strip ('cast' or 'melee').
   Player.prototype.playAnim = function (name, dur) {
+    if (RS.Mounts && RS.Mounts.onPlayerAction) RS.Mounts.onPlayerAction();
     this.actionAnim = name;
     this.actionDur = dur || 0.44;
     this.actionT = this.actionDur;
@@ -436,7 +438,8 @@
     }
     const chillMul = this.chillT > 0 ? 0.65 : 1;
     const gearMove = 1 + Math.min(0.35, (this.gearStats && this.gearStats.moveSpeedMul) || 0);
-    const maxSpeed = CFG.player.speed * terrainMul * gearMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1);
+    const mountMul = (RS.Mounts && RS.Mounts.getSpeedMul) ? RS.Mounts.getSpeedMul(this, hasInput, wantSprint, dt) : 1;
+    const maxSpeed = CFG.player.speed * terrainMul * gearMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * mountMul;
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);

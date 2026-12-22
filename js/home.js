@@ -222,6 +222,7 @@
     if (el.stashScroll) el.stashScroll.addEventListener('scroll', hideCompare);
     window.addEventListener('resize', hideCompare);
     el.loadoutBody.addEventListener('click', function (e) {
+      if (RS.Mounts && RS.Mounts.handleStablesClick && RS.Mounts.handleStablesClick(e, renderAll)) return;
       if (RS.Gravestone && RS.Gravestone.handleHomeClick && RS.Gravestone.handleHomeClick(e, renderAll, showCampToast)) {
         return;
       }
@@ -1594,7 +1595,7 @@
 
   function renderLoadout() {
     const cur = lo();
-    el.loadoutBody.innerHTML = loadoutHtml(cur);
+    el.loadoutBody.innerHTML = loadoutHtml(cur) + (RS.Mounts && RS.Mounts.renderStablesHtml ? RS.Mounts.renderStablesHtml() : '');
     renderDock(cur);
   }
 
