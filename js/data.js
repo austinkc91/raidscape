@@ -655,6 +655,7 @@
       'props/town-stall-goods':   { hw: 77, hd: 56 },
       'props/town-well':          { r: 62 },
       'props/town-fountain':      { r: 72 },
+      'props/landmark-fountain':  { r: 78 },
       'props/town-lamppost':      { r: 12 },
       'props/town-bench':         { hw: 52, hd: 21 },
       'props/castle-keep':        { hw: 215, hd: 185 },
@@ -817,7 +818,7 @@
         { dir: 'south', cx: 0, half: 120, gatehouse: true },
         { dir: 'north', cx: 0, half: 100 },
       ],
-      fountain: { key: 'props/town-fountain', x: 0, y: 40 },
+      fountain: { key: 'props/landmark-fountain', x: 0, y: 40 },
       campfire: { x: 180, y: 185, scale: 0.4 },
       buildings: [
         { key: 'props/castle-keep',      x: 0,    y: -500, face: 'south', scale: 1.0 },
@@ -917,7 +918,7 @@
       gates: [
         { dir: 'south', cx: 0, half: 112 },
       ],
-      fountain: { key: 'props/town-fountain', x: 0, y: 45 },
+      fountain: { key: 'props/landmark-fountain', x: 0, y: 45 },
       campfire: { x: -185, y: 120, scale: 0.38 },
       buildings: [
         { key: 'props/grand-abbey',        x: -145, y: -425, face: 'south', scale: 1.0 },
@@ -1331,6 +1332,12 @@
     { id: 'fire_frostpeak', kind: 'signal_fire', name: 'Frostpeak Signal Fire', x: 15930, y: 3570, clearR: 180 },
     { id: 'fire_silverwater', kind: 'signal_fire', name: 'Silverwater Signal Fire', x: 17883, y: 15274, clearR: 180 },
     { id: 'fire_mirefen', kind: 'signal_fire', name: 'Mirefen Signal Fire', x: 7933, y: 13182, clearR: 180 },
+    { id: 'windmill_millhill', kind: 'windmill', name: 'Millhill Windmill', x: 11250, y: 7450, clearR: 250,
+      trail: [[11750, 7750], [11500, 7600], [11250, 7450]] },
+    { id: 'abbey_ruin_dusk', kind: 'abbey_ruin', name: 'Shattered Abbey Arch', x: 18450, y: 10300, clearR: 260,
+      trail: [[18950, 10600], [18700, 10450], [18450, 10300]] },
+    { id: 'lighthouse_silverwater', kind: 'lighthouse', name: 'Silverwater Point Lighthouse', x: 19980, y: 14450, clearR: 240,
+      trail: [[19550, 14950], [19820, 14700], [19980, 14450]] },
   ];
 
   // Signpost-style crossroads markers where lanes fork. Each is a tinted
