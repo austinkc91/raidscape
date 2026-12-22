@@ -80,6 +80,8 @@
         self.healPressed = true;
       } else if (e.code === 'KeyI' && !e.repeat) {
         self.packPressed = true;
+      } else if (e.code === 'KeyM' && !e.repeat) {
+        if (RS.Mounts && RS.Mounts.toggleMount) RS.Mounts.toggleMount();
       } else if (e.code === 'KeyP' && !e.repeat) {
         self.prayerPressed = true;
       } else if (e.code === 'Digit1' && !e.repeat) {
