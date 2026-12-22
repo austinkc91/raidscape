@@ -16594,11 +16594,17 @@
             im.setColorAt(ci, _col);
           }
         }
-        if (fxNear && (con.glintRank || 0) >= 1) {
-          const rar = RS.RARITY[RS.RARITY_ORDER[con.glintRank]] || RS.RARITY.uncommon;
-          const pulse = 0.5 + 0.5 * Math.sin(time * 2.7 + (con.seed || 0) * 0.05);
-          this.pushGlow(con.x, h + 2.2, con.y, 34 + con.glintRank * 9, rar.color, 0.18 + 0.1 * pulse);
-          this.pushGlint(con.x, h + 44 + 4 * pulse, con.y, 3.4 + 2.2 * pulse + con.glintRank * 0.6, rar.color, 1.0 + 0.35 * pulse);
+        if (fxNear) {
+          const lv = RS.LootVis;
+          const allowBeam = !(lv && lv.shouldDrawBeam && !lv.shouldDrawBeam(con));
+          const sum = (lv && lv.containerSummary) ? lv.containerSummary(con) : null;
+          const effRank = sum ? (sum.pass ? sum.bestRank : -1) : (con.glintRank || 0);
+          if (allowBeam && effRank >= 1) {
+            const rar = RS.RARITY[RS.RARITY_ORDER[effRank]] || RS.RARITY.uncommon;
+            const pulse = 0.5 + 0.5 * Math.sin(time * 2.7 + (con.seed || 0) * 0.05);
+            this.pushGlow(con.x, h + 2.2, con.y, 34 + effRank * 9, rar.color, 0.18 + 0.1 * pulse);
+            this.pushGlint(con.x, h + 44 + 4 * pulse, con.y, 3.4 + 2.2 * pulse + effRank * 0.6, rar.color, 1.0 + 0.35 * pulse);
+          }
         }
         // Boss spoils piles get a larger golden glow, rotating ring, halo,
         // bright glint and drifting motes so they read as the dungeon prize.
@@ -18715,6 +18721,7 @@
       this._updateEffects('title', opts, time, dt);
     } else {
       this._updatePlayer(opts.player, time);
+      if (RS.Collection && RS.Collection.syncPet3D) RS.Collection.syncPet3D(this, time);
       this._updateEnemies(opts.combat, time);
       this._updateContainers(opts.lootSys, time, dt);
       this._updateEffects('raid', opts, time, dt);

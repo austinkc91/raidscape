@@ -263,6 +263,8 @@
     state.lastLairAnnouncedId = null;
     state.lastLairAnnounceT = -10;
     if (raid.initExpedition) raid.initExpedition(world, combat, lootSys, seed);
+    api.world = world; api.combat = combat; api.lootSys = lootSys; api.player = player; api.raid = raid;
+    if (RS.LootVis && RS.LootVis.resetRaid) RS.LootVis.resetRaid();
     if (RS.Discovery) {
       RS.Discovery.onAward = function (entry) {
         if (raid && raid.onPlaceDiscovered) raid.onPlaceDiscovered(entry, player);
@@ -387,6 +389,9 @@
     }
     if (RS.Mounts && RS.Mounts.startRaid) {
       RS.Mounts.startRaid({ world: world, player: player, raid: raid });
+    }
+    if (RS.Collection && RS.Collection.startRaid) {
+      RS.Collection.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     if (RS.Gravestone && RS.Gravestone.startRaid) {
       RS.Gravestone.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
@@ -732,6 +737,7 @@
     if (RS.Raiders && RS.Raiders.stopRaid) RS.Raiders.stopRaid(outcome);
     if (RS.Followers && RS.Followers.stopRaid) RS.Followers.stopRaid(outcome);
     if (RS.Mounts && RS.Mounts.stopRaid) RS.Mounts.stopRaid(raid ? raid.outcome : null);
+    if (RS.Collection && RS.Collection.stopRaid) RS.Collection.stopRaid();
     if (RS.Gravestone && RS.Gravestone.stopRaid) RS.Gravestone.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
@@ -876,6 +882,9 @@
     else RS.Audio.mia();
     // The raid is frozen on the result screen; hold the wizard in a fallen
     // death-strip pose so the frozen frame reads clearly behind the summary.
+    if (outcome === 'killed' && player && RS.LootVis && RS.LootVis.recordDeath) {
+      RS.LootVis.recordDeath(world && world.regionId, player.x, player.y, { lostValue: (summary && summary.lostValue) || 0 });
+    }
     if (outcome === 'killed' && player && !player.alive) {
       player.deathT = Math.max(player.deathT, 0.5);
     }
@@ -910,6 +919,7 @@
   }
 
   function updateRaid(dt) {
+    if (RS.LootVis && RS.LootVis.update && raid && raid.state === 'active') RS.LootVis.update(dt, raid, player, combat, world);
     if (raid.state !== 'active') {
       finishRaid();
       return;
@@ -960,6 +970,7 @@
               state.lastBiomeAnnouncedId = biome.id;
               state.lastBiomeAnnounceT = state.time;
               biomeDisc = RS.Discovery ? RS.Discovery.discoverBiome(world, biome) : null;
+              if (RS.Collection && RS.Collection.onVisitBiome) RS.Collection.onVisitBiome(biome.id);
               RS.UI.showRegionBanner(biome, biome.hint || null, 5.5, biomeDisc);
               RS.Render.spawnFloat(biome.name.toUpperCase(), player.x, player.y - 52, biome.labelColor || '#ffe066', 18);
               if (biomeDisc) {
@@ -1119,6 +1130,9 @@
         if (RS.Mounts && RS.Mounts.update) {
           RS.Mounts.update(dt, { world: world, player: player, raid: raid });
         }
+        if (RS.Collection && RS.Collection.update) {
+          RS.Collection.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
         if (RS.Gravestone && RS.Gravestone.update) {
           RS.Gravestone.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
@@ -1226,6 +1240,7 @@
       RS.Render.drawParticles(ctx, state.time);
       if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
       if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
+      if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
       if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
       RS.Render.drawFloats(ctx, zoom);
 
@@ -1241,6 +1256,7 @@
       if (RS.Raiders && RS.Raiders.drawWorldMarkers) RS.Raiders.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Followers && RS.Followers.draw2D) RS.Followers.draw2D(ctx, W, H, camera, state.time);
       if (RS.Mounts && RS.Mounts.drawWorldMarkers) RS.Mounts.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Collection && RS.Collection.drawWorldMarkers) RS.Collection.drawWorldMarkers(ctx, W, H, camera, state.time);
     if (RS.Gravestone && RS.Gravestone.drawWorldMarkers) RS.Gravestone.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
       if (RS.Wilderness && RS.Wilderness.drawWorldMarkers) RS.Wilderness.drawWorldMarkers(ctx, W, H, camera, state.time);
@@ -1311,6 +1327,7 @@
     if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
     RS.Render.drawFloats(ctx, zoom);
     ctx.restore();
+    if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
 
     const px = player.x * zoom + ox, py = player.y * zoom + oy;
     fogLights.length = 0;
@@ -1576,6 +1593,7 @@
       }
     });
 
+    if (RS.LootVis && RS.LootVis.init) RS.LootVis.init();
     RS.UI.updateTitleCareer();
     RS.UI.showScreen('title');
 

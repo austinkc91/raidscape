@@ -1460,6 +1460,9 @@ kbd{
 .sk-ul-ico svg{width:12px;height:12px;display:block}
 
 /* ---------- Base layout with 4 panels (loadout / stash / craft / skills) ---------- */
+.base-tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.base-tabs::-webkit-scrollbar{display:none}
+.base-tab{flex:0 0 auto}
 @media (min-width:1240px){
   .base-tabs{display:flex}
   .base[data-tab] #panel-loadout,
@@ -1467,6 +1470,9 @@ kbd{
   .base[data-tab] #panel-craft,
   .base[data-tab] #panel-skills{display:flex}
   .base[data-tab] #panel-bosses,
+  .base[data-tab] #panel-log,
+  .base[data-tab] #panel-market{display:none}
+
   .base[data-tab] #panel-bestiary{display:none}
   .base[data-tab] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-loadout,
@@ -1483,12 +1489,16 @@ kbd{
   .base[data-tab="bestiary"] #panel-bestiary{display:flex;grid-column:1 / -1}
   .base[data-tab="bosses"] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-bosses{display:flex;grid-column:1 / -1}
-  .base[data-tab="enchant"] #panel-loadout,
-  .base[data-tab="enchant"] #panel-stash,
-  .base[data-tab="enchant"] #panel-craft,
-  .base[data-tab="enchant"] #panel-skills,
-  .base[data-tab="enchant"] #panel-bosses{display:none}
-  .base[data-tab="enchant"] #panel-enchant{display:flex;grid-column:1 / -1}
+  .base[data-tab="log"] #panel-loadout,
+  .base[data-tab="log"] #panel-stash,
+  .base[data-tab="log"] #panel-craft,
+  .base[data-tab="log"] #panel-skills{display:none}
+  .base[data-tab="log"] #panel-log{display:flex;grid-column:1 / -1}
+  .base[data-tab="market"] #panel-loadout,
+  .base[data-tab="market"] #panel-stash,
+  .base[data-tab="market"] #panel-craft,
+  .base[data-tab="market"] #panel-skills{display:none}
+  .base[data-tab="market"] #panel-market{display:flex;grid-column:1 / -1}
 }
 @media (max-width:1239px){
   .base-tabs{display:flex}
@@ -1496,18 +1506,28 @@ kbd{
   .base[data-tab="loadout"] #panel-stash,
   .base[data-tab="loadout"] #panel-craft,
   .base[data-tab="loadout"] #panel-skills,
-  .base[data-tab="loadout"] #panel-bosses{display:none}
+  .base[data-tab="loadout"] #panel-bosses,
+  .base[data-tab="loadout"] #panel-log,
+  .base[data-tab="loadout"] #panel-market{display:none}
   .base[data-tab="stash"] #panel-loadout,
   .base[data-tab="stash"] #panel-craft,
   .base[data-tab="stash"] #panel-skills,
-  .base[data-tab="stash"] #panel-bosses{display:none}
+  .base[data-tab="stash"] #panel-bosses,
+  .base[data-tab="stash"] #panel-log,
+  .base[data-tab="stash"] #panel-market{display:none}
   .base[data-tab="craft"] #panel-loadout,
   .base[data-tab="craft"] #panel-stash,
   .base[data-tab="craft"] #panel-skills,
-  .base[data-tab="craft"] #panel-bosses{display:none}
+  .base[data-tab="craft"] #panel-bosses,
+  .base[data-tab="craft"] #panel-log,
+  .base[data-tab="craft"] #panel-market{display:none}
   .base[data-tab="skills"] #panel-loadout,
   .base[data-tab="skills"] #panel-stash,
   .base[data-tab="skills"] #panel-craft,
+  .base[data-tab="skills"] #panel-bosses,
+  .base[data-tab="skills"] #panel-log,
+  .base[data-tab="skills"] #panel-market{display:none}
+
   .base[data-tab="skills"] #panel-bosses{display:none}
   .base[data-tab="loadout"] #panel-bestiary,
   .base[data-tab="stash"] #panel-bestiary,
@@ -1524,16 +1544,20 @@ kbd{
   .base[data-tab="bestiary"] #panel-skills,
   .base[data-tab="bestiary"] #panel-bosses{display:none}
   .base[data-tab="bosses"] #panel-skills,
-  .base[data-tab="bosses"] #panel-enchant{display:none}
-  .base[data-tab="loadout"] #panel-enchant,
-  .base[data-tab="stash"] #panel-enchant,
-  .base[data-tab="craft"] #panel-enchant,
-  .base[data-tab="skills"] #panel-enchant{display:none}
-  .base[data-tab="enchant"] #panel-loadout,
-  .base[data-tab="enchant"] #panel-stash,
-  .base[data-tab="enchant"] #panel-craft,
-  .base[data-tab="enchant"] #panel-skills,
-  .base[data-tab="enchant"] #panel-bosses{display:none}
+  .base[data-tab="bosses"] #panel-log,
+  .base[data-tab="bosses"] #panel-market{display:none}
+  .base[data-tab="log"] #panel-loadout,
+  .base[data-tab="log"] #panel-stash,
+  .base[data-tab="log"] #panel-craft,
+  .base[data-tab="log"] #panel-skills,
+  .base[data-tab="log"] #panel-bosses,
+  .base[data-tab="log"] #panel-market{display:none}
+  .base[data-tab="market"] #panel-loadout,
+  .base[data-tab="market"] #panel-stash,
+  .base[data-tab="market"] #panel-craft,
+  .base[data-tab="market"] #panel-skills,
+  .base[data-tab="market"] #panel-bosses,
+  .base[data-tab="market"] #panel-log{display:none}
 }
 
 /* Boss Kill Counts & Unique Drop Log */
@@ -6076,6 +6100,246 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   border-left: 3px solid var(--mc, #c9884c);
   border-radius: 5px;
   background: rgba(28, 22, 16, 0.8);
+
+
+/* =========================================================================
+   15: Collection Log, Boss Pets, Achievement Diaries, Grand Exchange & Clues
+   ========================================================================= */
+.log-root, .market-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 18px;
+}
+.prog-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prog-subtab {
+  appearance: none;
+  border: 1px solid rgba(255, 220, 140, 0.22);
+  background: rgba(24, 20, 15, 0.85);
+  color: #cbbd9b;
+  font: 700 11px/1 var(--sans);
+  letter-spacing: 0.06em;
+  padding: 7px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.prog-subtab span {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #ffd166;
+}
+.prog-subtab.active {
+  background: linear-gradient(180deg, rgba(110, 82, 34, 0.9), rgba(62, 45, 18, 0.95));
+  border-color: #ffd166;
+  color: #fff6dc;
+}
+
+/* Collection Log split view */
+.clog-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 240px;
+}
+@media (max-width: 720px) {
+  .clog-layout {
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+.clog-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(16, 13, 10, 0.82);
+  border: 1px solid rgba(255, 215, 130, 0.16);
+  border-radius: 9px;
+  padding: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.clog-group-hdr {
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.12em;
+  color: #a99978;
+  padding: 6px 6px 3px;
+}
+.clog-cat-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e6dac0;
+  font: 600 11.5px/1.2 var(--sans);
+  padding: 6px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.clog-cat-btn:hover { background: rgba(255, 215, 130, 0.08); }
+.clog-cat-btn.active {
+  background: rgba(255, 209, 102, 0.16);
+  border-color: rgba(255, 209, 102, 0.42);
+  color: #fff6dc;
+}
+.clog-cat-btn.complete .ccb-name,
+.clog-cat-btn.complete .ccb-cnt { color: #7ff0b8; }
+.ccb-cnt {
+  font: 700 10px/1 var(--mono);
+  color: #c7b690;
+  flex: none;
+}
+.clog-main {
+  background: rgba(16, 13, 10, 0.78);
+  border: 1px solid rgba(255, 215, 130, 0.16);
+  border-radius: 9px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clog-cat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 215, 130, 0.14);
+  font-size: 13px;
+  color: #ffe8a3;
+}
+.clog-cat-head em { font-style: normal; color: #7ff0b8; font-weight: 700; }
+.clog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 7px;
+}
+.clog-slot {
+  background: rgba(24, 20, 16, 0.88);
+  border: 1px solid rgba(255, 215, 130, 0.16);
+  border-radius: 8px;
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.clog-slot.got {
+  border-color: color-mix(in srgb, var(--rc, #ffcf40) 55%, transparent);
+  background: linear-gradient(180deg, rgba(42, 34, 22, 0.9), rgba(22, 18, 13, 0.92));
+}
+.clog-slot.missing {
+  opacity: 0.44;
+  filter: grayscale(0.85);
+}
+.cs-ico {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cs-ico svg { width: 28px; height: 28px; }
+.cs-name {
+  font: 600 10.5px/1.2 var(--sans);
+  color: #f3e9d2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-cnt {
+  font: 700 10px/1 var(--mono);
+  color: var(--rc, #ffcf40);
+}
+.pet-orb-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, var(--pc, #ffcf40) 55%, rgba(0,0,0,0.4));
+  color: #161108;
+  font-size: 14px;
+  font-weight: 900;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pc, #ffcf40) 60%, transparent);
+}
+
+/* Boss Pets */
+.pets-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+.pet-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(20, 17, 13, 0.85);
+  border: 1px solid rgba(255, 220, 140, 0.16);
+  border-left: 3px solid var(--pc, #ffcf40);
+  border-radius: 9px;
+  padding: 9px 10px;
+}
+.pet-card.locked { opacity: 0.62; }
+.pet-card.active {
+  border-color: var(--pc, #ffcf40);
+  background: rgba(34, 28, 19, 0.94);
+}
+.pet-info { flex: 1; min-width: 0; }
+.pet-name { font: 700 13px/1.2 var(--sans); color: var(--pc, #ffcf40); }
+.pet-tag {
+  font: 800 9px/1 var(--mono);
+  background: rgba(109, 255, 179, 0.18);
+  color: #7ff0b8;
+  padding: 2px 5px;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+.pet-src { font: 600 10.5px/1.3 var(--sans); color: #c7b690; margin-top: 2px; }
+.pet-desc { font: 500 10.5px/1.3 var(--sans); color: #a79a80; margin-top: 2px; }
+.pet-meta { font: 700 10px/1.2 var(--mono); color: #8fe4a0; margin-top: 3px; }
+.pet-lock-lbl { font: 700 10px/1 var(--mono); color: #8c806c; }
+
+/* Achievement Diaries */
+.diaries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.diary-biome-card {
+  background: rgba(18, 15, 12, 0.85);
+  border: 1px solid rgba(255, 220, 140, 0.16);
+  border-top: 3px solid var(--dc, #ffcf40);
+  border-radius: 10px;
+  padding: 10px;
+}
+.dbc-head {
+  font: 800 13.5px/1.2 var(--sans);
+  color: var(--dc, #ffcf40);
+  margin-bottom: 8px;
+}
+.dbc-tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 7px;
+}
+.diary-tier {
+  background: rgba(26, 22, 17, 0.86);
+  border: 1px solid rgba(255, 220, 140, 0.14);
+  border-radius: 8px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -6106,9 +6370,266 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 .mt-act.active, .mt-act.craft { background: linear-gradient(180deg, #e8c468, #b5842e); color: #1a1308; border-color: #ffe9a8; }
 .mt-act.heal { background: rgba(34, 86, 56, 0.9); border-color: #7ef5b5; color: #dcffea; }
 .mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
+.diary-tier.done {
+  border-color: rgba(111, 232, 154, 0.45);
+  background: rgba(22, 36, 26, 0.86);
+}
+.diary-tier-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.dth-lbl { font: 800 10.5px/1 var(--mono); color: #ffd166; letter-spacing: 0.08em; }
+.dth-perk { font: 700 10.5px/1.2 var(--sans); color: #7ff0b8; text-align: right; }
+.diary-tasks { display: flex; flex-direction: column; gap: 3px; }
+.dt-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 11px/1.25 var(--sans);
+  color: #cbbd9b;
+}
+.dt-row.done { color: #8fe8b0; }
+.dt-check { flex: none; width: 12px; font-weight: 800; }
+.dt-txt { flex: 1; min-width: 0; }
+.dt-val { flex: none; font: 700 10px/1 var(--mono); color: #a79a80; }
+
+/* Clue Scrolls */
+.clues-wrap { display: flex; flex-direction: column; gap: 10px; }
+.clue-active-box {
+  background: rgba(26, 21, 14, 0.92);
+  border: 1px solid var(--cc, #ffcf40);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.clue-active-box.empty {
+  border-color: rgba(255, 220, 140, 0.16);
+  color: #b8ab8e;
+  font-size: 12px;
+}
+.cab-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--cc, #ffcf40); font-size: 12.5px; }
+.cab-riddle { font: italic 600 12.5px/1.35 Georgia, serif; color: #fff4d6; }
+.cab-foot { font-size: 11px; color: #b8ab8e; }
+.clue-tiers-box { display: flex; flex-direction: column; gap: 6px; }
+.clue-tier-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(20, 17, 13, 0.85);
+  border: 1px solid rgba(255, 220, 140, 0.16);
+  border-left: 3px solid var(--cc, #ffcf40);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #f3e9d2;
+}
+.clue-tier-row span { color: #a79a80; font-size: 11px; }
+.ctr-acts { display: flex; gap: 6px; }
+.clue-open-btn { border-color: rgba(255, 209, 102, 0.45); color: #ffe394; }
+.casket-last-loot {
+  background: rgba(30, 24, 14, 0.92);
+  border: 1px solid rgba(255, 209, 102, 0.4);
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+.cll-hdr { font: 800 10.5px/1 var(--mono); color: #ffd166; letter-spacing: 0.08em; margin-bottom: 6px; }
+.cll-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.casket-loot-chip {
+  font: 600 11px/1.2 var(--sans);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 220, 140, 0.1);
+  border: 1px solid rgba(255, 220, 140, 0.25);
+  color: #fff3d1;
+}
+.casket-loot-chip.unique {
+  background: rgba(255, 179, 71, 0.22);
+  border-color: #ffb347;
+  color: #ffe394;
+}
+
+/* Grand Exchange Market */
+.ge-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: rgba(20, 17, 13, 0.88);
+  border: 1px solid rgba(255, 215, 130, 0.2);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.ge-pouch {
+  display: flex;
+  flex-direction: column;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 215, 130, 0.16);
+}
+.ge-pouch span { font: 700 9.5px/1 var(--mono); color: #a79a80; letter-spacing: 0.08em; }
+.ge-pouch strong { font: 800 14px/1.2 var(--mono); color: #ffd166; }
+.ge-event { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 2px; }
+.ge-event strong { font: 700 12px/1.2 var(--sans); color: var(--ec, #ffd166); }
+.ge-event span { font: 500 11px/1.2 var(--sans); color: #c7b690; }
+.ge-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ge-mode-btns { display: flex; gap: 6px; }
+.ge-search {
+  flex: 1;
+  min-width: 150px;
+  max-width: 260px;
+  background: rgba(14, 12, 9, 0.9);
+  border: 1px solid rgba(255, 215, 130, 0.22);
+  border-radius: 7px;
+  color: #f6ecd4;
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.ge-cats { display: flex; flex-wrap: wrap; gap: 5px; }
+.ge-cat-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 215, 130, 0.18);
+  background: rgba(20, 17, 13, 0.8);
+  color: #b8ab8e;
+  font: 700 10px/1 var(--mono);
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ge-cat-btn.active { border-color: #ffd166; color: #fff4d6; background: rgba(255, 209, 102, 0.18); }
+.ge-msg {
+  font: 600 11.5px/1.25 var(--sans);
+  color: #8fe8b0;
+  background: rgba(109, 255, 179, 0.1);
+  border: 1px solid rgba(109, 255, 179, 0.28);
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+.ge-list { display: flex; flex-direction: column; gap: 6px; }
+.ge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(20, 17, 13, 0.85);
+  border: 1px solid rgba(255, 215, 130, 0.15);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.ge-ico { width: 26px; height: 26px; flex: none; }
+.ge-ico svg { width: 26px; height: 26px; }
+.ge-info { flex: 1; min-width: 0; }
+.ge-name { font: 700 12px/1.2 var(--sans); color: #f6ecd4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ge-own { font: 600 10.5px/1 var(--mono); color: #a79a80; margin-left: 4px; }
+.ge-sub { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.ge-price { font: 700 11px/1 var(--mono); color: #ffd166; }
+.ge-trend { font: 700 10px/1 var(--mono); }
+.ge-trend.up { color: #5fe0a0; }
+.ge-trend.down { color: #ff7b8a; }
+.ge-trend.flat { color: #b8ab8e; }
+.ge-spark { flex: none; opacity: 0.9; }
+.ge-acts { display: flex; gap: 4px; flex: none; }
+.ge-btn { padding: 5px 8px; font-size: 10.5px; }
+.ge-btn.buy { border-color: rgba(95, 224, 160, 0.35); color: #9cf2c6; }
+.ge-btn.all { border-color: rgba(255, 209, 102, 0.4); color: #ffe394; }
+.ge-empty { text-align: center; color: #9c8f78; padding: 18px; font-size: 12px; }
+
+/* In-Raid Clue Scroll HUD Tracker */
+.hud-clue-tracker {
+  position: fixed;
+  top: 62px;
+  left: 12px;
+  z-index: 36;
+  max-width: min(260px, 44vw);
+  background: rgba(24, 18, 11, 0.88);
+  border: 1px solid var(--cc, #ffcf40);
+  border-radius: 9px;
+  padding: 7px 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+.hud-clue-tracker.hidden { display: none; }
+.hct-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font: 800 10px/1 var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--cc, #ffcf40);
+}
+.hct-dist { color: #fff4d6; }
+.hct-riddle {
+  margin-top: 4px;
+  font: italic 600 11px/1.25 Georgia, serif;
+  color: #efe2c6;
+}
+.hct-dig {
+  margin-top: 6px;
+  width: 100%;
+  appearance: none;
+  border: 1px solid #ffd166;
+  background: linear-gradient(180deg, #b88224, #7a5212);
+  color: #fff9e6;
+  font: 800 11px/1 var(--sans);
+  letter-spacing: 0.06em;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.hct-dig.hidden { display: none; }
+
+/* Progression Toasts (Collection Log, Boss Pet, Diary, Clue) */
+.rs-prog-toasts {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  max-width: min(92vw, 380px);
+}
+.rs-prog-toast {
+  background: rgba(20, 15, 9, 0.94);
+  border: 1px solid var(--tc, #ffcf40);
+  border-left: 4px solid var(--tc, #ffcf40);
+  border-radius: 8px;
+  padding: 7px 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.rs-prog-toast.out {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+.rpt-kicker {
+  font: 800 9.5px/1 var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--tc, #ffcf40);
+}
+.rpt-msg {
+  margin-top: 2px;
+  font: 600 12px/1.25 var(--sans);
+  color: #fff6dc;
+}
 
 /* =====================================================================
 
+.base[data-tab="followers"] #panel-log, .base[data-tab="followers"] #panel-market { display: none; }
+
+/* ===================================================================== */
 
 /* ==================================================================
    iPhone Landscape (844x390 / short landscape mobile) UI Polish
@@ -6386,4 +6907,88 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 }
 
 
+/* === 23: Loot visibility, filter, ground labels & map pings === */
+.lv-settings-block{display:flex;flex-direction:column;gap:12px}
+.lv-row{display:flex;flex-direction:column;gap:8px}
+.lv-sub-row{margin-top:6px}
+.lv-seg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.lv-seg-btn{
+  padding:8px 4px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(16,23,32,.75);color:var(--faint);
+  font:700 10px/1 var(--mono);letter-spacing:.06em;cursor:pointer;
+  transition:border-color .15s,background .15s,color .15s;touch-action:manipulation;
+}
+.lv-seg-btn.on{
+  background:rgba(255,179,71,.16);border-color:var(--accent-hot);color:#fff2cc;
+}
+.lv-toggle-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.lv-chip{
+  padding:8px 9px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(16,23,32,.7);color:var(--faint);text-align:left;
+  font:700 10.5px/1.1 var(--mono);letter-spacing:.06em;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  touch-action:manipulation;
+}
+.lv-chip::after{
+  content:"OFF";font-size:9px;opacity:.65;padding:2px 5px;border-radius:4px;
+  background:rgba(255,255,255,.06);
+}
+.lv-chip.on{
+  background:rgba(95,224,160,.12);border-color:rgba(95,224,160,.55);color:#e4fff0;
+}
+.lv-chip.on::after{
+  content:"ON";opacity:1;background:rgba(95,224,160,.24);color:#8ff5be;
+}
+
+/* Compact in-raid HUD quick strip tucked beside/under minimap */
+.lv-hud-strip{
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  margin-top:4px;pointer-events:auto;
+}
+.lv-hud-btn{
+  min-height:24px;padding:3px 7px;border-radius:6px;
+  border:1px solid rgba(255,214,130,.35);background:rgba(10,14,20,.82);
+  color:#a8b8c8;font:700 9.5px/1 var(--mono);letter-spacing:.08em;
+  cursor:pointer;touch-action:manipulation;
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.lv-hud-btn.on{
+  border-color:rgba(95,224,160,.75);color:#8ff5be;background:rgba(18,36,28,.86);
+}
+.lv-hud-ping{
+  border-color:rgba(255,209,102,.6);color:#ffd166;
+}
+.lv-hud-btn:active{transform:scale(.95)}
+
+/* World Map Atlas Ping Toolbar */
+.lv-atlas-bar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px;
+  padding:6px 12px;border-top:1px solid rgba(214,182,118,.22);
+  background:rgba(14,11,7,.92);
+}
+.lv-atlas-lbl{
+  font:700 9.5px/1 var(--mono);letter-spacing:.14em;color:#cbb58a;margin-right:2px;
+}
+.lv-atlas-btn{
+  min-height:28px;padding:4px 9px;border-radius:7px;
+  border:1px solid rgba(214,182,118,.3);background:rgba(26,20,13,.88);
+  color:#d9cca8;font:700 10px/1 var(--mono);letter-spacing:.06em;
+  cursor:pointer;touch-action:manipulation;
+}
+.lv-atlas-btn.on{
+  border-color:var(--pcol,#ffd166);color:var(--pcol,#ffd166);
+  background:rgba(255,209,102,.14);box-shadow:0 0 0 1px rgba(255,209,102,.25);
+}
+.lv-atlas-clear{margin-left:auto;border-color:rgba(255,107,90,.4);color:#ff9e92}
+
+@media (max-height: 500px){
+  .lv-seg-btn{padding:6px 3px;font-size:9.5px}
+  .lv-chip{padding:6px 7px;font-size:9.5px}
+  .lv-hud-btn{min-height:22px;padding:2px 6px;font-size:9px}
+  .lv-atlas-bar{padding:4px 8px;gap:4px}
+  .lv-atlas-btn{min-height:24px;padding:3px 7px;font-size:9.5px}
+}
+
 .base[data-tab="followers"] #panel-bestiary,.base[data-tab="bestiary"] #panel-followers{display:none!important}
+
+.base[data-tab="log"] #panel-bestiary,.base[data-tab="market"] #panel-bestiary,.base[data-tab="bestiary"] #panel-log,.base[data-tab="bestiary"] #panel-market{display:none!important}

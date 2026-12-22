@@ -442,6 +442,7 @@
   }
 
   function drawLootBeams(ctx, con, time) {
+    if (RS.LootVis && RS.LootVis.shouldDrawBeam && !RS.LootVis.shouldDrawBeam(con)) return;
     const items = lootItemsOf(con);
     if (!items) return;
     const beams = [];
@@ -530,6 +531,7 @@
   }
 
   function drawLootLabels(ctx, con, time, cam, viewW, viewH, player) {
+    if (RS.LootVis && RS.LootVis.drawLootLabels) { RS.LootVis.drawLootLabels(ctx, con, player, cam, viewW, viewH); return; }
     const items = lootItemsOf(con);
     if (!items) return;
     const chosen = [];
@@ -2954,6 +2956,10 @@
       this.items.push({ id: id, count: take });
       n -= take;
     }
+    if (added > 0 && RS.Collection && RS.Collection.onItemLooted) {
+      const b = (this.player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.player.x, this.player.y) : null;
+      RS.Collection.onItemLooted(id, b ? b.id : null, added);
+    }
     return added;
   };
 
@@ -3178,6 +3184,7 @@
     }
     const xpAwarded = first ? (note.xp || 0) : 0;
     if (first && xpAwarded > 0 && RS.Skills) RS.Skills.addXp('scavenging', xpAwarded);
+    if (first && RS.Collection && RS.Collection.onLootContainer) RS.Collection.onLootContainer();
     c.read = true;
     c.state = 'opened';
     c.popT = 1;
@@ -3392,6 +3399,7 @@
     if (RS.Skills) {
       const xpPerItem = (RS.Skills.TUNING && RS.Skills.TUNING.gatherXpPerItem) || RS.Skills.TUNING.salvageXpPerItem;
       RS.Skills.addXp(skill, node.xp + added * xpPerItem);
+      if (RS.Collection && RS.Collection.onGather) RS.Collection.onGather(skill);
     }
     if (added > 0 && this.onLoot) this.onLoot('harvest');
   };
@@ -3498,6 +3506,22 @@
         RS.Render.spawnFloat('MOUNT TOKEN: ' + RS.ITEMS[mDrop].name.toUpperCase(), enemy.x, enemy.y - 64, '#ffd86b', 14);
       }
     }
+    // Achievement Diary coin drop bonus + Clue Scroll Treasure Trail drops
+    if (RS.Collection) {
+      const _dp = RS.Collection.getDiaryPerks ? RS.Collection.getDiaryPerks() : null;
+      if (_dp && _dp.coinMul > 0) {
+        for (let ci = 0; ci < items.length; ci++) {
+          if (items[ci].id === 'coins') items[ci].count = Math.max(1, Math.round(items[ci].count * (1 + _dp.coinMul)));
+        }
+      }
+      if (RS.Collection.rollClueDrop) {
+        const _clueId = RS.Collection.rollClueDrop(enemy, this.world);
+        if (_clueId && RS.ITEMS && RS.ITEMS[_clueId]) {
+          mergeStack(items, _clueId, 1);
+          RS.Render.spawnFloat('CLUE SCROLL!', enemy.x, enemy.y - 68, '#ffcf40', 14);
+        }
+      }
+    }
     // Boss unique drops & collection-log recording
     if (boss && enemy.def) {
       const uniques = enemy.def.uniqueDrops || [];
@@ -3510,6 +3534,7 @@
           if (RS.ITEMS && RS.ITEMS[picked]) {
             mergeStack(items, picked, 1);
             if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, picked, 1);
+            if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(picked, 'boss_' + enemy.type, 1);
             RS.Render.spawnFloat('UNIQUE: ' + RS.ITEMS[picked].name.toUpperCase(), enemy.x, enemy.y - 54, '#ffcf40', 15);
           }
           // Endgame raid bosses have a 25% chance to drop a second distinct unique!
@@ -3519,6 +3544,7 @@
             if (extra && RS.ITEMS && RS.ITEMS[extra]) {
               mergeStack(items, extra, 1);
               if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, extra, 1);
+              if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(extra, 'boss_' + enemy.type, 1);
             }
           }
         }
@@ -4577,15 +4603,20 @@
   // Locked chests/vaults read as amber padlock dots, hidden key stashes as
   // bright gold diamonds, and smashed barrels/crates disappear.
   LootSystem.prototype.drawMinimap = function (c, s) {
+    const showLoot = !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapLoot'));
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
+      if (!showLoot) break;
       const con = list[i];
       if (con.portal) continue;
       if (con.broken || con.state === 'empty') continue;
       const px = con.x * s, py = con.y * s;
       if (con.type === 'drop') {
-        c.fillStyle = '#ffb347';
-        c.beginPath(); c.arc(px, py, 1.9, 0, TAU); c.fill();
+        const sum = (RS.LootVis && RS.LootVis.containerSummary) ? RS.LootVis.containerSummary(con) : null;
+        if (sum && !sum.pass) continue;
+        c.fillStyle = (sum && sum.color) || '#ffb347';
+        const dr = (sum && sum.bestRank >= 3) ? 2.6 : 1.9;
+        c.beginPath(); c.arc(px, py, dr, 0, TAU); c.fill();
       } else if (con.journal) {
         // Tattered journal: pale parchment page when unread, dimmed once read.
         c.fillStyle = con.read ? '#8a7446' : '#f6dfa6';
