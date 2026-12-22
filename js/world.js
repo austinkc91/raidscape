@@ -340,6 +340,8 @@
   }
   const DENSITY_TRAILS = (RS.WorldDensity && RS.WorldDensity.EXTRA_TRAILS) || [];
   for (let i = 0; i < DENSITY_TRAILS.length; i++) BASE_PATHS.push(DENSITY_TRAILS[i]);
+  const VILLAGE_EXTRA_TRAILS = (RS.WorldVillages && RS.WorldVillages.EXTRA_TRAILS) || [];
+  for (let i = 0; i < VILLAGE_EXTRA_TRAILS.length; i++) BASE_PATHS.push(VILLAGE_EXTRA_TRAILS[i]);
   const THICKET_LIST = RS.THICKETS || [];
   const RIDGE_LIST = RS.RIDGES || [];
 
@@ -1951,6 +1953,7 @@
     const fields = this.fields || [];
     for (let i = 0; i < fields.length; i++) {
       const f = fields[i];
+      if (f.border === 'fence') continue;
       const rx = f.rx, ry = f.ry;
       const rot = f.rot || 0;
       const cs = Math.cos(rot), sn = Math.sin(rot);
@@ -2292,6 +2295,10 @@
     const villages = RS.VILLAGES || [];
     for (let i = 0; i < villages.length; i++) {
       if (inTown(villages[i], x, y, 90 + pad)) return false;
+    }
+    const wCamps = (RS.WorldVillages && RS.WorldVillages.WAYFARER_CAMPS) || [];
+    for (let i = 0; i < wCamps.length; i++) {
+      if (Math.hypot(x - wCamps[i].x, y - wCamps[i].y) < 260 + pad) return false;
     }
     const buildings = this.buildings || [];
     for (let i = 0; i < buildings.length; i++) {
@@ -2681,6 +2688,7 @@
     if (RS.WorldBiomes && RS.WorldBiomes.build) RS.WorldBiomes.build(this, seed);
     if (RS.WorldRiskLayout && RS.WorldRiskLayout.build) RS.WorldRiskLayout.build(this, seed);
     if (RS.WorldPois && RS.WorldPois.build) RS.WorldPois.build(this, seed);
+    if (RS.WorldVillages && RS.WorldVillages.build) RS.WorldVillages.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};

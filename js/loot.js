@@ -1758,6 +1758,7 @@
         }
       }
     }
+    if (RS.WorldVillages && RS.WorldVillages.seedGatherNodes) RS.WorldVillages.seedGatherNodes(world, add, spotOk);
 
     return list;
   }
