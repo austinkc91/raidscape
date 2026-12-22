@@ -121,11 +121,15 @@
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
+      mounts: { unlocked: {}, active: null, hp: {}, spiritTrees: {} },
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
       enchantments: {},
       blueprints: {},
+      followers: { activeId: null, stance: 'follow', roster: {} },
+      safePouch: { level: 1, slots: 1, pinned: [] },
+      gravestone: null,
       stash: cloneStarter(),
       loadout: starterLoadout(),
     };
@@ -150,7 +154,10 @@
   }
 
   function itemDef(id) {
-    return (typeof id === 'string' && RS.ITEMS && RS.ITEMS[id]) ? RS.ITEMS[id] : null;
+    if (typeof id !== 'string') return null;
+    if (RS.ITEMS && RS.ITEMS[id]) return RS.ITEMS[id];
+    if (RS.Sockets && RS.Sockets.ensureItemDef) return RS.Sockets.ensureItemDef(id);
+    return null;
   }
 
   // Keep only valid, positive stacks and merge duplicates. Never trusts the
@@ -528,6 +535,32 @@
         if (typeof skeys[i] === 'string' && skeys[i].length > 0 && skeys[i].length < 48 && ush[skeys[i]]) out.unlockedShrines[skeys[i]] = true;
       }
     }
+    const rm = raw.mounts && typeof raw.mounts === 'object' && !Array.isArray(raw.mounts) ? raw.mounts : null;
+    if (rm) {
+      if (rm.unlocked && typeof rm.unlocked === 'object') {
+        const uk = Object.keys(rm.unlocked);
+        for (let i = 0; i < uk.length; i++) {
+          if (typeof uk[i] === 'string' && uk[i].length > 0 && uk[i].length < 40 && rm.unlocked[uk[i]]) out.mounts.unlocked[uk[i]] = true;
+        }
+      }
+      if (typeof rm.active === 'string' && rm.active.length > 0 && rm.active.length < 40 && out.mounts.unlocked[rm.active]) {
+        out.mounts.active = rm.active;
+      }
+      if (rm.hp && typeof rm.hp === 'object') {
+        const hk = Object.keys(rm.hp);
+        for (let i = 0; i < hk.length; i++) {
+          if (typeof hk[i] === 'string' && hk[i].length > 0 && hk[i].length < 40 && typeof rm.hp[hk[i]] === 'number' && isFinite(rm.hp[hk[i]])) {
+            out.mounts.hp[hk[i]] = U.clamp(Math.round(rm.hp[hk[i]]), 0, 100);
+          }
+        }
+      }
+      if (rm.spiritTrees && typeof rm.spiritTrees === 'object') {
+        const tk = Object.keys(rm.spiritTrees);
+        for (let i = 0; i < tk.length; i++) {
+          if (typeof tk[i] === 'string' && tk[i].length > 0 && tk[i].length < 48 && rm.spiritTrees[tk[i]]) out.mounts.spiritTrees[tk[i]] = true;
+        }
+      }
+    }
 
     // Explored map (fog of war) remembered across raids, keyed by region id.
     // Each value is a packed bitmask string; junk / oversized entries are
@@ -705,6 +738,65 @@
         if (LEGACY_ID_MAP[tid]) tid = LEGACY_ID_MAP[tid];
         const lv = Math.floor(num(tmp[k], 0));
         if (lv >= 1 && lv <= 3 && itemDef(tid)) out.tempered[tid] = lv;
+      }
+    }
+
+    // Combat followers & pets (18-pets-followers, backwards-compatible).
+    const fl = raw.followers && typeof raw.followers === 'object' && !Array.isArray(raw.followers) ? raw.followers : null;
+    if (fl) {
+      const fOut = { activeId: null, stance: 'follow', roster: {} };
+      if (fl.stance === 'follow' || fl.stance === 'attack' || fl.stance === 'guard') fOut.stance = fl.stance;
+      const fr = fl.roster && typeof fl.roster === 'object' && !Array.isArray(fl.roster) ? fl.roster : {};
+      const fKeys = Object.keys(fr);
+      for (let i = 0; i < fKeys.length; i++) {
+        const fk = fKeys[i];
+        const fe = fr[fk];
+        if (typeof fk !== 'string' || !fk || fk.length >= 32 || !fe || typeof fe !== 'object') continue;
+        fOut.roster[fk] = {
+          unlocked: !!fe.unlocked,
+          level: Math.max(1, Math.min(30, Math.floor(Number(fe.level) || 1))),
+          xp: Math.max(0, Math.floor(Number(fe.xp) || 0)),
+          fallen: !!fe.fallen,
+          kills: Math.max(0, Math.floor(Number(fe.kills) || 0)),
+          weapon: Math.max(0, Math.min(5, Math.floor(Number(fe.weapon) || 0))),
+          armor: Math.max(0, Math.min(5, Math.floor(Number(fe.armor) || 0))),
+          relic: Math.max(0, Math.min(5, Math.floor(Number(fe.relic) || 0))),
+        };
+      }
+      if (typeof fl.activeId === 'string' && fOut.roster[fl.activeId] && fOut.roster[fl.activeId].unlocked) {
+        fOut.activeId = fl.activeId;
+      }
+      out.followers = fOut;
+    }
+    // Safe Pouch (1-3 protected slots) & active death gravestone (backwards-compatible).
+    const sp = raw.safePouch && typeof raw.safePouch === 'object' ? raw.safePouch : null;
+    if (sp) {
+      const lv = Math.max(1, Math.min(3, Math.floor(Number(sp.level) || 1)));
+      const pinned = [];
+      if (Array.isArray(sp.pinned)) {
+        for (let i = 0; i < sp.pinned.length && pinned.length < lv; i++) {
+          const pk = sp.pinned[i];
+          if (typeof pk === 'string' && pk && pk.length < 32 && pinned.indexOf(pk) < 0) pinned.push(pk);
+        }
+      }
+      out.safePouch = { level: lv, slots: lv, pinned: pinned };
+    }
+    const gr = raw.gravestone && typeof raw.gravestone === 'object' ? raw.gravestone : null;
+    if (gr && typeof gr.expiresAt === 'number' && isFinite(gr.expiresAt) && gr.expiresAt > Date.now()) {
+      const gItems = sanitizeStacks(gr.items);
+      if (gItems.length) {
+        out.gravestone = {
+          x: typeof gr.x === 'number' && isFinite(gr.x) ? gr.x : 0,
+          y: typeof gr.y === 'number' && isFinite(gr.y) ? gr.y : 0,
+          regionId: typeof gr.regionId === 'string' && gr.regionId ? gr.regionId : 'isle',
+          regionName: typeof gr.regionName === 'string' ? gr.regionName : '',
+          zoneName: typeof gr.zoneName === 'string' ? gr.zoneName : '',
+          items: gItems,
+          value: num(gr.value, 0),
+          createdAt: typeof gr.createdAt === 'number' && isFinite(gr.createdAt) ? gr.createdAt : Date.now(),
+          expiresAt: gr.expiresAt,
+          lootedCount: Math.max(0, Math.floor(Number(gr.lootedCount) || 0)),
+        };
       }
     }
 
@@ -1395,6 +1487,121 @@
     return out;
   }
 
+  function ensureMounts() {
+    if (!data.mounts || typeof data.mounts !== 'object') {
+      data.mounts = { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
+    }
+    if (!data.mounts.unlocked) data.mounts.unlocked = {};
+    if (!data.mounts.hp) data.mounts.hp = {};
+    if (!data.mounts.spiritTrees) data.mounts.spiritTrees = {};
+    return data.mounts;
+  }
+
+  function getMountState() {
+    const m = ensureMounts();
+    return {
+      unlocked: Object.assign({}, m.unlocked),
+      active: m.active || null,
+      hp: Object.assign({}, m.hp),
+      spiritTrees: Object.assign({}, m.spiritTrees),
+    };
+  }
+
+  function unlockMount(id) {
+    if (typeof id !== 'string' || !id) return false;
+    const m = ensureMounts();
+    m.unlocked[id] = true;
+    if (typeof m.hp[id] !== 'number') m.hp[id] = 100;
+    save();
+    return true;
+  }
+
+  function setActiveMount(id) {
+    const m = ensureMounts();
+    if (!id) { m.active = null; save(); return null; }
+    if (!m.unlocked[id]) return m.active || null;
+    m.active = id;
+    save();
+    return m.active;
+  }
+
+  function damageMount(id, amount) {
+    if (typeof id !== 'string' || !id) return 100;
+    const m = ensureMounts();
+    const cur = typeof m.hp[id] === 'number' ? m.hp[id] : 100;
+    const next = U.clamp(Math.round(cur - Math.max(0, amount || 0)), 0, 100);
+    m.hp[id] = next;
+    save();
+    return next;
+  }
+
+  function healMount(id, targetHp) {
+    if (typeof id !== 'string' || !id) return 100;
+    const m = ensureMounts();
+    m.hp[id] = U.clamp(Math.round(typeof targetHp === 'number' ? targetHp : 100), 0, 100);
+    save();
+    return m.hp[id];
+  }
+
+  function unlockSpiritTree(id) {
+    if (typeof id !== 'string' || !id) return false;
+    const m = ensureMounts();
+    if (m.spiritTrees[id]) return false;
+    m.spiritTrees[id] = true;
+    save();
+    return true;
+  }
+  function getSafePouch() {
+    if (!data.safePouch || typeof data.safePouch !== 'object') {
+      data.safePouch = { level: 1, slots: 1, pinned: [] };
+    }
+    const lv = Math.max(1, Math.min(3, Math.floor(Number(data.safePouch.level) || 1)));
+    data.safePouch.level = lv;
+    data.safePouch.slots = lv;
+    if (!Array.isArray(data.safePouch.pinned)) data.safePouch.pinned = [];
+    return data.safePouch;
+  }
+
+  function setSafePouchLevel(level) {
+    const p = getSafePouch();
+    const lv = Math.max(1, Math.min(3, Math.floor(Number(level) || 1)));
+    p.level = lv;
+    p.slots = lv;
+    if (p.pinned.length > lv) p.pinned = p.pinned.slice(0, lv);
+    save();
+    return p;
+  }
+
+  function setSafePouchPinned(list) {
+    const p = getSafePouch();
+    const out = [];
+    if (Array.isArray(list)) {
+      for (let i = 0; i < list.length && out.length < p.slots; i++) {
+        if (typeof list[i] === 'string' && list[i] && out.indexOf(list[i]) < 0) out.push(list[i]);
+      }
+    }
+    p.pinned = out;
+    save();
+    return p;
+  }
+
+  function getGravestone() {
+    if (!data.gravestone || typeof data.gravestone !== 'object') return null;
+    return data.gravestone;
+  }
+
+  function setGravestone(grave) {
+    data.gravestone = (grave && typeof grave === 'object') ? grave : null;
+    save();
+    return data.gravestone;
+  }
+
+  function clearGravestone() {
+    if (!data.gravestone) return;
+    data.gravestone = null;
+    save();
+  }
+
   RS.Save = {
     load,
     getEnchantLevel,
@@ -1403,6 +1610,18 @@
     hasBlueprint,
     learnBlueprint,
     getBlueprints,
+    getMountState,
+    unlockMount,
+    setActiveMount,
+    damageMount,
+    healMount,
+    unlockSpiritTree,
+    getSafePouch,
+    setSafePouchLevel,
+    setSafePouchPinned,
+    getGravestone,
+    setGravestone,
+    clearGravestone,
     save,
     getCombatStance,
     setCombatStance,

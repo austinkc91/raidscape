@@ -317,6 +317,26 @@
       value: 320, weight: 0.4, maxStack: 5,
       desc: 'A trapped ember-soul crystal found in the Ember Foundry and the drowned crypts. Prized by runewrights and worth a fortune in the bank.',
     },
+    mount_reins_horse: {
+      id: 'mount_reins_horse', name: 'Borderland Reins', cat: 'material', rarity: 'uncommon', icon: 'key',
+      value: 140, weight: 0.8, maxStack: 3,
+      desc: 'Leather cavalry reins. Bring to Camp Stables to unlock the Borderland Horse mount.',
+    },
+    mount_whistle_wolf: {
+      id: 'mount_whistle_wolf', name: 'Dire Wolf Whistle', cat: 'material', rarity: 'rare', icon: 'key',
+      value: 260, weight: 0.4, maxStack: 3,
+      desc: 'Bone hound-call carved by frontier trackers. Claim at Camp Stables to unlock the Timber Dire Wolf mount.',
+    },
+    mount_chitin_spider: {
+      id: 'mount_chitin_spider', name: 'Broodmother Harness', cat: 'material', rarity: 'epic', icon: 'key',
+      value: 420, weight: 1.0, maxStack: 3,
+      desc: 'Silk-bound chitin saddle. Claim at Camp Stables to unlock the Broodmother Spider mount.',
+    },
+    mount_horn_elk: {
+      id: 'mount_horn_elk', name: 'Highland Warhorn', cat: 'material', rarity: 'legendary', icon: 'key',
+      value: 680, weight: 1.0, maxStack: 3,
+      desc: 'Gilded stag warhorn dropped by mighty bosses. Claim at Camp Stables to unlock the Warhorn Highland Elk mount.',
+    },
 
     // ---- consumables (healing and mana)
     bandage: {

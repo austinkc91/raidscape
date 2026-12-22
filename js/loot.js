@@ -254,6 +254,7 @@
         mergeStack(items, b.id, rollQuantity(def, rng, tier));
       }
     }
+    if (RS.Sockets && RS.Sockets.postProcessLoot) RS.Sockets.postProcessLoot(items, tier, rng, false);
     return items;
   }
 
@@ -755,6 +756,7 @@
       }
     }
     if (!items.length) items.push({ id: 'rare_core', count: 2 });
+    if (RS.Sockets && RS.Sockets.postProcessLoot) RS.Sockets.postProcessLoot(items, 4, rng, true);
     return items;
   }
 
@@ -3476,6 +3478,13 @@
     if (keyChance > 0 && Math.random() < keyChance) {
       mergeStack(items, 'key', 1);
       enemy.dropLoot.keyDropped = true;
+    }
+    if (RS.Mounts && RS.Mounts.rollMountDrop) {
+      const mDrop = RS.Mounts.rollMountDrop(enemy);
+      if (mDrop && RS.ITEMS && RS.ITEMS[mDrop]) {
+        mergeStack(items, mDrop, 1);
+        RS.Render.spawnFloat('MOUNT TOKEN: ' + RS.ITEMS[mDrop].name.toUpperCase(), enemy.x, enemy.y - 64, '#ffd86b', 14);
+      }
     }
     // Boss unique drops & collection-log recording
     if (boss && enemy.def) {
