@@ -8114,3 +8114,11 @@ body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:
   #base #panel-skills .sk-ms-row { flex-wrap: nowrap; gap: 3px; margin-top: 1px; overflow: hidden; }
   #base #panel-skills .sk-ms-chip { font-size: 8.5px; padding: 0 5px; white-space: nowrap; }
 }
+/* Fix: stacked banners cover play — announcement banners share one compact slot
+   at the top of the play area, clear of the hero in the centre. The first-raid
+   guide card keeps its bottom spot. */
+#hud.ui-touch.ui-landscape .hint.discover,
+#hud.ui-touch.ui-landscape .hint.region{
+  top:calc(var(--safe-t) + 56px) !important;bottom:auto !important;
+}
+#hud.ui-touch.ui-landscape .hint.discover{padding:4px 10px}

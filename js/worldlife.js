@@ -340,7 +340,7 @@
       sub: String(sub || ''),
       color: color || '#ffd966',
       t: 0,
-      dur: dur || 5.2,
+      dur: Math.min(dur || 5.2, 2.6),   // keep event banners short
     };
     const el = document.getElementById('world-event-banner');
     if (el) {
