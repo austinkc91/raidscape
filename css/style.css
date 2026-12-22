@@ -5223,6 +5223,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 #base .stash-salvage-bar{
   display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap;
 }
+<<<<<<< HEAD
 #base .stash-salvage-btn{
   flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
   min-height:32px;padding:5px 9px;
@@ -5543,3 +5544,55 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .lamp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
+=======
+
+/* ---- Boss mechanics & Rare Named Monsters (25) ---- */
+.rare-whisper {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  z-index: 42;
+  max-width: min(520px, 86vw);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(16, 13, 20, 0.84);
+  border: 1px solid var(--rw-col, #ffd86b);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.52), 0 0 12px rgba(255, 216, 107, 0.18);
+  color: #f6eedc;
+  font-size: 12px;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.rare-whisper.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.rare-whisper .rw-text {
+  color: var(--rw-col, #ffd86b);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+#hud .target-bar.enraged .tb-frame {
+  border-color: rgba(255, 58, 58, 0.92);
+  box-shadow: 0 0 14px rgba(255, 42, 42, 0.55);
+}
+#hud .target-bar.enraged .tb-rank {
+  color: #ff5959;
+  font-weight: 800;
+}
+#hud .target-bar.superunique .tb-frame {
+  border-color: rgba(255, 216, 89, 0.85);
+  box-shadow: 0 0 12px rgba(255, 216, 89, 0.35);
+}
+@media (max-height: 460px) {
+  .rare-whisper {
+    top: 48px;
+    padding: 4px 11px;
+    font-size: 11px;
+  }
+}
+>>>>>>> 9b68c19 (25: Boss mechanics, telegraphed phases & rare named superuniques)

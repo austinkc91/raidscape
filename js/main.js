@@ -373,6 +373,9 @@
     if (RS.WorldLife && RS.WorldLife.startRaid) {
       RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
+    if (RS.Bosses && RS.Bosses.startRaid) {
+      RS.Bosses.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -508,6 +511,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     RS.Audio.dungeonEnter();
     const maxF = session.world.maxFloors || 1;
     const floorMsg = maxF > 1
@@ -588,6 +592,7 @@
     RS.Render.burstEmbers(player.x, player.y - 24, 16);
     const label = def.short.toUpperCase() + ' — FLOOR ' + nextF + '/' + maxF;
     RS.Render.spawnFloat(label, player.x, player.y - 70, def.glow || '#ff9a5c', 17);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     if (delta > 0) RS.Audio.dungeonEnter(); else RS.Audio.dungeonExit();
     if (world.isBottomFloor) {
       RS.UI.showHint(def.name + ' Floor ' + nextF + '/' + maxF + ' (Bottom) — slay the Sanctum boss to unseal the Hidden Exit!', 5.5);
@@ -652,6 +657,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase() + ' LEFT BEHIND', player.x, player.y - 70, '#ffe066', 16);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     RS.Audio.dungeonExit();
     RS.UI.showHint('Left ' + def.name + ' — back outside', 4);
     RS.UI.resetCache();
@@ -705,6 +711,7 @@
     const outcome = raid.state;
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
+    if (RS.Bosses && RS.Bosses.stopRaid) RS.Bosses.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
@@ -1046,6 +1053,9 @@
         if (RS.WorldLife && RS.WorldLife.update) {
           RS.WorldLife.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+    if (RS.Bosses && RS.Bosses.update) {
+      RS.Bosses.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
         }
