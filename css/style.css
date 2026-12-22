@@ -7886,3 +7886,6 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   margin:0;z-index:7;white-space:nowrap;
 }
 }
+
+/* UI Fix 10: hold world-event banners (e.g. DROP POINT UNLOCKED) while channeling extraction */
+body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:none}

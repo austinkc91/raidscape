@@ -422,7 +422,12 @@
     summary.value = res.unprotectedValue;
 
     // 2. Gravestone creation on KIA death outside Wilderness.
-    const wild = isWildernessDeath(ctx);
+    let wild = isWildernessDeath(ctx);
+    // Wilderness deaths drop everything into a world loot pile (summary.wildernessDeath
+    // is set by RS.Wilderness.onPlayerDeath before this runs) — never a gravestone.
+    if (!wild.isWilderness && summary && summary.wildernessDeath) {
+      wild = { isWilderness: true, reason: 'Slain in Wilderness Lvl ' + (summary.wildernessLevel || 1) + ' — drops stay in a world loot pile' };
+    }
     const p = ctx.player;
     const world = ctx.world;
 
