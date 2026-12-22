@@ -489,6 +489,32 @@
       x: 4400, y: 11700,
       desc: 'Deep in Reliquary Fen · the deepest hot pocket, full-depth camps and loot',
       hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+    // Discoverable Waystones: unlocked permanently when you first reach the location.
+    { id: 'ws_lumber', name: 'Lumber Village Waystone', short: 'Lumber Waystone', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'safe', zoneTier: 2,
+      x: 3500, y: 3260,
+      requiresDiscovery: 'village:lumber', unlockHint: 'Discover Lumber Village to unlock',
+      desc: 'Waystone outside Lumber Village · direct access to Oldwood Pines and the west lanes',
+      hint: 'Tier 2 Frontier waystone · fast start near Lumber Village & Oldwood' },
+    { id: 'ws_stilt', name: 'Stilt Village Waystone', short: 'Stilt Waystone', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'mid', zoneTier: 2,
+      x: 7660, y: 10800,
+      requiresDiscovery: 'village:stilt', unlockHint: 'Discover Stilt Village to unlock',
+      desc: 'Waystone by Stilt Village · quick push into Mirebog and the southern riverbanks',
+      hint: 'Tier 2–3 waystone · direct staging point for Stilt Village & Mirebog' },
+    { id: 'ws_lake', name: 'Silverwater Waystone', short: 'Silverwater', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'mid', zoneTier: 2,
+      x: 18500, y: 15180,
+      requiresDiscovery: 'landmark:shrine_lake', unlockHint: 'Discover Shrine of the Lake to unlock',
+      desc: 'Lakeshore waystone by Shrine of the Lake · fishing banks and southern gates close by',
+      hint: 'Tier 2 Frontier waystone · instant access to Silverwater Shore' },
+    { id: 'ws_frostpeak', name: 'Frostpeak Pass Waystone', short: 'Frostpeak Pass', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'hot', zoneTier: 3,
+      x: 18610, y: 1480,
+      requiresDiscovery: 'pass:frostpeak_pass', unlockHint: 'Discover Frostpeak Pass to unlock',
+      desc: 'Highland waystone at the Frostpeak Pass arch · straight into Tier 3 rune ore & Frostpeak Mine',
+      hint: 'Tier 3 Perilous waystone · high-tier ore, golems and Frostpeak Mine right ahead' },
+    { id: 'ws_mirebog', name: 'Mirebog Shrine Waystone', short: 'Mirebog Shrine', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'hot', zoneTier: 3,
+      x: 7920, y: 10360,
+      requiresDiscovery: 'landmark:shrine_marsh', unlockHint: 'Discover Shrine of the Marsh to unlock',
+      desc: 'Swamp waystone beside Shrine of the Marsh · deep herbs, cursed shrines and Tier 3 loot',
+      hint: 'Tier 3 Perilous waystone · rich swamp herbs and high-tier camps' },
   ];
 
   RS.SpawnPoints = {
@@ -507,6 +533,20 @@
         if (RS.SPAWN_POINTS[i].id === id) return true;
       }
       return false;
+    },
+    isUnlocked: function (spOrId) {
+      const sp = typeof spOrId === 'string' ? this.get(spOrId) : spOrId;
+      if (!sp || !sp.requiresDiscovery) return true;
+      if (RS.Save && RS.Save.isWaystoneUnlocked && RS.Save.isWaystoneUnlocked(sp.id)) return true;
+      if (RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(sp.requiresDiscovery)) return true;
+      return false;
+    },
+    forDiscovery: function (discKey) {
+      if (!discKey) return null;
+      for (let i = 0; i < RS.SPAWN_POINTS.length; i++) {
+        if (RS.SPAWN_POINTS[i].requiresDiscovery === discKey) return RS.SPAWN_POINTS[i];
+      }
+      return null;
     },
     // Resolve the risk at a drop point exactly as combat and loot do: gate
     // pockets and the Haven clearing are SAFE, hot territories are HOT.

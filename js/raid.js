@@ -1,7 +1,101 @@
-// Raidscape — raid session state: timer, extraction progress, outcome.
+// Raidscape — raid session state: timer, extraction progress, objectives,
+// dynamic world encounters and outcome.
 (function () {
   const RS = window.RS = window.RS || {};
   const CFG = RS.CFG;
+  const U = RS.U || {
+    mulberry32: function (a) {
+      return function () {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    },
+  };
+
+  const BOUNTY_NAMES = [
+    { name: 'Vex the Ashblade', kind: 'raider', title: 'Ashblade' },
+    { name: 'Grimjaw Ironhide', kind: 'goblin', title: 'Ironhide' },
+    { name: 'Morvath the Fen-Stalker', kind: 'wraith', title: 'Fen-Stalker' },
+    { name: 'Kaelen Frostbane', kind: 'cultist', title: 'Frostbane' },
+    { name: 'Sable the Reaver', kind: 'skeleton', title: 'Reaver' },
+  ];
+
+  function findOpenSpotNear(world, cx, cy, minR, maxR, rng) {
+    const TAU = Math.PI * 2;
+    for (let tries = 0; tries < 90; tries++) {
+      const r = minR + rng() * Math.max(40, maxR - minR);
+      const a = rng() * TAU;
+      const x = Math.max(420, Math.min((world.w || 24000) - 420, cx + Math.cos(a) * r));
+      const y = Math.max(420, Math.min((world.h || 16000) - 420, cy + Math.sin(a) * r));
+      if (world.isBlocked && world.isBlocked(x, y, 48)) continue;
+      if (world.campfireAt && world.campfireAt(x, y, 160)) continue;
+      return { x: x, y: y };
+    }
+    return {
+      x: Math.max(420, Math.min((world.w || 24000) - 420, cx)),
+      y: Math.max(420, Math.min((world.h || 16000) - 420, cy)),
+    };
+  }
+
+  function makeEncounterContainer(world, opts) {
+    const c = {
+      id: opts.id,
+      type: opts.type || 'locker',
+      name: opts.name || 'Vault Coffer',
+      icon: opts.icon || 'locker',
+      x: opts.x, y: opts.y,
+      w: opts.w || 38, h: opts.h || 42, r: opts.r || 24,
+      solid: opts.solid !== false,
+      seed: opts.seed || ((Math.floor(Math.random() * 1e9)) >>> 0),
+      tier: opts.tier || 3,
+      bonus: opts.bonus || null,
+      regionId: (world.region && world.region.id) || 'isle',
+      zoneId: null, zoneName: null, extraRolls: opts.extraRolls || 2,
+      state: 'closed',
+      items: opts.items || null,
+      locked: !!opts.locked, lockedDenyT: 0,
+      searchTime: opts.searchTime || 1.0, searchT: 0, popT: 1,
+      breakable: false, broken: false,
+      encounterId: opts.encounterId || null,
+      cursedShrine: !!opts.cursedShrine,
+      shrineActivated: false,
+      caravanChest: !!opts.caravanChest,
+      verb: opts.verb || null,
+    };
+    if (!c.items && !c.cursedShrine && RS.Loot && RS.Loot.rollContainer) {
+      c.items = RS.Loot.rollContainer(c);
+    }
+    if (opts.guaranteedItems && opts.guaranteedItems.length) {
+      c.items = c.items || [];
+      for (let i = 0; i < opts.guaranteedItems.length; i++) {
+        c.items.push({ id: opts.guaranteedItems[i].id, count: opts.guaranteedItems[i].count });
+      }
+    }
+    return c;
+  }
+
+  function spawnEncounterEnemy(world, combat, kind, x, y, rng, rank, extra) {
+    if (!RS.Enemy || !combat || !combat.enemies) return null;
+    const spot = findOpenSpotNear(world, x, y, 24, 110, rng);
+    const en = new RS.Enemy(kind, spot.x, spot.y, rng, world, null, null, null);
+    if (rank && en.promote) en.promote(rank, null);
+    if (extra) {
+      if (extra.encounterId) en.encounterId = extra.encounterId;
+      if (extra.wave) en.encounterWave = extra.wave;
+      if (extra.bountyName) {
+        en.bountyName = extra.bountyName;
+        en.customName = extra.bountyName;
+      }
+      if (extra.hpMul && extra.hpMul > 1) {
+        en.maxHp = Math.round(en.maxHp * extra.hpMul);
+        en.hp = en.maxHp;
+      }
+    }
+    combat.enemies.push(en);
+    return en;
+  }
 
   function Raid(region, modifier) {
     region = region || (RS.Regions ? RS.Regions.get('isle') : null);
@@ -33,9 +127,483 @@
     this.distance = 0;      // world px travelled
     this._px = null;
     this._py = null;
+
+    // 10f9: Purposeful raid objectives, dynamic world encounters & session discoveries.
+    this.objectives = [];
+    this.encounters = [];
+    this.sessionDiscoveries = [];
+    this.pinnedObjectiveId = null;
+    this._encRng = U.mulberry32(0x10f9a5);
   }
 
-  // `indoor` is true while the raider is inside a dungeon interior: the
+  // Spawn 3 dynamic overworld encounters (guarded caravan, cursed shrine,
+  // roaming elite bounty) and generate 3 trackable raid objectives.
+  Raid.prototype.initExpedition = function (world, combat, lootSys, seed) {
+    this.objectives = [];
+    this.encounters = [];
+    this.sessionDiscoveries = [];
+    this.pinnedObjectiveId = null;
+    if (!world || world.isDungeon) return;
+
+    const rng = U.mulberry32((((seed || 1) ^ 0x51f9c23b) >>> 0) || 1);
+    this._encRng = rng;
+    const sx = (world.spawn && world.spawn.x) || 11900;
+    const sy = (world.spawn && world.spawn.y) || 8000;
+
+    // ---- 1. Guarded Treasure Caravan (mid-range from spawn) ----
+    const carAngle = rng() * Math.PI * 2;
+    const carDist = 2400 + rng() * 2000;
+    const carSpot = findOpenSpotNear(
+      world,
+      Math.max(1200, Math.min((world.w || 24000) - 1200, sx + Math.cos(carAngle) * carDist)),
+      Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(carAngle) * carDist)),
+      60, 260, rng
+    );
+    const carEnc = {
+      id: 'enc_caravan',
+      kind: 'caravan',
+      name: 'Guarded Treasure Caravan',
+      short: 'Treasure Caravan',
+      x: carSpot.x, y: carSpot.y,
+      tier: (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(carSpot.x, carSpot.y, world).tier : 2,
+      guards: [],
+      chest: null,
+      guardsCleared: false,
+      done: false,
+    };
+    const carKinds = ['raider', 'goblin', 'skeleton'];
+    for (let i = 0; i < 3; i++) {
+      const k = carKinds[i % carKinds.length];
+      const en = spawnEncounterEnemy(world, combat, k, carSpot.x, carSpot.y, rng, i === 0 ? 'elite' : null, { encounterId: carEnc.id });
+      if (en) carEnc.guards.push(en);
+    }
+    if (lootSys && lootSys.containers) {
+      const chest = makeEncounterContainer(world, {
+        id: 'caravan_coffer_' + ((seed || 1) >>> 0),
+        type: 'locker',
+        name: 'Caravan Treasure Coffer',
+        icon: 'locker',
+        x: carSpot.x, y: carSpot.y,
+        tier: Math.max(3, carEnc.tier + 1),
+        extraRolls: 2,
+        locked: true,
+        encounterId: carEnc.id,
+        caravanChest: true,
+        guaranteedItems: [
+          { id: 'coins', count: 140 + Math.floor(rng() * 120) },
+          { id: 'ore', count: 2 },
+        ],
+      });
+      lootSys.containers.push(chest);
+      carEnc.chest = chest;
+    }
+    this.encounters.push(carEnc);
+
+    // ---- 2. Cursed Shrine (interactable 2-wave ambush -> guaranteed rare chest) ----
+    const shrAngle = carAngle + 2.1 + rng() * 0.6;
+    const shrDist = 2800 + rng() * 2400;
+    const shrSpot = findOpenSpotNear(
+      world,
+      Math.max(1200, Math.min((world.w || 24000) - 1200, sx + Math.cos(shrAngle) * shrDist)),
+      Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(shrAngle) * shrDist)),
+      60, 260, rng
+    );
+    const shrEnc = {
+      id: 'enc_shrine',
+      kind: 'shrine',
+      name: 'Cursed Shrine',
+      short: 'Cursed Shrine',
+      x: shrSpot.x, y: shrSpot.y,
+      tier: Math.max(2, (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(shrSpot.x, shrSpot.y, world).tier : 2),
+      shrine: null,
+      wave: 0, // 0 idle, 1 wave1, 2 wave2, 3 cleared
+      waveEnemies: [],
+      rewardChest: null,
+      done: false,
+    };
+    if (lootSys && lootSys.containers) {
+      const shrineCon = makeEncounterContainer(world, {
+        id: 'cursed_shrine_' + ((seed || 1) >>> 0),
+        type: 'wreck',
+        name: 'Cursed Shrine',
+        icon: 'wreckIco',
+        x: shrSpot.x, y: shrSpot.y,
+        w: 58, h: 44, r: 31,
+        tier: 3,
+        locked: false,
+        encounterId: shrEnc.id,
+        cursedShrine: true,
+        verb: 'AWAKEN',
+      });
+      lootSys.containers.push(shrineCon);
+      shrEnc.shrine = shrineCon;
+    }
+    this.encounters.push(shrEnc);
+
+    // ---- 3. Roaming Elite Bounty (Tier 2-3 named Champion) ----
+    const bntAngle = shrAngle + 2.1 + rng() * 0.6;
+    const bntDist = 3400 + rng() * 2800;
+    const bntSpot = findOpenSpotNear(
+      world,
+      Math.max(1200, Math.min((world.w || 24000) - 1200, sx + Math.cos(bntAngle) * bntDist)),
+      Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(bntAngle) * bntDist)),
+      80, 280, rng
+    );
+    const bDef = BOUNTY_NAMES[Math.floor(rng() * BOUNTY_NAMES.length)];
+    const bntEnc = {
+      id: 'enc_bounty',
+      kind: 'bounty',
+      name: bDef.name,
+      short: bDef.title + ' Bounty',
+      x: bntSpot.x, y: bntSpot.y,
+      tier: Math.max(2, (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(bntSpot.x, bntSpot.y, world).tier : 3),
+      enemy: null,
+      done: false,
+    };
+    const bEnemy = spawnEncounterEnemy(world, combat, bDef.kind, bntSpot.x, bntSpot.y, rng, 'champion', {
+      encounterId: bntEnc.id,
+      bountyName: bDef.name,
+      hpMul: 1.25,
+    });
+    if (bEnemy) {
+      bntEnc.enemy = bEnemy;
+      bntEnc.x = bEnemy.x;
+      bntEnc.y = bEnemy.y;
+    }
+    this.encounters.push(bntEnc);
+
+    // ---- Build 3 Trackable Raid Objectives ----
+    // Obj 1: Clear a real hostile camp at an approachable expedition distance.
+    let bestCamp = null;
+    let bestScore = Infinity;
+    const camps = (combat && combat.camps) ? combat.camps : [];
+    for (let i = 0; i < camps.length; i++) {
+      const cp = camps[i];
+      if (!cp || cp.isBoss || !cp.members || cp.members.length < 2) continue;
+      const d = Math.hypot(cp.x - sx, cp.y - sy);
+      if (d < 900 || d > 8500) continue;
+      const score = Math.abs(d - 2800);
+      if (score < bestScore) { bestScore = score; bestCamp = cp; }
+    }
+    if (bestCamp) {
+      const cBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(bestCamp.x, bestCamp.y) : null;
+      const areaLabel = bestCamp.name || (cBiome ? cBiome.name : 'the Woods');
+      const cTier = (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(bestCamp.x, bestCamp.y, world).tier : 1;
+      const goal = Math.max(2, bestCamp.members.length);
+      this.objectives.push({
+        id: 'obj_camp',
+        kind: 'camp',
+        title: 'Clear the camp at ' + areaLabel,
+        short: 'Clear ' + areaLabel,
+        targetX: bestCamp.x, targetY: bestCamp.y,
+        campRef: bestCamp,
+        progress: 0, goal: goal, done: false,
+        tier: cTier,
+        rewardCoins: 160 + cTier * 55,
+        rewardXp: { skill: 'attack', xp: 75 + cTier * 25 },
+        rewardMat: { id: cTier >= 3 ? 'ore' : 'scrap_metal', count: 2 + cTier },
+      });
+    }
+
+    // Obj 2: World encounter objective (Treasure Caravan or Cursed Shrine)
+    const pickShrine = rng() < 0.5;
+    if (pickShrine) {
+      this.objectives.push({
+        id: 'obj_shrine',
+        kind: 'encounter',
+        encounterId: shrEnc.id,
+        title: 'Purify the Cursed Shrine',
+        short: 'Cursed Shrine',
+        targetX: shrEnc.x, targetY: shrEnc.y,
+        progress: 0, goal: 1, done: false,
+        tier: shrEnc.tier,
+        rewardCoins: 240 + shrEnc.tier * 50,
+        rewardXp: { skill: 'magic', xp: 110 + shrEnc.tier * 20 },
+        rewardMat: { id: 'soul_gem', count: 1 },
+      });
+    } else {
+      this.objectives.push({
+        id: 'obj_caravan',
+        kind: 'encounter',
+        encounterId: carEnc.id,
+        title: 'Plunder the Guarded Caravan',
+        short: 'Treasure Caravan',
+        targetX: carEnc.x, targetY: carEnc.y,
+        progress: 0, goal: 1, done: false,
+        tier: carEnc.tier,
+        rewardCoins: 220 + carEnc.tier * 50,
+        rewardXp: { skill: 'scavenging', xp: 100 + carEnc.tier * 20 },
+        rewardMat: { id: 'ore', count: 3 },
+      });
+    }
+
+    // Obj 3: Discover an undiscovered named place OR hunt the Roaming Elite Bounty
+    let undisc = null;
+    if (RS.Discovery && RS.Discovery.placesFor && RS.Save && RS.Save.isDiscovered) {
+      const places = RS.Discovery.placesFor(world);
+      let bestD = Infinity;
+      for (let i = 0; i < places.length; i++) {
+        const pl = places[i];
+        if (!pl || pl.kind === 'biome' || pl.kind === 'extraction') continue;
+        if (RS.Save.isDiscovered(pl.key)) continue;
+        const d = Math.hypot(pl.x - sx, pl.y - sy);
+        if (d < 600) continue;
+        if (d < bestD) { bestD = d; undisc = pl; }
+      }
+    }
+    if (undisc) {
+      this.objectives.push({
+        id: 'obj_discover',
+        kind: 'discover',
+        placeKey: undisc.key,
+        title: 'Discover ' + undisc.name,
+        short: 'Find ' + (undisc.short || undisc.name),
+        targetX: undisc.x, targetY: undisc.y,
+        progress: 0, goal: 1, done: false,
+        tier: 2,
+        rewardCoins: 200,
+        rewardXp: { skill: 'agility', xp: 120 },
+        rewardMat: { id: 'herb', count: 3 },
+      });
+    } else {
+      this.objectives.push({
+        id: 'obj_bounty',
+        kind: 'encounter',
+        encounterId: bntEnc.id,
+        title: 'Hunt ' + bntEnc.name,
+        short: 'Hunt ' + bDef.title,
+        targetX: bntEnc.x, targetY: bntEnc.y,
+        progress: 0, goal: 1, done: false,
+        tier: bntEnc.tier,
+        rewardCoins: 280 + bntEnc.tier * 60,
+        rewardXp: { skill: 'defence', xp: 130 },
+        rewardMat: { id: 'soul_gem', count: 1 },
+      });
+    }
+
+    if (this.objectives.length) this.pinnedObjectiveId = this.objectives[0].id;
+  };
+
+  Raid.prototype._completeObjective = function (obj, player) {
+    if (!obj || obj.done) return;
+    obj.done = true;
+    obj.progress = obj.goal;
+    if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
+    if (RS.Render && player) {
+      RS.Render.spawnFloat('OBJECTIVE COMPLETE: ' + (obj.short || obj.title).toUpperCase(), player.x, player.y - 72, '#ffd166', 16);
+      RS.Render.burstEmbers(player.x, player.y - 12, 14);
+    }
+    if (RS.UI && RS.UI.showHint) {
+      const doneN = this.completedObjectivesCount();
+      RS.UI.showHint('Objective complete (' + doneN + '/' + this.objectives.length + ') — extract to claim bonus XP, coins & materials', 4.5);
+    }
+    if (this.pinnedObjectiveId === obj.id) {
+      this.pinnedObjectiveId = null;
+      for (let i = 0; i < this.objectives.length; i++) {
+        if (!this.objectives[i].done) { this.pinnedObjectiveId = this.objectives[i].id; break; }
+      }
+    }
+  };
+
+  Raid.prototype.completedObjectivesCount = function () {
+    let n = 0;
+    for (let i = 0; i < this.objectives.length; i++) if (this.objectives[i].done) n++;
+    return n;
+  };
+
+  Raid.prototype.allObjectivesDone = function () {
+    return this.objectives.length > 0 && this.completedObjectivesCount() >= this.objectives.length;
+  };
+
+  Raid.prototype.getActiveObjective = function () {
+    if (this.pinnedObjectiveId) {
+      for (let i = 0; i < this.objectives.length; i++) {
+        if (this.objectives[i].id === this.pinnedObjectiveId && !this.objectives[i].done) return this.objectives[i];
+      }
+    }
+    for (let i = 0; i < this.objectives.length; i++) {
+      if (!this.objectives[i].done) return this.objectives[i];
+    }
+    return null;
+  };
+
+  Raid.prototype.activateCursedShrine = function (con, world, combat, lootSys, player) {
+    if (!con || !con.cursedShrine || con.shrineActivated) return false;
+    let enc = null;
+    for (let i = 0; i < this.encounters.length; i++) {
+      if (this.encounters[i].id === con.encounterId) { enc = this.encounters[i]; break; }
+    }
+    if (!enc || enc.done) return false;
+    con.shrineActivated = true;
+    con.state = 'opened';
+    enc.wave = 1;
+    enc.waveEnemies = [];
+    const rng = this._encRng || U.mulberry32(0x10f9);
+    const wave1Kinds = ['skeleton', 'cultist', 'wraith'];
+    for (let i = 0; i < 3; i++) {
+      const en = spawnEncounterEnemy(world, combat, wave1Kinds[i % wave1Kinds.length], con.x, con.y, rng, null, { encounterId: enc.id, wave: 1 });
+      if (en) {
+        en.state = 'combat';
+        if (player) { en.lastSeenX = player.x; en.lastSeenY = player.y; }
+        enc.waveEnemies.push(en);
+      }
+    }
+    if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+    if (RS.Render) {
+      RS.Render.spawnShockwave(con.x, con.y, 120);
+      RS.Render.burstEmbers(con.x, con.y, 20);
+      RS.Render.spawnFloat('CURSED SHRINE AWAKENED — WAVE 1/2', con.x, con.y - 54, '#d48cff', 17);
+    }
+    if (RS.UI && RS.UI.showHint) RS.UI.showHint('Cursed Shrine awakened! Survive 2 waves to claim a guaranteed rare chest', 4.5);
+    return true;
+  };
+
+  Raid.prototype.onEnemyDeath = function (enemy, world, combat, lootSys, player) {
+    if (!enemy) return;
+    for (let i = 0; i < this.objectives.length; i++) {
+      const obj = this.objectives[i];
+      if (obj.done || obj.kind !== 'camp' || !obj.campRef) continue;
+      const inCamp = (enemy.camp === obj.campRef) ||
+        (Math.hypot(enemy.x - obj.campRef.x, enemy.y - obj.campRef.y) <= (obj.campRef.radius || 320) + 180);
+      if (inCamp) {
+        obj.progress = Math.min(obj.goal, obj.progress + 1);
+        if (obj.progress >= obj.goal) this._completeObjective(obj, player);
+      }
+    }
+
+    if (enemy.encounterId) {
+      for (let i = 0; i < this.encounters.length; i++) {
+        const enc = this.encounters[i];
+        if (enc.id !== enemy.encounterId || enc.done) continue;
+
+        if (enc.kind === 'bounty') {
+          enc.done = true;
+          if (RS.Render) {
+            RS.Render.burstEmbers(enemy.x, enemy.y, 18);
+            RS.Render.spawnFloat('BOUNTY SLAIN: ' + enc.name.toUpperCase(), enemy.x, enemy.y - 56, '#ffd166', 17);
+          }
+          if (lootSys && lootSys._spawnDrop) {
+            lootSys._spawnDrop(enemy.x, enemy.y, [
+              { id: 'coins', count: 220 },
+              { id: 'soul_gem', count: 1 },
+            ], 3, enc.name + "'s Bounty");
+          }
+          this._onEncounterComplete(enc, player);
+        } else if (enc.kind === 'caravan') {
+          let alive = 0;
+          for (let g = 0; g < enc.guards.length; g++) {
+            if (enc.guards[g] && enc.guards[g].alive) alive++;
+          }
+          if (alive === 0 && !enc.guardsCleared) {
+            enc.guardsCleared = true;
+            if (enc.chest) enc.chest.locked = false;
+            if (RS.Render) {
+              RS.Render.spawnShockwave(enc.x, enc.y, 80);
+              RS.Render.spawnFloat('CARAVAN COFFER UNLOCKED', enc.x, enc.y - 50, '#ffd166', 16);
+            }
+            if (RS.UI && RS.UI.showHint) RS.UI.showHint('Caravan guards defeated — loot the Caravan Treasure Coffer!', 4);
+          }
+        } else if (enc.kind === 'shrine' && (enc.wave === 1 || enc.wave === 2)) {
+          let alive = 0;
+          for (let w = 0; w < enc.waveEnemies.length; w++) {
+            if (enc.waveEnemies[w] && enc.waveEnemies[w].alive) alive++;
+          }
+          if (alive === 0) {
+            const rng = this._encRng || U.mulberry32(0x10f9);
+            if (enc.wave === 1) {
+              enc.wave = 2;
+              enc.waveEnemies = [];
+              const wave2Kinds = ['cultist', 'wraith', 'golem'];
+              for (let k = 0; k < 3; k++) {
+                const en = spawnEncounterEnemy(world, combat, wave2Kinds[k % wave2Kinds.length], enc.x, enc.y, rng, k === 0 ? 'elite' : null, { encounterId: enc.id, wave: 2 });
+                if (en) {
+                  en.state = 'combat';
+                  if (player) { en.lastSeenX = player.x; en.lastSeenY = player.y; }
+                  enc.waveEnemies.push(en);
+                }
+              }
+              if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+              if (RS.Render) {
+                RS.Render.spawnShockwave(enc.x, enc.y, 100);
+                RS.Render.spawnFloat('CURSED SHRINE — FINAL WAVE 2/2', enc.x, enc.y - 54, '#ff8a4c', 17);
+              }
+            } else {
+              enc.wave = 3;
+              enc.done = true;
+              if (lootSys && lootSys.containers) {
+                const spot = findOpenSpotNear(world, enc.x, enc.y, 44, 96, rng);
+                const chest = makeEncounterContainer(world, {
+                  id: 'shrine_reward_' + Date.now(),
+                  type: 'locker',
+                  name: 'Sanctified Shrine Chest',
+                  icon: 'locker',
+                  x: spot.x, y: spot.y,
+                  tier: 4,
+                  extraRolls: 3,
+                  locked: false,
+                  encounterId: enc.id,
+                  guaranteedItems: [
+                    { id: 'coins', count: 240 },
+                    { id: 'soul_gem', count: 1 },
+                    { id: 'ore', count: 2 },
+                  ],
+                });
+                lootSys.containers.push(chest);
+                enc.rewardChest = chest;
+              }
+              if (RS.Render) {
+                RS.Render.burstEmbers(enc.x, enc.y, 24);
+                RS.Render.spawnFloat('SHRINE PURIFIED — RARE CHEST SPAWNED!', enc.x, enc.y - 58, '#8fe4a0', 17);
+              }
+              this._onEncounterComplete(enc, player);
+            }
+          }
+        }
+      }
+    }
+  };
+
+  Raid.prototype.onContainerLooted = function (con, player) {
+    if (!con) return;
+    if (con.caravanChest && con.encounterId) {
+      for (let i = 0; i < this.encounters.length; i++) {
+        const enc = this.encounters[i];
+        if (enc.id === con.encounterId && !enc.done) {
+          enc.done = true;
+          this._onEncounterComplete(enc, player);
+        }
+      }
+    }
+  };
+
+  Raid.prototype.onPlaceDiscovered = function (entry, player) {
+    if (!entry) return;
+    this.sessionDiscoveries.push({
+      key: entry.key,
+      name: entry.name,
+      kind: entry.kind,
+      xp: entry.xp || 0,
+      coins: entry.coins || 0,
+      waystone: entry.unlockedWaystone ? (entry.unlockedWaystone.name || entry.unlockedWaystone.short) : null,
+    });
+    for (let i = 0; i < this.objectives.length; i++) {
+      const obj = this.objectives[i];
+      if (!obj.done && obj.kind === 'discover' && obj.placeKey === entry.key) {
+        this._completeObjective(obj, player);
+      }
+    }
+  };
+
+  Raid.prototype._onEncounterComplete = function (enc, player) {
+    for (let i = 0; i < this.objectives.length; i++) {
+      const obj = this.objectives[i];
+      if (!obj.done && obj.kind === 'encounter' && obj.encounterId === enc.id) {
+        this._completeObjective(obj, player);
+      }
+    }
+  };
+
+  // indoor is true while the raider is inside a dungeon interior: the
   // overworld extraction portals are not reachable, so progress decays and
   // no zone counts as active. Late portals still open on schedule (the timer
   // keeps running) and the raid can still end by death, timeout or extraction
@@ -51,6 +619,18 @@
     this._px = player.x;
     this._py = player.y;
 
+    for (let i = 0; i < this.encounters.length; i++) {
+      const enc = this.encounters[i];
+      if (enc.kind === 'bounty' && !enc.done && enc.enemy && enc.enemy.alive) {
+        enc.x = enc.enemy.x;
+        enc.y = enc.enemy.y;
+        for (let oi = 0; oi < this.objectives.length; oi++) {
+          const o = this.objectives[oi];
+          if (o.encounterId === enc.id) { o.targetX = enc.x; o.targetY = enc.y; }
+        }
+      }
+    }
+
     let top = null;
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i];
@@ -63,8 +643,6 @@
       } else {
         const d = Math.hypot(player.x - z.x, player.y - z.y);
         z._dist = d;
-        // Late portals stay sealed until they open: no extraction progress can
-        // accumulate while the ward is locked.
         z.inside = z.open && d <= z.radius - 8;
         if (z.inside) z.progress = Math.min(CFG.extractTime, z.progress + dt);
         else z.progress = Math.max(0, z.progress - dt * CFG.extractDecay);

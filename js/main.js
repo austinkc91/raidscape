@@ -256,6 +256,24 @@
       ? RS.Contracts.createTracker(contract, region ? region.id : 'isle')
       : null;
     lootSys.contractTracker = raid.contractTracker;
+    state.passId = null;
+    state.lairId = null;
+    state.lastPassAnnouncedId = null;
+    state.lastPassAnnounceT = -10;
+    state.lastLairAnnouncedId = null;
+    state.lastLairAnnounceT = -10;
+    if (raid.initExpedition) raid.initExpedition(world, combat, lootSys, seed);
+    if (RS.Discovery) {
+      RS.Discovery.onAward = function (entry) {
+        if (raid && raid.onPlaceDiscovered) raid.onPlaceDiscovered(entry, player);
+      };
+    }
+    lootSys.onContainerLooted = function (c) {
+      if (raid && raid.onContainerLooted) raid.onContainerLooted(c, player);
+    };
+    lootSys.onActivateCursedShrine = function (c) {
+      if (raid && raid.activateCursedShrine) raid.activateCursedShrine(c, world, combat, lootSys, player);
+    };
     combat.onKill = function (enemy) {
       raid.kills += 1;
       player.kills += 1;
@@ -263,6 +281,7 @@
     combat.onEnemyDeath = function (enemy) {
       lootSys.onEnemyDeath(enemy);
       if (raid.contractTracker && raid.contractTracker.onEnemyDeath) raid.contractTracker.onEnemyDeath(enemy);
+      if (raid && raid.onEnemyDeath) raid.onEnemyDeath(enemy, world, combat, lootSys, player);
     };
     combat.onBreakable = function (c, ix, iy, ang) {
       lootSys.breakContainer(c, ix, iy, ang);
@@ -614,11 +633,45 @@
           summary.contractClaimed = contract.id;
         }
       }
+      // 10f9: Pay out completed raid objectives (bonus coins, XP & crafting materials).
+      const objs = raid.objectives || [];
+      const matRewards = [];
+      for (let oi = 0; oi < objs.length; oi++) {
+        const obj = objs[oi];
+        if (!obj || !obj.done) continue;
+        const oc = obj.rewardCoins || 0;
+        bonusCoins += oc;
+        if (obj.rewardXp && RS.Skills && RS.Skills.addXp) {
+          RS.Skills.addXp(obj.rewardXp.skill, obj.rewardXp.xp, { xpMul: 1 });
+        }
+        let matLabel = '';
+        if (obj.rewardMat && obj.rewardMat.id && obj.rewardMat.count > 0) {
+          matRewards.push({ id: obj.rewardMat.id, count: obj.rewardMat.count });
+          const mdef = RS.ITEMS && RS.ITEMS[obj.rewardMat.id];
+          matLabel = ' + ' + obj.rewardMat.count + '× ' + (mdef ? mdef.name : obj.rewardMat.id);
+        }
+        bonusLines.push({
+          label: 'Objective · ' + obj.title,
+          value: '+' + RS.Items.fmtValue(oc) + matLabel,
+          tone: 'accent',
+        });
+      }
+      if (matRewards.length && RS.Save && RS.Save.addToStash) {
+        RS.Save.addToStash(matRewards, true);
+      }
       if (bonusCoins > 0 && RS.Save && RS.Save.addToStash) {
         RS.Save.addToStash([{ id: 'coins', count: bonusCoins }], true);
         summary.bonusCoins = bonusCoins;
       }
     }
+    summary.objectives = (raid.objectives || []).map(function (o) {
+      return {
+        id: o.id, title: o.title, short: o.short, done: !!o.done,
+        progress: o.progress || 0, goal: o.goal || 1,
+        rewardCoins: o.rewardCoins || 0, rewardXp: o.rewardXp || null, rewardMat: o.rewardMat || null,
+      };
+    });
+    summary.discoveries = (raid.sessionDiscoveries || []).slice();
     if (outcome === 'extracted' && RS.Skills) {
       RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }
@@ -767,11 +820,61 @@
             }
           }
 
+          // Mountain pass entry banner + Tier 3 announcement + first discovery.
+          let passDisc = null;
+          const passNow = (RS.Biomes && RS.Biomes.passAt) ? RS.Biomes.passAt(player.x, player.y) : null;
+          const passId = passNow ? passNow.id : null;
+          if (passId !== state.passId) {
+            state.passId = passId;
+            if (passNow) {
+              const rapidPass = state.lastPassAnnouncedId === passId && state.time - state.lastPassAnnounceT < 2.0;
+              if (RS.UI.showRegionBanner && !rapidPass) {
+                state.lastPassAnnouncedId = passId;
+                state.lastPassAnnounceT = state.time;
+                passDisc = (RS.Discovery && RS.Discovery.discoverPass) ? RS.Discovery.discoverPass(world, passNow) : null;
+                RS.UI.showRegionBanner({
+                  name: passNow.name || 'Mountain Pass',
+                  kicker: 'HIGHLAND PASS',
+                  tier: 3,
+                  labelColor: '#d6ecff',
+                }, 'Tier 3 Perilous pass · rune ore ledges & highland foes ahead', 5.5, passDisc);
+                if (passDisc) { RS.Render.burstEmbers(player.x, player.y - 10, 10); RS.Audio.discover(); }
+                else RS.Audio.regionEnter();
+              }
+            }
+          }
+
+          // Boss Lair entry banner (Tier 4 Sanctum).
+          const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+          let lairNow = null;
+          for (let li = 0; li < lairs.length; li++) {
+            const l = lairs[li];
+            const lr = (l.radius || 560) + 12;
+            const dx = player.x - l.x, dy = player.y - l.y;
+            if (dx * dx + dy * dy <= lr * lr) { lairNow = l; break; }
+          }
+          const lairId = lairNow ? lairNow.id : null;
+          if (lairId !== state.lairId) {
+            state.lairId = lairId;
+            if (lairNow) {
+              const rapidLair = state.lastLairAnnouncedId === lairId && state.time - state.lastLairAnnounceT < 2.0;
+              if (RS.UI.showRegionBanner && !rapidLair) {
+                state.lastLairAnnouncedId = lairId;
+                state.lastLairAnnounceT = state.time;
+                RS.UI.showRegionBanner({
+                  name: (lairNow.name || 'Boss') + ' Lair',
+                  kicker: 'BOSS SANCTUM',
+                  tier: 4,
+                  labelColor: lairNow.color || '#d48cff',
+                }, 'Tier 4 Sanctum · defeat the boss for guaranteed rare loot', 5.0, null);
+                RS.Audio.regionEnter();
+              }
+            }
+          }
+
           // First-discovery check for landmarks, boss lairs, cave mouths and
-          // extraction wards (biomes/villages were awarded above on arrival).
-          // Queue behind a biome/town banner shown this frame so it isn't
-          // replaced mid-display.
-          if (RS.Discovery) RS.Discovery.update(world, player, state, !!(biomeDisc || townDisc));
+          // extraction wards (biomes/villages/passes were awarded above on arrival).
+          if (RS.Discovery) RS.Discovery.update(world, player, state, !!(biomeDisc || townDisc || passDisc));
         } else {
           // Interior dungeon room announcement: float the room name whenever
           // the raider crosses a doorway into a new room (hall / gallery /

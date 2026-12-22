@@ -298,6 +298,7 @@
     {
       id: 'pines',
       name: 'Oldwood Pines',
+      tier: 2,
       short: 'PINES',
       kicker: 'DEEP PINE WOODS',
       desc: 'Old pines and needle-strewn forest floor around Lumber Village and the Oldwood gate.',
@@ -361,6 +362,7 @@
     {
       id: 'highlands',
       name: 'Frostpeak Foothills',
+      tier: 3,
       short: 'FROST',
       kicker: 'ROCKY HIGHLANDS',
       desc: 'Cold, stony uplands stepping up toward Frostpeak, dotted with boulders and frost-rimed pines.',
@@ -424,6 +426,7 @@
     {
       id: 'mirebog',
       name: 'Mirebog',
+      tier: 3,
       short: 'MIREBOG',
       kicker: 'MURKY SWAMP',
       desc: 'A sodden bog of dead trees, reeds and slow mud pools that drag at every step.',
@@ -487,6 +490,7 @@
     {
       id: 'ruins',
       name: 'Ruined Haven',
+      tier: 1,
       short: 'RUINS',
       kicker: 'OLD RUINS & VILLAGES',
       desc: 'The broken heart of the woods: tumbled walls, pillars and ruined village plots on warm stone-dust ground.',
@@ -551,6 +555,7 @@
     {
       id: 'shore',
       name: 'Silverwater Shore',
+      tier: 2,
       short: 'SHORE',
       kicker: 'LAKESHORE & RIVERBANK',
       desc: 'Pale sand and reeds along the Silverwater lake and the winding riverbank.',
@@ -648,12 +653,78 @@
     return null;
   }
 
+  // Distinct Zone Danger & Reward Tiers (Tier 1 Heartland -> Tier 4 Sanctum).
+  const ZONE_DANGER_TIERS = {
+    1: {
+      tier: 1, name: 'Heartland', label: 'TIER 1 · HEARTLAND', short: 'T1',
+      color: '#8fe4a0', lootMul: 1.0, xpMul: 1.0,
+      rewardNote: 'Standard loot · iron & logs',
+      mats: ['scrap_metal', 'wiring'],
+    },
+    2: {
+      tier: 2, name: 'Frontier', label: 'TIER 2 · FRONTIER', short: 'T2',
+      color: '#ffd166', lootMul: 1.18, xpMul: 1.15,
+      rewardNote: '+18% loot value · rune ore & herbs',
+      mats: ['ore', 'herb', 'fish'],
+    },
+    3: {
+      tier: 3, name: 'Perilous', label: 'TIER 3 · PERILOUS', short: 'T3',
+      color: '#ff8a4c', lootMul: 1.40, xpMul: 1.30,
+      rewardNote: '+40% loot value · soul gems & rune ore',
+      mats: ['ore', 'soul_gem', 'herb'],
+    },
+    4: {
+      tier: 4, name: 'Sanctum', label: 'TIER 4 · SANCTUM', short: 'T4',
+      color: '#d48cff', lootMul: 1.75, xpMul: 1.50,
+      rewardNote: '+75% loot value · epic & legendary relics',
+      mats: ['soul_gem', 'void_core', 'ore'],
+    },
+  };
+  RS.ZONE_DANGER_TIERS = ZONE_DANGER_TIERS;
+
+  function tierInfo(tierNum) {
+    const n = Math.max(1, Math.min(4, Math.round(tierNum || 1)));
+    return ZONE_DANGER_TIERS[n] || ZONE_DANGER_TIERS[1];
+  }
+
+  function passAt(x, y) {
+    const passes = (RS.Mountains && RS.Mountains.passes) ? RS.Mountains.passes : [];
+    for (let i = 0; i < passes.length; i++) {
+      const p = passes[i];
+      if (!p || !p.road || !p.road.length) continue;
+      for (let j = 0; j < p.road.length; j++) {
+        const pt = p.road[j];
+        const dx = x - pt[0], dy = y - pt[1];
+        if (dx * dx + dy * dy <= 280 * 280) return p;
+      }
+    }
+    return null;
+  }
+
+  function tierForPoint(x, y, world) {
+    if (world && world.isDungeon) return tierInfo(4);
+    const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const r = (l.radius || 560) + 40;
+      const dx = x - l.x, dy = y - l.y;
+      if (dx * dx + dy * dy <= r * r) return tierInfo(4);
+    }
+    if (passAt(x, y)) return tierInfo(3);
+    const b = biomeAt(x, y);
+    return tierInfo((b && b.tier) || 1);
+  }
+
   RS.Biomes = {
     list: BIOMES,
     at: biomeAt,
     get: biomeFor,
     has: function (id) { return !!biomeFor(id); },
     inPoly: inPoly,
+    passAt: passAt,
+    tierInfo: tierInfo,
+    tierForPoint: tierForPoint,
+    TIERS: ZONE_DANGER_TIERS,
     // Camp roster for a biome's danger tier (safe / mid / hot), or null.
     rosterFor: function (id, tierName) {
       const b = biomeFor(id);
