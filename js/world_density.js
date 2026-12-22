@@ -196,10 +196,23 @@
     if (FARMS[i].trail) EXTRA_TRAILS.push(FARMS[i].trail);
   }
 
+  function hasColliderNear(world, x, y, r) {
+    if (!world.nearColliders) return false;
+    const near = world.nearColliders(x, y, r + 40);
+    for (let i = 0; i < near.length; i++) {
+      const c = near[i];
+      const dx = x - c.x, dy = y - c.y;
+      const cr = c.r !== undefined ? c.r : (c.br || 0);
+      const rr = r + cr;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    return false;
+  }
+
   function isClear(world, x, y, pad, minColR) {
     if (x < 240 || y < 240 || x > (world.w || 24000) - 240 || y > (world.h || 16000) - 240) return false;
     if (world._landmarkClear && !world._landmarkClear(x, y, pad)) return false;
-    if (minColR && world.nearColliders && world.nearColliders(x, y, minColR).length) return false;
+    if (minColR && hasColliderNear(world, x, y, minColR)) return false;
     return true;
   }
 
@@ -271,7 +284,7 @@
           if (ddx * ddx + ddy * ddy < 105 * 105) continue;
         }
         const wp = toW(lx, ly);
-        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 26).length) continue;
+        if (hasColliderNear(world, wp.x, wp.y, 26)) continue;
         if (f.border === 'stone') {
           world._addProp('props/ruin-wall-low', wp.x, wp.y, 0.56, {
             rot: sideRot,
@@ -308,7 +321,7 @@
     // Classic stone windmill beside the farmstead
     if (f.windmill) {
       const wp = toW(f.windmill.dx, f.windmill.dy);
-      if (!world.nearColliders || !world.nearColliders(wp.x, wp.y, 48).length) {
+      if (!hasColliderNear(world, wp.x, wp.y, 48)) {
         world._addProp('landmarks/windmill', wp.x, wp.y, 1.0, {
           rot: f.windmill.rot || 0,
           shadow: { rx: 108, ry: 34, ox: 8, oy: 10, alpha: 0.40 }
@@ -333,7 +346,7 @@
     const hays = f.hay || [];
     for (let i = 0; i < hays.length; i++) {
       const hp = toW(hays[i][0], hays[i][1]);
-      if (world.nearColliders && world.nearColliders(hp.x, hp.y, 28).length) continue;
+      if (hasColliderNear(world, hp.x, hp.y, 28)) continue;
       world._addProp('props/hay-bale', hp.x, hp.y, 0.95, {
         rot: rot + i * 0.65,
         shadow: { rx: 28, ry: 10, ox: 2, oy: 4, alpha: 0.28 }
@@ -364,7 +377,7 @@
           if (ddx * ddx + ddy * ddy < 110 * 110) continue;
         }
         const wp = toW(lx, ly);
-        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 16).length) continue;
+        if (hasColliderNear(world, wp.x, wp.y, 16)) continue;
         world._addProp('landmarks/iron_fence', wp.x, wp.y, piece / 140, {
           rot: sideRot,
           shadow: { rx: 56, ry: 10, ox: 2, oy: 4, alpha: 0.30 }
@@ -388,7 +401,7 @@
         const jx = (hash2(c, r, seed) - 0.5) * 18;
         const jy = (hash2(r, c, seed + 5) - 0.5) * 18;
         const wp = toW(lx + jx, ly + jy);
-        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 16).length) continue;
+        if (hasColliderNear(world, wp.x, wp.y, 16)) continue;
         world._addProp('landmarks/graveyard_headstone', wp.x, wp.y, 0.95 + hash2(c, r, seed + 9) * 0.14, {
           rot: rot + (hash2(c + 3, r, seed) - 0.5) * 0.35,
           shadow: { rx: 32, ry: 12, ox: 2, oy: 4, alpha: 0.32 }
@@ -400,7 +413,7 @@
 
     // Gnarled dead tree in a back corner + eerie flickering brazier at entrance
     const corner = toW(-rx + 48, -ry + 48);
-    if (!world.nearColliders || !world.nearColliders(corner.x, corner.y, 26).length) {
+    if (!hasColliderNear(world, corner.x, corner.y, 26)) {
       world._addTree('props/tree-dead', corner.x, corner.y, 0.44, 14, false, {
         tint: { color: '#45544a', alpha: 0.25 }
       });
@@ -634,7 +647,7 @@
     // 7. Roadside Shrines
     for (let i = 0; i < SHRINES.length; i++) {
       const sh = SHRINES[i];
-      if (world.nearColliders && world.nearColliders(sh.x, sh.y, 34).length) continue;
+      if (hasColliderNear(world, sh.x, sh.y, 34)) continue;
       world._addProp('landmarks/roadside_shrine', sh.x, sh.y, 1.0, {
         rot: sh.rot || 0,
         shadow: { rx: 46, ry: 16, ox: 3, oy: 5, alpha: 0.32 }
@@ -645,7 +658,7 @@
     // 8. Directional Signposts at road forks
     for (let i = 0; i < SIGNPOSTS.length; i++) {
       const sp = SIGNPOSTS[i];
-      if (world.nearColliders && world.nearColliders(sp.x, sp.y, 26).length) continue;
+      if (hasColliderNear(world, sp.x, sp.y, 26)) continue;
       world._addProp('landmarks/signpost_dir', sp.x, sp.y, 1.0, {
         rot: sp.rot || 0,
         shadow: { rx: 22, ry: 8, ox: 2, oy: 4, alpha: 0.28 }
@@ -656,7 +669,7 @@
     // 9. Roadside Milestones
     for (let i = 0; i < MILESTONES.length; i++) {
       const m = MILESTONES[i];
-      if (world.nearColliders && world.nearColliders(m[0], m[1], 24).length) continue;
+      if (hasColliderNear(world, m[0], m[1], 24)) continue;
       world._addProp('landmarks/milestone', m[0], m[1], 1.0, {
         rot: m[2] || 0,
         shadow: { rx: 22, ry: 8, ox: 2, oy: 4, alpha: 0.26 }
@@ -675,7 +688,7 @@
     }
     for (let i = 0; i < WAGONS.length; i++) {
       const wg = WAGONS[i];
-      if (world.nearColliders && world.nearColliders(wg.x, wg.y, 44).length) continue;
+      if (hasColliderNear(world, wg.x, wg.y, 44)) continue;
       world._addProp('props/abandoned-cart', wg.x, wg.y, 0.96, {
         rot: wg.rot || 0,
         shadow: { rx: 80, ry: 22, ox: 3, oy: 6, alpha: 0.32 }
@@ -693,7 +706,7 @@
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n;
         const wx = rw.x0 + dx * t, wy = rw.y0 + dy * t;
-        if (world.nearColliders && world.nearColliders(wx, wy, 28).length) continue;
+        if (hasColliderNear(world, wx, wy, 28)) continue;
         world._addProp('props/ruin-wall-low', wx, wy, 0.56, {
           rot: ang,
           shadow: { rx: 46, ry: 12, ox: 2, oy: 4, alpha: 0.28 }
