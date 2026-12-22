@@ -1895,8 +1895,8 @@
     const BENCH = 60;            // mid bench shelf
     const STEP2 = 110;           // lower shoulder drop to the foot
     const LOWER = 0.42;          // bench height as a fraction of the range height
-    const RIDGE_FOOT_R = 184.8;  // mountain_ridge footprint_r (manifest)
-    const PEAK_FOOT_R = 350.6;   // mountain_peak_snow footprint_r (manifest)
+    const RIDGE_FOOT_R = 236.0;  // mountain_ridge footprint_r (manifest)
+    const PEAK_FOOT_R = 376.7;   // mountain_peak_snow footprint_r (manifest; peak 365.1)
     const PIECE_LEN = 960;       // mountain_ridge authored length
     const ROAD_CUT = 420;        // hump is cut to zero within this of a road
     const ROAD_CUT_FADE = 180;   // ...then eases back up over this band
@@ -2144,8 +2144,8 @@
           // so its collider chain stays clear of the lane ribbon, and sits a
           // little further from the pass lane (offset 205) so the talus and
           // blocked-centre zone stay outside the road ribbon at bends.
-          { name: 'Frostpeak Pass West Wall', model: 'mountains/cliff_wall', side: 'left', offset: 205, from: 1, to: 5, authLen: 480, footprintR: 110, tint: { color: '#d9d3c3', alpha: 0.16 } },
-          { name: 'Frostpeak Summit Wall', model: 'mountains/cliff_wall_tall', side: 'left', offset: 205, from: 7, to: 10, authLen: 540, footprintR: 130, tint: { color: '#d3dbe3', alpha: 0.18 } },
+          { name: 'Frostpeak Pass West Wall', model: 'mountains/cliff_wall', side: 'left', offset: 205, from: 1, to: 5, authLen: 480, footprintR: 145, tint: { color: '#d9d3c3', alpha: 0.16 } },
+          { name: 'Frostpeak Summit Wall', model: 'mountains/cliff_wall_tall', side: 'left', offset: 205, from: 7, to: 10, authLen: 540, footprintR: 170, tint: { color: '#d3dbe3', alpha: 0.18 } },
         ],
         arches: [
           { model: 'mountains/pass_arch', x: 18610, y: 1480, scale: 0.9, rot: null, tint: { color: '#ced5db', alpha: 0.14 } },
@@ -2299,7 +2299,7 @@
         rockFaces.push({
           model: r.model, x: r.x, y: r.y, scale: r.scale,
           rot: faceRoadRot(road, r.x, r.y),
-          colliderR: 184.6 * r.scale * 0.9, tint: r.tint || null
+          colliderR: 202.8 * r.scale * 0.9, tint: r.tint || null
         });
       }
       const oreLedges = [];

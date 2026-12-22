@@ -13571,7 +13571,7 @@
     if (k === 'skeleton') return 'mob_skeleton';
     if (k === 'raider') return 'mob_bandit';
     if (k === 'wraith') return 'mob_wraith';
-    if (k === 'wolf' || k === 'wolf_matriarch') return 'mob_wolf';
+    if (k === 'wolf') return 'mob_wolf';
     if (k === 'golem') {
       const nm = (e.name || (e.def && e.def.name) || '');
       const isFrost = e.regionId === 'frostpeak' || nm.indexOf('Frost') >= 0 || (e.zoneTier && e.zoneTier.tier >= 3);
@@ -15261,7 +15261,7 @@
 
     function tryPlace(key, x, y, rot, scale, fixedY, minR) {
       if (!isClear(x, y, minR || 64)) return false;
-      const entry = { key: key, x: x, y: y, rot: rot, scale: scale };
+      const entry = { key: key, x: x, y: y, rot: rot, scale: scale, r: minR || 64 };
       if (fixedY !== undefined) entry.fixedY = fixedY;
       placed.push(entry);
       return true;
@@ -15311,8 +15311,20 @@
       for (let si = 0; si < slots.length; si++) {
         const sl = slots[si];
         if (!tryPlace(sl.key, vx + sl.dx, vy + sl.dy, sl.rot, sl.scale, cobY, sl.r)) {
-          tryPlace(sl.key, vx + sl.dx * 0.72, vy + sl.dy * 0.72, sl.rot, sl.scale, cobY, sl.r - 8);
+          if (tryPlace(sl.key, vx + sl.dx * 0.72, vy + sl.dy * 0.72, sl.rot, sl.scale, cobY, sl.r - 8)) {
+            placed[placed.length - 1].r = sl.r;
+          }
         }
+      }
+    }
+    // Solid circle colliders so players can't walk through the hub props.
+    // Registered once per world (this runs again on prop-chunk rebuilds).
+    if (placed.length && !world._havenHubColliders && typeof world._addCollider === 'function') {
+      world._havenHubColliders = true;
+      for (let i = 0; i < placed.length; i++) {
+        const p = placed[i];
+        const cr = p.r || 64;
+        world._addCollider({ x: p.x, y: p.y, r: cr, havenHub: true });
       }
     }
     return placed;
@@ -15408,15 +15420,18 @@
     }
     this._mountGroup.visible = true;
     mesh.visible = true;
+    // Mount GLBs are authored at the old hero scale (168 px); match the hero.
+    this._mountGroup.scale.setScalar(HERO_SCALE);
 
     const galloping = !!(RS.Mounts.isGalloping && RS.Mounts.isGalloping());
     const gait = clamp(speed / 240, 0, 1.45);
     const freq = galloping ? 13.5 : 9.2;
     this._mountPhase += dt * (gait > 0.05 ? freq * Math.max(0.65, gait) : 2.2);
     const phase = this._mountPhase;
-    const bob = gait > 0.05
+    let bob = gait > 0.05
       ? Math.abs(Math.sin(phase)) * spec.bobAmp * Math.min(1.25, gait)
       : Math.sin(phase) * 0.9;
+    bob *= HERO_SCALE;
     const pitch = gait > 0.05 ? Math.cos(phase) * spec.pitchAmp * Math.min(1.2, gait) : 0;
     const roll = gait > 0.05 ? Math.sin(phase * 0.5) * 0.025 * Math.min(1.2, gait) : 0;
 
@@ -15424,9 +15439,9 @@
     this._mountGroup.rotation.set(roll, -angle, pitch, 'YXZ');
 
     // Lift rider cleanly into the 3D saddle seat (local +X is forward along angle).
-    const sx = Math.cos(angle) * spec.seatX;
-    const sy = Math.sin(angle) * spec.seatX;
-    r.root.position.set(player.x + sx, h + spec.seatY + bob * 0.85, player.y + sy);
+    const sx = Math.cos(angle) * spec.seatX * HERO_SCALE;
+    const sy = Math.sin(angle) * spec.seatX * HERO_SCALE;
+    r.root.position.set(player.x + sx, h + spec.seatY * HERO_SCALE + bob * 0.85, player.y + sy);
   };
 
   Scene3D.prototype._buildPropChunks = function (world) {
@@ -18319,6 +18334,24 @@
       WATER_SUN_COL.value.setHex(0xfff2cc);
       WATER_SKY_COL.value.setHex(0x5799e0);
       WATER_NIGHT.value = 0;
+      // Leaving a raid that ended at night must not carry night lighting onto
+      // the title / hub screens: restore the bright daytime defaults.
+      if (this.scene.background && this.scene.background.setHex) this.scene.background.setHex(0x8ad2f7);
+      if (this.renderer && this.renderer.setClearColor) this.renderer.setClearColor(0x8ad2f7, 1);
+      if (this.scene.fog) {
+        if (this.scene.fog.color && this.scene.fog.color.setHex) this.scene.fog.color.setHex(0xd5efff);
+        this.scene.fog.near = 2400;
+        this.scene.fog.far = 5600;
+      }
+      if (this.hemi) {
+        this.hemi.color.setStyle('#cfefff');
+        this.hemi.groundColor.setStyle('#d2b985');
+        this.hemi.intensity = 0.86;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setStyle('#ffe9b8');
+        this.dirLight.intensity = 1.28;
+      }
       return;
     }
     let env = RS.WorldLife.getEnvironment();
