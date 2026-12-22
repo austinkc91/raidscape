@@ -5223,7 +5223,6 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 #base .stash-salvage-bar{
   display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap;
 }
-<<<<<<< HEAD
 #base .stash-salvage-btn{
   flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
   min-height:32px;padding:5px 9px;
@@ -5304,7 +5303,6 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   #base .stash-salvage-bar{padding:0 10px 6px;gap:5px}
   #base .stash-salvage-btn{min-height:36px;font-size:9px;padding:6px 7px}
 }
-=======
 /* ---------- 12: Haven Crossing Hub Town NPCs, Quests, Slayer & Shops ---------- */
 .hub-npc-bar{
   flex:none;display:flex;align-items:center;gap:10px;
@@ -5544,7 +5542,6 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .lamp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
-=======
 
 /* ---- Boss mechanics & Rare Named Monsters (25) ---- */
 .rare-whisper {
@@ -5595,4 +5592,3 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
     font-size: 11px;
   }
 }
->>>>>>> 9b68c19 (25: Boss mechanics, telegraphed phases & rare named superuniques)
