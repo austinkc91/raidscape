@@ -46,6 +46,12 @@
     el.bossesTotalKc = document.getElementById('bosses-total-kc');
     el.bossesUniquesCount = document.getElementById('bosses-uniques-count');
     el.bossesList = document.getElementById('bosses-list');
+    el.logTabCount = document.getElementById('log-tab-count');
+    el.logSummaryTag = document.getElementById('log-summary-tag');
+    el.logRoot = document.getElementById('log-root');
+    el.marketTabCount = document.getElementById('market-tab-count');
+    el.marketSummaryTag = document.getElementById('market-summary-tag');
+    el.marketRoot = document.getElementById('market-root');
     el.dockRisk = document.getElementById('base-dock-risk');
     el.dockGear = document.getElementById('base-dock-gear');
     el.dockContract = document.getElementById('base-dock-contract');
@@ -356,7 +362,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'followers') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -2318,6 +2324,18 @@
     }
   }
 
+  function renderLogAndMarket() {
+    if (!RS.Collection) return;
+    const tot = RS.Collection.getCollectionTotals ? RS.Collection.getCollectionTotals() : { found: 0, total: 0 };
+    if (el.logTabCount) el.logTabCount.textContent = tot.found + '/' + tot.total;
+    if (el.logSummaryTag) el.logSummaryTag.textContent = tot.found + '/' + tot.total + ' SLOTS';
+    if (el.logRoot) RS.Collection.renderLogPanel(el.logRoot, function () { renderTop(); renderStash(); renderLoadout(); renderLogAndMarket(); });
+    const coins = (RS.Save && RS.Save.stashCount) ? RS.Save.stashCount('coins') : 0;
+    if (el.marketTabCount) el.marketTabCount.textContent = (RS.Items && RS.Items.formatValue) ? RS.Items.formatValue(coins) : (coins + ' gp');
+    if (el.marketSummaryTag) el.marketSummaryTag.textContent = (RS.Items && RS.Items.formatValue) ? RS.Items.formatValue(coins) : (coins + ' gp');
+    if (el.marketRoot) RS.Collection.renderMarketPanel(el.marketRoot, function () { renderTop(); renderStash(); renderLoadout(); renderCraft(); renderLogAndMarket(); });
+  }
+
   function renderAll() {
     hideCompare();
     renderTop();
@@ -2328,6 +2346,7 @@
     renderStash();
     renderSkills();
     renderBossLog();
+    renderLogAndMarket();
     if (RS.Followers && RS.Followers.renderHomePanel) RS.Followers.renderHomePanel();
     renderCraft();
     if (RS.Enchanting && RS.Enchanting.renderPanel) RS.Enchanting.renderPanel();

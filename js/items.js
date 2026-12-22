@@ -212,6 +212,46 @@
       value: 720, weight: 0.3, maxStack: 3, icon: 'key', raidKey: true,
       desc: 'A sovereign burial seal dropped by deep dungeon bosses or forged at Camp. Unlocks Sovereign\'s Vault Raid to challenge Xal\'theris, Abyssal Sovereign.',
     },
+    clue_easy: {
+      id: 'clue_easy', name: 'Clue Scroll (Easy)', cat: 'material', rarity: 'uncommon',
+      value: 140, weight: 0.1, maxStack: 5, icon: 'scroll', clueTier: 'easy',
+      desc: 'A weathered parchment riddle pointing to buried treasure across the isle. Activate it from Camp or follow the golden X in a raid.',
+    },
+    clue_medium: {
+      id: 'clue_medium', name: 'Clue Scroll (Medium)', cat: 'material', rarity: 'rare',
+      value: 320, weight: 0.1, maxStack: 5, icon: 'scroll', clueTier: 'medium',
+      desc: 'A sealed cartographer\'s trail leading to a 2-step treasure dig. Complete the trail for a Medium Reward Casket.',
+    },
+    clue_hard: {
+      id: 'clue_hard', name: 'Clue Scroll (Hard)', cat: 'material', rarity: 'epic',
+      value: 680, weight: 0.1, maxStack: 5, icon: 'scroll', clueTier: 'hard',
+      desc: 'A crimson-waxed treasure trail spanning dangerous biomes. Complete all 3 digs for a Hard Reward Casket.',
+    },
+    clue_elite: {
+      id: 'clue_elite', name: 'Clue Scroll (Elite)', cat: 'material', rarity: 'legendary',
+      value: 1400, weight: 0.1, maxStack: 5, icon: 'scroll', clueTier: 'elite',
+      desc: 'A gilded royal cipher dropped by bosses and raid guardians. Follow its 3 perilous digs for a chance at Third-Age relics.',
+    },
+    casket_easy: {
+      id: 'casket_easy', name: 'Reward Casket (Easy)', cat: 'material', rarity: 'uncommon',
+      value: 450, weight: 1.0, maxStack: 10, icon: 'crate', casketTier: 'easy',
+      desc: 'A brass-clasped treasure chest unearthed from an Easy Clue Scroll. Open it in Camp (Log → Clues) for coins, supplies and rare uniques.',
+    },
+    casket_medium: {
+      id: 'casket_medium', name: 'Reward Casket (Medium)', cat: 'material', rarity: 'rare',
+      value: 1100, weight: 1.2, maxStack: 10, icon: 'crate', casketTier: 'medium',
+      desc: 'An ironbound treasure casket from a Medium Clue Scroll. May contain Ranger Boots and high-tier supplies.',
+    },
+    casket_hard: {
+      id: 'casket_hard', name: 'Reward Casket (Hard)', cat: 'material', rarity: 'epic',
+      value: 2400, weight: 1.4, maxStack: 10, icon: 'crate', casketTier: 'hard',
+      desc: 'A gilded coffer won from a Hard Clue Scroll. Open in Camp for rich gold piles, endgame gear and Gilded uniques.',
+    },
+    casket_elite: {
+      id: 'casket_elite', name: 'Reward Casket (Elite)', cat: 'material', rarity: 'legendary',
+      value: 4800, weight: 1.6, maxStack: 10, icon: 'crate', casketTier: 'elite',
+      desc: 'A radiant royal casket from an Elite Clue Scroll. Open in Camp for huge coin hoards and a shot at Third-Age relics.',
+    },
     scrap_metal: {
       id: 'scrap_metal', name: 'Iron Bar', cat: 'material', rarity: 'common',
       value: 14, weight: 2.0, maxStack: 20,
@@ -600,6 +640,23 @@
       spread: 0.008, moveSpread: 0.025, speed: 2400, range: 1600,
       kick: 2.4, boltR: 5, glow: '#b07bff', noise: 560, knock: 210, pierce: 2,
       desc: 'A relic staff of the old necromancers. Void lances punch straight through ward, stone and flesh.',
+    },
+    gilded_scimitar: {
+      id: 'gilded_scimitar', name: 'Gilded Scimitar', short: 'GILDED SCIM', cat: 'weapon', kind: 'melee', rarity: 'epic',
+      value: 3400, weight: 3.1, maxStack: 1, icon: 'scimitar', unique: true, reqs: { attack: 24 },
+      damage: 58, fireRate: 2.5, reach: 102, arc: 1.38, swingTime: 0.20,
+      kick: 1.5, glow: '#ffdf6b', noise: 180, knock: 175, cleave: 4,
+      critChance: 0.05, meleeDamageMul: 0.06,
+      desc: 'A gleaming Treasure Trail scimitar plated in royal gold. Swift, deadly and prized by collectors.',
+    },
+    third_age_staff: {
+      id: 'third_age_staff', name: '3rd Age Staff', short: '3RD AGE', cat: 'weapon', kind: 'magic', rarity: 'legendary',
+      value: 7400, weight: 3.6, maxStack: 1, icon: 'staff_void', spell: 'voidlance', unique: true, reqs: { magic: 32 },
+      damage: 128, fireRate: 1.85, manaCost: 10, manaPool: 64, manaRegen: 10,
+      spread: 0.006, moveSpread: 0.018, speed: 2500, range: 1700,
+      kick: 2.1, boltR: 5.2, glow: '#e8f6ff', noise: 520, knock: 220, pierce: 3,
+      magicDamageMul: 0.10, critChance: 0.06,
+      desc: 'An impossibly rare white-gold staff from the Third Age, unearthed only from Elite Clue Caskets.',
     },
 
     // ---- craftable magic implements
@@ -1263,6 +1320,18 @@
     rarity: 'epic', value: 900, weight: 0.2, icon: 'ring', reqs: { defence: 18 },
     stats: { dr: 0.02, bonusHp: 15, prayerBonus: 1 },
     desc: 'An adamant ring inlaid with a ward stone. +15 hitpoints, 2% damage resistance, +1 prayer. Requires Defence 18.',
+  });
+  addGear({
+    id: 'ranger_boots', name: 'Ranger Boots', short: 'RANGER BOOTS', cat: 'armor', slot: 'feet', tier: 'ranger',
+    rarity: 'epic', value: 3200, weight: 0.9, icon: 'boots', reqs: { ranged: 16 },
+    unique: true, stats: { rangedDamageMul: 0.09, moveMul: 0.06, critChance: 0.04, rangedAccuracy: 0.03 },
+    desc: 'Iconic emerald-trimmed Treasure Trail boots. +9% ranged damage, +6% move speed, +4% critical chance.',
+  });
+  addGear({
+    id: 'clue_crown', name: 'Crown of the Seeker', short: 'SEEKER CROWN', cat: 'armor', slot: 'head', tier: 'dragon',
+    rarity: 'legendary', value: 5800, weight: 1.2, icon: 'helm', reqs: { defence: 24 },
+    unique: true, stats: { bonusHp: 38, dr: 0.08, meleeDamageMul: 0.06, magicDamageMul: 0.06, rangedDamageMul: 0.06, critChance: 0.06 },
+    desc: 'A legendary golden circlet awarded to master clue hunters. +38 HP, 8% DR, +6% all damage and +6% crit chance.',
   });
 
   // --- uniques (fixed rolls, no affix variants)

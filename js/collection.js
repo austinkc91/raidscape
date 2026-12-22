@@ -1,0 +1,1549 @@
+// Raidscape — Long-term progression: OSRS Collection Log, Rare Cosmetic Boss Pets,
+// Biome Achievement Diaries with permanent perks, Grand Exchange dynamic market,
+// and Clue Scroll Treasure Trails.
+(function () {
+  const RS = window.RS = window.RS || {};
+  function fmtGp(v) {
+    if (RS.Items && typeof RS.Items.formatValue === 'function') return RS.Items.formatValue(v);
+    return String(Math.round(v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' gp';
+  }
+
+  // =========================================================================
+  // 1. RARE COSMETIC BOSS PETS
+  // =========================================================================
+  const PETS = [
+    {
+      id: 'pet_warlord', name: "Lil' Warlord", bossId: 'goblin_warlord', bossName: 'Goblin Warlord',
+      chance: 0.025, color: '#ff7849', accent: '#ffd166', style: 'horned',
+      desc: 'A miniature battle-scarred goblin chieftain who marches proudly at your heels.',
+    },
+    {
+      id: 'pet_lich', name: 'Tiny Lich', bossId: 'lich', bossName: 'Lich of the Hollow',
+      chance: 0.025, color: '#c48bff', accent: '#8ef5ff', style: 'skull',
+      desc: 'A floating phylactery skull trailing violet arcane embers.',
+    },
+    {
+      id: 'pet_treant', name: 'Sapling Guardian', bossId: 'elder_treant', bossName: 'Elder Treant',
+      chance: 0.025, color: '#6fe89a', accent: '#d6ff8a', style: 'sprout',
+      desc: 'A tiny living oakling crowned with glowing emerald leaves.',
+    },
+    {
+      id: 'pet_matriarch', name: 'Frost Pup', bossId: 'wolf_matriarch', bossName: 'Wolf Matriarch',
+      chance: 0.025, color: '#8fd0ff', accent: '#e6f7ff', style: 'pup',
+      desc: 'A spirited silver-furred wolf pup born of the northern pack.',
+    },
+    {
+      id: 'pet_archon', name: 'Voidling', bossId: 'dread_archon', bossName: 'Malakor, Dread Archon',
+      chance: 0.05, color: '#ff52d9', accent: '#b784ff', style: 'orb',
+      desc: 'A crackling shard of the Dread Spire that orbits softly behind its master.',
+    },
+    {
+      id: 'pet_behemoth', name: 'Ember Golem', bossId: 'obsidian_behemoth', bossName: 'Vulkath, Obsidian Behemoth',
+      chance: 0.05, color: '#ff8a3b', accent: '#ffe16b', style: 'golem',
+      desc: 'A pocket-sized volcanic colossus whose magma core glows as it trots.',
+    },
+    {
+      id: 'pet_sovereign', name: 'Abyssal Spawn', bossId: 'abyssal_sovereign', bossName: "Xal'theris, Abyssal Sovereign",
+      chance: 0.05, color: '#5effb3', accent: '#9effe0', style: 'crown',
+      desc: 'A miniature crowned abyssal spirit pulled from the Sovereign\'s Vault.',
+    },
+  ];
+  const PET_BY_ID = {};
+  const PET_BY_BOSS = {};
+  for (let i = 0; i < PETS.length; i++) {
+    PET_BY_ID[PETS[i].id] = PETS[i];
+    PET_BY_BOSS[PETS[i].bossId] = PETS[i];
+  }
+
+  // =========================================================================
+  // 2. OSRS COLLECTION LOG CATALOG
+  // =========================================================================
+  const LOG_SECTIONS = [
+    {
+      group: 'Bosses',
+      cats: [
+        { id: 'boss_dread_archon', name: 'Dread Archon', items: ['archon_staff', 'void_mantle', 'archon_signet', 'pet_archon'] },
+        { id: 'boss_obsidian_behemoth', name: 'Obsidian Behemoth', items: ['obsidian_greatsword', 'behemoth_plate', 'molten_amulet', 'pet_behemoth'] },
+        { id: 'boss_abyssal_sovereign', name: 'Abyssal Sovereign', items: ['sovereign_blade', 'sovereign_helm', 'abyssal_ring', 'pet_sovereign'] },
+        { id: 'boss_goblin_warlord', name: 'Goblin Warlord', items: ['warlord_cleaver', 'spire_raid_key', 'pet_warlord'] },
+        { id: 'boss_lich', name: 'Lich of the Hollow', items: ['lich_phylactery', 'abyssal_seal_key', 'pet_lich'] },
+        { id: 'boss_elder_treant', name: 'Elder Treant', items: ['treant_heartwood', 'forge_raid_key', 'pet_treant'] },
+        { id: 'boss_wolf_matriarch', name: 'Wolf Matriarch', items: ['matriarch_fang', 'forge_raid_key', 'pet_matriarch'] },
+      ],
+    },
+    {
+      group: 'Biomes',
+      cats: [
+        { id: 'biome_pines', name: 'Oldwood Pines', items: ['logs', 'willow_logs', 'ore', 'bronze_blade', 'iron_blade', 'wood_bow', 'hunter_bow', 'bandage'] },
+        { id: 'biome_highlands', name: 'Frostpeak Foothills', items: ['mithril_ore', 'runite_ore', 'mithril_bar', 'runite_bar', 'mithril_blade', 'adamant_blade', 'rune_blade', 'coolant'] },
+        { id: 'biome_mirebog', name: 'Mirebog Swamp', items: ['herb', 'ranarr_herb', 'torstol_herb', 'yew_logs', 'biogel', 'soul_gem', 'stamina_potion', 'prayer_potion'] },
+        { id: 'biome_ruins', name: 'Ruined Haven', items: ['ether', 'rare_core', 'void_core', 'mystic_staff', 'arcane_wand', 'lunar_orb', 'astral_staff', 'tele_haven'] },
+        { id: 'biome_shore', name: 'Silverwater Shore', items: ['fish', 'raw_salmon', 'raw_shark', 'cooked_trout', 'cooked_salmon', 'cooked_shark', 'dragonhide_bow', 'ranger_bow'] },
+      ],
+    },
+    {
+      group: 'Activities',
+      cats: [
+        { id: 'act_clues', name: 'Treasure Trails', items: ['clue_easy', 'clue_medium', 'clue_hard', 'clue_elite', 'casket_easy', 'casket_medium', 'casket_hard', 'casket_elite', 'ranger_boots', 'gilded_scimitar', 'third_age_staff', 'clue_crown'] },
+        { id: 'act_raids', name: 'Dungeons & Raids', items: ['key', 'spire_raid_key', 'forge_raid_key', 'abyssal_seal_key', 'dragon_blade', 'void_orb', 'elite_bow', 'staff_archmage', 'blade_oathbreaker', 'bow_stormeye'] },
+        { id: 'act_skilling', name: 'Skilling & Tools', items: ['bronze_pickaxe', 'iron_pickaxe', 'mithril_pickaxe', 'rune_pickaxe', 'bronze_hatchet', 'iron_hatchet', 'mithril_hatchet', 'rune_hatchet', 'wooden_rod', 'fly_rod', 'harpoon_rod', 'rune_harpoon', 'bronze_secateurs', 'iron_secateurs', 'magic_secateurs'] },
+      ],
+    },
+  ];
+
+  // Build unique item set for global Collection Log totals
+  const ALL_LOG_CATS = [];
+  const UNIQUE_LOG_ITEMS = {};
+  for (let s = 0; s < LOG_SECTIONS.length; s++) {
+    for (let c = 0; c < LOG_SECTIONS[s].cats.length; c++) {
+      const cat = LOG_SECTIONS[s].cats[c];
+      ALL_LOG_CATS.push(cat);
+      for (let k = 0; k < cat.items.length; k++) {
+        UNIQUE_LOG_ITEMS[cat.items[k]] = true;
+      }
+    }
+  }
+  const UNIQUE_LOG_ITEM_LIST = Object.keys(UNIQUE_LOG_ITEMS);
+
+  function getItemCountInLog(itemId) {
+    if (!RS.Save || !RS.Save.getCollectionLog) return 0;
+    const cl = RS.Save.getCollectionLog();
+    if (PET_BY_ID[itemId]) {
+      const pt = RS.Save.getPets ? RS.Save.getPets() : null;
+      return (pt && pt.unlocked && pt.unlocked[itemId]) ? 1 : 0;
+    }
+    return (cl.discovered && cl.discovered[itemId]) || 0;
+  }
+
+  function getCollectionTotals() {
+    let found = 0;
+    for (let i = 0; i < UNIQUE_LOG_ITEM_LIST.length; i++) {
+      if (getItemCountInLog(UNIQUE_LOG_ITEM_LIST[i]) > 0) found++;
+    }
+    return { found: found, total: UNIQUE_LOG_ITEM_LIST.length };
+  }
+
+  function getCatTotals(cat) {
+    let found = 0;
+    for (let i = 0; i < cat.items.length; i++) {
+      if (getItemCountInLog(cat.items[i]) > 0) found++;
+    }
+    return { found: found, total: cat.items.length };
+  }
+
+  function recordItem(itemId, categoryKey, count, opts) {
+    if (!itemId || !RS.Save || !RS.Save.recordCollectionItem) return null;
+    const base = String(itemId).split('~')[0];
+    if (!base || base === 'coins') return null;
+    const res = RS.Save.recordCollectionItem(base, categoryKey || null, count || 1, !!(opts && opts.skipSave));
+    if (res && res.isNewGlobal && UNIQUE_LOG_ITEMS[base] && !(opts && opts.silent)) {
+      const def = (RS.ITEMS && RS.ITEMS[base]) || PET_BY_ID[base];
+      const name = def ? def.name : base;
+      showToast('COLLECTION LOG', 'New slot unlocked: ' + name, '#ffcf40');
+    }
+    if (res && res.isNewGlobal) evaluateDiaries(true);
+    return res;
+  }
+
+  // =========================================================================
+  // 3. BIOME ACHIEVEMENT DIARIES (EASY / MEDIUM / HARD / ELITE)
+  // =========================================================================
+  const DIARIES = [
+    {
+      biome: 'pines', name: 'Oldwood Pines', color: '#78d48c',
+      tiers: [
+        {
+          tier: 'easy', label: 'Easy', perkLabel: '+5% Move Speed', perk: { moveMul: 0.05 },
+          tasks: [
+            { id: 'pines_visit', text: 'Set foot in Oldwood Pines', target: 1, get: function (s) { return s.prog['visit_pines'] || 0; } },
+            { id: 'pines_kills_5', text: 'Slay 5 foes in Oldwood Pines', target: 5, get: function (s) { return s.prog['kill_pines'] || 0; } },
+          ],
+        },
+        {
+          tier: 'medium', label: 'Medium', perkLabel: '+10% Gathering Yield', perk: { gatherYieldMul: 0.10 },
+          tasks: [
+            { id: 'pines_gather_10', text: 'Harvest 10 resource nodes', target: 10, get: function (s) { return s.prog['gather_total'] || 0; } },
+            { id: 'pines_kills_25', text: 'Slay 25 foes in Oldwood Pines', target: 25, get: function (s) { return s.prog['kill_pines'] || 0; } },
+          ],
+        },
+        {
+          tier: 'hard', label: 'Hard', perkLabel: '+8% Max Hitpoints', perk: { maxHpMul: 0.08 },
+          tasks: [
+            { id: 'pines_warlord_1', text: 'Defeat the Goblin Warlord', target: 1, get: function (s) { return s.bossKc('goblin_warlord'); } },
+            { id: 'pines_extract_5', text: 'Successfully extract 5 raids', target: 5, get: function (s) { return s.stats.extractions || 0; } },
+          ],
+        },
+        {
+          tier: 'elite', label: 'Elite', perkLabel: '+10% All Skill XP', perk: { xpMul: 0.10 },
+          tasks: [
+            { id: 'pines_warlord_5', text: 'Defeat the Goblin Warlord 5 times', target: 5, get: function (s) { return s.bossKc('goblin_warlord'); } },
+            { id: 'pines_skill_15', text: 'Reach Lv 15 Woodcutting or Mining', target: 15, get: function (s) { return Math.max(s.skillLv('woodcutting'), s.skillLv('mining')); } },
+          ],
+        },
+      ],
+    },
+    {
+      biome: 'highlands', name: 'Frostpeak Foothills', color: '#8fd0ff',
+      tiers: [
+        {
+          tier: 'easy', label: 'Easy', perkLabel: '+5% Melee Damage', perk: { meleeDmgMul: 0.05 },
+          tasks: [
+            { id: 'high_visit', text: 'Explore Frostpeak Foothills', target: 1, get: function (s) { return s.prog['visit_highlands'] || 0; } },
+            { id: 'high_kills_5', text: 'Slay 5 foes in Frostpeak Foothills', target: 5, get: function (s) { return s.prog['kill_highlands'] || 0; } },
+          ],
+        },
+        {
+          tier: 'medium', label: 'Medium', perkLabel: '+10% Gathering XP', perk: { gatherXpMul: 0.10 },
+          tasks: [
+            { id: 'high_mine_10', text: 'Mine 10 ore veins', target: 10, get: function (s) { return s.prog['gather_mining'] || 0; } },
+            { id: 'high_kills_25', text: 'Slay 25 foes in Frostpeak Foothills', target: 25, get: function (s) { return s.prog['kill_highlands'] || 0; } },
+          ],
+        },
+        {
+          tier: 'hard', label: 'Hard', perkLabel: '+8% Damage Resistance', perk: { drBonus: 0.08 },
+          tasks: [
+            { id: 'high_log_15', text: 'Unlock 15 Collection Log slots', target: 15, get: function (s) { return s.logFound; } },
+            { id: 'high_boss_3', text: 'Record 3 total boss kills', target: 3, get: function (s) { return s.totalBossKc; } },
+          ],
+        },
+        {
+          tier: 'elite', label: 'Elite', perkLabel: '+20% Boss Pet Luck', perk: { petLuckMul: 0.20 },
+          tasks: [
+            { id: 'high_behemoth_1', text: 'Slay Vulkath, Obsidian Behemoth', target: 1, get: function (s) { return s.bossKc('obsidian_behemoth'); } },
+            { id: 'high_combat_20', text: 'Reach Lv 20 Attack or Defence', target: 20, get: function (s) { return Math.max(s.skillLv('attack'), s.skillLv('defence')); } },
+          ],
+        },
+      ],
+    },
+    {
+      biome: 'mirebog', name: 'Mirebog Swamp', color: '#78d4a8',
+      tiers: [
+        {
+          tier: 'easy', label: 'Easy', perkLabel: '+15% HP & Mana Regen', perk: { regenMul: 0.15 },
+          tasks: [
+            { id: 'mire_visit', text: 'Venture into Mirebog Swamp', target: 1, get: function (s) { return s.prog['visit_mirebog'] || 0; } },
+            { id: 'mire_kills_5', text: 'Slay 5 foes in Mirebog Swamp', target: 5, get: function (s) { return s.prog['kill_mirebog'] || 0; } },
+          ],
+        },
+        {
+          tier: 'medium', label: 'Medium', perkLabel: '+15% Food & Potion Healing', perk: { healMul: 0.15 },
+          tasks: [
+            { id: 'mire_herb_8', text: 'Forage 8 herb patches', target: 8, get: function (s) { return s.prog['gather_herblore'] || 0; } },
+            { id: 'mire_kills_25', text: 'Slay 25 foes in Mirebog Swamp', target: 25, get: function (s) { return s.prog['kill_mirebog'] || 0; } },
+          ],
+        },
+        {
+          tier: 'hard', label: 'Hard', perkLabel: '+12% Max Mana', perk: { maxManaMul: 0.12 },
+          tasks: [
+            { id: 'mire_treant_1', text: 'Defeat the Elder Treant', target: 1, get: function (s) { return s.bossKc('elder_treant'); } },
+            { id: 'mire_clue_2', text: 'Complete 2 Clue Scroll trails', target: 2, get: function (s) { return s.cluesDone; } },
+          ],
+        },
+        {
+          tier: 'elite', label: 'Elite', perkLabel: '-15% Spell Mana Cost', perk: { manaCostMul: -0.15 },
+          tasks: [
+            { id: 'mire_sov_1', text: "Slay Xal'theris, Abyssal Sovereign", target: 1, get: function (s) { return s.bossKc('abyssal_sovereign'); } },
+            { id: 'mire_magic_15', text: 'Reach Lv 15 Magic or Herblore', target: 15, get: function (s) { return Math.max(s.skillLv('magic'), s.skillLv('herblore')); } },
+          ],
+        },
+      ],
+    },
+    {
+      biome: 'ruins', name: 'Ruined Haven', color: '#c99bff',
+      tiers: [
+        {
+          tier: 'easy', label: 'Easy', perkLabel: '+10% Coin Drops', perk: { coinMul: 0.10 },
+          tasks: [
+            { id: 'ruins_visit', text: 'Step into Ruined Haven', target: 1, get: function (s) { return s.prog['visit_ruins'] || 0; } },
+            { id: 'ruins_loot_10', text: 'Loot 10 chests or containers', target: 10, get: function (s) { return s.prog['loot_containers'] || 0; } },
+          ],
+        },
+        {
+          tier: 'medium', label: 'Medium', perkLabel: '+5% Critical Chance', perk: { critBonus: 0.05 },
+          tasks: [
+            { id: 'ruins_kills_25', text: 'Slay 25 foes in Ruined Haven', target: 25, get: function (s) { return s.prog['kill_ruins'] || 0; } },
+            { id: 'ruins_craft_5', text: 'Craft 5 items at the Workbench', target: 5, get: function (s) { return s.stats.crafted || 0; } },
+          ],
+        },
+        {
+          tier: 'hard', label: 'Hard', perkLabel: '+10% Magic Damage', perk: { magicDmgMul: 0.10 },
+          tasks: [
+            { id: 'ruins_lich_1', text: 'Defeat the Lich of the Hollow', target: 1, get: function (s) { return s.bossKc('lich'); } },
+            { id: 'ruins_raids_10', text: 'Complete 10 total raids', target: 10, get: function (s) { return s.stats.raids || 0; } },
+          ],
+        },
+        {
+          tier: 'elite', label: 'Elite', perkLabel: '+8% All Combat Damage', perk: { meleeDmgMul: 0.08, magicDmgMul: 0.08, rangedDmgMul: 0.08 },
+          tasks: [
+            { id: 'ruins_archon_1', text: 'Slay Malakor, Dread Archon', target: 1, get: function (s) { return s.bossKc('dread_archon'); } },
+            { id: 'ruins_log_30', text: 'Unlock 30 Collection Log slots', target: 30, get: function (s) { return s.logFound; } },
+          ],
+        },
+      ],
+    },
+    {
+      biome: 'shore', name: 'Silverwater Shore', color: '#6fd4ff',
+      tiers: [
+        {
+          tier: 'easy', label: 'Easy', perkLabel: '+5% Ranged Damage', perk: { rangedDmgMul: 0.05 },
+          tasks: [
+            { id: 'shore_visit', text: 'Visit Silverwater Shore', target: 1, get: function (s) { return s.prog['visit_shore'] || 0; } },
+            { id: 'shore_kills_5', text: 'Slay 5 foes along the Shore', target: 5, get: function (s) { return s.prog['kill_shore'] || 0; } },
+          ],
+        },
+        {
+          tier: 'medium', label: 'Medium', perkLabel: '+5% Better Grand Exchange Prices', perk: { gePriceBonus: 0.05 },
+          tasks: [
+            { id: 'shore_fish_8', text: 'Catch 8 fish from water spots', target: 8, get: function (s) { return s.prog['gather_fishing'] || 0; } },
+            { id: 'shore_ge_3', text: 'Complete 3 Grand Exchange trades', target: 3, get: function (s) { return s.geTrades; } },
+          ],
+        },
+        {
+          tier: 'hard', label: 'Hard', perkLabel: '+20% Clue Scroll Drop Rate', perk: { clueDropMul: 0.20 },
+          tasks: [
+            { id: 'shore_wolf_1', text: 'Defeat the Wolf Matriarch', target: 1, get: function (s) { return s.bossKc('wolf_matriarch'); } },
+            { id: 'shore_clue_3', text: 'Complete 3 Clue Scroll trails', target: 3, get: function (s) { return s.cluesDone; } },
+          ],
+        },
+        {
+          tier: 'elite', label: 'Elite', perkLabel: '+15% Coin Drops & +15% Clue Rate', perk: { coinMul: 0.15, clueDropMul: 0.15 },
+          tasks: [
+            { id: 'shore_kills_150', text: 'Slay 150 total enemies', target: 150, get: function (s) { return s.stats.kills || 0; } },
+            { id: 'shore_log_45', text: 'Unlock 45 Collection Log slots', target: 45, get: function (s) { return s.logFound; } },
+          ],
+        },
+      ],
+    },
+  ];
+
+  let cachedPerks = null;
+
+  function buildDiarySnapshot() {
+    const raw = (RS.Save && RS.Save.data) ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : {};
+    const d = (RS.Save && RS.Save.getDiaries) ? RS.Save.getDiaries() : { progress: {}, claimed: {} };
+    const bl = (RS.Save && RS.Save.getBossLog) ? RS.Save.getBossLog() : {};
+    const mk = (RS.Save && RS.Save.getMarket) ? RS.Save.getMarket() : { trades: 0 };
+    const cl = (RS.Save && RS.Save.getClues) ? RS.Save.getClues() : { totalCompleted: 0 };
+    const logTot = getCollectionTotals();
+    return {
+      stats: raw.stats || {},
+      prog: d.progress || {},
+      claimed: d.claimed || {},
+      bossKc: function (id) { return (bl[id] && bl[id].kills) || 0; },
+      totalBossKc: (RS.Save && RS.Save.totalBossKills) ? RS.Save.totalBossKills() : 0,
+      skillLv: function (id) { return (RS.Skills && RS.Skills.levelOf) ? RS.Skills.levelOf(id) : 1; },
+      geTrades: mk.trades || 0,
+      cluesDone: cl.totalCompleted || 0,
+      logFound: logTot.found,
+    };
+  }
+
+  function evaluateDiaries(notify) {
+    const snap = buildDiarySnapshot();
+    const perks = {
+      moveMul: 0, gatherYieldMul: 0, maxHpMul: 0, xpMul: 0,
+      meleeDmgMul: 0, gatherXpMul: 0, drBonus: 0, petLuckMul: 0,
+      regenMul: 0, healMul: 0, maxManaMul: 0, manaCostMul: 0,
+      coinMul: 0, critBonus: 0, magicDmgMul: 0, rangedDmgMul: 0,
+      gePriceBonus: 0, clueDropMul: 0,
+    };
+    let unlockedCount = 0;
+    const totalTiers = DIARIES.length * 4;
+
+    for (let b = 0; b < DIARIES.length; b++) {
+      const diary = DIARIES[b];
+      for (let t = 0; t < diary.tiers.length; t++) {
+        const tierObj = diary.tiers[t];
+        const key = diary.biome + '_' + tierObj.tier;
+        let allDone = true;
+        for (let k = 0; k < tierObj.tasks.length; k++) {
+          const cur = tierObj.tasks[k].get(snap);
+          if (cur < tierObj.tasks[k].target) { allDone = false; break; }
+        }
+        const isClaimed = !!snap.claimed[key] || allDone;
+        if (allDone && !snap.claimed[key] && RS.Save && RS.Save.setDiaryClaimed) {
+          RS.Save.setDiaryClaimed(key);
+          if (notify) {
+            showToast(
+              'DIARY COMPLETE',
+              diary.name + ' (' + tierObj.label + ') — ' + tierObj.perkLabel,
+              diary.color || '#ffcf40'
+            );
+          }
+        }
+        if (isClaimed) {
+          unlockedCount++;
+          const p = tierObj.perk || {};
+          const pks = Object.keys(p);
+          for (let j = 0; j < pks.length; j++) {
+            perks[pks[j]] = (perks[pks[j]] || 0) + p[pks[j]];
+          }
+        }
+      }
+    }
+    perks._unlocked = unlockedCount;
+    perks._total = totalTiers;
+    cachedPerks = perks;
+    return perks;
+  }
+
+  function getDiaryPerks() {
+    if (!cachedPerks) return evaluateDiaries(false);
+    return cachedPerks;
+  }
+
+  // =========================================================================
+  // 4. GRAND EXCHANGE DYNAMIC MARKET
+  // =========================================================================
+  const MARKET_TICK_MS = 5 * 60 * 1000; // 5 minutes between automatic market waves
+  const MARKET_EVENTS = [
+    { id: 'ore_shortage', title: 'Runite & Ore Shortage', desc: 'Smithing ores & bars surge +28%', match: ['ore', 'mithril_ore', 'runite_ore', 'mithril_bar', 'runite_bar', 'scrap_metal'], mul: 1.28, color: '#ffcf40' },
+    { id: 'herb_glut', title: 'Mirebog Herb Surplus', desc: 'Herbs & potions dip -18%', match: ['herb', 'ranarr_herb', 'torstol_herb', 'stamina_potion', 'prayer_potion', 'super_restore'], mul: 0.82, color: '#6fe89a' },
+    { id: 'rune_boom', title: 'Mage Guild Rune Demand', desc: 'Runes & teleports rally +24%', match: ['rune_fire', 'rune_frost', 'rune_storm', 'rune_void', 'tele_haven', 'tele_shrine', 'tele_gate', 'ether'], mul: 1.24, color: '#c48bff' },
+    { id: 'fish_bounty', title: 'Silverwater Catch Bounty', desc: 'Fish & cooked rations dip -16%', match: ['fish', 'raw_salmon', 'raw_shark', 'cooked_trout', 'cooked_salmon', 'cooked_shark'], mul: 0.84, color: '#6fd4ff' },
+    { id: 'arms_rush', title: 'Raiders Arms Rush', desc: 'Weapons & raid keys climb +22%', match: ['spire_raid_key', 'forge_raid_key', 'abyssal_seal_key', 'key', 'dragon_blade', 'rune_blade', 'staff_inferno', 'stormbow'], mul: 1.22, color: '#ff8a4c' },
+    { id: 'calm', title: 'Steady Exchange', desc: 'Normal trading across the Grand Exchange', match: [], mul: 1.0, color: '#d6c69c' },
+  ];
+
+  // Curated stock available to BUY at the Grand Exchange (SELL accepts any non-coin item in bank)
+  const MARKET_CATALOG = [
+    // Materials
+    'ore', 'mithril_ore', 'runite_ore', 'mithril_bar', 'runite_bar',
+    'logs', 'willow_logs', 'yew_logs', 'herb', 'ranarr_herb', 'torstol_herb',
+    'ether', 'scrap_metal', 'alloy_plate', 'coolant', 'soul_gem', 'rare_core',
+    // Consumables & Runes
+    'bandage', 'medkit', 'stim', 'mana_potion', 'greater_mana',
+    'cooked_trout', 'cooked_salmon', 'cooked_shark',
+    'stamina_potion', 'prayer_potion', 'super_restore',
+    'tele_haven', 'tele_shrine', 'tele_gate',
+    'rune_fire', 'rune_frost', 'rune_storm', 'rune_void',
+    // Tools & Keys
+    'key', 'spire_raid_key', 'forge_raid_key', 'abyssal_seal_key',
+    'iron_pickaxe', 'mithril_pickaxe', 'rune_pickaxe',
+    'iron_hatchet', 'mithril_hatchet', 'rune_hatchet',
+    'fly_rod', 'harpoon_rod', 'rune_harpoon',
+    'iron_secateurs', 'magic_secateurs',
+    // Weapons & Ammo
+    'steel_blade', 'mithril_blade', 'adamant_blade', 'rune_blade', 'dragon_blade',
+    'arcane_wand', 'lunar_orb', 'astral_staff', 'staff_inferno',
+    'hunter_bow', 'dragonhide_bow', 'ranger_bow', 'stormbow',
+    'wood_arrows', 'iron_arrows', 'steel_arrows', 'rune_arrows', 'dragon_arrows',
+    // Clue Scrolls
+    'clue_easy', 'clue_medium',
+  ];
+
+  function ensureMarketPrice(mk, itemId) {
+    if (!mk.prices[itemId]) {
+      // Deterministic-ish initial offset so prices look alive immediately
+      let h = 2166136261;
+      for (let i = 0; i < itemId.length; i++) {
+        h ^= itemId.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const u = ((h >>> 0) % 1000) / 1000;
+      const startMul = +(0.88 + u * 0.24).toFixed(3);
+      mk.prices[itemId] = { mul: startMul, prev: startMul, history: [startMul] };
+    }
+    return mk.prices[itemId];
+  }
+
+  function tickMarket(force) {
+    if (!RS.Save || !RS.Save.getMarket) return null;
+    const mk = RS.Save.getMarket();
+    const now = Date.now();
+    if (!force && mk.lastTickAt && (now - mk.lastTickAt) < MARKET_TICK_MS) {
+      return mk;
+    }
+    mk.tick = (mk.tick || 0) + 1;
+    mk.lastTickAt = now;
+    const ev = MARKET_EVENTS[Math.floor(Math.random() * MARKET_EVENTS.length)];
+    mk.event = { id: ev.id, title: ev.title, desc: ev.desc, color: ev.color, mul: ev.mul, match: ev.match };
+
+    // Collect all known market item IDs + stash item IDs
+    const idSet = {};
+    for (let i = 0; i < MARKET_CATALOG.length; i++) idSet[MARKET_CATALOG[i]] = true;
+    const _sd = RS.Save ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : null;
+    const stash = (_sd && _sd.stash) || [];
+    for (let i = 0; i < stash.length; i++) {
+      const b = String(stash[i].id || '').split('~')[0];
+      if (b && b !== 'coins') idSet[b] = true;
+    }
+    const keys = Object.keys(idSet);
+    for (let i = 0; i < keys.length; i++) {
+      const id = keys[i];
+      const p = ensureMarketPrice(mk, id);
+      p.prev = p.mul;
+      const target = (ev.match && ev.match.indexOf(id) !== -1) ? ev.mul : 1.0;
+      // Mean-reverting step + random market noise
+      const drift = (target - p.mul) * 0.35;
+      const noise = (Math.random() - 0.5) * 0.22;
+      const next = Math.max(0.68, Math.min(1.48, +(p.mul + drift + noise).toFixed(3)));
+      p.mul = next;
+      if (!Array.isArray(p.history)) p.history = [];
+      p.history.push(next);
+      if (p.history.length > 8) p.history.shift();
+    }
+    if (RS.Save.save) RS.Save.save();
+    return mk;
+  }
+
+  function getMarketQuote(itemId) {
+    if (!RS.ITEMS) return null;
+    const baseId = String(itemId || '').split('~')[0];
+    const def = RS.ITEMS[itemId] || RS.ITEMS[baseId];
+    if (!def || baseId === 'coins') return null;
+    const mk = tickMarket(false) || { prices: {} };
+    const p = ensureMarketPrice(mk, baseId);
+    const perks = getDiaryPerks();
+    const perkBonus = perks.gePriceBonus || 0;
+    const baseVal = Math.max(1, Math.round(def.value || 10));
+    // Sell gives ~88% * marketMul (+5% with Shore Medium Diary)
+    // Buy costs ~108% * marketMul (-5% with Shore Medium Diary)
+    const sellPrice = Math.max(1, Math.round(baseVal * p.mul * (0.88 + perkBonus)));
+    const buyPrice = Math.max(2, Math.round(baseVal * p.mul * (1.08 - perkBonus)));
+    const pct = Math.round((p.mul - 1) * 100);
+    const delta = p.mul - (p.prev || p.mul);
+    return {
+      id: itemId, baseId: baseId, def: def, baseVal: baseVal,
+      mul: p.mul, pct: pct, delta: delta,
+      history: p.history || [p.mul],
+      sellPrice: sellPrice, buyPrice: buyPrice,
+    };
+  }
+
+  function buyItem(itemId, qty) {
+    const n = Math.max(1, Math.floor(qty || 1));
+    const q = getMarketQuote(itemId);
+    if (!q || !RS.Save) return { ok: false, msg: 'Item unavailable' };
+    const totalCost = q.buyPrice * n;
+    const coins = RS.Save.stashCount('coins');
+    if (coins < totalCost) return { ok: false, msg: 'Need ' + fmtGp(totalCost) + ' (have ' + fmtGp(coins) + ')' };
+    RS.Save.removeFromStash('coins', totalCost);
+    RS.Save.addToStash([{ id: q.baseId, count: n }]);
+    const mk = RS.Save.getMarket();
+    mk.trades = (mk.trades || 0) + 1;
+    RS.Save.save();
+    evaluateDiaries(true);
+    return { ok: true, msg: 'Bought ' + n + '× ' + q.def.name + ' for ' + fmtGp(totalCost), cost: totalCost };
+  }
+
+  function sellItem(itemId, qty) {
+    const q = getMarketQuote(itemId);
+    if (!q || !RS.Save) return { ok: false, msg: 'Cannot sell item' };
+    const have = RS.Save.stashCount(itemId);
+    if (have <= 0) return { ok: false, msg: 'None in Bank' };
+    const n = Math.max(1, Math.min(have, Math.floor(qty || 1)));
+    const totalGain = q.sellPrice * n;
+    RS.Save.removeFromStash(itemId, n);
+    RS.Save.addToStash([{ id: 'coins', count: totalGain }]);
+    const mk = RS.Save.getMarket();
+    mk.trades = (mk.trades || 0) + 1;
+    RS.Save.save();
+    evaluateDiaries(true);
+    return { ok: true, msg: 'Sold ' + n + '× ' + q.def.name + ' for ' + fmtGp(totalGain), gain: totalGain };
+  }
+
+  // =========================================================================
+  // 5. CLUE SCROLL TREASURE TRAILS
+  // =========================================================================
+  const CLUE_SPOTS = [
+    // Oldwood Pines
+    { id: 'haven_south', biome: 'pines', name: 'Haven Crossroads', x: 11900, y: 8650, riddle: 'Dig where the southern lantern meets the crossroads of Wayfarer\'s Rest.' },
+    { id: 'lumber_mill', biome: 'pines', name: 'Lumber Village', x: 4650, y: 2450, riddle: 'Search beside the golden wheat north of Lumber Village.' },
+    { id: 'pines_grove', biome: 'pines', name: 'Oldwood Clearing', x: 9600, y: 5200, riddle: 'An ancient pine stump marks buried silver west of the Warlord\'s trail.' },
+    // Silverwater Shore
+    { id: 'silverwater_pier', biome: 'shore', name: 'Port Silverwater', x: 18400, y: 12400, riddle: 'Dig where salt air blows across the piers of Port Silverwater.' },
+    { id: 'shore_grotto', biome: 'shore', name: 'Silverwater Cove', x: 19600, y: 10900, riddle: 'Seek the crescent sand near Silverwater Grotto.' },
+    { id: 'shore_watch', biome: 'shore', name: 'Lakeshore Beacon', x: 16800, y: 12900, riddle: 'Beneath the south-eastern shoreline bluff lies a smuggler\'s cache.' },
+    // Mirebog Swamp
+    { id: 'stilt_field', biome: 'mirebog', name: 'Stilt Village', x: 8050, y: 10900, riddle: 'Dig near the marsh barley beside Stilt Village.' },
+    { id: 'mire_hollow', biome: 'mirebog', name: 'Sunken Hollow', x: 10800, y: 12650, riddle: 'Three drowned willows guard a coffer along the Mirebog causeway.' },
+    { id: 'mire_grove', biome: 'mirebog', name: 'Treant Overlook', x: 10500, y: 7100, riddle: 'Search the mossy roots south of the Elder Treant\'s glade.' },
+    // Ruined Haven
+    { id: 'highstone_gate', biome: 'ruins', name: 'Highstone Keep', x: 14100, y: 12800, riddle: 'Dig beside the weathered outer flagstones of Highstone Keep.' },
+    { id: 'ruins_crypt', biome: 'ruins', name: 'Haven Crypts', x: 15500, y: 5600, riddle: 'Where broken pillars cast long shadows near Haven Crypts.' },
+    { id: 'ruins_abbey', biome: 'ruins', name: 'Crossroads Ruins', x: 7400, y: 9000, riddle: 'Search the silent courtyard west of the ruined road.' },
+    // Frostpeak Foothills
+    { id: 'frost_pass', biome: 'highlands', name: 'Frostpeak Pass', x: 16900, y: 4250, riddle: 'Dig beneath the windswept cairn along Frostpeak Pass.' },
+    { id: 'frost_ridge', biome: 'highlands', name: 'Frostpeak Foothills', x: 18200, y: 5900, riddle: 'Cold shale hides a prospector\'s chest south of the Frostpeak ridge.' },
+    { id: 'frost_mine', biome: 'highlands', name: 'Frostpeak Mine Trail', x: 20600, y: 6300, riddle: 'Follow the iron cart tracks into the Frostpeak foothills and dig.' },
+  ];
+
+  const CLUE_TIER_META = {
+    easy:   { name: 'Easy',   steps: 1, color: '#5fe0a0', itemId: 'clue_easy',   casketId: 'casket_easy',   coins: [280, 620] },
+    medium: { name: 'Medium', steps: 2, color: '#4da3ff', itemId: 'clue_medium', casketId: 'casket_medium', coins: [750, 1550] },
+    hard:   { name: 'Hard',   steps: 3, color: '#c07bff', itemId: 'clue_hard',   casketId: 'casket_hard',   coins: [1700, 3400] },
+    elite:  { name: 'Elite',  steps: 3, color: '#ffb347', itemId: 'clue_elite',  casketId: 'casket_elite',  coins: [3600, 7200] },
+  };
+
+  function rollTrailSteps(tier) {
+    const meta = CLUE_TIER_META[tier] || CLUE_TIER_META.easy;
+    const pool = CLUE_SPOTS.slice();
+    // Shuffle
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    return pool.slice(0, meta.steps).map(function (s) {
+      return { id: s.id, biome: s.biome, name: s.name, x: s.x, y: s.y, riddle: s.riddle };
+    });
+  }
+
+  function activateClue(tier, consumeFromStash) {
+    if (!RS.Save || !RS.Save.getClues) return { ok: false, msg: 'Save unavailable' };
+    const meta = CLUE_TIER_META[tier];
+    if (!meta) return { ok: false, msg: 'Invalid clue tier' };
+    if (consumeFromStash) {
+      if (RS.Save.stashCount(meta.itemId) <= 0) return { ok: false, msg: 'No ' + meta.name + ' Clue Scroll in Bank' };
+      RS.Save.removeFromStash(meta.itemId, 1);
+    }
+    const steps = rollTrailSteps(tier);
+    const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
+    RS.Save.setActiveClue(active);
+    showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
+    return { ok: true, clue: active };
+  }
+
+  function rollCasketRewards(tier) {
+    const meta = CLUE_TIER_META[tier] || CLUE_TIER_META.easy;
+    const coinAmt = Math.floor(meta.coins[0] + Math.random() * (meta.coins[1] - meta.coins[0] + 1));
+    const rewards = [{ id: 'coins', count: coinAmt }];
+
+    const supplyPools = {
+      easy:   ['bandage', 'cooked_trout', 'rune_fire', 'rune_frost', 'ore', 'logs', 'herb'],
+      medium: ['medkit', 'cooked_salmon', 'rune_storm', 'mithril_bar', 'willow_logs', 'ranarr_herb', 'tele_haven', 'stamina_potion'],
+      hard:   ['stim', 'cooked_shark', 'rune_void', 'runite_bar', 'yew_logs', 'torstol_herb', 'super_restore', 'soul_gem', 'key'],
+      elite:  ['super_restore', 'cooked_shark', 'rune_void', 'rare_core', 'void_core', 'spire_raid_key', 'forge_raid_key', 'abyssal_seal_key'],
+    };
+    const gearPools = {
+      easy:   ['iron_blade', 'hunter_bow', 'arcane_wand', 'iron_pickaxe'],
+      medium: ['mithril_blade', 'dragonhide_bow', 'lunar_orb', 'mithril_pickaxe', 'ring_hawk'],
+      hard:   ['adamant_blade', 'rune_blade', 'ranger_bow', 'astral_staff', 'ring_ward', 'rune_pickaxe'],
+      elite:  ['dragon_blade', 'void_orb', 'elite_bow', 'staff_void', 'staff_inferno', 'stormbow'],
+    };
+    const uniqueRolls = {
+      easy:   [{ id: 'ranger_boots', chance: 0.08 }],
+      medium: [{ id: 'ranger_boots', chance: 0.18 }, { id: 'gilded_scimitar', chance: 0.08 }],
+      hard:   [{ id: 'gilded_scimitar', chance: 0.22 }, { id: 'ranger_boots', chance: 0.15 }, { id: 'clue_crown', chance: 0.10 }],
+      elite:  [{ id: 'third_age_staff', chance: 0.18 }, { id: 'clue_crown', chance: 0.24 }, { id: 'gilded_scimitar', chance: 0.20 }],
+    };
+
+    const sp = supplyPools[tier] || supplyPools.easy;
+    const supplyRolls = tier === 'elite' ? 3 : (tier === 'hard' ? 3 : 2);
+    for (let i = 0; i < supplyRolls; i++) {
+      const id = sp[Math.floor(Math.random() * sp.length)];
+      if (RS.ITEMS && RS.ITEMS[id]) {
+        const cnt = id.indexOf('rune_') === 0 ? (6 + Math.floor(Math.random() * 10)) : (id.indexOf('raid_key') !== -1 ? 1 : (2 + Math.floor(Math.random() * 4)));
+        rewards.push({ id: id, count: cnt });
+      }
+    }
+    const gp = gearPools[tier] || gearPools.easy;
+    const gearPick = gp[Math.floor(Math.random() * gp.length)];
+    if (RS.ITEMS && RS.ITEMS[gearPick]) rewards.push({ id: gearPick, count: 1 });
+
+    const ulist = uniqueRolls[tier] || [];
+    for (let i = 0; i < ulist.length; i++) {
+      if (Math.random() < ulist[i].chance && RS.ITEMS && RS.ITEMS[ulist[i].id]) {
+        rewards.push({ id: ulist[i].id, count: 1, isUnique: true });
+        break;
+      }
+    }
+    return rewards;
+  }
+
+  let lastCasketLoot = null;
+
+  function openCasket(tier, consumeFromStash) {
+    const meta = CLUE_TIER_META[tier];
+    if (!meta || !RS.Save) return { ok: false, msg: 'Invalid casket' };
+    if (consumeFromStash) {
+      if (RS.Save.stashCount(meta.casketId) <= 0) return { ok: false, msg: 'No ' + meta.name + ' Casket in Bank' };
+      RS.Save.removeFromStash(meta.casketId, 1);
+    }
+    const rewards = rollCasketRewards(tier);
+    RS.Save.addToStash(rewards);
+    for (let i = 0; i < rewards.length; i++) {
+      if (rewards[i].id !== 'coins') recordItem(rewards[i].id, 'act_clues', rewards[i].count);
+    }
+    lastCasketLoot = { tier: tier, meta: meta, items: rewards, at: Date.now() };
+    const totalGp = rewards.reduce(function (acc, it) {
+      const d = RS.ITEMS && RS.ITEMS[it.id];
+      return acc + (d ? (d.value || 0) * it.count : 0);
+    }, 0);
+    showToast('CASKET OPENED', meta.name + ' Reward Casket — ' + fmtGp(totalGp) + ' loot!', meta.color);
+    return { ok: true, rewards: rewards, totalGp: totalGp };
+  }
+
+  function rollClueDrop(enemy, world) {
+    const perks = getDiaryPerks();
+    const isBoss = !!(enemy && enemy.def && enemy.def.boss);
+    const rank = (enemy && enemy.rank) || (isBoss ? 'boss' : 'normal');
+    let baseChance = isBoss ? 0.30 : (rank === 'champion' ? 0.14 : (rank === 'elite' ? 0.08 : 0.025));
+    baseChance *= (1 + (perks.clueDropMul || 0));
+    if (Math.random() >= baseChance) return null;
+
+    let tier = 'easy';
+    if (isBoss && enemy.def && enemy.def.raidBoss) tier = 'elite';
+    else if (isBoss) tier = (world && world.isDungeon && (world.floorIndex || 1) >= 3) ? 'elite' : 'hard';
+    else if (rank === 'champion' || (enemy && enemy.lootTier >= 3)) tier = 'hard';
+    else if (rank === 'elite' || (enemy && enemy.lootTier >= 2)) tier = 'medium';
+
+    const meta = CLUE_TIER_META[tier];
+    return meta ? meta.itemId : 'clue_easy';
+  }
+
+  // =========================================================================
+  // 6. IN-RAID RUNTIME: PET FOLLOWING, CLUE HUD, DIGGING, HOOKS
+  // =========================================================================
+  const petState = {
+    x: 0, y: 0, vx: 0, vy: 0, angle: 0, activeId: null, initialized: false,
+    meshGroup: null, meshPetId: null,
+  };
+
+  let hudClueEl = null;
+  let hudDigBtn = null;
+  let toastContainer = null;
+  let lastRaidCtx = null;
+
+  function ensureToastContainer() {
+    if (toastContainer && document.body.contains(toastContainer)) return toastContainer;
+    toastContainer = document.createElement('div');
+    toastContainer.id = 'rs-prog-toasts';
+    toastContainer.className = 'rs-prog-toasts';
+    document.body.appendChild(toastContainer);
+    return toastContainer;
+  }
+
+  function showToast(kicker, message, color) {
+    if (typeof document === 'undefined') return;
+    const box = ensureToastContainer();
+    const el = document.createElement('div');
+    el.className = 'rs-prog-toast';
+    el.style.setProperty('--tc', color || '#ffcf40');
+    el.innerHTML = '<div class="rpt-kicker">' + kicker + '</div><div class="rpt-msg">' + message + '</div>';
+    box.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 4200);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 4700);
+  }
+
+  function ensureClueHud() {
+    if (hudClueEl && document.body.contains(hudClueEl)) return;
+    const hud = document.getElementById('hud');
+    if (!hud) return;
+    hudClueEl = document.createElement('div');
+    hudClueEl.id = 'hud-clue-tracker';
+    hudClueEl.className = 'hud-clue-tracker hidden';
+    hudClueEl.innerHTML =
+      '<div class="hct-head"><span class="hct-tier" id="hct-tier">CLUE</span><span class="hct-dist" id="hct-dist">—</span></div>' +
+      '<div class="hct-riddle" id="hct-riddle"></div>' +
+      '<button type="button" class="hct-dig hidden" id="hct-dig-btn">DIG TREASURE (G)</button>';
+    hud.appendChild(hudClueEl);
+    hudDigBtn = hudClueEl.querySelector('#hct-dig-btn');
+    if (hudDigBtn) {
+      hudDigBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        digClue(lastRaidCtx);
+      });
+    }
+  }
+
+  function startRaid(ctx) {
+    lastRaidCtx = ctx || null;
+    petState.initialized = false;
+    if (ctx && ctx.player) {
+      petState.x = ctx.player.x - 46;
+      petState.y = ctx.player.y + 34;
+      petState.vx = 0;
+      petState.vy = 0;
+      petState.initialized = true;
+    }
+    ensureClueHud();
+    evaluateDiaries(false);
+  }
+
+  function stopRaid() {
+    lastRaidCtx = null;
+    if (hudClueEl) hudClueEl.classList.add('hidden');
+    if (petState.meshGroup && petState.meshGroup.parent) {
+      petState.meshGroup.parent.remove(petState.meshGroup);
+    }
+    petState.meshGroup = null;
+    petState.meshPetId = null;
+    tickMarket(true);
+  }
+
+  function getActiveClueStep() {
+    if (!RS.Save || !RS.Save.getClues) return null;
+    const c = RS.Save.getClues();
+    if (!c || !c.active || !Array.isArray(c.active.steps)) return null;
+    const st = c.active.steps[c.active.step || 0];
+    if (!st) return null;
+    return { clue: c.active, step: st, meta: CLUE_TIER_META[c.active.tier] || CLUE_TIER_META.easy };
+  }
+
+  function digClue(ctx) {
+    const activeInfo = getActiveClueStep();
+    if (!activeInfo || !ctx || !ctx.player) return false;
+    if (ctx.world && ctx.world.isDungeon) return false;
+    const p = ctx.player;
+    const st = activeInfo.step;
+    const dist = Math.hypot(st.x - p.x, st.y - p.y);
+    if (dist > 155) return false;
+
+    const clue = activeInfo.clue;
+    const meta = activeInfo.meta;
+    if (RS.Render) {
+      RS.Render.burstEmbers(st.x, st.y - 10, 24);
+      RS.Render.spawnSparks(st.x, st.y - 12, 22, meta.color);
+    }
+    if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
+
+    const nextStep = (clue.step || 0) + 1;
+    if (nextStep < clue.steps.length) {
+      clue.step = nextStep;
+      RS.Save.setActiveClue(clue);
+      const ns = clue.steps[nextStep];
+      if (RS.Render) RS.Render.spawnFloat('CLUE STEP ' + (nextStep + 1) + '/' + clue.steps.length + '!', p.x, p.y - 56, meta.color, 15);
+      showToast('CLUE SCROLL', 'Next dig: ' + ns.name, meta.color);
+    } else {
+      RS.Save.recordClueCompleted(clue.tier);
+      // Award Reward Casket straight into Bank (safe even if raid fails!) + record in Collection Log
+      RS.Save.addToStash([{ id: meta.casketId, count: 1 }]);
+      recordItem(meta.casketId, 'act_clues', 1);
+      evaluateDiaries(true);
+      if (RS.Render) RS.Render.spawnFloat('REWARD CASKET FOUND!', p.x, p.y - 64, '#ffcf40', 17);
+      showToast('TREASURE TRAIL COMPLETE', meta.name + ' Reward Casket banked! Open in Camp → Log → Clues.', meta.color);
+    }
+    return true;
+  }
+
+  function update(dt, ctx) {
+    lastRaidCtx = ctx || lastRaidCtx;
+    if (!ctx || !ctx.player) return;
+    const p = ctx.player;
+
+    // 1. Update following Boss Pet
+    const pt = (RS.Save && RS.Save.getPets) ? RS.Save.getPets() : null;
+    petState.activeId = (pt && pt.active && PET_BY_ID[pt.active]) ? pt.active : null;
+    if (petState.activeId) {
+      if (!petState.initialized) {
+        petState.x = p.x - 46;
+        petState.y = p.y + 34;
+        petState.initialized = true;
+      }
+      // Desired point trails behind player's facing angle
+      const backAng = (p.angle || 0) + Math.PI * 0.85;
+      const tx = p.x + Math.cos(backAng) * 54;
+      const ty = p.y + Math.sin(backAng) * 54;
+      const dx = tx - petState.x;
+      const dy = ty - petState.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 460) {
+        // Teleport pet if player blinked/teleported/changed floors
+        petState.x = tx;
+        petState.y = ty;
+        petState.vx = 0;
+        petState.vy = 0;
+      } else if (dist > 8) {
+        const k = Math.min(1, dt * 5.2);
+        petState.x += dx * k;
+        petState.y += dy * k;
+        petState.angle = Math.atan2(dy, dx);
+      }
+    }
+
+    // 2. Update Clue Scroll HUD tracker
+    ensureClueHud();
+    if (hudClueEl) {
+      const info = getActiveClueStep();
+      const inOverworld = !(ctx.world && ctx.world.isDungeon);
+      if (!info || !inOverworld) {
+        hudClueEl.classList.add('hidden');
+      } else {
+        hudClueEl.classList.remove('hidden');
+        const st = info.step;
+        const meta = info.meta;
+        const dx = st.x - p.x;
+        const dy = st.y - p.y;
+        const distPx = Math.hypot(dx, dy);
+        const distM = Math.max(0, Math.round(distPx / 16));
+        const dirs = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+        const dirIdx = Math.round(((Math.atan2(dy, dx) / (Math.PI * 2)) * 8 + 8)) % 8;
+        const near = distPx <= 155;
+
+        hudClueEl.style.setProperty('--cc', meta.color);
+        const tierEl = hudClueEl.querySelector('#hct-tier');
+        const distEl = hudClueEl.querySelector('#hct-dist');
+        const ridEl = hudClueEl.querySelector('#hct-riddle');
+        if (tierEl) tierEl.textContent = meta.name.toUpperCase() + ' CLUE · ' + ((info.clue.step || 0) + 1) + '/' + info.clue.steps.length;
+        if (distEl) distEl.textContent = near ? 'RIGHT HERE!' : (distM + 'm ' + dirs[dirIdx]);
+        if (ridEl) ridEl.textContent = st.riddle;
+        if (hudDigBtn) hudDigBtn.classList.toggle('hidden', !near);
+      }
+    }
+  }
+
+  // Keyboard shortcut 'G' to dig clue when near
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'g' || e.key === 'G') {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (lastRaidCtx) digClue(lastRaidCtx);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 7. 3D BOSS PET RENDERER (Three.js r149 UMD) + WORLD / MINIMAP CLUE MARKERS
+  // =========================================================================
+  function buildPetMesh3D(petDef) {
+    if (typeof THREE === 'undefined') return null;
+    const g = new THREE.Group();
+    const col = new THREE.Color(petDef.color || '#ffcf40');
+    const acc = new THREE.Color(petDef.accent || '#ffffff');
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.45, metalness: 0.15,
+    });
+    const accMat = new THREE.MeshStandardMaterial({
+      color: acc, emissive: acc, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.2,
+    });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    // Distinct silhouette per pet style
+    let body;
+    if (petDef.style === 'golem' || petDef.style === 'horned') {
+      body = new THREE.Mesh(new THREE.BoxGeometry(16, 16, 14), bodyMat);
+      body.position.y = 14;
+      g.add(body);
+      // Horns or shoulder plates
+      const h1 = new THREE.Mesh(new THREE.ConeGeometry(3.2, 8, 5), accMat);
+      h1.position.set(-6, 24, 0); h1.rotation.z = 0.35; g.add(h1);
+      const h2 = new THREE.Mesh(new THREE.ConeGeometry(3.2, 8, 5), accMat);
+      h2.position.set(6, 24, 0); h2.rotation.z = -0.35; g.add(h2);
+    } else if (petDef.style === 'pup') {
+      body = new THREE.Mesh(new THREE.BoxGeometry(12, 10, 18), bodyMat);
+      body.position.y = 9;
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 10), bodyMat);
+      head.position.set(0, 15, 9);
+      g.add(head);
+      const earL = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.5, 4), accMat);
+      earL.position.set(-3.2, 21, 9); g.add(earL);
+      const earR = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.5, 4), accMat);
+      earR.position.set(3.2, 21, 9); g.add(earR);
+    } else if (petDef.style === 'sprout') {
+      body = new THREE.Mesh(new THREE.CylinderGeometry(5, 8, 16, 7), bodyMat);
+      body.position.y = 10;
+      g.add(body);
+      const leaf = new THREE.Mesh(new THREE.OctahedronGeometry(8, 0), accMat);
+      leaf.position.y = 22;
+      g.add(leaf);
+    } else {
+      // Floating arcane orb / skull / crown spirit
+      body = new THREE.Mesh(new THREE.OctahedronGeometry(10, 1), bodyMat);
+      body.position.y = 20;
+      g.add(body);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(13, 1.4, 6, 18), accMat);
+      ring.rotation.x = Math.PI * 0.5;
+      ring.position.y = 20;
+      ring.name = 'orbitRing';
+      g.add(ring);
+    }
+
+    // Glowing eyes
+    const eyeY = petDef.style === 'pup' ? 16 : (petDef.style === 'golem' || petDef.style === 'horned' ? 16 : 21);
+    const eyeZ = petDef.style === 'pup' ? 14.2 : 8.5;
+    const eL = new THREE.Mesh(new THREE.SphereGeometry(1.6, 6, 6), eyeMat);
+    eL.position.set(-3, eyeY, eyeZ);
+    const eR = new THREE.Mesh(new THREE.SphereGeometry(1.6, 6, 6), eyeMat);
+    eR.position.set(3, eyeY, eyeZ);
+    g.add(eL); g.add(eR);
+
+    // Soft ground shadow disc
+    const shad = new THREE.Mesh(
+      new THREE.CircleGeometry(11, 12),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })
+    );
+    shad.rotation.x = -Math.PI / 2;
+    shad.position.y = 0.8;
+    g.add(shad);
+
+    return g;
+  }
+
+  function syncPet3D(scene3d, time) {
+    if (!scene3d || !scene3d.scene || typeof THREE === 'undefined') return;
+    if (!petState.activeId || !petState.initialized) {
+      if (petState.meshGroup) petState.meshGroup.visible = false;
+      return;
+    }
+    const petDef = PET_BY_ID[petState.activeId];
+    if (!petDef) return;
+    if (petState.meshPetId !== petState.activeId || !petState.meshGroup || !petState.meshGroup.parent) {
+      if (petState.meshGroup && petState.meshGroup.parent) {
+        petState.meshGroup.parent.remove(petState.meshGroup);
+      }
+      petState.meshGroup = buildPetMesh3D(petDef);
+      petState.meshPetId = petState.activeId;
+      if (petState.meshGroup) scene3d.scene.add(petState.meshGroup);
+    }
+    if (!petState.meshGroup) return;
+    petState.meshGroup.visible = true;
+    const groundY = (typeof scene3d.groundY === 'function') ? scene3d.groundY(petState.x, petState.y) : 0;
+    const bob = Math.sin((time || 0) * 4.2) * 3.2;
+    petState.meshGroup.position.set(petState.x, groundY + Math.max(0, bob), petState.y);
+    petState.meshGroup.rotation.y = Math.PI * 0.5 - (petState.angle || 0);
+    const ring = petState.meshGroup.getObjectByName('orbitRing');
+    if (ring) ring.rotation.z = (time || 0) * 2.1;
+  }
+
+  function drawWorldMarkers(ctx, viewW, viewH, camera, time) {
+    const info = getActiveClueStep();
+    if (!info || !camera || !lastRaidCtx || (lastRaidCtx.world && lastRaidCtx.world.isDungeon)) return;
+    const st = info.step;
+    const meta = info.meta;
+    const p = lastRaidCtx.player;
+    if (!p) return;
+    const dist = Math.hypot(st.x - p.x, st.y - p.y);
+    if (dist > 1400) return;
+
+    // Project world point to screen using Scene3D if available, else 2D camera
+    let sx = 0, sy = 0, onScreen = false;
+    if (RS.Scene3D && typeof RS.Scene3D.projectWorld === 'function') {
+      const pr = RS.Scene3D.projectWorld(st.x, st.y, 18);
+      if (pr && pr.visible) { sx = pr.x; sy = pr.y; onScreen = true; }
+    } else if (camera) {
+      const zoom = camera.zoom || 1;
+      sx = viewW * 0.5 + (st.x - camera.x) * zoom;
+      sy = viewH * 0.5 + (st.y - camera.y) * zoom;
+      onScreen = sx > -60 && sx < viewW + 60 && sy > -60 && sy < viewH + 60;
+    }
+    if (!onScreen) return;
+
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.5);
+    ctx.save();
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.65 + 0.35 * pulse;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 22 + pulse * 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Golden X marks the spot
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sx - 10, sy - 10); ctx.lineTo(sx + 10, sy + 10);
+    ctx.moveTo(sx + 10, sy - 10); ctx.lineTo(sx - 10, sy + 10);
+    ctx.stroke();
+
+    ctx.font = '700 11px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff3c4';
+    ctx.fillText(dist <= 155 ? 'DIG HERE (G)' : 'TREASURE SPOT', sx, sy - 30 - pulse * 4);
+    ctx.restore();
+  }
+
+  function drawMinimapMarker(ctx, toX, toY, time) {
+    const info = getActiveClueStep();
+    if (!info || !lastRaidCtx || (lastRaidCtx.world && lastRaidCtx.world.isDungeon)) return;
+    const st = info.step;
+    const meta = info.meta;
+    const mx = toX(st.x);
+    const my = toY(st.y);
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 5);
+    ctx.save();
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(mx, my, 5 + pulse * 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(mx - 4, my - 4); ctx.lineTo(mx + 4, my + 4);
+    ctx.moveTo(mx + 4, my - 4); ctx.lineTo(mx - 4, my + 4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 8. GAMEPLAY HOOKS (called from combat.js, loot.js, skills.js, main.js)
+  // =========================================================================
+  function onBossKill(bossId, enemy, world) {
+    const petDef = PET_BY_BOSS[bossId];
+    if (petDef && RS.Save && RS.Save.getPets) {
+      const pt = RS.Save.getPets();
+      if (!pt.unlocked[petDef.id]) {
+        const perks = getDiaryPerks();
+        const chance = petDef.chance * (1 + (perks.petLuckMul || 0));
+        if (Math.random() < chance) {
+          const kc = (RS.Save.getBossStats && RS.Save.getBossStats(bossId).kills) || 1;
+          RS.Save.unlockPet(petDef.id, kc);
+          if (enemy && RS.Render) {
+            RS.Render.spawnFloat("YOU HAVE A FUNNY FEELING LIKE YOU'RE BEING FOLLOWED...", enemy.x, enemy.y - 96, '#ffcf40', 16);
+            RS.Render.burstEmbers(enemy.x, enemy.y - 20, 36);
+          }
+          showToast('RARE BOSS PET!', 'Unlocked ' + petDef.name + ' (KC ' + kc + ')!', petDef.color);
+        }
+      }
+    }
+    evaluateDiaries(true);
+  }
+
+  function onEnemyKill(enemy, biomeId) {
+    if (RS.Save && RS.Save.incDiaryProgress && biomeId) {
+      RS.Save.incDiaryProgress('kill_' + biomeId, 1, true);
+    }
+    evaluateDiaries(true);
+  }
+
+  function onVisitBiome(biomeId) {
+    if (!biomeId || !RS.Save || !RS.Save.getDiaries) return;
+    const d = RS.Save.getDiaries();
+    if (!d.progress['visit_' + biomeId]) {
+      RS.Save.incDiaryProgress('visit_' + biomeId, 1);
+      evaluateDiaries(true);
+    }
+  }
+
+  function onGather(skillId) {
+    if (!RS.Save || !RS.Save.incDiaryProgress) return;
+    RS.Save.incDiaryProgress('gather_total', 1, true);
+    if (skillId) RS.Save.incDiaryProgress('gather_' + skillId, 1, true);
+    evaluateDiaries(true);
+  }
+
+  function onLootContainer() {
+    if (!RS.Save || !RS.Save.incDiaryProgress) return;
+    RS.Save.incDiaryProgress('loot_containers', 1, true);
+    evaluateDiaries(true);
+  }
+
+  function onItemLooted(itemId, biomeId, count) {
+    if (!itemId) return;
+    const base = String(itemId).split('~')[0];
+    if (!base || base === 'coins') return;
+    const catKey = biomeId ? ('biome_' + biomeId) : null;
+    recordItem(base, catKey, count || 1);
+    // Auto-activate a picked-up clue scroll if none is active
+    const def = RS.ITEMS && RS.ITEMS[base];
+    if (def && def.clueTier && RS.Save && RS.Save.getClues) {
+      const c = RS.Save.getClues();
+      if (!c.active) activateClue(def.clueTier, false);
+    }
+  }
+
+  // =========================================================================
+  // 9. HOME BASE UI: LOG PANEL (Collection Log / Pets / Diaries / Clues)
+  //    AND MARKET PANEL (Grand Exchange)
+  // =========================================================================
+  const uiState = {
+    logSubTab: 'collection', // 'collection' | 'pets' | 'diaries' | 'clues'
+    selectedLogCat: 'boss_dread_archon',
+    marketMode: 'sell', // 'sell' | 'buy'
+    marketCat: 'all',
+    marketSearch: '',
+    marketMsg: '',
+  };
+
+  function renderSparkline(history, color) {
+    const arr = (history && history.length > 1) ? history : [1, 1];
+    const w = 54, h = 18;
+    const min = 0.65, max = 1.50;
+    const pts = arr.map(function (v, idx) {
+      const x = (idx / Math.max(1, arr.length - 1)) * w;
+      const y = h - ((Math.max(min, Math.min(max, v)) - min) / (max - min)) * (h - 4) - 2;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    return '<svg class="ge-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '"><polyline fill="none" stroke="' + (color || '#ffcf40') + '" stroke-width="1.8" points="' + pts + '"/></svg>';
+  }
+
+  function renderLogPanel(rootEl, onRefresh) {
+    if (!rootEl) return;
+    evaluateDiaries(false);
+    const tot = getCollectionTotals();
+    const pt = (RS.Save && RS.Save.getPets) ? RS.Save.getPets() : { unlocked: {}, active: null };
+    const petsOwned = Object.keys(pt.unlocked || {}).length;
+    const perks = getDiaryPerks();
+    const clues = (RS.Save && RS.Save.getClues) ? RS.Save.getClues() : { active: null, totalCompleted: 0, completed: {} };
+
+    let bodyHtml = '';
+    if (uiState.logSubTab === 'collection') {
+      let sideHtml = '';
+      let activeCat = ALL_LOG_CATS[0];
+      for (let s = 0; s < LOG_SECTIONS.length; s++) {
+        const sec = LOG_SECTIONS[s];
+        sideHtml += '<div class="clog-group-hdr">' + sec.group.toUpperCase() + '</div>';
+        for (let c = 0; c < sec.cats.length; c++) {
+          const cat = sec.cats[c];
+          if (cat.id === uiState.selectedLogCat) activeCat = cat;
+          const ct = getCatTotals(cat);
+          const done = ct.found >= ct.total && ct.total > 0;
+          sideHtml += '<button type="button" class="clog-cat-btn' + (cat.id === uiState.selectedLogCat ? ' active' : '') + (done ? ' complete' : '') + '" data-clog-cat="' + cat.id + '">' +
+            '<span class="ccb-name">' + cat.name + '</span>' +
+            '<span class="ccb-cnt">' + ct.found + '/' + ct.total + '</span>' +
+          '</button>';
+        }
+      }
+      const actTot = getCatTotals(activeCat);
+      let gridHtml = '';
+      for (let i = 0; i < activeCat.items.length; i++) {
+        const iid = activeCat.items[i];
+        const cnt = getItemCountInLog(iid);
+        const got = cnt > 0;
+        const pet = PET_BY_ID[iid];
+        const def = RS.ITEMS && RS.ITEMS[iid];
+        const name = pet ? pet.name : (def ? def.name : iid);
+        const rCol = pet ? pet.color : (def && RS.RARITY && RS.RARITY[def.rarity] ? RS.RARITY[def.rarity].color : '#9fb0c2');
+        const ico = pet
+          ? '<span class="pet-orb-ico" style="--pc:' + pet.color + '">★</span>'
+          : ((def && RS.Icons && RS.Icons.svg) ? RS.Icons.svg(def.icon || 'crate') : '');
+        gridHtml += '<div class="clog-slot' + (got ? ' got' : ' missing') + '" style="--rc:' + rCol + '" title="' + name + '">' +
+          '<div class="cs-ico">' + ico + '</div>' +
+          '<div class="cs-name">' + name + '</div>' +
+          '<div class="cs-cnt">' + (got ? ('×' + cnt) : '—') + '</div>' +
+        '</div>';
+      }
+      bodyHtml =
+        '<div class="clog-layout">' +
+          '<div class="clog-sidebar">' + sideHtml + '</div>' +
+          '<div class="clog-main">' +
+            '<div class="clog-cat-head"><strong>' + activeCat.name + '</strong><span>Obtained: <em>' + actTot.found + '/' + actTot.total + '</em></span></div>' +
+            '<div class="clog-grid">' + gridHtml + '</div>' +
+          '</div>' +
+        '</div>';
+    } else if (uiState.logSubTab === 'pets') {
+      let cards = '';
+      for (let i = 0; i < PETS.length; i++) {
+        const p = PETS[i];
+        const owned = pt.unlocked && pt.unlocked[p.id];
+        const isActive = pt.active === p.id;
+        cards += '<div class="pet-card' + (owned ? ' owned' : ' locked') + (isActive ? ' active' : '') + '" style="--pc:' + p.color + '">' +
+          '<div class="pet-badge"><span class="pet-orb-ico" style="--pc:' + p.color + '">★</span></div>' +
+          '<div class="pet-info">' +
+            '<div class="pet-name">' + p.name + (isActive ? ' <span class="pet-tag">FOLLOWING</span>' : '') + '</div>' +
+            '<div class="pet-src">' + p.bossName + ' · 1 in ' + Math.round(1 / p.chance) + ' drop</div>' +
+            '<div class="pet-desc">' + p.desc + '</div>' +
+            (owned ? '<div class="pet-meta">Obtained at KC ' + (owned.kcAtDrop || 1) + '</div>' : '') +
+          '</div>' +
+          '<div class="pet-act">' +
+            (owned
+              ? '<button type="button" class="mini-btn pet-toggle-btn" data-pet-toggle="' + p.id + '">' + (isActive ? 'DISMISS' : 'FOLLOW') + '</button>'
+              : '<span class="pet-lock-lbl">LOCKED</span>') +
+          '</div>' +
+        '</div>';
+      }
+      bodyHtml = '<div class="pets-list">' + cards + '</div>';
+    } else if (uiState.logSubTab === 'diaries') {
+      const snap = buildDiarySnapshot();
+      let dHtml = '';
+      for (let b = 0; b < DIARIES.length; b++) {
+        const diary = DIARIES[b];
+        let tiersHtml = '';
+        for (let t = 0; t < diary.tiers.length; t++) {
+          const to = diary.tiers[t];
+          const key = diary.biome + '_' + to.tier;
+          let tasksHtml = '';
+          let doneAll = true;
+          for (let k = 0; k < to.tasks.length; k++) {
+            const tk = to.tasks[k];
+            const cur = Math.min(tk.target, Math.floor(tk.get(snap)));
+            const ok = cur >= tk.target;
+            if (!ok) doneAll = false;
+            tasksHtml += '<div class="dt-row' + (ok ? ' done' : '') + '">' +
+              '<span class="dt-check">' + (ok ? '✓' : '○') + '</span>' +
+              '<span class="dt-txt">' + tk.text + '</span>' +
+              '<span class="dt-val">' + cur + '/' + tk.target + '</span>' +
+            '</div>';
+          }
+          const unlocked = doneAll || !!snap.claimed[key];
+          tiersHtml += '<div class="diary-tier' + (unlocked ? ' done' : '') + '">' +
+            '<div class="diary-tier-head"><span class="dth-lbl">' + to.label.toUpperCase() + '</span><span class="dth-perk">' + (unlocked ? '✓ ' : '') + to.perkLabel + '</span></div>' +
+            '<div class="diary-tasks">' + tasksHtml + '</div>' +
+          '</div>';
+        }
+        dHtml += '<div class="diary-biome-card" style="--dc:' + diary.color + '">' +
+          '<div class="dbc-head"><strong>' + diary.name + '</strong></div>' +
+          '<div class="dbc-tiers">' + tiersHtml + '</div>' +
+        '</div>';
+      }
+      bodyHtml = '<div class="diaries-list">' + dHtml + '</div>';
+    } else if (uiState.logSubTab === 'clues') {
+      const act = clues.active;
+      let actHtml = '<div class="clue-active-box empty">No active Treasure Trail. Loot Clue Scrolls from enemies or buy Easy/Medium scrolls on the Grand Exchange.</div>';
+      if (act && act.steps && act.steps[act.step || 0]) {
+        const meta = CLUE_TIER_META[act.tier] || CLUE_TIER_META.easy;
+        const st = act.steps[act.step || 0];
+        actHtml = '<div class="clue-active-box" style="--cc:' + meta.color + '">' +
+          '<div class="cab-head"><strong>ACTIVE ' + meta.name.toUpperCase() + ' CLUE</strong><span>Step ' + ((act.step || 0) + 1) + ' of ' + act.steps.length + ' · ' + st.name + '</span></div>' +
+          '<div class="cab-riddle">"' + st.riddle + '"</div>' +
+          '<div class="cab-foot">Deploy into a raid and follow the golden X on your minimap, then press DIG (G).</div>' +
+        '</div>';
+      }
+
+      const tiers = ['easy', 'medium', 'hard', 'elite'];
+      let scrollBtns = '', casketBtns = '';
+      for (let i = 0; i < tiers.length; i++) {
+        const t = tiers[i];
+        const m = CLUE_TIER_META[t];
+        const sc = RS.Save ? RS.Save.stashCount(m.itemId) : 0;
+        const cc = RS.Save ? RS.Save.stashCount(m.casketId) : 0;
+        const doneN = (clues.completed && clues.completed[t]) || 0;
+        scrollBtns += '<div class="clue-tier-row" style="--cc:' + m.color + '">' +
+          '<div><strong>' + m.name + ' Clue</strong> <span>(' + doneN + ' completed)</span></div>' +
+          '<div class="ctr-acts">' +
+            '<button type="button" class="mini-btn" data-clue-start="' + t + '"' + (sc > 0 ? '' : ' disabled') + '>START (' + sc + ')</button>' +
+            '<button type="button" class="mini-btn clue-open-btn" data-casket-open="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>OPEN CASKET (' + cc + ')</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      let lastLootHtml = '';
+      if (lastCasketLoot && lastCasketLoot.items) {
+        const chips = lastCasketLoot.items.map(function (it) {
+          const d = RS.ITEMS && RS.ITEMS[it.id];
+          const nm = d ? d.name : it.id;
+          return '<span class="casket-loot-chip' + (it.isUnique ? ' unique' : '') + '">' + it.count + '× ' + nm + '</span>';
+        }).join('');
+        lastLootHtml = '<div class="casket-last-loot"><div class="cll-hdr">LAST CASKET REWARD (' + lastCasketLoot.meta.name.toUpperCase() + ')</div><div class="cll-chips">' + chips + '</div></div>';
+      }
+
+      bodyHtml = '<div class="clues-wrap">' + actHtml + '<div class="clue-tiers-box">' + scrollBtns + '</div>' + lastLootHtml + '</div>';
+    }
+
+    rootEl.innerHTML =
+      '<div class="prog-subtabs">' +
+        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'collection' ? ' active' : '') + '" data-log-sub="collection">COLLECTION <span>' + tot.found + '/' + tot.total + '</span></button>' +
+        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'pets' ? ' active' : '') + '" data-log-sub="pets">PETS <span>' + petsOwned + '/' + PETS.length + '</span></button>' +
+        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'diaries' ? ' active' : '') + '" data-log-sub="diaries">DIARIES <span>' + (perks._unlocked || 0) + '/' + (perks._total || 20) + '</span></button>' +
+        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'clues' ? ' active' : '') + '" data-log-sub="clues">CLUES <span>' + (clues.totalCompleted || 0) + '</span></button>' +
+      '</div>' +
+      '<div class="prog-subbody">' + bodyHtml + '</div>';
+
+    // Wire events
+    rootEl.onclick = function (e) {
+      const subBtn = e.target.closest('[data-log-sub]');
+      if (subBtn) {
+        uiState.logSubTab = subBtn.getAttribute('data-log-sub');
+        renderLogPanel(rootEl, onRefresh);
+        return;
+      }
+      const catBtn = e.target.closest('[data-clog-cat]');
+      if (catBtn) {
+        uiState.selectedLogCat = catBtn.getAttribute('data-clog-cat');
+        renderLogPanel(rootEl, onRefresh);
+        return;
+      }
+      const petBtn = e.target.closest('[data-pet-toggle]');
+      if (petBtn && RS.Save && RS.Save.setActivePet) {
+        const pid = petBtn.getAttribute('data-pet-toggle');
+        const cur = RS.Save.getPets().active;
+        RS.Save.setActivePet(cur === pid ? null : pid);
+        renderLogPanel(rootEl, onRefresh);
+        if (onRefresh) onRefresh();
+        return;
+      }
+      const startBtn = e.target.closest('[data-clue-start]');
+      if (startBtn && !startBtn.disabled) {
+        activateClue(startBtn.getAttribute('data-clue-start'), true);
+        renderLogPanel(rootEl, onRefresh);
+        if (onRefresh) onRefresh();
+        return;
+      }
+      const openBtn = e.target.closest('[data-casket-open]');
+      if (openBtn && !openBtn.disabled) {
+        openCasket(openBtn.getAttribute('data-casket-open'), true);
+        renderLogPanel(rootEl, onRefresh);
+        if (onRefresh) onRefresh();
+        return;
+      }
+    };
+  }
+
+  function renderMarketPanel(rootEl, onRefresh) {
+    if (!rootEl) return;
+    const mk = tickMarket(false) || { prices: {}, event: MARKET_EVENTS[MARKET_EVENTS.length - 1], trades: 0 };
+    const coins = RS.Save ? RS.Save.stashCount('coins') : 0;
+    const perks = getDiaryPerks();
+    const ev = mk.event || MARKET_EVENTS[MARKET_EVENTS.length - 1];
+    const query = (uiState.marketSearch || '').trim().toLowerCase();
+
+    let rowsHtml = '';
+    if (uiState.marketMode === 'sell') {
+      const _sd2 = RS.Save ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : null;
+      const stash = (_sd2 && _sd2.stash) || [];
+      let shown = 0;
+      for (let i = 0; i < stash.length; i++) {
+        const st = stash[i];
+        if (!st || !st.id || st.id === 'coins' || st.count <= 0) continue;
+        const q = getMarketQuote(st.id);
+        if (!q) continue;
+        if (query && q.def.name.toLowerCase().indexOf(query) === -1) continue;
+        shown++;
+        const ico = (RS.Icons && RS.Icons.svg) ? RS.Icons.svg(q.def.icon || 'crate') : '';
+        const trendCls = q.pct > 0 ? 'up' : (q.pct < 0 ? 'down' : 'flat');
+        const trendTxt = (q.pct > 0 ? '▲ +' : (q.pct < 0 ? '▼ ' : '━ ')) + q.pct + '%';
+        const spCol = q.pct > 0 ? '#5fe0a0' : (q.pct < 0 ? '#ff7b8a' : '#d6c69c');
+        rowsHtml += '<div class="ge-row">' +
+          '<div class="ge-ico">' + ico + '</div>' +
+          '<div class="ge-info">' +
+            '<div class="ge-name">' + q.def.name + ' <span class="ge-own">×' + st.count + '</span></div>' +
+            '<div class="ge-sub"><span class="ge-price">' + fmtGp(q.sellPrice) + ' ea</span> <span class="ge-trend ' + trendCls + '">' + trendTxt + '</span></div>' +
+          '</div>' +
+          renderSparkline(q.history, spCol) +
+          '<div class="ge-acts">' +
+            '<button type="button" class="mini-btn ge-btn" data-ge-sell="' + st.id + '" data-ge-qty="1">SELL 1</button>' +
+            (st.count >= 5 ? '<button type="button" class="mini-btn ge-btn" data-ge-sell="' + st.id + '" data-ge-qty="5">×5</button>' : '') +
+            '<button type="button" class="mini-btn ge-btn all" data-ge-sell="' + st.id + '" data-ge-qty="' + st.count + '">ALL</button>' +
+          '</div>' +
+        '</div>';
+      }
+      if (!shown) rowsHtml = '<div class="ge-empty">No matching items in Bank to sell.</div>';
+    } else {
+      let shown = 0;
+      for (let i = 0; i < MARKET_CATALOG.length; i++) {
+        const id = MARKET_CATALOG[i];
+        const q = getMarketQuote(id);
+        if (!q) continue;
+        if (uiState.marketCat !== 'all' && q.def.cat !== uiState.marketCat) continue;
+        if (query && q.def.name.toLowerCase().indexOf(query) === -1) continue;
+        shown++;
+        const own = RS.Save ? RS.Save.stashCount(id) : 0;
+        const can1 = coins >= q.buyPrice;
+        const can5 = coins >= q.buyPrice * 5;
+        const ico = (RS.Icons && RS.Icons.svg) ? RS.Icons.svg(q.def.icon || 'crate') : '';
+        const trendCls = q.pct > 0 ? 'up' : (q.pct < 0 ? 'down' : 'flat');
+        const trendTxt = (q.pct > 0 ? '▲ +' : (q.pct < 0 ? '▼ ' : '━ ')) + q.pct + '%';
+        const spCol = q.pct > 0 ? '#5fe0a0' : (q.pct < 0 ? '#ff7b8a' : '#d6c69c');
+        rowsHtml += '<div class="ge-row">' +
+          '<div class="ge-ico">' + ico + '</div>' +
+          '<div class="ge-info">' +
+            '<div class="ge-name">' + q.def.name + (own > 0 ? ' <span class="ge-own">In bank: ' + own + '</span>' : '') + '</div>' +
+            '<div class="ge-sub"><span class="ge-price">' + fmtGp(q.buyPrice) + '</span> <span class="ge-trend ' + trendCls + '">' + trendTxt + '</span></div>' +
+          '</div>' +
+          renderSparkline(q.history, spCol) +
+          '<div class="ge-acts">' +
+            '<button type="button" class="mini-btn ge-btn buy" data-ge-buy="' + id + '" data-ge-qty="1"' + (can1 ? '' : ' disabled') + '>BUY 1</button>' +
+            '<button type="button" class="mini-btn ge-btn buy" data-ge-buy="' + id + '" data-ge-qty="5"' + (can5 ? '' : ' disabled') + '>×5</button>' +
+          '</div>' +
+        '</div>';
+      }
+      if (!shown) rowsHtml = '<div class="ge-empty">No Grand Exchange offers match your filter.</div>';
+    }
+
+    const catsHtml = uiState.marketMode === 'buy'
+      ? '<div class="ge-cats">' +
+          ['all', 'material', 'consumable', 'tool', 'weapon', 'ammo'].map(function (c) {
+            return '<button type="button" class="ge-cat-btn' + (uiState.marketCat === c ? ' active' : '') + '" data-ge-cat="' + c + '">' + c.toUpperCase() + '</button>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    rootEl.innerHTML =
+      '<div class="ge-top-bar">' +
+        '<div class="ge-pouch"><span>GOLD POUCH</span><strong>' + fmtGp(coins) + '</strong></div>' +
+        '<div class="ge-event" style="--ec:' + (ev.color || '#ffcf40') + '"><strong>' + ev.title + '</strong><span>' + ev.desc + (perks.gePriceBonus ? ' · Shore Diary +5% active' : '') + '</span></div>' +
+        '<button type="button" class="mini-btn ge-refresh-btn" data-ge-refresh="1" title="Simulate next Grand Exchange price tick">NEW TICK</button>' +
+      '</div>' +
+      '<div class="ge-controls">' +
+        '<div class="ge-mode-btns">' +
+          '<button type="button" class="prog-subtab' + (uiState.marketMode === 'sell' ? ' active' : '') + '" data-ge-mode="sell">SELL LOOT</button>' +
+          '<button type="button" class="prog-subtab' + (uiState.marketMode === 'buy' ? ' active' : '') + '" data-ge-mode="buy">BUY GEAR &amp; SUPPLIES</button>' +
+        '</div>' +
+        '<input type="search" class="ge-search" id="ge-search-input" placeholder="Search Grand Exchange…" value="' + (uiState.marketSearch || '').replace(/"/g, '&quot;') + '" />' +
+      '</div>' +
+      catsHtml +
+      (uiState.marketMsg ? '<div class="ge-msg">' + uiState.marketMsg + '</div>' : '') +
+      '<div class="ge-list">' + rowsHtml + '</div>';
+
+    const searchInp = rootEl.querySelector('#ge-search-input');
+    if (searchInp) {
+      searchInp.addEventListener('input', function () {
+        uiState.marketSearch = searchInp.value || '';
+        renderMarketPanel(rootEl, onRefresh);
+        const again = rootEl.querySelector('#ge-search-input');
+        if (again) { again.focus(); again.selectionStart = again.selectionEnd = again.value.length; }
+      });
+    }
+
+    rootEl.onclick = function (e) {
+      const mBtn = e.target.closest('[data-ge-mode]');
+      if (mBtn) {
+        uiState.marketMode = mBtn.getAttribute('data-ge-mode');
+        uiState.marketMsg = '';
+        renderMarketPanel(rootEl, onRefresh);
+        return;
+      }
+      const cBtn = e.target.closest('[data-ge-cat]');
+      if (cBtn) {
+        uiState.marketCat = cBtn.getAttribute('data-ge-cat');
+        renderMarketPanel(rootEl, onRefresh);
+        return;
+      }
+      const rBtn = e.target.closest('[data-ge-refresh]');
+      if (rBtn) {
+        tickMarket(true);
+        uiState.marketMsg = 'Market prices updated!';
+        renderMarketPanel(rootEl, onRefresh);
+        return;
+      }
+      const sBtn = e.target.closest('[data-ge-sell]');
+      if (sBtn) {
+        const res = sellItem(sBtn.getAttribute('data-ge-sell'), Number(sBtn.getAttribute('data-ge-qty')) || 1);
+        uiState.marketMsg = res.msg;
+        renderMarketPanel(rootEl, onRefresh);
+        if (onRefresh) onRefresh();
+        return;
+      }
+      const bBtn = e.target.closest('[data-ge-buy]');
+      if (bBtn && !bBtn.disabled) {
+        const res = buyItem(bBtn.getAttribute('data-ge-buy'), Number(bBtn.getAttribute('data-ge-qty')) || 1);
+        uiState.marketMsg = res.msg;
+        renderMarketPanel(rootEl, onRefresh);
+        if (onRefresh) onRefresh();
+        return;
+      }
+    };
+  }
+
+  RS.Collection = {
+    PETS,
+    PET_BY_ID,
+    PET_BY_BOSS,
+    LOG_SECTIONS,
+    DIARIES,
+    CLUE_SPOTS,
+    CLUE_TIER_META,
+    MARKET_CATALOG,
+    getCollectionTotals,
+    recordItem,
+    evaluateDiaries,
+    getDiaryPerks,
+    tickMarket,
+    getMarketQuote,
+    buyItem,
+    sellItem,
+    activateClue,
+    openCasket,
+    rollClueDrop,
+    digClue,
+    getActiveClueStep,
+    startRaid,
+    stopRaid,
+    update,
+    syncPet3D,
+    drawWorldMarkers,
+    drawMinimapMarker,
+    onBossKill,
+    onEnemyKill,
+    onVisitBiome,
+    onGather,
+    onLootContainer,
+    onItemLooted,
+    showToast,
+    renderLogPanel,
+    renderMarketPanel,
+    petState,
+  };
+})();

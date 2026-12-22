@@ -134,7 +134,8 @@
   Player.prototype._syncVitals = function (adjust) {
     const gs = this.gearStats || {};
     const hpSkill = RS.Skills ? RS.Skills.hitpointsStats().hpBonus : 0;
-    const wantHp = CFG.combat.playerMaxHp + (gs.bonusHp || 0) + hpSkill;
+    const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+    const wantHp = Math.round((CFG.combat.playerMaxHp + (gs.bonusHp || 0) + hpSkill) * (1 + ((_dp && _dp.maxHpMul) || 0)));
     if (wantHp > this.maxHp) {
       if (adjust) this.hp = Math.min(wantHp, this.hp + (wantHp - this.maxHp));
       this.maxHp = wantHp;
@@ -145,7 +146,7 @@
     this.armorHp = gs.bonusHp || 0;
     this.magicSkill = RS.Skills ? RS.Skills.magicStats() : this.magicSkill;
     const wdef = this.weapon.def || this.weaponDef;
-    const wantMana = (wdef.manaPool || 0) + this.magicSkill.manaBonus + (gs.manaBonus || 0);
+    const wantMana = Math.round(((wdef.manaPool || 0) + this.magicSkill.manaBonus + (gs.manaBonus || 0)) * (1 + ((_dp && _dp.maxManaMul) || 0)));
     if (wantMana > this.manaMax) {
       if (adjust) this.mana = Math.min(wantMana, this.mana + (wantMana - this.manaMax));
       this.manaMax = wantMana;
@@ -167,13 +168,17 @@
 
   Player.prototype.manaCostMul = function () {
     const r = (this.gearStats && this.gearStats.manaCostReduction) || 0;
-    return 1 - Math.min(0.7, r);
+    const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+    const diaryR = _dp && _dp.manaCostMul ? -_dp.manaCostMul : 0;
+    return 1 - Math.min(0.7, r + diaryR);
   };
 
   Player.prototype.heal = function (amount) {
     if (!this.alive || !(amount > 0)) return 0;
+    const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+    const boosted = amount * (1 + ((_dp && _dp.healMul) || 0));
     const before = this.hp;
-    this.hp = Math.min(this.maxHp, this.hp + amount);
+    this.hp = Math.min(this.maxHp, this.hp + boosted);
     return Math.round(this.hp - before);
   };
 
@@ -213,7 +218,15 @@
   };
 
   Player.prototype.damageMul = function () {
-    return this.hasBuff('damage') ? 1.25 : 1;
+    let mul = this.hasBuff('damage') ? 1.25 : 1;
+    const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+    if (_dp) {
+      const k = this.weaponDef && this.weaponDef.kind;
+      if (k === 'melee') mul *= (1 + (_dp.meleeDmgMul || 0));
+      else if (k === 'ranged') mul *= (1 + (_dp.rangedDmgMul || 0));
+      else mul *= (1 + (_dp.magicDmgMul || 0));
+    }
+    return mul;
   };
 
   Player.prototype.takeDamage = function (amount, fromAngle) {
@@ -221,7 +234,8 @@
     const defStats = RS.Skills ? RS.Skills.defenceStats() : { dr: 0, prayerDR: 0.05 };
     const gs = this.gearStats || {};
     const armorDr = (typeof gs.dr === 'number') ? gs.dr : (this.armorDef && this.armorDef.dr ? this.armorDef.dr : 0);
-    const dr = Math.min(0.85, armorDr + (defStats.dr || 0));
+    const _dpDr = (RS.Collection && RS.Collection.getDiaryPerks) ? (RS.Collection.getDiaryPerks().drBonus || 0) : 0;
+    const dr = Math.min(0.85, armorDr + (defStats.dr || 0) + _dpDr);
     let mult = 1 - dr;
     if (this.prayerOn) mult *= (1 - (defStats.prayerDR || 0.05));
     const final = Math.max(1, Math.round(amount * mult));
@@ -439,7 +453,8 @@
     const chillMul = this.chillT > 0 ? 0.65 : 1;
     const gearMove = 1 + Math.min(0.35, (this.gearStats && this.gearStats.moveSpeedMul) || 0);
     const mountMul = (RS.Mounts && RS.Mounts.getSpeedMul) ? RS.Mounts.getSpeedMul(this, hasInput, wantSprint, dt) : 1;
-    const maxSpeed = CFG.player.speed * terrainMul * gearMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * mountMul;
+    const _dpMove = (RS.Collection && RS.Collection.getDiaryPerks) ? (1 + (RS.Collection.getDiaryPerks().moveMul || 0)) : 1;
+    const maxSpeed = CFG.player.speed * terrainMul * gearMove * _dpMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * mountMul;
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);

@@ -2100,6 +2100,9 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
       RS.WorldLife.drawMapOverlay(c, x0, y0, s, time, false);
     }
+    if (RS.Collection && RS.Collection.drawMinimapMarker) {
+      RS.Collection.drawMinimapMarker(c, function (wx) { return x0 + wx * s; }, function (wy) { return y0 + wy * s; }, time);
+    }
     if (RS.Followers && RS.Followers.drawMinimapDot) {
       RS.Followers.drawMinimapDot(c, x0, y0, s);
     }

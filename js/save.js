@@ -126,6 +126,11 @@
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
+      collectionLog: { discovered: {}, cats: {} },
+      pets: { unlocked: {}, active: null },
+      diaries: { progress: {}, claimed: {} },
+      market: { tick: 0, lastTickAt: 0, prices: {}, event: null, trades: 0 },
+      clues: { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0 },
       enchantments: {},
       blueprints: {},
       followers: { activeId: null, stance: 'follow', roster: {} },
@@ -747,6 +752,138 @@
         const lv = Math.floor(num(tmp[k], 0));
         if (lv >= 1 && lv <= 3 && itemDef(tid)) out.tempered[tid] = lv;
       }
+    }
+
+    // Collection Log (backwards-compatible + backfill from stash & bossLog).
+    const cl = raw.collectionLog && typeof raw.collectionLog === 'object' ? raw.collectionLog : null;
+    if (cl) {
+      if (cl.discovered && typeof cl.discovered === 'object') {
+        const dks = Object.keys(cl.discovered);
+        for (let i = 0; i < dks.length; i++) {
+          const k = dks[i];
+          const n = Math.max(0, Math.floor(Number(cl.discovered[k]) || 0));
+          if (typeof k === 'string' && k && k.length < 64 && n > 0) out.collectionLog.discovered[k] = n;
+        }
+      }
+      if (cl.cats && typeof cl.cats === 'object') {
+        const cks = Object.keys(cl.cats);
+        for (let i = 0; i < cks.length; i++) {
+          const ck = cks[i];
+          const sub = cl.cats[ck];
+          if (typeof ck !== 'string' || !ck || !sub || typeof sub !== 'object') continue;
+          out.collectionLog.cats[ck] = {};
+          const sks = Object.keys(sub);
+          for (let j = 0; j < sks.length; j++) {
+            const sk = sks[j];
+            const n = Math.max(0, Math.floor(Number(sub[sk]) || 0));
+            if (typeof sk === 'string' && sk && n > 0) out.collectionLog.cats[ck][sk] = n;
+          }
+        }
+      }
+    }
+    // Backfill discovered items from existing stash & bossLog so returning players keep credit.
+    for (let i = 0; i < out.stash.length; i++) {
+      const base = String(out.stash[i].id || '').split('~')[0];
+      if (base && base !== 'coins' && !out.collectionLog.discovered[base]) {
+        out.collectionLog.discovered[base] = out.stash[i].count || 1;
+      }
+    }
+    const blKeys = Object.keys(out.bossLog);
+    for (let i = 0; i < blKeys.length; i++) {
+      const bk = blKeys[i];
+      const dr = (out.bossLog[bk] && out.bossLog[bk].drops) || {};
+      const dk = Object.keys(dr);
+      for (let j = 0; j < dk.length; j++) {
+        const base = String(dk[j]).split('~')[0];
+        if (!base) continue;
+        if (!out.collectionLog.discovered[base]) out.collectionLog.discovered[base] = dr[dk[j]];
+        const catKey = 'boss_' + bk;
+        if (!out.collectionLog.cats[catKey]) out.collectionLog.cats[catKey] = {};
+        if (!out.collectionLog.cats[catKey][base]) out.collectionLog.cats[catKey][base] = dr[dk[j]];
+      }
+    }
+
+    // Boss Pets (backwards-compatible).
+    const pt = raw.pets && typeof raw.pets === 'object' ? raw.pets : null;
+    if (pt) {
+      if (pt.unlocked && typeof pt.unlocked === 'object') {
+        const pks = Object.keys(pt.unlocked);
+        for (let i = 0; i < pks.length; i++) {
+          const pk = pks[i];
+          const pv = pt.unlocked[pk];
+          if (typeof pk === 'string' && pk && pk.length < 64 && pv) {
+            out.pets.unlocked[pk] = typeof pv === 'object'
+              ? { unlockedAt: Number(pv.unlockedAt) || Date.now(), kcAtDrop: Math.max(0, Math.floor(Number(pv.kcAtDrop) || 0)) }
+              : { unlockedAt: Date.now(), kcAtDrop: 1 };
+          }
+        }
+      }
+      if (typeof pt.active === 'string' && out.pets.unlocked[pt.active]) {
+        out.pets.active = pt.active;
+      }
+    }
+
+    // Achievement Diaries (backwards-compatible).
+    const dr = raw.diaries && typeof raw.diaries === 'object' ? raw.diaries : null;
+    if (dr) {
+      if (dr.progress && typeof dr.progress === 'object') {
+        const pks = Object.keys(dr.progress);
+        for (let i = 0; i < pks.length; i++) {
+          const pk = pks[i];
+          const v = Number(dr.progress[pk]);
+          if (typeof pk === 'string' && pk && pk.length < 80 && isFinite(v) && v >= 0) out.diaries.progress[pk] = v;
+        }
+      }
+      if (dr.claimed && typeof dr.claimed === 'object') {
+        const cks = Object.keys(dr.claimed);
+        for (let i = 0; i < cks.length; i++) {
+          const ck = cks[i];
+          if (typeof ck === 'string' && ck && dr.claimed[ck]) out.diaries.claimed[ck] = true;
+        }
+      }
+    }
+
+    // Grand Exchange Market (backwards-compatible).
+    const mk = raw.market && typeof raw.market === 'object' ? raw.market : null;
+    if (mk) {
+      out.market.tick = Math.max(0, Math.floor(Number(mk.tick) || 0));
+      out.market.lastTickAt = Math.max(0, Number(mk.lastTickAt) || 0);
+      out.market.trades = Math.max(0, Math.floor(Number(mk.trades) || 0));
+      if (mk.event && typeof mk.event === 'object') out.market.event = mk.event;
+      if (mk.prices && typeof mk.prices === 'object') {
+        const mks = Object.keys(mk.prices);
+        for (let i = 0; i < mks.length; i++) {
+          const k = mks[i];
+          const p = mk.prices[k];
+          if (typeof k === 'string' && p && typeof p === 'object' && isFinite(Number(p.mul))) {
+            out.market.prices[k] = {
+              mul: Math.max(0.55, Math.min(1.65, Number(p.mul))),
+              prev: isFinite(Number(p.prev)) ? Number(p.prev) : Number(p.mul),
+              history: Array.isArray(p.history) ? p.history.slice(-8).map(Number).filter(isFinite) : [Number(p.mul)],
+            };
+          }
+        }
+      }
+    }
+
+    // Clue Scroll Treasure Trails (backwards-compatible).
+    const clu = raw.clues && typeof raw.clues === 'object' ? raw.clues : null;
+    if (clu) {
+      if (clu.active && typeof clu.active === 'object' && typeof clu.active.tier === 'string') {
+        out.clues.active = clu.active;
+      }
+      if (clu.completed && typeof clu.completed === 'object') {
+        out.clues.completed = {
+          easy: Math.max(0, Math.floor(Number(clu.completed.easy) || 0)),
+          medium: Math.max(0, Math.floor(Number(clu.completed.medium) || 0)),
+          hard: Math.max(0, Math.floor(Number(clu.completed.hard) || 0)),
+          elite: Math.max(0, Math.floor(Number(clu.completed.elite) || 0)),
+        };
+      }
+      out.clues.totalCompleted = Math.max(
+        Math.floor(Number(clu.totalCompleted) || 0),
+        out.clues.completed.easy + out.clues.completed.medium + out.clues.completed.hard + out.clues.completed.elite
+      );
     }
 
     // Combat followers & pets (18-pets-followers, backwards-compatible).
@@ -1589,6 +1726,49 @@
     return true;
   }
 
+  // -------------------------------------- collection log / pets / diaries / market / clues
+  function getCollectionLog() {
+    if (!data.collectionLog || typeof data.collectionLog !== 'object') data.collectionLog = { discovered: {}, cats: {} };
+    if (!data.collectionLog.discovered) data.collectionLog.discovered = {};
+    if (!data.collectionLog.cats) data.collectionLog.cats = {};
+    return data.collectionLog;
+  }
+
+  function recordCollectionItem(itemId, categoryKey, count, skipSave) {
+    if (typeof itemId !== 'string' || !itemId) return { isNew: false };
+    const base = itemId.split('~')[0];
+    if (!base || base === 'coins') return { isNew: false };
+    const n = Math.max(1, Math.floor(count || 1));
+    const cl = getCollectionLog();
+    const isNewGlobal = !cl.discovered[base];
+    cl.discovered[base] = (cl.discovered[base] || 0) + n;
+    let isNewCat = false;
+    if (categoryKey && typeof categoryKey === 'string') {
+      if (!cl.cats[categoryKey]) cl.cats[categoryKey] = {};
+      if (!cl.cats[categoryKey][base]) isNewCat = true;
+      cl.cats[categoryKey][base] = (cl.cats[categoryKey][base] || 0) + n;
+    }
+    if (!skipSave) save();
+    return { isNew: isNewGlobal || isNewCat, isNewGlobal: isNewGlobal, baseId: base };
+  }
+
+  function getPets() {
+    if (!data.pets || typeof data.pets !== 'object') data.pets = { unlocked: {}, active: null };
+    if (!data.pets.unlocked) data.pets.unlocked = {};
+    return data.pets;
+  }
+
+  function unlockPet(petId, kcAtDrop) {
+    if (typeof petId !== 'string' || !petId) return false;
+    const pt = getPets();
+    if (pt.unlocked[petId]) return false;
+    pt.unlocked[petId] = { unlockedAt: Date.now(), kcAtDrop: Math.max(0, Math.floor(kcAtDrop || 1)) };
+    if (!pt.active) pt.active = petId;
+    recordCollectionItem(petId, null, 1, true);
+    save();
+    return true;
+  }
+
   function setActiveMount(id) {
     const m = ensureMounts();
     if (!id) { m.active = null; save(); return null; }
@@ -1675,6 +1855,77 @@
     save();
   }
 
+
+  function setActivePet(petId) {
+    const pt = getPets();
+    if (!petId) {
+      pt.active = null;
+      save();
+      return null;
+    }
+    if (!pt.unlocked[petId]) return pt.active;
+    pt.active = petId;
+    save();
+    return pt.active;
+  }
+
+  function getDiaries() {
+    if (!data.diaries || typeof data.diaries !== 'object') data.diaries = { progress: {}, claimed: {} };
+    if (!data.diaries.progress) data.diaries.progress = {};
+    if (!data.diaries.claimed) data.diaries.claimed = {};
+    return data.diaries;
+  }
+
+  function incDiaryProgress(key, delta, skipSave) {
+    if (typeof key !== 'string' || !key) return 0;
+    const d = getDiaries();
+    const next = (d.progress[key] || 0) + (delta == null ? 1 : delta);
+    d.progress[key] = next;
+    if (!skipSave) save();
+    return next;
+  }
+
+  function setDiaryClaimed(tierKey, skipSave) {
+    if (typeof tierKey !== 'string' || !tierKey) return false;
+    const d = getDiaries();
+    if (d.claimed[tierKey]) return false;
+    d.claimed[tierKey] = true;
+    if (!skipSave) save();
+    return true;
+  }
+
+  function getMarket() {
+    if (!data.market || typeof data.market !== 'object') {
+      data.market = { tick: 0, lastTickAt: 0, prices: {}, event: null, trades: 0 };
+    }
+    if (!data.market.prices) data.market.prices = {};
+    return data.market;
+  }
+
+  function getClues() {
+    if (!data.clues || typeof data.clues !== 'object') {
+      data.clues = { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0 };
+    }
+    if (!data.clues.completed) data.clues.completed = { easy: 0, medium: 0, hard: 0, elite: 0 };
+    return data.clues;
+  }
+
+  function setActiveClue(clueObj, skipSave) {
+    const c = getClues();
+    c.active = clueObj || null;
+    if (!skipSave) save();
+    return c.active;
+  }
+
+  function recordClueCompleted(tier, skipSave) {
+    const c = getClues();
+    if (tier && c.completed[tier] != null) c.completed[tier] += 1;
+    c.totalCompleted = (c.totalCompleted || 0) + 1;
+    c.active = null;
+    if (!skipSave) save();
+    return c.totalCompleted;
+  }
+
   RS.Save = {
     getWildernessPiles,
     addWildernessPile,
@@ -1700,6 +1951,18 @@
     setGravestone,
     clearGravestone,
     save,
+    getCollectionLog,
+    recordCollectionItem,
+    getPets,
+    unlockPet,
+    setActivePet,
+    getDiaries,
+    incDiaryProgress,
+    setDiaryClaimed,
+    getMarket,
+    getClues,
+    setActiveClue,
+    recordClueCompleted,
     getCombatStance,
     setCombatStance,
     getQuests,
