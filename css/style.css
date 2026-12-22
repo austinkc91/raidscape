@@ -412,8 +412,7 @@ kbd{
   .result-actions .btn-ghost{padding:12px 14px;font-size:12px}
 }
 
-/* ================================================================
-   Loot, inventory, stash and home base
+/* =========================================================   Loot, inventory, stash and home base
    ================================================================ */
 .r-common{--rc:#9fb0c2;--rc-soft:rgba(159,176,194,.15)}
 .r-uncommon{--rc:#5fe0a0;--rc-soft:rgba(95,224,160,.15)}
@@ -1079,8 +1078,7 @@ kbd{
   }
 }
 
-/* ================================================================
-   Phone HUD refinements: pause, compact extraction list, hint, safe probe
+/* =========================================================   Phone HUD refinements: pause, compact extraction list, hint, safe probe
    ================================================================ */
 #safe-probe{
   position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;
@@ -1284,8 +1282,7 @@ kbd{
   }
 }
 
-/* ================================================================
-   Skills, XP popups, level-up banner, stamina & sprint
+/* =========================================================   Skills, XP popups, level-up banner, stamina & sprint
    ================================================================ */
 .title-career{line-height:1.55;max-width:min(100%,480px)}
 
@@ -1584,8 +1581,7 @@ kbd{
   .rg-head{padding:4px 8px}
 }
 
-/* ================================================================
-   Touch controls, tap targets & iPhone/PWA polish
+/* =========================================================   Touch controls, tap targets & iPhone/PWA polish
    ================================================================ */
 
 /* Hybrid touch devices (touchscreen laptops) reveal the touch UI on first touch. */
@@ -1734,8 +1730,7 @@ body.touch-ui .settings-row{padding:13px 14px}
   .pause-hint{margin-top:8px;font-size:8px}
 }
 
-/* ================================================================
-   OSRS theme override — stone panels, gold text, serif UI
+/* =========================================================   OSRS theme override — stone panels, gold text, serif UI
    ================================================================ */
 :root{
   --osrs-serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
@@ -2440,8 +2435,7 @@ html,body{background:#0f0a05}
 .lu-title em{font-family:Georgia, serif;color:#ffe066;font-weight:800}
 .lu-sub{font-family:Georgia, serif;color:#e6d6b4}
 
-/* ================================================================
-   OSRS Raid HUD
+/* =========================================================   OSRS Raid HUD
    ================================================================ */
 #hud{font-family:Georgia, "Times New Roman", serif;color:#f1e7cf;font-size:12px;text-shadow:0 1px 1px rgba(0,0,0,.55)}
 
@@ -3385,8 +3379,7 @@ html,body{background:#0f0a05}
   #hud .timer-time{font-size:18px}
 }
 
-/* ================================================================
-   Raid Select screen (front end) + confirm dialog — OSRS stone look
+/* =========================================================   Raid Select screen (front end) + confirm dialog — OSRS stone look
    ================================================================ */
 .select{
   display:flex;flex-direction:column;z-index:22;
@@ -3450,7 +3443,7 @@ html,body{background:#0f0a05}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
 }
 .contract-cards{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
 }
 .contract-card{
   display:flex;align-items:center;gap:10px;min-width:0;width:100%;
@@ -4322,8 +4315,7 @@ body.touch-ui .select .contract-card{min-height:46px}
   .map-side{width:clamp(130px,30%,180px)}
 }
 
-/* ================================================================
-   Equipment paper doll, gear readout, sets and comparison tooltips
+/* =========================================================   Equipment paper doll, gear readout, sets and comparison tooltips
    ================================================================ */
 .eq-doll-wrap{width:100%;max-width:540px;margin:0 auto}
 .eq-grid{
@@ -4580,9 +4572,235 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .lr-slot{font-size:7px}
 }
 
+/* ===================================================================   10f6: Reworked Crafting Workbench, Bank Organization & In-Raid Pack Tidy
+   ========================================================================== */
 
-/* =========================================================================
-   10f9: Purposeful Raid Objectives, Zone Tiers, Waystones & Extraction HUD
+/* ---------- Bank header actions, filter counts, search & sort ---------- */
+#base .stash-head-acts{
+  display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;
+}
+#base .stash-act-btn{
+  padding:5px 8px;border-radius:3px;
+  border:1px solid #8f7b55;
+  background:linear-gradient(180deg,#574737,#34291c);
+  color:#f1e7cf;font:700 8.5px/1 Georgia, serif;letter-spacing:.08em;
+  box-shadow:inset 0 1px 0 rgba(255,235,190,.18),0 2px 0 #1b130b;
+  cursor:pointer;transition:border-color .15s,color .15s,background .15s;
+}
+#base .stash-act-btn:hover{border-color:#ffd166;color:#ffe066}
+#base .stash-act-btn.flashed{
+  border-color:#5fe0a0;color:#8fe3b4;
+  background:linear-gradient(180deg,#2f4a38,#1e3225);
+}
+
+#base .filter-chip{
+  display:inline-flex;align-items:center;gap:5px;
+  font-family:Georgia, serif;letter-spacing:.06em;
+}
+#base .filter-chip .fc-n{
+  display:inline-block;padding:1px 5px;border-radius:999px;
+  background:rgba(0,0,0,.32);font:700 8px/1.2 var(--mono);color:#c9b48a;
+}
+#base .filter-chip.active .fc-n{background:rgba(43,24,6,.25);color:#2b1806}
+#base .filter-chip.empty{opacity:.52}
+
+#base .stash-controls{
+  display:flex;align-items:center;gap:7px;padding:0 14px 8px;flex:none;
+}
+#base .stash-search-wrap{
+  position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;
+}
+#base .stash-search{
+  width:100%;height:30px;padding:0 26px 0 9px;border-radius:3px;
+  background:#20180f;border:1px solid #6b5b43;color:#f1e7cf;
+  font:600 11px/1 var(--sans);outline:none;
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.55);
+}
+#base .stash-search::placeholder{color:#9a8563}
+#base .stash-search:focus{border-color:#ffd166}
+#base .stash-search-clear{
+  position:absolute;right:4px;top:50%;transform:translateY(-50%);
+  width:20px;height:20px;border-radius:3px;border:none;background:transparent;
+  color:#c9b48a;font:700 14px/1 var(--sans);cursor:pointer;display:grid;place-items:center;
+}
+#base .stash-search-clear:hover{color:#ffe066}
+
+#base .stash-sort-wrap{
+  display:flex;align-items:center;gap:5px;flex:none;
+}
+#base .stash-sort-lbl{
+  font:700 8.5px/1 Georgia, serif;letter-spacing:.1em;color:#c9b48a;
+}
+#base .stash-sort{
+  height:30px;padding:0 8px;border-radius:3px;
+  background:linear-gradient(180deg,#4c3d2b,#2c2419);
+  border:1px solid #8f7b55;color:#f1e7cf;
+  font:700 10px/1 Georgia, serif;cursor:pointer;outline:none;
+}
+#base .stash-sort:focus{border-color:#ffd166}
+
+/* Quick-Equip pill on bank cells */
+#base .stash-cell{cursor:pointer}
+#base .sc-qeq{
+  position:absolute;left:50%;bottom:4px;transform:translateX(-50%);
+  padding:2px 7px;border-radius:3px;border:1px solid #a67a20;
+  background:linear-gradient(180deg,#ffe27a,#e5a128);
+  color:#2b1806;font:800 8px/1.2 Georgia, serif;letter-spacing:.08em;
+  box-shadow:0 2px 4px rgba(0,0,0,.6);cursor:pointer;
+  opacity:0;pointer-events:none;transition:opacity .12s ease,transform .12s ease;
+  z-index:3;
+}
+#base .stash-cell:hover .sc-qeq,
+#base .stash-cell:focus-within .sc-qeq{
+  opacity:1;pointer-events:auto;
+}
+#base .sc-qeq:hover{filter:brightness(1.08)}
+@media (hover: none){
+  #base .sc-qeq{opacity:.94;pointer-events:auto;padding:3px 7px}
+}
+
+/* Loadout quick bar */
+#base .lo-quick-bar{
+  display:flex;align-items:center;gap:6px;margin-bottom:8px;
+}
+#base .lo-quick-btn{
+  flex:1 1 0;padding:7px 8px;border-radius:3px;
+  border:1px solid #8f7b55;
+  background:linear-gradient(180deg,#574737,#34291c);
+  color:#f1e7cf;font:700 9px/1 Georgia, serif;letter-spacing:.09em;
+  box-shadow:inset 0 1px 0 rgba(255,235,190,.18),0 2px 0 #1b130b;
+  cursor:pointer;text-align:center;
+}
+#base .lo-quick-btn:hover{border-color:#ffd166;color:#ffe066}
+
+/* ---------- Workbench stations, Craftable-Now toggle & batch craft ---------- */
+#base .ch-multi{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;
+}
+#base .ch-pill{
+  display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:3px;
+  background:#241b10;border:1px solid #5b4c36;
+}
+#base .ch-pill-ico{
+  width:20px;height:20px;flex:none;color:var(--sc,#ffd166);display:grid;place-items:center;
+}
+#base .ch-pill-ico svg{width:100%;height:100%;display:block}
+#base .ch-pill-body{flex:1 1 auto;min-width:0}
+#base .ch-pill-top{
+  display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin-bottom:4px;
+  font:700 9px/1 Georgia, serif;letter-spacing:.06em;color:#d8c39a;
+}
+#base .ch-pill-top strong{color:#ffe066;font-size:10px}
+
+#base .craft-toolbar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 14px 6px;flex:none;border-bottom:1px solid #3a2e20;
+  background:rgba(27,19,11,.42);flex-wrap:wrap;
+}
+#base .craft-stations{
+  display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1 1 auto;min-width:0;
+}
+#base .station-tab{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:6px 10px;border-radius:3px;
+  border:1px solid #6b5b43;background:linear-gradient(180deg,#453828,#2c2419);
+  color:#d8c39a;font:700 9px/1 Georgia, serif;letter-spacing:.08em;
+  cursor:pointer;touch-action:manipulation;white-space:nowrap;
+  transition:border-color .14s,color .14s,background .14s;
+}
+#base .station-tab:hover{border-color:#ffd166;color:#f1e7cf}
+#base .station-tab.active{
+  color:#2b1806;border-color:#a67a20;
+  background:linear-gradient(180deg,#ffe27a,#e5a128);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4);
+}
+#base .station-tab .st-n{
+  padding:1px 5px;border-radius:999px;font:700 8px/1.2 var(--mono);
+  background:rgba(0,0,0,.35);color:#b89a63;
+}
+#base .station-tab .st-n.has{background:rgba(95,224,160,.2);color:#8fe3b4}
+#base .station-tab.active .st-n{background:rgba(43,24,6,.25);color:#2b1806}
+
+#base .craft-ready-btn{
+  display:inline-flex;align-items:center;gap:6px;flex:none;
+  padding:6px 10px;border-radius:3px;
+  border:1px solid #5b4c36;background:#241b10;
+  color:#c9b48a;font:700 8.5px/1 Georgia, serif;letter-spacing:.08em;
+  cursor:pointer;touch-action:manipulation;white-space:nowrap;
+}
+#base .craft-ready-btn span{
+  padding:1px 5px;border-radius:999px;font:700 8px/1.2 var(--mono);
+  background:rgba(95,224,160,.15);color:#8fe3b4;
+}
+#base .craft-ready-btn:hover{border-color:#8fe3b4;color:#f1e7cf}
+#base .craft-ready-btn.active{
+  border-color:#5fe0a0;color:#d6ffe9;
+  background:linear-gradient(180deg,#2e543e,#1e3b2a);
+  box-shadow:0 0 10px rgba(95,224,160,.22);
+}
+
+#base .rc-btns{display:flex;align-items:center;gap:5px}
+#base .rc-btn-batch{
+  padding:7px 9px;font-size:9.5px;letter-spacing:.06em;
+  background:linear-gradient(180deg,#574737,#34291c);
+  color:#ffe066;border-color:#8f7b55;box-shadow:0 2px 0 #1b130b;
+}
+#base .rc-btn-batch:hover:not(:disabled){border-color:#ffd166;color:#fff2b2}
+
+/* ---------- In-raid Inventory: Tidy button, rarity borders & menu header ---------- */
+#hud .inv-tidy-btn{
+  padding:2px 6px;border-radius:2px;
+  border:1px solid #8f7b55;
+  background:linear-gradient(180deg,#574737,#34291c);
+  color:#ffe066;font:700 8px/1.1 Georgia, serif;letter-spacing:.08em;
+  cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,235,190,.2);
+}
+#hud .inv-tidy-btn:hover{border-color:#ffd166;background:linear-gradient(180deg,#6b5b43,#453828)}
+#hud .inv-tidy-btn:active{transform:translateY(1px)}
+
+#hud .inv-slot.filled{
+  border-color:color-mix(in srgb,var(--rc,#9fb0c2) 62%,#5b4c36);
+  box-shadow:inset 0 -2px 0 var(--rc,#9fb0c2),inset 0 1px 0 rgba(255,235,190,.15);
+}
+#hud .inv-slot.filled.r-rare,
+#hud .inv-slot.filled.r-epic,
+#hud .inv-slot.filled.r-legendary{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--rc,#ffd166) 18%,#3f3426),#241c13);
+}
+
+.im-head{
+  padding:5px 8px 4px;margin-bottom:2px;
+  border-bottom:1px solid #6b5b43;
+  font:700 10.5px/1.2 Georgia, serif;color:var(--rc,#ffe066);
+  text-shadow:0 1px 1px #000;white-space:nowrap;
+}
+.im-head span{color:#c9b48a;font-size:9.5px}
+
+/* Loot / Backpack modal Tidy button */
+.loot-group-right{display:inline-flex;align-items:center;gap:8px}
+.lr-tidy-btn{
+  padding:3px 8px;border-radius:3px;
+  border:1px solid #8f7b55;
+  background:linear-gradient(180deg,#574737,#34291c);
+  color:#ffe066;font:700 8.5px/1 Georgia, serif;letter-spacing:.08em;
+  cursor:pointer;touch-action:manipulation;
+}
+.lr-tidy-btn:hover{border-color:#ffd166}
+
+/* Touch / iPhone landscape refinements */
+@media (max-width: 900px), (max-height: 500px){
+  #base .stash-controls{padding:0 10px 6px}
+  #base .craft-toolbar{padding:6px 10px}
+  #base .craft-stations{
+    flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;
+  }
+  #base .craft-stations::-webkit-scrollbar{display:none}
+  #base .ch-multi{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #base .ch-pill{padding:4px 6px}
+}
+
+
+/* ==================================================================   10f9: Purposeful Raid Objectives, Zone Tiers, Waystones & Extraction HUD
    ========================================================================= */
 .hud-bag-row {
   display: flex;

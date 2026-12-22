@@ -94,6 +94,12 @@
   function handleAction(act) {
     if (!state.loot) return;
     const a = act.getAttribute('data-act');
+    if (a === 'tidy') {
+      if (RS.UI && RS.UI.tidyInventory) RS.UI.tidyInventory(state.loot.inv);
+      RS.Audio.click();
+      render();
+      return;
+    }
     const i = parseInt(act.getAttribute('data-i'), 10);
     if (!isFinite(i)) return;
     if (a === 'take') takeOne(i);
@@ -346,7 +352,7 @@
         if (!wornHtml) wornHtml = '<div class="loot-empty small"><div class="loot-empty-sub">No gear equipped.</div></div>';
         html += wornHtml;
       }
-      html += '<div class="loot-group-title">PACK <span>' + inv.slotsUsed() + '/' + inv.slots + ' SLOTS · ' + Items.fmtWeight(inv.weight()) + '</span></div>';
+      html += '<div class="loot-group-title">PACK <span class="loot-group-right"><span>' + inv.slotsUsed() + '/' + inv.slots + ' SLOTS · ' + Items.fmtWeight(inv.weight()) + '</span>' + (inv.items.length > 1 ? '<button class="lr-tidy-btn" type="button" data-act="tidy">TIDY</button>' : '') + '</span></div>';
       if (!inv.items.length) {
         html += '<div class="loot-empty small">' +
           '<div class="loot-empty-title">PACK EMPTY</div>' +

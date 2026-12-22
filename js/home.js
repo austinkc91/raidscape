@@ -1,4 +1,4 @@
-// Raidscape — Home Base screen: stash browser, loadout picker and deployment.
+// Raidscape — Home Base screen: bank browser, loadout picker, crafting workbench and deployment.
 (function () {
   const RS = window.RS = window.RS || {};
   const Items = RS.Items;
@@ -7,9 +7,13 @@
   const state = {
     tab: 'loadout',
     filter: 'all',
-    picking: null,   // weapon | armor | med0 | med1 | null
-    selected: null,  // item id shown in detail sheet
-    crafted: null,   // { id, out, count, xp, seq } — flashes the just-crafted recipe
+    sort: 'rarity',       // type | rarity | value | name
+    search: '',
+    picking: null,        // equipment slot | med0 | med1 | null
+    selected: null,       // item id shown in detail sheet
+    craftStation: 'all',  // all | smithing | crafting | runecrafting | provisions
+    craftReadyOnly: false,
+    crafted: null,        // { id, out, count, xp, seq } — flashes the just-crafted recipe
     craftSeq: 0,
   };
   let craftClearT = 0;
@@ -18,12 +22,14 @@
   const FILTERS = [
     { id: 'all', label: 'ALL' },
     { id: 'weapon', label: 'WEAPONS' },
-    { id: 'armor', label: 'ARMOR' },
-    { id: 'consumable', label: 'MEDS' },
-    { id: 'material', label: 'MATS' },
+    { id: 'armor', label: 'ARMOUR' },
+    { id: 'magic', label: 'RUNES & MAGIC' },
+    { id: 'consumable', label: 'CONSUMABLES' },
+    { id: 'material', label: 'MATERIALS' },
+    { id: 'valuable', label: 'VALUABLES' },
     { id: 'tool', label: 'TOOLS' },
   ];
-  const CAT_ORDER = { weapon: 0, armor: 1, consumable: 2, material: 3, tool: 4 };
+  const TYPE_ORDER = { weapon: 0, armor: 1, magic: 2, consumable: 3, material: 4, valuable: 5, tool: 6 };
 
   function init() {
     el.base = document.getElementById('base');
@@ -43,7 +49,12 @@
     el.deployLabel = document.getElementById('base-deploy-label');
     el.loadoutBody = document.getElementById('loadout-body');
     el.stashSummary = document.getElementById('stash-summary');
+    el.stashAutoStack = document.getElementById('stash-autostack');
+    el.stashDepositAll = document.getElementById('stash-deposit-all');
     el.filters = document.getElementById('stash-filters');
+    el.stashSearch = document.getElementById('stash-search');
+    el.stashSearchClear = document.getElementById('stash-search-clear');
+    el.stashSort = document.getElementById('stash-sort');
     el.pickBanner = document.getElementById('pick-banner');
     el.pickText = document.getElementById('pick-banner-text');
     el.pickCancel = document.getElementById('pick-cancel');
@@ -65,17 +76,13 @@
     el.craftTabCount = document.getElementById('craft-tab-count');
     el.craftLvTag = document.getElementById('craft-lv-tag');
     el.craftHead = document.getElementById('craft-head');
+    el.craftStations = document.getElementById('craft-stations');
+    el.craftReadyOnly = document.getElementById('craft-ready-only');
+    el.craftReadyCount = document.getElementById('craft-ready-count');
     el.craftList = document.getElementById('craft-list');
     el.craftScroll = document.getElementById('craft-scroll');
     el.craftToast = document.getElementById('craft-toast');
     if (!el.base) return;
-
-    // Filter chips
-    let fh = '';
-    for (let i = 0; i < FILTERS.length; i++) {
-      fh += '<button class="filter-chip' + (FILTERS[i].id === 'all' ? ' active' : '') + '" type="button" data-filter="' + FILTERS[i].id + '">' + FILTERS[i].label + '</button>';
-    }
-    el.filters.innerHTML = fh;
 
     el.tabs.addEventListener('click', function (e) {
       const b = e.target.closest('[data-tab]');
@@ -99,10 +106,57 @@
       renderFilters();
       renderStash();
     });
+    if (el.stashSort) {
+      el.stashSort.addEventListener('change', function () {
+        state.sort = el.stashSort.value || 'rarity';
+        RS.Audio.click();
+        renderStash();
+      });
+    }
+    if (el.stashSearch) {
+      el.stashSearch.addEventListener('input', function () {
+        state.search = (el.stashSearch.value || '').trim();
+        if (el.stashSearchClear) el.stashSearchClear.classList.toggle('hidden', !state.search);
+        renderStash();
+      });
+    }
+    if (el.stashSearchClear) {
+      el.stashSearchClear.addEventListener('click', function () {
+        state.search = '';
+        if (el.stashSearch) el.stashSearch.value = '';
+        el.stashSearchClear.classList.add('hidden');
+        RS.Audio.click();
+        renderStash();
+      });
+    }
+    if (el.stashAutoStack) {
+      el.stashAutoStack.addEventListener('click', function () {
+        if (!RS.Save.autoStackStash) return;
+        const r = RS.Save.autoStackStash();
+        RS.Audio.click();
+        flashBtn(el.stashAutoStack, r.merged > 0 ? 'STACKED (' + r.merged + ')' : 'STACKED');
+        renderAll();
+      });
+    }
+    if (el.stashDepositAll) {
+      el.stashDepositAll.addEventListener('click', function () {
+        if (!RS.Save.depositLoadoutExtras) return;
+        const n = RS.Save.depositLoadoutExtras();
+        RS.Audio.click();
+        flashBtn(el.stashDepositAll, n > 0 ? 'DEPOSITED (' + n + ')' : 'ALL IN BANK');
+        renderAll();
+      });
+    }
     el.pickCancel.addEventListener('click', function () {
       cancelPicking();
     });
     el.stashGrid.addEventListener('click', function (e) {
+      const qeq = e.target.closest('[data-quick-equip]');
+      if (qeq) {
+        e.stopPropagation();
+        quickEquipItem(qeq.getAttribute('data-quick-equip'));
+        return;
+      }
       const cell = e.target.closest('[data-item]');
       if (!cell) return;
       const id = cell.getAttribute('data-item');
@@ -114,10 +168,6 @@
           const def = RS.ITEMS[id];
           if (info.locked && def && RS.Equipment && RS.Equipment.lockReasonText) {
             showCampToast(def.name + ': ' + RS.Equipment.lockReasonText(def, RS.Skills.level), 'warn');
-          } else if (def) {
-            const slotMeta = RS.Equipment && RS.Equipment.SLOTS[state.picking];
-            const slotName = slotMeta ? slotMeta.label : 'potion';
-            showCampToast(def.name + ' cannot go in the ' + slotName + ' slot', 'info');
           }
         }
         return;
@@ -165,6 +215,18 @@
         claimIssue();
         return;
       }
+      if (e.target.closest('#base-auto-equip')) {
+        if (RS.Save.autoEquip) RS.Save.autoEquip();
+        RS.Audio.equip();
+        renderAll();
+        return;
+      }
+      if (e.target.closest('#base-deposit-loadout')) {
+        if (RS.Save.depositLoadoutExtras) RS.Save.depositLoadoutExtras();
+        RS.Audio.click();
+        renderAll();
+        return;
+      }
       const slot = e.target.closest('[data-slot]');
       if (slot) togglePick(slot.getAttribute('data-slot'));
     });
@@ -181,11 +243,31 @@
       e.preventDefault();
       togglePick(slot.getAttribute('data-slot'));
     });
+    if (el.craftStations) {
+      el.craftStations.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-station]');
+        if (!b) return;
+        state.craftStation = b.getAttribute('data-station');
+        RS.Audio.click();
+        if (el.craftScroll) el.craftScroll.scrollTop = 0;
+        renderCraft();
+      });
+    }
+    if (el.craftReadyOnly) {
+      el.craftReadyOnly.addEventListener('click', function () {
+        state.craftReadyOnly = !state.craftReadyOnly;
+        RS.Audio.click();
+        if (el.craftScroll) el.craftScroll.scrollTop = 0;
+        renderCraft();
+      });
+    }
     if (el.craftList) {
       el.craftList.addEventListener('click', function (e) {
         const b = e.target.closest('[data-craft]');
         if (!b || b.disabled) return;
-        doCraft(b.getAttribute('data-craft'));
+        const id = b.getAttribute('data-craft');
+        const times = parseInt(b.getAttribute('data-times') || '1', 10) || 1;
+        doCraft(id, times);
       });
     }
     el.detailClose.addEventListener('click', closeDetail);
@@ -199,6 +281,18 @@
       if (state.selected) { closeDetail(); return; }
       if (state.picking) cancelPicking();
     });
+  }
+
+  function flashBtn(btn, label) {
+    if (!btn) return;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+    btn.textContent = label;
+    btn.classList.add('flashed');
+    clearTimeout(btn._flashT);
+    btn._flashT = setTimeout(function () {
+      btn.textContent = btn.dataset.origLabel || label;
+      btn.classList.remove('flashed');
+    }, 1100);
   }
 
   function isOpen() {
@@ -220,13 +314,6 @@
     }
   }
 
-  function renderFilters() {
-    const chips = el.filters.querySelectorAll('[data-filter]');
-    for (let i = 0; i < chips.length; i++) {
-      chips[i].classList.toggle('active', chips[i].getAttribute('data-filter') === state.filter);
-    }
-  }
-
   // ---------------------------------------------------------------- loadout
   function lo() {
     return RS.Save.validateLoadout(false);
@@ -235,11 +322,6 @@
   function slotOrder() {
     const EQ = RS.Equipment;
     return EQ ? EQ.SLOT_ORDER : ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
-  }
-
-  function gearDefsOf(cur) {
-    const EQ = RS.Equipment;
-    return EQ ? EQ.gearDefsFromIds(cur.gear, cur.ammoCount) : {};
   }
 
   function gearAggOf(cur) {
@@ -283,8 +365,7 @@
       campToastEl.className = 'home-toast hidden';
       campToastEl.setAttribute('role', 'status');
       campToastEl.setAttribute('aria-live', 'polite');
-      const host = el.screen || document.body;
-      host.appendChild(campToastEl);
+      document.body.appendChild(campToastEl);
     }
     campToastEl.textContent = msg;
     campToastEl.className = 'home-toast ' + (tone === 'warn' ? 'warn' : 'info');
@@ -332,10 +413,6 @@
     return { compat: true, locked: false };
   }
 
-  function isCompatible(slot, id) {
-    return compatInfo(slot, id).compat;
-  }
-
   function assignPick(id) {
     const cur = lo();
     const EQ = RS.Equipment;
@@ -354,6 +431,31 @@
     RS.Audio.equip();
     if (state.tab === 'stash') { state.tab = 'loadout'; renderTabs(); }
     renderAll();
+  }
+
+  function quickEquipItem(id) {
+    const def = RS.ITEMS[id];
+    if (!def || RS.Save.stashCount(id) <= 0) return;
+    const cur = lo();
+    const EQ = RS.Equipment;
+    const slot = EQ ? EQ.slotOf(def) : null;
+    if (slot && EQ) {
+      if (!EQ.meetsReq(def, RS.Skills.level)) { RS.Audio.deny(); return; }
+      cur.gear[slot] = id;
+      if (slot === 'ammo') cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
+      RS.Save.setLoadout(cur);
+      RS.Audio.equip();
+      renderAll();
+      return;
+    }
+    if (def.cat === 'consumable' && def.heal) {
+      if (!cur.meds[0]) cur.meds[0] = id;
+      else if (!cur.meds[1]) cur.meds[1] = id;
+      else { RS.Audio.deny(); return; }
+      RS.Save.setLoadout(cur);
+      RS.Audio.equip();
+      renderAll();
+    }
   }
 
   function clearSlot(slot) {
@@ -444,27 +546,32 @@
     const risk = RS.Save.loadoutValue(cur);
     const hasWeapon = RS.Save.hasAnyWeapon();
     const order = slotOrder();
-    let h = '<div class="eq-doll-wrap">' +
-      '<div class="lo-row-label">EQUIPMENT <span>Tap a slot, then pick a piece from the bank</span></div>' +
+    let h = '<div class="lo-quick-bar">' +
+      '<button id="base-auto-equip" class="mini-btn lo-quick-btn" type="button" title="Equip best eligible gear from bank">EQUIP BEST</button>' +
+      '<button id="base-deposit-loadout" class="mini-btn lo-quick-btn" type="button" title="Return potions and non-weapon gear to bank">STOW EXTRAS</button>' +
+    '</div>';
+    h += '<div class="eq-doll-wrap">' +
+      '<div class="lo-row-label">EQUIPMENT <span>Tap a slot, or tap Equip on any bank item</span></div>' +
       '<div class="eq-grid">';
     for (let i = 0; i < order.length; i++) {
       const slot = order[i];
-      h += slotHtml(slot, cur.gear[slot], cur);
+      h += slotHtml(slot, cur.gear ? cur.gear[slot] : null, cur);
     }
     h += '</div></div>';
 
     h += statsHtml(cur);
     h += setsHtml(cur);
-
     h += combatStanceHtml();
 
-    // med slots
-    h += '<div class="lo-row-label">POTIONS &amp; SALVES <span>2 slots · tap HEAL in the raid</span></div><div class="lo-meds">';
+    // Potion / food quick-slots
+    h += '<div class="lo-row-label">BROUGHT-IN POTIONS <span>Tap to assign from bank</span></div>' +
+      '<div class="lo-meds">';
     for (let i = 0; i < 2; i++) {
-      const id = cur.meds[i];
+      const id = cur.meds ? cur.meds[i] : null;
       const def = id ? RS.ITEMS[id] : null;
       const slotKey = 'med' + i;
-      h += '<div class="lo-slot lo-med ' + (def ? 'filled r-' + def.rarity : 'empty') + (state.picking === slotKey ? ' picking' : '') + '" data-slot="' + slotKey + '" role="button" tabindex="0">' +
+      const picking = state.picking === slotKey;
+      h += '<div class="lo-slot lo-med ' + (def ? 'filled r-' + def.rarity : 'empty') + (picking ? ' picking' : '') + '" data-slot="' + slotKey + '" role="button" tabindex="0">' +
         '<div class="lo-slot-label">POTION SLOT ' + (i + 1) + '</div>' +
         '<div class="lo-med-main">' +
           '<div class="lo-slot-ico">' + (def ? Items.icon(def.id) : RS.Icons.svg('plus')) + '</div>' +
@@ -478,7 +585,6 @@
     }
     h += '</div>';
 
-    // risk (the persistent deploy dock holds the launch button)
     h += '<div class="lo-risk">' +
       '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(risk) + '</strong></div>' +
       '<div class="lo-risk-sub">Die or run out the clock and it is all lost. Extract and everything you carry returns to the bank.</div>' +
@@ -495,7 +601,6 @@
 
   // ------------------------------------------------------- compare tooltip
   function compareRowsHtml(cmp, compact) {
-    const EQ = RS.Equipment;
     const cls = compact ? 'ds-cmp' : 'gc-row';
     let h = '<div class="' + (compact ? 'ds-compare-rows' : 'gc-rows') + '">';
     for (let i = 0; i < cmp.rows.length; i++) {
@@ -519,7 +624,7 @@
         '<div class="' + (compact ? 'ds-set-head' : 'gc-set-head') + '"><strong>' + sn.name + '</strong><span>' + sn.piecesBefore + ' → ' + sn.piecesAfter + ' pieces</span></div>';
       for (let b = 0; b < sn.bonuses.length; b++) {
         const bonus = sn.bonuses[b];
-        let tone = bonus.activeAfter ? (bonus.changed ? 'gain' : 'on') : (bonus.changed ? 'lost' : 'off');
+        const tone = bonus.activeAfter ? (bonus.changed ? 'gain' : 'on') : (bonus.changed ? 'lost' : 'off');
         h += '<span class="gc-set-bonus ' + tone + '">' + bonus.pieces + 'pc · ' + bonus.label + '</span>';
       }
       h += '</div>';
@@ -591,21 +696,115 @@
     el.compare.setAttribute('aria-hidden', 'true');
   }
 
-  // ------------------------------------------------------------------ stash
+  // ------------------------------------------------------------------ bank / stash
+  function isMagicOrRune(def) {
+    if (!def) return false;
+    if (def.cat === 'ammo') return true;
+    if (def.id && def.id.indexOf('rune_') === 0) return true;
+    if (def.id === 'ether' || def.id === 'mana_potion' || def.id === 'greater_mana') return true;
+    if (def.cat === 'weapon' && def.kind === 'magic') return true;
+    return false;
+  }
+
+  function isValuable(def) {
+    if (!def) return false;
+    if (def.id === 'coins' || def.id === 'key' || def.id === 'soul_gem' || def.id === 'rare_core' || def.id === 'void_core') return true;
+    if (def.cat === 'material' && def.value >= 120) return true;
+    return false;
+  }
+
   function itemMatchesFilter(def, filter) {
+    if (!def) return false;
     if (filter === 'all') return true;
+    if (filter === 'weapon') return def.cat === 'weapon';
+    if (filter === 'armor') return def.cat === 'armor';
+    if (filter === 'magic') return isMagicOrRune(def);
+    if (filter === 'consumable') return def.cat === 'consumable' && def.slot !== 'ammo';
+    if (filter === 'valuable') return isValuable(def);
+    if (filter === 'material') return def.cat === 'material' && !isValuable(def);
     return def.cat === filter;
+  }
+
+  function itemMatchesSearch(def, q) {
+    if (!q) return true;
+    const s = q.toLowerCase();
+    if (def.name && def.name.toLowerCase().indexOf(s) !== -1) return true;
+    if (def.short && def.short.toLowerCase().indexOf(s) !== -1) return true;
+    if (def.rarity && def.rarity.toLowerCase().indexOf(s) !== -1) return true;
+    if (def.slot && def.slot.toLowerCase().indexOf(s) !== -1) return true;
+    if (def.kind && def.kind.toLowerCase().indexOf(s) !== -1) return true;
+    if (Items.catLabel(def).toLowerCase().indexOf(s) !== -1) return true;
+    return false;
+  }
+
+  function filterCounts() {
+    const counts = {};
+    for (let i = 0; i < FILTERS.length; i++) counts[FILTERS[i].id] = 0;
+    const stash = RS.Save.data.stash || [];
+    for (let i = 0; i < stash.length; i++) {
+      const st = stash[i];
+      const def = RS.ITEMS[st.id];
+      if (!def || st.count <= 0) continue;
+      for (let f = 0; f < FILTERS.length; f++) {
+        const fid = FILTERS[f].id;
+        if (itemMatchesFilter(def, fid)) counts[fid]++;
+      }
+    }
+    return counts;
+  }
+
+  function renderFilters() {
+    if (!el.filters) return;
+    const counts = filterCounts();
+    let fh = '';
+    for (let i = 0; i < FILTERS.length; i++) {
+      const f = FILTERS[i];
+      const active = f.id === state.filter;
+      const n = counts[f.id] || 0;
+      fh += '<button class="filter-chip' + (active ? ' active' : '') + (n === 0 && f.id !== 'all' ? ' empty' : '') + '" type="button" data-filter="' + f.id + '">' +
+        f.label + ' <span class="fc-n">' + n + '</span></button>';
+    }
+    el.filters.innerHTML = fh;
+  }
+
+  function itemTypeRank(def) {
+    if (Items.bankCategory) {
+      const bc = Items.bankCategory(def);
+      if (bc in TYPE_ORDER) return TYPE_ORDER[bc];
+    }
+    if (def.cat === 'weapon') return 0;
+    if (def.cat === 'armor') return 1;
+    if (def.cat === 'ammo') return 2;
+    if (def.cat === 'consumable') return 3;
+    return 4;
   }
 
   function sortedStash() {
     const list = RS.Save.data.stash.slice();
+    const mode = state.sort || 'rarity';
     list.sort(function (a, b) {
       const da = RS.ITEMS[a.id], db = RS.ITEMS[b.id];
       if (!da || !db) return 0;
       const ra = RS.RARITY_ORDER.indexOf(da.rarity), rb = RS.RARITY_ORDER.indexOf(db.rarity);
+      const ta = itemTypeRank(da), tb = itemTypeRank(db);
+      if (mode === 'type') {
+        if (ta !== tb) return ta - tb;
+        if (ra !== rb) return rb - ra;
+        return da.name.localeCompare(db.name);
+      }
+      if (mode === 'value') {
+        const va = (da.value || 0) * (a.count || 1);
+        const vb = (db.value || 0) * (b.count || 1);
+        if (va !== vb) return vb - va;
+        if (ra !== rb) return rb - ra;
+        return da.name.localeCompare(db.name);
+      }
+      if (mode === 'name') {
+        return da.name.localeCompare(db.name);
+      }
+      // default: rarity
       if (ra !== rb) return rb - ra;
-      const ca = CAT_ORDER[da.cat], cb = CAT_ORDER[db.cat];
-      if (ca !== cb) return ca - cb;
+      if (ta !== tb) return ta - tb;
       return da.name.localeCompare(db.name);
     });
     return list;
@@ -614,6 +813,7 @@
   function renderStash() {
     hideCompare();
     const cur = lo();
+    const EQ = RS.Equipment;
     const equipped = {};
     const gear = cur.gear || {};
     for (const slot in gear) {
@@ -632,27 +832,40 @@
       const def = RS.ITEMS[st.id];
       if (!def || st.count <= 0) continue;
       if (!itemMatchesFilter(def, state.filter)) continue;
+      if (!itemMatchesSearch(def, state.search)) continue;
       shown++;
       let cls = 'stash-cell r-' + def.rarity;
       if (state.selected === def.id) cls += ' selected';
       if (equipped[def.id]) cls += ' equipped';
-      const EQ = RS.Equipment;
-      const reqLocked = !!(EQ && EQ.slotOf(def) && !EQ.meetsReq(def, RS.Skills.level));
-      const lockBadge = reqLocked && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
-      const lockReason = reqLocked && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
-      if (reqLocked) cls += ' req-lock';
+      let locked = false;
+      let lockBadge = '';
+      const gearSlot = EQ ? EQ.slotOf(def) : null;
+      if (gearSlot && !EQ.meetsReq(def, RS.Skills.level)) {
+        locked = true;
+        cls += ' req-lock';
+        if (EQ.lockBadgeText) lockBadge = EQ.lockBadgeText(def, RS.Skills.level);
+      }
       if (state.picking) {
         const info = compatInfo(state.picking, def.id);
         cls += info.compat ? ' compat' : ' dim';
+        if (info.locked) { cls += ' req-lock'; locked = true; }
+      }
+      // Determine whether a one-tap Quick Equip pill should appear (not in pick mode, not already worn)
+      let canQuickEquip = false;
+      if (!state.picking && !equipped[def.id]) {
+        const slot = EQ ? EQ.slotOf(def) : null;
+        if (slot && EQ.meetsReq(def, RS.Skills.level)) canQuickEquip = true;
+        else if (def.cat === 'consumable' && def.heal && (!cur.meds[0] || !cur.meds[1])) canQuickEquip = true;
       }
       const short = def.short || def.name;
-      h += '<button class="' + cls + '" type="button" data-item="' + def.id + '" aria-label="' + def.name + (reqLocked ? ' — ' + lockReason : '') + '"' + (reqLocked ? ' title="' + lockReason + '"' : '') + '>' +
+      h += '<div class="' + cls + '" role="button" tabindex="0" data-item="' + def.id + '" aria-label="' + def.name + (locked ? ' — skill requirement not met' : '') + '">' +
         '<span class="sc-ico">' + Items.icon(def.id) + '</span>' +
         '<span class="sc-name">' + short + '</span>' +
         '<span class="sc-count">×' + st.count + '</span>' +
-        (equipped[def.id] ? '<span class="sc-eq">' + RS.Icons.svg('check') + '</span>' : '') +
-        (reqLocked ? '<span class="sc-lock">' + RS.Icons.svg('lock') + '<span>' + (lockBadge || 'LOCK') + '</span></span>' : '') +
-      '</button>';
+        (equipped[def.id] ? '<span class="sc-eq" title="Equipped">' + RS.Icons.svg('check') + '</span>' : '') +
+        (locked ? '<span class="sc-lock">' + RS.Icons.svg('lock') + (lockBadge ? '<em>' + lockBadge + '</em>' : '') + '</span>' : '') +
+        (canQuickEquip ? '<button class="sc-qeq" type="button" data-quick-equip="' + def.id + '" title="Quick equip ' + def.name + '" aria-label="Quick equip ' + def.name + '">EQUIP</button>' : '') +
+      '</div>';
     }
     el.stashGrid.innerHTML = h;
     const none = shown === 0;
@@ -660,7 +873,7 @@
     if (none) {
       el.stashEmpty.textContent = RS.Save.data.stash.length === 0
         ? 'BANK EMPTY — CLAIM AN EMERGENCY KIT TO SET OUT'
-        : 'NO ITEMS MATCH THIS FILTER';
+        : (state.search ? 'NO ITEMS MATCH "' + state.search.toUpperCase() + '"' : 'NO ITEMS IN THIS CATEGORY');
     }
   }
 
@@ -702,12 +915,12 @@
     }
     el.detailStats.innerHTML = sh;
 
-    // Comparison against what is worn in this slot (or a note for an empty slot).
+    // Side-by-side comparison against what is worn in this slot
     if (el.detailCompare) {
       let ch = '';
       if (slot && EQ) {
         const cmp = EQ.compare(def, slot, cur.gear, RS.Skills.level, { ammoCount: cur.ammoCount });
-        ch += '<div class="lo-row-label">COMPARE WITH WORN <span>' + (cmp.current ? cmp.current.name : 'slot empty') + '</span></div>';
+        ch += '<div class="lo-row-label">VS WORN ' + EQ.slotLabel(slot).toUpperCase() + ' <span>' + (cmp.current ? cmp.current.name : 'slot empty') + '</span></div>';
         ch += reqHtml(cmp.reqRows, true);
         ch += compareRowsHtml(cmp, true);
         ch += setNotesHtml(cmp, true);
@@ -719,16 +932,16 @@
     el.detailMeta.innerHTML =
       '<span>In bank <strong>×' + count + '</strong></span>' +
       '<span>Value <strong>' + Items.fmtValue(def.value) + '</strong> each</span>' +
-      '<span>Weight <strong>' + Items.fmtWeight(def.weight) + '</strong> each</span>';
+      '<span>Total <strong>' + Items.fmtValue(def.value * count) + '</strong></span>' +
+      '<span>Weight <strong>' + Items.fmtWeight(def.weight) + '</strong></span>';
 
     let ah = '';
     if (slot && EQ) {
       const ammoQty = Math.min(count, def.maxStack || 99);
       let label = on ? 'Unequip ' + EQ.slotLabel(slot).toLowerCase() : 'Equip ' + EQ.slotLabel(slot).toLowerCase();
       if (!on && slot === 'ammo') label = 'Equip ammo ×' + ammoQty;
-      const lockLbl = (!on && !reqOk && EQ.lockBadgeText) ? EQ.lockBadgeText(def, RS.Skills.level) : '';
-      if (!on && !reqOk) label = lockLbl ? ('Requires ' + lockLbl) : 'Requirement not met';
-      ah += '<button class="btn ' + (!on && !reqOk ? 'btn-locked' : 'btn-primary') + ' btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '">' + label + '</button>';
+      if (!on && !reqOk) label = 'Requirement not met';
+      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '"' + (!on && !reqOk ? ' disabled' : '') + '>' + label + '</button>';
     } else if (def.cat === 'consumable' && def.heal) {
       const free = !cur.meds[0] || !cur.meds[1];
       const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
@@ -764,12 +977,7 @@
     if (act === 'equip-gear') {
       if (!slot || !RS.Equipment || !RS.ITEMS[id]) return;
       const def = RS.ITEMS[id];
-      if (!RS.Equipment.meetsReq(def, RS.Skills.level)) {
-        RS.Audio.deny();
-        const reason = RS.Equipment.lockReasonText ? RS.Equipment.lockReasonText(def, RS.Skills.level) : 'Skill requirement not met';
-        showCampToast(def.name + ': ' + reason, 'warn');
-        return;
-      }
+      if (!RS.Equipment.meetsReq(def, RS.Skills.level)) { RS.Audio.deny(); return; }
       cur.gear[slot] = id;
       if (slot === 'ammo') cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
     } else if (act === 'unequip-gear') {
@@ -851,64 +1059,143 @@
     }
     h += '</div>';
 
-    // Craft button + disabled reason
-    const prim = RS.Crafting && RS.Crafting.primarySkill ? RS.Crafting.primarySkill(r) : (r.cat === 'component' || r.cat === 'medical' ? 'crafting' : (r.cat === 'rune' ? 'runecrafting' : 'smithing'));
+    // Craft buttons (1x + quick-repeat / batch for consumables, runes, bars)
+    const prim = C.primarySkill ? C.primarySkill(r) : (r.skill || 'crafting');
     const primName = (RS.SKILLS && RS.SKILLS[prim] ? RS.SKILLS[prim].name : prim).toUpperCase();
+    let btns = '';
+    if (c.ok && r.batch && c.maxCount >= 2) {
+      if (c.maxCount >= 5) {
+        btns += '<button class="rc-btn rc-btn-batch" type="button" data-craft="' + r.id + '" data-times="5" title="Craft 5 batches">×5</button>';
+      }
+      btns += '<button class="rc-btn rc-btn-batch" type="button" data-craft="' + r.id + '" data-times="' + c.maxCount + '" title="Craft all available (' + c.maxCount + ')">ALL (' + c.maxCount + ')</button>';
+    }
+    btns += '<button class="rc-btn" type="button" data-craft="' + r.id + '" data-times="1"' + (c.ok ? '' : ' disabled aria-disabled="true" data-reason="' + c.reason + '"') + '>CRAFT</button>';
+
     h += '<div class="rc-foot">' +
       '<span class="rc-xp">+' + r.xp + ' <span>' + primName + ' XP</span></span>' +
-      '<button class="rc-btn" type="button" data-craft="' + r.id + '"' + (c.ok ? '' : ' disabled aria-disabled="true" data-reason="' + c.reason + '"') + '>CRAFT</button>' +
+      '<div class="rc-btns">' + btns + '</div>' +
     '</div>';
     if (!c.ok) {
       h += '<div class="rc-reason">' + RS.Icons.svg('lock') + '<span>' + c.reason + '</span></div>';
     }
     if (isCrafted) {
-      h += '<div class="rc-done">' + RS.Icons.svg('check') + '<span>Crafted ' + def.name + ' ×' + r.count + '</span></div>';
+      h += '<div class="rc-done">' + RS.Icons.svg('check') + '<span>Crafted ' + def.name + ' ×' + state.crafted.count + '</span></div>';
     }
     h += '</article>';
     return h;
   }
 
+  function renderCraftStations() {
+    if (!el.craftStations || !RS.Crafting) return;
+    const totalReady = RS.Crafting.countCraftable('all');
+    let h = '<button class="station-tab' + (state.craftStation === 'all' ? ' active' : '') + '" type="button" role="tab" data-station="all">ALL <span class="st-n' + (totalReady > 0 ? ' has' : '') + '">' + totalReady + '</span></button>';
+    const order = RS.Crafting.CAT_ORDER || [];
+    for (let i = 0; i < order.length; i++) {
+      const cid = order[i];
+      const cat = RS.Crafting.CATS[cid];
+      const cnt = RS.Crafting.countByCat(cid);
+      const active = state.craftStation === cid;
+      h += '<button class="station-tab' + (active ? ' active' : '') + '" type="button" role="tab" data-station="' + cid + '">' +
+        (cat.short || cat.name).toUpperCase() +
+        ' <span class="st-n' + (cnt.ready > 0 ? ' has' : '') + '">' + cnt.ready + '</span></button>';
+    }
+    el.craftStations.innerHTML = h;
+
+    if (el.craftReadyOnly) {
+      const stationReady = RS.Crafting.countCraftable(state.craftStation);
+      el.craftReadyOnly.classList.toggle('active', state.craftReadyOnly);
+      el.craftReadyOnly.setAttribute('aria-pressed', state.craftReadyOnly ? 'true' : 'false');
+      if (el.craftReadyCount) el.craftReadyCount.textContent = String(stationReady);
+    }
+  }
+
   function renderCraftHead() {
     if (!el.craftHead || !RS.Skills || !RS.Crafting) return;
-    const info = RS.Skills.info('runecrafting');
-    const craftable = RS.Crafting.countCraftable();
-    const curText = info.maxed
-      ? RS.Skills.fmtXp(info.xp) + ' XP · MAX'
-      : RS.Skills.fmtXp(info.xp) + ' / ' + RS.Skills.fmtXp(info.xpForNext) + ' XP';
-    const nextHtml = info.maxed
-      ? '<div class="ch-next maxed">' + RS.Icons.svg('check') + '<span><strong>Mastered</strong> — every recipe unlocked.</span></div>'
-      : '<div class="ch-next">' + RS.Icons.svg('lock') + '<span><strong>Next at Lv ' + info.nextUnlock.level + ' · ' + info.nextUnlock.name + '</strong> — ' + info.nextUnlock.text + '</span></div>';
-    el.craftHead.innerHTML =
-      '<div class="ch-row">' +
-        '<div class="ch-ico">' + RS.Icons.svg(info.icon) + '</div>' +
-        '<div class="ch-main">' +
-          '<div class="ch-title"><span>CRAFTING</span><strong>LV ' + info.level + '</strong><em>' + craftable + ' craftable now</em></div>' +
-          '<div class="ch-bar"><div class="ch-fill" style="transform:scaleX(' + info.pct.toFixed(4) + ')"></div></div>' +
-          '<div class="ch-xp"><span>' + curText + '</span><span>' + (info.maxed ? 'MAXED' : 'NEXT LV ' + (info.level + 1)) + '</span></div>' +
+    const craftableAll = RS.Crafting.countCraftable('all');
+    if (el.craftTabCount) el.craftTabCount.textContent = '(' + craftableAll + ')';
+
+    const cat = state.craftStation !== 'all' ? RS.Crafting.CATS[state.craftStation] : null;
+    if (cat) {
+      const skId = cat.skill || 'crafting';
+      const info = RS.Skills.info(skId);
+      const stationReady = RS.Crafting.countCraftable(state.craftStation);
+      const curText = info.maxed
+        ? RS.Skills.fmtXp(info.xp) + ' XP · MAX'
+        : RS.Skills.fmtXp(info.xp) + ' / ' + RS.Skills.fmtXp(info.xpForNext) + ' XP';
+      const nextHtml = info.maxed
+        ? '<div class="ch-next maxed">' + RS.Icons.svg('check') + '<span><strong>Mastered</strong> — every ' + info.name + ' unlock earned.</span></div>'
+        : '<div class="ch-next">' + RS.Icons.svg('lock') + '<span><strong>Next at Lv ' + info.nextUnlock.level + ' · ' + info.nextUnlock.name + '</strong> — ' + info.nextUnlock.text + '</span></div>';
+      el.craftHead.innerHTML =
+        '<div class="ch-row">' +
+          '<div class="ch-ico">' + RS.Icons.svg(info.icon) + '</div>' +
+          '<div class="ch-main">' +
+            '<div class="ch-title"><span>' + info.name.toUpperCase() + '</span><strong>LV ' + info.level + '</strong><em>' + stationReady + ' craftable now</em></div>' +
+            '<div class="ch-bar"><div class="ch-fill" style="transform:scaleX(' + info.pct.toFixed(4) + ')"></div></div>' +
+            '<div class="ch-xp"><span>' + curText + '</span><span>' + (info.maxed ? 'MAXED' : 'NEXT LV ' + (info.level + 1)) + '</span></div>' +
+          '</div>' +
+        '</div>' + nextHtml;
+      if (el.craftLvTag) el.craftLvTag.innerHTML = info.name.toUpperCase() + ' <strong>LV ' + info.level + '</strong>';
+      return;
+    }
+
+    // Overview across all 3 crafting skills
+    const sSmith = RS.Skills.info('smithing');
+    const sCraft = RS.Skills.info('crafting');
+    const sRune = RS.Skills.info('runecrafting');
+    const sHerb = RS.Skills.info('herblore');
+    const pills = [sSmith, sCraft, sRune, sHerb];
+    let ph = '<div class="ch-multi">';
+    for (let i = 0; i < pills.length; i++) {
+      const s = pills[i];
+      ph += '<div class="ch-pill" style="--sc:' + s.color + '">' +
+        '<span class="ch-pill-ico">' + RS.Icons.svg(s.icon) + '</span>' +
+        '<div class="ch-pill-body">' +
+          '<div class="ch-pill-top"><span>' + s.name.toUpperCase() + '</span><strong>LV ' + s.level + '</strong></div>' +
+          '<div class="ch-bar"><div class="ch-fill" style="transform:scaleX(' + s.pct.toFixed(4) + ')"></div></div>' +
         '</div>' +
-      '</div>' + nextHtml;
-    if (el.craftLvTag) el.craftLvTag.innerHTML = 'LV <strong>' + info.level + '</strong>';
-    if (el.craftTabCount) el.craftTabCount.textContent = '(' + craftable + ')';
+      '</div>';
+    }
+    ph += '</div>';
+    el.craftHead.innerHTML = ph;
+    if (el.craftLvTag) el.craftLvTag.innerHTML = '<strong>' + craftableAll + '</strong> READY';
   }
 
   function renderCraft() {
     if (!el.craftList || !RS.Crafting) return;
     const prevScroll = el.craftScroll ? el.craftScroll.scrollTop : 0;
     renderCraftHead();
-    const groups = RS.Crafting.grouped();
+    renderCraftStations();
+    const groups = RS.Crafting.grouped(state.craftStation);
     let h = '';
+    let totalShown = 0;
     for (let g = 0; g < groups.length; g++) {
       const grp = groups[g];
+      // Sort ready recipes to the top while preserving level order within ready / locked
+      const sorted = grp.recipes.slice().sort(function (a, b) {
+        const ca = RS.Crafting.canCraft(a) ? 0 : 1;
+        const cb = RS.Crafting.canCraft(b) ? 0 : 1;
+        if (ca !== cb) return ca - cb;
+        return 0;
+      });
       let can = 0;
       let cards = '';
-      for (let i = 0; i < grp.recipes.length; i++) {
-        if (RS.Crafting.canCraft(grp.recipes[i])) can++;
-        cards += recipeCardHtml(grp.recipes[i]);
+      let grpShown = 0;
+      for (let i = 0; i < sorted.length; i++) {
+        const ready = RS.Crafting.canCraft(sorted[i]);
+        if (ready) can++;
+        if (state.craftReadyOnly && !ready) continue;
+        grpShown++;
+        totalShown++;
+        cards += recipeCardHtml(sorted[i]);
       }
+      if (state.craftReadyOnly && grpShown === 0) continue;
       h += '<section class="recipe-group" data-cat="' + grp.id + '" aria-label="' + grp.name + '">' +
-        '<div class="rg-head"><span class="rg-name">' + grp.name + '</span><span class="rg-sub">' + grp.sub + '</span><span class="rg-count">' + can + '/' + grp.recipes.length + '</span></div>' +
+        '<div class="rg-head"><span class="rg-name">' + grp.name + '</span><span class="rg-sub">' + grp.sub + '</span><span class="rg-count">' + can + '/' + grp.recipes.length + ' ready</span></div>' +
         '<div class="recipe-cards">' + cards + '</div>' +
       '</section>';
+    }
+    if (totalShown === 0) {
+      h = '<div class="stash-empty">NO CRAFTABLE RECIPES RIGHT NOW — GATHER MATERIALS IN A RAID OR TOGGLE "CRAFTABLE NOW" OFF</div>';
     }
     el.craftList.innerHTML = h;
     if (el.craftScroll) el.craftScroll.scrollTop = prevScroll;
@@ -922,7 +1209,6 @@
       '<div class="ct-txt"><strong>Crafted ' + res.item.name + (res.count > 1 ? ' ×' + res.count : '') + '</strong>' +
       '<span>+' + res.xp + ' ' + res.skillName + ' XP · Added to bank</span></div>';
     el.craftToast.classList.remove('hidden', 'out');
-    // Restart the entrance animation.
     void el.craftToast.offsetWidth;
     craftToastT = setTimeout(function () {
       el.craftToast.classList.add('out');
@@ -933,9 +1219,9 @@
     }, 1700);
   }
 
-  function doCraft(id) {
+  function doCraft(id, times) {
     if (!RS.Crafting) return;
-    const res = RS.Crafting.craft(id);
+    const res = RS.Crafting.craft(id, times || 1);
     if (!res.ok) { RS.Audio.deny(); return; }
     state.craftSeq += 1;
     const seq = state.craftSeq;
@@ -944,7 +1230,6 @@
     setTimeout(function () {
       if (RS.Audio && RS.Audio.craftDone) RS.Audio.craftDone();
     }, 300);
-    // Consuming a base weapon (upgrade recipes) can invalidate the loadout.
     RS.Save.validateLoadout(true);
     RS.Save.save();
     renderAll();
@@ -993,7 +1278,7 @@
     const ready = !!wdef;
     if (el.dockRisk) el.dockRisk.textContent = Items.fmtValue(RS.Save.loadoutValue(cur));
     if (el.dockGear) {
-      el.dockGear.textContent = ready ? wdef.name + (pieces > 1 ? ' · ' + pieces + ' pieces' : ' · 1 piece') : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in stash');
+      el.dockGear.textContent = ready ? wdef.name + (pieces > 1 ? ' · ' + pieces + ' pieces' : ' · 1 piece') : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in bank');
       el.dockGear.classList.toggle('none', !ready);
     }
     if (el.dockContract) {
@@ -1070,6 +1355,10 @@
     state.picking = null;
     state.selected = null;
     state.filter = 'all';
+    state.search = '';
+    if (el.stashSearch) el.stashSearch.value = '';
+    if (el.stashSearchClear) el.stashSearchClear.classList.add('hidden');
+    if (el.stashSort) el.stashSort.value = state.sort;
     state.tab = 'loadout';
     state.crafted = null;
     clearTimeout(craftClearT);
@@ -1102,3 +1391,4 @@
     state,
   };
 })();
+

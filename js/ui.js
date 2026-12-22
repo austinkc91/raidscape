@@ -208,6 +208,7 @@
     el.invValue = document.getElementById('inv-value');
     el.invSlots = document.getElementById('inv-slots');
     el.invWeight = document.getElementById('inv-weight');
+    el.invTidy = document.getElementById('inv-tidy');
     el.itemMenu = document.getElementById('item-menu');
 
     el.result = document.getElementById('result');
@@ -334,6 +335,18 @@
       });
     }
 
+    if (el.invTidy) {
+      el.invTidy.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!currentLoot || !currentLoot.inv) return;
+        tidyInventory(currentLoot.inv);
+        RS.Audio.click();
+        cache.invKey = '';
+        updateInventory(currentLoot);
+        if (lastPlayer) showFloatMsg('Pack tidied');
+      });
+    }
     if (el.itemMenu) {
       el.itemMenu.addEventListener('click', function (e) {
         const btn = e.target.closest ? e.target.closest('[data-im]') : null;
@@ -453,7 +466,9 @@
     const st = currentLoot.inv.items[idx];
     if (!st) return;
     const def = RS.ITEMS[st.id];
-    let html = '';
+    const rar = (def && def.rarity) || 'common';
+    const mName = (def && def.name) || st.id;
+    let html = '<div class="im-head r-' + rar + '">' + escHtml(mName) + (st.count > 1 ? ' <span>×' + st.count + '</span>' : '') + '</div>';
     if (def && def.cat === 'consumable' && (def.heal || def.restoreMana)) {
       html += '<button type="button" class="im-opt" data-im="use"><span class="im-ico">' +
         RS.Icons.svg(def.heal ? 'heal' : 'mana') + '</span>Use</button>';
@@ -2227,6 +2242,57 @@
   }
 
   // ------------------------------------------------------------ inventory
+  function packGroupRank(def) {
+    if (!def) return 6;
+    if (def.cat === 'weapon') return 0;
+    if (def.cat === 'armor') return 1;
+    if (def.cat === 'consumable' && def.slot !== 'ammo') return 2;
+    if (def.cat === 'ammo' || (def.id && def.id.indexOf('rune_') === 0)) return 3;
+    if (def.id === 'coins' || def.id === 'key' || def.id === 'soul_gem' || def.id === 'rare_core' || def.id === 'void_core') return 4;
+    return 5;
+  }
+
+  function tidyInventory(inv) {
+    if (!inv || !Array.isArray(inv.items) || inv.items.length === 0) return false;
+    // 1. Merge partial stacks up to maxStack
+    const totals = {};
+    const ids = [];
+    for (let i = 0; i < inv.items.length; i++) {
+      const st = inv.items[i];
+      if (!st || !st.id || st.count <= 0) continue;
+      if (!(st.id in totals)) { totals[st.id] = 0; ids.push(st.id); }
+      totals[st.id] += st.count;
+    }
+    // 2. Sort distinct item ids by group -> rarity desc -> value desc -> name
+    ids.sort(function (a, b) {
+      const da = RS.ITEMS[a], db = RS.ITEMS[b];
+      const ga = packGroupRank(da), gb = packGroupRank(db);
+      if (ga !== gb) return ga - gb;
+      const ra = da ? RS.RARITY_ORDER.indexOf(da.rarity) : -1;
+      const rb = db ? RS.RARITY_ORDER.indexOf(db.rarity) : -1;
+      if (ra !== rb) return rb - ra;
+      const va = (da && da.value) || 0, vb = (db && db.value) || 0;
+      if (va !== vb) return vb - va;
+      return ((da && da.name) || a).localeCompare((db && db.name) || b);
+    });
+    // 3. Rebuild stacks respecting maxStack
+    const next = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      const def = RS.ITEMS[id];
+      const maxS = Math.max(1, (def && def.maxStack) || 1);
+      let rem = totals[id];
+      while (rem > 0) {
+        const take = Math.min(rem, maxS);
+        next.push({ id: id, count: take });
+        rem -= take;
+      }
+    }
+    inv.items.length = 0;
+    for (let i = 0; i < next.length; i++) inv.items.push(next[i]);
+    return true;
+  }
+
   function buildInventoryGrid(inv) {
     if (!el.invGrid) return;
     let html = '';
@@ -2241,7 +2307,8 @@
         const lockBadge = reqLocked && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
         const lockReason = reqLocked && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
         const tip = name + (st.count > 1 ? ' × ' + st.count : '') + (reqLocked && lockReason ? ' — ' + lockReason : '');
-        html += '<div class="inv-slot filled r-' + rar + (reqLocked ? ' req-lock' : '') + '" data-idx="' + i + '" title="' + escHtml(tip) + '" role="gridcell">' +
+        const gcat = RS.Items.bankCategory ? RS.Items.bankCategory(def) : (def.cat || 'material');
+        html += '<div class="inv-slot filled r-' + rar + (reqLocked ? ' req-lock' : '') + '" data-idx="' + i + '" data-cat="' + gcat + '" title="' + escHtml(tip) + '" role="gridcell">' +
           '<span class="inv-ico">' + RS.Items.icon(st.id) + '</span>' +
           (st.count > 1 ? '<span class="inv-count">' + st.count + '</span>' : '') +
           (reqLocked ? '<span class="inv-lock">' + escHtml(lockBadge || 'LOCK') + '</span>' : '') +
@@ -2833,6 +2900,7 @@
   }
 
   RS.UI = {
+    tidyInventory,
     init,
     resetCache,
     showScreen,

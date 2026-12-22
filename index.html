@@ -143,8 +143,27 @@
       <section class="base-panel stash-panel" id="panel-stash" aria-label="Stash">
         <div class="panel-head">
           <div><h3>BANK</h3><p id="stash-summary">0 stacks</p></div>
+          <div class="stash-head-acts">
+            <button class="mini-btn stash-act-btn" id="stash-autostack" type="button" title="Merge duplicate stacks in bank">AUTO-STACK</button>
+            <button class="mini-btn stash-act-btn" id="stash-deposit-all" type="button" title="Return equipped potions and non-weapon gear to bank">DEPOSIT ALL LOOT</button>
+          </div>
         </div>
         <div class="stash-filters" id="stash-filters"></div>
+        <div class="stash-controls">
+          <div class="stash-search-wrap">
+            <input id="stash-search" class="stash-search" type="search" placeholder="Search bank…" autocomplete="off" spellcheck="false" aria-label="Search bank items" />
+            <button id="stash-search-clear" class="stash-search-clear hidden" type="button" aria-label="Clear search">×</button>
+          </div>
+          <label class="stash-sort-wrap" for="stash-sort">
+            <span class="stash-sort-lbl">SORT</span>
+            <select id="stash-sort" class="stash-sort" aria-label="Sort bank items">
+              <option value="type">By Type</option>
+              <option value="rarity" selected>By Rarity</option>
+              <option value="value">By Value</option>
+              <option value="name">By Name</option>
+            </select>
+          </label>
+        </div>
         <div class="pick-banner hidden" id="pick-banner">
           <span id="pick-banner-text">SELECT AN ITEM</span>
           <button id="pick-cancel" class="mini-btn" type="button">CANCEL</button>
@@ -160,7 +179,11 @@
           <span class="panel-tag craft-lv-tag" id="craft-lv-tag">LV 1</span>
         </div>
         <div class="craft-head" id="craft-head"></div>
-        <div class="craft-legend"><span>RECIPES BY CATEGORY</span><span>INGREDIENTS · HAVE / NEED</span></div>
+        <div class="craft-toolbar">
+          <div class="craft-stations" id="craft-stations" role="tablist" aria-label="Crafting stations"></div>
+          <button class="craft-ready-btn" id="craft-ready-only" type="button" aria-pressed="false" title="Show only recipes you can craft right now">CRAFTABLE NOW <span id="craft-ready-count">0</span></button>
+        </div>
+        <div class="craft-legend"><span>STATION RECIPES · READY FIRST</span><span>INGREDIENTS · HAVE / NEED</span></div>
         <div class="panel-scroll craft-scroll" id="craft-scroll">
           <div class="craft-list" id="craft-list"></div>
         </div>
@@ -426,6 +449,7 @@
     </div>
     <div class="inv-meta">
       <span class="inv-meta-val" id="inv-value">0 gp</span>
+      <button class="inv-tidy-btn" id="inv-tidy" type="button" title="Sort and stack pack items">TIDY</button>
       <span class="inv-meta-slots" id="inv-slots">0/28</span>
     </div>
     <div class="inv-grid" id="inv-grid" role="grid" aria-label="Inventory slots"></div>
