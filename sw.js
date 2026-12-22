@@ -344,6 +344,7 @@
     'js/items.js',
     'js/equipment.js',
     'js/data.js',
+    'js/world_mountains.js',
     'js/affixes.js',
     'js/regions.js',
     'js/assets.js',

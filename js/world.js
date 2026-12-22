@@ -2669,6 +2669,7 @@
     this._buildThickets();
     this._buildRidges();
     this._buildMountains(seed);
+    if (RS.WorldMountains && RS.WorldMountains.build) RS.WorldMountains.build(this, seed);
     if (RS.WorldDensity && RS.WorldDensity.build) RS.WorldDensity.build(this, seed);
     if (RS.WorldBiomes && RS.WorldBiomes.build) RS.WorldBiomes.build(this, seed);
     if (RS.WorldRiskLayout && RS.WorldRiskLayout.build) RS.WorldRiskLayout.build(this, seed);
