@@ -364,6 +364,27 @@
   </div>
 </div>
 
+<!-- Stash item detail sheet -->
+<div id="item-detail" class="detail-sheet hidden" role="dialog" aria-label="Item details">
+  <button id="detail-close" class="icon-btn detail-close" type="button" aria-label="Close details">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
+  </button>
+  <div class="detail-head">
+    <div class="detail-ico" id="detail-ico"></div>
+    <div class="detail-title-wrap">
+      <div class="detail-rarity" id="detail-rarity"></div>
+      <h4 id="detail-name"></h4>
+      <div class="detail-sub" id="detail-sub"></div>
+    </div>
+  </div>
+  <p class="detail-desc" id="detail-desc"></p>
+  <div class="detail-stats" id="detail-stats"></div>
+  <div class="detail-compare" id="detail-compare"></div>
+  <div class="detail-meta" id="detail-meta"></div>
+  <div class="detail-salvage hidden" id="detail-salvage"></div>
+  <div class="detail-actions" id="detail-actions"></div>
+</div>
+
 <!-- Raid HUD (OSRS-style stone panels, orbs, target bar, spell hotbar, inventory) -->
 <div id="hud" class="hud hidden" aria-hidden="true">
   <div class="hud-top">
@@ -782,27 +803,6 @@
       <button id="lore-done" class="btn btn-primary btn-sm" type="button">CLOSE JOURNAL</button>
     </div>
   </div>
-</div>
-
-<!-- Stash item detail sheet -->
-<div id="item-detail" class="detail-sheet hidden" role="dialog" aria-label="Item details">
-  <button id="detail-close" class="icon-btn detail-close" type="button" aria-label="Close details">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
-  </button>
-  <div class="detail-head">
-    <div class="detail-ico" id="detail-ico"></div>
-    <div class="detail-title-wrap">
-      <div class="detail-rarity" id="detail-rarity"></div>
-      <h4 id="detail-name"></h4>
-      <div class="detail-sub" id="detail-sub"></div>
-    </div>
-  </div>
-  <p class="detail-desc" id="detail-desc"></p>
-  <div class="detail-stats" id="detail-stats"></div>
-  <div class="detail-compare" id="detail-compare"></div>
-  <div class="detail-meta" id="detail-meta"></div>
-  <div class="detail-salvage hidden" id="detail-salvage"></div>
-  <div class="detail-actions" id="detail-actions"></div>
 </div>
 
 <!-- Equipment comparison tooltip (desktop hover/focus) -->

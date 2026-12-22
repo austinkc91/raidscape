@@ -7232,3 +7232,159 @@ body.touch-ui .shop-cats .filter-chip{
   margin:0;z-index:7;white-space:nowrap;
 }
 #hud.ui-touch.ui-landscape .hud-topleft > #hud-stance{order:0}
+
+/* ===== UI Fix #2: Bank, Loadout, Safe Pouch, Bulk Salvage & Forge ===== */
+/* Forge ingredient chips: keep icons small (no 300px blow-ups) */
+.rc-ing{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 6px 3px 4px;border-radius:6px;
+  background:rgba(7,11,16,.62);border:1px solid var(--line);
+  font:600 9px/1 var(--sans);color:#cfdbe6;white-space:nowrap;max-width:100%;
+}
+.rc-ing-ico{width:18px;height:18px;flex:none;display:grid;place-items:center;color:var(--rc,#9fb0c2);overflow:hidden}
+.rc-ing-ico svg{width:100%;height:100%;display:block}
+.rc-ing-name{font-weight:600;color:#dbe6f0;overflow:hidden;text-overflow:ellipsis}
+.rc-ing-qty{font:800 9px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.rc-ing.ok{border-color:rgba(95,224,160,.3);background:rgba(95,224,160,.06)}
+.rc-ing.ok .rc-ing-qty{color:#8fe3b4}
+.rc-ing.miss{border-color:rgba(255,93,93,.42);background:rgba(255,93,93,.07)}
+.rc-ing.miss .rc-ing-qty{color:#ff8a8a}
+#base .rc-ing{background:#241b10;border:1px solid #5b4c36;border-radius:3px;color:#e6d6b4}
+#base .rc-ing-name{color:#f1e7cf}
+#base .rc-ing.ok{border-color:#4f8a5f;background:rgba(95,224,160,.06)}
+#base .rc-ing.miss{border-color:#8a4040;background:rgba(255,93,93,.08)}
+
+/* Forge card top row + stat deltas */
+.forge-card .rc-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;min-width:0}
+.forge-card .rc-top .rc-name{margin-top:0;white-space:normal;overflow:visible;text-overflow:clip;flex:0 1 auto;min-width:0}
+.forge-card .rc-cat{font:700 8px/1 var(--mono);letter-spacing:.1em;color:var(--muted);padding:2px 5px;border-radius:3px;border:1px solid var(--line);white-space:nowrap}
+#base .forge-card .rc-cat{color:#c9b48a;border-color:#5b4c36;background:#241b10}
+.forge-card .rc-chips.fc-deltas{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-top:6px}
+.forge-card .fc-delta,.forge-card .fc-max-chip{
+  display:inline-flex;align-items:baseline;gap:4px;font:600 10px/1.3 var(--mono);font-style:normal;color:#dbe6f0;
+  font-variant-numeric:tabular-nums;
+}
+.forge-card .fc-delta .fc-delta-lbl{font:700 8px/1 var(--mono);font-style:normal;letter-spacing:.1em;color:var(--muted)}
+#base .forge-card .fc-delta .fc-delta-lbl{color:#b89a63}
+.forge-card .fc-delta em,.forge-card .fc-delta i{font-style:normal}
+
+/* Safe Pouch pin: bottom-right, readable states */
+.lo-pin{
+  top:auto;left:auto;bottom:4px;right:4px;opacity:.85;
+  border-color:rgba(255,255,255,.38);color:#c9d4cf;
+}
+.lo-pin:hover{opacity:1}
+.lo-pin.auto{opacity:1;border:1.5px solid #6ed4a0;background:rgba(18,44,32,.9);color:#9ff0c4;box-shadow:0 0 5px rgba(110,212,160,.35)}
+.lo-pin.on{opacity:1;border:1.5px solid #ffe08a;background:linear-gradient(180deg,#ffd86b,#e0a52c);color:#2a1c04;box-shadow:0 0 7px rgba(255,209,102,.6)}
+.lo-slot .lo-slot-sub{padding-right:24px}
+
+/* Dock safe-pouch badge */
+.base-dock-safe{
+  display:inline-block;margin-left:6px;padding:2px 6px;border-radius:999px;vertical-align:middle;
+  font:700 9px/1.2 var(--mono);letter-spacing:.04em;color:#9ff0c4;
+  border:1px solid rgba(110,212,160,.55);background:rgba(18,44,32,.75);white-space:nowrap;
+}
+
+/* Bulk salvage confirm state + toast above dock */
+.stash-salvage-btn.confirming{
+  border-color:#ffd166 !important;color:#1a0f06 !important;
+  background:linear-gradient(180deg,#ffe27a,#f0b53a) !important;
+  animation:salvageConfirmPulse .9s ease-in-out infinite;
+}
+@keyframes salvageConfirmPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.55)}50%{box-shadow:0 0 0 4px rgba(255,209,102,.18)}}
+.home-toast.above-dock{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+
+/* Equipped bank cell badge */
+.stash-cell.equipped .sc-eq{
+  width:auto;height:15px;border-radius:3px;padding:0 4px;gap:2px;
+  font:800 8px/1 var(--mono);letter-spacing:.06em;
+  background:#ffd166;color:#1a0f06;border:1px solid #fff0b8;
+}
+.stash-cell.equipped .sc-eq::after{content:'EQ'}
+
+/* iPhone landscape bank density */
+@media (max-height: 500px) and (orientation: landscape){
+  #panel-stash .panel-head{padding-top:5px;padding-bottom:4px}
+  #panel-stash .panel-head p{display:none}
+  #base .stash-filters,#panel-stash .stash-filters{padding-top:3px;padding-bottom:3px}
+  /* search + sort + both salvage buttons share one compact row */
+  #panel-stash.stash-panel{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);align-content:stretch}
+  #panel-stash .stash-scroll{grid-row:5}
+  #panel-stash .panel-head,#panel-stash .stash-filters,#panel-stash .pick-banner{grid-column:1 / -1}
+  #panel-stash .stash-scroll{grid-column:1 / -1;min-height:0}
+  #panel-stash .stash-controls{
+    grid-column:1;display:flex;align-items:center;gap:5px;padding:2px 4px 3px 10px;min-width:0;
+  }
+  #panel-stash .stash-controls .stash-search-wrap{flex:1 1 auto;min-width:0}
+  #panel-stash .stash-salvage-bar{
+    grid-column:2;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;padding:2px 10px 3px 4px;min-width:0;
+  }
+  #panel-stash .stash-salvage-bar .stash-salvage-btn{
+    flex:1 1 0;min-width:0;min-height:24px;padding:3px 6px;font-size:8px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  #panel-stash .stash-grid{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
+  #panel-stash .stash-cell{min-height:72px;padding:8px 4px 6px;gap:3px}
+  #panel-stash .sc-ico{width:30px;height:30px}
+  #panel-stash .sc-name{
+    white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;text-overflow:ellipsis;line-height:1.15;text-align:center;font-size:8.5px;
+  }
+  #panel-stash .sc-count{top:auto;bottom:4px;right:4px;padding:2px 3px;font-size:8px}
+  #panel-stash .pick-banner{height:26px;min-height:26px;margin:0 10px 4px;padding:2px 8px;border-radius:6px;overflow:hidden}
+  #panel-stash .pick-banner span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8.5px}
+  #panel-stash .pick-banner .mini-btn{min-height:20px;padding:2px 7px}
+  .home-toast.above-dock{bottom:calc(56px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Enchanting panel must never cover other tabs below 1240px (UI Fix #5 owns the Enchant tab itself) */
+@media (max-width:1239px){
+  .base:not([data-tab="enchant"]) #panel-enchant{display:none !important}
+}
+
+/* ===== UI Fix #2: 844x390 landscape — fit Loadout doll + 2 bank rows above the dock ===== */
+@media (max-height: 500px) and (orientation: landscape){
+  /* Loadout: Equip Best / Stow Extras sit in the LOADOUT header row */
+  #panel-loadout{position:relative}
+  #panel-loadout .lo-quick-bar{
+    position:absolute;top:3px;right:78px;margin:0;gap:6px;z-index:3;width:auto;
+  }
+  #panel-loadout .lo-quick-btn,
+  body.touch-ui #panel-loadout .lo-quick-btn{
+    flex:none;min-height:24px;height:24px;padding:2px 12px;font-size:8.5px;
+  }
+  #panel-loadout .loadout-body{padding-top:4px}
+  #panel-loadout .eq-doll-wrap{max-width:none;margin:0}
+  #panel-loadout .eq-grid{gap:4px}
+  #panel-loadout .eq-slot,
+  body.touch-ui #panel-loadout .eq-slot{
+    min-height:34px;height:36px;padding:3px 30px 3px 40px;
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;
+    align-content:center;justify-items:start;text-align:left;gap:1px 0;overflow:hidden;
+  }
+  #panel-loadout .eq-slot .lo-slot-label{
+    position:absolute;left:6px;top:4px;margin:0;font-size:7px;letter-spacing:.12em;
+  }
+  #panel-loadout .eq-slot .eq-slot-ico{
+    position:absolute;left:8px;top:50%;transform:translateY(-50%);
+    width:24px;height:24px;padding:3px;margin-top:5px;
+  }
+  #panel-loadout .eq-slot .lo-slot-name{width:100%;font-size:9.5px;text-align:left;margin-top:6px}
+  #panel-loadout .eq-slot .lo-slot-sub{width:100%;font-size:7px;text-align:left}
+  #panel-loadout .eq-slot .lo-clear,
+  body.touch-ui #panel-loadout .eq-slot .lo-clear{width:22px;height:22px;padding:4px;top:50%;transform:translateY(-50%);right:26px}
+  #panel-loadout .eq-slot .lo-pin{bottom:50%;transform:translateY(50%);right:3px;width:20px;height:20px;font-size:10px}
+
+  /* Bank: slimmer chrome + shorter cells so two full rows of names sit above the dock */
+  #panel-stash .panel-head{min-height:24px;padding-top:2px;padding-bottom:2px}
+  #panel-stash .stash-filters{padding-top:2px;padding-bottom:2px}
+  #panel-stash .filter-chip,body.touch-ui #panel-stash .filter-chip{min-height:22px;padding:2px 8px}
+  #panel-stash .stash-controls{padding-top:1px;padding-bottom:2px}
+  #panel-stash .stash-search,#panel-stash .stash-sort{height:22px}
+  #panel-stash .stash-salvage-bar .stash-salvage-btn,
+  body.touch-ui #panel-stash .stash-salvage-bar .stash-salvage-btn{min-height:22px;height:22px}
+  #panel-stash .stash-cell,
+  body.touch-ui #panel-stash .stash-cell{min-height:50px;height:50px;padding:3px 4px 3px;gap:1px;justify-content:center}
+  #panel-stash .sc-ico{width:22px;height:22px}
+  #panel-stash .sc-name{font-size:8px;line-height:1.1}
+  #panel-stash .stash-grid{gap:4px}
+}

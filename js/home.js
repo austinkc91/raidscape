@@ -419,7 +419,7 @@
 
   let campToastEl = null;
   let campToastTimer = null;
-  function showCampToast(msg, tone) {
+  function showCampToast(msg, tone, aboveDock) {
     if (!msg) return;
     if (!campToastEl) {
       campToastEl = document.createElement('div');
@@ -430,7 +430,7 @@
       document.body.appendChild(campToastEl);
     }
     campToastEl.textContent = msg;
-    campToastEl.className = 'home-toast ' + (tone === 'warn' ? 'warn' : 'info');
+    campToastEl.className = 'home-toast ' + (tone === 'warn' ? 'warn' : 'info') + (aboveDock ? ' above-dock' : '');
     if (campToastTimer) clearTimeout(campToastTimer);
     campToastTimer = setTimeout(function () {
       if (campToastEl) campToastEl.classList.add('hidden');
@@ -977,6 +977,44 @@
       el.stashSalvageLower.disabled = lower.itemCount <= 0;
       el.stashSalvageLower.classList.toggle('has-items', lower.itemCount > 0);
     }
+    applySalvageConfirmLabels();
+  }
+
+  let salvageConfirmMode = null;
+  let salvageConfirmTimer = null;
+  function salvageBtnFor(mode) {
+    return mode === 'duplicates' ? el.stashSalvageDupes : el.stashSalvageLower;
+  }
+  function salvagePreviewText(mode, prev) {
+    const parts = [];
+    const mats = prev.materials || [];
+    for (let i = 0; i < Math.min(mats.length, 2); i++) parts.push('+' + mats[i].count + ' ' + mats[i].name);
+    if (mats.length > 2) parts.push('+' + (mats.length - 2) + ' more');
+    if (prev.coins > 0) parts.push('+' + Items.fmtValue(prev.coins));
+    return 'CONFIRM SALVAGE ' + prev.itemCount + (parts.length ? ' · ' + parts.join(', ') : '');
+  }
+  function applySalvageConfirmLabels() {
+    ['duplicates', 'lower-tier'].forEach(function (mode) {
+      const btn = salvageBtnFor(mode);
+      if (!btn) return;
+      const confirming = salvageConfirmMode === mode && !btn.disabled;
+      btn.classList.toggle('confirming', confirming);
+      if (confirming) {
+        const prev = RS.Crafting.bulkSalvagePreview(mode);
+        btn.innerHTML = salvagePreviewText(mode, prev);
+      } else if (!btn.querySelector('.ssb-n')) {
+        btn.innerHTML = (mode === 'duplicates' ? 'SALVAGE DUPLICATES ' : 'SALVAGE LOWER-TIER ') +
+          '<span class="ssb-n" id="' + (mode === 'duplicates' ? 'stash-dupes-n' : 'stash-lower-n') + '">' +
+          RS.Crafting.bulkSalvagePreview(mode).itemCount + '</span>';
+        if (mode === 'duplicates') el.stashDupesN = btn.querySelector('.ssb-n');
+        else el.stashLowerN = btn.querySelector('.ssb-n');
+      }
+    });
+  }
+  function clearSalvageConfirm() {
+    if (salvageConfirmTimer) { clearTimeout(salvageConfirmTimer); salvageConfirmTimer = null; }
+    salvageConfirmMode = null;
+    applySalvageConfirmLabels();
   }
 
   function fmtSalvageToast(prefix, res) {
@@ -993,6 +1031,22 @@
 
   function doBulkSalvage(mode) {
     if (!RS.Crafting || !RS.Crafting.bulkSalvage) return;
+    const preview = RS.Crafting.bulkSalvagePreview ? RS.Crafting.bulkSalvagePreview(mode) : null;
+    if (preview && preview.itemCount <= 0) {
+      clearSalvageConfirm();
+      RS.Audio.deny();
+      showCampToast(mode === 'duplicates' ? 'No duplicate spare gear to salvage.' : 'No unequipped lower-tier gear to salvage.', 'warn');
+      return;
+    }
+    if (preview && salvageConfirmMode !== mode) {
+      if (salvageConfirmTimer) clearTimeout(salvageConfirmTimer);
+      salvageConfirmMode = mode;
+      applySalvageConfirmLabels();
+      RS.Audio.click();
+      salvageConfirmTimer = setTimeout(clearSalvageConfirm, 4000);
+      return;
+    }
+    clearSalvageConfirm();
     const res = RS.Crafting.bulkSalvage(mode);
     if (!res.ok) {
       RS.Audio.deny();
@@ -1001,7 +1055,7 @@
     }
     if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.click();
     const label = 'Salvaged ' + res.itemCount + (res.itemCount === 1 ? ' item' : ' items');
-    showCampToast(fmtSalvageToast(label, res), 'ok');
+    showCampToast(fmtSalvageToast(label, res), 'ok', true);
     if (state.selected && RS.Save.stashCount(state.selected) <= 0) closeDetail();
     renderAll();
   }
@@ -1437,7 +1491,7 @@
     } else {
       for (let i = 0; i < p.deltas.length; i++) {
         const d = p.deltas[i];
-        dh += '<span class="rc-chip fc-delta"><em>' + d.label.toUpperCase() + '</em> ' + d.before + ' → <strong>' + d.after + '</strong> <b class="fc-plus">' + d.delta + '</b></span>';
+        dh += '<span class="rc-chip fc-delta"><span class="fc-delta-lbl">' + d.label.toUpperCase() + '</span> ' + d.before + ' → <strong>' + d.after + '</strong> <b class="fc-plus">' + d.delta + '</b></span>';
       }
     }
 
@@ -1452,7 +1506,9 @@
       '</span>';
     }
 
-    const slotLbl = entry.slot && EQ ? EQ.slotLabel(entry.slot).toUpperCase() : 'GEAR';
+    let slotKey = entry.slot || (def && EQ && EQ.slotOf ? EQ.slotOf(def) : null);
+    if (slotKey === 'feet' || (def && def.slot === 'feet')) slotKey = 'boots';
+    const slotLbl = slotKey && EQ ? EQ.slotLabel(slotKey).toUpperCase() : 'GEAR';
     let act = '';
     if (p.maxed) {
       act = '<button class="btn btn-ghost btn-sm rc-btn" type="button" disabled>MAX +3</button>';
@@ -1661,7 +1717,12 @@
     for (const s in gear) if (gear[s]) pieces++;
     const wdef = gear.weapon ? RS.ITEMS[gear.weapon] : null;
     const ready = !!wdef;
-    if (el.dockRisk) el.dockRisk.textContent = Items.fmtValue(RS.Save.loadoutValue(cur));
+    if (el.dockRisk) {
+      const pSum = (RS.Gravestone && RS.Gravestone.getProtectedLoadoutSummary) ? RS.Gravestone.getProtectedLoadoutSummary(cur) : null;
+      const riskVal = (pSum && typeof pSum.riskValue === 'number') ? pSum.riskValue : RS.Save.loadoutValue(cur);
+      const safeVal = (pSum && pSum.protectedValue) || 0;
+      el.dockRisk.innerHTML = Items.fmtValue(riskVal) + (safeVal > 0 ? ' <span class="base-dock-safe" title="Kept by your Safe Pouch on death">🛡 ' + Items.fmtValue(safeVal) + ' safe</span>' : '');
+    }
     if (el.dockGear) {
       el.dockGear.textContent = ready ? wdef.name + (pieces > 1 ? ' · ' + pieces + ' pieces' : ' · 1 piece') : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in bank');
       el.dockGear.classList.toggle('none', !ready);
