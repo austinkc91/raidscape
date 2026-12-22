@@ -373,6 +373,9 @@
     if (RS.WorldLife && RS.WorldLife.startRaid) {
       RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
+    if (RS.Wilderness && RS.Wilderness.startRaid) {
+      RS.Wilderness.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -715,6 +718,10 @@
       kills: raid.kills,
     };
     const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
+    if (outcome !== 'extracted' && RS.Wilderness && RS.Wilderness.onPlayerDeath) {
+      RS.Wilderness.onPlayerDeath(player, lootSys, summary);
+    }
+    if (RS.Wilderness && RS.Wilderness.stopRaid) RS.Wilderness.stopRaid();
     const region = raid.region || (RS.Regions ? RS.Regions.get('isle') : null);
     const mod = raid.modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     summary.regionId = region ? region.id : 'isle';
@@ -1163,6 +1170,8 @@
       }
       if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
+      if (RS.Wilderness && RS.Wilderness.drawWorldMarkers) RS.Wilderness.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Wilderness && RS.Wilderness.drawOverlay) RS.Wilderness.drawOverlay(ctx, W, H, state.time);
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
       if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);

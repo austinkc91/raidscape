@@ -17481,8 +17481,9 @@
   Scene3D.prototype._applyEnvironment = function (mode, opts, time) {
     if (mode !== 'raid' || !this.scene || (this.world && this.world.isDungeon)) return;
     if (!RS.WorldLife || !RS.WorldLife.getEnvironment) return;
-    const env = RS.WorldLife.getEnvironment();
+    let env = RS.WorldLife.getEnvironment();
     if (!env) return;
+    if (RS.Wilderness && RS.Wilderness.modifyEnvironment) env = RS.Wilderness.modifyEnvironment(env);
     if (this.scene.background && this.scene.background.setHex) this.scene.background.setHex(env.skyHex);
     if (this.scene.fog) {
       if (this.scene.fog.color && this.scene.fog.color.setHex) this.scene.fog.color.setHex(env.fogHex);
