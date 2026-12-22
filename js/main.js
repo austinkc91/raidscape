@@ -263,6 +263,8 @@
     state.lastLairAnnouncedId = null;
     state.lastLairAnnounceT = -10;
     if (raid.initExpedition) raid.initExpedition(world, combat, lootSys, seed);
+    api.world = world; api.combat = combat; api.lootSys = lootSys; api.player = player; api.raid = raid;
+    if (RS.LootVis && RS.LootVis.resetRaid) RS.LootVis.resetRaid();
     if (RS.Discovery) {
       RS.Discovery.onAward = function (entry) {
         if (raid && raid.onPlaceDiscovered) raid.onPlaceDiscovered(entry, player);
@@ -876,6 +878,9 @@
     else RS.Audio.mia();
     // The raid is frozen on the result screen; hold the wizard in a fallen
     // death-strip pose so the frozen frame reads clearly behind the summary.
+    if (outcome === 'killed' && player && RS.LootVis && RS.LootVis.recordDeath) {
+      RS.LootVis.recordDeath(world && world.regionId, player.x, player.y, { lostValue: (summary && summary.lostValue) || 0 });
+    }
     if (outcome === 'killed' && player && !player.alive) {
       player.deathT = Math.max(player.deathT, 0.5);
     }
@@ -910,6 +915,7 @@
   }
 
   function updateRaid(dt) {
+    if (RS.LootVis && RS.LootVis.update && raid && raid.state === 'active') RS.LootVis.update(dt, raid, player, combat, world);
     if (raid.state !== 'active') {
       finishRaid();
       return;
@@ -1226,6 +1232,7 @@
       RS.Render.drawParticles(ctx, state.time);
       if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
       if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
+      if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
       if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
       RS.Render.drawFloats(ctx, zoom);
 
@@ -1311,6 +1318,7 @@
     if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
     RS.Render.drawFloats(ctx, zoom);
     ctx.restore();
+    if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
 
     const px = player.x * zoom + ox, py = player.y * zoom + oy;
     fogLights.length = 0;
@@ -1575,6 +1583,7 @@
       }
     });
 
+    if (RS.LootVis && RS.LootVis.init) RS.LootVis.init();
     RS.UI.updateTitleCareer();
     RS.UI.showScreen('title');
 

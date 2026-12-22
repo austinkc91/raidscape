@@ -442,6 +442,7 @@
   }
 
   function drawLootBeams(ctx, con, time) {
+    if (RS.LootVis && RS.LootVis.shouldDrawBeam && !RS.LootVis.shouldDrawBeam(con)) return;
     const items = lootItemsOf(con);
     if (!items) return;
     const beams = [];
@@ -530,6 +531,7 @@
   }
 
   function drawLootLabels(ctx, con, time, cam, viewW, viewH, player) {
+    if (RS.LootVis && RS.LootVis.drawLootLabels) { RS.LootVis.drawLootLabels(ctx, con, player, cam, viewW, viewH); return; }
     const items = lootItemsOf(con);
     if (!items) return;
     const chosen = [];
@@ -4577,15 +4579,20 @@
   // Locked chests/vaults read as amber padlock dots, hidden key stashes as
   // bright gold diamonds, and smashed barrels/crates disappear.
   LootSystem.prototype.drawMinimap = function (c, s) {
+    const showLoot = !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapLoot'));
     const list = this.containers;
     for (let i = 0; i < list.length; i++) {
+      if (!showLoot) break;
       const con = list[i];
       if (con.portal) continue;
       if (con.broken || con.state === 'empty') continue;
       const px = con.x * s, py = con.y * s;
       if (con.type === 'drop') {
-        c.fillStyle = '#ffb347';
-        c.beginPath(); c.arc(px, py, 1.9, 0, TAU); c.fill();
+        const sum = (RS.LootVis && RS.LootVis.containerSummary) ? RS.LootVis.containerSummary(con) : null;
+        if (sum && !sum.pass) continue;
+        c.fillStyle = (sum && sum.color) || '#ffb347';
+        const dr = (sum && sum.bestRank >= 3) ? 2.6 : 1.9;
+        c.beginPath(); c.arc(px, py, dr, 0, TAU); c.fill();
       } else if (con.journal) {
         // Tattered journal: pale parchment page when unread, dimmed once read.
         c.fillStyle = con.read ? '#8a7446' : '#f6dfa6';
