@@ -1273,6 +1273,9 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
       RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.drawMapOverlay && world && world.w) {
+      RS.WorldDungeonApproaches.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, world);
+    }
     if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
       RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }

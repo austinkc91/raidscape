@@ -15034,6 +15034,7 @@
     }
     if (this.smokeMesh) this.smokeMesh.count = 0;
     if (this.shatterMesh) this.shatterMesh.count = 0;
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.clear3D) RS.WorldDungeonApproaches.clear3D(this);
     this._moteSeen = false;
   };
 
@@ -15067,6 +15068,7 @@
       buildVegScatter(world, this);
       this._buildTravelLandmarks(world);
       if (RS.WorldPois && RS.WorldPois.buildScene3D) RS.WorldPois.buildScene3D(this, world);
+      if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.build3D) RS.WorldDungeonApproaches.build3D(this, world);
     }
   };
 
@@ -19589,6 +19591,7 @@
     this._updateChunkCulling();
     this._resetFx();
     this._updateFlames(time);
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.update3D) RS.WorldDungeonApproaches.update3D(this, time);
 
     const mode = opts.mode || 'raid';
     this._updateTreeFade(mode === 'raid' ? opts.player : null);

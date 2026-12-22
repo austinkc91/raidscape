@@ -910,7 +910,10 @@
   // Boss lairs (world space): a coloured ward ring with a crown emblem and a
   // banner. The ring pulses while the boss lives and dims to a dashed grey ring
   // once its master is slain.
-  function drawLairs(ctx, lairs, time, combat) {
+  function drawLairs(ctx, lairs, time, combat, world) {
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.draw2D && (world || RS._activeWorld)) {
+      RS.WorldDungeonApproaches.draw2D(ctx, world || RS._activeWorld, time);
+    }
     if (!lairs || !lairs.length) return;
     for (let i = 0; i < lairs.length; i++) {
       const lair = lairs[i];

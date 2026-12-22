@@ -364,6 +364,7 @@
     'js/world_pois.js',
     'js/world_villages.js',
     'js/world_roads.js',
+    'js/world_dungeon_approaches.js',
     'js/world.js',
     'js/dungeons.js',
     'js/player.js',
