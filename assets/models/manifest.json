@@ -10160,5 +10160,185 @@
         "dst": "assets/models/weapons/shield_kite.glb"
       }
     ]
+  },
+  "mounts": {
+    "generator": "tools/blender/rs_mount_models.py",
+    "atlas": "assets/models/mounts/mounts_atlas.png",
+    "normalMap": "assets/models/mounts/mounts_normal.png",
+    "ok": 6,
+    "models": [
+      {
+        "name": "mounts/mount_horse",
+        "src": "tools/blender/rs_mount_models.py",
+        "dst": "assets/models/mounts/mount_horse.glb",
+        "bytes": 163008,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2921,
+        "tris": 4472,
+        "bounds": {
+          "min": [
+            -120.3,
+            -2.0,
+            -39.8
+          ],
+          "max": [
+            141.1,
+            192.4,
+            39.8
+          ]
+        },
+        "texture": "assets/models/mounts/mounts_atlas.png",
+        "normalMap": "assets/models/mounts/mounts_normal.png",
+        "meta": {
+          "seat_y": 84.0,
+          "seat_x": -4.0,
+          "mount_id": "horse"
+        }
+      },
+      {
+        "name": "mounts/mount_dire_wolf",
+        "src": "tools/blender/rs_mount_models.py",
+        "dst": "assets/models/mounts/mount_dire_wolf.glb",
+        "bytes": 133928,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2237,
+        "tris": 3520,
+        "bounds": {
+          "min": [
+            -145.1,
+            -0.5,
+            -40.9
+          ],
+          "max": [
+            144.8,
+            150.4,
+            40.9
+          ]
+        },
+        "texture": "assets/models/mounts/mounts_atlas.png",
+        "normalMap": "assets/models/mounts/mounts_normal.png",
+        "meta": {
+          "seat_y": 68.0,
+          "seat_x": -8.0,
+          "mount_id": "dire_wolf"
+        }
+      },
+      {
+        "name": "mounts/mount_spider",
+        "src": "tools/blender/rs_mount_models.py",
+        "dst": "assets/models/mounts/mount_spider.glb",
+        "bytes": 170052,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3170,
+        "tris": 5064,
+        "bounds": {
+          "min": [
+            -131.0,
+            -0.8,
+            -137.4
+          ],
+          "max": [
+            123.5,
+            140.3,
+            137.4
+          ]
+        },
+        "texture": "assets/models/mounts/mounts_atlas.png",
+        "normalMap": "assets/models/mounts/mounts_normal.png",
+        "meta": {
+          "seat_y": 66.0,
+          "seat_x": 12.0,
+          "mount_id": "giant_spider"
+        }
+      },
+      {
+        "name": "mounts/mount_elk",
+        "src": "tools/blender/rs_mount_models.py",
+        "dst": "assets/models/mounts/mount_elk.glb",
+        "bytes": 132100,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2264,
+        "tris": 3536,
+        "bounds": {
+          "min": [
+            -93.7,
+            0.0,
+            -102.8
+          ],
+          "max": [
+            149.0,
+            278.8,
+            102.8
+          ]
+        },
+        "texture": "assets/models/mounts/mounts_atlas.png",
+        "normalMap": "assets/models/mounts/mounts_normal.png",
+        "meta": {
+          "seat_y": 92.0,
+          "seat_x": -6.0,
+          "mount_id": "warhorn_elk"
+        }
+      },
+      {
+        "name": "mounts/spirit_tree",
+        "src": "tools/blender/rs_mount_models.py",
+        "dst": "assets/models/mounts/spirit_tree.glb",
+        "bytes": 241304,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 4534,
+        "tris": 7406,
+        "bounds": {
+          "min": [
+            -254.3,
+            -23.7,
+            -231.2
+          ],
+          "max": [
+            244.9,
+            570.5,
+            261.3
+          ]
+        },
+        "texture": "assets/models/mounts/mounts_atlas.png",
+        "normalMap": "assets/models/mounts/mounts_normal.png",
+        "meta": {
+          "landmark": "spirit_tree",
+          "height": 540.0
+        }
+      },
+      {
+        "name": "mounts/canoe_station",
+        "src": "tools/blender/rs_mount_models.py",
+        "dst": "assets/models/mounts/canoe_station.glb",
+        "bytes": 124668,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2368,
+        "tris": 2786,
+        "bounds": {
+          "min": [
+            -128.0,
+            -45.0,
+            -72.9
+          ],
+          "max": [
+            128.0,
+            174.0,
+            107.0
+          ]
+        },
+        "texture": "assets/models/mounts/mounts_atlas.png",
+        "normalMap": "assets/models/mounts/mounts_normal.png",
+        "meta": {
+          "landmark": "canoe_station",
+          "height": 175.0
+        }
+      }
+    ]
   }
 }
