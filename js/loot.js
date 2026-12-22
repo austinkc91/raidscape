@@ -258,6 +258,26 @@
     return items;
   }
 
+  // Post-process specific gear stacks that were appended to a pile after its
+  // normal socket/veil pass (boss uniques, starter-cache guaranteed gear).
+  // Only those stacks are touched, and no extra bonus scroll/gem roll is made.
+  function postProcessAddedGear(items, ids, tier, rng, isBoss) {
+    if (!RS.Sockets || !RS.Sockets.postProcessLoot || !Array.isArray(ids) || !ids.length) return;
+    for (let a = 0; a < ids.length; a++) {
+      const id = ids[a];
+      let idx = -1;
+      for (let k = 0; k < items.length; k++) {
+        if (items[k].id === id && items[k].count > 0) { idx = k; break; }
+      }
+      if (idx < 0) continue;
+      items[idx].count -= 1;
+      if (items[idx].count <= 0) items.splice(idx, 1);
+      const one = [{ id: id, count: 1 }];
+      RS.Sockets.postProcessLoot(one, tier, rng, isBoss, { skipBonus: true });
+      for (let o = 0; o < one.length; o++) mergeStack(items, one[o].id, one[o].count);
+    }
+  }
+
   // Roll the contents of a map container the first time it is searched.
   function rollContainer(con) {
     if (con.type === 'keycache') return [{ id: 'key', count: 1 }];
@@ -280,14 +300,16 @@
     // armour piece, one epic weapon and one magic weapon on top of its normal
     // roll, so a new raider can bank a meaningful upgrade from raid one.
     if (con.starterCache) {
+      const starterAdded = [];
       const guaranteed = ['plates', 'orb_thunder', 'wand_glacial'];
       for (let i = 0; i < guaranteed.length; i++) {
         let found = false;
         for (let k = 0; k < items.length; k++) {
           if (items[k].id === guaranteed[i]) { found = true; break; }
         }
-        if (!found) mergeStack(items, guaranteed[i], 1);
+        if (!found) { mergeStack(items, guaranteed[i], 1); starterAdded.push(guaranteed[i]); }
       }
+      postProcessAddedGear(items, starterAdded, tier, rng, false);
     }
     if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
       RS.Enchanting.maybeAddBlueprintDrop(items, { tier: tier, isVault: vault, rng: rng });
@@ -327,6 +349,7 @@
         if (def.id !== 'coins') mergeStack(items, outId, qty);
       }
     }
+    if (items.length && RS.Sockets && RS.Sockets.postProcessLoot) RS.Sockets.postProcessLoot(items, tier, Math.random, false);
     return items;
   }
 
@@ -3531,6 +3554,7 @@
     // Boss unique drops & collection-log recording
     if (boss && enemy.def) {
       const uniques = enemy.def.uniqueDrops || [];
+      const uniquesAdded = [];
       const isRaidBoss = !!enemy.def.raidBoss;
       const deepFloor = (this.world && this.world.isDungeon) ? (this.world.floorIndex || 1) : 1;
       if (uniques.length) {
@@ -3539,6 +3563,7 @@
           const picked = uniques[Math.floor(Math.random() * uniques.length)];
           if (RS.ITEMS && RS.ITEMS[picked]) {
             mergeStack(items, picked, 1);
+            uniquesAdded.push(picked);
             if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, picked, 1);
             if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(picked, 'boss_' + enemy.type, 1);
             RS.Render.spawnFloat('UNIQUE: ' + RS.ITEMS[picked].name.toUpperCase(), enemy.x, enemy.y - 54, '#ffcf40', 15);
@@ -3549,12 +3574,15 @@
             const extra = others[Math.floor(Math.random() * others.length)];
             if (extra && RS.ITEMS && RS.ITEMS[extra]) {
               mergeStack(items, extra, 1);
+              uniquesAdded.push(extra);
               if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, extra, 1);
               if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(extra, 'boss_' + enemy.type, 1);
             }
           }
         }
       }
+      // Boss uniques are appended after rollBossDrop's socket/veil pass, so run it on them now.
+      postProcessAddedGear(items, uniquesAdded, 4, Math.random, true);
       // Bottom-floor dungeon bosses drop Endgame Raid Keys to unlock Uber Raids
       if (this.world && this.world.isDungeon && !this.world.isRaid && this.world.isBottomFloor) {
         const rkChance = deepFloor >= 3 ? 1.0 : 0.65;

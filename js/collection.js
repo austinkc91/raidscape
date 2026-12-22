@@ -105,6 +105,17 @@
   }
   const UNIQUE_LOG_ITEM_LIST = Object.keys(UNIQUE_LOG_ITEMS);
 
+  // Canonical base item ID for Collection Log / Market lookups: strips the
+  // unidentified veil prefix ("unid__"), the socket suffix ("__s2_...") and the
+  // "~affix" variant suffix, e.g. "unid__plates~warded__s2_0.0" -> "plates".
+  function canonicalBaseId(itemId) {
+    let id = String(itemId || '');
+    if (id.indexOf('unid__') === 0) id = id.slice(6);
+    const sp = id.indexOf('__s');
+    if (sp > 0) id = id.slice(0, sp);
+    return id.split('~')[0];
+  }
+
   function getItemCountInLog(itemId) {
     if (!RS.Save || !RS.Save.getCollectionLog) return 0;
     const cl = RS.Save.getCollectionLog();
@@ -133,7 +144,7 @@
 
   function recordItem(itemId, categoryKey, count, opts) {
     if (!itemId || !RS.Save || !RS.Save.recordCollectionItem) return null;
-    const base = String(itemId).split('~')[0];
+    const base = canonicalBaseId(itemId);
     if (!base || base === 'coins') return null;
     const res = RS.Save.recordCollectionItem(base, categoryKey || null, count || 1, !!(opts && opts.skipSave));
     if (res && res.isNewGlobal && UNIQUE_LOG_ITEMS[base] && !(opts && opts.silent)) {
@@ -465,7 +476,7 @@
     const _sd = RS.Save ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : null;
     const stash = (_sd && _sd.stash) || [];
     for (let i = 0; i < stash.length; i++) {
-      const b = String(stash[i].id || '').split('~')[0];
+      const b = canonicalBaseId(stash[i].id);
       if (b && b !== 'coins') idSet[b] = true;
     }
     const keys = Object.keys(idSet);
@@ -489,7 +500,7 @@
 
   function getMarketQuote(itemId) {
     if (!RS.ITEMS) return null;
-    const baseId = String(itemId || '').split('~')[0];
+    const baseId = canonicalBaseId(itemId);
     const def = RS.ITEMS[itemId] || RS.ITEMS[baseId];
     if (!def || baseId === 'coins') return null;
     const mk = tickMarket(false) || { prices: {} };
@@ -1122,7 +1133,7 @@
 
   function onItemLooted(itemId, biomeId, count) {
     if (!itemId) return;
-    const base = String(itemId).split('~')[0];
+    const base = canonicalBaseId(itemId);
     if (!base || base === 'coins') return;
     const catKey = biomeId ? ('biome_' + biomeId) : null;
     recordItem(base, catKey, count || 1);

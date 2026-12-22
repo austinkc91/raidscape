@@ -594,23 +594,24 @@
     return picked;
   }
 
-  // Called in main.js finishRaid() on successful extraction!
-  function onRaidExtracted(summary) {
-    if (!summary || !Array.isArray(summary.items) || !RS.Save) return;
-    summary.blueprintsLearned = [];
-    const bonusLines = summary.bonusLines || (summary.bonusLines = []);
+  // Learn (or convert duplicate) blueprint scrolls found in a list of stacks.
+  // Each blueprint scroll is removed from the bank once handled. Returns the
+  // duplicate-blueprint coin payout; pushes newly learned defs to the learned list.
+  function learnBlueprintsFromStacks(stacks, learned, bonusLines) {
     let dupCoins = 0;
-    for (let i = 0; i < summary.items.length; i++) {
-      const st = summary.items[i];
+    if (!Array.isArray(stacks) || !RS.Save) return dupCoins;
+    for (let i = 0; i < stacks.length; i++) {
+      const st = stacks[i];
+      if (!st || !st.id) continue;
       const bp = BLUEPRINT_BY_ID[st.id];
       if (!bp) continue;
       // Remove the scroll from bank — it's either learned permanently or converted to gold.
       RS.Save.removeFromStash(st.id, st.count);
       const isNew = learnBlueprint(bp.bpId, true);
       if (isNew) {
-        summary.blueprintsLearned.push(bp);
+        if (learned) learned.push(bp);
         if (RS.Skills) RS.Skills.addXp('crafting', 250, { xpMul: 1 });
-        bonusLines.push({
+        if (bonusLines) bonusLines.push({
           label: 'Blueprint Learned · ' + bp.item.name,
           value: 'PERMANENT',
           tone: 'accent',
@@ -618,13 +619,22 @@
       } else {
         const gp = bp.bpValue * st.count;
         dupCoins += gp;
-        bonusLines.push({
+        if (bonusLines) bonusLines.push({
           label: 'Duplicate Blueprint · ' + bp.item.name,
           value: '+' + RS.Items.fmtValue(gp),
           tone: 'accent',
         });
       }
     }
+    return dupCoins;
+  }
+
+  // Called in main.js finishRaid() on successful extraction!
+  function onRaidExtracted(summary) {
+    if (!summary || !Array.isArray(summary.items) || !RS.Save) return;
+    summary.blueprintsLearned = [];
+    const bonusLines = summary.bonusLines || (summary.bonusLines = []);
+    let dupCoins = learnBlueprintsFromStacks(summary.items, summary.blueprintsLearned, bonusLines);
     // Scavenging Lv 75 milestone: +12% extra coin bonus on extracted loot value
     const perks = getPerks();
     if (perks.extractLootBonus > 0 && summary.lootValue > 0) {
@@ -1228,6 +1238,7 @@
     blueprintForRecipe: function (recipeId) { return BLUEPRINT_BY_RECIPE[recipeId] || null; },
     blueprintById: function (bpId) { return BLUEPRINT_BY_ID[bpId] || null; },
     maybeAddBlueprintDrop: maybeAddBlueprintDrop,
+    learnBlueprintsFromStacks: learnBlueprintsFromStacks,
     onRaidExtracted: onRaidExtracted,
     getSkillMilestones: getSkillMilestones,
     getPerks: getPerks,
