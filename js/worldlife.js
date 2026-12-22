@@ -140,8 +140,9 @@
       hemiIntensity: 0.86,
       dirHex: 0xffe9b8,
       dirIntensity: 1.28,
-      dirX: 1100, dirY: 1650, dirZ: 900,
+      dirX: 760, dirY: 1500, dirZ: -420,
       nightFactor: 0,
+      duskGlow: 0,
       phase: 'day',
       weather: 'clear',
       clockText: '08:10',
@@ -730,21 +731,27 @@
     if (duskGlow > 0.02) {
       skyHex = lerpColorHex(skyHex, 0xe8995a, duskGlow * 0.58);
       fogHex = lerpColorHex(fogHex, 0xf2b578, duskGlow * 0.52);
+      hemiSky = lerpColorHex(hemiSky, 0xffcc8e, duskGlow * 0.34);
+      hemiGnd = lerpColorHex(hemiGnd, 0xa8764c, duskGlow * 0.30);
       dirHex = lerpColorHex(dirHex, 0xff9b52, duskGlow * 0.65);
     }
 
-    // Weather tinting & visibility (fog near/far)
+    // Weather tinting & visibility (fog near/far), smoothly blended across transitions
     const wm = WEATHER_META[state.weather] || WEATHER_META.clear;
     const pm = WEATHER_META[state.prevWeather] || wm;
-    const fogMul = U.lerp(pm.fogMul, wm.fogMul, state.weatherBlend);
+    const wb = U.clamp(state.weatherBlend, 0, 1);
+    const fogMul = U.lerp(pm.fogMul, wm.fogMul, wb);
     const nightFogMul = U.lerp(1.0, 0.72, night);
     const totalFogMul = U.clamp(fogMul * nightFogMul, 0.44, 1.0);
+    const effTintA = U.lerp(pm.tintA || 0, wm.tintA || 0, wb);
 
-    if (wm.tintA > 0) {
-      const wHex = rgbToHex(wm.tint[0], wm.tint[1], wm.tint[2]);
-      const blendA = wm.tintA * state.weatherBlend;
-      skyHex = lerpColorHex(skyHex, wHex, blendA * 1.4);
-      fogHex = lerpColorHex(fogHex, wHex, blendA * 1.6);
+    if (effTintA > 0.001) {
+      const tr = U.lerp(pm.tint[0], wm.tint[0], wb);
+      const tg = U.lerp(pm.tint[1], wm.tint[1], wb);
+      const tb = U.lerp(pm.tint[2], wm.tint[2], wb);
+      const wHex = rgbToHex(tr, tg, tb);
+      skyHex = lerpColorHex(skyHex, wHex, effTintA * 1.35);
+      fogHex = lerpColorHex(fogHex, wHex, effTintA * 1.55);
     }
 
     // Clock text (00:00 .. 23:59)
@@ -760,18 +767,20 @@
     env.fogFar = Math.round(5600 * totalFogMul);
     env.hemiSkyHex = hemiSky;
     env.hemiGroundHex = hemiGnd;
-    env.hemiIntensity = U.lerp(0.86, 0.46, night) * U.lerp(1.0, 0.88, wm.tintA * 2.2);
+    env.hemiIntensity = U.lerp(0.88, 0.48, night) * U.lerp(1.0, 0.88, effTintA * 2.2);
     env.dirHex = dirHex;
-    env.dirIntensity = U.lerp(1.28, 0.62, night) * U.lerp(1.0, 0.82, wm.tintA * 2.5);
+    env.dirIntensity = U.lerp(1.30, 0.64, night) * U.lerp(1.0, 0.82, effTintA * 2.5);
+    // Gentle sunlit arc keeping 3/4 readability and clean shadow angles at all hours.
     const arcAng = (t - 0.25) * TAU;
-    env.dirX = Math.cos(arcAng) * 1200;
-    env.dirY = 1150 + Math.max(0.25, Math.abs(Math.sin(arcAng))) * 650;
-    env.dirZ = 820 + Math.sin(arcAng) * 260;
+    env.dirX = 520 + Math.cos(arcAng) * 520;
+    env.dirY = 1280 + Math.max(0.28, Math.abs(Math.sin(arcAng))) * 460;
+    env.dirZ = -340 - Math.sin(arcAng) * 160;
     env.nightFactor = night;
+    env.duskGlow = duskGlow;
     env.phase = state.phase;
     env.weather = state.weather;
     env.clockText = clockText;
-    env.lightBoost = 1 + night * 0.55;
+    env.lightBoost = 1 + night * 0.65 + duskGlow * 0.25;
     return env;
   }
 
