@@ -1248,10 +1248,14 @@
       const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
 
       RS.Render.drawParticles(ctx, state.time);
-      if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
-      if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
+      // Boss AoE telegraphs stay on the ground layer, under loot labels.
+      if (RS.Bosses && RS.Bosses.drawTelegraphOverlay) RS.Bosses.drawTelegraphOverlay(ctx, state.time);
       if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
       if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
+      // Enemy health plates / affix pills and hitsplats draw above ground loot
+      // labels so labels never bury combat feedback.
+      if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom, true);
+      if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
       RS.Render.drawFloats(ctx, zoom);
 
       let hx = W / 2, hy = H / 2;

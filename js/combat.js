@@ -2162,9 +2162,16 @@
         if (anchor instanceof Enemy) {
           const sp = RS.Scene3D.enemyScreen(anchor);
           if (!sp.ok) continue;
-          // Clear of the health plate sitting over the enemy's head.
-          sx = sp.x;
-          sy = sp.headY - 40 + rise;
+          // Torso height: midway between the projected head and feet, so the
+          // splat never covers the health plate, elite affix pills or names.
+          let torsoY = sp.headY + 24 * (anchor.scale || 1);
+          const feetSp = RS.Scene3D.screenAt ? RS.Scene3D.screenAt(anchor.x, anchor.y, 0) : null;
+          if (feetSp && feetSp.ok && feetSp.y > sp.headY) torsoY = sp.headY + (feetSp.y - sp.headY) * 0.5;
+          // Alternate stacked hits left/right so rapid multi-hits stay legible.
+          const sideStep = (s.crit && s.kind !== 'miss') ? 24 : 19;
+          const side = s.stack > 0 ? ((s.stack % 2) ? 1 : -1) * sideStep * Math.ceil(s.stack / 2) : 0;
+          sx = sp.x + side;
+          sy = torsoY - 8 + rise;
         } else if (anchor instanceof RS.Player) {
           const sp = RS.Scene3D.playerScreen(anchor);
           if (!sp.ok) continue;
@@ -2195,6 +2202,10 @@
         sx = ox + ax * z;
         sy = oy + anchor.y * z + ayScreen;
       }
+
+      // Offscreen anchors are culled before clamping so an offscreen enemy's
+      // hitsplat never sticks onto a screen corner (e.g. the MOVE joystick).
+      if (sx < -24 || sx > W + 24 || sy < -24 || sy > H + 24) continue;
 
       // Keep the splat clear of the viewport edges and HUD panels: nudge it
       // below panels sitting above it (like the elite target bar) and above
@@ -2238,8 +2249,9 @@
         ctx.scale(scale, scale);
       }
 
-      // OSRS-style 4-lobed splat blob.
-      const R = 15.5;
+      // OSRS-style 4-lobed splat blob. Critical hits use a larger 8-point starburst.
+      const isCritStar = !!s.crit && s.kind !== 'miss';
+      const R = isCritStar ? 19 : 15.5;
       const drawBlob = function (radius, ox, oy) {
         ctx.beginPath();
         for (let k = 0; k <= 24; k++) {
@@ -2250,21 +2262,32 @@
         }
         ctx.closePath();
       };
+      const drawStar = function (radius, ox, oy) {
+        ctx.beginPath();
+        for (let k = 0; k < 16; k++) {
+          const a = -Math.PI / 2 + (k / 16) * TAU + s.seed * 0.15;
+          const rr = (k % 2 === 0) ? radius : radius * 0.62;
+          const x = ox + Math.cos(a) * rr, y = oy + Math.sin(a) * rr;
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      };
+      const drawShape = isCritStar ? drawStar : drawBlob;
 
       // drop shadow / outline
       ctx.fillStyle = 'rgba(12,6,2,0.6)';
-      drawBlob(R + 2.2, 0, 2.2); ctx.fill();
+      drawShape(R + 2.2, 0, 2.2); ctx.fill();
       const fill = s.kind === 'miss' ? '#3f63d2' : (s.crit ? '#e0702c' : '#c9342c');
       const hi = s.kind === 'miss' ? '#6a8cff' : (s.crit ? '#ffa14d' : '#ff6a5f');
       ctx.fillStyle = fill;
-      drawBlob(R, 0, 0); ctx.fill();
-      ctx.strokeStyle = '#2a1004';
-      ctx.lineWidth = 2.4;
+      drawShape(R, 0, 0); ctx.fill();
+      ctx.strokeStyle = isCritStar ? '#ffe066' : '#2a1004';
+      ctx.lineWidth = isCritStar ? 2.8 : 2.4;
       ctx.stroke();
       // inner flat highlight (top-left lobe)
       ctx.save();
       ctx.beginPath();
-      drawBlob(R - 3, 0, 0);
+      drawShape(R - 3, 0, 0);
       ctx.clip();
       ctx.fillStyle = hi;
       ctx.globalAlpha *= 0.35;
@@ -2274,7 +2297,7 @@
       ctx.restore();
 
       // number
-      ctx.font = '800 ' + (s.kind === 'miss' ? '15px' : '16px') + ' ui-monospace, "SF Mono", Menlo, monospace';
+      ctx.font = (isCritStar ? '900 19px' : ('800 ' + (s.kind === 'miss' ? '15px' : '16px'))) + ' ui-monospace, "SF Mono", Menlo, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 2.6;
@@ -5105,7 +5128,13 @@
     }
   };
 
-  Combat.prototype.drawEnemyOverlays = function (ctx, time, zoom) {
+  Combat.prototype.drawEnemyOverlays = function (ctx, time, zoom, skipTelegraph) {
+    // 3D mode skips the world-space drawTelegraphs pass, so boss AoE contrast
+    // (dark under-ring, crimson/amber rim, emerald safe zones) is projected
+    // onto this screen-space overlay instead.
+    if (!skipTelegraph && RS.Scene3D && RS.Scene3D.ready && RS.Bosses && RS.Bosses.drawTelegraphOverlay) {
+      RS.Bosses.drawTelegraphOverlay(ctx, time);
+    }
     const list = this.enemies;
     // Cull health plates to the camera view captured by collectEnemies so
     // off-screen enemies cost nothing on large maps.

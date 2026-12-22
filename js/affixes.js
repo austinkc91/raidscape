@@ -796,21 +796,33 @@
       ctx.font = '800 8.5px ui-monospace, "SF Mono", Menlo, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const label = affixes.map(function (a) { return a.short || a.title.toUpperCase(); }).join(' · ');
-      const tw = Math.min(150, ctx.measureText(label).width + 10);
+      // Each affix gets its own color-coded pill, laid out side by side.
       const py = topY - 8;
-      ctx.fillStyle = 'rgba(12,8,14,0.86)';
-      if (U.roundRect) {
-        U.roundRect(ctx, -tw / 2, py - 6, tw, 12, 3);
-        ctx.fill();
-      } else {
-        ctx.fillRect(-tw / 2, py - 6, tw, 12);
+      const gap = 3;
+      const pills = [];
+      let rowW = 0;
+      for (let ai = 0; ai < affixes.length; ai++) {
+        const a = affixes[ai] || {};
+        const txt = a.short || (a.title ? a.title.toUpperCase() : '?');
+        const pw = Math.min(80, ctx.measureText(txt).width + 9);
+        pills.push({ txt: txt, w: pw, color: a.color || e.rankColor || '#ffd166' });
+        rowW += pw + (ai > 0 ? gap : 0);
       }
-      ctx.strokeStyle = affixes[0].color || e.rankColor || '#ffd166';
+      let px = -rowW / 2;
       ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = affixes[0].color || '#ffd166';
-      ctx.fillText(label, 0, py + 0.5);
+      for (let pi = 0; pi < pills.length; pi++) {
+        const pl = pills[pi];
+        ctx.fillStyle = 'rgba(12,8,14,0.86)';
+        ctx.beginPath();
+        if (U.roundRect) U.roundRect(ctx, px, py - 6, pl.w, 12, 3);
+        else ctx.rect(px, py - 6, pl.w, 12);
+        ctx.fill();
+        ctx.strokeStyle = pl.color;
+        ctx.stroke();
+        ctx.fillStyle = pl.color;
+        ctx.fillText(pl.txt, px + pl.w / 2, py + 0.5, pl.w - 4);
+        px += pl.w + gap;
+      }
       ctx.restore();
     }
 

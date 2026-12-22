@@ -416,7 +416,7 @@
   const MAXF = 28;
   const floats = [];
   for (let i = 0; i < MAXF; i++) {
-    floats.push({ active: false, text: '', x: 0, y: 0, vy: 0, life: 0, maxLife: 1, color: '#fff', size: 13 });
+    floats.push({ active: false, text: '', x: 0, y: 0, dx: 0, vy: 0, life: 0, maxLife: 1, color: '#fff', size: 13 });
   }
   let fcur = 0;
 
@@ -427,7 +427,66 @@
       if (f.active) continue;
       f.active = true;
       f.text = text;
-      f.x = x; f.y = y;
+      // Stagger nearby floats so combat/XP/streak text doesn't pile up on one
+      // spot or on ground loot labels. Placement is solved in projected screen
+      // pixels: candidate slots step up/down by a line and fan out sideways.
+      let fy = y;
+      let fdx = 0;
+      const S3 = RS.Scene3D;
+      const useScreen = !!(S3 && S3.ready && S3.screenAt);
+      const proj = function (wx, wy) {
+        if (!useScreen) return { x: wx, y: wy, ok: true };
+        const q = S3.screenAt(wx, wy, 90);
+        return q && q.ok ? { x: q.x, y: q.y, ok: true } : { x: 0, y: 0, ok: false };
+      };
+      const halfW = function (txt, size) { return (String(txt || '').length * (size || 13) * 0.66) / 2 + 4; };
+      const myHalf = halfW(text, size);
+      const lineH = Math.max(17, (size || 13) * 1.25 + 3);
+      const base = proj(x, y);
+      // screen px per world unit along ground y (for converting screen steps)
+      let pxPerWorld = 1;
+      if (useScreen && base.ok) {
+        const up = proj(x, y - 16);
+        if (up.ok) pxPerWorld = Math.max(0.05, Math.abs(base.y - up.y) / 16);
+      }
+      const clear = function (sx, sy) {
+        const myTop = sy - lineH / 2, myBot = sy + lineH / 2;
+        for (let j = 0; j < MAXF; j++) {
+          const o = floats[j];
+          if (o === f || !o.active) continue;
+          const op = proj(o.x, o.y);
+          if (!op.ok) continue;
+          const ox = op.x + (o.dx || 0);
+          const oy = op.y - (1 - o.life / o.maxLife) * 10;
+          if (Math.abs(ox - sx) < myHalf + halfW(o.text, o.size) && Math.abs(oy - sy) < (lineH + Math.max(17, (o.size || 13) * 1.25 + 3)) / 2) return false;
+        }
+        // Floats draw above loot labels, so labels don't push floats around.
+        return true;
+      };
+      if (base.ok && !clear(base.x, base.y)) {
+        const lanes = [0, -1, 1];
+        const rows = [0, -1, -2, -3, -4, -5, 1, 2, 3];
+        let best = null, bestScore = Infinity;
+        for (let ri = 0; ri < rows.length; ri++) {
+          for (let li = 0; li < lanes.length; li++) {
+            if (!rows[ri] && !lanes[li]) continue;
+            const sx = base.x + lanes[li] * (myHalf * 0.9 + 14);
+            const sy = base.y + rows[ri] * lineH;
+            if (sx < 40 || sx > ((S3 && S3._w) || 1280) - 40) continue;
+            if (!clear(sx, sy)) continue;
+            const score = Math.abs(rows[ri]) * 1.0 + Math.abs(lanes[li]) * 3.0 + (rows[ri] > 0 ? 0.5 : 0);
+            if (score < bestScore) { bestScore = score; best = { sx: sx, sy: sy, row: rows[ri] }; }
+          }
+          if (best && ri >= 2) break;
+        }
+        if (best) {
+          fdx = best.sx - base.x;
+          // Negative rows are higher on screen; smaller ground-y projects higher.
+          fy = useScreen ? y + (best.row * lineH) / pxPerWorld : y + best.row * lineH;
+        }
+      }
+      f.dx = fdx;
+      f.x = x; f.y = fy;
       f.vy = -42;
       f.life = 0.7; f.maxLife = 0.7;
       f.color = color || '#fff';
@@ -446,6 +505,92 @@
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // Per-frame screen positions, then separate any floats that drifted onto
+    // each other (they rise at slightly different rates / sizes).
+    const fsx = [], fsy = [], fhw = [], fhh = [], ford = [];
+    if (s3d) {
+      for (let i = 0; i < MAXF; i++) {
+        const f = floats[i];
+        fsx[i] = 0; fsy[i] = 0; fhw[i] = 0; fhh[i] = 0;
+        if (!f.active) continue;
+        const sp = RS.Scene3D.screenAt(f.x, f.y, 90);
+        if (!sp.ok) continue;
+        const frac = f.life / f.maxLife;
+        const size = f.size * (1 + (1 - frac) * 0.25);
+        fsx[i] = sp.x + (f.dx || 0);
+        fsy[i] = sp.y - (1 - frac) * 10;
+        ctx.font = '800 ' + Math.round(size) + 'px ui-monospace, Menlo, Consolas, monospace';
+        fhw[i] = ctx.measureText(String(f.text || '')).width / 2 + 4;
+        fhh[i] = size * 0.62 + 2;
+        ford.push(i);
+      }
+      // Keep floats below the top HUD band (timer / stance / whisper).
+      const topMin = 84;
+      for (let a = 0; a < ford.length; a++) if (fsy[ford[a]] < topMin) fsy[ford[a]] = topMin;
+      ford.sort(function (a, b) { return fsy[a] - fsy[b]; });
+      // Floats must stay readable over ground loot labels: if a float lands on
+      // a label, move it just above (or below) that label, then re-separate.
+      const lrs = (RS.LootVis && RS.LootVis.getLootLabelRects) ? RS.LootVis.getLootLabelRects() : null;
+      const hitsLabel = function (i) {
+        for (let k = 0; k < lrs.length; k++) {
+          const rc = lrs[k];
+          if (fsx[i] + fhw[i] > rc.l - 2 && fsx[i] - fhw[i] < rc.r + 2 && fsy[i] + fhh[i] > rc.t - 2 && fsy[i] - fhh[i] < rc.b + 2) return rc;
+        }
+        return null;
+      };
+      const avoidLabels = function () {
+        if (!lrs || !lrs.length) return;
+        for (let a = 0; a < ford.length; a++) {
+          const i = ford[a];
+          let rc = hitsLabel(i), guard = 0;
+          if (!rc) continue;
+          // Prefer sliding sideways out of the loot-label column.
+          const x0 = fsx[i];
+          let right = x0, left = x0;
+          for (let g = 0; g < 6 && hitsLabel(i); g++) {
+            // extend to the right edge of the blocking label
+            let rr = -Infinity, ll = Infinity;
+            for (let k = 0; k < lrs.length; k++) {
+              const q = lrs[k];
+              if (fsy[i] + fhh[i] > q.t - 2 && fsy[i] - fhh[i] < q.b + 2) { rr = Math.max(rr, q.r); ll = Math.min(ll, q.l); }
+            }
+            if (rr === -Infinity) break;
+            right = rr + fhw[i] + 6; left = ll - fhw[i] - 6;
+            break;
+          }
+          const okR = right + fhw[i] < W - 30, okL = left - fhw[i] > 30;
+          const cands = [];
+          if (okR) cands.push(right);
+          if (okL) cands.push(left);
+          cands.sort(function (u, v) { return Math.abs(u - x0) - Math.abs(v - x0); });
+          let placed = false;
+          for (let c = 0; c < cands.length && !placed; c++) {
+            fsx[i] = cands[c];
+            if (!hitsLabel(i)) placed = true;
+          }
+          if (!placed) {
+            fsx[i] = x0;
+            while ((rc = hitsLabel(i)) && guard++ < 8) {
+              const above = rc.t - fhh[i] - 3;
+              fsy[i] = above >= topMin ? above : rc.b + fhh[i] + 3;
+            }
+          }
+        }
+      };
+      avoidLabels();
+      for (let pass = 0; pass < 3; pass++) {
+        avoidLabels();
+        for (let a = 1; a < ford.length; a++) {
+          const i = ford[a];
+          for (let b = 0; b < a; b++) {
+            const j = ford[b];
+            if (Math.abs(fsx[i] - fsx[j]) < fhw[i] + fhw[j] && Math.abs(fsy[i] - fsy[j]) < fhh[i] + fhh[j]) {
+              fsy[i] = fsy[j] + fhh[i] + fhh[j] + 1;
+            }
+          }
+        }
+      }
+    }
     for (let i = 0; i < MAXF; i++) {
       const f = floats[i];
       if (!f.active) continue;
@@ -461,8 +606,8 @@
         // Project the float's world position above the terrain to screen px.
         const sp = RS.Scene3D.screenAt(f.x, f.y, 90);
         if (!sp.ok) { ctx.restore(); continue; }
-        const sx = sp.x;
-        const sy = sp.y - (1 - frac) * 10;
+        const sx = fsx[i];
+        const sy = fsy[i];
         if (sx < 30 || sx > W - 30 || sy < 30 || sy > H - 20) { ctx.restore(); continue; }
         ctx.strokeText(f.text, sx, sy);
         ctx.fillStyle = f.color;
@@ -470,9 +615,9 @@
       } else {
         ctx.translate(f.x, f.y);
         ctx.scale(cs, cs);       // floats stay a fixed readable screen size
-        ctx.strokeText(f.text, 0, 0);
+        ctx.strokeText(f.text, f.dx || 0, 0);
         ctx.fillStyle = f.color;
-        ctx.fillText(f.text, 0, 0);
+        ctx.fillText(f.text, f.dx || 0, 0);
       }
       ctx.restore();
     }

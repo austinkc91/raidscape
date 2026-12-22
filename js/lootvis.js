@@ -452,7 +452,27 @@
   }
 
   // ------------------------------------------------------------------ OSRS ground item labels
+  // Shared across every container drawn in the same frame so label stacks from
+  // clustered drops are pushed clear of each other instead of overlapping.
+  let placedLootRects = [];
+  let lootLabelFrame = -1;
+  let lootLabelFrameSeq = 0;
+  const lootLabelHits = []; // { l, t, r, b, con } screen rects for tap-to-loot
+
+  function beginLootLabelFrame() {
+    lootLabelFrameSeq++;
+    lootLabelFrame = lootLabelFrameSeq;
+    placedLootRects = [];
+    lootLabelHits.length = 0;
+  }
+
+  function rectsOverlap(a, b, pad) {
+    const p = pad || 0;
+    return a.r + p > b.l && a.l - p < b.r && a.b + p > b.t && a.t - p < b.b;
+  }
+
   function drawLootLabels(ctx, con, player, cam, viewW, viewH) {
+    if (lootLabelFrame !== lootLabelFrameSeq || !placedLootRects) beginLootLabelFrame();
     const lv = getSettings();
     if (!lv.groundLabels) return;
     if (!con || con.state === 'empty' || !con.items || !con.items.length) return;
@@ -583,6 +603,54 @@
     }
     if (!found) { ctx.restore(); return; }
 
+    // Cross-container de-overlap: move this stack (up, down, then sideways)
+    // until it clears every label stack already placed this frame, the HUD
+    // panels / touch controls and the player. If nothing is clear the label is
+    // skipped this frame rather than drawn on top of another label.
+    let labelHidden = false;
+    {
+      const stackRect = function (off, top) {
+        return { l: screenX + off - maxPw / 2, r: screenX + off + maxPw / 2, t: screenY + top, b: screenY + top + total };
+      };
+      const hitsPlaced = function (rc) {
+        for (let k = 0; k < placedLootRects.length; k++) if (rectsOverlap(rc, placedLootRects[k], 2)) return true;
+        return false;
+      };
+      const bad = function (off, top) {
+        if (off < xLo || off > xHi || top < tLo || top > tHi) return true;
+        const rc = stackRect(off, top);
+        if (hitsPlaced(rc)) return true;
+        return blocked(rc.l, rc.t, rc.r, rc.b);
+      };
+      if (bad(bestOff, bestTop)) {
+        let done = false;
+        const vStep = Math.max(8, step);
+        for (let k = 1; k <= 24 && !done; k++) {
+          const up = bestTop - k * vStep;
+          if (up >= tLo && !bad(bestOff, up)) { bestTop = up; done = true; break; }
+          const dn = bestTop + k * vStep;
+          if (dn <= tHi && !bad(bestOff, dn)) { bestTop = dn; done = true; break; }
+        }
+        const colStep = maxPw * 0.5 + 10;
+        for (let c = 1; c <= 6 && !done; c++) {
+          const cols = [bestOff + c * colStep, bestOff - c * colStep];
+          for (let ci = 0; ci < cols.length && !done; ci++) {
+            const off = cols[ci];
+            if (off < xLo || off > xHi) continue;
+            for (let k = 0; k <= 24 && !done; k++) {
+              const ups = k === 0 ? [bestTop] : [bestTop - k * vStep, bestTop + k * vStep];
+              for (let ui = 0; ui < ups.length; ui++) {
+                if (!bad(off, ups[ui])) { bestOff = off; bestTop = ups[ui]; done = true; break; }
+              }
+            }
+          }
+        }
+        if (!done) labelHidden = true;
+      }
+      if (!labelHidden) placedLootRects.push(stackRect(bestOff, bestTop));
+    }
+    if (labelHidden) { ctx.restore(); return; }
+
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       const it = r.it;
@@ -590,6 +658,7 @@
       const plateOff = U.clamp(bestOff, minX - screenX + r.pw / 2, Math.max(minX - screenX + r.pw / 2, maxX - screenX - r.pw / 2));
       const plateX = plateOff - r.pw / 2;
       const midY = py + ph / 2 + 0.5;
+      lootLabelHits.push({ l: screenX + plateX, t: screenY + py, r: screenX + plateX + r.pw, b: screenY + py + ph, con: con });
 
       ctx.save();
       U.roundRect(ctx, plateX, py, r.pw, ph, 3.5);
@@ -637,6 +706,66 @@
     ctx.restore();
   }
 
+
+  // ------------------------------------------------------------------ touch tap-to-loot on ground labels
+  function lootLabelAt(x, y, slop) {
+    const s = slop == null ? 6 : slop;
+    for (let i = lootLabelHits.length - 1; i >= 0; i--) {
+      const h = lootLabelHits[i];
+      if (x >= h.l - s && x <= h.r + s && y >= h.t - s && y <= h.b + s) return h.con;
+    }
+    return null;
+  }
+
+  function tapLootLabel(con) {
+    const g = window.__game;
+    const ls = g && g.lootSys;
+    if (!ls || !con || !ls.player || !ls.player.alive) return false;
+    if (!g.state || g.state.screen !== 'raid') return false;
+    if (ls.search) return false;
+    if (con.broken || con.state === 'empty' || con.portal || con.isNode) return false;
+    const reach = (RS.Loot && RS.Loot.INTERACT_REACH) || 74;
+    const edge = Math.hypot(con.x - ls.player.x, con.y - ls.player.y) - (con.r || 16);
+    if (edge > reach) {
+      if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('TOO FAR', con.x, con.y - 30, '#ffb066', 12);
+      return true;
+    }
+    const prevNear = ls.near;
+    ls.near = con;
+    try { ls.tryInteract(); } finally { ls.near = prevNear; }
+    return true;
+  }
+
+  (function installLabelTap() {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    let cand = null;
+    window.addEventListener('pointerdown', function (e) {
+      cand = null;
+      if (e.pointerType !== 'touch') return;
+      const g = window.__game;
+      if (!g || !g.state || g.state.screen !== 'raid') return;
+      const canvas = document.getElementById('game');
+      if (!canvas) return;
+      const cr = canvas.getBoundingClientRect();
+      const x = e.clientX - cr.left, y = e.clientY - cr.top;
+      const con = lootLabelAt(x, y, 6);
+      if (!con) return;
+      cand = { id: e.pointerId, x: e.clientX, y: e.clientY, con: con };
+      // Keep the touch from becoming a MOVE/aim stick.
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+    }, { capture: true, passive: false });
+    window.addEventListener('pointerup', function (e) {
+      if (!cand || cand.id !== e.pointerId) return;
+      const c = cand; cand = null;
+      if (Math.hypot(e.clientX - c.x, e.clientY - c.y) > 14) return;
+      tapLootLabel(c.con);
+    }, true);
+    window.addEventListener('pointercancel', function (e) {
+      if (cand && cand.id === e.pointerId) cand = null;
+    }, true);
+  })();
+
   // ------------------------------------------------------------------ 3D/2D world beams, gravestone & pings
   function drawWorldOverlay(ctx, W, H, cam, time, lootSys, player, world) {
     const lv = getSettings();
@@ -645,6 +774,7 @@
     // 1. Colored vertical rarity beams in 3D overlay (and enhanced glows)
     if (lv.lootBeams && s3d && lootSys && lootSys.containers) {
       const list = lootSys.containers;
+      const haloBases = []; // ground halo centres already drawn (dedupe clustered glare)
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < list.length; i++) {
@@ -670,7 +800,14 @@
         const wBase = (rank === 0 ? 6 : (8 + rank * 3.2)) + pulse * (rank >= 3 ? 3.5 : 1.5);
         const alpha = rank === 0 ? 0.24 : (0.36 + rank * 0.08 + pulse * 0.12);
 
-        // Ground halo
+        // Ground halo — skip when a halo was already drawn within 24px so
+        // clustered drops don't add up into a white glare blob.
+        let haloDup = false;
+        for (let hk = 0; hk < haloBases.length; hk++) {
+          if (Math.hypot(base.x - haloBases[hk].x, base.y - haloBases[hk].y) < 24) { haloDup = true; break; }
+        }
+        if (!haloDup) {
+        haloBases.push({ x: base.x, y: base.y });
         const gr = ctx.createRadialGradient(base.x, base.y, 0, base.x, base.y, wBase * 2.1);
         gr.addColorStop(0, hexA(col, Math.min(0.85, alpha * 1.1)));
         gr.addColorStop(0.5, hexA(col, alpha * 0.35));
@@ -679,6 +816,7 @@
         ctx.beginPath();
         ctx.ellipse(base.x, base.y, wBase * 2.1, wBase * 0.85, 0, 0, TAU);
         ctx.fill();
+        }
 
         // Outer beam shaft
         const lg = ctx.createLinearGradient(base.x, base.y, top.x, top.y);
@@ -1320,6 +1458,10 @@
     containerSummary: containerSummary,
     shouldDrawBeam: shouldDrawBeam,
     drawLootLabels: drawLootLabels,
+    beginLootLabelFrame: beginLootLabelFrame,
+    getLootLabelRects: function () { return placedLootRects || []; },
+    lootLabelAt: lootLabelAt,
+    tapLootLabel: tapLootLabel,
     drawWorldOverlay: drawWorldOverlay,
     drawMapOverlay: drawMapOverlay,
     setAtlasRect: setAtlasRect,
