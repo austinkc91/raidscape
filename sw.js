@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v23';
+  const CACHE_VERSION = 'v24';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -225,6 +225,20 @@
     'assets/models/dungeons/wall_parapet_cave.glb',
     'assets/models/dungeons/wall_parapet_crypt.glb',
     'assets/models/dungeons/wall_parapet_mine.glb',
+    'assets/models/mountains/mountain_atlas.png',
+    'assets/models/mountains/mountain_normal.png',
+    'assets/models/mountains/manifest.json',
+    'assets/models/mountains/mountain_ridge.glb',
+    'assets/models/mountains/mountain_ridge_snow.glb',
+    'assets/models/mountains/mountain_peak.glb',
+    'assets/models/mountains/mountain_peak_snow.glb',
+    'assets/models/mountains/cliff_wall.glb',
+    'assets/models/mountains/cliff_wall_tall.glb',
+    'assets/models/mountains/rock_face.glb',
+    'assets/models/mountains/pass_arch.glb',
+    'assets/models/mountains/pass_cairn.glb',
+    'assets/models/mountains/ore_ledge.glb',
+    'assets/models/mountains/plateau_ledge.glb',
     'assets/models/CREDITS.md',
     'assets/models/icons/icon_atlas.png',
     'assets/models/icons/manifest.json',

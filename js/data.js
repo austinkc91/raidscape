@@ -1249,4 +1249,530 @@
     { type: 'golem',    count: 1 },
     { type: 'lich',     count: 1 },
   ];
+  // ==========================================================================
+  // Mountains — home-grown 3D mountain ranges, craggy peaks, cliff walls,
+  // rock faces, ore ledges, cairns and the Frostpeak Pass road. RS.Mountains
+  // owns the terraced elevation profile (hump) that both the terrain mesh
+  // (js/scene3d.js `computeHeight`/`terrainNode`) and the world layout /
+  // colliders (js/world.js `_buildMountains`/`_landmarkClear`) share.
+  // ==========================================================================
+  RS.Mountains = (function () {
+    const FOOT_PAD = 340;        // plateau shelf beyond the ridge GLB footprint
+    const STEP1 = 130;           // upper shoulder drop
+    const BENCH = 60;            // mid bench shelf
+    const STEP2 = 110;           // lower shoulder drop to the foot
+    const LOWER = 0.42;          // bench height as a fraction of the range height
+    const RIDGE_FOOT_R = 184.8;  // mountain_ridge footprint_r (manifest)
+    const PEAK_FOOT_R = 350.6;   // mountain_peak_snow footprint_r (manifest)
+    const PIECE_LEN = 960;       // mountain_ridge authored length
+    const ROAD_CUT = 420;        // hump is cut to zero within this of a road
+    const ROAD_CUT_FADE = 180;   // ...then eases back up over this band
+
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+    // Smooth shoulder: 1 at t=0 easing to 0 at t=1 (cos^2).
+    function shoulder(t) {
+      if (t <= 0) return 1;
+      if (t >= 1) return 0;
+      const a = t * Math.PI * 0.5;
+      return Math.cos(a) * Math.cos(a);
+    }
+
+    // Terraced hump profile: plateau (H) at the foot ring, an upper shoulder
+    // dropping to LOWER*H, a flat bench shelf and a lower shoulder to 0.
+    function humpProfile(H, foot, d) {
+      if (d >= foot + STEP1 + BENCH + STEP2) return 0;
+      if (d <= foot) return H;
+      if (d <= foot + STEP1) return H * LOWER + (H - H * LOWER) * shoulder((d - foot) / STEP1);
+      if (d <= foot + STEP1 + BENCH) return H * LOWER;
+      return H * LOWER * shoulder((d - foot - STEP1 - BENCH) / STEP2);
+    }
+
+    function segDist(x, y, ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const ex = ax + dx * t - x, ey = ay + dy * t - y;
+      return Math.sqrt(ex * ex + ey * ey);
+    }
+
+    function polySegments(pts) {
+      const segs = [];
+      let cum = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l < 1) continue;
+        segs.push({
+          ax: a[0], ay: a[1], bx: b[0], by: b[1], l: l, start: cum,
+          ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l
+        });
+        cum += l;
+      }
+      return { segs: segs, total: cum };
+    }
+
+    function segAt(segs, t) {
+      for (let i = 0; i < segs.length; i++) {
+        if (t >= segs[i].start && t < segs[i].start + segs[i].l) return segs[i];
+      }
+      return segs[segs.length - 1];
+    }
+
+    function pointOnPoly(segs, total, t) {
+      if (t <= 0) return [segs[0].ax, segs[0].ay];
+      if (t >= total) {
+        const s = segs[segs.length - 1];
+        return [s.bx, s.by];
+      }
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (t >= s.start && t < s.start + s.l) {
+          const u = (t - s.start) / s.l;
+          return [s.ax + (s.bx - s.ax) * u, s.ay + (s.by - s.ay) * u];
+        }
+      }
+      const s = segs[segs.length - 1];
+      return [s.bx, s.by];
+    }
+
+    // ---- ranges: tall terraced mountain walls framing the world ------------
+    // Border ranges ring the north/east/west/south rim of Whispering Woods
+    // (snow-dusted across Frostpeak Foothills), with Frostpeak Ridge stepping
+    // up through the highlands toward the summit.
+    const RANGE_DEFS = [
+      { id: 'north_wall', name: 'Frostpeak North Wall', snow: true, H: 300,
+        pts: [[10450, 150], [12400, 110], [14600, 145], [16800, 110], [19000, 155], [21200, 120], [23900, 160]] },
+      { id: 'east_wall', name: 'Sunward East Wall', snow: true, H: 300,
+        pts: [[23900, 160], [23940, 900], [23900, 1800], [23930, 2800], [23900, 3800], [23930, 4700], [23900, 5600], [23940, 6400],
+              [23900, 7000], [23930, 8000], [23900, 9000], [23930, 10000], [23900, 11000], [23930, 12000], [23900, 13000],
+              [23930, 14000], [23900, 15000], [23930, 15700], [23900, 15990]] },
+      { id: 'west_wall', name: 'Westwood Mountain Wall', snow: false, H: 250,
+        pts: [[80, 130], [90, 1800], [80, 3600], [90, 5200], [80, 6800], [90, 8500], [80, 10200], [90, 12000], [80, 13800], [90, 15300], [80, 15880]] },
+      { id: 'south_wall', name: 'Ashen Mountain Wall', snow: false, H: 240,
+        pts: [[80, 15900], [2200, 15985], [4400, 15940], [6600, 15995], [8800, 15950], [11000, 15995], [13200, 15950], [15400, 15995],
+              [17600, 15960], [19800, 15990], [22000, 15950], [23900, 15990]] },
+      { id: 'frostpeak_west', name: 'Frostpeak Ridge', snow: true, H: 370,
+        pts: [[17765, 961], [18494, 661]] },
+    ];
+    const PEAK_DEFS = [
+      { id: 'frostpeak_summit', name: 'Frostpeak Summit', snow: true, H: 490, x: 21400, y: 2050 },
+      { id: 'ember_crag', name: 'Emberpeak Crag', snow: false, H: 520, x: 18500, y: 3200 },
+    ];
+
+    function prepRange(def) {
+      const pp = polySegments(def.pts);
+      const len = pp.total;
+      const n = Math.max(1, Math.ceil(len / PIECE_LEN));
+      const pieceLen = len / n;
+      const pieceScale = pieceLen / PIECE_LEN;
+      const footprintReach = RIDGE_FOOT_R * pieceScale;
+      const foot = footprintReach + FOOT_PAD;
+      const reach = foot + STEP1 + BENCH + STEP2;
+      const pieces = [];
+      for (let k = 0; k < n; k++) {
+        const t0 = k * pieceLen, t1 = (k + 1) * pieceLen;
+        const p0 = pointOnPoly(pp.segs, len, t0);
+        const p1 = pointOnPoly(pp.segs, len, t1);
+        const sMid = segAt(pp.segs, Math.max(0, Math.min(len - 1e-6, (t0 + t1) * 0.5)));
+        const ang = Math.atan2(sMid.uy, sMid.ux);
+        pieces.push({
+          k: k, x: (p0[0] + p1[0]) * 0.5, y: (p0[1] + p1[1]) * 0.5,
+          sx: p0[0], sy: p0[1], ex: p1[0], ey: p1[1],
+          rot: ang, scale: pieceScale
+        });
+      }
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < pp.segs.length; i++) {
+        const s = pp.segs[i];
+        if (s.ax < x0) x0 = s.ax; if (s.bx < x0) x0 = s.bx;
+        if (s.ay < y0) y0 = s.ay; if (s.by < y0) y0 = s.by;
+        if (s.ax > x1) x1 = s.ax; if (s.bx > x1) x1 = s.bx;
+        if (s.ay > y1) y1 = s.ay; if (s.by > y1) y1 = s.by;
+      }
+      return {
+        id: def.id, name: def.name, snow: !!def.snow, H: def.H,
+        pts: def.pts, segs: pp.segs, len: len, n: n,
+        pieceLen: pieceLen, pieceScale: pieceScale,
+        footprintReach: footprintReach, foot: foot, reach: reach,
+        pieces: pieces,
+        bbox: { x0: x0 - reach, y0: y0 - reach, x1: x1 + reach, y1: y1 + reach },
+        model: def.snow ? 'mountains/mountain_ridge_snow' : 'mountains/mountain_ridge'
+      };
+    }
+
+    function prepPeak(def) {
+      const footprintReach = PEAK_FOOT_R;
+      const foot = footprintReach + FOOT_PAD;
+      const reach = foot + STEP1 + BENCH + STEP2;
+      return {
+        id: def.id, name: def.name, snow: !!def.snow, H: def.H,
+        x: def.x, y: def.y, scale: 1,
+        footprintReach: footprintReach, foot: foot, reach: reach,
+        bbox: { x0: def.x - reach, y0: def.y - reach, x1: def.x + reach, y1: def.y + reach },
+        model: def.snow ? 'mountains/mountain_peak_snow' : 'mountains/mountain_peak'
+      };
+    }
+
+    const ranges = RANGE_DEFS.map(prepRange);
+    const peaks = PEAK_DEFS.map(prepPeak);
+
+    // ---- pads: humps are cut to zero around every place the world must stay
+    // flat and navigable (zones, gates, camps, towns, ruins, caves, fields,
+    // creek springs and the mountain pass walls). Attenuation eases from 0 at
+    // `core` to 1 at `core + fade`.
+    const pads = [];
+    function addPad(x, y, core, fade, kind, id) {
+      pads.push({ x: x, y: y, core: core, fade: fade, kind: kind, id: id || null });
+    }
+    (function buildPads() {
+      const zones = RS.ZONES || [];
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        addPad(z.x, z.y, (z.radius || 160) + 80, 300, 'zone', z.id);
+      }
+      addPad(RS.SPAWN.x, RS.SPAWN.y, 520, 360, 'spawn', 'spawn');
+      const sps = RS.SPAWN_POINTS || [];
+      for (let i = 0; i < sps.length; i++) addPad(sps[i].x, sps[i].y, 420, 360, 'spawn', sps[i].id);
+      const camps = RS.MOB_CAMPS || [];
+      for (let i = 0; i < camps.length; i++) addPad(camps[i].x, camps[i].y, (camps[i].radius || 160) + 60, 260, 'camp', camps[i].id);
+      const lairs = RS.BOSS_LAIRS || [];
+      for (let i = 0; i < lairs.length; i++) addPad(lairs[i].x, lairs[i].y, (lairs[i].radius || 160) + 60, 320, 'lair', lairs[i].id);
+      const towns = RS.VILLAGES || [];
+      const townPadR = (RS.TOWN && RS.TOWN.padR) || 1000;
+      for (let i = 0; i < towns.length; i++) addPad(towns[i].x, towns[i].y, townPadR + 60, 400, 'town', towns[i].id);
+      const dgs = RS.DUNGEONS || [];
+      for (let i = 0; i < dgs.length; i++) addPad(dgs[i].x, dgs[i].y, (dgs[i].clearR || 230) + 120, 320, 'dungeon', dgs[i].id);
+      const lms = RS.LANDMARKS || [];
+      for (let i = 0; i < lms.length; i++) addPad(lms[i].x, lms[i].y, (lms[i].clearR || 180) + 80, 260, 'landmark', lms[i].id);
+      const pois = RS.POIS || [];
+      for (let i = 0; i < pois.length; i++) addPad(pois[i].x, pois[i].y, 200, 260, 'poi', pois[i].name);
+      const fields = RS.FIELDS || [];
+      for (let i = 0; i < fields.length; i++) addPad(fields[i].x, fields[i].y, Math.max(fields[i].rx, fields[i].ry) + 120, 260, 'field', fields[i].id);
+      if (RS.STARTER_CAMP) addPad(RS.STARTER_CAMP.x, RS.STARTER_CAMP.y, 220, 260, 'camp', 'starter');
+      const blds = RS.BUILDINGS || [];
+      const TILE = 64;
+      for (let i = 0; i < blds.length; i++) {
+        const b = blds[i];
+        const x0 = b.x0 * TILE, y0 = b.y0 * TILE, x1 = (b.x1 + 1) * TILE, y1 = (b.y1 + 1) * TILE;
+        addPad((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) * 0.5 + 80, 260, 'ruins', b.name);
+      }
+      const creeks = RS.CREEKS || [];
+      for (let i = 0; i < creeks.length; i++) {
+        const pts = creeks[i].points;
+        if (pts && pts.length) addPad(pts[0][0], pts[0][1], 100, 200, 'creek', creeks[i].id);
+      }
+    })();
+
+    function padAtten(x, y) {
+      let a = 1;
+      for (let i = 0; i < pads.length; i++) {
+        const p = pads[i];
+        const lim = p.core + p.fade;
+        const dx = x - p.x, dy = y - p.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= lim * lim) continue;
+        const d = Math.sqrt(d2);
+        if (d <= p.core) return 0;
+        const u = (d - p.core) / p.fade;
+        const s = u * u * (3 - 2 * u);
+        if (s < a) a = s;
+      }
+      return a;
+    }
+
+    // True when no pad's outer fade reaches within `reach` of (x, y).
+    function padClear(x, y, reach) {
+      for (let i = 0; i < pads.length; i++) {
+        const p = pads[i];
+        const lim = p.core + p.fade + reach;
+        const dx = x - p.x, dy = y - p.y;
+        if (dx * dx + dy * dy < lim * lim) return false;
+      }
+      return true;
+    }
+
+    // ---- mountain pass roads, cliff walls, arches, cairns and rock ledges ----
+    // Frostpeak Pass leaves the Reliquary Road at the highland's heart and
+    // winds north between sheer cliff walls, an arched gateway, lookout cairns
+    // with beacon fires, rock faces, ore ledges and mossy plateau shelves up
+    // to Frostpeak Mine.
+    const PASS_DEFS = [
+      {
+        id: 'frostpeak_pass', name: 'Frostpeak Pass',
+        road: [[18100, 1775], [18340, 1620], [18610, 1480], [18910, 1370], [19230, 1310], [19560, 1320],
+               [19870, 1420], [20140, 1620], [20310, 1900], [20360, 2200], [20340, 2480], [20300, 2700], [20300, 3000]],
+        walls: [
+          // The west wall starts one road point past the Reliquary Road junction
+          // so its collider chain stays clear of the lane ribbon, and sits a
+          // little further from the pass lane (offset 205) so the talus and
+          // blocked-centre zone stay outside the road ribbon at bends.
+          { name: 'Frostpeak Pass West Wall', model: 'mountains/cliff_wall', side: 'left', offset: 205, from: 1, to: 5, authLen: 480, footprintR: 110, tint: { color: '#d9d3c3', alpha: 0.16 } },
+          { name: 'Frostpeak Summit Wall', model: 'mountains/cliff_wall_tall', side: 'left', offset: 205, from: 7, to: 10, authLen: 540, footprintR: 130, tint: { color: '#d3dbe3', alpha: 0.18 } },
+        ],
+        arches: [
+          { model: 'mountains/pass_arch', x: 18610, y: 1480, scale: 0.9, rot: null, tint: { color: '#ced5db', alpha: 0.14 } },
+        ],
+        cairns: [
+          { model: 'mountains/pass_cairn', x: 19920, y: 1700, scale: 0.9, glowMul: 1.5 },
+          { model: 'mountains/pass_cairn', x: 20155.6, y: 2326.2, scale: 0.8, glowMul: 1.3 },
+          { model: 'mountains/pass_cairn', x: 21600, y: 2560, scale: 0.85, glowMul: 1.5 },
+        ],
+        rockFaces: [
+          { model: 'mountains/rock_face', x: 19100, y: 1620, scale: 0.8, tint: { color: '#cdd0c6', alpha: 0.12 } },
+          { model: 'mountains/rock_face', x: 19990, y: 2000, scale: 0.9, tint: { color: '#c8ccd2', alpha: 0.12 } },
+          // Outcrop on the mountain bench east of the upper pass, clear of the
+          // Frostpeak Mine trail (the old spot at 20030,2600 crowded that trail).
+          { model: 'mountains/rock_face', x: 20650, y: 2450, scale: 0.75, tint: { color: '#c8ccd2', alpha: 0.12 } },
+        ],
+        oreLedges: [
+          { model: 'mountains/ore_ledge', x: 19950, y: 3150, scale: 0.9 },
+          { model: 'mountains/ore_ledge', x: 20600, y: 2850, scale: 0.85 },
+          { model: 'mountains/ore_ledge', x: 20850, y: 3200, scale: 0.9 },
+        ],
+        plateauLedges: [
+          // Mossy shelf south of the lower pass lane (clear of the Reliquary
+          // Road lane, which passes only ~77 px from the old 18466,1875 spot).
+          { model: 'mountains/plateau_ledge', x: 19386.5, y: 1594.9, scale: 0.85, tint: { color: '#9cc96e', alpha: 0.1 } },
+          { model: 'mountains/plateau_ledge', x: 19679.3, y: 1676.9, scale: 0.85, tint: { color: '#9cc96e', alpha: 0.1 } },
+          // Frost-rimed shelves on the flat summit plateau (490 px up).
+          { model: 'mountains/plateau_ledge', x: 21650, y: 1700, scale: 0.85, tint: { color: '#d7e3ee', alpha: 0.12 } },
+          { model: 'mountains/plateau_ledge', x: 21950, y: 1990, scale: 0.85, tint: { color: '#d7e3ee', alpha: 0.12 } },
+        ],
+      },
+    ];
+
+    // Offset a road polyline sideways by `offset` (miter-joined corners) so a
+    // cliff wall runs parallel to the lane. `side` is the compass side of the
+    // road: 'left' (uy, -ux) or 'right' (-uy, ux).
+    function offsetPolyline(pts, side, offset) {
+      const out = [];
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        let nx = 0, ny = 0;
+        if (i > 0) {
+          const a = pts[i - 1], b = pts[i];
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+          nx += side === 'left' ? uy : -uy;
+          ny += side === 'left' ? -ux : ux;
+        }
+        if (i < n - 1) {
+          const a = pts[i], b = pts[i + 1];
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+          nx += side === 'left' ? uy : -uy;
+          ny += side === 'left' ? -ux : ux;
+        }
+        const nl = Math.hypot(nx, ny) || 1;
+        nx /= nl; ny /= nl;
+        out.push([pts[i][0] + nx * offset, pts[i][1] + ny * offset]);
+      }
+      return out;
+    }
+
+    function nearestOnPoly(pts, x, y) {
+      let best = Infinity, bx = 0, by = 0, ang = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const ax = pts[i][0], ay = pts[i][1], cx = pts[i + 1][0], cy = pts[i + 1][1];
+        const dx = cx - ax, dy = cy - ay;
+        const l2 = dx * dx + dy * dy;
+        let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const px = ax + dx * t, py = ay + dy * t;
+        const d = Math.hypot(px - x, py - y);
+        if (d < best) { best = d; bx = px; by = py; ang = Math.atan2(dy, dx); }
+      }
+      return { x: bx, y: by, d: best, ang: ang };
+    }
+
+    // Yaw that turns a model's front (local -Z) toward the nearest road point.
+    function faceRoadRot(road, x, y) {
+      const q = nearestOnPoly(road, x, y);
+      const dx = q.x - x, dy = q.y - y;
+      const l = Math.hypot(dx, dy) || 1;
+      return Math.atan2(dx / l, -dy / l);
+    }
+
+    function buildPass(def) {
+      const road = def.road;
+      const walls = [];
+      for (let wi = 0; wi < def.walls.length; wi++) {
+        const w = def.walls[wi];
+        const sub = road.slice(w.from, w.to);
+        const poly = offsetPolyline(sub, w.side, w.offset);
+        const pp = polySegments(poly);
+        const n = Math.max(1, Math.ceil(pp.total / w.authLen));
+        const pieceLen = pp.total / n;
+        const scale = pieceLen / w.authLen;
+        const pieces = [];
+        for (let k = 0; k < n; k++) {
+          const t0 = k * pieceLen, t1 = (k + 1) * pieceLen;
+          const p0 = pointOnPoly(pp.segs, pp.total, t0);
+          const p1 = pointOnPoly(pp.segs, pp.total, t1);
+          const sMid = segAt(pp.segs, Math.max(0, Math.min(pp.total - 1e-6, (t0 + t1) * 0.5)));
+          const ang = Math.atan2(sMid.uy, sMid.ux);
+          // Left-side walls face the road on their compass right, so the
+          // model's front (-Z) faces back along the wall heading.
+          const rot = w.side === 'left' ? ang + Math.PI : ang;
+          const cx = (p0[0] + p1[0]) * 0.5, cy = (p0[1] + p1[1]) * 0.5;
+          pieces.push({
+            x: cx, y: cy, sx: p0[0], sy: p0[1], ex: p1[0], ey: p1[1],
+            rot: rot, scale: scale, ang: ang
+          });
+          pads.push({
+            x: cx, y: cy,
+            core: pieceLen / 2 + w.footprintR * scale + 40,
+            fade: 130, kind: 'wall', id: w.name
+          });
+        }
+        walls.push({
+          name: w.name, model: w.model, side: w.side, poly: poly, pieces: pieces,
+          colliderR: w.footprintR * scale, colliderStep: 90, tint: w.tint || null
+        });
+      }
+      const arches = [];
+      for (let i = 0; i < def.arches.length; i++) {
+        const a = def.arches[i];
+        const rot = (a.rot === null || a.rot === undefined) ? nearestOnPoly(road, a.x, a.y).ang : a.rot;
+        const cs = Math.cos(rot), sn = Math.sin(rot);
+        const piers = [];
+        for (let side = -1; side <= 1; side += 2) {
+          piers.push({
+            x: a.x + side * 170 * a.scale * (-sn),
+            y: a.y + side * 170 * a.scale * cs,
+            r: 62 * a.scale * 1.05
+          });
+        }
+        arches.push({ model: a.model, x: a.x, y: a.y, scale: a.scale, rot: rot, piers: piers, tint: a.tint || null });
+      }
+      const cairns = [];
+      for (let i = 0; i < def.cairns.length; i++) {
+        const c = def.cairns[i];
+        cairns.push({
+          model: c.model, x: c.x, y: c.y, scale: c.scale,
+          rot: faceRoadRot(road, c.x, c.y),
+          fireH: 168 * c.scale, glowMul: c.glowMul || 1.4,
+          colliderR: 86 * c.scale * 0.85
+        });
+      }
+      const rockFaces = [];
+      for (let i = 0; i < def.rockFaces.length; i++) {
+        const r = def.rockFaces[i];
+        rockFaces.push({
+          model: r.model, x: r.x, y: r.y, scale: r.scale,
+          rot: faceRoadRot(road, r.x, r.y),
+          colliderR: 184.6 * r.scale * 0.9, tint: r.tint || null
+        });
+      }
+      const oreLedges = [];
+      for (let i = 0; i < def.oreLedges.length; i++) {
+        const o = def.oreLedges[i];
+        oreLedges.push({
+          model: o.model, x: o.x, y: o.y, scale: o.scale,
+          rot: faceRoadRot(road, o.x, o.y),
+          colliderR: 133.2 * o.scale * 0.9, tint: o.tint || null
+        });
+      }
+      const plateauLedges = [];
+      for (let i = 0; i < def.plateauLedges.length; i++) {
+        const p = def.plateauLedges[i];
+        plateauLedges.push({
+          model: p.model, x: p.x, y: p.y, scale: p.scale,
+          rot: 0.35 + i * 1.27,
+          colliderR: 144.7 * p.scale * 0.9, tint: p.tint || null
+        });
+      }
+      return {
+        id: def.id, name: def.name, road: road,
+        walls: walls, arches: arches, cairns: cairns,
+        rockFaces: rockFaces, oreLedges: oreLedges, plateauLedges: plateauLedges
+      };
+    }
+
+    const passes = PASS_DEFS.map(buildPass);
+
+    // ---- elevation queries ---------------------------------------------------
+    const _at = {
+      raw: 0, atten: 0, h: 0, H: 0, snow: false, fid: null, kind: '',
+      dist: 0, foot: 0, footR: 0, reach: 0
+    };
+    function resetAt() {
+      _at.raw = 0; _at.atten = 0; _at.h = 0; _at.H = 0; _at.snow = false;
+      _at.fid = null; _at.kind = ''; _at.dist = 0; _at.foot = 0; _at.footR = 0; _at.reach = 0;
+      return _at;
+    }
+
+    // Dominant mountain hump at (x, y): fills the shared scratch `_at` with
+    // `raw` (hump height before pad attenuation), `atten` (pad factor), `h`
+    // (raw * atten), `H` (range/peak height), `snow`, `fid`, `dist` to the
+    // range axis / peak centre and `footR` (the GLB footprint radius).
+    function at(x, y) {
+      let bestRaw = 0, best = null, bestDist = 0, bestFoot = 0, bestFootR = 0, bestReach = 0, bestKind = '';
+      for (let i = 0; i < ranges.length; i++) {
+        const rg = ranges[i];
+        const bb = rg.bbox;
+        if (x < bb.x0 || x > bb.x1 || y < bb.y0 || y > bb.y1) continue;
+        let dmin = Infinity;
+        for (let k = 0; k < rg.segs.length; k++) {
+          const s = rg.segs[k];
+          const d = segDist(x, y, s.ax, s.ay, s.bx, s.by);
+          if (d < dmin) dmin = d;
+        }
+        if (dmin > rg.reach) continue;
+        const raw = humpProfile(rg.H, rg.foot, dmin);
+        if (raw <= 0) continue;
+        if (raw > bestRaw) {
+          bestRaw = raw; best = rg; bestDist = dmin; bestFoot = rg.foot;
+          bestFootR = rg.footprintReach; bestReach = rg.reach; bestKind = 'range';
+        }
+      }
+      for (let i = 0; i < peaks.length; i++) {
+        const pk = peaks[i];
+        const bb = pk.bbox;
+        if (x < bb.x0 || x > bb.x1 || y < bb.y0 || y > bb.y1) continue;
+        const d = Math.hypot(x - pk.x, y - pk.y);
+        if (d > pk.reach) continue;
+        const raw = humpProfile(pk.H, pk.foot, d);
+        if (raw <= 0) continue;
+        if (raw > bestRaw) {
+          bestRaw = raw; best = pk; bestDist = d; bestFoot = pk.foot;
+          bestFootR = pk.footprintReach * pk.scale; bestReach = pk.reach; bestKind = 'peak';
+        }
+      }
+      if (!best) return resetAt();
+      const att = padAtten(x, y);
+      _at.raw = bestRaw;
+      _at.atten = att;
+      _at.h = bestRaw * att;
+      _at.H = best.H;
+      _at.snow = best.snow;
+      _at.fid = best.id;
+      _at.kind = bestKind;
+      _at.dist = bestDist;
+      _at.foot = bestFoot;
+      _at.footR = bestFootR;
+      _at.reach = bestReach;
+      return _at;
+    }
+
+    // Hump height (0..H) at (x, y), before road-cut damping. Use `at(x, y)`
+    // when the road cut and pad attenuation both matter.
+    function elevation(x, y) {
+      return at(x, y).h;
+    }
+    function rawElevation(x, y) {
+      return at(x, y).raw;
+    }
+
+    return {
+      FOOT_PAD: FOOT_PAD, STEP1: STEP1, BENCH: BENCH, STEP2: STEP2, LOWER: LOWER,
+      ROAD_CUT: ROAD_CUT, ROAD_CUT_FADE: ROAD_CUT_FADE,
+      ranges: ranges, peaks: peaks, passes: passes, pads: pads,
+      at: at, elevation: elevation, rawElevation: rawElevation,
+      padAtten: padAtten, padClear: padClear, humpProfile: humpProfile
+    };
+  })();
+
 })();

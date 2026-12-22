@@ -1106,6 +1106,7 @@
       '  if ( id == 12.0 ) return 0.64;',
       '  if ( id == 15.0 ) return 0.66;',
       '  if ( id == 11.0 ) return 0.80;',
+      '  if ( id == 5.0 ) return 0.60;',
       '  return 1.0;',
       '}',
       'vec2 rsTileUv( vec2 uv, float t ) {',
@@ -1114,7 +1115,7 @@
       '}',
       'float rsGroundMask( float t ) {',
       '  float id = floor( t + 0.5 );',
-      '  return ( id == 0.0 || id == 1.0 || id == 2.0 || id == 8.0 || id == 10.0 || id == 12.0 || id == 15.0 ) ? 1.0 : 0.0;',
+      '  return ( id == 0.0 || id == 1.0 || id == 2.0 || id == 5.0 || id == 8.0 || id == 10.0 || id == 12.0 || id == 15.0 ) ? 1.0 : 0.0;',
       '}',
       // Broad sunlit / shaded colour drift across the world so the ground
       // never reads as a uniform wash.
@@ -1524,6 +1525,11 @@
   const TINT_MOSS = linHex('#6b9745');
   const TINT_WET = linHex('#8a7444');
   const TINT_ROAD = linHex('#a37d4e');
+  // Mountain rock / snow washes: humps read as weathered stone and snow ranges
+  // pick up pale snow-dusted caps (plaster atlas cell used as the snow tile).
+  const MOUNT_ROCK_TINT = linHex('#9a9ea4');
+  const MOUNT_SNOW_TINT = linHex('#e8f2fb');
+  const SNOW_TILE = TILE.plaster;
   // Damp shoreline colour blended over sand/soil just above the waterline.
   const WET_SHORE = linHex('#8f7442');
 
@@ -2040,6 +2046,37 @@
     if (d >= ROAD_RANGE) return 0;
     return 1 - smoothstep((d - ROAD_TOL) / ROAD_BLEND);
   }
+  // Distance to the nearest road sample capped at ROAD_CUT + ROAD_CUT_FADE
+  // (scans a 7x7 block of ROAD_GRID cells). Only called where a mountain
+  // hump actually exists, to cut the hump away from road ribbons.
+  function roadFarDist(x, y) {
+    if (!ROAD_GRID) return 10000;
+    const lim = RS.Mountains.ROAD_CUT + RS.Mountains.ROAD_CUT_FADE;
+    const cx = clamp(Math.floor(x / ROAD_CELL), 0, ROAD_COLS - 1);
+    const cy = clamp(Math.floor(y / ROAD_CELL), 0, ROAD_ROWS - 1);
+    let minD2 = lim * lim;
+    for (let gy = Math.max(0, cy - 3); gy <= Math.min(ROAD_ROWS - 1, cy + 3); gy++) {
+      for (let gx = Math.max(0, cx - 3); gx <= Math.min(ROAD_COLS - 1, cx + 3); gx++) {
+        const cell = ROAD_GRID[gy * ROAD_COLS + gx];
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i += 2) {
+          const dx = cell[i] - x, dy = cell[i + 1] - y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minD2) minD2 = d2;
+        }
+      }
+    }
+    return Math.sqrt(minD2);
+  }
+  function roadHumpDamp(x, y) {
+    if (!RS.Mountains) return 1;
+    const cut = RS.Mountains.ROAD_CUT;
+    const range = cut + RS.Mountains.ROAD_CUT_FADE;
+    const d = roadFarDist(x, y);
+    if (d >= range) return 1;
+    if (d <= cut) return 0;
+    return smoothstep((d - cut) / RS.Mountains.ROAD_CUT_FADE);
+  }
 
   // Pads: ellipse patches built from floorPatches. Pad heights precomputed.
   function padHeightFor(x, y) { return computeBase(x, y) + 0.4; }
@@ -2056,6 +2093,18 @@
     // Road flattening.
     const rw = roadWeight(x, y);
     if (rw > 0) h = h * (1 - rw) + smoothH * rw;
+
+    // Mountain humps: terraced ranges, peaks and their shoulders rise above
+    // the surrounding ground. Pads attenuate the hump to zero; a road cut
+    // (ROAD_CUT wide, fading over ROAD_CUT_FADE) keeps lanes and the pass
+    // road flat where they skirt the foot of a range.
+    if (RS.Mountains) {
+      const mi = RS.Mountains.at(x, y);
+      if (mi.raw > 0.01) {
+        const md = roadHumpDamp(x, y);
+        if (md > 0) h += mi.h * md;
+      }
+    }
 
     // Tributary creek channels: a shallow winding stream sunk into the ground
     // with soft shoulders; dampened under road ribbons so crossings stay flat.
@@ -2366,6 +2415,24 @@
     ovDirt = Math.max(ovDirt, wPines * smoothstep(clamp((n2 - 0.70) / 0.28, 0, 1)) * 0.30);
     ovGrass = Math.max(ovGrass, wShore * smoothstep(clamp((n3 - 0.54) / 0.36, 0, 1)) * 0.62);
 
+    // Mountain rock / snow: humps read as weathered stone on the shoulders and
+    // snow-dusted caps on the snow ranges (Frostpeak North Wall, Frostpeak
+    // Summit, Frostpeak Ridge, Sunward East Wall).
+    let ovSnow = 0;
+    if (RS.Mountains) {
+      const mi = RS.Mountains.at(x, y);
+      if (mi.raw > 0.01) {
+        const md = roadHumpDamp(x, y);
+        if (md > 0) {
+          const mh = mi.h * md;
+          const rel = clamp(mh / mi.H, 0, 1);
+          const rk = 0.42 + 0.52 * smoothstep(clamp((rel - 0.24) / 0.30, 0, 1));
+          ovRock = Math.max(ovRock, rk);
+          if (mi.snow) ovSnow = smoothstep(clamp((rel - 0.50) / 0.34, 0, 1)) * 0.95;
+        }
+      }
+    }
+
     // Tint the blended biome colour with each overlay's earth tone.
     let t = ovDirt * 0.88;
     if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[0][0] * t; g = g * (1 - t) + OVERLAY_TINT[0][1] * t; b = b * (1 - t) + OVERLAY_TINT[0][2] * t; }
@@ -2379,6 +2446,8 @@
     if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[4][0] * t; g = g * (1 - t) + OVERLAY_TINT[4][1] * t; b = b * (1 - t) + OVERLAY_TINT[4][2] * t; }
     t = ovGrass * 0.6;
     if (t > 0) { r = r * (1 - t) + OVERLAY_TINT[5][0] * t; g = g * (1 - t) + OVERLAY_TINT[5][1] * t; b = b * (1 - t) + OVERLAY_TINT[5][2] * t; }
+    t = ovSnow * 0.86;
+    if (t > 0) { r = r * (1 - t) + MOUNT_SNOW_TINT[0] * t; g = g * (1 - t) + MOUNT_SNOW_TINT[1] * t; b = b * (1 - t) + MOUNT_SNOW_TINT[2] * t; }
     // Damp shoreline band: darker wet sand/soil just above the waterline.
     if (wet > 0) {
       const w = wet * 0.74;
@@ -2393,6 +2462,7 @@
     if (ovSand > ovW) { ovW = ovSand; ovT = OVERLAY_TILE[3]; }
     if (ovMoss > ovW) { ovW = ovMoss; ovT = OVERLAY_TILE[4]; }
     if (ovGrass > ovW) { ovW = ovGrass; ovT = OVERLAY_TILE[5]; }
+    if (ovSnow > ovW) { ovW = ovSnow; ovT = SNOW_TILE; }
     if (ovW > altW) { tile2 = ovT; altW = clamp(ovW, 0, 0.92); }
 
     _tn.r = r; _tn.g = g; _tn.b = b;
@@ -13502,7 +13572,24 @@
     'fx/flame': 'fx/flame.glb',
     'fx/meteor': 'fx/meteor.glb',
     'fx/debris': 'fx/debris.glb',
-    'fx/mote': 'fx/mote.glb'
+    'fx/mote': 'fx/mote.glb',
+    // Home-grown mountain models (tools/blender/rs_mountain_models.py;
+    // mountains/mountain_atlas.png + mountain_normal.png). Terraced ranges,
+    // craggy peaks, cliff walls, rock faces, ore ledges, plateau shelves, the
+    // pass arch, lookout cairns and the Frostpeak Pass dressing. Merged with
+    // keepOrigin so the authored footprint origins line up with the world
+    // colliders in js/world.js (`_buildMountains`).
+    'mountains/mountain_peak': 'mountains/mountain_peak.glb',
+    'mountains/mountain_peak_snow': 'mountains/mountain_peak_snow.glb',
+    'mountains/mountain_ridge': 'mountains/mountain_ridge.glb',
+    'mountains/mountain_ridge_snow': 'mountains/mountain_ridge_snow.glb',
+    'mountains/cliff_wall': 'mountains/cliff_wall.glb',
+    'mountains/cliff_wall_tall': 'mountains/cliff_wall_tall.glb',
+    'mountains/rock_face': 'mountains/rock_face.glb',
+    'mountains/pass_arch': 'mountains/pass_arch.glb',
+    'mountains/pass_cairn': 'mountains/pass_cairn.glb',
+    'mountains/ore_ledge': 'mountains/ore_ledge.glb',
+    'mountains/plateau_ledge': 'mountains/plateau_ledge.glb'
   };
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
@@ -13607,7 +13694,25 @@
     'dungeons/rune_sigil':        { model: 'dungeons/rune_sigil',        fallback: null },
     'dungeons/moss_clump':        { model: 'dungeons/moss_clump',        fallback: null },
     'dungeons/puddle':            { model: 'dungeons/puddle',            fallback: null },
-    'dungeons/pebble_cluster':    { model: 'dungeons/pebble_cluster',    fallback: null }
+    'dungeons/pebble_cluster':    { model: 'dungeons/pebble_cluster',    fallback: null },
+    // Home-grown mountain models (tools/blender/rs_mountain_models.py, merged
+    // with keepOrigin). Ranges are chained ridge pieces authored along local
+    // +X (0..960), so `origin: [-480, 0]` puts the piece start at the instance
+    // origin and the crest at the midpoint; cliff walls span local 0..480 /
+    // 0..540 with their front skirt on local -Z, `origin` puts the wall start
+    // at the instance origin. Peaks, rock faces, ore ledges, plateau shelves,
+    // the pass arch and cairns keep their authored origins.
+    'mountains/mountain_ridge':      { model: 'mountains/mountain_ridge',      origin: [-480, 0] },
+    'mountains/mountain_ridge_snow': { model: 'mountains/mountain_ridge_snow', origin: [-480, 0] },
+    'mountains/mountain_peak':       { model: 'mountains/mountain_peak' },
+    'mountains/mountain_peak_snow':  { model: 'mountains/mountain_peak_snow' },
+    'mountains/cliff_wall':          { model: 'mountains/cliff_wall',          origin: [-240, 0] },
+    'mountains/cliff_wall_tall':     { model: 'mountains/cliff_wall_tall',     origin: [-270, 0] },
+    'mountains/rock_face':           { model: 'mountains/rock_face' },
+    'mountains/pass_arch':           { model: 'mountains/pass_arch' },
+    'mountains/pass_cairn':          { model: 'mountains/pass_cairn' },
+    'mountains/ore_ledge':           { model: 'mountains/ore_ledge' },
+    'mountains/plateau_ledge':       { model: 'mountains/plateau_ledge' }
   };
 
   // Container dyn meshes -> home-grown container models (props/* keep their
@@ -14007,7 +14112,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;
