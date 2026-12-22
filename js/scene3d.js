@@ -13803,6 +13803,11 @@
     'props/cave_mouth': 'props/cave_mouth.glb',
     'props/crypt_entrance': 'props/crypt_entrance.glb',
     'props/mine_entrance': 'props/mine_entrance.glb',
+    'props/wild_ruin_tower': 'props/wild_ruin_tower.glb',
+    'props/wild_bone_altar': 'props/wild_bone_altar.glb',
+    'props/wild_obelisk': 'props/wild_obelisk.glb',
+    'props/wild_dead_tree': 'props/wild_dead_tree.glb',
+    'props/wild_border_pillar': 'props/wild_border_pillar.glb',
     'props/chest': 'props/chest.glb',
     'props/chest_lid': 'props/chest_lid.glb',
     'props/chest_chain': 'props/chest_chain.glb',
@@ -14084,6 +14089,12 @@
     'props/cave-mouth':          { model: 'props/cave_mouth' },
     'props/crypt-entrance':      { model: 'props/crypt_entrance' },
     'props/mine-entrance':       { model: 'props/mine_entrance' },
+    // Home-grown AAA OSRS Wilderness ruins & props (tools/blender/rs_wilderness_models.py)
+    'props/wild-ruin-tower':     { model: 'props/wild_ruin_tower',    fallback: 'props/lookout-ruin' },
+    'props/wild-bone-altar':     { model: 'props/wild_bone_altar',    fallback: 'props/shrine' },
+    'props/wild-obelisk':        { model: 'props/wild_obelisk',       fallback: 'props/ruin-pillar-tall' },
+    'props/wild-dead-tree':      { model: 'props/wild_dead_tree',     sway: { start: 0.46, amp: 9 }, canopy: { y: 0.84, r: 1.32 }, fallback: 'props/tree-dead' },
+    'props/wild-border-pillar':  { model: 'props/wild_border_pillar', fallback: 'props/ruin-pillar-short' },
     // Home-grown dungeon interior models (tools/blender/rs_dungeon_models.py,
     // merged with keepOrigin so authored bases sit on the floor and wall
     // fronts/arches stay in place). `fallback` names the hand-built GEO key
@@ -15121,7 +15132,30 @@
       const byKey = {};
       for (let i = 0; i < list.length; i++) {
         const p = list[i];
-        const gkey = (p.key === 'props/tree-dead' && p.giant) ? 'props/tree-dead-giant' : p.key;
+        let gkey = (p.key === 'props/tree-dead' && p.giant) ? 'props/tree-dead-giant' : p.key;
+        if (!world.isDungeon) {
+          const regionId = world.region && world.region.id ? world.region.id : '';
+          const isDarkRegion = (regionId === 'foundry' || regionId === 'crypts');
+          const bio = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(p.x, p.y) : null;
+          const isNorthWild = (p.y < 5200) || (bio && (bio.id === 'highlands' || bio.id === 'mirebog')) || isDarkRegion;
+          const isBorderBand = (p.y >= 4600 && p.y <= 5600) || isDarkRegion;
+          if (isNorthWild) {
+            if (gkey === 'props/lookout-ruin' || (gkey === 'props/watchtower' && (p.y < 4600 || isDarkRegion))) {
+              gkey = 'props/wild-ruin-tower';
+            } else if (gkey === 'props/shrine') {
+              gkey = 'props/wild-bone-altar';
+            } else if (gkey === 'props/ruin-pillar-tall' && hash(Math.floor(p.x), Math.floor(p.y), 91) < 0.55) {
+              gkey = 'props/wild-obelisk';
+            } else if (gkey === 'props/tree-dead' && hash(Math.floor(p.x), Math.floor(p.y), 93) < 0.65) {
+              gkey = 'props/wild-dead-tree';
+            } else if (gkey === 'props/ruin-pillar-short' && hash(Math.floor(p.x), Math.floor(p.y), 97) < 0.55) {
+              gkey = 'props/wild-border-pillar';
+            }
+          }
+          if (gkey === 'props/signpost' && isBorderBand && hash(Math.floor(p.x), Math.floor(p.y), 99) < 0.60) {
+            gkey = 'props/wild-border-pillar';
+          }
+        }
         if (!byKey[gkey]) byKey[gkey] = [];
         byKey[gkey].push(p);
       }
@@ -15151,7 +15185,7 @@
           const h = p.fixedY !== undefined ? p.fixedY : this.meshHeightRaw(x, z);
           let ry;
           const isWall = p.ruinWall || (key.indexOf('ruin-wall') !== -1);
-          const isPillar = key.indexOf('ruin-pillar') !== -1;
+          const isPillar = key.indexOf('ruin-pillar') !== -1 || key === 'props/wild-obelisk' || key === 'props/wild-border-pillar';
           const isBoulder = key.indexOf('boulder') !== -1;
           if (isWall) ry = -(p.rot || 0) + (p.flip ? Math.PI : 0);
           else if (isPillar) ry = -(p.rot || 0) + hash(Math.floor(x), Math.floor(z), 7) * 0.5 - 0.25;
