@@ -789,8 +789,15 @@
         BOUNDS.ditchY >= cy - halfH && BOUNDS.minY <= cy + halfH) {
       const sy = Math.max(BOUNDS.minY, cy - halfH);
       const ey = Math.min(BOUNDS.ditchY, cy + halfH);
-      ctx.fillStyle = 'rgba(20, 10, 12, 0.72)';
-      ctx.fillRect(BOUNDS.minX - 9, sy, 18, ey - sy);
+      // No dark filled band here: painted straight down the 2D overlay it read
+      // as a solid black vertical seam through Highstone Keep (x ~13300).
+      // A soft red glow keeps the border readable without the black stripe.
+      const wg = ctx.createLinearGradient(BOUNDS.minX - 14, 0, BOUNDS.minX + 14, 0);
+      wg.addColorStop(0, 'rgba(255, 86, 64, 0)');
+      wg.addColorStop(0.5, 'rgba(255, 86, 64, 0.16)');
+      wg.addColorStop(1, 'rgba(255, 86, 64, 0)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(BOUNDS.minX - 14, sy, 28, ey - sy);
       ctx.strokeStyle = 'rgba(255, 86, 64, 0.68)';
       ctx.lineWidth = 2.5;
       ctx.setLineDash([14, 10]);

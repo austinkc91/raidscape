@@ -929,7 +929,11 @@
     // 4. OSRS-Style Level-Up Message Box: concise 2-line compact layout
     //    ("MAGIC LEVEL 15!" + "Unlocked: Fire Wave") inside an opaque,
     //    gold-bordered box that always fits 844x390 landscape.
-    if (osrsMsg) {
+    // The DOM #levelup-banner already shows this same sentence; drawing the
+    // canvas box as well duplicated it across the spell bar. Only fall back to
+    // the canvas box when the DOM banner is absent.
+    const domLevelBanner = typeof document !== 'undefined' ? document.getElementById('levelup-banner') : null;
+    if (osrsMsg && !domLevelBanner) {
       const m = osrsMsg;
       const alpha = m.t < 0.2 ? (m.t / 0.2) : (m.t > m.dur - 0.55 ? Math.max(0, (m.dur - m.t) / 0.55) : 1);
       const line1 = m.compactTitle || m.title;

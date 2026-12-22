@@ -6973,6 +6973,11 @@ body.touch-ui .shop-cats .filter-chip{
   border-color:rgba(255,209,102,.6);color:#ffd166;
 }
 .lv-hud-btn:active{transform:scale(.95)}
+/* Keep the LBL / ALL / PING quick strip from crowding into neighbouring
+   top-bar text: buttons never shrink or wrap their labels, and the strip
+   stays clear of the minimap and clock. */
+.lv-hud-strip{flex-wrap:nowrap;gap:5px;margin-top:6px;position:relative;z-index:3}
+.lv-hud-btn{flex:0 0 auto;white-space:nowrap;letter-spacing:.04em;min-width:30px;text-align:center}
 
 /* World Map Atlas Ping Toolbar */
 .lv-atlas-bar{
