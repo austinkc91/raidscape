@@ -293,6 +293,7 @@
   'js/wilderness.js',
     'js/raiders.js',
   'js/mounts.js',
+    'js/gravestone.js',
     'js/front.js',
     'js/main.js',
     UPDATE_SRC,

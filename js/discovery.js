@@ -1228,6 +1228,9 @@
     if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
       RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
+    if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w) {
+      RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
+    }
 
     // Player position arrow when the atlas is opened during a raid. Drawn last
     // so the raider's position always reads on top of every marker/label.

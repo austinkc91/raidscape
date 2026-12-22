@@ -1,0 +1,1128 @@
+// Raidscape — Death gravestone recovery & upgradable Safe Pouch (insurance).
+// On raid death outside the Wilderness/Sanctum, unprotected carried items are
+// held in a timed gravestone that persists across raid entries. Re-enter the
+// same region to race back and reclaim your gear before the timer expires or
+// rival AI Grave Raiders plunder it (slay a Grave Raider to recover stolen items).
+// Safe Pouch (1-3 upgradable slots) always protects pinned / highest-value items
+// and returns them straight to your Home Base bank on any death.
+(function () {
+  const RS = window.RS = window.RS || {};
+  const U = RS.U || {
+    clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); },
+  };
+  const TAU = Math.PI * 2;
+
+  const GRAVE_DURATION_MS = 10 * 60 * 1000; // 10 minutes real-time countdown
+  const RAIDER_LOOT_TIME = 4.5;             // seconds for a rival raider to steal 1 stack
+  const RAIDER_LOOT_RANGE = 58;             // px from gravestone to channel looting
+  const RAIDER_ATTRACT_RANGE = 380;         // nearby hostile raiders drawn to gravestone
+  const RAIDER_PLAYER_AGGRO = 170;          // raiders switch to player if player closes in
+
+  const POUCH_TIERS = [
+    { level: 1, slots: 1, name: 'Leather Safe Pouch',     cost: 0,   desc: 'Protects 1 item slot on every death (even in Wilderness).' },
+    { level: 2, slots: 2, name: 'Reinforced Safe Pouch',  cost: 250, desc: 'Protects 2 item slots on every death.' },
+    { level: 3, slots: 3, name: 'Runed Arcane Pouch',     cost: 900, desc: 'Protects 3 item slots on every death.' },
+  ];
+
+  // Runtime state for the active raid session
+  const rt = {
+    active: false,
+    world: null,
+    player: null,
+    combat: null,
+    lootSys: null,
+    raid: null,
+    regionId: 'isle',
+    container: null,
+    raiders: [],
+    hudEl: null,
+    underAttack: false,
+    lastAlertT: -99,
+    elapsed: 0,
+    homeTimer: null,
+  };
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtTimer(ms) {
+    const s = Math.max(0, Math.ceil((ms || 0) / 1000));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function bearingLabel(dx, dy) {
+    const a = Math.atan2(dy, dx);
+    const dirs = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+    const idx = Math.round(((a / TAU) + 1) * 8) % 8;
+    return dirs[idx];
+  }
+
+  function fmtVal(gp) {
+    if (RS.Items && RS.Items.fmtValue) return RS.Items.fmtValue(gp || 0);
+    return Math.round(gp || 0) + ' gp';
+  }
+
+  // -------------------------------------------------------------- Safe Pouch
+  function getPouchState() {
+    if (RS.Save && RS.Save.getSafePouch) return RS.Save.getSafePouch();
+    return { level: 1, slots: 1, pinned: [] };
+  }
+
+  function getPouchTier(level) {
+    const lv = U.clamp(Math.floor(level || getPouchState().level || 1), 1, POUCH_TIERS.length);
+    return POUCH_TIERS[lv - 1];
+  }
+
+  function getNextPouchTier() {
+    const cur = getPouchState();
+    const lv = U.clamp(Math.floor(cur.level || 1), 1, POUCH_TIERS.length);
+    return lv < POUCH_TIERS.length ? POUCH_TIERS[lv] : null;
+  }
+
+  function canUpgradePouch() {
+    const next = getNextPouchTier();
+    if (!next || !RS.Save) return false;
+    const coins = RS.Save.stashCount ? RS.Save.stashCount('coins') : 0;
+    return coins >= next.cost;
+  }
+
+  function upgradePouch() {
+    const next = getNextPouchTier();
+    if (!next || !RS.Save) return { ok: false, reason: 'Already at max Safe Pouch tier.' };
+    const coins = RS.Save.stashCount ? RS.Save.stashCount('coins') : 0;
+    if (coins < next.cost) {
+      return { ok: false, reason: 'Need ' + fmtVal(next.cost) + ' (have ' + fmtVal(coins) + ').' };
+    }
+    if (RS.Save.removeFromStash) RS.Save.removeFromStash('coins', next.cost);
+    if (RS.Save.setSafePouchLevel) RS.Save.setSafePouchLevel(next.level);
+    if (RS.Audio && RS.Audio.equip) RS.Audio.equip();
+    return { ok: true, tier: next };
+  }
+
+  function isPinnedSlot(slotKey) {
+    if (!slotKey) return false;
+    const p = getPouchState();
+    return Array.isArray(p.pinned) && p.pinned.indexOf(slotKey) >= 0;
+  }
+
+  function togglePinSlot(slotKey) {
+    if (!slotKey || !RS.Save || !RS.Save.setSafePouchPinned) return false;
+    const p = getPouchState();
+    const cap = U.clamp(p.slots || 1, 1, 3);
+    const list = Array.isArray(p.pinned) ? p.pinned.slice() : [];
+    const idx = list.indexOf(slotKey);
+    if (idx >= 0) {
+      list.splice(idx, 1);
+      RS.Save.setSafePouchPinned(list);
+      return false;
+    }
+    while (list.length >= cap) list.shift();
+    list.push(slotKey);
+    RS.Save.setSafePouchPinned(list);
+    return true;
+  }
+
+  // Compute which items in a Home Base loadout are currently protected by Safe Pouch.
+  function getProtectedLoadoutSummary(lo) {
+    const p = getPouchState();
+    const cap = U.clamp(p.slots || 1, 1, 3);
+    const pinned = Array.isArray(p.pinned) ? p.pinned : [];
+    const candidates = [];
+
+    if (lo && lo.gear) {
+      const keys = Object.keys(lo.gear);
+      for (let i = 0; i < keys.length; i++) {
+        const slot = keys[i];
+        const id = lo.gear[slot];
+        if (!id || !RS.ITEMS || !RS.ITEMS[id]) continue;
+        const def = RS.ITEMS[id];
+        const count = slot === 'ammo' ? Math.max(1, lo.ammoCount || 1) : 1;
+        candidates.push({
+          slot: slot,
+          id: id,
+          name: def.name,
+          rarity: def.rarity || 'common',
+          count: count,
+          value: (def.value || 0) * count,
+          pinned: pinned.indexOf(slot) >= 0,
+        });
+      }
+    }
+    if (lo && Array.isArray(lo.meds)) {
+      for (let i = 0; i < lo.meds.length; i++) {
+        const id = lo.meds[i];
+        if (!id || !RS.ITEMS || !RS.ITEMS[id]) continue;
+        const def = RS.ITEMS[id];
+        const sk = 'med' + i;
+        candidates.push({
+          slot: sk,
+          id: id,
+          name: def.name,
+          rarity: def.rarity || 'common',
+          count: 1,
+          value: def.value || 0,
+          pinned: pinned.indexOf(sk) >= 0,
+        });
+      }
+    }
+
+    const chosen = [];
+    const chosenSlots = {};
+    // 1. User-pinned slots first
+    for (let i = 0; i < candidates.length && chosen.length < cap; i++) {
+      if (candidates[i].pinned) {
+        chosen.push(candidates[i]);
+        chosenSlots[candidates[i].slot] = 'pinned';
+      }
+    }
+    // 2. Remaining capacity auto-protects highest-value items
+    if (chosen.length < cap) {
+      const rest = candidates.filter(function (c) { return !chosenSlots[c.slot]; });
+      rest.sort(function (a, b) { return b.value - a.value; });
+      for (let i = 0; i < rest.length && chosen.length < cap; i++) {
+        chosen.push(rest[i]);
+        chosenSlots[rest[i].slot] = 'auto';
+      }
+    }
+
+    let totalValue = 0;
+    for (let i = 0; i < candidates.length; i++) totalValue += candidates[i].value;
+    let protectedValue = 0;
+    for (let i = 0; i < chosen.length; i++) protectedValue += chosen[i].value;
+
+    return {
+      slots: cap,
+      level: p.level || 1,
+      tier: getPouchTier(p.level),
+      nextTier: getNextPouchTier(),
+      pinned: pinned.slice(),
+      chosen: chosen,
+      chosenSlots: chosenSlots,
+      protectedValue: protectedValue,
+      totalValue: totalValue,
+      riskValue: Math.max(0, totalValue - protectedValue),
+    };
+  }
+
+  // Partition an active raid inventory into Safe Pouch protected vs unprotected.
+  function resolveProtectedOnDeath(inv) {
+    const p = getPouchState();
+    const cap = U.clamp(p.slots || 1, 1, 3);
+    const pinned = Array.isArray(p.pinned) ? p.pinned : [];
+    const entries = [];
+
+    if (inv && inv.gearIds) {
+      const gKeys = Object.keys(inv.gearIds);
+      for (let i = 0; i < gKeys.length; i++) {
+        const slot = gKeys[i];
+        const id = inv.gearIds[slot];
+        if (!id || !RS.ITEMS || !RS.ITEMS[id]) continue;
+        const def = RS.ITEMS[id];
+        const count = slot === 'ammo' ? Math.max(1, inv.ammoCount || 1) : 1;
+        entries.push({
+          source: 'gear',
+          slot: slot,
+          id: id,
+          count: count,
+          value: (def.value || 0) * count,
+          pinned: pinned.indexOf(slot) >= 0,
+        });
+      }
+    }
+    if (inv && Array.isArray(inv.consumables)) {
+      for (let i = 0; i < inv.consumables.length; i++) {
+        const st = inv.consumables[i];
+        if (!st || !st.id || st.count <= 0 || !RS.ITEMS || !RS.ITEMS[st.id]) continue;
+        const def = RS.ITEMS[st.id];
+        const sk = 'med' + i;
+        entries.push({
+          source: 'consumable',
+          slot: sk,
+          id: st.id,
+          count: st.count,
+          value: (def.value || 0) * st.count,
+          pinned: pinned.indexOf(sk) >= 0,
+        });
+      }
+    }
+    if (inv && Array.isArray(inv.items)) {
+      for (let i = 0; i < inv.items.length; i++) {
+        const st = inv.items[i];
+        if (!st || !st.id || st.count <= 0 || !RS.ITEMS || !RS.ITEMS[st.id]) continue;
+        const def = RS.ITEMS[st.id];
+        entries.push({
+          source: 'pack',
+          slot: null,
+          id: st.id,
+          count: st.count,
+          value: (def.value || 0) * st.count,
+          pinned: false,
+        });
+      }
+    }
+
+    const picked = new Array(entries.length);
+    let keptCount = 0;
+    // 1. Pinned loadout slots first
+    for (let i = 0; i < entries.length && keptCount < cap; i++) {
+      if (entries[i].pinned) {
+        picked[i] = true;
+        keptCount++;
+      }
+    }
+    // 2. Auto-protect highest-value remaining stacks for any remaining slots
+    if (keptCount < cap) {
+      const idxs = [];
+      for (let i = 0; i < entries.length; i++) if (!picked[i]) idxs.push(i);
+      idxs.sort(function (a, b) { return entries[b].value - entries[a].value; });
+      for (let k = 0; k < idxs.length && keptCount < cap; k++) {
+        picked[idxs[k]] = true;
+        keptCount++;
+      }
+    }
+
+    const protectedStacks = [];
+    const unprotectedStacks = [];
+    const protectedItemized = [];
+    const unprotectedPack = [];
+    const unprotectedGear = [];
+    let protectedValue = 0;
+    let unprotectedValue = 0;
+
+    function mergeInto(list, id, count) {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].id === id) { list[i].count += count; return; }
+      }
+      list.push({ id: id, count: count });
+    }
+
+    function toItemized(entry) {
+      const def = RS.ITEMS[entry.id];
+      return {
+        id: entry.id,
+        name: def ? def.name : entry.id,
+        rarity: def ? def.rarity : 'common',
+        count: entry.count,
+        value: entry.value,
+      };
+    }
+
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (picked[i]) {
+        mergeInto(protectedStacks, e.id, e.count);
+        protectedItemized.push(toItemized(e));
+        protectedValue += e.value;
+      } else {
+        mergeInto(unprotectedStacks, e.id, e.count);
+        unprotectedValue += e.value;
+        if (e.source === 'gear') unprotectedGear.push(toItemized(e));
+        else unprotectedPack.push(toItemized(e));
+      }
+    }
+
+    protectedItemized.sort(function (a, b) { return b.value - a.value; });
+    unprotectedGear.sort(function (a, b) { return b.value - a.value; });
+    unprotectedPack.sort(function (a, b) { return b.value - a.value; });
+
+    return {
+      slots: cap,
+      protectedStacks: protectedStacks,
+      unprotectedStacks: unprotectedStacks,
+      protectedItemized: protectedItemized,
+      unprotectedPack: unprotectedPack,
+      unprotectedGear: unprotectedGear,
+      protectedValue: protectedValue,
+      unprotectedValue: unprotectedValue,
+    };
+  }
+
+  // -------------------------------------------------------------- Wilderness
+  function isWildernessDeath(ctx) {
+    const world = ctx && ctx.world;
+    const player = ctx && ctx.player;
+    const regionId = (ctx && ctx.regionId) || 'isle';
+
+    if (world && world.isDungeon) {
+      return { isWilderness: true, reason: 'Dungeon Sanctum (Wilderness rules) — no gravestone' };
+    }
+    if (regionId === 'crypts' || /wild/i.test(regionId)) {
+      return { isWilderness: true, reason: 'Wilderness Raid (' + (ctx.regionName || 'Sunken Crypts') + ') — no gravestone' };
+    }
+    if (player && world && RS.Regions) {
+      const b = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
+      if (b && (/wild/i.test(b.id || '') || /wild/i.test(b.name || ''))) {
+        return { isWilderness: true, reason: b.name + ' (Wilderness) — no gravestone' };
+      }
+      if (RS.Regions.tierForPoint) {
+        const ti = RS.Regions.tierForPoint(player.x, player.y, world);
+        if (ti && ti.tier >= 4) {
+          return { isWilderness: true, reason: 'Tier 4 Sanctum (Wilderness) — no gravestone' };
+        }
+      }
+    }
+    return { isWilderness: false, reason: '' };
+  }
+
+  // -------------------------------------------------------------- Gravestone data
+  function getActiveGravestone() {
+    if (!RS.Save || !RS.Save.getGravestone) return null;
+    const g = RS.Save.getGravestone();
+    if (!g) return null;
+    if (!g.items || !g.items.length || !g.expiresAt || g.expiresAt <= Date.now()) {
+      RS.Save.clearGravestone();
+      return null;
+    }
+    return g;
+  }
+
+  function calcStacksValue(items) {
+    let v = 0;
+    if (!Array.isArray(items) || !RS.ITEMS) return 0;
+    for (let i = 0; i < items.length; i++) {
+      const d = RS.ITEMS[items[i].id];
+      if (d) v += (d.value || 0) * (items[i].count || 1);
+    }
+    return v;
+  }
+
+  // Called from js/main.js finishRaid() right after lootSys.lose() on KIA/MIA.
+  function onRaidLoss(outcome, summary, ctx) {
+    if (!summary || !ctx || !ctx.lootSys || !ctx.lootSys.inv) return;
+    const res = resolveProtectedOnDeath(ctx.lootSys.inv);
+
+    // 1. Safe Pouch items are always returned immediately to Home Base bank.
+    if (res.protectedStacks.length && RS.Save && RS.Save.addToStash) {
+      RS.Save.addToStash(res.protectedStacks, true);
+    }
+    summary.protected = res.protectedItemized;
+    summary.protectedValue = res.protectedValue;
+    summary.pouchSlots = res.slots;
+    summary.lost = res.unprotectedPack;
+    summary.gearLost = res.unprotectedGear;
+    summary.value = res.unprotectedValue;
+
+    // 2. Gravestone creation on KIA death outside Wilderness.
+    const wild = isWildernessDeath(ctx);
+    const p = ctx.player;
+    const world = ctx.world;
+
+    if (outcome === 'killed' && !wild.isWilderness && res.unprotectedStacks.length > 0 && p && world) {
+      const biome = world.biomeAt ? world.biomeAt(p.x, p.y) : null;
+      const now = Date.now();
+      const grave = {
+        x: Math.round(U.clamp(p.x, 120, (world.w || 3200) - 120)),
+        y: Math.round(U.clamp(p.y, 120, (world.h || 2432) - 120)),
+        regionId: ctx.regionId || 'isle',
+        regionName: ctx.regionName || 'The Ransacked Isle',
+        zoneName: (biome && biome.name) || ctx.regionName || 'Overworld',
+        items: res.unprotectedStacks,
+        value: res.unprotectedValue,
+        createdAt: now,
+        expiresAt: now + GRAVE_DURATION_MS,
+        lootedCount: 0,
+      };
+      if (RS.Save && RS.Save.setGravestone) RS.Save.setGravestone(grave);
+      summary.gravestone = {
+        active: true,
+        skippedWilderness: false,
+        x: grave.x,
+        y: grave.y,
+        regionId: grave.regionId,
+        regionName: grave.regionName,
+        zoneName: grave.zoneName,
+        value: grave.value,
+        itemCount: grave.items.length,
+        expiresAt: grave.expiresAt,
+      };
+    } else if (outcome === 'killed' && wild.isWilderness) {
+      summary.gravestone = {
+        active: false,
+        skippedWilderness: true,
+        reason: wild.reason,
+      };
+    } else {
+      summary.gravestone = {
+        active: false,
+        skippedWilderness: false,
+        reason: outcome === 'mia' ? 'Raid timer expired (MIA) — no gravestone placed' : '',
+      };
+    }
+  }
+
+  // -------------------------------------------------------------- HUD Pill
+  function ensureHudEl() {
+    if (rt.hudEl && rt.hudEl.parentNode) return rt.hudEl;
+    const host = document.getElementById('hud-buffs') || document.getElementById('hud');
+    if (!host) return null;
+    let el = document.getElementById('hud-gravestone');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'hud-gravestone';
+      el.className = 'hud-gravestone hidden';
+      el.setAttribute('aria-live', 'polite');
+      host.insertBefore(el, host.firstChild);
+    }
+    rt.hudEl = el;
+    return el;
+  }
+
+  function hideHud() {
+    if (rt.hudEl) rt.hudEl.classList.add('hidden');
+  }
+
+  function updateHud(grave) {
+    const el = ensureHudEl();
+    if (!el) return;
+    if (!grave) {
+      el.classList.add('hidden');
+      return;
+    }
+    const rem = Math.max(0, grave.expiresAt - Date.now());
+    const urgent = rem <= 120000;
+    const sameRegion = !rt.world || (!rt.world.isDungeon && grave.regionId === rt.regionId);
+    let locTxt = '';
+    if (sameRegion && rt.player) {
+      const dx = grave.x - rt.player.x;
+      const dy = grave.y - rt.player.y;
+      const distM = Math.max(1, Math.round(Math.hypot(dx, dy) / 14));
+      locTxt = distM + 'm ' + bearingLabel(dx, dy);
+    } else {
+      locTxt = grave.regionName || grave.regionId;
+    }
+    const cnt = grave.items ? grave.items.length : 0;
+    el.classList.remove('hidden');
+    el.classList.toggle('urgent', urgent);
+    el.classList.toggle('attack', !!rt.underAttack);
+    el.innerHTML =
+      '<span class="hg-ico" aria-hidden="true">✟</span>' +
+      '<span class="hg-main">' +
+        '<strong>GRAVE ' + fmtTimer(rem) + '</strong>' +
+        '<em>' + (rt.underAttack ? '⚠ RAIDER LOOTING! · ' : '') + escHtml(locTxt) + ' · ' + cnt + (cnt === 1 ? ' stack' : ' stacks') + '</em>' +
+      '</span>';
+  }
+
+  function showBanner(msg, tone) {
+    if (RS.WorldLife && RS.WorldLife.showBanner) {
+      RS.WorldLife.showBanner(msg, tone || 'warn');
+    } else if (RS.Render && rt.player) {
+      const col = tone === 'danger' ? '#ff6b5a' : (tone === 'good' ? '#7be3ff' : '#ffd166');
+      RS.Render.spawnFloat(msg, rt.player.x, rt.player.y - 44, col, 14);
+    }
+  }
+
+  // -------------------------------------------------------------- Raid Lifecycle
+  function spawnGraveRaiders(grave) {
+    rt.raiders = [];
+    if (!rt.combat || !rt.combat.spawnSpecialEnemy || !rt.world) return;
+    const count = grave.items.length >= 4 ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const ang = (i * Math.PI) + Math.random() * 1.4;
+      const dist = 360 + Math.random() * 160;
+      const rx = U.clamp(grave.x + Math.cos(ang) * dist, 120, (rt.world.w || 3200) - 120);
+      const ry = U.clamp(grave.y + Math.sin(ang) * dist, 120, (rt.world.h || 2432) - 120);
+      const en = rt.combat.spawnSpecialEnemy('raider', rx, ry, {
+        name: 'Grave Raider',
+        speedMul: 0.94,
+        lootTier: 2,
+      });
+      if (en) {
+        en._isGraveRaider = true;
+        en._graveLootT = 0;
+        en._graveLooting = false;
+        rt.raiders.push(en);
+      }
+    }
+  }
+
+  function removeContainer() {
+    if (!rt.container || !rt.lootSys || !rt.lootSys.containers) return;
+    const idx = rt.lootSys.containers.indexOf(rt.container);
+    if (idx >= 0) rt.lootSys.containers.splice(idx, 1);
+    rt.container = null;
+  }
+
+  function startRaid(ctx) {
+    rt.active = true;
+    rt.world = ctx && ctx.world || null;
+    rt.player = ctx && ctx.player || null;
+    rt.combat = ctx && ctx.combat || null;
+    rt.lootSys = ctx && ctx.lootSys || null;
+    rt.raid = ctx && ctx.raid || null;
+    rt.regionId = (ctx && ctx.raid && ctx.raid.region && ctx.raid.region.id) || (ctx && ctx.regionId) || 'isle';
+    rt.container = null;
+    rt.raiders = [];
+    rt.underAttack = false;
+    rt.lastAlertT = -99;
+    rt.elapsed = 0;
+
+    const grave = getActiveGravestone();
+    if (!grave) {
+      hideHud();
+      return;
+    }
+
+    if (rt.world && !rt.world.isDungeon && grave.regionId === rt.regionId && rt.lootSys) {
+      const gx = U.clamp(grave.x, 100, (rt.world.w || 3200) - 100);
+      const gy = U.clamp(grave.y, 100, (rt.world.h || 2432) - 100);
+      const c = {
+        type: 'bag',
+        isGravestone: true,
+        name: 'Your Gravestone',
+        icon: 'skull',
+        x: gx,
+        y: gy,
+        w: 38,
+        h: 48,
+        r: 26,
+        solid: false,
+        seed: (grave.createdAt || 1) >>> 0,
+        tier: 4,
+        state: 'opened',
+        items: grave.items.map(function (s) { return { id: s.id, count: s.count }; }),
+        searchTime: 0,
+        searchT: 0,
+        popT: 0,
+        glintColor: '#7be3ff',
+      };
+      rt.lootSys.containers.push(c);
+      rt.container = c;
+      spawnGraveRaiders(grave);
+      showBanner('✟ GRAVESTONE ACTIVE (' + fmtTimer(grave.expiresAt - Date.now()) + ') — RACE TO RECLAIM YOUR GEAR!', 'good');
+    }
+    updateHud(grave);
+  }
+
+  function stopRaid() {
+    rt.active = false;
+    rt.container = null;
+    rt.raiders = [];
+    rt.underAttack = false;
+    hideHud();
+  }
+
+  function syncContainerToSave(grave) {
+    if (!rt.container || !grave || !RS.Save) return grave;
+    const cItems = rt.container.items || [];
+    if (cItems.length === 0) {
+      removeContainer();
+      RS.Save.clearGravestone();
+      rt.underAttack = false;
+      hideHud();
+      if (RS.Render && rt.player) {
+        RS.Render.spawnSparks(rt.player.x, rt.player.y - 16, 20, '#7be3ff');
+        RS.Render.spawnFloat('GRAVESTONE RECLAIMED!', rt.player.x, rt.player.y - 44, '#7be3ff', 15);
+      }
+      if (RS.Audio && RS.Audio.extracted) RS.Audio.extracted();
+      showBanner('✦ GRAVESTONE RECLAIMED!', 'good');
+      return null;
+    }
+    // Keep save in sync if player took some items out
+    if (cItems.length !== grave.items.length || calcStacksValue(cItems) !== grave.value) {
+      grave.items = cItems.map(function (s) { return { id: s.id, count: s.count }; });
+      grave.value = calcStacksValue(grave.items);
+      RS.Save.setGravestone(grave);
+    }
+    return grave;
+  }
+
+  function raiderStealOne(en, grave) {
+    if (!rt.container || !rt.container.items || !rt.container.items.length) return;
+    // Pick highest-value stack to steal
+    let bestIdx = 0;
+    let bestVal = -1;
+    for (let i = 0; i < rt.container.items.length; i++) {
+      const st = rt.container.items[i];
+      const d = RS.ITEMS && RS.ITEMS[st.id];
+      const v = d ? (d.value || 0) * st.count : 0;
+      if (v > bestVal) { bestVal = v; bestIdx = i; }
+    }
+    const stolen = rt.container.items.splice(bestIdx, 1)[0];
+    if (!en.dropLoot) en.dropLoot = { items: [] };
+    if (!Array.isArray(en.dropLoot.items)) en.dropLoot.items = [];
+    en.dropLoot.items.push({ id: stolen.id, count: stolen.count });
+
+    grave.lootedCount = (grave.lootedCount || 0) + 1;
+    grave.items = rt.container.items.map(function (s) { return { id: s.id, count: s.count }; });
+    grave.value = calcStacksValue(grave.items);
+
+    const def = RS.ITEMS && RS.ITEMS[stolen.id];
+    const itemName = def ? def.name : stolen.id;
+    if (RS.Render) {
+      RS.Render.spawnFloat('RAIDER STOLE ' + itemName.toUpperCase() + '!', rt.container.x, rt.container.y - 42, '#ff6b5a', 13);
+      RS.Render.spawnSparks(rt.container.x, rt.container.y - 12, 10, '#ff6b5a');
+    }
+
+    if (grave.items.length === 0) {
+      removeContainer();
+      if (RS.Save && RS.Save.clearGravestone) RS.Save.clearGravestone();
+      rt.underAttack = false;
+      hideHud();
+      if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+      showBanner('☠ GRAVESTONE PLUNDERED BY RAIDERS — SLAY THEM TO RECOVER!', 'danger');
+    } else {
+      if (RS.Save && RS.Save.setGravestone) RS.Save.setGravestone(grave);
+      showBanner('⚠ GRAVE RAIDER STOLE ' + itemName.toUpperCase() + '! SLAY THEM TO RECOVER!', 'danger');
+    }
+  }
+
+  function updateRaiders(dt, grave) {
+    rt.underAttack = false;
+    if (!rt.container || !rt.combat || !rt.combat.enemies || !rt.player) return;
+    const gx = rt.container.x;
+    const gy = rt.container.y;
+    const enemies = rt.combat.enemies;
+
+    for (let i = 0; i < enemies.length; i++) {
+      const en = enemies[i];
+      if (!en || !en.alive) continue;
+      const isGraveActor = en._isGraveRaider || en.kind === 'raider';
+      if (!isGraveActor) continue;
+
+      const distToGrave = Math.hypot(en.x - gx, en.y - gy);
+      const distToPlayer = Math.hypot(en.x - rt.player.x, en.y - rt.player.y);
+
+      if (!en._isGraveRaider && distToGrave > RAIDER_ATTRACT_RANGE) continue;
+
+      // If player closes in, raider breaks off looting to fight the player
+      if (rt.player.alive && distToPlayer < RAIDER_PLAYER_AGGRO) {
+        en._graveLooting = false;
+        en._graveLootT = Math.max(0, (en._graveLootT || 0) - dt * 1.5);
+        continue;
+      }
+
+      if (distToGrave > RAIDER_LOOT_RANGE) {
+        en._graveLooting = false;
+        // Gently steer toward the gravestone
+        const spd = (en.speed || 95) * (en.speedMul || 1) * 0.72;
+        const ang = Math.atan2(gy - en.y, gx - en.x);
+        const nx = en.x + Math.cos(ang) * spd * dt;
+        const ny = en.y + Math.sin(ang) * spd * dt;
+        if (!rt.world || !rt.world.isBlocked || !rt.world.isBlocked(nx, ny, en.r || 14)) {
+          en.x = nx;
+          en.y = ny;
+          en.angle = ang;
+          en.walkPhase = (en.walkPhase || 0) + dt * 6;
+        }
+      } else {
+        en._graveLooting = true;
+        en._graveLootT = (en._graveLootT || 0) + dt;
+        rt.underAttack = true;
+        if (rt.elapsed - rt.lastAlertT > 8) {
+          rt.lastAlertT = rt.elapsed;
+          showBanner('⚠ RIVAL RAIDER LOOTING YOUR GRAVESTONE!', 'danger');
+        }
+        if (en._graveLootT >= RAIDER_LOOT_TIME) {
+          en._graveLootT = 0;
+          raiderStealOne(en, grave);
+          if (!rt.container) return;
+        }
+      }
+    }
+  }
+
+  function update(dt, ctx) {
+    if (!rt.active) return;
+    rt.elapsed += dt;
+    if (ctx) {
+      if (ctx.world) rt.world = ctx.world;
+      if (ctx.player) rt.player = ctx.player;
+      if (ctx.combat) rt.combat = ctx.combat;
+      if (ctx.lootSys) rt.lootSys = ctx.lootSys;
+    }
+
+    const rawGrave = RS.Save && RS.Save.getGravestone ? RS.Save.getGravestone() : null;
+    if (!rawGrave) {
+      if (rt.container) removeContainer();
+      hideHud();
+      return;
+    }
+
+    // Check expiration
+    if (rawGrave.expiresAt <= Date.now()) {
+      removeContainer();
+      RS.Save.clearGravestone();
+      rt.underAttack = false;
+      hideHud();
+      if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+      showBanner('☠ YOUR GRAVESTONE CRUMBLED — UNCLAIMED ITEMS LOST', 'danger');
+      return;
+    }
+
+    const grave = syncContainerToSave(rawGrave);
+    if (!grave) return;
+
+    if (rt.container && rt.world && !rt.world.isDungeon) {
+      updateRaiders(dt, grave);
+    }
+
+    updateHud(grave);
+  }
+
+  // -------------------------------------------------------------- World & Map Rendering
+  function drawWorldMarkers(ctx, W, H, cam, time) {
+    if (!rt.active || !rt.container || (rt.world && rt.world.isDungeon)) return;
+    const grave = getActiveGravestone();
+    if (!grave) return;
+
+    const S3 = RS.Scene3D;
+    const use3D = !!(S3 && S3.ready && S3.screenAt);
+    const zoom = (cam && cam.zoom) || 1;
+    const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+    const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
+    const ox = W / 2 - cx * zoom;
+    const oy = H / 2 - cy * zoom;
+
+    function proj(wx, wy, hOff) {
+      if (use3D) {
+        const out = S3.screenAt(wx, wy, hOff || 0);
+        if (out && out.ok) return out;
+        return null;
+      }
+      return { x: wx * zoom + ox, y: wy * zoom + oy - (hOff || 0) * zoom };
+    }
+
+    const gx = rt.container.x;
+    const gy = rt.container.y;
+    const pt = proj(gx, gy, 8);
+    const rem = Math.max(0, grave.expiresAt - Date.now());
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3.8);
+    const col = rt.underAttack ? '#ff6b5a' : '#7be3ff';
+
+    ctx.save();
+    const onScreen = pt && pt.x >= 24 && pt.x <= W - 24 && pt.y >= 24 && pt.y <= H - 24;
+    if (onScreen) {
+      // Spectral ground ring
+      ctx.strokeStyle = col;
+      ctx.lineWidth = rt.underAttack ? 3.2 : 2.4;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 6, 26 + pulse * 8, 12 + pulse * 4, 0, 0, TAU);
+      ctx.stroke();
+
+      // Rising spectral light pillar
+      const grad = ctx.createLinearGradient(pt.x, pt.y + 6, pt.x, pt.y - 120);
+      grad.addColorStop(0, rt.underAttack ? 'rgba(255, 107, 90, 0.42)' : 'rgba(123, 227, 255, 0.36)');
+      grad.addColorStop(1, 'rgba(123, 227, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(pt.x - 14, pt.y - 120, 28, 126);
+
+      // Stone gravestone obelisk silhouette
+      const sx = pt.x;
+      const sy = pt.y + 4;
+      ctx.fillStyle = '#3b424d';
+      ctx.strokeStyle = '#14171c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx - 13, sy);
+      ctx.lineTo(sx - 11, sy - 26);
+      ctx.quadraticCurveTo(sx, sy - 38, sx + 11, sy - 26);
+      ctx.lineTo(sx + 13, sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Engraved glowing cross
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 27);
+      ctx.lineTo(sx, sy - 10);
+      ctx.moveTo(sx - 6, sy - 21);
+      ctx.lineTo(sx + 6, sy - 21);
+      ctx.stroke();
+
+      // Floating label + countdown
+      const top = proj(gx, gy, 62 + Math.sin(time * 2.4) * 4) || { x: sx, y: sy - 46 };
+      ctx.font = '700 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8, 10, 14, 0.9)';
+      ctx.fillStyle = rt.underAttack ? '#ff9d92' : '#dff7ff';
+      const label = '✟ YOUR GRAVESTONE · ' + fmtTimer(rem);
+      ctx.strokeText(label, top.x, top.y - 8);
+      ctx.fillText(label, top.x, top.y - 8);
+
+      ctx.font = '600 10px Georgia, serif';
+      ctx.fillStyle = '#ffe08a';
+      const sub = (rt.underAttack ? '⚠ RAIDER LOOTING · ' : '') + grave.items.length + ' stacks · ' + fmtVal(grave.value);
+      ctx.strokeText(sub, top.x, top.y + 6);
+      ctx.fillText(sub, top.x, top.y + 6);
+    } else if (rt.player) {
+      // Off-screen directional indicator along screen edge
+      const ang = Math.atan2(gy - rt.player.y, gx - rt.player.x);
+      const padX = 56;
+      const padY = 58;
+      const hw = W / 2 - padX;
+      const hh = H / 2 - padY;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      const scale = Math.min(
+        Math.abs(cos) > 0.001 ? hw / Math.abs(cos) : 1e9,
+        Math.abs(sin) > 0.001 ? hh / Math.abs(sin) : 1e9
+      );
+      const ex = W / 2 + cos * scale;
+      const ey = H / 2 + sin * scale;
+      const distM = Math.max(1, Math.round(Math.hypot(gx - rt.player.x, gy - rt.player.y) / 14));
+
+      ctx.translate(ex, ey);
+      ctx.fillStyle = 'rgba(14, 18, 26, 0.84)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(19, 0);
+      ctx.lineTo(10, -5);
+      ctx.lineTo(10, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.font = '700 12px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText('✟', 0, 0.5);
+
+      ctx.font = '700 10px Georgia, serif';
+      ctx.textBaseline = 'alphabetic';
+      ctx.strokeStyle = 'rgba(8, 10, 14, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.fillStyle = col;
+      const tag = distM + 'm · ' + fmtTimer(rem);
+      ctx.strokeText(tag, 0, 26);
+      ctx.fillText(tag, 0, 26);
+    }
+    ctx.restore();
+  }
+
+  function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
+    const grave = getActiveGravestone();
+    if (!grave) return;
+    if (rt.active && rt.world && rt.world.isDungeon) return;
+    if (rt.active && grave.regionId !== rt.regionId) return;
+
+    const gx = x0 + grave.x * s;
+    const gy = y0 + grave.y * s;
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.6);
+    const col = rt.underAttack ? '#ff6b5a' : '#7be3ff';
+
+    c.save();
+    // Pulsing outer ring
+    c.strokeStyle = col;
+    c.lineWidth = isFullMap ? 2.4 : 1.8;
+    c.beginPath();
+    c.arc(gx, gy, (isFullMap ? 12 : 6.5) + pulse * (isFullMap ? 5 : 2.8), 0, TAU);
+    c.stroke();
+
+    // Tombstone badge
+    c.fillStyle = '#121821';
+    c.strokeStyle = col;
+    c.lineWidth = isFullMap ? 2 : 1.4;
+    c.beginPath();
+    c.arc(gx, gy, isFullMap ? 9 : 4.8, 0, TAU);
+    c.fill();
+    c.stroke();
+
+    // Cross inside
+    const cr = isFullMap ? 4.5 : 2.6;
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = isFullMap ? 2 : 1.3;
+    c.beginPath();
+    c.moveTo(gx, gy - cr);
+    c.lineTo(gx, gy + cr);
+    c.moveTo(gx - cr * 0.72, gy - cr * 0.25);
+    c.lineTo(gx + cr * 0.72, gy - cr * 0.25);
+    c.stroke();
+
+    if (isFullMap) {
+      const rem = Math.max(0, grave.expiresAt - Date.now());
+      c.font = '700 11px Georgia, serif';
+      c.textAlign = 'center';
+      c.strokeStyle = 'rgba(8, 10, 14, 0.92)';
+      c.lineWidth = 3;
+      c.fillStyle = col;
+      const lbl = '✟ GRAVESTONE · ' + fmtTimer(rem) + ' (' + grave.items.length + ')';
+      c.strokeText(lbl, gx, gy - 15);
+      c.fillText(lbl, gx, gy - 15);
+    }
+    c.restore();
+  }
+
+  // -------------------------------------------------------------- Home Base UI
+  function renderSlotPinButton(slotKey, hasItem, summary) {
+    if (!hasItem) return '';
+    const mode = summary && summary.chosenSlots ? summary.chosenSlots[slotKey] : null;
+    const pinned = mode === 'pinned';
+    const auto = mode === 'auto';
+    const title = pinned
+      ? 'Pinned in Safe Pouch (always kept on death) — tap to unpin'
+      : (auto ? 'Auto-protected by Safe Pouch — tap to pin this slot' : 'Tap to protect this slot in your Safe Pouch');
+    const cls = 'lo-pin' + (pinned ? ' on' : (auto ? ' auto' : ''));
+    return '<button class="' + cls + '" type="button" data-pin-slot="' + escHtml(slotKey) + '" title="' + escHtml(title) + '" aria-label="' + escHtml(title) + '">🛡</button>';
+  }
+
+  function renderHomeBannerHtml() {
+    const grave = getActiveGravestone();
+    if (!grave) return '';
+    const rem = Math.max(0, grave.expiresAt - Date.now());
+    const urgent = rem <= 120000;
+    return '<div class="lo-grave-banner' + (urgent ? ' urgent' : '') + '" id="base-grave-banner">' +
+      '<div class="lgb-head">' +
+        '<span class="lgb-ico">✟</span>' +
+        '<div class="lgb-title">' +
+          '<strong>ACTIVE GRAVESTONE · <span id="base-grave-timer">' + fmtTimer(rem) + '</span></strong>' +
+          '<span>' + escHtml(grave.regionName || grave.regionId) + ' (' + escHtml(grave.zoneName || 'Overworld') + ')</span>' +
+        '</div>' +
+        '<strong class="lgb-val">' + fmtVal(grave.value) + '</strong>' +
+      '</div>' +
+      '<div class="lgb-sub">' + grave.items.length + (grave.items.length === 1 ? ' item stack' : ' item stacks') + ' waiting to be reclaimed. Deploy to ' + escHtml(grave.regionName || grave.regionId) + ' before time runs out or rival raiders loot it.</div>' +
+    '</div>';
+  }
+
+  function renderHomePouchHtml(cur) {
+    const sum = getProtectedLoadoutSummary(cur);
+    const coins = RS.Save && RS.Save.stashCount ? RS.Save.stashCount('coins') : 0;
+    const next = sum.nextTier;
+    const canUp = next ? coins >= next.cost : false;
+
+    let slotsHtml = '';
+    for (let i = 0; i < sum.slots; i++) {
+      const it = sum.chosen[i];
+      if (it) {
+        const tag = it.pinned ? 'PINNED' : 'AUTO';
+        slotsHtml += '<div class="sp-chip filled r-' + escHtml(it.rarity) + '">' +
+          '<span class="sp-shield">🛡</span>' +
+          '<span class="sp-name">' + escHtml(it.name) + (it.count > 1 ? ' ×' + it.count : '') + '</span>' +
+          '<em class="sp-tag">' + tag + '</em>' +
+        '</div>';
+      } else {
+        slotsHtml += '<div class="sp-chip empty">' +
+          '<span class="sp-shield">🛡</span>' +
+          '<span class="sp-name">Auto-protects top loot</span>' +
+        '</div>';
+      }
+    }
+
+    let upHtml = '';
+    if (next) {
+      upHtml = '<button id="base-upgrade-pouch" class="mini-btn sp-upgrade' + (canUp ? ' ready' : ' locked') + '" type="button"' + (canUp ? '' : ' disabled') + '>' +
+        'UPGRADE TO ' + next.slots + ' SLOTS · ' + fmtVal(next.cost) +
+      '</button>';
+    } else {
+      upHtml = '<span class="sp-max">MAX TIER · 3/3 SLOTS</span>';
+    }
+
+    return '<div class="lo-pouch">' +
+      '<div class="lo-pouch-head">' +
+        '<div><strong>🛡 ' + escHtml(sum.tier.name.toUpperCase()) + '</strong><span>' + sum.slots + ' protected ' + (sum.slots === 1 ? 'slot' : 'slots') + ' · always kept on death</span></div>' +
+        upHtml +
+      '</div>' +
+      '<div class="sp-chips">' + slotsHtml + '</div>' +
+      '<div class="lo-pouch-hint">Tap 🛡 on any equipment or potion slot to pin it. Open slots auto-protect your highest-value items on death.</div>' +
+    '</div>';
+  }
+
+  function handleHomeClick(e, onChanged, showToast) {
+    const pinBtn = e.target.closest('[data-pin-slot]');
+    if (pinBtn) {
+      e.stopPropagation();
+      const sk = pinBtn.getAttribute('data-pin-slot');
+      const nowPinned = togglePinSlot(sk);
+      if (RS.Audio && RS.Audio.click) RS.Audio.click();
+      if (onChanged) onChanged();
+      if (showToast) showToast(nowPinned ? 'Pinned to Safe Pouch' : 'Removed from Safe Pouch pins', 'info');
+      return true;
+    }
+    const upBtn = e.target.closest('#base-upgrade-pouch');
+    if (upBtn) {
+      e.stopPropagation();
+      const res = upgradePouch();
+      if (res.ok) {
+        if (onChanged) onChanged();
+        if (showToast) showToast('Upgraded to ' + res.tier.name + ' (' + res.tier.slots + ' protected slots)!', 'good');
+      } else {
+        if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+        if (showToast) showToast(res.reason || 'Cannot upgrade Safe Pouch', 'warn');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function startHomeTimer(onExpired) {
+    stopHomeTimer();
+    rt.homeTimer = setInterval(function () {
+      const el = document.getElementById('base-grave-timer');
+      const banner = document.getElementById('base-grave-banner');
+      if (!el || !banner) return;
+      const grave = getActiveGravestone();
+      if (!grave) {
+        stopHomeTimer();
+        if (onExpired) onExpired();
+        return;
+      }
+      const rem = Math.max(0, grave.expiresAt - Date.now());
+      el.textContent = fmtTimer(rem);
+      banner.classList.toggle('urgent', rem <= 120000);
+    }, 1000);
+  }
+
+  function stopHomeTimer() {
+    if (rt.homeTimer) {
+      clearInterval(rt.homeTimer);
+      rt.homeTimer = null;
+    }
+  }
+
+  // Pack / LootUI helper banner
+  function renderPackNoticeHtml() {
+    const p = getPouchState();
+    const cap = U.clamp(p.slots || 1, 1, 3);
+    const tier = getPouchTier(p.level);
+    return '<div class="loot-pouch-bar"><span>🛡 ' + escHtml(tier.name) + '</span><em>' + cap + (cap === 1 ? ' slot' : ' slots') + ' kept on death</em></div>';
+  }
+
+  RS.Gravestone = {
+    GRAVE_DURATION_MS: GRAVE_DURATION_MS,
+    POUCH_TIERS: POUCH_TIERS,
+    getPouchState: getPouchState,
+    getPouchTier: getPouchTier,
+    getNextPouchTier: getNextPouchTier,
+    canUpgradePouch: canUpgradePouch,
+    upgradePouch: upgradePouch,
+    isPinnedSlot: isPinnedSlot,
+    togglePinSlot: togglePinSlot,
+    getProtectedLoadoutSummary: getProtectedLoadoutSummary,
+    resolveProtectedOnDeath: resolveProtectedOnDeath,
+    isWildernessDeath: isWildernessDeath,
+    getActiveGravestone: getActiveGravestone,
+    onRaidLoss: onRaidLoss,
+    startRaid: startRaid,
+    stopRaid: stopRaid,
+    update: update,
+    drawWorldMarkers: drawWorldMarkers,
+    drawMapOverlay: drawMapOverlay,
+    renderSlotPinButton: renderSlotPinButton,
+    renderHomeBannerHtml: renderHomeBannerHtml,
+    renderHomePouchHtml: renderHomePouchHtml,
+    handleHomeClick: handleHomeClick,
+    startHomeTimer: startHomeTimer,
+    stopHomeTimer: stopHomeTimer,
+    renderPackNoticeHtml: renderPackNoticeHtml,
+    fmtTimer: fmtTimer,
+  };
+})();
