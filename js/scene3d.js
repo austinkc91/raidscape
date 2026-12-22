@@ -3784,7 +3784,10 @@
     const palettes = {
       lumber_wheat: { crop: ['#dcb94c', '#c9a43a'], furrow: ['#9c7a3e', '#8a6a35'] },
       stilt_barley: { crop: ['#b9c96a', '#a6b85a'], furrow: ['#93894a', '#83793f'] },
-      wayfarer: { crop: ['#8fb85a', '#7da94c'], furrow: ['#8f7f46', '#7d6f3c'] }
+      wayfarer: { crop: ['#8fb85a', '#7da94c'], furrow: ['#8f7f46', '#7d6f3c'] },
+      wheat: { crop: ['#e0bc4e', '#cba438'], furrow: ['#9c7a3e', '#8a6a35'] },
+      barley: { crop: ['#b9c96a', '#a6b85a'], furrow: ['#93894a', '#83793f'] },
+      herb: { crop: ['#5fa862', '#4c9454'], furrow: ['#6e6138', '#5e522f'] }
     };
     const lift = 1.35;
     for (let fi = 0; fi < fields.length; fi++) {
@@ -3794,7 +3797,7 @@
       const toW = function (lx, ly) {
         return { x: f.x + lx * cs - ly * sn, y: f.y + lx * sn + ly * cs };
       };
-      const pal = palettes[f.id] || palettes.lumber_wheat;
+      const pal = palettes[f.id] || palettes[f.crop] || palettes.lumber_wheat;
       const insetX = 34, insetY = 34;
       const ix = Math.max(40, rx - insetX);
       const iz = Math.max(30, ry - insetY);
