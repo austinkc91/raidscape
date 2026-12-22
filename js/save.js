@@ -1375,6 +1375,7 @@
     if (!Array.isArray(data.wildernessPiles)) return;
     const next = data.wildernessPiles.filter(function (p) { return p.id !== id; });
     if (next.length !== data.wildernessPiles.length) { data.wildernessPiles = next; save(); }
+  }
   function ensureMounts() {
     if (!data.mounts || typeof data.mounts !== 'object') {
       data.mounts = { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
