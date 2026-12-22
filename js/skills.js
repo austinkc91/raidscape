@@ -485,7 +485,12 @@
 
   function addXp(id, amount, opts) {
     if (!RS.SKILLS[id] || !(amount > 0) || !isFinite(amount)) return 0;
-    const mult = (opts && typeof opts.xpMul === 'number') ? opts.xpMul : raidXpMul;
+    let mult = (opts && typeof opts.xpMul === 'number') ? opts.xpMul : raidXpMul;
+    if (RS.Collection && RS.Collection.getDiaryPerks) {
+      const _dp = RS.Collection.getDiaryPerks();
+      if (_dp.xpMul) mult *= (1 + _dp.xpMul);
+      if (_dp.gatherXpMul && (id === 'mining' || id === 'woodcutting' || id === 'fishing' || id === 'herblore')) mult *= (1 + _dp.gatherXpMul);
+    }
     if (mult !== 1) amount = amount * mult;
     const d = data();
     if (!d) return 0;

@@ -2940,6 +2940,10 @@
       this.items.push({ id: id, count: take });
       n -= take;
     }
+    if (added > 0 && RS.Collection && RS.Collection.onItemLooted) {
+      const b = (this.player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.player.x, this.player.y) : null;
+      RS.Collection.onItemLooted(id, b ? b.id : null, added);
+    }
     return added;
   };
 
@@ -3164,6 +3168,7 @@
     }
     const xpAwarded = first ? (note.xp || 0) : 0;
     if (first && xpAwarded > 0 && RS.Skills) RS.Skills.addXp('scavenging', xpAwarded);
+    if (first && RS.Collection && RS.Collection.onLootContainer) RS.Collection.onLootContainer();
     c.read = true;
     c.state = 'opened';
     c.popT = 1;
@@ -3378,6 +3383,7 @@
     if (RS.Skills) {
       const xpPerItem = (RS.Skills.TUNING && RS.Skills.TUNING.gatherXpPerItem) || RS.Skills.TUNING.salvageXpPerItem;
       RS.Skills.addXp(skill, node.xp + added * xpPerItem);
+      if (RS.Collection && RS.Collection.onGather) RS.Collection.onGather(skill);
     }
     if (added > 0 && this.onLoot) this.onLoot('harvest');
   };
@@ -3483,6 +3489,22 @@
         RS.Render.spawnFloat('MOUNT TOKEN: ' + RS.ITEMS[mDrop].name.toUpperCase(), enemy.x, enemy.y - 64, '#ffd86b', 14);
       }
     }
+    // Achievement Diary coin drop bonus + Clue Scroll Treasure Trail drops
+    if (RS.Collection) {
+      const _dp = RS.Collection.getDiaryPerks ? RS.Collection.getDiaryPerks() : null;
+      if (_dp && _dp.coinMul > 0) {
+        for (let ci = 0; ci < items.length; ci++) {
+          if (items[ci].id === 'coins') items[ci].count = Math.max(1, Math.round(items[ci].count * (1 + _dp.coinMul)));
+        }
+      }
+      if (RS.Collection.rollClueDrop) {
+        const _clueId = RS.Collection.rollClueDrop(enemy, this.world);
+        if (_clueId && RS.ITEMS && RS.ITEMS[_clueId]) {
+          mergeStack(items, _clueId, 1);
+          RS.Render.spawnFloat('CLUE SCROLL!', enemy.x, enemy.y - 68, '#ffcf40', 14);
+        }
+      }
+    }
     // Boss unique drops & collection-log recording
     if (boss && enemy.def) {
       const uniques = enemy.def.uniqueDrops || [];
@@ -3495,6 +3517,7 @@
           if (RS.ITEMS && RS.ITEMS[picked]) {
             mergeStack(items, picked, 1);
             if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, picked, 1);
+            if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(picked, 'boss_' + enemy.type, 1);
             RS.Render.spawnFloat('UNIQUE: ' + RS.ITEMS[picked].name.toUpperCase(), enemy.x, enemy.y - 54, '#ffcf40', 15);
           }
           // Endgame raid bosses have a 25% chance to drop a second distinct unique!
@@ -3504,6 +3527,7 @@
             if (extra && RS.ITEMS && RS.ITEMS[extra]) {
               mergeStack(items, extra, 1);
               if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, extra, 1);
+              if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(extra, 'boss_' + enemy.type, 1);
             }
           }
         }

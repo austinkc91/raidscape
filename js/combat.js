@@ -1448,8 +1448,11 @@
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
+    const _killBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.x, this.y) : null;
+    if (RS.Collection && RS.Collection.onEnemyKill) RS.Collection.onEnemyKill(this, _killBiome ? _killBiome.id : null);
     if (this.def && this.def.boss) {
       if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.type);
+      if (RS.Collection && RS.Collection.onBossKill) RS.Collection.onBossKill(this.type, this, c ? c.world : null);
       if (c && c.world && c.world.isDungeon && c.world.isBottomFloor) {
         c.world.bossSlain = true;
         if (c.world.hiddenExit && c.world.hiddenExit.sealed) {

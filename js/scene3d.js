@@ -18666,6 +18666,7 @@
       this._updateEffects('title', opts, time, dt);
     } else {
       this._updatePlayer(opts.player, time);
+      if (RS.Collection && RS.Collection.syncPet3D) RS.Collection.syncPet3D(this, time);
       this._updateEnemies(opts.combat, time);
       this._updateContainers(opts.lootSys, time, dt);
       this._updateEffects('raid', opts, time, dt);

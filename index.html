@@ -133,6 +133,8 @@
       <button class="base-tab" data-tab="craft" type="button">CRAFT <span class="tab-count" id="craft-tab-count"></span></button>
       <button class="base-tab" data-tab="skills" type="button">SKILLS <span class="tab-count" id="skills-tab-count"></span></button>
       <button class="base-tab" data-tab="bosses" type="button">BOSSES <span class="tab-count" id="bosses-tab-count"></span></button>
+      <button class="base-tab" data-tab="log" type="button">LOG <span class="tab-count" id="log-tab-count"></span></button>
+      <button class="base-tab" data-tab="market" type="button">MARKET <span class="tab-count" id="market-tab-count"></span></button>
     </nav>
 
     <main class="base-main">
@@ -212,6 +214,24 @@
         </div>
         <div class="panel-scroll bosses-scroll">
           <div class="bosses-list" id="bosses-list"></div>
+        </div>
+      </section>
+      <section class="base-panel log-panel" id="panel-log" aria-label="Collection Log, Pets, Diaries and Clues">
+        <div class="panel-head">
+          <div><h3>COLLECTION &amp; DIARIES</h3><p>Collection log, rare boss pets, biome diaries &amp; clue scrolls</p></div>
+          <span class="panel-tag log-tag" id="log-summary-tag">0/0</span>
+        </div>
+        <div class="panel-scroll log-scroll">
+          <div class="log-root" id="log-root"></div>
+        </div>
+      </section>
+      <section class="base-panel market-panel" id="panel-market" aria-label="Grand Exchange Market">
+        <div class="panel-head">
+          <div><h3>GRAND EXCHANGE</h3><p>Buy &amp; sell raid loot with live simulated market price swings</p></div>
+          <span class="panel-tag market-tag" id="market-summary-tag">HUB MARKET</span>
+        </div>
+        <div class="panel-scroll market-scroll">
+          <div class="market-root" id="market-root"></div>
         </div>
       </section>
     </main>
@@ -843,6 +863,7 @@
 <script src="js/skills.js"></script>
 <script src="js/save.js"></script>
 <script src="js/quests.js"></script>
+<script src="js/collection.js"></script>
 <script src="js/crafting.js"></script>
 <script src="js/sockets.js"></script>
 <script src="js/audio.js"></script>
