@@ -350,17 +350,22 @@
     }
     if (!isFinite(maxByIngs)) maxByIngs = 0;
     const lacking = ings.filter(function (x) { return !x.ok; });
+    const bpMissing = !!(r.blueprint && RS.Enchanting && !RS.Enchanting.hasBlueprint(r.blueprint));
     let reason = '';
-    if (firstUnmet) {
+    if (bpMissing) {
+      const bpDef = RS.ITEMS && RS.ITEMS[r.blueprint];
+      reason = 'Requires ' + (bpDef ? bpDef.name : 'Raid Blueprint');
+    } else if (firstUnmet) {
       reason = 'Requires ' + firstUnmet.name + ' Lv ' + firstUnmet.need;
     } else if (lacking.length === 1) {
       reason = 'Need ' + lacking[0].short + ' more ' + lacking[0].name;
     } else if (lacking.length > 1) {
       reason = 'Missing ' + lacking.map(function (x) { return x.short + ' ' + x.name; }).join(', ');
     }
-    const ok = !firstUnmet && lacking.length === 0;
+    const ok = !bpMissing && !firstUnmet && lacking.length === 0;
     return {
       ok: ok,
+      bpMissing: bpMissing,
       reason: reason,
       reqs: reqs,
       ings: ings,
@@ -400,12 +405,23 @@
     const nTimes = Math.min(reqTimes, Math.max(1, c.maxCount));
     if (nTimes <= 0) return { ok: false, reason: c.reason || 'Cannot craft' };
 
+    const perks = (RS.Enchanting && RS.Enchanting.getPerks) ? RS.Enchanting.getPerks() : null;
+    const primarySk = primarySkill(r);
+    const saveChance = perks
+      ? (primarySk === 'smithing' ? (perks.smithSaveChance || 0)
+        : (primarySk === 'herblore' ? (perks.herbloreSaveChance || 0)
+        : (primarySk === 'crafting' ? (perks.craftSaveChance || 0) : 0)))
+      : 0;
+    const savedMats = saveChance > 0 && Math.random() < saveChance;
     for (let i = 0; i < r.inputs.length; i++) {
-      if (!RS.Save.removeAnyFromStash(r.inputs[i].id, r.inputs[i].n * nTimes)) {
+      let cost = r.inputs[i].n * nTimes;
+      if (savedMats && cost > 1) cost = Math.max(1, cost - 1);
+      if (!RS.Save.removeAnyFromStash(r.inputs[i].id, cost)) {
         return { ok: false, reason: 'Missing ' + (RS.ITEMS[r.inputs[i].id] ? RS.ITEMS[r.inputs[i].id].name : r.inputs[i].id) };
       }
     }
-    const totalOut = r.count * nTimes;
+    const rcBonus = (perks && primarySk === 'runecrafting' && r.batch && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
+    const totalOut = r.count * nTimes + rcBonus;
     const totalXp = r.xp * nTimes;
     RS.Save.addToStash([{ id: r.out, count: totalOut }], true);
     if (RS.Save.recordCraft) RS.Save.recordCraft(nTimes, true);
@@ -941,8 +957,32 @@
     return n;
   }
 
+  function registerRecipes(list) {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r || !r.id || BY_ID[r.id]) continue;
+      RECIPES.push(r);
+      BY_ID[r.id] = r;
+      if (!BY_CAT[r.cat]) BY_CAT[r.cat] = [];
+      BY_CAT[r.cat].push(r);
+    }
+    for (let c = 0; c < CAT_ORDER.length; c++) {
+      const cat = CAT_ORDER[c];
+      if (BY_CAT[cat]) {
+        BY_CAT[cat].sort(function (a, b) {
+          const la = primaryLevelReq(a);
+          const lb = primaryLevelReq(b);
+          if (la !== lb) return la - lb;
+          return RECIPES.indexOf(a) - RECIPES.indexOf(b);
+        });
+      }
+    }
+  }
+
   RS.Crafting = {
     all: function () { return RECIPES; },
+    registerRecipes: registerRecipes,
     get: recipe,
     outDef: outDef,
     primarySkill: primarySkill,
