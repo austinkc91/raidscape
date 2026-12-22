@@ -132,6 +132,7 @@
       <button class="base-tab" data-tab="stash" type="button">BANK <span class="tab-count" id="stash-tab-count"></span></button>
       <button class="base-tab" data-tab="craft" type="button">CRAFT <span class="tab-count" id="craft-tab-count"></span></button>
       <button class="base-tab" data-tab="skills" type="button">SKILLS <span class="tab-count" id="skills-tab-count"></span></button>
+      <button class="base-tab" data-tab="enchant" type="button">ENCHANT <span class="tab-count" id="enchant-tab-count"></span></button>
       <button class="base-tab" data-tab="bosses" type="button">BOSSES <span class="tab-count" id="bosses-tab-count"></span></button>
     </nav>
 
@@ -204,6 +205,20 @@
         <div class="panel-scroll skills-scroll">
           <div class="skills-list" id="skills-list"></div>
         </div>
+      </section>
+      <section class="base-panel enchant-panel" id="panel-enchant" aria-label="Enchanting, Blueprints and Milestones">
+        <div class="panel-head">
+          <div><h3>ENCHANTING &amp; MASTERY</h3><p>Enchant gear +1–+10, track raid blueprints &amp; Lv 50/75/99 skill milestones</p></div>
+          <div class="enchant-subtabs" id="enchant-subtabs" role="tablist">
+            <button class="mini-btn active" data-ench-sub="altar" type="button">ALTAR (+1–+10)</button>
+            <button class="mini-btn" data-ench-sub="blueprints" type="button">BLUEPRINTS</button>
+            <button class="mini-btn" data-ench-sub="milestones" type="button">MILESTONES &amp; CAPES</button>
+          </div>
+        </div>
+        <div class="panel-scroll enchant-scroll">
+          <div class="enchant-body" id="enchant-body"></div>
+        </div>
+        <div class="enchant-toast hidden" id="enchant-toast" role="status" aria-live="polite"></div>
       </section>
       <section class="base-panel bosses-panel" id="panel-bosses" aria-label="Boss Log">
         <div class="panel-head">
@@ -503,7 +518,8 @@
     <em class="aux-count" id="heal-count">0</em>
   </button>
 
-  <div id="xp-layer" class="xp-layer" aria-hidden="true"></div>
+  <button id="skillcape-emote-btn" class="skillcape-emote-btn hidden" type="button" title="Skillcape Mastery Emote (V)">EMOTE</button>
+    <div id="xp-layer" class="xp-layer" aria-hidden="true"></div>
   <div id="item-menu" class="item-menu hidden" role="menu"></div>
 </div>
 
@@ -835,6 +851,7 @@
 <script src="js/save.js"></script>
 <script src="js/quests.js"></script>
 <script src="js/crafting.js"></script>
+<script src="js/enchanting.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/camera.js"></script>

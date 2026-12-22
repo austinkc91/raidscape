@@ -285,6 +285,9 @@
         bonuses: bonuses, desc: set.desc || '',
       });
     }
+    if (RS.Enchanting && RS.Enchanting.applyGearEnchantStats) {
+      gearValue += RS.Enchanting.applyGearEnchantStats(stats, pieces) || 0;
+    }
     for (const k in CAPS) if (stats[k] > CAPS[k]) stats[k] = CAPS[k];
     return {
       stats: stats, pieces: pieces, pieceCounts: pieceCounts, activeSets: activeSets,

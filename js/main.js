@@ -802,6 +802,9 @@
         RS.Save.addToStash([{ id: 'coins', count: bonusCoins }], true);
         summary.bonusCoins = bonusCoins;
       }
+      if (RS.Enchanting && RS.Enchanting.onRaidExtracted) {
+        RS.Enchanting.onRaidExtracted(summary);
+      }
     }
     summary.objectives = (raid.objectives || []).map(function (o) {
       return {
@@ -1052,6 +1055,19 @@
         }
         if (RS.Raiders && RS.Raiders.update) {
           RS.Raiders.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
+        if (RS.Enchanting && RS.Enchanting.updateEmote) {
+          RS.Enchanting.updateEmote(dt);
+          const emBtn = document.getElementById('skillcape-emote-btn');
+          if (emBtn) {
+            const cape = RS.Enchanting.equippedSkillcape(player);
+            emBtn.classList.toggle('hidden', !cape);
+            if (cape) {
+              const cd = RS.Enchanting.getEmoteCooldown();
+              emBtn.textContent = cd > 0 ? ('EMOTE ' + Math.ceil(cd) + 's') : 'EMOTE';
+              emBtn.disabled = cd > 0;
+            }
+          }
         }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
@@ -1479,7 +1495,16 @@
       deploy(frontState ? { region: frontState.regionId, modifier: frontState.modifierId, contractId: frontState.contractId, spawnId: frontState.spawnId } : undefined);
     });
 
+    const emoteBtn = document.getElementById('skillcape-emote-btn');
+    if (emoteBtn) {
+      emoteBtn.addEventListener('click', function () {
+        if (mode === 'raid' && player && RS.Enchanting) RS.Enchanting.triggerSkillcapeEmote(player);
+      });
+    }
     window.addEventListener('keydown', function (e) {
+      if (e.code === 'KeyV' && mode === 'raid' && player && RS.Enchanting && !e.repeat) {
+        RS.Enchanting.triggerSkillcapeEmote(player);
+      }
       if (e.code !== 'Enter') return;
       if (e.target && e.target.tagName === 'BUTTON') return;
       if (state.screen === 'title') {

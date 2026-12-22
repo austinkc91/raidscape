@@ -2549,7 +2549,7 @@
     const mstats = RS.Skills ? RS.Skills.magicStats() : { spreadMul: 1, damageMul: 1 };
     const rstats = RS.Skills ? RS.Skills.rangedStats() : { damageMul: 1, spreadMul: 1, accuracy: 0.85 };
     const accMul = def.kind === 'magic' ? mstats.spreadMul : rstats.spreadMul;
-    const dmgMul = def.kind === 'ranged' ? rstats.damageMul : (mstats.damageMul || 1);
+    const dmgMul = (def.kind === 'ranged' ? rstats.damageMul : (mstats.damageMul || 1)) * (RS.Enchanting ? RS.Enchanting.weaponDamageMul(def.id) : 1);
     const gearAcc = def.kind === 'ranged' ? (gs.rangedAccuracy || 0) : (gs.magicAccuracy || 0);
     const accuracy = Math.min(0.98, (def.kind === 'ranged' ? (rstats.accuracy || 0.85)
       : Math.min(0.96, 0.86 + (1 - (mstats.spreadMul || 1)) * 0.24)) + gearAcc);
@@ -2682,7 +2682,7 @@
     const aim = p.angle;
     const reach = def.reach || 96;
     const halfArc = def.arc || 0.75;
-    const dmg = def.damage * mstats.damageMul;
+    const dmg = def.damage * mstats.damageMul * (RS.Enchanting ? RS.Enchanting.weaponDamageMul(def.id) : 1);
     const acc = Math.min(0.99, (mstats.accuracy || 0.85) + (gs.meleeAccuracy || 0));
     if (p.playAnim) p.playAnim('melee', 0.44);
     w.cooldown = 1 / (def.fireRate * mstats.swingMul * (1 + Math.min(0.5, gs.meleeSpeedMul || 0)));

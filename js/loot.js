@@ -288,6 +288,9 @@
         if (!found) mergeStack(items, guaranteed[i], 1);
       }
     }
+    if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
+      RS.Enchanting.maybeAddBlueprintDrop(items, { tier: tier, isVault: vault, rng: rng });
+    }
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
@@ -3515,6 +3518,18 @@
         }
       }
     }
+    if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
+      const bpDrop = RS.Enchanting.maybeAddBlueprintDrop(items, {
+        tier: enemy.lootTier || 1,
+        isBoss: boss,
+        isRaidBoss: !!(enemy.def && enemy.def.raidBoss),
+        isChampion: rank === 'champion',
+        isElite: rank === 'elite',
+      });
+      if (bpDrop) {
+        RS.Render.spawnFloat('BLUEPRINT: ' + bpDrop.item.name.toUpperCase(), enemy.x, enemy.y - 68, '#7ff0ff', 14);
+      }
+    }
     if (items.length) {
       const c = {
         type: 'drop', name: boss ? enemy.def.name + ' Spoils' : 'Remains Pile', icon: 'pile',
@@ -3802,6 +3817,7 @@
   };
 
   LootSystem.prototype.lose = function () {
+    if (RS.Enchanting && RS.Enchanting.onRaidLost) RS.Enchanting.onRaidLost();
     const lost = itemize(this.inv.items);
     const gearLost = itemize(gearStacks(this.inv));
     let gearValue = 0;
