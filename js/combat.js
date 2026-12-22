@@ -673,6 +673,24 @@
     if (this.attackCd > 0) this.attackCd -= dt;
     if (RS.Affixes && RS.Affixes.updateEnemy) RS.Affixes.updateEnemy(this, dt, c);
 
+    // Grave Raiders: gravestone.js steers them toward the gravestone (and
+    // holds them while looting) unless the player is close enough to fight.
+    if (this._isGraveRaider && (this._graveSeeking || this._graveHolding) && c.player) {
+      const gp = c.player;
+      const gd = Math.hypot(gp.x - this.x, gp.y - this.y);
+      if (!(gp.alive && gd < 170 && (this.state !== 'patrol' || this.sees(gp, c.world)))) {
+        if (this._graveSeeking && typeof this._graveX === 'number') {
+          const gsp = this.def.speed * (this.speedMul || 1) * 0.72;
+          this.steer(dt, c, this._graveX, this._graveY, gsp);
+          this.face(Math.atan2(this._graveY - this.y, this._graveX - this.x));
+        } else {
+          this.brake(dt, c);
+        }
+        this.applyTurn(dt);
+        return;
+      }
+    }
+
     const p = c.player;
     const world = c.world;
     const canSee = this.sees(p, world);
@@ -1477,9 +1495,29 @@
     c.onKill(this);
     if (RS.Affixes && RS.Affixes.onEnemyDeath) RS.Affixes.onEnemyDeath(this, c);
     // Loot hook: enemies expose their tier and drop slot.
+    // Grave Raiders carry items they plundered from the player's gravestone
+    // in dropLoot.items; keep those and add the normal loot roll on top.
+    const _stolen = (this._isGraveRaider && this.dropLoot && Array.isArray(this.dropLoot.items))
+      ? this.dropLoot.items.slice() : null;
     this.dropLoot = { tier: this.lootTier, x: cx, y: cy, kind: this.kind, claimed: false };
     if (RS.Loot && typeof RS.Loot.rollEnemyDrop === 'function') {
       this.dropLoot.items = RS.Loot.rollEnemyDrop(this);
+    }
+    if (_stolen && _stolen.length) {
+      if (!Array.isArray(this.dropLoot.items)) this.dropLoot.items = [];
+      for (let si = 0; si < _stolen.length; si++) {
+        const st = _stolen[si];
+        if (!st || !st.id) continue;
+        let merged = false;
+        for (let di = 0; di < this.dropLoot.items.length; di++) {
+          if (this.dropLoot.items[di].id === st.id) {
+            this.dropLoot.items[di].count = (this.dropLoot.items[di].count || 0) + (st.count || 1);
+            merged = true;
+            break;
+          }
+        }
+        if (!merged) this.dropLoot.items.push({ id: st.id, count: st.count || 1 });
+      }
     }
     if (typeof c.onEnemyDeath === 'function') c.onEnemyDeath(this);
   };

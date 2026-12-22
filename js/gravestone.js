@@ -429,6 +429,38 @@
     if (outcome === 'killed' && !wild.isWilderness && res.unprotectedStacks.length > 0 && p && world) {
       const biome = world.biomeAt ? world.biomeAt(p.x, p.y) : null;
       const now = Date.now();
+      // A second death must not wipe an existing unexpired gravestone: merge
+      // the new unprotected stacks into it instead.
+      const existing = getActiveGravestone();
+      if (existing) {
+        const mergedItems = existing.items.map(function (s) { return { id: s.id, count: s.count }; });
+        for (let ni = 0; ni < res.unprotectedStacks.length; ni++) {
+          const ns = res.unprotectedStacks[ni];
+          let found = false;
+          for (let mi = 0; mi < mergedItems.length; mi++) {
+            if (mergedItems[mi].id === ns.id) { mergedItems[mi].count += ns.count; found = true; break; }
+          }
+          if (!found) mergedItems.push({ id: ns.id, count: ns.count });
+        }
+        existing.items = mergedItems;
+        existing.value = calcStacksValue(mergedItems);
+        existing.expiresAt = Math.max(existing.expiresAt, now + GRAVE_DURATION_MS);
+        if (RS.Save && RS.Save.setGravestone) RS.Save.setGravestone(existing);
+        summary.gravestone = {
+          active: true,
+          skippedWilderness: false,
+          merged: true,
+          x: existing.x,
+          y: existing.y,
+          regionId: existing.regionId,
+          regionName: existing.regionName,
+          zoneName: existing.zoneName,
+          value: existing.value,
+          itemCount: existing.items.length,
+          expiresAt: existing.expiresAt,
+        };
+        return;
+      }
       const grave = {
         x: Math.round(U.clamp(p.x, 120, (world.w || 3200) - 120)),
         y: Math.round(U.clamp(p.y, 120, (world.h || 2432) - 120)),
@@ -547,6 +579,10 @@
       });
       if (en) {
         en._isGraveRaider = true;
+        en._graveCombatSteered = true;
+        en._graveSeeking = true;
+        en._graveX = grave.x;
+        en._graveY = grave.y;
         en._graveLootT = 0;
         en._graveLooting = false;
         rt.raiders.push(en);
@@ -695,16 +731,16 @@
     for (let i = 0; i < enemies.length; i++) {
       const en = enemies[i];
       if (!en || !en.alive) continue;
-      const isGraveActor = en._isGraveRaider || en.kind === 'raider';
-      if (!isGraveActor) continue;
+      if (!en._isGraveRaider) continue;
 
       const distToGrave = Math.hypot(en.x - gx, en.y - gy);
       const distToPlayer = Math.hypot(en.x - rt.player.x, en.y - rt.player.y);
 
-      if (!en._isGraveRaider && distToGrave > RAIDER_ATTRACT_RANGE) continue;
 
       // If player closes in, raider breaks off looting to fight the player
       if (rt.player.alive && distToPlayer < RAIDER_PLAYER_AGGRO) {
+        en._graveSeeking = false;
+        en._graveHolding = false;
         en._graveLooting = false;
         en._graveLootT = Math.max(0, (en._graveLootT || 0) - dt * 1.5);
         continue;
@@ -712,6 +748,12 @@
 
       if (distToGrave > RAIDER_LOOT_RANGE) {
         en._graveLooting = false;
+        // Hand steering to combat.update so patrol AI can't overwrite it.
+        en._graveSeeking = true;
+        en._graveHolding = false;
+        en._graveX = gx;
+        en._graveY = gy;
+        if (en._graveCombatSteered) continue;
         // Gently steer toward the gravestone
         const spd = (en.speed || 95) * (en.speedMul || 1) * 0.72;
         const ang = Math.atan2(gy - en.y, gx - en.x);
@@ -724,6 +766,8 @@
           en.walkPhase = (en.walkPhase || 0) + dt * 6;
         }
       } else {
+        en._graveSeeking = false;
+        en._graveHolding = true;
         en._graveLooting = true;
         en._graveLootT = (en._graveLootT || 0) + dt;
         rt.underAttack = true;
