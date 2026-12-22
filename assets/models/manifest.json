@@ -3286,7 +3286,7 @@
     "report": "assets/models/props/manifest.json",
     "atlas": "assets/models/props/props_atlas.png",
     "normalMap": "assets/models/props/props_normal.png",
-    "ok": 32,
+    "ok": 37,
     "origins": {},
     "models": [
       {
@@ -4896,6 +4896,126 @@
           "bbox_center": [
             -1.76,
             -0.38
+          ]
+        }
+      },
+      {
+        "name": "props/wild_ruin_tower",
+        "file": "wild_ruin_tower.glb",
+        "src": "tools/blender/rs_wilderness_models.py",
+        "dst": "assets/models/props/wild_ruin_tower.glb",
+        "bytes": 240168,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 5261,
+        "tris": 4674,
+        "bounds": {
+          "min": [
+            -124.6,
+            -8.8,
+            -127.1
+          ],
+          "max": [
+            136.1,
+            362.1,
+            118.6
+          ]
+        }
+      },
+      {
+        "name": "props/wild_bone_altar",
+        "file": "wild_bone_altar.glb",
+        "src": "tools/blender/rs_wilderness_models.py",
+        "dst": "assets/models/props/wild_bone_altar.glb",
+        "bytes": 437048,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 9399,
+        "tris": 9900,
+        "bounds": {
+          "min": [
+            -166.3,
+            -2.5,
+            -116.9
+          ],
+          "max": [
+            166.5,
+            260.9,
+            119.6
+          ]
+        }
+      },
+      {
+        "name": "props/wild_obelisk",
+        "file": "wild_obelisk.glb",
+        "src": "tools/blender/rs_wilderness_models.py",
+        "dst": "assets/models/props/wild_obelisk.glb",
+        "bytes": 106144,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2238,
+        "tris": 2504,
+        "bounds": {
+          "min": [
+            -88,
+            -0.1,
+            -88
+          ],
+          "max": [
+            88,
+            418,
+            88
+          ]
+        }
+      },
+      {
+        "name": "props/wild_dead_tree",
+        "file": "wild_dead_tree.glb",
+        "src": "tools/blender/rs_wilderness_models.py",
+        "dst": "assets/models/props/wild_dead_tree.glb",
+        "bytes": 119352,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2501,
+        "tris": 2938,
+        "bounds": {
+          "min": [
+            -117.0,
+            -15.4,
+            -101.0
+          ],
+          "max": [
+            99.0,
+            352.1,
+            110.5
+          ]
+        }
+      },
+      {
+        "name": "props/wild_border_pillar",
+        "file": "wild_border_pillar.glb",
+        "src": "tools/blender/rs_wilderness_models.py",
+        "dst": "assets/models/props/wild_border_pillar.glb",
+        "bytes": 133288,
+        "rigged": false,
+        "homegrown": true,
+        "keepOrigin": true,
+        "vertices": 2786,
+        "tris": 3360,
+        "bounds": {
+          "min": [
+            -53.4,
+            -1.9,
+            -56.3
+          ],
+          "max": [
+            54.3,
+            244.0,
+            54.5
           ]
         }
       }
