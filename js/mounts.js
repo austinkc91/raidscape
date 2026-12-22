@@ -134,6 +134,11 @@
     { id: 'canoe_mire',   name: 'Mirebank Canoe Landing',   short: 'Mirebank',     x: 5620,  y: 10180, color: '#78d8ff' },
     { id: 'canoe_lake',   name: 'Silverwater Canoe Quay',   short: 'Silverwater',  x: 17720, y: 14320, color: '#78d8ff' },
   ];
+  if (RS.WorldWaterways && RS.WorldWaterways.EXTRA_CANOE_STATIONS) {
+    for (let i = 0; i < RS.WorldWaterways.EXTRA_CANOE_STATIONS.length; i++) {
+      CANOE_STATIONS.push(RS.WorldWaterways.EXTRA_CANOE_STATIONS[i]);
+    }
+  }
 
   // 3. Mid-raid Field Waypoints (dormant each raid; ignite mid-raid for tactical hops, locked in final 60s)
   const FIELD_WAYPOINTS = [

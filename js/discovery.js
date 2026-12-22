@@ -95,6 +95,16 @@
       });
     }
 
+    const waterPois = (RS.WorldWaterways && RS.WorldWaterways.WATER_POIS) || [];
+    for (let i = 0; i < waterPois.length; i++) {
+      const wp = waterPois[i];
+      out.push({
+        key: 'landmark:' + wp.id, kind: 'landmark', id: wp.id, regionId: regionId,
+        name: wp.name, short: wp.short || wp.name,
+        x: wp.x, y: wp.y, r: wp.r || 320, icon: CATS.landmark.icon,
+        color: wp.color || '#78e6ff', xp: CATS.landmark.xp, detect: 'circle', ref: wp,
+      });
+    }
     const landmarks = RS.LANDMARKS || [];
     for (let i = 0; i < landmarks.length; i++) {
       const l = landmarks[i];
@@ -1303,6 +1313,9 @@
         ctx.beginPath(); ctx.arc(ex, ey, iconR * 0.58, 0, TAU); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
+    }
+    if (RS.WorldWaterways && RS.WorldWaterways.drawMapOverlay && world && world.w) {
+      RS.WorldWaterways.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
       RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);

@@ -365,6 +365,7 @@
     'js/world_villages.js',
     'js/world_roads.js',
     'js/world_dungeon_approaches.js',
+    'js/world_waterways.js',
     'js/world.js',
     'js/dungeons.js',
     'js/player.js',
