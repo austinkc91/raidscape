@@ -2051,6 +2051,9 @@
         player: player, time: time, raid: raid, viewW: viewW, viewH: viewH,
       });
     }
+    if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
+      RS.WorldLife.drawMapOverlay(c, x0, y0, s, time, false);
+    }
 
     // 10f9: Active objective diamonds & world encounter pings on the minimap.
     if (raid && raid.objectives && raid.objectives.length) {

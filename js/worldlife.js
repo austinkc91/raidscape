@@ -1,0 +1,1364 @@
+// Raidscape — living world: day/night cycle, per-biome weather, mid-raid world
+// events, teleport shrines & tabs, unlockable spawn points and hidden rare spawns.
+(function () {
+  const RS = window.RS = window.RS || {};
+  const U = RS.U || {
+    clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); },
+    lerp: function (a, b, t) { return a + (b - a) * t; },
+    dist: function (ax, ay, bx, by) { return Math.hypot(bx - ax, by - ay); },
+  };
+  const TAU = Math.PI * 2;
+
+  // ------------------------------------------------------- day/night config
+  // Full 24h cycle in 260s; raids start at 0.34 (~08:10 bright OSRS morning),
+  // reach dusk around 112s, moonlit night 132..212s, and dawn around 222s.
+  const CYCLE_SECONDS = 260;
+  const START_DAY_TIME = 0.34;
+
+  // Fixed overworld Teleport Shrines (1 per biome/region pocket).
+  const SHRINES = [
+    { id: 'shrine_haven', name: 'Haven Waystone', short: 'Haven', biome: 'isle', x: 11720, y: 8180, color: '#6fd8ff', starter: true },
+    { id: 'shrine_pines', name: 'Oldwood Waystone', short: 'Oldwood', biome: 'pines', x: 5450, y: 4250, color: '#8ef0a8', starter: false },
+    { id: 'shrine_frost', name: 'Frostpeak Waystone', short: 'Frostpeak', biome: 'highlands', x: 15550, y: 3850, color: '#9ee8ff', starter: false },
+    { id: 'shrine_mire',  name: 'Mirefen Waystone', short: 'Mirefen', biome: 'mirebog', x: 17150, y: 11750, color: '#c09bff', starter: false },
+    { id: 'shrine_ruins', name: 'Sunken Waystone', short: 'Sunken', biome: 'ruins', x: 6850, y: 11850, color: '#ffd27d', starter: false },
+  ];
+
+  // Weather tables per biome (id -> weighted list of weather states).
+  const BIOME_WEATHER = {
+    pines:     [{ id: 'clear', w: 4 }, { id: 'rain', w: 4 }, { id: 'wind', w: 2 }],
+    highlands: [{ id: 'clear', w: 3 }, { id: 'snow', w: 5 }, { id: 'blizzard', w: 2 }],
+    mirebog:   [{ id: 'mist', w: 4 }, { id: 'rain', w: 4 }, { id: 'storm', w: 2 }],
+    ruins:     [{ id: 'clear', w: 3 }, { id: 'ash', w: 5 }, { id: 'wind', w: 2 }],
+    shore:     [{ id: 'clear', w: 4 }, { id: 'sandstorm', w: 3 }, { id: 'rain', w: 3 }],
+    foundry:   [{ id: 'ash', w: 6 }, { id: 'clear', w: 3 }, { id: 'wind', w: 1 }],
+    crypts:    [{ id: 'mist', w: 5 }, { id: 'rain', w: 3 }, { id: 'storm', w: 2 }],
+    isle:      [{ id: 'clear', w: 5 }, { id: 'rain', w: 3 }, { id: 'wind', w: 2 }],
+  };
+
+  const WEATHER_META = {
+    clear:     { label: 'Clear',     icon: '☀', fogMul: 1.00, sightMul: 1.00, tint: [0.0, 0.0, 0.0],   tintA: 0.00, density: 0 },
+    wind:      { label: 'Breezy',    icon: '〰', fogMul: 0.94, sightMul: 0.96, tint: [0.85, 0.92, 0.85], tintA: 0.04, density: 28 },
+    rain:      { label: 'Rain',      icon: '🌧', fogMul: 0.78, sightMul: 0.88, tint: [0.34, 0.48, 0.68], tintA: 0.14, density: 72 },
+    storm:     { label: 'Storm',     icon: '⛈', fogMul: 0.64, sightMul: 0.80, tint: [0.22, 0.30, 0.48], tintA: 0.22, density: 105 },
+    snow:      { label: 'Snow',      icon: '❄', fogMul: 0.76, sightMul: 0.86, tint: [0.82, 0.90, 1.00], tintA: 0.12, density: 64 },
+    blizzard:  { label: 'Blizzard',  icon: '❅', fogMul: 0.58, sightMul: 0.76, tint: [0.76, 0.86, 0.98], tintA: 0.20, density: 110 },
+    mist:      { label: 'Bog Mist',  icon: '🌫', fogMul: 0.60, sightMul: 0.80, tint: [0.46, 0.60, 0.54], tintA: 0.18, density: 42 },
+    ash:       { label: 'Ashfall',   icon: '✦', fogMul: 0.72, sightMul: 0.84, tint: [0.68, 0.42, 0.28], tintA: 0.14, density: 58 },
+    sandstorm: { label: 'Sandstorm', icon: '≋', fogMul: 0.62, sightMul: 0.78, tint: [0.86, 0.68, 0.38], tintA: 0.19, density: 86 },
+  };
+
+  // Starter spawn points unlocked immediately; others unlock via exploration or extractions.
+  const STARTER_SPAWNS = { haven: true, east: true, west: true };
+  const EDGE_SPAWNS = { north: true, south: true, oldwood: true };
+  const HOT_SPAWNS = { emberdeep: true, bloodfen: true, witchlight: true, reliquary: true };
+
+  // World Boss archetypes for mid-raid wandering boss event.
+  const WORLD_BOSSES = [
+    { kind: 'golem',    name: 'Frostbound Colossus',  title: 'WORLD BOSS', col: '#80e5ff', hpMul: 1.55, dmgMul: 1.25 },
+    { kind: 'treant',   name: 'Blighted Forest Titan', title: 'WORLD BOSS', col: '#78e898', hpMul: 1.50, dmgMul: 1.20 },
+    { kind: 'cultist',  name: 'Ashen Dreadknight',    title: 'WORLD BOSS', col: '#ff8a5c', hpMul: 1.45, dmgMul: 1.30 },
+  ];
+
+  // ------------------------------------------------------- color helpers
+  function lerpColorHex(a, b, t) {
+    t = U.clamp(t, 0, 1);
+    const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+    const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+    const r = Math.round(ar + (br - ar) * t);
+    const g = Math.round(ag + (bg - ag) * t);
+    const bl = Math.round(ab + (bb - ab) * t);
+    return (r << 16) | (g << 8) | bl;
+  }
+
+  function rgbToHex(r, g, b) {
+    return ((U.clamp(Math.round(r * 255), 0, 255) << 16) |
+            (U.clamp(Math.round(g * 255), 0, 255) << 8) |
+            U.clamp(Math.round(b * 255), 0, 255));
+  }
+
+  // ------------------------------------------------------- state
+  const state = {
+    active: false,
+    world: null,
+    player: null,
+    combat: null,
+    lootSys: null,
+    raid: null,
+    rng: Math.random,
+
+    // Day/night
+    dayTime: START_DAY_TIME,   // 0..1 (0=midnight, 0.25=dawn, 0.5=noon, 0.75=dusk)
+    nightFactor: 0,            // 0=day, 1=deep night
+    phase: 'day',              // day | dusk | night | dawn
+    prevPhase: 'day',
+
+    // Weather
+    biomeId: 'isle',
+    biomeWeathers: {},
+    weather: 'clear',
+    prevWeather: 'clear',
+    weatherBlend: 1,
+    nextWeatherShiftAt: 65,
+    elapsed: 0,
+
+    // Pre-allocated weather particles (zero per-frame allocations)
+    wParts: [],
+    wInit: false,
+
+    // World events
+    activeEvent: null,         // { type, title, x, y, radius, maxRadius, timer, duration, boss, chest, ... }
+    nextEventAt: 58,
+    eventCount: 0,
+    lastEventType: null,
+
+    // Banner state
+    banner: null,              // { title, sub, color, t, dur }
+
+    // Teleport shrines & channeling
+    shrines: [],               // overworld shrine instances for current raid
+    nearShrine: null,          // shrine player is currently standing beside
+    shrineCd: 0,               // cooldown between shrine hops
+    shrineMenuOpen: false,
+    teleChannel: null,         // { kind, label, tx, ty, t, dur, color, onDone }
+
+    // Hidden rare spawns
+    rareSpawns: [],            // [{ id, kind, name, x, y, enemy, used, revealed, color }]
+
+    // Cursed zone tick
+    curseTick: 0,
+    inCursedZone: false,
+
+    // Cached environment struct (reused each frame)
+    env: {
+      skyHex: 0x8ad2f7,
+      fogHex: 0xd5efff,
+      fogNear: 2400,
+      fogFar: 5600,
+      hemiSkyHex: 0xcfefff,
+      hemiGroundHex: 0xd2b985,
+      hemiIntensity: 0.86,
+      dirHex: 0xffe9b8,
+      dirIntensity: 1.28,
+      dirX: 1100, dirY: 1650, dirZ: 900,
+      nightFactor: 0,
+      phase: 'day',
+      weather: 'clear',
+      clockText: '08:10',
+      lightBoost: 1,
+    },
+  };
+
+  function ensureWeatherParticles() {
+    if (state.wInit) return;
+    state.wInit = true;
+    state.wParts.length = 0;
+    for (let i = 0; i < 120; i++) {
+      state.wParts.push({
+        x: Math.random(),
+        y: Math.random(),
+        s: 0.6 + Math.random() * 0.8,
+        ph: Math.random() * TAU,
+      });
+    }
+  }
+
+  function pickWeighted(list, rng) {
+    let total = 0;
+    for (let i = 0; i < list.length; i++) total += list[i].w;
+    let r = (rng ? rng() : Math.random()) * total;
+    for (let i = 0; i < list.length; i++) {
+      r -= list[i].w;
+      if (r <= 0) return list[i].id;
+    }
+    return list[0].id;
+  }
+
+  function rollAllBiomeWeathers(regionId, rng) {
+    const out = {};
+    for (const k in BIOME_WEATHER) {
+      out[k] = pickWeighted(BIOME_WEATHER[k], rng);
+    }
+    if (regionId === 'foundry') out.ruins = 'ash';
+    if (regionId === 'crypts') out.mirebog = 'mist';
+    return out;
+  }
+
+  function biomeAtPlayer(world, player) {
+    if (!world || world.isDungeon) return 'isle';
+    if (player && RS.Biomes && RS.Biomes.at) {
+      const b = RS.Biomes.at(player.x, player.y);
+      if (b && b.id) return b.id;
+    }
+    return (world.region && world.region.id) || 'isle';
+  }
+
+  // ------------------------------------------------------- unlockable spawns
+  function isSpawnUnlocked(id) {
+    if (!id || STARTER_SPAWNS[id]) return true;
+    if (RS.Save && RS.Save.isSpawnUnlocked && RS.Save.isSpawnUnlocked(id)) return true;
+    const stats = RS.Save && RS.Save.get ? (RS.Save.get().stats || {}) : {};
+    const ex = stats.extractions || 0;
+    if (EDGE_SPAWNS[id] && ex >= 1) return true;
+    if (HOT_SPAWNS[id] && ex >= 3) return true;
+    return false;
+  }
+
+  function spawnUnlockHint(id) {
+    if (isSpawnUnlocked(id)) return '';
+    if (EDGE_SPAWNS[id]) return 'Unlock by visiting this gate or completing 1 extraction';
+    if (HOT_SPAWNS[id]) return 'Unlock by reaching this hot zone in a raid or completing 3 extractions';
+    return 'Explore the realm to unlock this drop point';
+  }
+
+  function checkSpawnUnlocks(player, world) {
+    if (!player || !world || world.isDungeon || !RS.SPAWN_POINTS) return;
+    if (!RS.Save || !RS.Save.unlockSpawn) return;
+    for (let i = 0; i < RS.SPAWN_POINTS.length; i++) {
+      const sp = RS.SPAWN_POINTS[i];
+      if (isSpawnUnlocked(sp.id)) continue;
+      const rad = sp.cat === 'hot' ? 950 : 900;
+      if (Math.hypot(player.x - sp.x, player.y - sp.y) <= rad) {
+        if (RS.Save.unlockSpawn(sp.id)) {
+          showBanner('DROP POINT UNLOCKED', sp.name + ' is now available before raids', '#8fe8a8', 4.5);
+          if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+          if (RS.Skills) RS.Skills.addXp('agility', 55);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------- shrines
+  function isShrineUnlocked(id) {
+    for (let i = 0; i < SHRINES.length; i++) {
+      if (SHRINES[i].id === id && SHRINES[i].starter) return true;
+    }
+    return !!(RS.Save && RS.Save.isShrineUnlocked && RS.Save.isShrineUnlocked(id));
+  }
+
+  function unlockedShrines() {
+    const out = [];
+    for (let i = 0; i < state.shrines.length; i++) {
+      if (isShrineUnlocked(state.shrines[i].id)) out.push(state.shrines[i]);
+    }
+    return out;
+  }
+
+  function findOpenSpot(world, cx, cy, minR, maxR, rng) {
+    rng = rng || Math.random;
+    const pad = 340;
+    for (let tries = 0; tries < 60; tries++) {
+      const a = rng() * TAU;
+      const d = minR + rng() * Math.max(10, maxR - minR);
+      const x = U.clamp(cx + Math.cos(a) * d, pad, world.w - pad);
+      const y = U.clamp(cy + Math.sin(a) * d, pad, world.h - pad);
+      if (world.isBlocked && world.isBlocked(x, y, 44)) continue;
+      if (world.campfireAt && world.campfireAt(x, y, 160)) continue;
+      if (world.spawn && Math.hypot(x - world.spawn.x, y - world.spawn.y) < 600) continue;
+      return { x: x, y: y };
+    }
+    return { x: U.clamp(cx, pad, world.w - pad), y: U.clamp(cy, pad, world.h - pad) };
+  }
+
+  function buildShrines(world) {
+    state.shrines = [];
+    if (!world || world.isDungeon) return;
+    for (let i = 0; i < SHRINES.length; i++) {
+      const s = SHRINES[i];
+      let sx = s.x, sy = s.y;
+      if (world.isBlocked && world.isBlocked(sx, sy, 36)) {
+        const alt = findOpenSpot(world, sx, sy, 60, 260, state.rng);
+        sx = alt.x; sy = alt.y;
+      }
+      state.shrines.push({
+        id: s.id, name: s.name, short: s.short, biome: s.biome,
+        x: sx, y: sy, color: s.color, starter: !!s.starter,
+      });
+    }
+  }
+
+  // ------------------------------------------------------- hidden rare spawns
+  function buildRareSpawns(world, combat, lootSys) {
+    state.rareSpawns = [];
+    if (!world || world.isDungeon) return;
+    const rng = state.rng;
+    const anchors = [
+      { kind: 'rare_imp',     name: 'Ancient Golden Imp',      color: '#ffd954', bx: 4800,  by: 6200 },
+      { kind: 'rare_spirit',  name: 'Gilded Relic Spirit',     color: '#88ffd4', bx: 18400, by: 4800 },
+      { kind: 'rare_obelisk', name: 'Forgotten Runic Obelisk', color: '#c89bff', bx: 14600, by: 13200 },
+      { kind: 'rare_imp',     name: 'Treasure Sprite',         color: '#ffdf6b', bx: 8600,  by: 13600 },
+    ];
+    for (let i = 0; i < anchors.length; i++) {
+      const a = anchors[i];
+      const spot = findOpenSpot(world, a.bx + (rng() - 0.5) * 1800, a.by + (rng() - 0.5) * 1400, 120, 700, rng);
+      const entry = {
+        id: 'rare_' + i,
+        kind: a.kind,
+        name: a.name,
+        color: a.color,
+        x: spot.x,
+        y: spot.y,
+        used: false,
+        revealed: false,
+        enemy: null,
+      };
+      if ((a.kind === 'rare_imp' || a.kind === 'rare_spirit') && combat && combat.spawnSpecialEnemy) {
+        const baseType = a.kind === 'rare_imp' ? 'goblin' : 'wraith';
+        const en = combat.spawnSpecialEnemy(baseType, spot.x, spot.y, {
+          name: a.name,
+          rank: 'champion',
+          lootTier: 3,
+          hpMul: a.kind === 'rare_imp' ? 1.15 : 1.35,
+          dmgMul: a.kind === 'rare_imp' ? 0.75 : 1.1,
+          speedMul: a.kind === 'rare_imp' ? 1.28 : 1.08,
+          isRareSpawn: true,
+          rareKind: a.kind,
+          fleePlayer: a.kind === 'rare_imp',
+        });
+        entry.enemy = en;
+      }
+      state.rareSpawns.push(entry);
+    }
+  }
+
+  // ------------------------------------------------------- banners & HUD
+  function showBanner(title, sub, color, dur) {
+    state.banner = {
+      title: String(title || ''),
+      sub: String(sub || ''),
+      color: color || '#ffd966',
+      t: 0,
+      dur: dur || 5.2,
+    };
+    const el = document.getElementById('world-event-banner');
+    if (el) {
+      const tEl = el.querySelector('.web-title');
+      const sEl = el.querySelector('.web-sub');
+      if (tEl) tEl.textContent = state.banner.title;
+      if (sEl) sEl.textContent = state.banner.sub;
+      el.style.setProperty('--web-col', state.banner.color);
+      el.classList.remove('hidden');
+      el.classList.add('show');
+    }
+  }
+
+  function hideBanner() {
+    state.banner = null;
+    const el = document.getElementById('world-event-banner');
+    if (el) {
+      el.classList.remove('show');
+      el.classList.add('hidden');
+    }
+  }
+
+  function updateHudBadge() {
+    const badge = document.getElementById('hud-world-badge');
+    if (!badge) return;
+    if (!state.active || (state.world && state.world.isDungeon)) {
+      badge.classList.add('hidden');
+      return;
+    }
+    badge.classList.remove('hidden');
+    const env = state.env;
+    const wm = WEATHER_META[state.weather] || WEATHER_META.clear;
+    const icon = state.phase === 'night' ? '☾' : (state.phase === 'dusk' || state.phase === 'dawn' ? '◐' : '☀');
+    const phaseLabel = state.phase === 'night' ? 'NIGHT +LOOT' :
+      (state.phase === 'dusk' ? 'DUSK' : (state.phase === 'dawn' ? 'DAWN' : 'DAY'));
+    const timeEl = badge.querySelector('.hwb-time');
+    const wxEl = badge.querySelector('.hwb-wx');
+    if (timeEl) timeEl.textContent = icon + ' ' + env.clockText + ' · ' + phaseLabel;
+    if (wxEl) wxEl.textContent = wm.icon + ' ' + wm.label + (state.inCursedZone ? ' · CURSED' : '');
+    badge.classList.toggle('is-night', state.phase === 'night');
+    badge.classList.toggle('is-cursed', state.inCursedZone);
+  }
+
+  function updateShrinePrompt() {
+    const el = document.getElementById('shrine-prompt');
+    if (!el) return;
+    const sh = state.nearShrine;
+    if (!state.active || !sh || (state.world && state.world.isDungeon) || state.teleChannel) {
+      el.classList.add('hidden');
+      state.shrineMenuOpen = false;
+      return;
+    }
+    const list = unlockedShrines().filter(function (s) { return s.id !== sh.id; });
+    el.classList.remove('hidden');
+    const titleEl = el.querySelector('.sp-title');
+    const btnsEl = el.querySelector('.sp-btns');
+    if (titleEl) titleEl.textContent = sh.name + (list.length ? ' — Waystone Travel' : ' — Attuned (find more Waystones)');
+    if (btnsEl) {
+      const key = sh.id + ':' + list.map(function (s) { return s.id; }).join(',') + ':' + (state.shrineCd > 0 ? 'cd' : 'ok');
+      if (btnsEl.dataset.key !== key) {
+        btnsEl.dataset.key = key;
+        if (!list.length) {
+          btnsEl.innerHTML = '<span class="sp-empty">Discover another biome Waystone to teleport between them</span>';
+        } else {
+          btnsEl.innerHTML = list.map(function (dest) {
+            return '<button type="button" class="sp-btn" data-shrine-dest="' + dest.id + '"' +
+              (state.shrineCd > 0 ? ' disabled' : '') + '>' + dest.short + '</button>';
+          }).join('');
+        }
+      }
+    }
+  }
+
+  function bindShrineClicks() {
+    const el = document.getElementById('shrine-prompt');
+    if (!el || el.dataset.bound) return;
+    el.dataset.bound = '1';
+    el.addEventListener('click', function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-shrine-dest]') : null;
+      if (!btn) return;
+      const destId = btn.getAttribute('data-shrine-dest');
+      teleportToShrine(destId);
+    });
+  }
+
+  // ------------------------------------------------------- teleportation
+  function teleportToShrine(destId) {
+    if (!state.active || !state.player || !state.player.alive) return false;
+    if (state.world && state.world.isDungeon) return false;
+    if (state.teleChannel || state.shrineCd > 0) return false;
+    let dest = null;
+    for (let i = 0; i < state.shrines.length; i++) {
+      if (state.shrines[i].id === destId && isShrineUnlocked(destId)) {
+        dest = state.shrines[i];
+        break;
+      }
+    }
+    if (!dest) return false;
+    startTeleport('shrine', {
+      label: dest.name,
+      tx: dest.x + 36,
+      ty: dest.y + 36,
+      dur: 1.35,
+      color: dest.color || '#6fd8ff',
+      onDone: function () { state.shrineCd = 4.0; },
+    });
+    return true;
+  }
+
+  function useTeleportTab(itemId) {
+    if (!state.active || !state.player || !state.player.alive) return { ok: false, msg: 'Cannot teleport' };
+    if (state.world && state.world.isDungeon) return { ok: false, msg: 'Blocked underground' };
+    if (state.teleChannel) return { ok: false, msg: 'Already channeling' };
+    const p = state.player;
+
+    if (itemId === 'tele_haven') {
+      const sp = (state.world && state.world.spawn) || RS.SPAWN || { x: 12000, y: 8000 };
+      startTeleport('tele_haven', {
+        label: 'Haven Safe Clearing',
+        tx: sp.x, ty: sp.y, dur: 1.6, color: '#78e6ff',
+      });
+      return { ok: true, msg: 'Channeling Haven Teleport...' };
+    }
+
+    if (itemId === 'tele_gate') {
+      const zones = (state.raid && state.raid.zones) || [];
+      let best = null, bestD = Infinity;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (!z || z.open === false) continue;
+        const d = Math.hypot(z.x - p.x, z.y - p.y);
+        if (d < bestD) { bestD = d; best = z; }
+      }
+      if (!best) return { ok: false, msg: 'No open gate' };
+      const ang = Math.atan2(p.y - best.y, p.x - best.x);
+      const tx = U.clamp(best.x + Math.cos(ang) * 140, 260, state.world.w - 260);
+      const ty = U.clamp(best.y + Math.sin(ang) * 140, 260, state.world.h - 260);
+      startTeleport('tele_gate', {
+        label: best.name,
+        tx: tx, ty: ty, dur: 1.75, color: '#ffd966',
+      });
+      return { ok: true, msg: 'Channeling Gate Teleport...' };
+    }
+
+    if (itemId === 'tele_shrine') {
+      const list = unlockedShrines();
+      if (!list.length) return { ok: false, msg: 'No attuned Waystone' };
+      // Pick farthest unlocked shrine so it feels genuinely useful as fast travel
+      let pick = list[0], bestD = -1;
+      for (let i = 0; i < list.length; i++) {
+        const d = Math.hypot(list[i].x - p.x, list[i].y - p.y);
+        if (d > bestD) { bestD = d; pick = list[i]; }
+      }
+      startTeleport('tele_shrine', {
+        label: pick.name,
+        tx: pick.x + 36, ty: pick.y + 36, dur: 1.5, color: pick.color || '#a58cff',
+      });
+      return { ok: true, msg: 'Channeling Waystone Rune...' };
+    }
+
+    return { ok: false, msg: 'Unknown teleport' };
+  }
+
+  function startTeleport(kind, opts) {
+    state.teleChannel = {
+      kind: kind,
+      label: opts.label || 'Destination',
+      tx: opts.tx,
+      ty: opts.ty,
+      t: 0,
+      dur: opts.dur || 1.6,
+      color: opts.color || '#78e6ff',
+      onDone: opts.onDone || null,
+    };
+    const p = state.player;
+    if (p) {
+      RS.Render.spawnFloat('TELEPORTING...', p.x, p.y - 36, state.teleChannel.color, 15);
+      RS.Render.spawnShockwave(p.x, p.y, 64);
+      RS.Render.spawnSparks(p.x, p.y, 16, state.teleChannel.color);
+    }
+    if (RS.Audio && RS.Audio.mana) RS.Audio.mana();
+  }
+
+  function finishTeleport() {
+    const ch = state.teleChannel;
+    state.teleChannel = null;
+    if (!ch || !state.player || !state.player.alive) return;
+    const p = state.player;
+    if (RS.Render) {
+      RS.Render.spawnShockwave(p.x, p.y, 78);
+      RS.Render.spawnSparks(p.x, p.y, 22, ch.color);
+    }
+    p.x = ch.tx;
+    p.y = ch.ty;
+    p.invulnT = Math.max(p.invulnT || 0, 0.9);
+    if (RS.Render) {
+      RS.Render.spawnShockwave(p.x, p.y, 90);
+      RS.Render.spawnSparks(p.x, p.y, 26, ch.color);
+      RS.Render.spawnFloat(ch.label.toUpperCase(), p.x, p.y - 40, ch.color, 17);
+    }
+    if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+    if (RS.Skills) RS.Skills.addXp('runecrafting', 18);
+    if (ch.onDone) ch.onDone();
+  }
+
+  // ------------------------------------------------------- mid-raid world events
+  function triggerWorldEvent() {
+    if (!state.world || state.world.isDungeon || !state.player) return;
+    const types = ['meteor', 'world_boss', 'cursed_zone'].filter(function (t) { return t !== state.lastEventType; });
+    const pick = types[Math.floor(state.rng() * types.length)] || 'meteor';
+    state.lastEventType = pick;
+    state.eventCount++;
+
+    const p = state.player;
+    const spot = findOpenSpot(state.world, p.x, p.y, 1500, 3400, state.rng);
+
+    if (pick === 'meteor') {
+      // Spawn a rich fallen starfall chest + draw nearby existing camp monsters toward it!
+      let chest = null;
+      if (state.lootSys && state.lootSys.spawnEventChest) {
+        chest = state.lootSys.spawnEventChest(spot.x, spot.y, 'Fallen Starfall Cache', 3);
+      }
+      // Draw nearby camp enemies (never spawn monsters out of thin air around the player!)
+      let drawn = 0;
+      if (state.combat && state.combat.enemies) {
+        const list = state.combat.enemies;
+        for (let i = 0; i < list.length; i++) {
+          const en = list[i];
+          if (!en || !en.alive || en.isWorldBoss || en.isRareSpawn) continue;
+          const d = Math.hypot(en.x - spot.x, en.y - spot.y);
+          if (d <= 1850) {
+            const ang = Math.atan2(en.y - spot.y, en.x - spot.x);
+            en._eventTarget = {
+              x: spot.x + Math.cos(ang) * (75 + (i % 5) * 26),
+              y: spot.y + Math.sin(ang) * (75 + (i % 5) * 26),
+              until: state.elapsed + 85,
+            };
+            drawn++;
+          }
+        }
+      }
+      state.activeEvent = {
+        type: 'meteor',
+        title: 'Starfall Crater',
+        x: spot.x,
+        y: spot.y,
+        radius: 140,
+        timer: 0,
+        duration: 95,
+        chest: chest,
+        color: '#ffbe4d',
+        drawn: drawn,
+      };
+      if (RS.Render) {
+        RS.Render.spawnExplosion(spot.x, spot.y, 130, true);
+        RS.Render.burstEmbers(spot.x, spot.y, 28);
+      }
+      if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+      showBanner('STARFALL METEOR!', 'A radiant cache struck the realm — nearby camp monsters are converging!', '#ffbe4d', 6.0);
+      return;
+    }
+
+    if (pick === 'world_boss') {
+      const spec = WORLD_BOSSES[Math.floor(state.rng() * WORLD_BOSSES.length)];
+      let boss = null;
+      if (state.combat && state.combat.spawnSpecialEnemy) {
+        boss = state.combat.spawnSpecialEnemy(spec.kind, spot.x, spot.y, {
+          name: spec.name,
+          rank: 'boss',
+          lootTier: 4,
+          hpMul: spec.hpMul,
+          dmgMul: spec.dmgMul,
+          speedMul: 0.96,
+          isWorldBoss: true,
+        });
+      }
+      const roamTarget = findOpenSpot(state.world, spot.x, spot.y, 1200, 2600, state.rng);
+      state.activeEvent = {
+        type: 'world_boss',
+        title: spec.name,
+        x: spot.x,
+        y: spot.y,
+        roamX: roamTarget.x,
+        roamY: roamTarget.y,
+        radius: 120,
+        timer: 0,
+        duration: 130,
+        boss: boss,
+        color: '#ff5d6c',
+      };
+      if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+      showBanner('WORLD BOSS ROAMING!', spec.name + ' stalks the wilds — marked on your map!', '#ff6b78', 6.2);
+      return;
+    }
+
+    // Spreading Cursed Zone
+    state.activeEvent = {
+      type: 'cursed_zone',
+      title: 'Spreading Curse',
+      x: spot.x,
+      y: spot.y,
+      radius: 280,
+      maxRadius: 960,
+      timer: 0,
+      duration: 85,
+      color: '#c278ff',
+    };
+    if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+    showBanner('CURSED MIASMA SPREADING!', 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
+  }
+
+  // ------------------------------------------------------- lifecycle
+  function startRaid(opts) {
+    ensureWeatherParticles();
+    state.active = true;
+    state.world = opts.world || null;
+    state.player = opts.player || null;
+    state.combat = opts.combat || null;
+    state.lootSys = opts.lootSys || null;
+    state.raid = opts.raid || null;
+    const seed = (opts.seed || Date.now()) >>> 0;
+    state.rng = U.mulberry32 ? U.mulberry32(seed ^ 0x517cc1b7) : Math.random;
+
+    state.dayTime = START_DAY_TIME;
+    state.nightFactor = 0;
+    state.phase = 'day';
+    state.prevPhase = 'day';
+    state.elapsed = 0;
+
+    const regionId = (state.world && state.world.region && state.world.region.id) || 'isle';
+    state.biomeWeathers = rollAllBiomeWeathers(regionId, state.rng);
+    state.biomeId = biomeAtPlayer(state.world, state.player);
+    state.weather = state.biomeWeathers[state.biomeId] || 'clear';
+    state.prevWeather = state.weather;
+    state.weatherBlend = 1;
+    state.nextWeatherShiftAt = 58 + state.rng() * 24;
+
+    state.activeEvent = null;
+    state.nextEventAt = 52 + state.rng() * 22;
+    state.eventCount = 0;
+    state.lastEventType = null;
+    state.banner = null;
+    hideBanner();
+
+    state.nearShrine = null;
+    state.shrineCd = 0;
+    state.teleChannel = null;
+    state.inCursedZone = false;
+    state.curseTick = 0;
+
+    buildShrines(state.world);
+    buildRareSpawns(state.world, state.combat, state.lootSys);
+    bindShrineClicks();
+    computeEnvironment();
+    updateHudBadge();
+    updateShrinePrompt();
+  }
+
+  function stopRaid() {
+    state.active = false;
+    state.activeEvent = null;
+    state.teleChannel = null;
+    state.nearShrine = null;
+    state.inCursedZone = false;
+    hideBanner();
+    updateHudBadge();
+    updateShrinePrompt();
+  }
+
+  // ------------------------------------------------------- environment math
+  function computeEnvironment() {
+    const t = state.dayTime; // 0=midnight, 0.25=dawn, 0.5=noon, 0.75=dusk
+    // Daylight curve: 1 at noon (0.5), 0 at midnight (0 or 1)
+    const sunElev = Math.sin((t - 0.25) * TAU); // -1 at midnight, +1 at noon
+    const night = U.clamp((-sunElev + 0.12) / 0.92, 0, 1);
+    const duskGlow = U.clamp(1 - Math.abs(sunElev) * 3.1, 0, 1);
+
+    state.nightFactor = night;
+    if (night >= 0.52) state.phase = 'night';
+    else if (duskGlow > 0.35 && t > 0.5) state.phase = 'dusk';
+    else if (duskGlow > 0.35 && t < 0.5) state.phase = 'dawn';
+    else state.phase = 'day';
+
+    // Base OSRS daylight palette -> warm dusk/dawn -> cool moonlit night
+    let skyHex = lerpColorHex(0x8ad2f7, 0x162442, night);
+    let fogHex = lerpColorHex(0xd5efff, 0x1d2b4a, night);
+    let hemiSky = lerpColorHex(0xcfefff, 0x4b689c, night);
+    let hemiGnd = lerpColorHex(0xd2b985, 0x263042, night);
+    let dirHex = lerpColorHex(0xffe9b8, 0x8fb4ff, night);
+
+    if (duskGlow > 0.02) {
+      skyHex = lerpColorHex(skyHex, 0xe8995a, duskGlow * 0.58);
+      fogHex = lerpColorHex(fogHex, 0xf2b578, duskGlow * 0.52);
+      dirHex = lerpColorHex(dirHex, 0xff9b52, duskGlow * 0.65);
+    }
+
+    // Weather tinting & visibility (fog near/far)
+    const wm = WEATHER_META[state.weather] || WEATHER_META.clear;
+    const pm = WEATHER_META[state.prevWeather] || wm;
+    const fogMul = U.lerp(pm.fogMul, wm.fogMul, state.weatherBlend);
+    const nightFogMul = U.lerp(1.0, 0.72, night);
+    const totalFogMul = U.clamp(fogMul * nightFogMul, 0.44, 1.0);
+
+    if (wm.tintA > 0) {
+      const wHex = rgbToHex(wm.tint[0], wm.tint[1], wm.tint[2]);
+      const blendA = wm.tintA * state.weatherBlend;
+      skyHex = lerpColorHex(skyHex, wHex, blendA * 1.4);
+      fogHex = lerpColorHex(fogHex, wHex, blendA * 1.6);
+    }
+
+    // Clock text (00:00 .. 23:59)
+    const totalMin = Math.floor(t * 24 * 60) % (24 * 60);
+    const hh = Math.floor(totalMin / 60);
+    const mm = Math.floor((totalMin % 60) / 5) * 5;
+    const clockText = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+
+    const env = state.env;
+    env.skyHex = skyHex;
+    env.fogHex = fogHex;
+    env.fogNear = Math.round(2400 * totalFogMul);
+    env.fogFar = Math.round(5600 * totalFogMul);
+    env.hemiSkyHex = hemiSky;
+    env.hemiGroundHex = hemiGnd;
+    env.hemiIntensity = U.lerp(0.86, 0.46, night) * U.lerp(1.0, 0.88, wm.tintA * 2.2);
+    env.dirHex = dirHex;
+    env.dirIntensity = U.lerp(1.28, 0.62, night) * U.lerp(1.0, 0.82, wm.tintA * 2.5);
+    const arcAng = (t - 0.25) * TAU;
+    env.dirX = Math.cos(arcAng) * 1200;
+    env.dirY = 1150 + Math.max(0.25, Math.abs(Math.sin(arcAng))) * 650;
+    env.dirZ = 820 + Math.sin(arcAng) * 260;
+    env.nightFactor = night;
+    env.phase = state.phase;
+    env.weather = state.weather;
+    env.clockText = clockText;
+    env.lightBoost = 1 + night * 0.55;
+    return env;
+  }
+
+  // ------------------------------------------------------- per-frame update
+  function update(dt, ctx) {
+    if (!state.active) return;
+    const world = (ctx && ctx.world) || state.world;
+    const player = (ctx && ctx.player) || state.player;
+    const combat = (ctx && ctx.combat) || state.combat;
+    const lootSys = (ctx && ctx.lootSys) || state.lootSys;
+    state.world = world;
+    state.player = player;
+    state.combat = combat;
+    state.lootSys = lootSys;
+
+    state.elapsed += dt;
+    if (state.shrineCd > 0) state.shrineCd = Math.max(0, state.shrineCd - dt);
+
+    // 1. Advance day/night cycle
+    state.dayTime = (state.dayTime + dt / CYCLE_SECONDS) % 1;
+    computeEnvironment();
+
+    if (state.phase !== state.prevPhase) {
+      if (state.phase === 'night') {
+        showBanner('NIGHTFALL', 'Monsters grow fiercer — night kills grant boosted loot!', '#8fb4ff', 4.6);
+      } else if (state.phase === 'dawn' && state.prevPhase === 'night') {
+        showBanner('DAWN BREAKS', 'Sunlight returns across the realm.', '#ffd98a', 3.4);
+      }
+      state.prevPhase = state.phase;
+    }
+
+    // 2. Per-biome weather transitions
+    if (state.weatherBlend < 1) {
+      state.weatherBlend = Math.min(1, state.weatherBlend + dt / 5.0);
+    }
+    const curBiome = biomeAtPlayer(world, player);
+    if (curBiome !== state.biomeId) {
+      state.biomeId = curBiome;
+      const nextW = state.biomeWeathers[curBiome] || 'clear';
+      if (nextW !== state.weather) {
+        state.prevWeather = state.weather;
+        state.weather = nextW;
+        state.weatherBlend = 0;
+      }
+    }
+    if (state.elapsed >= state.nextWeatherShiftAt) {
+      state.nextWeatherShiftAt = state.elapsed + 58 + state.rng() * 26;
+      const regionId = (world && world.region && world.region.id) || 'isle';
+      state.biomeWeathers = rollAllBiomeWeathers(regionId, state.rng);
+      const nextW = state.biomeWeathers[state.biomeId] || 'clear';
+      if (nextW !== state.weather) {
+        state.prevWeather = state.weather;
+        state.weather = nextW;
+        state.weatherBlend = 0;
+      }
+    }
+
+    // 3. Banner timer
+    if (state.banner) {
+      state.banner.t += dt;
+      if (state.banner.t >= state.banner.dur) hideBanner();
+    }
+
+    const indoor = !!(world && world.isDungeon);
+
+    // 4. Teleport channel progress
+    if (state.teleChannel) {
+      if (!player || !player.alive || indoor) {
+        state.teleChannel = null;
+      } else {
+        state.teleChannel.t += dt;
+        if (Math.random() < dt * 14 && RS.Render) {
+          const a = Math.random() * TAU;
+          RS.Render.spawnSparks(player.x + Math.cos(a) * 26, player.y + Math.sin(a) * 26, 2, state.teleChannel.color);
+        }
+        if (state.teleChannel.t >= state.teleChannel.dur) {
+          finishTeleport();
+        }
+      }
+    }
+
+    // 5. Overworld-only systems (events, shrines, rare spawns, spawn unlocks)
+    state.inCursedZone = false;
+    state.nearShrine = null;
+
+    if (!indoor && player && player.alive) {
+      // Unlockable spawn points
+      checkSpawnUnlocks(player, world);
+
+      // Fixed Teleport Shrines
+      for (let i = 0; i < state.shrines.length; i++) {
+        const sh = state.shrines[i];
+        const d = Math.hypot(player.x - sh.x, player.y - sh.y);
+        if (d <= 165 && !isShrineUnlocked(sh.id)) {
+          if (RS.Save && RS.Save.unlockShrine && RS.Save.unlockShrine(sh.id)) {
+            showBanner('WAYSTONE ATTUNED', sh.name + ' unlocked for fast travel!', sh.color, 4.4);
+            if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+            if (RS.Skills) RS.Skills.addXp('runecrafting', 60);
+            if (RS.Render) RS.Render.spawnSparks(sh.x, sh.y, 24, sh.color);
+          }
+        }
+        if (d <= 135 && isShrineUnlocked(sh.id)) {
+          state.nearShrine = sh;
+        }
+      }
+
+      // Hidden rare spawns
+      for (let i = 0; i < state.rareSpawns.length; i++) {
+        const rs = state.rareSpawns[i];
+        if (rs.used) continue;
+        if (rs.enemy) {
+          rs.x = rs.enemy.x;
+          rs.y = rs.enemy.y;
+          if (!rs.enemy.alive) {
+            rs.used = true;
+            showBanner('RARE SPAWN SLAIN!', rs.name + ' dropped hidden treasure!', rs.color, 4.0);
+            continue;
+          }
+        }
+        const d = Math.hypot(player.x - rs.x, player.y - rs.y);
+        if (!rs.revealed && d <= 920) {
+          rs.revealed = true;
+          if (RS.UI && RS.UI.showHint) RS.UI.showHint('A rare presence shimmers nearby...', 3.2);
+        }
+        if (rs.kind === 'rare_obelisk' && d <= 86) {
+          rs.used = true;
+          if (player.grantBuff) {
+            player.grantBuff({ kind: 'arcane_blessing', name: 'Runic Blessing', dur: 45, dmgMul: 1.25, speedMul: 1.18 });
+          }
+          if (RS.Skills) RS.Skills.addXp('runecrafting', 95);
+          if (lootSys && lootSys.spawnEventChest) {
+            lootSys.spawnEventChest(rs.x + 38, rs.y + 24, 'Runic Obelisk Cache', 3);
+          }
+          if (RS.Render) {
+            RS.Render.spawnShockwave(rs.x, rs.y, 120);
+            RS.Render.spawnSparks(rs.x, rs.y, 28, rs.color);
+            RS.Render.spawnFloat('RUNIC BLESSING!', rs.x, rs.y - 36, rs.color, 18);
+          }
+          if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+          showBanner('FORGOTTEN OBELISK!', 'Runic Blessing granted (+25% dmg, +18% speed) + hidden cache!', rs.color, 4.8);
+        }
+      }
+
+      // World events scheduler & update
+      if (!state.activeEvent && state.elapsed >= state.nextEventAt) {
+        triggerWorldEvent();
+      } else if (state.activeEvent) {
+        const ev = state.activeEvent;
+        ev.timer += dt;
+        if (ev.type === 'world_boss') {
+          if (!ev.boss || !ev.boss.alive) {
+            showBanner('WORLD BOSS VANQUISHED!', ev.title + ' has fallen — claim its spoils!', '#8ef0a8', 5.0);
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 135;
+          } else {
+            ev.x = ev.boss.x;
+            ev.y = ev.boss.y;
+            if (ev.boss.state !== 'combat') {
+              const dr = Math.hypot(ev.roamX - ev.x, ev.roamY - ev.y);
+              if (dr < 140) {
+                const nextPt = findOpenSpot(world, ev.x, ev.y, 1200, 2600, state.rng);
+                ev.roamX = nextPt.x;
+                ev.roamY = nextPt.y;
+              }
+              ev.boss._eventTarget = { x: ev.roamX, y: ev.roamY, until: state.elapsed + 6 };
+            }
+            if (ev.timer >= ev.duration && Math.hypot(player.x - ev.x, player.y - ev.y) > 1500) {
+              ev.boss.alive = false;
+              state.activeEvent = null;
+              state.nextEventAt = state.elapsed + 130;
+            }
+          }
+        } else if (ev.type === 'meteor') {
+          if (ev.chest && ev.chest.state === 'empty') {
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 130;
+          } else if (ev.timer >= ev.duration) {
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 130;
+          }
+        } else if (ev.type === 'cursed_zone') {
+          const frac = U.clamp(ev.timer / (ev.duration * 0.78), 0, 1);
+          ev.radius = U.lerp(280, ev.maxRadius, frac);
+          const pd = Math.hypot(player.x - ev.x, player.y - ev.y);
+          if (pd <= ev.radius) {
+            state.inCursedZone = true;
+            state.curseTick += dt;
+            if (state.curseTick >= 1.25) {
+              state.curseTick = 0;
+              const dmg = player.prayerOn ? 1.5 : 3.0;
+              if (player.hp > 6) player.takeDamage(dmg, Math.atan2(player.y - ev.y, player.x - ev.x));
+            }
+          }
+          if (ev.timer >= ev.duration) {
+            showBanner('CURSE DISSIPATED', 'The eldritch miasma recedes from the realm.', '#c8a8ff', 3.5);
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 135;
+          }
+        }
+      }
+    }
+
+    updateHudBadge();
+    updateShrinePrompt();
+  }
+
+  // ------------------------------------------------------- gameplay modifiers
+  function isEnemyInCursedZone(enemy) {
+    const ev = state.activeEvent;
+    if (!ev || ev.type !== 'cursed_zone' || !enemy) return false;
+    return Math.hypot(enemy.x - ev.x, enemy.y - ev.y) <= ev.radius;
+  }
+
+  function getEnemyDamageMul(enemy) {
+    let mul = 1 + state.nightFactor * 0.16;
+    if (isEnemyInCursedZone(enemy)) mul *= 1.25;
+    return mul;
+  }
+
+  function getEnemySpeedMul(enemy) {
+    let mul = 1 + state.nightFactor * 0.08;
+    if (isEnemyInCursedZone(enemy)) mul *= 1.12;
+    return mul;
+  }
+
+  function getEnemySightMul() {
+    const wm = WEATHER_META[state.weather] || WEATHER_META.clear;
+    const nightBoost = 1 + state.nightFactor * 0.10;
+    return U.clamp(wm.sightMul * nightBoost, 0.72, 1.15);
+  }
+
+  function getLootBonus(enemy) {
+    let extraRollChance = state.nightFactor * 0.42;
+    let tierBump = state.nightFactor >= 0.55 ? 0.35 : 0;
+    let teleChance = state.nightFactor >= 0.55 ? 0.14 : 0.05;
+    if (isEnemyInCursedZone(enemy)) {
+      extraRollChance += 0.50;
+      tierBump += 0.45;
+      teleChance += 0.18;
+    }
+    if (enemy && (enemy.isWorldBoss || enemy.isRareSpawn)) {
+      extraRollChance += 1.0;
+      tierBump += 1.0;
+      teleChance = 0.85;
+    }
+    return { extraRollChance: extraRollChance, tierBump: tierBump, teleChance: teleChance, isNight: state.phase === 'night' };
+  }
+
+  function pickWeatherEnemySwap(baseType, biomeId, rng) {
+    rng = rng || Math.random;
+    if (state.nightFactor >= 0.5 && rng() < 0.36) {
+      const nightPool = ['wraith', 'skeleton', 'spider', 'cultist'];
+      return nightPool[Math.floor(rng() * nightPool.length)];
+    }
+    const w = state.biomeWeathers[biomeId] || state.weather;
+    if ((w === 'mist' || w === 'storm') && rng() < 0.28) return 'wraith';
+    if ((w === 'ash' || w === 'sandstorm') && rng() < 0.26) return rng() < 0.5 ? 'cultist' : 'golem';
+    if ((w === 'snow' || w === 'blizzard') && rng() < 0.25) return 'skeleton';
+    return baseType;
+  }
+
+  // ------------------------------------------------------- rendering overlays
+  function drawWeatherOverlay(ctx, W, H, time) {
+    if (!state.active || (state.world && state.world.isDungeon)) return;
+    ensureWeatherParticles();
+
+    // Subtle moonlit night wash (keeps OSRS world crisp and readable)
+    if (state.nightFactor > 0.04) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(12, 22, 52, ' + (state.nightFactor * 0.22).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Cursed zone edge vignette when player stands inside
+    if (state.inCursedZone) {
+      ctx.save();
+      const pulse = 0.16 + 0.08 * Math.sin(time * 4.2);
+      const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
+      g.addColorStop(0, 'rgba(155, 70, 255, 0)');
+      g.addColorStop(1, 'rgba(145, 58, 240, ' + pulse.toFixed(3) + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Weather particles
+    const w = state.weather;
+    const wm = WEATHER_META[w] || WEATHER_META.clear;
+    const count = Math.round(wm.density * state.weatherBlend);
+    if (count <= 0) return;
+
+    ctx.save();
+    if (w === 'rain' || w === 'storm') {
+      ctx.strokeStyle = w === 'storm' ? 'rgba(185, 215, 255, 0.42)' : 'rgba(175, 210, 255, 0.30)';
+      ctx.lineWidth = w === 'storm' ? 1.4 : 1.1;
+      const spdY = w === 'storm' ? 1.45 : 1.12;
+      const spdX = w === 'storm' ? -0.36 : -0.18;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const p = state.wParts[i];
+        const px = ((p.x + time * spdX * p.s) % 1 + 1) % 1 * W;
+        const py = ((p.y + time * spdY * p.s) % 1 + 1) % 1 * H;
+        const len = (w === 'storm' ? 22 : 16) * p.s;
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + spdX * len * 1.4, py + len);
+      }
+      ctx.stroke();
+    } else if (w === 'snow' || w === 'blizzard') {
+      ctx.fillStyle = w === 'blizzard' ? 'rgba(235, 245, 255, 0.72)' : 'rgba(235, 245, 255, 0.56)';
+      const spdY = w === 'blizzard' ? 0.36 : 0.16;
+      const spdX = w === 'blizzard' ? -0.45 : -0.08;
+      for (let i = 0; i < count; i++) {
+        const p = state.wParts[i];
+        const px = ((p.x + time * spdX * p.s + Math.sin(time * 1.4 + p.ph) * 0.02) % 1 + 1) % 1 * W;
+        const py = ((p.y + time * spdY * p.s) % 1 + 1) % 1 * H;
+        ctx.beginPath();
+        ctx.arc(px, py, (w === 'blizzard' ? 2.4 : 2.0) * p.s, 0, TAU);
+        ctx.fill();
+      }
+    } else if (w === 'ash') {
+      for (let i = 0; i < count; i++) {
+        const p = state.wParts[i];
+        const px = ((p.x + time * -0.07 * p.s + Math.sin(time * 1.6 + p.ph) * 0.025) % 1 + 1) % 1 * W;
+        const py = ((p.y + time * 0.10 * p.s) % 1 + 1) % 1 * H;
+        ctx.fillStyle = (i % 4 === 0) ? 'rgba(255, 165, 82, 0.65)' : 'rgba(185, 170, 160, 0.42)';
+        ctx.fillRect(px, py, 2.2 * p.s, 2.2 * p.s);
+      }
+    } else if (w === 'sandstorm' || w === 'wind') {
+      ctx.strokeStyle = w === 'sandstorm' ? 'rgba(236, 194, 122, 0.34)' : 'rgba(220, 238, 215, 0.20)';
+      ctx.lineWidth = w === 'sandstorm' ? 2.0 : 1.2;
+      const spdX = w === 'sandstorm' ? -0.95 : -0.45;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const p = state.wParts[i];
+        const px = ((p.x + time * spdX * p.s) % 1 + 1) % 1 * W;
+        const py = ((p.y + Math.sin(time * 2.2 + p.ph) * 0.015) % 1 + 1) % 1 * H;
+        const len = (w === 'sandstorm' ? 38 : 26) * p.s;
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + len, py + 3);
+      }
+      ctx.stroke();
+    } else if (w === 'mist') {
+      ctx.fillStyle = 'rgba(176, 206, 194, 0.10)';
+      for (let i = 0; i < count; i++) {
+        const p = state.wParts[i];
+        const px = ((p.x + time * -0.025 * p.s) % 1 + 1) % 1 * W;
+        const py = p.y * H;
+        const rx = 90 * p.s, ry = 32 * p.s;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Screen-space world markers for shrines, rare obelisks, cursed zone ring & meteor ring
+  function drawWorldMarkers(ctx, W, H, cam, time) {
+    if (!state.active || (state.world && state.world.isDungeon)) return;
+    const S3 = RS.Scene3D;
+    const use3D = !!(S3 && S3.ready && S3.screenAt);
+    const zoom = (cam && cam.zoom) || 1;
+    const cx = (cam ? cam.x + (cam.shakeX || 0) : 0);
+    const cy = (cam ? cam.y + (cam.shakeY || 0) : 0);
+    const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
+
+    function proj(wx, wy, hOff) {
+      if (use3D) {
+        const out = S3.screenAt(wx, wy, hOff || 0);
+        if (out && out.ok) return out;
+        return null;
+      }
+      return { x: wx * zoom + ox, y: wy * zoom + oy - (hOff || 0) * zoom };
+    }
+
+    ctx.save();
+    // 1. Fixed Teleport Shrines
+    for (let i = 0; i < state.shrines.length; i++) {
+      const sh = state.shrines[i];
+      if (state.player && Math.hypot(state.player.x - sh.x, state.player.y - sh.y) > 1600) continue;
+      const pt = proj(sh.x, sh.y, 12);
+      if (!pt || pt.x < -80 || pt.x > W + 80 || pt.y < -80 || pt.y > H + 80) continue;
+      const unlocked = isShrineUnlocked(sh.id);
+      const pulse = 0.65 + 0.35 * Math.sin(time * 3.1 + i);
+      ctx.strokeStyle = unlocked ? sh.color : 'rgba(200, 215, 235, 0.55)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 8, 28 + pulse * 6, 13 + pulse * 3, 0, 0, TAU);
+      ctx.stroke();
+
+      // Floating diamond rune
+      const top = proj(sh.x, sh.y, 68 + Math.sin(time * 2.5 + i) * 6);
+      if (top) {
+        ctx.fillStyle = unlocked ? sh.color : '#c8d4e0';
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y - 10);
+        ctx.lineTo(top.x + 7, top.y);
+        ctx.lineTo(top.x, top.y + 10);
+        ctx.lineTo(top.x - 7, top.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = '700 11px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff6dc';
+        ctx.strokeStyle = 'rgba(10, 8, 4, 0.85)';
+        ctx.lineWidth = 3;
+        const lbl = unlocked ? sh.short + ' Waystone' : 'Unattuned Waystone';
+        ctx.strokeText(lbl, top.x, top.y - 16);
+        ctx.fillText(lbl, top.x, top.y - 16);
+      }
+    }
+
+    // 2. Hidden Rare Obelisks
+    for (let i = 0; i < state.rareSpawns.length; i++) {
+      const rs = state.rareSpawns[i];
+      if (rs.used || rs.kind !== 'rare_obelisk') continue;
+      if (state.player && Math.hypot(state.player.x - rs.x, state.player.y - rs.y) > 1400) continue;
+      const pt = proj(rs.x, rs.y, 20);
+      if (!pt || pt.x < -80 || pt.x > W + 80 || pt.y < -80 || pt.y > H + 80) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4.0);
+      ctx.strokeStyle = rs.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 10, 32 + pulse * 8, 15 + pulse * 4, 0, 0, TAU);
+      ctx.stroke();
+      ctx.font = '700 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f2dcff';
+      ctx.strokeStyle = 'rgba(12, 6, 20, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.strokeText('✦ ' + rs.name, pt.x, pt.y - 26);
+      ctx.fillText('✦ ' + rs.name, pt.x, pt.y - 26);
+    }
+
+    // 3. Active World Event ring (Cursed Zone or Meteor)
+    const ev = state.activeEvent;
+    if (ev && (ev.type === 'cursed_zone' || ev.type === 'meteor')) {
+      const pt = proj(ev.x, ev.y, 8);
+      if (pt) {
+        const edge = proj(ev.x + ev.radius, ev.y, 8);
+        const rx = edge ? Math.max(24, Math.abs(edge.x - pt.x)) : ev.radius * zoom;
+        const ry = rx * 0.48;
+        ctx.strokeStyle = ev.type === 'cursed_zone' ? 'rgba(194, 120, 255, 0.72)' : 'rgba(255, 190, 77, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash(ev.type === 'cursed_zone' ? [10, 8] : []);
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y, rx, ry, 0, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // 4. Teleport channel progress ring on player
+    if (state.teleChannel && state.player) {
+      const ch = state.teleChannel;
+      const pt = proj(state.player.x, state.player.y, 44);
+      if (pt) {
+        const frac = U.clamp(ch.t / ch.dur, 0, 1);
+        ctx.strokeStyle = 'rgba(12, 16, 28, 0.7)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 24, 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = ch.color;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 24, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Minimap & Full World Map overlay (events, shrines, nearby rare spawns)
+  function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
+    if (!state.active || (state.world && state.world.isDungeon)) return;
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.2);
+    c.save();
+
+    // 1. Fixed Teleport Shrines (cyan diamonds)
+    for (let i = 0; i < state.shrines.length; i++) {
+      const sh = state.shrines[i];
+      const unlocked = isShrineUnlocked(sh.id);
+      if (!unlocked && !isFullMap) continue;
+      const sx = x0 + sh.x * s;
+      const sy = y0 + sh.y * s;
+      const r = isFullMap ? 6.5 : 4.2;
+      c.fillStyle = unlocked ? sh.color : 'rgba(170, 185, 200, 0.65)';
+      c.strokeStyle = 'rgba(8, 12, 22, 0.9)';
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(sx, sy - r);
+      c.lineTo(sx + r * 0.85, sy);
+      c.lineTo(sx, sy + r);
+      c.lineTo(sx - r * 0.85, sy);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      if (isFullMap && unlocked) {
+        c.font = '700 10px Georgia, serif';
+        c.textAlign = 'center';
+        c.fillStyle = '#dff6ff';
+        c.strokeStyle = 'rgba(8, 10, 16, 0.88)';
+        c.lineWidth = 2.6;
+        c.strokeText(sh.short + ' Waystone', sx, sy - r - 4);
+        c.fillText(sh.short + ' Waystone', sx, sy - r - 4);
+      }
+    }
+
+    // 2. Nearby discovered rare spawns (golden sparkle, only once close)
+    for (let i = 0; i < state.rareSpawns.length; i++) {
+      const rs = state.rareSpawns[i];
+      if (rs.used || !rs.revealed) continue;
+      const sx = x0 + rs.x * s;
+      const sy = y0 + rs.y * s;
+      const r = (isFullMap ? 6 : 4) + pulse * 1.4;
+      c.fillStyle = rs.color;
+      c.strokeStyle = 'rgba(20, 10, 0, 0.9)';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(sx, sy, r * 0.72, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+
+    // 3. Active World Event (always visible on minimap & world map!)
+    const ev = state.activeEvent;
+    if (ev) {
+      const ex = x0 + ev.x * s;
+      const ey = y0 + ev.y * s;
+      if (ev.type === 'cursed_zone') {
+        const er = Math.max(8, ev.radius * s);
+        c.fillStyle = 'rgba(170, 72, 255, ' + (0.18 + pulse * 0.10).toFixed(3) + ')';
+        c.strokeStyle = '#d494ff';
+        c.lineWidth = isFullMap ? 2.4 : 1.6;
+        c.beginPath();
+        c.arc(ex, ey, er, 0, TAU);
+        c.fill();
+        c.stroke();
+      } else {
+        const er = (isFullMap ? 10 : 6.5) + pulse * 3;
+        c.strokeStyle = ev.color;
+        c.lineWidth = isFullMap ? 2.4 : 1.8;
+        c.beginPath();
+        c.arc(ex, ey, er, 0, TAU);
+        c.stroke();
+        c.fillStyle = ev.color;
+        c.beginPath();
+        c.arc(ex, ey, isFullMap ? 5.5 : 3.6, 0, TAU);
+        c.fill();
+      }
+      if (isFullMap) {
+        c.font = '700 11px Georgia, serif';
+        c.textAlign = 'center';
+        c.fillStyle = ev.color;
+        c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
+        c.lineWidth = 3;
+        const tag = ev.type === 'meteor' ? '★ ' + ev.title : (ev.type === 'world_boss' ? '☠ ' + ev.title : '☣ ' + ev.title);
+        c.strokeText(tag, ex, ey - 14);
+        c.fillText(tag, ex, ey - 14);
+      }
+    }
+
+    c.restore();
+  }
+
+  // Expose public API
+  RS.WorldLife = {
+    SHRINES: SHRINES,
+    startRaid: startRaid,
+    stopRaid: stopRaid,
+    update: update,
+    getEnvironment: function () { return state.env; },
+    getNightFactor: function () { return state.nightFactor; },
+    getPhase: function () { return state.phase; },
+    getWeather: function () { return state.weather; },
+    isNight: function () { return state.phase === 'night'; },
+    getActiveEvent: function () { return state.activeEvent; },
+    getShrines: function () { return state.shrines; },
+    isShrineUnlocked: isShrineUnlocked,
+    isSpawnUnlocked: isSpawnUnlocked,
+    spawnUnlockHint: spawnUnlockHint,
+    useTeleportTab: useTeleportTab,
+    teleportToShrine: teleportToShrine,
+    isTeleporting: function () { return !!state.teleChannel; },
+    getEnemyDamageMul: getEnemyDamageMul,
+    getEnemySpeedMul: getEnemySpeedMul,
+    getEnemySightMul: getEnemySightMul,
+    getLootBonus: getLootBonus,
+    pickWeatherEnemySwap: pickWeatherEnemySwap,
+    drawWeatherOverlay: drawWeatherOverlay,
+    drawWorldMarkers: drawWorldMarkers,
+    drawMapOverlay: drawMapOverlay,
+    showBanner: showBanner,
+    triggerEventNow: triggerWorldEvent, // useful for testing/debugging
+  };
+})();

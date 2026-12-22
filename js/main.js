@@ -363,6 +363,9 @@
       RS.Render.burstEmbers(player.x, player.y - 12, 10);
       RS.Audio.discover();
     }
+    if (RS.WorldLife && RS.WorldLife.startRaid) {
+      RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -571,6 +574,7 @@
 
   function finishRaid() {
     const outcome = raid.state;
+    if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
@@ -901,6 +905,9 @@
           }
         }
         if (lootSys) lootSys.update(dt, input);
+        if (RS.WorldLife && RS.WorldLife.update) {
+          RS.WorldLife.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
         }
@@ -1015,6 +1022,8 @@
           hy = ps.feetY - (ps.feetY - ps.headY) * 0.5;
         }
       }
+      if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
       if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
@@ -1103,6 +1112,8 @@
       indoor ? 0.60 : undefined);
     RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     RS.Render.drawLandmarkFx(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
+    if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
+    if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
     RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);

@@ -460,10 +460,11 @@
     const dx = p.x - this.x, dy = p.y - this.y;
     const d = Math.hypot(dx, dy);
     const def = this.def;
-    if (d > def.sight) return false;
+    const sightMul = RS.WorldLife ? RS.WorldLife.getEnemySightMul() : 1;
+    if (d > def.sight * sightMul) return false;
     // Camp foes only notice the player while they are inside their camp's
-    // territory; a player well away from camp is never spotted.
-    if (this.camp) {
+    // territory (unless drawn to a world event crater).
+    if (this.camp && !this._eventTarget) {
       if (this.camp.room && !inCampRoom(this.camp, p.x, p.y)) return false;
       const pd = Math.hypot(p.x - this.camp.x, p.y - this.camp.y);
       if (pd > this.camp.leash) return false;
@@ -679,11 +680,28 @@
       return;
     }
 
+    if (this.fleePlayer && p.alive && dist < 360) {
+      const away = Math.atan2(this.y - p.y, this.x - p.x);
+      this.steer(dt, c, this.x + Math.cos(away) * 180, this.y + Math.sin(away) * 180, def.speed * (this.speedMul || 1.25));
+      this.applyTurn(dt);
+      return;
+    }
+    if (this._eventTarget && RS.WorldLife && RS.WorldLife.getActiveEvent && !RS.WorldLife.getActiveEvent()) {
+      this._eventTarget = null;
+    }
     if (this.state === 'patrol') {
-      this.updatePatrol(dt, c);
+      if (this._eventTarget) {
+        const et = this._eventTarget;
+        const edist = Math.hypot(et.x - this.x, et.y - this.y);
+        const spdMul = (this.speedMul || 1) * (RS.WorldLife ? RS.WorldLife.getEnemySpeedMul(this) : 1);
+        if (edist > 44) this.steer(dt, c, et.x, et.y, def.speed * 0.85 * spdMul);
+        else this.brake(dt, c);
+      } else {
+        this.updatePatrol(dt, c);
+      }
       if (canSee) {
         this.alert(c, p.x, p.y);
-      } else if (this.camp && (Math.hypot(this.x - this.camp.x, this.y - this.camp.y) > this.camp.radius + 90 ||
+      } else if (this.camp && !this._eventTarget && (Math.hypot(this.x - this.camp.x, this.y - this.camp.y) > this.camp.radius + 90 ||
           (this.camp.room && !inCampRoom(this.camp, this.x, this.y)))) {
         this.giveUpAndReturn();
       }
@@ -694,7 +712,7 @@
     // Camp-bound give-up: a chasing enemy walks home once the player has
     // left the camp's territory (or, for dungeon room camps, crossed out of
     // the room's doorway), or once the enemy strays too far from it.
-    if (this.camp && this.state !== 'patrol') {
+    if (this.camp && !this._eventTarget && this.state !== 'patrol') {
       const roomOut = this.camp.room && (!inCampRoom(this.camp, p.x, p.y) || !inCampRoom(this.camp, this.x, this.y));
       const pd = Math.hypot(p.x - this.camp.x, p.y - this.camp.y);
       const ed = Math.hypot(this.x - this.camp.x, this.y - this.camp.y);
@@ -1006,7 +1024,8 @@
       c.spawnSplat(p, '0', 'miss');
       return;
     }
-    const dmg = Math.round(atk.damage * this.dmgMul);
+    const wlDmgMul = RS.WorldLife ? RS.WorldLife.getEnemyDamageMul(this) : 1;
+    const dmg = Math.round(atk.damage * this.dmgMul * wlDmgMul);
     const applied = p.takeDamage(dmg, ang);
     if (applied) {
       const dealt = p.lastDamage || dmg;
@@ -2229,15 +2248,42 @@
     camp.members = [];
     const plan = camp.spawnPlan;
     const rng = this.campRng || this.rng;
+    const biome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(camp.x, camp.y) : null;
+    const biomeId = biome ? biome.id : 'isle';
+    const isNight = !!(RS.WorldLife && RS.WorldLife.isNight && RS.WorldLife.isNight());
     for (let i = 0; i < plan.length; i++) {
       const p = plan[i];
-      const en = new Enemy(p.type, p.x, p.y, rng, this.world, camp.zone, camp.tier, camp);
+      let kind = p.type;
+      if (p.rank !== 'boss' && RS.WorldLife && RS.WorldLife.pickWeatherEnemySwap) {
+        kind = RS.WorldLife.pickWeatherEnemySwap(kind, biomeId, rng);
+      }
+      const en = new Enemy(kind, p.x, p.y, rng, this.world, camp.zone, camp.tier, camp);
       if (p.rank === 'boss') en.promote('boss', null);
       else if (p.rank === 'champion') en.promote('champion', p.affix || null);
-      else if (p.rank === 'elite') en.promote('elite', null);
+      else if (p.rank === 'elite' || (isNight && rng() < 0.22)) en.promote('elite', null);
       camp.members.push(en);
       this.enemies.push(en);
     }
+  };
+
+  Combat.prototype.spawnSpecialEnemy = function (kind, x, y, opts) {
+    opts = opts || {};
+    const rng = this.rng || Math.random;
+    const en = new Enemy(kind, x, y, rng, this.world, null, null, null);
+    if (opts.rank === 'boss') en.promote('boss', null);
+    else if (opts.rank === 'champion') en.promote('champion', null);
+    else if (opts.rank === 'elite') en.promote('elite', null);
+    if (opts.hpMul) { en.maxHp = Math.round(en.maxHp * opts.hpMul); en.hp = en.maxHp; }
+    if (opts.dmgMul) en.dmgMul = (en.dmgMul || 1) * opts.dmgMul;
+    if (opts.speedMul) en.speedMul = opts.speedMul;
+    if (opts.lootTier) en.lootTier = opts.lootTier;
+    if (opts.isWorldBoss) en.isWorldBoss = true;
+    if (opts.isRareSpawn) en.isRareSpawn = true;
+    if (opts.rareKind) en.rareKind = opts.rareKind;
+    if (opts.fleePlayer) en.fleePlayer = true;
+    if (opts.name) { en.customName = opts.name; en.displayName = function () { return opts.name; }; }
+    this.enemies.push(en);
+    return en;
   };
 
   Combat.prototype._notifyAlert = function (e) {

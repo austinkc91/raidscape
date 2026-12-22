@@ -328,6 +328,10 @@
         <span class="hs-kicker">XP</span>
         <span class="hs-val" id="hud-stance-val">BAL</span>
       </button>
+      <div id="hud-world-badge" class="stone-panel hud-world-badge hidden" aria-live="polite">
+        <span class="hwb-time">☀ 08:10 · DAY</span>
+        <span class="hwb-wx">☀ Clear</span>
+      </div>
     </div>
     <div class="target-bar hidden" id="target-bar" aria-live="polite">
       <div class="tb-frame" id="tb-frame">
@@ -428,6 +432,14 @@
     <span class="ip-key" id="ip-key">E</span>
     <span class="ip-label" id="ip-label">SEARCH CHEST</span>
     <span class="ip-bar"><span class="ip-fill" id="ip-fill"></span></span>
+  </div>
+  <div id="world-event-banner" class="world-event-banner hidden" aria-live="assertive">
+    <div class="web-title"></div>
+    <div class="web-sub"></div>
+  </div>
+  <div id="shrine-prompt" class="stone-panel shrine-prompt hidden">
+    <div class="sp-title">Waystone Travel</div>
+    <div class="sp-btns"></div>
   </div>
   <div id="hint" class="hint hidden"></div>
 
@@ -800,6 +812,7 @@
 <script src="js/pause.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/home.js"></script>
+<script src="js/worldlife.js"></script>
 <script src="js/front.js"></script>
 <script src="js/main.js"></script>
 </body>
