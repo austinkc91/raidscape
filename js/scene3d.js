@@ -2457,6 +2457,10 @@
         }
       }
     }
+    if (RS.WorldMountains && RS.WorldMountains.canyonRockAt) {
+      const cr = RS.WorldMountains.canyonRockAt(x, y);
+      if (cr > ovRock) ovRock = cr;
+    }
 
     // Tint the blended biome colour with each overlay's earth tone.
     let t = ovDirt * 0.88;
@@ -15059,6 +15063,7 @@
     if (!world.isDungeon) {
       buildVegScatter(world, this);
       this._buildTravelLandmarks(world);
+      if (RS.WorldPois && RS.WorldPois.buildScene3D) RS.WorldPois.buildScene3D(this, world);
     }
   };
 
