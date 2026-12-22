@@ -1207,15 +1207,32 @@
           lh += lootGroup('GEAR RECOVERED', gear, gear.length + ' stacks · ' + RS.Items.fmtValue(rv), 'gained');
         }
       } else {
+        const prot = summary.protected || [];
+        if (prot.length) {
+          let pv = 0;
+          for (let i = 0; i < prot.length; i++) pv += prot[i].value;
+          lh += lootGroup('🛡 SAFE POUCH KEPT (BANKED)', prot, prot.length + ' protected · ' + RS.Items.fmtValue(pv), 'gained');
+        }
+        const gInfo = summary.gravestone;
+        if (gInfo && gInfo.active) {
+          const remTxt = (RS.Gravestone && RS.Gravestone.fmtTimer) ? RS.Gravestone.fmtTimer(Math.max(0, gInfo.expiresAt - Date.now())) : '10:00';
+          lh += '<div class="result-grave-note active"><strong>✟ GRAVESTONE PLACED · ' + remTxt + '</strong>' +
+            '<span>' + gInfo.itemCount + ' stacks (' + RS.Items.fmtValue(gInfo.value || 0) + ') held at ' + escHtml(gInfo.zoneName || gInfo.regionName || 'death site') + '. Redeploy to ' + escHtml(gInfo.regionName || 'the same region') + ' to reclaim before it expires or raiders loot it.</span></div>';
+        } else if (gInfo && gInfo.skippedWilderness) {
+          lh += '<div class="result-grave-note wild"><strong>☠ WILDERNESS DEATH — NO GRAVESTONE</strong>' +
+            '<span>' + escHtml(gInfo.reason || 'Unprotected items dropped permanently.') + '</span></div>';
+        }
+        const lostLabel = (gInfo && gInfo.active) ? 'PACK ITEMS IN GRAVESTONE' : 'LOOT LOST';
+        const gearLabel = (gInfo && gInfo.active) ? 'GEAR IN GRAVESTONE' : 'GEAR LOST';
         const lost = summary.lost || [];
         let lv = 0;
         for (let i = 0; i < lost.length; i++) lv += lost[i].value;
-        lh += lootGroup('LOOT LOST', lost, lost.length + ' stacks · ' + RS.Items.fmtValue(lv), 'lost');
+        lh += lootGroup(lostLabel, lost, lost.length + ' stacks · ' + RS.Items.fmtValue(lv), 'lost');
         const gearLost = summary.gearLost || [];
         if (gearLost.length) {
           let rv = 0;
           for (let i = 0; i < gearLost.length; i++) rv += gearLost[i].value;
-          lh += lootGroup('GEAR LOST', gearLost, gearLost.length + ' stacks · ' + RS.Items.fmtValue(rv), 'lost');
+          lh += lootGroup(gearLabel, gearLost, gearLost.length + ' stacks · ' + RS.Items.fmtValue(rv), 'lost');
         }
       }
       el.resultLoot.innerHTML = lh;
@@ -2060,6 +2077,9 @@
     }
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
       RS.WorldLife.drawMapOverlay(c, x0, y0, s, time, false);
+    }
+    if (RS.Gravestone && RS.Gravestone.drawMapOverlay) {
+      RS.Gravestone.drawMapOverlay(c, x0, y0, s, time, false);
     }
 
     // 10f9: Active objective diamonds & world encounter pings on the minimap.

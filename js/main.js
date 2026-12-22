@@ -379,6 +379,9 @@
     if (RS.Mounts && RS.Mounts.startRaid) {
       RS.Mounts.startRaid({ world: world, player: player, raid: raid });
     }
+    if (RS.Gravestone && RS.Gravestone.startRaid) {
+      RS.Gravestone.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -713,6 +716,7 @@
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
     if (RS.Raiders && RS.Raiders.stopRaid) RS.Raiders.stopRaid(outcome);
     if (RS.Mounts && RS.Mounts.stopRaid) RS.Mounts.stopRaid(raid ? raid.outcome : null);
+    if (RS.Gravestone && RS.Gravestone.stopRaid) RS.Gravestone.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
@@ -730,6 +734,16 @@
     summary.modifierId = mod ? mod.id : 'standard';
     summary.modifierName = mod ? mod.name : '';
     summary.bonusLines = [];
+    if (outcome !== 'extracted' && RS.Gravestone && RS.Gravestone.onRaidLoss) {
+      RS.Gravestone.onRaidLoss(outcome, summary, {
+        world: world,
+        player: player,
+        lootSys: lootSys,
+        raid: raid,
+        regionId: summary.regionId,
+        regionName: summary.regionName,
+      });
+    }
 
     if (outcome === 'extracted') {
       if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.kept);
@@ -1060,6 +1074,9 @@
         if (RS.Mounts && RS.Mounts.update) {
           RS.Mounts.update(dt, { world: world, player: player, raid: raid });
         }
+        if (RS.Gravestone && RS.Gravestone.update) {
+          RS.Gravestone.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
         }
@@ -1178,6 +1195,7 @@
       if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Raiders && RS.Raiders.drawWorldMarkers) RS.Raiders.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Mounts && RS.Mounts.drawWorldMarkers) RS.Mounts.drawWorldMarkers(ctx, W, H, camera, state.time);
+    if (RS.Gravestone && RS.Gravestone.drawWorldMarkers) RS.Gravestone.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
