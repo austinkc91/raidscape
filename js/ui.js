@@ -2128,6 +2128,9 @@
     if (RS.LootVis && RS.LootVis.drawMapOverlay) {
       RS.LootVis.drawMapOverlay(c, x0, y0, s, time, false, { world: world, raid: raid, combat: combat, lootSys: lootSys, player: player });
     }
+    if (RS.RaidEvents && RS.RaidEvents.drawMapOverlay) {
+      RS.RaidEvents.drawMapOverlay(c, x0, y0, s, time, false);
+    }
 
     // 10f9: Active objective diamonds & world encounter pings on the minimap.
     if (raid && raid.objectives && raid.objectives.length) {

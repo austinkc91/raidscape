@@ -1,0 +1,607 @@
+/* Raidscape — dynamic raid events: supply drops (task 27).
+ * Arcane supply crates drift down from the sky under a cloth canopy at random
+ * open map spots mid-raid. Each drop is announced with a banner, marked on the
+ * minimap/world map and with a landing ring + sky beacon, holds great loot, and
+ * draws nearby camp monsters (and AI rival raiders, once present) toward it.
+ * Locked vaults/keys and smashable barrels/crates are handled elsewhere (08af).
+ */
+(function () {
+  'use strict';
+  const RS = window.RS = window.RS || {};
+  const U = RS.U || {};
+  const TAU = Math.PI * 2;
+
+  const FIRST_DROP_MIN = 38, FIRST_DROP_MAX = 62;   // raid seconds
+  const GAP_MIN = 95, GAP_MAX = 140;
+  const MAX_DROPS = 4;
+  const FALL_TIME = 7.5;
+  const FALL_HEIGHT = 520;
+  const ATTRACT_RADIUS = 2100;
+  const LANDED_LIFE = 170;   // marker fades after this if nobody loots it
+
+  const state = {
+    active: false,
+    world: null, player: null, combat: null, lootSys: null, raid: null,
+    owContainers: null, owEnemies: null,
+    rng: Math.random,
+    elapsed: 0,
+    nextDropAt: 0,
+    dropCount: 0,
+    drops: [],
+    group: null,
+    seq: 0,
+  };
+
+  function clamp(v, a, b) { return U.clamp ? U.clamp(v, a, b) : Math.max(a, Math.min(b, v)); }
+
+  function findOpenSpot(world, rng) {
+    const pad = 420;
+    const anchor = world.spawn || { x: world.w / 2, y: world.h / 2 };
+    for (let tries = 0; tries < 90; tries++) {
+      const x = pad + rng() * (world.w - pad * 2);
+      const y = pad + rng() * (world.h - pad * 2);
+      if (Math.hypot(x - anchor.x, y - anchor.y) < 1500) continue;
+      if (world.isBlocked && world.isBlocked(x, y, 60)) continue;
+      if (world.isBlocked && (world.isBlocked(x + 90, y, 30) || world.isBlocked(x - 90, y, 30) ||
+          world.isBlocked(x, y + 90, 30) || world.isBlocked(x, y - 90, 30))) continue;
+      if (world.campfireAt && world.campfireAt(x, y, 200)) continue;
+      let nearDrop = false;
+      for (let i = 0; i < state.drops.length; i++) {
+        if (Math.hypot(state.drops[i].x - x, state.drops[i].y - y) < 1800) { nearDrop = true; break; }
+      }
+      if (nearDrop) continue;
+      return { x: x, y: y };
+    }
+    return null;
+  }
+
+  function tierAt(world, x, y) {
+    const dz = RS.DangerZones;
+    if (!dz || !dz.tierForPoint) return 2;
+    try {
+      const t = dz.tierForPoint(x, y, world && world.dangerZones);
+      if (typeof t === 'number') return clamp(Math.round(t), 1, 4);
+      if (t && typeof t.lootTierBonus === 'number') return clamp(2 + Math.round(t.lootTierBonus), 1, 4);
+      if (t && typeof t.tier === 'number') return clamp(t.tier, 1, 4);
+      if (t && typeof t.index === 'number') return clamp(t.index + 1, 1, 4);
+    } catch (e) { /* fall through */ }
+    return 2;
+  }
+
+  function banner(title, sub, color, dur) {
+    if (RS.WorldLife && RS.WorldLife.showBanner) { RS.WorldLife.showBanner(title, sub, color, dur); return; }
+    const el = document.getElementById('world-event-banner');
+    if (!el) return;
+    const tEl = el.querySelector('.web-title'), sEl = el.querySelector('.web-sub');
+    if (tEl) tEl.textContent = title;
+    if (sEl) sEl.textContent = sub;
+    el.style.setProperty('--web-col', color);
+    el.classList.remove('hidden');
+    el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); el.classList.add('hidden'); }, (dur || 5) * 1000);
+  }
+
+  // ------------------------------------------------------------ 3D visuals
+  function mat(color, opts) {
+    const o = Object.assign({ color: color, roughness: 0.8, metalness: 0.05 }, opts || {});
+    return new THREE.MeshStandardMaterial(o);
+  }
+
+  function buildCrateModel() {
+    const T = THREE;
+    const root = new T.Group();
+    const wood = mat(0x8a5a2e, { roughness: 0.82 });
+    const woodDark = mat(0x5e3a1c, { roughness: 0.86 });
+    const iron = mat(0x3d3a36, { roughness: 0.45, metalness: 0.55 });
+    const rune = mat(0x5fd8ff, { roughness: 0.3, emissive: 0x2aa8e0, emissiveIntensity: 0.9 });
+
+    const body = new T.Mesh(new T.BoxGeometry(62, 46, 62), wood);
+    body.position.y = 23;
+    body.castShadow = true; body.receiveShadow = true;
+    root.add(body);
+    for (let i = -1; i <= 1; i++) {
+      const seam = new T.Mesh(new T.BoxGeometry(62.6, 1.6, 62.6), woodDark);
+      seam.position.y = 23 + i * 13;
+      root.add(seam);
+    }
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      const post = new T.Mesh(new T.BoxGeometry(7, 48, 7), iron);
+      post.position.set(c[0] * 29.5, 23, c[1] * 29.5);
+      root.add(post);
+    });
+    [7, 39].forEach(function (yy) {
+      const a = new T.Mesh(new T.BoxGeometry(64, 4.5, 64), iron);
+      a.position.y = yy;
+      root.add(a);
+    });
+    const lid = new T.Mesh(new T.BoxGeometry(66, 7, 66), woodDark);
+    lid.position.y = 49;
+    lid.castShadow = true;
+    root.add(lid);
+    const seal = new T.Mesh(new T.CylinderGeometry(9, 9, 2.2, 16), rune);
+    seal.position.y = 53.4;
+    root.add(seal);
+    const front = new T.Mesh(new T.CylinderGeometry(8, 8, 1.6, 16), rune);
+    front.rotation.x = Math.PI / 2;
+    front.position.set(0, 24, 31.8);
+    root.add(front);
+
+    // Canopy: cloth dome of alternating OSRS cream / deep red panels
+    const canopy = new T.Group();
+    const cream = mat(0xf1e2b8, { roughness: 0.9, side: T.DoubleSide });
+    const red = mat(0xb23a2e, { roughness: 0.9, side: T.DoubleSide });
+    const panels = 10, R = 118;
+    for (let i = 0; i < panels; i++) {
+      const geo = new T.SphereGeometry(R, 6, 6, (i / panels) * TAU, TAU / panels, 0, Math.PI * 0.46);
+      const m = new T.Mesh(geo, i % 2 ? red : cream);
+      m.castShadow = true;
+      canopy.add(m);
+    }
+    const rim = new T.Mesh(new T.TorusGeometry(R * 0.99, 3.2, 6, 28), woodDark);
+    rim.rotation.x = Math.PI / 2;
+    canopy.add(rim);
+    canopy.position.y = 250;
+    root.add(canopy);
+
+    // Rigging ropes from canopy rim to crate corners
+    const ropeMat = mat(0xd8c69a, { roughness: 1 });
+    const ropes = [];
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      const top = new T.Vector3(c[0] * R * 0.7, 250, c[1] * R * 0.7);
+      const bot = new T.Vector3(c[0] * 28, 52, c[1] * 28);
+      const len = top.distanceTo(bot);
+      const rope = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, len, 5), ropeMat);
+      rope.position.copy(top).add(bot).multiplyScalar(0.5);
+      rope.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), top.clone().sub(bot).normalize());
+      root.add(rope);
+      ropes.push(rope);
+    });
+    root.userData.canopy = canopy;
+    root.userData.ropes = ropes;
+    return root;
+  }
+
+  function buildBeacon() {
+    const T = THREE;
+    const g = new T.Mesh(
+      new T.CylinderGeometry(12, 22, 900, 18, 1, true),
+      new T.MeshBasicMaterial({ color: 0x7fe4ff, transparent: true, opacity: 0.16, depthWrite: false,
+        blending: T.AdditiveBlending, side: T.DoubleSide })
+    );
+    g.position.y = 450;
+    return g;
+  }
+
+  function ensureGroup() {
+    const S3 = RS.Scene3D;
+    if (!window.THREE || !S3 || !S3.ready || !S3.scene) return null;
+    if (!state.group) {
+      state.group = new THREE.Group();
+      state.group.name = 'raid-supply-drops';
+    }
+    if (state.group.parent !== S3.scene) S3.scene.add(state.group);
+    return state.group;
+  }
+
+  function groundH(x, y) {
+    const S3 = RS.Scene3D;
+    return (S3 && S3.ready && S3.meshHeightRaw) ? S3.meshHeightRaw(x, y) : 0;
+  }
+
+  function disposeObj(o) {
+    if (!o) return;
+    if (o.parent) o.parent.remove(o);
+    o.traverse(function (c) {
+      if (c.geometry) c.geometry.dispose();
+      if (c.material && c.material.dispose) c.material.dispose();
+    });
+  }
+
+  // ------------------------------------------------------------ attraction
+  function isRaider(en) {
+    return !!(en && (en.isRaider || en.isAIRaider || en.isAiRaider || en.raider || en.kind === 'raider' ||
+      (en.def && (en.def.raider || en.def.isRaider))));
+  }
+
+  function raiderLists(combat) {
+    const out = [];
+    if (combat && combat.raiders) out.push(combat.raiders);
+    if (RS.AIRaiders && RS.AIRaiders.getRaiders) { try { out.push(RS.AIRaiders.getRaiders() || []); } catch (e) {} }
+    if (RS.Raiders && RS.Raiders.getActive) { try { out.push(RS.Raiders.getActive() || []); } catch (e) {} }
+    return out;
+  }
+
+  function attract(drop) {
+    const combat = state.combat;
+    let drawn = 0, raiders = 0;
+    const list = state.owEnemies || (combat && combat.enemies) || [];
+    for (let i = 0; i < list.length; i++) {
+      const en = list[i];
+      if (!en || en.alive === false || en.isWorldBoss || en.isRareSpawn || (en.def && en.def.boss)) continue;
+      const raider = isRaider(en);
+      const d = Math.hypot(en.x - drop.x, en.y - drop.y);
+      if (d > (raider ? ATTRACT_RADIUS * 1.6 : ATTRACT_RADIUS)) continue;
+      if (!raider && en.state && en.state !== 'patrol' && en.state !== 'idle') continue;
+      const ang = Math.atan2(en.y - drop.y, en.x - drop.x);
+      const ring = 80 + (i % 5) * 26;
+      const tx = drop.x + Math.cos(ang) * ring, ty = drop.y + Math.sin(ang) * ring;
+      if (raider) en.supplyDropGoal = { id: drop.id, x: tx, y: ty, until: state.elapsed + 150 };
+      en._eventTarget = { x: tx, y: ty, until: state.elapsed + 150 };
+      en._supplyDrop = drop.id;
+      if (raider) raiders++; else drawn++;
+    }
+    const rl = raiderLists(combat);
+    for (let L = 0; L < rl.length; L++) {
+      const arr = rl[L] || [];
+      for (let i = 0; i < arr.length; i++) {
+        const en = arr[i];
+        if (!en || en.alive === false || en.dead) continue;
+        if (Math.hypot(en.x - drop.x, en.y - drop.y) > ATTRACT_RADIUS * 1.8) continue;
+        en.supplyDropGoal = { id: drop.id, x: drop.x, y: drop.y, until: state.elapsed + 150 };
+        en._supplyDrop = drop.id;
+        // Rival raiders (task 17) roam toward goalX/goalY while goalTimer runs and
+        // are not in combat, fleeing or extracting.
+        if ('goalX' in en && 'goalTimer' in en && en.alive !== false &&
+            en.aiState !== 'fight_player' && en.aiState !== 'flee' && en.aiState !== 'extract') {
+          en.goalX = drop.x + ((i % 3) - 1) * 60;
+          en.goalY = drop.y + ((i % 2) ? 60 : -60);
+          en.goalTimer = Math.max(en.goalTimer || 0, 8);
+        }
+        raiders++;
+      }
+    }
+    return { drawn: drawn, raiders: raiders };
+  }
+
+  function releaseAttraction(drop) {
+    const combat = state.combat;
+    const lists = [state.owEnemies || (combat && combat.enemies) || []].concat(raiderLists(combat));
+    for (let L = 0; L < lists.length; L++) {
+      const arr = lists[L] || [];
+      for (let i = 0; i < arr.length; i++) {
+        const en = arr[i];
+        if (en && en._supplyDrop === drop.id) {
+          if (en._eventTarget) en._eventTarget = null;
+          en._supplyDrop = null;
+          if (en.supplyDropGoal && en.supplyDropGoal.id === drop.id) en.supplyDropGoal = null;
+        }
+      }
+    }
+  }
+
+  function anyAttracting() {
+    for (let i = 0; i < state.drops.length; i++) if (!state.drops[i].done) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------ drops
+  function spawnDrop(spot) {
+    state.seq++;
+    const drop = {
+      id: state.seq, x: spot.x, y: spot.y,
+      phase: 'falling', t: 0, height: FALL_HEIGHT,
+      tier: clamp(Math.max(3, tierAt(state.world, spot.x, spot.y) + 1), 3, 4),
+      chest: null, model: null, beacon: null, landedT: 0, done: false,
+    };
+    state.drops.push(drop);
+    state.dropCount++;
+    const g = ensureGroup();
+    if (g) {
+      drop.model = buildCrateModel();
+      drop.model.position.set(drop.x, groundH(drop.x, drop.y) + FALL_HEIGHT, drop.y);
+      g.add(drop.model);
+      drop.beacon = buildBeacon();
+      drop.beacon.position.set(drop.x, groundH(drop.x, drop.y) + 450, drop.y);
+      g.add(drop.beacon);
+    }
+    banner('SUPPLY DROP INCOMING!', 'An arcane supply crate is drifting down — marked on your map. Monsters will flock to it!', '#7fe4ff', 6.0);
+    if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+    return drop;
+  }
+
+  function addStack(items, id, n) {
+    if (!items || !RS.ITEMS || !RS.ITEMS[id]) return;
+    for (let k = 0; k < items.length; k++) {
+      if (items[k].id === id) { items[k].count = (items[k].count || 1) + n; return; }
+    }
+    items.push({ id: id, count: n });
+  }
+
+  function land(drop) {
+    drop.phase = 'landed';
+    drop.height = 0;
+    const lootSys = state.lootSys;
+    if (lootSys && lootSys.spawnEventChest) {
+      const cur = lootSys.containers;
+      const swap = state.owContainers && cur !== state.owContainers;
+      if (swap) lootSys.containers = state.owContainers;
+      let c = null;
+      try { c = lootSys.spawnEventChest(drop.x, drop.y, 'Arcane Supply Crate', drop.tier); }
+      finally { if (swap) lootSys.containers = cur; }
+      c.supplyDrop = true;
+      addStack(c.items, 'coins', 180 + Math.floor(state.rng() * 220) + drop.tier * 60);
+      if (state.rng() < 0.8) addStack(c.items, 'mana_potion', 1 + Math.floor(state.rng() * 2));
+      if (state.rng() < 0.6) addStack(c.items, 'prayer_potion', 1);
+      if (state.rng() < 0.35) addStack(c.items, 'super_restore', 1);
+      if (state.rng() < 0.3) addStack(c.items, 'key', 1);
+      drop.chest = c;
+    }
+    if (drop.model) {
+      const canopy = drop.model.userData.canopy;
+      if (canopy) canopy.visible = false;
+      (drop.model.userData.ropes || []).forEach(function (r) { r.visible = false; });
+      drop.model.position.set(drop.x, groundH(drop.x, drop.y), drop.y);
+      drop.model.rotation.set(0, 0, 0);
+      // The loot container renders its own chest; keep ours only if none spawned.
+      if (drop.chest) drop.model.visible = false;
+    }
+    if (RS.Render) {
+      if (RS.Render.spawnShockwave) RS.Render.spawnShockwave(drop.x, drop.y, 120);
+      if (RS.Render.burstEmbers) RS.Render.burstEmbers(drop.x, drop.y, 18);
+      if (RS.Render.spawnSparks) RS.Render.spawnSparks(drop.x, drop.y - 10, 26, '#7fe4ff');
+    }
+    attract(drop);
+    const near = state.player && Math.hypot(state.player.x - drop.x, state.player.y - drop.y) < 3000;
+    if (near) banner('SUPPLY CRATE LANDED!', 'Rich supplies are up for grabs — nearby monsters are converging on it!', '#ffd966', 4.5);
+  }
+
+  function finishDrop(drop) {
+    drop.done = true;
+    releaseAttraction(drop);
+    if (drop.beacon) { disposeObj(drop.beacon); drop.beacon = null; }
+    if (drop.model) { disposeObj(drop.model); drop.model = null; }
+  }
+
+  function clearAll() {
+    for (let i = 0; i < state.drops.length; i++) finishDrop(state.drops[i]);
+    state.drops.length = 0;
+    if (state.group) {
+      while (state.group.children.length) disposeObj(state.group.children[0]);
+      if (state.group.parent) state.group.parent.remove(state.group);
+    }
+  }
+
+  // ------------------------------------------------------------ lifecycle
+  function startRaid(opts) {
+    clearAll();
+    opts = opts || {};
+    state.active = true;
+    state.world = opts.world || null;
+    state.player = opts.player || null;
+    state.combat = opts.combat || null;
+    state.lootSys = opts.lootSys || null;
+    state.raid = opts.raid || null;
+    state.owContainers = state.lootSys ? state.lootSys.containers : null;
+    state.owEnemies = state.combat ? state.combat.enemies : null;
+    const seed = (opts.seed || Date.now()) >>> 0;
+    state.rng = U.mulberry32 ? U.mulberry32(seed ^ 0x27d20b5) : Math.random;
+    state.elapsed = 0;
+    state.dropCount = 0;
+    state.nextDropAt = FIRST_DROP_MIN + state.rng() * (FIRST_DROP_MAX - FIRST_DROP_MIN);
+  }
+
+  function stopRaid() {
+    state.active = false;
+    clearAll();
+  }
+
+  function update(dt, ctx) {
+    if (!state.active) return;
+    ctx = ctx || {};
+    const world = ctx.world || state.world;
+    if (world && !world.isDungeon) {
+      state.world = world;
+      state.lootSys = ctx.lootSys || state.lootSys;
+      state.combat = ctx.combat || state.combat;
+    }
+    if (ctx.player) state.player = ctx.player;
+    const raid = ctx.raid || state.raid;
+    if (raid && raid.state && raid.state !== 'active') return;
+    state.elapsed += dt;
+
+    const ow = state.world;
+    if (ow && !ow.isDungeon && state.dropCount < MAX_DROPS && state.elapsed >= state.nextDropAt) {
+      const spot = findOpenSpot(ow, state.rng);
+      if (spot) spawnDrop(spot);
+      state.nextDropAt = state.elapsed + GAP_MIN + state.rng() * (GAP_MAX - GAP_MIN);
+    }
+
+    const indoor = !!(world && world.isDungeon);
+    ensureGroup();
+    if (state.group) state.group.visible = !indoor;
+
+    for (let i = 0; i < state.drops.length; i++) {
+      const d = state.drops[i];
+      if (d.done) continue;
+      d.t += dt;
+      if (d.phase === 'falling') {
+        const f = clamp(d.t / FALL_TIME, 0, 1);
+        const ease = 1 - Math.pow(1 - f, 1.35);
+        d.height = FALL_HEIGHT * (1 - ease);
+        if (d.model) {
+          const sway = Math.sin(d.t * 1.3 + d.id) * 26 * (1 - f);
+          d.model.position.set(d.x + sway, groundH(d.x, d.y) + d.height, d.y + Math.cos(d.t * 1.1 + d.id) * 18 * (1 - f));
+          d.model.rotation.y = Math.sin(d.t * 0.7 + d.id) * 0.35;
+          d.model.rotation.z = Math.sin(d.t * 1.6 + d.id) * 0.06 * (1 - f);
+        }
+        if (d.beacon) d.beacon.material.opacity = 0.10 + 0.06 * (0.5 + 0.5 * Math.sin(d.t * 5));
+        if (f >= 1) land(d);
+      } else if (d.phase === 'landed') {
+        d.landedT += dt;
+        if (d.beacon) {
+          d.beacon.material.opacity = 0.12 + 0.07 * (0.5 + 0.5 * Math.sin(d.landedT * 3.1));
+          d.beacon.rotation.y += dt * 0.4;
+        }
+        d.refreshT = (d.refreshT || 0) + dt;
+        if (d.refreshT >= 5) { d.refreshT = 0; attract(d); }
+        const c = d.chest;
+        const looted = c && c.state === 'empty';
+        if (looted || d.landedT >= LANDED_LIFE) {
+          if (looted && state.player && Math.hypot(state.player.x - d.x, state.player.y - d.y) < 400 && RS.Skills && RS.Skills.addXp) {
+            RS.Skills.addXp('scavenging', 40 + d.tier * 15);
+          }
+          finishDrop(d);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ overlays
+  function projector(W, H, cam) {
+    const S3 = RS.Scene3D;
+    const use3D = !!(S3 && S3.ready && S3.screenAt);
+    const zoom = (cam && cam.zoom) || 1;
+    const cx = cam ? cam.x + (cam.shakeX || 0) : 0;
+    const cy = cam ? cam.y + (cam.shakeY || 0) : 0;
+    const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
+    return {
+      zoom: zoom,
+      at: function (wx, wy, h) {
+        if (use3D) { const o = S3.screenAt(wx, wy, h || 0); return (o && o.ok) ? o : null; }
+        return { x: wx * zoom + ox, y: wy * zoom + oy - (h || 0) * zoom };
+      },
+    };
+  }
+
+  function label(ctx, text, x, y, color, size) {
+    ctx.font = '700 ' + size + 'px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(8, 12, 22, 0.9)';
+    ctx.fillStyle = color;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+  }
+
+  function drawWorldMarkers(ctx, W, H, cam, time) {
+    if (!state.active || !state.drops.length) return;
+    const g = window.__game;
+    if (g && g.state && g.state.insideDungeon) return;
+    const P = projector(W, H, cam);
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.4);
+    ctx.save();
+    for (let i = 0; i < state.drops.length; i++) {
+      const d = state.drops[i];
+      if (d.done) continue;
+      const base = P.at(d.x, d.y, 4);
+      if (!base) continue;
+      const edge = P.at(d.x + 120, d.y, 4);
+      const rx = edge ? Math.max(22, Math.abs(edge.x - base.x)) : 120 * P.zoom;
+      const onScreen = base.x > -200 && base.x < W + 200 && base.y > -400 && base.y < H + 200;
+
+      if (onScreen) {
+        ctx.strokeStyle = 'rgba(127, 228, 255, ' + (0.55 + 0.3 * pulse).toFixed(3) + ')';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 9]);
+        ctx.lineDashOffset = -(time || 0) * 30;
+        ctx.beginPath();
+        ctx.ellipse(base.x, base.y, rx, rx * 0.48, 0, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (d.phase === 'falling') {
+        const crate = P.at(d.x, d.y, d.height + 30);
+        if (!d.model && crate) {
+          ctx.fillStyle = '#8a5a2e';
+          ctx.fillRect(crate.x - 16, crate.y - 12, 32, 26);
+          ctx.fillStyle = '#b23a2e';
+          ctx.beginPath(); ctx.arc(crate.x, crate.y - 70, 44, Math.PI, 0); ctx.fill();
+        }
+        if (crate && crate.x > -100 && crate.x < W + 100 && crate.y > -300) {
+          label(ctx, 'SUPPLY DROP', crate.x, crate.y - 250 * Math.max(0.6, P.zoom), '#bff3ff', 14);
+        }
+        if (onScreen) {
+          const k = 1 - d.height / FALL_HEIGHT;
+          ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.12 + 0.25 * k).toFixed(3) + ')';
+          const sr = rx * (0.25 + 0.35 * k);
+          ctx.beginPath();
+          ctx.ellipse(base.x, base.y, sr, sr * 0.48, 0, 0, TAU);
+          ctx.fill();
+        }
+      } else if (onScreen) {
+        const top = P.at(d.x, d.y, 80);
+        if (top) label(ctx, '✦ Arcane Supply Crate', top.x, top.y - 22, '#ffe08a', 14);
+      }
+
+      // Off-screen pointer at the screen edge toward the drop
+      if (state.player) {
+        const m = 46;
+        if (base.x < m || base.x > W - m || base.y < m || base.y > H - m) {
+          const pp = P.at(state.player.x, state.player.y, 20) || { x: W / 2, y: H / 2 };
+          const ang = Math.atan2(base.y - pp.y, base.x - pp.x);
+          let ex = pp.x, ey = pp.y;
+          const dx = Math.cos(ang), dy = Math.sin(ang);
+          let tHit = Infinity;
+          if (dx > 0) tHit = Math.min(tHit, (W - m - pp.x) / dx);
+          if (dx < 0) tHit = Math.min(tHit, (m - pp.x) / dx);
+          if (dy > 0) tHit = Math.min(tHit, (H - m - 30 - pp.y) / dy);
+          if (dy < 0) tHit = Math.min(tHit, (m + 40 - pp.y) / dy);
+          if (isFinite(tHit) && tHit > 0) { ex = pp.x + dx * tHit; ey = pp.y + dy * tHit; }
+          ex = clamp(ex, m, W - m); ey = clamp(ey, m + 40, H - m - 30);
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.rotate(ang);
+          ctx.fillStyle = 'rgba(127, 228, 255, ' + (0.75 + 0.25 * pulse).toFixed(3) + ')';
+          ctx.strokeStyle = 'rgba(8, 12, 22, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(16, 0); ctx.lineTo(-10, -11); ctx.lineTo(-5, 0); ctx.lineTo(-10, 11);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
+    if (!state.active || !state.drops.length) return;
+    const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.6);
+    c.save();
+    for (let i = 0; i < state.drops.length; i++) {
+      const d = state.drops[i];
+      if (d.done) continue;
+      const x = x0 + d.x * s, y = y0 + d.y * s;
+      const r = (isFullMap ? 9 : 6) + pulse * 3;
+      c.strokeStyle = d.phase === 'falling' ? '#7fe4ff' : '#ffe08a';
+      c.lineWidth = isFullMap ? 2.4 : 1.8;
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+      const b = isFullMap ? 5 : 3.4;
+      c.fillStyle = '#8a5a2e';
+      c.strokeStyle = 'rgba(8, 5, 12, 0.9)';
+      c.lineWidth = 1.2;
+      c.fillRect(x - b, y - b, b * 2, b * 2);
+      c.strokeRect(x - b, y - b, b * 2, b * 2);
+      c.strokeStyle = '#7fe4ff';
+      c.beginPath(); c.moveTo(x - b, y); c.lineTo(x + b, y); c.stroke();
+      if (isFullMap) {
+        c.font = '700 11px Georgia, serif';
+        c.textAlign = 'center';
+        c.fillStyle = d.phase === 'falling' ? '#7fe4ff' : '#ffe08a';
+        c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
+        c.lineWidth = 3;
+        const tag = d.phase === 'falling' ? '▼ Supply Drop (falling)' : '▣ Supply Crate';
+        c.strokeText(tag, x, y - 14);
+        c.fillText(tag, x, y - 14);
+      }
+    }
+    c.restore();
+  }
+
+  RS.RaidEvents = {
+    startRaid: startRaid,
+    stopRaid: stopRaid,
+    update: update,
+    drawWorldMarkers: drawWorldMarkers,
+    drawMapOverlay: drawMapOverlay,
+    getDrops: function () { return state.drops.filter(function (d) { return !d.done; }); },
+    hasAttraction: anyAttracting,
+    dropNow: function () {
+      if (!state.world) return null;
+      const spot = findOpenSpot(state.world, state.rng);
+      return spot ? spawnDrop(spot) : null;
+    },
+  };
+})();
