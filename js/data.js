@@ -519,6 +519,16 @@
       requiresDiscovery: 'landmark:shrine_marsh', unlockHint: 'Discover Shrine of the Marsh to unlock',
       desc: 'Swamp waystone beside Shrine of the Marsh · deep herbs, cursed shrines and Tier 3 loot',
       hint: 'Tier 3 Perilous waystone · rich swamp herbs and high-tier camps' },
+    { id: 'ws_ossuary', name: 'Witchlight Ossuary Waystone', short: 'Ossuary Waystone', cat: 'waystone', catLabel: 'Waystone · quest unlock', tier: 'hot', zoneTier: 3,
+      x: 2800, y: 4200,
+      requiresDiscovery: 'quest:bones_graveyard', unlockHint: 'Complete quest: Bones of the Graveyard',
+      desc: 'Ancient graveyard teleport stone attuned by Slayer Master Vael · drops straight into Witchlight Ossuary',
+      hint: 'Quest teleport · direct drop into Witchlight Ossuary' },
+    { id: 'ws_reliquary', name: 'Reliquary Sanctum Waystone', short: 'Reliquary Waystone', cat: 'waystone', catLabel: 'Waystone · quest unlock', tier: 'hot', zoneTier: 3,
+      x: 4550, y: 11500,
+      requiresDiscovery: 'quest:lich_phylactery', unlockHint: "Complete quest: The Lich's Phylactery",
+      desc: "Arcane teleport circle attuned by Archivist Elara · fast access to Reliquary Fen and the Lich's domain",
+      hint: 'Master quest teleport · direct drop into Reliquary Fen' },
   ];
 
   RS.SpawnPoints = {

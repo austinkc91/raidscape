@@ -7,7 +7,7 @@
   const ORDER = RS.SKILL_ORDER = [
     'attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged',
     'mining', 'woodcutting', 'fishing', 'herblore',
-    'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility',
+    'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility', 'slayer',
   ];
 
   // Classic RuneScape XP curve: sum of floor(n + 300 * 2^(n/7)) for n=1..level-1, divided by 4.
@@ -248,6 +248,21 @@
         { level: 99, name: 'Grand Alchemist', text: 'Gathering speed +50% · +3 bonus herbs',                gatherMul: 0.50, yieldBonus: 3 },
       ],
     },
+    slayer: {
+      name: 'Slayer', icon: 'skill_slayer', color: '#e07a5f',
+      desc: 'XP from killing monsters assigned by Slayer Master Vael. Boosts damage vs task foes and unlocks tougher contracts.',
+      unlocks: [
+        { level: 1,  name: 'Initiate',      text: 'Base Slayer task damage · unlock Novice tasks',                damageMul: 1.00, pointBonus: 0.00 },
+        { level: 5,  name: 'Tracker',       text: '+4% damage vs Slayer tasks · Giant Spider tasks unlocked',     damageMul: 1.04, pointBonus: 0.05 },
+        { level: 10, name: 'Hunter',        text: '+8% damage vs Slayer tasks · Wraith & Scavenger tasks',        damageMul: 1.08, pointBonus: 0.10 },
+        { level: 15, name: 'Exorcist',      text: '+12% damage vs Slayer tasks · Ash Cultist tasks unlocked',     damageMul: 1.12, pointBonus: 0.15 },
+        { level: 20, name: 'Warden',        text: '+16% damage vs Slayer tasks · Stone Golem tasks unlocked',     damageMul: 1.16, pointBonus: 0.20 },
+        { level: 25, name: 'Bane',          text: '+20% damage vs Slayer tasks · Boss Slayer tasks unlocked',     damageMul: 1.20, pointBonus: 0.25 },
+        { level: 40, name: 'Reaper',        text: '+25% damage vs Slayer tasks · +32% Slayer points',             damageMul: 1.25, pointBonus: 0.32 },
+        { level: 65, name: 'Executioner',   text: '+30% damage vs Slayer tasks · +40% Slayer points',             damageMul: 1.30, pointBonus: 0.40 },
+        { level: 99, name: 'Slayer Master', text: '+35% damage vs Slayer tasks · +50% Slayer points',             damageMul: 1.35, pointBonus: 0.50 },
+      ],
+    },
     agility: {
       name: 'Agility', icon: 'skill_agility', color: '#7fc8ff',
       desc: 'XP from distance travelled and extracting. Raises stamina, sprint speed and regeneration.',
@@ -409,6 +424,7 @@
   }
   function gatherSpeedMul(skillId) { return gatherStats(skillId).gatherMul; }
   function gatherYieldBonus(skillId) { return gatherStats(skillId).yieldBonus; }
+  function slayerStats() { return entryFor('slayer', levelOf('slayer')); }
   function agilityStats() {
     const e = entryFor('agility', levelOf('agility'));
     return { maxStamina: e.maxStamina, regen: e.regen, sprintMul: e.sprintMul, drain: e.drain };
@@ -679,6 +695,7 @@
     gatherStats,
     gatherSpeedMul,
     gatherYieldBonus,
+    slayerStats,
     agilityStats,
     enduranceStats,
     abilityUnlocked,

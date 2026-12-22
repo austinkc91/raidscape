@@ -126,6 +126,7 @@
     skill_endurance: [8, 5], skill_attack: [9, 5], skill_strength: [10, 5], skill_defence: [11, 5], skill_hitpoints: [12, 5], skill_crafting: [13, 5], skill_smithing: [14, 5], skill_agility: [15, 5],
     prayer: [0, 6], disc_biome: [1, 6], disc_landmark: [2, 6], disc_village: [3, 6], disc_lair: [4, 6], disc_cave: [5, 6], disc_extraction: [6, 6], disc_spawn: [7, 6],
     disc_hot: [8, 6], disc_map: [9, 6], scroll: [10, 6], contract_boss: [11, 6], contract_harvest: [12, 6], contract_camp: [13, 6], contract_unlock: [14, 6], contract_dungeon: [15, 6],
+    skill_slayer: [11, 6],
   };
   RS.ICON_BODIES = ICONS;
 
@@ -1283,6 +1284,52 @@
     tier: 'rune', rarity: 'legendary', value: 6500, weight: 4.0, icon: 'scimitar', reqs: { attack: 36 },
     unique: true, stats: { damage: 68, fireRate: 1.9, reach: 112, arc: 0.9, manaPool: 45, manaRegen: 9.5, kick: 1.4, glow: '#ff7a4d', noise: 260, knock: 160, critChance: 0.07, critMult: 0.20 },
     desc: 'A rune-edged blade that breaks the oaths of old. 68 damage at 1.9/s, 112 reach. Requires Attack 50.',
+  });
+  // --- quest & slayer rewards (XP lamps + unique gear)
+  ITEMS.xp_lamp_small = {
+    id: 'xp_lamp_small', name: 'Small XP Lamp', cat: 'consumable', rarity: 'uncommon',
+    value: 120, weight: 0.2, maxStack: 20, icon: 'soul_gem', xpLamp: 350,
+    desc: 'An antique genie lamp humming with forgotten wisdom. Rub it at Haven Crossing to grant +350 XP to any skill.',
+  };
+  ITEMS.xp_lamp_medium = {
+    id: 'xp_lamp_medium', name: 'Medium XP Lamp', cat: 'consumable', rarity: 'rare',
+    value: 320, weight: 0.3, maxStack: 20, icon: 'soul_gem', xpLamp: 900,
+    desc: 'A runed brass lamp brimming with ancient knowledge. Rub it at Haven Crossing to grant +900 XP to any skill.',
+  };
+  ITEMS.xp_lamp_large = {
+    id: 'xp_lamp_large', name: 'Large XP Lamp', cat: 'consumable', rarity: 'epic',
+    value: 800, weight: 0.4, maxStack: 20, icon: 'soul_gem', xpLamp: 2200,
+    desc: 'A gilded elder lamp radiant with arcane insight. Rub it at Haven Crossing to grant +2,200 XP to any skill.',
+  };
+  addGear({
+    id: 'ring_wayfarer', name: "Wayfarer's Signet", short: "WAYFARER'S SIGNET", cat: 'armor', slot: 'ring',
+    tier: 'steel', rarity: 'rare', value: 650, weight: 0.2, icon: 'ring', reqs: {},
+    unique: true, stats: { bonusHp: 12, moveSpeedMul: 0.05, critChance: 0.02 },
+    desc: 'Awarded by Captain Garrick for securing Oldwood. +12 hitpoints, +5% move speed, +2% critical chance.',
+  });
+  addGear({
+    id: 'amulet_slayer', name: "Slayer's Talisman", short: "SLAYER'S TALISMAN", cat: 'armor', slot: 'neck',
+    tier: 'mithril', rarity: 'rare', value: 1100, weight: 0.4, icon: 'amulet', reqs: {},
+    unique: true, stats: { bonusHp: 16, prayerBonus: 1, meleeDamageMul: 0.05, magicDamageMul: 0.05, rangedDamageMul: 0.05 },
+    desc: 'A silver fang pendant blessed by the Order. +16 hitpoints, +1 prayer, +5% melee, magic and ranged damage.',
+  });
+  addGear({
+    id: 'cape_quest', name: "Adventurer's Cloak", short: "ADVENTURER'S CLOAK", cat: 'armor', slot: 'cape',
+    tier: 'rune', rarity: 'epic', value: 2600, weight: 0.8, icon: 'cape', reqs: {},
+    unique: true, stats: { bonusHp: 26, dr: 0.06, prayerBonus: 2, moveSpeedMul: 0.06 },
+    desc: 'Woven with the crest of Haven Crossing for master questers. +26 hitpoints, 6% damage resistance, +2 prayer, +6% move speed.',
+  });
+  addGear({
+    id: 'blade_cryptbane', name: 'Cryptbane Silverblade', short: 'CRYPTBANE', cat: 'weapon', kind: 'melee', slot: 'weapon',
+    tier: 'adamant', rarity: 'epic', value: 3200, weight: 3.6, icon: 'scimitar', reqs: { attack: 15 },
+    unique: true, stats: { damage: 56, fireRate: 1.85, reach: 106, arc: 0.88, manaPool: 35, manaRegen: 8.5, kick: 1.3, glow: '#9fe6ff', noise: 240, knock: 145, critChance: 0.06, critMult: 0.18 },
+    desc: 'A silver-inlaid quest blade forged to cleave warlords and the undead. 56 damage at 1.85/s, 106 reach. Requires Attack 15.',
+  });
+  addGear({
+    id: 'helm_slayer', name: 'Slayer Helm', short: 'SLAYER HELM', cat: 'armor', slot: 'head',
+    tier: 'adamant', rarity: 'epic', value: 2400, weight: 1.3, icon: 'helm', reqs: { defence: 10 },
+    unique: true, slayerBonus: 0.15, stats: { bonusHp: 32, dr: 0.08, meleeDamageMul: 0.06, magicDamageMul: 0.06, rangedDamageMul: 0.06 },
+    desc: 'Forged by Slayer Master Vael. +32 hitpoints, 8% damage resistance, +6% all damage, and +15% bonus damage against your active Slayer task. Requires Defence 10.',
   });
   addGear({
     id: 'boots_sky', name: 'Skystrider Boots', short: 'SKYSTRIDER BOOTS', cat: 'armor', slot: 'boots',

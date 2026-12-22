@@ -119,6 +119,8 @@
       unlockedWaystones: {},
       unlockedSpawns: {},
       unlockedShrines: {},
+      quests: {},
+      slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
@@ -562,6 +564,58 @@
         const wk = wkeys[i];
         if (typeof wk !== 'string' || !wk || wk.length >= 60) continue;
         if (ws[wk]) out.unlockedWaystones[wk] = true;
+      }
+    }
+
+    // Quest progress (questId -> { status, steps, startedAt, completedAt }).
+    // Missing on older saves; safely initialized empty without touching stash.
+    const qs = raw.quests && typeof raw.quests === 'object' && !Array.isArray(raw.quests) ? raw.quests : null;
+    if (qs) {
+      const qkeys = Object.keys(qs);
+      for (let i = 0; i < qkeys.length && i < 64; i++) {
+        const qk = qkeys[i];
+        const qv = qs[qk];
+        if (typeof qk !== 'string' || !qk || qk.length >= 64 || !qv || typeof qv !== 'object') continue;
+        const stStr = (qv.status === 'in_progress' || qv.status === 'complete') ? qv.status : 'not_started';
+        const steps = {};
+        if (qv.steps && typeof qv.steps === 'object') {
+          const sks = Object.keys(qv.steps);
+          for (let j = 0; j < sks.length && j < 16; j++) {
+            const sn = num(qv.steps[sks[j]], 0);
+            steps[sks[j]] = Math.floor(sn);
+          }
+        }
+        out.quests[qk] = { status: stStr, steps: steps };
+      }
+    }
+
+    // Slayer Master state (active task, Slayer points, completed count, streak, permanent unlocks).
+    const sl = raw.slayer && typeof raw.slayer === 'object' && !Array.isArray(raw.slayer) ? raw.slayer : null;
+    if (sl) {
+      out.slayer.points = Math.floor(num(sl.points, 0));
+      out.slayer.completed = Math.floor(num(sl.completed, 0));
+      out.slayer.streak = Math.floor(num(sl.streak, 0));
+      if (sl.unlocks && typeof sl.unlocks === 'object') {
+        const uks = Object.keys(sl.unlocks);
+        for (let i = 0; i < uks.length && i < 32; i++) {
+          if (sl.unlocks[uks[i]]) out.slayer.unlocks[uks[i]] = true;
+        }
+      }
+      if (sl.task && typeof sl.task === 'object' && typeof sl.task.id === 'string' && sl.task.id.length < 64) {
+        const goal = Math.max(1, Math.floor(num(sl.task.goal, 10)));
+        const prog = Math.min(goal, Math.floor(num(sl.task.progress, 0)));
+        out.slayer.task = {
+          id: sl.task.id,
+          kind: typeof sl.task.kind === 'string' ? sl.task.kind : 'skeleton',
+          title: typeof sl.task.title === 'string' ? sl.task.title.slice(0, 96) : 'Slayer Task',
+          area: typeof sl.task.area === 'string' ? sl.task.area.slice(0, 64) : '',
+          goal: goal,
+          progress: prog,
+          xpPerKill: Math.max(1, Math.floor(num(sl.task.xpPerKill, 20))),
+          bonusXp: Math.max(0, Math.floor(num(sl.task.bonusXp, 200))),
+          points: Math.max(1, Math.floor(num(sl.task.points, 10))),
+          coins: Math.max(0, Math.floor(num(sl.task.coins, 120))),
+        };
       }
     }
 
@@ -1144,6 +1198,52 @@
     return data;
   }
 
+  function getQuests() {
+    if (!data.quests || typeof data.quests !== 'object') data.quests = {};
+    return data.quests;
+  }
+
+  function setQuestState(id, stateObj) {
+    if (!id) return null;
+    if (!data.quests || typeof data.quests !== 'object') data.quests = {};
+    data.quests[id] = stateObj;
+    save();
+    return data.quests[id];
+  }
+
+  function getSlayer() {
+    if (!data.slayer || typeof data.slayer !== 'object') {
+      data.slayer = { task: null, points: 0, completed: 0, streak: 0, unlocks: {} };
+    }
+    if (!data.slayer.unlocks || typeof data.slayer.unlocks !== 'object') data.slayer.unlocks = {};
+    return data.slayer;
+  }
+
+  function saveSlayer() {
+    save();
+    return getSlayer();
+  }
+
+  function coins() {
+    return stashCount('coins');
+  }
+
+  function addCoins(n, skipSave) {
+    const amt = Math.max(0, Math.floor(num(n, 0)));
+    if (amt <= 0) return coins();
+    addToStash([{ id: 'coins', count: amt }], skipSave);
+    return coins();
+  }
+
+  function spendCoins(n, skipSave) {
+    const amt = Math.max(0, Math.floor(num(n, 0)));
+    if (amt <= 0) return true;
+    if (coins() < amt) return false;
+    removeFromStash('coins', amt);
+    if (!skipSave) save();
+    return true;
+  }
+
   function getCombatStance() {
     const s = data && data.settings ? data.settings.combatStance : 'balanced';
     return (s === 'attack' || s === 'defence' || s === 'balanced') ? s : 'balanced';
@@ -1221,6 +1321,13 @@
     save,
     getCombatStance,
     setCombatStance,
+    getQuests,
+    setQuestState,
+    getSlayer,
+    saveSlayer,
+    coins,
+    addCoins,
+    spendCoins,
     recordRaid,
     recordCraft,
     recordSalvage,

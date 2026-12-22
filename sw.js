@@ -267,6 +267,7 @@
     'js/assets.js',
     'js/skills.js',
     'js/save.js',
+    'js/quests.js',
     'js/crafting.js',
     'js/audio.js',
     'js/input.js',
