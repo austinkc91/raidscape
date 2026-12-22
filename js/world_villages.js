@@ -645,10 +645,11 @@
       const b = benches[i];
       const rot = faceToRot(b.face);
       const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
-      const hw = 46 * cs + 18 * sn, hd = 46 * sn + 18 * cs;
-      safeAddPropWithCollider(world, 'props/town-bench', cx + b.dx, cy + b.dy, 1.05, {
+      const bScale = 1.2 * 0.48, bFit = bScale / 1.05;
+      const hw = (46 * cs + 18 * sn) * bFit, hd = (46 * sn + 18 * cs) * bFit;
+      safeAddPropWithCollider(world, 'props/town-bench', cx + b.dx, cy + b.dy, bScale, {
         rot: rot,
-        shadow: { rx: 38, ry: 12, ox: 2, oy: 4, alpha: 0.28 },
+        shadow: { rx: 38 * bFit, ry: 12 * bFit, ox: 2, oy: 4, alpha: 0.28 },
       }, { x: cx + b.dx, y: cy + b.dy, w: hw * 2, h: hd * 2, br: Math.hypot(hw * 2, hd * 2) / 2 }, 6);
     }
     if (camp.stallKey) {

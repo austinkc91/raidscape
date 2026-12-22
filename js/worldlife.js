@@ -26,7 +26,7 @@
 
   // Weather tables per biome (id -> weighted list of weather states).
   const BIOME_WEATHER = {
-    pines:     [{ id: 'clear', w: 4 }, { id: 'rain', w: 4 }, { id: 'wind', w: 2 }],
+    pines:     [{ id: 'clear', w: 8 }, { id: 'rain', w: 1 }, { id: 'wind', w: 2 }],
     highlands: [{ id: 'clear', w: 3 }, { id: 'snow', w: 5 }, { id: 'blizzard', w: 2 }],
     mirebog:   [{ id: 'mist', w: 4 }, { id: 'rain', w: 4 }, { id: 'storm', w: 2 }],
     ruins:     [{ id: 'clear', w: 3 }, { id: 'ash', w: 5 }, { id: 'wind', w: 2 }],
@@ -132,14 +132,14 @@
     // Cached environment struct (reused each frame)
     env: {
       skyHex: 0x8ad2f7,
-      fogHex: 0xd5efff,
-      fogNear: 2400,
-      fogFar: 5600,
+      fogHex: 0xcde9ff,
+      fogNear: 1050,
+      fogFar: 2850,
       hemiSkyHex: 0xcfefff,
       hemiGroundHex: 0xd2b985,
-      hemiIntensity: 0.86,
+      hemiIntensity: 0.66,
       dirHex: 0xffe9b8,
-      dirIntensity: 1.28,
+      dirIntensity: 1.06,
       dirX: 760, dirY: 1500, dirZ: -420,
       nightFactor: 0,
       duskGlow: 0,
@@ -323,7 +323,18 @@
   }
 
   // ------------------------------------------------------- banners & HUD
+  const bannerWait = [];
+  function eventBannerFree() {
+    return !(RS.UI && RS.UI.noticeFree) || RS.UI.noticeFree('event');
+  }
   function showBanner(title, sub, color, dur) {
+    // Sequential HUD notifications: wait behind a live discovery / region /
+    // level-up banner instead of stacking on top of it.
+    if (state.banner || !eventBannerFree()) {
+      if (state.banner && state.banner.title === String(title || '')) return;
+      if (bannerWait.length < 6) bannerWait.push([title, sub, color, dur]);
+      return;
+    }
     state.banner = {
       title: String(title || ''),
       sub: String(sub || ''),
@@ -345,6 +356,11 @@
 
   function hideBanner() {
     state.banner = null;
+    if (bannerWait.length && eventBannerFree()) {
+      const nx = bannerWait.shift();
+      showBanner(nx[0], nx[1], nx[2], nx[3]);
+      return;
+    }
     const el = document.getElementById('world-event-banner');
     if (el) {
       el.classList.remove('show');
@@ -680,6 +696,7 @@
     state.eventCount = 0;
     state.lastEventType = null;
     state.banner = null;
+    bannerWait.length = 0;
     hideBanner();
 
     state.nearShrine = null;
@@ -702,6 +719,7 @@
     state.teleChannel = null;
     state.nearShrine = null;
     state.inCursedZone = false;
+    bannerWait.length = 0;
     hideBanner();
     updateHudBadge();
     updateShrinePrompt();
@@ -723,7 +741,7 @@
 
     // Base OSRS daylight palette -> warm dusk/dawn -> cool moonlit night
     let skyHex = lerpColorHex(0x8ad2f7, 0x162442, night);
-    let fogHex = lerpColorHex(0xd5efff, 0x1d2b4a, night);
+    let fogHex = lerpColorHex(0xcde9ff, 0x1d2b4a, night);
     let hemiSky = lerpColorHex(0xcfefff, 0x4b689c, night);
     let hemiGnd = lerpColorHex(0xd2b985, 0x263042, night);
     let dirHex = lerpColorHex(0xffe9b8, 0x8fb4ff, night);
@@ -763,13 +781,13 @@
     const env = state.env;
     env.skyHex = skyHex;
     env.fogHex = fogHex;
-    env.fogNear = Math.round(2400 * totalFogMul);
-    env.fogFar = Math.round(5600 * totalFogMul);
+    env.fogNear = Math.round(1050 * totalFogMul);
+    env.fogFar = Math.round(2850 * totalFogMul);
     env.hemiSkyHex = hemiSky;
     env.hemiGroundHex = hemiGnd;
-    env.hemiIntensity = U.lerp(0.88, 0.48, night) * U.lerp(1.0, 0.88, effTintA * 2.2);
+    env.hemiIntensity = U.lerp(0.68, 0.40, night) * Math.max(0.88, U.lerp(1.0, 0.88, effTintA * 2.2));
     env.dirHex = dirHex;
-    env.dirIntensity = U.lerp(1.30, 0.64, night) * U.lerp(1.0, 0.82, effTintA * 2.5);
+    env.dirIntensity = U.lerp(1.08, 0.56, night) * Math.max(0.88, U.lerp(1.0, 0.82, effTintA * 2.5));
     // Gentle sunlit arc keeping 3/4 readability and clean shadow angles at all hours.
     const arcAng = (t - 0.25) * TAU;
     env.dirX = 520 + Math.cos(arcAng) * 520;
@@ -844,6 +862,9 @@
     } else if (state.banner) {
       state.banner.t += dt;
       if (state.banner.t >= state.banner.dur) hideBanner();
+    } else if (bannerWait.length && eventBannerFree()) {
+      const nx = bannerWait.shift();
+      showBanner(nx[0], nx[1], nx[2], nx[3]);
     }
 
     const indoor = !!(world && world.isDungeon);

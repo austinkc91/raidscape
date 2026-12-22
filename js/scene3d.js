@@ -16,9 +16,12 @@
   // ground band at the look-at target is ~840 world px, so the adventurer reads
   // about 1/12 of the viewport height like an OSRS character on landscape
   // phones. Zooming changes the rig distance (world px).
-  const PITCH = 54 * Math.PI / 180;
-  const FOV = 40;
-  const BASE_DIST = 640;
+  const PITCH = 44 * Math.PI / 180;
+  const FOV = 42;
+  const BASE_DIST = 680;
+  // Subtle look-ahead: the look-at point sits this many world px ahead
+  // (screen-up, -Z) of the camera target so more of the road ahead reads.
+  const LOOK_AHEAD = 40;
   const PLAYER_H = 70;    // head top of the GLB hero (world px, rebalanced)
   // Home-grown hero GLB is authored 168 px tall; uniform root scale brings it
   // (and the hand-built fallback rig) down to PLAYER_H so it fits doorways and
@@ -1447,8 +1450,8 @@
           '  vec3 viewDir = normalize( cameraPosition - vWorldPos );',
           '  vec3 sunDir = normalize( uSunDir );',
           '  float nightFade = mix( 1.0, 0.44, uNight );',
-          '  vec3 bankCol = vec3( 0.14, 0.56, 0.64 ) * nightFade;',
-          '  vec3 shallowCol = vec3( 0.08, 0.46, 0.62 ) * nightFade;',
+          '  vec3 bankCol = vec3( 0.24, 0.72, 0.76 ) * nightFade;',
+          '  vec3 shallowCol = vec3( 0.14, 0.62, 0.74 ) * nightFade;',
           '  vec3 midCol = vec3( 0.028, 0.28, 0.53 ) * nightFade;',
           '  vec3 deepCol = vec3( 0.012, 0.14, 0.39 ) * nightFade;',
           '  vec3 foamCol = mix( vec3( 0.92, 0.98, 0.95 ), uSkyCol * 1.15 + vec3( 0.18 ), uNight * 0.58 );',
@@ -1460,7 +1463,7 @@
           '  float rip2 = 0.5 + 0.5 * sin( flow.x * 0.019 - flow.y * 0.033 - wt * 1.45 + 1.7 );',
           '  float caustic = 0.5 + 0.5 * sin( wxz.x * 0.055 + wxz.y * 0.048 - wt * 2.4 );',
           '  float shimmer = rip1 * rip2;',
-          '  col *= 0.93 + 0.15 * shimmer;',
+          '  col *= 0.92 + 0.20 * shimmer;',
           '  col += shallowCol * ( 0.14 * smoothstep( 0.52, 0.95, shimmer ) + 0.08 * caustic * ( 1.0 - smoothstep( 0.0, 1.4, tD ) ) );',
           '  float fres = pow( 1.0 - clamp( dot( nrm, viewDir ), 0.0, 1.0 ), 2.8 );',
           '  col = mix( col, uSkyCol, fres * ( 0.24 + 0.12 * uNight ) );',
@@ -1468,8 +1471,8 @@
           '  vec3 glintNrm = normalize( vec3( -slope.x * 5.6, 1.0, -slope.y * 5.6 ) );',
           '  vec3 refl = reflect( -viewDir, glintNrm );',
           '  float ndr = max( dot( refl, sunDir ), 0.0 );',
-          '  float sheen = pow( ndr, 22.0 ) * 0.16;',
-          '  float glint = pow( ndr, 86.0 ) * 0.76;',
+          '  float sheen = pow( ndr, 22.0 ) * 0.22;',
+          '  float glint = pow( ndr, 86.0 ) * 0.98;',
           '  col += uSunCol * ( sheen + glint ) * mix( 1.0, 0.65, uNight );',
           '  float lap = 0.5 + 0.5 * sin( wxz.x * 0.034 + wxz.y * 0.027 + wt * 1.35 + 2.0 * sin( wxz.x * 0.009 - wxz.y * 0.012 + 0.4 ) );',
           '  float foamEdge = 0.88 + 0.78 * lap;',
@@ -1479,15 +1482,17 @@
           '  col = mix( col, foamCol, foam * 0.86 );',
           '  float surfLine = 1.0 - smoothstep( 0.0, 0.28, abs( depth - ( foamEdge + 0.44 + 0.22 * froth ) ) );',
           '  col = mix( col, foamCol, surfLine * 0.28 * smoothstep( 0.42, 1.0, froth ) );',
-          '  float alpha = mix( 0.52, 0.94, smoothstep( 0.0, 3.1, depth ) );',
+          '  float alpha = mix( 0.68, 0.94, smoothstep( 0.0, 3.1, depth ) );',
           '  alpha += foam * 0.12;',
-          '  alpha *= smoothstep( 0.0, 0.36, depth );',
+          // Wide shoreline feather so the waterline dissolves softly into the
+          // wet sand instead of ending on a hard muddy edge.
+          '  alpha *= smoothstep( 0.0, 1.4, depth );',
           '  rsWaterFinal = vec4( col, clamp( alpha, 0.0, 0.98 ) );',
           '}'
         ].join('\n'))
         .replace('#include <output_fragment>', 'gl_FragColor = vec4( rsWaterFinal.rgb, rsWaterFinal.a );');
     };
-    mat.customProgramCacheKey = function () { return 'rs-water-v3'; };
+    mat.customProgramCacheKey = function () { return 'rs-water-v4'; };
     return mat;
   }
 
@@ -1502,7 +1507,7 @@
   //   ruins     sunlit mossy green turf with weathered moss and stone flecks
   //   shore     warm golden sand with grassy sea-green accents
   const BIOME_LOOK = {
-    pines:     { off: 6,   amp: 19, micro: 7,  dirt: '#8e6234', colors: ['#2b7f2c', '#369436', '#226d26', '#4aa33f'] },
+    pines:     { off: 6,   amp: 19, micro: 7,  dirt: '#8e6234', colors: ['#55b23e', '#62bc46', '#4ca638', '#6ec44e'] },
     highlands: { off: 12,  amp: 48, micro: 10, dirt: '#989a9c', colors: ['#6b8d69', '#7d9e7c', '#5a7a62', '#a4b8b0'] },
     mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#5e5636', colors: ['#3e6e40', '#4b7b46', '#335d38', '#5c844c'] },
     ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#b89458', colors: ['#6aa840', '#84bb4c', '#5c9a38', '#9ec756'] },
@@ -1541,10 +1546,10 @@
   // Mountain rock / snow washes: humps read as weathered stone and snow ranges
   // pick up pale snow-dusted caps (plaster atlas cell used as the snow tile).
   const MOUNT_ROCK_TINT = linHex('#9a9ea4');
-  const MOUNT_SNOW_TINT = linHex('#e8f2fb');
+  const MOUNT_SNOW_TINT = linHex('#c8dceb');
   const SNOW_TILE = TILE.plaster;
   // Damp shoreline colour blended over sand/soil just above the waterline.
-  const WET_SHORE = linHex('#8f7442');
+  const WET_SHORE = linHex('#b59a62');
 
   function biomeGroundTile(id) {
     if (id === 'shore') return TILE.sand;
@@ -2465,6 +2470,15 @@
       const cr = RS.WorldMountains.canyonRockAt(x, y);
       if (cr > ovRock) ovRock = cr;
     }
+    // Rock / scree collar around every placed mountain, cliff and ledge
+    // footprint so sunken bases blend into the ground with scattered stone.
+    if (world && !world.isDungeon && world.mountainProps && world.mountainProps.length) {
+      const mc = mountainCollarAt(x, y, world);
+      if (mc > 0) {
+        const sn = 0.72 + 0.28 * noise(x, y, 90, 613);
+        ovRock = Math.max(ovRock, mc * 0.62 * sn);
+      }
+    }
 
     // Tint the blended biome colour with each overlay's earth tone.
     let t = ovDirt * 0.88;
@@ -2708,7 +2722,17 @@
     const dirtCols = ['#7a5b3e', '#8f6c48', '#886544', '#9c7652', '#a47e58', '#b08a62', '#a47e58', '#9c7652', '#886544', '#8f6c48', '#7a5b3e'];
     const cobbleCols = ['#a99a82', '#b2a48a', '#a8997f', '#b7a98c', '#aca085', '#c4b79a', '#aca085', '#b7a98c', '#a8997f', '#b2a48a', '#a99a82'];
     const stoneCols = ['#b3a481', '#9e9070', '#c0b190', '#948668', '#b9aa88', '#cdbf9c'];
+    // Shoulder colour is sampled from the terrain under each vertex
+    // (terrainNode) so road edges melt into whatever ground surrounds them
+    // (meadow grass, highland turf, bog moss, sand) instead of a flat neon rim.
     const grassTint = linHex('#6fb356');
+    const _gtn = [0, 0, 0];
+    function groundTintAt(px, py) {
+      const tn = terrainNode(px, py, world);
+      if (tn) { _gtn[0] = tn.r; _gtn[1] = tn.g; _gtn[2] = tn.b; }
+      else { _gtn[0] = grassTint[0]; _gtn[1] = grassTint[1]; _gtn[2] = grassTint[2]; }
+      return _gtn;
+    }
     const _dc = new THREE.Color(), _cc = new THREE.Color(), _sc = new THREE.Color();
     const stoneParts = [];
     const curbGeo = new THREE.SphereGeometry(1, 8, 6);
@@ -2718,11 +2742,15 @@
     function edgeAt(s) {
       return halfW * (1.0 + 0.035 * Math.sin(s.x * 0.017 + s.y * 0.023) + 0.015 * Math.sin(s.x * 0.071 - s.y * 0.043) + 0.008 * Math.sin(s.x * 0.19 + s.y * 0.13));
     }
+    // Crown stays gently raised; past the curb line the shoulder tapers down
+    // to +0.15 so the ribbon edge sits almost flush with the terrain and the
+    // join reads as a soft worn verge instead of a raised lip.
     function liftAt(f) {
       const af = Math.abs(f);
-      let lift = 1.32 + 0.9 * (1 - af);
-      if (af > 0.9) lift -= 0.28 * smoothstep(clamp((af - 0.9) / 0.1, 0, 1));
-      return lift;
+      if (af <= 0.8) return 1.32 + 0.9 * (1 - af);
+      const edgeLift = 1.32 + 0.9 * 0.2;
+      const t = smoothstep(clamp((af - 0.8) / 0.2, 0, 1));
+      return edgeLift + (0.15 - edgeLift) * t;
     }
 
     function emitRoadVertex(px, py, h, r, g, b, tile1, tile2, blend) {
@@ -2762,11 +2790,14 @@
         const wj = 0.9 + 0.2 * worn;
         r *= wj; g *= wj; b *= wj;
         if (isShoulder) {
-          blend = isOuter ? 0.74 + 0.18 * jitter : 0.18 + 0.10 * jitter;
-          const t = blend * 0.82;
-          r = r * (1 - t) + grassTint[0] * t;
-          g = g * (1 - t) + grassTint[1] * t;
-          b = b * (1 - t) + grassTint[2] * t;
+          blend = isOuter ? 0.86 + 0.12 * jitter : 0.30 + 0.12 * jitter;
+          // Feather: outer shoulder vertices fade almost fully into the
+          // surrounding ground colour sampled at that exact spot.
+          const t = isOuter ? 0.80 + 0.16 * blend : blend * 0.82;
+          const gt = groundTintAt(px, py);
+          r = r * (1 - t) + gt[0] * t;
+          g = g * (1 - t) + gt[1] * t;
+          b = b * (1 - t) + gt[2] * t;
         } else if (tile2 === TILE.dirt && tile1 === TILE.cobble) {
           blend = clamp((1 - k) * 0.96, 0, 1);
         } else {
@@ -2947,8 +2978,9 @@
               r2 = _sc.r; g2 = _sc.g; b2 = _sc.b;
               if (hash(Math.floor(px), Math.floor(py), 239) > 0.8) { r2 = r2 * 0.7 + OVERLAY_TINT[4][0] * 0.4; g2 = g2 * 0.7 + OVERLAY_TINT[4][1] * 0.4; b2 = b2 * 0.7 + OVERLAY_TINT[4][2] * 0.4; }
               if (bval > 0.6) {
-                const t2 = bval * 0.55;
-                r2 = r2 * (1 - t2) + grassTint[0] * t2; g2 = g2 * (1 - t2) + grassTint[1] * t2; b2 = b2 * (1 - t2) + grassTint[2] * t2;
+                const t2 = bval * 0.7;
+                const gt2 = groundTintAt(px, py);
+                r2 = r2 * (1 - t2) + gt2[0] * t2; g2 = g2 * (1 - t2) + gt2[1] * t2; b2 = b2 * (1 - t2) + gt2[2] * t2;
               }
             } else {
               const wv = 0.92 + 0.14 * hash(Math.floor(px), Math.floor(py), 241);
@@ -14322,6 +14354,53 @@
   // on the lectern desk and crystal cluster sit at the exact anchors the
   // `_updateContainers` transforms target). Swapped in on settle; the
   // hand-built CON_GEO stays as the fallback while loading/failed.
+  // Sink depth (world px) per mountain model: big ranges embed deeper.
+  const MOUNTAIN_SINK = {
+    'mountains/mountain_peak': 18, 'mountains/mountain_peak_snow': 18,
+    'mountains/mountain_ridge': 16, 'mountains/mountain_ridge_snow': 16,
+    'mountains/cliff_wall': 14, 'mountains/cliff_wall_tall': 14,
+    'mountains/rock_face': 12, 'mountains/ore_ledge': 10, 'mountains/plateau_ledge': 10,
+    'mountains/pass_arch': 10, 'mountains/pass_cairn': 10
+  };
+
+  // Spatial hash of mountain prop footprints, built lazily per world so the
+  // terrain can blend a rock/scree collar around each mountain base.
+  let _mtCollarWorld = null, _mtCollarGrid = null;
+  const MT_COLLAR_CELL = 640;
+  function mountainCollarAt(x, y, world) {
+    const list = world && world.mountainProps;
+    if (!list || !list.length) return 0;
+    if (_mtCollarWorld !== world || !_mtCollarGrid) {
+      _mtCollarWorld = world;
+      _mtCollarGrid = new Map();
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (!m || !(m.r > 0)) continue;
+        const reach = m.r * 1.55 + 60;
+        const x0 = Math.floor((m.x - reach) / MT_COLLAR_CELL), x1 = Math.floor((m.x + reach) / MT_COLLAR_CELL);
+        const y0 = Math.floor((m.y - reach) / MT_COLLAR_CELL), y1 = Math.floor((m.y + reach) / MT_COLLAR_CELL);
+        for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+          const k = gx + ',' + gy;
+          let arr = _mtCollarGrid.get(k);
+          if (!arr) { arr = []; _mtCollarGrid.set(k, arr); }
+          arr.push(m);
+        }
+      }
+    }
+    const arr = _mtCollarGrid.get(Math.floor(x / MT_COLLAR_CELL) + ',' + Math.floor(y / MT_COLLAR_CELL));
+    if (!arr) return 0;
+    let best = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const m = arr[i];
+      const d = Math.hypot(x - m.x, y - m.y);
+      const inner = m.r * 0.55, outer = m.r * 1.55 + 40;
+      if (d >= outer) continue;
+      const t = 1 - smoothstep(clamp((d - inner) / Math.max(1, outer - inner), 0, 1));
+      if (t > best) best = t;
+    }
+    return best;
+  }
+
   const CONTAINER_MODEL_IDS = {
     chestBase: 'props/chest',
     chestLid: 'props/chest_lid',
@@ -14929,24 +15008,24 @@
       // foreground stays crisp and saturated while far hills melt into sky.
       this.renderer.setClearColor(0x8ad2f7, 1);
       if (THREE.sRGBEncoding !== undefined) this.renderer.outputEncoding = THREE.sRGBEncoding;
-      // No tone mapping: keeps flat-shaded OSRS colours vivid and saturated
-      // (ACES/Reinhard would desaturate the sunlit palette and dull the pop).
-      this.renderer.toneMapping = THREE.NoToneMapping;
-      this.renderer.toneMappingExposure = 1.0;
+      // ACES filmic tone mapping rolls off highlights so sunlit stone, snow,
+      // bridges and quays keep their contours instead of clipping to white.
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.02;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       this.scene = new THREE.Scene();
       this.scene.background = new THREE.Color(0x8ad2f7);
-      this.scene.fog = new THREE.Fog(0xd5efff, 2400, 5600);
+      this.scene.fog = new THREE.Fog(0xcde9ff, 1050, 2850);
       this.camera = new THREE.PerspectiveCamera(FOV, 1, 20, 6000);
 
       // Warm golden sunlight + bright sky/earth hemisphere fill. The sun
       // carries most of the light; the sky fill keeps shadowed faces readable
       // and gives shadows a fresh blue-green cast.
-      this.hemi = new THREE.HemisphereLight(0xcfefff, 0xd2b985, 0.88);
+      this.hemi = new THREE.HemisphereLight(0xcfefff, 0xd2b985, 0.68);
       this.scene.add(this.hemi);
-      this.dirLight = new THREE.DirectionalLight(0xffe9b8, 1.30);
+      this.dirLight = new THREE.DirectionalLight(0xffe9b8, 1.08);
       this.dirLight.castShadow = true;
       const sh = this.dirLight.shadow;
       const mapSize = this._coarse ? 1024 : 2048;
@@ -15565,7 +15644,12 @@
         for (let i = 0; i < arr.length; i++) {
           const p = arr[i];
           const x = p.x, z = p.y;
-          const h = p.fixedY !== undefined ? p.fixedY : this.meshHeightRaw(x, z);
+          let h = p.fixedY !== undefined ? p.fixedY : this.meshHeightRaw(x, z);
+          // Mountain / cliff GLBs sink into the terrain so their bases embed
+          // cleanly instead of hovering on a sharp geometric seam.
+          if (key.indexOf('mountains/') === 0 && p.fixedY === undefined) {
+            h -= MOUNTAIN_SINK[key] !== undefined ? MOUNTAIN_SINK[key] : 12;
+          }
           let ry;
           const isWall = p.ruinWall || (key.indexOf('ruin-wall') !== -1);
           const isPillar = key.indexOf('ruin-pillar') !== -1 || key === 'props/wild-obelisk' || key === 'props/wild-border-pillar';
@@ -15782,7 +15866,7 @@
     // centred on screen when crossing hills or sunken bog (3D terrain follow).
     const groundY = (this.world && !this.world.isDungeon && this._hgrid) ? this.meshHeightRaw(cx, cy) : 0;
     cam3.position.set(cx, groundY + dist * Math.sin(PITCH), cy + dist * Math.cos(PITCH));
-    cam3.lookAt(cx, groundY, cy);
+    cam3.lookAt(cx, groundY, cy - LOOK_AHEAD / uz);
     cam3.fov = FOV;
     cam3.aspect = this._w / Math.max(1, this._h);
     cam3.updateProjectionMatrix();
@@ -17553,7 +17637,9 @@
       const lidK = stepLidSpring(con, closed ? 0 : 1, stepDt);
       const lidAngle = -lidK * 1.1;
       const isLocker = con.type === 'locker';
-      const s = isLocker ? 1.9 : 1.8;
+      // Hero-proportional loot chests (70 px adventurer): the old 1.8-1.9
+      // scale made closed GLB chests tower over the hero.
+      const s = (isLocker ? 1.9 : 1.8) * (isLocker ? 0.46 : 0.48);
       const sx = s * (isLocker ? 1.12 : 1);
       const sz = s * (isLocker ? 1.22 : 1);
       const ry = -(con.rot || 0);

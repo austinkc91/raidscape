@@ -589,13 +589,15 @@
       const rot = faceRot(b.face || 'north');
       const bx = hx + b.x, by = hy + b.y;
       const fpt = fp['props/town-bench'] || { hw: 52, hd: 21 };
-      world._addProp('props/town-bench', bx, by, TS, {
+      // Hero-proportional bench (92.7 px authored tall -> ~53 px at TS*0.48).
+      const bScale = TS * 0.48, bFit = bScale / TS;
+      world._addProp('props/town-bench', bx, by, bScale, {
         rot: rot,
-        shadow: { rx: 41, ry: 13, ox: 2.4, oy: 4.8, alpha: 0.3 },
+        shadow: { rx: 41 * bFit, ry: 13 * bFit, ox: 2.4, oy: 4.8, alpha: 0.3 },
       });
       const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
-      const halfW = fpt.hw * cs + fpt.hd * sn;
-      const halfD = fpt.hw * sn + fpt.hd * cs;
+      const halfW = (fpt.hw * cs + fpt.hd * sn) * bFit;
+      const halfD = (fpt.hw * sn + fpt.hd * cs) * bFit;
       world._addCollider({
         x: bx, y: by, w: halfW * 2, h: halfD * 2,
         br: Math.hypot(halfW * 2, halfD * 2) / 2,
