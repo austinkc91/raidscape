@@ -2059,6 +2059,9 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
       RS.WorldLife.drawMapOverlay(c, x0, y0, s, time, false);
     }
+    if (RS.Followers && RS.Followers.drawMinimapDot) {
+      RS.Followers.drawMinimapDot(c, x0, y0, s);
+    }
 
     // 10f9: Active objective diamonds & world encounter pings on the minimap.
     if (raid && raid.objectives && raid.objectives.length) {
