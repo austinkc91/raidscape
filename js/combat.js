@@ -1448,6 +1448,7 @@
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
+    if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.type, this);
     if (this.def && this.def.boss) {
       if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.type);
       if (c && c.world && c.world.isDungeon && c.world.isBottomFloor) {

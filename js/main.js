@@ -1373,6 +1373,7 @@
     RS.Pause.init();
     RS.Audio.applySettings();
     wireAudioUnlock();
+    if (RS.Alchemy && RS.Alchemy.init) RS.Alchemy.init();
     RS.Home.init();
     if (RS.Front && RS.Front.init) RS.Front.init({ goHome: goHome, deploy: deploy });
     input = new RS.Input(canvas);

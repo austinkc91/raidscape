@@ -11,6 +11,7 @@
     el.btn = document.getElementById('btn-pause');
     el.resume = document.getElementById('pause-resume');
     el.abandon = document.getElementById('pause-abandon');
+    el.bestiary = document.getElementById('pause-bestiary');
     el.time = document.getElementById('pause-time');
     el.kills = document.getElementById('pause-kills');
     el.haul = document.getElementById('pause-haul');
@@ -28,6 +29,13 @@
       el.resume.addEventListener('click', function (e) {
         e.preventDefault();
         close();
+      });
+    }
+    if (el.bestiary) {
+      el.bestiary.addEventListener('click', function (e) {
+        e.preventDefault();
+        close();
+        if (RS.Alchemy && RS.Alchemy.openBestiaryModal) RS.Alchemy.openBestiaryModal();
       });
     }
     if (el.abandon) {

@@ -516,6 +516,11 @@
       value: 160, weight: 0.4, maxStack: 5, restoreMana: 60,
       desc: 'A dark stone that drinks the light. Restores 60 mana and unlocks void-craft recipes.',
     },
+    rune_nature: {
+      id: 'rune_nature', name: 'Nature Rune', cat: 'consumable', rarity: 'uncommon',
+      value: 95, weight: 0.2, maxStack: 25, icon: 'rune_nature',
+      desc: 'An emerald rune etched with a living tree sigil. Fuels the High Alchemy spell (Magic Lv 15) to transmute items into gold coins.',
+    },
 
     // ---- magic weapons: wands, orbs, staves and tomes
     wand: {
@@ -1471,6 +1476,14 @@
     icon: function (id, cls) {
       const it = ITEMS[id];
       const name = (it && it.icon) || id;
+      if (name === 'rune_nature') {
+        return '<svg class="ico-svg' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<circle cx="12" cy="12" r="9.5" fill="#2c3532" stroke="#6ee7a8" stroke-width="1.6"/>' +
+          '<circle cx="12" cy="12" r="7.2" fill="#183d29"/>' +
+          '<path d="M12 6.2c-2.5 0-4.2 1.8-4.2 3.9 0 1.8 1.2 3.1 2.8 3.5V17h2.8v-3.4c1.6-.4 2.8-1.7 2.8-3.5 0-2.1-1.7-3.9-4.2-3.9z" fill="#5ff29b"/>' +
+          '<rect x="11.1" y="13" width="1.8" height="4.8" rx="0.6" fill="#d8ffdf"/>' +
+          '</svg>';
+      }
       return RS.Icons.svg(ICONS[name] ? name : 'crate', cls);
     },
     bankCategory: function (def) {
@@ -1590,6 +1603,10 @@
         rows.push(['Type', 'Currency']);
       } else {
         rows.push(['Type', 'Crafting material']);
+      }
+      if (RS.Alchemy && RS.Alchemy.alchValue) {
+        const av = RS.Alchemy.alchValue(def);
+        if (av > 0) rows.push(['High Alch', RS.Items.fmtValue(av) + ' (1 Nature Rune)']);
       }
       return rows;
     },

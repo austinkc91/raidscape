@@ -287,6 +287,7 @@
     'js/lootui.js',
     'js/pause.js',
     'js/settings.js',
+    'js/alchemy.js',
     'js/home.js',
     'js/worldlife.js',
     'js/juice.js',

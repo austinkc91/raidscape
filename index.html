@@ -133,6 +133,7 @@
       <button class="base-tab" data-tab="craft" type="button">CRAFT <span class="tab-count" id="craft-tab-count"></span></button>
       <button class="base-tab" data-tab="skills" type="button">SKILLS <span class="tab-count" id="skills-tab-count"></span></button>
       <button class="base-tab" data-tab="bosses" type="button">BOSSES <span class="tab-count" id="bosses-tab-count"></span></button>
+      <button class="base-tab" data-tab="bestiary" type="button">BESTIARY <span class="tab-count" id="bestiary-tab-count"></span></button>
     </nav>
 
     <main class="base-main">
@@ -212,6 +213,15 @@
         </div>
         <div class="panel-scroll bosses-scroll">
           <div class="bosses-list" id="bosses-list"></div>
+        </div>
+      </section>
+      <section class="base-panel bestiary-panel" id="panel-bestiary" aria-label="Bestiary and Wiki">
+        <div class="panel-head">
+          <div><h3>BESTIARY &amp; WIKI</h3><p>Monster stats, weaknesses, drop odds &amp; High Alchemy values</p></div>
+          <span class="panel-tag bestiary-tag" id="bestiary-progress-tag">0/0 UNLOCKED</span>
+        </div>
+        <div class="panel-scroll bestiary-scroll">
+          <div class="bestiary-body" id="bestiary-body"></div>
         </div>
       </section>
     </main>
@@ -530,6 +540,7 @@
     </div>
     <div class="pause-actions">
       <button id="pause-resume" class="btn btn-primary" type="button"><span>Resume Raid</span></button>
+      <button id="pause-bestiary" class="btn btn-ghost" type="button"><span>Bestiary &amp; Wiki (B)</span></button>
       <button id="pause-settings" class="btn btn-ghost btn-settings" type="button" data-settings-open>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Sound Settings</span>
@@ -537,6 +548,19 @@
       <button id="pause-abandon" class="btn btn-ghost" type="button"><span>Abandon Raid</span></button>
     </div>
     <div class="pause-hint" id="pause-hint"></div>
+  </div>
+</div>
+
+<!-- In-raid Bestiary & Wiki modal -->
+<div id="bestiary-modal" class="modal-backdrop bestiary-backdrop hidden" aria-hidden="true">
+  <div class="bestiary-modal-card" role="dialog" aria-modal="true" aria-label="Bestiary and Item Wiki">
+    <div class="bestiary-modal-head">
+      <div><h3>BESTIARY &amp; WIKI</h3><p>Monsters, weaknesses, drop odds &amp; High Alchemy</p></div>
+      <button id="bestiary-modal-close" class="mini-btn" type="button" aria-label="Close Bestiary">CLOSE</button>
+    </div>
+    <div class="bestiary-modal-scroll">
+      <div class="bestiary-body" id="bestiary-modal-body"></div>
+    </div>
   </div>
 </div>
 
@@ -852,6 +876,7 @@
 <script src="js/lootui.js"></script>
 <script src="js/pause.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/alchemy.js"></script>
 <script src="js/home.js"></script>
 <script src="js/worldlife.js"></script>
 <script src="js/juice.js"></script>

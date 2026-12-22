@@ -111,6 +111,15 @@
         RS.Render.spawnFloat(res.msg || 'CANNOT USE', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
       }
       render();
+    } else if (a === 'alch') {
+      if (RS.Alchemy && RS.Alchemy.castRaidAlch) {
+        const res = RS.Alchemy.castRaidAlch(state.loot, i);
+        if (!res.ok) {
+          RS.Audio.deny();
+          RS.Render.spawnFloat(res.msg || 'CANNOT ALCH', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
+        }
+      }
+      render();
     } else if (a === 'drop') {
       state.loot.dropStack(i);
       render();
@@ -376,9 +385,14 @@
             const title = reqOk ? '' : ' title="' + reason + '"';
             btns += '<button class="lr-btn ' + (reqOk ? 'gold' : 'locked') + '" type="button" data-act="equip" data-i="' + i + '"' + title + '>' + (reqOk ? 'EQUIP' : (badge || 'LOCKED')) + '</button>';
           }
+          const av = (RS.Alchemy && RS.Alchemy.alchValue) ? RS.Alchemy.alchValue(def) : 0;
+          if (av > 0 && RS.Alchemy && RS.Alchemy.checkAlchRaid) {
+            const aChk = RS.Alchemy.checkAlchRaid(loot, i);
+            btns += '<button class="lr-btn ' + (aChk.ok ? 'alch' : 'locked') + '" type="button" data-act="alch" data-i="' + i + '"' + (aChk.ok ? (' title="High Alch for +' + av + ' gp (1 Nature Rune)"') : (' disabled title="' + aChk.reason + '"')) + '>ALCH</button>';
+          }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
           html += rowHtml(def, st.count, {
-            meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + ' · ' + Items.summary(def),
+            meta: '×' + st.count + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) + (av > 0 ? ' · Alch ' + Items.fmtValue(av) : '') + ' · ' + Items.summary(def),
             buttons: btns,
             showLock: true,
           });
