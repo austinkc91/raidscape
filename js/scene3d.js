@@ -15068,6 +15068,7 @@
       buildFieldMesh(world, this);
       buildTownGround(world, this);
       buildTownWalls(world, this);
+      if (RS.WorldCities && RS.WorldCities.buildScene3D) RS.WorldCities.buildScene3D(world, this, { TILE: TILE, UV_TILE: UV_TILE });
     }
     this._buildPropChunks(world);
     this._requestPropModels();
