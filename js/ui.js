@@ -2786,6 +2786,16 @@
             '<span class="ho-meta">' + escHtml(rightStr) + '</span>' +
           '</button>';
         }
+        const qRows = (RS.Quests && RS.Quests.getHudEntries) ? RS.Quests.getHudEntries(player) : [];
+        for (let qi = 0; qi < qRows.length; qi++) {
+          const qr = qRows[qi];
+          key += 'Q:' + qr.id + ':' + (qr.done ? '1' : '0') + ':' + qr.meta + ';';
+          html += '<div class="ho-row ho-quest' + (qr.done ? ' done' : '') + '">' +
+            '<span class="ho-tag">' + escHtml(qr.tag) + '</span>' +
+            '<span class="ho-title">' + escHtml(qr.short) + '</span>' +
+            '<span class="ho-meta">' + escHtml(qr.meta) + '</span>' +
+          '</div>';
+        }
         if (key !== cache.objListKey) {
           cache.objListKey = key;
           el.hoList.innerHTML = html;

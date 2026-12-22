@@ -5218,8 +5218,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   font-size: 10.5px;
   color: #d6c8a8;
 
-/* ==================================================================
-   10f8: Bank Salvaging & Forge Gear Tempering (+1..+3)
+/* ===========================================================   10f8: Bank Salvaging & Forge Gear Tempering (+1..+3)
    ================================================================== */
 #base .stash-salvage-bar{
   display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap;
@@ -5304,3 +5303,243 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   #base .stash-salvage-bar{padding:0 10px 6px;gap:5px}
   #base .stash-salvage-btn{min-height:36px;font-size:9px;padding:6px 7px}
 }
+=======
+/* ---------- 12: Haven Crossing Hub Town NPCs, Quests, Slayer & Shops ---------- */
+.hub-npc-bar{
+  flex:none;display:flex;align-items:center;gap:10px;
+  padding:7px 10px;border-radius:11px;
+  background:linear-gradient(180deg,rgba(22,19,15,.92),rgba(13,16,22,.94));
+  border:1px solid rgba(226,184,114,.28);
+  box-shadow:0 6px 20px rgba(0,0,0,.28);
+  overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.hub-npc-bar::-webkit-scrollbar{display:none}
+.hub-npc-label{
+  flex:none;font:800 9px/1 var(--mono);letter-spacing:.2em;color:#d6b272;
+  padding:4px 7px;border-radius:6px;background:rgba(214,178,114,.1);border:1px solid rgba(214,178,114,.22);
+}
+.hub-npc-list{display:flex;align-items:center;gap:7px;flex:1 0 auto}
+.hub-npc-btn{
+  flex:none;display:flex;align-items:center;gap:7px;
+  padding:6px 10px 6px 7px;border-radius:9px;
+  background:rgba(16,22,30,.9);border:1px solid rgba(159,176,194,.22);
+  color:#e8eef6;cursor:pointer;touch-action:manipulation;
+  transition:border-color .15s ease,transform .1s ease,background .15s ease;
+}
+.hub-npc-btn:hover{border-color:var(--na,#ffd166);background:rgba(26,33,44,.95)}
+.hub-npc-btn:active{transform:scale(.97)}
+.hub-npc-ico{
+  width:24px;height:24px;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
+}
+.hub-npc-ico svg{width:19px;height:19px;display:block}
+.hub-npc-txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;text-align:left}
+.hub-npc-txt strong{font:800 11px/1.1 var(--mono);letter-spacing:.05em;color:#f4f7fb}
+.hub-npc-txt em{font-style:normal;font-size:9.5px;color:var(--muted)}
+.hub-badge{
+  font:800 9px/1 var(--mono);letter-spacing:.08em;padding:3px 6px;border-radius:999px;white-space:nowrap;
+}
+.hub-badge.coin{background:rgba(255,209,102,.15);color:#ffd166;border:1px solid rgba(255,209,102,.35)}
+.hub-badge.ready{background:rgba(92,224,138,.2);color:#7bf0a5;border:1px solid rgba(92,224,138,.5)}
+.hub-badge.active{background:rgba(255,209,102,.16);color:#ffd166;border:1px solid rgba(255,209,102,.4)}
+.hub-badge.new{background:rgba(255,91,91,.18);color:#ff8585;border:1px solid rgba(255,91,91,.4)}
+
+/* Hub Modal */
+.hub-backdrop{z-index:85;padding:12px}
+.hub-card{
+  width:min(880px,96vw);max-height:min(88vh,680px);
+  display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(180deg,rgba(19,23,31,.98),rgba(11,15,22,.99));
+  border:1px solid rgba(226,184,114,.35);border-radius:16px;
+  box-shadow:0 24px 70px rgba(0,0,0,.65);
+}
+.hub-card-head{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 16px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(36,28,18,.55),rgba(15,20,28,.2));
+}
+.hub-head-id{display:flex;align-items:center;gap:11px;min-width:0}
+.hub-head-ico{
+  width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.38);border:1px solid rgba(226,184,114,.35);
+}
+.hub-head-ico svg{width:28px;height:28px;display:block}
+.hub-head-kicker{font:700 9px/1 var(--mono);letter-spacing:.2em;color:#d6b272}
+.hub-card-head h3{margin-top:4px;font:800 16px/1 var(--mono);letter-spacing:.14em;color:#f6f8fc}
+.hub-head-right{display:flex;align-items:center;gap:10px;flex:none}
+.hub-head-pill{
+  font:800 10.5px/1 var(--mono);letter-spacing:.1em;color:#ffd166;
+  padding:6px 10px;border-radius:999px;
+  background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.35);white-space:nowrap;
+}
+.hub-card-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:14px 16px;scrollbar-width:thin;scrollbar-color:rgba(140,170,200,.28) transparent;
+}
+
+.hub-dialogue-card{display:flex;flex-direction:column;gap:10px}
+.hub-dlg-quote{
+  padding:11px 14px;border-radius:10px;
+  background:rgba(214,178,114,.09);border-left:3px solid var(--na,#ffd166);
+  font-size:13px;line-height:1.45;color:#f4e8d1;font-style:italic;
+}
+.hub-dlg-quote.compact{padding:9px 12px;font-size:12px}
+.hub-dlg-line{font-size:12.5px;line-height:1.5;color:#c9d6e4;margin:0}
+.hub-dlg-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}
+.hub-dlg-stat{font:600 11.5px/1.3 var(--mono);color:var(--muted)}
+.hub-dlg-stat strong{color:#ffd166}
+.hub-sec-label{font:800 9.5px/1 var(--mono);letter-spacing:.18em;color:#9eb3c9;margin-top:10px;margin-bottom:6px}
+.hub-notice{
+  padding:8px 11px;border-radius:8px;margin:8px 0;
+  background:rgba(92,224,138,.12);border:1px solid rgba(92,224,138,.38);
+  font:700 11.5px/1.35 var(--mono);color:#9bf2bc;
+}
+.hub-muted-note{font-size:11.5px;color:var(--muted)}
+.hub-done-note{font:800 11px/1 var(--mono);letter-spacing:.1em;color:#5ce08a}
+.hub-empty{padding:24px;text-align:center;color:var(--muted);font-size:12.5px}
+
+/* OSRS Quest Journal */
+.hub-split{display:grid;grid-template-columns:minmax(0,255px) minmax(0,1fr);gap:14px;min-height:320px}
+.quest-list{display:flex;flex-direction:column;gap:6px}
+.quest-row{
+  display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;
+  padding:9px 11px;border-radius:9px;cursor:pointer;touch-action:manipulation;
+  background:rgba(13,19,27,.86);border:1px solid var(--line);
+  transition:border-color .14s ease,background .14s ease;
+}
+.quest-row:hover{background:rgba(24,32,44,.92)}
+.quest-row.selected{border-color:#ffd166;background:rgba(34,29,20,.88)}
+.quest-row-title{font:800 12px/1.2 var(--mono);letter-spacing:.03em}
+.quest-row-meta{font:600 9.5px/1 var(--mono);letter-spacing:.08em;color:var(--muted)}
+.quest-row-meta em{font-style:normal;color:#9eb3c9}
+.q-not-started,.q-not-started .quest-row-title{color:#ff5b5b}
+.q-in-progress,.q-in-progress .quest-row-title{color:#ffd166}
+.q-complete,.q-complete .quest-row-title{color:#5ce08a}
+.quest-detail{
+  display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;
+  background:rgba(12,17,24,.84);border:1px solid var(--line);
+}
+.quest-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.quest-detail-head h4{font:800 15px/1.2 var(--mono);letter-spacing:.05em;margin:0}
+.quest-giver{margin-top:4px;font-size:11.5px;color:var(--muted)}
+.quest-giver strong{color:#e6eef7}
+.quest-status-pill{
+  flex:none;font:800 9px/1 var(--mono);letter-spacing:.12em;padding:5px 8px;border-radius:999px;
+  border:1px solid currentColor;background:rgba(0,0,0,.28);white-space:nowrap;
+}
+.quest-steps{display:flex;flex-direction:column;gap:5px}
+.quest-step{
+  display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(159,176,194,.12);font-size:12px;color:#dce5f0;
+}
+.quest-step.done{border-color:rgba(92,224,138,.32);background:rgba(92,224,138,.08);color:#a7f3c4}
+.quest-step-mark{font:800 12px/1 var(--mono);width:14px;text-align:center}
+.quest-step-txt{flex:1 1 auto}
+.quest-step-prog{font:700 10.5px/1 var(--mono);color:var(--muted)}
+.quest-step.done .quest-step-prog{color:#5ce08a}
+
+.hub-rw-row{display:flex;flex-wrap:wrap;gap:6px}
+.hub-rw-chip{
+  font:700 10px/1 var(--mono);padding:5px 8px;border-radius:7px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#e6eef7;
+}
+.hub-rw-chip.coin{color:#ffd166;border-color:rgba(255,209,102,.35);background:rgba(255,209,102,.1)}
+.hub-rw-chip.xp{color:#7cc6ff;border-color:rgba(124,198,255,.35);background:rgba(124,198,255,.1)}
+.hub-rw-chip.item{color:#d3a6ff;border-color:rgba(211,166,255,.35);background:rgba(211,166,255,.1)}
+.hub-rw-chip.waystone{color:#7bf0a5;border-color:rgba(123,240,165,.35);background:rgba(123,240,165,.1)}
+.hub-rw-chip.slayer{color:#ff9e85;border-color:rgba(255,158,133,.35);background:rgba(255,158,133,.1)}
+.hub-rw-chip.qp{color:#ffd166;border-color:rgba(255,209,102,.35);background:rgba(255,209,102,.08)}
+
+/* Slayer Master Panel */
+.slayer-wrap{display:flex;flex-direction:column;gap:12px}
+.slayer-task-card{
+  padding:12px 14px;border-radius:12px;display:flex;flex-direction:column;gap:9px;
+  background:rgba(15,20,28,.9);border:1px solid rgba(224,122,95,.35);
+}
+.slayer-task-card.ready{border-color:rgba(92,224,138,.55);background:rgba(14,28,22,.85)}
+.slayer-task-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.slayer-task-top h4{font:800 15px/1.2 var(--mono);color:#f5f8fc;margin:2px 0 0}
+.slayer-task-area{font-size:11.5px;color:var(--muted);margin-top:3px}
+.slayer-task-count{font:800 18px/1 var(--mono);color:#ffd166;white-space:nowrap}
+.slayer-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.slayer-bar-fill{height:100%;width:100%;transform-origin:left center;background:linear-gradient(90deg,#e07a5f,#ffd166);transition:transform .2s ease}
+.slayer-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.slayer-shop-card{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;
+  background:rgba(13,19,27,.86);border:1px solid var(--line);
+}
+.slayer-shop-card.owned{opacity:.72;border-color:rgba(92,224,138,.3)}
+.slayer-shop-ico{
+  width:34px;height:34px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);
+}
+.slayer-shop-ico svg{width:26px;height:26px;display:block}
+.slayer-shop-info{flex:1 1 auto;min-width:0}
+.slayer-shop-info strong{display:block;font:800 11.5px/1.2 var(--mono);color:#f2f6fb}
+.slayer-shop-info p{margin:3px 0 0;font-size:10.5px;line-height:1.3;color:var(--muted)}
+
+/* Hub Shop Panel */
+.shop-wrap{display:flex;flex-direction:column;gap:10px}
+.shop-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.shop-mode-tabs{display:flex;gap:6px}
+.shop-mode-btn{
+  padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:rgba(13,19,27,.85);
+  font:800 10.5px/1 var(--mono);letter-spacing:.12em;color:var(--muted);cursor:pointer;
+}
+.shop-mode-btn.active{color:#1a0f06;background:linear-gradient(180deg,#ffd166,#f09c38);border-color:transparent}
+.shop-cats{display:flex;flex-wrap:wrap;gap:5px}
+.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shop-row{
+  display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;
+  background:rgba(13,19,27,.86);border:1px solid var(--line);
+}
+.shop-ico{
+  width:32px;height:32px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);
+}
+.shop-ico svg{width:24px;height:24px;display:block}
+.shop-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.shop-info strong{font:800 11.5px/1.2 var(--mono);color:#f2f6fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shop-info strong em{font-style:normal;color:#ffd166}
+.shop-info span{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shop-sell-btns{display:flex;gap:4px;flex:none}
+
+/* XP Lamp Skill Picker */
+.lamp-wrap{display:flex;flex-direction:column;gap:10px}
+.lamp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.lamp-skill-btn{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;
+  background:rgba(14,20,28,.9);border:1px solid var(--line);color:#f1f6fb;text-align:left;
+  transition:border-color .14s ease,background .14s ease;
+}
+.lamp-skill-btn:hover{border-color:var(--sc,#ffd166);background:rgba(28,36,48,.95)}
+.lamp-sk-ico{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center}
+.lamp-sk-ico svg{width:22px;height:22px;display:block}
+.lamp-sk-txt{display:flex;flex-direction:column;line-height:1.15}
+.lamp-sk-txt strong{font:800 11px/1.15 var(--mono)}
+.lamp-sk-txt em{font-style:normal;font-size:10px;color:var(--sc,#ffd166)}
+
+/* HUD Quest / Slayer Tracker Rows */
+.ho-row.ho-quest{cursor:default;border-top:1px dashed rgba(255,209,102,.18);padding-top:4px;margin-top:2px}
+.ho-tag{
+  flex:none;font:800 8px/1 var(--mono);letter-spacing:.1em;padding:2px 4px;border-radius:4px;
+  background:rgba(255,209,102,.16);color:#ffd166;border:1px solid rgba(255,209,102,.32);
+}
+.ho-row.ho-quest.done .ho-tag{background:rgba(92,224,138,.18);color:#7bf0a5;border-color:rgba(92,224,138,.4)}
+
+/* iPhone landscape & compact viewports */
+@media (max-width:760px),(max-height:460px){
+  .hub-npc-bar{padding:5px 7px;gap:6px}
+  .hub-npc-btn{padding:4px 8px 4px 5px;gap:5px}
+  .hub-npc-ico{width:20px;height:20px}
+  .hub-npc-ico svg{width:16px;height:16px}
+  .hub-npc-txt strong{font-size:10px}
+  .hub-npc-txt em{display:none}
+  .hub-card{max-height:94vh;border-radius:12px}
+  .hub-card-head{padding:8px 12px}
+  .hub-card-body{padding:10px 12px}
+  .hub-split{grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:10px;min-height:220px}
+  .slayer-shop-grid,.shop-grid{grid-template-columns:minmax(0,1fr)}
+  .lamp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+

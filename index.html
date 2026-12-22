@@ -105,8 +105,8 @@
           <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 58 18v28L32 60 6 46V18z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 40 32 18l12 22H20z" fill="currentColor"/></svg>
         </div>
         <div class="base-brand-txt">
-          <div class="base-kicker">THE RANSACKED ISLE // CAMP &amp; BANK</div>
-          <h2>THE CAMP</h2>
+          <div class="base-kicker">HAVEN CROSSING // HUB TOWN &amp; BANK</div>
+          <h2>HAVEN CROSSING</h2>
         </div>
       </div>
       <div class="base-stats">
@@ -124,6 +124,8 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M5.8 10v9.5h12.4V10M10 19.5v-5.5h4v5.5"/></svg>
       </button>
     </header>
+
+    <section class="hub-npc-bar" id="hub-npc-bar" aria-label="Haven Crossing Hub Town NPCs"></section>
 
     <nav class="base-tabs" id="base-tabs" aria-label="Home base sections">
       <button class="base-tab active" data-tab="loadout" type="button">LOADOUT</button>
@@ -770,6 +772,28 @@
   </div>
 </div>
 
+<!-- Hub Town Modal: NPC Dialogue, Quest Journal, Slayer Master, Hub Shop & XP Lamp -->
+<div id="hub-modal" class="modal-backdrop hub-backdrop hidden" aria-hidden="true">
+  <div class="hub-card" role="dialog" aria-modal="true" aria-label="Haven Crossing Hub Town">
+    <div class="hub-card-head">
+      <div class="hub-head-id">
+        <div class="hub-head-ico" id="hub-head-ico"></div>
+        <div>
+          <div class="hub-head-kicker" id="hub-head-kicker">HAVEN CROSSING</div>
+          <h3 id="hub-head-title">HUB TOWN</h3>
+        </div>
+      </div>
+      <div class="hub-head-right">
+        <span class="hub-head-pill hidden" id="hub-head-pill"></span>
+        <button id="hub-close" class="icon-btn" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="hub-card-body" id="hub-card-body"></div>
+  </div>
+</div>
+
 <!-- Landscape-only notice for touch devices held upright -->
 <div id="rotate-overlay" class="rotate-overlay hidden" role="alert" aria-hidden="true">
   <div class="rotate-card">
@@ -808,6 +832,7 @@
 <script src="js/assets.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/save.js"></script>
+<script src="js/quests.js"></script>
 <script src="js/crafting.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>

@@ -91,6 +91,14 @@
     el.craftList = document.getElementById('craft-list');
     el.craftScroll = document.getElementById('craft-scroll');
     el.craftToast = document.getElementById('craft-toast');
+    el.hubBar = document.getElementById('hub-npc-bar');
+    el.hubModal = document.getElementById('hub-modal');
+    el.hubClose = document.getElementById('hub-close');
+    el.hubHeadIco = document.getElementById('hub-head-ico');
+    el.hubHeadKicker = document.getElementById('hub-head-kicker');
+    el.hubHeadTitle = document.getElementById('hub-head-title');
+    el.hubHeadPill = document.getElementById('hub-head-pill');
+    el.hubBody = document.getElementById('hub-card-body');
     if (!el.base) return;
 
     el.tabs.addEventListener('click', function (e) {
@@ -300,8 +308,27 @@
       if (!b || b.disabled) return;
       detailAction(b.getAttribute('data-detail-act'), b.getAttribute('data-item'), b.getAttribute('data-slot'));
     });
+    if (el.hubBar) {
+      el.hubBar.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-npc]');
+        if (!b) return;
+        openNpc(b.getAttribute('data-npc'));
+      });
+    }
+    if (el.hubClose) {
+      el.hubClose.addEventListener('click', function () { closeHubModal(); });
+    }
+    if (el.hubModal) {
+      el.hubModal.addEventListener('click', function (e) {
+        if (e.target === el.hubModal) closeHubModal();
+      });
+    }
+    if (el.hubBody) {
+      el.hubBody.addEventListener('click', handleHubClick);
+    }
     window.addEventListener('keydown', function (e) {
       if (e.code !== 'Escape' || !isOpen()) return;
+      if (hubState.open) { closeHubModal(); return; }
       if (state.selected) { closeDetail(); return; }
       if (state.picking) cancelPicking();
     });
@@ -1036,8 +1063,11 @@
       const ammoQty = Math.min(count, def.maxStack || 99);
       let label = on ? 'Unequip ' + EQ.slotLabel(slot).toLowerCase() : 'Equip ' + EQ.slotLabel(slot).toLowerCase();
       if (!on && slot === 'ammo') label = 'Equip ammo ×' + ammoQty;
-      if (!on && !reqOk) label = 'Requirement not met';
-      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '"' + (!on && !reqOk ? ' disabled' : '') + '>' + label + '</button>';
+      const lockLbl = (!on && !reqOk && EQ.lockBadgeText) ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+      if (!on && !reqOk) label = lockLbl ? ('Requires ' + lockLbl) : 'Requirement not met';
+      ah += '<button class="btn ' + (!on && !reqOk ? 'btn-locked' : 'btn-primary') + ' btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '">' + label + '</button>';
+    } else if (def.xpLamp) {
+      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="rub-lamp" data-item="' + def.id + '">Rub Lamp (+' + def.xpLamp + ' XP)</button>';
     } else if (def.cat === 'consumable' && def.heal) {
       const free = !cur.meds[0] || !cur.meds[1];
       const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
@@ -1108,6 +1138,7 @@
       else closeDetail();
       return;
     }
+    if (act === 'rub-lamp') { closeDetail(); openHubModal('lamp', { lampId: id }); return; }
     const cur = lo();
     if (act === 'equip-gear') {
       if (!slot || !RS.Equipment || !RS.ITEMS[id]) return;
@@ -1700,9 +1731,566 @@
     if (el.bossesTabCount) el.bossesTabCount.textContent = totalKc > 0 ? ('KC ' + totalKc) : (uniquesGot + '/' + uniquesTotal);
   }
 
+  // --------------------------------------------------------- Hub Town NPCs, Quests, Slayer & Shops
+  const hubState = {
+    open: false,
+    mode: null,       // 'npc' | 'quests' | 'slayer' | 'shop' | 'lamp'
+    npcId: null,
+    questId: null,
+    shopTab: 'buy',   // 'buy' | 'sell'
+    shopCat: 'all',
+    lampId: null,
+    notice: '',
+  };
+
+  function escHub(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function findNpc(id) {
+    const list = RS.NPCS || [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[0] || null;
+  }
+
+  function renderHubBar() {
+    if (!el.hubBar || !RS.NPCS) return;
+    const coins = RS.Save && RS.Save.coins ? RS.Save.coins() : 0;
+    const readyQ = RS.Quests ? RS.Quests.readyCount() : 0;
+    const activeQ = RS.Quests ? RS.Quests.activeQuests().length : 0;
+    const sl = RS.Slayer ? RS.Slayer.state() : { task: null, points: 0 };
+    const slClaim = RS.Slayer && RS.Slayer.canClaim();
+
+    let h = '<div class="hub-npc-label">TOWN NPCs</div><div class="hub-npc-list">';
+    for (let i = 0; i < RS.NPCS.length; i++) {
+      const n = RS.NPCS[i];
+      let badge = '';
+      if (n.id === 'shopkeeper') {
+        badge = '<span class="hub-badge coin">' + coins + ' gp</span>';
+      } else if (n.id === 'archivist') {
+        if (readyQ > 0) badge = '<span class="hub-badge ready">? ' + readyQ + '</span>';
+        else if (activeQ > 0) badge = '<span class="hub-badge active">' + activeQ + ' active</span>';
+        else badge = '<span class="hub-badge new">!</span>';
+      } else if (n.id === 'slayer') {
+        if (slClaim) badge = '<span class="hub-badge ready">CLAIM</span>';
+        else if (sl.task) badge = '<span class="hub-badge active">' + sl.task.progress + '/' + sl.task.goal + '</span>';
+        else badge = '<span class="hub-badge new">TASK</span>';
+      }
+      h += '<button class="hub-npc-btn" type="button" data-npc="' + n.id + '" style="--na:' + n.accent + '">' +
+        '<span class="hub-npc-ico">' + RS.Icons.svg(n.icon) + '</span>' +
+        '<span class="hub-npc-txt"><strong>' + escHub(n.short) + '</strong><em>' + escHub(n.role) + '</em></span>' +
+        badge +
+      '</button>';
+    }
+    h += '</div>';
+    el.hubBar.innerHTML = h;
+  }
+
+  function openNpc(npcId) {
+    const npc = findNpc(npcId);
+    if (!npc) return;
+    RS.Audio.click();
+    hubState.notice = '';
+    if (npc.modal === 'shop') {
+      openHubModal('shop', { npcId: npc.id });
+    } else if (npc.modal === 'quests') {
+      let pickQ = hubState.questId;
+      if (npc.id === 'captain' && RS.Quests) {
+        const list = RS.Quests.list;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].giverId === 'captain' && RS.Quests.status(list[i].id) !== 'complete') { pickQ = list[i].id; break; }
+        }
+      }
+      openHubModal('quests', { npcId: npc.id, questId: pickQ });
+    } else if (npc.modal === 'slayer') {
+      openHubModal('slayer', { npcId: npc.id });
+    } else {
+      openHubModal('npc', { npcId: npc.id });
+    }
+  }
+
+  function openHubModal(mode, opts) {
+    if (!el.hubModal) return;
+    hubState.open = true;
+    hubState.mode = mode;
+    if (opts && opts.npcId) hubState.npcId = opts.npcId;
+    if (opts && opts.questId) hubState.questId = opts.questId;
+    if (opts && opts.lampId) hubState.lampId = opts.lampId;
+    if (mode === 'quests' && !hubState.questId && RS.Quests && RS.Quests.list.length) {
+      hubState.questId = RS.Quests.list[0].id;
+    }
+    el.hubModal.classList.remove('hidden');
+    el.hubModal.setAttribute('aria-hidden', 'false');
+    renderHubModal();
+  }
+
+  function closeHubModal(silent) {
+    if (!hubState.open) return;
+    hubState.open = false;
+    hubState.notice = '';
+    if (el.hubModal) {
+      el.hubModal.classList.add('hidden');
+      el.hubModal.setAttribute('aria-hidden', 'true');
+    }
+    if (!silent && RS.Audio) RS.Audio.uiClose();
+  }
+
+  function setHubHeader(icon, kicker, title, pillText) {
+    if (el.hubHeadIco) el.hubHeadIco.innerHTML = RS.Icons.svg(icon);
+    if (el.hubHeadKicker) el.hubHeadKicker.textContent = kicker;
+    if (el.hubHeadTitle) el.hubHeadTitle.textContent = title;
+    if (el.hubHeadPill) {
+      if (pillText) {
+        el.hubHeadPill.textContent = pillText;
+        el.hubHeadPill.classList.remove('hidden');
+      } else {
+        el.hubHeadPill.classList.add('hidden');
+      }
+    }
+  }
+
+  function renderNpcDialogueView() {
+    const npc = findNpc(hubState.npcId);
+    if (!npc) return '';
+    setHubHeader(npc.icon, 'HAVEN CROSSING // ' + npc.role.toUpperCase(), npc.name.toUpperCase(), null);
+    let h = '<div class="hub-dialogue-card" style="--na:' + npc.accent + '">' +
+      '<div class="hub-dlg-quote">“' + escHub(npc.greeting) + '”</div>';
+    for (let i = 0; i < npc.dialogue.length; i++) {
+      h += '<p class="hub-dlg-line">' + escHub(npc.dialogue[i]) + '</p>';
+    }
+    h += '<div class="hub-dlg-actions">';
+    if (npc.actionTab) {
+      h += '<button class="btn btn-primary btn-sm" type="button" data-hub-act="goto-tab" data-tab="' + npc.actionTab + '">' + escHub(npc.actionLabel) + '</button>';
+    }
+    if (npc.id === 'smith') {
+      h += '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="open-quest" data-quest="forge_frostpeak">Ask about Frostpeak Forge (Quest)</button>';
+    }
+    if (npc.id === 'banker') {
+      const val = RS.Save ? RS.Save.stashValue() : 0;
+      const gp = RS.Save && RS.Save.coins ? RS.Save.coins() : 0;
+      h += '<span class="hub-dlg-stat">Bank Value: <strong>' + RS.Items.fmtValue(val) + '</strong> · Coins: <strong>' + gp + ' gp</strong></span>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  function renderQuestJournalView() {
+    const Q = RS.Quests;
+    if (!Q) return '';
+    const qp = Q.questPoints();
+    const maxQp = Q.maxQuestPoints();
+    setHubHeader('scroll', 'OSRS QUEST JOURNAL // HAVEN CROSSING', 'QUESTS', 'QUEST POINTS · ' + qp + ' / ' + maxQp);
+
+    const list = Q.list;
+    let sel = Q.get(hubState.questId) || list[0];
+    hubState.questId = sel.id;
+
+    let left = '<div class="quest-list">';
+    for (let i = 0; i < list.length; i++) {
+      const q = list[i];
+      const st = Q.status(q.id);
+      const cls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
+      const tag = st === 'complete' ? 'DONE' : (st === 'ready' ? 'TURN IN' : (st === 'in_progress' ? 'ACTIVE' : 'NEW'));
+      left += '<button class="quest-row ' + cls + (q.id === sel.id ? ' selected' : '') + '" type="button" data-hub-act="select-quest" data-quest="' + q.id + '">' +
+        '<span class="quest-row-title">' + escHub(q.title) + '</span>' +
+        '<span class="quest-row-meta"><em>' + escHub(q.difficulty) + '</em> · ' + tag + '</span>' +
+      '</button>';
+    }
+    left += '</div>';
+
+    const st = Q.status(sel.id);
+    const qRaw = Q.raw(sel.id);
+    const dlgText = st === 'complete' ? sel.dialogue.complete : (st === 'not_started' ? sel.dialogue.intro : sel.dialogue.inProgress);
+    const stCls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
+    const stLabel = st === 'complete' ? 'COMPLETE' : (st === 'ready' ? 'READY TO TURN IN' : (st === 'in_progress' ? 'IN PROGRESS' : 'NOT STARTED'));
+
+    let stepsHtml = '<div class="quest-steps">';
+    for (let i = 0; i < sel.steps.length; i++) {
+      const s = sel.steps[i];
+      const prog = Q.stepProgress(sel, qRaw, s);
+      const done = prog >= s.goal;
+      stepsHtml += '<div class="quest-step' + (done ? ' done' : '') + '">' +
+        '<span class="quest-step-mark">' + (done ? '✓' : '○') + '</span>' +
+        '<span class="quest-step-txt">' + escHub(s.label) + '</span>' +
+        '<span class="quest-step-prog">' + prog + ' / ' + s.goal + '</span>' +
+      '</div>';
+    }
+    stepsHtml += '</div>';
+
+    const rw = sel.rewards || {};
+    let rwChips = '<span class="hub-rw-chip qp">' + sel.points + ' Quest Pt' + (sel.points > 1 ? 's' : '') + '</span>';
+    if (rw.coins) rwChips += '<span class="hub-rw-chip coin">' + rw.coins + ' gp</span>';
+    if (rw.slayerPoints) rwChips += '<span class="hub-rw-chip slayer">+' + rw.slayerPoints + ' Slayer Pts</span>';
+    if (Array.isArray(rw.xp)) {
+      for (let i = 0; i < rw.xp.length; i++) {
+        const sd = RS.SKILLS && RS.SKILLS[rw.xp[i].skill];
+        rwChips += '<span class="hub-rw-chip xp">+' + rw.xp[i].amount + ' ' + escHub(sd ? sd.name : rw.xp[i].skill) + ' XP</span>';
+      }
+    }
+    if (Array.isArray(rw.items)) {
+      for (let i = 0; i < rw.items.length; i++) {
+        const it = RS.ITEMS && RS.ITEMS[rw.items[i].id];
+        if (it) rwChips += '<span class="hub-rw-chip item">' + (rw.items[i].count > 1 ? rw.items[i].count + '× ' : '') + escHub(it.name) + '</span>';
+      }
+    }
+    if (rw.waystone) {
+      rwChips += '<span class="hub-rw-chip waystone">Teleport: ' + escHub(rw.waystoneName || rw.waystone) + '</span>';
+    }
+
+    let actBtn = '';
+    if (st === 'not_started') {
+      actBtn = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="start-quest" data-quest="' + sel.id + '">Accept Quest</button>';
+    } else if (st === 'ready') {
+      actBtn = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="turnin-quest" data-quest="' + sel.id + '">Complete &amp; Claim Rewards</button>';
+    } else if (st === 'in_progress') {
+      actBtn = '<span class="hub-muted-note">Complete the objectives inside raids, then return here to claim rewards.</span>';
+    } else {
+      actBtn = '<span class="hub-done-note">Quest Complete · Rewards Claimed</span>';
+    }
+
+    const right = '<div class="quest-detail">' +
+      '<div class="quest-detail-head">' +
+        '<div><h4 class="' + stCls + '">' + escHub(sel.title) + '</h4><div class="quest-giver">Quest Giver: <strong>' + escHub(sel.giverName) + '</strong> · ' + escHub(sel.difficulty) + '</div></div>' +
+        '<span class="quest-status-pill ' + stCls + '">' + stLabel + '</span>' +
+      '</div>' +
+      '<div class="hub-dlg-quote compact">“' + escHub(dlgText) + '”</div>' +
+      '<div class="hub-sec-label">OBJECTIVES</div>' + stepsHtml +
+      '<div class="hub-sec-label">REWARDS</div><div class="hub-rw-row">' + rwChips + '</div>' +
+      (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
+      '<div class="hub-dlg-actions">' + actBtn + '</div>' +
+    '</div>';
+
+    return '<div class="hub-split">' + left + right + '</div>';
+  }
+
+  function renderSlayerView() {
+    const SL = RS.Slayer;
+    if (!SL) return '';
+    const st = SL.state();
+    const lv = RS.Skills ? RS.Skills.level('slayer') : 1;
+    const sStats = RS.Skills && RS.Skills.slayerStats ? RS.Skills.slayerStats() : { damageMul: 1 };
+    const dmgPct = Math.round(((sStats.damageMul || 1) - 1) * 100);
+    setHubHeader('skill_slayer', 'ORDER OF THE SILVER FANG // SLAYER MASTER', 'SLAYER MASTER VAEL', 'SLAYER LV ' + lv + ' · ' + (st.points || 0) + ' PTS');
+
+    let taskHtml = '';
+    if (!st.task) {
+      taskHtml = '<div class="slayer-task-card empty">' +
+        '<div class="hub-dlg-quote compact">“Ready for blood and glory, initiate? Take a Slayer contract and prove your worth in the wilds.”</div>' +
+        '<div class="hub-dlg-actions">' +
+          '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-assign">Assign Slayer Task</button>' +
+          '<span class="hub-muted-note">Completed: ' + (st.completed || 0) + ' · Streak: ' + (st.streak || 0) + (dmgPct > 0 ? ' · Task Dmg +' + dmgPct + '%' : '') + '</span>' +
+        '</div>' +
+      '</div>';
+    } else {
+      const t = st.task;
+      const pct = Math.min(1, t.progress / Math.max(1, t.goal));
+      const done = t.progress >= t.goal;
+      const skipCost = (st.points || 0) >= 10 ? '10 pts' : 'Free';
+      taskHtml = '<div class="slayer-task-card' + (done ? ' ready' : '') + '">' +
+        '<div class="slayer-task-top">' +
+          '<div><div class="hub-sec-label">ACTIVE SLAYER ASSIGNMENT</div><h4>' + escHub(t.title) + '</h4><div class="slayer-task-area">Hunting grounds: ' + escHub(t.area) + ' · +' + t.xpPerKill + ' Slayer XP/kill</div></div>' +
+          '<div class="slayer-task-count">' + t.progress + ' / ' + t.goal + '</div>' +
+        '</div>' +
+        '<div class="slayer-bar"><div class="slayer-bar-fill" style="transform:scaleX(' + pct.toFixed(4) + ')"></div></div>' +
+        '<div class="hub-rw-row">' +
+          '<span class="hub-rw-chip slayer">+' + t.points + ' Slayer Pts</span>' +
+          '<span class="hub-rw-chip xp">+' + t.bonusXp + ' Bonus Slayer XP</span>' +
+          '<span class="hub-rw-chip coin">+' + t.coins + ' gp</span>' +
+        '</div>' +
+        '<div class="hub-dlg-actions">' +
+          (done
+            ? '<button class="btn btn-primary btn-sm" type="button" data-hub-act="slayer-claim">Claim Task Reward</button>'
+            : '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="slayer-skip">Skip Task (' + skipCost + ')</button>') +
+          '<span class="hub-muted-note">Streak: ' + (st.streak || 0) + ' (every 5th = 2× pts)</span>' +
+        '</div>' +
+      '</div>';
+    }
+
+    let shopHtml = '<div class="hub-sec-label">SLAYER REWARD SHOP</div><div class="slayer-shop-grid">';
+    for (let i = 0; i < SL.shop.length; i++) {
+      const it = SL.shop[i];
+      const owned = !!(it.unlock && st.unlocks && st.unlocks[it.unlock]);
+      const afford = !owned && (st.points || 0) >= it.cost;
+      shopHtml += '<div class="slayer-shop-card' + (owned ? ' owned' : '') + '">' +
+        '<div class="slayer-shop-ico">' + RS.Icons.svg(it.icon) + '</div>' +
+        '<div class="slayer-shop-info"><strong>' + escHub(it.name) + '</strong><p>' + escHub(it.desc) + '</p></div>' +
+        '<button class="btn ' + (owned ? 'btn-ghost' : (afford ? 'btn-primary' : 'btn-locked')) + ' btn-sm" type="button" data-hub-act="slayer-buy" data-reward="' + it.id + '"' + (owned ? ' disabled' : '') + '>' +
+          (owned ? 'UNLOCKED' : (it.cost + ' PTS')) +
+        '</button>' +
+      '</div>';
+    }
+    shopHtml += '</div>';
+
+    return '<div class="slayer-wrap">' +
+      (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
+      taskHtml + shopHtml +
+    '</div>';
+  }
+
+  function renderShopView() {
+    const SH = RS.Shop;
+    if (!SH) return '';
+    const gp = RS.Save && RS.Save.coins ? RS.Save.coins() : 0;
+    setHubHeader('coin', 'HAVEN CROSSING // GENERAL & RUNE STORE', 'SHOPKEEPER BRAMBLE', gp + ' GP');
+
+    const isBuy = hubState.shopTab !== 'sell';
+    let top = '<div class="shop-toolbar">' +
+      '<div class="shop-mode-tabs">' +
+        '<button class="shop-mode-btn' + (isBuy ? ' active' : '') + '" type="button" data-hub-act="shop-tab" data-shoptab="buy">BUY WARES</button>' +
+        '<button class="shop-mode-btn' + (!isBuy ? ' active' : '') + '" type="button" data-hub-act="shop-tab" data-shoptab="sell">SELL BANK LOOT</button>' +
+      '</div>';
+    if (isBuy) {
+      const cats = [
+        { id: 'all', label: 'All' },
+        { id: 'supplies', label: 'Supplies' },
+        { id: 'runes', label: 'Runes' },
+        { id: 'tools', label: 'Tools' },
+        { id: 'gear', label: 'Gear' },
+      ];
+      top += '<div class="shop-cats">';
+      for (let i = 0; i < cats.length; i++) {
+        top += '<button class="filter-chip' + (hubState.shopCat === cats[i].id ? ' active' : '') + '" type="button" data-hub-act="shop-cat" data-shopcat="' + cats[i].id + '">' + cats[i].label + '</button>';
+      }
+      top += '</div>';
+    }
+    top += '</div>';
+
+    let body = '';
+    if (isBuy) {
+      const items = SH.catalog(hubState.shopCat);
+      body = '<div class="shop-grid">';
+      for (let i = 0; i < items.length; i++) {
+        const e = items[i];
+        const afford = gp >= e.price;
+        const owned = RS.Save ? RS.Save.stashCount(e.itemId) : 0;
+        body += '<div class="shop-row">' +
+          '<div class="shop-ico">' + RS.Icons.svg(e.def.icon) + '</div>' +
+          '<div class="shop-info">' +
+            '<strong>' + escHub(e.def.name) + (e.qty > 1 ? ' <em>×' + e.qty + '</em>' : '') + '</strong>' +
+            '<span>' + escHub(e.note) + ' · In bank: ' + owned + '</span>' +
+          '</div>' +
+          '<button class="btn ' + (afford ? 'btn-primary' : 'btn-locked') + ' btn-sm" type="button" data-hub-act="shop-buy" data-entry="' + e.id + '">' + e.price + ' gp</button>' +
+        '</div>';
+      }
+      body += '</div>';
+    } else {
+      const rows = SH.sellableStash();
+      if (!rows.length) {
+        body = '<div class="hub-empty">No spare unequipped items in your Bank to sell right now.</div>';
+      } else {
+        body = '<div class="shop-grid">';
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          body += '<div class="shop-row">' +
+            '<div class="shop-ico">' + RS.Icons.svg(r.def.icon) + '</div>' +
+            '<div class="shop-info">' +
+              '<strong>' + escHub(r.def.name) + ' <em>×' + r.count + '</em></strong>' +
+              '<span>Sells for ' + r.unitPrice + ' gp each</span>' +
+            '</div>' +
+            '<div class="shop-sell-btns">' +
+              '<button class="btn btn-primary btn-sm" type="button" data-hub-act="shop-sell" data-item="' + r.id + '" data-qty="1">Sell 1 (' + r.unitPrice + 'gp)</button>' +
+              (r.count >= 5 ? '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="shop-sell" data-item="' + r.id + '" data-qty="5">×5</button>' : '') +
+              (r.count > 1 ? '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="shop-sell" data-item="' + r.id + '" data-qty="' + r.count + '">All</button>' : '') +
+            '</div>' +
+          '</div>';
+        }
+        body += '</div>';
+      }
+    }
+
+    return '<div class="shop-wrap">' +
+      '<div class="hub-dlg-quote compact">“Fair prices for runes, tools, steel, and raid salvage. Everything bought goes straight to your Bank.”</div>' +
+      (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
+      top + body +
+    '</div>';
+  }
+
+  function renderLampView() {
+    const def = RS.ITEMS && RS.ITEMS[hubState.lampId];
+    if (!def || !def.xpLamp || !RS.Skills) return '<div class="hub-empty">No lamp selected.</div>';
+    setHubHeader('soul_gem', 'ANTIQUE XP LAMP // CHOOSE A SKILL', def.name.toUpperCase(), '+' + def.xpLamp + ' XP');
+    const skills = RS.Skills.list();
+    let h = '<div class="lamp-wrap"><div class="hub-dlg-quote compact">“A genie rises from the lamp. Choose any skill to imbue with +' + def.xpLamp + ' XP.”</div><div class="lamp-grid">';
+    for (let i = 0; i < skills.length; i++) {
+      const s = skills[i];
+      h += '<button class="lamp-skill-btn" type="button" data-hub-act="lamp-use" data-skill="' + s.id + '" style="--sc:' + s.color + '">' +
+        '<span class="lamp-sk-ico">' + RS.Icons.svg(s.icon) + '</span>' +
+        '<span class="lamp-sk-txt"><strong>' + escHub(s.name) + '</strong><em>LV ' + s.level + '</em></span>' +
+      '</button>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  function renderHubModal() {
+    if (!hubState.open || !el.hubBody) return;
+    let html = '';
+    if (hubState.mode === 'npc') html = renderNpcDialogueView();
+    else if (hubState.mode === 'quests') html = renderQuestJournalView();
+    else if (hubState.mode === 'slayer') html = renderSlayerView();
+    else if (hubState.mode === 'shop') html = renderShopView();
+    else if (hubState.mode === 'lamp') html = renderLampView();
+    el.hubBody.innerHTML = html;
+  }
+
+  function handleHubClick(e) {
+    const b = e.target.closest('[data-hub-act]');
+    if (!b) return;
+    const act = b.getAttribute('data-hub-act');
+    if (act === 'goto-tab') {
+      const tab = b.getAttribute('data-tab');
+      closeHubModal(true);
+      setTab(tab);
+      return;
+    }
+    if (act === 'open-quest') {
+      hubState.questId = b.getAttribute('data-quest');
+      hubState.mode = 'quests';
+      hubState.notice = '';
+      RS.Audio.click();
+      renderHubModal();
+      return;
+    }
+    if (act === 'select-quest') {
+      hubState.questId = b.getAttribute('data-quest');
+      hubState.notice = '';
+      RS.Audio.click();
+      renderHubModal();
+      return;
+    }
+    if (act === 'start-quest') {
+      const res = RS.Quests.start(b.getAttribute('data-quest'));
+      if (res.ok) {
+        RS.Audio.equip();
+        hubState.notice = 'Quest started: ' + res.quest.title + '. Track progress in your HUD during raids!';
+        renderAll();
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'turnin-quest') {
+      const res = RS.Quests.turnIn(b.getAttribute('data-quest'));
+      if (res.ok) {
+        RS.Audio.extracted ? RS.Audio.extracted() : RS.Audio.equip();
+        hubState.notice = 'Quest Complete! Received: ' + res.granted.join(' · ');
+        renderAll();
+        renderHubModal();
+      } else {
+        RS.Audio.deny();
+        hubState.notice = res.msg;
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'slayer-assign') {
+      const res = RS.Slayer.assign();
+      if (res.ok) {
+        RS.Audio.equip();
+        hubState.notice = 'Assigned: ' + res.task.title + ' (' + res.task.area + ').';
+        renderAll();
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'slayer-claim') {
+      const res = RS.Slayer.claim();
+      if (res.ok) {
+        RS.Audio.extracted ? RS.Audio.extracted() : RS.Audio.equip();
+        hubState.notice = 'Task complete! +' + res.points + ' Slayer Pts, +' + res.xp + ' Slayer XP, +' + res.coins + ' gp' + (res.streakBonus ? ' (5-STREAK 2× BONUS!)' : '') + '.';
+        renderAll();
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'slayer-skip') {
+      const res = RS.Slayer.skip();
+      if (res.ok) {
+        RS.Audio.click();
+        hubState.notice = res.cost > 0 ? ('Task skipped (-' + res.cost + ' Slayer Pts).') : 'Task skipped.';
+        renderAll();
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'slayer-buy') {
+      const res = RS.Slayer.buyReward(b.getAttribute('data-reward'));
+      if (res.ok) {
+        RS.Audio.equip();
+        hubState.notice = 'Purchased ' + res.entry.name + '!';
+        renderAll();
+        renderHubModal();
+      } else {
+        RS.Audio.deny();
+        hubState.notice = res.msg;
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'shop-tab') {
+      hubState.shopTab = b.getAttribute('data-shoptab');
+      hubState.notice = '';
+      RS.Audio.click();
+      renderHubModal();
+      return;
+    }
+    if (act === 'shop-cat') {
+      hubState.shopCat = b.getAttribute('data-shopcat');
+      hubState.notice = '';
+      RS.Audio.click();
+      renderHubModal();
+      return;
+    }
+    if (act === 'shop-buy') {
+      const res = RS.Shop.buy(b.getAttribute('data-entry'));
+      if (res.ok) {
+        RS.Audio.equip();
+        hubState.notice = 'Bought ' + (res.entry.qty > 1 ? res.entry.qty + '× ' : '') + res.name + ' for ' + res.entry.price + ' gp.';
+        renderAll();
+        renderHubModal();
+      } else {
+        RS.Audio.deny();
+        hubState.notice = res.msg;
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'shop-sell') {
+      const res = RS.Shop.sell(b.getAttribute('data-item'), Number(b.getAttribute('data-qty') || 1));
+      if (res.ok) {
+        RS.Audio.equip();
+        hubState.notice = 'Sold ' + res.count + '× ' + res.name + ' for +' + res.earned + ' gp.';
+        renderAll();
+        renderHubModal();
+      } else {
+        RS.Audio.deny();
+        hubState.notice = res.msg;
+        renderHubModal();
+      }
+      return;
+    }
+    if (act === 'lamp-use') {
+      const sk = b.getAttribute('data-skill');
+      const res = RS.Quests.useXpLamp(hubState.lampId, sk);
+      if (res.ok) {
+        RS.Audio.extracted ? RS.Audio.extracted() : RS.Audio.equip();
+        closeHubModal(true);
+        renderAll();
+        showCampToast('Lamp granted +' + res.xp + ' ' + res.skillName + ' XP' + (res.levelsGained > 0 ? ' (LEVEL UP!)' : '') + '!', 'ok');
+      } else {
+        RS.Audio.deny();
+      }
+      return;
+    }
+  }
+
   function renderAll() {
     hideCompare();
     renderTop();
+    renderHubBar();
     renderFilters();
     renderBanner();
     renderLoadout();
@@ -1737,6 +2325,7 @@
   }
 
   function hide() {
+    closeHubModal(true);
     hideDetail();
     state.picking = null;
     state.selected = null;

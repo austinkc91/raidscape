@@ -1195,6 +1195,10 @@
   Enemy.prototype.hit = function (dmg, ang, c, hitX, hitY) {
     if (!this.alive) return false;
     const def = this.def;
+    if (RS.Slayer && RS.Slayer.damageBonusFor) {
+      const sMul = RS.Slayer.damageBonusFor(this);
+      if (sMul > 1) dmg = Math.round(dmg * sMul);
+    }
     this.hp -= dmg;
     this.hitFlash = 1;
     this.hpBarT = 3.5;

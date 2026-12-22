@@ -282,6 +282,8 @@
       lootSys.onEnemyDeath(enemy);
       if (raid.contractTracker && raid.contractTracker.onEnemyDeath) raid.contractTracker.onEnemyDeath(enemy);
       if (raid && raid.onEnemyDeath) raid.onEnemyDeath(enemy, world, combat, lootSys, player);
+      if (RS.Quests && RS.Quests.onEnemyDeath) RS.Quests.onEnemyDeath(enemy);
+      if (RS.Slayer && RS.Slayer.onEnemyDeath) RS.Slayer.onEnemyDeath(enemy);
     };
     combat.onBreakable = function (c, ix, iy, ang) {
       lootSys.breakContainer(c, ix, iy, ang);
@@ -719,6 +721,7 @@
     summary.bonusLines = [];
 
     if (outcome === 'extracted') {
+      if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.kept);
       const bonusLines = summary.bonusLines;
       let bonusCoins = 0;
       const rewardMul = (region && region.rewardMul ? region.rewardMul : 1) *
@@ -1004,6 +1007,13 @@
           // First-discovery check for landmarks, boss lairs, cave mouths and
           // extraction wards (biomes/villages/passes were awarded above on arrival).
           if (RS.Discovery) RS.Discovery.update(world, player, state, !!(biomeDisc || townDisc || passDisc));
+          if (RS.Quests && RS.Quests.onLocationCheck) {
+            state._questLocT = (state._questLocT || 0) + dt;
+            if (state._questLocT >= 0.45) {
+              state._questLocT = 0;
+              RS.Quests.onLocationCheck(player);
+            }
+          }
         } else {
           // Interior dungeon room announcement: float the room name whenever
           // the raider crosses a doorway into a new room (hall / gallery /
