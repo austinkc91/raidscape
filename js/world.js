@@ -2679,6 +2679,7 @@
     this._buildMountains(seed);
     if (RS.WorldDensity && RS.WorldDensity.build) RS.WorldDensity.build(this, seed);
     if (RS.WorldBiomes && RS.WorldBiomes.build) RS.WorldBiomes.build(this, seed);
+    if (RS.WorldRiskLayout && RS.WorldRiskLayout.build) RS.WorldRiskLayout.build(this, seed);
     if (RS.WorldPois && RS.WorldPois.build) RS.WorldPois.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
