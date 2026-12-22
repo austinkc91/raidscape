@@ -2058,7 +2058,7 @@
         const pg = ctx.createRadialGradient(sx, sy - 6 * z, 0, sx, sy - 6 * z, poolR);
         pg.addColorStop(0, hexA(e.color, 0.36 + 0.1 * pulse));
         pg.addColorStop(0.4, hexA(e.color, 0.16));
-        pg.addColorStop(1, hexA(beamCol, 0));
+        pg.addColorStop(1, hexA(e.color, 0));
         ctx.fillStyle = pg;
         ctx.beginPath();
         ctx.ellipse(sx, sy - 6 * z, poolR, poolR * 0.5, 0, 0, TAU);
@@ -2069,7 +2069,7 @@
           const beamBaseY = sy - 30 * z;
           ctx.save();
           ctx.globalAlpha = 0.42 + 0.18 * pulse;
-          assets.drawTintedAnim(ctx, 'fx-lootbeam', beamCol, sx, beamBaseY, {
+          assets.drawTintedAnim(ctx, 'fx-lootbeam', e.color, sx, beamBaseY, {
             scale: 1.05 * z, t: time * 0.7 + i * 0.37, alpha: 1,
           });
           ctx.restore();
@@ -2112,7 +2112,7 @@
         const poolR = 104 * z;
         const pg = ctx.createRadialGradient(sx, sy + 4 * z, 0, sx, sy + 4 * z, poolR);
         pg.addColorStop(0, hexA(e.color, 0.28 + 0.14 * pulse));
-        pg.addColorStop(0.5, hexA(beamCol, isSealedHidden ? 0.05 : 0.12));
+        pg.addColorStop(0.5, hexA(e.color, 0.12));
         pg.addColorStop(1, hexA(e.color, 0));
         ctx.fillStyle = pg;
         ctx.beginPath();
