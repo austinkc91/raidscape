@@ -1064,9 +1064,51 @@
   let rigScene = null;
   let guardMesh = null;
 
+  // Free GPU resources owned by a rig. Shared ModelLibrary GLB geometry and
+  // materials are cached and reused by every rig, so they are never disposed.
+  function isSharedGlbResource(res) {
+    if (!res) return false;
+    if (res.userData && res.userData.shared) return true;
+    const lib = RS.ModelLibrary;
+    for (const id in FOLLOWER_GLB_IDS) {
+      const rec = lib && lib.get ? lib.get(FOLLOWER_GLB_IDS[id]) : null;
+      if (!rec) continue;
+      if (rec.geometry === res) return true;
+      const mats = rec.materials;
+      if (mats === res) return true;
+      if (Array.isArray(mats) && mats.indexOf(res) >= 0) return true;
+    }
+    return false;
+  }
+
+  function disposeMaterial(m) {
+    if (!m || isSharedGlbResource(m)) return;
+    if (m.map && m.map.dispose && !(m.map.userData && m.map.userData.shared)) m.map.dispose();
+    if (m.dispose) m.dispose();
+  }
+
+  function disposeObjectResources(obj) {
+    if (!obj || !obj.traverse) return;
+    const geos = [];
+    obj.traverse(function (o) {
+      if (!o.isMesh && !o.isLine && !o.isPoints && !o.isSprite) return;
+      if (o.userData && o.userData.sharedGlb) return;
+      if (o.geometry && !isSharedGlbResource(o.geometry) && geos.indexOf(o.geometry) < 0) geos.push(o.geometry);
+      const m = o.material;
+      if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) disposeMaterial(m[i]); }
+      else disposeMaterial(m);
+    });
+    for (let i = 0; i < geos.length; i++) { if (geos[i].dispose) geos[i].dispose(); }
+  }
+
   function disposeRig() {
+    if (rigRoot) disposeObjectResources(rigRoot);
     if (rigRoot && rigScene) {
       rigScene.remove(rigRoot);
+    }
+    if (guardMesh) {
+      if (guardMesh.geometry && guardMesh.geometry.dispose) guardMesh.geometry.dispose();
+      disposeMaterial(guardMesh.material);
     }
     if (guardMesh && rigScene) {
       rigScene.remove(guardMesh);
@@ -1121,8 +1163,13 @@
       if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
       if (rigRoot !== root || rigId !== def.id) return;
       if (parts.isGlb) return;
-      while (root.children.length) root.remove(root.children[0]);
+      while (root.children.length) {
+        const oldChild = root.children[0];
+        root.remove(oldChild);
+        disposeObjectResources(oldChild);
+      }
       const built = makeGlbHolder(rec);
+      built.mesh.userData.sharedGlb = true;
       root.add(built.holder);
       parts.isGlb = true;
       parts.glbHolder = built.holder;

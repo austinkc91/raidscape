@@ -3930,7 +3930,7 @@
     ctx.rotate(p.rot || 0);
     if (key === 'mountains/mountain_ridge' || key === 'mountains/mountain_ridge_snow') {
       const snow = key.indexOf('_snow') !== -1;
-      const halfL = 480 * s, fr = 184.8 * s, foot = fr + 340;
+      const halfL = 480 * s, fr = 236.0 * s, foot = fr + 340;
       ctx.fillStyle = snow ? 'rgba(188, 208, 230, 0.34)' : 'rgba(214, 206, 186, 0.32)';
       ctx.beginPath(); ctx.ellipse(0, 0, halfL + foot * 0.7, foot, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = snow ? '#8796a8' : '#8c8069';
