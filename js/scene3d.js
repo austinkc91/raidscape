@@ -3432,7 +3432,7 @@
     const h = _bridgeH !== null ? _bridgeH : (computeBase(BRIDGE.x, BRIDGE.y) + 6);
     // Home-grown GLB river bridge: authored in the same local frame as the
     // hand-built GEO (the arch springs below the waterline, hence base_depth).
-    const rec = structModel(scene3d, 'buildings/bridge_river');
+    const rec = structModel(scene3d, 'buildings/landmark_stone_bridge') || structModel(scene3d, 'buildings/bridge_river');
     if (rec) {
       const mesh = new THREE.Mesh(rec.geo, rec.mat);
       mesh.position.set(BRIDGE.x, h - rec.depth, BRIDGE.y);
@@ -13779,6 +13779,11 @@
     'buildings/drying_rack': 'buildings/drying_rack.glb',
     'buildings/minehead': 'buildings/minehead.glb',
     'buildings/smelter': 'buildings/smelter.glb',
+    'buildings/landmark_windmill': 'buildings/landmark_windmill.glb',
+    'buildings/landmark_stone_bridge': 'buildings/landmark_stone_bridge.glb',
+    'buildings/landmark_abbey_ruin': 'buildings/landmark_abbey_ruin.glb',
+    'buildings/landmark_lighthouse': 'buildings/landmark_lighthouse.glb',
+    'buildings/landmark_fountain': 'buildings/landmark_fountain.glb',
     // Home-grown town/outdoor props, containers and dungeon entrances
     // (tools/blender/rs_prop_models.py; props/props_atlas.png +
     // props_normal.png). Authored at their placement origin (ground y=0,
@@ -14038,6 +14043,10 @@
     'props/drying-rack':         { model: 'buildings/drying_rack',      origin: [0, 0.75],     fallback: null },
     'props/minehead-frame':      { model: 'buildings/minehead',         origin: [-0.15, 0.26], fallback: null },
     'props/smelting-furnace':    { model: 'buildings/smelter',          origin: [0.14, -0.1],  fallback: null },
+    'props/landmark-windmill':   { model: 'buildings/landmark_windmill',   origin: [0, -14.72],   fallback: null },
+    'props/landmark-abbey-ruin': { model: 'buildings/landmark_abbey_ruin', origin: [-3.4, 0],     fallback: null },
+    'props/landmark-lighthouse': { model: 'buildings/landmark_lighthouse', origin: [4.11, -4.15], fallback: null },
+    'props/landmark-fountain':   { model: 'buildings/landmark_fountain',                          fallback: null },
     // Home-grown town/outdoor props and dungeon entrances
     // (tools/blender/rs_prop_models.py). Authored at their placement origin
     // (keepOrigin merge) so the flame/smoke FX anchors authored in the models
@@ -14161,11 +14170,13 @@
   // model's authored `base_depth` meta: the merged geometry rests its base at
   // y=0, so instances sit at (anchorY - base_depth).
   const STRUCT_MODEL_IDS = [
+    'buildings/landmark_stone_bridge',
     'buildings/bridge_river', 'buildings/footbridge', 'buildings/town_wall',
     'buildings/town_tower_red', 'buildings/town_tower_teal',
     'buildings/gate_pier', 'buildings/gate_leaf', 'buildings/gate_threshold'
   ];
   const STRUCT_BASE_DEPTH = {
+    'buildings/landmark_stone_bridge': 62.5,
     'buildings/bridge_river': 62.5,
     'buildings/footbridge': 7.0,
     'buildings/town_tower_red': 4.0,

@@ -1721,6 +1721,39 @@
     this.landmarkFx.push({ type: 'signal_fire', x: x, y: y, name: lm.name });
   };
 
+  World.prototype._buildWindmill = function (lm) {
+    const x = lm.x, y = lm.y;
+    this._addProp('props/landmark-windmill', x, y, 1, {
+      shadow: { rx: 132, ry: 28, ox: 5, oy: 9, alpha: 0.36 },
+    });
+    this._addCollider({ x: x, y: y - 4, r: 106 });
+    this.landmarkFx.push({ type: 'windmill', x: x, y: y, topY: y - 460, name: lm.name });
+  };
+
+  World.prototype._buildAbbeyRuin = function (lm) {
+    const x = lm.x, y = lm.y;
+    this._addProp('props/landmark-abbey-ruin', x, y, 1, {
+      shadow: { rx: 158, ry: 28, ox: 5, oy: 9, alpha: 0.35 },
+    });
+    // Left and right Gothic pier colliders so players can walk right through the pointed archway.
+    this._addCollider({ x: x - 102, y: y, r: 44 });
+    this._addCollider({ x: x + 102, y: y, r: 44 });
+    this.landmarkFx.push({ type: 'abbey_ruin', x: x, y: y, name: lm.name });
+  };
+
+  World.prototype._buildLighthouse = function (lm) {
+    const x = lm.x, y = lm.y;
+    this._addProp('props/landmark-lighthouse', x, y, 1, {
+      shadow: { rx: 105, ry: 24, ox: 4, oy: 8, alpha: 0.38 },
+    });
+    this._addCollider({ x: x, y: y - 2, r: 84 });
+    // Glowing beacon light inside the iron lantern gallery.
+    this._addFire('props/brazier', x, y, 0.95, 'brazier', 1, {
+      fireOnly: true, fireH: 416, glowMul: 2.9, smoke: false, noCollider: true,
+    });
+    this.landmarkFx.push({ type: 'lighthouse', x: x, y: y, topY: y - 500, name: lm.name });
+  };
+
   World.prototype._buildCaveEntrance = function (cv) {
     const kind = cv.kind || 'cave';
     const x = cv.x, y = cv.y;
@@ -2436,9 +2469,9 @@
         });
         this._addCollider({ x: fx, y: fy, r: fpt.r });
         this.townLights.push({
-          x: fx, y: fy, h: (f.key === 'props/town-fountain' ? 64 : 44) * TS,
-          r: 128 * TS, color: f.key === 'props/town-fountain' ? '#8fe6ff' : '#ffe2a4',
-          kind: f.key === 'props/town-fountain' ? 'fountain' : 'well',
+          x: fx, y: fy, h: ((f.key === 'props/town-fountain' || f.key === 'props/landmark-fountain') ? 72 : 44) * TS,
+          r: 136 * TS, color: (f.key === 'props/town-fountain' || f.key === 'props/landmark-fountain') ? '#8fe6ff' : '#ffe2a4',
+          kind: (f.key === 'props/town-fountain' || f.key === 'props/landmark-fountain') ? 'fountain' : 'well',
           ph: ti * 2.3,
         });
       }
@@ -2624,6 +2657,9 @@
       else if (lm.kind === 'dead_tree') this._buildDeadTree(lm);
       else if (lm.kind === 'shrine') this._buildShrine(lm);
       else if (lm.kind === 'signal_fire') this._buildSignalFire(lm);
+      else if (lm.kind === 'windmill') this._buildWindmill(lm);
+      else if (lm.kind === 'abbey_ruin') this._buildAbbeyRuin(lm);
+      else if (lm.kind === 'lighthouse') this._buildLighthouse(lm);
     }
     for (let i = 0; i < this.caveEntrances.length; i++) this._buildCaveEntrance(this.caveEntrances[i]);
     this._buildCrossroads();
@@ -4845,7 +4881,7 @@
         const wf = px(0.7);
         c.fillStyle = 'rgba(20,14,6,0.4)';
         c.beginPath(); c.arc(v.x + v.fountain.x + px(0.12), v.y + v.fountain.y + px(0.16), wf, 0, TAU); c.fill();
-        c.fillStyle = v.fountain.key === 'props/town-fountain' ? '#5fc4e8' : '#ffe9a8';
+        c.fillStyle = (v.fountain.key === 'props/town-fountain' || v.fountain.key === 'props/landmark-fountain') ? '#5fc4e8' : '#ffe9a8';
         c.beginPath(); c.arc(v.x + v.fountain.x, v.y + v.fountain.y, wf, 0, TAU); c.fill();
         c.fillStyle = 'rgba(255,255,255,0.5)';
         c.beginPath(); c.arc(v.x + v.fountain.x - wf * 0.3, v.y + v.fountain.y - wf * 0.32, wf * 0.42, 0, TAU); c.fill();
@@ -4947,7 +4983,7 @@
     const lms = this.landmarks || [];
     for (let i = 0; i < lms.length; i++) {
       const lm = lms[i];
-      if (lm.kind === 'tower') {
+      if (lm.kind === 'tower' || lm.kind === 'lighthouse') {
         const hh = px(3.4), hw2 = px(0.92);
         const rg = c.createRadialGradient(lm.x, lm.y - hh, 0, lm.x, lm.y - hh, px(2.6));
         rg.addColorStop(0, 'rgba(255,209,102,0.45)');

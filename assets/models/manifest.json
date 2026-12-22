@@ -1014,7 +1014,7 @@
   "buildings": {
     "generator": "tools/blender/rs_building_models.py",
     "outRoot": "assets/models/buildings",
-    "ok": 51,
+    "ok": 56,
     "models": [
       {
         "name": "buildings/cottage_thatch",
@@ -3267,6 +3267,227 @@
           "bbox_center": [
             0.14,
             -0.1
+          ]
+        }
+      },
+      {
+        "name": "buildings/landmark_windmill",
+        "file": "landmark_windmill.glb",
+        "src": "tools/blender/rs_world_landmarks.py",
+        "dst": "assets/models/buildings/landmark_windmill.glb",
+        "bytes": 500504,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 10850,
+        "tris": 10800,
+        "bounds": {
+          "min": [
+            -155.1,
+            -1,
+            -162.0
+          ],
+          "max": [
+            155.1,
+            475.1,
+            132.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -155.1,
+            -1.0,
+            -162.0
+          ],
+          "max": [
+            155.1,
+            475.1,
+            132.5
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -0.0,
+            -14.72
+          ]
+        }
+      },
+      {
+        "name": "buildings/landmark_stone_bridge",
+        "file": "landmark_stone_bridge.glb",
+        "src": "tools/blender/rs_world_landmarks.py",
+        "dst": "assets/models/buildings/landmark_stone_bridge.glb",
+        "bytes": 421292,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 9420,
+        "tris": 7128,
+        "bounds": {
+          "min": [
+            -423.1,
+            -62.6,
+            -101.5
+          ],
+          "max": [
+            423.1,
+            111.3,
+            101.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -423.1,
+            -62.6,
+            -101.5
+          ],
+          "max": [
+            423.1,
+            111.3,
+            101.5
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "base_depth": 62.5,
+          "bbox_center": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/landmark_abbey_ruin",
+        "file": "landmark_abbey_ruin.glb",
+        "src": "tools/blender/rs_world_landmarks.py",
+        "dst": "assets/models/buildings/landmark_abbey_ruin.glb",
+        "bytes": 302768,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6625,
+        "tris": 6008,
+        "bounds": {
+          "min": [
+            -167.8,
+            -0.9,
+            -94.8
+          ],
+          "max": [
+            161.0,
+            368.8,
+            94.8
+          ]
+        },
+        "authored": {
+          "min": [
+            -167.8,
+            -0.9,
+            -94.8
+          ],
+          "max": [
+            161.0,
+            368.8,
+            94.8
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            -3.4,
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "buildings/landmark_lighthouse",
+        "file": "landmark_lighthouse.glb",
+        "src": "tools/blender/rs_world_landmarks.py",
+        "dst": "assets/models/buildings/landmark_lighthouse.glb",
+        "bytes": 310460,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 6599,
+        "tris": 7466,
+        "bounds": {
+          "min": [
+            -103.7,
+            -4.9,
+            -113.8
+          ],
+          "max": [
+            111.9,
+            502,
+            105.5
+          ]
+        },
+        "authored": {
+          "min": [
+            -103.7,
+            -4.9,
+            -113.8
+          ],
+          "max": [
+            111.9,
+            502.0,
+            105.5
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            4.11,
+            -4.15
+          ]
+        }
+      },
+      {
+        "name": "buildings/landmark_fountain",
+        "file": "landmark_fountain.glb",
+        "src": "tools/blender/rs_world_landmarks.py",
+        "dst": "assets/models/buildings/landmark_fountain.glb",
+        "bytes": 152076,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3210,
+        "tris": 3676,
+        "bounds": {
+          "min": [
+            -86,
+            0,
+            -86
+          ],
+          "max": [
+            86,
+            202,
+            86
+          ]
+        },
+        "authored": {
+          "min": [
+            -86.0,
+            0.0,
+            -86.0
+          ],
+          "max": [
+            86.0,
+            202.0,
+            86.0
+          ]
+        },
+        "origin": null,
+        "texture": "assets/models/buildings/buildings_atlas.png",
+        "normalMap": "assets/models/buildings/buildings_normal.png",
+        "meta": {
+          "bbox_center": [
+            0.0,
+            0.0
           ]
         }
       }
@@ -8859,7 +9080,7 @@
     "models": [
       {
         "name": "landmarks/windmill",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/windmill.glb",
         "bytes": 120820,
         "rigged": false,
@@ -8886,7 +9107,7 @@
       },
       {
         "name": "landmarks/standing_stones",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/standing_stones.glb",
         "bytes": 63296,
         "rigged": false,
@@ -8913,7 +9134,7 @@
       },
       {
         "name": "landmarks/toll_gate",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/toll_gate.glb",
         "bytes": 43960,
         "rigged": false,
@@ -8941,7 +9162,7 @@
       },
       {
         "name": "landmarks/graveyard_headstone",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/graveyard_headstone.glb",
         "bytes": 17052,
         "rigged": false,
@@ -8968,7 +9189,7 @@
       },
       {
         "name": "landmarks/iron_fence",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/iron_fence.glb",
         "bytes": 21976,
         "rigged": false,
@@ -8995,7 +9216,7 @@
       },
       {
         "name": "landmarks/waterfall_ledge",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/waterfall_ledge.glb",
         "bytes": 71620,
         "rigged": false,
@@ -9022,7 +9243,7 @@
       },
       {
         "name": "landmarks/signpost_dir",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/signpost_dir.glb",
         "bytes": 18800,
         "rigged": false,
@@ -9049,7 +9270,7 @@
       },
       {
         "name": "landmarks/scarecrow",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/scarecrow.glb",
         "bytes": 23900,
         "rigged": false,
@@ -9076,7 +9297,7 @@
       },
       {
         "name": "landmarks/milestone",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/milestone.glb",
         "bytes": 15988,
         "rigged": false,
@@ -9103,7 +9324,7 @@
       },
       {
         "name": "landmarks/roadside_shrine",
-        "src": "tools/blender/rs_landmark_models.py",
+        "src": "tools/blender/rs_world_landmarks.py",
         "dst": "assets/models/landmarks/roadside_shrine.glb",
         "bytes": 21848,
         "rigged": false,
