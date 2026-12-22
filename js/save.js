@@ -137,6 +137,7 @@
       followers: { activeId: null, stance: 'follow', roster: {} },
       safePouch: { level: 1, slots: 1, pinned: [] },
       gravestone: null,
+      wildernessPiles: [],
       stash: cloneStarter(),
       loadout: starterLoadout(),
     };
@@ -175,7 +176,9 @@
     const out = [];
     const idx = {};
     if (!Array.isArray(raw)) return out;
-    for (let i = 0; i < raw.length && i < MAX_STASH_STACKS; i++) {
+    // Merge duplicate stacks first, then keep every remaining stack: the
+    // stash is never truncated on load, so player gear is never deleted.
+    for (let i = 0; i < raw.length; i++) {
       const s = raw[i];
       if (!s || typeof s !== 'object') continue;
       let id = s.id;
@@ -407,6 +410,18 @@
     out.settings.sensitivity = U.clamp(sens, 0.4, 2.0);
     const stance = se.combatStance;
     out.settings.combatStance = (stance === 'attack' || stance === 'defence' || stance === 'balanced') ? stance : 'balanced';
+    // Loot Visibility settings (js/lootvis.js) survive reloads.
+    const lv = se.lootVis;
+    if (lv && typeof lv === 'object' && !Array.isArray(lv)) {
+      const lvOut = {};
+      if (typeof lv.minRarity === 'string' && lv.minRarity.length > 0 && lv.minRarity.length < 32) lvOut.minRarity = lv.minRarity;
+      if (typeof lv.minValue === 'number' && isFinite(lv.minValue) && lv.minValue >= 0) lvOut.minValue = lv.minValue;
+      const lvFlags = ['lootBeams', 'groundLabels', 'showValues', 'mapLoot', 'mapThreats', 'mapBosses', 'mapRaiders', 'mapExtraction', 'mapGravestone', 'mapPings'];
+      for (let i = 0; i < lvFlags.length; i++) {
+        if (typeof lv[lvFlags[i]] === 'boolean') lvOut[lvFlags[i]] = lv[lvFlags[i]];
+      }
+      out.settings.lootVis = lvOut;
+    }
     // Daily contract progress; a missing/mismatched day resets the completion
     // flag so a new contract is offered each day.
     const cs = raw.contracts && typeof raw.contracts === 'object' ? raw.contracts : {};
@@ -466,6 +481,23 @@
     // starter stash so returning players can try the new economy right away.
     const hadStash = Array.isArray(raw.stash);
     if (hadStash) out.stash = sanitizeStacks(raw.stash);
+
+    // Mid-raid reload recovery: prepareDeploy() removed the deployed gear,
+    // ammo and meds from the stash and left a pendingRaid snapshot. If the
+    // app closed or refreshed before the raid finished, give those stacks
+    // back to the stash. pendingRaid is not copied to `out`, so it is
+    // cleared here; finishRaid()/clearPendingRaid() clears it normally.
+    const pr = raw.pendingRaid && typeof raw.pendingRaid === 'object' ? raw.pendingRaid : null;
+    if (pr) {
+      const back = sanitizeStacks(pr.stacks);
+      for (let i = 0; i < back.length; i++) {
+        let found = false;
+        for (let j = 0; j < out.stash.length; j++) {
+          if (out.stash[j].id === back[i].id) { out.stash[j].count += back[i].count; found = true; break; }
+        }
+        if (!found) out.stash.push({ id: back[i].id, count: back[i].count });
+      }
+    }
 
     // Migrated saves that lost every weapon (old firearms no longer exist)
     // receive a rescue kit so the player can raid immediately.
@@ -972,6 +1004,47 @@
       }
     }
 
+    // Wilderness death piles (js/wilderness.js) survive reloads: up to 5 valid piles.
+    out.wildernessPiles = [];
+    if (Array.isArray(raw.wildernessPiles)) {
+      for (let i = 0; i < raw.wildernessPiles.length && out.wildernessPiles.length < 5; i++) {
+        const wp = raw.wildernessPiles[i];
+        if (!wp || typeof wp !== 'object') continue;
+        if (typeof wp.id !== 'string' || !wp.id) continue;
+        if (typeof wp.x !== 'number' || !isFinite(wp.x) || typeof wp.y !== 'number' || !isFinite(wp.y)) continue;
+        const wpItems = sanitizeStacks(wp.items);
+        if (!wpItems.length) continue;
+        out.wildernessPiles.push({
+          id: wp.id, x: wp.x, y: wp.y,
+          level: Math.max(1, Math.floor(num(wp.level, 1))),
+          items: wpItems,
+          at: typeof wp.at === 'number' && isFinite(wp.at) ? wp.at : 0,
+        });
+      }
+    }
+
+    // Loot Visibility map death markers (js/lootvis.js save.gravestones, a
+    // per-region map separate from the recoverable `gravestone`).
+    const gsMap = raw.gravestones;
+    if (gsMap && typeof gsMap === 'object' && !Array.isArray(gsMap)) {
+      const gsOut = {};
+      const gsKeys = Object.keys(gsMap);
+      for (let i = 0; i < gsKeys.length && i < 64; i++) {
+        const k = gsKeys[i];
+        const g = gsMap[k];
+        if (!k || k.length > 64 || k === '__proto__' || !g || typeof g !== 'object') continue;
+        if (typeof g.x !== 'number' || !isFinite(g.x) || typeof g.y !== 'number' || !isFinite(g.y)) continue;
+        gsOut[k] = {
+          regionId: typeof g.regionId === 'string' && g.regionId ? g.regionId : k,
+          x: g.x, y: g.y,
+          time: typeof g.time === 'number' && isFinite(g.time) ? g.time : 0,
+          lostValue: num(g.lostValue, 0),
+          killer: typeof g.killer === 'string' ? g.killer.slice(0, 64) : '',
+        };
+      }
+      out.gravestones = gsOut;
+    }
+
     out.version = VERSION;
     return out;
   }
@@ -1175,7 +1248,10 @@
   function save() {
     try {
       window.localStorage.setItem(KEY, JSON.stringify(data));
-    } catch (e) { /* private mode / quota — ignore */ }
+    } catch (e) {
+      // private mode / quota — keep playing, but don't fail silently
+      try { console.warn('Raidscape: save failed (storage unavailable or full)', e); } catch (e2) { /* ignore */ }
+    }
   }
 
   // ------------------------------------------------------------ stash api
@@ -1422,17 +1498,35 @@
       const slot = order[i];
       if (gear[slot]) gearIds[slot] = gear[slot];
     }
+    // Record exactly what leaves the stash so a mid-raid close/refresh can
+    // restore it on the next load (see migrate()).
+    const removed = [];
+    function noteRemoved(id, n) {
+      for (let k = 0; k < removed.length; k++) {
+        if (removed[k].id === id) { removed[k].count += n; return; }
+      }
+      removed.push({ id: id, count: n });
+    }
     for (let i = 0; i < order.length; i++) {
       const slot = order[i];
       const id = gear[slot];
       if (!id) continue;
       const need = slot === 'ammo' ? Math.max(1, lo.ammoCount || 0) : 1;
-      removeFromStash(id, need);
+      if (removeFromStash(id, need)) noteRemoved(id, need);
     }
     const meds = [];
     for (let i = 0; i < 2; i++) {
-      if (lo.meds[i]) { removeFromStash(lo.meds[i], 1); meds.push(lo.meds[i]); }
+      if (lo.meds[i]) { if (removeFromStash(lo.meds[i], 1)) noteRemoved(lo.meds[i], 1); meds.push(lo.meds[i]); }
     }
+    data.pendingRaid = {
+      stacks: removed,
+      loadout: {
+        gear: (function () { const g = emptyGearMap(); for (let i = 0; i < order.length; i++) g[order[i]] = gear[order[i]] || null; return g; })(),
+        ammoCount: lo.ammoCount || 0,
+        meds: [lo.meds[0] || null, lo.meds[1] || null],
+      },
+      at: Date.now(),
+    };
     save();
     const gearDefs = RS.Equipment ? RS.Equipment.gearDefsFromIds(gearIds, lo.ammoCount) : {};
     return {
@@ -1446,6 +1540,15 @@
       meds: meds,
       atRisk: loadoutValue(lo),
     };
+  }
+
+  // Called when a raid ends (extract or death): the deployed gear has been
+  // returned, lost, or turned into a gravestone/pile, so nothing is pending.
+  function clearPendingRaid(skipSave) {
+    if (!data.pendingRaid) return false;
+    delete data.pendingRaid;
+    if (!skipSave) save();
+    return true;
   }
 
   // --------------------------------------------------------------- stats
@@ -2011,6 +2114,7 @@
     setGravestone,
     clearGravestone,
     save,
+    clearPendingRaid,
     getCollectionLog,
     recordCollectionItem,
     getPets,

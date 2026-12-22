@@ -871,6 +871,9 @@
     }
     if (RS.UI && RS.UI.flushFog) RS.UI.flushFog();
     if (RS.Onboarding) RS.Onboarding.onExtract(outcome);
+    // Raid finished (extract or death): drop the mid-raid recovery snapshot
+    // before recordRaid() saves, so deployed gear is not restored on reload.
+    if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
     const saveData = RS.Save.recordRaid(outcome, stats, summary);
     RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
     setScreen('result');
