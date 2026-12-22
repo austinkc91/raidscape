@@ -121,6 +121,7 @@
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
+      mounts: { unlocked: {}, active: null, hp: {}, spiritTrees: {} },
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
@@ -525,6 +526,32 @@
       const skeys = Object.keys(ush);
       for (let i = 0; i < skeys.length; i++) {
         if (typeof skeys[i] === 'string' && skeys[i].length > 0 && skeys[i].length < 48 && ush[skeys[i]]) out.unlockedShrines[skeys[i]] = true;
+      }
+    }
+    const rm = raw.mounts && typeof raw.mounts === 'object' && !Array.isArray(raw.mounts) ? raw.mounts : null;
+    if (rm) {
+      if (rm.unlocked && typeof rm.unlocked === 'object') {
+        const uk = Object.keys(rm.unlocked);
+        for (let i = 0; i < uk.length; i++) {
+          if (typeof uk[i] === 'string' && uk[i].length > 0 && uk[i].length < 40 && rm.unlocked[uk[i]]) out.mounts.unlocked[uk[i]] = true;
+        }
+      }
+      if (typeof rm.active === 'string' && rm.active.length > 0 && rm.active.length < 40 && out.mounts.unlocked[rm.active]) {
+        out.mounts.active = rm.active;
+      }
+      if (rm.hp && typeof rm.hp === 'object') {
+        const hk = Object.keys(rm.hp);
+        for (let i = 0; i < hk.length; i++) {
+          if (typeof hk[i] === 'string' && hk[i].length > 0 && hk[i].length < 40 && typeof rm.hp[hk[i]] === 'number' && isFinite(rm.hp[hk[i]])) {
+            out.mounts.hp[hk[i]] = U.clamp(Math.round(rm.hp[hk[i]]), 0, 100);
+          }
+        }
+      }
+      if (rm.spiritTrees && typeof rm.spiritTrees === 'object') {
+        const tk = Object.keys(rm.spiritTrees);
+        for (let i = 0; i < tk.length; i++) {
+          if (typeof tk[i] === 'string' && tk[i].length > 0 && tk[i].length < 48 && rm.spiritTrees[tk[i]]) out.mounts.spiritTrees[tk[i]] = true;
+        }
       }
     }
 
@@ -1345,8 +1372,79 @@
     return total;
   }
 
+  function ensureMounts() {
+    if (!data.mounts || typeof data.mounts !== 'object') {
+      data.mounts = { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
+    }
+    if (!data.mounts.unlocked) data.mounts.unlocked = {};
+    if (!data.mounts.hp) data.mounts.hp = {};
+    if (!data.mounts.spiritTrees) data.mounts.spiritTrees = {};
+    return data.mounts;
+  }
+
+  function getMountState() {
+    const m = ensureMounts();
+    return {
+      unlocked: Object.assign({}, m.unlocked),
+      active: m.active || null,
+      hp: Object.assign({}, m.hp),
+      spiritTrees: Object.assign({}, m.spiritTrees),
+    };
+  }
+
+  function unlockMount(id) {
+    if (typeof id !== 'string' || !id) return false;
+    const m = ensureMounts();
+    m.unlocked[id] = true;
+    if (typeof m.hp[id] !== 'number') m.hp[id] = 100;
+    save();
+    return true;
+  }
+
+  function setActiveMount(id) {
+    const m = ensureMounts();
+    if (!id) { m.active = null; save(); return null; }
+    if (!m.unlocked[id]) return m.active || null;
+    m.active = id;
+    save();
+    return m.active;
+  }
+
+  function damageMount(id, amount) {
+    if (typeof id !== 'string' || !id) return 100;
+    const m = ensureMounts();
+    const cur = typeof m.hp[id] === 'number' ? m.hp[id] : 100;
+    const next = U.clamp(Math.round(cur - Math.max(0, amount || 0)), 0, 100);
+    m.hp[id] = next;
+    save();
+    return next;
+  }
+
+  function healMount(id, targetHp) {
+    if (typeof id !== 'string' || !id) return 100;
+    const m = ensureMounts();
+    m.hp[id] = U.clamp(Math.round(typeof targetHp === 'number' ? targetHp : 100), 0, 100);
+    save();
+    return m.hp[id];
+  }
+
+  function unlockSpiritTree(id) {
+    if (typeof id !== 'string' || !id) return false;
+    const m = ensureMounts();
+    if (m.spiritTrees[id]) return false;
+    m.spiritTrees[id] = true;
+    save();
+    return true;
+  }
+
   RS.Save = {
     load,
+    getMountState,
+    unlockMount,
+    setActiveMount,
+    damageMount,
+    healMount,
+    unlockSpiritTree,
     save,
     getCombatStance,
     setCombatStance,

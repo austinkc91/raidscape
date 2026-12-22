@@ -292,6 +292,7 @@
     'js/juice.js',
     'js/raiders.js',
     'js/followers.js',
+  'js/mounts.js',
     'js/front.js',
     'js/main.js',
     UPDATE_SRC,
