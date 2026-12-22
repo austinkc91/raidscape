@@ -536,13 +536,13 @@
     const spellR = short ? 22 : (portrait ? 26 : 26);
     const attackR = short ? 36 : (portrait ? 40 : 42);
     const spellD = short ? 68 : 80;
-    const packR = short ? 18 : 22;
+    const packR = short ? 22 : 22;
     const auxR = short ? 22 : 24;
     const ghostR = 56;
     // Enough breathing room for the attack mana arc (6px) and spell cooldown
     // rings + their glow, so nothing touches the viewport edge.
-    const pad = 10;
-    const gap = 4;
+    const pad = short ? 14 : 10;
+    const gap = short ? 10 : 4;
 
     // Bottom-right cluster.
     const pack = {
@@ -589,6 +589,20 @@
       y: interact.y - auxSize - 8,
       size: auxSize,
     };
+    // Short landscape: the left-edge column above the stick holds the
+    // objectives / contract / buff / rest pills, so the aux buttons move to a
+    // row just right of that column, level with the top of the stick.
+    let mount = null;
+    if (short) {
+      const pillColRight = safeInsets.l + 8 + 192;
+      const rowY = left.y - ghostR - 14 - auxR;
+      interact.x = pillColRight + 10 + auxR;
+      interact.y = rowY;
+      heal.x = interact.x + auxSize + 8;
+      heal.y = rowY;
+      const mountW = 84, mountH = 48;
+      mount = { x: heal.x + auxR + 8 + mountW / 2, y: rowY, w: mountW, h: mountH };
+    }
     return {
       landscape: landscape,
       portrait: portrait,
@@ -603,6 +617,7 @@
         interact: interact,
         heal: heal,
       },
+      mount: mount,
     };
   }
 
@@ -664,6 +679,14 @@
     }
     placeTouchButton(el.interactBtn, layout.buttons.interact);
     placeTouchButton(el.healBtn, layout.buttons.heal);
+    const mountBtn = document.getElementById('btn-mount');
+    if (mountBtn) {
+      if (layout.mount) {
+        placeTouchButton(mountBtn, layout.mount, layout.mount.w, layout.mount.h);
+      } else {
+        ['width','height','left','top','right','bottom'].forEach(function (k) { mountBtn.style[k] = ''; });
+      }
+    }
     el.hud.classList.toggle('ui-short', !!layout.short);
   }
 
