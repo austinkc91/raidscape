@@ -362,6 +362,7 @@
     'js/world_biomes.js',
     'js/world_risk_layout.js',
     'js/world_pois.js',
+    'js/world_villages.js',
     'js/world.js',
     'js/dungeons.js',
     'js/player.js',
