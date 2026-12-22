@@ -17971,6 +17971,7 @@
       for (let i = 0; i < lairs.length; i++) this._pushLair(lairs[i], t);
       const dzones = world.dangerZones || [];
       for (let i = 0; i < dzones.length; i++) this._pushHotZone(dzones[i], t, i);
+    if (mode !== 'title' && RS.Bosses && RS.Bosses.draw3D) RS.Bosses.draw3D(this, opts && opts.combat, t, stepDt);
       this._flushFx();
       return;
     }

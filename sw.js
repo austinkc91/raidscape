@@ -279,6 +279,7 @@
     'js/player.js',
     'js/raid.js',
     'js/combat.js',
+  'js/bosses.js',
     'js/render.js',
     'js/scene3d.js',
     'js/ui.js',
