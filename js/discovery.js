@@ -916,10 +916,19 @@
   let mapHitTargets = [];
   let legendEl = null;
   let footEl = null;
+  let atlasViewport = null;
   let lastError = null;
 
   function legendRectCss() {
     if (!legendEl || !stage) return null;
+    if (legendEl.classList.contains('legend-collapsed')) {
+      const tb = stage.querySelector('#map-legend-toggle');
+      if (!tb) return null;
+      const tr = tb.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      if (!tr.width || !tr.height) return null;
+      return { x: tr.left - sr.left, y: tr.top - sr.top, w: tr.width, h: tr.height };
+    }
     const lr = legendEl.getBoundingClientRect();
     const sr = stage.getBoundingClientRect();
     if (!lr.width || !lr.height) return null;
@@ -990,15 +999,23 @@
     }
     ctx.restore();
 
-    // Fit the 3:2 world map inside the stage.
+    // Fit the 3:2 world map inside the stage, applying interactive zoom & pan.
     const pad = Math.max(6, Math.min(16, Math.min(W, H) * 0.035));
-    let mapW = W - pad * 2;
-    let mapH = mapW * (world.h / world.w);
+    let baseW = W - pad * 2;
+    let baseH = baseW * (world.h / world.w);
     const maxH = H - pad * 2;
-    if (mapH > maxH) { mapH = maxH; mapW = mapH * (world.w / world.h); }
-    const mapX = (W - mapW) / 2;
-    const mapY = (H - mapH) / 2;
-    const mapRect = { x: mapX, y: mapY, w: mapW, h: mapH };
+    if (baseH > maxH) { baseH = maxH; baseW = baseH * (world.w / world.h); }
+    const baseX = (W - baseW) / 2;
+    const baseY = (H - baseH) / 2;
+    if (atlasViewport) {
+      atlasViewport.setBaseRect(baseX, baseY, baseW, baseH, W, H);
+      atlasViewport.updateReadout();
+    }
+    const vpRect = atlasViewport ? atlasViewport.getMapRect() : { x: baseX, y: baseY, w: baseW, h: baseH };
+    const mapX = vpRect.x, mapY = vpRect.y, mapW = vpRect.w, mapH = vpRect.h;
+    const clipX = Math.max(pad, mapX), clipY = Math.max(pad, mapY);
+    const clipR = Math.min(W - pad, mapX + mapW), clipB = Math.min(H - pad, mapY + mapH);
+    const mapRect = { x: clipX, y: clipY, w: Math.max(10, clipR - clipX), h: Math.max(10, clipB - clipY) };
     const mapScale = mapW / world.w;
     const regionId = (world.region && world.region.id) || 'isle';
     function mx(x) { return mapX + (x / world.w) * mapW; }
@@ -1007,13 +1024,13 @@
     // Shadowed frame behind the map sheet.
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.62)';
-    roundRectPath(ctx, mapX - 4, mapY - 4, mapW + 8, mapH + 8, 7);
+    roundRectPath(ctx, mapRect.x - 4, mapRect.y - 4, mapRect.w + 8, mapRect.h + 8, 7);
     ctx.fill();
     ctx.restore();
 
-    // Base terrain sheet: a high-res atlas sheet built lazily on the world so
-    // the map stays crisp when stretched into the modal (the 160px minimap
-    // sheet is kept for the HUD minimap only).
+    // Base terrain sheet: painted OSRS/fantasy parchment cartography.
+    const cartoSheet = RS.MapCartography && RS.MapCartography.getParchmentSheet
+      ? RS.MapCartography.getParchmentSheet(world, mapW, mapH) : null;
     const sheet = world.atlasSheet ? world.atlasSheet() : {
       canvas: world.minimap,
       S: world.minimapS || (160 / world.w),
@@ -1023,9 +1040,13 @@
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
     ctx.clip();
-    ctx.drawImage(sheet.canvas, sheet.X0, sheet.Y0, world.w * sheet.S, world.h * sheet.S, mapX, mapY, mapW, mapH);
+    if (cartoSheet) {
+      ctx.drawImage(cartoSheet, 0, 0, cartoSheet.width, cartoSheet.height, mapX, mapY, mapW, mapH);
+    } else {
+      ctx.drawImage(sheet.canvas, sheet.X0, sheet.Y0, world.w * sheet.S, world.h * sheet.S, mapX, mapY, mapW, mapH);
+    }
 
     // Fog of war: same explored mask as the minimap. Undiscovered areas stay
     // dark; markers are drawn on top afterwards.
@@ -1102,9 +1123,22 @@
 
     const lr = legendRectCss();
     if (lr) occupied.push(lr);
+    occupied.push({ x: W - pad - 48, y: pad, w: 48, h: 48 });
+    occupied.push({ x: W - pad - 118, y: H - pad - 34, w: 118, h: 34 });
+    if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
+      ctx.save();
+      roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
+      ctx.clip();
+      RS.MapCartography.drawAtlasCartographyOverlays(ctx, world, mx, my, mapRect, {
+        isFullMap: true,
+        zoom: atlasViewport ? atlasViewport.state.zoom : 1,
+        occupied: occupied,
+      });
+      ctx.restore();
+    }
 
     ctx.save();
-    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
     ctx.clip();
     for (let i = 0; i < dangerZones.length; i++) {
       const z = dangerZones[i];
@@ -1298,15 +1332,15 @@
       drawPlayerArrow(ctx, mx(currentPlayer.x), my(currentPlayer.y), currentPlayer.angle || 0, iconR0(mapW));
     }
 
-    // Golden frame around the sheet.
+    // Golden frame around the visible sheet.
     ctx.save();
     ctx.strokeStyle = '#b6964c';
     ctx.lineWidth = 2.2;
-    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,238,190,0.55)';
     ctx.lineWidth = 0.9;
-    roundRectPath(ctx, mapX + 2, mapY + 2, mapW - 4, mapH - 4, 1.5);
+    roundRectPath(ctx, mapRect.x + 2, mapRect.y + 2, mapRect.w - 4, mapRect.h - 4, 1.5);
     ctx.stroke();
     ctx.restore();
 
@@ -1370,11 +1404,20 @@
     const my = function (y) { return mapY + y * s; };
     const mapRect = { x: mapX, y: mapY, w: mapW, h: mapH };
 
-    // Underlay: atlas sheet (or the cached minimap sheet) drawn to fill.
+    // Underlay: painted parchment cartography (or legacy atlasSheet fallback).
+    const cartoDrop = RS.MapCartography && RS.MapCartography.getParchmentSheet
+      ? RS.MapCartography.getParchmentSheet(world, mapW, mapH) : null;
     const sheet = world.atlasSheet ? world.atlasSheet() : {
       canvas: world.minimap, S: world.minimapS, X0: world.minimapX0, Y0: world.minimapY0,
     };
-    if (sheet && sheet.canvas) {
+    if (cartoDrop) {
+      ctx.save();
+      ctx.beginPath();
+      roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+      ctx.clip();
+      ctx.drawImage(cartoDrop, 0, 0, cartoDrop.width, cartoDrop.height, mapX, mapY, mapW, mapH);
+      ctx.restore();
+    } else if (sheet && sheet.canvas) {
       ctx.save();
       ctx.beginPath();
       roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
@@ -1382,7 +1425,7 @@
       ctx.drawImage(sheet.canvas, sheet.X0, sheet.Y0, world.w * sheet.S, world.h * sheet.S, mapX, mapY, mapW, mapH);
       ctx.restore();
     } else {
-      ctx.fillStyle = '#2b3d26';
+      ctx.fillStyle = '#d9c394';
       ctx.fillRect(mapX, mapY, mapW, mapH);
     }
 
@@ -1446,6 +1489,15 @@
     const bossR = Math.max(4.8, Math.min(7.2, markerR * 0.64));
     const extR = Math.max(4.6, Math.min(6.6, markerR * 0.58));
     const hitSpecs = [];
+    if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
+      ctx.save();
+      roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+      ctx.clip();
+      RS.MapCartography.drawAtlasCartographyOverlays(ctx, world, mx, my, mapRect, {
+        isFullMap: false, zoom: 1, occupied: occupied,
+      });
+      ctx.restore();
+    }
 
     // Hot zone rings.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
@@ -1711,6 +1763,7 @@
     if (RS.UI && RS.UI.flushFog) RS.UI.flushFog();
     if (game && game.input && game.input.reset) game.input.reset();
     mapOpen = true;
+    if (atlasViewport) atlasViewport.reset();
     currentWorld = world;
     currentPlayer = player || null;
     currentRaid = raidScreen && game ? game.raid : null;
@@ -1796,8 +1849,16 @@
     if (modal) modal.addEventListener('click', function (e) {
       if (e.target === modal) closeMap();
     });
+    if (RS.MapCartography && RS.MapCartography.createAtlasViewport) {
+      atlasViewport = RS.MapCartography.createAtlasViewport({ onChange: drawMap });
+      atlasViewport.bind(canvas, stage, function () { return mapOpen; });
+    }
+    if (RS.MapCartography && RS.MapCartography.initToggleableLegend) {
+      RS.MapCartography.initToggleableLegend(stage, legendEl, function () { if (mapOpen) drawMap(); });
+    }
     if (canvas) canvas.addEventListener('click', function (e) {
       if (!mapOpen) return;
+      if (atlasViewport && atlasViewport.wasDragged()) { atlasViewport.clearDragged(); return; }
       const cr = canvas.getBoundingClientRect();
       const x = e.clientX - cr.left;
       const y = e.clientY - cr.top;

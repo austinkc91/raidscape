@@ -373,6 +373,7 @@
   'js/bosses.js',
     'js/render.js',
     'js/scene3d.js',
+    'js/map_cartography.js',
     'js/ui.js',
     'js/discovery.js',
     'js/onboarding.js',
