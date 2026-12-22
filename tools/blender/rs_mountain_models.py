@@ -1498,643 +1498,791 @@ def _peak_footprint(R, amp, crag, jag):
     return PEAK_T_FOOT * R * _outline_max(amp, crag, jag)
 
 
-# ---- peak with mossy ledges, ore seams, crystals ---------------------------
+# =====================================================================
+#  V2 Sculpted Triplanar Rock Formations (broad, grounded, terraced)
+# =====================================================================
+
+PEAK_PROFILE_V2 = [
+    (0.000, 1.000), (0.100, 0.960), (0.195, 0.885),
+    (0.265, 0.715), (0.345, 0.670),
+    (0.425, 0.480), (0.520, 0.435),
+    (0.610, 0.255), (0.710, 0.205),
+    (0.800, 0.095), (0.895, 0.000),
+    (0.950, -0.080), (1.000, -0.480),
+]
+
+CRAG_PROFILE_V2 = [
+    (0.000, 1.000), (0.145, 0.970), (0.275, 0.900),
+    (0.355, 0.675), (0.455, 0.630),
+    (0.545, 0.380), (0.660, 0.330),
+    (0.765, 0.155), (0.895, 0.000),
+    (0.950, -0.080), (1.000, -0.460),
+]
+
+ORE_PROFILE_V2 = [
+    (0.000, 1.000), (0.190, 0.985), (0.320, 0.935),
+    (0.395, 0.665), (0.505, 0.620),
+    (0.595, 0.345), (0.710, 0.290),
+    (0.805, 0.125), (0.900, 0.000),
+    (0.950, -0.075), (1.000, -0.460),
+]
+
+RIDGE_PROFILE_V2 = [
+    (0.000, 1.000), (0.105, 0.970), (0.180, 0.915),
+    (0.270, 0.695), (0.350, 0.650),
+    (0.460, 0.420), (0.555, 0.375),
+    (0.675, 0.195), (0.780, 0.120),
+    (0.900, 0.000), (0.952, -0.085), (1.000, -0.480),
+]
+
+WALL_PROFILE_V2 = [
+    (0.000, -0.460), (0.045, -0.075), (0.090, 0.000),
+    (0.185, 0.180), (0.240, 0.220),
+    (0.300, 0.560), (0.350, 0.605),
+    (0.405, 0.945), (0.455, 0.995),
+    (0.575, 1.000), (0.680, 0.960),
+    (0.755, 0.720), (0.815, 0.560),
+    (0.885, 0.210), (0.935, 0.000),
+    (0.968, -0.075), (1.000, -0.460),
+]
+
+
+def _rock_cell_v2(x, y, z, nx, ny, nz, H, snow=False, snow_line=0.52, seed=0):
+    """Cohesive slope- and elevation-driven atlas cell picker.
+    Warm granite mountains stay in the warm granite family (rock, rock_pale,
+    strata, shale) with AO shading; alpine snow mountains pair cool rock_dark
+    cliffs with snowdrifts."""
+    v = y / max(H, 1.0)
+    w = (0.5 + 0.5 * math.sin(x * 0.007 + z * 0.009 + seed * 0.13)
+         * math.cos(x * 0.006 - z * 0.007 + seed * 0.29))
+    if snow:
+        if v >= snow_line + 0.18:
+            return 'snow'
+        if v >= snow_line - 0.04 and ny > 0.34:
+            return 'snow'
+        if v >= snow_line - 0.12 and ny > 0.58:
+            return 'snow'
+        if y < -8.0:
+            return 'rock_dark'
+        if v <= 0.14 and ny > 0.42:
+            return 'shale'
+        if ny < 0.45 and 0.22 < v < 0.55 and w > 0.45:
+            return 'rock_dark'
+        return 'rock'
+    if y < -8.0:
+        return 'shale'
+    # Horizontal ledges & benches: natural turf/moss pockets
+    if ny > 0.76 and 0.10 < v < 0.94:
+        if w > 0.58:
+            return 'turf'
+        if w > 0.38:
+            return 'moss'
+        return 'rock_pale'
+    # Sloped talus apron near ground
+    if v <= 0.14 and ny > 0.40:
+        return 'shale' if w > 0.50 else 'rock_pale'
+    # Broad horizontal weathered strata bands on sheer rock walls
+    if ny < 0.46 and (0.26 < v < 0.37 or 0.62 < v < 0.72):
+        return 'strata'
+    if ny > 0.56 and v > 0.48:
+        return 'rock_pale'
+    return 'rock'
+
+
+def _rock_col_v2(x, y, z, nx, ny, nz, H, cell, tint_lo, tint_hi, seed=0):
+    """Warm sunlit OSRS vertex-color shading with grounded base AO & crevice depth."""
+    v = clamp(y / max(H, 1.0))
+    ao = clamp(0.46 + 0.54 * clamp((y + 18.0) / (H * 0.30 + 18.0)))
+    up = clamp(0.5 + 0.5 * ny)
+    crevice = 0.84 if ny < 0.22 else 1.0
+    n = 0.5 + 0.5 * math.sin(x * 0.015 + y * 0.021 + z * 0.013 + seed * 0.21)
+    if cell == 'snow':
+        f = clamp(0.48 + 0.44 * up + 0.12 * (n - 0.5))
+        return lerp3(SNOW_TINT_LO, (1.0, 1.0, 1.0), f)
+    if cell in ('moss', 'turf'):
+        f = clamp((0.30 + 0.50 * up + 0.14 * (n - 0.5)) * ao)
+        return lerp3((0.66, 0.74, 0.52), (0.94, 0.98, 0.74), f)
+    if cell in ('rock_dark', 'strata', 'shale'):
+        f = clamp((0.20 + 0.44 * v + 0.28 * up + 0.14 * (n - 0.5)) * ao * crevice)
+        return lerp3(tint_lo, tint_hi, f)
+    f = clamp((0.24 + 0.44 * v + 0.28 * up + 0.16 * (n - 0.5)) * ao * crevice)
+    return lerp3(tint_lo, tint_hi, f)
+
+
+def _emit_triplanar_faces(mb, pts, faces, H, snow=False, snow_line=0.52,
+                          tile=210.0, tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI,
+                          seed=0, cell_override=None):
+    """Emit a mesh of quads (4-tuples) and/or tris (3-tuples) with box/triplanar
+    world-space UV projection. Choosing the atlas cell and projection axis per
+    quad eliminates diagonal sawtooth seams along strata bands and snowlines."""
+    cache = {}
+
+    def get_v(pi, axis, cell, lu, lv, nx, ny, nz):
+        key = (pi, axis, cell, int(round(lu * 500)), int(round(lv * 500)))
+        idx = cache.get(key)
+        if idx is not None:
+            return idx
+        px, py, pz = pts[pi]
+        col = _rock_col_v2(px, py, pz, nx, ny, nz, H, cell, tint_lo, tint_hi, seed)
+        idx = mb.vert(px, py, pz, cell_uv(cell, clamp(lu, 0.002, 0.998), clamp(lv, 0.002, 0.998)), col)
+        cache[key] = idx
+        return idx
+
+    inv_tile = 1.0 / max(tile, 1.0)
+    for face in faces:
+        fp = [pts[i] for i in face]
+        p0, p1, p2 = fp[0], fp[1], fp[2]
+        ux, uy, uz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+        vx, vy, vz = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+        nx = uy * vz - uz * vy
+        ny = uz * vx - ux * vz
+        nz = ux * vy - uy * vx
+        if len(face) == 4:
+            p3 = fp[3]
+            ux2, uy2, uz2 = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+            vx2, vy2, vz2 = p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]
+            nx += uy2 * vz2 - uz2 * vy2
+            ny += uz2 * vx2 - ux2 * vz2
+            nz += ux2 * vy2 - uy2 * vx2
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if ln < 1e-6:
+            continue
+        nx /= ln
+        ny /= ln
+        nz /= ln
+        inv_n = 1.0 / len(face)
+        cx = sum(p[0] for p in fp) * inv_n
+        cy = sum(p[1] for p in fp) * inv_n
+        cz = sum(p[2] for p in fp) * inv_n
+        cell = cell_override if cell_override else _rock_cell_v2(
+            cx, cy, cz, nx, ny, nz, H, snow=snow, snow_line=snow_line, seed=seed)
+        ax, ay, az = abs(nx), abs(ny), abs(nz)
+        if ay >= ax and ay >= az:
+            axis = 1
+            raw = [(p[0] * inv_tile, p[2] * inv_tile) for p in fp]
+        elif ax >= az:
+            axis = 0
+            raw = [(p[2] * inv_tile, p[1] * inv_tile) for p in fp]
+        else:
+            axis = 2
+            raw = [(p[0] * inv_tile, p[1] * inv_tile) for p in fp]
+        us = [r[0] for r in raw]
+        vs = [r[1] for r in raw]
+        min_u, max_u = min(us), max(us)
+        min_v, max_v = min(vs), max(vs)
+        bu = math.floor(min_u)
+        bv = math.floor(min_v)
+        off_u = (max_u - 1.0) if (max_u - bu > 1.0) else bu
+        off_v = (max_v - 1.0) if (max_v - bv > 1.0) else bv
+        span_u = max_u - min_u
+        span_v = max_v - min_v
+        su = (0.98 / span_u) if span_u > 0.98 else 1.0
+        sv = (0.98 / span_v) if span_v > 0.98 else 1.0
+        if su < 1.0:
+            off_u = min_u
+        if sv < 1.0:
+            off_v = min_v
+        vids = [get_v(face[k], axis, cell, (us[k] - off_u) * su, (vs[k] - off_v) * sv, nx, ny, nz)
+                for k in range(len(face))]
+        if len(vids) == 3:
+            mb.tri(vids[0], vids[1], vids[2])
+        else:
+            mb.tri(vids[0], vids[1], vids[2])
+            mb.tri(vids[0], vids[2], vids[3])
+
+
+def _add_triplanar_boulder(mb, cx, cy, cz, rx, ry, rz, seed, H_ref=400.0,
+                           snow=False, snow_line=0.52, seg_w=14, seg_h=7,
+                           rot_y=0.0, flat_bottom=True, terraced=False,
+                           tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI, tile=190.0):
+    """Chunky, angular-faceted rock boulder or shoulder buttress with clean
+    per-quad triplanar rock UVs."""
+    pts = []
+    faces = []
+    cy_r, sy_r = math.cos(rot_y), math.sin(rot_y)
+    ph1 = hsh(seed, 1) * TAU
+    ph2 = hsh(seed, 2) * TAU
+    ph3 = hsh(seed, 3) * TAU
+    rings = []
+    for ih in range(seg_h + 1):
+        phi = -0.5 * math.pi + math.pi * (ih / seg_h)
+        sp = math.sin(phi)
+        cp = math.cos(phi)
+        # Terraced crag shoulders taper broader at the base and flatten slightly on top
+        base_flare = (1.16 - 0.28 * max(0.0, sp)) if terraced else 1.0
+        row = []
+        for iw in range(seg_w):
+            th = TAU * (iw / seg_w)
+            ct, st = math.cos(th), math.sin(th)
+            n = (0.12 * math.sin(3.0 * th + ph1) * cp
+                 + 0.08 * math.cos(5.0 * th - 2.0 * phi + ph2) * cp
+                 + 0.05 * math.sin(2.0 * phi + 4.0 * th + ph3))
+            s = (1.0 + n) * base_flare
+            lx = rx * cp * ct * s
+            ly = ry * sp * (1.0 + 0.06 * n)
+            lz = rz * cp * st * s
+            if terraced and ly > ry * 0.72:
+                ly = ry * 0.72 + (ly - ry * 0.72) * 0.45
+            if flat_bottom and ly < -ry * 0.35:
+                ly = -ry * 0.35 + (ly + ry * 0.35) * 0.25
+            wx = cx + lx * cy_r - lz * sy_r
+            wy = cy + ly
+            wz = cz + lx * sy_r + lz * cy_r
+            row.append(len(pts))
+            pts.append((wx, wy, wz))
+        rings.append(row)
+    for ih in range(seg_h):
+        ra = rings[ih]
+        rb = rings[ih + 1]
+        for iw in range(seg_w):
+            iw2 = (iw + 1) % seg_w
+            a, b, c, d = ra[iw], ra[iw2], rb[iw], rb[iw2]
+            if ih == 0:
+                faces.append((a, d, c))
+            elif ih == seg_h - 1:
+                faces.append((a, b, d))
+            else:
+                faces.append((a, b, d, c))
+    _emit_triplanar_faces(mb, pts, faces, H_ref, snow=snow, snow_line=snow_line,
+                          tile=tile, tint_lo=tint_lo, tint_hi=tint_hi, seed=seed)
+
+
+def _sculpt_polar_massif_v2(mb, seed, R, H, profile, seg_w=56, amp=0.17, crag=0.09,
+                            jag=0.045, tilt=(0.0, 0.0), snow=False, snow_line=0.52,
+                            wob=16.0, tile=210.0, buttresses=3,
+                            tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI):
+    """Build a broad, grounded, terraced rock massif with directional ridge
+    spurs and per-quad triplanar UVs."""
+    ts = _ring_ts(profile, steep_sub=2, bench_sub=2)
+    outline = _outline_fn(seed, amp, crag)
+    tx, tz = tilt
+    wp1 = hsh(seed, 17) * TAU
+    wp2 = hsh(seed, 19) * TAU
+    bp = hsh(seed, 23) * TAU
+
+    pts = []
+    faces = []
+    v_top = _sample_profile(profile, 0.0)
+    apex_idx = 0
+    pts.append((tx * H * v_top, H * v_top, tz * H * v_top))
+
+    rings = []
+    for ri, t in enumerate(ts[1:]):
+        v = _sample_profile(profile, t)
+        row = []
+        for j in range(seg_w):
+            theta = TAU * (j / seg_w)
+            spur_env = _sstep((t - 0.05) / 0.32) * _sstep((0.96 - t) / 0.12)
+            spur = 0.13 * spur_env * (0.65 * math.cos(buttresses * theta + bp)
+                                      + 0.35 * math.cos((buttresses + 2) * theta - bp * 0.7))
+            r = R * t * (outline(theta) + spur) * (1.0 + _radial_jag(seed, jag, theta, t))
+            y = H * v + _ring_wobble(v, wob, theta, ri, wp1, wp2)
+            px = r * math.cos(theta) + tx * y
+            pz = r * math.sin(theta) + tz * y
+            row.append(len(pts))
+            pts.append((px, y, pz))
+        rings.append(row)
+
+    r0 = rings[0]
+    for j in range(seg_w):
+        j2 = (j + 1) % seg_w
+        faces.append((apex_idx, r0[j2], r0[j]))
+
+    for ri in range(len(rings) - 1):
+        ra = rings[ri]
+        rb = rings[ri + 1]
+        for j in range(seg_w):
+            j2 = (j + 1) % seg_w
+            faces.append((ra[j], ra[j2], rb[j2], rb[j]))
+
+    _emit_triplanar_faces(mb, pts, faces, H, snow=snow, snow_line=snow_line,
+                          tile=tile, tint_lo=tint_lo, tint_hi=tint_hi, seed=seed)
+
+
+def _surface_point_v2(seed, R, H, profile, amp, crag, tilt, t, theta,
+                      jag=0.045, wob=16.0, buttresses=3):
+    outline = _outline_fn(seed, amp, crag)
+    ts = _ring_ts(profile, 2, 2)
+    ri = min(range(len(ts)), key=lambda i: abs(ts[i] - t)) if ts else 0
+    v = _sample_profile(profile, t)
+    bp = hsh(seed, 23) * TAU
+    spur_env = _sstep((t - 0.05) / 0.32) * _sstep((0.96 - t) / 0.12)
+    spur = 0.13 * spur_env * (0.65 * math.cos(buttresses * theta + bp)
+                              + 0.35 * math.cos((buttresses + 2) * theta - bp * 0.7))
+    r = R * t * (outline(theta) + spur) * (1.0 + _radial_jag(seed, jag, theta, t))
+    y = H * v + _ring_wobble(v, wob, theta, ri, hsh(seed, 17) * TAU, hsh(seed, 19) * TAU)
+    return (r * math.cos(theta) + tilt[0] * y, y, r * math.sin(theta) + tilt[1] * y)
+
+
+def _sculpt_ridge_v2(mb, seed, L, Zhalf, H, nx=56, nose=155.0, amp_w=0.14,
+                     tilt_amp=16.0, jag_w=15.0, snow=False, snow_line=0.52,
+                     tile=220.0, tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI):
+    """Build a broad, undulating, multi-summit rock ridge along +X (0..L)
+    with full-width terraced flanks, talus slopes and per-quad triplanar UVs."""
+    ts = _ring_ts(RIDGE_PROFILE_V2, steep_sub=2, bench_sub=2)
+    xsec = []
+    for t in reversed(ts[1:]):
+        xsec.append((-1.0, t, _sample_profile(RIDGE_PROFILE_V2, t)))
+    xsec.append((0.0, 0.0, _sample_profile(RIDGE_PROFILE_V2, 0.0)))
+    for t in ts[1:]:
+        xsec.append((1.0, t, _sample_profile(RIDGE_PROFILE_V2, t)))
+
+    pts = []
+    faces = []
+    cols = []
+    for j in range(nx + 1):
+        xf = j / nx
+        x = xf * L
+        taper = _sstep(x / nose) * _sstep((L - x) / nose)
+        crest_h = (0.86 + 0.15 * math.sin(xf * math.pi * 3.0 - 0.35)
+                   + 0.06 * math.sin(xf * math.pi * 5.0 + 1.2 + seed * 0.1))
+        wscale = 0.68 + 0.32 * taper
+        zc = tilt_amp * math.sin(xf * TAU + 0.7 + seed * 0.01) * taper
+        row = []
+        for (zsign, t, prof) in xsec:
+            jag_z = (0.58 * math.sin(x * 0.028 + 2.4 * t + seed * 0.3)
+                     + 0.42 * math.sin(x * 0.017 + 0.8 * zsign + 3.1 * t + seed * 0.7))
+            jag_y = 9.0 * math.sin(x * 0.024 + 3.6 * t + seed * 0.5) * clamp(prof * 3.0)
+            y = H * taper * crest_h * prof + jag_y * taper
+            if prof < -0.02:
+                y = min(y, H * prof * (0.45 + 0.55 * taper))
+            w_mod = 1.0 + amp_w * math.sin(x * 0.013 + 2.1 + seed * 0.1 + 0.9 * zsign) * min(1.0, t * 2.5)
+            z = zc + zsign * Zhalf * t * wscale * w_mod + jag_w * jag_z * taper * min(1.0, t * 3.0)
+            row.append(len(pts))
+            pts.append((x, y, z))
+        cols.append(row)
+
+    nrows = len(xsec)
+    for j in range(nx):
+        ca = cols[j]
+        cb = cols[j + 1]
+        for i in range(nrows - 1):
+            faces.append((ca[i], ca[i + 1], cb[i + 1], cb[i]))
+
+    _emit_triplanar_faces(mb, pts, faces, H, snow=snow, snow_line=snow_line,
+                          tile=tile, tint_lo=tint_lo, tint_hi=tint_hi, seed=seed)
+
+
+def _wall_crest_h(xf):
+    """Gentle undulating cliff plateau height factor (no deep U-saddle)."""
+    return 0.95 + 0.045 * math.sin(xf * math.pi * 2.0 + 0.5) + 0.025 * math.sin(xf * math.pi * 5.0 + 1.2)
+
+
+def _wall_crest_y(xf, L, H, nose):
+    x = xf * L
+    taper = _sstep(x / nose) * _sstep((L - x) / nose)
+    return H * taper * _wall_crest_h(xf)
+
+
+def _sculpt_wall_v2(mb, seed, L, Zhalf, H, nx=42, nose=100.0, amp_w=0.08,
+                    crest_tilt=9.0, jag_w=12.0, tile=200.0,
+                    tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI):
+    """Build a thick, broad-crested cliff wall along +X (0..L) with its
+    sheer terraced face on -Z, talus toe, broad plateau top, and per-quad
+    triplanar UVs."""
+    ts = _ring_ts(WALL_PROFILE_V2, steep_sub=2, bench_sub=2)
+    xsec = [(t, _sample_profile(WALL_PROFILE_V2, t)) for t in ts]
+
+    pts = []
+    faces = []
+    cols = []
+    for j in range(nx + 1):
+        xf = j / nx
+        x = xf * L
+        taper = _sstep(x / nose) * _sstep((L - x) / nose)
+        wscale = 0.74 + 0.26 * taper
+        zc = crest_tilt * math.sin(xf * TAU + 0.5 + seed * 0.01) * taper
+        crest_h = _wall_crest_h(xf)
+        row = []
+        for (t, prof) in xsec:
+            zbase = -Zhalf + 2.0 * Zhalf * t
+            jag_z = (0.58 * math.sin(x * 0.033 + 2.6 * t + seed * 0.3)
+                     + 0.42 * math.sin(x * 0.020 + 3.8 * t + seed * 0.7))
+            jag_y = 7.0 * math.sin(x * 0.026 + 3.1 * t + seed * 0.4) * clamp(prof * 3.0)
+            y = H * taper * crest_h * prof + jag_y * taper
+            if prof < -0.02:
+                y = min(y, H * prof * (0.45 + 0.55 * taper))
+            z = (zc + zbase * wscale * (1.0 + amp_w * math.sin(x * 0.015 + 1.7 + seed))
+                 + jag_w * jag_z * taper)
+            row.append(len(pts))
+            pts.append((x, y, z))
+        cols.append(row)
+
+    nrows = len(xsec)
+    for j in range(nx):
+        ca = cols[j]
+        cb = cols[j + 1]
+        for i in range(nrows - 1):
+            faces.append((ca[i], ca[i + 1], cb[i + 1], cb[i]))
+
+    _emit_triplanar_faces(mb, pts, faces, H, snow=False, tile=tile,
+                          tint_lo=tint_lo, tint_hi=tint_hi, seed=seed)
+
+
+# ---- peak with broad shoulders, terraced strata & talus --------------------
 def build_mountain_peak():
     mb = MB()
     seed = 3011
-    R, H = 310.0, 520.0
-    amp, crag, jag = 0.17, 0.10, 0.05
-    tilt = (0.10, -0.05)
-    _polar_massif(mb, seed, R, H, PEAK_PROFILE, seg_w=72, rep=4, amp=amp, crag=crag,
-                  tilt=tilt, jag=jag, snow=False, wob=24.0)
+    R, H = 315.0, 465.0
+    amp, crag, jag = 0.16, 0.09, 0.045
+    tilt = (0.05, -0.03)
+    _sculpt_polar_massif_v2(mb, seed, R, H, PEAK_PROFILE_V2, seg_w=56,
+                            amp=amp, crag=crag, jag=jag, tilt=tilt,
+                            snow=False, wob=15.0, tile=210.0, buttresses=3)
+
+    # Integrated terraced rocky shoulder buttresses fused into the massif
+    shoulders = [
+        (0.46, 0.45, 138.0, 215.0, 128.0, 3021),
+        (0.48, 2.55, 130.0, 190.0, 122.0, 3023),
+        (0.45, 4.50, 134.0, 205.0, 124.0, 3025),
+    ]
+    for (tf, th, rx, ry, rz, sd) in shoulders:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.40, cz, rx, ry, rz, sd, H_ref=H,
+                               seg_w=14, seg_h=7, rot_y=th, terraced=True)
+
+    # Grounded talus boulders around the base toe
+    talus = [
+        (0.84, 0.15, 58.0, 36.0, 48.0, 3031), (0.86, 1.25, 52.0, 32.0, 44.0, 3033),
+        (0.82, 2.10, 62.0, 40.0, 52.0, 3035), (0.85, 3.30, 54.0, 34.0, 46.0, 3037),
+        (0.83, 4.15, 60.0, 38.0, 50.0, 3039), (0.86, 5.35, 50.0, 30.0, 42.0, 3041),
+    ]
+    for (tf, th, rx, ry, rz, sd) in talus:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.28, cz, rx, ry, rz, sd, H_ref=H,
+                               seg_w=10, seg_h=5, rot_y=th + 0.4)
 
     def sp(t, th):
-        return _surface_point(seed, R, H, PEAK_PROFILE, amp, crag, tilt, t, th, jag, 24.0)
+        return _surface_point_v2(seed, R, H, PEAK_PROFILE_V2, amp, crag, tilt, t, th, jag, 15.0, 3)
 
-    # craggy rock pinnacles breaking the tier silhouette
-    pinn = [
-        (0.085, 0.70, 26.0, 40.0, 24.0, 'rock_pale', 3101),
-        (0.105, 2.55, 22.0, 36.0, 20.0, 'rock', 3103),
-        (0.190, 4.20, 30.0, 38.0, 26.0, 'rock_pale', 3105),
-        (0.275, 1.40, 34.0, 38.0, 28.0, 'rock', 3107),
-        (0.360, 3.30, 32.0, 36.0, 26.0, 'rock_pale', 3109),
-    ]
-    for i, (t, th, rx, ry, rz, cell, sd) in enumerate(pinn):
+    for i, (t, th) in enumerate([(0.48, 0.9), (0.49, 3.1), (0.68, 1.8), (0.69, 5.0)]):
         px, y, pz = sp(t, th)
-        lo, hi = _rock_tint(i + 2, ROCK_LO, ROCK_HI, 0.14)
-        add_blob(mb, px, y + ry * 0.06, pz, rx, ry, rz, cell, seg_w=11, seg_h=6,
-                 lump=0.10, crag=0.17, seed=sd, rot_y=-th, rot_z=-0.06,
-                 col_lo=lo, col_hi=hi)
+        add_grass_tuft(mb, px, y + 1.0, pz, 4, 3051 + i * 9, 14.0, 22.0, 4.2, spread_r=3.5,
+                       col_base=(0.44, 0.68, 0.38), col_tip=(0.90, 0.98, 0.64))
 
-    # moss cushions hugging the ledges
-    cushions = [
-        (0.185, 0.4, 38.0, 12.0, 28.0, -0.44, 3111),
-        (0.185, 1.9, 34.0, 11.0, 26.0, -0.44, 3113),
-        (0.185, 3.4, 40.0, 13.0, 28.0, -0.44, 3115),
-        (0.185, 4.9, 32.0, 10.0, 24.0, -0.44, 3117),
-        (0.270, 0.6, 36.0, 11.0, 26.0, -0.40, 3121),
-        (0.270, 2.2, 34.0, 10.0, 24.0, -0.40, 3123),
-        (0.270, 3.7, 36.0, 11.0, 25.0, -0.40, 3125),
-        (0.270, 5.3, 32.0, 10.0, 23.0, -0.40, 3127),
-        (0.465, 0.8, 44.0, 11.0, 30.0, -0.30, 3131),
-        (0.465, 2.6, 40.0, 10.0, 28.0, -0.30, 3133),
-        (0.465, 4.2, 42.0, 11.0, 29.0, -0.30, 3135),
-    ]
-    for (t, th, rx, ry, rz, tl, sd) in cushions:
-        px, y, pz = sp(t, th)
-        add_moss_cushion(mb, px, y + ry * 0.25, pz, rx, ry, rz, sd,
-                         rot_y=-th, tilt=tl, seg_w=11, seg_h=5)
-    tufts = [
-        (0.185, 0.9), (0.185, 2.5), (0.185, 4.2), (0.185, 5.7),
-        (0.270, 1.3), (0.270, 3.0), (0.270, 4.6),
-        (0.470, 1.6), (0.470, 3.4), (0.500, 5.2),
-    ]
-    for i, (t, th) in enumerate(tufts):
-        px, y, pz = sp(t, th)
-        add_grass_tuft(mb, px, y + 2.0, pz, 4, 3161 + i * 9, 14.0, 26.0, 4.6, spread_r=3.0,
-                       col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-
-    # ore nuggets in the ledges
-    ore = [
-        (0.270, 0.8, 24.0, 17.0, 13.0), (0.275, 2.6, 22.0, 16.0, 12.0),
-        (0.355, 4.0, 24.0, 16.0, 12.0), (0.380, 5.4, 20.0, 14.0, 11.0),
-        (0.480, 3.3, 20.0, 15.0, 11.0), (0.500, 1.0, 18.0, 14.0, 10.0),
-    ]
     spots = []
-    for (t, th, rx, ry, rz) in ore:
+    for (t, th, rx, ry, rz) in [(0.56, 1.1, 24.0, 16.0, 14.0), (0.58, 3.6, 22.0, 15.0, 13.0),
+                                (0.72, 5.6, 22.0, 14.0, 13.0)]:
         px, y, pz = sp(t, th)
-        spots.append((px, y + ry * 0.30, pz, rx, ry, rz))
-    add_ore_nuggets(mb, spots, 3171)
+        spots.append((px, y + ry * 0.14, pz, rx, ry, rz))
+    add_ore_nuggets(mb, spots, 3061)
 
-    # crystal growths on the ledges and the summit shoulder
-    cry = [
-        (0.105, 1.1, 74.0, 12.0, -0.10, 1.10, *AMBER),
-        (0.185, 0.9, 58.0, 11.0, -0.26, 0.24, *GOLD),
-        (0.190, 2.55, 48.0, 10.0, -0.26, 2.30, *AMBER),
-        (0.275, 3.9, 46.0, 9.0, -0.24, 3.40, *PALE_CRY),
-        (0.290, 5.2, 40.0, 8.0, -0.22, 1.10, *GOLD),
-        (0.360, 0.3, 34.0, 8.0, -0.20, 4.50, *AMBER),
-    ]
-    cs = []
-    for (t, th, hh, rr, rz_, ry_, lo, hi) in cry:
-        px, y, pz = sp(t, th)
-        cs.append((px, y - 3.0, pz, hh, rr, 0.0, -th, rz_, lo, hi))
-    add_crystals(mb, cs, 3181)
-
-    foot = _peak_footprint(R, amp, crag, jag)
+    foot = 0.895 * R * _outline_max(amp, crag, jag)
     mb.meta = {'height': round(H, 1), 'footprint_r': round(foot, 1), 'foot_r': round(foot, 1)}
     return mb
 
 
-# ---- snow-capped peak (snow rings, snow caps and tongues, ice crystals) ---
+# ---- snow-capped alpine peak ----------------------------------------------
 def build_mountain_peak_snow():
     mb = MB()
-    seed = 3211
-    R, H = 320.0, 540.0
-    amp, crag, jag = 0.17, 0.10, 0.05
-    tilt = (-0.08, 0.06)
-    _polar_massif(mb, seed, R, H, PEAK_PROFILE, seg_w=72, rep=4, amp=amp, crag=crag,
-                  tilt=tilt, jag=jag, snow=True, snow_line=0.72, wob=24.0)
+    seed = 3111
+    R, H = 325.0, 490.0
+    amp, crag, jag = 0.16, 0.09, 0.045
+    tilt = (-0.05, 0.03)
+    t_lo, t_hi = (0.74, 0.78, 0.84), (0.96, 0.98, 1.0)
+    _sculpt_polar_massif_v2(mb, seed, R, H, PEAK_PROFILE_V2, seg_w=56,
+                            amp=amp, crag=crag, jag=jag, tilt=tilt,
+                            snow=True, snow_line=0.48, wob=16.0, tile=210.0,
+                            buttresses=3, tint_lo=t_lo, tint_hi=t_hi)
+
+    shoulders = [
+        (0.46, 0.75, 142.0, 230.0, 130.0, 3121),
+        (0.48, 2.85, 134.0, 205.0, 124.0, 3123),
+        (0.45, 4.85, 136.0, 215.0, 126.0, 3125),
+    ]
+    for (tf, th, rx, ry, rz, sd) in shoulders:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.40, cz, rx, ry, rz, sd, H_ref=H,
+                               snow=True, snow_line=0.48, seg_w=14, seg_h=7, rot_y=th,
+                               terraced=True, tint_lo=t_lo, tint_hi=t_hi)
+
+    talus = [
+        (0.84, 0.25, 60.0, 38.0, 50.0, 3131), (0.86, 1.55, 54.0, 34.0, 46.0, 3133),
+        (0.83, 2.40, 62.0, 40.0, 52.0, 3135), (0.85, 3.70, 56.0, 35.0, 48.0, 3137),
+        (0.83, 4.55, 60.0, 38.0, 50.0, 3139), (0.86, 5.75, 52.0, 32.0, 44.0, 3141),
+    ]
+    for (tf, th, rx, ry, rz, sd) in talus:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.28, cz, rx, ry, rz, sd, H_ref=H,
+                               snow=True, snow_line=0.48, seg_w=10, seg_h=5, rot_y=th + 0.5,
+                               tint_lo=t_lo, tint_hi=t_hi)
 
     def sp(t, th):
-        return _surface_point(seed, R, H, PEAK_PROFILE, amp, crag, tilt, t, th, jag, 24.0)
+        return _surface_point_v2(seed, R, H, PEAK_PROFILE_V2, amp, crag, tilt, t, th, jag, 16.0, 3)
 
-    # snow cap crowning the summit dome
-    add_snow_cap(mb, tilt[0] * H * 0.96, H * 0.975, tilt[1] * H * 0.96, 34.0, 15.0, 32.0, 3221,
-                 tilt=-0.04, seg_w=14, seg_h=6)
-    add_snow_cap(mb, tilt[0] * H * 0.93 + 20.0, H * 0.945, tilt[1] * H * 0.93 + 9.0, 28.0, 12.0, 24.0, 3223,
-                 tilt=-0.20, rot_y=-0.7, seg_w=12, seg_h=5)
-    add_snow_cap(mb, tilt[0] * H * 0.93 - 18.0, H * 0.947, tilt[1] * H * 0.93 - 11.0, 26.0, 11.0, 22.0, 3225,
-                 tilt=-0.22, rot_y=-2.6, seg_w=12, seg_h=5)
-
-    # snow tongues lying along the upper ledges (tilt follows the bench slope)
-    tongues = [
-        (0.178, 0.6, 26.0, 11.0, 22.0, 3231),
-        (0.178, 1.9, 24.0, 10.0, 20.0, 3233),
-        (0.178, 3.3, 25.0, 10.0, 21.0, 3235),
-        (0.178, 4.8, 23.0, 9.0, 19.0, 3237),
-        (0.255, 1.1, 24.0, 9.0, 18.0, 3241),
-        (0.255, 2.6, 22.0, 8.0, 16.0, 3243),
-        (0.255, 4.1, 23.0, 8.0, 17.0, 3245),
-        (0.255, 5.5, 20.0, 8.0, 15.0, 3247),
-    ]
-    for i, (t, th, rx, ry, rz, sd) in enumerate(tongues):
-        px, y, pz = sp(t, th)
-        tl = -0.62 if t < 0.2 else -0.52
-        add_snow_cap(mb, px, y + ry * 0.16, pz, rx, ry, rz, sd,
-                     tilt=tl, rot_y=-th, seg_w=12, seg_h=5)
-
-    # bare rock crags breaking through the snow on the upper cliff
-    crags = [
-        (0.138, 0.6, 25.0, 28.0, 23.0, 3251),
-        (0.142, 2.3, 23.0, 26.0, 21.0, 3253),
-        (0.140, 4.4, 24.0, 27.0, 22.0, 3255),
-    ]
-    for i, (t, th, rx, ry, rz, sd) in enumerate(crags):
-        px, y, pz = sp(t, th)
-        lo, hi = _rock_tint(i + 3, DARK_LO, DARK_HI, 0.12)
-        add_blob(mb, px, y + ry * 0.16, pz, rx, ry, rz, 'rock_pale', seg_w=10, seg_h=5,
-                 lump=0.10, crag=0.16, seed=sd, rot_y=-th, rot_z=-0.10, col_lo=lo, col_hi=hi)
-
-    # mossy talus cushions and hardy grass low on the slope
-    cushions = [
-        (0.355, 0.8, 38.0, 11.0, 26.0, 3261),
-        (0.355, 2.4, 36.0, 10.0, 25.0, 3263),
-        (0.355, 4.0, 38.0, 11.0, 26.0, 3265),
-        (0.465, 5.5, 42.0, 10.0, 28.0, 3267),
-        (0.470, 1.6, 40.0, 10.0, 27.0, 3269),
-    ]
-    for (t, th, rx, ry, rz, sd) in cushions:
-        px, y, pz = sp(t, th)
-        tl = -0.36 if t < 0.4 else -0.30
-        add_moss_cushion(mb, px, y + ry * 0.26, pz, rx, ry, rz, sd,
-                         rot_y=-th, tilt=tl, seg_w=11, seg_h=5)
-    tufts = [(0.355, 1.4), (0.355, 3.2), (0.355, 4.8), (0.470, 0.4), (0.480, 2.8)]
-    for i, (t, th) in enumerate(tufts):
-        px, y, pz = sp(t, th)
-        add_grass_tuft(mb, px, y + 2.0, pz, 4, 3271 + i * 9, 14.0, 24.0, 4.4, spread_r=3.0,
-                       col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-
-    # ice crystals on the snowy ledges, a couple of warm crystals low down
-    cry = [
-        (0.180, 0.9, 60.0, 11.0, -0.26, 0.30, *ICE_BLUE),
-        (0.180, 2.6, 52.0, 10.0, -0.24, 2.20, *ICE_BLUE),
-        (0.182, 4.3, 46.0, 9.0, -0.22, 3.70, *ICE_BLUE),
-        (0.260, 1.2, 44.0, 9.0, -0.22, 4.60, *PALE_CRY),
-        (0.262, 3.3, 40.0, 8.0, -0.20, 1.50, *ICE_BLUE),
-        (0.360, 5.1, 36.0, 8.0, -0.20, 2.90, *AMBER),
-    ]
     cs = []
-    for (t, th, hh, rr, rz_, ry_, lo, hi) in cry:
+    for (t, th, hh, rr, rz_, lo, hi) in [
+        (0.46, 1.2, 34.0, 8.0, -0.25, *ICE_BLUE),
+        (0.48, 3.8, 30.0, 7.5, -0.22, *SKY),
+    ]:
         px, y, pz = sp(t, th)
         cs.append((px, y - 3.0, pz, hh, rr, 0.0, -th, rz_, lo, hi))
-    add_crystals(mb, cs, 3281)
+    add_crystals(mb, cs, 3151, cell='ice')
 
-    foot = _peak_footprint(R, amp, crag, jag)
+    foot = 0.895 * R * _outline_max(amp, crag, jag)
     mb.meta = {'height': round(H, 1), 'footprint_r': round(foot, 1), 'foot_r': round(foot, 1), 'snow': True}
     return mb
 
 
-# ---- ridge strip (long craggy spine with noses tapering to the terrain) ---
-def _ridge_strip(mb, seed, L, Zhalf, H, nx=40, rep=4, nose=130.0, amp_w=0.10,
-                 tilt_amp=14.0, jag_w=10.0, snow=False, snow_line=0.72,
-                 tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI, tile=240.0):
-    sec_len = L / rep
-
-    def x_params(x):
-        taper = _sstep(x / nose) * _sstep((L - x) / nose)
-        wscale = 0.55 + 0.45 * taper
-        zc = tilt_amp * math.sin(x * 0.0105 + 1.3 + seed * 0.02) * taper
-        crest_h = 1.0 + 0.06 * math.sin(x * 0.021 + 2.1) + 0.04 * math.sin(x * 0.047 + 0.4)
-        return taper, wscale, zc, crest_h
-
-    # One continuous column list: each section's closing column (u = 1, its
-    # cell) sits coincident with the next section's opening column (u = 0, its
-    # cell) so the cell switch happens across degenerate quads and never
-    # interpolates UVs across atlas cells at a section seam.
-    cols_all = []
-    nrows = 0
-    for k in range(rep):
-        pr = _profile_rows(RIDGE_PROFILE, Zhalf, H, tile, snow, snow_line, seed, sec=k)
-        rows = []
-        for t, prof, uv, cell in reversed(pr):
-            rows.append((-1, prof, t, uv, cell))
-        for t, prof, uv, cell in pr[1:]:
-            rows.append((1, prof, t, uv, cell))
-        nrows = len(rows)
-        for j in range(nx + 1):
-            x = k * sec_len + (j / nx) * sec_len
-            u = j / nx
-            taper, wscale, zc, crest_h = x_params(x)
-            row = []
-            for ri, (zsign, prof, t, uv, cell) in enumerate(rows):
-                jag_z = (0.60 * math.sin(x * 0.045 + 1.9 * t + seed * 0.3)
-                         + 0.40 * math.sin(x * 0.027 + 0.4 * zsign + 2.7 * t + seed * 0.7))
-                jag_y = 0.55 * math.sin(x * 0.031 + 3.3 * t + seed * 0.5)
-                y = H * taper * crest_h * prof + jag_y * taper * min(1.0, t * 4.0)
-                z = (zc + zsign * Zhalf * t * wscale
-                     * (1.0 + amp_w * math.sin(x * 0.016 + 3.7 + seed) * min(1.0, t * 3.0))
-                     + jag_w * jag_z * taper)
-                n = 0.5 + 0.5 * math.sin(x * 0.021 + 1.3 * t + seed * 0.1 + zsign * 0.6)
-                f = clamp(prof)
-                if cell == 'snow':
-                    col = lerp3(SNOW_TINT_LO, (1.0, 1.0, 1.0), clamp(0.30 + 0.60 * f + 0.16 * (n - 0.5)))
-                elif cell in ('rock_dark', 'strata', 'shale'):
-                    col = lerp3(tint_lo, tint_hi, clamp(0.10 + 0.78 * taper * crest_h + 0.16 * (n - 0.5)))
-                elif cell in ('moss', 'turf'):
-                    col = lerp3(tint_lo, (0.94, 0.98, 0.72), clamp(0.18 + 0.72 * taper * crest_h + 0.14 * (n - 0.5)))
-                else:
-                    col = lerp3(tint_lo, tint_hi, clamp(0.16 + 0.76 * taper * crest_h + 0.16 * (n - 0.5)))
-                idx = mb.vert(x, y, z, cell_uv(cell, u, uv), col)
-                row.append(idx)
-            cols_all.append(row)
-
-    for j in range(len(cols_all) - 1):
-        ca = cols_all[j]
-        cb = cols_all[j + 1]
-        for i in range(nrows - 1):
-            a = ca[i]
-            b = cb[i]
-            c = ca[i + 1]
-            d = cb[i + 1]
-            mb.tri(a, c, b)
-            mb.tri(b, c, d)
-
-
-def _ridge_footprint(Zhalf, amp_w):
-    return RIDGE_T_FOOT * Zhalf * (1.0 + amp_w)
-
-
-def _ridge_y(t, H=360.0):
-    return H * _sample_profile(RIDGE_PROFILE, t)
-
-
+# ---- mountain ridge (broad terraced range segment along +X 0..960) --------
 def build_mountain_ridge():
     mb = MB()
     seed = 3311
-    L, Zhalf, H = 960.0, 200.0, 360.0
-    amp_w = 0.10
-    _ridge_strip(mb, seed, L, Zhalf, H, nx=40, rep=4, nose=130.0, amp_w=amp_w, tilt_amp=14.0, snow=False)
+    L, Zhalf, H = 960.0, 230.0, 355.0
+    amp_w = 0.14
+    _sculpt_ridge_v2(mb, seed, L, Zhalf, H, nx=56, nose=155.0, amp_w=amp_w,
+                     tilt_amp=16.0, jag_w=15.0, snow=False, tile=220.0)
 
-    # moss cushions along the crest cap and shoulder ledge
-    crest = [(0.24, 0.04, 36.0, 10.0, 18.0, 0.0, 3411), (0.45, -0.05, 38.0, 10.0, 19.0, 0.0, 3413),
-             (0.66, 0.03, 34.0, 9.0, 17.0, 0.0, 3415), (0.82, -0.03, 30.0, 9.0, 16.0, 0.0, 3417)]
-    for (xf, zf, rx, ry, rz, tl, sd) in crest:
-        x = L * xf
-        add_moss_cushion(mb, x, H * 0.98 + ry * 0.25, zf * Zhalf, rx, ry, rz, sd,
-                         tilt=tl, seg_w=11, seg_h=5)
-    shoulders = [(0.28, 1.0, 0.1425, 34.0, 9.0, 18.0, 3421), (0.50, -1.0, 0.1425, 32.0, 9.0, 17.0, 3423),
-                 (0.72, 1.0, 0.1425, 30.0, 8.0, 16.0, 3425), (0.86, -1.0, 0.1425, 28.0, 8.0, 15.0, 3427),
-                 (0.34, 1.0, 0.55, 40.0, 9.0, 22.0, 3431), (0.60, -1.0, 0.55, 38.0, 9.0, 21.0, 3433)]
-    for (xf, zs, t, rx, ry, rz, sd) in shoulders:
-        x = L * xf
-        y = _ridge_y(t)
-        z = zs * Zhalf * t
-        tl = -0.55 if t < 0.3 else -0.26
-        add_moss_cushion(mb, x, y + ry * 0.25, z, rx, ry, rz, sd,
-                         tilt=tl, rot_y=(0.0 if zs > 0 else math.pi), seg_w=11, seg_h=5)
-    # grass tufts along the crest and shoulder ledges
-    tufts = [(0.27, 0.06), (0.40, -0.05), (0.55, 0.04), (0.70, -0.04), (0.85, 0.03),
-             (0.30, -0.1425), (0.52, 0.1425), (0.74, -0.1425)]
-    for i, (xf, zf) in enumerate(tufts):
-        x = L * xf
-        if abs(zf) < 0.1:
-            add_grass_tuft(mb, x, H * 0.95 + 2.0, zf * Zhalf, 4, 3441 + i * 9, 14.0, 25.0, 4.6,
-                           spread_r=3.0, col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-        else:
-            add_grass_tuft(mb, x, _ridge_y(abs(zf)) + 2.0, zf * Zhalf, 4, 3441 + i * 9, 13.0, 23.0, 4.4,
-                           spread_r=2.8, col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-    # ore nuggets embedded on the flank ledges
-    ore = [(0.30, 1.0, 0.19, 24.0, 18.0, 13.0), (0.44, -1.0, 0.19, 22.0, 17.0, 12.0),
-           (0.58, 1.0, 0.31, 24.0, 17.0, 12.0), (0.72, -1.0, 0.31, 20.0, 15.0, 11.0),
-           (0.38, -1.0, 0.46, 22.0, 16.0, 12.0), (0.80, 1.0, 0.46, 20.0, 15.0, 11.0)]
-    spots = []
-    for (xf, zs, t, rx, ry, rz) in ore:
-        x = L * xf
-        y = _ridge_y(t)
-        z = zs * (Zhalf * t + 5.0)
-        spots.append((x, y + ry * 0.20, z, rx, ry, rz))
-    add_ore_nuggets(mb, spots, 3451)
-    # crystals poking from the shoulders and crest
-    cry = [(0.33, 1.0, 0.12, 64.0, 11.0, -0.28, 0.24, *AMBER),
-           (0.52, -1.0, 0.12, 56.0, 10.0, -0.28, 2.30, *GOLD),
-           (0.69, 1.0, 0.12, 50.0, 9.0, -0.26, 3.40, *PALE_CRY),
-           (0.42, 1.0, 0.25, 42.0, 9.0, -0.30, 1.10, *AMBER),
-           (0.78, -1.0, 0.25, 40.0, 8.0, -0.28, 4.60, *GOLD),
-           (0.60, 0.0, 0.03, 46.0, 8.0, 0.0, 0.0, *AMBER)]
-    cs = []
-    for (xf, zs, t, hh, rr, rz_, ry_, lo, hi) in cry:
-        x = L * xf
-        if t < 0.05:
-            cs.append((x, H * 0.96, 0.0, hh, rr, 0.0, 0.0, rz_, lo, hi))
-        else:
-            y = _ridge_y(t)
-            z = zs * Zhalf * t
-            ryv = (math.pi / 2 if zs < 0 else -math.pi / 2) if zs != 0 else 0.0
-            cs.append((x, y - 3.0, z, hh, rr, 0.0, ryv, rz_, lo, hi))
-    add_crystals(mb, cs, 3461)
+    buttresses = [
+        (0.22, -130.0, 102.0, 152.0, 88.0, 3321),
+        (0.48,  134.0, 110.0, 162.0, 92.0, 3323),
+        (0.68, -132.0, 104.0, 148.0, 88.0, 3325),
+        (0.80,  124.0, 94.0, 136.0, 82.0, 3327),
+    ]
+    for (xf, zc, rx, ry, rz, sd) in buttresses:
+        _add_triplanar_boulder(mb, L * xf, ry * 0.36, zc, rx, ry, rz, sd, H_ref=H,
+                               seg_w=12, seg_h=6, rot_y=0.3 * (sd % 5), terraced=True)
 
-    foot = _ridge_footprint(Zhalf, amp_w)
+    talus = [
+        (0.12, -168.0, 48.0, 28.0, 40.0, 3331), (0.34, -188.0, 56.0, 34.0, 46.0, 3333),
+        (0.58, -185.0, 52.0, 32.0, 44.0, 3335), (0.86, -158.0, 46.0, 28.0, 38.0, 3337),
+        (0.18,  175.0, 50.0, 30.0, 42.0, 3339), (0.38,  190.0, 54.0, 32.0, 46.0, 3341),
+        (0.66,  186.0, 52.0, 32.0, 44.0, 3343), (0.88,  160.0, 46.0, 26.0, 38.0, 3345),
+    ]
+    for (xf, zc, rx, ry, rz, sd) in talus:
+        _add_triplanar_boulder(mb, L * xf, ry * 0.25, zc, rx, ry, rz, sd, H_ref=H,
+                               seg_w=10, seg_h=5, rot_y=0.6 * (sd % 7))
+
+    foot = 0.900 * Zhalf * (1.0 + amp_w)
     mb.meta = {'length': round(L, 1), 'height': round(H, 1), 'width': round(2 * Zhalf, 1),
                'footprint_r': round(foot, 1), 'foot_r': round(foot, 1)}
     return mb
 
 
+# ---- snow-capped mountain ridge -------------------------------------------
 def build_mountain_ridge_snow():
     mb = MB()
-    seed = 3511
-    L, Zhalf, H = 960.0, 200.0, 380.0
-    amp_w = 0.10
-    _ridge_strip(mb, seed, L, Zhalf, H, nx=40, rep=4, nose=130.0, amp_w=amp_w, tilt_amp=14.0,
-                 snow=True, snow_line=0.72)
+    seed = 3411
+    L, Zhalf, H = 960.0, 230.0, 375.0
+    amp_w = 0.14
+    t_lo, t_hi = (0.74, 0.78, 0.84), (0.96, 0.98, 1.0)
+    _sculpt_ridge_v2(mb, seed, L, Zhalf, H, nx=56, nose=155.0, amp_w=amp_w,
+                     tilt_amp=16.0, jag_w=15.0, snow=True, snow_line=0.50,
+                     tile=220.0, tint_lo=t_lo, tint_hi=t_hi)
 
-    # broad snow caps along the crest line
-    caps = [(0.26, 106.0, 16.0, 24.0, 0.0, 3521), (0.50, 120.0, 17.0, 25.0, 5.0, 3523),
-            (0.74, 104.0, 15.0, 23.0, -4.0, 3525)]
-    for (xf, rx, ry, rz, dz, sd) in caps:
-        x = L * xf
-        add_snow_cap(mb, x, H * 0.985, dz, rx, ry, rz, sd, tilt=0.0, seg_w=14, seg_h=6)
-    # snow tongues spilling off the shoulder ledge
-    tongues = [(0.22, 1.0, 0.1425, 44.0, 13.0, 24.0, 3531), (0.36, -1.0, 0.1425, 40.0, 12.0, 22.0, 3533),
-               (0.50, 1.0, 0.1425, 42.0, 12.0, 23.0, 3535), (0.64, -1.0, 0.1425, 38.0, 11.0, 21.0, 3537),
-               (0.78, 1.0, 0.1425, 36.0, 11.0, 20.0, 3539), (0.88, -1.0, 0.1425, 34.0, 10.0, 19.0, 3541)]
-    for (xf, zs, t, rx, ry, rz, sd) in tongues:
-        x = L * xf
-        y = _ridge_y(t, H)
-        z = zs * Zhalf * t
-        add_snow_cap(mb, x, y + ry * 0.16, z, rx, ry, rz, sd,
-                     tilt=-0.60, rot_y=(math.pi / 2 if zs < 0 else -math.pi / 2), seg_w=12, seg_h=5)
-    # bare rock crags breaking through the snow
-    crags = [(0.40, 0.0, 44.0, 30.0, 20.0, 3551), (0.66, 0.0, 38.0, 28.0, 18.0, 3553)]
-    for i, (xf, dz, rx, ry, rz, sd) in enumerate(crags):
-        x = L * xf
-        lo, hi = _rock_tint(i + 5, DARK_LO, DARK_HI, 0.12)
-        add_blob(mb, x, H * 0.95, dz, rx, ry, rz, 'rock_pale', seg_w=10, seg_h=5,
-                 lump=0.10, crag=0.16, seed=sd, col_lo=lo, col_hi=hi)
+    buttresses = [
+        (0.24, -132.0, 102.0, 158.0, 88.0, 3421),
+        (0.50,  136.0, 112.0, 168.0, 94.0, 3423),
+        (0.70, -130.0, 104.0, 154.0, 88.0, 3425),
+        (0.82,  122.0, 94.0, 140.0, 82.0, 3427),
+    ]
+    for (xf, zc, rx, ry, rz, sd) in buttresses:
+        _add_triplanar_boulder(mb, L * xf, ry * 0.36, zc, rx, ry, rz, sd, H_ref=H,
+                               snow=True, snow_line=0.50, seg_w=12, seg_h=6,
+                               rot_y=0.3 * (sd % 5), terraced=True, tint_lo=t_lo, tint_hi=t_hi)
 
-    # mossy talus cushions and grass low on the slopes
-    cush = [(0.24, 1.0, 0.55, 40.0, 10.0, 22.0, 3561), (0.46, -1.0, 0.55, 38.0, 10.0, 21.0, 3563),
-            (0.68, 1.0, 0.55, 36.0, 9.0, 20.0, 3565), (0.84, -1.0, 0.55, 34.0, 9.0, 19.0, 3567)]
-    for (xf, zs, t, rx, ry, rz, sd) in cush:
-        x = L * xf
-        y = _ridge_y(t, H)
-        z = zs * Zhalf * t
-        add_moss_cushion(mb, x, y + ry * 0.25, z, rx, ry, rz, sd,
-                         tilt=-0.26, rot_y=(math.pi / 2 if zs < 0 else -math.pi / 2), seg_w=11, seg_h=5)
-    tufts = [(0.30, 1.0, 0.55), (0.44, -1.0, 0.55), (0.58, 1.0, 0.55), (0.72, -1.0, 0.55), (0.84, 1.0, 0.55)]
-    for i, (xf, zs, t) in enumerate(tufts):
-        x = L * xf
-        add_grass_tuft(mb, x, _ridge_y(t, H) + 2.0, zs * Zhalf * t, 4, 3571 + i * 9, 14.0, 24.0, 4.4,
-                       spread_r=3.0, col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-    # ice crystals on the shoulders
-    cry = [(0.38, 1.0, 0.155, 60.0, 10.0, -0.32, *ICE_BLUE),
-           (0.58, -1.0, 0.155, 54.0, 10.0, -0.32, *ICE_BLUE),
-           (0.76, 1.0, 0.155, 46.0, 9.0, -0.30, *ICE_BLUE),
-           (0.50, 1.0, 0.30, 40.0, 8.0, -0.30, *PALE_CRY)]
-    cs = []
-    for (xf, zs, t, hh, rr, rz_, lo, hi) in cry:
-        x = L * xf
-        y = _ridge_y(t, H)
-        z = zs * Zhalf * t
-        cs.append((x, y - 3.0, z, hh, rr, 0.0, (math.pi / 2 if zs < 0 else -math.pi / 2), rz_, lo, hi))
-    add_crystals(mb, cs, 3581)
+    talus = [
+        (0.14, -170.0, 48.0, 28.0, 40.0, 3431), (0.36, -188.0, 56.0, 34.0, 46.0, 3433),
+        (0.60, -184.0, 52.0, 32.0, 44.0, 3435), (0.86, -158.0, 46.0, 28.0, 38.0, 3437),
+        (0.20,  176.0, 50.0, 30.0, 42.0, 3439), (0.40,  190.0, 54.0, 32.0, 46.0, 3441),
+        (0.66,  186.0, 52.0, 32.0, 44.0, 3443), (0.88,  160.0, 46.0, 26.0, 38.0, 3445),
+    ]
+    for (xf, zc, rx, ry, rz, sd) in talus:
+        _add_triplanar_boulder(mb, L * xf, ry * 0.25, zc, rx, ry, rz, sd, H_ref=H,
+                               snow=True, snow_line=0.50, seg_w=10, seg_h=5,
+                               rot_y=0.6 * (sd % 7), tint_lo=t_lo, tint_hi=t_hi)
 
-    foot = _ridge_footprint(Zhalf, amp_w)
+    foot = 0.900 * Zhalf * (1.0 + amp_w)
     mb.meta = {'length': round(L, 1), 'height': round(H, 1), 'width': round(2 * Zhalf, 1),
                'footprint_r': round(foot, 1), 'foot_r': round(foot, 1), 'snow': True}
     return mb
 
 
-# ---- tiered cliff wall (sheer road-facing face, crest ledge, back slope) ---
-def _wall_strip(mb, seed, L, Zhalf, H, nx=36, rep=2, nose=70.0, amp_w=0.05,
-                crest_tilt=6.0, jag_w=9.0, tint_lo=ROCK_TINT_LO, tint_hi=ROCK_TINT_HI,
-                tile=240.0):
-    sec_len = L / rep
-
-    def x_params(x):
-        taper = _sstep(x / nose) * _sstep((L - x) / nose)
-        wscale = 0.62 + 0.38 * taper
-        zc = crest_tilt * math.sin(x * 0.012 + 0.5 + seed * 0.01) * taper
-        crest_h = 1.0 + 0.05 * math.sin(x * 0.019 + 2.4) + 0.03 * math.sin(x * 0.043 + 0.8)
-        return taper, wscale, zc, crest_h
-
-    grid = []
-    for k in range(rep):
-        pr = _profile_rows(WALL_PROFILE, 2.0 * Zhalf, H, tile, False, 0.72, seed, sec=k)
-        rows = [(prof, t, uv, cell) for (t, prof, uv, cell) in pr]
-        cols = []
-        for j in range(nx + 1):
-            x = k * sec_len + (j / nx) * sec_len
-            u = j / nx
-            taper, wscale, zc, crest_h = x_params(x)
-            row = []
-            for ri, (prof, t, uv, cell) in enumerate(rows):
-                zbase = -Zhalf + 2.0 * Zhalf * t
-                jag_z = (0.58 * math.sin(x * 0.047 + 2.1 * t + seed * 0.3)
-                         + 0.42 * math.sin(x * 0.029 + 3.4 * t + seed * 0.7))
-                jag_y = 0.5 * math.sin(x * 0.033 + 2.7 * t + seed * 0.4)
-                y = H * taper * crest_h * prof + jag_y * taper * min(1.0, t * 4.0)
-                z = (zc + zbase * wscale * (1.0 + amp_w * math.sin(x * 0.015 + 1.7 + seed) * min(1.0, t * 4.0))
-                     + jag_w * jag_z * taper)
-                n = 0.5 + 0.5 * math.sin(x * 0.019 + 1.1 * t + seed * 0.1)
-                if cell in ('rock_dark', 'strata', 'shale'):
-                    col = lerp3(tint_lo, tint_hi, clamp(0.08 + 0.78 * taper * crest_h * clamp(prof) + 0.14 * (n - 0.5)))
-                elif cell in ('moss', 'turf'):
-                    col = lerp3(tint_lo, (0.94, 0.98, 0.72), clamp(0.16 + 0.72 * taper * crest_h * clamp(prof) + 0.12 * (n - 0.5)))
-                else:
-                    col = lerp3(tint_lo, tint_hi, clamp(0.14 + 0.80 * taper * crest_h * clamp(prof) + 0.14 * (n - 0.5)))
-                idx = mb.vert(x, y, z, cell_uv(cell, u, uv), col)
-                row.append(idx)
-            cols.append(row)
-        grid.append((cols, rows))
-
-    for cols, rows in grid:
-        for j in range(nx):
-            for i in range(len(rows) - 1):
-                a = cols[j][i]
-                b = cols[j + 1][i]
-                c = cols[j][i + 1]
-                d = cols[j + 1][i + 1]
-                mb.tri(a, c, b)
-                mb.tri(b, c, d)
-
-
-def _wall_foot(Zhalf):
-    return abs(-Zhalf + 2.0 * Zhalf * WALL_T_FOOT)
-
-
-def _wall_y(t, H):
-    return H * _sample_profile(WALL_PROFILE, t)
-
-
-def _wall_z(t, Zhalf):
-    return -Zhalf + 2.0 * Zhalf * t
-
-
+# ---- cliff wall (thick, terraced rock massif along +X 0..480) -------------
 def build_cliff_wall():
     mb = MB()
     seed = 3611
-    L, Zhalf, H = 480.0, 110.0, 420.0
-    _wall_strip(mb, seed, L, Zhalf, H, nx=36, rep=2, nose=70.0, amp_w=0.05, crest_tilt=6.0)
+    L, Zhalf, H, nose = 480.0, 145.0, 385.0, 100.0
+    _sculpt_wall_v2(mb, seed, L, Zhalf, H, nx=42, nose=nose, amp_w=0.08,
+                    crest_tilt=8.0, jag_w=12.0, tile=200.0)
 
-    # moss cushions along the crest ledge
-    crest = [(0.30, 0.37, 34.0, 10.0, 18.0, 3621), (0.52, 0.46, 38.0, 10.0, 18.0, 3623),
-             (0.74, 0.40, 32.0, 9.0, 16.0, 3625)]
-    for (xf, t, rx, ry, rz, sd) in crest:
-        x = L * xf
-        add_moss_cushion(mb, x, _wall_y(t, H) + ry * 0.22, _wall_z(t, Zhalf), rx, ry, rz, sd,
-                         tilt=0.0, seg_w=11, seg_h=5)
-    # grass tufts on the crest ledge
-    for i, (xf, zt) in enumerate([(0.26, -0.02), (0.42, 0.03), (0.58, -0.01), (0.76, 0.04)]):
-        x = L * xf
-        add_grass_tuft(mb, x, H + 2.0, zt * Zhalf, 4, 3641 + i * 9, 15.0, 26.0, 4.6, spread_r=3.0,
-                       col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-    # ore seams embedded in the front face
-    ore = [(0.28, 0.195, 22.0, 17.0, 14.0), (0.44, 0.170, 22.0, 16.0, 13.0),
-           (0.62, 0.215, 20.0, 15.0, 12.0), (0.80, 0.185, 18.0, 14.0, 12.0)]
-    spots = []
-    for (xf, t, rx, ry, rz) in ore:
-        x = L * xf
-        spots.append((x, _wall_y(t, H) + ry * 0.12, _wall_z(t, Zhalf) - 5.0, rx, ry, rz))
+    boulders = [
+        (0.08, -76.0, 62.0, 66.0, 56.0, 3621),
+        (0.92, -72.0, 62.0, 64.0, 56.0, 3623),
+        (0.28, -114.0, 52.0, 34.0, 44.0, 3625),
+        (0.54, -118.0, 58.0, 38.0, 48.0, 3627),
+        (0.76, -110.0, 50.0, 32.0, 42.0, 3629),
+    ]
+    for (xf, zc, rx, ry, rz, sd) in boulders:
+        _add_triplanar_boulder(mb, L * xf, ry * 0.30, zc, rx, ry, rz, sd, H_ref=H,
+                               seg_w=10, seg_h=5, rot_y=0.5 * (sd % 6))
+
+    # Grass tufts planted directly on the crest plateau surface
+    for i, (xf, zt) in enumerate([(0.30, 0.08), (0.48, 0.12), (0.66, 0.10)]):
+        cy = _wall_crest_y(xf, L, H, nose)
+        add_grass_tuft(mb, L * xf, cy - 2.0, zt * Zhalf, 4, 3641 + i * 9, 14.0, 22.0, 4.2,
+                       spread_r=3.5, col_base=(0.44, 0.68, 0.38), col_tip=(0.90, 0.98, 0.64))
+
+    spots = [
+        (L * 0.32, H * 0.56, -Zhalf * 0.32, 22.0, 15.0, 13.0),
+        (L * 0.62, H * 0.54, -Zhalf * 0.34, 22.0, 15.0, 13.0),
+    ]
     add_ore_nuggets(mb, spots, 3651)
-    # crystals on the crest and shoulder
-    cry = [(0.36, 0.385, 60.0, 11.0, -0.20, 0.30, *AMBER),
-           (0.56, 0.415, 52.0, 10.0, -0.18, 2.20, *GOLD),
-           (0.70, 0.300, 42.0, 9.0, -0.30, 1.40, *PALE_CRY),
-           (0.84, 0.370, 38.0, 8.0, -0.20, 3.60, *AMBER)]
-    cs = []
-    for (xf, t, hh, rr, rz_, ry_, lo, hi) in cry:
-        x = L * xf
-        cs.append((x, _wall_y(t, H) - 3.0, _wall_z(t, Zhalf), hh, rr, 0.0, ry_, rz_, lo, hi))
-    add_crystals(mb, cs, 3661)
 
-    foot = _wall_foot(Zhalf)
+    foot = abs(-Zhalf + 2.0 * Zhalf * 0.090)
     mb.meta = {'length': round(L, 1), 'height': round(H, 1), 'width': round(2 * Zhalf, 1),
                'footprint_r': round(Zhalf, 1), 'foot_r': round(foot, 1), 'depth': round(2 * Zhalf, 1)}
     return mb
 
 
+# ---- tall cliff wall (along +X 0..540) ------------------------------------
 def build_cliff_wall_tall():
     mb = MB()
     seed = 3711
-    L, Zhalf, H = 540.0, 130.0, 560.0
-    _wall_strip(mb, seed, L, Zhalf, H, nx=36, rep=3, nose=80.0, amp_w=0.05, crest_tilt=7.0)
+    L, Zhalf, H, nose = 540.0, 170.0, 505.0, 112.0
+    _sculpt_wall_v2(mb, seed, L, Zhalf, H, nx=44, nose=nose, amp_w=0.08,
+                    crest_tilt=10.0, jag_w=14.0, tile=210.0)
 
-    crest = [(0.30, 0.37, 38.0, 11.0, 20.0, 3721), (0.52, 0.46, 42.0, 11.0, 20.0, 3723),
-             (0.74, 0.40, 36.0, 10.0, 18.0, 3725)]
-    for (xf, t, rx, ry, rz, sd) in crest:
-        x = L * xf
-        add_moss_cushion(mb, x, _wall_y(t, H) + ry * 0.22, _wall_z(t, Zhalf), rx, ry, rz, sd,
-                         tilt=0.0, seg_w=11, seg_h=5)
-    for i, (xf, zt) in enumerate([(0.26, -0.02), (0.42, 0.03), (0.58, -0.01), (0.78, 0.04)]):
-        x = L * xf
-        add_grass_tuft(mb, x, H + 2.0, zt * Zhalf, 4, 3741 + i * 9, 15.0, 26.0, 4.6, spread_r=3.0,
-                       col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-    ore = [(0.26, 0.195, 24.0, 19.0, 15.0), (0.44, 0.165, 24.0, 18.0, 14.0),
-           (0.62, 0.215, 22.0, 17.0, 13.0), (0.80, 0.185, 20.0, 16.0, 12.0)]
-    spots = []
-    for (xf, t, rx, ry, rz) in ore:
-        x = L * xf
-        spots.append((x, _wall_y(t, H) + ry * 0.12, _wall_z(t, Zhalf) - 5.0, rx, ry, rz))
+    boulders = [
+        (0.08, -86.0, 72.0, 82.0, 64.0, 3721),
+        (0.92, -82.0, 72.0, 78.0, 64.0, 3723),
+        (0.26, -134.0, 58.0, 40.0, 50.0, 3725),
+        (0.52, -140.0, 66.0, 44.0, 54.0, 3727),
+        (0.76, -130.0, 56.0, 38.0, 48.0, 3729),
+    ]
+    for (xf, zc, rx, ry, rz, sd) in boulders:
+        _add_triplanar_boulder(mb, L * xf, ry * 0.30, zc, rx, ry, rz, sd, H_ref=H,
+                               seg_w=10, seg_h=5, rot_y=0.5 * (sd % 6))
+
+    for i, (xf, zt) in enumerate([(0.30, 0.08), (0.48, 0.12), (0.66, 0.10)]):
+        cy = _wall_crest_y(xf, L, H, nose)
+        add_grass_tuft(mb, L * xf, cy - 2.0, zt * Zhalf, 4, 3741 + i * 9, 15.0, 24.0, 4.4,
+                       spread_r=3.5, col_base=(0.44, 0.68, 0.38), col_tip=(0.90, 0.98, 0.64))
+
+    spots = [
+        (L * 0.30, H * 0.56, -Zhalf * 0.32, 24.0, 17.0, 14.0),
+        (L * 0.60, H * 0.54, -Zhalf * 0.34, 24.0, 17.0, 14.0),
+    ]
     add_ore_nuggets(mb, spots, 3751)
-    cry = [(0.34, 0.385, 66.0, 12.0, -0.20, 0.30, *AMBER),
-           (0.52, 0.415, 58.0, 11.0, -0.18, 2.20, *GOLD),
-           (0.68, 0.300, 46.0, 9.0, -0.30, 1.40, *PALE_CRY),
-           (0.84, 0.370, 42.0, 9.0, -0.20, 3.60, *AMBER)]
-    cs = []
-    for (xf, t, hh, rr, rz_, ry_, lo, hi) in cry:
-        x = L * xf
-        cs.append((x, _wall_y(t, H) - 3.0, _wall_z(t, Zhalf), hh, rr, 0.0, ry_, rz_, lo, hi))
-    add_crystals(mb, cs, 3761)
 
-    foot = _wall_foot(Zhalf)
+    foot = abs(-Zhalf + 2.0 * Zhalf * 0.090)
     mb.meta = {'length': round(L, 1), 'height': round(H, 1), 'width': round(2 * Zhalf, 1),
                'footprint_r': round(Zhalf, 1), 'foot_r': round(foot, 1), 'depth': round(2 * Zhalf, 1)}
     return mb
 
 
-# ---- craggy rock face -----------------------------------------------------
+# ---- craggy rock face (broad asymmetric granite outcrop) ------------------
 def build_rock_face():
     mb = MB()
     seed = 3811
-    R, H = 160.0, 300.0
-    amp, crag, jag = 0.20, 0.13, 0.06
-    tilt = (0.16, 0.08)
-    _polar_massif(mb, seed, R, H, PEAK_PROFILE, seg_w=56, rep=4, amp=amp, crag=crag,
-                  tilt=tilt, jag=jag, snow=False, wob=14.0)
+    R, H = 175.0, 232.0
+    amp, crag, jag = 0.16, 0.09, 0.045
+    tilt = (0.08, 0.04)
+    _sculpt_polar_massif_v2(mb, seed, R, H, CRAG_PROFILE_V2, seg_w=48,
+                            amp=amp, crag=crag, jag=jag, tilt=tilt,
+                            snow=False, wob=11.0, tile=185.0, buttresses=3)
+
+    shoulders = [
+        (0.48, 0.55, 82.0, 114.0, 74.0, 3821),
+        (0.50, 3.45, 76.0, 102.0, 70.0, 3823),
+    ]
+    for (tf, th, rx, ry, rz, sd) in shoulders:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.38, cz, rx, ry, rz, sd, H_ref=H,
+                               seg_w=12, seg_h=6, rot_y=th, terraced=True)
+
+    talus = [
+        (0.84, 1.55, 38.0, 24.0, 32.0, 3831),
+        (0.85, 2.75, 42.0, 26.0, 36.0, 3833),
+        (0.84, 4.70, 40.0, 25.0, 34.0, 3835),
+        (0.86, 5.85, 36.0, 22.0, 30.0, 3837),
+    ]
+    for (tf, th, rx, ry, rz, sd) in talus:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.28, cz, rx, ry, rz, sd, H_ref=H,
+                               seg_w=10, seg_h=5, rot_y=th + 0.4)
 
     def sp(t, th):
-        return _surface_point(seed, R, H, PEAK_PROFILE, amp, crag, tilt, t, th, jag, 14.0)
+        return _surface_point_v2(seed, R, H, CRAG_PROFILE_V2, amp, crag, tilt, t, th, jag, 11.0, 3)
 
-    pinn = [
-        (0.085, 0.6, 20.0, 30.0, 18.0, 'rock_pale', 3801),
-        (0.105, 2.4, 18.0, 26.0, 16.0, 'rock', 3803),
-        (0.190, 4.3, 22.0, 26.0, 19.0, 'rock_pale', 3805),
-    ]
-    for i, (t, th, rx, ry, rz, cell, sd) in enumerate(pinn):
+    for i, (t, th) in enumerate([(0.42, 1.4), (0.64, 2.9), (0.64, 5.1)]):
         px, y, pz = sp(t, th)
-        lo, hi = _rock_tint(i + 1, ROCK_LO, ROCK_HI, 0.14)
-        add_blob(mb, px, y + ry * 0.08, pz, rx, ry, rz, cell, seg_w=10, seg_h=6,
-                 lump=0.10, crag=0.17, seed=sd, rot_y=-th, rot_z=-0.06, col_lo=lo, col_hi=hi)
+        add_grass_tuft(mb, px, y + 1.0, pz, 3, 3841 + i * 9, 12.0, 19.0, 3.8, spread_r=2.8,
+                       col_base=(0.44, 0.68, 0.38), col_tip=(0.90, 0.98, 0.64))
 
-    cushions = [(0.185, 0.5, 28.0, 9.0, 20.0, -0.44, 3811), (0.185, 2.3, 26.0, 9.0, 19.0, -0.44, 3813),
-                (0.185, 4.1, 28.0, 9.0, 20.0, -0.44, 3815), (0.275, 1.2, 30.0, 9.0, 21.0, -0.40, 3817),
-                (0.275, 3.6, 28.0, 8.0, 20.0, -0.40, 3819), (0.465, 2.6, 32.0, 8.0, 22.0, -0.30, 3821)]
-    for (t, th, rx, ry, rz, tl, sd) in cushions:
-        px, y, pz = sp(t, th)
-        add_moss_cushion(mb, px, y + ry * 0.24, pz, rx, ry, rz, sd, rot_y=-th, tilt=tl, seg_w=11, seg_h=5)
-    tufts = [(0.185, 1.3), (0.185, 3.2), (0.185, 5.1), (0.275, 0.6), (0.275, 2.6), (0.465, 0.8), (0.470, 4.8)]
-    for i, (t, th) in enumerate(tufts):
-        px, y, pz = sp(t, th)
-        add_grass_tuft(mb, px, y + 2.0, pz, 3, 3831 + i * 9, 13.0, 22.0, 4.2, spread_r=2.8,
-                       col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-    ore = [(0.270, 0.6, 22.0, 16.0, 12.0), (0.275, 2.4, 20.0, 15.0, 11.0), (0.360, 4.3, 20.0, 15.0, 11.0),
-           (0.480, 1.6, 18.0, 14.0, 10.0)]
     spots = []
-    for (t, th, rx, ry, rz) in ore:
+    for (t, th, rx, ry, rz) in [(0.52, 0.9, 18.0, 13.0, 11.0), (0.54, 4.1, 18.0, 13.0, 11.0)]:
         px, y, pz = sp(t, th)
-        spots.append((px, y + ry * 0.28, pz, rx, ry, rz))
-    add_ore_nuggets(mb, spots, 3841)
-    cry = [(0.105, 1.1, 52.0, 9.0, -0.10, 1.10, *AMBER),
-           (0.185, 0.9, 48.0, 9.0, -0.26, 0.30, *AMBER),
-           (0.190, 2.7, 44.0, 9.0, -0.26, 2.40, *GOLD),
-           (0.275, 4.4, 38.0, 8.0, -0.24, 4.10, *PALE_CRY),
-           (0.360, 1.4, 34.0, 8.0, -0.22, 1.30, *AMBER)]
-    cs = []
-    for (t, th, hh, rr, rz_, ry_, lo, hi) in cry:
-        px, y, pz = sp(t, th)
-        cs.append((px, y - 3.0, pz, hh, rr, 0.0, -th, rz_, lo, hi))
-    add_crystals(mb, cs, 3851)
+        spots.append((px, y + ry * 0.14, pz, rx, ry, rz))
+    add_ore_nuggets(mb, spots, 3851)
 
-    foot = _peak_footprint(R, amp, crag, jag)
+    foot = 0.895 * R * _outline_max(amp, crag, jag)
     mb.meta = {'height': round(H, 1), 'footprint_r': round(foot, 1), 'foot_r': round(foot, 1)}
     return mb
 
 
-# ---- ore ledge (rich outcrop with veins and crystal clusters) -------------
+# ---- ore ledge (broad terraced mining outcrop with veins & crystals) ------
 def build_ore_ledge():
     mb = MB()
     seed = 3911
-    R, H = 118.0, 172.0
-    amp, crag, jag = 0.18, 0.12, 0.06
-    tilt = (0.06, -0.03)
-    _polar_massif(mb, seed, R, H, PEAK_PROFILE, seg_w=48, rep=4, amp=amp, crag=crag,
-                  tilt=tilt, jag=jag, snow=False, wob=10.0)
+    R, H = 128.0, 152.0
+    amp, crag, jag = 0.15, 0.08, 0.04
+    tilt = (0.04, -0.02)
+    _sculpt_polar_massif_v2(mb, seed, R, H, ORE_PROFILE_V2, seg_w=44,
+                            amp=amp, crag=crag, jag=jag, tilt=tilt,
+                            snow=False, wob=7.0, tile=165.0, buttresses=3)
+
+    boulders = [
+        (0.58, 1.15, 50.0, 58.0, 44.0, 3921),
+        (0.60, 4.10, 48.0, 54.0, 42.0, 3923),
+        (0.86, 0.25, 32.0, 20.0, 28.0, 3925),
+        (0.86, 2.45, 34.0, 22.0, 28.0, 3927),
+        (0.85, 5.20, 30.0, 19.0, 26.0, 3929),
+    ]
+    for (tf, th, rx, ry, rz, sd) in boulders:
+        cx = R * tf * math.cos(th)
+        cz = R * tf * math.sin(th)
+        _add_triplanar_boulder(mb, cx, ry * 0.30, cz, rx, ry, rz, sd, H_ref=H,
+                               seg_w=10, seg_h=5, rot_y=th + 0.3)
 
     def sp(t, th):
-        return _surface_point(seed, R, H, PEAK_PROFILE, amp, crag, tilt, t, th, jag, 10.0)
+        return _surface_point_v2(seed, R, H, ORE_PROFILE_V2, amp, crag, tilt, t, th, jag, 7.0, 3)
 
-    cushions = [(0.185, 0.6, 24.0, 8.0, 17.0, -0.44, 3911), (0.185, 2.4, 22.0, 8.0, 16.0, -0.44, 3913),
-                (0.185, 4.2, 24.0, 7.0, 16.0, -0.44, 3915), (0.465, 1.4, 28.0, 8.0, 20.0, -0.30, 3917),
-                (0.465, 3.8, 26.0, 7.0, 19.0, -0.30, 3919)]
-    for (t, th, rx, ry, rz, tl, sd) in cushions:
-        px, y, pz = sp(t, th)
-        add_moss_cushion(mb, px, y + ry * 0.24, pz, rx, ry, rz, sd, rot_y=-th, tilt=tl, seg_w=11, seg_h=5)
-    tufts = [(0.185, 1.4), (0.185, 3.3), (0.275, 2.1), (0.465, 0.5), (0.470, 2.7)]
-    for i, (t, th) in enumerate(tufts):
-        px, y, pz = sp(t, th)
-        add_grass_tuft(mb, px, y + 2.0, pz, 3, 3921 + i * 9, 12.0, 20.0, 3.8, spread_r=2.6,
-                       col_base=(0.44, 0.68, 0.38), col_tip=(0.92, 1.0, 0.66))
-    ore = [(0.270, 0.7, 20.0, 15.0, 11.0), (0.275, 2.3, 19.0, 14.0, 10.0), (0.185, 4.0, 18.0, 14.0, 10.0),
-           (0.275, 5.3, 17.0, 13.0, 10.0), (0.360, 2.8, 16.0, 12.0, 9.0), (0.465, 1.2, 15.0, 11.0, 8.0),
-           (0.185, 1.0, 17.0, 13.0, 9.0)]
+    ore = [
+        (0.47, 0.55, 19.0, 14.0, 11.0), (0.49, 2.25, 18.0, 13.0, 10.0),
+        (0.49, 3.85, 18.0, 13.0, 10.0), (0.65, 1.45, 17.0, 12.0, 10.0),
+        (0.67, 4.95, 17.0, 12.0, 10.0),
+    ]
     spots = []
     for (t, th, rx, ry, rz) in ore:
         px, y, pz = sp(t, th)
-        spots.append((px, y + ry * 0.28, pz, rx, ry, rz))
+        spots.append((px, y + ry * 0.16, pz, rx, ry, rz))
     add_ore_nuggets(mb, spots, 3931)
-    cry = [(0.105, 1.1, 56.0, 9.0, -0.10, 1.10, *AMBER),
-           (0.185, 0.9, 46.0, 9.0, -0.26, 0.30, *AMBER),
-           (0.190, 2.6, 40.0, 8.0, -0.26, 2.30, *GOLD),
-           (0.275, 4.2, 36.0, 8.0, -0.24, 3.90, *PALE_CRY),
-           (0.360, 0.4, 32.0, 7.0, -0.22, 1.20, *AMBER)]
+
+    cry = [
+        (0.46, 0.90, 30.0, 6.5, -0.32, *AMBER),
+        (0.48, 2.75, 28.0, 6.0, -0.30, *GOLD),
+        (0.64, 4.45, 25.0, 5.5, -0.28, *PALE_CRY),
+        (0.28, 5.50, 26.0, 5.8, -0.24, *AMBER),
+    ]
     cs = []
-    for (t, th, hh, rr, rz_, ry_, lo, hi) in cry:
+    for (t, th, hh, rr, rz_, lo, hi) in cry:
         px, y, pz = sp(t, th)
         cs.append((px, y - 3.0, pz, hh, rr, 0.0, -th, rz_, lo, hi))
     add_crystals(mb, cs, 3941)
 
-    foot = _peak_footprint(R, amp, crag, jag)
+    for i, (t, th) in enumerate([(0.24, 1.8), (0.49, 5.3), (0.68, 3.1)]):
+        px, y, pz = sp(t, th)
+        add_grass_tuft(mb, px, y + 1.0, pz, 3, 3951 + i * 9, 11.0, 17.0, 3.4, spread_r=2.5,
+                       col_base=(0.44, 0.68, 0.38), col_tip=(0.90, 0.98, 0.64))
+
+    foot = 0.900 * R * _outline_max(amp, crag, jag)
     mb.meta = {'height': round(H, 1), 'footprint_r': round(foot, 1), 'foot_r': round(foot, 1)}
     return mb
 
