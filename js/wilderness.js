@@ -542,7 +542,13 @@
     if (inv.consumables) {
       for (let i = 0; i < inv.consumables.length; i++) pushStack(inv.consumables[i].id, inv.consumables[i].count);
     }
-    if (inv.equipped) {
+    if (inv.gearIds && typeof inv.gearIds === 'object') {
+      const gslots = Object.keys(inv.gearIds);
+      for (let i = 0; i < gslots.length; i++) {
+        const gid = inv.gearIds[gslots[i]];
+        if (gid) pushStack(gid, gslots[i] === 'ammo' ? Math.max(1, inv.ammoCount || 1) : 1);
+      }
+    } else if (inv.equipped) {
       const slots = Object.keys(inv.equipped);
       for (let i = 0; i < slots.length; i++) {
         const id = inv.equipped[slots[i]];
@@ -551,6 +557,21 @@
     } else {
       if (inv.weapon) pushStack(inv.weapon, 1);
       if (inv.armor) pushStack(inv.armor, 1);
+    }
+    // Safe Pouch items are banked on death; don't also drop them in the pile.
+    if (RS.Gravestone && RS.Gravestone.resolveProtectedOnDeath) {
+      const res = RS.Gravestone.resolveProtectedOnDeath(inv);
+      const prot = (res && res.protectedStacks) || [];
+      for (let pi = 0; pi < prot.length; pi++) {
+        let left = prot[pi].count || 1;
+        for (let oi = out.length - 1; oi >= 0 && left > 0; oi--) {
+          if (out[oi].id !== prot[pi].id) continue;
+          const take = Math.min(left, out[oi].count);
+          out[oi].count -= take;
+          left -= take;
+          if (out[oi].count <= 0) out.splice(oi, 1);
+        }
+      }
     }
     return out;
   }

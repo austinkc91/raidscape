@@ -842,6 +842,8 @@
     const keys = Object.keys(allItems);
     for (let i = 0; i < keys.length; i++) {
       const id = keys[i];
+      // Skip runtime-generated ids (socketed / unidentified variants like "x__s1_...")
+      if (typeof id === 'string' && id.indexOf('__') >= 0) continue;
       const it = allItems[id];
       if (!it || !it.rarity) continue;
       const isGear = (it.cat === 'weapon' || it.cat === 'armour' || it.cat === 'armor' || it.slot);
@@ -853,7 +855,7 @@
     let pickedId = null;
     if (pool.length) {
       pickedId = pool[Math.floor(Math.random() * pool.length)];
-      items.push({ id: pickedId, qty: 1 });
+      items.push({ id: pickedId, count: 1 });
     }
 
     // Bonus high-tier crafting material / consumable
@@ -862,12 +864,12 @@
     });
     if (bonusIds.length) {
       const bId = bonusIds[Math.floor(Math.random() * bonusIds.length)];
-      items.push({ id: bId, qty: 1 });
+      items.push({ id: bId, count: 1 });
     }
 
     // Bonus Gold Coins
     if (allItems.coins) {
-      items.push({ id: 'coins', qty: tier === 'hot' ? 260 : (tier === 'mid' ? 180 : 120) });
+      items.push({ id: 'coins', count: tier === 'hot' ? 260 : (tier === 'mid' ? 180 : 120) });
     }
 
     if (pickedId && allItems[pickedId] && RS.Render) {
@@ -1090,7 +1092,21 @@
     state.zoneCheckT = 0;
     state.rng = makeRng((ctx && ctx.seed) || (Date.now() & 0xffffffff));
     hideWhisper();
-    if (ctx) seedWorldRares(ctx);
+    if (ctx) {
+      seedWorldRares(ctx);
+      if (ctx.world) ctx.world._raresSeeded = true;
+    }
+  }
+
+  // Rebuild tracking for superuniques already living in this world's enemy list.
+  function restoreWorldRares(ctx) {
+    state.rares = [];
+    const list = (ctx.combat && ctx.combat.enemies) || [];
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || e.removed || !e.isSuperunique || !e.superunique) continue;
+      state.rares.push({ enemy: e, def: e.superunique, announced: !!e._rareDiscovered, slain: !e.alive, x: e.x, y: e.y });
+    }
   }
 
   function onWorldChange(ctx) {
@@ -1098,7 +1114,14 @@
     state.rares = [];
     hideWhisper();
     if (ctx && ctx.world && ctx.combat) {
+      // Worlds keep their enemies across dungeon enter/exit/floor swaps, so
+      // only seed superuniques once per world.
+      if (ctx.world._raresSeeded) {
+        restoreWorldRares(ctx);
+        return;
+      }
       seedWorldRares(ctx);
+      ctx.world._raresSeeded = true;
     }
   }
 
