@@ -4106,6 +4106,7 @@
     for (let ti = 0; ti < towns.length; ti++) {
       const layout = towns[ti];
       const v = layout.v;
+      if (v.noCobbles) continue;
       const h = scene3d.meshHeightRaw(v.x, v.y);
       const theme = v.theme || {};
       const roofHex = theme.roof || TOWN_ROOF_SLATE;
@@ -13445,6 +13446,12 @@
     'buildings/stone_quay': 'buildings/stone_quay.glb',
     'buildings/cloister_arch': 'buildings/cloister_arch.glb',
     'buildings/library_hall': 'buildings/library_hall.glb',
+    'buildings/sawmill': 'buildings/sawmill.glb',
+    'buildings/stables': 'buildings/stables.glb',
+    'buildings/stilt_hut': 'buildings/stilt_hut.glb',
+    'buildings/drying_rack': 'buildings/drying_rack.glb',
+    'buildings/minehead': 'buildings/minehead.glb',
+    'buildings/smelter': 'buildings/smelter.glb',
     // Home-grown town/outdoor props, containers and dungeon entrances
     // (tools/blender/rs_prop_models.py; props/props_atlas.png +
     // props_normal.png). Authored at their placement origin (ground y=0,
@@ -13667,6 +13674,12 @@
     'props/stone-quay':          { model: 'buildings/stone_quay',       origin: [9.95, -8.46], fallback: null },
     'props/cloister-arch':       { model: 'buildings/cloister_arch',    origin: [-0.01, 0.13], fallback: null },
     'props/library-hall':        { model: 'buildings/library_hall',     origin: [0.18, 7.75],  fallback: null },
+    'props/town-sawmill':        { model: 'buildings/sawmill',          origin: [0, 5.81],     fallback: null },
+    'props/roadside-stables':    { model: 'buildings/stables',          fallback: null },
+    'props/stilt-hut':           { model: 'buildings/stilt_hut',        origin: [0, 13.01],    fallback: null },
+    'props/drying-rack':         { model: 'buildings/drying_rack',      origin: [0, 0.75],     fallback: null },
+    'props/minehead-frame':      { model: 'buildings/minehead',         origin: [-0.15, 0.26], fallback: null },
+    'props/smelting-furnace':    { model: 'buildings/smelter',          origin: [0.14, -0.1],  fallback: null },
     // Home-grown town/outdoor props and dungeon entrances
     // (tools/blender/rs_prop_models.py). Authored at their placement origin
     // (keepOrigin merge) so the flame/smoke FX anchors authored in the models

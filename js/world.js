@@ -245,11 +245,11 @@
     [[11900, 8000], [11000, 8020], [9800, 8020], [8600, 8190], [8020, 7930], [7420, 7430], [6780, 6900], [6190, 6390], [5608, 5838]],
     // Bridge (west end) -> Lumber Village south gate (the wall sits at
     // v.y + wallHalf = 3111; the cobbled lane mesh takes over inside the gate).
-    [[5032, 5522], [4740, 5390], [4440, 5040], [4120, 4600], [3800, 4200], [3600, 3600], [3500, 3111]],
+    [[5032, 5522], [4740, 5390], [4440, 5040], [4120, 4600], [3800, 4200], [3600, 3600], [3500, 3200]],
     // Bridge (west end) -> Wizard Tower front.
     [[5032, 5522], [4620, 5120], [4200, 4850], [3720, 4780], [3200, 4980], [2700, 5250], [2240, 5560]],
     // Lumber Village south gate -> Wizard Tower connector.
-    [[3500, 3111], [3280, 3600], [2900, 4300], [2600, 4950], [2380, 5350], [2240, 5560]],
+    [[3500, 3200], [3280, 3600], [2900, 4300], [2600, 4950], [2380, 5350], [2240, 5560]],
     // North lane -> Haunted Mill yard front.
     [[11930, 1800], [13300, 1950], [14600, 2400], [15100, 2800], [15040, 3300], [15040, 3600]],
     // North lane -> Reliquary yard front.
@@ -262,7 +262,7 @@
     // (11411), so the approach swings well around the south-east corner tower
     // and Stilt Crypt, then enters through the gate opening rather than
     // crossing the curtain wall.
-    [[11350, 10850], [10400, 10450], [9400, 10150], [8600, 9950], [8000, 10400], [8300, 11200], [8300, 12100], [7600, 12250], [7000, 12000], [6900, 11411]],
+    [[11350, 10850], [10400, 10450], [9400, 10150], [8600, 9950], [8000, 10400], [8300, 11200], [8300, 12100], [7600, 12250], [7000, 12000], [6900, 11440]],
     // South-west trail along the river's west bank.
     [[10850, 12450], [9700, 12550], [8500, 12900], [7300, 13150], [6000, 13350], [5200, 13550], [4500, 13800]],
     // West lane spur up the river's west bank toward the stone mine.
@@ -272,7 +272,7 @@
     // Lumber Village south gate -> Oldwood Gate (north-west rim): runs across
     // the cobbled square and leaves through the town's north gate, then bends
     // north-west toward the gate.
-    [[3500, 3111], [3500, 2500], [3500, 2030], [3500, 1780], [3200, 1630], [3000, 1600], [3400, 1100], [3600, 900]],
+    [[3500, 3200], [3500, 2500], [3500, 1800], [3500, 1680], [3200, 1630], [3000, 1600], [3400, 1100], [3600, 900]],
     // East lane -> Emberwatch Gate (late-opening east gate).
     [[21400, 7990], [21400, 7500], [21300, 7200]],
     // East lane / Ruined Chapel spur -> Duskwood Gate (late-opening south-east gate).
@@ -332,6 +332,11 @@
   const FIELD_LIST = RS.FIELDS || [];
   for (let i = 0; i < FIELD_LIST.length; i++) {
     if (FIELD_LIST[i].trail) BASE_PATHS.push(FIELD_LIST[i].trail);
+  }
+  const VILLAGE_TRAIL_LIST = RS.VILLAGES || [];
+  for (let i = 0; i < VILLAGE_TRAIL_LIST.length; i++) {
+    const vt = VILLAGE_TRAIL_LIST[i].trails || (VILLAGE_TRAIL_LIST[i].trail ? [VILLAGE_TRAIL_LIST[i].trail] : null);
+    if (vt) for (let j = 0; j < vt.length; j++) BASE_PATHS.push(vt[j]);
   }
   const THICKET_LIST = RS.THICKETS || [];
   const RIDGE_LIST = RS.RIDGES || [];
@@ -456,7 +461,7 @@
     const H = Math.max(HX, HY);
     const PW = T.pierW || 86;
     const PD = T.pierD || 104;
-    const openSides = v.openSides || [];
+    const openSides = v.unwalled ? ['north', 'south', 'east', 'west'] : (v.openSides || []);
     const openS = openSides.indexOf('south') !== -1;
     const openN = openSides.indexOf('north') !== -1;
     const openW = openSides.indexOf('west') !== -1;
@@ -476,12 +481,14 @@
         ],
       };
     });
-    const towers = [
+    const allCorners = [
       { x: v.x - HX, y: v.y - HY, corner: 'NW' },
       { x: v.x + HX, y: v.y - HY, corner: 'NE' },
       { x: v.x - HX, y: v.y + HY, corner: 'SW' },
       { x: v.x + HX, y: v.y + HY, corner: 'SE' },
     ];
+    const towers = v.unwalled ? []
+      : (v.cornerTowers ? allCorners.filter(function (c) { return v.cornerTowers.indexOf(c.corner) !== -1; }) : allCorners);
     if (v.extraTowers && v.extraTowers.length) {
       for (let i = 0; i < v.extraTowers.length; i++) {
         const et = v.extraTowers[i];
@@ -2555,9 +2562,19 @@
         const rot = townFaceRot(ex.face || 'south');
         const exX = vx + ex.x, exY = vy + ex.y;
         const exScale = ex.scale !== undefined ? ex.scale : 1.0;
+        if (ex.fire) {
+          this._addFire(ex.key, exX, exY, exScale, ex.fire);
+          continue;
+        }
         const opts = { rot: rot, shadow: ex.walkable ? null : { rx: 110 * exScale, ry: 22 * exScale, ox: 4, oy: 8, alpha: 0.3 } };
         if (ex.fixedY !== undefined) opts.fixedY = ex.fixedY;
         this._addProp(ex.key, exX, exY, exScale, opts);
+        if (ex.light) {
+          this.townLights.push({
+            x: exX, y: exY, h: (ex.light.h || 72) * exScale, r: ex.light.r || 160,
+            color: ex.light.color || '#ffaa55', kind: 'lantern', ph: ti * 1.9 + ei * 1.3,
+          });
+        }
         if (ex.harborPier) {
           this.harborPiers.push({ x: exX, y: exY, hw: 34 * exScale, hd: 135 * exScale });
         } else if (ex.gatehouse) {

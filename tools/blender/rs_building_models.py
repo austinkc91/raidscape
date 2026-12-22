@@ -4917,6 +4917,310 @@ def build_library_hall(mb):
 # =====================================================================
 #  Registry
 # =====================================================================
+
+
+def build_sawmill(mb):
+    """Working timber sawmill & log yard: stone foundation plinth, open heavy
+    timber mill shed with pitched red-shingle roof, log-carriage deck, iron
+    circular sawblade in timber sawbench, stacked log piles & sawn planks,
+    timber hoist arm, crates, barrels and lantern (~296 wide x 186 deep x 216 tall)."""
+    seed = 1401
+    # Stone foundation plinth and raised timber mill deck.
+    rbox(mb, 0, 6, 0, 304, 12, 192, 'stone', STONE_DARK_TINT,
+         {'round': 0.28, 'seg': 2, 'noise': 0.45, 'seed': seed, 'uv_rect': (0.0, 1.0, 0.0, 0.85)})
+    rbox(mb, 0, 14.5, 0, 290, 6.0, 178, 'timber', TIMBER_DARK_TINT,
+         {'round': 0.22, 'seg': 1, 'noise': 0.2, 'seed': seed + 2})
+    # Planked deck runners.
+    for pz in (-68, -34, 0, 34, 68):
+        rbox(mb, 0, 18.2, pz, 282, 2.4, 28, 'timber', vary(TIMBER_TINT, seed + pz, 0.06),
+             {'round': 0.18, 'seg': 1, 'noise': 0.14, 'seed': seed + 10 + pz})
+
+    # Rear enclosed tool room (north half, z < -18) with plaster + timber framing.
+    rbox(mb, -48, 66, -48, 168, 92, 66, 'plaster', PLASTER_WARM_TINT,
+         {'round': 0.2, 'seg': 2, 'noise': 0.25, 'seed': seed + 20})
+    for sx in (-130, -48, 34):
+        pole(mb, (sx, 18, -80), (sx, 118, -80), 6.2, 5.6, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 2, 'seed': seed + 24 + sx})
+        pole(mb, (sx, 18, -16), (sx, 118, -16), 6.2, 5.6, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 2, 'seed': seed + 26 + sx})
+    door_at(mb, -88, 50, -14.2, 34, 62, 0.0, door_col=TIMBER_TINT, frame_col=TIMBER_DARK_TINT, seed=seed + 30)
+    window_at(mb, -12, 72, -14.2, 26, 30, 0.0, 'glass', (1.0, 0.9, 0.62), TIMBER_DARK_TINT, seed=seed + 32, arch=False)
+
+    # Heavy open-sided mill posts supporting the high timber roof.
+    for px in (-132, -44, 44, 132):
+        for pz in (-78, 76):
+            pole(mb, (px, 18, pz), (px, 128, pz), 7.2, 6.4, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 7, 'rings': 3, 'seed': seed + 40 + px + pz})
+            # Knee braces at the eaves.
+            bx = px + (20 if px < 0 else -20)
+            pole(mb, (px, 102, pz), (bx, 126, pz), 4.2, 3.8, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 1})
+    # Main longitudinal eave beams & cross tie-beams.
+    for pz in (-78, 76):
+        rbox(mb, 0, 128, pz, 286, 10, 11, 'timber', TIMBER_DARK_TINT, {'round': 0.24, 'seg': 1, 'seed': seed + 50 + pz})
+    for px in (-132, -44, 44, 132):
+        rbox(mb, px, 126, 0, 10, 9, 166, 'timber', TIMBER_DARK_TINT, {'round': 0.24, 'seg': 1, 'seed': seed + 55 + px})
+
+    # Sawbench & circular iron sawblade right at front-center (z = +24).
+    rbox(mb, -10, 38, 28, 136, 36, 38, 'timber', TIMBER_DARK_TINT, {'round': 0.2, 'seg': 1, 'noise': 0.18, 'seed': seed + 60})
+    rbox(mb, -10, 57, 28, 146, 5, 44, 'timber', TIMBER_LIGHT_TINT, {'round': 0.18, 'seg': 1, 'seed': seed + 62})
+    # Iron sawblade wheel + axle + guard.
+    ring(mb, -10, 68, 28, 20.0, 2.2, axis=(0, 0, 1), cell='iron', col=IRON_TINT, opts={'segs': 16, 'tubes': 5})
+    disc(mb, -10, 68, 30.2, 19.0, 'iron', IRON_TINT, sides=16, normal=(0, 0, 1))
+    disc(mb, -10, 68, 25.8, 19.0, 'iron', IRON_TINT, sides=16, normal=(0, 0, -1))
+    pole(mb, (-10, 68, 14), (-10, 68, 42), 3.2, 3.2, 'iron', mul_col(IRON_TINT, 0.65), {'sides': 8, 'rings': 1})
+    # Half-sawn timber log resting on the carriage rollers.
+    pole(mb, (-78, 66, 28), (54, 66, 28), 9.5, 9.0, 'timber', TIMBER_TINT, {'sides': 10, 'rings': 3, 'seed': seed + 68})
+
+    # Stacked log pile on the right (east) side of the yard.
+    for row, (ly, xs) in enumerate([(26, (72, 92, 112)), (41, (82, 102)), (55, (92,))]):
+        for lx in xs:
+            pole(mb, (lx, ly, -42), (lx, ly, 44), 9.2, 8.6, 'timber', vary(TIMBER_TINT, seed + lx + row * 7, 0.08),
+                 {'sides': 9, 'rings': 2, 'seed': seed + 70 + lx})
+    # Stacked sawn planks on the left front.
+    for idx in range(5):
+        rbox(mb, -108, 22 + idx * 5.2, 54, 58, 4.4, 24, 'timber', vary(TIMBER_LIGHT_TINT, seed + 90 + idx, 0.06),
+             {'round': 0.16, 'seg': 1, 'seed': seed + 95 + idx})
+
+    # Pitched red-shingle roof + timber gables + chimney on tool room.
+    add_roof(mb, 0, 212, 130, 94, 154, 142, 'roof_red', RED_ROOF_TINT, courses=4, lift=2.2, thick=3.6,
+             seed=seed + 110, gable_cell='timber', gable_col=TIMBER_TINT, gable_thk=10.0)
+    chimney(mb, -96, -54, 174, 224, 24, 24, seed=seed + 118, col=STONE_TINT)
+    # Hanging hoist arm & warm lantern at front entrance.
+    pole(mb, (44, 126, 76), (44, 142, 106), 4.6, 3.6, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2})
+    lantern_at(mb, 44, 126, 104, scale=0.78, seed=seed + 122, col=(1.0, 0.86, 0.5))
+    barrel(mb, -124, 18, 12, 11, 22, seed=seed + 125)
+    crate(mb, 118, 18, 66, 24, 18, 22, seed=seed + 128)
+    moss_patch(mb, -140, 12.8, 86, 16, 8, seed=seed + 132, n=3)
+    _base_dressing(mb, 148, 92, seed + 138, tufts=3, flowers=2, y=10.0)
+
+
+def build_stables(mb):
+    """Cozy roadside timber stables: stone plinth, 3 open timber stall bays with
+    cross-braced half-doors, overhanging pitched thatch hayloft roof with dormer,
+    hay bales, water trough, hitching rail and warm lantern (~284 wide x 166 deep x 186 tall)."""
+    seed = 1451
+    # Stone plinth + compacted floor.
+    rbox(mb, 0, 5.5, 0, 290, 11, 172, 'stone', STONE_DARK_TINT,
+         {'round': 0.28, 'seg': 2, 'noise': 0.42, 'seed': seed})
+    rbox(mb, 0, 12.5, 0, 276, 4.5, 158, 'stone_pale', STONE_PALE_TINT,
+         {'round': 0.22, 'seg': 1, 'noise': 0.2, 'seed': seed + 2})
+
+    # Rear and side timber-and-stone walls (north, west, east).
+    rbox(mb, 0, 54, -70, 268, 84, 14, 'stone', STONE_TINT, {'round': 0.24, 'seg': 2, 'noise': 0.3, 'seed': seed + 5})
+    for sx in (-1, 1):
+        rbox(mb, sx * 130, 54, -6, 14, 84, 136, 'timber', TIMBER_TINT,
+             {'round': 0.22, 'seg': 2, 'noise': 0.24, 'seed': seed + 10 + sx})
+        window_at(mb, sx * 138, 66, -12, 22, 26, sx * math.pi * 0.5, 'glass', (1.0, 0.9, 0.62), TIMBER_DARK_TINT, seed=seed + 14 + sx)
+
+    # Four front heavy posts dividing 3 horse stall bays + interior stall dividers.
+    post_xs = (-130, -44, 44, 130)
+    for px in post_xs:
+        pole(mb, (px, 12, 62), (px, 102, 62), 6.8, 6.0, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 2, 'seed': seed + 20 + px})
+        pole(mb, (px, 12, -68), (px, 102, -68), 6.8, 6.0, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 2, 'seed': seed + 24 + px})
+    for px in (-44, 44):
+        rbox(mb, px, 42, -6, 8, 56, 124, 'timber', TIMBER_DARK_TINT, {'round': 0.2, 'seg': 1, 'seed': seed + 30 + px})
+    # Cross-braced half-doors on the 3 front stalls.
+    for cx in (-87, 0, 87):
+        rbox(mb, cx, 36, 60, 74, 44, 6, 'timber', vary(TIMBER_TINT, seed + 40 + cx, 0.06), {'round': 0.18, 'seg': 1, 'seed': seed + 42 + cx})
+        pole(mb, (cx - 32, 18, 63), (cx + 32, 54, 63), 2.8, 2.8, 'timber', TIMBER_DARK_TINT, {'sides': 5, 'rings': 1})
+        pole(mb, (cx - 32, 54, 63), (cx + 32, 18, 63), 2.8, 2.8, 'timber', TIMBER_DARK_TINT, {'sides': 5, 'rings': 1})
+    # Front eave lintel beam + knee braces.
+    rbox(mb, 0, 102, 62, 276, 10, 12, 'timber', TIMBER_DARK_TINT, {'round': 0.24, 'seg': 1, 'seed': seed + 50})
+    rbox(mb, 0, 102, -68, 276, 10, 12, 'timber', TIMBER_DARK_TINT, {'round': 0.24, 'seg': 1, 'seed': seed + 52})
+
+    # Pitched thatch hayloft roof with front hay-hoist dormer.
+    add_roof(mb, 0, 186, 104, 88, 146, 134, 'thatch', THATCH_TINT, courses=4, lift=2.4, thick=4.2,
+             seed=seed + 60, gable_cell='timber', gable_col=TIMBER_TINT, gable_thk=10.0)
+    rbox(mb, 0, 138, 44, 48, 38, 34, 'timber', TIMBER_TINT, {'round': 0.22, 'seg': 1, 'seed': seed + 66})
+    door_at(mb, 0, 134, 62.2, 26, 32, 0.0, door_col=TIMBER_DARK_TINT, frame_col=TIMBER_DARK_TINT, seed=seed + 68)
+    rbox(mb, 0, 159, 44, 54, 5, 42, 'thatch', THATCH_TINT, {'round': 0.3, 'seg': 1, 'seed': seed + 70})
+    pole(mb, (0, 156, 62), (0, 162, 82), 3.6, 3.0, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 1})
+
+    # Hay bales, water trough, hitching rail, barrel & lantern out front.
+    for hx, hz, hr in ((-108, 24, 0), (-102, 40, 1), (104, 24, 0)):
+        rbox(mb, hx, 24 + hr * 14, hz, 26, 16, 20, 'thatch', mul_col(THATCH_TINT, 0.96),
+             {'round': 0.32, 'seg': 1, 'noise': 0.3, 'seed': seed + 80 + hx})
+    # Water trough on front right.
+    rbox(mb, 92, 22, 82, 44, 16, 20, 'timber', TIMBER_DARK_TINT, {'round': 0.22, 'seg': 1, 'seed': seed + 88})
+    rbox(mb, 92, 28, 82, 36, 4, 13, 'water', WATER_TINT, {'round': 0.1, 'seg': 1})
+    # Hitching rail on front left.
+    for hx in (-118, -56):
+        pole(mb, (hx, 10, 86), (hx, 44, 86), 3.6, 3.2, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 1})
+    pole(mb, (-122, 40, 86), (-52, 40, 86), 3.2, 3.2, 'timber', TIMBER_TINT, {'sides': 6, 'rings': 1})
+    barrel(mb, -138, 12, 74, 10, 20, seed=seed + 92)
+    lantern_at(mb, -44, 94, 72, scale=0.76, seed=seed + 96, col=(1.0, 0.86, 0.5))
+    lantern_at(mb, 44, 94, 72, scale=0.76, seed=seed + 97, col=(1.0, 0.86, 0.5))
+    _base_dressing(mb, 144, 84, seed + 102, tufts=3, flowers=3, y=10.0)
+
+
+def build_stilt_hut(mb):
+    """Waterside & swamp stilt cottage: raised timber deck on 8 cross-braced
+    wooden pilings, front wooden stairs, timber-and-plaster cabin with pitched
+    teal-slate roof, porch rail, glowing windows, hanging lantern and crates (~208 wide x 186 deep x 236 tall)."""
+    seed = 1501
+    deck_y = 54.0
+    # 8 wooden pilings sunk slightly below y=0 (-12) so they sit cleanly in riverbanks/mud.
+    for px in (-86, -28, 28, 86):
+        for pz in (-70, 74):
+            pole(mb, (px, -12, pz), (px, deck_y + 2, pz), 7.4, 6.2, 'timber', TIMBER_DARK_TINT,
+                 {'sides': 7, 'rings': 3, 'seed': seed + px + pz})
+    # Diagonal X-bracing between pilings.
+    for pz in (-70, 74):
+        pole(mb, (-86, 6, pz), (-28, deck_y - 4, pz), 3.2, 3.0, 'timber', TIMBER_DARK_TINT, {'sides': 5, 'rings': 1})
+        pole(mb, (28, deck_y - 4, pz), (86, 6, pz), 3.2, 3.0, 'timber', TIMBER_DARK_TINT, {'sides': 5, 'rings': 1})
+    for px in (-86, 86):
+        pole(mb, (px, 6, -70), (px, deck_y - 4, 74), 3.2, 3.0, 'timber', TIMBER_DARK_TINT, {'sides': 5, 'rings': 1})
+
+    # Raised timber platform + planked deck + front porch.
+    rbox(mb, 0, deck_y, 2, 198, 8.5, 166, 'timber', TIMBER_DARK_TINT, {'round': 0.22, 'seg': 1, 'noise': 0.22, 'seed': seed + 10})
+    for pz in (-62, -32, -2, 28, 58):
+        rbox(mb, 0, deck_y + 5.2, pz, 192, 2.4, 24, 'timber', vary(TIMBER_TINT, seed + 14 + pz, 0.07),
+             {'round': 0.16, 'seg': 1, 'seed': seed + 16 + pz})
+
+    # Front wooden stair steps leading up to the porch (z = +85..+118).
+    for si in range(5):
+        sy = 8.0 + si * 10.5
+        sz = 114.0 - si * 7.5
+        rbox(mb, 0, sy, sz, 48, 4.2, 10, 'timber', TIMBER_TINT, {'round': 0.18, 'seg': 1, 'seed': seed + 24 + si})
+    for sx in (-25, 25):
+        pole(mb, (sx, 0, 118), (sx, deck_y + 2, 82), 4.0, 3.6, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2})
+
+    # Porch railing along front left & right.
+    for sx in (-1, 1):
+        for px in (sx * 32, sx * 88):
+            pole(mb, (px, deck_y + 4, 80), (px, deck_y + 34, 80), 3.4, 3.0, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 1})
+        pole(mb, (sx * 32, deck_y + 32, 80), (sx * 90, deck_y + 32, 80), 3.0, 3.0, 'timber', TIMBER_TINT, {'sides': 6, 'rings': 1})
+
+    # Cabin walls (sits toward rear of platform, z = -14).
+    cy = deck_y + 48
+    rbox(mb, 0, cy, -16, 158, 86, 108, 'plaster', PLASTER_TINT, {'round': 0.22, 'seg': 2, 'noise': 0.28, 'seed': seed + 30})
+    for sx in (-78, 0, 78):
+        for sz in (-68, 36):
+            pole(mb, (sx, deck_y + 4, sz), (sx, deck_y + 92, sz), 5.6, 5.0, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2})
+    rbox(mb, 0, deck_y + 90, -16, 166, 7.0, 116, 'timber', TIMBER_DARK_TINT, {'round': 0.24, 'seg': 1})
+    door_at(mb, 0, deck_y + 36, 39.2, 34, 62, 0.0, door_col=TIMBER_TINT, frame_col=TIMBER_DARK_TINT, seed=seed + 38)
+    for sx in (-1, 1):
+        window_at(mb, sx * 48, deck_y + 52, 39.2, 22, 28, 0.0, 'glass', (1.0, 0.92, 0.64), TIMBER_DARK_TINT, seed=seed + 42 + sx, arch=True)
+        window_at(mb, sx * 80.2, deck_y + 52, -16, 24, 28, sx * math.pi * 0.5, 'glass', (1.0, 0.92, 0.64), TIMBER_DARK_TINT, seed=seed + 46 + sx, arch=True)
+    window_at(mb, 0, deck_y + 54, -71.2, 24, 28, math.pi, 'glass', (1.0, 0.92, 0.64), TIMBER_DARK_TINT, seed=seed + 50, arch=True)
+
+    # Pitched teal-slate roof overhanging the front porch + chimney.
+    add_roof(mb, 0, deck_y + 178, deck_y + 92, 78, 94, 82, 'slate', TEAL_ROOF_TINT, courses=4, lift=2.2, thick=3.6,
+             seed=seed + 60, gable_cell='timber', gable_col=TIMBER_TINT, gable_thk=9.0, cz=-12.0)
+    chimney(mb, -48, -44, deck_y + 140, deck_y + 188, 22, 22, seed=seed + 66, col=STONE_TINT)
+    # Porch lantern, fish barrel & crate.
+    lantern_at(mb, 34, deck_y + 78, 52, scale=0.76, seed=seed + 70, col=(1.0, 0.88, 0.54))
+    barrel(mb, -68, deck_y + 6, 56, 10, 20, seed=seed + 74)
+    crate(mb, 66, deck_y + 6, 58, 22, 16, 20, seed=seed + 76)
+
+
+def build_drying_rack(mb):
+    """Waterside fish drying rack & net stand: weathered A-frame timber posts,
+    crossbars, hanging silvery fish, draped fishing net cloth, coiled rope and
+    wooden fish barrel (~126 wide x 52 deep x 104 tall)."""
+    seed = 1551
+    # Two weathered A-frame timber supports at x = -50, +50.
+    for sx in (-50, 50):
+        pole(mb, (sx, 0, -20), (sx, 96, 0), 4.6, 3.8, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2, 'seed': seed + sx})
+        pole(mb, (sx, 0, 20), (sx, 96, 0), 4.6, 3.8, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2, 'seed': seed + sx + 2})
+        pole(mb, (sx, 36, -13), (sx, 36, 13), 3.2, 3.0, 'timber', TIMBER_TINT, {'sides': 6, 'rings': 1})
+    # Top and middle horizontal drying poles.
+    pole(mb, (-62, 92, 0), (62, 92, 0), 3.8, 3.6, 'timber', TIMBER_TINT, {'sides': 7, 'rings': 2})
+    pole(mb, (-54, 62, 0), (54, 62, 0), 3.0, 3.0, 'timber', TIMBER_TINT, {'sides': 6, 'rings': 2})
+    # Hanging dried fish (5 silvery-blue fish bodies + tails).
+    for fi, fx in enumerate((-34, -18, -2, 14, 30)):
+        fy = 74 - (fi % 2) * 4
+        pole(mb, (fx, 92, 0), (fx, fy + 10, 0), 0.9, 0.9, 'cloth', CLOTH_TINT, {'sides': 4, 'rings': 1})
+        ball(mb, fx, fy, 0, 4.2, 11.0, 2.4, 'slate', (0.76, 0.86, 0.94), {'sides': 8, 'rings': 5})
+        rbox(mb, fx, fy - 12, 0, 6.0, 5.0, 1.4, 'slate', (0.68, 0.78, 0.88), {'round': 0.3, 'seg': 1})
+    # Draped fishing net cloth over the lower bar on the right.
+    rbox(mb, 28, 46, 3, 34, 28, 3.0, 'cloth', (0.86, 0.82, 0.72), {'round': 0.3, 'seg': 2, 'noise': 0.6, 'seed': seed + 20})
+    barrel(mb, -34, 0, 14, 11, 22, seed=seed + 24)
+    crate(mb, 36, 0, -12, 22, 16, 18, seed=seed + 26)
+
+
+def build_minehead(mb):
+    """Northern mining camp timber headframe & ore chute: stone shaft collar,
+    tall A-frame timber pulley tower, iron sheave wheel, hoisting cable, timber
+    ore hopper & chute, ore piles and lanterns (~216 wide x 176 deep x 270 tall)."""
+    seed = 1601
+    # Stone shaft collar & timber platform.
+    rbox(mb, 0, 8, 0, 218, 16, 178, 'stone', STONE_DARK_TINT, {'round': 0.28, 'seg': 2, 'noise': 0.45, 'seed': seed})
+    rbox(mb, -18, 18, -10, 110, 8, 102, 'timber', TIMBER_DARK_TINT, {'round': 0.2, 'seg': 1})
+    # Dark mine shaft opening framed by heavy timbers.
+    rbox(mb, -18, 22.5, -10, 74, 3, 66, 'iron', (0.14, 0.14, 0.16), {'round': 0.1, 'seg': 1})
+
+    # Tall tapered timber headframe tower (4 corner legs converging up to y=245).
+    legs = [((-68, 18, -56), (-38, 245, -30)), ((32, 18, -56), (2, 245, -30)),
+            ((-68, 18, 36), (-38, 245, 10)), ((32, 18, 36), (2, 245, 10))]
+    for idx, (p0, p1) in enumerate(legs):
+        pole(mb, p0, p1, 7.6, 5.8, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 4, 'seed': seed + 10 + idx})
+    # Diagonal backstay braces anchoring the headframe.
+    pole(mb, (2, 220, -30), (92, 16, -64), 6.2, 5.4, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 3})
+    pole(mb, (2, 220, 10), (92, 16, 48), 6.2, 5.4, 'timber', TIMBER_DARK_TINT, {'sides': 7, 'rings': 3})
+    # Horizontal cross-girts at y=90, 165, 240.
+    for gy, w, d in ((92, 92, 82), (168, 72, 62), (242, 54, 50)):
+        rbox(mb, -18, gy, -10, w, 8, d, 'timber', TIMBER_TINT, {'round': 0.2, 'seg': 1, 'seed': seed + 20 + gy})
+
+    # Top pulley sheave wheel (iron ring + spokes + hoisting cable + ore bucket).
+    ring(mb, -18, 252, -10, 22.0, 3.2, axis=(0, 0, 1), cell='iron', col=IRON_TINT, opts={'segs': 16, 'tubes': 6})
+    for ang in (0, math.pi / 3, 2 * math.pi / 3):
+        dx, dy = math.cos(ang) * 20, math.sin(ang) * 20
+        pole(mb, (-18 - dx, 252 - dy, -10), (-18 + dx, 252 + dy, -10), 2.0, 2.0, 'iron', IRON_TINT, {'sides': 5, 'rings': 1})
+    pole(mb, (-18, 232, -10), (-18, 78, -10), 1.8, 1.8, 'iron', mul_col(IRON_TINT, 0.7), {'sides': 5, 'rings': 3})
+    # Hanging iron ore bucket.
+    rbox(mb, -18, 64, -10, 26, 26, 26, 'iron', mul_col(IRON_TINT, 0.75), {'round': 0.26, 'seg': 1, 'seed': seed + 30})
+    rock_blob(mb, -18, 80, -10, 11, 8, 10, (0.62, 0.68, 0.76), seed=seed + 32, cell='stone')
+
+    # Timber ore loading hopper & chute on east side.
+    rbox(mb, 68, 62, 0, 56, 48, 64, 'timber', TIMBER_TINT, {'round': 0.22, 'seg': 1, 'seed': seed + 40})
+    rbox(mb, 68, 34, 48, 38, 14, 44, 'timber', TIMBER_DARK_TINT, {'round': 0.2, 'seg': 1, 'seed': seed + 42})
+    # Piles of raw iron/silver ore boulders & crates.
+    for ox, oz, rr in ((72, 72, 16), (92, 58, 14), (-84, 58, 18), (-66, 72, 13)):
+        rock_blob(mb, ox, 16 + rr * 0.45, oz, rr, rr * 0.75, rr * 0.9, (0.58, 0.64, 0.72), seed=seed + 50 + ox, cell='stone')
+    crate(mb, -88, 16, -42, 24, 20, 22, seed=seed + 60)
+    barrel(mb, -88, 16, -12, 11, 22, seed=seed + 62)
+    lantern_at(mb, 32, 96, 42, scale=0.82, seed=seed + 68, col=(1.0, 0.86, 0.5))
+    lantern_at(mb, -68, 96, 42, scale=0.82, seed=seed + 69, col=(1.0, 0.86, 0.5))
+
+
+def build_smelter(mb):
+    """Stone smelting furnace & chimney stack: coursed stone blast furnace with
+    glowing arched firemouth, tapered stone chimney with iron straps, timber
+    bellows canopy, coal bin, ingot bench and lantern (~164 wide x 146 deep x 238 tall)."""
+    seed = 1651
+    # Heavy stone hearth plinth.
+    rbox(mb, 0, 8, 0, 168, 16, 150, 'stone', STONE_DARK_TINT, {'round': 0.28, 'seg': 2, 'noise': 0.45, 'seed': seed})
+    # Main coursed stone blast furnace body.
+    rbox(mb, -14, 62, -12, 96, 94, 92, 'stone', STONE_TINT, {'round': 0.3, 'seg': 2, 'noise': 0.4, 'seed': seed + 6})
+    rbox(mb, -14, 116, -12, 82, 22, 78, 'stone_pale', STONE_PALE_TINT, {'round': 0.28, 'seg': 2, 'noise': 0.3, 'seed': seed + 10})
+    # Tapered stone chimney rising to y=236 with iron reinforcement bands.
+    rbox(mb, -14, 158, -12, 60, 66, 58, 'stone', STONE_TINT, {'round': 0.26, 'seg': 2, 'noise': 0.32, 'seed': seed + 14})
+    rbox(mb, -14, 210, -12, 48, 48, 46, 'stone', STONE_DARK_TINT, {'round': 0.26, 'seg': 2, 'noise': 0.3, 'seed': seed + 18})
+    rbox(mb, -14, 235, -12, 56, 8, 54, 'stone_pale', STONE_PALE_TINT, {'round': 0.28, 'seg': 1})
+    for by, bw in ((76, 99), (146, 63), (196, 51)):
+        rbox(mb, -14, by, -12, bw, 5, bw - 3, 'iron', mul_col(IRON_TINT, 0.55), {'round': 0.16, 'seg': 1})
+
+    # Glowing molten arched firemouth on front (+Z) face of furnace.
+    rbox(mb, -14, 42, 34, 42, 42, 8, 'stone_pale', STONE_PALE_TINT, {'round': 0.3, 'seg': 2, 'seed': seed + 24})
+    rbox(mb, -14, 38, 37.5, 30, 32, 4, 'gold', (1.0, 0.62, 0.18), {'round': 0.28, 'seg': 1})
+    rbox(mb, -14, 34, 39.2, 20, 20, 3, 'glass', (1.0, 0.88, 0.42), {'round': 0.25, 'seg': 1})
+
+    # Timber bellows shed & coal/ore bin on the east (+X) side.
+    for px in (36, 76):
+        for pz in (-54, 38):
+            pole(mb, (px, 16, pz), (px, 98, pz), 5.0, 4.4, 'timber', TIMBER_DARK_TINT, {'sides': 6, 'rings': 2})
+    rbox(mb, 56, 102, -8, 54, 7, 104, 'slate', SLATE_TINT, {'round': 0.22, 'seg': 1, 'seed': seed + 30})
+    # Wooden bellows & coal bin.
+    rbox(mb, 54, 38, -22, 32, 22, 34, 'timber', TIMBER_TINT, {'round': 0.24, 'seg': 1})
+    rbox(mb, 56, 26, 22, 34, 18, 28, 'timber', TIMBER_DARK_TINT, {'round': 0.2, 'seg': 1})
+    rock_blob(mb, 56, 38, 22, 13, 8, 11, (0.28, 0.28, 0.32), seed=seed + 36, cell='iron')
+    # Ingot cooling bench & iron ingots out front.
+    rbox(mb, -58, 26, 52, 36, 18, 20, 'timber', TIMBER_DARK_TINT, {'round': 0.2, 'seg': 1})
+    for ix in (-66, -58, -50):
+        rbox(mb, ix, 38, 52, 6, 4.5, 13, 'iron', IRON_TINT, {'round': 0.2, 'seg': 1})
+    barrel(mb, 64, 16, 54, 10, 20, seed=seed + 42)
+    lantern_at(mb, 36, 86, 44, scale=0.76, seed=seed + 46, col=(1.0, 0.86, 0.5))
+
+
 def _b_cottage(style):
     def fn(mb):
         build_cottage(mb, style)
@@ -4987,6 +5291,12 @@ BUILDERS = {
     'stone_quay': build_stone_quay,
     'cloister_arch': build_cloister_arch,
     'library_hall': build_library_hall,
+    'sawmill': build_sawmill,
+    'stables': build_stables,
+    'stilt_hut': build_stilt_hut,
+    'drying_rack': build_drying_rack,
+    'minehead': build_minehead,
+    'smelter': build_smelter,
 }
 
 MODEL_ORDER = list(BUILDERS.keys())
@@ -5382,11 +5692,23 @@ def main():
         bpy.data.meshes.remove(mesh)
     if report:
         report_path = os.path.join(ASSET_DIR, 'manifest.json')
+        merged = report
+        if only and os.path.exists(report_path):
+            with open(report_path, 'r') as f:
+                prev = json.load(f)
+            by_name = {m['name']: m for m in prev.get('models', [])}
+            for m in report:
+                by_name[m['name']] = m
+            order = ['buildings/' + n for n in MODEL_ORDER]
+            merged = [by_name[k] for k in order if k in by_name]
+            for k, v in by_name.items():
+                if k not in order:
+                    merged.append(v)
         doc = {
             'generator': 'tools/blender/rs_building_models.py',
             'outRoot': 'assets/models/buildings',
-            'ok': len(report),
-            'models': report,
+            'ok': len(merged),
+            'models': merged,
             'origins': MODEL_ORIGINS,
         }
         with open(report_path, 'w') as f:
