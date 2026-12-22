@@ -6,6 +6,7 @@
   const el = {};
   const state = {
     tab: 'loadout',
+    loadoutView: 'gear',   // gear | stables (Camp Stables sub-toggle)
     filter: 'all',
     sort: 'rarity',       // type | rarity | value | name
     search: '',
@@ -229,6 +230,12 @@
     if (el.stashScroll) el.stashScroll.addEventListener('scroll', hideCompare);
     window.addEventListener('resize', hideCompare);
     el.loadoutBody.addEventListener('click', function (e) {
+      const lv = e.target.closest('[data-lo-view]');
+      if (lv) {
+        const v = lv.getAttribute('data-lo-view') === 'stables' ? 'stables' : 'gear';
+        if (state.loadoutView !== v) { state.loadoutView = v; if (RS.Audio && RS.Audio.click) RS.Audio.click(); renderLoadout(); }
+        return;
+      }
       if (RS.Mounts && RS.Mounts.handleStablesClick && RS.Mounts.handleStablesClick(e, renderAll)) return;
       if (RS.Gravestone && RS.Gravestone.handleHomeClick && RS.Gravestone.handleHomeClick(e, renderAll, showCampToast)) {
         return;
@@ -362,7 +369,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'bestiary' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'enchant' && tab !== 'bosses' && tab !== 'bestiary' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -1696,7 +1703,15 @@
 
   function renderLoadout() {
     const cur = lo();
-    el.loadoutBody.innerHTML = loadoutHtml(cur) + (RS.Mounts && RS.Mounts.renderStablesHtml ? RS.Mounts.renderStablesHtml() : '');
+    const hasStables = !!(RS.Mounts && RS.Mounts.renderStablesHtml);
+    const stablesView = hasStables && state.loadoutView === 'stables';
+    const subToggle = hasStables
+      ? '<div class="lo-subtabs" role="tablist" aria-label="Loadout or Camp Stables">' +
+        '<button type="button" class="lo-subtab' + (stablesView ? '' : ' active') + '" data-lo-view="gear" role="tab" aria-selected="' + (!stablesView) + '">GEAR</button>' +
+        '<button type="button" class="lo-subtab' + (stablesView ? ' active' : '') + '" data-lo-view="stables" role="tab" aria-selected="' + stablesView + '">STABLES</button>' +
+        '</div>'
+      : '';
+    el.loadoutBody.innerHTML = subToggle + (stablesView ? RS.Mounts.renderStablesHtml() : loadoutHtml(cur));
     renderDock(cur);
   }
 
@@ -1787,7 +1802,7 @@
     el.skillsList.innerHTML = h;
     const total = RS.Skills.totalLevel();
     if (el.skillsTotal) el.skillsTotal.textContent = String(total);
-    if (el.skillsTabCount) el.skillsTabCount.textContent = 'LV ' + total;
+    if (el.skillsTabCount) el.skillsTabCount.textContent = String(total);
   }
 
   function renderBossLog() {
@@ -2473,7 +2488,7 @@
     if (el.logSummaryTag) el.logSummaryTag.textContent = tot.found + '/' + tot.total + ' SLOTS';
     if (el.logRoot) RS.Collection.renderLogPanel(el.logRoot, function () { renderTop(); renderStash(); renderLoadout(); renderLogAndMarket(); });
     const coins = (RS.Save && RS.Save.stashCount) ? RS.Save.stashCount('coins') : 0;
-    if (el.marketTabCount) el.marketTabCount.textContent = (RS.Items && RS.Items.formatValue) ? RS.Items.formatValue(coins) : (coins + ' gp');
+    if (el.marketTabCount) el.marketTabCount.textContent = '';
     if (el.marketSummaryTag) el.marketSummaryTag.textContent = (RS.Items && RS.Items.formatValue) ? RS.Items.formatValue(coins) : (coins + ' gp');
     if (el.marketRoot) RS.Collection.renderMarketPanel(el.marketRoot, function () { renderTop(); renderStash(); renderLoadout(); renderCraft(); renderLogAndMarket(); });
   }

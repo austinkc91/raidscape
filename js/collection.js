@@ -1257,11 +1257,12 @@
           const key = diary.biome + '_' + to.tier;
           let tasksHtml = '';
           let doneAll = true;
+          let doneN = 0;
           for (let k = 0; k < to.tasks.length; k++) {
             const tk = to.tasks[k];
             const cur = Math.min(tk.target, Math.floor(tk.get(snap)));
             const ok = cur >= tk.target;
-            if (!ok) doneAll = false;
+            if (!ok) doneAll = false; else doneN++;
             tasksHtml += '<div class="dt-row' + (ok ? ' done' : '') + '">' +
               '<span class="dt-check">' + (ok ? '✓' : '○') + '</span>' +
               '<span class="dt-txt">' + tk.text + '</span>' +
@@ -1271,6 +1272,7 @@
           const unlocked = doneAll || !!snap.claimed[key];
           tiersHtml += '<div class="diary-tier' + (unlocked ? ' done' : '') + '">' +
             '<div class="diary-tier-head"><span class="dth-lbl">' + to.label.toUpperCase() + '</span><span class="dth-perk">' + (unlocked ? '✓ ' : '') + to.perkLabel + '</span></div>' +
+            '<div class="diary-tier-prog"><span class="dtp-bar"><i style="width:' + (to.tasks.length ? Math.round(doneN / to.tasks.length * 100) : 0) + '%"></i></span><em class="dtp-badge' + (unlocked ? ' done' : '') + '">' + doneN + '/' + to.tasks.length + '</em></div>' +
             '<div class="diary-tasks">' + tasksHtml + '</div>' +
           '</div>';
         }
@@ -1326,7 +1328,7 @@
     rootEl.innerHTML =
       '<div class="prog-subtabs">' +
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'collection' ? ' active' : '') + '" data-log-sub="collection">COLLECTION <span>' + tot.found + '/' + tot.total + '</span></button>' +
-        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'pets' ? ' active' : '') + '" data-log-sub="pets">PETS <span>' + petsOwned + '/' + PETS.length + '</span></button>' +
+        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'pets' ? ' active' : '') + '" data-log-sub="pets">BOSS PETS <span>' + petsOwned + '/' + PETS.length + '</span></button>' +
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'diaries' ? ' active' : '') + '" data-log-sub="diaries">DIARIES <span>' + (perks._unlocked || 0) + '/' + (perks._total || 20) + '</span></button>' +
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'clues' ? ' active' : '') + '" data-log-sub="clues">CLUES <span>' + (clues.totalCompleted || 0) + '</span></button>' +
       '</div>' +
