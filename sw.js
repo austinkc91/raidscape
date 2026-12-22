@@ -294,6 +294,7 @@
     'js/home.js',
     'js/worldlife.js',
     'js/juice.js',
+  'js/wilderness.js',
     'js/raiders.js',
     'js/followers.js',
   'js/mounts.js',
