@@ -292,6 +292,13 @@
   function outDef(r) { return r ? RS.ITEMS[r.out] || null : null; }
   function skillLevel(id) { return RS.Skills ? RS.Skills.level(id) : 1; }
   function have(id) { return RS.Save ? RS.Save.stashCountAny(id) : 0; }
+  // Gear base inputs of Mk II upgrade recipes only consume spare, non-affixed
+  // copies so equipped or affixed gear is never eaten.
+  function isBaseGearInput(r, inp) { return !!(r && r.base && inp && inp.id === r.base); }
+  function haveFor(r, inp) {
+    if (isBaseGearInput(r, inp) && RS.Save && RS.Save.spareCount) return RS.Save.spareCount(inp.id);
+    return have(inp.id);
+  }
 
   function grouped(catFilter) {
     const out = [];
@@ -340,7 +347,7 @@
     for (let i = 0; i < r.inputs.length; i++) {
       const inp = r.inputs[i];
       const def = RS.ITEMS[inp.id] || null;
-      const h = have(inp.id);
+      const h = haveFor(r, inp);
       const possible = inp.n > 0 ? Math.floor(h / inp.n) : 0;
       if (possible < maxByIngs) maxByIngs = possible;
       ings.push({
@@ -416,7 +423,10 @@
     for (let i = 0; i < r.inputs.length; i++) {
       let cost = r.inputs[i].n * nTimes;
       if (savedMats && cost > 1) cost = Math.max(1, cost - 1);
-      if (!RS.Save.removeAnyFromStash(r.inputs[i].id, cost)) {
+      const removed = isBaseGearInput(r, r.inputs[i])
+        ? (RS.Save.spareCount(r.inputs[i].id) >= cost && RS.Save.removeFromStash(r.inputs[i].id, cost))
+        : RS.Save.removeAnyFromStash(r.inputs[i].id, cost);
+      if (!removed) {
         return { ok: false, reason: 'Missing ' + (RS.ITEMS[r.inputs[i].id] ? RS.ITEMS[r.inputs[i].id].name : r.inputs[i].id) };
       }
     }
