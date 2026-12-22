@@ -1811,6 +1811,7 @@
     shopTab: 'buy',   // 'buy' | 'sell'
     shopCat: 'all',
     lampId: null,
+    slayerTab: 'task', // 'task' | 'shop'
     notice: '',
   };
 
@@ -1835,6 +1836,8 @@
     const activeQ = RS.Quests ? RS.Quests.activeQuests().length : 0;
     const sl = RS.Slayer ? RS.Slayer.state() : { task: null, points: 0 };
     const slClaim = RS.Slayer && RS.Slayer.canClaim();
+    const unidN = RS.Sockets && RS.Sockets.listUnidentifiedInStash ? RS.Sockets.listUnidentifiedInStash().length : 0;
+    const barRoles = { banker: 'Bank', shopkeeper: 'Shop', smith: 'Smith', archivist: 'Quests', captain: 'Watch', slayer: 'Slayer' };
 
     let h = '<div class="hub-npc-label">TOWN NPCs</div><div class="hub-npc-list">';
     for (let i = 0; i < RS.NPCS.length; i++) {
@@ -1846,6 +1849,8 @@
         if (readyQ > 0) badge = '<span class="hub-badge ready">? ' + readyQ + '</span>';
         else if (activeQ > 0) badge = '<span class="hub-badge active">' + activeQ + ' active</span>';
         else badge = '<span class="hub-badge new">!</span>';
+      } else if (n.id === 'banker') {
+        if (unidN > 0) badge = '<span class="hub-badge coin hub-badge-sage" title="Unidentified items for Camp Sage Aldric">? ' + unidN + '</span>';
       } else if (n.id === 'slayer') {
         if (slClaim) badge = '<span class="hub-badge ready">CLAIM</span>';
         else if (sl.task) badge = '<span class="hub-badge active">' + sl.task.progress + '/' + sl.task.goal + '</span>';
@@ -1853,7 +1858,7 @@
       }
       h += '<button class="hub-npc-btn" type="button" data-npc="' + n.id + '" style="--na:' + n.accent + '">' +
         '<span class="hub-npc-ico">' + RS.Icons.svg(n.icon) + '</span>' +
-        '<span class="hub-npc-txt"><strong>' + escHub(n.short) + '</strong><em>' + escHub(n.role) + '</em></span>' +
+        '<span class="hub-npc-txt"><strong>' + escHub(n.short) + '</strong><em>' + escHub(barRoles[n.id] || n.role) + '</em></span>' +
         badge +
       '</button>';
     }
@@ -1933,6 +1938,9 @@
     for (let i = 0; i < npc.dialogue.length; i++) {
       h += '<p class="hub-dlg-line">' + escHub(npc.dialogue[i]) + '</p>';
     }
+    if (npc.id === 'banker' && hubState.notice) {
+      h += '<div class="hub-notice">' + escHub(hubState.notice) + '</div>';
+    }
     h += '<div class="hub-dlg-actions">';
     if (npc.actionTab) {
       h += '<button class="btn btn-primary btn-sm" type="button" data-hub-act="goto-tab" data-tab="' + npc.actionTab + '">' + escHub(npc.actionLabel) + '</button>';
@@ -1943,6 +1951,18 @@
     if (npc.id === 'banker') {
       const val = RS.Save ? RS.Save.stashValue() : 0;
       const gp = RS.Save && RS.Save.coins ? RS.Save.coins() : 0;
+      const unids = RS.Sockets && RS.Sockets.listUnidentifiedInStash ? RS.Sockets.listUnidentifiedInStash() : [];
+      if (unids.length && RS.Sockets.identifyAllInStash) {
+        let unidTotal = 0, unidCost = 0;
+        for (let u = 0; u < unids.length; u++) {
+          unidTotal += unids[u].count;
+          unidCost += (RS.Sockets.npcCostFor ? RS.Sockets.npcCostFor(unids[u].def) : 45) * unids[u].count;
+        }
+        const scrolls = RS.Save ? RS.Save.stashCount('identify_scroll') : 0;
+        h += '<button class="btn btn-primary btn-sm" type="button" data-hub-act="sage-id-npc">Identify All (' + unidCost + ' gp)</button>';
+        h += '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="sage-id-scroll"' + (scrolls > 0 ? '' : ' disabled') + '>Use Scrolls (' + Math.min(scrolls, unidTotal) + ')</button>';
+        h += '<span class="hub-dlg-stat"><strong>' + unidTotal + '</strong> unidentified · Camp Sage Aldric</span>';
+      }
       h += '<span class="hub-dlg-stat">Bank Value: <strong>' + RS.Items.fmtValue(val) + '</strong> · Coins: <strong>' + gp + ' gp</strong></span>';
     }
     h += '</div></div>';
@@ -2032,7 +2052,7 @@
       '<div class="hub-sec-label">OBJECTIVES</div>' + stepsHtml +
       '<div class="hub-sec-label">REWARDS</div><div class="hub-rw-row">' + rwChips + '</div>' +
       (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
-      '<div class="hub-dlg-actions">' + actBtn + '</div>' +
+      '<div class="hub-dlg-actions quest-actions">' + actBtn + '</div>' +
     '</div>';
 
     return '<div class="hub-split">' + left + right + '</div>';
@@ -2096,9 +2116,16 @@
     }
     shopHtml += '</div>';
 
+    const showShop = hubState.slayerTab === 'shop';
+    const tabsHtml = '<div class="shop-mode-tabs slayer-mode-tabs">' +
+      '<button class="shop-mode-btn' + (!showShop ? ' active' : '') + '" type="button" data-hub-act="slayer-tab" data-slayertab="task">ACTIVE TASK</button>' +
+      '<button class="shop-mode-btn' + (showShop ? ' active' : '') + '" type="button" data-hub-act="slayer-tab" data-slayertab="shop">REWARD SHOP (' + (st.points || 0) + ' PTS)</button>' +
+    '</div>';
+
     return '<div class="slayer-wrap">' +
+      tabsHtml +
       (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
-      taskHtml + shopHtml +
+      (showShop ? shopHtml : taskHtml) +
     '</div>';
   }
 
@@ -2174,7 +2201,7 @@
     }
 
     return '<div class="shop-wrap">' +
-      '<div class="hub-dlg-quote compact">“Fair prices for runes, tools, steel, and raid salvage. Everything bought goes straight to your Bank.”</div>' +
+      '<div class="hub-dlg-quote compact shop-quote">“Fair prices for runes, tools, steel, and raid salvage. Everything bought goes straight to your Bank.”</div>' +
       (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
       top + body +
     '</div>';
@@ -2299,6 +2326,26 @@
         hubState.notice = res.msg;
         renderHubModal();
       }
+      return;
+    }
+    if (act === 'slayer-tab') {
+      hubState.slayerTab = b.getAttribute('data-slayertab') === 'shop' ? 'shop' : 'task';
+      hubState.notice = '';
+      RS.Audio.click();
+      renderHubModal();
+      return;
+    }
+    if (act === 'sage-id-npc' || act === 'sage-id-scroll') {
+      if (!RS.Sockets || !RS.Sockets.identifyAllInStash) return;
+      const res = RS.Sockets.identifyAllInStash(act === 'sage-id-npc');
+      if (!res || !res.ok) {
+        RS.Audio.deny();
+        hubState.notice = (res && res.msg) || 'Nothing to identify.';
+      } else {
+        hubState.notice = 'Aldric identified ' + res.count + ' item' + (res.count === 1 ? '' : 's') + '.';
+      }
+      renderAll();
+      renderHubModal();
       return;
     }
     if (act === 'shop-tab') {
