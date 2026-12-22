@@ -360,6 +360,7 @@
     'js/world_density.js',
     'js/world_biomes.js',
     'js/world_risk_layout.js',
+    'js/world_roads.js',
     'js/world.js',
     'js/dungeons.js',
     'js/player.js',

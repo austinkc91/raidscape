@@ -1041,6 +1041,10 @@
       ctx.restore();
     }
 
+    if (RS.WorldRoads && RS.WorldRoads.drawAtlasOverlay) {
+      RS.WorldRoads.drawAtlasOverlay(ctx, mx, my, mapScale);
+    }
+
     // Faint atlas grid lines (every 3000 world units) for a cartographic feel.
     ctx.globalAlpha = 0.13;
     ctx.strokeStyle = '#f5deb4';

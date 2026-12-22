@@ -1704,6 +1704,7 @@
     return Math.sqrt(ex * ex + ey * ey);
   }
   function onBridgeDeck(x, y, margin) {
+    if (RS.WorldRoads && RS.WorldRoads.onAnyRiverBridge) return RS.WorldRoads.onAnyRiverBridge(x, y, margin);
     if (!BRIDGE) return false;
     const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
     const lx = dx * BRIDGE_COS + dy * BRIDGE_SIN;
@@ -2207,8 +2208,19 @@
       }
     }
 
-    // Bridge deck.
-    if (BRIDGE) {
+    // Bridge deck (primary + WorldRoads arched stone river bridges).
+    if (RS.WorldRoads && RS.WorldRoads.nearestBridgeDist) {
+      const nb = RS.WorldRoads.nearestBridgeDist(x, y);
+      if (nb.bridge && nb.dist < 80) {
+        if (nb.bridge._h === undefined) nb.bridge._h = computeBase(nb.bridge.x, nb.bridge.y) + 6;
+        const bh = nb.bridge._h;
+        if (nb.dist <= 0) h = bh;
+        else {
+          const t = smoothstep(nb.dist / 80);
+          h = bh + (h - bh) * t;
+        }
+      }
+    } else if (BRIDGE) {
       if (_bridgeH === null) _bridgeH = computeBase(BRIDGE.x, BRIDGE.y) + 6;
       const bd = bridgeDist(x, y);
       if (bd <= 0) h = _bridgeH;
@@ -2663,6 +2675,10 @@
         const t = clamp(1 - (d - 90) / 80, 0, 1);
         if (t > w) w = t;
       }
+    }
+    if (RS.WorldRoads && RS.WorldRoads.kingsRoadCobbleWeight) {
+      const kw = RS.WorldRoads.kingsRoadCobbleWeight(x, y);
+      if (kw > w) w = kw;
     }
     return w;
   }
@@ -3435,12 +3451,18 @@
     // hand-built GEO (the arch springs below the waterline, hence base_depth).
     const rec = structModel(scene3d, 'buildings/landmark_stone_bridge') || structModel(scene3d, 'buildings/bridge_river');
     if (rec) {
-      const mesh = new THREE.Mesh(rec.geo, rec.mat);
-      mesh.position.set(BRIDGE.x, h - rec.depth, BRIDGE.y);
-      mesh.rotation.y = -BRIDGE.angle;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      addStructMesh(scene3d, mesh, false);
+      const bridges = (RS.WorldRoads && RS.WorldRoads.getRiverBridges) ? RS.WorldRoads.getRiverBridges() : [BRIDGE];
+      for (let bi = 0; bi < bridges.length; bi++) {
+        const br = bridges[bi];
+        if (!br) continue;
+        const bh = (br._h !== undefined) ? br._h : (computeBase(br.x, br.y) + 6);
+        const mesh = new THREE.Mesh(rec.geo, rec.mat);
+        mesh.position.set(br.x, bh - rec.depth, br.y);
+        mesh.rotation.y = -br.angle;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        addStructMesh(scene3d, mesh, false);
+      }
       return;
     }
     const k = new ArchKit('stone', 71);
