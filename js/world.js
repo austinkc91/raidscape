@@ -289,6 +289,14 @@
     [[15600, 14800], [16400, 14920], [17300, 15050], [18500, 15180], [19800, 15180], [20700, 14700], [20500, 14000]],
   ];
 
+  // Mountain pass roads declared in data.js (`RS.Mountains.passes`, e.g. the
+  // winding Frostpeak Pass up to Frostpeak Mine) join the shared lane network
+  // so they are painted, shown on the minimap and respected by prop/loot
+  // exclusion. Appended after the fixed lane indices used by FENCE_RUNS.
+  if (RS.Mountains && RS.Mountains.passes) {
+    for (let i = 0; i < RS.Mountains.passes.length; i++) PATH_LINES.push(RS.Mountains.passes[i].road);
+  }
+
   // Cave and landmark trails declared in data.js join the shared lane network,
   // so every road (and every funnel/landmark approach) is painted, shown on
   // the minimap and respected by prop/loot exclusion.
@@ -329,6 +337,46 @@
       });
     }
   }
+
+  // Minimum distance squared between two segments (used to keep mountain
+  // ridge pieces and pass walls clear of the road network).
+  function segSegDist2(ax, ay, bx, by, cx, cy, dx, dy) {
+    const d1x = bx - ax, d1y = by - ay;
+    const d2x = dx - cx, d2y = dy - cy;
+    const den = d1x * d2y - d1y * d2x;
+    if (Math.abs(den) > 1e-9) {
+      const t = ((cx - ax) * d2y - (cy - ay) * d2x) / den;
+      const u = ((cx - ax) * d1y - (cy - ay) * d1x) / den;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return 0;
+    }
+    return Math.min(
+      segDist2(ax, ay, cx, cy, dx, dy), segDist2(bx, by, cx, cy, dx, dy),
+      segDist2(cx, cy, ax, ay, bx, by), segDist2(dx, dy, ax, ay, bx, by));
+  }
+
+  // True when the segment (ax,ay)-(bx,by) comes within `tol` of any lane or
+  // trail segment.
+  function segNearRoad(ax, ay, bx, by, tol) {
+    const tol2 = tol * tol;
+    const minx = Math.min(ax, bx) - tol, maxx = Math.max(ax, bx) + tol;
+    const miny = Math.min(ay, by) - tol, maxy = Math.max(ay, by) + tol;
+    for (let i = 0; i < PATH_SEGS.length; i++) {
+      const s = PATH_SEGS[i];
+      if (s.maxx < minx || s.minx > maxx || s.maxy < miny || s.miny > maxy) continue;
+      if (segSegDist2(ax, ay, bx, by, s.ax, s.ay, s.bx, s.by) < tol2) return true;
+    }
+    return false;
+  }
+
+  // Authored lengths of the chained mountain GLB pieces (local +X along the
+  // piece heading) used to lay collider chains over their world footprints.
+  const MT_AUTH_LEN = {
+    'mountains/mountain_ridge': 960,
+    'mountains/mountain_ridge_snow': 960,
+    'mountains/cliff_wall': 480,
+    'mountains/cliff_wall_tall': 540,
+  };
+  const MT_ROAD_PAD = 500;
 
   // ---- funnel walls along lane edges / bridge approach ----
   // Each run places `count` weathered low-wall slabs per side at 90 px
@@ -726,6 +774,7 @@
     this.mudPools = [];
     this.ruinFragments = [];
     this.cliffProps = [];
+    this.mountainProps = [];
     this._buildMap(seed);
     this._buildMoss(seed);
     this._buildMud(seed);
@@ -1452,6 +1501,7 @@
       glowMul: opts.glowMul,
       smoke: opts.smoke,
       smokeBig: opts.smokeBig,
+      rot: opts.rot || 0,
       tint: opts.tint || null,
       shadow: opts.fireOnly ? null : (opts.shadow || { rx: visW * 0.36, ry: 12, ox: 0, oy: 4, alpha: 0.3 }),
     });
@@ -1906,6 +1956,189 @@
     }
   };
 
+  // ---- home-grown mountain ranges, peaks and Frostpeak Pass -------------
+  // The terraced elevation humps live in `RS.Mountains` and are rendered by
+  // the terrain shader in js/scene3d.js. This builder chains the home-grown
+  // ridge GLB pieces along each range axis, sets one footprint collider per
+  // peak, rings the flat plateau shelves with alpine pines and dresses the
+  // Frostpeak Pass with sheer cliff walls, a gateway arch, beacon cairns,
+  // rock faces, ore ledges and mossy plateau shelves. Pieces whose footprint
+  // would sit inside a settlement pad or cut into a lane are skipped, so the
+  // ranges read as natural passes through the rock wall. Colliders are
+  // capsule chains over the authored footprints (step 72 for ridges, 56 for
+  // walls, sized so a player of radius 15 is blocked cleanly outside the
+  // talus while every lane, pass opening and pad stays fully walkable).
+  World.prototype._buildMountains = function (seed) {
+    const MT = RS.Mountains;
+    this.mountainProps = [];
+    if (!MT) return;
+    const rng = U.mulberry32((seed ^ 0x5b6d37c1) >>> 0);
+    const nearOut = [];
+
+    // Terraced ranges along the map rim: ridge GLB pieces chained end to end
+    // with capsule colliders covering the talus footprint.
+    for (let i = 0; i < MT.ranges.length; i++) {
+      const rg = MT.ranges[i];
+      const fr = rg.footprintReach;
+      const authLen = MT_AUTH_LEN[rg.model] || 960;
+      for (let k = 0; k < rg.pieces.length; k++) {
+        const pc = rg.pieces[k];
+        if (!MT.padClear(pc.x, pc.y, fr + 14)) continue;
+        const halfL = authLen * pc.scale * 0.5;
+        const cosA = Math.cos(pc.rot), sinA = Math.sin(pc.rot);
+        if (segNearRoad(pc.x - cosA * halfL, pc.y - sinA * halfL,
+                        pc.x + cosA * halfL, pc.y + sinA * halfL,
+                        MT_ROAD_PAD + fr * 1.3 + 6)) continue;
+        this._addProp(rg.model, pc.x, pc.y, pc.scale, {
+          rot: pc.rot,
+          tint: rg.snow ? { color: '#e8f2fb', alpha: 0.12 } : { color: '#cfc6b4', alpha: 0.10 },
+          shadow: { rx: fr * 0.85, ry: fr * 0.30, ox: 2, oy: 5, alpha: 0.3 },
+        });
+        const nCol = Math.max(2, Math.round((halfL * 2) / 72));
+        for (let c = 0; c < nCol; c++) {
+          const t = -halfL + (c / (nCol - 1)) * halfL * 2;
+          this._addCollider({ x: pc.x + cosA * t, y: pc.y + sinA * t, r: fr + 4, mt: true });
+        }
+        this.mountainProps.push({ kind: 'ridge', id: rg.id, x: pc.x, y: pc.y, r: fr, snow: rg.snow });
+
+        // Alpine pine belt on the plateau shelf: the flat shelf between the
+        // ridge talus and the shoulder drop, on the side facing the heart of
+        // the map. Snow ranges get frost-rimed pines.
+        const nx = -sinA, ny = cosA;
+        const inward = nx * (WW * 0.5 - pc.x) + ny * (WH * 0.5 - pc.y) >= 0 ? 1 : -1;
+        const shelfLo = fr + 78, shelfHi = rg.foot - 96;
+        if (shelfHi > shelfLo + 30) {
+          const nTree = 4 + Math.floor(rng() * 2);
+          for (let s = 0; s < nTree; s++) {
+            const t = ((s + 0.35 + rng() * 0.3) / nTree) * halfL * 2 - halfL;
+            const bx = pc.x + cosA * t, by = pc.y + sinA * t;
+            const lat = shelfLo + rng() * (shelfHi - shelfLo);
+            const tx = bx + inward * nx * lat, ty = by + inward * ny * lat;
+            if (tx < 200 || ty < 200 || tx > WW - 200 || ty > WH - 200) continue;
+            if (MT.padAtten(tx, ty) < 0.995) continue;
+            if (MT.elevation(tx, ty) < rg.H * 0.98) continue;
+            if (pathNear(tx, ty, MT.ROAD_CUT + MT.ROAD_CUT_FADE + 24)) continue;
+            let clash = false;
+            const near = this.nearColliders(tx, ty, 90, nearOut);
+            for (let q = 0; q < near.length; q++) {
+              const cc = near[q];
+              if (cc.mt) continue;
+              const cr = cc.r !== undefined ? cc.r : Math.max(cc.w || 0, cc.h || 0) * 0.5;
+              const ddx = tx - cc.x, ddy = ty - cc.y, rr = cr + 30;
+              if (ddx * ddx + ddy * ddy < rr * rr) { clash = true; break; }
+            }
+            if (clash) continue;
+            const rv = rng();
+            const kind = rv < 0.48 ? { key: 'props/tree-pine', r: 12 }
+              : (rv < 0.84 ? { key: 'props/tree-pine-2', r: 15 } : { key: 'props/tree-oak', r: 18 });
+            const sTree = kind.key === 'props/tree-oak' ? 0.36 + rng() * 0.06 : 0.35 + rng() * 0.08;
+            const tint = rg.snow ? { color: '#b7cfe4', alpha: 0.22 } : { color: '#c9c3b4', alpha: 0.16 };
+            this._addTree(kind.key, tx, ty, sTree, kind.r, rng() < 0.5, { tint: tint });
+          }
+        }
+      }
+    }
+
+    // Craggy peaks: one GLB summit each with a single footprint collider.
+    for (let i = 0; i < MT.peaks.length; i++) {
+      const pk = MT.peaks[i];
+      const fr = pk.footprintReach * pk.scale;
+      if (!MT.padClear(pk.x, pk.y, fr + 14)) continue;
+      if (pathNear(pk.x, pk.y, MT_ROAD_PAD + fr * 1.05 + 6)) continue;
+      this._addProp(pk.model, pk.x, pk.y, pk.scale, {
+        rot: 0.6 + i * 2.1 + rng() * 0.6,
+        tint: pk.snow ? { color: '#eef6ff', alpha: 0.12 } : { color: '#d6c9b2', alpha: 0.12 },
+        shadow: { rx: fr * 0.8, ry: fr * 0.28, ox: 2, oy: 5, alpha: 0.32 },
+      });
+      this._addCollider({ x: pk.x, y: pk.y, r: fr, mt: true });
+      this.mountainProps.push({ kind: 'peak', id: pk.id, x: pk.x, y: pk.y, r: fr, snow: pk.snow });
+    }
+
+    // Frostpeak Pass: cliff walls on both sides of the lane, the stone
+    // gateway arch, beacon cairns (lookouts), rock faces, ore ledges and
+    // mossy plateau shelves.
+    for (let i = 0; i < MT.passes.length; i++) {
+      const pass = MT.passes[i];
+      for (let w = 0; w < pass.walls.length; w++) {
+        const wall = pass.walls[w];
+        const authLen = MT_AUTH_LEN[wall.model] || 480;
+        const colR = wall.colliderR + 1;
+        for (let k = 0; k < wall.pieces.length; k++) {
+          const pc = wall.pieces[k];
+          this._addProp(wall.model, pc.x, pc.y, pc.scale, {
+            rot: pc.rot,
+            tint: wall.tint || null,
+            shadow: { rx: wall.colliderR * 0.9, ry: 20, ox: 2, oy: 5, alpha: 0.32 },
+          });
+          const halfL = authLen * pc.scale * 0.5;
+          const cosA = Math.cos(pc.rot), sinA = Math.sin(pc.rot);
+          const nCol = Math.max(2, Math.round((halfL * 2) / 56));
+          for (let c = 0; c < nCol; c++) {
+            const t = -halfL + (c / (nCol - 1)) * halfL * 2;
+            this._addCollider({ x: pc.x + cosA * t, y: pc.y + sinA * t, r: colR, mt: true });
+          }
+          this.mountainProps.push({ kind: 'wall', id: wall.name, x: pc.x, y: pc.y, r: colR });
+        }
+      }
+      for (let a = 0; a < pass.arches.length; a++) {
+        const arch = pass.arches[a];
+        this._addProp(arch.model, arch.x, arch.y, arch.scale, {
+          rot: arch.rot,
+          tint: arch.tint || null,
+          shadow: { rx: 110 * arch.scale, ry: 22, ox: 2, oy: 5, alpha: 0.32 },
+        });
+        for (let p = 0; p < arch.piers.length; p++) {
+          const pier = arch.piers[p];
+          this._addCollider({ x: pier.x, y: pier.y, r: pier.r, mt: true });
+        }
+        this.mountainProps.push({ kind: 'arch', id: pass.id, x: arch.x, y: arch.y, r: 90 * arch.scale });
+      }
+      for (let c = 0; c < pass.cairns.length; c++) {
+        const cairn = pass.cairns[c];
+        this._addFire(cairn.model, cairn.x, cairn.y, cairn.scale, 'brazier', 1, {
+          fireH: cairn.fireH,
+          glowMul: cairn.glowMul,
+          rot: cairn.rot,
+          r: cairn.colliderR,
+          tint: { color: '#cbd4dd', alpha: 0.12 },
+        });
+        const cc = this.colliders[this.colliders.length - 1];
+        if (cc) cc.mt = true;
+        this.mountainProps.push({ kind: 'cairn', id: pass.id, x: cairn.x, y: cairn.y, r: cairn.colliderR });
+      }
+      for (let r = 0; r < pass.rockFaces.length; r++) {
+        const rf = pass.rockFaces[r];
+        this._addProp(rf.model, rf.x, rf.y, rf.scale, {
+          rot: rf.rot,
+          tint: rf.tint || null,
+          shadow: { rx: 120 * rf.scale, ry: 20, ox: 2, oy: 5, alpha: 0.3 },
+        });
+        this._addCollider({ x: rf.x, y: rf.y, r: rf.colliderR, mt: true });
+        this.mountainProps.push({ kind: 'rockface', id: pass.id, x: rf.x, y: rf.y, r: rf.colliderR });
+      }
+      for (let o = 0; o < pass.oreLedges.length; o++) {
+        const ol = pass.oreLedges[o];
+        this._addProp(ol.model, ol.x, ol.y, ol.scale, {
+          rot: ol.rot,
+          tint: ol.tint || null,
+          shadow: { rx: 90 * ol.scale, ry: 18, ox: 2, oy: 5, alpha: 0.3 },
+        });
+        this._addCollider({ x: ol.x, y: ol.y, r: ol.colliderR, mt: true });
+        this.mountainProps.push({ kind: 'ore', id: pass.id, x: ol.x, y: ol.y, r: ol.colliderR });
+      }
+      for (let p = 0; p < pass.plateauLedges.length; p++) {
+        const pl = pass.plateauLedges[p];
+        this._addProp(pl.model, pl.x, pl.y, pl.scale, {
+          rot: pl.rot,
+          tint: pl.tint || null,
+          shadow: { rx: 90 * pl.scale, ry: 16, ox: 2, oy: 5, alpha: 0.28 },
+        });
+        this._addCollider({ x: pl.x, y: pl.y, r: pl.colliderR, mt: true });
+        this.mountainProps.push({ kind: 'plateau', id: pass.id, x: pl.x, y: pl.y, r: pl.colliderR });
+      }
+    }
+  };
+
   // True when a tree/boulder can be placed at (x,y) without crowding the
   // river, bridge, zones, spawn, camps, villages, ruin yards, lanes or pads.
   // `opts.skipThicket` / `opts.skipCliff` let a thicket or ridge builder
@@ -1915,6 +2148,9 @@
     const skipThicket = !!(opts && opts.skipThicket);
     const skipCliff = !!(opts && opts.skipCliff);
     if (x < 130 || y < 130 || x > WW - 130 || y > WH - 130) return false;
+    // Scatter props, trees and ruins stay off the mountain humps (the ranges
+    // carry their own alpine pine belt on the plateau shelves).
+    if (RS.Mountains && RS.Mountains.elevation(x, y) > 24) return false;
     if (RIVER && x > RIVER_MINX - pad && x < RIVER_MAXX + pad && y > RIVER_MINY - pad && y < RIVER_MAXY + pad) {
       if (this.riverNear(x, y, RIVER_SHORE + pad)) return false;
     }
@@ -2276,6 +2512,7 @@
     this._buildFields();
     this._buildThickets();
     this._buildRidges();
+    this._buildMountains(seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
@@ -2288,6 +2525,7 @@
     ];
     const rim = (x, y) => {
       if (RIVER && this.riverNear(x, y, RIVER_HW + 30)) return;
+      if (RS.Mountains && RS.Mountains.elevation(x, y) > 20) return;
       const b = biomeAt(x, y);
       const kinds = (b && b.theme && b.theme.rimKinds) ? b.theme.rimKinds : borderKinds;
       const k = pickWeightedKind(rng, kinds);
@@ -2653,6 +2891,7 @@
       if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && this.riverNear(x, y, RIVER_SHORE + 40)) continue;
       if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + 40)) continue;
       if (this.mudAt && this.mudAt(x, y)) continue;
+      if (RS.Mountains && RS.Mountains.elevation(x, y) > 20) continue;
       if (this.nearLandmark(x, y, 80)) continue;
       if (pathNear(x, y, 150)) continue;
       let inTownArea = false;
@@ -3482,10 +3721,84 @@
     return list;
   };
 
+  // 2D fallback glyphs for the home-grown mountain props (only used when
+  // WebGL/THREE is unavailable). Ridge and wall pieces chain along their
+  // heading so a range reads as a continuous painted rock wall.
+  function drawFallbackMountain(ctx, p) {
+    const key = p.key;
+    const s = p.scale || 1;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot || 0);
+    if (key === 'mountains/mountain_ridge' || key === 'mountains/mountain_ridge_snow') {
+      const snow = key.indexOf('_snow') !== -1;
+      const halfL = 480 * s, fr = 184.8 * s, foot = fr + 340;
+      ctx.fillStyle = snow ? 'rgba(188, 208, 230, 0.34)' : 'rgba(214, 206, 186, 0.32)';
+      ctx.beginPath(); ctx.ellipse(0, 0, halfL + foot * 0.7, foot, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = snow ? '#8796a8' : '#8c8069';
+      ctx.beginPath(); ctx.ellipse(0, 0, halfL + fr * 0.6, fr, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = snow ? '#aebdd0' : '#ab9e84';
+      ctx.beginPath(); ctx.ellipse(0, -fr * 0.12, halfL + fr * 0.25, fr * 0.62, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = snow ? 'rgba(255,255,255,0.62)' : 'rgba(255,236,186,0.56)';
+      ctx.beginPath(); ctx.ellipse(-halfL * 0.2, -fr * 0.42, halfL * 0.9, fr * 0.3, 0, 0, TAU); ctx.fill();
+      if (snow) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([18, 26]);
+        ctx.beginPath(); ctx.moveTo(-halfL, -fr * 0.4); ctx.lineTo(halfL, -fr * 0.4); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else if (key === 'mountains/mountain_peak' || key === 'mountains/mountain_peak_snow') {
+      const snow = key.indexOf('_snow') !== -1;
+      const fr = 350.6 * s, foot = fr + 340;
+      ctx.fillStyle = snow ? 'rgba(188, 208, 230, 0.34)' : 'rgba(214, 206, 186, 0.32)';
+      ctx.beginPath(); ctx.arc(0, 0, foot, 0, TAU); ctx.fill();
+      ctx.fillStyle = snow ? '#8796a8' : '#8c8069';
+      ctx.beginPath(); ctx.arc(0, 0, fr * 1.9, 0, TAU); ctx.fill();
+      ctx.fillStyle = snow ? '#aebdd0' : '#ab9e84';
+      ctx.beginPath(); ctx.arc(0, 0, fr * 1.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = snow ? '#f4f9ff' : '#e7d8b8';
+      ctx.beginPath(); ctx.arc(0, 0, fr * 0.46, 0, TAU); ctx.fill();
+    } else if (key === 'mountains/cliff_wall' || key === 'mountains/cliff_wall_tall') {
+      const authLen = key === 'mountains/cliff_wall_tall' ? 540 : 480;
+      const fr = (key === 'mountains/cliff_wall_tall' ? 130 : 110) * s;
+      const halfL = authLen * s * 0.5;
+      ctx.fillStyle = '#9a9382';
+      ctx.beginPath(); ctx.ellipse(0, 0, halfL, fr, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b7af9a';
+      ctx.beginPath(); ctx.ellipse(0, -fr * 0.2, halfL * 0.9, fr * 0.6, 0, 0, TAU); ctx.fill();
+    } else if (key === 'mountains/pass_arch') {
+      ctx.fillStyle = '#a8a290';
+      ctx.fillRect(-90 * s, -22 * s, 36 * s, 44 * s);
+      ctx.fillRect(54 * s, -22 * s, 36 * s, 44 * s);
+      ctx.fillStyle = '#bdb5a0';
+      ctx.beginPath(); ctx.ellipse(0, -20 * s, 96 * s, 26 * s, 0, Math.PI, TAU); ctx.fill();
+      ctx.fillStyle = '#4b4335';
+      ctx.beginPath(); ctx.ellipse(0, 0, 54 * s, 30 * s, 0, 0, TAU); ctx.fill();
+    } else if (key === 'mountains/pass_cairn') {
+      ctx.fillStyle = 'rgba(30,24,12,0.3)';
+      ctx.beginPath(); ctx.ellipse(0, 4 * s, 60 * s, 22 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#8f8876';
+      ctx.beginPath(); ctx.ellipse(0, -18 * s, 46 * s, 30 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b3ab94';
+      ctx.beginPath(); ctx.ellipse(0, -34 * s, 30 * s, 18 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath(); ctx.ellipse(0, -50 * s, 12 * s, 8 * s, 0, 0, TAU); ctx.fill();
+    } else {
+      const fr = key === 'mountains/rock_face' ? 184.6 : (key === 'mountains/ore_ledge' ? 133.2 : 144.7);
+      ctx.fillStyle = '#8f8874';
+      ctx.beginPath(); ctx.ellipse(0, 0, fr * s * 0.9, fr * s * 0.62, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b1a58d';
+      ctx.beginPath(); ctx.ellipse(-fr * s * 0.12, -fr * s * 0.16, fr * s * 0.6, fr * s * 0.4, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // 2D fallback drawings for 3D-only props that have no painted art-pack
   // sprite (hedges, carts, stone arches, hay bales, troughs, docks, lookouts).
   function drawFallbackProp(ctx, p) {
     const key = p.key;
+    if (key.indexOf('mountains/') === 0) { drawFallbackMountain(ctx, p); return; }
     if (key !== 'props/hedge' && key !== 'props/abandoned-cart' && key !== 'props/road-arch' &&
         key !== 'props/hay-bale' && key !== 'props/trough' && key !== 'props/fishing-dock' &&
         key !== 'props/lookout-ruin' && key !== 'props/fallen-log') {
@@ -3994,6 +4307,89 @@
         c.fillStyle = 'rgba(205,175,105,0.42)';
         c.beginPath(); c.ellipse(p.x - p.rx * 0.26, p.y - p.ry * 0.26, p.rx * 0.5, p.ry * 0.38, p.rot, 0, TAU); c.fill();
       }
+    }
+
+    // Mountain ranges and craggy peaks: terraced rock walls ringing the rim,
+    // painted as a wide shoulder wash, a stone talus band, a sunlit crest
+    // ribbon and (for snow ranges) pale snow-dusted crest dashes, with the
+    // peaks as layered rock mounds under a bright snow cap.
+    const MT = RS.Mountains;
+    if (MT && MT.ranges && MT.ranges.length) {
+      c.save();
+      c.beginPath();
+      c.rect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
+      c.clip();
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      for (let i = 0; i < MT.ranges.length; i++) {
+        const rg = MT.ranges[i];
+        const pts = rg.pts || [];
+        if (pts.length < 2) continue;
+        const snow = rg.snow;
+        const footW = rg.foot * 2;
+        const rockW = rg.footprintReach * 2;
+        // drop shadow under the shoulder
+        c.strokeStyle = 'rgba(28, 22, 10, 0.32)';
+        c.lineWidth = footW;
+        c.translate(px(0.12), px(0.2));
+        straightPolyline(c, pts); c.stroke();
+        c.translate(-px(0.12), -px(0.2));
+        // shoulder wash (terraced lower slope)
+        c.strokeStyle = snow ? 'rgba(188, 208, 230, 0.34)' : 'rgba(214, 206, 186, 0.32)';
+        c.lineWidth = footW;
+        straightPolyline(c, pts); c.stroke();
+        // stone talus band
+        c.strokeStyle = snow ? '#8796a8' : '#8c8069';
+        c.lineWidth = rockW;
+        straightPolyline(c, pts); c.stroke();
+        // crest rock body
+        c.strokeStyle = snow ? '#aebdd0' : '#ab9e84';
+        c.lineWidth = rg.footprintReach * 1.15;
+        straightPolyline(c, pts); c.stroke();
+        // sunlit crest highlight on the sunward side
+        c.strokeStyle = snow ? 'rgba(255, 255, 255, 0.62)' : 'rgba(255, 236, 186, 0.56)';
+        c.lineWidth = px(0.62);
+        c.translate(px(-0.12), px(-0.22));
+        straightPolyline(c, pts); c.stroke();
+        c.translate(px(0.12), px(0.22));
+        // snow-dusted dashes along the crest
+        if (snow) {
+          c.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+          c.lineWidth = px(0.46);
+          c.setLineDash([px(1.3), px(2.1)]);
+          c.translate(px(-0.06), px(-0.1));
+          straightPolyline(c, pts); c.stroke();
+          c.setLineDash([]);
+          c.translate(px(0.06), px(0.1));
+        }
+      }
+      for (let i = 0; i < MT.peaks.length; i++) {
+        const pk = MT.peaks[i];
+        const fr = pk.footprintReach * pk.scale;
+        const snow = pk.snow;
+        // drop shadow under the shoulder
+        c.fillStyle = 'rgba(28, 22, 10, 0.30)';
+        c.beginPath(); c.arc(pk.x + px(0.16), pk.y + px(0.24), pk.foot, 0, TAU); c.fill();
+        // shoulder wash (terraced lower slope)
+        c.fillStyle = snow ? 'rgba(188, 208, 230, 0.34)' : 'rgba(214, 206, 186, 0.32)';
+        c.beginPath(); c.arc(pk.x, pk.y, pk.foot, 0, TAU); c.fill();
+        // stone talus band
+        c.fillStyle = snow ? '#8796a8' : '#8c8069';
+        c.beginPath(); c.arc(pk.x, pk.y, fr * 1.9, 0, TAU); c.fill();
+        // crest rock body
+        c.fillStyle = snow ? '#aebdd0' : '#ab9e84';
+        c.beginPath(); c.arc(pk.x, pk.y, fr * 1.2, 0, TAU); c.fill();
+        // sunlit crown highlight
+        c.fillStyle = snow ? 'rgba(255, 255, 255, 0.58)' : 'rgba(255, 236, 186, 0.56)';
+        c.beginPath(); c.arc(pk.x - fr * 0.3, pk.y - fr * 0.34, fr * 0.7, 0, TAU); c.fill();
+        // snow cap / bright summit
+        c.fillStyle = snow ? '#f4f9ff' : '#e7d8b8';
+        c.beginPath(); c.arc(pk.x, pk.y, fr * 0.46, 0, TAU); c.fill();
+        c.strokeStyle = snow ? 'rgba(80, 100, 128, 0.72)' : 'rgba(74, 60, 36, 0.72)';
+        c.lineWidth = px(0.5);
+        c.beginPath(); c.arc(pk.x, pk.y, fr * 0.46, 0, TAU); c.stroke();
+      }
+      c.restore();
     }
 
     // Forest canopies first (texture, coloured by the biome they stand in):

@@ -242,6 +242,42 @@ This writes the 35 `.glb` files, the atlas/normal/roughness textures, `atlas.jso
 front offsets, pillar positions, fire anchors, ring radii and footprints). `--no-export` writes
 the textures and previews only; `--atlas-only` regenerates the textures without building models.
 
+## Home-grown mountain, cliff and pass models (no external assets)
+
+The 11 models under `assets/models/mountains/` are **original, home-grown models** built from
+scratch for Raidscape by the headless Blender generator `tools/blender/rs_mountain_models.py`.
+They frame the world with real elevation: tiered craggy massif ridges and snow-dusted ridges
+(`mountain_ridge`, `mountain_ridge_snow`), high summit peaks with cornices and ice crystals
+(`mountain_peak`, `mountain_peak_snow`), stratified cliff walls with buttress ribs
+(`cliff_wall`, `cliff_wall_tall`), sculpted rock faces (`rock_face`), a rune-carved mountain-pass
+arch (`pass_arch`), banner-topped fire cairns (`pass_cairn`), crystal ore-vein ledges
+(`ore_ledge`) and terraced grassy plateau rims (`plateau_ledge`). The generator paints a shared
+1024×1024 4×4 texture atlas (`assets/models/mountains/mountain_atlas.png` — rock, dark rock,
+pale rock, strata, shale, snow, ice, moss, turf, ore, crystal, lichen, wood, cloth, iron and gold
+cells) with a matching tangent-space normal map (`assets/models/mountains/mountain_normal.png`),
+builds each model's smooth-shaded mesh (sculpted rock strata, grassy/mossy ledges, snow
+cornices, carved arch voussoirs, crystal prisms and grass tufts), normals and per-vertex tints
+procedurally, and hand-assembles each `.glb` (base-colour + normal textures, `doubleSided`,
+metallic 0, roughness 0.88). The models are authored at their placement origin (foot ring at
+y=0 with skirts plunging below for terrain burial, fire anchors at the cairn bowl) and are
+merged with `keepOrigin`. In the game they dress the northern, eastern, western and southern
+mountain walls, the Frostpeak summit and Ember Crag peaks, the Frostpeak Pass cliff walls,
+arches, cairns, ore ledges and summit plateaus (`_buildMountains` in `js/world.js`), while
+`RS.Mountains` in `js/data.js` raises the terrain into terraced humps and the 3D terrain shader
+in `js/scene3d.js` blends rock and snow tiles onto the raised slopes.
+
+Rebuild them with Blender 5.x:
+
+```sh
+blender --background --python tools/blender/rs_mountain_models.py --
+# optional: --only mountain_ridge,mountain_peak_snow  --previews /tmp/rs_mountains/previews  --size 640  --no-export  --atlas-only
+```
+
+This writes the 11 `.glb` files, the atlas/normal textures plus
+`assets/models/mountains/manifest.json` (bounds, triangle counts, footprint radii, heights,
+fire anchors and snow flags). `--no-export` writes the textures and previews only;
+`--atlas-only` regenerates the textures without building models.
+
 ## CC0 staged characters
 
 The remaining staged models (three rigged characters) are built from the CC0 catalog at
@@ -249,9 +285,9 @@ The remaining staged models (three rigged characters) are built from the CC0 cat
 `tools/blender/rs_asset_pipeline.py` and the config in `tools/blender/assets.json`.
 The pipeline normalises materials, sizes, origins and animation clips for the game;
 `assets/models/manifest.json` records the source, bounds and processing options for each model and
-mirrors the home-grown ground, nature, building, props, hero, enemy, fx and dungeon manifests. The
-player hero, all enemy models and all dungeon interior models are not staged CC0 models; they are
-home-grown and covered by the sections above.
+mirrors the home-grown ground, nature, building, props, enemy, fx, dungeon and mountain
+manifests. The player hero, all enemy models, all dungeon interior models and all mountain, cliff
+and pass models are not staged CC0 models; they are home-grown and covered by the sections above.
 
 All source packs are released under **CC0 1.0 Universal (public domain)** — see
 `~/raidscape-loop/assets-cc0/licenses/` for the full license texts.
@@ -273,6 +309,6 @@ Other pipeline commands: `inspect <file.glb>`, `preview <file.glb> <out.png>`, a
 (recolour, texture palette/desize, animation trimming, decimation, joining, scale/re-origin).
 Models added to `assets/models/` also need entries in `MODEL_ASSETS`/`PROP_MODELS`/`VEG_MODELS`
 (or `STRUCT_MODEL_IDS`, `CONTAINER_MODEL_IDS`, or the FX/loot-silhouette loaders in
-`js/scene3d.js`) and in the `sw.js` precache list. Note that `tools/blender/assets.json` contains no nature, building, props, hero, enemy, fx or dungeon
+`js/scene3d.js`) and in the `sw.js` precache list. Note that `tools/blender/assets.json` contains no nature, building, props, hero, enemy, fx, dungeon or mountain
 entries, so the catalog batch cannot overwrite the home-grown ground, nature, building, prop, hero,
-enemy, fx or dungeon assets.
+enemy, fx, dungeon or mountain assets.
