@@ -1357,11 +1357,51 @@
   //   ruins      — Ruined Reliquaries (GATHER)    -> scrap_metal
   //   shore      — Silverwater Fishing Spots (FISH) -> fish
   const NODE_TYPES = {
-    ore:   { name: 'Rune Ore Vein',   verb: 'MINE',  prog: 'MINING',      icon: 'ore',        item: 'ore',        yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 26, r: 28, w: 62, h: 50, solid: true,  harvest: 'ore' },
-    scrap: { name: 'Ruined Reliquary', verb: 'GATHER', prog: 'GATHERING',  icon: 'scrap_metal', item: 'scrap_metal', yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true,  harvest: 'scrap' },
-    wood:  { name: 'Oldwood Pine',     verb: 'CHOP',  prog: 'WOODCUTTING', icon: 'logs',       item: 'logs',       yieldMin: 1, yieldMax: 2, harvestTime: 2.6, xp: 24, r: 20, w: 40, h: 90, solid: true,  harvest: 'wood' },
-    herb:  { name: 'Mirebog Herb',     verb: 'PICK',  prog: 'HERBALISM',   icon: 'herb',       item: 'herb',       yieldMin: 1, yieldMax: 2, harvestTime: 1.9, xp: 20, r: 18, w: 56, h: 40, solid: false, harvest: 'herb' },
-    fish:  { name: 'Silverwater Fishing Spot', verb: 'FISH', prog: 'FISHING', icon: 'fish', item: 'fish', yieldMin: 1, yieldMax: 2, harvestTime: 2.4, xp: 22, r: 18, w: 60, h: 44, solid: false, harvest: 'fish' },
+    ore: {
+      name: 'Rune Ore Vein', verb: 'MINE', prog: 'MINING', icon: 'ore', item: 'ore',
+      skill: 'mining', toolKind: 'pickaxe', noise: 320,
+      yieldMin: 1, yieldMax: 2, harvestTime: 2.3, xp: 28, r: 28, w: 62, h: 50, solid: true, harvest: 'ore',
+      tiers: [
+        { tier: 1, name: 'Rune Ore Vein',    item: 'ore',         reqLevel: 1,  reqToolTier: 0, reqToolName: '',                harvestTime: 2.3, xp: 28,  noise: 320, yieldMin: 1, yieldMax: 2 },
+        { tier: 2, name: 'Mithril Ore Vein', item: 'mithril_ore', reqLevel: 10, reqToolTier: 2, reqToolName: 'Iron Pickaxe',    harvestTime: 2.8, xp: 62,  noise: 400, yieldMin: 1, yieldMax: 2 },
+        { tier: 3, name: 'Runite Ore Vein',  item: 'runite_ore',  reqLevel: 25, reqToolTier: 3, reqToolName: 'Mithril Pickaxe', harvestTime: 3.4, xp: 120, noise: 480, yieldMin: 1, yieldMax: 3 },
+      ],
+    },
+    scrap: {
+      name: 'Ruined Reliquary', verb: 'GATHER', prog: 'GATHERING', icon: 'scrap_metal', item: 'scrap_metal',
+      skill: 'salvaging', toolKind: null, noise: 280,
+      yieldMin: 2, yieldMax: 3, harvestTime: 1.7, xp: 18, r: 24, w: 54, h: 42, solid: true, harvest: 'scrap',
+    },
+    wood: {
+      name: 'Oldwood Pine', verb: 'CHOP', prog: 'WOODCUTTING', icon: 'logs', item: 'logs',
+      skill: 'woodcutting', toolKind: 'axe', noise: 300,
+      yieldMin: 1, yieldMax: 2, harvestTime: 2.5, xp: 26, r: 20, w: 40, h: 90, solid: true, harvest: 'wood',
+      tiers: [
+        { tier: 1, name: 'Oldwood Pine', item: 'logs',        reqLevel: 1,  reqToolTier: 0, reqToolName: '',                harvestTime: 2.5, xp: 26,  noise: 300, yieldMin: 1, yieldMax: 2 },
+        { tier: 2, name: 'Willow Tree',  item: 'willow_logs', reqLevel: 10, reqToolTier: 2, reqToolName: 'Iron Hatchet',    harvestTime: 3.0, xp: 58,  noise: 370, yieldMin: 1, yieldMax: 2 },
+        { tier: 3, name: 'Yew Tree',     item: 'yew_logs',    reqLevel: 25, reqToolTier: 3, reqToolName: 'Mithril Hatchet', harvestTime: 3.6, xp: 114, noise: 440, yieldMin: 1, yieldMax: 3 },
+      ],
+    },
+    herb: {
+      name: 'Mirebog Herb', verb: 'PICK', prog: 'HERBLORE', icon: 'herb', item: 'herb',
+      skill: 'herblore', toolKind: 'secateurs', noise: 180,
+      yieldMin: 1, yieldMax: 2, harvestTime: 1.9, xp: 22, r: 18, w: 56, h: 40, solid: false, harvest: 'herb',
+      tiers: [
+        { tier: 1, name: 'Mirebog Herb',      item: 'herb',         reqLevel: 1,  reqToolTier: 0, reqToolName: '',                harvestTime: 1.9, xp: 22,  noise: 180, yieldMin: 1, yieldMax: 2 },
+        { tier: 2, name: 'Ranarr Weed Patch', item: 'ranarr_herb',  reqLevel: 10, reqToolTier: 2, reqToolName: 'Iron Secateurs',  harvestTime: 2.3, xp: 50,  noise: 220, yieldMin: 1, yieldMax: 2 },
+        { tier: 3, name: 'Torstol Bloom',     item: 'torstol_herb', reqLevel: 25, reqToolTier: 3, reqToolName: 'Magic Secateurs', harvestTime: 2.8, xp: 102, noise: 270, yieldMin: 1, yieldMax: 3 },
+      ],
+    },
+    fish: {
+      name: 'Silverwater Trout Spot', verb: 'FISH', prog: 'FISHING', icon: 'fish', item: 'fish',
+      skill: 'fishing', toolKind: 'rod', noise: 210,
+      yieldMin: 1, yieldMax: 2, harvestTime: 2.4, xp: 24, r: 18, w: 60, h: 44, solid: false, harvest: 'fish',
+      tiers: [
+        { tier: 1, name: 'Silverwater Trout Spot', item: 'fish',       reqLevel: 1,  reqToolTier: 0, reqToolName: '',                harvestTime: 2.4, xp: 24,  noise: 210, yieldMin: 1, yieldMax: 2 },
+        { tier: 2, name: 'Deepwater Salmon Spot',  item: 'raw_salmon', reqLevel: 10, reqToolTier: 2, reqToolName: 'Fly Fishing Rod', harvestTime: 2.9, xp: 54,  noise: 250, yieldMin: 1, yieldMax: 2 },
+        { tier: 3, name: 'Abyssal Shark Shoal',    item: 'raw_shark',  reqLevel: 25, reqToolTier: 3, reqToolName: 'Mithril Harpoon', harvestTime: 3.5, xp: 110, noise: 300, yieldMin: 1, yieldMax: 3 },
+      ],
+    },
   };
   // Spark / float colours per harvest node kind.
   const NODE_SPARK = { ore: '#ffb066', wood: '#f0d090', herb: '#a8f0b0', fish: '#9fe0ff', scrap: '#a9c8ff' };
@@ -1434,21 +1474,45 @@
       fish:  { pad: 8,  gap: 90,  spawnPad: 180 },
     };
 
-    function add(type, x, y) {
+    function add(type, x, y, forceTier) {
       const d = NODE_TYPES[type];
       const dz = RS.DangerZones;
       const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
       const zone = dz && dz.at ? dz.at(dangerZones, x, y) : null;
       const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
       const biome = world.biomeAt ? world.biomeAt(x, y) : null;
+      let tierIdx = 0;
+      if (d.tiers && d.tiers.length) {
+        if (forceTier) {
+          tierIdx = U.clamp(forceTier - 1, 0, d.tiers.length - 1);
+        } else {
+          const zKey = (zone && zone.tier) || (zt && (zt.baseTier || zt.tier || zt.id)) || '';
+          if (zKey === 'hot' || zKey === 'deepwoods') tierIdx = Math.min(2, d.tiers.length - 1);
+          else if (zKey === 'mid' || zKey === 'midwoods') tierIdx = Math.min(1, d.tiers.length - 1);
+          else if (!zKey && world.spawn) {
+            const dist = Math.hypot(x - world.spawn.x, y - world.spawn.y);
+            if (dist > world.w * 0.44) tierIdx = Math.min(2, d.tiers.length - 1);
+            else if (dist > world.w * 0.24) tierIdx = Math.min(1, d.tiers.length - 1);
+          }
+        }
+      }
+      const td = (d.tiers && d.tiers[tierIdx]) || null;
       const n = {
-        isNode: true, type: type, name: d.name, verb: d.verb, prog: d.prog,
-        icon: d.icon, item: d.item,
+        isNode: true, type: type, name: td ? td.name : d.name, verb: d.verb, prog: d.prog,
+        icon: d.icon, item: td ? td.item : d.item,
+        skill: d.skill || 'salvaging', toolKind: d.toolKind || null,
+        nodeTier: td ? td.tier : 1,
+        reqLevel: td ? td.reqLevel : 1,
+        reqToolTier: td ? td.reqToolTier : 0,
+        reqToolName: td ? td.reqToolName : '',
+        noise: td ? td.noise : (d.noise || 260),
         x: x, y: y, w: d.w, h: d.h, r: d.r,
         seed: (Math.floor(rng() * 1e9)) >>> 0,
         state: 'ready',       // ready | depleted
-        harvestTime: d.harvestTime,
-        xp: d.xp, yieldMin: d.yieldMin, yieldMax: d.yieldMax,
+        harvestTime: td ? td.harvestTime : d.harvestTime,
+        xp: td ? td.xp : d.xp,
+        yieldMin: td ? td.yieldMin : d.yieldMin,
+        yieldMax: td ? td.yieldMax : d.yieldMax,
         biomeId: biome ? biome.id : null,
         zoneId: zone ? zone.id : null,
         zoneName: zone ? zone.name : null,
@@ -1476,7 +1540,7 @@
         const mx = world.spawn.x + Math.cos(ang) * dist * 0.55;
         const my = world.spawn.y + Math.sin(ang) * dist * 0.55;
         if (world.isBlocked(mx, my, 18)) continue;
-        add(type, x, y);
+        add(type, x, y, 1);
         return true;
       }
       return false;
@@ -2844,6 +2908,8 @@
     this.onLoot = null;
     // Raid contract tracker wired in main.js deploy (null in legacy worlds).
     this.contractTracker = null;
+    // Noise callback wired in main.js: alerts nearby monsters during gathering.
+    this.onNoise = null;
   }
 
   // Swap the loot system to another world (entering / leaving a dungeon)
@@ -2898,6 +2964,17 @@
             RS.Audio.mineTick();
             RS.Render.spawnSparks(c.x + (Math.random() - 0.5) * 26, c.y + (Math.random() - 0.5) * 14, 2, NODE_SPARK[c.type] || '#ffb066');
           }
+          s.noiseT = (s.noiseT !== undefined ? s.noiseT : 0.4) - dt;
+          if (s.noiseT <= 0) {
+            s.noiseT = 0.85;
+            if (this.onNoise && c.noise) {
+              const woke = this.onNoise(c.x, c.y, c.noise);
+              if (woke > 0 && !s.alerted) {
+                s.alerted = true;
+                RS.Render.spawnFloat('NOISE DREW MONSTERS!', c.x, c.y - 46, '#ff9c6e', 12);
+              }
+            }
+          }
         }
         if (s.t >= s.time) {
           if (s.kind === 'node') this.completeHarvest(c);
@@ -2949,10 +3026,25 @@
     if (c.journal) { this.readJournal(c); return; }
     if (c.isNode) {
       if (c.state !== 'ready') return;
-      const time = c.harvestTime * RS.Skills.harvestSpeedMul();
-      this.search = { c: c, t: 0, time: time, kind: 'node', tickT: 0.1 };
+      const access = this.checkNodeAccess(c);
+      if (!access.ok) {
+        RS.Audio.deny();
+        RS.Render.spawnFloat(access.reason, c.x, c.y - 34, '#ffb066', 13);
+        return;
+      }
+      const skillMul = RS.Skills && RS.Skills.gatherSpeedMul ? RS.Skills.gatherSpeedMul(c.skill || 'salvaging') : 1;
+      const toolMul = access.tool && access.tool.gatherSpeedMul ? access.tool.gatherSpeedMul : 1;
+      const time = Math.max(0.55, c.harvestTime * skillMul * toolMul);
+      this.search = { c: c, t: 0, time: time, kind: 'node', tickT: 0.1, noiseT: 0.35, alerted: false, tool: access.tool };
       c.searchT = 0;
       RS.Audio.mineStart();
+      if (this.onNoise && c.noise) {
+        const woke = this.onNoise(c.x, c.y, c.noise * 0.75);
+        if (woke > 0) {
+          this.search.alerted = true;
+          RS.Render.spawnFloat('NOISE DREW MONSTERS!', c.x, c.y - 46, '#ff9c6e', 12);
+        }
+      }
       return;
     }
     if (c.state === 'opened' && c.items && c.items.length) {
@@ -3128,13 +3220,58 @@
     return c;
   };
 
+  // Best usable gathering tool of a given kind from either the player's raid
+  // pack or Home Base stash (OSRS toolbelt style — no combat slot lost).
+  LootSystem.prototype.bestToolFor = function (kind) {
+    if (!kind) return null;
+    let best = null;
+    function consider(id) {
+      const def = RS.ITEMS && RS.ITEMS[id];
+      if (!def || def.cat !== 'tool' || def.toolKind !== kind) return;
+      if (def.req && RS.Skills) {
+        const keys = Object.keys(def.req);
+        for (let k = 0; k < keys.length; k++) {
+          if (RS.Skills.level(keys[k]) < def.req[keys[k]]) return;
+        }
+      }
+      if (!best || (def.toolTier || 0) > (best.toolTier || 0)) best = def;
+    }
+    const pack = this.inv && this.inv.items ? this.inv.items : [];
+    for (let i = 0; i < pack.length; i++) if (pack[i].count > 0) consider(pack[i].id);
+    const stash = RS.Save && RS.Save.data && RS.Save.data.stash ? RS.Save.data.stash : [];
+    for (let i = 0; i < stash.length; i++) if (stash[i].count > 0) consider(stash[i].id);
+    return best;
+  };
+
+  LootSystem.prototype.checkNodeAccess = function (node) {
+    if (!node || !node.isNode) return { ok: true, reason: '', shortReason: '', tool: null };
+    const skill = node.skill || 'salvaging';
+    const skDef = RS.SKILLS && RS.SKILLS[skill];
+    const skName = skDef ? skDef.name.toUpperCase() : skill.toUpperCase();
+    const lv = RS.Skills ? RS.Skills.level(skill) : 1;
+    const reqLv = node.reqLevel || 1;
+    const tool = node.toolKind ? this.bestToolFor(node.toolKind) : null;
+    if (lv < reqLv) {
+      return { ok: false, reason: 'NEED ' + skName + ' LV ' + reqLv, shortReason: skName + ' LV ' + reqLv, tool: tool };
+    }
+    const reqToolTier = node.reqToolTier || 0;
+    if (reqToolTier > 0 && (!tool || (tool.toolTier || 0) < reqToolTier)) {
+      const needName = (node.reqToolName || 'BETTER TOOL').toUpperCase();
+      return { ok: false, reason: 'NEED ' + needName + '+', shortReason: 'NEED ' + needName, tool: tool };
+    }
+    return { ok: true, reason: '', shortReason: '', tool: tool };
+  };
+
   // Finish a harvest node: roll yield, add the Salvaging bonus, fill the pack
   // and drop anything that didn't fit as a salvage pile on the ground.
   LootSystem.prototype.completeHarvest = function (node) {
+    const activeTool = (this.search && this.search.tool) || (node.toolKind ? this.bestToolFor(node.toolKind) : null);
     this.search = null;
-    const bonus = RS.Skills ? RS.Skills.harvestYieldBonus() : 0;
+    const skill = node.skill || 'salvaging';
+    const skillBonus = RS.Skills && RS.Skills.gatherYieldBonus ? RS.Skills.gatherYieldBonus(skill) : (RS.Skills ? RS.Skills.harvestYieldBonus() : 0);
+    const toolBonus = activeTool && activeTool.yieldBonus ? activeTool.yieldBonus : 0;
     const base = node.yieldMin + Math.floor(Math.random() * (node.yieldMax - node.yieldMin + 1));
-    const total = base + bonus + (node.yieldBonus || 0);
+    const total = base + skillBonus + toolBonus + (node.yieldBonus || 0);
     const fit = this.inv.maxFit(node.item, total);
     if (fit <= 0) {
       node.searchT = 0;
@@ -3159,8 +3296,10 @@
     RS.Render.spawnSparks(node.x, node.y, 10, NODE_SPARK[node.type] || '#ffb066');
     if (node.type === 'ore' || node.type === 'scrap') RS.Render.spawnSmoke(node.x, node.y, -Math.PI / 2, 26);
     RS.Audio.harvestDone();
+    if (this.onNoise && node.noise) this.onNoise(node.x, node.y, node.noise);
     if (RS.Skills) {
-      RS.Skills.addXp('salvaging', node.xp + added * RS.Skills.TUNING.salvageXpPerItem);
+      const xpPerItem = (RS.Skills.TUNING && RS.Skills.TUNING.gatherXpPerItem) || RS.Skills.TUNING.salvageXpPerItem;
+      RS.Skills.addXp(skill, node.xp + added * xpPerItem);
     }
     if (added > 0 && this.onLoot) this.onLoot('harvest');
   };
@@ -3329,24 +3468,49 @@
     if (!def) return { ok: false, msg: 'Unknown item' };
     const p = this.player;
     if (!p.alive) return { ok: false, msg: 'Down' };
-    if (def.cat === 'consumable' && def.heal) {
-      const healed = p.heal(def.heal);
-      if (healed <= 0) return { ok: false, msg: 'Vitals full' };
+    if (def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina)) {
+      const needHp = !!(def.heal && p.hp < p.maxHp);
+      const needMana = !!(def.restoreMana && p.mana < p.manaMax);
+      const needPrayer = !!(def.restorePrayer && p.maxPrayer && p.prayer < p.maxPrayer);
+      const needStam = !!(def.restoreStamina && p.maxStamina && p.stamina < p.maxStamina);
+      if (!needHp && !needMana && !needPrayer && !needStam) {
+        return { ok: false, msg: 'Already full' };
+      }
+      const healed = def.heal ? p.heal(def.heal) : 0;
+      const restoredMana = def.restoreMana ? p.restoreMana(def.restoreMana) : 0;
+      let restoredPrayer = 0;
+      if (def.restorePrayer && p.maxPrayer) {
+        const beforeP = p.prayer;
+        p.prayer = Math.min(p.maxPrayer, p.prayer + def.restorePrayer);
+        restoredPrayer = Math.round(p.prayer - beforeP);
+      }
+      let restoredStam = 0;
+      if (def.restoreStamina && p.maxStamina) {
+        const beforeS = p.stamina;
+        p.stamina = Math.min(p.maxStamina, p.stamina + def.restoreStamina);
+        p.exhausted = false;
+        restoredStam = Math.round(p.stamina - beforeS);
+      }
       this._consumeFrom(where, index, st.id);
       this.healCd = 0.45;
-      RS.Render.spawnFloat('+' + healed, p.x, p.y - 28, '#6fe8ab', 15);
-      RS.Audio.heal();
-      return { ok: true, msg: 'Healed ' + healed };
-    }
-    if (def.cat === 'consumable' && def.restoreMana) {
-      const restored = p.restoreMana(def.restoreMana);
-      if (restored <= 0) return { ok: false, msg: 'Mana full' };
-      this._consumeFrom(where, index, st.id);
-      this.healCd = 0.45;
-      RS.Render.spawnFloat('+' + restored + ' MANA', p.x, p.y - 28, '#9fd0ff', 14);
-      RS.Render.spawnSparks(p.x, p.y - 6, 6, '#9fd0ff');
-      RS.Audio.mana();
-      return { ok: true, msg: 'Restored ' + restored + ' mana' };
+      if (healed > 0) {
+        RS.Render.spawnFloat('+' + healed, p.x, p.y - 28, '#6fe8ab', 15);
+        RS.Audio.heal();
+      }
+      if (restoredMana > 0) {
+        RS.Render.spawnFloat('+' + restoredMana + ' MANA', p.x, p.y - (healed > 0 ? 44 : 28), '#9fd0ff', 14);
+        RS.Render.spawnSparks(p.x, p.y - 6, 6, '#9fd0ff');
+        if (healed <= 0) RS.Audio.mana();
+      }
+      if (restoredPrayer > 0) {
+        RS.Render.spawnFloat('+' + restoredPrayer + ' PRAYER', p.x, p.y - 44, '#ffe28a', 13);
+        if (healed <= 0 && restoredMana <= 0) RS.Audio.mana();
+      }
+      if (restoredStam > 0 && healed <= 0) {
+        RS.Render.spawnFloat('+STAMINA', p.x, p.y - 28, '#7fc8ff', 13);
+        RS.Audio.heal();
+      }
+      return { ok: true, msg: 'Used ' + def.name };
     }
     return { ok: false, msg: 'Cannot use' };
   };
@@ -3357,8 +3521,10 @@
     if (!st) return false;
     const def = RS.ITEMS[st.id];
     if (!def || !this.player.alive) return false;
-    if (def.heal) return this.player.hp < this.player.maxHp;
-    if (def.restoreMana) return this.player.mana < this.player.manaMax;
+    if (def.heal && this.player.hp < this.player.maxHp) return true;
+    if (def.restoreMana && this.player.mana < this.player.manaMax) return true;
+    if (def.restorePrayer && this.player.maxPrayer && this.player.prayer < this.player.maxPrayer) return true;
+    if (def.restoreStamina && this.player.maxStamina && this.player.stamina < this.player.maxStamina) return true;
     return false;
   };
 

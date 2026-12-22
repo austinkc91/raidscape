@@ -8,7 +8,7 @@
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
-  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
+  const SKILL_IDS = (RS.SKILL_ORDER && RS.SKILL_ORDER.length) ? RS.SKILL_ORDER.slice() : ['attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged', 'mining', 'woodcutting', 'fishing', 'herblore', 'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility'];
 
   function emptyGearMap() {
     const g = {};
@@ -47,6 +47,10 @@
     { id: 'wiring', count: 2 },
     { id: 'ore', count: 1 },
     { id: 'biogel', count: 2 },
+    { id: 'bronze_pickaxe', count: 1 },
+    { id: 'bronze_hatchet', count: 1 },
+    { id: 'wooden_rod', count: 1 },
+    { id: 'bronze_secateurs', count: 1 },
     { id: 'coins', count: 50 },
   ];
   const STARTER_LOADOUT = {
@@ -453,6 +457,31 @@
             if (out.stash[j].id === k.id) { out.stash[j].count += k.count; found = true; break; }
           }
           if (!found) out.stash.push({ id: k.id, count: k.count });
+        }
+      }
+    }
+
+    // Grant starter Tier-1 gathering tools to migrated saves that don't own any yet
+    // so returning players have an immediate OSRS toolbelt without losing stash items.
+    if (hadStash) {
+      const starterTools = [
+        { kind: 'pickaxe', id: 'bronze_pickaxe' },
+        { kind: 'axe', id: 'bronze_hatchet' },
+        { kind: 'rod', id: 'wooden_rod' },
+        { kind: 'secateurs', id: 'bronze_secateurs' },
+      ];
+      for (let t = 0; t < starterTools.length; t++) {
+        const stTool = starterTools[t];
+        let hasKind = false;
+        for (let i = 0; i < out.stash.length; i++) {
+          const d = itemDef(out.stash[i].id);
+          if (d && d.cat === 'tool' && d.toolKind === stTool.kind && out.stash[i].count > 0) {
+            hasKind = true;
+            break;
+          }
+        }
+        if (!hasKind && itemDef(stTool.id)) {
+          out.stash.push({ id: stTool.id, count: 1 });
         }
       }
     }

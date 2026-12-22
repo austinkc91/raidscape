@@ -6,6 +6,7 @@
   const MAX_LEVEL = 99;
   const ORDER = RS.SKILL_ORDER = [
     'attack', 'strength', 'defence', 'hitpoints', 'magic', 'ranged',
+    'mining', 'woodcutting', 'fishing', 'herblore',
     'scavenging', 'salvaging', 'crafting', 'smithing', 'runecrafting', 'agility',
   ];
 
@@ -187,6 +188,66 @@
         { level: 99, name: 'Grandmaster',       text: 'Every rune recipe mastered' },
       ],
     },
+    mining: {
+      name: 'Mining', icon: 'ore', color: '#ff9d5c',
+      desc: 'XP from mining ore veins in raids. Unlocks richer veins, better pickaxes and faster swings.',
+      unlocks: [
+        { level: 1,  name: 'Prospector',     text: 'Rune ore veins · Bronze pickaxe',                     gatherMul: 1.00, yieldBonus: 0 },
+        { level: 5,  name: 'Miner',          text: 'Mining speed +8%',                                      gatherMul: 0.92, yieldBonus: 0 },
+        { level: 10, name: 'Ironbreaker',    text: 'Unlocks Mithril Ore Veins & Iron Pickaxe',              gatherMul: 0.86, yieldBonus: 0 },
+        { level: 20, name: 'Veinfinder',     text: 'Mining speed +18% · +1 bonus ore',                      gatherMul: 0.82, yieldBonus: 1 },
+        { level: 25, name: 'Runeminer',      text: 'Unlocks Runite Ore Veins & Mithril Pickaxe',            gatherMul: 0.78, yieldBonus: 1 },
+        { level: 40, name: 'Deep Delver',    text: 'Unlocks Rune Pickaxe · Mining speed +28%',              gatherMul: 0.72, yieldBonus: 1 },
+        { level: 60, name: 'Master Miner',   text: 'Mining speed +36% · +2 bonus ore',                      gatherMul: 0.64, yieldBonus: 2 },
+        { level: 80, name: 'Earthshaker',    text: 'Mining speed +44% · +2 bonus ore',                      gatherMul: 0.56, yieldBonus: 2 },
+        { level: 99, name: 'Grand Miner',    text: 'Mining speed +50% · +3 bonus ore',                      gatherMul: 0.50, yieldBonus: 3 },
+      ],
+    },
+    woodcutting: {
+      name: 'Woodcutting', icon: 'logs', color: '#d8b674',
+      desc: 'XP from felling trees in raids. Unlocks willow & yew timber, better hatchets and faster chops.',
+      unlocks: [
+        { level: 1,  name: 'Woodsman',       text: 'Oldwood Pine trees · Bronze hatchet',                   gatherMul: 1.00, yieldBonus: 0 },
+        { level: 5,  name: 'Forester',       text: 'Woodcutting speed +8%',                                 gatherMul: 0.92, yieldBonus: 0 },
+        { level: 10, name: 'Lumberjack',     text: 'Unlocks Willow Trees & Iron Hatchet',                   gatherMul: 0.86, yieldBonus: 0 },
+        { level: 20, name: 'Timberwright',   text: 'Woodcutting speed +18% · +1 bonus log',                 gatherMul: 0.82, yieldBonus: 1 },
+        { level: 25, name: 'Yew Cutter',     text: 'Unlocks Yew Trees & Mithril Hatchet',                   gatherMul: 0.78, yieldBonus: 1 },
+        { level: 40, name: 'High Woodsman',  text: 'Unlocks Rune Hatchet · Woodcutting speed +28%',         gatherMul: 0.72, yieldBonus: 1 },
+        { level: 60, name: 'Master Cutter',  text: 'Woodcutting speed +36% · +2 bonus logs',                gatherMul: 0.64, yieldBonus: 2 },
+        { level: 80, name: 'Grovewarden',    text: 'Woodcutting speed +44% · +2 bonus logs',                gatherMul: 0.56, yieldBonus: 2 },
+        { level: 99, name: 'Grand Forester', text: 'Woodcutting speed +50% · +3 bonus logs',                gatherMul: 0.50, yieldBonus: 3 },
+      ],
+    },
+    fishing: {
+      name: 'Fishing', icon: 'fish', color: '#7fd0ff',
+      desc: 'XP from fishing shorelines in raids. Unlocks salmon & shark shoals, better rods and faster catches.',
+      unlocks: [
+        { level: 1,  name: 'Angler',         text: 'Silverwater Trout spots · Wooden rod',                  gatherMul: 1.00, yieldBonus: 0 },
+        { level: 5,  name: 'Shorefisher',    text: 'Fishing speed +8%',                                     gatherMul: 0.92, yieldBonus: 0 },
+        { level: 10, name: 'Fly Fisher',     text: 'Unlocks Deepwater Salmon & Fly Rod',                    gatherMul: 0.86, yieldBonus: 0 },
+        { level: 20, name: 'Netcaster',      text: 'Fishing speed +18% · +1 bonus catch',                   gatherMul: 0.82, yieldBonus: 1 },
+        { level: 25, name: 'Harpooner',      text: 'Unlocks Abyssal Shark Shoals & Harpoon Rod',            gatherMul: 0.78, yieldBonus: 1 },
+        { level: 40, name: 'Tide Master',    text: 'Unlocks Rune Harpoon · Fishing speed +28%',             gatherMul: 0.72, yieldBonus: 1 },
+        { level: 60, name: 'Master Angler',  text: 'Fishing speed +36% · +2 bonus catches',                 gatherMul: 0.64, yieldBonus: 2 },
+        { level: 80, name: 'Deepwater King', text: 'Fishing speed +44% · +2 bonus catches',                 gatherMul: 0.56, yieldBonus: 2 },
+        { level: 99, name: 'Grand Angler',   text: 'Fishing speed +50% · +3 bonus catches',                 gatherMul: 0.50, yieldBonus: 3 },
+      ],
+    },
+    herblore: {
+      name: 'Herblore', icon: 'herb', color: '#8fe3a4',
+      desc: 'XP from picking wild herbs in raids and brewing potions at Home Base. Unlocks rare herbs and potent elixirs.',
+      unlocks: [
+        { level: 1,  name: 'Forager',        text: 'Mirebog herbs · Bronze secateurs · basic poultices',    gatherMul: 1.00, yieldBonus: 0 },
+        { level: 5,  name: 'Herbalist',      text: 'Gathering speed +8% · Stamina Draughts',                gatherMul: 0.92, yieldBonus: 0 },
+        { level: 10, name: 'Apothecary',     text: 'Unlocks Ranarr Weed, Iron Secateurs & Prayer Potions',  gatherMul: 0.86, yieldBonus: 0 },
+        { level: 20, name: 'Botanist',       text: 'Gathering speed +18% · +1 bonus herb',                  gatherMul: 0.82, yieldBonus: 1 },
+        { level: 25, name: 'Alchemist',      text: 'Unlocks Torstol Bloom, Magic Secateurs & Super Restore', gatherMul: 0.78, yieldBonus: 1 },
+        { level: 40, name: 'High Brewer',    text: 'Gathering speed +28% · potent raid elixirs',            gatherMul: 0.72, yieldBonus: 1 },
+        { level: 60, name: 'Master Brewer',  text: 'Gathering speed +36% · +2 bonus herbs',                 gatherMul: 0.64, yieldBonus: 2 },
+        { level: 80, name: 'Sage of Roots',  text: 'Gathering speed +44% · +2 bonus herbs',                 gatherMul: 0.56, yieldBonus: 2 },
+        { level: 99, name: 'Grand Alchemist', text: 'Gathering speed +50% · +3 bonus herbs',                gatherMul: 0.50, yieldBonus: 3 },
+      ],
+    },
     agility: {
       name: 'Agility', icon: 'skill_agility', color: '#7fc8ff',
       desc: 'XP from distance travelled and extracting. Raises stamina, sprint speed and regeneration.',
@@ -213,6 +274,7 @@
     dropXpBase: 8,
     dropXpPerTier: 5,
     salvageXpPerItem: 4,
+    gatherXpPerItem: 6,
     agilityXpPerMeter: 0.5,
     agilityExtractXp: 150,
     enduranceXpPerMeter: 0.5,
@@ -337,6 +399,16 @@
   function scavengeSpeedMul() { return entryFor('scavenging', levelOf('scavenging')).searchMul; }
   function harvestSpeedMul() { return entryFor('salvaging', levelOf('salvaging')).harvestMul; }
   function harvestYieldBonus() { return entryFor('salvaging', levelOf('salvaging')).yieldBonus; }
+  function gatherStats(skillId) {
+    if (!skillId || !RS.SKILLS[skillId]) return { gatherMul: 1, yieldBonus: 0 };
+    const e = entryFor(skillId, levelOf(skillId));
+    return {
+      gatherMul: e.gatherMul !== undefined ? e.gatherMul : (e.harvestMul !== undefined ? e.harvestMul : 1),
+      yieldBonus: e.yieldBonus || 0,
+    };
+  }
+  function gatherSpeedMul(skillId) { return gatherStats(skillId).gatherMul; }
+  function gatherYieldBonus(skillId) { return gatherStats(skillId).yieldBonus; }
   function agilityStats() {
     const e = entryFor('agility', levelOf('agility'));
     return { maxStamina: e.maxStamina, regen: e.regen, sprintMul: e.sprintMul, drain: e.drain };
@@ -604,6 +676,9 @@
     rarityWeightMul,
     harvestSpeedMul,
     harvestYieldBonus,
+    gatherStats,
+    gatherSpeedMul,
+    gatherYieldBonus,
     agilityStats,
     enduranceStats,
     abilityUnlocked,

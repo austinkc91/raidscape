@@ -4,15 +4,18 @@
 
   // ------------------------------------------------------------ categories
   const CATS = RS.RECIPE_CATS = {
-    component: { name: 'ESSENCES',       sub: 'Refined essence and runesteel for every craft' },
+    component: { name: 'ESSENCES & BARS', sub: 'Refined essence, runesteel and smelted bars' },
+    cooking:   { name: 'COOKING',         sub: 'Fire-roasted fish and hearty raid rations' },
+    herblore:  { name: 'HERBLORE',        sub: 'Potions and elixirs brewed from wild herbs' },
+    tools:     { name: 'GATHERING TOOLS', sub: 'Tiered pickaxes, hatchets, rods and secateurs' },
     rune:      { name: 'RUNES & POTIONS', sub: 'Runes and magic potions for your pack' },
-    medical:   { name: 'REMEDIES',       sub: 'Poultices, salves and tonics' },
-    armor:     { name: 'ARMOUR',         sub: 'Protection tiers from cuirass to platebody' },
-    weapon:    { name: 'WEAPONS',        sub: 'Forge staves, blades, bows and implements at the bench' },
+    medical:   { name: 'REMEDIES',        sub: 'Poultices, salves and tonics' },
+    armor:     { name: 'ARMOUR',          sub: 'Protection tiers from cuirass to platebody' },
+    weapon:    { name: 'WEAPONS',         sub: 'Forge staves, blades, bows and implements at the bench' },
     upgrade:   { name: 'WEAPON UPGRADES', sub: 'Rebuild a weapon into its Mk II variant' },
   };
-  const CAT_ORDER = RS.RECIPE_CAT_ORDER = ['component', 'rune', 'medical', 'armor', 'weapon', 'upgrade'];
-  const SKILL_ORDER = ['crafting', 'smithing', 'runecrafting', 'magic', 'ranged', 'attack', 'scavenging', 'salvaging'];
+  const CAT_ORDER = RS.RECIPE_CAT_ORDER = ['component', 'cooking', 'herblore', 'tools', 'rune', 'medical', 'armor', 'weapon', 'upgrade'];
+  const SKILL_ORDER = ['crafting', 'smithing', 'runecrafting', 'herblore', 'mining', 'woodcutting', 'fishing', 'magic', 'ranged', 'attack', 'scavenging', 'salvaging'];
 
   // --------------------------------------------------------------- recipes
   // Every recipe: id, cat, out (item id), count (default 1), xp, req (skill
@@ -23,6 +26,54 @@
       inputs: [{ id: 'scrap_metal', n: 2 }, { id: 'wiring', n: 1 }] },
     { id: 'alloy_plate', cat: 'component', out: 'alloy_plate', count: 1, xp: 18, req: { runecrafting: 1 },
       inputs: [{ id: 'ore', n: 1 }, { id: 'scrap_metal', n: 2 }] },
+    { id: 'mithril_bar', cat: 'component', out: 'mithril_bar', count: 1, xp: 48, req: { smithing: 10 }, primary: 'smithing',
+      inputs: [{ id: 'mithril_ore', n: 2 }, { id: 'logs', n: 1 }] },
+    { id: 'runite_bar', cat: 'component', out: 'runite_bar', count: 1, xp: 110, req: { smithing: 25 }, primary: 'smithing',
+      inputs: [{ id: 'runite_ore', n: 2 }, { id: 'willow_logs', n: 1 }] },
+    { id: 'fletch_arrows', cat: 'component', out: 'wood_arrows', count: 20, xp: 24, req: { crafting: 1 },
+      inputs: [{ id: 'logs', n: 2 }, { id: 'scrap_metal', n: 1 }] },
+
+    // ---- cooking (raw fish + gathered logs) ----
+    { id: 'cooked_trout', cat: 'cooking', out: 'cooked_trout', count: 1, xp: 30, req: { crafting: 1 },
+      inputs: [{ id: 'fish', n: 1 }, { id: 'logs', n: 1 }] },
+    { id: 'cooked_salmon', cat: 'cooking', out: 'cooked_salmon', count: 1, xp: 68, req: { crafting: 10 },
+      inputs: [{ id: 'raw_salmon', n: 1 }, { id: 'logs', n: 1 }] },
+    { id: 'cooked_shark', cat: 'cooking', out: 'cooked_shark', count: 1, xp: 145, req: { crafting: 25 },
+      inputs: [{ id: 'raw_shark', n: 1 }, { id: 'willow_logs', n: 1 }] },
+
+    // ---- herblore (gathered herbs -> potions & elixirs) ----
+    { id: 'herb_poultice', cat: 'herblore', out: 'bandage', count: 2, xp: 26, req: { herblore: 1 },
+      inputs: [{ id: 'herb', n: 1 }] },
+    { id: 'stamina_potion', cat: 'herblore', out: 'stamina_potion', count: 1, xp: 48, req: { herblore: 5 },
+      inputs: [{ id: 'herb', n: 2 }, { id: 'logs', n: 1 }] },
+    { id: 'prayer_potion', cat: 'herblore', out: 'prayer_potion', count: 1, xp: 88, req: { herblore: 10 },
+      inputs: [{ id: 'ranarr_herb', n: 2 }, { id: 'ether', n: 1 }] },
+    { id: 'super_restore', cat: 'herblore', out: 'super_restore', count: 1, xp: 175, req: { herblore: 25 },
+      inputs: [{ id: 'torstol_herb', n: 2 }, { id: 'ranarr_herb', n: 1 }, { id: 'ether', n: 2 }] },
+
+    // ---- gathering tools (tiered pickaxes, hatchets, rods, secateurs) ----
+    { id: 'iron_pickaxe', cat: 'tools', out: 'iron_pickaxe', count: 1, xp: 85, req: { smithing: 5, mining: 10 }, primary: 'smithing',
+      inputs: [{ id: 'ore', n: 3 }, { id: 'logs', n: 2 }] },
+    { id: 'mithril_pickaxe', cat: 'tools', out: 'mithril_pickaxe', count: 1, xp: 220, req: { smithing: 15, mining: 25 }, primary: 'smithing',
+      inputs: [{ id: 'mithril_bar', n: 3 }, { id: 'willow_logs', n: 2 }] },
+    { id: 'rune_pickaxe', cat: 'tools', out: 'rune_pickaxe', count: 1, xp: 520, req: { smithing: 30, mining: 40 }, primary: 'smithing',
+      inputs: [{ id: 'runite_bar', n: 3 }, { id: 'yew_logs', n: 2 }] },
+    { id: 'iron_hatchet', cat: 'tools', out: 'iron_hatchet', count: 1, xp: 85, req: { smithing: 5, woodcutting: 10 }, primary: 'smithing',
+      inputs: [{ id: 'ore', n: 3 }, { id: 'logs', n: 2 }] },
+    { id: 'mithril_hatchet', cat: 'tools', out: 'mithril_hatchet', count: 1, xp: 220, req: { smithing: 15, woodcutting: 25 }, primary: 'smithing',
+      inputs: [{ id: 'mithril_bar', n: 3 }, { id: 'willow_logs', n: 2 }] },
+    { id: 'rune_hatchet', cat: 'tools', out: 'rune_hatchet', count: 1, xp: 520, req: { smithing: 30, woodcutting: 40 }, primary: 'smithing',
+      inputs: [{ id: 'runite_bar', n: 3 }, { id: 'yew_logs', n: 2 }] },
+    { id: 'fly_rod', cat: 'tools', out: 'fly_rod', count: 1, xp: 80, req: { crafting: 5, fishing: 10 }, primary: 'crafting',
+      inputs: [{ id: 'willow_logs', n: 3 }, { id: 'wiring', n: 2 }] },
+    { id: 'harpoon_rod', cat: 'tools', out: 'harpoon_rod', count: 1, xp: 215, req: { smithing: 15, fishing: 25 }, primary: 'smithing',
+      inputs: [{ id: 'mithril_bar', n: 2 }, { id: 'willow_logs', n: 2 }] },
+    { id: 'rune_harpoon', cat: 'tools', out: 'rune_harpoon', count: 1, xp: 510, req: { smithing: 30, fishing: 40 }, primary: 'smithing',
+      inputs: [{ id: 'runite_bar', n: 2 }, { id: 'yew_logs', n: 2 }] },
+    { id: 'iron_secateurs', cat: 'tools', out: 'iron_secateurs', count: 1, xp: 80, req: { smithing: 5, herblore: 10 }, primary: 'smithing',
+      inputs: [{ id: 'ore', n: 2 }, { id: 'herb', n: 2 }] },
+    { id: 'magic_secateurs', cat: 'tools', out: 'magic_secateurs', count: 1, xp: 230, req: { smithing: 15, herblore: 25 }, primary: 'smithing',
+      inputs: [{ id: 'mithril_bar', n: 2 }, { id: 'ranarr_herb', n: 2 }, { id: 'ether', n: 2 }] },
 
     // ---- runes and mana draughts ----
     { id: 'rune_fire', cat: 'rune', out: 'rune_fire', count: 2, xp: 30, req: { runecrafting: 1 },
@@ -118,11 +169,14 @@
   // scavenging/salvaging) stay attached to the new skill ids.
   function mapReq(r) {
     const req = r.req || {};
-    const lvl = req.runecrafting || req.crafting || 1;
+    const prim = primarySkill(r);
+    const lvl = req[prim] || req.runecrafting || req.crafting || req.smithing || req.herblore || 1;
     const out = {};
-    if (r.cat === 'component' || r.cat === 'medical') out.crafting = lvl;
-    else if (r.cat === 'rune') out.runecrafting = lvl;
-    else out.smithing = lvl;
+    out[prim] = lvl;
+    if (req.mining) out.mining = req.mining;
+    if (req.woodcutting) out.woodcutting = req.woodcutting;
+    if (req.fishing) out.fishing = req.fishing;
+    if (req.herblore) out.herblore = req.herblore;
     if (req.magic) out.magic = req.magic;
     if (req.ranged) out.ranged = req.ranged;
     if (req.melee) out.attack = req.melee;
@@ -131,7 +185,9 @@
     return out;
   }
   function primarySkill(r) {
-    if (r.cat === 'component' || r.cat === 'medical') return 'crafting';
+    if (r.primary) return r.primary;
+    if (r.cat === 'herblore') return 'herblore';
+    if (r.cat === 'component' || r.cat === 'medical' || r.cat === 'cooking') return 'crafting';
     if (r.cat === 'rune') return 'runecrafting';
     return 'smithing';
   }
@@ -278,7 +334,13 @@
     } else if (def.cat === 'consumable') {
       if (def.heal) out.push(['HEALS', String(def.heal)]);
       if (def.restoreMana) out.push(['MANA', '+' + def.restoreMana]);
+      if (def.restorePrayer) out.push(['PRAYER', '+' + def.restorePrayer]);
+      if (def.restoreStamina) out.push(['STAM', 'FULL']);
       out.push(['SLOTS', '1']);
+    } else if (def.cat === 'tool') {
+      out.push(['TIER', 'T' + (def.toolTier || 1)]);
+      if (def.gatherSpeedMul) out.push(['SPEED', '+' + Math.round((1 - def.gatherSpeedMul) * 100) + '%']);
+      if (def.yieldBonus) out.push(['YIELD', '+' + def.yieldBonus]);
     } else {
       out.push(['TYPE', 'Material']);
       out.push(['VALUE', RS.Items.fmtValue(def.value)]);
@@ -296,6 +358,7 @@
     grouped: grouped,
     countCraftable: countCraftable,
     statChips: statChips,
+    primarySkill: primarySkill,
     CATS: CATS,
     CAT_ORDER: CAT_ORDER,
   };

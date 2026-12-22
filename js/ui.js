@@ -2447,10 +2447,12 @@
       const showPrompt = !!(player.alive && !extractingNow && (searching || near));
       const locked = !!(near && near.locked && near.state === 'closed');
       const hasKey = locked && lootSys.hasKey();
+      const nodeAccess = (near && near.isNode && lootSys.checkNodeAccess) ? lootSys.checkNodeAccess(near) : null;
+      const nodeBlocked = !!(nodeAccess && !nodeAccess.ok);
       const isJournal = !!(near && near.journal);
       const isPortal = !!(near && near.portal);
       const dungeonShort = world && world.isDungeon ? ((world.def && world.def.short) || world.name || '') : '';
-      const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : '';
+      const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : (nodeBlocked ? '|NB|' + nodeAccess.shortReason : '');
       const journalTag = isJournal ? '|J' : '';
       const portalTag = isPortal ? '|P' + (near.portalKind || 'enter') + '|' + near.name : '';
       let ipKey = '';
@@ -2480,7 +2482,7 @@
           } else {
             if (el.interactPrompt) {
               el.interactPrompt.classList.remove('searching');
-              el.interactPrompt.classList.toggle('locked', locked && !hasKey);
+              el.interactPrompt.classList.toggle('locked', (locked && !hasKey) || nodeBlocked);
               el.interactPrompt.classList.toggle('journal', isJournal);
               el.interactPrompt.classList.toggle('portal', isPortal);
             }
@@ -2491,6 +2493,7 @@
             } else if (isJournal) text = 'READ ' + near.name.toUpperCase();
             else if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
             else if (locked) text = 'LOCKED ' + near.name.toUpperCase() + ' · NEED KEY';
+            else if (near.isNode && nodeBlocked) text = near.verb + ' ' + near.name.toUpperCase() + ' · ' + nodeAccess.shortReason;
             else if (near.isNode) text = near.verb + ' ' + near.name.toUpperCase();
             else if (near.state === 'opened') text = 'LOOT ' + near.name.toUpperCase();
             else text = 'SEARCH ' + near.name.toUpperCase();
@@ -2516,7 +2519,7 @@
           cache.interactBtnKey = btnKey;
           el.interactBtn.classList.toggle('hidden', !btnKey);
           el.interactBtn.classList.toggle('searching', !!(btnKey && searching));
-          el.interactBtn.classList.toggle('locked', !!(btnKey && locked && !hasKey));
+          el.interactBtn.classList.toggle('locked', !!(btnKey && ((locked && !hasKey) || nodeBlocked)));
           el.interactBtn.classList.toggle('journal', !!(btnKey && isJournal));
           el.interactBtn.classList.toggle('portal', !!(btnKey && isPortal));
           if (btnKey && el.interactLabel) {
@@ -2525,6 +2528,7 @@
             else if (isJournal) el.interactLabel.textContent = 'READ';
             else if (locked && hasKey) el.interactLabel.textContent = 'UNLOCK';
             else if (locked) el.interactLabel.textContent = 'LOCKED';
+            else if (near.isNode && nodeBlocked) el.interactLabel.textContent = 'LOCKED';
             else if (near.isNode) el.interactLabel.textContent = String(near.verb).toUpperCase();
             else if (near.state === 'opened') el.interactLabel.textContent = 'LOOT';
             else el.interactLabel.textContent = 'SEARCH';

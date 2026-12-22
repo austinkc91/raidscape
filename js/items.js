@@ -211,6 +211,26 @@
       value: 38, weight: 2.5, maxStack: 20,
       desc: 'Raw ore veined with faintly glowing crystal. Heavy, but prized by smiths and runewrights.',
     },
+    mithril_ore: {
+      id: 'mithril_ore', name: 'Mithril Ore', cat: 'material', rarity: 'uncommon', icon: 'ore',
+      value: 85, weight: 2.6, maxStack: 20,
+      desc: 'Gleaming blue-silver ore chipped from Mid Woods veins. Smelts into Mithril Bars at Home Base.',
+    },
+    runite_ore: {
+      id: 'runite_ore', name: 'Runite Ore', cat: 'material', rarity: 'rare', icon: 'ore',
+      value: 190, weight: 2.8, maxStack: 20,
+      desc: 'Dense cyan-veined ore prized across the realm. Found only in hot-zone veins and smelted into Runite Bars.',
+    },
+    mithril_bar: {
+      id: 'mithril_bar', name: 'Mithril Bar', cat: 'material', rarity: 'uncommon', icon: 'alloy_plate',
+      value: 145, weight: 1.4, maxStack: 20,
+      desc: 'Refined mithril ingot forged from Mithril Ore and timber. Used for high-tier tools and arms.',
+    },
+    runite_bar: {
+      id: 'runite_bar', name: 'Runite Bar', cat: 'material', rarity: 'rare', icon: 'alloy_plate',
+      value: 310, weight: 1.5, maxStack: 20,
+      desc: 'Masterwork runite ingot. The pinnacle metal for Rune tools, weapons and heavy armour.',
+    },
     circuit: {
       id: 'circuit', name: 'Glyph Tablet', cat: 'material', rarity: 'uncommon',
       value: 60, weight: 0.6, maxStack: 20,
@@ -239,12 +259,32 @@
     logs: {
       id: 'logs', name: 'Pine Logs', cat: 'material', rarity: 'common',
       value: 14, weight: 1.8, maxStack: 20,
-      desc: 'Split from the old pines of Oldwood. Seasoned firewood prized by camp craftsmen.',
+      desc: 'Split from the old pines of Oldwood. Seasoned firewood for cooking, smelting and fletching.',
+    },
+    willow_logs: {
+      id: 'willow_logs', name: 'Willow Logs', cat: 'material', rarity: 'uncommon', icon: 'logs',
+      value: 42, weight: 1.8, maxStack: 20,
+      desc: 'Supple willow timber felled in Mid Woods. Burns hot for cooking sharks and smelting runite.',
+    },
+    yew_logs: {
+      id: 'yew_logs', name: 'Yew Logs', cat: 'material', rarity: 'rare', icon: 'logs',
+      value: 110, weight: 2.0, maxStack: 20,
+      desc: 'Dense heartwood from ancient hot-zone yews. Sought by bowyers and master rod-makers.',
     },
     herb: {
       id: 'herb', name: 'Swamp Herb', cat: 'material', rarity: 'uncommon',
       value: 28, weight: 0.4, maxStack: 20,
-      desc: 'Bitter bogwort picked from the Mirebog mud. A keen ingredient for salves and poultices.',
+      desc: 'Bitter bogwort picked from the Mirebog mud. A keen ingredient for poultices and stamina draughts.',
+    },
+    ranarr_herb: {
+      id: 'ranarr_herb', name: 'Ranarr Weed', cat: 'material', rarity: 'uncommon', icon: 'herb',
+      value: 75, weight: 0.4, maxStack: 20,
+      desc: 'Fragrant Mid Woods herb prized by apothecaries. Brewed into Prayer Potions at Home Base.',
+    },
+    torstol_herb: {
+      id: 'torstol_herb', name: 'Torstol Herb', cat: 'material', rarity: 'rare', icon: 'herb',
+      value: 175, weight: 0.4, maxStack: 20,
+      desc: 'Rare crimson-veined herb from hot zones. Key ingredient for Super Restore Elixirs.',
     },
     ether: {
       id: 'ether', name: 'Runic Essence', cat: 'material', rarity: 'common',
@@ -289,9 +329,141 @@
       desc: 'Concentrated aether in a stoppered vial. Restores 110 mana.',
     },
     fish: {
-      id: 'fish', name: 'Silverwater Fish', cat: 'consumable', rarity: 'common',
+      id: 'fish', name: 'Raw Silverwater Trout', cat: 'consumable', rarity: 'common', icon: 'fish',
       value: 45, weight: 0.5, maxStack: 5, heal: 18,
-      desc: 'A fresh catch from the Silverwater lake. Restores 18 hitpoints.',
+      desc: 'A fresh catch from the Silverwater lake. Restores 18 hitpoints raw, or cook at Home Base for 40 HP.',
+    },
+    raw_salmon: {
+      id: 'raw_salmon', name: 'Raw Salmon', cat: 'consumable', rarity: 'uncommon', icon: 'fish',
+      value: 65, weight: 0.6, maxStack: 5, heal: 24,
+      desc: 'Plump Mid Woods salmon. Restores 24 hitpoints raw, or cook over timber at Home Base for 70 HP.',
+    },
+    raw_shark: {
+      id: 'raw_shark', name: 'Raw Shark', cat: 'consumable', rarity: 'rare', icon: 'fish',
+      value: 145, weight: 0.8, maxStack: 5, heal: 34,
+      desc: 'A prized hot-zone catch. Cook at Home Base into a hearty 115 HP raid ration.',
+    },
+    cooked_trout: {
+      id: 'cooked_trout', name: 'Cooked Trout', cat: 'consumable', rarity: 'common', icon: 'fish',
+      value: 70, weight: 0.5, maxStack: 5, heal: 40,
+      desc: 'Fire-roasted Silverwater trout. Restores 40 hitpoints.',
+    },
+    cooked_salmon: {
+      id: 'cooked_salmon', name: 'Cooked Salmon', cat: 'consumable', rarity: 'uncommon', icon: 'fish',
+      value: 120, weight: 0.6, maxStack: 5, heal: 70,
+      desc: 'Smoked salmon fillet. Restores 70 hitpoints in a single bite.',
+    },
+    cooked_shark: {
+      id: 'cooked_shark', name: 'Cooked Shark', cat: 'consumable', rarity: 'rare', icon: 'fish',
+      value: 230, weight: 0.8, maxStack: 4, heal: 115,
+      desc: 'Seared abyssal shark steak — classic high-tier raid food. Restores 115 hitpoints.',
+    },
+    stamina_potion: {
+      id: 'stamina_potion', name: 'Stamina Draught', cat: 'consumable', rarity: 'uncommon', icon: 'stim',
+      value: 95, weight: 0.4, maxStack: 4, heal: 35, restoreStamina: 100,
+      desc: 'Herbal runner tonic brewed from Swamp Herb. Restores 35 hitpoints and refills stamina.',
+    },
+    prayer_potion: {
+      id: 'prayer_potion', name: 'Prayer Potion', cat: 'consumable', rarity: 'uncommon', icon: 'mana_potion',
+      value: 130, weight: 0.4, maxStack: 4, restoreMana: 75, restorePrayer: 55,
+      desc: 'Brewed from Ranarr Weed and Runic Essence. Restores 75 mana and 55 prayer.',
+    },
+    super_restore: {
+      id: 'super_restore', name: 'Super Restore Elixir', cat: 'consumable', rarity: 'rare', icon: 'greater_mana',
+      value: 260, weight: 0.5, maxStack: 3, heal: 110, restoreMana: 90, restorePrayer: 70,
+      desc: 'Masterwork Torstol elixir. Restores 110 hitpoints, 90 mana and 70 prayer at once.',
+    },
+
+    // ---- gathering tools (tiered gear; best usable tool in stash/pack applies automatically)
+    bronze_pickaxe: {
+      id: 'bronze_pickaxe', name: 'Bronze Pickaxe', cat: 'tool', toolKind: 'pickaxe', toolTier: 1,
+      gatherSpeedMul: 0.90, yieldBonus: 0, req: { mining: 1 }, icon: 'skill_salvaging',
+      rarity: 'common', value: 45, weight: 1.4, maxStack: 1,
+      desc: 'Tier 1 mining tool. Mines Rune Ore veins 10% faster.',
+    },
+    iron_pickaxe: {
+      id: 'iron_pickaxe', name: 'Iron Pickaxe', cat: 'tool', toolKind: 'pickaxe', toolTier: 2,
+      gatherSpeedMul: 0.78, yieldBonus: 0, req: { mining: 10 }, icon: 'skill_salvaging',
+      rarity: 'uncommon', value: 160, weight: 1.5, maxStack: 1,
+      desc: 'Tier 2 mining tool (Mining Lv 10). Unlocks Mithril Ore veins and mines 22% faster.',
+    },
+    mithril_pickaxe: {
+      id: 'mithril_pickaxe', name: 'Mithril Pickaxe', cat: 'tool', toolKind: 'pickaxe', toolTier: 3,
+      gatherSpeedMul: 0.66, yieldBonus: 1, req: { mining: 25 }, icon: 'skill_salvaging',
+      rarity: 'rare', value: 420, weight: 1.4, maxStack: 1,
+      desc: 'Tier 3 mining tool (Mining Lv 25). Unlocks Runite Ore veins, mines 34% faster and adds +1 ore.',
+    },
+    rune_pickaxe: {
+      id: 'rune_pickaxe', name: 'Rune Pickaxe', cat: 'tool', toolKind: 'pickaxe', toolTier: 4,
+      gatherSpeedMul: 0.54, yieldBonus: 1, req: { mining: 40 }, icon: 'skill_salvaging',
+      rarity: 'epic', value: 980, weight: 1.5, maxStack: 1,
+      desc: 'Tier 4 masterwork pickaxe (Mining Lv 40). Mines 46% faster and adds +1 ore.',
+    },
+    bronze_hatchet: {
+      id: 'bronze_hatchet', name: 'Bronze Hatchet', cat: 'tool', toolKind: 'axe', toolTier: 1,
+      gatherSpeedMul: 0.90, yieldBonus: 0, req: { woodcutting: 1 }, icon: 'axe',
+      rarity: 'common', value: 45, weight: 1.3, maxStack: 1,
+      desc: 'Tier 1 woodcutting tool. Chops Oldwood Pines 10% faster.',
+    },
+    iron_hatchet: {
+      id: 'iron_hatchet', name: 'Iron Hatchet', cat: 'tool', toolKind: 'axe', toolTier: 2,
+      gatherSpeedMul: 0.78, yieldBonus: 0, req: { woodcutting: 10 }, icon: 'axe',
+      rarity: 'uncommon', value: 160, weight: 1.4, maxStack: 1,
+      desc: 'Tier 2 woodcutting tool (Woodcutting Lv 10). Unlocks Willow trees and chops 22% faster.',
+    },
+    mithril_hatchet: {
+      id: 'mithril_hatchet', name: 'Mithril Hatchet', cat: 'tool', toolKind: 'axe', toolTier: 3,
+      gatherSpeedMul: 0.66, yieldBonus: 1, req: { woodcutting: 25 }, icon: 'axe',
+      rarity: 'rare', value: 420, weight: 1.3, maxStack: 1,
+      desc: 'Tier 3 woodcutting tool (Woodcutting Lv 25). Unlocks Yew trees, chops 34% faster and adds +1 log.',
+    },
+    rune_hatchet: {
+      id: 'rune_hatchet', name: 'Rune Hatchet', cat: 'tool', toolKind: 'axe', toolTier: 4,
+      gatherSpeedMul: 0.54, yieldBonus: 1, req: { woodcutting: 40 }, icon: 'axe',
+      rarity: 'epic', value: 980, weight: 1.4, maxStack: 1,
+      desc: 'Tier 4 masterwork hatchet (Woodcutting Lv 40). Chops 46% faster and adds +1 log.',
+    },
+    wooden_rod: {
+      id: 'wooden_rod', name: 'Wooden Fishing Rod', cat: 'tool', toolKind: 'rod', toolTier: 1,
+      gatherSpeedMul: 0.90, yieldBonus: 0, req: { fishing: 1 }, icon: 'fish',
+      rarity: 'common', value: 40, weight: 0.8, maxStack: 1,
+      desc: 'Tier 1 fishing rod. Catches Silverwater Trout 10% faster.',
+    },
+    fly_rod: {
+      id: 'fly_rod', name: 'Fly Fishing Rod', cat: 'tool', toolKind: 'rod', toolTier: 2,
+      gatherSpeedMul: 0.78, yieldBonus: 0, req: { fishing: 10 }, icon: 'fish',
+      rarity: 'uncommon', value: 150, weight: 0.8, maxStack: 1,
+      desc: 'Tier 2 fishing rod (Fishing Lv 10). Unlocks Deepwater Salmon spots and fishes 22% faster.',
+    },
+    harpoon_rod: {
+      id: 'harpoon_rod', name: 'Mithril Harpoon', cat: 'tool', toolKind: 'rod', toolTier: 3,
+      gatherSpeedMul: 0.66, yieldBonus: 1, req: { fishing: 25 }, icon: 'fish',
+      rarity: 'rare', value: 410, weight: 1.1, maxStack: 1,
+      desc: 'Tier 3 harpoon (Fishing Lv 25). Unlocks Abyssal Shark shoals, fishes 34% faster and adds +1 catch.',
+    },
+    rune_harpoon: {
+      id: 'rune_harpoon', name: 'Rune Harpoon', cat: 'tool', toolKind: 'rod', toolTier: 4,
+      gatherSpeedMul: 0.54, yieldBonus: 1, req: { fishing: 40 }, icon: 'fish',
+      rarity: 'epic', value: 960, weight: 1.2, maxStack: 1,
+      desc: 'Tier 4 masterwork harpoon (Fishing Lv 40). Fishes 46% faster and adds +1 catch.',
+    },
+    bronze_secateurs: {
+      id: 'bronze_secateurs', name: 'Bronze Secateurs', cat: 'tool', toolKind: 'secateurs', toolTier: 1,
+      gatherSpeedMul: 0.90, yieldBonus: 0, req: { herblore: 1 }, icon: 'herb',
+      rarity: 'common', value: 40, weight: 0.5, maxStack: 1,
+      desc: 'Tier 1 herb shears. Picks Mirebog herbs 10% faster.',
+    },
+    iron_secateurs: {
+      id: 'iron_secateurs', name: 'Iron Secateurs', cat: 'tool', toolKind: 'secateurs', toolTier: 2,
+      gatherSpeedMul: 0.78, yieldBonus: 0, req: { herblore: 10 }, icon: 'herb',
+      rarity: 'uncommon', value: 155, weight: 0.5, maxStack: 1,
+      desc: 'Tier 2 herb shears (Herblore Lv 10). Unlocks Ranarr Weed patches and gathers 22% faster.',
+    },
+    magic_secateurs: {
+      id: 'magic_secateurs', name: 'Magic Secateurs', cat: 'tool', toolKind: 'secateurs', toolTier: 3,
+      gatherSpeedMul: 0.64, yieldBonus: 1, req: { herblore: 25 }, icon: 'herb',
+      rarity: 'rare', value: 430, weight: 0.5, maxStack: 1,
+      desc: 'Tier 3 enchanted shears (Herblore Lv 25). Unlocks Torstol Blooms, gathers 36% faster and adds +1 herb.',
     },
     rune_fire: {
       id: 'rune_fire', name: 'Fire Rune', cat: 'consumable', rarity: 'common',
@@ -1136,6 +1308,7 @@
       switch (def.cat) {
         case 'material': return 'Material';
         case 'consumable': return 'Consumable';
+        case 'tool': return 'Gathering Tool';
         case 'weapon': return 'Weapon';
         case 'armor': return 'Armor';
         case 'ammo': return 'Ammo';

@@ -21,8 +21,9 @@
     { id: 'armor', label: 'ARMOR' },
     { id: 'consumable', label: 'MEDS' },
     { id: 'material', label: 'MATS' },
+    { id: 'tool', label: 'TOOLS' },
   ];
-  const CAT_ORDER = { weapon: 0, armor: 1, consumable: 2, material: 3 };
+  const CAT_ORDER = { weapon: 0, armor: 1, consumable: 2, material: 3, tool: 4 };
 
   function init() {
     el.base = document.getElementById('base');
@@ -851,7 +852,7 @@
     h += '</div>';
 
     // Craft button + disabled reason
-    const prim = r.cat === 'component' || r.cat === 'medical' ? 'crafting' : (r.cat === 'rune' ? 'runecrafting' : 'smithing');
+    const prim = RS.Crafting && RS.Crafting.primarySkill ? RS.Crafting.primarySkill(r) : (r.cat === 'component' || r.cat === 'medical' ? 'crafting' : (r.cat === 'rune' ? 'runecrafting' : 'smithing'));
     const primName = (RS.SKILLS && RS.SKILLS[prim] ? RS.SKILLS[prim].name : prim).toUpperCase();
     h += '<div class="rc-foot">' +
       '<span class="rc-xp">+' + r.xp + ' <span>' + primName + ' XP</span></span>' +
