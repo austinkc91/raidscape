@@ -1912,7 +1912,11 @@
     const activeQ = RS.Quests ? RS.Quests.activeQuests().length : 0;
     const sl = RS.Slayer ? RS.Slayer.state() : { task: null, points: 0 };
     const slClaim = RS.Slayer && RS.Slayer.canClaim();
-    const unidN = RS.Sockets && RS.Sockets.listUnidentifiedInStash ? RS.Sockets.listUnidentifiedInStash().length : 0;
+    let unidN = 0;
+    if (RS.Sockets && RS.Sockets.listUnidentifiedInStash) {
+      const unidList = RS.Sockets.listUnidentifiedInStash();
+      for (let u = 0; u < unidList.length; u++) unidN += unidList[u].count;
+    }
     const barRoles = { banker: 'Bank', shopkeeper: 'Shop', smith: 'Smith', archivist: 'Quests', captain: 'Watch', slayer: 'Slayer' };
 
     let h = '<div class="hub-npc-label">TOWN NPCs</div><div class="hub-npc-list">';
