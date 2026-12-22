@@ -5996,6 +5996,7 @@ body.touch-ui .shop-cats .filter-chip{
 .hud-fol-btn { padding: 3px 0; border-radius: 4px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; background: rgba(26, 22, 17, 0.85); color: #bfb195; border: 1px solid rgba(190, 162, 106, 0.28); cursor: pointer; touch-action: manipulation; }
 .hud-fol-btn.active { background: rgba(188, 138, 42, 0.45); color: #fff0c2; border-color: rgba(250, 206, 98, 0.85); }
 @media (max-height: 460px) { .hud-follower { width: 158px; padding: 3px 5px; gap: 2px; } .hud-fol-row { font-size: 9.5px; } .hud-fol-btn { padding: 2px 0; font-size: 9px; } }
+/* ============================================================================
    21: Death Gravestone & Upgradable Safe Pouch
    ============================================================================ */
 .hud-gravestone {
@@ -7192,3 +7193,42 @@ body.touch-ui .shop-cats .filter-chip{
   }
   #select-drop-map{aspect-ratio:auto;height:120px;object-fit:cover}
 }
+
+/* UI fix 6: In-raid HUD & touch controls (landscape phone) */
+/* World clock/weather badge + follower panel: compact right-edge vertical
+   stack under the minimap so .hud-top never overflows sideways. */
+#hud.ui-touch.ui-landscape #hud-world-badge{
+  position:fixed;right:calc(var(--safe-r) + 8px);top:calc(var(--safe-t) + 118px);
+  margin:0;min-width:0;width:112px;padding:3px 6px;z-index:7;
+}
+#hud.ui-touch.ui-landscape #hud-follower{
+  position:fixed;right:calc(var(--safe-r) + 8px);top:calc(var(--safe-t) + 158px);
+  margin:0;width:150px;z-index:7;
+}
+#hud.ui-touch.ui-landscape .hud-topleft:has(> #hud-world-badge.hidden) > #hud-follower{
+  top:calc(var(--safe-t) + 118px);
+}
+/* Prompts live in the open bottom-center corridor; event banner sits below the target bar. */
+#hud.ui-touch.ui-landscape .extract-prompt{
+  top:auto !important;bottom:calc(var(--safe-b) + 62px);
+}
+#hud.ui-touch.ui-landscape .hint{
+  top:auto !important;bottom:calc(var(--safe-b) + 10px);
+}
+#hud.ui-touch.ui-landscape .world-event-banner{
+  top:calc(var(--safe-t) + 56px);
+}
+/* High-contrast orb labels on short landscape. */
+#hud.ui-short .orb-label{
+  font-size:7.5px;font-weight:bold;color:#f5ead0;
+  background:rgba(12, 9, 6, 0.72);padding:1px 4px;border-radius:3px;
+  text-shadow:0 1px 2px #000;
+}
+/* Wilderness badge drops to its own line under the timer/stance row on touch
+   landscape, so the minimap + LBL/ALL/PING strip stays docked on the right. */
+#hud.ui-touch.ui-landscape .hud-topleft{flex-wrap:wrap;max-width:calc(100% - 240px)}
+#hud.ui-touch.ui-landscape .hud-topleft > #hud-wilderness-badge{
+  position:fixed;left:calc(var(--safe-l) + 200px);top:calc(var(--safe-t) + 80px);
+  margin:0;z-index:7;white-space:nowrap;
+}
+#hud.ui-touch.ui-landscape .hud-topleft > #hud-stance{order:0}
