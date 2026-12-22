@@ -13260,6 +13260,8 @@
       chestBase: makeDynMesh(s3d, CON_GEO.chestBase, lambertVC, 400, { castShadow: true }),
       chestLid: makeDynMesh(s3d, CON_GEO.chestLid, lambertVC, 400, { castShadow: true }),
       chestChain: makeDynMesh(s3d, CON_GEO.chestChain, lambertVC, 120, { castShadow: false }),
+      chestIron: makeDynMesh(s3d, CON_GEO.chestBase, lambertVC, 200, { castShadow: true }),
+      chestLegendary: makeDynMesh(s3d, CON_GEO.chestBase, lambertVC, 120, { castShadow: true }),
       barrel: makeDynMesh(s3d, CON_GEO.barrel, lambertVC, 240, { castShadow: true }),
       cratebox: makeDynMesh(s3d, CON_GEO.cratebox, lambertVC, 180, { castShadow: true }),
       drop: makeDynMesh(s3d, CON_GEO.drop, lambertVC, 600, { castShadow: true }),
@@ -13311,6 +13313,7 @@
       // Warm the home-grown hero GLB so the rig swaps in as soon as it settles.
       RS.ModelLibrary.load(HERO_MODEL_ID);
       for (const wk in WEAPON_GLB_IDS) RS.ModelLibrary.load(WEAPON_GLB_IDS[wk]);
+      s3d._containerGlbReady = {};
       for (const key in CONTAINER_MODEL_IDS) {
         const mesh = s3d.dyn[key];
         if (!mesh) continue;
@@ -13321,10 +13324,36 @@
           const oldGeo = mesh.geometry;
           mesh.geometry = rec.geometry;
           mesh.material = mats.length === 1 ? mats[0] : mats;
+          s3d._containerGlbReady[key] = true;
           if (oldGeo && oldGeo !== rec.geometry && CON_GEO[key] === oldGeo) {
             CON_GEO[key] = null;
             oldGeo.dispose();
           }
+        });
+      }
+
+      // Swap home-grown extraction portal arch and waystone shrine monolith into
+      // the instanced archMesh and wardMesh once their GLBs settle.
+      if (s3d.archMesh) {
+        RS.ModelLibrary.load('props/portal_extract', function (rec) {
+          if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+          const mats = RS.ModelLibrary.materialsFor(rec);
+          if (!mats || !mats.length) return;
+          const oldGeo = s3d.archMesh.geometry;
+          s3d.archMesh.geometry = rec.geometry;
+          s3d.archMesh.material = mats.length === 1 ? mats[0] : mats;
+          if (oldGeo && oldGeo !== rec.geometry) oldGeo.dispose();
+        });
+      }
+      if (s3d.wardMesh) {
+        RS.ModelLibrary.load('props/waystone_shrine', function (rec) {
+          if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+          const mats = RS.ModelLibrary.materialsFor(rec);
+          if (!mats || !mats.length) return;
+          const oldGeo = s3d.wardMesh.geometry;
+          s3d.wardMesh.geometry = rec.geometry;
+          s3d.wardMesh.material = mats.length === 1 ? mats[0] : mats;
+          if (oldGeo && oldGeo !== rec.geometry) oldGeo.dispose();
         });
       }
 
@@ -13768,6 +13797,12 @@
     'props/journal_book': 'props/journal_book.glb',
     'props/crystal_shrine_base': 'props/crystal_shrine_base.glb',
     'props/crystal_cluster': 'props/crystal_cluster.glb',
+    'props/chest_iron': 'props/chest_iron.glb',
+    'props/chest_legendary': 'props/chest_legendary.glb',
+    'props/portal_extract': 'props/portal_extract.glb',
+    'props/waystone_shrine': 'props/waystone_shrine.glb',
+    'props/gravestone_osrs': 'props/gravestone_osrs.glb',
+    'props/campfire_stone': 'props/campfire_stone.glb',
     // Home-grown dungeon interior models (tools/blender/rs_dungeon_models.py;
     // dungeons/dungeon_atlas.png + dungeon_normal.png + dungeon_rough.png,
     // single RS_Dungeon material, vertex colours baked). Merged with keepOrigin
@@ -14005,7 +14040,14 @@
     'props/fishing-pier':        { model: 'nature/fishing_pier' },
     'props/shrine':              { model: 'props/shrine' },
     'props/signal-fire':         { model: 'props/signal_fire' },
-    'props/campfire-stone-ring': { model: 'props/campfire' },
+    'props/campfire-stone-ring': { model: 'props/campfire_stone' },
+    'props/campfire-stone':      { model: 'props/campfire_stone' },
+    'props/chest-iron':          { model: 'props/chest_iron' },
+    'props/chest-legendary':     { model: 'props/chest_legendary' },
+    'props/portal-extract':      { model: 'props/portal_extract' },
+    'props/waystone-shrine':     { model: 'props/waystone_shrine' },
+    'props/gravestone-osrs':     { model: 'props/gravestone_osrs' },
+    'props/gravestone':          { model: 'props/gravestone_osrs' },
     'props/brazier':             { model: 'props/brazier' },
     'props/cave-mouth':          { model: 'props/cave_mouth' },
     'props/crypt-entrance':      { model: 'props/crypt_entrance' },
@@ -14087,6 +14129,8 @@
     chestBase: 'props/chest',
     chestLid: 'props/chest_lid',
     chestChain: 'props/chest_chain',
+    chestIron: 'props/chest_iron',
+    chestLegendary: 'props/chest_legendary',
     barrel: 'props/barrel',
     cratebox: 'props/crate',
     wreckBase: 'props/crystal_shrine_base',
@@ -16794,7 +16838,7 @@
 
     // Reset counts for container/nodes meshes.
     const counts = {
-      chestBase: 0, chestLid: 0, chestChain: 0,
+      chestBase: 0, chestLid: 0, chestChain: 0, chestIron: 0, chestLegendary: 0,
       barrel: 0, cratebox: 0, drop: 0,
       wreckBase: 0, wreckCrystal: 0,
       keycacheBase: 0, keycacheLid: 0, keyEmblem: 0,
@@ -17048,20 +17092,32 @@
       const ry = -(con.rot || 0);
       const tintR = isLocker ? 0.86 : 1, tintG = isLocker ? 0.9 : 1, tintB = isLocker ? 1.05 : 1;
 
-      let bi = counts.chestBase;
-      if (bi < dyn.chestBase.instanceMatrix.count) {
-        counts.chestBase++;
-        setInstMat(dyn.chestBase, bi, con.x, h, con.y, 0, ry, 0, sx, s, sz);
-        dyn.chestBase.setColorAt(bi, _col.setRGB(tintR, tintG, tintB));
-      }
-      let li = counts.chestLid;
-      if (li < dyn.chestLid.instanceMatrix.count) {
-        counts.chestLid++;
-        const hingeZ = -23 * sz;
-        const hx = con.x + hingeZ * Math.sin(ry);
-        const hz = con.y + hingeZ * Math.cos(ry);
-        setInstMat(dyn.chestLid, li, hx, h + 44 * s, hz, lidAngle, ry, 0, sx, s, sz);
-        dyn.chestLid.setColorAt(li, _col.setRGB(tintR, tintG, tintB));
+      const isLegendaryChest = (con.glintRank || 0) >= 3 || con.rarity === 'legendary' || con.rarity === 'epic' || !!con.bossChest;
+      const glbReady = this._containerGlbReady || {};
+      if (closed && isLegendaryChest && glbReady.chestLegendary && counts.chestLegendary < dyn.chestLegendary.instanceMatrix.count) {
+        const lgi = counts.chestLegendary++;
+        setInstMat(dyn.chestLegendary, lgi, con.x, h, con.y, 0, ry, 0, sx, s, sz);
+        dyn.chestLegendary.setColorAt(lgi, _white);
+      } else if (closed && isLocker && glbReady.chestIron && counts.chestIron < dyn.chestIron.instanceMatrix.count) {
+        const iri = counts.chestIron++;
+        setInstMat(dyn.chestIron, iri, con.x, h, con.y, 0, ry, 0, sx, s, sz);
+        dyn.chestIron.setColorAt(iri, _white);
+      } else {
+        let bi = counts.chestBase;
+        if (bi < dyn.chestBase.instanceMatrix.count) {
+          counts.chestBase++;
+          setInstMat(dyn.chestBase, bi, con.x, h, con.y, 0, ry, 0, sx, s, sz);
+          dyn.chestBase.setColorAt(bi, _col.setRGB(tintR, tintG, tintB));
+        }
+        let li = counts.chestLid;
+        if (li < dyn.chestLid.instanceMatrix.count) {
+          counts.chestLid++;
+          const hingeZ = -23 * sz;
+          const hx = con.x + hingeZ * Math.sin(ry);
+          const hz = con.y + hingeZ * Math.cos(ry);
+          setInstMat(dyn.chestLid, li, hx, h + 44 * s, hz, lidAngle, ry, 0, sx, s, sz);
+          dyn.chestLid.setColorAt(li, _col.setRGB(tintR, tintG, tintB));
+        }
       }
 
       // Locked closed chests: iron chain overlay, amber ward ring, padlock.
