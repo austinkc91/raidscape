@@ -1827,6 +1827,7 @@
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
+        if (e.isRivalRaider) continue; // rival raiders render with distinct diamond markers
         if (e.lair) continue; // lair bosses read through their crown marker below
         const px = x0 + e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
@@ -1841,6 +1842,10 @@
         }
         c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
       }
+    }
+
+    if (RS.Raiders && RS.Raiders.drawMinimap) {
+      RS.Raiders.drawMinimap(c, x0, y0, s, time);
     }
 
     // boss lairs: coloured crown markers on dark backing discs. Fallen bosses

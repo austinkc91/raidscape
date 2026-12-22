@@ -3467,6 +3467,14 @@
 
   LootSystem.prototype.onEnemyDeath = function (enemy) {
     if (RS.Wilderness && RS.Wilderness.onEnemyDeath) RS.Wilderness.onEnemyDeath(enemy, this);
+    if (enemy && enemy.isRivalRaider) {
+      if (enemy._raiderDropSpawned) return;
+      if (enemy._raiderDropItems && enemy._raiderDropItems.length) {
+        enemy._raiderDropSpawned = true;
+        this._spawnDrop(enemy.x, enemy.y, enemy._raiderDropItems, Math.min(4, enemy.gearTier || 2), enemy._raiderDropName || 'Rival Raider Pack');
+        return;
+      }
+    }
     if (!enemy || !enemy.dropLoot) return;
     let items = enemy.dropLoot.items;
     if (!items) items = rollEnemyDrop(enemy);

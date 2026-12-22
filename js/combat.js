@@ -459,6 +459,7 @@
   };
 
   Enemy.prototype.displayName = function () {
+    if (this.customName) return this.customName;
     return this.affix ? this.affix.title + ' ' + this.def.name : this.def.name;
   };
 
@@ -2257,7 +2258,7 @@
     const list = this.enemies;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (!e.alive) continue;
+      if (!e.alive || e.isRivalRaider) continue;
       if (camp) {
         if (e.camp !== camp) continue;
       } else if (e.camp) {
@@ -2280,6 +2281,7 @@
         e.alert(this, x, y);
       }
     }
+    if (RS.Raiders && RS.Raiders.onNoise) RS.Raiders.onNoise(x, y, radius, 'combat');
   };
 
   // Gathering noise draws nearby monsters within earshot (across camp edges),
@@ -2291,7 +2293,7 @@
     let newlyAlerted = 0;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (!e.alive) continue;
+      if (!e.alive || e.isRivalRaider) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d > r) continue;
       if (e.state === 'combat') {
@@ -2309,6 +2311,7 @@
         newlyAlerted++;
       }
     }
+    if (RS.Raiders && RS.Raiders.onNoise) RS.Raiders.onNoise(x, y, r, 'gather');
     return newlyAlerted;
   };
 
@@ -3017,6 +3020,52 @@
           }
         }
         if (hitAny) { b.active = false; continue; }
+      } else if (b.owner === 2) {
+        // rival raider magic bolt: hits monsters (never self) and player if hostile
+        let hitMob = false;
+        for (let e = 0; e < enemies.length; e++) {
+          const en = enemies[e];
+          if (!en.alive || en === b.sourceEntity) continue;
+          const rr = en.r + b.r;
+          if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) <= rr * rr) {
+            const ang = Math.atan2(b.vy, b.vx);
+            en.hp -= b.damage;
+            en.hitFlash = 1;
+            en.hpBarT = 3.0;
+            this.spawnSplat(en, String(Math.round(b.damage)), 'hit', false);
+            RS.Render.spawnSparks(nx, ny, 5, b.color);
+            if (en.hp <= 0) { en.hp = 0; en.die(this, ang); }
+            hitMob = true;
+            break;
+          }
+        }
+        if (hitMob) { b.active = false; continue; }
+        if (b.hostileToPlayer && player.alive) {
+          const rr = CFG.combat.playerHitRadius + b.r;
+          if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {
+            const ang = Math.atan2(b.vy, b.vx);
+            if (world.campfireAt && world.campfireAt(player.x, player.y)) {
+              RS.Render.spawnSparks(nx, ny, 4, '#ffb45a');
+              b.active = false;
+              continue;
+            }
+            if (this.rng() > b.accuracy) {
+              this.spawnSplat(player, '0', 'miss');
+              RS.Render.spawnSmoke(nx, ny, ang, 10);
+            } else {
+              const applied = player.takeDamage(b.damage, ang);
+              if (applied && player.lastDamage > 0) {
+                this.spawnSplat(player, String(player.lastDamage), 'hit', !player.alive);
+                RS.Render.spawnBlood(player.x, player.y, ang, 7);
+                this.onPlayerHit(player.lastDamage, b.px, b.py);
+              } else {
+                this.spawnSplat(player, '0', 'miss');
+              }
+            }
+            b.active = false;
+            continue;
+          }
+        }
       } else {
         // enemy projectile vs player
         if (player.alive) {
