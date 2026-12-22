@@ -842,6 +842,9 @@
       };
     });
     summary.discoveries = (raid.sessionDiscoveries || []).slice();
+    if (outcome === 'extracted' && RS.SpawnUnlocks) {
+      RS.SpawnUnlocks.onExtract(raid, world, summary);
+    }
     if (outcome === 'extracted' && RS.Skills) {
       RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }

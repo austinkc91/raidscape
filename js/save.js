@@ -118,6 +118,7 @@
       discoveries: {},
       unlockedWaystones: {},
       unlockedSpawns: {},
+      extractedZones: {},
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
@@ -526,6 +527,13 @@
         if (typeof ukeys[i] === 'string' && ukeys[i].length > 0 && ukeys[i].length < 48 && usp[ukeys[i]]) out.unlockedSpawns[ukeys[i]] = true;
       }
     }
+    const ez = raw.extractedZones && typeof raw.extractedZones === 'object' && !Array.isArray(raw.extractedZones) ? raw.extractedZones : null;
+    if (ez) {
+      const ekeys = Object.keys(ez);
+      for (let i = 0; i < ekeys.length; i++) {
+        if (typeof ekeys[i] === 'string' && ekeys[i].length > 0 && ekeys[i].length < 64 && ez[ekeys[i]]) out.extractedZones[ekeys[i]] = true;
+      }
+    }
     const ush = raw.unlockedShrines && typeof raw.unlockedShrines === 'object' && !Array.isArray(raw.unlockedShrines) ? raw.unlockedShrines : null;
     if (ush) {
       const skeys = Object.keys(ush);
@@ -874,6 +882,38 @@
 
   function isSpawnUnlocked(id) {
     return !!(data.unlockedSpawns && data.unlockedSpawns[id]);
+  }
+
+  function getUnlockedSpawns() {
+    const out = {};
+    if (!data.unlockedSpawns) return out;
+    for (const k in data.unlockedSpawns) if (data.unlockedSpawns[k]) out[k] = true;
+    return out;
+  }
+
+  function recordExtractionZone(regionId, zoneId) {
+    if (typeof zoneId !== 'string' || !zoneId || zoneId.length >= 48) return false;
+    if (!data.extractedZones) data.extractedZones = {};
+    const reg = (typeof regionId === 'string' && regionId) ? regionId : 'isle';
+    const fullKey = reg + ':' + zoneId;
+    const changed = !data.extractedZones[fullKey] || !data.extractedZones[zoneId];
+    data.extractedZones[fullKey] = true;
+    data.extractedZones[zoneId] = true;
+    if (changed) save();
+    return changed;
+  }
+
+  function hasExtractedZone(regionId, zoneId) {
+    if (!data.extractedZones || !zoneId) return false;
+    if (regionId && data.extractedZones[regionId + ':' + zoneId]) return true;
+    return !!data.extractedZones[zoneId];
+  }
+
+  function getExtractedZones() {
+    const out = {};
+    if (!data.extractedZones) return out;
+    for (const k in data.extractedZones) if (data.extractedZones[k]) out[k] = true;
+    return out;
   }
 
   function unlockShrine(id) {
@@ -1573,6 +1613,10 @@
     getUnlockedWaystones,
     unlockSpawn,
     isSpawnUnlocked,
+    getUnlockedSpawns,
+    recordExtractionZone,
+    hasExtractedZone,
+    getExtractedZones,
     unlockShrine,
     isShrineUnlocked,
     getExplored,
