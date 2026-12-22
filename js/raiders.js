@@ -500,6 +500,8 @@
     e.rankLabel = tierDef.label + ' ' + arch.label;
     e.rankColor = tierDef.color;
     e.lootTier = clamp(tierNum, 1, 4);
+    e.shieldMax = 0;
+    e.shieldHp = 0;
     e.camp = null;
 
     // Gear & loot bag
@@ -754,6 +756,10 @@
       if (dist <= 78) {
         if (state.rng() < 0.82) {
           const dmg = Math.max(5, Math.round(r.tierDef.dmg * (0.78 + state.rng() * 0.32)));
+          if (RS.Followers && RS.Followers.interceptEnemyStrike && RS.Followers.interceptEnemyStrike(r, c, { range: 78, damage: dmg })) {
+            r.atkCd = 1.08 + state.rng() * 0.32;
+            return;
+          }
           const applied = p.takeDamage(dmg, ang);
           if (applied) {
             const dealt = p.lastDamage;

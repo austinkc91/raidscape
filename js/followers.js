@@ -781,7 +781,6 @@
     const ab = active.def.ability;
     if (!ab) return false;
     const s = active.stats;
-    active.abilityCd = s.abCd;
     active.abilityFlashT = 0.55;
     active.attackAnimT = 0.35;
 
@@ -799,7 +798,7 @@
       pulses.push({ x: active.x, y: active.y, r: 10, maxR: 135, color: '#8ef5ff', t: 0, dur: 0.55 });
       if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('MENDING PULSE', active.x, active.y - 34, '#9ef7ff', 13);
       if (RS.Audio && RS.Audio.heal) RS.Audio.heal();
-      return true;
+      { active.abilityCd = s.abCd; return true; }
     }
 
     if (!target || !target.alive) return false;
@@ -818,7 +817,7 @@
       dealFollowerDamage(target, s.dmg * 1.8 * s.abPow, ang, combat, 'melee');
       pulses.push({ x: target.x, y: target.y, r: 8, maxR: 54, color: '#ffe0a3', t: 0, dur: 0.35 });
       if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('LUNGE!', active.x, active.y - 32, '#ffe0a3', 13);
-      return true;
+      { active.abilityCd = s.abCd; return true; }
     }
 
     if (ab.id === 'cinder_volley' || ab.id === 'volley_shot') {
@@ -839,7 +838,7 @@
         );
       }
       if (RS.Audio && RS.Audio.cast) RS.Audio.cast();
-      return true;
+      { active.abilityCd = s.abCd; return true; }
     }
 
     if (ab.id === 'ground_slam' || ab.id === 'frost_nova' || ab.id === 'whirlwind') {
@@ -857,7 +856,7 @@
           const ea = Math.atan2(en.y - cy, en.x - cx);
           const mult = ab.id === 'whirlwind' ? 1.45 : 1.35;
           dealFollowerDamage(en, s.dmg * mult * s.abPow, ea, combat, active.def.style);
-          if (ab.id === 'frost_nova') en.speedMul = Math.min(en.speedMul || 1, 0.55);
+          if (ab.id === 'frost_nova') en.slowT = Math.max(en.slowT || 0, 3.2);
           if (ab.id === 'ground_slam' && en.alert) en.alert(combat, active.x, active.y);
           hitCount++;
         }
@@ -867,7 +866,7 @@
       }
       if (RS.Render && RS.Render.spawnShockwave) RS.Render.spawnShockwave(cx, cy, rad * 0.7);
       if (RS.Audio && RS.Audio.explosion) RS.Audio.explosion();
-      return true;
+      { active.abilityCd = s.abCd; return true; }
     }
 
     if (ab.id === 'shield_bash') {
@@ -886,7 +885,7 @@
       }
       pulses.push({ x: target.x, y: target.y, r: 8, maxR: 52, color: '#f0cf7b', t: 0, dur: 0.3 });
       if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('BASH!', target.x, target.y - 30, '#f0cf7b', 13);
-      return true;
+      { active.abilityCd = s.abCd; return true; }
     }
 
     return false;

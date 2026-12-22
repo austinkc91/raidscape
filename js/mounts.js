@@ -485,6 +485,10 @@
     if (!state.active || !state.player || !state.player.alive) return false;
     if (state.travelChannel || state.travelCd > 0) return false;
     if (state.world && state.world.isDungeon) return false;
+    if (RS.Wilderness && RS.Wilderness.isTeleportBlocked && RS.Wilderness.isTeleportBlocked()) {
+      if (RS.Wilderness.notifyTeleportBlocked) RS.Wilderness.notifyTeleportBlocked();
+      return false;
+    }
 
     if (kind === 'waypoint' && state.raid && state.raid.timeLeft <= EXTRACTION_LOCK_SECS) {
       if (RS.Render && RS.Render.spawnFloat) {
@@ -567,6 +571,7 @@
       });
     }
     if (RS.Audio && RS.Audio.extractStart) RS.Audio.extractStart();
+    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(state.world, p);
   }
 
   // ------------------------------------------------------------------ Update

@@ -791,7 +791,7 @@
     const tierBonus = (region && region.tierBonus) || 0;
     const zoneTier = enemy && enemy.zoneTier ? enemy.zoneTier : null;
     const zoneRolls = zoneTier ? (zoneTier.extraRolls || 0) : 0;
-    const tier = U.clamp((enemy && enemy.lootTier ? enemy.lootTier : 1) + tierBonus, 1, 4);
+    let tier = U.clamp((enemy && enemy.lootTier ? enemy.lootTier : 1) + tierBonus, 1, 4);
     const bonus = region && region.loot ? region.loot.bonus : null;
     const rng = Math.random;
     const isBoss = !!(enemy && enemy.def && enemy.def.boss);
