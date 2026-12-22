@@ -1282,6 +1282,7 @@
       list.push({
         type: 'dungeon', name: d.name, icon: 'key', portal: true, portalKind: 'enter',
         dungeonId: d.id, dungeonKind: d.kind || 'cave', glow: d.glow || '#7fd4ff',
+        isRaid: !!d.isRaid, raidKey: d.raidKey || null, floors: d.floors || 1,
         x: d.x, y: d.y + 34, w: 0, h: 0, r: 58, solid: false,
         seed: 0, tier: 1, bonus: null, regionId: regionId,
         zoneId: d.id, zoneName: d.name, extraRolls: 0,
@@ -1307,8 +1308,9 @@
     world.nodes = [];
     world.breakables = world.breakables || [];
     const loot = RS.DUNGEON_LOOT || [];
-    const tierBonus = tier && tier.containerTierBonus ? tier.containerTierBonus : 0;
-    const extraRolls = tier && tier.extraRolls ? tier.extraRolls : 0;
+    const floorIdx = Math.max(1, world.floorIndex || 1);
+    const tierBonus = (tier && tier.containerTierBonus ? tier.containerTierBonus : 0) + (floorIdx - 1) + (world.isRaid ? 1 : 0);
+    const extraRolls = (tier && tier.extraRolls ? tier.extraRolls : 0) + (floorIdx - 1) + (world.isRaid ? 1 : 0);
     const regionId = (world.region && world.region.id) || 'isle';
     for (let i = 0; i < loot.length; i++) {
       const e = loot[i];
@@ -1343,20 +1345,51 @@
         c._collider = col;
       }
     }
-    // Exit gate portal: interacting steps the raider back out to the overworld.
-    const exit = world.exit || { x: 1200, y: 1425, r: 70 };
-    list.push({
-      type: 'exit', name: 'Exit Gate', icon: 'key', portal: true, portalKind: 'exit',
-      dungeonId: def.id, dungeonKind: def.kind || 'cave', glow: '#ffd166',
-      x: exit.x, y: exit.y, w: 0, h: 0, r: exit.r || 70, solid: false,
-      seed: 0, tier: 1, bonus: null, regionId: regionId,
-      zoneId: def.id, zoneName: def.name, extraRolls: 0,
-      state: 'closed', items: [], glintRank: 0,
-      glintColor: RS.RARITY.common.color,
-      locked: false, lockedDenyT: 0, searchTime: 0, searchT: 0, popT: 0,
-      breakable: false, broken: false, keyCache: false, journal: false,
-      isPortal: true, source: null,
-    });
+    // Floor-aware portals:
+    // - Floor 1 south gate: Exit Gate back to the overworld entrance.
+    // - Floor 2+ south gate: Stairs Up back to the previous floor (no direct overworld exit).
+    // - Non-bottom floors north Sanctum: Stairs Down to the next deeper floor.
+    // - Bottom floor Sanctum alcove: Hidden Exit (unseals when the boss dies; extracts out of the raid).
+    const exit = world.exit || { x: 1200, y: 1640, r: 70 };
+    function makePortal(opts) {
+      return Object.assign({
+        icon: 'key', portal: true, dungeonId: def.id, dungeonKind: def.kind || 'cave',
+        w: 0, h: 0, solid: false, seed: 0, tier: 1, bonus: null, regionId: regionId,
+        zoneId: def.id, zoneName: def.name, extraRolls: 0,
+        state: 'closed', items: [], glintRank: 0, glintColor: RS.RARITY.common.color,
+        locked: false, lockedDenyT: 0, searchTime: 0, searchT: 0, popT: 0,
+        breakable: false, broken: false, keyCache: false, journal: false,
+        isPortal: true, source: null,
+      }, opts);
+    }
+    if ((world.floorIndex || 1) === 1) {
+      list.push(makePortal({
+        type: 'exit', name: 'Exit Gate', portalKind: 'exit', glow: '#ffd166',
+        x: exit.x, y: exit.y, r: exit.r || 70,
+      }));
+    } else if (world.stairsUp) {
+      list.push(makePortal({
+        type: 'stairs_up', name: 'Stairs Up (Floor ' + (world.floorIndex - 1) + ')',
+        portalKind: 'stairs_up', glow: '#9cc7ff',
+        x: world.stairsUp.x, y: world.stairsUp.y, r: world.stairsUp.r || 70,
+        targetFloor: world.floorIndex - 1,
+      }));
+    }
+    if (world.stairsDown) {
+      list.push(makePortal({
+        type: 'stairs_down', name: 'Stairs Down (Floor ' + (world.floorIndex + 1) + ')',
+        portalKind: 'stairs_down', glow: '#ff9a5c',
+        x: world.stairsDown.x, y: world.stairsDown.y, r: world.stairsDown.r || 66,
+        targetFloor: world.floorIndex + 1,
+      }));
+    }
+    if (world.hiddenExit) {
+      list.push(makePortal({
+        type: 'hidden_exit', name: 'Hidden Exit', portalKind: 'hidden_exit', glow: '#6dffb3',
+        x: world.hiddenExit.x, y: world.hiddenExit.y, r: world.hiddenExit.r || 66,
+        sealed: !!world.hiddenExit.sealed,
+      }));
+    }
     return list;
   }
 
@@ -2181,6 +2214,9 @@
       case 'journal': return drawJournalArt(ctx, con, time);
       case 'dungeon': if (RS.Dungeons) RS.Dungeons.drawEntranceArt(ctx, con, time); return;
       case 'exit': if (RS.Dungeons) RS.Dungeons.drawExitArt(ctx, con, time); return;
+      case 'stairs_down':
+      case 'stairs_up': if (RS.Dungeons && RS.Dungeons.drawStairsArt) RS.Dungeons.drawStairsArt(ctx, con, time); return;
+      case 'hidden_exit': if (RS.Dungeons && RS.Dungeons.drawHiddenExitArt) RS.Dungeons.drawHiddenExitArt(ctx, con, time); return;
     }
   }
 
@@ -2914,6 +2950,9 @@
     // swaps the world to the interior dungeon, and the exit gate swaps back.
     this.onEnterDungeon = null;
     this.onExitDungeon = null;
+    this.onDescendDungeon = null;
+    this.onAscendDungeon = null;
+    this.onHiddenExitDungeon = null;
     // First-raid onboarding hook wired in main.js deploy: fired whenever the
     // raider opens, smashes or harvests loot.
     this.onLoot = null;
@@ -3029,6 +3068,12 @@
     if (c.portal) {
       if (c.portalKind === 'exit') {
         if (this.onExitDungeon) this.onExitDungeon(c);
+      } else if (c.portalKind === 'stairs_down') {
+        if (this.onDescendDungeon) this.onDescendDungeon(c);
+      } else if (c.portalKind === 'stairs_up') {
+        if (this.onAscendDungeon) this.onAscendDungeon(c);
+      } else if (c.portalKind === 'hidden_exit') {
+        if (this.onHiddenExitDungeon) this.onHiddenExitDungeon(c);
       } else if (this.onEnterDungeon) {
         this.onEnterDungeon(c);
       }
@@ -3405,6 +3450,47 @@
     if (keyChance > 0 && Math.random() < keyChance) {
       mergeStack(items, 'key', 1);
       enemy.dropLoot.keyDropped = true;
+    }
+    // Boss unique drops & collection-log recording
+    if (boss && enemy.def) {
+      const uniques = enemy.def.uniqueDrops || [];
+      const isRaidBoss = !!enemy.def.raidBoss;
+      const deepFloor = (this.world && this.world.isDungeon) ? (this.world.floorIndex || 1) : 1;
+      if (uniques.length) {
+        const dropChance = isRaidBoss ? 1.0 : (deepFloor >= 3 ? 0.65 : 0.42);
+        if (Math.random() < dropChance) {
+          const picked = uniques[Math.floor(Math.random() * uniques.length)];
+          if (RS.ITEMS && RS.ITEMS[picked]) {
+            mergeStack(items, picked, 1);
+            if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, picked, 1);
+            RS.Render.spawnFloat('UNIQUE: ' + RS.ITEMS[picked].name.toUpperCase(), enemy.x, enemy.y - 54, '#ffcf40', 15);
+          }
+          // Endgame raid bosses have a 25% chance to drop a second distinct unique!
+          if (isRaidBoss && uniques.length > 1 && Math.random() < 0.25) {
+            const others = uniques.filter(function (u) { return u !== picked; });
+            const extra = others[Math.floor(Math.random() * others.length)];
+            if (extra && RS.ITEMS && RS.ITEMS[extra]) {
+              mergeStack(items, extra, 1);
+              if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, extra, 1);
+            }
+          }
+        }
+      }
+      // Bottom-floor dungeon bosses drop Endgame Raid Keys to unlock Uber Raids
+      if (this.world && this.world.isDungeon && !this.world.isRaid && this.world.isBottomFloor) {
+        const rkChance = deepFloor >= 3 ? 1.0 : 0.65;
+        if (Math.random() < rkChance) {
+          const kind = this.world.kind || 'cave';
+          const rkId = kind === 'tower' ? 'spire_raid_key'
+            : (kind === 'mine' ? 'forge_raid_key'
+            : (kind === 'crypt' ? 'abyssal_seal_key'
+            : (Math.random() < 0.5 ? 'spire_raid_key' : 'forge_raid_key')));
+          if (RS.ITEMS && RS.ITEMS[rkId]) {
+            mergeStack(items, rkId, 1);
+            RS.Render.spawnFloat('+1 ' + RS.ITEMS[rkId].name.toUpperCase(), enemy.x, enemy.y - 76, '#ff8cff', 14);
+          }
+        }
+      }
     }
     if (items.length) {
       const c = {

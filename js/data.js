@@ -925,7 +925,7 @@
 
   RS.DUNGEONS = [
     {
-      id: 'frostpeak_mine', name: 'Frostpeak Mine', short: 'Frostpeak', kind: 'mine', biome: 'highlands',
+      id: 'frostpeak_mine', floors: 3, name: 'Frostpeak Mine', short: 'Frostpeak', kind: 'mine', biome: 'highlands',
       difficulty: 'mid', glow: '#ffb066', clearR: 230, x: 20300, y: 3000,
       trail: [[19500, 2500], [19900, 2700], [20300, 3000]],
       hallRoster: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
@@ -934,7 +934,7 @@
       boss: 'goblin_warlord',
     },
     {
-      id: 'haven_crypts', name: 'Haven Crypts', short: 'Haven Crypts', kind: 'crypt', biome: 'ruins',
+      id: 'haven_crypts', floors: 3, name: 'Haven Crypts', short: 'Haven Crypts', kind: 'crypt', biome: 'ruins',
       difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 13300, y: 10100,
       trail: [[10500, 11750], [11700, 11100], [12700, 10600], [13300, 10100]],
       hallRoster: [{ type: 'skeleton', count: 2 }, { type: 'cultist', count: 1 }],
@@ -943,7 +943,7 @@
       boss: 'lich',
     },
     {
-      id: 'sunken_hollow', name: 'Sunken Hollow', short: 'Sunken', kind: 'cave', biome: 'mirebog',
+      id: 'sunken_hollow', floors: 3, name: 'Sunken Hollow', short: 'Sunken', kind: 'cave', biome: 'mirebog',
       difficulty: 'hot', glow: '#ffd98a', clearR: 230, x: 2600, y: 12200,
       trail: [[6000, 13350], [4600, 13150], [3400, 12850], [2600, 12200]],
       hallRoster: [{ type: 'zombie', count: 2 }, { type: 'spider', count: 1 }],
@@ -952,7 +952,7 @@
       boss: 'elder_treant',
     },
     {
-      id: 'silverwater_grotto', name: 'Silverwater Grotto', short: 'Grotto', kind: 'cave', biome: 'shore',
+      id: 'silverwater_grotto', floors: 2, name: 'Silverwater Grotto', short: 'Grotto', kind: 'cave', biome: 'shore',
       difficulty: 'mid', glow: '#7fd4ff', clearR: 230, x: 16000, y: 15350,
       trail: [[15600, 14800], [15800, 15050], [16000, 15350]],
       hallRoster: [{ type: 'spider', count: 2 }, { type: 'raider', count: 1 }],
@@ -961,7 +961,7 @@
       boss: 'wolf_matriarch',
     },
     {
-      id: 'stone_mine', name: 'Stone Mine', short: 'Stone Mine', kind: 'mine', biome: 'pines',
+      id: 'stone_mine', floors: 2, name: 'Stone Mine', short: 'Stone Mine', kind: 'mine', biome: 'pines',
       difficulty: 'mid', glow: '#ffb066', clearR: 230, x: 5600, y: 2800,
       trail: [[4620, 5120], [5000, 4300], [5350, 3500], [5600, 2800]],
       hallRoster: [{ type: 'goblin', count: 2 }, { type: 'raider', count: 1 }],
@@ -970,7 +970,7 @@
       boss: 'goblin_warlord',
     },
     {
-      id: 'spider_den', name: 'Spider Den', short: 'Spider Den', kind: 'cave', biome: 'pines',
+      id: 'spider_den', floors: 2, name: 'Spider Den', short: 'Spider Den', kind: 'cave', biome: 'pines',
       difficulty: 'mid', glow: '#8fe4b0', clearR: 230, x: 9500, y: 1400,
       trail: [[11930, 1800], [11200, 1600], [10400, 1480], [9800, 1430], [9500, 1400]],
       hallRoster: [{ type: 'spider', count: 2 }, { type: 'goblin', count: 1 }],
@@ -979,7 +979,7 @@
       boss: 'lich',
     },
     {
-      id: 'stilt_crypt', name: 'Stilt Crypt', short: 'Stilt Crypt', kind: 'crypt', biome: 'mirebog',
+      id: 'stilt_crypt', floors: 3, name: 'Stilt Crypt', short: 'Stilt Crypt', kind: 'crypt', biome: 'mirebog',
       difficulty: 'mid', glow: '#d8b8ff', clearR: 230, x: 7850, y: 11800,
       trail: [[7600, 12250], [7460, 12080], [7650, 11960], [7850, 11800]],
       hallRoster: [{ type: 'zombie', count: 2 }, { type: 'wraith', count: 1 }],
@@ -988,13 +988,63 @@
       boss: 'elder_treant',
     },
     {
-      id: 'gloomfang_cave', name: 'Gloomfang Cave', short: 'Gloomfang', kind: 'cave', biome: 'highlands',
+      id: 'gloomfang_cave', floors: 3, name: 'Gloomfang Cave', short: 'Gloomfang', kind: 'cave', biome: 'highlands',
       difficulty: 'hot', glow: '#c8a2ff', clearR: 230, x: 15900, y: 4800,
       trail: [[15040, 3600], [15300, 4000], [15650, 4350], [15900, 4800]],
       hallRoster: [{ type: 'raider', count: 2 }, { type: 'goblin', count: 1 }],
       galleryRoster: [{ type: 'goblin', count: 1 }, { type: 'cultist', count: 1 }, { type: 'skeleton', count: 1 }],
       sanctumRoster: [{ type: 'cultist', count: 1 }, { type: 'golem', count: 1 }],
       boss: 'wolf_matriarch',
+    },
+    // ---- Multi-floor Arcane Towers (same dungeon entrance system)
+    {
+      id: 'watchspire_tower', floors: 3, name: 'Watchspire Tower', short: 'Watchspire', kind: 'tower', biome: 'highlands',
+      difficulty: 'mid', glow: '#b894ff', clearR: 230, x: 14800, y: 4200,
+      trail: [[14100, 4600], [14500, 4400], [14800, 4200]],
+      hallRoster: [{ type: 'cultist', count: 2 }, { type: 'skeleton', count: 2 }],
+      galleryRoster: [{ type: 'wraith', count: 2 }, { type: 'cultist', count: 2 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'wraith', count: 2 }],
+      boss: 'lich',
+    },
+    {
+      id: 'ashen_spire', floors: 3, name: 'Ashen Spire', short: 'Ashen Spire', kind: 'tower', biome: 'ruins',
+      difficulty: 'hot', glow: '#ff9670', clearR: 230, x: 11200, y: 8400,
+      trail: [[10600, 8800], [10900, 8600], [11200, 8400]],
+      hallRoster: [{ type: 'raider', count: 2 }, { type: 'cultist', count: 2 }],
+      galleryRoster: [{ type: 'golem', count: 1 }, { type: 'cultist', count: 2 }, { type: 'wraith', count: 1 }],
+      sanctumRoster: [{ type: 'golem', count: 2 }, { type: 'cultist', count: 1 }],
+      boss: 'goblin_warlord',
+    },
+    // ---- Key-Gated Endgame Raid Entrances (OSRS Raids / Diablo Ubers)
+    {
+      id: 'dread_spire_raid', floors: 2, isRaid: true, raidKey: 'spire_raid_key',
+      name: 'Dread Spire Raid', short: 'Dread Spire', kind: 'tower', biome: 'ruins',
+      difficulty: 'hot', glow: '#ff4fd8', clearR: 250, x: 17400, y: 7600,
+      trail: [[16700, 7900], [17100, 7750], [17400, 7600]],
+      hallRoster: [{ type: 'cultist', count: 3 }, { type: 'wraith', count: 2 }],
+      galleryRoster: [{ type: 'wraith', count: 3 }, { type: 'golem', count: 1 }],
+      sanctumRoster: [{ type: 'cultist', count: 2 }, { type: 'wraith', count: 2 }],
+      boss: 'dread_archon',
+    },
+    {
+      id: 'obsidian_forge_raid', floors: 2, isRaid: true, raidKey: 'forge_raid_key',
+      name: 'Obsidian Forge Raid', short: 'Obsidian Forge', kind: 'mine', biome: 'highlands',
+      difficulty: 'hot', glow: '#ff7b3b', clearR: 250, x: 18600, y: 1800,
+      trail: [[18000, 2200], [18300, 2000], [18600, 1800]],
+      hallRoster: [{ type: 'goblin', count: 3 }, { type: 'golem', count: 1 }],
+      galleryRoster: [{ type: 'golem', count: 2 }, { type: 'cultist', count: 2 }],
+      sanctumRoster: [{ type: 'golem', count: 2 }, { type: 'skeleton', count: 2 }],
+      boss: 'obsidian_behemoth',
+    },
+    {
+      id: 'sovereign_vault_raid', floors: 2, isRaid: true, raidKey: 'abyssal_seal_key',
+      name: "Sovereign's Vault Raid", short: 'Sovereign Vault', kind: 'crypt', biome: 'mirebog',
+      difficulty: 'hot', glow: '#6dffb3', clearR: 250, x: 4200, y: 14600,
+      trail: [[4800, 14100], [4500, 14350], [4200, 14600]],
+      hallRoster: [{ type: 'skeleton', count: 3 }, { type: 'wraith', count: 2 }],
+      galleryRoster: [{ type: 'wraith', count: 3 }, { type: 'cultist', count: 2 }],
+      sanctumRoster: [{ type: 'golem', count: 1 }, { type: 'wraith', count: 3 }],
+      boss: 'abyssal_sovereign',
     },
   ];
   // Existing cave-entrance systems (trails, prop clearing, key stashes, minimap
@@ -1330,6 +1380,8 @@
     },
     lich: {
       name: 'Lich of the Hollow', kind: 'lich', elite: true, boss: true,
+      uniqueDrops: ['lich_phylactery'],
+      phases: [{ hpRatio: 0.5, label: 'PHASE 2: SOUL RIFT', speedMul: 1.2, cdMul: 0.78, dmgMul: 1.15, novaBolts: 6, novaColor: '#d8b4ff', summons: ['skeleton'] }],
       rankLabel: 'Mini-boss', rankColor: '#d8b4ff',
       hp: 320, r: 27, speed: 92, accel: 600, turn: 5,
       sight: 540, fov: 2.4, closeSense: 120, loseTime: 5.0,
@@ -1348,6 +1400,8 @@
     // ground slam with a long windup, and lobs secondary bolts while closing.
     goblin_warlord: {
       name: 'Goblin Warlord', kind: 'goblin_warlord', elite: true, boss: true,
+      uniqueDrops: ['warlord_cleaver'],
+      phases: [{ hpRatio: 0.5, label: 'PHASE 2: WARCRY', speedMul: 1.22, cdMul: 0.76, dmgMul: 1.18, novaBolts: 6, novaColor: '#ff8a4c', summons: ['goblin', 'goblin'] }],
       fxColor: '#ff8a4c',
       hp: 360, r: 24, speed: 190, accel: 1400, turn: 8,
       sight: 520, fov: 2.5, closeSense: 110, loseTime: 4.5,
@@ -1364,6 +1418,8 @@
     },
     elder_treant: {
       name: 'Elder Treant', kind: 'elder_treant', elite: true, boss: true,
+      uniqueDrops: ['treant_heartwood'],
+      phases: [{ hpRatio: 0.5, label: 'PHASE 2: ANCIENT ROOTS', speedMul: 1.25, cdMul: 0.78, dmgMul: 1.15, novaBolts: 6, novaColor: '#9be8a4', summons: ['spider'] }],
       fxColor: '#9be8a4',
       hp: 480, r: 30, speed: 70, accel: 480, turn: 4,
       sight: 520, fov: 2.4, closeSense: 130, loseTime: 5.5,
@@ -1380,6 +1436,8 @@
     },
     wolf_matriarch: {
       name: 'Wolf Matriarch', kind: 'wolf_matriarch', elite: true, boss: true,
+      uniqueDrops: ['matriarch_fang'],
+      phases: [{ hpRatio: 0.5, label: 'PHASE 2: PACK FRENZY', speedMul: 1.22, cdMul: 0.75, dmgMul: 1.16, novaBolts: 6, novaColor: '#9cc7ff', summons: ['spider', 'spider'] }],
       fxColor: '#9cc7ff',
       hp: 400, r: 25, speed: 245, accel: 1800, turn: 10,
       sight: 560, fov: 2.6, closeSense: 120, loseTime: 4.2,
@@ -1394,7 +1452,118 @@
         },
       },
     },
+    // ---- Endgame Raid Bosses (multi-phase OSRS Raid / Diablo Uber encounters)
+    dread_archon: {
+      name: 'Malakor, Dread Archon', kind: 'lich', elite: true, boss: true, raidBoss: true,
+      rankLabel: 'Raid Boss', rankColor: '#ff4fd8', fxColor: '#ff4fd8', bossScale: 1.38,
+      hp: 980, r: 32, speed: 112, accel: 760, turn: 6.5,
+      sight: 620, fov: 2.8, closeSense: 160, loseTime: 8.0,
+      alertRadius: 760, knockResist: 0.55, lootTier: 4,
+      uniqueDrops: ['archon_staff', 'void_mantle', 'archon_signet'],
+      phases: [
+        { hpRatio: 0.65, label: 'PHASE 2: VOID SURGE', speedMul: 1.22, cdMul: 0.80, dmgMul: 1.15, novaBolts: 6, novaColor: '#ff4fd8', summons: ['wraith', 'cultist'] },
+        { hpRatio: 0.30, label: 'PHASE 3: CATACLYSM', speedMul: 1.40, cdMul: 0.64, dmgMul: 1.32, novaBolts: 10, novaColor: '#ff4fd8', summons: ['wraith', 'wraith'] },
+      ],
+      attack: {
+        kind: 'heavy', range: 420, windup: 0.92, telegraphLock: 0.52,
+        radius: 148, damage: 46, cooldown: 2.7,
+        secondary: {
+          kind: 'ranged', range: 580, damage: 13, cooldown: 1.85,
+          burst: 4, burstGap: 0.12, boltSpeed: 790, spread: 0.10, boltR: 4.5,
+          glow: '#ff4fd8', accuracy: 0.92,
+        },
+      },
+    },
+    obsidian_behemoth: {
+      name: 'Vulkath, Obsidian Behemoth', kind: 'golem', elite: true, boss: true, raidBoss: true,
+      rankLabel: 'Raid Boss', rankColor: '#ff7b3b', fxColor: '#ff7b3b', bossScale: 1.35,
+      hp: 1220, r: 34, speed: 96, accel: 620, turn: 5.5,
+      sight: 600, fov: 2.7, closeSense: 160, loseTime: 8.0,
+      alertRadius: 760, knockResist: 0.70, lootTier: 4,
+      uniqueDrops: ['obsidian_greatsword', 'behemoth_plate', 'molten_amulet'],
+      phases: [
+        { hpRatio: 0.65, label: 'PHASE 2: MOLTEN CRUST', speedMul: 1.24, cdMul: 0.80, dmgMul: 1.16, novaBolts: 8, novaColor: '#ff7b3b', summons: ['skeleton', 'goblin'] },
+        { hpRatio: 0.30, label: 'PHASE 3: ERUPTION', speedMul: 1.42, cdMul: 0.62, dmgMul: 1.35, novaBolts: 12, novaColor: '#ff7b3b', summons: ['skeleton', 'skeleton'] },
+      ],
+      attack: {
+        kind: 'heavy', range: 400, windup: 1.05, telegraphLock: 0.56,
+        radius: 162, damage: 52, cooldown: 2.8,
+        secondary: {
+          kind: 'ranged', range: 540, damage: 14, cooldown: 2.1,
+          burst: 3, burstGap: 0.14, boltSpeed: 720, spread: 0.11, boltR: 4.8,
+          glow: '#ff7b3b', accuracy: 0.88,
+        },
+      },
+    },
+    abyssal_sovereign: {
+      name: "Xal'theris, Abyssal Sovereign", kind: 'goblin_warlord', elite: true, boss: true, raidBoss: true,
+      rankLabel: 'Raid Boss', rankColor: '#6dffb3', fxColor: '#6dffb3', bossScale: 1.40,
+      hp: 1120, r: 30, speed: 205, accel: 1500, turn: 8.5,
+      sight: 640, fov: 2.8, closeSense: 160, loseTime: 8.0,
+      alertRadius: 780, knockResist: 0.60, lootTier: 4,
+      uniqueDrops: ['sovereign_blade', 'sovereign_helm', 'abyssal_ring'],
+      phases: [
+        { hpRatio: 0.65, label: 'PHASE 2: SOUL HARVEST', speedMul: 1.18, cdMul: 0.78, dmgMul: 1.18, novaBolts: 8, novaColor: '#6dffb3', summons: ['wraith', 'skeleton'] },
+        { hpRatio: 0.30, label: "PHASE 3: SOVEREIGN'S WRATH", speedMul: 1.32, cdMul: 0.62, dmgMul: 1.34, novaBolts: 12, novaColor: '#6dffb3', summons: ['wraith', 'wraith'] },
+      ],
+      attack: {
+        kind: 'heavy', range: 400, windup: 0.88, telegraphLock: 0.50,
+        radius: 144, damage: 48, cooldown: 2.3,
+        secondary: {
+          kind: 'ranged', range: 560, damage: 13, cooldown: 1.75,
+          burst: 3, burstGap: 0.11, boltSpeed: 840, spread: 0.08, boltR: 4.3,
+          glow: '#6dffb3', accuracy: 0.92,
+        },
+      },
+    },
   };
+
+
+  // Canonical boss registry for Kill Counts & Collection / Drop Log (save.js + home.js).
+  RS.BOSS_LOG_DEFS = [
+    {
+      id: 'dread_archon', name: 'Malakor, Dread Archon', category: 'raid',
+      location: 'Dread Spire Raid (Floor 2)', raidKey: 'spire_raid_key',
+      color: '#ff4fd8', phases: 3,
+      uniques: ['archon_staff', 'void_mantle', 'archon_signet'],
+    },
+    {
+      id: 'obsidian_behemoth', name: 'Vulkath, Obsidian Behemoth', category: 'raid',
+      location: 'Obsidian Forge Raid (Floor 2)', raidKey: 'forge_raid_key',
+      color: '#ff7b3b', phases: 3,
+      uniques: ['obsidian_greatsword', 'behemoth_plate', 'molten_amulet'],
+    },
+    {
+      id: 'abyssal_sovereign', name: "Xal'theris, Abyssal Sovereign", category: 'raid',
+      location: "Sovereign's Vault Raid (Floor 2)", raidKey: 'abyssal_seal_key',
+      color: '#6dffb3', phases: 3,
+      uniques: ['sovereign_blade', 'sovereign_helm', 'abyssal_ring'],
+    },
+    {
+      id: 'goblin_warlord', name: 'Goblin Warlord', category: 'dungeon',
+      location: 'Frostpeak / Stone / Cinder Mines, Ashen Spire & Lair',
+      color: '#ff8a4c', phases: 2,
+      uniques: ['warlord_cleaver'],
+    },
+    {
+      id: 'lich', name: 'Lich of the Hollow', category: 'dungeon',
+      location: 'Haven Crypts, Spider Den & Watchspire Tower',
+      color: '#d8b4ff', phases: 2,
+      uniques: ['lich_phylactery'],
+    },
+    {
+      id: 'elder_treant', name: 'Elder Treant', category: 'dungeon',
+      location: 'Sunken Hollow, Stilt Crypt & Ancient Grove Lair',
+      color: '#9be8a4', phases: 2,
+      uniques: ['treant_heartwood'],
+    },
+    {
+      id: 'wolf_matriarch', name: 'Wolf Matriarch', category: 'dungeon',
+      location: 'Silverwater Grotto & Northern Den Lair',
+      color: '#9cc7ff', phases: 2,
+      uniques: ['matriarch_fang'],
+    },
+  ];
 
   // Elite / champion promotion used when spawning packs. Elites get a gold name
   // plate; champions carry a rolled affix that tints their name and boosts loot.

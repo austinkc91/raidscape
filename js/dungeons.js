@@ -66,15 +66,23 @@
     cave:  ['Cave Hall', 'Grotto Gallery', 'Deep Sanctum'],
     crypt: ['Crypt Hall', 'Vault Gallery', 'Burial Sanctum'],
     mine:  ['Adit Hall', 'Ore Gallery', 'Deep Sanctum'],
+    tower: ['Spire Antechamber', 'Arcane Gallery', 'Apex Sanctum'],
   };
 
   // Floor traps: one kind per entrance palette, placed on the flanks of each
   // room so the central doorway line stays passable while loot sits near them.
   const TRAP_KINDS = {
-    cave:  { id: 'spikes', name: 'Spike Pit',  color: '#8fe4b0', glow: '#7adca0', baseDamage: 15 },
-    crypt: { id: 'runes',  name: 'Rune Ward',  color: '#c8a0ff', glow: '#b084ff', baseDamage: 17 },
-    mine:  { id: 'ember',  name: 'Ember Vent', color: '#ffb066', glow: '#ff8a3c', baseDamage: 16 },
+    cave:  { id: 'spikes', name: 'Spike Pit',    color: '#8fe4b0', glow: '#7adca0', baseDamage: 15 },
+    crypt: { id: 'runes',  name: 'Rune Ward',    color: '#c8a0ff', glow: '#b084ff', baseDamage: 17 },
+    mine:  { id: 'ember',  name: 'Ember Vent',   color: '#ffb066', glow: '#ff8a3c', baseDamage: 16 },
+    tower: { id: 'runes',  name: 'Arcane Sigil', color: '#e29eff', glow: '#d47aff', baseDamage: 19 },
   };
+  const DEEP_TRAP_SPOTS = [
+    { id: 'hall_mid_w',    x: 720,  y: 1240, r: 56, room: 'hall' },
+    { id: 'hall_mid_e',    x: 1660, y: 1240, r: 56, room: 'hall' },
+    { id: 'gallery_mid_w', x: 760,  y: 940,  r: 56, room: 'gallery' },
+    { id: 'gallery_mid_e', x: 1640, y: 940,  r: 56, room: 'gallery' },
+  ];
   const TRAP_SPOTS = [
     { id: 'hall_west',    x: 900,  y: 1320, r: 58, room: 'hall' },
     { id: 'hall_east',    x: 1480, y: 1320, r: 58, room: 'hall' },
@@ -119,6 +127,16 @@
       accent: '#ffb066',
       minimapFloor: '#4b3d25',
     },
+    tower: {
+      wallTint: { color: '#f5e8ff', alpha: 0.20 },
+      pillarTint: { color: '#efe0ff', alpha: 0.18 },
+      doorTint: { color: '#faf0ff', alpha: 0.22 },
+      tile: 'tiles/ground-flagstone',
+      wash: 'rgba(36, 18, 56, 0.38)',
+      rim: '#1c122a',
+      accent: '#d48cff',
+      minimapFloor: '#44335e',
+    },
   };
 
   // Deterministic hash used to scatter dressing and vary slab colours.
@@ -134,7 +152,7 @@
   // arches, pillars and corner buttresses share the same building kit as the
   // floor dressing; `art*` keys are the legacy 2D art-pack stand-ins.
   function dungeonModels(kind) {
-    const k = kind === 'crypt' ? 'crypt' : (kind === 'mine' ? 'mine' : 'cave');
+    const k = (kind === 'crypt' || kind === 'tower') ? 'crypt' : (kind === 'mine' ? 'mine' : 'cave');
     return {
       wall: 'dungeons/wall_' + k,
       wallLow: 'dungeons/wall_low_' + k,
@@ -186,24 +204,22 @@
   // or hot tier and interpolates toward its deep values so interior enemies,
   // promotions, loot rolls and container tiers climb like the overworld
   // gradient. Never mutates RS.ZONE_TIERS.
-  function tierFor(def) {
-    const name = (def && def.difficulty === 'hot') ? 'hot' : 'mid';
+  function tierFor(def, floorIndex) {
+    const floor = Math.max(1, Math.floor(floorIndex || 1));
+    const isRaid = !!(def && def.isRaid);
+    const name = (def && (def.difficulty === 'hot' || isRaid)) ? 'hot' : 'mid';
     const base = RS.ZONE_TIERS[name] || RS.ZONE_TIERS.mid;
-    const t = name === 'hot' ? 0.85 : 0.65;
+    const t = Math.min(1, (name === 'hot' ? 0.85 : 0.65) + (floor - 1) * 0.15);
     const tier = Object.assign({}, base);
-    tier.key = name;
-    tier.tierName = name;
-    tier.depth = t;
-    tier.enemyMul = lerpDeep(base, 'enemyMul', t);
-    tier.hpMul = lerpDeep(base, 'hpMul', t);
-    tier.dmgMul = lerpDeep(base, 'dmgMul', t);
-    tier.champCut = lerpDeep(base, 'champCut', t);
-    tier.eliteCut = lerpDeep(base, 'eliteCut', t);
-    tier.soloElite = lerpDeep(base, 'soloElite', t);
-    tier.lootTierBonus = Math.round(lerpDeep(base, 'lootTierBonus', t));
-    tier.extraRolls = Math.round(lerpDeep(base, 'extraRolls', t));
-    tier.containerTierBonus = Math.round(lerpDeep(base, 'containerTierBonus', t));
-    tier.nodeYieldBonus = Math.round(lerpDeep(base, 'nodeYieldBonus', t));
+    tier.enemyMul = lerpDeep(base, 'enemyMul', t) * (1 + (floor - 1) * 0.22) * (isRaid ? 1.15 : 1);
+    tier.hpMul = (lerpDeep(base, 'hpMul', t) || 1) * (1 + (floor - 1) * 0.22) * (isRaid ? 1.22 : 1);
+    tier.dmgMul = (lerpDeep(base, 'dmgMul', t) || 1) * (1 + (floor - 1) * 0.14) * (isRaid ? 1.15 : 1);
+    tier.champCut = Math.min(0.85, lerpDeep(base, 'champCut', t) + (floor - 1) * 0.10 + (isRaid ? 0.12 : 0));
+    tier.eliteCut = Math.min(0.95, lerpDeep(base, 'eliteCut', t) + (floor - 1) * 0.12 + (isRaid ? 0.15 : 0));
+    tier.soloElite = Math.min(0.9, lerpDeep(base, 'soloElite', t) + (floor - 1) * 0.12);
+    tier.lootTierBonus = (base.lootTierBonus || 0) + (floor - 1) + (isRaid ? 1 : 0);
+    tier.extraRolls = (base.extraRolls || 0) + (floor - 1) + (isRaid ? 2 : 0);
+    tier.floor = floor;
     return tier;
   }
 
@@ -303,27 +319,40 @@
   // nearColliders, moveMulAt, campfireAt, tileAt, beginScene/drawProp,
   // drawGround, _addCollider, colliders, props/fireProps/campfires.
   // =====================================================================
-  function DungeonWorld(def, overworld, seed) {
+  function DungeonWorld(def, overworld, seed, floorIndex) {
     this.isDungeon = true;
     this.id = def.id;
     this.def = def;
     this.name = def.name;
     this.kind = kindOf(def);
     this.kc = KINDS[this.kind];
-    this.seed = ((seed >>> 0) || 1);
+    this.maxFloors = Math.max(1, Math.floor(def.floors || 1));
+    this.floorIndex = Math.max(1, Math.min(this.maxFloors, Math.floor(floorIndex || 1)));
+    this.isBottomFloor = this.floorIndex >= this.maxFloors;
+    this.isRaid = !!def.isRaid;
+    this.bossSlain = false;
+    this.seed = (((seed >>> 0) ^ Math.imul(this.floorIndex, 0x9e3779b1)) >>> 0) || 1;
     this.w = DW_W;
     this.h = DW_H;
     this.floor = { x0: FLOOR_X0, y0: FLOOR_Y0, x1: FLOOR_X1, y1: FLOOR_Y1 };
     this.region = overworld ? overworld.region : null;
     this.modifier = overworld ? overworld.modifier : null;
-    this.tierName = (def.difficulty === 'hot') ? 'hot' : 'mid';
-    this.tier = tierFor(def);
+    this.tierName = (def.difficulty === 'hot' || this.isRaid || this.floorIndex >= 3) ? 'hot' : 'mid';
+    this.tier = tierFor(def, this.floorIndex);
     this.glow = def.glow || this.kc.accent;
     this.spawn = { x: SPAWN_X, y: SPAWN_Y };
     this.exit = {
       x: EXIT_X, y: EXIT_Y, r: EXIT_R,
       gapX0: EXIT_GAP_X0, gapX1: EXIT_GAP_X1,
     };
+    this.stairsDown = !this.isBottomFloor ? { x: DOORWAY_X, y: 455, r: 66 } : null;
+    this.stairsUp = this.floorIndex > 1 ? { x: EXIT_X, y: EXIT_Y, r: EXIT_R } : null;
+    this.hiddenExit = (this.isBottomFloor && (this.maxFloors >= 2 || this.isRaid)) ? {
+      x: ((this.seed & 1) ? 2040 : 360),
+      y: 495,
+      r: 66,
+      sealed: true,
+    } : null;
     this.hallCamp = HALL_CAMP;
     this.galleryCamp = GALLERY_CAMP;
     this.sanctumCamp = SANCTUM_CAMP;
@@ -368,7 +397,17 @@
     this.floorCanvas = null;
     this._buildProps();
     this.traps = this._buildTraps();
-    this.landmarkFx.push({ type: 'exit', x: EXIT_X, y: EXIT_Y, color: '#ffd166', name: def.name });
+    if (this.floorIndex === 1) {
+      this.landmarkFx.push({ type: 'exit', x: EXIT_X, y: EXIT_Y, color: '#ffd166', name: def.name });
+    } else {
+      this.landmarkFx.push({ type: 'stairs_up', x: EXIT_X, y: EXIT_Y, color: '#9cc7ff', name: 'Floor ' + (this.floorIndex - 1) });
+    }
+    if (this.stairsDown) {
+      this.landmarkFx.push({ type: 'stairs_down', x: this.stairsDown.x, y: this.stairsDown.y, color: '#ff9a5c', name: 'Floor ' + (this.floorIndex + 1) });
+    }
+    if (this.hiddenExit) {
+      this.landmarkFx.push({ type: 'hidden_exit', x: this.hiddenExit.x, y: this.hiddenExit.y, color: '#6dffb3', name: 'Hidden Exit' });
+    }
     if (RS.Loot && RS.Loot.buildDungeonLoot) RS.Loot.buildDungeonLoot(this, def, this.tier, this.seed);
     this._buildFloor();
     this._buildMinimap();
@@ -386,14 +425,19 @@
 
   DungeonWorld.prototype._buildTraps = function () {
     const tk = TRAP_KINDS[this.kind] || TRAP_KINDS.cave;
+    const fl = this.floorIndex || 1;
+    const spots = fl >= 2 ? TRAP_SPOTS.concat(DEEP_TRAP_SPOTS.slice(0, fl >= 3 ? 4 : 2)) : TRAP_SPOTS;
+    const dmgMul = (1 + (fl - 1) * 0.25) * (this.isRaid ? 1.2 : 1);
+    const tele = Math.max(0.58, 0.85 - (fl - 1) * 0.08);
+    const cd = Math.max(1.35, 1.9 - (fl - 1) * 0.18);
     const out = [];
-    for (let i = 0; i < TRAP_SPOTS.length; i++) {
-      const s = TRAP_SPOTS[i];
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i];
       out.push({
         id: s.id, kind: tk.id, name: tk.name, color: tk.color, glow: tk.glow,
         x: s.x, y: s.y, r: s.r, room: s.room,
-        triggerR: s.r + 110, telegraph: 0.85, fireT: 0.42, cooldown: 1.9,
-        baseDamage: tk.baseDamage,
+        triggerR: s.r + 112, telegraph: tele, fireT: 0.42, cooldown: cd,
+        baseDamage: Math.round(tk.baseDamage * dmgMul),
         state: 'idle', t: 0, lit: 0, fired: false,
         rot: ((s.x * 0.013 + s.y * 0.017) % 1) * TAU,
       });
@@ -1623,6 +1667,64 @@
   // =====================================================================
   // Public API
   // =====================================================================
+  function drawStairsArt(ctx, con, time) {
+    const down = con && con.portalKind === 'stairs_down';
+    const col = (con && con.glow) || (down ? '#ff9a5c' : '#9cc7ff');
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.8);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, -12, 4, 0, -12, 62);
+    g.addColorStop(0, hexA(col, 0.42 + 0.18 * pulse));
+    g.addColorStop(1, hexA(col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, -12, 62, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = '#201b16';
+    ctx.strokeStyle = hexA(col, 0.85);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.rect(-34, -44, 68, 52);
+    ctx.fill();
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const y = -36 + i * 11;
+      ctx.fillStyle = down ? 'rgba(255,170,110,' + (0.28 + i * 0.14) + ')' : 'rgba(160,205,255,' + (0.72 - i * 0.14) + ')';
+      ctx.fillRect(-26, y, 52, 6);
+    }
+    ctx.restore();
+  }
+
+  function drawHiddenExitArt(ctx, con, time) {
+    const sealed = !!(con && con.sealed);
+    const col = sealed ? '#667770' : ((con && con.glow) || '#6dffb3');
+    const pulse = 0.5 + 0.5 * Math.sin(time * (sealed ? 1.2 : 3.4));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, -24, 4, 0, -24, sealed ? 42 : 70);
+    g.addColorStop(0, hexA(col, (sealed ? 0.18 : 0.48) + 0.2 * pulse));
+    g.addColorStop(1, hexA(col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, -24, sealed ? 42 : 70, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = hexA(col, sealed ? 0.5 : 0.92);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, -34, 34, Math.PI, 0);
+    ctx.lineTo(34, 4);
+    ctx.lineTo(-34, 4);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   RS.Dungeons = {
     list: RS.DUNGEONS || [],
     KINDS,
@@ -1636,9 +1738,11 @@
     landingPoint,
     drawEntranceArt,
     drawExitArt,
-    createWorld: function (def, overworld, seed) {
+    drawStairsArt,
+    drawHiddenExitArt,
+    createWorld: function (def, overworld, seed, floorIndex) {
       if (!def) return null;
-      return new DungeonWorld(def, overworld, seed);
+      return new DungeonWorld(def, overworld, seed, floorIndex);
     },
     worldClass: DungeonWorld,
   };

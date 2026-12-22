@@ -120,6 +120,7 @@
       unlockedSpawns: {},
       unlockedShrines: {},
       onboarding: freshOnboarding(),
+      bossLog: {},
       stash: cloneStarter(),
       loadout: starterLoadout(),
     };
@@ -584,6 +585,33 @@
       out.onboarding.steps.move = true;
       if (out.stats.kills > 0) out.onboarding.steps.attack = true;
       if (out.stats.lootExtracted > 0 || out.stats.crafted > 0) out.onboarding.steps.loot = true;
+    }
+
+    // Per-boss kill counts and unique drop log (backwards-compatible).
+    const bl = raw.bossLog && typeof raw.bossLog === 'object' && !Array.isArray(raw.bossLog) ? raw.bossLog : null;
+    if (bl) {
+      const bKeys = Object.keys(bl);
+      for (let i = 0; i < bKeys.length; i++) {
+        const bk = bKeys[i];
+        const entry = bl[bk];
+        if (typeof bk !== 'string' || !bk || bk.length >= 64 || !entry || typeof entry !== 'object') continue;
+        const kills = Math.max(0, Math.floor(Number(entry.kills) || 0));
+        const drops = {};
+        if (entry.drops && typeof entry.drops === 'object' && !Array.isArray(entry.drops)) {
+          const dKeys = Object.keys(entry.drops);
+          for (let j = 0; j < dKeys.length; j++) {
+            const dk = dKeys[j];
+            const cnt = Math.max(0, Math.floor(Number(entry.drops[dk]) || 0));
+            if (typeof dk === 'string' && dk && dk.length < 64 && cnt > 0) drops[dk] = cnt;
+          }
+        }
+        out.bossLog[bk] = {
+          kills: kills,
+          firstKillAt: typeof entry.firstKillAt === 'number' && isFinite(entry.firstKillAt) ? entry.firstKillAt : null,
+          lastKillAt: typeof entry.lastKillAt === 'number' && isFinite(entry.lastKillAt) ? entry.lastKillAt : null,
+          drops: drops,
+        };
+      }
     }
 
     out.version = VERSION;
@@ -1063,6 +1091,65 @@
     return next;
   }
 
+  // ------------------------------------------------------------ boss log
+  function ensureBossEntry(bossId) {
+    if (!data.bossLog || typeof data.bossLog !== 'object') data.bossLog = {};
+    let e = data.bossLog[bossId];
+    if (!e || typeof e !== 'object') {
+      e = { kills: 0, firstKillAt: null, lastKillAt: null, drops: {} };
+      data.bossLog[bossId] = e;
+    }
+    if (!e.drops || typeof e.drops !== 'object') e.drops = {};
+    return e;
+  }
+
+  function recordBossKill(bossId) {
+    if (typeof bossId !== 'string' || !bossId) return 0;
+    const e = ensureBossEntry(bossId);
+    e.kills = (e.kills || 0) + 1;
+    const now = Date.now();
+    if (!e.firstKillAt) e.firstKillAt = now;
+    e.lastKillAt = now;
+    save();
+    return e.kills;
+  }
+
+  function recordBossDrop(bossId, itemId, count) {
+    if (typeof bossId !== 'string' || !bossId || typeof itemId !== 'string' || !itemId) return 0;
+    const n = Math.max(1, Math.floor(count || 1));
+    const e = ensureBossEntry(bossId);
+    e.drops[itemId] = (e.drops[itemId] || 0) + n;
+    save();
+    return e.drops[itemId];
+  }
+
+  function getBossLog() {
+    if (!data.bossLog || typeof data.bossLog !== 'object') data.bossLog = {};
+    return data.bossLog;
+  }
+
+  function getBossStats(bossId) {
+    const bl = getBossLog();
+    const e = bl[bossId];
+    if (!e) return { kills: 0, firstKillAt: null, lastKillAt: null, drops: {} };
+    return {
+      kills: e.kills || 0,
+      firstKillAt: e.firstKillAt || null,
+      lastKillAt: e.lastKillAt || null,
+      drops: Object.assign({}, e.drops || {}),
+    };
+  }
+
+  function totalBossKills() {
+    const bl = getBossLog();
+    let total = 0;
+    const keys = Object.keys(bl);
+    for (let i = 0; i < keys.length; i++) {
+      total += (bl[keys[i]] && bl[keys[i]].kills) || 0;
+    }
+    return total;
+  }
+
   RS.Save = {
     load,
     save,
@@ -1071,6 +1158,11 @@
     recordRaid,
     recordCraft,
     recordContract,
+    recordBossKill,
+    recordBossDrop,
+    getBossLog,
+    getBossStats,
+    totalBossKills,
     markLoreRead,
     isLoreRead,
     loreCount,

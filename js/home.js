@@ -42,6 +42,10 @@
     el.skillsTabCount = document.getElementById('skills-tab-count');
     el.skillsTotal = document.getElementById('skills-total');
     el.skillsList = document.getElementById('skills-list');
+    el.bossesTabCount = document.getElementById('bosses-tab-count');
+    el.bossesTotalKc = document.getElementById('bosses-total-kc');
+    el.bossesUniquesCount = document.getElementById('bosses-uniques-count');
+    el.bossesList = document.getElementById('bosses-list');
     el.dockRisk = document.getElementById('base-dock-risk');
     el.dockGear = document.getElementById('base-dock-gear');
     el.dockContract = document.getElementById('base-dock-contract');
@@ -300,7 +304,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -1335,6 +1339,79 @@
     if (el.skillsTabCount) el.skillsTabCount.textContent = 'LV ' + total;
   }
 
+  function renderBossLog() {
+    if (!el.bossesList) return;
+    const defs = RS.BOSS_LOG_DEFS || [];
+    const log = (RS.Save && RS.Save.getBossLog) ? RS.Save.getBossLog() : {};
+    let totalKc = 0;
+    let uniquesGot = 0;
+    let uniquesTotal = 0;
+
+    function buildCards(cat) {
+      let out = '';
+      for (let i = 0; i < defs.length; i++) {
+        const b = defs[i];
+        if (b.category !== cat) continue;
+        const st = log[b.id] || { kills: 0, drops: {} };
+        const kc = st.kills || 0;
+        const drops = st.drops || {};
+        totalKc += kc;
+
+        let keyHtml = '';
+        if (b.raidKey) {
+          const kDef = RS.ITEMS && RS.ITEMS[b.raidKey];
+          const kName = kDef ? kDef.name : b.raidKey;
+          const have = RS.Save && RS.Save.stashCountAny ? RS.Save.stashCountAny(b.raidKey) : 0;
+          keyHtml = '<span class="boss-key-tag' + (have > 0 ? ' ready' : '') + '">' +
+            (have > 0 ? (kName + ': ' + have + ' in Bank') : ('Requires ' + kName)) + '</span>';
+        }
+
+        let dropsHtml = '';
+        const uList = b.uniques || [];
+        for (let j = 0; j < uList.length; j++) {
+          const uid = uList[j];
+          uniquesTotal += 1;
+          const cnt = drops[uid] || 0;
+          if (cnt > 0) uniquesGot += 1;
+          const idef = RS.ITEMS && RS.ITEMS[uid];
+          const rInfo = idef && RS.RARITY ? (RS.RARITY[idef.rarity] || RS.RARITY.epic) : { color: '#ffcf40' };
+          const nm = idef ? idef.name : uid;
+          const ico = (idef && RS.Icons && RS.Icons.svg) ? RS.Icons.svg(idef.icon || 'sword') : '';
+          dropsHtml += '<span class="boss-drop-chip' + (cnt > 0 ? ' got' : ' missing') + '" style="--rc:' + rInfo.color + '">' +
+            '<span class="bdc-ico">' + ico + '</span>' +
+            '<span class="bdc-name">' + nm + '</span>' +
+            (cnt > 0 ? '<span class="bdc-cnt">×' + cnt + '</span>' : '<span class="bdc-cnt">0</span>') +
+          '</span>';
+        }
+
+        out += '<div class="boss-card' + (kc > 0 ? ' slain' : '') + '" style="--bc:' + (b.color || '#ffcf40') + '">' +
+          '<div class="boss-card-head">' +
+            '<div class="boss-card-title">' +
+              '<span class="boss-name">' + b.name + '</span>' +
+              '<span class="boss-loc">' + b.location + ' · ' + (b.phases || 2) + ' Phases</span>' +
+            '</div>' +
+            '<div class="boss-kc"><em>KC</em> ' + kc + '</div>' +
+          '</div>' +
+          (keyHtml ? '<div class="boss-card-meta">' + keyHtml + '</div>' : '') +
+          '<div class="boss-drops">' + dropsHtml + '</div>' +
+        '</div>';
+      }
+      return out;
+    }
+
+    const raidHtml = buildCards('raid');
+    const dgHtml = buildCards('dungeon');
+    el.bossesList.innerHTML =
+      '<div class="boss-section-head"><span>ENDGAME RAID BOSSES</span><span>KEY-GATED · 3 PHASES</span></div>' +
+      raidHtml +
+      '<div class="boss-section-head"><span>DUNGEON &amp; WORLD BOSSES</span><span>DROP RAID KEYS ON BOTTOM FLOOR</span></div>' +
+      dgHtml;
+
+    if (el.bossesTotalKc) el.bossesTotalKc.textContent = String(totalKc);
+    if (el.bossesUniquesCount) el.bossesUniquesCount.textContent = uniquesGot + '/' + uniquesTotal;
+    if (el.bossesTabCount) el.bossesTabCount.textContent = totalKc > 0 ? ('KC ' + totalKc) : (uniquesGot + '/' + uniquesTotal);
+  }
+
   function renderAll() {
     hideCompare();
     renderTop();
@@ -1343,6 +1420,7 @@
     renderLoadout();
     renderStash();
     renderSkills();
+    renderBossLog();
     renderCraft();
     renderTabs();
     if (state.selected) {

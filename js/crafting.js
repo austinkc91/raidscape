@@ -200,6 +200,17 @@
       req: { runecrafting: 60, magic: 48 },
       inputs: [{ id: 'staff_void', n: 1 }, { id: 'alloy_plate', n: 5 }, { id: 'void_core', n: 1 }, { id: 'rare_core', n: 3 }, { id: 'coolant', n: 4 }] },
 
+    // ---- endgame raid keys (can also drop from bottom-floor dungeon bosses)
+    { id: 'spire_raid_key', cat: 'runecrafting', skill: 'runecrafting', out: 'spire_raid_key', count: 1, xp: 140,
+      req: { runecrafting: 12 },
+      inputs: [{ id: 'key', n: 1 }, { id: 'rare_core', n: 1 }, { id: 'soul_gem', n: 1 }] },
+    { id: 'forge_raid_key', cat: 'runecrafting', skill: 'runecrafting', out: 'forge_raid_key', count: 1, xp: 150,
+      req: { runecrafting: 14 },
+      inputs: [{ id: 'key', n: 1 }, { id: 'runite_bar', n: 2 }, { id: 'soul_gem', n: 1 }] },
+    { id: 'abyssal_seal_key', cat: 'runecrafting', skill: 'runecrafting', out: 'abyssal_seal_key', count: 1, xp: 160,
+      req: { runecrafting: 16 },
+      inputs: [{ id: 'key', n: 1 }, { id: 'void_core', n: 1 }, { id: 'soul_gem', n: 1 }] },
+
     // ==================== HERBLORE & PROVISIONS ====================
     { id: 'bandage', cat: 'provisions', skill: 'herblore', out: 'bandage', count: 2, xp: 10, batch: true,
       req: { herblore: 1 },

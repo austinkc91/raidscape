@@ -1461,28 +1461,64 @@ kbd{
 
 /* ---------- Base layout with 4 panels (loadout / stash / craft / skills) ---------- */
 @media (min-width:1240px){
-  .base-tabs{display:none}
+  .base-tabs{display:flex}
   .base[data-tab] #panel-loadout,
   .base[data-tab] #panel-stash,
   .base[data-tab] #panel-craft,
   .base[data-tab] #panel-skills{display:flex}
+  .base[data-tab] #panel-bosses{display:none}
+  .base[data-tab="bosses"] #panel-loadout,
+  .base[data-tab="bosses"] #panel-stash,
+  .base[data-tab="bosses"] #panel-craft,
+  .base[data-tab="bosses"] #panel-skills{display:none}
+  .base[data-tab="bosses"] #panel-bosses{display:flex;grid-column:1 / -1}
 }
 @media (max-width:1239px){
   .base-tabs{display:flex}
   .base-main{grid-template-columns:minmax(0,1fr);gap:0}
   .base[data-tab="loadout"] #panel-stash,
   .base[data-tab="loadout"] #panel-craft,
-  .base[data-tab="loadout"] #panel-skills{display:none}
+  .base[data-tab="loadout"] #panel-skills,
+  .base[data-tab="loadout"] #panel-bosses{display:none}
   .base[data-tab="stash"] #panel-loadout,
   .base[data-tab="stash"] #panel-craft,
-  .base[data-tab="stash"] #panel-skills{display:none}
+  .base[data-tab="stash"] #panel-skills,
+  .base[data-tab="stash"] #panel-bosses{display:none}
   .base[data-tab="craft"] #panel-loadout,
   .base[data-tab="craft"] #panel-stash,
-  .base[data-tab="craft"] #panel-skills{display:none}
+  .base[data-tab="craft"] #panel-skills,
+  .base[data-tab="craft"] #panel-bosses{display:none}
   .base[data-tab="skills"] #panel-loadout,
   .base[data-tab="skills"] #panel-stash,
-  .base[data-tab="skills"] #panel-craft{display:none}
+  .base[data-tab="skills"] #panel-craft,
+  .base[data-tab="skills"] #panel-bosses{display:none}
+  .base[data-tab="bosses"] #panel-loadout,
+  .base[data-tab="bosses"] #panel-stash,
+  .base[data-tab="bosses"] #panel-craft,
+  .base[data-tab="bosses"] #panel-skills{display:none}
 }
+
+/* Boss Kill Counts & Unique Drop Log */
+.bosses-list{display:flex;flex-direction:column;gap:10px;padding:10px 12px 18px}
+.boss-section-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.08em;color:#b8ab8e;padding:6px 2px 2px;border-bottom:1px solid rgba(255,220,140,.14)}
+.boss-card{background:rgba(20,18,15,.82);border:1px solid rgba(255,220,140,.16);border-left:3px solid var(--bc,#ffcf40);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.boss-card.slain{border-color:rgba(255,215,120,.32);background:rgba(28,24,18,.9)}
+.boss-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.boss-card-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.boss-name{font-size:14px;font-weight:700;color:var(--bc,#ffcf40)}
+.boss-loc{font-size:11px;color:#b8ab8e}
+.boss-kc{font-size:13px;font-weight:800;color:#fff4cc;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.3);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.boss-kc em{font-style:normal;font-size:10px;color:#d6c69c;margin-right:3px}
+.boss-card-meta{display:flex;flex-wrap:wrap;gap:6px}
+.boss-key-tag{font-size:11px;font-weight:600;color:#ff9aa8;background:rgba(255,100,120,.12);border:1px solid rgba(255,100,120,.28);border-radius:5px;padding:2px 7px}
+.boss-key-tag.ready{color:#7ff0b8;background:rgba(109,255,179,.12);border-color:rgba(109,255,179,.32)}
+.boss-drops{display:flex;flex-wrap:wrap;gap:6px}
+.boss-drop-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#8d8575}
+.boss-drop-chip.missing{opacity:.55}
+.boss-drop-chip.got{color:var(--rc,#ffcf40);border-color:var(--rc,#ffcf40);background:rgba(255,209,102,.10);opacity:1}
+.boss-drop-chip .bdc-ico{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center}
+.boss-drop-chip .bdc-ico svg{width:14px;height:14px}
+.boss-drop-chip .bdc-cnt{font-weight:800;font-size:10px;opacity:.9}
 
 /* ---------- Responsive: skills / stamina / banner ---------- */
 @media (max-width:560px){

@@ -423,10 +423,16 @@
     this.rank = def.boss ? 'boss' : 'normal';
     this.affix = null;
     this.dmgMul = zoneDmg;
-    this.scale = def.boss ? RS.RANK_INFO.boss.scale : 1;
+    this._baseDmgMul = zoneDmg;
+    this.scale = def.bossScale || (def.boss ? RS.RANK_INFO.boss.scale : 1);
     this.rankLabel = def.rankLabel || (def.boss ? RS.RANK_INFO.boss.label : '');
     this.rankColor = def.rankColor || (def.boss ? RS.RANK_INFO.boss.color : '#f1e7cf');
     this.lair = null;
+    this.bossPhase = 1;
+    this.bossMaxPhases = (def.phases && def.phases.length) ? (def.phases.length + 1) : 1;
+    this._phaseSpeedMul = 1;
+    this._phaseCdMul = 1;
+    this._summonCount = 0;
   }
 
   Enemy.prototype.promote = function (rank, affix) {
@@ -442,7 +448,8 @@
     this.maxHp = Math.max(1, Math.round(this.def.hp * hpMul));
     this.hp = this.maxHp;
     this.dmgMul = dmgMul;
-    this.scale = info.scale;
+    this._baseDmgMul = dmgMul;
+    this.scale = this.def.bossScale || info.scale;
     this.rankLabel = this.def.rankLabel || info.label;
     this.rankColor = affix ? affix.color : (this.def.rankColor || info.color);
     this.lootTier = Math.min(4, (this.def.lootTier || 1) + info.tierBonus + zoneLoot);
@@ -830,7 +837,7 @@
       } else if (this.attackCd <= 0 && dist <= atk.range) {
         this.burstLeft = atk.burst;
         this.burstT = 0;
-        this.attackCd = atk.cooldown * (0.85 + Math.random() * 0.3);
+        this.attackCd = atk.cooldown * (this._phaseCdMul || 1) * (0.85 + Math.random() * 0.3);
       }
     } else {
       const d = Math.hypot(this.lastSeenX - this.x, this.lastSeenY - this.y);
@@ -893,7 +900,7 @@
         } else if (this.rangedCd <= 0 && dist <= sec.range) {
           this.burstLeft = sec.burst;
           this.burstT = 0;
-          this.rangedCd = sec.cooldown * (0.85 + Math.random() * 0.3);
+          this.rangedCd = sec.cooldown * (this._phaseCdMul || 1) * (0.85 + Math.random() * 0.3);
         }
       }
       if (dist <= atk.range && this.attackCd <= 0) {
@@ -1233,7 +1240,65 @@
       this.die(c, ang);
       return true;
     }
+    if (this.def && this.def.boss && this.def.phases && this.def.phases.length) {
+      this._checkBossPhase(c);
+    }
     return false;
+  };
+
+  Enemy.prototype._checkBossPhase = function (c) {
+    const phases = this.def.phases;
+    if (!phases || !phases.length || !this.alive) return;
+    const ratio = this.maxHp > 0 ? (this.hp / this.maxHp) : 1;
+    while (this.bossPhase - 1 < phases.length && ratio <= phases[this.bossPhase - 1].hpRatio) {
+      const ph = phases[this.bossPhase - 1];
+      this.bossPhase += 1;
+      if (ph.speedMul) this._phaseSpeedMul = ph.speedMul;
+      if (ph.cdMul) this._phaseCdMul = ph.cdMul;
+      if (ph.dmgMul) this.dmgMul = (this._baseDmgMul || 1) * ph.dmgMul;
+      const col = ph.novaColor || this.def.fxColor || '#ffcf40';
+      RS.Render.spawnShockwave(this.x, this.y, (this.r || 28) * 5.2);
+      RS.Render.spawnSparks(this.x, this.y, 26, col);
+      RS.Render.spawnFloat(ph.label || ('PHASE ' + this.bossPhase), this.x, this.y - 64, col, 17);
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint(this.def.name + ' — ' + (ph.label || ('Phase ' + this.bossPhase)) + '!', 3.6);
+      RS.Audio.explosion(true);
+      RS.Render.hitStop(0.11);
+      if (c && c.camera) c.camera.addShake(0.75);
+
+      // Radial nova burst of bolts
+      const bolts = ph.novaBolts || 0;
+      if (bolts > 0 && c && c.spawnProjectile) {
+        const dmg = Math.round(11 * (this.dmgMul || 1));
+        for (let i = 0; i < bolts; i++) {
+          const a = (i / bolts) * TAU + (this.bossPhase * 0.31);
+          const sx = this.x + Math.cos(a) * (this.r + 14);
+          const sy = this.y + Math.sin(a) * (this.r + 14);
+          c.spawnProjectile(1, sx, sy, a, 620, dmg, 4.4, 2.2, col, 0, 0, 'enemy', this.kind, 0.9);
+        }
+      }
+
+      // Summon adds around the boss (capped at 4 total per encounter for smooth perf)
+      if (ph.summons && ph.summons.length && c && c.enemies && this._summonCount < 4) {
+        const world = c.world;
+        for (let i = 0; i < ph.summons.length && this._summonCount < 4; i++) {
+          const stype = ph.summons[i];
+          const sdef = RS.ENEMY_TYPES[stype];
+          if (!sdef) continue;
+          const a = (i / ph.summons.length) * TAU + Math.random() * 0.8;
+          let sx = this.x + Math.cos(a) * 105;
+          let sy = this.y + Math.sin(a) * 105;
+          if (world && world.isBlocked && world.isBlocked(sx, sy, sdef.r + 6)) {
+            sx = this.x; sy = this.y;
+          }
+          const add = new Enemy(stype, sx, sy, this.camp, world, c.rng, this.zone, this.zoneTier);
+          add.alert(c, c.player.x, c.player.y);
+          if (this.camp && this.camp.members) this.camp.members.push(add);
+          c.enemies.push(add);
+          this._summonCount += 1;
+          RS.Render.spawnSparks(sx, sy, 10, col);
+        }
+      }
+    }
   };
 
   Enemy.prototype.die = function (c, ang) {
@@ -1363,6 +1428,27 @@
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
+    if (this.def && this.def.boss) {
+      if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.type);
+      if (c && c.world && c.world.isDungeon && c.world.isBottomFloor) {
+        c.world.bossSlain = true;
+        if (c.world.hiddenExit && c.world.hiddenExit.sealed) {
+          c.world.hiddenExit.sealed = false;
+          const cons = c.world.containers || [];
+          for (let ci = 0; ci < cons.length; ci++) {
+            if (cons[ci].portal && cons[ci].portalKind === 'hidden_exit') {
+              cons[ci].sealed = false;
+              cons[ci].locked = false;
+              RS.Render.spawnSparks(cons[ci].x, cons[ci].y - 16, 26, '#6dffb3');
+            }
+          }
+          RS.Render.spawnFloat('HIDDEN EXIT UNSEALED!', this.x, this.y - 84, '#6dffb3', 18);
+          if (RS.UI && RS.UI.showHint) {
+            RS.UI.showHint(this.def.name + ' slain! Extract via the Hidden Exit in the Sanctum or climb back to the entrance.', 6.5);
+          }
+        }
+      }
+    }
     c.onKill(this);
     // Loot hook: enemies expose their tier and drop slot.
     this.dropLoot = { tier: this.lootTier, x: cx, y: cy, kind: this.kind, claimed: false };
@@ -1809,7 +1895,7 @@
     const sanctumGuards = def.sanctumRoster || [];
     const sanctumRoster = [];
     let sanctumHasBoss = false;
-    if (def.boss && RS.ENEMY_TYPES[def.boss]) {
+    if (world.isBottomFloor !== false && def.boss && RS.ENEMY_TYPES[def.boss]) {
       sanctumRoster.push({ type: def.boss, count: 1 });
       sanctumHasBoss = true;
     }

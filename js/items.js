@@ -196,6 +196,21 @@
       value: 90, weight: 0.25, maxStack: 5, icon: 'key',
       desc: 'A warded iron key stamped with old sigils. Opens locked chests and vaults; consumed when turned, and lost if you fall in the raid.',
     },
+    spire_raid_key: {
+      id: 'spire_raid_key', name: 'Spire Raid Key', cat: 'material', rarity: 'epic',
+      value: 650, weight: 0.3, maxStack: 3, icon: 'key', raidKey: true,
+      desc: 'A violet-etched sigil key dropped by deep dungeon bosses or forged at Camp. Unlocks the Dread Spire Raid to challenge Malakor, Dread Archon.',
+    },
+    forge_raid_key: {
+      id: 'forge_raid_key', name: 'Abyssal Forge Key', cat: 'material', rarity: 'epic',
+      value: 680, weight: 0.3, maxStack: 3, icon: 'key', raidKey: true,
+      desc: 'A heat-scarred obsidian key dropped by deep dungeon bosses or forged at Camp. Unlocks the Obsidian Forge Raid to face Vulkath, Obsidian Behemoth.',
+    },
+    abyssal_seal_key: {
+      id: 'abyssal_seal_key', name: 'Abyssal Raid Seal', cat: 'material', rarity: 'epic',
+      value: 720, weight: 0.3, maxStack: 3, icon: 'key', raidKey: true,
+      desc: 'A sovereign burial seal dropped by deep dungeon bosses or forged at Camp. Unlocks Sovereign\'s Vault Raid to challenge Xal\'theris, Abyssal Sovereign.',
+    },
     scrap_metal: {
       id: 'scrap_metal', name: 'Iron Bar', cat: 'material', rarity: 'common',
       value: 14, weight: 2.0, maxStack: 20,
@@ -617,6 +632,48 @@
       manaPool: 42, manaRegen: 9.5,
       kick: 1.2, glow: '#ffc37e', noise: 240, knock: 170,
       desc: 'A rune-etched mace. Every swing hammers one foe backward and shatters golem plating.',
+    },
+
+    // ---- boss & endgame raid unique weapons
+    warlord_cleaver: {
+      id: 'warlord_cleaver', name: "Warlord's Cleaver", short: 'CLEAVER', cat: 'weapon', kind: 'melee', rarity: 'epic',
+      value: 1950, weight: 4.2, maxStack: 1, icon: 'axe', reqs: { attack: 20 }, bossUnique: 'goblin_warlord',
+      damage: 58, fireRate: 1.9, reach: 112, arc: 1.0,
+      manaPool: 44, manaRegen: 9.5,
+      kick: 1.2, glow: '#ff8a4c', noise: 260, knock: 165,
+      desc: 'Torn from the Goblin Warlord. A notched war-cleaver with wide, crushing arcs.',
+    },
+    matriarch_fang: {
+      id: 'matriarch_fang', name: "Matriarch's Fangblade", short: 'FANGBLADE', cat: 'weapon', kind: 'melee', rarity: 'epic',
+      value: 2050, weight: 2.3, maxStack: 1, icon: 'scimitar', reqs: { attack: 22 }, bossUnique: 'wolf_matriarch',
+      damage: 46, fireRate: 3.1, reach: 102, arc: 0.95,
+      manaPool: 44, manaRegen: 10,
+      kick: 0.7, glow: '#9cc7ff', noise: 210, knock: 95,
+      desc: 'A frost-veined curved blade carved from the Wolf Matriarch\'s alpha fang. Blisteringly fast strikes.',
+    },
+    archon_staff: {
+      id: 'archon_staff', name: "Archon's Voidstaff", short: 'ARCHON', cat: 'weapon', kind: 'magic', rarity: 'legendary',
+      value: 4400, weight: 4.2, maxStack: 1, icon: 'staff_void', spell: 'voidlance', reqs: { magic: 35 }, bossUnique: 'dread_archon',
+      damage: 132, fireRate: 1.85, manaCost: 11, manaPool: 58, manaRegen: 9,
+      spread: 0.006, moveSpread: 0.02, speed: 2550, range: 1700,
+      kick: 2.2, boltR: 5.4, glow: '#ff4fd8', noise: 560, knock: 220, pierce: 3,
+      desc: 'Claimed from Malakor, Dread Archon. Piercing void lances tear through three foes in a line.',
+    },
+    obsidian_greatsword: {
+      id: 'obsidian_greatsword', name: 'Obsidian Greatsword', short: 'OBSIDIAN', cat: 'weapon', kind: 'melee', rarity: 'legendary',
+      value: 4600, weight: 5.2, maxStack: 1, icon: 'sword', reqs: { attack: 35 }, bossUnique: 'obsidian_behemoth',
+      damage: 96, fireRate: 1.75, reach: 124, arc: 1.15,
+      manaPool: 48, manaRegen: 10,
+      kick: 1.6, glow: '#ff7b3b', noise: 300, knock: 230,
+      desc: 'Tempered in the Obsidian Forge and pried from Vulkath\'s grip. Shatters entire packs in a single arc.',
+    },
+    sovereign_blade: {
+      id: 'sovereign_blade', name: "Sovereign's Fang", short: 'SOVEREIGN', cat: 'weapon', kind: 'melee', rarity: 'legendary',
+      value: 4800, weight: 2.8, maxStack: 1, icon: 'scimitar', reqs: { attack: 38 }, bossUnique: 'abyssal_sovereign',
+      damage: 74, fireRate: 3.1, reach: 112, arc: 1.05,
+      manaPool: 50, manaRegen: 10.5,
+      kick: 1.0, glow: '#6dffb3', noise: 240, knock: 140,
+      desc: 'Xal\'theris\'s abyssal sabre. Whispers with necrotic speed, shredding armour on every slash.',
     },
 
     // ---- ranged weapons: bows
@@ -1109,6 +1166,56 @@
     stats: { magicDamageMul: 0.05, manaBonus: 8 },
     desc: 'An arcane band etched with a glyph of focus. +5% magic damage, +8 mana pool. Requires Magic 15.',
   });
+  // ---- boss & endgame raid unique armor & accessories
+  addGear({
+    id: 'lich_phylactery', name: "Lich's Phylactery", short: 'PHYLACTERY', cat: 'armor', slot: 'neck', tier: 'astral',
+    rarity: 'epic', value: 2100, weight: 0.4, icon: 'amulet', reqs: { magic: 22 }, bossUnique: 'lich',
+    stats: { prayerBonus: 3, manaBonus: 22, manaRegenBonus: 1.2, magicDamageMul: 0.08, bonusHp: 14 },
+    desc: 'A glowing soul-jar taken from the Lich of the Hollow. +22 mana, +1.2 mana regen, +8% magic damage, +14 hitpoints.',
+  });
+  addGear({
+    id: 'treant_heartwood', name: 'Heartwood Buckler', short: 'HEARTWOOD', cat: 'armor', slot: 'shield', tier: 'rune',
+    rarity: 'epic', value: 2200, weight: 2.8, icon: 'shield', reqs: { defence: 24 }, bossUnique: 'elder_treant',
+    stats: { bonusHp: 42, dr: 0.11, prayerBonus: 2 },
+    desc: 'Living bark carved from the Elder Treant. +42 hitpoints, 11% damage resistance, +2 prayer.',
+  });
+  addGear({
+    id: 'void_mantle', name: 'Mantle of the Archon', short: 'ARCHON ROBE', cat: 'armor', slot: 'body', tier: 'void',
+    rarity: 'legendary', value: 3900, weight: 2.4, icon: 'robe', reqs: { magic: 35 }, bossUnique: 'dread_archon',
+    stats: { manaBonus: 45, manaRegenBonus: 2.2, magicDamageMul: 0.14, bonusHp: 40, dr: 0.10 },
+    desc: 'Void-woven vestments of Malakor. +45 mana, +2.2 mana regen, +14% magic damage, +40 hitpoints, 10% damage resistance.',
+  });
+  addGear({
+    id: 'archon_signet', name: "Archon's Signet", short: 'ARCHON RING', cat: 'armor', slot: 'ring', tier: 'void',
+    rarity: 'epic', value: 2400, weight: 0.2, icon: 'ring', reqs: { magic: 28 }, bossUnique: 'dread_archon',
+    stats: { magicDamageMul: 0.09, manaBonus: 18, critChance: 0.04 },
+    desc: 'A violet sigil ring pulsing with spire energy. +9% magic damage, +18 mana, +4% critical chance.',
+  });
+  addGear({
+    id: 'behemoth_plate', name: 'Behemoth Platebody', short: 'BEHEMOTH', cat: 'armor', slot: 'body', tier: 'dragon',
+    rarity: 'legendary', value: 4200, weight: 6.4, icon: 'plates', reqs: { defence: 36 }, bossUnique: 'obsidian_behemoth',
+    stats: { bonusHp: 115, dr: 0.28, meleeDamageMul: 0.08 },
+    desc: 'Slabs of volcanic obsidian hammered into a fortress cuirass. +115 hitpoints, 28% damage resistance, +8% melee damage.',
+  });
+  addGear({
+    id: 'molten_amulet', name: 'Amulet of Embers', short: 'EMBER AMULET', cat: 'armor', slot: 'neck', tier: 'dragon',
+    rarity: 'epic', value: 2500, weight: 0.45, icon: 'amulet', reqs: { defence: 28 }, bossUnique: 'obsidian_behemoth',
+    stats: { bonusHp: 32, dr: 0.05, meleeDamageMul: 0.07, critChance: 0.03 },
+    desc: 'A smouldering heartstone pendant from Vulkath\'s forge. +32 hitpoints, 5% resistance, +7% melee damage, +3% crit.',
+  });
+  addGear({
+    id: 'sovereign_helm', name: 'Crown of the Sovereign', short: 'SOVEREIGN', cat: 'armor', slot: 'head', tier: 'dragon',
+    rarity: 'legendary', value: 3800, weight: 1.6, icon: 'helm', reqs: { defence: 36 }, bossUnique: 'abyssal_sovereign',
+    stats: { bonusHp: 56, dr: 0.13, critChance: 0.05, prayerBonus: 4 },
+    desc: 'The abyssal war-crown of Xal\'theris. +56 hitpoints, 13% damage resistance, +5% crit chance, +4 prayer.',
+  });
+  addGear({
+    id: 'abyssal_ring', name: 'Abyssal Band', short: 'ABYSSAL RING', cat: 'armor', slot: 'ring', tier: 'dragon',
+    rarity: 'epic', value: 2600, weight: 0.2, icon: 'ring', reqs: { attack: 30 }, bossUnique: 'abyssal_sovereign',
+    stats: { meleeDamageMul: 0.08, magicDamageMul: 0.06, critChance: 0.05, bonusHp: 16 },
+    desc: 'A dark-gold signet of the Sovereign\'s court. +8% melee, +6% magic damage, +5% crit chance, +16 hitpoints.',
+  });
+
   addGear({
     id: 'ring_hawk', name: 'Ring of the Hawk', short: 'RING OF THE HAWK', cat: 'armor', slot: 'ring', tier: 'studded',
     rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { ranged: 7 },
