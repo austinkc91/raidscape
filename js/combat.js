@@ -717,7 +717,8 @@
       this.applyTurn(dt);
       return;
     }
-    if (this._eventTarget && RS.WorldLife && RS.WorldLife.getActiveEvent && !RS.WorldLife.getActiveEvent()) {
+    if (this._eventTarget && RS.WorldLife && RS.WorldLife.getActiveEvent && !RS.WorldLife.getActiveEvent() &&
+        !(this._supplyDrop && RS.RaidEvents && RS.RaidEvents.hasAttraction && RS.RaidEvents.hasAttraction())) {
       this._eventTarget = null;
     }
     if (this.state === 'patrol') {

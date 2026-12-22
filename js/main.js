@@ -396,6 +396,9 @@
     if (RS.Gravestone && RS.Gravestone.startRaid) {
       RS.Gravestone.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
+    if (RS.RaidEvents && RS.RaidEvents.startRaid) {
+      RS.RaidEvents.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -739,6 +742,7 @@
     if (RS.Mounts && RS.Mounts.stopRaid) RS.Mounts.stopRaid(raid ? raid.outcome : null);
     if (RS.Collection && RS.Collection.stopRaid) RS.Collection.stopRaid();
     if (RS.Gravestone && RS.Gravestone.stopRaid) RS.Gravestone.stopRaid();
+    if (RS.RaidEvents && RS.RaidEvents.stopRaid) RS.RaidEvents.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
@@ -1139,6 +1143,9 @@
         if (RS.Gravestone && RS.Gravestone.update) {
           RS.Gravestone.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+        if (RS.RaidEvents && RS.RaidEvents.update) {
+          RS.RaidEvents.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
         }
@@ -1264,6 +1271,7 @@
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
       if (RS.Wilderness && RS.Wilderness.drawWorldMarkers) RS.Wilderness.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Wilderness && RS.Wilderness.drawOverlay) RS.Wilderness.drawOverlay(ctx, W, H, state.time);
+      if (RS.RaidEvents && RS.RaidEvents.drawWorldMarkers) RS.RaidEvents.drawWorldMarkers(ctx, W, H, camera, state.time);
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
       if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
@@ -1357,6 +1365,7 @@
     if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Followers && RS.Followers.draw2D) RS.Followers.draw2D(ctx, W, H, camera, state.time);
     if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
+    if (RS.RaidEvents && RS.RaidEvents.drawWorldMarkers) RS.RaidEvents.drawWorldMarkers(ctx, W, H, camera, state.time);
     RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);
     if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);

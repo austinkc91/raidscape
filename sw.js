@@ -391,6 +391,7 @@
     'js/followers.js',
   'js/mounts.js',
     'js/gravestone.js',
+    'js/raidevents.js',
     'js/front.js',
     'js/main.js',
     UPDATE_SRC,

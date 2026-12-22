@@ -1338,6 +1338,9 @@
     if (RS.LootVis && RS.LootVis.drawMapOverlay && world && world.w) {
       RS.LootVis.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { world: world, player: currentPlayer });
     }
+    if (RS.RaidEvents && RS.RaidEvents.drawMapOverlay && world && world.w) {
+      RS.RaidEvents.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
+    }
 
     // Player position arrow when the atlas is opened during a raid. Drawn last
     // so the raider's position always reads on top of every marker/label.
