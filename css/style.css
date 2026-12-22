@@ -7352,6 +7352,127 @@ body.touch-ui .shop-cats .filter-chip{
   #panel-stash .sc-ico{width:22px;height:22px}
   #panel-stash .sc-name{font-size:8px;line-height:1.1}
   #panel-stash .stash-grid{gap:4px}
+
+/* -------------------------------------------------- UI Fix 10: Dungeons, Wilderness, Extraction & Raid Summary */
+.result-main{display:contents}
+
+/* Result loot groups: crisp compact parchment/slate rows */
+#result-loot{
+  margin:0 0 14px;text-align:left;display:flex;flex-direction:column;gap:8px;
+  font-family:Georgia, serif;color:#f1e7cf;
+}
+#result-loot .rl-group{
+  background:linear-gradient(180deg,#2a2014,#211a10);border:1px solid #6b5938;border-radius:4px;
+  padding:6px 9px 7px;box-shadow:inset 0 1px 0 rgba(255,235,190,.12);
+}
+#result-loot .rl-group.lost{border-color:#7a3e36;background:linear-gradient(180deg,#2e1a14,#22130f)}
+#result-loot .rl-head{
+  display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  padding:0 0 4px;margin-bottom:3px;border-bottom:1px solid rgba(182,150,76,.32);
+  font:700 9.5px/1.2 Georgia, serif;letter-spacing:.14em;color:#c9b48a;text-transform:uppercase;
+}
+#result-loot .rl-head span:last-child{color:#e6d6b4;letter-spacing:.04em;text-transform:none;font-weight:600;white-space:nowrap}
+#result-loot .rl-group.lost .rl-head{color:#e8a090;border-bottom-color:rgba(200,90,70,.32)}
+#result-loot .rl-row{
+  display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:7px;
+  padding:3px 0;font:600 12px/1.25 Georgia, serif;color:#f1e7cf;border-bottom:1px solid rgba(120,100,66,.16);
+}
+#result-loot .rl-row:last-child{border-bottom:0}
+#result-loot .rl-dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 6px rgba(255,220,150,.25)}
+#result-loot .rl-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#result-loot .rl-qty{color:#c9b48a;font-size:11px;font-variant-numeric:tabular-nums;text-align:right;min-width:26px}
+#result-loot .rl-val{color:#ffe066;font-weight:700;font-size:11.5px;font-variant-numeric:tabular-nums;text-align:right;min-width:58px}
+#result-loot .rl-group.lost .rl-val{color:#ff9a8a}
+#result-loot .rl-empty{padding:5px 0 2px;font:italic 600 11.5px/1.3 Georgia, serif;color:#a8956f}
+
+/* Result stat tones: gravestone (amber/blue) and Safe Pouch (emerald) */
+.stat-value.grave{color:#9fdcff}
+.stat-value.safe{color:#5ce6a0}
+.stat-value.wildy{color:#ff6b5a}
+.result-stats .stat.stat-grave{border-color:rgba(123,190,255,.5)}
+.result-stats .stat.stat-safe{border-color:rgba(92,230,160,.5)}
+.result-stats .stat.stat-wildy{border-color:rgba(255,107,90,.55)}
+
+/* Dungeon floor / Boss Sanctum HUD pill */
+.hud-dungeon-badge{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 9px;margin-top:4px;
+  background:rgba(30,22,12,.9);border:1px solid rgba(255,176,86,.7);border-radius:6px;
+  font-size:11px;font-weight:700;letter-spacing:.05em;color:#ffe2b0;
+  box-shadow:0 0 12px rgba(255,140,50,.22);white-space:nowrap;
+}
+.hud-dungeon-badge .hdb-room{padding:1px 6px;border-radius:4px;background:rgba(255,160,70,.2);color:#ffd08a;font-size:10px}
+.hud-dungeon-badge.sanctum{border-color:rgba(255,110,70,.85);box-shadow:0 0 14px rgba(255,90,50,.35)}
+.hud-dungeon-badge.sanctum .hdb-room{background:rgba(255,90,60,.26);color:#ffb39a}
+@media (max-height:440px){ .hud-dungeon-badge{font-size:10px;padding:2px 6px;gap:4px} }
+
+/* Extraction channel: emerald -> gold glow and big tabular countdown */
+#hud .extract-prompt, .extract-prompt{
+  border:2px solid #46e89b;
+  box-shadow:0 6px 20px rgba(0,0,0,.55),0 0 0 1px rgba(255,209,102,.55),0 0 22px rgba(70,232,155,.45),inset 0 1px 0 rgba(255,235,190,.25);
+  animation:promptIn .22s ease both, extractGlow 1.6s ease-in-out infinite alternate;
+}
+@keyframes extractGlow{
+  from{border-color:#46e89b;box-shadow:0 6px 20px rgba(0,0,0,.55),0 0 0 1px rgba(70,232,155,.5),0 0 18px rgba(70,232,155,.45),inset 0 1px 0 rgba(255,235,190,.25)}
+  to{border-color:#ffd166;box-shadow:0 6px 20px rgba(0,0,0,.55),0 0 0 1px rgba(255,209,102,.6),0 0 24px rgba(255,209,102,.5),inset 0 1px 0 rgba(255,235,190,.25)}
+}
+#hud .extract-prompt .ep-time, .extract-prompt .ep-time{
+  font-size:18px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;min-width:52px;text-align:right;color:#b8ffd8;
+}
+#hud .extract-prompt .ep-fill, .extract-prompt .ep-fill{background:linear-gradient(90deg,#46e89b,#ffd166)}
+
+/* Deferred banners while channeling extraction */
+body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none}
+
+/* Wilderness Ditch warning: compact, centered on landscape phones */
+.wildy-rules li.wildy-safe strong{color:#7ff0b0}
+.wildy-rules li.wildy-nograve strong{color:#ffb3a6}
+@media (max-height:460px) and (orientation:landscape){
+  .wildy-backdrop{align-items:center;justify-content:center;padding:8px 12px}
+  .wildy-card{width:min(640px,94vw);max-height:94vh;padding:10px 16px 10px}
+  .wildy-kicker{font-size:10px;margin-bottom:2px}
+  .wildy-card h3{font-size:16px;margin-bottom:5px}
+  .wildy-rules{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;font-size:10.5px;line-height:1.3;margin-bottom:7px}
+  .wildy-rules li{margin-bottom:0}
+  .wildy-risk-row{padding:4px 9px;margin-bottom:8px;font-size:11.5px}
+  .wildy-actions{justify-content:center;gap:12px}
+}
+.wildy-actions .btn{
+  min-height:36px;height:36px;padding:0 16px;font-size:12px;letter-spacing:.08em;white-space:nowrap;flex:0 1 auto;
+}
+
+/* Landscape phone raid summary: wide 2-column card, footer pinned */
+@media (max-height:460px) and (orientation:landscape){
+  #result{padding:calc(var(--safe-t) + 6px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 10px)}
+  #result-card{
+    width:min(780px,100%);max-width:780px;max-height:92vh;overflow:hidden;
+    display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) auto;column-gap:12px;row-gap:8px;
+    padding:12px 14px 10px;text-align:center;
+  }
+  #result-card .result-main{
+    display:flex;flex-direction:column;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    grid-column:1;grid-row:1;padding-right:2px;
+  }
+  #result-card #result-loot{
+    grid-column:2;grid-row:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    margin:0;padding-right:2px;gap:6px;
+  }
+  #result-card .result-actions{
+    grid-column:1 / -1;grid-row:2;flex:none;flex-direction:row;gap:10px;margin:0;
+  }
+  #result-card .result-actions .btn{flex:1 1 0;width:auto;min-height:40px;padding:8px 12px;font-size:12px}
+  #result-card .result-kicker{align-self:center;margin-bottom:5px;padding:3px 9px;font-size:9px}
+  #result-card h2{font-size:24px}
+  #result-card.mia h2{font-size:22px}
+  #result-card .result-sub{margin:4px auto 7px;font-size:11px;line-height:1.3;max-width:none}
+  #result-card .result-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:7px}
+  #result-card .stat{padding:4px 5px}
+  #result-card .stat-label{font-size:7.5px;margin-bottom:2px;white-space:normal;overflow:visible;text-overflow:clip;letter-spacing:.04em}
+  #result-card .stat-value{font-size:11px;white-space:normal;overflow:visible;text-overflow:clip}
+  #result-card .result-xp, #result-card .result-bonus{margin:0 0 6px;padding:6px 8px}
+  #result-card .result-expedition{margin:0 0 6px}
+  #result-card .result-xp .rx-list{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px}
+  #result-loot .rl-row{font-size:11px;padding:2px 0}
 }
 /* =========================================================================
    UI Fix #5: Home Base tabs, iPhone landscape chrome, Camp Stables,

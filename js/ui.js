@@ -15,6 +15,7 @@
   let hintVisible = false;
   let hintNext = null;
   let hintQueue = [];
+  let extractChanneling = false;
   let hintCurrent = null;
   let lastObstacleTime = 0;
   let lastMinimapDrawTime = -1;
@@ -984,6 +985,8 @@
     positionHint();
   }
 
+  function isExtractChanneling() { return !!extractChanneling; }
+
   // Announce a first discovery with the OSRS-style message. By default the
   // newest discovery takes the spotlight immediately (replacing a plain hint
   // or region banner on screen) while preserving any follow-up hint in the
@@ -991,6 +994,7 @@
   // cave discovery that follows the dungeon-entry hint).
   function showDiscovery(info, seconds, defer) {
     if (!el.hint || !info) return;
+    if (extractChanneling) { hintQueue.push(entry); return; }
     const entry = {
       html: discoveryBannerHtml(info),
       discover: true,
@@ -1165,23 +1169,41 @@
       : (killed
         ? (summary && summary.wildernessDeath
             ? '☠ Slain in Wilderness Lvl ' + summary.wildernessLevel + '. All ' + val + ' in carried and equipped gear dropped in a world loot pile — AI raiders may plunder it before you return!'
-            : 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.')
+              + ((summary.protected || []).length ? ' Your Safe Pouch items and skill XP are banked.' : ' The skill XP you earned is kept.')
+            : (summary && summary.gravestone && summary.gravestone.active
+              ? 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. Your ' + val + ' in gear and loot is waiting at your Gravestone'
+                + (summary.gravestone.zoneName || summary.gravestone.regionName ? ' at ' + (summary.gravestone.zoneName || summary.gravestone.regionName) : '')
+                + ' — redeploy to reclaim it. '
+                + ((summary.protected || []).length ? 'Safe Pouch items and skill XP are banked.' : 'The skill XP you earned is banked.')
+              : 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'))
         : 'The raid clock ran out in ' + (regionName || 'the ruins') + modNote + ' before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
     const st = saveData.stats;
+    const resGrave = !extracted && !!(summary && summary.gravestone && summary.gravestone.active);
+    const resWildy = !extracted && !!(summary && summary.wildernessDeath);
+    const resProt = (!extracted && summary && summary.protected) ? summary.protected : [];
+    let lostLbl = 'Gear lost', lostTone = 'danger', lostCell = '';
+    if (resWildy) { lostLbl = 'LOST (WILDY)'; lostTone = 'wildy'; lostCell = ' stat-wildy'; }
+    else if (resGrave) { lostLbl = 'IN GRAVESTONE'; lostTone = 'grave'; lostCell = ' stat-grave'; }
     const stats = [
       ['Time in raid', U.fmtTime(raid.elapsed), ''],
       ['Hostiles down', String(raid.kills || 0), (raid.kills || 0) > 0 ? 'accent' : ''],
-      [extracted ? 'Haul secured' : 'Gear lost', val, extracted ? 'accent' : 'danger'],
+      [extracted ? 'Haul secured' : lostLbl, val, extracted ? 'accent' : lostTone, extracted ? '' : lostCell],
       [extracted ? 'Items banked' : 'Loot lost', cnt, ''],
       ['Extraction point', extracted && raid.zone ? raid.zone.name : 'None', extracted ? 'accent' : ''],
       ['Time remaining', U.fmtTime(raid.timeLeft), extracted ? 'accent' : 'danger'],
       ['Distance traveled', Math.round(raid.distanceMeters()) + ' m', ''],
       ['Raids logged', String(st.raids), ''],
     ];
+    if (resProt.length) {
+      let pv = 0;
+      for (let i = 0; i < resProt.length; i++) pv += resProt[i].value || 0;
+      stats.splice(4, 0, ['SAFE POUCH KEPT', RS.Items.fmtValue(pv), 'safe', ' stat-safe']);
+      stats.pop(); // keep the grid at 8 cells (drop the trailing "Raids logged")
+    }
     let html = '';
     for (let i = 0; i < stats.length; i++) {
-      html += '<div class="stat"><div class="stat-label">' + stats[i][0] + '</div>' +
+      html += '<div class="stat' + (stats[i][3] || '') + '"><div class="stat-label">' + stats[i][0] + '</div>' +
         '<div class="stat-value ' + stats[i][2] + '">' + stats[i][1] + '</div></div>';
     }
     el.resultStats.innerHTML = html;
@@ -2490,6 +2512,9 @@
 
   // ------------------------------------------------------------ per-frame HUD
   function updateHud(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
+    // Keep the Wilderness badge / Dungeon Floor pill in sync with the live world
+    // (entering or leaving an instanced dungeon swaps the world mid-raid).
+    if (RS.Wilderness && RS.Wilderness.updateHudBadge) RS.Wilderness.updateHudBadge();
     if (!raid || !player || !el.hud) return;
     lastPlayer = player;
     // Hybrid devices can flip into touch mode mid-raid; keep the layout synced.
@@ -2776,6 +2801,24 @@
 
     // --- Extraction prompt ---
     const extractingNow = !!(az && (az.inside || az.progress > 0.02));
+    // Defer discovery banners and level-up banners while actively channeling extraction.
+    extractChanneling = extractingNow;
+    if (document.body) document.body.classList.toggle('extract-channeling', extractingNow);
+    if (extractingNow && hintVisible && el.hint && (el.hint.classList.contains('discover') || el.hint.classList.contains('region'))) {
+      // Park the live discovery/region banner and replay it once the channel ends.
+      const parked = hintCurrent && (hintCurrent.html || hintCurrent.discover)
+        ? hintCurrent
+        : { html: el.hint.innerHTML, discover: el.hint.classList.contains('discover'), seconds: Math.max(1.5, hintTimer) };
+      hintQueue.unshift(parked);
+      hintNext = null;
+      hintVisible = false;
+      hintTimer = 0;
+      hintFade = 0;
+      el.hint.classList.add('hidden');
+      el.hint.classList.remove('fading', 'discover', 'region');
+    } else if (!extractingNow && !hintVisible && hintFade <= 0 && hintQueue.length && hintQueue[0] && hintQueue[0].html) {
+      showQueuedHint(hintQueue.shift());
+    }
     if (az && (az.inside || az.progress > 0.02)) {
       if (cache.promptShown !== true) {
         if (el.prompt) el.prompt.classList.remove('hidden');
@@ -3074,6 +3117,7 @@
     showHint,
     showRegionBanner,
     showDiscovery,
+    isExtractChanneling,
     showGuideEntry,
     queueHint: function (entry) {
       if (!el.hint || !entry) return;

@@ -4504,6 +4504,38 @@
   // entrance kind (sunlit amber mine, pale lilac crypt, mossy cave hall) —
   // never dark or demonic. Restores the bright sunlit overworld environment
   // when returning outside.
+  // Moody dungeon atmosphere: dim warm ambient, low directional fill, close warm
+  // fog so torch/brazier pools read with contrast instead of a flat white wash.
+  function applyDungeonAtmosphere(scene3d, world) {
+    const kind = (world && world.kind) || 'cave';
+    const bottom = !!(world && world.isBottomFloor);
+    // [background, fog, fogNear, fogFar, hemi sky, hemi ground, dir, hemi intensity, dir intensity]
+    const env = kind === 'mine'
+      ? [0x140e08, 0x2a1c0e, '#c89a62', '#3a2a18', '#e8b878', 0.46, 0.42]
+      : (kind === 'crypt'
+        ? [0x0f0e18, 0x221f33, '#9a90c0', '#2c283c', '#c8bce8', 0.44, 0.40]
+        : [0x110e09, 0x261d12, '#c2a070', '#342a1a', '#e6b87c', 0.45, 0.42]);
+    const sanctumK = bottom ? 0.9 : 1;
+    if (!scene3d.scene.background || !scene3d.scene.background.setHex) scene3d.scene.background = new THREE.Color(env[0]);
+    else scene3d.scene.background.setHex(env[0]);
+    if (scene3d.renderer && scene3d.renderer.setClearColor) scene3d.renderer.setClearColor(env[0], 1);
+    if (!scene3d.scene.fog) scene3d.scene.fog = new THREE.Fog(env[1], 900, 3200);
+    else {
+      if (scene3d.scene.fog.color && scene3d.scene.fog.color.setHex) scene3d.scene.fog.color.setHex(env[1]);
+      scene3d.scene.fog.near = 900;
+      scene3d.scene.fog.far = 3200;
+    }
+    if (scene3d.hemi) {
+      scene3d.hemi.color.setStyle(env[2]);
+      scene3d.hemi.groundColor.setStyle(env[3]);
+      scene3d.hemi.intensity = env[5] * sanctumK;
+    }
+    if (scene3d.dirLight) {
+      scene3d.dirLight.color.setStyle(env[4]);
+      scene3d.dirLight.intensity = env[6] * sanctumK;
+    }
+  }
+
   function applyWorldEnvironment(scene3d, world) {
     const indoor = !!(world && world.isDungeon);
     if (indoor) {
@@ -18322,9 +18354,18 @@
   // landmarks, portals, lairs, spell impacts and transient flash lights and
   // assigns them to the pooled lights. Unused slots idle at intensity 0.
   Scene3D.prototype._applyEnvironment = function (mode, opts, time) {
-    if (!this.scene || (this.world && this.world.isDungeon)) {
+    if (!this.scene) {
       this._haloBoost = 1.25;
       this._haloRad = 1.08;
+      return;
+    }
+    if (this.world && this.world.isDungeon) {
+      // Instanced dungeon floors & Boss Sanctums: warm torchlight, moody contrast.
+      // Applied every frame so the overworld day/night pass can never leak in and
+      // no stale bright lighting survives a dungeon transition (white-out).
+      applyDungeonAtmosphere(this, this.world);
+      this._haloBoost = 1.45;
+      this._haloRad = 1.12;
       return;
     }
     if (mode !== 'raid' || !RS.WorldLife || !RS.WorldLife.getEnvironment) {

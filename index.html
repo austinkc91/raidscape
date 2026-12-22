@@ -425,6 +425,10 @@
         <span class="hwb-wildy-risk" id="hwb-wildy-risk">SKULLED · FULL LOOT</span>
         <span class="hwb-wildy-tele hidden" id="hwb-wildy-tele">⛔ NO TELEPORT</span>
       </div>
+      <div id="hud-dungeon-badge" class="stone-panel hud-dungeon-badge hidden" aria-live="polite">
+        <span class="hdb-floor" id="hdb-floor">DUNGEON · FLOOR 1</span>
+        <span class="hdb-room" id="hdb-room">HALL</span>
+      </div>
       <div id="hud-follower" class="stone-panel hud-follower hidden" aria-label="Follower commands">
         <div class="hud-fol-row">
           <span class="hud-fol-dot" id="hud-fol-dot"></span>
@@ -663,14 +667,16 @@
 <!-- Raid result screen -->
 <div id="result" class="screen result hidden" aria-hidden="true">
   <div class="result-card" id="result-card">
+    <div class="result-main" id="result-main">
     <div class="result-kicker" id="result-kicker">EXTRACTION COMPLETE</div>
     <h2 id="result-title">EXTRACTED</h2>
     <p class="result-sub" id="result-sub"></p>
     <div class="result-stats" id="result-stats"></div>
     <div class="result-expedition hidden" id="result-expedition"></div>
-    <div class="result-loot" id="result-loot"></div>
     <div class="result-bonus" id="result-bonus"></div>
     <div class="result-xp hidden" id="result-xp"></div>
+    </div>
+    <div class="result-loot" id="result-loot"></div>
     <div class="result-actions">
       <button id="result-return" class="btn btn-primary"><span>Continue to Camp</span></button>
       <button id="result-redeploy" class="btn btn-ghost"><span>Redeploy</span></button>
@@ -830,6 +836,8 @@
       <li><strong>Full-Loot Risk:</strong> Dying drops <em>everything</em> you carry — including equipped gear — in a world loot pile AI raiders can plunder.</li>
       <li><strong>Depth Scaling (Lvl 1–50):</strong> Pushing north raises Wilderness Level with deadlier threats and the rarest drops in the game.</li>
       <li><strong>Teleport Block (Lvl 20+):</strong> Teleport tabs and shrines are blocked past Wilderness Level 20.</li>
+      <li class="wildy-safe"><strong>🛡 Safe Pouch Protected:</strong> Items in your Safe Pouch stay protected and are banked if you die.</li>
+      <li class="wildy-nograve"><strong>✟ No Gravestone:</strong> No Gravestone spawns in the Wilderness — unprotected drops stay in a world loot pile.</li>
     </ul>
     <div class="wildy-risk-row">
       <span>Gear &amp; Pack at Risk:</span>
