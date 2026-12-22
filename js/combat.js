@@ -2637,7 +2637,10 @@
     const my = p.y + Math.sin(aim) * 44 + Math.sin(perp) * side;
     for (let i = 0; i < bolts; i++) {
       const boltAngle = aim + (this.rng() - 0.5) * 2 * spread;
-      this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, accuracy);
+      const bolt = this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, accuracy);
+      // Bolts spawn 44px ahead of the player, so an enemy standing closer than
+      // that sits behind the spawn point and the forward flight never touches it.
+      if (bolt) this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my);
     }
     p.mana = Math.max(0, p.mana - def.manaCost * p.manaCostMul());
     if (p.playAnim) p.playAnim('cast', 0.44);
@@ -3002,6 +3005,47 @@
       return true;
     }
     return false;
+  };
+
+  // Resolve player bolts against enemies on the skipped segment from the
+  // player to the muzzle, including enemies overlapping the player from behind.
+  Combat.prototype._hitEnemiesBeforeMuzzle = function (b, ax, ay, bx, by) {
+    if (!b || !b.active || b.owner !== 0) return;
+    const enemies = this.enemies;
+    const player = this.player;
+    let best = null, bestD = Infinity;
+    for (let e = 0; e < enemies.length; e++) {
+      const en = enemies[e];
+      if (!en.alive || en === b._lastHit) continue;
+      const rr = en.r + b.r;
+      if (segCircleDist2(ax, ay, bx, by, en.x, en.y) <= rr * rr) {
+        const d = (en.x - ax) * (en.x - ax) + (en.y - ay) * (en.y - ay);
+        if (d < bestD) { bestD = d; best = en; }
+      }
+    }
+    if (!best) return;
+    const en = best;
+    const ang = Math.atan2(b.vy, b.vx);
+    const hx = en.x;
+    const hy = en.y;
+    const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
+    const projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
+      ? RS.Accuracy.playerHitChance(player, en, skillId)
+      : b.accuracy;
+    if (this.rng() > projAcc) {
+      this.spawnSplat(en, '0', 'miss');
+      this.setTarget(en);
+      RS.Render.spawnSmoke(en.x, en.y, ang, 10);
+      b.active = false;
+      return;
+    }
+    this._applyDamage(en, b.damage, ang, skillId, hx, hy);
+    if (b.pierce > 0) {
+      b.pierce -= 1;
+      b._lastHit = en;
+    } else {
+      b.active = false;
+    }
   };
 
   Combat.prototype.updateProjectiles = function (dt) {
