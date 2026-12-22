@@ -417,6 +417,10 @@
   // ------------------------------------------------------- teleportation
   function teleportToShrine(destId) {
     if (!state.active || !state.player || !state.player.alive) return false;
+    if (RS.Wilderness && RS.Wilderness.isTeleportBlocked && RS.Wilderness.isTeleportBlocked()) {
+      RS.Wilderness.notifyTeleportBlocked();
+      return false;
+    }
     if (state.world && state.world.isDungeon) return false;
     if (state.teleChannel || state.shrineCd > 0) return false;
     let dest = null;
@@ -440,6 +444,10 @@
 
   function useTeleportTab(itemId) {
     if (!state.active || !state.player || !state.player.alive) return { ok: false, msg: 'Cannot teleport' };
+    if (RS.Wilderness && RS.Wilderness.isTeleportBlocked && RS.Wilderness.isTeleportBlocked()) {
+      RS.Wilderness.notifyTeleportBlocked();
+      return { ok: false, msg: 'Blocked past Wilderness Level 20' };
+    }
     if (state.world && state.world.isDungeon) return { ok: false, msg: 'Blocked underground' };
     if (state.teleChannel) return { ok: false, msg: 'Already channeling' };
     const p = state.player;

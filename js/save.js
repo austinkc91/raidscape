@@ -118,6 +118,7 @@
       discoveries: {},
       unlockedWaystones: {},
       unlockedSpawns: {},
+      extractedZones: {},
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
@@ -130,6 +131,9 @@
       diaries: { progress: {}, claimed: {} },
       market: { tick: 0, lastTickAt: 0, prices: {}, event: null, trades: 0 },
       clues: { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0 },
+      followers: { activeId: null, stance: 'follow', roster: {} },
+      safePouch: { level: 1, slots: 1, pinned: [] },
+      gravestone: null,
       stash: cloneStarter(),
       loadout: starterLoadout(),
     };
@@ -528,6 +532,13 @@
         if (typeof ukeys[i] === 'string' && ukeys[i].length > 0 && ukeys[i].length < 48 && usp[ukeys[i]]) out.unlockedSpawns[ukeys[i]] = true;
       }
     }
+    const ez = raw.extractedZones && typeof raw.extractedZones === 'object' && !Array.isArray(raw.extractedZones) ? raw.extractedZones : null;
+    if (ez) {
+      const ekeys = Object.keys(ez);
+      for (let i = 0; i < ekeys.length; i++) {
+        if (typeof ekeys[i] === 'string' && ekeys[i].length > 0 && ekeys[i].length < 64 && ez[ekeys[i]]) out.extractedZones[ekeys[i]] = true;
+      }
+    }
     const ush = raw.unlockedShrines && typeof raw.unlockedShrines === 'object' && !Array.isArray(raw.unlockedShrines) ? raw.unlockedShrines : null;
     if (ush) {
       const skeys = Object.keys(ush);
@@ -850,6 +861,65 @@
       );
     }
 
+    // Combat followers & pets (18-pets-followers, backwards-compatible).
+    const fl = raw.followers && typeof raw.followers === 'object' && !Array.isArray(raw.followers) ? raw.followers : null;
+    if (fl) {
+      const fOut = { activeId: null, stance: 'follow', roster: {} };
+      if (fl.stance === 'follow' || fl.stance === 'attack' || fl.stance === 'guard') fOut.stance = fl.stance;
+      const fr = fl.roster && typeof fl.roster === 'object' && !Array.isArray(fl.roster) ? fl.roster : {};
+      const fKeys = Object.keys(fr);
+      for (let i = 0; i < fKeys.length; i++) {
+        const fk = fKeys[i];
+        const fe = fr[fk];
+        if (typeof fk !== 'string' || !fk || fk.length >= 32 || !fe || typeof fe !== 'object') continue;
+        fOut.roster[fk] = {
+          unlocked: !!fe.unlocked,
+          level: Math.max(1, Math.min(30, Math.floor(Number(fe.level) || 1))),
+          xp: Math.max(0, Math.floor(Number(fe.xp) || 0)),
+          fallen: !!fe.fallen,
+          kills: Math.max(0, Math.floor(Number(fe.kills) || 0)),
+          weapon: Math.max(0, Math.min(5, Math.floor(Number(fe.weapon) || 0))),
+          armor: Math.max(0, Math.min(5, Math.floor(Number(fe.armor) || 0))),
+          relic: Math.max(0, Math.min(5, Math.floor(Number(fe.relic) || 0))),
+        };
+      }
+      if (typeof fl.activeId === 'string' && fOut.roster[fl.activeId] && fOut.roster[fl.activeId].unlocked) {
+        fOut.activeId = fl.activeId;
+      }
+      out.followers = fOut;
+    }
+    // Safe Pouch (1-3 protected slots) & active death gravestone (backwards-compatible).
+    const sp = raw.safePouch && typeof raw.safePouch === 'object' ? raw.safePouch : null;
+    if (sp) {
+      const lv = Math.max(1, Math.min(3, Math.floor(Number(sp.level) || 1)));
+      const pinned = [];
+      if (Array.isArray(sp.pinned)) {
+        for (let i = 0; i < sp.pinned.length && pinned.length < lv; i++) {
+          const pk = sp.pinned[i];
+          if (typeof pk === 'string' && pk && pk.length < 32 && pinned.indexOf(pk) < 0) pinned.push(pk);
+        }
+      }
+      out.safePouch = { level: lv, slots: lv, pinned: pinned };
+    }
+    const gr = raw.gravestone && typeof raw.gravestone === 'object' ? raw.gravestone : null;
+    if (gr && typeof gr.expiresAt === 'number' && isFinite(gr.expiresAt) && gr.expiresAt > Date.now()) {
+      const gItems = sanitizeStacks(gr.items);
+      if (gItems.length) {
+        out.gravestone = {
+          x: typeof gr.x === 'number' && isFinite(gr.x) ? gr.x : 0,
+          y: typeof gr.y === 'number' && isFinite(gr.y) ? gr.y : 0,
+          regionId: typeof gr.regionId === 'string' && gr.regionId ? gr.regionId : 'isle',
+          regionName: typeof gr.regionName === 'string' ? gr.regionName : '',
+          zoneName: typeof gr.zoneName === 'string' ? gr.zoneName : '',
+          items: gItems,
+          value: num(gr.value, 0),
+          createdAt: typeof gr.createdAt === 'number' && isFinite(gr.createdAt) ? gr.createdAt : Date.now(),
+          expiresAt: gr.expiresAt,
+          lootedCount: Math.max(0, Math.floor(Number(gr.lootedCount) || 0)),
+        };
+      }
+    }
+
     out.version = VERSION;
     return out;
   }
@@ -949,6 +1019,38 @@
 
   function isSpawnUnlocked(id) {
     return !!(data.unlockedSpawns && data.unlockedSpawns[id]);
+  }
+
+  function getUnlockedSpawns() {
+    const out = {};
+    if (!data.unlockedSpawns) return out;
+    for (const k in data.unlockedSpawns) if (data.unlockedSpawns[k]) out[k] = true;
+    return out;
+  }
+
+  function recordExtractionZone(regionId, zoneId) {
+    if (typeof zoneId !== 'string' || !zoneId || zoneId.length >= 48) return false;
+    if (!data.extractedZones) data.extractedZones = {};
+    const reg = (typeof regionId === 'string' && regionId) ? regionId : 'isle';
+    const fullKey = reg + ':' + zoneId;
+    const changed = !data.extractedZones[fullKey] || !data.extractedZones[zoneId];
+    data.extractedZones[fullKey] = true;
+    data.extractedZones[zoneId] = true;
+    if (changed) save();
+    return changed;
+  }
+
+  function hasExtractedZone(regionId, zoneId) {
+    if (!data.extractedZones || !zoneId) return false;
+    if (regionId && data.extractedZones[regionId + ':' + zoneId]) return true;
+    return !!data.extractedZones[zoneId];
+  }
+
+  function getExtractedZones() {
+    const out = {};
+    if (!data.extractedZones) return out;
+    for (const k in data.extractedZones) if (data.extractedZones[k]) out[k] = true;
+    return out;
   }
 
   function unlockShrine(id) {
@@ -1483,6 +1585,39 @@
     return total;
   }
 
+  // ------------------------------------------------- 16: Wilderness death piles
+  function getWildernessPiles() {
+    if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
+    return data.wildernessPiles.slice();
+  }
+  function addWildernessPile(pile) {
+    if (!pile || !pile.items || !pile.items.length) return null;
+    if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
+    const id = 'wp_' + Date.now() + '_' + Math.floor(Math.random() * 1e5);
+    data.wildernessPiles.unshift({
+      id: id, x: Math.round(pile.x || 17400), y: Math.round(pile.y || 3600),
+      level: Math.max(1, Math.floor(pile.level || 1)),
+      items: pile.items.map(function (it) { return { id: it.id, count: it.count }; }),
+      at: Date.now(),
+    });
+    if (data.wildernessPiles.length > 5) data.wildernessPiles.length = 5;
+    save();
+    return id;
+  }
+  function updateWildernessPile(id, items) {
+    if (!Array.isArray(data.wildernessPiles)) return;
+    for (let i = 0; i < data.wildernessPiles.length; i++) {
+      if (data.wildernessPiles[i].id === id) {
+        data.wildernessPiles[i].items = (items || []).map(function (it) { return { id: it.id, count: it.count }; });
+        save(); return;
+      }
+    }
+  }
+  function removeWildernessPile(id) {
+    if (!Array.isArray(data.wildernessPiles)) return;
+    const next = data.wildernessPiles.filter(function (p) { return p.id !== id; });
+    if (next.length !== data.wildernessPiles.length) { data.wildernessPiles = next; save(); }
+  }
   function ensureMounts() {
     if (!data.mounts || typeof data.mounts !== 'object') {
       data.mounts = { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
@@ -1590,6 +1725,56 @@
     save();
     return true;
   }
+  function getSafePouch() {
+    if (!data.safePouch || typeof data.safePouch !== 'object') {
+      data.safePouch = { level: 1, slots: 1, pinned: [] };
+    }
+    const lv = Math.max(1, Math.min(3, Math.floor(Number(data.safePouch.level) || 1)));
+    data.safePouch.level = lv;
+    data.safePouch.slots = lv;
+    if (!Array.isArray(data.safePouch.pinned)) data.safePouch.pinned = [];
+    return data.safePouch;
+  }
+
+  function setSafePouchLevel(level) {
+    const p = getSafePouch();
+    const lv = Math.max(1, Math.min(3, Math.floor(Number(level) || 1)));
+    p.level = lv;
+    p.slots = lv;
+    if (p.pinned.length > lv) p.pinned = p.pinned.slice(0, lv);
+    save();
+    return p;
+  }
+
+  function setSafePouchPinned(list) {
+    const p = getSafePouch();
+    const out = [];
+    if (Array.isArray(list)) {
+      for (let i = 0; i < list.length && out.length < p.slots; i++) {
+        if (typeof list[i] === 'string' && list[i] && out.indexOf(list[i]) < 0) out.push(list[i]);
+      }
+    }
+    p.pinned = out;
+    save();
+    return p;
+  }
+
+  function getGravestone() {
+    if (!data.gravestone || typeof data.gravestone !== 'object') return null;
+    return data.gravestone;
+  }
+
+  function setGravestone(grave) {
+    data.gravestone = (grave && typeof grave === 'object') ? grave : null;
+    save();
+    return data.gravestone;
+  }
+
+  function clearGravestone() {
+    if (!data.gravestone) return;
+    data.gravestone = null;
+    save();
+  }
 
 
   function setActivePet(petId) {
@@ -1663,6 +1848,10 @@
   }
 
   RS.Save = {
+    getWildernessPiles,
+    addWildernessPile,
+    updateWildernessPile,
+    removeWildernessPile,
     load,
     getMountState,
     unlockMount,
@@ -1670,6 +1859,12 @@
     damageMount,
     healMount,
     unlockSpiritTree,
+    getSafePouch,
+    setSafePouchLevel,
+    setSafePouchPinned,
+    getGravestone,
+    setGravestone,
+    clearGravestone,
     save,
     getCollectionLog,
     recordCollectionItem,
@@ -1718,6 +1913,10 @@
     getUnlockedWaystones,
     unlockSpawn,
     isSpawnUnlocked,
+    getUnlockedSpawns,
+    recordExtractionZone,
+    hasExtractedZone,
+    getExtractedZones,
     unlockShrine,
     isShrineUnlocked,
     getExplored,

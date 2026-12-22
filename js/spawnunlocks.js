@@ -1,0 +1,415 @@
+// Raidscape — Step 28: Discovery unlocks & extraction-earned spawn points.
+// - Extraction portals start undiscovered under the fog until found in-world.
+// - Discovering an extraction gate and extracting through it permanently unlocks
+//   a nearby drop-in spawn point (including riskier frontier & hot-zone drops).
+// - Computes and renders per-biome and region discovery progress on the full
+//   world map atlas.
+(function () {
+  const RS = window.RS = window.RS || {};
+
+  // Visual/fog discovery radius for extraction portals so gates reveal on the
+  // minimap & atlas as soon as the raider spots them in-world.
+  const EXTRACTION_DISCOVER_R = 380;
+
+  // Canonical extraction zone id mapping so alternate region gate ids
+  // (e.g. foundry ash/bellows/cinder, crypts bone/silent/sunken) unlock the
+  // corresponding Whispering Woods / region spawn point.
+  const ZONE_ALIASES = {
+    north: 'north', ash: 'north', bone: 'north',
+    east: 'east', bellows: 'east', silent: 'east',
+    south: 'south', cinder: 'south', sunken: 'south',
+    west: 'west',
+    oldwood: 'oldwood',
+    emberwatch: 'emberwatch',
+    duskwood: 'duskwood',
+    mirefen: 'mirefen',
+  };
+
+  function canonicalZoneId(zoneId) {
+    if (!zoneId) return null;
+    const k = String(zoneId);
+    return ZONE_ALIASES[k] || k;
+  }
+
+  // Gate -> spawn binding for existing edge spawns.
+  const EXISTING_GATE_SPAWNS = {
+    north:   { zoneId: 'north',   gateName: 'Moon Gate',     unlockHint: 'Find & extract at Moon Gate to unlock' },
+    south:   { zoneId: 'south',   gateName: 'Ashen Gate',    unlockHint: 'Find & extract at Ashen Gate to unlock' },
+    west:    { zoneId: 'west',    gateName: 'Westwood Gate', unlockHint: 'Find & extract at Westwood Gate to unlock' },
+    oldwood: { zoneId: 'oldwood', gateName: 'Oldwood Gate',  unlockHint: 'Find & extract at Oldwood Gate to unlock' },
+  };
+
+  // New extraction-unlocked spawn points (frontier & risky hot-zone drops).
+  const NEW_EXTRACTION_SPAWNS = [
+    {
+      id: 'ext_east',
+      name: 'Vesper Shrine Drop',
+      short: 'Vesper Shrine',
+      cat: 'edge',
+      catLabel: 'Edge · frontier',
+      tier: 'mid',
+      zoneTier: 2,
+      x: 22920,
+      y: 8000,
+      requiresExtraction: 'east',
+      extractionGateName: 'Vesper Shrine',
+      unlockHint: 'Find & extract at Vesper Shrine to unlock',
+      desc: 'Eastern rim by Vesper Shrine · fast access to highland ore veins and frontier camps',
+      hint: 'Frontier drop · Tier 2 camps, close to Vesper Shrine & Frostpeak approaches',
+    },
+    {
+      id: 'ext_emberwatch',
+      name: 'Emberwatch Outpost',
+      short: 'Emberwatch',
+      cat: 'hot',
+      catLabel: 'Hot zone · risky',
+      tier: 'hot',
+      zoneTier: 3,
+      x: 20920,
+      y: 7260,
+      requiresExtraction: 'emberwatch',
+      extractionGateName: 'Emberwatch Gate',
+      unlockHint: 'Find & extract at Emberwatch Gate to unlock',
+      desc: 'Risky eastern staging point near Emberwatch Gate · straight into hot eastern camps',
+      hint: 'Risky drop · Tier 3 hot frontier near Emberwatch Gate & Frostpeak Ridge',
+    },
+    {
+      id: 'ext_duskwood',
+      name: 'Duskwood Ridge',
+      short: 'Duskwood',
+      cat: 'hot',
+      catLabel: 'Hot zone · risky',
+      tier: 'hot',
+      zoneTier: 3,
+      x: 20140,
+      y: 13720,
+      requiresExtraction: 'duskwood',
+      extractionGateName: 'Duskwood Gate',
+      unlockHint: 'Find & extract at Duskwood Gate to unlock',
+      desc: 'Deep south-eastern ridge near Duskwood Gate · close to Bloodfen & Silverwater',
+      hint: 'Risky drop · Tier 3 deep woods drop near Duskwood Gate & rich southern loot',
+    },
+    {
+      id: 'ext_mirefen',
+      name: 'Mirefen Landing',
+      short: 'Mirefen',
+      cat: 'hot',
+      catLabel: 'Hot zone · risky',
+      tier: 'hot',
+      zoneTier: 3,
+      x: 15460,
+      y: 14380,
+      requiresExtraction: 'mirefen',
+      extractionGateName: 'Mirefen Gate',
+      unlockHint: 'Find & extract at Mirefen Gate to unlock',
+      desc: 'Swamp landing beside Mirefen Gate · steps away from Bloodfen Barrow hot zones',
+      hint: 'Risky drop · Tier 3 bog staging point right below Bloodfen Barrow',
+    },
+  ];
+
+  // Register extraction-linked spawn requirements and new drops onto RS.SPAWN_POINTS.
+  function registerExtractionSpawns() {
+    if (!RS.SPAWN_POINTS || !RS.SpawnPoints) return;
+    const list = RS.SPAWN_POINTS;
+
+    // Bind the 4 existing gate-edge spawns to their extraction gates.
+    for (let i = 0; i < list.length; i++) {
+      const sp = list[i];
+      const bind = sp && EXISTING_GATE_SPAWNS[sp.id];
+      if (bind && !sp.requiresExtraction) {
+        sp.requiresExtraction = bind.zoneId;
+        sp.extractionGateName = bind.gateName;
+        sp.unlockHint = bind.unlockHint;
+      }
+    }
+
+    // Append the 4 new extraction-unlocked spawns (idempotent).
+    for (let i = 0; i < NEW_EXTRACTION_SPAWNS.length; i++) {
+      const nsp = NEW_EXTRACTION_SPAWNS[i];
+      if (!RS.SpawnPoints.has(nsp.id)) {
+        list.push(nsp);
+      }
+    }
+
+    // Lookup helper: extraction zone id -> linked spawn point.
+    RS.SpawnPoints.forExtraction = function (zoneId) {
+      const cid = canonicalZoneId(zoneId);
+      if (!cid) return null;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].requiresExtraction === cid) return list[i];
+      }
+      return null;
+    };
+
+    // Wrap isUnlocked so extraction-gated spawns require either a saved spawn
+    // unlock or a saved extraction through their gate.
+    const prevIsUnlocked = RS.SpawnPoints.isUnlocked;
+    RS.SpawnPoints.isUnlocked = function (spOrId) {
+      const sp = typeof spOrId === 'string' ? this.get(spOrId) : spOrId;
+      if (!sp) return true;
+      if (sp.requiresExtraction) {
+        if (RS.Save && RS.Save.isSpawnUnlocked && RS.Save.isSpawnUnlocked(sp.id)) return true;
+        if (RS.Save && RS.Save.hasExtractedZone && RS.Save.hasExtractedZone(null, sp.requiresExtraction)) return true;
+        return false;
+      }
+      return prevIsUnlocked ? prevIsUnlocked.call(this, sp) : true;
+    };
+  }
+
+  // True once the player has discovered this extraction gate in the world (or
+  // previously extracted through it).
+  function isExtractionDiscovered(zoneId, regionId) {
+    if (!zoneId) return false;
+    if (!RS.Save) return false;
+    const reg = regionId || 'isle';
+    if (RS.Save.isDiscovered && RS.Save.isDiscovered('zone:' + reg + ':' + zoneId)) return true;
+    if (RS.Save.hasExtractedZone && RS.Save.hasExtractedZone(reg, zoneId)) return true;
+    const cid = canonicalZoneId(zoneId);
+    if (cid && reg !== 'isle' && RS.Save.isDiscovered && RS.Save.isDiscovered('zone:isle:' + cid)) return true;
+    if (cid && RS.Save.hasExtractedZone && RS.Save.hasExtractedZone(null, cid)) return true;
+    return false;
+  }
+
+  // Called when a raid finishes with outcome === 'extracted'.
+  // Records discovery + extraction through the portal and permanently unlocks
+  // the linked spawn point if not yet unlocked.
+  function onExtract(raid, world, summary) {
+    if (!raid || !raid.zone || !raid.zone.id) return null;
+    const regionId = (world && world.region && world.region.id) || (raid.region && raid.region.id) || 'isle';
+    const zoneId = raid.zone.id;
+    const cid = canonicalZoneId(zoneId);
+
+    if (RS.Save && RS.Save.markDiscovered) {
+      RS.Save.markDiscovered('zone:' + regionId + ':' + zoneId);
+    }
+    if (RS.Save && RS.Save.recordExtractionZone) {
+      RS.Save.recordExtractionZone(regionId, zoneId);
+      if (cid && cid !== zoneId) RS.Save.recordExtractionZone('isle', cid);
+    }
+
+    let unlockedSpawn = null;
+    if (RS.SpawnPoints && RS.SpawnPoints.forExtraction) {
+      const sp = RS.SpawnPoints.forExtraction(zoneId);
+      if (sp && RS.Save && RS.Save.unlockSpawn) {
+        const newlyUnlocked = RS.Save.unlockSpawn(sp.id);
+        if (newlyUnlocked) {
+          unlockedSpawn = sp;
+          if (summary) {
+            if (!summary.unlockedSpawns) summary.unlockedSpawns = [];
+            summary.unlockedSpawns.push({
+              id: sp.id,
+              name: sp.name,
+              short: sp.short || sp.name,
+              gateName: raid.zone.name || sp.extractionGateName || zoneId,
+              tier: sp.tier || 'safe',
+            });
+            if (!summary.discoveries) summary.discoveries = [];
+            summary.discoveries.push({
+              name: sp.name,
+              xp: 0,
+              coins: 0,
+              spawnUnlock: sp.short || sp.name,
+              gateName: raid.zone.name || sp.extractionGateName || zoneId,
+            });
+          }
+        }
+      }
+    }
+
+    return { regionId: regionId, zoneId: zoneId, unlockedSpawn: unlockedSpawn };
+  }
+
+  // ----------------------------------------- per-biome & region progress
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function biomeForPoint(x, y, biomes) {
+    if (RS.Biomes && RS.Biomes.at) {
+      const direct = RS.Biomes.at(x, y);
+      if (direct && direct.id) return direct;
+    }
+    // Fallback for rim gates/points just outside biome polygons: nearest biome label.
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < biomes.length; i++) {
+      const b = biomes[i];
+      if (!b || !b.label) continue;
+      const d = Math.hypot(x - b.label[0], y - b.label[1]);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    return best;
+  }
+
+  function computeBiomeProgress(world) {
+    const biomes = (RS.Biomes && RS.Biomes.list) ? RS.Biomes.list : [];
+    const places = (RS.Discovery && RS.Discovery.placesFor && world) ? RS.Discovery.placesFor(world) : [];
+    const region = (world && world.region) || {};
+    const regionId = region.id || 'isle';
+    const regionName = region.name || 'The Whispering Woods';
+
+    const byId = {};
+    const list = [];
+    for (let i = 0; i < biomes.length; i++) {
+      const b = biomes[i];
+      if (!b || !b.id) continue;
+      const entry = {
+        id: b.id,
+        name: b.name || b.id,
+        short: b.short || b.name || b.id,
+        color: b.labelColor || '#9fdc8a',
+        biomeDiscovered: !!(RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered('biome:' + b.id)),
+        discovered: 0,
+        total: 0,
+        pct: 0,
+        extractionsDiscovered: 0,
+        extractionsTotal: 0,
+      };
+      byId[b.id] = entry;
+      list.push(entry);
+    }
+
+    let totalDisc = 0, totalPlaces = 0;
+    let extDisc = 0, extTotal = 0;
+
+    for (let i = 0; i < places.length; i++) {
+      const p = places[i];
+      const isDisc = !!(RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(p.key));
+      totalPlaces++;
+      if (isDisc) totalDisc++;
+      if (p.kind === 'extraction') {
+        extTotal++;
+        if (isDisc || isExtractionDiscovered(p.id, regionId)) extDisc++;
+      }
+
+      let bId = p.kind === 'biome' ? p.biomeId : null;
+      if (!bId) {
+        const b = biomeForPoint(p.x, p.y, biomes);
+        bId = b ? b.id : null;
+      }
+      const row = bId ? byId[bId] : null;
+      if (row) {
+        row.total++;
+        if (isDisc) row.discovered++;
+        if (p.kind === 'extraction') {
+          row.extractionsTotal++;
+          if (isDisc || isExtractionDiscovered(p.id, regionId)) row.extractionsDiscovered++;
+        }
+      }
+    }
+
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      r.pct = r.total ? Math.round((r.discovered / r.total) * 100) : 0;
+    }
+
+    // Count extraction-linked spawns unlocked vs total.
+    let extSpawnsUnlocked = 0, extSpawnsTotal = 0;
+    const allSpawns = RS.SPAWN_POINTS || [];
+    for (let i = 0; i < allSpawns.length; i++) {
+      const sp = allSpawns[i];
+      if (!sp.requiresExtraction) continue;
+      extSpawnsTotal++;
+      if (RS.SpawnPoints && RS.SpawnPoints.isUnlocked && RS.SpawnPoints.isUnlocked(sp)) {
+        extSpawnsUnlocked++;
+      }
+    }
+
+    return {
+      regionId: regionId,
+      regionName: regionName,
+      discovered: totalDisc,
+      total: totalPlaces,
+      pct: totalPlaces ? Math.round((totalDisc / totalPlaces) * 100) : 0,
+      extractionsDiscovered: extDisc,
+      extractionsTotal: extTotal,
+      spawnsUnlocked: extSpawnsUnlocked,
+      spawnsTotal: extSpawnsTotal,
+      biomes: list,
+    };
+  }
+
+  function renderBiomeProgressHtml(world) {
+    const prog = computeBiomeProgress(world);
+    if (!prog || !prog.biomes.length) return '';
+
+    let html = '<div class="map-group su-biome-prog">';
+    html += '<div class="map-group-head">' +
+      '<span class="map-group-name">REGION &amp; BIOME PROGRESS</span>' +
+      '<span class="map-group-count">' + prog.pct + '%</span>' +
+    '</div>';
+
+    html += '<div class="su-summary-pills">' +
+      '<span class="su-pill" title="Find extraction portals in-world to reveal them on the map">Gates ' + prog.extractionsDiscovered + '/' + prog.extractionsTotal + '</span>' +
+      '<span class="su-pill su-pill-spawn" title="Extract through discovered gates to permanently unlock nearby drop points">Gate Spawns ' + prog.spawnsUnlocked + '/' + prog.spawnsTotal + '</span>' +
+    '</div>';
+
+    for (let i = 0; i < prog.biomes.length; i++) {
+      const b = prog.biomes[i];
+      const complete = b.total > 0 && b.discovered >= b.total;
+      const unseen = !b.biomeDiscovered && b.discovered === 0;
+      const barCol = b.color || '#9fdc8a';
+      html += '<div class="su-biome-row' + (unseen ? ' unseen' : '') + (complete ? ' complete' : '') + '" title="' +
+        escHtml(b.name + ': ' + b.discovered + '/' + b.total + ' discovered (' + b.pct + '%) · ' + b.extractionsDiscovered + '/' + b.extractionsTotal + ' gates') + '">' +
+        '<div class="su-biome-top">' +
+          '<span class="su-biome-dot" style="background:' + escHtml(barCol) + '"></span>' +
+          '<span class="su-biome-name">' + escHtml(b.name) + '</span>' +
+          '<span class="su-biome-cnt">' + (complete ? '✓ ' : '') + b.discovered + '/' + b.total + '</span>' +
+        '</div>' +
+        '<div class="su-biome-bar"><div class="su-biome-fill" style="width:' + b.pct + '%;background:' + escHtml(barCol) + '"></div></div>' +
+      '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function injectStyles() {
+    if (typeof document === 'undefined' || document.getElementById('rs-spawnunlocks-css')) return;
+    const style = document.createElement('style');
+    style.id = 'rs-spawnunlocks-css';
+    style.textContent = [
+      '.su-biome-prog { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(182,150,76,0.28); }',
+      '.su-summary-pills { display: flex; gap: 6px; flex-wrap: wrap; padding: 3px 4px 6px; }',
+      '.su-pill { font-size: 10px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 6px; border-radius: 3px; background: rgba(143,228,160,0.14); border: 1px solid rgba(143,228,160,0.38); color: #bff2c8; }',
+      '.su-pill-spawn { background: rgba(108,196,255,0.14); border-color: rgba(108,196,255,0.4); color: #b8e4ff; }',
+      '.su-biome-row { padding: 3px 4px 4px; }',
+      '.su-biome-row.unseen { opacity: 0.58; }',
+      '.su-biome-top { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.25; margin-bottom: 2px; }',
+      '.su-biome-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 4px rgba(0,0,0,0.5); }',
+      '.su-biome-name { flex: 1 1 auto; color: #f2e5c6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.su-biome-row.complete .su-biome-cnt { color: #9fe8a8; }',
+      '.su-biome-cnt { flex: 0 0 auto; font-size: 10px; font-weight: 700; color: #cbb994; font-variant-numeric: tabular-nums; }',
+      '.su-biome-bar { height: 4px; border-radius: 2px; background: rgba(20,14,8,0.72); border: 1px solid rgba(182,150,76,0.22); overflow: hidden; }',
+      '.su-biome-fill { height: 100%; border-radius: 2px; transition: width 0.25s ease; }',
+      '.drop-row.locked { opacity: 0.56; cursor: not-allowed; }',
+      '.drop-row.locked:hover { background: rgba(60,48,34,0.35); }',
+      '.drop-risk.locked { background: rgba(90,98,110,0.3); border-color: rgba(150,160,175,0.45); color: #c4ccd6; }',
+      '@media (max-height: 500px) {',
+      '  .su-biome-row { padding: 2px 3px 3px; }',
+      '  .su-biome-top { font-size: 10px; }',
+      '  .su-summary-pills { padding: 2px 3px 4px; gap: 4px; }',
+      '  .su-pill { font-size: 9px; padding: 1px 5px; }',
+      '}',
+    ].join('\n');
+    document.head.appendChild(style);
+  }
+
+  // Run registration immediately on script load.
+  registerExtractionSpawns();
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', injectStyles);
+    } else {
+      injectStyles();
+    }
+  }
+
+  RS.SpawnUnlocks = {
+    EXTRACTION_DISCOVER_R: EXTRACTION_DISCOVER_R,
+    canonicalZoneId: canonicalZoneId,
+    isExtractionDiscovered: isExtractionDiscovered,
+    onExtract: onExtract,
+    computeBiomeProgress: computeBiomeProgress,
+    renderBiomeProgressHtml: renderBiomeProgressHtml,
+    registerExtractionSpawns: registerExtractionSpawns,
+  };
+})();

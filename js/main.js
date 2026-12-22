@@ -373,14 +373,26 @@
     if (RS.WorldLife && RS.WorldLife.startRaid) {
       RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
+    if (RS.Wilderness && RS.Wilderness.startRaid) {
+      RS.Wilderness.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
+    if (RS.Bosses && RS.Bosses.startRaid) {
+      RS.Bosses.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
     if (RS.Raiders && RS.Raiders.startRaid) {
       RS.Raiders.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
+    if (RS.Followers && RS.Followers.startRaid) {
+      RS.Followers.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     if (RS.Mounts && RS.Mounts.startRaid) {
       RS.Mounts.startRaid({ world: world, player: player, raid: raid });
     }
     if (RS.Collection && RS.Collection.startRaid) {
       RS.Collection.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    }
+    if (RS.Gravestone && RS.Gravestone.startRaid) {
+      RS.Gravestone.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -478,6 +490,7 @@
     player.vx = 0; player.vy = 0;
     player.angle = -Math.PI / 2;
     player.targetAngle = -Math.PI / 2;
+    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
     resetInputKeepKeys();
 
     // Overworld extraction portals are out of reach indoors: clear any
@@ -517,6 +530,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     RS.Audio.dungeonEnter();
     const maxF = session.world.maxFloors || 1;
     const floorMsg = maxF > 1
@@ -597,6 +611,7 @@
     RS.Render.burstEmbers(player.x, player.y - 24, 16);
     const label = def.short.toUpperCase() + ' — FLOOR ' + nextF + '/' + maxF;
     RS.Render.spawnFloat(label, player.x, player.y - 70, def.glow || '#ff9a5c', 17);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     if (delta > 0) RS.Audio.dungeonEnter(); else RS.Audio.dungeonExit();
     if (world.isBottomFloor) {
       RS.UI.showHint(def.name + ' Floor ' + nextF + '/' + maxF + ' (Bottom) — slay the Sanctum boss to unseal the Hidden Exit!', 5.5);
@@ -642,6 +657,7 @@
     player.vx = 0; player.vy = 0;
     player.angle = Math.PI / 2;
     player.targetAngle = Math.PI / 2;
+    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
     resetInputKeepKeys();
     raid._px = player.x;
     raid._py = player.y;
@@ -661,6 +677,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase() + ' LEFT BEHIND', player.x, player.y - 70, '#ffe066', 16);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     RS.Audio.dungeonExit();
     RS.UI.showHint('Left ' + def.name + ' — back outside', 4);
     RS.UI.resetCache();
@@ -714,9 +731,12 @@
     const outcome = raid.state;
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
+    if (RS.Bosses && RS.Bosses.stopRaid) RS.Bosses.stopRaid();
     if (RS.Raiders && RS.Raiders.stopRaid) RS.Raiders.stopRaid(outcome);
+    if (RS.Followers && RS.Followers.stopRaid) RS.Followers.stopRaid(outcome);
     if (RS.Mounts && RS.Mounts.stopRaid) RS.Mounts.stopRaid(raid ? raid.outcome : null);
     if (RS.Collection && RS.Collection.stopRaid) RS.Collection.stopRaid();
+    if (RS.Gravestone && RS.Gravestone.stopRaid) RS.Gravestone.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
@@ -727,6 +747,10 @@
       kills: raid.kills,
     };
     const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
+    if (outcome !== 'extracted' && RS.Wilderness && RS.Wilderness.onPlayerDeath) {
+      RS.Wilderness.onPlayerDeath(player, lootSys, summary);
+    }
+    if (RS.Wilderness && RS.Wilderness.stopRaid) RS.Wilderness.stopRaid();
     const region = raid.region || (RS.Regions ? RS.Regions.get('isle') : null);
     const mod = raid.modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     summary.regionId = region ? region.id : 'isle';
@@ -734,6 +758,16 @@
     summary.modifierId = mod ? mod.id : 'standard';
     summary.modifierName = mod ? mod.name : '';
     summary.bonusLines = [];
+    if (outcome !== 'extracted' && RS.Gravestone && RS.Gravestone.onRaidLoss) {
+      RS.Gravestone.onRaidLoss(outcome, summary, {
+        world: world,
+        player: player,
+        lootSys: lootSys,
+        raid: raid,
+        regionId: summary.regionId,
+        regionName: summary.regionName,
+      });
+    }
 
     if (outcome === 'extracted') {
       if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.kept);
@@ -819,6 +853,9 @@
       };
     });
     summary.discoveries = (raid.sessionDiscoveries || []).slice();
+    if (outcome === 'extracted' && RS.SpawnUnlocks) {
+      RS.SpawnUnlocks.onExtract(raid, world, summary);
+    }
     if (outcome === 'extracted' && RS.Skills) {
       RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }
@@ -1059,14 +1096,23 @@
         if (RS.WorldLife && RS.WorldLife.update) {
           RS.WorldLife.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+        if (RS.Bosses && RS.Bosses.update) {
+          RS.Bosses.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
         if (RS.Raiders && RS.Raiders.update) {
           RS.Raiders.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
+        if (RS.Followers && RS.Followers.update) {
+          RS.Followers.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
         if (RS.Mounts && RS.Mounts.update) {
           RS.Mounts.update(dt, { world: world, player: player, raid: raid });
         }
         if (RS.Collection && RS.Collection.update) {
           RS.Collection.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
+        if (RS.Gravestone && RS.Gravestone.update) {
+          RS.Gravestone.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
@@ -1185,9 +1231,13 @@
       }
       if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Raiders && RS.Raiders.drawWorldMarkers) RS.Raiders.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Followers && RS.Followers.draw2D) RS.Followers.draw2D(ctx, W, H, camera, state.time);
       if (RS.Mounts && RS.Mounts.drawWorldMarkers) RS.Mounts.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Collection && RS.Collection.drawWorldMarkers) RS.Collection.drawWorldMarkers(ctx, W, H, camera, state.time);
+    if (RS.Gravestone && RS.Gravestone.drawWorldMarkers) RS.Gravestone.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
+      if (RS.Wilderness && RS.Wilderness.drawWorldMarkers) RS.Wilderness.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Wilderness && RS.Wilderness.drawOverlay) RS.Wilderness.drawOverlay(ctx, W, H, state.time);
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
       if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
@@ -1278,6 +1328,7 @@
     RS.Render.drawFireGlows(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     RS.Render.drawLandmarkFx(ctx, W, H, dpr, world, camera, ox, oy, state.time, zoom);
     if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Followers && RS.Followers.draw2D) RS.Followers.draw2D(ctx, W, H, camera, state.time);
     if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
     RS.Render.drawAtmosphere(ctx, W, H, px, py, player.angle, state.time);
     RS.Render.drawVignette(ctx, W, H);

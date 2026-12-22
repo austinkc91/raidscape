@@ -46,6 +46,7 @@
     { id: 'emberwatch', code: 'F', name: 'Emberwatch Gate',  x: 21300, y: 7200,  radius: 84, opensAfter: 0.45 },
     { id: 'duskwood',   code: 'G', name: 'Duskwood Gate',    x: 20500, y: 14000, radius: 84, opensAfter: 0.6 },
     { id: 'mirefen',    code: 'H', name: 'Mirefen Gate',     x: 15600, y: 14800, radius: 84, opensAfter: 0.7 },
+    { id: 'wildy_obelisk', code: 'W', name: 'Abyssal Obelisk', x: 18600, y: 1100, radius: 84 },
   ];
 
   // Boss lairs: three marked clearings in the woods, each home to one of the
@@ -489,6 +490,10 @@
       x: 2600, y: 4000,
       desc: 'Inside Witchlight Ossuary · hot camps and elite guards from the first step',
       hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+    { id: 'wildy_ditch', name: 'Wilderness Ditch', short: 'Wildy Ditch', cat: 'hot', catLabel: 'Wilderness · full-loot', tier: 'hot',
+      x: 17400, y: 4860,
+      desc: 'Right outside the northern Wilderness Ditch · cross north for Lvl 1–50 full-loot risk and the rarest drops',
+      hint: '☠ Wilderness border · cross north for Lvl 1–50 depth scaling & rare loot' },
     { id: 'reliquary', name: 'Reliquary Drop', short: 'Reliquary', cat: 'hot', catLabel: 'Hot zone · risky', tier: 'hot',
       x: 4400, y: 11700,
       desc: 'Deep in Reliquary Fen · the deepest hot pocket, full-depth camps and loot',

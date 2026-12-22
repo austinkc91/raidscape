@@ -135,6 +135,7 @@
       <button class="base-tab" data-tab="bosses" type="button">BOSSES <span class="tab-count" id="bosses-tab-count"></span></button>
       <button class="base-tab" data-tab="log" type="button">LOG <span class="tab-count" id="log-tab-count"></span></button>
       <button class="base-tab" data-tab="market" type="button">MARKET <span class="tab-count" id="market-tab-count"></span></button>
+      <button class="base-tab" data-tab="followers" type="button">ALLIES <span class="tab-count" id="followers-tab-count"></span></button>
     </nav>
 
     <main class="base-main">
@@ -233,6 +234,17 @@
         <div class="panel-scroll market-scroll">
           <div class="market-root" id="market-root"></div>
         </div>
+      </section>
+      <section class="base-panel followers-panel" id="panel-followers" aria-label="Combat Pets and Mercenaries">
+        <div class="panel-head">
+          <div><h3>COMBAT ALLIES</h3><p>Tameable pets &amp; hireable mercenaries that fight beside you</p></div>
+          <span class="panel-tag" id="followers-coins-tag">0 gp</span>
+        </div>
+        <div class="followers-filters" id="followers-filters"></div>
+        <div class="panel-scroll followers-scroll">
+          <div class="followers-list" id="followers-list"></div>
+        </div>
+        <div class="followers-toast hidden" id="followers-toast" role="status" aria-live="polite"></div>
       </section>
     </main>
 
@@ -364,6 +376,24 @@
         <span class="hs-kicker">XP</span>
         <span class="hs-val" id="hud-stance-val">BAL</span>
       </button>
+      <div id="hud-wilderness-badge" class="stone-panel hud-wilderness-badge hidden" aria-live="polite">
+        <span class="hwb-wildy-lvl" id="hwb-wildy-lvl">☠ WILDY LVL 1</span>
+        <span class="hwb-wildy-risk" id="hwb-wildy-risk">SKULLED · FULL LOOT</span>
+        <span class="hwb-wildy-tele hidden" id="hwb-wildy-tele">⛔ NO TELEPORT</span>
+      <div id="hud-follower" class="stone-panel hud-follower hidden" aria-label="Follower commands">
+        <div class="hud-fol-row">
+          <span class="hud-fol-dot" id="hud-fol-dot"></span>
+          <span class="hud-fol-name" id="hud-fol-name">Ally</span>
+          <span class="hud-fol-lv" id="hud-fol-lv">LV 1</span>
+          <span class="hud-fol-hp-txt" id="hud-fol-hp-txt">100/100</span>
+        </div>
+        <div class="hud-fol-hp-bar"><span class="hud-fol-hp-fill" id="hud-fol-hp-fill"></span></div>
+        <div class="hud-fol-cmds" role="group" aria-label="Follower stance">
+          <button type="button" class="hud-fol-btn active" data-stance="follow" title="Follow beside you (Z)">FOL</button>
+          <button type="button" class="hud-fol-btn" data-stance="attack" title="Seek and attack nearby foes (X)">ATK</button>
+          <button type="button" class="hud-fol-btn" data-stance="guard" title="Hold and guard current spot (C)">GRD</button>
+        </div>
+      </div>
       <div id="hud-world-badge" class="stone-panel hud-world-badge hidden" aria-live="polite">
         <span class="hwb-time">☀ 08:10 · DAY</span>
         <span class="hwb-wx">☀ Clear</span>
@@ -473,6 +503,7 @@
     <div class="web-title"></div>
     <div class="web-sub"></div>
   </div>
+  <div id="rare-whisper" class="rare-whisper hidden" role="status" aria-live="polite"><span class="rw-text"></span></div>
   <div id="shrine-prompt" class="stone-panel shrine-prompt hidden">
     <div class="sp-title">Waystone Travel</div>
     <div class="sp-btns"></div>
@@ -751,6 +782,27 @@
   </div>
 </div>
 
+<!-- Wilderness Ditch crossing warning modal -->
+<div id="wilderness-warning-modal" class="modal-backdrop wildy-backdrop hidden" aria-hidden="true">
+  <div class="wildy-card" role="dialog" aria-modal="true" aria-labelledby="ww-title">
+    <div class="wildy-kicker">☠ WILDERNESS DITCH · FULL-LOOT ZONE</div>
+    <h3 id="ww-title">Enter the Wilderness?</h3>
+    <ul class="wildy-rules">
+      <li><strong>Full-Loot Risk:</strong> Dying drops <em>everything</em> you carry — including equipped gear — in a world loot pile AI raiders can plunder.</li>
+      <li><strong>Depth Scaling (Lvl 1–50):</strong> Pushing north raises Wilderness Level with deadlier threats and the rarest drops in the game.</li>
+      <li><strong>Teleport Block (Lvl 20+):</strong> Teleport tabs and shrines are blocked past Wilderness Level 20.</li>
+    </ul>
+    <div class="wildy-risk-row">
+      <span>Gear &amp; Pack at Risk:</span>
+      <strong id="ww-at-risk-val">0 gp</strong>
+    </div>
+    <div class="wildy-actions">
+      <button id="ww-btn-back" class="btn btn-ghost" type="button">Turn Back</button>
+      <button id="ww-btn-cross" class="btn btn-danger" type="button">☠ Cross Ditch (Accept Risk)</button>
+    </div>
+  </div>
+</div>
+
 <!-- World map atlas: discovered places with icons, names and fog of war -->
 <div id="world-map-modal" class="modal-backdrop map-backdrop hidden" aria-hidden="true">
   <div class="map-card" role="dialog" aria-modal="true" aria-label="World map">
@@ -864,6 +916,7 @@
 <script src="js/save.js"></script>
 <script src="js/quests.js"></script>
 <script src="js/collection.js"></script>
+<script src="js/spawnunlocks.js"></script>
 <script src="js/crafting.js"></script>
 <script src="js/sockets.js"></script>
 <script src="js/audio.js"></script>
@@ -875,6 +928,7 @@
 <script src="js/player.js"></script>
 <script src="js/raid.js"></script>
 <script src="js/combat.js"></script>
+  <script src="js/bosses.js"></script>
 <script src="js/render.js"></script>
 <script src="js/scene3d.js"></script>
 <script src="js/ui.js"></script>
@@ -886,8 +940,11 @@
 <script src="js/home.js"></script>
 <script src="js/worldlife.js"></script>
 <script src="js/juice.js"></script>
+<script src="js/wilderness.js"></script>
 <script src="js/raiders.js"></script>
+<script src="js/followers.js"></script>
 <script src="js/mounts.js"></script>
+<script src="js/gravestone.js"></script>
 <script src="js/front.js"></script>
 <script src="js/main.js"></script>
 </body>

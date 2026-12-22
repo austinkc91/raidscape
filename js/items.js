@@ -307,6 +307,21 @@
       value: 950, weight: 0.5, maxStack: 3,
       desc: 'A relic of the old necromancers that still hums with void energy. One alone pays for a full loadout.',
     },
+    wildy_emblem: {
+      id: 'wildy_emblem', name: 'Mysterious Emblem', cat: 'valuable', rarity: 'epic',
+      value: 1800, weight: 0.4, maxStack: 5, icon: 'relic',
+      desc: 'A dark blood-etched medallion prized in the Wilderness. Drops from PK raiders and ruined coffers.',
+    },
+    revenant_ether: {
+      id: 'revenant_ether', name: 'Revenant Ether', cat: 'material', rarity: 'epic',
+      value: 950, weight: 0.2, maxStack: 20, icon: 'essence',
+      desc: 'Volatile spectral essence harvested deep in the Wilderness (Lvl 20+).',
+    },
+    abyssal_relic: {
+      id: 'abyssal_relic', name: 'Ancient Wilderness Relic', cat: 'valuable', rarity: 'legendary',
+      value: 6500, weight: 0.8, maxStack: 2, icon: 'relic',
+      desc: 'Ultra-rare artifact found only in the deepest reaches of the Wilderness (Lvl 30–50).',
+    },
     biogel: {
       id: 'biogel', name: 'Healing Sap', cat: 'material', rarity: 'common',
       value: 18, weight: 0.5, maxStack: 20,
