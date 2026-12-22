@@ -13969,7 +13969,17 @@
     'landmarks/signpost_dir':        'landmarks/signpost_dir.glb',
     'landmarks/scarecrow':           'landmarks/scarecrow.glb',
     'landmarks/milestone':           'landmarks/milestone.glb',
-    'landmarks/roadside_shrine':     'landmarks/roadside_shrine.glb'
+    'landmarks/roadside_shrine':     'landmarks/roadside_shrine.glb',
+    // Home-grown sunlit OSRS follower models (tools/blender/rs_follower_models.py;
+    // 4 combat pets + 4 hireable mercenaries, grounded at y=0, +X forward).
+    'followers/pet_wolf': 'followers/pet_wolf.glb',
+    'followers/pet_imp': 'followers/pet_imp.glb',
+    'followers/pet_golem': 'followers/pet_golem.glb',
+    'followers/pet_spirit': 'followers/pet_spirit.glb',
+    'followers/merc_sellsword': 'followers/merc_sellsword.glb',
+    'followers/merc_ranger': 'followers/merc_ranger.glb',
+    'followers/merc_mage': 'followers/merc_mage.glb',
+    'followers/merc_berserker': 'followers/merc_berserker.glb'
   };
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
@@ -14532,7 +14542,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0 || rec.id.indexOf('weapons/') === 0);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0 || rec.id.indexOf('weapons/') === 0 || rec.id.indexOf('followers/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;

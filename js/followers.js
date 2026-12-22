@@ -1093,6 +1093,52 @@
     });
   }
 
+  const FOLLOWER_GLB_IDS = {
+    wolf: 'followers/pet_wolf',
+    imp: 'followers/pet_imp',
+    golem: 'followers/pet_golem',
+    spirit: 'followers/pet_spirit',
+    sellsword: 'followers/merc_sellsword',
+    ranger: 'followers/merc_ranger',
+    battlemage: 'followers/merc_mage',
+    berserker: 'followers/merc_berserker',
+  };
+
+  function makeGlbHolder(rec) {
+    const holder = new THREE.Group();
+    const mesh = new THREE.Mesh(rec.geometry, rec.materials);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    holder.add(mesh);
+    return { holder: holder, mesh: mesh };
+  }
+
+  function tryUpgradeRigToGlb(def, root, parts) {
+    const modelId = FOLLOWER_GLB_IDS[def.id];
+    const lib = RS.ModelLibrary;
+    if (!modelId || !lib || !lib.available || !lib.load) return;
+    const apply = function (rec) {
+      if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) return;
+      if (rigRoot !== root || rigId !== def.id) return;
+      if (parts.isGlb) return;
+      while (root.children.length) root.remove(root.children[0]);
+      const built = makeGlbHolder(rec);
+      root.add(built.holder);
+      parts.isGlb = true;
+      parts.glbHolder = built.holder;
+      parts.glbMesh = built.mesh;
+      parts.legs = [];
+      parts.weapon = null;
+      parts.aura = null;
+    };
+    const existing = lib.get ? lib.get(modelId) : null;
+    if (existing && existing.status === 'ready') {
+      apply(existing);
+    } else {
+      lib.load(modelId, apply);
+    }
+  }
+
   function buildRig(def) {
     const g = new THREE.Group();
     const parts = { body: null, head: null, weapon: null, legs: [], aura: null };
@@ -1234,6 +1280,7 @@
       rigId = active.id;
       rigScene = scene3d.scene;
       rigScene.add(rigRoot);
+      tryUpgradeRigToGlb(active.def, rigRoot, rigParts);
 
       guardMesh = new THREE.Mesh(
         new THREE.RingGeometry(18, 23, 24),
@@ -1259,7 +1306,17 @@
       rigRoot.position.y = h + Math.max(0, 6 * (1 - fall));
     } else {
       if (_Y) rigRoot.quaternion.setFromAxisAngle(_Y, -active.angle);
-      if (rigParts) {
+      if (rigParts && rigParts.isGlb && rigParts.glbHolder) {
+        const stride = active.stride || 0;
+        const bob = Math.abs(Math.sin(time * 10)) * 2.4 * stride;
+        const sway = Math.sin(time * 10) * 0.06 * stride;
+        const lean = -0.07 * stride;
+        const atk = active.attackAnimT > 0 ? Math.sin((active.attackAnimT / 0.28) * Math.PI) : 0;
+        const breathe = Math.sin(time * 3.2) * 0.015;
+        rigParts.glbHolder.position.set(atk * 7.5, bob, 0);
+        rigParts.glbHolder.rotation.set(sway, atk * 0.14, lean - atk * 0.22);
+        rigParts.glbHolder.scale.set(1, 1 + breathe, 1);
+      } else if (rigParts) {
         // Animate legs
         const stride = active.stride || 0;
         for (let i = 0; i < rigParts.legs.length; i++) {
