@@ -344,6 +344,8 @@
   for (let i = 0; i < VILLAGE_EXTRA_TRAILS.length; i++) BASE_PATHS.push(VILLAGE_EXTRA_TRAILS[i]);
   const ROAD_NET_PATHS = (RS.WorldRoads && RS.WorldRoads.EXTRA_PATHS) || [];
   for (let i = 0; i < ROAD_NET_PATHS.length; i++) BASE_PATHS.push(ROAD_NET_PATHS[i]);
+  const WATERWAY_TRAILS = (RS.WorldWaterways && RS.WorldWaterways.EXTRA_TRAILS) || [];
+  for (let i = 0; i < WATERWAY_TRAILS.length; i++) BASE_PATHS.push(WATERWAY_TRAILS[i]);
   const THICKET_LIST = RS.THICKETS || [];
   const RIDGE_LIST = RS.RIDGES || [];
 
@@ -1168,12 +1170,14 @@
       const okDeck = (RS.WorldRoads && RS.WorldRoads.onAnyRiverBridgeDeck)
         ? RS.WorldRoads.onAnyRiverBridgeDeck(x, y, r)
         : (BRIDGE && Math.abs((x - BRIDGE.x) * BRIDGE_COS + (y - BRIDGE.y) * BRIDGE_SIN) <= BRIDGE.length / 2 + 6 && Math.abs(-(x - BRIDGE.x) * BRIDGE_SIN + (y - BRIDGE.y) * BRIDGE_COS) <= Math.max(8, BRIDGE.width / 2 - r * 0.35));
-      if (!okDeck) return true;
+      const okJetty = RS.WorldWaterways && RS.WorldWaterways.riverExempt && RS.WorldWaterways.riverExempt(x, y, r);
+      if (!okDeck && !okJetty) return true;
     }
-    if (LAKE && this.lakeNear(x, y, r) && !this.onHarborPier(x, y, r)) return true;
+    if (LAKE && this.lakeNear(x, y, r) && !this.onHarborPier(x, y, r) && !(RS.WorldWaterways && RS.WorldWaterways.lakeExempt && RS.WorldWaterways.lakeExempt(x, y, r))) return true;
+    if (RS.WorldWaterways && RS.WorldWaterways.isBlockedWater && RS.WorldWaterways.isBlockedWater(x, y, r)) return true;
     // Creek channels block movement; wooden footbridge decks are the crossings.
     if (creekNear(x, y, r)) {
-      if (!onFootbridge(x, y, r)) return true;
+      if (!onFootbridge(x, y, r) && !(RS.WorldWaterways && RS.WorldWaterways.onJetty && RS.WorldWaterways.onJetty(x, y, r))) return true;
     }
     const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
     const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + r) / GRID_CELL));
@@ -2310,6 +2314,7 @@
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return false;
     }
     if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + pad)) return false;
+    if (RS.WorldWaterways && RS.WorldWaterways.extraLakeShoreNear && RS.WorldWaterways.extraLakeShoreNear(x, y, pad)) return false;
     if (this.mudAt && this.mudAt(x, y)) return false;
     const frags = this.ruinFragments || [];
     for (let i = 0; i < frags.length; i++) {
@@ -2694,6 +2699,7 @@
     if (RS.WorldPois && RS.WorldPois.build) RS.WorldPois.build(this, seed);
     if (RS.WorldVillages && RS.WorldVillages.build) RS.WorldVillages.build(this, seed);
     if (RS.WorldRoads && RS.WorldRoads.build) RS.WorldRoads.build(this, seed);
+    if (RS.WorldWaterways && RS.WorldWaterways.build) RS.WorldWaterways.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
@@ -3073,6 +3079,7 @@
       const rx = 70 + rngO() * 46, ry = 48 + rngO() * 30, rot = (rngO() - 0.5) * 0.8;
       if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && this.riverNear(x, y, RIVER_SHORE + 40)) continue;
       if (LAKE && this.lakeNear(x, y, (LAKE.shore || 130) + 40)) continue;
+      if (RS.WorldWaterways && RS.WorldWaterways.extraLakeShoreNear && RS.WorldWaterways.extraLakeShoreNear(x, y, 40)) continue;
       if (this.mudAt && this.mudAt(x, y)) continue;
       if (RS.Mountains && RS.Mountains.elevation(x, y) > 20) continue;
       if (this.nearLandmark(x, y, 80)) continue;
@@ -3249,6 +3256,7 @@
         if (!onStone) {
           if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE * 0.45)) continue;
           if (LAKE && self.lakeNear(x, y, (LAKE.shore || 130) * 0.5)) continue;
+          if (RS.WorldWaterways && RS.WorldWaterways.extraLakeNear && RS.WorldWaterways.extraLakeNear(x, y, 45)) continue;
           if (self.mudAt(x, y)) continue;
           if (inZone(x, y, 4)) continue;
           const roll = r3;
@@ -3296,6 +3304,7 @@
         if (inZone(x, y, 10) || self.onFlagstone(x, y)) continue;
         if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE + 8)) continue;
         if (LAKE && self.lakeNear(x, y, (LAKE.shore || 130) + 8)) continue;
+        if (RS.WorldWaterways && RS.WorldWaterways.extraLakeShoreNear && RS.WorldWaterways.extraLakeShoreNear(x, y, 8)) continue;
         if (self.mudAt(x, y)) continue;
         if (self.isNearRuinWall(x, y, 30)) continue;
         const r2 = rng(), r3 = rng(), r4 = rng();
@@ -3519,6 +3528,7 @@
           ctx.restore();
         }
       }
+      if (RS.WorldWaterways && RS.WorldWaterways.draw2DGround) RS.WorldWaterways.draw2DGround(ctx, sx, sy, ex, ey);
     } else {
       // Fallback single-region look (same as the original green forest).
       ctx.fillStyle = grassBase;
@@ -4439,6 +4449,7 @@
       }
       c.restore();
     }
+    if (RS.WorldWaterways && RS.WorldWaterways.drawMapWater) RS.WorldWaterways.drawMapWater(c, px, TAU);
 
     // Tributary creeks: sandy banks, a shallow blue channel and a pale glint.
     const creekList = this.creeks || [];

@@ -2208,6 +2208,10 @@
       }
     }
 
+    if (RS.WorldWaterways && RS.WorldWaterways.adjustTerrainHeight) {
+      h = RS.WorldWaterways.adjustTerrainHeight(x, y, h, WATER_Y, smoothstep, clamp);
+    }
+
     // Bridge deck (primary + WorldRoads arched stone river bridges).
     if (RS.WorldRoads && RS.WorldRoads.nearestBridgeDist) {
       const nb = RS.WorldRoads.nearestBridgeDist(x, y);
@@ -3244,6 +3248,9 @@
           }
         }
       }
+    }
+    if (RS.WorldWaterways && RS.WorldWaterways.buildWaterVertices) {
+      RS.WorldWaterways.buildWaterVertices(pushW, linHex, WATER_Y, TAU);
     }
     if (!positions.length) return;
     const geo = new THREE.BufferGeometry();
@@ -15057,6 +15064,7 @@
       buildMudMesh(world, this);
       buildBridgeMesh(this);
       buildFootbridgeMeshes(world, this);
+      if (RS.WorldWaterways && RS.WorldWaterways.build3D) RS.WorldWaterways.build3D(world, this, THREE, { WATER_Y: WATER_Y, clamp: clamp, smoothstep: smoothstep });
       buildFieldMesh(world, this);
       buildTownGround(world, this);
       buildTownWalls(world, this);

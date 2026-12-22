@@ -1330,6 +1330,15 @@
       RS.WorldRiskLayout.populateLootPockets(world, list, add, spotOk, rng);
     }
 
+    // 7b. Rare lake-island treasure chests (reachable via footbridges & shallow fords)
+    const wwChests = (RS.WorldWaterways && RS.WorldWaterways.TREASURE_CHESTS) || [];
+    for (let i = 0; i < wwChests.length; i++) {
+      const wc = wwChests[i];
+      if (!world.isBlocked(wc.x, wc.y, 16)) {
+        add('crate', wc.x, wc.y, wc.tier || 3, undefined, undefined, { name: wc.name });
+      }
+    }
+
     // 8. Dungeon portals: each cave/crypt/mine entrance is a glowing doorway
     // pseudo-container at the mouth. Interacting steps the raider inside.
     const dungeons = RS.DUNGEONS || [];
@@ -1782,6 +1791,15 @@
       }
     }
     if (RS.WorldVillages && RS.WorldVillages.seedGatherNodes) RS.WorldVillages.seedGatherNodes(world, add, spotOk);
+
+    // Curated waterway fishing hotspots along treasure islands, coastal coves & river bends
+    const wwFish = (RS.WorldWaterways && RS.WorldWaterways.FISHING_HOTSPOTS) || [];
+    for (let i = 0; i < wwFish.length; i++) {
+      const fh = wwFish[i];
+      if (!world.isBlocked(fh.x, fh.y, 16)) {
+        add('fish', fh.x, fh.y);
+      }
+    }
 
     return list;
   }
