@@ -225,35 +225,35 @@
     "report": "assets/models/nature/manifest.json",
     "atlas": "assets/models/nature/nature_atlas.png",
     "normalMap": "assets/models/nature/nature_normal.png",
-    "ok": 19,
+    "ok": 28,
     "models": [
       {
         "name": "nature/tree_pine",
-        "src": "tools/blender/rs_nature_models.py",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
         "dst": "assets/models/nature/tree_pine.glb",
-        "bytes": 350420,
+        "bytes": 337940,
         "rigged": false,
         "homegrown": true,
-        "vertices": 7628,
-        "tris": 7656,
+        "vertices": 7347,
+        "tris": 7066,
         "bounds": {
           "min": [
-            -94.8,
-            -10.9,
-            -108.1
+            -110.3,
+            0,
+            -123.3
           ],
           "max": [
-            104.4,
-            666.3,
-            96.3
+            119.1,
+            703.1,
+            117.9
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 395.5706714327677,
-          "canopy_r": 110.81451007483892,
-          "height": 690
+          "canopy_y": 396.0,
+          "canopy_r": 118.0,
+          "height": 690.0
         }
       },
       {
@@ -282,36 +282,36 @@
         "meta": {
           "canopy_y": 398.32906388260915,
           "canopy_r": 97.92012768171219,
-          "height": 690
+          "height": 690.0
         }
       },
       {
         "name": "nature/tree_oak",
-        "src": "tools/blender/rs_nature_models.py",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
         "dst": "assets/models/nature/tree_oak.glb",
-        "bytes": 382120,
+        "bytes": 212592,
         "rigged": false,
         "homegrown": true,
-        "vertices": 8731,
-        "tris": 8880,
+        "vertices": 4398,
+        "tris": 5836,
         "bounds": {
           "min": [
-            -222.2,
-            -15.3,
-            -233.4
+            -229.8,
+            0,
+            -244.3
           ],
           "max": [
-            222.8,
-            589.3,
-            230.5
+            232.7,
+            622.3,
+            241.2
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "canopy_y": 392.4878290542315,
-          "canopy_r": 207.25943030565125,
-          "height": 566
+          "canopy_y": 396.0,
+          "canopy_r": 218.0,
+          "height": 595.0
         }
       },
       {
@@ -396,7 +396,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 198
+          "height": 198.0
         }
       },
       {
@@ -411,7 +411,7 @@
         "bounds": {
           "min": [
             -18.4,
-            -1,
+            -1.0,
             -15.9
           ],
           "max": [
@@ -423,7 +423,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 18
+          "height": 18.0
         }
       },
       {
@@ -438,19 +438,19 @@
         "bounds": {
           "min": [
             -57.2,
-            -4,
+            -4.0,
             -47.1
           ],
           "max": [
-            50,
-            63,
+            50.0,
+            63.0,
             48.3
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 52
+          "height": 52.0
         }
       },
       {
@@ -465,7 +465,7 @@
         "bounds": {
           "min": [
             -187.4,
-            -17,
+            -17.0,
             -122.5
           ],
           "max": [
@@ -477,7 +477,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 298
+          "height": 298.0
         }
       },
       {
@@ -493,7 +493,7 @@
           "min": [
             -77.3,
             -3.6,
-            -19
+            -19.0
           ],
           "max": [
             82.6,
@@ -504,8 +504,8 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 54,
-          "length": 144
+          "height": 54.0,
+          "length": 144.0
         }
       },
       {
@@ -532,7 +532,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 63
+          "height": 63.0
         }
       },
       {
@@ -559,7 +559,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 63
+          "height": 63.0
         }
       },
       {
@@ -573,7 +573,7 @@
         "tris": 1996,
         "bounds": {
           "min": [
-            -24,
+            -24.0,
             0.3,
             -15.4
           ],
@@ -586,7 +586,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 49
+          "height": 49.0
         }
       },
       {
@@ -613,7 +613,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 40
+          "height": 40.0
         }
       },
       {
@@ -629,7 +629,7 @@
           "min": [
             -20.3,
             -1.6,
-            -17
+            -17.0
           ],
           "max": [
             20.8,
@@ -640,7 +640,7 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 40
+          "height": 40.0
         }
       },
       {
@@ -656,18 +656,18 @@
           "min": [
             -36.7,
             -2.5,
-            -34
+            -34.0
           ],
           "max": [
             41.9,
-            120,
+            120.0,
             30.6
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 101
+          "height": 101.0
         }
       },
       {
@@ -683,18 +683,18 @@
           "min": [
             -15.5,
             -1.2,
-            -17
+            -17.0
           ],
           "max": [
             19.1,
-            21,
+            21.0,
             18.2
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 32
+          "height": 32.0
         }
       },
       {
@@ -714,14 +714,14 @@
           ],
           "max": [
             27.8,
-            32,
+            32.0,
             26.4
           ]
         },
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 46
+          "height": 46.0
         }
       },
       {
@@ -748,7 +748,265 @@
         "texture": "assets/models/nature/nature_atlas.png",
         "normalMap": "assets/models/nature/nature_normal.png",
         "meta": {
-          "height": 40
+          "height": 40.0
+        }
+      },
+      {
+        "name": "nature/tree_willow",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/tree_willow.glb",
+        "bytes": 115172,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 2278,
+        "tris": 3732,
+        "bounds": {
+          "min": [
+            -177.5,
+            0,
+            -206.5
+          ],
+          "max": [
+            215.8,
+            489.1,
+            159.5
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "canopy_y": 315.0,
+          "canopy_r": 205.0,
+          "height": 505.0
+        }
+      },
+      {
+        "name": "nature/tree_yew",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/tree_yew.glb",
+        "bytes": 270376,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 5623,
+        "tris": 7300,
+        "bounds": {
+          "min": [
+            -284.6,
+            0,
+            -238.9
+          ],
+          "max": [
+            269.6,
+            616.8,
+            262.8
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "canopy_y": 392.0,
+          "canopy_r": 222.0,
+          "height": 605.0
+        }
+      },
+      {
+        "name": "nature/tree_magic",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/tree_magic.glb",
+        "bytes": 160548,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 3279,
+        "tris": 4414,
+        "bounds": {
+          "min": [
+            -217.1,
+            0,
+            -220.9
+          ],
+          "max": [
+            249.0,
+            622.4,
+            250.4
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "canopy_y": 396.0,
+          "canopy_r": 224.0,
+          "height": 602.0
+        }
+      },
+      {
+        "name": "nature/ore_iron",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/ore_iron.glb",
+        "bytes": 42604,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 825,
+        "tris": 1120,
+        "bounds": {
+          "min": [
+            -36.5,
+            0,
+            -33.0
+          ],
+          "max": [
+            34.2,
+            56.4,
+            31.0
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "ore"
+        }
+      },
+      {
+        "name": "nature/ore_mithril",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/ore_mithril.glb",
+        "bytes": 42616,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 825,
+        "tris": 1120,
+        "bounds": {
+          "min": [
+            -38.7,
+            0,
+            -36.3
+          ],
+          "max": [
+            39.7,
+            59.6,
+            33.5
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "ore"
+        }
+      },
+      {
+        "name": "nature/ore_runite",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/ore_runite.glb",
+        "bytes": 45868,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 893,
+        "tris": 1210,
+        "bounds": {
+          "min": [
+            -36.7,
+            0,
+            -41.7
+          ],
+          "max": [
+            36.9,
+            61.2,
+            35.7
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "ore"
+        }
+      },
+      {
+        "name": "nature/herb_patch",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/herb_patch.glb",
+        "bytes": 75660,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1524,
+        "tris": 1966,
+        "bounds": {
+          "min": [
+            -36.2,
+            0,
+            -40.8
+          ],
+          "max": [
+            43.5,
+            57.4,
+            38.5
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "herb"
+        }
+      },
+      {
+        "name": "nature/fishing_pier",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/fishing_pier.glb",
+        "bytes": 57436,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1181,
+        "tris": 1216,
+        "bounds": {
+          "min": [
+            -79.2,
+            0,
+            -30.8
+          ],
+          "max": [
+            79.2,
+            105.1,
+            30.7
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "kind": "prop",
+          "footprint": [
+            160,
+            58
+          ]
+        }
+      },
+      {
+        "name": "nature/fishing_spot",
+        "src": "tools/blender/rs_nature_nodes_upgrade.py",
+        "dst": "assets/models/nature/fishing_spot.glb",
+        "bytes": 56956,
+        "rigged": false,
+        "homegrown": true,
+        "vertices": 1106,
+        "tris": 1635,
+        "bounds": {
+          "min": [
+            -29.1,
+            0,
+            -28.9
+          ],
+          "max": [
+            28.7,
+            34.4,
+            29.0
+          ]
+        },
+        "texture": "assets/models/nature/nature_atlas.png",
+        "normalMap": "assets/models/nature/nature_normal.png",
+        "meta": {
+          "kind": "node",
+          "node": "fish"
         }
       }
     ]
