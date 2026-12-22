@@ -1360,6 +1360,96 @@
       });
     }
 
+    // 9. Sealed-pocket guard: a barrel, crate or key stash can sit on open
+    // ground that is walled off from the rest of the map (e.g. the yards
+    // boxed in by Port Silverwater and Wayfarer Inn buildings). Flood-fill
+    // walkable ground from the raid spawn; any such container whose reachable
+    // surroundings never touch that area is moved to the nearest open spot
+    // that the player can actually walk to.
+    (function reseatSealedContainers() {
+      if (world.isDungeon || !world.spawn) return;
+      const STEP = 6, R = 15;
+      const cols = Math.ceil(world.w / STEP) + 1, rows = Math.ceil(world.h / STEP) + 1;
+      const free = new Uint8Array(cols * rows);
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) free[gy * cols + gx] = world.isBlocked(gx * STEP, gy * STEP, R) ? 0 : 1;
+      }
+      const reach = new Uint8Array(cols * rows);
+      const sx = Math.round(world.spawn.x / STEP), sy = Math.round(world.spawn.y / STEP);
+      let start = -1, sd = Infinity;
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+        const gx = sx + dx, gy = sy + dy;
+        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+        const i = gy * cols + gx;
+        if (!free[i]) continue;
+        const d = dx * dx + dy * dy;
+        if (d < sd) { sd = d; start = i; }
+      }
+      if (start < 0) return;
+      const qx = [start % cols], qy = [Math.floor(start / cols)];
+      reach[start] = 1;
+      let h = 0;
+      while (h < qx.length) {
+        const cx = qx[h], cy = qy[h]; h++;
+        for (let k = 0; k < 4; k++) {
+          const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0);
+          const ny = cy + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+          const j = ny * cols + nx;
+          if (reach[j] || !free[j]) continue;
+          reach[j] = 1; qx.push(nx); qy.push(ny);
+        }
+      }
+      // Reachable standing spots around a container (outside its own body).
+      function reachableAround(c, x, y) {
+        const base = (c.r || 20);
+        const col = c._collider;
+        const wasDisabled = col ? col.disabled : false;
+        if (col) col.disabled = true;
+        let found = false;
+        for (let a = 0; a < 16 && !found; a++) {
+          for (let ri = 0; ri < 3 && !found; ri++) {
+            const rr = base + 18 + ri * 9;
+            const px = x + Math.cos(a * TAU / 16) * rr, py = y + Math.sin(a * TAU / 16) * rr;
+            if (world.isBlocked(px, py, R)) continue;
+            // The standing spot must be on the same side of any wall as the
+            // container (a spot across a thin wall is not reachable from it).
+            if (world.segBlocked && world.segBlocked(x, y, px, py, true)) continue;
+            // Only trust the grid cell containing the standing spot itself; a
+            // neighbouring cell can sit on the far side of a thin wall.
+            const gx = Math.round(px / STEP), gy = Math.round(py / STEP);
+            if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+            if (reach[gy * cols + gx]) { found = true; break; }
+          }
+        }
+        if (col) col.disabled = wasDisabled;
+        return found;
+      }
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!(c.type === 'barrel' || c.type === 'cratebox' || c.type === 'keycache')) continue;
+        if (reachableAround(c, c.x, c.y)) continue;
+        let moved = false;
+        for (let d = 40; d <= 520 && !moved; d += 20) {
+          for (let a = 0; a < 24 && !moved; a++) {
+            const ang = a * TAU / 24 + d * 0.05;
+            const x = c.x + Math.cos(ang) * d, y = c.y + Math.sin(ang) * d;
+            if (!spotOk(x, y, c.type, { pad: 6, spawnPad: 130, gap: 60 })) continue;
+            if (!reachableAround(c, x, y)) continue;
+            if (c._collider) c._collider.disabled = true;
+            c.x = x; c.y = y;
+            if (c.solid) {
+              const col = { x: x, y: y, w: c.w, h: c.h, br: Math.hypot(c.w, c.h) / 2, container: c };
+              if (world._addCollider) world._addCollider(col);
+              else world.colliders.push(col);
+              c._collider = col;
+            }
+            moved = true;
+          }
+        }
+      }
+    })();
+
     return list;
   }
 

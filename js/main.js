@@ -172,6 +172,37 @@
     RS.UI.updateTitleCareer();
   }
 
+  // Nearest walkable spot to (x, y) found by scanning outward in rings.
+  // A candidate must be clear at radius `r` and have breathing room (not a
+  // one-cell crack), so the player can always walk away from it.
+  function findClearSpawn(world, x, y, r) {
+    function open(px, py) {
+      if (world.isBlocked(px, py, r)) return false;
+      let free = 0;
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        if (!world.isBlocked(px + Math.cos(a) * 30, py + Math.sin(a) * 30, 15)) free++;
+      }
+      return free >= 3;
+    }
+    for (let ring = 24; ring <= 960; ring += 24) {
+      const steps = Math.max(12, Math.round(ring / 12));
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2;
+        const px = x + Math.cos(a) * ring, py = y + Math.sin(a) * ring;
+        if (open(px, py)) return { x: px, y: py };
+      }
+    }
+    for (let ring = 24; ring <= 960; ring += 24) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const px = x + Math.cos(a) * ring, py = y + Math.sin(a) * ring;
+        if (!world.isBlocked(px, py, 15)) return { x: px, y: py };
+      }
+    }
+    return { x: x, y: y };
+  }
+
   function deploy(opts) {
     if (state.screen === 'raid') return false;
     RS.Audio.unlock();
@@ -219,6 +250,17 @@
     world = RS.World.generate(seed, region, modifier, worldOpts || undefined);
     overworld = world;
     if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
+    // Never drop the player (or the Haven Teleport tab, which lands on
+    // world.spawn) inside a solid prop: if the chosen drop point is blocked,
+    // ring-search outward for the nearest clear, open standing spot.
+    // Checked after Scene3D.setWorld because the 3D hub props (e.g. the
+    // fountain placed at the Mirebog Watchpost centre, which is the
+    // ws_reliquary drop point) only register their colliders there.
+    if (world && world.spawn && world.isBlocked && world.isBlocked(world.spawn.x, world.spawn.y, 22)) {
+      const safe = findClearSpawn(world, world.spawn.x, world.spawn.y, 22);
+      world.spawn.x = safe.x;
+      world.spawn.y = safe.y;
+    }
     player = new RS.Player(world.spawn.x, world.spawn.y, {
       weapon: plan.weaponDef,
       armor: plan.armorDef,
