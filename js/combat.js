@@ -1449,6 +1449,7 @@
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
+    if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.type, this);
     const _killBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.x, this.y) : null;
     if (RS.Collection && RS.Collection.onEnemyKill) RS.Collection.onEnemyKill(this, _killBiome ? _killBiome.id : null);
     if (this.def && this.def.boss) {

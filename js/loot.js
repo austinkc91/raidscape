@@ -82,7 +82,7 @@
   const TABLES = {
     1: [
       ['coins', 24], ['scrap_metal', 28], ['wiring', 20], ['ore', 11], ['biogel', 11],
-      ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['mana_potion', 7],
+      ['bandage', 9], ['rune_fire', 8], ['rune_frost', 7], ['rune_nature', 4.5], ['mana_potion', 7],
       ['ether', 8], ['circuit', 4], ['medkit', 3], ['scimitar', 2.5],
       // bronze & starter-grade gear (immediately wearable at Lv 1)
       ['bronze_helm', 2.6], ['bronze_platebody', 2.4], ['bronze_platelegs', 2.4], ['bronze_shield', 2.4],
@@ -96,7 +96,7 @@
     ],
     2: [
       ['coins', 16], ['wiring', 14], ['ore', 13], ['ether', 12], ['scrap_metal', 9], ['biogel', 7],
-      ['circuit', 11], ['coolant', 6], ['rune_storm', 6], ['mana_potion', 8], ['greater_mana', 4],
+      ['circuit', 11], ['coolant', 6], ['rune_storm', 6], ['rune_nature', 5.5], ['mana_potion', 8], ['greater_mana', 4],
       ['bandage', 8], ['medkit', 9], ['stim', 3],
       ['vest', 4], ['rig', 2], ['wand', 3], ['sword', 3], ['scimitar', 2.4], ['shortbow', 2.6], ['orb', 2],
       // iron gear (Lv 3 — core early-mid progression)
@@ -111,7 +111,7 @@
     ],
     3: [
       ['coins', 12], ['circuit', 16], ['coolant', 14], ['rare_core', 12], ['ether', 6],
-      ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5],
+      ['stim', 9], ['medkit', 8], ['greater_mana', 6], ['rune_void', 4], ['rune_storm', 5], ['rune_nature', 5],
       ['plates', 3], ['exo', 1.5], ['titan', 0.5],
       ['staff', 3.4], ['tome', 2], ['axe', 2], ['mace', 2], ['longbow', 2], ['wand_glacial', 2.0], ['orb_thunder', 1.6], ['bandage', 5],
       // steel (Lv 6) & mithril (Lv 12) core mid-zone gear
@@ -129,7 +129,7 @@
       ['silverwood_coif', 0.25], ['silverwood_bracers', 0.25],
     ],
     4: [
-      ['coins', 9], ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6],
+      ['coins', 9], ['rare_core', 14], ['void_core', 6], ['rune_void', 8], ['rune_storm', 6], ['rune_nature', 4.5],
       ['greater_mana', 8], ['stim', 6], ['coolant', 8], ['circuit', 8],
       ['exo', 3], ['titan', 1.6], ['plates', 3],
       ['staff_inferno', 2.4], ['staff_void', 1.5], ['staff_tempest', 1.6], ['tome_ruin', 2], ['stormbow', 2],
@@ -4651,6 +4651,9 @@
   };
 
   RS.Loot = {
+    TABLES,
+    BOSS_GEAR_TABLE,
+    BOSS_CORE_TABLE,
     CONTAINER_TYPES,
     NODE_TYPES,
     PACK_SLOTS,

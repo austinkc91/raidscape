@@ -362,7 +362,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'bestiary' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -742,6 +742,10 @@
     h += '<div class="gc-now">' + (curDef ? 'Worn: <em>' + curDef.name + '</em>' : 'Slot is empty') + '</div>';
     h += compareRowsHtml(cmp, false);
     h += setNotesHtml(cmp, false);
+    if (RS.Alchemy && RS.Alchemy.alchValue) {
+      const av = RS.Alchemy.alchValue(def);
+      if (av > 0) h += '<div class="gc-alch">High Alch: <strong>' + Items.fmtValue(av) + '</strong> (1 Nature Rune)</div>';
+    }
     return h;
   }
 
@@ -1057,10 +1061,11 @@
       el.detailCompare.classList.toggle('hidden', !ch);
     }
 
+    const alchVal = (RS.Alchemy && RS.Alchemy.alchValue) ? RS.Alchemy.alchValue(def) : 0;
     el.detailMeta.innerHTML =
       '<span>In bank <strong>×' + count + '</strong></span>' +
       '<span>Value <strong>' + Items.fmtValue(eff.value) + '</strong> each</span>' +
-      '<span>Total <strong>' + Items.fmtValue(eff.value * count) + '</strong></span>' +
+      (alchVal > 0 ? '<span class="dm-alch">High Alch <strong>' + Items.fmtValue(alchVal) + '</strong></span>' : '<span>Total <strong>' + Items.fmtValue(eff.value * count) + '</strong></span>') +
       '<span>Weight <strong>' + Items.fmtWeight(def.weight) + '</strong></span>';
 
     const salvPrev = (RS.Crafting && RS.Crafting.isSalvageable && RS.Crafting.isSalvageable(def))
@@ -1120,6 +1125,17 @@
     if (RS.Crafting && RS.Crafting.isTemperable && RS.Crafting.isTemperable(def) && tLv < 3) {
       ah += '<button class="btn btn-forge btn-sm" type="button" data-detail-act="open-forge" data-item="' + def.id + '">Temper +' + (tLv + 1) + ' at Forge</button>';
     }
+    if (RS.Alchemy && RS.Alchemy.checkAlchHome && alchVal > 0) {
+      const chk = RS.Alchemy.checkAlchHome(def.id);
+      ah += '<button class="btn btn-alch btn-sm" type="button" data-detail-act="high-alch" data-item="' + def.id + '"' + (chk.ok ? '' : ' disabled title="' + chk.reason + '"') + '>High Alch (+' + Items.fmtValue(alchVal) + ')</button>';
+      if (chk.ok && chk.maxCasts > 1) {
+        const batchN = Math.min(5, chk.maxCasts);
+        ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="high-alch-batch" data-item="' + def.id + '">Alch ×' + batchN + '</button>';
+      }
+    }
+    if (RS.Alchemy && RS.Alchemy.openItemWiki) {
+      ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="open-wiki" data-item="' + def.id + '">Wiki / Drops</button>';
+    }
     ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="close-detail" data-item="' + def.id + '">Close</button>';
     el.detailActions.innerHTML = ah;
     if (RS.Sockets && RS.Sockets.renderDetailExtra) RS.Sockets.renderDetailExtra(def, el.detail);
@@ -1161,6 +1177,24 @@
       if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.click();
       const prefix = 'Salvaged ' + (res.def ? res.def.name : id) + (res.salvagedCount > 1 ? ' ×' + res.salvagedCount : '');
       showCampToast(fmtSalvageToast(prefix, res), 'ok');
+      renderAll();
+      if (RS.Save.stashCount(id) > 0) openDetail(id);
+      else closeDetail();
+      return;
+    }
+    if (act === 'open-wiki') {
+      if (RS.Alchemy && RS.Alchemy.openItemWiki) RS.Alchemy.openItemWiki(id);
+      return;
+    }
+    if (act === 'high-alch' || act === 'high-alch-batch') {
+      if (!RS.Alchemy || !RS.Alchemy.castHomeAlch) return;
+      const res = RS.Alchemy.castHomeAlch(id, act === 'high-alch-batch' ? 5 : 1);
+      if (!res.ok) {
+        RS.Audio.deny();
+        showCampToast(res.msg || 'Cannot High Alch', 'warn');
+        return;
+      }
+      showCampToast('High Alched ' + res.itemName + (res.count > 1 ? ' ×' + res.count : '') + ' → +' + Items.fmtValue(res.coins) + ' (+' + res.xp + ' Magic XP)', 'ok');
       renderAll();
       if (RS.Save.stashCount(id) > 0) openDetail(id);
       else closeDetail();
@@ -2346,6 +2380,7 @@
     renderStash();
     renderSkills();
     renderBossLog();
+    if (RS.Alchemy && RS.Alchemy.renderHomePanel) RS.Alchemy.renderHomePanel();
     renderLogAndMarket();
     if (RS.Followers && RS.Followers.renderHomePanel) RS.Followers.renderHomePanel();
     renderCraft();
@@ -2389,6 +2424,12 @@
     if (el.craftToast) { el.craftToast.classList.add('hidden'); el.craftToast.classList.remove('out'); }
   }
 
+  function openBestiaryItem() {
+    state.selected = null;
+    hideDetail();
+    setTab('bestiary');
+  }
+
   RS.Home = {
     init,
     show,
@@ -2398,6 +2439,7 @@
     refresh: renderAll,
     openDetail,
     isOpen,
+    openBestiaryItem: openBestiaryItem,
     onDeploy: null,
     onTitle: null,
     state,

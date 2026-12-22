@@ -126,6 +126,7 @@
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
+      bestiary: {},
       collectionLog: { discovered: {}, cats: {} },
       pets: { unlocked: {}, active: null },
       diaries: { progress: {}, claimed: {} },
@@ -754,6 +755,23 @@
       }
     }
 
+    // Per-monster bestiary kill counts (backwards-compatible; seeds from bossLog).
+    const bst = raw.bestiary && typeof raw.bestiary === 'object' && !Array.isArray(raw.bestiary) ? raw.bestiary : null;
+    if (bst) {
+      const mKeys = Object.keys(bst);
+      for (let i = 0; i < mKeys.length; i++) {
+        const mk = mKeys[i];
+        const entry = bst[mk];
+        if (typeof mk !== 'string' || !mk || mk.length >= 64 || !entry || typeof entry !== 'object') continue;
+        const kills = Math.max(0, Math.floor(Number(entry.kills) || 0));
+        out.bestiary[mk] = {
+          kills: kills,
+          firstKillAt: typeof entry.firstKillAt === 'number' && isFinite(entry.firstKillAt) ? entry.firstKillAt : null,
+          lastKillAt: typeof entry.lastKillAt === 'number' && isFinite(entry.lastKillAt) ? entry.lastKillAt : null,
+        };
+      }
+    }
+
     // Collection Log (backwards-compatible + backfill from stash & bossLog).
     const cl = raw.collectionLog && typeof raw.collectionLog === 'object' ? raw.collectionLog : null;
     if (cl) {
@@ -791,6 +809,15 @@
     const blKeys = Object.keys(out.bossLog);
     for (let i = 0; i < blKeys.length; i++) {
       const bk = blKeys[i];
+      const be = out.bossLog[bk];
+      if (!be || !be.kills) continue;
+      if (!out.bestiary[bk] || out.bestiary[bk].kills < be.kills) {
+        out.bestiary[bk] = {
+          kills: be.kills,
+          firstKillAt: be.firstKillAt || null,
+          lastKillAt: be.lastKillAt || null,
+        };
+      }
       const dr = (out.bossLog[bk] && out.bossLog[bk].drops) || {};
       const dk = Object.keys(dr);
       for (let j = 0; j < dk.length; j++) {
@@ -1610,6 +1637,39 @@
     return total;
   }
 
+  function ensureBestiaryEntry(monsterId) {
+    if (!data.bestiary || typeof data.bestiary !== 'object') data.bestiary = {};
+    let e = data.bestiary[monsterId];
+    if (!e || typeof e !== 'object') {
+      e = { kills: 0, firstKillAt: null, lastKillAt: null };
+      data.bestiary[monsterId] = e;
+    }
+    return e;
+  }
+
+  function recordBestiaryKill(monsterId) {
+    if (typeof monsterId !== 'string' || !monsterId) return 0;
+    const e = ensureBestiaryEntry(monsterId);
+    e.kills = (e.kills || 0) + 1;
+    const now = Date.now();
+    if (!e.firstKillAt) e.firstKillAt = now;
+    e.lastKillAt = now;
+    save();
+    return e.kills;
+  }
+
+  function getBestiary() {
+    if (!data.bestiary || typeof data.bestiary !== 'object') data.bestiary = {};
+    return data.bestiary;
+  }
+
+  function getBestiaryStats(monsterId) {
+    const b = getBestiary();
+    const e = b[monsterId];
+    if (!e) return { kills: 0, firstKillAt: null, lastKillAt: null };
+    return { kills: e.kills || 0, firstKillAt: e.firstKillAt || null, lastKillAt: e.lastKillAt || null };
+  }
+
   // --------------------------------------------------- enchantments & blueprints
   function getEnchantLevel(itemId) {
     if (!itemId || !data.enchantments) return 0;
@@ -2028,6 +2088,9 @@
     autoEquip,
     prepareDeploy,
     get data() { return data; },
+    recordBestiaryKill,
+    getBestiary,
+    getBestiaryStats,
     STARTER_STASH,
   };
 })();

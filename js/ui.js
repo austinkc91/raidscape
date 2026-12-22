@@ -376,6 +376,12 @@
             RS.Audio.deny();
             showFloatMsg((res && res.msg) || 'Cannot equip');
           }
+        } else if (act === 'alch' && currentLoot && menuIndex >= 0 && RS.Alchemy && RS.Alchemy.castRaidAlch) {
+          const res = RS.Alchemy.castRaidAlch(currentLoot, menuIndex);
+          if (!res.ok) {
+            RS.Audio.deny();
+            showFloatMsg(res.msg || 'Cannot High Alch');
+          }
         }
         closeItemMenu();
       });
@@ -481,6 +487,11 @@
       const reason = !okReq && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : 'Equip from pack';
       html += '<button type="button" class="im-opt' + (okReq ? '' : ' im-locked') + '" data-im="equip" title="' + escHtml(reason) + '"><span class="im-ico">' +
         RS.Icons.svg(okReq ? EQ.slotIcon(gearSlot) : 'lock') + '</span>' + (okReq ? ('Equip ' + EQ.slotLabel(gearSlot)) : ('Locked (' + (badge || 'Req') + ')')) + '</button>';
+    }
+    if (def && RS.Alchemy && RS.Alchemy.checkAlchRaid && RS.Alchemy.alchValue(def) > 0) {
+      const aChk = RS.Alchemy.checkAlchRaid(currentLoot, idx);
+      html += '<button type="button" class="im-opt' + (aChk.ok ? ' im-alch' : ' im-locked') + '" data-im="alch" title="' + escHtml(aChk.ok ? ('Transmute for +' + aChk.val + ' gp (1 Nature Rune)') : aChk.reason) + '"><span class="im-ico">' +
+        RS.Icons.svg('coin') + '</span>' + (aChk.ok ? ('High Alch (+' + aChk.val + ' gp)') : ('Alch (' + escHtml(aChk.reason) + ')')) + '</button>';
     }
     html += '<button type="button" class="im-opt" data-im="drop"><span class="im-ico">' +
       RS.Icons.svg('drop') + '</span>Drop</button>';
@@ -2382,7 +2393,8 @@
         const reqLocked = !!(EQ && EQ.slotOf(def) && !EQ.meetsReq(def, RS.Skills.level));
         const lockBadge = reqLocked && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
         const lockReason = reqLocked && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
-        const tip = name + (st.count > 1 ? ' × ' + st.count : '') + (reqLocked && lockReason ? ' — ' + lockReason : '');
+        const av = (RS.Alchemy && RS.Alchemy.alchValue) ? RS.Alchemy.alchValue(def) : 0;
+        const tip = name + (st.count > 1 ? ' × ' + st.count : '') + (av > 0 ? ' · High Alch ' + av + ' gp' : '') + (reqLocked && lockReason ? ' — ' + lockReason : '');
         const gcat = RS.Items.bankCategory ? RS.Items.bankCategory(def) : (def.cat || 'material');
         html += '<div class="inv-slot filled r-' + rar + (reqLocked ? ' req-lock' : '') + '" data-idx="' + i + '" data-cat="' + gcat + '" title="' + escHtml(tip) + '" role="gridcell">' +
           '<span class="inv-ico">' + RS.Items.icon(st.id) + '</span>' +

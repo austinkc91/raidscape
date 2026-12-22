@@ -1472,10 +1472,21 @@ kbd{
   .base[data-tab] #panel-bosses,
   .base[data-tab] #panel-log,
   .base[data-tab] #panel-market{display:none}
+
+  .base[data-tab] #panel-bestiary{display:none}
+  .base[data-tab] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-loadout,
   .base[data-tab="bosses"] #panel-stash,
   .base[data-tab="bosses"] #panel-craft,
   .base[data-tab="bosses"] #panel-skills,
+  .base[data-tab="bosses"] #panel-bestiary{display:none}
+  .base[data-tab="bosses"] #panel-bosses{display:flex;grid-column:1 / -1}
+  .base[data-tab="bestiary"] #panel-loadout,
+  .base[data-tab="bestiary"] #panel-stash,
+  .base[data-tab="bestiary"] #panel-craft,
+  .base[data-tab="bestiary"] #panel-skills,
+  .base[data-tab="bestiary"] #panel-bosses{display:none}
+  .base[data-tab="bestiary"] #panel-bestiary{display:flex;grid-column:1 / -1}
   .base[data-tab="bosses"] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-bosses{display:flex;grid-column:1 / -1}
   .base[data-tab="log"] #panel-loadout,
@@ -1516,9 +1527,22 @@ kbd{
   .base[data-tab="skills"] #panel-bosses,
   .base[data-tab="skills"] #panel-log,
   .base[data-tab="skills"] #panel-market{display:none}
+
+  .base[data-tab="skills"] #panel-bosses{display:none}
+  .base[data-tab="loadout"] #panel-bestiary,
+  .base[data-tab="stash"] #panel-bestiary,
+  .base[data-tab="craft"] #panel-bestiary,
+  .base[data-tab="skills"] #panel-bestiary,
+  .base[data-tab="bosses"] #panel-bestiary{display:none}
   .base[data-tab="bosses"] #panel-loadout,
   .base[data-tab="bosses"] #panel-stash,
   .base[data-tab="bosses"] #panel-craft,
+  .base[data-tab="bosses"] #panel-skills{display:none}
+  .base[data-tab="bestiary"] #panel-loadout,
+  .base[data-tab="bestiary"] #panel-stash,
+  .base[data-tab="bestiary"] #panel-craft,
+  .base[data-tab="bestiary"] #panel-skills,
+  .base[data-tab="bestiary"] #panel-bosses{display:none}
   .base[data-tab="bosses"] #panel-skills,
   .base[data-tab="bosses"] #panel-log,
   .base[data-tab="bosses"] #panel-market{display:none}
@@ -5582,6 +5606,136 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 }
 
 
+
+/* ---------- High Alchemy & In-Game Bestiary / Wiki ---------- */
+.btn-alch{background:linear-gradient(180deg,#5b4618,#3d2e0e);border:1px solid rgba(255,209,102,.55);color:#ffe28a}
+.btn-alch:hover:not(:disabled){background:linear-gradient(180deg,#6e551e,#4b3812);border-color:#ffd166}
+.btn-alch:disabled{opacity:.48;cursor:not-allowed}
+.lr-btn.alch{background:rgba(255,209,102,.18);border-color:rgba(255,209,102,.5);color:#ffe28a}
+.lr-btn.alch:hover:not(:disabled){background:rgba(255,209,102,.28)}
+.im-opt.im-alch{color:#ffe28a}
+.gc-alch{margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,209,102,.18);font-size:11px;color:#d6c69c}
+.gc-alch strong,.dm-alch strong,.alch-gold{color:#ffd166}
+.alch-pos{color:#7ff0b8}
+.alch-neg{color:#ff9aa8}
+
+.bestiary-body{display:flex;flex-direction:column;gap:10px;padding:10px 12px 18px}
+.alch-banner{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:linear-gradient(90deg,rgba(28,54,38,.78),rgba(44,36,18,.78));border:1px solid rgba(110,231,168,.28)}
+.alch-banner-ico{width:30px;height:30px;flex:none}
+.alch-banner-ico svg{width:30px;height:30px;display:block}
+.alch-banner-info{flex:1;min-width:0}
+.alch-banner-title{font-size:12px;font-weight:800;letter-spacing:.06em;color:#ffe28a;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.alch-req{font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px}
+.alch-req.ok{color:#7ff0b8;background:rgba(109,255,179,.14);border:1px solid rgba(109,255,179,.32)}
+.alch-req.lock{color:#ff9aa8;background:rgba(255,100,120,.14);border:1px solid rgba(255,100,120,.3)}
+.alch-banner-sub{font-size:11px;color:#cfc4a8;line-height:1.35;margin-top:2px}
+.alch-banner-nats{text-align:right;flex:none;background:rgba(15,18,16,.65);border:1px solid rgba(110,231,168,.25);border-radius:7px;padding:4px 9px}
+.alch-banner-nats span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#9cc9b0}
+.alch-banner-nats strong{font-size:13px;color:#7ff0b8}
+
+.bst-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bst-modes{display:flex;gap:4px;flex:none}
+.bst-mode-btn{background:rgba(24,22,18,.85);border:1px solid rgba(255,220,140,.2);color:#c8bc9e;font-size:11px;font-weight:700;letter-spacing:.06em;padding:6px 10px;border-radius:7px;cursor:pointer}
+.bst-mode-btn.active{background:rgba(255,209,102,.18);border-color:rgba(255,209,102,.55);color:#fff2cc}
+.bst-mode-btn small{opacity:.8;margin-left:3px}
+.bst-search{flex:1;min-width:160px;background:rgba(14,13,11,.85);border:1px solid rgba(255,220,140,.2);border-radius:7px;color:#f3ebd6;font-size:12px;padding:6px 10px;outline:none}
+.bst-search:focus{border-color:rgba(255,209,102,.55)}
+
+.bst-filters{display:flex;gap:5px;flex-wrap:wrap}
+.bst-flt{background:rgba(20,18,15,.75);border:1px solid rgba(255,220,140,.16);color:#b8ab8e;font-size:11px;font-weight:600;padding:4px 9px;border-radius:6px;cursor:pointer}
+.bst-flt.active{background:rgba(255,209,102,.16);border-color:rgba(255,209,102,.48);color:#ffe7a8}
+
+.bst-mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
+.bst-mcard{text-align:left;background:rgba(22,20,16,.86);border:1px solid rgba(255,220,140,.18);border-left:3px solid #9e9176;border-radius:9px;padding:9px 10px;color:#efe6cf;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.bst-mcard:hover{border-color:rgba(255,209,102,.5);background:rgba(32,28,21,.92)}
+.bst-mcard.seen{border-left-color:#7ff0b8}
+.bst-mcard.studied{border-left-color:#ffd166}
+.bst-mcard.boss{border-left-color:#ffb056}
+.bst-mcard.raid-boss{border-left-color:#c988ff}
+.bst-mcard.locked{opacity:.76}
+.bst-mc-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:#b8ab8e;text-transform:uppercase;letter-spacing:.05em}
+.bst-mc-badge{font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.06);color:#cfc4a8}
+.bst-mcard.seen .bst-mc-badge{color:#7ff0b8;background:rgba(109,255,179,.12)}
+.bst-mcard.studied .bst-mc-badge{color:#ffd166;background:rgba(255,209,102,.14)}
+.bst-mc-name{font-size:13px;font-weight:700;color:#fff4d6}
+.bst-mc-loc{font-size:11px;color:#a89c82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bst-mc-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#c8bc9e;margin-top:2px;padding-top:4px;border-top:1px solid rgba(255,220,140,.1)}
+.bst-mc-weak{color:#7ff0b8;font-weight:600}
+
+.bst-detail{display:flex;flex-direction:column;gap:9px}
+.bst-back{align-self:flex-start}
+.bst-dhead,.bst-ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(24,21,16,.9);border:1px solid rgba(255,220,140,.22)}
+.bst-dhead.boss{border-left:4px solid #ffb056}
+.bst-dhead.raid-boss{border-left:4px solid #c988ff}
+.bst-ihead{justify-content:flex-start}
+.bst-iico{width:38px;height:38px;flex:none}
+.bst-iico svg{width:38px;height:38px;display:block}
+.bst-dkicker{font-size:10px;font-weight:700;letter-spacing:.08em;color:#b8ab8e}
+.bst-dname{margin:2px 0;font-size:16px;color:#fff5d6}
+.bst-dbiomes{font-size:11px;color:#b8ab8e}
+.bst-dkc{text-align:center;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.32);border-radius:7px;padding:4px 10px}
+.bst-dkc span{display:block;font-size:9px;color:#d6c69c;letter-spacing:.08em}
+.bst-dkc strong{font-size:15px;color:#ffe494}
+.bst-lore{margin:0;font-size:12px;color:#d4c9af;line-height:1.45;font-style:italic}
+
+.bst-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
+.bst-stat{background:rgba(16,15,12,.85);border:1px solid rgba(255,220,140,.14);border-radius:7px;padding:6px 8px}
+.bst-stat span{display:block;font-size:10px;color:#a89c82;text-transform:uppercase;letter-spacing:.05em}
+.bst-stat strong{font-size:13px;color:#f5edd8}
+
+.bst-affinities{display:flex;flex-direction:column;gap:5px}
+.bst-aff-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bst-aff-lbl{font-size:10px;font-weight:800;letter-spacing:.07em;color:#b8ab8e;min-width:56px}
+.bst-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px}
+.bst-pill.weak{color:#7ff0b8;background:rgba(109,255,179,.12);border:1px solid rgba(109,255,179,.3)}
+.bst-pill.resist{color:#ff9aa8;background:rgba(255,100,120,.12);border:1px solid rgba(255,100,120,.28)}
+.bst-pill.chest{color:#ffd166;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.28)}
+.bst-pill.craft{color:#9ad4ff;background:rgba(120,190,255,.12);border:1px solid rgba(120,190,255,.28)}
+.bst-tip{font-size:11.5px;color:#dfd4b8;background:rgba(255,209,102,.08);border:1px solid rgba(255,209,102,.2);border-radius:7px;padding:7px 10px}
+.bst-locked-box{text-align:center;padding:18px 14px;background:rgba(18,16,13,.85);border:1px dashed rgba(255,220,140,.25);border-radius:10px;color:#cfc4a8;font-size:12px}
+.bst-locked-title{font-size:12px;font-weight:800;letter-spacing:.08em;color:#ffd166;margin-bottom:6px}
+.bst-locked-loc{margin-top:8px;font-size:11px;color:#a89c82}
+
+.bst-sec-head{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#b8ab8e;padding:4px 2px;border-bottom:1px solid rgba(255,220,140,.14)}
+.bst-drops{display:flex;flex-direction:column;gap:5px}
+.bst-drop-row{width:100%;text-align:left;display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:8px;background:rgba(18,16,13,.82);border:1px solid rgba(255,220,140,.14);color:#efe6cf;cursor:pointer}
+.bst-drop-row:hover:not(.locked){border-color:rgba(255,209,102,.45);background:rgba(30,26,20,.92)}
+.bst-drop-row.locked{cursor:default;opacity:.55}
+.bst-drop-row.unseen-src{opacity:.82}
+.bst-drop-ico{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#8c8068}
+.bst-drop-ico svg{width:26px;height:26px;display:block}
+.bst-drop-info{flex:1;min-width:0}
+.bst-drop-name{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bst-drop-sub{font-size:10.5px;color:#a89c82}
+.bst-drop-odds{text-align:right;flex:none}
+.bst-drop-odds strong{display:block;font-size:12px;color:#ffe494}
+.bst-drop-odds span{font-size:10px;color:#a89c82}
+.bst-uniq{font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,209,102,.18);color:#ffd166;margin-left:4px;vertical-align:middle}
+.bst-mtag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.08);color:#c8bc9e;margin-left:4px}
+.bst-item-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:5px}
+.bst-is-row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;padding:4px 8px;background:rgba(16,15,12,.7);border-radius:5px}
+.bst-is-row span{color:#a89c82}
+.bst-is-row strong{color:#f2ead5}
+.bst-other-srcs{display:flex;flex-wrap:wrap;gap:6px}
+.bst-empty-sub{font-size:12px;color:#9b8f77;padding:10px 4px;text-align:center}
+
+.bestiary-modal-card{width:min(760px,94vw);height:min(86vh,680px);background:rgba(18,16,13,.96);border:1px solid rgba(255,209,102,.32);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.75)}
+.bestiary-modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(255,220,140,.16);background:rgba(28,24,18,.95)}
+.bestiary-modal-head h3{margin:0;font-size:15px;letter-spacing:.08em;color:#ffe494}
+.bestiary-modal-head p{margin:2px 0 0;font-size:11px;color:#b8ab8e}
+.bestiary-modal-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+@media (max-height:500px){
+  .bestiary-modal-card{width:min(96vw,740px);height:92vh;border-radius:10px}
+  .bestiary-modal-head{padding:7px 10px}
+  .bestiary-body{padding:7px 9px 14px;gap:7px}
+  .alch-banner{padding:6px 9px;gap:8px}
+  .alch-banner-sub{font-size:10px}
+  .bst-mgrid{grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px}
+  .bst-mcard{padding:7px 8px}
+}
+
+
 /* ---------- Step 26: Enchanting Altar, Blueprints, Milestones & Skillcape Emote ---------- */
 .enchant-panel{position:relative}
 .enchant-subtabs{display:flex;flex-wrap:wrap;gap:5px}
@@ -6834,3 +6988,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .lv-atlas-bar{padding:4px 8px;gap:4px}
   .lv-atlas-btn{min-height:24px;padding:3px 7px;font-size:9.5px}
 }
+
+.base[data-tab="followers"] #panel-bestiary,.base[data-tab="bestiary"] #panel-followers{display:none!important}
+
+.base[data-tab="log"] #panel-bestiary,.base[data-tab="market"] #panel-bestiary,.base[data-tab="bestiary"] #panel-log,.base[data-tab="bestiary"] #panel-market{display:none!important}
