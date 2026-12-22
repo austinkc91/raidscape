@@ -1489,13 +1489,13 @@
   //   ruins     sunlit mossy green turf with weathered moss and stone flecks
   //   shore     warm golden sand with grassy sea-green accents
   const BIOME_LOOK = {
-    pines:     { off: 6,   amp: 17, micro: 7,  dirt: '#b17a3f', colors: ['#3c9a32', '#4cb241', '#358f2c', '#6ac24d'] },
-    highlands: { off: 10,  amp: 46, micro: 10, dirt: '#9c9482', colors: ['#6a9f46', '#7aa94c', '#5a933b', '#8dbb5f'] },
-    mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#7c7042', colors: ['#4c8a3e', '#5a9742', '#4b8236', '#6ea24b'] },
-    ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#a98c5c', colors: ['#5a9e40', '#6bab50', '#4c9238', '#84ba60'] },
-    shore:     { off: -5,  amp: 6,  micro: 3,  dirt: '#b08c55', colors: ['#b8955a', '#c4a263', '#d1ad6c', '#a9a062'] }
+    pines:     { off: 6,   amp: 19, micro: 7,  dirt: '#8e6234', colors: ['#2b7f2c', '#369436', '#226d26', '#4aa33f'] },
+    highlands: { off: 12,  amp: 48, micro: 10, dirt: '#989a9c', colors: ['#6b8d69', '#7d9e7c', '#5a7a62', '#a4b8b0'] },
+    mirebog:   { off: -22, amp: 6,  micro: 3,  dirt: '#5e5636', colors: ['#3e6e40', '#4b7b46', '#335d38', '#5c844c'] },
+    ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#b89458', colors: ['#6aa840', '#84bb4c', '#5c9a38', '#9ec756'] },
+    shore:     { off: -5,  amp: 6,  micro: 3,  dirt: '#c29d60', colors: ['#c8a666', '#d6b674', '#e0c282', '#b6a868'] }
   };
-  const BIOME_BLEND = 650;
+  const BIOME_BLEND = 520;
   const BIOME_IDS = ['pines', 'highlands', 'mirebog', 'ruins', 'shore'];
   const BIOME_PARAMS = BIOME_IDS.map(function (id) { return BIOME_LOOK[id]; });
 
@@ -13614,7 +13614,18 @@
     'mountains/pass_arch': 'mountains/pass_arch.glb',
     'mountains/pass_cairn': 'mountains/pass_cairn.glb',
     'mountains/ore_ledge': 'mountains/ore_ledge.glb',
-    'mountains/plateau_ledge': 'mountains/plateau_ledge.glb'
+    'mountains/plateau_ledge': 'mountains/plateau_ledge.glb',
+    // 10f5 home-grown AAA landmarks (landmarks/landmark_atlas.png + landmark_normal.png).
+    'landmarks/windmill':            'landmarks/windmill.glb',
+    'landmarks/standing_stones':     'landmarks/standing_stones.glb',
+    'landmarks/toll_gate':           'landmarks/toll_gate.glb',
+    'landmarks/graveyard_headstone': 'landmarks/graveyard_headstone.glb',
+    'landmarks/iron_fence':          'landmarks/iron_fence.glb',
+    'landmarks/waterfall_ledge':     'landmarks/waterfall_ledge.glb',
+    'landmarks/signpost_dir':        'landmarks/signpost_dir.glb',
+    'landmarks/scarecrow':           'landmarks/scarecrow.glb',
+    'landmarks/milestone':           'landmarks/milestone.glb',
+    'landmarks/roadside_shrine':     'landmarks/roadside_shrine.glb'
   };
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
@@ -13754,7 +13765,17 @@
     'mountains/pass_arch':           { model: 'mountains/pass_arch' },
     'mountains/pass_cairn':          { model: 'mountains/pass_cairn' },
     'mountains/ore_ledge':           { model: 'mountains/ore_ledge' },
-    'mountains/plateau_ledge':       { model: 'mountains/plateau_ledge' }
+    'mountains/plateau_ledge':       { model: 'mountains/plateau_ledge' },
+    'landmarks/windmill':            { model: 'landmarks/windmill',            fallback: null },
+    'landmarks/standing_stones':     { model: 'landmarks/standing_stones',     fallback: null },
+    'landmarks/toll_gate':           { model: 'landmarks/toll_gate',           fallback: null },
+    'landmarks/graveyard_headstone': { model: 'landmarks/graveyard_headstone', fallback: null },
+    'landmarks/iron_fence':          { model: 'landmarks/iron_fence',          fallback: null },
+    'landmarks/waterfall_ledge':     { model: 'landmarks/waterfall_ledge',     fallback: null },
+    'landmarks/signpost_dir':        { model: 'landmarks/signpost_dir',        fallback: null },
+    'landmarks/scarecrow':           { model: 'landmarks/scarecrow',           fallback: null },
+    'landmarks/milestone':           { model: 'landmarks/milestone',           fallback: null },
+    'landmarks/roadside_shrine':     { model: 'landmarks/roadside_shrine',     fallback: null }
   };
 
   // Container dyn meshes -> home-grown container models (props/* keep their
@@ -14154,7 +14175,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;
