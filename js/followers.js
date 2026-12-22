@@ -1683,7 +1683,7 @@
       cards.push(
         '<article class="fol-card' + (isActive ? ' active' : '') + (e.fallen ? ' fallen' : '') + (!e.unlocked ? ' locked' : '') + '">' +
           '<div class="fol-card-head">' +
-            '<span class="fol-swatch" style="background:' + def.color + ';border-color:' + def.accent + '"></span>' +
+            '<span class="fol-swatch" style="color:' + (def.accent || '#ffd87a') + ';background:color-mix(in srgb,' + (def.color || '#6b5b43') + ' 55%,#120e0a);border-color:' + def.accent + '" aria-hidden="true">' + folIconSvg(def) + '</span>' +
             '<div class="fol-title-col">' +
               '<div class="fol-name-row"><strong>' + def.name + '</strong>' + headBadge + '</div>' +
               '<div class="fol-sub">' + def.title + ' · ' + def.role + (e.unlocked ? (' · LV ' + e.level) : '') + '</div>' +
@@ -1709,6 +1709,24 @@
     }
 
     listEl.innerHTML = cards.join('');
+  }
+
+  function folIconSvg(def) {
+    const open = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    let body;
+    if (def.type === 'pet') {
+      // paw
+      body = '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 11.5c-3 0-5.2 2.4-5.2 4.6 0 1.6 1.3 2.6 2.8 2.2l2.4-.7 2.4.7c1.5.4 2.8-.6 2.8-2.2 0-2.2-2.2-4.6-5.2-4.6z"/>';
+    } else if (def.style === 'ranged') {
+      body = '<path d="M6 4c7 3 7 13 0 16"/><path d="M6 4v16"/><path d="M4 12h15"/><path d="M16 9l3 3-3 3"/>';
+    } else if (def.style === 'magic') {
+      body = '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/>';
+    } else if (/tank|bruiser/i.test(def.role || '')) {
+      body = '<path d="M12 3l7 2.5v5.2c0 4.6-3 8.3-7 10.3-4-2-7-5.7-7-10.3V5.5z"/><path d="M12 7v9M8.5 10.5h7"/>';
+    } else {
+      body = '<path d="M5 19l9-9"/><path d="M14 4l6 6-2.5 2.5-6-6z"/><path d="M4 16l4 4"/>';
+    }
+    return open + body + '</svg>';
   }
 
   RS.Followers = {

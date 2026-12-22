@@ -1487,6 +1487,13 @@ kbd{
   .base[data-tab="bestiary"] #panel-skills,
   .base[data-tab="bestiary"] #panel-bosses{display:none}
   .base[data-tab="bestiary"] #panel-bestiary{display:flex;grid-column:1 / -1}
+  .base[data-tab="enchant"] #panel-loadout,
+  .base[data-tab="enchant"] #panel-stash,
+  .base[data-tab="enchant"] #panel-craft,
+  .base[data-tab="enchant"] #panel-skills,
+  .base[data-tab="enchant"] #panel-bosses,
+  .base[data-tab="enchant"] #panel-bestiary{display:none}
+  .base[data-tab="enchant"] #panel-enchant{display:flex;grid-column:1 / -1}
   .base[data-tab="bosses"] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-bosses{display:flex;grid-column:1 / -1}
   .base[data-tab="log"] #panel-loadout,
@@ -1503,61 +1510,19 @@ kbd{
 @media (max-width:1239px){
   .base-tabs{display:flex}
   .base-main{grid-template-columns:minmax(0,1fr);gap:0}
-  .base[data-tab="loadout"] #panel-stash,
-  .base[data-tab="loadout"] #panel-craft,
-  .base[data-tab="loadout"] #panel-skills,
-  .base[data-tab="loadout"] #panel-bosses,
-  .base[data-tab="loadout"] #panel-log,
-  .base[data-tab="loadout"] #panel-market{display:none}
-  .base[data-tab="stash"] #panel-loadout,
-  .base[data-tab="stash"] #panel-craft,
-  .base[data-tab="stash"] #panel-skills,
-  .base[data-tab="stash"] #panel-bosses,
-  .base[data-tab="stash"] #panel-log,
-  .base[data-tab="stash"] #panel-market{display:none}
-  .base[data-tab="craft"] #panel-loadout,
-  .base[data-tab="craft"] #panel-stash,
-  .base[data-tab="craft"] #panel-skills,
-  .base[data-tab="craft"] #panel-bosses,
-  .base[data-tab="craft"] #panel-log,
-  .base[data-tab="craft"] #panel-market{display:none}
-  .base[data-tab="skills"] #panel-loadout,
-  .base[data-tab="skills"] #panel-stash,
-  .base[data-tab="skills"] #panel-craft,
-  .base[data-tab="skills"] #panel-bosses,
-  .base[data-tab="skills"] #panel-log,
-  .base[data-tab="skills"] #panel-market{display:none}
-
-  .base[data-tab="skills"] #panel-bosses{display:none}
-  .base[data-tab="loadout"] #panel-bestiary,
-  .base[data-tab="stash"] #panel-bestiary,
-  .base[data-tab="craft"] #panel-bestiary,
-  .base[data-tab="skills"] #panel-bestiary,
-  .base[data-tab="bosses"] #panel-bestiary{display:none}
-  .base[data-tab="bosses"] #panel-loadout,
-  .base[data-tab="bosses"] #panel-stash,
-  .base[data-tab="bosses"] #panel-craft,
-  .base[data-tab="bosses"] #panel-skills{display:none}
-  .base[data-tab="bestiary"] #panel-loadout,
-  .base[data-tab="bestiary"] #panel-stash,
-  .base[data-tab="bestiary"] #panel-craft,
-  .base[data-tab="bestiary"] #panel-skills,
-  .base[data-tab="bestiary"] #panel-bosses{display:none}
-  .base[data-tab="bosses"] #panel-skills,
-  .base[data-tab="bosses"] #panel-log,
-  .base[data-tab="bosses"] #panel-market{display:none}
-  .base[data-tab="log"] #panel-loadout,
-  .base[data-tab="log"] #panel-stash,
-  .base[data-tab="log"] #panel-craft,
-  .base[data-tab="log"] #panel-skills,
-  .base[data-tab="log"] #panel-bosses,
-  .base[data-tab="log"] #panel-market{display:none}
-  .base[data-tab="market"] #panel-loadout,
-  .base[data-tab="market"] #panel-stash,
-  .base[data-tab="market"] #panel-craft,
-  .base[data-tab="market"] #panel-skills,
-  .base[data-tab="market"] #panel-bosses,
-  .base[data-tab="market"] #panel-log{display:none}
+  /* Only the active Home Base tab's panel is shown (<1240px). */
+  .base .base-panel{display:none !important}
+  .base:not([data-tab]) #panel-loadout,
+  .base[data-tab="loadout"] #panel-loadout,
+  .base[data-tab="stash"] #panel-stash,
+  .base[data-tab="craft"] #panel-craft,
+  .base[data-tab="skills"] #panel-skills,
+  .base[data-tab="enchant"] #panel-enchant,
+  .base[data-tab="bosses"] #panel-bosses,
+  .base[data-tab="bestiary"] #panel-bestiary,
+  .base[data-tab="log"] #panel-log,
+  .base[data-tab="market"] #panel-market,
+  .base[data-tab="followers"] #panel-followers{display:flex !important;grid-column:1 / -1}
 }
 
 /* Boss Kill Counts & Unique Drop Log */
@@ -6138,6 +6103,32 @@ body.touch-ui .shop-cats .filter-chip{
   border-radius: 5px;
   background: rgba(28, 22, 16, 0.8);
 }
+.mt-card.equipped { border-color: #ffd86b; background: rgba(44, 34, 20, 0.9); }
+.mt-card-top { display: flex; flex-direction: column; gap: 2px; }
+.mt-name { font-size: 12px; font-weight: 700; color: #fff3d4; }
+.mt-tier { font-size: 10px; color: #cbb994; }
+.mt-cond { font-size: 10px; font-weight: 700; }
+.mt-cond.ok { color: #7ef5b5; }
+.mt-cond.warn { color: #ffd166; }
+.mt-cond.bad { color: #ff7b6b; }
+.mt-reqs { display: flex; flex-wrap: wrap; gap: 4px; }
+.mt-req { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); color: #c7b494; }
+.mt-req.ok { color: #8ff0b0; }
+.mt-card-acts { display: flex; gap: 6px; margin-top: 2px; }
+.mt-act {
+  flex: 1;
+  padding: 5px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 178, 108, 0.5);
+  background: rgba(46, 36, 24, 0.9);
+  color: #f4e6c4;
+  cursor: pointer;
+}
+.mt-act.active, .mt-act.craft { background: linear-gradient(180deg, #e8c468, #b5842e); color: #1a1308; border-color: #ffe9a8; }
+.mt-act.heal { background: rgba(34, 86, 56, 0.9); border-color: #7ef5b5; color: #dcffea; }
+.mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
 
 
 /* =========================================================================
@@ -6382,32 +6373,7 @@ body.touch-ui .shop-cats .filter-chip{
   flex-direction: column;
   gap: 5px;
 }
-.mt-card.equipped { border-color: #ffd86b; background: rgba(44, 34, 20, 0.9); }
-.mt-card-top { display: flex; flex-direction: column; gap: 2px; }
-.mt-name { font-size: 12px; font-weight: 700; color: #fff3d4; }
-.mt-tier { font-size: 10px; color: #cbb994; }
-.mt-cond { font-size: 10px; font-weight: 700; }
-.mt-cond.ok { color: #7ef5b5; }
-.mt-cond.warn { color: #ffd166; }
-.mt-cond.bad { color: #ff7b6b; }
-.mt-reqs { display: flex; flex-wrap: wrap; gap: 4px; }
-.mt-req { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); color: #c7b494; }
-.mt-req.ok { color: #8ff0b0; }
-.mt-card-acts { display: flex; gap: 6px; margin-top: 2px; }
-.mt-act {
-  flex: 1;
-  padding: 5px 7px;
-  font-size: 10px;
-  font-weight: 700;
-  border-radius: 4px;
-  border: 1px solid rgba(212, 178, 108, 0.5);
-  background: rgba(46, 36, 24, 0.9);
-  color: #f4e6c4;
-  cursor: pointer;
-}
-.mt-act.active, .mt-act.craft { background: linear-gradient(180deg, #e8c468, #b5842e); color: #1a1308; border-color: #ffe9a8; }
-.mt-act.heal { background: rgba(34, 86, 56, 0.9); border-color: #7ef5b5; color: #dcffea; }
-.mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
+
 .diary-tier.done {
   border-color: rgba(111, 232, 154, 0.45);
   background: rgba(22, 36, 26, 0.86);
@@ -6944,7 +6910,6 @@ body.touch-ui .shop-cats .filter-chip{
   }
 }
 
-
 /* === 23: Loot visibility, filter, ground labels & map pings === */
 .lv-settings-block{display:flex;flex-direction:column;gap:12px}
 .lv-row{display:flex;flex-direction:column;gap:8px}
@@ -7387,6 +7352,189 @@ body.touch-ui .shop-cats .filter-chip{
   #panel-stash .sc-ico{width:22px;height:22px}
   #panel-stash .sc-name{font-size:8px;line-height:1.1}
   #panel-stash .stash-grid{gap:4px}
+}
+/* =========================================================================
+   UI Fix #5: Home Base tabs, iPhone landscape chrome, Camp Stables,
+   Combat Allies, Grand Exchange, Collection Log & Diaries
+   ========================================================================= */
+
+/* Tabs: fit all 10 inside an 844px iPhone landscape width, edge fade as fallback */
+@media (max-width:1239px){
+  #base .base-tabs{gap:3px}
+  #base .base-tab,
+  body.touch-ui #base .base-tab{flex:1 1 auto;padding:0 7px;gap:3px;font-size:9.5px;letter-spacing:.04em}
+  #base .base-tab .tab-count{font-size:8.5px;letter-spacing:.02em}
+  #base .base-tab .tab-count:empty{display:none}
+}
+@media (max-width:920px){
+  #base .base-tabs{
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);
+  }
+}
+
+/* iPhone landscape: reclaim vertical space for panel content */
+@media (max-height:460px) and (orientation:landscape){
+  #base{gap:4px}
+  #base .base-top{min-height:0;height:36px;padding-top:2px;padding-bottom:2px;gap:8px}
+  #base .base-logo{width:26px;height:26px}
+  #base .base-kicker{display:none}
+  #base .base-brand h2{font-size:16px}
+  #base .base-stat{padding:3px 8px;gap:1px}
+  #base .base-stat strong{font-size:11px}
+  #base .base-top .icon-btn,
+  body.touch-ui #base .base-top .icon-btn{width:32px;height:32px}
+  #base .hub-npc-bar{height:30px;padding:2px 6px;gap:6px}
+  #base .base-tabs{min-height:0}
+  #base .base-tab,
+  body.touch-ui #base .base-tab{min-height:34px;height:34px;padding-top:0;padding-bottom:0}
+  #base .panel-head{height:26px;min-height:26px;padding:2px 10px}
+  #base .panel-head h3{font-size:12px}
+  #base .panel-head p{display:none}
+  #base .base-dock{height:44px;min-height:44px;padding:3px 8px;gap:8px}
+  #base .base-dock .btn-deploy-base{min-height:36px;padding-top:4px;padding-bottom:4px}
+  #base .panel-scroll{padding-top:4px}
+}
+
+/* Loadout: GEAR | STABLES sub-toggle */
+.lo-subtabs{display:flex;gap:4px;flex:none;padding:2px;border-radius:6px;background:rgba(12,9,6,.55);border:1px solid rgba(212,178,108,.3)}
+.lo-subtab{
+  flex:1;min-height:32px;padding:5px 10px;border-radius:4px;cursor:pointer;touch-action:manipulation;
+  border:1px solid transparent;background:transparent;color:#d8c39a;
+  font:700 10.5px/1 Georgia, serif;letter-spacing:.12em;
+}
+.lo-subtab.active{color:#2b1806;background:linear-gradient(180deg,#ffe27a,#e0a62a);border-color:#ffe9a8}
+
+/* Camp Stables cards */
+.mt-card{display:flex;flex-direction:column;gap:5px}
+.mt-card-top{flex-direction:row;align-items:center;gap:7px}
+.mt-ico{
+  flex:none;width:28px;height:28px;border-radius:6px;display:grid;place-items:center;
+  color:var(--mc,#c9884c);background:rgba(0,0,0,.38);border:1px solid color-mix(in srgb,var(--mc,#c9884c) 60%,transparent);
+}
+.mt-ico svg{width:20px;height:20px;display:block}
+.mt-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mt-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:3px 5px}
+.mt-bar-lbl{font:700 8px/1 var(--mono);letter-spacing:.08em;color:#b9a989}
+.mt-bar{display:block;height:5px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}
+.mt-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#c9884c,#ffe08a)}
+.mt-bar.sta i{background:linear-gradient(90deg,#3fae72,#8ff0b0)}
+.mt-act{min-height:34px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+@media (max-width:920px){
+  .stables-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Combat Allies */
+.fol-card{gap:5px;padding:8px 9px}
+.fol-swatch{width:30px;height:30px;display:grid;place-items:center}
+.fol-swatch svg{width:19px;height:19px;display:block}
+.fol-desc{font-size:10.5px;line-height:1.28}
+.fol-stats{gap:4px 8px;padding:3px 7px;font-size:10.5px}
+.fol-ability{font-size:10.5px}
+.fol-btn{min-height:32px;padding:6px 10px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.fol-btn.primary:not(.disabled){
+  background:linear-gradient(180deg,#ffe27a,#d9a02c);border-color:#fff0b8;color:#2b1806;
+  box-shadow:0 2px 0 #6b4a10,inset 0 1px 0 rgba(255,255,255,.45);
+}
+.fol-btn.primary:not(.disabled)[data-fol-act="unlock"]{
+  background:linear-gradient(180deg,#7fe3a4,#2f9a5c);border-color:#b6f5cd;color:#06210f;
+  box-shadow:0 2px 0 #1b5a34,inset 0 1px 0 rgba(255,255,255,.4);
+}
+.fol-filter-btn,.fol-st-btn{min-height:30px;padding:5px 10px;touch-action:manipulation}
+
+/* Grand Exchange */
+.ge-btn{min-height:32px;padding:6px 10px;touch-action:manipulation}
+.ge-acts{gap:8px}
+@media (max-width:920px){
+  .market-root{gap:6px}
+  .ge-top-bar{flex-wrap:nowrap;gap:8px;padding:4px 8px;min-height:38px}
+  .ge-controls{flex-wrap:nowrap;gap:6px}
+  .ge-pouch{flex-direction:row;align-items:baseline;gap:5px;padding-right:8px}
+  .ge-pouch strong{font-size:12px}
+  .ge-event{min-width:0;flex-direction:row;align-items:baseline;gap:6px;overflow:hidden}
+  .ge-event strong,.ge-event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ge-event span{font-size:10px}
+  .ge-refresh-btn{min-height:30px;padding:4px 8px;flex:none}
+  .ge-controls .ge-mode-btns{flex:none}
+  .ge-search{min-width:0;max-width:none;flex:1;padding:5px 8px;min-height:30px}
+  .ge-cats{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:1px}
+  .ge-cats::-webkit-scrollbar{display:none}
+  .ge-cat-btn{flex:none;white-space:nowrap;min-height:30px}
+}
+
+/* Collection Log & Diaries */
+#panel-log .log-scroll:has(.clog-layout){overflow:hidden;display:flex;flex-direction:column}
+#panel-log .log-scroll:has(.clog-layout) .log-root{flex:1 1 auto;min-height:0;overflow:hidden}
+.clog-layout{flex:1;min-height:0;grid-template-columns:165px minmax(0,1fr)}
+.clog-sidebar{max-height:none;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.clog-main{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:720px){
+  .clog-layout{grid-template-columns:150px minmax(0,1fr)}
+}
+.diary-tier-prog{display:flex;align-items:center;gap:6px}
+.dtp-bar{flex:1;height:5px;border-radius:3px;background:rgba(255,225,160,.16);border:1px solid rgba(255,225,160,.18);overflow:hidden}
+.dtp-bar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,var(--dc,#ffcf40),#ffe9a8)}
+.dtp-badge{font:800 9px/1 var(--mono);font-style:normal;color:#d8caa8;padding:2px 5px;border-radius:3px;background:rgba(0,0,0,.35);flex:none}
+.dtp-badge.done{color:#8ff0b0;background:rgba(34,86,56,.55)}
+@media (max-width:920px){
+  .dbc-tiers{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Grand Exchange: merge top bar + controls into one compact row on phones/tablets */
+@media (max-width:920px){
+  .market-root{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:stretch;gap:5px 6px}
+  .market-root > .ge-top-bar{grid-column:1;min-width:0}
+  .market-root > .ge-controls{grid-column:2;min-width:0}
+  .market-root > .ge-cats,
+  .market-root > .ge-msg,
+  .market-root > .ge-list{grid-column:1 / -1}
+  .market-root > .ge-top-bar .ge-event span{display:none}
+}
+
+/* =========================================================================
+   UI Fix #5b: iPhone landscape Home Base — make Loadout gear & Bank grid readable
+   ========================================================================= */
+@media (max-height:460px) and (orientation:landscape){
+  #base.screen{padding:max(3px,var(--safe-t)) max(8px,var(--safe-r)) max(3px,var(--safe-b)) max(8px,var(--safe-l))}
+  #base .base-shell{gap:3px}
+  #base .base-top{height:30px;min-height:30px}
+  #base .base-top .icon-btn,body.touch-ui #base .base-top .icon-btn{width:28px;height:28px}
+  #base .base-brand h2{font-size:14px}
+  #base .hub-npc-bar{height:26px;padding:1px 6px}
+  #base .hub-npc-btn{padding:2px 7px 2px 4px}
+  #base .hub-npc-ico svg,#base .hub-npc-ico img{width:15px;height:15px}
+  #base .base-tab,body.touch-ui #base .base-tab{min-height:28px;height:28px}
+  #base .panel-head{height:24px;min-height:24px;padding:1px 10px}
+  #base .base-dock{height:38px;min-height:38px;padding:2px 8px}
+  #base .base-dock .btn-deploy-base{min-height:32px}
+  #base .base-dock-kicker{display:none}
+
+  /* Loadout: GEAR | STABLES shares one row with EQUIP BEST / STOW EXTRAS */
+  #base #loadout-body{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:3px 8px;padding:3px 8px 6px}
+  #base #loadout-body > *{grid-column:1 / -1;min-width:0}
+  #base #loadout-body > .lo-subtabs{grid-column:1;align-self:stretch}
+  #base #loadout-body > .lo-quick-bar{grid-column:2;margin-bottom:0;align-self:stretch}
+  #base .lo-subtab,body.touch-ui #base .lo-subtab{min-height:26px;padding:3px 12px;font-size:9.5px}
+  #base .lo-quick-btn,body.touch-ui #base .lo-quick-btn{min-height:26px;padding:3px 8px}
+  #base .eq-doll-wrap{max-width:none}
+  #base .eq-doll-wrap > .lo-row-label{display:none}
+  #base .eq-grid{gap:4px}
+  #base .eq-slot,body.touch-ui #base .eq-slot{
+    min-height:36px;padding:2px 6px;display:grid;
+    grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;
+    column-gap:6px;row-gap:0;align-items:center;justify-items:start;text-align:left;
+  }
+  #base .eq-slot .eq-slot-ico{grid-column:1;grid-row:1 / span 2;width:28px;height:28px;padding:3px}
+  #base .eq-slot .lo-slot-label{grid-column:2;grid-row:1;margin:0;font-size:6.5px}
+  #base .eq-slot .lo-slot-name{grid-column:2;grid-row:2;font-size:10px}
+  #base .eq-slot .lo-slot-sub{display:none}
+  #base .eq-slot .lo-clear,body.touch-ui #base .eq-slot .lo-clear{width:20px;height:20px;padding:3px;top:2px;right:2px}
+
+  /* Bank: compact filter/search rows so the item grid is visible */
+  #base .stash-filters{padding-top:3px;padding-bottom:3px}
+  #base .stash-controls{padding-top:3px;padding-bottom:3px}
+  #base .stash-salvage-bar{padding-top:2px;padding-bottom:2px}
 }
 
 /* =====================================================================

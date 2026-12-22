@@ -1219,8 +1219,13 @@
 
       cards += '<div class="mt-card' + (isAct ? ' equipped' : '') + (unlocked ? ' owned' : '') + '" style="--mc:' + m.color + '">' +
         '<div class="mt-card-top">' +
-          '<span class="mt-name">' + m.name + '</span>' +
-          '<span class="mt-tier">T' + m.tier + ' · ' + Math.round((m.gallopMul - 1) * 100) + '% SPD · ' + m.stamina + ' STA</span>' +
+          '<span class="mt-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17c0-4 2-6 5-6h4l3-4 1 2 3 1-1 3-3 1v6"/><path d="M9 11 7 20M14 14l1 6M5 14 3 12"/><circle cx="17.5" cy="9.5" r=".6" fill="currentColor"/></svg></span>' +
+          '<span class="mt-title"><span class="mt-name">' + m.name + '</span>' +
+          '<span class="mt-tier">T' + m.tier + ' · +' + Math.round((m.gallopMul - 1) * 100) + '% SPD · ' + m.stamina + ' STA</span></span>' +
+        '</div>' +
+        '<div class="mt-bars" aria-hidden="true">' +
+          '<span class="mt-bar-lbl">SPD</span><span class="mt-bar"><i style="width:' + Math.round(Math.min(1, Math.max(0, (m.gallopMul - 1) / 1.1)) * 100) + '%"></i></span>' +
+          '<span class="mt-bar-lbl">STA</span><span class="mt-bar sta"><i style="width:' + Math.round(Math.min(1, m.stamina / 220) * 100) + '%"></i></span>' +
         '</div>' +
         '<div class="mt-card-mid">' + statusText + '</div>' +
         '<div class="mt-card-acts">' + actionHtml + '</div>' +
@@ -1230,7 +1235,7 @@
     return '<div class="stables-box" id="stables-box">' +
       '<div class="stables-head">' +
         '<span>CAMP STABLES &amp; MOUNTS</span>' +
-        '<span>Press M in overworld · Knocked off on hit</span>' +
+        '<span>Tap Mount button in raid (M on desktop) · Knocked off on hit</span>' +
       '</div>' +
       '<div class="stables-grid">' + cards + '</div>' +
     '</div>';
