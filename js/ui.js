@@ -1847,6 +1847,20 @@
         if (e.isRivalRaider) continue; // rival raiders render with distinct diamond markers
         if (e.lair) continue; // lair bosses read through their crown marker below
         const px = x0 + e.x * s, py = y0 + e.y * s;
+        if (e.isSuperunique && e._rareDiscovered) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 5 + i);
+          c.save();
+          c.translate(px, py);
+          c.rotate(Math.PI / 4);
+          c.fillStyle = e.rankColor || '#ffd859';
+          const ds = 3.2 + 0.8 * pulse;
+          c.fillRect(-ds, -ds, ds * 2, ds * 2);
+          c.strokeStyle = '#1b140c';
+          c.lineWidth = 1;
+          c.strokeRect(-ds, -ds, ds * 2, ds * 2);
+          c.restore();
+          continue;
+        }
         const alerted = e.state === 'combat';
         const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
         if (alerted) {
@@ -2080,6 +2094,9 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
       RS.WorldLife.drawMapOverlay(c, x0, y0, s, time, false);
     }
+    if (RS.Followers && RS.Followers.drawMinimapDot) {
+      RS.Followers.drawMinimapDot(c, x0, y0, s);
+    }
     if (RS.Gravestone && RS.Gravestone.drawMapOverlay) {
       RS.Gravestone.drawMapOverlay(c, x0, y0, s, time, false);
     }
@@ -2216,14 +2233,18 @@
       : '';
     const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + affixTag;
     const phaseKey = info.boss && info.bossMaxPhases > 1 ? ('|p' + info.bossPhase) : '';
-    const fullKey = key + phaseKey;
+    const enrKey = info.enraged ? '|ENR' : (info.enrageLeft !== null && info.enrageLeft !== undefined ? ('|e' + info.enrageLeft) : '');
+    const castKey = info.castLabel ? ('|c' + info.castLabel) : '';
+    const fullKey = key + phaseKey + enrKey + castKey;
     if (fullKey === cache.targetKey) return;
     cache.targetKey = fullKey;
     el.targetBar.classList.remove('hidden');
     el.tbName.textContent = info.name;
     const phaseLabel = (info.boss && info.bossMaxPhases > 1) ? (' · P' + info.bossPhase + '/' + info.bossMaxPhases) : '';
+    const enrLabel = info.enraged ? ' · ENRAGED' : (info.enrageLeft !== null && info.enrageLeft !== undefined ? (' · ' + info.enrageLeft + 's') : '');
+    const castTag = info.castLabel ? (' · ' + info.castLabel) : '';
     const baseRank = info.rankLabel ? info.rankLabel.toUpperCase() : '';
-    const rText = [baseRank, affixTag].filter(Boolean).join(' · ') + phaseLabel;
+    const rText = [baseRank, affixTag].filter(Boolean).join(' · ') + phaseLabel + enrLabel + castTag;
     el.tbRank.textContent = rText;
     el.tbRank.style.display = rText ? '' : 'none';
     el.tbHp.textContent = hpStr;
@@ -2233,6 +2254,8 @@
     el.targetBar.classList.toggle('boss', !!info.boss);
     el.targetBar.classList.toggle('elite', info.rank === 'elite' || info.rank === 'champion');
     el.targetBar.classList.toggle('affix', !!info.affixTitle);
+    el.targetBar.classList.toggle('enraged', !!info.enraged);
+    el.targetBar.classList.toggle('superunique', !!info.isSuperunique);
   }
 
   // ------------------------------------------------------------ spells

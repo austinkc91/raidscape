@@ -355,7 +355,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'followers') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();
@@ -2318,6 +2318,7 @@
     renderStash();
     renderSkills();
     renderBossLog();
+    if (RS.Followers && RS.Followers.renderHomePanel) RS.Followers.renderHomePanel();
     renderCraft();
     renderTabs();
     if (state.selected) {

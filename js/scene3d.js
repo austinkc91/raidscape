@@ -17972,6 +17972,7 @@
       for (let i = 0; i < lairs.length; i++) this._pushLair(lairs[i], t);
       const dzones = world.dangerZones || [];
       for (let i = 0; i < dzones.length; i++) this._pushHotZone(dzones[i], t, i);
+    if (mode !== 'title' && RS.Bosses && RS.Bosses.draw3D) RS.Bosses.draw3D(this, opts && opts.combat, t, stepDt);
       this._flushFx();
       return;
     }
@@ -18671,6 +18672,7 @@
       this._updateContainers(opts.lootSys, time, dt);
       this._updateEffects('raid', opts, time, dt);
     }
+    if (RS.Followers && RS.Followers.sync3D) RS.Followers.sync3D(this, opts);
     this._updateSmoke(dt, time);
     this._updateShatter(dt);
     this._updateFxParticles(dt, time);

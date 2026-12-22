@@ -1026,6 +1026,7 @@
     const d = Math.hypot(p.x - this.x, p.y - this.y);
     RS.Audio.enemyCast(false, this.kind);
     if (!p.alive) return;
+    if (RS.Followers && RS.Followers.interceptEnemyStrike && RS.Followers.interceptEnemyStrike(this, c, atk)) return;
     if (d > atk.range + this.r + 26 || !losClear(c.world, this.x, this.y, p.x, p.y)) return;
     // Campfire shelter: swings at a resting raider miss harmlessly.
     if (c.world && c.world.campfireAt && c.world.campfireAt(p.x, p.y)) {
@@ -1310,7 +1311,7 @@
           if (world && world.isBlocked && world.isBlocked(sx, sy, sdef.r + 6)) {
             sx = this.x; sy = this.y;
           }
-          const add = new Enemy(stype, sx, sy, this.camp, world, c.rng, this.zone, this.zoneTier);
+          const add = new Enemy(stype, sx, sy, c.rng, world, this.zone, this.zoneTier, this.camp);
           add.alert(c, c.player.x, c.player.y);
           if (this.camp && this.camp.members) this.camp.members.push(add);
           c.enemies.push(add);
@@ -2017,6 +2018,12 @@
       shieldHp: Math.max(0, Math.ceil(e.shieldHp || 0)),
       shieldMax: Math.max(0, Math.ceil(e.shieldMax || 0)),
       boss: e.rank === 'boss',
+      bossPhase: e.bossPhase || 1,
+      bossMaxPhases: e.bossMaxPhases || 1,
+      enraged: !!e._enraged,
+      enrageLeft: (e._bossEngaged && !e._enraged && e._enrageMax) ? Math.max(0, Math.ceil(e._enrageMax - (e._enrageT || 0))) : null,
+      isSuperunique: !!e.isSuperunique,
+      castLabel: e._activeCastT > 0 ? (e._activeCastLabel || '') : '',
     };
   };
 
@@ -2539,6 +2546,7 @@
       RS.Audio.hit();
       if (RS.Juice && RS.Juice.onHit) RS.Juice.onHit({ crit: crit, kind: skillId === 'magic' ? 'magic' : (skillId === 'ranged' ? 'ranged' : 'melee') });
     }
+    if (RS.Followers && RS.Followers.onPlayerDamage) RS.Followers.onPlayerDamage(en, dmg, killed);
     return killed;
   };
 
@@ -3068,7 +3076,11 @@
           }
         }
       } else {
-        // enemy projectile vs player
+        // enemy projectile vs follower or player
+        if (RS.Followers && RS.Followers.interceptEnemyProjectile && RS.Followers.interceptEnemyProjectile(b, nx, ny, this)) {
+          b.active = false;
+          continue;
+        }
         if (player.alive) {
           const rr = CFG.combat.playerHitRadius + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {
@@ -4195,6 +4207,7 @@
 
   Combat.prototype.drawTelegraphs = function (ctx, time) {
     drawTelegraphs(ctx, this.enemies, time);
+    if (RS.Bosses && RS.Bosses.draw2D) RS.Bosses.draw2D(ctx, time);
   };
 
   Combat.prototype.drawEnemies = function (ctx, time) {
