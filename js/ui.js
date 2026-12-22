@@ -1842,6 +1842,7 @@
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
+        if (e.isRivalRaider) continue; // rival raiders render with distinct diamond markers
         if (e.lair) continue; // lair bosses read through their crown marker below
         const px = x0 + e.x * s, py = y0 + e.y * s;
         const alerted = e.state === 'combat';
@@ -1856,6 +1857,10 @@
         }
         c.beginPath(); c.arc(px, py, champion ? 2.4 : 1.8, 0, TAU); c.fill();
       }
+    }
+
+    if (RS.Raiders && RS.Raiders.drawMinimap) {
+      RS.Raiders.drawMinimap(c, x0, y0, s, time);
     }
 
     // boss lairs: coloured crown markers on dark backing discs. Fallen bosses
@@ -2201,8 +2206,11 @@
       }
       return;
     }
-    const hpStr = info.hp + ' / ' + info.maxHp;
-    const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + (info.affixTitle || '');
+    const hpStr = info.hp + ' / ' + info.maxHp + (info.shieldHp > 0 ? (' (+' + info.shieldHp + ' SHD)') : '');
+    const affixTag = (info.affixes && info.affixes.length)
+      ? info.affixes.map(function (a) { return a.short || a.title.toUpperCase(); }).join(' · ')
+      : '';
+    const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + affixTag;
     const phaseKey = info.boss && info.bossMaxPhases > 1 ? ('|p' + info.bossPhase) : '';
     const fullKey = key + phaseKey;
     if (fullKey === cache.targetKey) return;
@@ -2210,7 +2218,8 @@
     el.targetBar.classList.remove('hidden');
     el.tbName.textContent = info.name;
     const phaseLabel = (info.boss && info.bossMaxPhases > 1) ? (' · P' + info.bossPhase + '/' + info.bossMaxPhases) : '';
-    const rText = (info.rankLabel ? info.rankLabel.toUpperCase() : '') + phaseLabel;
+    const baseRank = info.rankLabel ? info.rankLabel.toUpperCase() : '';
+    const rText = [baseRank, affixTag].filter(Boolean).join(' · ') + phaseLabel;
     el.tbRank.textContent = rText;
     el.tbRank.style.display = rText ? '' : 'none';
     el.tbHp.textContent = hpStr;

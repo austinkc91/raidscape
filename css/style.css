@@ -5303,7 +5303,6 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   #base .stash-salvage-bar{padding:0 10px 6px;gap:5px}
   #base .stash-salvage-btn{min-height:36px;font-size:9px;padding:6px 7px}
 }
-=======
 /* ---------- 12: Haven Crossing Hub Town NPCs, Quests, Slayer & Shops ---------- */
 .hub-npc-bar{
   flex:none;display:flex;align-items:center;gap:10px;
@@ -5332,7 +5331,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   width:24px;height:24px;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;
   background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
 }
-.hub-npc-ico svg{width:19px;height:19px;display:block}
+.hub-npc-ico svg,.hub-npc-ico img{width:19px;height:19px;display:block}
 .hub-npc-txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;text-align:left}
 .hub-npc-txt strong{font:800 11px/1.1 var(--mono);letter-spacing:.05em;color:#f4f7fb}
 .hub-npc-txt em{font-style:normal;font-size:9.5px;color:var(--muted)}
@@ -5532,7 +5531,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .hub-npc-bar{padding:5px 7px;gap:6px}
   .hub-npc-btn{padding:4px 8px 4px 5px;gap:5px}
   .hub-npc-ico{width:20px;height:20px}
-  .hub-npc-ico svg{width:16px;height:16px}
+  .hub-npc-ico svg,.hub-npc-ico img{width:16px;height:16px}
   .hub-npc-txt strong{font-size:10px}
   .hub-npc-txt em{display:none}
   .hub-card{max-height:94vh;border-radius:12px}

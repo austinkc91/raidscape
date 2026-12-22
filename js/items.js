@@ -1558,6 +1558,10 @@
           const v = def[row[0]];
           if (typeof v === 'number' && v > 0) rows.push([row[1], row[2](v)]);
         }
+        if (RS.Accuracy && RS.Accuracy.itemStyleRows) {
+          const srows = RS.Accuracy.itemStyleRows(def);
+          for (let si = 0; si < srows.length; si++) rows.push(srows[si]);
+        }
         if (def.setId && RS.SETS[def.setId]) rows.push(['Set', RS.SETS[def.setId].name]);
         if (def.unique) rows.push(['Unique', 'Relic roll — no affix variant']);
       } else if (def.cat === 'armor' || def.cat === 'ammo') {
@@ -1565,6 +1569,10 @@
           const row = GEAR_STAT_ROWS[i];
           const v = def[row[0]];
           if (typeof v === 'number' && v > 0) rows.push([row[1], row[2](v)]);
+        }
+        if (RS.Accuracy && RS.Accuracy.itemStyleRows) {
+          const srows = RS.Accuracy.itemStyleRows(def);
+          for (let si = 0; si < srows.length; si++) rows.push(srows[si]);
         }
         if (def.affix) rows.push(['Affix', def.affixName + ' — ' + def.affixDesc]);
         if (def.setId && RS.SETS[def.setId]) rows.push(['Set', RS.SETS[def.setId].name]);

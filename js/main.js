@@ -373,6 +373,9 @@
     if (RS.WorldLife && RS.WorldLife.startRaid) {
       RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
+    if (RS.Raiders && RS.Raiders.startRaid) {
+      RS.Raiders.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+    }
     if (RS.Gravestone && RS.Gravestone.startRaid) {
       RS.Gravestone.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
@@ -708,6 +711,7 @@
     const outcome = raid.state;
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
+    if (RS.Raiders && RS.Raiders.stopRaid) RS.Raiders.stopRaid(outcome);
     if (RS.Gravestone && RS.Gravestone.stopRaid) RS.Gravestone.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
@@ -1060,6 +1064,9 @@
         if (RS.WorldLife && RS.WorldLife.update) {
           RS.WorldLife.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+        if (RS.Raiders && RS.Raiders.update) {
+          RS.Raiders.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+        }
         if (RS.Gravestone && RS.Gravestone.update) {
           RS.Gravestone.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
@@ -1179,8 +1186,9 @@
         }
       }
       if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
+    if (RS.Raiders && RS.Raiders.drawWorldMarkers) RS.Raiders.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Raiders && RS.Raiders.drawWorldMarkers) RS.Raiders.drawWorldMarkers(ctx, W, H, camera, state.time);
     if (RS.Gravestone && RS.Gravestone.drawWorldMarkers) RS.Gravestone.drawWorldMarkers(ctx, W, H, camera, state.time);
-      if (RS.Gravestone && RS.Gravestone.drawWorldMarkers) RS.Gravestone.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);

@@ -420,8 +420,23 @@
     this.sprinting = sprinting;
 
     const terrainMul = (world && world.moveMulAt) ? world.moveMulAt(this.x, this.y) : 1;
+    if (this.chillT > 0) this.chillT = Math.max(0, this.chillT - dt);
+    if (this.burnT > 0) {
+      this.burnT = Math.max(0, this.burnT - dt);
+      this._burnTick = (this._burnTick || 0.7) - dt;
+      if (this._burnTick <= 0 && this.alive) {
+        this._burnTick = 0.75;
+        const bDmg = Math.max(1, Math.round(this.maxHp * 0.025));
+        this.hp = Math.max(1, this.hp - bDmg);
+        if (RS.Render) {
+          RS.Render.spawnSparks(this.x, this.y - 10, 4, '#ff6e3a');
+          RS.Render.spawnFloat('-' + bDmg, this.x, this.y - 34, '#ff6e3a', 11);
+        }
+      }
+    }
+    const chillMul = this.chillT > 0 ? 0.65 : 1;
     const gearMove = 1 + Math.min(0.35, (this.gearStats && this.gearStats.moveSpeedMul) || 0);
-    const maxSpeed = CFG.player.speed * terrainMul * gearMove * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1);
+    const maxSpeed = CFG.player.speed * terrainMul * gearMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1);
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);
