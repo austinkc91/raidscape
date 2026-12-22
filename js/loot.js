@@ -779,7 +779,17 @@
       if (wlBonus.extraRollChance >= 1.0) rolls += 1;
       if (wlBonus.tierBump > 0 && rng() < wlBonus.tierBump) effTier = U.clamp(effTier + 1, 1, 4);
     }
+    const afBonus = (RS.Affixes && RS.Affixes.lootBonusFor) ? RS.Affixes.lootBonusFor(enemy) : null;
+    if (afBonus) {
+      rolls += afBonus.extraRolls || 0;
+      if (afBonus.tierBump > 0 && (afBonus.tierBump >= 1 || rng() < afBonus.tierBump)) {
+        effTier = U.clamp(effTier + 1, 1, 4);
+      }
+    }
     const items = rollFromTable(effTier, rolls, rng, bonus);
+    if (afBonus && afBonus.coinBonus > 0 && RS.ITEMS && RS.ITEMS.coins) {
+      mergeStack(items, 'coins', Math.round(afBonus.coinBonus * (0.8 + rng() * 0.5)));
+    }
     if (wlBonus && wlBonus.teleChance > 0 && rng() < wlBonus.teleChance) {
       const tPick = rng() < 0.25 ? 'tele_gate' : (rng() < 0.55 ? 'tele_shrine' : 'tele_haven');
       if (RS.ITEMS && RS.ITEMS[tPick]) mergeStack(items, tPick, 1);

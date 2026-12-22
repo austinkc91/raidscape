@@ -303,6 +303,13 @@
       if (v <= 0 && !showZero) continue;
       rows.push({ key: d.key, label: d.label, value: d.fmt(v), raw: v });
     }
+    if (RS.Accuracy && RS.Accuracy.aggregateStyleBonuses) {
+      const sb = RS.Accuracy.aggregateStyleBonuses(agg);
+      const atkStr = RS.Accuracy.formatBonusMap(sb.atk);
+      const defStr = RS.Accuracy.formatBonusMap(sb.def);
+      if (atkStr) rows.push({ key: 'styleAtk', label: 'Attack bonuses', value: atkStr, raw: 1 });
+      if (defStr) rows.push({ key: 'styleDef', label: 'Defence bonuses', value: defStr, raw: 1 });
+    }
     return rows;
   }
 
