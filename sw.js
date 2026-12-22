@@ -359,6 +359,7 @@
     'js/loot.js',
     'js/world_density.js',
     'js/world_biomes.js',
+    'js/world_pois.js',
     'js/world.js',
     'js/dungeons.js',
     'js/player.js',

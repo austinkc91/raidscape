@@ -15037,6 +15037,7 @@
     if (!world.isDungeon) {
       buildVegScatter(world, this);
       this._buildTravelLandmarks(world);
+      if (RS.WorldPois && RS.WorldPois.buildScene3D) RS.WorldPois.buildScene3D(this, world);
     }
   };
 
