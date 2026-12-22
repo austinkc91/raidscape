@@ -126,6 +126,8 @@
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
+      enchantments: {},
+      blueprints: {},
       followers: { activeId: null, stance: 'follow', roster: {} },
       safePouch: { level: 1, slots: 1, pinned: [] },
       gravestone: null,
@@ -684,6 +686,29 @@
       out.onboarding.steps.move = true;
       if (out.stats.kills > 0) out.onboarding.steps.attack = true;
       if (out.stats.lootExtracted > 0 || out.stats.crafted > 0) out.onboarding.steps.loot = true;
+    }
+
+    // Gear enchantments (+1..+10 per item id) & learned crafting blueprints (backwards-compatible).
+    const ench = raw.enchantments && typeof raw.enchantments === 'object' && !Array.isArray(raw.enchantments) ? raw.enchantments : null;
+    if (ench) {
+      const eKeys = Object.keys(ench);
+      for (let i = 0; i < eKeys.length; i++) {
+        const ek = eKeys[i];
+        const lv = Math.floor(Number(ench[ek]) || 0);
+        if (typeof ek === 'string' && ek && ek.length < 80 && lv >= 1 && lv <= 10) {
+          out.enchantments[ek] = lv;
+        }
+      }
+    }
+    const bps = raw.blueprints && typeof raw.blueprints === 'object' && !Array.isArray(raw.blueprints) ? raw.blueprints : null;
+    if (bps) {
+      const bpKeys = Object.keys(bps);
+      for (let i = 0; i < bpKeys.length; i++) {
+        const bk = bpKeys[i];
+        if (typeof bk === 'string' && bk && bk.length < 80 && bps[bk]) {
+          out.blueprints[bk] = true;
+        }
+      }
     }
 
     // Per-boss kill counts and unique drop log (backwards-compatible).
@@ -1448,6 +1473,60 @@
     return total;
   }
 
+  // --------------------------------------------------- enchantments & blueprints
+  function getEnchantLevel(itemId) {
+    if (!itemId || !data.enchantments) return 0;
+    const lv = Math.floor(Number(data.enchantments[itemId]) || 0);
+    return Math.max(0, Math.min(10, lv));
+  }
+
+  function setEnchantLevel(itemId, level, skipSave) {
+    if (!itemId) return 0;
+    if (!data.enchantments || typeof data.enchantments !== 'object') data.enchantments = {};
+    const lv = Math.max(0, Math.min(10, Math.floor(Number(level) || 0)));
+    if (lv <= 0) delete data.enchantments[itemId];
+    else data.enchantments[itemId] = lv;
+    if (!skipSave) save();
+    return lv;
+  }
+
+  function clearUnownedEnchants() {
+    if (!data.enchantments) return;
+    let changed = false;
+    const gear = (data.loadout && data.loadout.gear) || {};
+    const keys = Object.keys(data.enchantments);
+    for (let i = 0; i < keys.length; i++) {
+      const id = keys[i];
+      let equipped = false;
+      for (const s in gear) if (gear[s] === id) { equipped = true; break; }
+      if (!equipped && stashCount(id) <= 0) {
+        delete data.enchantments[id];
+        changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
+  function hasBlueprint(bpId) {
+    return !!(bpId && data.blueprints && data.blueprints[bpId]);
+  }
+
+  function learnBlueprint(bpId, skipSave) {
+    if (typeof bpId !== 'string' || !bpId || bpId.length >= 80) return false;
+    if (!data.blueprints || typeof data.blueprints !== 'object') data.blueprints = {};
+    if (data.blueprints[bpId]) return false;
+    data.blueprints[bpId] = true;
+    if (!skipSave) save();
+    return true;
+  }
+
+  function getBlueprints() {
+    const out = {};
+    if (!data.blueprints) return out;
+    for (const k in data.blueprints) if (data.blueprints[k]) out[k] = true;
+    return out;
+  }
+
   // ------------------------------------------------- 16: Wilderness death piles
   function getWildernessPiles() {
     if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
@@ -1602,6 +1681,12 @@
     updateWildernessPile,
     removeWildernessPile,
     load,
+    getEnchantLevel,
+    setEnchantLevel,
+    clearUnownedEnchants,
+    hasBlueprint,
+    learnBlueprint,
+    getBlueprints,
     getMountState,
     unlockMount,
     setActiveMount,

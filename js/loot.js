@@ -289,6 +289,9 @@
         if (!found) mergeStack(items, guaranteed[i], 1);
       }
     }
+    if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
+      RS.Enchanting.maybeAddBlueprintDrop(items, { tier: tier, isVault: vault, rng: rng });
+    }
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
@@ -3536,6 +3539,18 @@
         }
       }
     }
+    if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
+      const bpDrop = RS.Enchanting.maybeAddBlueprintDrop(items, {
+        tier: enemy.lootTier || 1,
+        isBoss: boss,
+        isRaidBoss: !!(enemy.def && enemy.def.raidBoss),
+        isChampion: rank === 'champion',
+        isElite: rank === 'elite',
+      });
+      if (bpDrop) {
+        RS.Render.spawnFloat('BLUEPRINT: ' + bpDrop.item.name.toUpperCase(), enemy.x, enemy.y - 68, '#7ff0ff', 14);
+      }
+    }
     const isSuperunique = !!(enemy.isSuperunique && RS.Bosses && RS.Bosses.enhanceRareLoot && RS.Bosses.enhanceRareLoot(enemy, items));
     if (items.length) {
       const c = {
@@ -3824,6 +3839,7 @@
   };
 
   LootSystem.prototype.lose = function () {
+    if (RS.Enchanting && RS.Enchanting.onRaidLost) RS.Enchanting.onRaidLost();
     const lost = itemize(this.inv.items);
     const gearLost = itemize(gearStacks(this.inv));
     let gearValue = 0;

@@ -273,6 +273,7 @@
     'js/save.js',
     'js/quests.js',
     'js/crafting.js',
+    'js/enchanting.js',
     'js/audio.js',
     'js/input.js',
     'js/camera.js',

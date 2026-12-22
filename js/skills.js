@@ -380,7 +380,13 @@
   // ------------------------------------------------------------ effects
   function magicStats() {
     const e = entryFor('magic', levelOf('magic'));
-    return { manaBonus: e.manaBonus, regenMul: e.regenMul, spreadMul: e.spreadMul, damageMul: e.damageMul || 1 };
+    const p = RS.Enchanting && RS.Enchanting.getPerks ? RS.Enchanting.getPerks() : null;
+    return {
+      manaBonus: e.manaBonus,
+      regenMul: e.regenMul * (1 + (p && p.manaRegenMul ? p.manaRegenMul : 0)),
+      spreadMul: e.spreadMul,
+      damageMul: e.damageMul || 1,
+    };
   }
   function magicManaBonus() { return magicStats().manaBonus; }
   function magicRegenMul() { return magicStats().regenMul; }
@@ -411,15 +417,19 @@
     const e = entryFor('ranged', levelOf('ranged'));
     return { damageMul: e.damageMul, spreadMul: e.spreadMul, accuracy: e.accuracy || 0.85 };
   }
-  function scavengeSpeedMul() { return entryFor('scavenging', levelOf('scavenging')).searchMul; }
+  function scavengeSpeedMul() { const base = entryFor('scavenging', levelOf('scavenging')).searchMul; const p = RS.Enchanting && RS.Enchanting.getPerks ? RS.Enchanting.getPerks() : null; return base * (1 + (p && p.searchSpeedMul ? p.searchSpeedMul : 0)); }
   function harvestSpeedMul() { return entryFor('salvaging', levelOf('salvaging')).harvestMul; }
   function harvestYieldBonus() { return entryFor('salvaging', levelOf('salvaging')).yieldBonus; }
   function gatherStats(skillId) {
     if (!skillId || !RS.SKILLS[skillId]) return { gatherMul: 1, yieldBonus: 0 };
     const e = entryFor(skillId, levelOf(skillId));
+    const p = RS.Enchanting && RS.Enchanting.getPerks ? RS.Enchanting.getPerks() : null;
+    const gMul = e.gatherMul !== undefined ? e.gatherMul : (e.harvestMul !== undefined ? e.harvestMul : 1);
+    const extraMul = (p && p.gatherMul && p.gatherMul[skillId]) ? p.gatherMul[skillId] : 0;
+    const extraYield = (p && p.yieldBonus && p.yieldBonus[skillId]) ? p.yieldBonus[skillId] : 0;
     return {
-      gatherMul: e.gatherMul !== undefined ? e.gatherMul : (e.harvestMul !== undefined ? e.harvestMul : 1),
-      yieldBonus: e.yieldBonus || 0,
+      gatherMul: gMul * (1 + extraMul),
+      yieldBonus: (e.yieldBonus || 0) + extraYield,
     };
   }
   function gatherSpeedMul(skillId) { return gatherStats(skillId).gatherMul; }
@@ -427,7 +437,13 @@
   function slayerStats() { return entryFor('slayer', levelOf('slayer')); }
   function agilityStats() {
     const e = entryFor('agility', levelOf('agility'));
-    return { maxStamina: e.maxStamina, regen: e.regen, sprintMul: e.sprintMul, drain: e.drain };
+    const p = RS.Enchanting && RS.Enchanting.getPerks ? RS.Enchanting.getPerks() : null;
+    return {
+      maxStamina: e.maxStamina,
+      regen: e.regen * (1 + (p && p.staminaRegenMul ? p.staminaRegenMul : 0)),
+      sprintMul: e.sprintMul,
+      drain: e.drain * (1 - (p && p.sprintDrainRed ? p.sprintDrainRed : 0)),
+    };
   }
   // Legacy alias kept for modules that still ask for "endurance" numbers.
   function enduranceStats() {
@@ -508,6 +524,7 @@
         const ev = { id: id, level: lv, unlock: unlockForLevel(id, lv), next: nextUnlockFor(id, lv) };
         levelQueue.push(ev);
         if (session.active) session.levels.push(ev);
+        if (RS.Enchanting && RS.Enchanting.onSkillLevelUp) RS.Enchanting.onSkillLevelUp(id, lv);
       }
       if (RS.Save && RS.Save.save) { RS.Save.save(); dirty = false; saveT = 0; }
     }
