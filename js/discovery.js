@@ -1017,6 +1017,8 @@
       '<span class="mne-status ' + cls + '">' + status + '</span><span class="mne-dist">' + dist + '</span>';
   }
 
+  let atlasFillPending = false;
+
   function drawMap() {
     if (!mapOpen || !canvas || !currentWorld) return;
     const world = currentWorld;
@@ -1047,14 +1049,25 @@
 
     // Fit the 3:2 world map inside the stage, applying interactive zoom & pan.
     const pad = Math.max(6, Math.min(16, Math.min(W, H) * 0.035));
-    let baseW = W - pad * 2;
-    let baseH = baseW * (world.h / world.w);
-    const maxH = H - pad * 2;
-    if (baseH > maxH) { baseH = maxH; baseW = baseH * (world.w / world.h); }
+    // Cover fit: the sheet fills the whole stage (full width and height left
+    // after the header and side panel). Zooming out shows the whole sheet;
+    // dragging pans to the cropped edges.
+    const availW = W - pad * 2, availH = H - pad * 2;
+    const aspect = world.w / world.h;
+    let baseW = availW;
+    let baseH = baseW / aspect;
+    if (baseH < availH) { baseH = availH; baseW = baseH * aspect; }
+    const containScale = Math.min(availW / baseW, availH / baseH);
     const baseX = (W - baseW) / 2;
     const baseY = (H - baseH) / 2;
     if (atlasViewport) {
-      atlasViewport.setBaseRect(baseX, baseY, baseW, baseH, W, H);
+      atlasViewport.setBaseRect(baseX, baseY, baseW, baseH, W, H, containScale);
+      if (atlasFillPending) {
+        atlasFillPending = false;
+        if (currentPlayer && containScale < 0.999) {
+          atlasViewport.centerOn(baseX + (currentPlayer.x / world.w) * baseW, baseY + (currentPlayer.y / world.h) * baseH);
+        }
+      }
       atlasViewport.updateReadout();
     }
     const vpRect = atlasViewport ? atlasViewport.getMapRect() : { x: baseX, y: baseY, w: baseW, h: baseH };
@@ -1174,6 +1187,11 @@
 
     const lr = legendRectCss();
     if (lr) occupied.push(lr);
+    // Reserve the player arrow so name banners (e.g. HAVEN CROSSING) don't sit under it.
+    if (currentPlayer) {
+      const pax = mx(currentPlayer.x), pay = my(currentPlayer.y), par = iconR * 1.9;
+      occupied.push({ x: pax - par, y: pay - par, w: par * 2, h: par * 2 });
+    }
     occupied.push({ x: W - pad - 48, y: pad, w: 48, h: 48 });
     occupied.push({ x: W - pad - 118, y: H - pad - 34, w: 118, h: 34 });
     if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
@@ -1906,6 +1924,7 @@
     if (game && game.input && game.input.reset) game.input.reset();
     mapOpen = true;
     if (atlasViewport) atlasViewport.reset();
+    atlasFillPending = true;
     currentWorld = world;
     currentPlayer = player || null;
     currentRaid = raidScreen && game ? game.raid : null;
