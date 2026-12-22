@@ -1302,6 +1302,11 @@
       placeHiddenKeyCache(v.x, v.y, 330, 680, v.name + ' Key Stash');
     }
 
+    // 7b. Strategic High-Value Loot Pockets along Risk-Reward Corridors.
+    if (RS.WorldRiskLayout && RS.WorldRiskLayout.populateLootPockets) {
+      RS.WorldRiskLayout.populateLootPockets(world, list, add, spotOk, rng);
+    }
+
     // 8. Dungeon portals: each cave/crypt/mine entrance is a glowing doorway
     // pseudo-container at the mouth. Interacting steps the raider inside.
     const dungeons = RS.DUNGEONS || [];

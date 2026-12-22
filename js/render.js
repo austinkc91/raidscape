@@ -2200,6 +2200,7 @@
         }
       }
     }
+    if (RS.WorldRiskLayout && RS.WorldRiskLayout.draw2D) RS.WorldRiskLayout.draw2D(ctx, world, cam, time);
     ctx.restore();
   }
 

@@ -18845,6 +18845,7 @@
       for (let i = 0; i < lairs.length; i++) this._pushLair(lairs[i], t);
       const dzones = world.dangerZones || [];
       for (let i = 0; i < dzones.length; i++) this._pushHotZone(dzones[i], t, i);
+      if (RS.WorldRiskLayout && RS.WorldRiskLayout.draw3D) RS.WorldRiskLayout.draw3D(this, world, opts, t);
     if (mode !== 'title' && RS.Bosses && RS.Bosses.draw3D) RS.Bosses.draw3D(this, opts && opts.combat, t, stepDt);
       this._flushFx();
       return;
@@ -18861,6 +18862,7 @@
       for (let i = 0; i < lairs.length; i++) this._pushLair(lairs[i], t);
       const dzones = world.dangerZones || [];
       for (let i = 0; i < dzones.length; i++) this._pushHotZone(dzones[i], t, i);
+      if (RS.WorldRiskLayout && RS.WorldRiskLayout.draw3D) RS.WorldRiskLayout.draw3D(this, world, opts, t);
     }
 
     // Dungeon exit portal glow (container portals are pushed below).
