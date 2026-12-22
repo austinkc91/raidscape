@@ -7,58 +7,58 @@
       "name": "mountains/mountain_peak",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/mountain_peak.glb",
-      "bytes": 343340,
+      "bytes": 245428,
       "rigged": false,
       "homegrown": true,
-      "vertices": 7227,
-      "tris": 9322,
+      "vertices": 5460,
+      "tris": 3998,
       "bounds": {
         "min": [
-          -338.2,
-          -312,
-          -314.7
+          -321.8,
+          -223.2,
+          -327.3
         ],
         "max": [
-          268.4,
-          550.7,
-          392.6
+          316.6,
+          465,
+          384.2
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
-        "height": 520.0,
-        "footprint_r": 339.6,
-        "foot_r": 339.6
+        "height": 465.0,
+        "footprint_r": 365.1,
+        "foot_r": 365.1
       }
     },
     {
       "name": "mountains/mountain_peak_snow",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/mountain_peak_snow.glb",
-      "bytes": 326316,
+      "bytes": 234728,
       "rigged": false,
       "homegrown": true,
-      "vertices": 6838,
-      "tris": 8904,
+      "vertices": 5180,
+      "tris": 3952,
       "bounds": {
         "min": [
-          -329.2,
-          -324,
-          -357.1
+          -311.6,
+          -235.2,
+          -362.6
         ],
         "max": [
-          343.5,
-          542.5,
-          315.5
+          333.0,
+          490,
+          342.0
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
-        "height": 540.0,
-        "footprint_r": 350.6,
-        "foot_r": 350.6,
+        "height": 490.0,
+        "footprint_r": 376.7,
+        "foot_r": 376.7,
         "snow": true
       }
     },
@@ -66,62 +66,62 @@
       "name": "mountains/mountain_ridge",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/mountain_ridge.glb",
-      "bytes": 845676,
+      "bytes": 323844,
       "rigged": false,
       "homegrown": true,
-      "vertices": 17598,
-      "tris": 23772,
+      "vertices": 7094,
+      "tris": 6048,
       "bounds": {
         "min": [
           0,
-          -229.8,
-          -235.8
+          -180.2,
+          -270.0
         ],
         "max": [
           960,
-          395.3,
-          238.5
+          382.3,
+          258.1
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
         "length": 960.0,
-        "height": 360.0,
-        "width": 400.0,
-        "footprint_r": 184.8,
-        "foot_r": 184.8
+        "height": 355.0,
+        "width": 460.0,
+        "footprint_r": 236.0,
+        "foot_r": 236.0
       }
     },
     {
       "name": "mountains/mountain_ridge_snow",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/mountain_ridge_snow.glb",
-      "bytes": 834536,
+      "bytes": 314892,
       "rigged": false,
       "homegrown": true,
-      "vertices": 17355,
-      "tris": 23440,
+      "vertices": 6863,
+      "tris": 6048,
       "bounds": {
         "min": [
           0,
-          -242.5,
-          -231.5
+          -185.8,
+          -272.1
         ],
         "max": [
           960,
-          417.3,
-          222.6
+          394.2,
+          284.1
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
         "length": 960.0,
-        "height": 380.0,
-        "width": 400.0,
-        "footprint_r": 184.8,
-        "foot_r": 184.8,
+        "height": 375.0,
+        "width": 460.0,
+        "footprint_r": 236.0,
+        "foot_r": 236.0,
         "snow": true
       }
     },
@@ -129,93 +129,93 @@
       "name": "mountains/cliff_wall",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/cliff_wall.glb",
-      "bytes": 295748,
+      "bytes": 171128,
       "rigged": false,
       "homegrown": true,
-      "vertices": 6134,
-      "tris": 8320,
+      "vertices": 3707,
+      "tris": 3352,
       "bounds": {
         "min": [
-          0,
-          -235.0,
-          -116.4
+          -17.3,
+          -177.1,
+          -176.3
         ],
         "max": [
-          480,
-          472.1,
-          122.0
+          494.5,
+          387.4,
+          168.7
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
         "length": 480.0,
-        "height": 420.0,
-        "width": 220.0,
-        "footprint_r": 110.0,
-        "foot_r": 84.7,
-        "depth": 220.0
+        "height": 385.0,
+        "width": 290.0,
+        "footprint_r": 145.0,
+        "foot_r": 118.9,
+        "depth": 290.0
       }
     },
     {
       "name": "mountains/cliff_wall_tall",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/cliff_wall_tall.glb",
-      "bytes": 438968,
+      "bytes": 186096,
       "rigged": false,
       "homegrown": true,
-      "vertices": 9131,
-      "tris": 12208,
+      "vertices": 4055,
+      "tris": 3480,
       "bounds": {
         "min": [
-          0,
-          -313.4,
-          -140.7
+          -25.9,
+          -232.3,
+          -200.8
         ],
         "max": [
-          540,
-          616.8,
-          147.7
+          561.2,
+          505.1,
+          202.8
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
         "length": 540.0,
-        "height": 560.0,
-        "width": 260.0,
-        "footprint_r": 130.0,
-        "foot_r": 100.1,
-        "depth": 260.0
+        "height": 505.0,
+        "width": 340.0,
+        "footprint_r": 170.0,
+        "foot_r": 139.4,
+        "depth": 340.0
       }
     },
     {
       "name": "mountains/rock_face",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/rock_face.glb",
-      "bytes": 240960,
+      "bytes": 153292,
       "rigged": false,
       "homegrown": true,
-      "vertices": 5039,
-      "tris": 6599,
+      "vertices": 3375,
+      "tris": 2675,
       "bounds": {
         "min": [
-          -208.5,
-          -180,
-          -170.3
+          -198.8,
+          -106.7,
+          -183.5
         ],
         "max": [
-          156.7,
-          325.6,
-          146.9
+          178.5,
+          232,
+          187.7
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
-        "height": 300.0,
-        "footprint_r": 184.6,
-        "foot_r": 184.6
+        "height": 232.0,
+        "footprint_r": 202.8,
+        "foot_r": 202.8
       }
     },
     {
@@ -289,29 +289,29 @@
       "name": "mountains/ore_ledge",
       "src": "tools/blender/rs_mountain_models.py",
       "dst": "assets/models/mountains/ore_ledge.glb",
-      "bytes": 207444,
+      "bytes": 154504,
       "rigged": false,
       "homegrown": true,
-      "vertices": 4326,
-      "tris": 5711,
+      "vertices": 3316,
+      "tris": 3301,
       "bounds": {
         "min": [
-          -123.9,
-          -103.2,
-          -127.3
+          -127.1,
+          -69.9,
+          -137.9
         ],
         "max": [
-          116.3,
-          212.1,
-          125.8
+          137.6,
+          166.1,
+          133.8
         ]
       },
       "texture": "assets/models/mountains/mountain_atlas.png",
       "normalMap": "assets/models/mountains/mountain_normal.png",
       "meta": {
-        "height": 172.0,
-        "footprint_r": 133.2,
-        "foot_r": 133.2
+        "height": 152.0,
+        "footprint_r": 146.3,
+        "foot_r": 146.3
       }
     },
     {
