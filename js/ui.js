@@ -2181,8 +2181,11 @@
       }
       return;
     }
-    const hpStr = info.hp + ' / ' + info.maxHp;
-    const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + (info.affixTitle || '');
+    const hpStr = info.hp + ' / ' + info.maxHp + (info.shieldHp > 0 ? (' (+' + info.shieldHp + ' SHD)') : '');
+    const affixTag = (info.affixes && info.affixes.length)
+      ? info.affixes.map(function (a) { return a.short || a.title.toUpperCase(); }).join(' · ')
+      : '';
+    const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + affixTag;
     const phaseKey = info.boss && info.bossMaxPhases > 1 ? ('|p' + info.bossPhase) : '';
     const fullKey = key + phaseKey;
     if (fullKey === cache.targetKey) return;
@@ -2190,7 +2193,8 @@
     el.targetBar.classList.remove('hidden');
     el.tbName.textContent = info.name;
     const phaseLabel = (info.boss && info.bossMaxPhases > 1) ? (' · P' + info.bossPhase + '/' + info.bossMaxPhases) : '';
-    const rText = (info.rankLabel ? info.rankLabel.toUpperCase() : '') + phaseLabel;
+    const baseRank = info.rankLabel ? info.rankLabel.toUpperCase() : '';
+    const rText = [baseRank, affixTag].filter(Boolean).join(' · ') + phaseLabel;
     el.tbRank.textContent = rText;
     el.tbRank.style.display = rText ? '' : 'none';
     el.tbHp.textContent = hpStr;

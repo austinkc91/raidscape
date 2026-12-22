@@ -263,6 +263,7 @@
     'js/items.js',
     'js/equipment.js',
     'js/data.js',
+    'js/affixes.js',
     'js/regions.js',
     'js/assets.js',
     'js/skills.js',

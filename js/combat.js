@@ -453,6 +453,9 @@
     this.rankLabel = this.def.rankLabel || info.label;
     this.rankColor = affix ? affix.color : (this.def.rankColor || info.color);
     this.lootTier = Math.min(4, (this.def.lootTier || 1) + info.tierBonus + zoneLoot);
+    if (RS.Affixes && RS.Affixes.applyToEnemy && (rank === 'elite' || rank === 'champion')) {
+      RS.Affixes.applyToEnemy(this, rank, affix);
+    }
   };
 
   Enemy.prototype.displayName = function () {
@@ -564,6 +567,7 @@
     // Swamp mud drags at every monster too — the same terrain multiplier the
     // player walks under (0.58 inside Mirebog mud pools, 1 elsewhere).
     if (world && world.moveMulAt) speed *= world.moveMulAt(this.x, this.y);
+    if (this.affixSpeedMul && this.affixSpeedMul !== 1) speed *= this.affixSpeedMul;
     if (this.slowT > 0) speed *= 0.62;
     let dx = tx - this.x, dy = ty - this.y;
     const dist = Math.hypot(dx, dy);
@@ -666,6 +670,7 @@
       return;
     }
     if (this.attackCd > 0) this.attackCd -= dt;
+    if (RS.Affixes && RS.Affixes.updateEnemy) RS.Affixes.updateEnemy(this, dt, c);
 
     const p = c.player;
     const world = c.world;
@@ -1013,7 +1018,7 @@
 
   Enemy.prototype.strike = function (c, atk) {
     this.cancelWindup();
-    this.attackCd = atk.cooldown;
+    this.attackCd = atk.cooldown * (this.affixCdMul || 1);
     this.flash = 1;
     const p = c.player;
     const ang = Math.atan2(p.y - this.y, p.x - this.x);
@@ -1026,7 +1031,9 @@
       c.spawnSplat(p, '0', 'miss');
       return;
     }
-    const acc = atk.accuracy || 0.8;
+    const acc = (RS.Accuracy && RS.Accuracy.enemyHitChance)
+      ? RS.Accuracy.enemyHitChance(this, p)
+      : (atk.accuracy || 0.8);
     if (c.rng() > acc) {
       c.spawnSplat(p, '0', 'miss');
       return;
@@ -1038,6 +1045,7 @@
       const dealt = p.lastDamage || dmg;
       if (dealt > 0) {
         c.spawnSplat(p, String(dealt), 'hit');
+        if (RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(this, dealt, c);
         RS.Render.spawnBlood(p.x, p.y, ang, 5);
         RS.Render.spawnDebris(p.x, p.y, 1, ang + Math.PI, 1);
         RS.Render.hitStop(p.alive ? 0.05 : 0.15);
@@ -1175,7 +1183,11 @@
     const side = this.kind === 'cultist' ? 5 : (this.kind === 'lich' ? 8 : 0);
     const mx = this.x + Math.cos(ang) * reach + Math.cos(ang + Math.PI / 2) * side;
     const my = this.y + Math.sin(ang) * reach + Math.sin(ang + Math.PI / 2) * side;
-    c.spawnProjectile(1, mx, my, a, atk.boltSpeed, atk.damage * this.dmgMul, atk.boltR, 2.0, atk.glow, 0, 0, 'enemy', this.kind, atk.accuracy || 0.8);
+    const boltAcc = (RS.Accuracy && RS.Accuracy.enemyHitChance)
+      ? RS.Accuracy.enemyHitChance(this, c.player)
+      : (atk.accuracy || 0.8);
+    const bolt = c.spawnProjectile(1, mx, my, a, atk.boltSpeed, atk.damage * this.dmgMul, atk.boltR, 2.0, atk.glow, 0, 0, 'enemy', this.kind, boltAcc);
+    if (bolt) bolt._srcEnemy = this;
     this.flash = 1;
     if (this.attackAnimT <= 0.08) {
       this.attackAnimT = 0.444;
@@ -1198,6 +1210,9 @@
     if (RS.Slayer && RS.Slayer.damageBonusFor) {
       const sMul = RS.Slayer.damageBonusFor(this);
       if (sMul > 1) dmg = Math.round(dmg * sMul);
+    }
+    if (RS.Affixes && RS.Affixes.absorbDamage) {
+      dmg = RS.Affixes.absorbDamage(this, dmg, c, hitX, hitY);
     }
     this.hp -= dmg;
     this.hitFlash = 1;
@@ -1454,6 +1469,7 @@
       }
     }
     c.onKill(this);
+    if (RS.Affixes && RS.Affixes.onEnemyDeath) RS.Affixes.onEnemyDeath(this, c);
     // Loot hook: enemies expose their tier and drop slot.
     this.dropLoot = { tier: this.lootTier, x: cx, y: cy, kind: this.kind, claimed: false };
     if (RS.Loot && typeof RS.Loot.rollEnemyDrop === 'function') {
@@ -1996,6 +2012,9 @@
       rankColor: affix ? affix.color : (e.rankColor || info.color),
       affixTitle: affix ? affix.title : '',
       affixColor: affix ? affix.color : null,
+      affixes: e.affixes || (affix ? [affix] : []),
+      shieldHp: Math.max(0, Math.ceil(e.shieldHp || 0)),
+      shieldMax: Math.max(0, Math.ceil(e.shieldMax || 0)),
       boss: e.rank === 'boss',
     };
   };
@@ -2436,6 +2455,7 @@
     b.spell = spell || '';
     b.accuracy = (typeof accuracy === 'number') ? accuracy : 1;
     b._lastHit = null;
+    b._srcEnemy = null;
     return b;
   };
 
@@ -2676,7 +2696,10 @@
       const angTo = Math.atan2(dy, dx);
       if (Math.abs(U.angleDiff(aim, angTo)) > halfArc + Math.atan2(e.r, Math.max(d, 1))) continue;
       if (worldSegBlocked(this.world, p.x, p.y, e.x, e.y)) continue;
-      if (this.rng() > acc) {
+      const rollAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
+        ? RS.Accuracy.playerHitChance(p, e)
+        : acc;
+      if (this.rng() > rollAcc) {
         this.spawnSplat(e, '0', 'miss');
         this.setTarget(e);
         continue;
@@ -2968,7 +2991,10 @@
             const hx = nx - Math.cos(ang) * en.r * 0.5;
             const hy = ny - Math.sin(ang) * en.r * 0.5;
             const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
-            if (this.rng() > b.accuracy) {
+            const projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
+              ? RS.Accuracy.playerHitChance(player, en, skillId)
+              : b.accuracy;
+            if (this.rng() > projAcc) {
               // Missed spell / arrow: blue OSRS 0 hitsplat over the target.
               this.spawnSplat(en, '0', 'miss');
               this.setTarget(en);
@@ -3003,7 +3029,10 @@
               b.active = false;
               continue;
             }
-            if (this.rng() > b.accuracy) {
+            const eBoltAcc = (b._srcEnemy && RS.Accuracy && RS.Accuracy.enemyHitChance)
+              ? RS.Accuracy.enemyHitChance(b._srcEnemy, player)
+              : b.accuracy;
+            if (this.rng() > eBoltAcc) {
               // Enemy bolt went wide: blue 0 hitsplat over the player.
               this.spawnSplat(player, '0', 'miss');
               RS.Render.spawnSmoke(nx, ny, ang, 10);
@@ -3015,6 +3044,9 @@
               const dealt = player.lastDamage;
               if (dealt > 0) {
                 this.spawnSplat(player, String(dealt), 'hit', !player.alive);
+                if (b._srcEnemy && RS.Affixes && RS.Affixes.onEnemyHitPlayer) {
+                  RS.Affixes.onEnemyHitPlayer(b._srcEnemy, dealt, this);
+                }
                 RS.Render.spawnBlood(player.x, player.y, ang, 7);
                 RS.Render.spawnDebris(player.x, player.y, 2, ang + Math.PI, 1);
                 RS.Render.hitStop(player.alive ? 0.065 : 0.16);
@@ -4889,6 +4921,7 @@
     U.roundRect(ctx, -w / 2, 0, fillW, h, 1.5); ctx.fill();
     ctx.fillStyle = 'rgba(255,190,160,0.5)';
     U.roundRect(ctx, -w / 2, 0, fillW, 2, 1); ctx.fill();
+    if (RS.Affixes && RS.Affixes.drawPlateExtras) RS.Affixes.drawPlateExtras(ctx, e, w, h);
     ctx.restore();
   }
 
