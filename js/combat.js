@@ -471,7 +471,7 @@
     const dx = p.x - this.x, dy = p.y - this.y;
     const d = Math.hypot(dx, dy);
     const def = this.def;
-    const sightMul = RS.WorldLife ? RS.WorldLife.getEnemySightMul() : 1;
+    const sightMul = (RS.WorldLife ? RS.WorldLife.getEnemySightMul() : 1) * (RS.Mounts && RS.Mounts.getSightMul ? RS.Mounts.getSightMul() : 1);
     if (d > def.sight * sightMul) return false;
     // Camp foes only notice the player while they are inside their camp's
     // territory (unless drawn to a world event crater).
@@ -2484,6 +2484,7 @@
     const killed = en.hit(dmg, ang, this, hx, hy);
     this.raid.damageDealt += dmg;
     this.setTarget(en);
+    if (RS.Sockets && RS.Sockets.onPlayerHit) RS.Sockets.onPlayerHit(this, en, dmg, ang, hx, hy);
     if (RS.Skills) {
       const tn = RS.Skills.TUNING;
       const tier = en.lootTier || 1;

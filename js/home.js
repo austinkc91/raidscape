@@ -222,6 +222,10 @@
     if (el.stashScroll) el.stashScroll.addEventListener('scroll', hideCompare);
     window.addEventListener('resize', hideCompare);
     el.loadoutBody.addEventListener('click', function (e) {
+      if (RS.Mounts && RS.Mounts.handleStablesClick && RS.Mounts.handleStablesClick(e, renderAll)) return;
+      if (RS.Gravestone && RS.Gravestone.handleHomeClick && RS.Gravestone.handleHomeClick(e, renderAll, showCampToast)) {
+        return;
+      }
       const clear = e.target.closest('[data-clear]');
       if (clear) {
         e.stopPropagation();
@@ -543,6 +547,10 @@
       '<div class="eq-slot-ico">' + (def ? Items.icon(def.id) : RS.Icons.svg(meta.icon)) + '</div>' +
       '<div class="lo-slot-name">' + (def ? def.name : 'EMPTY') + '</div>' +
       '<div class="lo-slot-sub">' + sub + '</div>';
+    if (def && RS.Gravestone && RS.Gravestone.renderSlotPinButton) {
+      const pSum = RS.Gravestone.getProtectedLoadoutSummary(cur);
+      h += RS.Gravestone.renderSlotPinButton(slot, true, pSum);
+    }
     if (clearable) h += '<button class="lo-clear" type="button" data-clear="' + slot + '" aria-label="Unequip ' + meta.label + '">' + RS.Icons.svg('close') + '</button>';
     h += '</div>';
     return h;
@@ -598,7 +606,9 @@
     const risk = RS.Save.loadoutValue(cur);
     const hasWeapon = RS.Save.hasAnyWeapon();
     const order = slotOrder();
-    let h = '<div class="lo-quick-bar">' +
+    const graveBanner = (RS.Gravestone && RS.Gravestone.renderHomeBannerHtml) ? RS.Gravestone.renderHomeBannerHtml() : '';
+    const pouchSum = (RS.Gravestone && RS.Gravestone.getProtectedLoadoutSummary) ? RS.Gravestone.getProtectedLoadoutSummary(cur) : null;
+    let h = graveBanner + '<div class="lo-quick-bar">' +
       '<button id="base-auto-equip" class="mini-btn lo-quick-btn" type="button" title="Equip best eligible gear from bank">EQUIP BEST</button>' +
       '<button id="base-deposit-loadout" class="mini-btn lo-quick-btn" type="button" title="Return potions and non-weapon gear to bank">STOW EXTRAS</button>' +
     '</div>';
@@ -632,14 +642,21 @@
             '<div class="lo-slot-sub">' + (def ? 'Heals ' + def.heal : 'Tap to add') + '</div>' +
           '</div>' +
         '</div>' +
+        (def && RS.Gravestone && RS.Gravestone.renderSlotPinButton ? RS.Gravestone.renderSlotPinButton(slotKey, true, pouchSum) : '') +
         (def ? '<button class="lo-clear" type="button" data-clear="' + slotKey + '" aria-label="Remove potion">' + RS.Icons.svg('close') + '</button>' : '') +
       '</div>';
     }
     h += '</div>';
 
+    if (RS.Gravestone && RS.Gravestone.renderHomePouchHtml) {
+      h += RS.Gravestone.renderHomePouchHtml(cur);
+    }
+    const atRiskVal = pouchSum ? pouchSum.riskValue : risk;
+    const protVal = pouchSum ? pouchSum.protectedValue : 0;
     h += '<div class="lo-risk">' +
-      '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(risk) + '</strong></div>' +
-      '<div class="lo-risk-sub">Die or run out the clock and it is all lost. Extract and everything you carry returns to the bank.</div>' +
+      '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(atRiskVal) + '</strong></div>' +
+      (protVal > 0 ? '<div class="lo-risk-row lo-risk-safe"><span>🛡 SAFE POUCH PROTECTED</span><strong>' + Items.fmtValue(protVal) + '</strong></div>' : '') +
+      '<div class="lo-risk-sub">Safe Pouch items return to your bank on death. Unprotected items wait in a 10-minute gravestone (skipped in Wilderness / Dungeons).</div>' +
     '</div>';
 
     if (!hasWeapon) {
@@ -915,7 +932,9 @@
       }
       const tLv = (EQ && EQ.temperLevel) ? EQ.temperLevel(def.id) : 0;
       const short = def.short || def.name;
+      const sockBadge = RS.Sockets ? RS.Sockets.socketPipsHtml(def, true) : '';
       h += '<div class="' + cls + (tLv > 0 ? ' tempered' : '') + '" role="button" tabindex="0" data-item="' + def.id + '" aria-label="' + def.name + (tLv > 0 ? ' +' + tLv : '') + (locked ? ' — skill requirement not met' : '') + '">' +
+        (sockBadge ? '<span class="rs-cell-badge">' + sockBadge + '</span>' : '') +
         '<span class="sc-ico">' + Items.icon(def.id) + '</span>' +
         '<span class="sc-name">' + short + '</span>' +
         '<span class="sc-count">×' + st.count + '</span>' +
@@ -926,6 +945,7 @@
       '</div>';
     }
     el.stashGrid.innerHTML = h;
+    if (RS.Sockets && RS.Sockets.renderSageBanner) RS.Sockets.renderSageBanner(el.stashGrid);
     const none = shown === 0;
     el.stashEmpty.classList.toggle('hidden', !none);
     if (none) {
@@ -1111,6 +1131,7 @@
     }
     ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="close-detail" data-item="' + def.id + '">Close</button>';
     el.detailActions.innerHTML = ah;
+    if (RS.Sockets && RS.Sockets.renderDetailExtra) RS.Sockets.renderDetailExtra(def, el.detail);
 
     el.detail.classList.remove('hidden');
     renderStash();
@@ -1612,7 +1633,7 @@
 
   function renderLoadout() {
     const cur = lo();
-    el.loadoutBody.innerHTML = loadoutHtml(cur);
+    el.loadoutBody.innerHTML = loadoutHtml(cur) + (RS.Mounts && RS.Mounts.renderStablesHtml ? RS.Mounts.renderStablesHtml() : '');
     renderDock(cur);
   }
 
@@ -2357,10 +2378,12 @@
     el.base.setAttribute('data-tab', state.tab);
     RS.Save.validateLoadout(true);
     renderAll();
+    if (RS.Gravestone && RS.Gravestone.startHomeTimer) RS.Gravestone.startHomeTimer(renderLoadout);
   }
 
   function hide() {
     closeHubModal(true);
+    if (RS.Gravestone && RS.Gravestone.stopHomeTimer) RS.Gravestone.stopHomeTimer();
     hideDetail();
     state.picking = null;
     state.selected = null;
@@ -2381,6 +2404,7 @@
     show,
     hide,
     refresh: renderAll,
+    openDetail,
     isOpen,
     openBestiaryItem: openBestiaryItem,
     onDeploy: null,
