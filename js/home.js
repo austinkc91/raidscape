@@ -362,7 +362,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'bosses' && tab !== 'bestiary' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
+    if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'enchant' && tab !== 'bosses' && tab !== 'bestiary' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
     state.tab = tab;
     RS.Audio.click();
     renderTabs();

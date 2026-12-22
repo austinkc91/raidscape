@@ -1021,7 +1021,7 @@
       listHtml += '<button type="button" class="ench-gear-row r-' + (def.rarity || 'common') + (sel ? ' active' : '') + '" data-ench-pick="' + entry.id + '">' +
         '<span class="ench-ico">' + RS.Items.icon(entry.id) + '</span>' +
         '<span class="ench-info">' +
-          '<strong>' + def.name + (lv > 0 ? ' <em class="ench-lv">+' + lv + '</em>' : '') + '</strong>' +
+          '<strong>' + def.name + ' <em class="ench-lv' + (lv > 0 ? '' : ' ench-lv-zero') + '">+' + lv + '</em>' + '</strong>' +
           '<span>' + (entry.equipped ? 'EQUIPPED · ' : '') + (def.cat === 'weapon' ? 'Weapon' : 'Armour') + '</span>' +
         '</span>' +
       '</button>';
