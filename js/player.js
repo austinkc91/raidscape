@@ -257,7 +257,10 @@
     if (hpDamage > 0) {
       this.hp = Math.max(0, this.hp - hpDamage);
       RS.Audio.hurt();
-      if (RS.Skills) RS.Skills.addXp('defence', hpDamage * 1.5);
+      if (RS.Skills) {
+        const stance = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
+        RS.Skills.addXp('defence', hpDamage * (stance === 'defence' ? 2.6 : 1.8));
+      }
       // 3D hit sparks + a brief red flash light on the wizard.
       if (RS.Scene3D && RS.Scene3D.ready && typeof RS.Scene3D.spawnFx === 'function') {
         const dying = this.hp <= 0;

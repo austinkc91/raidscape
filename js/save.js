@@ -106,7 +106,7 @@
     return {
       version: VERSION,
       stats: { raids: 0, extractions: 0, mia: 0, kia: 0, kills: 0, totalDistanceM: 0, bestTimeLeft: 0, lootExtracted: 0, crafted: 0, contracts: 0 },
-      settings: { muted: false, volume: 0.7, screenShake: true, sensitivity: 1.0 },
+      settings: { muted: false, volume: 0.7, screenShake: true, sensitivity: 1.0, combatStance: 'balanced' },
       contracts: { day: '', completed: false, ids: [], total: 0 },
       skills: defaultSkills(),
       lore: {},
@@ -375,6 +375,8 @@
     let sens = se.sensitivity;
     if (typeof sens !== 'number' || !isFinite(sens)) sens = 1.0;
     out.settings.sensitivity = U.clamp(sens, 0.4, 2.0);
+    const stance = se.combatStance;
+    out.settings.combatStance = (stance === 'attack' || stance === 'defence' || stance === 'balanced') ? stance : 'balanced';
     // Daily contract progress; a missing/mismatched day resets the completion
     // flag so a new contract is offered each day.
     const cs = raw.contracts && typeof raw.contracts === 'object' ? raw.contracts : {};
@@ -899,9 +901,24 @@
     return data;
   }
 
+  function getCombatStance() {
+    const s = data && data.settings ? data.settings.combatStance : 'balanced';
+    return (s === 'attack' || s === 'defence' || s === 'balanced') ? s : 'balanced';
+  }
+
+  function setCombatStance(stance) {
+    const next = (stance === 'attack' || stance === 'defence' || stance === 'balanced') ? stance : 'balanced';
+    if (!data.settings) data.settings = {};
+    data.settings.combatStance = next;
+    save();
+    return next;
+  }
+
   RS.Save = {
     load,
     save,
+    getCombatStance,
+    setCombatStance,
     recordRaid,
     recordCraft,
     recordContract,

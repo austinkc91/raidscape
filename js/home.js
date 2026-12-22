@@ -108,7 +108,17 @@
       if (state.picking) {
         const info = compatInfo(state.picking, id);
         if (info.compat) assignPick(id);
-        else RS.Audio.deny();
+        else {
+          RS.Audio.deny();
+          const def = RS.ITEMS[id];
+          if (info.locked && def && RS.Equipment && RS.Equipment.lockReasonText) {
+            showCampToast(def.name + ': ' + RS.Equipment.lockReasonText(def, RS.Skills.level), 'warn');
+          } else if (def) {
+            const slotMeta = RS.Equipment && RS.Equipment.SLOTS[state.picking];
+            const slotName = slotMeta ? slotMeta.label : 'potion';
+            showCampToast(def.name + ' cannot go in the ' + slotName + ' slot', 'info');
+          }
+        }
         return;
       }
       hideCompare();
@@ -138,6 +148,16 @@
       if (clear) {
         e.stopPropagation();
         clearSlot(clear.getAttribute('data-clear'));
+        return;
+      }
+      const stanceBtn = e.target.closest('[data-stance]');
+      if (stanceBtn) {
+        const next = stanceBtn.getAttribute('data-stance');
+        if (RS.Save && RS.Save.setCombatStance) RS.Save.setCombatStance(next);
+        RS.Audio.click();
+        renderLoadout();
+        const label = next === 'defence' ? 'Defence XP focus' : (next === 'attack' ? 'Attack / Style XP focus' : 'Balanced XP');
+        showCampToast('Combat stance: ' + label, 'info');
         return;
       }
       if (e.target.closest('#base-issue')) {
@@ -250,6 +270,51 @@
     const meta = EQ && EQ.SLOTS[slot] ? EQ.SLOTS[slot] : null;
     if (!meta) return 'SELECT AN ITEM';
     return 'SELECT ' + meta.label.toUpperCase() + ' — ' + meta.hint.toUpperCase();
+  }
+
+  let campToastEl = null;
+  let campToastTimer = null;
+  function showCampToast(msg, tone) {
+    if (!msg) return;
+    if (!campToastEl) {
+      campToastEl = document.createElement('div');
+      campToastEl.id = 'home-toast';
+      campToastEl.className = 'home-toast hidden';
+      campToastEl.setAttribute('role', 'status');
+      campToastEl.setAttribute('aria-live', 'polite');
+      const host = el.screen || document.body;
+      host.appendChild(campToastEl);
+    }
+    campToastEl.textContent = msg;
+    campToastEl.className = 'home-toast ' + (tone === 'warn' ? 'warn' : 'info');
+    if (campToastTimer) clearTimeout(campToastTimer);
+    campToastTimer = setTimeout(function () {
+      if (campToastEl) campToastEl.classList.add('hidden');
+    }, 2800);
+  }
+
+  function combatStanceHtml() {
+    const cur = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
+    const desc = cur === 'defence'
+      ? 'Focuses XP into Defence to unlock plate & shields faster'
+      : (cur === 'attack'
+        ? 'Focuses XP into Attack / Magic / Ranged for weapons'
+        : 'Splits combat XP across weapon style and Defence');
+    const opts = [
+      { id: 'balanced', label: 'Balanced' },
+      { id: 'attack', label: 'Attack' },
+      { id: 'defence', label: 'Defence' },
+    ];
+    let h = '<div class="lo-stance">' +
+      '<div class="lo-row-label">COMBAT XP STANCE <span>' + desc + '</span></div>' +
+      '<div class="stance-pills" role="group" aria-label="Combat XP stance">';
+    for (let i = 0; i < opts.length; i++) {
+      const o = opts[i];
+      const on = cur === o.id;
+      h += '<button class="stance-btn' + (on ? ' active' : '') + '" type="button" data-stance="' + o.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + o.label + '</button>';
+    }
+    h += '</div></div>';
+    return h;
   }
 
   function compatInfo(slot, id) {
@@ -389,6 +454,8 @@
 
     h += statsHtml(cur);
     h += setsHtml(cur);
+
+    h += combatStanceHtml();
 
     // med slots
     h += '<div class="lo-row-label">POTIONS &amp; SALVES <span>2 slots · tap HEAL in the raid</span></div><div class="lo-meds">';
@@ -568,19 +635,22 @@
       let cls = 'stash-cell r-' + def.rarity;
       if (state.selected === def.id) cls += ' selected';
       if (equipped[def.id]) cls += ' equipped';
-      let locked = false;
+      const EQ = RS.Equipment;
+      const reqLocked = !!(EQ && EQ.slotOf(def) && !EQ.meetsReq(def, RS.Skills.level));
+      const lockBadge = reqLocked && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+      const lockReason = reqLocked && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
+      if (reqLocked) cls += ' req-lock';
       if (state.picking) {
         const info = compatInfo(state.picking, def.id);
         cls += info.compat ? ' compat' : ' dim';
-        if (info.locked) { cls += ' req-lock'; locked = true; }
       }
       const short = def.short || def.name;
-      h += '<button class="' + cls + '" type="button" data-item="' + def.id + '" aria-label="' + def.name + (locked ? ' — skill requirement not met' : '') + '">' +
+      h += '<button class="' + cls + '" type="button" data-item="' + def.id + '" aria-label="' + def.name + (reqLocked ? ' — ' + lockReason : '') + '"' + (reqLocked ? ' title="' + lockReason + '"' : '') + '>' +
         '<span class="sc-ico">' + Items.icon(def.id) + '</span>' +
         '<span class="sc-name">' + short + '</span>' +
         '<span class="sc-count">×' + st.count + '</span>' +
         (equipped[def.id] ? '<span class="sc-eq">' + RS.Icons.svg('check') + '</span>' : '') +
-        (locked ? '<span class="sc-lock">' + RS.Icons.svg('lock') + '</span>' : '') +
+        (reqLocked ? '<span class="sc-lock">' + RS.Icons.svg('lock') + '<span>' + (lockBadge || 'LOCK') + '</span></span>' : '') +
       '</button>';
     }
     el.stashGrid.innerHTML = h;
@@ -655,8 +725,9 @@
       const ammoQty = Math.min(count, def.maxStack || 99);
       let label = on ? 'Unequip ' + EQ.slotLabel(slot).toLowerCase() : 'Equip ' + EQ.slotLabel(slot).toLowerCase();
       if (!on && slot === 'ammo') label = 'Equip ammo ×' + ammoQty;
-      if (!on && !reqOk) label = 'Requirement not met';
-      ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '"' + (!on && !reqOk ? ' disabled' : '') + '>' + label + '</button>';
+      const lockLbl = (!on && !reqOk && EQ.lockBadgeText) ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+      if (!on && !reqOk) label = lockLbl ? ('Requires ' + lockLbl) : 'Requirement not met';
+      ah += '<button class="btn ' + (!on && !reqOk ? 'btn-locked' : 'btn-primary') + ' btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '">' + label + '</button>';
     } else if (def.cat === 'consumable' && def.heal) {
       const free = !cur.meds[0] || !cur.meds[1];
       const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
@@ -692,7 +763,12 @@
     if (act === 'equip-gear') {
       if (!slot || !RS.Equipment || !RS.ITEMS[id]) return;
       const def = RS.ITEMS[id];
-      if (!RS.Equipment.meetsReq(def, RS.Skills.level)) { RS.Audio.deny(); return; }
+      if (!RS.Equipment.meetsReq(def, RS.Skills.level)) {
+        RS.Audio.deny();
+        const reason = RS.Equipment.lockReasonText ? RS.Equipment.lockReasonText(def, RS.Skills.level) : 'Skill requirement not met';
+        showCampToast(def.name + ': ' + reason, 'warn');
+        return;
+      }
       cur.gear[slot] = id;
       if (slot === 'ammo') cur.ammoCount = Math.min(RS.Save.stashCount(id), def.maxStack || 99);
     } else if (act === 'unequip-gear') {

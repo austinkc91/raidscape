@@ -4395,13 +4395,92 @@ body.touch-ui .select .contract-card{min-height:46px}
 .eq-set-bonus.on svg{color:#8fe3b4}
 .eq-set-bonus.off{opacity:.68}
 
-/* Stash cells with skill-requirement lock badge */
-.stash-cell.req-lock{opacity:.42;filter:saturate(.45)}
+/* Stash cells with skill-requirement lock badge (10f7) */
+.stash-cell.req-lock{opacity:.76;filter:saturate(.65)}
+.stash-cell.dim.req-lock{opacity:.46;filter:saturate(.45)}
 .sc-lock{
-  position:absolute;bottom:5px;right:5px;width:16px;height:16px;border-radius:3px;
-  display:grid;place-items:center;background:#241b10;border:1px solid #8a4040;color:#ff9a9a;padding:2.5px;
+  position:absolute;top:4px;left:4px;height:16px;border-radius:3px;
+  display:inline-flex;align-items:center;gap:2px;padding:0 4px;
+  background:rgba(36,16,16,.92);border:1px solid #a84848;color:#ffb0a8;
+  font-family:var(--mono);font-size:8px;font-weight:700;letter-spacing:.03em;line-height:1;
+  box-shadow:0 1px 3px rgba(0,0,0,.55);pointer-events:none;
 }
-.sc-lock svg{width:10px;height:10px;display:block}
+.sc-lock svg{width:8px;height:8px;display:block;flex:none}
+
+/* Camp toast banner for locked equip & stance feedback */
+.home-toast{
+  position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  z-index:120;max-width:min(92vw,440px);padding:8px 14px;border-radius:5px;
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.03em;text-align:center;
+  background:linear-gradient(180deg,#3d2b1c,#24180f);color:#f5e6c8;
+  border:1.5px solid #c9a15a;box-shadow:0 8px 24px rgba(0,0,0,.65);
+  pointer-events:none;
+}
+.home-toast.warn{
+  background:linear-gradient(180deg,#47211d,#2b1311);color:#ffd0c8;
+  border-color:#d45b52;
+}
+.btn-locked{
+  background:linear-gradient(180deg,#4a2622,#2f1714);color:#ffb8b0;
+  border:1px solid #9e4742;cursor:pointer;
+}
+.btn-locked:hover{border-color:#d4635c;color:#ffe0dc}
+
+/* Camp Loadout OSRS Combat XP Stance selector */
+.lo-stance{margin:8px 0 10px}
+.stance-pills{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:4px;
+}
+.stance-btn{
+  padding:6px 4px;border-radius:4px;cursor:pointer;
+  font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  background:linear-gradient(180deg,#3a3024,#261f16);color:#c4b393;
+  border:1px solid #5f4f38;transition:border-color .12s ease,color .12s ease,background .12s ease;
+}
+.stance-btn:hover{border-color:#a68b5b;color:#f5e6c8}
+.stance-btn.active{
+  background:linear-gradient(180deg,#614a29,#3f2f19);color:#ffe49e;
+  border-color:#ffd166;box-shadow:inset 0 1px 0 rgba(255,235,190,.28);
+}
+
+/* HUD compact OSRS Combat XP Stance pill */
+.hud-stance{
+  display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:4px;
+  cursor:pointer;pointer-events:auto;align-self:flex-start;
+  background:linear-gradient(180deg,rgba(62,50,36,.92),rgba(36,28,19,.94));
+  border:1.5px solid #8f7b55;color:#f3e1bc;
+  font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.05em;
+  box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.18);
+}
+.hud-stance:hover{border-color:#ffd166}
+.hud-stance .hs-kicker{color:#a89572;font-size:8.5px}
+.hud-stance[data-stance="attack"] .hs-val{color:#ff9d78}
+.hud-stance[data-stance="defence"] .hs-val{color:#8ad0ff}
+.hud-stance[data-stance="balanced"] .hs-val{color:#ffd166}
+
+/* In-raid inventory grid & loot modal lock badges */
+#hud .inv-slot.req-lock{opacity:.78}
+#hud .inv-lock{
+  position:absolute;left:1px;right:1px;bottom:1px;padding:1px 2px;border-radius:2px;
+  background:rgba(38,14,14,.92);border:1px solid #9e4343;color:#ffb4ac;
+  font-family:var(--mono);font-size:7px;font-weight:700;letter-spacing:.02em;line-height:1;
+  text-align:center;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.im-opt.im-locked{color:#ffb4ac}
+.lr-lock{
+  display:inline-flex;align-items:center;gap:2px;margin-left:5px;padding:1px 5px;border-radius:3px;
+  background:rgba(48,18,18,.9);border:1px solid #a84848;color:#ffb4ac;
+  font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.03em;vertical-align:middle;
+}
+.lr-lock svg{width:8px;height:8px;display:block;flex:none}
+.lr-btn.locked{
+  background:linear-gradient(180deg,#4a2622,#2f1714);color:#ffb8b0;
+  border-color:#9e4742;
+}
+@media (max-height:500px){
+  .hud-stance{height:24px;padding:0 6px;font-size:9px}
+  .stance-btn{padding:5px 3px;font-size:9px}
+}
 
 /* Hover comparison tooltip */
 .gear-compare{

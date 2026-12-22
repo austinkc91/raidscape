@@ -18,22 +18,22 @@
   // a value multiplier for the bank economy.
   RS.TIERS = {
     bronze:     { id: 'bronze',     name: 'Bronze',     family: 'metal',   order: 1, req: 1,  rarity: 'common',    color: '#b8773f', valueMul: 1 },
-    iron:       { id: 'iron',       name: 'Iron',       family: 'metal',   order: 2, req: 5,  rarity: 'common',    color: '#9fb0c2', valueMul: 2.2 },
-    steel:      { id: 'steel',      name: 'Steel',      family: 'metal',   order: 3, req: 10, rarity: 'uncommon',  color: '#b8c4d4', valueMul: 4.2 },
-    mithril:    { id: 'mithril',    name: 'Mithril',    family: 'metal',   order: 4, req: 20, rarity: 'rare',      color: '#6f9bd1', valueMul: 7.5 },
-    adamant:    { id: 'adamant',    name: 'Adamant',    family: 'metal',   order: 5, req: 30, rarity: 'rare',      color: '#5fc47a', valueMul: 12 },
-    rune:       { id: 'rune',       name: 'Rune',       family: 'metal',   order: 6, req: 40, rarity: 'epic',      color: '#4da3ff', valueMul: 20 },
-    dragon:     { id: 'dragon',     name: 'Dragon',     family: 'metal',   order: 7, req: 60, rarity: 'legendary', color: '#ff5a3c', valueMul: 36 },
+    iron:       { id: 'iron',       name: 'Iron',       family: 'metal',   order: 2, req: 3,  rarity: 'common',    color: '#9fb0c2', valueMul: 2.2 },
+    steel:      { id: 'steel',      name: 'Steel',      family: 'metal',   order: 3, req: 6,  rarity: 'uncommon',  color: '#b8c4d4', valueMul: 4.2 },
+    mithril:    { id: 'mithril',    name: 'Mithril',    family: 'metal',   order: 4, req: 12, rarity: 'rare',      color: '#6f9bd1', valueMul: 7.5 },
+    adamant:    { id: 'adamant',    name: 'Adamant',    family: 'metal',   order: 5, req: 18, rarity: 'rare',      color: '#5fc47a', valueMul: 12 },
+    rune:       { id: 'rune',       name: 'Rune',       family: 'metal',   order: 6, req: 28, rarity: 'epic',      color: '#4da3ff', valueMul: 20 },
+    dragon:     { id: 'dragon',     name: 'Dragon',     family: 'metal',   order: 7, req: 40, rarity: 'legendary', color: '#ff5a3c', valueMul: 36 },
     mystic:     { id: 'mystic',     name: 'Mystic',     family: 'robe',    order: 1, req: 1,  rarity: 'common',    color: '#8f7dff', valueMul: 1 },
-    arcane:     { id: 'arcane',     name: 'Arcane',     family: 'robe',    order: 2, req: 15, rarity: 'uncommon',  color: '#6fa3ff', valueMul: 2.2 },
-    lunar:      { id: 'lunar',      name: 'Lunar',      family: 'robe',    order: 3, req: 30, rarity: 'rare',      color: '#b8c4ff', valueMul: 4.2 },
-    astral:     { id: 'astral',     name: 'Astral',     family: 'robe',    order: 4, req: 45, rarity: 'epic',      color: '#e0c4ff', valueMul: 7.5 },
-    void:       { id: 'void',       name: 'Void',       family: 'robe',    order: 5, req: 60, rarity: 'legendary', color: '#c07bff', valueMul: 12 },
+    arcane:     { id: 'arcane',     name: 'Arcane',     family: 'robe',    order: 2, req: 7,  rarity: 'uncommon',  color: '#6fa3ff', valueMul: 2.2 },
+    lunar:      { id: 'lunar',      name: 'Lunar',      family: 'robe',    order: 3, req: 18, rarity: 'rare',      color: '#b8c4ff', valueMul: 4.2 },
+    astral:     { id: 'astral',     name: 'Astral',     family: 'robe',    order: 4, req: 28, rarity: 'epic',      color: '#e0c4ff', valueMul: 7.5 },
+    void:       { id: 'void',       name: 'Void',       family: 'robe',    order: 5, req: 42, rarity: 'legendary', color: '#c07bff', valueMul: 12 },
     leather:    { id: 'leather',    name: 'Leather',    family: 'leather', order: 1, req: 1,  rarity: 'common',    color: '#b98a5a', valueMul: 1 },
-    studded:    { id: 'studded',    name: 'Studded',    family: 'leather', order: 2, req: 15, rarity: 'uncommon',  color: '#9ab86a', valueMul: 2.2 },
-    dragonhide: { id: 'dragonhide', name: 'Dragonhide', family: 'leather', order: 3, req: 30, rarity: 'rare',      color: '#c85a6a', valueMul: 4.2 },
-    ranger:     { id: 'ranger',     name: 'Ranger',     family: 'leather', order: 4, req: 45, rarity: 'epic',      color: '#4fc49a', valueMul: 7.5 },
-    elite:      { id: 'elite',      name: 'Elite',      family: 'leather', order: 5, req: 60, rarity: 'legendary', color: '#ffb347', valueMul: 12 },
+    studded:    { id: 'studded',    name: 'Studded',    family: 'leather', order: 2, req: 7,  rarity: 'uncommon',  color: '#9ab86a', valueMul: 2.2 },
+    dragonhide: { id: 'dragonhide', name: 'Dragonhide', family: 'leather', order: 3, req: 18, rarity: 'rare',      color: '#c85a6a', valueMul: 4.2 },
+    ranger:     { id: 'ranger',     name: 'Ranger',     family: 'leather', order: 4, req: 28, rarity: 'epic',      color: '#4fc49a', valueMul: 7.5 },
+    elite:      { id: 'elite',      name: 'Elite',      family: 'leather', order: 5, req: 42, rarity: 'legendary', color: '#ffb347', valueMul: 12 },
   };
   RS.TIER_FAMILY = {
     metal:   { label: 'Metal',   skill: 'defence', skillLabel: 'Defence', blurb: 'Smithed plate graded bronze through dragon.' },
@@ -852,147 +852,147 @@
   });
   addGear({
     id: 'scout_cape', name: "Scout's Cape", short: "SCOUT'S CAPE", cat: 'armor', slot: 'cape', tier: 'iron',
-    rarity: 'uncommon', value: 160, weight: 0.5, icon: 'cape', reqs: { defence: 5 },
+    rarity: 'uncommon', value: 160, weight: 0.5, icon: 'cape', reqs: { defence: 3 },
     stats: { prayerBonus: 3, rangedAccuracy: 0.01, manaBonus: 6 },
     desc: "A light hunter's cloak. +3 prayer, +1% ranged accuracy, +6 mana pool. Requires Defence 5.",
   });
   addGear({
     id: 'warden_cape', name: "Warden's Cape", short: "WARDEN'S CAPE", cat: 'armor', slot: 'cape', tier: 'steel',
-    rarity: 'uncommon', value: 380, weight: 0.7, icon: 'cape', reqs: { defence: 10 },
+    rarity: 'uncommon', value: 380, weight: 0.7, icon: 'cape', reqs: { defence: 6 },
     stats: { prayerBonus: 4, dr: 0.01, bonusHp: 10 },
     desc: "A sigil-stitched warden's cloak. +4 prayer, +10 hitpoints, 1% damage resistance. Requires Defence 10.",
   });
   addGear({
     id: 'seer_cape', name: "Seer's Cape", short: "SEER'S CAPE", cat: 'armor', slot: 'cape', tier: 'lunar',
-    rarity: 'rare', value: 900, weight: 0.7, icon: 'cape', reqs: { magic: 30 },
+    rarity: 'rare', value: 900, weight: 0.7, icon: 'cape', reqs: { magic: 18 },
     stats: { prayerBonus: 4, manaBonus: 15, manaRegenBonus: 0.5, magicAccuracy: 0.01 },
     desc: "A star-woven seer's cloak. +4 prayer, +15 mana pool, +0.5 mana regen, +1% magic accuracy. Requires Magic 30.",
   });
   addGear({
     id: 'dragonscale_cape', name: 'Dragonscale Cape', short: 'DRAGONSCALE CAPE', cat: 'armor', slot: 'cape', tier: 'dragon',
-    rarity: 'epic', value: 2400, weight: 0.9, icon: 'cape', reqs: { defence: 60 },
+    rarity: 'epic', value: 2400, weight: 0.9, icon: 'cape', reqs: { defence: 40 },
     stats: { prayerBonus: 5, dr: 0.02, bonusHp: 20, magicAccuracy: 0.01 },
-    desc: 'A cape woven from dragonhide and warded thread. +5 prayer, +20 hitpoints, 2% damage resistance, +1% magic accuracy. Requires Defence 60.',
+    desc: 'A cape woven from dragonhide and warded thread. +5 prayer, +20 hitpoints, 2% damage resistance, +1% magic accuracy. Requires Defence 40.',
   });
   addGear({
     id: 'amulet_power', name: 'Amulet of Power', short: 'AMULET OF POWER', cat: 'armor', slot: 'neck', tier: 'iron',
-    rarity: 'uncommon', value: 140, weight: 0.3, icon: 'amulet', reqs: { defence: 5 },
+    rarity: 'uncommon', value: 140, weight: 0.3, icon: 'amulet', reqs: { defence: 3 },
     stats: { prayerBonus: 1, meleeAccuracy: 0.01, magicAccuracy: 0.01, rangedAccuracy: 0.01 },
     desc: 'A brass pendant hung on a warded chain. +1 prayer, +1% melee, magic and ranged accuracy. Requires Defence 5.',
   });
   addGear({
     id: 'amulet_glory', name: 'Amulet of Glory', short: 'AMULET OF GLORY', cat: 'armor', slot: 'neck', tier: 'mithril',
-    rarity: 'rare', value: 520, weight: 0.4, icon: 'amulet', reqs: { defence: 20 },
+    rarity: 'rare', value: 520, weight: 0.4, icon: 'amulet', reqs: { defence: 12 },
     stats: { prayerBonus: 2, meleeAccuracy: 0.02, magicAccuracy: 0.02, rangedAccuracy: 0.02, bonusHp: 10 },
     desc: 'A mithril pendant that steadies the hand. +2 prayer, +2% melee, magic and ranged accuracy, +10 hitpoints. Requires Defence 20.',
   });
   addGear({
     id: 'amulet_fury', name: 'Amulet of Fury', short: 'AMULET OF FURY', cat: 'armor', slot: 'neck', tier: 'rune',
-    rarity: 'epic', value: 1500, weight: 0.4, icon: 'amulet', reqs: { defence: 40 },
+    rarity: 'epic', value: 1500, weight: 0.4, icon: 'amulet', reqs: { defence: 28 },
     stats: { prayerBonus: 3, meleeAccuracy: 0.03, magicAccuracy: 0.03, rangedAccuracy: 0.03, bonusHp: 18, critChance: 0.02 },
     desc: 'A rune-bound pendant that sharpens every aim. +3 prayer, +3% melee, magic and ranged accuracy, +18 hitpoints, +2% crit chance. Requires Defence 40.',
   });
   addGear({
     id: 'amulet_arcane', name: 'Arcane Amulet', short: 'ARCANE AMULET', cat: 'armor', slot: 'neck', tier: 'lunar',
-    rarity: 'rare', value: 900, weight: 0.4, icon: 'amulet', reqs: { magic: 30 },
+    rarity: 'rare', value: 900, weight: 0.4, icon: 'amulet', reqs: { magic: 18 },
     stats: { prayerBonus: 2, manaBonus: 12, manaRegenBonus: 0.6, magicAccuracy: 0.02 },
     desc: 'A moonstone pendant that hums with aether. +2 prayer, +12 mana pool, +0.6 mana regen, +2% magic accuracy. Requires Magic 30.',
   });
   addGear({
     id: 'amulet_warden', name: 'Warden Amulet', short: 'WARDEN AMULET', cat: 'armor', slot: 'neck', tier: 'dragon',
-    rarity: 'epic', value: 2600, weight: 0.5, icon: 'amulet', reqs: { defence: 60 },
+    rarity: 'epic', value: 2600, weight: 0.5, icon: 'amulet', reqs: { defence: 40 },
     stats: { prayerBonus: 4, bonusHp: 25, dr: 0.03 },
-    desc: 'A dragonscale pendant worn by the old wardens. +4 prayer, +25 hitpoints, 3% damage resistance. Requires Defence 60.',
+    desc: 'A dragonscale pendant worn by the old wardens. +4 prayer, +25 hitpoints, 3% damage resistance. Requires Defence 40.',
   });
   addGear({
     id: 'ring_luck', name: 'Ring of Luck', short: 'RING OF LUCK', cat: 'armor', slot: 'ring', tier: 'iron',
-    rarity: 'uncommon', value: 180, weight: 0.15, icon: 'ring', reqs: { defence: 5 },
+    rarity: 'uncommon', value: 180, weight: 0.15, icon: 'ring', reqs: { defence: 3 },
     stats: { critChance: 0.01 },
     desc: 'A simple iron band set with a lucky stone. +1% critical chance. Requires Defence 5.',
   });
   addGear({
     id: 'ring_might', name: 'Ring of Might', short: 'RING OF MIGHT', cat: 'armor', slot: 'ring', tier: 'steel',
-    rarity: 'rare', value: 450, weight: 0.2, icon: 'ring', reqs: { attack: 10 },
+    rarity: 'rare', value: 450, weight: 0.2, icon: 'ring', reqs: { attack: 6 },
     stats: { meleeDamageMul: 0.04, critChance: 0.02 },
     desc: 'A steel signet carved with a warrior sigil. +4% melee damage, +2% critical chance. Requires Attack 10.',
   });
   addGear({
     id: 'ring_sage', name: 'Ring of the Sage', short: 'RING OF THE SAGE', cat: 'armor', slot: 'ring', tier: 'arcane',
-    rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { magic: 15 },
+    rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { magic: 7 },
     stats: { magicDamageMul: 0.05, manaBonus: 8 },
     desc: 'An arcane band etched with a glyph of focus. +5% magic damage, +8 mana pool. Requires Magic 15.',
   });
   addGear({
     id: 'ring_hawk', name: 'Ring of the Hawk', short: 'RING OF THE HAWK', cat: 'armor', slot: 'ring', tier: 'studded',
-    rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { ranged: 15 },
+    rarity: 'rare', value: 500, weight: 0.2, icon: 'ring', reqs: { ranged: 7 },
     stats: { rangedDamageMul: 0.05, rangedAccuracy: 0.01 },
     desc: 'A studded leather band set with a hawk feather. +5% ranged damage, +1% ranged accuracy. Requires Ranged 15.',
   });
   addGear({
     id: 'ring_ward', name: 'Ring of Ward', short: 'RING OF WARD', cat: 'armor', slot: 'ring', tier: 'adamant',
-    rarity: 'epic', value: 900, weight: 0.2, icon: 'ring', reqs: { defence: 30 },
+    rarity: 'epic', value: 900, weight: 0.2, icon: 'ring', reqs: { defence: 18 },
     stats: { dr: 0.02, bonusHp: 15, prayerBonus: 1 },
-    desc: 'An adamant ring inlaid with a ward stone. +15 hitpoints, 2% damage resistance, +1 prayer. Requires Defence 30.',
+    desc: 'An adamant ring inlaid with a ward stone. +15 hitpoints, 2% damage resistance, +1 prayer. Requires Defence 18.',
   });
 
   // --- uniques (fixed rolls, no affix variants)
   addGear({
     id: 'dragonfire_amulet', name: 'Dragonfire Amulet', short: 'DRAGONFIRE AMULET', cat: 'armor', slot: 'neck',
-    tier: 'dragon', rarity: 'legendary', value: 5200, weight: 0.6, icon: 'amulet', reqs: { defence: 50, magic: 35 },
+    tier: 'dragon', rarity: 'legendary', value: 5200, weight: 0.6, icon: 'amulet', reqs: { defence: 40, magic: 28 },
     unique: true, stats: { prayerBonus: 3, bonusHp: 30, dr: 0.05, meleeDamageMul: 0.05, magicDamageMul: 0.08, critChance: 0.04 },
     desc: 'A relic pendant that hums with draconic flame. +3 prayer, +30 hitpoints, 5% damage resistance, +5% melee damage, +8% magic damage, +4% critical chance. Requires Defence 50, Magic 35.',
   });
   addGear({
     id: 'ring_ashes', name: 'Ring of Ashes', short: 'RING OF ASHES', cat: 'armor', slot: 'ring',
-    tier: 'adamant', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { attack: 30 },
+    tier: 'adamant', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { attack: 18 },
     unique: true, stats: { critChance: 0.06, critMult: 0.20, meleeDamageMul: 0.06, bonusHp: 15 },
     desc: 'A soot-dark band forged in Emberforge. +6% critical chance, +20% critical damage, +6% melee damage, +15 hitpoints. Requires Attack 30.',
   });
   addGear({
     id: 'ring_tide', name: 'Ring of Tides', short: 'RING OF TIDES', cat: 'armor', slot: 'ring',
-    tier: 'lunar', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { magic: 30 },
+    tier: 'lunar', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { magic: 18 },
     unique: true, stats: { manaBonus: 20, manaRegenBonus: 1.2, magicDamageMul: 0.08, manaCostReduction: 0.10 },
     desc: 'A moonwater band that pools mana like the tide. +20 mana pool, +1.2 mana regen, +8% magic damage, -10% mana cost. Requires Magic 30.',
   });
   addGear({
     id: 'ring_hunt', name: 'Ring of the Hunt', short: 'RING OF THE HUNT', cat: 'armor', slot: 'ring',
-    tier: 'dragonhide', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { ranged: 30 },
+    tier: 'dragonhide', rarity: 'epic', value: 3800, weight: 0.2, icon: 'ring', reqs: { ranged: 18 },
     unique: true, stats: { rangedDamageMul: 0.08, rangedAccuracy: 0.03, critChance: 0.04 },
     desc: 'A hunter\'s band of dragonhide and bone. +8% ranged damage, +3% ranged accuracy, +4% critical chance. Requires Ranged 30.',
   });
   addGear({
     id: 'helm_warden', name: "Warden's Visage", short: "WARDEN'S VISAGE", cat: 'armor', slot: 'head',
-    tier: 'rune', rarity: 'epic', value: 3000, weight: 1.4, icon: 'helm', reqs: { defence: 40 },
+    tier: 'rune', rarity: 'epic', value: 3000, weight: 1.4, icon: 'helm', reqs: { defence: 28 },
     unique: true, stats: { bonusHp: 45, dr: 0.12, prayerBonus: 2, manaBonus: 10 },
     desc: 'A rune-visored helm worn by the keep\'s wardens. +45 hitpoints, 12% damage resistance, +2 prayer, +10 mana pool. Requires Defence 40.',
   });
   addGear({
     id: 'shield_bastion', name: 'Bastion Bulwark', short: 'BASTION BULWARK', cat: 'armor', slot: 'shield',
-    tier: 'rune', rarity: 'epic', value: 3200, weight: 3.6, icon: 'shield', reqs: { defence: 40 },
+    tier: 'rune', rarity: 'epic', value: 3200, weight: 3.6, icon: 'shield', reqs: { defence: 28 },
     unique: true, stats: { bonusHp: 55, dr: 0.22, prayerBonus: 2 },
     desc: 'A runesteel tower shield that anchors any line. +55 hitpoints, 22% damage resistance, +2 prayer. Requires Defence 40.',
   });
   addGear({
     id: 'bow_stormeye', name: 'Stormeye Bow', short: 'STORMEYE BOW', cat: 'weapon', kind: 'ranged', slot: 'weapon',
-    tier: 'elite', rarity: 'legendary', value: 6200, weight: 3.8, icon: 'stormbow', reqs: { ranged: 50 },
+    tier: 'elite', rarity: 'legendary', value: 6200, weight: 3.8, icon: 'stormbow', reqs: { ranged: 42 },
     unique: true, stats: { spell: 'stormarrow', damage: 46, fireRate: 2.5, manaCost: 2.4, manaPool: 50, manaRegen: 9, spread: 0.01, moveSpread: 0.022, speed: 2050, range: 1400, kick: 1.9, boltR: 3.5, glow: '#8fe4ff', noise: 330, knock: 130, critChance: 0.06, critMult: 0.20, pierce: 2 },
     desc: 'A storm-bound bow whose eye never blinks. 46 damage at 2.5/s, pierces two targets. Requires Ranged 50.',
   });
   addGear({
     id: 'staff_archmage', name: "Archmage's Prism", short: "ARCHMAGE'S PRISM", cat: 'weapon', kind: 'magic', slot: 'weapon',
-    tier: 'astral', rarity: 'legendary', value: 6400, weight: 4.2, icon: 'staff', reqs: { magic: 50 },
+    tier: 'astral', rarity: 'legendary', value: 6400, weight: 4.2, icon: 'staff', reqs: { magic: 36 },
     unique: true, stats: { spell: 'tempestbolt', damage: 34, fireRate: 6.4, manaCost: 3.6, manaPool: 70, manaRegen: 12.5, spread: 0.012, moveSpread: 0.022, speed: 1800, range: 1250, kick: 1.3, boltR: 4.1, glow: '#a8f0ff', noise: 450, knock: 110, critChance: 0.06, critMult: 0.25, pierce: 2 },
     desc: 'A prismatic staff that splits aether into a rain of bolts. 34 damage at 6.4/s, pierces two targets. Requires Magic 50.',
   });
   addGear({
     id: 'blade_oathbreaker', name: 'Oathbreaker', short: 'OATHBREAKER', cat: 'weapon', kind: 'melee', slot: 'weapon',
-    tier: 'rune', rarity: 'legendary', value: 6500, weight: 4.0, icon: 'scimitar', reqs: { attack: 50 },
+    tier: 'rune', rarity: 'legendary', value: 6500, weight: 4.0, icon: 'scimitar', reqs: { attack: 36 },
     unique: true, stats: { damage: 68, fireRate: 1.9, reach: 112, arc: 0.9, manaPool: 45, manaRegen: 9.5, kick: 1.4, glow: '#ff7a4d', noise: 260, knock: 160, critChance: 0.07, critMult: 0.20 },
     desc: 'A rune-edged blade that breaks the oaths of old. 68 damage at 1.9/s, 112 reach. Requires Attack 50.',
   });
   addGear({
     id: 'boots_sky', name: 'Skystrider Boots', short: 'SKYSTRIDER BOOTS', cat: 'armor', slot: 'boots',
-    tier: 'ranger', rarity: 'epic', value: 2400, weight: 0.6, icon: 'boots', reqs: { agility: 20 },
+    tier: 'ranger', rarity: 'epic', value: 2400, weight: 0.6, icon: 'boots', reqs: { agility: 15 },
     unique: true, stats: { bonusHp: 18, dr: 0.04, moveSpeedMul: 0.10, prayerBonus: 1 },
     desc: 'Cloud-stitched boots that lighten every stride. +18 hitpoints, 4% damage resistance, +1 prayer, +10% move speed. Requires Agility 20.',
   });
@@ -1005,26 +1005,26 @@
       icon: spec.icon, reqs: spec.reqs, setId: spec.setId, stats: spec.stats, desc: spec.desc,
     });
   }
-  addSetPiece({ id: 'emberforge_helm', name: 'Emberforge Helm', short: 'EMBERFORGE HELM', slot: 'head', tier: 'adamant', rarity: 'epic', value: 1800, weight: 1.8, icon: 'helm', reqs: { defence: 30 }, setId: 'emberforge', stats: { bonusHp: 32, dr: 0.065, meleeAccuracy: 0.02 }, desc: 'Emberforge set piece. +32 hitpoints, 6.5% damage resistance, +2% melee accuracy. Requires Defence 30.' });
-  addSetPiece({ id: 'emberforge_platebody', name: 'Emberforge Platebody', short: 'EMBERFORGE PLATE', slot: 'body', tier: 'adamant', rarity: 'epic', value: 3200, weight: 6.4, icon: 'plates', reqs: { defence: 30 }, setId: 'emberforge', stats: { bonusHp: 85, dr: 0.24, meleeDamageMul: 0.03 }, desc: 'Emberforge set piece. +85 hitpoints, 24% damage resistance, +3% melee damage. Requires Defence 30.' });
-  addSetPiece({ id: 'emberforge_platelegs', name: 'Emberforge Platelegs', short: 'EMBERFORGE LEGS', slot: 'legs', tier: 'adamant', rarity: 'epic', value: 2400, weight: 4.0, icon: 'legs', reqs: { defence: 30 }, setId: 'emberforge', stats: { bonusHp: 55, dr: 0.12, meleeAccuracy: 0.01 }, desc: 'Emberforge set piece. +55 hitpoints, 12% damage resistance, +1% melee accuracy. Requires Defence 30.' });
-  addSetPiece({ id: 'emberforge_gauntlets', name: 'Emberforge Gauntlets', short: 'EMBERFORGE GAUNT', slot: 'gloves', tier: 'adamant', rarity: 'epic', value: 1500, weight: 1.0, icon: 'gloves', reqs: { defence: 30 }, setId: 'emberforge', stats: { bonusHp: 20, dr: 0.04, meleeDamageMul: 0.02, meleeAccuracy: 0.01 }, desc: 'Emberforge set piece. +20 hitpoints, 4% damage resistance, +2% melee damage, +1% melee accuracy. Requires Defence 30.' });
-  addSetPiece({ id: 'emberforge_boots', name: 'Emberforge Boots', short: 'EMBERFORGE BOOTS', slot: 'boots', tier: 'adamant', rarity: 'epic', value: 1600, weight: 1.2, icon: 'boots', reqs: { defence: 30 }, setId: 'emberforge', stats: { bonusHp: 24, dr: 0.04 }, desc: 'Emberforge set piece. +24 hitpoints, 4% damage resistance. Requires Defence 30.' });
-  addSetPiece({ id: 'astral_concord_hood', name: 'Astral Concord Hood', short: 'CONCORD HOOD', slot: 'head', tier: 'astral', rarity: 'epic', value: 2600, weight: 1.2, icon: 'hood', reqs: { magic: 45 }, setId: 'astral_concord', stats: { manaBonus: 20, manaRegenBonus: 0.8, magicAccuracy: 0.03, bonusHp: 10 }, desc: 'Astral Concord set piece. +20 mana pool, +0.8 mana regen, +3% magic accuracy, +10 hitpoints. Requires Magic 45.' });
-  addSetPiece({ id: 'astral_concord_robe', name: 'Astral Concord Robe', short: 'CONCORD ROBE', slot: 'body', tier: 'astral', rarity: 'epic', value: 3600, weight: 3.0, icon: 'robe', reqs: { magic: 45 }, setId: 'astral_concord', stats: { manaBonus: 45, manaRegenBonus: 1.2, magicDamageMul: 0.03, bonusHp: 20 }, desc: 'Astral Concord set piece. +45 mana pool, +1.2 mana regen, +3% magic damage, +20 hitpoints. Requires Magic 45.' });
-  addSetPiece({ id: 'astral_concord_legs', name: 'Astral Concord Robe Leggings', short: 'CONCORD LEGS', slot: 'legs', tier: 'astral', rarity: 'epic', value: 2800, weight: 2.2, icon: 'legs', reqs: { magic: 45 }, setId: 'astral_concord', stats: { manaBonus: 30, manaRegenBonus: 0.8, bonusHp: 15, dr: 0.05 }, desc: 'Astral Concord set piece. +30 mana pool, +0.8 mana regen, +15 hitpoints, 5% damage resistance. Requires Magic 45.' });
-  addSetPiece({ id: 'astral_concord_gloves', name: 'Astral Concord Gloves', short: 'CONCORD GLOVES', slot: 'gloves', tier: 'astral', rarity: 'epic', value: 1700, weight: 0.8, icon: 'gloves', reqs: { magic: 45 }, setId: 'astral_concord', stats: { manaBonus: 16, manaRegenBonus: 0.6, magicAccuracy: 0.02 }, desc: 'Astral Concord set piece. +16 mana pool, +0.6 mana regen, +2% magic accuracy. Requires Magic 45.' });
-  addSetPiece({ id: 'astral_concord_boots', name: 'Astral Concord Boots', short: 'CONCORD BOOTS', slot: 'boots', tier: 'astral', rarity: 'epic', value: 1700, weight: 0.9, icon: 'boots', reqs: { magic: 45 }, setId: 'astral_concord', stats: { manaBonus: 18, manaRegenBonus: 0.6, bonusHp: 8 }, desc: 'Astral Concord set piece. +18 mana pool, +0.6 mana regen, +8 hitpoints. Requires Magic 45.' });
-  addSetPiece({ id: 'silverwood_coif', name: 'Silverwood Coif', short: 'SILVERWOOD COIF', slot: 'head', tier: 'ranger', rarity: 'epic', value: 2600, weight: 1.0, icon: 'helm', reqs: { ranged: 45 }, setId: 'silverwood_ranger', stats: { bonusHp: 30, dr: 0.06, rangedAccuracy: 0.03 }, desc: 'Silverwood Ranger set piece. +30 hitpoints, 6% damage resistance, +3% ranged accuracy. Requires Ranged 45.' });
-  addSetPiece({ id: 'silverwood_jerkin', name: 'Silverwood Jerkin', short: 'SILVERWOOD JERKIN', slot: 'body', tier: 'ranger', rarity: 'epic', value: 3600, weight: 2.6, icon: 'vest', reqs: { ranged: 45 }, setId: 'silverwood_ranger', stats: { bonusHp: 70, dr: 0.16, rangedDamageMul: 0.04, rangedAccuracy: 0.02 }, desc: 'Silverwood Ranger set piece. +70 hitpoints, 16% damage resistance, +4% ranged damage, +2% ranged accuracy. Requires Ranged 45.' });
-  addSetPiece({ id: 'silverwood_chaps', name: 'Silverwood Chaps', short: 'SILVERWOOD CHAPS', slot: 'legs', tier: 'ranger', rarity: 'epic', value: 2800, weight: 2.0, icon: 'legs', reqs: { ranged: 45 }, setId: 'silverwood_ranger', stats: { bonusHp: 45, dr: 0.10, rangedAccuracy: 0.02 }, desc: 'Silverwood Ranger set piece. +45 hitpoints, 10% damage resistance, +2% ranged accuracy. Requires Ranged 45.' });
-  addSetPiece({ id: 'silverwood_bracers', name: 'Silverwood Bracers', short: 'SILVERWOOD BRACERS', slot: 'gloves', tier: 'ranger', rarity: 'epic', value: 1700, weight: 0.7, icon: 'gloves', reqs: { ranged: 45 }, setId: 'silverwood_ranger', stats: { bonusHp: 18, dr: 0.03, rangedDamageMul: 0.03, critChance: 0.02 }, desc: 'Silverwood Ranger set piece. +18 hitpoints, 3% damage resistance, +3% ranged damage, +2% crit chance. Requires Ranged 45.' });
-  addSetPiece({ id: 'silverwood_boots', name: 'Silverwood Boots', short: 'SILVERWOOD BOOTS', slot: 'boots', tier: 'ranger', rarity: 'epic', value: 1700, weight: 0.8, icon: 'boots', reqs: { ranged: 45 }, setId: 'silverwood_ranger', stats: { bonusHp: 22, dr: 0.04, rangedAccuracy: 0.02 }, desc: 'Silverwood Ranger set piece. +22 hitpoints, 4% damage resistance, +2% ranged accuracy. Requires Ranged 45.' });
-  addSetPiece({ id: 'wyrmward_helm', name: 'Wyrmward Helm', short: 'WYRMWARD HELM', slot: 'head', tier: 'dragon', rarity: 'legendary', value: 5200, weight: 2.4, icon: 'helm', reqs: { defence: 60 }, setId: 'wyrmward', stats: { bonusHp: 50, dr: 0.10, meleeAccuracy: 0.02, prayerBonus: 1 }, desc: 'Wyrmward set piece. +50 hitpoints, 10% damage resistance, +2% melee accuracy, +1 prayer. Requires Defence 60.' });
-  addSetPiece({ id: 'wyrmward_platebody', name: 'Wyrmward Platebody', short: 'WYRMWARD PLATE', slot: 'body', tier: 'dragon', rarity: 'legendary', value: 9000, weight: 8.0, icon: 'plates', reqs: { defence: 60 }, setId: 'wyrmward', stats: { bonusHp: 130, dr: 0.36, meleeDamageMul: 0.04 }, desc: 'Wyrmward set piece. +130 hitpoints, 36% damage resistance, +4% melee damage. Requires Defence 60.' });
-  addSetPiece({ id: 'wyrmward_platelegs', name: 'Wyrmward Platelegs', short: 'WYRMWARD LEGS', slot: 'legs', tier: 'dragon', rarity: 'legendary', value: 6800, weight: 5.2, icon: 'legs', reqs: { defence: 60 }, setId: 'wyrmward', stats: { bonusHp: 85, dr: 0.19, meleeAccuracy: 0.02 }, desc: 'Wyrmward set piece. +85 hitpoints, 19% damage resistance, +2% melee accuracy. Requires Defence 60.' });
-  addSetPiece({ id: 'wyrmward_shield', name: 'Wyrmward Shield', short: 'WYRMWARD SHIELD', slot: 'shield', tier: 'dragon', rarity: 'legendary', value: 6200, weight: 4.0, icon: 'shield', reqs: { defence: 60 }, setId: 'wyrmward', stats: { bonusHp: 65, dr: 0.24, prayerBonus: 1 }, desc: 'Wyrmward set piece. +65 hitpoints, 24% damage resistance, +1 prayer. Requires Defence 60.' });
-  addSetPiece({ id: 'wyrmward_boots', name: 'Wyrmward Boots', short: 'WYRMWARD BOOTS', slot: 'boots', tier: 'dragon', rarity: 'legendary', value: 4200, weight: 1.6, icon: 'boots', reqs: { defence: 60 }, setId: 'wyrmward', stats: { bonusHp: 38, dr: 0.08 }, desc: 'Wyrmward set piece. +38 hitpoints, 8% damage resistance. Requires Defence 60.' });
+  addSetPiece({ id: 'emberforge_helm', name: 'Emberforge Helm', short: 'EMBERFORGE HELM', slot: 'head', tier: 'adamant', rarity: 'epic', value: 1800, weight: 1.8, icon: 'helm', reqs: { defence: 18 }, setId: 'emberforge', stats: { bonusHp: 32, dr: 0.065, meleeAccuracy: 0.02 }, desc: 'Emberforge set piece. +32 hitpoints, 6.5% damage resistance, +2% melee accuracy. Requires Defence 18.' });
+  addSetPiece({ id: 'emberforge_platebody', name: 'Emberforge Platebody', short: 'EMBERFORGE PLATE', slot: 'body', tier: 'adamant', rarity: 'epic', value: 3200, weight: 6.4, icon: 'plates', reqs: { defence: 18 }, setId: 'emberforge', stats: { bonusHp: 85, dr: 0.24, meleeDamageMul: 0.03 }, desc: 'Emberforge set piece. +85 hitpoints, 24% damage resistance, +3% melee damage. Requires Defence 18.' });
+  addSetPiece({ id: 'emberforge_platelegs', name: 'Emberforge Platelegs', short: 'EMBERFORGE LEGS', slot: 'legs', tier: 'adamant', rarity: 'epic', value: 2400, weight: 4.0, icon: 'legs', reqs: { defence: 18 }, setId: 'emberforge', stats: { bonusHp: 55, dr: 0.12, meleeAccuracy: 0.01 }, desc: 'Emberforge set piece. +55 hitpoints, 12% damage resistance, +1% melee accuracy. Requires Defence 18.' });
+  addSetPiece({ id: 'emberforge_gauntlets', name: 'Emberforge Gauntlets', short: 'EMBERFORGE GAUNT', slot: 'gloves', tier: 'adamant', rarity: 'epic', value: 1500, weight: 1.0, icon: 'gloves', reqs: { defence: 18 }, setId: 'emberforge', stats: { bonusHp: 20, dr: 0.04, meleeDamageMul: 0.02, meleeAccuracy: 0.01 }, desc: 'Emberforge set piece. +20 hitpoints, 4% damage resistance, +2% melee damage, +1% melee accuracy. Requires Defence 18.' });
+  addSetPiece({ id: 'emberforge_boots', name: 'Emberforge Boots', short: 'EMBERFORGE BOOTS', slot: 'boots', tier: 'adamant', rarity: 'epic', value: 1600, weight: 1.2, icon: 'boots', reqs: { defence: 18 }, setId: 'emberforge', stats: { bonusHp: 24, dr: 0.04 }, desc: 'Emberforge set piece. +24 hitpoints, 4% damage resistance. Requires Defence 18.' });
+  addSetPiece({ id: 'astral_concord_hood', name: 'Astral Concord Hood', short: 'CONCORD HOOD', slot: 'head', tier: 'astral', rarity: 'epic', value: 2600, weight: 1.2, icon: 'hood', reqs: { magic: 28 }, setId: 'astral_concord', stats: { manaBonus: 20, manaRegenBonus: 0.8, magicAccuracy: 0.03, bonusHp: 10 }, desc: 'Astral Concord set piece. +20 mana pool, +0.8 mana regen, +3% magic accuracy, +10 hitpoints. Requires Magic 28.' });
+  addSetPiece({ id: 'astral_concord_robe', name: 'Astral Concord Robe', short: 'CONCORD ROBE', slot: 'body', tier: 'astral', rarity: 'epic', value: 3600, weight: 3.0, icon: 'robe', reqs: { magic: 28 }, setId: 'astral_concord', stats: { manaBonus: 45, manaRegenBonus: 1.2, magicDamageMul: 0.03, bonusHp: 20 }, desc: 'Astral Concord set piece. +45 mana pool, +1.2 mana regen, +3% magic damage, +20 hitpoints. Requires Magic 28.' });
+  addSetPiece({ id: 'astral_concord_legs', name: 'Astral Concord Robe Leggings', short: 'CONCORD LEGS', slot: 'legs', tier: 'astral', rarity: 'epic', value: 2800, weight: 2.2, icon: 'legs', reqs: { magic: 28 }, setId: 'astral_concord', stats: { manaBonus: 30, manaRegenBonus: 0.8, bonusHp: 15, dr: 0.05 }, desc: 'Astral Concord set piece. +30 mana pool, +0.8 mana regen, +15 hitpoints, 5% damage resistance. Requires Magic 28.' });
+  addSetPiece({ id: 'astral_concord_gloves', name: 'Astral Concord Gloves', short: 'CONCORD GLOVES', slot: 'gloves', tier: 'astral', rarity: 'epic', value: 1700, weight: 0.8, icon: 'gloves', reqs: { magic: 28 }, setId: 'astral_concord', stats: { manaBonus: 16, manaRegenBonus: 0.6, magicAccuracy: 0.02 }, desc: 'Astral Concord set piece. +16 mana pool, +0.6 mana regen, +2% magic accuracy. Requires Magic 28.' });
+  addSetPiece({ id: 'astral_concord_boots', name: 'Astral Concord Boots', short: 'CONCORD BOOTS', slot: 'boots', tier: 'astral', rarity: 'epic', value: 1700, weight: 0.9, icon: 'boots', reqs: { magic: 28 }, setId: 'astral_concord', stats: { manaBonus: 18, manaRegenBonus: 0.6, bonusHp: 8 }, desc: 'Astral Concord set piece. +18 mana pool, +0.6 mana regen, +8 hitpoints. Requires Magic 28.' });
+  addSetPiece({ id: 'silverwood_coif', name: 'Silverwood Coif', short: 'SILVERWOOD COIF', slot: 'head', tier: 'ranger', rarity: 'epic', value: 2600, weight: 1.0, icon: 'helm', reqs: { ranged: 28 }, setId: 'silverwood_ranger', stats: { bonusHp: 30, dr: 0.06, rangedAccuracy: 0.03 }, desc: 'Silverwood Ranger set piece. +30 hitpoints, 6% damage resistance, +3% ranged accuracy. Requires Ranged 28.' });
+  addSetPiece({ id: 'silverwood_jerkin', name: 'Silverwood Jerkin', short: 'SILVERWOOD JERKIN', slot: 'body', tier: 'ranger', rarity: 'epic', value: 3600, weight: 2.6, icon: 'vest', reqs: { ranged: 28 }, setId: 'silverwood_ranger', stats: { bonusHp: 70, dr: 0.16, rangedDamageMul: 0.04, rangedAccuracy: 0.02 }, desc: 'Silverwood Ranger set piece. +70 hitpoints, 16% damage resistance, +4% ranged damage, +2% ranged accuracy. Requires Ranged 28.' });
+  addSetPiece({ id: 'silverwood_chaps', name: 'Silverwood Chaps', short: 'SILVERWOOD CHAPS', slot: 'legs', tier: 'ranger', rarity: 'epic', value: 2800, weight: 2.0, icon: 'legs', reqs: { ranged: 28 }, setId: 'silverwood_ranger', stats: { bonusHp: 45, dr: 0.10, rangedAccuracy: 0.02 }, desc: 'Silverwood Ranger set piece. +45 hitpoints, 10% damage resistance, +2% ranged accuracy. Requires Ranged 28.' });
+  addSetPiece({ id: 'silverwood_bracers', name: 'Silverwood Bracers', short: 'SILVERWOOD BRACERS', slot: 'gloves', tier: 'ranger', rarity: 'epic', value: 1700, weight: 0.7, icon: 'gloves', reqs: { ranged: 28 }, setId: 'silverwood_ranger', stats: { bonusHp: 18, dr: 0.03, rangedDamageMul: 0.03, critChance: 0.02 }, desc: 'Silverwood Ranger set piece. +18 hitpoints, 3% damage resistance, +3% ranged damage, +2% crit chance. Requires Ranged 28.' });
+  addSetPiece({ id: 'silverwood_boots', name: 'Silverwood Boots', short: 'SILVERWOOD BOOTS', slot: 'boots', tier: 'ranger', rarity: 'epic', value: 1700, weight: 0.8, icon: 'boots', reqs: { ranged: 28 }, setId: 'silverwood_ranger', stats: { bonusHp: 22, dr: 0.04, rangedAccuracy: 0.02 }, desc: 'Silverwood Ranger set piece. +22 hitpoints, 4% damage resistance, +2% ranged accuracy. Requires Ranged 28.' });
+  addSetPiece({ id: 'wyrmward_helm', name: 'Wyrmward Helm', short: 'WYRMWARD HELM', slot: 'head', tier: 'dragon', rarity: 'legendary', value: 5200, weight: 2.4, icon: 'helm', reqs: { defence: 40 }, setId: 'wyrmward', stats: { bonusHp: 50, dr: 0.10, meleeAccuracy: 0.02, prayerBonus: 1 }, desc: 'Wyrmward set piece. +50 hitpoints, 10% damage resistance, +2% melee accuracy, +1 prayer. Requires Defence 40.' });
+  addSetPiece({ id: 'wyrmward_platebody', name: 'Wyrmward Platebody', short: 'WYRMWARD PLATE', slot: 'body', tier: 'dragon', rarity: 'legendary', value: 9000, weight: 8.0, icon: 'plates', reqs: { defence: 40 }, setId: 'wyrmward', stats: { bonusHp: 130, dr: 0.36, meleeDamageMul: 0.04 }, desc: 'Wyrmward set piece. +130 hitpoints, 36% damage resistance, +4% melee damage. Requires Defence 40.' });
+  addSetPiece({ id: 'wyrmward_platelegs', name: 'Wyrmward Platelegs', short: 'WYRMWARD LEGS', slot: 'legs', tier: 'dragon', rarity: 'legendary', value: 6800, weight: 5.2, icon: 'legs', reqs: { defence: 40 }, setId: 'wyrmward', stats: { bonusHp: 85, dr: 0.19, meleeAccuracy: 0.02 }, desc: 'Wyrmward set piece. +85 hitpoints, 19% damage resistance, +2% melee accuracy. Requires Defence 40.' });
+  addSetPiece({ id: 'wyrmward_shield', name: 'Wyrmward Shield', short: 'WYRMWARD SHIELD', slot: 'shield', tier: 'dragon', rarity: 'legendary', value: 6200, weight: 4.0, icon: 'shield', reqs: { defence: 40 }, setId: 'wyrmward', stats: { bonusHp: 65, dr: 0.24, prayerBonus: 1 }, desc: 'Wyrmward set piece. +65 hitpoints, 24% damage resistance, +1 prayer. Requires Defence 40.' });
+  addSetPiece({ id: 'wyrmward_boots', name: 'Wyrmward Boots', short: 'WYRMWARD BOOTS', slot: 'boots', tier: 'dragon', rarity: 'legendary', value: 4200, weight: 1.6, icon: 'boots', reqs: { defence: 40 }, setId: 'wyrmward', stats: { bonusHp: 38, dr: 0.08 }, desc: 'Wyrmward set piece. +38 hitpoints, 8% damage resistance. Requires Defence 40.' });
 
   // ---- affix variants: `base~affix` ids for weapons and armor
   const AFFIX_VARIANTS = {};

@@ -111,6 +111,8 @@
     el.timerPanel = document.getElementById('hud-timer-panel');
     el.timerTime = document.getElementById('hud-timer-time');
     el.timerFill = document.getElementById('hud-timer-fill');
+    el.hudStance = document.getElementById('hud-stance');
+    el.hudStanceVal = document.getElementById('hud-stance-val');
     el.tzText = document.getElementById('tz-text');
     el.tzDist = document.getElementById('tz-dist');
     el.tzIco = document.getElementById('tz-ico');
@@ -205,6 +207,31 @@
     if (tabWeight) tabWeight.innerHTML = RS.Icons.svg('weight');
 
     buildSpellButtons();
+
+    function syncStancePill() {
+      if (!el.hudStance || !el.hudStanceVal) return;
+      const s = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
+      el.hudStanceVal.textContent = s === 'defence' ? 'DEF' : (s === 'attack' ? 'ATK' : 'BAL');
+      el.hudStance.setAttribute('data-stance', s);
+      const tip = s === 'defence'
+        ? 'Combat XP: Defence focus (tap to switch)'
+        : (s === 'attack' ? 'Combat XP: Attack / Style focus (tap to switch)' : 'Combat XP: Balanced (tap to switch)');
+      el.hudStance.title = tip;
+      el.hudStance.setAttribute('aria-label', tip);
+    }
+    syncStancePill();
+    if (el.hudStance) {
+      el.hudStance.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const cur = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
+        const next = cur === 'balanced' ? 'attack' : (cur === 'attack' ? 'defence' : 'balanced');
+        if (RS.Save && RS.Save.setCombatStance) RS.Save.setCombatStance(next);
+        syncStancePill();
+        RS.Audio.click();
+        showFloatMsg(next === 'defence' ? 'STANCE: DEFENCE XP' : (next === 'attack' ? 'STANCE: ATTACK XP' : 'STANCE: BALANCED XP'));
+      });
+    }
 
     if (el.orbPrayer) {
       el.orbPrayer.addEventListener('pointerdown', function (e) {
@@ -400,8 +427,10 @@
     const gearSlot = def && EQ ? EQ.slotOf(def) : null;
     if (gearSlot) {
       const okReq = EQ.meetsReq(def, RS.Skills.level);
-      html += '<button type="button" class="im-opt" data-im="equip"' + (okReq ? '' : ' disabled') + ' title="' + (okReq ? 'Equip from pack' : 'Skill requirement not met') + '"><span class="im-ico">' +
-        RS.Icons.svg(EQ.slotIcon(gearSlot)) + '</span>Equip ' + EQ.slotLabel(gearSlot) + '</button>';
+      const badge = !okReq && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+      const reason = !okReq && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : 'Equip from pack';
+      html += '<button type="button" class="im-opt' + (okReq ? '' : ' im-locked') + '" data-im="equip" title="' + escHtml(reason) + '"><span class="im-ico">' +
+        RS.Icons.svg(okReq ? EQ.slotIcon(gearSlot) : 'lock') + '</span>' + (okReq ? ('Equip ' + EQ.slotLabel(gearSlot)) : ('Locked (' + (badge || 'Req') + ')')) + '</button>';
     }
     html += '<button type="button" class="im-opt" data-im="drop"><span class="im-ico">' +
       RS.Icons.svg('drop') + '</span>Drop</button>';
@@ -767,6 +796,11 @@
     if (el.hudContract) el.hudContract.classList.add('hidden');
     for (let i = 0; i < spellBtns.length; i++) spellBtns[i].lastKey = '';
     closeItemMenu();
+    if (el.hudStance && el.hudStanceVal) {
+      const s = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
+      el.hudStanceVal.textContent = s === 'defence' ? 'DEF' : (s === 'attack' ? 'ATK' : 'BAL');
+      el.hudStance.setAttribute('data-stance', s);
+    }
   }
 
   function showScreen(name) {
@@ -2044,10 +2078,15 @@
         const def = RS.ITEMS[st.id] || {};
         const rar = def.rarity || 'common';
         const name = def.name || st.id;
-        const tip = name + (st.count > 1 ? ' × ' + st.count : '');
-        html += '<div class="inv-slot filled r-' + rar + '" data-idx="' + i + '" title="' + escHtml(tip) + '" role="gridcell">' +
+        const EQ = RS.Equipment;
+        const reqLocked = !!(EQ && EQ.slotOf(def) && !EQ.meetsReq(def, RS.Skills.level));
+        const lockBadge = reqLocked && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+        const lockReason = reqLocked && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
+        const tip = name + (st.count > 1 ? ' × ' + st.count : '') + (reqLocked && lockReason ? ' — ' + lockReason : '');
+        html += '<div class="inv-slot filled r-' + rar + (reqLocked ? ' req-lock' : '') + '" data-idx="' + i + '" title="' + escHtml(tip) + '" role="gridcell">' +
           '<span class="inv-ico">' + RS.Items.icon(st.id) + '</span>' +
           (st.count > 1 ? '<span class="inv-count">' + st.count + '</span>' : '') +
+          (reqLocked ? '<span class="inv-lock">' + escHtml(lockBadge || 'LOCK') + '</span>' : '') +
           '</div>';
       } else {
         html += '<div class="inv-slot empty" role="gridcell"></div>';
