@@ -400,6 +400,7 @@
     const msg = formatOsrsLevelMessage(def.name, ev.level);
     osrsMsg = {
       title: 'LEVEL UP — ' + def.name.toUpperCase() + ' ' + ev.level,
+      compactTitle: def.name.toUpperCase() + ' LEVEL ' + ev.level + '!',
       body: msg,
       unlock: ev.unlock ? ('Unlocked: ' + ev.unlock.name) : '',
       color: def.color || '#ffd166',
@@ -463,10 +464,8 @@
       }
     } else if (streak.count >= 2) {
       comboTick(streak.count);
-      if (streak.count >= 3 && RS.Render && RS.Render.spawnFloat && enemy) {
-        const col = info.tier ? info.tier.color : '#ffe08a';
-        RS.Render.spawnFloat(streak.count + 'x CHAIN', enemy.x, enemy.y - 54, col, 14);
-      }
+      // Per-kill world-space streak floats removed: the streak card shows the
+      // count, and world floats only fire on tier-up.
     }
   }
 
@@ -799,7 +798,10 @@
       ctx.fill();
 
       // Floating rarity item label pill once landed for Rare / Epic / Legendary
-      if (it.landed && it.rank >= 2 && it.t < it.life - 0.6) {
+      // When OSRS ground labels are on, the persistent lootvis labels already
+      // name each drop; skip these burst pills so labels never double-draw.
+      const groundLabelsOn = !!(RS.LootVis && RS.LootVis.getFlag && RS.LootVis.getFlag('groundLabels'));
+      if (!groundLabelsOn && it.landed && it.rank >= 2 && it.t < it.life - 0.6) {
         const label = it.count > 1 ? (it.name + ' x' + it.count) : it.name;
         ctx.font = '700 11px ui-sans-serif, system-ui, -apple-system, sans-serif';
         const tw = ctx.measureText(label).width;
@@ -849,10 +851,11 @@
       const frac = Math.max(0, Math.min(1, streak.timer / streak.maxWindow));
       const scale = 1 + streak.pop * 0.18;
 
-      const boxW = compact ? 132 : 168;
-      const boxH = compact ? 48 : 58;
-      const x = W - boxW - (compact ? 14 : 22);
-      const y = compact ? Math.max(108, H * 0.34) : Math.max(168, H * 0.30);
+      // Compact streak card docked top-right.
+      const boxW = 98;
+      const boxH = 34;
+      const x = W - boxW - (compact ? 12 : 18);
+      const y = 46;
 
       ctx.save();
       ctx.translate(x + boxW * 0.5, y + boxH * 0.5);
@@ -872,15 +875,17 @@
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = col;
-      ctx.font = (compact ? '900 20px' : '900 24px') + ' ui-sans-serif, system-ui, -apple-system, sans-serif';
-      ctx.fillText(streak.count + 'x', 10, compact ? 18 : 22);
+      ctx.font = '900 15px ui-sans-serif, system-ui, -apple-system, sans-serif';
+      const cntTxt = streak.count + 'x';
+      ctx.fillText(cntTxt, 8, 13);
+      const cntW = ctx.measureText(cntTxt).width;
 
       ctx.fillStyle = '#fff5dc';
-      ctx.font = (compact ? '800 10px' : '800 12px') + ' ui-sans-serif, system-ui, -apple-system, sans-serif';
-      ctx.fillText(tierLabel, compact ? 48 : 60, compact ? 18 : 22);
+      ctx.font = '800 8.5px ui-sans-serif, system-ui, -apple-system, sans-serif';
+      ctx.fillText(tierLabel, 8 + cntW + 5, 13.5, boxW - 8 - cntW - 12);
 
       // Decay timer bar
-      const barX = 10, barY = boxH - (compact ? 12 : 14), barW = boxW - 20, barH = compact ? 5 : 6;
+      const barX = 8, barY = boxH - 8, barW = boxW - 16, barH = 4;
       ctx.fillStyle = 'rgba(255,255,255,0.14)';
       ctx.fillRect(barX, barY, barW, barH);
       ctx.fillStyle = col;
@@ -921,36 +926,52 @@
       ctx.restore();
     }
 
-    // 4. OSRS-Style Chat/Scroll Level-Up Message Box (bottom-center above action bar)
+    // 4. OSRS-Style Level-Up Message Box: concise 2-line compact layout
+    //    ("MAGIC LEVEL 15!" + "Unlocked: Fire Wave") inside an opaque,
+    //    gold-bordered box that always fits 844x390 landscape.
     if (osrsMsg) {
       const m = osrsMsg;
       const alpha = m.t < 0.2 ? (m.t / 0.2) : (m.t > m.dur - 0.55 ? Math.max(0, (m.dur - m.t) / 0.55) : 1);
-      const bw = compact ? Math.min(340, W - 36) : Math.min(460, W - 40);
-      const bh = compact ? 44 : 52;
-      const bx = (W - bw) * 0.5;
-      const by = H - (compact ? 104 : 132);
-
+      const line1 = m.compactTitle || m.title;
+      const line2 = m.unlock || '';
+      const f1 = (compact ? '900 13px' : '900 15px') + ' Georgia, "Times New Roman", serif';
+      const f2 = (compact ? '700 11px' : '700 12px') + ' ui-sans-serif, system-ui, -apple-system, sans-serif';
       ctx.save();
+      ctx.font = f1;
+      const w1 = ctx.measureText(line1).width;
+      ctx.font = f2;
+      const w2 = line2 ? ctx.measureText(line2).width : 0;
+      const maxBw = Math.min(compact ? 320 : 420, W - 36);
+      const bw = Math.min(maxBw, Math.max(150, Math.max(w1, w2) + 28));
+      const bh = line2 ? (compact ? 42 : 48) : (compact ? 28 : 32);
+      const bx = (W - bw) * 0.5;
+      const by = H - 78 - (bh - 42 > 0 ? bh - 42 : 0);
+
       ctx.globalAlpha = alpha;
-      // Classic OSRS parchment-dark scroll styling
-      ctx.fillStyle = 'rgba(34,26,18,0.92)';
-      ctx.strokeStyle = hexAlpha(m.color, 0.9);
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = 'rgba(18, 13, 9, 0.96)';
+      ctx.strokeStyle = '#e2b64f';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 7);
       else ctx.rect(bx, by, bw, bh);
       ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = hexAlpha(m.color, 0.55);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx + 2.5, by + 2.5, bw - 5, bh - 5, 5);
+      else ctx.rect(bx + 2.5, by + 2.5, bw - 5, bh - 5);
+      ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffe184';
-      ctx.font = (compact ? '800 11px' : '800 12px') + ' Georgia, "Times New Roman", serif';
-      ctx.fillText(m.body, W * 0.5, by + (m.unlock ? (compact ? 16 : 19) : bh * 0.5));
-      if (m.unlock) {
+      ctx.font = f1;
+      ctx.fillText(line1, W * 0.5, by + (line2 ? (compact ? 14 : 16) : bh * 0.5), bw - 18);
+      if (line2) {
         ctx.fillStyle = m.color;
-        ctx.font = (compact ? '700 10px' : '700 11px') + ' ui-sans-serif, system-ui, -apple-system, sans-serif';
-        ctx.fillText(m.unlock, W * 0.5, by + (compact ? 32 : 36));
+        ctx.font = f2;
+        ctx.fillText(line2, W * 0.5, by + (compact ? 30 : 34), bw - 18);
       }
       ctx.restore();
     }

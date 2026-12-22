@@ -254,7 +254,7 @@
   // 4. Subtle Whisper Banner UI
   // =========================================================================
   function showWhisper(text, color, dur) {
-    state.whisper = { text: text, color: color || '#ffd86b', t: 0, dur: dur || 5.2 };
+    state.whisper = { text: text, color: color || '#ffd86b', t: 0, dur: Math.min(dur || 2.5, 2.5) };
     const el = document.getElementById('rare-whisper');
     if (!el) return;
     const txt = el.querySelector('.rw-text');
@@ -872,7 +872,10 @@
       items.push({ id: 'coins', count: tier === 'hot' ? 260 : (tier === 'mid' ? 180 : 120) });
     }
 
-    if (pickedId && allItems[pickedId] && RS.Render) {
+    // The "vanquished — rare spoils dropped" whisper already announces this,
+    // so skip the duplicate world float when that whisper fires.
+    const whisperAnnounces = !!enemy._rareDiscovered;
+    if (pickedId && allItems[pickedId] && RS.Render && !whisperAnnounces) {
       RS.Render.spawnFloat('★ RARE DROP: ' + allItems[pickedId].name.toUpperCase(), enemy.x, enemy.y - 58, enemy.rankColor || '#ffd859', 15);
     }
     return true;
@@ -919,18 +922,21 @@
       const pulse = 0.5 + 0.5 * Math.sin(time * 20);
       const h = heightAt(tg.x, tg.y);
 
+      const preFlash = (tg.dur - tg.t) <= 0.25 ? (0.6 + 0.4 * Math.sin(time * 40)) : 0;
       if (tg.kind === 'circle') {
         s3.pushRing(tg.x, h + 1.6, tg.y, tg.r, tg.color, 0.75 + 0.35 * frac, 0);
+        s3.pushRing(tg.x, h + 1.8, tg.y, tg.r * 1.03, '#ffb02e', 0.95 + 0.5 * preFlash, 0);
         s3.pushThinRing(tg.x, h + 2.1, tg.y, Math.max(10, tg.r * (0.15 + 0.85 * frac)), tg.color, 0.95 + 0.3 * pulse, time * 0.5);
         s3.pushGlow(tg.x, h + 1.1, tg.y, tg.r * (0.35 + 0.65 * frac), tg.color, 0.25 + 0.3 * frac);
       } else if (tg.kind === 'donut') {
         // Outer danger ring
         s3.pushRing(tg.x, h + 1.6, tg.y, tg.outerR, tg.color, 0.82 + 0.3 * frac, time * 0.25);
+        s3.pushRing(tg.x, h + 1.8, tg.y, tg.outerR * 1.03, '#ffb02e', 0.95 + 0.5 * preFlash, 0);
         s3.pushThinRing(tg.x, h + 2.0, tg.y, tg.innerR + (tg.outerR - tg.innerR) * frac, tg.color, 0.95 + 0.35 * pulse, -time * 0.4);
         // Inner SAFE ring in crisp emerald green!
         if (tg.safeInner) {
           s3.pushRing(tg.x, h + 2.3, tg.y, tg.innerR, '#5effa8', 0.92 + 0.25 * pulse, -time * 0.5);
-          s3.pushGlow(tg.x, h + 1.3, tg.y, tg.innerR * 0.92, '#5effa8', 0.22 + 0.12 * pulse);
+          s3.pushGlow(tg.x, h + 1.3, tg.y, tg.innerR * 0.92, '#38ff9c', 0.42 + 0.12 * pulse);
         }
       } else if (tg.kind === 'cone') {
         // Sample glowing discs along the cone arc to make the wedge unmistakable in 3D
@@ -970,11 +976,178 @@
           const sh = heightAt(sp.x, sp.y);
           s3.pushRing(sp.x, sh + 2.4, sp.y, sp.r, '#5effa8', 1.15 + 0.35 * pulse, time * 0.8);
           s3.pushThinRing(sp.x, sh + 2.8, sp.y, sp.r * 0.72, '#b8ffe0', 0.95 + 0.3 * pulse, -time * 1.1);
-          s3.pushGlow(sp.x, sh + 1.5, sp.y, sp.r * 1.1, '#5effa8', 0.42 + 0.2 * pulse);
+          s3.pushGlow(sp.x, sh + 1.5, sp.y, sp.r * 1.1, '#38ff9c', 0.6 + 0.2 * pulse);
           s3.pushHalo(sp.x, sh + 36, sp.y, 34 + 10 * pulse, '#80ffc4', 0.65 + 0.25 * pulse);
         }
       }
     }
+  }
+
+
+  // Screen-space contrast pass for boss AoEs in 3D mode: dark under-ring,
+  // saturated crimson/amber rim (0.95 alpha), expanding fill disc with a
+  // 0.25s pre-detonation flash, and bold emerald safe-zone fills.
+  function groundProj(wx, wy) {
+    const S3 = RS.Scene3D;
+    if (!S3 || !S3.screenAt) return null;
+    const p = S3.screenAt(wx, wy, 1.5);
+    if (!p || !p.ok) return null;
+    return { x: p.x, y: p.y };
+  }
+  function groundRadii(wx, wy, r) {
+    const c = groundProj(wx, wy);
+    if (!c) return null;
+    const ax = groundProj(wx + r, wy);
+    const ay = groundProj(wx, wy + r);
+    let rx = ax ? Math.hypot(ax.x - c.x, ax.y - c.y) : 0;
+    let ry = ay ? Math.hypot(ay.x - c.x, ay.y - c.y) : 0;
+    if (!(rx > 1)) rx = r * 0.6;
+    if (!(ry > 1)) ry = rx * 0.5;
+    return { x: c.x, y: c.y, rx: rx, ry: ry };
+  }
+  function ellipsePath(ctx, g, k) {
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, Math.max(1, g.rx * k), Math.max(1, g.ry * k), 0, 0, TAU);
+  }
+  function rimCircle(ctx, g, k, rim, flash) {
+    // dark under-ring
+    ellipsePath(ctx, g, k);
+    ctx.globalAlpha = 0.7;
+    ctx.strokeStyle = 'rgba(18, 6, 4, 0.95)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    // saturated outer rim
+    ellipsePath(ctx, g, k);
+    ctx.globalAlpha = Math.min(1, 0.95 + 0.05 * flash);
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 3.2 + 1.6 * flash;
+    ctx.stroke();
+  }
+  function drawTelegraphOverlay(ctx, time) {
+    if (!ctx || !state.telegraphs.length || !(RS.Scene3D && RS.Scene3D.ready)) return;
+    const W = RS.Scene3D._w || window.innerWidth || 1280;
+    const H = RS.Scene3D._h || window.innerHeight || 800;
+    ctx.save();
+    for (let i = 0; i < state.telegraphs.length; i++) {
+      const tg = state.telegraphs[i];
+      if (tg.t < 0) continue;
+      const frac = U.clamp(tg.t / Math.max(0.01, tg.dur), 0, 1);
+      const remain = tg.dur - tg.t;
+      const flash = remain <= 0.25 ? (0.5 + 0.5 * Math.sin((time || 0) * 42)) : 0;
+      const warm = tg.color && /^#(f|e|d)/i.test(tg.color);
+      const rim = warm ? '#ff2a1a' : '#ffb000';
+      const fillCol = warm ? '#ff3b1f' : '#ff9a1a';
+
+      if (tg.kind === 'circle' || tg.kind === 'donut' || tg.kind === 'cataclysm') {
+        const R = tg.kind === 'donut' ? tg.outerR : (tg.kind === 'cataclysm' ? tg.range : tg.r);
+        const g = groundRadii(tg.x, tg.y, R);
+        if (!g) continue;
+        if (g.x < -g.rx - 20 || g.x > W + g.rx + 20 || g.y < -g.ry - 20 || g.y > H + g.ry + 20) continue;
+        ctx.save();
+        if (tg.kind === 'donut' && tg.safeInner) {
+          // danger annulus, leaving the inner safe disc untouched
+          const gi = groundRadii(tg.x, tg.y, tg.innerR);
+          ctx.beginPath();
+          ctx.ellipse(g.x, g.y, g.rx, g.ry, 0, 0, TAU);
+          if (gi) ctx.ellipse(gi.x, gi.y, gi.rx, gi.ry, 0, 0, TAU, true);
+          ctx.globalAlpha = 0.2 + 0.16 * frac + 0.3 * flash;
+          ctx.fillStyle = fillCol;
+          ctx.fill();
+        } else {
+          // expanding fill disc
+          ellipsePath(ctx, g, Math.max(0.08, frac));
+          ctx.globalAlpha = 0.22 + 0.2 * frac + 0.38 * flash;
+          ctx.fillStyle = flash > 0 ? '#fff1c2' : fillCol;
+          ctx.fill();
+          if (tg.kind === 'cataclysm') {
+            ellipsePath(ctx, g, 1);
+            ctx.globalAlpha = 0.12 + 0.1 * frac;
+            ctx.fillStyle = fillCol;
+            ctx.fill();
+          }
+        }
+        rimCircle(ctx, g, 1, rim, flash);
+        if (tg.kind === 'donut' && tg.safeInner) {
+          const gi = groundRadii(tg.x, tg.y, tg.innerR);
+          if (gi) {
+            ellipsePath(ctx, gi, 1);
+            ctx.globalAlpha = 0.32;
+            ctx.fillStyle = '#38ff9c';
+            ctx.fill();
+            ctx.globalAlpha = 0.95;
+            ctx.strokeStyle = '#38ff9c';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+        }
+        if (tg.kind === 'cataclysm' && tg.safeSpots) {
+          for (let j = 0; j < tg.safeSpots.length; j++) {
+            const sp = tg.safeSpots[j];
+            const gs = groundRadii(sp.x, sp.y, sp.r);
+            if (!gs) continue;
+            ellipsePath(ctx, gs, 1);
+            ctx.globalAlpha = 0.32;
+            ctx.fillStyle = '#38ff9c';
+            ctx.fill();
+            ctx.globalAlpha = 0.98;
+            ctx.strokeStyle = '#38ff9c';
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      } else if (tg.kind === 'cone') {
+        const pts = [];
+        const o = groundProj(tg.x, tg.y);
+        if (!o) continue;
+        const steps = 10;
+        for (let k = 0; k <= steps; k++) {
+          const a = tg.angle - tg.halfArc + (tg.halfArc * 2 * k) / steps;
+          const p = groundProj(tg.x + Math.cos(a) * tg.range, tg.y + Math.sin(a) * tg.range);
+          if (!p) break;
+          pts.push(p);
+        }
+        if (pts.length < steps + 1) continue;
+        const trace = function (k) {
+          ctx.beginPath();
+          ctx.moveTo(o.x, o.y);
+          for (let q = 0; q < pts.length; q++) ctx.lineTo(o.x + (pts[q].x - o.x) * k, o.y + (pts[q].y - o.y) * k);
+          ctx.closePath();
+        };
+        trace(Math.max(0.08, frac));
+        ctx.globalAlpha = 0.2 + 0.18 * frac + 0.38 * flash;
+        ctx.fillStyle = flash > 0 ? '#fff1c2' : fillCol;
+        ctx.fill();
+        trace(1);
+        ctx.globalAlpha = 0.7; ctx.strokeStyle = 'rgba(18, 6, 4, 0.95)'; ctx.lineWidth = 7; ctx.stroke();
+        trace(1);
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = rim; ctx.lineWidth = 3.2 + 1.6 * flash; ctx.stroke();
+      } else if (tg.kind === 'line') {
+        const a0 = groundProj(tg.x, tg.y);
+        const a1 = groundProj(tg.x + Math.cos(tg.angle) * tg.length, tg.y + Math.sin(tg.angle) * tg.length);
+        const nx = Math.cos(tg.angle + Math.PI / 2) * tg.halfWidth, ny = Math.sin(tg.angle + Math.PI / 2) * tg.halfWidth;
+        const c1 = groundProj(tg.x + nx, tg.y + ny), c2 = groundProj(tg.x - nx, tg.y - ny);
+        const e1 = groundProj(tg.x + Math.cos(tg.angle) * tg.length + nx, tg.y + Math.sin(tg.angle) * tg.length + ny);
+        const e2 = groundProj(tg.x + Math.cos(tg.angle) * tg.length - nx, tg.y + Math.sin(tg.angle) * tg.length - ny);
+        if (!a0 || !a1 || !c1 || !c2 || !e1 || !e2) continue;
+        const quad = function (k) {
+          const ex1 = { x: c1.x + (e1.x - c1.x) * k, y: c1.y + (e1.y - c1.y) * k };
+          const ex2 = { x: c2.x + (e2.x - c2.x) * k, y: c2.y + (e2.y - c2.y) * k };
+          ctx.beginPath();
+          ctx.moveTo(c1.x, c1.y); ctx.lineTo(ex1.x, ex1.y); ctx.lineTo(ex2.x, ex2.y); ctx.lineTo(c2.x, c2.y);
+          ctx.closePath();
+        };
+        quad(Math.max(0.08, frac));
+        ctx.globalAlpha = 0.2 + 0.18 * frac + 0.38 * flash;
+        ctx.fillStyle = flash > 0 ? '#fff1c2' : fillCol;
+        ctx.fill();
+        quad(1);
+        ctx.globalAlpha = 0.7; ctx.strokeStyle = 'rgba(18, 6, 4, 0.95)'; ctx.lineWidth = 7; ctx.stroke();
+        quad(1);
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = rim; ctx.lineWidth = 3 + 1.6 * flash; ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   // =========================================================================
@@ -988,17 +1161,23 @@
       if (tg.t < 0) continue;
       const frac = U.clamp(tg.t / Math.max(0.01, tg.dur), 0, 1);
       const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 18);
+      const flash2d = (tg.dur - tg.t) <= 0.25 ? (0.5 + 0.5 * Math.sin((time || 0) * 42)) : 0;
+      const rim2d = (tg.color && /^#(f|e|d)/i.test(tg.color)) ? '#ff2a1a' : '#ffb000';
+      // Dark under-ring + saturated rim so AoEs pop against sunlit tan roads.
+      const rimStroke = function () {
+        ctx.globalAlpha = 0.7; ctx.strokeStyle = 'rgba(18, 6, 4, 0.95)'; ctx.lineWidth = 7; ctx.stroke();
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = rim2d; ctx.lineWidth = 3.2 + 1.6 * flash2d; ctx.stroke();
+      };
 
       if (tg.kind === 'circle') {
         ctx.beginPath();
-        ctx.arc(tg.x, tg.y, tg.r, 0, TAU);
-        ctx.fillStyle = tg.color;
-        ctx.globalAlpha = 0.16 + 0.2 * frac;
+        ctx.arc(tg.x, tg.y, tg.r * Math.max(0.08, frac), 0, TAU);
+        ctx.fillStyle = flash2d > 0 ? '#fff1c2' : tg.color;
+        ctx.globalAlpha = 0.22 + 0.2 * frac + 0.38 * flash2d;
         ctx.fill();
-        ctx.globalAlpha = 0.75 + 0.25 * pulse;
-        ctx.strokeStyle = tg.color;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.r, 0, TAU);
+        rimStroke();
         ctx.beginPath();
         ctx.arc(tg.x, tg.y, tg.r * frac, 0, TAU);
         ctx.stroke();
@@ -1009,17 +1188,14 @@
         ctx.fillStyle = tg.color;
         ctx.globalAlpha = 0.16 + 0.2 * frac;
         ctx.fill();
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = tg.color;
-        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
-        ctx.stroke();
+        rimStroke();
         if (tg.safeInner) {
           ctx.beginPath();
           ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU);
-          ctx.fillStyle = '#5effa8';
-          ctx.globalAlpha = 0.18 + 0.1 * pulse;
+          ctx.fillStyle = '#38ff9c';
+          ctx.globalAlpha = 0.32;
           ctx.fill();
           ctx.globalAlpha = 0.92;
           ctx.strokeStyle = '#5effa8';
@@ -1034,10 +1210,7 @@
         ctx.fillStyle = tg.color;
         ctx.globalAlpha = 0.18 + 0.22 * frac;
         ctx.fill();
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = tg.color;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
+        rimStroke();
       } else if (tg.kind === 'line') {
         ctx.save();
         ctx.translate(tg.x, tg.y);
@@ -1045,10 +1218,9 @@
         ctx.fillStyle = tg.color;
         ctx.globalAlpha = 0.18 + 0.22 * frac;
         ctx.fillRect(0, -tg.halfWidth, tg.length, tg.halfWidth * 2);
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = tg.color;
-        ctx.lineWidth = 2.0;
-        ctx.strokeRect(0, -tg.halfWidth, tg.length, tg.halfWidth * 2);
+        ctx.beginPath();
+        ctx.rect(0, -tg.halfWidth, tg.length, tg.halfWidth * 2);
+        rimStroke();
         ctx.restore();
       } else if (tg.kind === 'cataclysm') {
         ctx.beginPath();
@@ -1056,16 +1228,20 @@
         ctx.fillStyle = tg.color;
         ctx.globalAlpha = 0.12 + 0.16 * frac;
         ctx.fill();
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = tg.color;
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, Math.max(10, tg.range * frac), 0, TAU);
+        ctx.globalAlpha = 0.14 + 0.16 * frac + 0.34 * flash2d;
+        ctx.fillStyle = flash2d > 0 ? '#fff1c2' : tg.color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.range, 0, TAU);
+        rimStroke();
         for (let j = 0; j < tg.safeSpots.length; j++) {
           const sp = tg.safeSpots[j];
           ctx.beginPath();
           ctx.arc(sp.x, sp.y, sp.r, 0, TAU);
-          ctx.fillStyle = '#5effa8';
-          ctx.globalAlpha = 0.28 + 0.15 * pulse;
+          ctx.fillStyle = '#38ff9c';
+          ctx.globalAlpha = 0.32;
           ctx.fill();
           ctx.globalAlpha = 0.95;
           ctx.strokeStyle = '#a8ffd6';
@@ -1158,6 +1334,7 @@
     update: update,
     draw3D: draw3D,
     draw2D: draw2D,
+    drawTelegraphOverlay: drawTelegraphOverlay,
     enhanceRareLoot: enhanceRareLoot,
     showWhisper: showWhisper,
     getActiveRares: function () { return state.rares; },

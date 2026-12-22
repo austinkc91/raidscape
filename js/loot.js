@@ -4649,8 +4649,25 @@
     const vw = viewW || window.innerWidth || 1280;
     const vh = viewH || window.innerHeight || 800;
     const list = this.containers;
-    for (let i = 0; i < list.length; i++) {
-      drawLootLabels(ctx, list[i], time, cam || this.camera, vw, vh, this.player);
+    if (RS.LootVis && RS.LootVis.beginLootLabelFrame) {
+      // Highest-rarity drops claim their label spot first; lower ones move clear.
+      RS.LootVis.beginLootLabelFrame();
+      const order = [];
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!c || c.state === 'empty' || !c.items || !c.items.length) continue;
+        if (c.type !== 'drop' && c.state !== 'open') continue;
+        const sm = RS.LootVis.containerSummary ? RS.LootVis.containerSummary(c) : null;
+        order.push({ c: c, rank: sm && sm.pass ? sm.bestRank : -1, val: sm && sm.pass ? sm.totalValue : 0 });
+      }
+      order.sort(function (a, b) { return (b.rank - a.rank) || (b.val - a.val); });
+      for (let i = 0; i < order.length; i++) {
+        drawLootLabels(ctx, order[i].c, time, cam || this.camera, vw, vh, this.player);
+      }
+    } else {
+      for (let i = 0; i < list.length; i++) {
+        drawLootLabels(ctx, list[i], time, cam || this.camera, vw, vh, this.player);
+      }
     }
   };
 
