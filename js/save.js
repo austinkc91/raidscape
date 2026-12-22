@@ -752,6 +752,50 @@
     return need === 0;
   }
 
+
+  function autoStackStash() {
+    const merged = {};
+    const order = [];
+    let mergedCount = 0;
+    for (let i = 0; i < data.stash.length; i++) {
+      const s = data.stash[i];
+      const def = itemDef(s && s.id);
+      const c = Math.floor(num(s && s.count, 0));
+      if (!def || c <= 0) { mergedCount++; continue; }
+      if (merged[s.id]) {
+        merged[s.id].count += c;
+        mergedCount++;
+      } else {
+        merged[s.id] = { id: s.id, count: c };
+        order.push(s.id);
+      }
+    }
+    data.stash = order.map(function (id) { return merged[id]; });
+    normalizeLoadout(data.stash, data.loadout, runtimeLevel);
+    save();
+    return { stacks: data.stash.length, merged: mergedCount };
+  }
+
+  function depositLoadoutExtras() {
+    const cur = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
+    let cleared = 0;
+    for (let i = 0; i < 2; i++) {
+      if (cur.meds && cur.meds[i]) { cur.meds[i] = null; cleared++; }
+    }
+    if (cur.gear) {
+      for (const slot in cur.gear) {
+        if (slot === 'weapon') continue;
+        if (cur.gear[slot]) {
+          cur.gear[slot] = null;
+          if (slot === 'ammo') cur.ammoCount = 0;
+          cleared++;
+        }
+      }
+    }
+    data.loadout = normalizeLoadout(data.stash, cur, runtimeLevel);
+    save();
+    return cleared;
+  }
   // ---------------------------------------------------------- loadout api
   function validateLoadout(commit) {
     const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
@@ -972,6 +1016,8 @@
     addToStash,
     removeFromStash,
     removeAnyFromStash,
+    autoStackStash,
+    depositLoadoutExtras,
     validateLoadout,
     setLoadout,
     loadoutValue,

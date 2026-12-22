@@ -1304,13 +1304,22 @@
       const name = (it && it.icon) || id;
       return RS.Icons.svg(ICONS[name] ? name : 'crate', cls);
     },
+    bankCategory: function (def) {
+      if (!def) return 'material';
+      if (def.cat === 'weapon') return 'weapon';
+      if (def.cat === 'armor') return 'armor';
+      if (def.cat === 'ammo' || (def.id && def.id.indexOf('rune_') === 0)) return 'magic';
+      if (def.cat === 'consumable') return 'consumable';
+      if (def.id === 'coins' || def.id === 'key' || def.id === 'soul_gem' || def.id === 'rare_core' || def.id === 'void_core') return 'valuable';
+      return 'material';
+    },
     catLabel: function (def) {
       switch (def.cat) {
         case 'material': return 'Material';
         case 'consumable': return 'Consumable';
         case 'tool': return 'Gathering Tool';
         case 'weapon': return 'Weapon';
-        case 'armor': return 'Armor';
+        case 'armor': return 'Armour';
         case 'ammo': return 'Ammo';
       }
       return 'Item';
