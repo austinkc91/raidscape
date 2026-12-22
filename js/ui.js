@@ -1917,6 +1917,8 @@
       c.restore();
     }
 
+    if (RS.Mounts && RS.Mounts.drawMinimap) RS.Mounts.drawMinimap(c, x0, y0, s, time);
+
     // biome labels: the region name over each biome area, tinted by the biome
     // label colour, with the player's current biome brighter and larger so
     // walking into a new region reads on the minimap.

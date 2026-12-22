@@ -5592,3 +5592,120 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
     font-size: 11px;
   }
 }
+
+/* 19: Mounts & OSRS Fast Travel */
+.mount-btn {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(110px, calc(env(safe-area-inset-bottom) + 98px));
+  z-index: 26;
+  min-width: 84px;
+  padding: 6px 9px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #f4e6c4;
+  border: 1px solid rgba(212, 178, 108, 0.55);
+  background: rgba(24, 19, 13, 0.88);
+  cursor: pointer;
+  font-family: Georgia, serif;
+}
+.mount-btn.mounted { border-color: #ffd86b; box-shadow: 0 0 12px rgba(255, 216, 107, 0.35); }
+.mount-btn.casting { border-color: #7ef5b5; }
+.mount-btn.injured { border-color: #ff6b5a; opacity: 0.78; }
+.mount-btn.locked { opacity: 0.65; }
+.mount-btn .mt-label { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; }
+.mount-btn .mt-sub { font-size: 9px; color: #d8c69e; }
+.mount-btn .mt-bar { width: 100%; height: 4px; background: rgba(0, 0, 0, 0.55); border-radius: 2px; overflow: hidden; margin-top: 2px; }
+.mount-btn .mt-fill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c9884c, #ffd86b); transition: width 0.12s linear; }
+
+.travel-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: max(126px, calc(env(safe-area-inset-bottom) + 112px));
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 8px 12px;
+  min-width: 210px;
+  max-width: 90vw;
+  text-align: center;
+  border: 1px solid rgba(130, 224, 180, 0.55);
+  background: rgba(16, 20, 16, 0.92);
+}
+.travel-prompt .tp-title { font-size: 12px; font-weight: 700; color: #e8ffe8; margin-bottom: 6px; letter-spacing: 0.03em; }
+.travel-prompt .tp-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.travel-prompt .tp-btn {
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #16120c;
+  background: linear-gradient(180deg, #f2d488, #c49746);
+  border: 1px solid #ffe9a8;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.travel-prompt .tp-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.travel-prompt .tp-note { font-size: 11px; color: #cbd9cf; }
+
+.stables-box {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid rgba(212, 178, 108, 0.35);
+  border-radius: 6px;
+  background: rgba(18, 14, 10, 0.65);
+}
+.stables-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ebd49c;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+.stables-head span:last-child { font-weight: 400; color: #b9a989; font-size: 10px; }
+.stables-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 8px;
+}
+.mt-card {
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--mc, #c9884c);
+  border-radius: 5px;
+  background: rgba(28, 22, 16, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mt-card.equipped { border-color: #ffd86b; background: rgba(44, 34, 20, 0.9); }
+.mt-card-top { display: flex; flex-direction: column; gap: 2px; }
+.mt-name { font-size: 12px; font-weight: 700; color: #fff3d4; }
+.mt-tier { font-size: 10px; color: #cbb994; }
+.mt-cond { font-size: 10px; font-weight: 700; }
+.mt-cond.ok { color: #7ef5b5; }
+.mt-cond.warn { color: #ffd166; }
+.mt-cond.bad { color: #ff7b6b; }
+.mt-reqs { display: flex; flex-wrap: wrap; gap: 4px; }
+.mt-req { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); color: #c7b494; }
+.mt-req.ok { color: #8ff0b0; }
+.mt-card-acts { display: flex; gap: 6px; margin-top: 2px; }
+.mt-act {
+  flex: 1;
+  padding: 5px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 178, 108, 0.5);
+  background: rgba(46, 36, 24, 0.9);
+  color: #f4e6c4;
+  cursor: pointer;
+}
+.mt-act.active, .mt-act.craft { background: linear-gradient(180deg, #e8c468, #b5842e); color: #1a1308; border-color: #ffe9a8; }
+.mt-act.heal { background: rgba(34, 86, 56, 0.9); border-color: #7ef5b5; color: #dcffea; }
+.mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
