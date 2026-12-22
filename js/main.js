@@ -379,6 +379,9 @@
     if (RS.Raiders && RS.Raiders.startRaid) {
       RS.Raiders.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
+    if (RS.Mounts && RS.Mounts.startRaid) {
+      RS.Mounts.startRaid({ world: world, player: player, raid: raid });
+    }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
@@ -712,6 +715,7 @@
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
     if (RS.Raiders && RS.Raiders.stopRaid) RS.Raiders.stopRaid(outcome);
+    if (RS.Mounts && RS.Mounts.stopRaid) RS.Mounts.stopRaid(raid ? raid.outcome : null);
     RS.Audio.ambientStop();
     RS.Pause.close();
     RS.LootUI.close();
@@ -1060,6 +1064,9 @@
         if (RS.Raiders && RS.Raiders.update) {
           RS.Raiders.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+        if (RS.Mounts && RS.Mounts.update) {
+          RS.Mounts.update(dt, { world: world, player: player, raid: raid });
+        }
         if (raid.contractTracker) {
           raid.contractTracker.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys });
         }
@@ -1177,6 +1184,7 @@
       }
       if (RS.WorldLife && RS.WorldLife.drawWorldMarkers) RS.WorldLife.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Raiders && RS.Raiders.drawWorldMarkers) RS.Raiders.drawWorldMarkers(ctx, W, H, camera, state.time);
+      if (RS.Mounts && RS.Mounts.drawWorldMarkers) RS.Mounts.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.WorldLife && RS.WorldLife.drawWeatherOverlay) RS.WorldLife.drawWeatherOverlay(ctx, W, H, state.time);
       if (RS.Wilderness && RS.Wilderness.drawWorldMarkers) RS.Wilderness.drawWorldMarkers(ctx, W, H, camera, state.time);
       if (RS.Wilderness && RS.Wilderness.drawOverlay) RS.Wilderness.drawOverlay(ctx, W, H, state.time);

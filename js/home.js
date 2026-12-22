@@ -222,6 +222,7 @@
     if (el.stashScroll) el.stashScroll.addEventListener('scroll', hideCompare);
     window.addEventListener('resize', hideCompare);
     el.loadoutBody.addEventListener('click', function (e) {
+      if (RS.Mounts && RS.Mounts.handleStablesClick && RS.Mounts.handleStablesClick(e, renderAll)) return;
       const clear = e.target.closest('[data-clear]');
       if (clear) {
         e.stopPropagation();
@@ -1578,7 +1579,7 @@
 
   function renderLoadout() {
     const cur = lo();
-    el.loadoutBody.innerHTML = loadoutHtml(cur);
+    el.loadoutBody.innerHTML = loadoutHtml(cur) + (RS.Mounts && RS.Mounts.renderStablesHtml ? RS.Mounts.renderStablesHtml() : '');
     renderDock(cur);
   }
 

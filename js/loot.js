@@ -3486,6 +3486,13 @@
       mergeStack(items, 'key', 1);
       enemy.dropLoot.keyDropped = true;
     }
+    if (RS.Mounts && RS.Mounts.rollMountDrop) {
+      const mDrop = RS.Mounts.rollMountDrop(enemy);
+      if (mDrop && RS.ITEMS && RS.ITEMS[mDrop]) {
+        mergeStack(items, mDrop, 1);
+        RS.Render.spawnFloat('MOUNT TOKEN: ' + RS.ITEMS[mDrop].name.toUpperCase(), enemy.x, enemy.y - 64, '#ffd86b', 14);
+      }
+    }
     // Boss unique drops & collection-log recording
     if (boss && enemy.def) {
       const uniques = enemy.def.uniqueDrops || [];
