@@ -32,7 +32,11 @@
   function hintBannerLive() {
     // Any live hint banner (discovery, region, guide / tutorial tip) holds the
     // single notification slot so banners never stack.
-    return !!(el.hint && hintVisible && hintTimer > 0 && !el.hint.classList.contains('hidden'));
+    // The first-raid guide card sits at the bottom until its step is done
+    // (seconds: 9999); it must not hold the notification slot, or queued
+    // level-up / drop-point banners would never appear.
+    return !!(el.hint && hintVisible && hintTimer > 0 && !el.hint.classList.contains('hidden') &&
+      !el.hint.classList.contains('guide'));
   }
   function noticeFree(kind) {
     if (kind !== 'hint' && hintBannerLive()) return false;
@@ -1025,7 +1029,7 @@
       html: discoveryBannerHtml(info),
       discover: true,
       color: info.color || '#ffd166',
-      seconds: seconds || 3.6,
+      seconds: Math.min(seconds || 2.4, 2.4),
     };
     if (extractChanneling) { hintQueue.push(entry); return; } // replayed when the channel ends
     if (defer) {

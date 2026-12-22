@@ -604,7 +604,7 @@
     const ev = levelQueue.shift();
     const def = RS.SKILLS[ev.id];
     bannerActive = true;
-    bannerTimer = 2.7;
+    bannerTimer = 2.0;
     bannerOut = false;
     el.banner.style.setProperty('--sc', def.color);
     el.bannerIco.innerHTML = RS.Icons.svg(def.icon);
