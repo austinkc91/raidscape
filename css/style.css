@@ -7474,6 +7474,7 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   #result-card .result-xp .rx-list{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px}
   #result-loot .rl-row{font-size:11px;padding:2px 0}
 }
+}
 /* =========================================================================
    UI Fix #5: Home Base tabs, iPhone landscape chrome, Camp Stables,
    Combat Allies, Grand Exchange, Collection Log & Diaries
@@ -7883,4 +7884,5 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 #hud.ui-touch.ui-landscape .hud-topleft > #hud-dungeon-badge{
   position:fixed;left:calc(var(--safe-l) + 200px);top:calc(var(--safe-t) + 80px);
   margin:0;z-index:7;white-space:nowrap;
+}
 }
