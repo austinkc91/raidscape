@@ -4511,10 +4511,10 @@
     const bottom = !!(world && world.isBottomFloor);
     // [background, fog, fogNear, fogFar, hemi sky, hemi ground, dir, hemi intensity, dir intensity]
     const env = kind === 'mine'
-      ? [0x140e08, 0x2a1c0e, '#c89a62', '#3a2a18', '#e8b878', 0.46, 0.42]
+      ? [0x140e08, 0x2a1c0e, '#c89a62', '#3a2a18', '#e8b878', 0.08, 0.07]
       : (kind === 'crypt'
-        ? [0x0f0e18, 0x221f33, '#9a90c0', '#2c283c', '#c8bce8', 0.44, 0.40]
-        : [0x110e09, 0x261d12, '#c2a070', '#342a1a', '#e6b87c', 0.45, 0.42]);
+        ? [0x0f0e18, 0x221f33, '#9a90c0', '#2c283c', '#c8bce8', 0.08, 0.07]
+        : [0x110e09, 0x261d12, '#c2a070', '#342a1a', '#e6b87c', 0.08, 0.07]);
     const sanctumK = bottom ? 0.9 : 1;
     if (!scene3d.scene.background || !scene3d.scene.background.setHex) scene3d.scene.background = new THREE.Color(env[0]);
     else scene3d.scene.background.setHex(env[0]);
@@ -4534,6 +4534,9 @@
       scene3d.dirLight.color.setStyle(env[4]);
       scene3d.dirLight.intensity = env[6] * sanctumK;
     }
+    // The pale sandstone dungeon atlas reads as a flat white/amber wash under
+    // daylight-level albedo; tint it down indoors so torch pools carry contrast.
+    if (scene3d._dungeonMat && scene3d._dungeonMat.color) scene3d._dungeonMat.color.setScalar(0.42);
   }
 
   function applyWorldEnvironment(scene3d, world) {
@@ -18364,7 +18367,7 @@
       // Applied every frame so the overworld day/night pass can never leak in and
       // no stale bright lighting survives a dungeon transition (white-out).
       applyDungeonAtmosphere(this, this.world);
-      this._haloBoost = 1.45;
+      this._haloBoost = 1.1;
       this._haloRad = 1.12;
       return;
     }
@@ -18643,7 +18646,7 @@
         L.position.set(c.x, c.y, c.z);
         hexToColor(c.color, _tmpCol);
         L.color.copy(_tmpCol);
-        L.intensity = c.intensity;
+        L.intensity = indoor ? c.intensity * 0.8 : c.intensity;
         L.distance = c.dist;
       } else {
         L.intensity = 0;

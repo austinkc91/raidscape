@@ -7877,4 +7877,10 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 /* Keep UI Fix #2's landscape Bank grid layout (the active-tab rule above would force flex). */
 @media (max-width:1239px) and (max-height:500px) and (orientation:landscape){
   .base[data-tab="stash"] #panel-stash.stash-panel{display:grid !important}
+
+/* UI Fix 10: dungeon floor pill sits where the Wilderness badge sits (under the timer),
+   clear of the Objectives panel that covered it on touch landscape. */
+#hud.ui-touch.ui-landscape .hud-topleft > #hud-dungeon-badge{
+  position:fixed;left:calc(var(--safe-l) + 200px);top:calc(var(--safe-t) + 80px);
+  margin:0;z-index:7;white-space:nowrap;
 }

@@ -994,13 +994,13 @@
   // cave discovery that follows the dungeon-entry hint).
   function showDiscovery(info, seconds, defer) {
     if (!el.hint || !info) return;
-    if (extractChanneling) { hintQueue.push(entry); return; }
     const entry = {
       html: discoveryBannerHtml(info),
       discover: true,
       color: info.color || '#ffd166',
       seconds: seconds || 3.6,
     };
+    if (extractChanneling) { hintQueue.push(entry); return; } // replayed when the channel ends
     if (defer) {
       // Queue behind whatever is currently showing; if nothing is live
       // (e.g. the previous hint was dismissed), show it immediately instead
