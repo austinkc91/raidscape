@@ -187,6 +187,27 @@
     }
   }
 
+  // If a ditch crossing dropped the player inside border rocks/pillars, spiral
+  // outward to the nearest clear spot that stays on the intended side.
+  function unstickFromDitch(p, sideOk) {
+    const world = state.world;
+    if (!p || !world || !world.isBlocked || world.isDungeon) return;
+    if (!world.isBlocked(p.x, p.y, 15)) return;
+    for (let ring = 12; ring <= 480; ring += 12) {
+      const steps = Math.max(12, Math.round(ring / 6));
+      let best = null, bestD = Infinity;
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2;
+        const px = p.x + Math.cos(a) * ring, py = p.y + Math.sin(a) * ring;
+        if (!sideOk(px, py)) continue;
+        if (world.isBlocked(px, py, 17)) continue;
+        const d = Math.hypot(px - p.x, py - p.y);
+        if (d < bestD) { bestD = d; best = { x: px, y: py }; }
+      }
+      if (best) { p.x = best.x; p.y = best.y; return; }
+    }
+  }
+
   function acceptDitchCross() {
     closeWarningModal();
     state.warningAccepted = true;
@@ -198,6 +219,8 @@
       } else {
         p.y = Math.min(p.y, BOUNDS.ditchY - 46);
       }
+      if (state.pendingSide === 'west') unstickFromDitch(p, function (x) { return x > BOUNDS.minX; });
+      else unstickFromDitch(p, function (x, y) { return y < BOUNDS.ditchY; });
       if (RS.Render) {
         RS.Render.spawnShockwave(p.x, p.y, 72);
         RS.Render.spawnFloat('☠ ENTERED WILDERNESS', p.x, p.y - 40, '#ff5a5a', 15);
@@ -219,6 +242,8 @@
       } else {
         p.y = Math.max(p.y, BOUNDS.ditchY + 68);
       }
+      if (state.pendingSide === 'west') unstickFromDitch(p, function (x) { return x < BOUNDS.minX; });
+      else unstickFromDitch(p, function (x, y) { return y > BOUNDS.ditchY; });
       p.vx = 0;
       p.vy = 0;
     }

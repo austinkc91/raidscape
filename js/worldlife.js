@@ -416,6 +416,66 @@
   }
 
   // ------------------------------------------------------- teleportation
+  // Spiral outward from (cx, cy) to the nearest spot clear at radius `r`
+  // (player clearance) that is not a cramped crack. Returns the original
+  // point if it is already clear.
+  function findSafeLanding(world, cx, cy, r) {
+    r = r || 18;
+    if (!world || !world.isBlocked) return { x: cx, y: cy };
+    function roomy(x, y) {
+      if (world.isBlocked(x, y, r)) return false;
+      let free = 0;
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        if (!world.isBlocked(x + Math.cos(a) * 28, y + Math.sin(a) * 28, 15)) free++;
+      }
+      return free >= 3;
+    }
+    if (roomy(cx, cy)) return { x: cx, y: cy };
+    for (let ring = 14; ring <= 560; ring += 14) {
+      const steps = Math.max(12, Math.round(ring / 7));
+      let best = null, bestD = Infinity;
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2 + ring * 0.013;
+        const x = cx + Math.cos(a) * ring, y = cy + Math.sin(a) * ring;
+        if (!roomy(x, y)) continue;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < bestD) { bestD = d; best = { x: x, y: y }; }
+      }
+      if (best) return best;
+    }
+    if (!world.isBlocked(cx, cy, 15)) return { x: cx, y: cy };
+    for (let ring = 14; ring <= 560; ring += 14) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = cx + Math.cos(a) * ring, y = cy + Math.sin(a) * ring;
+        if (!world.isBlocked(x, y, 15)) return { x: x, y: y };
+      }
+    }
+    return { x: cx, y: cy };
+  }
+
+  // Gate Teleport landing: keep the preferred point if clear, otherwise probe
+  // alternate angles and radii around the extraction gate, and finally the
+  // gate centre itself, so the player never lands inside a cliff or gate prop.
+  function findGateLanding(world, gate, tx, ty) {
+    if (!world || !world.isBlocked) return { x: tx, y: ty };
+    if (!world.isBlocked(tx, ty, 18)) return { x: tx, y: ty };
+    const base = Math.atan2(ty - gate.y, tx - gate.x);
+    const radii = [140, 120, 165, 190, 100, 215, 240, 80];
+    for (let ri = 0; ri < radii.length; ri++) {
+      for (let k = 0; k < 24; k++) {
+        const off = Math.ceil(k / 2) * (Math.PI / 12) * (k % 2 ? -1 : 1);
+        const a = base + off;
+        const x = U.clamp(gate.x + Math.cos(a) * radii[ri], 260, world.w - 260);
+        const y = U.clamp(gate.y + Math.sin(a) * radii[ri], 260, world.h - 260);
+        if (!world.isBlocked(x, y, 18)) return { x: x, y: y };
+      }
+    }
+    if (!world.isBlocked(gate.x, gate.y, 18)) return { x: gate.x, y: gate.y };
+    return findSafeLanding(world, gate.x, gate.y, 18);
+  }
+
   function teleportToShrine(destId) {
     if (!state.active || !state.player || !state.player.alive) return false;
     if (RS.Wilderness && RS.Wilderness.isTeleportBlocked && RS.Wilderness.isTeleportBlocked()) {
@@ -432,10 +492,11 @@
       }
     }
     if (!dest) return false;
+    const land = findSafeLanding(state.world, dest.x + 36, dest.y + 36, 18);
     startTeleport('shrine', {
       label: dest.name,
-      tx: dest.x + 36,
-      ty: dest.y + 36,
+      tx: land.x,
+      ty: land.y,
       dur: 1.35,
       color: dest.color || '#6fd8ff',
       onDone: function () { state.shrineCd = 4.0; },
@@ -475,9 +536,11 @@
       const ang = Math.atan2(p.y - best.y, p.x - best.x);
       const tx = U.clamp(best.x + Math.cos(ang) * 140, 260, state.world.w - 260);
       const ty = U.clamp(best.y + Math.sin(ang) * 140, 260, state.world.h - 260);
+      const gateLand = findGateLanding(state.world, best, tx, ty);
       startTeleport('tele_gate', {
         label: best.name,
-        tx: tx, ty: ty, dur: 1.75, color: '#ffd966',
+        tx: gateLand.x, ty: gateLand.y, dur: 1.75, color: '#ffd966',
+        gate: best,
       });
       return { ok: true, msg: 'Channeling Gate Teleport...' };
     }
@@ -491,9 +554,10 @@
         const d = Math.hypot(list[i].x - p.x, list[i].y - p.y);
         if (d > bestD) { bestD = d; pick = list[i]; }
       }
+      const shrineLand = findSafeLanding(state.world, pick.x + 36, pick.y + 36, 18);
       startTeleport('tele_shrine', {
         label: pick.name,
-        tx: pick.x + 36, ty: pick.y + 36, dur: 1.5, color: pick.color || '#a58cff',
+        tx: shrineLand.x, ty: shrineLand.y, dur: 1.5, color: pick.color || '#a58cff',
       });
       return { ok: true, msg: 'Channeling Waystone Rune...' };
     }
@@ -511,6 +575,7 @@
       dur: opts.dur || 1.6,
       color: opts.color || '#78e6ff',
       onDone: opts.onDone || null,
+      gate: opts.gate || null,
     };
     const p = state.player;
     if (p) {
@@ -530,8 +595,17 @@
       RS.Render.spawnShockwave(p.x, p.y, 78);
       RS.Render.spawnSparks(p.x, p.y, 22, ch.color);
     }
-    p.x = ch.tx;
-    p.y = ch.ty;
+    // Re-validate on arrival: props/containers may have changed mid-channel.
+    let lx = ch.tx, ly = ch.ty;
+    const lw = state.world;
+    if (lw && lw.isBlocked && !lw.isDungeon && lw.isBlocked(lx, ly, 15)) {
+      const fix = (ch.kind === 'tele_gate' && ch.gate)
+        ? findGateLanding(lw, ch.gate, lx, ly)
+        : findSafeLanding(lw, lx, ly, 18);
+      lx = fix.x; ly = fix.y;
+    }
+    p.x = lx;
+    p.y = ly;
     p.invulnT = Math.max(p.invulnT || 0, 0.9);
     if (RS.Render) {
       RS.Render.spawnShockwave(p.x, p.y, 90);

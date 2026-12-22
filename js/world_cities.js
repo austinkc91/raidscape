@@ -387,8 +387,8 @@
       stalls: [
         { key: 'props/town-stall-fish',    x: 175,  y: -155, face: 'west' },
         { key: 'props/town-stall-goods',   x: 175,  y: 0,    face: 'west' },
-        { key: 'props/town-stall-produce', x: -265, y: -140, face: 'east' },
-        { key: 'props/town-stall-cloth',   x: -265, y: 155,  face: 'east' },
+        { key: 'props/town-stall-produce', x: -283, y: -140, face: 'east' },
+        { key: 'props/town-stall-cloth',   x: -283, y: 155,  face: 'east' },
       ],
       benches: [
         { x: -125, y: -115, face: 'south' },
