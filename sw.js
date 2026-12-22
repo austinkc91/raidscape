@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v24';
+  const CACHE_VERSION = 'v25';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -78,6 +78,17 @@
     'assets/models/buildings/gate_pier.glb',
     'assets/models/buildings/gate_leaf.glb',
     'assets/models/buildings/gate_threshold.glb',
+    'assets/models/buildings/castle_keep.glb',
+    'assets/models/buildings/castle_gatehouse.glb',
+    'assets/models/buildings/lighthouse.glb',
+    'assets/models/buildings/harbor_warehouse.glb',
+    'assets/models/buildings/docked_boat.glb',
+    'assets/models/buildings/wizard_tower.glb',
+    'assets/models/buildings/abbey.glb',
+    'assets/models/buildings/harbor_pier.glb',
+    'assets/models/buildings/stone_quay.glb',
+    'assets/models/buildings/cloister_arch.glb',
+    'assets/models/buildings/library_hall.glb',
     'assets/models/props/props_atlas.png',
     'assets/models/props/props_normal.png',
     'assets/models/props/wood_fence.glb',
