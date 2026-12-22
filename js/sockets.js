@@ -528,8 +528,29 @@
     items.push({ id: id, count: count });
   }
 
+  // Roll sockets + unidentified veil for one gear piece. Returns the new ID.
+  function rollGearSocketsAndVeil(id, def, rand, isBoss) {
+    let curId = id;
+    // 1) Roll sockets
+    if (!def.sockets) {
+      const sc = rollSocketCount(def, rand, isBoss);
+      if (sc > 0) {
+        const empty = [];
+        for (let k = 0; k < sc; k++) empty.push(null);
+        curId = buildSocketId(curId, empty);
+        def = ensureItemDef(curId) || def;
+      }
+    }
+    // 2) Roll unidentified veil on rare/epic/legendary/unique drops
+    if (shouldDropUnidentified(def, rand, isBoss)) {
+      curId = buildUnidId(curId);
+      ensureItemDef(curId);
+    }
+    return curId;
+  }
+
   // Called at the end of loot.js rollFromTable & rollBossDrop.
-  function postProcessLoot(items, tier, rng, isBoss) {
+  function postProcessLoot(items, tier, rng, isBoss, opts) {
     if (!Array.isArray(items) || !items.length) return items;
     const rand = typeof rng === 'function' ? rng : Math.random;
     const t = Math.max(1, Math.min(4, tier || 1));
@@ -539,28 +560,34 @@
       if (!st || !st.id || isUnidentifiedId(st.id)) continue;
       let def = RS.Items.get(st.id);
       if (!def || (def.cat !== 'weapon' && def.cat !== 'armor')) continue;
-      if (st.count > 1) continue;
-
-      let curId = st.id;
-      // 1) Roll sockets
-      if (!def.sockets) {
-        const sc = rollSocketCount(def, rand, isBoss);
-        if (sc > 0) {
-          const empty = [];
-          for (let k = 0; k < sc; k++) empty.push(null);
-          curId = buildSocketId(curId, empty);
-          def = ensureItemDef(curId) || def;
+      const n = Math.max(1, Math.floor(st.count || 1));
+      if (n === 1) {
+        st.id = rollGearSocketsAndVeil(st.id, def, rand, isBoss);
+        continue;
+      }
+      // Gear stacks of count > 1: roll each piece individually, then merge only
+      // pieces whose resulting IDs are identical.
+      const rolled = [];
+      for (let c = 0; c < n; c++) {
+        const rid = rollGearSocketsAndVeil(st.id, def, rand, isBoss);
+        let merged = false;
+        for (let r = 0; r < rolled.length; r++) {
+          if (rolled[r].id === rid) { rolled[r].count += 1; merged = true; break; }
         }
+        if (!merged) rolled.push({ id: rid, count: 1 });
       }
-      // 2) Roll unidentified veil on rare/epic/legendary/unique drops
-      if (shouldDropUnidentified(def, rand, isBoss)) {
-        curId = buildUnidId(curId);
-        ensureItemDef(curId);
+      st.id = rolled[0].id;
+      st.count = rolled[0].count;
+      if (rolled.length > 1) {
+        items.splice.apply(items, [i + 1, 0].concat(rolled.slice(1)));
+        i += rolled.length - 1;
       }
-      st.id = curId;
     }
 
     // 3) Bonus drops: Identify Scrolls & Gems
+    // (opts.skipBonus: used when post-processing a few items appended to a pile
+    // that already received its bonus roll.)
+    if (opts && opts.skipBonus) return items;
     const scrollChance = isBoss ? 0.85 : (t >= 3 ? 0.24 : (t === 2 ? 0.16 : 0.10));
     if (rand() < scrollChance) {
       addLootStack(items, 'identify_scroll', isBoss ? (1 + (rand() < 0.5 ? 1 : 0)) : 1);
@@ -830,6 +857,26 @@
     }
   }
 
+  // Socketing/unsocketing changes the item ID, but enchant (+1..+10) and temper
+  // levels are stored per item ID. Carry them over to the new ID. If another
+  // copy of oldId is still in the bank, copy instead of moving so that copy
+  // keeps its levels.
+  function transferGearLevels(oldId, newId) {
+    if (!oldId || !newId || oldId === newId || !RS.Save || !RS.Save.data) return;
+    const d = RS.Save.data;
+    const oldRemains = RS.Save.stashCount ? RS.Save.stashCount(oldId) > 0 : false;
+    const maps = ['enchantments', 'tempered'];
+    for (let i = 0; i < maps.length; i++) {
+      const m = d[maps[i]];
+      if (!m || typeof m !== 'object') continue;
+      const lv = Math.floor(Number(m[oldId]) || 0);
+      if (lv <= 0) continue;
+      const cur = Math.floor(Number(m[newId]) || 0);
+      m[newId] = Math.max(cur, lv);
+      if (!oldRemains) delete m[oldId];
+    }
+  }
+
   function socketGem(itemId, socketIndex, gemItemId) {
     if (!RS.Save) return { ok: false, msg: 'Save unavailable' };
     const parsed = parseSocketId(itemId);
@@ -850,6 +897,7 @@
     RS.Save.removeFromStash(itemId, 1);
     RS.Save.removeFromStash(gemItemId, 1);
     RS.Save.addToStash([{ id: newId, count: 1 }], true);
+    transferGearLevels(itemId, newId);
     swapEquippedGearId(itemId, newId);
     RS.Save.validateLoadout(true);
     RS.Save.save();
@@ -888,6 +936,7 @@
     RS.Save.removeFromStash(itemId, 1);
     RS.Save.addToStash([{ id: newId, count: 1 }], true);
     RS.Save.addToStash([{ id: g.itemId, count: 1 }], true);
+    transferGearLevels(itemId, newId);
     swapEquippedGearId(itemId, newId);
     RS.Save.validateLoadout(true);
     RS.Save.save();

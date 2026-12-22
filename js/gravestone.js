@@ -401,6 +401,18 @@
     // 1. Safe Pouch items are always returned immediately to Home Base bank.
     if (res.protectedStacks.length && RS.Save && RS.Save.addToStash) {
       RS.Save.addToStash(res.protectedStacks, true);
+      // Blueprints kept by the Safe Pouch are learned (duplicates pay coins),
+      // just as they would be on a successful extraction.
+      if (RS.Enchanting && RS.Enchanting.learnBlueprintsFromStacks) {
+        const learned = [];
+        const dupCoins = RS.Enchanting.learnBlueprintsFromStacks(res.protectedStacks, learned, summary.bonusLines || null);
+        if (learned.length) summary.blueprintsLearned = (summary.blueprintsLearned || []).concat(learned);
+        if (dupCoins > 0) {
+          RS.Save.addToStash([{ id: 'coins', count: dupCoins }], true);
+          summary.bonusCoins = (summary.bonusCoins || 0) + dupCoins;
+        }
+        if (RS.Save.save) RS.Save.save();
+      }
     }
     summary.protected = res.protectedItemized;
     summary.protectedValue = res.protectedValue;
