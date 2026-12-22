@@ -138,7 +138,7 @@
       out.push({
         key: 'zone:' + regionId + ':' + z.id, kind: 'extraction', id: z.id, regionId: regionId,
         name: z.name || z.id, short: zoneShort(z.name || z.id),
-        x: z.x, y: z.y, r: (z.radius || 84) + 10, icon: CATS.extraction.icon,
+        x: z.x, y: z.y, r: Math.max((z.radius || 84) + 10, (RS.SpawnUnlocks && RS.SpawnUnlocks.EXTRACTION_DISCOVER_R) || 380), icon: CATS.extraction.icon,
         color: CATS.extraction.color, xp: CATS.extraction.xp, detect: 'circle', ref: z,
       });
     }
@@ -629,7 +629,22 @@
     const sel = !!opts.selected;
     const cur = !!opts.current;
     const hot = !!opts.hot;
+    const locked = !!opts.locked;
     ctx.save();
+    if (locked) {
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = 'rgba(20,24,30,0.9)';
+      ctx.beginPath(); ctx.arc(px, py, r * 0.92, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(155,168,184,0.65)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(px, py, r * 0.92, 0, TAU); ctx.stroke();
+      const s = Math.max(2.2, r * 0.38);
+      ctx.strokeStyle = '#c4ccd6'; ctx.fillStyle = '#c4ccd6'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(px, py - s * 0.35, s * 0.55, Math.PI, 0); ctx.stroke();
+      ctx.fillRect(px - s * 0.78, py - s * 0.25, s * 1.56, s * 1.15);
+      ctx.restore();
+      return;
+    }
     ctx.globalAlpha = sel || cur ? 0.5 : 0.3;
     ctx.fillStyle = hot ? '#ff9a5c' : '#6cc4ff';
     ctx.beginPath(); ctx.arc(px, py, r + 3.8, 0, TAU); ctx.fill();
@@ -1109,16 +1124,17 @@
       hitSpecs.push({ id: key, x: px, y: py, r: bossR });
     }
 
-    // Extraction portals: green rings when open, amber dashed padlock when
-    // sealed; active portal turns gold. Every gate is shown.
+    // Extraction portals: start undiscovered under the fog until found in-world.
     const zones = world.zones || RS.ZONES || [];
     const raidZones = currentRaid && currentRaid.zones ? currentRaid.zones : null;
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
-      const px = mx(z.x), py = my(z.y);
       const rz = findZoneById(raidZones, z.id);
-      const sealed = rz ? (rz.open === false) : (z.opensAfter !== undefined);
       const active = !!(rz && rz.inside);
+      const extDisc = active || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
+      if (!extDisc) continue;
+      const px = mx(z.x), py = my(z.y);
+      const sealed = rz ? (rz.open === false) : (z.opensAfter !== undefined);
       const key = 'zone:' + regionId + ':' + z.id;
       const selected = selectedKey === key;
       drawExtractionMarker(ctx, px, py, extR, {
@@ -1133,25 +1149,29 @@
       });
     }
 
-    // Drop-in spawn pins. In raid mode the raid's actual drop point is
-    // highlighted; in select mode the currently picked drop point is.
+    // Drop-in spawn pins. In raid mode only unlocked spawns (plus the raid's
+    // drop point) are shown; in select mode locked spawns show a lock pin.
     const spawns = RS.SPAWN_POINTS || [];
     const raidSpawnId = mapMode === 'raid' ? (world.spawnId || null) : null;
     for (let i = 0; i < spawns.length; i++) {
       const sp = spawns[i];
-      const px = mx(sp.x), py = my(sp.y);
-      const sel = mapMode === 'select' && sp.id === mapSpawnId;
+      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
       const cur = mapMode === 'raid' && sp.id === raidSpawnId;
-      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: cur, hot: sp.tier === 'hot' });
+      if (mapMode === 'raid' && !unlocked && !cur) continue;
+      const px = mx(sp.x), py = my(sp.y);
+      const sel = mapMode === 'select' && unlocked && sp.id === mapSpawnId;
+      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: cur, hot: sp.tier === 'hot', locked: !unlocked });
       occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
       const isPick = sel || cur;
-      specs.push({
-        px: px, py: py, r: spawnR,
-        text: String(sp.short || sp.name || '').toUpperCase(),
-        color: isPick ? '#fff3c4' : '#cfe9ff', font: fontPx,
-        cur: isPick, priority: isPick ? 0 : 4,
-        skipIfOverlap: isPick ? false : 28,
-      });
+      if (unlocked || isPick) {
+        specs.push({
+          px: px, py: py, r: spawnR,
+          text: String(sp.short || sp.name || '').toUpperCase(),
+          color: isPick ? '#fff3c4' : '#cfe9ff', font: fontPx,
+          cur: isPick, priority: isPick ? 0 : 4,
+          skipIfOverlap: isPick ? false : 28,
+        });
+      }
       hitSpecs.push({ id: sp.id, x: px, y: py, r: spawnR, spawn: true });
     }
     mapHitTargets = hitSpecs;
@@ -1348,9 +1368,11 @@
     ctx.fillStyle = rg;
     ctx.beginPath(); ctx.arc(sx, sy, maxR, 0, TAU); ctx.fill();
 
-    // Gate safe pockets.
+    // Gate safe pockets (only revealed for discovered extraction gates).
+    const dropRegId = (world.region && world.region.id) || 'isle';
     const gates = RS.ZONES || [];
     for (let i = 0; i < gates.length; i++) {
+      if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(gates[i].id, dropRegId)) continue;
       const gx = mx(gates[i].x), gy = my(gates[i].y);
       const gr = Math.max(2.5, (gateR + gates[i].radius) * s);
       ctx.fillStyle = 'rgba(110,235,165,0.16)';
@@ -1403,10 +1425,11 @@
       occupied.push({ x: px - bossR - 1.5, y: py - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
     }
 
-    // Extraction portals.
+    // Extraction portals (only revealed once discovered in-world).
     const zones = world.zones || RS.ZONES || [];
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
+      if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, dropRegId)) continue;
       const px = mx(z.x), py = my(z.y);
       drawExtractionMarker(ctx, px, py, extR, { sealed: z.opensAfter !== undefined, active: false });
       occupied.push({ x: px - extR - 1.5, y: py - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
@@ -1422,9 +1445,10 @@
     let selSpec = null;
     for (let i = 0; i < spawns.length; i++) {
       const sp = spawns[i];
+      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
       const px = mx(sp.x), py = my(sp.y);
-      const sel = sp.id === opts.selectedId;
-      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: false, hot: sp.tier === 'hot' });
+      const sel = unlocked && sp.id === opts.selectedId;
+      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: false, hot: sp.tier === 'hot', locked: !unlocked });
       occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
       hitSpecs.push({ id: sp.id, x: px, y: py, r: spawnR });
       if (sel) {
@@ -1493,31 +1517,41 @@
       if (titleEl) titleEl.textContent = 'DROP POINT MAP';
       if (kickerEl) kickerEl.textContent = 'PICK YOUR DROP POINT · ' + regionName;
       const spawns = RS.SPAWN_POINTS || [];
-      countEl.textContent = spawns.length + ' drop points';
-      if (fillEl) fillEl.style.width = '100%';
+      let unlockedCount = 0;
+      for (let i = 0; i < spawns.length; i++) {
+        if (!RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(spawns[i])) unlockedCount++;
+      }
+      countEl.textContent = unlockedCount + ' / ' + spawns.length + ' unlocked';
+      if (fillEl) fillEl.style.width = (spawns.length ? (unlockedCount / spawns.length) * 100 : 100) + '%';
       if (xpEl) xpEl.textContent = 'SAFE / HOT RISK';
       if (footEl) footEl.innerHTML = mapFootHtml();
       if (!listEl) return;
       const groups = [
         { key: 'haven', label: 'SAFE CORE', icon: 'disc_spawn' },
-        { key: 'edge', label: 'EDGE · EASY', icon: 'disc_spawn' },
+        { key: 'waystone', label: 'WAYSTONES · DISCOVERED', icon: 'disc_spawn' },
+        { key: 'edge', label: 'EDGE · FRONTIER', icon: 'disc_spawn' },
         { key: 'hot', label: 'HOT ZONE · RISKY', icon: 'disc_hot' },
       ];
       let html = '';
       for (let gi = 0; gi < groups.length; gi++) {
         const g = groups[gi];
         let groupHtml = '';
-        let count = 0;
+        let count = 0, gUnlocked = 0;
         for (let i = 0; i < spawns.length; i++) {
           const sp = spawns[i];
           if (sp.cat !== g.key) continue;
           count++;
+          const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
+          if (unlocked) gUnlocked++;
           const risk = RS.SpawnPoints.riskOf(sp);
-          const sel = sp.id === mapSpawnId;
-          groupHtml += '<button class="map-row drop-row' + (sel ? ' selected' : '') + '" type="button" data-spawn-id="' + escHtml(sp.id) + '" aria-pressed="' + (sel ? 'true' : 'false') + '" title="' + escHtml(sp.name + ' — ' + risk.label + ': ' + (sp.hint || sp.desc || '')) + '">' +
-            '<span class="map-row-ico" style="color:' + escHtml(risk.color) + '">' + (RS.Icons ? RS.Icons.svg('disc_spawn') : '') + '</span>' +
-            '<span class="map-row-name">' + escHtml(sp.name) + '</span>' +
-            '<span class="drop-risk ' + risk.tier + '">' + escHtml(risk.label) + '</span>' +
+          const sel = unlocked && sp.id === mapSpawnId;
+          const tip = unlocked
+            ? (sp.name + ' — ' + risk.label + ': ' + (sp.hint || sp.desc || ''))
+            : (sp.name + ' — ' + (sp.unlockHint || 'Discover & extract here to unlock'));
+          groupHtml += '<button class="map-row drop-row' + (sel ? ' selected' : '') + (!unlocked ? ' locked' : '') + '" type="button" data-spawn-id="' + escHtml(sp.id) + '" aria-pressed="' + (sel ? 'true' : 'false') + '" aria-disabled="' + (!unlocked ? 'true' : 'false') + '" title="' + escHtml(tip) + '">' +
+            '<span class="map-row-ico" style="color:' + escHtml(unlocked ? risk.color : '#8b95a3') + '">' + (RS.Icons ? RS.Icons.svg('disc_spawn') : '') + '</span>' +
+            '<span class="map-row-name">' + (unlocked ? '' : '🔒 ') + escHtml(sp.name) + '</span>' +
+            '<span class="drop-risk ' + (unlocked ? risk.tier : 'locked') + '">' + escHtml(unlocked ? risk.label : 'LOCKED') + '</span>' +
           '</button>';
         }
         if (!groupHtml) continue;
@@ -1525,7 +1559,7 @@
           '<div class="map-group-head drop-group-head ' + g.key + '">' +
             '<span class="map-group-ico">' + (RS.Icons ? RS.Icons.svg(g.icon) : '') + '</span>' +
             '<span class="map-group-name">' + escHtml(g.label) + '</span>' +
-            '<span class="map-group-count">' + count + '</span>' +
+            '<span class="map-group-count">' + gUnlocked + '/' + count + '</span>' +
           '</div>' + groupHtml + '</div>';
       }
       listEl.innerHTML = html;
@@ -1534,6 +1568,12 @@
         rows[i].addEventListener('click', function () {
           const id = this.getAttribute('data-spawn-id');
           if (!id) return;
+          const sp = RS.SpawnPoints ? RS.SpawnPoints.get(id) : null;
+          if (sp && RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(sp)) {
+            if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+            if (footEl) footEl.innerHTML = '<strong class="map-foot-sel">🔒 ' + escHtml(sp.name) + '</strong> — ' + escHtml(sp.unlockHint || 'Discover & extract at its gate to unlock');
+            return;
+          }
           mapSpawnId = id;
           if (mapOnPick) mapOnPick(id);
           refreshPanel();
@@ -1561,7 +1601,7 @@
     if (footEl) footEl.innerHTML = mapFootHtml();
 
     if (!listEl) return;
-    let html = '';
+    let html = (RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '';
     for (let c = 0; c < CAT_ORDER.length; c++) {
       const kind = CAT_ORDER[c];
       const cat = CATS[kind];
@@ -1724,6 +1764,12 @@
       if (lr && x >= lr.x && x <= lr.x + lr.w && y >= lr.y && y <= lr.y + lr.h) return;
       const id = hitMapSpawn(x, y);
       if (!id) return;
+      const sp = RS.SpawnPoints ? RS.SpawnPoints.get(id) : null;
+      if (sp && RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(sp)) {
+        if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+        if (footEl) footEl.innerHTML = '<strong class="map-foot-sel">🔒 ' + escHtml(sp.name) + '</strong> — ' + escHtml(sp.unlockHint || 'Discover & extract at its gate to unlock');
+        return;
+      }
       mapSpawnId = id;
       if (mapOnPick) mapOnPick(id);
       refreshPanel();

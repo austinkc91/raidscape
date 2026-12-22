@@ -118,6 +118,7 @@
       discoveries: {},
       unlockedWaystones: {},
       unlockedSpawns: {},
+      extractedZones: {},
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
@@ -126,6 +127,7 @@
       bossLog: {},
       tempered: {},
       bestiary: {},
+      followers: { activeId: null, stance: 'follow', roster: {} },
       safePouch: { level: 1, slots: 1, pinned: [] },
       gravestone: null,
       stash: cloneStarter(),
@@ -526,6 +528,13 @@
         if (typeof ukeys[i] === 'string' && ukeys[i].length > 0 && ukeys[i].length < 48 && usp[ukeys[i]]) out.unlockedSpawns[ukeys[i]] = true;
       }
     }
+    const ez = raw.extractedZones && typeof raw.extractedZones === 'object' && !Array.isArray(raw.extractedZones) ? raw.extractedZones : null;
+    if (ez) {
+      const ekeys = Object.keys(ez);
+      for (let i = 0; i < ekeys.length; i++) {
+        if (typeof ekeys[i] === 'string' && ekeys[i].length > 0 && ekeys[i].length < 64 && ez[ekeys[i]]) out.extractedZones[ekeys[i]] = true;
+      }
+    }
     const ush = raw.unlockedShrines && typeof raw.unlockedShrines === 'object' && !Array.isArray(raw.unlockedShrines) ? raw.unlockedShrines : null;
     if (ush) {
       const skeys = Object.keys(ush);
@@ -746,6 +755,33 @@
       }
     }
 
+    // Combat followers & pets (18-pets-followers, backwards-compatible).
+    const fl = raw.followers && typeof raw.followers === 'object' && !Array.isArray(raw.followers) ? raw.followers : null;
+    if (fl) {
+      const fOut = { activeId: null, stance: 'follow', roster: {} };
+      if (fl.stance === 'follow' || fl.stance === 'attack' || fl.stance === 'guard') fOut.stance = fl.stance;
+      const fr = fl.roster && typeof fl.roster === 'object' && !Array.isArray(fl.roster) ? fl.roster : {};
+      const fKeys = Object.keys(fr);
+      for (let i = 0; i < fKeys.length; i++) {
+        const fk = fKeys[i];
+        const fe = fr[fk];
+        if (typeof fk !== 'string' || !fk || fk.length >= 32 || !fe || typeof fe !== 'object') continue;
+        fOut.roster[fk] = {
+          unlocked: !!fe.unlocked,
+          level: Math.max(1, Math.min(30, Math.floor(Number(fe.level) || 1))),
+          xp: Math.max(0, Math.floor(Number(fe.xp) || 0)),
+          fallen: !!fe.fallen,
+          kills: Math.max(0, Math.floor(Number(fe.kills) || 0)),
+          weapon: Math.max(0, Math.min(5, Math.floor(Number(fe.weapon) || 0))),
+          armor: Math.max(0, Math.min(5, Math.floor(Number(fe.armor) || 0))),
+          relic: Math.max(0, Math.min(5, Math.floor(Number(fe.relic) || 0))),
+        };
+      }
+      if (typeof fl.activeId === 'string' && fOut.roster[fl.activeId] && fOut.roster[fl.activeId].unlocked) {
+        fOut.activeId = fl.activeId;
+      }
+      out.followers = fOut;
+    }
     // Safe Pouch (1-3 protected slots) & active death gravestone (backwards-compatible).
     const sp = raw.safePouch && typeof raw.safePouch === 'object' ? raw.safePouch : null;
     if (sp) {
@@ -877,6 +913,38 @@
 
   function isSpawnUnlocked(id) {
     return !!(data.unlockedSpawns && data.unlockedSpawns[id]);
+  }
+
+  function getUnlockedSpawns() {
+    const out = {};
+    if (!data.unlockedSpawns) return out;
+    for (const k in data.unlockedSpawns) if (data.unlockedSpawns[k]) out[k] = true;
+    return out;
+  }
+
+  function recordExtractionZone(regionId, zoneId) {
+    if (typeof zoneId !== 'string' || !zoneId || zoneId.length >= 48) return false;
+    if (!data.extractedZones) data.extractedZones = {};
+    const reg = (typeof regionId === 'string' && regionId) ? regionId : 'isle';
+    const fullKey = reg + ':' + zoneId;
+    const changed = !data.extractedZones[fullKey] || !data.extractedZones[zoneId];
+    data.extractedZones[fullKey] = true;
+    data.extractedZones[zoneId] = true;
+    if (changed) save();
+    return changed;
+  }
+
+  function hasExtractedZone(regionId, zoneId) {
+    if (!data.extractedZones || !zoneId) return false;
+    if (regionId && data.extractedZones[regionId + ':' + zoneId]) return true;
+    return !!data.extractedZones[zoneId];
+  }
+
+  function getExtractedZones() {
+    const out = {};
+    if (!data.extractedZones) return out;
+    for (const k in data.extractedZones) if (data.extractedZones[k]) out[k] = true;
+    return out;
   }
 
   function unlockShrine(id) {
@@ -1609,6 +1677,10 @@
     getUnlockedWaystones,
     unlockSpawn,
     isSpawnUnlocked,
+    getUnlockedSpawns,
+    recordExtractionZone,
+    hasExtractedZone,
+    getExtractedZones,
     unlockShrine,
     isShrineUnlocked,
     getExplored,

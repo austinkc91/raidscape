@@ -3524,9 +3524,10 @@
         }
       }
     }
+    const isSuperunique = !!(enemy.isSuperunique && RS.Bosses && RS.Bosses.enhanceRareLoot && RS.Bosses.enhanceRareLoot(enemy, items));
     if (items.length) {
       const c = {
-        type: 'drop', name: boss ? enemy.def.name + ' Spoils' : 'Remains Pile', icon: 'pile',
+        type: 'drop', name: boss ? enemy.def.name + ' Spoils' : (isSuperunique ? enemy.displayName() + "'s Hoard" : 'Remains Pile'), icon: 'pile',
         x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
         seed: (Math.floor(Math.random() * 1e9)) >>> 0,
         tier: enemy.lootTier || 1,
@@ -3536,7 +3537,7 @@
         searchT: 0,
         popT: 1,
         drop: true,
-        bossDrop: boss,
+        bossDrop: boss || isSuperunique,
       };
       ensureGlint(c);
       this.containers.push(c);
