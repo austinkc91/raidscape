@@ -1508,7 +1508,7 @@
     ruins:     { off: 2,   amp: 13, micro: 5,  dirt: '#b89458', colors: ['#6aa840', '#84bb4c', '#5c9a38', '#9ec756'] },
     shore:     { off: -5,  amp: 6,  micro: 3,  dirt: '#c29d60', colors: ['#c8a666', '#d6b674', '#e0c282', '#b6a868'] }
   };
-  const BIOME_BLEND = 520;
+  const BIOME_BLEND = 760;
   const BIOME_IDS = ['pines', 'highlands', 'mirebog', 'ruins', 'shore'];
   const BIOME_PARAMS = BIOME_IDS.map(function (id) { return BIOME_LOOK[id]; });
 
@@ -2480,6 +2480,7 @@
 
     _tn.r = r; _tn.g = g; _tn.b = b;
     _tn.tile = tile; _tn.tile2 = tile2; _tn.altW = altW;
+    if (RS.WorldBiomes && RS.WorldBiomes.blendTerrainNode) RS.WorldBiomes.blendTerrainNode(x, y, _tn, TILE);
     return _tn;
   }
 
@@ -9399,7 +9400,9 @@
         const type = pickWeighted(VEG_DETAIL[b.id] || VEG_DETAIL.pines, rngD());
         const s = pickScale(type, 'detail', rngD());
         if (!spotOk(x, z, b.id, 'detail', type)) continue;
-        addVeg(type, x, z, s, VEG_TINT[b.id] || [1, 1, 1], rngD);
+        const dt = (RS.WorldBiomes && RS.WorldBiomes.adjustVegScatter) ? RS.WorldBiomes.adjustVegScatter(x, z, b.id, 'detail', type, VEG_TINT[b.id] || [1, 1, 1], rngD) : (VEG_TINT[b.id] || [1, 1, 1]);
+        if (!dt) continue;
+        addVeg(type, x, z, s, dt, rngD);
       }
     }
 
@@ -9418,7 +9421,9 @@
         const type = pickWeighted(VEG_COVER[b.id] || VEG_COVER.pines, rngC());
         const s = pickScale(type, 'cover', rngC());
         if (!spotOk(x, z, b.id, 'cover', type)) continue;
-        addVeg(type, x, z, s, VEG_TINT[b.id] || [1, 1, 1], rngC);
+        const ct = (RS.WorldBiomes && RS.WorldBiomes.adjustVegScatter) ? RS.WorldBiomes.adjustVegScatter(x, z, b.id, 'cover', type, VEG_TINT[b.id] || [1, 1, 1], rngC) : (VEG_TINT[b.id] || [1, 1, 1]);
+        if (!ct) continue;
+        addVeg(type, x, z, s, ct, rngC);
       }
     }
 
@@ -9630,6 +9635,10 @@
           }
         }
       }
+    }
+
+    if (RS.WorldBiomes && RS.WorldBiomes.populateFloraClusters) {
+      RS.WorldBiomes.populateFloraClusters(world, scene3d, addVeg, spotOk, VEG_TINT);
     }
 
     // Turn the per-chunk buckets into instanced meshes (home-grown GLB model

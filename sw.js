@@ -358,6 +358,7 @@
     'js/camera.js',
     'js/loot.js',
     'js/world_density.js',
+    'js/world_biomes.js',
     'js/world.js',
     'js/dungeons.js',
     'js/player.js',

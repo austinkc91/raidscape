@@ -2670,6 +2670,7 @@
     this._buildRidges();
     this._buildMountains(seed);
     if (RS.WorldDensity && RS.WorldDensity.build) RS.WorldDensity.build(this, seed);
+    if (RS.WorldBiomes && RS.WorldBiomes.build) RS.WorldBiomes.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
