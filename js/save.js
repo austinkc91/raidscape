@@ -118,6 +118,7 @@
       discoveries: {},
       unlockedWaystones: {},
       unlockedSpawns: {},
+      extractedZones: {},
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
@@ -528,6 +529,13 @@
         if (typeof ukeys[i] === 'string' && ukeys[i].length > 0 && ukeys[i].length < 48 && usp[ukeys[i]]) out.unlockedSpawns[ukeys[i]] = true;
       }
     }
+    const ez = raw.extractedZones && typeof raw.extractedZones === 'object' && !Array.isArray(raw.extractedZones) ? raw.extractedZones : null;
+    if (ez) {
+      const ekeys = Object.keys(ez);
+      for (let i = 0; i < ekeys.length; i++) {
+        if (typeof ekeys[i] === 'string' && ekeys[i].length > 0 && ekeys[i].length < 64 && ez[ekeys[i]]) out.extractedZones[ekeys[i]] = true;
+      }
+    }
     const ush = raw.unlockedShrines && typeof raw.unlockedShrines === 'object' && !Array.isArray(raw.unlockedShrines) ? raw.unlockedShrines : null;
     if (ush) {
       const skeys = Object.keys(ush);
@@ -899,6 +907,38 @@
 
   function isSpawnUnlocked(id) {
     return !!(data.unlockedSpawns && data.unlockedSpawns[id]);
+  }
+
+  function getUnlockedSpawns() {
+    const out = {};
+    if (!data.unlockedSpawns) return out;
+    for (const k in data.unlockedSpawns) if (data.unlockedSpawns[k]) out[k] = true;
+    return out;
+  }
+
+  function recordExtractionZone(regionId, zoneId) {
+    if (typeof zoneId !== 'string' || !zoneId || zoneId.length >= 48) return false;
+    if (!data.extractedZones) data.extractedZones = {};
+    const reg = (typeof regionId === 'string' && regionId) ? regionId : 'isle';
+    const fullKey = reg + ':' + zoneId;
+    const changed = !data.extractedZones[fullKey] || !data.extractedZones[zoneId];
+    data.extractedZones[fullKey] = true;
+    data.extractedZones[zoneId] = true;
+    if (changed) save();
+    return changed;
+  }
+
+  function hasExtractedZone(regionId, zoneId) {
+    if (!data.extractedZones || !zoneId) return false;
+    if (regionId && data.extractedZones[regionId + ':' + zoneId]) return true;
+    return !!data.extractedZones[zoneId];
+  }
+
+  function getExtractedZones() {
+    const out = {};
+    if (!data.extractedZones) return out;
+    for (const k in data.extractedZones) if (data.extractedZones[k]) out[k] = true;
+    return out;
   }
 
   function unlockShrine(id) {
@@ -1487,6 +1527,39 @@
     return out;
   }
 
+  // ------------------------------------------------- 16: Wilderness death piles
+  function getWildernessPiles() {
+    if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
+    return data.wildernessPiles.slice();
+  }
+  function addWildernessPile(pile) {
+    if (!pile || !pile.items || !pile.items.length) return null;
+    if (!Array.isArray(data.wildernessPiles)) data.wildernessPiles = [];
+    const id = 'wp_' + Date.now() + '_' + Math.floor(Math.random() * 1e5);
+    data.wildernessPiles.unshift({
+      id: id, x: Math.round(pile.x || 17400), y: Math.round(pile.y || 3600),
+      level: Math.max(1, Math.floor(pile.level || 1)),
+      items: pile.items.map(function (it) { return { id: it.id, count: it.count }; }),
+      at: Date.now(),
+    });
+    if (data.wildernessPiles.length > 5) data.wildernessPiles.length = 5;
+    save();
+    return id;
+  }
+  function updateWildernessPile(id, items) {
+    if (!Array.isArray(data.wildernessPiles)) return;
+    for (let i = 0; i < data.wildernessPiles.length; i++) {
+      if (data.wildernessPiles[i].id === id) {
+        data.wildernessPiles[i].items = (items || []).map(function (it) { return { id: it.id, count: it.count }; });
+        save(); return;
+      }
+    }
+  }
+  function removeWildernessPile(id) {
+    if (!Array.isArray(data.wildernessPiles)) return;
+    const next = data.wildernessPiles.filter(function (p) { return p.id !== id; });
+    if (next.length !== data.wildernessPiles.length) { data.wildernessPiles = next; save(); }
+  }
   function ensureMounts() {
     if (!data.mounts || typeof data.mounts !== 'object') {
       data.mounts = { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
@@ -1603,6 +1676,10 @@
   }
 
   RS.Save = {
+    getWildernessPiles,
+    addWildernessPile,
+    updateWildernessPile,
+    removeWildernessPile,
     load,
     getEnchantLevel,
     setEnchantLevel,
@@ -1658,6 +1735,10 @@
     getUnlockedWaystones,
     unlockSpawn,
     isSpawnUnlocked,
+    getUnlockedSpawns,
+    recordExtractionZone,
+    hasExtractedZone,
+    getExtractedZones,
     unlockShrine,
     isShrineUnlocked,
     getExplored,

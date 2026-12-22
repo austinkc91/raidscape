@@ -371,6 +371,10 @@
         <span class="hs-kicker">XP</span>
         <span class="hs-val" id="hud-stance-val">BAL</span>
       </button>
+      <div id="hud-wilderness-badge" class="stone-panel hud-wilderness-badge hidden" aria-live="polite">
+        <span class="hwb-wildy-lvl" id="hwb-wildy-lvl">☠ WILDY LVL 1</span>
+        <span class="hwb-wildy-risk" id="hwb-wildy-risk">SKULLED · FULL LOOT</span>
+        <span class="hwb-wildy-tele hidden" id="hwb-wildy-tele">⛔ NO TELEPORT</span>
       <div id="hud-follower" class="stone-panel hud-follower hidden" aria-label="Follower commands">
         <div class="hud-fol-row">
           <span class="hud-fol-dot" id="hud-fol-dot"></span>
@@ -494,6 +498,7 @@
     <div class="web-title"></div>
     <div class="web-sub"></div>
   </div>
+  <div id="rare-whisper" class="rare-whisper hidden" role="status" aria-live="polite"><span class="rw-text"></span></div>
   <div id="shrine-prompt" class="stone-panel shrine-prompt hidden">
     <div class="sp-title">Waystone Travel</div>
     <div class="sp-btns"></div>
@@ -773,6 +778,27 @@
   </div>
 </div>
 
+<!-- Wilderness Ditch crossing warning modal -->
+<div id="wilderness-warning-modal" class="modal-backdrop wildy-backdrop hidden" aria-hidden="true">
+  <div class="wildy-card" role="dialog" aria-modal="true" aria-labelledby="ww-title">
+    <div class="wildy-kicker">☠ WILDERNESS DITCH · FULL-LOOT ZONE</div>
+    <h3 id="ww-title">Enter the Wilderness?</h3>
+    <ul class="wildy-rules">
+      <li><strong>Full-Loot Risk:</strong> Dying drops <em>everything</em> you carry — including equipped gear — in a world loot pile AI raiders can plunder.</li>
+      <li><strong>Depth Scaling (Lvl 1–50):</strong> Pushing north raises Wilderness Level with deadlier threats and the rarest drops in the game.</li>
+      <li><strong>Teleport Block (Lvl 20+):</strong> Teleport tabs and shrines are blocked past Wilderness Level 20.</li>
+    </ul>
+    <div class="wildy-risk-row">
+      <span>Gear &amp; Pack at Risk:</span>
+      <strong id="ww-at-risk-val">0 gp</strong>
+    </div>
+    <div class="wildy-actions">
+      <button id="ww-btn-back" class="btn btn-ghost" type="button">Turn Back</button>
+      <button id="ww-btn-cross" class="btn btn-danger" type="button">☠ Cross Ditch (Accept Risk)</button>
+    </div>
+  </div>
+</div>
+
 <!-- World map atlas: discovered places with icons, names and fog of war -->
 <div id="world-map-modal" class="modal-backdrop map-backdrop hidden" aria-hidden="true">
   <div class="map-card" role="dialog" aria-modal="true" aria-label="World map">
@@ -885,6 +911,7 @@
 <script src="js/skills.js"></script>
 <script src="js/save.js"></script>
 <script src="js/quests.js"></script>
+<script src="js/spawnunlocks.js"></script>
 <script src="js/crafting.js"></script>
 <script src="js/enchanting.js"></script>
 <script src="js/sockets.js"></script>
@@ -897,6 +924,7 @@
 <script src="js/player.js"></script>
 <script src="js/raid.js"></script>
 <script src="js/combat.js"></script>
+  <script src="js/bosses.js"></script>
 <script src="js/render.js"></script>
 <script src="js/scene3d.js"></script>
 <script src="js/ui.js"></script>
@@ -908,6 +936,7 @@
 <script src="js/home.js"></script>
 <script src="js/worldlife.js"></script>
 <script src="js/juice.js"></script>
+<script src="js/wilderness.js"></script>
 <script src="js/raiders.js"></script>
 <script src="js/followers.js"></script>
 <script src="js/mounts.js"></script>

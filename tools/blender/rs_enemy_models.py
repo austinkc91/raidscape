@@ -1598,6 +1598,9 @@ MODEL_H = {
     'raider': 127.0, 'wraith': 134.0, 'cultist': 122.0, 'golem': 167.0,
     'lich': 149.0, 'goblin_warlord': 198.0, 'elder_treant': 285.0,
     'wolf_matriarch': 124.0,
+    'dread_archon': 225.0,
+    'obsidian_behemoth': 248.0,
+    'abyssal_sovereign': 218.0,
 }
 MODEL_CLIPS = {}
 MODEL_SPECS = {}
@@ -4299,6 +4302,565 @@ CLIP_DUR = {
 }
 
 
+
+# =====================================================================
+#  MALAKOR, DREAD ARCHON (h 225) -- armored horned dread overlord with
+#  runic greatsword, spiked mantle and flowing tattered cape
+# =====================================================================
+def _dread_archon_layout(H):
+    return hu_layout(
+        H, hip=0.465, knee=0.260, ankle=0.052,
+        hip_x=0.062, knee_x=0.070, ankle_x=0.066, knee_z=0.016,
+        shoulder=0.755, shoulder_x=0.126,
+        elbow_y=0.590, elbow_x=0.144, elbow_z=-0.012,
+        wrist_y=0.448, wrist_x=0.148, wrist_z=0.022,
+        head_base=0.832, head_top=0.955, neck_top=0.796,
+        torso_hip=0.092, torso_waist=0.082, torso_chest=0.130, torso_sh=0.140, torso_depth=0.078,
+    )
+
+
+def build_dread_archon(hb):
+    H = 225.0
+    L = _dread_archon_layout(H)
+    mat = 'EnemyBody'
+    trim = 'EnemyTrim'
+    # Crisp dark dread steel + royal plum-violet mantle + magenta runic glow
+    steel = (0.38, 0.36, 0.48)
+    steel_hi = (0.56, 0.54, 0.68)
+    steel_dk = (0.25, 0.23, 0.34)
+    mantle_c = (0.46, 0.22, 0.54)
+    mantle_dk = (0.32, 0.14, 0.40)
+    trim_c = (1.0, 0.96, 1.0)
+    glow_c = (1.0, 0.38, 0.90)
+
+    # ---- heavy armored limbs & grounded sabatons (y=0) ----
+    hu_limbs(
+        hb, L, H, mat, 'metal', steel,
+        arm_r=(0.038, 0.032, 0.028), leg_r=(0.044, 0.036, 0.028),
+        foot_rx=0.044, foot_rz=0.070, foot_h=0.060,
+        foot_mat=mat, foot_cell='metal', foot_col=steel_dk,
+        hand_col=steel_hi, fingers=True, finger_len=1.05, hand_scale=1.24,
+        segs=10, finger_segs=5,
+    )
+    # flared knee poleyns, armored greave ridges & vambrace fins
+    for side, s in (('R', 1), ('L', -1)):
+        kx, ky, kz = s * L['kneeX'], L['kneeY'], L['kneeZ'] + 0.036 * H
+        ball(hb, (kx, ky, kz), 0.035 * H, 0.038 * H, 0.026 * H, mat, 'metal', col=steel_hi,
+             weights={'thigh_' + side: 0.4, 'shin_' + side: 0.6}, segs=10, rings=4)
+        spike(hb, (kx, ky + 0.018 * H, kz + 0.014 * H), (kx + s * 0.008 * H, ky + 0.062 * H, kz + 0.028 * H),
+              0.014 * H, 0.002 * H, 6, trim, 'trim', col=trim_c,
+              weights={'thigh_' + side: 0.4, 'shin_' + side: 0.6})
+        spike(hb, (s * L['ankleX'], 0.024 * H, 0.056 * H), (s * L['ankleX'], 0.020 * H, 0.094 * H),
+              0.018 * H, 0.004 * H, 6, trim, 'trim', col=trim_c,
+              weights={'foot_' + side: 1.0}, ref=(0, 1, 0))
+        ex, ey, ez = s * L['elbowX'], L['elbowY'], L['elbowZ']
+        wx, wy, wz = s * L['wristX'], L['wristY'], L['wristZ']
+        mx, my, mz = (ex + wx) * 0.5, (ey + wy) * 0.5, (ez + wz) * 0.5
+        ring(hb, wx, wy + 0.018 * H, wz, 0.034 * H, 0.034 * H, 0.008 * H, trim, 'trim', col=trim_c,
+             weights={'forearm_' + side: 0.7, 'hand_' + side: 0.3}, n=12, segs=5)
+        spike(hb, (mx + s * 0.020 * H, my, mz - 0.006 * H), (mx + s * 0.056 * H, my + 0.040 * H, mz - 0.028 * H),
+              0.014 * H, 0.002 * H, 6, mat, 'metal', col=steel_hi,
+              weights={'forearm_' + side: 1.0})
+
+    # ---- broad sculpted dread breastplate ----
+    torso = [
+        R(H, 0.405, 0.092, 0.068, 0.060, {'hips': 1.0}, 0.80),
+        R(H, 0.475, 0.096, 0.072, 0.064, {'hips': 0.8, 'spine': 0.2}, 0.88),
+        R(H, 0.550, 0.088, 0.068, 0.060, {'spine': 1.0}, 0.90),
+        R(H, 0.625, 0.112, 0.080, 0.068, {'spine': 0.4, 'chest': 0.6}, 0.95),
+        R(H, 0.700, 0.132, 0.088, 0.074, {'chest': 1.0}, 1.00),
+        R(H, 0.755, 0.134, 0.084, 0.072, {'chest': 1.0}, 0.98),
+        R(H, 0.796, 0.082, 0.056, 0.050, {'chest': 0.5, 'neck': 0.5}, 0.90),
+        R(H, 0.832, 0.056, 0.044, 0.042, {'neck': 1.0}, 0.86),
+    ]
+    loft(hb, torso, 18, mat, 'metal', col=steel, cap_bottom=True, cap_top=True, uv_u=1.2, uv_v=1.8)
+
+    # beveled pectoral plates + glowing runic chest chevron
+    for s in (-1, 1):
+        ball(hb, (s * 0.060 * H, 0.695 * H, 0.068 * H), 0.054 * H, 0.048 * H, 0.028 * H, mat, 'metal', col=steel_hi,
+             weights={'chest': 1.0}, segs=10, rings=4)
+        ribbon(hb, (0.0, 0.620 * H, 0.088 * H), (s * 0.084 * H, 0.738 * H, 0.082 * H),
+               0.012 * H, 0.015 * H, 0.005 * H, trim, 'trim', col=trim_c,
+               weights={'chest': 1.0}, normal=(0, 0, 1))
+    ball(hb, (0.0, 0.685 * H, 0.092 * H), 0.024 * H, 0.030 * H, 0.011 * H, trim, 'trim', col=trim_c,
+         weights={'chest': 1.0}, segs=10, rings=4)
+    ball(hb, (0.0, 0.685 * H, 0.100 * H), 0.013 * H, 0.018 * H, 0.006 * H, mat, 'glow', col=glow_c,
+         weights={'chest': 1.0}, segs=8, rings=3)
+
+    # armored belt + 4 flared tasset plates + front runic tabard
+    ring(hb, 0, 0.490 * H, 0.0, 0.100 * H, 0.076 * H, 0.015 * H, trim, 'trim', col=trim_c,
+         weights={'hips': 0.7, 'spine': 0.3}, n=18, segs=6)
+    for s in (-1, 1):
+        for off_z, ang_x in ((0.036, 0.072), (-0.018, 0.086)):
+            ribbon(hb, (s * ang_x * H, 0.480 * H, off_z * H), (s * (ang_x + 0.020) * H, 0.325 * H, (off_z + 0.012) * H),
+                   0.038 * H, 0.028 * H, 0.008 * H, mat, 'metal', col=steel_dk,
+                   weights={'hips': 0.6, 'thigh_' + ('R' if s > 0 else 'L'): 0.4}, normal=(s * 0.6, 0, 0.8))
+    ribbon(hb, (0, 0.485 * H, 0.076 * H), (0, 0.210 * H, 0.088 * H),
+           0.048 * H, 0.034 * H, 0.006 * H, mat, 'dark_cloth', col=mantle_c,
+           weights={'hips': 1.0}, normal=(0, 0, 1))
+    ribbon(hb, (0, 0.475 * H, 0.082 * H), (0, 0.230 * H, 0.094 * H),
+           0.011 * H, 0.008 * H, 0.003 * H, trim, 'trim', col=trim_c,
+           weights={'hips': 1.0}, normal=(0, 0, 1))
+
+    # ---- high collared dread mantle + wide sweeping cape (rigged to 'cape') ----
+    collar_pts = []
+    for k in range(9):
+        a = -math.pi * 0.78 + k * (math.pi * 1.56 / 8.0)
+        collar_pts.append((math.sin(a) * 0.106 * H, 0.830 * H - 0.024 * H * math.cos(a), -math.cos(a) * 0.080 * H - 0.020 * H))
+    tube(hb, collar_pts, [0.018 * H] * len(collar_pts), 8, trim, 'trim', col=trim_c,
+         weights={'chest': 1.0}, ref=(0, 1, 0), cap_start=True, cap_end=True)
+    for s, w_top, w_bot, z_off in ((-1, 0.064, 0.088, -0.008), (0, 0.084, 0.108, -0.014), (1, 0.064, 0.088, -0.008)):
+        ribbon(hb, (s * 0.060 * H, 0.768 * H, -0.072 * H + z_off * H),
+               (s * 0.090 * H, 0.135 * H, -0.132 * H + z_off * H),
+               w_top * H, w_bot * H, 0.006 * H, mat, 'dark_cloth', col=mantle_c if s == 0 else mantle_dk,
+               weights={'chest': 0.25, 'cape': 0.75}, normal=(0, 0.2, -1))
+    ribbon(hb, (-0.128 * H, 0.160 * H, -0.136 * H), (0.128 * H, 0.160 * H, -0.136 * H),
+           0.015 * H, 0.015 * H, 0.004 * H, trim, 'trim', col=trim_c,
+           weights={'cape': 1.0}, normal=(0, 0, -1))
+
+    # ---- massive tiered spiked archon pauldrons ----
+    for side, s in (('R', 1), ('L', -1)):
+        cx = s * (L['shoulderX'] + 0.018 * H)
+        cy = L['shoulderY'] + 0.012 * H
+        rr = 0.074 * H
+        w = {'chest': 0.45, 'upperarm_' + side: 0.55}
+        dome = [
+            {'y': cy - rr * 0.65, 'cx': cx, 'cz': 0.004 * H, 'rx': rr * 0.94, 'rz': rr * 0.94, 'rz_b': rr * 0.88, 'w': w, 'shade': 0.74},
+            {'y': cy + rr * 0.05, 'cx': cx + s * 0.008 * H, 'cz': 0.004 * H, 'rx': rr * 1.10, 'rz': rr * 1.04, 'rz_b': rr * 0.96, 'w': w, 'shade': 0.92},
+            {'y': cy + rr * 0.62, 'cx': cx + s * 0.004 * H, 'cz': 0.0, 'rx': rr * 0.88, 'rz': rr * 0.84, 'rz_b': rr * 0.80, 'w': w, 'shade': 1.00},
+            {'y': cy + rr * 0.96, 'cx': cx, 'cz': 0.0, 'rx': rr * 0.44, 'rz': rr * 0.42, 'rz_b': rr * 0.42, 'w': w, 'shade': 0.95},
+        ]
+        loft(hb, dome, 14, mat, 'metal', col=steel_hi, weights=w, cap_bottom=True, cap_top=True, uv_v=0.9)
+        ring(hb, cx, cy - rr * 0.45, 0.004 * H, rr * 1.00, rr * 0.98, 0.012 * H, trim, 'trim', col=trim_c, weights=w, n=14, segs=5)
+        spike(hb, (cx + s * 0.038 * H, cy + 0.038 * H, 0.0), (cx + s * 0.122 * H, cy + 0.128 * H, -0.014 * H),
+              0.020 * H, 0.002 * H, 7, trim, 'trim', col=trim_c, weights=w)
+        spike(hb, (cx + s * 0.022 * H, cy + 0.052 * H, -0.024 * H), (cx + s * 0.072 * H, cy + 0.142 * H, -0.048 * H),
+              0.015 * H, 0.002 * H, 6, mat, 'metal', col=steel_hi, weights=w)
+
+    # ---- sculpted horned dread helm with horizontal visor slit & blazing eyes ----
+    hb0, ht0 = L['headBase'], L['headTop']
+    helm = [
+        {'y': hb0 - 0.014 * H, 'cz': 0.008 * H, 'rx': 0.048 * H, 'rz': 0.052 * H, 'rz_b': 0.046 * H, 'w': {'head': 1.0}, 'shade': 0.80},
+        {'y': hb0 + 0.028 * H, 'cz': 0.016 * H, 'rx': 0.056 * H, 'rz': 0.064 * H, 'rz_b': 0.052 * H, 'w': {'head': 1.0}, 'shade': 0.92},
+        {'y': hb0 + 0.074 * H, 'cz': 0.012 * H, 'rx': 0.060 * H, 'rz': 0.066 * H, 'rz_b': 0.058 * H, 'w': {'head': 1.0}, 'shade': 0.98},
+        {'y': ht0 - 0.006 * H, 'cz': 0.004 * H, 'rx': 0.048 * H, 'rz': 0.052 * H, 'rz_b': 0.052 * H, 'w': {'head': 1.0}, 'shade': 1.00},
+        {'y': ht0 + 0.026 * H, 'cz': -0.004 * H, 'rx': 0.020 * H, 'rz': 0.024 * H, 'rz_b': 0.026 * H, 'w': {'head': 1.0}, 'shade': 0.94},
+    ]
+    loft(hb, helm, 16, mat, 'metal', col=steel_hi, weights={'head': 1.0}, cap_bottom=True, cap_top=True)
+    # horizontal dark visor recess + glowing magenta eyes + nasal ridge
+    ribbon(hb, (-0.044 * H, hb0 + 0.060 * H, 0.060 * H), (0.044 * H, hb0 + 0.060 * H, 0.060 * H),
+           0.012 * H, 0.012 * H, 0.005 * H, mat, 'dark_cloth', col=(0.10, 0.08, 0.14),
+           weights={'head': 1.0}, normal=(0, 0, 1))
+    for sx in (-0.022, 0.022):
+        ball(hb, (sx * H, hb0 + 0.060 * H, 0.066 * H), 0.014 * H, 0.007 * H, 0.006 * H, mat, 'glow', col=glow_c,
+             weights={'head': 1.0}, segs=8, rings=3)
+    ring(hb, 0, hb0 + 0.088 * H, 0.006 * H, 0.060 * H, 0.064 * H, 0.010 * H, trim, 'trim', col=trim_c,
+         weights={'head': 1.0}, n=16, segs=5)
+    # sweeping curved archon horns
+    for s in (-1, 1):
+        horn_pts = [
+            (s * 0.046 * H, hb0 + 0.092 * H, 0.006 * H),
+            (s * 0.104 * H, hb0 + 0.124 * H, -0.006 * H),
+            (s * 0.136 * H, hb0 + 0.182 * H, 0.010 * H),
+            (s * 0.118 * H, hb0 + 0.246 * H, 0.040 * H),
+            (s * 0.086 * H, hb0 + 0.292 * H, 0.062 * H),
+        ]
+        horn_r = [0.022 * H, 0.017 * H, 0.013 * H, 0.008 * H, 0.002 * H]
+        tube(hb, horn_pts, horn_r, 8, mat, 'bone', col=(0.30, 0.26, 0.38),
+             weights={'head': 1.0}, ref=(0, 0, 1), cap_start=True, cap_end=True)
+        ring(hb, s * 0.076 * H, hb0 + 0.108 * H, 0.0, 0.022 * H, 0.022 * H, 0.006 * H, trim, 'trim', col=trim_c,
+             weights={'head': 1.0}, n=10, segs=4)
+    spike(hb, (0, ht0 + 0.018 * H, 0.012 * H), (0, ht0 + 0.110 * H, 0.020 * H),
+          0.014 * H, 0.002 * H, 6, trim, 'trim', col=trim_c, weights={'head': 1.0})
+
+    # ---- massive Runic Greatsword held FORWARD (+Z) in right hand (hand_R) ----
+    # In bind pose hand_R hangs down (-Y); when elbow bends -54 deg in idle/attack,
+    # a +Z blade rises forward & upward at a dramatic heroic angle!
+    hx, hy, hz = L['wristX'] + 0.006 * H, L['wristY'] - 0.032 * H, L['wristZ'] + 0.012 * H
+    # grip along Z with spiked pommel at rear (-Z)
+    tube(hb, [(hx, hy + 0.008 * H, hz - 0.105 * H), (hx, hy - 0.006 * H, hz + 0.072 * H)],
+         [0.014 * H, 0.015 * H], 8, mat, 'leather', col=(0.34, 0.22, 0.38),
+         weights={'hand_R': 1.0}, ref=(1, 0, 0), cap_start=True, cap_end=True)
+    ball(hb, (hx, hy + 0.010 * H, hz - 0.114 * H), 0.024 * H, 0.024 * H, 0.024 * H, trim, 'trim', col=trim_c,
+         weights={'hand_R': 1.0}, segs=8, rings=4)
+    # horned runic crossguard (vertical X-Y sweep at hz + 0.072*H)
+    for s in (-1, 1):
+        tube(hb, [(hx, hy - 0.006 * H, hz + 0.072 * H),
+                  (hx, hy - 0.006 * H + s * 0.068 * H, hz + 0.084 * H),
+                  (hx, hy - 0.006 * H + s * 0.104 * H, hz + 0.120 * H)],
+             [0.017 * H, 0.013 * H, 0.004 * H], 7, trim, 'trim', col=trim_c,
+             weights={'hand_R': 1.0}, ref=(1, 0, 0), cap_start=True, cap_end=True)
+    # beveled broad greatsword blade extending forward (+Z)
+    bpts = [
+        (hx, hy - 0.006 * H, hz + 0.078 * H),
+        (hx, hy - 0.012 * H, hz + 0.210 * H),
+        (hx, hy - 0.018 * H, hz + 0.370 * H),
+        (hx, hy - 0.022 * H, hz + 0.495 * H),
+        (hx, hy - 0.025 * H, hz + 0.575 * H),
+    ]
+    brads = [
+        (0.013 * H, 0.038 * H),
+        (0.014 * H, 0.048 * H),
+        (0.013 * H, 0.044 * H),
+        (0.010 * H, 0.026 * H),
+        (0.003 * H, 0.004 * H),
+    ]
+    tube(hb, bpts, brads, 8, mat, 'metal', col=(0.76, 0.74, 0.88),
+         weights={'hand_R': 1.0}, ref=(1, 0, 0), cap_start=True, cap_end=True)
+    # glowing runic fuller strips on both blade faces (+X / -X)
+    for fx in (0.014, -0.014):
+        ribbon(hb, (hx + fx * H, hy - 0.008 * H, hz + 0.105 * H),
+               (hx + fx * H, hy - 0.022 * H, hz + 0.480 * H),
+               0.014 * H, 0.006 * H, 0.003 * H, trim, 'trim', col=trim_c,
+               weights={'hand_R': 1.0}, normal=(1 if fx > 0 else -1, 0, 0))
+
+    # ---- hovering void-rune focus orb in left hand (hand_L) ----
+    lx, ly, lz = -L['wristX'] - 0.010 * H, L['wristY'] - 0.016 * H, L['wristZ'] + 0.044 * H
+    ball(hb, (lx, ly, lz), 0.026 * H, 0.026 * H, 0.026 * H, mat, 'glow', col=glow_c,
+         weights={'hand_L': 1.0}, segs=10, rings=5)
+    ring(hb, lx, ly, lz, 0.042 * H, 0.042 * H, 0.006 * H, trim, 'trim', col=trim_c,
+         weights={'hand_L': 1.0}, n=14, segs=4)
+
+
+def dread_archon_bones():
+    H = 225.0
+    L = _dread_archon_layout(H)
+    bones = humanoid_bones(L, H, cape=False)
+    bones.append(('cape', (0, 0.765 * H, -0.064 * H), (0, 0.135 * H, -0.118 * H), 'chest'))
+    return bones
+
+
+# =====================================================================
+#  VULKATH, OBSIDIAN BEHEMOTH (h 248) -- colossal cracked-magma obsidian
+#  golem titan with volcanic shoulder monoliths & glowing furnace core
+# =====================================================================
+def _obsidian_behemoth_layout(H):
+    return hu_layout(
+        H, hip=0.435, knee=0.245, ankle=0.052,
+        hip_x=0.084, knee_x=0.098, ankle_x=0.090, knee_z=0.022,
+        shoulder=0.770, shoulder_x=0.162,
+        elbow_y=0.575, elbow_x=0.184, elbow_z=-0.016,
+        wrist_y=0.405, wrist_x=0.186, wrist_z=0.026,
+        head_base=0.822, head_top=0.950, neck_top=0.790,
+        torso_hip=0.132, torso_waist=0.122, torso_chest=0.172, torso_sh=0.186, torso_depth=0.108,
+    )
+
+
+def build_obsidian_behemoth(hb):
+    H = 248.0
+    L = _obsidian_behemoth_layout(H)
+    mat = 'EnemyBody'
+    trim = 'EnemyTrim'
+    # Deep volcanic basalt obsidian with crisp sunlit bevel contrast + molten orange core
+    obs = (0.26, 0.25, 0.30)
+    obs_hi = (0.40, 0.39, 0.46)
+    obs_dk = (0.18, 0.17, 0.22)
+    magma_c = (1.0, 0.94, 0.86)
+    glow_c = (1.0, 0.52, 0.12)
+
+    # ---- massive hulking obsidian limbs & grounded pillar feet (y=0) ----
+    hu_limbs(
+        hb, L, H, mat, 'stone', obs,
+        arm_r=(0.062, 0.056, 0.052), leg_r=(0.062, 0.052, 0.044),
+        foot_rx=0.062, foot_rz=0.088, foot_h=0.068,
+        foot_mat=mat, foot_cell='stone', foot_col=obs_dk,
+        hand_col=obs_hi, fingers=True, finger_len=0.95, hand_scale=1.55,
+        segs=10, finger_segs=4,
+    )
+
+    # ---- colossal barrel obsidian torso ----
+    torso = [
+        R(H, 0.345, 0.124, 0.092, 0.082, {'hips': 1.0}, 0.80),
+        R(H, 0.425, 0.136, 0.102, 0.088, {'hips': 1.0}, 0.88),
+        R(H, 0.505, 0.130, 0.098, 0.086, {'hips': 0.5, 'spine': 0.5}, 0.90),
+        R(H, 0.595, 0.150, 0.110, 0.094, {'spine': 0.4, 'chest': 0.6}, 0.95),
+        R(H, 0.690, 0.178, 0.120, 0.102, {'chest': 1.0}, 1.00),
+        R(H, 0.770, 0.174, 0.112, 0.096, {'chest': 1.0}, 0.96),
+        R(H, 0.815, 0.114, 0.078, 0.070, {'chest': 0.6, 'neck': 0.4}, 0.88),
+    ]
+    loft(hb, torso, 16, mat, 'stone', col=obs, cap_bottom=True, cap_top=True, uv_u=1.4, uv_v=1.8)
+
+    # massive cracked obsidian chest slabs flanking blazing magma furnace core
+    for s in (-1, 1):
+        ball(hb, (s * 0.094 * H, 0.700 * H, 0.088 * H), 0.068 * H, 0.070 * H, 0.044 * H, mat, 'stone', col=obs_hi,
+             weights={'chest': 1.0}, segs=10, rings=4)
+        ball(hb, (s * 0.070 * H, 0.575 * H, 0.086 * H), 0.052 * H, 0.054 * H, 0.034 * H, mat, 'stone', col=obs,
+             weights={'spine': 0.6, 'chest': 0.4}, segs=9, rings=4)
+    # central furnace core + radiating molten fissures
+    ball(hb, (0.0, 0.665 * H, 0.114 * H), 0.044 * H, 0.048 * H, 0.018 * H, trim, 'trim', col=magma_c,
+         weights={'chest': 1.0}, segs=10, rings=4)
+    ball(hb, (0.0, 0.665 * H, 0.128 * H), 0.026 * H, 0.030 * H, 0.010 * H, mat, 'glow', col=glow_c,
+         weights={'chest': 1.0}, segs=8, rings=3)
+    for s in (-1, 1):
+        ribbon(hb, (s * 0.026 * H, 0.690 * H, 0.116 * H), (s * 0.148 * H, 0.768 * H, 0.092 * H),
+               0.013 * H, 0.008 * H, 0.006 * H, trim, 'trim', col=magma_c,
+               weights={'chest': 1.0}, normal=(0, 0, 1))
+        ribbon(hb, (s * 0.020 * H, 0.625 * H, 0.114 * H), (s * 0.104 * H, 0.505 * H, 0.096 * H),
+               0.012 * H, 0.007 * H, 0.006 * H, trim, 'trim', col=magma_c,
+               weights={'chest': 0.5, 'spine': 0.5}, normal=(0, 0, 1))
+    ring(hb, 0, 0.478 * H, 0.0, 0.138 * H, 0.104 * H, 0.015 * H, trim, 'trim', col=magma_c,
+         weights={'hips': 0.6, 'spine': 0.4}, n=16, segs=5)
+
+    # jagged volcanic obsidian dorsal spires rising from upper back
+    for sx, sy, sz, tx, ty, tz, r0 in (
+        (0.0, 0.765, -0.090, 0.0, 0.960, -0.165, 0.038),
+        (-0.088, 0.745, -0.082, -0.152, 0.915, -0.140, 0.032),
+        (0.088, 0.745, -0.082, 0.152, 0.915, -0.140, 0.032),
+        (-0.056, 0.630, -0.090, -0.100, 0.720, -0.162, 0.024),
+        (0.056, 0.630, -0.090, 0.100, 0.720, -0.162, 0.024),
+    ):
+        spike(hb, (sx * H, sy * H, sz * H), (tx * H, ty * H, tz * H), r0 * H, 0.005 * H, 6,
+              mat, 'stone', col=obs_hi, weights={'chest': 1.0})
+        spike(hb, (sx * H, (sy - 0.010) * H, (sz - 0.008) * H),
+              ((sx + tx) * 0.5 * H, (sy + ty) * 0.5 * H, (sz + tz) * 0.5 * H),
+              r0 * 0.56 * H, 0.003 * H, 5, trim, 'trim', col=magma_c, weights={'chest': 1.0})
+
+    # ---- towering volcanic shoulder monoliths & colossal magma gauntlets ----
+    for side, s in (('R', 1), ('L', -1)):
+        w = {'chest': 0.45, 'upperarm_' + side: 0.55}
+        sx, sy = s * (L['shoulderX'] + 0.016 * H), L['shoulderY'] + 0.024 * H
+        ball(hb, (sx, sy, 0.0), 0.090 * H, 0.094 * H, 0.086 * H, mat, 'stone', col=obs_hi,
+             weights=w, segs=10, rings=5)
+        spike(hb, (sx + s * 0.026 * H, sy + 0.054 * H, 0.0), (sx + s * 0.078 * H, sy + 0.184 * H, -0.020 * H),
+              0.036 * H, 0.006 * H, 6, mat, 'stone', col=obs_hi, weights=w)
+        spike(hb, (sx - s * 0.012 * H, sy + 0.058 * H, 0.028 * H), (sx + s * 0.022 * H, sy + 0.145 * H, 0.048 * H),
+              0.024 * H, 0.004 * H, 6, trim, 'trim', col=magma_c, weights=w)
+        ring(hb, sx, sy - 0.012 * H, 0.0, 0.092 * H, 0.088 * H, 0.012 * H, trim, 'trim', col=magma_c,
+             weights=w, n=12, segs=4)
+
+        wx, wy, wz = s * L['wristX'], L['wristY'], L['wristZ']
+        ring(hb, wx, wy + 0.036 * H, wz, 0.058 * H, 0.058 * H, 0.014 * H, trim, 'trim', col=magma_c,
+             weights={'forearm_' + side: 0.7, 'hand_' + side: 0.3}, n=12, segs=5)
+        ball(hb, (wx, wy - 0.040 * H, wz + 0.016 * H), 0.062 * H, 0.066 * H, 0.064 * H, mat, 'stone', col=obs_hi,
+             weights={'hand_' + side: 1.0}, segs=10, rings=4)
+        for kn in (-0.030, 0.0, 0.030):
+            ball(hb, (wx + s * 0.052 * H, wy - 0.046 * H, wz + (0.016 + kn) * H),
+                 0.015 * H, 0.015 * H, 0.015 * H, trim, 'trim', col=magma_c,
+                 weights={'hand_' + side: 1.0}, segs=6, rings=3)
+        kx, ky, kz = s * L['kneeX'], L['kneeY'], L['kneeZ'] + 0.044 * H
+        ball(hb, (kx, ky, kz), 0.046 * H, 0.048 * H, 0.032 * H, mat, 'stone', col=obs_hi,
+             weights={'thigh_' + side: 0.4, 'shin_' + side: 0.6}, segs=9, rings=4)
+        ring(hb, s * L['ankleX'], 0.058 * H, 0.012 * H, 0.054 * H, 0.058 * H, 0.010 * H, trim, 'trim', col=magma_c,
+             weights={'shin_' + side: 0.5, 'foot_' + side: 0.5}, n=12, segs=4)
+
+    # ---- recessed obsidian titan head with sculpted brow ridge & blazing molten eyes ----
+    hb0, ht0 = L['headBase'], L['headTop']
+    head_rings = [
+        {'y': hb0 - 0.016 * H, 'cz': 0.024 * H, 'rx': 0.060 * H, 'rz': 0.062 * H, 'rz_b': 0.050 * H, 'w': {'head': 1.0}, 'shade': 0.82},
+        {'y': hb0 + 0.028 * H, 'cz': 0.028 * H, 'rx': 0.074 * H, 'rz': 0.078 * H, 'rz_b': 0.062 * H, 'w': {'head': 1.0}, 'shade': 0.92},
+        {'y': hb0 + 0.078 * H, 'cz': 0.022 * H, 'rx': 0.078 * H, 'rz': 0.080 * H, 'rz_b': 0.066 * H, 'w': {'head': 1.0}, 'shade': 0.98},
+        {'y': ht0,             'cz': 0.008 * H, 'rx': 0.056 * H, 'rz': 0.056 * H, 'rz_b': 0.056 * H, 'w': {'head': 1.0}, 'shade': 0.95},
+    ]
+    loft(hb, head_rings, 14, mat, 'stone', col=obs_hi, weights={'head': 1.0}, cap_bottom=True, cap_top=True)
+    # sculpted curved stone brow arch (no boxy sunglasses!)
+    tube(hb, [(-0.062 * H, hb0 + 0.078 * H, 0.076 * H), (0.0, hb0 + 0.070 * H, 0.088 * H), (0.062 * H, hb0 + 0.078 * H, 0.076 * H)],
+         [0.014 * H, 0.017 * H, 0.014 * H], 8, mat, 'stone', col=obs_dk, weights={'head': 1.0}, ref=(0, 1, 0), cap_start=True, cap_end=True)
+    for sx in (-0.030, 0.030):
+        ball(hb, (sx * H, hb0 + 0.056 * H, 0.084 * H), 0.017 * H, 0.011 * H, 0.008 * H, mat, 'glow', col=glow_c,
+             weights={'head': 1.0}, segs=8, rings=3)
+    tube(hb, [(-0.038 * H, hb0 + 0.018 * H, 0.076 * H), (0.0, hb0 + 0.014 * H, 0.082 * H), (0.038 * H, hb0 + 0.018 * H, 0.076 * H)],
+         [0.008 * H, 0.010 * H, 0.008 * H], 6, trim, 'trim', col=magma_c, weights={'head': 1.0}, ref=(0, 1, 0), cap_start=True, cap_end=True)
+    for s in (-1, 1):
+        spike(hb, (s * 0.048 * H, ht0 - 0.010 * H, 0.008 * H), (s * 0.106 * H, ht0 + 0.104 * H, -0.028 * H),
+              0.025 * H, 0.004 * H, 6, mat, 'stone', col=obs_hi, weights={'head': 1.0})
+
+
+def obsidian_behemoth_bones():
+    H = 248.0
+    L = _obsidian_behemoth_layout(H)
+    return humanoid_bones(L, H, cape=False)
+
+
+# =====================================================================
+#  XAL'THERIS, ABYSSAL SOVEREIGN (h 218) -- floating void-crowned sovereign
+#  with double arcane halo ring, orbiting rune shards & sinuous tendrils
+# =====================================================================
+def _abyssal_sovereign_layout(H):
+    return hu_layout(
+        H, hip=0.490, knee=0.280, ankle=0.055,
+        shoulder=0.750, shoulder_x=0.112,
+        elbow_y=0.595, elbow_x=0.128, elbow_z=-0.008,
+        wrist_y=0.460, wrist_x=0.136, wrist_z=0.022,
+        head_base=0.835, head_top=0.955, neck_top=0.805,
+        torso_hip=0.088, torso_waist=0.072, torso_chest=0.112, torso_sh=0.122, torso_depth=0.068,
+    )
+
+
+def build_abyssal_sovereign(hb):
+    H = 218.0
+    L = _abyssal_sovereign_layout(H)
+    mat = 'EnemyBody'
+    trim = 'EnemyTrim'
+    # Luminous abyssal teal-indigo robes + astral silver mask + emerald-jade arcane trim
+    robe_c = (0.24, 0.42, 0.56)
+    robe_dk = (0.16, 0.28, 0.42)
+    silver = (0.78, 0.86, 0.90)
+    trim_c = (0.94, 1.0, 0.96)
+    glow_c = (0.38, 1.0, 0.72)
+
+    # ---- flared regal astral robes & sculpted sovereign torso (seamless into neck!) ----
+    robe = [
+        R(H, 0.215, 0.112, 0.088, 0.080, {'hips': 1.0}, 0.70, cz=-0.008),
+        R(H, 0.310, 0.098, 0.078, 0.070, {'hips': 0.9, 'spine': 0.1}, 0.80, cz=-0.004),
+        R(H, 0.425, 0.084, 0.066, 0.060, {'hips': 0.6, 'spine': 0.4}, 0.88),
+        R(H, 0.530, 0.072, 0.058, 0.052, {'spine': 1.0}, 0.92),
+        R(H, 0.635, 0.098, 0.070, 0.062, {'spine': 0.4, 'chest': 0.6}, 0.96),
+        R(H, 0.740, 0.116, 0.076, 0.066, {'chest': 1.0}, 1.00),
+        R(H, 0.798, 0.072, 0.052, 0.048, {'chest': 0.5, 'neck': 0.5}, 0.92),
+        R(H, 0.850, 0.044, 0.038, 0.036, {'neck': 0.6, 'head': 0.4}, 0.88),
+    ]
+    loft(hb, robe, 20, mat, 'shroud', col=robe_c, cap_bottom=True, cap_top=True, uv_u=1.2, uv_v=2.0)
+    # high sovereign mantle collar framing the neck
+    collar_pts = []
+    for k in range(9):
+        a = -math.pi * 0.74 + k * (math.pi * 1.48 / 8.0)
+        collar_pts.append((math.sin(a) * 0.086 * H, 0.838 * H - 0.022 * H * math.cos(a), -math.cos(a) * 0.068 * H - 0.012 * H))
+    tube(hb, collar_pts, [0.015 * H] * len(collar_pts), 8, trim, 'trim', col=trim_c,
+         weights={'chest': 1.0}, ref=(0, 1, 0), cap_start=True, cap_end=True)
+
+    # arcane waist sash, flared hem trim & chest filigree
+    ring(hb, 0, 0.490 * H, 0.0, 0.084 * H, 0.066 * H, 0.012 * H, trim, 'trim', col=trim_c,
+         weights={'hips': 0.5, 'spine': 0.5}, n=18, segs=5)
+    ring(hb, 0, 0.232 * H, -0.006 * H, 0.114 * H, 0.090 * H, 0.010 * H, trim, 'trim', col=trim_c,
+         weights={'hips': 1.0}, n=20, segs=5)
+    ball(hb, (0.0, 0.680 * H, 0.080 * H), 0.024 * H, 0.036 * H, 0.011 * H, trim, 'trim', col=trim_c,
+         weights={'chest': 1.0}, segs=10, rings=4)
+    ball(hb, (0.0, 0.680 * H, 0.088 * H), 0.012 * H, 0.020 * H, 0.006 * H, mat, 'glow', col=glow_c,
+         weights={'chest': 1.0}, segs=8, rings=3)
+    for s in (-1, 1):
+        ribbon(hb, (0.0, 0.620 * H, 0.076 * H), (s * 0.090 * H, 0.755 * H, 0.066 * H),
+               0.011 * H, 0.014 * H, 0.004 * H, trim, 'trim', col=trim_c,
+               weights={'chest': 1.0}, normal=(0, 0, 1))
+
+    # ---- 6 smooth sinuous writhing abyssal tendrils trailing beneath the flared robe ----
+    for k in range(6):
+        ang = k * (math.tau / 6.0) + 0.30
+        ca, sa = math.cos(ang), math.sin(ang)
+        is_back = sa < -0.15
+        w_top = {'hips': 0.7, 'cape': 0.3} if is_back else {'hips': 1.0}
+        w_mid = {'hips': 0.45, 'cape': 0.55} if is_back else {'hips': 0.85, 'cape': 0.15}
+        w_bot = {'hips': 0.20, 'cape': 0.80} if is_back else {'hips': 0.70, 'cape': 0.30}
+        r0 = 0.086 * H
+        pts = [
+            (ca * r0 * 0.88, 0.255 * H, sa * r0 * 0.76),
+            (ca * r0 * 1.05 + sa * 0.016 * H, 0.205 * H, sa * r0 * 0.90 - ca * 0.014 * H - 0.012 * H),
+            (ca * r0 * 1.22 + sa * 0.022 * H, 0.150 * H, sa * r0 * 1.04 - ca * 0.018 * H - 0.028 * H),
+            (ca * r0 * 1.18 - sa * 0.010 * H, 0.095 * H, sa * r0 * 1.00 + ca * 0.010 * H - 0.044 * H),
+            (ca * r0 * 1.32 - sa * 0.018 * H, 0.048 * H, sa * r0 * 1.12 + ca * 0.014 * H - 0.060 * H),
+            (ca * r0 * 1.44, 0.018 * H, sa * r0 * 1.22 - 0.072 * H),
+        ]
+        rads = [0.022 * H, 0.018 * H, 0.014 * H, 0.010 * H, 0.006 * H, 0.002 * H]
+        tube(hb, pts, rads, 8, mat, 'shroud', col=robe_dk if k % 2 else robe_c,
+             weights=[w_top, w_top, w_mid, w_mid, w_bot, w_bot], ref=(0, 0, 1), cap_start=True, cap_end=True)
+        ball(hb, pts[-1], 0.009 * H, 0.009 * H, 0.009 * H, trim, 'trim', col=trim_c,
+             weights=w_bot, segs=6, rings=3)
+
+    # ---- graceful armored arms (no legs) ----
+    for side, s in (('R', 1), ('L', -1)):
+        sh = (s * L['shoulderX'], L['shoulderY'], 0.0)
+        el = (s * L['elbowX'], L['elbowY'], L['elbowZ'])
+        wr = (s * L['wristX'], L['wristY'], L['wristZ'])
+        ua = {'chest': 0.35, 'upperarm_' + side: 0.65}
+        ub = {'upperarm_' + side: 0.7, 'forearm_' + side: 0.3}
+        tube(hb, [sh, ((sh[0] + el[0]) * 0.5, (sh[1] + el[1]) * 0.5, el[2] * 0.5), el],
+             [0.030 * H, 0.025 * H, 0.022 * H], 10, mat, 'shroud', col=robe_c,
+             weights=[ua, {'upperarm_' + side: 1.0}, ub])
+        tube(hb, [el, ((el[0] + wr[0]) * 0.5, (el[1] + wr[1]) * 0.5, (el[2] + wr[2]) * 0.5), wr],
+             [0.024 * H, 0.027 * H, 0.030 * H], 10, mat, 'shroud', col=robe_dk,
+             weights=[ub, {'forearm_' + side: 1.0}, {'forearm_' + side: 0.6, 'hand_' + side: 0.4}])
+        ball(hb, (sh[0] + s * 0.012 * H, sh[1] + 0.014 * H, 0.0), 0.050 * H, 0.042 * H, 0.048 * H, mat, 'metal', col=silver,
+             weights=ua, segs=10, rings=4)
+        spike(hb, (sh[0] + s * 0.030 * H, sh[1] + 0.028 * H, 0.0), (sh[0] + s * 0.096 * H, sh[1] + 0.090 * H, -0.012 * H),
+              0.016 * H, 0.002 * H, 6, trim, 'trim', col=trim_c, weights=ua)
+        ring(hb, wr[0], wr[1] + 0.010 * H, wr[2], 0.032 * H, 0.032 * H, 0.008 * H, trim, 'trim', col=trim_c,
+             weights={'forearm_' + side: 0.5, 'hand_' + side: 0.5}, n=12, segs=5)
+        ball(hb, (wr[0], wr[1] - 0.018 * H, wr[2] + 0.006 * H), 0.022 * H, 0.024 * H, 0.022 * H, mat, 'metal', col=silver,
+             weights={'hand_' + side: 1.0}, segs=8, rings=4)
+
+    # ---- grand floating double Arcane Halo Ring + 6 orbiting rune shards behind shoulders ----
+    halo_y = 0.825 * H
+    halo_z = -0.094 * H
+    halo_r = 0.178 * H
+    outer_pts = []
+    inner_pts = []
+    for k in range(24):
+        a = k * (math.tau / 24.0)
+        outer_pts.append((math.cos(a) * halo_r, halo_y + math.sin(a) * halo_r, halo_z))
+        inner_pts.append((math.cos(a) * halo_r * 0.78, halo_y + math.sin(a) * halo_r * 0.78, halo_z + 0.008 * H))
+    closed_tube(hb, outer_pts, [0.011 * H] * 24, 6, trim, 'trim', col=trim_c, weights={'chest': 1.0}, ref=(0, 0, 1))
+    closed_tube(hb, inner_pts, [0.006 * H] * 24, 5, mat, 'metal', col=silver, weights={'chest': 1.0}, ref=(0, 0, 1))
+    for k in range(6):
+        a = k * (math.tau / 6.0) + math.pi / 6.0
+        ca, sa = math.cos(a), math.sin(a)
+        bx, by = ca * (halo_r * 1.06), halo_y + sa * (halo_r * 1.06)
+        tx, ty = ca * (halo_r * 1.46), halo_y + sa * (halo_r * 1.46)
+        spike(hb, (bx, by, halo_z), (tx, ty, halo_z - 0.010 * H), 0.016 * H, 0.002 * H, 5,
+              trim, 'trim', col=trim_c, weights={'chest': 1.0})
+        ball(hb, (ca * halo_r, halo_y + sa * halo_r, halo_z + 0.006 * H),
+             0.013 * H, 0.013 * H, 0.013 * H, mat, 'glow', col=glow_c,
+             weights={'chest': 1.0}, segs=6, rings=3)
+
+    # ---- enigmatic astral sovereign mask & 5-spire Void Crown ----
+    hb0, ht0 = L['headBase'], L['headTop']
+    head_rings = [
+        {'y': hb0 - 0.010 * H, 'cz': 0.010 * H, 'rx': 0.040 * H, 'rz': 0.048 * H, 'rz_b': 0.042 * H, 'w': {'head': 1.0}, 'shade': 0.84},
+        {'y': hb0 + 0.036 * H, 'cz': 0.016 * H, 'rx': 0.048 * H, 'rz': 0.058 * H, 'rz_b': 0.048 * H, 'w': {'head': 1.0}, 'shade': 0.96},
+        {'y': hb0 + 0.082 * H, 'cz': 0.010 * H, 'rx': 0.052 * H, 'rz': 0.058 * H, 'rz_b': 0.052 * H, 'w': {'head': 1.0}, 'shade': 1.00},
+        {'y': ht0 + 0.010 * H, 'cz': 0.002 * H, 'rx': 0.038 * H, 'rz': 0.044 * H, 'rz_b': 0.044 * H, 'w': {'head': 1.0}, 'shade': 0.94},
+    ]
+    loft(hb, head_rings, 14, mat, 'metal', col=silver, weights={'head': 1.0}, cap_bottom=True, cap_top=True)
+    for sx in (-0.020, 0.020):
+        ball(hb, (sx * H, hb0 + 0.058 * H, 0.060 * H), 0.014 * H, 0.007 * H, 0.006 * H, mat, 'glow', col=glow_c,
+             weights={'head': 1.0}, segs=8, rings=3)
+    ring(hb, 0, hb0 + 0.086 * H, 0.006 * H, 0.056 * H, 0.060 * H, 0.010 * H, trim, 'trim', col=trim_c,
+         weights={'head': 1.0}, n=16, segs=5)
+    for a_deg, h_add, r_out in ((-64, 0.105, 0.096), (-32, 0.138, 0.072), (0, 0.158, 0.010), (32, 0.138, 0.072), (64, 0.105, 0.096)):
+        rad = math.radians(a_deg)
+        bx, bz = math.sin(rad) * 0.052 * H, math.cos(rad) * 0.052 * H
+        tx, tz = math.sin(rad) * (0.052 + r_out * 0.5) * H, math.cos(rad) * 0.044 * H - 0.012 * H
+        spike(hb, (bx, hb0 + 0.090 * H, bz), (tx, ht0 + h_add * H, tz), 0.012 * H, 0.002 * H, 5,
+              trim if a_deg != 0 else mat, 'trim' if a_deg != 0 else 'metal',
+              col=trim_c if a_deg != 0 else silver, weights={'head': 1.0})
+    ball(hb, (0, ht0 + 0.074 * H, 0.014 * H), 0.016 * H, 0.030 * H, 0.016 * H, mat, 'glow', col=glow_c,
+         weights={'head': 1.0}, segs=6, rings=3)
+
+    # ---- Abyssal Sovereign Blade held FORWARD (+Z) in right hand (hand_R) ----
+    hx, hy, hz = L['wristX'] + 0.006 * H, L['wristY'] - 0.024 * H, L['wristZ'] + 0.012 * H
+    tube(hb, [(hx, hy + 0.006 * H, hz - 0.082 * H), (hx, hy - 0.004 * H, hz + 0.068 * H)],
+         [0.012 * H, 0.013 * H], 8, mat, 'metal', col=silver,
+         weights={'hand_R': 1.0}, ref=(1, 0, 0), cap_start=True, cap_end=True)
+    # crescent arcane crossguard
+    ring(hb, hx, hy - 0.004 * H, hz + 0.072 * H, 0.014 * H, 0.044 * H, 0.007 * H, trim, 'trim', col=trim_c,
+         weights={'hand_R': 1.0}, n=12, segs=4)
+    # curved astral sovereign blade sweeping forward (+Z)
+    bpts = [
+        (hx, hy - 0.004 * H, hz + 0.076 * H),
+        (hx, hy - 0.022 * H, hz + 0.195 * H),
+        (hx, hy - 0.052 * H, hz + 0.320 * H),
+        (hx, hy - 0.092 * H, hz + 0.435 * H),
+    ]
+    tube(hb, bpts, [(0.008 * H, 0.024 * H), (0.009 * H, 0.032 * H), (0.007 * H, 0.022 * H), (0.002 * H, 0.004 * H)],
+         8, mat, 'metal', col=silver, weights={'hand_R': 1.0}, ref=(1, 0, 0), cap_start=True, cap_end=True)
+    # glowing emerald cutting edge along forward curve
+    tube(hb, [(p[0], p[1] - 0.014 * H, p[2] + 0.008 * H) for p in bpts],
+         [0.006 * H, 0.007 * H, 0.006 * H, 0.002 * H],
+         6, trim, 'trim', col=trim_c, weights={'hand_R': 1.0}, ref=(1, 0, 0), cap_start=True, cap_end=True)
+
+    # ---- hovering emerald void-orb & arcane ring in left hand (hand_L) ----
+    lx, ly, lz = -L['wristX'] - 0.012 * H, L['wristY'] - 0.012 * H, L['wristZ'] + 0.044 * H
+    ball(hb, (lx, ly, lz), 0.026 * H, 0.026 * H, 0.026 * H, mat, 'glow', col=glow_c,
+         weights={'hand_L': 1.0}, segs=10, rings=5)
+    ring(hb, lx, ly, lz, 0.044 * H, 0.044 * H, 0.006 * H, trim, 'trim', col=trim_c,
+         weights={'hand_L': 1.0}, n=14, segs=4)
+
+
+def abyssal_sovereign_bones():
+    H = 218.0
+    L = _abyssal_sovereign_layout(H)
+    bones = [b for b in humanoid_bones(L, H, cape=False) if not b[0].startswith(('thigh_', 'shin_', 'foot_'))]
+    bones.append(('cape', (0, 0.270 * H, -0.050 * H), (0, 0.020 * H, -0.115 * H), 'hips'))
+    return bones
+
 def _hu_base(S, lean_add=0.0, twist=0.0, hip_fwd=0.0, hip_drop=0.0, legR_fwd=0.0, legL_fwd=0.0,
              head_rx=0.0, head_ry=0.0, roll=0.0):
     H = S['H']
@@ -5312,6 +5874,9 @@ BUILDERS = {
     'cultist': build_cultist, 'golem': build_golem, 'lich': build_lich,
     'goblin_warlord': build_goblin_warlord, 'elder_treant': build_elder_treant,
     'wolf_matriarch': build_wolf_matriarch,
+    'dread_archon': build_dread_archon,
+    'obsidian_behemoth': build_obsidian_behemoth,
+    'abyssal_sovereign': build_abyssal_sovereign,
 }
 BONE_FUNCS = {
     'skeleton': skeleton_bones, 'zombie': zombie_bones, 'goblin': goblin_bones,
@@ -5319,6 +5884,9 @@ BONE_FUNCS = {
     'cultist': cultist_bones, 'golem': golem_bones, 'lich': lich_bones,
     'goblin_warlord': goblin_warlord_bones, 'elder_treant': elder_treant_bones,
     'wolf_matriarch': wolf_matriarch_bones,
+    'dread_archon': dread_archon_bones,
+    'obsidian_behemoth': obsidian_behemoth_bones,
+    'abyssal_sovereign': abyssal_sovereign_bones,
 }
 
 SKELETON_STYLE = _hu_style(116.0, (-8, 15, -7, 3.0), (-26, 8, -56, 0, -12, 0), (-18, -8, -40, 4, -6, 0),
@@ -5342,6 +5910,14 @@ WARLORD_STYLE = _hu_style(198.0, (-10, 16, -6, 4.0), (-26, 6, -54, 0, -10, 0), (
 TREANT_STYLE = _hu_style(285.0, (-10, 12, -6, 5.0), (-16, 6, -36, 0, -8, 0), (-14, -6, -36, 2, -6, 0),
                           lean=5.0, bob=0.010, stride=20.0, armswing=12.0, death_drop=0.36, death_spread=1.15,
                           slam_up=124.0, slam_down=62.0)
+DREAD_ARCHON_STYLE = _hu_style(225.0, (-8, 14, -6, 3.5), (-26, 8, -54, 0, -10, 0), (-24, -8, -50, 4, -8, 0),
+                               lean=5.0, bob=0.012, stride=20.0, death_drop=0.42, death_spread=1.1,
+                               slam_up=128.0, slam_down=66.0)
+OBSIDIAN_BEHEMOTH_STYLE = _hu_style(248.0, (-12, 20, -8, 4.5), (-20, 4, -44, 2, -10, 0), (-18, -4, -42, 0, -8, 0),
+                                    lean=6.0, bob=0.015, stride=16.0, death_drop=0.42, death_spread=1.2,
+                                    slam_up=132.0, slam_down=68.0)
+ABYSSAL_SOVEREIGN_STYLE = _hu_style(218.0, (-6, 12, -5, 2.5), (-28, 8, -54, 0, -10, 0), (-32, -8, -60, 6, -6, 0),
+                                    lean=2.0, float=True, float_amp=0.026, armswing=8.0, death_drop=0.38)
 
 MODEL_CLIPS = {
     'skeleton': hu_clips(SKELETON_STYLE),
@@ -5356,6 +5932,9 @@ MODEL_CLIPS = {
     'goblin_warlord': hu_clips(WARLORD_STYLE),
     'elder_treant': hu_clips(TREANT_STYLE),
     'wolf_matriarch': wolf_clips(),
+    'dread_archon': hu_clips(DREAD_ARCHON_STYLE),
+    'obsidian_behemoth': hu_clips(OBSIDIAN_BEHEMOTH_STYLE),
+    'abyssal_sovereign': hu_clips(ABYSSAL_SOVEREIGN_STYLE),
 }
 
 MODEL_SPECS = {
@@ -5371,6 +5950,9 @@ MODEL_SPECS = {
     'goblin_warlord': {'label': 'Goblin Warlord', 'rig': 'EnemyRig_goblin_warlord'},
     'elder_treant': {'label': 'Elder Treant', 'rig': 'EnemyRig_elder_treant'},
     'wolf_matriarch': {'label': 'Wolf Matriarch', 'rig': 'EnemyRig_wolf_matriarch'},
+    'dread_archon': {'label': 'Malakor, Dread Archon', 'rig': 'EnemyRig_dread_archon'},
+    'obsidian_behemoth': {'label': 'Vulkath, Obsidian Behemoth', 'rig': 'EnemyRig_obsidian_behemoth'},
+    'abyssal_sovereign': {'label': "Xal'theris, Abyssal Sovereign", 'rig': 'EnemyRig_abyssal_sovereign'},
 }
 
 PREVIEW_SETS = {

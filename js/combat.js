@@ -1311,7 +1311,7 @@
           if (world && world.isBlocked && world.isBlocked(sx, sy, sdef.r + 6)) {
             sx = this.x; sy = this.y;
           }
-          const add = new Enemy(stype, sx, sy, this.camp, world, c.rng, this.zone, this.zoneTier);
+          const add = new Enemy(stype, sx, sy, c.rng, world, this.zone, this.zoneTier, this.camp);
           add.alert(c, c.player.x, c.player.y);
           if (this.camp && this.camp.members) this.camp.members.push(add);
           c.enemies.push(add);
@@ -2018,6 +2018,12 @@
       shieldHp: Math.max(0, Math.ceil(e.shieldHp || 0)),
       shieldMax: Math.max(0, Math.ceil(e.shieldMax || 0)),
       boss: e.rank === 'boss',
+      bossPhase: e.bossPhase || 1,
+      bossMaxPhases: e.bossMaxPhases || 1,
+      enraged: !!e._enraged,
+      enrageLeft: (e._bossEngaged && !e._enraged && e._enrageMax) ? Math.max(0, Math.ceil(e._enrageMax - (e._enrageT || 0))) : null,
+      isSuperunique: !!e.isSuperunique,
+      castLabel: e._activeCastT > 0 ? (e._activeCastLabel || '') : '',
     };
   };
 
@@ -4201,6 +4207,7 @@
 
   Combat.prototype.drawTelegraphs = function (ctx, time) {
     drawTelegraphs(ctx, this.enemies, time);
+    if (RS.Bosses && RS.Bosses.draw2D) RS.Bosses.draw2D(ctx, time);
   };
 
   Combat.prototype.drawEnemies = function (ctx, time) {

@@ -1,0 +1,1143 @@
+// Raidscape — Boss mechanics (telegraphed patterns, safe-spot wards, multi-phase
+// transitions, add waves, enrage timers) and Rare Named Monsters (OSRS/Diablo
+// superuniques with subtle announcements, unique visuals, extra mechanics and
+// guaranteed high-tier drops).
+(function () {
+  'use strict';
+  const RS = window.RS = window.RS || {};
+  const U = RS.U || {
+    clamp: function (v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); },
+    angleDiff: function (a, b) {
+      let d = (b - a + Math.PI) % (Math.PI * 2);
+      if (d < 0) d += Math.PI * 2;
+      return d - Math.PI;
+    },
+  };
+  const TAU = Math.PI * 2;
+
+  // =========================================================================
+  // 1. Boss Mechanic Kits (learnable patterns, phases, adds, safe spots, enrage)
+  // =========================================================================
+  const BOSS_KITS = {
+    goblin_warlord: {
+      enrageSec: 90,
+      color: '#ff8a4c',
+      addTypes: ['goblin', 'raider'],
+      addWaveCd: 28,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: WARBAND CHARGE', speedMul: 1.15, cdMul: 0.85, dmgMul: 1.12, adds: ['goblin', 'goblin'] },
+        { hpRatio: 0.35, label: 'PHASE 3: BLOODLUST RAMPAGE', speedMul: 1.28, cdMul: 0.72, dmgMul: 1.24, adds: ['raider', 'goblin'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: "WARLORD'S CLEAVE", windup: 1.15, range: 265, halfArc: 0.72, dmg: 30, color: '#ff7a3d', cd: 6.5 },
+        { kind: 'clusters', name: 'SIEGE EMBERS', windup: 1.25, count: 3, p3Count: 5, radius: 74, spread: 210, dmg: 26, color: '#ff9a44', cd: 7.2 },
+        { kind: 'cataclysm', minPhase: 2, name: 'IRON WAAAGH!', wardName: 'WARD STONE', windup: 2.65, range: 480, safeCount: 2, safeR: 72, dmg: 52, color: '#ff5233', cd: 16.0 },
+      ],
+    },
+    elder_treant: {
+      enrageSec: 95,
+      color: '#7ee890',
+      addTypes: ['spider', 'wraith'],
+      addWaveCd: 30,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: ROOT AWAKENING', speedMul: 1.14, cdMul: 0.84, dmgMul: 1.12, adds: ['spider', 'spider'] },
+        { hpRatio: 0.35, label: 'PHASE 3: HEARTWOOD WRATH', speedMul: 1.26, cdMul: 0.74, dmgMul: 1.22, adds: ['wraith', 'spider'] },
+      ],
+      patterns: [
+        { kind: 'donut', name: 'BRIAR RING', windup: 1.35, innerR: 118, outerR: 315, safeInner: true, dmg: 32, color: '#6ee07e', cd: 7.0 },
+        { kind: 'lines', name: 'ROOT FISSURES', windup: 1.25, count: 4, p3Count: 6, length: 340, halfWidth: 26, dmg: 28, color: '#9be8a4', cd: 6.8 },
+        { kind: 'cataclysm', minPhase: 2, name: 'CANOPY CRUSH', wardName: 'SUNLIT CLEARING', windup: 2.75, range: 500, safeCount: 2, safeR: 74, dmg: 54, color: '#4cd468', cd: 16.5 },
+      ],
+    },
+    wolf_matriarch: {
+      enrageSec: 85,
+      color: '#88c4ff',
+      addTypes: ['spider', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: PACK HOWL', speedMul: 1.16, cdMul: 0.82, dmgMul: 1.14, adds: ['spider', 'spider'] },
+        { hpRatio: 0.35, label: 'PHASE 3: LUNAR FRENZY', speedMul: 1.30, cdMul: 0.70, dmgMul: 1.25, adds: ['spider', 'skeleton'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: 'FROST-FANG SNAP', windup: 1.0, range: 250, halfArc: 0.62, dmg: 28, color: '#7cc4ff', cd: 5.8 },
+        { kind: 'lines', name: 'MOONLIT POUNCE', windup: 1.15, count: 3, p3Count: 5, length: 330, halfWidth: 24, dmg: 26, color: '#a8d8ff', cd: 6.6 },
+        { kind: 'clusters', name: 'HOWLING FROSTFALL', windup: 1.2, count: 4, p3Count: 5, radius: 68, spread: 225, dmg: 25, color: '#75b8ff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'BLIZZARD HOWL', wardName: 'HEARTH WARD', windup: 2.55, range: 470, safeCount: 2, safeR: 72, dmg: 50, color: '#5ca8ff', cd: 15.5 },
+      ],
+    },
+    lich: {
+      enrageSec: 90,
+      color: '#c89bff',
+      addTypes: ['skeleton', 'wraith'],
+      addWaveCd: 28,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: SOUL RIFT', speedMul: 1.14, cdMul: 0.82, dmgMul: 1.14, adds: ['skeleton', 'skeleton'] },
+        { hpRatio: 0.35, label: 'PHASE 3: PHYLACTERY OVERDRIVE', speedMul: 1.26, cdMul: 0.70, dmgMul: 1.26, adds: ['wraith', 'skeleton'] },
+      ],
+      patterns: [
+        { kind: 'donut', name: 'NECROTIC NOVA', windup: 1.30, innerR: 120, outerR: 320, safeInner: true, dmg: 34, color: '#c48eff', cd: 7.0 },
+        { kind: 'lines', name: 'SOUL-BEAM CROSS', windup: 1.20, count: 4, p3Count: 6, length: 360, halfWidth: 24, dmg: 30, color: '#d8b4ff', cd: 6.8 },
+        { kind: 'cataclysm', minPhase: 2, name: 'SOUL HARVEST', wardName: 'RUNE SANCTUARY', windup: 2.65, range: 500, safeCount: 2, safeR: 72, dmg: 55, color: '#b46cff', cd: 16.0 },
+      ],
+    },
+    dread_archon: {
+      enrageSec: 135,
+      color: '#c07aff',
+      addTypes: ['wraith', 'cultist', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 4,
+      phases: [
+        { hpRatio: 0.75, label: 'PHASE 2: VOID ASCENSION', speedMul: 1.12, cdMul: 0.86, dmgMul: 1.12, adds: ['wraith', 'cultist'] },
+        { hpRatio: 0.45, label: 'PHASE 3: ASTRAL RIFT', speedMul: 1.22, cdMul: 0.75, dmgMul: 1.24, adds: ['wraith', 'skeleton'] },
+        { hpRatio: 0.20, label: 'PHASE 4: FINAL JUDGMENT', speedMul: 1.34, cdMul: 0.66, dmgMul: 1.36, adds: ['cultist', 'wraith'] },
+      ],
+      patterns: [
+        { kind: 'lines', name: 'VOID RAYS', windup: 1.20, count: 6, p3Count: 8, length: 400, halfWidth: 25, dmg: 34, color: '#cc88ff', cd: 6.5 },
+        { kind: 'donut', name: 'ABYSSAL COLLAPSE', windup: 1.30, innerR: 125, outerR: 340, safeInner: true, dmg: 38, color: '#a864ff', cd: 7.2 },
+        { kind: 'clusters', name: 'SOUL METEORS', windup: 1.25, count: 5, p3Count: 6, radius: 76, spread: 250, dmg: 32, color: '#df9eff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'VOID ANNIHILATION', wardName: 'SANCTUARY WARD', windup: 2.75, range: 560, safeCount: 2, safeR: 72, dmg: 64, color: '#a044ff', cd: 15.0 },
+      ],
+    },
+    obsidian_behemoth: {
+      enrageSec: 140,
+      color: '#ff6a38',
+      addTypes: ['golem', 'cultist', 'skeleton'],
+      addWaveCd: 28,
+      maxLiveAdds: 4,
+      phases: [
+        { hpRatio: 0.75, label: 'PHASE 2: MOLTEN CRUST', speedMul: 1.12, cdMul: 0.86, dmgMul: 1.14, adds: ['cultist', 'skeleton'] },
+        { hpRatio: 0.45, label: 'PHASE 3: MAGMA SURGE', speedMul: 1.24, cdMul: 0.76, dmgMul: 1.26, adds: ['cultist', 'cultist'] },
+        { hpRatio: 0.20, label: 'PHASE 4: CALDERA CORE', speedMul: 1.34, cdMul: 0.68, dmgMul: 1.38, adds: ['skeleton', 'cultist'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: 'MAGMA SWEEP', windup: 1.20, range: 290, halfArc: 0.80, dmg: 38, color: '#ff6a33', cd: 6.4 },
+        { kind: 'donut', name: 'TECTONIC RING', windup: 1.35, innerR: 130, outerR: 350, safeInner: true, dmg: 40, color: '#ff8a3d', cd: 7.2 },
+        { kind: 'clusters', name: 'MOLTEN BOULDERS', windup: 1.25, count: 5, p3Count: 6, radius: 78, spread: 250, dmg: 34, color: '#ff5c28', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'OBSIDIAN ERUPTION', wardName: 'SHELTER WARD', windup: 2.80, range: 560, safeCount: 2, safeR: 74, dmg: 68, color: '#ff421c', cd: 15.5 },
+      ],
+    },
+    abyssal_sovereign: {
+      enrageSec: 145,
+      color: '#ff4f86',
+      addTypes: ['wraith', 'raider', 'cultist'],
+      addWaveCd: 25,
+      maxLiveAdds: 4,
+      phases: [
+        { hpRatio: 0.75, label: 'PHASE 2: RIFT DOMINION', speedMul: 1.14, cdMul: 0.85, dmgMul: 1.14, adds: ['wraith', 'raider'] },
+        { hpRatio: 0.45, label: 'PHASE 3: CRIMSON ECLIPSE', speedMul: 1.25, cdMul: 0.74, dmgMul: 1.28, adds: ['cultist', 'wraith'] },
+        { hpRatio: 0.20, label: 'PHASE 4: SOVEREIGN UNBOUND', speedMul: 1.36, cdMul: 0.65, dmgMul: 1.42, adds: ['raider', 'wraith'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: 'ABYSSAL CLEAVE', windup: 1.10, range: 280, halfArc: 0.78, dmg: 38, color: '#ff4f86', cd: 6.0 },
+        { kind: 'lines', name: 'RIFT BEAMS', windup: 1.20, count: 6, p3Count: 8, length: 420, halfWidth: 25, dmg: 36, color: '#ff6ba0', cd: 6.5 },
+        { kind: 'donut', name: "SOVEREIGN'S GAZE", windup: 1.30, innerR: 125, outerR: 350, safeInner: true, dmg: 40, color: '#ff3d78', cd: 7.0 },
+        { kind: 'clusters', name: 'RIFT TEARS', windup: 1.20, count: 5, p3Count: 7, radius: 74, spread: 260, dmg: 34, color: '#ff70a8', cd: 6.8 },
+        { kind: 'cataclysm', minPhase: 2, name: "SOVEREIGN'S OBLIVION", wardName: 'AEGIS WARD', windup: 2.75, range: 580, safeCount: 2, safeR: 72, dmg: 70, color: '#ff2b68', cd: 14.5 },
+      ],
+    },
+  };
+
+  function getBossKit(e) {
+    if (!e) return null;
+    const key = e.type || e.kind;
+    if (BOSS_KITS[key]) return BOSS_KITS[key];
+    if (e.kind && BOSS_KITS[e.kind]) return BOSS_KITS[e.kind];
+    if (e.def && e.def.boss) return BOSS_KITS.goblin_warlord;
+    return null;
+  }
+
+  // =========================================================================
+  // 2. Rare Named Monsters (OSRS / Diablo Superuniques)
+  // =========================================================================
+  const RARE_ROSTER = [
+    {
+      id: 'bramblemaw', name: 'Bramblemaw the Gnarled', baseKind: 'spider',
+      color: '#5dff9e', auraColor: '#ffd452',
+      whisper: 'A venomous rustle stirs the canopy… Bramblemaw the Gnarled lurks nearby.',
+      mechanic: { kind: 'clusters', name: 'VENOM PODS', windup: 1.2, count: 3, radius: 66, spread: 180, dmg: 22, color: '#5dff9e', cd: 6.8 },
+      tiers: ['safe', 'mid'],
+    },
+    {
+      id: 'grimfang', name: 'Grimfang the Bone-Collector', baseKind: 'skeleton',
+      color: '#ffe38c', auraColor: '#c9a4ff',
+      whisper: 'Rattling bones echo softly… Grimfang the Bone-Collector stalks this ground.',
+      mechanic: { kind: 'donut', name: 'BONE-RING CAGE', windup: 1.3, innerR: 95, outerR: 245, safeInner: true, dmg: 24, color: '#ffe38c', cd: 7.4 },
+      tiers: ['safe', 'mid', 'hot'],
+    },
+    {
+      id: 'vaelis', name: 'Pyre-Scribe Vaelis', baseKind: 'cultist',
+      color: '#ff9c42', auraColor: '#ffe066',
+      whisper: 'The air smells of charred parchment… Pyre-Scribe Vaelis chants nearby.',
+      mechanic: { kind: 'lines', name: 'CINDER CROSS', windup: 1.2, count: 4, length: 280, halfWidth: 22, dmg: 25, color: '#ff9c42', cd: 7.0 },
+      tiers: ['mid', 'hot'],
+    },
+    {
+      id: 'kragiron', name: 'Krag-Iron the Crusher', baseKind: 'golem',
+      color: '#6ce8ff', auraColor: '#ffd166',
+      whisper: 'A low tremor vibrates underfoot… Krag-Iron the Crusher patrols nearby.',
+      mechanic: { kind: 'donut', name: 'SEISMIC AFTERSHOCK', windup: 1.35, innerR: 105, outerR: 270, safeInner: true, dmg: 28, color: '#6ce8ff', cd: 7.6 },
+      tiers: ['mid', 'hot'],
+    },
+    {
+      id: 'skulker', name: 'Mire-Wretch Skulker', baseKind: 'goblin',
+      color: '#c978ff', auraColor: '#7dffb2',
+      whisper: 'A wicked cackle drifts on the breeze… Mire-Wretch Skulker is close.',
+      mechanic: { kind: 'clusters', name: 'BLIGHT FLASKS', windup: 1.15, count: 3, radius: 64, spread: 175, dmg: 21, color: '#c978ff', cd: 6.4 },
+      tiers: ['safe', 'mid'],
+    },
+    {
+      id: 'korvath', name: 'Dusk-Reaver Korvath', baseKind: 'raider',
+      color: '#ff6678', auraColor: '#ffd166',
+      whisper: 'Steel scrapes against whetstone in the shadows… Dusk-Reaver Korvath watches.',
+      mechanic: { kind: 'cone', name: 'PHANTOM CLEAVE', windup: 1.05, range: 225, halfArc: 0.68, dmg: 26, color: '#ff6678', cd: 6.2 },
+      tiers: ['safe', 'mid', 'hot'],
+    },
+    {
+      id: 'sylva', name: 'Wailing Matron Sylva', baseKind: 'wraith',
+      color: '#64ffd6', auraColor: '#c8a4ff',
+      whisper: 'A mournful hum chills your spine… Wailing Matron Sylva drifts nearby.',
+      mechanic: { kind: 'donut', name: 'SOUL-DRAIN PULSE', windup: 1.3, innerR: 100, outerR: 260, safeInner: true, dmg: 26, color: '#64ffd6', cd: 7.2 },
+      tiers: ['mid', 'hot'],
+    },
+    {
+      id: 'morvud', name: 'Rotting Thane Morvud', baseKind: 'zombie',
+      color: '#b8f25c', auraColor: '#ffd060',
+      whisper: 'Foul mist pools between the stones… Rotting Thane Morvud lumbers near.',
+      mechanic: { kind: 'clusters', name: 'PLAGUE ERUPTION', windup: 1.25, count: 4, radius: 68, spread: 195, dmg: 24, color: '#b8f25c', cd: 7.0 },
+      tiers: ['safe', 'mid', 'hot'],
+    },
+    {
+      id: 'malrik', name: 'Cinder-Lord Malrik', baseKind: 'cultist',
+      color: '#ff5e3a', auraColor: '#ffdd66',
+      whisper: 'Floating embers drift from nowhere… Cinder-Lord Malrik walks these parts.',
+      mechanic: { kind: 'clusters', name: 'METEOR RAIN', windup: 1.2, count: 4, radius: 70, spread: 215, dmg: 29, color: '#ff5e3a', cd: 6.8 },
+      tiers: ['hot'],
+    },
+    {
+      id: 'vexis', name: 'Gilded-Eye Vexis', baseKind: 'wraith',
+      color: '#ffd859', auraColor: '#9c7aff',
+      whisper: 'A golden shimmer bends the light nearby… Gilded-Eye Vexis has manifested.',
+      mechanic: { kind: 'lines', name: 'ARCANE PRISM', windup: 1.2, count: 4, length: 300, halfWidth: 22, dmg: 28, color: '#ffd859', cd: 6.8 },
+      tiers: ['safe', 'mid', 'hot'],
+    },
+  ];
+
+  // =========================================================================
+  // 3. Module State
+  // =========================================================================
+  const state = {
+    active: false,
+    telegraphs: [],       // active learnable boss & superunique telegraphs
+    rares: [],            // { enemy, def, announced, slain }
+    whisper: null,        // { text, color, t, dur }
+    zoneCheckT: 0,
+    visitedZones: {},
+    maxRaresPerWorld: 2,
+    rng: Math.random,
+  };
+
+  function makeRng(seed) {
+    let s = (seed || 0x9e3779b9) >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // =========================================================================
+  // 4. Subtle Whisper Banner UI
+  // =========================================================================
+  function showWhisper(text, color, dur) {
+    state.whisper = { text: text, color: color || '#ffd86b', t: 0, dur: dur || 5.2 };
+    const el = document.getElementById('rare-whisper');
+    if (!el) return;
+    const txt = el.querySelector('.rw-text');
+    if (txt) txt.textContent = text;
+    el.style.setProperty('--rw-col', state.whisper.color);
+    el.classList.remove('hidden');
+    el.classList.add('show');
+  }
+
+  function hideWhisper() {
+    state.whisper = null;
+    const el = document.getElementById('rare-whisper');
+    if (!el) return;
+    el.classList.remove('show');
+    el.classList.add('hidden');
+  }
+
+  // =========================================================================
+  // 5. Boss Initialization, Multi-Phase, Adds & Enrage Timer
+  // =========================================================================
+  function ensureBossState(e) {
+    if (!e || !e.def || !e.def.boss || e._bossKitInit) return;
+    const kit = getBossKit(e);
+    if (!kit) return;
+    e._bossKitInit = true;
+    e._bossKit = kit;
+    e._bossEngaged = false;
+    e._enrageMax = kit.enrageSec || 90;
+    e._enrageT = 0;
+    e._enraged = false;
+    e._enrageWarn20 = false;
+    e._enrageWarn10 = false;
+    e._mechCd = 3.2 + Math.random() * 1.6;
+    e._mechIdx = 0;
+    e._addWaveCd = kit.addWaveCd || 28;
+    e._activeCastLabel = '';
+    e._activeCastT = 0;
+    e._bossAddList = [];
+    // Ensure bossMaxPhases reflects our enhanced phase list
+    if (kit.phases && kit.phases.length + 1 > (e.bossMaxPhases || 1)) {
+      e.bossMaxPhases = kit.phases.length + 1;
+    }
+    e._kitPhaseIdx = 0;
+  }
+
+  function spawnBossAdds(boss, types, combat, world, color) {
+    if (!types || !types.length || !combat || !combat.enemies || !RS.Enemy) return;
+    const kit = boss._bossKit;
+    const cap = (kit && kit.maxLiveAdds) || 3;
+    // Prune dead adds from tracking list
+    boss._bossAddList = (boss._bossAddList || []).filter(function (a) { return a && a.alive && !a.removed; });
+    if (boss._bossAddList.length >= cap) return;
+
+    const rng = combat.rng || Math.random;
+    for (let i = 0; i < types.length && boss._bossAddList.length < cap; i++) {
+      const stype = types[i];
+      const sdef = RS.ENEMY_TYPES && RS.ENEMY_TYPES[stype];
+      if (!sdef) continue;
+      const a = (i / types.length) * TAU + Math.random() * 0.9;
+      let sx = boss.x + Math.cos(a) * (boss.r + 78);
+      let sy = boss.y + Math.sin(a) * (boss.r + 78);
+      if (world && world.isBlocked && world.isBlocked(sx, sy, sdef.r + 8)) {
+        sx = boss.x + Math.cos(a + Math.PI) * 55;
+        sy = boss.y + Math.sin(a + Math.PI) * 55;
+        if (world.isBlocked(sx, sy, sdef.r + 8)) { sx = boss.x; sy = boss.y; }
+      }
+      // Correct Enemy constructor signature: (kind, x, y, rng, world, zone, zoneTier, camp)
+      const add = new RS.Enemy(stype, sx, sy, rng, world, boss.zone, boss.zoneTier, boss.camp);
+      add._isBossAdd = true;
+      if (combat.player && add.alert) add.alert(combat, combat.player.x, combat.player.y);
+      if (boss.camp && boss.camp.members) boss.camp.members.push(add);
+      combat.enemies.push(add);
+      boss._bossAddList.push(add);
+      if (RS.Render) {
+        RS.Render.spawnSparks(sx, sy, 12, color || '#ffcf40');
+        RS.Render.spawnShockwave(sx, sy, 42);
+      }
+    }
+  }
+
+  function updateBoss(e, dt, ctx) {
+    ensureBossState(e);
+    const kit = e._bossKit;
+    if (!kit || !e.alive || e.removed) return;
+
+    const p = ctx.player;
+    const combat = ctx.combat;
+    const world = ctx.world;
+    if (!p || !p.alive) return;
+
+    const dist = Math.hypot(p.x - e.x, p.y - e.y);
+    const sees = (e.state === 'chase' || e.state === 'attack' || e.alerted || dist < (e.def.sight || 520) * 0.92);
+
+    // Engage boss encounter once damaged or alerted nearby
+    if (!e._bossEngaged && (e.hp < e.maxHp || (sees && dist < 560))) {
+      e._bossEngaged = true;
+    }
+
+    if (!e._bossEngaged) return;
+
+    // Gentle disengage decay if player flees very far away
+    if (dist > 1150 && !sees) {
+      e._enrageT = Math.max(0, e._enrageT - dt * 0.5);
+      if (e._enrageT === 0) e._bossEngaged = false;
+      return;
+    }
+
+    if (e._activeCastT > 0) {
+      e._activeCastT = Math.max(0, e._activeCastT - dt);
+      if (e._activeCastT === 0) e._activeCastLabel = '';
+    }
+
+    // --- 1. Multi-phase threshold transitions ---
+    const ratio = e.maxHp > 0 ? (e.hp / e.maxHp) : 1;
+    const phases = kit.phases || [];
+    while (e._kitPhaseIdx < phases.length && ratio <= phases[e._kitPhaseIdx].hpRatio) {
+      const ph = phases[e._kitPhaseIdx];
+      e._kitPhaseIdx += 1;
+      const targetPhase = e._kitPhaseIdx + 1;
+      if ((e.bossPhase || 1) < targetPhase) e.bossPhase = targetPhase;
+      if (ph.speedMul) e._phaseSpeedMul = Math.max(e._phaseSpeedMul || 1, ph.speedMul);
+      if (ph.cdMul) e._phaseCdMul = Math.min(e._phaseCdMul || 1, ph.cdMul);
+      if (ph.dmgMul) e.dmgMul = Math.max(e.dmgMul || 1, (e._baseDmgMul || 1) * ph.dmgMul);
+
+      const col = kit.color || '#ffcf40';
+      if (RS.Render) {
+        RS.Render.spawnShockwave(e.x, e.y, (e.r || 28) * 5.8);
+        RS.Render.spawnSparks(e.x, e.y, 28, col);
+        RS.Render.spawnFloat(ph.label, e.x, e.y - 72, col, 17);
+      }
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint(e.displayName() + ' — ' + ph.label + '!', 3.8);
+      }
+      if (RS.Audio && RS.Audio.explosion) RS.Audio.explosion(true);
+      if (combat && combat.camera) combat.camera.addShake(0.65);
+
+      if (ph.adds && ph.adds.length) {
+        spawnBossAdds(e, ph.adds, combat, world, col);
+      }
+      // Slight breather before next special pattern
+      e._mechCd = Math.max(e._mechCd, 2.2);
+    }
+
+    // --- 2. Enrage timer ---
+    if (!e._enraged) {
+      e._enrageT += dt;
+      const left = Math.max(0, e._enrageMax - e._enrageT);
+      if (left <= 20 && !e._enrageWarn20) {
+        e._enrageWarn20 = true;
+        if (RS.Render) RS.Render.spawnFloat('ENRAGE IN 20s!', e.x, e.y - 68, '#ff7058', 15);
+        if (RS.UI && RS.UI.showHint) RS.UI.showHint(e.displayName() + ' grows restless — Enrage in 20s!', 3.2);
+      }
+      if (left <= 10 && !e._enrageWarn10) {
+        e._enrageWarn10 = true;
+        if (RS.Render) RS.Render.spawnFloat('ENRAGE IN 10s!', e.x, e.y - 68, '#ff3d3d', 16);
+      }
+      if (e._enrageT >= e._enrageMax) {
+        e._enraged = true;
+        e.dmgMul = (e.dmgMul || 1) * 1.65;
+        e._phaseSpeedMul = (e._phaseSpeedMul || 1) * 1.35;
+        e._phaseCdMul = (e._phaseCdMul || 1) * 0.65;
+        if (RS.Render) {
+          RS.Render.spawnShockwave(e.x, e.y, 240);
+          RS.Render.spawnSparks(e.x, e.y, 38, '#ff2e2e');
+          RS.Render.spawnFloat('ENRAGED!', e.x, e.y - 78, '#ff3333', 20);
+        }
+        if (RS.UI && RS.UI.showHint) {
+          RS.UI.showHint(e.displayName() + ' HAS ENRAGED! (+65% DMG, +35% SPD)', 4.5);
+        }
+        if (RS.Audio && RS.Audio.explosion) RS.Audio.explosion(true);
+        if (combat && combat.camera) combat.camera.addShake(0.95);
+      }
+    }
+
+    // --- 3. Periodic Add Waves (Phase 2+) ---
+    if ((e.bossPhase || 1) >= 2 && kit.addTypes && kit.addTypes.length && dist < 760) {
+      e._addWaveCd -= dt * (e._enraged ? 1.35 : 1);
+      if (e._addWaveCd <= 0) {
+        e._addWaveCd = (kit.addWaveCd || 28) * (e._enraged ? 0.72 : 1);
+        const pick = kit.addTypes[Math.floor(Math.random() * kit.addTypes.length)];
+        spawnBossAdds(e, [pick], combat, world, kit.color);
+        if (RS.Render) RS.Render.spawnFloat('REINFORCEMENTS!', e.x, e.y - 54, kit.color, 13);
+      }
+    }
+
+    // --- 4. Learnable Telegraphed Mechanic Rotation ---
+    if (dist > 640) return;
+    // Don't overlap a boss's own heavy slam windup or an existing telegraph from this boss
+    if (e.windup >= 0) return;
+    for (let i = 0; i < state.telegraphs.length; i++) {
+      if (state.telegraphs[i].owner === e) return;
+    }
+
+    e._mechCd -= dt * (e._enraged ? 1.45 : (1 / (e._phaseCdMul || 1)));
+    if (e._mechCd <= 0) {
+      const phase = e.bossPhase || 1;
+      const eligible = kit.patterns.filter(function (pat) {
+        return !pat.minPhase || phase >= pat.minPhase;
+      });
+      if (!eligible.length) return;
+      const pat = eligible[e._mechIdx % eligible.length];
+      e._mechIdx += 1;
+      triggerPattern(e, pat, ctx);
+      const baseCd = pat.cd || 7.0;
+      e._mechCd = baseCd * (e._phaseCdMul || 1) * (e._enraged ? 0.68 : 1);
+    }
+  }
+
+  // =========================================================================
+  // 6. Telegraph Pattern Spawning & Resolution
+  // =========================================================================
+  function findSafeSpotPos(boss, world, minD, maxD, existing) {
+    for (let tries = 0; tries < 24; tries++) {
+      const a = Math.random() * TAU;
+      const d = minD + Math.random() * (maxD - minD);
+      const x = boss.x + Math.cos(a) * d;
+      const y = boss.y + Math.sin(a) * d;
+      if (world && world.isBlocked && world.isBlocked(x, y, 42)) continue;
+      let tooClose = false;
+      for (let i = 0; i < existing.length; i++) {
+        if (Math.hypot(x - existing[i].x, y - existing[i].y) < 165) { tooClose = true; break; }
+      }
+      if (!tooClose) return { x: x, y: y };
+    }
+    return { x: boss.x + minD, y: boss.y };
+  }
+
+  function triggerPattern(e, pat, ctx) {
+    const p = ctx.player;
+    const world = ctx.world;
+    const phase = e.bossPhase || 1;
+    const ang = Math.atan2(p.y - e.y, p.x - e.x);
+    const windupMul = e._enraged ? 0.82 : 1.0;
+    const dur = Math.max(0.75, (pat.windup || 1.2) * windupMul);
+    const dmg = Math.round((pat.dmg || 26) * (e.dmgMul || 1));
+    const col = pat.color || (e._bossKit && e._bossKit.color) || '#ff9a4c';
+
+    e._activeCastLabel = pat.kind === 'cataclysm'
+      ? ('⚡ ' + pat.name + ' — SEEK ' + (pat.wardName || 'SAFE WARD') + '!')
+      : ('⚔ ' + pat.name);
+    e._activeCastT = dur + 0.35;
+
+    if (RS.Render) {
+      RS.Render.spawnFloat(pat.name, e.x, e.y - (e.r || 24) - 26, col, 14);
+    }
+    if (RS.Audio && RS.Audio.charge) RS.Audio.charge();
+
+    if (pat.kind === 'cone') {
+      state.telegraphs.push({
+        kind: 'cone', owner: e, x: e.x, y: e.y,
+        angle: ang, halfArc: pat.halfArc || 0.7, range: pat.range || 260,
+        t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
+      });
+    } else if (pat.kind === 'donut') {
+      state.telegraphs.push({
+        kind: 'donut', owner: e, x: e.x, y: e.y,
+        innerR: pat.innerR || 115, outerR: pat.outerR || 310,
+        safeInner: pat.safeInner !== false,
+        t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
+      });
+    } else if (pat.kind === 'lines') {
+      const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 4);
+      const baseAng = ang + (Math.random() - 0.5) * 0.25;
+      for (let i = 0; i < cnt; i++) {
+        state.telegraphs.push({
+          kind: 'line', owner: e, x: e.x, y: e.y,
+          angle: baseAng + (i / cnt) * TAU,
+          length: pat.length || 340, halfWidth: pat.halfWidth || 24,
+          t: 0, dur: dur, dmg: dmg, color: col, label: i === 0 ? pat.name : '',
+        });
+      }
+    } else if (pat.kind === 'clusters') {
+      const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 3);
+      const spread = pat.spread || 200;
+      for (let i = 0; i < cnt; i++) {
+        let tx, ty;
+        if (i === 0) {
+          tx = p.x; ty = p.y;
+        } else {
+          const a = (i / cnt) * TAU + Math.random() * 0.9;
+          const r = 65 + Math.random() * (spread - 65);
+          tx = p.x + Math.cos(a) * r;
+          ty = p.y + Math.sin(a) * r;
+        }
+        state.telegraphs.push({
+          kind: 'circle', owner: e, x: tx, y: ty,
+          r: pat.radius || 72,
+          t: -i * 0.16, // staggered landing!
+          dur: dur, dmg: dmg, color: col, label: i === 0 ? pat.name : '',
+        });
+      }
+    } else if (pat.kind === 'cataclysm') {
+      const safeSpots = [];
+      const sc = pat.safeCount || 2;
+      const sr = pat.safeR || 72;
+      for (let i = 0; i < sc; i++) {
+        const pos = findSafeSpotPos(e, world, 130, 290, safeSpots);
+        safeSpots.push({ x: pos.x, y: pos.y, r: sr, label: pat.wardName || 'SAFE' });
+      }
+      state.telegraphs.push({
+        kind: 'cataclysm', owner: e, x: e.x, y: e.y,
+        range: pat.range || 500, safeSpots: safeSpots,
+        t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
+      });
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint(pat.name + ' — Stand inside the green ' + (pat.wardName || 'SAFE WARD') + '!', dur);
+      }
+    }
+  }
+
+  function applyMechanicDamage(p, combat, dmg, sx, sy) {
+    if (!p || !p.alive) return;
+    if (combat && combat.world && combat.world.campfireAt && combat.world.campfireAt(p.x, p.y)) return;
+    const ang = Math.atan2(p.y - sy, p.x - sx);
+    if (p.takeDamage && p.takeDamage(dmg, ang)) {
+      if (combat && combat.onPlayerHit) combat.onPlayerHit(p.lastDamage || dmg, sx, sy);
+    }
+  }
+
+  function resolveTelegraph(tg, ctx) {
+    const p = ctx.player;
+    const combat = ctx.combat;
+    if (!p || !p.alive) return;
+
+    if (tg.kind === 'circle') {
+      if (RS.Render) {
+        RS.Render.spawnExplosion(tg.x, tg.y, tg.r * 0.72, true);
+        RS.Render.spawnShockwave(tg.x, tg.y, tg.r);
+        RS.Render.spawnSparks(tg.x, tg.y, 14, tg.color);
+      }
+      if (RS.Audio && RS.Audio.blast) RS.Audio.blast();
+      const d = Math.hypot(p.x - tg.x, p.y - tg.y);
+      if (d <= tg.r + 14) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+    } else if (tg.kind === 'donut') {
+      if (RS.Render) {
+        RS.Render.spawnShockwave(tg.x, tg.y, tg.outerR);
+        RS.Render.spawnSparks(tg.x, tg.y, 26, tg.color);
+      }
+      if (RS.Audio && RS.Audio.blast) RS.Audio.blast();
+      if (combat && combat.camera) combat.camera.addShake(0.55);
+      const d = Math.hypot(p.x - tg.x, p.y - tg.y);
+      const inOuterBand = d >= tg.innerR && d <= tg.outerR + 12;
+      const hit = tg.safeInner ? inOuterBand : (d <= tg.innerR + 12);
+      if (hit) {
+        applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+      } else if (tg.safeInner && d < tg.innerR) {
+        if (RS.Render) RS.Render.spawnFloat('SAFE!', p.x, p.y - 42, '#6dffb3', 13);
+      }
+    } else if (tg.kind === 'cone') {
+      if (RS.Render) {
+        const mx = tg.x + Math.cos(tg.angle) * (tg.range * 0.55);
+        const my = tg.y + Math.sin(tg.angle) * (tg.range * 0.55);
+        RS.Render.spawnExplosion(mx, my, tg.range * 0.35, true);
+        RS.Render.spawnSparks(mx, my, 20, tg.color);
+      }
+      if (RS.Audio && RS.Audio.blast) RS.Audio.blast();
+      if (combat && combat.camera) combat.camera.addShake(0.45);
+      const dx = p.x - tg.x, dy = p.y - tg.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= tg.range + 14) {
+        const diff = Math.abs(U.angleDiff(tg.angle, Math.atan2(dy, dx)));
+        if (diff <= tg.halfArc) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+      }
+    } else if (tg.kind === 'line') {
+      const ex = tg.x + Math.cos(tg.angle) * tg.length;
+      const ey = tg.y + Math.sin(tg.angle) * tg.length;
+      if (RS.Render) {
+        for (let s = 0.25; s <= 1.0; s += 0.25) {
+          RS.Render.spawnSparks(tg.x + (ex - tg.x) * s, tg.y + (ey - tg.y) * s, 6, tg.color);
+        }
+      }
+      if (tg.label && RS.Audio && RS.Audio.blast) RS.Audio.blast();
+      // Point-to-segment distance
+      const vx = ex - tg.x, vy = ey - tg.y;
+      const len2 = vx * vx + vy * vy || 1;
+      const proj = U.clamp(((p.x - tg.x) * vx + (p.y - tg.y) * vy) / len2, 0, 1);
+      const cx = tg.x + vx * proj, cy = tg.y + vy * proj;
+      if (Math.hypot(p.x - cx, p.y - cy) <= tg.halfWidth + 12) {
+        applyMechanicDamage(p, combat, tg.dmg, cx, cy);
+      }
+    } else if (tg.kind === 'cataclysm') {
+      if (RS.Render) {
+        RS.Render.spawnShockwave(tg.x, tg.y, tg.range);
+        RS.Render.spawnExplosion(tg.x, tg.y, 130, true);
+        RS.Render.spawnSparks(tg.x, tg.y, 44, tg.color);
+      }
+      if (RS.Audio && RS.Audio.explosion) RS.Audio.explosion(true);
+      if (combat && combat.camera) combat.camera.addShake(0.95);
+      const d = Math.hypot(p.x - tg.x, p.y - tg.y);
+      if (d <= tg.range) {
+        let inSafe = false;
+        for (let i = 0; i < tg.safeSpots.length; i++) {
+          const sp = tg.safeSpots[i];
+          if (Math.hypot(p.x - sp.x, p.y - sp.y) <= sp.r + 12) { inSafe = true; break; }
+        }
+        if (inSafe) {
+          if (RS.Render) {
+            RS.Render.spawnFloat('WARDED!', p.x, p.y - 48, '#6dffb3', 16);
+            RS.Render.spawnSparks(p.x, p.y, 14, '#6dffb3');
+          }
+        } else {
+          applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+        }
+      }
+    }
+  }
+
+  function updateTelegraphs(dt, ctx) {
+    for (let i = state.telegraphs.length - 1; i >= 0; i--) {
+      const tg = state.telegraphs[i];
+      if (tg.owner && (!tg.owner.alive || tg.owner.removed)) {
+        state.telegraphs.splice(i, 1);
+        continue;
+      }
+      // Keep donut/cone/line/cataclysm anchored to moving boss during first half
+      if (tg.owner && (tg.kind === 'donut' || tg.kind === 'cataclysm')) {
+        tg.x = tg.owner.x;
+        tg.y = tg.owner.y;
+      }
+      tg.t += dt;
+      if (tg.t >= tg.dur) {
+        resolveTelegraph(tg, ctx);
+        state.telegraphs.splice(i, 1);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 7. Rare Named Monster (Superunique) Spawning, AI & Guaranteed Drops
+  // =========================================================================
+  function pickRareDef(tier, rng) {
+    const used = {};
+    for (let i = 0; i < state.rares.length; i++) used[state.rares[i].def.id] = true;
+    let pool = RARE_ROSTER.filter(function (r) {
+      return !used[r.id] && (!tier || r.tiers.indexOf(tier) >= 0);
+    });
+    if (!pool.length) pool = RARE_ROSTER.filter(function (r) { return !used[r.id]; });
+    if (!pool.length) pool = RARE_ROSTER;
+    return pool[Math.floor(rng() * pool.length)];
+  }
+
+  function spawnRareAt(def, x, y, tier, combat, world) {
+    if (!combat || !combat.spawnSpecialEnemy) return null;
+    const tierMul = tier === 'hot' ? 1.35 : (tier === 'mid' ? 1.15 : 1.0);
+    const en = combat.spawnSpecialEnemy(def.baseKind, x, y, {
+      rank: 'champion',
+      name: def.name,
+      hpMul: 1.85 * tierMul,
+      dmgMul: 1.18 * tierMul,
+      speedMul: 1.08,
+      lootTier: tier === 'hot' ? 4 : 3,
+      isRareSpawn: true,
+      rareKind: 'superunique_' + def.id,
+    });
+    if (!en) return null;
+    en.isSuperunique = true;
+    en.superunique = def;
+    en.rankLabel = '★ RARE';
+    en.rankColor = def.color;
+    en.scale = Math.max(en.scale || 1, 1.26);
+    en._rareMechCd = 4.2;
+    en._activeCastLabel = '';
+    en._activeCastT = 0;
+    en._zoneTierKey = tier || 'mid';
+
+    const entry = { enemy: en, def: def, announced: false, slain: false, x: x, y: y };
+    state.rares.push(entry);
+    return entry;
+  }
+
+  function seedWorldRares(ctx) {
+    state.rares = [];
+    const world = ctx.world;
+    const combat = ctx.combat;
+    const player = ctx.player;
+    if (!world || !combat || !combat.spawnSpecialEnemy) return;
+
+    const rng = state.rng;
+    if (world.isDungeon) {
+      // Dungeons: 32% chance to spawn 1 rare named monster in a non-start room
+      if (rng() > 0.32) return;
+      const rooms = world.rooms || [];
+      const candidates = rooms.filter(function (rm, idx) {
+        return idx > 0 && rm && rm.x !== undefined && !rm.isBossRoom && Math.hypot(rm.x - player.x, rm.y - player.y) > 450;
+      });
+      if (!candidates.length) return;
+      const rm = candidates[Math.floor(rng() * candidates.length)];
+      const tier = (world.floorIndex || 1) >= 2 ? 'hot' : 'mid';
+      const def = pickRareDef(tier, rng);
+      spawnRareAt(def, rm.x + (rng() - 0.5) * 60, rm.y + (rng() - 0.5) * 60, tier, combat, world);
+      return;
+    }
+
+    // Overworld: roll a small chance across danger zones / regions (spawn 1–2 per raid)
+    const zones = (world.dangerZones && world.dangerZones.length) ? world.dangerZones : (RS.DANGER_ZONES || []);
+    const shuffled = zones.slice().sort(function () { return rng() - 0.5; });
+    let spawned = 0;
+    for (let i = 0; i < shuffled.length && spawned < state.maxRaresPerWorld; i++) {
+      const z = shuffled[i];
+      if (!z || z.id === 'haven') continue;
+      // 24% per zone, or guarantee at least 1 somewhere on the map if none rolled by the last 2 zones
+      const chance = (spawned === 0 && i >= shuffled.length - 2) ? 0.65 : 0.24;
+      if (rng() > chance) continue;
+
+      let sx = null, sy = null;
+      for (let t = 0; t < 24; t++) {
+        const a = rng() * TAU;
+        const d = (z.radius || 1400) * (0.25 + rng() * 0.55);
+        const cx = z.x + Math.cos(a) * d;
+        const cy = z.y + Math.sin(a) * d;
+        if (player && Math.hypot(cx - player.x, cy - player.y) < 1100) continue;
+        if (world.isBlocked && world.isBlocked(cx, cy, 42)) continue;
+        if (world.isWater && world.isWater(cx, cy)) continue;
+        sx = cx; sy = cy; break;
+      }
+      if (sx !== null) {
+        const def = pickRareDef(z.tier || 'mid', rng);
+        if (spawnRareAt(def, sx, sy, z.tier || 'mid', combat, world)) spawned++;
+      }
+    }
+  }
+
+  function updateRares(dt, ctx) {
+    const p = ctx.player;
+    if (!p || !p.alive) return;
+
+    for (let i = 0; i < state.rares.length; i++) {
+      const r = state.rares[i];
+      const e = r.enemy;
+      if (!e || !e.alive || e.removed) {
+        if (!r.slain) {
+          r.slain = true;
+          if (r.announced) {
+            showWhisper('★ ' + r.def.name + ' vanquished — rare spoils dropped!', '#ffd86b', 4.4);
+          }
+        }
+        continue;
+      }
+
+      const dist = Math.hypot(p.x - e.x, p.y - e.y);
+
+      // Subtle announcement when player wanders within range
+      if (!r.announced && dist < 920) {
+        r.announced = true;
+        e._rareDiscovered = true;
+        showWhisper('★ ' + r.def.whisper, r.def.color, 5.6);
+        if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
+      }
+
+      if (e._activeCastT > 0) {
+        e._activeCastT = Math.max(0, e._activeCastT - dt);
+        if (e._activeCastT === 0) e._activeCastLabel = '';
+      }
+
+      // Execute superunique's extra signature mechanic while engaged
+      const engaged = (e.hp < e.maxHp || dist < 440);
+      if (engaged && dist < 520 && r.def.mechanic) {
+        let busy = false;
+        for (let k = 0; k < state.telegraphs.length; k++) {
+          if (state.telegraphs[k].owner === e) { busy = true; break; }
+        }
+        if (!busy && e.windup < 0) {
+          e._rareMechCd -= dt;
+          if (e._rareMechCd <= 0) {
+            triggerPattern(e, r.def.mechanic, ctx);
+            e._rareMechCd = (r.def.mechanic.cd || 7.0) * (0.9 + Math.random() * 0.2);
+          }
+        }
+      }
+    }
+  }
+
+  // Guaranteed better loot for rare named monsters (called from js/loot.js)
+  function enhanceRareLoot(enemy, items) {
+    if (!enemy || !enemy.isSuperunique || !items) return false;
+    const allItems = RS.ITEMS || {};
+    const tier = enemy._zoneTierKey || 'mid';
+    const roll = Math.random();
+    const wantRarity = (tier === 'hot' && roll < 0.14) ? 'legendary'
+      : ((tier === 'hot' ? roll < 0.58 : roll < 0.34) ? 'epic' : 'rare');
+
+    // Collect real equippable rare/epic/legendary items dynamically
+    const gearPool = [];
+    const fallbackPool = [];
+    const keys = Object.keys(allItems);
+    for (let i = 0; i < keys.length; i++) {
+      const id = keys[i];
+      const it = allItems[id];
+      if (!it || !it.rarity) continue;
+      const isGear = (it.cat === 'weapon' || it.cat === 'armour' || it.cat === 'armor' || it.slot);
+      if (isGear && it.rarity === wantRarity) gearPool.push(id);
+      else if (isGear && (it.rarity === 'rare' || it.rarity === 'epic')) fallbackPool.push(id);
+    }
+
+    const pool = gearPool.length ? gearPool : fallbackPool;
+    let pickedId = null;
+    if (pool.length) {
+      pickedId = pool[Math.floor(Math.random() * pool.length)];
+      items.push({ id: pickedId, qty: 1 });
+    }
+
+    // Bonus high-tier crafting material / consumable
+    const bonusIds = ['rare_core', 'soul_gem', 'runite_bar', 'super_restore', 'cooked_shark'].filter(function (id) {
+      return !!allItems[id];
+    });
+    if (bonusIds.length) {
+      const bId = bonusIds[Math.floor(Math.random() * bonusIds.length)];
+      items.push({ id: bId, qty: 1 });
+    }
+
+    // Bonus Gold Coins
+    if (allItems.coins) {
+      items.push({ id: 'coins', qty: tier === 'hot' ? 260 : (tier === 'mid' ? 180 : 120) });
+    }
+
+    if (pickedId && allItems[pickedId] && RS.Render) {
+      RS.Render.spawnFloat('★ RARE DROP: ' + allItems[pickedId].name.toUpperCase(), enemy.x, enemy.y - 58, enemy.rankColor || '#ffd859', 15);
+    }
+    return true;
+  }
+
+  // =========================================================================
+  // 8. 3D Rendering Hook (Three.js r149 Scene3D)
+  // =========================================================================
+  function draw3D(s3, combat, time, dt) {
+    if (!s3 || !s3.ready) return;
+    const indoor = !!(s3.world && s3.world.isDungeon);
+    const heightAt = function (wx, wy) {
+      return indoor ? 0 : (s3.meshHeightRaw ? s3.meshHeightRaw(wx, wy) : 0);
+    };
+
+    // 1. Boss enrage auras & Superunique signature auras
+    const enemies = (combat && combat.enemies) || [];
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || !e.alive || e.removed) continue;
+      if (e._enraged) {
+        const h = heightAt(e.x, e.y);
+        const pulse = 0.6 + 0.4 * Math.sin(time * 9.5);
+        const r = (e.r || 28) * 1.9;
+        s3.pushRing(e.x, h + 2.2, e.y, r, '#ff2626', 0.9 + 0.45 * pulse, time * 1.4);
+        s3.pushThinRing(e.x, h + 2.6, e.y, r * 1.25, '#ff6644', 0.8 + 0.35 * pulse, -time * 1.8);
+        s3.pushHalo(e.x, h + 44, e.y, r * 0.9, '#ff2e2e', 0.45 + 0.25 * pulse);
+      } else if (e.isSuperunique && e.superunique) {
+        const h = heightAt(e.x, e.y);
+        const pulse = 0.6 + 0.4 * Math.sin(time * 3.8);
+        const r = (e.r || 22) * 1.75;
+        s3.pushRing(e.x, h + 1.8, e.y, r, e.superunique.color, 0.72 + 0.28 * pulse, time * 0.65);
+        s3.pushThinRing(e.x, h + 2.3, e.y, r * 1.28, e.superunique.auraColor || '#ffd859', 0.65 + 0.3 * pulse, -time * 0.85);
+        s3.pushGlow(e.x, h + 1.4, e.y, r * 1.6, e.superunique.color, 0.24 + 0.1 * pulse);
+        s3.pushHalo(e.x, h + 52, e.y, 26 + 10 * pulse, e.superunique.auraColor || '#ffd859', 0.52 + 0.2 * pulse);
+      }
+    }
+
+    // 2. Active Telegraphs & Safe-Spot Wards
+    for (let i = 0; i < state.telegraphs.length; i++) {
+      const tg = state.telegraphs[i];
+      if (tg.t < 0) continue;
+      const frac = U.clamp(tg.t / Math.max(0.01, tg.dur), 0, 1);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 20);
+      const h = heightAt(tg.x, tg.y);
+
+      if (tg.kind === 'circle') {
+        s3.pushRing(tg.x, h + 1.6, tg.y, tg.r, tg.color, 0.75 + 0.35 * frac, 0);
+        s3.pushThinRing(tg.x, h + 2.1, tg.y, Math.max(10, tg.r * (0.15 + 0.85 * frac)), tg.color, 0.95 + 0.3 * pulse, time * 0.5);
+        s3.pushGlow(tg.x, h + 1.1, tg.y, tg.r * (0.35 + 0.65 * frac), tg.color, 0.25 + 0.3 * frac);
+      } else if (tg.kind === 'donut') {
+        // Outer danger ring
+        s3.pushRing(tg.x, h + 1.6, tg.y, tg.outerR, tg.color, 0.82 + 0.3 * frac, time * 0.25);
+        s3.pushThinRing(tg.x, h + 2.0, tg.y, tg.innerR + (tg.outerR - tg.innerR) * frac, tg.color, 0.95 + 0.35 * pulse, -time * 0.4);
+        // Inner SAFE ring in crisp emerald green!
+        if (tg.safeInner) {
+          s3.pushRing(tg.x, h + 2.3, tg.y, tg.innerR, '#5effa8', 0.92 + 0.25 * pulse, -time * 0.5);
+          s3.pushGlow(tg.x, h + 1.3, tg.y, tg.innerR * 0.92, '#5effa8', 0.22 + 0.12 * pulse);
+        }
+      } else if (tg.kind === 'cone') {
+        // Sample glowing discs along the cone arc to make the wedge unmistakable in 3D
+        const steps = 4;
+        for (let s = 1; s <= steps; s++) {
+          const dist = (tg.range * s) / steps;
+          const arcSpan = tg.halfArc * 2;
+          const samples = s + 1;
+          for (let k = 0; k < samples; k++) {
+            const a = tg.angle - tg.halfArc + (samples === 1 ? 0 : (arcSpan * k) / (samples - 1));
+            const px = tg.x + Math.cos(a) * dist;
+            const py = tg.y + Math.sin(a) * dist;
+            const ph = heightAt(px, py);
+            const rr = Math.max(16, (dist * arcSpan) / (samples * 1.45));
+            s3.pushThinRing(px, ph + 1.9, py, rr * (0.45 + 0.55 * frac), tg.color, 0.72 + 0.35 * frac, 0);
+            s3.pushGlow(px, ph + 1.2, py, rr, tg.color, 0.22 + 0.24 * frac);
+          }
+        }
+      } else if (tg.kind === 'line') {
+        const segs = 6;
+        for (let s = 1; s <= segs; s++) {
+          const dist = (tg.length * s) / segs;
+          const px = tg.x + Math.cos(tg.angle) * dist;
+          const py = tg.y + Math.sin(tg.angle) * dist;
+          const ph = heightAt(px, py);
+          s3.pushThinRing(px, ph + 1.9, py, tg.halfWidth * (0.55 + 0.55 * frac), tg.color, 0.8 + 0.35 * frac, 0);
+          s3.pushGlow(px, ph + 1.2, py, tg.halfWidth * 1.35, tg.color, 0.24 + 0.28 * frac);
+        }
+      } else if (tg.kind === 'cataclysm') {
+        // Arena-wide danger perimeter expanding toward outer range
+        s3.pushRing(tg.x, h + 1.5, tg.y, tg.range, tg.color, 0.85 + 0.35 * pulse, time * 0.35);
+        s3.pushThinRing(tg.x, h + 2.0, tg.y, Math.max(30, tg.range * frac), tg.color, 1.0 + 0.4 * pulse, -time * 0.6);
+        s3.pushHalo(tg.x, h + 70, tg.y, 48 + 40 * frac, tg.color, 0.65 + 0.3 * pulse);
+        // Bright emerald SAFE-SPOT WARDS!
+        for (let j = 0; j < tg.safeSpots.length; j++) {
+          const sp = tg.safeSpots[j];
+          const sh = heightAt(sp.x, sp.y);
+          s3.pushRing(sp.x, sh + 2.4, sp.y, sp.r, '#5effa8', 1.15 + 0.35 * pulse, time * 0.8);
+          s3.pushThinRing(sp.x, sh + 2.8, sp.y, sp.r * 0.72, '#b8ffe0', 0.95 + 0.3 * pulse, -time * 1.1);
+          s3.pushGlow(sp.x, sh + 1.5, sp.y, sp.r * 1.1, '#5effa8', 0.42 + 0.2 * pulse);
+          s3.pushHalo(sp.x, sh + 36, sp.y, 34 + 10 * pulse, '#80ffc4', 0.65 + 0.25 * pulse);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 9. 2D Canvas Fallback Rendering Hook (drawTelegraphs)
+  // =========================================================================
+  function draw2D(ctx, time) {
+    if (!ctx || !state.telegraphs.length) return;
+    ctx.save();
+    for (let i = 0; i < state.telegraphs.length; i++) {
+      const tg = state.telegraphs[i];
+      if (tg.t < 0) continue;
+      const frac = U.clamp(tg.t / Math.max(0.01, tg.dur), 0, 1);
+      const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 18);
+
+      if (tg.kind === 'circle') {
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.r, 0, TAU);
+        ctx.fillStyle = tg.color;
+        ctx.globalAlpha = 0.16 + 0.2 * frac;
+        ctx.fill();
+        ctx.globalAlpha = 0.75 + 0.25 * pulse;
+        ctx.strokeStyle = tg.color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.r * frac, 0, TAU);
+        ctx.stroke();
+      } else if (tg.kind === 'donut') {
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
+        ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU, true);
+        ctx.fillStyle = tg.color;
+        ctx.globalAlpha = 0.16 + 0.2 * frac;
+        ctx.fill();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = tg.color;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
+        ctx.stroke();
+        if (tg.safeInner) {
+          ctx.beginPath();
+          ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU);
+          ctx.fillStyle = '#5effa8';
+          ctx.globalAlpha = 0.18 + 0.1 * pulse;
+          ctx.fill();
+          ctx.globalAlpha = 0.92;
+          ctx.strokeStyle = '#5effa8';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+      } else if (tg.kind === 'cone') {
+        ctx.beginPath();
+        ctx.moveTo(tg.x, tg.y);
+        ctx.arc(tg.x, tg.y, tg.range, tg.angle - tg.halfArc, tg.angle + tg.halfArc);
+        ctx.closePath();
+        ctx.fillStyle = tg.color;
+        ctx.globalAlpha = 0.18 + 0.22 * frac;
+        ctx.fill();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = tg.color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      } else if (tg.kind === 'line') {
+        ctx.save();
+        ctx.translate(tg.x, tg.y);
+        ctx.rotate(tg.angle);
+        ctx.fillStyle = tg.color;
+        ctx.globalAlpha = 0.18 + 0.22 * frac;
+        ctx.fillRect(0, -tg.halfWidth, tg.length, tg.halfWidth * 2);
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = tg.color;
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(0, -tg.halfWidth, tg.length, tg.halfWidth * 2);
+        ctx.restore();
+      } else if (tg.kind === 'cataclysm') {
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.range, 0, TAU);
+        ctx.fillStyle = tg.color;
+        ctx.globalAlpha = 0.12 + 0.16 * frac;
+        ctx.fill();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = tg.color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        for (let j = 0; j < tg.safeSpots.length; j++) {
+          const sp = tg.safeSpots[j];
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, TAU);
+          ctx.fillStyle = '#5effa8';
+          ctx.globalAlpha = 0.28 + 0.15 * pulse;
+          ctx.fill();
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = '#a8ffd6';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = '#eafff4';
+          ctx.font = '700 12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SAFE', sp.x, sp.y + 4);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 10. Lifecycle & Public API
+  // =========================================================================
+  function startRaid(ctx) {
+    state.active = true;
+    state.telegraphs = [];
+    state.rares = [];
+    state.visitedZones = {};
+    state.zoneCheckT = 0;
+    state.rng = makeRng((ctx && ctx.seed) || (Date.now() & 0xffffffff));
+    hideWhisper();
+    if (ctx) seedWorldRares(ctx);
+  }
+
+  function onWorldChange(ctx) {
+    state.telegraphs = [];
+    state.rares = [];
+    hideWhisper();
+    if (ctx && ctx.world && ctx.combat) {
+      seedWorldRares(ctx);
+    }
+  }
+
+  function stopRaid() {
+    state.active = false;
+    state.telegraphs = [];
+    state.rares = [];
+    hideWhisper();
+  }
+
+  function update(dt, ctx) {
+    if (!state.active || !ctx || !ctx.combat) return;
+    if (state.whisper) {
+      state.whisper.t += dt;
+      if (state.whisper.t >= state.whisper.dur) hideWhisper();
+    }
+
+    const list = ctx.combat.enemies || [];
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || !e.alive || e.removed) continue;
+      if (e.def && e.def.boss) updateBoss(e, dt, ctx);
+    }
+    updateRares(dt, ctx);
+    updateTelegraphs(dt, ctx);
+  }
+
+  RS.Bosses = {
+    BOSS_KITS: BOSS_KITS,
+    RARE_ROSTER: RARE_ROSTER,
+    startRaid: startRaid,
+    onWorldChange: onWorldChange,
+    stopRaid: stopRaid,
+    update: update,
+    draw3D: draw3D,
+    draw2D: draw2D,
+    enhanceRareLoot: enhanceRareLoot,
+    showWhisper: showWhisper,
+    getActiveRares: function () { return state.rares; },
+    getTelegraphs: function () { return state.telegraphs; },
+  };
+})();

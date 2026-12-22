@@ -9691,7 +9691,10 @@
     lich:           { h: 89,  hover: 10, cap: 100 },
     goblin_warlord: { h: 119, hover: 0,  cap: 24 },
     elder_treant:   { h: 171, hover: 0,  cap: 24 },
-    wolf_matriarch: { h: 74,  hover: 0,  cap: 24 }
+    wolf_matriarch:    { h: 74,  hover: 0,  cap: 24 },
+    dread_archon:      { h: 152, hover: 0,  cap: 8 },
+    obsidian_behemoth: { h: 168, hover: 0,  cap: 8 },
+    abyssal_sovereign: { h: 148, hover: 16, cap: 8 }
   };
   const ENEMY_RIGS = {};
   const ENEMY_TELEGRAPH_COLORS = {
@@ -9699,6 +9702,9 @@
     goblin_warlord: '#ffd6aa',
     elder_treant: '#c8ffd4',
     wolf_matriarch: '#d8ecff',
+    dread_archon: '#ff7ee6',
+    obsidian_behemoth: '#ff9a5c',
+    abyssal_sovereign: '#8cffca',
     _default: '#ffb056'
   };
 
@@ -10619,6 +10625,9 @@
         case 'goblin_warlord': return warlordRig();
         case 'elder_treant': return treantRig();
         case 'wolf_matriarch': return wolfRig();
+        case 'dread_archon': return lichRig();
+        case 'obsidian_behemoth': return golemRig();
+        case 'abyssal_sovereign': return lichRig();
         default: return golemRig();
       }
     });
@@ -13135,7 +13144,8 @@
   // ------------------------------------------------------------ enemy rig helpers
   function enemyHeavyKind(kind) {
     return kind === 'golem' || kind === 'lich' ||
-      kind === 'goblin_warlord' || kind === 'elder_treant' || kind === 'wolf_matriarch';
+      kind === 'goblin_warlord' || kind === 'elder_treant' || kind === 'wolf_matriarch' ||
+      kind === 'dread_archon' || kind === 'obsidian_behemoth' || kind === 'abyssal_sovereign';
   }
 
   function composeTRS(target, px, py, pz, rx, ry, rz, sx, sy, sz) {
@@ -13191,9 +13201,13 @@
   // flinch), deadT (Death collapse), and the gait clock (Idle/Walk blend).
   const ENEMY_GLB_KINDS = [
     'skeleton', 'zombie', 'goblin', 'spider', 'raider', 'wraith', 'cultist',
-    'golem', 'lich', 'goblin_warlord', 'elder_treant', 'wolf_matriarch'
+    'golem', 'lich', 'goblin_warlord', 'elder_treant', 'wolf_matriarch',
+    'dread_archon', 'obsidian_behemoth', 'abyssal_sovereign'
   ];
-  const ENEMY_GLB_MAX = { lich: 8, goblin_warlord: 8, elder_treant: 8, wolf_matriarch: 8 };
+  const ENEMY_GLB_MAX = {
+    lich: 8, goblin_warlord: 8, elder_treant: 8, wolf_matriarch: 8,
+    dread_archon: 4, obsidian_behemoth: 4, abyssal_sovereign: 4
+  };
   const ENEMY_GLB_DEFAULT_MAX = 48;
 
   function enemyGlbId(kind) {
@@ -13549,6 +13563,9 @@
     'enemies/goblin_warlord': 'enemies/goblin_warlord.glb',
     'enemies/elder_treant': 'enemies/elder_treant.glb',
     'enemies/wolf_matriarch': 'enemies/wolf_matriarch.glb',
+    'enemies/dread_archon': 'enemies/dread_archon.glb',
+    'enemies/obsidian_behemoth': 'enemies/obsidian_behemoth.glb',
+    'enemies/abyssal_sovereign': 'enemies/abyssal_sovereign.glb',
     // Home-grown FX, loot silhouettes and gathering-node models
     // (tools/blender/rs_fx_models.py; fx/fx_atlas.png + fx/fx_normal.png).
     // Merged with keepOrigin so authored FX origins (0,0,0) and grounded loot stay in place.
@@ -16320,12 +16337,16 @@
     }
     const trimMat = grig.trimMat;
     if (trimMat) {
-      const pulse = 0.72 + 0.28 * Math.sin(time * 2.6 + phase * 1.4);
+      const bPhase = (e.bossPhase || 1);
+      const pulseFreq = bPhase >= 3 ? 6.2 : (bPhase >= 2 ? 4.2 : 2.6);
+      const pulse = 0.72 + 0.28 * Math.sin(time * pulseFreq + phase * 1.4);
       if (rank !== 'normal') {
-        hexToColor(e.rankColor || '#ffd166', _emCol);
+        const trimHex = (rank === 'boss' && def && def.fxColor) ? def.fxColor : (e.rankColor || '#ffd166');
+        hexToColor(trimHex, _emCol);
         trimMat.color.setRGB(_emCol.r * ff, _emCol.g * ff, _emCol.b * ff);
         trimMat.emissive.copy(_emCol);
-        trimMat.emissiveIntensity = dead ? 0.06 : (0.30 + 0.24 * pulse + flash * 0.9);
+        const phaseBoost = bPhase >= 3 ? 0.48 : (bPhase >= 2 ? 0.24 : 0);
+        trimMat.emissiveIntensity = dead ? 0.06 : (0.30 + phaseBoost + 0.28 * pulse + flash * 0.9);
       } else {
         trimMat.color.setRGB(ff, ff, ff);
         trimMat.emissive.setRGB(0, 0, 0);
@@ -16358,9 +16379,14 @@
       const ar = Math.max(12, (((entry && entry.rig && entry.rig.auraR) || baseRig.auraR || 30)) * ENEMY_SCALE * s);
       const pulse = 0.6 + 0.4 * Math.sin(time * 2.6 + phase * 1.4);
       if (rank === 'boss') {
-        this.pushRing(e.x, h + 1.5, e.y, ar * 1.04, auraCol, 0.55 + 0.25 * pulse, time * 0.25);
-        this.pushThinRing(e.x, h + 1.9, e.y, ar * 1.24, auraCol, 0.44 + 0.20 * pulse, -time * 0.35);
-        this.pushGlow(e.x, h + 1.2, e.y, ar * 1.7, auraCol, 0.18 + 0.08 * pulse);
+        const bPhase = e.bossPhase || 1;
+        const pBoost = bPhase >= 3 ? 1.35 : (bPhase >= 2 ? 1.18 : 1.0);
+        this.pushRing(e.x, h + 1.5, e.y, ar * 1.04 * pBoost, auraCol, (0.55 + 0.25 * pulse) * pBoost, time * (0.25 * pBoost));
+        this.pushThinRing(e.x, h + 1.9, e.y, ar * 1.24 * pBoost, auraCol, (0.44 + 0.20 * pulse) * pBoost, -time * (0.35 * pBoost));
+        if (bPhase >= 2) {
+          this.pushThinRing(e.x, h + 2.3, e.y, ar * (bPhase >= 3 ? 1.52 : 1.38), auraCol, 0.58 + 0.28 * pulse, time * 0.65);
+        }
+        this.pushGlow(e.x, h + 1.2, e.y, ar * 1.7 * pBoost, auraCol, (0.18 + 0.08 * pulse) * pBoost);
       } else if (rank === 'champion') {
         this.pushThinRing(e.x, h + 1.7, e.y, ar * 1.04, auraCol, 0.58 + 0.28 * pulse, time * 0.4);
         this.pushGlow(e.x, h + 1.2, e.y, ar * 1.1, auraCol, 0.09 + 0.05 * pulse);
@@ -17481,8 +17507,9 @@
   Scene3D.prototype._applyEnvironment = function (mode, opts, time) {
     if (mode !== 'raid' || !this.scene || (this.world && this.world.isDungeon)) return;
     if (!RS.WorldLife || !RS.WorldLife.getEnvironment) return;
-    const env = RS.WorldLife.getEnvironment();
+    let env = RS.WorldLife.getEnvironment();
     if (!env) return;
+    if (RS.Wilderness && RS.Wilderness.modifyEnvironment) env = RS.Wilderness.modifyEnvironment(env);
     if (this.scene.background && this.scene.background.setHex) this.scene.background.setHex(env.skyHex);
     if (this.scene.fog) {
       if (this.scene.fog.color && this.scene.fog.color.setHex) this.scene.fog.color.setHex(env.fogHex);
@@ -17971,6 +17998,7 @@
       for (let i = 0; i < lairs.length; i++) this._pushLair(lairs[i], t);
       const dzones = world.dangerZones || [];
       for (let i = 0; i < dzones.length; i++) this._pushHotZone(dzones[i], t, i);
+    if (mode !== 'title' && RS.Bosses && RS.Bosses.draw3D) RS.Bosses.draw3D(this, opts && opts.combat, t, stepDt);
       this._flushFx();
       return;
     }

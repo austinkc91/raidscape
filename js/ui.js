@@ -1129,7 +1129,9 @@
     el.resultSub.textContent = extracted
       ? 'You held the circle in ' + (regionName || 'the ruins') + modNote + ' and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
       : (killed
-        ? 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'
+        ? (summary && summary.wildernessDeath
+            ? '☠ Slain in Wilderness Lvl ' + summary.wildernessLevel + '. All ' + val + ' in carried and equipped gear dropped in a world loot pile — AI raiders may plunder it before you return!'
+            : 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.')
         : 'The raid clock ran out in ' + (regionName || 'the ruins') + modNote + ' before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
     const st = saveData.stats;
@@ -1175,7 +1177,7 @@
           eh += '<div class="re-group"><div class="re-head"><span>NEW DISCOVERIES</span><span>' + discs.length + ' unlocked</span></div><div class="re-list">';
           for (let i = 0; i < discs.length; i++) {
             const d = discs[i];
-            const tag = d.waystone ? ('WAYSTONE: ' + d.waystone) : ('+' + d.xp + ' XP' + (d.coins ? ' · +' + d.coins + ' gp' : ''));
+            const tag = d.spawnUnlock ? ('SPAWN UNLOCKED: ' + d.spawnUnlock) : (d.waystone ? ('WAYSTONE: ' + d.waystone) : ('+' + d.xp + ' XP' + (d.coins ? ' · +' + d.coins + ' gp' : '')));
             eh += '<div class="re-row done">' +
               '<span class="re-check">★</span>' +
               '<span class="re-name">' + escHtml(d.name) + '</span>' +
@@ -1792,8 +1794,11 @@
 
     // extraction portals: emerald rings when open, gold when the active
     // extraction, and dashed amber seals with a padlock when still locked.
+    // Undiscovered portals stay hidden under the fog until found in-world.
+    const mmRegId = (world && world.region && world.region.id) || 'isle';
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
+      if (RS.SpawnUnlocks && !z.inside && raid.activeZone !== z && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
       const px = x0 + z.x * s, py = y0 + z.y * s;
       const active = raid.activeZone === z;
       const open = z.open !== false;
@@ -1845,6 +1850,20 @@
         if (e.isRivalRaider) continue; // rival raiders render with distinct diamond markers
         if (e.lair) continue; // lair bosses read through their crown marker below
         const px = x0 + e.x * s, py = y0 + e.y * s;
+        if (e.isSuperunique && e._rareDiscovered) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 5 + i);
+          c.save();
+          c.translate(px, py);
+          c.rotate(Math.PI / 4);
+          c.fillStyle = e.rankColor || '#ffd859';
+          const ds = 3.2 + 0.8 * pulse;
+          c.fillRect(-ds, -ds, ds * 2, ds * 2);
+          c.strokeStyle = '#1b140c';
+          c.lineWidth = 1;
+          c.strokeRect(-ds, -ds, ds * 2, ds * 2);
+          c.restore();
+          continue;
+        }
         const alerted = e.state === 'combat';
         const champion = e.rank === 'elite' || e.rank === 'champion' || e.rank === 'boss';
         if (alerted) {
@@ -2130,6 +2149,7 @@
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
           if (z.open === false) continue;
+          if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
           const d = Math.hypot(z.x - player.x, z.y - player.y);
           if (d < bestD) { bestD = d; bestZ = z; }
         }
@@ -2217,14 +2237,18 @@
       : '';
     const key = info.name + '|' + info.rank + '|' + hpStr + '|' + info.rankColor + '|' + affixTag;
     const phaseKey = info.boss && info.bossMaxPhases > 1 ? ('|p' + info.bossPhase) : '';
-    const fullKey = key + phaseKey;
+    const enrKey = info.enraged ? '|ENR' : (info.enrageLeft !== null && info.enrageLeft !== undefined ? ('|e' + info.enrageLeft) : '');
+    const castKey = info.castLabel ? ('|c' + info.castLabel) : '';
+    const fullKey = key + phaseKey + enrKey + castKey;
     if (fullKey === cache.targetKey) return;
     cache.targetKey = fullKey;
     el.targetBar.classList.remove('hidden');
     el.tbName.textContent = info.name;
     const phaseLabel = (info.boss && info.bossMaxPhases > 1) ? (' · P' + info.bossPhase + '/' + info.bossMaxPhases) : '';
+    const enrLabel = info.enraged ? ' · ENRAGED' : (info.enrageLeft !== null && info.enrageLeft !== undefined ? (' · ' + info.enrageLeft + 's') : '');
+    const castTag = info.castLabel ? (' · ' + info.castLabel) : '';
     const baseRank = info.rankLabel ? info.rankLabel.toUpperCase() : '';
-    const rText = [baseRank, affixTag].filter(Boolean).join(' · ') + phaseLabel;
+    const rText = [baseRank, affixTag].filter(Boolean).join(' · ') + phaseLabel + enrLabel + castTag;
     el.tbRank.textContent = rText;
     el.tbRank.style.display = rText ? '' : 'none';
     el.tbHp.textContent = hpStr;
@@ -2234,6 +2258,8 @@
     el.targetBar.classList.toggle('boss', !!info.boss);
     el.targetBar.classList.toggle('elite', info.rank === 'elite' || info.rank === 'champion');
     el.targetBar.classList.toggle('affix', !!info.affixTitle);
+    el.targetBar.classList.toggle('enraged', !!info.enraged);
+    el.targetBar.classList.toggle('superunique', !!info.isSuperunique);
   }
 
   // ------------------------------------------------------------ spells
@@ -2648,10 +2674,12 @@
       // Nearest open extraction line under the timer. Sealed late portals are
       // excluded; when no open portal exists fall back to the closest sealed one
       // and show its unlock countdown instead of a distance.
+      const hudRegId = (world && world.region && world.region.id) || 'isle';
       let nearest = null, nearestD = Infinity;
       let sealed = null, sealedD = Infinity;
       for (let i = 0; i < raid.zones.length; i++) {
         const z = raid.zones[i];
+        if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, hudRegId)) continue;
         const d = Math.hypot(z.x - player.x, z.y - player.y);
         if (z.open !== false) {
           if (d < nearestD) { nearestD = d; nearest = z; }
@@ -2668,8 +2696,8 @@
         zoneText = sealed.code + ' ' + sealed.name + ' (LOCKED)';
         zoneDist = 'OPENS ' + U.fmtTime(remain);
       } else {
-        zoneText = '';
-        zoneDist = '—';
+        zoneText = 'FIND EXTRACTION';
+        zoneDist = 'EXPLORE';
       }
       zoneMode = az ? 'zone' : 'nearest';
     }
@@ -2753,9 +2781,11 @@
       const showPtr = !world.isDungeon && !extractingNow && (packFrac >= 0.65 || packVal >= 450 || doneObjs > 0 || raid.timeLeft <= 90);
       let nearGate = null, nearGateD = Infinity;
       if (showPtr) {
+        const ptrRegId = (world && world.region && world.region.id) || 'isle';
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
           if (z.open === false) continue;
+          if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, ptrRegId)) continue;
           const d = Math.hypot(z.x - player.x, z.y - player.y);
           if (d < nearGateD) { nearGateD = d; nearGate = z; }
         }
