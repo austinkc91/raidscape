@@ -1668,8 +1668,10 @@
     c.arc(MM_SIZE / 2, MM_SIZE / 2, MM_SIZE / 2, 0, TAU);
     c.clip();
 
-    // base terrain map (160x160, aspect-fit inside the square with offsets)
-    c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
+    // base terrain map (parchment cartography for overworld, chamber plan for dungeons)
+    const drewCartoMm = !world.isDungeon && RS.MapCartography && RS.MapCartography.drawMinimapBase
+      ? RS.MapCartography.drawMinimapBase(c, world, MM_SIZE, x0, y0, s) : false;
+    if (!drewCartoMm) c.drawImage(world.minimap, 0, 0, MM_SIZE, MM_SIZE);
 
     // Interior dungeons use their chamber plan instead of the overworld
     // gradient rings, zones and biome labels.
@@ -2226,6 +2228,8 @@
     c.restore();
 
     c.restore();
+
+    if (RS.MapCartography && RS.MapCartography.drawMinimapBezel) RS.MapCartography.drawMinimapBezel(c, MM_SIZE);
 
     // minimap rim tinted by the player's current danger tier so the danger of
     // the area you're standing in reads clearly even on small phone maps.
