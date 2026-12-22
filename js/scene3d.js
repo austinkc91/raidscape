@@ -9270,6 +9270,28 @@
     }
   }
 
+  // Any tree key that has fade entries but no ghost mesh yet (willow, yew,
+  // magic, wild dead trees, or any tree key added later) gets one on demand,
+  // built from the same resolved geometry/material as its prop chunk.
+  function ensureTreeFadeMesh(s3d, key) {
+    if (!s3d._fadeMeshes) return null;
+    let fm = s3d._fadeMeshes[key];
+    if (fm) return fm;
+    const res = s3d._resolvePropAsset(key);
+    if (!res || !res.geo) return null;
+    fm = new THREE.InstancedMesh(res.geo, res.fadeMaterial || s3d._fadeMat || makeSwayMat(true), FADE_CAP);
+    fm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    fm.frustumCulled = false;
+    fm.castShadow = true;
+    fm.receiveShadow = false;
+    fm.count = 0;
+    fm.renderOrder = 5;
+    fm.matrixAutoUpdate = false;
+    s3d.propGroup.add(fm);
+    s3d._fadeMeshes[key] = fm;
+    return fm;
+  }
+
   // ---- 3D undergrowth scatter ---------------------------------------------
   // Grass tufts, wildflowers, ferns, bushes, reeds, mushrooms, pebbles and
   // Silverwater shore rocks are generated deterministically per grid cell and
@@ -15732,6 +15754,9 @@
 
     const frame = this._fadeFrame;
     for (const k in frame) frame[k].length = 0;
+    // Harvest trees (willow/yew/magic woodcutting nodes) are dynamic instances
+    // rewritten every frame by _updateContainers, so restore last frame's
+    // hidden ones before anything else touches them.
 
     const entries = this._treeEntries;
     if (player && entries.length && this._fadeMeshes) {
@@ -15767,6 +15792,8 @@
               const ddx = out.x - nx, ddy = out.y - ny;
               if (ddx * ddx + ddy * ddy >= rpx * rpx) continue;
               const key = e.geoKey;
+              // Never hide a tree unless a translucent ghost copy can replace it.
+              if (!ensureTreeFadeMesh(this, key)) continue;
               let list = frame[key];
               if (!list) list = frame[key] = [];
               if (list.length >= FADE_CAP) continue;
@@ -15794,6 +15821,172 @@
       fm.instanceMatrix.needsUpdate = true;
       if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
     }
+  };
+
+  // Harvest trees are instanced in dyn.nodes and never registered in
+  // _treeEntries. Record the tree-like ones each frame (called after
+  // _updateContainers has written their transforms) so the next frame's
+  // _updateTreeFade can test and ghost them like ordinary trees.
+  Scene3D.prototype._recordNodeTrees = function (nodes) {
+    if (!this._nodeTrees) this._nodeTrees = [];
+    const out = this._nodeTrees;
+    out.length = 0;
+    if (!nodes || !this.dyn || !this.dyn.nodes) return;
+    const indoor = !!(this.world && this.world.isDungeon);
+    const counts = {};
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n || n.state === 'depleted') continue;
+      const type = n.type;
+      const tier = n.nodeTier || 1;
+      const seed = n.seed || 0;
+      let meshKey = type;
+      let baseScale = 1.0;
+      if (type === 'ore') {
+        meshKey = tier >= 3 ? 'ore_runite' : (tier === 2 ? 'ore_mithril' : 'ore');
+      } else if (type === 'wood') {
+        if (tier >= 4 || (tier === 3 && (seed % 5 === 0))) { meshKey = 'wood_magic'; baseScale = 0.25; }
+        else if (tier === 3) { meshKey = 'wood_yew'; baseScale = 0.25; }
+        else if (tier === 2) { meshKey = 'wood_willow'; baseScale = 0.27; }
+      }
+      const mesh = this.dyn.nodes[meshKey] || this.dyn.nodes[type] || this.dyn.nodes.scrap;
+      if (!mesh) continue;
+      const idx = counts[meshKey] || 0;
+      if (idx >= mesh.instanceMatrix.count) continue;
+      counts[meshKey] = idx + 1;
+      if (type !== 'wood') continue;
+      const fadeKey = meshKey === 'wood' ? 'props/tree-oak' : 'props/' + meshKey.replace('wood_', 'tree-');
+      const spec = PROP_MODELS[fadeKey];
+      const geo = mesh.geometry;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const gh = bb.max.y - bb.min.y;
+      const halfXZ = ((bb.max.x - bb.min.x) + (bb.max.z - bb.min.z)) / 4;
+      const cf = spec && spec.canopy ? spec.canopy : { y: 0.62, r: 0.95 };
+      const t = this._time || 0;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.0 + seed * 0.002);
+      const pop = Math.max(0, Math.min(1, n.popT || 0));
+      const sc = baseScale * (1 + 0.04 * pulse + 0.12 * pop);
+      const ry = seed * 0.001 + (baseScale < 0.5 ? 0.015 : 0.06) * Math.sin(t * 0.9 + seed * 0.001);
+      out.push({
+        mesh: mesh, idx: idx, geoKey: fadeKey, node: true,
+        x: n.x, z: n.y, h: indoor ? 0 : this.meshHeightRaw(n.x, n.y), ry: ry, s: sc,
+        r: 1, g: 1, b: 1,
+        canopyY: cf.y * gh, canopyR: cf.r * halfXZ
+      });
+    }
+  };
+
+  Scene3D.prototype._applyNodeTreeFade = function (player) {
+    const frame = {};
+    const list0 = this._nodeTrees;
+    if (!player || !list0 || !list0.length) return;
+    const p = this.playerScreen(player);
+    if (!p.ok) return;
+    const px = p.x;
+    const pHeight = Math.abs(p.feetY - p.headY);
+    const centerY = (p.headY + p.feetY) * 0.5;
+    const halfH = pHeight * 0.5 + 6;
+    const halfW = pHeight * 0.22 + 8;
+    for (let i = 0; i < list0.length; i++) {
+      const e = list0[i];
+      if (Math.abs(e.x - player.x) > 900 || Math.abs(e.z - player.y) > 1300) continue;
+      if (e.z <= player.y - 2) continue;
+      const sCanopy = e.canopyR * e.s;
+      const offY = e.canopyY * e.s;
+      const out = this._projectWorld(e.x, e.h + offY, e.z, this._fadeOut);
+      if (!out.ok) continue;
+      const out2 = this._projectWorld(e.x + sCanopy, e.h + offY, e.z, this._fadeOut2);
+      if (!out2.ok) continue;
+      const rpx = Math.abs(out2.x - out.x);
+      const nx = clamp(out.x, px - halfW, px + halfW);
+      const ny = clamp(out.y, centerY - halfH, centerY + halfH);
+      const ddx = out.x - nx, ddy = out.y - ny;
+      if (ddx * ddx + ddy * ddy >= rpx * rpx) continue;
+      if (!ensureTreeFadeMesh(this, e.geoKey)) continue;
+      let list = frame[e.geoKey];
+      if (!list) list = frame[e.geoKey] = [];
+      if (list.length >= FADE_CAP) continue;
+      instMat(e.mesh, e.idx, e.x, e.h, e.z, 0, e.ry, 0, 0, 0, 0);
+      e.mesh.instanceMatrix.needsUpdate = true;
+      list.push(e);
+    }
+    for (const key in frame) {
+      const fm = this._fadeMeshes[key];
+      const list = frame[key];
+      if (!fm || !list.length) continue;
+      let n = fm.count;
+      for (let i = 0; i < list.length && n < FADE_CAP; i++, n++) {
+        const e = list[i];
+        instMat(fm, n, e.x, e.h, e.z, 0, e.ry, 0, e.s, e.s, e.s);
+        _col.setRGB(e.r, e.g, e.b);
+        fm.setColorAt(n, _col);
+      }
+      fm.count = n;
+      fm.instanceMatrix.needsUpdate = true;
+      if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
+    }
+  };
+
+  // Player see-through pass: after the main render, draw the player (and mount)
+  // once more with reversed depth so only the parts hidden behind trees,
+  // buildings, walls, rocks or any other object show, as a bright tinted
+  // silhouette. Visible parts keep their normal look.
+  Scene3D.prototype._renderPlayerSilhouette = function (mode) {
+    const rig = this.playerRig;
+    if (mode === 'title' || !rig || !rig.root || !rig.root.visible) return;
+    const r = this.renderer;
+    if (!this._silScene) {
+      this._silScene = new THREE.Scene();
+      this._silMat = new THREE.MeshBasicMaterial({
+        color: 0xfff1b0, transparent: true, opacity: 0.85,
+        depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false,
+        toneMapped: false
+      });
+      this._silCache = [];
+    }
+    const sil = this._silScene;
+    const mat = this._silMat;
+    const cache = this._silCache;
+    let n = 0;
+    const roots = [rig.root];
+    if (this._mountGroup && this._mountGroup.visible) roots.push(this._mountGroup);
+    for (let ri = 0; ri < roots.length; ri++) {
+      roots[ri].updateMatrixWorld(true);
+      roots[ri].traverse(function (o) {
+        if (!(o.isMesh || o.isSkinnedMesh) || !o.geometry || o.isInstancedMesh) return;
+        for (let q = o; q; q = q.parent) if (!q.visible) return;
+        let c = cache[n];
+        if (!c || !!c.mesh.isSkinnedMesh !== !!o.isSkinnedMesh) {
+          if (c) sil.remove(c.mesh);
+          const mesh = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat) : new THREE.Mesh(o.geometry, mat);
+          mesh.matrixAutoUpdate = false;
+          mesh.frustumCulled = false;
+          mesh.renderOrder = 20;
+          sil.add(mesh);
+          c = cache[n] = { mesh: mesh };
+        }
+        const m = c.mesh;
+        m.geometry = o.geometry;
+        if (o.isSkinnedMesh) {
+          m.skeleton = o.skeleton;
+          m.bindMatrix.copy(o.bindMatrix);
+          m.bindMatrixInverse.copy(o.bindMatrixInverse);
+        }
+        m.matrixWorld.copy(o.matrixWorld);
+        m.visible = true;
+        n++;
+      });
+    }
+    for (let i = n; i < cache.length; i++) cache[i].mesh.visible = false;
+    if (!n) return;
+    const bg = this.scene.background;
+    const ac = r.autoClear;
+    this.scene.background = null;
+    r.autoClear = false;
+    r.render(sil, this.camera);
+    r.autoClear = ac;
+    this.scene.background = bg;
   };
 
   Scene3D.prototype._buildFireList = function (world) {
@@ -17807,6 +18000,7 @@
       }
     }
     this._nodeCounts = nodeCounts;
+    this._recordNodeTrees(nodes);
     if (this.lootItems) {
       for (const key in this.lootItems) {
         const m = this.lootItems[key];
@@ -19790,11 +19984,14 @@
       this._updateEffects('raid', opts, time, dt);
     }
     if (RS.Followers && RS.Followers.sync3D) RS.Followers.sync3D(this, opts);
+    // Harvest-tree fade runs after _updateContainers rewrote the node instances.
+    this._applyNodeTreeFade(mode === 'raid' ? opts.player : null);
     this._updateSmoke(dt, time);
     this._updateShatter(dt);
     this._updateFxParticles(dt, time);
     this._updateAmbientMotes(mode, opts, time, dt);
     this.renderer.render(this.scene, this.camera);
+    this._renderPlayerSilhouette(mode);
   };
 
   RS.Scene3D = new Scene3D();
