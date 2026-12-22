@@ -922,7 +922,11 @@
     }
 
     // 4. OSRS-Style Chat/Scroll Level-Up Message Box (bottom-center above action bar)
-    if (osrsMsg) {
+    // The DOM #levelup-banner already shows this same sentence; drawing the
+    // canvas box as well duplicated it across the spell bar. Only fall back to
+    // the canvas box when the DOM banner is absent.
+    const domLevelBanner = typeof document !== 'undefined' ? document.getElementById('levelup-banner') : null;
+    if (osrsMsg && !domLevelBanner) {
       const m = osrsMsg;
       const alpha = m.t < 0.2 ? (m.t / 0.2) : (m.t > m.dur - 0.55 ? Math.max(0, (m.dur - m.t) / 0.55) : 1);
       const bw = compact ? Math.min(340, W - 36) : Math.min(460, W - 40);

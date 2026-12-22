@@ -593,6 +593,9 @@
 
   function showNextBanner(ctx) {
     if (!el.banner || !levelQueue.length) return;
+    // Sequential HUD notifications: hold the level-up until any discovery /
+    // region / world-event banner has finished its beat.
+    if (RS.UI && RS.UI.noticeFree && !RS.UI.noticeFree('levelup')) return;
     const ev = levelQueue.shift();
     const def = RS.SKILLS[ev.id];
     bannerActive = true;

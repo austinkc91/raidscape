@@ -16,6 +16,29 @@
   let hintNext = null;
   let hintQueue = [];
   let hintCurrent = null;
+
+  // ---- sequential HUD notification queue -------------------------------
+  // Discovery / region banners (#hint), world-event banners such as DROP
+  // POINT UNLOCKED (#world-event-banner) and skill level-up banners
+  // (#levelup-banner) share one slot: at most one is visible at a time.
+  // Each owner asks noticeFree(kind) before showing and holds its banner
+  // (without advancing its timer) until the slot is free.
+  const noticeDeferred = [];
+  function elShown(id) {
+    const e = document.getElementById(id);
+    return !!e && !e.classList.contains('hidden');
+  }
+  function hintBannerLive() {
+    // Any live hint banner (discovery, region, guide / tutorial tip) holds the
+    // single notification slot so banners never stack.
+    return !!(el.hint && hintVisible && hintTimer > 0 && !el.hint.classList.contains('hidden'));
+  }
+  function noticeFree(kind) {
+    if (kind !== 'hint' && hintBannerLive()) return false;
+    if (kind !== 'event' && elShown('world-event-banner')) return false;
+    if (kind !== 'levelup' && elShown('levelup-banner')) return false;
+    return true;
+  }
   let lastObstacleTime = 0;
   let lastMinimapDrawTime = -1;
   let touchLayout = null;
@@ -991,6 +1014,10 @@
   // cave discovery that follows the dungeon-entry hint).
   function showDiscovery(info, seconds, defer) {
     if (!el.hint || !info) return;
+    if (!noticeFree('hint')) {
+      noticeDeferred.push({ kind: 'discovery', info: info, seconds: seconds });
+      return;
+    }
     const entry = {
       html: discoveryBannerHtml(info),
       discover: true,
@@ -1019,6 +1046,10 @@
   // "You have discovered ..." with the icon and Agility XP reward.
   function showRegionBanner(b, thenText, thenSeconds, discover, thenEntry) {
     if (!el.hint || !b) return;
+    if (!noticeFree('hint')) {
+      noticeDeferred.push({ kind: 'region', args: [b, thenText, thenSeconds, discover, thenEntry] });
+      return;
+    }
     const tInfo = (RS.Biomes && RS.Biomes.tierInfo && b.tier) ? RS.Biomes.tierInfo(b.tier) : null;
     if (discover) {
       el.hint.innerHTML = discoveryBannerHtml({
@@ -1084,7 +1115,16 @@
     if (hintVisible) fadeHint();
   }
 
+  function flushNoticeDeferred() {
+    if (!noticeDeferred.length || !noticeFree('hint')) return;
+    if (hintVisible && hintTimer > 0) return;
+    const d = noticeDeferred.shift();
+    if (d.kind === 'discovery') showDiscovery(d.info, d.seconds, false);
+    else showRegionBanner.apply(null, d.args);
+  }
+
   function tick(dt) {
+    flushNoticeDeferred();
     if (hintTimer > 0) {
       hintTimer -= dt;
       if (hintTimer <= 0) {
@@ -3081,6 +3121,7 @@
       else hintQueue.push(entry);
     },
     tick,
+    noticeFree: noticeFree,
     updateTitleCareer,
     showResult,
     updateHud,
