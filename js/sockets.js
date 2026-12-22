@@ -1040,9 +1040,14 @@
       box = document.createElement('div');
       box.id = 'rs-detail-sockets';
       box.className = 'rs-detail-sockets hidden';
-      const actions = document.getElementById('detail-actions');
-      if (actions && actions.parentNode) actions.parentNode.insertBefore(box, actions);
-      else detailEl.appendChild(box);
+      // UI Fix #4: sockets / identify sit directly under the item header.
+      const head = detailEl.querySelector('.detail-head');
+      if (head && head.parentNode === detailEl) detailEl.insertBefore(box, head.nextSibling);
+      else {
+        const actions = document.getElementById('detail-actions');
+        if (actions && actions.parentNode) actions.parentNode.insertBefore(box, actions);
+        else detailEl.appendChild(box);
+      }
       box.addEventListener('click', function (e) {
         const b = e.target.closest('[data-sock-act]');
         if (!b || b.disabled) return;

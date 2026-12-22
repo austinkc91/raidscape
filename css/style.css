@@ -7536,3 +7536,224 @@ body.touch-ui .shop-cats .filter-chip{
   #base .stash-controls{padding-top:3px;padding-bottom:3px}
   #base .stash-salvage-bar{padding-top:2px;padding-bottom:2px}
 }
+
+/* =====================================================================
+   UI Fix #4: Craft / Enchant / Forge / Bestiary / item detail on iPhone landscape
+   ===================================================================== */
+
+/* Only the active Home Base tab's panel is shown below 1240px (Enchanting used to
+   leak under Loadout, Bank, Craft and Bestiary). */
+@media (max-width:1239px){
+  .base .base-panel{display:none !important}
+  .base:not([data-tab]) #panel-loadout,
+  .base[data-tab="loadout"] #panel-loadout,
+  .base[data-tab="stash"] #panel-stash,
+  .base[data-tab="craft"] #panel-craft,
+  .base[data-tab="skills"] #panel-skills,
+  .base[data-tab="enchant"] #panel-enchant,
+  .base[data-tab="bosses"] #panel-bosses,
+  .base[data-tab="bestiary"] #panel-bestiary,
+  .base[data-tab="log"] #panel-log,
+  .base[data-tab="market"] #panel-market,
+  .base[data-tab="followers"] #panel-followers{display:flex !important;grid-column:1 / -1}
+}
+
+/* Item detail: unmet requirement reads as a plain label, not a red action button. */
+#item-detail .detail-actions .btn-locked{
+  background:none;border:1px dashed rgba(214,160,120,.45);color:#f0c9a0;
+  box-shadow:none;cursor:default;font-weight:700;letter-spacing:.06em;
+}
+#item-detail .rs-detail-sockets{margin:8px 0 6px}
+
+.ench-lv.ench-lv-zero{opacity:.55;font-weight:700}
+
+@media (orientation: landscape) and (max-height: 500px){
+  /* ---- Craft: compact recipe rows (name + ingredients + CRAFT on one line) ---- */
+  #panel-craft > .panel-head{display:none}
+  #panel-craft .craft-head{padding:3px 10px;gap:2px}
+  #panel-craft .ch-multi{gap:5px}
+  #panel-craft .ch-pill{padding:2px 6px}
+  #panel-craft .ch-pill-ico{width:14px;height:14px}
+  #panel-craft .ch-bar{height:3px}
+  #panel-craft .ch-xp,#panel-craft .ch-next{display:none}
+  #panel-craft .craft-toolbar{padding:3px 10px;gap:6px;flex-wrap:nowrap}
+  #panel-craft .craft-stations{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #panel-craft .station-tab,
+  body.touch-ui #panel-craft .station-tab{min-height:26px;padding:4px 8px;font-size:9px}
+  #panel-craft .craft-ready-btn,
+  body.touch-ui #panel-craft .craft-ready-btn{min-height:26px;padding:4px 8px;font-size:8.5px;white-space:nowrap}
+  #panel-craft .craft-scroll{padding:3px 8px 6px}
+  #panel-craft .craft-list{gap:6px}
+  #panel-craft .recipe-cards{gap:4px;grid-template-columns:minmax(0,1fr)}
+  #panel-craft .rg-head{padding:2px 8px}
+
+  #panel-craft .recipe-card:not(.forge-card){
+    display:grid;
+    grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr) auto;
+    grid-template-areas:"head ings foot" "reason reason reason" "done done done";
+    align-items:center;column-gap:10px;row-gap:2px;
+    min-height:56px;padding:4px 8px 4px 10px;border-radius:7px;
+  }
+  #panel-craft .recipe-card:not(.forge-card) > .rc-head{grid-area:head;align-items:center;gap:7px}
+  #panel-craft .recipe-card:not(.forge-card) .rc-ico{width:34px;height:34px;padding:5px;flex:none}
+  #panel-craft .recipe-card:not(.forge-card) .rc-kicker{font-size:7px;letter-spacing:.1em}
+  #panel-craft .recipe-card:not(.forge-card) .rc-name{margin-top:1px;font-size:12px}
+  #panel-craft .recipe-card:not(.forge-card) .rc-val{font-size:9px;align-self:center}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-stats{display:none}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-reqs{grid-area:ings;margin:0;align-self:end}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-ings{
+    grid-area:ings;margin:0;padding:0;border-top:0;gap:3px;align-content:center;
+  }
+  #panel-craft .recipe-card:not(.forge-card):has(> .rc-reqs) > .rc-ings{align-self:start}
+  #panel-craft .recipe-card:not(.forge-card) .ing{padding:2px 5px 2px 3px;font-size:9px}
+  #panel-craft .recipe-card:not(.forge-card) .ing-ico{width:14px;height:14px}
+  #panel-craft .recipe-card:not(.forge-card) .ing-ico svg{width:13px;height:13px}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-foot{grid-area:foot;margin:0;gap:6px;justify-content:flex-end}
+  #panel-craft .recipe-card:not(.forge-card) .rc-xp{font-size:7.5px}
+  #panel-craft .recipe-card:not(.forge-card) .rc-btn,
+  body.touch-ui #panel-craft .recipe-card:not(.forge-card) .rc-btn{
+    min-height:36px;min-width:68px;padding:6px 12px;font-size:10px;
+  }
+  #panel-craft .recipe-card:not(.forge-card) .rc-btn-batch,
+  body.touch-ui #panel-craft .recipe-card:not(.forge-card) .rc-btn-batch{min-width:40px;padding:6px 7px}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-reason{grid-area:reason;margin:0;font-size:9px}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-done{grid-area:done;margin:0}
+
+  /* Craft toast sits at the top of the list area, never over a recipe name. */
+  #panel-craft .craft-toast{top:auto;bottom:6px;left:auto;right:8px;transform:none;padding:5px 10px 5px 7px;max-width:60%}
+  #panel-craft .craft-toast{animation:none}
+
+  /* ---- Forge: compact rows ---- */
+  #panel-craft .forge-card{
+    display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:8px;
+    min-height:56px;padding:4px 8px 4px 10px;border-radius:7px;
+  }
+  #panel-craft .forge-card > .rc-ico{width:36px;height:36px;padding:5px}
+  #panel-craft .forge-card .rc-body{min-width:0;display:flex;flex-direction:column;gap:3px}
+  #panel-craft .forge-card .rc-ings{margin:0;padding:0;border-top:0;gap:3px}
+  #panel-craft .forge-card .rc-chips.fc-deltas{flex-direction:row;flex-wrap:wrap;gap:2px 8px;margin-top:0}
+  #panel-craft .forge-card .rc-ing{display:inline-flex;align-items:center;gap:4px;padding:2px 5px 2px 3px;white-space:nowrap;font-size:9px}
+  #panel-craft .forge-card .rc-ing-ico{width:14px;height:14px;flex:none;display:inline-grid;place-items:center;overflow:hidden}
+  #panel-craft .forge-card .rc-ing-ico svg,#panel-craft .forge-card .rc-ing-ico img{width:100%;height:100%;display:block}
+  #panel-craft .forge-card .rc-act .rc-btn,
+  body.touch-ui #panel-craft .forge-card .rc-act .rc-btn{min-height:36px;padding:6px 12px;font-size:10px}
+
+  /* ---- Enchant altar: gear list left, altar card right ---- */
+  #panel-enchant .enchant-body{padding:5px 8px 6px;height:100%;box-sizing:border-box}
+  #panel-enchant .enchant-scroll{display:flex;flex-direction:column}
+  #panel-enchant .ench-altar-grid{
+    grid-template-columns:minmax(0,0.9fr) minmax(0,1.25fr);gap:8px;
+    align-items:stretch;flex:1 1 auto;min-height:0;height:100%;
+  }
+  #panel-enchant .ench-gear-list{max-height:none;min-height:0;overflow-y:auto;gap:4px;-webkit-overflow-scrolling:touch}
+  #panel-enchant .ench-gear-row{padding:4px 7px;gap:7px;min-height:36px}
+  #panel-enchant .ench-ico{width:24px;height:24px;flex-basis:24px}
+  #panel-enchant .ench-ico svg{width:21px;height:21px}
+  #panel-enchant .ench-info strong{font-size:11.5px}
+  #panel-enchant .ench-info span{font-size:9.5px}
+  #panel-enchant .ench-altar-card{
+    min-height:0;overflow-y:auto;padding:7px 9px 0;gap:5px;position:relative;
+  }
+  #panel-enchant .ench-card-ico{width:32px;height:32px}
+  #panel-enchant .ench-card-ico svg{width:22px;height:22px}
+  #panel-enchant .ench-card-title{font-size:13px}
+  #panel-enchant .ench-card-sub{font-size:10px}
+  #panel-enchant .ench-next-preview{font-size:10.5px;padding:3px 7px}
+  #panel-enchant .ench-odds-badge,#panel-enchant .ench-fail-note{font-size:10px;padding:2px 6px}
+  #panel-enchant .ench-cost-pill{font-size:10px;padding:2px 6px}
+  #panel-enchant .ench-go-btn,
+  body.touch-ui #panel-enchant .ench-go-btn{
+    position:sticky;bottom:0;margin-top:auto;flex:none;
+    min-height:36px;padding:6px 10px;font-size:11px;
+    box-shadow:0 -6px 10px rgba(22,19,15,.9);
+  }
+  #panel-enchant .ench-altar-card{padding-bottom:6px}
+
+  /* Blueprints & milestones: shorter cards so two rows fit. */
+  #panel-enchant .bp-intro{font-size:10px;margin-bottom:4px;line-height:1.25;
+    display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  #panel-enchant .bp-grid,#panel-enchant .ms-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:5px}
+  #panel-enchant .bp-card,#panel-enchant .ms-card{padding:5px 7px;gap:3px}
+  #panel-enchant .bp-ico{width:22px;height:22px;flex-basis:22px}
+  #panel-enchant .bp-ico svg{width:19px;height:19px}
+  #panel-enchant .bp-name{font-size:11px}
+  #panel-enchant .bp-stat{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #panel-enchant .bp-foot{font-size:9px}
+  #panel-enchant .bp-foot .mini-btn,body.touch-ui #panel-enchant .bp-foot .mini-btn{min-height:24px;padding:3px 8px}
+  #panel-enchant .ms-tiers{flex-direction:row;flex-wrap:wrap;gap:3px}
+  #panel-enchant .ms-tier{font-size:9px;padding:2px 4px;flex:1 1 100%}
+  #panel-enchant .ms-name{font-size:11.5px}
+  #panel-enchant .ms-claim-btn,body.touch-ui #panel-enchant .ms-claim-btn{min-height:26px;padding:3px 8px}
+
+  /* ---- Bestiary: slim alchemy line, one toolbar row ---- */
+  #panel-bestiary .bestiary-body{gap:5px;padding:5px 8px 8px}
+  #panel-bestiary .alch-banner{padding:2px 8px;gap:6px;border-radius:6px;flex-wrap:nowrap}
+  #panel-bestiary .alch-banner-ico{width:16px;height:16px}
+  #panel-bestiary .alch-banner-ico svg{width:16px;height:16px}
+  #panel-bestiary .alch-banner-info{display:flex;align-items:center;gap:8px;min-width:0}
+  #panel-bestiary .alch-banner-title{font-size:10px;flex-wrap:nowrap;white-space:nowrap}
+  #panel-bestiary .alch-banner-sub{display:none}
+  #panel-bestiary .alch-banner-nats{padding:1px 6px;display:flex;align-items:center;gap:4px}
+  #panel-bestiary .alch-banner-nats span{display:inline;font-size:8px}
+  #panel-bestiary .alch-banner-nats strong{font-size:11px}
+  #panel-bestiary .bst-toolbar{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}
+  #panel-bestiary .bst-search{min-width:110px;flex:1 1 120px;padding:4px 8px;font-size:11px}
+  #panel-bestiary .bst-mode-btn{padding:4px 8px;font-size:10px;white-space:nowrap}
+  #panel-bestiary .bst-filters{flex-wrap:nowrap;flex:none}
+  #panel-bestiary .bst-flt{padding:3px 7px;font-size:10px;white-space:nowrap}
+  #panel-bestiary .bst-mcard{padding:5px 8px;gap:2px}
+}
+
+
+@media (orientation: landscape) and (max-height: 500px){
+  /* Craft recipes: one full-width compact row each (overrides the 2-column landscape grid). */
+  #base #panel-craft .recipe-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-reqs{display:none}
+  #panel-craft .recipe-card:not(.forge-card) .rc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* Bestiary: mode tabs, search and filters share one row. */
+  #panel-bestiary .bestiary-body{display:flex;flex-flow:row wrap;align-items:center;gap:5px 6px}
+  #panel-bestiary .alch-banner{flex:1 0 100%}
+  #panel-bestiary .bst-toolbar{flex:0 1 auto;min-width:0}
+  #panel-bestiary .bst-filters{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  #panel-bestiary .bst-mgrid{flex:1 0 100%}
+
+  /* Milestones: the three tiers sit side by side so two rows of cards fit. */
+  #panel-enchant .ms-tiers{flex-direction:row;flex-wrap:nowrap;gap:3px}
+  #panel-enchant .ms-tier{flex:1 1 0;min-width:0;flex-direction:column;gap:1px;font-size:8.5px;line-height:1.2}
+}
+
+@media (orientation: landscape) and (max-height: 500px){
+  /* Forge: stat deltas and slot tag at label size, ingredients on the name row's right when space allows. */
+  #panel-craft .forge-card .fc-delta,#panel-craft .forge-card .fc-max-chip{font-size:10.5px;line-height:1.2}
+  #panel-craft .forge-card .fc-delta .fc-delta-lbl,#panel-craft .forge-card .fc-delta em{font-size:8.5px}
+  #panel-craft .forge-card .rc-cat{font-size:8px}
+  #panel-craft .forge-card .rc-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:2px}
+  #panel-craft .forge-card .rc-top{grid-column:1}
+  #panel-craft .forge-card .rc-chips.fc-deltas{grid-column:1}
+  #panel-craft .forge-card .rc-ings{grid-column:2;grid-row:1 / span 2;justify-content:flex-end;max-width:330px}
+  #panel-craft .forge-card{min-height:52px}
+
+  /* Milestones: tighter cards so two rows fit above the dock. */
+  #panel-enchant .ms-card{padding:4px 6px;gap:3px}
+  #panel-enchant .ms-head{gap:5px}
+  #panel-enchant .ms-ico{width:16px;height:16px}
+  #panel-enchant .ms-ico svg{width:14px;height:14px}
+  #panel-enchant .ms-tier{padding:1px 3px;font-size:8px;line-height:1.15}
+  #panel-enchant .ms-grid{gap:4px}
+  #panel-enchant .bp-intro{margin-bottom:3px}
+
+  /* Bestiary cards: slightly shorter so the second row is fully visible. */
+  #panel-bestiary .bst-mcard{padding:4px 7px;gap:1px}
+  #panel-bestiary .bst-mc-foot{margin-top:1px;padding-top:2px}
+  #panel-bestiary .bst-mgrid{gap:5px}
+}
+
+@media (orientation: landscape) and (max-height: 500px){
+  #panel-craft .craft-toast{top:31px;bottom:auto;right:10px;left:auto;transform:none;max-width:55%;padding:4px 10px 4px 6px}
+}
+
+/* Keep UI Fix #2's landscape Bank grid layout (the active-tab rule above would force flex). */
+@media (max-width:1239px) and (max-height:500px) and (orientation:landscape){
+  .base[data-tab="stash"] #panel-stash.stash-panel{display:grid !important}
+}
