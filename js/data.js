@@ -489,6 +489,32 @@
       x: 4400, y: 11700,
       desc: 'Deep in Reliquary Fen · the deepest hot pocket, full-depth camps and loot',
       hint: 'Risky start · HOT camps, champions and richer loot from the first step' },
+    // Discoverable Waystones: unlocked permanently when you first reach the location.
+    { id: 'ws_lumber', name: 'Lumber Village Waystone', short: 'Lumber Waystone', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'safe', zoneTier: 2,
+      x: 3500, y: 3260,
+      requiresDiscovery: 'village:lumber', unlockHint: 'Discover Lumber Village to unlock',
+      desc: 'Waystone outside Lumber Village · direct access to Oldwood Pines and the west lanes',
+      hint: 'Tier 2 Frontier waystone · fast start near Lumber Village & Oldwood' },
+    { id: 'ws_stilt', name: 'Stilt Village Waystone', short: 'Stilt Waystone', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'mid', zoneTier: 2,
+      x: 7660, y: 10800,
+      requiresDiscovery: 'village:stilt', unlockHint: 'Discover Stilt Village to unlock',
+      desc: 'Waystone by Stilt Village · quick push into Mirebog and the southern riverbanks',
+      hint: 'Tier 2–3 waystone · direct staging point for Stilt Village & Mirebog' },
+    { id: 'ws_lake', name: 'Silverwater Waystone', short: 'Silverwater', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'mid', zoneTier: 2,
+      x: 18500, y: 15180,
+      requiresDiscovery: 'landmark:shrine_lake', unlockHint: 'Discover Shrine of the Lake to unlock',
+      desc: 'Lakeshore waystone by Shrine of the Lake · fishing banks and southern gates close by',
+      hint: 'Tier 2 Frontier waystone · instant access to Silverwater Shore' },
+    { id: 'ws_frostpeak', name: 'Frostpeak Pass Waystone', short: 'Frostpeak Pass', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'hot', zoneTier: 3,
+      x: 18610, y: 1480,
+      requiresDiscovery: 'pass:frostpeak_pass', unlockHint: 'Discover Frostpeak Pass to unlock',
+      desc: 'Highland waystone at the Frostpeak Pass arch · straight into Tier 3 rune ore & Frostpeak Mine',
+      hint: 'Tier 3 Perilous waystone · high-tier ore, golems and Frostpeak Mine right ahead' },
+    { id: 'ws_mirebog', name: 'Mirebog Shrine Waystone', short: 'Mirebog Shrine', cat: 'waystone', catLabel: 'Waystone · discovered', tier: 'hot', zoneTier: 3,
+      x: 7920, y: 10360,
+      requiresDiscovery: 'landmark:shrine_marsh', unlockHint: 'Discover Shrine of the Marsh to unlock',
+      desc: 'Swamp waystone beside Shrine of the Marsh · deep herbs, cursed shrines and Tier 3 loot',
+      hint: 'Tier 3 Perilous waystone · rich swamp herbs and high-tier camps' },
   ];
 
   RS.SpawnPoints = {
@@ -507,6 +533,20 @@
         if (RS.SPAWN_POINTS[i].id === id) return true;
       }
       return false;
+    },
+    isUnlocked: function (spOrId) {
+      const sp = typeof spOrId === 'string' ? this.get(spOrId) : spOrId;
+      if (!sp || !sp.requiresDiscovery) return true;
+      if (RS.Save && RS.Save.isWaystoneUnlocked && RS.Save.isWaystoneUnlocked(sp.id)) return true;
+      if (RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(sp.requiresDiscovery)) return true;
+      return false;
+    },
+    forDiscovery: function (discKey) {
+      if (!discKey) return null;
+      for (let i = 0; i < RS.SPAWN_POINTS.length; i++) {
+        if (RS.SPAWN_POINTS[i].requiresDiscovery === discKey) return RS.SPAWN_POINTS[i];
+      }
+      return null;
     },
     // Resolve the risk at a drop point exactly as combat and loot do: gate
     // pockets and the Haven clearing are SAFE, hot territories are HOT.
@@ -598,6 +638,17 @@
       'props/town-fountain':      { r: 72 },
       'props/town-lamppost':      { r: 12 },
       'props/town-bench':         { hw: 52, hd: 21 },
+      'props/castle-keep':        { hw: 215, hd: 185 },
+      'props/castle-gatehouse':   { hw: 205, hd: 56 },
+      'props/harbor-lighthouse':  { r: 70 },
+      'props/harbor-warehouse':   { hw: 172, hd: 118 },
+      'props/docked-boat':        { hw: 108, hd: 34 },
+      'props/wizard-tower':       { r: 80 },
+      'props/grand-abbey':        { hw: 175, hd: 138 },
+      'props/harbor-pier':        { hw: 37, hd: 132 },
+      'props/stone-quay':         { hw: 340, hd: 46 },
+      'props/cloister-arch':      { hw: 80, hd: 22 },
+      'props/library-hall':       { hw: 134, hd: 100 },
     },
   };
 
@@ -665,6 +716,156 @@
       ],
       lamps: [
         { x: -180, y: -168 }, { x: 254, y: -215 }, { x: -235, y: 188 }, { x: 254, y: 221 },
+      ],
+    },
+    {
+      id: 'highstone', name: 'Highstone Keep', short: 'Highstone',
+      kicker: 'THE NORTHERN CITADEL', labelColor: '#ffcf6b', labelSide: 'above',
+      major: true,
+      desc: 'Walled highland citadel of battlements and banners — inner castle keep, grand gatehouse, cobbled market square, blacksmith row and guard barracks.',
+      theme: { roof: '#a84436', accent: '#f0b84c', banner: 'crown' },
+      x: 13300, y: 3150,
+      wallHalf: 820, wallHalfX: 820, wallHalfY: 820,
+      paving: { halfX: 520, halfY: 420, cornerR: 110, cell: 38 },
+      extraTowers: [
+        { x: -820, y: 0, corner: 'W' },
+        { x: 820,  y: 0, corner: 'E' },
+      ],
+      gates: [
+        { dir: 'south', cx: 0, half: 120, gatehouse: true },
+        { dir: 'north', cx: 0, half: 100 },
+      ],
+      fountain: { key: 'props/town-fountain', x: 0, y: 40 },
+      campfire: { x: 180, y: 185, scale: 0.4 },
+      buildings: [
+        { key: 'props/castle-keep',      x: 0,    y: -500, face: 'south', scale: 1.0 },
+        { key: 'props/town-smithy',      x: -560, y: -220, face: 'east' },
+        { key: 'props/town-smithy',      x: -560, y: 200,  face: 'east' },
+        { key: 'props/town-guardhouse',  x: 560,  y: -250, face: 'west' },
+        { key: 'props/town-guardhouse',  x: 560,  y: 170,  face: 'west' },
+        { key: 'props/town-inn-saw',     x: -440, y: 560,  face: 'north' },
+        { key: 'props/village-hut-red',  x: 440,  y: 560,  face: 'north' },
+        { key: 'props/village-hut-slate', x: -540, y: -565, face: 'south' },
+        { key: 'props/village-hut-red',  x: 540,  y: -565, face: 'south' },
+      ],
+      stalls: [
+        { key: 'props/town-stall-produce', x: -245, y: -95, face: 'east' },
+        { key: 'props/town-stall-goods',   x: -245, y: 95,  face: 'east' },
+        { key: 'props/town-stall-cloth',   x: 245,  y: -95, face: 'west' },
+        { key: 'props/town-stall-produce', x: 245,  y: 95,  face: 'west' },
+      ],
+      benches: [
+        { x: -120, y: 210, face: 'north' },
+        { x: 110,  y: 210, face: 'north' },
+        { x: -165, y: 40,  face: 'east' },
+        { x: 165,  y: 40,  face: 'west' },
+        { x: -130, y: -220, face: 'south' },
+        { x: 130,  y: -220, face: 'south' },
+      ],
+      lamps: [
+        { x: -350, y: -310 }, { x: 350, y: -310 },
+        { x: -350, y: 310 },  { x: 350, y: 310 },
+        { x: -155, y: -150 }, { x: 155, y: -150 },
+        { x: -155, y: 330 },  { x: 155, y: 330 },
+      ],
+      extras: [
+        { key: 'props/castle-gatehouse', x: 0, y: 820, face: 'south', scale: 1.0, gatehouse: true },
+      ],
+    },
+    {
+      id: 'silverwater', name: 'Port Silverwater', short: 'Silverwater',
+      kicker: 'THE HARBOR QUAY', labelColor: '#7be3ff', labelSide: 'above',
+      major: true,
+      desc: 'Bustling lakeside harbor town — stone quay walls, timber piers with moored boats, waterfront warehouses, fish market stalls and a tall stone lighthouse.',
+      theme: { roof: '#3d7d96', accent: '#6cd4f0', banner: 'anchor' },
+      x: 18400, y: 13180,
+      wallHalf: 640, wallHalfX: 640, wallHalfY: 520,
+      openSides: ['south'],
+      paving: { halfX: 440, halfY: 320, cornerR: 90, cell: 38 },
+      gates: [
+        { dir: 'north', cx: 0, half: 112 },
+      ],
+      fountain: { key: 'props/town-well', x: 0, y: -135 },
+      campfire: { x: 165, y: -115, scale: 0.38 },
+      buildings: [
+        { key: 'props/town-inn-fish',      x: -335, y: -255, face: 'south' },
+        { key: 'props/town-smithy',        x: 335,  y: -255, face: 'south' },
+        { key: 'props/harbor-warehouse',   x: -340, y: 270,  face: 'south', scale: 1.0 },
+        { key: 'props/harbor-warehouse',   x: 170,  y: 270,  face: 'south', scale: 1.0 },
+        { key: 'props/harbor-lighthouse',  x: 515,  y: 410,  face: 'south', scale: 1.0, beacon: true },
+        { key: 'props/village-hut-slate',  x: -455, y: 10,   face: 'east' },
+        { key: 'props/village-hut-thatch', x: 455,  y: -5,   face: 'west' },
+      ],
+      stalls: [
+        { key: 'props/town-stall-fish',  x: -155, y: 35, face: 'south' },
+        { key: 'props/town-stall-fish',  x: 0,    y: 35, face: 'south' },
+        { key: 'props/town-stall-goods', x: 155,  y: 35, face: 'south' },
+      ],
+      benches: [
+        { x: -130, y: -60, face: 'north' },
+        { x: 110,  y: -60, face: 'north' },
+        { x: -110, y: 165, face: 'south' },
+        { x: 110,  y: 165, face: 'south' },
+      ],
+      lamps: [
+        { x: -270, y: -130 }, { x: 270, y: -130 },
+        { x: -270, y: 140 },  { x: 270, y: 140 },
+        { x: -440, y: 465 },  { x: 350, y: 465 },
+      ],
+      extras: [
+        { key: 'props/stone-quay',  x: -315, y: 555, face: 'north', scale: 1.0, walkable: true },
+        { key: 'props/stone-quay',  x: 315,  y: 555, face: 'north', scale: 1.0, walkable: true },
+        { key: 'props/harbor-pier', x: -340, y: 745, face: 'south', scale: 1.0, fixedY: -39, harborPier: true, walkable: true },
+        { key: 'props/harbor-pier', x: 0,    y: 715, face: 'south', scale: 1.0, fixedY: -39, harborPier: true, walkable: true },
+        { key: 'props/harbor-pier', x: 340,  y: 705, face: 'south', scale: 1.0, fixedY: -39, harborPier: true, walkable: true },
+        { key: 'props/docked-boat', x: -195, y: 815, face: 'east',  scale: 1.0, fixedY: -30 },
+        { key: 'props/docked-boat', x: 170,  y: 795, face: 'west',  scale: 1.0, fixedY: -30 },
+        { key: 'props/docked-boat', x: 470,  y: 780, face: 'west',  scale: 1.0, fixedY: -30 },
+      ],
+    },
+    {
+      id: 'abbey', name: "Crossroads Abbey & Wizard's Enclave", short: 'Abbey',
+      kicker: 'THE ARCANE SANCTUM', labelColor: '#d4b3ff', labelSide: 'above',
+      major: true,
+      desc: 'Walled hilltop sanctuary and arcane enclave — grand abbey courtyard, cloister arches, study hall library, alchemy stalls and a towering stone wizard spire.',
+      theme: { roof: '#5a5f9e', accent: '#b794ff', banner: 'rune' },
+      x: 8450, y: 6620,
+      wallHalf: 740, wallHalfX: 740, wallHalfY: 740,
+      paving: { halfX: 460, halfY: 380, cornerR: 100, cell: 38 },
+      gates: [
+        { dir: 'south', cx: 0, half: 112 },
+      ],
+      fountain: { key: 'props/town-fountain', x: 0, y: 45 },
+      campfire: { x: -185, y: 120, scale: 0.38 },
+      buildings: [
+        { key: 'props/grand-abbey',        x: -145, y: -425, face: 'south', scale: 1.0 },
+        { key: 'props/wizard-tower',       x: 410,  y: -400, face: 'south', scale: 1.0, arcaneBeacon: true },
+        { key: 'props/library-hall',       x: -455, y: 115,  face: 'east',  scale: 1.0 },
+        { key: 'props/town-smithy',        x: 475,  y: 145,  face: 'west' },
+        { key: 'props/village-hut-slate',  x: -420, y: 465,  face: 'north' },
+        { key: 'props/village-hut-thatch', x: 425,  y: 465,  face: 'north' },
+      ],
+      stalls: [
+        { key: 'props/town-stall-cloth',   x: -185, y: 265, face: 'north' },
+        { key: 'props/town-stall-goods',   x: 0,    y: 265, face: 'north' },
+        { key: 'props/town-stall-produce', x: 185,  y: 265, face: 'north' },
+      ],
+      benches: [
+        { x: -140, y: -35, face: 'south' },
+        { x: 140,  y: -35, face: 'south' },
+        { x: -135, y: 145, face: 'north' },
+        { x: 135,  y: 145, face: 'north' },
+      ],
+      lamps: [
+        { x: -310, y: -230 }, { x: 255, y: -230 },
+        { x: -310, y: 295 },  { x: 310, y: 295 },
+        { x: -130, y: 495 },  { x: 130, y: 495 },
+      ],
+      extras: [
+        { key: 'props/cloister-arch', x: -255, y: -155, face: 'south', scale: 1.0, arch: true },
+        { key: 'props/cloister-arch', x: 25,   y: -155, face: 'south', scale: 1.0, arch: true },
+        { key: 'props/cloister-arch', x: 325,  y: -105, face: 'west',  scale: 1.0, arch: true },
+        { key: 'props/cloister-arch', x: 325,  y: 115,  face: 'west',  scale: 1.0, arch: true },
       ],
     },
   ];
@@ -1441,7 +1642,10 @@
       for (let i = 0; i < lairs.length; i++) addPad(lairs[i].x, lairs[i].y, (lairs[i].radius || 160) + 60, 320, 'lair', lairs[i].id);
       const towns = RS.VILLAGES || [];
       const townPadR = (RS.TOWN && RS.TOWN.padR) || 1000;
-      for (let i = 0; i < towns.length; i++) addPad(towns[i].x, towns[i].y, townPadR + 60, 400, 'town', towns[i].id);
+      for (let i = 0; i < towns.length; i++) {
+        const tH = Math.max(towns[i].wallHalfX || towns[i].wallHalf || 611, towns[i].wallHalfY || towns[i].wallHalf || 611);
+        addPad(towns[i].x, towns[i].y, Math.max(townPadR, tH + 420) + 60, 400, 'town', towns[i].id);
+      }
       const dgs = RS.DUNGEONS || [];
       for (let i = 0; i < dgs.length; i++) addPad(dgs[i].x, dgs[i].y, (dgs[i].clearR || 230) + 120, 320, 'dungeon', dgs[i].id);
       const lms = RS.LANDMARKS || [];

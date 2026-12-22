@@ -116,6 +116,7 @@
       lore: {},
       explored: {},
       discoveries: {},
+      unlockedWaystones: {},
       onboarding: freshOnboarding(),
       stash: cloneStarter(),
       loadout: starterLoadout(),
@@ -530,6 +531,18 @@
       }
     }
 
+    // Unlocked Waystone drop points (id -> true). Missing on older saves;
+    // safely initialized and backfilled from any already-discovered places.
+    const ws = raw.unlockedWaystones && typeof raw.unlockedWaystones === 'object' && !Array.isArray(raw.unlockedWaystones) ? raw.unlockedWaystones : null;
+    if (ws) {
+      const wkeys = Object.keys(ws);
+      for (let i = 0; i < wkeys.length; i++) {
+        const wk = wkeys[i];
+        if (typeof wk !== 'string' || !wk || wk.length >= 60) continue;
+        if (ws[wk]) out.unlockedWaystones[wk] = true;
+      }
+    }
+
     // First-time onboarding progress (v14). Saved so the guided first raid
     // never repeats a step the raider has already done, and never appears
     // again once the tutorial is finished. Legacy saves with prior
@@ -648,6 +661,26 @@
     const out = {};
     if (!data.discoveries) return out;
     for (const k in data.discoveries) if (data.discoveries[k]) out[k] = true;
+    return out;
+  }
+
+  function unlockWaystone(id) {
+    if (typeof id !== 'string' || !id || id.length >= 60) return false;
+    if (!data.unlockedWaystones) data.unlockedWaystones = {};
+    if (data.unlockedWaystones[id]) return false;
+    data.unlockedWaystones[id] = true;
+    save();
+    return true;
+  }
+
+  function isWaystoneUnlocked(id) {
+    return !!(data.unlockedWaystones && data.unlockedWaystones[id]);
+  }
+
+  function getUnlockedWaystones() {
+    const out = {};
+    if (!data.unlockedWaystones) return out;
+    for (const k in data.unlockedWaystones) if (data.unlockedWaystones[k]) out[k] = true;
     return out;
   }
 
@@ -1002,6 +1035,9 @@
     isDiscovered,
     discoveredCount,
     getDiscoveries,
+    unlockWaystone,
+    isWaystoneUnlocked,
+    getUnlockedWaystones,
     getExplored,
     setExplored,
     isOnboardingComplete,

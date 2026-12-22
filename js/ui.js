@@ -159,6 +159,41 @@
     el.hrName = document.getElementById('hr-name');
     el.hrSub = document.getElementById('hr-sub');
 
+    // 10f9: Live zone tier, bag value, extraction pointer & collapsible objective tracker.
+    el.hudZoneTier = document.getElementById('hud-zone-tier');
+    el.hudBagVal = document.getElementById('hud-bag-val');
+    el.hudExtractPtr = document.getElementById('hud-extract-ptr');
+    el.hepArrow = document.getElementById('hep-arrow');
+    el.hepGate = document.getElementById('hep-gate');
+    el.hepDist = document.getElementById('hep-dist');
+    el.hudObjectives = document.getElementById('hud-objectives');
+    el.hoToggle = document.getElementById('ho-toggle');
+    el.hoCount = document.getElementById('ho-count');
+    el.hoChev = document.getElementById('ho-chev');
+    el.hoList = document.getElementById('ho-list');
+    el.resultExpedition = document.getElementById('result-expedition');
+
+    if (el.hoToggle && el.hudObjectives) {
+      el.hoToggle.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const collapsed = el.hudObjectives.classList.toggle('collapsed');
+        el.hoToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        if (el.hoChev) el.hoChev.textContent = collapsed ? '▸' : '▾';
+      });
+    }
+    if (el.hoList) {
+      el.hoList.addEventListener('click', function (e) {
+        const row = e.target.closest('[data-obj-id]');
+        if (!row) return;
+        const g = window.__game;
+        if (g && g.raid) {
+          g.raid.pinnedObjectiveId = row.getAttribute('data-obj-id');
+          if (RS.Audio) RS.Audio.click();
+        }
+      });
+    }
+
     // Raid contract tracker panel.
     el.hudContract = document.getElementById('hud-contract');
     el.hcIco = document.getElementById('hc-ico');
@@ -809,6 +844,11 @@
     cache.contractKey = ''; cache.contractTitle = ''; cache.contractCount = '';
     cache.contractFrac = -1; cache.contractSub = ''; cache.contractDone = null;
     if (el.hudContract) el.hudContract.classList.add('hidden');
+    cache.zoneTierText = ''; cache.bagValText = ''; cache.bagValRich = null;
+    cache.extPtrShown = null; cache.extPtrAng = null; cache.extPtrGate = ''; cache.extPtrDist = '';
+    cache.objShown = null; cache.objCount = ''; cache.objListKey = '';
+    if (el.hudExtractPtr) el.hudExtractPtr.classList.add('hidden');
+    if (el.hudObjectives) el.hudObjectives.classList.add('hidden');
     for (let i = 0; i < spellBtns.length; i++) spellBtns[i].lastKey = '';
     closeItemMenu();
     if (el.hudStance && el.hudStanceVal) {
@@ -868,12 +908,21 @@
     const icon = (RS.Icons && info && info.icon) ? RS.Icons.svg(info.icon) : '';
     const name = escHtml(info && info.name ? info.name : '');
     const xp = info && info.xp ? Math.round(info.xp) : 0;
+    const coins = info && info.coins ? Math.round(info.coins) : 0;
+    const ws = info && info.waystone ? escHtml(info.waystone) : '';
+    const tierPill = (info && info.tierInfo)
+      ? '<span class="region-tier-pill" style="color:' + info.tierInfo.color + ';border-color:' + info.tierInfo.color + '">' + escHtml(info.tierInfo.label) + '</span>'
+      : '';
     return '<span class="disc-ico">' + icon + '</span>' +
       '<span class="disc-txt">' +
-        '<span class="disc-kicker">YOU HAVE DISCOVERED</span>' +
+        '<span class="disc-kicker">YOU HAVE DISCOVERED ' + tierPill + '</span>' +
         '<strong class="disc-name">' + name + '</strong>' +
+        (ws ? '<span class="disc-ws">WAYSTONE UNLOCKED: ' + ws + '</span>' : '') +
       '</span>' +
-      (xp ? '<span class="disc-xp">+' + xp + ' <em>AGILITY XP</em></span>' : '');
+      '<span class="disc-rewards">' +
+        (xp ? '<span class="disc-xp">+' + xp + ' <em>XP</em></span>' : '') +
+        (coins ? '<span class="disc-coins">+' + coins + ' <em>gp</em></span>' : '') +
+      '</span>';
   }
 
   function showQueuedHint(entry) {
@@ -936,14 +985,22 @@
   // "You have discovered ..." with the icon and Agility XP reward.
   function showRegionBanner(b, thenText, thenSeconds, discover, thenEntry) {
     if (!el.hint || !b) return;
+    const tInfo = (RS.Biomes && RS.Biomes.tierInfo && b.tier) ? RS.Biomes.tierInfo(b.tier) : null;
     if (discover) {
       el.hint.innerHTML = discoveryBannerHtml({
-        name: b.name, icon: discover.icon || 'disc_biome', xp: discover.xp, color: b.labelColor || '#ffe066'
+        name: b.name, icon: discover.icon || 'disc_biome', xp: discover.xp, coins: discover.coins,
+        waystone: discover.unlockedWaystone ? (discover.unlockedWaystone.short || discover.unlockedWaystone.name) : null,
+        tierInfo: tInfo, color: b.labelColor || '#ffe066'
       });
       el.hint.classList.add('discover');
       el.hint.style.setProperty('--dc', b.labelColor || '#ffe066');
     } else {
-      el.hint.textContent = b.name.toUpperCase() + ' — ' + String(b.kicker || '').toUpperCase();
+      const pill = tInfo
+        ? '<span class="region-tier-pill" style="color:' + tInfo.color + ';border-color:' + tInfo.color + '">' + escHtml(tInfo.label) + '</span> '
+        : '';
+      const sub = b.kicker ? ' — ' + escHtml(String(b.kicker).toUpperCase()) : '';
+      const note = tInfo ? '<span class="region-tier-note">' + escHtml(tInfo.rewardNote) + '</span>' : '';
+      el.hint.innerHTML = pill + '<strong>' + escHtml(b.name.toUpperCase()) + '</strong>' + sub + note;
       el.hint.classList.remove('discover');
       el.hint.style.removeProperty('--dc');
     }
@@ -1092,6 +1149,48 @@
         '<div class="stat-value ' + stats[i][2] + '">' + stats[i][1] + '</div></div>';
     }
     el.resultStats.innerHTML = html;
+
+    // 10f9: Objectives completed & new discoveries / waystones unlocked.
+    if (el.resultExpedition) {
+      const objs = (summary && summary.objectives) || [];
+      const discs = (summary && summary.discoveries) || [];
+      if (objs.length || discs.length) {
+        let eh = '';
+        if (objs.length) {
+          let doneN = 0;
+          for (let i = 0; i < objs.length; i++) if (objs[i].done) doneN++;
+          eh += '<div class="re-group"><div class="re-head"><span>RAID OBJECTIVES</span><span>' + doneN + '/' + objs.length + ' completed</span></div><div class="re-list">';
+          for (let i = 0; i < objs.length; i++) {
+            const o = objs[i];
+            const status = o.done ? (extracted ? 'CLAIMED' : 'DONE') : (o.progress + '/' + o.goal);
+            eh += '<div class="re-row' + (o.done ? ' done' : '') + '">' +
+              '<span class="re-check">' + (o.done ? '✓' : '○') + '</span>' +
+              '<span class="re-name">' + escHtml(o.title) + '</span>' +
+              '<span class="re-status">' + escHtml(status) + '</span>' +
+              '</div>';
+          }
+          eh += '</div></div>';
+        }
+        if (discs.length) {
+          eh += '<div class="re-group"><div class="re-head"><span>NEW DISCOVERIES</span><span>' + discs.length + ' unlocked</span></div><div class="re-list">';
+          for (let i = 0; i < discs.length; i++) {
+            const d = discs[i];
+            const tag = d.waystone ? ('WAYSTONE: ' + d.waystone) : ('+' + d.xp + ' XP' + (d.coins ? ' · +' + d.coins + ' gp' : ''));
+            eh += '<div class="re-row done">' +
+              '<span class="re-check">★</span>' +
+              '<span class="re-name">' + escHtml(d.name) + '</span>' +
+              '<span class="re-status">' + escHtml(tag) + '</span>' +
+              '</div>';
+          }
+          eh += '</div></div>';
+        }
+        el.resultExpedition.innerHTML = eh;
+        el.resultExpedition.classList.remove('hidden');
+      } else {
+        el.resultExpedition.innerHTML = '';
+        el.resultExpedition.classList.add('hidden');
+      }
+    }
 
     // Itemised loot gained / lost with values.
     if (el.resultLoot) {
@@ -1946,12 +2045,71 @@
     }
 
     // First-discovery markers: only places recorded in the save are drawn,
-    // above the fog veil so their icon and name read clearly. Undiscovered
-    // places are never drawn (they remain hidden under the fog / unmarked).
+    // above the fog veil so their icon and name read clearly.
     if (RS.Discovery && RS.Discovery.drawMinimapMarkers) {
       RS.Discovery.drawMinimapMarkers(c, x0, y0, s, world, {
         player: player, time: time, raid: raid, viewW: viewW, viewH: viewH,
       });
+    }
+
+    // 10f9: Active objective diamonds & world encounter pings on the minimap.
+    if (raid && raid.objectives && raid.objectives.length) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 5.2);
+      const activeObj = raid.getActiveObjective ? raid.getActiveObjective() : null;
+      for (let i = 0; i < raid.objectives.length; i++) {
+        const obj = raid.objectives[i];
+        if (!obj || obj.done || typeof obj.targetX !== 'number') continue;
+        const ox = x0 + obj.targetX * s, oy = y0 + obj.targetY * s;
+        const isPin = activeObj && activeObj.id === obj.id;
+        c.save();
+        c.fillStyle = isPin ? ('rgba(255, 209, 102, ' + (0.18 + 0.22 * pulse).toFixed(2) + ')') : 'rgba(255, 209, 102, 0.14)';
+        c.beginPath(); c.arc(ox, oy, isPin ? (7.2 + pulse * 2.4) : 5.4, 0, TAU); c.fill();
+        c.fillStyle = isPin ? '#ffe08a' : '#ffd166';
+        c.strokeStyle = '#1b1106';
+        c.lineWidth = 1.2;
+        const r = isPin ? 4.2 : 3.2;
+        c.beginPath();
+        c.moveTo(ox, oy - r); c.lineTo(ox + r, oy); c.lineTo(ox, oy + r); c.lineTo(ox - r, oy);
+        c.closePath(); c.fill(); c.stroke();
+        c.restore();
+      }
+    }
+    if (raid && raid.encounters && raid.encounters.length) {
+      for (let i = 0; i < raid.encounters.length; i++) {
+        const enc = raid.encounters[i];
+        if (!enc || enc.done || typeof enc.x !== 'number') continue;
+        const ex = x0 + enc.x * s, ey = y0 + enc.y * s;
+        c.save();
+        c.fillStyle = enc.kind === 'caravan' ? '#ffd166' : (enc.kind === 'shrine' ? '#d48cff' : '#ff7b54');
+        c.strokeStyle = '#140c04';
+        c.lineWidth = 1.0;
+        c.beginPath(); c.arc(ex, ey, 3.0, 0, TAU); c.fill(); c.stroke();
+        c.restore();
+      }
+    }
+    // Pulsing emerald highlight around nearest open extraction gate when ready to extract.
+    if (raid && lootSys && lootSys.inv && !world.isDungeon) {
+      const packFrac = lootSys.inv.slotsUsed() / Math.max(1, lootSys.inv.slots);
+      const packVal = lootSys.inv.carriedValue();
+      const readyExtract = packFrac >= 0.65 || packVal >= 450 || (raid.completedObjectivesCount && raid.completedObjectivesCount() > 0) || raid.timeLeft <= 90;
+      if (readyExtract) {
+        let bestZ = null, bestD = Infinity;
+        for (let i = 0; i < raid.zones.length; i++) {
+          const z = raid.zones[i];
+          if (z.open === false) continue;
+          const d = Math.hypot(z.x - player.x, z.y - player.y);
+          if (d < bestD) { bestD = d; bestZ = z; }
+        }
+        if (bestZ) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 5.0);
+          const gx = x0 + bestZ.x * s, gy = y0 + bestZ.y * s;
+          c.save();
+          c.strokeStyle = 'rgba(143, 228, 160, ' + (0.45 + 0.45 * pulse).toFixed(2) + ')';
+          c.lineWidth = 1.8;
+          c.beginPath(); c.arc(gx, gy, 7 + pulse * 4, 0, TAU); c.stroke();
+          c.restore();
+        }
+      }
     }
 
     // player arrow: soft ground glow, drop shadow, sunlit gold body and rim.
@@ -2507,6 +2665,115 @@
     // --- Inventory / pack ---
     updateInventory(lootSys);
 
+    // --- 10f9: Live zone tier badge, live bag loot value, extraction pointer & objective tracker ---
+    if (el.hudZoneTier && RS.Biomes && RS.Biomes.tierForPoint) {
+      const zt = RS.Biomes.tierForPoint(player.x, player.y, world);
+      const ztText = zt.short + ' ' + zt.name.toUpperCase();
+      if (ztText !== cache.zoneTierText) {
+        cache.zoneTierText = ztText;
+        el.hudZoneTier.textContent = ztText;
+        el.hudZoneTier.style.color = zt.color;
+        el.hudZoneTier.style.borderColor = zt.color;
+      }
+    }
+    if (el.hudBagVal && lootSys && lootSys.inv) {
+      const inv = lootSys.inv;
+      const bVal = inv.carriedValue();
+      const bUsed = inv.slotsUsed();
+      const bText = RS.Items.fmtValue(bVal) + ' · ' + bUsed + '/' + inv.slots;
+      const bRich = bVal >= 450 || (bUsed / Math.max(1, inv.slots)) >= 0.7;
+      if (bText !== cache.bagValText || bRich !== cache.bagValRich) {
+        cache.bagValText = bText;
+        cache.bagValRich = bRich;
+        el.hudBagVal.textContent = bText;
+        el.hudBagVal.classList.toggle('rich', bRich);
+      }
+    }
+    if (el.hudExtractPtr && lootSys && lootSys.inv) {
+      const inv = lootSys.inv;
+      const packFrac = inv.slotsUsed() / Math.max(1, inv.slots);
+      const packVal = inv.carriedValue();
+      const doneObjs = raid.completedObjectivesCount ? raid.completedObjectivesCount() : 0;
+      const showPtr = !world.isDungeon && !extractingNow && (packFrac >= 0.65 || packVal >= 450 || doneObjs > 0 || raid.timeLeft <= 90);
+      let nearGate = null, nearGateD = Infinity;
+      if (showPtr) {
+        for (let i = 0; i < raid.zones.length; i++) {
+          const z = raid.zones[i];
+          if (z.open === false) continue;
+          const d = Math.hypot(z.x - player.x, z.y - player.y);
+          if (d < nearGateD) { nearGateD = d; nearGate = z; }
+        }
+      }
+      if (showPtr && nearGate) {
+        if (cache.extPtrShown !== true) {
+          cache.extPtrShown = true;
+          el.hudExtractPtr.classList.remove('hidden');
+        }
+        const angDeg = Math.round(Math.atan2(nearGate.y - player.y, nearGate.x - player.x) * 180 / Math.PI);
+        if (angDeg !== cache.extPtrAng && el.hepArrow) {
+          cache.extPtrAng = angDeg;
+          el.hepArrow.style.transform = 'rotate(' + angDeg + 'deg)';
+        }
+        const gName = nearGate.name.toUpperCase();
+        if (gName !== cache.extPtrGate && el.hepGate) {
+          cache.extPtrGate = gName;
+          el.hepGate.textContent = gName;
+        }
+        const gDist = Math.max(0, Math.round((nearGateD - nearGate.radius) * CFG.metersPerPx)) + ' m';
+        if (gDist !== cache.extPtrDist && el.hepDist) {
+          cache.extPtrDist = gDist;
+          el.hepDist.textContent = gDist;
+        }
+      } else if (cache.extPtrShown !== false) {
+        cache.extPtrShown = false;
+        el.hudExtractPtr.classList.add('hidden');
+      }
+    }
+    if (el.hudObjectives && el.hoList) {
+      const objs = raid.objectives || [];
+      if (objs.length > 0) {
+        if (cache.objShown !== true) {
+          cache.objShown = true;
+          el.hudObjectives.classList.remove('hidden');
+        }
+        const doneN = raid.completedObjectivesCount ? raid.completedObjectivesCount() : 0;
+        const cntStr = doneN + '/' + objs.length;
+        if (cntStr !== cache.objCount && el.hoCount) {
+          cache.objCount = cntStr;
+          el.hoCount.textContent = cntStr;
+          el.hudObjectives.classList.toggle('all-done', doneN >= objs.length);
+        }
+        const activeObj = raid.getActiveObjective ? raid.getActiveObjective() : null;
+        const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+        let key = (activeObj ? activeObj.id : '') + '|';
+        let html = '';
+        for (let i = 0; i < objs.length; i++) {
+          const o = objs[i];
+          const dPx = (typeof o.targetX === 'number') ? Math.hypot(o.targetX - player.x, o.targetY - player.y) : 0;
+          const dM = Math.max(0, Math.round(dPx * CFG.metersPerPx));
+          const dBucket = Math.round(dM / 5) * 5;
+          const ang = (typeof o.targetX === 'number') ? Math.atan2(o.targetY - player.y, o.targetX - player.x) : 0;
+          const dirIdx = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+          const dirChar = dirs[dirIdx];
+          key += o.id + ':' + (o.done ? '1' : o.progress) + ':' + dBucket + ':' + dirIdx + ';';
+          const isPin = activeObj && activeObj.id === o.id;
+          const rightStr = o.done ? 'DONE' : ((o.goal > 1 ? (o.progress + '/' + o.goal + ' · ') : '') + dirChar + ' ' + dM + 'm');
+          html += '<button class="ho-row' + (o.done ? ' done' : '') + (isPin ? ' pinned' : '') + '" type="button" data-obj-id="' + escHtml(o.id) + '">' +
+            '<span class="ho-dot">' + (o.done ? '✓' : (isPin ? '◆' : '◇')) + '</span>' +
+            '<span class="ho-title">' + escHtml(o.short || o.title) + '</span>' +
+            '<span class="ho-meta">' + escHtml(rightStr) + '</span>' +
+          '</button>';
+        }
+        if (key !== cache.objListKey) {
+          cache.objListKey = key;
+          el.hoList.innerHTML = html;
+        }
+      } else if (cache.objShown !== false) {
+        cache.objShown = false;
+        el.hudObjectives.classList.add('hidden');
+      }
+    }
+
     // --- Container interaction prompt and touch buttons ---
     if (lootSys) {
       const searching = lootSys.search;
@@ -2557,7 +2824,8 @@
             if (isPortal) {
               if (near.portalKind === 'exit') text = 'LEAVE ' + (String(dungeonShort || 'THE DUNGEON').toUpperCase());
               else text = 'ENTER ' + near.name.toUpperCase();
-            } else if (isJournal) text = 'READ ' + near.name.toUpperCase();
+            } else if (near.cursedShrine && !near.shrineActivated) text = 'AWAKEN CURSED SHRINE';
+            else if (isJournal) text = 'READ ' + near.name.toUpperCase();
             else if (locked && hasKey) text = 'UNLOCK ' + near.name.toUpperCase();
             else if (locked) text = 'LOCKED ' + near.name.toUpperCase() + ' · NEED KEY';
             else if (near.isNode && nodeBlocked) text = near.verb + ' ' + near.name.toUpperCase() + ' · ' + nodeAccess.shortReason;

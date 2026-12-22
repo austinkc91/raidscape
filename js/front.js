@@ -371,28 +371,40 @@
     const selected = currentSpawn();
     const groups = [
       { key: 'haven', label: 'SAFE CORE' },
+      { key: 'waystone', label: 'WAYSTONES · DISCOVERED' },
       { key: 'edge', label: 'EDGE · EASY' },
       { key: 'hot', label: 'HOT ZONE · RISKY' },
     ];
     let h = '';
+    let unlockedCount = 0;
+    for (let i = 0; i < spawns.length; i++) {
+      if (!RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(spawns[i])) unlockedCount++;
+    }
     for (let gi = 0; gi < groups.length; gi++) {
       const g = groups[gi];
       let groupHtml = '';
       for (let i = 0; i < spawns.length; i++) {
         const sp = spawns[i];
         if (sp.cat !== g.key) continue;
+        const unlocked = !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
         const risk = RS.SpawnPoints.riskOf(sp);
-        const isSel = sp.id === selected.id;
-        groupHtml += '<button class="drop-card' + (isSel ? ' selected' : '') + (sp.cat === 'haven' ? ' wide' : '') + '" type="button" role="radio" aria-checked="' + (isSel ? 'true' : 'false') + '" data-spawn-id="' + esc(sp.id) + '" title="' + esc(sp.name + ' — ' + risk.label + ': ' + (sp.hint || sp.desc || '')) + '">' +
-          '<span class="drop-name">' + esc(sp.short || sp.name) + '</span>' +
-          '<span class="drop-risk ' + risk.tier + '">' + esc(risk.label) + '</span>' +
+        const isSel = unlocked && sp.id === selected.id;
+        const badgeText = unlocked
+          ? (sp.zoneTier ? ('T' + sp.zoneTier + ' · ' + risk.label) : risk.label)
+          : 'LOCKED';
+        const tip = unlocked
+          ? (sp.name + ' — ' + risk.label + ': ' + (sp.hint || sp.desc || ''))
+          : (sp.name + ' — ' + (sp.unlockHint || 'Discover this location to unlock'));
+        groupHtml += '<button class="drop-card' + (isSel ? ' selected' : '') + (!unlocked ? ' locked' : '') + (sp.cat === 'haven' ? ' wide' : '') + '" type="button" role="radio" aria-checked="' + (isSel ? 'true' : 'false') + '" aria-disabled="' + (!unlocked ? 'true' : 'false') + '" data-spawn-id="' + esc(sp.id) + '" title="' + esc(tip) + '">' +
+          '<span class="drop-name">' + (unlocked ? '' : '🔒 ') + esc(sp.short || sp.name) + '</span>' +
+          '<span class="drop-risk ' + (unlocked ? risk.tier : 'locked') + '">' + esc(badgeText) + '</span>' +
         '</button>';
       }
       if (!groupHtml) continue;
       h += '<div class="drop-group-head ' + g.key + '"><span>' + esc(g.label) + '</span></div>' + groupHtml;
     }
     wrap.innerHTML = h;
-    if (el.dropCount) el.dropCount.textContent = spawns.length + ' drop points';
+    if (el.dropCount) el.dropCount.textContent = unlockedCount + '/' + spawns.length + ' unlocked';
     const risk = RS.SpawnPoints.riskOf(selected);
     if (el.dropNote) {
       el.dropNote.className = 'select-drop-note risk-' + risk.tier;
@@ -412,7 +424,16 @@
 
   function selectSpawn(id) {
     if (RS.SpawnPoints && !RS.SpawnPoints.has(id)) return;
-    state.spawnId = RS.SpawnPoints ? RS.SpawnPoints.get(id).id : id;
+    const sp = RS.SpawnPoints ? RS.SpawnPoints.get(id) : null;
+    if (sp && RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(sp)) {
+      if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+      if (el.dropNote) {
+        el.dropNote.className = 'select-drop-note risk-locked';
+        el.dropNote.innerHTML = '<strong>🔒 ' + esc(sp.name) + '</strong><span class="drop-note-risk">LOCKED</span><span class="drop-note-hint">' + esc(sp.unlockHint || 'Discover this location in a raid to unlock') + '</span>';
+      }
+      return;
+    }
+    state.spawnId = sp ? sp.id : id;
     if (RS.Audio) RS.Audio.click();
     renderAll();
   }
@@ -619,7 +640,7 @@
     selectOpen = true;
     if (RS.Save) RS.Save.validateLoadout(true);
     ensureContractSelection();
-    if (RS.SpawnPoints && !RS.SpawnPoints.has(state.spawnId)) state.spawnId = RS.SpawnPoints.defaultId;
+    if (RS.SpawnPoints && (!RS.SpawnPoints.has(state.spawnId) || (RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(state.spawnId)))) state.spawnId = RS.SpawnPoints.defaultId;
     renderAll();
     // The select screen is shown just after open(); redraw the compact drop
     // map once the canvas has real layout dimensions.

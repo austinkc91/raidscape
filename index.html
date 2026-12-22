@@ -311,6 +311,18 @@
           <span class="tz-text" id="tz-text">EXTRACTION</span>
           <span class="tz-dist" id="tz-dist">—</span>
         </div>
+        <div class="hud-bag-row" id="hud-bag-row">
+          <span class="hud-zone-tier" id="hud-zone-tier">T1 HEARTLAND</span>
+          <span class="hud-bag-val" id="hud-bag-val">0 gp · 0/28</span>
+        </div>
+      </div>
+      <div class="hud-extract-ptr hidden" id="hud-extract-ptr" aria-live="polite">
+        <span class="hep-arrow" id="hep-arrow">➤</span>
+        <span class="hep-body">
+          <span class="hep-kicker">EXTRACT READY</span>
+          <span class="hep-gate" id="hep-gate">NORTH GATE</span>
+        </span>
+        <span class="hep-dist" id="hep-dist">120 m</span>
       </div>
       <button id="hud-stance" class="hud-stance" type="button" aria-label="Cycle combat XP stance" title="Cycle combat XP stance (Balanced / Attack / Defence)">
         <span class="hs-kicker">XP</span>
@@ -373,6 +385,14 @@
   </div>
   <!-- Raid contract tracker + active Crystal Shrine buff + campfire rest pills -->
   <div class="hud-buffs" id="hud-buffs">
+    <div class="hud-objectives hidden" id="hud-objectives" aria-live="polite">
+      <button class="ho-head" id="ho-toggle" type="button" aria-expanded="true">
+        <span class="ho-kicker">OBJECTIVES</span>
+        <span class="ho-count" id="ho-count">0/3</span>
+        <span class="ho-chev" id="ho-chev">▾</span>
+      </button>
+      <div class="ho-list" id="ho-list"></div>
+    </div>
     <div class="hud-contract hidden" id="hud-contract" aria-live="polite">
       <span class="hc-ico" id="hc-ico"></span>
       <div class="hc-body">
@@ -499,6 +519,7 @@
     <h2 id="result-title">EXTRACTED</h2>
     <p class="result-sub" id="result-sub"></p>
     <div class="result-stats" id="result-stats"></div>
+    <div class="result-expedition hidden" id="result-expedition"></div>
     <div class="result-loot" id="result-loot"></div>
     <div class="result-bonus" id="result-bonus"></div>
     <div class="result-xp hidden" id="result-xp"></div>

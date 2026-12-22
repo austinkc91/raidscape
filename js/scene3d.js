@@ -2627,14 +2627,16 @@
     // paving and gate lanes out to just inside the wall, fading over the
     // approach outside so dirt lanes cross-fade into cobbles at the gate.
     const halfTown = (RS.TOWN && RS.TOWN.wallHalf) || 611;
-    const fullEdge = halfTown - 25;
-    const fadeEdge = halfTown + 80;
     for (let i = 0; i < towns.length; i++) {
       const v = towns[i];
-      const edge = Math.max(Math.abs(x - v.x), Math.abs(y - v.y));
-      if (edge < fullEdge) return 1;
-      if (edge < fadeEdge) {
-        const t = clamp(1 - (edge - fullEdge) / (fadeEdge - fullEdge), 0, 1);
+      const hx = v.wallHalfX || v.wallHalf || halfTown;
+      const hy = v.wallHalfY || v.wallHalf || halfTown;
+      const dx = Math.abs(x - v.x) - (hx - 25);
+      const dy = Math.abs(y - v.y) - (hy - 25);
+      const over = Math.max(dx, dy);
+      if (over < 0) return 1;
+      if (over < 105) {
+        const t = clamp(1 - over / 105, 0, 1);
         if (t > w) w = t;
       }
     }
@@ -2834,7 +2836,9 @@
               const off = eg + (hash(Math.floor(a.x), Math.floor(a.y), 83) - 0.5) * 7;
               const px = a.x + a.nx * off * side, py = a.y + a.ny * off * side;
               if (!(RS.VILLAGES || []).some(function (v) {
-                return Math.abs(px - v.x) < 378 && Math.abs(py - v.y) < 300;
+                const phx = v.paving ? v.paving.halfX + 40 : 378;
+                const phy = v.paving ? v.paving.halfY + 40 : 300;
+                return Math.abs(px - v.x) < phx && Math.abs(py - v.y) < phy;
               }) && !(RS.CROSSROADS || []).some(function (c) { return Math.hypot(px - c.x, py - c.y) < 112; })) {
                 const sw = 11 + hash(Math.floor(a.x), Math.floor(a.y), 91) * 10;
                 const sh = 4.5 + hash(Math.floor(a.x), Math.floor(a.y), 97) * 3.2;
@@ -3890,11 +3894,13 @@
           const PW = gate.pierW, PD = gate.pierD;
           const dirS = gate.dir === 'north' ? 1 : -1;
           const half = gate.half;
-          const gateY = gate.piers.length ? gate.piers[0].y : (gate.dir === 'north' ? v.y - layout.H : v.y + layout.H);
+          const gHY = layout.HY || layout.H;
+          const gateY = gate.piers.length ? gate.piers[0].y : (gate.dir === 'north' ? v.y - gHY : v.y + gHY);
           lists.threshold.push({
             x: v.x + gate.cx, y: h - thresholdRec.depth * THRESH_SCALE, z: gateY,
             ry: 0, sx: (half * 2) / 100, sy: THRESH_SCALE, sz: PD / 48
           });
+          if (gate.gatehouse) continue;
           for (let pi = 0; pi < gate.piers.length; pi++) {
             const pier = gate.piers[pi];
             const px = pier.x, py = pier.y;
@@ -4303,8 +4309,9 @@
         rect(vx + lx1 + lightW, vy + zFrom, vx + lx1 + rimW, vy + zTo, curbY, curbDark);
         rect(vx + lx1, vy + zFrom, vx + lx1 + lightW, vy + zTo, curbY, curbLight);
       }
-      addLane(sCx, sHalf, halfY, H + 12);
-      if (nLane) addLane(nCx, nHalf, -(H + 12), -halfY);
+      const HY = layout.HY || H;
+      if (sLane.open !== false) addLane(sCx, sHalf, halfY, HY + 12);
+      if (nLane) addLane(nCx, nHalf, -(HY + 12), -halfY);
     }
 
     if (!positions.length) return;
@@ -13427,6 +13434,17 @@
     'buildings/gate_pier': 'buildings/gate_pier.glb',
     'buildings/gate_leaf': 'buildings/gate_leaf.glb',
     'buildings/gate_threshold': 'buildings/gate_threshold.glb',
+    'buildings/castle_keep': 'buildings/castle_keep.glb',
+    'buildings/castle_gatehouse': 'buildings/castle_gatehouse.glb',
+    'buildings/lighthouse': 'buildings/lighthouse.glb',
+    'buildings/harbor_warehouse': 'buildings/harbor_warehouse.glb',
+    'buildings/docked_boat': 'buildings/docked_boat.glb',
+    'buildings/wizard_tower': 'buildings/wizard_tower.glb',
+    'buildings/abbey': 'buildings/abbey.glb',
+    'buildings/harbor_pier': 'buildings/harbor_pier.glb',
+    'buildings/stone_quay': 'buildings/stone_quay.glb',
+    'buildings/cloister_arch': 'buildings/cloister_arch.glb',
+    'buildings/library_hall': 'buildings/library_hall.glb',
     // Home-grown town/outdoor props, containers and dungeon entrances
     // (tools/blender/rs_prop_models.py; props/props_atlas.png +
     // props_normal.png). Authored at their placement origin (ground y=0,
@@ -13638,6 +13656,17 @@
     'props/ruin-arch':           { model: 'buildings/ruin_arch',       origin: [3.06, 9.37] },
     'props/road-arch':           { model: 'buildings/road_arch',       origin: [-0.08, 0.23] },
     'props/lookout-ruin':        { model: 'buildings/lookout_ruin' },
+    'props/castle-keep':         { model: 'buildings/castle_keep',      origin: [0.02, -0.29], fallback: null },
+    'props/castle-gatehouse':    { model: 'buildings/castle_gatehouse', origin: [0.33, 0.03],  fallback: null },
+    'props/harbor-lighthouse':   { model: 'buildings/lighthouse',       fallback: null },
+    'props/harbor-warehouse':    { model: 'buildings/harbor_warehouse', origin: [0.1, 21.62],  fallback: null },
+    'props/docked-boat':         { model: 'buildings/docked_boat',      origin: [22.01, 0],    fallback: null },
+    'props/wizard-tower':        { model: 'buildings/wizard_tower',     fallback: null },
+    'props/grand-abbey':         { model: 'buildings/abbey',            origin: [0.17, 0.73],  fallback: null },
+    'props/harbor-pier':         { model: 'buildings/harbor_pier',      origin: [0, -0.07],    fallback: null },
+    'props/stone-quay':          { model: 'buildings/stone_quay',       origin: [9.95, -8.46], fallback: null },
+    'props/cloister-arch':       { model: 'buildings/cloister_arch',    origin: [-0.01, 0.13], fallback: null },
+    'props/library-hall':        { model: 'buildings/library_hall',     origin: [0.18, 7.75],  fallback: null },
     // Home-grown town/outdoor props and dungeon entrances
     // (tools/blender/rs_prop_models.py). Authored at their placement origin
     // (keepOrigin merge) so the flame/smoke FX anchors authored in the models
@@ -14699,7 +14728,7 @@
         for (let i = 0; i < arr.length; i++) {
           const p = arr[i];
           const x = p.x, z = p.y;
-          const h = this.meshHeightRaw(x, z);
+          const h = p.fixedY !== undefined ? p.fixedY : this.meshHeightRaw(x, z);
           let ry;
           const isWall = p.ruinWall || (key.indexOf('ruin-wall') !== -1);
           const isPillar = key.indexOf('ruin-pillar') !== -1;
