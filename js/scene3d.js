@@ -18670,6 +18670,7 @@
       this._updateContainers(opts.lootSys, time, dt);
       this._updateEffects('raid', opts, time, dt);
     }
+    if (RS.Followers && RS.Followers.sync3D) RS.Followers.sync3D(this, opts);
     this._updateSmoke(dt, time);
     this._updateShatter(dt);
     this._updateFxParticles(dt, time);

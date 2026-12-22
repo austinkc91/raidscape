@@ -125,6 +125,7 @@
       onboarding: freshOnboarding(),
       bossLog: {},
       tempered: {},
+      followers: { activeId: null, stance: 'follow', roster: {} },
       safePouch: { level: 1, slots: 1, pinned: [] },
       gravestone: null,
       stash: cloneStarter(),
@@ -715,6 +716,33 @@
       }
     }
 
+    // Combat followers & pets (18-pets-followers, backwards-compatible).
+    const fl = raw.followers && typeof raw.followers === 'object' && !Array.isArray(raw.followers) ? raw.followers : null;
+    if (fl) {
+      const fOut = { activeId: null, stance: 'follow', roster: {} };
+      if (fl.stance === 'follow' || fl.stance === 'attack' || fl.stance === 'guard') fOut.stance = fl.stance;
+      const fr = fl.roster && typeof fl.roster === 'object' && !Array.isArray(fl.roster) ? fl.roster : {};
+      const fKeys = Object.keys(fr);
+      for (let i = 0; i < fKeys.length; i++) {
+        const fk = fKeys[i];
+        const fe = fr[fk];
+        if (typeof fk !== 'string' || !fk || fk.length >= 32 || !fe || typeof fe !== 'object') continue;
+        fOut.roster[fk] = {
+          unlocked: !!fe.unlocked,
+          level: Math.max(1, Math.min(30, Math.floor(Number(fe.level) || 1))),
+          xp: Math.max(0, Math.floor(Number(fe.xp) || 0)),
+          fallen: !!fe.fallen,
+          kills: Math.max(0, Math.floor(Number(fe.kills) || 0)),
+          weapon: Math.max(0, Math.min(5, Math.floor(Number(fe.weapon) || 0))),
+          armor: Math.max(0, Math.min(5, Math.floor(Number(fe.armor) || 0))),
+          relic: Math.max(0, Math.min(5, Math.floor(Number(fe.relic) || 0))),
+        };
+      }
+      if (typeof fl.activeId === 'string' && fOut.roster[fl.activeId] && fOut.roster[fl.activeId].unlocked) {
+        fOut.activeId = fl.activeId;
+      }
+      out.followers = fOut;
+    }
     // Safe Pouch (1-3 protected slots) & active death gravestone (backwards-compatible).
     const sp = raw.safePouch && typeof raw.safePouch === 'object' ? raw.safePouch : null;
     if (sp) {

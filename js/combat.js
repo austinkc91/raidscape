@@ -1026,6 +1026,7 @@
     const d = Math.hypot(p.x - this.x, p.y - this.y);
     RS.Audio.enemyCast(false, this.kind);
     if (!p.alive) return;
+    if (RS.Followers && RS.Followers.interceptEnemyStrike && RS.Followers.interceptEnemyStrike(this, c, atk)) return;
     if (d > atk.range + this.r + 26 || !losClear(c.world, this.x, this.y, p.x, p.y)) return;
     // Campfire shelter: swings at a resting raider miss harmlessly.
     if (c.world && c.world.campfireAt && c.world.campfireAt(p.x, p.y)) {
@@ -2539,6 +2540,7 @@
       RS.Audio.hit();
       if (RS.Juice && RS.Juice.onHit) RS.Juice.onHit({ crit: crit, kind: skillId === 'magic' ? 'magic' : (skillId === 'ranged' ? 'ranged' : 'melee') });
     }
+    if (RS.Followers && RS.Followers.onPlayerDamage) RS.Followers.onPlayerDamage(en, dmg, killed);
     return killed;
   };
 
@@ -3068,7 +3070,11 @@
           }
         }
       } else {
-        // enemy projectile vs player
+        // enemy projectile vs follower or player
+        if (RS.Followers && RS.Followers.interceptEnemyProjectile && RS.Followers.interceptEnemyProjectile(b, nx, ny, this)) {
+          b.active = false;
+          continue;
+        }
         if (player.alive) {
           const rr = CFG.combat.playerHitRadius + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {

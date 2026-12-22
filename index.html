@@ -133,6 +133,7 @@
       <button class="base-tab" data-tab="craft" type="button">CRAFT <span class="tab-count" id="craft-tab-count"></span></button>
       <button class="base-tab" data-tab="skills" type="button">SKILLS <span class="tab-count" id="skills-tab-count"></span></button>
       <button class="base-tab" data-tab="bosses" type="button">BOSSES <span class="tab-count" id="bosses-tab-count"></span></button>
+      <button class="base-tab" data-tab="followers" type="button">ALLIES <span class="tab-count" id="followers-tab-count"></span></button>
     </nav>
 
     <main class="base-main">
@@ -213,6 +214,17 @@
         <div class="panel-scroll bosses-scroll">
           <div class="bosses-list" id="bosses-list"></div>
         </div>
+      </section>
+      <section class="base-panel followers-panel" id="panel-followers" aria-label="Combat Pets and Mercenaries">
+        <div class="panel-head">
+          <div><h3>COMBAT ALLIES</h3><p>Tameable pets &amp; hireable mercenaries that fight beside you</p></div>
+          <span class="panel-tag" id="followers-coins-tag">0 gp</span>
+        </div>
+        <div class="followers-filters" id="followers-filters"></div>
+        <div class="panel-scroll followers-scroll">
+          <div class="followers-list" id="followers-list"></div>
+        </div>
+        <div class="followers-toast hidden" id="followers-toast" role="status" aria-live="polite"></div>
       </section>
     </main>
 
@@ -344,6 +356,20 @@
         <span class="hs-kicker">XP</span>
         <span class="hs-val" id="hud-stance-val">BAL</span>
       </button>
+      <div id="hud-follower" class="stone-panel hud-follower hidden" aria-label="Follower commands">
+        <div class="hud-fol-row">
+          <span class="hud-fol-dot" id="hud-fol-dot"></span>
+          <span class="hud-fol-name" id="hud-fol-name">Ally</span>
+          <span class="hud-fol-lv" id="hud-fol-lv">LV 1</span>
+          <span class="hud-fol-hp-txt" id="hud-fol-hp-txt">100/100</span>
+        </div>
+        <div class="hud-fol-hp-bar"><span class="hud-fol-hp-fill" id="hud-fol-hp-fill"></span></div>
+        <div class="hud-fol-cmds" role="group" aria-label="Follower stance">
+          <button type="button" class="hud-fol-btn active" data-stance="follow" title="Follow beside you (Z)">FOL</button>
+          <button type="button" class="hud-fol-btn" data-stance="attack" title="Seek and attack nearby foes (X)">ATK</button>
+          <button type="button" class="hud-fol-btn" data-stance="guard" title="Hold and guard current spot (C)">GRD</button>
+        </div>
+      </div>
       <div id="hud-world-badge" class="stone-panel hud-world-badge hidden" aria-live="polite">
         <span class="hwb-time">☀ 08:10 · DAY</span>
         <span class="hwb-wx">☀ Clear</span>
@@ -866,6 +892,7 @@
 <script src="js/worldlife.js"></script>
 <script src="js/juice.js"></script>
 <script src="js/raiders.js"></script>
+<script src="js/followers.js"></script>
 <script src="js/mounts.js"></script>
 <script src="js/gravestone.js"></script>
 <script src="js/front.js"></script>

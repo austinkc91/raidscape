@@ -2078,6 +2078,9 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
       RS.WorldLife.drawMapOverlay(c, x0, y0, s, time, false);
     }
+    if (RS.Followers && RS.Followers.drawMinimapDot) {
+      RS.Followers.drawMinimapDot(c, x0, y0, s);
+    }
     if (RS.Gravestone && RS.Gravestone.drawMapOverlay) {
       RS.Gravestone.drawMapOverlay(c, x0, y0, s, time, false);
     }
