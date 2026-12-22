@@ -13995,8 +13995,25 @@
     'followers/merc_sellsword': 'followers/merc_sellsword.glb',
     'followers/merc_ranger': 'followers/merc_ranger.glb',
     'followers/merc_mage': 'followers/merc_mage.glb',
-    'followers/merc_berserker': 'followers/merc_berserker.glb'
+    'followers/merc_berserker': 'followers/merc_berserker.glb',
+
+    // Home-grown AAA 3D mounts & fast-travel landmarks (tools/blender/rs_mount_models.py;
+    // mounts/mounts_atlas.png + mounts_normal.png). Keep origin at Y=0, facing +X.
+    'mounts/mount_horse': 'mounts/mount_horse.glb',
+    'mounts/mount_dire_wolf': 'mounts/mount_dire_wolf.glb',
+    'mounts/mount_spider': 'mounts/mount_spider.glb',
+    'mounts/mount_elk': 'mounts/mount_elk.glb',
+    'mounts/spirit_tree': 'mounts/spirit_tree.glb',
+    'mounts/canoe_station': 'mounts/canoe_station.glb'
   };
+
+  const MOUNT_MODEL_SPECS = {
+    horse:        { model: 'mounts/mount_horse',     seatY: 84, seatX: -4,  bobAmp: 5.5, pitchAmp: 0.055 },
+    dire_wolf:    { model: 'mounts/mount_dire_wolf', seatY: 68, seatX: -8,  bobAmp: 4.5, pitchAmp: 0.065 },
+    giant_spider: { model: 'mounts/mount_spider',    seatY: 66, seatX: 12,  bobAmp: 3.0, pitchAmp: 0.030 },
+    warhorn_elk:  { model: 'mounts/mount_elk',       seatY: 92, seatX: -6,  bobAmp: 6.0, pitchAmp: 0.050 }
+  };
+  const TRAVEL_LANDMARK_MODELS = ['mounts/spirit_tree', 'mounts/canoe_station'];
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
   // `sway` adds the wind-sway vertex shader (flex weights from `start`
@@ -14578,7 +14595,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0 || rec.id.indexOf('weapons/') === 0 || rec.id.indexOf('followers/') === 0);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0 || rec.id.indexOf('weapons/') === 0 || rec.id.indexOf('followers/') === 0 || rec.id.indexOf('mounts/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;
@@ -14702,6 +14719,11 @@
     this.fxGroup = null;
     this._worldMeshes = [];
     this._propMeshes = [];
+    this._travelLandmarkMeshes = [];
+    this._mountGroup = null;
+    this._mountMeshes = {};
+    this._mountActiveKey = '';
+    this._mountPhase = 0;
     this._vegMeshes = [];
     this._structMeshes = [];
     this._treeEntries = [];
@@ -14889,6 +14911,7 @@
     }
     this._worldMeshes.length = 0;
     this._clearStructMeshes();
+    this._clearTravelLandmarks();
     for (let i = 0; i < this._propMeshes.length; i++) {
       const m = this._propMeshes[i];
       this.propGroup.remove(m);
@@ -14959,7 +14982,10 @@
     this._buildPropChunks(world);
     this._requestPropModels();
     this._buildFireList(world);
-    if (!world.isDungeon) buildVegScatter(world, this);
+    if (!world.isDungeon) {
+      buildVegScatter(world, this);
+      this._buildTravelLandmarks(world);
+    }
   };
 
   // Remove the structure meshes (bridge, footbridges, town walls). Shared GLB
@@ -15011,6 +15037,8 @@
         if (spec && spec.model) want(spec.model);
       }
       for (let i = 0; i < STRUCT_MODEL_IDS.length; i++) want(STRUCT_MODEL_IDS[i]);
+      for (const mk in MOUNT_MODEL_SPECS) want(MOUNT_MODEL_SPECS[mk].model);
+      for (let i = 0; i < TRAVEL_LANDMARK_MODELS.length; i++) want(TRAVEL_LANDMARK_MODELS[i]);
     }
     // Load the batch in parallel and rebuild prop chunks + veg scatter + the
     // structure meshes once every still-pending model has settled (already-
@@ -15109,6 +15137,7 @@
       buildBridgeMesh(this);
       buildFootbridgeMeshes(world, this);
       buildTownWalls(world, this);
+      this._buildTravelLandmarks(world);
     }
   };
 
@@ -15195,6 +15224,117 @@
     }
     return placed;
   }
+
+  Scene3D.prototype._clearTravelLandmarks = function () {
+    for (let i = 0; i < this._travelLandmarkMeshes.length; i++) {
+      const m = this._travelLandmarkMeshes[i];
+      if (this.worldGroup) this.worldGroup.remove(m);
+    }
+    this._travelLandmarkMeshes.length = 0;
+  };
+
+  // Place 3D Spirit Trees and River Canoe Stations at their overworld locations.
+  Scene3D.prototype._buildTravelLandmarks = function (world) {
+    this._clearTravelLandmarks();
+    if (!world || world.isDungeon || !this.worldGroup || !RS.Mounts || !RS.ModelLibrary) return;
+
+    const treeRec = RS.ModelLibrary.get('mounts/spirit_tree');
+    if (treeRec && treeRec.status === 'ready' && treeRec.geometry) {
+      const trees = RS.Mounts.getSpiritTrees ? RS.Mounts.getSpiritTrees() : (RS.Mounts.SPIRIT_TREES || []);
+      for (let i = 0; i < trees.length; i++) {
+        const s = trees[i];
+        if (!s) continue;
+        const h = this.meshHeightRaw(s.x, s.y);
+        const mesh = new THREE.Mesh(treeRec.geometry, treeRec.materials);
+        mesh.position.set(s.x, h, s.y);
+        // Face carved glowing Spirit Tree face gently toward the south-east camera view
+        mesh.rotation.y = -0.55 + ((i % 3) - 1) * 0.25;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        this.worldGroup.add(mesh);
+        this._travelLandmarkMeshes.push(mesh);
+      }
+    }
+
+    const canoeRec = RS.ModelLibrary.get('mounts/canoe_station');
+    if (canoeRec && canoeRec.status === 'ready' && canoeRec.geometry) {
+      const stations = RS.Mounts.getCanoeStations ? RS.Mounts.getCanoeStations() : (RS.Mounts.CANOE_STATIONS || []);
+      for (let i = 0; i < stations.length; i++) {
+        const c = stations[i];
+        if (!c) continue;
+        const h = this.meshHeightRaw(c.x, c.y);
+        const mesh = new THREE.Mesh(canoeRec.geometry, canoeRec.materials);
+        mesh.position.set(c.x, h, c.y);
+        mesh.rotation.y = -0.35 + (i % 2) * 0.4;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        this.worldGroup.add(mesh);
+        this._travelLandmarkMeshes.push(mesh);
+      }
+    }
+  };
+
+  // Sync the 3D mount under the player when mounted in the overworld, lifting
+  // the rider cleanly into the saddle with a gallop/trot gait bob and pitch.
+  Scene3D.prototype._updatePlayerMount = function (r, player, h, angle, speed, time, dt, dead) {
+    const mounted = !!(RS.Mounts && RS.Mounts.isMounted && RS.Mounts.isMounted() && !dead && !(this.world && this.world.isDungeon));
+    if (!mounted) {
+      if (this._mountGroup) this._mountGroup.visible = false;
+      return;
+    }
+    const mountId = (RS.Mounts.getActiveMountId && RS.Mounts.getActiveMountId()) || 'horse';
+    const spec = MOUNT_MODEL_SPECS[mountId] || MOUNT_MODEL_SPECS.horse;
+    if (!this._mountGroup) {
+      this._mountGroup = new THREE.Group();
+      this._mountGroup.name = 'RS_PlayerMount';
+      this.scene.add(this._mountGroup);
+    }
+    let mesh = this._mountMeshes[spec.model];
+    if (!mesh && RS.ModelLibrary) {
+      const rec = RS.ModelLibrary.get(spec.model);
+      if (rec && rec.status === 'ready' && rec.geometry) {
+        mesh = new THREE.Mesh(rec.geometry, rec.materials);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.visible = false;
+        this._mountGroup.add(mesh);
+        this._mountMeshes[spec.model] = mesh;
+      } else if (!rec) {
+        RS.ModelLibrary.load(spec.model);
+      }
+    }
+    if (!mesh) {
+      this._mountGroup.visible = false;
+      return;
+    }
+    if (this._mountActiveKey !== spec.model) {
+      for (const k in this._mountMeshes) {
+        if (this._mountMeshes[k]) this._mountMeshes[k].visible = (k === spec.model);
+      }
+      this._mountActiveKey = spec.model;
+    }
+    this._mountGroup.visible = true;
+    mesh.visible = true;
+
+    const galloping = !!(RS.Mounts.isGalloping && RS.Mounts.isGalloping());
+    const gait = clamp(speed / 240, 0, 1.45);
+    const freq = galloping ? 13.5 : 9.2;
+    this._mountPhase += dt * (gait > 0.05 ? freq * Math.max(0.65, gait) : 2.2);
+    const phase = this._mountPhase;
+    const bob = gait > 0.05
+      ? Math.abs(Math.sin(phase)) * spec.bobAmp * Math.min(1.25, gait)
+      : Math.sin(phase) * 0.9;
+    const pitch = gait > 0.05 ? Math.cos(phase) * spec.pitchAmp * Math.min(1.2, gait) : 0;
+    const roll = gait > 0.05 ? Math.sin(phase * 0.5) * 0.025 * Math.min(1.2, gait) : 0;
+
+    this._mountGroup.position.set(player.x, h + bob, player.y);
+    this._mountGroup.rotation.set(roll, -angle, pitch, 'YXZ');
+
+    // Lift rider cleanly into the 3D saddle seat (local +X is forward along angle).
+    const sx = Math.cos(angle) * spec.seatX;
+    const sy = Math.sin(angle) * spec.seatX;
+    r.root.position.set(player.x + sx, h + spec.seatY + bob * 0.85, player.y + sy);
+  };
 
   Scene3D.prototype._buildPropChunks = function (world) {
     const baseProps = world.props || [];
@@ -15752,7 +15892,7 @@
   Scene3D.prototype._updatePlayer = function (player, time) {
     if (!this.playerRig && !player) return;
     let r = this.playerRig;
-    if (!player) { if (r) r.root.visible = false; return; }
+    if (!player) { if (r) r.root.visible = false; if (this._mountGroup) this._mountGroup.visible = false; return; }
     r = this._ensurePlayerRig(player);
     r.root.visible = true;
 
@@ -15771,6 +15911,7 @@
     // Root placement: yaw around Y so local +x points along the 2D facing.
     r.root.position.set(player.x, h, player.y);
     r.root.quaternion.setFromAxisAngle(_Y, -angle);
+    this._updatePlayerMount(r, player, h, angle, speed, time, dt, dead);
 
     // Shoulders lead the turn toward the aim/movement direction.
     const yawDelta = U.angleDiff(angle, player.targetAngle || angle);
@@ -19372,6 +19513,7 @@
     this._updateTraps(time);
     if (mode === 'title') {
       if (this.playerRig) this.playerRig.root.visible = false;
+      if (this._mountGroup) this._mountGroup.visible = false;
       for (const k in this.enemyRigs) {
         const entry = this.enemyRigs[k];
         entry.n = 0;
