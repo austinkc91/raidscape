@@ -148,7 +148,10 @@
   }
 
   function itemDef(id) {
-    return (typeof id === 'string' && RS.ITEMS && RS.ITEMS[id]) ? RS.ITEMS[id] : null;
+    if (typeof id !== 'string') return null;
+    if (RS.ITEMS && RS.ITEMS[id]) return RS.ITEMS[id];
+    if (RS.Sockets && RS.Sockets.ensureItemDef) return RS.Sockets.ensureItemDef(id);
+    return null;
   }
 
   // Keep only valid, positive stacks and merge duplicates. Never trusts the

@@ -2483,6 +2483,7 @@
     const killed = en.hit(dmg, ang, this, hx, hy);
     this.raid.damageDealt += dmg;
     this.setTarget(en);
+    if (RS.Sockets && RS.Sockets.onPlayerHit) RS.Sockets.onPlayerHit(this, en, dmg, ang, hx, hy);
     if (RS.Skills) {
       const tn = RS.Skills.TUNING;
       const tier = en.lootTier || 1;

@@ -911,7 +911,9 @@
       }
       const tLv = (EQ && EQ.temperLevel) ? EQ.temperLevel(def.id) : 0;
       const short = def.short || def.name;
+      const sockBadge = RS.Sockets ? RS.Sockets.socketPipsHtml(def, true) : '';
       h += '<div class="' + cls + (tLv > 0 ? ' tempered' : '') + '" role="button" tabindex="0" data-item="' + def.id + '" aria-label="' + def.name + (tLv > 0 ? ' +' + tLv : '') + (locked ? ' — skill requirement not met' : '') + '">' +
+        (sockBadge ? '<span class="rs-cell-badge">' + sockBadge + '</span>' : '') +
         '<span class="sc-ico">' + Items.icon(def.id) + '</span>' +
         '<span class="sc-name">' + short + '</span>' +
         '<span class="sc-count">×' + st.count + '</span>' +
@@ -922,6 +924,7 @@
       '</div>';
     }
     el.stashGrid.innerHTML = h;
+    if (RS.Sockets && RS.Sockets.renderSageBanner) RS.Sockets.renderSageBanner(el.stashGrid);
     const none = shown === 0;
     el.stashEmpty.classList.toggle('hidden', !none);
     if (none) {
@@ -1095,6 +1098,7 @@
     }
     ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="close-detail" data-item="' + def.id + '">Close</button>';
     el.detailActions.innerHTML = ah;
+    if (RS.Sockets && RS.Sockets.renderDetailExtra) RS.Sockets.renderDetailExtra(def, el.detail);
 
     el.detail.classList.remove('hidden');
     renderStash();
@@ -2340,6 +2344,7 @@
     show,
     hide,
     refresh: renderAll,
+    openDetail,
     isOpen,
     onDeploy: null,
     onTitle: null,
