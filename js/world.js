@@ -799,6 +799,7 @@
     this.thickets = RS.THICKETS || [];
     this.ridges = RS.RIDGES || [];
     this.landmarkFx = [];
+    if (RS.WorldCities && RS.WorldCities.applyVillageSpecs) RS.WorldCities.applyVillageSpecs();
     this.townLayouts = (RS.VILLAGES || []).map(townLayout);
     this.harborPiers = [];
     this.townLights = [];
@@ -2306,6 +2307,7 @@
     for (let i = 0; i < wCamps.length; i++) {
       if (Math.hypot(x - wCamps[i].x, y - wCamps[i].y) < 260 + pad) return false;
     }
+    if (RS.WorldCities && RS.WorldCities.inHavenCrossing && RS.WorldCities.inHavenCrossing(x, y, pad)) return false;
     const buildings = this.buildings || [];
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
@@ -2662,14 +2664,16 @@
       }
     }
 
-    // ---- spawn clearing ruins: four wall fragments + two tall gate pillars ----
+    // ---- spawn clearing ruins (replaced by Haven Crossing plaza when WorldCities is loaded) ----
     const sp = this.spawn;
-    this._addWall('props/ruin-wall-long', sp.x - 447, sp.y - 200, WALL_SCALE, 'long', { flip: false });
-    this._addWall('props/ruin-wall-long', sp.x + 447, sp.y - 180, WALL_SCALE, 'long', { flip: true });
-    this._addWall('props/ruin-wall-low', sp.x - 412, sp.y + 215, WALL_SCALE * 0.94, 'low', { flip: false });
-    this._addWall('props/ruin-wall-corner', sp.x + 388, sp.y + 250, WALL_SCALE * 1.02, 'corner', { flip: false });
-    this._addPillar('props/ruin-pillar-tall', sp.x - 527, sp.y - 40, PILLAR_TALL_SCALE);
-    this._addPillar('props/ruin-pillar-tall', sp.x + 523, sp.y - 20, PILLAR_TALL_SCALE);
+    if (!(RS.WorldCities && RS.WorldCities.build)) {
+      this._addWall('props/ruin-wall-long', sp.x - 447, sp.y - 200, WALL_SCALE, 'long', { flip: false });
+      this._addWall('props/ruin-wall-long', sp.x + 447, sp.y - 180, WALL_SCALE, 'long', { flip: true });
+      this._addWall('props/ruin-wall-low', sp.x - 412, sp.y + 215, WALL_SCALE * 0.94, 'low', { flip: false });
+      this._addWall('props/ruin-wall-corner', sp.x + 388, sp.y + 250, WALL_SCALE * 1.02, 'corner', { flip: false });
+      this._addPillar('props/ruin-pillar-tall', sp.x - 527, sp.y - 40, PILLAR_TALL_SCALE);
+      this._addPillar('props/ruin-pillar-tall', sp.x + 523, sp.y - 20, PILLAR_TALL_SCALE);
+    }
 
     // ---- far-visible landmarks, cave entrances, crossroads and funnel walls ----
     const lms = this.landmarks || [];
@@ -2700,6 +2704,7 @@
     if (RS.WorldVillages && RS.WorldVillages.build) RS.WorldVillages.build(this, seed);
     if (RS.WorldRoads && RS.WorldRoads.build) RS.WorldRoads.build(this, seed);
     if (RS.WorldWaterways && RS.WorldWaterways.build) RS.WorldWaterways.build(this, seed);
+    if (RS.WorldCities && RS.WorldCities.build) RS.WorldCities.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
