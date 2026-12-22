@@ -227,8 +227,11 @@
 
   function updateHudBadge() {
     const el = bindDom();
+    const liveWorld = (state.combat && state.combat.world) || state.world;
+    const inDungeon = !!(liveWorld && liveWorld.isDungeon);
+    updateDungeonBadge(liveWorld, inDungeon);
     if (!el.badge) return;
-    const show = state.active && (state.level > 0 || state.skulled);
+    const show = state.active && !inDungeon && (state.level > 0 || state.skulled);
     el.badge.classList.toggle('hidden', !show);
     if (!show) return;
 
@@ -248,6 +251,35 @@
       el.tele.classList.toggle('hidden', !blocked);
       el.tele.textContent = '⛔ NO TELEPORT';
     }
+  }
+
+  // Compact Dungeon Floor / Boss Sanctum pill shown in place of the Wilderness
+  // badge while the player is inside an instanced dungeon.
+  function updateDungeonBadge(world, inDungeon) {
+    const badge = document.getElementById('hud-dungeon-badge');
+    if (!badge) return;
+    const show = !!(state.active && inDungeon && world);
+    badge.classList.toggle('hidden', !show);
+    if (!show) return;
+    const fl = world.floorIndex || 1;
+    const maxFl = world.maxFloors || 1;
+    const p = state.player;
+    const room = (p && world.roomAt) ? world.roomAt(p.x, p.y) : null;
+    const sanctum = !!(room && room.id === 'sanctum') || !!(world.isBottomFloor && maxFl > 1 && room && room.id === 'sanctum');
+    const floorEl = document.getElementById('hdb-floor');
+    const roomEl = document.getElementById('hdb-room');
+    const base = String((world.def && world.def.short) || world.name || 'DUNGEON').toUpperCase();
+    const floorTxt = sanctum && world.isBottomFloor
+      ? '☠ BOSS SANCTUM'
+      : (base + ' · FLOOR ' + fl + (maxFl > 1 ? '/' + maxFl : ''));
+    if (floorEl && floorEl.textContent !== floorTxt) floorEl.textContent = floorTxt;
+    let roomTxt = room && room.short ? String(room.short).toUpperCase() : '';
+    if (room && room.name) roomTxt = String(room.name).toUpperCase();
+    if (roomEl) {
+      if (roomEl.textContent !== roomTxt) roomEl.textContent = roomTxt;
+      roomEl.classList.toggle('hidden', !roomTxt);
+    }
+    badge.classList.toggle('sanctum', sanctum);
   }
 
   // ------------------------------------------------------------- raid setup
@@ -917,6 +949,7 @@
     startRaid: startRaid,
     stopRaid: stopRaid,
     update: update,
+    updateHudBadge: updateHudBadge,
     onPlayerDeath: onPlayerDeath,
     onEnemyDeath: onEnemyDeath,
     getLootBonus: getLootBonus,

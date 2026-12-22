@@ -1112,6 +1112,8 @@
         if (RS.WorldLife && RS.WorldLife.update) {
           RS.WorldLife.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
+        // Wilderness Ditch warning, level/skull state and raider plunder tick.
+        if (RS.Wilderness && RS.Wilderness.update) RS.Wilderness.update(dt);
         if (RS.Bosses && RS.Bosses.update) {
           RS.Bosses.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
         }
