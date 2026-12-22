@@ -1794,7 +1794,8 @@
     // extraction, and dashed amber seals with a padlock when still locked.
     // Undiscovered portals stay hidden under the fog until found in-world.
     const mmRegId = (world && world.region && world.region.id) || 'isle';
-    for (let i = 0; i < raid.zones.length; i++) {
+    const lvExt = !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapExtraction'));
+    for (let i = 0; lvExt && i < raid.zones.length; i++) {
       const z = raid.zones[i];
       if (RS.SpawnUnlocks && !z.inside && raid.activeZone !== z && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
       const px = x0 + z.x * s, py = y0 + z.y * s;
@@ -1841,7 +1842,8 @@
     }
 
     // hostiles: dim pips while unaware, pulsing red when alerted; gold for champions
-    if (combat && combat.enemies) {
+    const lvThreats = !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapThreats'));
+    if (lvThreats && combat && combat.enemies) {
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!e.alive) continue;
@@ -1884,7 +1886,8 @@
     // dim out to a grey dashed ring so the map records where they were slain;
     // an alerted boss rings its crown in pulsing red.
     const lairs = (world && world.bossLairs) || RS.BOSS_LAIRS || [];
-    for (let i = 0; i < lairs.length; i++) {
+    const lvBosses = !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapBosses'));
+    for (let i = 0; lvBosses && i < lairs.length; i++) {
       const l = lairs[i];
       const px = x0 + l.x * s, py = y0 + l.y * s;
       const slain = !!l.slain;
@@ -2098,8 +2101,11 @@
     if (RS.Followers && RS.Followers.drawMinimapDot) {
       RS.Followers.drawMinimapDot(c, x0, y0, s);
     }
-    if (RS.Gravestone && RS.Gravestone.drawMapOverlay) {
+    if (RS.Gravestone && RS.Gravestone.drawMapOverlay && !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapGravestone'))) {
       RS.Gravestone.drawMapOverlay(c, x0, y0, s, time, false);
+    }
+    if (RS.LootVis && RS.LootVis.drawMapOverlay) {
+      RS.LootVis.drawMapOverlay(c, x0, y0, s, time, false, { world: world, raid: raid, combat: combat, lootSys: lootSys, player: player });
     }
 
     // 10f9: Active objective diamonds & world encounter pings on the minimap.

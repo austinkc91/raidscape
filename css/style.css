@@ -5827,3 +5827,85 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 .mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
 
 /* =====================================================================
+
+/* === 23: Loot visibility, filter, ground labels & map pings === */
+.lv-settings-block{display:flex;flex-direction:column;gap:12px}
+.lv-row{display:flex;flex-direction:column;gap:8px}
+.lv-sub-row{margin-top:6px}
+.lv-seg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.lv-seg-btn{
+  padding:8px 4px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(16,23,32,.75);color:var(--faint);
+  font:700 10px/1 var(--mono);letter-spacing:.06em;cursor:pointer;
+  transition:border-color .15s,background .15s,color .15s;touch-action:manipulation;
+}
+.lv-seg-btn.on{
+  background:rgba(255,179,71,.16);border-color:var(--accent-hot);color:#fff2cc;
+}
+.lv-toggle-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.lv-chip{
+  padding:8px 9px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(16,23,32,.7);color:var(--faint);text-align:left;
+  font:700 10.5px/1.1 var(--mono);letter-spacing:.06em;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  touch-action:manipulation;
+}
+.lv-chip::after{
+  content:"OFF";font-size:9px;opacity:.65;padding:2px 5px;border-radius:4px;
+  background:rgba(255,255,255,.06);
+}
+.lv-chip.on{
+  background:rgba(95,224,160,.12);border-color:rgba(95,224,160,.55);color:#e4fff0;
+}
+.lv-chip.on::after{
+  content:"ON";opacity:1;background:rgba(95,224,160,.24);color:#8ff5be;
+}
+
+/* Compact in-raid HUD quick strip tucked beside/under minimap */
+.lv-hud-strip{
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  margin-top:4px;pointer-events:auto;
+}
+.lv-hud-btn{
+  min-height:24px;padding:3px 7px;border-radius:6px;
+  border:1px solid rgba(255,214,130,.35);background:rgba(10,14,20,.82);
+  color:#a8b8c8;font:700 9.5px/1 var(--mono);letter-spacing:.08em;
+  cursor:pointer;touch-action:manipulation;
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.lv-hud-btn.on{
+  border-color:rgba(95,224,160,.75);color:#8ff5be;background:rgba(18,36,28,.86);
+}
+.lv-hud-ping{
+  border-color:rgba(255,209,102,.6);color:#ffd166;
+}
+.lv-hud-btn:active{transform:scale(.95)}
+
+/* World Map Atlas Ping Toolbar */
+.lv-atlas-bar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px;
+  padding:6px 12px;border-top:1px solid rgba(214,182,118,.22);
+  background:rgba(14,11,7,.92);
+}
+.lv-atlas-lbl{
+  font:700 9.5px/1 var(--mono);letter-spacing:.14em;color:#cbb58a;margin-right:2px;
+}
+.lv-atlas-btn{
+  min-height:28px;padding:4px 9px;border-radius:7px;
+  border:1px solid rgba(214,182,118,.3);background:rgba(26,20,13,.88);
+  color:#d9cca8;font:700 10px/1 var(--mono);letter-spacing:.06em;
+  cursor:pointer;touch-action:manipulation;
+}
+.lv-atlas-btn.on{
+  border-color:var(--pcol,#ffd166);color:var(--pcol,#ffd166);
+  background:rgba(255,209,102,.14);box-shadow:0 0 0 1px rgba(255,209,102,.25);
+}
+.lv-atlas-clear{margin-left:auto;border-color:rgba(255,107,90,.4);color:#ff9e92}
+
+@media (max-height: 500px){
+  .lv-seg-btn{padding:6px 3px;font-size:9.5px}
+  .lv-chip{padding:6px 7px;font-size:9.5px}
+  .lv-hud-btn{min-height:22px;padding:2px 6px;font-size:9px}
+  .lv-atlas-bar{padding:4px 8px;gap:4px}
+  .lv-atlas-btn{min-height:24px;padding:3px 7px;font-size:9.5px}
+}

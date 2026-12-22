@@ -1245,8 +1245,14 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
       RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
-    if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w) {
+    if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w && !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapGravestone'))) {
       RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
+    }
+    if (RS.LootVis && RS.LootVis.setAtlasRect && world && world.w) {
+      RS.LootVis.setAtlasRect(mapX, mapY, mapW, mapH, world);
+    }
+    if (RS.LootVis && RS.LootVis.drawMapOverlay && world && world.w) {
+      RS.LootVis.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { world: world, player: currentPlayer });
     }
 
     // Player position arrow when the atlas is opened during a raid. Drawn last
@@ -1754,14 +1760,21 @@
       if (e.target === modal) closeMap();
     });
     if (canvas) canvas.addEventListener('click', function (e) {
-      if (!mapOpen || mapMode !== 'select') return;
-      e.preventDefault();
-      e.stopPropagation();
+      if (!mapOpen) return;
       const cr = canvas.getBoundingClientRect();
       const x = e.clientX - cr.left;
       const y = e.clientY - cr.top;
       const lr = legendRectCss();
       if (lr && x >= lr.x && x <= lr.x + lr.w && y >= lr.y && y <= lr.y + lr.h) return;
+      if (mapMode !== 'select') {
+        if (RS.LootVis && RS.LootVis.onAtlasClick && RS.LootVis.onAtlasClick(x, y, false)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
       const id = hitMapSpawn(x, y);
       if (!id) return;
       const sp = RS.SpawnPoints ? RS.SpawnPoints.get(id) : null;
@@ -1774,6 +1787,16 @@
       if (mapOnPick) mapOnPick(id);
       refreshPanel();
       drawMap();
+    });
+    if (canvas) canvas.addEventListener('contextmenu', function (e) {
+      if (!mapOpen || mapMode === 'select') return;
+      const cr = canvas.getBoundingClientRect();
+      const x = e.clientX - cr.left;
+      const y = e.clientY - cr.top;
+      if (RS.LootVis && RS.LootVis.onAtlasClick && RS.LootVis.onAtlasClick(x, y, true)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     });
 
     // Click / tap the minimap to open the atlas; 'M' toggles it, Esc closes.
@@ -1866,6 +1889,7 @@
     isBiomeDiscovered: isBiomeDiscovered,
     isVillageDiscovered: isVillageDiscovered,
     drawMinimapMarkers: drawMinimapMarkers,
+    redrawMap: drawMap,
     fogFor: fogSnapshot,
     openMap: openMap,
     closeMap: closeMap,

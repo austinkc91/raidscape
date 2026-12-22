@@ -54,6 +54,7 @@
     updateSensFill();
     if (el.sensVal) el.sensVal.textContent = Math.round(sens * 100) + '%';
     if (el.card) el.card.classList.toggle('is-muted', muted);
+    if (RS.LootVis && RS.LootVis.syncSettingsUi) RS.LootVis.syncSettingsUi();
   }
 
   function openPanel() {
