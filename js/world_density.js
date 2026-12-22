@@ -19,7 +19,7 @@
       id: 'heartland_millstead', name: 'Heartland Millstead',
       x: 12640, y: 8820, rx: 230, ry: 165, rot: 0.08, gate: 'west',
       border: 'stone', crop: 'wheat',
-      windmill: { dx: 185, dy: -165, rot: 0.55 },
+      windmill: { dx: 330, dy: -110, rot: 0.55 },
       barn: { dx: -160, dy: -175, rot: 0.08, key: 'props/village-hut-2' },
       scarecrow: { dx: 20, dy: 10, rot: -0.4 },
       hay: [[-110, -110], [115, -95], [140, -125], [-95, 115]],
@@ -39,7 +39,7 @@
       id: 'southroad_homestead', name: 'Southroad Homestead',
       x: 10680, y: 10580, rx: 225, ry: 155, rot: 0.22, gate: 'east',
       border: 'stone', crop: 'wheat',
-      windmill: { dx: -195, dy: -135, rot: -0.65 },
+      windmill: { dx: -340, dy: -90, rot: -0.65 },
       barn: { dx: -160, dy: 120, rot: 0.22, key: 'props/village-hut-1' },
       scarecrow: { dx: 10, dy: -15, rot: 0.15 },
       hay: [[-95, -90], [-125, -60], [90, 95]],
@@ -77,12 +77,12 @@
   const GRAVEYARDS = [
     {
       name: 'Haven Crypts Graveyard',
-      x: 12820, y: 10220, rx: 210, ry: 170, rot: 0.08, gate: 'east',
+      x: 12540, y: 10260, rx: 210, ry: 165, rot: 0.08, gate: 'east',
       graves: 11
     },
     {
       name: 'Crossroads Abbey Cemetery',
-      x: 9180, y: 6680, rx: 180, ry: 145, rot: -0.10, gate: 'west',
+      x: 9420, y: 6580, rx: 185, ry: 145, rot: -0.10, gate: 'west',
       graves: 8
     }
   ];
@@ -308,7 +308,7 @@
     // Classic stone windmill beside the farmstead
     if (f.windmill) {
       const wp = toW(f.windmill.dx, f.windmill.dy);
-      if (isClear(world, wp.x, wp.y, 35, 95)) {
+      if (!world.nearColliders || !world.nearColliders(wp.x, wp.y, 48).length) {
         world._addProp('landmarks/windmill', wp.x, wp.y, 1.0, {
           rot: f.windmill.rot || 0,
           shadow: { rx: 108, ry: 34, ox: 8, oy: 10, alpha: 0.40 }
@@ -364,7 +364,7 @@
           if (ddx * ddx + ddy * ddy < 110 * 110) continue;
         }
         const wp = toW(lx, ly);
-        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 24).length) continue;
+        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 16).length) continue;
         world._addProp('landmarks/iron_fence', wp.x, wp.y, piece / 140, {
           rot: sideRot,
           shadow: { rx: 56, ry: 10, ox: 2, oy: 4, alpha: 0.30 }
@@ -388,7 +388,7 @@
         const jx = (hash2(c, r, seed) - 0.5) * 18;
         const jy = (hash2(r, c, seed + 5) - 0.5) * 18;
         const wp = toW(lx + jx, ly + jy);
-        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 26).length) continue;
+        if (world.nearColliders && world.nearColliders(wp.x, wp.y, 16).length) continue;
         world._addProp('landmarks/graveyard_headstone', wp.x, wp.y, 0.95 + hash2(c, r, seed + 9) * 0.14, {
           rot: rot + (hash2(c + 3, r, seed) - 0.5) * 0.35,
           shadow: { rx: 32, ry: 12, ox: 2, oy: 4, alpha: 0.32 }
@@ -634,7 +634,7 @@
     // 7. Roadside Shrines
     for (let i = 0; i < SHRINES.length; i++) {
       const sh = SHRINES[i];
-      if (!isClear(world, sh.x, sh.y, 18, 42)) continue;
+      if (world.nearColliders && world.nearColliders(sh.x, sh.y, 34).length) continue;
       world._addProp('landmarks/roadside_shrine', sh.x, sh.y, 1.0, {
         rot: sh.rot || 0,
         shadow: { rx: 46, ry: 16, ox: 3, oy: 5, alpha: 0.32 }
