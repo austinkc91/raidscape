@@ -468,6 +468,476 @@
     return out;
   }
 
+  // --------------------------------------------------- salvage & forge engines
+  const RARITY_ORDER = { common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5 };
+
+  function baseItemId(id) {
+    if (typeof id !== 'string') return '';
+    const idx = id.indexOf('~');
+    return idx >= 0 ? id.slice(0, idx) : id;
+  }
+
+  function isSalvageable(defOrId) {
+    const def = typeof defOrId === 'string' ? (RS.ITEMS && RS.ITEMS[defOrId]) : defOrId;
+    if (!def) return false;
+    if (def.cat === 'weapon' || def.cat === 'tool') return true;
+    if (def.cat === 'armor') {
+      const slot = RS.Equipment ? RS.Equipment.slotOf(def) : def.slot;
+      return slot !== 'ammo';
+    }
+    return false;
+  }
+
+  function isTemperable(defOrId) {
+    const def = typeof defOrId === 'string' ? (RS.ITEMS && RS.ITEMS[defOrId]) : defOrId;
+    if (!def) return false;
+    if (def.cat === 'weapon') return true;
+    if (def.cat === 'armor') {
+      const slot = RS.Equipment ? RS.Equipment.slotOf(def) : def.slot;
+      return slot !== 'ammo';
+    }
+    return false;
+  }
+
+  function tierInfo(def) {
+    const t = (def && def.tier && RS.TIERS && RS.TIERS[def.tier]) ? RS.TIERS[def.tier] : null;
+    if (t) {
+      const sk = t.family === 'leather' ? 'crafting' : (t.family === 'robe' ? 'runecrafting' : 'smithing');
+      return { family: t.family, order: t.order || 1, tierMeta: t, stationSkill: sk };
+    }
+    if (def && def.cat === 'tool') {
+      return { family: 'metal', order: Math.max(1, def.toolTier || 1), tierMeta: null, stationSkill: 'smithing' };
+    }
+    const family = def && def.kind === 'magic' ? 'robe' : (def && def.kind === 'ranged' ? 'leather' : 'metal');
+    const order = (def && RARITY_ORDER[def.rarity]) || 1;
+    const sk = family === 'leather' ? 'crafting' : (family === 'robe' ? 'runecrafting' : 'smithing');
+    return { family: family, order: order, tierMeta: null, stationSkill: sk };
+  }
+
+  function addMat(map, id, n) {
+    if (!id || !(n > 0) || !RS.ITEMS || !RS.ITEMS[id]) return;
+    map[id] = (map[id] || 0) + Math.floor(n);
+  }
+
+  function salvagePreview(id, qty) {
+    const def = typeof id === 'string' ? (RS.ITEMS && RS.ITEMS[id]) : id;
+    const n = Math.max(1, Math.floor(qty || 1));
+    if (!def || !isSalvageable(def)) return { ok: false, reason: 'Cannot salvage this item', items: [], coins: 0, xp: 0, skillXp: {} };
+    const ti = tierInfo(def);
+    const order = ti.order;
+    const fam = ti.family;
+    const isAffix = def.id.indexOf('~') !== -1;
+    const isHeavy = def.cat === 'weapon' || def.slot === 'body' || def.slot === 'legs' || def.slot === 'shield';
+    const mats = {};
+
+    if (def.cat === 'tool') {
+      if (order <= 1) { addMat(mats, 'scrap_metal', 1 * n); addMat(mats, 'logs', 1 * n); }
+      else if (order === 2) { addMat(mats, 'ore', 2 * n); addMat(mats, 'logs', 1 * n); }
+      else if (order === 3) { addMat(mats, 'mithril_bar', 1 * n); addMat(mats, 'willow_logs', 1 * n); }
+      else { addMat(mats, 'runite_bar', 1 * n); addMat(mats, 'yew_logs', 1 * n); }
+    } else if (fam === 'metal') {
+      if (order <= 1) { addMat(mats, 'scrap_metal', (isHeavy ? 2 : 1) * n); addMat(mats, 'ore', 1 * n); }
+      else if (order === 2) { addMat(mats, 'scrap_metal', 2 * n); addMat(mats, 'ore', (isHeavy ? 2 : 1) * n); }
+      else if (order === 3) { addMat(mats, 'alloy_plate', 1 * n); addMat(mats, 'scrap_metal', 2 * n); }
+      else if (order === 4) { addMat(mats, 'mithril_bar', 1 * n); addMat(mats, 'mithril_ore', 1 * n); if (isHeavy) addMat(mats, 'alloy_plate', 1 * n); }
+      else if (order === 5) { addMat(mats, 'mithril_bar', 2 * n); addMat(mats, 'alloy_plate', 1 * n); if (isHeavy) addMat(mats, 'coolant', 1 * n); }
+      else if (order === 6) { addMat(mats, 'runite_bar', 1 * n); addMat(mats, 'runite_ore', 1 * n); addMat(mats, 'circuit', 1 * n); if (isHeavy) addMat(mats, 'rare_core', 1 * n); }
+      else { addMat(mats, 'runite_bar', 2 * n); addMat(mats, 'rare_core', 1 * n); addMat(mats, 'soul_gem', 1 * n); if (isHeavy) addMat(mats, 'void_core', 1 * n); }
+    } else if (fam === 'leather') {
+      if (order <= 1) { addMat(mats, 'wiring', (isHeavy ? 2 : 1) * n); addMat(mats, 'logs', 1 * n); }
+      else if (order === 2) { addMat(mats, 'wiring', 2 * n); addMat(mats, 'scrap_metal', 1 * n); addMat(mats, 'willow_logs', 1 * n); }
+      else if (order === 3) { addMat(mats, 'wiring', 2 * n); addMat(mats, 'alloy_plate', 1 * n); addMat(mats, 'willow_logs', (isHeavy ? 2 : 1) * n); }
+      else if (order === 4) { addMat(mats, 'alloy_plate', (isHeavy ? 2 : 1) * n); addMat(mats, 'yew_logs', 2 * n); addMat(mats, 'coolant', 1 * n); }
+      else { addMat(mats, 'alloy_plate', 2 * n); addMat(mats, 'yew_logs', 2 * n); addMat(mats, 'rare_core', 1 * n); addMat(mats, 'soul_gem', 1 * n); }
+    } else {
+      // robe / magic
+      if (order <= 1) { addMat(mats, 'ether', (isHeavy ? 2 : 1) * n); addMat(mats, 'wiring', 1 * n); }
+      else if (order === 2) { addMat(mats, 'ether', 2 * n); addMat(mats, 'circuit', 1 * n); addMat(mats, 'wiring', 1 * n); }
+      else if (order === 3) { addMat(mats, 'ether', 3 * n); addMat(mats, 'circuit', (isHeavy ? 2 : 1) * n); addMat(mats, 'coolant', 1 * n); }
+      else if (order === 4) { addMat(mats, 'ether', 3 * n); addMat(mats, 'circuit', 2 * n); addMat(mats, 'rare_core', 1 * n); }
+      else { addMat(mats, 'ether', 4 * n); addMat(mats, 'rare_core', 1 * n); addMat(mats, 'soul_gem', 1 * n); if (isHeavy) addMat(mats, 'void_core', 1 * n); }
+    }
+
+    if (isAffix) {
+      addMat(mats, order >= 3 ? 'circuit' : 'ether', 1 * n);
+    }
+
+    const coins = Math.max(10, Math.round((def.value || 40) * 0.25)) * n;
+    const salvXp = Math.round(14 + order * 14 + (isAffix ? 10 : 0)) * n;
+    const stXp = Math.round(10 + order * 10) * n;
+    const skillXp = { salvaging: salvXp };
+    skillXp[ti.stationSkill] = stXp;
+    const items = [];
+    for (const k in mats) {
+      const md = RS.ITEMS[k];
+      items.push({ id: k, name: md ? md.name : k, count: mats[k], def: md || null });
+    }
+    const stDef = RS.SKILLS && RS.SKILLS[ti.stationSkill];
+    const spare = RS.Save && RS.Save.spareCount ? RS.Save.spareCount(def.id) : 0;
+    return {
+      ok: true,
+      canRun: spare >= n,
+      spare: spare,
+      id: def.id,
+      def: def,
+      qty: n,
+      items: items,
+      coins: coins,
+      xp: salvXp + stXp,
+      salvXp: salvXp,
+      stationXp: stXp,
+      skillXp: skillXp,
+      stationSkill: ti.stationSkill,
+      stationSkillName: stDef ? stDef.name : ti.stationSkill,
+    };
+  }
+
+  function salvage(id, qty) {
+    const n = Math.max(1, Math.floor(qty || 1));
+    const prev = salvagePreview(id, n);
+    if (!prev.ok) return prev;
+    if (!RS.Save) return { ok: false, reason: 'No save' };
+    const spare = RS.Save.spareCount ? RS.Save.spareCount(id) : RS.Save.stashCount(id);
+    if (spare < n) return { ok: false, reason: 'Item is equipped — unequip first' };
+    if (!RS.Save.removeFromStash(id, n)) return { ok: false, reason: 'Not enough in bank' };
+    if (RS.Save.stashCount(id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(id, 0, true);
+    const toAdd = prev.items.map(function (m) { return { id: m.id, count: m.count }; });
+    if (prev.coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: prev.coins });
+    RS.Save.addToStash(toAdd, true);
+    if (RS.Save.recordSalvage) RS.Save.recordSalvage(n, true);
+    RS.Save.validateLoadout(true);
+    RS.Save.save();
+    let leveled = 0;
+    if (RS.Skills) {
+      for (const sk in prev.skillXp) {
+        if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+      }
+    }
+    return Object.assign({}, prev, { ok: true, salvagedCount: n, leveled: leveled });
+  }
+
+  function bulkSalvageCandidates(mode) {
+    const entries = [];
+    if (!RS.Save || !RS.Save.data) return entries;
+    const stash = RS.Save.data.stash || [];
+    const eqMap = RS.Save.equippedCounts ? RS.Save.equippedCounts() : {};
+    const lo = RS.Save.data.loadout || { gear: {} };
+
+    if (mode === 'duplicates') {
+      const groups = {};
+      for (let i = 0; i < stash.length; i++) {
+        const s = stash[i];
+        const def = RS.ITEMS[s.id];
+        if (!def || !isSalvageable(def) || s.count <= 0) continue;
+        const bid = baseItemId(s.id);
+        if (!groups[bid]) groups[bid] = [];
+        groups[bid].push({ id: s.id, count: s.count, def: def, eq: eqMap[s.id] || 0, temper: RS.Save.getTemper ? RS.Save.getTemper(s.id) : 0 });
+      }
+      for (const bid in groups) {
+        const g = groups[bid];
+        g.sort(function (a, b) {
+          if (a.eq !== b.eq) return b.eq - a.eq;
+          if (a.temper !== b.temper) return b.temper - a.temper;
+          return (b.def.value || 0) - (a.def.value || 0);
+        });
+        // Keep best copy (index 0): keep max(1, eq) copies, salvage any extras
+        const best = g[0];
+        const keepBest = Math.max(1, best.eq);
+        if (best.count > keepBest) {
+          entries.push({ id: best.id, count: best.count - keepBest, def: best.def });
+        }
+        // Other variants of same base item: keep any equipped copies, salvage spares
+        for (let k = 1; k < g.length; k++) {
+          const item = g[k];
+          if (item.temper > 0) continue; // never auto-salvage tempered gear
+          const spare = Math.max(0, item.count - item.eq);
+          if (spare > 0) entries.push({ id: item.id, count: spare, def: item.def });
+        }
+      }
+    } else if (mode === 'lower-tier') {
+      const eqTierBySlot = {};
+      const g = lo.gear || {};
+      for (const slot in g) {
+        if (!g[slot] || slot === 'ammo') continue;
+        const edef = RS.ITEMS[g[slot]];
+        if (!edef) continue;
+        eqTierBySlot[slot] = tierInfo(edef).order;
+      }
+      for (let i = 0; i < stash.length; i++) {
+        const s = stash[i];
+        const def = RS.ITEMS[s.id];
+        if (!def || !isSalvageable(def) || def.cat === 'tool') continue;
+        const slot = RS.Equipment ? RS.Equipment.slotOf(def) : def.slot;
+        if (!slot || eqTierBySlot[slot] === undefined) continue;
+        if (RS.Save.getTemper && RS.Save.getTemper(s.id) > 0) continue;
+        const spare = Math.max(0, s.count - (eqMap[s.id] || 0));
+        if (spare <= 0) continue;
+        const ti = tierInfo(def);
+        if (ti.order < eqTierBySlot[slot]) {
+          entries.push({ id: s.id, count: spare, def: def });
+        }
+      }
+    }
+    return entries;
+  }
+
+  function bulkSalvagePreview(mode) {
+    const entries = bulkSalvageCandidates(mode);
+    const matMap = {};
+    const skillXp = {};
+    let itemCount = 0, coins = 0, totalXp = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const p = salvagePreview(e.id, e.count);
+      if (!p.ok) continue;
+      itemCount += e.count;
+      coins += p.coins;
+      totalXp += p.xp;
+      for (let m = 0; m < p.items.length; m++) {
+        matMap[p.items[m].id] = (matMap[p.items[m].id] || 0) + p.items[m].count;
+      }
+      for (const sk in p.skillXp) {
+        skillXp[sk] = (skillXp[sk] || 0) + p.skillXp[sk];
+      }
+    }
+    const materials = [];
+    for (const k in matMap) {
+      const md = RS.ITEMS[k];
+      materials.push({ id: k, name: md ? md.name : k, count: matMap[k], def: md || null });
+    }
+    materials.sort(function (a, b) { return b.count - a.count; });
+    return {
+      mode: mode,
+      ok: itemCount > 0,
+      itemCount: itemCount,
+      uniqueCount: entries.length,
+      entries: entries,
+      materials: materials,
+      coins: coins,
+      xp: totalXp,
+      skillXp: skillXp,
+    };
+  }
+
+  function bulkSalvage(mode) {
+    const prev = bulkSalvagePreview(mode);
+    if (!prev.ok || !RS.Save) return { ok: false, reason: 'Nothing to salvage', itemCount: 0, materials: [], coins: 0, xp: 0 };
+    let actuallySalvaged = 0;
+    for (let i = 0; i < prev.entries.length; i++) {
+      const e = prev.entries[i];
+      const spare = RS.Save.spareCount ? RS.Save.spareCount(e.id) : 0;
+      const take = Math.min(e.count, spare);
+      if (take <= 0) continue;
+      if (RS.Save.removeFromStash(e.id, take)) {
+        actuallySalvaged += take;
+        if (RS.Save.stashCount(e.id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(e.id, 0, true);
+      }
+    }
+    if (actuallySalvaged <= 0) return { ok: false, reason: 'Nothing to salvage', itemCount: 0, materials: [], coins: 0, xp: 0 };
+    const toAdd = prev.materials.map(function (m) { return { id: m.id, count: m.count }; });
+    if (prev.coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: prev.coins });
+    RS.Save.addToStash(toAdd, true);
+    if (RS.Save.recordSalvage) RS.Save.recordSalvage(actuallySalvaged, true);
+    RS.Save.validateLoadout(true);
+    RS.Save.save();
+    let leveled = 0;
+    if (RS.Skills) {
+      for (const sk in prev.skillXp) {
+        if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+      }
+    }
+    return Object.assign({}, prev, { ok: true, itemCount: actuallySalvaged, leveled: leveled });
+  }
+
+  // ------------------------------------------------ Forge / Gear Tempering
+  function temperDeltas(def, curLv, nextLv) {
+    const EQ = RS.Equipment;
+    if (!EQ || !EQ.effectiveDef) return [];
+    const b = EQ.effectiveDef(def, curLv);
+    const a = EQ.effectiveDef(def, nextLv);
+    const out = [];
+    if (def.cat === 'weapon') {
+      if (a.damage !== b.damage) out.push({ label: 'Damage', before: String(b.damage), after: String(a.damage), delta: '+' + (a.damage - b.damage) });
+      if (a.manaPool && a.manaPool !== b.manaPool) out.push({ label: 'Mana Pool', before: String(b.manaPool), after: String(a.manaPool), delta: '+' + (a.manaPool - b.manaPool) });
+      if (a.fireRate && a.fireRate !== b.fireRate) out.push({ label: 'Rate', before: b.fireRate + '/s', after: a.fireRate + '/s', delta: '+' + Math.round((a.fireRate - b.fireRate) * 100) / 100 });
+    } else if (def.cat === 'armor') {
+      const keys = [
+        ['bonusHp', 'Hitpoints', false],
+        ['dr', 'Damage Resist', true],
+        ['meleeDmg', 'Melee Damage', true],
+        ['rangedDmg', 'Ranged Damage', true],
+        ['magicDmg', 'Magic Damage', true],
+        ['manaBonus', 'Mana Pool', false],
+        ['prayerBonus', 'Prayer', false],
+        ['critChance', 'Crit Chance', true],
+        ['manaCostReduction', 'Mana Saved', true],
+        ['carryBonus', 'Carry Weight', false],
+        ['speedBonus', 'Move Speed', true],
+        ['lootLuck', 'Loot Luck', true],
+      ];
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i][0], lbl = keys[i][1], pct = keys[i][2];
+        const bv = b[k] || 0, av = a[k] || 0;
+        if (Math.abs(av - bv) < 1e-6) continue;
+        const fmt = function (v) { return pct ? Math.round(v * 1000) / 10 + '%' : '+' + (Math.round(v * 10) / 10); };
+        const d = av - bv;
+        const dStr = pct ? ('+' + Math.round(d * 1000) / 10 + '%') : ('+' + (Math.round(d * 10) / 10));
+        out.push({ label: lbl, before: bv > 0 ? fmt(bv) : '0', after: fmt(av), delta: dStr });
+      }
+    }
+    return out;
+  }
+
+  function temperPreview(id) {
+    const def = typeof id === 'string' ? (RS.ITEMS && RS.ITEMS[id]) : id;
+    if (!def || !isTemperable(def)) return { ok: false, reason: 'Cannot temper this item', maxed: false, inputs: [], deltas: [] };
+    const maxLv = (RS.Equipment && RS.Equipment.MAX_TEMPER) || 3;
+    const cur = RS.Save && RS.Save.getTemper ? RS.Save.getTemper(def.id) : 0;
+    const labels = (RS.Equipment && RS.Equipment.TEMPER_LABELS) || ['', 'Tempered', 'Refined', 'Masterwork'];
+    if (cur >= maxLv) {
+      return { ok: false, maxed: true, cur: cur, next: cur, id: def.id, def: def, label: labels[cur] || 'Masterwork', inputs: [], deltas: [], coins: 0, xp: 0, reason: 'Max temper (+3)' };
+    }
+    const next = cur + 1;
+    const ti = tierInfo(def);
+    const order = ti.order;
+    const fam = ti.family;
+    const mats = {};
+    if (fam === 'metal') {
+      if (order <= 2) { addMat(mats, 'scrap_metal', 2 * next); addMat(mats, 'ore', next); }
+      else if (order === 3) { addMat(mats, 'alloy_plate', next); addMat(mats, 'scrap_metal', 2 * next); }
+      else if (order <= 5) { addMat(mats, 'mithril_bar', next); addMat(mats, 'alloy_plate', next); }
+      else { addMat(mats, 'runite_bar', next); addMat(mats, 'alloy_plate', next); }
+    } else if (fam === 'leather') {
+      if (order <= 2) { addMat(mats, 'wiring', 2 * next); addMat(mats, 'logs', next); }
+      else if (order === 3) { addMat(mats, 'wiring', 2 * next); addMat(mats, 'willow_logs', next); addMat(mats, 'alloy_plate', 1); }
+      else { addMat(mats, 'alloy_plate', next); addMat(mats, 'yew_logs', 2 * next); }
+    } else {
+      if (order <= 2) { addMat(mats, 'ether', 2 * next); addMat(mats, 'wiring', next); }
+      else if (order === 3) { addMat(mats, 'ether', 2 * next); addMat(mats, 'circuit', next); }
+      else { addMat(mats, 'ether', 3 * next); addMat(mats, 'circuit', next); addMat(mats, 'coolant', next); }
+    }
+    if (next === 2) {
+      addMat(mats, order >= 3 ? 'coolant' : 'ether', order >= 3 ? 1 : 2);
+    } else if (next >= 3) {
+      if (order >= 5) addMat(mats, 'soul_gem', 1);
+      else if (order >= 4) addMat(mats, 'rare_core', 1);
+      else addMat(mats, 'circuit', 2);
+    }
+    const coins = Math.round(Math.max(40, (def.value || 100) * (0.25 * next)));
+    if (coins > 0 && RS.ITEMS.coins) addMat(mats, 'coins', coins);
+
+    const inputs = [];
+    let allHave = true;
+    let firstShort = null;
+    for (const k in mats) {
+      const md = RS.ITEMS[k] || null;
+      const h = have(k);
+      const need = mats[k];
+      const ok = h >= need;
+      if (!ok) { allHave = false; if (!firstShort) firstShort = (md ? md.name : k); }
+      inputs.push({ id: k, def: md, name: md ? md.name : k, have: h, need: need, ok: ok, short: Math.max(0, need - h) });
+    }
+    const owned = RS.Save ? RS.Save.stashCount(def.id) > 0 : false;
+    const ok = owned && allHave;
+    const xp = Math.round((45 + order * 35) * next);
+    const stDef = RS.SKILLS && RS.SKILLS[ti.stationSkill];
+    return {
+      ok: ok,
+      maxed: false,
+      id: def.id,
+      def: def,
+      cur: cur,
+      next: next,
+      label: labels[next] || ('+' + next),
+      curLabel: labels[cur] || 'Base',
+      inputs: inputs,
+      deltas: temperDeltas(def, cur, next),
+      coins: coins,
+      xp: xp,
+      skill: ti.stationSkill,
+      skillName: stDef ? stDef.name : ti.stationSkill,
+      reason: !owned ? 'Not in bank' : (!allHave ? ('Need ' + firstShort) : ''),
+    };
+  }
+
+  function canTemper(id) { return temperPreview(id).ok; }
+
+  function temper(id) {
+    const prev = temperPreview(id);
+    if (!prev.ok || !RS.Save) return { ok: false, reason: prev.reason || 'Cannot temper' };
+    for (let i = 0; i < prev.inputs.length; i++) {
+      const inp = prev.inputs[i];
+      if (!RS.Save.removeAnyFromStash(inp.id, inp.need)) {
+        return { ok: false, reason: 'Missing ' + inp.name };
+      }
+    }
+    RS.Save.setTemper(prev.id, prev.next, true);
+    if (RS.Save.recordCraft) RS.Save.recordCraft(1, true);
+    RS.Save.validateLoadout(true);
+    RS.Save.save();
+    let leveled = 0;
+    if (RS.Skills) leveled += RS.Skills.addXp(prev.skill, prev.xp);
+    const eff = RS.Equipment && RS.Equipment.effectiveDef ? RS.Equipment.effectiveDef(prev.def, prev.next) : prev.def;
+    return {
+      ok: true,
+      id: prev.id,
+      out: prev.id,
+      item: eff,
+      cur: prev.cur,
+      next: prev.next,
+      label: prev.label,
+      xp: prev.xp,
+      skill: prev.skill,
+      skillName: prev.skillName,
+      leveled: leveled,
+    };
+  }
+
+  function temperCandidates() {
+    const out = [];
+    if (!RS.Save || !RS.Save.data) return out;
+    const seen = {};
+    const lo = RS.Save.data.loadout || { gear: {} };
+    const order = RS.Equipment ? RS.Equipment.SLOT_ORDER : ['weapon', 'body', 'head', 'legs', 'shield', 'gloves', 'boots', 'cape', 'neck', 'ring'];
+    for (let i = 0; i < order.length; i++) {
+      const slot = order[i];
+      if (slot === 'ammo') continue;
+      const id = lo.gear && lo.gear[slot];
+      if (!id || seen[id]) continue;
+      const def = RS.ITEMS[id];
+      if (!def || !isTemperable(def) || RS.Save.stashCount(id) <= 0) continue;
+      seen[id] = true;
+      out.push({ id: id, def: def, slot: slot, equipped: true, preview: temperPreview(id) });
+    }
+    const bankList = [];
+    const stash = RS.Save.data.stash || [];
+    for (let i = 0; i < stash.length; i++) {
+      const id = stash[i].id;
+      if (seen[id]) continue;
+      const def = RS.ITEMS[id];
+      if (!def || !isTemperable(def)) continue;
+      seen[id] = true;
+      const slot = RS.Equipment ? RS.Equipment.slotOf(def) : def.slot;
+      bankList.push({ id: id, def: def, slot: slot, equipped: false, preview: temperPreview(id) });
+    }
+    bankList.sort(function (a, b) {
+      if (a.preview.ok !== b.preview.ok) return a.preview.ok ? -1 : 1;
+      if (a.preview.cur !== b.preview.cur) return b.preview.cur - a.preview.cur;
+      const ra = RARITY_ORDER[a.def.rarity] || 0;
+      const rb = RARITY_ORDER[b.def.rarity] || 0;
+      if (ra !== rb) return rb - ra;
+      return (b.def.value || 0) - (a.def.value || 0);
+    });
+    return out.concat(bankList);
+  }
+
+  function countTemperable() {
+    const list = temperCandidates();
+    let n = 0;
+    for (let i = 0; i < list.length; i++) if (list[i].preview.ok) n++;
+    return n;
+  }
+
   RS.Crafting = {
     all: function () { return RECIPES; },
     get: recipe,
@@ -483,6 +953,17 @@
     statChips: statChips,
     CATS: CATS,
     CAT_ORDER: CAT_ORDER,
+    isSalvageable: isSalvageable,
+    isTemperable: isTemperable,
+    salvagePreview: salvagePreview,
+    salvage: salvage,
+    bulkSalvagePreview: bulkSalvagePreview,
+    bulkSalvage: bulkSalvage,
+    temperPreview: temperPreview,
+    canTemper: canTemper,
+    temper: temper,
+    temperCandidates: temperCandidates,
+    countTemperable: countTemperable,
   };
 })();
 

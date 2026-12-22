@@ -55,6 +55,10 @@
     el.stashSummary = document.getElementById('stash-summary');
     el.stashAutoStack = document.getElementById('stash-autostack');
     el.stashDepositAll = document.getElementById('stash-deposit-all');
+    el.stashSalvageDupes = document.getElementById('stash-salvage-dupes');
+    el.stashSalvageLower = document.getElementById('stash-salvage-lower');
+    el.stashDupesN = document.getElementById('stash-dupes-n');
+    el.stashLowerN = document.getElementById('stash-lower-n');
     el.filters = document.getElementById('stash-filters');
     el.stashSearch = document.getElementById('stash-search');
     el.stashSearchClear = document.getElementById('stash-search-clear');
@@ -74,6 +78,7 @@
     el.detailDesc = document.getElementById('detail-desc');
     el.detailStats = document.getElementById('detail-stats');
     el.detailMeta = document.getElementById('detail-meta');
+    el.detailSalvage = document.getElementById('detail-salvage');
     el.detailActions = document.getElementById('detail-actions');
     el.detailCompare = document.getElementById('detail-compare');
     el.compare = document.getElementById('gear-compare');
@@ -149,6 +154,16 @@
         RS.Audio.click();
         flashBtn(el.stashDepositAll, n > 0 ? 'DEPOSITED (' + n + ')' : 'ALL IN BANK');
         renderAll();
+      });
+    }
+    if (el.stashSalvageDupes) {
+      el.stashSalvageDupes.addEventListener('click', function () {
+        doBulkSalvage('duplicates');
+      });
+    }
+    if (el.stashSalvageLower) {
+      el.stashSalvageLower.addEventListener('click', function () {
+        doBulkSalvage('lower-tier');
       });
     }
     el.pickCancel.addEventListener('click', function () {
@@ -267,6 +282,11 @@
     }
     if (el.craftList) {
       el.craftList.addEventListener('click', function (e) {
+        const tb = e.target.closest('[data-temper]');
+        if (tb && !tb.disabled) {
+          doTemper(tb.getAttribute('data-temper'));
+          return;
+        }
         const b = e.target.closest('[data-craft]');
         if (!b || b.disabled) return;
         const id = b.getAttribute('data-craft');
@@ -484,7 +504,8 @@
   function slotHtml(slot, id, cur) {
     const EQ = RS.Equipment;
     const meta = EQ && EQ.SLOTS[slot] ? EQ.SLOTS[slot] : { label: slot, short: slot.toUpperCase(), hint: '', icon: 'plus' };
-    const def = id ? RS.ITEMS[id] : null;
+    const rawDef = id ? RS.ITEMS[id] : null;
+    const def = (rawDef && EQ && EQ.effectiveDef) ? EQ.effectiveDef(rawDef) : rawDef;
     const picking = state.picking === slot;
     const count = slot === 'ammo' ? Math.max(1, cur.ammoCount || 1) : 1;
     const sub = def ? (slot === 'ammo' ? '×' + count + ' · ' + Items.summary(def) : Items.summary(def)) : meta.hint;
@@ -504,7 +525,7 @@
     const EQ = RS.Equipment;
     if (!EQ) return '';
     const agg = gearAggOf(cur);
-    const wdef = cur.gear.weapon ? RS.ITEMS[cur.gear.weapon] : null;
+    const wdef = cur.gear.weapon ? (EQ.effectiveDef ? EQ.effectiveDef(cur.gear.weapon) : RS.ITEMS[cur.gear.weapon]) : null;
     const wrows = EQ.weaponStatRows(wdef);
     const arows = EQ.wornStatRows(agg);
     let h = '<div class="eq-stats">' +
@@ -861,11 +882,13 @@
         if (slot && EQ.meetsReq(def, RS.Skills.level)) canQuickEquip = true;
         else if (def.cat === 'consumable' && def.heal && (!cur.meds[0] || !cur.meds[1])) canQuickEquip = true;
       }
+      const tLv = (EQ && EQ.temperLevel) ? EQ.temperLevel(def.id) : 0;
       const short = def.short || def.name;
-      h += '<div class="' + cls + '" role="button" tabindex="0" data-item="' + def.id + '" aria-label="' + def.name + (locked ? ' — skill requirement not met' : '') + '">' +
+      h += '<div class="' + cls + (tLv > 0 ? ' tempered' : '') + '" role="button" tabindex="0" data-item="' + def.id + '" aria-label="' + def.name + (tLv > 0 ? ' +' + tLv : '') + (locked ? ' — skill requirement not met' : '') + '">' +
         '<span class="sc-ico">' + Items.icon(def.id) + '</span>' +
         '<span class="sc-name">' + short + '</span>' +
         '<span class="sc-count">×' + st.count + '</span>' +
+        (tLv > 0 ? '<span class="sc-temper" title="Tempered +' + tLv + '">+' + tLv + '</span>' : '') +
         (equipped[def.id] ? '<span class="sc-eq" title="Equipped">' + RS.Icons.svg('check') + '</span>' : '') +
         (locked ? '<span class="sc-lock">' + RS.Icons.svg('lock') + (lockBadge ? '<em>' + lockBadge + '</em>' : '') + '</span>' : '') +
         (canQuickEquip ? '<button class="sc-qeq" type="button" data-quick-equip="' + def.id + '" title="Quick equip ' + def.name + '" aria-label="Quick equip ' + def.name + '">EQUIP</button>' : '') +
@@ -879,6 +902,50 @@
         ? 'BANK EMPTY — CLAIM AN EMERGENCY KIT TO SET OUT'
         : (state.search ? 'NO ITEMS MATCH "' + state.search.toUpperCase() + '"' : 'NO ITEMS IN THIS CATEGORY');
     }
+    renderSalvageBar();
+  }
+
+  function renderSalvageBar() {
+    if (!RS.Crafting || !RS.Crafting.bulkSalvagePreview) return;
+    const dupes = RS.Crafting.bulkSalvagePreview('duplicates');
+    const lower = RS.Crafting.bulkSalvagePreview('lower-tier');
+    if (el.stashDupesN) el.stashDupesN.textContent = String(dupes.itemCount);
+    if (el.stashLowerN) el.stashLowerN.textContent = String(lower.itemCount);
+    if (el.stashSalvageDupes) {
+      el.stashSalvageDupes.disabled = dupes.itemCount <= 0;
+      el.stashSalvageDupes.classList.toggle('has-items', dupes.itemCount > 0);
+    }
+    if (el.stashSalvageLower) {
+      el.stashSalvageLower.disabled = lower.itemCount <= 0;
+      el.stashSalvageLower.classList.toggle('has-items', lower.itemCount > 0);
+    }
+  }
+
+  function fmtSalvageToast(prefix, res) {
+    const parts = [];
+    const mats = res.materials || res.items || [];
+    for (let i = 0; i < Math.min(mats.length, 4); i++) {
+      parts.push('+' + mats[i].count + ' ' + mats[i].name);
+    }
+    if (mats.length > 4) parts.push('+' + (mats.length - 4) + ' more');
+    if (res.coins > 0) parts.push('+' + Items.fmtValue(res.coins));
+    if (res.xp > 0) parts.push('+' + res.xp + ' XP');
+    return prefix + ': ' + parts.join(', ');
+  }
+
+  function doBulkSalvage(mode) {
+    if (!RS.Crafting || !RS.Crafting.bulkSalvage) return;
+    const res = RS.Crafting.bulkSalvage(mode);
+    if (!res.ok) {
+      RS.Audio.deny();
+      showCampToast(mode === 'duplicates' ? 'No duplicate spare gear to salvage.' : 'No unequipped lower-tier gear to salvage.', 'warn');
+      return;
+    }
+    if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.click();
+    const label = 'Salvaged ' + res.itemCount + (res.itemCount === 1 ? ' item' : ' items');
+    showCampToast(fmtSalvageToast(label, res), 'ok');
+    if (state.selected && RS.Save.stashCount(state.selected) <= 0) closeDetail();
+    renderAll();
   }
 
   // ------------------------------------------------------------ detail sheet
@@ -906,14 +973,17 @@
     if (tier) rarTxt += ' · ' + tier.name.toUpperCase() + ' TIER';
     if (slotMeta) rarTxt += ' · ' + slotMeta.label.toUpperCase();
     else rarTxt += ' · ' + Items.catLabel(def).toUpperCase();
+    const eff = (EQ && EQ.effectiveDef) ? EQ.effectiveDef(def) : def;
+    const tLv = eff.temper || 0;
+    if (tLv > 0 && EQ && EQ.TEMPER_LABELS) rarTxt += ' · ' + EQ.TEMPER_LABELS[tLv].toUpperCase() + ' +' + tLv;
     el.detailRarity.textContent = rarTxt;
     el.detailRarity.style.color = rc.color;
-    el.detailName.textContent = def.name;
-    el.detailSub.textContent = Items.summary(def);
+    el.detailName.textContent = eff.name;
+    el.detailSub.textContent = Items.summary(eff);
     el.detailDesc.textContent = def.desc || '';
 
     let sh = '';
-    const rows = Items.stats(def);
+    const rows = Items.stats(eff);
     for (let i = 0; i < rows.length; i++) {
       sh += '<div class="ds-stat"><span>' + rows[i][0] + '</span><strong>' + rows[i][1] + '</strong></div>';
     }
@@ -935,9 +1005,31 @@
 
     el.detailMeta.innerHTML =
       '<span>In bank <strong>×' + count + '</strong></span>' +
-      '<span>Value <strong>' + Items.fmtValue(def.value) + '</strong> each</span>' +
-      '<span>Total <strong>' + Items.fmtValue(def.value * count) + '</strong></span>' +
+      '<span>Value <strong>' + Items.fmtValue(eff.value) + '</strong> each</span>' +
+      '<span>Total <strong>' + Items.fmtValue(eff.value * count) + '</strong></span>' +
       '<span>Weight <strong>' + Items.fmtWeight(def.weight) + '</strong></span>';
+
+    const salvPrev = (RS.Crafting && RS.Crafting.isSalvageable && RS.Crafting.isSalvageable(def))
+      ? RS.Crafting.salvagePreview(def.id, 1)
+      : null;
+    if (el.detailSalvage) {
+      if (salvPrev && salvPrev.ok) {
+        let svh = '<div class="dsalv-head"><span>SALVAGE YIELD (PER ITEM)</span><em>+' + salvPrev.salvXp + ' Salvaging · +' + salvPrev.stationXp + ' ' + salvPrev.stationSkillName + ' XP</em></div><div class="dsalv-chips">';
+        for (let i = 0; i < salvPrev.items.length; i++) {
+          const m = salvPrev.items[i];
+          svh += '<span class="dsalv-chip"><span class="dsalv-ico">' + Items.icon(m.id) + '</span>' + m.name + ' <strong>×' + m.count + '</strong></span>';
+        }
+        if (salvPrev.coins > 0) {
+          svh += '<span class="dsalv-chip coin"><span class="dsalv-ico">' + Items.icon('coins') + '</span><strong>' + Items.fmtValue(salvPrev.coins) + '</strong></span>';
+        }
+        svh += '</div>';
+        el.detailSalvage.innerHTML = svh;
+        el.detailSalvage.classList.remove('hidden');
+      } else {
+        el.detailSalvage.innerHTML = '';
+        el.detailSalvage.classList.add('hidden');
+      }
+    }
 
     let ah = '';
     if (slot && EQ) {
@@ -956,6 +1048,20 @@
       } else {
         ah += '<button class="btn btn-ghost btn-sm" type="button" disabled>Potion slots full</button>';
       }
+    }
+    if (salvPrev && salvPrev.ok) {
+      const spare = RS.Save.spareCount ? RS.Save.spareCount(def.id) : (on ? count - 1 : count);
+      if (spare > 0) {
+        ah += '<button class="btn btn-salvage btn-sm" type="button" data-detail-act="salvage-one" data-item="' + def.id + '">Salvage ×1</button>';
+        if (spare > 1) {
+          ah += '<button class="btn btn-salvage btn-sm" type="button" data-detail-act="salvage-spares" data-item="' + def.id + '">Salvage ×' + spare + ' spares</button>';
+        }
+      } else {
+        ah += '<button class="btn btn-ghost btn-sm" type="button" disabled title="Unequip before salvaging">Equipped (protected)</button>';
+      }
+    }
+    if (RS.Crafting && RS.Crafting.isTemperable && RS.Crafting.isTemperable(def) && tLv < 3) {
+      ah += '<button class="btn btn-forge btn-sm" type="button" data-detail-act="open-forge" data-item="' + def.id + '">Temper +' + (tLv + 1) + ' at Forge</button>';
     }
     ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="close-detail" data-item="' + def.id + '">Close</button>';
     el.detailActions.innerHTML = ah;
@@ -977,6 +1083,31 @@
 
   function detailAction(act, id, slot) {
     if (act === 'close-detail') { closeDetail(); return; }
+    if (act === 'open-forge') {
+      closeDetail();
+      state.craftStation = 'forge';
+      setTab('craft');
+      if (el.craftScroll) el.craftScroll.scrollTop = 0;
+      renderCraft();
+      return;
+    }
+    if (act === 'salvage-one' || act === 'salvage-spares') {
+      if (!RS.Crafting || !RS.Crafting.salvage) return;
+      const qty = act === 'salvage-spares' ? (RS.Save.spareCount ? RS.Save.spareCount(id) : 1) : 1;
+      const res = RS.Crafting.salvage(id, qty);
+      if (!res.ok) {
+        RS.Audio.deny();
+        showCampToast(res.reason || 'Cannot salvage item', 'warn');
+        return;
+      }
+      if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.click();
+      const prefix = 'Salvaged ' + (res.def ? res.def.name : id) + (res.salvagedCount > 1 ? ' ×' + res.salvagedCount : '');
+      showCampToast(fmtSalvageToast(prefix, res), 'ok');
+      renderAll();
+      if (RS.Save.stashCount(id) > 0) openDetail(id);
+      else closeDetail();
+      return;
+    }
     const cur = lo();
     if (act === 'equip-gear') {
       if (!slot || !RS.Equipment || !RS.ITEMS[id]) return;
@@ -1103,10 +1234,12 @@
         (cat.short || cat.name).toUpperCase() +
         ' <span class="st-n' + (cnt.ready > 0 ? ' has' : '') + '">' + cnt.ready + '</span></button>';
     }
+    const forgeReady = RS.Crafting.countTemperable ? RS.Crafting.countTemperable() : 0;
+    h += '<button class="station-tab station-forge' + (state.craftStation === 'forge' ? ' active' : '') + '" type="button" role="tab" data-station="forge">FORGE / UPGRADE <span class="st-n' + (forgeReady > 0 ? ' has' : '') + '">' + forgeReady + '</span></button>';
     el.craftStations.innerHTML = h;
 
     if (el.craftReadyOnly) {
-      const stationReady = RS.Crafting.countCraftable(state.craftStation);
+      const stationReady = state.craftStation === 'forge' ? forgeReady : RS.Crafting.countCraftable(state.craftStation);
       el.craftReadyOnly.classList.toggle('active', state.craftReadyOnly);
       el.craftReadyOnly.setAttribute('aria-pressed', state.craftReadyOnly ? 'true' : 'false');
       if (el.craftReadyCount) el.craftReadyCount.textContent = String(stationReady);
@@ -1116,7 +1249,31 @@
   function renderCraftHead() {
     if (!el.craftHead || !RS.Skills || !RS.Crafting) return;
     const craftableAll = RS.Crafting.countCraftable('all');
-    if (el.craftTabCount) el.craftTabCount.textContent = '(' + craftableAll + ')';
+    const forgeReady = RS.Crafting.countTemperable ? RS.Crafting.countTemperable() : 0;
+    if (el.craftTabCount) el.craftTabCount.textContent = '(' + (craftableAll + forgeReady) + ')';
+
+    if (state.craftStation === 'forge') {
+      const sSalv = RS.Skills.info('salvaging');
+      const sSmith = RS.Skills.info('smithing');
+      const sCraft = RS.Skills.info('crafting');
+      const sRune = RS.Skills.info('runecrafting');
+      const fpills = [sSalv, sSmith, sCraft, sRune];
+      let fph = '<div class="ch-multi">';
+      for (let i = 0; i < fpills.length; i++) {
+        const s = fpills[i];
+        fph += '<div class="ch-pill" style="--sc:' + s.color + '">' +
+          '<span class="ch-pill-ico">' + RS.Icons.svg(s.icon) + '</span>' +
+          '<div class="ch-pill-body">' +
+            '<div class="ch-pill-top"><span>' + s.name.toUpperCase() + '</span><strong>LV ' + s.level + '</strong></div>' +
+            '<div class="ch-bar"><div class="ch-fill" style="transform:scaleX(' + s.pct.toFixed(4) + ')"></div></div>' +
+          '</div>' +
+        '</div>';
+      }
+      fph += '</div>';
+      el.craftHead.innerHTML = fph;
+      if (el.craftLvTag) el.craftLvTag.innerHTML = 'FORGE <strong>' + forgeReady + '</strong> READY';
+      return;
+    }
 
     const cat = state.craftStation !== 'all' ? RS.Crafting.CATS[state.craftStation] : null;
     if (cat) {
@@ -1164,11 +1321,141 @@
     if (el.craftLvTag) el.craftLvTag.innerHTML = '<strong>' + craftableAll + '</strong> READY';
   }
 
+  function forgeCardHtml(entry) {
+    const p = entry.preview;
+    const def = entry.def;
+    const EQ = RS.Equipment;
+    const effCur = (EQ && EQ.effectiveDef) ? EQ.effectiveDef(def, p.cur) : def;
+    const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
+    const isJust = !!(state.crafted && state.crafted.id === 'temper:' + entry.id);
+    let cls = 'recipe-card forge-card r-' + def.rarity;
+    if (p.maxed) cls += ' maxed';
+    else if (p.ok) cls += ' can';
+    else cls += ' short';
+    if (isJust) cls += ' crafted';
+
+    let pips = '<span class="fc-pips">';
+    for (let k = 1; k <= 3; k++) pips += '<i class="fc-pip' + (k <= p.cur ? ' on' : (k === p.next && !p.maxed ? ' next' : '')) + '">+' + k + '</i>';
+    pips += '</span>';
+
+    let dh = '';
+    if (p.maxed) {
+      dh = '<span class="rc-chip fc-max-chip"><strong>MASTERWORK +3</strong> MAXED</span>';
+    } else {
+      for (let i = 0; i < p.deltas.length; i++) {
+        const d = p.deltas[i];
+        dh += '<span class="rc-chip fc-delta"><em>' + d.label.toUpperCase() + '</em> ' + d.before + ' → <strong>' + d.after + '</strong> <b class="fc-plus">' + d.delta + '</b></span>';
+      }
+    }
+
+    let ih = '';
+    for (let i = 0; i < p.inputs.length; i++) {
+      const g = p.inputs[i];
+      const qtyTxt = g.id === 'coins' ? (Items.fmtValue(g.have) + ' / ' + Items.fmtValue(g.need)) : (g.have + '/' + g.need);
+      ih += '<span class="rc-ing ' + (g.ok ? 'ok' : 'miss') + '">' +
+        '<span class="rc-ing-ico">' + Items.icon(g.id) + '</span>' +
+        '<span class="rc-ing-name">' + g.name + '</span>' +
+        '<span class="rc-ing-qty">' + qtyTxt + '</span>' +
+      '</span>';
+    }
+
+    const slotLbl = entry.slot && EQ ? EQ.slotLabel(entry.slot).toUpperCase() : 'GEAR';
+    let act = '';
+    if (p.maxed) {
+      act = '<button class="btn btn-ghost btn-sm rc-btn" type="button" disabled>MAX +3</button>';
+    } else {
+      act = '<button class="btn ' + (p.ok ? 'btn-primary' : 'btn-ghost') + ' btn-sm rc-btn" type="button" data-temper="' + entry.id + '"' + (p.ok ? '' : ' disabled') + '>' +
+        (p.ok ? ('TEMPER +' + p.next) : (p.reason || 'LOCKED')) + '</button>';
+    }
+
+    return '<div class="' + cls + '" data-forge-item="' + entry.id + '">' +
+      '<div class="rc-ico">' + Items.icon(def.id) + '</div>' +
+      '<div class="rc-body">' +
+        '<div class="rc-top">' +
+          '<span class="rc-name" style="color:' + rc.color + '">' + effCur.name + '</span>' +
+          (entry.equipped ? '<span class="fc-eq-tag">EQUIPPED</span>' : '') +
+          '<span class="rc-cat">' + slotLbl + '</span>' +
+          pips +
+          (!p.maxed ? '<span class="rc-xp">+' + p.xp + ' ' + p.skillName + ' XP</span>' : '') +
+        '</div>' +
+        '<div class="rc-chips fc-deltas">' + dh + '</div>' +
+        (ih ? '<div class="rc-ings">' + ih + '</div>' : '') +
+      '</div>' +
+      '<div class="rc-act">' + act + '</div>' +
+    '</div>';
+  }
+
+  function doTemper(id) {
+    if (!RS.Crafting || !RS.Crafting.temper) return;
+    const res = RS.Crafting.temper(id);
+    if (!res.ok) { RS.Audio.deny(); return; }
+    state.craftSeq += 1;
+    const seq = state.craftSeq;
+    state.crafted = { id: 'temper:' + id, out: id, count: 1, xp: res.xp, seq: seq };
+    RS.Audio.craftStart();
+    setTimeout(function () {
+      if (RS.Audio && RS.Audio.craftDone) RS.Audio.craftDone();
+    }, 280);
+    renderAll();
+    if (el.craftToast) {
+      clearTimeout(craftToastT);
+      el.craftToast.innerHTML =
+        '<span class="ct-ico r-' + res.item.rarity + '">' + Items.icon(res.out) + '</span>' +
+        '<div class="ct-txt"><strong>Tempered ' + res.item.name + ' (' + res.label + ')</strong>' +
+        '<span>+' + res.xp + ' ' + res.skillName + ' XP · Stats upgraded</span></div>';
+      el.craftToast.classList.remove('hidden', 'out');
+      void el.craftToast.offsetWidth;
+      craftToastT = setTimeout(function () {
+        el.craftToast.classList.add('out');
+        craftToastT = setTimeout(function () {
+          el.craftToast.classList.add('hidden');
+          el.craftToast.classList.remove('out');
+        }, 320);
+      }, 1800);
+    }
+    clearTimeout(craftClearT);
+    craftClearT = setTimeout(function () {
+      if (state.crafted && state.crafted.seq === seq) {
+        state.crafted = null;
+        if (isOpen()) renderCraft();
+      }
+    }, 1000);
+  }
+
   function renderCraft() {
     if (!el.craftList || !RS.Crafting) return;
     const prevScroll = el.craftScroll ? el.craftScroll.scrollTop : 0;
     renderCraftHead();
     renderCraftStations();
+    if (state.craftStation === 'forge') {
+      const allCand = RS.Crafting.temperCandidates ? RS.Crafting.temperCandidates() : [];
+      const eqList = [];
+      const bankList = [];
+      for (let i = 0; i < allCand.length; i++) {
+        const c = allCand[i];
+        if (state.craftReadyOnly && !c.preview.ok) continue;
+        if (c.equipped) eqList.push(c); else bankList.push(c);
+      }
+      let fh = '';
+      if (eqList.length) {
+        const eqCan = eqList.filter(function (c) { return c.preview.ok; }).length;
+        fh += '<section class="recipe-group" data-cat="forge-equipped" aria-label="Equipped Gear">' +
+          '<div class="rg-head"><span class="rg-name">EQUIPPED LOADOUT GEAR</span><span class="rg-sub">Spend salvaged materials &amp; coins to temper gear up to +3</span><span class="rg-count">' + eqCan + '/' + eqList.length + ' ready</span></div>' +
+          '<div class="recipe-cards">' + eqList.map(forgeCardHtml).join('') + '</div></section>';
+      }
+      if (bankList.length) {
+        const bCan = bankList.filter(function (c) { return c.preview.ok; }).length;
+        fh += '<section class="recipe-group" data-cat="forge-bank" aria-label="Banked Gear">' +
+          '<div class="rg-head"><span class="rg-name">BANKED GEAR</span><span class="rg-sub">Upgrade spare weapons, armour &amp; accessories in your bank</span><span class="rg-count">' + bCan + '/' + bankList.length + ' ready</span></div>' +
+          '<div class="recipe-cards">' + bankList.map(forgeCardHtml).join('') + '</div></section>';
+      }
+      if (!fh) {
+        fh = '<div class="stash-empty">' + (state.craftReadyOnly ? 'NO GEAR READY TO TEMPER RIGHT NOW — SALVAGE SPARE LOOT IN THE BANK OR TOGGLE "CRAFTABLE NOW" OFF' : 'NO TEMPERABLE GEAR IN BANK') + '</div>';
+      }
+      el.craftList.innerHTML = fh;
+      if (el.craftScroll) el.craftScroll.scrollTop = prevScroll;
+      return;
+    }
     const groups = RS.Crafting.grouped(state.craftStation);
     let h = '';
     let totalShown = 0;
@@ -1254,7 +1541,8 @@
     el.raids.textContent = String(d.stats.raids);
     el.extractions.textContent = String(d.stats.extractions);
     el.stashTabCount.textContent = '(' + d.stash.length + ')';
-    el.stashSummary.textContent = d.stash.length + (d.stash.length === 1 ? ' stack' : ' stacks') + ' · ' + Items.fmtValue(RS.Save.stashValue());
+    const cap = RS.Save.MAX_STASH_STACKS || 500;
+    el.stashSummary.textContent = d.stash.length + ' / ' + cap + ' slots · ' + Items.fmtValue(RS.Save.stashValue());
   }
 
   function renderLoadout() {

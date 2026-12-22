@@ -5217,4 +5217,90 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 .shrine-prompt .sp-empty {
   font-size: 10.5px;
   color: #d6c8a8;
+
+/* ==================================================================
+   10f8: Bank Salvaging & Forge Gear Tempering (+1..+3)
+   ================================================================== */
+#base .stash-salvage-bar{
+  display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap;
+}
+#base .stash-salvage-btn{
+  flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:32px;padding:5px 9px;
+  border:1px solid #7d623c;border-radius:4px;
+  background:linear-gradient(180deg,#4c3b27,#2f2317);
+  color:#e8d3a8;font:700 9.5px/1 Georgia,serif;letter-spacing:.07em;
+  cursor:pointer;touch-action:manipulation;
+  box-shadow:inset 0 1px 0 rgba(255,225,165,.18);
+}
+#base .stash-salvage-btn.has-items{
+  border-color:#c99642;color:#ffe082;
+  background:linear-gradient(180deg,#644825,#3d2a14);
+}
+#base .stash-salvage-btn:hover:not(:disabled){border-color:#ffd166;filter:brightness(1.08)}
+#base .stash-salvage-btn:disabled{opacity:.42;cursor:default}
+#base .stash-salvage-btn .ssb-n{
+  display:inline-block;padding:1px 5px;border-radius:3px;
+  background:rgba(0,0,0,.42);border:1px solid rgba(255,215,120,.25);
+  font-family:var(--mono);font-size:9.5px;color:#ffd166;
+}
+#base .stash-cell .sc-temper{
+  position:absolute;top:3px;left:3px;z-index:2;
+  padding:1px 4px;border-radius:3px;
+  background:linear-gradient(180deg,#7a5318,#49300c);
+  border:1px solid #ffd166;color:#fff2b3;
+  font:700 9px/1 var(--mono);text-shadow:0 1px 1px #000;
+}
+#base .stash-cell.tempered{
+  box-shadow:inset 0 0 0 1px rgba(255,209,102,.42),inset 0 -2px 0 var(--rc,#ffd166);
+}
+.detail-salvage{
+  margin-top:10px;padding:8px 10px;border-radius:5px;
+  border:1px solid #7d6038;background:rgba(28,20,12,.72);
+}
+.dsalv-head{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+  margin-bottom:6px;font-size:9.5px;letter-spacing:.08em;color:#d6bc88;font-weight:700;
+}
+.dsalv-head em{font-style:normal;color:#7ee2a8;font-family:var(--mono);font-size:9.5px}
+.dsalv-chips{display:flex;flex-wrap:wrap;gap:5px}
+.dsalv-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:4px;
+  background:rgba(72,56,36,.65);border:1px solid #6b5436;
+  font-size:10px;color:#f3e5c8;
+}
+.dsalv-chip strong{color:#ffd166;font-family:var(--mono)}
+.dsalv-chip.coin{border-color:#a88234;background:rgba(92,68,22,.55)}
+.dsalv-ico{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center}
+.dsalv-ico img,.dsalv-ico svg{width:15px;height:15px;object-fit:contain}
+.btn-salvage{
+  border:1px solid #c98a3b !important;
+  background:linear-gradient(180deg,#6e481e,#42290f) !important;
+  color:#ffe3a3 !important;
+}
+.btn-salvage:hover:not(:disabled){border-color:#ffd166 !important;filter:brightness(1.1)}
+.btn-forge{
+  border:1px solid #6fa3ff !important;
+  background:linear-gradient(180deg,#2c4469,#1a2a42) !important;
+  color:#d8eaff !important;
+}
+.btn-forge:hover:not(:disabled){border-color:#9fc4ff !important;filter:brightness(1.1)}
+#base .station-tab.station-forge{border-color:#b88635;color:#ffe082}
+#base .station-tab.station-forge.active{background:linear-gradient(180deg,#7a5318,#4c320d);border-color:#ffd166;color:#fff6cc}
+#base .forge-card .fc-eq-tag{
+  padding:1px 5px;border-radius:3px;font:700 8.5px/1.2 var(--mono);letter-spacing:.06em;
+  background:rgba(95,224,160,.16);border:1px solid #5fe0a0;color:#7ff0b6;
+}
+#base .forge-card .fc-pips{display:inline-flex;gap:3px;align-items:center}
+#base .forge-card .fc-pip{
+  font-style:normal;font:700 8.5px/1 var(--mono);padding:2px 4px;border-radius:3px;
+  border:1px solid #5b4c36;background:rgba(0,0,0,.35);color:#8d7b60;
+}
+#base .forge-card .fc-pip.on{border-color:#ffd166;background:rgba(255,209,102,.22);color:#ffe896}
+#base .forge-card .fc-pip.next{border-color:#7fb8ff;color:#b8d8ff}
+#base .forge-card .fc-delta .fc-plus{color:#7ee2a8;margin-left:2px;font-family:var(--mono)}
+#base .forge-card .fc-max-chip{border-color:#ffd166;color:#ffe896;background:rgba(255,209,102,.12)}
+@media (max-width: 900px), (max-height: 500px){
+  #base .stash-salvage-bar{padding:0 10px 6px;gap:5px}
+  #base .stash-salvage-btn{min-height:36px;font-size:9px;padding:6px 7px}
 }

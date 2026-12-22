@@ -170,12 +170,60 @@
     for (const key in gearDefs) {
       let v = gearDefs[key];
       if (!v) continue;
-      const def = typeof v === 'string' ? RS.Items.get(v) : v;
-      if (!def) continue;
+      const rawDef = typeof v === 'string' ? RS.Items.get(v) : v;
+      if (!rawDef) continue;
+      const def = (rawDef.temper === undefined) ? effectiveDef(rawDef) : rawDef;
       const slot = SLOTS[key] ? key : slotOf(def);
       if (!slot || slotOf(def) !== slot) continue;
       if (slot === 'ammo' && ammoCount !== undefined && ammoCount <= 0) continue;
       out[slot] = def;
+    }
+    return out;
+  }
+
+  const MAX_TEMPER = 3;
+  const TEMPER_LABELS = ['', 'Tempered', 'Refined', 'Masterwork'];
+
+  function temperLevel(id) {
+    if (!id) return 0;
+    const key = typeof id === 'string' ? id : id.id;
+    if (!key) return 0;
+    if (RS.Save && RS.Save.getTemper) return RS.Save.getTemper(key);
+    return 0;
+  }
+
+  function effectiveDef(defOrId, temperOverride) {
+    const def = typeof defOrId === 'string' ? (RS.Items ? RS.Items.get(defOrId) : RS.ITEMS && RS.ITEMS[defOrId]) : defOrId;
+    if (!def) return null;
+    const rawLv = temperOverride !== undefined ? temperOverride : (typeof def.temper === 'number' ? def.temper : temperLevel(def.id));
+    const lv = Math.max(0, Math.min(MAX_TEMPER, Math.floor(rawLv || 0)));
+    if (lv <= 0) return def;
+    const base = def._baseDef || def;
+    const out = Object.assign({}, base);
+    out._baseDef = base;
+    out.temper = lv;
+    out.baseName = base.name;
+    out.name = base.name + ' +' + lv;
+    out.value = Math.round((base.value || 0) * (1 + lv * 0.25));
+    if (base.cat === 'weapon') {
+      out.damage = Math.round((base.damage || 0) * (1 + lv * 0.08) + lv);
+      if (base.manaPool) out.manaPool = Math.round(base.manaPool * (1 + lv * 0.06));
+      if (base.fireRate) out.fireRate = Math.round(base.fireRate * (1 + lv * 0.03) * 100) / 100;
+    } else if (base.cat === 'armor') {
+      const slot = slotOf(base);
+      if (base.bonusHp) out.bonusHp = Math.round(base.bonusHp * (1 + lv * 0.12) + lv * 3);
+      else if (slot && slot !== 'ammo') out.bonusHp = lv * 4;
+      if (base.dr) out.dr = Math.min(0.45, Math.round((base.dr + lv * 0.015) * 1000) / 1000);
+      if (base.magicDmg) out.magicDmg = Math.round((base.magicDmg + lv * 0.02) * 1000) / 1000;
+      if (base.rangedDmg) out.rangedDmg = Math.round((base.rangedDmg + lv * 0.02) * 1000) / 1000;
+      if (base.meleeDmg) out.meleeDmg = Math.round((base.meleeDmg + lv * 0.02) * 1000) / 1000;
+      if (base.critChance) out.critChance = Math.round((base.critChance + lv * 0.01) * 1000) / 1000;
+      if (base.manaCostReduction) out.manaCostReduction = Math.round((base.manaCostReduction + lv * 0.01) * 1000) / 1000;
+      if (base.manaBonus) out.manaBonus = Math.round(base.manaBonus * (1 + lv * 0.12) + lv * 2);
+      if (base.prayerBonus) out.prayerBonus = Math.round(base.prayerBonus + lv * 2);
+      if (base.carryBonus) out.carryBonus = Math.round((base.carryBonus + lv * 1.5) * 10) / 10;
+      if (base.speedBonus) out.speedBonus = Math.round((base.speedBonus + lv * 0.01) * 1000) / 1000;
+      if (base.lootLuck) out.lootLuck = Math.round((base.lootLuck + lv * 0.02) * 1000) / 1000;
     }
     return out;
   }
@@ -309,6 +357,7 @@
   // candidate's skill requirements.
   function compare(candidateDef, slot, gearDefs, levelFn, opts) {
     opts = opts || {};
+    if (candidateDef && candidateDef.temper === undefined) candidateDef = effectiveDef(candidateDef);
     const ammoCount = opts.ammoCount;
     const before = aggregate(gearDefs, { ammoCount: ammoCount });
     const afterMap = {};
@@ -406,6 +455,10 @@
     STAT_DEFS: STAT_DEFS,
     STAT_MAP: STAT_MAP,
     CAPS: CAPS,
+    MAX_TEMPER: MAX_TEMPER,
+    TEMPER_LABELS: TEMPER_LABELS,
+    temperLevel: temperLevel,
+    effectiveDef: effectiveDef,
     emptyGear: emptyGear,
     slotOf: slotOf,
     slotLabel: slotLabel,

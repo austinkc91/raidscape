@@ -165,6 +165,10 @@
             </select>
           </label>
         </div>
+        <div class="stash-salvage-bar" id="stash-salvage-bar">
+          <button class="mini-btn stash-salvage-btn" id="stash-salvage-dupes" type="button" title="Keep your best/equipped copy and salvage extra duplicate gear">SALVAGE DUPLICATES <span class="ssb-n" id="stash-dupes-n">0</span></button>
+          <button class="mini-btn stash-salvage-btn" id="stash-salvage-lower" type="button" title="Salvage unequipped spare gear below your equipped tier">SALVAGE LOWER-TIER <span class="ssb-n" id="stash-lower-n">0</span></button>
+        </div>
         <div class="pick-banner hidden" id="pick-banner">
           <span id="pick-banner-text">SELECT AN ITEM</span>
           <button id="pick-cancel" class="mini-btn" type="button">CANCEL</button>
@@ -696,6 +700,7 @@
   <div class="detail-stats" id="detail-stats"></div>
   <div class="detail-compare" id="detail-compare"></div>
   <div class="detail-meta" id="detail-meta"></div>
+  <div class="detail-salvage hidden" id="detail-salvage"></div>
   <div class="detail-actions" id="detail-actions"></div>
 </div>
 
