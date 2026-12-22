@@ -254,6 +254,7 @@
         mergeStack(items, b.id, rollQuantity(def, rng, tier));
       }
     }
+    if (RS.Sockets && RS.Sockets.postProcessLoot) RS.Sockets.postProcessLoot(items, tier, rng, false);
     return items;
   }
 
@@ -752,6 +753,7 @@
       }
     }
     if (!items.length) items.push({ id: 'rare_core', count: 2 });
+    if (RS.Sockets && RS.Sockets.postProcessLoot) RS.Sockets.postProcessLoot(items, 4, rng, true);
     return items;
   }
 

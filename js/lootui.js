@@ -111,6 +111,15 @@
         RS.Render.spawnFloat(res.msg || 'CANNOT USE', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
       }
       render();
+    } else if (a === 'identify') {
+      if (RS.Sockets && RS.Sockets.identifyInRaid) {
+        const res = RS.Sockets.identifyInRaid(state.loot, i);
+        if (!res.ok) {
+          RS.Audio.deny();
+          RS.Render.spawnFloat(res.msg || 'NEED IDENTIFY SCROLL', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
+        }
+      }
+      render();
     } else if (a === 'drop') {
       state.loot.dropStack(i);
       render();
@@ -249,7 +258,7 @@
     let html = '<div class="loot-row r-' + def.rarity + (badge ? ' req-lock' : '') + '">' +
       '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
       '<div class="lr-info">' +
-        '<div class="lr-name">' + def.name + badge + '</div>' +
+        '<div class="lr-name">' + def.name + (RS.Sockets ? RS.Sockets.socketPipsHtml(def, true) : '') + badge + '</div>' +
         '<div class="lr-meta">' + opts.meta + '</div>' +
       '</div>';
     if (opts.buttons) html += '<div class="lr-actions">' + opts.buttons + '</div>';
@@ -364,6 +373,10 @@
           const def = RS.ITEMS[st.id];
           if (!def) continue;
           let btns = '';
+          if (def.unidentified && RS.Sockets) {
+            const hasScroll = RS.Sockets.countRaidScrolls(inv) > 0;
+            btns += '<button class="lr-btn gold" type="button" data-act="identify" data-i="' + i + '"' + (hasScroll ? '' : ' disabled title="Need Scroll of Identify"') + '>IDENTIFY</button>';
+          }
           if (def.cat === 'consumable' && (def.heal || def.restoreMana)) {
             const canUse = loot.canUse('pack', i);
             btns += '<button class="lr-btn" type="button" data-act="use" data-where="pack" data-i="' + i + '"' + (canUse ? '' : ' disabled') + '>USE</button>';
