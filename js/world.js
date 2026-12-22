@@ -338,6 +338,8 @@
     const vt = VILLAGE_TRAIL_LIST[i].trails || (VILLAGE_TRAIL_LIST[i].trail ? [VILLAGE_TRAIL_LIST[i].trail] : null);
     if (vt) for (let j = 0; j < vt.length; j++) BASE_PATHS.push(vt[j]);
   }
+  const DENSITY_TRAILS = (RS.WorldDensity && RS.WorldDensity.EXTRA_TRAILS) || [];
+  for (let i = 0; i < DENSITY_TRAILS.length; i++) BASE_PATHS.push(DENSITY_TRAILS[i]);
   const THICKET_LIST = RS.THICKETS || [];
   const RIDGE_LIST = RS.RIDGES || [];
 
@@ -2631,6 +2633,7 @@
     this._buildThickets();
     this._buildRidges();
     this._buildMountains(seed);
+    if (RS.WorldDensity && RS.WorldDensity.build) RS.WorldDensity.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
