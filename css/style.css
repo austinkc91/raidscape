@@ -5461,8 +5461,15 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 .hub-empty{padding:24px;text-align:center;color:var(--muted);font-size:12.5px}
 
 /* OSRS Quest Journal */
-.hub-split{display:grid;grid-template-columns:minmax(0,255px) minmax(0,1fr);gap:14px;min-height:320px}
-.quest-list{display:flex;flex-direction:column;gap:6px}
+.hub-card-body:has(> .hub-split){display:flex;flex-direction:column;overflow:hidden}
+.hub-split{display:grid;grid-template-columns:minmax(0,255px) minmax(0,1fr);gap:14px;min-height:320px;height:100%;min-height:0;flex:1 1 auto}
+.quest-list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+.quest-detail{overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+.quest-actions{
+  position:sticky;bottom:0;z-index:2;flex:none;margin-top:auto;
+  padding:8px 0 2px;
+  background:linear-gradient(180deg,rgba(12,17,24,0),rgba(12,17,24,.98) 35%);
+}
 .quest-row{
   display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;
   padding:9px 11px;border-radius:9px;cursor:pointer;touch-action:manipulation;
@@ -5596,16 +5603,45 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
   .hub-npc-ico{width:20px;height:20px}
   .hub-npc-ico svg,.hub-npc-ico img{width:16px;height:16px}
   .hub-npc-txt strong{font-size:10px}
-  .hub-npc-txt em{display:none}
   .hub-card{max-height:94vh;border-radius:12px}
   .hub-card-head{padding:8px 12px}
   .hub-card-body{padding:10px 12px}
   .hub-split{grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:10px;min-height:220px}
-  .slayer-shop-grid,.shop-grid{grid-template-columns:minmax(0,1fr)}
   .lamp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
 
+
+/* Haven Town: NPC role subtitles stay visible on iPhone landscape (844x390) */
+.hub-npc-txt em{white-space:nowrap}
+@media (max-height:460px) and (min-width:601px){
+  .hub-npc-txt em{display:block;font-size:8.5px;opacity:.78;margin-top:1px}
+}
+@media (max-width:600px){
+  .hub-npc-txt em{display:none}
+  .slayer-shop-grid,.shop-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Haven Town shops: slim category chips */
+.shop-cats .filter-chip,
+body.touch-ui .shop-cats .filter-chip{
+  height:26px;min-height:26px;padding:0 10px;font-size:10.5px;border-radius:13px;
+  display:inline-flex;align-items:center;
+}
+.slayer-mode-tabs{flex:none}
+.hub-badge-sage{box-shadow:0 0 8px rgba(255,209,102,.35)}
+
+/* Quest Master on short landscape screens: keep Accept Quest / Turn In pinned */
+@media (max-height:460px){
+  .quest-detail{padding:8px 10px;gap:5px}
+  .quest-detail .hub-dlg-quote.compact{padding:6px 9px;font-size:11px;line-height:1.35}
+  .quest-detail .hub-sec-label{margin-top:4px;margin-bottom:3px}
+  .quest-detail .quest-step{padding:5px 8px}
+  .quest-detail-head h4{font-size:13px}
+  .quest-actions{padding:6px 0 2px}
+  .shop-quote{display:none}
+  .slayer-mode-tabs .shop-mode-btn{padding:6px 10px}
+}
 
 /* ---------- High Alchemy & In-Game Bestiary / Wiki ---------- */
 .btn-alch{background:linear-gradient(180deg,#5b4618,#3d2e0e);border:1px solid rgba(255,209,102,.55);color:#ffe28a}

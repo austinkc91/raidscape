@@ -1212,7 +1212,7 @@
       }
       h += '</div>';
     } else {
-      h += '<div class="rs-rev-multi">';
+      h += '<div class="rs-rev-multi rs-rev-list">';
       for (let i = 0; i < defs.length; i++) {
         const def = defs[i];
         const rc = (RS.RARITY && RS.RARITY[def.rarity]) || { name: 'Rare', color: '#ffd166' };
@@ -1279,12 +1279,13 @@
       '.rs-gc-go{font-size:10px;font-weight:800;letter-spacing:0.06em;color:#f5c04f;padding:2px 6px;border-radius:5px;border:1px solid rgba(245,192,79,0.45)}',
       '.rs-reveal-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(6,8,12,0.78);backdrop-filter:blur(4px)}',
       '.rs-reveal-modal.hidden{display:none}',
-      '.rs-reveal-card{position:relative;width:min(420px,94vw);max-height:88vh;overflow-y:auto;padding:16px 18px;border-radius:14px;background:linear-gradient(160deg,#1a1714 0%,#10131a 100%);border:1.5px solid var(--rev-color,#ffd166);box-shadow:0 0 36px rgba(0,0,0,0.75),0 0 28px color-mix(in srgb,var(--rev-color,#ffd166) 35%,transparent);text-align:center}',
+      '.rs-reveal-card{position:relative;width:min(420px,94vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;padding:16px 18px;border-radius:14px;background:linear-gradient(160deg,#1a1714 0%,#10131a 100%);border:1.5px solid var(--rev-color,#ffd166);box-shadow:0 0 36px rgba(0,0,0,0.75),0 0 28px color-mix(in srgb,var(--rev-color,#ffd166) 35%,transparent);text-align:center}',
       '.rs-reveal-card.pop{animation:rsRevPop 0.38s cubic-bezier(0.2,0.9,0.3,1.15)}',
       '@keyframes rsRevPop{0%{transform:scale(0.82);opacity:0}60%{transform:scale(1.03);opacity:1}100%{transform:scale(1);opacity:1}}',
       '.rs-reveal-burst{position:absolute;inset:-20px;pointer-events:none;background:radial-gradient(circle at 50% 22%,color-mix(in srgb,var(--rev-color,#ffd166) 24%,transparent),transparent 62%)}',
-      '.rs-reveal-kicker{position:relative;font-size:10px;font-weight:800;letter-spacing:0.16em;color:var(--rev-color,#ffd166);margin-bottom:10px}',
-      '.rs-reveal-body{position:relative;text-align:left;margin-bottom:12px}',
+      '.rs-reveal-kicker{position:relative;flex:none;font-size:10px;font-weight:800;letter-spacing:0.16em;color:var(--rev-color,#ffd166);margin-bottom:10px}',
+      '.rs-reveal-body{position:relative;text-align:left;margin-bottom:12px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}',
+      '.rs-rev-list,.rs-rev-multi{overflow-y:auto;min-height:0;max-height:calc(90vh - 110px);-webkit-overflow-scrolling:touch}',
       '.rs-rev-hero{display:flex;align-items:center;gap:12px;margin-bottom:10px}',
       '.rs-rev-ico{width:54px;height:54px;flex:0 0 auto;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);border:2px solid #ffd166;box-shadow:0 0 18px rgba(255,209,102,0.28)}',
       '.rs-rev-ico svg{width:38px;height:38px}',
@@ -1296,14 +1297,14 @@
       '.rs-rev-stat{display:flex;justify-content:space-between;gap:6px;font-size:11px}',
       '.rs-rev-stat span{color:#9ca8ba}',
       '.rs-rev-stat strong{color:#f5efe4;text-align:right}',
-      '.rs-rev-multi{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow-y:auto}',
+      '.rs-rev-multi{display:flex;flex-direction:column;gap:6px}',
       '.rs-rev-row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border-left:3px solid #ffd166}',
       '.rs-rev-mico{width:28px;height:28px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}',
       '.rs-rev-mico svg{width:26px;height:26px}',
       '.rs-rev-minfo{min-width:0;flex:1;display:flex;flex-direction:column}',
       '.rs-rev-minfo strong{font-size:12px;line-height:1.2}',
       '.rs-rev-minfo span{font-size:10.5px;color:#a8b2c2}',
-      '.rs-reveal-claim{position:relative;min-width:120px}',
+      '.rs-reveal-claim{position:relative;flex:none;align-self:center;min-width:120px}',
       '@media (max-height:460px){.rs-reveal-card{padding:10px 14px;width:min(480px,92vw)}.rs-rev-ico{width:42px;height:42px}.rs-rev-ico svg{width:30px;height:30px}.rs-rev-name{font-size:14px}.rs-sage-banner{padding:6px 9px}}',
     ].join('\n');
     document.head.appendChild(style);
