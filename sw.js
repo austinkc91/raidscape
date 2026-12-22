@@ -288,6 +288,7 @@
     'js/settings.js',
     'js/home.js',
     'js/worldlife.js',
+    'js/juice.js',
     'js/front.js',
     'js/main.js',
     UPDATE_SRC,

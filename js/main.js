@@ -277,6 +277,7 @@
     combat.onKill = function (enemy) {
       raid.kills += 1;
       player.kills += 1;
+      if (RS.Juice && RS.Juice.onKill) RS.Juice.onKill(enemy, { player: player, camera: camera, world: world, raid: raid, lootSys: lootSys });
     };
     combat.onEnemyDeath = function (enemy) {
       lootSys.onEnemyDeath(enemy);
@@ -368,6 +369,7 @@
       RS.Render.burstEmbers(player.x, player.y - 12, 10);
       RS.Audio.discover();
     }
+    if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.startRaid) {
       RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
@@ -701,6 +703,7 @@
 
   function finishRaid() {
     const outcome = raid.state;
+    if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.stopRaid) RS.WorldLife.stopRaid();
     RS.Audio.ambientStop();
     RS.Pause.close();
@@ -1071,6 +1074,7 @@
         state.lastBeep = prog > 0.001 ? beat : 0;
 
         RS.Render.updateParticles(dt, raid, state.time);
+        if (RS.Juice && RS.Juice.update) RS.Juice.update(dt, { player: player, camera: camera, world: world, raid: raid, lootSys: lootSys });
         RS.UI.tick(dt);
       }
     }
@@ -1162,6 +1166,7 @@
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
       if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
+      if (RS.Juice && RS.Juice.draw) RS.Juice.draw(ctx, W, H, camera, state.time, hudVisible);
       if (hudVisible) {
         RS.Render.drawHudOverlay(ctx, W, H, dpr, raid, player, camera, input, state.time, world);
       }

@@ -3227,6 +3227,10 @@
     c.popT = 1;
     ensureGlint(c);
     RS.Audio.searchDone(c.glintRank || 0);
+    if (c.items && c.items.length && RS.Juice && RS.Juice.onItemDrop) {
+      const isChest = c.type === 'chest' || c.type === 'coffer' || c.type === 'vault' || c.type === 'cache' || c.type === 'strongbox' || c.type === 'wreck' || c.bossDrop || (c.tier || 1) >= 2;
+      RS.Juice.onItemDrop(c.x, c.y, c.items, { chest: isChest, boss: !!c.bossDrop });
+    }
     // Crystal Shrines bestow a temporary buff when searched.
     if (c.type === 'wreck' && this.player && this.player.grantBuff) {
       const bdef = shrineBuffFor(c);
@@ -3273,6 +3277,7 @@
     };
     ensureGlint(c);
     this.containers.push(c);
+    if (RS.Juice && RS.Juice.onItemDrop) RS.Juice.onItemDrop(c.x, c.y, items, { boss: false });
     if ((c.glintRank || 0) >= 2) {
       const col = c.glintColor || '#ffb066';
       RS.Render.spawnSparks(c.x, c.y - 6, 8, col);
@@ -3508,6 +3513,7 @@
       };
       ensureGlint(c);
       this.containers.push(c);
+      if (RS.Juice && RS.Juice.onItemDrop) RS.Juice.onItemDrop(c.x, c.y, items, { boss: !!boss });
       if (boss) {
         RS.Render.spawnSparks(c.x, c.y - 4, 22, c.glintColor || '#ffcf40');
         RS.Render.spawnGlint(c.x, c.y - 16, c.glintColor || '#ffcf40');

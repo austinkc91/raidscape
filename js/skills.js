@@ -588,7 +588,8 @@
     // Restart the entrance animation.
     void el.banner.offsetWidth;
     el.banner.classList.remove('out');
-    if (RS.Audio && RS.Audio.levelUp) RS.Audio.levelUp();
+    if (RS.Juice && RS.Juice.onLevelUp) RS.Juice.onLevelUp(ev, def, el);
+    else if (RS.Audio && RS.Audio.levelUp) RS.Audio.levelUp();
     if (ctx && ctx.inRaid && ctx.player && ctx.player.alive) {
       if (RS.Render && RS.Render.spawnLevelUpBurst) RS.Render.spawnLevelUpBurst(ctx.player.x, ctx.player.y);
       if (ctx.camera) ctx.camera.addShake(0.22);
