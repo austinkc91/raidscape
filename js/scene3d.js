@@ -576,9 +576,13 @@
     return out;
   }
 
-  // Shared time uniforms for wind-swayed vegetation and animated water.
+  // Shared time and environment uniforms for wind-swayed vegetation and animated water.
   const SWAY_TIME = { value: 0 };
   const WATER_TIME = { value: 0 };
+  const WATER_SUN_DIR = { value: new THREE.Vector3(0.42, 0.83, -0.23).normalize() };
+  const WATER_SUN_COL = { value: new THREE.Color(0xfff2cc) };
+  const WATER_SKY_COL = { value: new THREE.Color(0x5799e0) };
+  const WATER_NIGHT = { value: 0 };
 
   // Add a per-vertex "flex" weight (local units, amplitude-scaled) so the
   // sway vertex shader can bend upper tree canopies and grass blades while
@@ -1397,6 +1401,10 @@
     });
     mat.onBeforeCompile = function (shader) {
       shader.uniforms.uWaterTime = WATER_TIME;
+      shader.uniforms.uSunDir = WATER_SUN_DIR;
+      shader.uniforms.uSunCol = WATER_SUN_COL;
+      shader.uniforms.uSkyCol = WATER_SKY_COL;
+      shader.uniforms.uNight = WATER_NIGHT;
       shader.uniforms.tHeightMap = { value: heightTex };
       shader.uniforms.uWorldSize = { value: new THREE.Vector2(worldW, worldH) };
       shader.vertexShader = shader.vertexShader
@@ -1408,14 +1416,14 @@
           'vFoam = aFoam;',
           'float wt = uWaterTime;',
           'float wa = aWave;',
-          'float w1 = sin(position.x * 0.0105 + position.z * 0.0072 + wt * 1.45);',
-          'float w2 = sin(position.x * 0.021 - position.z * 0.0185 - wt * 0.95);',
-          'float w3 = sin(position.x * 0.004 - position.z * 0.005 + wt * 0.6);',
-          'transformed.y += (w1 * 1.25 + w2 * 0.65 + w3 * 0.85) * wa * (1.0 - 0.85 * aFoam);',
+          'float w1 = sin(position.x * 0.0105 + position.z * 0.0072 + wt * 1.55);',
+          'float w2 = sin(position.x * 0.022 - position.z * 0.019 - wt * 1.05);',
+          'float w3 = sin(position.x * 0.0042 - position.z * 0.0054 + wt * 0.68);',
+          'transformed.y += (w1 * 1.35 + w2 * 0.72 + w3 * 0.90) * wa * (1.0 - 0.85 * aFoam);',
           'vWorldPos = transformed;'
         ].join('\n'));
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform sampler2D tHeightMap;\nuniform vec2 uWorldSize;\nvarying vec2 vWaterXZ;\nvarying vec3 vWorldPos;\nvarying float vFoam;\nvarying float vSurf;')
+        .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;\nuniform vec3 uSkyCol;\nuniform float uNight;\nuniform sampler2D tHeightMap;\nuniform vec2 uWorldSize;\nvarying vec2 vWaterXZ;\nvarying vec3 vWorldPos;\nvarying float vFoam;\nvarying float vSurf;')
         .replace('#include <color_fragment>', [
           'vec4 rsWaterFinal;',
           '{',
@@ -1426,55 +1434,60 @@
           '  if ( depth <= 0.0 ) discard;',
           '  float wt = uWaterTime;',
           '  vec2 wxz = vWaterXZ;',
-          '  float c1 = cos( wxz.x * 0.0105 + wxz.y * 0.0072 + wt * 1.45 );',
-          '  float c2 = cos( wxz.x * 0.021 - wxz.y * 0.0185 - wt * 0.95 );',
-          '  float c3 = cos( wxz.x * 0.004 - wxz.y * 0.005 + wt * 0.6 );',
-          '  float c4 = cos( wxz.x * 0.058 + wxz.y * 0.042 + wt * 2.2 );',
-          '  float c5 = cos( wxz.x * 0.031 - wxz.y * 0.049 - wt * 1.7 + 2.1 );',
-          '  vec2 slope = vec2( c1 * 0.014 + c2 * 0.015 + c3 * 0.003 + c4 * 0.017 + c5 * 0.014,',
-          '                     c1 * 0.010 - c2 * 0.013 - c3 * 0.004 + c4 * 0.013 - c5 * 0.012 );',
-          '  vec3 nrm = normalize( vec3( -slope.x * 3.3, 1.0, -slope.y * 3.3 ) );',
+          '  vec2 flow = wxz + vec2( wt * 7.5, -wt * 4.2 );',
+          '  float c1 = cos( wxz.x * 0.0105 + wxz.y * 0.0072 + wt * 1.55 );',
+          '  float c2 = cos( wxz.x * 0.022 - wxz.y * 0.019 - wt * 1.05 );',
+          '  float c3 = cos( wxz.x * 0.0042 - wxz.y * 0.0054 + wt * 0.68 );',
+          '  float c4 = cos( flow.x * 0.062 + flow.y * 0.044 + wt * 2.3 );',
+          '  float c5 = cos( flow.x * 0.034 - flow.y * 0.052 - wt * 1.85 + 2.1 );',
+          '  float c6 = cos( wxz.x * 0.095 - wxz.y * 0.082 + wt * 3.1 );',
+          '  vec2 slope = vec2( c1 * 0.014 + c2 * 0.015 + c3 * 0.003 + c4 * 0.018 + c5 * 0.015 + c6 * 0.009,',
+          '                     c1 * 0.010 - c2 * 0.013 - c3 * 0.004 + c4 * 0.013 - c5 * 0.012 - c6 * 0.008 );',
+          '  vec3 nrm = normalize( vec3( -slope.x * 3.5, 1.0, -slope.y * 3.5 ) );',
           '  vec3 viewDir = normalize( cameraPosition - vWorldPos );',
-          '  vec3 sunDir = normalize( vec3( 0.42, 0.83, -0.23 ) );',
-          '  vec3 shallowCol = vec3( 0.10, 0.46, 0.62 );',
-          '  vec3 midCol = vec3( 0.030, 0.28, 0.52 );',
-          '  vec3 deepCol = vec3( 0.012, 0.14, 0.38 );',
-          '  vec3 foamCol = vec3( 0.90, 0.98, 0.94 );',
-          '  vec3 skyCol = vec3( 0.34, 0.60, 0.88 );',
+          '  vec3 sunDir = normalize( uSunDir );',
+          '  float nightFade = mix( 1.0, 0.44, uNight );',
+          '  vec3 bankCol = vec3( 0.14, 0.56, 0.64 ) * nightFade;',
+          '  vec3 shallowCol = vec3( 0.08, 0.46, 0.62 ) * nightFade;',
+          '  vec3 midCol = vec3( 0.028, 0.28, 0.53 ) * nightFade;',
+          '  vec3 deepCol = vec3( 0.012, 0.14, 0.39 ) * nightFade;',
+          '  vec3 foamCol = mix( vec3( 0.92, 0.98, 0.95 ), uSkyCol * 1.15 + vec3( 0.18 ), uNight * 0.58 );',
           '  float tD = depth / 4.0;',
-          '  vec3 col = mix( shallowCol, midCol, smoothstep( 0.0, 0.38, tD ) );',
-          '  col = mix( col, deepCol, smoothstep( 0.60, 2.6, tD ) );',
-          '  float rip1 = 0.5 + 0.5 * sin( wxz.x * 0.036 + wxz.y * 0.021 + wt * 1.9 );',
-          '  float rip2 = 0.5 + 0.5 * sin( wxz.x * 0.017 - wxz.y * 0.030 - wt * 1.3 + 1.7 );',
+          '  vec3 col = mix( bankCol, shallowCol, smoothstep( 0.0, 0.20, tD ) );',
+          '  col = mix( col, midCol, smoothstep( 0.18, 0.55, tD ) );',
+          '  col = mix( col, deepCol, smoothstep( 0.65, 2.7, tD ) );',
+          '  float rip1 = 0.5 + 0.5 * sin( flow.x * 0.038 + flow.y * 0.023 + wt * 2.0 );',
+          '  float rip2 = 0.5 + 0.5 * sin( flow.x * 0.019 - flow.y * 0.033 - wt * 1.45 + 1.7 );',
+          '  float caustic = 0.5 + 0.5 * sin( wxz.x * 0.055 + wxz.y * 0.048 - wt * 2.4 );',
           '  float shimmer = rip1 * rip2;',
-          '  col *= 0.94 + 0.13 * shimmer;',
-          '  col += shallowCol * 0.10 * smoothstep( 0.55, 0.95, shimmer );',
-          '  float fres = pow( 1.0 - clamp( dot( nrm, viewDir ), 0.0, 1.0 ), 3.0 );',
-          '  col = mix( col, skyCol, fres * 0.20 );',
-          // Sun glints: reflect the view ray off the rippled normal and only
-          // catch the sun when the facet is tilted the right way, so the lake
-          // sparkles in narrow streaks instead of broad pale bands.
-          '  vec3 glintNrm = normalize( vec3( -slope.x * 5.4, 1.0, -slope.y * 5.4 ) );',
+          '  col *= 0.93 + 0.15 * shimmer;',
+          '  col += shallowCol * ( 0.14 * smoothstep( 0.52, 0.95, shimmer ) + 0.08 * caustic * ( 1.0 - smoothstep( 0.0, 1.4, tD ) ) );',
+          '  float fres = pow( 1.0 - clamp( dot( nrm, viewDir ), 0.0, 1.0 ), 2.8 );',
+          '  col = mix( col, uSkyCol, fres * ( 0.24 + 0.12 * uNight ) );',
+          // Dual-lobe specular: broad warm sheen + crisp animated sun/moon sparkle glints.
+          '  vec3 glintNrm = normalize( vec3( -slope.x * 5.6, 1.0, -slope.y * 5.6 ) );',
           '  vec3 refl = reflect( -viewDir, glintNrm );',
-          '  float glint = pow( max( dot( refl, sunDir ), 0.0 ), 72.0 );',
-          '  col += vec3( 1.0, 0.95, 0.80 ) * glint * 0.62;',
-          '  float lap = 0.5 + 0.5 * sin( wxz.x * 0.034 + wxz.y * 0.027 + wt * 1.25 + 2.0 * sin( wxz.x * 0.009 - wxz.y * 0.012 + 0.4 ) );',
-          '  float foamEdge = 0.85 + 0.75 * lap;',
+          '  float ndr = max( dot( refl, sunDir ), 0.0 );',
+          '  float sheen = pow( ndr, 22.0 ) * 0.16;',
+          '  float glint = pow( ndr, 86.0 ) * 0.76;',
+          '  col += uSunCol * ( sheen + glint ) * mix( 1.0, 0.65, uNight );',
+          '  float lap = 0.5 + 0.5 * sin( wxz.x * 0.034 + wxz.y * 0.027 + wt * 1.35 + 2.0 * sin( wxz.x * 0.009 - wxz.y * 0.012 + 0.4 ) );',
+          '  float foamEdge = 0.88 + 0.78 * lap;',
           '  float foam = 1.0 - smoothstep( 0.0, foamEdge, depth );',
-          '  float froth = 0.5 + 0.5 * sin( wxz.x * 0.11 - wxz.y * 0.09 - wt * 2.6 + 0.5 * sin( wxz.x * 0.03 + wxz.y * 0.04 ) );',
-          '  foam = smoothstep( 0.0, 1.0, foam * ( 0.72 + 0.32 * froth ) );',
-          '  col = mix( col, foamCol, foam * 0.84 );',
-          '  float surfLine = 1.0 - smoothstep( 0.0, 0.26, abs( depth - ( foamEdge + 0.42 + 0.22 * froth ) ) );',
-          '  col = mix( col, foamCol, surfLine * 0.26 * smoothstep( 0.45, 1.0, froth ) );',
-          '  float alpha = mix( 0.50, 0.93, smoothstep( 0.0, 3.2, depth ) );',
+          '  float froth = 0.5 + 0.5 * sin( wxz.x * 0.115 - wxz.y * 0.092 - wt * 2.7 + 0.5 * sin( wxz.x * 0.032 + wxz.y * 0.041 ) );',
+          '  foam = smoothstep( 0.0, 1.0, foam * ( 0.74 + 0.32 * froth ) );',
+          '  col = mix( col, foamCol, foam * 0.86 );',
+          '  float surfLine = 1.0 - smoothstep( 0.0, 0.28, abs( depth - ( foamEdge + 0.44 + 0.22 * froth ) ) );',
+          '  col = mix( col, foamCol, surfLine * 0.28 * smoothstep( 0.42, 1.0, froth ) );',
+          '  float alpha = mix( 0.52, 0.94, smoothstep( 0.0, 3.1, depth ) );',
           '  alpha += foam * 0.12;',
-          '  alpha *= smoothstep( 0.0, 0.38, depth );',
+          '  alpha *= smoothstep( 0.0, 0.36, depth );',
           '  rsWaterFinal = vec4( col, clamp( alpha, 0.0, 0.98 ) );',
           '}'
         ].join('\n'))
         .replace('#include <output_fragment>', 'gl_FragColor = vec4( rsWaterFinal.rgb, rsWaterFinal.a );');
     };
-    mat.customProgramCacheKey = function () { return 'rs-water-v2'; };
+    mat.customProgramCacheKey = function () { return 'rs-water-v3'; };
     return mat;
   }
 
@@ -12947,7 +12960,7 @@
 
     // camera-facing soft halos (spell orbs, impacts, fires, portal cores).
     const haloGeo = new THREE.PlaneGeometry(1, 1);
-    s3d.haloMesh = makeInst(haloGeo, additiveMat({ map: glowTex }), s3d._coarse ? 120 : 180, 8);
+    s3d.haloMesh = makeInst(haloGeo, additiveMat({ map: glowTex }), s3d._coarse ? 160 : 260, 8);
 
     // 3D particle pool: additive billboarded sparks/embers and opaque debris
     // chunks. Fixed capacity so bursts never allocate per frame.
@@ -14715,7 +14728,8 @@
       initRiver();
       initCreeks();
       this.canvas = el;
-      this._coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      this._coarse = !!((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        ((navigator.maxTouchPoints || 0) > 0 && Math.min(window.innerWidth || 999, window.innerHeight || 999) <= 600));
       this._dprCap = this._coarse ? 1.5 : 2;
       this.renderer = new THREE.WebGLRenderer({
         canvas: el, antialias: !this._coarse, alpha: false, powerPreference: 'high-performance'
@@ -14739,21 +14753,28 @@
       // Warm golden sunlight + bright sky/earth hemisphere fill. The sun
       // carries most of the light; the sky fill keeps shadowed faces readable
       // and gives shadows a fresh blue-green cast.
-      this.hemi = new THREE.HemisphereLight(0xcfefff, 0xd2b985, 0.86);
+      this.hemi = new THREE.HemisphereLight(0xcfefff, 0xd2b985, 0.88);
       this.scene.add(this.hemi);
-      this.dirLight = new THREE.DirectionalLight(0xffe9b8, 1.28);
+      this.dirLight = new THREE.DirectionalLight(0xffe9b8, 1.30);
       this.dirLight.castShadow = true;
       const sh = this.dirLight.shadow;
       const mapSize = this._coarse ? 1024 : 2048;
+      const shHalf = this._coarse ? 1200 : 1450;
       sh.mapSize.set(mapSize, mapSize);
-      sh.camera.left = -1550;
-      sh.camera.right = 1550;
-      sh.camera.top = 1550;
-      sh.camera.bottom = -1550;
-      sh.camera.near = 400;
-      sh.camera.far = 3600;
-      sh.bias = -0.0008;
-      sh.normalBias = 2.0;
+      sh.camera.left = -shHalf;
+      sh.camera.right = shHalf;
+      sh.camera.top = shHalf;
+      sh.camera.bottom = -shHalf;
+      sh.camera.near = 550;
+      sh.camera.far = 3100;
+      sh.bias = this._coarse ? -0.0004 : -0.00035;
+      sh.normalBias = this._coarse ? 1.6 : 1.4;
+      this._shadowTexel = (shHalf * 2) / mapSize;
+      this._sunOffX = 760;
+      this._sunOffY = 1500;
+      this._sunOffZ = -420;
+      this._haloBoost = 1;
+      this._haloRad = 1;
       this.scene.add(this.dirLight);
       this.scene.add(this.dirLight.target);
 
@@ -15333,10 +15354,17 @@
     this._camValid = true;
     this._pixelScale = (this._h / 2) / (dist * Math.tan(FOV * Math.PI / 360));
 
-    // Sun follows the camera target so the shadow frustum always covers the view.
+    // Sun follows the camera target, snapped to shadow-map texel increments so
+    // shadow edges stay rock-steady with zero shimmering while walking.
     if (this.dirLight) {
-      this.dirLight.position.set(cx + 760, groundY + 1500, cy - 420);
-      this.dirLight.target.position.set(cx, groundY, cy);
+      const texel = this._shadowTexel || 2;
+      const sx = Math.round(cx / texel) * texel;
+      const sz = Math.round(cy / texel) * texel;
+      const ox = this._sunOffX !== undefined ? this._sunOffX : 760;
+      const oy = this._sunOffY !== undefined ? this._sunOffY : 1500;
+      const oz = this._sunOffZ !== undefined ? this._sunOffZ : -420;
+      this.dirLight.position.set(sx + ox, groundY + oy, sz + oz);
+      this.dirLight.target.position.set(sx, groundY, sz);
       this.dirLight.target.updateMatrixWorld();
       if (this.dirLight.shadow) this.dirLight.shadow.updateMatrices(this.dirLight);
     }
@@ -17890,8 +17918,20 @@
   // landmarks, portals, lairs, spell impacts and transient flash lights and
   // assigns them to the pooled lights. Unused slots idle at intensity 0.
   Scene3D.prototype._applyEnvironment = function (mode, opts, time) {
-    if (mode !== 'raid' || !this.scene || (this.world && this.world.isDungeon)) return;
-    if (!RS.WorldLife || !RS.WorldLife.getEnvironment) return;
+    if (!this.scene || (this.world && this.world.isDungeon)) {
+      this._haloBoost = 1.25;
+      this._haloRad = 1.08;
+      return;
+    }
+    if (mode !== 'raid' || !RS.WorldLife || !RS.WorldLife.getEnvironment) {
+      this._sunOffX = 760; this._sunOffY = 1500; this._sunOffZ = -420;
+      this._haloBoost = 1.0; this._haloRad = 1.0;
+      WATER_SUN_DIR.value.set(760, 1500, -420).normalize();
+      WATER_SUN_COL.value.setHex(0xfff2cc);
+      WATER_SKY_COL.value.setHex(0x5799e0);
+      WATER_NIGHT.value = 0;
+      return;
+    }
     let env = RS.WorldLife.getEnvironment();
     if (!env) return;
     if (RS.Wilderness && RS.Wilderness.modifyEnvironment) env = RS.Wilderness.modifyEnvironment(env);
@@ -17910,6 +17950,22 @@
       this.dirLight.color.setHex(env.dirHex);
       this.dirLight.intensity = env.dirIntensity;
     }
+    // Smoothly track WorldLife sun arc for directional shadows & water glints.
+    const tx = env.dirX !== undefined ? env.dirX : 760;
+    const ty = env.dirY !== undefined ? env.dirY : 1500;
+    const tz = env.dirZ !== undefined ? env.dirZ : -420;
+    const k = Math.min(1, (this._fxDt || 0.016) * 4.0);
+    this._sunOffX += (tx - this._sunOffX) * k;
+    this._sunOffY += (ty - this._sunOffY) * k;
+    this._sunOffZ += (tz - this._sunOffZ) * k;
+    WATER_SUN_DIR.value.set(this._sunOffX, this._sunOffY, this._sunOffZ).normalize();
+    WATER_SUN_COL.value.setHex(env.dirHex || 0xffe9b8).lerp(_white, 0.22);
+    WATER_SKY_COL.value.setHex(env.skyHex || 0x8ad2f7).multiplyScalar(0.88);
+    const nf = clamp(env.nightFactor || 0, 0, 1);
+    const dg = clamp(env.duskGlow || 0, 0, 1);
+    WATER_NIGHT.value = nf;
+    this._haloBoost = 1.0 + nf * 0.68 + dg * 0.36;
+    this._haloRad = 1.0 + nf * 0.26 + dg * 0.14;
   };
 
   Scene3D.prototype._updateLights = function (mode, opts, time) {
@@ -17985,6 +18041,21 @@
           add(lx, lh + L.h, ly, col, 0.9 * flick, 820, 20);
         } else if (L.kind === 'well' || L.kind === 'fountain') {
           add(lx, lh + L.h + 20, ly, L.kind === 'fountain' ? '#7fd8ff' : col, 0.6, 700, 10);
+        }
+      }
+      // Waystone Shrines: warm gold when dormant, arcane cyan when unlocked.
+      const shrines = (RS.WorldLife && RS.WorldLife.getShrines) ? RS.WorldLife.getShrines() : null;
+      if (shrines && shrines.length) {
+        for (let i = 0; i < shrines.length; i++) {
+          const sh = shrines[i];
+          if (!sh) continue;
+          const d = Math.hypot(sh.x - focusX, sh.y - focusY);
+          if (d > 1650) continue;
+          const unlocked = RS.WorldLife.isShrineUnlocked ? RS.WorldLife.isShrineUnlocked(sh.id) : !!sh.starter;
+          const shH = this.meshHeightRaw(sh.x, sh.y);
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.2 + i * 1.3);
+          const col = unlocked ? (sh.color || '#78d8ff') : '#ffd478';
+          add(sh.x, shH + 110, sh.y, col, (unlocked ? 1.35 : 0.85) + 0.28 * pulse, 1250, unlocked ? 45 : 22);
         }
       }
     }
@@ -18238,19 +18309,30 @@
     const t = time || 0;
     const stepDt = dt || 0.016;
 
-    // Fires: warm glow pools on the ground + flame halos + drifting embers.
+    const haloBoost = this._haloBoost || 1;
+    const haloRad = this._haloRad || 1;
+    const fireGlowMaxD = this._coarse ? 1550 : 2000;
+    const fireHaloMaxD = this._coarse ? 1150 : 1450;
+
+    // Fires: warm glow pools on the ground + dual-layer flame halos + drifting embers.
     for (let i = 0; i < this._fires.length; i++) {
       const f = this._fires[i];
+      const dCam = this._lastCam ? Math.hypot(f.x - this._lastCam.x, f.z - this._lastCam.y) : 0;
+      if (dCam > fireGlowMaxD) continue;
       const flick = 0.8 + 0.15 * Math.sin(t * 7.1 + f.ph) + 0.05 * Math.sin(t * 13.3 + f.ph * 2);
-      const r = f.glowR * flick;
+      const r = f.glowR * flick * (0.94 + 0.12 * haloRad);
       const h = f.y + 1.6;
-      this.pushGlow(f.x, h, f.z, r, '#ff9a3c', 0.34 + 0.14 * flick);
+      this.pushGlow(f.x, h, f.z, r, '#ff9a3c', (0.34 + 0.14 * flick) * Math.min(1.55, haloBoost));
       // Only nearby fires get halos/embers so the FX instance caps stay free
       // for spell impacts and the per-frame work stays bounded on phones.
-      const dCam = this._lastCam ? Math.hypot(f.x - this._lastCam.x, f.z - this._lastCam.y) : 0;
-      if (dCam < 1300 && !f.landmark) {
-        // Soft camera-facing halo over the flame body.
-        this.pushHalo(f.x, f.y + f.base + 40 * f.scale, f.z, 26 + 24 * f.scale, '#ffb056', 0.44 * flick);
+      if (dCam < fireHaloMaxD && !f.landmark) {
+        const hy = f.y + f.base + 40 * f.scale;
+        const baseR = (26 + 24 * f.scale) * haloRad;
+        // Hot inner flame halo + wider soft warm atmospheric aura at dusk/night.
+        this.pushHalo(f.x, hy, f.z, baseR, '#ffbe6a', Math.min(1.15, 0.46 * flick * haloBoost));
+        if (haloBoost > 1.06 || f.type === 'campfire') {
+          this.pushHalo(f.x, hy + 8, f.z, baseR * 2.05, '#ff8a32', Math.min(0.62, 0.20 * flick * haloBoost));
+        }
       }
       // Embers drifting up from nearby fires (bounded rate, pooled slots).
       if (dCam < 1050 && !f.landmark && Math.random() < stepDt * (f.type === 'campfire' ? 5.5 : 3.2)) {
@@ -18349,19 +18431,27 @@
     // Town lights: warm lantern glows at gate piers and lampposts, fountain
     // shimmer and a gentle well glow.
     const townLights = world.townLights || [];
+    const townMaxD = this._coarse ? 1450 : 1900;
+    const townHaloD = this._coarse ? 1150 : 1450;
     if (!indoor && townLights.length) {
       for (let i = 0; i < townLights.length; i++) {
         const L = townLights[i];
         const lx = L.x, ly = L.y;
+        const dT = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
+        if (dT > townMaxD) continue;
         const lh = this.meshHeightRaw(lx, ly);
         const ph = L.ph || 0;
         const col = L.color || '#ffd98a';
         const flick = 0.84 + 0.12 * Math.sin(t * 6.3 + ph) + 0.06 * Math.sin(t * 11.7 + ph * 2);
         if (L.kind === 'lantern') {
-          this.pushGlow(lx, lh + L.h, ly, L.r * 0.4, col, 0.30 * flick);
-          this.pushGlow(lx, lh + 2.6, ly, L.r * 0.78, col, 0.11 * flick);
-          const dT = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
-          if (dT < 1300) this.pushHalo(lx, lh + L.h, ly, L.r * 0.36, col, 0.44 * flick);
+          this.pushGlow(lx, lh + L.h, ly, L.r * 0.42 * haloRad, col, Math.min(0.85, 0.32 * flick * haloBoost));
+          this.pushGlow(lx, lh + 2.6, ly, L.r * 0.82 * haloRad, col, Math.min(0.45, 0.13 * flick * haloBoost));
+          if (dT < townHaloD) {
+            this.pushHalo(lx, lh + L.h, ly, L.r * 0.38 * haloRad, col, Math.min(1.1, 0.46 * flick * haloBoost));
+            if (haloBoost > 1.08) {
+              this.pushHalo(lx, lh + L.h, ly, L.r * 0.78 * haloRad, '#ffb454', Math.min(0.55, 0.20 * flick * haloBoost));
+            }
+          }
         } else if (L.kind === 'well') {
           const pulse = 0.5 + 0.5 * Math.sin(t * 1.5 + ph);
           this.pushGlow(lx, lh + L.h, ly, L.r * 0.42, col, 0.14 + 0.05 * pulse);
@@ -18370,6 +18460,30 @@
           const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + ph);
           this.pushGlow(lx, lh + L.h, ly, L.r * 0.5, col, 0.24 + 0.1 * pulse);
           this.pushThinRing(lx, lh + 2.9, ly, 62, '#5fd0f0', 0.30 + 0.12 * pulse, 0);
+        }
+      }
+    }
+
+    // Waystone Shrines (from WorldLife): soft atmospheric halos, rune rings & motes.
+    if (!indoor && RS.WorldLife && RS.WorldLife.getShrines) {
+      const shrines = RS.WorldLife.getShrines();
+      const shrineMaxD = this._coarse ? 1650 : 2200;
+      for (let i = 0; i < shrines.length; i++) {
+        const sh = shrines[i];
+        if (!sh) continue;
+        const dSh = this._lastCam ? Math.hypot(sh.x - this._lastCam.x, sh.y - this._lastCam.y) : 0;
+        if (dSh > shrineMaxD) continue;
+        const unlocked = RS.WorldLife.isShrineUnlocked ? RS.WorldLife.isShrineUnlocked(sh.id) : !!sh.starter;
+        const shH = this.meshHeightRaw(sh.x, sh.y);
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.1 + i * 1.7);
+        const col = unlocked ? (sh.color || '#78d8ff') : '#ffd478';
+        this.pushGlow(sh.x, shH + 2.2, sh.y, (unlocked ? 128 : 96) * haloRad, col, Math.min(0.75, (unlocked ? 0.24 : 0.15) * haloBoost + 0.08 * pulse));
+        this.pushThinRing(sh.x, shH + 2.6, sh.y, unlocked ? 74 : 58, col, Math.min(1.0, (unlocked ? 0.45 : 0.28) * haloBoost + 0.16 * pulse), t * 0.35 + i);
+        const coreY = shH + 116 + Math.sin(t * 1.8 + i) * 6;
+        this.pushHalo(sh.x, coreY, sh.y, (unlocked ? 42 : 30) * haloRad + 8 * pulse, col, Math.min(1.2, (unlocked ? 0.58 : 0.36) * haloBoost + 0.18 * pulse));
+        this.pushHalo(sh.x, coreY, sh.y, (unlocked ? 88 : 62) * haloRad, col, Math.min(0.55, (unlocked ? 0.22 : 0.14) * haloBoost));
+        if (unlocked) {
+          this.pushBolt(sh.x, coreY, sh.y, 9 + 2.5 * pulse, '#ffffff', 0.95 + 0.3 * pulse);
         }
       }
     }
@@ -18919,7 +19033,11 @@
       this.pushThinRing(z.x, h + 2.4, z.y, r * 0.86, active ? '#ffe9b0' : '#b8ffcc', 0.75 + 0.25 * pulse, t * 0.3);
       this.pushGlow(z.x, h + 2.0, z.y, r * 1.55, baseCol, 0.24 + 0.1 * pulse);
       this.pushZBeam(z.x, h + 2, z.y, r * 0.36, 300 + 60 * pulse, baseCol, (active ? 0.8 : 0.42) + 0.2 * pulse);
-      this.pushHalo(z.x, h + 326 * archS, z.y, 52 + 12 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 0.68 : 0.48) + 0.22 * pulse);
+      const hBoost = this._haloBoost || 1;
+      const hRad = this._haloRad || 1;
+      const haloCol = active ? '#ffe9a8' : '#8fffc0';
+      this.pushHalo(z.x, h + 326 * archS, z.y, (52 + 12 * pulse) * hRad, haloCol, Math.min(1.3, ((active ? 0.68 : 0.48) + 0.22 * pulse) * hBoost));
+      this.pushHalo(z.x, h + 185 * archS, z.y, (92 + 16 * pulse) * hRad, baseCol, Math.min(0.65, ((active ? 0.30 : 0.20) + 0.10 * pulse) * hBoost));
       // Crystal finials glow at the arch crown and pylons.
       const cyr = archS;
       this.pushBolt(z.x, h + 326 * cyr, z.y, 12 + 3 * pulse, active ? '#ffe9a8' : '#8fffc0', (active ? 1.25 : 0.95) + 0.3 * pulse);
@@ -19015,11 +19133,19 @@
   Scene3D.prototype._updateChunkCulling = function () {
     if (!this._camValid) return;
     _cullFrustum.setFromProjectionMatrix(this._vp);
+    const cam = this._lastCam;
+    const cx = cam ? cam.x : 0;
+    const cy = cam ? cam.y : 0;
+    const propMaxD2 = this._coarse ? (3600 * 3600) : (4800 * 4800);
+    const vegMaxD2 = this._coarse ? (2700 * 2700) : (3800 * 3800);
     const props = this._propMeshes;
     for (let i = 0; i < props.length; i++) {
       const m = props[i];
       const box = m.userData.rsBox;
       if (!box) continue;
+      const dx = (box.min.x + box.max.x) * 0.5 - cx;
+      const dz = (box.min.z + box.max.z) * 0.5 - cy;
+      if (dx * dx + dz * dz > propMaxD2) { m.visible = false; continue; }
       _cullBox.min.set(box.min.x - 450, box.min.y - 60, box.min.z - 280);
       _cullBox.max.set(box.max.x + 450, box.max.y + 60, box.max.z + 280);
       m.visible = _cullFrustum.intersectsBox(_cullBox);
@@ -19029,9 +19155,32 @@
       const m = veg[i];
       const box = m.userData.rsBox;
       if (!box) continue;
+      const dx = (box.min.x + box.max.x) * 0.5 - cx;
+      const dz = (box.min.z + box.max.z) * 0.5 - cy;
+      if (dx * dx + dz * dz > vegMaxD2) { m.visible = false; continue; }
       _cullBox.min.set(box.min.x - 120, box.min.y - 40, box.min.z - 120);
       _cullBox.max.set(box.max.x + 120, box.max.y + 40, box.max.z + 120);
       m.visible = _cullFrustum.intersectsBox(_cullBox);
+    }
+    const structs = this._structMeshes;
+    if (structs && structs.length) {
+      const structMaxD2 = this._coarse ? (4000 * 4000) : (5400 * 5400);
+      for (let i = 0; i < structs.length; i++) {
+        const m = structs[i];
+        const box = m.userData && m.userData.rsBox;
+        if (box) {
+          const dx = (box.min.x + box.max.x) * 0.5 - cx;
+          const dz = (box.min.z + box.max.z) * 0.5 - cy;
+          if (dx * dx + dz * dz > structMaxD2) { m.visible = false; continue; }
+          _cullBox.min.set(box.min.x - 450, box.min.y - 60, box.min.z - 280);
+          _cullBox.max.set(box.max.x + 450, box.max.y + 60, box.max.z + 280);
+          m.visible = _cullFrustum.intersectsBox(_cullBox);
+        } else if (m.position && (m.position.x !== 0 || m.position.z !== 0)) {
+          const dx = m.position.x - cx;
+          const dz = m.position.z - cy;
+          m.visible = (dx * dx + dz * dz) <= structMaxD2;
+        }
+      }
     }
   };
 
