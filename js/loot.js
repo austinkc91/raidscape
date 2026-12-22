@@ -289,6 +289,9 @@
         if (!found) mergeStack(items, guaranteed[i], 1);
       }
     }
+    if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
+      RS.Enchanting.maybeAddBlueprintDrop(items, { tier: tier, isVault: vault, rng: rng });
+    }
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
@@ -777,6 +780,13 @@
     else rolls = 4 + (rng() < 0.6 ? 1 : 0);
     rolls += zoneRolls;
     const wlBonus = (RS.WorldLife && RS.WorldLife.getLootBonus) ? RS.WorldLife.getLootBonus(enemy) : null;
+    const wildyBonus = (RS.Wilderness && RS.Wilderness.getLootBonus && enemy) ? RS.Wilderness.getLootBonus(enemy.x, enemy.y, enemy) : null;
+    if (wildyBonus) {
+      if (wildyBonus.extraRollChance >= 1.0) rolls += Math.floor(wildyBonus.extraRollChance);
+      if (rng() < (wildyBonus.extraRollChance % 1)) rolls += 1;
+      if (wildyBonus.tierBump >= 1.0) tier = U.clamp(tier + 1, 1, 4);
+      else if (wildyBonus.tierBump > 0 && rng() < wildyBonus.tierBump) tier = U.clamp(tier + 1, 1, 4);
+    }
     let effTier = tier;
     if (wlBonus) {
       if (wlBonus.extraRollChance > 0 && rng() < wlBonus.extraRollChance) rolls += 1;
@@ -797,6 +807,10 @@
     if (wlBonus && wlBonus.teleChance > 0 && rng() < wlBonus.teleChance) {
       const tPick = rng() < 0.25 ? 'tele_gate' : (rng() < 0.55 ? 'tele_shrine' : 'tele_haven');
       if (RS.ITEMS && RS.ITEMS[tPick]) mergeStack(items, tPick, 1);
+    }
+    if (RS.Wilderness && RS.Wilderness.rollBonusItems && enemy) {
+      const wb = RS.Wilderness.rollBonusItems(enemy.x, enemy.y, rng);
+      for (let wi = 0; wi < wb.length; wi++) mergeStack(items, wb[wi].id, wb[wi].count);
     }
     if (!items.length) items.push({ id: 'scrap_metal', count: 1 });
     return items;
@@ -3459,6 +3473,7 @@
   };
 
   LootSystem.prototype.onEnemyDeath = function (enemy) {
+    if (RS.Wilderness && RS.Wilderness.onEnemyDeath) RS.Wilderness.onEnemyDeath(enemy, this);
     if (enemy && enemy.isRivalRaider) {
       if (enemy._raiderDropSpawned) return;
       if (enemy._raiderDropItems && enemy._raiderDropItems.length) {
@@ -3524,6 +3539,18 @@
             RS.Render.spawnFloat('+1 ' + RS.ITEMS[rkId].name.toUpperCase(), enemy.x, enemy.y - 76, '#ff8cff', 14);
           }
         }
+      }
+    }
+    if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
+      const bpDrop = RS.Enchanting.maybeAddBlueprintDrop(items, {
+        tier: enemy.lootTier || 1,
+        isBoss: boss,
+        isRaidBoss: !!(enemy.def && enemy.def.raidBoss),
+        isChampion: rank === 'champion',
+        isElite: rank === 'elite',
+      });
+      if (bpDrop) {
+        RS.Render.spawnFloat('BLUEPRINT: ' + bpDrop.item.name.toUpperCase(), enemy.x, enemy.y - 68, '#7ff0ff', 14);
       }
     }
     const isSuperunique = !!(enemy.isSuperunique && RS.Bosses && RS.Bosses.enhanceRareLoot && RS.Bosses.enhanceRareLoot(enemy, items));
@@ -3814,6 +3841,7 @@
   };
 
   LootSystem.prototype.lose = function () {
+    if (RS.Enchanting && RS.Enchanting.onRaidLost) RS.Enchanting.onRaidLost();
     const lost = itemize(this.inv.items);
     const gearLost = itemize(gearStacks(this.inv));
     let gearValue = 0;

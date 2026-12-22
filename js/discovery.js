@@ -1245,6 +1245,9 @@
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
       RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
+    if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
+      RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
+    }
     if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w && !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapGravestone'))) {
       RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }

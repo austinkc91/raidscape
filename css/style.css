@@ -1466,12 +1466,20 @@ kbd{
   .base[data-tab] #panel-stash,
   .base[data-tab] #panel-craft,
   .base[data-tab] #panel-skills{display:flex}
-  .base[data-tab] #panel-bosses{display:none}
+  .base[data-tab] #panel-bosses,
+  .base[data-tab] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-loadout,
   .base[data-tab="bosses"] #panel-stash,
   .base[data-tab="bosses"] #panel-craft,
-  .base[data-tab="bosses"] #panel-skills{display:none}
+  .base[data-tab="bosses"] #panel-skills,
+  .base[data-tab="bosses"] #panel-enchant{display:none}
   .base[data-tab="bosses"] #panel-bosses{display:flex;grid-column:1 / -1}
+  .base[data-tab="enchant"] #panel-loadout,
+  .base[data-tab="enchant"] #panel-stash,
+  .base[data-tab="enchant"] #panel-craft,
+  .base[data-tab="enchant"] #panel-skills,
+  .base[data-tab="enchant"] #panel-bosses{display:none}
+  .base[data-tab="enchant"] #panel-enchant{display:flex;grid-column:1 / -1}
 }
 @media (max-width:1239px){
   .base-tabs{display:flex}
@@ -1495,7 +1503,17 @@ kbd{
   .base[data-tab="bosses"] #panel-loadout,
   .base[data-tab="bosses"] #panel-stash,
   .base[data-tab="bosses"] #panel-craft,
-  .base[data-tab="bosses"] #panel-skills{display:none}
+  .base[data-tab="bosses"] #panel-skills,
+  .base[data-tab="bosses"] #panel-enchant{display:none}
+  .base[data-tab="loadout"] #panel-enchant,
+  .base[data-tab="stash"] #panel-enchant,
+  .base[data-tab="craft"] #panel-enchant,
+  .base[data-tab="skills"] #panel-enchant{display:none}
+  .base[data-tab="enchant"] #panel-loadout,
+  .base[data-tab="enchant"] #panel-stash,
+  .base[data-tab="enchant"] #panel-craft,
+  .base[data-tab="enchant"] #panel-skills,
+  .base[data-tab="enchant"] #panel-bosses{display:none}
 }
 
 /* Boss Kill Counts & Unique Drop Log */
@@ -5543,6 +5561,117 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 }
 
 
+/* ---------- Step 26: Enchanting Altar, Blueprints, Milestones & Skillcape Emote ---------- */
+.enchant-panel{position:relative}
+.enchant-subtabs{display:flex;flex-wrap:wrap;gap:5px}
+.enchant-subtabs .mini-btn.active{background:rgba(255,209,102,.22);border-color:#ffd166;color:#fff4cc}
+.enchant-body{padding:10px 12px 18px}
+.ench-altar-grid{display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr);gap:12px;align-items:start}
+.ench-gear-list{display:flex;flex-direction:column;gap:6px;max-height:360px;overflow:auto;padding-right:4px}
+.ench-gear-row{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,220,140,.14);background:rgba(20,18,15,.82);color:#e9dfc9;text-align:left;cursor:pointer}
+.ench-gear-row.active{border-color:#ffd166;background:rgba(48,38,20,.92)}
+.ench-ico{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px}
+.ench-ico svg{width:24px;height:24px}
+.ench-info{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ench-info strong{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ench-info span{font-size:10.5px;color:#b8ab8e}
+.ench-lv{font-style:normal;color:#ffd166;font-weight:800}
+.ench-altar-card{background:rgba(22,19,15,.9);border:1px solid rgba(255,209,102,.26);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ench-card-head{display:flex;align-items:center;gap:10px}
+.ench-card-ico{width:42px;height:42px;border-radius:9px;border:1px solid rgba(255,209,102,.32);background:rgba(255,209,102,.08);display:inline-flex;align-items:center;justify-content:center}
+.ench-card-ico svg{width:28px;height:28px}
+.ench-card-title{font-size:15px;font-weight:800;color:#fff4cc}
+.ench-lv-pill{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;font-size:11px;background:rgba(255,209,102,.18);border:1px solid rgba(255,209,102,.4);color:#ffd166}
+.ench-card-sub{font-size:11.5px;color:#c9bda3;margin-top:2px}
+.ench-next-preview{font-size:12px;font-weight:700;color:#7ff0b8;background:rgba(109,255,179,.08);border:1px solid rgba(109,255,179,.22);border-radius:7px;padding:6px 9px}
+.ench-odds-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+.ench-odds-badge,.ench-fail-note{font-size:11.5px;font-weight:700;padding:4px 8px;border-radius:6px}
+.risk-safe{color:#7ff0b8;background:rgba(109,255,179,.1);border:1px solid rgba(109,255,179,.28)}
+.risk-mid{color:#ffd166;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.28)}
+.risk-high{color:#ff8a8a;background:rgba(255,100,100,.12);border:1px solid rgba(255,100,100,.34)}
+.ench-costs{display:flex;flex-wrap:wrap;gap:6px}
+.ench-cost-pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04)}
+.ench-cost-pill.ok{color:#9bf5c8;border-color:rgba(109,255,179,.32)}
+.ench-cost-pill.short{color:#ff9aa8;border-color:rgba(255,100,120,.36)}
+.ench-go-btn{width:100%;justify-content:center}
+.ench-maxed{font-size:13px;font-weight:800;text-align:center;color:#ffd166;padding:10px;border-radius:8px;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.38)}
+.enchant-toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:8px 14px;border-radius:9px;font-size:12px;font-weight:700;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.enchant-toast.ok{background:#183326;border:1px solid #6dffb3;color:#caffdf}
+.enchant-toast.warn{background:#332814;border:1px solid #ffd166;color:#fff0bf}
+.enchant-toast.err{background:#38161a;border:1px solid #ff7a88;color:#ffd0d6}
+.bp-intro{font-size:11.5px;color:#c9bda3;margin-bottom:10px;line-height:1.4}
+.bp-grid,.ms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px}
+.bp-card,.ms-card{background:rgba(20,18,15,.85);border:1px solid rgba(255,220,140,.16);border-radius:9px;padding:9px 10px;display:flex;flex-direction:column;gap:7px}
+.bp-card.learned{border-color:rgba(255,209,102,.48);background:rgba(34,28,17,.92)}
+.bp-card.locked{opacity:.82}
+.bp-card-top{display:flex;align-items:center;gap:8px}
+.bp-ico{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px}
+.bp-ico svg{width:24px;height:24px}
+.bp-meta{flex:1;min-width:0}
+.bp-name{font-size:12.5px;font-weight:800;color:#fff4cc}
+.bp-stat{font-size:10.5px;color:#b8ab8e}
+.bp-badge{font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px}
+.bp-badge.learned{color:#7ff0b8;background:rgba(109,255,179,.14);border:1px solid rgba(109,255,179,.36)}
+.bp-badge.locked{color:#ffb088;background:rgba(255,140,90,.12);border:1px solid rgba(255,140,90,.3)}
+.bp-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;color:#b8ab8e}
+.ms-card{border-left:3px solid var(--sc,#ffd166)}
+.ms-head{display:flex;align-items:center;gap:7px}
+.ms-ico{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}
+.ms-ico svg{width:18px;height:18px}
+.ms-name{font-size:13px;font-weight:800;color:#fff4cc;flex:1}
+.ms-lv{font-size:11px;font-weight:800;color:var(--sc,#ffd166)}
+.ms-tiers{display:flex;flex-direction:column;gap:4px}
+.ms-tier{display:flex;gap:6px;font-size:11px;color:#8e8573;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.03)}
+.ms-tier.unlocked{color:#e9dfc9;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.25)}
+.ms-t-lv{font-weight:800;color:var(--sc,#ffd166);white-space:nowrap}
+.ms-claim-btn{width:100%;justify-content:center;color:#fff4cc;border-color:#ffd166;background:rgba(255,209,102,.18)}
+.ms-cape-owned{font-size:10.5px;font-weight:700;color:#ffd166}
+.sk-ms-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.sk-ms-chip{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:#8a8170}
+.sk-ms-chip.unlocked{color:#ffd166;background:rgba(255,209,102,.12);border-color:rgba(255,209,102,.36)}
+.skillcape-emote-btn{position:fixed;right:calc(var(--safe-r) + 14px);bottom:calc(var(--safe-b) + 150px);z-index:26;padding:7px 12px;border-radius:10px;border:1.5px solid #ffd166;background:rgba(30,22,12,.9);color:#fff2b8;font-size:11px;font-weight:800;letter-spacing:.06em;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45)}
+.skillcape-emote-btn:disabled{opacity:.55;cursor:default}
+@media (max-width:780px),(max-height:500px){
+  .ench-altar-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+  .ench-gear-list{max-height:135px}
+  .bp-grid,.ms-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px}
+/* -------------------------------------------------- 16: Wilderness HUD & Modal */
+.hud-wilderness-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; margin-top: 4px;
+  background: rgba(38, 10, 14, 0.88); border: 1px solid rgba(255, 88, 68, 0.65);
+  border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  color: #ffd8d0; box-shadow: 0 0 12px rgba(255, 58, 48, 0.25);
+}
+.hud-wilderness-badge.deep { border-color: rgba(255, 58, 58, 0.92); box-shadow: 0 0 16px rgba(255, 42, 42, 0.42); }
+.hud-wilderness-badge.abyss { background: rgba(32, 8, 28, 0.92); border-color: rgba(216, 92, 255, 0.88); }
+.hwb-wildy-risk { padding: 1px 6px; border-radius: 4px; background: rgba(255, 54, 54, 0.24); color: #ff9c94; font-size: 10px; }
+.hwb-wildy-tele { padding: 1px 6px; border-radius: 4px; background: rgba(255, 168, 54, 0.25); color: #ffd27a; font-size: 10px; }
+.wildy-backdrop { z-index: 120; background: rgba(12, 4, 6, 0.76); }
+.wildy-card {
+  width: min(440px, 92vw); max-height: 90vh; overflow-y: auto; padding: 18px 20px;
+  background: linear-gradient(180deg, #251316 0%, #160c0e 100%);
+  border: 1.5px solid rgba(255, 84, 68, 0.72); border-radius: 10px; color: #f3e6e2;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.75);
+}
+.wildy-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #ff7b6b; margin-bottom: 4px; }
+.wildy-card h3 { margin: 0 0 10px; font-size: 20px; color: #fff4ef; }
+.wildy-rules { margin: 0 0 12px; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: #e6d4cf; }
+.wildy-rules li { margin-bottom: 6px; }
+.wildy-risk-row {
+  display: flex; justify-content: space-between; align-items: center; padding: 8px 10px;
+  margin-bottom: 14px; border-radius: 6px; background: rgba(255, 68, 58, 0.14);
+  border: 1px solid rgba(255, 90, 74, 0.35); font-size: 13px;
+}
+.wildy-risk-row strong { color: #ffd966; font-size: 14px; }
+.wildy-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.wildy-actions .btn-danger { background: linear-gradient(180deg, #c9332b 0%, #921d17 100%); color: #fff; border: 1px solid #ff7a6b; }
+@media (max-height: 440px) {
+  .hud-wilderness-badge { font-size: 10px; padding: 2px 6px; gap: 4px; }
+  .wildy-card { padding: 12px 14px; }
+  .wildy-card h3 { font-size: 16px; margin-bottom: 6px; }
+  .wildy-rules { font-size: 11.5px; margin-bottom: 8px; }
+  .wildy-risk-row { padding: 5px 8px; margin-bottom: 10px; font-size: 12px; }
+}
 /* ---- Boss mechanics & Rare Named Monsters (25) ---- */
 .rare-whisper {
   position: fixed;
@@ -5827,6 +5956,7 @@ body.touch-ui .eq-slot .lo-clear svg{width:13px;height:13px}
 .mt-act:disabled { opacity: 0.42; cursor: not-allowed; }
 
 /* =====================================================================
+
 
 /* === 23: Loot visibility, filter, ground labels & map pings === */
 .lv-settings-block{display:flex;flex-direction:column;gap:12px}

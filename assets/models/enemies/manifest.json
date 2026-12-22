@@ -1639,6 +1639,395 @@
       "triangles": 14438,
       "bin_bytes": 741816,
       "glb_bytes": 851376
+    },
+    "dread_archon": {
+      "file": "dread_archon.glb",
+      "label": "Malakor, Dread Archon",
+      "rig": "EnemyRig_dread_archon",
+      "height": 225.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L",
+        "cape"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Walk",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Alert",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Attack",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Cast",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Slam",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Hit",
+          "channels": 54,
+          "samplers": 54
+        },
+        {
+          "name": "Death",
+          "channels": 54,
+          "samplers": 54
+        }
+      ],
+      "meshes": [
+        {
+          "name": "dread_archonMesh",
+          "primitives": 2,
+          "triangles": 6276
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 6276,
+      "bin_bytes": 435620,
+      "glb_bytes": 538632
+    },
+    "obsidian_behemoth": {
+      "file": "obsidian_behemoth.glb",
+      "label": "Vulkath, Obsidian Behemoth",
+      "rig": "EnemyRig_obsidian_behemoth",
+      "height": 248.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "thigh_R",
+        "shin_R",
+        "foot_R",
+        "thigh_L",
+        "shin_L",
+        "foot_L"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Walk",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Alert",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Attack",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Cast",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Slam",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Hit",
+          "channels": 51,
+          "samplers": 51
+        },
+        {
+          "name": "Death",
+          "channels": 51,
+          "samplers": 51
+        }
+      ],
+      "meshes": [
+        {
+          "name": "obsidian_behemothMesh",
+          "primitives": 2,
+          "triangles": 5440
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 5440,
+      "bin_bytes": 383560,
+      "glb_bytes": 481340
+    },
+    "abyssal_sovereign": {
+      "file": "abyssal_sovereign.glb",
+      "label": "Xal'theris, Abyssal Sovereign",
+      "rig": "EnemyRig_abyssal_sovereign",
+      "height": 218.0,
+      "bones": [
+        "hips",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "upperarm_R",
+        "forearm_R",
+        "hand_R",
+        "upperarm_L",
+        "forearm_L",
+        "hand_L",
+        "cape"
+      ],
+      "clips": {
+        "Idle": {
+          "frames": 60,
+          "fps": 30,
+          "duration": 2.0,
+          "loop": true
+        },
+        "Walk": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": true
+        },
+        "Alert": {
+          "frames": 15,
+          "fps": 30,
+          "duration": 0.5,
+          "loop": false
+        },
+        "Attack": {
+          "frames": 18,
+          "fps": 30,
+          "duration": 0.6,
+          "loop": false
+        },
+        "Cast": {
+          "frames": 14,
+          "fps": 30,
+          "duration": 0.4666666666666667,
+          "loop": false
+        },
+        "Slam": {
+          "frames": 36,
+          "fps": 30,
+          "duration": 1.2,
+          "loop": false
+        },
+        "Hit": {
+          "frames": 8,
+          "fps": 30,
+          "duration": 0.26666666666666666,
+          "loop": false
+        },
+        "Death": {
+          "frames": 30,
+          "fps": 30,
+          "duration": 1.0,
+          "loop": false
+        }
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Walk",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Alert",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Attack",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Cast",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Slam",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Hit",
+          "channels": 36,
+          "samplers": 36
+        },
+        {
+          "name": "Death",
+          "channels": 36,
+          "samplers": 36
+        }
+      ],
+      "meshes": [
+        {
+          "name": "abyssal_sovereignMesh",
+          "primitives": 2,
+          "triangles": 4384
+        }
+      ],
+      "materials": [
+        "EnemyBody",
+        "EnemyTrim"
+      ],
+      "triangles": 4384,
+      "bin_bytes": 295964,
+      "glb_bytes": 366016
     }
   }
 }
