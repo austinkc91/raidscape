@@ -342,6 +342,8 @@
   for (let i = 0; i < DENSITY_TRAILS.length; i++) BASE_PATHS.push(DENSITY_TRAILS[i]);
   const VILLAGE_EXTRA_TRAILS = (RS.WorldVillages && RS.WorldVillages.EXTRA_TRAILS) || [];
   for (let i = 0; i < VILLAGE_EXTRA_TRAILS.length; i++) BASE_PATHS.push(VILLAGE_EXTRA_TRAILS[i]);
+  const ROAD_NET_PATHS = (RS.WorldRoads && RS.WorldRoads.EXTRA_PATHS) || [];
+  for (let i = 0; i < ROAD_NET_PATHS.length; i++) BASE_PATHS.push(ROAD_NET_PATHS[i]);
   const THICKET_LIST = RS.THICKETS || [];
   const RIDGE_LIST = RS.RIDGES || [];
 
@@ -892,6 +894,7 @@
 
   // Rotated-rect test for the bridge deck. `margin` expands the deck.
   World.prototype.onBridge = function (x, y, margin) {
+    if (RS.WorldRoads && RS.WorldRoads.onAnyRiverBridge) return RS.WorldRoads.onAnyRiverBridge(x, y, margin);
     if (!BRIDGE) return false;
     const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
     const lx = dx * BRIDGE_COS + dy * BRIDGE_SIN;
@@ -1161,11 +1164,10 @@
     r = r || 0;
     if (x < PLAY_MARGIN + r || y < PLAY_MARGIN + r || x > WW - PLAY_MARGIN - r || y > WH - PLAY_MARGIN - r) return true;
     if (this.riverNear(x, y, r)) {
-      // The bridge deck is the only walkable crossing over the channel.
-      const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
-      const ly = -dx * BRIDGE_SIN + dy * BRIDGE_COS;
-      const lx = dx * BRIDGE_COS + dy * BRIDGE_SIN;
-      const okDeck = BRIDGE && Math.abs(lx) <= BRIDGE.length / 2 + 6 && Math.abs(ly) <= Math.max(8, BRIDGE.width / 2 - r * 0.35);
+      // Bridge decks are the only walkable crossings over the river channel.
+      const okDeck = (RS.WorldRoads && RS.WorldRoads.onAnyRiverBridgeDeck)
+        ? RS.WorldRoads.onAnyRiverBridgeDeck(x, y, r)
+        : (BRIDGE && Math.abs((x - BRIDGE.x) * BRIDGE_COS + (y - BRIDGE.y) * BRIDGE_SIN) <= BRIDGE.length / 2 + 6 && Math.abs(-(x - BRIDGE.x) * BRIDGE_SIN + (y - BRIDGE.y) * BRIDGE_COS) <= Math.max(8, BRIDGE.width / 2 - r * 0.35));
       if (!okDeck) return true;
     }
     if (LAKE && this.lakeNear(x, y, r) && !this.onHarborPier(x, y, r)) return true;
@@ -2690,6 +2692,7 @@
     if (RS.WorldRiskLayout && RS.WorldRiskLayout.build) RS.WorldRiskLayout.build(this, seed);
     if (RS.WorldPois && RS.WorldPois.build) RS.WorldPois.build(this, seed);
     if (RS.WorldVillages && RS.WorldVillages.build) RS.WorldVillages.build(this, seed);
+    if (RS.WorldRoads && RS.WorldRoads.build) RS.WorldRoads.build(this, seed);
 
     // ---- dense forest rim along all four edges (biome-flavoured tree mix) ----
     const theme = this.region.theme || {};
@@ -4738,6 +4741,10 @@
         c.stroke();
       }
       c.restore();
+    }
+
+    if (RS.WorldRoads && RS.WorldRoads.drawMinimapRoadsAndBridges) {
+      RS.WorldRoads.drawMinimapRoadsAndBridges(c, px, smoothPolyline);
     }
 
     // OSRS-style towns: cobbled square, wall ring with open gate gaps, round
