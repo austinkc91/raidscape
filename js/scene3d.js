@@ -11502,6 +11502,172 @@
     return out;
   }
 
+  // Home-grown AAA 3D Blender weapons & shields (tools/blender/rs_weapon_models.py).
+  // Attached directly to the hero rig's hand_R / forearm_L / chest bones with
+  // dynamic per-tier/metal material tinting while keeping Three.js r149 UMD
+  // constraints (envMap=null, low metalness so sunlit OSRS colours stay vivid).
+  const WEAPON_GLB_IDS = {
+    sword_long: 'weapons/sword_long',
+    scimitar: 'weapons/scimitar',
+    battleaxe: 'weapons/battleaxe',
+    warhammer: 'weapons/warhammer',
+    staff_arcane: 'weapons/staff_arcane',
+    bow_long: 'weapons/bow_long',
+    shield_kite: 'weapons/shield_kite'
+  };
+
+  const WEAPON_TIER_PALETTE = {
+    bronze:     { metal: '#c98245', accent: '#e6ba6c', wood: '#7b4e29', gem: '#ffb35c', roughness: 0.44, metalness: 0.14, emissive: null,      emissiveIntensity: 0 },
+    iron:       { metal: '#98a6b6', accent: '#c8d0da', wood: '#6e4726', gem: '#a8c4e0', roughness: 0.48, metalness: 0.12, emissive: null,      emissiveIntensity: 0 },
+    steel:      { metal: '#cbd6e4', accent: '#e8c86e', wood: '#7a4f2a', gem: '#b8dcff', roughness: 0.38, metalness: 0.15, emissive: null,      emissiveIntensity: 0 },
+    mithril:    { metal: '#5f93e2', accent: '#b4d6ff', wood: '#5f4634', gem: '#8ac4ff', roughness: 0.36, metalness: 0.16, emissive: '#1e3c78', emissiveIntensity: 0.08 },
+    adamant:    { metal: '#4cb96e', accent: '#a8ecc0', wood: '#56452b', gem: '#7ef2a4', roughness: 0.36, metalness: 0.16, emissive: '#17502c', emissiveIntensity: 0.08 },
+    rune:       { metal: '#3cb4f4', accent: '#a6e8ff', wood: '#4c4654', gem: '#7ee6ff', roughness: 0.32, metalness: 0.16, emissive: '#16649c', emissiveIntensity: 0.14 },
+    dragon:     { metal: '#e83f30', accent: '#ffd264', wood: '#4e2520', gem: '#ff7a42', roughness: 0.30, metalness: 0.16, emissive: '#8f1b10', emissiveIntensity: 0.18 },
+    runesteel:  { metal: '#7cdbff', accent: '#ffe082', wood: '#3e4a5e', gem: '#b8f2ff', roughness: 0.28, metalness: 0.18, emissive: '#2272a8', emissiveIntensity: 0.20 },
+    legendary:  { metal: '#ffc247', accent: '#fff0b2', wood: '#694022', gem: '#ffe48a', roughness: 0.28, metalness: 0.16, emissive: '#9c6210', emissiveIntensity: 0.18 },
+    mystic:     { metal: '#9280ff', accent: '#e8c86e', wood: '#6e4c36', gem: '#ffb862', roughness: 0.38, metalness: 0.12, emissive: '#342478', emissiveIntensity: 0.10 },
+    arcane:     { metal: '#6ea4ff', accent: '#d8e8ff', wood: '#58443c', gem: '#9ae8ff', roughness: 0.36, metalness: 0.14, emissive: '#20488a', emissiveIntensity: 0.12 },
+    lunar:      { metal: '#bcc8ff', accent: '#eef2ff', wood: '#565268', gem: '#d4dcff', roughness: 0.34, metalness: 0.14, emissive: '#44508c', emissiveIntensity: 0.14 },
+    astral:     { metal: '#e2c4ff', accent: '#ffe08a', wood: '#564066', gem: '#f0d8ff', roughness: 0.32, metalness: 0.15, emissive: '#6a389e', emissiveIntensity: 0.16 },
+    void:       { metal: '#b874ff', accent: '#f2b8ff', wood: '#3a2a4a', gem: '#d68eff', roughness: 0.30, metalness: 0.16, emissive: '#581c94', emissiveIntensity: 0.20 },
+    leather:    { metal: '#b88a5a', accent: '#e0bc78', wood: '#966438', gem: '#e8d2a0', roughness: 0.46, metalness: 0.10, emissive: null,      emissiveIntensity: 0 },
+    studded:    { metal: '#9cb86e', accent: '#d8e4a8', wood: '#845e34', gem: '#b8d48a', roughness: 0.44, metalness: 0.12, emissive: null,      emissiveIntensity: 0 },
+    dragonhide: { metal: '#c85a6a', accent: '#f2b488', wood: '#6e3a38', gem: '#ff9a9a', roughness: 0.40, metalness: 0.14, emissive: '#681c28', emissiveIntensity: 0.10 },
+    ranger:     { metal: '#4fc49a', accent: '#b4f0d4', wood: '#584c32', gem: '#7ef2c8', roughness: 0.36, metalness: 0.14, emissive: '#185c44', emissiveIntensity: 0.12 },
+    elite:      { metal: '#ffb448', accent: '#fff0b2', wood: '#6a4628', gem: '#ffd166', roughness: 0.32, metalness: 0.16, emissive: '#8c5410', emissiveIntensity: 0.16 }
+  };
+
+  function resolveWeaponTierStyle(def) {
+    if (!def) return WEAPON_TIER_PALETTE.steel;
+    const id = (def.id || '').toLowerCase();
+    const name = (def.name || '').toLowerCase();
+    if (id.indexOf('runesteel') >= 0 || name.indexOf('runesteel') >= 0) return WEAPON_TIER_PALETTE.runesteel;
+    if (def.tier && WEAPON_TIER_PALETTE[def.tier]) return WEAPON_TIER_PALETTE[def.tier];
+    if (def.setId && RS.SETS && RS.SETS[def.setId] && RS.SETS[def.setId].color) {
+      const c = RS.SETS[def.setId].color;
+      return { metal: c, accent: HERO_GOLD, wood: null, gem: def.glow || c, roughness: 0.34, metalness: 0.15, emissive: c, emissiveIntensity: 0.12 };
+    }
+    if (def.rarity === 'legendary') return WEAPON_TIER_PALETTE.legendary;
+    const fallback = heroGearColor(def, '#cbd6e4');
+    return { metal: fallback, accent: HERO_GOLD, wood: null, gem: def.glow || HERO_GEM, roughness: 0.40, metalness: 0.14, emissive: null, emissiveIntensity: 0 };
+  }
+
+  function resolveWeaponGlbSpec(wdef, wkind, wicon) {
+    const id = (wdef && wdef.id ? wdef.id : '').toLowerCase();
+    const name = (wdef && wdef.name ? wdef.name : '').toLowerCase();
+    if (wicon === 'wand' || wicon === 'wand_glacial' || wicon === 'orb' || wicon === 'tome' || wicon === 'tome_ruin') {
+      return null;
+    }
+    if (wicon === 'shortbow' || wicon === 'longbow' || wicon === 'stormbow' || wicon === 'bow' || wkind === 'ranged') {
+      const sc = wicon === 'shortbow' ? 0.86 : (wicon === 'stormbow' ? 1.06 : 1.0);
+      return { id: WEAPON_GLB_IDS.bow_long, hand: 'R', scale: sc, rotX: 0, rotY: 0, rotZ: Math.PI * 0.5, posX: 0, posY: 0, posZ: 0 };
+    }
+    if (wicon === 'staff' || wicon === 'staff_inferno' || wicon === 'staff_void' || wicon === 'staff_tempest' || wkind === 'magic') {
+      return { id: WEAPON_GLB_IDS.staff_arcane, hand: 'R', scale: 0.96, rotX: 0, rotY: 0, rotZ: 0, posX: 0, posY: 0, posZ: 0 };
+    }
+    if (wicon === 'scimitar' || name.indexOf('scimitar') >= 0 || name.indexOf('sabre') >= 0) {
+      return { id: WEAPON_GLB_IDS.scimitar, hand: 'R', scale: 1.0, rotX: 0, rotY: 0, rotZ: 0, posX: 0, posY: 0, posZ: 0 };
+    }
+    if (wicon === 'axe' || name.indexOf('axe') >= 0 || id.indexOf('axe') >= 0) {
+      return { id: WEAPON_GLB_IDS.battleaxe, hand: 'R', scale: 0.98, rotX: 0, rotY: 0, rotZ: 0, posX: 0, posY: 0, posZ: 0 };
+    }
+    if (wicon === 'mace' || wicon === 'warhammer' || wicon === 'hammer' || name.indexOf('hammer') >= 0 || name.indexOf('maul') >= 0 || name.indexOf('mace') >= 0) {
+      return { id: WEAPON_GLB_IDS.warhammer, hand: 'R', scale: 0.98, rotX: 0, rotY: 0, rotZ: 0, posX: 0, posY: 0, posZ: 0 };
+    }
+    if (wicon === 'sword' || wkind === 'melee') {
+      return { id: WEAPON_GLB_IDS.sword_long, hand: 'R', scale: 1.0, rotX: 0, rotY: 0, rotZ: 0, posX: 0, posY: 0, posZ: 0 };
+    }
+    return null;
+  }
+
+  function getOrCreateWeaponGlbMesh(modelId, rig) {
+    if (!modelId || !RS.ModelLibrary || !RS.ModelLibrary.available) return null;
+    if (rig.weaponGlbCache[modelId]) return rig.weaponGlbCache[modelId];
+    const rec = RS.ModelLibrary.get(modelId);
+    if (!rec || rec.status !== 'ready' || rec.kind !== 'static' || !rec.geometry) {
+      RS.ModelLibrary.load(modelId);
+      return null;
+    }
+    const srcMats = RS.ModelLibrary.materialsFor(rec);
+    if (!srcMats || !srcMats.length) return null;
+    const clonedMats = srcMats.map(function (src) {
+      const m = src.clone();
+      m.envMap = null;
+      m.userData.origColor = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+      m.userData.heroTint = m.userData.origColor.clone();
+      return m;
+    });
+    const mesh = new THREE.Mesh(rec.geometry, clonedMats.length === 1 ? clonedMats[0] : clonedMats);
+    mesh.name = 'GlbEquip_' + modelId.replace('/', '_');
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.userData.clonedMats = clonedMats;
+    rig.weaponGlbCache[modelId] = mesh;
+    return mesh;
+  }
+
+  function tintWeaponGlbMesh(mesh, def, glowHex, isShield) {
+    if (!mesh || !mesh.userData || !mesh.userData.clonedMats) return null;
+    const style = resolveWeaponTierStyle(def);
+    const mats = mesh.userData.clonedMats;
+    let gemMat = null;
+    for (let i = 0; i < mats.length; i++) {
+      const m = mats[i];
+      const mn = m.name || '';
+      if (mn === 'WeaponMetal' || mn === 'ShieldPlate') {
+        m.color.setStyle(style.metal);
+        m.userData.heroTint = m.color.clone();
+        m.roughness = style.roughness;
+        m.metalness = style.metalness;
+        if (m.emissive) {
+          if (style.emissive && style.emissiveIntensity > 0) {
+            m.emissive.setStyle(style.emissive);
+            m.emissiveIntensity = style.emissiveIntensity;
+          } else {
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0;
+          }
+        }
+      } else if (mn === 'WeaponAccent' || mn === 'ShieldTrim') {
+        m.color.setStyle(style.accent || HERO_GOLD);
+        m.userData.heroTint = m.color.clone();
+        m.roughness = 0.34;
+        m.metalness = 0.14;
+      } else if (mn === 'WeaponWood' || mn === 'BowWood') {
+        if (style.wood) m.color.setStyle(style.wood);
+        else if (m.userData.origColor) m.color.copy(m.userData.origColor);
+        m.userData.heroTint = m.color.clone();
+        m.roughness = 0.68;
+        m.metalness = 0.02;
+      } else if (mn === 'WeaponGem') {
+        const gc = glowHex || style.gem || HERO_GEM;
+        m.color.setStyle(gc);
+        m.userData.heroTint = m.color.clone();
+        if (m.emissive) {
+          m.emissive.setStyle(gc);
+          m.emissiveIntensity = 0.48;
+        }
+        gemMat = m;
+      } else if (mn === 'ShieldEmblem') {
+        const ec = isShield ? heroRarityColor(def, HERO_EMBLEM) : (glowHex || HERO_EMBLEM);
+        m.color.setStyle(ec);
+        m.userData.heroTint = m.color.clone();
+        if (m.emissive) {
+          m.emissive.setStyle(ec);
+          m.emissiveIntensity = 0.34;
+        }
+      } else if (mn === 'WeaponLeather') {
+        if (m.userData.origColor) m.color.copy(m.userData.origColor);
+        m.roughness = 0.78;
+        m.metalness = 0.02;
+      }
+    }
+    return gemMat;
+  }
+
   function createHeroRig(s3d) {
     if (!RS.ModelLibrary || !RS.ModelLibrary.available) return null;
     const base = RS.ModelLibrary.createRig(HERO_MODEL_ID);
@@ -11572,6 +11738,29 @@
       clipDur[name] = clip && clip.duration ? clip.duration : 1;
     }
 
+    // Dedicated bone-attached equipment mounts for standalone AAA weapon & shield GLBs.
+    const weaponMountR = new THREE.Group();
+    weaponMountR.name = 'HeroWeaponMountR';
+    weaponMountR.position.set(0.4, 6.75, 0.1);
+    if (bones.hand_R) bones.hand_R.add(weaponMountR);
+
+    const weaponMountL = new THREE.Group();
+    weaponMountL.name = 'HeroWeaponMountL';
+    weaponMountL.position.set(0.4, 6.75, -0.1);
+    if (bones.hand_L) bones.hand_L.add(weaponMountL);
+
+    const shieldMountL = new THREE.Group();
+    shieldMountL.name = 'HeroShieldMountL';
+    shieldMountL.position.set(0.8, 20.5, 3.8);
+    shieldMountL.rotation.set(0, 0, Math.PI);
+    if (bones.forearm_L) bones.forearm_L.add(shieldMountL);
+
+    const backShieldMount = new THREE.Group();
+    backShieldMount.name = 'HeroBackShieldMount';
+    backShieldMount.position.set(-18.5, -4.0, 0.0);
+    backShieldMount.rotation.set(0, -Math.PI * 0.5, 0.08);
+    if (bones.chest) bones.chest.add(backShieldMount);
+
     return {
       id: base.id,
       isHero: true,
@@ -11586,6 +11775,13 @@
       mats: mats,
       backShields: backShields,
       rigNode: rigNode,
+      weaponMountR: weaponMountR,
+      weaponMountL: weaponMountL,
+      shieldMountL: shieldMountL,
+      backShieldMount: backShieldMount,
+      weaponGlbCache: {},
+      pendingWeaponGlb: '',
+      pendingShieldGlb: '',
       weaponGemMat: matMap.WeaponGem || null,
       weaponPart: 'HeroWeaponStaff',
       weaponKind: 'magic',
@@ -11798,6 +11994,55 @@
     heroGemGlow(mats.WeaponGem, 0.32);
     rig.weaponGemMat = mats.WeaponGem || null;
 
+    // ---- standalone AAA weapon & shield GLB bone mounts ---------------------
+    // Hide all cached GLB equipment first, then mount the active weapon/shield
+    // onto hand_R / forearm_L / chest with dynamic tier/metal material tinting.
+    for (const mk in rig.weaponGlbCache) {
+      if (rig.weaponGlbCache[mk]) rig.weaponGlbCache[mk].visible = false;
+    }
+    rig.pendingWeaponGlb = '';
+    rig.pendingShieldGlb = '';
+
+    const wSpec = resolveWeaponGlbSpec(wdef, wkind, wicon);
+    if (wSpec) {
+      const wMesh = getOrCreateWeaponGlbMesh(wSpec.id, rig);
+      if (wMesh) {
+        const mount = wSpec.hand === 'L' ? rig.weaponMountL : rig.weaponMountR;
+        if (wMesh.parent !== mount) mount.add(wMesh);
+        wMesh.position.set(wSpec.posX, wSpec.posY, wSpec.posZ);
+        wMesh.rotation.set(wSpec.rotX, wSpec.rotY, wSpec.rotZ);
+        wMesh.scale.setScalar(wSpec.scale);
+        wMesh.visible = true;
+        const glbGem = tintWeaponGlbMesh(wMesh, wdef, wglow, false);
+        if (glbGem) rig.weaponGemMat = glbGem;
+        // Hide the baked-in hero weapon mesh so only our AAA GLB renders.
+        for (let i = 0; i < HERO_WEAPON_PARTS.length; i++) vis(HERO_WEAPON_PARTS[i], false);
+      } else {
+        rig.pendingWeaponGlb = wSpec.id;
+      }
+    }
+
+    if (hasShield) {
+      const sMesh = getOrCreateWeaponGlbMesh(WEAPON_GLB_IDS.shield_kite, rig);
+      if (sMesh) {
+        const onBack = wkind === 'ranged';
+        const sMount = onBack ? rig.backShieldMount : rig.shieldMountL;
+        if (sMesh.parent !== sMount) sMount.add(sMesh);
+        sMesh.position.set(0, 0, 0);
+        sMesh.rotation.set(0, 0, 0);
+        sMesh.scale.setScalar(onBack ? 0.92 : (wkind === 'magic' ? 0.80 : 0.96));
+        sMesh.visible = true;
+        tintWeaponGlbMesh(sMesh, shield, null, true);
+        // Hide baked-in shield meshes when AAA kiteshield GLB is active.
+        vis('HeroShieldKite', false);
+        vis('HeroShieldRound', false);
+        for (let i = 0; i < back.round.length; i++) back.round[i].visible = false;
+        for (let i = 0; i < back.kite.length; i++) back.kite[i].visible = false;
+      } else {
+        rig.pendingShieldGlb = WEAPON_GLB_IDS.shield_kite;
+      }
+    }
+
     rig.hurtApplied = -1;
   }
 
@@ -11830,7 +12075,9 @@
       heroGearFamily(body) !== rig.gearBodyFam ||
       heroGearFamily(legs) !== rig.gearLegsFam ||
       heroGearFamily(gloves) !== rig.gearGlovesFam ||
-      heroGearFamily(boots) !== rig.gearBootsFam;
+      heroGearFamily(boots) !== rig.gearBootsFam ||
+      !!(rig.pendingWeaponGlb && RS.ModelLibrary && RS.ModelLibrary.isReady(rig.pendingWeaponGlb)) ||
+      !!(rig.pendingShieldGlb && RS.ModelLibrary && RS.ModelLibrary.isReady(rig.pendingShieldGlb));
   }
 
   // Release the hand-built fallback rig's per-instance geometry (cached weapon
@@ -13058,6 +13305,7 @@
     if (RS.ModelLibrary && RS.ModelLibrary.available) {
       // Warm the home-grown hero GLB so the rig swaps in as soon as it settles.
       RS.ModelLibrary.load(HERO_MODEL_ID);
+      for (const wk in WEAPON_GLB_IDS) RS.ModelLibrary.load(WEAPON_GLB_IDS[wk]);
       for (const key in CONTAINER_MODEL_IDS) {
         const mesh = s3d.dyn[key];
         if (!mesh) continue;
@@ -13544,6 +13792,14 @@
     // 8 clips Idle/Walk/Run/Melee/Cast/Bow/Hit/Death; hero_atlas.png +
     // hero_normal.png). Cloned once per raid and driven by its AnimationMixer.
     'hero/adventurer': 'hero/adventurer.glb',
+    // Home-grown AAA 3D weapons & kiteshield (tools/blender/rs_weapon_models.py).
+    'weapons/sword_long': 'weapons/sword_long.glb',
+    'weapons/scimitar': 'weapons/scimitar.glb',
+    'weapons/battleaxe': 'weapons/battleaxe.glb',
+    'weapons/warhammer': 'weapons/warhammer.glb',
+    'weapons/staff_arcane': 'weapons/staff_arcane.glb',
+    'weapons/bow_long': 'weapons/bow_long.glb',
+    'weapons/shield_kite': 'weapons/shield_kite.glb',
     'characters/mage': 'characters/mage.glb',
     'characters/knight': 'characters/knight.glb',
     'characters/rogue': 'characters/rogue.glb',
@@ -14192,7 +14448,7 @@
       rec.bounds = new THREE.Box3().setFromObject(scene);
       return rec;
     }
-    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0);
+    const merged = mergeModelScene(scene, rec.id.indexOf('props/') === 0 || rec.id.indexOf('fx/') === 0 || rec.id.indexOf('dungeons/') === 0 || rec.id.indexOf('mountains/') === 0 || rec.id.indexOf('landmarks/') === 0 || rec.id.indexOf('weapons/') === 0);
     rec.kind = 'static';
     rec.geometry = merged.geometry;
     rec.materials = merged.materials;
