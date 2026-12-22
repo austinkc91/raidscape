@@ -1175,7 +1175,7 @@
           eh += '<div class="re-group"><div class="re-head"><span>NEW DISCOVERIES</span><span>' + discs.length + ' unlocked</span></div><div class="re-list">';
           for (let i = 0; i < discs.length; i++) {
             const d = discs[i];
-            const tag = d.waystone ? ('WAYSTONE: ' + d.waystone) : ('+' + d.xp + ' XP' + (d.coins ? ' · +' + d.coins + ' gp' : ''));
+            const tag = d.spawnUnlock ? ('SPAWN UNLOCKED: ' + d.spawnUnlock) : (d.waystone ? ('WAYSTONE: ' + d.waystone) : ('+' + d.xp + ' XP' + (d.coins ? ' · +' + d.coins + ' gp' : '')));
             eh += '<div class="re-row done">' +
               '<span class="re-check">★</span>' +
               '<span class="re-name">' + escHtml(d.name) + '</span>' +
@@ -1792,8 +1792,11 @@
 
     // extraction portals: emerald rings when open, gold when the active
     // extraction, and dashed amber seals with a padlock when still locked.
+    // Undiscovered portals stay hidden under the fog until found in-world.
+    const mmRegId = (world && world.region && world.region.id) || 'isle';
     for (let i = 0; i < raid.zones.length; i++) {
       const z = raid.zones[i];
+      if (RS.SpawnUnlocks && !z.inside && raid.activeZone !== z && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
       const px = x0 + z.x * s, py = y0 + z.y * s;
       const active = raid.activeZone === z;
       const open = z.open !== false;
@@ -2130,6 +2133,7 @@
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
           if (z.open === false) continue;
+          if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
           const d = Math.hypot(z.x - player.x, z.y - player.y);
           if (d < bestD) { bestD = d; bestZ = z; }
         }
@@ -2648,10 +2652,12 @@
       // Nearest open extraction line under the timer. Sealed late portals are
       // excluded; when no open portal exists fall back to the closest sealed one
       // and show its unlock countdown instead of a distance.
+      const hudRegId = (world && world.region && world.region.id) || 'isle';
       let nearest = null, nearestD = Infinity;
       let sealed = null, sealedD = Infinity;
       for (let i = 0; i < raid.zones.length; i++) {
         const z = raid.zones[i];
+        if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, hudRegId)) continue;
         const d = Math.hypot(z.x - player.x, z.y - player.y);
         if (z.open !== false) {
           if (d < nearestD) { nearestD = d; nearest = z; }
@@ -2668,8 +2674,8 @@
         zoneText = sealed.code + ' ' + sealed.name + ' (LOCKED)';
         zoneDist = 'OPENS ' + U.fmtTime(remain);
       } else {
-        zoneText = '';
-        zoneDist = '—';
+        zoneText = 'FIND EXTRACTION';
+        zoneDist = 'EXPLORE';
       }
       zoneMode = az ? 'zone' : 'nearest';
     }
@@ -2753,9 +2759,11 @@
       const showPtr = !world.isDungeon && !extractingNow && (packFrac >= 0.65 || packVal >= 450 || doneObjs > 0 || raid.timeLeft <= 90);
       let nearGate = null, nearGateD = Infinity;
       if (showPtr) {
+        const ptrRegId = (world && world.region && world.region.id) || 'isle';
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
           if (z.open === false) continue;
+          if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, ptrRegId)) continue;
           const d = Math.hypot(z.x - player.x, z.y - player.y);
           if (d < nearGateD) { nearGateD = d; nearGate = z; }
         }
