@@ -13820,6 +13820,12 @@
     'props/journal_book': 'props/journal_book.glb',
     'props/crystal_shrine_base': 'props/crystal_shrine_base.glb',
     'props/crystal_cluster': 'props/crystal_cluster.glb',
+    'props/haven_bank_booth': 'props/haven_bank_booth.glb',
+    'props/haven_market_stall': 'props/haven_market_stall.glb',
+    'props/haven_smithy_forge': 'props/haven_smithy_forge.glb',
+    'props/haven_slayer_post': 'props/haven_slayer_post.glb',
+    'props/haven_quest_board': 'props/haven_quest_board.glb',
+    'props/haven_fountain': 'props/haven_fountain.glb',
     'props/chest_iron': 'props/chest_iron.glb',
     'props/chest_legendary': 'props/chest_legendary.glb',
     'props/portal_extract': 'props/portal_extract.glb',
@@ -14089,6 +14095,14 @@
     'props/cave-mouth':          { model: 'props/cave_mouth' },
     'props/crypt-entrance':      { model: 'props/crypt_entrance' },
     'props/mine-entrance':       { model: 'props/mine_entrance' },
+    // Home-grown AAA Haven Crossing hub town props (tools/blender/rs_haven_props.py;
+    // keepOrigin merge, grounded at y=0 in glTF / z=0 in Blender).
+    'props/haven-bank-booth':    { model: 'props/haven_bank_booth',   fallback: null },
+    'props/haven-market-stall':  { model: 'props/haven_market_stall', fallback: null },
+    'props/haven-smithy-forge':  { model: 'props/haven_smithy_forge', fallback: null },
+    'props/haven-slayer-post':   { model: 'props/haven_slayer_post',  fallback: null },
+    'props/haven-quest-board':   { model: 'props/haven_quest_board',  fallback: null },
+    'props/haven-fountain':      { model: 'props/haven_fountain',     fallback: null },
     // Home-grown AAA OSRS Wilderness ruins & props (tools/blender/rs_wilderness_models.py)
     'props/wild-ruin-tower':     { model: 'props/wild_ruin_tower',    fallback: 'props/lookout-ruin' },
     'props/wild-bone-altar':     { model: 'props/wild_bone_altar',    fallback: 'props/shrine' },
@@ -15098,8 +15112,94 @@
     }
   };
 
+  // Curated Haven Crossing & hub town plaza props (bank booth, market stall,
+  // smithy forge, slayer post, quest board, sandstone fountain). Each slot is
+  // clearance-checked against existing world props and grounded at the
+  // cobble/terrain surface (models are authored grounded at y=0 / z=0).
+  function collectHavenHubProps(world, scene3d) {
+    if (!world || world.isDungeon) return [];
+    const existing = world.props || [];
+    const placed = [];
+
+    function isClear(x, y, minR) {
+      const r2 = minR * minR;
+      for (let i = 0; i < existing.length; i++) {
+        const ep = existing[i];
+        if (!ep || ep.fireOnly) continue;
+        const dx = ep.x - x, dy = ep.y - y;
+        if (dx * dx + dy * dy < r2) return false;
+      }
+      for (let i = 0; i < placed.length; i++) {
+        const pp = placed[i];
+        const dx = pp.x - x, dy = pp.y - y;
+        if (dx * dx + dy * dy < r2) return false;
+      }
+      return true;
+    }
+
+    function tryPlace(key, x, y, rot, scale, fixedY, minR) {
+      if (!isClear(x, y, minR || 64)) return false;
+      const entry = { key: key, x: x, y: y, rot: rot, scale: scale };
+      if (fixedY !== undefined) entry.fixedY = fixedY;
+      placed.push(entry);
+      return true;
+    }
+
+    // 1. Haven Crossing / Wayfarer's Rest hub clearing around RS.SPAWN
+    const sp = RS.SPAWN || { x: 11900, y: 8000 };
+    if (sp && typeof sp.x === 'number' && typeof sp.y === 'number') {
+      const cx = sp.x, cy = sp.y;
+      const havenRing = [
+        { key: 'props/haven-fountain',     dx: 0,    dy: -215, rot: 0,              scale: 0.92, r: 78 },
+        { key: 'props/haven-bank-booth',   dx: -215, dy: -115, rot: -Math.PI * 0.4, scale: 0.88, r: 78 },
+        { key: 'props/haven-market-stall', dx: 215,  dy: -115, rot: Math.PI * 0.4,  scale: 0.90, r: 74 },
+        { key: 'props/haven-smithy-forge', dx: -225, dy: 120,  rot: -Math.PI * 0.7, scale: 0.86, r: 78 },
+        { key: 'props/haven-slayer-post',  dx: 210,  dy: 120,  rot: Math.PI * 0.7,  scale: 0.92, r: 62 },
+        { key: 'props/haven-quest-board',  dx: -118, dy: -225, rot: -0.22,          scale: 0.92, r: 62 }
+      ];
+      for (let i = 0; i < havenRing.length; i++) {
+        const it = havenRing[i];
+        tryPlace(it.key, cx + it.dx, cy + it.dy, it.rot, it.scale, undefined, it.r);
+      }
+    }
+
+    // 2. Major hub town plazas (world.townLayouts)
+    const towns = world.townLayouts || [];
+    for (let ti = 0; ti < towns.length; ti++) {
+      const layout = towns[ti];
+      const v = layout && layout.v;
+      if (!v) continue;
+      const vx = v.x, vy = v.y;
+      const pav = layout.paving || { halfX: 250, halfY: 200 };
+      const cobY = scene3d.meshHeightRaw(vx, vy) + (layout.paving ? 2.7 : 0);
+      const hx = Math.min(pav.halfX || 260, 360);
+      const hy = Math.min(pav.halfY || 210, 290);
+
+      if (!v.fountain) {
+        tryPlace('props/haven-fountain', vx, vy, 0, 0.85, cobY, 72);
+      }
+
+      const slots = [
+        { key: 'props/haven-bank-booth',   dx: -hx * 0.62, dy: -hy * 0.52, rot: -Math.PI * 0.35, scale: 0.82, r: 72 },
+        { key: 'props/haven-quest-board',  dx: -hx * 0.32, dy: -hy * 0.72, rot: 0,               scale: 0.86, r: 58 },
+        { key: 'props/haven-market-stall', dx:  hx * 0.58, dy: -hy * 0.45, rot:  Math.PI * 0.45, scale: 0.84, r: 68 },
+        { key: 'props/haven-smithy-forge', dx: -hx * 0.60, dy:  hy * 0.52, rot: -Math.PI * 0.72, scale: 0.80, r: 72 },
+        { key: 'props/haven-slayer-post',  dx:  hx * 0.52, dy:  hy * 0.58, rot:  Math.PI * 0.75, scale: 0.86, r: 58 }
+      ];
+      for (let si = 0; si < slots.length; si++) {
+        const sl = slots[si];
+        if (!tryPlace(sl.key, vx + sl.dx, vy + sl.dy, sl.rot, sl.scale, cobY, sl.r)) {
+          tryPlace(sl.key, vx + sl.dx * 0.72, vy + sl.dy * 0.72, sl.rot, sl.scale, cobY, sl.r - 8);
+        }
+      }
+    }
+    return placed;
+  }
+
   Scene3D.prototype._buildPropChunks = function (world) {
-    const props = world.props || [];
+    const baseProps = world.props || [];
+    const havenProps = collectHavenHubProps(world, this);
+    const props = havenProps.length ? baseProps.concat(havenProps) : baseProps;
     this._treeEntries = [];
     this._treeChunks = {};
     this._faded.length = 0;

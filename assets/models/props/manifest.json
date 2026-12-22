@@ -1,7 +1,7 @@
 {
   "generator": "tools/blender/rs_prop_models.py",
   "outRoot": "assets/models/props",
-  "ok": 32,
+  "ok": 38,
   "models": [
     {
       "name": "props/wood_fence",
@@ -1610,6 +1610,282 @@
         "bbox_center": [
           -1.76,
           -0.38
+        ]
+      }
+    },
+    {
+      "name": "props/haven_bank_booth",
+      "file": "haven_bank_booth.glb",
+      "src": "tools/blender/rs_haven_props.py",
+      "dst": "assets/models/props/haven_bank_booth.glb",
+      "bytes": 237140,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 5043,
+      "tris": 5634,
+      "bounds": {
+        "min": [
+          -92.3,
+          0,
+          -55
+        ],
+        "max": [
+          89,
+          150.5,
+          55
+        ]
+      },
+      "authored": {
+        "min": [
+          -92.3,
+          0.0,
+          -55.0
+        ],
+        "max": [
+          89.0,
+          150.5,
+          55.0
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "haven_hub_prop",
+        "bbox_center": [
+          -1.64,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "props/haven_market_stall",
+      "file": "haven_market_stall.glb",
+      "src": "tools/blender/rs_haven_props.py",
+      "dst": "assets/models/props/haven_market_stall.glb",
+      "bytes": 196584,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 4240,
+      "tris": 4220,
+      "bounds": {
+        "min": [
+          -79.3,
+          0,
+          -48.6
+        ],
+        "max": [
+          87.5,
+          137.8,
+          71.1
+        ]
+      },
+      "authored": {
+        "min": [
+          -79.3,
+          0.0,
+          -48.6
+        ],
+        "max": [
+          87.5,
+          137.8,
+          71.1
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "haven_hub_prop",
+        "bbox_center": [
+          4.1,
+          11.26
+        ]
+      }
+    },
+    {
+      "name": "props/haven_smithy_forge",
+      "file": "haven_smithy_forge.glb",
+      "src": "tools/blender/rs_haven_props.py",
+      "dst": "assets/models/props/haven_smithy_forge.glb",
+      "bytes": 156788,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 3343,
+      "tris": 3572,
+      "bounds": {
+        "min": [
+          -91.8,
+          0,
+          -60
+        ],
+        "max": [
+          99,
+          192.3,
+          61.5
+        ]
+      },
+      "authored": {
+        "min": [
+          -91.8,
+          0.0,
+          -60.0
+        ],
+        "max": [
+          99.0,
+          192.3,
+          61.5
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "haven_hub_prop",
+        "bbox_center": [
+          3.58,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "props/haven_slayer_post",
+      "file": "haven_slayer_post.glb",
+      "src": "tools/blender/rs_haven_props.py",
+      "dst": "assets/models/props/haven_slayer_post.glb",
+      "bytes": 117588,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 2508,
+      "tris": 2606,
+      "bounds": {
+        "min": [
+          -61,
+          0,
+          -28
+        ],
+        "max": [
+          65.8,
+          171.3,
+          28.3
+        ]
+      },
+      "authored": {
+        "min": [
+          -61.0,
+          0.0,
+          -28.0
+        ],
+        "max": [
+          65.8,
+          171.3,
+          28.3
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "haven_hub_prop",
+        "bbox_center": [
+          2.38,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "props/haven_quest_board",
+      "file": "haven_quest_board.glb",
+      "src": "tools/blender/rs_haven_props.py",
+      "dst": "assets/models/props/haven_quest_board.glb",
+      "bytes": 109816,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 2372,
+      "tris": 2216,
+      "bounds": {
+        "min": [
+          -73,
+          0,
+          -39.8
+        ],
+        "max": [
+          73,
+          175.8,
+          39.8
+        ]
+      },
+      "authored": {
+        "min": [
+          -73.0,
+          0.0,
+          -39.8
+        ],
+        "max": [
+          73.0,
+          175.8,
+          39.8
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "haven_hub_prop",
+        "bbox_center": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "props/haven_fountain",
+      "file": "haven_fountain.glb",
+      "src": "tools/blender/rs_haven_props.py",
+      "dst": "assets/models/props/haven_fountain.glb",
+      "bytes": 128536,
+      "rigged": false,
+      "homegrown": true,
+      "keepOrigin": true,
+      "vertices": 2677,
+      "tris": 3308,
+      "bounds": {
+        "min": [
+          -86,
+          0,
+          -86
+        ],
+        "max": [
+          86,
+          184.9,
+          86
+        ]
+      },
+      "authored": {
+        "min": [
+          -86.0,
+          0.0,
+          -86.0
+        ],
+        "max": [
+          86.0,
+          184.9,
+          86.0
+        ]
+      },
+      "origin": null,
+      "texture": "assets/models/props/props_atlas.png",
+      "normalMap": "assets/models/props/props_normal.png",
+      "meta": {
+        "kind": "haven_hub_prop",
+        "bbox_center": [
+          0.0,
+          0.0
         ]
       }
     }
