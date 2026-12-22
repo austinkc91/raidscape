@@ -280,6 +280,7 @@
     'js/pause.js',
     'js/settings.js',
     'js/home.js',
+    'js/worldlife.js',
     'js/front.js',
     'js/main.js',
     UPDATE_SRC,

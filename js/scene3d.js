@@ -17465,6 +17465,28 @@
   // Bounded dynamic point-light pool: picks the highest-priority nearby fires,
   // landmarks, portals, lairs, spell impacts and transient flash lights and
   // assigns them to the pooled lights. Unused slots idle at intensity 0.
+  Scene3D.prototype._applyEnvironment = function (mode, opts, time) {
+    if (mode !== 'raid' || !this.scene || (this.world && this.world.isDungeon)) return;
+    if (!RS.WorldLife || !RS.WorldLife.getEnvironment) return;
+    const env = RS.WorldLife.getEnvironment();
+    if (!env) return;
+    if (this.scene.background && this.scene.background.setHex) this.scene.background.setHex(env.skyHex);
+    if (this.scene.fog) {
+      if (this.scene.fog.color && this.scene.fog.color.setHex) this.scene.fog.color.setHex(env.fogHex);
+      this.scene.fog.near = env.fogNear;
+      this.scene.fog.far = env.fogFar;
+    }
+    if (this.hemi) {
+      this.hemi.color.setHex(env.hemiSkyHex);
+      this.hemi.groundColor.setHex(env.hemiGroundHex);
+      this.hemi.intensity = env.hemiIntensity;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(env.dirHex);
+      this.dirLight.intensity = env.dirIntensity;
+    }
+  };
+
   Scene3D.prototype._updateLights = function (mode, opts, time) {
     const lights = this._pointLights;
     if (!lights || !lights.length) return;
@@ -17479,8 +17501,10 @@
     const indoor = !!(this.world && this.world.isDungeon);
     const world = this.world;
 
+    const nightBoost = (!indoor && mode === 'raid' && RS.WorldLife && RS.WorldLife.getEnvironment)
+      ? (RS.WorldLife.getEnvironment().lightBoost || 1) : 1;
     function add(x, wy, y, colorHex, intensity, dist, boost) {
-      pushLightCandidate(cands, pool, focusX, focusY, x, wy, y, colorHex, intensity, dist, boost);
+      pushLightCandidate(cands, pool, focusX, focusY, x, wy, y, colorHex, intensity * nightBoost, dist, boost);
     }
 
     // Warm fires: campfires, braziers and landmark pyres.
@@ -18613,6 +18637,7 @@
 
     const mode = opts.mode || 'raid';
     this._updateTreeFade(mode === 'raid' ? opts.player : null);
+    this._applyEnvironment(mode, opts, time);
     this._updateLights(mode, opts, time);
     this._updateTraps(time);
     if (mode === 'title') {

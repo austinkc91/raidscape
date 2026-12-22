@@ -117,6 +117,8 @@
       explored: {},
       discoveries: {},
       unlockedWaystones: {},
+      unlockedSpawns: {},
+      unlockedShrines: {},
       onboarding: freshOnboarding(),
       stash: cloneStarter(),
       loadout: starterLoadout(),
@@ -503,6 +505,21 @@
       }
     }
 
+    const usp = raw.unlockedSpawns && typeof raw.unlockedSpawns === 'object' && !Array.isArray(raw.unlockedSpawns) ? raw.unlockedSpawns : null;
+    if (usp) {
+      const ukeys = Object.keys(usp);
+      for (let i = 0; i < ukeys.length; i++) {
+        if (typeof ukeys[i] === 'string' && ukeys[i].length > 0 && ukeys[i].length < 48 && usp[ukeys[i]]) out.unlockedSpawns[ukeys[i]] = true;
+      }
+    }
+    const ush = raw.unlockedShrines && typeof raw.unlockedShrines === 'object' && !Array.isArray(raw.unlockedShrines) ? raw.unlockedShrines : null;
+    if (ush) {
+      const skeys = Object.keys(ush);
+      for (let i = 0; i < skeys.length; i++) {
+        if (typeof skeys[i] === 'string' && skeys[i].length > 0 && skeys[i].length < 48 && ush[skeys[i]]) out.unlockedShrines[skeys[i]] = true;
+      }
+    }
+
     // Explored map (fog of war) remembered across raids, keyed by region id.
     // Each value is a packed bitmask string; junk / oversized entries are
     // dropped so bad or old saves never break.
@@ -655,6 +672,32 @@
     let n = 0;
     for (const k in data.discoveries) if (data.discoveries[k]) n++;
     return n;
+  }
+
+  function unlockSpawn(id) {
+    if (typeof id !== 'string' || !id || id.length >= 48) return false;
+    if (data.unlockedSpawns && data.unlockedSpawns[id]) return false;
+    if (!data.unlockedSpawns) data.unlockedSpawns = {};
+    data.unlockedSpawns[id] = true;
+    save();
+    return true;
+  }
+
+  function isSpawnUnlocked(id) {
+    return !!(data.unlockedSpawns && data.unlockedSpawns[id]);
+  }
+
+  function unlockShrine(id) {
+    if (typeof id !== 'string' || !id || id.length >= 48) return false;
+    if (data.unlockedShrines && data.unlockedShrines[id]) return false;
+    if (!data.unlockedShrines) data.unlockedShrines = {};
+    data.unlockedShrines[id] = true;
+    save();
+    return true;
+  }
+
+  function isShrineUnlocked(id) {
+    return !!(data.unlockedShrines && data.unlockedShrines[id]);
   }
 
   function getDiscoveries() {
@@ -1038,6 +1081,10 @@
     unlockWaystone,
     isWaystoneUnlocked,
     getUnlockedWaystones,
+    unlockSpawn,
+    isSpawnUnlocked,
+    unlockShrine,
+    isShrineUnlocked,
     getExplored,
     setExplored,
     isOnboardingComplete,

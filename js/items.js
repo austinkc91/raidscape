@@ -373,6 +373,21 @@
       value: 260, weight: 0.5, maxStack: 3, heal: 110, restoreMana: 90, restorePrayer: 70,
       desc: 'Masterwork Torstol elixir. Restores 110 hitpoints, 90 mana and 70 prayer at once.',
     },
+    tele_haven: {
+      id: 'tele_haven', name: 'Haven Teleport Tab', cat: 'consumable', rarity: 'uncommon', icon: 'scroll',
+      value: 145, weight: 0.2, maxStack: 5, teleport: 'tele_haven',
+      desc: 'Carved clay tablet bound to Haven. Break to teleport back to the safe clearing.',
+    },
+    tele_shrine: {
+      id: 'tele_shrine', name: 'Waystone Rune', cat: 'consumable', rarity: 'uncommon', icon: 'rune_storm',
+      value: 165, weight: 0.2, maxStack: 5, teleport: 'tele_shrine',
+      desc: 'Charged teleport rune attuned to your discovered Waystones across the realm.',
+    },
+    tele_gate: {
+      id: 'tele_gate', name: 'Gate Teleport Tab', cat: 'consumable', rarity: 'rare', icon: 'rune_void',
+      value: 340, weight: 0.2, maxStack: 3, teleport: 'tele_gate',
+      desc: 'Rare runic tablet that warps you close to the nearest open extraction gate.',
+    },
 
     // ---- gathering tools (tiered gear; best usable tool in stash/pack applies automatically)
     bronze_pickaxe: {

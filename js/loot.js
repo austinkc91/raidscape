@@ -772,7 +772,18 @@
     else if (tier === 3) rolls = 3 + (rng() < 0.55 ? 1 : 0);
     else rolls = 4 + (rng() < 0.6 ? 1 : 0);
     rolls += zoneRolls;
-    const items = rollFromTable(tier, rolls, rng, bonus);
+    const wlBonus = (RS.WorldLife && RS.WorldLife.getLootBonus) ? RS.WorldLife.getLootBonus(enemy) : null;
+    let effTier = tier;
+    if (wlBonus) {
+      if (wlBonus.extraRollChance > 0 && rng() < wlBonus.extraRollChance) rolls += 1;
+      if (wlBonus.extraRollChance >= 1.0) rolls += 1;
+      if (wlBonus.tierBump > 0 && rng() < wlBonus.tierBump) effTier = U.clamp(effTier + 1, 1, 4);
+    }
+    const items = rollFromTable(effTier, rolls, rng, bonus);
+    if (wlBonus && wlBonus.teleChance > 0 && rng() < wlBonus.teleChance) {
+      const tPick = rng() < 0.25 ? 'tele_gate' : (rng() < 0.55 ? 'tele_shrine' : 'tele_haven');
+      if (RS.ITEMS && RS.ITEMS[tPick]) mergeStack(items, tPick, 1);
+    }
     if (!items.length) items.push({ id: 'scrap_metal', count: 1 });
     return items;
   }
@@ -3361,6 +3372,28 @@
     return this.spawnKeyCache(cx, cy, name);
   };
 
+  LootSystem.prototype.spawnEventChest = function (x, y, name, tier) {
+    const t = U.clamp(tier || 3, 1, 4);
+    const items = rollFromTable(t, 4, Math.random, null);
+    const tPick = Math.random() < 0.45 ? 'tele_gate' : 'tele_shrine';
+    if (RS.ITEMS && RS.ITEMS[tPick]) mergeStack(items, tPick, 1);
+    if (RS.ITEMS && RS.ITEMS.soul_gem) mergeStack(items, 'soul_gem', 1);
+    const c = {
+      type: 'chest', name: name || 'Starfall Chest', icon: 'chest',
+      x: x, y: y, w: 36, h: 36, r: 22, solid: false,
+      seed: (Math.floor(Math.random() * 1e9)) >>> 0,
+      tier: t, state: 'closed', items: items,
+      searchTime: 0.7, searchT: 0, popT: 1,
+    };
+    ensureGlint(c);
+    this.containers.push(c);
+    if (RS.Render) {
+      RS.Render.spawnSparks(c.x, c.y - 6, 20, c.glintColor || '#ffd966');
+      RS.Render.spawnGlint(c.x, c.y - 16, c.glintColor || '#ffd966');
+    }
+    return c;
+  };
+
   LootSystem.prototype.onEnemyDeath = function (enemy) {
     if (!enemy || !enemy.dropLoot) return;
     let items = enemy.dropLoot.items;
@@ -3473,6 +3506,11 @@
     if (!def) return { ok: false, msg: 'Unknown item' };
     const p = this.player;
     if (!p.alive) return { ok: false, msg: 'Down' };
+    if (def.cat === 'consumable' && def.teleport && RS.WorldLife && RS.WorldLife.useTeleportTab) {
+      const res = RS.WorldLife.useTeleportTab(def.teleport);
+      if (res && res.ok) this._consumeFrom(where, index, st.id);
+      return res || { ok: false, msg: 'Cannot teleport' };
+    }
     if (def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina)) {
       const needHp = !!(def.heal && p.hp < p.maxHp);
       const needMana = !!(def.restoreMana && p.mana < p.manaMax);
@@ -3530,6 +3568,7 @@
     if (def.restoreMana && this.player.mana < this.player.manaMax) return true;
     if (def.restorePrayer && this.player.maxPrayer && this.player.prayer < this.player.maxPrayer) return true;
     if (def.restoreStamina && this.player.maxStamina && this.player.stamina < this.player.maxStamina) return true;
+    if (def.teleport && RS.WorldLife && !RS.WorldLife.isTeleporting()) return true;
     return false;
   };
 
