@@ -2105,21 +2105,31 @@
   Combat.prototype.spawnSplat = function (anchor, text, kind, crit) {
     if (!anchor) return;
     const used = [false, false, false, false];
-    let oldestLane = -1, oldestT = -1;
+    // Track the most faded (largest t) live splat on this anchor. On 5+ rapid
+    // hits within the number lifetime all four lanes are busy, so the newest
+    // hit replaces that splat in place: one number per lane, never hiding a
+    // fresher hit behind an older blob.
+    let oldestSlot = null, oldestLane = -1, oldestT = -1;
     for (let i = 0; i < this.splatPool.length; i++) {
       const s = this.splatPool[i];
       if (s.active && s.anchor === anchor) {
         const ln = s.lane | 0;
         if (ln >= 0 && ln < 4) used[ln] = true;
-        if (s.t > oldestT) { oldestT = s.t; oldestLane = ln; }
+        // Largest t = longest-lived = closest to expiry: the right one to replace.
+        if (s.t > oldestT) { oldestT = s.t; oldestSlot = s; oldestLane = ln; }
       }
     }
     let lane = -1;
     for (let l = 0; l < 4; l++) { if (!used[l]) { lane = l; break; } }
-    if (lane < 0) lane = oldestLane >= 0 && oldestLane < 4 ? oldestLane : 0;
     let slot = null;
-    for (let i = 0; i < this.splatPool.length; i++) {
-      if (!this.splatPool[i].active) { slot = this.splatPool[i]; break; }
+    if (lane < 0 && oldestSlot) {
+      slot = oldestSlot;
+      lane = (oldestLane >= 0 && oldestLane < 4) ? oldestLane : 0;
+    }
+    if (!slot) {
+      for (let i = 0; i < this.splatPool.length; i++) {
+        if (!this.splatPool[i].active) { slot = this.splatPool[i]; break; }
+      }
     }
     if (!slot) {
       // Recycle the oldest active splat.
@@ -2274,8 +2284,11 @@
         ty = U.clamp(ty, minY, maxY);
         if (!moved) break;
       }
-      const dxScreen = tx - sx;
-      const dyScreen = ty - sy;
+      // Total screen-px offset from the anchor's screen position. sx/sy already
+      // include the lane offset, so measuring from the bare anchor position
+      // keeps opposite lanes (±38px) separated in the 2D fallback too.
+      const dxScreen = tx - (ox + ax * z);
+      const dyScreen = ty - (oy + anchor.y * z);
       // Record the drawn splat's screen rect so DOM overlays (XP popups) can
       // avoid landing on top of combat damage numbers.
       this._splatRects.push({ l: tx - 23, t: ty - 23, r: tx + 23, b: ty + 23 });
@@ -2289,7 +2302,7 @@
       } else {
         ctx.translate(ax, anchor.y);
         ctx.scale(cs, cs);          // drawing units below are screen px
-        ctx.translate(dxScreen, ayScreen + dyScreen);
+        ctx.translate(dxScreen, dyScreen);
         ctx.scale(scale, scale);
       }
 
