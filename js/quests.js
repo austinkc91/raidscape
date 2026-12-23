@@ -723,13 +723,50 @@
     const ptsEarned = Math.max(1, Math.round(t.points * (1 + (sStats.pointBonus || 0)) * streakBonus));
     const xpEarned = Math.round(t.bonusXp * focusMul);
 
-    sl.points = (sl.points || 0) + ptsEarned;
-    sl.completed = (sl.completed || 0) + 1;
-    sl.streak = (sl.streak || 0) + 1;
-    sl.task = null;
-    if (t.coins > 0) RS.Save.addCoins(t.coins, true);
-    if (RS.Skills && RS.Skills.addXp && xpEarned > 0) RS.Skills.addXp('slayer', xpEarned);
-    RS.Save.saveSlayer();
+    // Transactional durable commit (Save.tx*): the whole credit — points,
+    // completions, streak, task clear, coin grant and Slayer XP (with its
+    // level-up feedback via Skills.txDefer) — commits as one storage write.
+    // On quota failure or throw, txAbort restores the exact pre-claim profile
+    // so a retry after storage recovery grants the reward exactly once and no
+    // success feedback leaks on failure.
+    RS.Save.txBegin();
+    try {
+      // Verify every delivery actually landed in the live profile: a silent
+      // or partial credit (e.g. a stubbed/failed addCoins) must roll the whole
+      // transaction back instead of committing an empty reward.
+      const coinsBefore = t.coins > 0 ? RS.Save.coins() : 0;
+      const xpBefore = (RS.Skills && RS.Skills.xp && xpEarned > 0) ? RS.Skills.xp('slayer') : 0;
+      sl.points = (sl.points || 0) + ptsEarned;
+      sl.completed = (sl.completed || 0) + 1;
+      sl.streak = (sl.streak || 0) + 1;
+      sl.task = null;
+      if (t.coins > 0) {
+        RS.Save.addCoins(t.coins, true);
+        if (RS.Save.coins() - coinsBefore !== t.coins) throw new Error('coin credit mismatch');
+      }
+      if (RS.Skills && RS.Skills.addXp && xpEarned > 0) {
+        // Exact expected credit: claims happen at the hub where the raid XP
+        // multiplier is reset to 1, so the only live scaler is the diary perk
+        // (getDiaryPerks evaluates on a cold cache read). addXp caps at max
+        // level and stores 0.1 granularity, so compute the exact expected XP
+        // delta and require it — a silent no-op or partial (short) credit
+        // rolls the whole claim back instead of committing a reduced reward.
+        const dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+        const mult = 1 + ((dp && dp.xpMul) || 0);
+        const cap = RS.Skills.xpForLevel ? RS.Skills.xpForLevel(99) : Infinity;
+        const expectedXp = Math.round(Math.min(cap, xpBefore + xpEarned * mult) * 10) / 10;
+        RS.Skills.addXp('slayer', xpEarned);
+        const actualXp = RS.Skills.xp('slayer');
+        if (Math.abs((actualXp - xpBefore) - (expectedXp - xpBefore)) > 1e-6) throw new Error('xp credit mismatch');
+      }
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Reward delivery failed — task not claimed. Try again.' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Reward delivery failed — task not claimed. Try again.' };
+    }
     return { ok: true, points: ptsEarned, xp: xpEarned, coins: t.coins || 0, streak: sl.streak, streakBonus: streakBonus > 1 };
   }
 
@@ -785,17 +822,49 @@
     if (entry.unlock && sl.unlocks && sl.unlocks[entry.unlock]) return { ok: false, msg: 'Already unlocked' };
     if ((sl.points || 0) < entry.cost) return { ok: false, msg: 'Need ' + entry.cost + ' Slayer Points' };
 
-    sl.points -= entry.cost;
-    if (entry.unlock) {
-      if (!sl.unlocks) sl.unlocks = {};
-      sl.unlocks[entry.unlock] = true;
+    // Transactional durable commit (Save.tx*): the exact points debit, unlock
+    // flag and item/coin delivery commit as one storage write. On quota
+    // failure or throw, txAbort restores the exact pre-purchase profile, so a
+    // retry grants the purchase exactly once with no partial debit/credit.
+    RS.Save.txBegin();
+    try {
+      // Verify every delivery actually landed: silent/partial item or coin
+      // credit must roll back the whole purchase, not commit a silent no-op.
+      const deliver = {};
+      if (entry.item) deliver[entry.item.id] = (deliver[entry.item.id] || 0) + (entry.item.count || 1);
+      if (Array.isArray(entry.items)) {
+        for (let i = 0; i < entry.items.length; i++) {
+          const x = entry.items[i];
+          deliver[x.id] = (deliver[x.id] || 0) + (x.count || 1);
+        }
+      }
+      const itemBefore = {};
+      for (const id in deliver) itemBefore[id] = RS.Save.stashCount(id);
+      const coinsBefore = entry.coins ? RS.Save.coins() : 0;
+      sl.points -= entry.cost;
+      if (entry.unlock) {
+        if (!sl.unlocks) sl.unlocks = {};
+        sl.unlocks[entry.unlock] = true;
+      }
+      if (entry.item) RS.Save.addToStash([{ id: entry.item.id, count: entry.item.count || 1 }], true);
+      if (Array.isArray(entry.items)) {
+        RS.Save.addToStash(entry.items.map(function (x) { return { id: x.id, count: x.count || 1 }; }), true);
+      }
+      if (entry.coins) {
+        RS.Save.addCoins(entry.coins, true);
+        if (RS.Save.coins() - coinsBefore !== entry.coins) throw new Error('coin credit mismatch');
+      }
+      for (const id in deliver) {
+        if (RS.Save.stashCount(id) - itemBefore[id] !== deliver[id]) throw new Error('item credit mismatch');
+      }
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Purchase failed — no points spent. Try again.' };
     }
-    if (entry.item) RS.Save.addToStash([{ id: entry.item.id, count: entry.item.count || 1 }], true);
-    if (Array.isArray(entry.items)) {
-      RS.Save.addToStash(entry.items.map(function (x) { return { id: x.id, count: x.count || 1 }; }), true);
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Purchase failed — no points spent. Try again.' };
     }
-    if (entry.coins) RS.Save.addCoins(entry.coins, true);
-    RS.Save.saveSlayer();
     return { ok: true, entry: entry };
   }
 
