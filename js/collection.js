@@ -349,7 +349,7 @@
     };
   }
 
-  function evaluateDiaries(notify) {
+  function evaluateDiaries(notify, skipSave) {
     const snap = buildDiarySnapshot();
     const perks = {
       moveMul: 0, gatherYieldMul: 0, maxHpMul: 0, xpMul: 0,
@@ -373,13 +373,23 @@
         }
         const isClaimed = !!snap.claimed[key] || allDone;
         if (allDone && !snap.claimed[key] && RS.Save && RS.Save.setDiaryClaimed) {
-          RS.Save.setDiaryClaimed(key);
+          // Inside a Grand Exchange transaction the claim must not trigger its
+          // own write — the transaction's single commit persists it. Outside a
+          // transaction behavior is unchanged (explicit skipSave, immediate).
+          const txSave = !skipSave && RS.Save.txOpen && RS.Save.txOpen();
+          RS.Save.setDiaryClaimed(key, skipSave || txSave);
           if (notify) {
-            showToast(
-              'DIARY COMPLETE',
-              diary.name + ' (' + tierObj.label + ') — ' + tierObj.perkLabel,
-              diary.color || '#ffcf40'
-            );
+            const toast = function () {
+              showToast(
+                'DIARY COMPLETE',
+                diary.name + ' (' + tierObj.label + ') — ' + tierObj.perkLabel,
+                diary.color || '#ffcf40'
+              );
+            };
+            // Deferred feedback: queued until an open transaction commits for
+            // real; runs immediately outside transactions; dropped on abort.
+            if (RS.Save.txDefer) RS.Save.txDefer(toast);
+            else toast();
           }
         }
         if (isClaimed) {
@@ -522,36 +532,169 @@
     };
   }
 
+  // Grand Exchange quantities must be exact finite positive integers; anything
+  // else (fractions, NaN, Infinity, negatives, non-numbers) is rejected, never
+  // coerced or floored — a trade only happens at the stated quantity.
+  function tradeQty(qty) {
+    if (typeof qty !== 'number' || !isFinite(qty) || qty < 1 || Math.floor(qty) !== qty) return null;
+    return qty;
+  }
+
+  // ---- Grand Exchange trade transaction helpers --------------------------
+  // A trade is one atomic unit built on the shipped durable Save API: txBegin
+  // snapshots the whole profile and every incidental save (cold market tick,
+  // diary claims) is deferred while the transaction is open, txCommit performs
+  // the single real write and returns its actual success, and txAbort restores
+  // the exact pre-trade profile. Nothing is monkeypatched and an aborted trade
+  // is never persisted.
+  function geTradeData() {
+    return typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data;
+  }
+
+  // Capture the stash identity state BEFORE anything side-effectful (quotes,
+  // cold market ticks, diary preflight) or txBegin runs: the exact array
+  // instance, the retained entry refs and the original counts. Save.txAbort
+  // swaps in a deep clone, so re-attaching these on abort is the only way to
+  // keep outside references to the stash valid even for pure no-op rejections
+  // whose body never registered a mutation. Returns null when the stash is
+  // not a real array (malformed state — nothing to re-attach).
+  function geCaptureStash() {
+    const stash = geTradeData().stash;
+    if (!Array.isArray(stash)) return null;
+    const refs = stash.slice();
+    const counts = refs.map(function (e) { return e && typeof e.count === 'number' ? e.count : 0; });
+    return [stash, refs, counts];
+  }
+
+  function geRunTransaction(body) {
+    // Fail closed when the durable transaction API is unavailable: no
+    // mutation, no trade, no feedback.
+    if (!RS.Save || !RS.Save.txOpen || !RS.Save.txBegin || !RS.Save.txCommit || !RS.Save.txAbort) {
+      return { ok: false, msg: 'Bank unavailable — trade not possible' };
+    }
+    // Identity state captured before any side-effectful call.
+    const pre = geCaptureStash();
+    // Never nest: an already-open transaction owns persistence. Reject without
+    // writes, mutation or feedback and leave the outer owner's depth/state
+    // untouched — no false success riding on the parent's durability.
+    if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
+    const perksBefore = cachedPerks;
+    let keep = null; // [stash, refs, counts] registered by the trade body
+    RS.Save.txBegin();
+    let result = null;
+    try {
+      result = body(function (stash, refs, counts) { keep = [stash, refs, counts]; });
+    } catch (err) {
+      result = { ok: false, msg: 'Trade failed — Bank restored' };
+    }
+    const done = !!(result && result.ok);
+    const committed = done ? RS.Save.txCommit() : false;
+    if (!committed) {
+      // Rejected or real write failure: roll the in-memory profile back to the
+      // exact pre-trade state. txAbort swaps in a deep clone, so re-attach the
+      // retained original stash array/entries/order/counts on top of it —
+      // body-registered state when present, otherwise the pre-captured state
+      // (covers preflight no-ops that returned before any mutation was
+      // registered). No write happens here, so nothing about the aborted
+      // attempt persists.
+      RS.Save.txAbort();
+      const rb = keep || pre;
+      if (rb) geRollbackStash(RS.Save.data, rb[0], rb[1], rb[2]);
+      // Perk cache belongs to the rolled-back profile; recompute lazily.
+      cachedPerks = perksBefore;
+      if (done) return { ok: false, msg: 'Storage full — trade not saved, Bank restored' };
+      return result;
+    }
+    return result;
+  }
+
+  // Exact rollback: same stash array instance, same entry objects, same order
+  // and counts as before the trade attempt (entry counts may have been mutated
+  // in place by the removal/credit, so they are restored from the snapshot).
+  function geRollbackStash(data, stash, refs, counts) {
+    data.stash = stash;
+    stash.length = 0;
+    for (let i = 0; i < refs.length; i++) {
+      refs[i].count = counts[i];
+      stash.push(refs[i]);
+    }
+  }
+
   function buyItem(itemId, qty) {
-    const n = Math.max(1, Math.floor(qty || 1));
-    const q = getMarketQuote(itemId);
-    if (!q || !RS.Save) return { ok: false, msg: 'Item unavailable' };
-    const totalCost = q.buyPrice * n;
-    const coins = RS.Save.stashCount('coins');
-    if (coins < totalCost) return { ok: false, msg: 'Need ' + fmtGp(totalCost) + ' (have ' + fmtGp(coins) + ')' };
-    RS.Save.removeFromStash('coins', totalCost);
-    RS.Save.addToStash([{ id: q.baseId, count: n }]);
-    const mk = RS.Save.getMarket();
-    mk.trades = (mk.trades || 0) + 1;
-    RS.Save.save();
-    evaluateDiaries(true);
-    return { ok: true, msg: 'Bought ' + n + '× ' + q.def.name + ' for ' + fmtGp(totalCost), cost: totalCost };
+    const n = tradeQty(qty);
+    if (n === null) return { ok: false, msg: 'Enter a valid quantity' };
+    if (!RS.Save) return { ok: false, msg: 'Item unavailable' };
+    return geRunTransaction(function (keep) {
+      const q = getMarketQuote(itemId);
+      if (!q) return { ok: false, msg: 'Item unavailable' };
+      const totalCost = q.buyPrice * n;
+      const coins = RS.Save.stashCount('coins');
+      if (coins < totalCost) return { ok: false, msg: 'Need ' + fmtGp(totalCost) + ' (have ' + fmtGp(coins) + ')' };
+      const sd = geTradeData();
+      const stash = sd.stash;
+      const refs = stash.slice();
+      const counts = refs.map(function (e) { return e.count; });
+      // Register exact-rollback state before any mutation; the transaction
+      // wrapper aborts (profile + stash identity) on any failed step.
+      keep(stash, refs, counts);
+      const mk = RS.Save.getMarket();
+      const goodsBefore = RS.Save.stashCount(q.baseId);
+      // Only credit goods once the coin debit actually succeeded.
+      if (!RS.Save.removeFromStash('coins', totalCost)) return { ok: false, msg: 'Coin payment failed' };
+      // Mutations stay in memory until the transaction's single commit, so
+      // goods + trade counter + any diary claim persist as one unit.
+      RS.Save.addToStash([{ id: q.baseId, count: n }], true);
+      // addToStash is void by design — verify the credit really landed;
+      // otherwise the transaction aborts instead of reporting false success.
+      if (RS.Save.stashCount(q.baseId) !== goodsBefore + n) {
+        return { ok: false, msg: 'Bank credit failed — trade reversed' };
+      }
+      mk.trades = (mk.trades || 0) + 1;
+      try {
+        // Claims save nothing of their own; the toast is deferred to commit.
+        evaluateDiaries(true, true);
+      } catch (eDiary) {
+        // Diary evaluation is a bonus; never fail a completed trade on it.
+      }
+      return { ok: true, msg: 'Bought ' + n + '× ' + q.def.name + ' for ' + fmtGp(totalCost), cost: totalCost };
+    });
   }
 
   function sellItem(itemId, qty) {
-    const q = getMarketQuote(itemId);
-    if (!q || !RS.Save) return { ok: false, msg: 'Cannot sell item' };
-    const have = RS.Save.stashCount(itemId);
-    if (have <= 0) return { ok: false, msg: 'None in Bank' };
-    const n = Math.max(1, Math.min(have, Math.floor(qty || 1)));
-    const totalGain = q.sellPrice * n;
-    RS.Save.removeFromStash(itemId, n);
-    RS.Save.addToStash([{ id: 'coins', count: totalGain }]);
-    const mk = RS.Save.getMarket();
-    mk.trades = (mk.trades || 0) + 1;
-    RS.Save.save();
-    evaluateDiaries(true);
-    return { ok: true, msg: 'Sold ' + n + '× ' + q.def.name + ' for ' + fmtGp(totalGain), gain: totalGain };
+    const n = tradeQty(qty);
+    if (n === null) return { ok: false, msg: 'Enter a valid quantity' };
+    if (!RS.Save) return { ok: false, msg: 'Cannot sell item' };
+    return geRunTransaction(function (keep) {
+      const q = getMarketQuote(itemId);
+      if (!q) return { ok: false, msg: 'Cannot sell item' };
+      // Equipped/loadout copies are reserved: only spares may be sold.
+      const spare = RS.Save.spareCount(itemId);
+      if (spare <= 0) return { ok: false, msg: 'None sellable in Bank (equipped gear is reserved)' };
+      const take = Math.min(spare, n);
+      const totalGain = q.sellPrice * take;
+      const sd = geTradeData();
+      const stash = sd.stash;
+      const refs = stash.slice();
+      const counts = refs.map(function (e) { return e.count; });
+      // Register exact-rollback state before any mutation (see buyItem).
+      keep(stash, refs, counts);
+      const mk = RS.Save.getMarket();
+      const coinsBefore = RS.Save.stashCount('coins');
+      // Never credit proceeds unless the removal actually happened.
+      if (!RS.Save.removeFromStash(itemId, take)) return { ok: false, msg: 'Could not remove item from Bank' };
+      // Mutations stay in memory; the transaction's single commit persists all.
+      RS.Save.addToStash([{ id: 'coins', count: totalGain }], true);
+      if (RS.Save.stashCount('coins') !== coinsBefore + totalGain) {
+        return { ok: false, msg: 'Bank credit failed — trade reversed' };
+      }
+      mk.trades = (mk.trades || 0) + 1;
+      try {
+        evaluateDiaries(true, true);
+      } catch (eDiary) {
+        // Diary evaluation is a bonus; never fail a completed trade on it.
+      }
+      return { ok: true, msg: 'Sold ' + take + '× ' + q.def.name + ' for ' + fmtGp(totalGain), gain: totalGain };
+    });
   }
 
   // =========================================================================
@@ -1410,18 +1553,21 @@
         const trendCls = q.pct > 0 ? 'up' : (q.pct < 0 ? 'down' : 'flat');
         const trendTxt = (q.pct > 0 ? '▲ +' : (q.pct < 0 ? '▼ ' : '━ ')) + q.pct + '%';
         const spCol = q.pct > 0 ? '#5fe0a0' : (q.pct < 0 ? '#ff7b8a' : '#d6c69c');
+        const spare = RS.Save && RS.Save.spareCount ? RS.Save.spareCount(st.id) : st.count;
+        const ownTxt = spare > 0 ? '×' + spare + (spare < st.count ? ' sellable' : '') : 'equipped';
+        const actsHtml = spare > 0
+          ? '<button type="button" class="mini-btn ge-btn" data-ge-sell="' + st.id + '" data-ge-qty="1">SELL 1</button>' +
+            (spare >= 5 ? '<button type="button" class="mini-btn ge-btn" data-ge-sell="' + st.id + '" data-ge-qty="5">×5</button>' : '') +
+            '<button type="button" class="mini-btn ge-btn all" data-ge-sell="' + st.id + '" data-ge-qty="' + spare + '">ALL</button>'
+          : '<span class="ge-own">Reserved — equipped</span>';
         rowsHtml += '<div class="ge-row">' +
           '<div class="ge-ico">' + ico + '</div>' +
           '<div class="ge-info">' +
-            '<div class="ge-name">' + q.def.name + ' <span class="ge-own">×' + st.count + '</span></div>' +
+            '<div class="ge-name">' + q.def.name + ' <span class="ge-own">' + ownTxt + '</span></div>' +
             '<div class="ge-sub"><span class="ge-price">' + fmtGp(q.sellPrice) + ' ea</span> <span class="ge-trend ' + trendCls + '">' + trendTxt + '</span></div>' +
           '</div>' +
           renderSparkline(q.history, spCol) +
-          '<div class="ge-acts">' +
-            '<button type="button" class="mini-btn ge-btn" data-ge-sell="' + st.id + '" data-ge-qty="1">SELL 1</button>' +
-            (st.count >= 5 ? '<button type="button" class="mini-btn ge-btn" data-ge-sell="' + st.id + '" data-ge-qty="5">×5</button>' : '') +
-            '<button type="button" class="mini-btn ge-btn all" data-ge-sell="' + st.id + '" data-ge-qty="' + st.count + '">ALL</button>' +
-          '</div>' +
+          '<div class="ge-acts">' + actsHtml + '</div>' +
         '</div>';
       }
       if (!shown) rowsHtml = '<div class="ge-empty">No matching items in Bank to sell.</div>';
