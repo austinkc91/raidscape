@@ -20122,6 +20122,21 @@
     // (the mesh height grid is ready from setWorld).
     if (this._propModelDirty && this.world) this._rebuildPropChunks();
     const cam = opts.cam || this._lastCam;
+    // 28k teleport-arrival readability: a safe teleport (or any same-frame
+    // world jump, e.g. a revive) relocates the hero hundreds of units while
+    // the 2D follow target would otherwise glide across the map, flying the
+    // 3D camera over rooftops and leaving the hero off-frame for ~a second.
+    // Walking never moves the hero this far in one frame, so snapping the
+    // follow target only on detected jumps keeps ordinary gliding, shake and
+    // occlusion cues untouched while every arrival reads on the hero.
+    if (cam && cam.snap && opts.player) {
+      const lp = this._lastHeroPos;
+      const hp = opts.player;
+      if (lp && (Math.abs(hp.x - lp.x) > 100 || Math.abs(hp.y - lp.y) > 100)) {
+        cam.snap(hp.x, hp.y);
+      }
+      this._lastHeroPos = { x: hp.x, y: hp.y };
+    }
     this.syncCamera(cam);
     this._updateChunkCulling();
     this._resetFx();
