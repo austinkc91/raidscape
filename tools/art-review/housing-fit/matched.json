@@ -1,0 +1,530 @@
+{
+  "cottage_ruined": {
+    "instances": 2,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422,
+      "y": 194.144663637859,
+      "ok": true,
+      "headY": 194.144663637859,
+      "feetY": 242.73555523791802
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 40857,
+    "baseline": {
+      "calls": 464,
+      "triangles": 9564236,
+      "memory": {
+        "geometries": 211,
+        "textures": 40
+      }
+    },
+    "candidate": {
+      "calls": 464,
+      "triangles": 9560128,
+      "memory": {
+        "geometries": 211,
+        "textures": 43
+      }
+    },
+    "beforeBounds": [
+      [
+        277.4341907154043,
+        553.275137256796
+      ],
+      [
+        52.77192227478016,
+        302.6555662915254
+      ]
+    ],
+    "afterBounds": [
+      [
+        281.01997024794355,
+        539.5725049788676
+      ],
+      [
+        32.40083193714733,
+        304.34550724778984
+      ]
+    ]
+  },
+  "cottage_thatch": {
+    "instances": 5,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422.0000000000028,
+      "y": 179.63503899095122,
+      "ok": true,
+      "headY": 179.63503899095122,
+      "feetY": 227.16977108160583
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 56555,
+    "baseline": {
+      "calls": 457,
+      "triangles": 7328342,
+      "memory": {
+        "geometries": 251,
+        "textures": 45
+      }
+    },
+    "candidate": {
+      "calls": 457,
+      "triangles": 7311110,
+      "memory": {
+        "geometries": 251,
+        "textures": 48
+      }
+    },
+    "beforeBounds": [
+      [
+        266.6747791677904,
+        577.3252208322131
+      ],
+      [
+        -133.7379972119908,
+        199.50367685429177
+      ]
+    ],
+    "afterBounds": [
+      [
+        263.40422446338465,
+        580.5957755366189
+      ],
+      [
+        -133.6287760249067,
+        199.30732056593507
+      ]
+    ]
+  },
+  "cottage_red": {
+    "instances": 4,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422.0000000000014,
+      "y": 179.63503899095087,
+      "ok": true,
+      "headY": 179.63503899095087,
+      "feetY": 227.16977108160552
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 77571,
+    "baseline": {
+      "calls": 449,
+      "triangles": 7259832,
+      "memory": {
+        "geometries": 260,
+        "textures": 45
+      }
+    },
+    "candidate": {
+      "calls": 861,
+      "triangles": 8579426,
+      "memory": {
+        "geometries": 270,
+        "textures": 169
+      }
+    },
+    "beforeBounds": [
+      [
+        98.5405709268925,
+        376.5951833633005
+      ],
+      [
+        -109.64655473822414,
+        259.58418986270647
+      ]
+    ],
+    "afterBounds": [
+      [
+        86.79560476656025,
+        374.4427629174007
+      ],
+      [
+        -131.52467259134053,
+        270.24975291425505
+      ]
+    ]
+  },
+  "cottage_slate": {
+    "instances": 9,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422,
+      "y": 179.63503899095053,
+      "ok": true,
+      "headY": 179.63503899095053,
+      "feetY": 227.16977108160577
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 54018,
+    "baseline": {
+      "calls": 996,
+      "triangles": 8675178,
+      "memory": {
+        "geometries": 339,
+        "textures": 169
+      }
+    },
+    "candidate": {
+      "calls": 1026,
+      "triangles": 8812250,
+      "memory": {
+        "geometries": 341,
+        "textures": 187
+      }
+    },
+    "beforeBounds": [
+      [
+        159.34865332440958,
+        462.46752622887135
+      ],
+      [
+        -126.01860971814097,
+        198.3443524594885
+      ]
+    ],
+    "afterBounds": [
+      [
+        160.1020868763646,
+        457.020320276041
+      ],
+      [
+        -126.21581745520659,
+        196.04621854157133
+      ]
+    ]
+  },
+  "library_hall": {
+    "instances": 1,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422,
+      "y": 179.63503899095184,
+      "ok": true,
+      "headY": 179.63503899095184,
+      "feetY": 227.16977108160648
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 150828,
+    "baseline": {
+      "calls": 983,
+      "triangles": 11372958,
+      "memory": {
+        "geometries": 358,
+        "textures": 232
+      }
+    },
+    "candidate": {
+      "calls": 983,
+      "triangles": 11317138,
+      "memory": {
+        "geometries": 358,
+        "textures": 235
+      }
+    },
+    "beforeBounds": [
+      [
+        53.68890679768938,
+        411.04323528491426
+      ],
+      [
+        -9.512792669837383,
+        416.60779962267407
+      ]
+    ],
+    "afterBounds": [
+      [
+        56.36003664843829,
+        408.11815788777386
+      ],
+      [
+        -24.06030253518946,
+        408.22671773120186
+      ]
+    ]
+  },
+  "chapel": {
+    "instances": 1,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422,
+      "y": 179.63503899095184,
+      "ok": true,
+      "headY": 179.63503899095184,
+      "feetY": 227.16977108160586
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 68291,
+    "baseline": {
+      "calls": 1033,
+      "triangles": 10013838,
+      "memory": {
+        "geometries": 374,
+        "textures": 232
+      }
+    },
+    "candidate": {
+      "calls": 1033,
+      "triangles": 9996022,
+      "memory": {
+        "geometries": 374,
+        "textures": 235
+      }
+    },
+    "beforeBounds": [
+      [
+        332.17685027430343,
+        775.6195188436322
+      ],
+      [
+        -919.7662211506931,
+        196.7170083448961
+      ]
+    ],
+    "afterBounds": [
+      [
+        352.5513056753387,
+        815.0743470494656
+      ],
+      [
+        -1104.244271351181,
+        192.8094606357435
+      ]
+    ]
+  },
+  "guardhouse": {
+    "instances": 5,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422,
+      "y": 179.6350389909517,
+      "ok": true,
+      "headY": 179.6350389909517,
+      "feetY": 227.16977108160626
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 60059,
+    "baseline": {
+      "calls": 1010,
+      "triangles": 11093990,
+      "memory": {
+        "geometries": 387,
+        "textures": 232
+      }
+    },
+    "candidate": {
+      "calls": 1010,
+      "triangles": 11080098,
+      "memory": {
+        "geometries": 387,
+        "textures": 235
+      }
+    },
+    "beforeBounds": [
+      [
+        174.0235445313744,
+        451.8509294090684
+      ],
+      [
+        -120.59443538167179,
+        188.84616859571852
+      ]
+    ],
+    "afterBounds": [
+      [
+        150.27258030812231,
+        452.16822506122804
+      ],
+      [
+        -142.10084871189042,
+        187.58323671287977
+      ]
+    ]
+  },
+  "wizard_tower": {
+    "instances": 1,
+    "checks": [
+      "id",
+      "drawCount",
+      "rendered",
+      "grid",
+      "mat",
+      "camera",
+      "proj",
+      "sun",
+      "environment",
+      "hero",
+      "zoom"
+    ],
+    "collisionSamples": 1681,
+    "draws": 1,
+    "hero": {
+      "x": 422,
+      "y": 179.6350389909512,
+      "ok": true,
+      "headY": 179.6350389909512,
+      "feetY": 227.16977108160583
+    },
+    "rawCanvasSize": [
+      844,
+      390
+    ],
+    "changedPixelsOver4": 38044,
+    "baseline": {
+      "calls": 1008,
+      "triangles": 11483324,
+      "memory": {
+        "geometries": 389,
+        "textures": 232
+      }
+    },
+    "candidate": {
+      "calls": 1008,
+      "triangles": 11423436,
+      "memory": {
+        "geometries": 389,
+        "textures": 235
+      }
+    },
+    "beforeBounds": [
+      [
+        364.9779875121791,
+        479.02201248782086
+      ],
+      [
+        -893.4262638297412,
+        159.48404656875107
+      ]
+    ],
+    "afterBounds": [
+      [
+        344.29031711689845,
+        499.70968288310155
+      ],
+      [
+        -896.0662084327068,
+        159.48404656875107
+      ]
+    ]
+  }
+}

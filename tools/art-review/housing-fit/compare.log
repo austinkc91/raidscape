@@ -1,0 +1,8 @@
+cottage_ruined 2 (844, 390) 40857 {'calls': 464, 'triangles': 9564236, 'memory': {'geometries': 211, 'textures': 40}} {'calls': 464, 'triangles': 9560128, 'memory': {'geometries': 211, 'textures': 43}}
+cottage_thatch 5 (844, 390) 56555 {'calls': 457, 'triangles': 7328342, 'memory': {'geometries': 251, 'textures': 45}} {'calls': 457, 'triangles': 7311110, 'memory': {'geometries': 251, 'textures': 48}}
+cottage_red 4 (844, 390) 77571 {'calls': 449, 'triangles': 7259832, 'memory': {'geometries': 260, 'textures': 45}} {'calls': 861, 'triangles': 8579426, 'memory': {'geometries': 270, 'textures': 169}}
+cottage_slate 9 (844, 390) 54018 {'calls': 996, 'triangles': 8675178, 'memory': {'geometries': 339, 'textures': 169}} {'calls': 1026, 'triangles': 8812250, 'memory': {'geometries': 341, 'textures': 187}}
+library_hall 1 (844, 390) 150828 {'calls': 983, 'triangles': 11372958, 'memory': {'geometries': 358, 'textures': 232}} {'calls': 983, 'triangles': 11317138, 'memory': {'geometries': 358, 'textures': 235}}
+chapel 1 (844, 390) 68291 {'calls': 1033, 'triangles': 10013838, 'memory': {'geometries': 374, 'textures': 232}} {'calls': 1033, 'triangles': 9996022, 'memory': {'geometries': 374, 'textures': 235}}
+guardhouse 5 (844, 390) 60059 {'calls': 1010, 'triangles': 11093990, 'memory': {'geometries': 387, 'textures': 232}} {'calls': 1010, 'triangles': 11080098, 'memory': {'geometries': 387, 'textures': 235}}
+wizard_tower 1 (844, 390) 38044 {'calls': 1008, 'triangles': 11483324, 'memory': {'geometries': 389, 'textures': 232}} {'calls': 1008, 'triangles': 11423436, 'memory': {'geometries': 389, 'textures': 235}}

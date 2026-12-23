@@ -1,0 +1,18 @@
+{
+  "cottage_ruined": {
+    "sha256": "14095ebf4fd5e3cfb107f13aa1dcf619a4092c321f3edb2b97ac461c0d96c172",
+    "totalFaces": 910,
+    "changedFaces": 464,
+    "changedVertices": 820,
+    "normalCosMin": 0.9992687702178955,
+    "allFacesIncludingTiltedStoneCosMin": 0.8839772343635559
+  },
+  "library_hall": {
+    "sha256": "a46b183d5dfc18f657ca62eead321ca3a2c1c14a937f534c028d90d67540b90e",
+    "totalFaces": 2536,
+    "changedFaces": 644,
+    "changedVertices": 1218,
+    "normalCosMin": 0.9999998211860657,
+    "allFacesIncludingTiltedStoneCosMin": 0.9999998211860657
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "cottage_ruined": {
+    "before": {
+      "faceCount": 910,
+      "minFaceArea": 4.8704213285964215,
+      "minEdge": 1.5739255412613118,
+      "maxNormalLengthError": 8.550027619236289e-08,
+      "invertedVertexNormalCount": 0,
+      "minCornerNormalDot": 0.852431991319133,
+      "zeroUVArea": 0,
+      "minShapeQuality": 0.012730461019950094,
+      "nearDegenerateFaces": 0,
+      "duplicateFaces": 0
+    },
+    "after": {
+      "faceCount": 910,
+      "minFaceArea": 4.8704213285964215,
+      "minEdge": 1.5739196724830289,
+      "maxNormalLengthError": 8.550027619236289e-08,
+      "invertedVertexNormalCount": 0,
+      "minCornerNormalDot": 0.852431991319133,
+      "zeroUVArea": 0,
+      "minShapeQuality": 0.014397213031149358,
+      "nearDegenerateFaces": 0,
+      "duplicateFaces": 0
+    },
+    "reversed": 0,
+    "maxNormalDriftDeg": 27.874080867812705,
+    "minAreaRatio": 0.23480735299413058,
+    "updatedNormals": [
+      264,
+      265,
+      266,
+      267,
+      268,
+      269,
+      270,
+      271,
+      272,
+      273,
+      274,
+      275,
+      276,
+      277,
+      278,
+      279,
+      280,
+      281,
+      282,
+      283,
+      284,
+      285,
+      286,
+      287
+    ],
+    "remainingMaxNormalDriftDeg": 2.1912360725405575,
+    "extremaAndIndexIdentical": true
+  },
+  "library_hall": {
+    "before": {
+      "faceCount": 2536,
+      "minFaceArea": 0.8563120725739282,
+      "minEdge": 0.9441757202148438,
+      "maxNormalLengthError": 7.817030089896093e-08,
+      "invertedVertexNormalCount": 0,
+      "minCornerNormalDot": 0.8964923731677212,
+      "zeroUVArea": 24,
+      "minShapeQuality": 0.012421800611889893,
+      "nearDegenerateFaces": 0,
+      "duplicateFaces": 172
+    },
+    "after": {
+      "faceCount": 2536,
+      "minFaceArea": 0.8563120725739282,
+      "minEdge": 0.9441757202148438,
+      "maxNormalLengthError": 7.817030089896093e-08,
+      "invertedVertexNormalCount": 0,
+      "minCornerNormalDot": 0.8964923731677212,
+      "zeroUVArea": 24,
+      "minShapeQuality": 0.012434973411572195,
+      "nearDegenerateFaces": 0,
+      "duplicateFaces": 172
+    },
+    "reversed": 0,
+    "maxNormalDriftDeg": 0.030124534025735394,
+    "minAreaRatio": 0.5700000379432563,
+    "updatedNormals": [],
+    "remainingMaxNormalDriftDeg": 0.030124534025735394,
+    "extremaAndIndexIdentical": true
+  }
+}

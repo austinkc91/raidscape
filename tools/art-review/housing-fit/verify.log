@@ -1,0 +1,15 @@
+candidate ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) [ 0, 1, 1, 0 ] [
+  0, 0, 0, 0,
+  0, 0, 0, 0
+] 7 [ 0 ]
+control ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) [ 0, 8, 8, 0 ] [
+  0, 1, 2, 3,
+  4, 5, 6, 7
+] 0 [
+  0, 1, 2, 3,
+  4, 5, 6, 7
+]
+negative ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) [ 0, 5, 5, 0 ] [
+  0, 1, 2, 3,
+  4, 0, 0, 0
+] 3 [ 0, 1, 2, 3, 4 ]

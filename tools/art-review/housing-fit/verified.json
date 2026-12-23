@@ -1,0 +1,476 @@
+{
+  "assets/models/buildings/library_hall.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_library_hall"
+        }
+      ],
+      "tris": 6136,
+      "bounds": [
+        [
+          -138.017578125,
+          0.17254076898097992,
+          -96.9000015258789
+        ],
+        [
+          138.38539123535156,
+          269.20001220703125,
+          112.39158630371094
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 315236,
+      "sha256": "eea2517ae15f1d2d5056500fb3d80056bd3f59d17f1646788ec23dbebaec055f"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_library_hall"
+        }
+      ],
+      "tris": 2536,
+      "bounds": [
+        [
+          -138.017578125,
+          0.17254076898097992,
+          -96.9000015258789
+        ],
+        [
+          138.38539123535156,
+          269.20001220703125,
+          112.39158630371094
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 176856,
+      "sha256": "a46b183d5dfc18f657ca62eead321ca3a2c1c14a937f534c028d90d67540b90e"
+    }
+  },
+  "assets/models/buildings/cottage_slate.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_slate"
+        }
+      ],
+      "tris": 3808,
+      "bounds": [
+        [
+          -168.60000610351562,
+          -0.08267393708229065,
+          -112.82432556152344
+        ],
+        [
+          168.60000610351562,
+          337.20001220703125,
+          113.04350280761719
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 203760,
+      "sha256": "85f753481ed0187b59d0d969ff703e0a8f3a75821cf1fe56ccd8f437b33456ee"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_slate"
+        }
+      ],
+      "tris": 1576,
+      "bounds": [
+        [
+          -168.60000610351562,
+          -0.08267393708229065,
+          -112.82432556152344
+        ],
+        [
+          168.60000610351562,
+          337.20001220703125,
+          113.04350280761719
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 108892,
+      "sha256": "a8077201999820441f298c1b4d41273653fe15dddc9eea5d8b0ba8a561051fb5"
+    }
+  },
+  "assets/models/buildings/chapel.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_chapel"
+        }
+      ],
+      "tris": 6202,
+      "bounds": [
+        [
+          -165.97128295898438,
+          -0.4369552731513977,
+          -140.89999389648438
+        ],
+        [
+          165.97128295898438,
+          587,
+          140.89999389648438
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 314812,
+      "sha256": "d9b3283fef91298c2faede05fa12cf8fce10a1cab4ba3e77858b12846d4d9562"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_chapel"
+        }
+      ],
+      "tris": 1636,
+      "bounds": [
+        [
+          -165.97128295898438,
+          -0.4369552731513977,
+          -140.89999389648438
+        ],
+        [
+          165.97128295898438,
+          587,
+          140.89999389648438
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 114216,
+      "sha256": "df24c944bbf266e6dab59de8524ecb842db48bc6f5f97c08deb63827d9f462af"
+    }
+  },
+  "assets/models/buildings/guardhouse.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_guardhouse"
+        }
+      ],
+      "tris": 5994,
+      "bounds": [
+        [
+          -150.35536193847656,
+          0.2633429169654846,
+          -118.01628875732422
+        ],
+        [
+          149.93173217773438,
+          326,
+          118.23527526855469
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 290332,
+      "sha256": "89fd194d21a871a8c15152aff00f29187552ef464e7c0cde4a7147952d55012a"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_guardhouse"
+        }
+      ],
+      "tris": 1522,
+      "bounds": [
+        [
+          -150.35536193847656,
+          0.2633429169654846,
+          -118.01628875732422
+        ],
+        [
+          149.93173217773438,
+          326,
+          118.23527526855469
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 102596,
+      "sha256": "33d7c0fbe04ff0dfd76bd8a3f171b8a46a2907529693740a5e52243c9bb19783"
+    }
+  },
+  "assets/models/buildings/cottage_red.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_red"
+        }
+      ],
+      "tris": 3808,
+      "bounds": [
+        [
+          -168.60000610351562,
+          -0.5093000531196594,
+          -113.13441467285156
+        ],
+        [
+          168.60000610351562,
+          337.20001220703125,
+          113.62413024902344
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 203756,
+      "sha256": "2acc4d4376297a6bff574dddbcbeb2dec40fefd69e60d5d238d4172012007e2a"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_red"
+        }
+      ],
+      "tris": 1774,
+      "bounds": [
+        [
+          -168.60000610351562,
+          -0.5093000531196594,
+          -113.13441467285156
+        ],
+        [
+          168.60000610351562,
+          337.20001220703125,
+          113.62413024902344
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 123392,
+      "sha256": "3c4e960deff8a9957260602147d341cdb1924b3e79bd4d6b6a23e40e79f2942a"
+    }
+  },
+  "assets/models/buildings/cottage_thatch.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_thatch"
+        }
+      ],
+      "tris": 3760,
+      "bounds": [
+        [
+          -168.60000610351562,
+          -0.23386168479919434,
+          -113.10955810546875
+        ],
+        [
+          168.60000610351562,
+          337.20001220703125,
+          112.62442016601562
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 201312,
+      "sha256": "a7b1dfe6a49769fb8de9bdd1dde8d46224923976a64b9e3a317e5c36387ba073"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_thatch"
+        }
+      ],
+      "tris": 1860,
+      "bounds": [
+        [
+          -168.60000610351562,
+          -0.23386168479919434,
+          -113.10955810546875
+        ],
+        [
+          168.60000610351562,
+          337.20001220703125,
+          112.62442016601562
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 123912,
+      "sha256": "054ae20aed32e639e6c2b186dea8f3745191f4d49c0ba3f957b9c6dd327dcd04"
+    }
+  },
+  "assets/models/buildings/cottage_ruined.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_ruined"
+        }
+      ],
+      "tris": 2964,
+      "bounds": [
+        [
+          -155.3254852294922,
+          -1.6091059446334839,
+          -113.23406219482422
+        ],
+        [
+          189.7295684814453,
+          275.3999938964844,
+          113.04572296142578
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 144012,
+      "sha256": "16a929818235f2c8834de7f770a69661fbf184413d396ccbd07d1e87bc7564c5"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_cottage_ruined"
+        }
+      ],
+      "tris": 910,
+      "bounds": [
+        [
+          -155.3254852294922,
+          -1.6091059446334839,
+          -113.23406219482422
+        ],
+        [
+          189.7295684814453,
+          275.3999938964844,
+          113.04572296142578
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 61120,
+      "sha256": "14095ebf4fd5e3cfb107f13aa1dcf619a4092c321f3edb2b97ac461c0d96c172"
+    }
+  },
+  "assets/models/buildings/wizard_tower.glb": {
+    "old": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_wizard_tower"
+        }
+      ],
+      "tris": 22308,
+      "bounds": [
+        [
+          -84,
+          0,
+          -84
+        ],
+        [
+          84,
+          698,
+          84
+        ]
+      ],
+      "images": [
+        "buildings/buildings_atlas.png",
+        "buildings/buildings_normal.png"
+      ],
+      "bytes": 1227632,
+      "sha256": "cf0c7511911fa33393067fe12b96825b5f23bedf792cdd83a311fad95066e885"
+    },
+    "new": {
+      "nodes": [
+        {
+          "mesh": 0,
+          "name": "RS_wizard_tower"
+        }
+      ],
+      "tris": 2340,
+      "bounds": [
+        [
+          -84,
+          0,
+          -84
+        ],
+        [
+          84,
+          698,
+          84
+        ]
+      ],
+      "images": [
+        "architecture-housing/housing-emissive.png",
+        "architecture-housing/housing-normal.jpg",
+        "architecture-housing/housing-albedo.jpg"
+      ],
+      "bytes": 156772,
+      "sha256": "abcdbeeaa665c365734ef718775e474012bfbb62f20cdb691e5e1673763452d0"
+    }
+  },
+  "assets/models/architecture-housing/housing-albedo.jpg": {
+    "width": 1536,
+    "height": 1536,
+    "sha256": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1",
+    "bytes": 453003
+  },
+  "assets/models/architecture-housing/housing-emissive.png": {
+    "width": 1536,
+    "height": 1536,
+    "sha256": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+    "bytes": 11694
+  },
+  "assets/models/architecture-housing/housing-normal.jpg": {
+    "width": 1024,
+    "height": 1024,
+    "sha256": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+    "bytes": 282489
+  }
+}

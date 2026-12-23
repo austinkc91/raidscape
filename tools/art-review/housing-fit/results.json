@@ -1,0 +1,591 @@
+[
+  {
+    "mode": "candidate",
+    "version": "149",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "parsed": [
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "8d83f609-fba1-4c70-a099-63a4396cb531",
+      "5891fad6-d5b1-4f3f-9f6c-54bbe7f19e18",
+      "b0e802b5-dfce-4b32-88a7-be94318795f2",
+      "d2bbd5a2-e52c-4e61-800b-69d6f0750aed",
+      "8d1af743-0dd4-437d-ab7e-a07f15baf1fb",
+      "76cffe97-092f-47c9-8fe5-2d5d3e75d908",
+      "6af345e5-8dfe-4cd9-95da-1ca35e8b9681"
+    ],
+    "materials": [
+      {
+        "uuid": "abd5c06f-7fd5-448a-9155-da701572f088",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "fe092c28-b38e-4e7d-91af-2d54bf25f2b4",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "ac35a56e-395b-4f8e-85e1-e3066e86e7cc",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "a7e7ff85-e333-4ed0-a9e1-7bf6d1f14098",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "aa337dc6-fedc-42a2-90ac-87bd312cc69a",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "5e13a353-07ed-4bd4-9cf5-e4d18ddcf678",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "331d5482-8376-40ee-a3bf-b7f285878cc6",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      },
+      {
+        "uuid": "dee204f5-107e-40f3-b1dd-738e12cb3263",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dd927a3-4cd4-4272-96ee-5168d849c2ff",
+        "normal": "d1ab311d-a049-4674-b49b-d8804125a83b"
+      }
+    ],
+    "tex": [
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0"
+    ],
+    "sources": [
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f",
+      "b8d5c011-32a5-4426-8192-1bef6db11d2f"
+    ],
+    "physical": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "initialDisposed": [
+      "8d83f609-fba1-4c70-a099-63a4396cb531",
+      "5891fad6-d5b1-4f3f-9f6c-54bbe7f19e18",
+      "b0e802b5-dfce-4b32-88a7-be94318795f2",
+      "d2bbd5a2-e52c-4e61-800b-69d6f0750aed",
+      "8d1af743-0dd4-437d-ab7e-a07f15baf1fb",
+      "76cffe97-092f-47c9-8fe5-2d5d3e75d908",
+      "6af345e5-8dfe-4cd9-95da-1ca35e8b9681"
+    ],
+    "aliases": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "warm": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "warmDisposed": [
+      "8d83f609-fba1-4c70-a099-63a4396cb531",
+      "5891fad6-d5b1-4f3f-9f6c-54bbe7f19e18",
+      "b0e802b5-dfce-4b32-88a7-be94318795f2",
+      "d2bbd5a2-e52c-4e61-800b-69d6f0750aed",
+      "8d1af743-0dd4-437d-ab7e-a07f15baf1fb",
+      "76cffe97-092f-47c9-8fe5-2d5d3e75d908",
+      "6af345e5-8dfe-4cd9-95da-1ca35e8b9681"
+    ],
+    "beforeDelete": [],
+    "counts": [
+      0,
+      1,
+      1,
+      0
+    ],
+    "deletedAtEnd": [
+      0
+    ],
+    "validAfter": [
+      false
+    ],
+    "disposed": [
+      "8d83f609-fba1-4c70-a099-63a4396cb531",
+      "5891fad6-d5b1-4f3f-9f6c-54bbe7f19e18",
+      "b0e802b5-dfce-4b32-88a7-be94318795f2",
+      "d2bbd5a2-e52c-4e61-800b-69d6f0750aed",
+      "8d1af743-0dd4-437d-ab7e-a07f15baf1fb",
+      "76cffe97-092f-47c9-8fe5-2d5d3e75d908",
+      "6af345e5-8dfe-4cd9-95da-1ca35e8b9681",
+      "2e92d59a-6802-4fd5-99ca-7853fd8d63f0"
+    ],
+    "glError": 0
+  },
+  {
+    "mode": "control",
+    "version": "149",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "parsed": [
+      "8929266f-0342-4e19-b3ff-79f701cd41e0",
+      "b78890cc-151b-4277-9329-695f5f640f5b",
+      "2bdcf23b-4fa4-465e-9d11-cc50ea4bac29",
+      "1ee24b1b-0d1f-4cd1-8acf-2bc8a935f77e",
+      "937b78c2-5922-4e1b-8a7e-538f88872b48",
+      "f6cf0ccb-cd2c-449f-a180-6219d3b7a262",
+      "e43c2ace-968e-4a54-92d3-5433ec083bbb",
+      "a6b78597-e96b-4904-8b8b-5190f0b73296"
+    ],
+    "materials": [
+      {
+        "uuid": "5bd85586-c618-41cd-a9b2-8d74a31a984a",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "b61e93c1-5bb5-409f-959c-ec422a0ef9f0",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "cc03240d-81c5-4a6e-981e-05578e8db0a9",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "17644a5b-6181-4dff-a45d-0d98494ed145",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "fc93580c-193e-475e-a548-974fe2fa2646",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "4f2305ea-2b0a-44bf-b2ed-d6ad7333b19b",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "c2bc68e5-738d-43b6-8eda-7adbadbe0a5f",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      },
+      {
+        "uuid": "c6453bbb-e311-4183-94fe-45ce189d394d",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "0dbaa90f-875f-4365-a8f8-683ea27f2e95",
+        "normal": "b109baf7-911c-43ce-acbf-bb3fff0493a7"
+      }
+    ],
+    "tex": [
+      "8929266f-0342-4e19-b3ff-79f701cd41e0",
+      "b78890cc-151b-4277-9329-695f5f640f5b",
+      "2bdcf23b-4fa4-465e-9d11-cc50ea4bac29",
+      "1ee24b1b-0d1f-4cd1-8acf-2bc8a935f77e",
+      "937b78c2-5922-4e1b-8a7e-538f88872b48",
+      "f6cf0ccb-cd2c-449f-a180-6219d3b7a262",
+      "e43c2ace-968e-4a54-92d3-5433ec083bbb",
+      "a6b78597-e96b-4904-8b8b-5190f0b73296"
+    ],
+    "sources": [
+      "0ed60eee-68fe-4a90-9a99-3499f3e5421f",
+      "8810bd75-f371-4aea-81ed-813808d4f64f",
+      "877fdec9-8945-49ae-b012-a7289545fcc4",
+      "d3e32615-7c24-4ce8-9851-7fb9c7fb758f",
+      "6c758c63-7b16-4dd0-86af-5a1646aa550c",
+      "bbb5d1b9-b375-4341-bb3b-a1ad8dd66746",
+      "f5706ef6-6a0a-44bf-b30b-bd4dacb2f1bb",
+      "4036ef93-7489-4405-8a31-0452c4ec6ef6"
+    ],
+    "physical": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "initialDisposed": [],
+    "aliases": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "warm": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "warmDisposed": [],
+    "beforeDelete": [],
+    "counts": [
+      0,
+      8,
+      8,
+      0
+    ],
+    "deletedAtEnd": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "validAfter": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "disposed": [
+      "8929266f-0342-4e19-b3ff-79f701cd41e0",
+      "b78890cc-151b-4277-9329-695f5f640f5b",
+      "2bdcf23b-4fa4-465e-9d11-cc50ea4bac29",
+      "1ee24b1b-0d1f-4cd1-8acf-2bc8a935f77e",
+      "937b78c2-5922-4e1b-8a7e-538f88872b48",
+      "f6cf0ccb-cd2c-449f-a180-6219d3b7a262",
+      "e43c2ace-968e-4a54-92d3-5433ec083bbb",
+      "a6b78597-e96b-4904-8b8b-5190f0b73296"
+    ],
+    "glError": 0
+  },
+  {
+    "mode": "negative",
+    "version": "149",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "parsed": [
+      "435c2c1e-70db-4238-829e-cff36c2815f3",
+      "3fd74ed7-9fd9-40ac-81a3-70b5d3568318",
+      "2290e69f-e677-4f9d-b60d-3cefc905c47d",
+      "607afd5b-c7ef-4967-8b30-70baa0aed9f7",
+      "1dbc3b19-a972-4b43-a6bd-2f99a591cbca",
+      "a2efe0f3-70fe-4762-ac4d-0f208dc7d684",
+      "511d54b0-df89-4956-b216-8ecf846d7369",
+      "35e8f66b-6b9d-4312-94a3-1cc282693665"
+    ],
+    "materials": [
+      {
+        "uuid": "dcbab0d4-9539-4a76-be7e-e91efda978f2",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "b8f4d335-9653-435a-8952-4f903cd2be49",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "f01a9909-413a-461d-9c73-629c8051dc9d",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "50d438a6-8127-4654-8fbe-c2b4b1b8d921",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "32189728-2260-4c79-a04b-526321d6cb20",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "0d5be9e4-0800-44de-a111-b8722c522d92",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "e40d293f-2ebc-478d-af3a-fa3f7598de1a",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      },
+      {
+        "uuid": "1588d4e9-0fff-4865-8c19-59873070d2a9",
+        "emissive": [
+          0.8999999761581421,
+          0.8999999761581421,
+          0.8999999761581421
+        ],
+        "factor": 1,
+        "map": "f6600b05-f806-412d-8591-67a6aad23b04",
+        "normal": "189404ee-f99c-418b-afd6-48a25757e65d"
+      }
+    ],
+    "tex": [
+      "435c2c1e-70db-4238-829e-cff36c2815f3",
+      "3fd74ed7-9fd9-40ac-81a3-70b5d3568318",
+      "2290e69f-e677-4f9d-b60d-3cefc905c47d",
+      "607afd5b-c7ef-4967-8b30-70baa0aed9f7",
+      "1dbc3b19-a972-4b43-a6bd-2f99a591cbca",
+      "435c2c1e-70db-4238-829e-cff36c2815f3",
+      "435c2c1e-70db-4238-829e-cff36c2815f3",
+      "435c2c1e-70db-4238-829e-cff36c2815f3"
+    ],
+    "sources": [
+      "02002d01-b90e-4cd9-927d-9fd8f4d83465",
+      "14cec282-1f7e-43fc-99f3-bb6685baa87a",
+      "877144ea-bf29-495b-bfad-3c5d51237ce1",
+      "ff58b235-6b6b-45cc-b29b-3e176f2b70d4",
+      "1a74d505-4888-466b-a88b-fe90eb9302e1",
+      "02002d01-b90e-4cd9-927d-9fd8f4d83465",
+      "02002d01-b90e-4cd9-927d-9fd8f4d83465",
+      "02002d01-b90e-4cd9-927d-9fd8f4d83465"
+    ],
+    "physical": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      0,
+      0,
+      0
+    ],
+    "initialDisposed": [
+      "a2efe0f3-70fe-4762-ac4d-0f208dc7d684",
+      "511d54b0-df89-4956-b216-8ecf846d7369",
+      "35e8f66b-6b9d-4312-94a3-1cc282693665"
+    ],
+    "aliases": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "warm": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "warmDisposed": [
+      "a2efe0f3-70fe-4762-ac4d-0f208dc7d684",
+      "511d54b0-df89-4956-b216-8ecf846d7369",
+      "35e8f66b-6b9d-4312-94a3-1cc282693665"
+    ],
+    "beforeDelete": [],
+    "counts": [
+      0,
+      5,
+      5,
+      0
+    ],
+    "deletedAtEnd": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "validAfter": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "disposed": [
+      "a2efe0f3-70fe-4762-ac4d-0f208dc7d684",
+      "511d54b0-df89-4956-b216-8ecf846d7369",
+      "35e8f66b-6b9d-4312-94a3-1cc282693665",
+      "435c2c1e-70db-4238-829e-cff36c2815f3",
+      "3fd74ed7-9fd9-40ac-81a3-70b5d3568318",
+      "2290e69f-e677-4f9d-b60d-3cefc905c47d",
+      "607afd5b-c7ef-4967-8b30-70baa0aed9f7",
+      "1dbc3b19-a972-4b43-a6bd-2f99a591cbca"
+    ],
+    "glError": 0
+  }
+]
