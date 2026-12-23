@@ -214,6 +214,9 @@
 
   function checkSpawnUnlocks(player, world) {
     if (!player || !world || world.isDungeon || !RS.SPAWN_POINTS) return;
+    // Legacy drop-point proximity only applies on legacy world; expansion
+    // continents carry world.continentProfile and never unlock these drops.
+    if (world.continentProfile) return;
     if (!RS.Save || !RS.Save.unlockSpawn) return;
     for (let i = 0; i < RS.SPAWN_POINTS.length; i++) {
       const sp = RS.SPAWN_POINTS[i];
