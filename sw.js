@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v36';
+  const CACHE_VERSION = 'v37';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -198,6 +198,7 @@
     'assets/models/enemies/dread_archon.glb',
     'assets/models/enemies/obsidian_behemoth.glb',
     'assets/models/enemies/abyssal_sovereign.glb',
+    'assets/models/enemies/mob_grain.png',
     'assets/models/enemies/mob_goblin.glb',
     'assets/models/enemies/mob_skeleton.glb',
     'assets/models/enemies/mob_bandit.glb',

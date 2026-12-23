@@ -14660,7 +14660,43 @@
     ].join('|');
   }
 
-  function tuneModelMaterial(mat, preserveRole) {
+  // ModelLibrary owns these maps for the lifetime of its eight enemy records.
+  // Cloned rigs borrow them, just as they borrow their source geometry.
+  const MOB_GRAIN_MAPS = new Map();
+  function mobGrainFor(id, gltf) {
+    if (!/^enemies\/mob_(goblin|skeleton|bandit|wolf|troll|frost_giant|wraith|dark_knight)$/.test(id)) return null;
+    const parser = gltf.parser;
+    const json = parser.json;
+    const uri = 'enemies/mob_grain.png';
+    if (!json.images || json.images.length !== 1 || json.images[0].uri !== uri ||
+        !json.textures || json.textures.length !== 1 || json.textures[0].source !== 0) return null;
+    // A parser can hand the same Texture to both body and trim. Resolve and
+    // release that parser's duplicate only once, before either material is used.
+    const resolved = new Map();
+    return function (tex) {
+      if (resolved.has(tex)) return resolved.get(tex);
+      const ref = parser.associations.get(tex);
+      if (!ref || ref.textures !== 0 || !tex.image) return null;
+      const key = [uri, tex.wrapS, tex.wrapT, tex.magFilter, tex.minFilter,
+        tex.encoding, tex.flipY, tex.premultiplyAlpha, tex.generateMipmaps,
+        tex.mapping, tex.offset.x, tex.offset.y, tex.repeat.x, tex.repeat.y,
+        tex.center.x, tex.center.y, tex.rotation].join('|');
+      let shared = MOB_GRAIN_MAPS.get(key);
+      if (!shared) {
+        shared = tex;
+        shared.anisotropy = 4;
+        MOB_GRAIN_MAPS.set(key, shared);
+        shared.addEventListener('dispose', function () { MOB_GRAIN_MAPS.delete(key); });
+      } else if (shared !== tex) {
+        tex.dispose();
+      }
+      resolved.set(tex, shared);
+      resolved.set(shared, shared);
+      return shared;
+    };
+  }
+
+  function tuneModelMaterial(mat, preserveRole, grain) {
     if (!mat) return mat;
     if (!mat.isMeshStandardMaterial) return mat;
     // No environment map in the scene: metallic PBR surfaces go black, so
@@ -14668,13 +14704,14 @@
     mat.metalness = 0;
     if (mat.roughnessMap) mat.roughness = 0.9;
     else mat.roughness = Math.max(0.78, Math.min(1.0, mat.roughness || 1));
-    if (mat.map) mat.map = tuneModelTexture(mat.map, false);
+    const sharedGrain = grain && mat.map && grain(mat.map);
+    if (mat.map) mat.map = sharedGrain || tuneModelTexture(mat.map, false);
     if (mat.normalMap) mat.normalMap = tuneModelTexture(mat.normalMap, true);
     if (mat.roughnessMap) mat.roughnessMap = tuneModelTexture(mat.roughnessMap, true);
     if (mat.metalnessMap) mat.metalnessMap = tuneModelTexture(mat.metalnessMap, true);
     // The hero reuses maps across skin, neutral clothing and separate gear slots.
     // Keep their authored names so heroCloneMaterial can own each tint per rig.
-    if (preserveRole) return mat;
+    if (preserveRole || sharedGrain) return mat;
     const sig = modelMaterialSignature(mat);
     if (!sig) return mat;
     const cached = MODEL_MAT_CACHE[sig];
@@ -14901,7 +14938,8 @@
     scene.updateMatrixWorld(true);
     let rigged = false;
     const preserveRole = rec.id === HERO_MODEL_ID;
-    function tune(mat) { return tuneModelMaterial(mat, preserveRole); }
+    const grain = mobGrainFor(rec.id, gltf);
+    function tune(mat) { return tuneModelMaterial(mat, preserveRole, grain); }
     scene.traverse(function (obj) {
       if (obj.isSkinnedMesh) rigged = true;
       if (obj.isMesh && obj.material) {
