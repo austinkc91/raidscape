@@ -281,18 +281,26 @@
       if (typeof S.isDiscovered === 'function' && !S.isDiscovered(place.key)) {
         throw { mismatch: true }; // mark reported success but did not land
       }
-      // XP: verify the ACTUAL stored delta, not the API's return value
-      // (addXp returns levels gained, and the native xpMul/diary contract can
-      // scale the amount). A silent no-op must abort the whole transaction.
+      // XP: verify the ACTUAL stored delta against the exact delta the native
+      // skill contract must produce — addXp's return is levels gained, and the
+      // native path scales the amount by opts.xpMul (we pin 1) times any diary
+      // xpMul perk (gatherXpMul never applies to agility), caps at the level-99
+      // table max and stores the result rounded to a tenth. A silent no-op,
+      // partial or over-credit must abort the whole transaction.
       if (canXp) {
         const xpBefore = (typeof RS.Skills.xp === 'function') ? RS.Skills.xp('agility') : null;
         RS.Skills.addXp('agility', xp, { xpMul: 1 });
         if (xpBefore !== null && typeof RS.Skills.xp === 'function') {
+          let mult = 1;
+          if (RS.Collection && typeof RS.Collection.getDiaryPerks === 'function') {
+            const dp = RS.Collection.getDiaryPerks() || {};
+            if (dp.xpMul) mult *= (1 + dp.xpMul);
+          }
+          const amount = (mult !== 1) ? xp * mult : xp;
           const maxXp = (typeof RS.Skills.xpForLevel === 'function') ? RS.Skills.xpForLevel(99) : Infinity;
+          const expected = Math.round(Math.min(maxXp, xpBefore + amount) * 10) / 10 - xpBefore;
           const delta = RS.Skills.xp('agility') - xpBefore;
-          // delta > 0 is the real award; delta 0 is only legitimate when the
-          // skill was already at the XP cap (nothing left to grant).
-          if (!(delta > 0) && !(xpBefore >= maxXp)) throw { mismatch: true };
+          if (!(Math.abs(delta - expected) < 1e-6)) throw { mismatch: true };
         }
       }
       // Coins: verify the exact stored delta (an itemless/no-op stash write
@@ -308,13 +316,16 @@
       if (canWaystone) {
         const ws = RS.SpawnPoints.forDiscovery(place.key);
         if (ws) {
+          const ownedBefore = (typeof S.isWaystoneUnlocked === 'function') ? !!S.isWaystoneUnlocked(ws.id) : false;
           S.unlockWaystone(ws.id);
           // Already-owned is valid (unlockWaystone returns false then), but
           // the state must actually read unlocked — a false no-op aborts.
           if (typeof S.isWaystoneUnlocked !== 'function' || !S.isWaystoneUnlocked(ws.id)) {
             throw { mismatch: true };
           }
-          unlockedWaystone = ws;
+          // Only claim a NEW unlock when this award actually unlocked it; an
+          // already-owned waystone must not re-announce WAYSTONE UNLOCKED.
+          if (!ownedBefore) unlockedWaystone = ws;
         }
       }
     } catch (err) {
