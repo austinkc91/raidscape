@@ -1,0 +1,68 @@
+[
+  {
+    "file": "sw.js",
+    "url": "https://austinkc91.github.io/raidscape/sw.js?build=fd2c70e8-1798063371",
+    "status": 200,
+    "bytes": 28472,
+    "sha256": "9b9ef3f7a0206dce885ca318a72d4a2257b47d20c2803c69f56a30af878b443e",
+    "expected": "9b9ef3f7a0206dce885ca318a72d4a2257b47d20c2803c69f56a30af878b443e",
+    "match": true,
+    "etag": "\"6b2c44a5-6f38\"",
+    "modified": "Wed, 23 Dec 2026 22:01:09 GMT"
+  },
+  {
+    "file": "assets/models/hero/adventurer.glb",
+    "url": "https://austinkc91.github.io/raidscape/assets/models/hero/adventurer.glb?build=fd2c70e8-1798063371",
+    "status": 200,
+    "bytes": 24096036,
+    "sha256": "35a3053e43fdb5d62b5384c8cf194476f2215bb22bdab8e427b180a0ee268ae0",
+    "expected": "35a3053e43fdb5d62b5384c8cf194476f2215bb22bdab8e427b180a0ee268ae0",
+    "match": true,
+    "etag": "\"6b2c44a2-16fad24\"",
+    "modified": "Wed, 23 Dec 2026 22:01:06 GMT"
+  },
+  {
+    "file": "assets/models/props/chest.glb",
+    "url": "https://austinkc91.github.io/raidscape/assets/models/props/chest.glb?build=fd2c70e8-1798063371",
+    "status": 200,
+    "bytes": 166012,
+    "sha256": "c8a73a2a103b93a1860afd078d5a53387de9700eb872d240e7ccc98509f5912a",
+    "expected": "c8a73a2a103b93a1860afd078d5a53387de9700eb872d240e7ccc98509f5912a",
+    "match": true,
+    "etag": "\"6b2c44a2-2887c\"",
+    "modified": "Wed, 23 Dec 2026 22:01:06 GMT"
+  },
+  {
+    "file": "assets/models/props/chest_lid.glb",
+    "url": "https://austinkc91.github.io/raidscape/assets/models/props/chest_lid.glb?build=fd2c70e8-1798063371",
+    "status": 200,
+    "bytes": 87048,
+    "sha256": "e931b88a35aa16e2e6e4a1b3508b701abf1e333bdb87ebc7eddfc2682b3e97ed",
+    "expected": "e931b88a35aa16e2e6e4a1b3508b701abf1e333bdb87ebc7eddfc2682b3e97ed",
+    "match": true,
+    "etag": "\"6b2c44a2-15408\"",
+    "modified": "Wed, 23 Dec 2026 22:01:06 GMT"
+  },
+  {
+    "file": "assets/models/props/rs_chest_mr.jpg",
+    "url": "https://austinkc91.github.io/raidscape/assets/models/props/rs_chest_mr.jpg?build=fd2c70e8-1798063372",
+    "status": 200,
+    "bytes": 790,
+    "sha256": "f1f635d5ab3d2412fbc94749fcee688cf52e09d96aeb9a2e2d309ae81ced8704",
+    "expected": "f1f635d5ab3d2412fbc94749fcee688cf52e09d96aeb9a2e2d309ae81ced8704",
+    "match": true,
+    "etag": "\"6b2c44a2-316\"",
+    "modified": "Wed, 23 Dec 2026 22:01:06 GMT"
+  },
+  {
+    "file": "assets/models/props/rs_chest_atlas.jpg",
+    "url": "https://austinkc91.github.io/raidscape/assets/models/props/rs_chest_atlas.jpg?build=fd2c70e8-1798063372",
+    "status": 200,
+    "bytes": 80104,
+    "sha256": "77f1af5a79975b79b0a7111624eb76c345891c862ef3d6e510a2b31cd5db094e",
+    "expected": "77f1af5a79975b79b0a7111624eb76c345891c862ef3d6e510a2b31cd5db094e",
+    "match": true,
+    "etag": "\"6b2c44a2-138e8\"",
+    "modified": "Wed, 23 Dec 2026 22:01:06 GMT"
+  }
+]
