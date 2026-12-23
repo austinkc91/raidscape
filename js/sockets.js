@@ -843,7 +843,15 @@
         if (!RS.Save.removeFromStash('identify_scroll', 1)) txOk = false;
       }
       if (txOk && !RS.Save.removeFromStash(id, 1)) txOk = false;
-      if (txOk) RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
+      if (txOk) {
+        // addToStash is a void API that can silently no-op; require the
+        // revealed identity's stash count to actually rise by exactly 1, so a
+        // no-op/short credit fails the transaction closed instead of faking a
+        // successful reveal.
+        const beforeCredit = RS.Save.stashCount(trueDef.id);
+        RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
+        if (RS.Save.stashCount(trueDef.id) !== beforeCredit + 1) txOk = false;
+      }
     } catch (err) {
       txOk = false;
     }
@@ -912,7 +920,11 @@
             scrolls -= 1;
           }
           if (!RS.Save.removeFromStash(entry.id, 1)) { txOk = false; break; }
+          // Same exact-credit check as identifyInStash: a no-op/short credit
+          // mid-batch aborts the whole transaction, never a partial reveal.
+          const beforeCredit = RS.Save.stashCount(trueDef.id);
           RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
+          if (RS.Save.stashCount(trueDef.id) !== beforeCredit + 1) { txOk = false; break; }
           revealed.push(trueDef);
         }
       }
