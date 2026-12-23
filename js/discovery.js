@@ -1117,14 +1117,26 @@
     };
     const markerMargin = Math.max(3, Math.min(6, labelInset * 0.75));
     // Pull markers that sit just outside the cropped viewport back inside the
-    // visible map so their icons and name pills stay fully readable.
+    // visible map so their icons and name pills stay fully readable. When the
+    // atlas is zoomed/panned a marker whose whole icon falls outside the
+    // viewport is flagged `off` instead: callers cull it rather than clamping
+    // it to a coincident corner that implies a false position and swallows
+    // clicks meant for whatever is actually drawn there.
+    const vpZoomed = atlasViewport && (
+      atlasViewport.state.zoom > 1.001 ||
+      Math.abs(atlasViewport.state.panX) > 0.5 || Math.abs(atlasViewport.state.panY) > 0.5);
     function clampMarker(px, py, r) {
       const m = r + markerMargin;
       const x0 = mapRect.x + m, x1 = mapRect.x + mapRect.w - m;
       const y0 = mapRect.y + m, y1 = mapRect.y + mapRect.h - m;
+      // Only cull once the player has zoomed/panned: at rest the cover-fit
+      // sheet is cropped at the sides and edge pins stay pulled inside (above).
+      const off = !!vpZoomed && (px < mapRect.x - m || px > mapRect.x + mapRect.w + m ||
+        py < mapRect.y - m || py > mapRect.y + mapRect.h + m);
       return {
         x: U.clamp(px, Math.min(x0, x1), Math.max(x0, x1)),
         y: U.clamp(py, Math.min(y0, y1), Math.max(y0, y1)),
+        off: off,
       };
     }
     // Corner badges avoid the compass rose reserved at the stage top-right.
@@ -1262,6 +1274,7 @@
     for (let i = 0; i < lairs.length; i++) {
       const l = lairs[i];
       const cm = clampMarker(mx(l.x), my(l.y), bossR);
+      if (cm.off) continue; // culled: no corner clamp, no reserved rect, no hit target
       bossMarks.push({ l: l, px: cm.x, py: cm.y });
       occupied.push({ x: cm.x - bossR - 1.5, y: cm.y - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
     }
@@ -1278,6 +1291,7 @@
       const cur = mapMode === 'raid' && sp.id === raidSpawnIdPre;
       if (mapMode === 'raid' && !unlocked && !cur) continue;
       const cm = clampMarker(mx(sp.x), my(sp.y), spawnR);
+      if (cm.off) continue; // offscreen pins stay unclickable instead of piling into corners
       spawnMarks.push({ sp: sp, unlocked: unlocked, cur: cur, px: cm.x, py: cm.y });
       const pr = spawnR + 3.8;
       occupied.push({ x: cm.x - pr, y: cm.y - pr, w: pr * 2, h: pr * 2 });
@@ -1376,6 +1390,7 @@
       const extDisc = active || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
       if (!extDisc) continue;
       const cm = clampMarker(mx(z.x), my(z.y), extR);
+      if (cm.off) continue;
       const px = cm.x, py = cm.y;
       const sealed = rz ? (rz.open === false) : (z.opensAfter !== undefined);
       const key = 'zone:' + regionId + ':' + z.id;
@@ -1416,6 +1431,7 @@
         const disc = !!(rz && rz.inside) || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
         if (disc) continue;
         const cm = clampMarker(mx(z.x), my(z.y), extR);
+        if (cm.off) continue;
         const px = cm.x, py = cm.y;
         const isNearest = nearestExt && nearestExt.z === z;
         if (isNearest) {
@@ -1481,6 +1497,7 @@
       if (p.kind === 'lair' || p.kind === 'extraction') continue;
       if (!RS.Save || !RS.Save.isDiscovered || !RS.Save.isDiscovered(p.key)) continue;
       const cm = clampMarker(mx(p.x), my(p.y), iconR);
+      if (cm.off) continue;
       const px = cm.x, py = cm.y;
       const selected = selectedKey === p.key;
       drawBadge(ctx, px, py, iconR, p.color, p.kind, {
@@ -1522,6 +1539,7 @@
         const obj = liveRaid.objectives[i];
         if (!obj || obj.done || typeof obj.targetX !== 'number') continue;
         const ocm = clampMarker(mx(obj.targetX), my(obj.targetY), iconR);
+        if (ocm.off) continue;
         const ox = ocm.x, oy = ocm.y;
         ctx.save();
         ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
@@ -1543,6 +1561,7 @@
         const enc = liveRaid.encounters[i];
         if (!enc || enc.done || typeof enc.x !== 'number') continue;
         const ecm = clampMarker(mx(enc.x), my(enc.y), iconR);
+        if (ecm.off) continue;
         const ex = ecm.x, ey = ecm.y;
         const col = enc.kind === 'caravan' ? '#ffd166' : (enc.kind === 'shrine' ? '#c98aff' : '#ff7b54');
         ctx.save();
