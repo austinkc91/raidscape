@@ -265,33 +265,36 @@
     // Exact preflight: mirror the removals castRaidAlch will perform (rune stack,
     // then target stack), and verify the FULL coin payout fits via the real
     // inventory API (stack, slot and weight rules) before anything is consumed.
-    // Simulated on a copy — the live inventory is restored untouched.
+    // Simulated on a detached copy array temporarily swapped in for inv.items:
+    // the live stack objects keep their identity, counts and ordering, so UI
+    // code that retained a stack reference still sees the true state.
     if (!Number.isFinite(val) || val <= 0) {
       return { ok: false, reason: 'Cannot be High Alched', val: 0, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
     }
-    const snapItems = inv.items.map(s => ({ id: s.id, count: s.count }));
+    const liveItems = inv.items;
+    const simItems = liveItems.map(s => ({ id: s.id, count: s.count }));
     let fits = false;
+    inv.items = simItems;
     try {
       let tIdx = packIdx;
-      for (let i = 0; i < inv.items.length; i++) {
-        if (inv.items[i].id === NATURE_RUNE_ID && inv.items[i].count > 0) {
-          inv.items[i].count -= 1;
-          if (inv.items[i].count <= 0) {
-            inv.items.splice(i, 1);
+      for (let i = 0; i < simItems.length; i++) {
+        if (simItems[i].id === NATURE_RUNE_ID && simItems[i].count > 0) {
+          simItems[i].count -= 1;
+          if (simItems[i].count <= 0) {
+            simItems.splice(i, 1);
             if (i < tIdx) tIdx -= 1;
           }
           break;
         }
       }
-      const simSt = inv.items[tIdx];
+      const simSt = simItems[tIdx];
       if (simSt) {
         simSt.count -= 1;
-        if (simSt.count <= 0) inv.items.splice(tIdx, 1);
+        if (simSt.count <= 0) simItems.splice(tIdx, 1);
       }
       fits = inv.maxFit('coins', val) >= val;
     } finally {
-      inv.items.length = 0;
-      for (let i = 0; i < snapItems.length; i++) inv.items.push(snapItems[i]);
+      inv.items = liveItems;
     }
     if (!fits) {
       return { ok: false, reason: 'Pack full — no room for the full coin payout', val: val, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
