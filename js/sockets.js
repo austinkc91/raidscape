@@ -811,24 +811,46 @@
     const trueDef = ensureItemDef(def.hiddenId);
     if (!trueDef) return { ok: false, msg: 'Reveal failed' };
 
+    const cost = useNpc ? npcCostFor(def) : 0;
     if (useNpc) {
-      const cost = npcCostFor(def);
       if (RS.Save.stashCount('coins') < cost) {
         if (RS.Audio) RS.Audio.deny();
         return { ok: false, msg: 'Need ' + cost + ' gp' };
       }
-      RS.Save.removeFromStash('coins', cost);
     } else {
       if (RS.Save.stashCount('identify_scroll') < 1) {
         if (RS.Audio) RS.Audio.deny();
         return { ok: false, msg: 'Need Scroll of Identify' };
       }
-      RS.Save.removeFromStash('identify_scroll', 1);
     }
 
-    RS.Save.removeFromStash(id, 1);
-    RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
-    RS.Save.save();
+    // Durable transaction (same contract as quest turn-in): the charge and the
+    // reveal must land in storage together or not at all. txBegin snapshots the
+    // profile, every stash debit/credit is checked, and txCommit performs the
+    // single observable write. On any failure the exact profile is restored and
+    // no reveal/audio/refresh feedback fires, so a retry after storage recovery
+    // charges and reveals exactly once — no false success, no lost scrolls.
+    const failed = function () {
+      if (RS.Audio) RS.Audio.deny();
+      return { ok: false, msg: 'Identification failed — try again' };
+    };
+    RS.Save.txBegin();
+    let txOk = true;
+    try {
+      if (useNpc) {
+        if (!RS.Save.removeFromStash('coins', cost)) txOk = false;
+      } else {
+        if (!RS.Save.removeFromStash('identify_scroll', 1)) txOk = false;
+      }
+      if (txOk && !RS.Save.removeFromStash(id, 1)) txOk = false;
+      if (txOk) RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
+    } catch (err) {
+      txOk = false;
+    }
+    if (!txOk || !RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed();
+    }
 
     if (RS.Audio) {
       if (RS.Audio.shrineBuff) RS.Audio.shrineBuff();
@@ -860,31 +882,55 @@
     let scrolls = RS.Save.stashCount('identify_scroll');
     let coins = RS.Save.stashCount('coins');
 
-    for (let i = 0; i < list.length; i++) {
-      const entry = list[i];
-      for (let c = 0; c < entry.count; c++) {
-        const trueDef = ensureItemDef(entry.def.hiddenId);
-        if (!trueDef) continue;
-        if (useNpc) {
-          const cost = npcCostFor(entry.def);
-          if (coins < cost) break;
-          coins -= cost;
-          RS.Save.removeFromStash('coins', cost);
-        } else {
-          if (scrolls < 1) break;
-          scrolls -= 1;
-          RS.Save.removeFromStash('identify_scroll', 1);
+    // Durable transaction (same contract as identifyInStash / quest turn-in):
+    // the whole affordable batch — every charge, item removal and reveal — is
+    // one snapshot/commit unit. Legitimate partial affordability is preserved
+    // (the loop simply stops when coins/scrolls run out, never consuming more
+    // than available), but any unexpected debit/credit failure mid-batch aborts
+    // the entire transaction with no loss, no partial credit and no success
+    // feedback; the single txCommit write makes real storage success observable.
+    const failed = function (msg) {
+      if (RS.Audio) RS.Audio.deny();
+      return { ok: false, count: 0, msg: msg };
+    };
+    RS.Save.txBegin();
+    let txOk = true;
+    try {
+      for (let i = 0; i < list.length && txOk; i++) {
+        const entry = list[i];
+        for (let c = 0; c < entry.count; c++) {
+          const trueDef = ensureItemDef(entry.def.hiddenId);
+          if (!trueDef) continue;
+          if (useNpc) {
+            const cost = npcCostFor(entry.def);
+            if (coins < cost) break;
+            if (!RS.Save.removeFromStash('coins', cost)) { txOk = false; break; }
+            coins -= cost;
+          } else {
+            if (scrolls < 1) break;
+            if (!RS.Save.removeFromStash('identify_scroll', 1)) { txOk = false; break; }
+            scrolls -= 1;
+          }
+          if (!RS.Save.removeFromStash(entry.id, 1)) { txOk = false; break; }
+          RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
+          revealed.push(trueDef);
         }
-        RS.Save.removeFromStash(entry.id, 1);
-        RS.Save.addToStash([{ id: trueDef.id, count: 1 }], true);
-        revealed.push(trueDef);
       }
+    } catch (err) {
+      txOk = false;
+    }
+    if (!txOk) {
+      RS.Save.txAbort();
+      return failed('Identification failed — try again');
     }
     if (!revealed.length) {
-      if (RS.Audio) RS.Audio.deny();
-      return { ok: false, count: 0, msg: useNpc ? 'Not enough coins' : 'Need Scroll of Identify' };
+      RS.Save.txAbort();
+      return failed(useNpc ? 'Not enough coins' : 'Need Scroll of Identify');
     }
-    RS.Save.save();
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed('Identification failed — try again');
+    }
     if (RS.Audio) {
       if (RS.Audio.levelUp) RS.Audio.levelUp();
       else if (RS.Audio.craftDone) RS.Audio.craftDone();
