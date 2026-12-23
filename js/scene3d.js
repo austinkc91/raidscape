@@ -12049,7 +12049,10 @@
     const head = gd.head || null;
     const cape = gd.cape || null;
     const neck = gd.neck || null;
-    const body = gd.body || (player && player.armorDef) || null;
+    // gearDefs is authoritative once present: a real unequip clears gearDefs.body
+    // while the legacy armorDef mirror can persist (player.js set-only), so only
+    // fall back to armorDef when the player carries no gearDefs map at all.
+    const body = (player && player.gearDefs) ? (gd.body || null) : ((player && player.armorDef) || null);
     const legs = gd.legs || null;
     const gloves = gd.gloves || null;
     const boots = gd.boots || null;
@@ -12118,6 +12121,11 @@
     vis('HeroGearHelmCoif', !!head && !hooded && headFam === 'leather');
     vis('HeroGearHood', !!head && hooded);
     vis('HeroHair', !head);
+    vis('HeroNeutralArmor', !body);
+    vis('HeroNeutralTunicSkirt', !body);
+    vis('HeroNeutralLegs', !legs);
+    vis('HeroNeutralGloves', !gloves);
+    vis('HeroNeutralBoots', !boots);
     vis('HeroGearQuiver', wkind === 'ranged');
 
     // ---- weapon mesh --------------------------------------------------------
@@ -12293,7 +12301,8 @@
     const head = gd.head || null;
     const cape = gd.cape || null;
     const neck = gd.neck || null;
-    const body = gd.body || (player && player.armorDef) || null;
+    // Authoritative gearDefs mirror of applyHeroGear: see body lookup note there.
+    const body = (player && player.gearDefs) ? (gd.body || null) : ((player && player.armorDef) || null);
     const legs = gd.legs || null;
     const gloves = gd.gloves || null;
     const boots = gd.boots || null;
