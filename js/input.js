@@ -119,6 +119,12 @@
       if (document.hidden) {
         self.keys.clear(); self.releaseSticks(); self._clearButtonDrag(); self.mouse.down = false; self.touchSprint = false;
         self.sprintId = null; self.touchAttack = false; self.touchAttackTap = false; self.attackId = null;
+        // Queued one-shot actions (same as the blur handler): pressing an
+        // ability digit or prayer key just before the app backgrounds must
+        // not fire after resume — iOS can keep the page visible-frozen rather
+        // than blurring, so this handler is the only reset that runs.
+        self.abilityQueue.length = 0;
+        self.prayerPressed = false;
         self.touchPts.clear();
         self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
         if (self._syncSprintBtn) self._syncSprintBtn();
