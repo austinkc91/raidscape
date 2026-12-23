@@ -1,0 +1,121 @@
+{
+  "native": false,
+  "requests": {
+    "before": {
+      "glbs": 8,
+      "grain": 0,
+      "decodedBodyBytes": 3455324
+    },
+    "after": {
+      "glbs": 8,
+      "grain": 8,
+      "decodedBodyBytes": 3454000
+    }
+  },
+  "shots": {
+    "Idle": {
+      "before": {
+        "rigs": 8,
+        "observedDraws": 16,
+        "uniqueTextureObjects": 8,
+        "ids": [
+          "1c7edc96-d7e8-4510-96d6-894dc97f5406",
+          "8488b620-1fe0-45f5-be14-f848519e4cd6",
+          "247c7c74-3fff-44df-9e69-336571aaa72c",
+          "ec534735-67a4-438e-a6bc-67bcd9112d8f",
+          "5480ef16-af55-475c-8e6d-223361fa7239",
+          "bcad73dd-f713-4d89-b6c6-7507e977cff8",
+          "8c8b16aa-8737-437b-86f5-30dcf9b194e0",
+          "f47b324d-cfdc-4f60-ae09-c88281aee38c"
+        ],
+        "maxAbsNdc": 0.9276291520686752,
+        "maxPoseError": 0.00048642461661074776
+      },
+      "after": {
+        "rigs": 8,
+        "observedDraws": 16,
+        "uniqueTextureObjects": 1,
+        "ids": [
+          "f5b75ade-dc4e-4ca3-9702-200316a5ef66"
+        ],
+        "maxAbsNdc": 0.9276291520686752,
+        "maxPoseError": 0.00048642461661074776
+      }
+    },
+    "Attack": {
+      "before": {
+        "rigs": 8,
+        "observedDraws": 16,
+        "uniqueTextureObjects": 8,
+        "ids": [
+          "1c7edc96-d7e8-4510-96d6-894dc97f5406",
+          "8488b620-1fe0-45f5-be14-f848519e4cd6",
+          "247c7c74-3fff-44df-9e69-336571aaa72c",
+          "ec534735-67a4-438e-a6bc-67bcd9112d8f",
+          "5480ef16-af55-475c-8e6d-223361fa7239",
+          "bcad73dd-f713-4d89-b6c6-7507e977cff8",
+          "8c8b16aa-8737-437b-86f5-30dcf9b194e0",
+          "f47b324d-cfdc-4f60-ae09-c88281aee38c"
+        ],
+        "maxAbsNdc": 0.926535157614737,
+        "maxPoseError": 0.000485808935991372
+      },
+      "after": {
+        "rigs": 8,
+        "observedDraws": 16,
+        "uniqueTextureObjects": 1,
+        "ids": [
+          "f5b75ade-dc4e-4ca3-9702-200316a5ef66"
+        ],
+        "maxAbsNdc": 0.926535157614737,
+        "maxPoseError": 0.000485808935991372
+      }
+    },
+    "Attack-close": {
+      "before": {
+        "rigs": 2,
+        "observedDraws": 4,
+        "uniqueTextureObjects": 2,
+        "ids": [
+          "5480ef16-af55-475c-8e6d-223361fa7239",
+          "bcad73dd-f713-4d89-b6c6-7507e977cff8"
+        ],
+        "maxAbsNdc": 0.8465946597486923,
+        "maxPoseError": 0.000485808935991372
+      },
+      "after": {
+        "rigs": 2,
+        "observedDraws": 4,
+        "uniqueTextureObjects": 1,
+        "ids": [
+          "f5b75ade-dc4e-4ca3-9702-200316a5ef66"
+        ],
+        "maxAbsNdc": 0.8465946597486923,
+        "maxPoseError": 0.000485808935991372
+      }
+    },
+    "Slam-close": {
+      "before": {
+        "rigs": 2,
+        "observedDraws": 4,
+        "uniqueTextureObjects": 2,
+        "ids": [
+          "5480ef16-af55-475c-8e6d-223361fa7239",
+          "bcad73dd-f713-4d89-b6c6-7507e977cff8"
+        ],
+        "maxAbsNdc": 0.8468011311970013,
+        "maxPoseError": 0.000464978978925501
+      },
+      "after": {
+        "rigs": 2,
+        "observedDraws": 4,
+        "uniqueTextureObjects": 1,
+        "ids": [
+          "f5b75ade-dc4e-4ca3-9702-200316a5ef66"
+        ],
+        "maxAbsNdc": 0.8468011311970013,
+        "maxPoseError": 0.000464978978925501
+      }
+    }
+  }
+}

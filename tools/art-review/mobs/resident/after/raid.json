@@ -1,0 +1,2044 @@
+{
+  "setup": {
+    "px": 10924,
+    "py": 8068,
+    "weather": "ash",
+    "roster": [
+      "skeleton",
+      "zombie",
+      "goblin",
+      "spider",
+      "raider",
+      "wraith",
+      "cultist",
+      "golem",
+      "lich",
+      "goblin_warlord",
+      "elder_treant",
+      "wolf_matriarch",
+      "dread_archon",
+      "obsidian_behemoth",
+      "abyssal_sovereign"
+    ]
+  },
+  "stats": [
+    {
+      "id": "mob_goblin",
+      "radius": 12,
+      "blocked": false,
+      "pos": [
+        10714,
+        7.1353028813997925,
+        7977
+      ],
+      "scale": 41.38918981736624,
+      "ndc": [
+        -0.5285056347785215,
+        0.18114964989259763,
+        0.9227824549003387
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_skeleton",
+      "radius": 14,
+      "blocked": false,
+      "pos": [
+        10774,
+        7.1395506938298565,
+        7977
+      ],
+      "scale": 40.672613486625195,
+      "ndc": [
+        -0.3775061966454697,
+        0.1811683166704843,
+        0.9227819721810813
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_bandit",
+      "radius": 15,
+      "blocked": false,
+      "pos": [
+        10834,
+        7.139020427068076,
+        7977
+      ],
+      "scale": 42.234275896585565,
+      "ndc": [
+        -0.22650355531892702,
+        0.18116598643065882,
+        0.9227820324406314
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_wolf",
+      "radius": null,
+      "blocked": null,
+      "pos": [
+        10894,
+        7.134056866168978,
+        7977
+      ],
+      "scale": 47.66968096321628,
+      "ndc": [
+        -0.0755006775578232,
+        0.18114417438799668,
+        0.9227825964958261
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_troll",
+      "radius": 23,
+      "blocked": false,
+      "pos": [
+        10954,
+        7.122475230693819,
+        7977
+      ],
+      "scale": 40.67712959227928,
+      "ndc": [
+        0.07549949330523671,
+        0.18109328079131692,
+        0.9227839125943702
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_frost_giant",
+      "radius": 23,
+      "blocked": false,
+      "pos": [
+        11014,
+        7.10495882034302,
+        7977
+      ],
+      "scale": 36.02921163587523,
+      "ndc": [
+        0.22649310683083418,
+        0.18101631083358422,
+        0.922785903022556
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_wraith",
+      "radius": 13,
+      "blocked": false,
+      "pos": [
+        11074,
+        18.127834056936567,
+        7977
+      ],
+      "scale": 41.171175664631875,
+      "ndc": [
+        0.38320914394721356,
+        0.23018547790287555,
+        0.9215143978939782
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_dark_knight",
+      "radius": 14,
+      "blocked": false,
+      "pos": [
+        11134,
+        7.051978143056236,
+        7977
+      ],
+      "scale": 36.687644163058955,
+      "ndc": [
+        0.52844599916124,
+        0.18078352734067063,
+        0.9227919227585557
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    }
+  ],
+  "view": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0.7618045996416086,
+    -0.6478068786026345,
+    0,
+    0,
+    0.6478068786026345,
+    0.7618045996416086,
+    0,
+    10924,
+    291.6533069352368,
+    8362.929318138848,
+    1
+  ],
+  "proj": [
+    1.203773382974624,
+    0,
+    0,
+    0,
+    0,
+    2.6050890646938014,
+    0,
+    0,
+    0,
+    0,
+    -1.0066889632107023,
+    -1,
+    0,
+    0,
+    -40.13377926421405,
+    0
+  ],
+  "environment": {
+    "skyHex": 9551830,
+    "fogHex": 13029079,
+    "fogNear": 756,
+    "fogFar": 2052,
+    "hemiSkyHex": 13627391,
+    "hemiGroundHex": 13810053,
+    "hemiIntensity": 0.6548672000000001,
+    "dirHex": 16771512,
+    "dirIntensity": 1.01196,
+    "dirX": 959.0505212610478,
+    "dirY": 1526.4803256903385,
+    "dirZ": -425.7322871966395,
+    "nightFactor": 0,
+    "duskGlow": 0,
+    "phase": "day",
+    "weather": "ash",
+    "clockText": "08:05",
+    "lightBoost": 1
+  },
+  "weather": "ash",
+  "sun": [
+    11740.267122612056,
+    1514.2996688149717,
+    7645.573410437807
+  ],
+  "zoom": 1,
+  "models": {
+    "ready": [
+      "nature/tree_pine",
+      "nature/tree_pine2",
+      "nature/tree_oak",
+      "nature/tree_willow",
+      "nature/tree_yew",
+      "nature/tree_magic",
+      "nature/ore_iron",
+      "nature/ore_mithril",
+      "nature/ore_runite",
+      "nature/herb_patch",
+      "nature/fishing_pier",
+      "nature/fishing_spot",
+      "nature/tree_dead",
+      "nature/tree_dead_giant",
+      "nature/boulder",
+      "nature/rock_small",
+      "nature/shore_rock",
+      "nature/cliff_outcrop",
+      "nature/fallen_log",
+      "nature/bush",
+      "nature/flower_bush",
+      "nature/flower_patch",
+      "nature/flower_sprig",
+      "nature/fern",
+      "nature/mushroom",
+      "nature/reed",
+      "nature/grass_tuft",
+      "nature/grass_clump",
+      "buildings/cottage_thatch",
+      "buildings/cottage_slate",
+      "buildings/cottage_red",
+      "buildings/cottage_ruined",
+      "buildings/tavern_saw",
+      "buildings/tavern_fish",
+      "buildings/smithy",
+      "buildings/guardhouse",
+      "buildings/chapel",
+      "buildings/stall_produce",
+      "buildings/stall_fish",
+      "buildings/stall_cloth",
+      "buildings/stall_goods",
+      "buildings/town_well",
+      "buildings/town_fountain",
+      "buildings/lamppost",
+      "buildings/town_bench",
+      "buildings/watchtower",
+      "buildings/wall_long",
+      "buildings/wall_low",
+      "buildings/wall_corner",
+      "buildings/pillar_tall",
+      "buildings/pillar_short",
+      "buildings/ruin_arch",
+      "buildings/road_arch",
+      "buildings/lookout_ruin",
+      "buildings/bridge_river",
+      "buildings/footbridge",
+      "buildings/town_wall",
+      "buildings/town_tower_red",
+      "buildings/town_tower_teal",
+      "buildings/gate_pier",
+      "buildings/gate_leaf",
+      "buildings/gate_threshold",
+      "buildings/castle_keep",
+      "buildings/castle_gatehouse",
+      "buildings/lighthouse",
+      "buildings/harbor_warehouse",
+      "buildings/docked_boat",
+      "buildings/wizard_tower",
+      "buildings/abbey",
+      "buildings/harbor_pier",
+      "buildings/stone_quay",
+      "buildings/cloister_arch",
+      "buildings/library_hall",
+      "buildings/sawmill",
+      "buildings/stables",
+      "buildings/stilt_hut",
+      "buildings/drying_rack",
+      "buildings/minehead",
+      "buildings/smelter",
+      "buildings/landmark_windmill",
+      "buildings/landmark_stone_bridge",
+      "buildings/landmark_abbey_ruin",
+      "buildings/landmark_lighthouse",
+      "buildings/landmark_fountain",
+      "props/wood_fence",
+      "props/signpost",
+      "props/hedge",
+      "props/abandoned_cart",
+      "props/hay_bale",
+      "props/trough",
+      "props/fishing_dock",
+      "props/shrine",
+      "props/signal_fire",
+      "props/brazier",
+      "props/cave_mouth",
+      "props/crypt_entrance",
+      "props/mine_entrance",
+      "props/wild_ruin_tower",
+      "props/wild_bone_altar",
+      "props/wild_obelisk",
+      "props/wild_dead_tree",
+      "props/wild_border_pillar",
+      "props/chest",
+      "props/chest_lid",
+      "props/chest_chain",
+      "props/barrel",
+      "props/crate",
+      "props/keycache_base",
+      "props/keycache_lid",
+      "props/key_emblem",
+      "props/journal_base",
+      "props/journal_book",
+      "props/crystal_shrine_base",
+      "props/crystal_cluster",
+      "props/haven_bank_booth",
+      "props/haven_market_stall",
+      "props/haven_smithy_forge",
+      "props/haven_slayer_post",
+      "props/haven_quest_board",
+      "props/haven_fountain",
+      "props/chest_iron",
+      "props/chest_legendary",
+      "props/portal_extract",
+      "props/waystone_shrine",
+      "props/gravestone_osrs",
+      "props/campfire_stone",
+      "dungeons/trap_plate",
+      "dungeons/trap_spikes",
+      "hero/adventurer",
+      "weapons/sword_long",
+      "weapons/scimitar",
+      "weapons/battleaxe",
+      "weapons/warhammer",
+      "weapons/staff_arcane",
+      "weapons/bow_long",
+      "weapons/shield_kite",
+      "enemies/mob_goblin",
+      "enemies/mob_skeleton",
+      "enemies/mob_bandit",
+      "enemies/mob_wolf",
+      "enemies/mob_troll",
+      "enemies/mob_frost_giant",
+      "enemies/mob_wraith",
+      "enemies/mob_dark_knight",
+      "fx/loot_pile",
+      "fx/node_scrap",
+      "fx/node_wood",
+      "fx/slash",
+      "fx/comet",
+      "fx/arrow",
+      "fx/spark",
+      "fx/glint",
+      "fx/burst",
+      "fx/flame",
+      "fx/meteor",
+      "fx/debris",
+      "fx/mote",
+      "mountains/mountain_peak",
+      "mountains/mountain_peak_snow",
+      "mountains/mountain_ridge",
+      "mountains/mountain_ridge_snow",
+      "mountains/cliff_wall",
+      "mountains/cliff_wall_tall",
+      "mountains/rock_face",
+      "mountains/pass_arch",
+      "mountains/pass_cairn",
+      "mountains/ore_ledge",
+      "mountains/plateau_ledge",
+      "landmarks/windmill",
+      "landmarks/standing_stones",
+      "landmarks/toll_gate",
+      "landmarks/graveyard_headstone",
+      "landmarks/iron_fence",
+      "landmarks/waterfall_ledge",
+      "landmarks/signpost_dir",
+      "landmarks/scarecrow",
+      "landmarks/milestone",
+      "landmarks/roadside_shrine",
+      "mounts/mount_horse",
+      "mounts/mount_dire_wolf",
+      "mounts/mount_spider",
+      "mounts/mount_elk",
+      "mounts/spirit_tree",
+      "mounts/canoe_station"
+    ],
+    "unrequested": [
+      "props/campfire",
+      "landmarks/poi_verdant_crown",
+      "landmarks/poi_rootbound_sanctum",
+      "props/verdant_root_forest_floor",
+      "nature/boulder_verdant",
+      "landmarks/poi_siren_teeth",
+      "landmarks/poi_tomb_of_tempest",
+      "landmarks/poi_aurora_monastery",
+      "nature/tree_pine2_snow",
+      "nature/cliff_outcrop_ice",
+      "landmarks/poi_crown_of_sun",
+      "landmarks/poi_black_sun_monolith",
+      "landmarks/poi_ruptured_moon",
+      "landmarks/poi_hanging_gardens",
+      "landmarks/poi_titans_marsh_tomb",
+      "landmarks/poi_pale_basilica",
+      "landmarks/poi_smugglers_lantern",
+      "landmarks/poi_northlight_spire",
+      "landmarks/poi_shattered_constellation",
+      "landmarks/poi_iron_crown",
+      "dungeons/wall_cave",
+      "dungeons/wall_crypt",
+      "dungeons/wall_mine",
+      "dungeons/wall_low_cave",
+      "dungeons/wall_low_crypt",
+      "dungeons/wall_low_mine",
+      "dungeons/wall_parapet_cave",
+      "dungeons/wall_parapet_crypt",
+      "dungeons/wall_parapet_mine",
+      "dungeons/corner_cave",
+      "dungeons/corner_crypt",
+      "dungeons/corner_mine",
+      "dungeons/pillar_cave",
+      "dungeons/pillar_crypt",
+      "dungeons/pillar_mine",
+      "dungeons/arch_doorway_cave",
+      "dungeons/arch_doorway_crypt",
+      "dungeons/arch_doorway_mine",
+      "dungeons/arch_exit_cave",
+      "dungeons/arch_exit_crypt",
+      "dungeons/arch_exit_mine",
+      "dungeons/brazier_dungeon",
+      "dungeons/campfire_dungeon",
+      "dungeons/mine_rail",
+      "dungeons/mine_cart",
+      "dungeons/crystal_cluster",
+      "dungeons/crypt_tomb",
+      "dungeons/ore_heap",
+      "dungeons/rune_ring",
+      "dungeons/rune_sigil",
+      "dungeons/moss_clump",
+      "dungeons/puddle",
+      "dungeons/pebble_cluster",
+      "characters/mage",
+      "characters/knight",
+      "characters/rogue",
+      "enemies/skeleton",
+      "enemies/zombie",
+      "enemies/goblin",
+      "enemies/spider",
+      "enemies/raider",
+      "enemies/wraith",
+      "enemies/cultist",
+      "enemies/golem",
+      "enemies/lich",
+      "enemies/goblin_warlord",
+      "enemies/elder_treant",
+      "enemies/wolf_matriarch",
+      "enemies/dread_archon",
+      "enemies/obsidian_behemoth",
+      "enemies/abyssal_sovereign",
+      "fx/item_coins",
+      "fx/item_gem",
+      "fx/item_potion",
+      "fx/item_rune",
+      "fx/item_scroll",
+      "fx/item_sword",
+      "fx/item_scimitar",
+      "fx/item_axe",
+      "fx/item_mace",
+      "fx/item_staff",
+      "fx/item_wand",
+      "fx/item_orb",
+      "fx/item_tome",
+      "fx/item_bow",
+      "fx/item_shield",
+      "fx/item_helm",
+      "fx/item_cuirass",
+      "fx/item_greaves",
+      "fx/item_boots",
+      "fx/item_gloves",
+      "fx/item_ring",
+      "fx/item_amulet",
+      "fx/item_cape",
+      "fx/item_ingot",
+      "fx/item_logs",
+      "fx/item_herb",
+      "fx/item_fish",
+      "fx/item_key",
+      "fx/item_arrows",
+      "fx/item_ore",
+      "fx/node_ore",
+      "fx/node_herb",
+      "fx/node_fish",
+      "followers/pet_wolf",
+      "followers/pet_imp",
+      "followers/pet_golem",
+      "followers/pet_spirit",
+      "followers/merc_sellsword",
+      "followers/merc_ranger",
+      "followers/merc_mage",
+      "followers/merc_berserker"
+    ]
+  },
+  "records": [
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 480,
+      "enemy": false,
+      "instances": 19
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 1027680,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 2184,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 60156,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 9174,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 160800,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 232194,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 23040,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "world_waterways_3d",
+      "kind": "Mesh",
+      "verts": 28,
+      "indices": 48,
+      "enemy": false,
+      "instances": 1218
+    },
+    {
+      "name": "world_waterways_3d",
+      "kind": "Mesh",
+      "verts": 34,
+      "indices": 60,
+      "enemy": false,
+      "instances": 406
+    },
+    {
+      "name": "world_waterways_3d",
+      "kind": "Mesh",
+      "verts": 58,
+      "indices": 108,
+      "enemy": false,
+      "instances": 233
+    },
+    {
+      "name": "world_waterways_3d",
+      "kind": "Mesh",
+      "verts": 27,
+      "indices": 54,
+      "enemy": false,
+      "instances": 93
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 9072,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 82,
+      "indices": 240,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 82,
+      "indices": 240,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 82,
+      "indices": 240,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/smithy",
+      "kind": "Mesh",
+      "verts": 13620,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/smithy",
+      "kind": "Mesh",
+      "verts": 13620,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/tavern_saw",
+      "kind": "Mesh",
+      "verts": 8544,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "dungeons/trap_plate",
+      "kind": "Mesh",
+      "verts": 4590,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "dungeons/trap_spikes",
+      "kind": "Mesh",
+      "verts": 1992,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "props/chest",
+      "kind": "Mesh",
+      "verts": 6816,
+      "enemy": false,
+      "instances": 36
+    },
+    {
+      "name": "props/chest_lid",
+      "kind": "Mesh",
+      "verts": 2604,
+      "enemy": false,
+      "instances": 36
+    },
+    {
+      "name": "props/chest_chain",
+      "kind": "Mesh",
+      "verts": 7452,
+      "enemy": false,
+      "instances": 23
+    },
+    {
+      "name": "props/chest_iron",
+      "kind": "Mesh",
+      "verts": 8736,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "props/chest_legendary",
+      "kind": "Mesh",
+      "verts": 12528,
+      "enemy": false,
+      "instances": 70
+    },
+    {
+      "name": "props/barrel",
+      "kind": "Mesh",
+      "verts": 8028,
+      "enemy": false,
+      "instances": 64
+    },
+    {
+      "name": "props/crate",
+      "kind": "Mesh",
+      "verts": 4944,
+      "enemy": false,
+      "instances": 61
+    },
+    {
+      "name": "props/crystal_shrine_base",
+      "kind": "Mesh",
+      "verts": 7464,
+      "enemy": false,
+      "instances": 31
+    },
+    {
+      "name": "props/crystal_cluster",
+      "kind": "Mesh",
+      "verts": 2364,
+      "enemy": false,
+      "instances": 31
+    },
+    {
+      "name": "props/keycache_base",
+      "kind": "Mesh",
+      "verts": 4854,
+      "enemy": false,
+      "instances": 27
+    },
+    {
+      "name": "props/keycache_lid",
+      "kind": "Mesh",
+      "verts": 2088,
+      "enemy": false,
+      "instances": 27
+    },
+    {
+      "name": "props/key_emblem",
+      "kind": "Mesh",
+      "verts": 3012,
+      "enemy": false,
+      "instances": 27
+    },
+    {
+      "name": "props/journal_base",
+      "kind": "Mesh",
+      "verts": 4302,
+      "enemy": false,
+      "instances": 34
+    },
+    {
+      "name": "props/journal_book",
+      "kind": "Mesh",
+      "verts": 3606,
+      "enemy": false,
+      "instances": 34
+    },
+    {
+      "name": "props/brazier",
+      "kind": "Mesh",
+      "verts": 6324,
+      "enemy": false,
+      "instances": 10
+    },
+    {
+      "name": "props/abandoned_cart",
+      "kind": "Mesh",
+      "verts": 10098,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "props/cave_mouth",
+      "kind": "Mesh",
+      "verts": 15342,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "props/brazier",
+      "kind": "Mesh",
+      "verts": 6324,
+      "enemy": false,
+      "instances": 12
+    },
+    {
+      "name": "props/wild_obelisk",
+      "kind": "Mesh",
+      "verts": 7512,
+      "enemy": false,
+      "instances": 4
+    },
+    {
+      "name": "props/signpost",
+      "kind": "Mesh",
+      "verts": 7086,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "props/wild_border_pillar",
+      "kind": "Mesh",
+      "verts": 10080,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "props/shrine",
+      "kind": "Mesh",
+      "verts": 22923,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "props/hedge",
+      "kind": "Mesh",
+      "verts": 9084,
+      "enemy": false,
+      "instances": 10
+    },
+    {
+      "name": "props/hay_bale",
+      "kind": "Mesh",
+      "verts": 4698,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "props/campfire_stone",
+      "kind": "Mesh",
+      "verts": 13860,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "props/abandoned_cart",
+      "kind": "Mesh",
+      "verts": 10098,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "props/haven_fountain",
+      "kind": "Mesh",
+      "verts": 9924,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "props/brazier",
+      "kind": "Mesh",
+      "verts": 6324,
+      "enemy": false,
+      "instances": 4
+    },
+    {
+      "name": "fx/loot_pile",
+      "kind": "Mesh",
+      "verts": 5550,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "fx/node_scrap",
+      "kind": "Mesh",
+      "verts": 10356,
+      "enemy": false,
+      "instances": 17
+    },
+    {
+      "name": "fx/node_wood",
+      "kind": "Mesh",
+      "verts": 6171,
+      "enemy": false,
+      "instances": 5
+    },
+    {
+      "name": "nature/ore_iron",
+      "kind": "Mesh",
+      "verts": 3360,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "nature/ore_mithril",
+      "kind": "Mesh",
+      "verts": 3360,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "nature/ore_runite",
+      "kind": "Mesh",
+      "verts": 3630,
+      "enemy": false,
+      "instances": 15
+    },
+    {
+      "name": "nature/tree_willow",
+      "kind": "Mesh",
+      "verts": 11196,
+      "enemy": false,
+      "instances": 13
+    },
+    {
+      "name": "nature/tree_yew",
+      "kind": "Mesh",
+      "verts": 21900,
+      "enemy": false,
+      "instances": 11
+    },
+    {
+      "name": "nature/tree_magic",
+      "kind": "Mesh",
+      "verts": 13242,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "nature/herb_patch",
+      "kind": "Mesh",
+      "verts": 5898,
+      "enemy": false,
+      "instances": 27
+    },
+    {
+      "name": "nature/fishing_spot",
+      "kind": "Mesh",
+      "verts": 4905,
+      "enemy": false,
+      "instances": 34
+    },
+    {
+      "name": "nature/fallen_log",
+      "kind": "Mesh",
+      "verts": 5160,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "nature/mushroom",
+      "kind": "Mesh",
+      "verts": 7524,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "nature/rock_small",
+      "kind": "Mesh",
+      "verts": 2112,
+      "enemy": false,
+      "instances": 6
+    },
+    {
+      "name": "nature/mushroom",
+      "kind": "Mesh",
+      "verts": 7524,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "nature/mushroom",
+      "kind": "Mesh",
+      "verts": 7524,
+      "enemy": false,
+      "instances": 11
+    },
+    {
+      "name": "nature/rock_small",
+      "kind": "Mesh",
+      "verts": 2112,
+      "enemy": false,
+      "instances": 8
+    },
+    {
+      "name": "nature/rock_small",
+      "kind": "Mesh",
+      "verts": 2112,
+      "enemy": false,
+      "instances": 9
+    },
+    {
+      "name": "nature/mushroom",
+      "kind": "Mesh",
+      "verts": 7524,
+      "enemy": false,
+      "instances": 8
+    },
+    {
+      "name": "nature/ore_iron",
+      "kind": "Mesh",
+      "verts": 3360,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "nature/ore_mithril",
+      "kind": "Mesh",
+      "verts": 3360,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "mounts/spirit_tree",
+      "kind": "Mesh",
+      "verts": 22218,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "landmarks/scarecrow",
+      "kind": "Mesh",
+      "verts": 1896,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "landmarks/toll_gate",
+      "kind": "Mesh",
+      "verts": 2124,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "landmarks/milestone",
+      "kind": "Mesh",
+      "verts": 1203,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "landmarks/signpost_dir",
+      "kind": "Mesh",
+      "verts": 1155,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "landmarks/signpost_dir",
+      "kind": "Mesh",
+      "verts": 1155,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "nature/ore_runite",
+      "kind": "Mesh",
+      "verts": 3630,
+      "enemy": false,
+      "instances": 15
+    },
+    {
+      "name": "buildings/cottage_thatch",
+      "kind": "Mesh",
+      "verts": 11280,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/lamppost",
+      "kind": "Mesh",
+      "verts": 4368,
+      "enemy": false,
+      "instances": 9
+    },
+    {
+      "name": "buildings/landmark_windmill",
+      "kind": "Mesh",
+      "verts": 32400,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/wall_low",
+      "kind": "Mesh",
+      "verts": 9324,
+      "enemy": false,
+      "instances": 15
+    },
+    {
+      "name": "buildings/pillar_tall",
+      "kind": "Mesh",
+      "verts": 7122,
+      "enemy": false,
+      "instances": 4
+    },
+    {
+      "name": "buildings/lamppost",
+      "kind": "Mesh",
+      "verts": 4368,
+      "enemy": false,
+      "instances": 22
+    },
+    {
+      "name": "buildings/stall_produce",
+      "kind": "Mesh",
+      "verts": 7482,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/stall_goods",
+      "kind": "Mesh",
+      "verts": 7044,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/stall_cloth",
+      "kind": "Mesh",
+      "verts": 7164,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/town_bench",
+      "kind": "Mesh",
+      "verts": 3342,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "buildings/pillar_short",
+      "kind": "Mesh",
+      "verts": 6474,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "buildings/wall_low",
+      "kind": "Mesh",
+      "verts": 9324,
+      "enemy": false,
+      "instances": 20
+    },
+    {
+      "name": "buildings/lamppost",
+      "kind": "Mesh",
+      "verts": 4368,
+      "enemy": false,
+      "instances": 14
+    },
+    {
+      "name": "buildings/town_bench",
+      "kind": "Mesh",
+      "verts": 3342,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "buildings/town_wall",
+      "kind": "Mesh",
+      "verts": 4908,
+      "enemy": false,
+      "instances": 155
+    },
+    {
+      "name": "buildings/town_tower_red",
+      "kind": "Mesh",
+      "verts": 7320,
+      "enemy": false,
+      "instances": 13
+    },
+    {
+      "name": "buildings/town_tower_teal",
+      "kind": "Mesh",
+      "verts": 7320,
+      "enemy": false,
+      "instances": 14
+    },
+    {
+      "name": "buildings/gate_pier",
+      "kind": "Mesh",
+      "verts": 8226,
+      "enemy": false,
+      "instances": 12
+    },
+    {
+      "name": "buildings/gate_leaf",
+      "kind": "Mesh",
+      "verts": 2232,
+      "enemy": false,
+      "instances": 12
+    },
+    {
+      "name": "buildings/gate_threshold",
+      "kind": "Mesh",
+      "verts": 1608,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "mounts/spirit_tree",
+      "kind": "Mesh",
+      "verts": 22218,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "nature/tree_magic",
+      "kind": "Mesh",
+      "verts": 13242,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "nature/herb_patch",
+      "kind": "Mesh",
+      "verts": 5898,
+      "enemy": false,
+      "instances": 27
+    },
+    {
+      "name": "nature/fishing_spot",
+      "kind": "Mesh",
+      "verts": 4905,
+      "enemy": false,
+      "instances": 34
+    },
+    {
+      "name": "nature/tree_oak",
+      "kind": "Mesh",
+      "verts": 17508,
+      "enemy": false,
+      "instances": 10
+    },
+    {
+      "name": "nature/tree_pine",
+      "kind": "Mesh",
+      "verts": 21198,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "nature/tree_dead",
+      "kind": "Mesh",
+      "verts": 10098,
+      "enemy": false,
+      "instances": 4
+    },
+    {
+      "name": "nature/tree_pine2",
+      "kind": "Mesh",
+      "verts": 20460,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "nature/tree_oak",
+      "kind": "Mesh",
+      "verts": 17508,
+      "enemy": false,
+      "instances": 25
+    },
+    {
+      "name": "nature/grass_tuft",
+      "kind": "Mesh",
+      "verts": 600,
+      "enemy": false,
+      "instances": 14
+    },
+    {
+      "name": "nature/grass_clump",
+      "kind": "Mesh",
+      "verts": 792,
+      "enemy": false,
+      "instances": 14
+    },
+    {
+      "name": "nature/flower_sprig",
+      "kind": "Mesh",
+      "verts": 3174,
+      "enemy": false,
+      "instances": 6
+    },
+    {
+      "name": "nature/bush",
+      "kind": "Mesh",
+      "verts": 4590,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "nature/fern",
+      "kind": "Mesh",
+      "verts": 3888,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "nature/flower_bush",
+      "kind": "Mesh",
+      "verts": 13590,
+      "enemy": false,
+      "instances": 2
+    },
+    {
+      "name": "nature/flower_patch",
+      "kind": "Mesh",
+      "verts": 5988,
+      "enemy": false,
+      "instances": 4
+    },
+    {
+      "name": "nature/grass_tuft",
+      "kind": "Mesh",
+      "verts": 600,
+      "enemy": false,
+      "instances": 37
+    },
+    {
+      "name": "nature/flower_sprig",
+      "kind": "Mesh",
+      "verts": 3174,
+      "enemy": false,
+      "instances": 17
+    },
+    {
+      "name": "nature/grass_clump",
+      "kind": "Mesh",
+      "verts": 792,
+      "enemy": false,
+      "instances": 17
+    },
+    {
+      "name": "nature/flower_patch",
+      "kind": "Mesh",
+      "verts": 5988,
+      "enemy": false,
+      "instances": 14
+    },
+    {
+      "name": "nature/fern",
+      "kind": "Mesh",
+      "verts": 3888,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "nature/bush",
+      "kind": "Mesh",
+      "verts": 4590,
+      "enemy": false,
+      "instances": 5
+    },
+    {
+      "name": "nature/grass_tuft",
+      "kind": "Mesh",
+      "verts": 600,
+      "enemy": false,
+      "instances": 54
+    },
+    {
+      "name": "nature/flower_sprig",
+      "kind": "Mesh",
+      "verts": 3174,
+      "enemy": false,
+      "instances": 32
+    },
+    {
+      "name": "nature/grass_clump",
+      "kind": "Mesh",
+      "verts": 792,
+      "enemy": false,
+      "instances": 28
+    },
+    {
+      "name": "nature/flower_patch",
+      "kind": "Mesh",
+      "verts": 5988,
+      "enemy": false,
+      "instances": 21
+    },
+    {
+      "name": "nature/fern",
+      "kind": "Mesh",
+      "verts": 3888,
+      "enemy": false,
+      "instances": 6
+    },
+    {
+      "name": "nature/flower_bush",
+      "kind": "Mesh",
+      "verts": 13590,
+      "enemy": false,
+      "instances": 9
+    },
+    {
+      "name": "nature/bush",
+      "kind": "Mesh",
+      "verts": 4590,
+      "enemy": false,
+      "instances": 8
+    },
+    {
+      "name": "nature/flower_sprig",
+      "kind": "Mesh",
+      "verts": 3174,
+      "enemy": false,
+      "instances": 36
+    },
+    {
+      "name": "nature/grass_clump",
+      "kind": "Mesh",
+      "verts": 792,
+      "enemy": false,
+      "instances": 24
+    },
+    {
+      "name": "nature/grass_tuft",
+      "kind": "Mesh",
+      "verts": 600,
+      "enemy": false,
+      "instances": 29
+    },
+    {
+      "name": "nature/flower_bush",
+      "kind": "Mesh",
+      "verts": 13590,
+      "enemy": false,
+      "instances": 7
+    },
+    {
+      "name": "nature/flower_patch",
+      "kind": "Mesh",
+      "verts": 5988,
+      "enemy": false,
+      "instances": 24
+    },
+    {
+      "name": "HeroBodyMesh",
+      "kind": "SkinnedMesh",
+      "verts": 6829,
+      "indices": 18324,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroGearArmorLeatherMesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 6829,
+      "indices": 5139,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroBodyMesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 4517,
+      "indices": 6072,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroGearArmorLeatherMesh",
+      "kind": "SkinnedMesh",
+      "verts": 20472,
+      "indices": 71106,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroGearBootsLeather",
+      "kind": "SkinnedMesh",
+      "verts": 5407,
+      "indices": 19752,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroGearCape",
+      "kind": "SkinnedMesh",
+      "verts": 4538,
+      "indices": 20223,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroGearHelm",
+      "kind": "SkinnedMesh",
+      "verts": 8731,
+      "indices": 19956,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroGearLegs",
+      "kind": "SkinnedMesh",
+      "verts": 2555,
+      "indices": 7986,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "HeroNeutralGloves",
+      "kind": "SkinnedMesh",
+      "verts": 811,
+      "indices": 2568,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/staff_arcane",
+      "kind": "Mesh",
+      "verts": 6726,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/staff_arcane",
+      "kind": "Mesh",
+      "verts": 6726,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/staff_arcane",
+      "kind": "Mesh",
+      "verts": 6726,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/staff_arcane",
+      "kind": "Mesh",
+      "verts": 6726,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/staff_arcane",
+      "kind": "Mesh",
+      "verts": 6726,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/shield_kite",
+      "kind": "Mesh",
+      "verts": 7488,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/shield_kite",
+      "kind": "Mesh",
+      "verts": 7488,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/shield_kite",
+      "kind": "Mesh",
+      "verts": 7488,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "weapons/shield_kite",
+      "kind": "Mesh",
+      "verts": 7488,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "mob_goblin_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 3314,
+      "indices": 12444,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_goblin_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 2460,
+      "indices": 9768,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_skeleton_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 3139,
+      "indices": 14958,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_skeleton_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 2990,
+      "indices": 5316,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_bandit_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 3669,
+      "indices": 13710,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_bandit_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 1418,
+      "indices": 5220,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_wolf_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 3206,
+      "indices": 17652,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_wolf_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 400,
+      "indices": 2184,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_troll_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 3398,
+      "indices": 15096,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_troll_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 1731,
+      "indices": 5850,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_frost_giant_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 2780,
+      "indices": 11724,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_frost_giant_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 3285,
+      "indices": 10938,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_wraith_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 2934,
+      "indices": 9432,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_wraith_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 2324,
+      "indices": 7956,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_dark_knight_Mesh",
+      "kind": "SkinnedMesh",
+      "verts": 994,
+      "indices": 4440,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "mob_dark_knight_Mesh_1",
+      "kind": "SkinnedMesh",
+      "verts": 6018,
+      "indices": 13212,
+      "enemy": true,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 24,
+      "indices": 36,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "fx/debris",
+      "kind": "Mesh",
+      "verts": 438,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 408,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 774,
+      "enemy": false,
+      "instances": 3
+    },
+    {
+      "name": "props/portal_extract",
+      "kind": "Mesh",
+      "verts": 14520,
+      "enemy": false,
+      "instances": 9
+    },
+    {
+      "name": "props/waystone_shrine",
+      "kind": "Mesh",
+      "verts": 6096,
+      "enemy": false,
+      "instances": 24
+    },
+    {
+      "name": "fx/meteor",
+      "kind": "Mesh",
+      "verts": 1146,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "fx/arrow",
+      "kind": "Mesh",
+      "verts": 1614,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 98,
+      "indices": 288,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 51804,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "nature/tree_pine",
+      "kind": "Mesh",
+      "verts": 21198,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "nature/tree_pine2",
+      "kind": "Mesh",
+      "verts": 20460,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "nature/tree_oak",
+      "kind": "Mesh",
+      "verts": 17508,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "nature/tree_dead",
+      "kind": "Mesh",
+      "verts": 10098,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "nature/tree_dead_giant",
+      "kind": "Mesh",
+      "verts": 12108,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "fx/mote",
+      "kind": "Mesh",
+      "verts": 1206,
+      "enemy": false,
+      "instances": 30
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 4,
+      "indices": 6,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 4,
+      "indices": 6,
+      "enemy": false,
+      "instances": 166
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 4,
+      "indices": 6,
+      "enemy": false,
+      "instances": 102
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 18,
+      "indices": 48,
+      "enemy": false,
+      "instances": 63
+    },
+    {
+      "name": "fx/spark",
+      "kind": "Mesh",
+      "verts": 630,
+      "enemy": false,
+      "instances": 5
+    },
+    {
+      "name": "fx/flame",
+      "kind": "Mesh",
+      "verts": 2328,
+      "enemy": false,
+      "instances": 616
+    },
+    {
+      "name": "fx/burst",
+      "kind": "Mesh",
+      "verts": 1266,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 8,
+      "indices": 12,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 24,
+      "enemy": false,
+      "instances": 84
+    },
+    {
+      "name": "fx/glint",
+      "kind": "Mesh",
+      "verts": 2016,
+      "enemy": false,
+      "instances": 1
+    },
+    {
+      "name": "fx/slash",
+      "kind": "Mesh",
+      "verts": 1116,
+      "enemy": false,
+      "instances": 0
+    },
+    {
+      "name": "fx/comet",
+      "kind": "Mesh",
+      "verts": 1056,
+      "enemy": false,
+      "instances": 200
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 82,
+      "indices": 240,
+      "enemy": false,
+      "instances": 16
+    },
+    {
+      "name": "",
+      "kind": "Mesh",
+      "verts": 98,
+      "indices": 288,
+      "enemy": false,
+      "instances": 28
+    },
+    {
+      "name": "",
+      "kind": "LineSegments",
+      "verts": 2048,
+      "enemy": false,
+      "instances": 1
+    }
+  ],
+  "active": 145,
+  "enemyGeometries": 16,
+  "enemyMaps": 1,
+  "memory": {
+    "geometries": 164,
+    "textures": 51
+  },
+  "render": {
+    "frame": 6,
+    "calls": 194,
+    "triangles": 4785497,
+    "points": 0,
+    "lines": 0
+  }
+}

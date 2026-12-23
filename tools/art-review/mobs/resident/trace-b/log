@@ -1,0 +1,19 @@
+deployed {
+  renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)'
+}
+{
+  px: 10924,
+  py: 8068,
+  weather: 'ash',
+  roster: [
+    'skeleton',          'zombie',
+    'goblin',            'spider',
+    'raider',            'wraith',
+    'cultist',           'golem',
+    'lich',              'goblin_warlord',
+    'elder_treant',      'wolf_matriarch',
+    'dread_archon',      'obsidian_behemoth',
+    'abyssal_sovereign'
+  ]
+}
+measured { ready: 184, unrequested: 112 } 145 16 1 { geometries: 198, textures: 51 } { frame: 6, calls: 194, triangles: 4785077, points: 0, lines: 0 }

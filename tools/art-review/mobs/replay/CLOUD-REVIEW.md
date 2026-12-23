@@ -1,0 +1,13 @@
+# Eight enemy rigs on a shared grain map
+
+The paired production canvases are in final. Each pair places b65773cc on top and 8b4ac98b below. The enemy silhouettes are directly comparable. The central player uses the earlier hero in the upper frame and the independently merged new hero in the lower frame.
+
+At default zoom, 16 body and trim meshes across all eight rigs produced main-camera draw callbacks in Idle and Attack. Before the change they referenced eight texture objects. The new build used one actual texture object and one UUID f5b75ade-dc4e-4ca3-9702-200316a5ef66 across all four frames. This identifier is session-specific. Every mesh had a 128×128 map, UV coordinates beyond the unit interval and RepeatWrapping on both axes. All 1,551 non-image GLB buffer views, including UV, skin, mesh and animation data, matched the earlier version byte for byte.
+
+The first 1.85× trial lost part of the frost giant's horns, so it was rejected. The final close-ups at 1.55× contain all projected skinned vertices. A foreground plant partly overlaps the troll's lower leg, and a background light standard is behind the giant's horn. Look at the two close-ups together. The Attack frame uses a forced melee state and maps to 0.05395 seconds on the heavy actors' Attack clips because of their long windup. Slam uses the heavy strike state and maps to 0.75604 seconds. Weapon positions and projected geometry agree between revisions. The same potential visual overlap remains. No full-cycle weapon self-intersection claim follows from these two frames.
+
+The staged wolf exercises its mapped renderer asset without a normal enemy type. The remaining seven actors use actual game enemy instances. Their world collision checks returned clear. Fixed skeleton projections, camera, weather, light and pose comparisons passed for all four pairs.
+
+The sum of the eight GLBs was 3,455,324 bytes before and 3,362,168 after. Adding the shared map once gives 3,373,647 bytes of distinct assets, a reduction of 81,677 bytes. The no-store test server received eight requests for that map in the candidate session. Together with the GLBs, decoded body bytes were 3,454,000 in this diagnostic. Network savings in production depend on caching. This SwiftShader evidence does not establish native GPU performance, mobile viability or offline operation.
+
+See final/comparison.json for draw counts and projection checks, final/identities.json for exact file hashes, and each side's records.json for detailed readings. Use sha256sum -c SHA256SUMS to check the archive. The independent replay launcher and README are in mob-replay.zip. The optional pair.sh uses ImageMagick to stack raw canvases at original pixel scale.

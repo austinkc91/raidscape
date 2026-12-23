@@ -1,0 +1,15 @@
+# Enemy map replay
+
+This is a focused production renderer diagnostic for b65773ccfb029b92cd2eac6d42c6767579387709 and 8b4ac98bc51b10bdb4d80f2c1415698287bf18f0. It reads two isolated Raidscape checkout roots. Supply Node, Playwright and Chromium. Set CHROME_PATH for a custom Chromium executable.
+
+    node replay.js /path/to/b65773cc /path/to/8b4ac98b /path/to/fresh-output
+
+The default launcher requires a Metal renderer. Use CLOUD=1 for Linux Chromium and SwiftShader diagnostics. The output directory must be fresh and outside the checkouts. The harness serves the app over loopback with no-store responses and blocks service workers. It does not exercise the production cache or establish frame rates. Run performance and upgrade gates separately.
+
+The browser deploys the actual Isle raid at 844×390 with seed 424. Simulation time, positions, actor timers and weather initialization are controlled. The first two frames use default zoom. The actor order is goblin, skeleton, bandit, wolf, troll, frost giant, wraith and dark knight. Seven actors use RS.Enemy. Wolf is an explicit renderer fixture because the normal enemy roster has no wolf type. This does not demonstrate natural spawning for that model. The two heavy figures are then staged to either side of the hero at supported 1.55× zoom. The close-up positions are checked against world collision.
+
+The fixture selects the existing animation states through the production attack timer. The eight-model Attack frame requests melee for comparison, including for models normally using other combat states. The timer is at 0.244 seconds remaining, 0.2 seconds elapsed. A heavy enemy's long windup maps this into an early point in Attack. A separate Slam frame shows the pose driven by its usual strike state at the same timer. These snapshots do not cover an entire attack cycle. The cameras, lighting, poses, draw observations and skinned vertex bounds are recorded in each records.json. The center hero differs between these two revisions because the previously merged hero is present in the newer checkout.
+
+Each visible mesh's temporary onAfterRender observer records main-camera draws and texture object references, forwards the original callback, and restores it after the frame. No materials, animation clips, projection matrices, renderer logic or game files are patched. The two materials of all eight actors must reach the camera render, and their skinned bounds must fit. One object and UUID are required across all 16 candidate material draws. A single GPU-facing map does not guarantee a single HTTP request in this no-store diagnostic. Resource counts appear in comparison.json.
+
+Pinned SHA-256 checks cover the hero, scene, enemy GLBs and manifest, service worker and grain map. The verifier compares every non-image binary buffer view and the structural mesh, skin, animation, UV, sampler and material contracts. The output includes raw PNGs, identities.json and comparison.json. For saved results run node compare.js against the evidence directory.
