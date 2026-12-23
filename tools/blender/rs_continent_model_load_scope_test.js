@@ -23,5 +23,7 @@ check({props:[]},[]);
 check({props:[{key:'props/tree-verdant-crown'},{key:'props/verdant-rootbound'}]},['landmarks/poi_verdant_crown','landmarks/poi_rootbound_sanctum']);
 check({props:[{key:'props/storm-tempest-tomb'}]},['landmarks/poi_tomb_of_tempest']);
 check({props:[{key:'props/storm-siren-teeth',fireOnly:true}]},[]);
+check({props:[{key:'props/tree-pine-2-snow'},{key:'props/cliff-outcrop-ice'}]},['nature/tree_pine2_snow','nature/cliff_outcrop_ice']);
+check({props:[{key:'props/rocks-mossy-boulders-verdant'}]},['nature/boulder_verdant']);
 const dungeon=check({isDungeon:true,props:[{key:'dungeons/old'}]},[],false);assert.deepEqual(dungeon,['legacy/dungeon']);
 console.log('CONTINENT_MODEL_LOAD_SCOPE_PASS: title loads no regional cohort; Verdant/Storm only actual placed model keys; legacy and dungeon preloads unchanged');

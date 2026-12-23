@@ -2321,13 +2321,70 @@
   // blend weight between the two tiles. Results land in the scratch object
   // `_tn` (no per-node allocation).
   const _tn = { r: 0, g: 0, b: 0, tile: TILE.grass, tile2: TILE.grass, altW: 0 };
+  // Regional surfaces encode different atlas materials, not a single grass
+  // tile with a recolor. The final column supplies distinct atmospheric tint.
+  // No changes to world height/collision, POI positions, or weather state.
+  const CONTINENT_SURFACES = {
+    verdant:[TILE.moss,TILE.dirt,'#31563d','#75814c','#a69b72',0x8aa88b,.85],
+    storm:[TILE.stone,TILE.sand,'#596e70','#929780','#b4a181',0x90a9bc,.92],
+    frost:[TILE.plaster,TILE.dirt,'#dcebf1','#a5becd','#9cb1bf',0xb7d6e9,1.04],
+    aurora:[TILE.slate,TILE.plaster,'#506575','#9ab5c2','#9fb0b9',0x83b8ce,.91],
+    star:[TILE.slate,TILE.stone,'#3f4056','#777b94','#8f879e',0x8582ab,.86],
+    ash:[TILE.stone,TILE.slate,'#594744','#81716a','#a08573',0xae8576,.89],
+    emerald:[TILE.foliage,TILE.moss,'#2b5035','#587b43','#788959',0x6c9977,.78],
+    sable:[TILE.mud,TILE.moss,'#414735','#687044','#948765',0x839476,.73],
+    sun:[TILE.sand,TILE.stone,'#b59a69','#ad7954','#e1bf87',0xe8c394,1.07],
+    dread:[TILE.mud,TILE.slate,'#45464a','#77737c','#96928e',0x88879b,.73],
+    tide:[TILE.sand,TILE.mud,'#a4aa83','#7d8d79','#c8b993',0x9cbdc1,.95],
+    obs:[TILE.slate,TILE.stone,'#453d3d','#75605a','#9e8376',0xb48679,.85],
+    abyss:[TILE.slate,TILE.stone,'#40364e','#776484','#92849d',0x8f79ad,.8]
+  };
+  function regionalSurface(id) { return CONTINENT_SURFACES[id] || CONTINENT_SURFACES.verdant; }
+  // Hand-trodden woodland tracks, icy rock paths, shoreline sand and mining
+  // trails have their own material and width. No legacy curbed road ribbon.
+  const CONTINENT_TRAILS = {
+    verdant:[42,TILE.dirt,'#72684b'],storm:[49,TILE.stone,'#777f7a'],
+    frost:[38,TILE.dirt,'#839aa9'],aurora:[39,TILE.slate,'#8299aa'],
+    star:[44,TILE.stone,'#888397'],ash:[45,TILE.slate,'#887168'],
+    emerald:[37,TILE.dirt,'#6c7651'],sable:[36,TILE.mud,'#81765b'],
+    sun:[48,TILE.sand,'#c5a473'],dread:[37,TILE.mud,'#777581'],
+    tide:[48,TILE.sand,'#c7b997'],obs:[46,TILE.stone,'#8e7770'],
+    abyss:[40,TILE.slate,'#85748e']
+  };
+  function blendHex(a,b,t) {
+    let out=0;
+    for(const shift of [16,8,0])out|=Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t)<<shift;
+    return out;
+  }
+  function regionalAtmosphere(env,profile) {
+    const style=CONTINENT_SURFACES[profile?.id];
+    if(!style)return env;
+    const night=clamp(env.nightFactor||0,0,1);
+    const dusk=clamp(env.duskGlow||0,0,1);
+    const tint=style[5], daylight=(1-night)*(.76-.18*dusk);
+    // Copy: WorldLife owns the shared weather/clock and Wilderness modifiers.
+    // Preserve their intensity, turn colors towards the region only by day,
+    // and keep the hero readable through smoke, dusk and night.
+    return {...env,skyHex:blendHex(env.skyHex,tint,.25*daylight),
+      fogHex:blendHex(env.fogHex,tint,.48*daylight),
+      hemiSkyHex:blendHex(env.hemiSkyHex,tint,.22*daylight),
+      hemiGroundHex:blendHex(env.hemiGroundHex,tint,.17*daylight),
+      fogNear:Math.max(370,env.fogNear*style[6]),
+      fogFar:Math.max(1200,env.fogFar*style[6])};
+  }
   function terrainNode(x, y, world) {
     if(world && world.continentProfile) {
-      const n = noise(x,y,780,757), micro=noise(x,y,180,77);
-      const col=linHex(world.continentProfile.visual?.ground||'#356244'), v=.81+.32*n+.11*micro;
-      const w=roadWeight(x,y);
-      _tn.r=col[0]*v;_tn.g=col[1]*v;_tn.b=col[2]*v;
-      _tn.tile=TILE.grass;_tn.tile2=TILE.dirt;_tn.altW=w*.9;
+      const style=regionalSurface(world.continentProfile.id);
+      const n=noise(x,y,610,757),micro=noise(x,y,145,77);
+      const patch=smoothstep(clamp((n-.27)/.55,0,1)),trail=CONTINENT_TRAILS[world.continentProfile.id]||CONTINENT_TRAILS.verdant;
+      const road=1-smoothstep(clamp((roadDist(x,y)-trail[0]*.62)/(trail[0]+36),0,1));
+      const a=linHex(style[2]),b=linHex(style[3]),c=linHex(trail[2]);
+      const v=.76+.36*micro;
+      _tn.r=((a[0]*(1-patch)+b[0]*patch)*(1-road)+c[0]*road)*v;
+      _tn.g=((a[1]*(1-patch)+b[1]*patch)*(1-road)+c[1]*road)*v;
+      _tn.b=((a[2]*(1-patch)+b[2]*patch)*(1-road)+c[2]*road)*v;
+      _tn.tile=style[0];_tn.tile2=road>.22?trail[1]:style[1];
+      _tn.altW=road>.22?Math.max(.4,road):patch*.75;
       return _tn;
     }
     const polys = BIOME_POLYS;
@@ -2730,7 +2787,8 @@
     const positions = [], colors = [], normals = [], uvs = [];
     const tiles = [], tiles2 = [], blends = [];
     const _tn = [0, 0, 0];
-    const halfW = 76;
+    const regionalTrail=CONTINENT_TRAILS[world.continentProfile?.id];
+    const halfW = regionalTrail?regionalTrail[0]:76;
     const fracs = [-1, -0.9, -0.8, -0.66, -0.46, -0.22, 0.22, 0.46, 0.66, 0.8, 0.9, 1];
     const dirtCols = ['#7a5b3e', '#8f6c48', '#886544', '#9c7652', '#a47e58', '#b08a62', '#a47e58', '#9c7652', '#886544', '#8f6c48', '#7a5b3e'];
     const cobbleCols = ['#a99a82', '#b2a48a', '#a8997f', '#b7a98c', '#aca085', '#c4b79a', '#aca085', '#b7a98c', '#a8997f', '#b2a48a', '#a99a82'];
@@ -2778,6 +2836,15 @@
     // Colour + blend for one ribbon corner.
     function cornerStyle(px, py, band, cob, worn, jitter, isOuter, tile1, tile2) {
       const isShoulder = (band === 0 || band === 10);
+      if(regionalTrail){
+        const target=linHex(regionalTrail[2]),ground=groundTintAt(px,py);
+        const fade=isOuter?.92:isShoulder?.55:(band===1||band===9)?.28:.05;
+        const v=.85+.27*worn+.08*jitter;
+        _rc.r=target[0]*v*(1-fade)+ground[0]*fade;
+        _rc.g=target[1]*v*(1-fade)+ground[1]*fade;
+        _rc.b=target[2]*v*(1-fade)+ground[2]*fade;
+        _rc.blend=fade;return _rc;
+      }
       const isCurb = (band === 1 || band === 9);
       const k = clamp(cob, 0, 1);
       let r, g, b, blend = 0;
@@ -2892,6 +2959,7 @@
             tile1 = cobbled ? TILE.cobble : TILE.dirt;
             tile2 = cobbled ? TILE.dirt : tile1;
           }
+          if(regionalTrail){tile1=regionalTrail[1];tile2=regionalSurface(world.continentProfile.id)[0];}
           const cA0 = cornerStyle(ax0, ay0, band, a.cob, a.worn, jA, band === 0, tile1, tile2);
           const rA0 = cA0.r, gA0 = cA0.g, bA0 = cA0.b, blA0 = cA0.blend;
           const cA1 = cornerStyle(ax1, ay1, band, a.cob, a.worn, jA, band === 10, tile1, tile2);
@@ -2910,7 +2978,7 @@
 
           // Irregular curb setts hugging the ragged edge (skipped on cobbled
           // stretches and where paving covers the lane).
-          if ((band === 0 || band === 10) && !cobbled) {
+          if (!regionalTrail && (band === 0 || band === 10) && !cobbled) {
             const eg = fracs[9] * halfW;
             const east = hash(Math.floor(a.x / 37), Math.floor(a.y / 37), 71);
             if (east < 0.72) {
@@ -17817,7 +17885,9 @@
         const idx = counts.portal;
         if (idx < dyn.portal.instanceMatrix.count) {
           counts.portal++;
-          setInstMat(dyn.portal, idx, con.x, h, con.y, 0, -(con.rot || 0), 0, 1.55, 1.55, 1.55);
+          const regionalEntrance=!indoor&&!!this.world?.continentProfile&&con.portalKind!=='exit';
+          const portalScale=regionalEntrance?.82:1.55;
+          setInstMat(dyn.portal, idx, con.x, h, con.y, 0, -(con.rot || 0), 0, portalScale, portalScale, portalScale);
           const glowCol = con.glow || (con.portalKind === 'exit' ? '#ffd166' : '#7fd4ff');
           hexToColor(glowCol, _col);
           dyn.portal.setColorAt(idx, _col);
@@ -18895,6 +18965,7 @@
     let env = RS.WorldLife.getEnvironment();
     if (!env) return;
     if (RS.Wilderness && RS.Wilderness.modifyEnvironment) env = RS.Wilderness.modifyEnvironment(env);
+    if (this.world?.continentProfile) env = regionalAtmosphere(env,this.world.continentProfile);
     if (this.scene.background && this.scene.background.setHex) this.scene.background.setHex(env.skyHex);
     if (this.scene.fog) {
       if (this.scene.fog.color && this.scene.fog.color.setHex) this.scene.fog.color.setHex(env.fogHex);
@@ -19055,7 +19126,9 @@
         const h = indoor ? 0 : this.meshHeightRaw(con.x, con.y);
         const glowCol = con.glow || (con.portalKind === 'exit' ? '#ffd166' : '#7fd4ff');
         const pulse = 0.5 + 0.5 * Math.sin(time * 2.3 + i * 1.7);
-        add(con.x, h + 80, con.y, glowCol, 1.1 + 0.3 * pulse, 950, 40);
+        const regionalEntrance=!indoor&&!!world?.continentProfile&&con.portalKind!=='exit';
+        if(regionalEntrance)add(con.x,h+40,con.y,glowCol,.25+.10*pulse,300,24);
+        else add(con.x, h + 80, con.y, glowCol, 1.1 + 0.3 * pulse, 950, 40);
       }
     }
 
@@ -19362,10 +19435,15 @@
         } else if (fx.type === 'cave') {
           const col = fx.color || '#7fd4ff';
           const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + lx * 0.01);
-          this.pushGlow(lx, lh + 4, ly - 34, 105, col, 0.28 + 0.12 * pulse);
-          this.pushZBeam(lx, lh + 26, ly - 36, 15, 130, col, 0.34 + 0.15 * pulse);
-          this.pushBolt(lx, lh + 178, ly - 30, 10 + 2.5 * pulse, col, 0.85 + 0.28 * pulse);
-          this.pushHalo(lx, lh + 178, ly - 30, 34 + 7 * pulse, col, 0.52 + 0.2 * pulse);
+          if(this.world?.continentProfile){
+            this.pushGlow(lx,lh+4,ly-34,55,col,.12+.06*pulse);
+            this.pushHalo(lx,lh+54,ly-30,12+3*pulse,col,.16+.06*pulse);
+          }else{
+            this.pushGlow(lx, lh + 4, ly - 34, 105, col, 0.28 + 0.12 * pulse);
+            this.pushZBeam(lx, lh + 26, ly - 36, 15, 130, col, 0.34 + 0.15 * pulse);
+            this.pushBolt(lx, lh + 178, ly - 30, 10 + 2.5 * pulse, col, 0.85 + 0.28 * pulse);
+            this.pushHalo(lx, lh + 178, ly - 30, 34 + 7 * pulse, col, 0.52 + 0.2 * pulse);
+          }
           const dC = this._lastCam ? Math.hypot(lx - this._lastCam.x, ly - this._lastCam.y) : 0;
           if (dC < 1200 && Math.random() < stepDt * 2.2) {
             this._spawnFxPart(0, lx + (Math.random() - 0.5) * 80, lh + 6 + Math.random() * 40, ly - 30 + (Math.random() - 0.5) * 60,
@@ -19577,9 +19655,15 @@
         const glowCol = con.glow || (con.portalKind === 'exit' ? '#ffd166' : '#7fd4ff');
         const pulse = 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.7);
         const rad = con.portalKind === 'exit' ? 58 : 44;
-        this.pushGlow(con.x, h + 1.6, con.y, rad * 1.5, glowCol, 0.36 + 0.14 * pulse);
-        this.pushZBeam(con.x, h + 4, con.y, rad * 0.62, 90, glowCol, 0.42 + 0.16 * pulse);
-        this.pushHalo(con.x, h + 72, con.y, rad * 0.85, glowCol, 0.52 + 0.2 * pulse);
+        if(!indoor&&this.world?.continentProfile&&con.portalKind!=='exit'){
+          this.pushGlow(con.x,h+1.6,con.y,rad*1.05,glowCol,.20+.07*pulse);
+          this.pushThinRing(con.x,h+2.5,con.y,rad*.85,glowCol,.42+.12*pulse,0);
+          this.pushHalo(con.x,h+35,con.y,rad*.45,glowCol,.14+.06*pulse);
+        }else{
+          this.pushGlow(con.x, h + 1.6, con.y, rad * 1.5, glowCol, 0.36 + 0.14 * pulse);
+          this.pushZBeam(con.x, h + 4, con.y, rad * 0.62, 90, glowCol, 0.42 + 0.16 * pulse);
+          this.pushHalo(con.x, h + 72, con.y, rad * 0.85, glowCol, 0.52 + 0.2 * pulse);
+        }
         continue;
       }
       if (con.state === 'empty') continue;

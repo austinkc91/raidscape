@@ -1,0 +1,296 @@
+[
+  {
+    "asset": "poi_hanging_gardens",
+    "coordinates": [
+      7115,
+      48778
+    ],
+    "triangles": 3158,
+    "vertices": 3772,
+    "materials": 6,
+    "bounds_Zup": [
+      [
+        -92.0,
+        -90.83392333984375,
+        -6.081587791442871
+      ],
+      [
+        86.0,
+        62.463096618652344,
+        157.9929962158203
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -92.0,
+        -6.081587791442871,
+        -62.463096618652344
+      ],
+      [
+        86.0,
+        157.9929962158203,
+        90.83392333984375
+      ]
+    ],
+    "bytes": 4951000,
+    "sha256": "0e7e0536d9054c8cb173c013863d34821e185e9b37ab8ac20a8f777980bccd07",
+    "scale": "1 world pixel, glTF Y-up ground origin. Static visual landmark, no functional portal; preserve authored gameplay anchors/collision and clear routes.",
+    "runtime_bytes": 590132,
+    "runtime_sha256": "0edab1e57d985bda98b277d3c511eedf15679e6d84247d805281b6aab0e620cd",
+    "runtime_texture_images": 5,
+    "runtime_draw_primitives": 5,
+    "runtime_path": "assets/models/landmarks/poi_hanging_gardens.glb"
+  },
+  {
+    "asset": "poi_titans_marsh_tomb",
+    "coordinates": [
+      30615,
+      54578
+    ],
+    "triangles": 1130,
+    "vertices": 605,
+    "materials": 4,
+    "bounds_Zup": [
+      [
+        -88.66252136230469,
+        -60.76415252685547,
+        -1.7306947708129883
+      ],
+      [
+        99.91133117675781,
+        64.99756622314453,
+        91.84951782226562
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -88.66252136230469,
+        -1.7306947708129883,
+        -64.99756622314453
+      ],
+      [
+        99.91133117675781,
+        91.84951782226562,
+        60.76415252685547
+      ]
+    ],
+    "bytes": 5488892,
+    "sha256": "6e7479223727578cefa9c3fb4703cefdfdeb6abbdae4410cd148e678f875341f",
+    "scale": "1 world pixel, glTF Y-up ground origin. Static visual landmark, no functional portal; preserve authored gameplay anchors/collision and clear routes.",
+    "runtime_bytes": 587256,
+    "runtime_sha256": "980d62927e0b2a7ee5ee9ea254021099167fe0b41abcde691d1fc8229e2f0fdc",
+    "runtime_texture_images": 6,
+    "runtime_draw_primitives": 4,
+    "runtime_path": "assets/models/landmarks/poi_titans_marsh_tomb.glb"
+  },
+  {
+    "asset": "poi_pale_basilica",
+    "coordinates": [
+      95615,
+      52078
+    ],
+    "triangles": 1172,
+    "vertices": 648,
+    "materials": 3,
+    "bounds_Zup": [
+      [
+        -88.29977416992188,
+        -58.0,
+        0.0
+      ],
+      [
+        89.44871520996094,
+        58.0,
+        170.8876953125
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -88.29977416992188,
+        0.0,
+        -58.0
+      ],
+      [
+        89.44871520996094,
+        170.8876953125,
+        58.0
+      ]
+    ],
+    "bytes": 5589648,
+    "sha256": "39721d77c01596dd04e8a459059dd267c2b0cd28b90316afcba780360386a1d1",
+    "scale": "1 world pixel, glTF Y-up ground origin. Static visual landmark, no functional portal; preserve authored gameplay anchors/collision and clear routes.",
+    "runtime_bytes": 625680,
+    "runtime_sha256": "9fb80e039fd6486cf65ce71d488a4f9b28e9f537f2c21eff9d581c063cf64a3d",
+    "runtime_texture_images": 6,
+    "runtime_draw_primitives": 3,
+    "runtime_path": "assets/models/landmarks/poi_pale_basilica.glb"
+  },
+  {
+    "asset": "poi_smugglers_lantern",
+    "coordinates": [
+      15115,
+      69578
+    ],
+    "triangles": 2234,
+    "vertices": 1209,
+    "materials": 5,
+    "bounds_Zup": [
+      [
+        -51.904563903808594,
+        -52.330238342285156,
+        0.0
+      ],
+      [
+        70.05693817138672,
+        49.89191436767578,
+        179.47227478027344
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -51.904563903808594,
+        0.0,
+        -49.89191436767578
+      ],
+      [
+        70.05693817138672,
+        179.47227478027344,
+        52.330238342285156
+      ]
+    ],
+    "bytes": 4803836,
+    "sha256": "c096402357f4d334cb6f6ba5097c6cc28f615af5976495aba0c7a34e1a682024",
+    "scale": "1 world pixel, glTF Y-up ground origin. Static visual landmark, no functional portal; preserve authored gameplay anchors/collision and clear routes.",
+    "runtime_bytes": 505284,
+    "runtime_sha256": "b82eb0ad542a9dc24f35fd8567759d700630c7840d4dfba1c953c8716c530dcf",
+    "runtime_texture_images": 4,
+    "runtime_draw_primitives": 4,
+    "runtime_path": "assets/models/landmarks/poi_smugglers_lantern.glb"
+  },
+  {
+    "asset": "poi_northlight_spire",
+    "coordinates": [
+      62615,
+      12078
+    ],
+    "triangles": 644,
+    "vertices": 358,
+    "materials": 5,
+    "bounds_Zup": [
+      [
+        -74.07755279541016,
+        -64.64397430419922,
+        0.0
+      ],
+      [
+        64.85009002685547,
+        69.4945068359375,
+        218.12770080566406
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -74.07755279541016,
+        0.0,
+        -69.4945068359375
+      ],
+      [
+        64.85009002685547,
+        218.12770080566406,
+        64.64397430419922
+      ]
+    ],
+    "bytes": 2774272,
+    "sha256": "87b0415ee7429d45037f98f9ebdcc162c9b627babad1e8e01ba4175e1cf859b4",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 299092,
+    "runtime_sha256": "8eac45a11c1759fb3a2b272fbd76343bf8c2506938ebcfbbb7eabf356a6dd6ef",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 5,
+    "runtime_path": "assets/models/landmarks/poi_northlight_spire.glb"
+  },
+  {
+    "asset": "poi_shattered_constellation",
+    "coordinates": [
+      92615,
+      13578
+    ],
+    "triangles": 948,
+    "vertices": 534,
+    "materials": 5,
+    "bounds_Zup": [
+      [
+        -85.62976837158203,
+        -68.41778564453125,
+        0.0
+      ],
+      [
+        79.95674896240234,
+        64.76554107666016,
+        190.29620361328125
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -85.62976837158203,
+        0.0,
+        -64.76554107666016
+      ],
+      [
+        79.95674896240234,
+        190.29620361328125,
+        68.41778564453125
+      ]
+    ],
+    "bytes": 5509140,
+    "sha256": "8217b6b5a2930f24155cf4b46d1894cbc2a78d7f7b3f02d161f392a4ca537fc3",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 607500,
+    "runtime_sha256": "ba08bbeb54c2184597e74a7366323605ca131f80b7656f83b9c72b13497a675d",
+    "runtime_texture_images": 6,
+    "runtime_draw_primitives": 5,
+    "runtime_path": "assets/models/landmarks/poi_shattered_constellation.glb"
+  },
+  {
+    "asset": "poi_iron_crown",
+    "coordinates": [
+      50115,
+      68078
+    ],
+    "triangles": 1404,
+    "vertices": 772,
+    "materials": 4,
+    "bounds_Zup": [
+      [
+        -82.96431732177734,
+        -70.61042785644531,
+        0.0
+      ],
+      [
+        80.45789337158203,
+        71.34730529785156,
+        137.3140869140625
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -82.96431732177734,
+        0.0,
+        -71.34730529785156
+      ],
+      [
+        80.45789337158203,
+        137.3140869140625,
+        70.61042785644531
+      ]
+    ],
+    "bytes": 2822192,
+    "sha256": "d5754d084ff6bcda003c7309ae48cf7bd2371b58b27267ad49aaa1e20caac7af",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 347020,
+    "runtime_sha256": "1ad97b822d40dc73b89fa1ef2dd2933f852c04762ce2664a161af749f4ffdfaa",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 4,
+    "runtime_path": "assets/models/landmarks/poi_iron_crown.glb"
+  }
+]

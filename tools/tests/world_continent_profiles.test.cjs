@@ -33,9 +33,12 @@ test('13 distinct terrain shapes, bounded slopes and finite elevations across ac
  for(const {profile:p} of all){
   const heights=[];
   for(let y=0;y<=16000;y+=800)for(let x=0;x<=24000;x+=800){
-   const z=C.sampleHeight(p,x,y);assert.ok(Number.isFinite(z)&&z>=0&&z<=200,p.id+' '+z);
-   assert.ok(Math.abs(C.sampleHeight(p,x+10,y)-z)<2.5);
-   assert.ok(Math.abs(C.sampleHeight(p,x,y+10)-z)<2.5);
+   // Regional relief intentionally adds up to 220 world units of broad
+   // elevation while preserving bounded walkable local grade. The previous
+   // 200-unit ceiling belonged to the flatter pilot recipes.
+   const z=C.sampleHeight(p,x,y);assert.ok(Number.isFinite(z)&&z>=0&&z<=420,p.id+' '+z);
+   assert.ok(Math.abs(C.sampleHeight(p,x+10,y)-z)<=2.0);
+   assert.ok(Math.abs(C.sampleHeight(p,x,y+10)-z)<=2.0);
    heights.push(z.toFixed(4));
   }unique.add(heights.join());
  }assert.equal(unique.size,13);assert.equal(new Set(all.map(x=>x.profile.visual.ground)).size,13);

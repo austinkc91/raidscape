@@ -848,6 +848,7 @@
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
     if (!this.continentProfile && RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
+    if (this.continentProfile && RS.ContinentRuntime?.dressScenery) RS.ContinentRuntime.dressScenery(this);
     this._ensureSpawnWalkable();
     this._buildShadowIndex();
     this._buildMinimap();

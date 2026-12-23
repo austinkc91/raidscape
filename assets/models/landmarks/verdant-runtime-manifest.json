@@ -110,45 +110,42 @@
   },
   {
     "asset": "verdant_root_forest_floor",
-    "triangles": 1949,
-    "vertices": 1732,
-    "materials": 1,
-    "material_names": [
-      "root_cluster_01"
-    ],
+    "triangles": 460,
+    "vertices": 520,
+    "materials": 2,
     "bounds_Zup": [
       [
-        -57.52732849121094,
-        -37.35212707519531,
-        0.06121034920215607
+        -54.367488861083984,
+        -29.26556968688965,
+        -3.96474027633667
       ],
       [
-        57.46063995361328,
-        37.239906311035156,
-        42.0208740234375
+        53.537200927734375,
+        29.53109359741211,
+        16.611522674560547
       ]
     ],
     "bounds_Yup": [
       [
-        -57.52732849121094,
-        0.06121034920215607,
-        -37.239906311035156
+        -54.367488861083984,
+        -3.96474027633667,
+        -29.53109359741211
       ],
       [
-        57.46063995361328,
-        42.0208740234375,
-        37.35212707519531
+        53.537200927734375,
+        16.611522674560547,
+        29.26556968688965
       ]
     ],
-    "bytes": 3047100,
-    "sha256": "879ff221d933d216459f4d6959fb46369fc4c8f3f5e7ee1f57423ccb2e4ccfc8",
-    "origin": "ground at local (0,0,0); world pixel units, glTF Y-up",
-    "collision": "visual mesh only; explicit tested local blocker primitives separately; no implied passability",
-    "runtime_bytes": 477228,
-    "runtime_sha256": "918e290d2061e95721ee7917adbd086f91bd7cd530ca9f3f13f65b9c83a99bdb",
-    "runtime_texture_images": 3,
-    "runtime_draw_primitives": 1,
-    "runtime_alpha_mask": false,
-    "runtime_path": "assets/models/props/verdant_root_forest_floor.glb"
+    "bytes": 6676280,
+    "sha256": "9e663fa50fbc9e72e5a9c26fe69c63d49766c61e39e4fc3bf994e0a66712ccc5",
+    "scale": "use .75\u20131.0 at root-edge clusters, origin terrain height, buried fringe; no full ground plate, visual-only root/fern detail; no collider unless actually obstruction. Existing path untouched.",
+    "runtime_bytes": 222812,
+    "runtime_sha256": "25c99cccaf34d539d22e540accbff8c40ae2a837a859e1a752e473bbb51cb320",
+    "runtime_path": "assets/models/props/verdant_root_forest_floor.glb",
+    "runtime_texture_images": 4,
+    "runtime_draw_primitives": 2,
+    "placement": "Identical existing decorative floor asset key replacement first; preserve old collision radius/placement as authorized by coder then move to curated site recipe. Original source named verdant_root_fern_bank.glb. Actual roots only; no broad soil plate. Full original returned exact source hash; CC0 Jolcham oak and Tree Small 02 alpha/diffuse.",
+    "source_asset": "verdant_root_fern_bank"
   }
 ]

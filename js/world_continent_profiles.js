@@ -6,7 +6,7 @@
   const RS=window.RS=window.RS||{};
   const recipes={
     storm:['#647b78','#c3b797','#9fb9c5',42,37,1200,560, .52,'pine-2 dead','cliff-outcrop','landmark-lighthouse','town-inn-fish',3, 'Windward ridge patrols'],
-    frost:['#859a9f','#d9e3e4','#c9e7ff',76,61,1550,700,.46,'pine pine-2','cliff-outcrop','lookout-ruin','town-smithy',4,'Snow pass sentinels'],
+    frost:['#859a9f','#d9e3e4','#c9e7ff',76,61,1550,700,.46,'pine-2-snow pine-2-snow','cliff-outcrop-ice','lookout-ruin','town-smithy',4,'Snow pass sentinels'],
     aurora:['#475f72','#b4c3c8','#85e4da',60,47,1800,620,.39,'pine-2 magic','rocks-mossy-boulders','wizard-tower','town-chapel',4,'Northern crystal patrols'],
     star:['#39475a','#949aaa','#b9a2e6',91,73,1600,800,.24,'dead magic','cliff-outcrop','wild-obelisk','town-chapel',5,'Astral crag guardians'],
     verdant:['#315d3e','#b7ad76','#83c898',30,22,1700,880,.74,'oak pine-2','rocks-mossy-boulders','tree-verdant-crown','town-inn-saw',3,'Old-growth woodland patrols'],
@@ -95,10 +95,30 @@
       theme:Object.assign(copy(base.theme||{}),{grassFallback:ground,tint:{color:accent,alpha:.12},preview:{accent,glow:accent+'66'}})});
     return {profile,region,ready:false,validation:{authoredRoutes:authoredCount,checkedBounds:true,knownLoot:true,knownEncounterArchetypes:true,knownBiome:true,requiresNativeSmoke:true}};
   }
+  // Directional regional relief: two broad terrain scales. Parameters are
+  // [ridgeHeight, wavelength, directionRadians, localRise, localWavelength].
+  // Positive elevation offsets avoid accidental below-floor terrain; the
+  // steepest combined grade remains bounded on all authored route segments.
+  // These are visual landforms, not collision or navigation obstacles.
+  const RELIEF={
+    verdant:[110,880,.48,28,390],storm:[175,1300,.25,38,460],
+    frost:[220,1750,1.0,42,570],aurora:[175,1300,1.3,32,450],
+    star:[215,1750,.12,30,550],ash:[170,1350,.82,32,450],
+    emerald:[140,1100,1.35,24,350],sable:[45,1100,.4,15,450],
+    sun:[145,1280,1.75,28,430],dread:[110,1100,2.1,24,450],
+    tide:[65,1050,.1,18,460],obs:[220,1900,.75,38,500],
+    abyss:[210,1900,2.6,35,520]
+  };
   function sampleHeight(profile,x,y){
     if(!profile||!Number.isFinite(x)||!Number.isFinite(y))return 0;
     const t=profile.terrain;
-    return t.base+t.amplitude*(.65*Math.sin(x/t.wavelength+t.phase)*Math.cos(y/(t.wavelength*.87))+.27*Math.sin((x+y)/t.detail+t.phase));
+    const old=t.base+t.amplitude*(.65*Math.sin(x/t.wavelength+t.phase)*Math.cos(y/(t.wavelength*.87))+.27*Math.sin((x+y)/t.detail+t.phase));
+    const r=RELIEF[profile.id];if(!r)return old;
+    const [high,wave,angle,rise,detail]=r,c=Math.cos(angle),s=Math.sin(angle);
+    const u=x*c+y*s,v=-x*s+y*c;
+    const broad=high*.5*(1+Math.sin(u/wave+t.phase)*Math.cos(v/(wave*1.35)));
+    const local=rise*.5*(1+Math.sin(v/detail+t.phase+.45*Math.sin(u/(detail*2))));
+    return old+broad+local;
   }
   function compileAll(){return Object.keys(recipes).map(compile).filter(Boolean);}
   RS.ContinentProfiles={compile,compileAll,sampleHeight,distanceToPath};
