@@ -860,8 +860,8 @@
         if (enc.healHp && player.maxHp) {
           player.hp = Math.min(player.maxHp, (player.hp || 0) + enc.healHp);
         }
-        if (enc.healMana && player.maxMana) {
-          player.mana = Math.min(player.maxMana, (player.mana || 0) + enc.healMana);
+        if (enc.healMana && player.manaMax) {
+          player.mana = Math.min(player.manaMax, (player.mana || 0) + enc.healMana);
         }
         if (RS.UI && RS.UI.toast) {
           RS.UI.toast(enc.title + ' — ' + enc.desc, p.color || '#98f0b5');
