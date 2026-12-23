@@ -1,0 +1,35 @@
+{
+  "scope": "Source and timing arithmetic only. Native captures and traversal outstanding.",
+  "roots": [
+    {
+      "root": "../baseline",
+      "worldlife": "259091d0d97dbe831106048f67d271047336f88d70a8c2640a87c6e37a18216b",
+      "ui": "658e83ec6dcc465325e1ac5926e069c1928b6e0c471bad7b4be148977a627a93",
+      "main": "9f4b35cd0c6cb6a76223c832044cd2523e2a2f600acddea85afde4d7c733db80",
+      "input": "22c1989cf591e2befb06f00e92dc3f7c313f370c5186b137f4014aa1bd5a085b"
+    },
+    {
+      "root": "../cliff-section",
+      "worldlife": "259091d0d97dbe831106048f67d271047336f88d70a8c2640a87c6e37a18216b",
+      "ui": "658e83ec6dcc465325e1ac5926e069c1928b6e0c471bad7b4be148977a627a93",
+      "main": "9f4b35cd0c6cb6a76223c832044cd2523e2a2f600acddea85afde4d7c733db80",
+      "input": "22c1989cf591e2befb06f00e92dc3f7c313f370c5186b137f4014aa1bd5a085b"
+    }
+  ],
+  "timings": [
+    {
+      "view": "pinecrest-southwall",
+      "slot": "10:00",
+      "afterDeploySimulationSeconds": 19.93333333333333,
+      "bucketSimulationMs": 902.7777777777778,
+      "minimumSimulationMsAfterFirstFrame": 852.7777777777778
+    },
+    {
+      "view": "pinecrest-arch-joins",
+      "slot": "10:45",
+      "afterDeploySimulationSeconds": 28.05833333333333,
+      "bucketSimulationMs": 902.7777777777778,
+      "minimumSimulationMsAfterFirstFrame": 852.7777777777778
+    }
+  ]
+}
