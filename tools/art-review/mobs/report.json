@@ -1,0 +1,4378 @@
+{
+  "main": "09f7727065c25093682d327d2881f5942d9c3412",
+  "prior": "b65773ccfb029b92cd2eac6d42c6767579387709",
+  "models": {
+    "mob_goblin": {
+      "main": {
+        "sha256": "fbae7d4f8e07a7ac43773f7259a6af2b7852a9644359f594235ae6bfac3446a8",
+        "fileBytes": 203544,
+        "rawBytes": 135824,
+        "accessors": 199,
+        "vertices": 1581,
+        "triangles": 3004,
+        "primitives": [
+          {
+            "vertices": 1193,
+            "triangles": 2286,
+            "bounds": [
+              [
+                -0.11998403072357178,
+                0.0,
+                -0.3432897925376892
+              ],
+              [
+                0.41823676228523254,
+                1.3530104160308838,
+                0.34342753887176514
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "34910c64f9aaaa5c559bdb077f8cd9a3cd05962c454083e00e102aa26383641b",
+              "NORMAL": "a3c83820109d94bf98848ab7c95f43b800179aef15b4bc9d72c5a74ab19f38f0",
+              "COLOR_0": "b96c26c00e4832055f7f76e99769eb418179b07608734e7e91bc1006cbb43cab",
+              "JOINTS_0": "9db2cc1802d1edbf1cb8676ea0cb03c3fdec1d5c74c5766989906316661d3dd4",
+              "WEIGHTS_0": "65687cb8155b955744a3f860e46b5cca4f2862a8e9ba85ff27fc4d5c9e398377",
+              "indices": "63e4825d38736a09bf2447990b03da3a75617233f90fa10c07a54c7183326d80"
+            }
+          },
+          {
+            "vertices": 388,
+            "triangles": 718,
+            "bounds": [
+              [
+                -0.1267695128917694,
+                0.34316301345825195,
+                -0.32400310039520264
+              ],
+              [
+                0.7935265898704529,
+                1.2059109210968018,
+                0.2820884883403778
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "0e373b75f34b449b978c62f7d3dd47330f27b03a67ea12a8cb6e9bb097ca4cbb",
+              "NORMAL": "cf8b14d84c7258c5394d8b7eeadb5911893fab126dcf331dcc55803225cad2d3",
+              "COLOR_0": "7b8bef106ccc48714b7c1fc8551f21ee4af8711d51d41df61a18e4e1187e4c17",
+              "JOINTS_0": "afdf4ff789115a7af1ee401b3b24146218c85610905fe0d4f76ec70fc30ec151",
+              "WEIGHTS_0": "3a2b6471cb5a23ae2068c546a8bc891b8d6bcdfe7cbe8e80f6f6a638c1a6b6a6",
+              "indices": "49f31ef93d76b99d03d925e4daf04be4e04771cd0c007be090a4bf64ee991806"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.1267695128917694,
+            0.0,
+            -0.3432897925376892
+          ],
+          [
+            0.7935265898704529,
+            1.3530104160308838,
+            0.34342753887176514
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 41.3891861707011,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "d8a47226d3a8ba7b5d199746f800852a1efe781fa7f723d2811f1853ce2a09c0",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "817896f31c965de544565aed920a145e2498fbcbdd60a463aa3c8c7a18b80d7b"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "daad15957c4f5f3a09f680bc67a064865da78f89d84086160299ac5f5e4c1fb5"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.5,
+            "dataSHA256": "1e5b7d9c796d88a2a7d945cfa3f34fe83da1fab71cf46db9748b50ded7e39f45"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "f166f0c104ee743287d927b5f84a8691f670595d4164e46c82ae3f063b308c8a"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "6c9a80c307dc0cfae85f3d886c424528db306796abb021fa6341ee1b0d97633a"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.800000011920929,
+            "dataSHA256": "b5fca858eef97420a414edb24d76caec72db509a0fee91955301cfc01f66fc04"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "dd4615380721c71c29878580a76c6b37a4a46965df0308d8b37dfe2d5e21d16d"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "20164aa9ba9176b319a42c6a4d3df72db13dc589fa396a0824f744bb1a5c2ee1"
+          }
+        },
+        "nodesSHA256": "0715a93e7d3b071c5bbefe8020f6c5c32af2635550e9295c4bc0931ee42e68d4",
+        "skinsSHA256": "67ce2a8d2a70ef86ca08b1df9c644158951fd5559d8e84280992472b1048b03c",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "54807f2e3442faf283d15a40c5e023eaa58f61042a1b2f1932515c9c68978bf7",
+        "fileBytes": 453796,
+        "rawBytes": 385448,
+        "accessors": 201,
+        "vertices": 5774,
+        "triangles": 7404,
+        "primitives": [
+          {
+            "vertices": 3314,
+            "triangles": 4148,
+            "bounds": [
+              [
+                -0.1267695128917694,
+                0.0,
+                -0.3045392334461212
+              ],
+              [
+                0.35565558075904846,
+                1.192777395248413,
+                0.34342753887176514
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.9619174003601074,
+                  -0.15123482048511505
+                ],
+                [
+                  1.1484858989715576,
+                  3.0672779083251953
+                ]
+              ],
+              "outOfUnitUVs": 2785
+            },
+            "bytesSHA256": {
+              "POSITION": "1abfe972fe3f89a0e417986e9330ff1e8b6185877d8a116918d02d5ce51413bf",
+              "NORMAL": "883c6503f64fa92193f201868af73f20ad7f06bbe240868ee2e04504798274b5",
+              "COLOR_0": "d252d2ab599433714783d0db27da3427ecdcbe47f855987a6e9602ce9b1e9d82",
+              "JOINTS_0": "ee6dd95b6f4ffd1623be9d56a83597b364de4268ef3f0a109e380a43dd1a24f1",
+              "WEIGHTS_0": "dfa6afc0e10c62916a2e22c1e74fc4c9a39291938dc2b4d9f7cd4cb9bf84c758",
+              "TEXCOORD_0": "c38d315005444ae6dac82a05a571446c5d9b44e230ddba2a93c6b1e5797acec4",
+              "indices": "fcbd4049ce4377c8ceb0a902c0f24465d217fec75b440efbebc723d4a7055903"
+            }
+          },
+          {
+            "vertices": 2460,
+            "triangles": 3256,
+            "bounds": [
+              [
+                -0.12609343230724335,
+                0.12743906676769257,
+                -0.3432897925376892
+              ],
+              [
+                0.7935266494750977,
+                1.3530102968215942,
+                0.2941802144050598
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.7268602252006531,
+                  0.27901536226272583
+                ],
+                [
+                  1.811043620109558,
+                  3.1977574825286865
+                ]
+              ],
+              "outOfUnitUVs": 2175
+            },
+            "bytesSHA256": {
+              "POSITION": "72c9393d60c3fea270c430ea8ddb4eca7aac820a18d2dc6571f7e6169cf1ece3",
+              "NORMAL": "222fc7e6e81b5c002ab3b53e92422d39708e9d813ada8fc1795aedacd74d6c8d",
+              "COLOR_0": "9b37bd4de5c6c8db142d23b9bd01a6a88c67d1af173b7d6f0e934dab0aa4f873",
+              "JOINTS_0": "777659a494feabcf2e89cae371a3bc5bfa730f0bce2fb9ba124be49dface0fef",
+              "WEIGHTS_0": "76ab4f3389e0e8915341fb54591ede2b155ab572487fdb34008e6df56d99dec4",
+              "TEXCOORD_0": "098a3043af2c11ae08da9ad602c9547232331652b27569fa3460c9014e3dc024",
+              "indices": "a1d6257ff7298e9264289d64f3aab634d632dbb827686865a94f98c34c03d254"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.1267695128917694,
+            0.0,
+            -0.3432897925376892
+          ],
+          [
+            0.7935266494750977,
+            1.3530102968215942,
+            0.34342753887176514
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 41.38918981736624,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "d8a47226d3a8ba7b5d199746f800852a1efe781fa7f723d2811f1853ce2a09c0",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "817896f31c965de544565aed920a145e2498fbcbdd60a463aa3c8c7a18b80d7b"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "daad15957c4f5f3a09f680bc67a064865da78f89d84086160299ac5f5e4c1fb5"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.5,
+            "dataSHA256": "1e5b7d9c796d88a2a7d945cfa3f34fe83da1fab71cf46db9748b50ded7e39f45"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "f166f0c104ee743287d927b5f84a8691f670595d4164e46c82ae3f063b308c8a"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "6c9a80c307dc0cfae85f3d886c424528db306796abb021fa6341ee1b0d97633a"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.800000011920929,
+            "dataSHA256": "b5fca858eef97420a414edb24d76caec72db509a0fee91955301cfc01f66fc04"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "dd4615380721c71c29878580a76c6b37a4a46965df0308d8b37dfe2d5e21d16d"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "20164aa9ba9176b319a42c6a4d3df72db13dc589fa396a0824f744bb1a5c2ee1"
+          }
+        },
+        "nodesSHA256": "0715a93e7d3b071c5bbefe8020f6c5c32af2635550e9295c4bc0931ee42e68d4",
+        "skinsSHA256": "67ce2a8d2a70ef86ca08b1df9c644158951fd5559d8e84280992472b1048b03c",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "49e340c2e04d5213b1a78f089fdb6561967fd39f5ec435939d2b11effdef7b94",
+        "fileBytes": 442236,
+        "rawBytes": 373936,
+        "accessors": 201,
+        "vertices": 5774,
+        "triangles": 7404,
+        "primitives": [
+          {
+            "vertices": 3314,
+            "triangles": 4148,
+            "bounds": [
+              [
+                -0.1267695128917694,
+                0.0,
+                -0.3045392334461212
+              ],
+              [
+                0.35565558075904846,
+                1.192777395248413,
+                0.34342753887176514
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.9619174003601074,
+                  -0.15123482048511505
+                ],
+                [
+                  1.1484858989715576,
+                  3.0672779083251953
+                ]
+              ],
+              "outOfUnitUVs": 2785
+            },
+            "bytesSHA256": {
+              "POSITION": "1abfe972fe3f89a0e417986e9330ff1e8b6185877d8a116918d02d5ce51413bf",
+              "NORMAL": "883c6503f64fa92193f201868af73f20ad7f06bbe240868ee2e04504798274b5",
+              "COLOR_0": "d252d2ab599433714783d0db27da3427ecdcbe47f855987a6e9602ce9b1e9d82",
+              "JOINTS_0": "ee6dd95b6f4ffd1623be9d56a83597b364de4268ef3f0a109e380a43dd1a24f1",
+              "WEIGHTS_0": "dfa6afc0e10c62916a2e22c1e74fc4c9a39291938dc2b4d9f7cd4cb9bf84c758",
+              "TEXCOORD_0": "c38d315005444ae6dac82a05a571446c5d9b44e230ddba2a93c6b1e5797acec4",
+              "indices": "fcbd4049ce4377c8ceb0a902c0f24465d217fec75b440efbebc723d4a7055903"
+            }
+          },
+          {
+            "vertices": 2460,
+            "triangles": 3256,
+            "bounds": [
+              [
+                -0.12609343230724335,
+                0.12743906676769257,
+                -0.3432897925376892
+              ],
+              [
+                0.7935266494750977,
+                1.3530102968215942,
+                0.2941802144050598
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.7268602252006531,
+                  0.27901536226272583
+                ],
+                [
+                  1.811043620109558,
+                  3.1977574825286865
+                ]
+              ],
+              "outOfUnitUVs": 2175
+            },
+            "bytesSHA256": {
+              "POSITION": "72c9393d60c3fea270c430ea8ddb4eca7aac820a18d2dc6571f7e6169cf1ece3",
+              "NORMAL": "222fc7e6e81b5c002ab3b53e92422d39708e9d813ada8fc1795aedacd74d6c8d",
+              "COLOR_0": "9b37bd4de5c6c8db142d23b9bd01a6a88c67d1af173b7d6f0e934dab0aa4f873",
+              "JOINTS_0": "777659a494feabcf2e89cae371a3bc5bfa730f0bce2fb9ba124be49dface0fef",
+              "WEIGHTS_0": "76ab4f3389e0e8915341fb54591ede2b155ab572487fdb34008e6df56d99dec4",
+              "TEXCOORD_0": "098a3043af2c11ae08da9ad602c9547232331652b27569fa3460c9014e3dc024",
+              "indices": "a1d6257ff7298e9264289d64f3aab634d632dbb827686865a94f98c34c03d254"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.1267695128917694,
+            0.0,
+            -0.3432897925376892
+          ],
+          [
+            0.7935266494750977,
+            1.3530102968215942,
+            0.34342753887176514
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 41.38918981736624,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "d8a47226d3a8ba7b5d199746f800852a1efe781fa7f723d2811f1853ce2a09c0",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "817896f31c965de544565aed920a145e2498fbcbdd60a463aa3c8c7a18b80d7b"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "daad15957c4f5f3a09f680bc67a064865da78f89d84086160299ac5f5e4c1fb5"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.5,
+            "dataSHA256": "1e5b7d9c796d88a2a7d945cfa3f34fe83da1fab71cf46db9748b50ded7e39f45"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "f166f0c104ee743287d927b5f84a8691f670595d4164e46c82ae3f063b308c8a"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "6c9a80c307dc0cfae85f3d886c424528db306796abb021fa6341ee1b0d97633a"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.800000011920929,
+            "dataSHA256": "b5fca858eef97420a414edb24d76caec72db509a0fee91955301cfc01f66fc04"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 47,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "dd4615380721c71c29878580a76c6b37a4a46965df0308d8b37dfe2d5e21d16d"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "20164aa9ba9176b319a42c6a4d3df72db13dc589fa396a0824f744bb1a5c2ee1"
+          }
+        },
+        "nodesSHA256": "0715a93e7d3b071c5bbefe8020f6c5c32af2635550e9295c4bc0931ee42e68d4",
+        "skinsSHA256": "67ce2a8d2a70ef86ca08b1df9c644158951fd5559d8e84280992472b1048b03c",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 373936,
+      "unchangedBINSHA256": "7dd358c4f0f8691126ee5899d3b0c29ad368e4f4fcb672f6cf205ebb92b698db",
+      "nonImageJSONDigest": "cc908c33ef8877e3e4d984ec6bd2278d83543dc96e352fedf2b1abd7ee6f6015",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          5.960464477539063e-08,
+          1.1920928955078125e-07,
+          0.0
+        ]
+      ],
+      "originalMaxDelta": 1.1920928955078125e-07,
+      "embedded": {
+        "sha256": "76875ab9bacc82b8a3bfa952ddbc4718a580cc1595f75100933ce1765434d229",
+        "bytes": 11511,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "37ea81f9e5d8505a5db47e8d2f29ea5aaffd0514de62c31dd4c13d54f862afe6",
+        "average": [
+          222.8050537109375,
+          222.8050537109375,
+          222.8050537109375
+        ],
+        "std": [
+          9.722126063891235,
+          9.722126063891235,
+          9.722126063891235
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_skeleton": {
+      "main": {
+        "sha256": "cd7989afcc68e42c335b4c380b941d4cf260573485ebf6c90f1e2b2b93f263e3",
+        "fileBytes": 189080,
+        "rawBytes": 120960,
+        "accessors": 203,
+        "vertices": 1365,
+        "triangles": 2524,
+        "primitives": [
+          {
+            "vertices": 955,
+            "triangles": 1770,
+            "bounds": [
+              [
+                -0.14000000059604645,
+                0.0,
+                -0.3947165310382843
+              ],
+              [
+                0.4247789978981018,
+                1.721059799194336,
+                0.31742268800735474
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "a2bd2aafdf9494c80a7671c876613dd4a2fd965df7f629977d4f732b7b77be25",
+              "NORMAL": "3e8a339364f0d521b31b1c292d8c958210c1d6feca15afcbc9bf5f3a4a9860cd",
+              "COLOR_0": "8ab9bb9612973fc03d418c20c63d0b9d1a06877e28d8c58d2d4948accdbe0e99",
+              "JOINTS_0": "9b0f2c20e9dcae1441a8e7a9d720f7f6dac903ccc833a169e21ce6f6bc958942",
+              "WEIGHTS_0": "39f8ddc0f4ae786c46701218847d8b0e036bb51a56ff241bc22b529e7f930610",
+              "indices": "ff13d970f4eb24fd6e6c4dc8a9b3dee8a33e8e787d87508d8914287b3325e6f1"
+            }
+          },
+          {
+            "vertices": 410,
+            "triangles": 754,
+            "bounds": [
+              [
+                -0.06724207103252411,
+                0.0860598012804985,
+                -0.3947165310382843
+              ],
+              [
+                0.8989195823669434,
+                1.6120598316192627,
+                0.33355674147605896
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "a3a75f32f80e033cb762b59e520817fc8a1adfd7e4a5d659d590599265f4f02a",
+              "NORMAL": "8c03a62f8266e68964f8755ba03fe98c887003ff5e141d31d1cfa3521aea6618",
+              "COLOR_0": "420e5c33afb2232f52d11c99bf6fd1dd074eab57f1a34c8a019a001809770a8a",
+              "JOINTS_0": "4b0b001ea8d3759893fbdc6921e3baab634cc027506f81489bb08465b3d91d55",
+              "WEIGHTS_0": "c79a495eb6b6247c4e114b3e3307242a1c74a0af18df68f84da49f4aac7437a1",
+              "indices": "bf600d15b5abda85f69368e8d048f0cce245e0c6bbe5d853e3b3ee94262f929a"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.14000000059604645,
+            0.0,
+            -0.3947165310382843
+          ],
+          [
+            0.8989195823669434,
+            1.721059799194336,
+            0.33355674147605896
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 40.672613486625195,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "3e5186e89e651fbf749753244ac09723b771c77b5b3bf9ef54bded0536220037",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "e808054adf37c42e335229fae22b75b4f5e3f8a3f6fcb2b557bdfa529d3369a5"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 46,
+            "duration": 1.0,
+            "dataSHA256": "3ff396d6ba2f7c7a7ca002f75a3c9293b91c91d9489c53b6f5d4353cd1316890"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "7b47a2b6b93872c508ebec93b136edadd4113dec487d506a21214734168c370d"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "dd37c49530f4952b8f922c5f49f402b7ff9e591b48cca9f9f39e1216fd641138"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "4f5de61eaac771ce2a3c366e19acdae0e5bde54470477e3dbbdee2c94e7f08cc"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "5267b467900498be35b66f96505f9f3d43b4933ed917258d46ad22e2610d023f"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "974c67cbf1c533d03b66ef220dc9500511838a0f8db2df6a975227b23ef9ae77"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "1b69412ca49a4266930c192996794b69628d669af004a24fdc2a50627842792d"
+          }
+        },
+        "nodesSHA256": "305b3b79ad1de0263967b745e95554751b5890b1587278529be8c98e4f9beb8d",
+        "skinsSHA256": "0e25c497ffae301ec1c81718e0ed788e47c2ea5f4213d6203719f895007613c2",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "a9bd20075387c4f5b966f9b1e0712dac70256dda96a2fba6f4ad5c547af8dd73",
+        "fileBytes": 468948,
+        "rawBytes": 400160,
+        "accessors": 205,
+        "vertices": 6129,
+        "triangles": 6758,
+        "primitives": [
+          {
+            "vertices": 3139,
+            "triangles": 4986,
+            "bounds": [
+              [
+                -0.14000000059604645,
+                0.0,
+                -0.315195232629776
+              ],
+              [
+                0.34494906663894653,
+                1.721059799194336,
+                0.3179031312465668
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.5898630619049072,
+                  -0.1246536374092102
+                ],
+                [
+                  0.9754616618156433,
+                  3.392133951187134
+                ]
+              ],
+              "outOfUnitUVs": 3010
+            },
+            "bytesSHA256": {
+              "POSITION": "6b43f872614edfd685bc891a0593aa1d4cb2c78f877e5d37b540993c5a418033",
+              "NORMAL": "1e5b34d0185884c6e1594018a4f0336cf211538dd0e46e8931983ce02b5b0089",
+              "COLOR_0": "4e8ddf16f60449cf60c2c073949c64170c2874e1fc360267deae3e0ab7446ce2",
+              "JOINTS_0": "1e197e89f3953bb2a7ace6d7789c63ddd134272f908994e037a5db5947adeff0",
+              "WEIGHTS_0": "3a57fcac5867b6e6c9dde825cc0089692f2dc9ea35dd26a63185a3fdbca47c40",
+              "TEXCOORD_0": "a9d939e65163765fba8dbee6bd2cccaa13bed41ebb05986ad3ee4c66706479a8",
+              "indices": "a46c87bdeb91bcd43a8b173dbfb22fa1711c81f8d73a9bfc9e69d3dc176b3394"
+            }
+          },
+          {
+            "vertices": 2990,
+            "triangles": 1772,
+            "bounds": [
+              [
+                -0.09610924124717712,
+                0.08561162650585175,
+                -0.3947165310382843
+              ],
+              [
+                0.8989195823669434,
+                1.596200942993164,
+                0.33355680108070374
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.7094501852989197,
+                  0.11650966852903366
+                ],
+                [
+                  1.6234806776046753,
+                  3.0106911659240723
+                ]
+              ],
+              "outOfUnitUVs": 2633
+            },
+            "bytesSHA256": {
+              "POSITION": "cc6d3127a3660f520390bef2f9987afea9d605db6eec87e6839d60530ee49002",
+              "NORMAL": "444ebae9614e1af46fabf7da0e32f8fc659317143f8ca653339895212913c5c2",
+              "COLOR_0": "a972791743cb9b6332b371d76a0611cf937f3dd91f447f5a276079507c874d0c",
+              "JOINTS_0": "4e5b2141b29c4d16025d9ec17fa6d2ad9b09d69e133de8271fd72b3a02fd8996",
+              "WEIGHTS_0": "2e5e335baed011296b32f94d205740f9badb1850f87e32c89d5ed6db60070ae6",
+              "TEXCOORD_0": "5de565fb650b6243316fbfb6d52b496d90256db5d6d3d30c271fc904c3fc17b1",
+              "indices": "88548fb3ef3ac2758e0dcd3e6eae49a7ea82e8e8ccc6ad54c9eb1abaef99bad4"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.14000000059604645,
+            0.0,
+            -0.3947165310382843
+          ],
+          [
+            0.8989195823669434,
+            1.721059799194336,
+            0.33355680108070374
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 40.672613486625195,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "3e5186e89e651fbf749753244ac09723b771c77b5b3bf9ef54bded0536220037",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "e808054adf37c42e335229fae22b75b4f5e3f8a3f6fcb2b557bdfa529d3369a5"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 46,
+            "duration": 1.0,
+            "dataSHA256": "3ff396d6ba2f7c7a7ca002f75a3c9293b91c91d9489c53b6f5d4353cd1316890"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "7b47a2b6b93872c508ebec93b136edadd4113dec487d506a21214734168c370d"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "dd37c49530f4952b8f922c5f49f402b7ff9e591b48cca9f9f39e1216fd641138"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "4f5de61eaac771ce2a3c366e19acdae0e5bde54470477e3dbbdee2c94e7f08cc"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "5267b467900498be35b66f96505f9f3d43b4933ed917258d46ad22e2610d023f"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "974c67cbf1c533d03b66ef220dc9500511838a0f8db2df6a975227b23ef9ae77"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "1b69412ca49a4266930c192996794b69628d669af004a24fdc2a50627842792d"
+          }
+        },
+        "nodesSHA256": "305b3b79ad1de0263967b745e95554751b5890b1587278529be8c98e4f9beb8d",
+        "skinsSHA256": "0e25c497ffae301ec1c81718e0ed788e47c2ea5f4213d6203719f895007613c2",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "530e02a922ff7c32073e9d15b610e23bb9e5f2f94db7cbc0638d684da4ead1af",
+        "fileBytes": 457372,
+        "rawBytes": 388632,
+        "accessors": 205,
+        "vertices": 6129,
+        "triangles": 6758,
+        "primitives": [
+          {
+            "vertices": 3139,
+            "triangles": 4986,
+            "bounds": [
+              [
+                -0.14000000059604645,
+                0.0,
+                -0.315195232629776
+              ],
+              [
+                0.34494906663894653,
+                1.721059799194336,
+                0.3179031312465668
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.5898630619049072,
+                  -0.1246536374092102
+                ],
+                [
+                  0.9754616618156433,
+                  3.392133951187134
+                ]
+              ],
+              "outOfUnitUVs": 3010
+            },
+            "bytesSHA256": {
+              "POSITION": "6b43f872614edfd685bc891a0593aa1d4cb2c78f877e5d37b540993c5a418033",
+              "NORMAL": "1e5b34d0185884c6e1594018a4f0336cf211538dd0e46e8931983ce02b5b0089",
+              "COLOR_0": "4e8ddf16f60449cf60c2c073949c64170c2874e1fc360267deae3e0ab7446ce2",
+              "JOINTS_0": "1e197e89f3953bb2a7ace6d7789c63ddd134272f908994e037a5db5947adeff0",
+              "WEIGHTS_0": "3a57fcac5867b6e6c9dde825cc0089692f2dc9ea35dd26a63185a3fdbca47c40",
+              "TEXCOORD_0": "a9d939e65163765fba8dbee6bd2cccaa13bed41ebb05986ad3ee4c66706479a8",
+              "indices": "a46c87bdeb91bcd43a8b173dbfb22fa1711c81f8d73a9bfc9e69d3dc176b3394"
+            }
+          },
+          {
+            "vertices": 2990,
+            "triangles": 1772,
+            "bounds": [
+              [
+                -0.09610924124717712,
+                0.08561162650585175,
+                -0.3947165310382843
+              ],
+              [
+                0.8989195823669434,
+                1.596200942993164,
+                0.33355680108070374
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.7094501852989197,
+                  0.11650966852903366
+                ],
+                [
+                  1.6234806776046753,
+                  3.0106911659240723
+                ]
+              ],
+              "outOfUnitUVs": 2633
+            },
+            "bytesSHA256": {
+              "POSITION": "cc6d3127a3660f520390bef2f9987afea9d605db6eec87e6839d60530ee49002",
+              "NORMAL": "444ebae9614e1af46fabf7da0e32f8fc659317143f8ca653339895212913c5c2",
+              "COLOR_0": "a972791743cb9b6332b371d76a0611cf937f3dd91f447f5a276079507c874d0c",
+              "JOINTS_0": "4e5b2141b29c4d16025d9ec17fa6d2ad9b09d69e133de8271fd72b3a02fd8996",
+              "WEIGHTS_0": "2e5e335baed011296b32f94d205740f9badb1850f87e32c89d5ed6db60070ae6",
+              "TEXCOORD_0": "5de565fb650b6243316fbfb6d52b496d90256db5d6d3d30c271fc904c3fc17b1",
+              "indices": "88548fb3ef3ac2758e0dcd3e6eae49a7ea82e8e8ccc6ad54c9eb1abaef99bad4"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.14000000059604645,
+            0.0,
+            -0.3947165310382843
+          ],
+          [
+            0.8989195823669434,
+            1.721059799194336,
+            0.33355680108070374
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 40.672613486625195,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "3e5186e89e651fbf749753244ac09723b771c77b5b3bf9ef54bded0536220037",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "e808054adf37c42e335229fae22b75b4f5e3f8a3f6fcb2b557bdfa529d3369a5"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 46,
+            "duration": 1.0,
+            "dataSHA256": "3ff396d6ba2f7c7a7ca002f75a3c9293b91c91d9489c53b6f5d4353cd1316890"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "7b47a2b6b93872c508ebec93b136edadd4113dec487d506a21214734168c370d"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "dd37c49530f4952b8f922c5f49f402b7ff9e591b48cca9f9f39e1216fd641138"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "4f5de61eaac771ce2a3c366e19acdae0e5bde54470477e3dbbdee2c94e7f08cc"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "5267b467900498be35b66f96505f9f3d43b4933ed917258d46ad22e2610d023f"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "974c67cbf1c533d03b66ef220dc9500511838a0f8db2df6a975227b23ef9ae77"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "1b69412ca49a4266930c192996794b69628d669af004a24fdc2a50627842792d"
+          }
+        },
+        "nodesSHA256": "305b3b79ad1de0263967b745e95554751b5890b1587278529be8c98e4f9beb8d",
+        "skinsSHA256": "0e25c497ffae301ec1c81718e0ed788e47c2ea5f4213d6203719f895007613c2",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 388632,
+      "unchangedBINSHA256": "e73c7c063333b46730c74e931772d349e7f9baaf3274b8a0ca0d37ff4ef59e50",
+      "nonImageJSONDigest": "3083ea2042eb0e7b6b4315829da7f5e400d6433e548ee037318fe37b1407e54b",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          5.960464477539063e-08
+        ]
+      ],
+      "originalMaxDelta": 5.960464477539063e-08,
+      "embedded": {
+        "sha256": "8a1bb5e3e0966b92faeea4a3b3557ee4125b33b4f79700579050a55319cfe8b0",
+        "bytes": 11525,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "b1f3d065b7d0f7116a1a4a227fdc2b3ce545373ddb5eec035ebd9748c8e14b52",
+        "average": [
+          224.824462890625,
+          224.824462890625,
+          224.824462890625
+        ],
+        "std": [
+          9.927886820629668,
+          9.927886820629668,
+          9.927886820629668
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_bandit": {
+      "main": {
+        "sha256": "5d4eba8b405b15ef8416703a79b117d81e69428829379d8a9af6eb46837efbb5",
+        "fileBytes": 148872,
+        "rawBytes": 81064,
+        "accessors": 201,
+        "vertices": 767,
+        "triangles": 1461,
+        "primitives": [
+          {
+            "vertices": 517,
+            "triangles": 985,
+            "bounds": [
+              [
+                -0.5267013311386108,
+                0.0,
+                -0.34195131063461304
+              ],
+              [
+                0.27047181129455566,
+                1.7994861602783203,
+                0.34195131063461304
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "cb0110b7791dea71f2c9144aa239912486fa21edcfc097ba1dc06a7ca5bf8120",
+              "NORMAL": "010025eee005982fbda257b7a0bee426c6ce65b716e022457f09876553d1331c",
+              "COLOR_0": "b6855bd660fa3d20cdd4a67f6ef4e567e40a508b2869e4e68e5505cbe2103884",
+              "JOINTS_0": "f93835c61d346463f3928860e62ba5e8bbd312df4309b631641e7642141fa5fa",
+              "WEIGHTS_0": "79f4251f10cf125506e38fbd3fbe5aeb56ca1746fc154e0c03b3c3d3102b2804",
+              "indices": "75a204c3421bbb43cd46fe29da035419dc4c739b29a70761136a20a993cacf57"
+            }
+          },
+          {
+            "vertices": 250,
+            "triangles": 476,
+            "bounds": [
+              [
+                -0.15149159729480743,
+                0.7092567086219788,
+                -0.3426181674003601
+              ],
+              [
+                0.8741570115089417,
+                1.6332134008407593,
+                0.30881819128990173
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "3e2e2c0904c81834146a88ddaf39b0fc0a9f74cb69178e6600d383479575b015",
+              "NORMAL": "c11a05447540cdd8e328108d54fd2d6903e14a52d33e43989b73798a3ec7a218",
+              "COLOR_0": "c96dd21487a2a2db67d9b6d764568536b0493051f60ff9a35546e13a6abef3a1",
+              "JOINTS_0": "31ecfa259b2fea43fd08e0b07b5b065d5d89bad3e47beea06f65f5e2a942d433",
+              "WEIGHTS_0": "978462cd96aa1b484d899f6c1f4c8fa6636449b783e7fbeb4e532ec26d6e33d0",
+              "indices": "2a0e15af229562fac01888bb2bd544b24896525b86d03eb2fcb05311b2262d2f"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.5267013311386108,
+            0.0,
+            -0.3426181674003601
+          ],
+          [
+            0.8741570115089417,
+            1.7994861602783203,
+            0.34195131063461304
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 42.234278694449834,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "83d07b0c4bcaeb2106e718cb3172d64e84cc36f888154bf0cf71e47eeea99f69",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 46,
+            "duration": 2.0,
+            "dataSHA256": "d16ae25331c48c61f0eec87c23501481320439ee38910e53ba8d910497e0c736"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 1.0,
+            "dataSHA256": "bb5ee95211cac71671bb0879d0b88c53f1e57976ccd395d9ba8a83920c62299e"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.5,
+            "dataSHA256": "11e096d29bdf1c11141138954587d3169a5d5b062d150a8e2af7d936b6e4fe24"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "be5e51369ad039f0554147e95152d6fbd733a4c00d68ca39b8c9c3779f805777"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "adeebfb18d62242868319d126cef5f09a7463c3e886622bdc5cf9c44001a949e"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "8d0068fe949e444341e6fb1980a3ae7cd5d506b4d8f98b01950f6bd2d800615c"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "a0c9a4361afd05e24ff286e246bf433c126adfcfbadb12d8f66a6a9a5cf80d56"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "ee19e78850ea9b8b03a13c14e1dc27eb2f2dbd3e1ef7047e615718d9d8bd59d1"
+          }
+        },
+        "nodesSHA256": "07bbefd4bc4d39de02192111515425fd8b0d4637925b1e4f964f295e9a2ef9e4",
+        "skinsSHA256": "6531d6bf8f4c24bc021bb25c623b86084e9d2a39f6831b755a124ee780c3263e",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "81384f99a0e1064888dd35c4963496b2ec45c6d6e10cd68dc4ce346483388259",
+        "fileBytes": 412172,
+        "rawBytes": 343532,
+        "accessors": 203,
+        "vertices": 5087,
+        "triangles": 6310,
+        "primitives": [
+          {
+            "vertices": 3669,
+            "triangles": 4570,
+            "bounds": [
+              [
+                -0.5267013311386108,
+                0.0,
+                -0.3426181674003601
+              ],
+              [
+                0.3196256160736084,
+                1.7994862794876099,
+                0.34195131063461304
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -1.0706957578659058,
+                  -0.1341438889503479
+                ],
+                [
+                  0.9292231202125549,
+                  3.437655210494995
+                ]
+              ],
+              "outOfUnitUVs": 3302
+            },
+            "bytesSHA256": {
+              "POSITION": "4b8e1347e43e123fbc6299714c388c6a161d879e446d1d0f823743a89ba9ea86",
+              "NORMAL": "28f030085b11238f3b7c1d0924c5b40b3a4e0017d01cbb3cd129819f739ed626",
+              "COLOR_0": "76e0a5d1a84122c213f8e7f411a32201254d8202184b340f2afe7e144fad48de",
+              "JOINTS_0": "4f0b6604c499805d455d693d5daadd2b9c0ad2d8817437960fcadfc156ddae95",
+              "WEIGHTS_0": "66551c65d0b82289bb22d760024dcf4e3989f3b700a6799238edb11f4d173dd1",
+              "TEXCOORD_0": "0a69882ec823d0044a530cd576c98d36f77aefb2e9dc1366ce62f8aa3496c7c0",
+              "indices": "989562a1a51f9f15d5fce017abc41efbda68ff2024103a371a80dc16b8cb7b8e"
+            }
+          },
+          {
+            "vertices": 1418,
+            "triangles": 1740,
+            "bounds": [
+              [
+                -0.14571791887283325,
+                0.19546490907669067,
+                -0.3308103382587433
+              ],
+              [
+                0.8741570711135864,
+                1.6282024383544922,
+                0.32123082876205444
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.6639682650566101,
+                  0.33125269412994385
+                ],
+                [
+                  1.547014594078064,
+                  2.910754680633545
+                ]
+              ],
+              "outOfUnitUVs": 1375
+            },
+            "bytesSHA256": {
+              "POSITION": "c7166818f41db08aad4de4766aa5c2b6e5300386353390ab0433e686efd6f8fe",
+              "NORMAL": "e933ed02d4a72e75e56d158ab17bd95df0cae4dd251f732b256f506dced9bb97",
+              "COLOR_0": "95f0a79e872c51895f872ed939cd2a5abd85471f79448392f75a1fc6f7bc65c9",
+              "JOINTS_0": "5989bc6258f11b6b72c8058ea028900d4818dc2911538f813dbcaa05a39612be",
+              "WEIGHTS_0": "746e3d07fb45509e095078af2453843b617aee5a1a4f29bdc6132627a21c57f2",
+              "TEXCOORD_0": "873c7b153532cea323f852851359e948c7c4cb565f76e31cb3a87bc858160412",
+              "indices": "f852274b1adfb593d1fc929b73430764031294495170e65bfb2bd79ba7176170"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.5267013311386108,
+            0.0,
+            -0.3426181674003601
+          ],
+          [
+            0.8741570711135864,
+            1.7994862794876099,
+            0.34195131063461304
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 42.234275896585565,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "83d07b0c4bcaeb2106e718cb3172d64e84cc36f888154bf0cf71e47eeea99f69",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 46,
+            "duration": 2.0,
+            "dataSHA256": "d16ae25331c48c61f0eec87c23501481320439ee38910e53ba8d910497e0c736"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 1.0,
+            "dataSHA256": "bb5ee95211cac71671bb0879d0b88c53f1e57976ccd395d9ba8a83920c62299e"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.5,
+            "dataSHA256": "11e096d29bdf1c11141138954587d3169a5d5b062d150a8e2af7d936b6e4fe24"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "be5e51369ad039f0554147e95152d6fbd733a4c00d68ca39b8c9c3779f805777"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "adeebfb18d62242868319d126cef5f09a7463c3e886622bdc5cf9c44001a949e"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "8d0068fe949e444341e6fb1980a3ae7cd5d506b4d8f98b01950f6bd2d800615c"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "a0c9a4361afd05e24ff286e246bf433c126adfcfbadb12d8f66a6a9a5cf80d56"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "ee19e78850ea9b8b03a13c14e1dc27eb2f2dbd3e1ef7047e615718d9d8bd59d1"
+          }
+        },
+        "nodesSHA256": "07bbefd4bc4d39de02192111515425fd8b0d4637925b1e4f964f295e9a2ef9e4",
+        "skinsSHA256": "6531d6bf8f4c24bc021bb25c623b86084e9d2a39f6831b755a124ee780c3263e",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "3d3319576ebd5666f192c838519b76cf1c71de603ade0eddf822a90c17952a4a",
+        "fileBytes": 400320,
+        "rawBytes": 331728,
+        "accessors": 203,
+        "vertices": 5087,
+        "triangles": 6310,
+        "primitives": [
+          {
+            "vertices": 3669,
+            "triangles": 4570,
+            "bounds": [
+              [
+                -0.5267013311386108,
+                0.0,
+                -0.3426181674003601
+              ],
+              [
+                0.3196256160736084,
+                1.7994862794876099,
+                0.34195131063461304
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -1.0706957578659058,
+                  -0.1341438889503479
+                ],
+                [
+                  0.9292231202125549,
+                  3.437655210494995
+                ]
+              ],
+              "outOfUnitUVs": 3302
+            },
+            "bytesSHA256": {
+              "POSITION": "4b8e1347e43e123fbc6299714c388c6a161d879e446d1d0f823743a89ba9ea86",
+              "NORMAL": "28f030085b11238f3b7c1d0924c5b40b3a4e0017d01cbb3cd129819f739ed626",
+              "COLOR_0": "76e0a5d1a84122c213f8e7f411a32201254d8202184b340f2afe7e144fad48de",
+              "JOINTS_0": "4f0b6604c499805d455d693d5daadd2b9c0ad2d8817437960fcadfc156ddae95",
+              "WEIGHTS_0": "66551c65d0b82289bb22d760024dcf4e3989f3b700a6799238edb11f4d173dd1",
+              "TEXCOORD_0": "0a69882ec823d0044a530cd576c98d36f77aefb2e9dc1366ce62f8aa3496c7c0",
+              "indices": "989562a1a51f9f15d5fce017abc41efbda68ff2024103a371a80dc16b8cb7b8e"
+            }
+          },
+          {
+            "vertices": 1418,
+            "triangles": 1740,
+            "bounds": [
+              [
+                -0.14571791887283325,
+                0.19546490907669067,
+                -0.3308103382587433
+              ],
+              [
+                0.8741570711135864,
+                1.6282024383544922,
+                0.32123082876205444
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.6639682650566101,
+                  0.33125269412994385
+                ],
+                [
+                  1.547014594078064,
+                  2.910754680633545
+                ]
+              ],
+              "outOfUnitUVs": 1375
+            },
+            "bytesSHA256": {
+              "POSITION": "c7166818f41db08aad4de4766aa5c2b6e5300386353390ab0433e686efd6f8fe",
+              "NORMAL": "e933ed02d4a72e75e56d158ab17bd95df0cae4dd251f732b256f506dced9bb97",
+              "COLOR_0": "95f0a79e872c51895f872ed939cd2a5abd85471f79448392f75a1fc6f7bc65c9",
+              "JOINTS_0": "5989bc6258f11b6b72c8058ea028900d4818dc2911538f813dbcaa05a39612be",
+              "WEIGHTS_0": "746e3d07fb45509e095078af2453843b617aee5a1a4f29bdc6132627a21c57f2",
+              "TEXCOORD_0": "873c7b153532cea323f852851359e948c7c4cb565f76e31cb3a87bc858160412",
+              "indices": "f852274b1adfb593d1fc929b73430764031294495170e65bfb2bd79ba7176170"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.5267013311386108,
+            0.0,
+            -0.3426181674003601
+          ],
+          [
+            0.8741570711135864,
+            1.7994862794876099,
+            0.34195131063461304
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 42.234275896585565,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "83d07b0c4bcaeb2106e718cb3172d64e84cc36f888154bf0cf71e47eeea99f69",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 46,
+            "duration": 2.0,
+            "dataSHA256": "d16ae25331c48c61f0eec87c23501481320439ee38910e53ba8d910497e0c736"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 1.0,
+            "dataSHA256": "bb5ee95211cac71671bb0879d0b88c53f1e57976ccd395d9ba8a83920c62299e"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.5,
+            "dataSHA256": "11e096d29bdf1c11141138954587d3169a5d5b062d150a8e2af7d936b6e4fe24"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "be5e51369ad039f0554147e95152d6fbd733a4c00d68ca39b8c9c3779f805777"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "adeebfb18d62242868319d126cef5f09a7463c3e886622bdc5cf9c44001a949e"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "8d0068fe949e444341e6fb1980a3ae7cd5d506b4d8f98b01950f6bd2d800615c"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "a0c9a4361afd05e24ff286e246bf433c126adfcfbadb12d8f66a6a9a5cf80d56"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "ee19e78850ea9b8b03a13c14e1dc27eb2f2dbd3e1ef7047e615718d9d8bd59d1"
+          }
+        },
+        "nodesSHA256": "07bbefd4bc4d39de02192111515425fd8b0d4637925b1e4f964f295e9a2ef9e4",
+        "skinsSHA256": "6531d6bf8f4c24bc021bb25c623b86084e9d2a39f6831b755a124ee780c3263e",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 331728,
+      "unchangedBINSHA256": "5e7d281a6afcbcfc59bc6ac4a7c4d4b8256af90e6823f0f10b004ccff020db66",
+      "nonImageJSONDigest": "3b99408f06be21800ef3c1130d161a3891edc72782baee856ce6d1707b0d9f41",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          5.960464477539063e-08,
+          1.1920928955078125e-07,
+          0.0
+        ]
+      ],
+      "originalMaxDelta": 1.1920928955078125e-07,
+      "embedded": {
+        "sha256": "7c9d68ecd26be1f0c384245882e051338b9271c3df9947ff44965f165edb662a",
+        "bytes": 11801,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "0d440f61304860a853587e82bb8ef7e20451c8564aa58118163a1ca0ac8ec3ee",
+        "average": [
+          224.34637451171875,
+          224.34637451171875,
+          224.34637451171875
+        ],
+        "std": [
+          11.160580295381726,
+          11.160580295381726,
+          11.160580295381726
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_wolf": {
+      "main": {
+        "sha256": "ad1715a2e71e6a8f3fcda4fa768c7dba9e7fcd2f5ec781eb18257bdaf8d33272",
+        "fileBytes": 150480,
+        "rawBytes": 89208,
+        "accessors": 147,
+        "vertices": 1013,
+        "triangles": 1890,
+        "primitives": [
+          {
+            "vertices": 879,
+            "triangles": 1678,
+            "bounds": [
+              [
+                -1.1518844366073608,
+                0.0,
+                -0.24799999594688416
+              ],
+              [
+                1.0819998979568481,
+                1.2167062759399414,
+                0.24799999594688416
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "4f72f8a5a4e2bb28ceabc4addf4f0a6026e19abff3bd99c4fd729df09ed26aef",
+              "NORMAL": "955bd5b511ff4a6122567fd56d24dfdcd90ac9b55a3ac1ce45f61e6e12c1483e",
+              "COLOR_0": "9bafe246b1f22bddf5795543798a7d8c01013d94aefb44ac70790bdd606c1c11",
+              "JOINTS_0": "7d659871083fe21570df233ba03ec45845c8237067d410df8e60fb1c08e9fb8d",
+              "WEIGHTS_0": "9bd418972030ccbd532811ab7f949c409e421ca485f937042eb9be74bb8b6947",
+              "indices": "89bb697cc6ebb730dd96c333c68618f0efb618eac8f14aa0852396083785cf78"
+            }
+          },
+          {
+            "vertices": 134,
+            "triangles": 212,
+            "bounds": [
+              [
+                0.3400000035762787,
+                0.5947754383087158,
+                -0.26100000739097595
+              ],
+              [
+                0.8519999980926514,
+                1.0558968782424927,
+                0.26100000739097595
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "2b5a1669d5bde0ea7d88a0d24a96b74400269b18efabc36f9e74fb902f24640b",
+              "NORMAL": "aa9561f927973d73b0258ffb0420aee3f451a86de097bef5fdc188e4077a0649",
+              "COLOR_0": "d1bf0c6fefb32d1058c296ee8ad7ec5e99fbd00da25ad9801881c001a357af96",
+              "JOINTS_0": "ecda93568999613ba45a59e429a078dd37a9fc0c9d8cf914942b79e290a52a11",
+              "WEIGHTS_0": "181e4100f010721c6f8e1e05ca2db64c60fed6d36dd024700a2d1dff8292dfca",
+              "indices": "479c50a6d33323f716cb132c4e068b31da78e7dceac4d6c52b41826c24afec6e"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -1.1518844366073608,
+            0.0,
+            -0.26100000739097595
+          ],
+          [
+            1.0819998979568481,
+            1.2167062759399414,
+            0.26100000739097595
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 47.66968096321628,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "BackL",
+          "BackPawL",
+          "BackR",
+          "BackPawR",
+          "Spine",
+          "Chest",
+          "FrontL",
+          "FrontPawL",
+          "FrontR",
+          "FrontPawR",
+          "Neck",
+          "Head",
+          "Tail1",
+          "Tail2"
+        ],
+        "inverseBindSHA256": "4191b3da72f7c1c520e68200f622b9693cb4e9d8c185dcfba73eee7673429e86",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 2.0,
+            "dataSHA256": "94ef277acb13da09304639ccc876e700bb8a7faf31aa0d1c0b4ba5636085161a"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 44,
+            "duration": 1.0,
+            "dataSHA256": "6531a65bf0e5c6671044aa57d7530d012b2735a16130a9ae8a0e1bf6fe02b690"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.5,
+            "dataSHA256": "e209e28964ccb02efd2ef0b112f529989169c89c9bcaa1f66571a58967e9a478"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "6194fddd025cf3b8f8567a9c6516102c2f2675ce87f6f50cea0981748a8521a9"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "6f4158763da5dd19a5b4efdb750ca59c70c5e5bb22fce2a5494cfddc341822b3"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 0.800000011920929,
+            "dataSHA256": "fc82ae4382fa7fbcac7f6f5af80461f244eee435c19db2470e3ec23ea782662d"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "0ca8f6e5ba4f463a376bd04c232c1df361ce5a32948cbde8e14345cf217fb9c7"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 44,
+            "duration": 0.800000011920929,
+            "dataSHA256": "a98b01dbbf5983ae05e7862a700543f5c97084e50c264eb8242c6fa8feec48cd"
+          }
+        },
+        "nodesSHA256": "3c3e59543223d514df3f69d76af9637b75c00beac87ff6f2dccd799aa7474c4c",
+        "skinsSHA256": "9b99e87080b9ecd6afd6857f059c072702534b3d0cbb226610ffbc5c23fd20b0",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "dbf7cb9d66c0d7919822bfcfc1c580488e57f7c3b8562e7d3e85db50fd1b6586",
+        "fileBytes": 321932,
+        "rawBytes": 259900,
+        "accessors": 149,
+        "vertices": 3606,
+        "triangles": 6612,
+        "primitives": [
+          {
+            "vertices": 3206,
+            "triangles": 5884,
+            "bounds": [
+              [
+                -1.1518844366073608,
+                0.0,
+                -0.26100000739097595
+              ],
+              [
+                1.0779823064804077,
+                1.2167062759399414,
+                0.2609999477863312
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -2.101752758026123,
+                  -0.687788188457489
+                ],
+                [
+                  1.9818817377090454,
+                  2.9467008113861084
+                ]
+              ],
+              "outOfUnitUVs": 3114
+            },
+            "bytesSHA256": {
+              "POSITION": "fe7c41d6870c8ce7dc32a72b8051043b113181d26bbc5e72dfed4f9a6f305f99",
+              "NORMAL": "b2b9fe61637db678207d242f76af114bb7127fe711dbb209d39b962e01f48b3f",
+              "COLOR_0": "d9447b1e027e954772a6d3b4fec1a3c5f449a42c48b82ee2b58f053fec63423a",
+              "JOINTS_0": "84630f7b1bec78d02cf251895eeb2fc71499d64224653c24ca2462259478e10a",
+              "WEIGHTS_0": "867fb25b2eb44fd487da03bf91b4e07a30ea35cd7023e84b1990910958b3e3ba",
+              "TEXCOORD_0": "ad86267562526d240fac666c77806145700ca5add00b081b10190ee5c59a434d",
+              "indices": "ba89cab1a349a3e7ee3df9c145a217c63d655adc00200adcd8d89808041ad03f"
+            }
+          },
+          {
+            "vertices": 400,
+            "triangles": 728,
+            "bounds": [
+              [
+                0.6642175912857056,
+                0.7595393061637878,
+                -0.17871233820915222
+              ],
+              [
+                1.0819998979568481,
+                1.1917327642440796,
+                0.17846599221229553
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  0.6931991577148438,
+                  0.9231874942779541
+                ],
+                [
+                  1.9827733039855957,
+                  2.5315194129943848
+                ]
+              ],
+              "outOfUnitUVs": 400
+            },
+            "bytesSHA256": {
+              "POSITION": "3baf96f2d35297a8bb0a88b0197b6d35e747915625748a435d6cf92ae771599e",
+              "NORMAL": "c294e1a9ff43fff68092b803b04e1787961142186176ab395a180cca3510ac78",
+              "COLOR_0": "431c2b73ce7b76b5c303be717a2f653195f0d24b2578bf063e90ff7e51047c47",
+              "JOINTS_0": "aa34c645becec87f6330581c36842cd647bf951a2d6ae481f530b4df7215625c",
+              "WEIGHTS_0": "a29b761ecadfd2d892b27da314fe5a995c67f69be1a8ab7c7d173580578e5a1f",
+              "TEXCOORD_0": "68056a87f84b88ab73fae32d809a0a215691a1ae40bd460a87ac1db9b77eb677",
+              "indices": "f68161653db112b70abf277533a7522c28f80cf286e187c40be8470048e8c142"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -1.1518844366073608,
+            0.0,
+            -0.26100000739097595
+          ],
+          [
+            1.0819998979568481,
+            1.2167062759399414,
+            0.2609999477863312
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 47.66968096321628,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "BackL",
+          "BackPawL",
+          "BackR",
+          "BackPawR",
+          "Spine",
+          "Chest",
+          "FrontL",
+          "FrontPawL",
+          "FrontR",
+          "FrontPawR",
+          "Neck",
+          "Head",
+          "Tail1",
+          "Tail2"
+        ],
+        "inverseBindSHA256": "4191b3da72f7c1c520e68200f622b9693cb4e9d8c185dcfba73eee7673429e86",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 2.0,
+            "dataSHA256": "94ef277acb13da09304639ccc876e700bb8a7faf31aa0d1c0b4ba5636085161a"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 44,
+            "duration": 1.0,
+            "dataSHA256": "6531a65bf0e5c6671044aa57d7530d012b2735a16130a9ae8a0e1bf6fe02b690"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.5,
+            "dataSHA256": "e209e28964ccb02efd2ef0b112f529989169c89c9bcaa1f66571a58967e9a478"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "6194fddd025cf3b8f8567a9c6516102c2f2675ce87f6f50cea0981748a8521a9"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "6f4158763da5dd19a5b4efdb750ca59c70c5e5bb22fce2a5494cfddc341822b3"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 0.800000011920929,
+            "dataSHA256": "fc82ae4382fa7fbcac7f6f5af80461f244eee435c19db2470e3ec23ea782662d"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "0ca8f6e5ba4f463a376bd04c232c1df361ce5a32948cbde8e14345cf217fb9c7"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 44,
+            "duration": 0.800000011920929,
+            "dataSHA256": "a98b01dbbf5983ae05e7862a700543f5c97084e50c264eb8242c6fa8feec48cd"
+          }
+        },
+        "nodesSHA256": "3c3e59543223d514df3f69d76af9637b75c00beac87ff6f2dccd799aa7474c4c",
+        "skinsSHA256": "9b99e87080b9ecd6afd6857f059c072702534b3d0cbb226610ffbc5c23fd20b0",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "4b9d662300c2b8c460e1e910791d44b46d5eed5a9de3711f410bc3744e6d9e4f",
+        "fileBytes": 310312,
+        "rawBytes": 248324,
+        "accessors": 149,
+        "vertices": 3606,
+        "triangles": 6612,
+        "primitives": [
+          {
+            "vertices": 3206,
+            "triangles": 5884,
+            "bounds": [
+              [
+                -1.1518844366073608,
+                0.0,
+                -0.26100000739097595
+              ],
+              [
+                1.0779823064804077,
+                1.2167062759399414,
+                0.2609999477863312
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -2.101752758026123,
+                  -0.687788188457489
+                ],
+                [
+                  1.9818817377090454,
+                  2.9467008113861084
+                ]
+              ],
+              "outOfUnitUVs": 3114
+            },
+            "bytesSHA256": {
+              "POSITION": "fe7c41d6870c8ce7dc32a72b8051043b113181d26bbc5e72dfed4f9a6f305f99",
+              "NORMAL": "b2b9fe61637db678207d242f76af114bb7127fe711dbb209d39b962e01f48b3f",
+              "COLOR_0": "d9447b1e027e954772a6d3b4fec1a3c5f449a42c48b82ee2b58f053fec63423a",
+              "JOINTS_0": "84630f7b1bec78d02cf251895eeb2fc71499d64224653c24ca2462259478e10a",
+              "WEIGHTS_0": "867fb25b2eb44fd487da03bf91b4e07a30ea35cd7023e84b1990910958b3e3ba",
+              "TEXCOORD_0": "ad86267562526d240fac666c77806145700ca5add00b081b10190ee5c59a434d",
+              "indices": "ba89cab1a349a3e7ee3df9c145a217c63d655adc00200adcd8d89808041ad03f"
+            }
+          },
+          {
+            "vertices": 400,
+            "triangles": 728,
+            "bounds": [
+              [
+                0.6642175912857056,
+                0.7595393061637878,
+                -0.17871233820915222
+              ],
+              [
+                1.0819998979568481,
+                1.1917327642440796,
+                0.17846599221229553
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  0.6931991577148438,
+                  0.9231874942779541
+                ],
+                [
+                  1.9827733039855957,
+                  2.5315194129943848
+                ]
+              ],
+              "outOfUnitUVs": 400
+            },
+            "bytesSHA256": {
+              "POSITION": "3baf96f2d35297a8bb0a88b0197b6d35e747915625748a435d6cf92ae771599e",
+              "NORMAL": "c294e1a9ff43fff68092b803b04e1787961142186176ab395a180cca3510ac78",
+              "COLOR_0": "431c2b73ce7b76b5c303be717a2f653195f0d24b2578bf063e90ff7e51047c47",
+              "JOINTS_0": "aa34c645becec87f6330581c36842cd647bf951a2d6ae481f530b4df7215625c",
+              "WEIGHTS_0": "a29b761ecadfd2d892b27da314fe5a995c67f69be1a8ab7c7d173580578e5a1f",
+              "TEXCOORD_0": "68056a87f84b88ab73fae32d809a0a215691a1ae40bd460a87ac1db9b77eb677",
+              "indices": "f68161653db112b70abf277533a7522c28f80cf286e187c40be8470048e8c142"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -1.1518844366073608,
+            0.0,
+            -0.26100000739097595
+          ],
+          [
+            1.0819998979568481,
+            1.2167062759399414,
+            0.2609999477863312
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 47.66968096321628,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "BackL",
+          "BackPawL",
+          "BackR",
+          "BackPawR",
+          "Spine",
+          "Chest",
+          "FrontL",
+          "FrontPawL",
+          "FrontR",
+          "FrontPawR",
+          "Neck",
+          "Head",
+          "Tail1",
+          "Tail2"
+        ],
+        "inverseBindSHA256": "4191b3da72f7c1c520e68200f622b9693cb4e9d8c185dcfba73eee7673429e86",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 2.0,
+            "dataSHA256": "94ef277acb13da09304639ccc876e700bb8a7faf31aa0d1c0b4ba5636085161a"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 44,
+            "duration": 1.0,
+            "dataSHA256": "6531a65bf0e5c6671044aa57d7530d012b2735a16130a9ae8a0e1bf6fe02b690"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.5,
+            "dataSHA256": "e209e28964ccb02efd2ef0b112f529989169c89c9bcaa1f66571a58967e9a478"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "6194fddd025cf3b8f8567a9c6516102c2f2675ce87f6f50cea0981748a8521a9"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "6f4158763da5dd19a5b4efdb750ca59c70c5e5bb22fce2a5494cfddc341822b3"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 43,
+            "duration": 0.800000011920929,
+            "dataSHA256": "fc82ae4382fa7fbcac7f6f5af80461f244eee435c19db2470e3ec23ea782662d"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 42,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "0ca8f6e5ba4f463a376bd04c232c1df361ce5a32948cbde8e14345cf217fb9c7"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 44,
+            "duration": 0.800000011920929,
+            "dataSHA256": "a98b01dbbf5983ae05e7862a700543f5c97084e50c264eb8242c6fa8feec48cd"
+          }
+        },
+        "nodesSHA256": "3c3e59543223d514df3f69d76af9637b75c00beac87ff6f2dccd799aa7474c4c",
+        "skinsSHA256": "9b99e87080b9ecd6afd6857f059c072702534b3d0cbb226610ffbc5c23fd20b0",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 248324,
+      "unchangedBINSHA256": "f2a77821c292999e948c8e76697c9698aa1e7f26211e86ff0d6f96af97f5931e",
+      "nonImageJSONDigest": "46bf884c54a0339314d908be199a3f643259889193d14d15caf832050fd5c51f",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          5.960464477539063e-08
+        ]
+      ],
+      "originalMaxDelta": 5.960464477539063e-08,
+      "embedded": {
+        "sha256": "8fbbad5d9be675f4b1ad26ea673ab158adb84816e5d7dd2696aedf29a328a7bf",
+        "bytes": 11575,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "2205fe9648db8264fae304434fdb24cf1a53ef25e5f6100f285c029581bb1c2f",
+        "average": [
+          227.74322509765625,
+          227.74322509765625,
+          227.74322509765625
+        ],
+        "std": [
+          10.23740636161365,
+          10.23740636161365,
+          10.23740636161365
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_troll": {
+      "main": {
+        "sha256": "1e72a70733f5bff5f0df139fe6599b8aa6e2d15add7c9740aa1487e49d2ee6d8",
+        "fileBytes": 195472,
+        "rawBytes": 127276,
+        "accessors": 203,
+        "vertices": 1448,
+        "triangles": 2799,
+        "primitives": [
+          {
+            "vertices": 836,
+            "triangles": 1611,
+            "bounds": [
+              [
+                -0.2828468084335327,
+                0.0,
+                -0.6671675443649292
+              ],
+              [
+                1.1941121816635132,
+                2.360048770904541,
+                0.6647011041641235
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "9ed6dcf83c044385033e8add22b33164d70a563079e1cd4c60dd4f8898a9f8e2",
+              "NORMAL": "a2daa36c21c0b3ee3e1e44a4852cbfd99efed53d55f1746365d9c701308d0416",
+              "COLOR_0": "634866d1808db5a1fc012cd4f1206b4d4566b890b6aaa67b8b9be387599b57cc",
+              "JOINTS_0": "b33b27c34c089cfe0574a1a5d268ec4873d692660701cc31ac1e15020326fefd",
+              "WEIGHTS_0": "ee7720a9a206955e3a25340c3c89a16918ff83186636b986aa578d4c023176cf",
+              "indices": "f43aa08614b6ac1586ece02591fb6d7c6d9c71e96d9adffb28e22731aad0c307"
+            }
+          },
+          {
+            "vertices": 612,
+            "triangles": 1188,
+            "bounds": [
+              [
+                -0.30405721068382263,
+                1.3925193548202515,
+                -0.34545058012008667
+              ],
+              [
+                1.1947675943374634,
+                2.2180488109588623,
+                0.7045066356658936
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "52b67b648ab0dc48401eac5e56ca123fe50e1c13f11f439d16a62bf880dfba5c",
+              "NORMAL": "421988eebbb770e763f90ac339bd3450b922b5dc5ca4285579e1097070dd282b",
+              "COLOR_0": "8e3f44869e3be05d2d0eccfc356af2adcbdc4834c7a27d1653aed32fe797a874",
+              "JOINTS_0": "8d5990165af2e334f9a74529e71f72809f71117a04c81b36f357ddc0f08fd2a5",
+              "WEIGHTS_0": "83b3d7301396417e9339876400c017518bb5425e344bac05ec45457e3536e241",
+              "indices": "4e5b325f0a0c70f3d0808339152a8232c0ea8a2096613e7909190d53bc563333"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.30405721068382263,
+            0.0,
+            -0.6671675443649292
+          ],
+          [
+            1.1947675943374634,
+            2.360048770904541,
+            0.7045066356658936
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 40.677125482964435,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "44e5589772d3b2c711c0e546c02380ac5b0a070a7542d2119ad3bc69fa960a5e",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 2.0,
+            "dataSHA256": "e93dcb0f89eeb9babb94abca38a4fda388a86833e9ce01a5a2d7b475f0434ed8"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "fc55eff4c4045669c4499a8105aab7dd01bb2a99f6eb9daf00f08fb3749ae069"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "f7307ff7a89a97cb5e3a06665c0d445bdd0cf692841658b624da8412b6553e75"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "333b7f42aabfe8a0f09ebeeb9c5b866fa98e1b41fdc584aef7d321c2d6831e98"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "ae891bf1116472eb590f07988a9b32ebb21f60bddc1da6b205dc0599fc6824b5"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "d20d72209d3c17eae07a376f9d3f4409c842de8e2e6e72ccc07e7939326404ee"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "9b2de8fa4382e82a6ea0b802949cc6aecd6b81971c582197b7b3a9e6f1eeb0d4"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "515759207965f8d6d4eb8f68f2b0d69e92fc32543a1395974c73e1da780fbdac"
+          }
+        },
+        "nodesSHA256": "982fc822ed9178299c3d3a7badeb7d2022113b0b513c276e880671501dc8fec0",
+        "skinsSHA256": "e22025bfe0539de44bd1d377c060e3a7def3047bd0e48bde1a8b6eb6132ce81f",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "84cded09fb36ab58d1106af790c228c696d70d4ccb8df7c747b61323aa5e9c39",
+        "fileBytes": 418312,
+        "rawBytes": 349472,
+        "accessors": 205,
+        "vertices": 5129,
+        "triangles": 6982,
+        "primitives": [
+          {
+            "vertices": 3398,
+            "triangles": 5032,
+            "bounds": [
+              [
+                -0.30405721068382263,
+                0.0,
+                -0.6354637145996094
+              ],
+              [
+                1.1942380666732788,
+                2.360048532485962,
+                0.6790380477905273
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.8772695064544678,
+                  -0.20172464847564697
+                ],
+                [
+                  1.9950085878372192,
+                  3.4317610263824463
+                ]
+              ],
+              "outOfUnitUVs": 3068
+            },
+            "bytesSHA256": {
+              "POSITION": "7529077102cc3dd815ca36171c9cbff5988c8ec60e55cc7ca02d627b3256d54e",
+              "NORMAL": "5086f778b38ac421c378b1aa06398c4484b1e2e2c80645a0c55d92bf957d171a",
+              "COLOR_0": "0ccaf045c3b9f1774a348d3ec389d3b4bd09bcd16971faf16283a04ecc0bd1b1",
+              "JOINTS_0": "03464b0a82a4e61101eb20b1481c3744e7ce05e9b88be648a32be138a5c318c6",
+              "WEIGHTS_0": "13a6ead6ff76a4d1bf8617a68f9c306db09ae857e31aee32570a666399f0a173",
+              "TEXCOORD_0": "60bfecb52b1a2e1336cc0d790d5df1dbab270137735e539a8e2cc371c8f43f40",
+              "indices": "e8f52ab8231f753b06c59c502e13897740e6787a3b8924e08e2eed504256ca6a"
+            }
+          },
+          {
+            "vertices": 1731,
+            "triangles": 1950,
+            "bounds": [
+              [
+                -0.29445332288742065,
+                0.26658689975738525,
+                -0.6671675443649292
+              ],
+              [
+                1.1947675943374634,
+                2.3027074337005615,
+                0.7045066356658936
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.9450125098228455,
+                  0.306782603263855
+                ],
+                [
+                  2.0047402381896973,
+                  3.42338490486145
+                ]
+              ],
+              "outOfUnitUVs": 1682
+            },
+            "bytesSHA256": {
+              "POSITION": "a73addbc89c6fd0bebd91a3e6d1e1f3f288294b25f55103a5db78446dbf6baba",
+              "NORMAL": "3d7bb546cf7bb5079408418d3b40ea520a2fa9cf18bd4168b44bc6d9a4feb827",
+              "COLOR_0": "4b8fe47f99f77c60b1b379b10dc62f300917e188d5bacaf7fa387a96adb75646",
+              "JOINTS_0": "c0366228411dde72b518e3e5db6979072c129844c45fb4fd310117f9c62e21d5",
+              "WEIGHTS_0": "71da1ea64921ae9801d172c2fac4c392c51d34b4c6383eb6565188d3e1e6700b",
+              "TEXCOORD_0": "69a2b0951fff40611a69388ec5d7f9fb58eb9dd5819edf4b7d266fe97195279e",
+              "indices": "5ac38ad4a2a192e793d3e70ebcf3555c62b03468e291773d276e2b0b46172749"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.30405721068382263,
+            0.0,
+            -0.6671675443649292
+          ],
+          [
+            1.1947675943374634,
+            2.360048532485962,
+            0.7045066356658936
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 40.67712959227928,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "44e5589772d3b2c711c0e546c02380ac5b0a070a7542d2119ad3bc69fa960a5e",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 2.0,
+            "dataSHA256": "e93dcb0f89eeb9babb94abca38a4fda388a86833e9ce01a5a2d7b475f0434ed8"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "fc55eff4c4045669c4499a8105aab7dd01bb2a99f6eb9daf00f08fb3749ae069"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "f7307ff7a89a97cb5e3a06665c0d445bdd0cf692841658b624da8412b6553e75"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "333b7f42aabfe8a0f09ebeeb9c5b866fa98e1b41fdc584aef7d321c2d6831e98"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "ae891bf1116472eb590f07988a9b32ebb21f60bddc1da6b205dc0599fc6824b5"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "d20d72209d3c17eae07a376f9d3f4409c842de8e2e6e72ccc07e7939326404ee"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "9b2de8fa4382e82a6ea0b802949cc6aecd6b81971c582197b7b3a9e6f1eeb0d4"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "515759207965f8d6d4eb8f68f2b0d69e92fc32543a1395974c73e1da780fbdac"
+          }
+        },
+        "nodesSHA256": "982fc822ed9178299c3d3a7badeb7d2022113b0b513c276e880671501dc8fec0",
+        "skinsSHA256": "e22025bfe0539de44bd1d377c060e3a7def3047bd0e48bde1a8b6eb6132ce81f",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "91d1090ce20bdf20ffa2941d7df9befbd7f1d0b44c6d9c42d64eb2a77ab43d57",
+        "fileBytes": 406788,
+        "rawBytes": 337992,
+        "accessors": 205,
+        "vertices": 5129,
+        "triangles": 6982,
+        "primitives": [
+          {
+            "vertices": 3398,
+            "triangles": 5032,
+            "bounds": [
+              [
+                -0.30405721068382263,
+                0.0,
+                -0.6354637145996094
+              ],
+              [
+                1.1942380666732788,
+                2.360048532485962,
+                0.6790380477905273
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.8772695064544678,
+                  -0.20172464847564697
+                ],
+                [
+                  1.9950085878372192,
+                  3.4317610263824463
+                ]
+              ],
+              "outOfUnitUVs": 3068
+            },
+            "bytesSHA256": {
+              "POSITION": "7529077102cc3dd815ca36171c9cbff5988c8ec60e55cc7ca02d627b3256d54e",
+              "NORMAL": "5086f778b38ac421c378b1aa06398c4484b1e2e2c80645a0c55d92bf957d171a",
+              "COLOR_0": "0ccaf045c3b9f1774a348d3ec389d3b4bd09bcd16971faf16283a04ecc0bd1b1",
+              "JOINTS_0": "03464b0a82a4e61101eb20b1481c3744e7ce05e9b88be648a32be138a5c318c6",
+              "WEIGHTS_0": "13a6ead6ff76a4d1bf8617a68f9c306db09ae857e31aee32570a666399f0a173",
+              "TEXCOORD_0": "60bfecb52b1a2e1336cc0d790d5df1dbab270137735e539a8e2cc371c8f43f40",
+              "indices": "e8f52ab8231f753b06c59c502e13897740e6787a3b8924e08e2eed504256ca6a"
+            }
+          },
+          {
+            "vertices": 1731,
+            "triangles": 1950,
+            "bounds": [
+              [
+                -0.29445332288742065,
+                0.26658689975738525,
+                -0.6671675443649292
+              ],
+              [
+                1.1947675943374634,
+                2.3027074337005615,
+                0.7045066356658936
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.9450125098228455,
+                  0.306782603263855
+                ],
+                [
+                  2.0047402381896973,
+                  3.42338490486145
+                ]
+              ],
+              "outOfUnitUVs": 1682
+            },
+            "bytesSHA256": {
+              "POSITION": "a73addbc89c6fd0bebd91a3e6d1e1f3f288294b25f55103a5db78446dbf6baba",
+              "NORMAL": "3d7bb546cf7bb5079408418d3b40ea520a2fa9cf18bd4168b44bc6d9a4feb827",
+              "COLOR_0": "4b8fe47f99f77c60b1b379b10dc62f300917e188d5bacaf7fa387a96adb75646",
+              "JOINTS_0": "c0366228411dde72b518e3e5db6979072c129844c45fb4fd310117f9c62e21d5",
+              "WEIGHTS_0": "71da1ea64921ae9801d172c2fac4c392c51d34b4c6383eb6565188d3e1e6700b",
+              "TEXCOORD_0": "69a2b0951fff40611a69388ec5d7f9fb58eb9dd5819edf4b7d266fe97195279e",
+              "indices": "5ac38ad4a2a192e793d3e70ebcf3555c62b03468e291773d276e2b0b46172749"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.30405721068382263,
+            0.0,
+            -0.6671675443649292
+          ],
+          [
+            1.1947675943374634,
+            2.360048532485962,
+            0.7045066356658936
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 40.67712959227928,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "44e5589772d3b2c711c0e546c02380ac5b0a070a7542d2119ad3bc69fa960a5e",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 2.0,
+            "dataSHA256": "e93dcb0f89eeb9babb94abca38a4fda388a86833e9ce01a5a2d7b475f0434ed8"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "fc55eff4c4045669c4499a8105aab7dd01bb2a99f6eb9daf00f08fb3749ae069"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "f7307ff7a89a97cb5e3a06665c0d445bdd0cf692841658b624da8412b6553e75"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "333b7f42aabfe8a0f09ebeeb9c5b866fa98e1b41fdc584aef7d321c2d6831e98"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "ae891bf1116472eb590f07988a9b32ebb21f60bddc1da6b205dc0599fc6824b5"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "d20d72209d3c17eae07a376f9d3f4409c842de8e2e6e72ccc07e7939326404ee"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "9b2de8fa4382e82a6ea0b802949cc6aecd6b81971c582197b7b3a9e6f1eeb0d4"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 0.800000011920929,
+            "dataSHA256": "515759207965f8d6d4eb8f68f2b0d69e92fc32543a1395974c73e1da780fbdac"
+          }
+        },
+        "nodesSHA256": "982fc822ed9178299c3d3a7badeb7d2022113b0b513c276e880671501dc8fec0",
+        "skinsSHA256": "e22025bfe0539de44bd1d377c060e3a7def3047bd0e48bde1a8b6eb6132ce81f",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 337992,
+      "unchangedBINSHA256": "c65ccd29eee4a8822b84ecf2e537bc06b8c34391ba0b36cc05a048389233e43b",
+      "nonImageJSONDigest": "98edeaed88d752169192de8373e852f4edb313ff9fa24c88a02d0ff136850125",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          2.384185791015625e-07,
+          0.0
+        ]
+      ],
+      "originalMaxDelta": 2.384185791015625e-07,
+      "embedded": {
+        "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+        "bytes": 11479,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "6a62006f545c80d47d7015d9e2590ccdbb2bcd50d2c0f13d04f5987834767c72",
+        "average": [
+          222.8514404296875,
+          222.8514404296875,
+          222.8514404296875
+        ],
+        "std": [
+          9.648340732073757,
+          9.648340732073757,
+          9.648340732073757
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_frost_giant": {
+      "main": {
+        "sha256": "c75d0888ad073e8c6f817c2308b7e1a69cd4e32a7e7c0260407e3b0b0e8f446d",
+        "fileBytes": 188384,
+        "rawBytes": 120012,
+        "accessors": 204,
+        "vertices": 1342,
+        "triangles": 2575,
+        "primitives": [
+          {
+            "vertices": 538,
+            "triangles": 1019,
+            "bounds": [
+              [
+                -0.3032257556915283,
+                0.0,
+                -0.6278217434883118
+              ],
+              [
+                0.6186445355415344,
+                2.727186679840088,
+                0.6278217434883118
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "bef69a8e14e20677ed80cc20e6d1e56f5b5e382f038e68434eecaad0f023b4dc",
+              "NORMAL": "2d60d16504b3041713801e26be3e1e58500d75fba733c04ae172c76ee21405a9",
+              "COLOR_0": "c583d10e439554686d8c471a49dcd98122a623e7e35bfe4fe7a3faf1782a4583",
+              "JOINTS_0": "17368be74d4e8d034605fa3f448fb47f5b1071db8a142fdf1f44814df40dcf62",
+              "WEIGHTS_0": "736b1afc9c4ac06a625720a01606632d3aa400f09fecb0fe9681adda9a6fc610",
+              "indices": "8bad6716c5a77a275cd94e81f8f1d30f2b82af990312f052288edf2b50cabde4"
+            }
+          },
+          {
+            "vertices": 804,
+            "triangles": 1556,
+            "bounds": [
+              [
+                -0.273662805557251,
+                1.287186622619629,
+                -0.6638065576553345
+              ],
+              [
+                0.9668667316436768,
+                3.108588695526123,
+                0.6899999976158142
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "86d43b5be506ebca236f1c21432682a77828b565d7d1d65a599baefdac4b508a",
+              "NORMAL": "a40f9a1769179ed9acfb7c4892108b751040e89de3fe7dacf1ed59e0f46c301e",
+              "COLOR_0": "0cf305cb9f06cbde1562ec42bb1b7828aec71a049aa62f7eef0d854e389471c9",
+              "JOINTS_0": "45c28ac7f33f081fc1cac01309c85ed8e7dece99410c9c629c57e7d77973afe3",
+              "WEIGHTS_0": "6fcc7de3b899442ad9f75501cb8e887bdb8015adf2bc7670bc3ebf5dacb8874b",
+              "indices": "9a52fa117ea88d55c3e5f3f524cd4f2c2675ae63f99ab2a91e6d6b225129f210"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.3032257556915283,
+            0.0,
+            -0.6638065576553345
+          ],
+          [
+            0.9668667316436768,
+            3.108588695526123,
+            0.6899999976158142
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 36.02921163587523,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "a830b47437164f311176d507e887e0ee790f3b33c4a342e36875c5d0ddb3ae2f",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "f6198fc11937756ac9b6c4deab15c156a820a3b255461a273f7aaf42d94d1301"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "870031f351339320b275cce914ec18ff0225a22f35d14dfee2865be4d9ee9234"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "2eebcb3568c74f2c5d0b3ed5f31af3581ad208f0ad5f9cb464d815288fa68781"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "96c6155208f701719969d6a879be05e3a38fe241e07fb70c81b6075af6226535"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "2dec8e690244fc16ac986acc8f9b206d02b1ef6ca28e3d3d3a971a9c05bd0542"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "dd1947a2c39cee01ad2c667a029666c9bc87b95aa6f78e97e0674c5a337c5a59"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "d32d88d9bfda9f9131005fd8bde8505ca71ee3d3106c886261e7a60a1d61ad46"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "068879cf6dbc3195a5294e2e3ec6ffa408f90ed892f4afae527c19534ab3d44f"
+          }
+        },
+        "nodesSHA256": "6dce162f07a24823446e748ee1e13d9fba67890cb13018730ce2ce6a10896848",
+        "skinsSHA256": "b336297c1e78a749196c0637a32e4c86fd4ad3246f3dec2f4ae04bf1d9251aa3",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "cbd419bee914885d94bb08a12647db4bb65c10cd54a2812f7a56ee702b86ce9c",
+        "fileBytes": 470692,
+        "rawBytes": 401636,
+        "accessors": 206,
+        "vertices": 6065,
+        "triangles": 7554,
+        "primitives": [
+          {
+            "vertices": 2780,
+            "triangles": 3908,
+            "bounds": [
+              [
+                -0.3032257556915283,
+                0.0,
+                -0.6401097178459167
+              ],
+              [
+                0.5068127512931824,
+                2.6205737590789795,
+                0.6626498699188232
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.6968995332717896,
+                  -0.14143233001232147
+                ],
+                [
+                  1.0072537660598755,
+                  2.8859713077545166
+                ]
+              ],
+              "outOfUnitUVs": 2274
+            },
+            "bytesSHA256": {
+              "POSITION": "313eacc970d7e49a7ddf1272b651e63894fbe0e63582be1b6851957a159e5678",
+              "NORMAL": "6037b9dceeb726db998ddf8a451e4fb3176277d976171c41297aa3f64a7dce54",
+              "COLOR_0": "cde34d1cbfee2fece8a1b9b164d519f7ad9917c13aec1281fa2294cb617d10ae",
+              "JOINTS_0": "c70eb354f9089643156f9e146210a2df00f6c212245890ef268693f22c046aa1",
+              "WEIGHTS_0": "11e50163f1691cb6d0c4550c5e27cd7ce38be9583d46289b056a0130b570ba2a",
+              "TEXCOORD_0": "b67c2bd7228c845d2883f66e442dddbaea63d5713799b37598e9cfbbb313a2d8",
+              "indices": "8e54a83b8f878db8cefab774d9f2db5e955d21134aa2c7578fb6efbd510ddae5"
+            }
+          },
+          {
+            "vertices": 3285,
+            "triangles": 3646,
+            "bounds": [
+              [
+                -0.2849735617637634,
+                0.027974102646112442,
+                -0.6638065576553345
+              ],
+              [
+                0.9668667316436768,
+                3.108588695526123,
+                0.690000057220459
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.8288078904151917,
+                  -0.11271533370018005
+                ],
+                [
+                  1.2383742332458496,
+                  3.3234126567840576
+                ]
+              ],
+              "outOfUnitUVs": 3143
+            },
+            "bytesSHA256": {
+              "POSITION": "e71e007b7e16b44d8548bba47a8f917febda1d30d631a451b88cd98e3db5112b",
+              "NORMAL": "a23e3c2caf62642ccfabccac306c1ea871b4f9d24de72b3ed48fe0105a4c9dea",
+              "COLOR_0": "a4079ca054d9fc437762a34acd0f903191b87f2062c5a1e6213dadd1598616fe",
+              "JOINTS_0": "dbfe40d4a944b28a087c5b1d6b2fdd782954b9e01bcd788ad6bf96e409df296a",
+              "WEIGHTS_0": "36a129159680ed3d3ad8ee07e678fc08890ab64ed910d4e03ad0d1e22c9c0506",
+              "TEXCOORD_0": "249c6e31f3ca67dcfe2a08ae1f383af8a18fdfcbe75bd85220a11bd1c795b1e1",
+              "indices": "8e4e6132d8535a8f160b31e35e4027e908dabc0538aeb17909c6507b95f1c5d9"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.3032257556915283,
+            0.0,
+            -0.6638065576553345
+          ],
+          [
+            0.9668667316436768,
+            3.108588695526123,
+            0.690000057220459
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 36.02921163587523,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "a830b47437164f311176d507e887e0ee790f3b33c4a342e36875c5d0ddb3ae2f",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "f6198fc11937756ac9b6c4deab15c156a820a3b255461a273f7aaf42d94d1301"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "870031f351339320b275cce914ec18ff0225a22f35d14dfee2865be4d9ee9234"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "2eebcb3568c74f2c5d0b3ed5f31af3581ad208f0ad5f9cb464d815288fa68781"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "96c6155208f701719969d6a879be05e3a38fe241e07fb70c81b6075af6226535"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "2dec8e690244fc16ac986acc8f9b206d02b1ef6ca28e3d3d3a971a9c05bd0542"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "dd1947a2c39cee01ad2c667a029666c9bc87b95aa6f78e97e0674c5a337c5a59"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "d32d88d9bfda9f9131005fd8bde8505ca71ee3d3106c886261e7a60a1d61ad46"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "068879cf6dbc3195a5294e2e3ec6ffa408f90ed892f4afae527c19534ab3d44f"
+          }
+        },
+        "nodesSHA256": "6dce162f07a24823446e748ee1e13d9fba67890cb13018730ce2ce6a10896848",
+        "skinsSHA256": "b336297c1e78a749196c0637a32e4c86fd4ad3246f3dec2f4ae04bf1d9251aa3",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "60108d4814d1c2b56e45ae2916a199263ac5ac819865e814795b774a1279afda",
+        "fileBytes": 459116,
+        "rawBytes": 390112,
+        "accessors": 206,
+        "vertices": 6065,
+        "triangles": 7554,
+        "primitives": [
+          {
+            "vertices": 2780,
+            "triangles": 3908,
+            "bounds": [
+              [
+                -0.3032257556915283,
+                0.0,
+                -0.6401097178459167
+              ],
+              [
+                0.5068127512931824,
+                2.6205737590789795,
+                0.6626498699188232
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.6968995332717896,
+                  -0.14143233001232147
+                ],
+                [
+                  1.0072537660598755,
+                  2.8859713077545166
+                ]
+              ],
+              "outOfUnitUVs": 2274
+            },
+            "bytesSHA256": {
+              "POSITION": "313eacc970d7e49a7ddf1272b651e63894fbe0e63582be1b6851957a159e5678",
+              "NORMAL": "6037b9dceeb726db998ddf8a451e4fb3176277d976171c41297aa3f64a7dce54",
+              "COLOR_0": "cde34d1cbfee2fece8a1b9b164d519f7ad9917c13aec1281fa2294cb617d10ae",
+              "JOINTS_0": "c70eb354f9089643156f9e146210a2df00f6c212245890ef268693f22c046aa1",
+              "WEIGHTS_0": "11e50163f1691cb6d0c4550c5e27cd7ce38be9583d46289b056a0130b570ba2a",
+              "TEXCOORD_0": "b67c2bd7228c845d2883f66e442dddbaea63d5713799b37598e9cfbbb313a2d8",
+              "indices": "8e54a83b8f878db8cefab774d9f2db5e955d21134aa2c7578fb6efbd510ddae5"
+            }
+          },
+          {
+            "vertices": 3285,
+            "triangles": 3646,
+            "bounds": [
+              [
+                -0.2849735617637634,
+                0.027974102646112442,
+                -0.6638065576553345
+              ],
+              [
+                0.9668667316436768,
+                3.108588695526123,
+                0.690000057220459
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.8288078904151917,
+                  -0.11271533370018005
+                ],
+                [
+                  1.2383742332458496,
+                  3.3234126567840576
+                ]
+              ],
+              "outOfUnitUVs": 3143
+            },
+            "bytesSHA256": {
+              "POSITION": "e71e007b7e16b44d8548bba47a8f917febda1d30d631a451b88cd98e3db5112b",
+              "NORMAL": "a23e3c2caf62642ccfabccac306c1ea871b4f9d24de72b3ed48fe0105a4c9dea",
+              "COLOR_0": "a4079ca054d9fc437762a34acd0f903191b87f2062c5a1e6213dadd1598616fe",
+              "JOINTS_0": "dbfe40d4a944b28a087c5b1d6b2fdd782954b9e01bcd788ad6bf96e409df296a",
+              "WEIGHTS_0": "36a129159680ed3d3ad8ee07e678fc08890ab64ed910d4e03ad0d1e22c9c0506",
+              "TEXCOORD_0": "249c6e31f3ca67dcfe2a08ae1f383af8a18fdfcbe75bd85220a11bd1c795b1e1",
+              "indices": "8e4e6132d8535a8f160b31e35e4027e908dabc0538aeb17909c6507b95f1c5d9"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.3032257556915283,
+            0.0,
+            -0.6638065576553345
+          ],
+          [
+            0.9668667316436768,
+            3.108588695526123,
+            0.690000057220459
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 36.02921163587523,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "a830b47437164f311176d507e887e0ee790f3b33c4a342e36875c5d0ddb3ae2f",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "f6198fc11937756ac9b6c4deab15c156a820a3b255461a273f7aaf42d94d1301"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "870031f351339320b275cce914ec18ff0225a22f35d14dfee2865be4d9ee9234"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "2eebcb3568c74f2c5d0b3ed5f31af3581ad208f0ad5f9cb464d815288fa68781"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "96c6155208f701719969d6a879be05e3a38fe241e07fb70c81b6075af6226535"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "2dec8e690244fc16ac986acc8f9b206d02b1ef6ca28e3d3d3a971a9c05bd0542"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "dd1947a2c39cee01ad2c667a029666c9bc87b95aa6f78e97e0674c5a337c5a59"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "d32d88d9bfda9f9131005fd8bde8505ca71ee3d3106c886261e7a60a1d61ad46"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "068879cf6dbc3195a5294e2e3ec6ffa408f90ed892f4afae527c19534ab3d44f"
+          }
+        },
+        "nodesSHA256": "6dce162f07a24823446e748ee1e13d9fba67890cb13018730ce2ce6a10896848",
+        "skinsSHA256": "b336297c1e78a749196c0637a32e4c86fd4ad3246f3dec2f4ae04bf1d9251aa3",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 390112,
+      "unchangedBINSHA256": "09f9d3f30a8f28787d3703d2d6119d390ff279cd31cf44fe3c877bc6bda2be6b",
+      "nonImageJSONDigest": "5fc1e7ecbedcb56021b726b152098eb2d30887ae3071018054629b39f07c9964",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          5.960464477539063e-08
+        ]
+      ],
+      "originalMaxDelta": 5.960464477539063e-08,
+      "embedded": {
+        "sha256": "5baf50f3c6e0364e83d21dfeb35a4541084ab2ef8e64d388ee29bf294bd00bb9",
+        "bytes": 11524,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "f32b85dbcfdd3de87d6b916421053ababc44bbe12f8b43527e7d3e4aa39fd5b0",
+        "average": [
+          221.8782958984375,
+          221.8782958984375,
+          221.8782958984375
+        ],
+        "std": [
+          9.905798127822052,
+          9.905798127822052,
+          9.905798127822052
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_wraith": {
+      "main": {
+        "sha256": "68beeb3f56b5b647ff1ae52838c79b4390df1c53d34295c7b391ade87868030e",
+        "fileBytes": 139384,
+        "rawBytes": 81812,
+        "accessors": 164,
+        "vertices": 918,
+        "triangles": 1750,
+        "primitives": [
+          {
+            "vertices": 351,
+            "triangles": 654,
+            "bounds": [
+              [
+                -0.4368247985839844,
+                0.0,
+                -0.41155362129211426
+              ],
+              [
+                0.5049245953559875,
+                1.943107008934021,
+                0.41155362129211426
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "63ded26d760810959ab7fdfb90235efa2af9cd085ba8bffd2553c4a242d7243d",
+              "NORMAL": "2cabc55d5665c33f8fa973d4734d1f30b94a5bf05c85f2cac0402ff2db0ee954",
+              "COLOR_0": "7f590f9c28731b283a152c9d27cecfde7320975e20cda8bb3a425f0b5ce38f33",
+              "JOINTS_0": "07622c563eadeaf97594aabad44e2f0e9beb409b26dc3424f69fd23bb785852c",
+              "WEIGHTS_0": "cdf467097658aad33cfdf242df3919071d6dc6986bb071cbfb999cc099cb5248",
+              "indices": "ee613e1baee5b1becede70174523c474cb144f28756b821a6c85ae7deb9b5aba"
+            }
+          },
+          {
+            "vertices": 567,
+            "triangles": 1096,
+            "bounds": [
+              [
+                0.17932677268981934,
+                0.9069169759750366,
+                -0.34186995029449463
+              ],
+              [
+                1.1908824443817139,
+                1.84371817111969,
+                0.4037736654281616
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "c9659e2eb0de5b3d43c9f518b218287c2380b19acbeed953d765da6d8a757b08",
+              "NORMAL": "a701f155c743b09052eb9744ddbdfe02b7fb58558a5936b24b966e2a40b27a45",
+              "COLOR_0": "afb2f4d3340bd1d54486fa60f04a5e87dcb15e666ee3bad68aa80116f7b010bd",
+              "JOINTS_0": "409f728e2bc24c19b68fc5b0d4554f7be777c1e62fbaef3d52951e0c6edac632",
+              "WEIGHTS_0": "604383713dca5c964a01659897d38ed587a34d7be6e588ad3d46d3935f8643c7",
+              "indices": "8484e540f39165bd14d6a0ab5a2cc46647e4575f9507edc4ef8060e481006ae4"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.4368247985839844,
+            0.0,
+            -0.41155362129211426
+          ],
+          [
+            1.1908824443817139,
+            1.943107008934021,
+            0.41155362129211426
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 41.171175664631875,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "CloakBack",
+          "CloakL",
+          "CloakR",
+          "Spine",
+          "Chest",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR"
+        ],
+        "inverseBindSHA256": "7f3382707fe3823f5c9db6f1e517f2a33ff9810002c40e5996b603535d702e3a",
+        "clips": {
+          "Idle": {
+            "channels": 42,
+            "accessors": 39,
+            "duration": 2.0,
+            "dataSHA256": "9c7c5a96f723b8358a16553a5dd08bec73d308b57fb29b044921e3ee666d1ba9"
+          },
+          "Walk": {
+            "channels": 42,
+            "accessors": 40,
+            "duration": 1.0,
+            "dataSHA256": "cf6aba9ba6a862afce49a315698b4254fe41906948f35ebb330c6c3af1f695e3"
+          },
+          "Alert": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.5,
+            "dataSHA256": "19036cf87962c50c4a646cac520317d47a05e095bc4f425c434f407c02bc8e34"
+          },
+          "Attack": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "e2162042a50590fd85d358dfb28165e06d034adb6251057b60783f968b7f5363"
+          },
+          "Cast": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "ad3423420bc517a0bac0c3c752db5642a8e7d19e40766d783221fbc685978243"
+          },
+          "Slam": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.800000011920929,
+            "dataSHA256": "7df53139d70c48b575b6a636deb48a8b2f9fbd6b0f204c7fda832c67d4bf3fa4"
+          },
+          "Hit": {
+            "channels": 42,
+            "accessors": 37,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "e5e0406f54b0fd7572a6411cee1e0a866d703dd235ac8b890b0847afa4c7a3ca"
+          },
+          "Death": {
+            "channels": 42,
+            "accessors": 43,
+            "duration": 0.800000011920929,
+            "dataSHA256": "12fd4f91af0f0d1b16f3a7bd3eeead2798483deedd041fd95bfd2f95f1c28ca9"
+          }
+        },
+        "nodesSHA256": "2a0a40f102426193a660d362f7d82677c4a88614a43537139be1dcc19657ccc6",
+        "skinsSHA256": "1984569927f083fe5947988c7ff1e8614338fe713430d8e6b9ce4c056d263097",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "efc71d3c9692af68ab3080b61f8529e6d61f35a8136fd7ea3b43ebb52b7adcf1",
+        "fileBytes": 398016,
+        "rawBytes": 339648,
+        "accessors": 166,
+        "vertices": 5258,
+        "triangles": 5796,
+        "primitives": [
+          {
+            "vertices": 2934,
+            "triangles": 3144,
+            "bounds": [
+              [
+                -0.4368247985839844,
+                0.0,
+                -0.41155362129211426
+              ],
+              [
+                0.3280875086784363,
+                1.9381297826766968,
+                0.41155362129211426
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.9319093823432922,
+                  0.06988067179918289
+                ],
+                [
+                  0.9287371635437012,
+                  3.422713041305542
+                ]
+              ],
+              "outOfUnitUVs": 2566
+            },
+            "bytesSHA256": {
+              "POSITION": "69e385f283a5a6aa3218689517858eb3dd0f6462322233987b6590b613ac3439",
+              "NORMAL": "a090618cd625dd214a2d5dcc1e58998e604f0e3c7e0741dc1d8f409b53ebd19b",
+              "COLOR_0": "5c2733a6887914e3a87f0046660f0493ff1b2b07ea81e9c6026d0fdb08c44123",
+              "JOINTS_0": "72559261442a2b7b38921f8c4ce01ef000ea7404129a56638d90d1068143a325",
+              "WEIGHTS_0": "454a24ae41624f59e531b8ca79267b18aa101839036b280c7b575e01edc55faf",
+              "TEXCOORD_0": "c590c3ac94e626d297e09f9b7f9d39e5a65b09c33ace280b1cca0d30d31f22aa",
+              "indices": "d8e2128006e7a019079c8ddb3737f0d75dc211232c71e3fddfe978afbff69664"
+            }
+          },
+          {
+            "vertices": 2324,
+            "triangles": 2652,
+            "bounds": [
+              [
+                -0.14501440525054932,
+                0.238906592130661,
+                -0.3987352252006531
+              ],
+              [
+                1.1908824443817139,
+                1.943107008934021,
+                0.40226030349731445
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.7974042892456055,
+                  0.28387629985809326
+                ],
+                [
+                  1.7931320667266846,
+                  3.2134451866149902
+                ]
+              ],
+              "outOfUnitUVs": 2230
+            },
+            "bytesSHA256": {
+              "POSITION": "240bea92d27f9adfa54e1bd9f1162635bc3b2f7ecfe5f592d4d3e4aebab2ffc9",
+              "NORMAL": "10009c24c161bf9c7e2e885a62ac0380416abc5bc2f83f81902f4d2663dac723",
+              "COLOR_0": "20d88ebfbeee0fae1342e1898e1fdba5cae98c8d1697b6b7369ac3ef63fb9d97",
+              "JOINTS_0": "5c2c37fa1ed03b2eabdf81962bedada1a66dbfa0a5f07ac54496c11816eeab4d",
+              "WEIGHTS_0": "a182121a067d697c6892ca4c14f3cca4194e9b6e38498f264f646944e1463bcb",
+              "TEXCOORD_0": "94dbf35209c12c365c7e8ddc6522ab663e8b6e75195454b364a3790cb0bf895c",
+              "indices": "7960cd76a65d3949582f982e0adcfce14a37280361f606949264fcf03c311a3d"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.4368247985839844,
+            0.0,
+            -0.41155362129211426
+          ],
+          [
+            1.1908824443817139,
+            1.943107008934021,
+            0.41155362129211426
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 41.171175664631875,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "CloakBack",
+          "CloakL",
+          "CloakR",
+          "Spine",
+          "Chest",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR"
+        ],
+        "inverseBindSHA256": "7f3382707fe3823f5c9db6f1e517f2a33ff9810002c40e5996b603535d702e3a",
+        "clips": {
+          "Idle": {
+            "channels": 42,
+            "accessors": 39,
+            "duration": 2.0,
+            "dataSHA256": "9c7c5a96f723b8358a16553a5dd08bec73d308b57fb29b044921e3ee666d1ba9"
+          },
+          "Walk": {
+            "channels": 42,
+            "accessors": 40,
+            "duration": 1.0,
+            "dataSHA256": "cf6aba9ba6a862afce49a315698b4254fe41906948f35ebb330c6c3af1f695e3"
+          },
+          "Alert": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.5,
+            "dataSHA256": "19036cf87962c50c4a646cac520317d47a05e095bc4f425c434f407c02bc8e34"
+          },
+          "Attack": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "e2162042a50590fd85d358dfb28165e06d034adb6251057b60783f968b7f5363"
+          },
+          "Cast": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "ad3423420bc517a0bac0c3c752db5642a8e7d19e40766d783221fbc685978243"
+          },
+          "Slam": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.800000011920929,
+            "dataSHA256": "7df53139d70c48b575b6a636deb48a8b2f9fbd6b0f204c7fda832c67d4bf3fa4"
+          },
+          "Hit": {
+            "channels": 42,
+            "accessors": 37,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "e5e0406f54b0fd7572a6411cee1e0a866d703dd235ac8b890b0847afa4c7a3ca"
+          },
+          "Death": {
+            "channels": 42,
+            "accessors": 43,
+            "duration": 0.800000011920929,
+            "dataSHA256": "12fd4f91af0f0d1b16f3a7bd3eeead2798483deedd041fd95bfd2f95f1c28ca9"
+          }
+        },
+        "nodesSHA256": "2a0a40f102426193a660d362f7d82677c4a88614a43537139be1dcc19657ccc6",
+        "skinsSHA256": "1984569927f083fe5947988c7ff1e8614338fe713430d8e6b9ce4c056d263097",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "40bd7d4921571f96fbd9ed377040280e133f892171f21dea1ad85252c40770d0",
+        "fileBytes": 386416,
+        "rawBytes": 328096,
+        "accessors": 166,
+        "vertices": 5258,
+        "triangles": 5796,
+        "primitives": [
+          {
+            "vertices": 2934,
+            "triangles": 3144,
+            "bounds": [
+              [
+                -0.4368247985839844,
+                0.0,
+                -0.41155362129211426
+              ],
+              [
+                0.3280875086784363,
+                1.9381297826766968,
+                0.41155362129211426
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -0.9319093823432922,
+                  0.06988067179918289
+                ],
+                [
+                  0.9287371635437012,
+                  3.422713041305542
+                ]
+              ],
+              "outOfUnitUVs": 2566
+            },
+            "bytesSHA256": {
+              "POSITION": "69e385f283a5a6aa3218689517858eb3dd0f6462322233987b6590b613ac3439",
+              "NORMAL": "a090618cd625dd214a2d5dcc1e58998e604f0e3c7e0741dc1d8f409b53ebd19b",
+              "COLOR_0": "5c2733a6887914e3a87f0046660f0493ff1b2b07ea81e9c6026d0fdb08c44123",
+              "JOINTS_0": "72559261442a2b7b38921f8c4ce01ef000ea7404129a56638d90d1068143a325",
+              "WEIGHTS_0": "454a24ae41624f59e531b8ca79267b18aa101839036b280c7b575e01edc55faf",
+              "TEXCOORD_0": "c590c3ac94e626d297e09f9b7f9d39e5a65b09c33ace280b1cca0d30d31f22aa",
+              "indices": "d8e2128006e7a019079c8ddb3737f0d75dc211232c71e3fddfe978afbff69664"
+            }
+          },
+          {
+            "vertices": 2324,
+            "triangles": 2652,
+            "bounds": [
+              [
+                -0.14501440525054932,
+                0.238906592130661,
+                -0.3987352252006531
+              ],
+              [
+                1.1908824443817139,
+                1.943107008934021,
+                0.40226030349731445
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.7974042892456055,
+                  0.28387629985809326
+                ],
+                [
+                  1.7931320667266846,
+                  3.2134451866149902
+                ]
+              ],
+              "outOfUnitUVs": 2230
+            },
+            "bytesSHA256": {
+              "POSITION": "240bea92d27f9adfa54e1bd9f1162635bc3b2f7ecfe5f592d4d3e4aebab2ffc9",
+              "NORMAL": "10009c24c161bf9c7e2e885a62ac0380416abc5bc2f83f81902f4d2663dac723",
+              "COLOR_0": "20d88ebfbeee0fae1342e1898e1fdba5cae98c8d1697b6b7369ac3ef63fb9d97",
+              "JOINTS_0": "5c2c37fa1ed03b2eabdf81962bedada1a66dbfa0a5f07ac54496c11816eeab4d",
+              "WEIGHTS_0": "a182121a067d697c6892ca4c14f3cca4194e9b6e38498f264f646944e1463bcb",
+              "TEXCOORD_0": "94dbf35209c12c365c7e8ddc6522ab663e8b6e75195454b364a3790cb0bf895c",
+              "indices": "7960cd76a65d3949582f982e0adcfce14a37280361f606949264fcf03c311a3d"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.4368247985839844,
+            0.0,
+            -0.41155362129211426
+          ],
+          [
+            1.1908824443817139,
+            1.943107008934021,
+            0.41155362129211426
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 41.171175664631875,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "CloakBack",
+          "CloakL",
+          "CloakR",
+          "Spine",
+          "Chest",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR"
+        ],
+        "inverseBindSHA256": "7f3382707fe3823f5c9db6f1e517f2a33ff9810002c40e5996b603535d702e3a",
+        "clips": {
+          "Idle": {
+            "channels": 42,
+            "accessors": 39,
+            "duration": 2.0,
+            "dataSHA256": "9c7c5a96f723b8358a16553a5dd08bec73d308b57fb29b044921e3ee666d1ba9"
+          },
+          "Walk": {
+            "channels": 42,
+            "accessors": 40,
+            "duration": 1.0,
+            "dataSHA256": "cf6aba9ba6a862afce49a315698b4254fe41906948f35ebb330c6c3af1f695e3"
+          },
+          "Alert": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.5,
+            "dataSHA256": "19036cf87962c50c4a646cac520317d47a05e095bc4f425c434f407c02bc8e34"
+          },
+          "Attack": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "e2162042a50590fd85d358dfb28165e06d034adb6251057b60783f968b7f5363"
+          },
+          "Cast": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "ad3423420bc517a0bac0c3c752db5642a8e7d19e40766d783221fbc685978243"
+          },
+          "Slam": {
+            "channels": 42,
+            "accessors": 38,
+            "duration": 0.800000011920929,
+            "dataSHA256": "7df53139d70c48b575b6a636deb48a8b2f9fbd6b0f204c7fda832c67d4bf3fa4"
+          },
+          "Hit": {
+            "channels": 42,
+            "accessors": 37,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "e5e0406f54b0fd7572a6411cee1e0a866d703dd235ac8b890b0847afa4c7a3ca"
+          },
+          "Death": {
+            "channels": 42,
+            "accessors": 43,
+            "duration": 0.800000011920929,
+            "dataSHA256": "12fd4f91af0f0d1b16f3a7bd3eeead2798483deedd041fd95bfd2f95f1c28ca9"
+          }
+        },
+        "nodesSHA256": "2a0a40f102426193a660d362f7d82677c4a88614a43537139be1dcc19657ccc6",
+        "skinsSHA256": "1984569927f083fe5947988c7ff1e8614338fe713430d8e6b9ce4c056d263097",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 328096,
+      "unchangedBINSHA256": "68aa38d3165d5e0953aa865a85dc0dcc0001f108bd15408cf808f65823b21e8b",
+      "nonImageJSONDigest": "653ee464bcb07f0919f3656c7b3d0b36cbbda679d45389c50088b2bcaad1d01c",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "originalMaxDelta": 0.0,
+      "embedded": {
+        "sha256": "4761945f3a9fe58944873e96795fdd5ab8093c30bbb010441a80642b7355ea96",
+        "bytes": 11552,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "ec96bdeed555983be4ce5803aca83574d4828b8b9bbd2afa08027f2c8f5859b3",
+        "average": [
+          226.8604736328125,
+          226.8604736328125,
+          226.8604736328125
+        ],
+        "std": [
+          10.022755611562594,
+          10.022755611562594,
+          10.022755611562594
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    },
+    "mob_dark_knight": {
+      "main": {
+        "sha256": "acf5c6d5ef337e1d59a024b594ac834f3a59f0d0fa5840abdd762693510aee1c",
+        "fileBytes": 173152,
+        "rawBytes": 103876,
+        "accessors": 214,
+        "vertices": 1105,
+        "triangles": 2055,
+        "primitives": [
+          {
+            "vertices": 590,
+            "triangles": 1087,
+            "bounds": [
+              [
+                -0.7347250580787659,
+                0.0,
+                -0.4874809980392456
+              ],
+              [
+                0.509296178817749,
+                2.098285675048828,
+                0.45161527395248413
+              ]
+            ],
+            "material": 0,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "64487c48349ae9c1cf499b175d0fbd31f1a8f5043555e29b10096834b1706934",
+              "NORMAL": "a82bd0f712b6ef5529926c3868596d9fa08f5a22545d7bd452cbbec15d39e68a",
+              "COLOR_0": "a5b1d43c1bf13890b6e6946026f1282b3e0e790152d8f5414484f7fdd5a55c8e",
+              "JOINTS_0": "10355587f2a0cfe369b4c773c8356052c83428b47fb7a237cf7885d503bb9206",
+              "WEIGHTS_0": "c4b170a61d8f3d619c761d09d002a6542281736201a223fecfe27c964da20cf8",
+              "indices": "2cbcede196505fc5a59edcd36d0ac4dda16cf2142b1ad13526240691d87b97ce"
+            }
+          },
+          {
+            "vertices": 515,
+            "triangles": 968,
+            "bounds": [
+              [
+                0.010703802108764648,
+                0.5300840139389038,
+                -0.4874809980392456
+              ],
+              [
+                1.253448486328125,
+                2.2895994186401367,
+                0.48375359177589417
+              ]
+            ],
+            "material": 1,
+            "uv": null,
+            "bytesSHA256": {
+              "POSITION": "4c7f58cc368f08070b6974c0d54ed921c4672894492225f75218d1c66625b8aa",
+              "NORMAL": "b8690d588f984b5a011272697ea9e3fca81ca2eaa80da2977063b4d81c1aa705",
+              "COLOR_0": "4dd932c8c4befe22ee26d8786fdb4599970ed40710ea0172edd9e1d020713266",
+              "JOINTS_0": "81af4531bebcb73b63b538ae2b3113f633ce0d7b2cbf4e618308a6852f875293",
+              "WEIGHTS_0": "2f9e17ce030db92dd76185a9ac4c398c0f70afcba113f6426d0c60aacc7fb90f",
+              "indices": "704b86da817f01b2f33607749460513a80621df84bc2a0e48895be8dcd417b66"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.7347250580787659,
+            0.0,
+            -0.4874809980392456
+          ],
+          [
+            1.253448486328125,
+            2.2895994186401367,
+            0.48375359177589417
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 36.68764034273304,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "155a348c3a859765107926e760e023c889f336d6ee40a64f2343c38f3f86c33c",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "7a5c9478dd28e45c7ffb1a474db9c62b14f44c3ff4a194526cbf6e281ce30068"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "eb8c887a428e097faaa97c7a1fb2601ad0e600b70b8dda34e31da80d9e9a0066"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "9305761a33a5e1de52a251cc253f52ea83385e368e24501abe68fb83d01ed424"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "64004c515a2a2d8e313a5b2f74d9269dd18071d285a7b59bc66f06452b0ea222"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "f5250fa79d35a2980ab5cbf8a04d431c704b4a3925a6afef9b6d19c763cd525a"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "eaad3d4ca0d6ffd964dff953d792978583c5affe2cf98517a1bf0817b360eb5f"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "8c21a233199396f9777f90ce09ae28a2eb0fc72a66b1a1bacabe01744989c675"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "c37eb24359c8eef459a5c5be40cd47c535df8407b5310248a8a4bf8e97aaa672"
+          }
+        },
+        "nodesSHA256": "a2875c7e133cd90cf51613e8fa305ac074367052fbbbba686bbcfeae7ca6420b",
+        "skinsSHA256": "17f926fd672771dbf1bf430cb73007245c168b69c184a995fc74809bcda56619",
+        "materialSHA256": "139f635c605ff92c70201ed2634c3cde96bdf35f9fbe802ffee94e794fbe4f5b"
+      },
+      "prior": {
+        "sha256": "14c3659a30ff7f248fb47f6b87a813d67efbd4405bcbdaacbfd288d1959a5b47",
+        "fileBytes": 511456,
+        "rawBytes": 441388,
+        "accessors": 216,
+        "vertices": 7012,
+        "triangles": 5884,
+        "primitives": [
+          {
+            "vertices": 994,
+            "triangles": 1480,
+            "bounds": [
+              [
+                -0.7347250580787659,
+                0.058704596012830734,
+                -0.41557762026786804
+              ],
+              [
+                0.3751216530799866,
+                1.828979253768921,
+                0.4354941248893738
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -1.1133759021759033,
+                  0.04365295544266701
+                ],
+                [
+                  0.8786434531211853,
+                  2.6308717727661133
+                ]
+              ],
+              "outOfUnitUVs": 893
+            },
+            "bytesSHA256": {
+              "POSITION": "375c5483a00b3e0e6be357f4b733589ede57152b1ea63fd500d810cbdd30db20",
+              "NORMAL": "5b49d8267059e7965a587974fd07cf1f8378ab8afb19c5ca789cde762ec12954",
+              "COLOR_0": "d5b8156422592887c55d7f30279f34a91cf2298e3fd19dfa08b44cf64f756faf",
+              "JOINTS_0": "91239fa105b2846a8252b3365881a354436d0894fa735b3b2059ed4926227a44",
+              "WEIGHTS_0": "4af273579e37f94189e65230af68c93f3ec58cfe6a17a57ea4edbaf86da3f0f5",
+              "TEXCOORD_0": "c5528214d09b1dfa0762dd871224c9880d93fce2393b55ff91ba026b7b920232",
+              "indices": "c4efc0bffd9c7bf8ef62756e3395dce551003b11336faf5e785d66755e498b58"
+            }
+          },
+          {
+            "vertices": 6018,
+            "triangles": 4404,
+            "bounds": [
+              [
+                -0.18761122226715088,
+                0.0,
+                -0.4874809980392456
+              ],
+              [
+                1.253448486328125,
+                2.2895991802215576,
+                0.48375362157821655
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.8325155973434448,
+                  -0.1630355417728424
+                ],
+                [
+                  1.6581768989562988,
+                  3.365838050842285
+                ]
+              ],
+              "outOfUnitUVs": 5350
+            },
+            "bytesSHA256": {
+              "POSITION": "483652cde81f546af7cd8738ff84edd1792125c033e48e3cf7ef1bf8bc816654",
+              "NORMAL": "fa884197be484c1df80e4ab5552bdd34e619a68952f8d44e92ffa7374f97cd5c",
+              "COLOR_0": "54ccff01cfc8998e61b298856e988c7f877e34d163cde2313d43514bca1c39d5",
+              "JOINTS_0": "ec83ccf89f2afe17bf5db2c74c3b5f4ca35a982e31e0dede1ae97f176a03d508",
+              "WEIGHTS_0": "25c9967ee6c9a2d039cc7ee1018f25f70dce525b7f428dabff650d98bb28a78e",
+              "TEXCOORD_0": "c22ac02a12290e5231ecbc96c1c0ae32f714387db2292f7feebb3e18f2cec052",
+              "indices": "96a6b5f2c793529fe47e4a8d02d51449fc1f5d2a69c8ce7be660fdfb3290cb9a"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.7347250580787659,
+            0.0,
+            -0.4874809980392456
+          ],
+          [
+            1.253448486328125,
+            2.2895991802215576,
+            0.48375362157821655
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 36.687644163058955,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "155a348c3a859765107926e760e023c889f336d6ee40a64f2343c38f3f86c33c",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "7a5c9478dd28e45c7ffb1a474db9c62b14f44c3ff4a194526cbf6e281ce30068"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "eb8c887a428e097faaa97c7a1fb2601ad0e600b70b8dda34e31da80d9e9a0066"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "9305761a33a5e1de52a251cc253f52ea83385e368e24501abe68fb83d01ed424"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "64004c515a2a2d8e313a5b2f74d9269dd18071d285a7b59bc66f06452b0ea222"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "f5250fa79d35a2980ab5cbf8a04d431c704b4a3925a6afef9b6d19c763cd525a"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "eaad3d4ca0d6ffd964dff953d792978583c5affe2cf98517a1bf0817b360eb5f"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "8c21a233199396f9777f90ce09ae28a2eb0fc72a66b1a1bacabe01744989c675"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "c37eb24359c8eef459a5c5be40cd47c535df8407b5310248a8a4bf8e97aaa672"
+          }
+        },
+        "nodesSHA256": "a2875c7e133cd90cf51613e8fa305ac074367052fbbbba686bbcfeae7ca6420b",
+        "skinsSHA256": "17f926fd672771dbf1bf430cb73007245c168b69c184a995fc74809bcda56619",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "candidate": {
+        "sha256": "31f0178a31b00abdbdb173d86ca552d1aaea4a08956fce9e45ad9aff9d6abdf0",
+        "fileBytes": 499608,
+        "rawBytes": 429592,
+        "accessors": 216,
+        "vertices": 7012,
+        "triangles": 5884,
+        "primitives": [
+          {
+            "vertices": 994,
+            "triangles": 1480,
+            "bounds": [
+              [
+                -0.7347250580787659,
+                0.058704596012830734,
+                -0.41557762026786804
+              ],
+              [
+                0.3751216530799866,
+                1.828979253768921,
+                0.4354941248893738
+              ]
+            ],
+            "material": 0,
+            "uv": {
+              "bounds": [
+                [
+                  -1.1133759021759033,
+                  0.04365295544266701
+                ],
+                [
+                  0.8786434531211853,
+                  2.6308717727661133
+                ]
+              ],
+              "outOfUnitUVs": 893
+            },
+            "bytesSHA256": {
+              "POSITION": "375c5483a00b3e0e6be357f4b733589ede57152b1ea63fd500d810cbdd30db20",
+              "NORMAL": "5b49d8267059e7965a587974fd07cf1f8378ab8afb19c5ca789cde762ec12954",
+              "COLOR_0": "d5b8156422592887c55d7f30279f34a91cf2298e3fd19dfa08b44cf64f756faf",
+              "JOINTS_0": "91239fa105b2846a8252b3365881a354436d0894fa735b3b2059ed4926227a44",
+              "WEIGHTS_0": "4af273579e37f94189e65230af68c93f3ec58cfe6a17a57ea4edbaf86da3f0f5",
+              "TEXCOORD_0": "c5528214d09b1dfa0762dd871224c9880d93fce2393b55ff91ba026b7b920232",
+              "indices": "c4efc0bffd9c7bf8ef62756e3395dce551003b11336faf5e785d66755e498b58"
+            }
+          },
+          {
+            "vertices": 6018,
+            "triangles": 4404,
+            "bounds": [
+              [
+                -0.18761122226715088,
+                0.0,
+                -0.4874809980392456
+              ],
+              [
+                1.253448486328125,
+                2.2895991802215576,
+                0.48375362157821655
+              ]
+            ],
+            "material": 1,
+            "uv": {
+              "bounds": [
+                [
+                  -0.8325155973434448,
+                  -0.1630355417728424
+                ],
+                [
+                  1.6581768989562988,
+                  3.365838050842285
+                ]
+              ],
+              "outOfUnitUVs": 5350
+            },
+            "bytesSHA256": {
+              "POSITION": "483652cde81f546af7cd8738ff84edd1792125c033e48e3cf7ef1bf8bc816654",
+              "NORMAL": "fa884197be484c1df80e4ab5552bdd34e619a68952f8d44e92ffa7374f97cd5c",
+              "COLOR_0": "54ccff01cfc8998e61b298856e988c7f877e34d163cde2313d43514bca1c39d5",
+              "JOINTS_0": "ec83ccf89f2afe17bf5db2c74c3b5f4ca35a982e31e0dede1ae97f176a03d508",
+              "WEIGHTS_0": "25c9967ee6c9a2d039cc7ee1018f25f70dce525b7f428dabff650d98bb28a78e",
+              "TEXCOORD_0": "c22ac02a12290e5231ecbc96c1c0ae32f714387db2292f7feebb3e18f2cec052",
+              "indices": "96a6b5f2c793529fe47e4a8d02d51449fc1f5d2a69c8ce7be660fdfb3290cb9a"
+            }
+          }
+        ],
+        "rootBounds": [
+          [
+            -0.7347250580787659,
+            0.0,
+            -0.4874809980392456
+          ],
+          [
+            1.253448486328125,
+            2.2895991802215576,
+            0.48375362157821655
+          ]
+        ],
+        "footY": 0.0,
+        "hScale": 36.687644163058955,
+        "joints": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Neck",
+          "Head",
+          "ShoulderL",
+          "UpperArmL",
+          "ForearmL",
+          "ShoulderR",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindSHA256": "155a348c3a859765107926e760e023c889f336d6ee40a64f2343c38f3f86c33c",
+        "clips": {
+          "Idle": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 2.0,
+            "dataSHA256": "7a5c9478dd28e45c7ffb1a474db9c62b14f44c3ff4a194526cbf6e281ce30068"
+          },
+          "Walk": {
+            "channels": 48,
+            "accessors": 49,
+            "duration": 1.0,
+            "dataSHA256": "eb8c887a428e097faaa97c7a1fb2601ad0e600b70b8dda34e31da80d9e9a0066"
+          },
+          "Alert": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.5,
+            "dataSHA256": "9305761a33a5e1de52a251cc253f52ea83385e368e24501abe68fb83d01ed424"
+          },
+          "Attack": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.6000000238418579,
+            "dataSHA256": "64004c515a2a2d8e313a5b2f74d9269dd18071d285a7b59bc66f06452b0ea222"
+          },
+          "Cast": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.46666666865348816,
+            "dataSHA256": "f5250fa79d35a2980ab5cbf8a04d431c704b4a3925a6afef9b6d19c763cd525a"
+          },
+          "Slam": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.800000011920929,
+            "dataSHA256": "eaad3d4ca0d6ffd964dff953d792978583c5affe2cf98517a1bf0817b360eb5f"
+          },
+          "Hit": {
+            "channels": 48,
+            "accessors": 48,
+            "duration": 0.3333333432674408,
+            "dataSHA256": "8c21a233199396f9777f90ce09ae28a2eb0fc72a66b1a1bacabe01744989c675"
+          },
+          "Death": {
+            "channels": 48,
+            "accessors": 50,
+            "duration": 0.800000011920929,
+            "dataSHA256": "c37eb24359c8eef459a5c5be40cd47c535df8407b5310248a8a4bf8e97aaa672"
+          }
+        },
+        "nodesSHA256": "a2875c7e133cd90cf51613e8fa305ac074367052fbbbba686bbcfeae7ca6420b",
+        "skinsSHA256": "17f926fd672771dbf1bf430cb73007245c168b69c184a995fc74809bcda56619",
+        "materialSHA256": "3fe20026ccd00af187d0dc6c73d2576819827148af0171c7629c21a83b1f5b75"
+      },
+      "unchangedBINBytes": 429592,
+      "unchangedBINSHA256": "7390e67d9c2b8a0d53b57013a5d0d074626fd3d4beb900899ca829128b5efabc",
+      "nonImageJSONDigest": "2e43b1aa22b90a21d9efd6580ea17b8784e8bde930025503f7161efdac8c5ce3",
+      "originalRootBoundsAbsDelta": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          2.384185791015625e-07,
+          2.9802322387695312e-08
+        ]
+      ],
+      "originalMaxDelta": 2.384185791015625e-07,
+      "embedded": {
+        "sha256": "4eb0b556950014de78f873ab02eda6533bd0b24848432d4a1da86537568bbebd",
+        "bytes": 11794,
+        "size": [
+          128,
+          128
+        ],
+        "mode": "L",
+        "decodedRGB": "98766c16382fea05f6696244f8da0e2877a520f9050019151d16d08549c5d179",
+        "average": [
+          225.04278564453125,
+          225.04278564453125,
+          225.04278564453125
+        ],
+        "std": [
+          11.076122128269478,
+          11.076122128269478,
+          11.076122128269478
+        ]
+      },
+      "sharedTexture": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+      "implicitSampler": {
+        "wrapS": 10497,
+        "wrapT": 10497,
+        "magFilter": 9729,
+        "minFilter": 9987
+      }
+    }
+  },
+  "grain": {
+    "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329",
+    "bytes": 11479,
+    "size": [
+      128,
+      128
+    ],
+    "mode": "L",
+    "decodedRGB": "6a62006f545c80d47d7015d9e2590ccdbb2bcd50d2c0f13d04f5987834767c72",
+    "average": [
+      222.8514404296875,
+      222.8514404296875,
+      222.8514404296875
+    ],
+    "std": [
+      9.648340732073757,
+      9.648340732073757,
+      9.648340732073757
+    ]
+  },
+  "cacheVersion": "v37",
+  "totals": {
+    "main": {
+      "fileBytes": 1388368,
+      "rawBytes": 860032,
+      "accessors": 1535,
+      "vertices": 9539,
+      "triangles": 18058,
+      "primitives": 16
+    },
+    "prior": {
+      "fileBytes": 3455324,
+      "rawBytes": 2921184,
+      "accessors": 1551,
+      "vertices": 44060,
+      "triangles": 53300,
+      "primitives": 16
+    },
+    "candidate": {
+      "fileBytes": 3362168,
+      "rawBytes": 2828412,
+      "accessors": 1551,
+      "vertices": 44060,
+      "triangles": 53300,
+      "primitives": 16
+    }
+  },
+  "candidateWithGrainBytes": 3373647,
+  "maxOriginalRootBoundsDelta": 2.384185791015625e-07,
+  "ok": true
+}

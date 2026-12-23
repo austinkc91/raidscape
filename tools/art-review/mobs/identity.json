@@ -1,0 +1,410 @@
+{
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "rows": [
+    {
+      "model": "enemies/mob_bandit",
+      "parts": [
+        {
+          "geometry": "54f42c76-43f6-4452-aba5-aa46ab503b52",
+          "count": 13710,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "72c32311-76ac-4aa9-b989-67ced773f170",
+          "count": 5220,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_dark_knight",
+      "parts": [
+        {
+          "geometry": "4412e6c3-2d9f-44a1-97a1-e2800c2b9748",
+          "count": 4440,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "ba2207cc-243f-41dd-915b-17ebabc7f5a0",
+          "count": 13212,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_frost_giant",
+      "parts": [
+        {
+          "geometry": "81ea9ab7-818d-48d2-8cc7-035be9685349",
+          "count": 11724,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "b7cffcd8-4930-4e0c-8f8a-c34fc9b64e7e",
+          "count": 10938,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_goblin",
+      "parts": [
+        {
+          "geometry": "40e582cd-425b-42dd-adff-872e44676dee",
+          "count": 12444,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "5a5de306-192f-4885-8071-54c94963a736",
+          "count": 9768,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_skeleton",
+      "parts": [
+        {
+          "geometry": "09bc67d7-931f-4f14-91aa-3f62ec014b17",
+          "count": 14958,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "d6aca19b-1beb-4176-80b9-6d6ec3aaef85",
+          "count": 5316,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_troll",
+      "parts": [
+        {
+          "geometry": "fe1de44e-6b7f-45c7-8912-7478ef8204fa",
+          "count": 15096,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "dec37168-c83a-44e5-9780-7d4c43b199cb",
+          "count": 5850,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_wolf",
+      "parts": [
+        {
+          "geometry": "b672abe4-e5e1-4e5c-bcdb-6bdc2854cd4c",
+          "count": 17652,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "f85d26a9-bb00-4f41-a43a-6c94d6abadec",
+          "count": 2184,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "model": "enemies/mob_wraith",
+      "parts": [
+        {
+          "geometry": "689a95fc-c640-4b0a-8a51-25e3989ce13a",
+          "count": 9432,
+          "role": "EnemyBody",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        },
+        {
+          "geometry": "6be2b17c-6c7f-42ed-b4a8-dc26c1f7d1f2",
+          "count": 7956,
+          "role": "EnemyTrim",
+          "id": "03f104f6-5ae2-4203-8e0e-e493d69df942",
+          "encoding": 3001,
+          "flip": false,
+          "wrap": [
+            1000,
+            1000
+          ],
+          "filter": [
+            1008,
+            1006
+          ],
+          "size": [
+            128,
+            128
+          ]
+        }
+      ]
+    }
+  ],
+  "disposed": [
+    "66eab491-ef60-485c-aeef-145e46f67f49",
+    "ad9bf8b0-1738-4185-b083-cd0a4d2ad571",
+    "347033fc-4930-4bee-8299-0fd93228d30e",
+    "a661665e-a5e7-4ab2-befd-7b9f95ebdf58",
+    "52669af6-8930-44e5-a2a9-864925559010",
+    "8ed4a4c9-065e-483c-8e8d-999bbc853462",
+    "d60757fd-07db-4465-917a-4f4405401763"
+  ],
+  "calls": 16,
+  "geo": 16,
+  "triangles": 53300,
+  "textures": 17,
+  "unique": 1,
+  "uploads": 1,
+  "allUploaded": true,
+  "reuse": [
+    true,
+    true
+  ],
+  "resources": [
+    "/vendor/three.min.js",
+    "/vendor/GLTFLoader.js",
+    "/vendor/SkeletonUtils.js",
+    "/js/utils.js",
+    "/js/items.js",
+    "/assets/models/icons/icon_atlas.png",
+    "/js/scene3d.js",
+    "/assets/models/enemies/mob_bandit.glb",
+    "/assets/models/enemies/mob_dark_knight.glb",
+    "/assets/models/enemies/mob_frost_giant.glb",
+    "/assets/models/enemies/mob_goblin.glb",
+    "/assets/models/enemies/mob_skeleton.glb",
+    "/assets/models/enemies/mob_troll.glb",
+    "/assets/models/enemies/mob_wolf.glb",
+    "/assets/models/enemies/mob_wraith.glb",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png",
+    "/assets/models/enemies/mob_grain.png"
+  ]
+}

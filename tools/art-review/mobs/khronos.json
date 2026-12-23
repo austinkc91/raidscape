@@ -1,0 +1,498 @@
+{
+  "mob_bandit.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "5d4eba8b405b15ef8416703a79b117d81e69428829379d8a9af6eb46837efbb5",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 767,
+      "triangles": 1461,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "81384f99a0e1064888dd35c4963496b2ec45c6d6e10cd68dc4ce346483388259",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5087,
+      "triangles": 6310,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "3d3319576ebd5666f192c838519b76cf1c71de603ade0eddf822a90c17952a4a",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5087,
+      "triangles": 6310,
+      "drawCalls": 2
+    }
+  ],
+  "mob_dark_knight.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "acf5c6d5ef337e1d59a024b594ac834f3a59f0d0fa5840abdd762693510aee1c",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 1105,
+      "triangles": 2055,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "14c3659a30ff7f248fb47f6b87a813d67efbd4405bcbdaacbfd288d1959a5b47",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 7012,
+      "triangles": 5884,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "31f0178a31b00abdbdb173d86ca552d1aaea4a08956fce9e45ad9aff9d6abdf0",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 7012,
+      "triangles": 5884,
+      "drawCalls": 2
+    }
+  ],
+  "mob_frost_giant.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "c75d0888ad073e8c6f817c2308b7e1a69cd4e32a7e7c0260407e3b0b0e8f446d",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 1342,
+      "triangles": 2575,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "cbd419bee914885d94bb08a12647db4bb65c10cd54a2812f7a56ee702b86ce9c",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 6065,
+      "triangles": 7554,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "60108d4814d1c2b56e45ae2916a199263ac5ac819865e814795b774a1279afda",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 6065,
+      "triangles": 7554,
+      "drawCalls": 2
+    }
+  ],
+  "mob_goblin.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "fbae7d4f8e07a7ac43773f7259a6af2b7852a9644359f594235ae6bfac3446a8",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 1581,
+      "triangles": 3004,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "54807f2e3442faf283d15a40c5e023eaa58f61042a1b2f1932515c9c68978bf7",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5774,
+      "triangles": 7404,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "49e340c2e04d5213b1a78f089fdb6561967fd39f5ec435939d2b11effdef7b94",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5774,
+      "triangles": 7404,
+      "drawCalls": 2
+    }
+  ],
+  "mob_skeleton.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "cd7989afcc68e42c335b4c380b941d4cf260573485ebf6c90f1e2b2b93f263e3",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 1365,
+      "triangles": 2524,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "a9bd20075387c4f5b966f9b1e0712dac70256dda96a2fba6f4ad5c547af8dd73",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 6129,
+      "triangles": 6758,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "530e02a922ff7c32073e9d15b610e23bb9e5f2f94db7cbc0638d684da4ead1af",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 6129,
+      "triangles": 6758,
+      "drawCalls": 2
+    }
+  ],
+  "mob_troll.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "1e72a70733f5bff5f0df139fe6599b8aa6e2d15add7c9740aa1487e49d2ee6d8",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 1448,
+      "triangles": 2799,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "84cded09fb36ab58d1106af790c228c696d70d4ccb8df7c747b61323aa5e9c39",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5129,
+      "triangles": 6982,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "91d1090ce20bdf20ffa2941d7df9befbd7f1d0b44c6d9c42d64eb2a77ab43d57",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5129,
+      "triangles": 6982,
+      "drawCalls": 2
+    }
+  ],
+  "mob_wolf.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "ad1715a2e71e6a8f3fcda4fa768c7dba9e7fcd2f5ec781eb18257bdaf8d33272",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 1013,
+      "triangles": 1890,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "dbf7cb9d66c0d7919822bfcfc1c580488e57f7c3b8562e7d3e85db50fd1b6586",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 3606,
+      "triangles": 6612,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "4b9d662300c2b8c460e1e910791d44b46d5eed5a9de3711f410bc3744e6d9e4f",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 3606,
+      "triangles": 6612,
+      "drawCalls": 2
+    }
+  ],
+  "mob_wraith.glb": [
+    {
+      "root": "../baseline",
+      "sha256": "68beeb3f56b5b647ff1ae52838c79b4390df1c53d34295c7b391ade87868030e",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 918,
+      "triangles": 1750,
+      "drawCalls": 2
+    },
+    {
+      "root": "../raidscape",
+      "sha256": "efc71d3c9692af68ab3080b61f8529e6d61f35a8136fd7ea3b43ebb52b7adcf1",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0,
+      "byCode": {
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5258,
+      "triangles": 5796,
+      "drawCalls": 2
+    },
+    {
+      "root": "../mob-release",
+      "sha256": "40bd7d4921571f96fbd9ed377040280e133f892171f21dea1ad85252c40770d0",
+      "version": "2.0.0-dev.3.10",
+      "dependencies": [
+        {
+          "uri": "enemies/mob_grain.png",
+          "sha256": "e3130dc37708f8811ad7f3120b97effac5e53ec8f8140a520cc016facd14f329"
+        }
+      ],
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 1,
+      "numHints": 0,
+      "byCode": {
+        "2 URI_GLB": 1,
+        "1 NODE_SKINNED_MESH_NON_ROOT": 1
+      },
+      "truncated": false,
+      "errors": [],
+      "vertices": 5258,
+      "triangles": 5796,
+      "drawCalls": 2
+    }
+  ]
+}
