@@ -406,6 +406,18 @@
     return { x: clamp(cx, 600, w - 600), y: clamp(cy, 600, h - 600) };
   }
 
+  // Restoration-path guard: findValidSpot's clamped fallback can still be an
+  // impassable tile (e.g. fully blocked world), so re-check the final chosen
+  // position with the world's real blocker/river/lake/campfire tests before
+  // committing a saved fallen pack to it.
+  function restSpotOpen(world, x, y) {
+    if (world.isBlocked && world.isBlocked(x, y, 42)) return false;
+    if (world.riverNear && world.riverNear(x, y, 48) && !(world.onBridge && world.onBridge(x, y, 16))) return false;
+    if (world.lakeNear && world.lakeNear(x, y, 48)) return false;
+    if (world.campfireAt && world.campfireAt(x, y, 220)) return false;
+    return true;
+  }
+
   function pickUniqueName(rng) {
     for (let tries = 0; tries < 40; tries++) {
       const n = pick(RAIDER_NAMES, rng);
@@ -1220,20 +1232,63 @@
     } catch (_) {}
   }
 
+  const FALLEN_PACK_NAME = 'Your Fallen Pack (Wilderness)';
+
+  // _spawnDrop pushes its container onto lootSys.containers before running
+  // Juice/effects, so a throw after publication (or a failed key removal)
+  // would leave a live pack that the saved payload could duplicate on the
+  // next raid. Roll back only what this attempt appended.
+  function rollbackFallenPack(lootSys, beforeLen) {
+    try {
+      const list = lootSys && lootSys.containers;
+      if (!Array.isArray(list) || list.length <= beforeLen) return;
+      for (let i = list.length - 1; i >= beforeLen; i--) {
+        if (list[i] && list[i].name === FALLEN_PACK_NAME) list.splice(i, 1);
+      }
+    } catch (_) {}
+  }
+
   function spawnSavedWildernessDrop(world, lootSys) {
     try {
       if (!world || world.isDungeon || !lootSys || !lootSys._spawnDrop) return;
       const raw = window.localStorage.getItem(WILDY_DROP_KEY);
       if (!raw) return;
       const data = JSON.parse(raw);
-      window.localStorage.removeItem(WILDY_DROP_KEY);
-      if (!data || !data.items || !data.items.length) return;
+      // Validate the entire payload before locating or mutating storage: a
+      // wrong-region raid, malformed payload or failed spawn must retain the
+      // pack for its home region.
+      if (!data || typeof data !== 'object' || !Array.isArray(data.items) ||
+          !data.items.length) return;
       if (world.region && data.regionId && world.region.id !== data.regionId) return;
+      // Real finite numbers only: global isFinite() coerces null/"1400".
+      if (typeof data.x !== 'number' || typeof data.y !== 'number' ||
+          !isFinite(data.x) || !isFinite(data.y)) return;
+      // Every item must be a known id (base or real affix/variant id present
+      // in RS.ITEMS) with a finite positive integer count. Any invalid entry
+      // rejects the whole payload; never filter a corrupt item and clear key.
+      const catalog = RS.ITEMS;
+      for (let i = 0; i < data.items.length; i++) {
+        const it = data.items[i];
+        if (!it || typeof it !== 'object' || typeof it.id !== 'string' ||
+            !catalog || !Object.prototype.hasOwnProperty.call(catalog, it.id)) return;
+        const n = it.count;
+        if (typeof n !== 'number' || !isFinite(n) || n <= 0 || n !== Math.floor(n)) return;
+      }
       const spot = findValidSpot(world, data.x, data.y, 10, 80, state.rng);
-      const c = lootSys._spawnDrop(spot.x, spot.y, data.items, 4, 'Your Fallen Pack (Wilderness)');
-      if (c) {
+      // No reachable position: keep the payload for a future raid, spawn none.
+      if (!restSpotOpen(world, spot.x, spot.y)) return;
+      const beforeLen = Array.isArray(lootSys.containers) ? lootSys.containers.length : 0;
+      try {
+        const c = lootSys._spawnDrop(spot.x, spot.y, data.items, 4, FALLEN_PACK_NAME);
+        if (!c) return; // null spawn: payload stays saved
+        // Commit only after the key removal succeeds; on failure roll the
+        // pack back so a retry cannot publish a duplicate.
+        window.localStorage.removeItem(WILDY_DROP_KEY);
         c.wildyDrop = true;
         state.wildyContainer = c;
+      } catch (e) {
+        rollbackFallenPack(lootSys, beforeLen);
+        throw e;
       }
     } catch (_) {}
   }
