@@ -220,24 +220,80 @@
     return dx * dx + dy * dy <= place.r * place.r;
   }
 
+  // Bounded retry bookkeeping for per-frame discovery attempts: the proximity
+  // update runs every frame, so a repeated storage (quota) denial must not be
+  // retried at frame rate forever. Each denied commit for a place key backs
+  // off exponentially (2s doubling to 64s) and gives up after 10 tries; the
+  // place stays undiscovered so a later session/reload can still award it.
+  const RETRY_BASE_MS = 2000;
+  const RETRY_MAX_MS = 64000;
+  const RETRY_MAX_TRIES = 10;
+  const awardRetry = Object.create(null); // key -> { tries, nextAt }
+
+  function retryAllowed(key) {
+    const st = awardRetry[key];
+    if (!st) return true;
+    if (st.tries >= RETRY_MAX_TRIES) return false;
+    return Date.now() >= st.nextAt;
+  }
+
+  function noteAwardFailure(key) {
+    const st = awardRetry[key] || (awardRetry[key] = { tries: 0, nextAt: 0 });
+    st.tries++;
+    const backoff = Math.min(RETRY_BASE_MS * Math.pow(2, st.tries - 1), RETRY_MAX_MS);
+    st.nextAt = Date.now() + backoff;
+  }
+
   // Mark a place in the save and pay its Agility XP + first-discovery coins,
   // and unlock any Waystone drop point tied to that location.
+  //
+  // Durable transaction (same contract as quest turn-in / enchanting): the
+  // discovery mark, XP, exact checked coin credit and Waystone unlock all
+  // stage in memory inside one Save.tx* window; autosaves are deferred and
+  // the single txCommit write is the only observable durable outcome. On any
+  // throw or storage failure txAbort() restores the exact pre-award profile,
+  // no entry is returned, no onAward hook or announcement fires, and the
+  // place stays undiscovered so a retry after storage recovery grants the
+  // reward exactly once — no lost legitimate reward, no duplicate.
   function award(place) {
     if (!place || !RS.Save || !RS.Save.markDiscovered) return null;
-    if (!RS.Save.markDiscovered(place.key)) return null;
+    const S = RS.Save;
+    if (typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' || typeof S.txAbort !== 'function') {
+      return null; // no transaction support — refuse rather than risk a partial award
+    }
     const cat = CATS[place.kind] || {};
     const xp = Math.round(place.xp || cat.xp || 0);
     const coins = Math.round(place.coins != null ? place.coins : (cat.coins || 0));
-    if (xp > 0 && RS.Skills && RS.Skills.addXp) RS.Skills.addXp('agility', xp, { xpMul: 1 });
-    if (coins > 0 && RS.Save.addToStash) RS.Save.addToStash([{ id: 'coins', count: coins }], true);
+    S.txBegin();
     let unlockedWaystone = null;
-    if (RS.SpawnPoints && RS.SpawnPoints.forDiscovery) {
-      const ws = RS.SpawnPoints.forDiscovery(place.key);
-      if (ws && RS.Save.unlockWaystone) {
-        RS.Save.unlockWaystone(ws.id);
-        unlockedWaystone = ws;
+    try {
+      // Mark first: false means already discovered (or invalid key) — a plain
+      // no-op, not a storage failure, so it must not poison the retry state.
+      if (!S.markDiscovered(place.key)) throw { already: true };
+      if (xp > 0 && RS.Skills && RS.Skills.addXp) RS.Skills.addXp('agility', xp, { xpMul: 1 });
+      if (coins > 0 && S.addToStash) S.addToStash([{ id: 'coins', count: coins }], true);
+      if (RS.SpawnPoints && RS.SpawnPoints.forDiscovery && S.unlockWaystone) {
+        const ws = RS.SpawnPoints.forDiscovery(place.key);
+        if (ws) {
+          S.unlockWaystone(ws.id);
+          unlockedWaystone = ws;
+        }
       }
+    } catch (err) {
+      S.txAbort();
+      if (err && err.already) return null;
+      noteAwardFailure(place.key);
+      return null;
     }
+    if (!S.txCommit()) {
+      // Storage refused the single commit write: roll the whole profile back
+      // (mark, XP, coins, waystone) so the reward is not lost and can be
+      // re-awarded exactly once after recovery.
+      S.txAbort();
+      noteAwardFailure(place.key);
+      return null;
+    }
+    delete awardRetry[place.key];
     const entry = {
       first: true, place: place, key: place.key, kind: place.kind,
       name: place.name, xp: xp, coins: coins, icon: place.icon, color: place.color,
@@ -302,6 +358,7 @@
     for (let i = 0; i < places.length; i++) {
       const p = places[i];
       if (RS.Save.isDiscovered(p.key)) continue;
+      if (!retryAllowed(p.key)) continue; // bounded backoff after denied commits
       if (!reaches(p, world, player)) continue;
       const entry = award(p);
       if (entry) {
