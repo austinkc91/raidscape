@@ -89,6 +89,7 @@
     if (locked) {
       // The world-map atlas is landscape-only like the rest of the game; fold
       // it away when the device turns upright so the rotate notice shows.
+      if (RS.ContinentAtlas?.isOpen?.()) RS.ContinentAtlas.close();
       if (RS.Discovery && RS.Discovery.isMapOpen()) RS.Discovery.closeMap();
     }
     if (locked && !was) {

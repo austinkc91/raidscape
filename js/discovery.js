@@ -2210,6 +2210,7 @@
 
   function closeMap() {
     if (!mapOpen) return;
+    RS.ContinentAtlas?.close?.('local-map');
     mapOpen = false;
     if (modal) {
       modal.classList.add('hidden');
@@ -2255,6 +2256,13 @@
     stage = document.getElementById('map-stage');
     canvas = document.getElementById('world-map-canvas');
     closeBtn = document.getElementById('map-close');
+    const continentBtn=document.getElementById('map-continent-atlas');
+    continentBtn?.addEventListener('click',()=>{
+      if(!mapOpen||!RS.ContinentAtlas)return;
+      const localId=currentWorld?.region?.id||'isle';
+      RS.ContinentAtlas.open({owner:'local-map',selectedId:localId==='isle'?'haven':localId,readOnly:true,
+        canEnter:id=>RS.ContinentRuntime.gate(id)});
+    });
     listEl = document.getElementById('map-list');
     countEl = document.getElementById('map-count');
     fillEl = document.getElementById('map-progress-fill');

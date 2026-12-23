@@ -16,6 +16,7 @@
 .rs-ca-pin{position:absolute;transform:translate(-50%,-50%);width:clamp(27px,3.25vw,40px);height:clamp(27px,3.25vw,40px);min-width:0;padding:0!important;display:grid;place-content:center;line-height:1!important;font-weight:900;font-size:12px!important;letter-spacing:0!important;border:2px solid #9db6b0!important;border-radius:50%!important;background:#162c31e8!important;color:#e9f0e5!important;box-shadow:0 2px 6px #000a;z-index:2;cursor:pointer}
 .rs-ca-pin[data-ready="true"]{border-color:#ddc58d!important;color:#fff4c7!important}
 .rs-ca-pin[aria-pressed="true"]{border-color:#ffe29b!important;background:#f5d48c!important;color:#24302a!important;box-shadow:0 0 0 3px #a77c4499,0 2px 7px #0009;z-index:3}
+.rs-ca-pin[hidden]{display:none!important}
 .rs-ca-pin:focus-visible,.rs-ca-entry:focus-visible,.rs-ca-region-btn:focus-visible{outline:2px solid #f5d69a;outline-offset:2px}
 .rs-ca-panel{display:flex;flex-direction:column;gap:7px;min-width:0;max-height:100%;padding:10px;border:1px solid #786848;border-radius:8px;background:linear-gradient(#25363a,#172427)}
 .rs-ca-region-name{font-size:clamp(16px,2vw,23px);font-weight:800;line-height:1.1;color:var(--ca-gold);margin:0}
@@ -39,6 +40,40 @@
  .rs-ca-entry{padding:8px 5px!important;min-height:36px}
 }
 @media(max-width:560px) and (orientation:portrait){.rs-ca-view{grid-template-columns:1fr}.rs-ca-panel{max-height:none}}
+.rs-ca-modal{position:fixed;inset:0;z-index:150;display:flex;box-sizing:border-box;overflow:hidden;background:radial-gradient(ellipse at 20% 30%,#283e3e,#0e1b20 78%);padding:calc(env(safe-area-inset-top,0px) + 7px) calc(env(safe-area-inset-right,0px) + 10px) calc(env(safe-area-inset-bottom,0px) + 7px) calc(env(safe-area-inset-left,0px) + 10px);font-family:Georgia,serif;touch-action:manipulation}
+.rs-ca-modal .rs-ca{width:100%;height:100%;max-width:1680px;margin:auto;min-height:0;gap:7px}
+.rs-ca-modal .rs-ca-heading{flex:none;align-items:center;flex-wrap:nowrap;min-height:36px}
+.rs-ca-titleblock{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rs-ca-modal .rs-ca-title{white-space:nowrap;font-size:clamp(16px,2.5vw,29px);letter-spacing:.055em}
+.rs-ca-tools{display:flex;gap:6px;align-items:center;flex:none}
+.rs-ca-tool{border:1px solid #9e8b60!important;border-radius:6px!important;background:#26373a!important;color:#eddfba!important;min-height:36px;padding:5px 10px!important;font-size:12px!important;font-weight:800!important;cursor:pointer;white-space:nowrap}
+.rs-ca-tool:focus-visible{outline:2px solid #f5d69a;outline-offset:2px}
+.rs-ca-close{border-color:#c6ac75!important;background:#483d2e!important;min-width:40px}
+.rs-ca-modal .rs-ca-view{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.64fr) minmax(220px,1fr);gap:9px;align-items:stretch}
+.rs-ca-modal .rs-ca-map{width:min(100%,calc((100dvh - 64px) * 1.5));height:auto;max-height:100%;aspect-ratio:3/2;justify-self:center;align-self:center;border-radius:7px;box-shadow:0 4px 20px #0007}
+.rs-ca-modal .rs-ca-panel{min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:10px;align-self:stretch}
+.rs-ca-modal .rs-ca-list,.rs-ca-modal .rs-ca-foot-global{display:none}
+.rs-ca-modal .rs-ca-pin{width:34px;height:34px;font-size:12px!important}
+.rs-ca-place-pin{position:absolute;transform:translate(-50%,-50%);border:1.5px solid #ede0ac!important;border-radius:50%!important;background:#152b30e8!important;color:#f5e9bd!important;min-width:0;padding:0!important;width:25px;height:25px;display:grid;place-content:center;font-size:10px!important;font-weight:800;cursor:pointer;z-index:2}
+.rs-ca-place-pin[aria-pressed="true"]{background:#dcb970!important;color:#152b30!important;z-index:4}
+.rs-ca-places{display:flex;flex-direction:column;gap:4px;min-height:0}
+.rs-ca-modal .rs-ca-places{flex:1 1 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.rs-ca-modal .rs-ca-panel>.rs-ca-entry{flex:none}
+.rs-ca-modal .rs-ca-place-row{flex:none}
+.rs-ca-place-row{text-align:left;display:flex;gap:8px;align-items:center;background:#26383a!important;color:#e8dfcb!important;border:1px solid #4d6764!important;border-radius:5px!important;min-height:30px;padding:5px 8px!important;font-size:11px!important;cursor:pointer}
+.rs-ca-place-row[aria-pressed="true"]{border-color:#e2c489!important;color:#ffe0a2!important}
+.rs-ca-place-row strong{font-size:11px;flex:1}.rs-ca-place-row small{font-size:9px;text-transform:uppercase;color:#9fbbb0}
+.rs-ca-mapimg{max-width:none!important;max-height:none!important}
+@media(max-height:500px) and (orientation:landscape){
+ .rs-ca-modal .rs-ca-heading{min-height:34px}.rs-ca-modal .rs-ca-tool{min-height:32px;padding:4px 8px!important;font-size:11px!important}
+ .rs-ca-modal .rs-ca-pin{width:31px;height:31px}.rs-ca-modal .rs-ca-panel{padding:7px;gap:5px}
+ .rs-ca-modal .rs-ca-view{grid-template-columns:minmax(0,1.62fr) minmax(190px,1fr)}
+}
+@media(max-width:560px) and (orientation:portrait){
+ .rs-ca-modal .rs-ca-view{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ .rs-ca-modal .rs-ca-map{width:min(100%,calc(44dvh * 1.5))}.rs-ca-modal .rs-ca-title{font-size:15px}.rs-ca-modal .rs-ca-pin{width:27px;height:27px}
+}
+
 `;
   function node(tag, cls, text) {
     const e=document.createElement(tag);
@@ -53,7 +88,7 @@
   function readiness(region,options) {
     // Entry authority remains in the caller. A planned region cannot become
     // available just because of a permissive callback.
-    const active=region.implementation==='existing'||region.implementation==='pilot'||!!RS.ContinentRuntime?.getProfile?.(region.id);
+    const active=region.implementation==='existing'||!!RS.ContinentRuntime?.getProfile?.(region.id)||(!RS.ContinentRuntime&&region.implementation==='pilot');
     if(!active)return {ready:false,state:'planned',label:'Planned — not deployed'};
     let result=region.playable===true;
     if(typeof options.canEnter==='function')result=options.canEnter(region.id);
@@ -70,19 +105,40 @@
     const root=node('section','rs-ca');
     root.setAttribute('aria-label','Shattered Realms continent atlas');
     const heading=node('div','rs-ca-heading');
-    heading.append(node('span','rs-ca-title','The Shattered Realms'),node('span','rs-ca-kicker','14 regions · 131 mapped places'));
+    const titleBlock=node('div','rs-ca-titleblock');
+    titleBlock.append(node('span','rs-ca-title','The Shattered Realms'),node('span','rs-ca-kicker','14 regions · 131 mapped places'));
+    const tools=node('div','rs-ca-tools'),detailToggle=node('button','rs-ca-tool','Region detail');
+    detailToggle.type='button';detailToggle.setAttribute('aria-pressed','false');tools.append(detailToggle);
+    if(options.onClose){const close=node('button','rs-ca-tool rs-ca-close','← Back');close.type='button';close.setAttribute('aria-label','Close continent atlas');close.addEventListener('click',options.onClose);tools.append(close);}
+    heading.append(titleBlock,tools);
     const view=node('div','rs-ca-view'),map=node('div','rs-ca-map'),panel=node('aside','rs-ca-panel'),list=node('div','rs-ca-list');
     const img=node('img','rs-ca-mapimg');img.src='assets/art/continent-atlas.jpg';img.alt='Approved continent geography: home kingdom in the centre, northern mountains, western forests, southern isles, eastern high-risk realms';img.draggable=false;
     map.appendChild(img);view.append(map,panel);
-    const foot=node('p','rs-ca-foot','Gold routes mark regional crossings. Each region requires level and discovery before entry.');
+    const foot=node('p','rs-ca-foot rs-ca-foot-global','Gold routes mark regional crossings. Each region requires level and discovery before entry.');
     root.append(heading,view,list,foot);container.replaceChildren(root);
     const markers=new Map(),tabs=new Map();
     // Center coordinates are exactly from the approved design, not inferred
     // from image pixels; button coordinates use the same atlas bounds.
     const [W,H]=D.manifest.worldBounds;
-    let selected=D.getRegion(options.selectedId)?options.selectedId:'haven';
-    function select(id){
+    let selected=D.getRegion(options.selectedId)?options.selectedId:'haven',detailMode=false,chosenPlace=null;
+    function drawMap(){
+      [...map.querySelectorAll('.rs-ca-place-pin')].forEach(b=>b.remove());
+      for(const b of markers.values())b.hidden=detailMode;
+      const r=D.getRegion(selected);
+      detailToggle.textContent=detailMode?'All regions':'Region detail';detailToggle.setAttribute('aria-pressed',String(detailMode));
+      if(!detailMode){img.style.cssText='';return;}
+      const [rw,rh]=r.localBounds,[ox,oy]=r.origin;
+      img.style.width=(W/rw*100)+'%';img.style.height=(H/rh*100)+'%';img.style.left=(-ox/rw*100)+'%';img.style.top=(-oy/rh*100)+'%';img.style.right='auto';img.style.bottom='auto';
+      r.places.forEach((p,i)=>{
+        if(!Number.isFinite(p.localX??p.x)||!Number.isFinite(p.localY??p.y))return;
+        const marker=node('button','rs-ca-place-pin',String(i+1));marker.type='button';marker.style.left=((p.localX??p.x)/rw*100)+'%';marker.style.top=((p.localY??p.y)/rh*100)+'%';
+        marker.title=p.name+' · '+p.role;marker.setAttribute('aria-label',marker.title);marker.setAttribute('aria-pressed',String(chosenPlace===p.id));marker.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'pin');});map.append(marker);
+      });
+    }
+    detailToggle.addEventListener('click',()=>{detailMode=!detailMode;chosenPlace=null;select(selected,true);});
+    function select(id,keepDetail=false,focusKind=null){
       const r=D.getRegion(id);if(!r)return false;
+      if(!keepDetail){detailMode=false;chosenPlace=null;}
       selected=r.id;
       const check=readiness(r,options);
       for(const [key,b] of markers){b.setAttribute('aria-pressed',String(key===selected));b.dataset.ready=String(readiness(D.getRegion(key),options).ready)}
@@ -100,11 +156,19 @@
       row('Extraction',r.extract?.name);
       row('Loot theme',r.lootTheme);
       if(r.raid)row('Raid',r.raid.name);
-      const entry=node('button','rs-ca-entry',check.ready?'Choose '+r.name:check.state==='planned'?'Not yet playable':'Locked');
-      entry.type='button';entry.disabled=!check.ready;
-      entry.addEventListener('click',()=>{if(readiness(r,options).ready&&typeof options.onSelect==='function')options.onSelect(r.id)});
-      const count=node('p','rs-ca-foot',r.places.length+' mapped places'+(!RS.ContinentRuntime?.getProfile?.(r.id)&&r.implementation==='planned'?' · concept content only':'')+'.');
-      panel.replaceChildren(title,badge,description,info,entry,count);
+      const entry=node('button','rs-ca-entry',options.readOnly?'Inspect only · return to local map':check.ready?'Choose '+r.name:check.state==='planned'?'Not yet playable':'Locked');
+      entry.type='button';entry.disabled=!!options.readOnly||!check.ready;
+      entry.addEventListener('click',()=>{if(!options.readOnly&&readiness(r,options).ready&&typeof options.onSelect==='function')options.onSelect(r.id)});
+      const count=node('p','rs-ca-foot',r.places.length+' mapped places'+(check.state==='planned'?' · not yet available':'')+'.');
+      if(detailMode){
+        const places=node('div','rs-ca-places');
+        r.places.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
+        panel.replaceChildren(title,badge,count,places,entry);
+        if(chosenPlace){const active=places.querySelector('[aria-pressed="true"]');active?.scrollIntoView({block:'nearest'});}
+      }else panel.replaceChildren(title,badge,description,info,entry,count);
+      drawMap();
+      if(focusKind==='pin')map.querySelector('.rs-ca-place-pin[aria-pressed="true"]')?.focus({preventScroll:true});
+      if(focusKind==='row')panel.querySelector('.rs-ca-place-row[aria-pressed="true"]')?.focus({preventScroll:true});
       return true;
     }
     D.regionIds().forEach((id,i)=>{
@@ -116,7 +180,43 @@
       tab.type='button';tab.addEventListener('click',()=>select(id));list.appendChild(tab);tabs.set(id,tab);
     });
     select(selected);
-    return Object.freeze({select,selectedId:()=>selected,refresh:()=>select(selected),destroy:()=>{if(root.parentNode===container)container.removeChild(root)}});
+    return Object.freeze({select,selectedId:()=>selected,refresh:()=>select(selected,true),destroy:()=>{if(root.parentNode===container)container.removeChild(root)}});
   }
-  RS.ContinentAtlas=Object.freeze({renderInto});
+  let active=null;
+  function open(options={}){
+    if(RS.UI?.isPortraitLocked?.())return null;
+    if(active)close();
+    style();const previous=document.activeElement,host=node('div','rs-ca-modal');host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','Continent atlas');
+    const inert=[];for(const child of document.body.children){if(child instanceof HTMLElement&&child.tagName!=='SCRIPT'&&child.tagName!=='STYLE'){inert.push([child,child.inert]);child.inert=true;}}
+    document.body.append(host);
+    const controller=renderInto(host,{...options,onClose:()=>close(options.owner)});
+    active={host,controller,owner:options.owner||null,previous,inert,onClose:options.onClose};
+    host.querySelector('.rs-ca-close')?.focus();
+    return controller;
+  }
+  function close(owner){
+    if(!active||(owner&&active.owner!==owner))return false;
+    const a=active;active=null;a.controller.destroy();a.host.remove();
+    for(const [child,was] of a.inert)child.inert=was;
+    if(a.previous?.isConnected)a.previous.focus();if(typeof a.onClose==='function')a.onClose();
+    return true;
+  }
+  function isOpen(){return !!active;}
+  // Registered before Discovery's capture handler. Escape/M closes only this
+  // atlas; the paused local tactical map stays open beneath it.
+  window.addEventListener('keydown',e=>{
+    if(!active)return;
+    if(e.key==='Escape'||e.key==='m'||e.key==='M'){e.preventDefault();e.stopImmediatePropagation();close();return;}
+    if(e.key==='Tab'){
+      const nodes=[...active.host.querySelectorAll('button:not(:disabled):not([hidden])')].filter(b=>b.getClientRects().length);
+      if(!nodes.length)return;
+      const index=nodes.indexOf(document.activeElement);
+      if(e.shiftKey&&index<=0){e.preventDefault();nodes[nodes.length-1].focus();}
+      else if(!e.shiftKey&&(index<0||index===nodes.length-1)){e.preventDefault();nodes[0].focus();}
+      e.stopImmediatePropagation();return;
+    }
+    const valid=['Enter',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(e.key);
+    if(!valid)e.preventDefault();e.stopImmediatePropagation();
+  },true);
+  RS.ContinentAtlas=Object.freeze({renderInto,open,close,isOpen});
 })();
