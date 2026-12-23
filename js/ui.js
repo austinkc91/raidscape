@@ -52,7 +52,6 @@
   let lastPlayer = null;
   let menuIndex = -1;
   let menuOpen = false;
-  let orbsInLeft = false;
   let portraitLocked = false;
 
   const MM_SIZE = 160;
@@ -113,8 +112,6 @@
     el.deploy = document.getElementById('deploy');
     el.titleCareer = document.getElementById('title-career');
 
-    el.topleft = el.hud ? el.hud.querySelector('.hud-topleft') : null;
-    el.topright = el.hud ? el.hud.querySelector('.hud-topright') : null;
     el.orbs = document.getElementById('hud-orbs');
     el.orbHp = document.getElementById('orb-hp');
     el.orbHpVal = document.getElementById('orb-hp-val');
@@ -127,7 +124,7 @@
     el.orbManaFill = document.getElementById('orb-mana-fill');
     el.orbRun = document.getElementById('btn-sprint');
     el.orbRunFill = document.getElementById('orb-run-fill');
-    el.orbRunIco = document.getElementById('orb-run-ico');
+    el.orbRunVal = document.getElementById('orb-run-val');
 
     el.targetBar = document.getElementById('target-bar');
     el.tbFrame = document.getElementById('tb-frame');
@@ -258,10 +255,10 @@
     }
 
     // Icons for touch buttons and inventory tab strip.
-    if (el.attackIco) el.attackIco.innerHTML = RS.Icons.svg('sword');
+    if (el.attackIco) el.attackIco.innerHTML =
+      '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 3 9 5 22 18l-3 3L6 8Z M28 3l-5 2-6.3 6.3 3 3L26 8Z" fill="currentColor" stroke="#b0945b" stroke-width=".7"/><path d="m13 18 3 3-4 4-3-3Z" fill="currentColor"/><path d="m17 23 6-6m-8 4 9 9m-3-3 3-3m-9-1-6-6m8 4-9 9m3-3-3-3" fill="none" stroke="#d8bd82" stroke-width="2" stroke-linecap="round"/></svg>';
     if (el.packIco) el.packIco.innerHTML = RS.Icons.svg('pack');
     if (el.healIco) el.healIco.innerHTML = RS.Icons.svg('heal');
-    if (el.orbRunIco) el.orbRunIco.innerHTML = RS.Icons.svg('bolt');
     if (el.hrIco) el.hrIco.innerHTML = RS.Icons.svg('flame');
     const tabPack = document.getElementById('inv-tab-pack');
     const tabCoin = document.getElementById('inv-tab-coin');
@@ -303,7 +300,11 @@
         e.stopPropagation();
         if (RS.UI.onPrayer) RS.UI.onPrayer();
       });
-      el.orbPrayer.addEventListener('click', function (e) { e.preventDefault(); });
+      el.orbPrayer.addEventListener('click', function (e) {
+        e.preventDefault();
+        // Keyboard activation does not produce pointerdown.
+        if (e.detail === 0 && RS.UI.onPrayer) RS.UI.onPrayer();
+      });
     }
 
     if (el.pack) {
@@ -576,15 +577,15 @@
     const portrait = !landscape;
     const short = landscape && H < 440;
 
-    const spellR = short ? 22 : (portrait ? 26 : 26);
-    const attackR = short ? 36 : (portrait ? 40 : 42);
-    const spellD = short ? 68 : 80;
+    const spellR = short ? (W >= 700 ? 25 : 22) : 26;
+    const attackR = short ? (W >= 700 ? 43 : 36) : (portrait ? 40 : 42);
+    const spellD = short ? (W >= 700 ? 76 : 68) : 80;
     const packR = short ? 22 : 22;
     const auxR = short ? 22 : 24;
     const ghostR = 56;
     // Enough breathing room for the attack mana arc (6px) and spell cooldown
     // rings + their glow, so nothing touches the viewport edge.
-    const pad = short ? 14 : 10;
+    const pad = short ? 16 : 12;
     const gap = short ? 10 : 4;
 
     // Bottom-right cluster.
@@ -618,8 +619,8 @@
 
     // Bottom-left stick and aux buttons.
     const left = {
-      x: safeInsets.l + (short ? 64 : 74),
-      y: H - safeInsets.b - (short ? 62 : 78),
+      x: safeInsets.l + (short ? 75 : 74),
+      y: H - safeInsets.b - (short ? 74 : 78),
     };
     const auxSize = auxR * 2;
     const interact = {
@@ -1040,17 +1041,6 @@
       el.hud.classList.toggle('ui-landscape', landscape);
       el.hud.classList.toggle('ui-portrait', !landscape);
       el.hud.classList.toggle('ui-short', !!(touch && landscape && H < 440));
-    }
-    // Desktop: orbs live beside the minimap (top-right). Touch: orbs move to
-    // the top-left beside the timer pill.
-    if (el.orbs && el.topleft && el.topright) {
-      if (touch && !orbsInLeft) {
-        el.topleft.insertBefore(el.orbs, el.topleft.firstChild);
-        orbsInLeft = true;
-      } else if (!touch && orbsInLeft) {
-        el.topright.insertBefore(el.orbs, el.minimapWrap || el.topright.firstChild);
-        orbsInLeft = false;
-      }
     }
     if (touch) {
       touchLayout = computeTouchLayout(W, H);
@@ -2495,7 +2485,7 @@
     // above the fog veil so their icon and name read clearly.
     if (RS.Discovery && RS.Discovery.drawMinimapMarkers) {
       RS.Discovery.drawMinimapMarkers(c, x0, y0, s, world, {
-        player: player, time: time, raid: raid, viewW: viewW, viewH: viewH,
+        player: player, time: time, raid: raid, viewW: viewW, viewH: viewH, labels: false,
       });
     }
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay) {
@@ -2869,7 +2859,7 @@
 
     // --- Orbs (HP, Prayer, Mana) ---
     const hp = Math.max(0, Math.ceil(player.hp));
-    const hpStr = String(hp);
+    const hpStr = hp + ' / ' + Math.max(1, Math.ceil(player.maxHp));
     if (hpStr !== cache.hpVal) {
       cache.hpVal = hpStr;
       if (el.orbHpVal) el.orbHpVal.textContent = hpStr;
@@ -2877,7 +2867,7 @@
     const hpFrac = U.clamp(player.hp / Math.max(1, player.maxHp), 0, 1);
     if (Math.abs(hpFrac - cache.hpFrac) > 0.002) {
       cache.hpFrac = hpFrac;
-      if (el.orbHpFill) el.orbHpFill.style.transform = 'scaleY(' + hpFrac.toFixed(3) + ')';
+      if (el.orbHpFill) el.orbHpFill.style.transform = 'scaleX(' + hpFrac.toFixed(3) + ')';
     }
     const hpState = hpFrac <= 0.25 ? 'crit' : (hpFrac <= 0.5 ? 'low' : '');
     if (hpState !== cache.hpState) {
@@ -2888,7 +2878,7 @@
       }
     }
 
-    const prStr = String(Math.max(0, Math.round(player.prayer)));
+    const prStr = Math.max(0, Math.round(player.prayer)) + ' / ' + Math.max(1, Math.round(player.maxPrayer));
     if (prStr !== cache.prayerVal) {
       cache.prayerVal = prStr;
       if (el.orbPrayerVal) el.orbPrayerVal.textContent = prStr;
@@ -2896,14 +2886,17 @@
     const prFrac = U.clamp(player.prayer / Math.max(1, player.maxPrayer), 0, 1);
     if (Math.abs(prFrac - cache.prayerFrac) > 0.002) {
       cache.prayerFrac = prFrac;
-      if (el.orbPrayerFill) el.orbPrayerFill.style.transform = 'scaleY(' + prFrac.toFixed(3) + ')';
+      if (el.orbPrayerFill) el.orbPrayerFill.style.transform = 'scaleX(' + prFrac.toFixed(3) + ')';
     }
     if (player.prayerOn !== cache.prayerOn) {
       cache.prayerOn = player.prayerOn;
-      if (el.orbPrayer) el.orbPrayer.classList.toggle('on', !!player.prayerOn);
+      if (el.orbPrayer) {
+        el.orbPrayer.classList.toggle('on', !!player.prayerOn);
+        el.orbPrayer.setAttribute('aria-pressed', String(!!player.prayerOn));
+      }
     }
 
-    const manaStr = String(Math.max(0, Math.floor(player.mana)));
+    const manaStr = Math.max(0, Math.floor(player.mana)) + ' / ' + Math.max(1, Math.floor(player.manaMax));
     if (manaStr !== cache.manaVal) {
       cache.manaVal = manaStr;
       if (el.orbManaVal) el.orbManaVal.textContent = manaStr;
@@ -2911,7 +2904,7 @@
     const manaFrac = U.clamp(player.mana / Math.max(1, player.manaMax), 0, 1);
     if (Math.abs(manaFrac - cache.manaFrac) > 0.002) {
       cache.manaFrac = manaFrac;
-      if (el.orbManaFill) el.orbManaFill.style.transform = 'scaleY(' + manaFrac.toFixed(3) + ')';
+      if (el.orbManaFill) el.orbManaFill.style.transform = 'scaleX(' + manaFrac.toFixed(3) + ')';
     }
     const manaLow = manaFrac <= 0.2;
     if (el.orbMana) el.orbMana.classList.toggle('low', manaLow);
@@ -2922,7 +2915,11 @@
       const stFrac = U.clamp((player.stamina || 0) / stMax, 0, 1);
       if (Math.abs(stFrac - cache.staminaFrac) > 0.002) {
         cache.staminaFrac = stFrac;
-        if (el.orbRunFill) el.orbRunFill.style.transform = 'scaleY(' + stFrac.toFixed(3) + ')';
+        if (el.orbRunFill) el.orbRunFill.style.transform = 'scaleX(' + stFrac.toFixed(3) + ')';
+        if (el.orbRunVal) {
+          const stamina = Math.round(stFrac * 100) + '%';
+          if (el.orbRunVal.textContent !== stamina) el.orbRunVal.textContent = stamina;
+        }
       }
       const sKey = player.exhausted ? 'ex' : (player.sprinting ? 'run' : (stFrac <= 0.25 ? 'low' : ''));
       if (sKey !== cache.sprintBtn) {

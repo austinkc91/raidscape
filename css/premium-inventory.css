@@ -1,0 +1,335 @@
+/* Raidscape premium theme — carried gear, workbench, exchange and loot.
+   Intentionally loaded after style.css. Scope to existing view roots so game
+   state, rarity colors, inputs and other presentation modules stay independent. */
+:is(#panel-loadout,#panel-stash,#panel-craft,#panel-market,#item-detail,#loot-modal,#inventory-panel,#gear-compare,#hub-modal .shop-wrap) {
+  --rs-inv-well: #141713;
+  --rs-inv-card: #1d211b;
+  --rs-inv-soft-line: color-mix(in srgb, var(--rs-ui-line,#766443) 56%, transparent);
+  --rs-inv-active: #393425;
+  --rs-inv-metal: linear-gradient(180deg,#dbbe86,#b69561);
+  --rs-inv-body: var(--sans,system-ui,sans-serif);
+  color: var(--rs-ui-ink,#f2e7cd);
+  color-scheme: dark;
+}
+
+#base :is(#panel-loadout,#panel-stash,#panel-craft,#panel-market) {
+  background: linear-gradient(160deg,rgba(29,34,27,.98),var(--rs-ui-panel,rgba(17,20,17,.92)) 65%);
+  border: 1px solid var(--rs-inv-soft-line);
+  border-radius: var(--rs-ui-radius,9px);
+  box-shadow: 0 12px 36px rgba(0,0,0,.30), inset 0 1px rgba(242,231,205,.045);
+}
+#base :is(#panel-loadout,#panel-stash,#panel-craft,#panel-market) > .panel-head {
+  border-bottom: 1px solid var(--rs-inv-soft-line);
+  background: linear-gradient(90deg,rgba(216,189,130,.065),transparent 72%);
+}
+#base :is(#panel-loadout,#panel-stash,#panel-craft,#panel-market) > .panel-head h3 {
+  color: var(--rs-ui-ink,#f2e7cd); font-family: var(--rs-ui-font,Georgia,serif);
+  font-weight: 700; letter-spacing: .085em;
+}
+#base :is(#panel-loadout,#panel-stash,#panel-craft,#panel-market) > .panel-head p {
+  color: var(--rs-ui-muted,#b8ad94); font-family: var(--rs-inv-body);
+}
+:is(#panel-loadout,#panel-stash,#panel-craft,#panel-market) .panel-scroll,
+#loot-modal .loot-list, #item-detail {
+  scrollbar-color: #75664d transparent;
+}
+:is(#panel-loadout,#panel-stash,#panel-craft,#panel-market) .panel-scroll::-webkit-scrollbar-thumb,
+#loot-modal .loot-list::-webkit-scrollbar-thumb {
+  background: #75664d; border-radius: 5px;
+}
+
+/* Shared treatment for the actions that actually exist in these views. */
+#base #panel-loadout :is(.lo-subtab,.lo-quick-btn,.lo-clear,.lo-pin,.lo-stepper button,.stance-btn,.mt-act),
+#base #panel-stash :is(.stash-act-btn,.filter-chip,.stash-salvage-btn,.stash-sort,.sc-qeq,#pick-cancel),
+#base #panel-craft :is(.station-tab,.craft-ready-btn,.rc-btn,.forge-btn),
+#base #panel-market :is(.ge-cat-btn,.ge-mode-btns button,.ge-refresh-btn,.ge-btn),
+#hub-modal .shop-wrap :is(.shop-mode-btn,.filter-chip,.mini-btn,.shop-row .btn),
+#loot-modal :is(.ltab,.lr-btn,.loot-actions .btn,#loot-close),
+#item-detail :is(#detail-close,.detail-actions .btn,.detail-salvage .mini-btn),
+#hud #inventory-panel .inv-tidy-btn {
+  color: var(--rs-ui-ink,#f2e7cd);
+  background: linear-gradient(180deg,#292c24,#1c1f19);
+  border: 1px solid var(--rs-inv-soft-line);
+  border-radius: 6px;
+  box-shadow: inset 0 1px rgba(242,231,205,.05);
+  text-shadow: none;
+  font-family: var(--rs-inv-body);
+  letter-spacing: .035em;
+}
+#base #panel-loadout :is(.lo-subtab,.lo-quick-btn,.lo-clear,.lo-pin,.lo-stepper button,.stance-btn,.mt-act):hover:not(:disabled),
+#base #panel-stash :is(.stash-act-btn,.filter-chip,.stash-salvage-btn,.stash-sort,.sc-qeq,#pick-cancel):hover:not(:disabled),
+#base #panel-craft :is(.station-tab,.craft-ready-btn,.rc-btn,.forge-btn):hover:not(:disabled),
+#base #panel-market :is(.ge-cat-btn,.ge-mode-btns button,.ge-refresh-btn,.ge-btn):hover:not(:disabled),
+#hub-modal .shop-wrap :is(.shop-mode-btn,.filter-chip,.mini-btn,.shop-row .btn):hover:not(:disabled),
+#loot-modal :is(.ltab,.lr-btn,.loot-actions .btn,#loot-close):hover:not(:disabled),
+#item-detail :is(#detail-close,.detail-actions .btn,.detail-salvage .mini-btn):hover:not(:disabled),
+#hud #inventory-panel .inv-tidy-btn:hover:not(:disabled) {
+  border-color: var(--rs-ui-accent,#d8bd82);
+  box-shadow: inset 0 1px rgba(242,231,205,.06);
+}
+:is(#panel-loadout,#panel-stash,#panel-craft,#panel-market,#loot-modal,#inventory-panel,#item-detail,#hub-modal .shop-wrap)
+:is(button,input,select,[role="button"],[tabindex]):focus-visible {
+  outline: 2px solid var(--rs-ui-focus,#f0d490);
+  outline-offset: -2px;
+}
+#base #panel-stash .filter-chip.active, #base #panel-craft .station-tab.active,
+#base #panel-market :is(.ge-cat-btn,.ge-mode-btns button).active,
+#base #panel-loadout :is(.lo-subtab,.stance-btn).active,
+#hub-modal .shop-wrap :is(.shop-mode-btn,.filter-chip).active,
+#loot-modal .ltab.active {
+  background: var(--rs-inv-active);
+  border-color: var(--rs-ui-accent,#d8bd82);
+  color: var(--rs-ui-ink,#f2e7cd);
+  box-shadow: inset 0 -2px var(--rs-ui-accent,#d8bd82);
+  text-shadow: none;
+}
+#base #panel-craft .rc-btn:not(.rc-btn-batch):not(:disabled),
+#loot-modal #loot-take-all:not(:disabled),
+#item-detail .detail-actions .btn-primary:not(:disabled) {
+  background: var(--rs-inv-metal); color: #191810; border-color: #c3a36a;
+  font-weight: 750; box-shadow: inset 0 1px rgba(255,243,214,.28);
+}
+#base #panel-craft :is(.rc-btn,.forge-btn):disabled,
+#loot-modal :is(.lr-btn,.loot-actions .btn):disabled {
+  color: var(--rs-ui-muted,#b8ad94); background: var(--rs-inv-well);
+  border-color: var(--rs-inv-soft-line); box-shadow: none; opacity: .62;
+}
+
+/* Armory and bank: keep original item art and category/rarity data cues. */
+#base #panel-loadout :is(.lo-slot,.eq-stat,.eq-set) {
+  background: var(--rs-inv-card); border: 1px solid var(--rs-inv-soft-line);
+  border-radius: 7px; box-shadow: none;
+}
+#base #panel-loadout :is(.lo-slot,.eq-slot).filled,
+#base #panel-stash .stash-cell {
+  background: linear-gradient(150deg,color-mix(in srgb,var(--rc,#d8bd82) 9%,var(--rs-inv-card)),var(--rs-inv-well) 76%);
+  border: 1px solid var(--rs-inv-soft-line); border-radius: 7px;
+  box-shadow: inset 0 -2px color-mix(in srgb,var(--rc,#d8bd82) 74%,transparent);
+}
+#base #panel-loadout .lo-slot.empty { border-style: dashed; background: rgba(18,21,17,.58); }
+#base #panel-loadout .lo-slot.picking, #base #panel-stash .stash-cell.selected {
+  border-color: var(--rs-ui-accent,#d8bd82);
+  box-shadow: inset 0 0 0 1px rgba(216,189,130,.38);
+}
+#base #panel-stash .stash-cell:hover { border-color: var(--rc,#d8bd82); }
+#base #panel-loadout :is(.eq-slot-ico,.lo-slot-ico) {
+  background: var(--rs-inv-well); border-color: var(--rs-inv-soft-line); border-radius: 6px;
+}
+#base #panel-loadout :is(.lo-slot-name,.eq-stat strong), #base #panel-stash .sc-name {
+  color: var(--rs-ui-ink,#f2e7cd); font-family: var(--rs-inv-body);
+}
+#base #panel-loadout :is(.lo-slot-label,.lo-slot-sub,.lo-row-label,.eq-stat em,.lo-issue-note),
+#base #panel-stash :is(.stash-empty,.stash-sort-lbl,.filter-chip .fc-n) {
+  color: var(--rs-ui-muted,#b8ad94);
+}
+#base #panel-loadout :is(.lo-slot-val,.lo-risk-row strong), #base #panel-stash :is(.sc-count,.stash-salvage-btn .ssb-n) {
+  color: var(--rs-ui-accent,#d8bd82); font-variant-numeric: tabular-nums;
+}
+#base #panel-loadout .lo-risk {
+  background: #26201b; border: 1px solid #704e3e; border-radius: 8px;
+}
+#base #panel-loadout .lo-risk-sub { color: var(--rs-ui-muted,#b8ad94); }
+#base #panel-loadout :is(.lo-subtabs,.stables-box) {
+  background: var(--rs-inv-well); border-color: var(--rs-inv-soft-line); border-radius: 7px;
+}
+#base #panel-loadout .mt-card {
+  background: var(--rs-inv-card); border-color: var(--rs-inv-soft-line);
+  border-left: 2px solid var(--mc,#b69561); border-radius: 7px;
+}
+#base #panel-loadout .mt-card.equipped { border-color: var(--rs-ui-accent,#d8bd82); }
+#base #panel-loadout :is(.mt-name,.stables-head) { color: var(--rs-ui-ink,#f2e7cd); }
+#base #panel-loadout :is(.mt-tier,.mt-bar-lbl,.mt-req:not(.ok),.stables-head span:last-child) {
+  color: var(--rs-ui-muted,#b8ad94);
+}
+#base #panel-loadout .mt-act.active { background: var(--rs-inv-active); border-color: var(--rs-ui-accent,#d8bd82); }
+#base #panel-loadout .mt-act.craft:not(:disabled) { background: var(--rs-inv-metal); color: #191810; }
+#base #panel-loadout .mt-act.heal { color: #c4efcf; background: #25382a; border-color: #658c69; }
+
+#base #panel-stash :is(.sc-count,.stash-salvage-btn .ssb-n) {
+  background: var(--rs-inv-well); border: 1px solid var(--rs-inv-soft-line);
+  border-radius: 5px; font-family: var(--rs-inv-body);
+}
+#base #panel-stash :is(.stash-search,.stash-sort), #base #panel-market .ge-search {
+  color: var(--rs-ui-ink,#f2e7cd); background: var(--rs-inv-well);
+  border-color: var(--rs-inv-soft-line); border-radius: 6px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.32);
+}
+#base #panel-stash .stash-search::placeholder, #base #panel-market .ge-search::placeholder { color: var(--rs-ui-muted,#b8ad94); }
+#base #panel-stash .pick-banner {
+  background: var(--rs-inv-active); border: 1px solid var(--rs-ui-line,#766443); border-radius: 7px;
+}
+#base #panel-stash .pick-banner span { color: var(--rs-ui-ink,#f2e7cd); }
+#base #panel-stash .stash-salvage-btn.has-items { border-color: #8e7553; color: #ead3a6; }
+#base #panel-stash .stash-salvage-btn.confirming {
+  background: #302720; color: #ffdbb6; border-color: #ac795b;
+  height: auto; max-height: none; line-height: 1.22;
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* Workbench: rarity is an edge and icon, not a saturated full-card fill. */
+#base #panel-craft :is(.craft-head,.craft-toolbar) {
+  background: rgba(25,29,23,.78); border-bottom: 1px solid var(--rs-inv-soft-line);
+}
+#base #panel-craft :is(.ch-pill,.ch-next,.rc-ico,.rc-stat,.rc-req,.ing,.craft-lv-tag) {
+  background: var(--rs-inv-well); border-color: var(--rs-inv-soft-line);
+  border-radius: 5px; box-shadow: none;
+}
+#base #panel-craft :is(.ch-title span,.ch-pill-top strong,.rc-foot .rc-xp,.rc-val) {
+  color: var(--rs-ui-accent,#d8bd82);
+}
+#base #panel-craft :is(.ch-xp,.ch-next,.craft-legend,.rg-sub,.rg-count,.rc-desc,.rc-xp span,.ing-count) {
+  color: var(--rs-ui-muted,#b8ad94);
+}
+#base #panel-craft :is(.ch-title strong,.rc-name,.rc-stat strong,.ing b,.ch-next strong) {
+  color: var(--rs-ui-ink,#f2e7cd); font-family: var(--rs-inv-body);
+}
+#base #panel-craft .rg-head {
+  background: #252a21; border: 1px solid var(--rs-inv-soft-line);
+  border-radius: 5px; box-shadow: 0 3px 8px rgba(0,0,0,.24);
+}
+#base #panel-craft .rg-name { color: #e6cfa1; font-family: var(--rs-ui-font,Georgia,serif); }
+#base #panel-craft .recipe-card {
+  background: linear-gradient(135deg,color-mix(in srgb,var(--rc,#d8bd82) 8%,var(--rs-inv-card)),var(--rs-inv-well) 72%);
+  border: 1px solid var(--rs-inv-soft-line); border-radius: 7px;
+  box-shadow: inset 2px 0 color-mix(in srgb,var(--rc,#d8bd82) 74%,transparent);
+}
+#base #panel-craft .recipe-card.ready { border-color: color-mix(in srgb,var(--rc,#d8bd82) 53%,var(--rs-ui-line,#766443)); }
+#base #panel-craft .craft-ready-btn.active { color: #c4efcf; border-color: #658c69; background: #25382a; }
+#base #panel-craft :is(.rc-req.ok,.ing.ok) { border-color: #45664e; background: #1e2d23; color: #a9dab5; }
+#base #panel-craft :is(.rc-req.locked,.ing.lack) { border-color: #71493f; background: #2d211f; color: #f0aaa0; }
+#base #panel-craft .rc-btn { white-space: nowrap; }
+#base #panel-craft .rc-btns { min-width: 0; }
+#base #panel-craft .craft-toast {
+  color: var(--rs-ui-ink,#f2e7cd); background: #22261d; border: 1px solid var(--rs-ui-line,#766443);
+  border-radius: 7px; box-shadow: 0 8px 22px rgba(0,0,0,.55);
+}
+
+/* Exchange and the actual Hub shop retain all mode, filter and amount controls. */
+#base #panel-market :is(.ge-top-bar,.ge-row), #hub-modal .shop-wrap .shop-row {
+  background: var(--rs-inv-card); border: 1px solid var(--rs-inv-soft-line); border-radius: 7px;
+}
+#base #panel-market .ge-pouch { border-color: var(--rs-inv-soft-line); }
+#base #panel-market :is(.ge-pouch strong,.ge-price) { color: var(--rs-ui-accent,#d8bd82); }
+#base #panel-market :is(.ge-event span,.ge-own,.ge-empty,.ge-pouch span),
+#hub-modal .shop-wrap .shop-info span { color: var(--rs-ui-muted,#b8ad94); }
+#base #panel-market .ge-name, #hub-modal .shop-wrap .shop-info strong {
+  color: var(--rs-ui-ink,#f2e7cd); font-family: var(--rs-inv-body);
+}
+#base #panel-market .ge-btn.buy { color: #c0e9c9; border-color: #56785c; }
+#base #panel-market .ge-btn.all { color: #ecd5aa; border-color: #796647; }
+#base #panel-market .ge-btn, #hub-modal .shop-wrap .shop-sell-btns button { white-space: nowrap; }
+#hub-modal .shop-wrap .shop-row .btn-primary:not(:disabled) {
+  background: var(--rs-inv-metal); color: #191810; border-color: #c3a36a;
+}
+
+/* Inventory (desktop rail), item details and modal loot/pack. */
+#hud #inventory-panel, #item-detail, #gear-compare, #loot-modal .loot-card {
+  background: linear-gradient(150deg,#242920,#151813 72%);
+  border: 1px solid var(--rs-ui-line,#766443); border-radius: var(--rs-ui-radius,9px);
+  box-shadow: 0 16px 48px rgba(0,0,0,.55),inset 0 1px rgba(242,231,205,.055);
+}
+#hud #inventory-panel :is(.inv-tabs,.inv-meta,.inv-foot,.inv-grid) {
+  background: var(--rs-inv-well); border-color: var(--rs-inv-soft-line); border-radius: 5px;
+}
+#hud #inventory-panel :is(.inv-title,.inv-meta,.inv-foot) { color: var(--rs-ui-ink,#f2e7cd); }
+#hud #inventory-panel .inv-tab.active { color: var(--rs-ui-accent,#d8bd82); background: var(--rs-inv-active); border-color: var(--rs-ui-line,#766443); }
+#hud #inventory-panel .inv-slot { border-radius: 4px; background: var(--rs-inv-card); border-color: var(--rs-inv-soft-line); }
+#hud #inventory-panel .inv-slot.filled { border-color: color-mix(in srgb,var(--rc,#d8bd82) 48%,var(--rs-ui-line,#766443)); }
+#item-detail .detail-head { border-bottom: 1px solid var(--rs-inv-soft-line); padding-bottom: 10px; }
+#item-detail :is(.detail-ico,.ds-stat,.detail-salvage) {
+  background: var(--rs-inv-well); border-color: var(--rs-inv-soft-line); border-radius: 6px;
+}
+#item-detail .detail-title-wrap h4 {
+  color: var(--rs-ui-ink,#f2e7cd); font-family: var(--rs-ui-font,Georgia,serif);
+  white-space: normal; overflow-wrap: anywhere;
+}
+#item-detail :is(.detail-sub,.detail-meta,.ds-stat span) { color: var(--rs-ui-muted,#b8ad94); }
+#item-detail :is(.detail-desc,.ds-stat strong) { color: var(--rs-ui-ink,#f2e7cd); }
+#item-detail .detail-actions .btn {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+}
+
+#loot-modal { background: rgba(10,13,10,.68); }
+#loot-modal .loot-card {
+  width: min(538px,100%);
+  max-height: min(640px,calc(100dvh - var(--safe-t,0px) - var(--safe-b,0px) - 24px));
+}
+#loot-modal .loot-head {
+  background: linear-gradient(90deg,rgba(216,189,130,.075),transparent 72%);
+  border-bottom: 1px solid var(--rs-inv-soft-line);
+}
+#loot-modal :is(.loot-head-ico,.lr-ico) {
+  background: var(--rs-inv-well); border-color: var(--rs-inv-soft-line); border-radius: 6px;
+}
+#loot-modal .loot-head-ico { color: var(--rs-ui-accent,#d8bd82); }
+#loot-modal .loot-kicker { color: var(--rs-ui-accent,#d8bd82); letter-spacing: .12em; }
+#loot-modal .loot-title {
+  color: var(--rs-ui-ink,#f2e7cd); font: 700 18px/1.18 var(--rs-ui-font,Georgia,serif);
+  text-shadow: none; white-space: normal; overflow-wrap: anywhere;
+}
+#loot-modal #loot-close { width: 39px; height: 39px; }
+#loot-modal :is(.ltab,.lr-btn,.loot-actions .btn) { min-height: 40px; }
+#loot-modal .loot-list { background: transparent; min-height: 0; }
+#loot-modal :is(.loot-group-title,.loot-group-title span,.lr-meta,.loot-empty-sub,.loot-cap-row,.loot-cap-row .lcp-label) {
+  color: var(--rs-ui-muted,#b8ad94);
+}
+#loot-modal .loot-row {
+  background: linear-gradient(125deg,color-mix(in srgb,var(--rc,#d8bd82) 9%,var(--rs-inv-card)),var(--rs-inv-well) 75%);
+  border: 1px solid var(--rs-inv-soft-line); border-radius: 7px;
+  box-shadow: inset 2px 0 color-mix(in srgb,var(--rc,#d8bd82) 68%,transparent);
+}
+#loot-modal .loot-row:hover { border-color: var(--rc,#d8bd82); }
+#loot-modal :is(.lr-name,.loot-empty-title) {
+  color: var(--rs-ui-ink,#f2e7cd); font-family: var(--rs-inv-body);
+}
+#loot-modal .lr-name { white-space: normal; overflow-wrap: anywhere; }
+#loot-modal .lr-actions { flex-wrap: wrap; justify-content: flex-end; }
+#loot-modal :is(.loot-cap,.loot-actions) {
+  background: rgba(15,18,14,.52); border-top: 1px solid var(--rs-inv-soft-line);
+}
+#loot-modal .loot-cap-value-row strong { color: var(--rs-ui-accent,#d8bd82); font-variant-numeric: tabular-nums; }
+#loot-modal .loot-cap-fill:not(.warn):not(.full) { background: var(--rs-inv-metal); }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Preserve the existing compact two-column toolbar and recipe scroll area.
+     Allow confirmation copy to grow the row without clipping or replacing
+     the domain-provided label; fresh compact labels inherit this too. */
+  #base #panel-stash .stash-salvage-bar { align-items: stretch; }
+  #base #panel-stash .stash-salvage-bar .stash-salvage-btn,
+  body.touch-ui #base #panel-stash .stash-salvage-bar .stash-salvage-btn {
+    height: auto; min-height: 31px; min-width: 0;
+    white-space: normal; overflow: visible; text-overflow: clip;
+    overflow-wrap: anywhere; line-height: 1.18; letter-spacing: .015em;
+    padding: 4px 5px;
+  }
+  #base #panel-stash .stash-salvage-btn .ssb-n { flex: none; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-btns { flex-wrap: wrap; justify-content: flex-end; max-width: min(31vw,206px); }
+  #base #panel-craft :is(.rc-btn,.station-tab,.craft-ready-btn) { letter-spacing: .018em; }
+  #loot-modal .loot-head { padding: 7px 11px; }
+  #loot-modal .loot-head-ico { width: 33px; height: 33px; }
+  #loot-modal #loot-close { width: 36px; height: 36px; }
+  #loot-modal .loot-title { font-size: 15px; }
+  #loot-modal .loot-tabs { padding: 5px 10px 0; gap: 5px; }
+  #loot-modal .loot-cap { padding: 5px 10px 6px; gap: 4px; }
+  #loot-modal .loot-actions { padding: 5px 10px 7px; }
+  #loot-modal .lr-btn { min-height: 36px; }
+  #loot-modal :is(.ltab,.loot-actions .btn) { min-height: 40px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 705px) {
+  #base #panel-craft .recipe-card:not(.forge-card) {
+    grid-template-columns: minmax(0,.94fr) minmax(0,1.1fr) auto;
+    column-gap: 6px;
+  }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-btns { max-width: 124px; }
+  #base #panel-craft .recipe-card:not(.forge-card) :is(.rc-foot,.rc-btns) { flex-wrap: wrap; }
+  #base #panel-craft #craft-list .rc-foot { gap: 3px; }
+  #base #panel-market .ge-acts, #hub-modal .shop-wrap .shop-sell-btns { flex-wrap: wrap; justify-content: flex-end; }
+  #base #panel-market .ge-search { min-width: min(100%,100px); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 705px) {
+  #base #panel-craft :is(.station-tab,.craft-ready-btn) { padding-inline: 5px; }
+}
+@media (min-width: 1240px) {
+  #base #panel-craft .ch-multi { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

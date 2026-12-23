@@ -1,0 +1,18 @@
+/* Raidscape: shared charcoal, ivory and antique bronze UI palette. */
+:root {
+  --rs-ui-ink: #f2e7cd;
+  --rs-ui-muted: #b8ad94;
+  --rs-ui-panel: rgba(17,20,17,.92);
+  --rs-ui-panel-raised: #23251f;
+  --rs-ui-panel-low: #111411;
+  --rs-ui-line: #766443;
+  --rs-ui-line-soft: rgba(195,163,108,.28);
+  --rs-ui-accent: #d8bd82;
+  --rs-ui-focus: #f0d490;
+  --rs-ui-font: Georgia, "Times New Roman", serif;
+  --rs-ui-numerals: Georgia, "Times New Roman", serif;
+  --rs-ui-radius: 9px;
+  --rs-ui-shadow: 0 6px 20px rgba(0,0,0,.47), inset 0 1px 0 rgba(245,222,172,.09);
+  --rs-ui-panel-gradient: linear-gradient(155deg,rgba(34,37,28,.96),rgba(13,16,13,.97));
+  --rs-ui-control-gradient: radial-gradient(ellipse at 47% 20%,#313227,#161913 60%,#0c100c);
+}

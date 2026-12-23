@@ -944,6 +944,8 @@
       }
     }
 
+    // The small in-raid dial stays icon-first; the open atlas retains place labels.
+    if (opts && opts.labels === false) return;
     for (let i = 0; i < specs.length; i++) {
       const sp = specs[i];
       placeLabel(c, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, mapRect, occupied, MM_LABEL_CFG, sp.cur, true);
