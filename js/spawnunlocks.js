@@ -31,6 +31,28 @@
     return ZONE_ALIASES[k] || k;
   }
 
+  // 27g: may a non-extraction caller (legacy gate proximity in worldlife.js,
+  // anything else) link `spawnId`? Only ids that name a real authored spawn
+  // point may be linked at all — unknown ids are refused, never recorded.
+  // Ungated spawns always pass. An extraction-gated spawn passes only when
+  // an extraction of its canonical zone is recorded — or it was already
+  // unlocked in a legacy save, which is never re-locked. onExtract records
+  // the gate id/alias BEFORE linking the spawn, so the authored extraction
+  // flow always passes this guard while walk-ups, discovery, death, timeout
+  // and bogus ids cannot.
+  function extractionRecordedFor(spawnId) {
+    const list = (RS.SpawnPoints && RS.SpawnPoints.list) || [];
+    let sp = null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === spawnId) { sp = list[i]; break; }
+    }
+    if (!sp) return false;
+    if (!sp.requiresExtraction) return true;
+    if (RS.Save && RS.Save.isSpawnUnlocked && RS.Save.isSpawnUnlocked(sp.id)) return true;
+    const cid = canonicalZoneId(sp.requiresExtraction);
+    return !!(RS.Save && RS.Save.hasExtractedZone && RS.Save.hasExtractedZone(null, cid));
+  }
+
   // Gate -> spawn binding for existing edge spawns.
   const EXISTING_GATE_SPAWNS = {
     north:   { zoneId: 'north',   gateName: 'Moon Gate',     unlockHint: 'Find & extract at Moon Gate to unlock' },
@@ -108,6 +130,7 @@
   ];
 
   // Register extraction-linked spawn requirements and new drops onto RS.SPAWN_POINTS.
+  var registered = false;
   function registerExtractionSpawns() {
     if (!RS.SPAWN_POINTS || !RS.SpawnPoints) return;
     const list = RS.SPAWN_POINTS;
@@ -154,6 +177,23 @@
       }
       return prevIsUnlocked ? prevIsUnlocked.call(this, sp) : true;
     };
+
+    // 27g: guard the unlock link itself. Legacy gate proximity
+    // (worldlife.js checkSpawnUnlocks) unlocks ANY nearby spawn when the
+    // player walks up to a gate, extraction-gated ones included: reaching
+    // Moon Gate on foot unlocked 'north' before any extraction ran, so the
+    // genuine extraction summary came up empty and "extraction unlocks the
+    // linked spawn, once" was violated by discovery/visit alone. Refuse those
+    // unlocks here (no banner, no save write); onExtract records the
+    // zone/alias first, so the authored flow is unaffected.
+    if (!registered && RS.Save && RS.Save.unlockSpawn) {
+      registered = true;
+      const prevUnlockSpawn = RS.Save.unlockSpawn;
+      RS.Save.unlockSpawn = function (id) {
+        if (!extractionRecordedFor(id)) return false;
+        return prevUnlockSpawn.call(this, id);
+      };
+    }
   }
 
   // True once the player has discovered this extraction gate in the world (or
@@ -175,8 +215,43 @@
   // the linked spawn point if not yet unlocked.
   function onExtract(raid, world, summary) {
     if (!raid || !raid.zone || !raid.zone.id) return null;
-    const regionId = (world && world.region && world.region.id) || (raid.region && raid.region.id) || 'isle';
+    // 27g: only a genuine portal extraction may persist anything. main.js
+    // calls this only for outcome === 'extracted', and raid.js sets BOTH
+    // state and outcome to 'extracted' when the timer completes at a gate.
+    // killed / timed-out (MIA) raids — or mismatched pairs handed in
+    // directly — must never fabricate discovery, extraction records, unlocks
+    // or summary entries. Reject before any save/state mutation.
+    if (raid.outcome !== 'extracted' || raid.state !== 'extracted') return null;
+
+    // Resolve the region from the live world (raid.region as fallback) and
+    // require it to be an authored region: RS.Regions.get() falls back to
+    // the first region for unknown ids, so membership must be checked with
+    // Regions.has() instead of trusting the returned object.
+    const regionSrc = (world && world.region) || (raid && raid.region) || null;
+    let regionObj = null;
+    let regionId = null;
+    if (regionSrc) {
+      const rid = typeof regionSrc === 'string' ? regionSrc : regionSrc.id;
+      if (rid && RS.Regions && RS.Regions.has && RS.Regions.has(rid)) {
+        regionObj = RS.Regions.get(rid);
+        regionId = rid;
+      }
+    }
+    if (!regionId) return null; // unknown/missing region: refuse, no writes
+
     const zoneId = raid.zone.id;
+    // The gate must be authored in THIS region's own zone list. Alternate
+    // gate ids (foundry bellows, crypts silent, ...) only count inside their
+    // own region; passing one under another region must not fabricate the
+    // canonical unlock there. Unknown zone ids are refused the same way.
+    // Canonicalisation (ZONE_ALIASES) applies strictly after this check.
+    const zones = (regionObj && regionObj.zones) || [];
+    let authored = false;
+    for (let i = 0; i < zones.length; i++) {
+      if (zones[i] && zones[i].id === zoneId) { authored = true; break; }
+    }
+    if (!authored) return null;
+
     const cid = canonicalZoneId(zoneId);
 
     if (RS.Save && RS.Save.markDiscovered) {
