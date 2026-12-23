@@ -231,7 +231,9 @@
     return { name: 'Log Canoe', channel: 2.1, cd: 26, xp: 14 };
   }
 
-  // Snap a nominal coordinate to a nearby walkable tile if blocked
+  // Snap a nominal coordinate to a nearby walkable tile if blocked.
+  // Returns null when nothing walkable is found so callers can abort safely
+  // instead of dropping the player inside blocked terrain.
   function safePos(world, x, y) {
     if (!world || !world.isBlocked) return { x: x, y: y };
     if (!world.isBlocked(x, y, 26)) return { x: x, y: y };
@@ -243,7 +245,7 @@
         if (!world.isBlocked(tx, ty, 26)) return { x: tx, y: ty };
       }
     }
-    return { x: x, y: y };
+    return null;
   }
 
   // ------------------------------------------------------------- Raid lifecycle
@@ -282,17 +284,17 @@
     if (w && !w.isDungeon) {
       for (let i = 0; i < SPIRIT_TREES.length; i++) {
         const s = SPIRIT_TREES[i];
-        const p = safePos(w, s.x, s.y);
+        const p = safePos(w, s.x, s.y) || { x: s.x, y: s.y };
         state.spiritTrees.push(Object.assign({}, s, { x: p.x, y: p.y }));
       }
       for (let i = 0; i < CANOE_STATIONS.length; i++) {
         const c = CANOE_STATIONS[i];
-        const p = safePos(w, c.x, c.y);
+        const p = safePos(w, c.x, c.y) || { x: c.x, y: c.y };
         state.canoes.push(Object.assign({}, c, { x: p.x, y: p.y }));
       }
       for (let i = 0; i < FIELD_WAYPOINTS.length; i++) {
         const wp = FIELD_WAYPOINTS[i];
-        const p = safePos(w, wp.x, wp.y);
+        const p = safePos(w, wp.x, wp.y) || { x: wp.x, y: wp.y };
         state.waypoints.push(Object.assign({}, wp, { x: p.x, y: p.y }));
       }
     }
@@ -532,7 +534,27 @@
     const p = state.player;
     const w = state.world;
     if (!p || !ch || !ch.dest) return;
+    // Re-enforce the startTravel rules at landing: the final-60s waypoint
+    // lock and the Wilderness teleport block can flip mid-channel, and a
+    // fully blocked destination has no safe landing spot. Abort cleanly:
+    // no jump, no XP, no cooldown.
+    if (ch.kind === 'waypoint' && state.raid && state.raid.timeLeft <= EXTRACTION_LOCK_SECS) {
+      if (RS.Render && RS.Render.spawnFloat) {
+        RS.Render.spawnFloat('WAYPOINTS LOCKED IN FINAL 60s', p.x, p.y - 48, '#ff9a7a', 12);
+      }
+      return;
+    }
+    if (RS.Wilderness && RS.Wilderness.isTeleportBlocked && RS.Wilderness.isTeleportBlocked()) {
+      if (RS.Wilderness.notifyTeleportBlocked) RS.Wilderness.notifyTeleportBlocked();
+      return;
+    }
     const pos = safePos(w, ch.dest.x, ch.dest.y);
+    if (!pos) {
+      if (RS.Render && RS.Render.spawnFloat) {
+        RS.Render.spawnFloat('TRAVEL FAILED: NO SAFE LANDING', p.x, p.y - 46, '#ff9a7a', 11);
+      }
+      return;
+    }
     p.x = pos.x;
     p.y = pos.y;
     p.vx = 0;
