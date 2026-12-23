@@ -4224,6 +4224,11 @@
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
+    // One kit fuses EVERY town's wall runs, towers and gates into a single
+    // batch/material. Tag it so the occlusion fade never ghosts unrelated
+    // distant geometry; the #171 silhouette cue stays the readability
+    // fallback for these walls (see _updateOcclBlockFade).
+    mesh.userData.rsSharedBatch = true;
     addStructMesh(scene3d, mesh, true);
   }
 
@@ -16004,7 +16009,8 @@
   };
   Scene3D.prototype._occlFullyFaded = function (allHits, fadedSet) {
     // Cue suppression only when EVERY actual blocker was really faded
-    // (cap-16 overflow and excluded multi-instance batches stay opaque).
+    // (cap-16 overflow and excluded shared/multi-instance batches stay
+    // opaque and keep the cue on).
     if (!allHits || !allHits.length) return false;
     for (let i = 0; i < allHits.length; i++) {
       if (!fadedSet || !fadedSet.has(allHits[i])) return false;
@@ -16054,6 +16060,11 @@
         // an excluded batch still counts as an actual blocker for the
         // fallback decision below (mixed case keeps the #171 cue).
         if (m.isInstancedMesh && m.count > 1) continue;
+        // Same guard for the merged GEO fallback curtain wall: one mesh
+        // carries every town's walls/towers/gates on one material, so
+        // fading it would ghost unrelated distant geometry. It stays
+        // opaque in allHits, keeping the silhouette cue as fallback.
+        if (m.userData && m.userData.rsSharedBatch) continue;
         if (want.length >= OCCL_FADE_CAP) continue;
         want.push(m);
       }
