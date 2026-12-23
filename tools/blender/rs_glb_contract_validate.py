@@ -376,9 +376,10 @@ def _validate_jpeg(errs, what, data):
     a single SOF with nonzero width/height and component descriptors whose
     count exactly matches the declared segment length (baseline/progressive/
     etc.), a SOS whose component descriptors likewise match its declared
-    length and reference SOF-declared components, scan data terminated by a
-    real marker or EOI, and a final EOI. Standalone markers (TEM/RSTn) and
-    0xFF fill bytes are legal. No entropy data is decoded.
+    length and reference SOF-declared components, unique component ids per
+    T.81 table B.2 (Ci is 0-255, zero included, must be unique), scan data
+    terminated by a real marker or EOI, and a final EOI. Standalone markers
+    (TEM/RSTn) and 0xFF fill bytes are legal. No entropy data is decoded.
     """
     n = len(data)
     i = 2  # after SOI
@@ -438,8 +439,9 @@ def _validate_jpeg(errs, what, data):
                             % (what, marker, slen, ncomp, 6 + 3 * ncomp))
                 return False
             sof_ids = [body[6 + 3 * c] for c in range(ncomp)]
-            if any(cid == 0 for cid in sof_ids):
-                errs.append('%s: JPEG SOF 0x%02x zero component id' % (what, marker))
+            if len(set(sof_ids)) != len(sof_ids):
+                errs.append('%s: JPEG SOF 0x%02x duplicate component id(s) %r '
+                            '(T.81 Ci must be unique)' % (what, marker, sof_ids))
                 return False
             sof = True
         elif marker == 0xDA:
@@ -457,8 +459,9 @@ def _validate_jpeg(errs, what, data):
                             % (what, slen, ns, 4 + 2 * ns))
                 return False
             sos_ids = [body[1 + 2 * c] for c in range(ns)]
-            if any(cid == 0 for cid in sos_ids):
-                errs.append('%s: JPEG SOS zero component id' % what)
+            if len(set(sos_ids)) != len(sos_ids):
+                errs.append('%s: JPEG SOS duplicate component selector(s) %r'
+                            % (what, sos_ids))
                 return False
             if sof and any(cid not in sof_ids for cid in sos_ids):
                 errs.append('%s: JPEG SOS component id(s) %r not declared in '
