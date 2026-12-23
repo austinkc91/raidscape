@@ -9,6 +9,11 @@
   const PACK_SLOTS = 28;
   const PACK_WEIGHT = 72;      // kg
   const INTERACT_REACH = 74;   // px from the player to the edge of a container
+  // Area looting reach: an opened corpse/ground pile may be aggregated from up
+  // to twice the single-pile interaction distance (edge-to-edge), so one tap on
+  // a nearby remains pile covers the looter's immediate surroundings without
+  // turning into a cross-map vacuum.
+  const AREA_LOOT_RADIUS = INTERACT_REACH * 2;
   const DROP_SEARCH_TIME = 0.5;
 
   // ------------------------------------------------------------ containers
@@ -3503,6 +3508,11 @@
   };
 
   LootSystem.prototype.completeSearch = function (c) {
+    // Idempotence guard: a pile only completes its native search once. Only
+    // closed piles are searchable (update() enforces this), so any repeat
+    // completion — reopen, partial pickup, area batch recursion — can never
+    // re-award Scavenging XP or re-fire the loot callbacks.
+    if (!c || c.state !== 'closed') return;
     this.search = null;
     if (!c.items) c.items = rollContainer(c);
     c.state = c.items.length ? 'opened' : 'empty';
@@ -3534,6 +3544,17 @@
       const tier = c.tier || 1;
       const xp = c.type === 'drop' ? tn.dropXpBase + tier * tn.dropXpPerTier : tn.scavengeXpBase + tier * tn.scavengeXpPerTier;
       RS.Skills.addXp('scavenging', xp);
+    }
+    // Area loot: finishing a search on a corpse/ground pile also searches the
+    // other nearby eligible closed piles through this exact native path — one
+    // XP grant, one callback set, one set of effects per genuine source. The
+    // closed-state recheck inside the loop also guards against a pile already
+    // completed by a nested batch (no double rewards from recursion).
+    if (c.type === 'drop') {
+      const batch = this._areaSearchTargets();
+      for (let i = 0; i < batch.length; i++) {
+        if (batch[i].state === 'closed') this.completeSearch(batch[i]);
+      }
     }
     if (c.items.length) {
       RS.LootUI.openLoot(this, c);
@@ -3907,6 +3928,91 @@
       if (this.onLoot) this.onLoot('take');
     }
     if (c.items.length === 0) c.state = 'empty';
+    return total;
+  };
+
+  // --- area looting (corpse/ground-pile aggregation)
+  // One explicit interaction on any opened drop lists every other opened
+  // ground pile the player can genuinely reach: active world only, inside
+  // AREA_LOOT_RADIUS, line of sight clear (no through-wall looting). Locked
+  // chests, nodes, portals, journals and shrines are never 'drop' containers,
+  // so they keep their own gated flows. Eligibility is rechecked per source at
+  // take time and every take delegates to the exact-count single-pile routines,
+  // preserving item identity, counts and the once-per-source search rewards.
+  LootSystem.prototype._areaDropEligible = function (c) {
+    if (!c || c.type !== 'drop') return false;
+    if (c.broken || c.portal || c.isNode || c.journal) return false;
+    if (c.state !== 'opened' || !c.items || !c.items.length) return false;
+    // Stale source: no longer part of the active world's container list
+    // (e.g. dungeon exit swapped the world out from under the sheet).
+    if (!this.containers || this.containers.indexOf(c) < 0) return false;
+    const p = this.player;
+    if (!p || !p.alive) return false;
+    const dist = Math.hypot(c.x - p.x, c.y - p.y) - (c.r || 16);
+    if (dist > AREA_LOOT_RADIUS) return false;
+    // No looting through walls: reuse the combat line-of-sight test.
+    if (RS.CombatUtil && RS.CombatUtil.losClear &&
+        !RS.CombatUtil.losClear(this.world, p.x, p.y, c.x, c.y)) return false;
+    return true;
+  };
+
+  LootSystem.prototype.nearbyAreaDrops = function () {
+    const p = this.player;
+    const out = [];
+    if (!p || !this.containers) return out;
+    for (let i = 0; i < this.containers.length; i++) {
+      const c = this.containers[i];
+      if (!this._areaDropEligible(c)) continue;
+      out.push({ c: c, d: Math.hypot(c.x - p.x, c.y - p.y) });
+    }
+    out.sort(function (a, b) { return a.d - b.d; });
+    return out.map(function (e) { return e.c; });
+  };
+
+  // Area search batch: when a search on a corpse/ground pile completes, every
+  // OTHER genuinely nearby closed drop pile is searched through the same native
+  // completion path (completeSearch), so one explicit interaction covers the
+  // immediate surroundings without a second manual search per pile. Each
+  // candidate is rechecked here — drop type only (never chests/nodes/portals/
+  // journals/shrines), still closed with contents, inside AREA_LOOT_RADIUS,
+  // line of sight clear, player alive and the pile still part of the current
+  // world's container list. Opened piles are aggregated by the UI, never
+  // re-searched, so Scavenging XP and the loot callbacks fire exactly once per
+  // genuine source and never again on reopen or partial pickup.
+  LootSystem.prototype._areaSearchTargets = function () {
+    const p = this.player;
+    const out = [];
+    if (!p || !p.alive || !this.containers) return out;
+    for (let i = 0; i < this.containers.length; i++) {
+      const c = this.containers[i];
+      if (!c || c.type !== 'drop') continue;
+      if (c.broken || c.portal || c.isNode || c.journal || c.shrine || c.cursedShrine) continue;
+      if (c.locked || c.state !== 'closed') continue;
+      if (!c.items || !c.items.length) continue;
+      const edgeDist = Math.hypot(c.x - p.x, c.y - p.y) - (c.r || 16);
+      if (edgeDist > AREA_LOOT_RADIUS) continue;
+      // No searching through walls: same LOS test the take-time gate uses.
+      if (RS.CombatUtil && RS.CombatUtil.losClear &&
+          !RS.CombatUtil.losClear(this.world, p.x, p.y, c.x, c.y)) continue;
+      out.push(c);
+    }
+    return out;
+  };
+
+  LootSystem.prototype.takeFromAreaDrop = function (c, index) {
+    if (!this._areaDropEligible(c)) return 0;
+    return this.takeFromContainer(c, index);
+  };
+
+  LootSystem.prototype.takeAllFromAreaDrop = function (c) {
+    if (!this._areaDropEligible(c)) return 0;
+    return this.takeAllFromContainer(c);
+  };
+
+  LootSystem.prototype.takeAllFromAreaDrops = function (list) {
+    let total = 0;
+    const srcs = list || this.nearbyAreaDrops();
+    for (let i = 0; i < srcs.length; i++) total += this.takeAllFromAreaDrop(srcs[i]);
     return total;
   };
 
@@ -4960,6 +5066,7 @@
     PACK_SLOTS,
     PACK_WEIGHT,
     INTERACT_REACH,
+    AREA_LOOT_RADIUS,
     rollContainer,
     rollEnemyDrop,
     buildMapContainers,
