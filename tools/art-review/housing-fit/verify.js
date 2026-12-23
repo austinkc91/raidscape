@@ -4,6 +4,12 @@ const path=require('node:path'),fs=require('node:fs'),http=require('node:http'),
 const {chromium}=require('playwright')
 const root=path.resolve(process.argv[2]||'../housing-v39')
 const hashes=require('./pins.json')
+const native=process.env.NATIVE==='1'
+const check=(file,want)=>assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file)
+check(path.join(root,'js/scene3d.js'),'a3800ac025841a411e18442095ce8142e4d39dce33b04527210ce2b9db35711f')
+check(path.resolve(process.argv[3],'js/scene3d.js'),'a2ac91700a9d2c714d8a701aab34c7d8b7357fe5547d799dafa1168b876d607f')
+const output=path.resolve(process.argv[4]||'results.json')
+assert(!fs.existsSync(output),'Use a new output file')
 for(const [p,h] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex'),h,p)
 const ids=['cottage_thatch','cottage_slate','cottage_red','chapel','guardhouse','wizard_tower','library_hall','cottage_ruined'].map(x=>'buildings/'+x)
 const server=http.createServer((req,res)=>{
@@ -83,12 +89,13 @@ async function test(browser,mode){
 }
 ;(async()=>{
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
- const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||process.env.CHROME||(native?undefined:'/usr/bin/chromium'),args:native?['--enable-gpu','--use-angle=metal']:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
  try{
  const records=[]
  for(const mode of ['candidate','control','negative']){
   const p=await test(browser,mode),n={control:8,candidate:1,negative:5}[mode]
-  records.push(p);fs.writeFileSync('results.json',JSON.stringify(records,null,2))
+  records.push(p);fs.writeFileSync(output,JSON.stringify(records,null,2))
+  if(native)assert(/Metal/i.test(p.renderer)&&!/swiftshader|llvmpipe|software/i.test(p.renderer),'Native Metal is required')
   console.log(mode,p.renderer,p.counts,p.physical,p.initialDisposed.length,p.deletedAtEnd)
   for(const a of [p.tex,p.sources,p.physical])assert.equal(new Set(a).size,n)
   assert.equal(new Set(p.materials.map(m=>m.uuid)).size,8)

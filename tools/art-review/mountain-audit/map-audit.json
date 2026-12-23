@@ -1,0 +1,150 @@
+{
+  "maps": {
+    "mountains/mountain_atlas.png": {
+      "base": "eae41d556784a4d69f55f94b80d876ef1c89149d34d9f414a350f4e1dc6b1ebd",
+      "candidate": "dd1b907d88cd69b2a0732a20b1b73e65427dd6ae3c74299f1848d850cf07fab7",
+      "fraction": 0.999302864074707,
+      "difference": 7.69605032602946
+    },
+    "mountains/mountain_normal.png": {
+      "base": "5727754ef1b3ec6968f4b3767a17842c966085fd06e834ac58baf4453eb93f3b",
+      "candidate": "f70df5d3c65d250dbd33a32c29c3be1944a5d59131513f95dcf5383660ef68bf",
+      "fraction": 0.9996089935302734,
+      "difference": 4.144156455993652
+    }
+  },
+  "uses": {
+    "mountains/rock_face.glb": {
+      "sameMeshFile": true,
+      "texels": 281227,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9999679973828971,
+        "meanAbsChannelChange": 8.093423936298198
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995199607434564,
+        "meanAbsChannelChange": 4.367592727583055
+      }
+    },
+    "mountains/cliff_wall_tall.glb": {
+      "sameMeshFile": true,
+      "texels": 277138,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9999386587187611,
+        "meanAbsChannelChange": 8.180315703127443
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9994840115754606,
+        "meanAbsChannelChange": 4.4897235312371455
+      }
+    },
+    "mountains/pass_arch.glb": {
+      "sameMeshFile": true,
+      "texels": 593206,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9992076951345739,
+        "meanAbsChannelChange": 7.894743703423993
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995212455706787,
+        "meanAbsChannelChange": 3.818807182215509
+      }
+    },
+    "mountains/pass_cairn.glb": {
+      "sameMeshFile": true,
+      "texels": 544839,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9997191830981262,
+        "meanAbsChannelChange": 8.22065784571222
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995136177843363,
+        "meanAbsChannelChange": 4.188894945724027
+      }
+    },
+    "mountains/mountain_peak_snow.glb": {
+      "sameMeshFile": true,
+      "texels": 265500,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9983239171374765,
+        "meanAbsChannelChange": 7.003190207156309
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9996082862523541,
+        "meanAbsChannelChange": 4.91975392341494
+      }
+    },
+    "mountains/cliff_wall.glb": {
+      "sameMeshFile": false,
+      "texels": 290933,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9999415673024373,
+        "meanAbsChannelChange": 8.239431988350125
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995359756370024,
+        "meanAbsChannelChange": 4.570148453423984
+      }
+    },
+    "mountains/ore_ledge.glb": {
+      "sameMeshFile": true,
+      "texels": 287490,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9999582594177189,
+        "meanAbsChannelChange": 8.156629216088676
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995686806497617,
+        "meanAbsChannelChange": 4.735078321564808
+      }
+    },
+    "mountains/mountain_ridge.glb": {
+      "sameMeshFile": true,
+      "texels": 253204,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9999289110756544,
+        "meanAbsChannelChange": 8.37419103437018
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995260738376961,
+        "meanAbsChannelChange": 4.867847006103116
+      }
+    },
+    "mountains/mountain_ridge_snow.glb": {
+      "sameMeshFile": true,
+      "texels": 208355,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9979602121379376,
+        "meanAbsChannelChange": 6.912538695975618
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9996112404309951,
+        "meanAbsChannelChange": 4.7601401454248755
+      }
+    },
+    "mountains/mountain_peak.glb": {
+      "sameMeshFile": true,
+      "texels": 314555,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9999523135858593,
+        "meanAbsChannelChange": 8.304257337084664
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995549268013543,
+        "meanAbsChannelChange": 4.5117048952753365
+      }
+    },
+    "mountains/plateau_ledge.glb": {
+      "sameMeshFile": true,
+      "texels": 202578,
+      "mountains/mountain_atlas.png": {
+        "different": 0.9992891626928887,
+        "meanAbsChannelChange": 8.786933099020295
+      },
+      "mountains/mountain_normal.png": {
+        "different": 0.9995754721638085,
+        "meanAbsChannelChange": 4.385578229949287
+      }
+    }
+  }
+}

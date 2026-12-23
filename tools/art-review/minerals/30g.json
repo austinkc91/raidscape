@@ -1,0 +1,41 @@
+{
+  "branch": "codex/mineral-v39",
+  "head": "45c9397e3dd8323bcefcde68b48040ab97c4a748",
+  "base": "8dca55e0f05683f650aaf30ae11a74cc05d370d4",
+  "source": "3fdad7f6ba4fa0f0ff5c8dc20afe8328df21cca5",
+  "files": {
+    "assets/models/dungeons/crypt_tomb.glb": {
+      "sha256": "b4b4b0699d66b89a637b84841e42e2c5bdda70f23a08b5c10b04de5e61b9d5dc",
+      "bytes": 48220
+    },
+    "assets/models/dungeons/crystal_cluster.glb": {
+      "sha256": "390c5f0082deab1e4a53448c5c94fe60494b4312f8ee2051f9a3e72a324cd50d",
+      "bytes": 36720
+    },
+    "assets/models/dungeons/ore_heap.glb": {
+      "sha256": "b6b9e2aa7e3c751ebc708e5bb49f579507d336b4cab46f700336eecf27f6c3ef",
+      "bytes": 41580
+    }
+  },
+  "dependencies": {
+    "assets/models/dungeon-props-kit/dungeon-props-normal.jpg": "42f1556caa5fb4867f9fb1e9b7d113f57d3ec1fcd9c858340a00a734107cdd86",
+    "assets/models/dungeon-props-kit/dungeon-props-albedo.jpg": "05f83a40796970ee1d429ee2897b9d41efde632bb0d7baa689786030c2ff91ec"
+  },
+  "models": {
+    "assets/models/dungeons/crypt_tomb.glb": {
+      "original": 876,
+      "candidate": 622,
+      "nodesUnchanged": false
+    },
+    "assets/models/dungeons/crystal_cluster.glb": {
+      "original": 1304,
+      "candidate": 372,
+      "nodesUnchanged": false
+    },
+    "assets/models/dungeons/ore_heap.glb": {
+      "original": 1320,
+      "candidate": 404,
+      "nodesUnchanged": false
+    }
+  }
+}

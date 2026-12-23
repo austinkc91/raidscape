@@ -8,7 +8,9 @@ Across 305,408 states per revision, 2,811 ruin and 617 library pose regressions 
 
 With Node, Playwright and Chromium, use the following for a real WebGL texture ownership check. The control loads the same new assets with the v39 renderer. Candidate memory for these emissive textures measured one live handle instead of eight, with seven duplicate disposals before upload. The negative case tests distinct sampler, encoding, URI and UV offset. Material identities and emissive factors survive. The test ends by disposing remaining textures after the last consumer.
 
-    node verify.js /path/to/6170e2d /path/to/8dca55e
+    node verify.js /path/to/6170e2d /path/to/8dca55e "$FRESH_JSON"
+
+Use a fresh file outside the checkouts. On an independent Metal lease, prefix that command with `NATIVE=1` to request ANGLE Metal and reject software renderers. CHROME_PATH may point to Chromium. This isolated test verifies resource ownership only. Live full-HUD gameplay, traversal and frame timing still require separate approval.
 
 [In-world pairs](pairs.jpg) use 844×390, seed 29003, supported 0.7× zoom and controlled time. Rows are ruined, thatch, red, slate, library, chapel, guardhouse and tower. Baseline is left. Camera, sun, weather, subject draws, player and all 13,448 collision samples matched. Separate assets were still loading during parts of the comparison, particularly red and slate. Exclude whole-scene counters from timing and performance evidence. Terrain masks part of the ruin, buildings extend outside the camera and foreground props obstruct parts of the settlement. These frames do not pass the full-HUD visual gate. Use the camera feasibility report in ../housing/projection.json before requesting further poses. No cache slot is claimed.
 

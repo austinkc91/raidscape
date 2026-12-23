@@ -1,0 +1,548 @@
+{
+  "seed": 424,
+  "viewport": [
+    844,
+    390
+  ],
+  "zoom": [
+    0.7,
+    1.85
+  ],
+  "R": 525,
+  "L": 1136.1538461538462,
+  "Y": 284.8099318881889,
+  "Z": 294.929318138847,
+  "k": 0.7047020499866907,
+  "s": 0.6478068786026351,
+  "c": 0.7618045996416081,
+  "f": 507.99236761529136,
+  "placements": [
+    {
+      "id": "gloomfang_cave",
+      "key": "dungeons/crystal_cluster",
+      "x": 330,
+      "y": 530,
+      "rot": 1.8025296340001544,
+      "scale": 0.85,
+      "solid": true,
+      "height": 36,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": false,
+        "minEdgeDistanceWorld": 338.4173015702624,
+        "margin": 0
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 365.6484797204922,
+        "margin": 16
+      }
+    },
+    {
+      "id": "gloomfang_cave",
+      "key": "dungeons/crystal_cluster",
+      "x": 2070,
+      "y": 530,
+      "rot": 2.9044918941000315,
+      "scale": 0.85,
+      "solid": true,
+      "height": 36,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": false,
+        "minEdgeDistanceWorld": 338.4173015702624,
+        "margin": 0
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 365.6484797204922,
+        "margin": 16
+      }
+    },
+    {
+      "id": "gloomfang_cave",
+      "key": "dungeons/crystal_cluster",
+      "x": 640,
+      "y": 470,
+      "rot": 3.8675936131638586,
+      "scale": 0.8,
+      "solid": true,
+      "height": 34,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": true,
+        "minEdgeDistanceWorld": 328.3857135276197,
+        "margin": 0,
+        "zoomRange": [
+          0.7,
+          1.8500000000000003
+        ],
+        "maxScreenDistanceFromSide": 460.9239939568594,
+        "maxScreenY": 390
+      },
+      "safe": {
+        "possible": true,
+        "minEdgeDistanceWorld": 361.43506784970276,
+        "margin": 16,
+        "zoomRange": [
+          0.7,
+          1.8500000000000003
+        ],
+        "maxScreenDistanceFromSide": 463.55204542008283,
+        "maxScreenY": 374.00000000000006
+      }
+    },
+    {
+      "id": "haven_crypts",
+      "key": "dungeons/crypt_tomb",
+      "x": 330,
+      "y": 620,
+      "rot": 0,
+      "scale": 0.85,
+      "solid": true,
+      "height": 43,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": false,
+        "minEdgeDistanceWorld": 354.7803187658847,
+        "margin": 0
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 380.39542126825563,
+        "margin": 16
+      }
+    },
+    {
+      "id": "haven_crypts",
+      "key": "dungeons/crypt_tomb",
+      "x": 2060,
+      "y": 640,
+      "rot": 0,
+      "scale": 0.85,
+      "solid": true,
+      "height": 43,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": false,
+        "minEdgeDistanceWorld": 354.7803187658847,
+        "margin": 0
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 380.39542126825563,
+        "margin": 16
+      }
+    },
+    {
+      "id": "stone_mine",
+      "key": "dungeons/ore_heap",
+      "x": 330,
+      "y": 700,
+      "rot": 0.2332510759349891,
+      "scale": 0.85,
+      "solid": true,
+      "height": 26,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": true,
+        "minEdgeDistanceWorld": 315.04156271937325,
+        "margin": 0,
+        "zoomRange": [
+          1.747211230652239,
+          1.8500000000000003
+        ],
+        "maxScreenDistanceFromSide": 21.105156502612886,
+        "maxScreenY": 12.475605134572703
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 344.5814203665446,
+        "margin": 16
+      }
+    },
+    {
+      "id": "stone_mine",
+      "key": "dungeons/ore_heap",
+      "x": 2070,
+      "y": 930,
+      "rot": 4.289316536050639,
+      "scale": 0.8,
+      "solid": true,
+      "height": 25,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": true,
+        "minEdgeDistanceWorld": 312.70398883428425,
+        "margin": 0,
+        "zoomRange": [
+          1.7321713664403195,
+          1.8500000000000003
+        ],
+        "maxScreenDistanceFromSide": 24.214041781880155,
+        "maxScreenY": 14.425183704589983
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 342.47471443114983,
+        "margin": 16
+      }
+    },
+    {
+      "id": "stone_mine",
+      "key": "dungeons/ore_heap",
+      "x": 350,
+      "y": 1310,
+      "rot": 4.21996352223638,
+      "scale": 0.75,
+      "solid": true,
+      "height": 23,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": true,
+        "minEdgeDistanceWorld": 308.0288410641065,
+        "margin": 0,
+        "zoomRange": [
+          1.6457673318117019,
+          1.8500000000000003
+        ],
+        "maxScreenDistanceFromSide": 57.861302169336454,
+        "maxScreenY": 37.65519336120835
+      },
+      "safe": {
+        "possible": true,
+        "minEdgeDistanceWorld": 338.26130256036026,
+        "margin": 16,
+        "zoomRange": [
+          1.7779824395067403,
+          1.8500000000000003
+        ],
+        "maxScreenDistanceFromSide": 33.27556107835835,
+        "maxScreenY": 27.242653871237763
+      }
+    },
+    {
+      "id": "stone_mine",
+      "key": "dungeons/ore_heap",
+      "x": 2050,
+      "y": 1600,
+      "rot": 0.992575654794413,
+      "scale": 0.8,
+      "solid": true,
+      "height": 25,
+      "worldSeed": 3775752668,
+      "blocked": true,
+      "full": {
+        "possible": false,
+        "minEdgeDistanceWorld": 458.9046768737913,
+        "margin": 0
+      },
+      "safe": {
+        "possible": false,
+        "minEdgeDistanceWorld": 464.7902707036841,
+        "margin": 16
+      }
+    }
+  ],
+  "witnesses": [
+    {
+      "view": "cave-crystal",
+      "id": "gloomfang_cave",
+      "key": "dungeons/crystal_cluster",
+      "target": [
+        640,
+        34,
+        470
+      ],
+      "spot": [
+        735,
+        538,
+        -2.5203481430597323
+      ],
+      "zoom": 1.85,
+      "cam": [
+        710.6053583338937,
+        153.95131453415615,
+        679.9598253291282
+      ],
+      "hero": {
+        "x": 481.6137592308933,
+        "y": 256.87084710034685,
+        "ok": true
+      },
+      "t": {
+        "x": 271.0787599955988,
+        "y": 99.59347371497387,
+        "ok": true
+      },
+      "dist": 116.8289347721702,
+      "walkableR16": true,
+      "clearUntil60": true
+    },
+    {
+      "view": "mine-ore",
+      "id": "stone_mine",
+      "key": "dungeons/ore_heap",
+      "target": [
+        350,
+        23,
+        1310
+      ],
+      "spot": [
+        482,
+        1506,
+        -2.163493731529959
+      ],
+      "zoom": 1.85,
+      "cam": [
+        614.1372141372141,
+        153.95131453415615,
+        1640.538145234867
+      ],
+      "hero": {
+        "x": 90.0651421414611,
+        "y": 270.67813010140964,
+        "ok": true
+      },
+      "t": {
+        "x": 23.410921575248455,
+        "y": 22.419746773778268,
+        "ok": true
+      },
+      "dist": 236.30488780387086,
+      "walkableR16": true,
+      "clearUntil60": true
+    }
+  ],
+  "replayed": [
+    {
+      "name": "view-fail:cave-crystal:640_470:640_705",
+      "err": 8.526512829121202e-14,
+      "heroShiftPx": 1.2710574864626038e-13
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:701_697",
+      "err": 1.2967404927621828e-13,
+      "heroShiftPx": 1.1368683772161603e-13
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:640_655",
+      "err": 6.394884621840902e-14,
+      "heroShiftPx": 0
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:449_762",
+      "err": 9.947598300641403e-14,
+      "heroShiftPx": 7.437400532047292e-14
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:330_755",
+      "err": 9.947598300641403e-14,
+      "heroShiftPx": 1.797546735911271e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:365_750",
+      "err": 2.1316282072803006e-14,
+      "heroShiftPx": 8.526512829121202e-14
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:284_747",
+      "err": 8.526512829121202e-14,
+      "heroShiftPx": 2.0495186137532014e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:417_723",
+      "err": 8.526512829121202e-14,
+      "heroShiftPx": 9.947598300641403e-14
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:235_715",
+      "err": 8.526512829121202e-14,
+      "heroShiftPx": 2.3437142008433856e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2060_775",
+      "err": 6.821210263296962e-13,
+      "heroShiftPx": 6.915300366811401e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:1929_771",
+      "err": 5.684341886080801e-13,
+      "heroShiftPx": 7.978354032967559e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2095_770",
+      "err": 5.684341886080801e-13,
+      "heroShiftPx": 2.2737367544323206e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2014_767",
+      "err": 7.958078640513122e-13,
+      "heroShiftPx": 4.547473508864641e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2147_743",
+      "err": 6.821210263296962e-13,
+      "heroShiftPx": 3.2155493553843715e-13
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:1965_735",
+      "err": 7.958078640513122e-13,
+      "heroShiftPx": 5.684341886080802e-14
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:452_757",
+      "err": 2.5579538487363607e-13,
+      "heroShiftPx": 2.3437142008433856e-13
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:465_700",
+      "err": 1.7053025658242404e-13,
+      "heroShiftPx": 8.526512829121202e-14
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:515_700",
+      "err": 1.7053025658242404e-13,
+      "heroShiftPx": 1.4210854715202004e-13
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:452_643",
+      "err": 1.1368683772161603e-13,
+      "heroShiftPx": 2.1691928285568095e-13
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:498_622",
+      "err": 3.979039320256561e-13,
+      "heroShiftPx": 8.526512829121202e-14
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:543_601",
+      "err": 2.8421709430404007e-13,
+      "heroShiftPx": 1.1718571004216928e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1939_1061",
+      "err": 7.958078640513122e-13,
+      "heroShiftPx": 9.112693272687351e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1975_1025",
+      "err": 7.958078640513122e-13,
+      "heroShiftPx": 3.2155493553843715e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1849_1010",
+      "err": 5.684341886080801e-13,
+      "heroShiftPx": 6.827128885029375e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1896_993",
+      "err": 5.684341886080801e-13,
+      "heroShiftPx": 6.122223575328581e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:2192_987",
+      "err": 6.821210263296962e-13,
+      "heroShiftPx": 2.2914314707516465e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1943_976",
+      "err": 6.821210263296962e-13,
+      "heroShiftPx": 6.967667714054223e-13
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:411_1537",
+      "err": 8.615330671091215e-14,
+      "heroShiftPx": 2.2737367544323206e-13
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:501_1490",
+      "err": 1.0658141036401503e-13,
+      "heroShiftPx": 31.417487975669776
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:398_1489",
+      "err": 2.1316282072803006e-14,
+      "heroShiftPx": 44.927895844594595
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:469_1452",
+      "err": 1.7053025658242404e-13,
+      "heroShiftPx": 42.85764376590167
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:219_1441",
+      "err": 9.237055564881302e-14,
+      "heroShiftPx": 2.5421149729252077e-13
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:385_1440",
+      "err": 1.4210854715202004e-13,
+      "heroShiftPx": 51.151928112045475
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:2172_1657",
+      "err": 1.1368683772161603e-12,
+      "heroShiftPx": 6.821210263296962e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:2185_1600",
+      "err": 1.1368683772161603e-12,
+      "heroShiftPx": 4.687428401686771e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1916_1588",
+      "err": 1.1368683772161603e-12,
+      "heroShiftPx": 7.190186943645084e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1866_1584",
+      "err": 1.1368683772161603e-12,
+      "heroShiftPx": 4.62671908852022e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1816_1580",
+      "err": 1.1368683772161603e-12,
+      "heroShiftPx": 5.217532290852722e-13
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1933_1533",
+      "err": 1.1368683772161603e-12,
+      "heroShiftPx": 6.122223575328581e-13
+    }
+  ],
+  "badRequests": [
+    {
+      "url": "http://127.0.0.1:61184/dungeons/crystal_cluster.glb",
+      "status": 404,
+      "bytes": 0,
+      "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "approved": "390c5f0082deab1e4a53448c5c94fe60494b4312f8ee2051f9a3e72a324cd50d",
+      "match": false
+    },
+    {
+      "url": "http://127.0.0.1:61184/dungeons/crypt_tomb.glb",
+      "status": 404,
+      "bytes": 0,
+      "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "approved": "b4b4b0699d66b89a637b84841e42e2c5bdda70f23a08b5c10b04de5e61b9d5dc",
+      "match": false
+    },
+    {
+      "url": "http://127.0.0.1:61184/dungeons/ore_heap.glb",
+      "status": 404,
+      "bytes": 0,
+      "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "approved": "b6b9e2aa7e3c751ebc708e5bb49f579507d336b4cab46f700336eecf27f6c3ef",
+      "match": false
+    }
+  ]
+}

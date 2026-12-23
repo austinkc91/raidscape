@@ -1,0 +1,328 @@
+{
+  "records": [
+    {
+      "name": "entered:cave-crystal",
+      "value": {
+        "id": "gloomfang_cave",
+        "kind": "cave",
+        "zone": "gloomfang_cave",
+        "floor": 1,
+        "maxFloors": 3,
+        "seed": 3775752668,
+        "size": [
+          2400,
+          1860
+        ]
+      }
+    },
+    {
+      "name": "placed:cave-crystal",
+      "value": [
+        {
+          "x": 330,
+          "y": 530,
+          "scale": 0.85,
+          "rot": 1.8025296340001544,
+          "solid": true
+        },
+        {
+          "x": 2070,
+          "y": 530,
+          "scale": 0.85,
+          "rot": 2.9044918941000315,
+          "solid": true
+        },
+        {
+          "x": 640,
+          "y": 470,
+          "scale": 0.8,
+          "rot": 3.8675936131638586,
+          "solid": true
+        }
+      ]
+    },
+    {
+      "name": "glb-bytes:cave-crystal",
+      "value": {
+        "url": "http://127.0.0.1:61184/dungeons/crystal_cluster.glb",
+        "status": 404,
+        "bytes": 0,
+        "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "approved": "390c5f0082deab1e4a53448c5c94fe60494b4312f8ee2051f9a3e72a324cd50d",
+        "match": false
+      }
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:640_705",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[640.0005215977048,153.95131453415615,834.4212599672792], zoom=1.85, hero=[421.99866396867594,280.65606297521475,0.8043246910513709], target=[421.9992542909006,-11.865326257099571,0.8937388576033785]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:701_697",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[693.2354286469243,153.95131453415615,827.4434782593534], zoom=1.85, hero=[441.8105491669085,278.63150666405755,0.8051161764734587], target=[344.73536626954655,-8.446484741044372,0.892023437804021]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:640_655",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[640,153.95131453415615,784.4212530480254], zoom=1.85, hero=[422,280.6560767329649,0.8043246856728794], target=[422,15.163718850053757,0.8801769071833909]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:791_650",
+      "value": "native visual shot not ready: transient DOM overlay still visible: hint"
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:688_649",
+      "value": "native visual shot not ready: transient DOM overlay still visible: hint"
+    },
+    {
+      "name": "view-fail:cave-crystal:640_470:577_644",
+      "value": "native visual shot not ready: transient indoor combat/flash effect still active"
+    },
+    {
+      "name": "entered:crypt-tomb",
+      "value": {
+        "id": "haven_crypts",
+        "kind": "crypt",
+        "zone": "haven_crypts",
+        "floor": 1,
+        "maxFloors": 3,
+        "seed": 3775752668,
+        "size": [
+          2400,
+          1860
+        ]
+      }
+    },
+    {
+      "name": "placed:crypt-tomb",
+      "value": [
+        {
+          "x": 330,
+          "y": 620,
+          "scale": 0.85,
+          "rot": 0,
+          "solid": true
+        },
+        {
+          "x": 2060,
+          "y": 640,
+          "scale": 0.85,
+          "rot": 0,
+          "solid": true
+        }
+      ]
+    },
+    {
+      "name": "glb-bytes:crypt-tomb",
+      "value": {
+        "url": "http://127.0.0.1:61184/dungeons/crypt_tomb.glb",
+        "status": 404,
+        "bytes": 0,
+        "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "approved": "b4b4b0699d66b89a637b84841e42e2c5bdda70f23a08b5c10b04de5e61b9d5dc",
+        "match": false
+      }
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:449_762",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,898.4399413242272], zoom=1.85, hero=[10.118471845105624,267.0669824879085,0.8096372422735851], target=[-86.25238375444309,23.543923338675874,0.8653687849282558]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:330_755",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,884.4212927264643], zoom=1.85, hero=[-305.79494067566156,280.65599783919924,0.8043247165158178], target=[-106.11195450865566,33.72352070946678,0.8598468077190861]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:365_750",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,880.4434782593534], zoom=1.85, hero=[-213.64938816833035,278.63150666405755,0.8051161764734587], target=[-112.03297936785802,36.7585132495919,0.8582004597324102]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:284_747",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,878.2304744244482], zoom=1.85, hero=[-417.7842664186254,277.08357739754314,0.8057213280526552], target=[-115.384902034091,38.476638156850704,0.8572684536584163]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:417_723",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,859.4399388640946], zoom=1.85, hero=[-69.69521350121752,267.0669871260015,0.8096372404603563], target=[-145.636860366413,53.983154350593324,0.8488568607538519]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:330_620:235_715",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,853.2080718978867], zoom=1.85, hero=[-517.4226932931239,263.7554231433216,0.8109318720802118], target=[-156.43633462750023,59.51873722671192,0.8458540541232963]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2060_775",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,904.4213242847114], zoom=1.85, hero=[1124.1806486003593,280.6559350910583,0.8043247410467427], target=[931.5253983762849,33.72349689812555,0.8598468206356757]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:1929_771",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,909.2081509780865], zoom=1.85, hero=[776.6639651529819,263.75527600591096,0.810931929602502], target=[924.8166485256987,30.15929362151782,0.8617802418256681]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2095_770",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,900.4441886675343], zoom=1.85, hero=[1210.731412864491,278.63010517069,0.8051167243769984], target=[937.2370502737384,36.75796514647871,0.8582007570538848]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2014_767",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,898.2304744244482], zoom=1.85, hero=[1002.3224683945526,277.08357739754314,0.8057213280526552], target=[940.4720361616684,38.476638156850726,0.8572684536584164]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:2147_743",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,879.4400756978135], zoom=1.85, hero=[1322.7398704714396,267.06672915323935,0.8096373413129133], target=[969.6590745911569,53.98303507456788,0.8488569254557718]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:crypt-tomb:2060_640:1965_735",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,873.2081397948348], zoom=1.85, hero=[865.864425442625,263.7552968135759,0.8109319214678982], target=[980.07857813678,59.51867576844331,0.8458540874616639]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "entered:mine-ore",
+      "value": {
+        "id": "stone_mine",
+        "kind": "mine",
+        "zone": "stone_mine",
+        "floor": 1,
+        "maxFloors": 2,
+        "seed": 3775752668,
+        "size": [
+          2400,
+          1860
+        ]
+      }
+    },
+    {
+      "name": "placed:mine-ore",
+      "value": [
+        {
+          "x": 330,
+          "y": 700,
+          "scale": 0.85,
+          "rot": 0.2332510759349891,
+          "solid": true
+        },
+        {
+          "x": 2070,
+          "y": 930,
+          "scale": 0.8,
+          "rot": 4.289316536050639,
+          "solid": true
+        },
+        {
+          "x": 350,
+          "y": 1310,
+          "scale": 0.75,
+          "rot": 4.21996352223638,
+          "solid": true
+        },
+        {
+          "x": 2050,
+          "y": 1600,
+          "scale": 0.8,
+          "rot": 0.992575654794413,
+          "solid": true
+        }
+      ]
+    },
+    {
+      "name": "glb-bytes:mine-ore",
+      "value": {
+        "url": "http://127.0.0.1:61184/dungeons/ore_heap.glb",
+        "status": 404,
+        "bytes": 0,
+        "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "approved": "b6b9e2aa7e3c751ebc708e5bb49f579507d336b4cab46f700336eecf27f6c3ef",
+        "match": false
+      }
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:452_757",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,903.7427084780309], zoom=1.85, hero=[32.60669975614937,248.36389829181255,0.8169490756899781], target=[-184.21424793445075,121.36767694213955,0.8381303723731891]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:465_700",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,859.4212530480254], zoom=1.85, hero=[79.46876636870667,227.1697710816063,0.8252347640792344], target=[-284.38472373719617,180.58009273742593,0.8102778527361717]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:515_700",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,859.4212530480254], zoom=1.85, hero=[194.30637937257654,227.1697710816063,0.8252347640792344], target=[-284.38472373719617,180.58009273742593,0.8102778527361717]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:452_643",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,815.0998009002464], zoom=1.85, hero=[65.19230810027484,207.74922747009677,0.8328270829852676], target=[-424.2123265968536,263.23448859442624,0.771398621872631]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:498_622",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,794.0998009002464], zoom=1.85, hero=[166.42233055210488,207.74922747009677,0.8328270829852676], target=[-511.79283558539106,315.0047679330614,0.7470467574447656]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:330_700:543_601",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,773.0998009002464], zoom=1.85, hero=[265.45170034193865,207.74922747009688,0.8328270829852678], target=[-619.5948680498959,378.7283223907144,0.7170722744240342]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1939_1061",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1199.2080523452498], zoom=1.85, hero=[801.4420047304918,263.755459523167,0.8109318578577785], target=[922.103234849009,60.95411599803279,0.867634665449384]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1975_1025",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1163.208049612429], zoom=1.85, hero=[890.6424840262582,263.7554646078829,0.8109318558699461], target=[974.6132009538268,92.2362090169112,0.8530342070772626]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1849_1010",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1159.160668073694], zoom=1.85, hero=[572.3230301583952,244.1738297389414,0.8185871522200651], target=[981.2145415840629,96.16886727138723,0.8511986964833392]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1896_993",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1142.1606487482554], zoom=1.85, hero=[684.225078045446,244.1738629387683,0.8185871392408365], target=[1010.7552531022211,113.76734150597837,0.8429848665992605]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:2192_987",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1133.7427264556898], zoom=1.85, hero=[1397.3905096162082,248.3638668671331,0.8169490879752259], target=[1026.5693396451015,123.18836694056886,0.8385877410745258]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2070_930:1943_976",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1125.160759802891], zoom=1.85, hero=[796.1269672118578,244.17367215430403,0.8185872138266216], target=[1043.590759166549,133.328644458943,0.8338549151827471]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:411_1537",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,1667.4436338984285], zoom=1.85, hero=[-96.28455027875184,278.63119961861474,0.8051162965106196], target=[46.28688752312379,7.532440598561247,0.8943113950454229]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:501_1490",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,1621.2405723285751], zoom=1.85, hero=[164.00338673070763,267.0661086027261,0.8096375839125792], target=[5.209614033278367,34.2648613706445,0.8820249883474585]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:398_1489",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.2174308633607,153.95131453415615,1605.831017043499], zoom=1.85, hero=[-134.7001306240916,269.8133521912016,0.8085635692066313], target=[-10.69475490691067,44.52967445220225,0.8773072087915451]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:469_1452",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,1574.7717992407042], zoom=1.85, hero=[71.1416957813321,264.2613905127365,0.8107340678528179], target=[-46.28288828444651,67.77534348443871,0.8666233374679805]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:219_1441",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,1579.2080557807974], zoom=1.85, hero=[-557.0674043966318,263.7554531309501,0.8109318603567685], target=[-40.824081791679276,64.22284109856075,0.8682560922970517]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:350_1310:385_1440",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[614.1372141372141,153.95131453415615,1566.621782155043], zoom=1.85, hero=[-221.70008269753922,277.56332053635873,0.8055337759956305], target=[-56.65448814689816,74.52501180581052,0.8635211429162868]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:2172_1657",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1735.6374692642416], zoom=1.85, hero=[1650.7541547333062,406.10172237408807,0.7552826317462206], target=[1140.0576078374065,223.18765754078285,0.7919145380133064]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:2185_1600",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1735.6374692642416], zoom=1.85, hero=[1420.5161522298574,268.58443940275436,0.8090440036364929], target=[1140.0576078374065,223.18765754078285,0.7919145380133064]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1916_1588",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1735.6374692642416], zoom=1.85, hero=[733.5372558174677,246.80489364506298,0.8175585571077431], target=[1140.0576078374065,223.18765754078285,0.7919145380133064]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1866_1584",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1735.6374692642416], zoom=1.85, hero=[611.1257242019901,239.95614774324238,0.8202360240228398], target=[1140.0576078374065,223.18765754078285,0.7919145380133064]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1816_1580",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1735.6374692642416], zoom=1.85, hero=[492.13170429517874,233.29860661600688,0.8228387408354654], target=[1140.0576078374065,223.18765754078285,0.7919145380133064]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    },
+    {
+      "name": "view-fail:mine-ore:2050_1600:1933_1533",
+      "value": "native visual shot not ready: target or hero projected outside safe viewport; change viewpoint (native camera=[1785.862785862786,153.95131453415615,1707.4212390871226], zoom=1.85, hero=[743.3360919414407,204.3680200097329,0.834148941211282], target=[1233.3929970332917,283.00111855662954,0.7639974818519006]). If unreachable at supported zoom 0.7\u20131.85 report blocker, do not fake camera"
+    }
+  ]
+}
