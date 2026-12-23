@@ -3418,7 +3418,7 @@
         RS.Render.spawnGlint(c.x + (Math.random() - 0.5) * c.w * 0.8, c.y - c.h * 0.4 + (Math.random() - 0.5) * 12, col);
       }
     }
-    if (RS.Skills) {
+    if (RS.Skills && !c.playerDropped) {
       const tn = RS.Skills.TUNING;
       const tier = c.tier || 1;
       const xp = c.type === 'drop' ? tn.dropXpBase + tier * tn.dropXpPerTier : tn.scavengeXpBase + tier * tn.scavengeXpPerTier;
@@ -3433,7 +3433,10 @@
     if (this.onLoot) this.onLoot('search');
   };
 
-  LootSystem.prototype._spawnDrop = function (x, y, items, tier, name) {
+  // noXp marks a pile the player dropped from their own pack (a round-trip
+  // of the same stack), so re-searching it must not award repeatable
+  // Scavenging XP. Genuine remains/discovered loot keep normal XP.
+  LootSystem.prototype._spawnDrop = function (x, y, items, tier, name, noXp) {
     const c = {
       type: 'drop', name: name || 'Remains Pile', icon: 'pile',
       x: x, y: y, w: 30, h: 30, r: 16, solid: false,
@@ -3446,6 +3449,7 @@
       popT: 1,
       drop: true,
     };
+    if (noXp) c.playerDropped = true;
     ensureGlint(c);
     this.containers.push(c);
     if (RS.Juice && RS.Juice.onItemDrop) RS.Juice.onItemDrop(c.x, c.y, items, { boss: false });
@@ -3821,7 +3825,7 @@
         if (!world.isBlocked(tx, ty, 14)) { x = tx; y = ty; break; }
       }
     }
-    this._spawnDrop(x, y, [{ id: removed.id, count: removed.count }], 1, 'Dropped ' + ((def && def.name) || removed.id));
+    this._spawnDrop(x, y, [{ id: removed.id, count: removed.count }], 1, 'Dropped ' + ((def && def.name) || removed.id), true);
     if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('DROPPED', p.x, p.y - 34, '#ffd166', 12);
     RS.Audio.drop();
     return removed;
