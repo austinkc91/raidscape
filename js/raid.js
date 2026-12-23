@@ -297,6 +297,11 @@
         short: 'Clear ' + areaLabel,
         targetX: bestCamp.x, targetY: bestCamp.y,
         campRef: bestCamp,
+        // Explicit unique list of the ORIGINAL authored members. Camp rosters
+        // are swapped out on respawn (_respawnCamp) and grown by summons, so
+        // the objective must key off this snapshot, not live proximity.
+        campRoster: bestCamp.members.slice(),
+        campSlain: [],
         progress: 0, goal: goal, done: false,
         tier: cTier,
         rewardCoins: 160 + cTier * 55,
@@ -463,12 +468,24 @@
     for (let i = 0; i < this.objectives.length; i++) {
       const obj = this.objectives[i];
       if (obj.done || obj.kind !== 'camp' || !obj.campRef) continue;
-      const inCamp = (enemy.camp === obj.campRef) ||
-        (Math.hypot(enemy.x - obj.campRef.x, enemy.y - obj.campRef.y) <= (obj.campRef.radius || 320) + 180);
-      if (inCamp) {
-        obj.progress = Math.min(obj.goal, obj.progress + 1);
-        if (obj.progress >= obj.goal) this._completeObjective(obj, player);
-      }
+      // A camp kill only counts while the raid is still active and the
+      // enemy is actually dead (Enemy.die sets alive=false before the
+      // callback). A late/incorrect event for a still-alive foe, or any
+      // callback arriving after a terminal raid (mia/killed/extracted),
+      // must not mutate the objective.
+      if (this.state !== 'active' || enemy.alive !== false) continue;
+      // Only genuine deaths of this exact camp's original authored members
+      // count. Proximity never confers membership (a loose goblin near the
+      // camp, or a foe at the same local coords in another world, does not
+      // advance progress), and each member counts once even if it respawns
+      // or its death callback repeats.
+      const roster = obj.campRoster;
+      if (!roster || roster.indexOf(enemy) < 0) continue;
+      if (!obj.campSlain) obj.campSlain = [];
+      if (obj.campSlain.indexOf(enemy) >= 0) continue;
+      obj.campSlain.push(enemy);
+      obj.progress = Math.min(obj.goal, obj.progress + 1);
+      if (obj.progress >= obj.goal) this._completeObjective(obj, player);
     }
 
     if (enemy.encounterId) {
