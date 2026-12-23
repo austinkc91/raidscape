@@ -250,11 +250,15 @@
   // Durable transaction (same contract as quest turn-in / enchanting): the
   // discovery mark, XP, exact checked coin credit and Waystone unlock all
   // stage in memory inside one Save.tx* window; autosaves are deferred and
-  // the single txCommit write is the only observable durable outcome. On any
-  // throw or storage failure txAbort() restores the exact pre-award profile,
-  // no entry is returned, no onAward hook or announcement fires, and the
-  // place stays undiscovered so a retry after storage recovery grants the
-  // reward exactly once — no lost legitimate reward, no duplicate.
+  // the single txCommit write is the only observable durable outcome. Every
+  // staged effect is verified against the ACTUAL stored state before commit
+  // (exact coin delta, real Agility XP delta under the native skill multiplier
+  // contract, waystone really unlocked), so a silent no-op or mismatch can
+  // never pass as a paid award. On any throw, mismatch or storage failure
+  // txAbort() restores the exact pre-award profile, no entry is returned, no
+  // onAward hook or announcement fires, and the place stays undiscovered so a
+  // retry after recovery grants the reward exactly once — no lost legitimate
+  // reward, no duplicate.
   function award(place) {
     if (!place || !RS.Save || !RS.Save.markDiscovered) return null;
     const S = RS.Save;
@@ -264,18 +268,52 @@
     const cat = CATS[place.kind] || {};
     const xp = Math.round(place.xp || cat.xp || 0);
     const coins = Math.round(place.coins != null ? place.coins : (cat.coins || 0));
+    const canXp = xp > 0 && RS.Skills && typeof RS.Skills.addXp === 'function';
+    const canCoins = coins > 0 && typeof S.addToStash === 'function';
+    const canWaystone = !!RS.SpawnPoints && typeof RS.SpawnPoints.forDiscovery === 'function' &&
+      typeof S.unlockWaystone === 'function';
     S.txBegin();
     let unlockedWaystone = null;
     try {
       // Mark first: false means already discovered (or invalid key) — a plain
       // no-op, not a storage failure, so it must not poison the retry state.
       if (!S.markDiscovered(place.key)) throw { already: true };
-      if (xp > 0 && RS.Skills && RS.Skills.addXp) RS.Skills.addXp('agility', xp, { xpMul: 1 });
-      if (coins > 0 && S.addToStash) S.addToStash([{ id: 'coins', count: coins }], true);
-      if (RS.SpawnPoints && RS.SpawnPoints.forDiscovery && S.unlockWaystone) {
+      if (typeof S.isDiscovered === 'function' && !S.isDiscovered(place.key)) {
+        throw { mismatch: true }; // mark reported success but did not land
+      }
+      // XP: verify the ACTUAL stored delta, not the API's return value
+      // (addXp returns levels gained, and the native xpMul/diary contract can
+      // scale the amount). A silent no-op must abort the whole transaction.
+      if (canXp) {
+        const xpBefore = (typeof RS.Skills.xp === 'function') ? RS.Skills.xp('agility') : null;
+        RS.Skills.addXp('agility', xp, { xpMul: 1 });
+        if (xpBefore !== null && typeof RS.Skills.xp === 'function') {
+          const maxXp = (typeof RS.Skills.xpForLevel === 'function') ? RS.Skills.xpForLevel(99) : Infinity;
+          const delta = RS.Skills.xp('agility') - xpBefore;
+          // delta > 0 is the real award; delta 0 is only legitimate when the
+          // skill was already at the XP cap (nothing left to grant).
+          if (!(delta > 0) && !(xpBefore >= maxXp)) throw { mismatch: true };
+        }
+      }
+      // Coins: verify the exact stored delta (an itemless/no-op stash write
+      // must not pass as a paid reward).
+      if (canCoins) {
+        const coinsBefore = (typeof S.stashCount === 'function') ? S.stashCount('coins') : null;
+        S.addToStash([{ id: 'coins', count: coins }], true);
+        if (coinsBefore !== null && typeof S.stashCount === 'function' &&
+            S.stashCount('coins') - coinsBefore !== coins) {
+          throw { mismatch: true };
+        }
+      }
+      if (canWaystone) {
         const ws = RS.SpawnPoints.forDiscovery(place.key);
         if (ws) {
           S.unlockWaystone(ws.id);
+          // Already-owned is valid (unlockWaystone returns false then), but
+          // the state must actually read unlocked — a false no-op aborts.
+          if (typeof S.isWaystoneUnlocked !== 'function' || !S.isWaystoneUnlocked(ws.id)) {
+            throw { mismatch: true };
+          }
           unlockedWaystone = ws;
         }
       }
