@@ -38,6 +38,7 @@
   const MAP_LABEL_CFG = {
     labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3,
     pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1,
+    far: true,
   };
 
   function escHtml(s) {
@@ -763,9 +764,25 @@
       { x: mx + iconR * 0.7, y: my - iconR * 0.7 - h },
       { x: mx - iconR * 0.7 - w, y: my - iconR * 0.7 - h },
     ];
+    // On the full world map the top band can be crowded with gates, lairs,
+    // spawn pins and biome banners. Give placeLabel a few farther below/right
+    // fallbacks so important labels (e.g. EMBERDEEP HOLLOW) still land fully
+    // inside the safe rect instead of being skipped.
+    const nearCount = cands.length;
+    if (cfg.far) {
+      cands.push(
+        { x: mx + iconR * 0.7, y: my + iconR + gap + h * 1.6 },
+        { x: mx - iconR * 0.7 - w, y: my + iconR + gap + h * 1.6 },
+        { x: mx + iconR * 0.7, y: my + iconR + gap + h * 2.4 },
+        { x: mx - iconR * 0.7 - w, y: my + iconR + gap + h * 2.4 },
+        { x: mx + iconR * 0.9, y: my + iconR + gap + h * 3.2 },
+        { x: mx - iconR * 0.9 - w, y: my + iconR + gap + h * 3.2 }
+      );
+    }
     const minX = mapRect.x + 2, maxX = mapRect.x + mapRect.w - 2 - w;
     const minY = mapRect.y + 2, maxY = mapRect.y + mapRect.h - 2 - h;
-    let best = null, bestScore = Infinity, bestOverlap = Infinity;
+    let bestNear = null, bestNearScore = Infinity, bestNearOverlap = Infinity;
+    let bestFar = null, bestFarScore = Infinity, bestFarOverlap = Infinity;
     for (let i = 0; i < cands.length; i++) {
       const cnd = cands[i];
       const rect = {
@@ -777,8 +794,21 @@
       for (let k = 0; k < occupied.length; k++) overlap += rectOverlap(rect, occupied[k]);
       // Prefer earlier candidates slightly on ties so below/above win.
       const score = overlap + i * 0.01;
-      if (score < bestScore) { bestScore = score; best = rect; bestOverlap = overlap; }
+      if (i < nearCount) {
+        if (score < bestNearScore) { bestNearScore = score; bestNear = rect; bestNearOverlap = overlap; }
+      } else if (score < bestFarScore) {
+        bestFarScore = score; bestFar = rect; bestFarOverlap = overlap;
+      }
     }
+    // Keep labels next to their marker unless every near candidate would be
+    // skipped by the overlap threshold; only then fall back to a farther spot.
+    // The selected drop-point label opts into `farIfOverlap` so it can still
+    // land in a clear spot when the top band is crowded with markers/banners.
+    const useFar = cfg.far && bestFar &&
+      ((cfg.farIfOverlap && bestNearOverlap > 0 && bestFarOverlap < bestNearOverlap) ||
+       (!cur && typeof skipIfOverlap === 'number' && bestNearOverlap > skipIfOverlap));
+    let best = useFar ? bestFar : bestNear;
+    let bestOverlap = useFar ? bestFarOverlap : bestNearOverlap;
     if (!best) {
       best = {
         x: U.clamp(mx - w / 2, Math.min(minX, maxX), Math.max(minX, maxX)),
@@ -1075,6 +1105,35 @@
     const clipX = Math.max(pad, mapX), clipY = Math.max(pad, mapY);
     const clipR = Math.min(W - pad, mapX + mapW), clipB = Math.min(H - pad, mapY + mapH);
     const mapRect = { x: clipX, y: clipY, w: Math.max(10, clipR - clipX), h: Math.max(10, clipB - clipY) };
+    // Safe inner rect for pills, banners and badges. Keeping labels clear of
+    // the golden map frame stops edge labels (MOON GATE, PINES, WILDY) from
+    // being cut off when cover-fit crops the sheet on short landscape phones.
+    const labelInset = Math.max(4, Math.min(10, Math.min(W, H) * 0.03));
+    const labelRect = {
+      x: mapRect.x + labelInset,
+      y: mapRect.y + labelInset,
+      w: Math.max(10, mapRect.w - labelInset * 2),
+      h: Math.max(10, mapRect.h - labelInset * 2),
+    };
+    const markerMargin = Math.max(3, Math.min(6, labelInset * 0.75));
+    // Pull markers that sit just outside the cropped viewport back inside the
+    // visible map so their icons and name pills stay fully readable.
+    function clampMarker(px, py, r) {
+      const m = r + markerMargin;
+      const x0 = mapRect.x + m, x1 = mapRect.x + mapRect.w - m;
+      const y0 = mapRect.y + m, y1 = mapRect.y + mapRect.h - m;
+      return {
+        x: U.clamp(px, Math.min(x0, x1), Math.max(x0, x1)),
+        y: U.clamp(py, Math.min(y0, y1), Math.max(y0, y1)),
+      };
+    }
+    // Corner badges avoid the compass rose reserved at the stage top-right.
+    const badgeRect = {
+      x: labelRect.x,
+      y: labelRect.y,
+      w: Math.max(10, labelRect.w - 44),
+      h: labelRect.h,
+    };
     const mapScale = mapW / world.w;
     const regionId = (world.region && world.region.id) || 'isle';
     function mx(x) { return mapX + (x / world.w) * mapW; }
@@ -1194,6 +1253,43 @@
     }
     occupied.push({ x: W - pad - 48, y: pad, w: 48, h: 48 });
     occupied.push({ x: W - pad - 118, y: H - pad - 34, w: 118, h: 34 });
+    // Pre-reserve boss lair markers before placing biome banners so banners
+    // (e.g. FROST near the Wolf Matriarch) never sit underneath a boss icon.
+    const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+    const bossMarks = [];
+    for (let i = 0; i < lairs.length; i++) {
+      const l = lairs[i];
+      const cm = clampMarker(mx(l.x), my(l.y), bossR);
+      bossMarks.push({ l: l, px: cm.x, py: cm.y });
+      occupied.push({ x: cm.x - bossR - 1.5, y: cm.y - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
+    }
+    // Pre-reserve drop-point spawn pins too: on a short landscape phone the
+    // hot Emberdeep Drop pin clamps to the top edge and its glow overlaps the
+    // FROST banner if banners are placed first. Compute the clamped pins once
+    // and draw them after the cartography overlay with their rects reserved.
+    const spawnList = RS.SPAWN_POINTS || [];
+    const raidSpawnIdPre = mapMode === 'raid' ? (world.spawnId || null) : null;
+    const spawnMarks = [];
+    for (let i = 0; i < spawnList.length; i++) {
+      const sp = spawnList[i];
+      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
+      const cur = mapMode === 'raid' && sp.id === raidSpawnIdPre;
+      if (mapMode === 'raid' && !unlocked && !cur) continue;
+      const cm = clampMarker(mx(sp.x), my(sp.y), spawnR);
+      spawnMarks.push({ sp: sp, unlocked: unlocked, cur: cur, px: cm.x, py: cm.y });
+      const pr = spawnR + 3.8;
+      occupied.push({ x: cm.x - pr, y: cm.y - pr, w: pr * 2, h: pr * 2 });
+    }
+    // Dungeon and boss-lair approach rings sit underneath the cartography
+    // banners and name pills. They used to draw late, which let the purple
+    // Watchspire ring cover the FROST banner at the top of the map.
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.drawMapOverlay && world && world.w) {
+      ctx.save();
+      roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
+      ctx.clip();
+      RS.WorldDungeonApproaches.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, world);
+      ctx.restore();
+    }
     if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
       ctx.save();
       roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
@@ -1202,11 +1298,18 @@
         isFullMap: true,
         zoom: atlasViewport ? atlasViewport.state.zoom : 1,
         occupied: occupied,
+        labelRect: labelRect,
       });
-      // The placer works on a copy of the occupied list; copy its placed banners
-      // and reserved icons back so later name pills avoid them.
+      // The placer works on a copy of the occupied list. Copy its placed biome
+      // banners back so name pills avoid them, but let small decorative carto
+      // icons sit underneath pills: in the crowded top band their reserved
+      // boxes would otherwise push important labels (EMBERDEEP HOLLOW, MOON
+      // GATE) off the map entirely.
       if (cartoPlacer && cartoPlacer.occupied) {
-        for (let ci = occupied.length; ci < cartoPlacer.occupied.length; ci++) occupied.push(cartoPlacer.occupied[ci]);
+        for (let ci = occupied.length; ci < cartoPlacer.occupied.length; ci++) {
+          const cr = cartoPlacer.occupied[ci];
+          if (cr && cr.w > cr.h * 2.5) occupied.push(cr);
+        }
       }
       ctx.restore();
     }
@@ -1224,8 +1327,10 @@
       const selZone = selectedKey === 'zone:' + regionId + ':' + z.id;
       drawHotZoneRing(ctx, px, py, r, { selected: selZone });
       occupied.push({ x: px - r * 0.35, y: py - r * 0.35, w: r * 0.7, h: r * 0.7 });
+      const ax = U.clamp(px, mapRect.x + 6, Math.max(mapRect.x + 6, mapRect.x + mapRect.w - 6));
+      const ay = U.clamp(py, mapRect.y + 6, Math.max(mapRect.y + 6, mapRect.y + mapRect.h - 6));
       specs.push({
-        px: px, py: py, r: Math.min(r * 0.55, 38),
+        px: ax, py: ay, r: Math.min(r * 0.55, 38),
         text: String(z.name || z.short || '').toUpperCase(),
         color: '#ffdba8', font: zoneFont, cur: false, priority: 2, skipIfOverlap: 40,
       });
@@ -1233,11 +1338,11 @@
     ctx.restore();
 
     // Boss lairs: crimson crown markers. Slain bosses dim to a grey dashed ring.
-    const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
     const combat = currentRaid ? (window.__game ? window.__game.combat : null) : null;
-    for (let i = 0; i < lairs.length; i++) {
-      const l = lairs[i];
-      const px = mx(l.x), py = my(l.y);
+    for (let i = 0; i < bossMarks.length; i++) {
+      const bm = bossMarks[i];
+      const l = bm.l;
+      const px = bm.px, py = bm.py;
       let alerted = false;
       if (!l.slain && combat && combat.enemies) {
         for (let j = 0; j < combat.enemies.length; j++) {
@@ -1250,7 +1355,6 @@
       drawBossMarker(ctx, px, py, bossR, {
         color: l.color, slain: !!l.slain, alerted: alerted, selected: selected,
       });
-      occupied.push({ x: px - bossR - 1.5, y: py - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
       specs.push({
         px: px, py: py, r: bossR,
         text: String(l.name || l.short || '').toUpperCase(),
@@ -1269,7 +1373,8 @@
       const active = !!(rz && rz.inside);
       const extDisc = active || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
       if (!extDisc) continue;
-      const px = mx(z.x), py = my(z.y);
+      const cm = clampMarker(mx(z.x), my(z.y), extR);
+      const px = cm.x, py = cm.y;
       const sealed = rz ? (rz.open === false) : (z.opensAfter !== undefined);
       const key = 'zone:' + regionId + ':' + z.id;
       const selected = selectedKey === key;
@@ -1308,7 +1413,8 @@
         const rz = findZoneById(guideRaid.zones, z.id);
         const disc = !!(rz && rz.inside) || (RS.SpawnUnlocks ? RS.SpawnUnlocks.isExtractionDiscovered(z.id, regionId) : true);
         if (disc) continue;
-        const px = mx(z.x), py = my(z.y);
+        const cm = clampMarker(mx(z.x), my(z.y), extR);
+        const px = cm.x, py = cm.y;
         const isNearest = nearestExt && nearestExt.z === z;
         if (isNearest) {
           const sealed = rz ? rz.open === false : (z.opensAfter > 0);
@@ -1339,17 +1445,16 @@
 
     // Drop-in spawn pins. In raid mode only unlocked spawns (plus the raid's
     // drop point) are shown; in select mode locked spawns show a lock pin.
-    const spawns = RS.SPAWN_POINTS || [];
-    const raidSpawnId = mapMode === 'raid' ? (world.spawnId || null) : null;
-    for (let i = 0; i < spawns.length; i++) {
-      const sp = spawns[i];
-      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
-      const cur = mapMode === 'raid' && sp.id === raidSpawnId;
-      if (mapMode === 'raid' && !unlocked && !cur) continue;
-      const px = mx(sp.x), py = my(sp.y);
+    // Positions and occupied rects were pre-reserved before the cartography
+    // banners so the pins never draw on top of a banner (e.g. FROST).
+    for (let i = 0; i < spawnMarks.length; i++) {
+      const sm = spawnMarks[i];
+      const sp = sm.sp;
+      const unlocked = sm.unlocked;
+      const cur = sm.cur;
+      const px = sm.px, py = sm.py;
       const sel = mapMode === 'select' && unlocked && sp.id === mapSpawnId;
       drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: cur, hot: sp.tier === 'hot', locked: !unlocked });
-      occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
       const isPick = sel || cur;
       if (unlocked || isPick) {
         specs.push({
@@ -1373,7 +1478,8 @@
       const p = places[i];
       if (p.kind === 'lair' || p.kind === 'extraction') continue;
       if (!RS.Save || !RS.Save.isDiscovered || !RS.Save.isDiscovered(p.key)) continue;
-      const px = mx(p.x), py = my(p.y);
+      const cm = clampMarker(mx(p.x), my(p.y), iconR);
+      const px = cm.x, py = cm.y;
       const selected = selectedKey === p.key;
       drawBadge(ctx, px, py, iconR, p.color, p.kind, {
         badgeLine: 1.8, glyphColor: '#fff6dc', selected: selected,
@@ -1389,10 +1495,16 @@
     // Loot container diamonds and Wilderness corner badges go under the name
     // pills so POI text always renders cleanly on top.
     if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
-      RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: mapRect });
+      ctx.save();
+      roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
+      ctx.clip();
+      RS.Wilderness.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: badgeRect });
+      ctx.restore();
     }
     if (RS.LootVis && RS.LootVis.drawAtlasContainers && world && world.w && mapMode !== 'select') {
-      RS.LootVis.drawAtlasContainers(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, { world: world, player: currentPlayer });
+      RS.LootVis.drawAtlasContainers(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, {
+        world: world, player: currentPlayer, occupied: occupied, labelRect: labelRect,
+      });
     }
 
     // Name pills: higher-priority markers (selected spawn, bosses, hot zones,
@@ -1400,7 +1512,7 @@
     specs.sort(function (a, b) { return (a.priority || 0) - (b.priority || 0); });
     for (let i = 0; i < specs.length; i++) {
       const sp = specs[i];
-      placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, mapRect, occupied, MAP_LABEL_CFG, sp.cur, sp.skipIfOverlap);
+      placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, labelRect, occupied, MAP_LABEL_CFG, sp.cur, sp.skipIfOverlap);
     }
 
     // Active raid objectives & world encounters on the atlas when in-raid.
@@ -1410,7 +1522,8 @@
       for (let i = 0; i < liveRaid.objectives.length; i++) {
         const obj = liveRaid.objectives[i];
         if (!obj || obj.done || typeof obj.targetX !== 'number') continue;
-        const ox = mx(obj.targetX), oy = my(obj.targetY);
+        const ocm = clampMarker(mx(obj.targetX), my(obj.targetY), iconR);
+        const ox = ocm.x, oy = ocm.y;
         ctx.save();
         ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
         ctx.beginPath(); ctx.arc(ox, oy, iconR * 1.45, 0, TAU); ctx.fill();
@@ -1422,14 +1535,15 @@
         ctx.moveTo(ox, oy - r); ctx.lineTo(ox + r, oy); ctx.lineTo(ox, oy + r); ctx.lineTo(ox - r, oy);
         ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
-        placeLabel(ctx, ox, oy, iconR, '★ ' + (obj.short || obj.title), '#ffe08a', fontPx, mapRect, occupied, MAP_LABEL_CFG, false, 40);
+        placeLabel(ctx, ox, oy, iconR, '★ ' + (obj.short || obj.title), '#ffe08a', fontPx, labelRect, occupied, MAP_LABEL_CFG, false, 40);
       }
     }
     if (liveRaid && liveRaid.encounters && liveRaid.encounters.length) {
       for (let i = 0; i < liveRaid.encounters.length; i++) {
         const enc = liveRaid.encounters[i];
         if (!enc || enc.done || typeof enc.x !== 'number') continue;
-        const ex = mx(enc.x), ey = my(enc.y);
+        const ecm = clampMarker(mx(enc.x), my(enc.y), iconR);
+        const ex = ecm.x, ey = ecm.y;
         const col = enc.kind === 'caravan' ? '#ffd166' : (enc.kind === 'shrine' ? '#c98aff' : '#ff7b54');
         ctx.save();
         ctx.fillStyle = col;
@@ -1443,22 +1557,22 @@
       RS.WorldWaterways.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
-      RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: mapRect, placeLabel: placeLabel });
-    }
-    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.drawMapOverlay && world && world.w) {
-      RS.WorldDungeonApproaches.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, world);
+      RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: labelRect, placeLabel: placeLabel });
     }
     if (RS.WorldRiskLayout && RS.WorldRiskLayout.drawMapOverlay && world && world.w) {
       RS.WorldRiskLayout.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w && !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapGravestone'))) {
-      RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: mapRect, placeLabel: placeLabel });
+      RS.Gravestone.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: labelRect, placeLabel: placeLabel });
     }
     if (RS.LootVis && RS.LootVis.setAtlasRect && world && world.w) {
       RS.LootVis.setAtlasRect(mapX, mapY, mapW, mapH, world);
     }
     if (RS.LootVis && RS.LootVis.drawMapOverlay && world && world.w) {
-      RS.LootVis.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { world: world, player: currentPlayer, skipContainers: mapMode !== 'select' });
+      RS.LootVis.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, {
+        world: world, player: currentPlayer, skipContainers: mapMode !== 'select',
+        occupied: occupied, labelRect: labelRect,
+      });
     }
     if (RS.RaidEvents && RS.RaidEvents.drawMapOverlay && world && world.w) {
       RS.RaidEvents.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
@@ -1563,6 +1677,25 @@
     const mx = function (x) { return mapX + x * s; };
     const my = function (y) { return mapY + y * s; };
     const mapRect = { x: mapX, y: mapY, w: mapW, h: mapH };
+    // Safe inner rect for the drop-map pills and biome banners so nothing sits
+    // on top of the golden preview frame.
+    const labelInset = Math.max(4, Math.min(10, Math.min(cssW, cssH) * 0.03));
+    const labelRect = {
+      x: mapX + labelInset,
+      y: mapY + labelInset,
+      w: Math.max(10, mapW - labelInset * 2),
+      h: Math.max(10, mapH - labelInset * 2),
+    };
+    const markerMargin = Math.max(3, Math.min(6, labelInset * 0.75));
+    function clampMarker(px, py, r) {
+      const m = r + markerMargin;
+      const x0 = mapRect.x + m, x1 = mapRect.x + mapRect.w - m;
+      const y0 = mapRect.y + m, y1 = mapRect.y + mapRect.h - m;
+      return {
+        x: U.clamp(px, Math.min(x0, x1), Math.max(x0, x1)),
+        y: U.clamp(py, Math.min(y0, y1), Math.max(y0, y1)),
+      };
+    }
 
     // Underlay: painted parchment cartography (or legacy atlasSheet fallback).
     const cartoDrop = RS.MapCartography && RS.MapCartography.getParchmentSheet
@@ -1649,18 +1782,30 @@
     const bossR = Math.max(4.8, Math.min(7.2, markerR * 0.64));
     const extR = Math.max(4.6, Math.min(6.6, markerR * 0.58));
     const hitSpecs = [];
-    if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
-      ctx.save();
-      roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
-      ctx.clip();
-      RS.MapCartography.drawAtlasCartographyOverlays(ctx, world, mx, my, mapRect, {
-        isFullMap: false, zoom: 1, occupied: occupied,
-      });
-      ctx.restore();
+
+    // Reserve the DOM "WORLD MAP" button overlay so biome banners and labels
+    // never sit underneath it.
+    const dropBtn = canvasEl.parentElement ? canvasEl.parentElement.querySelector('.select-drop-map-btn') : null;
+    if (dropBtn) {
+      const cr = canvasEl.getBoundingClientRect();
+      const br = dropBtn.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0 && br.width > 0 && br.height > 0) {
+        const sx = cssW / cr.width, sy = cssH / cr.height;
+        occupied.push({
+          x: (br.left - cr.left) * sx,
+          y: (br.top - cr.top) * sy,
+          w: br.width * sx,
+          h: br.height * sy,
+        });
+      }
     }
 
-    // Hot zone rings.
+    // Hot zone rings: background cartography clipped to the map frame so the
+    // rings never spill past the border and biome banners draw over them.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
+    ctx.save();
+    roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+    ctx.clip();
     for (let i = 0; i < dangerZones.length; i++) {
       const z = dangerZones[i];
       const tier = dz && dz.tierOf ? dz.tierOf(z) : null;
@@ -1670,12 +1815,30 @@
       drawHotZoneRing(ctx, px, py, r, { selected: false });
       occupied.push({ x: px - r * 0.35, y: py - r * 0.35, w: r * 0.7, h: r * 0.7 });
     }
+    ctx.restore();
+
+    if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
+      ctx.save();
+      roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
+      ctx.clip();
+      const cartoPlacer = RS.MapCartography.drawAtlasCartographyOverlays(ctx, world, mx, my, mapRect, {
+        isFullMap: false, zoom: 1, occupied: occupied, labelRect: labelRect,
+      });
+      if (cartoPlacer && cartoPlacer.occupied) {
+        for (let ci = occupied.length; ci < cartoPlacer.occupied.length; ci++) {
+          const cr = cartoPlacer.occupied[ci];
+          if (cr && cr.w > cr.h * 2.5) occupied.push(cr);
+        }
+      }
+      ctx.restore();
+    }
 
     // Boss lairs.
     const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
     for (let i = 0; i < lairs.length; i++) {
       const l = lairs[i];
-      const px = mx(l.x), py = my(l.y);
+      const cm = clampMarker(mx(l.x), my(l.y), bossR);
+      const px = cm.x, py = cm.y;
       drawBossMarker(ctx, px, py, bossR, { color: l.color, slain: !!l.slain, alerted: false });
       occupied.push({ x: px - bossR - 1.5, y: py - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
     }
@@ -1685,7 +1848,8 @@
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
       if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, dropRegId)) continue;
-      const px = mx(z.x), py = my(z.y);
+      const cm = clampMarker(mx(z.x), my(z.y), extR);
+      const px = cm.x, py = cm.y;
       drawExtractionMarker(ctx, px, py, extR, { sealed: z.opensAfter !== undefined, active: false });
       occupied.push({ x: px - extR - 1.5, y: py - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
     }
@@ -1701,7 +1865,8 @@
     for (let i = 0; i < spawns.length; i++) {
       const sp = spawns[i];
       const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
-      const px = mx(sp.x), py = my(sp.y);
+      const cm = clampMarker(mx(sp.x), my(sp.y), spawnR);
+      const px = cm.x, py = cm.y;
       const sel = unlocked && sp.id === opts.selectedId;
       drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: false, hot: sp.tier === 'hot', locked: !unlocked });
       occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
@@ -1718,8 +1883,8 @@
 
     if (selSpec) {
       placeLabel(ctx, selSpec.px, selSpec.py, selSpec.r, selSpec.text, selSpec.color, selSpec.font,
-        mapRect, occupied, {
-          labelPadX: 4, labelPadY: 2, labelGap: 3, pillR: 2.4,
+        labelRect, occupied, {
+          labelPadX: 4, labelPadY: 2, labelGap: 3, pillR: 2.4, far: true, farIfOverlap: true,
           pillBg: 'rgba(20,14,8,0.9)', pillStroke: 'rgba(255,209,102,0.65)', pillLine: 0.9,
         }, true, false);
     }

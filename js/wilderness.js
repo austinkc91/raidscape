@@ -920,29 +920,42 @@
 
     if (isFullMap) {
       // Compact corner badges stacked in the Wilderness' top-right corner so
-      // they never sit on top of POI labels inside the zone.
+      // they never sit on top of POI labels inside the zone. When the cover-fit
+      // crops the Wilderness top edge, clamp the stack into the visible map
+      // rect so the badges stay fully readable on short landscape phones.
       const occ = opts && opts.occupied;
       const clip = opts && opts.mapRect;
-      const right = Math.min(wx + ww - 6, clip ? clip.x + clip.w - 4 : Infinity);
-      function badge(text, top, fg, bg, bd) {
-        ctx.font = '700 8.5px Georgia, serif';
-        const tw = ctx.measureText(text).width;
-        const bw = tw + 10, bh = 13;
-        const bx = right - bw;
-        ctx.fillStyle = bg;
-        ctx.strokeStyle = bd;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(bx, top, bw, bh, 3); else ctx.rect(bx, top, bw, bh);
-        ctx.fill(); ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = fg;
-        ctx.fillText(text, bx + bw / 2, top + bh / 2 + 0.4);
-        if (occ) occ.push({ x: bx, y: top, w: bw, h: bh });
+      const visible = !clip || !(wx > clip.x + clip.w || wx + ww < clip.x || wy > clip.y + clip.h || wy + wh < clip.y);
+      if (visible) {
+        const right = Math.min(wx + ww - 6, clip ? clip.x + clip.w - 4 : Infinity);
+        const stackH = 16 + 13;
+        let top0 = wy + 6;
+        if (clip) {
+          const lo = clip.y + 4;
+          const hi = clip.y + clip.h - 4 - stackH;
+          top0 = Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), top0));
+        }
+        function badge(text, top, fg, bg, bd) {
+          ctx.font = '700 8.5px Georgia, serif';
+          const tw = ctx.measureText(text).width;
+          const bw = tw + 10, bh = 13;
+          let bx = right - bw;
+          if (clip) bx = Math.max(clip.x + 4, Math.min(bx, clip.x + clip.w - 4 - bw));
+          ctx.fillStyle = bg;
+          ctx.strokeStyle = bd;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(bx, top, bw, bh, 3); else ctx.rect(bx, top, bw, bh);
+          ctx.fill(); ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = fg;
+          ctx.fillText(text, bx + bw / 2, top + bh / 2 + 0.4);
+          if (occ) occ.push({ x: bx, y: top, w: bw, h: bh });
+        }
+        badge('☠ WILDY 1–50', top0, '#ffb0a4', 'rgba(40,8,10,0.86)', 'rgba(255,110,90,0.7)');
+        badge('⛔ L20 NO TP', top0 + 16, '#ffd9a0', 'rgba(38,22,6,0.86)', 'rgba(255,184,78,0.7)');
       }
-      badge('☠ WILDY 1–50', wy + 6, '#ffb0a4', 'rgba(40,8,10,0.86)', 'rgba(255,110,90,0.7)');
-      badge('⛔ L20 NO TP', wy + 22, '#ffd9a0', 'rgba(38,22,6,0.86)', 'rgba(255,184,78,0.7)');
       ctx.textBaseline = 'alphabetic';
     }
 
