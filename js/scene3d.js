@@ -14660,7 +14660,7 @@
     ].join('|');
   }
 
-  function tuneModelMaterial(mat) {
+  function tuneModelMaterial(mat, preserveRole) {
     if (!mat) return mat;
     if (!mat.isMeshStandardMaterial) return mat;
     // No environment map in the scene: metallic PBR surfaces go black, so
@@ -14672,6 +14672,9 @@
     if (mat.normalMap) mat.normalMap = tuneModelTexture(mat.normalMap, true);
     if (mat.roughnessMap) mat.roughnessMap = tuneModelTexture(mat.roughnessMap, true);
     if (mat.metalnessMap) mat.metalnessMap = tuneModelTexture(mat.metalnessMap, true);
+    // The hero reuses maps across skin, neutral clothing and separate gear slots.
+    // Keep their authored names so heroCloneMaterial can own each tint per rig.
+    if (preserveRole) return mat;
     const sig = modelMaterialSignature(mat);
     if (!sig) return mat;
     const cached = MODEL_MAT_CACHE[sig];
@@ -14897,11 +14900,13 @@
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
     let rigged = false;
+    const preserveRole = rec.id === HERO_MODEL_ID;
+    function tune(mat) { return tuneModelMaterial(mat, preserveRole); }
     scene.traverse(function (obj) {
       if (obj.isSkinnedMesh) rigged = true;
       if (obj.isMesh && obj.material) {
-        if (Array.isArray(obj.material)) obj.material = obj.material.map(tuneModelMaterial);
-        else obj.material = tuneModelMaterial(obj.material);
+        if (Array.isArray(obj.material)) obj.material = obj.material.map(tune);
+        else obj.material = tune(obj.material);
         obj.castShadow = true;
         obj.receiveShadow = true;
         if (obj.isSkinnedMesh) obj.frustumCulled = false;
