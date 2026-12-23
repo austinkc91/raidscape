@@ -144,8 +144,11 @@
   }
 
   function showToast(msg, col) {
-    if (RS.UI && RS.UI.toast) RS.UI.toast(msg, col || '#ffd166');
-    else if (RS.UI && RS.UI.banner) RS.UI.banner(msg);
+    if (RS.Collection && RS.Collection.showToast) {
+      RS.Collection.showToast('LOOT', String(msg || ''), col || '#ffd166');
+    } else if (RS.UI && RS.UI.showHint) {
+      RS.UI.showHint(String(msg || ''), 2);
+    }
   }
 
   function cycleRarityFilter() {

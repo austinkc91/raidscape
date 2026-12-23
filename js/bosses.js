@@ -262,6 +262,7 @@
     el.style.setProperty('--rw-col', state.whisper.color);
     el.classList.remove('hidden');
     el.classList.add('show');
+    if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
   }
 
   function hideWhisper() {
@@ -270,6 +271,7 @@
     if (!el) return;
     el.classList.remove('show');
     el.classList.add('hidden');
+    if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
   }
 
   // =========================================================================

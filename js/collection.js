@@ -715,6 +715,7 @@
   let hudDigBtn = null;
   let toastContainer = null;
   let lastRaidCtx = null;
+  let clueLayoutKey = '';
 
   function ensureToastContainer() {
     if (toastContainer && document.body.contains(toastContainer)) return toastContainer;
@@ -733,8 +734,12 @@
     el.style.setProperty('--tc', color || '#ffcf40');
     el.innerHTML = '<div class="rpt-kicker">' + kicker + '</div><div class="rpt-msg">' + message + '</div>';
     box.appendChild(el);
+    if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
     setTimeout(function () { el.classList.add('out'); }, 4200);
-    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 4700);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
+    }, 4700);
   }
 
   function ensureClueHud() {
@@ -868,6 +873,7 @@
     if (hudClueEl) {
       const info = getActiveClueStep();
       const inOverworld = !(ctx.world && ctx.world.isDungeon);
+      let layoutKey = '';
       if (!info || !inOverworld) {
         hudClueEl.classList.add('hidden');
       } else {
@@ -886,10 +892,16 @@
         const tierEl = hudClueEl.querySelector('#hct-tier');
         const distEl = hudClueEl.querySelector('#hct-dist');
         const ridEl = hudClueEl.querySelector('#hct-riddle');
-        if (tierEl) tierEl.textContent = meta.name.toUpperCase() + ' CLUE · ' + ((info.clue.step || 0) + 1) + '/' + info.clue.steps.length;
+        const tierTxt = meta.name.toUpperCase() + ' CLUE · ' + ((info.clue.step || 0) + 1) + '/' + info.clue.steps.length;
+        if (tierEl) tierEl.textContent = tierTxt;
         if (distEl) distEl.textContent = near ? 'RIGHT HERE!' : (distM + 'm ' + dirs[dirIdx]);
         if (ridEl) ridEl.textContent = st.riddle;
         if (hudDigBtn) hudDigBtn.classList.toggle('hidden', !near);
+        layoutKey = tierTxt + '|' + st.riddle + '|' + (near ? '1' : '0');
+      }
+      if (layoutKey !== clueLayoutKey) {
+        clueLayoutKey = layoutKey;
+        if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
       }
     }
   }
