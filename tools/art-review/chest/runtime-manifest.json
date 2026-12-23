@@ -1,0 +1,40 @@
+[
+  {
+    "path": "assets/models/props/chest.glb",
+    "standalone_bytes": 247028,
+    "runtime_bytes": 166012,
+    "sha256": "c8a73a2a103b93a1860afd078d5a53387de9700eb872d240e7ccc98509f5912a"
+  },
+  {
+    "path": "assets/models/props/chest_lid.glb",
+    "standalone_bytes": 168060,
+    "runtime_bytes": 87048,
+    "sha256": "e931b88a35aa16e2e6e4a1b3508b701abf1e333bdb87ebc7eddfc2682b3e97ed"
+  },
+  {
+    "path": "assets/models/buildings/ruin_arch.glb",
+    "standalone_bytes": 254376,
+    "runtime_bytes": 176076,
+    "sha256": "be4a2c70ee5aedf9391812e4e56ac6889a5110e1daacad9d4eff4b6d0a511fac"
+  },
+  {
+    "path": "assets/models/props/rs_chest_mr.jpg",
+    "bytes": 790,
+    "sha256": "f1f635d5ab3d2412fbc94749fcee688cf52e09d96aeb9a2e2d309ae81ced8704"
+  },
+  {
+    "path": "assets/models/props/rs_chest_atlas.jpg",
+    "bytes": 80104,
+    "sha256": "77f1af5a79975b79b0a7111624eb76c345891c862ef3d6e510a2b31cd5db094e"
+  },
+  {
+    "path": "assets/models/buildings/rs_ruin_atlas.jpg",
+    "bytes": 77406,
+    "sha256": "0516f4fe2129f905b15e420b9dd3835b0784ad11da7d93366d01f14630995d2a"
+  },
+  {
+    "path": "assets/models/buildings/rs_ruin_mr.jpg",
+    "bytes": 782,
+    "sha256": "1bf6f50ec43ac676627326d7208999d0091a4ce963c82b7b160d3d998893d2f8"
+  }
+]

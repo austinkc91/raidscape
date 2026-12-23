@@ -1,0 +1,101 @@
+[
+  {
+    "path": "props/chest.glb",
+    "bounds_min": [
+      -35.5,
+      -30.274150848388672,
+      0.5
+    ],
+    "bounds_max": [
+      35.5,
+      28.091379165649414,
+      46.5
+    ],
+    "triangles": 2108,
+    "images": [
+      [
+        "chest_atlas",
+        [
+          768,
+          768
+        ],
+        true
+      ],
+      [
+        "chest_mr",
+        [
+          64,
+          64
+        ],
+        true
+      ]
+    ],
+    "ok": true
+  },
+  {
+    "path": "props/chest_lid.glb",
+    "bounds_min": [
+      -33.5,
+      -50.04999923706055,
+      -2.950000047683716
+    ],
+    "bounds_max": [
+      33.5,
+      2.5,
+      21.999000549316406
+    ],
+    "triangles": 1312,
+    "images": [
+      [
+        "chest_atlas",
+        [
+          768,
+          768
+        ],
+        true
+      ],
+      [
+        "chest_mr",
+        [
+          64,
+          64
+        ],
+        true
+      ]
+    ],
+    "ok": true
+  },
+  {
+    "path": "buildings/ruin_arch.glb",
+    "bounds_min": [
+      -130.96051025390625,
+      -51.95005798339844,
+      -0.8605169653892517
+    ],
+    "bounds_max": [
+      139.47171020507812,
+      44.994564056396484,
+      266.0
+    ],
+    "triangles": 2736,
+    "images": [
+      [
+        "ruin_atlas",
+        [
+          768,
+          768
+        ],
+        true
+      ],
+      [
+        "ruin_mr",
+        [
+          64,
+          64
+        ],
+        true
+      ]
+    ],
+    "ok": true
+  }
+]

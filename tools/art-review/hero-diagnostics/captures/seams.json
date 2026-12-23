@@ -1,0 +1,173 @@
+{
+  "base": {
+    "sha256": "7e84174ebbf20282b262370f3a6beca1977765ef8c5b3029618654f0af92c31e",
+    "report": {
+      "Plate": {
+        "bootOpenEdges": 64,
+        "legOpenEdges": 64,
+        "sharedVertexCount": 0,
+        "sharedOpenEdges": 0,
+        "sharedOpenVertices": 0,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": null,
+        "sharedOpenYMax": null,
+        "sample": []
+      },
+      "Leather": {
+        "bootOpenEdges": 120,
+        "legOpenEdges": 64,
+        "sharedVertexCount": 0,
+        "sharedOpenEdges": 0,
+        "sharedOpenVertices": 0,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": null,
+        "sharedOpenYMax": null,
+        "sample": []
+      },
+      "Robe": {
+        "bootOpenEdges": 120,
+        "legOpenEdges": 80,
+        "sharedVertexCount": 0,
+        "sharedOpenEdges": 0,
+        "sharedOpenVertices": 0,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": null,
+        "sharedOpenYMax": null,
+        "sample": []
+      },
+      "RobeWithPlate": {
+        "bootOpenEdges": 120,
+        "legOpenEdges": 64,
+        "sharedVertexCount": 0,
+        "sharedOpenEdges": 0,
+        "sharedOpenVertices": 0,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": null,
+        "sharedOpenYMax": null,
+        "sample": []
+      }
+    }
+  },
+  "old": {
+    "sha256": "3da49355deef1568c6191c6a7cd467282bff9dcb934ab6262627893ae724e121",
+    "report": {
+      "Plate": {
+        "bootOpenEdges": 2509,
+        "legOpenEdges": 2374,
+        "sharedVertexCount": 87,
+        "sharedOpenEdges": 73,
+        "sharedOpenVertices": 87,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": 31.75058937072754,
+        "sharedOpenYMax": 38.08052444458008,
+        "sample": [
+          "-1.8077354431152344,34.78895950317383,-17.014055252075195|-2.339712619781494,35.32689666748047,-16.998886108398438",
+          "1.4717118740081787,34.78294372558594,-15.45105266571045|1.8447513580322266,34.00535202026367,-15.134137153625488",
+          "-1.8077354431152344,34.78895950317383,-17.014055252075195|1.4717118740081787,34.78294372558594,-15.45105266571045"
+        ]
+      },
+      "Leather": {
+        "bootOpenEdges": 2986,
+        "legOpenEdges": 4355,
+        "sharedVertexCount": 95,
+        "sharedOpenEdges": 84,
+        "sharedOpenVertices": 95,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": 33.634765625,
+        "sharedOpenYMax": 39.04202651977539,
+        "sample": [
+          "-10.194869041442871,37.685943603515625,16.681716918945312|-8.737032890319824,36.09295654296875,17.09784507751465",
+          "-6.801362991333008,35.74676513671875,17.5316104888916|-8.737032890319824,36.09295654296875,17.09784507751465",
+          "-10.194869041442871,37.685943603515625,16.681716918945312|-12.602686882019043,33.9874382019043,14.558154106140137"
+        ]
+      },
+      "Robe": {
+        "bootOpenEdges": 4631,
+        "legOpenEdges": 2394,
+        "sharedVertexCount": 284,
+        "sharedOpenEdges": 187,
+        "sharedOpenVertices": 263,
+        "sharedOpenVerticesOutsideZ20": 128,
+        "sharedOpenYMin": 24.982952117919922,
+        "sharedOpenYMax": 48.71366500854492,
+        "sample": [
+          "-14.480932235717773,35.66910934448242,34.07182312011719|-14.700751304626465,33.54454803466797,34.70250701904297",
+          "-15.07308292388916,34.75110626220703,34.561317443847656|-18.116222381591797,35.226951599121094,34.092002868652344",
+          "-13.376914024353027,35.900333404541016,33.215065002441406|-14.700751304626465,33.54454803466797,34.70250701904297"
+        ]
+      },
+      "RobeWithPlate": {
+        "bootOpenEdges": 4631,
+        "legOpenEdges": 2374,
+        "sharedVertexCount": 0,
+        "sharedOpenEdges": 0,
+        "sharedOpenVertices": 0,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": null,
+        "sharedOpenYMax": null,
+        "sample": []
+      }
+    }
+  },
+  "fixed": {
+    "sha256": "3da49355deef1568c6191c6a7cd467282bff9dcb934ab6262627893ae724e121",
+    "report": {
+      "Plate": {
+        "bootOpenEdges": 2509,
+        "legOpenEdges": 2374,
+        "sharedVertexCount": 87,
+        "sharedOpenEdges": 73,
+        "sharedOpenVertices": 87,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": 31.75058937072754,
+        "sharedOpenYMax": 38.08052444458008,
+        "sample": [
+          "-1.8077354431152344,34.78895950317383,-17.014055252075195|-2.339712619781494,35.32689666748047,-16.998886108398438",
+          "1.4717118740081787,34.78294372558594,-15.45105266571045|1.8447513580322266,34.00535202026367,-15.134137153625488",
+          "-1.8077354431152344,34.78895950317383,-17.014055252075195|1.4717118740081787,34.78294372558594,-15.45105266571045"
+        ]
+      },
+      "Leather": {
+        "bootOpenEdges": 2986,
+        "legOpenEdges": 4355,
+        "sharedVertexCount": 95,
+        "sharedOpenEdges": 84,
+        "sharedOpenVertices": 95,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": 33.634765625,
+        "sharedOpenYMax": 39.04202651977539,
+        "sample": [
+          "-10.194869041442871,37.685943603515625,16.681716918945312|-8.737032890319824,36.09295654296875,17.09784507751465",
+          "-6.801362991333008,35.74676513671875,17.5316104888916|-8.737032890319824,36.09295654296875,17.09784507751465",
+          "-10.194869041442871,37.685943603515625,16.681716918945312|-12.602686882019043,33.9874382019043,14.558154106140137"
+        ]
+      },
+      "Robe": {
+        "bootOpenEdges": 4631,
+        "legOpenEdges": 2394,
+        "sharedVertexCount": 284,
+        "sharedOpenEdges": 187,
+        "sharedOpenVertices": 263,
+        "sharedOpenVerticesOutsideZ20": 128,
+        "sharedOpenYMin": 24.982952117919922,
+        "sharedOpenYMax": 48.71366500854492,
+        "sample": [
+          "-14.480932235717773,35.66910934448242,34.07182312011719|-14.700751304626465,33.54454803466797,34.70250701904297",
+          "-15.07308292388916,34.75110626220703,34.561317443847656|-18.116222381591797,35.226951599121094,34.092002868652344",
+          "-13.376914024353027,35.900333404541016,33.215065002441406|-14.700751304626465,33.54454803466797,34.70250701904297"
+        ]
+      },
+      "RobeWithPlate": {
+        "bootOpenEdges": 4631,
+        "legOpenEdges": 2374,
+        "sharedVertexCount": 0,
+        "sharedOpenEdges": 0,
+        "sharedOpenVertices": 0,
+        "sharedOpenVerticesOutsideZ20": 0,
+        "sharedOpenYMin": null,
+        "sharedOpenYMax": null,
+        "sample": []
+      }
+    }
+  }
+}

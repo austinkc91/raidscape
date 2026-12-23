@@ -1,0 +1,1063 @@
+{
+ "ok": true,
+ "tool": "rs_glb_contract_validate",
+ "version": 1,
+ "policy": "auto",
+ "models": [
+  {
+   "old": "base/mob_bandit.glb",
+   "new": "mob-check/mob_bandit.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4849, verts +4320 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 263300,
+    "triangles": 4849,
+    "vertices": 4320,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11801
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 1461,
+    "vertices": 767,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.5267,
+      0.0,
+      -0.3426
+     ],
+     "max": [
+      0.8742,
+      1.7995,
+      0.342
+     ],
+     "size": [
+      1.4009,
+      1.7995,
+      0.6846
+     ],
+     "center": [
+      0.1737,
+      0.8997,
+      -0.0003
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 6310,
+    "vertices": 5087,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.5267,
+      0.0,
+      -0.3426
+     ],
+     "max": [
+      0.8742,
+      1.7995,
+      0.342
+     ],
+     "size": [
+      1.4009,
+      1.7995,
+      0.6846
+     ],
+     "center": [
+      0.1737,
+      0.8997,
+      -0.0003
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 148872,
+   "new_file_bytes": 412172
+  },
+  {
+   "old": "base/mob_dark_knight.glb",
+   "new": "mob-check/mob_dark_knight.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +3829, verts +5907 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 338304,
+    "triangles": 3829,
+    "vertices": 5907,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11794
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 2055,
+    "vertices": 1105,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.7347,
+      0.0,
+      -0.4875
+     ],
+     "max": [
+      1.2534,
+      2.2896,
+      0.4838
+     ],
+     "size": [
+      1.9882,
+      2.2896,
+      0.9712
+     ],
+     "center": [
+      0.2594,
+      1.1448,
+      -0.0019
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 5884,
+    "vertices": 7012,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.7347,
+      0.0,
+      -0.4875
+     ],
+     "max": [
+      1.2534,
+      2.2896,
+      0.4838
+     ],
+     "size": [
+      1.9882,
+      2.2896,
+      0.9712
+     ],
+     "center": [
+      0.2594,
+      1.1448,
+      -0.0019
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 173152,
+   "new_file_bytes": 511456
+  },
+  {
+   "old": "base/mob_frost_giant.glb",
+   "new": "mob-check/mob_frost_giant.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4979, verts +4723 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 282308,
+    "triangles": 4979,
+    "vertices": 4723,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11524
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 2575,
+    "vertices": 1342,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.3032,
+      0.0,
+      -0.6638
+     ],
+     "max": [
+      0.9669,
+      3.1086,
+      0.69
+     ],
+     "size": [
+      1.2701,
+      3.1086,
+      1.3538
+     ],
+     "center": [
+      0.3318,
+      1.5543,
+      0.0131
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 7554,
+    "vertices": 6065,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.3032,
+      0.0,
+      -0.6638
+     ],
+     "max": [
+      0.9669,
+      3.1086,
+      0.69
+     ],
+     "size": [
+      1.2701,
+      3.1086,
+      1.3538
+     ],
+     "center": [
+      0.3318,
+      1.5543,
+      0.0131
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 188384,
+   "new_file_bytes": 470692
+  },
+  {
+   "old": "base/mob_goblin.glb",
+   "new": "mob-check/mob_goblin.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4400, verts +4193 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 250252,
+    "triangles": 4400,
+    "vertices": 4193,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11511
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 3004,
+    "vertices": 1581,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.1268,
+      0.0,
+      -0.3433
+     ],
+     "max": [
+      0.7935,
+      1.353,
+      0.3434
+     ],
+     "size": [
+      0.9203,
+      1.353,
+      0.6867
+     ],
+     "center": [
+      0.3334,
+      0.6765,
+      0.0001
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 7404,
+    "vertices": 5774,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.1268,
+      0.0,
+      -0.3433
+     ],
+     "max": [
+      0.7935,
+      1.353,
+      0.3434
+     ],
+     "size": [
+      0.9203,
+      1.353,
+      0.6867
+     ],
+     "center": [
+      0.3334,
+      0.6765,
+      0.0001
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 203544,
+   "new_file_bytes": 453796
+  },
+  {
+   "old": "base/mob_skeleton.glb",
+   "new": "mob-check/mob_skeleton.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4234, verts +4764 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 279868,
+    "triangles": 4234,
+    "vertices": 4764,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11525
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 2524,
+    "vertices": 1365,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.14,
+      0.0,
+      -0.3947
+     ],
+     "max": [
+      0.8989,
+      1.7211,
+      0.3336
+     ],
+     "size": [
+      1.0389,
+      1.7211,
+      0.7283
+     ],
+     "center": [
+      0.3795,
+      0.8605,
+      -0.0306
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 6758,
+    "vertices": 6129,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.14,
+      0.0,
+      -0.3947
+     ],
+     "max": [
+      0.8989,
+      1.7211,
+      0.3336
+     ],
+     "size": [
+      1.0389,
+      1.7211,
+      0.7283
+     ],
+     "center": [
+      0.3795,
+      0.8605,
+      -0.0306
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 189080,
+   "new_file_bytes": 468948
+  },
+  {
+   "old": "base/mob_troll.glb",
+   "new": "mob-check/mob_troll.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4183, verts +3681 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 222840,
+    "triangles": 4183,
+    "vertices": 3681,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11479
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 2799,
+    "vertices": 1448,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.3041,
+      0.0,
+      -0.6672
+     ],
+     "max": [
+      1.1948,
+      2.36,
+      0.7045
+     ],
+     "size": [
+      1.4988,
+      2.36,
+      1.3717
+     ],
+     "center": [
+      0.4454,
+      1.18,
+      0.0187
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 6982,
+    "vertices": 5129,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.3041,
+      0.0,
+      -0.6672
+     ],
+     "max": [
+      1.1948,
+      2.36,
+      0.7045
+     ],
+     "size": [
+      1.4988,
+      2.36,
+      1.3717
+     ],
+     "center": [
+      0.4454,
+      1.18,
+      0.0187
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "Spine",
+     "Chest",
+     "Neck",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR",
+     "ThighL",
+     "ShinL",
+     "ThighR",
+     "ShinR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 195472,
+   "new_file_bytes": 418312
+  },
+  {
+   "old": "base/mob_wolf.glb",
+   "new": "mob-check/mob_wolf.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4722, verts +2593 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 171452,
+    "triangles": 4722,
+    "vertices": 2593,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11575
+   },
+   "old_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 1890,
+    "vertices": 1013,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -1.1519,
+      0.0,
+      -0.261
+     ],
+     "max": [
+      1.082,
+      1.2167,
+      0.261
+     ],
+     "size": [
+      2.2339,
+      1.2167,
+      0.522
+     ],
+     "center": [
+      -0.0349,
+      0.6084,
+      0.0
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "BackL",
+     "BackPawL",
+     "BackR",
+     "BackPawR",
+     "Spine",
+     "Chest",
+     "FrontL",
+     "FrontPawL",
+     "FrontR",
+     "FrontPawR",
+     "Neck",
+     "Head",
+     "Tail1",
+     "Tail2"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 18,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 6612,
+    "vertices": 3606,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -1.1519,
+      0.0,
+      -0.261
+     ],
+     "max": [
+      1.082,
+      1.2167,
+      0.261
+     ],
+     "size": [
+      2.2339,
+      1.2167,
+      0.522
+     ],
+     "center": [
+      -0.0349,
+      0.6084,
+      -0.0
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "BackL",
+     "BackPawL",
+     "BackR",
+     "BackPawR",
+     "Spine",
+     "Chest",
+     "FrontL",
+     "FrontPawL",
+     "FrontR",
+     "FrontPawR",
+     "Neck",
+     "Head",
+     "Tail1",
+     "Tail2"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 150480,
+   "new_file_bytes": 321932
+  },
+  {
+   "old": "base/mob_wraith.glb",
+   "new": "mob-check/mob_wraith.glb",
+   "policy": "animated",
+   "errors": [],
+   "warnings": [
+    "texture count changed 0 -> 1",
+    "animated replacement changed topology: tris +4046, verts +4340 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+   ],
+   "deltas": {
+    "file_bytes": 258632,
+    "triangles": 4046,
+    "vertices": 4340,
+    "materials": 0,
+    "meshes": 0,
+    "nodes": 0,
+    "images": 1,
+    "texture_bytes": 11552
+   },
+   "old_stats": {
+    "nodes": 16,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 1750,
+    "vertices": 918,
+    "textures": 0,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.4368,
+      0.0,
+      -0.4116
+     ],
+     "max": [
+      1.1909,
+      1.9431,
+      0.4116
+     ],
+     "size": [
+      1.6277,
+      1.9431,
+      0.8231
+     ],
+     "center": [
+      0.377,
+      0.9716,
+      0.0
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "CloakBack",
+     "CloakL",
+     "CloakR",
+     "Spine",
+     "Chest",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "new_stats": {
+    "nodes": 16,
+    "meshes": 1,
+    "materials": 2,
+    "triangles": 5796,
+    "vertices": 5258,
+    "textures": 1,
+    "animations": 8,
+    "skins": 1,
+    "bounds": {
+     "min": [
+      -0.4368,
+      0.0,
+      -0.4116
+     ],
+     "max": [
+      1.1909,
+      1.9431,
+      0.4116
+     ],
+     "size": [
+      1.6277,
+      1.9431,
+      0.8231
+     ],
+     "center": [
+      0.377,
+      0.9716,
+      0.0
+     ]
+    },
+    "joints": [
+     "Root",
+     "Pelvis",
+     "CloakBack",
+     "CloakL",
+     "CloakR",
+     "Spine",
+     "Chest",
+     "Head",
+     "ShoulderL",
+     "UpperArmL",
+     "ForearmL",
+     "ShoulderR",
+     "UpperArmR",
+     "ForearmR"
+    ],
+    "materialNames": [
+     "EnemyBody",
+     "EnemyTrim"
+    ]
+   },
+   "old_file_bytes": 139384,
+   "new_file_bytes": 398016
+  }
+ ],
+ "errors": [],
+ "warnings": [
+  "mob_bandit.glb: texture count changed 0 -> 1",
+  "mob_bandit.glb: animated replacement changed topology: tris +4849, verts +4320 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_dark_knight.glb: texture count changed 0 -> 1",
+  "mob_dark_knight.glb: animated replacement changed topology: tris +3829, verts +5907 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_frost_giant.glb: texture count changed 0 -> 1",
+  "mob_frost_giant.glb: animated replacement changed topology: tris +4979, verts +4723 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_goblin.glb: texture count changed 0 -> 1",
+  "mob_goblin.glb: animated replacement changed topology: tris +4400, verts +4193 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_skeleton.glb: texture count changed 0 -> 1",
+  "mob_skeleton.glb: animated replacement changed topology: tris +4234, verts +4764 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_troll.glb: texture count changed 0 -> 1",
+  "mob_troll.glb: animated replacement changed topology: tris +4183, verts +3681 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_wolf.glb: texture count changed 0 -> 1",
+  "mob_wolf.glb: animated replacement changed topology: tris +4722, verts +2593 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)",
+  "mob_wraith.glb: texture count changed 0 -> 1",
+  "mob_wraith.glb: animated replacement changed topology: tris +4046, verts +4340 (authorized animated redesign opt-in; rig/node/material-name and animation contract still enforced)"
+ ]
+}

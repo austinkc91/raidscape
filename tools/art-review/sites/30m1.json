@@ -1,0 +1,31 @@
+{
+  "branch": "codex/cliff-section",
+  "head": "233be50ae972275c937e9c5e1e09d5c2f4c723d7",
+  "base": "09f7727065c25093682d327d2881f5942d9c3412",
+  "source": "6aa89f9d55d01ad891ac1cc60b600354e584ad76",
+  "files": {
+    "assets/models/mountains/cliff_wall.glb": {
+      "sha256": "4ece70d28c8a3455d6c7142d7a888b0b82822b5e8955b16fc825092e8bfdffa6",
+      "bytes": 171128
+    },
+    "assets/models/mountains/mountain_atlas.png": {
+      "sha256": "dd1b907d88cd69b2a0732a20b1b73e65427dd6ae3c74299f1848d850cf07fab7",
+      "bytes": 1365833
+    },
+    "assets/models/mountains/mountain_normal.png": {
+      "sha256": "f70df5d3c65d250dbd33a32c29c3be1944a5d59131513f95dcf5383660ef68bf",
+      "bytes": 1344190
+    }
+  },
+  "dependencies": {
+    "assets/models/mountains/mountain_atlas.png": "dd1b907d88cd69b2a0732a20b1b73e65427dd6ae3c74299f1848d850cf07fab7",
+    "assets/models/mountains/mountain_normal.png": "f70df5d3c65d250dbd33a32c29c3be1944a5d59131513f95dcf5383660ef68bf"
+  },
+  "models": {
+    "assets/models/mountains/cliff_wall.glb": {
+      "original": 3352,
+      "candidate": 3352,
+      "nodesUnchanged": true
+    }
+  }
+}

@@ -1,0 +1,2663 @@
+{
+  "offline": true,
+  "caches": [
+    "raidscape-v36"
+  ],
+  "results": {
+    "index.html": {
+      "status": 200,
+      "cached": true,
+      "hash": "6df0dfedc05a89b36c7ea48a30a0c50e5f5886204c31346ac57740611934bd58"
+    },
+    "manifest.webmanifest": {
+      "status": 200,
+      "cached": true,
+      "hash": "5c98053ef584143027145f6fe972deae3aedd4ea2ce38b928eaaf11157c0115b"
+    },
+    "css/style.css": {
+      "status": 200,
+      "cached": true,
+      "hash": "bf2f9f3bad30c8290b3f2c8d24b75f0dce89282daa653cd0d415752ec8d7129b"
+    },
+    "icons/icon.svg": {
+      "status": 200,
+      "cached": true,
+      "hash": "34a9738e32fa0fbdf96674050b4db6c58a6e3dbebff5d9cc046f6e79a6a6d181"
+    },
+    "icons/icon-180.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "02c5efebd0a2e6227d3e61e7eb661b76c9f89a2840b69eb3a1790e6827c1c1a8"
+    },
+    "icons/icon-192.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a5229357af86af549d8a6841f2320e1da13ebc49f31da45b4308c47edc01af06"
+    },
+    "icons/icon-512.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7fe5a4da81f31c10d09b9e95d06bb50a0cf8299824d9af66e2c9a16f35adc28e"
+    },
+    "icons/icon-maskable-512.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "624dfe465a9ae56ed729d39af5cfa61649827895120ed781e4b255a27b24561b"
+    },
+    "vendor/three.min.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "8a5f7249903b54d30f79f708699d2fed2d6a1d0741a4cd41377d1f01bb5a2271"
+    },
+    "vendor/GLTFLoader.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "d359737538fb71254be024322e4f5a204d8e7f82533c864f138cf1738f53a44c"
+    },
+    "vendor/SkeletonUtils.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "ad7bb944bc55c5f8e639e44829a1bbc4f5f98649d684a63b90ec4d5561173329"
+    },
+    "assets/models/nature/tree_pine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "461396d4fa64eb41282482651ef2bc0eb93c2afc72874c909da3d07ab7a30993"
+    },
+    "assets/models/nature/tree_pine2.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2e07fd295e3a1ef10d2ec082c734986823cd39d206088be6c8c5dea49f71036d"
+    },
+    "assets/models/nature/tree_oak.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "71291f4df894e8c8d4ca280e606c4c1fd25101e218abff15ef84b1a65be347ed"
+    },
+    "assets/models/nature/tree_willow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "16ec5fcfc6b7c8bcf912b0c2cb783072db6752814f8ec241240803dd4d740b3e"
+    },
+    "assets/models/nature/tree_yew.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "aecf46ee7d746e848b55ae5105128ce916a4e8bf7b4d0954a9f921c1ebb12ea9"
+    },
+    "assets/models/nature/tree_magic.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "df8d40d4b1b624b37e82098fd65cf36007414449a9e98e0df15e41a2748b958f"
+    },
+    "assets/models/nature/ore_iron.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4463be42ff1980e1ae647ea995e32e55fc583df2da194e41775ad885f44cd547"
+    },
+    "assets/models/nature/ore_mithril.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "dea857cc758f7f7a70f431a23aee157011bbab2013e9406624954474428a798f"
+    },
+    "assets/models/nature/ore_runite.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9d5c06127bca6d094bd1c7aa5376b7b1c177a3a53317539427f5c7d1639c50b0"
+    },
+    "assets/models/nature/herb_patch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2d6e26349546ff2cbc824b633f5233e74ac117f3d9bf5a28919996c32f4e8914"
+    },
+    "assets/models/nature/fishing_spot.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4d77e822166133dd9294c76cb2cc62bd34010ab34f0bf1c25c384c0a21e8d355"
+    },
+    "assets/models/nature/tree_dead.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "53e60422c0aad873f388ef43ac9e538c9db064961b36fda087c22af5c4a5ac8d"
+    },
+    "assets/models/nature/fishing_pier.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d172d167684d1fd5ab63b79735f3f7079e17e9c0c69b6d6d6ee913fb19ecdc74"
+    },
+    "assets/models/nature/tree_dead_giant.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a08404fd5047713fa56508a8fddfd517d801c86982c2040e8d6243de38879194"
+    },
+    "assets/models/nature/boulder.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5df2d930eb8facbc42713aa5ae7c0ce12a45466668fa47ca72ce48dd301d756d"
+    },
+    "assets/models/nature/rock_small.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5d47c753e02abb0564db1443445c118da9f8b8ec2462eff209c2b5eccb839c01"
+    },
+    "assets/models/nature/shore_rock.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "11ec2a235d418d37cf975e0a4da297d98ce21886ab8878876907eb1978301e89"
+    },
+    "assets/models/nature/cliff_outcrop.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c58d1eb0cdb9f21ecec0fb826a342d51083294044410917734c85d7e5416a3cf"
+    },
+    "assets/models/nature/fallen_log.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0e2d9afa11897ec8912cb168dafbb57d7776a0cb0684ceff09572ac8a3a9af49"
+    },
+    "assets/models/nature/bush.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "66be59cfeec669a5e5c2462eb525ecea707d4d3580ab36705039a209568ee5a6"
+    },
+    "assets/models/nature/flower_bush.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "699c051f3cd3d73592542a696f2b7090955533a235960a3ecb2e94790e582d40"
+    },
+    "assets/models/nature/flower_patch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ee32ae16d001c34dc79f0981b09fb0cfec689fb049261738a8d5631aafdda5f1"
+    },
+    "assets/models/nature/flower_sprig.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e165a399bbd8c0a53e4438e497a59c4e1a851f1f8c4db078f00fefde66194f26"
+    },
+    "assets/models/nature/fern.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d40d17af5fe04b16e3a757e9349adb34966c7a577525d3fe83027f1d696bbe70"
+    },
+    "assets/models/nature/mushroom.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0dd895e90d1d4c71555c14aa8612eddfc8dc22cce5772ceef9ab38483fc62bf3"
+    },
+    "assets/models/nature/reed.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e945c788373a2a18755a8bd1353e0a31ea0c30ef662c6332065daf949c8b5f75"
+    },
+    "assets/models/nature/grass_tuft.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "00fa61b3e484691cba8f10ad028e2a4ebaca7d1745f52d0f15f2017a3a975fc4"
+    },
+    "assets/models/nature/grass_clump.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b716b69a004704c9a99ea5ecd53931b8fce5dd5d610eca5455713ac0d442e08b"
+    },
+    "assets/models/nature/nature_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87"
+    },
+    "assets/models/nature/nature_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+    },
+    "assets/models/buildings/buildings_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "3bcec2f38ff432a600fd74046a3fb8075dea7de6f2ff53bdc9ad1235aa3d0b1e"
+    },
+    "assets/models/buildings/buildings_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "56ab53f120d8a1bff51bcfaf20b3d5be1a9b4f7ecdaace2e8602c7932aed271c"
+    },
+    "assets/models/buildings/cottage_thatch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a7b1dfe6a49769fb8de9bdd1dde8d46224923976a64b9e3a317e5c36387ba073"
+    },
+    "assets/models/buildings/cottage_slate.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "85f753481ed0187b59d0d969ff703e0a8f3a75821cf1fe56ccd8f437b33456ee"
+    },
+    "assets/models/buildings/cottage_red.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2acc4d4376297a6bff574dddbcbeb2dec40fefd69e60d5d238d4172012007e2a"
+    },
+    "assets/models/buildings/cottage_ruined.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "16a929818235f2c8834de7f770a69661fbf184413d396ccbd07d1e87bc7564c5"
+    },
+    "assets/models/buildings/tavern_saw.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ed408b1b0e7c7d82467df1d4328f586beed8e5a28eec1977857f3da08527a9a5"
+    },
+    "assets/models/buildings/tavern_fish.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "068a00726d33ba7c1645a32a1e8a551ab4053fbc029cbc4dd77a40418852ec74"
+    },
+    "assets/models/buildings/smithy.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "58fee8a3c0136376fc9b9307ddba3b2ae588be32234b19775f049e0d53fc7382"
+    },
+    "assets/models/buildings/guardhouse.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "89fd194d21a871a8c15152aff00f29187552ef464e7c0cde4a7147952d55012a"
+    },
+    "assets/models/buildings/chapel.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d9b3283fef91298c2faede05fa12cf8fce10a1cab4ba3e77858b12846d4d9562"
+    },
+    "assets/models/buildings/stall_produce.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9da30b733b8ab6a13ce22a43551d250d6e365df436fc658d42aaafda8628002b"
+    },
+    "assets/models/buildings/stall_fish.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d44ea6a79163e4aaeccebfa78f33922bc287d10bc371f992f1f93aa55f81eb84"
+    },
+    "assets/models/buildings/stall_cloth.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e27c290f2ad4a0f0c16d91205201fc83c8a5606f237c1ebdcf65beb1e4e1de2b"
+    },
+    "assets/models/buildings/stall_goods.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "bdae995bce70a8aadd98d4333162612b8658788a4d286f4a75311baef16a71ab"
+    },
+    "assets/models/buildings/town_well.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8788efa2c6033f265be6746c097aeb1655c8fc704922b1fcfead9e6cb36b943a"
+    },
+    "assets/models/buildings/town_fountain.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8c6d350f262edfa2af41b08b6a8ca18a3f28e22e2e2cdf8e384f4100ff5945cd"
+    },
+    "assets/models/buildings/lamppost.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a70f3cd5428f807a14a9fecf6dcfc0a4144808dc1f4d35e4c4105f881de070d0"
+    },
+    "assets/models/buildings/town_bench.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "51c8c08bc247ee883f740e1d571dd1e859839e63ac02c8b5870303a770075937"
+    },
+    "assets/models/buildings/watchtower.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d7fe4b5b5ca30093dd3a514e39c6686276b28ed9f35d77f8a8d32931807dae55"
+    },
+    "assets/models/buildings/wall_long.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3b1c203cc30ca34fe0f43a05f5e39343c8060c91a1103e395aa02a3b8a19633e"
+    },
+    "assets/models/buildings/wall_low.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c6958f966aadd8489f5c958deac0d4cae1e2b88f26093f79ff924089887978a4"
+    },
+    "assets/models/buildings/wall_corner.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8d9e0447c2c5611c0368bba303e31ef282d47cdb455b1762cd7beba75b2eadf5"
+    },
+    "assets/models/buildings/pillar_tall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "286b9fc45e8d4c77f22d6792c3964f3258ae796dbaf303d15ad5cd057c3832e2"
+    },
+    "assets/models/buildings/pillar_short.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2acd32de77b3b2e0f328848703c5c42c73900b96f9709682ef4ea6ff685b9f11"
+    },
+    "assets/models/buildings/ruin_arch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "be4a2c70ee5aedf9391812e4e56ac6889a5110e1daacad9d4eff4b6d0a511fac"
+    },
+    "assets/models/buildings/rs_ruin_atlas.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "0516f4fe2129f905b15e420b9dd3835b0784ad11da7d93366d01f14630995d2a"
+    },
+    "assets/models/buildings/rs_ruin_mr.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "1bf6f50ec43ac676627326d7208999d0091a4ce963c82b7b160d3d998893d2f8"
+    },
+    "assets/models/buildings/road_arch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c5e7636a999585bfabd83320f261398fec60def6aa13b54e0163dd2c15f75995"
+    },
+    "assets/models/buildings/lookout_ruin.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "98822034292c1b1834d606c1a55a03ffdf74d49f2048197311869d049282309b"
+    },
+    "assets/models/buildings/bridge_river.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "7ec4dfaf4d5f931b9cd6484f46c2f3d9c2acbb41b4b72497a3ee587efe90ed62"
+    },
+    "assets/models/buildings/footbridge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3dc5cd5f3c83d947b6509a653be0ec149e27af326db934c2e188c50fc0fc33e8"
+    },
+    "assets/models/buildings/town_wall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c7747d582c9da4e317c3afb462409230ffacf6d8e3f06c69e4367f2fd571adb1"
+    },
+    "assets/models/buildings/town_tower_red.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "167c56e61be0a3b476b38069eb99da54a8eee37c5b610d91be37577cda9c72b0"
+    },
+    "assets/models/buildings/town_tower_teal.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a0d6c371f364f8390528ea7391d70e1b63f172d6bcef994bfbd0069c0d73f385"
+    },
+    "assets/models/buildings/gate_pier.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "173381310da80ae0b1411c33fff751a5b6ab0260ae9778adbed086926abb5012"
+    },
+    "assets/models/buildings/gate_leaf.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b61e270611d8a92b355c713069e99245f51dc13e18df251b8b96d22bef3f4d98"
+    },
+    "assets/models/buildings/gate_threshold.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "33b77d59ba04fdc3ac23863b1574910ad1bd93b81bccb0fec5a8320e4a132a7e"
+    },
+    "assets/models/buildings/castle_keep.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9d98ecd9786eb933899a9ab265ae4e4b5ff848e72127d6e4ac3c418991c98274"
+    },
+    "assets/models/buildings/castle_gatehouse.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0543f5b83e6fc81158137ac8735c2c9b72057da3a3a47b29b5272d1c2dbd9a7d"
+    },
+    "assets/models/architecture/architecture-albedo.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "30df5466f6ca93b557fe241a5fe10976e5a93a308c2006e639742f47c7366dd1"
+    },
+    "assets/models/architecture/architecture-emissive.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d831875cb0f3707aa7fcadbae1218352bbad756d59021a655eb604154be49192"
+    },
+    "assets/models/architecture/architecture-normal.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "b9b9a1a6c7461bf444e0fe6f15ad175d9983c0eff27e4d8f804c1e3842879ac0"
+    },
+    "assets/models/buildings/lighthouse.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c530341b2375c769562f30ed9eb4bee53b17f9c6dfb2022d4d09131219fde77f"
+    },
+    "assets/models/buildings/harbor_warehouse.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1a25f651e5a40aa953288fad7d4644fe60cec117653b482644acf060e0f91d64"
+    },
+    "assets/models/buildings/docked_boat.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f00ab6e652f6596c580a26472c87235a6447b9a26e6ef6416568be0b8524e9a3"
+    },
+    "assets/models/buildings/wizard_tower.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cf0c7511911fa33393067fe12b96825b5f23bedf792cdd83a311fad95066e885"
+    },
+    "assets/models/buildings/abbey.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "11c6301ba216cf9769d1fedfd9d44484edc32e7cdb86b3d88be54b37a47a8a2a"
+    },
+    "assets/models/buildings/harbor_pier.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3998d3f8ad8787b392dd33f0ce2806b78939a7aac89a8d006f6740ef15455030"
+    },
+    "assets/models/buildings/stone_quay.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cdf30d81149a80374450ed74173d5633a131adef2cd19f26bc16b2d1bf246d65"
+    },
+    "assets/models/buildings/cloister_arch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f01e165af746daadf6482504ee6cf2c3352af97f53f033eb5ef76eddb472a80c"
+    },
+    "assets/models/buildings/library_hall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "eea2517ae15f1d2d5056500fb3d80056bd3f59d17f1646788ec23dbebaec055f"
+    },
+    "assets/models/buildings/sawmill.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "361a1971937ca28d39aac3048a7fa0721ef5a3105ffb7c3e3f3f32ee3cd2c997"
+    },
+    "assets/models/buildings/stables.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1471a50fbb6ebf9e09b4e85df26a690cea54de58ec6805086855ae9b1c8b2fe2"
+    },
+    "assets/models/buildings/stilt_hut.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "37719ff2ee2d47f30001b4e6ae523ad61e6d29c2c55d855a285c9647bd9d8f8d"
+    },
+    "assets/models/buildings/drying_rack.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "94d64356697260e3b2d0caa7c5e3ff645a26a0d8b8a6be831c658c9692af8e0a"
+    },
+    "assets/models/buildings/minehead.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ccf4360852d5c54b035c2d29aa506ff1fe1e72d5dee87a2eaea4e2e7e51360d6"
+    },
+    "assets/models/buildings/smelter.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "49f0f3fb37455a8153944d04d142ab69a8cb44cbca9b2cbe3116b8118b1d5f3d"
+    },
+    "assets/models/buildings/landmark_windmill.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "66ad38ec58dfae5af2d4ba609180c61090045d5e49b0826b0ebd41c9a359edb3"
+    },
+    "assets/models/buildings/landmark_stone_bridge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9f4f1a9efbdab35ec0e9390dc343906a47ca774ced4a59a019c1f1c18861e2b4"
+    },
+    "assets/models/buildings/landmark_abbey_ruin.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a7a450e9b8e3085a1a22ba8332a63d88ac309271bf03b57f07d9acea77fc4532"
+    },
+    "assets/models/buildings/landmark_lighthouse.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1fd8ae3fb6ab75ca95cec8e5f6fd597f1d3ae4d68b1a84a28823e9794fe3681e"
+    },
+    "assets/models/buildings/landmark_fountain.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1b7a88b1f656eab1ce277903912f0f142383bd14dbdf86ec87e86d8bfb74b6f9"
+    },
+    "assets/models/props/props_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "678b8287265763ccd6099fa62d558b4a9cee517ab1c4252849d2e5f6d6f422f2"
+    },
+    "assets/models/props/props_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7c8ecffe136a7f1ee1adeb5f355e74c41ffe2de7941aa7498730f1ae24206ce7"
+    },
+    "assets/models/props/wood_fence.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5c6cf0d0bc773dc2022a32e42ebb92272240616ea61ae196f74d56335dd9735f"
+    },
+    "assets/models/props/signpost.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b35a02a36565bf3c41cd06f3dccff5bb6f0184e1089d8c1680c819de4f94e342"
+    },
+    "assets/models/props/hedge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "12a6e3567bcbae5064db8ea778a6a488feb261f4fb01fd1d5f2a48645f156f92"
+    },
+    "assets/models/props/abandoned_cart.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "81905edb8c4f0f8bc6e0ca79569fb6cddc42393b62f8ec6222cb34dd0c075957"
+    },
+    "assets/models/props/hay_bale.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4374d996ee681e8379bf8747db8681f276ed63c0a9e3850735f4304be5ceb71b"
+    },
+    "assets/models/props/trough.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b9b226d77a072b9a1c327cbf8923dfbbdfea5f7006a49447c1720a9a400d4775"
+    },
+    "assets/models/props/fishing_dock.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "035b9fe319c148c2f908a461d32f3519edfc240f4435fbcddd48f615a377abc5"
+    },
+    "assets/models/props/shrine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "155474e9313306f06ebcf66e5a01023b9f5c8039b47feccac7f7b52a1be76944"
+    },
+    "assets/models/props/signal_fire.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2ea71a419479c3590e78b26e3e233c3374ea56503f708050d982a826a50daafd"
+    },
+    "assets/models/props/campfire.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "89bcb910ff6112fb8182047f3fa721f8369fb1a49f906406b6c7305f33075324"
+    },
+    "assets/models/props/brazier.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0312e7bf5b1504bf8dc7d5bdb78d37001a4263ecc9185f11072878af03084676"
+    },
+    "assets/models/props/cave_mouth.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b5930eb9730e55bb003a297f855e79029413e814e6b7959dfba78958d170d3c7"
+    },
+    "assets/models/props/crypt_entrance.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "effa084c81bb8126c456ff466319d33aee474c80e196afb25b3678d2d129bb10"
+    },
+    "assets/models/props/mine_entrance.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cebfa49d3150e5a5defda2283b3208d2bd1f5ea4e357011b39243c92a2d401a4"
+    },
+    "assets/models/props/chest.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a4177cd5453d8dd3733f04b5299f3c8de147098d6aa6ff3f076ebc0e35c99789"
+    },
+    "assets/models/props/chest_lid.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c67d25112fbd0c50857bf140a774b1b801f6e94e61b483e2bb87c05047fbcc31"
+    },
+    "assets/models/props/chest_chain.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e2b62f4f24448787ffa62f1804d2644561c687752e1e1efb31e732fb0945cf70"
+    },
+    "assets/models/props/crate.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c4765bfbdda9674726e9c7bad471d738444328997a04657745461ddf812131a8"
+    },
+    "assets/models/props/barrel.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e0f8738c8712eea9740cd7142236daccf209f2b96df4f3cedeec42d5178c1419"
+    },
+    "assets/models/props/keycache_base.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ac3b83bbe20c0cc4766da0a02ff8c4f149f4b7560498c55738be1886fbce887d"
+    },
+    "assets/models/props/keycache_lid.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9fbf27aa287d35e30784a25feb34a1c713816f7701d0f7be7f2b8f92a5b4d244"
+    },
+    "assets/models/props/key_emblem.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b4128ba4b90366260a1197e9b1633424c618d16d2e98643154ff87c6e54e6c2e"
+    },
+    "assets/models/props/journal_base.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f669f52de125d235bbbbe6b9b2594d6452df5d26f8b88c7f9935a123269043b5"
+    },
+    "assets/models/props/journal_book.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "219655ecb793ff2c82cd2509e20bb7c6c10b5b3aff10a3e57223125e12826b51"
+    },
+    "assets/models/props/crystal_shrine_base.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a140cb5f55711c97708197f58e524a20ac2907f8ff1170d63f7f2d94bc245204"
+    },
+    "assets/models/props/crystal_cluster.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ff4d64f36855f09c8e395c0fd631d501125c1034eaefee27cf1f46e2696be12d"
+    },
+    "assets/models/props/haven_bank_booth.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "50fbe09ba71d835a0a0ac54e9f0efecd133571f1442d4f8e86d6cc4a3cc0f6fb"
+    },
+    "assets/models/props/haven_market_stall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9600f6976895c484471f933f815a2e7f33f186c50d8a8b495b300345601fde96"
+    },
+    "assets/models/props/haven_smithy_forge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9735579e3c5fc76f413201127cb4c5db091bd595468340a2d4acb55edbd7e7e2"
+    },
+    "assets/models/props/haven_slayer_post.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5099e03eacd3f3a163839c500ec0e4537f651f4080f97b5e1c85e9b3d3947116"
+    },
+    "assets/models/props/haven_quest_board.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "83532bf44c4a1080a603d7c0ae7d7957682c46f874b90d333a337464b28360e0"
+    },
+    "assets/models/props/haven_fountain.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "28ec673c3650a4041fa0fe474095444ed8e7374e8fbcc61043b56f7d329cb39d"
+    },
+    "assets/models/props/wild_ruin_tower.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "75d6376a57cb68b6ef899529efa461af7ff13614f407f771e30f2d561f9a28b0"
+    },
+    "assets/models/props/wild_bone_altar.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8a40d3dd73ae012b5b68139a3fb47432882f40ed08d7b2993d20e7561fd2498e"
+    },
+    "assets/models/props/wild_obelisk.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9c1ea2864bfaec6e4586ebbb5db92185c94092d99f5bbd0b43454cf0b6b7070b"
+    },
+    "assets/models/landmarks/poi_verdant_crown.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8376e1cfc2b672dbff216e6f75601e1d34b6cfd29148b83f4e4e3d3a9d270ccb"
+    },
+    "assets/models/landmarks/poi_rootbound_sanctum.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "79136db84e5a80b51a3a564dfa063275096da10c040e34dc32e178f9cb4043e9"
+    },
+    "assets/models/props/verdant_root_forest_floor.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "25c99cccaf34d539d22e540accbff8c40ae2a837a859e1a752e473bbb51cb320"
+    },
+    "assets/models/nature/boulder_verdant.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4a0f9bb3b0e98b64931eff4462189d3ed661de6ffeb25853ed9d36a8dff7e9b9"
+    },
+    "assets/models/landmarks/poi_siren_teeth.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "6fc53c4580a4ce1c63bbd245e63c060259cdaece06af1a0345cc7ab40ecaf65a"
+    },
+    "assets/models/landmarks/poi_tomb_of_tempest.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5fa590691c3fb438e7c0a96fdd99b2b859a8915b6bc632f995f4b431e27efa04"
+    },
+    "assets/models/landmarks/poi_aurora_monastery.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "521d82b6d192e4ceaa1359bfe42b05c53c60a5a2c1584528c8a2a4f18f8d3cfd"
+    },
+    "assets/models/nature/tree_pine2_snow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "51df0bdad9c31a8f591456ef53884c6d4c5f05bbf6965e334bbe241667ce3db8"
+    },
+    "assets/models/nature/cliff_outcrop_ice.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a07b7e2deed7cf7edbb7e6903698c7515fe4a7dece13dbd9d84cb53ae5d506f9"
+    },
+    "assets/models/landmarks/poi_crown_of_sun.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "946d4ff53a2ac9c4ec0e7a7b9ac799ae8431769b2cc28318ce57c2ff53d1769d"
+    },
+    "assets/models/landmarks/poi_black_sun_monolith.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1adc0a2d67b248c27cf1455325c8f771a65b5227ac1e95f7871b2f29add8a7db"
+    },
+    "assets/models/landmarks/poi_ruptured_moon.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4c459e75f3b47c4e502ea2024399f9044faea43375abbff66c9ee7ec717fa99f"
+    },
+    "assets/models/landmarks/poi_hanging_gardens.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0edab1e57d985bda98b277d3c511eedf15679e6d84247d805281b6aab0e620cd"
+    },
+    "assets/models/landmarks/poi_titans_marsh_tomb.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "980d62927e0b2a7ee5ee9ea254021099167fe0b41abcde691d1fc8229e2f0fdc"
+    },
+    "assets/models/landmarks/poi_pale_basilica.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9fb80e039fd6486cf65ce71d488a4f9b28e9f537f2c21eff9d581c063cf64a3d"
+    },
+    "assets/models/landmarks/poi_smugglers_lantern.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b82eb0ad542a9dc24f35fd8567759d700630c7840d4dfba1c953c8716c530dcf"
+    },
+    "assets/models/landmarks/poi_northlight_spire.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8eac45a11c1759fb3a2b272fbd76343bf8c2506938ebcfbbb7eabf356a6dd6ef"
+    },
+    "assets/models/landmarks/poi_shattered_constellation.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ba08bbeb54c2184597e74a7366323605ca131f80b7656f83b9c72b13497a675d"
+    },
+    "assets/models/landmarks/poi_iron_crown.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1ad97b822d40dc73b89fa1ef2dd2933f852c04762ce2664a161af749f4ffdfaa"
+    },
+    "assets/models/props/wild_dead_tree.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "87c16ef2525fbd616525a8159d9a3f3ce38a8c2b2718c3402fbfe7157e349920"
+    },
+    "assets/models/props/wild_border_pillar.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b242dea59cff6d124810e7d1ff0b6ff8f290e0bd1d5171bdbf26b1e1bf5c483c"
+    },
+    "assets/models/props/chest_iron.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "326051040e1f74a182089f8e3c3f5dcdd6803d25513a334b3efea4eb66121bb1"
+    },
+    "assets/models/props/chest_legendary.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ee3096a93a5327930ccabbed6f20c911af270ad5b8478b4db18acbc4932eac44"
+    },
+    "assets/models/props/portal_extract.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3675d2b1bbc9b49633db5e466fe95f68c975bb4b2fbaaadf4349a720fd1872a4"
+    },
+    "assets/models/props/waystone_shrine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a33df9e4ea60d3b25a47e714212e14cef463aea131ec9a0d6eb505849055d48b"
+    },
+    "assets/models/props/gravestone_osrs.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "93ac0a70ceb53a73a1666bd3881f878a52cb8a48cb947e65323b82c9d150270f"
+    },
+    "assets/models/props/campfire_stone.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3a3bf7bf69b3c3f2b9805b9be5d75520f5349b3702757d363394b4ac533d31ee"
+    },
+    "assets/models/characters/mage.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "dd7035bd8f2eef7af15c72841161606091d1d084ae4a9efc33b7991d22daab43"
+    },
+    "assets/models/characters/knight.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "57060a6d6b652fdf876ecbcdd947ce7b2c2ba0bb34f34b0567efd6283334c895"
+    },
+    "assets/models/characters/rogue.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d8888ec63581f8ab7d91a2092135bfe915fea157d500e71686f83d21e8518d27"
+    },
+    "assets/models/enemies/enemy_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7b0eeca8433cc59a2b7a8e51b117593ecbc357782c84bac5a564d0c4121b0c44"
+    },
+    "assets/models/enemies/skeleton.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3ab06f82fc3e7facfec2b541797666ced79d2765334f401ed3a31e97ba485613"
+    },
+    "assets/models/enemies/zombie.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ea27090dad663a1b2987dae304b345ee9c518dcee4c8c8f7ead061494c233a7b"
+    },
+    "assets/models/enemies/goblin.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b36106a06306a6ae6b9e6ad27de9c58ab94b7fd3b8a91592d61ca6e3d5fcaacf"
+    },
+    "assets/models/enemies/enemy_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d247e7acd5d5c0c9b5506757c5519c20e77e4f976e2369109460584b8d7ffc8a"
+    },
+    "assets/models/enemies/spider.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5874c26c8aaa51e114dc54b1c93137153b45b33d255c09450f667a790e15b5a2"
+    },
+    "assets/models/enemies/raider.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d7decb32b99bcec81c059ccfb10b6dc8afc77d1eab848744934e966e6aa8ff31"
+    },
+    "assets/models/enemies/wraith.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "968230d172841dfb4f091d2638609c02cb19ca2fab5aed1fb31e7f4f9afa711b"
+    },
+    "assets/models/enemies/cultist.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "97e3c8d47eb8899b54dc1d77b9d60ceef9628b423d25352aa2c68f0285b87cdc"
+    },
+    "assets/models/enemies/golem.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f72d95c8036ae226f832863f42d2253bab22af5393f33d82a19c3f142a949586"
+    },
+    "assets/models/enemies/lich.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2103d3e035e89160e4b517ab50d75f9432d25e5eaaf586dd30c0d2cda9b585af"
+    },
+    "assets/models/enemies/goblin_warlord.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "bbf3a2c540627c623463e2367654eae95d5f26cc632d8d64e151a075f8bf4b27"
+    },
+    "assets/models/enemies/elder_treant.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "01ec82da5b9212590a848fe386fe37d0afa994bcb644354cb5ec4c4f54adc306"
+    },
+    "assets/models/enemies/wolf_matriarch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0d4cc818f527154fb6afb8b35d4ee7a33d197fddd516bea575970baf1ca9456a"
+    },
+    "assets/models/enemies/dread_archon.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "197c04d8c95b40762560e12db396aee558fa62b58a41962679cb020669c48f4a"
+    },
+    "assets/models/enemies/obsidian_behemoth.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b481bc15d5106a62cb4692916d307cc91261871d97fa10f9df33c5e8e951a090"
+    },
+    "assets/models/enemies/abyssal_sovereign.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "bebb9b2c042beac88b50a10c6e3bd3af5dd9f695daee20e67bc23d784a3fd90f"
+    },
+    "assets/models/enemies/mob_goblin.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "fbae7d4f8e07a7ac43773f7259a6af2b7852a9644359f594235ae6bfac3446a8"
+    },
+    "assets/models/enemies/mob_skeleton.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cd7989afcc68e42c335b4c380b941d4cf260573485ebf6c90f1e2b2b93f263e3"
+    },
+    "assets/models/enemies/mob_bandit.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5d4eba8b405b15ef8416703a79b117d81e69428829379d8a9af6eb46837efbb5"
+    },
+    "assets/models/enemies/mob_wolf.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ad1715a2e71e6a8f3fcda4fa768c7dba9e7fcd2f5ec781eb18257bdaf8d33272"
+    },
+    "assets/models/enemies/mob_troll.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1e72a70733f5bff5f0df139fe6599b8aa6e2d15add7c9740aa1487e49d2ee6d8"
+    },
+    "assets/models/enemies/mob_frost_giant.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c75d0888ad073e8c6f817c2308b7e1a69cd4e32a7e7c0260407e3b0b0e8f446d"
+    },
+    "assets/models/enemies/mob_wraith.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "68beeb3f56b5b647ff1ae52838c79b4390df1c53d34295c7b391ade87868030e"
+    },
+    "assets/models/enemies/mob_dark_knight.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "acf5c6d5ef337e1d59a024b594ac834f3a59f0d0fa5840abdd762693510aee1c"
+    },
+    "assets/models/enemies/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "0e1418f5d9edea523d076ab8649e8850a177017f22f9ff3177eff0699f04fe14"
+    },
+    "assets/models/fx/fx_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "2f93be54eaeb50c07b8244ac267ab58ce76a6beed6f3472f770c1fd43ee2abf5"
+    },
+    "assets/models/fx/fx_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "274cf0a1b619ad170c815058fec17ba9c3f65f69dc5a0b6d01c5ef4e40d57ee2"
+    },
+    "assets/models/fx/loot_pile.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b3b5d7a0d65a343c3eceea1f78992709dc8bbced044234642a4154b51e8407f3"
+    },
+    "assets/models/fx/item_coins.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "359d998f1876c02bdcf76d00e4154cc5db5d05545a44a68786d6c9b1759df2ed"
+    },
+    "assets/models/fx/item_gem.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "29a22b2e6e394cae3d5c58a0bebbad9d95d699368b0444ab65f0e0935f4b831e"
+    },
+    "assets/models/fx/item_potion.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "7f391eccd14f8e1b93bdf6fa3ed766f807030a1c8dadaa5f98b6dc8cd070c77e"
+    },
+    "assets/models/fx/item_rune.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "28142113dd5e1731df598736ed3a72a606db9edd5aa87680e6f45a69a0c2c4d3"
+    },
+    "assets/models/fx/item_scroll.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5abd206acbe14487e33be297601d75dcf03c8057d3c22b1dac8f1b4b67e12680"
+    },
+    "assets/models/fx/item_sword.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "28035ae4daa8a15aa3ebbbb7ad33b4beec666e93e18b2f25d4c631b16d8eb218"
+    },
+    "assets/models/fx/item_scimitar.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "bacb5cc285a3ae7d41b6e5d2239b8b0b37208e19ba29d5880edf6f277689f4b9"
+    },
+    "assets/models/fx/item_axe.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "6456838ccba674357531fc0ef1adcd8293c193791cc8407b77e961754b9630a0"
+    },
+    "assets/models/fx/item_mace.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "77ead1d3e8329c084c0c01044a3ecfeef4eae75ce165581be071b24f1f371d84"
+    },
+    "assets/models/fx/item_staff.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "45c5bcab4d542f20b262073f8af38c6108e547724dcc01d25e794574c5253c0f"
+    },
+    "assets/models/fx/item_wand.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "7f2492c3fb12559e4eee8835d3c276dd0157ef87ba7c04eff4bb3fd5f35dbd1d"
+    },
+    "assets/models/fx/item_orb.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2eec0dd4846abf68370a1675799962f5e6443116e7e03df4157b9e313563162f"
+    },
+    "assets/models/fx/item_tome.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a3de7e78f7a2e99317bd47ef679f424376e3e6215b0ad6e1a4f6ce08fcc390d5"
+    },
+    "assets/models/fx/item_bow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "56481a6a268aae73fccaa3eaf678068a9a5a77cd757399af007e3102be1dd015"
+    },
+    "assets/models/fx/item_shield.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "43c6919c4aa5ea608c77cd4415b4ab8ca2796df0b8fd1f9494cd22f82d563a7e"
+    },
+    "assets/models/fx/item_helm.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "37a76e8af64eb6511c59d6ab3897f3c4ee9649d03ab3581bcc1e6882e7426f42"
+    },
+    "assets/models/fx/item_cuirass.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cc712b6d3e18eae1d9b1a0513e31133edc22a44c2f4f4964929c77c78947b053"
+    },
+    "assets/models/fx/item_greaves.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cb9d9e24998454d2d7fb5c03b244bea1e7789c2a8d10406d92a6e2c278c9d68b"
+    },
+    "assets/models/fx/item_boots.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "45f18bbe5d951317e35babb6204a9abb08bbe80986d5a4acb902ef3d4729aa60"
+    },
+    "assets/models/fx/item_gloves.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4cbd3940e6cfa6c5793e5ad5f32caa28308db6b3a4a0ccbbb8fa1adb4528ad36"
+    },
+    "assets/models/fx/item_ring.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2116d98f77a6e7d6dcdac997a42c4092b54f2dbd3b2a7573763fc012f2ef0910"
+    },
+    "assets/models/fx/item_amulet.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c392d4a95487e452f71aec4466fd7702d7fa0a7edc27ca5658a46e3f491bf2d7"
+    },
+    "assets/models/fx/item_cape.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e64666209c5a8c969ed868f6c4401e45dfcd94b29c8928a80533206510c1ad95"
+    },
+    "assets/models/fx/item_ingot.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "82a730bcf3f5ab5986eca77c64c98e7699820ca742f5cd4f626f38c66fc4c344"
+    },
+    "assets/models/fx/item_logs.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "452afb7aeea69de28c48a2330dd9107c858345cdadf9ef5946c2f122617bbe01"
+    },
+    "assets/models/fx/item_herb.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f1205c48bf1ef3474428a15dd99eb2eb871bc7f2e26e910c4fb216e9804dfd31"
+    },
+    "assets/models/fx/item_fish.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "262523f25561ec1948f54df3defec1abb1edb3547eb5723e9dc73346e2fb45db"
+    },
+    "assets/models/fx/item_key.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "bb0a5f819d66988674731334f0738824eb6aa3c577c927bc075e3a9436724fcc"
+    },
+    "assets/models/fx/item_arrows.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "11f60696a5fa4972420e6ce75ee1afcbffda9756fd98013f8f025eb014f5a5cb"
+    },
+    "assets/models/fx/item_ore.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a72881715bf88207a08b2332f9f8bcb06d1f5c663d02995065ae4828a2015c82"
+    },
+    "assets/models/fx/node_ore.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "fb4d989fbc12ea7b188b0415c4bf0d0c65d765202e5f2e298db87131f42255ea"
+    },
+    "assets/models/fx/node_scrap.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b7b624900b34bbe35cf8cb569b02e6f32d09b9717f1c2383ed1c606691b23e57"
+    },
+    "assets/models/fx/node_wood.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0648a5b02bec78cc8e1852d07b4c48ccef6fbba16fa05974dd6343b7804e40ff"
+    },
+    "assets/models/fx/node_herb.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b90097c8f9131f01816b685397f77d446ab24aa4b688a230fe3b1ae588afa440"
+    },
+    "assets/models/fx/node_fish.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d1651d26649af036e187de4794af743cfaa3987d00185c8e081bfad7f06dd8c5"
+    },
+    "assets/models/fx/slash.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "986efe94f40ee0d456a7472eaf042d5dfd28bbf6fe2d10edc97e5cadff146104"
+    },
+    "assets/models/fx/comet.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9776cedfe886cebc6f2fec80c9c19f5e4d8235139c223944cdb40232a7c716f4"
+    },
+    "assets/models/fx/arrow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "81761084a17d32d95e081159d64ca4cd9a93934a61e162001b058d9bd6a42782"
+    },
+    "assets/models/fx/spark.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8070bc9ea0ab7170ba56fc7a46f80d19635415710ee03bdc90c7cc159daf4f7f"
+    },
+    "assets/models/fx/glint.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8a62521d7ed4ce8f28936d7450b69fdda2abecfe6280e86604b39d023c6ece4d"
+    },
+    "assets/models/fx/burst.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e9ca3f3c55a5c3ec622d51c5877ed6737e64a05fd35218c078dcacca2b820584"
+    },
+    "assets/models/fx/flame.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5661b4280061fed77bf67c6b15530e84d7c84e813ccaf72f05b6ee509bed2a3d"
+    },
+    "assets/models/fx/meteor.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "90229cc695a54db84857011754804dd3101cc358c417151be1d6b4e08ff084d7"
+    },
+    "assets/models/fx/debris.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "6884281213a160f12b5fa275381b9773eed7cb42bdb22282909f450a1c232175"
+    },
+    "assets/models/fx/mote.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "33d733497de0c1cd34f2744396adf42c55ad40d59e0a5998de854b76976d80b1"
+    },
+    "assets/models/fx/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "35b7fc5a35503fd674e92fc1369a97465d98b27a7cc7712c30934b5a4cc11d3c"
+    },
+    "assets/models/hero/hero_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a216e5f63b206bce47be07c18b67826332e4837cb8ac701fe811ba03bcaae483"
+    },
+    "assets/models/hero/adventurer.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3da49355deef1568c6191c6a7cd467282bff9dcb934ab6262627893ae724e121"
+    },
+    "assets/models/hero/hero_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a37d3d4ddfedad39f4df0d403f7ff20de55b1fb268f74ef58be81bf91a0a2812"
+    },
+    "assets/models/hero/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "7ea25e10895132732b5877bcfbea72c54c65cccebb85a94103146ee618597b51"
+    },
+    "assets/models/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "974b69212a0c7eace5393d49ba8bafb27c1b7fefd0f075a8e2fb67fcc71cd2c5"
+    },
+    "assets/models/buildings/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "5cc2f48256ef1e2f5c49690ff1fe6900b667912c636c73a4a4501abefafd1202"
+    },
+    "assets/models/props/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "3c9ecb931b20f35caa64ac00265e54a601dde369b763f9753177ab04585c3ade"
+    },
+    "assets/models/nature/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "3a59cde61b08268e7217b177bf8d2d44cee91cef7c05a563a3747c3389232dcc"
+    },
+    "assets/models/ground/ground_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "b1de8630f74d6aefeb6e65ef3d6bb96a31e8c40d823663f58bfa1aae51c91146"
+    },
+    "assets/models/ground/ground_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a05b241eb1b411bcff3a8a3a2124c84dc7fbee0ee9a8878e468048f08ea35f57"
+    },
+    "assets/models/ground/ground_rough.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "0f53755ad6e78d0f0d72a7d0b4511518b991b64a74b7c613140d9e10b1bd65b2"
+    },
+    "assets/models/ground/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "15b57685be2222bc37af357666a7c0796d0ef7d120b2df7f1ba4ecf3302a8b0a"
+    },
+    "assets/models/dungeons/dungeon_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "e2097ae7ade7bea87649c9d700f64ec5b1a60c765d7f3d1dd083087271f09282"
+    },
+    "assets/models/dungeons/dungeon_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "1fd059fe1fa583e1f732428694a3458c17520d0740324d67b4da075ee71b21a8"
+    },
+    "assets/models/dungeons/dungeon_rough.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "93488c802af42e283afdbf0774eaa212e504154cc7d6d64798f39864bd909469"
+    },
+    "assets/models/dungeons/atlas.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "00f96bb5bcbb080a33624ada5f6127197a5ea551d025fdbd2a7f4ef76c8aae5b"
+    },
+    "assets/models/dungeons/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "aadf8b3852ffb672a68a99c4f31d63a99096280f0a4c93b090c1be534022a73f"
+    },
+    "assets/models/dungeons/arch_doorway_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2ff025c82f63df4c1f2109d82fa38b7b0a37a5a8188586d12819303f6517b2fe"
+    },
+    "assets/models/dungeons/arch_doorway_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5cbd210d9df7658d7a0296310997396232274d6b54c40edf9042c33b79e37ed9"
+    },
+    "assets/models/dungeons/arch_doorway_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3c2d21fc8cab9981b11a603a3c4a7f561625a626addc7843574a0fc7941e9404"
+    },
+    "assets/models/dungeons/arch_exit_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3a82accadf5c792853e21194625685df3b8ce88c93c5a1c3b0b0a251da4864a1"
+    },
+    "assets/models/dungeons/arch_exit_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c4d4700154ada8ab561e0dd2e3d503afcffdb69d3e35452629e8aaf98ced8587"
+    },
+    "assets/models/dungeons/arch_exit_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "001515b7008e78d50f81d208039c94ccc63b83d691c5178fa16e64ee01261e4e"
+    },
+    "assets/models/dungeons/brazier_dungeon.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0a37408f04ed6edd436c828b6c42c564cef18910bd05384b6cbd11bfcec561cb"
+    },
+    "assets/models/dungeons/campfire_dungeon.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "091d3cb655d2c64f16c8c537f221aa935521453377071d7571847fc0c40a81ae"
+    },
+    "assets/models/dungeon-props-kit/dungeon-props-albedo.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "05f83a40796970ee1d429ee2897b9d41efde632bb0d7baa689786030c2ff91ec"
+    },
+    "assets/models/dungeon-props-kit/dungeon-props-normal.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "42f1556caa5fb4867f9fb1e9b7d113f57d3ec1fcd9c858340a00a734107cdd86"
+    },
+    "assets/models/dungeons/corner_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5f85d4b5fe9ea2c367e9c52d8dcd14ae9acee744f55f9bc46e78a67dec8866dd"
+    },
+    "assets/models/dungeons/corner_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ae783acc2d1eb1f7b7ef657b6008a717ebdc75fd73bbbb219ba4eee3303ab919"
+    },
+    "assets/models/dungeons/corner_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "48195281d2d7e1cd74ebfa7c2c6b9fbaf3710848d95ba7112e60eafd16b7f90d"
+    },
+    "assets/models/dungeons/crypt_tomb.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0dff8307d7f0ec070f35459f3169b7ad01a72424fc246d4ad4b49bb83654f1a6"
+    },
+    "assets/models/dungeons/crystal_cluster.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ea2610efd5257b30305ccbbb511141fbe99bd025fef31ad10dfbb91546d6c6d0"
+    },
+    "assets/models/dungeons/mine_cart.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "596dc772aa1d27249ea5490ba1c97378d070e594072d32183784f4bf2b376566"
+    },
+    "assets/models/dungeons/mine_rail.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e7ea7036a54a6880007a7eb219fead0c579b658d5563555c3e1b8dda3dd3e398"
+    },
+    "assets/models/dungeons/moss_clump.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "414698c79317d1f158f70a06877eaebb79f710bd2d284b6cf8f0f929c506a7db"
+    },
+    "assets/models/dungeons/ore_heap.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "baba878526894caf7f9fb4527c79116e9de2ddfff485c7c842cf56feb06bc819"
+    },
+    "assets/models/dungeons/pebble_cluster.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "baace200a9ba346506765ba32d5de9a74fee6f3683450dc15df06bbb946eac69"
+    },
+    "assets/models/dungeons/pillar_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ec092d54f58896aee15ffb56963d96e78c98faa785ee1423dc5fccedf154a09c"
+    },
+    "assets/models/dungeons/pillar_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e4dedba141aaa0d12d2eaa347407c0fcee45564a613f59ee54b7d88ef236ad38"
+    },
+    "assets/models/dungeons/pillar_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "7d17ecf8944d88ce070d10312c1e22a67be0542e48c126dfc3e1a5a6542bfd41"
+    },
+    "assets/models/dungeons/puddle.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1d272dea85605a24c1112de3452f19d7b743bafa25f1587a126f87601af3e159"
+    },
+    "assets/models/dungeons/rune_ring.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5fc9405c6e599c8d0e8ffdb66894e734a4a638d7cb6ac9231485e6c9fa564cd6"
+    },
+    "assets/models/dungeons/rune_sigil.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "38a9564821cf696688330f9921e979d4f6c64cd41534d7cefa7036570cac78fc"
+    },
+    "assets/models/dungeons/trap_plate.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a87ef5031cf67d3ae321b642759f02ec21355a66044e668cc7e84d975ff09d75"
+    },
+    "assets/models/dungeons/trap_spikes.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "5533cd812e1efcc3f0c5deef02c961bb8c4681a99fb1fbd1fd95b864ac85ee09"
+    },
+    "assets/models/dungeons/wall_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2ad1a2f87e18d2232dcc192eafa4c2efc60c44cce6567af652362509bd4e1b9b"
+    },
+    "assets/models/dungeons/wall_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cab891034df54f2582f6adb33f7e341346f3c16ab753951b8f192536238e7e5e"
+    },
+    "assets/models/dungeons/wall_low_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "2c1cdc60784506435ae3d1c019f60eb87b1a3ada55d550990be0e53cc0e26e12"
+    },
+    "assets/models/dungeons/wall_low_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "40422766eb325790c6dfb29f86877c1ecf25407f43671a0da6e49727650358f7"
+    },
+    "assets/models/dungeons/wall_low_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d5fe6f17dd3e9bf3588a38e27d275eeccb9b692381f43368089b155173ba0b1a"
+    },
+    "assets/models/dungeons/wall_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4c3fcabeac7210e37500de9191233a2500c22b5c5c1ef3ad87e84a14a0f65a2c"
+    },
+    "assets/models/dungeons/wall_parapet_cave.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "606c368c54176e4fad1e0a3b017ead4ad6db7079b109ab345330b00fc436479b"
+    },
+    "assets/models/dungeons/wall_parapet_crypt.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "49257b74c097c61dab636cee768afa9611586aed61f98d3e6efdf6a083c0c7b7"
+    },
+    "assets/models/dungeons/wall_parapet_mine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "8eb1df5e538d198298cfb485a1f6e1f225492193b7a7dc3707add8a2c9439038"
+    },
+    "assets/models/mountains/mountain_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "eae41d556784a4d69f55f94b80d876ef1c89149d34d9f414a350f4e1dc6b1ebd"
+    },
+    "assets/models/mountains/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "ffa15a52da2217a750d6ccd2112da520e0d35b5238d380578d077fc86df055a7"
+    },
+    "assets/models/mountains/mountain_ridge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "bdf1a7993021529cd3e166809d150e8cad0c74ca0f9c3563b5e515bd4c3e85fb"
+    },
+    "assets/models/mountains/mountain_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "5727754ef1b3ec6968f4b3767a17842c966085fd06e834ac58baf4453eb93f3b"
+    },
+    "assets/models/mountains/mountain_ridge_snow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "31374d3fc17d9e751066de9792047deb2ff4add78a8913347354040a6c9dd26b"
+    },
+    "assets/models/mountains/mountain_peak.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "c9acb8123fea88c53013b85c6e2e3baf56c77045b3889921046e4723a367215b"
+    },
+    "assets/models/mountains/mountain_peak_snow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "15d4b7d9a2ac76426e78828c11f18f9ba96089e56df27dd7c01eb9ec4716633a"
+    },
+    "assets/models/mountains/cliff_wall_tall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4fc529ec9006e7e88c4e60f2a1f94de623df14849712e9fe2ffc6b28f8bc8bc7"
+    },
+    "assets/models/mountains/rock_face.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e09bb90037b924b84fa15e285872b1bbecb4dd69ed41f354c7c3db90b563f1c0"
+    },
+    "assets/models/mountains/pass_cairn.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4220c793f63fcc24ddf12c73a5d598fc8d00a4811f0f069c1bfc8b84d6e0a6c9"
+    },
+    "assets/models/mountains/cliff_wall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a0add66fd0074b9f853ddb903974e474410a029d566d86af092ae7b8989dd819"
+    },
+    "assets/models/mountains/pass_arch.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e684227406b2e701226a58e9695a15fa3cd75372b47cff60e1bb5d5dc99668d5"
+    },
+    "assets/models/mountains/ore_ledge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "6a8dc920355feabe16bc74e34bfbc1b8f5e2117d2701565be332dea1bc07d4e0"
+    },
+    "assets/models/mountains/plateau_ledge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "1227707dd6460a8eef6845c38e8bba495eef98471700ee3dbf90e17a9e13307a"
+    },
+    "assets/models/weapons/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "84df4a2bc2492ba6d7a7cb24bc08ef2f008d4f86ab26854d37f7ff5c33160b4f"
+    },
+    "assets/models/weapons/sword_long.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "22afde1de69682ea5f999e66afbb6719c3332168b1fdd9a48791be04c7e92a5e"
+    },
+    "assets/models/weapons/scimitar.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "46ee5e0d09fffd1934f7bb8517c9b0cff69f4c0a962bd241ce94815a9fe58aa8"
+    },
+    "assets/models/weapons/battleaxe.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "38f2a41a8b99761c9d9f50710a318b0c4f07c37f73fc7b70ec58659e019e61cb"
+    },
+    "assets/models/weapons/warhammer.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "fbebd73e64e672b5c876ebde1f334c212ab8adc9ae5da4857284653929ce3e54"
+    },
+    "assets/models/weapons/staff_arcane.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "15c6d0435ea9d34c4d4513e52a684461dbaf8d7d81acef6e766f97617a14570f"
+    },
+    "assets/models/weapons/bow_long.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e58e1d730d50945b53af5cfb9362bd3d0b7e0d53549bc8ca6b2573e3b483d998"
+    },
+    "assets/models/weapons/shield_kite.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f6099e91a43c1aef628f02b3ee0af01c46ca49d636f9f82cecfabcaa959c85b3"
+    },
+    "assets/models/landmarks/landmark_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "fddb93b768ee42ab29797e9b0239bd9bf450c1d85c110bb21affbc147ddd6c91"
+    },
+    "assets/models/landmarks/landmark_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "08ed4fd7f67693859055f695e1bae6323aaa08c73c80278284df704a353a1305"
+    },
+    "assets/models/landmarks/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "6f8d432c93b76c874c23f47bfa61c766b17ce7d26c35623d59cf67707d904fa2"
+    },
+    "assets/models/landmarks/windmill.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "abe8748c0ec9bcbcefc7250345a1943bc9a104805256f5a8c160cc9ab2d6e23e"
+    },
+    "assets/models/landmarks/standing_stones.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "cd4be9c3ba711749da35644a8a0f06df74d7ab29e8fb30ebce2499c85e17a3ea"
+    },
+    "assets/models/landmarks/toll_gate.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "90309a4b884a0b0b4357f3bfa39fa724b5af51a40900e6c41a87b50b84b7e2a3"
+    },
+    "assets/models/landmarks/graveyard_headstone.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b847e0dbd20a18fbb52d0a70d1ad0b4906d7fe654a916c9139c80df4088f32c3"
+    },
+    "assets/models/landmarks/iron_fence.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4738dd7cd078c6cbd69ef784891923aab0abf590efa5bfcd68ee5dea48012ca9"
+    },
+    "assets/models/landmarks/waterfall_ledge.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "6566c0c636ed687c865f427b10d71f4c533cbbe9c7f5a030e0da3d07912ed752"
+    },
+    "assets/models/landmarks/signpost_dir.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "e8d9c1a47f0d68f43be9cf93eeec999878ded63b2957a3df2ccbc90b629231fa"
+    },
+    "assets/models/landmarks/scarecrow.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "25213e61d13bc11b8601e388accfa87829117f50ac1f9a00252c9a67220a8bba"
+    },
+    "assets/models/landmarks/milestone.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "226b45063fe928f653eacaa9125a2a0f47d50e5bfe8db4b9f6e37d62c9e8f1c0"
+    },
+    "assets/models/landmarks/roadside_shrine.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "3c0bac55acf3b4112df33ae206f29e0c6812c8737aaa5e6cf64e6fa116f14a95"
+    },
+    "assets/models/followers/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "cb385df22f1f96d98ec52cd8462604a07b944ae8be97c0de97758502fd148ff9"
+    },
+    "assets/models/followers/pet_wolf.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "7fe77ce0bdf26fd95a3403e29703465250607ea78bd6b9992877504671154242"
+    },
+    "assets/models/followers/pet_imp.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "b51a5117034ab052d249d189ddb2d29d0f99bd14eff66277590e0f2835bfcffc"
+    },
+    "assets/models/followers/pet_golem.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "680b7459c1e35b585c83f072c342e815c4f2bbc63f6cdf72556dfcd3ade1b846"
+    },
+    "assets/models/followers/pet_spirit.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0c3bded806ff07443feaf995dee0fa8c965d83fbb9cb29f0a507f1514a755b6d"
+    },
+    "assets/models/followers/merc_sellsword.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "4b2b4138b04075cd2fd167f750913ae6373d1db5d75ff49358926bd15d4601e0"
+    },
+    "assets/models/followers/merc_ranger.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "976cf6ef5d3200c808ba2b9eb48f5bc2f00e1fc283f296512182282648bc415a"
+    },
+    "assets/models/followers/merc_mage.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "fdf58af3b19b93fb1feb69ac0e77249b48e6b599f0f565a13b92765421e838df"
+    },
+    "assets/models/followers/merc_berserker.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "51b182a70fa4b5d8e50db09be1ab0ab3c5956965cdbf28d6619dd26d7753bc17"
+    },
+    "assets/models/mounts/mounts_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a6beb60552f43ba334d615b6bff604109fc359a4dbd668bda17f6c39284890c8"
+    },
+    "assets/models/mounts/mounts_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "620a2e4cf9fcd20557059e186ccbffe602f70645f1468fafbe02dad541ebdf6c"
+    },
+    "assets/models/mounts/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "a4f25e4b3cf915d6876904c24ce8b0f4bed9248f411f82d78f78416b1c703fde"
+    },
+    "assets/models/mounts/mount_horse.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "d0b25b95bd32e0230190088dd8801112f37a9b6c9de9a39f9ab62f4f2f839b29"
+    },
+    "assets/models/mounts/mount_dire_wolf.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "f68eb7859e2f9f4c6d6e2d9d5931e00e3815cf8be11519882ea657251e8a7b1b"
+    },
+    "assets/models/mounts/mount_spider.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "013ca53f134358594ed3636df254de013529f491e909868829a88287d32b22b4"
+    },
+    "assets/models/mounts/mount_elk.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "0a1cb517aa166d162e4ace883315219b5d4a554e26aef8b92dafd543c1976053"
+    },
+    "assets/models/mounts/spirit_tree.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "44ae4f0a43f1e68b43cad90e03e4f85400ce6edb8d29bc45128b6059b2fbb1b5"
+    },
+    "assets/models/mounts/canoe_station.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "be2d2d1cbfd59fa077a0131bd47b41becf24d2c8ef18fb97a383426031555008"
+    },
+    "assets/models/CREDITS.md": {
+      "status": 200,
+      "cached": true,
+      "hash": "ef6e905608a9caf4e80fc2e0bf94ece45d1d0325f707c865c3074dc3ffe517a4"
+    },
+    "assets/models/icons/icon_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "38ed72dd00abc40719970873e5a3a6ac2c9d9be1c7c5a8456f9de5cc6f0c2385"
+    },
+    "assets/models/icons/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "fb48297bd9f68c0c1224bab21ff6eccffbe2584f4a92ba4554b3d50161620a30"
+    },
+    "js/utils.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "a87b3c52f9269faf71fd459cd14c89d3c1a7cd86ba77263a2a7c2560c122fe7f"
+    },
+    "js/items.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "2028ec156282d7e48d0841f706e141886e2e12ef25d4d9c988fe8eb3e3ee9179"
+    },
+    "js/data.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "6ee3c659f30765eccd79fa648c8cb62029080d27851ba85ba09de937be1f8dd6"
+    },
+    "js/equipment.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "2c57bd28e018ad8c8f72bf86448fb6585ea3000f9c5a3103260c47e6677e485d"
+    },
+    "js/world_mountains.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "03f3b9d4d6c10fb789c6cbf5848aa1f01aff26dbbca1f6e69df449b7ccad914a"
+    },
+    "js/affixes.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "8aaa410bbf8cf84be80e3b2ec574c3aea81c965e8e20346e9d37e599169e1577"
+    },
+    "js/regions.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "499559db3a960b4693eb4d1347c4e3ba945dafa96194c81ffff0140afa6c1ef6"
+    },
+    "js/assets.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "061d0597313cb016c909326b4495af4bd82698206a4e0de9f899d1fed797298a"
+    },
+    "js/skills.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "54a24bc253cc7636a13579459a4554a4089a941f8fb4e7483dd4bcec7aa1ee3b"
+    },
+    "js/save.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "053e85cfe5610fbfea2160e8ae8c8a4ffc90bdf60130fc09cd742ef2bb53216e"
+    },
+    "js/quests.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "0035a9b7ea1e3660148197f127b81e6ee7346fb06e32c07acbc510639b96b86e"
+    },
+    "js/collection.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "16e9eb41a2f2f882dcda83b3543ca1bc9e21ef6c70157ae774cc9db2d15705c4"
+    },
+    "js/crafting.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "9ea0b9021aa036a99bef5efd0a2acea593514fcad428ed663dbe232c8375e2b7"
+    },
+    "js/enchanting.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "d380d9d7b08d530258e23c014055c766966d7f2ff70d1ded86c918b453d6ed68"
+    },
+    "js/audio.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "2e99ea76fe39c6ca7d082d728d5a8ea3aac8acc0118256e589d7951afaacc137"
+    },
+    "js/input.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "22c1989cf591e2befb06f00e92dc3f7c313f370c5186b137f4014aa1bd5a085b"
+    },
+    "js/camera.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "1487ac26e90d41fa89803d6b1b0bb42a3ae9d82748d0776876938cf8fbf1bcbf"
+    },
+    "js/loot.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "cf7b2280368aaa4198811a212542e5cca717bcc9048a7de7e1fd602cf69b15f1"
+    },
+    "js/world_density.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "bb3b9d898012510a20717e74b470149a013e07431f0c515ed6f19273dd955c14"
+    },
+    "js/world_biomes.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "6a3b9d8f2a74db8897e892d45ef8c84d99651a0ed5d9b8db317370e67ccf95b1"
+    },
+    "js/world_risk_layout.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "7c34a94beafa22c91e91e53721c5f50261a8b4677d4f0c06591dea3e24e5f2ef"
+    },
+    "js/world_pois.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "a8571d482e60a785d792e35a2cad1dd7fa42fbfde8caaa203277ea8d055cff10"
+    },
+    "js/world_villages.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "756987932058dc61fede02c108685905c4d3896c3cccaa807e644930b46d6a5a"
+    },
+    "js/world_roads.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "52eb73480e12a2532ae7a025c170684d3a54597cbbe2174b728238e13019ad90"
+    },
+    "js/world_dungeon_approaches.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "e4595261179338bfbd5280d7942e9e588e72fd7b443412718ee5c46d88cb25d5"
+    },
+    "js/world_waterways.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "53bb349949a77a26c9c3aa07940eec31be6ee874d58d455403fb0d19788724ce"
+    },
+    "js/world_cities.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "a31ce49e0367e7ff2a1bbc8e0926ed7585757271364924cbd8616eb5afaccdce"
+    },
+    "js/world.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "8baec2d5155c12cf1c654e673e3b3fb1564fa067de40b86b3bd7cd1361939a5e"
+    },
+    "js/world_continent_data.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "d985e1ccabee949647bd09a60edbe9d9c835f16111b8495d0ded033ee0714fcf"
+    },
+    "js/world_continent_runtime.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "cdf970fee833e0485be63b68b824f50c111f9d209fc1da5cdb9f826fceac4077"
+    },
+    "js/continent_progression.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "503f4b0dd08ec8d355e10403da27666c22aae236da324c24059349464779fb1f"
+    },
+    "js/world_continent_profiles.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "d7cf5353890c50c4d2949465b7a806f0518ae8a9f5337ba525bcc1d50f5cf0cb"
+    },
+    "js/continent_travel_graph.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "3232f0d9100de384f1031c58857800af1ef7b6db0dc4b17fe27302ef7d57c7b1"
+    },
+    "js/continent_travel.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "a91e1d98434889a3e0b78af36f9fad46b7ce9898e162f72d57a01982d5215f93"
+    },
+    "js/continent_campaigns.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "b24c290426370cf9b7353edfcd9c72cb84cb0e36a31bfc922be00cd9962f93bb"
+    },
+    "js/continent_landmarks.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "03be1f1d39ca063d462be9164965d75dfef689ec9cca66ca12f8de21693eac49"
+    },
+    "js/continent_atlas.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "995d4fa1177022872bea9899b48a9b31f41ab64b4455649743cc431e943bf3f3"
+    },
+    "assets/art/continent-atlas.jpg": {
+      "status": 200,
+      "cached": true,
+      "hash": "f6182ee19839034b86a23291de54afb86dce1d4723f088bd0f2df45c81ede6c4"
+    },
+    "js/dungeons.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "f463081802a8ddb72d69b5169571d34f669a41ba08e6bcafb64e617ae47306e2"
+    },
+    "js/player.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "16767b96a2510abf47c6b7318519418d95906ee48730f666479d154c3cf597df"
+    },
+    "js/raid.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "cf66fb42658d54134b6d44b057c3ee5ead3f16f32bf6f25221f780cf3d329c8e"
+    },
+    "js/combat.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "7502029bd0c28c83ee1b95e110cd88d7a2b16181c912808741b50c6e1731c5f6"
+    },
+    "js/bosses.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "24e3dc32c9debfabc21c22da385da8a5766311cdad657d00fbdbd31eae5b242e"
+    },
+    "js/render.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "21b1893f83a9b6a24ae705c79c6e73d152825eb79d46ae2a1d4162ad7d8a3e7c"
+    },
+    "js/scene3d.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "6ea3d54377089d4fa4781142bd5349bb1da9ce5d7e34d53cf431bd0332342442"
+    },
+    "js/map_cartography.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "7ab79cc7de49cb5a3eb90b952b9d6640f8d090f1a5e1008785766ba3051c8995"
+    },
+    "js/ui.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "658e83ec6dcc465325e1ac5926e069c1928b6e0c471bad7b4be148977a627a93"
+    },
+    "js/discovery.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "2f8eba29b6dc65d673358570a706cd4aeeca6528aa6fd89b14eb9db61b5f0760"
+    },
+    "js/onboarding.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "2e4d1e193ad7c19a85656b26a61ce7493a3fea6991256eb38e52d9e975ac7eea"
+    },
+    "js/lootui.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "323818f10c3f0364439314ea45d99b78675de4d6a92d8f789fd537e9b50297ea"
+    },
+    "js/pause.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "7e5aad8a65e6e66350f67ab96dae8d962b06945364cdd259e2ea5b2a489738e1"
+    },
+    "js/settings.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "6498ce6257ea3e7b9a4f096fbb44e4c3ceb30de844a4e2dac9190f02f2d5c1d5"
+    },
+    "js/alchemy.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "4c4f6195189ad988635ffb7c3650c387fee809d0753f979da17a94d6f02830e4"
+    },
+    "js/home.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "8b0947e53d029e9abce8d0f7ea2de73e2bc5e7e2daf2971265371147efd19d66"
+    },
+    "js/worldlife.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "259091d0d97dbe831106048f67d271047336f88d70a8c2640a87c6e37a18216b"
+    },
+    "js/juice.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "35acda58690a2e460c33394e9c784e9f6c85c0238831b1cb7c0e6c91ca2ab2db"
+    },
+    "js/wilderness.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "bed13522dbb20743d83bfa2e49f4391ffa94d6b404481078474135ad3d167241"
+    },
+    "js/raiders.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "e08ddd9ca35bd4afe452cffc28a0812013fe9a7df066c38cd6e96d8310ab48ab"
+    },
+    "js/followers.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "f1ff0e669bb584dee4f6b4b967c35d06aa6966926ada3bb3ad27808a17093e1e"
+    },
+    "js/mounts.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "b3a222f3555f6bee41a6a32d5422522bb44901bfe104947c098d546056933cfd"
+    },
+    "js/gravestone.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "d692c4944256408f18d0e5fb7a6ef240cd9b7d376f3dc0fc3827dd85577b62dc"
+    },
+    "js/raidevents.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "224a9bed7b1f7f53972c3c055885b4776628cc651c35ea00c018fa6db1f86401"
+    },
+    "js/front.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "3e3fd6ebfd861dd6f494d2896feaf5fa3f2ac4ec01d7bd5deb1cb2ca7e6286eb"
+    },
+    "js/spawnunlocks.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "5eb4e058d926e48f96f244ce421f8dae8888254ed874c86dc09280013e340b4f"
+    },
+    "js/sockets.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "c4a843dd093db1be03d246d56aec1c86296f95cb977e2a23fb35fa834501ba98"
+    },
+    "js/lootvis.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "ad434b18ce90a0c1a5eacecce16e788045278074ce8c40ee5c7ebf37f6ff2282"
+    },
+    "js/main.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "9f4b35cd0c6cb6a76223c832044cd2523e2a2f600acddea85afde4d7c733db80"
+    },
+    "assets/art/anims/fx-fireball-impact.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "ddc99555fd16e74b26af4fc4dbfa1fe25c6294bd79f2df26be11e46675a3b536"
+    },
+    "assets/art/anims/fx-fireball-loop.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a1d78b240b5b784e160b6d4fefbb7d29352ef41ccb4d4197c34b89418d967377"
+    },
+    "assets/art/anims/fx-levelup.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "996b005097ca0c57216f31002d116e1c1d55f4d2b8a2f617621fa1de0dc30fe1"
+    },
+    "assets/art/anims/fx-lightning.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "0a0e264e2fea90d86346cd7f9cebbc760a69a57bee93fe8bfe2e351b89c53d5b"
+    },
+    "assets/art/anims/fx-lootbeam.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "b7d967d901a7594fb3ed5405043069ce72cb2888d4a3f18ff19c83690e120e0d"
+    },
+    "assets/art/anims/goblin-attack.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "9b3df164b0e97ba5e3a1385bf1c6c5f2b9955cd64559832180db72872f4887c0"
+    },
+    "assets/art/anims/goblin-death.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "2df0f5da6ab5a35c7328dcc6abd3c308c3d9adb6625d6d1acc75a37f95b522d8"
+    },
+    "assets/art/anims/goblin-hit.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "98de72b49e13c129ce44c004c8a64879e376ad643d2a160e7ab58824db466d87"
+    },
+    "assets/art/anims/goblin-walk-front.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "47a9fecd04ae04871a874224de4139cf8f7e878ae9af93f0f442561f09194c6d"
+    },
+    "assets/art/anims/goblin-walk-left.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "35ba8ab64db4019bb3c5d1fdc41c1d53b4460bada30533088b04482e836da99c"
+    },
+    "assets/art/anims/goblin-walk-right.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "22032875840db939ee9795cc734c6351de77a48bdcd8b6e92646d50cc99a710a"
+    },
+    "assets/art/anims/skeleton-champion-attack.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a81a0ad8b84b7f40a223ef929980b1b5306e1360e0030df7dbb949a776810978"
+    },
+    "assets/art/anims/skeleton-champion-death.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "4328b19a413faa18a31205f535f6a761b001f40327be1738dbe251781a4a91d4"
+    },
+    "assets/art/anims/skeleton-champion-hit.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "49ee14fac2b019629df370efbf32841aff796a85ed9588c867204b586158e5a4"
+    },
+    "assets/art/anims/skeleton-champion-walk-front.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "f26b79db1803ecb35e21c973a2b85724e3b2c51b55d5bf7f10458ab652a59d6f"
+    },
+    "assets/art/anims/skeleton-champion-walk-left.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "2025a06e8b2dda4c935e4dacd4475cdee8f8dd2ba1d32b8693f103a1480b594f"
+    },
+    "assets/art/anims/skeleton-champion-walk-right.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d3226f12c882c58b716cb4bbfaa394b30afef85ae414427a8f4966cb20213ad2"
+    },
+    "assets/art/anims/skeleton-warrior-attack.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "68dc697bbfbdb197d62c9a8c1f42f8f712abf79f844c3eb34c060496eaf1b93f"
+    },
+    "assets/art/anims/skeleton-warrior-death.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d2dab40a6c22ebcd6dafc6ff07e5ba086db5e12af9142bf2e3da7658725127c3"
+    },
+    "assets/art/anims/skeleton-warrior-hit.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "e08db69d1aa4b137897da7453767177adf56f16d0a2339ffa4a71a7a772f443b"
+    },
+    "assets/art/anims/skeleton-warrior-walk-front.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "9b7ee2411530e8a634b7b6119c57b97ffc01a105a29bbe47b1cf9e96084e4cd9"
+    },
+    "assets/art/anims/skeleton-warrior-walk-left.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "e8bbdfaaa3eb9da637cde31a5a78c32f65a065d86bc2230da83dc4913e58e451"
+    },
+    "assets/art/anims/skeleton-warrior-walk-right.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a8e7be509eb7b6c30b8b21192555dc51b4066013b1957635da35439b61c18495"
+    },
+    "assets/art/anims/wizard-cast.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "fd41391c8276d9699985aefcc02049806bf4daa443b1f0a8d6a95770b475d7aa"
+    },
+    "assets/art/anims/wizard-death.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "eb24166f9f7df422910aa247963f71ab185938fa4e47f39c49d304d2ef322bd5"
+    },
+    "assets/art/anims/wizard-hit.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "0303b1df411ca49587326e06aa04c09f1b86b82481cdb8fd7a8f0b1411972cf8"
+    },
+    "assets/art/anims/wizard-idle.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "ec6e58a364a1d32f3886f7b2313e3c8274adcd778fa083a62570b7ed95d2b407"
+    },
+    "assets/art/anims/wizard-melee.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "f218e02655877f2f74c44ec8f3623208ba5efe6b0048258a3ad619b86861c667"
+    },
+    "assets/art/anims/wizard-walk-back.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "826305ffc160a0d48a0eb0889de50894d50a74657fd7ce0842a2ea502ffd080a"
+    },
+    "assets/art/anims/wizard-walk-front.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "945e7acfd3f4555ca6a2d7d53f3734051bdfd2dd139f360ff63295994d8d995c"
+    },
+    "assets/art/anims/wizard-walk-left.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "2e15669705ff090e00976ae0b113181c192f44ac48f669f0ff758de1f7803c51"
+    },
+    "assets/art/anims/wizard-walk-right.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "078044c2d6e430e0d13f86e4dabc93789e62d05a6e9fe9724ee109e51cd08693"
+    },
+    "assets/art/anims/zombie-attack.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d702fcef21d694df2ddfd8b1cbf0ff834ad4e9a7244b4e28db8ec02536a9884b"
+    },
+    "assets/art/anims/zombie-death.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "36b451511b8dc6b31aec7596d031ac9f4bbe02edab352d7ad65c54953c8ccf7b"
+    },
+    "assets/art/anims/zombie-hit.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "1557303302c8740697887dd41d432c713792385f09901f905ae21b83c96df180"
+    },
+    "assets/art/anims/zombie-walk-front.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "91b82fcde399f2442d678d74a8dbba943d92ed544083326fab2baeb50bc77f6d"
+    },
+    "assets/art/anims/zombie-walk-left.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "afa683a4843df759a9339c991c603068a553ff1d35b27863d859d30a76c90099"
+    },
+    "assets/art/anims/zombie-walk-right.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7b61cfd58a6ae43f5c70cc66e0987182af86d66c2a61eadd1326f8ac50e4bb3c"
+    },
+    "assets/art/chars/goblin-idle.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "bbf100c1036e35ad6549d006811da8e8d5f311a1e0d703068f1f77f648c3d190"
+    },
+    "assets/art/chars/skeleton-champion-idle.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "3d4a4aec42c9801b8be69e02a33bb71ba30ccb1b039f7bdf29122147bc5624dc"
+    },
+    "assets/art/chars/skeleton-warrior-idle.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c789441da42978b44ebbcda60d187046012165c3e13c2bb9c61b5386a4fd4426"
+    },
+    "assets/art/chars/wizard-idle.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "950fa4e423f3135f03ce053e615771cf7af4dd2348921a031d95f5dc0bc0a5f1"
+    },
+    "assets/art/chars/zombie-idle.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "9c86882f84d63bdf95b13ca750100d2c60237d69847a132fede3f7291845b0a2"
+    },
+    "assets/art/manifest.json": {
+      "status": 200,
+      "cached": true,
+      "hash": "efe9ba77dc83e67133e1f3daf9558735d772508699c8310783f0a0e567a25c43"
+    },
+    "assets/art/props/brazier.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "add56fbba8efe7b8a5adde5b8dec2effeffcbf8056de532f170d2bf780fc6c4c"
+    },
+    "assets/art/props/bush-round.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c07ac35c9d88c63517dcef835b17bd4d917c52a0e4c1a254edeb252ed122574b"
+    },
+    "assets/art/props/campfire-stone-ring.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "84a336659bd68fea4437375be6768ef2f932f52750689834618be96c0a44678a"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-01.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "61113a64e8c0593e113dea149cdaa4aeea821b071970c7fbe2175c415a59c667"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-02.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7914dd97e122e7a881fb701e4c15be742477861a0c8e8a34a2c7ec559e49e7b5"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-03.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c4f6d667513fcd4ba16a8941f167d46120a9fa7c95f19ea7780c7053effa8301"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-04.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "b45deed96b9f36ca055ecc90621c3dfc0a7ffd57428eaf988b2a481fc835692d"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-05.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "b871b56ef538c0b5f571a6b3f7161e1a0804cecb82e94be0ba5abb11b9a323fe"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-06.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "37b971a645fc764ccc0470e971d50f5cdcd5330b1d42d55c98ddb90a9f66e0d3"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-07.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "b0ea016902ae4f6861a46d50428fbc9a8a10a266d731d737671448d2f12d6bc7"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-08.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "93878e3272ee08dd5c65a070fbcccd29a9f95b8dcc39f50fff8be7fa18ef14ee"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-09.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "49aa115188cefd8d2b7e753077c3f5c8979d345230bd1d2c06e3d35506b17837"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-10.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a97b185f0aa8ed8cd79f4bfc704669fa23225f4c592875176b023b2364e6ddae"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-11.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "470891e7a078acfd72ff165a38757d2efc21c8e2c0ca2bc216d4a6a98b54e9ad"
+    },
+    "assets/art/props/decals/decal-flowers-mixed-12.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "5b7428127f37f7de3a93b9af259f6f42fa5094c7d03dc69da2bf09dbe1e2a4a7"
+    },
+    "assets/art/props/decals/decal-flowers-white-01.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "6457f49467f59f2c61de376b511c1de6a85716e7fa98692cdb689826b0aa7cf6"
+    },
+    "assets/art/props/decals/decal-flowers-white-02.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "1b97c58b15ac816197f01d92324eff107a6420fd14498384529f251077402b7c"
+    },
+    "assets/art/props/decals/decal-flowers-white-03.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "5ef9667feea39c46e6f4b3d6c491737c910b565289b0ae447a137236d17cbd26"
+    },
+    "assets/art/props/decals/decal-flowers-white-04.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "fefa3d58de347f0bcade9f4408dbe5669e34ab709398ee6b733a814438e7853f"
+    },
+    "assets/art/props/decals/decal-flowers-white-05.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c7cd8e3c8cc7f76733ec0c05a06b922a11731c2a915158dc9f53c3e2eb4195eb"
+    },
+    "assets/art/props/decals/decal-flowers-white-06.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d705c1c9280e3979fb84b846faf41f53307fbd0674c69fcaa17fa87c72b152d1"
+    },
+    "assets/art/props/decals/decal-flowers-white-07.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c82b80e0d919d5f39bd458066d619ddf7282f2b606a09692378797530abb3689"
+    },
+    "assets/art/props/decals/decal-flowers-white-08.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a40a5964823447e562246ed8540f96799d320993587c2c4d9153d09e5874cb82"
+    },
+    "assets/art/props/decals/decal-flowers-white-09.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c62d7c273d6355be6b09e93a205e137f1c488a1e5804195b1dbdb989676a02ad"
+    },
+    "assets/art/props/decals/decal-flowers-white-10.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "9bad2f27e73c153e2e115e928251d33977b512b8579b617037e27908ee797ccb"
+    },
+    "assets/art/props/decals/decal-flowers-white-11.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "4ce96ae55b30f177bf2db20531e0e969d5f4e3f9d96cffd60015126379991a69"
+    },
+    "assets/art/props/decals/decal-flowers-white-12.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "9f89f03e205978568de50e67bb2af3a81b09bf6c74a36c41b7e6fa7c83570db2"
+    },
+    "assets/art/props/decals/decal-grass-tuft-01.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "be53f12facef4c6ee4ac407513c486b54bca85ee3b29e31d237dc82553949916"
+    },
+    "assets/art/props/decals/decal-grass-tuft-02.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "9399a2506a332b85614ab8888ec24ac057447d57281b8f46cd9b1cd142c87b31"
+    },
+    "assets/art/props/decals/decal-grass-tuft-03.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "3c5ad8aa435b0786684d5995a30b1ba0af8df389a7a34f039f114feb75a92a5a"
+    },
+    "assets/art/props/decals/decal-grass-tuft-04.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "ee2559fc0fee881bc5752310f6bdeebc14dc49c996aaef7c27374e26f0f590d6"
+    },
+    "assets/art/props/decals/decal-grass-tuft-05.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "32e71cb7b74be47fabebd35ee99b39099923dc072904e8a3e6e8558e0c846874"
+    },
+    "assets/art/props/decals/decal-grass-tuft-06.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "e56184f2f578e98af9afacd5c2422b11fbe5ed7e5841ec5b2d61bdb68f994f59"
+    },
+    "assets/art/props/decals/decal-grass-tuft-07.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a89a95cb20b6e6c0aa1b2ed7b71f16f3bb5f8023186f6a8ff560c50c0834b621"
+    },
+    "assets/art/props/decals/decal-grass-tuft-08.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "dff09fc7ffaca52ffb7e03e178f2cd2f95055f9e0cf2fc489a249952bc5eb840"
+    },
+    "assets/art/props/decals/decal-grass-tuft-09.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7dcc7c9db314d552781fa9276195b01851b12aeda6ea5a52a84caf56f477e54b"
+    },
+    "assets/art/props/decals/decal-grass-tuft-10.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "1c9894d1b9daa0702f794898647d4bbfe05f6db70d70387d8b7fd2f352b815ab"
+    },
+    "assets/art/props/decals/decal-grass-tuft-11.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "b23eb96808a90c96b478d18b1f1c2c1eb75fce3a03a597043230adf48e80287d"
+    },
+    "assets/art/props/decals/decal-grass-tuft-12.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "cd86459e1efa59dabd9067d478f3de93aebc64197dacb23bdf8117d0e7df1b62"
+    },
+    "assets/art/props/fern-clump.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "41ea878ebde06c4e2b32604d02a3a8f5d2ff9a933ee3226055b8b74540603cb0"
+    },
+    "assets/art/props/flowers-purple-patch.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "a6c4061934dc1c2445156b80d937a3862ad1a7090937bf6c2feb7e4c65ce546e"
+    },
+    "assets/art/props/flowers-white-patch.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d6b687ad121955a5463224662b4bfa372a76eda8ca542279fcabf1f8d9945408"
+    },
+    "assets/art/props/flowers-wild-meadow.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "6f28f10519122b35f343c8e6957d91e9832528a1b9695eac0eb010ed015c5e3b"
+    },
+    "assets/art/props/grass-clump-tall.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "1b441a322983d0d3df1858ce43ca321b7b8352881da6dcc168cc8fe888557973"
+    },
+    "assets/art/props/rocks-mossy-boulders.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "4b36917aa96a7a04539e5541948aa2226097bc93225e989cc064219821d41850"
+    },
+    "assets/art/props/ruin-pillar-short.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "081aab8591e36f5255cff7cfead252766cc65d6333d93f896f31fde2777edcc4"
+    },
+    "assets/art/props/ruin-pillar-tall.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c8c85ad743dbebf2c24ce2f7b4623d0f7b1b933c36596a02e001cdcff5fd88b6"
+    },
+    "assets/art/props/ruin-wall-corner.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "6df522604baeafe760405f17e5282fa0e6db7fcb052491b145784108e6dea24d"
+    },
+    "assets/art/props/ruin-wall-long.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c1c9e72140cbdb06b2b6622d7424dbb0d88449ac13267a0c7e914165c4d74ccb"
+    },
+    "assets/art/props/ruin-wall-low.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "c5a95dec65daf5d9b432475f1a4e278d0b61e2c1fab2d046e7f9be9dd588d298"
+    },
+    "assets/art/props/treasure-chest-loot-beams.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "70616de008b9399228b8fd702117bcd326557b03afdbc13f243fafbe0b2e2681"
+    },
+    "assets/art/props/treasure-chest-open.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d033f96b78f063b87c8aabf7266ba70d657277b55989e932edb1dc41633ee44a"
+    },
+    "assets/art/props/tree-dead.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "66adc3dc6e7fd244fbdeac2ed1d87b3f3f5a3f41a7840fd4ef81ec6f39dbb240"
+    },
+    "assets/art/props/tree-oak.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "2da87003b626a1eb0dc519042593c1eb21e133a80fb45fc881c1f22cb0903dd3"
+    },
+    "assets/art/props/tree-pine-2.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "0521ef510c26947eb361696d837848aa32356f369d9a67dc449192932cc66b46"
+    },
+    "assets/art/props/tree-pine.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "7c487b92981cab4fb8506c331069de9f4d7ca8cf55cd59ed8844465ae93ca481"
+    },
+    "assets/art/tiles/ground-dirt-path.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d41322378c6c2b2b01080cc853c2bec2c690f78f341e8eb847362ad426514664"
+    },
+    "assets/art/tiles/ground-flagstone.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "89604f7c4b725303b85e5a5be16d059916292cb046828d31b6a53fd419f3a107"
+    },
+    "assets/art/tiles/ground-mossy-grass.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "1b6d37bf262feb56f24e8f6f98c322b5120236d2245758e5253530e549413954"
+    },
+    "css/raidscape-theme.css": {
+      "status": 200,
+      "cached": true,
+      "hash": "7c760a9d43010da30fad64a9a5734edd56dacb4e6c6eaef949d5a6b9605b0979"
+    },
+    "css/premium-hud.css": {
+      "status": 200,
+      "cached": true,
+      "hash": "3479d01ef2be7ec7623cfb89372923648c6878cdd477b5f0a1fe2898d2aaa6b5"
+    },
+    "css/premium-journal.css": {
+      "status": 200,
+      "cached": true,
+      "hash": "cc940c71928a61183aded15cce2077f2d6f6a52e984206b771cc0cd796818e5c"
+    },
+    "css/premium-inventory.css": {
+      "status": 200,
+      "cached": true,
+      "hash": "3d1802f147a265fcdfd297d0f5eb845d83527439ea749deb1c888a025c38e650"
+    },
+    "css/premium-home.css": {
+      "status": 200,
+      "cached": true,
+      "hash": "cf126e277b68665cc7111158c0928940fb24ca82c6f6ce4a7de64a63e54feb34"
+    }
+  }
+}
