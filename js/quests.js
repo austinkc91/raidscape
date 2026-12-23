@@ -554,8 +554,23 @@
     if (dirty) RS.Save.save();
   }
 
+  // Legacy Haven reach_loc steps are authored in the original world's
+  // coordinate space. Native continent worlds compile their own local bounds,
+  // so coincidentally matching local coordinates there must never satisfy a
+  // legacy location step. Authority comes from the live game world
+  // (window.__game.world, as main.js exposes it) — never from player fields.
+  // With no live world context the pre-existing legitimate behavior stands.
+  function legacyLocationAuthority() {
+    let game = null;
+    try { game = (typeof window !== 'undefined' && window.__game) || null; } catch (e) { game = null; }
+    const world = game && game.world;
+    if (!world) return true;
+    return !world.continentProfile;
+  }
+
   function onQuestLocationCheck(player) {
     if (!player || !player.alive || !RS.Save) return;
+    if (!legacyLocationAuthority()) return;
     let dirty = false;
     for (let i = 0; i < QUESTS.length; i++) {
       const q = QUESTS[i];
