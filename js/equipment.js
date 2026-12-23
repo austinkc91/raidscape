@@ -158,8 +158,9 @@
     if (Array.isArray(gearDefs)) {
       for (let i = 0; i < gearDefs.length; i++) {
         const v = gearDefs[i];
-        const def = typeof v === 'string' ? RS.Items.get(v) : v;
-        if (!def || def.id === undefined) continue;
+        const rawDef = typeof v === 'string' ? RS.Items.get(v) : v;
+        if (!rawDef || rawDef.id === undefined) continue;
+        const def = (rawDef.temper === undefined) ? effectiveDef(rawDef) : rawDef;
         const slot = slotOf(def);
         if (!slot) continue;
         if (slot === 'ammo' && ammoCount !== undefined && ammoCount <= 0) continue;
@@ -324,9 +325,9 @@
       rows.push({ key: 'fireRate', label: 'Swing rate', value: def.fireRate + ' /s' });
       rows.push({ key: 'reach', label: 'Reach', value: (def.reach / 16).toFixed(1) + ' m' });
     } else {
-      rows.push({ key: 'fireRate', label: 'Cast rate', value: def.fireRate + ' /s' });
-      rows.push({ key: 'manaCost', label: 'Mana cost', value: def.manaCost + ' / cast' });
-      rows.push({ key: 'manaPool', label: 'Mana pool', value: String(def.manaPool) });
+      rows.push({ key: 'fireRate', label: def.kind === 'ranged' ? 'Attack rate' : 'Cast rate', value: def.fireRate + ' /s' });
+      if (def.manaCost !== undefined) rows.push({ key: 'manaCost', label: 'Mana cost', value: def.manaCost + ' / cast' });
+      if (def.manaPool !== undefined) rows.push({ key: 'manaPool', label: 'Mana pool', value: String(def.manaPool) });
     }
     if (def.pierce) rows.push({ key: 'pierce', label: 'Pierce', value: String(def.pierce) });
     return rows;
@@ -337,7 +338,7 @@
     const sign = d > 0 ? '+' : '−';
     if (pct) return sign + (Math.round(Math.abs(d) * 1000) / 10) + '%';
     if (Math.abs(d) < 0.05) return '0';
-    const n = Math.round(d * 10) / 10;
+    const n = Math.round(Math.abs(d) * 10) / 10;
     return sign + n;
   }
 
@@ -397,7 +398,9 @@
     // Weapon attack fields (read from the item definitions, not the passive
     // aggregate) so damage, speed and mana cost deltas show for blades/bows.
     if (slot === 'weapon' && candidateDef) {
-      const fields = [['damage', 'Damage'], ['fireRate', candidateDef.kind === 'melee' ? 'Swing rate' : 'Cast rate'], ['manaCost', 'Mana cost'], ['manaPool', 'Mana pool'], ['reach', 'Reach']];
+      const rateLabel = candidateDef.kind === 'melee' ? 'Swing rate'
+        : (candidateDef.kind === 'ranged' ? 'Attack rate' : 'Cast rate');
+      const fields = [['damage', 'Damage'], ['fireRate', rateLabel], ['manaCost', 'Mana cost'], ['manaPool', 'Mana pool'], ['reach', 'Reach']];
       for (let i = 0; i < fields.length; i++) {
         const key = fields[i][0];
         const curV = current && typeof current[key] === 'number' ? current[key] : null;
@@ -409,10 +412,17 @@
         if (key === 'manaCost') tone = delta < 0 ? 'pos' : (delta > 0 ? 'neg' : 'flat');
         else tone = delta > 0 ? 'pos' : (delta < 0 ? 'neg' : 'flat');
         let deltaStr = '0';
-        if (delta !== 0) {
+        if (Math.abs(delta) >= 0.05) {
           const sign = delta > 0 ? '+' : '−';
-          deltaStr = sign + (Math.round(Math.abs(delta) * 10) / 10);
-          if (key === 'fireRate' || key === 'manaCost') deltaStr += ' /s';
+          if (key === 'reach') {
+            // Reach is stored in pixels (16 px = 1 m); display metres like the
+            // before/after columns, keep the raw pixel delta on the row.
+            deltaStr = sign + (Math.abs(delta) / 16).toFixed(1) + ' m';
+          } else {
+            deltaStr = sign + (Math.round(Math.abs(delta) * 10) / 10);
+            if (key === 'fireRate') deltaStr += ' /s';
+            else if (key === 'manaCost') deltaStr += ' / cast';
+          }
         }
         rows.push({
           key: key, label: fields[i][1],
