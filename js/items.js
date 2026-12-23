@@ -1673,15 +1673,31 @@
       const rows = [];
       if (def.cat === 'weapon') {
         rows.push(['Damage', def.bolts ? def.damage + ' × ' + def.bolts + ' bolts' : String(def.damage)]);
-        rows.push([def.kind === 'melee' ? 'Swing rate' : 'Cast rate', def.fireRate + ' / s']);
+        // Bows are ranged attacks, not spells: match the equipment compare labels.
+        const rateLabel = def.kind === 'melee' ? 'Swing rate'
+          : (def.kind === 'ranged' ? 'Attack rate' : 'Cast rate');
+        rows.push([rateLabel, def.fireRate + ' / s']);
         if (def.kind === 'melee') {
           rows.push(['Reach', (def.reach / 16).toFixed(1) + ' m']);
           rows.push(['Knockback', String(def.knock || 0)]);
         } else {
-          if (typeof def.manaCost === 'number') rows.push(['Mana cost', def.manaCost + ' / cast']);
-          if (typeof def.manaPool === 'number') rows.push(['Mana pool', String(def.manaPool)]);
-          if (typeof def.manaRegen === 'number') rows.push(['Mana regen', def.manaRegen + ' / s']);
-          rows.push(['Spell', RS.Items.spellName(def) || '—']);
+          // Combat gates every non-melee attack on mana and deducts def.manaCost per
+          // shot (updatePlayerWeapon LOW MANA + castPlayerAttack), so bows genuinely
+          // spend mana: keep the real rows and only drop the spell-only framing.
+          if (def.kind === 'magic') {
+            if (typeof def.manaCost === 'number') rows.push(['Mana cost', def.manaCost + ' / cast']);
+            if (typeof def.manaPool === 'number') rows.push(['Mana pool', String(def.manaPool)]);
+            if (typeof def.manaRegen === 'number') rows.push(['Mana regen', def.manaRegen + ' / s']);
+            rows.push(['Spell', RS.Items.spellName(def) || '—']);
+          } else {
+            if (typeof def.manaCost === 'number') rows.push(['Mana cost', def.manaCost + ' / shot']);
+            if (typeof def.manaPool === 'number') rows.push(['Mana pool', String(def.manaPool)]);
+            if (typeof def.manaRegen === 'number') rows.push(['Mana regen', def.manaRegen + ' / s']);
+            if (def.spell) {
+              const proj = RS.Items.spellName(def);
+              if (proj) rows.push(['Projectile', proj]);
+            }
+          }
           rows.push(['Range', def.range >= 1400 ? 'Long' : (def.range >= 900 ? 'Medium' : 'Short')]);
         }
         if (def.pierce) rows.push(['Trait', 'Pierces ' + def.pierce + ' target' + (def.pierce > 1 ? 's' : '')]);
