@@ -404,20 +404,55 @@
   function unlock(id) {
     const def = getDef(id);
     if (!def) return { ok: false, msg: 'Unknown follower' };
-    const e = getEntry(id);
-    if (e.unlocked) return { ok: false, msg: 'Already unlocked' };
-    if (!spendCoins(def.cost)) {
+    // Non-mutating checks first: getEntry() would create a default roster
+    // entry, so the already-unlocked guard reads the raw store instead.
+    const stPeek = getStore();
+    const peek = stPeek.roster[id];
+    if (peek && peek.unlocked) return { ok: false, msg: 'Already unlocked' };
+    const S = RS.Save;
+    if (!S || !S.txBegin || !S.txCommit || !S.txAbort) {
+      // Defensive legacy path for hosts without transaction support; the
+      // shipped build always has Save tx, so this never runs there.
+      const e = getEntry(id);
+      if (!debitCoins(def.cost)) {
+        return { ok: false, msg: 'Need ' + def.cost + ' gp (have ' + getCoins() + ' gp)' };
+      }
+      e.unlocked = true;
+      e.fallen = false;
+      e.level = 1;
+      e.xp = 0;
+      const st0 = getStore();
+      st0.activeId = id;
+      if (S && S.save) S.save();
+      if (RS.Audio && RS.Audio.levelUp) RS.Audio.levelUp();
+      return { ok: true, msg: (def.type === 'pet' ? 'Tamed ' : 'Hired ') + def.name + '!' };
+    }
+    // Hiring/taming is a durable transaction: the coin debit and the roster
+    // unlock/active-selection become observable only when the storage write
+    // succeeds. On a failed commit the exact pre-unlock profile is restored
+    // (including no stray roster entry), so a retry charges the quoted cost
+    // once and never grants a follower on a lost save.
+    if (getCoins() < def.cost) {
       return { ok: false, msg: 'Need ' + def.cost + ' gp (have ' + getCoins() + ' gp)' };
     }
+    S.txBegin();
+    if (!debitCoins(def.cost)) {
+      S.txAbort();
+      return { ok: false, msg: 'Need ' + def.cost + ' gp (have ' + getCoins() + ' gp)' };
+    }
+    const e = getEntry(id);
     e.unlocked = true;
     e.fallen = false;
     e.level = 1;
     e.xp = 0;
     const st = getStore();
     st.activeId = id;
-    if (RS.Save && RS.Save.save) RS.Save.save();
-    if (RS.Audio && RS.Audio.levelUp) RS.Audio.levelUp();
-    return { ok: true, msg: (def.type === 'pet' ? 'Tamed ' : 'Hired ') + def.name + '!' };
+    if (S.txCommit()) {
+      if (RS.Audio && RS.Audio.levelUp) RS.Audio.levelUp();
+      return { ok: true, msg: (def.type === 'pet' ? 'Tamed ' : 'Hired ') + def.name + '!' };
+    }
+    S.txAbort();
+    return { ok: false, msg: 'Save failed — no coins spent' };
   }
 
   function setActive(id) {
@@ -439,18 +474,47 @@
 
   function revive(id) {
     const def = getDef(id);
-    const e = getEntry(id);
-    if (!def || !e.unlocked || !e.fallen) return { ok: false, msg: 'Does not need reviving' };
+    // Non-mutating checks first (getEntry() would create a default entry).
+    const stPeek = getStore();
+    const peek = stPeek.roster[id];
+    if (!def || !peek || !peek.unlocked || !peek.fallen) return { ok: false, msg: 'Does not need reviving' };
     const fee = reviveCost(id);
     const coins = getCoins();
     const paid = coins >= fee ? fee : 0; // Emergency free mend if broke so player isn't soft-locked
-    if (paid > 0) spendCoins(paid);
+    const S = RS.Save;
+    if (!S || !S.txBegin || !S.txCommit || !S.txAbort) {
+      // Defensive legacy path for hosts without transaction support.
+      if (paid > 0 && !debitCoins(paid)) {
+        return { ok: false, msg: 'Save failed — no coins spent' };
+      }
+      const e0 = getEntry(id);
+      e0.fallen = false;
+      const st0 = getStore();
+      if (!st0.activeId) st0.activeId = id;
+      if (S && S.save) S.save();
+      if (RS.Audio && RS.Audio.heal) RS.Audio.heal();
+      return { ok: true, msg: def.name + ' revived' + (paid > 0 ? (' (-' + paid + ' gp)') : ' (camp healer aid)') };
+    }
+    // Revival is a durable transaction: a paid fee debits real coins and the
+    // fallen flag (and re-selection) commit in one observable write; the free
+    // camp-healer mend is likewise committed durably. Success and audio fire
+    // only after the actual commit; on failure the exact pre-revive profile
+    // is restored, so a retry charges the quoted fee once.
+    S.txBegin();
+    if (paid > 0 && !debitCoins(paid)) {
+      S.txAbort();
+      return { ok: false, msg: 'Save failed — no coins spent' };
+    }
+    const e = getEntry(id);
     e.fallen = false;
     const st = getStore();
     if (!st.activeId) st.activeId = id;
-    if (RS.Save && RS.Save.save) RS.Save.save();
-    if (RS.Audio && RS.Audio.heal) RS.Audio.heal();
-    return { ok: true, msg: def.name + ' revived' + (paid > 0 ? (' (-' + paid + ' gp)') : ' (camp healer aid)') };
+    if (S.txCommit()) {
+      if (RS.Audio && RS.Audio.heal) RS.Audio.heal();
+      return { ok: true, msg: def.name + ' revived' + (paid > 0 ? (' (-' + paid + ' gp)') : ' (camp healer aid)') };
+    }
+    S.txAbort();
+    return { ok: false, msg: 'Save failed — no coins spent' };
   }
 
   function upgrade(id, slot) {
