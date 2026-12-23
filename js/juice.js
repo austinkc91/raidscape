@@ -28,8 +28,16 @@
 
   function ensureAC() {
     if (!canAudio) return null;
+    // Hidden-tab lifecycle: combat cues must never create, resume or feed an
+    // AudioContext while the tab is hidden (pause policy lives in audio.js/main.js).
+    if (typeof document !== 'undefined' && document.hidden) return null;
     if (ac) {
-      if (ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+      if (ac.state === 'suspended') {
+        try {
+          const p = ac.resume();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) {}
+      }
       if (master) {
         try { master.gain.setValueAtTime(getMasterGain(), ac.currentTime); } catch (e) {}
       }
@@ -56,7 +64,9 @@
   }
 
   function tone(freq, freq2, dur, type, vol, delay, pan) {
-    if (!ensureAC() || !master || getMasterGain() <= 0.0001) return;
+    // Mute/zero-gain gate first: never create/resume a context or allocate nodes.
+    if (getMasterGain() <= 0.0001) return;
+    if (!ensureAC() || !master) return;
     const t0 = ac.currentTime + (delay || 0);
     const d = Math.max(0.015, dur || 0.08);
     const o = ac.createOscillator();
@@ -84,7 +94,9 @@
   }
 
   function noise(dur, vol, freq, q, delay, sweepTo, filterType) {
-    if (!ensureAC() || !master || getMasterGain() <= 0.0001) return;
+    // Mute/zero-gain gate first: never create/resume a context or allocate nodes.
+    if (getMasterGain() <= 0.0001) return;
+    if (!ensureAC() || !master) return;
     const buf = getNoiseBuf();
     if (!buf) return;
     const t0 = ac.currentTime + (delay || 0);
