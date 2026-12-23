@@ -310,6 +310,43 @@
     return baseId + '__s' + sockets.length + '_' + parts.join('.');
   }
 
+  // Socket indices arriving from saves, the UI or scripted callers must be real
+  // array indices: NaN / fractional / string / null / undefined must never reach
+  // the mutation code below — a junk key would rebuild the SAME id and silently
+  // eat the gem (socket) or charge the fee and mint a free gem (unsocket).
+  function validSocketIndex(socketIndex, count) {
+    return Number.isInteger(socketIndex) && socketIndex >= 0 && socketIndex < count;
+  }
+
+  // Gear-conservation guard: snapshot everything a socket mutation may touch so
+  // a failed or faulted operation rolls back exactly (same counts, same loadout,
+  // same enchant/temper maps, then re-saved).
+  function snapshotGearState() {
+    const data = RS.Save ? RS.Save.data : null;
+    if (!data || !Array.isArray(data.stash)) return null;
+    return {
+      stash: data.stash.map(s => ({ id: s.id, count: s.count })),
+      // Whole loadout (gear slots, weapon/armor aliases, ammoCount, med
+      // reservations) so a faulted operation restores it exactly.
+      loadout: data.loadout ? JSON.parse(JSON.stringify(data.loadout)) : null,
+      enchantments: JSON.parse(JSON.stringify(data.enchantments || {})),
+      tempered: JSON.parse(JSON.stringify(data.tempered || {}))
+    };
+  }
+
+  function restoreGearState(snap) {
+    if (!snap || !RS.Save || !RS.Save.data) return;
+    const data = RS.Save.data;
+    data.stash.length = 0;
+    snap.stash.forEach(s => data.stash.push({ id: s.id, count: s.count }));
+    data.enchantments = snap.enchantments;
+    data.tempered = snap.tempered;
+    if (data.loadout && snap.loadout) {
+      for (const k in data.loadout) if (!(k in snap.loadout)) delete data.loadout[k];
+      Object.assign(data.loadout, snap.loadout);
+    }
+  }
+
   function buildUnidId(trueId) {
     if (!trueId) return trueId;
     if (isUnidentifiedId(trueId)) return trueId;
@@ -895,7 +932,7 @@
     if (!RS.Save) return { ok: false, msg: 'Save unavailable' };
     const parsed = parseSocketId(itemId);
     if (!parsed) return { ok: false, msg: 'Item has no sockets' };
-    if (socketIndex < 0 || socketIndex >= parsed.count) return { ok: false, msg: 'Invalid socket' };
+    if (!validSocketIndex(socketIndex, parsed.count)) return { ok: false, msg: 'Invalid socket' };
     if (parsed.sockets[socketIndex]) return { ok: false, msg: 'Socket already filled' };
     const gk = ITEM_TO_SOCKET_KEY[gemItemId];
     if (!gk || !SOCKETABLES[gk]) return { ok: false, msg: 'Not socketable' };
@@ -908,13 +945,27 @@
     const newDef = ensureItemDef(newId);
     if (!newDef) return { ok: false, msg: 'Socket failed' };
 
-    RS.Save.removeFromStash(itemId, 1);
-    RS.Save.removeFromStash(gemItemId, 1);
-    RS.Save.addToStash([{ id: newId, count: 1 }], true);
-    transferGearLevels(itemId, newId);
-    swapEquippedGearId(itemId, newId);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
+    // All-or-nothing: debits, credits, level transfer, equipped-ID swap,
+    // loadout normalization and finalization all sit inside one transaction.
+    // A refused debit, a no-op credit (unknown def), a validator that mutates
+    // then throws, or any other fault restores the bank/loadout/level snapshot
+    // and re-saves before reporting an explicit failure — no success UI/audio.
+    const undo = snapshotGearState();
+    try {
+      if (!RS.Save.removeFromStash(itemId, 1)) throw new Error('gear debit failed');
+      if (!RS.Save.removeFromStash(gemItemId, 1)) throw new Error('gem debit failed');
+      const preNew = RS.Save.stashCount(newId);
+      RS.Save.addToStash([{ id: newId, count: 1 }], true);
+      if (RS.Save.stashCount(newId) <= preNew) throw new Error('socketed credit failed');
+      transferGearLevels(itemId, newId);
+      swapEquippedGearId(itemId, newId);
+      RS.Save.validateLoadout(true);
+      RS.Save.save();
+    } catch (e) {
+      restoreGearState(undo);
+      RS.Save.save();
+      return { ok: false, msg: 'Socket failed — Bank unchanged' };
+    }
 
     if (RS.Audio) {
       if (RS.Audio.keyUnlock) RS.Audio.keyUnlock();
@@ -929,7 +980,7 @@
     if (!RS.Save) return { ok: false, msg: 'Save unavailable' };
     const parsed = parseSocketId(itemId);
     if (!parsed) return { ok: false, msg: 'Item has no sockets' };
-    if (socketIndex < 0 || socketIndex >= parsed.count) return { ok: false, msg: 'Invalid socket' };
+    if (!validSocketIndex(socketIndex, parsed.count)) return { ok: false, msg: 'Invalid socket' };
     const gk = parsed.sockets[socketIndex];
     if (!gk || !SOCKETABLES[gk]) return { ok: false, msg: 'Socket is empty' };
     const g = SOCKETABLES[gk];
@@ -946,14 +997,28 @@
     const newDef = ensureItemDef(newId);
     if (!newDef) return { ok: false, msg: 'Unsocket failed' };
 
-    RS.Save.removeFromStash('coins', cost);
-    RS.Save.removeFromStash(itemId, 1);
-    RS.Save.addToStash([{ id: newId, count: 1 }], true);
-    RS.Save.addToStash([{ id: g.itemId, count: 1 }], true);
-    transferGearLevels(itemId, newId);
-    swapEquippedGearId(itemId, newId);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
+    // All-or-nothing: fee + gear debits, both credits (including the final gem
+    // credit), level transfer, equipped swap, normalization and finalization
+    // share one transaction with exact rollback.
+    const undo = snapshotGearState();
+    try {
+      if (!RS.Save.removeFromStash('coins', cost)) throw new Error('fee debit failed');
+      if (!RS.Save.removeFromStash(itemId, 1)) throw new Error('gear debit failed');
+      const preNew = RS.Save.stashCount(newId);
+      const preGem = RS.Save.stashCount(g.itemId);
+      RS.Save.addToStash([{ id: newId, count: 1 }], true);
+      if (RS.Save.stashCount(newId) <= preNew) throw new Error('gear credit failed');
+      RS.Save.addToStash([{ id: g.itemId, count: 1 }], true);
+      if (RS.Save.stashCount(g.itemId) <= preGem) throw new Error('gem credit failed');
+      transferGearLevels(itemId, newId);
+      swapEquippedGearId(itemId, newId);
+      RS.Save.validateLoadout(true);
+      RS.Save.save();
+    } catch (e) {
+      restoreGearState(undo);
+      RS.Save.save();
+      return { ok: false, msg: 'Unsocket failed — Bank unchanged' };
+    }
 
     if (RS.Audio) RS.Audio.click();
     if (RS.Home && RS.Home.refresh) RS.Home.refresh();
@@ -1044,6 +1109,18 @@
   let activePickerSlot = null;
 
   // Renders the Identify / Socket panel inside Home Base's item detail sheet.
+  // Inline failure feedback inside the sockets detail box (the camp toast API is
+  // not exported, and a denied action must be visible where the player clicked).
+  function sockNotice(box, msg) {
+    if (!box) return;
+    const old = box.querySelector('.rs-ds-notice');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'rs-ds-notice';
+    el.textContent = msg || 'Socket failed';
+    box.appendChild(el);
+  }
+
   function renderDetailExtra(def, detailEl) {
     if (!detailEl) return;
     let box = document.getElementById('rs-detail-sockets');
@@ -1073,10 +1150,12 @@
         } else if (act === 'do-socket') {
           const gemId = b.getAttribute('data-gem');
           activePickerSlot = null;
-          socketGem(itemId, idx, gemId);
+          const res = socketGem(itemId, idx, gemId);
+          if (!res || !res.ok) sockNotice(box, (res && res.msg) || 'Socket failed');
         } else if (act === 'unsocket') {
           activePickerSlot = null;
-          unsocketGem(itemId, idx);
+          const res = unsocketGem(itemId, idx);
+          if (!res || !res.ok) sockNotice(box, (res && res.msg) || 'Unsocket failed');
         }
       });
     }
@@ -1274,6 +1353,7 @@
       '.rs-detail-sockets{margin:8px 0;padding:8px 10px;border-radius:9px;background:rgba(16,18,24,0.75);border:1px solid rgba(255,215,130,0.22)}',
       '.rs-ds-head{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:800;letter-spacing:0.08em;color:#f5c04f;margin-bottom:6px}',
       '.rs-ds-head span{font-weight:500;color:#9da7b8;letter-spacing:0}',
+      '.rs-ds-notice{margin-top:6px;padding:5px 8px;border-radius:6px;font-size:11px;font-weight:600;color:#ffd9d9;background:rgba(255,77,77,0.14);border:1px solid rgba(255,77,77,0.4)}',
       '.rs-id-row{display:flex;gap:6px;flex-wrap:wrap}',
       '.rs-sock-list{display:flex;flex-direction:column;gap:6px}',
       '.rs-sock-slot{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08)}',
