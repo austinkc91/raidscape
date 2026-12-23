@@ -468,12 +468,18 @@
     return h;
   }
 
+  function isUsableConsumable(def) {
+    if (RS.Save && RS.Save.usableConsumable) return RS.Save.usableConsumable(def);
+    return !!def && def.cat === 'consumable' &&
+      (!!def.heal || !!def.restoreMana || !!def.restorePrayer || !!def.restoreStamina || !!def.teleport);
+  }
+
   function compatInfo(slot, id) {
     const EQ = RS.Equipment;
     const def = RS.ITEMS[id];
     if (!def) return { compat: false, locked: false };
     if (slot === 'med0' || slot === 'med1') {
-      return { compat: def.cat === 'consumable' && !!def.heal, locked: false };
+      return { compat: isUsableConsumable(def), locked: false };
     }
     if (!EQ) return { compat: false, locked: false };
     const s = EQ.slotOf(def);
@@ -517,7 +523,7 @@
       renderAll();
       return;
     }
-    if (def.cat === 'consumable' && def.heal) {
+    if (isUsableConsumable(def)) {
       if (!cur.meds[0]) cur.meds[0] = id;
       else if (!cur.meds[1]) cur.meds[1] = id;
       else { RS.Audio.deny(); return; }
@@ -653,7 +659,7 @@
           '<div class="lo-slot-ico">' + (def ? Items.icon(def.id) : RS.Icons.svg('plus')) + '</div>' +
           '<div class="lo-slot-txt">' +
             '<div class="lo-slot-name">' + (def ? def.name : 'EMPTY') + '</div>' +
-            '<div class="lo-slot-sub">' + (def ? 'Heals ' + def.heal : 'Tap to add') + '</div>' +
+            '<div class="lo-slot-sub">' + (def ? Items.summary(def) : 'Tap to add') + '</div>' +
           '</div>' +
         '</div>' +
         (def && RS.Gravestone && RS.Gravestone.renderSlotPinButton ? RS.Gravestone.renderSlotPinButton(slotKey, true, pouchSum) : '') +
@@ -669,7 +675,7 @@
     const protVal = pouchSum ? pouchSum.protectedValue : 0;
     h += '<div class="lo-risk">' +
       '<div class="lo-risk-row"><span>GEAR AT RISK</span><strong>' + Items.fmtValue(atRiskVal) + '</strong></div>' +
-      (protVal > 0 ? '<div class="lo-risk-row lo-risk-safe"><span>🛡 SAFE POUCH PROTECTED</span><strong>' + Items.fmtValue(protVal) + '</strong></div>' : '') +
+      (protVal > 0 ? '<div class="lo-risk-row lo-risk-safe"><span><span class="risk-shield">' + RS.Icons.svg('shield') + '</span>SAFE POUCH PROTECTED</span><strong>' + Items.fmtValue(protVal) + '</strong></div>' : '') +
       '<div class="lo-risk-sub">Safe Pouch items return to your bank on death. Unprotected items wait in a 10-minute gravestone (skipped in Wilderness / Dungeons).</div>' +
     '</div>';
 
@@ -942,7 +948,7 @@
       if (!state.picking && !equipped[def.id]) {
         const slot = EQ ? EQ.slotOf(def) : null;
         if (slot && EQ.meetsReq(def, RS.Skills.level)) canQuickEquip = true;
-        else if (def.cat === 'consumable' && def.heal && (!cur.meds[0] || !cur.meds[1])) canQuickEquip = true;
+        else if (isUsableConsumable(def) && (!cur.meds[0] || !cur.meds[1])) canQuickEquip = true;
       }
       const tLv = (EQ && EQ.temperLevel) ? EQ.temperLevel(def.id) : 0;
       const short = def.short || def.name;
@@ -1161,7 +1167,7 @@
       ah += '<button class="btn ' + (!on && !reqOk ? 'btn-locked' : 'btn-primary') + ' btn-sm" type="button" data-detail-act="' + (on ? 'unequip-gear' : 'equip-gear') + '" data-slot="' + slot + '" data-item="' + def.id + '">' + label + '</button>';
     } else if (def.xpLamp) {
       ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="rub-lamp" data-item="' + def.id + '">Rub Lamp (+' + def.xpLamp + ' XP)</button>';
-    } else if (def.cat === 'consumable' && def.heal) {
+    } else if (isUsableConsumable(def)) {
       const free = !cur.meds[0] || !cur.meds[1];
       const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
       if (free) {
@@ -1736,7 +1742,7 @@
       const pSum = (RS.Gravestone && RS.Gravestone.getProtectedLoadoutSummary) ? RS.Gravestone.getProtectedLoadoutSummary(cur) : null;
       const riskVal = (pSum && typeof pSum.riskValue === 'number') ? pSum.riskValue : RS.Save.loadoutValue(cur);
       const safeVal = (pSum && pSum.protectedValue) || 0;
-      el.dockRisk.innerHTML = Items.fmtValue(riskVal) + (safeVal > 0 ? ' <span class="base-dock-safe" title="Kept by your Safe Pouch on death">🛡 ' + Items.fmtValue(safeVal) + ' safe</span>' : '');
+      el.dockRisk.innerHTML = Items.fmtValue(riskVal) + (safeVal > 0 ? ' <span class="base-dock-safe" title="Kept by your Safe Pouch on death"><span class="dock-shield">' + RS.Icons.svg('shield') + '</span>' + Items.fmtValue(safeVal) + ' safe</span>' : '');
     }
     if (el.dockGear) {
       el.dockGear.textContent = ready ? wdef.name + (pieces > 1 ? ' · ' + pieces + ' pieces' : ' · 1 piece') : (RS.Save.hasAnyWeapon() ? 'No weapon selected' : 'No weapon in bank');

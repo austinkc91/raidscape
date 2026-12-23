@@ -334,9 +334,11 @@
         id: 'bow_starfall', name: 'Starfall Longbow', short: 'STARFALL BOW',
         cat: 'weapon', kind: 'ranged', slot: 'weapon', tier: 'ranger', rarity: 'legendary',
         value: 6600, weight: 2.0, icon: 'bow', unique: true,
-        damage: 66, fireRate: 2.05, range: 1550, spread: 0.01, pierce: 2,
+        spell: 'stormarrow', damage: 66, fireRate: 2.05, range: 1550, spread: 0.01, pierce: 2,
+        manaCost: 2.4, manaPool: 54, manaRegen: 9.5,
+        speed: 2150, kick: 1.9, boltR: 3.6, glow: '#b8d4ff', noise: 340, knock: 135,
         reqs: { ranged: 30 },
-        rangedAccuracy: 0.08, critChance: 0.10,
+        rangedAccuracy: 0.08, critChance: 0.10, critMult: 0.25,
         desc: 'Recurve longbow strung with starlight sinew. Pierces foes with deadly precision.',
       },
       recipe: {

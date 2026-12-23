@@ -50,6 +50,17 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Crisp monochrome UI glyphs (no OS emoji characters in the interface).
+  function shieldSvg() {
+    if (RS.Icons && RS.Icons.svg) return RS.Icons.svg('shield');
+    return '<svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5l8-3z"/></svg>';
+  }
+  function graveGlyphSvg() {
+    return '<svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path fill="currentColor" fill-rule="evenodd" d="M6 21V10a6 6 0 0 1 12 0v11H6zM11.25 8.5h1.5v2.25H15v1.5h-2.25V16h-1.5v-3.75H9v-1.5h2.25V8.5z"/>' +
+      '</svg>';
+  }
+
   function fmtTimer(ms) {
     const s = Math.max(0, Math.ceil((ms || 0) / 1000));
     const m = Math.floor(s / 60);
@@ -551,10 +562,10 @@
     el.classList.toggle('urgent', urgent);
     el.classList.toggle('attack', !!rt.underAttack);
     el.innerHTML =
-      '<span class="hg-ico" aria-hidden="true">✟</span>' +
+      '<span class="hg-ico" aria-hidden="true">' + graveGlyphSvg() + '</span>' +
       '<span class="hg-main">' +
         '<strong>GRAVE ' + fmtTimer(rem) + '</strong>' +
-        '<em>' + (rt.underAttack ? '⚠ RAIDER LOOTING! · ' : '') + escHtml(locTxt) + ' · ' + cnt + (cnt === 1 ? ' stack' : ' stacks') + '</em>' +
+        '<em>' + (rt.underAttack ? 'RAIDER LOOTING! · ' : '') + escHtml(locTxt) + ' · ' + cnt + (cnt === 1 ? ' stack' : ' stacks') + '</em>' +
       '</span>';
   }
 
@@ -648,7 +659,7 @@
       rt.lootSys.containers.push(c);
       rt.container = c;
       spawnGraveRaiders(grave);
-      showBanner('✟ GRAVESTONE ACTIVE (' + fmtTimer(grave.expiresAt - Date.now()) + ') — RACE TO RECLAIM YOUR GEAR!', 'good');
+      showBanner('GRAVESTONE ACTIVE (' + fmtTimer(grave.expiresAt - Date.now()) + ') — RACE TO RECLAIM YOUR GEAR!', 'good');
     }
     updateHud(grave);
   }
@@ -719,10 +730,10 @@
       rt.underAttack = false;
       hideHud();
       if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
-      showBanner('☠ GRAVESTONE PLUNDERED BY RAIDERS — SLAY THEM TO RECOVER!', 'danger');
+      showBanner('GRAVESTONE PLUNDERED BY RAIDERS — SLAY THEM TO RECOVER!', 'danger');
     } else {
       if (RS.Save && RS.Save.setGravestone) RS.Save.setGravestone(grave);
-      showBanner('⚠ GRAVE RAIDER STOLE ' + itemName.toUpperCase() + '! SLAY THEM TO RECOVER!', 'danger');
+      showBanner('GRAVE RAIDER STOLE ' + itemName.toUpperCase() + '! SLAY THEM TO RECOVER!', 'danger');
     }
   }
 
@@ -778,7 +789,7 @@
         rt.underAttack = true;
         if (rt.elapsed - rt.lastAlertT > 8) {
           rt.lastAlertT = rt.elapsed;
-          showBanner('⚠ RIVAL RAIDER LOOTING YOUR GRAVESTONE!', 'danger');
+          showBanner('RIVAL RAIDER LOOTING YOUR GRAVESTONE!', 'danger');
         }
         if (en._graveLootT >= RAIDER_LOOT_TIME) {
           en._graveLootT = 0;
@@ -813,7 +824,7 @@
       rt.underAttack = false;
       hideHud();
       if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
-      showBanner('☠ YOUR GRAVESTONE CRUMBLED — UNCLAIMED ITEMS LOST', 'danger');
+      showBanner('YOUR GRAVESTONE CRUMBLED — UNCLAIMED ITEMS LOST', 'danger');
       return;
     }
 
@@ -906,13 +917,13 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(8, 10, 14, 0.9)';
       ctx.fillStyle = rt.underAttack ? '#ff9d92' : '#dff7ff';
-      const label = '✟ YOUR GRAVESTONE · ' + fmtTimer(rem);
+      const label = 'YOUR GRAVESTONE · ' + fmtTimer(rem);
       ctx.strokeText(label, top.x, top.y - 8);
       ctx.fillText(label, top.x, top.y - 8);
 
       ctx.font = '600 10px Georgia, serif';
       ctx.fillStyle = '#ffe08a';
-      const sub = (rt.underAttack ? '⚠ RAIDER LOOTING · ' : '') + grave.items.length + ' stacks · ' + fmtVal(grave.value);
+      const sub = (rt.underAttack ? 'RAIDER LOOTING · ' : '') + grave.items.length + ' stacks · ' + fmtVal(grave.value);
       ctx.strokeText(sub, top.x, top.y + 6);
       ctx.fillText(sub, top.x, top.y + 6);
     } else if (rt.player) {
@@ -952,11 +963,14 @@
       ctx.fill();
       ctx.restore();
 
-      ctx.font = '700 12px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#fff';
-      ctx.fillText('✟', 0, 0.5);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(0, 5);
+      ctx.moveTo(-4, -1.5);
+      ctx.lineTo(4, -1.5);
+      ctx.stroke();
 
       ctx.font = '700 10px Georgia, serif';
       ctx.textBaseline = 'alphabetic';
@@ -1016,7 +1030,7 @@
       c.strokeStyle = 'rgba(8, 10, 14, 0.92)';
       c.lineWidth = 3;
       c.fillStyle = col;
-      const lbl = '✟ GRAVESTONE · ' + fmtTimer(rem) + ' (' + grave.items.length + ')';
+      const lbl = 'GRAVESTONE · ' + fmtTimer(rem) + ' (' + grave.items.length + ')';
       if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
         opts.placeLabel(c, gx, gy, 11, lbl, col, 10.5, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1 }, false, 60);
       } else {
@@ -1037,7 +1051,7 @@
       ? 'Pinned in Safe Pouch (always kept on death) — tap to unpin'
       : (auto ? 'Auto-protected by Safe Pouch — tap to pin this slot' : 'Tap to protect this slot in your Safe Pouch');
     const cls = 'lo-pin' + (pinned ? ' on' : (auto ? ' auto' : ''));
-    return '<button class="' + cls + '" type="button" data-pin-slot="' + escHtml(slotKey) + '" title="' + escHtml(title) + '" aria-label="' + escHtml(title) + '">🛡</button>';
+    return '<button class="' + cls + '" type="button" data-pin-slot="' + escHtml(slotKey) + '" title="' + escHtml(title) + '" aria-label="' + escHtml(title) + '">' + shieldSvg() + '</button>';
   }
 
   function renderHomeBannerHtml() {
@@ -1047,7 +1061,7 @@
     const urgent = rem <= 120000;
     return '<div class="lo-grave-banner' + (urgent ? ' urgent' : '') + '" id="base-grave-banner">' +
       '<div class="lgb-head">' +
-        '<span class="lgb-ico">✟</span>' +
+        '<span class="lgb-ico">' + graveGlyphSvg() + '</span>' +
         '<div class="lgb-title">' +
           '<strong>ACTIVE GRAVESTONE · <span id="base-grave-timer">' + fmtTimer(rem) + '</span></strong>' +
           '<span>' + escHtml(grave.regionName || grave.regionId) + ' (' + escHtml(grave.zoneName || 'Overworld') + ')</span>' +
@@ -1070,13 +1084,13 @@
       if (it) {
         const tag = it.pinned ? 'PINNED' : 'AUTO';
         slotsHtml += '<div class="sp-chip filled r-' + escHtml(it.rarity) + '">' +
-          '<span class="sp-shield">🛡</span>' +
+          '<span class="sp-shield">' + shieldSvg() + '</span>' +
           '<span class="sp-name">' + escHtml(it.name) + (it.count > 1 ? ' ×' + it.count : '') + '</span>' +
           '<em class="sp-tag">' + tag + '</em>' +
         '</div>';
       } else {
         slotsHtml += '<div class="sp-chip empty">' +
-          '<span class="sp-shield">🛡</span>' +
+          '<span class="sp-shield">' + shieldSvg() + '</span>' +
           '<span class="sp-name">Auto-protects top loot</span>' +
         '</div>';
       }
@@ -1093,11 +1107,11 @@
 
     return '<div class="lo-pouch">' +
       '<div class="lo-pouch-head">' +
-        '<div><strong>🛡 ' + escHtml(sum.tier.name.toUpperCase()) + '</strong><span>' + sum.slots + ' protected ' + (sum.slots === 1 ? 'slot' : 'slots') + ' · always kept on death</span></div>' +
+        '<div><strong><span class="pouch-shield">' + shieldSvg() + '</span>' + escHtml(sum.tier.name.toUpperCase()) + '</strong><span>' + sum.slots + ' protected ' + (sum.slots === 1 ? 'slot' : 'slots') + ' · always kept on death</span></div>' +
         upHtml +
       '</div>' +
       '<div class="sp-chips">' + slotsHtml + '</div>' +
-      '<div class="lo-pouch-hint">Tap 🛡 on any equipment or potion slot to pin it. Open slots auto-protect your highest-value items on death.</div>' +
+      '<div class="lo-pouch-hint">Tap <span class="pouch-shield-inline">' + shieldSvg() + '</span> on any equipment or potion slot to pin it. Open slots auto-protect your highest-value items on death.</div>' +
     '</div>';
   }
 
@@ -1158,7 +1172,7 @@
     const p = getPouchState();
     const cap = U.clamp(p.slots || 1, 1, 3);
     const tier = getPouchTier(p.level);
-    return '<div class="loot-pouch-bar"><span>🛡 ' + escHtml(tier.name) + '</span><em>' + cap + (cap === 1 ? ' slot' : ' slots') + ' kept on death</em></div>';
+    return '<div class="loot-pouch-bar"><span><span class="pouch-shield">' + shieldSvg() + '</span>' + escHtml(tier.name) + '</span><em>' + cap + (cap === 1 ? ' slot' : ' slots') + ' kept on death</em></div>';
   }
 
   RS.Gravestone = {
