@@ -711,8 +711,12 @@
 
   // Draws readable bridge names and crossroads signpost direction callouts on
   // the interactive World Atlas (discovery.js).
-  function drawAtlasOverlay(ctx, mx, my, mapScale) {
+  function drawAtlasOverlay(ctx, mx, my, mapScale, opts) {
     if (!ctx) return;
+    // opts.deferLabels: the atlas caller (discovery.js) places bridge name
+    // plates itself via drawAtlasBridgeLabels once the name-pill pass has run,
+    // so plates never end up painted under biome/POI pills.
+    const deferLabels = !!(opts && opts.deferLabels);
     ctx.save();
     const fontPx = Math.max(8, Math.min(10.5, mapScale * 260));
     ctx.font = '600 ' + fontPx.toFixed(1) + 'px system-ui, -apple-system, sans-serif';
@@ -721,17 +725,19 @@
 
     // Label the arched stone river bridges
     const bridges = getRiverBridges();
-    for (let i = 0; i < bridges.length; i++) {
-      const br = bridges[i];
-      const bx = mx(br.x), by = my(br.y);
-      ctx.fillStyle = 'rgba(18,14,10,0.72)';
-      const w = ctx.measureText(br.name).width + 8;
-      ctx.fillRect(bx - w / 2, by - fontPx * 0.65 - 10, w, fontPx + 3);
-      ctx.strokeStyle = 'rgba(232,212,168,0.55)';
-      ctx.lineWidth = 0.7;
-      ctx.strokeRect(bx - w / 2, by - fontPx * 0.65 - 10, w, fontPx + 3);
-      ctx.fillStyle = '#f5e6c4';
-      ctx.fillText(br.name, bx, by - 10);
+    if (!deferLabels) {
+      for (let i = 0; i < bridges.length; i++) {
+        const br = bridges[i];
+        const bx = mx(br.x), by = my(br.y);
+        ctx.fillStyle = 'rgba(18,14,10,0.72)';
+        const w = ctx.measureText(br.name).width + 8;
+        ctx.fillRect(bx - w / 2, by - fontPx * 0.65 - 10, w, fontPx + 3);
+        ctx.strokeStyle = 'rgba(232,212,168,0.55)';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(bx - w / 2, by - fontPx * 0.65 - 10, w, fontPx + 3);
+        ctx.fillStyle = '#f5e6c4';
+        ctx.fillText(br.name, bx, by - 10);
+      }
     }
 
     // Subtle directional signpost dots at major crossroads
@@ -745,6 +751,51 @@
       ctx.arc(sx, sy, 2.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Collision-aware bridge name plates for the atlas. Uses the discovery
+  // placeLabel placer (opts.placeLabel/occupied/mapRect) when available so the
+  // plate dodges already-placed name pills; falls back to the raw plate when
+  // no placer is supplied.
+  function drawAtlasBridgeLabels(ctx, mx, my, opts) {
+    if (!ctx || typeof mx !== 'function' || typeof my !== 'function') return;
+    const o = opts || {};
+    const fontPx = Math.max(8, Math.min(10.5, o.fontPx || 10));
+    const place = typeof o.placeLabel === 'function' ? o.placeLabel : null;
+    ctx.save();
+    ctx.font = '600 ' + fontPx.toFixed(1) + 'px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const bridges = getRiverBridges();
+    for (let i = 0; i < bridges.length; i++) {
+      const br = bridges[i];
+      if (!br || !br.name || typeof br.x !== 'number' || typeof br.y !== 'number') continue;
+      const bx = mx(br.x), by = my(br.y);
+      if (place && o.occupied && o.mapRect) {
+        place(ctx, bx, by, 3, br.name, '#f5e6c4', fontPx, o.mapRect, o.occupied, {
+          far: false,
+          cur: false,
+          iconGap: 4,
+          pillBg: 'rgba(18,14,10,0.72)',
+          pillStroke: 'rgba(232,212,168,0.55)',
+          pillLine: 0.7,
+          pillR: 3,
+          labelPadX: 4,
+          labelPadY: 2.4,
+          labelGap: 4.5,
+        }, false);
+      } else {
+        ctx.fillStyle = 'rgba(18,14,10,0.72)';
+        const w = ctx.measureText(br.name).width + 8;
+        ctx.fillRect(bx - w / 2, by - fontPx * 0.65 - 10, w, fontPx + 3);
+        ctx.strokeStyle = 'rgba(232,212,168,0.55)';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(bx - w / 2, by - fontPx * 0.65 - 10, w, fontPx + 3);
+        ctx.fillStyle = '#f5e6c4';
+        ctx.fillText(br.name, bx, by - 10);
+      }
     }
     ctx.restore();
   }
@@ -765,6 +816,7 @@
     build: build,
     drawMinimapRoadsAndBridges: drawMinimapRoadsAndBridges,
     drawAtlasOverlay: drawAtlasOverlay,
+    drawAtlasBridgeLabels: drawAtlasBridgeLabels,
   };
 })();
 

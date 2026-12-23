@@ -1210,7 +1210,9 @@
     }
 
     if (RS.WorldRoads && RS.WorldRoads.drawAtlasOverlay) {
-      RS.WorldRoads.drawAtlasOverlay(ctx, mx, my, mapScale);
+      // Roads + signpost dots only; bridge name plates are placed after the
+      // name-pill pass via drawAtlasBridgeLabels so they can't be covered.
+      RS.WorldRoads.drawAtlasOverlay(ctx, mx, my, mapScale, { deferLabels: true });
     }
 
     // Faint atlas grid lines (every 3000 world units) for a cartographic feel.
@@ -1507,17 +1509,14 @@
       });
     }
 
-    // Name pills: higher-priority markers (selected spawn, bosses, hot zones,
-    // extraction gates) are placed first so they get the clearest spots.
-    specs.sort(function (a, b) { return (a.priority || 0) - (b.priority || 0); });
-    for (let i = 0; i < specs.length; i++) {
-      const sp = specs[i];
-      placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, labelRect, occupied, MAP_LABEL_CFG, sp.cur, sp.skipIfOverlap);
-    }
-
-    // Active raid objectives & world encounters on the atlas when in-raid.
+    // Active raid objective diamonds & world encounter dots draw BEFORE the
+    // name pills and reserve their rects in `occupied`, so live markers never
+    // land on top of label glyphs (the same "markers under the name pills"
+    // rule the loot container diamonds follow). Objective labels are placed
+    // after the main pill pass so they still dodge every placed label.
     const liveGame = window.__game;
     const liveRaid = liveGame && liveGame.screen === 'raid' ? liveGame.raid : null;
+    const liveObjMarks = [];
     if (liveRaid && liveRaid.objectives && liveRaid.objectives.length) {
       for (let i = 0; i < liveRaid.objectives.length; i++) {
         const obj = liveRaid.objectives[i];
@@ -1535,7 +1534,8 @@
         ctx.moveTo(ox, oy - r); ctx.lineTo(ox + r, oy); ctx.lineTo(ox, oy + r); ctx.lineTo(ox - r, oy);
         ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
-        placeLabel(ctx, ox, oy, iconR, '★ ' + (obj.short || obj.title), '#ffe08a', fontPx, labelRect, occupied, MAP_LABEL_CFG, false, 40);
+        occupied.push({ x: ox - r - 1.5, y: oy - r - 1.5, w: r * 2 + 3, h: r * 2 + 3 });
+        liveObjMarks.push({ obj: obj, ox: ox, oy: oy });
       }
     }
     if (liveRaid && liveRaid.encounters && liveRaid.encounters.length) {
@@ -1551,7 +1551,29 @@
         ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.arc(ex, ey, iconR * 0.58, 0, TAU); ctx.fill(); ctx.stroke();
         ctx.restore();
+        const er = iconR * 0.58 + 1.5;
+        occupied.push({ x: ex - er, y: ey - er, w: er * 2, h: er * 2 });
       }
+    }
+
+    // Name pills: higher-priority markers (selected spawn, bosses, hot zones,
+    // extraction gates) are placed first so they get the clearest spots.
+    specs.sort(function (a, b) { return (a.priority || 0) - (b.priority || 0); });
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      placeLabel(ctx, sp.px, sp.py, sp.r, sp.text, sp.color, sp.font, labelRect, occupied, MAP_LABEL_CFG, sp.cur, sp.skipIfOverlap);
+    }
+    // Raid objective labels go after the POI pills so they dodge everything.
+    for (let i = 0; i < liveObjMarks.length; i++) {
+      const m = liveObjMarks[i];
+      placeLabel(ctx, m.ox, m.oy, iconR, '★ ' + (m.obj.short || m.obj.title), '#ffe08a', fontPx, labelRect, occupied, MAP_LABEL_CFG, false, 40);
+    }
+    // Bridge name plates (world_roads.js) join the same collision-aware pass
+    // instead of painting under the biome/POI pills.
+    if (RS.WorldRoads && RS.WorldRoads.drawAtlasBridgeLabels) {
+      RS.WorldRoads.drawAtlasBridgeLabels(ctx, mx, my, {
+        placeLabel: placeLabel, occupied: occupied, mapRect: labelRect, fontPx: zoneFont,
+      });
     }
     if (RS.WorldWaterways && RS.WorldWaterways.drawMapOverlay && world && world.w) {
       RS.WorldWaterways.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
@@ -1820,6 +1842,56 @@
     }
     ctx.restore();
 
+    // Pre-reserve boss lair, extraction portal, and drop pin marker rects
+    // BEFORE the cartography pass so biome banners (MIREBOG, RUINS, SHORE...)
+    // never get placed under an icon — markers draw after the banners and
+    // would otherwise cover their first letters.
+    const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
+    const bossMarks = [];
+    for (let i = 0; i < lairs.length; i++) {
+      const cm = clampMarker(mx(lairs[i].x), my(lairs[i].y), bossR);
+      bossMarks.push({ l: lairs[i], px: cm.x, py: cm.y });
+      occupied.push({ x: cm.x - bossR - 1.5, y: cm.y - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
+    }
+
+    // Extraction portals (only revealed once discovered in-world).
+    const zones = world.zones || RS.ZONES || [];
+    const extMarks = [];
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, dropRegId)) continue;
+      const cm = clampMarker(mx(z.x), my(z.y), extR);
+      extMarks.push({ z: z, px: cm.x, py: cm.y });
+      occupied.push({ x: cm.x - extR - 1.5, y: cm.y - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
+    }
+
+    // Drop pins. The selected pin is drawn last so it sits on top.
+    const spawns = (opts.spawns || RS.SPAWN_POINTS || []).slice();
+    spawns.sort(function (a, b) {
+      const sa = a.id === opts.selectedId ? 1 : 0;
+      const sb = b.id === opts.selectedId ? 1 : 0;
+      return sa - sb;
+    });
+    let selSpec = null;
+    const spawnMarks = [];
+    for (let i = 0; i < spawns.length; i++) {
+      const sp = spawns[i];
+      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
+      const cm = clampMarker(mx(sp.x), my(sp.y), spawnR);
+      const sel = unlocked && sp.id === opts.selectedId;
+      spawnMarks.push({ sp: sp, px: cm.x, py: cm.y, sel: sel, unlocked: unlocked });
+      occupied.push({ x: cm.x - spawnR - 1.5, y: cm.y - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
+      hitSpecs.push({ id: sp.id, x: cm.x, y: cm.y, r: spawnR });
+      if (sel) {
+        selSpec = {
+          px: cm.x, py: cm.y, r: spawnR,
+          text: String(sp.short || sp.name || '').toUpperCase(),
+          color: sp.tier === 'hot' ? '#ffe1b6' : '#fff3c4',
+          font: Math.max(8.5, Math.min(11, cssW * 0.034)),
+        };
+      }
+    }
+
     if (RS.MapCartography && RS.MapCartography.drawAtlasCartographyOverlays) {
       ctx.save();
       roundRectPath(ctx, mapX, mapY, mapW, mapH, 2);
@@ -1837,51 +1909,21 @@
     }
 
     // Boss lairs.
-    const lairs = world.bossLairs || RS.BOSS_LAIRS || [];
-    for (let i = 0; i < lairs.length; i++) {
-      const l = lairs[i];
-      const cm = clampMarker(mx(l.x), my(l.y), bossR);
-      const px = cm.x, py = cm.y;
-      drawBossMarker(ctx, px, py, bossR, { color: l.color, slain: !!l.slain, alerted: false });
-      occupied.push({ x: px - bossR - 1.5, y: py - bossR - 1.5, w: bossR * 2 + 3, h: bossR * 2 + 3 });
+    for (let i = 0; i < bossMarks.length; i++) {
+      const m = bossMarks[i];
+      drawBossMarker(ctx, m.px, m.py, bossR, { color: m.l.color, slain: !!m.l.slain, alerted: false });
     }
 
-    // Extraction portals (only revealed once discovered in-world).
-    const zones = world.zones || RS.ZONES || [];
-    for (let i = 0; i < zones.length; i++) {
-      const z = zones[i];
-      if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, dropRegId)) continue;
-      const cm = clampMarker(mx(z.x), my(z.y), extR);
-      const px = cm.x, py = cm.y;
-      drawExtractionMarker(ctx, px, py, extR, { sealed: z.opensAfter !== undefined, active: false });
-      occupied.push({ x: px - extR - 1.5, y: py - extR - 1.5, w: extR * 2 + 3, h: extR * 2 + 3 });
+    // Extraction portals.
+    for (let i = 0; i < extMarks.length; i++) {
+      const m = extMarks[i];
+      drawExtractionMarker(ctx, m.px, m.py, extR, { sealed: m.z.opensAfter !== undefined, active: false });
     }
 
-    // Drop pins. The selected pin is drawn last so it sits on top.
-    const spawns = (opts.spawns || RS.SPAWN_POINTS || []).slice();
-    spawns.sort(function (a, b) {
-      const sa = a.id === opts.selectedId ? 1 : 0;
-      const sb = b.id === opts.selectedId ? 1 : 0;
-      return sa - sb;
-    });
-    let selSpec = null;
-    for (let i = 0; i < spawns.length; i++) {
-      const sp = spawns[i];
-      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
-      const cm = clampMarker(mx(sp.x), my(sp.y), spawnR);
-      const px = cm.x, py = cm.y;
-      const sel = unlocked && sp.id === opts.selectedId;
-      drawSpawnMarker(ctx, px, py, spawnR, { selected: sel, current: false, hot: sp.tier === 'hot', locked: !unlocked });
-      occupied.push({ x: px - spawnR - 1.5, y: py - spawnR - 1.5, w: spawnR * 2 + 3, h: spawnR * 2 + 3 });
-      hitSpecs.push({ id: sp.id, x: px, y: py, r: spawnR });
-      if (sel) {
-        selSpec = {
-          px: px, py: py, r: spawnR,
-          text: String(sp.short || sp.name || '').toUpperCase(),
-          color: sp.tier === 'hot' ? '#ffe1b6' : '#fff3c4',
-          font: Math.max(8.5, Math.min(11, cssW * 0.034)),
-        };
-      }
+    // Drop pin markers (selected drawn last, on top).
+    for (let i = 0; i < spawnMarks.length; i++) {
+      const m = spawnMarks[i];
+      drawSpawnMarker(ctx, m.px, m.py, spawnR, { selected: m.sel, current: false, hot: m.sp.tier === 'hot', locked: !m.unlocked });
     }
 
     if (selSpec) {
