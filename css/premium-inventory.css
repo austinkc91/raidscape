@@ -326,9 +326,14 @@
   #base #panel-craft #craft-list .rc-foot { gap: 3px; }
   #base #panel-market .ge-acts, #hub-modal .shop-wrap .shop-sell-btns { flex-wrap: wrap; justify-content: flex-end; }
   #base #panel-market .ge-search { min-width: min(100%,100px); }
-}
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 705px) {
-  #base #panel-craft :is(.station-tab,.craft-ready-btn) { padding-inline: 5px; }
+  #base #panel-craft :is(.station-tab,.craft-ready-btn),
+  #base #panel-stash .filter-chip {
+    padding-inline: 4px;
+    gap: 3px;
+    letter-spacing: 0;
+    font-size: 9px;
+  }
+  #base #panel-craft .st-n, #base #panel-stash .fc-n { padding-inline: 3px; }
 }
 @media (min-width: 1240px) {
   #base #panel-craft .ch-multi { grid-template-columns: repeat(2,minmax(0,1fr)); }
