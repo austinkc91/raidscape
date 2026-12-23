@@ -493,6 +493,10 @@
   }
   let saveT = 0;
   let session = { active: false, xp: {}, levels: [] };
+  // Bumped on every startSession() so deferred (transactional) grant
+  // feedback captured at grant time can prove it still belongs to the same
+  // session; a retry/reload that opens a new session drops stale callbacks.
+  let sessionSeq = 0;
 
   function init() {
     el.banner = document.getElementById('levelup-banner');
@@ -515,28 +519,42 @@
     if (!d) return 0;
     if (!d[id] || typeof d[id] !== 'object') d[id] = { xp: 0 };
     const before = levelFromXp(d[id].xp);
+    const prevXp = d[id].xp;
     const maxXp = XP_TABLE[MAX_LEVEL];
     const nxp = Math.min(maxXp, d[id].xp + amount);
     d[id].xp = Math.round(nxp * 10) / 10;
+    // Only the real credited delta (after the cap clamp and the 0.1 rounding
+    // actually stored) may ever be reported; an already capped grant credits
+    // nothing and must not report a phantom amount.
+    const credited = Math.round((d[id].xp - prevXp) * 10) / 10;
     const after = levelFromXp(d[id].xp);
 
+    // Session identity captured at grant time: deferred feedback must attribute
+    // only to this exact session, never one started after the grant.
+    const grantSeq = sessionSeq;
+    const grantInSession = session.active;
+    const creditSession = function () {
+      if (credited > 0 && grantInSession && session.active && sessionSeq === grantSeq) {
+        session.xp[id] = (session.xp[id] || 0) + credited;
+      }
+    };
+
     // While a turn-in transaction is open, no user-facing feedback (XP
-    // popup, level-up banner/audio) may fire until the commit write
-    // succeeds: the underlying data mutations roll back on abort, so the
-    // matching feedback is deferred via Save.txDefer and dropped with the
-    // aborted profile. Outside a transaction this is the original immediate
-    // path, unchanged.
+    // popup, level-up banner/audio) and no session accounting may fire until
+    // the commit write actually succeeds: the underlying data mutations roll
+    // back on abort, so the matching feedback and session credit are deferred
+    // via Save.txDefer and dropped with the aborted profile (a failed commit
+    // must not leak raid XP into the result summary). Outside a transaction
+    // this is the original immediate path, unchanged.
     const tx = !!(RS.Save && RS.Save.txOpen && RS.Save.txOpen());
     const queuePopup = function () {
-      pending[id] = (pending[id] || 0) + amount;
+      if (credited <= 0) return; // capped/no-op grant: no phantom popup
+      pending[id] = (pending[id] || 0) + credited;
       if (pendingTimer <= 0) pendingTimer = 0.26;
     };
-    if (tx) RS.Save.txDefer(queuePopup); else queuePopup();
+    if (tx) { RS.Save.txDefer(creditSession); RS.Save.txDefer(queuePopup); }
+    else { creditSession(); queuePopup(); }
     dirty = true;
-
-    if (session.active) {
-      session.xp[id] = (session.xp[id] || 0) + amount;
-    }
     if (after > before) {
       // Skillcape/milestone data grants run eagerly inside the transaction
       // (rolled back with the profile on abort, persisted in the single
@@ -548,7 +566,7 @@
         for (let lv = before + 1; lv <= after; lv++) {
           const ev = { id: id, level: lv, unlock: unlockForLevel(id, lv), next: nextUnlockFor(id, lv) };
           levelQueue.push(ev);
-          if (session.active) session.levels.push(ev);
+          if (session.active && sessionSeq === grantSeq) session.levels.push(ev);
         }
       };
       if (tx) RS.Save.txDefer(queueBanner); else queueBanner();
@@ -836,6 +854,7 @@
   // ------------------------------------------------------------ raid session summary
   function startSession() {
     session = { active: true, xp: {}, levels: [] };
+    sessionSeq++;
     for (let i = 0; i < ORDER.length; i++) { pending[ORDER[i]] = 0; }
     pendingTimer = 0;
     levelQueue.length = 0;
