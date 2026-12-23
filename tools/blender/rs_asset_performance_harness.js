@@ -16,8 +16,13 @@
 //   - frame intervals p50/p95 over warm-skipped bounded rAF sampling
 //   - JS error count (broker page listeners + in-page error counter delta)
 //   - GLB resources fetched / bytes (performance resource entries) plus
-//     RS.ModelLibrary per-model status (ready/loading/error)
-//   - renderer.info max render calls / triangles, textures / geometries
+//     RS.ModelLibrary per-model status snapshot taken AFTER warm/sample
+//     (ready/loading/error/unrequested with failure details; async
+//     loading->error transitions are gated even when they land late)
+//   - per-frame render totals across ALL engine passes (main scene +
+//     occlusion silhouette): max frame calls / triangles, frame and pass
+//     counts, measured by a scoped, finally-restored instrument around the
+//     real Scene3D.render frame boundary and renderer.render outcomes
 //
 // Hard errors (exit 1): missing renderer, 2D fallback, zero GLB assets,
 // zero meaningful render counts, runtime JS errors, root mutated during run,
@@ -68,47 +73,120 @@ async function measureInPage(opts) {
   };
   // JS errors observed during sampling (runtime listeners only).
   const errBefore = window.__rsPerfErrors || 0;
-  // Model library: every cataloged GLB and its real load status.
-  const lib = RS.ModelLibrary;
-  const models = { catalog: 0, ready: 0, loading: 0, error: 0, details: [] };
-  if (lib && lib.assets) {
-    for (const id of Object.keys(lib.assets)) {
-      models.catalog++;
-      const rec = typeof lib.get === 'function' ? lib.get(id) : null;
-      if (!rec) continue; // never requested during this session
-      if (rec.status === 'ready') models.ready++;
-      else if (rec.status === 'loading') models.loading++;
-      else { models.error++; if (models.details.length < 10) models.details.push(id + ': ' + (rec.error || 'load failed')); }
+
+  // ---- test-only frame instrumentation (restored in finally below) ----
+  // The production loop renders the main scene and then (only while the
+  // occlusion cue is active) the player silhouette in the SAME frame, and
+  // renderer.info.autoReset=true makes info.render hold only the LAST pass.
+  // So: scope autoReset=false, wrap renderer.render to accumulate each
+  // pass's delta exactly once (nested calls fold into the outermost pass),
+  // and wrap Scene3D.render as the genuine per-frame boundary. No production
+  // behavior changes, no persistent globals.
+  const rend = s3d.renderer;
+  const info = rend.info;
+  const prevAutoReset = info.autoReset;
+  const origRendererRender = rend.render;
+  const hadOwnRendererRender = Object.prototype.hasOwnProperty.call(rend, 'render');
+  const hadOwnS3dRender = Object.prototype.hasOwnProperty.call(s3d, 'render');
+  const origS3dRender = s3d.render;
+  let renderDepth = 0;      // nesting depth of renderer.render calls
+  let frameOpen = false;    // inside a Scene3D.render boundary
+  let frameCalls = 0, frameTris = 0, framePasses = 0;
+  let sampledFrames = 0, sampledWithRenders = 0;
+  let maxFrameCalls = 0, maxFrameTris = 0, maxFramePasses = 0;
+  let sumFrameCalls = 0, sumFrameTris = 0;
+  let noFrameTicks = 0;     // sample ticks with no new frame boundary
+  let samplingPhase = false;
+  const pendingFrames = [];
+  const drainFrames = () => {
+    // Cap at the requested sample count: extra frames beyond sampleFrames
+    // are not part of the measurement (keeps frames === sampleFrames exact).
+    while (pendingFrames.length && sampledFrames < sampleFrames) {
+      const f = pendingFrames.shift();
+      sampledFrames++;
+      if (f.passes > 0) sampledWithRenders++;
+      if (f.calls > maxFrameCalls) maxFrameCalls = f.calls;
+      if (f.triangles > maxFrameTris) maxFrameTris = f.triangles;
+      if (f.passes > maxFramePasses) maxFramePasses = f.passes;
+      sumFrameCalls += f.calls;
+      sumFrameTris += f.triangles;
     }
-  }
-  // Bounded warm steady sampling: skip warm frames, then collect rAF deltas
-  // and per-frame renderer.info (autoReset => values belong to last render).
+  };
+  rend.render = function (scene, camera) {
+    const c0 = info.render.calls, t0 = info.render.triangles;
+    renderDepth++;
+    let result;
+    try {
+      result = origRendererRender.call(rend, scene, camera);
+    } finally {
+      renderDepth--;
+      // Attribute a pass only at the outermost depth: nested draws are
+      // already inside the outer pass's delta (counted exactly once).
+      if (renderDepth === 0 && frameOpen) {
+        frameCalls += info.render.calls - c0;
+        frameTris += info.render.triangles - t0;
+        framePasses++;
+      }
+    }
+    return result;
+  };
+  s3d.render = function (o) {
+    if (frameOpen) return origS3dRender.call(s3d, o); // reentry: same frame
+    frameOpen = true;
+    frameCalls = 0; frameTris = 0; framePasses = 0;
+    let result;
+    try {
+      result = origS3dRender.call(s3d, o);
+    } finally {
+      frameOpen = false;
+      if (samplingPhase) pendingFrames.push({ calls: frameCalls, triangles: frameTris, passes: framePasses });
+    }
+    return result;
+  };
+
+  // Bounded warm steady sampling: skip warm frames, then collect rAF deltas.
+  // Sampled-frame completion is driven by observed Scene3D.render frame
+  // boundaries (not arbitrary rAF ticks), so every counted frame carries the
+  // complete per-frame render totals; ticks without a frame are counted as
+  // no-frame samples and the bounded guard fails a stalled engine.
   const warmFrames = opts.warmFrames | 0;
   const sampleFrames = opts.sampleFrames | 0;
+  if (warmFrames <= 0) samplingPhase = true; // no warm phase: sample from the start
   const deltas = [];
-  let maxCalls = 0, maxTriangles = 0, guard = 0;
-  await new Promise((resolve, reject) => {
-    let prev = 0, warmLeft = warmFrames, sampleLeft = sampleFrames;
-    const tick = (ts) => {
-      try {
-        if (++guard > warmFrames + sampleFrames + 1200) { reject(new Error('frame sampling stalled (rAF stopped)')); return; }
-        if (prev > 0) {
-          const d = ts - prev;
-          if (warmLeft > 0) { warmLeft--; }
-          else {
-            deltas.push(d);
-            const r = s3d.renderer.info.render;
-            if (r.calls > maxCalls) maxCalls = r.calls;
-            if (r.triangles > maxTriangles) maxTriangles = r.triangles;
-            if (--sampleLeft <= 0) { resolve(); return; }
+  let guard = 0;
+  try {
+    info.autoReset = false; // scoped accumulation; restored in finally
+    await new Promise((resolve, reject) => {
+      let prev = 0, warmLeft = warmFrames;
+      const tick = (ts) => {
+        try {
+          if (++guard > warmFrames + sampleFrames + 1200) { reject(new Error('frame sampling stalled (rAF stopped)')); return; }
+          if (prev > 0) {
+            const d = ts - prev;
+            if (warmLeft > 0) {
+              warmLeft--;
+              if (warmLeft === 0) samplingPhase = true;
+            } else {
+              deltas.push(d);
+              const before = sampledFrames;
+              drainFrames();
+              if (sampledFrames === before) noFrameTicks++;
+              if (sampledFrames >= sampleFrames) { resolve(); return; }
+            }
           }
-        }
-        prev = ts;
-        requestAnimationFrame(tick);
-      } catch (e) { reject(e); }
-    };
-    requestAnimationFrame(tick);
-  });
+          prev = ts;
+          requestAnimationFrame(tick);
+        } catch (e) { reject(e); }
+      };
+      requestAnimationFrame(tick);
+    });
+  } finally {
+    // Restore hooks and info.autoReset on success AND on every error path.
+    if (hadOwnS3dRender) s3d.render = origS3dRender; else delete s3d.render;
+    if (hadOwnRendererRender) rend.render = origRendererRender; else delete rend.render;
+    info.autoReset = prevAutoReset;
+  }
+  drainFrames(); // any frame finalized after the last tick still counts
   const sorted = deltas.slice().sort((a, b) => a - b);
   const q = (p) => {
     const i = (sorted.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
@@ -117,6 +195,22 @@ async function measureInPage(opts) {
   const sum = (arr, f) => arr.reduce((a, e) => a + f(e), 0);
   const glbEntries = performance.getEntriesByType('resource').filter((e) => /\.glb(?:\?|$)/.test(e.name));
   const glbNames = Array.from(new Set(glbEntries.map((e) => e.name.split('/').pop().split('?')[0])));
+  // Authoritative FINAL model status snapshot: taken after warm+sample
+  // complete, because ModelLibrary records transition asynchronously and the
+  // loader catches failures internally. catalog = ready+loading+error+
+  // unrequested always holds; the default error gate fails on late errors.
+  const lib = RS.ModelLibrary;
+  const models = { catalog: 0, ready: 0, loading: 0, error: 0, unrequested: 0, details: [] };
+  if (lib && lib.assets) {
+    for (const id of Object.keys(lib.assets)) {
+      models.catalog++;
+      const rec = typeof lib.get === 'function' ? lib.get(id) : null;
+      if (!rec) { models.unrequested++; continue; } // cataloged, never requested this session
+      if (rec.status === 'ready') models.ready++;
+      else if (rec.status === 'loading') models.loading++;
+      else { models.error++; if (models.details.length < 10) models.details.push(id + ': ' + (rec.error || 'load failed')); }
+    }
+  }
   const frames = {
     samples: sorted.length,
     p50Ms: q(0.5), p95Ms: q(0.95),
@@ -132,7 +226,19 @@ async function measureInPage(opts) {
     camera: s3d.camera && s3d.camera.position ? s3d.camera.position.toArray().map((n) => Math.round(n * 100) / 100) : null,
     player: { x: Math.round(g.player.x), y: Math.round(g.player.y) },
     frames,
-    render: { maxCalls, maxTriangles },
+    render: {
+      // maxCalls/maxTriangles keep their report keys but are now the true
+      // max per-frame totals across ALL engine passes (main + silhouette),
+      // not the last-pass peak of one renderer.render.
+      maxCalls: maxFrameCalls,
+      maxTriangles: maxFrameTris,
+      frames: sampledFrames,
+      framesWithRenders: sampledWithRenders,
+      maxPassesPerFrame: maxFramePasses,
+      meanCallsPerFrame: sampledFrames ? sumFrameCalls / sampledFrames : 0,
+      meanTrianglesPerFrame: sampledFrames ? sumFrameTris / sampledFrames : 0,
+      noFrameTicks,
+    },
     memory: {
       textures: s3d.renderer.info.memory.textures,
       geometries: s3d.renderer.info.memory.geometries,
@@ -162,6 +268,12 @@ function brokerScenario(warmFrames, sampleFrames) {
     nodeAssert(m.frames.samples >= 1, 'no frame samples collected');
     nodeAssert(m.glb.requests > 0 && m.glb.bytes > 0, 'no GLB assets loaded (0 requests/bytes)');
     nodeAssert(m.models.ready > 0, 'no GLB model records reached ready state');
+    nodeAssert(m.models.ready + m.models.loading + m.models.error + m.models.unrequested === m.models.catalog,
+      'model status accounting inconsistent: ' + JSON.stringify({
+        catalog: m.models.catalog, ready: m.models.ready, loading: m.models.loading,
+        error: m.models.error, unrequested: m.models.unrequested }));
+    nodeAssert(m.render.frames > 0 && m.render.framesWithRenders > 0,
+      'no Scene3D frame boundaries / render passes observed while sampling');
     nodeAssert(m.render.maxCalls > 0 && m.render.maxTriangles > 0, 'renderer.info draw counts are zero');
     nodeAssert(m.memory.textures > 0 && m.memory.geometries > 0, 'renderer memory counts are zero');
     return m;
@@ -332,6 +444,14 @@ async function measureRoot(cfg, root, label, runIndex, outRoot) {
   if (!(m.glb.bytes > 0 && m.glb.requests > 0)) fails.push('no GLB bytes measured');
   if (!(m.models.ready > 0)) fails.push('no ready GLB models');
   if (!cfg.allowModelErrors && m.models.error > 0) fails.push('GLB model load errors: ' + m.models.details.join('; '));
+  // Final-snapshot accounting: catalog must split exactly into the four
+  // buckets, and the render report must come from observed frames (never a
+  // vacuous zero-frame or silhouette-only sample).
+  if (m.models.ready + m.models.loading + m.models.error + (m.models.unrequested || 0) !== m.models.catalog) {
+    fails.push('model status accounting inconsistent: ' + JSON.stringify(m.models));
+  }
+  if (!(m.render.frames > 0)) fails.push('no Scene3D frame boundaries observed during sampling');
+  if (!(m.render.framesWithRenders > 0)) fails.push('no renderer.render passes observed during sampled frames');
   if (!(m.render.maxCalls > 0 && m.render.maxTriangles > 0)) fails.push('zero render calls/triangles');
   if (!(m.memory.textures > 0 && m.memory.geometries > 0)) fails.push('zero textures/geometries');
   if ((result.errors || []).length > 0) fails.push('broker runtime errors: ' + result.errors.slice(0, 5).join(' | '));
