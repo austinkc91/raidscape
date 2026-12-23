@@ -3457,7 +3457,16 @@
     const dmgMul = world && world.tier && world.tier.dmgMul ? world.tier.dmgMul : 1;
     const dmg = Math.max(1, Math.round((tr.baseDamage || 16) * dmgMul));
     const ang = Math.atan2(p.y - tr.y, p.x - tr.x);
-    const applied = p.takeDamage(dmg, ang);
+    // Damage only lands inside the visible attack footprint: the player's
+    // actual body must overlap the authored plate radius at the moment of
+    // firing, matching the drawn firing ring. The wider proximity trigger
+    // ring only arms the plate; a player who stays or retreats outside the
+    // glow/body overlap takes no damage and gets no hit feedback, yet the
+    // trap still fires and cools down. No invisible trigger-radius reach.
+    const reach = (Number(tr.r) || 0) + (Number(p.r) || 0);
+    const dist = Math.hypot(p.x - tr.x, p.y - tr.y);
+    const inFootprint = Number.isFinite(dist) && dist <= reach;
+    const applied = inFootprint ? p.takeDamage(dmg, ang) : false;
     if (RS.Audio && RS.Audio.trapSpring) RS.Audio.trapSpring(tr.kind);
     if (applied) {
       const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
@@ -3476,7 +3485,7 @@
         this.spawnSplat(p, '0', 'miss');
         RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
       }
-    } else {
+    } else if (inFootprint) {
       this.spawnSplat(p, '0', 'miss');
     }
     if (RS.Render && RS.Render.spawnFloat) {
