@@ -224,7 +224,7 @@
       regions:c.requiredRegions.slice(),minLevel:c.minLevel,rewardTheme:c.rewardTheme,
       bossNames:c.bossChain.map(b=>b.name),
       bossArchetypes:c.bossChain.map(b=>encounterDefs(b.regionId)?.bossArchetype||null),
-      playable:false,reason:'Distinct multi-stage raid and transactional rewards are not implemented.'}));
+      playable:!!RS.ContinentCampaigns?.get(c.id)&&c.requiredRegions.every(id=>isPlayable(id,{})),reason:RS.ContinentCampaigns?.get(c.id)?'Native campaign uses existing boss mechanics; visit its entrance and extract to bank progress.':'Distinct multi-stage raid and transactional rewards are not implemented.'}));
   }
   RS.ContinentProgression=Object.freeze({combatLevel,canUnlock,entryCheck,isPlayable,lootPool,encounterDefs,
     extractionAccess,rewardFor,resourceFor,campaigns});

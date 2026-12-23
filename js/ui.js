@@ -1505,6 +1505,22 @@
               : 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.'))
         : 'The raid clock ran out in ' + (regionName || 'the ruins') + modNote + ' before you reached an extraction circle. ' + val + ' in gear and loot is lost, but the skill XP you earned is kept.');
 
+    // A banked campaign result is not an ordinary session objective. Keep the
+    // actual extraction outcome and show its durable campaign reward up front.
+    const campaign = summary && summary.continentCampaign;
+    if (extracted && campaign) {
+      if (campaign.ok && campaign.done) {
+        el.resultTitle.textContent = 'CAMPAIGN COMPLETE';
+        el.resultSub.textContent = campaign.name + ' · ' + campaign.goal + '/' + campaign.goal + ' encounters cleared. ' + campaign.reward.count + '× ' + RS.ITEMS[campaign.reward.id].name + ' banked with your extracted gear and loot.';
+      } else if (campaign.ok) {
+        el.resultSub.textContent = campaign.name + ' · Checkpoint ' + campaign.stage + '/' + campaign.goal + ' banked. Your extracted gear and loot are secure; continue the campaign next raid.';
+      } else {
+        el.resultSub.textContent = 'Extracted, but the campaign checkpoint could not be saved. No campaign reward was granted; your prior checkpoint remains.';
+      }
+    } else if (!extracted && raid.continentCampaign && raid.continentCampaign.stage > raid.continentCampaign.baseStage) {
+      el.resultSub.textContent += ' Unbanked campaign progress was lost. Your prior checkpoint remains.';
+    }
+
     const st = saveData.stats;
     const resGrave = !extracted && !!(summary && summary.gravestone && summary.gravestone.active);
     const resWildy = !extracted && !!(summary && summary.wildernessDeath);

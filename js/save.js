@@ -119,6 +119,7 @@
       unlockedWaystones: {},
       unlockedSpawns: {},
       extractedZones: {},
+      continentCampaigns: {}, activeContinentCampaign: null,
       unlockedShrines: {},
       quests: {},
       slayer: { task: null, points: 0, completed: 0, streak: 0, unlocks: {} },
@@ -388,6 +389,14 @@
   function migrate(raw) {
     const out = defaults();
     if (!raw || typeof raw !== 'object') return out;
+    const campaigns = ['aurora-raid','ash-raid','obs-raid','abyss-raid'];
+    if (raw.continentCampaigns && typeof raw.continentCampaigns === 'object') {
+      for (const id of campaigns) {
+        const stage=raw.continentCampaigns[id]?.stage;
+        if(Number.isInteger(stage)&&stage>=0&&stage<=4)out.continentCampaigns[id]={stage};
+      }
+    }
+    if(campaigns.includes(raw.activeContinentCampaign)&&out.continentCampaigns[raw.activeContinentCampaign]&&out.continentCampaigns[raw.activeContinentCampaign].stage<4)out.activeContinentCampaign=raw.activeContinentCampaign;
     const st = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
     out.stats.raids = Math.floor(num(st.raids, 0));
     out.stats.extractions = Math.floor(num(st.extractions, 0));

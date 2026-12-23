@@ -261,6 +261,7 @@
     world = RS.World.generate(seed, region, modifier, worldOpts || undefined);
     overworld = world;
     if(RS.ContinentTravel)RS.ContinentTravel.createGates(world,findClearSpawn);
+    RS.ContinentCampaigns?.gate(world,findClearSpawn);
     if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
     // Never drop the player (or the Haven Teleport tab, which lands on
     // world.spawn) inside a solid prop: if the chosen drop point is blocked,
@@ -318,6 +319,7 @@
     state.lastLairAnnouncedId = null;
     state.lastLairAnnounceT = -10;
     if (raid.initExpedition) raid.initExpedition(world, combat, lootSys, seed);
+    RS.ContinentCampaigns?.restore(raid); RS.ContinentCampaigns?.syncHud(raid,world);
     api.world = world; api.combat = combat; api.lootSys = lootSys; api.player = player; api.raid = raid;
     if (RS.LootVis && RS.LootVis.resetRaid) RS.LootVis.resetRaid();
     if (RS.Discovery) {
@@ -342,6 +344,7 @@
       if (raid && raid.onEnemyDeath) raid.onEnemyDeath(enemy, world, combat, lootSys, player);
       if (RS.Quests && RS.Quests.onEnemyDeath) RS.Quests.onEnemyDeath(enemy);
       if (RS.Slayer && RS.Slayer.onEnemyDeath) RS.Slayer.onEnemyDeath(enemy);
+      if(RS.ContinentCampaigns?.onDeath(raid,enemy,world,combat)){RS.ContinentCampaigns.syncHud(raid,world);RS.UI.showHint(RS.ContinentCampaigns.describe(raid),5);}
     };
     combat.onBreakable = function (c, ix, iy, ang) {
       lootSys.breakContainer(c, ix, iy, ang);
@@ -352,7 +355,7 @@
     lootSys.onLoot = function () {
       if (RS.Onboarding) RS.Onboarding.markStep('loot');
     };
-    lootSys.onEnterDungeon = function (con) { if(con && con.continentTravel)travelRegion(con); else enterDungeon(con); };
+    lootSys.onEnterDungeon = function (con) { if(con && con.continentTravel)travelRegion(con); else if(con?.continentCampaign){if(state.screen!=='raid'||state.insideDungeon)return;const r=RS.ContinentCampaigns.begin(raid,world,player,con);RS.UI.showHint(r.reason,5);if(r.ok)RS.ContinentCampaigns.syncHud(raid,world);} else enterDungeon(con); };
     lootSys.onExitDungeon = function (con) { exitDungeon(con); };
     lootSys.onDescendDungeon = function (con) { changeDungeonFloor(1); };
     lootSys.onAscendDungeon = function (con) { changeDungeonFloor(-1); };
@@ -496,6 +499,7 @@
         const seed=service.seedFor(api.seed,dest);
         const nextWorld=RS.World.generate(seed,nextRegion,raid.modifier,{spawn:nextRegion.spawn});
         service.createGates(nextWorld,findClearSpawn);
+        RS.ContinentCampaigns?.gate(nextWorld,findClearSpawn);
         const stagingCombat=new RS.Combat(nextWorld,player,raid,camera,seed);
         const zones=new RS.Raid(nextRegion,raid.modifier).zones;
         next={world:nextWorld,enemies:stagingCombat.enemies,camps:stagingCombat.camps,rng:stagingCombat.rng,
@@ -589,6 +593,7 @@
     state.townId = null;
     state.lastTownAnnouncedId = null;
     state.lastTownAnnounceT = state.time;
+    RS.ContinentCampaigns?.syncHud(raid,world);
   }
 
   // Step through a cave / crypt / mine entrance portal into its interior
@@ -699,6 +704,7 @@
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
     if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     RS.Audio.dungeonEnter();
+    RS.ContinentCampaigns?.syncHud(raid,world);
     const maxF = session.world.maxFloors || 1;
     const floorMsg = maxF > 1
       ? ('Entered ' + def.name + ' (Floor 1/' + maxF + ') — descend to Floor ' + maxF + ' for the boss & Hidden Exit, or return to Floor 1 to leave.')
@@ -776,6 +782,7 @@
 
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 16);
+    RS.ContinentCampaigns?.syncHud(raid,world);
     const label = def.short.toUpperCase() + ' — FLOOR ' + nextF + '/' + maxF;
     RS.Render.spawnFloat(label, player.x, player.y - 70, def.glow || '#ff9a5c', 17);
     if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
@@ -923,6 +930,7 @@
     const departure=raid.departureRegion||region;
     const original=departure&&regionSessions.get(departure.id);
     if(original && departure.id!==region.id){raid.objectives=original.objectives;raid.encounters=original.encounters;}
+    RS.ContinentCampaigns?.stripHud(raid);
     const mod = raid.modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     summary.regionId = region ? region.id : 'isle';
     summary.regionName = region ? region.name : '';
@@ -1043,11 +1051,13 @@
     // Raid finished (extract or death): drop the mid-raid recovery snapshot
     // before recordRaid() saves, so deployed gear is not restored on reload.
     if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
-    const saveData = RS.Save.recordRaid(outcome, stats, summary);
-    // Result retains only the active world. Release the session's previously
-    // visited native realms; they must never accumulate across finished raids.
+    RS.Save.recordRaid(outcome, stats, summary);
+    const campaignResult=RS.ContinentCampaigns?.finish(raid,outcome);
+    if(campaignResult){summary.continentCampaign=campaignResult;
+      if(campaignResult.ok&&campaignResult.done)summary.bonusLines.push({label:campaignResult.name,value:'Complete · '+campaignResult.reward.count+'× '+RS.ITEMS[campaignResult.reward.id].name,tone:'accent'});
+    }
     regionSessions.clear();
-    RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
+    RS.UI.showResult(outcome, raid, RS.Save.data, summary, xpSummary);
     setScreen('result');
     api.lastOutcome = outcome;
     api.lastSummary = summary;
