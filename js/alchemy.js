@@ -218,19 +218,57 @@
   function castHomeAlch(itemId, times) {
     const chk = checkAlchHome(itemId);
     if (!chk.ok) return { ok: false, msg: chk.reason };
+    // Durable transaction (same contract as quest turn-in / enchanting): the
+    // Nature Rune + item debits, the coin payout and the Magic XP all stage
+    // in memory inside one Save.tx* window, autosaves are deferred, and the
+    // single txCommit write is the only observable durable outcome. On any
+    // debit refusal, throw or storage failure txAbort() restores the exact
+    // pre-cast profile (stack identity/order, coins, XP, level), so a retry
+    // after storage recovery grants exactly once — no half-spent runes,
+    // no duplicate coin payout, and no ok:true before the durable outcome
+    // is known. Success audio is queued via txDefer, so it only plays after
+    // the commit actually reaches storage.
+    const S = RS.Save;
+    if (!S || typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' || typeof S.txAbort !== 'function') {
+      return { ok: false, msg: 'Save unavailable — nothing alched' };
+    }
     const def = resolveDef(itemId);
     const n = Math.max(1, Math.min(Math.floor(times || 1), chk.maxCasts));
     const coins = chk.val * n;
     const xp = HIGH_ALCH_XP * n;
-    RS.Save.removeFromStash(NATURE_RUNE_ID, n);
-    RS.Save.removeFromStash(itemId, n);
-    RS.Save.addToStash([{ id: 'coins', count: coins }]);
-    if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('magic', xp);
-    if (RS.Audio) {
-      if (RS.Audio.pickup) RS.Audio.pickup();
-      else if (RS.Audio.click) RS.Audio.click();
+    S.txBegin();
+    try {
+      if (!S.removeFromStash(NATURE_RUNE_ID, n)) throw { reason: 'Missing Nature Runes — nothing alched' };
+      if (!S.removeFromStash(itemId, n)) throw { reason: 'Not enough ' + (def ? def.name : itemId) + ' — nothing alched' };
+      // Checked payout: addToStash is void, so the transaction does not
+      // trust it — verify the ACTUAL coin delta after the credit equals the
+      // quoted amount BEFORE any XP is granted or anything is committed.
+      // A no-op, short or silently-clamped credit throws and rolls the whole
+      // profile back, so a failed payout can never ride along a false ok:true.
+      const coinsBefore = S.stashCount('coins');
+      S.addToStash([{ id: 'coins', count: coins }], true);
+      if (S.stashCount('coins') - coinsBefore !== coins) {
+        throw { reason: 'Coin payout failed — nothing alched' };
+      }
+      if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('magic', xp);
+      if (RS.Audio) {
+        S.txDefer(function () {
+          if (RS.Audio.pickup) RS.Audio.pickup();
+          else if (RS.Audio.click) RS.Audio.click();
+        });
+      }
+    } catch (err) {
+      S.txAbort();
+      return { ok: false, msg: (err && err.reason) || 'High Alch failed — nothing spent' };
     }
-    return { ok: true, count: n, coins: coins, xp: xp, itemName: def.name };
+    if (!S.txCommit()) {
+      // Storage refused the single commit write: roll the whole profile back
+      // (runes, item, coins, XP) and report an explicit failure — never a
+      // false ok:true. A retry commits exactly once.
+      S.txAbort();
+      return { ok: false, msg: 'Storage unavailable — nothing alched. Try again.' };
+    }
+    return { ok: true, count: n, coins: coins, xp: xp, itemName: def ? def.name : itemId };
   }
 
   function raidNatureCount(inv) {

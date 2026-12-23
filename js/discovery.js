@@ -220,24 +220,129 @@
     return dx * dx + dy * dy <= place.r * place.r;
   }
 
+  // Bounded retry bookkeeping for per-frame discovery attempts: the proximity
+  // update runs every frame, so a repeated storage (quota) denial must not be
+  // retried at frame rate forever. Each denied commit for a place key backs
+  // off exponentially (2s doubling to 64s) and gives up after 10 tries; the
+  // place stays undiscovered so a later session/reload can still award it.
+  const RETRY_BASE_MS = 2000;
+  const RETRY_MAX_MS = 64000;
+  const RETRY_MAX_TRIES = 10;
+  const awardRetry = Object.create(null); // key -> { tries, nextAt }
+
+  function retryAllowed(key) {
+    const st = awardRetry[key];
+    if (!st) return true;
+    if (st.tries >= RETRY_MAX_TRIES) return false;
+    return Date.now() >= st.nextAt;
+  }
+
+  function noteAwardFailure(key) {
+    const st = awardRetry[key] || (awardRetry[key] = { tries: 0, nextAt: 0 });
+    st.tries++;
+    const backoff = Math.min(RETRY_BASE_MS * Math.pow(2, st.tries - 1), RETRY_MAX_MS);
+    st.nextAt = Date.now() + backoff;
+  }
+
   // Mark a place in the save and pay its Agility XP + first-discovery coins,
   // and unlock any Waystone drop point tied to that location.
+  //
+  // Durable transaction (same contract as quest turn-in / enchanting): the
+  // discovery mark, XP, exact checked coin credit and Waystone unlock all
+  // stage in memory inside one Save.tx* window; autosaves are deferred and
+  // the single txCommit write is the only observable durable outcome. Every
+  // staged effect is verified against the ACTUAL stored state before commit
+  // (exact coin delta, real Agility XP delta under the native skill multiplier
+  // contract, waystone really unlocked), so a silent no-op or mismatch can
+  // never pass as a paid award. On any throw, mismatch or storage failure
+  // txAbort() restores the exact pre-award profile, no entry is returned, no
+  // onAward hook or announcement fires, and the place stays undiscovered so a
+  // retry after recovery grants the reward exactly once — no lost legitimate
+  // reward, no duplicate.
   function award(place) {
     if (!place || !RS.Save || !RS.Save.markDiscovered) return null;
-    if (!RS.Save.markDiscovered(place.key)) return null;
+    const S = RS.Save;
+    if (typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' || typeof S.txAbort !== 'function') {
+      return null; // no transaction support — refuse rather than risk a partial award
+    }
     const cat = CATS[place.kind] || {};
     const xp = Math.round(place.xp || cat.xp || 0);
     const coins = Math.round(place.coins != null ? place.coins : (cat.coins || 0));
-    if (xp > 0 && RS.Skills && RS.Skills.addXp) RS.Skills.addXp('agility', xp, { xpMul: 1 });
-    if (coins > 0 && RS.Save.addToStash) RS.Save.addToStash([{ id: 'coins', count: coins }], true);
+    const canXp = xp > 0 && RS.Skills && typeof RS.Skills.addXp === 'function';
+    const canCoins = coins > 0 && typeof S.addToStash === 'function';
+    const canWaystone = !!RS.SpawnPoints && typeof RS.SpawnPoints.forDiscovery === 'function' &&
+      typeof S.unlockWaystone === 'function';
+    S.txBegin();
     let unlockedWaystone = null;
-    if (RS.SpawnPoints && RS.SpawnPoints.forDiscovery) {
-      const ws = RS.SpawnPoints.forDiscovery(place.key);
-      if (ws && RS.Save.unlockWaystone) {
-        RS.Save.unlockWaystone(ws.id);
-        unlockedWaystone = ws;
+    try {
+      // Mark first: false means already discovered (or invalid key) — a plain
+      // no-op, not a storage failure, so it must not poison the retry state.
+      if (!S.markDiscovered(place.key)) throw { already: true };
+      if (typeof S.isDiscovered === 'function' && !S.isDiscovered(place.key)) {
+        throw { mismatch: true }; // mark reported success but did not land
       }
+      // XP: verify the ACTUAL stored delta against the exact delta the native
+      // skill contract must produce — addXp's return is levels gained, and the
+      // native path scales the amount by opts.xpMul (we pin 1) times any diary
+      // xpMul perk (gatherXpMul never applies to agility), caps at the level-99
+      // table max and stores the result rounded to a tenth. A silent no-op,
+      // partial or over-credit must abort the whole transaction.
+      if (canXp) {
+        const xpBefore = (typeof RS.Skills.xp === 'function') ? RS.Skills.xp('agility') : null;
+        RS.Skills.addXp('agility', xp, { xpMul: 1 });
+        if (xpBefore !== null && typeof RS.Skills.xp === 'function') {
+          let mult = 1;
+          if (RS.Collection && typeof RS.Collection.getDiaryPerks === 'function') {
+            const dp = RS.Collection.getDiaryPerks() || {};
+            if (dp.xpMul) mult *= (1 + dp.xpMul);
+          }
+          const amount = (mult !== 1) ? xp * mult : xp;
+          const maxXp = (typeof RS.Skills.xpForLevel === 'function') ? RS.Skills.xpForLevel(99) : Infinity;
+          const expected = Math.round(Math.min(maxXp, xpBefore + amount) * 10) / 10 - xpBefore;
+          const delta = RS.Skills.xp('agility') - xpBefore;
+          if (!(Math.abs(delta - expected) < 1e-6)) throw { mismatch: true };
+        }
+      }
+      // Coins: verify the exact stored delta (an itemless/no-op stash write
+      // must not pass as a paid reward).
+      if (canCoins) {
+        const coinsBefore = (typeof S.stashCount === 'function') ? S.stashCount('coins') : null;
+        S.addToStash([{ id: 'coins', count: coins }], true);
+        if (coinsBefore !== null && typeof S.stashCount === 'function' &&
+            S.stashCount('coins') - coinsBefore !== coins) {
+          throw { mismatch: true };
+        }
+      }
+      if (canWaystone) {
+        const ws = RS.SpawnPoints.forDiscovery(place.key);
+        if (ws) {
+          const ownedBefore = (typeof S.isWaystoneUnlocked === 'function') ? !!S.isWaystoneUnlocked(ws.id) : false;
+          S.unlockWaystone(ws.id);
+          // Already-owned is valid (unlockWaystone returns false then), but
+          // the state must actually read unlocked — a false no-op aborts.
+          if (typeof S.isWaystoneUnlocked !== 'function' || !S.isWaystoneUnlocked(ws.id)) {
+            throw { mismatch: true };
+          }
+          // Only claim a NEW unlock when this award actually unlocked it; an
+          // already-owned waystone must not re-announce WAYSTONE UNLOCKED.
+          if (!ownedBefore) unlockedWaystone = ws;
+        }
+      }
+    } catch (err) {
+      S.txAbort();
+      if (err && err.already) return null;
+      noteAwardFailure(place.key);
+      return null;
     }
+    if (!S.txCommit()) {
+      // Storage refused the single commit write: roll the whole profile back
+      // (mark, XP, coins, waystone) so the reward is not lost and can be
+      // re-awarded exactly once after recovery.
+      S.txAbort();
+      noteAwardFailure(place.key);
+      return null;
+    }
+    delete awardRetry[place.key];
     const entry = {
       first: true, place: place, key: place.key, kind: place.kind,
       name: place.name, xp: xp, coins: coins, icon: place.icon, color: place.color,
@@ -302,6 +407,7 @@
     for (let i = 0; i < places.length; i++) {
       const p = places[i];
       if (RS.Save.isDiscovered(p.key)) continue;
+      if (!retryAllowed(p.key)) continue; // bounded backoff after denied commits
       if (!reaches(p, world, player)) continue;
       const entry = award(p);
       if (entry) {
