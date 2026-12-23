@@ -681,7 +681,7 @@
     state.zonesWereInside = raid.zones.map(function () { return false; });
     state.lastBeep = 0;
 
-    camera.snap(player.x, player.y);
+    resetCameraFacing(player.x, player.y, player.angle);
     camera.clampTo(world, W, H);
 
     // Indoor biome/danger announcements are suppressed until we're back out.
@@ -777,7 +777,7 @@
     resetInputKeepKeys();
     raid._px = player.x;
     raid._py = player.y;
-    camera.snap(player.x, player.y);
+    resetCameraFacing(player.x, player.y, player.angle);
     camera.clampTo(world, W, H);
 
     RS.Render.resetParticles();
@@ -836,7 +836,7 @@
     raid._px = player.x;
     raid._py = player.y;
     state.enduranceDist = raid.distance;
-    camera.snap(player.x, player.y);
+    resetCameraFacing(player.x, player.y, player.angle);
     camera.clampTo(world, W, H);
 
     dungeonSession = null;
@@ -1103,6 +1103,137 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Stage-2 camera facing lifecycle: smooth third-person yaw behind the actor.
+  //
+  // ONE latched world heading per deliberate input edge drives BOTH the camera
+  // target and the actor's facing (shared through _camFacing, handed to
+  // player.update), so the rendered camera and the actor can never diverge:
+  //   - aim intent (forcedAim, right stick / aim button RAW screen vector,
+  //     desktop mouse position) is transformed to a world angle exactly once
+  //     at the edge (getAim / the real raycast) and held while the source is
+  //     held — a held stick never re-triggers through the rotating camera;
+  //   - movement intent re-latches only when the RAW screen direction enters
+  //     a new 45-degree sector, against the applied yaw at that edge, so an
+  //     intentional 90/180-degree turn happens once by shortest arc while
+  //     forward/strafe within a held sector never rotates the rig;
+  //   - camera-relative TRANSFORMED velocity never feeds the target: a
+  //     per-frame target recomputed from the transformed direction is a rigid
+  //     feedback loop (stage-1 review reproduced a held Right input orbiting
+  //     the camera 16.37 rad in 2 s).
+  // Damping is Camera.updateFacing's shortest-arc exponential fed with
+  // actor=null; syncCamera renders exactly the applied yaw.
+  // ---------------------------------------------------------------------------
+  const CAM_AIM_EDGE = 0.03; // rad — ignore sub-degree aim jitter
+  const CAM_MOVE_SECTOR = Math.PI / 4; // 8 raw screen sectors for movement edges
+  let _camAimSrc = null;   // raw source key of the latched aim edge
+  let _camMoveKey = null;  // sector key of the latched movement edge
+  let _camMouseKey = null; // quantized desktop mouse position key
+  let _camFacing = null;   // last latched world heading, shared with the actor
+  let _camAimHeld = null;  // world aim latched for the CURRENT held stick edge
+
+  // Travel/teleport resets the actor heading: snap the rig AND drop every
+  // latch so the next deliberate edge re-latches against the new view and the
+  // camera starts aligned behind the re-oriented hero (visibility preserved).
+  function resetCameraFacing(x, y, yaw) {
+    _camAimSrc = null;
+    _camMoveKey = null;
+    _camMouseKey = null;
+    _camAimHeld = null;
+    _camFacing = yaw;
+    camera.snap(x, y, yaw);
+  }
+
+  function updateCameraFacing(dt, viewW, viewH) {
+    if (!camera || !player || !input) return;
+    // 2D fallback keeps the legacy fixed heading: no 3D camera renders, so the
+    // orientation transforms and the shared facing latch stay inert.
+    if (!(RS.Scene3D && RS.Scene3D.ready && RS.Scene3D.camera)) return;
+    if (!camera.facingActive) {
+      // Initialise the applied yaw to the heading the hero actually rendered
+      // with under the legacy fixed rig (-PI/2 north at raid spawn) before any
+      // orientation-dependent transform goes live.
+      resetCameraFacing(camera.x, camera.y, player.angle);
+    }
+    // --- Aim intent: absolute world heading, latched on RAW source edges. ---
+    let aim = null, src = null;
+    if (input.forcedAim != null && isFinite(input.forcedAim)) {
+      aim = input.forcedAim; src = 'F';
+      // Absolute debug aim: re-assert it even when the value did not change,
+      // whenever the applied target diverged. forcedAim never depends on the
+      // camera orientation, so re-asserting cannot form a feedback loop.
+    } else {
+      const stick = (input.right && input.right.active && input.right.mag > RS.INPUT_STICK_RADIUS * 0.3) ? input.right
+        : (input.btnAim && input.btnAim.active && input.btnAim.engaged) ? input.btnAim
+          : null;
+      if (stick) {
+        // RAW screen vector, integer-pixel key: sub-pixel touch jitter keeps
+        // the same key. On a REAL edge the world aim is computed exactly once
+        // via getAim (the true stick/raycast world direction) and held while
+        // the same raw vector is held — no per-frame re-transform through the
+        // rotating camera (no orbit), and the held aim still marks aim-active
+        // so movement keeps walking without re-latching the heading.
+        src = (stick === input.right ? 'R' : 'B') + Math.round(stick.dx) + '/' + Math.round(stick.dy);
+        if (src !== _camAimSrc) {
+          const a = input.getAim(player, camera, viewW, viewH);
+          if (a != null && isFinite(a)) { aim = a; _camAimHeld = a; } else { src = null; }
+        } else {
+          aim = _camAimHeld; // same world target while held
+          if (aim == null || !isFinite(aim)) src = null;
+        }
+      } else if ((!input.usedTouch || input.mouseActive) && input.mouse) {
+        // Desktop (and hybrid) mouse: the real raycast aim is a deliberate
+        // intent too. Latch on mouse movement (2 px quantum), never per-frame:
+        // the raycast world point slides under a fixed cursor while the camera
+        // is being damped, and re-latching that would rotate the rig continuously.
+        const mk = Math.round(input.mouse.x / 2) + ':' + Math.round(input.mouse.y / 2);
+        if (mk !== _camMouseKey) {
+          _camMouseKey = mk;
+          const a = input.getAim(player, camera, viewW, viewH);
+          // Unique src per position quantum: every genuine cursor edge is a
+          // new deliberate aim, applied once (a constant 'M' would be blocked
+          // by the same-source hold rule and freeze the camera after move one).
+          if (a != null && isFinite(a)) { src = 'M' + mk; aim = a; }
+        }
+      }
+    }
+    if (aim != null) {
+      if (src === 'F') {
+        const d = Math.atan2(Math.sin(camera.targetYaw - aim), Math.cos(camera.targetYaw - aim));
+        if (Math.abs(d) > CAM_AIM_EDGE) camera.setFacingTarget(aim);
+      } else if (src !== _camAimSrc) {
+        camera.setFacingTarget(aim);
+      }
+      _camAimSrc = src;
+      _camFacing = camera.targetYaw; // normalized latched world heading
+      _camMoveKey = null;            // aim release re-edges movement vs new view
+    } else if (_camAimSrc !== null) {
+      _camAimSrc = null;
+      _camAimHeld = null;
+      _camMoveKey = null;
+    }
+    // --- Movement intent: 8-sector RAW screen direction edges. ---
+    if (aim == null) {
+      const raw = input.getMove(null); // screen axes, orientation-independent
+      if (raw.x !== 0 || raw.y !== 0) {
+        let k = Math.round(Math.atan2(raw.y, raw.x) / CAM_MOVE_SECTOR);
+        k = ((k % 8) + 8) % 8;
+        if (k !== _camMoveKey) {
+          _camMoveKey = k;
+          // One transform at the edge with the APPLIED yaw: the latched world
+          // heading is exactly where the camera-relative velocity points now.
+          const v = camera.screenToWorldDir(raw.x, raw.y);
+          const latch = Math.atan2(v.y, v.x);
+          camera.setFacingTarget(latch);
+          _camFacing = latch;
+        }
+      } else {
+        _camMoveKey = null; // release: the next press re-latches vs current view
+      }
+    }
+    camera.updateFacing(dt, null); // shortest-arc damp toward deliberate targets
+  }
+
   function updateRaid(dt) {
     if (RS.LootVis && RS.LootVis.update && raid && raid.state === 'active') RS.LootVis.update(dt, raid, player, combat, world);
     if (raid.state !== 'active') {
@@ -1115,9 +1246,15 @@
       // loop keeps animating (zone beams, fog, HUD stay alive).
       const frozen = RS.Render.hitStopTick(dt);
       if (!frozen) {
-        camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
+        updateCameraFacing(dt, W, H);
+        // Lead along the rendered heading: the applied camera yaw in 3D, the
+        // hero's facing in the 2D fallback (yaw stays inert there).
+        camera.update(dt, player, camera.facingActive ? camera.yaw : player.angle, CFG.camera.lookAhead, world, W, H);
         if (RS.Scene3D && RS.Scene3D.syncCamera) RS.Scene3D.syncCamera(camera);
-        player.update(dt, input, world, camera, W, H, onStep);
+        // The actor shares the camera's latched world heading (null keeps the
+        // legacy live-aim behaviour in the 2D fallback, where nothing rotates).
+        player.update(dt, input, world, camera, W, H, onStep,
+          (RS.Scene3D && RS.Scene3D.ready && RS.Scene3D.camera) ? _camFacing : null);
 
         // danger gradient / biome announcements: overworld-only, since the
         // interior dungeon has no biome polygons or danger zones.

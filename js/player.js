@@ -354,7 +354,7 @@
     this.actionT = this.actionDur;
   };
 
-  Player.prototype.update = function (dt, input, world, cam, viewW, viewH, onStep) {
+  Player.prototype.update = function (dt, input, world, cam, viewW, viewH, onStep, facingOverride) {
     this.time += dt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.6);
     this.invuln = Math.max(0, this.invuln - dt);
@@ -457,7 +457,7 @@
       if (diff > 0) this.stamina = Math.min(this.maxStamina, this.stamina + diff);
       else this.stamina = Math.min(this.stamina, this.maxStamina);
     }
-    const mv = input.getMove();
+    const mv = input.getMove(cam);
     const hasInput = mv.x !== 0 || mv.y !== 0;
 
     const wantSprint = hasInput && input.wantSprint && input.wantSprint();
@@ -533,7 +533,13 @@
     // Facing: aim stick / mouse, otherwise movement direction. A press-drag
     // on the Attack / spell button snaps facing straight to the dragged aim so
     // the very first shot already leaves in that direction.
-    const aim = input.getAim(this, cam, viewW, viewH);
+    // facingOverride (3D stage-2) is the SAME latched world heading the camera
+    // damps toward (main.js updateCameraFacing), so the actor and the rendered
+    // rig can never diverge; null/undefined keeps the legacy live getAim path
+    // byte-identical (2D fallback and every other caller).
+    const aim = (facingOverride != null && isFinite(facingOverride))
+      ? facingOverride
+      : input.getAim(this, cam, viewW, viewH);
     if (aim !== null) this.targetAngle = aim;
     else if (mv.x !== 0 || mv.y !== 0) this.targetAngle = Math.atan2(mv.y, mv.x);
     const snapAim = aim !== null && input.btnAim && input.btnAim.active && input.btnAim.engaged;
