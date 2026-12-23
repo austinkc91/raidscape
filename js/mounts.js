@@ -1183,19 +1183,61 @@
     if (!def || !RS.Save) return false;
     if (isMountUnlocked(id)) return false;
 
-    if (hasMountToken(def)) {
-      RS.Save.removeFromStash(def.tokenId, 1);
+    // Token-over-recipe priority: a held token is consumed instead of the
+    // recipe, exactly as before; only the durability contract changes.
+    const useToken = hasMountToken(def);
+    if (!useToken && !canCraftMount(def)) return false;
+    const hasTx = RS.Save.txBegin && RS.Save.txCommit && RS.Save.txAbort;
+
+    if (hasTx) {
+      // Durable transaction: the exact token/recipe debit, the unlock and the
+      // active selection all stage in memory (internal save() calls defer
+      // while the tx is open), and the single txCommit write is the only
+      // observable durable change. A failed debit, a missing mutation or a
+      // commit-storage failure txAbort()s the exact pre-click profile with no
+      // success cue, so a retry after storage recovery grants exactly once.
+      // Save.unlockMount keeps any pre-existing numeric HP record (e.g. an
+      // orphan hp saved while the mount was still locked, preserved by
+      // Save.load); only a missing record defaults to 100. getMountHp matches
+      // that contract exactly, so capture the expected HP before staging.
+      const expectedHp = getMountHp(id);
+      RS.Save.txBegin();
+      try {
+        if (useToken) {
+          if (!RS.Save.removeFromStash(def.tokenId, 1)) throw new Error('stables-claim-abort');
+        } else {
+          for (let i = 0; i < def.recipe.length; i++) {
+            if (!RS.Save.removeFromStash(def.recipe[i].id, def.recipe[i].count)) throw new Error('stables-craft-abort');
+          }
+        }
+        RS.Save.unlockMount(id);
+        RS.Save.setActiveMount(id);
+        // Verify the staged mutation actually landed before committing.
+        const ms = RS.Save.getMountState ? RS.Save.getMountState() : null;
+        if (!ms || !ms.unlocked[id] || ms.active !== id || !ms.hp || ms.hp[id] !== expectedHp) {
+          throw new Error('stables-mount-abort');
+        }
+      } catch (e) {
+        RS.Save.txAbort();
+        return false;
+      }
+      if (!RS.Save.txCommit()) {
+        // Storage full/unavailable: roll back the staged debit + unlock so a
+        // later retry after recovery charges exactly once.
+        RS.Save.txAbort();
+        return false;
+      }
+    } else {
+      if (useToken) {
+        RS.Save.removeFromStash(def.tokenId, 1);
+      } else {
+        for (let i = 0; i < def.recipe.length; i++) {
+          RS.Save.removeFromStash(def.recipe[i].id, def.recipe[i].count);
+        }
+      }
       RS.Save.unlockMount(id);
       RS.Save.setActiveMount(id);
-      if (RS.Audio && RS.Audio.extractStart) RS.Audio.extractStart();
-      return true;
     }
-    if (!canCraftMount(def)) return false;
-    for (let i = 0; i < def.recipe.length; i++) {
-      RS.Save.removeFromStash(def.recipe[i].id, def.recipe[i].count);
-    }
-    RS.Save.unlockMount(id);
-    RS.Save.setActiveMount(id);
     if (RS.Audio && RS.Audio.extractStart) RS.Audio.extractStart();
     return true;
   }
@@ -1207,8 +1249,32 @@
     if (hp >= 100) return false;
     const cost = Math.max(5, Math.round(def.healCost * ((100 - hp) / 100)));
     if (RS.Save.stashCount('coins') < cost) return false;
-    RS.Save.removeFromStash('coins', cost);
-    RS.Save.healMount(id, 100);
+    const hasTx = RS.Save.txBegin && RS.Save.txCommit && RS.Save.txAbort;
+
+    if (hasTx) {
+      // Durable transaction: the exact coin debit and the heal stage in
+      // memory; one verified txCommit write is the only durable change. On
+      // quota failure or throw the profile rolls back exactly (coins kept,
+      // HP kept) with no success cue, so a retry charges exactly once.
+      const coinsBefore = RS.Save.stashCount('coins');
+      RS.Save.txBegin();
+      try {
+        if (!RS.Save.removeFromStash('coins', cost)) throw new Error('stables-heal-abort');
+        RS.Save.healMount(id, 100);
+        if (RS.Save.stashCount('coins') !== coinsBefore - cost) throw new Error('stables-heal-abort');
+        if (getMountHp(id) !== 100) throw new Error('stables-heal-abort');
+      } catch (e) {
+        RS.Save.txAbort();
+        return false;
+      }
+      if (!RS.Save.txCommit()) {
+        RS.Save.txAbort();
+        return false;
+      }
+    } else {
+      if (!RS.Save.removeFromStash('coins', cost)) return false;
+      RS.Save.healMount(id, 100);
+    }
     if (RS.Audio && RS.Audio.extractStart) RS.Audio.extractStart();
     return true;
   }
