@@ -456,20 +456,43 @@
   }
 
   function setActive(id) {
-    const st = getStore();
-    if (!id) {
-      st.activeId = null;
-      if (RS.Save && RS.Save.save) RS.Save.save();
-      return { ok: true, msg: 'Follower dismissed to camp' };
+    // Non-mutating eligibility checks first: getEntry() would create a
+    // default roster entry, so unknown/locked/fallen selections must never
+    // touch the store (they used to leave unowned entries behind).
+    const stPeek = getStore();
+    const def = id ? getDef(id) : null;
+    if (id) {
+      const peek = stPeek.roster[id];
+      if (!def || !(peek && peek.unlocked)) return { ok: false, msg: 'Unlock first' };
+      if (peek.fallen) return { ok: false, msg: def.name + ' is fallen — revive first' };
     }
-    const def = getDef(id);
-    const e = getEntry(id);
-    if (!def || !e.unlocked) return { ok: false, msg: 'Unlock first' };
-    if (e.fallen) return { ok: false, msg: def.name + ' is fallen — revive first' };
-    st.activeId = id;
-    if (RS.Save && RS.Save.save) RS.Save.save();
-    if (RS.Audio && RS.Audio.click) RS.Audio.click();
-    return { ok: true, msg: def.name + ' will join your next raid' };
+    const S = RS.Save;
+    if (!S || !S.txBegin || !S.txCommit || !S.txAbort) {
+      // Defensive legacy path for hosts without transaction support; the
+      // shipped build always has Save tx, so this never runs there.
+      const st0 = getStore();
+      st0.activeId = id || null;
+      if (S && S.save) S.save();
+      if (id && RS.Audio && RS.Audio.click) RS.Audio.click();
+      return { ok: true, msg: id ? def.name + ' will join your next raid' : 'Follower dismissed to camp' };
+    }
+    // Refuse to nest inside another open transaction (e.g. a quest turn-in):
+    // its snapshot/feedback queue owns the storage write until it commits.
+    if (S.txOpen && S.txOpen()) return { ok: false, msg: 'Busy — try again' };
+    // Deployment/dismissal is a durable transaction: the new activeId becomes
+    // observable only when the single storage write succeeds. On a failed
+    // (e.g. quota-refused) commit the exact pre-action profile — including
+    // the previous activeId — is restored, no success feedback plays, and a
+    // retry after storage recovery commits exactly one write.
+    S.txBegin();
+    const st = getStore();
+    st.activeId = id || null;
+    if (S.txCommit()) {
+      if (id && RS.Audio && RS.Audio.click) RS.Audio.click();
+      return { ok: true, msg: id ? def.name + ' will join your next raid' : 'Follower dismissed to camp' };
+    }
+    S.txAbort();
+    return { ok: false, msg: 'Save failed — follower unchanged' };
   }
 
   function revive(id) {
