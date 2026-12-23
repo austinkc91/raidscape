@@ -4,7 +4,21 @@
   const Items = RS.Items;
 
   const el = {};
-  const state = { loot: null, container: null, tab: 'container', lore: null };
+  const state = { loot: null, container: null, tab: 'container', lore: null, area: false, areaRows: null };
+
+  // Stable key for an area source row: real containers carry no ids, so fall
+  // back to the source's position in the freshly-derived eligible list.
+  function areaKey(c, idx) {
+    return c.id != null ? String(c.id) : String(idx);
+  }
+
+  function areaSourceByKey(key) {
+    const list = (state.loot && state.loot.nearbyAreaDrops) ? state.loot.nearbyAreaDrops() : [];
+    for (let s = 0; s < list.length; s++) {
+      if (areaKey(list[s], s) === key) return list[s];
+    }
+    return null;
+  }
 
   function init() {
     el.modal = document.getElementById('loot-modal');
@@ -54,7 +68,13 @@
     });
     el.takeAll.addEventListener('click', function () {
       if (!state.loot || !state.container) return;
-      const got = state.loot.takeAllFromContainer(state.container);
+      let got;
+      if (state.area && state.loot.takeAllFromAreaDrops) {
+        // Area mode: take from every eligible nearby pile, rechecked per source.
+        got = state.loot.takeAllFromAreaDrops();
+      } else {
+        got = state.loot.takeAllFromContainer(state.container);
+      }
       if (got <= 0) RS.Audio.deny();
       render();
     });
@@ -114,10 +134,33 @@
       }
       return;
     }
+    // Area take buttons carry data-ri (flat render index), not data-i, so they
+    // must dispatch before the indexed-action guard below.
     const i = parseInt(act.getAttribute('data-i'), 10);
+    if (a === 'take' && state.area) {
+      // Area rows route through the flat render index captured at render time;
+      // takeFromAreaDrop rechecks range/LOS/alive/world at take moment.
+      const ri = act.getAttribute('data-ri');
+      const srcKey = act.getAttribute('data-src');
+      if (ri != null) {
+        const entry = (state.areaRows || [])[parseInt(ri, 10)];
+        const got = entry && state.loot.takeFromAreaDrop
+          ? state.loot.takeFromAreaDrop(entry.src, entry.i) : 0;
+        if (got <= 0) RS.Audio.deny();
+      } else if (isFinite(i) && srcKey != null) {
+        const src = areaSourceByKey(srcKey);
+        const got = src && state.loot.takeFromAreaDrop ? state.loot.takeFromAreaDrop(src, i) : 0;
+        if (got <= 0) RS.Audio.deny();
+      }
+      render();
+      return;
+    }
     if (!isFinite(i)) return;
-    if (a === 'take') takeOne(i);
-    else if (a === 'use') {
+    if (a === 'take') {
+      takeOne(i);
+      return;
+    }
+    if (a === 'use') {
       const where = act.getAttribute('data-where') || 'pack';
       // Capture stack identity and teleport kind before useItem: a successful
       // teleport consumes the stack, which can splice and resort the list.
@@ -184,6 +227,13 @@
     state.loot = lootSys;
     state.container = container;
     state.tab = 'container';
+    // Area looting: opening an opened corpse/ground pile aggregates every other
+    // eligible nearby pile (same world, in range, line of sight). The list is
+    // re-derived on every render and every take, so emptied, walked-away or
+    // stale sources drop out on their own. Chests, nodes, portals, journals and
+    // shrines are not 'drop' containers and keep the single-source flow.
+    state.area = !!(container && container.type === 'drop' && lootSys &&
+      typeof lootSys.nearbyAreaDrops === 'function');
     show();
     render();
   }
@@ -197,6 +247,7 @@
     state.loot = lootSys;
     state.container = null;
     state.tab = 'pack';
+    state.area = false;
     RS.Audio.uiOpen();
     show();
     render();
@@ -249,6 +300,7 @@
     el.modal.setAttribute('aria-hidden', 'true');
     state.loot = null;
     state.container = null;
+    state.area = false;
     RS.Audio.uiClose();
     if (RS.LootUI.onClose) RS.LootUI.onClose();
   }
@@ -300,12 +352,27 @@
     const inv = loot.inv;
     const con = state.container;
 
+    // Area mode re-derives its source list fresh on every render, so emptied,
+    // walked-away or stale piles drop out of the sheet by themselves.
+    const areaList = (state.area && con && state.tab === 'container' && loot.nearbyAreaDrops)
+      ? loot.nearbyAreaDrops() : null;
+
     // Header
     if (con && state.tab !== 'pack') {
-      el.kicker.textContent = con.name.toUpperCase();
-      el.headIco.innerHTML = RS.Icons.svg(con.icon);
-      const n = con.items ? con.items.length : 0;
-      el.title.textContent = n > 0 ? 'OPENED — ' + n + (n === 1 ? ' STACK' : ' STACKS') : 'EMPTY';
+      if (areaList) {
+        let stacks = 0;
+        for (let s = 0; s < areaList.length; s++) stacks += areaList[s].items.length;
+        el.kicker.textContent = areaList.length
+          ? 'AREA LOOT · ' + areaList.length + (areaList.length === 1 ? ' PILE' : ' PILES')
+          : 'AREA LOOT';
+        el.headIco.innerHTML = RS.Icons.svg('pile');
+        el.title.textContent = stacks > 0 ? 'TAKE WHAT YOU NEED' : 'ALL PILES EMPTY';
+      } else {
+        el.kicker.textContent = con.name.toUpperCase();
+        el.headIco.innerHTML = RS.Icons.svg(con.icon);
+        const n = con.items ? con.items.length : 0;
+        el.title.textContent = n > 0 ? 'OPENED — ' + n + (n === 1 ? ' STACK' : ' STACKS') : 'EMPTY';
+      }
     } else if (con) {
       el.kicker.textContent = con.name.toUpperCase() + ' · PACK';
       el.headIco.innerHTML = RS.Icons.svg('pack');
@@ -327,7 +394,49 @@
     let html = '';
     if (state.tab === 'container' && con) {
       const items = con.items || [];
-      if (!items.length) {
+      if (areaList) {
+        // ---- area loot: every eligible nearby pile, grouped, nearest first.
+        // Each source exposes its identity key exactly once (group header);
+        // rows carry a flat render index so a tap always routes to the source
+        // that was on screen when it was tapped.
+        const areaRows = [];
+        state.areaRows = areaRows;
+        if (!areaList.length) {
+          html += '<div class="loot-empty">' +
+            '<div class="loot-empty-ico">' + RS.Icons.svg('pile') + '</div>' +
+            '<div class="loot-empty-title">NOTHING ELIGIBLE NEARBY</div>' +
+            '<div class="loot-empty-sub">Search a remains pile, then stand close to loot the ground.</div>' +
+            '</div>';
+        }
+        for (let s = 0; s < areaList.length; s++) {
+          const src = areaList[s];
+          const srcItems = src.items || [];
+          const key = areaKey(src, s);
+          html += '<div class="loot-group-title" data-src="' + key + '">' + (src.name || 'Remains Pile').toUpperCase() +
+            ' <span class="loot-group-right"><span>' + srcItems.length +
+            (srcItems.length === 1 ? ' STACK' : ' STACKS') + '</span></span></div>';
+          for (let i = 0; i < srcItems.length; i++) {
+            const st = srcItems[i];
+            const def = RS.ITEMS[st.id];
+            if (!def) continue;
+            const fit = inv.maxFit(st.id, st.count);
+            const blocked = fit <= 0;
+            const badge = lockBadgeHtml(def);
+            const ri = areaRows.length;
+            areaRows.push({ src: src, i: i });
+            html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '">' +
+              '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
+              '<div class="lr-info">' +
+                '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + badge + '</div>' +
+                '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
+                  (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
+              '</div>' +
+              '<button class="lr-btn" type="button" data-act="take" data-ri="' + ri + '"' + (blocked ? ' disabled' : '') + '>' +
+                (blocked ? 'FULL' : (fit < st.count ? 'TAKE ' + fit : 'TAKE')) + '</button>' +
+              '</div>';
+          }
+        }
+      } else if (!items.length) {
         html += '<div class="loot-empty">' +
           '<div class="loot-empty-ico">' + RS.Icons.svg(con.icon) + '</div>' +
           '<div class="loot-empty-title">EMPTY</div>' +
@@ -452,15 +561,23 @@
     el.capValue.textContent = Items.fmtValue(inv.carriedValue());
 
     // Take-all button
-    const showTakeAll = !!(con && state.tab === 'container' && con.items && con.items.length);
+    let taList = null;
+    if (con && state.tab === 'container' && !state.area && con.items && con.items.length) taList = [con];
+    else if (con && state.tab === 'container' && state.area && areaList && areaList.length) taList = areaList;
+    const showTakeAll = !!taList;
     el.takeAll.classList.toggle('hidden', !showTakeAll);
     if (showTakeAll) {
       let any = false;
-      for (let i = 0; i < con.items.length; i++) {
-        if (inv.maxFit(con.items[i].id, con.items[i].count) > 0) { any = true; break; }
+      for (let t = 0; t < taList.length && !any; t++) {
+        const its = taList[t].items || [];
+        for (let i = 0; i < its.length; i++) {
+          if (inv.maxFit(its[i].id, its[i].count) > 0) { any = true; break; }
+        }
       }
       el.takeAll.disabled = !any;
       el.takeAll.classList.toggle('disabled', !any);
+      el.takeAll.textContent = (state.area && taList.length > 1)
+        ? ('TAKE ALL · ' + taList.length + ' PILES') : 'TAKE ALL';
     }
   }
 
