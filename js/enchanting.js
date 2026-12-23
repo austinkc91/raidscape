@@ -184,32 +184,56 @@
   function enchant(itemId) {
     const req = getRequirements(itemId);
     if (!req.ok) return { ok: false, reason: req.reason || 'Cannot enchant' };
-    if (!RS.Save.removeFromStash('coins', req.coins)) {
-      return { ok: false, reason: 'Not enough coins' };
+    // Durable transaction (same contract as quest turn-in / crafting): the
+    // coin + material debits, the success/downgrade roll, the tier mutation
+    // and the split skill XP all stage in memory inside one Save.tx* window,
+    // autosaves are deferred, and the single txCommit write is the only
+    // observable durable outcome. On any debit refusal, throw or storage
+    // failure txAbort() restores the exact pre-enchant profile (stack
+    // identity/order, coins, mats, tier, XP), so a retry after recovery
+    // commits exactly once — no partial spend, no duplicate grant, and no
+    // ok:true before the durable outcome is known.
+    const S = RS.Save;
+    if (!S || typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' || typeof S.txAbort !== 'function') {
+      return { ok: false, reason: 'Save unavailable — cannot enchant' };
     }
-    for (let i = 0; i < req.mats.length; i++) {
-      if (!RS.Save.removeAnyFromStash(req.mats[i].id, req.mats[i].need)) {
-        return { ok: false, reason: 'Missing ' + req.mats[i].name };
+    S.txBegin();
+    let roll, success, newLv, downgraded, xp;
+    try {
+      if (!S.removeFromStash('coins', req.coins)) throw { reason: 'Not enough coins' };
+      for (let i = 0; i < req.mats.length; i++) {
+        if (!S.removeAnyFromStash(req.mats[i].id, req.mats[i].need)) {
+          throw { reason: 'Missing ' + req.mats[i].name };
+        }
       }
-    }
 
-    const roll = Math.random();
-    const success = roll < req.chance;
-    let newLv = req.current;
-    let downgraded = false;
-    if (success) {
-      newLv = req.next;
-    } else if (req.failPenalty === 'downgrade' && req.current > 0) {
-      newLv = req.current - 1;
-      downgraded = true;
-    }
-    setLevel(itemId, newLv, true);
-    RS.Save.save();
+      roll = Math.random();
+      success = roll < req.chance;
+      newLv = req.current;
+      downgraded = false;
+      if (success) {
+        newLv = req.next;
+      } else if (req.failPenalty === 'downgrade' && req.current > 0) {
+        newLv = req.current - 1;
+        downgraded = true;
+      }
+      setLevel(itemId, newLv, true);
 
-    const xp = success ? 65 * req.next : 20 * req.next;
-    if (RS.Skills) {
-      RS.Skills.addXp('runecrafting', Math.round(xp * 0.6));
-      RS.Skills.addXp('smithing', Math.round(xp * 0.4));
+      xp = success ? 65 * req.next : 20 * req.next;
+      if (RS.Skills) {
+        RS.Skills.addXp('runecrafting', Math.round(xp * 0.6));
+        RS.Skills.addXp('smithing', Math.round(xp * 0.4));
+      }
+    } catch (err) {
+      S.txAbort();
+      return { ok: false, reason: (err && err.reason) || 'Enchantment failed — nothing spent' };
+    }
+    if (!S.txCommit()) {
+      // Storage refused the single commit write: roll the whole profile back
+      // (coins, mats, tier, XP) and report an explicit failure — never a
+      // false ok:true. A retry re-rolls and commits once.
+      S.txAbort();
+      return { ok: false, reason: 'Storage unavailable — enchantment not applied. Try again.' };
     }
 
     const def = ITEMS[itemId];
