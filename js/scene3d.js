@@ -15131,6 +15131,17 @@
   // ------------------------------------------------------------ world setup
   Scene3D.prototype.clearWorld = function () {
     this._hideEnemyGlbs();
+    // 21d2: a world swap can happen while occlusion fade is live; those
+    // meshes are about to be discarded, so free their ghost clones here.
+    if (this._occlFaded) {
+      for (let i = 0; i < this._occlFaded.length; i++) {
+        const m = this._occlFaded[i];
+        const gs = m && m.userData && m.userData._occlGhostMats;
+        if (gs) (Array.isArray(gs) ? gs : [gs]).forEach(g => g && g.dispose && g.dispose());
+        if (m && m.userData) m.userData._occlGhostMats = null;
+      }
+      this._occlFaded = [];
+    }
     for (let i = 0; i < this._worldMeshes.length; i++) {
       const m = this._worldMeshes[i];
       this.worldGroup.remove(m);
@@ -15967,6 +15978,116 @@
                     pz < box.min.z - 900 || pz > box.max.z + 900)) continue;
         if (rc.intersectObject(m, false).length) { this._occlActive = true; return; }
       }
+    }
+  };
+
+  // 21d2 local readability fade: while the read-only cue above reports solid
+  // geometry between camera and hero, the *necessary* blocker is locally made
+  // translucent so the hero reads through it instead of a wall-filling
+  // silhouette. Only plain structure meshes and single-instance prop batches
+  // are faded: a multi-instance batch shares one material across unrelated
+  // buildings, so those keep the 21d1 silhouette cue instead of whole-batch
+  // ghosting. Originals are never hidden, moved or rescaled - visible, matrix
+  // and instance matrices stay untouched, so the next frame's raycast still
+  // sees the blocker (cue stays on: no alternating fade) and departure restores
+  // the exact original material reference (matrix/opacity/visibility untouched).
+  const OCCL_FADE_CAP = 16;
+  const OCCL_FADE_OPACITY = 0.10; // narrow x-ray: hero's own tan gear must read through sunlit walls
+  Scene3D.prototype._occlRestoreMesh = function (m) {
+    const ud = m && m.userData;
+    if (!ud || !ud._occlOrigMat) return;
+    const ghosts = ud._occlGhostMats;
+    m.material = ud._occlOrigMat;
+    ud._occlOrigMat = null;
+    ud._occlGhostMats = null;
+    if (ghosts) (Array.isArray(ghosts) ? ghosts : [ghosts]).forEach(g => g && g.dispose && g.dispose());
+  };
+  Scene3D.prototype._occlFullyFaded = function (allHits, fadedSet) {
+    // Cue suppression only when EVERY actual blocker was really faded
+    // (cap-16 overflow and excluded multi-instance batches stay opaque).
+    if (!allHits || !allHits.length) return false;
+    for (let i = 0; i < allHits.length; i++) {
+      if (!fadedSet || !fadedSet.has(allHits[i])) return false;
+    }
+    return true;
+  };
+  Scene3D.prototype._updateOcclBlockFade = function (player) {
+    if (!this._occlFaded) this._occlFaded = [];
+    const faded = this._occlFaded;
+    if (!this._occlActive || !player) {
+      for (let i = 0; i < faded.length; i++) this._occlRestoreMesh(faded[i]);
+      faded.length = 0;
+      return;
+    }
+    const root = this.playerRig && this.playerRig.root;
+    const cam = this.camera;
+    if (!root || !cam || !root.visible) return;
+    // Identical segment and clearance to _updateOcclCue: fade set is always a
+    // subset of the cue's own hits, never widened to other geometry.
+    const ray = this._occlRay2 || (this._occlRay2 = new THREE.Ray());
+    const pt = this._occlPt2 || (this._occlPt2 = new THREE.Vector3());
+    ray.origin.copy(cam.position);
+    pt.set(root.position.x, root.position.y + 34, root.position.z);
+    ray.direction.copy(pt).sub(ray.origin);
+    const dist = ray.direction.length();
+    if (dist < 2) return;
+    ray.direction.normalize();
+    const rc = this._occlRc2 || (this._occlRc2 = new THREE.Raycaster());
+    rc.set(ray.origin, ray.direction);
+    rc.near = 1;
+    rc.far = Math.max(1, dist - 55);
+    const px = player.x, pz = player.y;
+    const lists = [this._propMeshes, this._structMeshes];
+    const want = [];
+    const allHits = [];
+    for (let li = 0; li < lists.length; li++) {
+      const arr = lists[li] || [];
+      for (let i = 0; i < arr.length; i++) {
+        const m = arr[i];
+        if (!m.visible || !m.material) continue;
+        const box = m.userData && m.userData.rsBox;
+        if (box && (px < box.min.x - 900 || px > box.max.x + 900 ||
+                    pz < box.min.z - 900 || pz > box.max.z + 900)) continue;
+        if (!rc.intersectObject(m, false).length) continue;
+        allHits.push(m);
+        // Shared-batch guard: never ghost a multi-instance batch wholesale;
+        // an excluded batch still counts as an actual blocker for the
+        // fallback decision below (mixed case keeps the #171 cue).
+        if (m.isInstancedMesh && m.count > 1) continue;
+        if (want.length >= OCCL_FADE_CAP) continue;
+        want.push(m);
+      }
+    }
+    // Diff against last frame: stale restores, new fades (no alternating).
+    const wantSet = new Set(want);
+    for (let i = faded.length - 1; i >= 0; i--) {
+      if (!wantSet.has(faded[i])) { this._occlRestoreMesh(faded[i]); faded.splice(i, 1); }
+    }
+    for (let i = 0; i < want.length; i++) {
+      const m = want[i];
+      const ud = m.userData;
+      if (ud._occlOrigMat) continue; // already faded
+      const orig = m.material;
+      const src = Array.isArray(orig) ? orig : [orig]; // multi-material safe
+      const ghosts = src.map(function (base) {
+        const g = base.clone();
+        g.transparent = true;
+        g.opacity = OCCL_FADE_OPACITY;
+        g.depthWrite = false;
+        return g;
+      });
+      ud._occlOrigMat = orig;
+      ud._occlGhostMats = ghosts;
+      m.material = Array.isArray(orig) ? ghosts : ghosts[0];
+      faded.push(m);
+    }
+    // Genuine blocker now faded -> hero is readable through it. Skip #171's
+    // yellow overlay then (it would paint the revealed hero solid yellow,
+    // because the faded wall no longer writes depth). Keep the cue untouched
+    // as fallback when any necessary blocker cannot fade (multi-instance
+    // batch) or nothing could fade.
+    if (this._occlActive && faded.length) {
+      if (this._occlFullyFaded(allHits, new Set(faded))) this._occlActive = false;
     }
   };
 
@@ -20042,6 +20163,7 @@
     // player/tree/container updates above, so the cue never lags a frame
     // while moving or teleporting. Read-only; no world mutation.
     this._updateOcclCue(mode === 'raid' ? opts.player : null);
+    this._updateOcclBlockFade(mode === 'raid' ? opts.player : null);
     this.renderer.render(this.scene, this.camera);
     this._renderPlayerSilhouette(mode);
   };
