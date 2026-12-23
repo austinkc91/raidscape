@@ -457,7 +457,7 @@
       if (diff > 0) this.stamina = Math.min(this.maxStamina, this.stamina + diff);
       else this.stamina = Math.min(this.stamina, this.maxStamina);
     }
-    const mv = input.getMove();
+    const mv = input.getMove(cam);
     const hasInput = mv.x !== 0 || mv.y !== 0;
 
     const wantSprint = hasInput && input.wantSprint && input.wantSprint();

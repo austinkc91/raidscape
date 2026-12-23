@@ -1103,6 +1103,80 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Stage-2 camera facing lifecycle: smooth third-person yaw behind the actor.
+  //
+  // The heading target is driven ONLY by deliberate intent, edge-triggered
+  // against the applied yaw:
+  //   - aim intent (debug/forced aim, right stick, aim button) sets the target
+  //     to the absolute world aim angle when the intent appears/changes;
+  //   - raw backpedal intent (screen-down dominant) turns the heading by
+  //     exactly PI once, latched while held;
+  //   - strafe and forward keep the heading (forward walking is the
+  //     camera-relative fixed point; strafe must not rotate or the rig orbits).
+  // Camera-relative TRANSFORMED velocity must never feed updateFacing: a
+  // per-frame target recomputed from the transformed direction is a rigid
+  // feedback loop (stage-1 review reproduced a held Right input orbiting the
+  // camera 16.37 rad in 2 s). Damping is Camera.updateFacing's shortest-arc
+  // exponential fed with actor=null, so only the deliberate targets above move
+  // the yaw and the applied yaw is always the rendered angle (syncCamera).
+  // ---------------------------------------------------------------------------
+  const CAM_AIM_EDGE = 0.03; // rad — ignore sub-degree aim jitter
+  let _camAimSrc = null;
+  let _camBackLatched = false;
+
+  function updateCameraFacing(dt, viewW, viewH) {
+    if (!camera || !player || !input) return;
+    // 2D fallback keeps the legacy fixed heading: no 3D camera renders, so the
+    // orientation transforms must stay inert.
+    if (!(RS.Scene3D && RS.Scene3D.ready && RS.Scene3D.camera)) return;
+    if (!camera.facingActive) {
+      // Initialise the applied yaw to the heading the hero actually rendered
+      // with under the legacy fixed rig (-PI/2 north at raid spawn) before any
+      // orientation-dependent transform goes live.
+      camera.snap(camera.x, camera.y, player.angle);
+    }
+    // Aim intent: absolute world heading, consumed only on intent edges. The
+    // stick/button source string is the RAW screen vector, so a held stick
+    // never re-triggers through the camera-rotated aim value (no orbit).
+    let aim = null, src = null;
+    if (input.forcedAim != null) {
+      aim = input.forcedAim; src = 'F' + aim.toFixed(3);
+      // Absolute debug aim: re-assert it even when the value did not change,
+      // whenever the applied target diverged (e.g. the backpedal latch rotated
+      // the heading meanwhile). forcedAim never depends on the camera
+      // orientation, so re-asserting cannot form a feedback loop.
+      if (isFinite(aim)) {
+        const d = Math.atan2(Math.sin(camera.targetYaw - aim), Math.cos(camera.targetYaw - aim));
+        if (Math.abs(d) > CAM_AIM_EDGE) camera.setFacingTarget(aim);
+      }
+    } else if (input.right && input.right.active && input.right.mag > RS.INPUT_STICK_RADIUS * 0.3) {
+      aim = input.getAim(player, camera, viewW, viewH);
+      src = 'R' + input.right.dx.toFixed(1) + '/' + input.right.dy.toFixed(1);
+    } else if (input.btnAim && input.btnAim.active && input.btnAim.engaged) {
+      aim = input.getAim(player, camera, viewW, viewH);
+      src = 'B' + input.btnAim.dx.toFixed(1) + '/' + input.btnAim.dy.toFixed(1);
+    }
+    if (aim != null && isFinite(aim)) {
+      if (src !== _camAimSrc) {
+        camera.setFacingTarget(aim);
+      }
+      _camAimSrc = src;
+    } else if (_camAimSrc !== null) {
+      _camAimSrc = null;
+    }
+    // Backpedal latch: rotate once by PI when screen-down intent appears.
+    const raw = input.getMove(null); // screen axes, orientation-independent
+    const back = raw.y > 0.5 && Math.abs(raw.x) <= raw.y;
+    if (back && !_camBackLatched) {
+      camera.setFacingTarget(camera.yaw + Math.PI);
+      _camBackLatched = true;
+    } else if (!back) {
+      _camBackLatched = false;
+    }
+    camera.updateFacing(dt, null); // shortest-arc damp toward deliberate targets
+  }
+
   function updateRaid(dt) {
     if (RS.LootVis && RS.LootVis.update && raid && raid.state === 'active') RS.LootVis.update(dt, raid, player, combat, world);
     if (raid.state !== 'active') {
@@ -1115,7 +1189,10 @@
       // loop keeps animating (zone beams, fog, HUD stay alive).
       const frozen = RS.Render.hitStopTick(dt);
       if (!frozen) {
-        camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
+        updateCameraFacing(dt, W, H);
+        // Lead along the rendered heading: the applied camera yaw in 3D, the
+        // hero's facing in the 2D fallback (yaw stays inert there).
+        camera.update(dt, player, camera.facingActive ? camera.yaw : player.angle, CFG.camera.lookAhead, world, W, H);
         if (RS.Scene3D && RS.Scene3D.syncCamera) RS.Scene3D.syncCamera(camera);
         player.update(dt, input, world, camera, W, H, onStep);
 

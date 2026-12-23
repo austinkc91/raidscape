@@ -16392,8 +16392,18 @@
     // Look at the ground height under the camera target so the target stays
     // centred on screen when crossing hills or sunken bog (3D terrain follow).
     const groundY = (this.world && !this.world.isDungeon && this._hgrid) ? this.meshHeightRaw(cx, cy) : 0;
-    cam3.position.set(cx, groundY + dist * Math.sin(PITCH), cy + dist * Math.cos(PITCH));
-    cam3.lookAt(cx, groundY, cy - LOOK_AHEAD / uz);
+    // Stage-2 third-person rig: the camera sits behind the actor along the
+    // applied yaw and looks over its shoulder. yaw uses the atan2 convention
+    // (0 = +x/east, +PI/2 = +y/south); -PI/2 is the legacy north-up framing,
+    // so the pre-stage-2 fixed rig below is the exact yaw = -PI/2 instance
+    // and nothing moves until main.js has initialised the heading and the
+    // first synced frame flips facingActive.
+    const yaw = (cam.facingActive && isFinite(cam.yaw)) ? cam.yaw : -Math.PI / 2;
+    const fx = Math.cos(yaw), fz = Math.sin(yaw); // ground-plane forward (screen-up)
+    const back = dist * Math.cos(PITCH);
+    const la = LOOK_AHEAD / uz;
+    cam3.position.set(cx - back * fx, groundY + dist * Math.sin(PITCH), cy - back * fz);
+    cam3.lookAt(cx + la * fx, groundY, cy + la * fz);
     cam3.fov = FOV;
     cam3.aspect = this._w / Math.max(1, this._h);
     cam3.updateProjectionMatrix();
@@ -16401,6 +16411,11 @@
     cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert();
     this._vp.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse);
     this._camValid = true;
+    // This rendered 3D camera now genuinely uses the applied orientation: from
+    // this frame on the facing lifecycle and the orientation-aware input
+    // transforms are live (stage-1 gate). Never flipped in the 2D fallback,
+    // where syncCamera is never called and the mapping stays inert.
+    cam.facingActive = true;
     this._pixelScale = (this._h / 2) / (dist * Math.tan(FOV * Math.PI / 360));
 
     // Sun follows the camera target, snapped to shadow-map texel increments so
