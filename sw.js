@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v35';
+  const CACHE_VERSION = 'v36';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -429,6 +429,9 @@
     'js/gravestone.js',
     'js/raidevents.js',
     'js/front.js',
+    'js/spawnunlocks.js',
+    'js/sockets.js',
+    'js/lootvis.js',
     'js/main.js',
     UPDATE_SRC,
     'assets/art/anims/fx-fireball-impact.png',
