@@ -485,6 +485,11 @@
     const sx = opts && opts.x != null ? opts.x : (world.w || 24000) * 0.5;
     const sy = opts && opts.y != null ? opts.y : (world.h || 16000) * 0.5;
     const spot = findValidSpot(world, sx, sy, 30, 180, rng);
+    // Fail-closed placement: if every bounded local sample and the clamped
+    // fallback are unusable (real collider / river / lake / campfire), skip
+    // this spawn entirely — no Enemy, no name reservation, no list mutation.
+    // The manager's periodic retry will attempt again on a later tick.
+    if (!restSpotOpen(world, spot.x, spot.y)) return null;
 
     // Use real rigged GLB humanoids: 'cultist' for mage raiders, 'raider' for melee raiders
     const baseKind = style === 'mage' ? 'cultist' : 'raider';
