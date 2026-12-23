@@ -832,9 +832,50 @@
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
     if (RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
+    this._ensureSpawnWalkable();
     this._buildShadowIndex();
     this._buildMinimap();
   }
+
+  // Drop-in safety: an authored spawn can sit flush against a solid prop
+  // (e.g. the Mirebog Watchpost lamppost stands 25 px from the Reliquary
+  // drop, inside the hero's 15 px collision ring). When the chosen point is
+  // blocked, nudge `world.spawn` to the nearest clear, open standing spot —
+  // ring-searched like the deploy-time check — so no raid ever starts inside
+  // a collider or in a one-cell crack. Colliders and visuals stay untouched;
+  // `spawnId`/`spawnRisk` keep describing the authored drop pocket.
+  World.prototype._ensureSpawnWalkable = function () {
+    var self = this;
+    var r = (CFG.player && CFG.player.radius) || 15;
+    var pad = r + 7; // same 22 px probe the deploy flow uses
+    if (!this.isBlocked(this.spawn.x, this.spawn.y, pad)) return;
+    function open(px, py) {
+      if (self.isBlocked(px, py, pad)) return false;
+      var free = 0;
+      for (var k = 0; k < 8; k++) {
+        var a = k * Math.PI / 4;
+        if (!self.isBlocked(px + Math.cos(a) * 30, py + Math.sin(a) * 30, r)) free++;
+      }
+      return free >= 3;
+    }
+    for (var ring = 24; ring <= 960; ring += 24) {
+      var steps = Math.max(12, Math.round(ring / 12));
+      for (var k = 0; k < steps; k++) {
+        var a = (k / steps) * Math.PI * 2;
+        var px = this.spawn.x + Math.cos(a) * ring, py = this.spawn.y + Math.sin(a) * ring;
+        if (open(px, py)) { this.spawn.x = px; this.spawn.y = py; return; }
+      }
+    }
+    // Last resort: any unblocked spot, even without the openness margin.
+    for (var ring2 = 24; ring2 <= 960; ring2 += 24) {
+      for (var k2 = 0; k2 < 16; k2++) {
+        var a2 = (k2 / 16) * Math.PI * 2;
+        var px2 = this.spawn.x + Math.cos(a2) * ring2, py2 = this.spawn.y + Math.sin(a2) * ring2;
+        if (!this.isBlocked(px2, py2, r)) { this.spawn.x = px2; this.spawn.y = py2; return; }
+      }
+    }
+    // Truly nowhere to go: keep the authored point (extremely unlikely).
+  };
 
   World.prototype.tileAt = function (tx, ty) {
     if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return T.WALL;
