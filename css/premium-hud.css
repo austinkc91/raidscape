@@ -304,3 +304,5 @@
   --hud-rail: min(calc(var(--hud-vitals) + 52px), calc(204px - var(--hud-side)));
 }
 #hud.hud-premium.ui-short .hud-buffs { top: calc(var(--safe-t) + 100px); }
+/* Desktop notices must clear the timer's XP and bag row. */
+#hud.hud-premium:not(.ui-touch) .hint { top: calc(var(--safe-t) + 112px); }
