@@ -150,7 +150,14 @@
     if (res && res.isNewGlobal && UNIQUE_LOG_ITEMS[base] && !(opts && opts.silent)) {
       const def = (RS.ITEMS && RS.ITEMS[base]) || PET_BY_ID[base];
       const name = def ? def.name : base;
-      showToast('COLLECTION LOG', 'New slot unlocked: ' + name, '#ffcf40');
+      const toast = function () {
+        showToast('COLLECTION LOG', 'New slot unlocked: ' + name, '#ffcf40');
+      };
+      // Deferred feedback: queued until an open transaction commits for real;
+      // runs immediately outside transactions; dropped on abort so a rolled-
+      // back unlock can never show a false cue (diary-notice precedent).
+      if (RS.Save.txDefer) RS.Save.txDefer(toast);
+      else toast();
     }
     if (res && res.isNewGlobal) evaluateDiaries(true);
     return res;
