@@ -714,15 +714,15 @@
       "cached": true,
       "hash": "8a40d3dd73ae012b5b68139a3fb47432882f40ed08d7b2993d20e7561fd2498e"
     },
-    "assets/models/props/wild_obelisk.glb": {
-      "status": 200,
-      "cached": true,
-      "hash": "9c1ea2864bfaec6e4586ebbb5db92185c94092d99f5bbd0b43454cf0b6b7070b"
-    },
     "assets/models/landmarks/poi_verdant_crown.glb": {
       "status": 200,
       "cached": true,
       "hash": "8376e1cfc2b672dbff216e6f75601e1d34b6cfd29148b83f4e4e3d3a9d270ccb"
+    },
+    "assets/models/props/wild_obelisk.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9c1ea2864bfaec6e4586ebbb5db92185c94092d99f5bbd0b43454cf0b6b7070b"
     },
     "assets/models/landmarks/poi_rootbound_sanctum.glb": {
       "status": 200,
@@ -1554,15 +1554,15 @@
       "cached": true,
       "hash": "15d4b7d9a2ac76426e78828c11f18f9ba96089e56df27dd7c01eb9ec4716633a"
     },
-    "assets/models/mountains/cliff_wall.glb": {
-      "status": 200,
-      "cached": true,
-      "hash": "a0add66fd0074b9f853ddb903974e474410a029d566d86af092ae7b8989dd819"
-    },
     "assets/models/mountains/mountain_normal.png": {
       "status": 200,
       "cached": true,
       "hash": "5727754ef1b3ec6968f4b3767a17842c966085fd06e834ac58baf4453eb93f3b"
+    },
+    "assets/models/mountains/cliff_wall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "a0add66fd0074b9f853ddb903974e474410a029d566d86af092ae7b8989dd819"
     },
     "assets/models/mountains/cliff_wall_tall.glb": {
       "status": 200,
@@ -1857,7 +1857,7 @@
     "js/quests.js": {
       "status": 200,
       "cached": true,
-      "hash": "61a24cb824da5d7973b99ffea30a5a44b7d5cfc273b8de27295888b836317467"
+      "hash": "c4438355d13ca09a2be79f74725f4e002d0838fc451c8592883a8e070ddaf876"
     },
     "js/collection.js": {
       "status": 200,
