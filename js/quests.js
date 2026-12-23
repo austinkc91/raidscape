@@ -745,12 +745,19 @@
         if (RS.Save.coins() - coinsBefore !== t.coins) throw new Error('coin credit mismatch');
       }
       if (RS.Skills && RS.Skills.addXp && xpEarned > 0) {
-        RS.Skills.addXp('slayer', xpEarned);
-        // addXp may scale up (raids/diary multipliers) and caps at max XP;
-        // require at least the un-multiplied credit unless the skill is capped.
+        // Exact expected credit: claims happen at the hub where the raid XP
+        // multiplier is reset to 1, so the only live scaler is the diary perk
+        // (getDiaryPerks evaluates on a cold cache read). addXp caps at max
+        // level and stores 0.1 granularity, so compute the exact expected XP
+        // delta and require it — a silent no-op or partial (short) credit
+        // rolls the whole claim back instead of committing a reduced reward.
+        const dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+        const mult = 1 + ((dp && dp.xpMul) || 0);
         const cap = RS.Skills.xpForLevel ? RS.Skills.xpForLevel(99) : Infinity;
-        const need = Math.min(xpEarned, Math.max(0, cap - xpBefore)) - 0.05; // XP stores 0.1 granularity
-        if (RS.Skills.xp('slayer') - xpBefore < need) throw new Error('xp credit mismatch');
+        const expectedXp = Math.round(Math.min(cap, xpBefore + xpEarned * mult) * 10) / 10;
+        RS.Skills.addXp('slayer', xpEarned);
+        const actualXp = RS.Skills.xp('slayer');
+        if (Math.abs((actualXp - xpBefore) - (expectedXp - xpBefore)) > 1e-6) throw new Error('xp credit mismatch');
       }
     } catch (err) {
       RS.Save.txAbort();
