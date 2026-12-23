@@ -38,9 +38,7 @@
           if (p && typeof p.catch === 'function') p.catch(function () {});
         } catch (e) {}
       }
-      if (master) {
-        try { master.gain.setValueAtTime(getMasterGain(), ac.currentTime); } catch (e) {}
-      }
+      syncMasterGain();
       return ac;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -53,6 +51,36 @@
     } catch (e) { ac = null; master = null; return null; }
     return ac;
   }
+
+  // Live mute/volume sync. Settings UI muting (RS.Audio.setMuted/setVolume,
+  // RS.Audio.applySettings) can flip the effective master gain while combat
+  // juice sources are already scheduled on the retained context; tone()/noise()
+  // early-return before ensureAC() when muted, so nothing else would ever
+  // update master.gain and the lingering cascade would stay audible. Push the
+  // current gain into the retained master immediately — never create/resume a
+  // context or allocate nodes here (hidden-tab + mute gates stay intact).
+  function syncMasterGain() {
+    if (!ac || !master) return;
+    try { master.gain.setValueAtTime(getMasterGain(), ac.currentTime); } catch (e) {}
+  }
+
+  // juice.js loads after audio.js (index.html), so the settings entry points
+  // already exist; wrap them so every real settings path syncs the juice master.
+  (function hookAudioSettings() {
+    const A = RS.Audio;
+    if (!A || typeof A !== 'object') return;
+    ['setMuted', 'setVolume', 'applySettings'].forEach(function (k) {
+      const orig = A[k];
+      if (typeof orig !== 'function' || orig.__juiceSynced) return;
+      const wrapped = function () {
+        const r = orig.apply(this, arguments);
+        try { syncMasterGain(); } catch (e) {}
+        return r;
+      };
+      wrapped.__juiceSynced = true;
+      A[k] = wrapped;
+    });
+  })();
 
   function getNoiseBuf() {
     if (noiseBuf || !ac) return noiseBuf;
