@@ -565,12 +565,29 @@
     }
   }
 
-  function applyMechanicDamage(p, combat, dmg, sx, sy) {
+  function applyMechanicDamage(p, combat, dmg, sx, sy, owner) {
     if (!p || !p.alive) return;
     if (combat && combat.world && combat.world.campfireAt && combat.world.campfireAt(p.x, p.y)) return;
     const ang = Math.atan2(p.y - sy, p.x - sx);
-    if (p.takeDamage && p.takeDamage(dmg, ang)) {
-      if (combat && combat.onPlayerHit) combat.onPlayerHit(p.lastDamage || dmg, sx, sy);
+    if (!p.takeDamage || !p.takeDamage(dmg, ang)) return;
+    const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
+    if (dealt > 0) {
+      if (combat && combat.spawnSplat) combat.spawnSplat(p, String(dealt), 'hit', !p.alive);
+      if (owner && RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(owner, dealt, combat);
+      if (RS.Render) {
+        RS.Render.spawnBlood(p.x, p.y, ang, 6);
+        RS.Render.spawnDebris(p.x, p.y, 2, ang + Math.PI, 1);
+        RS.Render.hitStop(p.alive ? 0.06 : 0.16);
+      }
+      if (combat && combat.camera) {
+        combat.camera.addShake(p.alive ? 0.38 : 0.7);
+        combat.camera.kick(Math.cos(ang) * 2.6, Math.sin(ang) * 2.6);
+      }
+      if (combat && combat.onPlayerHit) combat.onPlayerHit(dealt, sx, sy);
+    } else {
+      // Shield buff soaked the mechanic entirely: blue 0 splat + ward sparks.
+      if (combat && combat.spawnSplat) combat.spawnSplat(p, '0', 'miss');
+      if (RS.Render) RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
     }
   }
 
@@ -587,7 +604,7 @@
       }
       if (RS.Audio && RS.Audio.blast) RS.Audio.blast();
       const d = Math.hypot(p.x - tg.x, p.y - tg.y);
-      if (d <= tg.r + 14) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+      if (d <= tg.r + 14) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y, tg.owner);
     } else if (tg.kind === 'donut') {
       if (RS.Render) {
         RS.Render.spawnShockwave(tg.x, tg.y, tg.outerR);
@@ -599,7 +616,7 @@
       const inOuterBand = d >= tg.innerR && d <= tg.outerR + 12;
       const hit = tg.safeInner ? inOuterBand : (d <= tg.innerR + 12);
       if (hit) {
-        applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+        applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y, tg.owner);
       } else if (tg.safeInner && d < tg.innerR) {
         if (RS.Render) RS.Render.spawnFloat('SAFE!', p.x, p.y - 42, '#6dffb3', 13);
       }
@@ -616,7 +633,7 @@
       const d = Math.hypot(dx, dy);
       if (d <= tg.range + 14) {
         const diff = Math.abs(U.angleDiff(tg.angle, Math.atan2(dy, dx)));
-        if (diff <= tg.halfArc) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+        if (diff <= tg.halfArc) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y, tg.owner);
       }
     } else if (tg.kind === 'line') {
       const ex = tg.x + Math.cos(tg.angle) * tg.length;
@@ -633,7 +650,7 @@
       const proj = U.clamp(((p.x - tg.x) * vx + (p.y - tg.y) * vy) / len2, 0, 1);
       const cx = tg.x + vx * proj, cy = tg.y + vy * proj;
       if (Math.hypot(p.x - cx, p.y - cy) <= tg.halfWidth + 12) {
-        applyMechanicDamage(p, combat, tg.dmg, cx, cy);
+        applyMechanicDamage(p, combat, tg.dmg, cx, cy, tg.owner);
       }
     } else if (tg.kind === 'cataclysm') {
       if (RS.Render) {
@@ -656,7 +673,7 @@
             RS.Render.spawnSparks(p.x, p.y, 14, '#6dffb3');
           }
         } else {
-          applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y);
+          applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y, tg.owner);
         }
       }
     }

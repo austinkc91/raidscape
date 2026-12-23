@@ -708,15 +708,21 @@
     if (!en || !en.alive || !combat) return false;
     const dmg = Math.max(1, Math.round(rawDmg));
     const killed = en.hit(dmg, ang, combat, en.x, en.y);
-    if (combat.raid) combat.raid.damageDealt += dmg;
-    if (combat.spawnSplat) combat.spawnSplat(en, String(dmg), 'hit', false);
-    if (RS.Render && RS.Render.spawnSparks) {
-      RS.Render.spawnSparks(en.x, en.y - 6, 4, active ? active.def.accent : '#ffd87a');
+    const dealt = (en.lastHitDamage != null) ? Math.max(0, en.lastHitDamage) : dmg;
+    if (dealt > 0) {
+      if (combat.raid) combat.raid.damageDealt += dealt;
+      if (combat.spawnSplat) combat.spawnSplat(en, String(dealt), 'hit', false);
+      if (RS.Render && RS.Render.spawnSparks) {
+        RS.Render.spawnSparks(en.x, en.y - 6, 4, active ? active.def.accent : '#ffd87a');
+      }
+      if (!killed && RS.Audio && RS.Audio.hit) RS.Audio.hit();
+      // Follower earns XP
+      const tier = en.lootTier || 1;
+      awardXp(dealt * 0.45 + (killed ? (22 + tier * 14) : 0));
+    } else {
+      // Shielded enemy soaked the follower's blow.
+      if (combat.spawnSplat) combat.spawnSplat(en, '0', 'miss', false);
     }
-    if (!killed && RS.Audio && RS.Audio.hit) RS.Audio.hit();
-    // Follower earns XP
-    const tier = en.lootTier || 1;
-    awardXp(dmg * 0.45 + (killed ? (22 + tier * 14) : 0));
     if (killed && active) {
       const e = getEntry(active.id);
       if (e) e.kills = (e.kills || 0) + 1;

@@ -638,38 +638,48 @@
   }
 
   function onPlayerHit(combat, en, baseDmg, ang, hx, hy) {
-    if (!combat || !combat.player || !en) return;
+    if (!combat || !combat.player || !en) return false;
     const p = combat.player;
     const b = getCombatBonuses(p);
-    if (b.fireDamage <= 0 && b.frostDamage <= 0 && b.stormDamage <= 0 && b.lifeOnHit <= 0) return;
+    if (b.fireDamage <= 0 && b.frostDamage <= 0 && b.stormDamage <= 0 && b.lifeOnHit <= 0) return false;
 
     const fx = hx !== undefined ? hx : en.x;
     const fy = hy !== undefined ? hy : en.y;
+    let killed = false;
 
     if (en.alive && b.fireDamage > 0) {
       const extra = Math.max(1, Math.round(baseDmg * Math.min(0.85, b.fireDamage)));
-      en.hit(extra, ang, combat, fx, fy);
-      if (combat.raid) combat.raid.damageDealt += extra;
-      if (RS.Render && RS.Render.spawnFloat) {
-        RS.Render.spawnFloat('+' + extra + ' FIRE', fx, fy - 24, '#ff6b35', 11);
+      if (en.hit(extra, ang, combat, fx, fy)) killed = true;
+      const dealt = Math.max(0, en.lastHitDamage || 0);
+      if (dealt > 0) {
+        if (combat.raid) combat.raid.damageDealt += dealt;
+        if (RS.Render && RS.Render.spawnFloat) {
+          RS.Render.spawnFloat('+' + dealt + ' FIRE', fx, fy - 24, '#ff6b35', 11);
+        }
       }
     }
     if (en.alive && b.frostDamage > 0) {
       const extra = Math.max(1, Math.round(baseDmg * Math.min(0.85, b.frostDamage)));
-      en.hit(extra, ang, combat, fx, fy);
-      if (combat.raid) combat.raid.damageDealt += extra;
+      if (en.hit(extra, ang, combat, fx, fy)) killed = true;
+      const dealt = Math.max(0, en.lastHitDamage || 0);
+      if (dealt > 0) {
+        if (combat.raid) combat.raid.damageDealt += dealt;
+        if (RS.Render && RS.Render.spawnFloat) {
+          RS.Render.spawnFloat('+' + dealt + ' FROST', fx, fy - 36, '#6fd8ff', 11);
+        }
+      }
       if (typeof en.slowT === 'number') en.slowT = Math.max(en.slowT, 1.4);
       else en.slowT = 1.4;
-      if (RS.Render && RS.Render.spawnFloat) {
-        RS.Render.spawnFloat('+' + extra + ' FROST', fx, fy - 36, '#6fd8ff', 11);
-      }
     }
     if (en.alive && b.stormDamage > 0) {
       const extra = Math.max(1, Math.round(baseDmg * Math.min(0.85, b.stormDamage)));
-      en.hit(extra, ang, combat, fx, fy);
-      if (combat.raid) combat.raid.damageDealt += extra;
-      if (RS.Render && RS.Render.spawnFloat) {
-        RS.Render.spawnFloat('+' + extra + ' STORM', fx, fy - 30, '#ffe066', 11);
+      if (en.hit(extra, ang, combat, fx, fy)) killed = true;
+      const dealt = Math.max(0, en.lastHitDamage || 0);
+      if (dealt > 0) {
+        if (combat.raid) combat.raid.damageDealt += dealt;
+        if (RS.Render && RS.Render.spawnFloat) {
+          RS.Render.spawnFloat('+' + dealt + ' STORM', fx, fy - 30, '#ffe066', 11);
+        }
       }
     }
     if (b.lifeOnHit > 0 && p.hp < p.hpMax) {
@@ -681,6 +691,7 @@
         }
       }
     }
+    return killed;
   }
 
   // ------------------------------------------------------------------ identify actions (raid & camp)

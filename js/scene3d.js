@@ -962,6 +962,10 @@
 
     const maxAniso = (s3d.renderer && s3d.renderer.capabilities && s3d.renderer.capabilities.getMaxAnisotropy)
       ? s3d.renderer.capabilities.getMaxAnisotropy() : 1;
+    // The atlas albedo is painted sRGB art and the custom atlas shader samples
+    // it raw, so it is uploaded as sRGB (Three decodes it to linear on upload,
+    // matching the linear vertex-colour palette and sRGB output). Normal and
+    // roughness maps stay linear data.
     function texFrom(canvas, isData) {
       const tex = new THREE.CanvasTexture(canvas);
       tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -970,16 +974,16 @@
       tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = true;
       tex.anisotropy = Math.min(4, maxAniso || 1);
-      tex.encoding = THREE.LinearEncoding;
+      tex.encoding = isData ? THREE.LinearEncoding : THREE.sRGBEncoding;
       tex.needsUpdate = true;
       return tex;
     }
     _ATLAS = {
       tilePx: tilePx,
       atlasPx: atlasPx,
-      map: texFrom(albedoCanvas),
-      normalMap: texFrom(normalCanvas),
-      roughnessMap: texFrom(roughCanvas),
+      map: texFrom(albedoCanvas, false),
+      normalMap: texFrom(normalCanvas, true),
+      roughnessMap: texFrom(roughCanvas, true),
       inset: 0.5 / tilePx,
       insetLit: (0.5 / tilePx).toFixed(6),
       insetHiLit: (1 - 0.5 / tilePx).toFixed(6),
@@ -1007,20 +1011,20 @@
       const base = 'assets/models/ground/';
       const pending = { atlas: null, normal: null, rough: null };
       let failed = false, settled = 0;
-      function tunePng(tex) {
+      function tunePng(tex, srgb) {
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.magFilter = THREE.LinearFilter;
         tex.generateMipmaps = true;
         tex.anisotropy = Math.min(4, maxAniso || 1);
-        tex.encoding = THREE.LinearEncoding;
+        tex.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding;
         tex.needsUpdate = true;
         return tex;
       }
-      function onLoaded(key) {
+      function onLoaded(key, srgb) {
         return function (tex) {
-          pending[key] = tunePng(tex);
+          pending[key] = tunePng(tex, srgb);
           settled++;
           if (settled >= 3 && !failed) {
             const oldMap = atlas.map, oldNrm = atlas.normalMap, oldRough = atlas.roughnessMap;
@@ -1042,9 +1046,9 @@
         };
       }
       function onFailed() { failed = true; settled++; }
-      loader.load(base + 'ground_atlas.png', onLoaded('atlas'), undefined, onFailed);
-      loader.load(base + 'ground_normal.png', onLoaded('normal'), undefined, onFailed);
-      loader.load(base + 'ground_rough.png', onLoaded('rough'), undefined, onFailed);
+      loader.load(base + 'ground_atlas.png', onLoaded('atlas', true), undefined, onFailed);
+      loader.load(base + 'ground_normal.png', onLoaded('normal', false), undefined, onFailed);
+      loader.load(base + 'ground_rough.png', onLoaded('rough', false), undefined, onFailed);
 
       // Hand-painted dungeon interior atlas (flagstone, marble, stone, moss,
       // wood, iron, gold, crystal, ember...). flipY=false matches the GLB

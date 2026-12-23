@@ -415,6 +415,9 @@
   // ---------- floating combat text ----------
   const MAXF = 28;
   const floats = [];
+  // Screen-space rects of floats drawn on the last frame, so DOM overlays
+  // (XP popups) can stay clear of live combat text.
+  const floatRects = [];
   for (let i = 0; i < MAXF; i++) {
     floats.push({ active: false, text: '', x: 0, y: 0, dx: 0, vy: 0, life: 0, maxLife: 1, color: '#fff', size: 13 });
   }
@@ -496,13 +499,14 @@
     return null;
   }
 
-  function drawFloats(ctx, zoom) {
+  function drawFloats(ctx, zoom, combat) {
     const z = zoom || 1;
     const cs = 1 / z;
     const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
     const W = (RS.Scene3D && RS.Scene3D._w) || window.innerWidth || 1280;
     const H = (RS.Scene3D && RS.Scene3D._h) || window.innerHeight || 800;
     ctx.save();
+    floatRects.length = 0;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Per-frame screen positions, then separate any floats that drifted onto
@@ -524,8 +528,24 @@
         fhh[i] = size * 0.62 + 2;
         ford.push(i);
       }
-      // Keep floats below the top HUD band (timer / stance / whisper).
-      const topMin = 84;
+      // Keep floats below the top HUD band (timer / stance / whisper) and
+      // below top discovery / region banners and progression toasts so combat
+      // text never hides behind them.
+      let topMin = 84;
+      const hintEl = document.getElementById('hint');
+      let hintRect = null;
+      if (hintEl && !hintEl.classList.contains('hidden')) {
+        const hr = hintEl.getBoundingClientRect();
+        if (hr.width > 0 && hr.height > 0) {
+          hintRect = { l: hr.left, t: hr.top, r: hr.right, b: hr.bottom };
+          if (hr.top < H * 0.5) topMin = Math.max(topMin, hr.bottom + 4);
+        }
+      }
+      const toastBox = document.getElementById('rs-prog-toasts');
+      if (toastBox && toastBox.children && toastBox.children.length) {
+        const tr = toastBox.getBoundingClientRect();
+        if (tr.height > 0 && tr.top < H * 0.5) topMin = Math.max(topMin, tr.bottom + 4);
+      }
       for (let a = 0; a < ford.length; a++) if (fsy[ford[a]] < topMin) fsy[ford[a]] = topMin;
       ford.sort(function (a, b) { return fsy[a] - fsy[b]; });
       // Floats must stay readable over ground loot labels: if a float lands on
@@ -537,6 +557,106 @@
           if (fsx[i] + fhw[i] > rc.l - 2 && fsx[i] - fhw[i] < rc.r + 2 && fsy[i] + fhh[i] > rc.t - 2 && fsy[i] - fhh[i] < rc.b + 2) return rc;
         }
         return null;
+      };
+      // HUD panels and banners sit in DOM above the canvas; slide floats clear
+      // of them so kill callouts, loot announcements and damage numbers never
+      // clip at the minimap/timer/touch controls or hide behind a panel.
+      const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
+      const hudRects = [];
+      if (RS.UI && RS.UI.collectObstacles) {
+        const obsN = RS.UI.collectObstacles(W, H);
+        const obs = RS.UI.obstacles || [];
+        for (let k = 0; k < obsN; k++) hudRects.push(obs[k]);
+      }
+      if (toastBox && toastBox.children) {
+        for (let k = 0; k < toastBox.children.length; k++) {
+          const ch = toastBox.children[k];
+          if (!ch || ch.classList.contains('out')) continue;
+          const cr = ch.getBoundingClientRect();
+          if (cr.width > 0 && cr.height > 0) hudRects.push({ l: cr.left, t: cr.top, r: cr.right, b: cr.bottom });
+        }
+      }
+      // Active hitsplats are combat damage numbers too: keep float callouts
+      // off them so the two feedback layers never stack on each other.
+      if (combat && combat.getSplatRects) {
+        const srs = combat.getSplatRects();
+        for (let k = 0; k < srs.length; k++) hudRects.push(srs[k]);
+      }
+      if (hintRect) hudRects.push(hintRect);
+      if (RS.Skills && RS.Skills.getPopupRects) {
+        const prs = RS.Skills.getPopupRects();
+        for (let k = 0; k < prs.length; k++) hudRects.push(prs[k]);
+      }
+      const hitsHud = function (i) {
+        for (let k = 0; k < hudRects.length; k++) {
+          const rc = hudRects[k];
+          if (fsx[i] + fhw[i] > rc.l - 2 && fsx[i] - fhw[i] < rc.r + 2 && fsy[i] + fhh[i] > rc.t - 2 && fsy[i] - fhh[i] < rc.b + 2) return rc;
+        }
+        return null;
+      };
+      const hitsFloat = function (i) {
+        for (let k = 0; k < MAXF; k++) {
+          if (k === i || !floats[k].active) continue;
+          if (fsx[k] === 0 && fsy[k] === 0) continue;
+          if (Math.abs(fsx[i] - fsx[k]) < fhw[i] + fhw[k] && Math.abs(fsy[i] - fsy[k]) < fhh[i] + fhh[k]) return true;
+        }
+        return false;
+      };
+      const avoidHud = function () {
+        if (!hudRects.length && !lrs) return;
+        for (let a = 0; a < ford.length; a++) {
+          const i = ford[a];
+          if (!hitsHud(i) && !hitsFloat(i) && !hitsLabel(i)) continue;
+          const ox = fsx[i], oy = fsy[i];
+          const minX = insets.l + fhw[i] + 4;
+          const maxX = Math.max(minX, W - insets.r - fhw[i] - 4);
+          const minY = Math.max(topMin, insets.t + 8) + fhh[i] + 2;
+          const maxY = Math.max(minY, H - insets.b - fhh[i] - 4);
+          const stepY = fhh[i] * 2 + 4;
+          const stepX = fhw[i] * 2 + 12;
+          const cands = [];
+          const add = function (x, y) {
+            x = U.clamp(x, minX, maxX);
+            y = U.clamp(y, minY, maxY);
+            cands.push({ x: x, y: y, d: Math.abs(x - ox) + Math.abs(y - oy) });
+          };
+          // Try nearby slots first (above/below, then sideways), then diagonals.
+          for (let ry = 1; ry <= 8; ry++) {
+            add(ox, oy - ry * stepY);
+            add(ox, oy + ry * stepY);
+          }
+          for (let cx = 1; cx <= 4; cx++) {
+            add(ox - cx * stepX, oy);
+            add(ox + cx * stepX, oy);
+          }
+          for (let ry = 1; ry <= 4; ry++) {
+            for (let cx = 1; cx <= 3; cx++) {
+              add(ox - cx * stepX, oy - ry * stepY);
+              add(ox + cx * stepX, oy - ry * stepY);
+              add(ox - cx * stepX, oy + ry * stepY);
+              add(ox + cx * stepX, oy + ry * stepY);
+            }
+          }
+          cands.sort(function (u, v) { return u.d - v.d; });
+          let placed = false;
+          for (let c = 0; c < cands.length && !placed; c++) {
+            fsx[i] = cands[c].x; fsy[i] = cands[c].y;
+            if (!hitsHud(i) && !hitsFloat(i) && !hitsLabel(i)) placed = true;
+          }
+          if (!placed) {
+            // Last resort: scan rows top-to-bottom, columns left-to-right.
+            for (let y = minY; y <= maxY && !placed; y += stepY) {
+              for (let x = minX; x <= maxX && !placed; x += stepX) {
+                fsx[i] = x; fsy[i] = y;
+                if (!hitsHud(i) && !hitsFloat(i) && !hitsLabel(i)) placed = true;
+              }
+            }
+          }
+          if (!placed) {
+            fsx[i] = U.clamp(ox, minX, maxX);
+            fsy[i] = U.clamp(oy, minY, maxY);
+          }
+        }
       };
       const avoidLabels = function () {
         if (!lrs || !lrs.length) return;
@@ -578,8 +698,10 @@
         }
       };
       avoidLabels();
-      for (let pass = 0; pass < 3; pass++) {
+      avoidHud();
+      for (let pass = 0; pass < 4; pass++) {
         avoidLabels();
+        avoidHud();
         for (let a = 1; a < ford.length; a++) {
           const i = ford[a];
           for (let b = 0; b < a; b++) {
@@ -590,6 +712,8 @@
           }
         }
       }
+      avoidLabels();
+      avoidHud();
     }
     for (let i = 0; i < MAXF; i++) {
       const f = floats[i];
@@ -609,6 +733,9 @@
         const sx = fsx[i];
         const sy = fsy[i];
         if (sx < 30 || sx > W - 30 || sy < 30 || sy > H - 20) { ctx.restore(); continue; }
+        const hw = fhw[i] || (String(f.text || '').length * f.size * 0.66) / 2 + 4;
+        const hh = fhh[i] || (f.size * 0.62 + 2);
+        floatRects.push({ l: sx - hw, t: sy - hh, r: sx + hw, b: sy + hh });
         ctx.strokeText(f.text, sx, sy);
         ctx.fillStyle = f.color;
         ctx.fillText(f.text, sx, sy);
@@ -2382,6 +2509,7 @@
     spawnBlood,
     spawnFloat,
     drawFloats,
+    getFloatRects: function () { return floatRects; },
     registerHit,
     hitStop,
     hitStopTick,

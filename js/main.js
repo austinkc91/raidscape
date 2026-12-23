@@ -1292,6 +1292,10 @@
       const ox = W / 2 - cx * zoom, oy = H / 2 - cy * zoom;
 
       RS.Render.drawParticles(ctx, state.time);
+      // Juice loot burst FX (rings, beams, scattering items) stay on the world
+      // layer, under enemy plates, hitsplats and combat floats so loot orbs
+      // never obscure damage numbers or kill callouts.
+      if (RS.Juice && RS.Juice.drawWorldFx) RS.Juice.drawWorldFx(ctx, W, H, camera, state.time);
       // Boss AoE telegraphs stay on the ground layer, under loot labels.
       if (RS.Bosses && RS.Bosses.drawTelegraphOverlay) RS.Bosses.drawTelegraphOverlay(ctx, state.time);
       if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
@@ -1300,7 +1304,7 @@
       // labels so labels never bury combat feedback.
       if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom, true);
       if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
-      RS.Render.drawFloats(ctx, zoom);
+      RS.Render.drawFloats(ctx, zoom, combat);
 
       let hx = W / 2, hy = H / 2;
       if (player) {
@@ -1323,7 +1327,7 @@
       RS.Render.drawAtmosphere(ctx, W, H, hx, hy, player ? player.angle : 0, state.time);
       RS.Render.drawVignette(ctx, W, H);
       if (hudVisible) RS.Render.drawDamageOverlay(ctx, W, H, camera, player, state.time);
-      if (RS.Juice && RS.Juice.draw) RS.Juice.draw(ctx, W, H, camera, state.time, hudVisible);
+      if (hudVisible && RS.Juice && RS.Juice.drawHud) RS.Juice.drawHud(ctx, W, H, state.time);
       if (hudVisible) {
         RS.Render.drawHudOverlay(ctx, W, H, dpr, raid, player, camera, input, state.time, world);
       }
@@ -1384,7 +1388,7 @@
     if (combat) combat.drawEnemyOverlays(ctx, state.time, zoom);
     if (combat) combat.drawSplats(ctx, state.time, zoom, ox, oy, W, H);
     if (lootSys) lootSys.drawOverlay(ctx, state.time, camera, W, H);
-    RS.Render.drawFloats(ctx, zoom);
+    RS.Render.drawFloats(ctx, zoom, combat);
     ctx.restore();
     if (RS.LootVis && RS.LootVis.drawWorldOverlay) RS.LootVis.drawWorldOverlay(ctx, W, H, camera, state.time, lootSys, player, world);
 
@@ -1440,10 +1444,28 @@
     if (dt > 0.05) dt = 0.05;
     state.time += dt;
 
+    let skillsDone = false;
     if (state.screen === 'title' || state.screen === 'base') {
       renderTitle(dt);
     } else if (state.screen === 'raid') {
       updateRaid(dt);
+      // Flush XP popups before drawing combat floats so the float layout can
+      // steer clear of newly spawned popups on the same frame (not one frame
+      // late).
+      if (RS.Skills) {
+        const raidActive = state.screen === 'raid';
+        const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked());
+        RS.Skills.update(dt, {
+          W: W, H: H,
+          player: raidActive ? player : null,
+          camera: raidActive ? camera : null,
+          combat: raidActive ? combat : null,
+          touch: input ? input.isTouchUI() : false,
+          inRaid: raidActive,
+          canPopup: raidActive && !paused && !!player && player.alive && !!raid && raid.state === 'active',
+        });
+        skillsDone = true;
+      }
       if (state.screen === 'raid') renderRaid(true);
       else renderRaid(false);
     } else if (state.screen === 'result') {
@@ -1451,13 +1473,15 @@
     }
 
     // Skills: XP popups, level-up banners, and throttled saves run on every screen.
-    if (RS.Skills) {
+    if (RS.Skills && !skillsDone) {
       const raidActive = state.screen === 'raid';
       const paused = raidActive && (RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked());
       RS.Skills.update(dt, {
         W: W, H: H,
         player: raidActive ? player : null,
         camera: raidActive ? camera : null,
+        combat: raidActive ? combat : null,
+        touch: input ? input.isTouchUI() : false,
         inRaid: raidActive,
         canPopup: raidActive && !paused && !!player && player.alive && !!raid && raid.state === 'active',
       });
