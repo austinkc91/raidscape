@@ -190,8 +190,51 @@
     return canonicalPinKey(a) === canonicalPinKey(b);
   }
 
+  function pinListEquals(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  // Persist the intended canonical pin list as one narrow durable
+  // transaction. Returns true only when the list both lands in the live
+  // profile exactly and the deferred storage commit actually reaches disk.
+  // Quota refusal, a setter that silently no-ops, or a throw rolls the
+  // profile back to its pre-toggle state and returns false, so callers can
+  // report a failure instead of a false success.
+  function commitPinList(out) {
+    const S = RS.Save;
+    const canTx = typeof S.txBegin === 'function' && typeof S.txCommit === 'function' && typeof S.txAbort === 'function';
+    const prev = getPouchState();
+    const prevPinned = Array.isArray(prev.pinned) ? prev.pinned.slice() : [];
+    if (canTx) S.txBegin();
+    let landed = false;
+    try {
+      S.setSafePouchPinned(out);
+      landed = pinListEquals(getPouchState().pinned, out);
+    } catch (e) {
+      landed = false;
+    }
+    if (canTx) {
+      if (!landed || !S.txCommit()) {
+        S.txAbort();
+        return false;
+      }
+      return true;
+    }
+    // Legacy fallback without the transaction API: the setter persists on
+    // call, so verify the in-memory application and restore it if ignored.
+    if (!landed) {
+      try { getPouchState().pinned = prevPinned; } catch (e) { /* keep prior */ }
+      return false;
+    }
+    return true;
+  }
+
   function togglePinSlot(slotKey) {
-    if (!slotKey || !RS.Save || !RS.Save.setSafePouchPinned) return false;
+    if (!slotKey || typeof slotKey !== 'string' || !RS.Save || !RS.Save.setSafePouchPinned) return false;
     // Persist and match the canonical identity form so pin/unpin round-trips
     // regardless of which form (legacy 'med1' vs 'med:brew') is persisted or
     // rendered; otherwise a stale-form toggle re-pins instead of unpinning.
@@ -210,12 +253,14 @@
       for (let i = 0; i < list.length; i++) {
         if (!samePinIdentity(list[i], key)) out.push(list[i]);
       }
-      RS.Save.setSafePouchPinned(out);
+      // Durable failure returns null (distinct from the successful
+      // pin/unpin true/false API) so the handler never claims success.
+      if (!commitPinList(out)) return null;
       return false;
     }
     while (list.length >= cap) list.shift();
     list.push(key);
-    RS.Save.setSafePouchPinned(list);
+    if (!commitPinList(list)) return null;
     return true;
   }
 
@@ -1351,6 +1396,13 @@
       e.stopPropagation();
       const sk = pinBtn.getAttribute('data-pin-slot');
       const nowPinned = togglePinSlot(sk);
+      if (nowPinned === null) {
+        // Quota/no-op/throw: the profile was rolled back, so report the
+        // failure — never the success toast, refresh or click audio.
+        if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+        if (showToast) showToast('Safe Pouch could not save — pin unchanged', 'warn');
+        return true;
+      }
       if (RS.Audio && RS.Audio.click) RS.Audio.click();
       if (onChanged) onChanged();
       if (showToast) showToast(nowPinned ? 'Pinned to Safe Pouch' : 'Removed from Safe Pouch pins', 'info');
