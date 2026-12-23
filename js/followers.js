@@ -391,6 +391,15 @@
     return true;
   }
 
+  // Paid upgrades must trust the actual storage-layer debit result, not the
+  // boolean from spendCoins() (which ignores removeFromStash's return).
+  // Returns true only when the coins were really removed.
+  function debitCoins(amount) {
+    if (amount <= 0) return true;
+    if (getCoins() < amount) return false;
+    return !!(RS.Save && RS.Save.removeFromStash && RS.Save.removeFromStash('coins', amount));
+  }
+
   // ------------------------------------------------------- Home Base actions
   function unlock(id) {
     const def = getDef(id);
@@ -455,7 +464,7 @@
     if (!S || !S.txBegin || !S.txCommit || !S.txAbort) {
       // Defensive legacy path for hosts without transaction support; the
       // shipped build always has Save tx, so this never runs there.
-      if (!spendCoins(cost)) return { ok: false, msg: 'Need ' + cost + ' gp' };
+      if (!debitCoins(cost)) return { ok: false, msg: 'Need ' + cost + ' gp' };
       e[slot] = (e[slot] || 0) + 1;
       if (S && S.save) S.save();
       if (RS.Audio && RS.Audio.craft) RS.Audio.craft();
@@ -467,7 +476,7 @@
     // charges the quoted cost once and never buys a tier on a lost save.
     if (getCoins() < cost) return { ok: false, msg: 'Need ' + cost + ' gp' };
     S.txBegin();
-    if (!spendCoins(cost)) {
+    if (!debitCoins(cost)) {
       S.txAbort();
       return { ok: false, msg: 'Need ' + cost + ' gp' };
     }
