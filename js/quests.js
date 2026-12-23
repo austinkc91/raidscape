@@ -379,14 +379,62 @@
     return allStepsDone(q, st) ? 'ready' : 'in_progress';
   }
 
+  // Exact post-state equality for single-write lifecycle transactions: a
+  // stubbed, partially applied or alias-mutated setter must never count as
+  // success. The expected state is captured as an immutable serialized
+  // snapshot BEFORE the mutable object is handed to the setter, because
+  // setQuestState stores its argument by reference (data.quests[id] =
+  // stateObj) and getSlayer/saveSlayer return live objects — comparing the
+  // live applied object against the live desired/task object would alias and
+  // always pass, letting a wrapped setter that deletes an objective or a
+  // task goal commit a false success.
+  function serializedState(a) {
+    try { return JSON.stringify(a); } catch (e) { return null; }
+  }
+
+  // Each lifecycle mutation below commits with its own single durable write.
+  // If another Save transaction is already open, its snapshot/commit owns the
+  // storage write, and a nested begin/commit here could flush a half-mutated
+  // profile early — so refuse to nest instead of guessing.
+  function txSlotFree() {
+    return !(RS.Save.txOpen && RS.Save.txOpen());
+  }
+
   function startQuest(id) {
     const q = getQuestDef(id);
     if (!q || !RS.Save) return { ok: false, msg: 'Unknown quest' };
     const cur = questStatus(id);
     if (cur !== 'not_started') return { ok: false, msg: 'Quest already started' };
+    if (!txSlotFree()) return { ok: false, msg: 'Quest not started — try again' };
     const steps = {};
     for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = 0;
-    RS.Save.setQuestState(id, { status: 'in_progress', steps: steps });
+    const desired = { status: 'in_progress', steps: steps };
+    // Immutable expected snapshot taken before the setter can mutate it.
+    const expectedState = serializedState(desired);
+    // Transactional durable commit (Save.tx*): the quest marker is the only
+    // write. setQuestState's internal autosave is deferred while the
+    // transaction is open and txCommit performs the single observable storage
+    // write; on quota refusal, a silent no-op setter or throw, txAbort
+    // restores the exact pre-start profile, so a retry after storage recovery
+    // starts the quest exactly once — no false success, no durable
+    // "in_progress" quest missing its steps.
+    const failed = function () {
+      return { ok: false, msg: 'Quest not started — save failed. Try again.' };
+    };
+    RS.Save.txBegin();
+    try {
+      RS.Save.setQuestState(id, desired);
+      const applied = (RS.Save.data && RS.Save.data.quests &&
+        typeof RS.Save.data.quests === 'object') ? RS.Save.data.quests[id] : null;
+      if (!applied || serializedState(applied) !== expectedState) throw new Error('quest state mismatch');
+    } catch (err) {
+      RS.Save.txAbort();
+      return failed();
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed();
+    }
     return { ok: true, quest: q };
   }
 
@@ -692,9 +740,10 @@
     for (let i = 0; i < SLAYER_TASKS.length; i++) {
       if (lv >= SLAYER_TASKS[i].minLv) pool.push(SLAYER_TASKS[i]);
     }
+    if (!txSlotFree()) return { ok: false, msg: 'No task assigned — try again' };
     const tpl = pool[Math.floor(Math.random() * pool.length)] || SLAYER_TASKS[0];
     const goal = tpl.minN + Math.floor(Math.random() * (tpl.maxN - tpl.minN + 1));
-    sl.task = {
+    const task = {
       id: tpl.id,
       kind: tpl.kind,
       title: 'Kill ' + goal + ' ' + tpl.label,
@@ -706,19 +755,67 @@
       points: tpl.points,
       coins: tpl.coins,
     };
-    RS.Save.saveSlayer();
-    return { ok: true, task: sl.task };
+    // Immutable expected snapshot taken before saveSlayer can mutate it.
+    const expectedTask = serializedState(task);
+    // Transactional durable commit (Save.tx*): the assignment and its single
+    // storage write commit together; on quota refusal, throw or a silent
+    // no-op save, txAbort restores the exact pre-assign profile (no task), so
+    // a retry after storage recovery assigns exactly one task. The genuine
+    // task RNG/pool selection above is unchanged.
+    const failed = function () {
+      return { ok: false, msg: 'Task not assigned — save failed. Try again.' };
+    };
+    RS.Save.txBegin();
+    try {
+      sl.task = task;
+      RS.Save.saveSlayer();
+      const applied = RS.Save.getSlayer().task;
+      if (!applied || serializedState(applied) !== expectedTask) throw new Error('slayer task mismatch');
+    } catch (err) {
+      RS.Save.txAbort();
+      return failed();
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed();
+    }
+    return { ok: true, task: task };
   }
 
   function skipSlayerTask() {
     if (!RS.Save) return { ok: false, msg: 'No save' };
     const sl = slayerState();
     if (!sl.task) return { ok: false, msg: 'No active task' };
+    if (!txSlotFree()) return { ok: false, msg: 'Task not skipped — try again' };
     const cost = sl.points >= 10 ? 10 : 0;
-    if (cost > 0) sl.points -= cost;
-    sl.task = null;
-    sl.streak = 0;
-    RS.Save.saveSlayer();
+    const pointsBefore = sl.points || 0;
+    // Transactional durable commit (Save.tx*): the point deduction, task
+    // clear and streak reset commit as one storage write; on quota refusal,
+    // throw or a silent no-op save, txAbort restores the exact pre-skip
+    // profile (task, points, streak), so a retry after storage recovery
+    // skips exactly once. Zero-cost skips (points < 10) are unchanged.
+    const failed = function () {
+      return { ok: false, msg: 'Task not skipped — save failed. Try again.' };
+    };
+    RS.Save.txBegin();
+    try {
+      if (cost > 0) sl.points -= cost;
+      sl.task = null;
+      sl.streak = 0;
+      RS.Save.saveSlayer();
+      const applied = RS.Save.getSlayer();
+      if (!applied || applied.task !== null || applied.streak !== 0 ||
+          (applied.points || 0) !== pointsBefore - cost) {
+        throw new Error('slayer skip mismatch');
+      }
+    } catch (err) {
+      RS.Save.txAbort();
+      return failed();
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed();
+    }
     return { ok: true, cost: cost };
   }
 
