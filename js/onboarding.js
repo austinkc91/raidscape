@@ -30,14 +30,17 @@
     },
     {
       key: 'extract', label: 'EXTRACT', icon: 'disc_extraction',
-      touch: 'Hold the emerald extraction ring to extract.',
-      desktop: 'Hold the emerald extraction ring to extract.',
+      touch: 'Hold the emerald ring to extract — whenever you are ready.',
+      desktop: 'Hold the emerald ring to extract — whenever you are ready.',
+      holding: 'Keep holding… extracting. Loot stays with you.',
+      returning: 'Out of the ring — step back in before progress fades.',
     },
   ];
 
   let active = false;
   let isTouch = false;
   let current = null;          // key of the step whose guide card is showing
+  let holdState = '';          // '' idle · 'hold' in the ring · 'fade' out with residual progress
   let spawnX = 0, spawnY = 0;
   let steps = { move: false, attack: false, loot: false, extract: false };
 
@@ -72,10 +75,18 @@
     return null;
   }
 
-  function guideHtml(step) {
+  function stepByKey(key) {
+    for (let i = 0; i < STEPS.length; i++) if (STEPS[i].key === key) return STEPS[i];
+    return null;
+  }
+
+  function guideHtml(step, state) {
     const idx = stepIndex(step.key);
     const icon = (RS.Icons && RS.Icons.svg) ? RS.Icons.svg(step.icon) : '';
-    const text = esc(isTouch ? step.touch : step.desktop);
+    let text = isTouch ? step.touch : step.desktop;
+    if (state === 'hold' && step.holding) text = step.holding;
+    else if (state === 'fade' && step.returning) text = step.returning;
+    text = esc(text);
     let dots = '';
     for (let i = 0; i < STEPS.length; i++) {
       const st = STEPS[i];
@@ -90,9 +101,9 @@
       '<span class="guide-dots">' + dots + '</span>';
   }
 
-  function entryFor(step) {
+  function entryFor(step, state) {
     return {
-      html: guideHtml(step),
+      html: guideHtml(step, state),
       guide: true,
       color: '#ffd166',
       seconds: 9999,   // persists until the raider performs the step
@@ -105,6 +116,7 @@
     isTouch = !!touch;
     active = false;
     current = null;
+    holdState = '';
     if (player) { spawnX = player.x; spawnY = player.y; }
     if (!RS.Save || !RS.Save.getOnboardingSteps) return null;
     if (isComplete()) return null;
@@ -134,6 +146,7 @@
     if (!active && !RS.Save) return;
     active = false;
     current = null;
+    holdState = '';
     if (RS.Save && RS.Save.completeOnboarding) RS.Save.completeOnboarding();
     readSteps();
     if (showToast && RS.UI && RS.UI.showHint) {
@@ -166,6 +179,24 @@
       const dx = p.x - spawnX, dy = p.y - spawnY;
       if (dx * dx + dy * dy > 56 * 56) markStep('move');
     }
+    // While guiding the final step, acknowledge the extraction channel from
+    // the REAL zone state (raid.activeZone), not the broad UI banner flag:
+    // isExtractChanneling stays true while residual progress decays after the
+    // raider steps out, which would keep a "keep holding" card up for someone
+    // no longer in the ring. 'hold' while inside, 'fade' while out with
+    // residual progress (same 0.02 floor as js/ui.js), plain card otherwise.
+    // Transition-only, and deferred so a live region/discovery banner is never
+    // replaced mid-beat (stale queued guides are dropped by showGuideEntry).
+    if (current === 'extract') {
+      const z = (ctx.raid && ctx.raid.activeZone) || null;
+      const st = (z && z.inside) ? 'hold'
+        : (z && z.progress > 0.02) ? 'fade' : '';
+      if (st !== holdState) {
+        holdState = st;
+        const step = stepByKey('extract');
+        if (step && RS.UI && RS.UI.showGuideEntry) RS.UI.showGuideEntry(entryFor(step, st), true);
+      }
+    }
   }
 
   // Called from main.js finishRaid with the raid outcome. A successful
@@ -174,6 +205,7 @@
   // at the first unfinished step.
   function onExtract(outcome) {
     if (!active) return;
+    holdState = '';
     if (outcome === 'extracted') {
       readSteps();
       if (!steps.extract && RS.Save && RS.Save.markOnboardingStep) RS.Save.markOnboardingStep('extract');
@@ -190,6 +222,7 @@
   function reset() {
     active = false;
     current = null;
+    holdState = '';
     if (RS.Save && RS.Save.resetOnboarding) RS.Save.resetOnboarding();
     readSteps();
   }
