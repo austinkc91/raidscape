@@ -907,7 +907,15 @@
       }
       if (RS.UI && RS.UI.showHint) {
         const extra = newLevel === 99 ? ' · ' + m.capeName + ' added to Bank!' : '';
-        RS.UI.showHint('Milestone Lv ' + newLevel + ': ' + m.name + ' (' + m.desc + ')' + extra, 5.5);
+        const msg = 'Milestone Lv ' + newLevel + ': ' + m.name + ' (' + m.desc + ')' + extra;
+        // Inside a turn-in transaction the hint is deferred until the commit
+        // write succeeds; an aborted turn-in must not announce a milestone
+        // (or a skillcape) that was rolled back out of the profile.
+        if (RS.Save && RS.Save.txOpen && RS.Save.txOpen() && RS.Save.txDefer) {
+          RS.Save.txDefer(function () { if (RS.UI && RS.UI.showHint) RS.UI.showHint(msg, 5.5); });
+        } else {
+          RS.UI.showHint(msg, 5.5);
+        }
       }
     }
   }

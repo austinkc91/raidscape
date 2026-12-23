@@ -429,43 +429,24 @@
       }
     }
 
-    // Phase 2 — snapshot everything this transaction can touch. Rollback
-    // restores these via direct data writes (never via the Save API that may
-    // have thrown), so a failed turn-in leaves persisted state identical to
-    // pre-turn-in: quest not complete, no waystone, zero reward deltas.
-    const touchIds = [];
-    if (coinAmt > 0) touchIds.push('coins');
-    for (let i = 0; i < itemPlan.length; i++) touchIds.push(itemPlan[i].id);
-    const snapStash = {};
-    for (let i = 0; i < touchIds.length; i++) {
-      const tid = touchIds[i];
-      if (snapStash[tid] === undefined) snapStash[tid] = RS.Save.stashCount(tid);
-    }
-    const snapXp = {};
-    for (let i = 0; i < xpPlan.length; i++) {
-      const sk = xpPlan[i].skill;
-      if (snapXp[sk] === undefined) {
-        const d = skillsData && skillsData[sk];
-        const has = !!(d && typeof d.xp === 'number');
-        snapXp[sk] = { had: has, xp: has ? d.xp : 0 };
-      }
-    }
-    const snapSlayer = RS.Save.getSlayer().points || 0;
-    const qmap = RS.Save.getQuests();
-    const prevQuest = qmap[id] ? { status: qmap[id].status, steps: qmap[id].steps } : null;
+    // Phase 2 — the waystone is only claimed when it is not already unlocked
+    // (Save.unlockWaystone returns false for invalid/already-unlocked ids).
     const prevWaystone = !!(rw.waystone && RS.Save.data.unlockedWaystones && RS.Save.data.unlockedWaystones[rw.waystone]);
 
-    // Phase 3 — commit order matters: purely reversible rewards first, then
-    // the quest marker, then the waystone, and XP LAST. Skills.addXp can fire
-    // level-up side effects (Enchanting callback, banner queue, autosave), so
-    // granting XP last means those only ever fire once the quest is fully
-    // committed; any earlier failure rolls back with zero XP side effects.
-    // Nothing in the try block can throw after the first addXp (Save.save
-    // swallows storage errors), so a failed turn-in never leaves queued
-    // level-up side effects behind. Interim persistence from setQuestState/
-    // unlockWaystone auto-saves is closed by the catch path, which restores
-    // pre-turn-in state and re-saves.
+    // Phase 3 — transactional durable commit (Save.tx*). txBegin snapshots the
+    // whole profile and defers every autosave (setQuestState / unlockWaystone /
+    // Skills.addXp level-up save), so no half-granted state — not even an
+    // interim quest marker — can reach storage. The single txCommit write makes
+    // real storage success observable; on failure or throw, txAbort restores the
+    // exact pre-turn-in profile (stack identity/order, quest, slayer, waystone,
+    // XP), so a retry after storage recovery grants every reward exactly once —
+    // no duplicates, no losses, no durable "complete" quest missing rewards.
     const granted = [];
+    const failed = function () {
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint('Reward delivery failed — quest not completed. Try again.', 4);
+      return { ok: false, msg: 'Reward delivery failed — quest not completed' };
+    };
+    RS.Save.txBegin();
     try {
       if (coinAmt > 0) {
         RS.Save.addCoins(coinAmt, true);
@@ -497,36 +478,15 @@
         const sDef = RS.SKILLS[x.skill];
         granted.push('+' + x.amount + ' ' + (sDef ? sDef.name : x.skill) + ' XP');
       }
-      RS.Save.save();
-      return { ok: true, quest: q, granted: granted };
     } catch (err) {
-      // Roll back every partially applied reward AND the quest/waystone state.
-      // Direct data writes bypass Save methods so an injected/persistent
-      // failure cannot leave a half-committed save behind.
-      try {
-        for (let tid in snapStash) {
-          const delta = RS.Save.stashCount(tid) - snapStash[tid];
-          if (delta > 0) RS.Save.removeFromStash(tid, delta);
-          else if (delta < 0) RS.Save.addToStash([{ id: tid, count: -delta }], true);
-        }
-        RS.Save.getSlayer().points = snapSlayer;
-        for (let i = 0; i < xpPlan.length; i++) {
-          const sk = xpPlan[i].skill;
-          const s = snapXp[sk];
-          if (!skillsData || !s) continue;
-          if (s.had) skillsData[sk].xp = s.xp;
-          else if (skillsData[sk]) delete skillsData[sk];
-        }
-        if (rw.waystone && !prevWaystone && RS.Save.data.unlockedWaystones) {
-          delete RS.Save.data.unlockedWaystones[rw.waystone];
-        }
-        if (prevQuest) qmap[id] = prevQuest;
-        else delete qmap[id];
-        RS.Save.save();
-      } catch (e2) { /* last resort: keep original error path below */ }
-      if (RS.UI && RS.UI.showHint) RS.UI.showHint('Reward delivery failed — quest not completed. Try again.', 4);
-      return { ok: false, msg: 'Reward delivery failed — quest not completed' };
+      RS.Save.txAbort();
+      return failed();
     }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed();
+    }
+    return { ok: true, quest: q, granted: granted };
   }
 
   function questPoints() {
