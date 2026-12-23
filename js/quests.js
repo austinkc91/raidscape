@@ -723,13 +723,28 @@
     const ptsEarned = Math.max(1, Math.round(t.points * (1 + (sStats.pointBonus || 0)) * streakBonus));
     const xpEarned = Math.round(t.bonusXp * focusMul);
 
-    sl.points = (sl.points || 0) + ptsEarned;
-    sl.completed = (sl.completed || 0) + 1;
-    sl.streak = (sl.streak || 0) + 1;
-    sl.task = null;
-    if (t.coins > 0) RS.Save.addCoins(t.coins, true);
-    if (RS.Skills && RS.Skills.addXp && xpEarned > 0) RS.Skills.addXp('slayer', xpEarned);
-    RS.Save.saveSlayer();
+    // Transactional durable commit (Save.tx*): the whole credit — points,
+    // completions, streak, task clear, coin grant and Slayer XP (with its
+    // level-up feedback via Skills.txDefer) — commits as one storage write.
+    // On quota failure or throw, txAbort restores the exact pre-claim profile
+    // so a retry after storage recovery grants the reward exactly once and no
+    // success feedback leaks on failure.
+    RS.Save.txBegin();
+    try {
+      sl.points = (sl.points || 0) + ptsEarned;
+      sl.completed = (sl.completed || 0) + 1;
+      sl.streak = (sl.streak || 0) + 1;
+      sl.task = null;
+      if (t.coins > 0) RS.Save.addCoins(t.coins, true);
+      if (RS.Skills && RS.Skills.addXp && xpEarned > 0) RS.Skills.addXp('slayer', xpEarned);
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Reward delivery failed — task not claimed. Try again.' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Reward delivery failed — task not claimed. Try again.' };
+    }
     return { ok: true, points: ptsEarned, xp: xpEarned, coins: t.coins || 0, streak: sl.streak, streakBonus: streakBonus > 1 };
   }
 
@@ -785,17 +800,30 @@
     if (entry.unlock && sl.unlocks && sl.unlocks[entry.unlock]) return { ok: false, msg: 'Already unlocked' };
     if ((sl.points || 0) < entry.cost) return { ok: false, msg: 'Need ' + entry.cost + ' Slayer Points' };
 
-    sl.points -= entry.cost;
-    if (entry.unlock) {
-      if (!sl.unlocks) sl.unlocks = {};
-      sl.unlocks[entry.unlock] = true;
+    // Transactional durable commit (Save.tx*): the exact points debit, unlock
+    // flag and item/coin delivery commit as one storage write. On quota
+    // failure or throw, txAbort restores the exact pre-purchase profile, so a
+    // retry grants the purchase exactly once with no partial debit/credit.
+    RS.Save.txBegin();
+    try {
+      sl.points -= entry.cost;
+      if (entry.unlock) {
+        if (!sl.unlocks) sl.unlocks = {};
+        sl.unlocks[entry.unlock] = true;
+      }
+      if (entry.item) RS.Save.addToStash([{ id: entry.item.id, count: entry.item.count || 1 }], true);
+      if (Array.isArray(entry.items)) {
+        RS.Save.addToStash(entry.items.map(function (x) { return { id: x.id, count: x.count || 1 }; }), true);
+      }
+      if (entry.coins) RS.Save.addCoins(entry.coins, true);
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Purchase failed — no points spent. Try again.' };
     }
-    if (entry.item) RS.Save.addToStash([{ id: entry.item.id, count: entry.item.count || 1 }], true);
-    if (Array.isArray(entry.items)) {
-      RS.Save.addToStash(entry.items.map(function (x) { return { id: x.id, count: x.count || 1 }; }), true);
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Purchase failed — no points spent. Try again.' };
     }
-    if (entry.coins) RS.Save.addCoins(entry.coins, true);
-    RS.Save.saveSlayer();
     return { ok: true, entry: entry };
   }
 
