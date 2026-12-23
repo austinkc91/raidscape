@@ -3901,8 +3901,14 @@
   // the read-back before any success/pickup/collection effect fires. Any
   // failure (stale pile, short pack credit, silent Save no-op, storage
   // refusal) rolls back the full Save profile, raid pack and pile, leaving
-  // storage and runtime untouched. Ordinary (non-persistent) containers keep
-  // the plain paths below, unchanged.
+  // storage and runtime untouched. A persistent pile NEVER falls back to the
+  // ordinary path: a missing Save service, missing saved pile or a runtime
+  // container that no longer matches the persisted profile is refused (0)
+  // before any mutation, so a stale second object can never re-award or
+  // duplicate claimed loot. Collection credit fires inside the transaction
+  // (its Save write defers into the single commit and rolls back with the
+  // profile on abort); visible pickup feedback stays strictly post-commit.
+  // Ordinary (non-persistent) containers keep the plain paths below, unchanged.
   function _pileStackTotal(items, id) {
     let n = 0;
     for (let i = 0; i < items.length; i++) if (items[i].id === id) n += items[i].count;
@@ -3930,6 +3936,19 @@
     return null;
   };
 
+  // Persistent-pile validation gate, checked BEFORE any mutation: the pile
+  // must resolve through the real Save service and the runtime container must
+  // still match the persisted profile exactly (item identity, counts, order).
+  // A stale runtime object (another raid already claimed from the same saved
+  // pile, or the profile diverged) mismatches and is refused instead of
+  // silently re-awarding loot through the ordinary path.
+  LootSystem.prototype._durablePileReady = function (c) {
+    if (!this._durablePile(c)) return false; // Save services absent: fail closed
+    const sp = this._savedPile(c.wildernessPileId);
+    if (!sp) return false; // saved pile missing/removed: stale runtime object
+    return _pileItemsEqual(c.items, sp.items);
+  };
+
   // Runs ONE durable take operation on a persistent pile inside an actual
   // Save transaction: txBegin snapshots the whole profile and defers every
   // write, the exact post-mutation remainder (or deletion) is applied and
@@ -3946,12 +3965,19 @@
     const invBefore = this.inv._snapshot();
     const pileBefore = c.items.map(function (s) { return { id: s.id, count: s.count }; });
     const touched = [];
-    // Collection credit fires inside inv.add; capture it and release only
-    // after the durable commit succeeds.
+    // Collection credit fires inside inv.add. The REAL collection recording
+    // must run inside the open transaction so its Save write defers into the
+    // single commit write (and txAbort rolls the collection data back with
+    // the profile). A cue-only failure (e.g. toast DOM unavailable) must not
+    // corrupt the durable transaction; recordItem records data before any
+    // cue fires, so data integrity is never at risk.
     const realColl = RS.Collection;
-    const deferred = [];
-    if (realColl && realColl.onItemLooted) {
-      RS.Collection = { onItemLooted: function (id, b, n) { deferred.push([id, b, n]); } };
+    if (realColl && typeof realColl.onItemLooted === 'function') {
+      const collProxy = Object.create(realColl);
+      collProxy.onItemLooted = function (id, b, n) {
+        try { realColl.onItemLooted(id, b, n); } catch (e) { /* cue-only failure */ }
+      };
+      RS.Collection = collProxy;
     }
     const rollbackRuntime = function () {
       RS.Collection = realColl;
@@ -4000,12 +4026,7 @@
       return 0;
     }
     RS.Collection = realColl;
-    // Commit: deferred collection credit, then pickup feedback, exactly once.
-    if (realColl && realColl.onItemLooted) {
-      for (let i = 0; i < deferred.length; i++) {
-        try { realColl.onItemLooted(deferred[i][0], deferred[i][1], deferred[i][2]); } catch (e) {}
-      }
-    }
+    // Commit succeeded: visible pickup feedback fires exactly once, now.
     if (c.items.length === 0) c.state = 'empty';
     RS.Audio.pickup();
     if (this.onLoot) this.onLoot('take');
@@ -4050,7 +4071,10 @@
   // --- container looting
   LootSystem.prototype.takeFromContainer = function (c, index) {
     if (!c || !c.items || index < 0 || index >= c.items.length) return 0;
-    if (this._durablePile(c) && this._savedPile(c.wildernessPileId)) {
+    if (c.wildernessPileId) {
+      // Persistent pile: never falls back to the ordinary path. Fail closed
+      // on missing services, missing saved pile or profile mismatch.
+      if (!this._durablePileReady(c)) return 0;
       return this._durableSingleTake(c, index);
     }
     const stack = c.items[index];
@@ -4068,7 +4092,10 @@
 
   LootSystem.prototype.takeAllFromContainer = function (c) {
     if (!c || !c.items) return 0;
-    if (this._durablePile(c) && this._savedPile(c.wildernessPileId)) {
+    if (c.wildernessPileId) {
+      // Persistent pile: never falls back to the ordinary path. Fail closed
+      // on missing services, missing saved pile or profile mismatch.
+      if (!this._durablePileReady(c)) return 0;
       return this._durableTakeAll(c);
     }
     let total = 0;
