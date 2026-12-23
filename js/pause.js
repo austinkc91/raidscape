@@ -5,6 +5,24 @@
 
   const el = {};
   let open = false;
+  // Abandon-confirm lifecycle bookkeeping. The shared front confirm is a single
+  // global slot with no ownership token, so pause tracks its own generation:
+  // only the most recent staged Abandon confirm may act, and closing the pause
+  // menu invalidates it (raid lifecycle may have changed underneath).
+  let abandonSeq = 0;
+  let stagedAbandon = false;
+
+  // Invalidate ONLY our own staged Abandon confirm. Never dismiss unrelated
+  // confirm modals (e.g. a save-wipe confirm): the slot is single, so we clear
+  // it only while it still shows our card.
+  function clearStagedAbandon() {
+    if (!stagedAbandon) return;
+    stagedAbandon = false;
+    if (RS.Front && RS.Front.isConfirmOpen && RS.Front.isConfirmOpen()) {
+      const kicker = document.getElementById('confirm-kicker');
+      if (kicker && kicker.textContent === 'ABANDON RAID') RS.Front.closeConfirm(false);
+    }
+  }
 
   function init() {
     el.menu = document.getElementById('pause-menu');
@@ -41,9 +59,42 @@
     if (el.abandon) {
       el.abandon.addEventListener('click', function (e) {
         e.preventDefault();
-        const cb = RS.Pause.onAbandon;
-        close();
-        if (cb) cb();
+        // Abandon is destructive (MIA: unextracted loot & gear are lost), so a
+        // single tap must never fire it. Stage a confirm via the shared front
+        // modal; the pause menu stays open underneath so the raid timer and
+        // inventory stay frozen while the player decides. Repeat taps while a
+        // confirm is already staged are ignored (stale/repeat cannot act).
+        if (RS.Front && RS.Front.isConfirmOpen && RS.Front.isConfirmOpen()) return;
+        clearStagedAbandon(); // safety: supersede any earlier stage
+        const gen = ++abandonSeq;
+        const raidAtStage = (window.__game && window.__game.raid) || null;
+        const abandonNow = function () {
+          stagedAbandon = false; // slot consumed by front either way
+          if (gen !== abandonSeq) return; // superseded: repeat/stale cannot act
+          if (!open) return; // pause closed since staging: lifecycle changed
+          const liveRaid = window.__game ? window.__game.raid : null;
+          if (raidAtStage && liveRaid !== raidAtStage) return; // raid swapped underneath
+          const cb = RS.Pause.onAbandon;
+          close();
+          if (cb) cb();
+        };
+        if (RS.Front && RS.Front.confirm) {
+          stagedAbandon = true;
+          RS.Front.confirm({
+            kicker: 'ABANDON RAID',
+            title: 'Abandon the raid?',
+            body: 'You will be marked MIA. Any loot and gear you have not extracted is lost for good.',
+            okLabel: 'Abandon raid',
+            cancelLabel: 'Keep fighting',
+            danger: true,
+          }, abandonNow);
+          return;
+        }
+        if (typeof window.confirm === 'function') {
+          if (window.confirm('Abandon the raid? Unextracted loot and gear will be lost.')) abandonNow();
+          return;
+        }
+        // No confirm UI available: fail safe — never mark MIA without a confirm.
       });
     }
     el.menu.addEventListener('click', function (e) {
@@ -89,6 +140,7 @@
 
   function close() {
     if (!open) return;
+    clearStagedAbandon(); // pause closed: own Abandon confirm can no longer act
     open = false;
     el.menu.classList.add('hidden');
     el.menu.setAttribute('aria-hidden', 'true');
