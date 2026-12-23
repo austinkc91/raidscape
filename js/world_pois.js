@@ -504,7 +504,9 @@
       }
     } else if (poi.theme === 'alchemy_hut') {
       safeProp(world, 'props/village-hut-ruined', x - 16, y - 34, 0.96, { rot: 0.12 }, 58);
-      safeFire(world, 'props/campfire-stone-ring', x + 46, y + 36, 0.58, 'campfire', 1.05, { glowMul: 1.45 });
+      // Campfire offset +100 south of the original y+36 spot: physically clears the
+      // ruined-hut stone ring and terrain dip while staying inside site clearR (task 31).
+      safeFire(world, 'props/campfire-stone-ring', x + 46, y + 136, 0.58, 'campfire', 1.05, { glowMul: 1.45 });
       safeProp(world, 'props/wood-fence', x - 122, y - 14, 0.22, { rot: 1.45 }, 20);
       safeProp(world, 'props/wood-fence', x - 114, y + 54, 0.22, { rot: 1.65 }, 20);
       if (world._addFallenLog) world._addFallenLog(x + 114, y + 72, 0.74, 0.4);
