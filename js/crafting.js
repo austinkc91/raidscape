@@ -400,17 +400,31 @@
     return { ready: ready, total: list.length };
   }
 
+  // Explicit batch quantities must be real numbers. Coercing garbage
+  // ('abc', true, {}, [2], NaN, Symbol, BigInt) used to silently craft and
+  // spend real materials/XP, so malformed explicit counts are rejected here,
+  // before any mutation. Omitted input keeps the legacy default of 1;
+  // Infinity caps at maxCount in craft().
+  function batchRequest(times) {
+    if (times === undefined || times === null || times === '') return 1;
+    if (typeof times !== 'number' || times !== times) return null; // wrong type or NaN
+    return times;
+  }
+
   function craft(id, times) {
     const r = recipe(id);
     if (!r) return { ok: false, reason: 'Unknown recipe' };
+    if (!RS.Save) return { ok: false, reason: 'Bank unavailable' };
     const c = check(r);
     if (!c.ok) return { ok: false, reason: c.reason };
     const def = outDef(r);
     if (!def) return { ok: false, reason: 'Unknown item' };
 
-    const reqTimes = Math.max(1, Math.floor(times || 1));
-    const nTimes = Math.min(reqTimes, Math.max(1, c.maxCount));
-    if (nTimes <= 0) return { ok: false, reason: c.reason || 'Cannot craft' };
+    const reqTimes = batchRequest(times);
+    if (reqTimes === null) return { ok: false, reason: 'Invalid craft count' };
+    if (reqTimes < 1) return { ok: false, reason: 'Craft at least 1 at a time' };
+    const nTimes = Math.min(Math.floor(reqTimes), Math.max(1, c.maxCount));
+    if (!(nTimes >= 1)) return { ok: false, reason: c.reason || 'Cannot craft' };
 
     const perks = (RS.Enchanting && RS.Enchanting.getPerks) ? RS.Enchanting.getPerks() : null;
     const primarySk = primarySkill(r);
@@ -420,20 +434,73 @@
         : (primarySk === 'crafting' ? (perks.craftSaveChance || 0) : 0)))
       : 0;
     const savedMats = saveChance > 0 && Math.random() < saveChance;
-    for (let i = 0; i < r.inputs.length; i++) {
-      let cost = r.inputs[i].n * nTimes;
-      if (savedMats && cost > 1) cost = Math.max(1, cost - 1);
-      const removed = isBaseGearInput(r, r.inputs[i])
-        ? (RS.Save.spareCount(r.inputs[i].id) >= cost && RS.Save.removeFromStash(r.inputs[i].id, cost))
-        : RS.Save.removeAnyFromStash(r.inputs[i].id, cost);
-      if (!removed) {
-        return { ok: false, reason: 'Missing ' + (RS.ITEMS[r.inputs[i].id] ? RS.ITEMS[r.inputs[i].id].name : r.inputs[i].id) };
+    // Snapshot the whole stash (stack object refs + counts) before touching
+    // anything. On ANY failure during input removal — stale check, racing
+    // change, injected error, or a throw after a partial removeFromStash —
+    // restore the exact original stash: same array object, same stack
+    // objects, same order and counts. A rejected transaction must never eat
+    // materials, reorder the bank, or downgrade affix variants to base ids.
+    const stash = (RS.Save.data && RS.Save.data.stash) || RS.Save.stash;
+    const stashSnap = [];
+    for (let i = 0; i < stash.length; i++) {
+      stashSnap.push({ ref: stash[i], n: stash[i].count });
+    }
+    function restoreStash() {
+      stash.length = 0;
+      for (let i = 0; i < stashSnap.length; i++) {
+        stashSnap[i].ref.count = stashSnap[i].n;
+        stash.push(stashSnap[i].ref);
       }
+    }
+    try {
+      for (let i = 0; i < r.inputs.length; i++) {
+        const inp = r.inputs[i];
+        let cost = inp.n * nTimes;
+        if (savedMats && cost > 1) cost = Math.max(1, cost - 1);
+        const removed = isBaseGearInput(r, inp)
+          ? (RS.Save.spareCount(inp.id) >= cost && RS.Save.removeFromStash(inp.id, cost))
+          : RS.Save.removeAnyFromStash(inp.id, cost);
+        if (!removed) {
+          restoreStash();
+          return { ok: false, reason: 'Missing ' + (RS.ITEMS[inp.id] ? RS.ITEMS[inp.id].name : inp.id) };
+        }
+      }
+    } catch (err) {
+      restoreStash();
+      return { ok: false, reason: 'Bank error — crafting cancelled' };
     }
     const rcBonus = (perks && primarySk === 'runecrafting' && r.batch && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
     const totalOut = r.count * nTimes + rcBonus;
     const totalXp = r.xp * nTimes;
-    RS.Save.addToStash([{ id: r.out, count: totalOut }], true);
+    // Output commit is part of the same atomic transaction as the input
+    // removals above. addToStash is void by design, so its return value says
+    // nothing: verify the ACTUAL stash delta for the output item. A no-op,
+    // short/over grant, or a throw after partial mutation rolls the whole
+    // craft back to the exact pre-craft stash (same array object, same stack
+    // refs, order and counts) and returns ok:false BEFORE recordCraft/save/
+    // addXp, so no XP, craft counter or persisted effect survives a failed
+    // grant — and a retry can then succeed exactly once.
+    function liveStash() {
+      return (RS.Save.data && RS.Save.data.stash) || RS.Save.stash || [];
+    }
+    function outStackCount() {
+      let c = 0;
+      const st = liveStash();
+      for (let i = 0; i < st.length; i++) if (st[i].id === r.out) c += st[i].count;
+      return c;
+    }
+    const outBefore = outStackCount();
+    let granted = false;
+    try {
+      RS.Save.addToStash([{ id: r.out, count: totalOut }], true);
+      granted = outStackCount() === outBefore + totalOut;
+    } catch (err) {
+      granted = false;
+    }
+    if (!granted) {
+      restoreStash();
+      return { ok: false, reason: 'Bank error — crafting cancelled' };
+    }
     if (RS.Save.recordCraft) RS.Save.recordCraft(nTimes, true);
     RS.Save.save();
     const primary = primarySkill(r);
