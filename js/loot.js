@@ -2911,7 +2911,7 @@
   // swapping the previously worn piece back into the pack, and validates the
   // slot and skill requirements. Returns { ok, msg, slot, id }.
   RaidInventory.prototype.equipFromPack = function (index) {
-    if (index < 0 || index >= this.items.length) return { ok: false, msg: 'EMPTY SLOT' };
+    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return { ok: false, msg: 'EMPTY SLOT' };
     const st = this.items[index];
     const def = RS.ITEMS[st.id];
     if (!def) return { ok: false, msg: 'UNKNOWN ITEM' };
@@ -2926,26 +2926,54 @@
     if (oldId === def.id && slot !== 'ammo') return { ok: false, msg: 'ALREADY EQUIPPED' };
 
     if (slot === 'ammo') {
-      const oldDef = oldId ? RS.ITEMS[oldId] : null;
-      const oldCount = this.ammoCount || 0;
+      const oldCount = Math.max(0, Math.floor(this.ammoCount || 0));
       const mergeSame = oldId === def.id;
-      // Pack capacity after removing the candidate stack, then adding the old
-      // ammo stack back if it is a different item.
-      const packAfterRemove = this.items.length - 1;
-      const oldWeight = (!mergeSame && oldDef) ? oldDef.weight * oldCount : 0;
-      const newWeight = this.weight() - def.weight * st.count + oldWeight;
-      const oldNeedsSlot = (!mergeSame && oldId) ? 1 : 0;
-      const freeSlots = this.slots - packAfterRemove;
-      if (oldNeedsSlot && freeSlots < oldNeedsSlot) return { ok: false, msg: 'PACK FULL' };
-      if (newWeight > this.maxWeight + 1e-6) return { ok: false, msg: 'PACK TOO HEAVY' };
-      this.items.splice(index, 1);
+      const maxStack = Math.max(1, def.maxStack || 1);
+      // Resulting worn stack and what must return to the pack: a different old
+      // ammo type, or same-type overflow past maxStack — never dropped.
+      let gearCount, backId, backCount;
       if (mergeSame) {
-        this.ammoCount = oldCount + st.count;
+        const total = oldCount + st.count;
+        gearCount = Math.min(total, maxStack);
+        backId = def.id;
+        backCount = total - gearCount;
       } else {
-        if (oldId) this._addRawStack(oldId, oldCount);
-        this.gearIds.ammo = def.id;
-        this.ammoCount = st.count;
+        gearCount = st.count;
+        backId = oldId || null;
+        backCount = oldCount;
       }
+      const backDef = backId ? RS.ITEMS[backId] : null;
+      // Simulate the pack after the candidate stack leaves, then exact-fit the
+      // returning stack (merge into an existing stack first, then whole slots).
+      const sim = this.items.map(function (s) { return { id: s.id, count: s.count }; });
+      sim.splice(index, 1);
+      let needSlots = 0;
+      if (backCount > 0 && backDef) {
+        const bmax = Math.max(1, backDef.maxStack || 1);
+        let room = 0;
+        for (let i = 0; i < sim.length; i++) if (sim[i].id === backId) { room = Math.max(0, bmax - sim[i].count); break; }
+        needSlots = Math.ceil(Math.max(0, backCount - room) / bmax);
+      }
+      if (needSlots > this.slots - sim.length) return { ok: false, msg: 'PACK FULL' };
+      const backWeight = (backCount > 0 && backDef) ? backDef.weight * backCount : 0;
+      const newWeight = this.weight() - def.weight * st.count + backWeight;
+      if (newWeight > this.maxWeight + 1e-6) return { ok: false, msg: 'PACK TOO HEAVY' };
+      // Apply atomically: the raw add is proven to fit, but verify and roll back
+      // instead of ever truncating a returning stack silently. A raw add that
+      // throws after mutating must roll back too — never half-apply the swap.
+      const snap = this._snapshot();
+      try {
+        this.items.splice(index, 1);
+        if (backCount > 0) {
+          const added = this._addRawStack(backId, backCount);
+          if (added < backCount) { this._restore(snap); return { ok: false, msg: 'PACK FULL' }; }
+        }
+      } catch (e) {
+        this._restore(snap);
+        return { ok: false, msg: 'SWAP FAILED' };
+      }
+      this.gearIds.ammo = def.id;
+      this.ammoCount = gearCount;
       this._syncGearAliases();
       this._applyToPlayer();
       return { ok: true, slot: slot, id: def.id };
@@ -2963,24 +2991,54 @@
       if (netWeight > this.maxWeight + 1e-6) return { ok: false, msg: 'PACK TOO HEAVY' };
     }
 
-    // Apply: consume one from the pack stack.
-    st.count -= 1;
-    if (st.count <= 0) this.items.splice(index, 1);
-    if (oldId) this._addRawStack(oldId, 1);
+    // Apply: consume one from the pack stack, return the old piece, then equip.
+    // The debit and the raw add are one atomic swap: a short (no-op) placement
+    // or a throw after mutation rolls the pack and worn gear back exactly,
+    // before any alias/player apply.
+    const snap = this._snapshot();
+    try {
+      st.count -= 1;
+      if (st.count <= 0) this.items.splice(index, 1);
+      if (oldId) {
+        const added = this._addRawStack(oldId, 1);
+        if (added < 1) { this._restore(snap); return { ok: false, msg: 'PACK FULL' }; }
+      }
+    } catch (e) {
+      this._restore(snap);
+      return { ok: false, msg: 'SWAP FAILED' };
+    }
     this.gearIds[slot] = def.id;
     this._syncGearAliases();
     this._applyToPlayer();
     return { ok: true, slot: slot, id: def.id };
   };
 
+  // Exact snapshot of mutable swap state, for atomic rollback of infeasible swaps.
+  RaidInventory.prototype._snapshot = function () {
+    return {
+      items: this.items.map(function (s) { return { id: s.id, count: s.count }; }),
+      gearIds: Object.assign({}, this.gearIds),
+      ammoCount: this.ammoCount,
+    };
+  };
+  RaidInventory.prototype._restore = function (s) {
+    this.items = s.items.map(function (x) { return { id: x.id, count: x.count }; });
+    this.gearIds = Object.assign({}, s.gearIds);
+    this.ammoCount = s.ammoCount;
+    this._syncGearAliases();
+  };
+
   // Add a stack without capacity checking (used for swap-backs already
   // capacity-checked by the caller). Merges with existing stacks of the same id.
+  // Returns how many units were actually placed; callers must treat a short
+  // placement as a failure and roll back — never drop the remainder silently.
   RaidInventory.prototype._addRawStack = function (id, count) {
     const def = RS.ITEMS[id];
-    if (!def || count <= 0) return;
+    if (!def || count <= 0) return 0;
+    const wanted = count;
     const maxStack = def.maxStack || 1;
     let st = this._stack(id);
-    if (st && st.count + count <= maxStack) { st.count += count; return; }
+    if (st && st.count + count <= maxStack) { st.count += count; return count; }
     if (st) {
       const room = maxStack - st.count;
       if (room > 0) { st.count += room; count -= room; }
@@ -2990,6 +3048,7 @@
       this.items.push({ id: id, count: take });
       count -= take;
     }
+    return wanted - count;
   };
 
   // Unequip a worn slot back into the pack. The weapon cannot be unequipped
@@ -3004,13 +3063,30 @@
     if (slot === 'ammo') {
       const n = Math.max(1, this.ammoCount || 1);
       if (this.maxFit(id, n) < n) return { ok: false, msg: 'PACK FULL' };
-      this.add(id, n);
-      delete this.gearIds.ammo;
-      this.ammoCount = 0;
+      // Move worn gear, not new loot: place directly so no collection credit fires.
+      // Atomic: a short placement or a throw after mutation restores exactly.
+      const snap = this._snapshot();
+      try {
+        const added = this._addRawStack(id, n);
+        if (added < n) { this._restore(snap); return { ok: false, msg: 'PACK FULL' }; }
+        delete this.gearIds.ammo;
+        this.ammoCount = 0;
+      } catch (e) {
+        this._restore(snap);
+        return { ok: false, msg: 'SWAP FAILED' };
+      }
     } else {
       if (this.maxFit(id, 1) < 1) return { ok: false, msg: 'PACK FULL' };
-      this.add(id, 1);
-      delete this.gearIds[slot];
+      // Atomic: a short placement or a throw after mutation restores exactly.
+      const snap = this._snapshot();
+      try {
+        const added = this._addRawStack(id, 1);
+        if (added < 1) { this._restore(snap); return { ok: false, msg: 'PACK FULL' }; }
+        delete this.gearIds[slot];
+      } catch (e) {
+        this._restore(snap);
+        return { ok: false, msg: 'SWAP FAILED' };
+      }
     }
     this._syncGearAliases();
     this._applyToPlayer();
