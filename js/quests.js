@@ -380,9 +380,16 @@
   }
 
   // Exact post-state equality for single-write lifecycle transactions: a
-  // stubbed or partially applied setter must never count as success.
-  function sameProfileState(a, b) {
-    try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+  // stubbed, partially applied or alias-mutated setter must never count as
+  // success. The expected state is captured as an immutable serialized
+  // snapshot BEFORE the mutable object is handed to the setter, because
+  // setQuestState stores its argument by reference (data.quests[id] =
+  // stateObj) and getSlayer/saveSlayer return live objects — comparing the
+  // live applied object against the live desired/task object would alias and
+  // always pass, letting a wrapped setter that deletes an objective or a
+  // task goal commit a false success.
+  function serializedState(a) {
+    try { return JSON.stringify(a); } catch (e) { return null; }
   }
 
   // Each lifecycle mutation below commits with its own single durable write.
@@ -402,6 +409,8 @@
     const steps = {};
     for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = 0;
     const desired = { status: 'in_progress', steps: steps };
+    // Immutable expected snapshot taken before the setter can mutate it.
+    const expectedState = serializedState(desired);
     // Transactional durable commit (Save.tx*): the quest marker is the only
     // write. setQuestState's internal autosave is deferred while the
     // transaction is open and txCommit performs the single observable storage
@@ -417,7 +426,7 @@
       RS.Save.setQuestState(id, desired);
       const applied = (RS.Save.data && RS.Save.data.quests &&
         typeof RS.Save.data.quests === 'object') ? RS.Save.data.quests[id] : null;
-      if (!applied || !sameProfileState(applied, desired)) throw new Error('quest state mismatch');
+      if (!applied || serializedState(applied) !== expectedState) throw new Error('quest state mismatch');
     } catch (err) {
       RS.Save.txAbort();
       return failed();
@@ -746,6 +755,8 @@
       points: tpl.points,
       coins: tpl.coins,
     };
+    // Immutable expected snapshot taken before saveSlayer can mutate it.
+    const expectedTask = serializedState(task);
     // Transactional durable commit (Save.tx*): the assignment and its single
     // storage write commit together; on quota refusal, throw or a silent
     // no-op save, txAbort restores the exact pre-assign profile (no task), so
@@ -759,7 +770,7 @@
       sl.task = task;
       RS.Save.saveSlayer();
       const applied = RS.Save.getSlayer().task;
-      if (!applied || !sameProfileState(applied, task)) throw new Error('slayer task mismatch');
+      if (!applied || serializedState(applied) !== expectedTask) throw new Error('slayer task mismatch');
     } catch (err) {
       RS.Save.txAbort();
       return failed();
