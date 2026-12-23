@@ -543,12 +543,49 @@
       }
       const primary = primarySkill(r);
       let leveled = 0;
+      // Expected credited XP: Camp craft only runs from home.js with the raid
+      // multiplier reset to 1 (main.js), so only the diary perk can scale it;
+      // raidXpMul has no getter and none may be invented. Mirror the exact
+      // Skills.addXp arithmetic — diary multiplier, level-99 cap clamp and
+      // 0.1 rounding — so the ACTUAL stored delta can be verified before the
+      // single durable write. Legitimate capped-zero and fractional bonuses
+      // therefore still match exactly.
+      const xpCap = (RS.Skills && typeof RS.Skills.xpForLevel === 'function')
+        ? RS.Skills.xpForLevel(99) : Infinity;
+      let xpMult = 1;
+      if (RS.Collection && RS.Collection.getDiaryPerks) {
+        const _dp = RS.Collection.getDiaryPerks();
+        if (_dp && _dp.xpMul) xpMult *= (1 + _dp.xpMul);
+        if (_dp && _dp.gatherXpMul &&
+            (primary === 'mining' || primary === 'woodcutting' || primary === 'fishing' || primary === 'herblore')) {
+          xpMult *= (1 + _dp.gatherXpMul);
+        }
+      }
+      let xpEff = totalXp;
+      if (xpMult !== 1) xpEff = totalXp * xpMult;
+      function curXp() {
+        const v = (RS.Skills && typeof RS.Skills.xp === 'function') ? RS.Skills.xp(primary) : 0;
+        return (typeof v === 'number' && isFinite(v)) ? v : 0;
+      }
+      const xpPrev = curXp();
+      const xpStored = Math.round(Math.min(xpCap, xpPrev + xpEff) * 10) / 10;
+      const xpExpected = Math.round((xpStored - xpPrev) * 10) / 10;
+      let xpCredited = totalXp;
       if (RS.Skills) {
         // XP is credited BEFORE the single commit write so it is part of the
         // same durable snapshot as the bank changes; level-up/milestone user
         // feedback is deferred by Skills via Save.txDefer and dropped with
         // the rolled-back profile if the commit fails.
         leveled += RS.Skills.addXp(primary, totalXp);
+        // A silent no-op, short or over credit must never reach storage: the
+        // exact expected delta must actually be stored (including a legit
+        // capped zero and fractional diary bonus). Any mismatch rolls the
+        // whole craft back — milestone data grants and deferred feedback
+        // drop with the aborted profile, so a retry succeeds exactly once.
+        xpCredited = Math.round((curXp() - xpPrev) * 10) / 10;
+        if (xpCredited !== xpExpected) {
+          return rollback('Bank error — crafting cancelled');
+        }
       }
       if (!RS.Save.txCommit()) {
         return rollback('Bank error — crafting cancelled');
@@ -561,7 +598,9 @@
         out: r.out,
         count: totalOut,
         times: nTimes,
-        xp: totalXp,
+        // Report the ACTUAL credited delta (never the requested amount): a
+        // legitimately capped grant must not show phantom XP feedback.
+        xp: xpCredited > 0 ? xpCredited : 0,
         leveled: leveled,
         skill: primary,
         skillName: skillDef ? skillDef.name : primary,
