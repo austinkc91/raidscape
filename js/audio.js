@@ -6,6 +6,7 @@
 
   let ac = null;
   let master = null;
+  let limiter = null;
   let noiseBuf = null;
   let ambient = null;
   let ambientWanted = false;
@@ -40,10 +41,30 @@
     } catch (e) {}
   }
 
+  // Hidden-tab guard: while the player cannot see (or hear) the game we must
+  // not wake, create or feed the audio graph. The visibility handler below
+  // owns suspend/resume; SFX entry points drop silently instead.
+  function isHidden() {
+    try { return document.hidden === true; } catch (e) { return false; }
+  }
+
+  // resume()/suspend() are promise APIs; backgrounded-tab and iOS gesture
+  // restrictions can reject them. Never let that surface as an unhandled
+  // rejection from fire-and-forget gameplay calls.
+  function tryResume(c) {
+    if (!c) return;
+    try { const p = c.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function trySuspend(c) {
+    if (!c) return;
+    try { const p = c.suspend(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+
   function ensure() {
     if (!canAudio) return null;
+    if (isHidden()) return ac || null; // no resume, no creation while hidden
     if (ac) {
-      if (ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+      if (ac.state === 'suspended') tryResume(ac);
       return ac;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -52,7 +73,22 @@
       ac = new AC();
       master = ac.createGain();
       master.gain.value = targetGain();
-      master.connect(ac.destination);
+      // Soft safety limiter between the master bus and the speakers so that
+      // stacked voices (big explosions + fanfares + the ambient bed) compress
+      // smoothly instead of hard-clipping the output.
+      try {
+        limiter = ac.createDynamicsCompressor();
+        limiter.threshold.value = -8;
+        limiter.knee.value = 8;
+        limiter.ratio.value = 9;
+        limiter.attack.value = 0.004;
+        limiter.release.value = 0.16;
+        master.connect(limiter);
+        limiter.connect(ac.destination);
+      } catch (e) {
+        limiter = null;
+        master.connect(ac.destination);
+      }
     } catch (e) { ac = null; master = null; return null; }
     return ac;
   }
@@ -67,6 +103,8 @@
   }
 
   function tone(freq, freq2, dur, type, vol, delay, pan) {
+    if (muted) return; // silent: don't allocate nodes we can never hear
+    if (isHidden()) return; // hidden tab: drop the voice, no nodes, no resume
     if (!ensure()) return;
     const t0 = ac.currentTime + (delay || 0);
     const o = ac.createOscillator();
@@ -89,6 +127,8 @@
   }
 
   function noise(dur, vol, freq, q, delay, sweepTo, type) {
+    if (muted) return; // silent: don't allocate nodes we can never hear
+    if (isHidden()) return; // hidden tab: drop the voice, no nodes, no resume
     if (!ensure()) return;
     const buf = getNoise();
     if (!buf) return;
@@ -111,15 +151,102 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
+  // ------------------------------------------------------------------ gates
+  // Rapid repeat calls from different systems (loot bursts, zone-boundary
+  // flicker, simultaneous world events) used to stack identical voices into a
+  // loud, phasey machine-gun. Each gated sound remembers its schedule; close
+  // repeats are either staggered into the next free slot (so a quick loot
+  // flutter still reads as several pickups) or dropped outright (deny, long
+  // fanfares). Returns the delay (seconds) for this call, or -1 to drop it.
+  const gates = Object.create(null);
+
+  function gate(key, minGap, maxBurst) {
+    // Hidden requests are dropped by tone/noise anyway; reserving a slot here
+    // would poison the gate and swallow the first cue after the tab returns.
+    if (isHidden()) return -1;
+    const now = ac ? ac.currentTime : 0;
+    const g = gates[key];
+    if (!g || now >= g.next) {
+      gates[key] = { next: now + minGap, n: 0 };
+      return 0;
+    }
+    if (maxBurst > 0 && g.n < maxBurst) {
+      g.n++;
+      const d = Math.max(0, g.next - now);
+      g.next += minGap;
+      return d;
+    }
+    return -1;
+  }
+
   // ------------------------------------------------------------------ unlock
   // iOS only allows AudioContext creation/resume inside a user gesture. Called
   // from the global first-gesture listeners wired in main.js.
   function unlock() {
+    if (isHidden()) return; // a gesture from a hidden page must not wake audio
     const c = ensure();
-    if (c && c.state === 'suspended') {
-      try { c.resume(); } catch (e) {}
+    if (c && c.state === 'suspended') tryResume(c);
+  }
+
+  // ---------------------------------------------------------------- background
+  // Tab hidden: fade the master out and suspend the context so already
+  // scheduled voices can't pile up (or drain battery) while the player is
+  // away. Waking the tab resumes and restores the volume/mute-derived gain.
+  let hiddenTimer = null;
+  let resumeTimer = null;
+  let resumeAttempts = 0;
+
+  // suspend()/resume() settle asynchronously and iOS flips state late via
+  // statechange: a suspend can land right after we became visible, or our
+  // resume can be ignored. Re-check a bounded few times instead of leaving
+  // the tab audible-dead — and never retry forever.
+  function tryResumeWhenVisible() {
+    if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+    resumeAttempts = 0;
+    const attempt = function () {
+      resumeTimer = null;
+      if (isHidden() || !ac) return;
+      if (ac.state === 'suspended') {
+        tryResume(ac);
+        if (resumeAttempts < 3) {
+          resumeAttempts++;
+          resumeTimer = setTimeout(attempt, 400);
+        }
+      } else if (resumeAttempts < 1) {
+        // Still 'running', but a suspend() may be in flight; re-check once.
+        resumeAttempts = 1;
+        resumeTimer = setTimeout(attempt, 400);
+      }
+    };
+    attempt();
+  }
+
+  function onVisibility() {
+    if (!ac || !master) return;
+    if (isHidden()) {
+      if (hiddenTimer) clearTimeout(hiddenTimer);
+      if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+      resumeAttempts = 0;
+      try {
+        const t = ac.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setValueAtTime(master.gain.value, t);
+        master.gain.linearRampToValueAtTime(0, t + 0.15);
+      } catch (e) {}
+      hiddenTimer = setTimeout(function () {
+        hiddenTimer = null;
+        if (isHidden() && ac && ac.state === 'running') trySuspend(ac);
+      }, 220);
+    } else {
+      if (hiddenTimer) { clearTimeout(hiddenTimer); hiddenTimer = null; }
+      tryResumeWhenVisible();
+      applyMaster(false);
+      // Ambient bed that was wanted but never built (tab opened hidden, or
+      // ambientStart fired while hidden) starts now that it can be heard.
+      if (ambientWanted && !ambient) ambientStart();
     }
   }
+  document.addEventListener('visibilitychange', onVisibility);
 
   function applySettings() {
     const s = RS.Save && RS.Save.data && RS.Save.data.settings;
@@ -179,39 +306,61 @@
   }
 
   function extractTick(frac) {
+    if (muted) return;
+    if (!ensure()) return;
+    const d = gate('extractTick', 0.12, 0);
+    if (d < 0) return;
     const f = 1 + (frac || 0) * 0.34;
-    tone(660 * f, 660 * f, 0.07, 'triangle', 0.055);
-    tone(990 * f, 990 * f, 0.06, 'sine', 0.04, 0.01);
-    noise(0.04, 0.015, 1800, 2.0, 0, 2600);
+    // Tiny per-beat detune so a long countdown never sounds machine-identical.
+    const det = rand(0.994, 1.006);
+    tone(660 * f * det, 660 * f * det, 0.07, 'triangle', 0.055, d);
+    tone(990 * f * det, 990 * f * det, 0.06, 'sine', 0.04, d + 0.01);
+    noise(0.04, 0.015, 1800, 2.0, d, 2600);
   }
 
   function extractStart() {
-    tone(280, 840, 0.28, 'triangle', 0.07);
-    tone(560, 1680, 0.32, 'sine', 0.035, 0.03);
-    noise(0.24, 0.04, 800, 1.4, 0, 3000);
-    tone(880, 880, 0.2, 'sine', 0.055, 0.18);
-    tone(1320, 1320, 0.26, 'sine', 0.035, 0.22);
+    if (muted) return;
+    if (!ensure()) return;
+    // Zone-boundary flicker used to re-trigger the riser every frame; one
+    // channel-open per crossing is enough.
+    const d = gate('extractStart', 0.4, 0);
+    if (d < 0) return;
+    tone(280, 840, 0.28, 'triangle', 0.07, d);
+    tone(560, 1680, 0.32, 'sine', 0.035, d + 0.03);
+    noise(0.24, 0.04, 800, 1.4, d, 3000);
+    tone(880, 880, 0.2, 'sine', 0.055, d + 0.18);
+    tone(1320, 1320, 0.26, 'sine', 0.035, d + 0.22);
   }
 
   function extracted() {
+    if (muted) return;
+    if (!ensure()) return;
+    const d = gate('extracted', 0.5, 0);
+    if (d < 0) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach(function (f, i) {
-      tone(f, f, i === 3 ? 0.6 : 0.18, 'triangle', 0.16, i * 0.1);
-      tone(f * 2, f * 2, i === 3 ? 0.5 : 0.12, 'sine', 0.05, i * 0.1);
+      tone(f, f, i === 3 ? 0.6 : 0.18, 'triangle', 0.16, d + i * 0.1);
+      tone(f * 2, f * 2, i === 3 ? 0.5 : 0.12, 'sine', 0.05, d + i * 0.1);
     });
-    tone(261.63, 261.63, 0.6, 'sine', 0.05, 0.05);
-    noise(0.5, 0.05, 2400, 0.6, 0.28, 5200);
+    tone(261.63, 261.63, 0.6, 'sine', 0.05, d + 0.05);
+    noise(0.5, 0.05, 2400, 0.6, d + 0.28, 5200);
   }
 
   function portalOpen() {
-    // Rising emerald swell: a sealed ward unlocking late in the raid.
-    tone(180, 760, 0.55, 'triangle', 0.1);
-    tone(240, 980, 0.6, 'sine', 0.06, 0.04);
-    tone(760, 1520, 0.42, 'sine', 0.05, 0.14);
-    noise(0.45, 0.05, 600, 1.5, 0.02, 2600);
-    tone(1046.5, 1046.5, 0.5, 'sine', 0.05, 0.3);
-    tone(1318.5, 1318.5, 0.55, 'triangle', 0.035, 0.36);
-    tone(1568, 1568, 0.6, 'sine', 0.03, 0.42);
+    // Rising emerald swell: a sealed ward unlocking late in the raid. Several
+    // systems (zone opens, supply drops, shrines) can fire it within the same
+    // second; the fanfare is long, so close repeats are collapsed to one.
+    if (muted) return;
+    if (!ensure()) return;
+    const d = gate('portalOpen', 0.9, 0);
+    if (d < 0) return;
+    tone(180, 760, 0.55, 'triangle', 0.1, d);
+    tone(240, 980, 0.6, 'sine', 0.06, d + 0.04);
+    tone(760, 1520, 0.42, 'sine', 0.05, d + 0.14);
+    noise(0.45, 0.05, 600, 1.5, d + 0.02, 2600);
+    tone(1046.5, 1046.5, 0.5, 'sine', 0.05, d + 0.3);
+    tone(1318.5, 1318.5, 0.55, 'triangle', 0.035, d + 0.36);
+    tone(1568, 1568, 0.6, 'sine', 0.03, d + 0.42);
   }
 
   function mia() {
@@ -592,8 +741,14 @@
   }
 
   function pickup() {
-    tone(720, 980, 0.06, 'triangle', 0.075);
-    noise(0.04, 0.045, 2800, 2.2, 0.01);
+    if (muted) return;
+    if (!ensure()) return;
+    // A quick loot burst staggers into tiny echoes instead of stacking
+    // identical voices in the same millisecond.
+    const d = gate('pickup', 0.05, 2);
+    if (d < 0) return;
+    tone(720, 980, 0.06, 'triangle', 0.075, d);
+    noise(0.04, 0.045, 2800, 2.2, d + 0.01);
   }
 
   function drop() {
@@ -608,8 +763,13 @@
   }
 
   function deny() {
-    tone(180, 140, 0.1, 'triangle', 0.06);
-    tone(150, 120, 0.1, 'triangle', 0.05, 0.09);
+    if (muted) return;
+    if (!ensure()) return;
+    // Rapid invalid taps collapse into a single buzz instead of machine-gunning.
+    const d = gate('deny', 0.16, 0);
+    if (d < 0) return;
+    tone(180, 140, 0.1, 'triangle', 0.06, d);
+    tone(150, 120, 0.1, 'triangle', 0.05, d + 0.09);
   }
 
   // Iron key turning in a ward-lock: metallic click, then a bright released chime.
@@ -699,11 +859,16 @@
   }
 
   function heal() {
+    if (muted) return;
+    if (!ensure()) return;
+    // Player + follower heals can land in the same frame; keep one glow.
+    const d = gate('heal', 0.2, 0);
+    if (d < 0) return;
     // Warm restorative glow
-    tone(420, 760, 0.16, 'sine', 0.1);
-    tone(760, 1140, 0.2, 'triangle', 0.06, 0.06);
-    tone(1520, 1520, 0.24, 'sine', 0.03, 0.1);
-    noise(0.14, 0.04, 2400, 1.6, 0.02, 4200);
+    tone(420, 760, 0.16, 'sine', 0.1, d);
+    tone(760, 1140, 0.2, 'triangle', 0.06, d + 0.06);
+    tone(1520, 1520, 0.24, 'sine', 0.03, d + 0.1);
+    noise(0.14, 0.04, 2400, 1.6, d + 0.02, 4200);
   }
 
   // --- skills / harvesting ---
@@ -858,6 +1023,7 @@
 
   function ambientStart() {
     ambientWanted = true;
+    if (isHidden()) return; // no hidden allocation; visibility handler rebuilds
     if (!ensure()) return;
     if (!ambient) ambient = buildAmbient();
     try {
