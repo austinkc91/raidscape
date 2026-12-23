@@ -1,0 +1,313 @@
+{
+  "setup": {
+    "px": 10924,
+    "py": 8068,
+    "weather": "ash",
+    "roster": [
+      "skeleton",
+      "zombie",
+      "goblin",
+      "spider",
+      "raider",
+      "wraith",
+      "cultist",
+      "golem",
+      "lich",
+      "goblin_warlord",
+      "elder_treant",
+      "wolf_matriarch",
+      "dread_archon",
+      "obsidian_behemoth",
+      "abyssal_sovereign"
+    ]
+  },
+  "stats": [
+    {
+      "id": "mob_goblin",
+      "radius": 12,
+      "blocked": false,
+      "pos": [
+        10714,
+        7.1353028813997925,
+        7977
+      ],
+      "scale": 41.38918981736624,
+      "ndc": [
+        -0.5285056347785215,
+        0.18114964989259763,
+        0.9227824549003387
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_skeleton",
+      "radius": 14,
+      "blocked": false,
+      "pos": [
+        10774,
+        7.1395506938298565,
+        7977
+      ],
+      "scale": 40.672613486625195,
+      "ndc": [
+        -0.3775061966454697,
+        0.1811683166704843,
+        0.9227819721810813
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_bandit",
+      "radius": 15,
+      "blocked": false,
+      "pos": [
+        10834,
+        7.139020427068076,
+        7977
+      ],
+      "scale": 42.234275896585565,
+      "ndc": [
+        -0.22650355531892702,
+        0.18116598643065882,
+        0.9227820324406314
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_wolf",
+      "radius": null,
+      "blocked": null,
+      "pos": [
+        10894,
+        7.134056866168978,
+        7977
+      ],
+      "scale": 47.66968096321628,
+      "ndc": [
+        -0.0755006775578232,
+        0.18114417438799668,
+        0.9227825964958261
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_troll",
+      "radius": 23,
+      "blocked": false,
+      "pos": [
+        10954,
+        7.122475230693819,
+        7977
+      ],
+      "scale": 40.67712959227928,
+      "ndc": [
+        0.07549949330523671,
+        0.18109328079131692,
+        0.9227839125943702
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_frost_giant",
+      "radius": 23,
+      "blocked": false,
+      "pos": [
+        11014,
+        7.10495882034302,
+        7977
+      ],
+      "scale": 36.02921163587523,
+      "ndc": [
+        0.22649310683083418,
+        0.18101631083358422,
+        0.922785903022556
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_wraith",
+      "radius": 13,
+      "blocked": false,
+      "pos": [
+        11074,
+        18.127834056936567,
+        7977
+      ],
+      "scale": 41.171175664631875,
+      "ndc": [
+        0.38320914394721356,
+        0.23018547790287555,
+        0.9215143978939782
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    },
+    {
+      "id": "mob_dark_knight",
+      "radius": 14,
+      "blocked": false,
+      "pos": [
+        11134,
+        7.051978143056236,
+        7977
+      ],
+      "scale": 36.687644163058955,
+      "ndc": [
+        0.52844599916124,
+        0.18078352734067063,
+        0.9227919227585557
+      ],
+      "clips": [
+        "Idle",
+        "Walk",
+        "Alert",
+        "Attack",
+        "Cast",
+        "Slam",
+        "Hit",
+        "Death"
+      ],
+      "skin": 2,
+      "images": 2
+    }
+  ],
+  "view": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0.7618045996416086,
+    -0.6478068786026345,
+    0,
+    0,
+    0.6478068786026345,
+    0.7618045996416086,
+    0,
+    10924,
+    291.6533069352368,
+    8362.929318138848,
+    1
+  ],
+  "proj": [
+    1.203773382974624,
+    0,
+    0,
+    0,
+    0,
+    2.6050890646938014,
+    0,
+    0,
+    0,
+    0,
+    -1.0066889632107023,
+    -1,
+    0,
+    0,
+    -40.13377926421405,
+    0
+  ],
+  "environment": {
+    "skyHex": 9551830,
+    "fogHex": 13029079,
+    "fogNear": 756,
+    "fogFar": 2052,
+    "hemiSkyHex": 13627391,
+    "hemiGroundHex": 13810053,
+    "hemiIntensity": 0.6548672000000001,
+    "dirHex": 16771512,
+    "dirIntensity": 1.01196,
+    "dirX": 959.0505212610478,
+    "dirY": 1526.4803256903385,
+    "dirZ": -425.7322871966395,
+    "nightFactor": 0,
+    "duskGlow": 0,
+    "phase": "day",
+    "weather": "ash",
+    "clockText": "08:05",
+    "lightBoost": 1
+  },
+  "weather": "ash",
+  "sun": [
+    11708.88190578633,
+    1510.1243933213836,
+    7646.477246687187
+  ],
+  "zoom": 1
+}

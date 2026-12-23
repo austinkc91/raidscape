@@ -1,0 +1,567 @@
+{
+  "assets/models/hero/adventurer.glb": {
+    "hash": "35a3053e43fdb5d62b5384c8cf194476f2215bb22bdab8e427b180a0ee268ae0",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1045,
+    "codes": [
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "UNUSED_OBJECT",
+      "NODE_SKINNED_MESH_NON_ROOT",
+      "IMAGE_NPOT_DIMENSIONS",
+      "ACCESSOR_JOINTS_USED_ZERO_WEIGHT"
+    ],
+    "errors": []
+  },
+  "assets/models/props/chest.glb": {
+    "hash": "c8a73a2a103b93a1860afd078d5a53387de9700eb872d240e7ccc98509f5912a",
+    "external": {
+      "props/rs_chest_atlas.jpg": "77f1af5a79975b79b0a7111624eb76c345891c862ef3d6e510a2b31cd5db094e",
+      "props/rs_chest_mr.jpg": "f1f635d5ab3d2412fbc94749fcee688cf52e09d96aeb9a2e2d309ae81ced8704"
+    },
+    "numErrors": 0,
+    "numWarnings": 0,
+    "codes": [
+      "URI_GLB",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/props/chest_lid.glb": {
+    "hash": "e931b88a35aa16e2e6e4a1b3508b701abf1e333bdb87ebc7eddfc2682b3e97ed",
+    "external": {
+      "props/rs_chest_atlas.jpg": "77f1af5a79975b79b0a7111624eb76c345891c862ef3d6e510a2b31cd5db094e",
+      "props/rs_chest_mr.jpg": "f1f635d5ab3d2412fbc94749fcee688cf52e09d96aeb9a2e2d309ae81ced8704"
+    },
+    "numErrors": 0,
+    "numWarnings": 0,
+    "codes": [
+      "URI_GLB",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/arch_doorway_cave.glb": {
+    "hash": "19d5f9247c8fe9681bbec10c90e81796dca8eeaf8d7ff0ce14259bc33950a643",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/arch_doorway_crypt.glb": {
+    "hash": "6e5233f34e27d33f67b0114f3d70505425ec6a71f3fc05a88fda4f143c45b408",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/arch_doorway_mine.glb": {
+    "hash": "1448b54dfb8e438a3d1276254c6cdc63d32ff7f0d2cb69311feb712a1038a0eb",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/arch_exit_cave.glb": {
+    "hash": "e7f6bc4b7cf05eb4a7f982dee27914bf53a48c3d113c314eccf08e1bfac6e2b1",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/arch_exit_crypt.glb": {
+    "hash": "87f12cd72c0bc07238002bd35195a48769789b69bfbc660da51c375982ea5f0e",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/arch_exit_mine.glb": {
+    "hash": "d626261914b5f78ce42ce912397e18851ff85dda7271e0fccce063100ceb56f7",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/pillar_cave.glb": {
+    "hash": "4713b2e51e6072c268616ea5086d4f9788ef00a0795e91b31656af0d5fc0184c",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/pillar_crypt.glb": {
+    "hash": "545fc05a18927a38e89ead38816bffb52dd35e6e6695bcb8337ee5e2ec2e6500",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/pillar_mine.glb": {
+    "hash": "d106adc592451a4063d432827953edbce1bb1be912d9d7939d86c2e33007f6d1",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/wall_cave.glb": {
+    "hash": "1356a26a71d1b084feeda0ad7abce2f43eefbafc54134b9bf8941bf54c074fea",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/wall_crypt.glb": {
+    "hash": "827d3f556419a6da9aecf22c177f25d80a5ca3eeeded69bbdc84bb3f993dcc2a",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/wall_mine.glb": {
+    "hash": "b6847249b896f9422d2f208e2645a025ef7130cff3d8308a12b1f092275c488c",
+    "external": {
+      "dungeon-kit/dungeon-kit-normal.jpg": "263d4b01ea63535d354a6b6f0097969785db653f351acad4d5af8070c5ff2cb6",
+      "dungeon-kit/dungeon-kit-albedo.jpg": "c881cdf34be67b636ceff4bc11ca0c5b2fc8782a120ba0e67ef433b60f2fd6bc"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/chapel.glb": {
+    "hash": "df24c944bbf266e6dab59de8524ecb842db48bc6f5f97c08deb63827d9f462af",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/cottage_red.glb": {
+    "hash": "3c4e960deff8a9957260602147d341cdb1924b3e79bd4d6b6a23e40e79f2942a",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/cottage_ruined.glb": {
+    "hash": "1ee0bcee2b39d5ff38d6dc3e93904c0f5a6f227f3e51ec81db2396617b895f38",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/cottage_slate.glb": {
+    "hash": "a8077201999820441f298c1b4d41273653fe15dddc9eea5d8b0ba8a561051fb5",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/cottage_thatch.glb": {
+    "hash": "054ae20aed32e639e6c2b186dea8f3745191f4d49c0ba3f957b9c6dd327dcd04",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/guardhouse.glb": {
+    "hash": "33d7c0fbe04ff0dfd76bd8a3f171b8a46a2907529693740a5e52243c9bb19783",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/library_hall.glb": {
+    "hash": "bb7b4c3872fca51e62b38438b67ea7dabc3e2d0f28f5ec19058882ddd0367565",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/buildings/wizard_tower.glb": {
+    "hash": "abcdbeeaa665c365734ef718775e474012bfbb62f20cdb691e5e1673763452d0",
+    "external": {
+      "architecture-housing/housing-emissive.png": "ab68d13a83ceac70f26a61b2b1e1cf1c3574a00cdfdf108511dd00622e2bf634",
+      "architecture-housing/housing-normal.jpg": "bb6bdbe5249364ec6e630b3ba296470c49608284d54c802db180fbce52d1139e",
+      "architecture-housing/housing-albedo.jpg": "b51f9c9f0c9a523d873523a11ef85f21b29936440e7fd5fab799625a07b2d3a1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/props/haven_bank_booth.glb": {
+    "hash": "771d290a49aaa19957c8d333e2bb2f64fcff5ea9072d4f537884d854d9947c3a",
+    "external": {
+      "architecture/architecture-emissive.png": "d831875cb0f3707aa7fcadbae1218352bbad756d59021a655eb604154be49192",
+      "architecture/architecture-normal.jpg": "b9b9a1a6c7461bf444e0fe6f15ad175d9983c0eff27e4d8f804c1e3842879ac0",
+      "architecture/architecture-albedo.jpg": "30df5466f6ca93b557fe241a5fe10976e5a93a308c2006e639742f47c7366dd1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/props/haven_market_stall.glb": {
+    "hash": "7f37b28d667e7f6ed809189c02c288c64ed4753ebe1eebaf04e07850cec2f310",
+    "external": {
+      "architecture/architecture-emissive.png": "d831875cb0f3707aa7fcadbae1218352bbad756d59021a655eb604154be49192",
+      "architecture/architecture-normal.jpg": "b9b9a1a6c7461bf444e0fe6f15ad175d9983c0eff27e4d8f804c1e3842879ac0",
+      "architecture/architecture-albedo.jpg": "30df5466f6ca93b557fe241a5fe10976e5a93a308c2006e639742f47c7366dd1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/props/haven_smithy_forge.glb": {
+    "hash": "6d5d76d691b50d76d61a41498b125c6dcda64719c00af6070c2d1f1a4ff25399",
+    "external": {
+      "architecture/architecture-emissive.png": "d831875cb0f3707aa7fcadbae1218352bbad756d59021a655eb604154be49192",
+      "architecture/architecture-normal.jpg": "b9b9a1a6c7461bf444e0fe6f15ad175d9983c0eff27e4d8f804c1e3842879ac0",
+      "architecture/architecture-albedo.jpg": "30df5466f6ca93b557fe241a5fe10976e5a93a308c2006e639742f47c7366dd1"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/mountains/cliff_wall.glb": {
+    "hash": "4ece70d28c8a3455d6c7142d7a888b0b82822b5e8955b16fc825092e8bfdffa6",
+    "external": {
+      "mountains/mountain_atlas.png": "dd1b907d88cd69b2a0732a20b1b73e65427dd6ae3c74299f1848d850cf07fab7",
+      "mountains/mountain_normal.png": "f70df5d3c65d250dbd33a32c29c3be1944a5d59131513f95dcf5383660ef68bf"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/crypt_tomb.glb": {
+    "hash": "b4b4b0699d66b89a637b84841e42e2c5bdda70f23a08b5c10b04de5e61b9d5dc",
+    "external": {
+      "dungeon-props-kit/dungeon-props-normal.jpg": "42f1556caa5fb4867f9fb1e9b7d113f57d3ec1fcd9c858340a00a734107cdd86",
+      "dungeon-props-kit/dungeon-props-albedo.jpg": "05f83a40796970ee1d429ee2897b9d41efde632bb0d7baa689786030c2ff91ec"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/crystal_cluster.glb": {
+    "hash": "390c5f0082deab1e4a53448c5c94fe60494b4312f8ee2051f9a3e72a324cd50d",
+    "external": {
+      "dungeon-props-kit/dungeon-props-normal.jpg": "42f1556caa5fb4867f9fb1e9b7d113f57d3ec1fcd9c858340a00a734107cdd86",
+      "dungeon-props-kit/dungeon-props-albedo.jpg": "05f83a40796970ee1d429ee2897b9d41efde632bb0d7baa689786030c2ff91ec"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/dungeons/ore_heap.glb": {
+    "hash": "b6b9e2aa7e3c751ebc708e5bb49f579507d336b4cab46f700336eecf27f6c3ef",
+    "external": {
+      "dungeon-props-kit/dungeon-props-normal.jpg": "42f1556caa5fb4867f9fb1e9b7d113f57d3ec1fcd9c858340a00a734107cdd86",
+      "dungeon-props-kit/dungeon-props-albedo.jpg": "05f83a40796970ee1d429ee2897b9d41efde632bb0d7baa689786030c2ff91ec"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "errors": []
+  },
+  "assets/models/nature/tree_oak.glb": {
+    "hash": "ddc0d9cf370eab86e6c88bfa227e162d139b5503da498a468cda08b3f7d5608f",
+    "external": {
+      "nature/nature_atlas.png": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+      "nature/nature_normal.png": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE"
+    ],
+    "errors": []
+  },
+  "assets/models/nature/tree_pine.glb": {
+    "hash": "6ee20b402d6892861e8109933b85c0f7a557ead8310e6c511fddf44afcbef820",
+    "external": {
+      "nature/nature_atlas.png": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+      "nature/nature_normal.png": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40"
+    },
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "URI_GLB",
+      "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_bandit.glb": {
+    "hash": "81384f99a0e1064888dd35c4963496b2ec45c6d6e10cd68dc4ce346483388259",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_dark_knight.glb": {
+    "hash": "14c3659a30ff7f248fb47f6b87a813d67efbd4405bcbdaacbfd288d1959a5b47",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_frost_giant.glb": {
+    "hash": "cbd419bee914885d94bb08a12647db4bb65c10cd54a2812f7a56ee702b86ce9c",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_goblin.glb": {
+    "hash": "54807f2e3442faf283d15a40c5e023eaa58f61042a1b2f1932515c9c68978bf7",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_skeleton.glb": {
+    "hash": "a9bd20075387c4f5b966f9b1e0712dac70256dda96a2fba6f4ad5c547af8dd73",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_troll.glb": {
+    "hash": "84cded09fb36ab58d1106af790c228c696d70d4ccb8df7c747b61323aa5e9c39",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_wolf.glb": {
+    "hash": "dbf7cb9d66c0d7919822bfcfc1c580488e57f7c3b8562e7d3e85db50fd1b6586",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  },
+  "assets/models/enemies/mob_wraith.glb": {
+    "hash": "efc71d3c9692af68ab3080b61f8529e6d61f35a8136fd7ea3b43ebb52b7adcf1",
+    "external": {},
+    "numErrors": 0,
+    "numWarnings": 1,
+    "codes": [
+      "NODE_SKINNED_MESH_NON_ROOT"
+    ],
+    "errors": []
+  }
+}

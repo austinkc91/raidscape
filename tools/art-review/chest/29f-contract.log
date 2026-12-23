@@ -1,0 +1,48 @@
+PASS exists assets/models/props/chest.glb
+PASS bytes assets/models/props/chest.glb | 166012 == 166012
+PASS sha256 assets/models/props/chest.glb | c8a73a2a103b93a1
+PASS exists assets/models/props/chest_lid.glb
+PASS bytes assets/models/props/chest_lid.glb | 87048 == 87048
+PASS sha256 assets/models/props/chest_lid.glb | e931b88a35aa16e2
+PASS exists assets/models/props/rs_chest_atlas.jpg
+PASS bytes assets/models/props/rs_chest_atlas.jpg | 80104 == 80104
+PASS sha256 assets/models/props/rs_chest_atlas.jpg | 77f1af5a79975b79
+PASS exists assets/models/props/rs_chest_mr.jpg
+PASS bytes assets/models/props/rs_chest_mr.jpg | 790 == 790
+PASS sha256 assets/models/props/rs_chest_mr.jpg | f1f635d5ab3d2412
+PASS node name base | RS_chest
+PASS identity node transform base
+PASS single mesh/material base
+PASS no embedded animation base
+PASS triangles base | 2108 == 2108
+PASS shared atlas URIs base | props/rs_chest_atlas.jpg props/rs_chest_mr.jpg
+PASS atlas resolves props/rs_chest_atlas.jpg
+PASS atlas resolves props/rs_chest_mr.jpg
+PASS bounds inside original envelope base | [-35.5,0.5,-28.09]..[35.5,46.5,30.27]
+PASS base grounded at y>=0 | ymin 0.50
+PASS runtime-check bounds agree base
+PASS node name lid | RS_chest_lid
+PASS identity node transform lid
+PASS single mesh/material lid
+PASS no embedded animation lid
+PASS triangles lid | 1312 == 1312
+PASS shared atlas URIs lid | props/rs_chest_atlas.jpg props/rs_chest_mr.jpg
+PASS atlas resolves props/rs_chest_atlas.jpg
+PASS atlas resolves props/rs_chest_mr.jpg
+PASS bounds inside original envelope lid | [-33.5,-2.95,-2.5]..[33.5,22,50.05]
+PASS lid hinge/pivot at origin | z -2.50..50.05 ymin -2.95
+PASS original lid same hinge convention
+PASS runtime-check bounds agree lid
+PASS atlas 768x768 | 768x768
+PASS mr map 64x64 | 64x64
+PASS legacy prop textures retained
+PASS unaffected sibling chest_chain.glb
+PASS unaffected sibling chest_iron.glb
+PASS unaffected sibling chest_legendary.glb
+PASS unaffected sibling props_atlas.png
+PASS unaffected sibling props_normal.png
+PASS unaffected sibling ruin_arch.glb
+PASS tamper detection: 1-byte atlas flip rejected
+PASS stale original rejected vs manifest
+PASS triangle-count assertion is strict
+RESULT PASS passes=47 fails=0

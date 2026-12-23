@@ -1,0 +1,786 @@
+{
+  "worldTerrainTriangles": 53600,
+  "maxHeight": 529.3483276367188,
+  "minHeight": -31.963563919067383,
+  "zoomRange": [
+    0.7,
+    1.85
+  ],
+  "size": [
+    844,
+    390
+  ],
+  "source": "after/terrain.json",
+  "results": {
+    "buildings/cottage_ruined": [
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 8,
+          "intervalExclusions": 53592,
+          "lpExclusions": 8,
+          "possible": false
+        },
+        "index": 0,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 44,
+          "intervalExclusions": 53556,
+          "lpExclusions": 1,
+          "possible": true,
+          "exampleTarget": [
+            2034.7471713056639,
+            117.55869267363467,
+            8765.252828694336
+          ],
+          "exampleZoom": 0.7
+        },
+        "after": {
+          "survivingTriangles": 38,
+          "intervalExclusions": 53562,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            2010.8325921494668,
+            145.00896112966183,
+            8789.167407850533
+          ],
+          "exampleZoom": 0.7
+        },
+        "index": 1,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 37,
+          "intervalExclusions": 53563,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            2010.8325921494668,
+            145.00896112966183,
+            8789.167407850533
+          ],
+          "exampleZoom": 0.7
+        }
+      }
+    ],
+    "buildings/cottage_thatch": [
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 0,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 1,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 2,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 3,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 4,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ],
+    "buildings/cottage_red": [
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 0,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 1,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 2,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 3,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ],
+    "buildings/cottage_slate": [
+      {
+        "before": {
+          "survivingTriangles": 45,
+          "intervalExclusions": 53555,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            19571.50288164541,
+            197.89350580118074,
+            6166.9341920771085
+          ],
+          "exampleZoom": 0.7
+        },
+        "after": {
+          "survivingTriangles": 37,
+          "intervalExclusions": 53563,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            19580.802405211507,
+            215.26889479879273,
+            6164.732573611445
+          ],
+          "exampleZoom": 0.7
+        },
+        "index": 0,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 37,
+          "intervalExclusions": 53563,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            19580.116584082825,
+            215.54973267342794,
+            6165.531103285722
+          ],
+          "exampleZoom": 0.7
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 37,
+          "intervalExclusions": 53563,
+          "lpExclusions": 37,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 1,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 2,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 3,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 4,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 5,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 6,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 22,
+          "intervalExclusions": 53578,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            18360.0,
+            470.93121337890625,
+            2640.0
+          ],
+          "exampleZoom": 0.7
+        },
+        "after": {
+          "survivingTriangles": 22,
+          "intervalExclusions": 53578,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            18360.0,
+            470.93121337890625,
+            2640.0
+          ],
+          "exampleZoom": 0.7
+        },
+        "index": 7,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 22,
+          "intervalExclusions": 53578,
+          "lpExclusions": 0,
+          "possible": true,
+          "exampleTarget": [
+            18360.0,
+            470.93121337890625,
+            2640.0
+          ],
+          "exampleZoom": 0.7
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 22,
+          "intervalExclusions": 53578,
+          "lpExclusions": 22,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 8,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "bothDoorSide": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ],
+    "buildings/library_hall": [
+      {
+        "before": {
+          "survivingTriangles": 8,
+          "intervalExclusions": 53592,
+          "lpExclusions": 8,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 0,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ],
+    "buildings/chapel": [
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 0,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ],
+    "buildings/guardhouse": [
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 0,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 1,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 2,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 3,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      },
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 4,
+        "selected": false,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ],
+    "buildings/wizard_tower": [
+      {
+        "before": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "after": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        },
+        "index": 0,
+        "selected": true,
+        "both": {
+          "survivingTriangles": 0,
+          "intervalExclusions": 53600,
+          "lpExclusions": 0,
+          "possible": false
+        }
+      }
+    ]
+  }
+}

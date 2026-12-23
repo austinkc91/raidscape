@@ -3,8 +3,22 @@ const {chromium}=require('playwright')
 const root=path.resolve(process.argv[2]), output=path.resolve(process.argv[3])
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex')
 const sw=fs.readFileSync(root+'/sw.js','utf8'),version=sw.match(/CACHE_VERSION = '(v\d+(?:-rehearsal)?)'/)[1]
-const entries=Array.from(sw.split('const PRECACHE = [')[1].split('];')[0].matchAll(/'([^']+)'/g),m=>m[1])
+function readWorker(src){
+ const update=src.match(/const UPDATE_SRC = '([^']+)'/)[1]
+ const entries=src.split('const PRECACHE = [')[1].split('];')[0].split('\n')
+  .map(line=>line.replace(/\/\/.*$/,'').trim()).filter(Boolean)
+  .map(line=>{
+    if(/^UPDATE_SRC,?$/.test(line))return update
+    const lit=line.match(/^'([^']+)',?$/)
+    assert(lit,'Unparsed precache line '+line)
+    return lit[1]
+  })
+ assert(entries.includes(update))
+ return entries
+}
+const entries=readWorker(sw)
 const boot=Array.from(fs.readFileSync(root+'/index.html','utf8').matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g),m=>m[1])
+boot.push(sw.match(/const UPDATE_SRC = '([^']+)'/)[1])
 for(const p of boot)assert(entries.includes(p),'Missing boot resource '+p)
 const bytes=Object.fromEntries(entries.map(p=>[p,digest(fs.readFileSync(path.join(root,p)))]))
 const server=http.createServer((req,res)=>{

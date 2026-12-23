@@ -1,0 +1,230 @@
+[
+  {
+    "name": "cave-north",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 133254,
+    "before": {
+      "frame": 2,
+      "calls": 88,
+      "triangles": 543167,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 2,
+      "calls": 88,
+      "triangles": 496163,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "cave-door",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 52870,
+    "before": {
+      "frame": 4,
+      "calls": 90,
+      "triangles": 548791,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 4,
+      "calls": 90,
+      "triangles": 500155,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "cave-ghost",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 297949,
+    "before": {
+      "frame": 6,
+      "calls": 90,
+      "triangles": 575819,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 6,
+      "calls": 90,
+      "triangles": 525551,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "cave-restore",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 33052,
+    "before": {
+      "frame": 8,
+      "calls": 91,
+      "triangles": 582375,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 8,
+      "calls": 91,
+      "triangles": 533739,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "crypt-north",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 141901,
+    "before": {
+      "frame": 10,
+      "calls": 89,
+      "triangles": 498833,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 10,
+      "calls": 89,
+      "triangles": 472457,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "crypt-door",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 50971,
+    "before": {
+      "frame": 12,
+      "calls": 91,
+      "triangles": 503253,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 12,
+      "calls": 91,
+      "triangles": 474705,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "crypt-ghost",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 309479,
+    "before": {
+      "frame": 14,
+      "calls": 92,
+      "triangles": 522301,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 14,
+      "calls": 92,
+      "triangles": 491581,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "crypt-restore",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 31179,
+    "before": {
+      "frame": 16,
+      "calls": 92,
+      "triangles": 522981,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 16,
+      "calls": 92,
+      "triangles": 494433,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "mine-north",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 136337,
+    "before": {
+      "frame": 18,
+      "calls": 89,
+      "triangles": 502235,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 18,
+      "calls": 89,
+      "triangles": 477675,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "mine-door",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 50083,
+    "before": {
+      "frame": 20,
+      "calls": 91,
+      "triangles": 506583,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 20,
+      "calls": 91,
+      "triangles": 480483,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "mine-ghost",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 290065,
+    "before": {
+      "frame": 22,
+      "calls": 92,
+      "triangles": 532299,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 22,
+      "calls": 92,
+      "triangles": 504659,
+      "points": 0,
+      "lines": 0
+    }
+  },
+  {
+    "name": "mine-restore",
+    "metadata_matching": true,
+    "changed_pixels_gt3": 29969,
+    "before": {
+      "frame": 24,
+      "calls": 92,
+      "triangles": 532691,
+      "points": 0,
+      "lines": 0
+    },
+    "after": {
+      "frame": 24,
+      "calls": 92,
+      "triangles": 506591,
+      "points": 0,
+      "lines": 0
+    }
+  }
+]
