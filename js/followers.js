@@ -451,11 +451,33 @@
     if (!def || !e.unlocked) return { ok: false, msg: 'Unlock first' };
     if ((e[slot] || 0) >= MAX_UPGRADE) return { ok: false, msg: 'Max tier reached' };
     const cost = upgradeCost(id, slot);
-    if (!spendCoins(cost)) return { ok: false, msg: 'Need ' + cost + ' gp' };
+    const S = RS.Save;
+    if (!S || !S.txBegin || !S.txCommit || !S.txAbort) {
+      // Defensive legacy path for hosts without transaction support; the
+      // shipped build always has Save tx, so this never runs there.
+      if (!spendCoins(cost)) return { ok: false, msg: 'Need ' + cost + ' gp' };
+      e[slot] = (e[slot] || 0) + 1;
+      if (S && S.save) S.save();
+      if (RS.Audio && RS.Audio.craft) RS.Audio.craft();
+      return { ok: true, msg: def.name + ' upgraded (+' + e[slot] + ')' };
+    }
+    // Paid upgrade is a durable transaction: the coin debit and the roster
+    // tier bump become observable only when the storage write succeeds. On a
+    // failed commit the exact pre-upgrade profile is restored, so a retry
+    // charges the quoted cost once and never buys a tier on a lost save.
+    if (getCoins() < cost) return { ok: false, msg: 'Need ' + cost + ' gp' };
+    S.txBegin();
+    if (!spendCoins(cost)) {
+      S.txAbort();
+      return { ok: false, msg: 'Need ' + cost + ' gp' };
+    }
     e[slot] = (e[slot] || 0) + 1;
-    if (RS.Save && RS.Save.save) RS.Save.save();
-    if (RS.Audio && RS.Audio.craft) RS.Audio.craft();
-    return { ok: true, msg: def.name + ' upgraded (+' + e[slot] + ')' };
+    if (S.txCommit()) {
+      if (RS.Audio && RS.Audio.craft) RS.Audio.craft();
+      return { ok: true, msg: def.name + ' upgraded (+' + e[slot] + ')' };
+    }
+    S.txAbort();
+    return { ok: false, msg: 'Save failed — no coins spent' };
   }
 
   function setStance(stance, silent) {
