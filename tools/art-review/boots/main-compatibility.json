@@ -1,0 +1,22 @@
+{
+  "main": "854cd9643fb85fd8237c0bda98af7a2fe710477c",
+  "hero": "9c5660bf893c939c166302b419e086038672f53c",
+  "mergeTree": "f0196cfdf92a7edc95e7f8e6fd269c4402033584",
+  "artDelta": [
+    "assets/models/hero/PROVENANCE.md",
+    "assets/models/hero/adventurer.glb",
+    "assets/models/hero/manifest.json",
+    "js/scene3d.js",
+    "sw.js"
+  ],
+  "unchangedSince246": {
+    "js/collection.js": "b2a1c549b514223057c00fa0dd8f3919239f3933",
+    "js/discovery.js": "f0451bfd520c0ef117d0ac9f6011d918cdd68674",
+    "js/enchanting.js": "6a38b17bcc3628c7fb9bb4f0969bbe18b682751f",
+    "js/quests.js": "773b2a3da6ac6aa44ebf43cd99980205036547be",
+    "js/save.js": "7e5123b3dcc6c77f024c30040183f8167d464fad",
+    "js/skills.js": "4923934e568804d436a4baa566ad804f4915a737",
+    "js/spawnunlocks.js": "438f1087e228fde666a69efeaa59747f69dfa17f",
+    "js/worldlife.js": "fcdd113b27e894c8d51654b8d1200e29d7e7263b"
+  }
+}

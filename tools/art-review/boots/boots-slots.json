@@ -1,0 +1,1100 @@
+{
+  "base": {
+    "renderer": "1c407b8c728ebf24b8dfb872da64a8ac4bfe711dc9032c9645bbab76f25af85e",
+    "glb": "7e84174ebbf20282b262370f3a6beca1977765ef8c5b3029618654f0af92c31e",
+    "colors": {
+      "body": "#4da3ff",
+      "legs": "#b8773f",
+      "gloves": "#8f7dff",
+      "boots": "#8f7dff",
+      "head": "#b98a5a"
+    },
+    "slots": {
+      "HeroBody": [
+        [
+          "Cloth",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Skin",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Eye",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Glow",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Hair",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Leather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ClothDark",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Brass",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Gold",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Cloak",
+          "2c7d55",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "CloakTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "PendantGem",
+          "9ae8fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearArmor": [
+        [
+          "Armor",
+          "4da3fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorAccent",
+          "82bffe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorGem",
+          "c07bfe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearBootsRobe": [
+        [
+          "BootsRobe",
+          "8f7dfe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "BootsRobeAccent",
+          "a89afe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearGlovesRobe": [
+        [
+          "GlovesRobe",
+          "8f7dfe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "GlovesRobeAccent",
+          "a89afe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearHelmCoif": [
+        [
+          "CoifLeather",
+          "b98a5a",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "CoifLeatherAccent",
+          "856341",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Brass",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "LegsPlate",
+          "b8773f",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "DarkLeather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ]
+    },
+    "alt": {
+      "HeroBody": [
+        [
+          "Cloth",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Skin",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Eye",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Glow",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Hair",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Leather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ClothDark",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Brass",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Gold",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Cloak",
+          "2c7d55",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "CloakTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "PendantGem",
+          "9ae8fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearArmor": [
+        [
+          "Armor",
+          "b8773f",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorAccent",
+          "cda079",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorGem",
+          "9fb0c2",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearBoots": [
+        [
+          "BootsPlate",
+          "4da3fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "DarkLeather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearGloves": [
+        [
+          "GlovesPlate",
+          "4da3fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearHelm": [
+        [
+          "HelmMetal",
+          "4da3fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorGem",
+          "9fb0c2",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "LegsPlate",
+          "4da3fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "DarkLeather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ]
+    },
+    "empty": {
+      "HeroBody": [
+        [
+          "Cloth",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Skin",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Eye",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Glow",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Hair",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Leather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ClothDark",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Brass",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Gold",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Cloak",
+          "2c7d55",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "CloakTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "PendantGem",
+          "9ae8fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroHair": [
+        [
+          "Hair",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ]
+    },
+    "partial": {
+      "HeroBody": [
+        [
+          "Cloth",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Skin",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Eye",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Glow",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Hair",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Leather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ClothDark",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Brass",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Gold",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "Cloak",
+          "2c7d55",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "CloakTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "PendantGem",
+          "9ae8fe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearBootsRobe": [
+        [
+          "BootsRobe",
+          "8f7dfe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "BootsRobeAccent",
+          "a89afe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "LegsPlate",
+          "b8773f",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "ArmorTrim",
+          "e8c86e",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ],
+        [
+          "DarkLeather",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ],
+      "HeroHair": [
+        [
+          "Hair",
+          "fefefe",
+          "c37ddf8e-9a29-4c83-88b4-4e139ead2aca"
+        ]
+      ]
+    },
+    "cycles": 12,
+    "mismatch": 0,
+    "stable": true,
+    "isolated": true,
+    "materials": 56,
+    "roleCount": 6,
+    "sharedPlateMap": true,
+    "mounts": [
+      "hand_R",
+      "hand_L",
+      "forearm_L",
+      "chest"
+    ]
+  },
+  "old": {
+    "renderer": "ff653574272032be53c9455b0c68d7d54cfae0b809e90a22aa1e6b4af9eece0a",
+    "glb": "3da49355deef1568c6191c6a7cd467282bff9dcb934ab6262627893ae724e121",
+    "colors": {
+      "body": "#4da3ff",
+      "legs": "#b8773f",
+      "gloves": "#8f7dff",
+      "boots": "#8f7dff",
+      "head": "#b98a5a"
+    },
+    "slots": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "aa3fcc9b-6e74-4403-b5e9-a47aebe5923f"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroGearArmor": [
+        [
+          "Armor",
+          "4da3fe",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroGearBootsRobe": [
+        [
+          "RobeBody",
+          "4da3fe",
+          "a03019a9-5663-466b-8d74-2633f9d15dfc"
+        ]
+      ],
+      "HeroGearGlovesRobe": [
+        [
+          "RobeBody",
+          "4da3fe",
+          "a03019a9-5663-466b-8d74-2633f9d15dfc"
+        ]
+      ],
+      "HeroGearHelmCoif": [
+        [
+          "CapeCloth",
+          "b63f4f",
+          "8cb9a11f-dd4c-4d95-966c-353352953c0d"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "Armor",
+          "4da3fe",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ]
+    },
+    "alt": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "aa3fcc9b-6e74-4403-b5e9-a47aebe5923f"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroGearArmor": [
+        [
+          "Armor",
+          "b8773f",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroGearBoots": [
+        [
+          "Armor",
+          "b8773f",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroGearGloves": [
+        [
+          "Armor",
+          "b8773f",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroGearHelm": [
+        [
+          "HelmMetal",
+          "4da3fe",
+          "7beb35f7-4243-41d6-aa57-529db66198e0"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "Armor",
+          "b8773f",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ]
+    },
+    "empty": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "aa3fcc9b-6e74-4403-b5e9-a47aebe5923f"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroHair": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "aa3fcc9b-6e74-4403-b5e9-a47aebe5923f"
+        ]
+      ],
+      "HeroNeutralArmor": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralTunicSkirt": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ],
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralGloves": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralBoots": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ]
+    },
+    "partial": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "aa3fcc9b-6e74-4403-b5e9-a47aebe5923f"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroGearBootsRobe": [
+        [
+          "RobeBody",
+          "6f8fbe",
+          "a03019a9-5663-466b-8d74-2633f9d15dfc"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "Armor",
+          "6f8fbe",
+          "c7766a62-28b3-4ad6-b0b4-ccdfa8e8fa2d"
+        ]
+      ],
+      "HeroHair": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "aa3fcc9b-6e74-4403-b5e9-a47aebe5923f"
+        ]
+      ],
+      "HeroNeutralArmor": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralTunicSkirt": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ],
+      "HeroNeutralGloves": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "b39f41d1-d98d-4c5c-861b-2479901c3c0e"
+        ]
+      ]
+    },
+    "cycles": 12,
+    "mismatch": 0,
+    "stable": true,
+    "isolated": true,
+    "materials": 27,
+    "roleCount": 2,
+    "sharedPlateMap": false,
+    "mounts": [
+      "hand_R",
+      "hand_L",
+      "forearm_L",
+      "chest"
+    ]
+  },
+  "next": {
+    "renderer": "6ea3d54377089d4fa4781142bd5349bb1da9ce5d7e34d53cf431bd0332342442",
+    "glb": "35a3053e43fdb5d62b5384c8cf194476f2215bb22bdab8e427b180a0ee268ae0",
+    "colors": {
+      "body": "#4da3ff",
+      "legs": "#b8773f",
+      "gloves": "#8f7dff",
+      "boots": "#8f7dff",
+      "head": "#b98a5a"
+    },
+    "slots": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "0f369ff6-c902-4231-909b-663366ca0317"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroGearArmor": [
+        [
+          "Armor",
+          "4da3fe",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroGearBootsRobe": [
+        [
+          "BootsRobe",
+          "8f7dfe",
+          "74383c7b-ab04-462b-b80a-2fec6586d742"
+        ]
+      ],
+      "HeroGearGlovesRobe": [
+        [
+          "GlovesRobe",
+          "8f7dfe",
+          "74383c7b-ab04-462b-b80a-2fec6586d742"
+        ]
+      ],
+      "HeroGearHelmCoif": [
+        [
+          "CoifLeather",
+          "b98a5a",
+          "130dcfeb-7c1d-4ab5-9279-7a33bfb64f38"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "LegsPlate",
+          "b8773f",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ]
+    },
+    "alt": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "0f369ff6-c902-4231-909b-663366ca0317"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroGearArmor": [
+        [
+          "Armor",
+          "b8773f",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroGearBoots": [
+        [
+          "BootsPlate",
+          "4da3fe",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroGearGloves": [
+        [
+          "GlovesPlate",
+          "4da3fe",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroGearHelm": [
+        [
+          "HelmMetal",
+          "4da3fe",
+          "9069f933-5aca-4ca4-aec0-b5370f7c11e5"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "LegsPlate",
+          "4da3fe",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ]
+    },
+    "empty": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "0f369ff6-c902-4231-909b-663366ca0317"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroHair": [
+        [
+          "HeroLicensedHair",
+          "fefefe",
+          "0f369ff6-c902-4231-909b-663366ca0317"
+        ]
+      ],
+      "HeroNeutralArmor": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralTunicSkirt": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ],
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralGloves": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralBoots": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ]
+    },
+    "partial": {
+      "HeroBody": [
+        [
+          "HeroLicensedSkin",
+          "fefefe",
+          "0f369ff6-c902-4231-909b-663366ca0317"
+        ],
+        [
+          "HeroLicensedNeck",
+          "c68d6c",
+          null
+        ]
+      ],
+      "HeroGearBootsRobe": [
+        [
+          "BootsRobe",
+          "8f7dfe",
+          "74383c7b-ab04-462b-b80a-2fec6586d742"
+        ]
+      ],
+      "HeroGearLegs": [
+        [
+          "LegsPlate",
+          "b8773f",
+          "8d34061e-f539-4225-8c62-d4ee70e047ca"
+        ]
+      ],
+      "HeroHair": [
+        [
+          "HeroLicensedHair",
+          "fefefe",
+          "0f369ff6-c902-4231-909b-663366ca0317"
+        ]
+      ],
+      "HeroNeutralArmor": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralTunicSkirt": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs_1": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralLegs_2": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ],
+      "HeroNeutralGloves": [
+        [
+          "HeroNeutralGarment",
+          "fefefe",
+          "7a496046-af52-473a-8a16-6eaf4d99b7bc"
+        ]
+      ]
+    },
+    "cycles": 12,
+    "mismatch": 0,
+    "stable": true,
+    "isolated": true,
+    "materials": 40,
+    "roleCount": 7,
+    "sharedPlateMap": true,
+    "mounts": [
+      "hand_R",
+      "hand_L",
+      "forearm_L",
+      "chest"
+    ]
+  }
+}

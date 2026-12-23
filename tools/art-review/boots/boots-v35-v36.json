@@ -9,16 +9,6 @@
       "cached": true,
       "hash": "5c98053ef584143027145f6fe972deae3aedd4ea2ce38b928eaaf11157c0115b"
     },
-    "index.html": {
-      "status": 200,
-      "cached": true,
-      "hash": "6df0dfedc05a89b36c7ea48a30a0c50e5f5886204c31346ac57740611934bd58"
-    },
-    "icons/icon-180.png": {
-      "status": 200,
-      "cached": true,
-      "hash": "02c5efebd0a2e6227d3e61e7eb661b76c9f89a2840b69eb3a1790e6827c1c1a8"
-    },
     "css/style.css": {
       "status": 200,
       "cached": true,
@@ -28,6 +18,16 @@
       "status": 200,
       "cached": true,
       "hash": "34a9738e32fa0fbdf96674050b4db6c58a6e3dbebff5d9cc046f6e79a6a6d181"
+    },
+    "index.html": {
+      "status": 200,
+      "cached": true,
+      "hash": "6df0dfedc05a89b36c7ea48a30a0c50e5f5886204c31346ac57740611934bd58"
+    },
+    "icons/icon-180.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "02c5efebd0a2e6227d3e61e7eb661b76c9f89a2840b69eb3a1790e6827c1c1a8"
     },
     "icons/icon-192.png": {
       "status": 200,
@@ -464,35 +464,35 @@
       "cached": true,
       "hash": "f01e165af746daadf6482504ee6cf2c3352af97f53f033eb5ef76eddb472a80c"
     },
-    "assets/models/buildings/library_hall.glb": {
-      "status": 200,
-      "cached": true,
-      "hash": "eea2517ae15f1d2d5056500fb3d80056bd3f59d17f1646788ec23dbebaec055f"
-    },
     "assets/models/buildings/sawmill.glb": {
       "status": 200,
       "cached": true,
       "hash": "361a1971937ca28d39aac3048a7fa0721ef5a3105ffb7c3e3f3f32ee3cd2c997"
-    },
-    "assets/models/buildings/stables.glb": {
-      "status": 200,
-      "cached": true,
-      "hash": "1471a50fbb6ebf9e09b4e85df26a690cea54de58ec6805086855ae9b1c8b2fe2"
     },
     "assets/models/buildings/stilt_hut.glb": {
       "status": 200,
       "cached": true,
       "hash": "37719ff2ee2d47f30001b4e6ae523ad61e6d29c2c55d855a285c9647bd9d8f8d"
     },
-    "assets/models/buildings/minehead.glb": {
+    "assets/models/buildings/stables.glb": {
       "status": 200,
       "cached": true,
-      "hash": "ccf4360852d5c54b035c2d29aa506ff1fe1e72d5dee87a2eaea4e2e7e51360d6"
+      "hash": "1471a50fbb6ebf9e09b4e85df26a690cea54de58ec6805086855ae9b1c8b2fe2"
+    },
+    "assets/models/buildings/library_hall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "eea2517ae15f1d2d5056500fb3d80056bd3f59d17f1646788ec23dbebaec055f"
     },
     "assets/models/buildings/drying_rack.glb": {
       "status": 200,
       "cached": true,
       "hash": "94d64356697260e3b2d0caa7c5e3ff645a26a0d8b8a6be831c658c9692af8e0a"
+    },
+    "assets/models/buildings/minehead.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "ccf4360852d5c54b035c2d29aa506ff1fe1e72d5dee87a2eaea4e2e7e51360d6"
     },
     "assets/models/buildings/smelter.glb": {
       "status": 200,
@@ -669,11 +669,6 @@
       "cached": true,
       "hash": "50fbe09ba71d835a0a0ac54e9f0efecd133571f1442d4f8e86d6cc4a3cc0f6fb"
     },
-    "assets/models/props/haven_market_stall.glb": {
-      "status": 200,
-      "cached": true,
-      "hash": "9600f6976895c484471f933f815a2e7f33f186c50d8a8b495b300345601fde96"
-    },
     "assets/models/props/haven_smithy_forge.glb": {
       "status": 200,
       "cached": true,
@@ -683,6 +678,11 @@
       "status": 200,
       "cached": true,
       "hash": "5099e03eacd3f3a163839c500ec0e4537f651f4080f97b5e1c85e9b3d3947116"
+    },
+    "assets/models/props/haven_market_stall.glb": {
+      "status": 200,
+      "cached": true,
+      "hash": "9600f6976895c484471f933f815a2e7f33f186c50d8a8b495b300345601fde96"
     },
     "assets/models/props/haven_quest_board.glb": {
       "status": 200,
@@ -869,6 +869,11 @@
       "cached": true,
       "hash": "3ab06f82fc3e7facfec2b541797666ced79d2765334f401ed3a31e97ba485613"
     },
+    "assets/models/enemies/enemy_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "d247e7acd5d5c0c9b5506757c5519c20e77e4f976e2369109460584b8d7ffc8a"
+    },
     "assets/models/enemies/zombie.glb": {
       "status": 200,
       "cached": true,
@@ -878,11 +883,6 @@
       "status": 200,
       "cached": true,
       "hash": "b36106a06306a6ae6b9e6ad27de9c58ab94b7fd3b8a91592d61ca6e3d5fcaacf"
-    },
-    "assets/models/enemies/enemy_normal.png": {
-      "status": 200,
-      "cached": true,
-      "hash": "d247e7acd5d5c0c9b5506757c5519c20e77e4f976e2369109460584b8d7ffc8a"
     },
     "assets/models/enemies/spider.glb": {
       "status": 200,
@@ -1509,11 +1509,6 @@
       "cached": true,
       "hash": "eae41d556784a4d69f55f94b80d876ef1c89149d34d9f414a350f4e1dc6b1ebd"
     },
-    "assets/models/mountains/mountain_normal.png": {
-      "status": 200,
-      "cached": true,
-      "hash": "5727754ef1b3ec6968f4b3767a17842c966085fd06e834ac58baf4453eb93f3b"
-    },
     "assets/models/mountains/manifest.json": {
       "status": 200,
       "cached": true,
@@ -1523,6 +1518,11 @@
       "status": 200,
       "cached": true,
       "hash": "bdf1a7993021529cd3e166809d150e8cad0c74ca0f9c3563b5e515bd4c3e85fb"
+    },
+    "assets/models/mountains/mountain_normal.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "5727754ef1b3ec6968f4b3767a17842c966085fd06e834ac58baf4453eb93f3b"
     },
     "assets/models/mountains/mountain_ridge_snow.glb": {
       "status": 200,
@@ -1774,11 +1774,6 @@
       "cached": true,
       "hash": "ef6e905608a9caf4e80fc2e0bf94ece45d1d0325f707c865c3074dc3ffe517a4"
     },
-    "assets/models/icons/icon_atlas.png": {
-      "status": 200,
-      "cached": true,
-      "hash": "38ed72dd00abc40719970873e5a3a6ac2c9d9be1c7c5a8456f9de5cc6f0c2385"
-    },
     "assets/models/icons/manifest.json": {
       "status": 200,
       "cached": true,
@@ -1798,6 +1793,11 @@
       "status": 200,
       "cached": true,
       "hash": "2c57bd28e018ad8c8f72bf86448fb6585ea3000f9c5a3103260c47e6677e485d"
+    },
+    "assets/models/icons/icon_atlas.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "38ed72dd00abc40719970873e5a3a6ac2c9d9be1c7c5a8456f9de5cc6f0c2385"
     },
     "js/data.js": {
       "status": 200,
@@ -1829,11 +1829,6 @@
       "cached": true,
       "hash": "54a24bc253cc7636a13579459a4554a4089a941f8fb4e7483dd4bcec7aa1ee3b"
     },
-    "js/save.js": {
-      "status": 200,
-      "cached": true,
-      "hash": "053e85cfe5610fbfea2160e8ae8c8a4ffc90bdf60130fc09cd742ef2bb53216e"
-    },
     "js/quests.js": {
       "status": 200,
       "cached": true,
@@ -1843,6 +1838,11 @@
       "status": 200,
       "cached": true,
       "hash": "16e9eb41a2f2f882dcda83b3543ca1bc9e21ef6c70157ae774cc9db2d15705c4"
+    },
+    "js/save.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "053e85cfe5610fbfea2160e8ae8c8a4ffc90bdf60130fc09cd742ef2bb53216e"
     },
     "js/crafting.js": {
       "status": 200,
@@ -1884,15 +1884,15 @@
       "cached": true,
       "hash": "6a3b9d8f2a74db8897e892d45ef8c84d99651a0ed5d9b8db317370e67ccf95b1"
     },
-    "js/world_pois.js": {
-      "status": 200,
-      "cached": true,
-      "hash": "a8571d482e60a785d792e35a2cad1dd7fa42fbfde8caaa203277ea8d055cff10"
-    },
     "js/world_risk_layout.js": {
       "status": 200,
       "cached": true,
       "hash": "7c34a94beafa22c91e91e53721c5f50261a8b4677d4f0c06591dea3e24e5f2ef"
+    },
+    "js/world_pois.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "a8571d482e60a785d792e35a2cad1dd7fa42fbfde8caaa203277ea8d055cff10"
     },
     "js/world_villages.js": {
       "status": 200,
@@ -1914,15 +1914,15 @@
       "cached": true,
       "hash": "53bb349949a77a26c9c3aa07940eec31be6ee874d58d455403fb0d19788724ce"
     },
-    "js/world_cities.js": {
-      "status": 200,
-      "cached": true,
-      "hash": "a31ce49e0367e7ff2a1bbc8e0926ed7585757271364924cbd8616eb5afaccdce"
-    },
     "js/world.js": {
       "status": 200,
       "cached": true,
       "hash": "8baec2d5155c12cf1c654e673e3b3fb1564fa067de40b86b3bd7cd1361939a5e"
+    },
+    "js/world_cities.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "a31ce49e0367e7ff2a1bbc8e0926ed7585757271364924cbd8616eb5afaccdce"
     },
     "js/world_continent_data.js": {
       "status": 200,
@@ -2118,6 +2118,11 @@
       "status": 200,
       "cached": true,
       "hash": "9f4b35cd0c6cb6a76223c832044cd2523e2a2f600acddea85afde4d7c733db80"
+    },
+    "js/pwa-update.js": {
+      "status": 200,
+      "cached": true,
+      "hash": "e048f14af82b9444d16464b020987111f94a50d717a01c0f93fb2c5d39e09d06"
     },
     "assets/art/anims/fx-fireball-impact.png": {
       "status": 200,
@@ -2499,11 +2504,6 @@
       "cached": true,
       "hash": "32e71cb7b74be47fabebd35ee99b39099923dc072904e8a3e6e8558e0c846874"
     },
-    "assets/art/props/decals/decal-grass-tuft-06.png": {
-      "status": 200,
-      "cached": true,
-      "hash": "e56184f2f578e98af9afacd5c2422b11fbe5ed7e5841ec5b2d61bdb68f994f59"
-    },
     "assets/art/props/decals/decal-grass-tuft-07.png": {
       "status": 200,
       "cached": true,
@@ -2518,6 +2518,11 @@
       "status": 200,
       "cached": true,
       "hash": "7dcc7c9db314d552781fa9276195b01851b12aeda6ea5a52a84caf56f477e54b"
+    },
+    "assets/art/props/decals/decal-grass-tuft-06.png": {
+      "status": 200,
+      "cached": true,
+      "hash": "e56184f2f578e98af9afacd5c2422b11fbe5ed7e5841ec5b2d61bdb68f994f59"
     },
     "assets/art/props/decals/decal-grass-tuft-10.png": {
       "status": 200,
@@ -2669,12 +2674,6 @@
       ]
     },
     {
-      "state": "activating",
-      "caches": [
-        "raidscape-v36"
-      ]
-    },
-    {
       "state": "activated",
       "caches": [
         "raidscape-v36"
@@ -2685,7 +2684,7 @@
     "keys": [
       "raidscape-v35"
     ],
-    "count": 528,
+    "count": 529,
     "hero": "7e84174ebbf20282b262370f3a6beca1977765ef8c5b3029618654f0af92c31e"
   },
   "workerHashes": [
@@ -2767,6 +2766,29 @@
     "js/raidevents.js",
     "js/front.js",
     "js/lootvis.js",
-    "js/main.js"
-  ]
+    "js/main.js",
+    "js/pwa-update.js"
+  ],
+  "offlineRaid": {
+    "updateChecker": true,
+    "offline": true,
+    "caches": [
+      "raidscape-v36"
+    ],
+    "hero": "ready",
+    "rig": true,
+    "screen": "raid",
+    "hash": "35a3053e43fdb5d62b5384c8cf194476f2215bb22bdab8e427b180a0ee268ae0",
+    "bytes": 24096036
+  },
+  "queuedFramesUntilModelReady": true,
+  "offlineEtagChecks": [
+    [
+      "HEAD",
+      "http://127.0.0.1:37149/index.html?__cb=my0o7ww1",
+      "net::ERR_INTERNET_DISCONNECTED"
+    ]
+  ],
+  "errors": [],
+  "failures": []
 }

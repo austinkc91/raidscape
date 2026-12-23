@@ -1,0 +1,23 @@
+deployed {
+  renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)'
+}
+prep {"root":"Scene","hero":true,"inventory":28,"weight":72,"xyz":[10924,6.843375047047933,8068],"zoom":1,"environment":{"skyHex":9551830,"fogHex":13029079
+hero {"skinned":105,"visible":85,"renderable":9,"vertices":197300,"maxError":4.470348358154297e-8,"missingUV":0,"textures":[[2048,2048],[1536,1536],[1536,1
+ids {"sword":"sword","staff":"staff","bow":"shortbow","shield":"bronze_shield","cape":"traveler_cape","neck":"amulet_power","ring":"ring_luck","bronze":"b
+gear:robe-1 {"gear":{"body":"mystic_robe","head":"mystic_hood","legs":"mystic_robelegs","boots":"rune_boots","gloves":"mystic_gloves","shield":"","weapon":"staff"
+flash:robe-1 {"before":{"HeroLicensedSkin":"fefefe","HeroLicensedNeck":"c68d6c","Armor":"8f7dfe","LeatherBody":"8f7dfe","RobeBody":"8f7dfe","RobeBodyAccent":"a89af
+shot:robe-Idle-1 {"points":[[0,-0.16497318503388422,0.9086056123288276],[0,0.005061031174852989,0.9028518566825371],[0,0.19628748437060045,0.8963809809415954]],"palett
+mesh:robe-Idle-1 {"parts":{"HeroGearBoots":[{"name":"HeroGearBoots","material":"BootsPlate","tint":"4da3fe","vertices":2919,"triangles":3297,"min":[10915.94818428566,6
+shot:robe-Walk-1 {"points":[[0,-0.16497318503388422,0.9086056123288276],[0,0.005061031174852989,0.9028518566825371],[0,0.19628748437060045,0.8963809809415954]],"palett
+mesh:robe-Walk-1 {"parts":{"HeroGearBoots":[{"name":"HeroGearBoots","material":"BootsPlate","tint":"4da3fe","vertices":2919,"triangles":3297,"min":[10912.633858852501,
+shot:robe-Run-1 {"points":[[0,-0.16497318503388422,0.9086056123288276],[0,0.005061031174852989,0.9028518566825371],[0,0.19628748437060045,0.8963809809415954]],"palett
+mesh:robe-Run-1 {"parts":{"HeroGearBoots":[{"name":"HeroGearBoots","material":"BootsPlate","tint":"4da3fe","vertices":2919,"triangles":3297,"min":[10907.882453532866,
+gear:robe-1.85 {"gear":{"body":"mystic_robe","head":"mystic_hood","legs":"mystic_robelegs","boots":"rune_boots","gloves":"mystic_gloves","shield":"","weapon":"staff"
+flash:robe-1.85 {"before":{"HeroLicensedSkin":"fefefe","HeroLicensedNeck":"c68d6c","Armor":"8f7dfe","LeatherBody":"8f7dfe","RobeBody":"8f7dfe","RobeBodyAccent":"a89af
+shot:robe-Idle-1.85 {"points":[[9.899924226660673e-15,-0.1649731850338873,0.8252347640792334],[1.1030691710916143e-14,0.1660981997338393,0.8045090995628402],[1.2453080189
+mesh:robe-Idle-1.85 {"parts":{"HeroGearBoots":[{"name":"HeroGearBoots","material":"BootsPlate","tint":"4da3fe","vertices":2919,"triangles":3297,"min":[10915.94818428566,6
+shot:robe-Walk-1.85 {"points":[[9.899924226660673e-15,-0.1649731850338873,0.8252347640792334],[1.1030691710916143e-14,0.1660981997338393,0.8045090995628402],[1.2453080189
+mesh:robe-Walk-1.85 {"parts":{"HeroGearBoots":[{"name":"HeroGearBoots","material":"BootsPlate","tint":"4da3fe","vertices":2919,"triangles":3297,"min":[10912.633858852501,
+shot:robe-Run-1.85 {"points":[[9.899924226660673e-15,-0.1649731850338873,0.8252347640792334],[1.1030691710916143e-14,0.1660981997338393,0.8045090995628402],[1.2453080189
+mesh:robe-Run-1.85 {"parts":{"HeroGearBoots":[{"name":"HeroGearBoots","material":"BootsPlate","tint":"4da3fe","vertices":2919,"triangles":3297,"min":[10907.882453532866,
+complete true

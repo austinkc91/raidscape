@@ -1,0 +1,34 @@
+[
+  {
+    "name": "../hero-release/assets/models/hero/adventurer.glb",
+    "version": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 1045,
+    "info": 30,
+    "hints": 0,
+    "truncated": false,
+    "byCode": {
+      "1 MESH_PRIMITIVE_GENERATED_TANGENT_SPACE": 98,
+      "2 UNUSED_OBJECT": 22,
+      "1 NODE_SKINNED_MESH_NON_ROOT": 39,
+      "2 IMAGE_NPOT_DIMENSIONS": 8,
+      "1 ACCESSOR_JOINTS_USED_ZERO_WEIGHT": 908
+    }
+  },
+  {
+    "name": "../boot-release/assets/models/hero/adventurer.glb",
+    "version": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 1045,
+    "info": 30,
+    "hints": 0,
+    "truncated": false,
+    "byCode": {
+      "1 MESH_PRIMITIVE_GENERATED_TANGENT_SPACE": 98,
+      "2 UNUSED_OBJECT": 22,
+      "1 NODE_SKINNED_MESH_NON_ROOT": 39,
+      "2 IMAGE_NPOT_DIMENSIONS": 8,
+      "1 ACCESSOR_JOINTS_USED_ZERO_WEIGHT": 908
+    }
+  }
+]

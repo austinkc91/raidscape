@@ -17,3 +17,13 @@ Export BROKER, WARM and VISUAL with absolute paths to the existing browser-harne
 Chest checks cover the original and clear views. Review open and closed timings and inspect both PNG pairs. For mobs review the unmodified project harness result and the actual staged lineup described in mobs/README.md. The two dungeon scenarios retain ghosting and timing checks. Inspect the three dungeon interiors and confirm restoration. Housing is held for duplicate emissive textures and potential overlap. Mineral ore and tomb shots are excluded as unreachable or HUD-obstructed. The tree scenario retains the archived deterministic environment clock for the traversal test. The Haven scenario waits for natural matching daylight buckets and leaves overlays visible.
 
 The tint folder targets the first v5 correction at 0f2839d. It passed independent Metal timing and gear checks but failed visual review for the mystic boot hems. The cache folder contains the corresponding v36 test and a separate nonproduction union rehearsal. Each independently released family needs its own coordinated service-worker update and new offline verification.
+
+## Corrected v5 review
+
+The current hero gate is in [boots](boots/README.md). Its 9c5660bf revision separates the original shoes from the robe hem. The older tint and hero folders retain the prior investigations. The v35-to-v36 production worker test is in [boots/boots-v35-v36.json](boots/boots-v35-v36.json). It verifies actual activation, old-cache retirement and offline contents with the corrected bytes.
+
+[union-boots.json](cache/union-boots.json) rehearses the corrected candidate with #249 plus the separate staged families. The trial worker name v37-rehearsal is local to the test tree. The combined set contains 40 GLBs and 16 referenced external textures. All 539 distinct cached files were fetched offline. Keep releases separate and refresh the worker on each approved merge.
+
+The [cliff test](cliff/README.md) identifies actual surface triangles and rejects hits on other objects. Full-scene native visibility is outstanding. For the Haven and tree Cloud pairs use settled.js on both sides of each comparison with identical mode (services or trees) after all loading models settle. An early capture with a missing draw or a different sun vector is excluded.
+
+The site pairs show the fixed 1× camera. All nine views match in camera matrices, lighting, weather, placement, renderer draw counts and 441 collision samples per view. The oak exit view has a chest in the foreground, pine has dense foliage and the service roofs extend above the viewport. These are diagnostic comparisons only. The full-HUD and native checks remain separate. The corrected cliff replay in cliff uses mesh surface points.

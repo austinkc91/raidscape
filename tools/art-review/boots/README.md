@@ -33,9 +33,15 @@ Compare 0f2839d6a3c171397e5aa7822b2448edf3479748 to 9c5660bf893c939c166302b419e0
     python3 analyze.py "$O" "$N"
     node upgrade.js "$AFTER" "$OUT/update.json" "$V35"
 
-The structural audit checks exact triangle payloads including skin influences and UVs. The independent motion audit uses NumPy and SciPy. The update probe starts a real v35 service worker and checks the old hero bytes. It then updates that registration to v36, waits for activation and deletion of v35, disables networking and verifies all 531 distinct cached responses. It uses the raw cached index for digest comparison because the worker adds the update script to the served HTML.
+The structural audit checks exact triangle payloads including skin influences and UVs. The independent motion audit uses NumPy and SciPy. The update probe starts a real v35 service worker and checks the old hero bytes. It then updates that registration to v36, waits for activation and deletion of v35, disables networking and verifies all 532 distinct cached responses. It uses the raw cached index for digest comparison because the worker adds the update script to the served HTML.
 
 To reproduce the correction using NumPy and SciPy with the approved v5 GLB, use a new output filename. The computation groups triangles by connected surface, retaining every original vertex, UV, weight and triangle.
 
     V5_INPUT="$O" python3 split/fit.py "$OUT/adventurer.glb"
     cmp "$OUT/adventurer.glb" "$N"
+
+The additional reverse outfit pairs use the same seed, camera and phases, with mystic robe legs and rune boots. From reverse, use `node run.js "$BEFORE" before` and `node run.js "$AFTER" after` in a fresh copy, then `python3 compare.py`. See reverse/reverse.png for the unscaled pairs. The original player tint regression also passed the 12-cycle and second rig test using the two approved GLB hashes for the pre-fix and corrected variants. Run `node boots-slots.js BASE_7210cf4 OLD_5430541 AFTER_9c5660bf NEW_JSON`.
+
+The final offline probe resolves the symbolic UPDATE_SRC entry in addition to the literal worker paths. This corrects the initial test server's missing updater script. It checks 529 entries in v35 and 532 in v36. An offline GET must succeed. A network-only HEAD to index.html for a fresh deployment ETag is logged separately when Chromium reports ERR_INTERNET_DISCONNECTED. The updater handles that condition on offline startup.
+
+For the offline raid check, browser frame callbacks wait for the cached hero to load and then resume. The unrestricted Cloud loop had already deployed but did not finish the rig check in the available software-rendering time. The live worker upgrade, cache contents and all 532 offline response checks ran before that diagnostic scheduling step. The verified #254 integration tree is identical to merged #236.
