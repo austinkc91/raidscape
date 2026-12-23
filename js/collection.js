@@ -819,12 +819,22 @@
     const meta = CLUE_TIER_META[tier];
     if (!meta) return { ok: false, msg: 'Invalid clue tier' };
     if (!consumeFromStash) {
-      // Non-bank path (raid pickup auto-activation): unchanged — no stash
-      // debit, immediate activation and toast.
+      // Non-bank path (raid pickup auto-activation): no stash debit and the
+      // trail activates immediately, but the success toast is queued through
+      // txDefer so it only fires once an enclosing loot transaction really
+      // commits and is dropped when that attempt aborts — a storage refusal
+      // or rejected silent mutation must never announce a clue the profile
+      // never kept. Outside any transaction txDefer runs the callback
+      // immediately, so ordinary non-transactional callers are unchanged;
+      // direct toast only as fallback if the deferred API is missing.
       const steps = rollTrailSteps(tier);
       const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
       RS.Save.setActiveClue(active);
-      showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
+      const trailToast = function () {
+        showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
+      };
+      if (RS.Save.txDefer) RS.Save.txDefer(trailToast);
+      else trailToast();
       return { ok: true, clue: active };
     }
     // Bank path: one durable transaction — scroll debit, trail activation and
