@@ -240,7 +240,16 @@
     try {
       if (!S.removeFromStash(NATURE_RUNE_ID, n)) throw { reason: 'Missing Nature Runes — nothing alched' };
       if (!S.removeFromStash(itemId, n)) throw { reason: 'Not enough ' + (def ? def.name : itemId) + ' — nothing alched' };
+      // Checked payout: addToStash is void, so the transaction does not
+      // trust it — verify the ACTUAL coin delta after the credit equals the
+      // quoted amount BEFORE any XP is granted or anything is committed.
+      // A no-op, short or silently-clamped credit throws and rolls the whole
+      // profile back, so a failed payout can never ride along a false ok:true.
+      const coinsBefore = S.stashCount('coins');
       S.addToStash([{ id: 'coins', count: coins }], true);
+      if (S.stashCount('coins') - coinsBefore !== coins) {
+        throw { reason: 'Coin payout failed — nothing alched' };
+      }
       if (RS.Skills && RS.Skills.addXp) RS.Skills.addXp('magic', xp);
       if (RS.Audio) {
         S.txDefer(function () {
