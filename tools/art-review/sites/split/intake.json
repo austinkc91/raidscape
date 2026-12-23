@@ -1,0 +1,369 @@
+{
+  "schema": "art-intake-v1",
+  "source_revision": "71f8bb31dd7199767096ee17f52be34aab0ea7cb",
+  "family": "nature",
+  "selected_models": [
+    {
+      "path": "assets/models/nature/tree_oak.glb",
+      "triangles_before": 5836,
+      "triangles_after": 8759,
+      "vertices_before": 4398,
+      "vertices_after": 13941,
+      "bytes_before": 212592,
+      "bytes_after": 611864,
+      "bounds_exact": true,
+      "nodes_transforms_and_mesh_hierarchy_exact": true,
+      "material_names_slots_emissive_and_base_tint_exact": true,
+      "external_texture_uris_exact": true,
+      "sha256": "ddc0d9cf370eab86e6c88bfa227e162d139b5503da498a468cda08b3f7d5608f",
+      "original_sha256": "71291f4df894e8c8d4ca280e606c4c1fd25101e218abff15ef84b1a65be347ed"
+    },
+    {
+      "path": "assets/models/nature/tree_pine.glb",
+      "triangles_before": 7066,
+      "triangles_after": 9369,
+      "vertices_before": 7347,
+      "vertices_after": 17485,
+      "bytes_before": 337940,
+      "bytes_after": 757292,
+      "bounds_exact": true,
+      "nodes_transforms_and_mesh_hierarchy_exact": true,
+      "material_names_slots_emissive_and_base_tint_exact": true,
+      "external_texture_uris_exact": true,
+      "sha256": "6ee20b402d6892861e8109933b85c0f7a557ead8310e6c511fddf44afcbef820",
+      "original_sha256": "461396d4fa64eb41282482651ef2bc0eb93c2afc72874c909da3d07ab7a30993"
+    }
+  ],
+  "required_exact_shared_textures": [
+    {
+      "path": "assets/models/nature/nature_atlas.png",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "bytes_before": 1520994,
+      "bytes_after": 1337278,
+      "sha256": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+      "original_sha256": "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87"
+    },
+    {
+      "path": "assets/models/nature/nature_normal.png",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "bytes_before": 2046048,
+      "bytes_after": 1247957,
+      "sha256": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40",
+      "original_sha256": "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+    }
+  ],
+  "atlas_linked_models": [
+    {
+      "path": "assets/models/nature/boulder.glb",
+      "original_sha256": "5df2d930eb8facbc42713aa5ae7c0ce12a45466668fa47ca72ce48dd301d756d",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/bush.glb",
+      "original_sha256": "66be59cfeec669a5e5c2462eb525ecea707d4d3580ab36705039a209568ee5a6",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/cliff_outcrop.glb",
+      "original_sha256": "c58d1eb0cdb9f21ecec0fb826a342d51083294044410917734c85d7e5416a3cf",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/fallen_log.glb",
+      "original_sha256": "0e2d9afa11897ec8912cb168dafbb57d7776a0cb0684ceff09572ac8a3a9af49",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/fern.glb",
+      "original_sha256": "d40d17af5fe04b16e3a757e9349adb34966c7a577525d3fe83027f1d696bbe70",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/fishing_pier.glb",
+      "original_sha256": "d172d167684d1fd5ab63b79735f3f7079e17e9c0c69b6d6d6ee913fb19ecdc74",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/fishing_spot.glb",
+      "original_sha256": "4d77e822166133dd9294c76cb2cc62bd34010ab34f0bf1c25c384c0a21e8d355",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/flower_bush.glb",
+      "original_sha256": "699c051f3cd3d73592542a696f2b7090955533a235960a3ecb2e94790e582d40",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/flower_patch.glb",
+      "original_sha256": "ee32ae16d001c34dc79f0981b09fb0cfec689fb049261738a8d5631aafdda5f1",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/flower_sprig.glb",
+      "original_sha256": "e165a399bbd8c0a53e4438e497a59c4e1a851f1f8c4db078f00fefde66194f26",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/grass_clump.glb",
+      "original_sha256": "b716b69a004704c9a99ea5ecd53931b8fce5dd5d610eca5455713ac0d442e08b",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/grass_tuft.glb",
+      "original_sha256": "00fa61b3e484691cba8f10ad028e2a4ebaca7d1745f52d0f15f2017a3a975fc4",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/herb_patch.glb",
+      "original_sha256": "2d6e26349546ff2cbc824b633f5233e74ac117f3d9bf5a28919996c32f4e8914",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/mushroom.glb",
+      "original_sha256": "0dd895e90d1d4c71555c14aa8612eddfc8dc22cce5772ceef9ab38483fc62bf3",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/ore_iron.glb",
+      "original_sha256": "4463be42ff1980e1ae647ea995e32e55fc583df2da194e41775ad885f44cd547",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/ore_mithril.glb",
+      "original_sha256": "dea857cc758f7f7a70f431a23aee157011bbab2013e9406624954474428a798f",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/ore_runite.glb",
+      "original_sha256": "9d5c06127bca6d094bd1c7aa5376b7b1c177a3a53317539427f5c7d1639c50b0",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/reed.glb",
+      "original_sha256": "e945c788373a2a18755a8bd1353e0a31ea0c30ef662c6332065daf949c8b5f75",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/rock_small.glb",
+      "original_sha256": "5d47c753e02abb0564db1443445c118da9f8b8ec2462eff209c2b5eccb839c01",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/shore_rock.glb",
+      "original_sha256": "11ec2a235d418d37cf975e0a4da297d98ce21886ab8878876907eb1978301e89",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/tree_dead.glb",
+      "original_sha256": "53e60422c0aad873f388ef43ac9e538c9db064961b36fda087c22af5c4a5ac8d",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/tree_dead_giant.glb",
+      "original_sha256": "a08404fd5047713fa56508a8fddfd517d801c86982c2040e8d6243de38879194",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/tree_magic.glb",
+      "original_sha256": "df8d40d4b1b624b37e82098fd65cf36007414449a9e98e0df15e41a2748b958f",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/tree_oak.glb",
+      "original_sha256": "71291f4df894e8c8d4ca280e606c4c1fd25101e218abff15ef84b1a65be347ed",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": true
+    },
+    {
+      "path": "assets/models/nature/tree_pine.glb",
+      "original_sha256": "461396d4fa64eb41282482651ef2bc0eb93c2afc72874c909da3d07ab7a30993",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": true
+    },
+    {
+      "path": "assets/models/nature/tree_pine2.glb",
+      "original_sha256": "2e07fd295e3a1ef10d2ec082c734986823cd39d206088be6c8c5dea49f71036d",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/tree_willow.glb",
+      "original_sha256": "16ec5fcfc6b7c8bcf912b0c2cb783072db6752814f8ec241240803dd4d740b3e",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    },
+    {
+      "path": "assets/models/nature/tree_yew.glb",
+      "original_sha256": "aecf46ee7d746e848b55ae5105128ce916a4e8bf7b4d0954a9f921c1ebb12ea9",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "replaced": false
+    }
+  ],
+  "compatibility": {
+    "original_and_candidate_texture_mode": "RGB",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "tile_grid": [
+      4,
+      4
+    ],
+    "unchanged_models_count": 26,
+    "blender_imports": [
+      {
+        "path": "assets/models/nature/tree_oak.glb",
+        "meshes": 1,
+        "tris": 8759,
+        "textures": [
+          "nature_atlas.png",
+          "nature_normal.png"
+        ],
+        "image_sizes": [
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ]
+        ]
+      },
+      {
+        "path": "assets/models/nature/tree_pine.glb",
+        "meshes": 1,
+        "tris": 9369,
+        "textures": [
+          "nature_atlas.png",
+          "nature_normal.png"
+        ],
+        "image_sizes": [
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ]
+        ]
+      }
+    ],
+    "visual_proof": "Matched 44-degree Blender rendering with original geometry for atlas-linked unchanged models; native Metal game shader, camera, timing/density/occlusion not yet validated.",
+    "visual_review": "Inspected matched original/candidate renders all 26 unchanged linked geometry models (rerendered with full frame margins); no visible material/identity regression at normalized display distance. Native game tests remain required."
+  }
+}

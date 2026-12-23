@@ -133,6 +133,7 @@ async function run({root,out,seed,scenario}){
   },view)
   assert(info.asset.instances>0&&info.draws>0,view.name+" requires actual geometry");record(view.name,info);fs.writeFileSync(path.join(out,view.name+'.png'),Buffer.from(img,'base64'))
  }
+ if(mode==='trees')record('binding',await require('./tree-binding.js')(page,fs.existsSync(path.join(root,'assets/models/nature/oak_pine_atlas.png'))))
  assert(!errors.length)
  }finally{await browser.close();srv.close()}
 }

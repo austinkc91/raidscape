@@ -1,29 +1,31 @@
 {
   "branch": "codex/oak-pine",
-  "head": "c35bc07c6bd976507d7c7a7f0c495a771b33ba7e",
+  "head": "0cdd8367a1b310decf0d065b5236bd7fd78c48ab",
   "base": "09f7727065c25093682d327d2881f5942d9c3412",
   "source": "c9141d1f610912cd4472b5cc39ce87c13dbbf3a3",
   "files": {
     "assets/models/nature/tree_oak.glb": {
-      "sha256": "ddc0d9cf370eab86e6c88bfa227e162d139b5503da498a468cda08b3f7d5608f",
-      "bytes": 611864
+      "sha256": "d609eb6c4072b6c84a6cfe42ebf86bc67ca6ba721980085311c33695ccd429bb",
+      "bytes": 611868
     },
     "assets/models/nature/tree_pine.glb": {
-      "sha256": "6ee20b402d6892861e8109933b85c0f7a557ead8310e6c511fddf44afcbef820",
-      "bytes": 757292
+      "sha256": "c191edc14971fcd31c333ecfbf3ec0a626c89a07cfdb60edcdd2a9ef377c10b4",
+      "bytes": 757296
     },
-    "assets/models/nature/nature_atlas.png": {
+    "assets/models/nature/oak_pine_atlas.png": {
       "sha256": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
       "bytes": 1337278
     },
-    "assets/models/nature/nature_normal.png": {
+    "assets/models/nature/oak_pine_normal.png": {
       "sha256": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40",
       "bytes": 1247957
     }
   },
   "dependencies": {
-    "assets/models/nature/nature_atlas.png": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
-    "assets/models/nature/nature_normal.png": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40"
+    "assets/models/nature/nature_atlas.png": "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+    "assets/models/nature/nature_normal.png": "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265",
+    "assets/models/nature/oak_pine_atlas.png": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+    "assets/models/nature/oak_pine_normal.png": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40"
   },
   "models": {
     "assets/models/nature/tree_oak.glb": {

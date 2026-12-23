@@ -31,6 +31,15 @@ const views=dirs.map((dir,i)=>{
  assert(/Metal/i.test(result.renderer.renderer)&&!/swiftshader|llvmpipe/i.test(result.renderer.renderer))
  const fields=Object.fromEntries(result.records.map(r=>[r.name,r.value]))
  assert(fields.done)
+ if(tree){
+  assert(fields.decodedTreeMaps?.models?.tree_oak?.length&&fields.decodedTreeMaps.models.tree_pine?.length)
+  for(const [k,sha] of Object.entries(fields.served.hashes)){
+   assert.equal(sha,hash(path.join([base,candidate][i],'assets/models',k)),k)
+  }
+  for(const k of ['nature/nature_atlas.png','nature/nature_normal.png',...(i?['nature/oak_pine_atlas.png','nature/oak_pine_normal.png']:[])]){
+   assert.equal(fields.served.hashes[k],pin.dependencies['assets/models/'+k])
+  }
+ }
  const names=tree?fields.visualViews:['bank','market','forge'].map(k=>fields['target-'+k+'-retry']?k+'-retry':k)
  for(const name of tree?['idle','idle-repeat']:['bank','market','forge']){
   const w=fields['warm-frames:'+name]

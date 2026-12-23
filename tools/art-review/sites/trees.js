@@ -469,10 +469,12 @@ module.exports = async ({ page, shot, waitFor, teleport, assert, record, delay, 
   assert(vsViews.includes('vs-pine') && vsViews.length >= 13, 'matched visual view set captured (' + vsViews.length + ')');
 
   // ---- runtime byte identity of served nature assets ----
-  const served = await page.evaluate(async () => {
+  const split=process.env.CANDIDATE==='1'
+  const served = await page.evaluate(async split => {
     const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.includes('nature/'));
     const hashOf = async (u) => {
       const r = await fetch(u, { cache: 'no-store' });
+      if(!r.ok)throw Error(u+' HTTP '+r.status)
       const buf = await r.arrayBuffer();
       const d = await crypto.subtle.digest('SHA-256', buf);
       return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -481,13 +483,15 @@ module.exports = async ({ page, shot, waitFor, teleport, assert, record, delay, 
     const wanted = ['nature/tree_oak.glb', 'nature/tree_pine.glb', 'nature/tree_pine2.glb',
       'nature/tree_yew.glb', 'nature/tree_willow.glb', 'nature/tree_magic.glb', 'nature/boulder.glb',
       'nature/nature_atlas.png', 'nature/nature_normal.png'];
+    if(split)wanted.push('nature/oak_pine_atlas.png','nature/oak_pine_normal.png')
     const hashes = {};
     for (const w of wanted) {
       try { hashes[w] = await hashOf(base + w); } catch (e) { hashes[w] = 'ERR:' + e.message; }
     }
     return { resourceUrls: urls.slice(0, 40), resourceCount: urls.length, hashes };
-  });
+  },split);
   record('served', served);
+  record('decodedTreeMaps', await require('./tree-binding.js')(page,split));
 
   // ---- material/texture binding sanity on live tree meshes ----
   const binding = await page.evaluate(() => {

@@ -5,12 +5,12 @@ Use one gate at a time on the authorized native test lease. Use clean, separate 
 | Gate | Candidate | Command from this folder |
 | --- | --- | --- |
 | #239 chest | db3ac4f7124d64239808835820411fac7e122762 | `RAIDSCAPE_BROWSER_HARNESS="$BROKER" node chest/paired.js "$BASE" "$CHEST" "$NEW"` |
-| #240 enemies | b65773ccfb029b92cd2eac6d42c6767579387709 | `RAIDSCAPE_BROWSER_HARNESS="$PWD/mobs/native.js" node "$BASE/tools/blender/rs_asset_performance_harness.js" --native-gpu --baseline "$BASE" --candidate "$MOBS" --seed 424 --out "$NEW" --strict` |
+| #240 enemies | 8b4ac98bc51b10bdb4d80f2c1415698287bf18f0 | `bash mobs/strict.sh "$BASE_35e708a" "$MOBS" "$NEW"` |
 | #241 dungeon | ca11c59474d335a21fff662f49abb0b080d780a1 | `bash dungeon/run-metal.sh "$BASE" "$DUNGEON" "$NEW"` |
 | Housing | 4d36533f98aedb7c41ca5d618e16c46dc5dfe894 | `RAIDSCAPE_BROWSER_HARNESS="$BROKER" node housing/paired.js "$BASE" "$HOUSING" "$NEW"` |
 | Cave crystal | 3557b54bbb994a5e8ee9458496393bd8ba5c557f | `bash minerals/run-metal.sh "$BASE" "$MINERALS" "$NEW"` |
 | Haven props | 2ded4a9db7f2016b00e13b78ff9b0247e5bb12be | `node sites/paired.js services "$BASE" "$SERVICES" "$NEW"` |
-| Oak and pine | c35bc07c6bd976507d7c7a7f0c495a771b33ba7e | `node sites/paired.js trees "$BASE" "$TREES" "$NEW"` |
+| Oak and pine | 0cdd8367a1b310decf0d065b5236bd7fd78c48ab | `node sites/paired.js trees "$BASE" "$TREES" "$NEW"` |
 
 Export BROKER, WARM and VISUAL with absolute paths to the existing browser-harness.js, warm-frame-proof.js and visual-proof.js on the independent runner. Use Node with Playwright and a Metal-capable Chromium. CHROME_PATH overrides the Playwright Chromium executable where supported.
 

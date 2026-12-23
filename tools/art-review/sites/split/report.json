@@ -1,0 +1,561 @@
+{
+  "base": "09f7727065c25093682d327d2881f5942d9c3412",
+  "source": "c35bc07c6bd976507d7c7a7f0c495a771b33ba7e",
+  "handoff": "c9141d1f610912cd4472b5cc39ce87c13dbbf3a3",
+  "maps": {
+    "assets/models/nature/nature_atlas.png": {
+      "sha256": "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+      "bytes": 1520994,
+      "mode": "RGB",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "decodedRGBA": "0fb23b901bda89602d027649943b9098b8b9a86fee9f3b15bd3ea1a3cb5fb930"
+    },
+    "assets/models/nature/oak_pine_atlas.png": {
+      "sha256": "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+      "bytes": 1337278,
+      "mode": "RGB",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "decodedRGBA": "8232bd71a84f51ff9ca4973d1bb4fa344f348b2cc636a90f078d8be0dd868ed7"
+    },
+    "assets/models/nature/nature_normal.png": {
+      "sha256": "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265",
+      "bytes": 2046048,
+      "mode": "RGB",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "decodedRGBA": "1af4812268d29e07f7cf5970ac2e100e9a8bb92e01ff9dc4ce1fa3301679497e"
+    },
+    "assets/models/nature/oak_pine_normal.png": {
+      "sha256": "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40",
+      "bytes": 1247957,
+      "mode": "RGB",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "decodedRGBA": "78aa249730a3be897b142a5a2e94803b041fd108f1897db2dc2ef368c25d2cd8"
+    }
+  },
+  "targets": {
+    "assets/models/nature/tree_oak.glb": {
+      "originalSHA256": "71291f4df894e8c8d4ca280e606c4c1fd25101e218abff15ef84b1a65be347ed",
+      "frozenSHA256": "ddc0d9cf370eab86e6c88bfa227e162d139b5503da498a468cda08b3f7d5608f",
+      "splitSHA256": "d609eb6c4072b6c84a6cfe42ebf86bc67ca6ba721980085311c33695ccd429bb",
+      "originalBytes": 212592,
+      "frozenBytes": 611864,
+      "splitBytes": 611868,
+      "unchangedBINChunkSHA256": "fae80b43f1be728be7e5a7d8357118ebd58734cfbd5c5a1cfde1f25f93aad8f3",
+      "unchangedBINPayloadSHA256": "9663daf367eee0cfacb2b21abc3a8296ca112b0d6a67d349c2049466bb484f61",
+      "unchangedBINPayloadBytes": 610196,
+      "attributes": {
+        "0/POSITION": {
+          "index": 0,
+          "count": 13941,
+          "byteLength": 167292,
+          "sha256": "bca5442025a8be745627011f59cb2627c9fe911cf0ee3fa3050b7b86fc72d731",
+          "bounds": [
+            [
+              -229.79034423828125,
+              0.0,
+              -244.2599334716797
+            ],
+            [
+              232.7436065673828,
+              622.2982788085938,
+              241.2294921875
+            ]
+          ]
+        },
+        "0/NORMAL": {
+          "index": 1,
+          "count": 13941,
+          "byteLength": 167292,
+          "sha256": "d1d51390060293c2a55e63e4bd0e2c02d4e644750b0c0053c7d9068dc51bc70e",
+          "bounds": [
+            [
+              -0.9989198446273804,
+              -0.9905850887298584,
+              -0.9989759922027588
+            ],
+            [
+              0.9989198446273804,
+              0.9905850887298584,
+              0.9989759922027588
+            ]
+          ]
+        },
+        "0/TEXCOORD_0": {
+          "index": 2,
+          "count": 13941,
+          "byteLength": 111528,
+          "sha256": "c15ab432baea484e71be4fd15d43a0e9fb1a06804692bdb087a0ea65405ad79f",
+          "bounds": [
+            [
+              0.004999999888241291,
+              0.004999999888241291
+            ],
+            [
+              0.4685310423374176,
+              0.4709537625312805
+            ]
+          ]
+        },
+        "0/COLOR_0": {
+          "index": 3,
+          "count": 13941,
+          "byteLength": 111528,
+          "sha256": "1710ee94407f41fe83c6b5bcc7eec04941e671f5d7f26331850ba989f534a1a8",
+          "bounds": [
+            [
+              22577,
+              27956,
+              11620,
+              65535
+            ],
+            [
+              63645,
+              65535,
+              46318,
+              65535
+            ]
+          ]
+        },
+        "0/indices": {
+          "index": 4,
+          "count": 26277,
+          "byteLength": 52554,
+          "sha256": "199cd4c4f88b27dce2c4afcbf123d80058438bc3811058cc73970b1b40cb0ee1",
+          "bounds": [
+            [
+              0
+            ],
+            [
+              13940
+            ]
+          ]
+        }
+      },
+      "uris": [
+        "nature/oak_pine_atlas.png",
+        "nature/oak_pine_normal.png"
+      ],
+      "mapSHA256": [
+        "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+        "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40"
+      ],
+      "exactRoundtrip": true
+    },
+    "assets/models/nature/tree_pine.glb": {
+      "originalSHA256": "461396d4fa64eb41282482651ef2bc0eb93c2afc72874c909da3d07ab7a30993",
+      "frozenSHA256": "6ee20b402d6892861e8109933b85c0f7a557ead8310e6c511fddf44afcbef820",
+      "splitSHA256": "c191edc14971fcd31c333ecfbf3ec0a626c89a07cfdb60edcdd2a9ef377c10b4",
+      "originalBytes": 337940,
+      "frozenBytes": 757292,
+      "splitBytes": 757296,
+      "unchangedBINChunkSHA256": "4815e5276d17ccdaa9f73f374ee61d269ca8450b672e9d1a992377c86d742c96",
+      "unchangedBINPayloadSHA256": "911c4caafe3ccec962a38790174b9c821f1a1df857309b35e18d9ece85a00f0f",
+      "unchangedBINPayloadBytes": 755616,
+      "attributes": {
+        "0/POSITION": {
+          "index": 0,
+          "count": 17485,
+          "byteLength": 209820,
+          "sha256": "9db40a00369bd1bc303bbba5d71ee6e01e191ee6e1eb0da82556f43f861db040",
+          "bounds": [
+            [
+              -110.28777313232422,
+              0.0,
+              -123.33496856689453
+            ],
+            [
+              119.10237121582031,
+              703.1170043945312,
+              117.87764739990234
+            ]
+          ]
+        },
+        "0/NORMAL": {
+          "index": 1,
+          "count": 17485,
+          "byteLength": 209820,
+          "sha256": "34eca6ef7f984c597bafe9fb894ec054328a2892f4e00ac13177131f77f262f4",
+          "bounds": [
+            [
+              -0.9995891451835632,
+              -0.9995848536491394,
+              -0.9999801516532898
+            ],
+            [
+              0.9999996423721313,
+              1.0,
+              0.999421238899231
+            ]
+          ]
+        },
+        "0/TEXCOORD_0": {
+          "index": 2,
+          "count": 17485,
+          "byteLength": 139880,
+          "sha256": "5bd4b4144251b1551556db79fc88b659f322487261230dac198dbea48fb672ba",
+          "bounds": [
+            [
+              0.004999999888241291,
+              0.004999999888241291
+            ],
+            [
+              0.9493755102157593,
+              0.24500000476837158
+            ]
+          ]
+        },
+        "0/COLOR_0": {
+          "index": 3,
+          "count": 17485,
+          "byteLength": 139880,
+          "sha256": "d59e4f217df748bc2ab2b19016a7dca680f31eeab14a4e3f4be25e76944e0808",
+          "bounds": [
+            [
+              19071,
+              28817,
+              13778,
+              65535
+            ],
+            [
+              60618,
+              55901,
+              46348,
+              65535
+            ]
+          ]
+        },
+        "0/indices": {
+          "index": 4,
+          "count": 28107,
+          "byteLength": 56214,
+          "sha256": "aa699ae420a7eb101407df17ce9292795a4256dfe90829f9f7f09e8acff6ef55",
+          "bounds": [
+            [
+              0
+            ],
+            [
+              17484
+            ]
+          ]
+        }
+      },
+      "uris": [
+        "nature/oak_pine_atlas.png",
+        "nature/oak_pine_normal.png"
+      ],
+      "mapSHA256": [
+        "90e4248df672d6cca01a4d4ac64ef7b40338f511ba27bac374aaca1db4a1f8fa",
+        "0795442a118e497dff2a60f00511d41212e8c6f0c5d78d4652e46b3251870c40"
+      ],
+      "exactRoundtrip": true
+    }
+  },
+  "unchanged": {
+    "assets/models/nature/boulder.glb": {
+      "sha256": "5df2d930eb8facbc42713aa5ae7c0ce12a45466668fa47ca72ce48dd301d756d",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/bush.glb": {
+      "sha256": "66be59cfeec669a5e5c2462eb525ecea707d4d3580ab36705039a209568ee5a6",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/cliff_outcrop.glb": {
+      "sha256": "c58d1eb0cdb9f21ecec0fb826a342d51083294044410917734c85d7e5416a3cf",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/fallen_log.glb": {
+      "sha256": "0e2d9afa11897ec8912cb168dafbb57d7776a0cb0684ceff09572ac8a3a9af49",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/fern.glb": {
+      "sha256": "d40d17af5fe04b16e3a757e9349adb34966c7a577525d3fe83027f1d696bbe70",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/fishing_pier.glb": {
+      "sha256": "d172d167684d1fd5ab63b79735f3f7079e17e9c0c69b6d6d6ee913fb19ecdc74",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/fishing_spot.glb": {
+      "sha256": "4d77e822166133dd9294c76cb2cc62bd34010ab34f0bf1c25c384c0a21e8d355",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/flower_bush.glb": {
+      "sha256": "699c051f3cd3d73592542a696f2b7090955533a235960a3ecb2e94790e582d40",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/flower_patch.glb": {
+      "sha256": "ee32ae16d001c34dc79f0981b09fb0cfec689fb049261738a8d5631aafdda5f1",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/flower_sprig.glb": {
+      "sha256": "e165a399bbd8c0a53e4438e497a59c4e1a851f1f8c4db078f00fefde66194f26",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/grass_clump.glb": {
+      "sha256": "b716b69a004704c9a99ea5ecd53931b8fce5dd5d610eca5455713ac0d442e08b",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/grass_tuft.glb": {
+      "sha256": "00fa61b3e484691cba8f10ad028e2a4ebaca7d1745f52d0f15f2017a3a975fc4",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/herb_patch.glb": {
+      "sha256": "2d6e26349546ff2cbc824b633f5233e74ac117f3d9bf5a28919996c32f4e8914",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/mushroom.glb": {
+      "sha256": "0dd895e90d1d4c71555c14aa8612eddfc8dc22cce5772ceef9ab38483fc62bf3",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/ore_iron.glb": {
+      "sha256": "4463be42ff1980e1ae647ea995e32e55fc583df2da194e41775ad885f44cd547",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/ore_mithril.glb": {
+      "sha256": "dea857cc758f7f7a70f431a23aee157011bbab2013e9406624954474428a798f",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/ore_runite.glb": {
+      "sha256": "9d5c06127bca6d094bd1c7aa5376b7b1c177a3a53317539427f5c7d1639c50b0",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/reed.glb": {
+      "sha256": "e945c788373a2a18755a8bd1353e0a31ea0c30ef662c6332065daf949c8b5f75",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/rock_small.glb": {
+      "sha256": "5d47c753e02abb0564db1443445c118da9f8b8ec2462eff209c2b5eccb839c01",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/shore_rock.glb": {
+      "sha256": "11ec2a235d418d37cf975e0a4da297d98ce21886ab8878876907eb1978301e89",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/tree_dead.glb": {
+      "sha256": "53e60422c0aad873f388ef43ac9e538c9db064961b36fda087c22af5c4a5ac8d",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/tree_dead_giant.glb": {
+      "sha256": "a08404fd5047713fa56508a8fddfd517d801c86982c2040e8d6243de38879194",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/tree_magic.glb": {
+      "sha256": "df8d40d4b1b624b37e82098fd65cf36007414449a9e98e0df15e41a2748b958f",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/tree_pine2.glb": {
+      "sha256": "2e07fd295e3a1ef10d2ec082c734986823cd39d206088be6c8c5dea49f71036d",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/tree_willow.glb": {
+      "sha256": "16ec5fcfc6b7c8bcf912b0c2cb783072db6752814f8ec241240803dd4d740b3e",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    },
+    "assets/models/nature/tree_yew.glb": {
+      "sha256": "aecf46ee7d746e848b55ae5105128ce916a4e8bf7b4d0954a9f921c1ebb12ea9",
+      "uris": [
+        "nature/nature_atlas.png",
+        "nature/nature_normal.png"
+      ],
+      "mapSHA256": [
+        "2df0dbd983611a1cc7e7c1e0b0a87c240f7fceadf36846fb56d83b51b87a3f87",
+        "e9c67394c284d3fb53aa6949053c84a0945567cfb680866bea6ce303db1d3265"
+      ]
+    }
+  },
+  "allGLBsScanned": 296,
+  "sceneSHA256": "1c407b8c728ebf24b8dfb872da64a8ac4bfe711dc9032c9645bbab76f25af85e",
+  "swSHA256": "02d99e6c4a146388cd6fa8ed0bd101293f2876091d93664790c5e2573916d241",
+  "nextCacheAdditions": [
+    "assets/models/nature/oak_pine_atlas.png",
+    "assets/models/nature/oak_pine_normal.png"
+  ],
+  "ok": true
+}
