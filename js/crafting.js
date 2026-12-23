@@ -434,12 +434,23 @@
         : (primarySk === 'crafting' ? (perks.craftSaveChance || 0) : 0)))
       : 0;
     const savedMats = saveChance > 0 && Math.random() < saveChance;
+    if (typeof RS.Save.txBegin !== 'function' || typeof RS.Save.txCommit !== 'function' || typeof RS.Save.txAbort !== 'function') {
+      // The durable transaction API is a hard dependency; refuse rather than
+      // risk a non-durable half craft (spend without XP, or XP that vanishes
+      // on reload while the bank write already landed).
+      return { ok: false, reason: 'Bank unavailable' };
+    }
     // Snapshot the whole stash (stack object refs + counts) before touching
-    // anything. On ANY failure during input removal — stale check, racing
-    // change, injected error, or a throw after a partial removeFromStash —
-    // restore the exact original stash: same array object, same stack
-    // objects, same order and counts. A rejected transaction must never eat
-    // materials, reorder the bank, or downgrade affix variants to base ids.
+    // anything. The entire craft — input debits, output grant, craft record
+    // and XP — is staged in memory inside ONE Save transaction and the
+    // single txCommit write is the only observable durable change, so XP can
+    // never disappear on reload while the bank write already landed. On ANY
+    // failure — refusal, no-op/short/over grant, throw or quota — txAbort
+    // rolls the profile back and the retained original stash array (same
+    // object, same stack refs, order and counts) is reattached, because
+    // txAbort swaps the profile for a deep snapshot clone. A rejected craft
+    // must never eat materials, mint output, grant XP or reorder the bank,
+    // and a retry can then succeed exactly once.
     const stash = (RS.Save.data && RS.Save.data.stash) || RS.Save.stash;
     const stashSnap = [];
     for (let i = 0; i < stash.length; i++) {
@@ -452,6 +463,32 @@
         stash.push(stashSnap[i].ref);
       }
     }
+    function rollback(reason) {
+      RS.Save.txAbort();
+      if (RS.Save.data) RS.Save.data.stash = stash;
+      restoreStash();
+      return { ok: false, reason: reason };
+    }
+    // Exact aggregate real per-input deltas, including affix variants that
+    // removeAnyFromStash may consume. Duplicate input ids in one recipe are
+    // summed so the check stays exact.
+    const inBefore = [];
+    const inSeen = {};
+    for (let i = 0; i < r.inputs.length; i++) {
+      const iid = r.inputs[i].id;
+      if (inSeen[iid] === undefined) { inSeen[iid] = inBefore.length; inBefore.push({ id: iid, n: have(iid), cost: 0 }); }
+    }
+    function tallyCost(iid, cost) {
+      const k = inSeen[iid];
+      if (k !== undefined) inBefore[k].cost += cost;
+    }
+    function inputsVerified() {
+      for (let i = 0; i < inBefore.length; i++) {
+        if (have(inBefore[i].id) !== inBefore[i].n - inBefore[i].cost) return false;
+      }
+      return true;
+    }
+    RS.Save.txBegin();
     try {
       for (let i = 0; i < r.inputs.length; i++) {
         const inp = r.inputs[i];
@@ -461,25 +498,28 @@
           ? (RS.Save.spareCount(inp.id) >= cost && RS.Save.removeFromStash(inp.id, cost))
           : RS.Save.removeAnyFromStash(inp.id, cost);
         if (!removed) {
-          restoreStash();
-          return { ok: false, reason: 'Missing ' + (RS.ITEMS[inp.id] ? RS.ITEMS[inp.id].name : inp.id) };
+          return rollback('Missing ' + (RS.ITEMS[inp.id] ? RS.ITEMS[inp.id].name : inp.id));
         }
+        tallyCost(inp.id, cost);
+      }
+      // A remover that lies (returns true without debiting, or debits only
+      // part) must never mint output: verify the real aggregate deltas now.
+      if (!inputsVerified()) {
+        return rollback('Bank error — crafting cancelled');
       }
     } catch (err) {
-      restoreStash();
-      return { ok: false, reason: 'Bank error — crafting cancelled' };
+      return rollback('Bank error — crafting cancelled');
     }
     const rcBonus = (perks && primarySk === 'runecrafting' && r.batch && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
     const totalOut = r.count * nTimes + rcBonus;
     const totalXp = r.xp * nTimes;
-    // Output commit is part of the same atomic transaction as the input
-    // removals above. addToStash is void by design, so its return value says
-    // nothing: verify the ACTUAL stash delta for the output item. A no-op,
-    // short/over grant, or a throw after partial mutation rolls the whole
-    // craft back to the exact pre-craft stash (same array object, same stack
-    // refs, order and counts) and returns ok:false BEFORE recordCraft/save/
-    // addXp, so no XP, craft counter or persisted effect survives a failed
-    // grant — and a retry can then succeed exactly once.
+    // Output grant, craft record and XP all stage in the same open
+    // transaction; addToStash is void by design, so its return value says
+    // nothing: verify the ACTUAL stash delta for the output item (a no-op,
+    // short or over grant all roll the whole craft back). The single
+    // txCommit write — which must be the only durable write — then persists
+    // inputs, output, record and XP together, so a reload can never lose
+    // the XP while keeping the bank spend.
     function liveStash() {
       return (RS.Save.data && RS.Save.data.stash) || RS.Save.stash || [];
     }
@@ -490,37 +530,45 @@
       return c;
     }
     const outBefore = outStackCount();
-    let granted = false;
+    const craftedBefore = (RS.Save.data && RS.Save.data.stats && RS.Save.data.stats.crafted) || 0;
     try {
       RS.Save.addToStash([{ id: r.out, count: totalOut }], true);
-      granted = outStackCount() === outBefore + totalOut;
+      if (outStackCount() !== outBefore + totalOut) {
+        return rollback('Bank error — crafting cancelled');
+      }
+      if (RS.Save.recordCraft) RS.Save.recordCraft(nTimes, true);
+      const craftedAfter = (RS.Save.data && RS.Save.data.stats && RS.Save.data.stats.crafted) || 0;
+      if (RS.Save.recordCraft && craftedAfter !== craftedBefore + nTimes) {
+        return rollback('Bank error — crafting cancelled');
+      }
+      const primary = primarySkill(r);
+      let leveled = 0;
+      if (RS.Skills) {
+        // XP is credited BEFORE the single commit write so it is part of the
+        // same durable snapshot as the bank changes; level-up/milestone user
+        // feedback is deferred by Skills via Save.txDefer and dropped with
+        // the rolled-back profile if the commit fails.
+        leveled += RS.Skills.addXp(primary, totalXp);
+      }
+      if (!RS.Save.txCommit()) {
+        return rollback('Bank error — crafting cancelled');
+      }
+      const skillDef = RS.SKILLS && RS.SKILLS[primary];
+      return {
+        ok: true,
+        recipe: r,
+        item: def,
+        out: r.out,
+        count: totalOut,
+        times: nTimes,
+        xp: totalXp,
+        leveled: leveled,
+        skill: primary,
+        skillName: skillDef ? skillDef.name : primary,
+      };
     } catch (err) {
-      granted = false;
+      return rollback('Bank error — crafting cancelled');
     }
-    if (!granted) {
-      restoreStash();
-      return { ok: false, reason: 'Bank error — crafting cancelled' };
-    }
-    if (RS.Save.recordCraft) RS.Save.recordCraft(nTimes, true);
-    RS.Save.save();
-    const primary = primarySkill(r);
-    let leveled = 0;
-    if (RS.Skills) {
-      leveled += RS.Skills.addXp(primary, totalXp);
-    }
-    const skillDef = RS.SKILLS && RS.SKILLS[primary];
-    return {
-      ok: true,
-      recipe: r,
-      item: def,
-      out: r.out,
-      count: totalOut,
-      times: nTimes,
-      xp: totalXp,
-      leveled: leveled,
-      skill: primary,
-      skillName: skillDef ? skillDef.name : primary,
-    };
   }
 
   function statChips(def) {
