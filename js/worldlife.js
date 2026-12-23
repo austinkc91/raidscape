@@ -604,23 +604,53 @@
     if (RS.Audio && RS.Audio.mana) RS.Audio.mana();
   }
 
+  // Fizzle: the only safe outcome when arrival can't be trusted. The player is
+  // never moved, gains no XP / invulnerability, and the channel simply ends.
+  // (Rune consumption happens at channel start in loot.js; refunding a fizzled
+  // rune there is a deliberate follow-up, not this function's job.)
+  function teleportFizzle(msg) {
+    if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+    if (RS.Render && state.player) {
+      RS.Render.spawnFloat('⛔ ' + msg, state.player.x, state.player.y - 42, '#ff5555', 14);
+    }
+    if (RS.UI && RS.UI.toast) RS.UI.toast('⛔ ' + msg + ' The teleport fizzles — you stay put.', 'danger');
+  }
+
   function finishTeleport() {
     const ch = state.teleChannel;
     state.teleChannel = null;
     if (!ch || !state.player || !state.player.alive) return;
     const p = state.player;
-    if (RS.Render) {
-      RS.Render.spawnShockwave(p.x, p.y, 78);
-      RS.Render.spawnSparks(p.x, p.y, 22, ch.color);
+    const lw = state.world;
+    // Arrival rules are rechecked at cast-completion, not just at rune tap:
+    // the player can walk past Wilderness Lvl 20 during the ~1.5-1.75 s
+    // channel, and a gate that sealed mid-channel must not be bypassed.
+    if (RS.Wilderness && RS.Wilderness.isTeleportBlocked && RS.Wilderness.isTeleportBlocked()) {
+      teleportFizzle('A dark force blocks teleports at this Wilderness depth');
+      return;
+    }
+    if (ch.kind === 'tele_gate' && ch.gate && ch.gate.open === false) {
+      teleportFizzle('The extraction gate sealed while you channelled');
+      return;
     }
     // Re-validate on arrival: props/containers may have changed mid-channel.
     let lx = ch.tx, ly = ch.ty;
-    const lw = state.world;
     if (lw && lw.isBlocked && !lw.isDungeon && lw.isBlocked(lx, ly, 15)) {
       const fix = (ch.kind === 'tele_gate' && ch.gate)
         ? findGateLanding(lw, ch.gate, lx, ly)
         : findSafeLanding(lw, lx, ly, 18);
       lx = fix.x; ly = fix.y;
+    }
+    // The fallback search's last resort can still hand back a blocked point
+    // (everything around the target sealed off): never move the player into
+    // it — fizzle instead of stranding them inside rock.
+    if (lw && lw.isBlocked && !lw.isDungeon && lw.isBlocked(lx, ly, 15)) {
+      teleportFizzle('No safe landing here');
+      return;
+    }
+    if (RS.Render) {
+      RS.Render.spawnShockwave(p.x, p.y, 78);
+      RS.Render.spawnSparks(p.x, p.y, 22, ch.color);
     }
     p.x = lx;
     p.y = ly;
