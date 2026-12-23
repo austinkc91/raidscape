@@ -625,9 +625,32 @@
     if (!def || !def.xpLamp) return { ok: false, msg: 'Not an XP lamp' };
     if (!RS.SKILLS || !RS.SKILLS[skillId]) return { ok: false, msg: 'Choose a valid skill' };
     if (RS.Save.stashCount(lampId) < 1) return { ok: false, msg: 'No lamp in Bank' };
-    RS.Save.removeFromStash(lampId, 1);
-    const levelsGained = RS.Skills.addXp(skillId, def.xpLamp);
-    RS.Save.save();
+    // Rubbing a lamp is one atomic unit against durable storage (same
+    // contract as quest turn-in): txBegin snapshots the whole profile and
+    // defers every autosave (including the Skills.addXp level-up save), so no
+    // half-granted state — lamp removed without XP, or XP without the lamp
+    // debit — can reach storage. The single txCommit write makes real storage
+    // success observable and releases any deferred level-up/popup feedback
+    // only then; on failure or throw, txAbort restores the exact pre-rub
+    // profile (stack identity/order, XP), so a retry after storage recovery
+    // grants the XP exactly once and no false success feedback leaks out.
+    const failed = function (why) {
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint(why, 4);
+      return { ok: false, msg: why };
+    };
+    RS.Save.txBegin();
+    let levelsGained = 0;
+    try {
+      RS.Save.removeFromStash(lampId, 1);
+      levelsGained = RS.Skills.addXp(skillId, def.xpLamp);
+    } catch (err) {
+      RS.Save.txAbort();
+      return failed('Lamp not used — save failed. Your Bank and XP are unchanged. Try again.');
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return failed('Lamp not used — save failed. Your Bank and XP are unchanged. Try again.');
+    }
     return {
       ok: true,
       xp: def.xpLamp,
