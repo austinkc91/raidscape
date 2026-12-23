@@ -814,23 +814,107 @@
 
   function raiderStealOne(en, grave) {
     if (!rt.container || !rt.container.items || !rt.container.items.length) return;
-    // Pick highest-value stack to steal
+    if (!RS.Save || !RS.Save.getGravestone) return;
+    // Pick highest-value stack to steal (earliest index wins ties)
+    const live = rt.container.items;
     let bestIdx = 0;
     let bestVal = -1;
-    for (let i = 0; i < rt.container.items.length; i++) {
-      const st = rt.container.items[i];
+    for (let i = 0; i < live.length; i++) {
+      const st = live[i];
       const d = RS.ITEMS && RS.ITEMS[st.id];
       const v = d ? (d.value || 0) * st.count : 0;
       if (v > bestVal) { bestVal = v; bestIdx = i; }
     }
-    const stolen = rt.container.items.splice(bestIdx, 1)[0];
+    const stolen = live[bestIdx];
+
+    // Stage the detached exact remainder + looted count; do NOT touch the live
+    // grave container, the enemy drop payload or any success cue until the
+    // real Save transaction has committed and been verified.
+    const stagedItems = [];
+    for (let i = 0; i < live.length; i++) {
+      if (i === bestIdx) continue;
+      stagedItems.push({ id: live[i].id, count: live[i].count });
+    }
+    const stagedLooted = (grave.lootedCount || 0) + 1;
+    const stagedValue = calcStacksValue(stagedItems);
+    const staged = Object.assign({}, grave, {
+      items: stagedItems, value: stagedValue, lootedCount: stagedLooted
+    });
+    const prior = RS.Save.getGravestone();
+
+    // Checked real Save transaction: txBegin snapshots the profile and defers
+    // every write, txCommit performs the single observable write and returns
+    // true only when it reached storage, txAbort restores the exact prior
+    // profile. Validate the exact persisted remainder (or real deletion);
+    // refusal, failure or silent no-op leaves profile and runtime untouched
+    // so a valid retry remains possible.
+    const exact = function (p) {
+      return !!p && p.lootedCount === stagedLooted && p.value === stagedValue &&
+        Array.isArray(p.items) && p.items.length === stagedItems.length &&
+        stagedItems.every(function (s, i) {
+          return p.items[i] && p.items[i].id === s.id && p.items[i].count === s.count;
+        });
+    };
+    const stageMutation = function () {
+      if (stagedItems.length === 0) {
+        if (RS.Save.clearGravestone) {
+          RS.Save.clearGravestone();
+          return !RS.Save.getGravestone();
+        }
+        return false;
+      }
+      if (RS.Save.setGravestone) {
+        RS.Save.setGravestone(staged);
+        return exact(RS.Save.getGravestone());
+      }
+      return false;
+    };
+    let committed = false;
+    const useTx = typeof RS.Save.txBegin === 'function' &&
+      typeof RS.Save.txCommit === 'function' && typeof RS.Save.txAbort === 'function';
+    if (useTx) {
+      let opened = false;
+      try {
+        RS.Save.txBegin();
+        opened = true;
+        committed = stageMutation();
+        if (committed && RS.Save.txCommit() !== true) committed = false;
+      } catch (e) {
+        committed = false;
+      }
+      if (!committed) {
+        if (opened) { try { RS.Save.txAbort(); } catch (e) { /* snapshot restore best-effort */ } }
+        return;
+      }
+    } else {
+      try {
+        committed = stageMutation();
+      } catch (e) {
+        committed = false;
+      }
+      if (!committed) {
+        // No transaction API: restore the exact prior profile if the API
+        // mutated it before failing (set/clear assign before persisting).
+        const now = RS.Save.getGravestone();
+        if (now !== prior) {
+          try {
+            if (prior) RS.Save.setGravestone(prior);
+            else if (RS.Save.clearGravestone) RS.Save.clearGravestone();
+          } catch (e) { /* data already restored; nothing further can persist */ }
+        }
+        return;
+      }
+    }
+
+    // Commit verified — now perform the actual transfer, payload and cues.
+    live.splice(bestIdx, 1);
     if (!en.dropLoot) en.dropLoot = { items: [] };
     if (!Array.isArray(en.dropLoot.items)) en.dropLoot.items = [];
     en.dropLoot.items.push({ id: stolen.id, count: stolen.count });
 
-    grave.lootedCount = (grave.lootedCount || 0) + 1;
-    grave.items = rt.container.items.map(function (s) { return { id: s.id, count: s.count }; });
-    grave.value = calcStacksValue(grave.items);
+    grave.lootedCount = stagedLooted;
+    grave.items = stagedItems;
+    grave.value = stagedValue;
 
     const def = RS.ITEMS && RS.ITEMS[stolen.id];
     const itemName = def ? def.name : stolen.id;
@@ -839,15 +923,13 @@
       RS.Render.spawnSparks(rt.container.x, rt.container.y - 12, 10, '#ff6b5a');
     }
 
-    if (grave.items.length === 0) {
+    if (stagedItems.length === 0) {
       removeContainer();
-      if (RS.Save && RS.Save.clearGravestone) RS.Save.clearGravestone();
       rt.underAttack = false;
       hideHud();
       if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
       showBanner('GRAVESTONE PLUNDERED BY RAIDERS — SLAY THEM TO RECOVER!', 'danger');
     } else {
-      if (RS.Save && RS.Save.setGravestone) RS.Save.setGravestone(grave);
       showBanner('GRAVE RAIDER STOLE ' + itemName.toUpperCase() + '! SLAY THEM TO RECOVER!', 'danger');
     }
   }
