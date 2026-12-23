@@ -1535,12 +1535,31 @@
   // can never soft-lock the player out of raiding.
   function claimEmergencyIssue() {
     if (hasAnyWeapon()) return false;
+    // Durable grant: the kit must reach storage before we report success. A
+    // failed write rolls the profile back exactly (no unsaved kit, no loadout
+    // drift) so a retry after storage recovery grants it exactly once.
+    txBegin();
+    const before = {};
+    for (let i = 0; i < data.stash.length; i++) {
+      before[data.stash[i].id] = (before[data.stash[i].id] || 0) + data.stash[i].count;
+    }
     const kit = [];
     for (let i = 0; i < RESCUE_KIT.length; i++) kit.push({ id: RESCUE_KIT[i].id, count: RESCUE_KIT[i].count });
     addToStash(kit, true);
+    // Validate the actual issued kit: every entry must have been credited by
+    // exactly its listed count — reject partial/no-op grants, never double.
+    let granted = true;
+    for (let i = 0; i < kit.length; i++) {
+      let after = 0;
+      for (let j = 0; j < data.stash.length; j++) {
+        if (data.stash[j].id === kit[i].id) after += data.stash[j].count;
+      }
+      if (after - (before[kit[i].id] || 0) !== kit[i].count) { granted = false; break; }
+    }
+    if (!granted) { txAbort(); return false; }
     const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
     data.loadout = fillLoadoutDefaults(data.stash, lo, runtimeLevel);
-    save();
+    if (!txCommit()) { txAbort(); return false; }
     return true;
   }
 
@@ -1587,17 +1606,29 @@
       }
       removed.push({ id: id, count: n });
     }
+    // Durable transaction: the pending snapshot and the exact deployed-gear
+    // removal must commit to storage as one write before we hand out a plan.
+    // Any partial removal, no-op or failed write aborts and restores the full
+    // profile, so callers only ever see a plan backed by a committed write.
+    txBegin();
+    let partial = false;
     for (let i = 0; i < order.length; i++) {
       const slot = order[i];
       const id = gear[slot];
       if (!id) continue;
       const need = slot === 'ammo' ? Math.max(1, lo.ammoCount || 0) : 1;
       if (removeFromStash(id, need)) noteRemoved(id, need);
+      else partial = true;
     }
     const meds = [];
     for (let i = 0; i < 2; i++) {
-      if (lo.meds[i]) { if (removeFromStash(lo.meds[i], 1)) noteRemoved(lo.meds[i], 1); meds.push(lo.meds[i]); }
+      if (lo.meds[i]) {
+        if (removeFromStash(lo.meds[i], 1)) noteRemoved(lo.meds[i], 1);
+        else partial = true;
+        meds.push(lo.meds[i]);
+      }
     }
+    if (partial || removed.length === 0) { txAbort(); return null; }
     data.pendingRaid = {
       stacks: removed,
       loadout: {
@@ -1607,7 +1638,7 @@
       },
       at: Date.now(),
     };
-    save();
+    if (!txCommit()) { txAbort(); return null; }
     const gearDefs = RS.Equipment ? RS.Equipment.gearDefsFromIds(gearIds, lo.ammoCount) : {};
     return {
       weaponId: gear.weapon,
