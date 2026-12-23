@@ -125,6 +125,11 @@
     const mx = function (x) { return ox + x * sx; };
     const my = function (y) { return oy + y * sy; };
     const regId = (world.region && world.region.id) || 'isle';
+    if(world.continentProfile){
+      const sheet=world.atlasSheet();
+      ctx.drawImage(sheet.canvas,sheet.X0,sheet.Y0,world.w*sheet.S,world.h*sheet.S,ox,oy,w,h);
+      return;
+    }
 
     ctx.save();
     ctx.beginPath();
@@ -951,6 +956,7 @@
     const iconBase = clamp((mapRect.w / 74) * Math.min(1.35, Math.sqrt(zoom)), isFullMap ? 6.5 : 4.6, isFullMap ? 12.5 : 7.5);
     const safe = o.labelRect || mapRect;
     const placer = o.placer || createLabelPlacer(safe, o.occupied || []);
+    if(world && world.continentProfile)return placer;
     const inset = Math.max(0, Math.min(safe.x - mapRect.x, safe.y - mapRect.y));
     // Keep icons that sit just outside the cropped viewport fully inside the
     // visible sheet instead of letting the clip chop them at the map border.

@@ -188,8 +188,8 @@
   function biomeAtPlayer(world, player) {
     if (!world || world.isDungeon) return 'isle';
     if (player && RS.Biomes && RS.Biomes.at) {
-      const b = RS.Biomes.at(player.x, player.y);
-      if (b && b.id) return b.id;
+      const b = world.biomeAt ? world.biomeAt(player.x,player.y) : RS.Biomes.at(player.x, player.y);
+      if (b && b.id) return b.legacyBiomeId || b.id;
     }
     return (world.region && world.region.id) || 'isle';
   }
@@ -811,8 +811,9 @@
     state.inCursedZone = false;
     state.curseTick = 0;
 
-    buildShrines(state.world);
-    buildRareSpawns(state.world, state.combat, state.lootSys);
+    if(!state.world || !state.world.continentProfile){buildShrines(state.world);
+      buildRareSpawns(state.world, state.combat, state.lootSys);}
+    else {state.shrines=[]; state.rareSpawns=[];}
     bindShrineClicks();
     computeEnvironment();
     updateHudBadge();
@@ -1505,7 +1506,25 @@
   }
 
   // Expose public API
+  let regionCache=new WeakMap();
+  function regionSwap(ctx){
+    if(state.world)regionCache.set(state.world,{shrines:state.shrines,rareSpawns:state.rareSpawns,activeEvent:state.activeEvent});
+    const old=regionCache.get(ctx.world);
+    Object.assign(state,{world:ctx.world,player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid,
+      nearShrine:null,teleChannel:null,inCursedZone:false,curseTick:0});
+    if(old)Object.assign(state,old);
+    else {state.shrines=[];state.rareSpawns=[];state.activeEvent=null;
+      if(!ctx.world.continentProfile){buildShrines(ctx.world);buildRareSpawns(ctx.world,ctx.combat,ctx.lootSys);}
+    }
+    // Time, weather schedule and event count are raid-global, not reset.
+    state.biomeId=biomeAtPlayer(state.world,state.player);
+    state.prevWeather=state.weather;
+    state.weather=state.biomeWeathers[state.biomeId]||'clear';state.weatherBlend=0;
+    updateShrinePrompt();computeEnvironment();updateHudBadge();
+  }
+  function beginRegionRaid(ctx){regionCache=new WeakMap();startRaid(ctx);}
   RS.WorldLife = {
+    regionSwap,beginRegionRaid,
     SHRINES: SHRINES,
     startRaid: startRaid,
     stopRaid: stopRaid,

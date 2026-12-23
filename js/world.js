@@ -739,6 +739,7 @@
       population: RS.ENEMY_POPULATION, floorExtras: null,
       theme: { grassFallback: '#33472a', dirtFallback: '#6b5a3c', flagFallback: '#7b7863', tint: null },
     };
+    this.continentProfile = this.region.continentProfile || null;
     this.modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     this.cols = COLS;
     this.rows = ROWS;
@@ -776,7 +777,7 @@
     this.campRosters = this.region.campRosters || RS.CAMP_ROSTERS || null;
     this.population = this.region.population;
     this.zonePacks = this.region.zonePacks || RS.ZONE_PACKS;
-    this.dangerZones = RS.DangerZones ? RS.DangerZones.forRegion(this.region) : RS.DANGER_ZONES;
+    this.dangerZones = this.continentProfile ? this.continentProfile.dangerZones : RS.DangerZones ? RS.DangerZones.forRegion(this.region) : RS.DANGER_ZONES;
     const lairSrc = this.region.bossLairs || RS.BOSS_LAIRS || [];
     this.bossLairs = lairSrc.map(function (l) {
       return {
@@ -799,8 +800,19 @@
     this.thickets = RS.THICKETS || [];
     this.ridges = RS.RIDGES || [];
     this.landmarkFx = [];
-    if (RS.WorldCities && RS.WorldCities.applyVillageSpecs) RS.WorldCities.applyVillageSpecs();
-    this.townLayouts = (RS.VILLAGES || []).map(townLayout);
+    if (this.continentProfile) {
+      const p = this.continentProfile;
+      this.paths = p.paths;
+      this.landmarks = p.landmarks;
+      this.caveEntrances = p.dungeons;
+      this.dungeons = p.dungeons;
+      this.villages = [Object.assign({},p.town,{wallHalf:400,unwalled:true,desc:p.town.name+' settlement',labelColor:p.visual?.accent||'#a8deb4'})];
+      this.crossroads = []; this.pois = []; this.creeks = []; this.creekBridges = [];
+      this.fields = []; this.thickets = []; this.ridges = []; this.townLayouts = [];
+    } else {
+      if (RS.WorldCities && RS.WorldCities.applyVillageSpecs) RS.WorldCities.applyVillageSpecs();
+      this.townLayouts = (RS.VILLAGES || []).map(townLayout);
+    }
     this.harborPiers = [];
     this.townLights = [];
     this.floorPatches = [];
@@ -818,20 +830,24 @@
     this._chunks = new Map();
     this._neededChunks = new Set();
     this._mossPatches = [];
-    this.biomes = BIOMES;
+    this.biomes = this.continentProfile ? [this.continentProfile.biome] : BIOMES;
     this.biomePatches = {};
     this.mudPools = [];
     this.ruinFragments = [];
     this.cliffProps = [];
     this.mountainProps = [];
     this._buildMap(seed);
-    this._buildMoss(seed);
-    this._buildMud(seed);
-    this._buildBiomeDetails(seed);
-    this._buildProps(seed);
+    if (this.continentProfile) {
+      RS.ContinentRuntime.buildProps(this,seed);
+    } else {
+      this._buildMoss(seed);
+      this._buildMud(seed);
+      this._buildBiomeDetails(seed);
+      this._buildProps(seed);
+    }
     if (RS.Loot && RS.Loot.buildMapContainers) RS.Loot.buildMapContainers(this, seed);
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
-    if (RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
+    if (!this.continentProfile && RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
     this._ensureSpawnWalkable();
     this._buildShadowIndex();
     this._buildMinimap();
@@ -916,6 +932,7 @@
 
   // ---- river / bridge geometry ----
   World.prototype.riverNear = function (x, y, margin) {
+    if (this.continentProfile) return false;
     if (!RIVER || !RIVER.points || RIVER.points.length < 2) return false;
     const m = margin || 0;
     if (x < RIVER_MINX - m || x > RIVER_MAXX + m || y < RIVER_MINY - m || y > RIVER_MAXY + m) return false;
@@ -938,6 +955,7 @@
 
   // Rotated-rect test for the bridge deck. `margin` expands the deck.
   World.prototype.onBridge = function (x, y, margin) {
+    if (this.continentProfile) return false;
     if (RS.WorldRoads && RS.WorldRoads.onAnyRiverBridge) return RS.WorldRoads.onAnyRiverBridge(x, y, margin);
     if (!BRIDGE) return false;
     const dx = x - BRIDGE.x, dy = y - BRIDGE.y;
@@ -963,6 +981,7 @@
   };
 
   World.prototype.lakeNear = function (x, y, margin) {
+    if (this.continentProfile) return false;
     if (!LAKE) return false;
     const m = margin || 0;
     const nx = (x - LAKE.x) / (LAKE.rx + m);
@@ -995,6 +1014,7 @@
   // pools and loot placements stay clear of these focal places and water
   // channels.
   World.prototype.nearLandmark = function (x, y, pad) {
+    if (this.continentProfile) return this.continentProfile.places.some(p=>Math.hypot(p.x-x,p.y-y)<(pad||0)+140);
     pad = pad || 0;
     const lms = this.landmarks || [];
     for (let i = 0; i < lms.length; i++) {
@@ -1041,6 +1061,7 @@
 
   // ---------------------------------------------------------------- biomes
   World.prototype.biomeAt = function (x, y) {
+    if (this.continentProfile) return this.continentProfile.biome;
     if (RS.Biomes && RS.Biomes.at) return RS.Biomes.at(x, y);
     return null;
   };
@@ -1216,9 +1237,9 @@
       if (!okDeck && !okJetty) return true;
     }
     if (LAKE && this.lakeNear(x, y, r) && !this.onHarborPier(x, y, r) && !(RS.WorldWaterways && RS.WorldWaterways.lakeExempt && RS.WorldWaterways.lakeExempt(x, y, r))) return true;
-    if (RS.WorldWaterways && RS.WorldWaterways.isBlockedWater && RS.WorldWaterways.isBlockedWater(x, y, r)) return true;
+    if (!this.continentProfile && RS.WorldWaterways && RS.WorldWaterways.isBlockedWater && RS.WorldWaterways.isBlockedWater(x, y, r)) return true;
     // Creek channels block movement; wooden footbridge decks are the crossings.
-    if (creekNear(x, y, r)) {
+    if (!this.continentProfile && creekNear(x, y, r)) {
       if (!onFootbridge(x, y, r) && !(RS.WorldWaterways && RS.WorldWaterways.onJetty && RS.WorldWaterways.onJetty(x, y, r))) return true;
     }
     const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
@@ -4277,6 +4298,7 @@
   // any sheet resolution and scales smoothly.
   World.prototype._buildMinimapSheet = function (SIZE) {
     SIZE = SIZE || 160;
+    if (this.continentProfile) return RS.ContinentRuntime.minimap(this,SIZE);
     // Fit the world into the square, preserving aspect ratio (whichever axis
     // is longer sets the scale). The map is centred horizontally and vertically.
     const S = SIZE / Math.max(WW, WH);

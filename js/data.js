@@ -165,21 +165,22 @@
   //   5. named safe territory caps at safe; mid territories follow the band.
   function resolveDanger(x, y, zones) {
     const grad = RS.DANGER_GRADIENT || {};
-    const spawn = RS.SPAWN || { x: 0, y: 0 };
+    const profile=zones && zones.continentProfile;
+    const spawn = profile ? profile.spawn : RS.SPAWN || { x: 0, y: 0 };
     const dist = Math.hypot(x - spawn.x, y - spawn.y);
     const safeR = grad.safeRadius || 2800;
     const midR = grad.midRadius || 6200;
     const deepR = grad.deepRadius || 8000;
 
     const gateR = grad.gateSafeRadius || 1050;
-    const gates = RS.ZONES || [];
+    const gates = profile ? profile.zones : RS.ZONES || [];
     for (let i = 0; i < gates.length; i++) {
       if (Math.hypot(x - gates[i].x, y - gates[i].y) <= gates[i].radius + gateR) {
         return { name: 'safe', t: 0, dist: dist, source: 'gate' };
       }
     }
 
-    const lairs = RS.BOSS_LAIRS || [];
+    const lairs = profile ? profile.bossLairs : RS.BOSS_LAIRS || [];
     const lairPad = grad.lairPad !== undefined ? grad.lairPad : 120;
     for (let i = 0; i < lairs.length; i++) {
       if (Math.hypot(x - lairs[i].x, y - lairs[i].y) <= lairs[i].radius + lairPad) {
@@ -283,7 +284,7 @@
       if (zone._tier) return zone._tier;
       if (zone.x !== undefined && zone.y !== undefined) {
         if (!zone._gradientTier) {
-          zone._gradientTier = buildDangerTier(resolveDanger(zone.x, zone.y, RS.DANGER_ZONES));
+          zone._gradientTier = buildDangerTier(resolveDanger(zone.x, zone.y, zone.continentZones || RS.DANGER_ZONES));
         }
         return zone._gradientTier;
       }

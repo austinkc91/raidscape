@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.window=global;global.RS={};global.document={getElementById:()=>null};global.addEventListener=()=>{};
+const storage=new Map();global.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
+for(const f of ['utils','data','items','regions','skills','save','loot','wilderness'])require('../../js/'+f+'.js');
+RS.Save.load();
+const x=(RS.Wilderness.BOUNDS.minX+RS.Wilderness.BOUNDS.maxX)/2,y=RS.Wilderness.BOUNDS.minY+80;
+assert(RS.Wilderness.levelAt(x,y)>20); // same coordinate really is deep legacy Wildy
+const player={x,y,alive:true},region={id:'verdant'},biome={id:'verdant-woodland'},world={continentProfile:{id:'verdant'},region,biomeAt:()=>biome,containers:[],nodes:[]};
+RS.Wilderness.startRaid({world,player,combat:{world},lootSys:null,raid:{}});
+const prior=JSON.stringify(RS.Save.data);
+assert.equal(RS.Wilderness.getLootBonus(x,y,{x,y}),null);
+assert.deepEqual(RS.Wilderness.rollBonusItems(x,y,()=>0),[]);
+assert.equal(RS.Wilderness.isTeleportBlocked(x,y),false);
+assert.equal(RS.Wilderness.onPlayerDeath(player,null,null),null);
+assert.equal(JSON.stringify(RS.Save.data),prior,'unrelated region established a legacy Wilderness pile');
+let observed=null;RS.Collection={onItemLooted:(item,b,count)=>{observed={item,b,count}}};
+const gear=RS.Save.prepareDeploy();assert(gear);
+const loot=new RS.LootSystem(world,player,{}, {}, {weaponId:gear.weaponId,gearIds:gear.gearIds});
+assert.equal(loot.inv.add('ore',1),1);assert.deepEqual(observed,{item:'ore',b:'verdant-woodland',count:1});
+const oldWorld={region:{id:'isle'},containers:[],nodes:[]};
+loot.setWorld(oldWorld);assert.equal(loot.inv.add('ore',1),1);
+assert.equal(observed.b,RS.Biomes.at(x,y).id);
+console.log('REGIONAL ATTRIBUTION PASS: native Wilderness deep coordinate cannot grant extra loot, teleblock or persisted death pile; native inventory uses new-region biome only and restores legacy attribution on world return');

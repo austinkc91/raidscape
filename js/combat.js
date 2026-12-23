@@ -1499,7 +1499,7 @@
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
     if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.kind, this);
-    const _killBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.x, this.y) : null;
+    const _killBiome = c?.world?.continentProfile ? c.world.biomeAt(this.x,this.y) : (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.x, this.y) : null;
     if (RS.Collection && RS.Collection.onEnemyKill) RS.Collection.onEnemyKill(this, _killBiome ? _killBiome.id : null);
     if (this.def && this.def.boss) {
       if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.kind);
@@ -2501,7 +2501,7 @@
     camp.members = [];
     const plan = camp.spawnPlan;
     const rng = this.campRng || this.rng;
-    const biome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(camp.x, camp.y) : null;
+    const biome = this.world?.continentProfile ? this.world.biomeAt(camp.x,camp.y) : (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(camp.x, camp.y) : null;
     const biomeId = biome ? biome.id : 'isle';
     const isNight = !!(RS.WorldLife && RS.WorldLife.isNight && RS.WorldLife.isNight());
     for (let i = 0; i < plan.length; i++) {

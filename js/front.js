@@ -11,15 +11,19 @@
   let selectOpen = false;
   let confirmCb = null;
   let confirmOpen = false;
+  let atlasOpen=false, atlasController=null;
   const state = { regionId: 'isle', modifierId: 'standard', contractId: null, spawnId: 'haven' };
 
   function currentSpawn() {
+    const profile=RS.ContinentRuntime && RS.ContinentRuntime.getProfile(state.regionId);
+    if(profile)return RS.Regions.get(state.regionId).spawn;
     if (RS.SpawnPoints) return RS.SpawnPoints.get(state.spawnId);
     return { id: 'haven', name: 'Haven Drop', short: 'Haven', cat: 'haven', tier: 'safe',
       x: RS.SPAWN ? RS.SPAWN.x : 11900, y: RS.SPAWN ? RS.SPAWN.y : 8000, desc: '', hint: '' };
   }
 
   function currentSpawnRisk() {
+    if(RS.ContinentRuntime && RS.ContinentRuntime.getProfile(state.regionId))return {tier:"safe", label:"SAFE", color:"#8fe4a0"};
     if (RS.SpawnPoints) return RS.SpawnPoints.riskOf(currentSpawn());
     return { tier: 'safe', label: 'SAFE', color: '#8fe4a0' };
   }
@@ -314,6 +318,7 @@
     for (let i = 0; i < list.length; i++) {
       const region = list[i];
       const selected = region.id === state.regionId;
+      const entry=RS.ContinentRuntime ? RS.ContinentRuntime.gate(region.id) : {ok:true};
       const rc = RS.Regions.riskClass(region);
       const accent = (region.theme && region.theme.preview && region.theme.preview.accent) || '#ffd166';
       const glow = (region.theme && region.theme.preview && region.theme.preview.glow) || 'rgba(255,209,102,.4)';
@@ -334,7 +339,7 @@
           (contractHere ? '<span class="contract-pin">' + (contractPicked ? 'CONTRACT PICKED' : 'CONTRACT HERE') + '</span>' : '') +
         '</div>' +
         '<div class="region-body">' +
-          '<div class="region-kicker">' + esc(region.kicker) + '</div>' +
+          '<div class="region-kicker">' + esc(entry.ok?region.kicker:entry.reason) + '</div>' +
           '<h4 class="region-name">' + esc(region.name) + '</h4>' +
           '<p class="region-desc">' + esc(region.desc) + '</p>' +
           '<div class="region-tags">' + tags + '</div>' +
@@ -367,6 +372,20 @@
   function renderDrop() {
     const wrap = el.dropList;
     if (!wrap || !RS.SpawnPoints) return;
+    const regional=RS.ContinentRuntime && RS.ContinentRuntime.getProfile(state.regionId);
+    if(el.dropMapBtn){el.dropMapBtn.textContent=regional?'CONTINENT ATLAS':'WORLD MAP';el.dropMapBtn.setAttribute('aria-label',regional?'Open continent atlas':'Open full world map');}
+    if(regional){
+      const selected=currentSpawn();
+      wrap.innerHTML='<div class="drop-group-head haven">REGIONAL ENTRANCE</div><button class="drop-card selected wide" type="button" role="radio" aria-checked="true"><span class="drop-name">'+esc(selected.name)+'</span><span class="drop-risk safe">SAFE</span></button>';
+      if(el.dropCount)el.dropCount.textContent='1 regional entrance';
+      if(el.dropNote)el.dropNote.textContent='Travel to '+selected.name+' · '+RS.Regions.get(state.regionId).name;
+      if(el.dropMap){const c=el.dropMap.getContext('2d');c.clearRect(0,0,el.dropMap.width,el.dropMap.height);
+        const fake={w:RS.CFG.worldW,h:RS.CFG.worldH,paths:regional.paths,props:[],continentProfile:regional};
+        const sheet=RS.ContinentRuntime.minimap(fake,Math.max(160,Math.min(el.dropMap.width,el.dropMap.height)));
+        c.drawImage(sheet.canvas,(el.dropMap.width-sheet.canvas.width)/2,(el.dropMap.height-sheet.canvas.height)/2);
+      }
+      return;
+    }
     const spawns = RS.SpawnPoints.list;
     const selected = currentSpawn();
     const groups = [
@@ -439,6 +458,7 @@
   }
 
   function openDropMap() {
+    if(RS.ContinentRuntime?.getProfile(state.regionId)){toggleAtlas(true);return true;}
     if (!RS.Discovery || !RS.Discovery.openMap) return;
     const world = titleWorld();
     if (!world) return;
@@ -621,9 +641,31 @@
     renderAll();
   }
 
+  function toggleAtlas(show) {
+    if(!el.atlas || !el.atlasToggle || !RS.ContinentAtlas)return;
+    atlasOpen=!!show;
+    el.atlas.hidden=!atlasOpen;
+    el.regions.style.display=atlasOpen?'none':'';
+    el.atlasToggle.setAttribute('aria-expanded',String(atlasOpen));
+    el.atlasToggle.textContent=atlasOpen?'Raid regions':'Continent Atlas';
+    if(atlasOpen){
+      if(atlasController)atlasController.destroy();
+      atlasController=RS.ContinentAtlas.renderInto(el.atlas,{
+        selectedId:state.regionId==='isle'?'haven':state.regionId,
+        canEnter:id=>RS.ContinentRuntime.gate(id),
+        onSelect:id=>{toggleAtlas(false);selectRegion(id==='haven'?'isle':id);}
+      });
+    }
+  }
+
   // -------------------------------------------------------------- select
   function selectRegion(id) {
     if (!RS.Regions.has(id)) return;
+    if(RS.ContinentRuntime && !RS.ContinentRuntime.gate(id).ok) {
+      if(RS.Audio)RS.Audio.deny();
+      if(el.dropNote)el.dropNote.textContent=RS.ContinentRuntime.gate(id).reason;
+      return;
+    }
     state.regionId = id;
     if (RS.Audio) RS.Audio.click();
     renderAll();
@@ -649,6 +691,7 @@
 
   function open() {
     selectOpen = true;
+    toggleAtlas(false);
     if (RS.Save) RS.Save.validateLoadout(true);
     ensureContractSelection();
     if (RS.SpawnPoints && (!RS.SpawnPoints.has(state.spawnId) || (RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(state.spawnId)))) state.spawnId = RS.SpawnPoints.defaultId;
@@ -662,6 +705,7 @@
 
   function close() {
     selectOpen = false;
+    toggleAtlas(false);
     // A lifecycle screen transition must not leave a deferred confirm callback
     // armed (stale New Game / reset confirmations could then fire on another
     // screen and wipe a newer save). Invalidate it like a cancel.
@@ -739,6 +783,9 @@
   function init(cbs) {
     callbacks = cbs || {};
     el.regions = document.getElementById('select-regions');
+    el.atlas = document.getElementById('select-continent-atlas');
+    el.atlasToggle = document.getElementById('select-continent-toggle');
+    if(el.atlasToggle)el.atlasToggle.addEventListener('click',()=>toggleAtlas(!atlasOpen));
     el.modifiers = document.getElementById('select-modifiers');
     el.contract = document.getElementById('select-contract');
     el.brief = document.getElementById('select-brief');
@@ -818,6 +865,7 @@
 
     if (el.dropMap) {
       el.dropMap.addEventListener('click', function (e) {
+        if(RS.ContinentRuntime?.getProfile(state.regionId)){openDropMap();return;}
         if (RS.Discovery && RS.Discovery.hitDropMap) {
           const id = RS.Discovery.hitDropMap(el.dropMap, e.clientX, e.clientY);
           if (id) selectSpawn(id);
@@ -895,6 +943,7 @@
     state,
     selectSpawn,
     openDropMap,
+    toggleContinentAtlas:function(){toggleAtlas(!atlasOpen);return atlasOpen;},
     currentSpawn,
     drawRegionPreview,
   };

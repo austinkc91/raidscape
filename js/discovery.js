@@ -54,7 +54,7 @@
     const out = [];
     const regionId = (world.region && world.region.id) || 'isle';
 
-    const biomes = (RS.Biomes && RS.Biomes.list) ? RS.Biomes.list : [];
+    const biomes = world.continentProfile ? world.biomes : (RS.Biomes && RS.Biomes.list) ? RS.Biomes.list : [];
     for (let i = 0; i < biomes.length; i++) {
       const b = biomes[i];
       if (!b || !b.id || !b.label) continue;
@@ -67,7 +67,7 @@
       });
     }
 
-    const villages = RS.VILLAGES || [];
+    const villages = world.villages || RS.VILLAGES || [];
     for (let i = 0; i < villages.length; i++) {
       const v = villages[i];
       if (!v || !v.id) continue;
@@ -80,7 +80,7 @@
       });
     }
 
-    const passes = (RS.Mountains && RS.Mountains.passes) ? RS.Mountains.passes : [];
+    const passes = !world.continentProfile && (RS.Mountains && RS.Mountains.passes) ? RS.Mountains.passes : [];
     for (let i = 0; i < passes.length; i++) {
       const p = passes[i];
       if (!p || !p.id) continue;
@@ -96,7 +96,7 @@
       });
     }
 
-    const waterPois = (RS.WorldWaterways && RS.WorldWaterways.WATER_POIS) || [];
+    const waterPois = !world.continentProfile && (RS.WorldWaterways && RS.WorldWaterways.WATER_POIS) || [];
     for (let i = 0; i < waterPois.length; i++) {
       const wp = waterPois[i];
       out.push({
@@ -106,7 +106,7 @@
         color: wp.color || '#78e6ff', xp: CATS.landmark.xp, detect: 'circle', ref: wp,
       });
     }
-    const landmarks = RS.LANDMARKS || [];
+    const landmarks = world.landmarks || RS.LANDMARKS || [];
     for (let i = 0; i < landmarks.length; i++) {
       const l = landmarks[i];
       if (!l || !l.id) continue;
@@ -119,7 +119,7 @@
       });
     }
 
-    const advPois = (RS.WorldPois && RS.WorldPois.list) ? RS.WorldPois.list : [];
+    const advPois = !world.continentProfile && (RS.WorldPois && RS.WorldPois.list) ? RS.WorldPois.list : [];
     for (let i = 0; i < advPois.length; i++) {
       const ap = advPois[i];
       if (!ap || !ap.id) continue;
@@ -157,6 +157,10 @@
       });
     }
 
+    const travel=(world.containers||[]).find(c=>c.continentTravel);
+    if(travel)out.push({key:'landmark:continent-trail-'+regionId,kind:'landmark',id:'continent-trail-'+regionId,regionId,
+      name:travel.name,short:travel.name,x:travel.x,y:travel.y,r:220,icon:CATS.landmark.icon,color:'#c5e6a0',
+      xp:CATS.landmark.xp,detect:'circle',ref:travel});
     const zones = world.zones || RS.ZONES || [];
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
@@ -199,7 +203,7 @@
   function reaches(place, world, player) {
     if (!place || !player) return false;
     if (place.kind === 'biome') {
-      const b = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
+      const b = world.biomeAt ? world.biomeAt(player.x,player.y) : (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
       return !!(b && b.id === place.biomeId);
     }
     if (place.kind === 'village') {
@@ -304,7 +308,7 @@
         announce(entry, player, !!deferFirst || out.length > 1);
       }
     }
-    if (RS.WorldPois && RS.WorldPois.updateEncounters) RS.WorldPois.updateEncounters(world, player, state);
+    if (!world.continentProfile && RS.WorldPois && RS.WorldPois.updateEncounters) RS.WorldPois.updateEncounters(world, player, state);
     return out || NO_UPDATES;
   }
 
@@ -867,10 +871,10 @@
     if (!places.length) return;
     const player = opts && opts.player;
     const raid = opts && opts.raid;
-    const curBiome = (player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
+    const curBiome = player && world.biomeAt ? world.biomeAt(player.x,player.y) : (player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
     let curTownId = null;
     if (player && RS.World && RS.World.inTown) {
-      const villages = RS.VILLAGES || [];
+      const villages = world.villages || RS.VILLAGES || [];
       const pad = (RS.TOWN && RS.TOWN.arrivePad) || 30;
       for (let i = 0; i < villages.length; i++) {
         if (RS.World.inTown(villages[i], player.x, player.y, pad)) { curTownId = villages[i].id; break; }
@@ -1193,7 +1197,7 @@
 
     // Danger gradient wash + rings centred on the Haven hub (RS.SPAWN), the
     // same hub combat and loot use. Safe core -> mid belt -> hot deep woods.
-    const hub = RS.SPAWN || { x: 11900, y: 8000 };
+    const hub = world.continentProfile ? world.continentProfile.spawn : RS.SPAWN || { x: 11900, y: 8000 };
     const grad = RS.DANGER_GRADIENT || {};
     const hpx = mx(hub.x), hpy = my(hub.y);
     const safeR = (grad.safeRadius || 2800) * mapScale;
@@ -1221,7 +1225,7 @@
       ctx.restore();
     }
 
-    if (RS.WorldRoads && RS.WorldRoads.drawAtlasOverlay) {
+    if (!world.continentProfile && RS.WorldRoads && RS.WorldRoads.drawAtlasOverlay) {
       // Roads + signpost dots only; bridge name plates are placed after the
       // name-pill pass via drawAtlasBridgeLabels so they can't be covered.
       RS.WorldRoads.drawAtlasOverlay(ctx, mx, my, mapScale, { deferLabels: true });
@@ -1282,12 +1286,12 @@
     // hot Emberdeep Drop pin clamps to the top edge and its glow overlaps the
     // FROST banner if banners are placed first. Compute the clamped pins once
     // and draw them after the cartography overlay with their rects reserved.
-    const spawnList = RS.SPAWN_POINTS || [];
+    const spawnList = world.continentProfile ? [world.region.spawn] : RS.SPAWN_POINTS || [];
     const raidSpawnIdPre = mapMode === 'raid' ? (world.spawnId || null) : null;
     const spawnMarks = [];
     for (let i = 0; i < spawnList.length; i++) {
       const sp = spawnList[i];
-      const unlocked = !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
+      const unlocked = !!world.continentProfile || !RS.SpawnPoints || !RS.SpawnPoints.isUnlocked || RS.SpawnPoints.isUnlocked(sp);
       const cur = mapMode === 'raid' && sp.id === raidSpawnIdPre;
       if (mapMode === 'raid' && !unlocked && !cur) continue;
       const cm = clampMarker(mx(sp.x), my(sp.y), spawnR);
@@ -1299,7 +1303,7 @@
     // Dungeon and boss-lair approach rings sit underneath the cartography
     // banners and name pills. They used to draw late, which let the purple
     // Watchspire ring cover the FROST banner at the top of the map.
-    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.drawMapOverlay && world && world.w) {
+    if (RS.WorldDungeonApproaches && RS.WorldDungeonApproaches.drawMapOverlay && world && world.w && !world.continentProfile) {
       ctx.save();
       roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
       ctx.clip();
@@ -1523,7 +1527,7 @@
 
     // Loot container diamonds and Wilderness corner badges go under the name
     // pills so POI text always renders cleanly on top.
-    if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w) {
+    if (RS.Wilderness && RS.Wilderness.drawMapOverlay && world && world.w && !world.continentProfile) {
       ctx.save();
       roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
       ctx.clip();
@@ -1602,18 +1606,18 @@
     }
     // Bridge name plates (world_roads.js) join the same collision-aware pass
     // instead of painting under the biome/POI pills.
-    if (RS.WorldRoads && RS.WorldRoads.drawAtlasBridgeLabels) {
+    if (!world.continentProfile && RS.WorldRoads && RS.WorldRoads.drawAtlasBridgeLabels) {
       RS.WorldRoads.drawAtlasBridgeLabels(ctx, mx, my, {
         placeLabel: placeLabel, occupied: occupied, mapRect: labelRect, fontPx: zoneFont,
       });
     }
-    if (RS.WorldWaterways && RS.WorldWaterways.drawMapOverlay && world && world.w) {
+    if (RS.WorldWaterways && RS.WorldWaterways.drawMapOverlay && world && world.w && !world.continentProfile) {
       RS.WorldWaterways.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.WorldLife && RS.WorldLife.drawMapOverlay && world && world.w) {
       RS.WorldLife.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true, { occupied: occupied, mapRect: labelRect, placeLabel: placeLabel });
     }
-    if (RS.WorldRiskLayout && RS.WorldRiskLayout.drawMapOverlay && world && world.w) {
+    if (RS.WorldRiskLayout && RS.WorldRiskLayout.drawMapOverlay && world && world.w && !world.continentProfile) {
       RS.WorldRiskLayout.drawMapOverlay(ctx, mapX, mapY, mapW / world.w, performance.now() / 1000, true);
     }
     if (RS.Gravestone && RS.Gravestone.drawMapOverlay && world && world.w && !(RS.LootVis && RS.LootVis.getFlag && !RS.LootVis.getFlag('mapGravestone'))) {
@@ -1779,7 +1783,7 @@
     // Danger gradient wash centred on the Haven hub (RS.SPAWN).
     const dz = RS.DangerZones;
     const grad = (dz && dz.gradient) || RS.DANGER_GRADIENT || {};
-    const hub = RS.SPAWN || world.spawn || { x: world.w / 2, y: world.h / 2 };
+    const hub = world.continentProfile ? world.continentProfile.spawn : RS.SPAWN || world.spawn || { x: world.w / 2, y: world.h / 2 };
     const sx = mx(hub.x), sy = my(hub.y);
     const safeR = (grad.safeRadius || 2800) * s;
     const midR = (grad.midRadius || 6200) * s;
@@ -2214,6 +2218,7 @@
       if (RS.Front && RS.Front.isConfirmOpen && RS.Front.isConfirmOpen()) return false;
       const w = (game && game.titleWorld) || null;
       const st = RS.Front && RS.Front.state ? RS.Front.state : null;
+      if(st && RS.ContinentRuntime?.getProfile(st.regionId))return RS.Front.toggleContinentAtlas();
       return openMap(w, null, {
         mode: 'select',
         spawnId: st ? st.spawnId : null,

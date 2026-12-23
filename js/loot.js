@@ -869,7 +869,7 @@
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
       // Keep loot off the painted lanes, trails and far-visible landmarks.
-      if (RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 110)) return false;
+      if (world.continentProfile ? RS.ContinentRuntime.localDistanceToPath(world.paths,x,y)<110 : RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 110)) return false;
       if (world.nearLandmark && world.nearLandmark(x, y, 90)) return false;
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
@@ -961,6 +961,26 @@
         c._collider = col;
       }
       return c;
+    }
+
+    if(world.continentProfile) {
+      const p=world.continentProfile;
+      for(const centre of p.places.filter(q=>['town','resource','landmark','dungeon','cave'].includes(q.role))) {
+        for(let i=0;i<5;i++){
+          const a=i*TAU/5+.35, d=235+i*34;
+          const x=centre.x+Math.cos(a)*d,y=centre.y+Math.sin(a)*d;
+          const type=i===0?'locker':i===1?'wreck':i===2?'crate':'barrel';
+          if(spotOk(x,y,type,{gap:70,spawnPad:130}))add(type,x,y,i===0?2:1);
+        }
+      }
+      for(const d of p.dungeons) {
+        list.push({type:'dungeon',name:d.name,icon:'key',portal:true,portalKind:'enter',
+          dungeonId:d.id,dungeonKind:d.kind,glow:d.glow,x:d.x,y:d.y+34,w:0,h:0,r:58,solid:false,
+          seed:0,tier:1,bonus:null,regionId,zoneId:d.id,zoneName:d.name,extraRolls:0,state:'closed',
+          items:[],glintRank:0,glintColor:RS.RARITY.common.color,locked:false,lockedDenyT:0,
+          searchTime:0,searchT:0,popT:0,breakable:false,broken:false,keyCache:false,journal:false,isPortal:true,source:null});
+      }
+      return list;
     }
 
     // Starter cache beside the skeleton pack's camp: a tier-3 vault coffer and
@@ -1645,7 +1665,7 @@
       if (x < r + TILE || y < r + TILE || x > world.w - r - TILE || y > world.h - r - TILE) return false;
       if (world.isBlocked(x, y, r)) return false;
       // Harvest nodes stay off lanes/trails and landmark courtyards.
-      if (RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 100)) return false;
+      if (world.continentProfile ? RS.ContinentRuntime.localDistanceToPath(world.paths,x,y)<100 : RS.World && RS.World.pathNear && RS.World.pathNear(x, y, 100)) return false;
       if (world.nearLandmark && world.nearLandmark(x, y, 80)) return false;
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
@@ -1744,6 +1764,19 @@
         return true;
       }
       return false;
+    }
+
+    if(world.continentProfile) {
+      const p=world.continentProfile;
+      for(const centre of [p.spawn,p.resource,p.town]) {
+        for(let i=0;i<9;i++){
+          const a=i*TAU/9+.6,d=205+i*46;
+          const x=centre.x+Math.cos(a)*d,y=centre.y+Math.sin(a)*d, type=i%5===0?'herb':p.biome.harvest;
+          if(!NODE_TYPES[type])continue;
+          if(spotOk(x,y,type,{gap:98,spawnPad:150}))add(type,x,y,centre===p.resource?2:1);
+        }
+      }
+      return list;
     }
 
     // Starter nodes right outside the drop point use the drop point's own
@@ -3171,7 +3204,7 @@
       n -= take;
     }
     if (added > 0 && RS.Collection && RS.Collection.onItemLooted) {
-      const b = (this.player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.player.x, this.player.y) : null;
+      const b = this.player && this.world?.continentProfile ? this.world.biomeAt(this.player.x,this.player.y) : (this.player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.player.x, this.player.y) : null;
       RS.Collection.onItemLooted(id, b ? b.id : null, added);
     }
     return added;
@@ -3188,6 +3221,7 @@
     this.nodes = world.nodes || (world.nodes = []);
     this.inv = new RaidInventory(opts || {});
     this.inv.player = player;
+    this.inv.world = world;
     this.search = null;   // { c, t, time, kind: 'container' | 'node' }
     this.near = null;     // nearest interactable container / harvest node
     this.healCd = 0;
@@ -3212,6 +3246,7 @@
   // without losing the carried pack or healing cooldown.
   LootSystem.prototype.setWorld = function (world) {
     this.world = world;
+    this.inv.world = world;
     this.containers = world.containers || (world.containers = []);
     for (let i = 0; i < this.containers.length; i++) ensureGlint(this.containers[i]);
     this.nodes = world.nodes || (world.nodes = []);

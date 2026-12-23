@@ -299,7 +299,8 @@
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function biomeForPoint(x, y, biomes) {
+  function biomeForPoint(x, y, biomes, world) {
+    if(world?.continentProfile)return world.biomeAt(x,y);
     if (RS.Biomes && RS.Biomes.at) {
       const direct = RS.Biomes.at(x, y);
       if (direct && direct.id) return direct;
@@ -316,7 +317,7 @@
   }
 
   function computeBiomeProgress(world) {
-    const biomes = (RS.Biomes && RS.Biomes.list) ? RS.Biomes.list : [];
+    const biomes = world?.continentProfile ? world.biomes : (RS.Biomes && RS.Biomes.list) ? RS.Biomes.list : [];
     const places = (RS.Discovery && RS.Discovery.placesFor && world) ? RS.Discovery.placesFor(world) : [];
     const region = (world && world.region) || {};
     const regionId = region.id || 'isle';
@@ -358,7 +359,7 @@
 
       let bId = p.kind === 'biome' ? p.biomeId : null;
       if (!bId) {
-        const b = biomeForPoint(p.x, p.y, biomes);
+        const b = biomeForPoint(p.x, p.y, biomes,world);
         bId = b ? b.id : null;
       }
       const row = bId ? byId[bId] : null;
@@ -379,7 +380,7 @@
 
     // Count extraction-linked spawns unlocked vs total.
     let extSpawnsUnlocked = 0, extSpawnsTotal = 0;
-    const allSpawns = RS.SPAWN_POINTS || [];
+    const allSpawns = world?.continentProfile ? [] : RS.SPAWN_POINTS || [];
     for (let i = 0; i < allSpawns.length; i++) {
       const sp = allSpawns[i];
       if (!sp.requiresExtraction) continue;
@@ -392,6 +393,7 @@
     return {
       regionId: regionId,
       regionName: regionName,
+      regionalSpawn: world?.continentProfile ? world.region.spawn.name : null,
       discovered: totalDisc,
       total: totalPlaces,
       pct: totalPlaces ? Math.round((totalDisc / totalPlaces) * 100) : 0,
@@ -415,7 +417,7 @@
 
     html += '<div class="su-summary-pills">' +
       '<span class="su-pill" title="Find extraction portals in-world to reveal them on the map">Gates ' + prog.extractionsDiscovered + '/' + prog.extractionsTotal + '</span>' +
-      '<span class="su-pill su-pill-spawn" title="Extract through discovered gates to permanently unlock nearby drop points">Gate Spawns ' + prog.spawnsUnlocked + '/' + prog.spawnsTotal + '</span>' +
+      (prog.regionalSpawn ? '<span class="su-pill su-pill-spawn">Regional entry: '+escHtml(prog.regionalSpawn)+'</span>' : '<span class="su-pill su-pill-spawn" title="Extract through discovered gates to permanently unlock nearby drop points">Gate Spawns ' + prog.spawnsUnlocked + '/' + prog.spawnsTotal + '</span>') +
     '</div>';
 
     for (let i = 0; i < prog.biomes.length; i++) {
