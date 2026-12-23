@@ -148,7 +148,7 @@
     {
       "name": "HeroGearBootsRobeMesh",
       "primitives": 1,
-      "triangles": 4457
+      "triangles": 1931
     },
     {
       "name": "HeroGearCapeMesh",
@@ -198,7 +198,7 @@
     {
       "name": "HeroGearLegsRobeMesh",
       "primitives": 1,
-      "triangles": 1950
+      "triangles": 4476
     },
     {
       "name": "HeroGearPendantMesh",
