@@ -15932,6 +15932,44 @@
     }
   };
 
+  // Read-only occlusion cue: a visible prop/structure instance genuinely
+  // standing between camera and hero (segment hit with clearance, chunk-box
+  // gated) enables the see-through silhouette below. Nothing in the world is
+  // mutated here: when the view is clear (open grass, plaza) the silhouette
+  // pass never runs at all, so the hero keeps his intended armor/cloth/face/
+  // weapon colors on every renderer backend instead of a pale tint.
+  Scene3D.prototype._updateOcclCue = function (player) {
+    this._occlActive = false;
+    const root = this.playerRig && this.playerRig.root;
+    const cam = this.camera;
+    if (!player || !cam || !root || !root.visible) return;
+    const ray = this._occlRay || (this._occlRay = new THREE.Ray());
+    const pt = this._occlPt || (this._occlPt = new THREE.Vector3());
+    ray.origin.copy(cam.position);
+    pt.set(root.position.x, root.position.y + 34, root.position.z);
+    ray.direction.copy(pt).sub(ray.origin);
+    const dist = ray.direction.length();
+    if (dist < 2) return;
+    ray.direction.normalize();
+    const rc = this._occlRc || (this._occlRc = new THREE.Raycaster());
+    rc.set(ray.origin, ray.direction);
+    rc.near = 1;
+    rc.far = Math.max(1, dist - 55);
+    const px = player.x, pz = player.y;
+    const lists = [this._propMeshes, this._structMeshes];
+    for (let li = 0; li < lists.length; li++) {
+      const arr = lists[li] || [];
+      for (let i = 0; i < arr.length; i++) {
+        const m = arr[i];
+        if (!m.visible) continue;
+        const box = m.userData && m.userData.rsBox;
+        if (box && (px < box.min.x - 900 || px > box.max.x + 900 ||
+                    pz < box.min.z - 900 || pz > box.max.z + 900)) continue;
+        if (rc.intersectObject(m, false).length) { this._occlActive = true; return; }
+      }
+    }
+  };
+
   // Player see-through pass: after the main render, draw the player (and mount)
   // once more with reversed depth so only the parts hidden behind trees,
   // buildings, walls, rocks or any other object show, as a bright tinted
@@ -15939,6 +15977,12 @@
   Scene3D.prototype._renderPlayerSilhouette = function (mode) {
     const rig = this.playerRig;
     if (mode === 'title' || !rig || !rig.root || !rig.root.visible) return;
+    // Strictly an occlusion cue: only runs while the read-only segment check
+    // (_updateOcclCue) finds solid geometry in front of the hero. The reversed
+    // depth test alone proved unreliable across render backends, so without
+    // this gate an unobstructed hero (or his self-occluded back surfaces)
+    // could be tinted over.
+    if (!this._occlActive) return;
     const r = this.renderer;
     if (!this._silScene) {
       this._silScene = new THREE.Scene();
@@ -19994,6 +20038,10 @@
     this._updateShatter(dt);
     this._updateFxParticles(dt, time);
     this._updateAmbientMotes(mode, opts, time, dt);
+    // Same-frame eligibility: camera and rig are both current after the
+    // player/tree/container updates above, so the cue never lags a frame
+    // while moving or teleporting. Read-only; no world mutation.
+    this._updateOcclCue(mode === 'raid' ? opts.player : null);
     this.renderer.render(this.scene, this.camera);
     this._renderPlayerSilhouette(mode);
   };
