@@ -731,12 +731,27 @@
     // success feedback leaks on failure.
     RS.Save.txBegin();
     try {
+      // Verify every delivery actually landed in the live profile: a silent
+      // or partial credit (e.g. a stubbed/failed addCoins) must roll the whole
+      // transaction back instead of committing an empty reward.
+      const coinsBefore = t.coins > 0 ? RS.Save.coins() : 0;
+      const xpBefore = (RS.Skills && RS.Skills.xp && xpEarned > 0) ? RS.Skills.xp('slayer') : 0;
       sl.points = (sl.points || 0) + ptsEarned;
       sl.completed = (sl.completed || 0) + 1;
       sl.streak = (sl.streak || 0) + 1;
       sl.task = null;
-      if (t.coins > 0) RS.Save.addCoins(t.coins, true);
-      if (RS.Skills && RS.Skills.addXp && xpEarned > 0) RS.Skills.addXp('slayer', xpEarned);
+      if (t.coins > 0) {
+        RS.Save.addCoins(t.coins, true);
+        if (RS.Save.coins() - coinsBefore !== t.coins) throw new Error('coin credit mismatch');
+      }
+      if (RS.Skills && RS.Skills.addXp && xpEarned > 0) {
+        RS.Skills.addXp('slayer', xpEarned);
+        // addXp may scale up (raids/diary multipliers) and caps at max XP;
+        // require at least the un-multiplied credit unless the skill is capped.
+        const cap = RS.Skills.xpForLevel ? RS.Skills.xpForLevel(99) : Infinity;
+        const need = Math.min(xpEarned, Math.max(0, cap - xpBefore)) - 0.05; // XP stores 0.1 granularity
+        if (RS.Skills.xp('slayer') - xpBefore < need) throw new Error('xp credit mismatch');
+      }
     } catch (err) {
       RS.Save.txAbort();
       return { ok: false, msg: 'Reward delivery failed — task not claimed. Try again.' };
@@ -806,6 +821,19 @@
     // retry grants the purchase exactly once with no partial debit/credit.
     RS.Save.txBegin();
     try {
+      // Verify every delivery actually landed: silent/partial item or coin
+      // credit must roll back the whole purchase, not commit a silent no-op.
+      const deliver = {};
+      if (entry.item) deliver[entry.item.id] = (deliver[entry.item.id] || 0) + (entry.item.count || 1);
+      if (Array.isArray(entry.items)) {
+        for (let i = 0; i < entry.items.length; i++) {
+          const x = entry.items[i];
+          deliver[x.id] = (deliver[x.id] || 0) + (x.count || 1);
+        }
+      }
+      const itemBefore = {};
+      for (const id in deliver) itemBefore[id] = RS.Save.stashCount(id);
+      const coinsBefore = entry.coins ? RS.Save.coins() : 0;
       sl.points -= entry.cost;
       if (entry.unlock) {
         if (!sl.unlocks) sl.unlocks = {};
@@ -815,7 +843,13 @@
       if (Array.isArray(entry.items)) {
         RS.Save.addToStash(entry.items.map(function (x) { return { id: x.id, count: x.count || 1 }; }), true);
       }
-      if (entry.coins) RS.Save.addCoins(entry.coins, true);
+      if (entry.coins) {
+        RS.Save.addCoins(entry.coins, true);
+        if (RS.Save.coins() - coinsBefore !== entry.coins) throw new Error('coin credit mismatch');
+      }
+      for (const id in deliver) {
+        if (RS.Save.stashCount(id) - itemBefore[id] !== deliver[id]) throw new Error('item credit mismatch');
+      }
     } catch (err) {
       RS.Save.txAbort();
       return { ok: false, msg: 'Purchase failed — no points spent. Try again.' };
