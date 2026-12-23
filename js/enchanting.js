@@ -912,13 +912,67 @@
     return !!(g && g.cape === cid);
   }
 
+  // Verified single-cape grant. Stages the addition WITHOUT an autosave and
+  // checks the ACTUAL stash delta afterwards: a no-op, short or over-credited
+  // add (including a throw after the mutation partially landed) is compensated
+  // exactly — every copy that landed is removed — so the profile stays
+  // identical to its pre-grant state. Returns true only when exactly one cape
+  // is in memory. Nesting-safe: callers own the durable commit (a standalone
+  // Save.tx* window, or an already-open outer turn-in transaction).
+  function grantSkillcapeOnce(skillId) {
+    const S = RS.Save;
+    const cid = skillcapeId(skillId);
+    const before = S.stashCount(cid);
+    try {
+      S.addToStash([{ id: cid, count: 1 }], true);
+    } catch (e) {
+      const landed = S.stashCount(cid) - before;
+      if (landed > 0) S.removeFromStash(cid, landed);
+      throw e;
+    }
+    const delta = S.stashCount(cid) - before;
+    if (delta !== 1) {
+      if (delta > 0) S.removeFromStash(cid, delta);
+      return false;
+    }
+    return true;
+  }
+
   function claimSkillcape(skillId) {
     const lv = RS.Skills ? RS.Skills.level(skillId) : 1;
     if (lv < 99) return { ok: false, reason: 'Reach Level 99 to claim this Skillcape' };
     const cid = skillcapeId(skillId);
     if (!ITEMS[cid]) return { ok: false, reason: 'Unknown Skillcape' };
     if (hasSkillcape(skillId)) return { ok: false, reason: 'You already own this Skillcape' };
-    RS.Save.addToStash([{ id: cid, count: 1 }]);
+    const S = RS.Save;
+    if (!S || typeof S.txBegin !== 'function') return { ok: false, reason: 'Save unavailable — nothing granted' };
+    // Durable transaction (same contract as High Alch / quest turn-in): the
+    // cape stages inside one tx window, the single txCommit write is the only
+    // observable durable outcome, and ok:true is returned only once the grant
+    // is verified AND durable. A nested claim (outer transaction already open)
+    // cannot observe its own durable outcome without committing or aborting
+    // the outer tx, so it is refused up front — no stash touch, no false
+    // success. The outer transaction owns every durable write.
+    if (S.txOpen && S.txOpen()) return { ok: false, reason: 'Bank transaction in progress — Skillcape not granted' };
+    S.txBegin();
+    let granted;
+    try {
+      granted = grantSkillcapeOnce(skillId);
+    } catch (e) {
+      granted = false; // compensation already ran inside grantSkillcapeOnce
+      S.txAbort();
+      return { ok: false, reason: 'Skillcape grant failed — nothing added to your Bank' };
+    }
+    if (!granted) {
+      S.txAbort();
+      return { ok: false, reason: 'Skillcape grant failed — nothing added to your Bank' };
+    }
+    if (!S.txCommit()) {
+      // Storage refused the single commit write: roll back and report an
+      // explicit failure — never a false ok:true. A retry grants exactly once.
+      S.txAbort();
+      return { ok: false, reason: 'Storage unavailable — Skillcape not kept. Try again.' };
+    }
     return { ok: true, id: cid, item: ITEMS[cid] };
   }
 
@@ -926,11 +980,34 @@
     if (newLevel === 50 || newLevel === 75 || newLevel === 99) {
       const m = MILESTONES[skillId] && MILESTONES[skillId][newLevel];
       if (!m) return;
-      if (newLevel === 99 && !hasSkillcape(skillId) && RS.Save) {
-        RS.Save.addToStash([{ id: skillcapeId(skillId), count: 1 }]);
+      let granted = false;
+      if (newLevel === 99 && RS.Save && !hasSkillcape(skillId)) {
+        const S = RS.Save;
+        const nested = !!(S.txOpen && S.txOpen());
+        if (!nested && typeof S.txBegin === 'function') {
+          // Standalone milestone: one verified, commit-durable grant. On any
+          // failure or storage refusal the profile rolls back and nothing is
+          // announced as added.
+          S.txBegin();
+          try {
+            granted = grantSkillcapeOnce(skillId);
+          } catch (e) { granted = false; }
+          if (granted) {
+            if (!S.txCommit()) { S.txAbort(); granted = false; }
+          } else {
+            S.txAbort();
+          }
+        } else {
+          // Inside an open turn-in transaction (nested): stage the verified
+          // grant; the outer transaction owns the single durable write, and
+          // its abort rolls this grant (compensated on failure) back too.
+          try { granted = grantSkillcapeOnce(skillId); } catch (e) { granted = false; }
+        }
       }
       if (RS.UI && RS.UI.showHint) {
-        const extra = newLevel === 99 ? ' · ' + m.capeName + ' added to Bank!' : '';
+        // The cape clause may only be emitted when the grant actually landed;
+        // Lv 50/75 perks never mention a cape.
+        const extra = (newLevel === 99 && granted) ? ' · ' + m.capeName + ' added to Bank!' : '';
         const msg = 'Milestone Lv ' + newLevel + ': ' + m.name + ' (' + m.desc + ')' + extra;
         // Inside a turn-in transaction the hint is deferred until the commit
         // write succeeds; an aborted turn-in must not announce a milestone
