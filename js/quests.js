@@ -887,8 +887,28 @@
     for (let i = 0; i < SHOP_CATALOG.length; i++) if (SHOP_CATALOG[i].id === entryId) { entry = SHOP_CATALOG[i]; break; }
     if (!entry || !RS.ITEMS || !RS.ITEMS[entry.itemId]) return { ok: false, msg: 'Item unavailable' };
     if (RS.Save.coins() < entry.price) return { ok: false, msg: 'Need ' + entry.price + ' gp' };
-    RS.Save.spendCoins(entry.price, true);
-    RS.Save.addToStash([{ id: entry.itemId, count: entry.qty }]);
+
+    // Transactional durable commit (Save.tx*): the exact coin debit and the
+    // item grant commit as one observable storage write. On quota failure or
+    // throw, txAbort restores the exact pre-purchase profile, so a retry after
+    // storage recovery grants the purchase exactly once — never coins spent
+    // with no goods, never a silent no-op reported as a success.
+    const coinsBefore = RS.Save.coins();
+    const itemBefore = RS.Save.stashCount(entry.itemId);
+    RS.Save.txBegin();
+    try {
+      if (!RS.Save.spendCoins(entry.price, true)) throw new Error('coin debit failed');
+      if (coinsBefore - RS.Save.coins() !== entry.price) throw new Error('coin debit mismatch');
+      RS.Save.addToStash([{ id: entry.itemId, count: entry.qty }], true);
+      if (RS.Save.stashCount(entry.itemId) - itemBefore !== entry.qty) throw new Error('item credit mismatch');
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Purchase failed — no coins spent. Try again.' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Purchase failed — no coins spent. Try again.' };
+    }
     return { ok: true, entry: entry, name: RS.ITEMS[entry.itemId].name };
   }
 
@@ -942,8 +962,28 @@
     if (!row || row.count <= 0) return { ok: false, msg: 'Equipped or none available to sell' };
     const n = Math.min(row.count, Math.max(1, Math.floor(qty || 1)));
     const earned = n * row.unitPrice;
-    RS.Save.removeFromStash(itemId, n);
-    RS.Save.addCoins(earned);
+
+    // Transactional durable commit (Save.tx*): the exact spare-item debit and
+    // coin credit commit as one storage write. Equipped protection above is
+    // never touched; on quota failure or throw, txAbort restores the exact
+    // pre-sale profile, so a retry sells exactly n spares for exactly earned
+    // coins — no lost goods, no phantom coins, no false success.
+    const itemBefore = RS.Save.stashCount(itemId);
+    const coinsBefore = RS.Save.coins();
+    RS.Save.txBegin();
+    try {
+      if (!RS.Save.removeFromStash(itemId, n)) throw new Error('item debit failed');
+      if (itemBefore - RS.Save.stashCount(itemId) !== n) throw new Error('item debit mismatch');
+      RS.Save.addCoins(earned, true);
+      if (RS.Save.coins() - coinsBefore !== earned) throw new Error('coin credit mismatch');
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Sale failed — items kept. Try again.' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Sale failed — items kept. Try again.' };
+    }
     return { ok: true, count: n, earned: earned, name: row.def.name };
   }
 
