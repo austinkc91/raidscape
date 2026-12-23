@@ -373,9 +373,13 @@ def _validate_jpeg(errs, what, data):
     """Bounded read-only JPEG segment walk (no entropy decode).
 
     Requires: SOI, every length-prefixed segment within bounds (length >= 2),
-    a single SOF with nonzero width/height (baseline/progressive/etc.), a
-    SOS with non-empty scan data terminated by a real marker or EOI, and a
-    final EOI. Standalone markers (TEM/RSTn) and 0xFF fill bytes are legal.
+    a single SOF with nonzero width/height and component descriptors whose
+    count exactly matches the declared segment length (baseline/progressive/
+    etc.), a SOS whose component descriptors likewise match its declared
+    length and reference SOF-declared components, unique component ids per
+    T.81 table B.2 (Ci is 0-255, zero included, must be unique), scan data
+    terminated by a real marker or EOI, and a final EOI. Standalone markers
+    (TEM/RSTn) and 0xFF fill bytes are legal. No entropy data is decoded.
     """
     n = len(data)
     i = 2  # after SOI
@@ -414,7 +418,7 @@ def _validate_jpeg(errs, what, data):
             if sof:
                 errs.append('%s: duplicate JPEG SOF marker 0x%02x' % (what, marker))
                 return False
-            if len(body) < 5:
+            if len(body) < 6:
                 errs.append('%s: JPEG SOF 0x%02x segment too short (%d bytes)'
                             % (what, marker, len(body)))
                 return False
@@ -423,10 +427,45 @@ def _validate_jpeg(errs, what, data):
             if w == 0 or h == 0:
                 errs.append('%s: JPEG SOF zero dimensions (%dx%d)' % (what, w, h))
                 return False
+            ncomp = body[5]
+            if ncomp < 1 or ncomp > 4:
+                errs.append('%s: JPEG SOF 0x%02x implausible component count %d '
+                            '(expected 1-4)' % (what, marker, ncomp))
+                return False
+            if len(body) != 6 + 3 * ncomp:
+                errs.append('%s: JPEG SOF 0x%02x declared length %d does not '
+                            'match %d component descriptor(s) (expected body '
+                            'length %d)'
+                            % (what, marker, slen, ncomp, 6 + 3 * ncomp))
+                return False
+            sof_ids = [body[6 + 3 * c] for c in range(ncomp)]
+            if len(set(sof_ids)) != len(sof_ids):
+                errs.append('%s: JPEG SOF 0x%02x duplicate component id(s) %r '
+                            '(T.81 Ci must be unique)' % (what, marker, sof_ids))
+                return False
             sof = True
         elif marker == 0xDA:
-            if slen < 6:
+            if len(body) < 4:
                 errs.append('%s: JPEG SOS segment too short (%d)' % (what, slen))
+                return False
+            ns = body[0]
+            if ns < 1 or ns > 4:
+                errs.append('%s: JPEG SOS implausible component count %d '
+                            '(expected 1-4)' % (what, ns))
+                return False
+            if len(body) != 4 + 2 * ns:
+                errs.append('%s: JPEG SOS declared length %d does not match %d '
+                            'component descriptor(s) (expected body length %d)'
+                            % (what, slen, ns, 4 + 2 * ns))
+                return False
+            sos_ids = [body[1 + 2 * c] for c in range(ns)]
+            if len(set(sos_ids)) != len(sos_ids):
+                errs.append('%s: JPEG SOS duplicate component selector(s) %r'
+                            % (what, sos_ids))
+                return False
+            if sof and any(cid not in sof_ids for cid in sos_ids):
+                errs.append('%s: JPEG SOS component id(s) %r not declared in '
+                            'SOF' % (what, sos_ids))
                 return False
             k = i + 2 + slen
             scan = 0
@@ -900,6 +939,13 @@ def validate_gltf(obj, bin_bytes, glb_dir, texture_root, errs, warns):
         for n in sc.get('nodes', []):
             _idx(errs, obj['nodes'], n, 'scenes.nodes' )
 
+    if 'scene' in obj:
+        si = obj['scene']
+        if not isinstance(si, int) or isinstance(si, bool) \
+                or not 0 <= si < len(obj['scenes']):
+            errs.append('scene index %r is not a valid index into %d scene(s)'
+                        % (si, len(obj['scenes'])))
+
     for ai2, anim in enumerate(obj.get('animations', [])):
         asamplers = anim.get('samplers', [])
         for si2, smp in enumerate(asamplers):
@@ -956,14 +1002,27 @@ def decode_accessor(obj, bin_bytes, ai, cache):
     return vals
 
 
+def _scene_root_ids(obj, nodes):
+    """Root node ids of the validated default scene index.
+
+    Uses `scene` only when it is a real in-range integer scene index; an
+    omitted scene key falls back to orphan (root) nodes, never a KeyError.
+    """
+    scenes = obj.get('scenes', [])
+    si = obj.get('scene', 0)
+    if scenes and isinstance(si, int) and not isinstance(si, bool) \
+            and 0 <= si < len(scenes):
+        return [r for r in scenes[si].get('nodes', [])
+                if isinstance(r, int) and 0 <= r < len(nodes)]
+    return [i for i in range(len(nodes))
+            if not any(i in n.get('children', []) for n in nodes)]
+
+
 def node_world_matrices(obj, errs):
     """World matrices for every node reachable from the default scene."""
     nodes = obj['nodes']
     world = {}
-    scenes = obj.get('scenes', [])
-    roots = scenes[obj.get('scene', 0)]['nodes'] if scenes else [
-        i for i in range(len(nodes))
-        if not any(i in n.get('children', []) for n in nodes)]
+    roots = _scene_root_ids(obj, nodes)
 
     def walk(ni, parent_mat, path):
         if ni in path:
@@ -1102,14 +1161,7 @@ def extract_model(obj, bin_bytes, errs, warns):
     # true root-node transforms (scene roots), independent of bbox geometry:
     # added geometry may move the bbox center, but the root pivot/transform
     # of an approved replacement must be preserved exactly.
-    scenes = obj.get('scenes', [])
-    if scenes and isinstance(obj.get('scene', 0), int) \
-            and 0 <= obj.get('scene', 0) < len(scenes):
-        root_ids = [r for r in scenes[obj['scene']].get('nodes', [])
-                    if isinstance(r, int) and 0 <= r < len(nodes)]
-    else:
-        root_ids = [i for i in range(len(nodes))
-                    if not any(i in n.get('children', []) for n in nodes)]
+    root_ids = _scene_root_ids(obj, nodes)
     root_transforms = []
     for r in root_ids:
         node = nodes[r]
@@ -1170,6 +1222,10 @@ def extract_model(obj, bin_bytes, errs, warns):
         'uvMissing': len(uv_missing) > 0,
         'rootTransforms': root_transforms,
     })
+    # errors/warnings appended during extraction (hierarchy cycles, declared
+    # min/max mismatches, missing POSITION, …) must never be silently dropped
+    out['errors'] = list(errs)
+    out['warnings'] = list(warns)
     return out
 
 
