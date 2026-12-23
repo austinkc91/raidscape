@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v37';
+  const CACHE_VERSION = 'v38';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -270,6 +270,8 @@
     'assets/models/ground/ground_normal.png',
     'assets/models/ground/ground_rough.png',
     'assets/models/ground/manifest.json',
+    'assets/models/dungeon-kit/dungeon-kit-albedo.jpg',
+    'assets/models/dungeon-kit/dungeon-kit-normal.jpg',
     'assets/models/dungeons/dungeon_atlas.png',
     'assets/models/dungeons/dungeon_normal.png',
     'assets/models/dungeons/dungeon_rough.png',
