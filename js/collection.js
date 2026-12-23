@@ -940,10 +940,21 @@
     return { clue: c.active, step: st, meta: CLUE_TIER_META[c.active.tier] || CLUE_TIER_META.easy };
   }
 
+  // CLUE_SPOTS are legacy authored Isle (Haven) landmarks. Continental worlds
+  // expose world.region.id and their local coordinate spaces overlap the Isle
+  // ones, so a legacy step is only genuine on the actual isle region. Saved
+  // legacy clues carry no region field — the gate is the live world's region.
+  function clueRegionOk(world) {
+    if (!world) return true; // legacy callers without world context
+    if (world.isDungeon) return false;
+    if (world.region && world.region.id) return world.region.id === 'isle';
+    return true; // World defaults to isle when no region descriptor is set
+  }
+
   function digClue(ctx) {
     const activeInfo = getActiveClueStep();
     if (!activeInfo || !ctx || !ctx.player) return false;
-    if (ctx.world && ctx.world.isDungeon) return false;
+    if (!clueRegionOk(ctx.world)) return false;
     const p = ctx.player;
     const st = activeInfo.step;
     const dist = Math.hypot(st.x - p.x, st.y - p.y);
@@ -1015,7 +1026,7 @@
     ensureClueHud();
     if (hudClueEl) {
       const info = getActiveClueStep();
-      const inOverworld = !(ctx.world && ctx.world.isDungeon);
+      const inOverworld = clueRegionOk(ctx.world);
       let layoutKey = '';
       if (!info || !inOverworld) {
         hudClueEl.classList.add('hidden');
@@ -1167,7 +1178,7 @@
 
   function drawWorldMarkers(ctx, viewW, viewH, camera, time) {
     const info = getActiveClueStep();
-    if (!info || !camera || !lastRaidCtx || (lastRaidCtx.world && lastRaidCtx.world.isDungeon)) return;
+    if (!info || !camera || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world)) return;
     const st = info.step;
     const meta = info.meta;
     const p = lastRaidCtx.player;
@@ -1213,7 +1224,7 @@
 
   function drawMinimapMarker(ctx, toX, toY, time) {
     const info = getActiveClueStep();
-    if (!info || !lastRaidCtx || (lastRaidCtx.world && lastRaidCtx.world.isDungeon)) return;
+    if (!info || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world)) return;
     const st = info.step;
     const meta = info.meta;
     const mx = toX(st.x);
