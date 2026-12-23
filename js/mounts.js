@@ -1196,6 +1196,11 @@
       // observable durable change. A failed debit, a missing mutation or a
       // commit-storage failure txAbort()s the exact pre-click profile with no
       // success cue, so a retry after storage recovery grants exactly once.
+      // Save.unlockMount keeps any pre-existing numeric HP record (e.g. an
+      // orphan hp saved while the mount was still locked, preserved by
+      // Save.load); only a missing record defaults to 100. getMountHp matches
+      // that contract exactly, so capture the expected HP before staging.
+      const expectedHp = getMountHp(id);
       RS.Save.txBegin();
       try {
         if (useToken) {
@@ -1209,7 +1214,7 @@
         RS.Save.setActiveMount(id);
         // Verify the staged mutation actually landed before committing.
         const ms = RS.Save.getMountState ? RS.Save.getMountState() : null;
-        if (!ms || !ms.unlocked[id] || ms.active !== id || !ms.hp || ms.hp[id] !== 100) {
+        if (!ms || !ms.unlocked[id] || ms.active !== id || !ms.hp || ms.hp[id] !== expectedHp) {
           throw new Error('stables-mount-abort');
         }
       } catch (e) {
