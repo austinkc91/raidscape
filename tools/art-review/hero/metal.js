@@ -14,7 +14,7 @@ fs.writeFileSync(path.join(output,'identities.json'),JSON.stringify({old,next},n
 assert.equal(old['assets/models/hero/adventurer.glb'],'7e84174ebbf20282b262370f3a6beca1977765ef8c5b3029618654f0af92c31e')
 assert.equal(next['assets/models/hero/adventurer.glb'],'3da49355deef1568c6191c6a7cd467282bff9dcb934ab6262627893ae724e121')
 assert.equal(next['assets/models/hero/manifest.json'],'7ea25e10895132732b5877bcfbea72c54c65cccebb85a94103146ee618597b51')
-assert.equal(next['assets/models/hero/PROVENANCE.md'],'9e4adef2738390f1f8a894b47331a21ce748df08701b5a3ddb223ef2928604d4')
+assert.equal(next['assets/models/hero/PROVENANCE.md'],'86f9c3daab111ad53c82b8127043cec69f23c0d395a040479f8b0437551d9a69')
 for(const [label,root] of [['before',base],['candidate',head]]){
  cp.execFileSync(process.execPath,[path.join(__dirname,'run.js'),root,path.join(output,label)],{env:{...process.env,NATIVE:'1'},stdio:'inherit'})
 }

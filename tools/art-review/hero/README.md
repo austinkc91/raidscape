@@ -17,6 +17,6 @@ Use two clean checkouts at the revisions below. Run under the reserved browser l
 | Role | Revision |
 | --- | --- |
 | Baseline | 09f7727065c25093682d327d2881f5942d9c3412 |
-| Candidate | 74c69e24acc8eebbd5378320fe3d777ae9879a42 |
+| Candidate | 54305410042654dce3f071491b734c1791f9591a |
 
 The separate hero-offline.json records the v36 Cloud offline cache test. To repeat with installed Chromium set CHROME_PATH and run `node offline.js CANDIDATE_ROOT OUTPUT_JSON`. The test prepopulates a legacy cache, installs the exact worker, disconnects Chromium and checks each response. The index digest uses the raw cache entry because the service worker injects update code into the runtime response.
