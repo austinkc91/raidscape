@@ -16071,6 +16071,20 @@
       const src = Array.isArray(orig) ? orig : [orig]; // multi-material safe
       const ghosts = src.map(function (base) {
         const g = base.clone();
+        // r149 Material.copy() copies a fixed property list only, so instance
+        // shader hooks are dropped on clone: atlas-tile sampling and sway would
+        // silently vanish and the faded blocker would sample the wrong atlas
+        // region. Re-attach the base's own hooks so the ghost keeps identical
+        // texture semantics while opacity/depthWrite below still change. They
+        // are stateless closures (shared uniforms like SWAY_TIME are already
+        // shared by design); each mesh still gets its own ghost, disposed on
+        // restore. Stock materials keep the prototype defaults untouched.
+        if (base.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) {
+          g.onBeforeCompile = base.onBeforeCompile;
+        }
+        if (base.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) {
+          g.customProgramCacheKey = base.customProgramCacheKey;
+        }
         g.transparent = true;
         g.opacity = OCCL_FADE_OPACITY;
         g.depthWrite = false;
