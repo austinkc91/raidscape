@@ -30,6 +30,8 @@
     drops: [],
     group: null,
     seq: 0,
+    indoor: false, // true while the frame being simulated is inside a dungeon
+    incomingPending: false, // overworld cue deferred while a crate spawned underground
   };
 
   function clamp(v, a, b) { return U.clamp ? U.clamp(v, a, b) : Math.max(a, Math.min(b, v)); }
@@ -79,6 +81,14 @@
     el.classList.remove('hidden');
     el.classList.add('show');
     setTimeout(function () { el.classList.remove('show'); el.classList.add('hidden'); }, (dur || 5) * 1000);
+  }
+
+  // Overworld incoming cue. Only valid while actually overworld: while the
+  // crate spawns underground it is deferred (state.incomingPending) and fired
+  // once when the player is back overworld.
+  function incomingCue() {
+    banner('SUPPLY DROP INCOMING!', 'An arcane supply crate is drifting down — marked on your map. Monsters will flock to it!', '#7fe4ff', 6.0);
+    if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
   }
 
   // ------------------------------------------------------------ 3D visuals
@@ -275,7 +285,7 @@
   }
 
   // ------------------------------------------------------------ drops
-  function spawnDrop(spot) {
+  function spawnDrop(spot, indoor) {
     state.seq++;
     const drop = {
       id: state.seq, x: spot.x, y: spot.y,
@@ -294,8 +304,8 @@
       drop.beacon.position.set(drop.x, groundH(drop.x, drop.y) + 450, drop.y);
       g.add(drop.beacon);
     }
-    banner('SUPPLY DROP INCOMING!', 'An arcane supply crate is drifting down — marked on your map. Monsters will flock to it!', '#7fe4ff', 6.0);
-    if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+    if (indoor) state.incomingPending = true; // crate lands in overworld; cue waits for overworld
+    else incomingCue();
     return drop;
   }
 
@@ -307,7 +317,7 @@
     items.push({ id: id, count: n });
   }
 
-  function land(drop) {
+  function land(drop, indoor) {
     drop.phase = 'landed';
     drop.height = 0;
     const lootSys = state.lootSys;
@@ -335,13 +345,16 @@
       // The loot container renders its own chest; keep ours only if none spawned.
       if (drop.chest) drop.model.visible = false;
     }
-    if (RS.Render) {
+    if (RS.Render && !indoor) {
       if (RS.Render.spawnShockwave) RS.Render.spawnShockwave(drop.x, drop.y, 120);
       if (RS.Render.burstEmbers) RS.Render.burstEmbers(drop.x, drop.y, 18);
       if (RS.Render.spawnSparks) RS.Render.spawnSparks(drop.x, drop.y - 10, 26, '#7fe4ff');
     }
     attract(drop);
-    const near = state.player && Math.hypot(state.player.x - drop.x, state.player.y - drop.y) < 3000;
+    // The drop sim keeps running underground (the crate stays in overworld
+    // containers), but overworld signals must not leak into the dungeon scene
+    // even when dungeon coordinates happen to match the overworld spot.
+    const near = !indoor && state.player && Math.hypot(state.player.x - drop.x, state.player.y - drop.y) < 3000;
     if (near) banner('SUPPLY CRATE LANDED!', 'Rich supplies are up for grabs — nearby monsters are converging on it!', '#ffd966', 4.5);
   }
 
@@ -377,11 +390,14 @@
     state.rng = U.mulberry32 ? U.mulberry32(seed ^ 0x27d20b5) : Math.random;
     state.elapsed = 0;
     state.dropCount = 0;
+    state.incomingPending = false;
     state.nextDropAt = FIRST_DROP_MIN + state.rng() * (FIRST_DROP_MAX - FIRST_DROP_MIN);
   }
 
   function stopRaid() {
     state.active = false;
+    state.indoor = false;
+    state.incomingPending = false;
     clearAll();
   }
 
@@ -399,14 +415,27 @@
     if (raid && raid.state && raid.state !== 'active') return;
     state.elapsed += dt;
 
+    // Resolve the actual current world BEFORE scheduling so an underground
+    // frame never announces an overworld drop into the dungeon scene.
+    const indoor = !!(world && world.isDungeon);
+    state.indoor = indoor;
+
     const ow = state.world;
     if (ow && !ow.isDungeon && state.dropCount < MAX_DROPS && state.elapsed >= state.nextDropAt) {
       const spot = findOpenSpot(ow, state.rng);
-      if (spot) spawnDrop(spot);
+      if (spot) spawnDrop(spot, indoor);
       state.nextDropAt = state.elapsed + GAP_MIN + state.rng() * (GAP_MAX - GAP_MIN);
     }
 
-    const indoor = !!(world && world.isDungeon);
+    // Deferred incoming cue: exactly once, overworld-only, for a crate that
+    // spawned underground and is still active when the player returns.
+    if (!indoor && state.incomingPending) {
+      state.incomingPending = false;
+      let live = false;
+      for (let i = 0; i < state.drops.length; i++) if (!state.drops[i].done) { live = true; break; }
+      if (live) incomingCue();
+    }
+
     ensureGroup();
     if (state.group) state.group.visible = !indoor;
 
@@ -425,7 +454,7 @@
           d.model.rotation.z = Math.sin(d.t * 1.6 + d.id) * 0.06 * (1 - f);
         }
         if (d.beacon) d.beacon.material.opacity = 0.10 + 0.06 * (0.5 + 0.5 * Math.sin(d.t * 5));
-        if (f >= 1) land(d);
+        if (f >= 1) land(d, indoor);
       } else if (d.phase === 'landed') {
         d.landedT += dt;
         if (d.beacon) {
@@ -437,7 +466,10 @@
         const c = d.chest;
         const looted = c && c.state === 'empty';
         if (looted || d.landedT >= LANDED_LIFE) {
-          if (looted && state.player && Math.hypot(state.player.x - d.x, state.player.y - d.y) < 400 && RS.Skills && RS.Skills.addXp) {
+          // Scavenge XP only for real overworld loot: the player must actually
+          // be in the overworld near the crate, and it is awarded exactly once.
+          if (looted && !indoor && !d.xpGiven && state.player && Math.hypot(state.player.x - d.x, state.player.y - d.y) < 400 && RS.Skills && RS.Skills.addXp) {
+            d.xpGiven = true;
             RS.Skills.addXp('scavenging', 40 + d.tier * 15);
           }
           finishDrop(d);
@@ -557,7 +589,8 @@
   }
 
   function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
-    if (!state.active || !state.drops.length) return;
+    // Crate markers belong to the overworld map only — no ghost markers in dungeons.
+    if (!state.active || state.indoor || !state.drops.length) return;
     const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.6);
     c.save();
     for (let i = 0; i < state.drops.length; i++) {
