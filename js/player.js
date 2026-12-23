@@ -31,6 +31,9 @@
     this.shieldDef = null;
     this.weaponDef = opts.weapon || RS.ITEMS.staff || RS.ITEMS.wand;
     this._buildGear(opts.gearDefs || null, opts.ammoCount);
+    // 28a: snapshot the deployed gear's vital share so the first sync frames
+    // never treat deploy gear as an equip delta (deploy stays full via hp=maxHp).
+    this._lastGearVitals = this._gearVitalContrib();
     const gs = this.gearStats;
     const armorHp = gs.bonusHp || 0;
     const hpSkill = RS.Skills ? RS.Skills.hitpointsStats().hpBonus : 0;
@@ -123,7 +126,9 @@
   };
 
   // Swap worn gear mid-raid (equip / unequip from the pack). Recomputes the
-  // aggregate, then grants any new hitpoints / mana / prayer room immediately.
+  // aggregate, then updates the gear-derived vital caps. Equip/unequip deltas
+  // never hand out free HP/mana/prayer (28a); growth from skill levels and
+  // diary perks is still granted immediately (see _syncVitals).
   Player.prototype.applyGearDefs = function (gearDefs, ammoCount) {
     const n = (typeof ammoCount === 'number') ? ammoCount : this.ammoCount;
     this.ammoCount = n || 0;
@@ -131,13 +136,39 @@
     this._syncVitals(true);
   };
 
+  // 28a: gear-derived share of each max vital (weapon implement + gear stats),
+  // excluding skill-level contributions which are re-read live in _syncVitals.
+  // Equip/unequip changes to this share must never be granted as free vitals;
+  // only non-gear growth (skill levels, diary perks) is granted.
+  Player.prototype._gearVitalContrib = function () {
+    const gs = this.gearStats || {};
+    const wd = (this.weapon && this.weapon.def) ? this.weapon.def : (this.weaponDef || {});
+    return {
+      hp: gs.bonusHp || 0,
+      mana: (wd.manaPool || 0) + (gs.manaBonus || 0),
+      prayer: gs.prayerBonus || 0,
+    };
+  };
+
   Player.prototype._syncVitals = function (adjust) {
     const gs = this.gearStats || {};
+    const lastG = this._lastGearVitals || { hp: 0, mana: 0, prayer: 0 };
+    const gNow = this._gearVitalContrib();
     const hpSkill = RS.Skills ? RS.Skills.hitpointsStats().hpBonus : 0;
     const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
-    const wantHp = Math.round((CFG.combat.playerMaxHp + (gs.bonusHp || 0) + hpSkill) * (1 + ((_dp && _dp.maxHpMul) || 0)));
+    const hpMul = 1 + ((_dp && _dp.maxHpMul) || 0);
+    const manaMul = 1 + ((_dp && _dp.maxManaMul) || 0);
+    const wantHp = Math.round((CFG.combat.playerMaxHp + (gs.bonusHp || 0) + hpSkill) * hpMul);
+    // 28a: counterfactual cap with the PREVIOUS gear share but current non-gear
+    // factors, rounded identically. When only gear changed, cfHp === maxHp so
+    // the grant below is exactly 0 (no free refill, rounding-proof); when only
+    // non-gear factors grew, cfHp === wantHp so growth is granted in full.
+    const cfHp = Math.round((CFG.combat.playerMaxHp + lastG.hp + hpSkill) * hpMul);
     if (wantHp > this.maxHp) {
-      if (adjust) this.hp = Math.min(wantHp, this.hp + (wantHp - this.maxHp));
+      if (adjust) {
+        const grant = Math.max(0, cfHp - this.maxHp);
+        this.hp = Math.min(wantHp, this.hp + grant);
+      }
       this.maxHp = wantHp;
     } else if (wantHp < this.maxHp) {
       this.maxHp = wantHp;
@@ -146,9 +177,14 @@
     this.armorHp = gs.bonusHp || 0;
     this.magicSkill = RS.Skills ? RS.Skills.magicStats() : this.magicSkill;
     const wdef = this.weapon.def || this.weaponDef;
-    const wantMana = Math.round(((wdef.manaPool || 0) + this.magicSkill.manaBonus + (gs.manaBonus || 0)) * (1 + ((_dp && _dp.maxManaMul) || 0)));
+    const wantMana = Math.round(((wdef.manaPool || 0) + this.magicSkill.manaBonus + (gs.manaBonus || 0)) * manaMul);
+    // 28a: same rounded-counterfactual rule as HP (see cfHp).
+    const cfMana = Math.round((lastG.mana + this.magicSkill.manaBonus) * manaMul);
     if (wantMana > this.manaMax) {
-      if (adjust) this.mana = Math.min(wantMana, this.mana + (wantMana - this.manaMax));
+      if (adjust) {
+        const grant = Math.max(0, cfMana - this.manaMax);
+        this.mana = Math.min(wantMana, this.mana + grant);
+      }
       this.manaMax = wantMana;
     } else if (wantMana < this.manaMax) {
       this.manaMax = wantMana;
@@ -156,14 +192,20 @@
     }
     const defLv = RS.Skills ? RS.Skills.level('defence') : 1;
     const wantPrayer = 100 + Math.floor(defLv * 0.25) + (gs.prayerBonus || 0);
+    // 28a: same rounded-counterfactual rule as HP (see cfHp).
+    const cfPrayer = 100 + Math.floor(defLv * 0.25) + lastG.prayer;
     if (wantPrayer > this.maxPrayer) {
-      if (adjust) this.prayer = Math.min(wantPrayer, this.prayer + (wantPrayer - this.maxPrayer));
+      if (adjust) {
+        const grant = Math.max(0, cfPrayer - this.maxPrayer);
+        this.prayer = Math.min(wantPrayer, this.prayer + grant);
+      }
       this.maxPrayer = wantPrayer;
     } else if (wantPrayer < this.maxPrayer) {
       this.maxPrayer = wantPrayer;
       this.prayer = Math.min(this.prayer, this.maxPrayer);
     }
     this.armorMana = gs.manaBonus || 0;
+    this._lastGearVitals = gNow;
   };
 
   Player.prototype.manaCostMul = function () {
