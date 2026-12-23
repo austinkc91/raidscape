@@ -781,18 +781,36 @@
         // The spawn may have published before throwing; verified below.
       }
       let candidate = null, matches = 0;
+      const fresh = [];
       for (let i = 0; i < cons.length; i++) {
         const c = cons[i];
         if (!c || before.indexOf(c) !== -1) continue; // pre-existing, not this publish
         if (c.name !== '☠ Recovered Plunder') continue;
-        if (c.x !== sx || c.y !== sy) continue;
+        if (c.x !== sx || c.y !== sy) continue; // same-name orphan elsewhere: keep
+        fresh.push(c);
         if (!Array.isArray(c.items) || !samePlunderPayload(c.items, carried)) continue;
         if (c.state !== 'closed') continue;
         candidate = c; matches++;
       }
-      // Only a single unambiguous newly published drop may be claimed; a
-      // no-op, orphan or partially invalid publication keeps the payload.
-      if (matches === 1) pile = candidate;
+      // Only a single unambiguous fully published drop may be claimed. Any
+      // other newly added source-attributable container (partial subset or
+      // ambiguous duplicate) is rolled back from the real container list so
+      // it can never be picked up beside the retained payload; unrelated or
+      // wrong-name containers are never touched. A no-op or partially
+      // invalid publication keeps the payload for a legitimate retry.
+      if (matches === 1) {
+        pile = candidate;
+        for (let i = 0; i < fresh.length; i++) {
+          if (fresh[i] === candidate) continue;
+          const ix = cons.indexOf(fresh[i]);
+          if (ix !== -1) cons.splice(ix, 1);
+        }
+      } else if (fresh.length) {
+        for (let i = 0; i < fresh.length; i++) {
+          const ix = cons.indexOf(fresh[i]);
+          if (ix !== -1) cons.splice(ix, 1);
+        }
+      }
     }
     if (!pile) return; // no false success: payload stays for a legitimate retry
     pile.wildernessPile = true;
