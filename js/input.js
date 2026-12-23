@@ -25,6 +25,23 @@
     return { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0, mag: 0 };
   }
 
+  // Keys typed into a focused form field (bank search, settings sliders,
+  // chat-like inputs) belong to that field, not the game: never preventDefault
+  // and never route them to movement/abilities. Same for OS/browser modifier
+  // shortcuts (cmd/ctrl/alt combos). Shift is unaffected (sprint modifier).
+  function isFormFieldTarget(t) {
+    if (!t) return false;
+    var tag = t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (t.isContentEditable) return true;
+    if (typeof t.closest === 'function') {
+      try {
+        return !!t.closest('input, textarea, select, [contenteditable]');
+      } catch (err) { return false; }
+    }
+    return false;
+  }
+
   function Input(canvas) {
     this.canvas = canvas;
     this.keys = new Set();
@@ -71,6 +88,11 @@
     };
 
     window.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // browser/OS shortcut
+      // Focused editable fields keep their native key behavior (typing, slider
+      // arrows, select navigation); gameplay hotkeys stay idle while they own
+      // focus. Body/canvas focus is untouched.
+      if (isFormFieldTarget(e.target) || isFormFieldTarget(document.activeElement)) return;
       if (MOVE_KEYS[e.code]) {
         self.keys.add(e.code);
         e.preventDefault();
@@ -111,6 +133,11 @@
       self.attackId = null;
       self.abilityQueue.length = 0;
       self.prayerPressed = false;
+      // One-shot interact/heal/pack presses must not survive a resume either,
+      // or js/loot.js consumes a stale press right after blur/return.
+      self.interactPressed = false;
+      self.healPressed = false;
+      self.packPressed = false;
       self.touchPts.clear();
       self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
       if (self._syncSprintBtn) self._syncSprintBtn();
@@ -125,6 +152,9 @@
         // than blurring, so this handler is the only reset that runs.
         self.abilityQueue.length = 0;
         self.prayerPressed = false;
+        self.interactPressed = false;
+        self.healPressed = false;
+        self.packPressed = false;
         self.touchPts.clear();
         self._pinch.active = false; self._pinch.idA = null; self._pinch.idB = null;
         if (self._syncSprintBtn) self._syncSprintBtn();
