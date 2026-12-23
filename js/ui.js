@@ -89,7 +89,7 @@
     staminaVal: '', staminaFrac: -1, staminaState: '', sprintBtn: null,
     targetKey: '',
     zoneText: '', zoneDist: '', zoneMode: null,
-    invKey: '', invVal: '', invSlots: '', invWeight: '', invFull: null,
+    invKey: '', invVal: '', invSlots: '', invWeight: '', invFull: null, invCarrying: null,
     packSlots: '', packFull: null,
     ipKey: '', ipFill: -1, interactBtnKey: '', interactProg: -1, healKey: '',
     buffKey: '', buffTime: '', buffFrac: -1, buffLow: null, buffSub: '',
@@ -1166,7 +1166,7 @@
     cache.staminaVal = ''; cache.staminaFrac = -1; cache.staminaState = ''; cache.sprintBtn = null;
     cache.targetKey = '';
     cache.zoneText = ''; cache.zoneDist = ''; cache.zoneMode = null;
-    cache.invKey = ''; cache.invVal = ''; cache.invSlots = ''; cache.invWeight = ''; cache.invFull = null;
+    cache.invKey = ''; cache.invVal = ''; cache.invSlots = ''; cache.invWeight = ''; cache.invFull = null; cache.invCarrying = null;
     cache.packSlots = ''; cache.packFull = null;
     cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
     cache.buffKey = ''; cache.buffTime = ''; cache.buffFrac = -1; cache.buffLow = null; cache.buffSub = '';
@@ -2825,22 +2825,35 @@
       cache.invFull = full;
       if (el.invPanel) el.invPanel.classList.toggle('full', full);
     }
+    // Carrying cue is its own lifecycle state: it must appear on the first
+    // partial pickup and clear when the pack empties, independent of 'full'.
+    const carrying = used > 0;
+    if (carrying !== cache.invCarrying) {
+      cache.invCarrying = carrying;
+      if (el.pack) el.pack.classList.toggle('carrying', carrying);
+    }
     if (slotsStr !== cache.packSlots) {
       cache.packSlots = slotsStr;
       if (el.packSlots) el.packSlots.textContent = slotsStr;
     }
     if (full !== cache.packFull) {
       cache.packFull = full;
-      if (el.pack) {
-        el.pack.classList.toggle('full', full);
-        el.pack.classList.toggle('carrying', used > 0);
-      }
+      if (el.pack) el.pack.classList.toggle('full', full);
     }
     let invKey = '';
     for (let i = 0; i < inv.items.length; i++) {
       invKey += inv.items[i].id + ':' + inv.items[i].count + ';';
     }
-    invKey += '#' + inv.slots;
+    // Include the live skill levels behind carried items' gear requirements so
+    // lock badges/tooltips refresh on level-ups, while unchanged inventory
+    // state still skips the per-frame grid rebuild.
+    let reqKey = '';
+    for (let i = 0; i < inv.items.length; i++) {
+      const rdef = RS.ITEMS[inv.items[i].id];
+      if (!rdef || !rdef.reqs) continue;
+      for (const skill in rdef.reqs) reqKey += skill + RS.Skills.level(skill) + ',';
+    }
+    invKey += '#' + inv.slots + '|' + reqKey;
     if (invKey !== cache.invKey) {
       cache.invKey = invKey;
       buildInventoryGrid(inv);
