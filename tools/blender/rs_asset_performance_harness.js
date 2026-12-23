@@ -80,8 +80,11 @@ async function measureInPage(opts) {
   // renderer.info.autoReset=true makes info.render hold only the LAST pass.
   // So: scope autoReset=false, wrap renderer.render to accumulate each
   // pass's delta exactly once (nested calls fold into the outermost pass),
-  // and wrap Scene3D.render as the genuine per-frame boundary. No production
-  // behavior changes, no persistent globals.
+  // and wrap Scene3D.render as the genuine per-frame boundary that resets the
+  // real WebGLInfo once per frame (bundled reset() is what advances
+  // info.render.frame, which the actual renderer gates skeleton pose and
+  // geometry uploads on, so the measured animation workload stays live).
+  // No production behavior changes, no persistent globals.
   const rend = s3d.renderer;
   const info = rend.info;
   const prevAutoReset = info.autoReset;
@@ -133,6 +136,13 @@ async function measureInPage(opts) {
   s3d.render = function (o) {
     if (frameOpen) return origS3dRender.call(s3d, o); // reentry: same frame
     frameOpen = true;
+    // Advance the native frame counter exactly once per true outer frame,
+    // before the first pass: bundled WebGLInfo.reset() increments
+    // info.render.frame (and zeroes the per-frame counters this wrapper
+    // re-accumulates from the passes below). autoReset stays false for the
+    // scoped sum; reentrant s3d.render calls above never reach this line, so
+    // nested passes can never reset mid-frame or double-increment.
+    info.reset();
     frameCalls = 0; frameTris = 0; framePasses = 0;
     let result;
     try {
