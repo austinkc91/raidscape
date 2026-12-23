@@ -189,6 +189,14 @@
   };
 
   // ------------------------------------------------------------ Save helpers
+  // Own-property guard: MOUNT_MAP and saved records are plain objects, so
+  // prototype-chain keys (constructor, toString, __proto__, …) must never
+  // read as a real catalog entry or an owned unlocked record.
+  function hasOwnProp(obj, key) {
+    return !!obj && typeof key === 'string' &&
+      Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
   function getSaved() {
     if (RS.Save && RS.Save.getMountState) return RS.Save.getMountState();
     return { unlocked: {}, active: null, hp: {}, spiritTrees: {} };
@@ -196,7 +204,7 @@
 
   function isMountUnlocked(id) {
     const ms = getSaved();
-    return !!(ms.unlocked && ms.unlocked[id]);
+    return !!(ms.unlocked && hasOwnProp(ms.unlocked, id) && ms.unlocked[id]);
   }
 
   function getMountHp(id) {
@@ -207,12 +215,13 @@
 
   function getActiveMountId() {
     const ms = getSaved();
-    return (ms.active && MOUNT_MAP[ms.active] && isMountUnlocked(ms.active)) ? ms.active : null;
+    return (ms.active && hasOwnProp(MOUNT_MAP, ms.active) && isMountUnlocked(ms.active))
+      ? ms.active : null;
   }
 
   function getActiveMountDef() {
     const id = state.active ? state.mountId : getActiveMountId();
-    return id ? MOUNT_MAP[id] || null : null;
+    return hasOwnProp(MOUNT_MAP, id) ? MOUNT_MAP[id] || null : null;
   }
 
   function isSpiritTreeUnlocked(id) {
@@ -1179,7 +1188,7 @@
   }
 
   function craftOrClaimMount(id) {
-    const def = MOUNT_MAP[id];
+    const def = hasOwnProp(MOUNT_MAP, id) ? MOUNT_MAP[id] : null;
     if (!def || !RS.Save) return false;
     if (isMountUnlocked(id)) return false;
 
@@ -1243,7 +1252,7 @@
   }
 
   function healMountAtCamp(id) {
-    const def = MOUNT_MAP[id];
+    const def = hasOwnProp(MOUNT_MAP, id) ? MOUNT_MAP[id] : null;
     if (!def || !RS.Save || !isMountUnlocked(id)) return false;
     const hp = getMountHp(id);
     if (hp >= 100) return false;
@@ -1357,9 +1366,9 @@
   function equipMountAtCamp(idAttr, onChange, notify) {
     const S = RS.Save;
     const id = typeof idAttr === 'string' ? idAttr : '';
-    const def = id ? MOUNT_MAP[id] : null;
+    const def = hasOwnProp(MOUNT_MAP, id) ? MOUNT_MAP[id] : null;
     const ms0 = S.getMountState ? S.getMountState() : null;
-    const owned = !!(def && ms0 && ms0.unlocked && ms0.unlocked[id]);
+    const owned = !!(def && ms0 && ms0.unlocked && hasOwnProp(ms0.unlocked, id) && ms0.unlocked[id]);
     if (!def || !owned) {
       // Unknown or unowned id: consume the click but never fake success.
       stablesDeny(notify, def ? 'That mount is not unlocked yet.' : 'Unknown mount — nothing to equip.');
