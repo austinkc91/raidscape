@@ -1333,6 +1333,9 @@
     ctx.save();
     roundRectPath(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 2);
     ctx.clip();
+    // 23a1: hot-zone center squares are reserved AFTER loot diamonds are drawn
+    // (see the deferred push below drawAtlasContainers); collect them here.
+    const zoneCenterSquares = [];
     for (let i = 0; i < dangerZones.length; i++) {
       const z = dangerZones[i];
       const tier = RS.DangerZones && RS.DangerZones.tierOf ? RS.DangerZones.tierOf(z) : null;
@@ -1342,7 +1345,14 @@
       const r = Math.max(10, z.radius * mapScale);
       const selZone = selectedKey === 'zone:' + regionId + ':' + z.id;
       drawHotZoneRing(ctx, px, py, r, { selected: selZone });
-      occupied.push({ x: px - r * 0.35, y: py - r * 0.35, w: r * 0.7, h: r * 0.7 });
+      // The ring is a hollow annulus: rim + dashed ward ring, transparent wash
+      // inside, so nothing opaque sits at the zone center. This square used to
+      // be pushed here — before loot diamonds are drawn — and lootvis hides any
+      // diamond whose center falls in an occupied rect, which swallowed the
+      // eligible Bloodfen Barrow diamond (23a1). Defer the reservation instead:
+      // diamonds see a clear center, while name-pill placement keeps the exact
+      // pre-fix layout because the square is occupied again by pill time.
+      zoneCenterSquares.push({ x: px - r * 0.35, y: py - r * 0.35, w: r * 0.7, h: r * 0.7 });
       const ax = U.clamp(px, mapRect.x + 6, Math.max(mapRect.x + 6, mapRect.x + mapRect.w - 6));
       const ay = U.clamp(py, mapRect.y + 6, Math.max(mapRect.y + 6, mapRect.y + mapRect.h - 6));
       specs.push({
@@ -1525,6 +1535,9 @@
         world: world, player: currentPlayer, occupied: occupied, labelRect: labelRect,
       });
     }
+    // 23a1: now that diamond suppression has run, restore the hot-zone center
+    // reservations so name-pill placement is byte-identical to pre-fix.
+    for (let i = 0; i < zoneCenterSquares.length; i++) occupied.push(zoneCenterSquares[i]);
 
     // Active raid objective diamonds & world encounter dots draw BEFORE the
     // name pills and reserve their rects in `occupied`, so live markers never
