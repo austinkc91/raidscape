@@ -1421,6 +1421,25 @@
       });
     }
 
+    // Crossings are not extractions. Draw actual generated gates in a distinct
+    // cyan diamond with destination and lock state, without awarding discovery
+    // XP or pretending that a planned crossing is an exit.
+    if(mapMode!=='select' && RS.ContinentTravelGraph){
+      for(const g of world.containers||[]){
+        if(!g.continentTravel)continue;
+        const check=RS.ContinentTravelGraph.travelCheck(regionId,g.destination,g.routeId);
+        const size=Math.max(6,extR*.76),cm=clampMarker(mx(g.x),my(g.y),size);
+        if(cm.off)continue;
+        const color=check.ok?'#95eaff':'#8a9aa4';
+        ctx.save();ctx.fillStyle='rgba(15,26,35,.9)';ctx.strokeStyle=color;ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(cm.x,cm.y-size);ctx.lineTo(cm.x+size,cm.y);
+        ctx.lineTo(cm.x,cm.y+size);ctx.lineTo(cm.x-size,cm.y);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle=color;ctx.font='bold '+Math.round(size*1.1)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(check.ok?'↔':'×',cm.x,cm.y);ctx.restore();
+        occupied.push({x:cm.x-size-1,y:cm.y-size-1,w:size*2+2,h:size*2+2});
+        specs.push({px:cm.x,py:cm.y,r:size,text:String(g.name+(check.ok?'':' · LOCKED')).toUpperCase(),color,font:fontPx,cur:false,priority:2,skipIfOverlap:40});
+      }
+    }
+
     // Early-raid extraction guidance: always reveal the nearest open gate
     // (even if undiscovered) and mark other undiscovered gates with dim '?'
     // rim beacons.

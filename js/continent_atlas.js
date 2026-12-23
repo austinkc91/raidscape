@@ -74,7 +74,7 @@
     const view=node('div','rs-ca-view'),map=node('div','rs-ca-map'),panel=node('aside','rs-ca-panel'),list=node('div','rs-ca-list');
     const img=node('img','rs-ca-mapimg');img.src='assets/art/continent-atlas.jpg';img.alt='Approved continent geography: home kingdom in the centre, northern mountains, western forests, southern isles, eastern high-risk realms';img.draggable=false;
     map.appendChild(img);view.append(map,panel);
-    const foot=node('p','rs-ca-foot','Gold routes are planned regional connections. Inspect any realm; only available regions can deploy.');
+    const foot=node('p','rs-ca-foot','Gold routes mark regional crossings. Each region requires level and discovery before entry.');
     root.append(heading,view,list,foot);container.replaceChildren(root);
     const markers=new Map(),tabs=new Map();
     // Center coordinates are exactly from the approved design, not inferred
@@ -103,7 +103,7 @@
       const entry=node('button','rs-ca-entry',check.ready?'Choose '+r.name:check.state==='planned'?'Not yet playable':'Locked');
       entry.type='button';entry.disabled=!check.ready;
       entry.addEventListener('click',()=>{if(readiness(r,options).ready&&typeof options.onSelect==='function')options.onSelect(r.id)});
-      const count=node('p','rs-ca-foot',r.places.length+' mapped places'+(r.implementation==='planned'?' · concept content only':'')+'.');
+      const count=node('p','rs-ca-foot',r.places.length+' mapped places'+(!RS.ContinentRuntime?.getProfile?.(r.id)&&r.implementation==='planned'?' · concept content only':'')+'.');
       panel.replaceChildren(title,badge,description,info,entry,count);
       return true;
     }

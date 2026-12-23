@@ -104,6 +104,7 @@
     }
     if (activate && !profiles.has(id)) {
       if (RS.Regions.list.some(r=>r.id===id)) return null;
+      entry.profile.status.enabled=true;
       profiles.set(id,entry.profile);
       RS.Regions.list.push(entry.region);
     }
@@ -111,5 +112,8 @@
   }
   function registerPilot() { return registerProfile(pilotId,{activate:true}); }
   RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,minimap,registerProfile,registerPilot};
-  registerPilot();
+  // All expansion templates have native constructor/combat/dungeon and
+  // extraction persistence acceptance. Unique named boss mechanics and
+  // campaign raids remain separate, unimplemented design content.
+  for(const id of registry().regionIds())if(id!=='haven')registerProfile(id,{activate:true});
 })();

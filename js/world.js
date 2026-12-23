@@ -802,7 +802,7 @@
     this.landmarkFx = [];
     if (this.continentProfile) {
       const p = this.continentProfile;
-      this.paths = p.paths;
+      this.paths = RS.ContinentTravelGraph ? RS.ContinentTravelGraph.approaches(p.id,p.paths) : p.paths;
       this.landmarks = p.landmarks;
       this.caveEntrances = p.dungeons;
       this.dungeons = p.dungeons;

@@ -381,6 +381,7 @@
     'js/world_continent_runtime.js',
     'js/continent_progression.js',
     'js/world_continent_profiles.js',
+    'js/continent_travel_graph.js',
     'js/continent_travel.js',
     'js/continent_landmarks.js',
     'js/continent_atlas.js',

@@ -259,7 +259,7 @@
     }
     world = RS.World.generate(seed, region, modifier, worldOpts || undefined);
     overworld = world;
-    if(RS.ContinentTravel)RS.ContinentTravel.createGate(world,findClearSpawn);
+    if(RS.ContinentTravel)RS.ContinentTravel.createGates(world,findClearSpawn);
     if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
     // Never drop the player (or the Haven Teleport tab, which lands on
     // world.spawn) inside a solid prop: if the chosen drop point is blocked,
@@ -458,7 +458,7 @@
     return true;
   }
 
-  // Compact paired-world travel. Region caches are session-only: retained
+  // Authored region graph travel. Region caches are session-only: retained
   // mutable world, enemy and container identities prevent respawn farming.
   function travelRegion(portal) {
     if(travelBusy || !world || !player || !raid || !combat || !lootSys ||
@@ -473,7 +473,7 @@
       RS.UI.showHint('Finish the current encounter or channel before travelling.',4);return false;
     }
     const dest=portal.destination,sourceId=service.id(world);
-    if(sourceId===dest||!RS.Regions.has(dest)||(!regionSessions.has(dest)&&regionSessions.size>=2))return false;
+    if(sourceId===dest||!RS.Regions.has(dest)||(!regionSessions.has(dest)&&regionSessions.size>=RS.ContinentData.regionIds().length))return false;
     travelBusy=true;
     const source={
       world,overworld,regionSessions:new Map(regionSessions),
@@ -492,19 +492,18 @@
       if(!next){
         // Generate each kingdom once, using a stable different seed. Cache the
         // world and enemies, not a new Player, Raid, Save deployment or pack.
-        const seed=((api.seed||1)^((dest==='verdant'?0x65726461:0x68617665)>>>0))>>>0;
+        const seed=service.seedFor(api.seed,dest);
         const nextWorld=RS.World.generate(seed,nextRegion,raid.modifier,{spawn:nextRegion.spawn});
-        const nextGate=service.createGate(nextWorld,findClearSpawn);
-        if(!nextGate)throw new Error('Destination entrance unavailable');
+        service.createGates(nextWorld,findClearSpawn);
         const stagingCombat=new RS.Combat(nextWorld,player,raid,camera,seed);
         const zones=new RS.Raid(nextRegion,raid.modifier).zones;
         next={world:nextWorld,enemies:stagingCombat.enemies,camps:stagingCombat.camps,rng:stagingCombat.rng,
           campRng:stagingCombat.campRng,zones,objectives:[],encounters:[],pinnedObjectiveId:null,encRng:raid._encRng};
       }
-      const nextGate=next.world.containers.find(c=>c.continentTravel&&c.destination===sourceId);
+      const nextGate=next.world.containers.find(c=>c.continentTravel&&c.destination===sourceId&&c.routeId===portal.routeId);
       if(!nextGate)throw new Error('Return gate unavailable');
-      const arrival=findClearSpawn(next.world,nextGate.x,nextGate.y+112,22);
-      if(next.world.isBlocked(arrival.x,arrival.y,22))throw new Error('Destination landing blocked');
+      const arrival=service.arrival(next.world,nextGate,findClearSpawn,W,H,camera.zoomFor(W,H),camera.userZoom);
+      if(!arrival||next.world.isBlocked(arrival.x,arrival.y,22))throw new Error('Destination landing blocked');
       // Persist the still-attached source fog before any destination HUD attach;
       // otherwise a fast crossing and extraction can lose recent discoveries.
       RS.UI.flushFog?.();
@@ -1044,6 +1043,9 @@
     // before recordRaid() saves, so deployed gear is not restored on reload.
     if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
     const saveData = RS.Save.recordRaid(outcome, stats, summary);
+    // Result retains only the active world. Release the session's previously
+    // visited native realms; they must never accumulate across finished raids.
+    regionSessions.clear();
     RS.UI.showResult(outcome, raid, saveData, summary, xpSummary);
     setScreen('result');
     api.lastOutcome = outcome;
@@ -1124,7 +1126,7 @@
               state.lastDangerAnnounceT = state.time;
               const tdef = RS.ZONE_TIERS[dangerKey] || RS.ZONE_TIERS.mid;
               const label = dangerKey === 'safe' ? 'SAFE OUTSKIRTS'
-                : (dangerKey === 'mid' ? 'MID WOODS' : 'DEEP WOODS');
+                : (world.continentProfile ? (dangerKey==='mid'?'FRONTIER':'DEEP WILDS') : (dangerKey === 'mid' ? 'MID WOODS' : 'DEEP WOODS'));
               RS.Render.spawnFloat(label, player.x, player.y - 64, tdef.color || '#ffe066', 16);
             }
           }
