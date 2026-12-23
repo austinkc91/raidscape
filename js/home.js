@@ -995,38 +995,112 @@
 
   let salvageConfirmMode = null;
   let salvageConfirmTimer = null;
+  let salvageConfirmScope = null; // immutable exact scope acknowledged at arm time
   function salvageBtnFor(mode) {
     return mode === 'duplicates' ? el.stashSalvageDupes : el.stashSalvageLower;
   }
-  function salvagePreviewText(mode, prev) {
+  // Visible confirm label stays SHORT so it is fully readable inside the
+  // fixed 844x390 bank buttons; the long payout string clipped mid-word in
+  // the actual native capture. Full scope/payout details are exposed
+  // accessibly via title + aria-label instead (no CSS change needed).
+  function salvageConfirmLabel(prev) {
+    return 'CONFIRM ' + prev.itemCount;
+  }
+  function salvageScopeDetails(mode, prev) {
     const parts = [];
     const mats = prev.materials || [];
-    for (let i = 0; i < Math.min(mats.length, 2); i++) parts.push('+' + mats[i].count + ' ' + mats[i].name);
-    if (mats.length > 2) parts.push('+' + (mats.length - 2) + ' more');
+    for (let i = 0; i < mats.length; i++) parts.push('+' + mats[i].count + ' ' + mats[i].name);
     if (prev.coins > 0) parts.push('+' + Items.fmtValue(prev.coins));
-    return 'CONFIRM SALVAGE ' + prev.itemCount + (parts.length ? ' · ' + parts.join(', ') : '');
+    return (mode === 'duplicates' ? 'Salvage duplicate gear' : 'Salvage unequipped lower-tier gear') +
+      ' (' + prev.itemCount + ' items' + (parts.length ? ': ' + parts.join(', ') : '') + ') — tap again to confirm';
   }
   function applySalvageConfirmLabels() {
     ['duplicates', 'lower-tier'].forEach(function (mode) {
       const btn = salvageBtnFor(mode);
       if (!btn) return;
-      const confirming = salvageConfirmMode === mode && !btn.disabled;
+      const prev = RS.Crafting.bulkSalvagePreview ? RS.Crafting.bulkSalvagePreview(mode) : null;
+      const confirming = salvageConfirmMode === mode && validSalvagePreview(prev, mode) && prev.itemCount > 0;
       btn.classList.toggle('confirming', confirming);
       if (confirming) {
-        const prev = RS.Crafting.bulkSalvagePreview(mode);
-        btn.innerHTML = salvagePreviewText(mode, prev);
-      } else if (!btn.querySelector('.ssb-n')) {
+        btn.textContent = salvageConfirmLabel(prev);
+        if (btn.__salvBaseTitle === undefined) btn.__salvBaseTitle = btn.title || '';
+        const details = salvageScopeDetails(mode, prev);
+        btn.title = details;
+        if (btn.setAttribute) btn.setAttribute('aria-label', details);
+      } else {
+        if (btn.__salvBaseTitle !== undefined) { btn.title = btn.__salvBaseTitle; delete btn.__salvBaseTitle; }
+        if (btn.removeAttribute) btn.removeAttribute('aria-label');
+        if (!btn.querySelector('.ssb-n')) {
+        const n = validSalvagePreview(prev, mode) ? prev.itemCount : 0;
         btn.innerHTML = (mode === 'duplicates' ? 'SALVAGE DUPLICATES ' : 'SALVAGE LOWER-TIER ') +
           '<span class="ssb-n" id="' + (mode === 'duplicates' ? 'stash-dupes-n' : 'stash-lower-n') + '">' +
-          RS.Crafting.bulkSalvagePreview(mode).itemCount + '</span>';
+          n + '</span>';
         if (mode === 'duplicates') el.stashDupesN = btn.querySelector('.ssb-n');
         else el.stashLowerN = btn.querySelector('.ssb-n');
+        }
       }
     });
+  }
+  // Exact-scope trust gate: a preview only authorizes arming/committing when
+  // it carries real, complete identity data. Absent, malformed, incomplete or
+  // contradictory previews must fail closed — never arm, never compare two
+  // empty scope keys, never fall through to a direct bulkSalvage commit.
+  // Complete identity means the provider attests the requested mode, reports
+  // success for a nonempty list, and every entry id/count is unique, real,
+  // bank-backed by spares, and sums exactly to itemCount. A truncated or
+  // fake preview (e.g. entries total < itemCount) yields zero mutation.
+  // NOTE: shape-valid but incomplete previews are still caught at commit:
+  // Crafting re-computes the real eligible set and requires the acknowledged
+  // scope to match it exactly before any removal.
+  function validSalvagePreview(prev, mode) {
+    if (!prev || typeof prev !== 'object') return false;
+    if (typeof mode !== 'string' || prev.mode !== mode) return false;
+    if (!Array.isArray(prev.entries)) return false;
+    if (typeof prev.itemCount !== 'number' || !Number.isSafeInteger(prev.itemCount) || prev.itemCount < 0) return false;
+    if (typeof prev.uniqueCount !== 'number' || !Number.isSafeInteger(prev.uniqueCount) || prev.uniqueCount < 0) return false;
+    if (prev.uniqueCount !== prev.entries.length) return false;
+    if (prev.itemCount === 0) return prev.entries.length === 0;
+    if (prev.ok !== true) return false;
+    const seen = Object.create(null);
+    let total = 0;
+    for (let i = 0; i < prev.entries.length; i++) {
+      const e = prev.entries[i];
+      if (!e || typeof e !== 'object') return false;
+      if (typeof e.id !== 'string' || !e.id) return false;
+      if (e.id === '__proto__' || e.id === 'constructor' || e.id === 'prototype') return false;
+      if (Object.prototype.hasOwnProperty.call(seen, e.id)) return false;
+      seen[e.id] = true;
+      if (RS.ITEMS && !Object.prototype.hasOwnProperty.call(RS.ITEMS, e.id)) return false;
+      if (typeof e.count !== 'number' || !Number.isSafeInteger(e.count) || e.count < 1) return false;
+      if (RS.Save) {
+        const have = RS.Save.spareCount ? RS.Save.spareCount(e.id)
+          : (RS.Save.stashCount ? RS.Save.stashCount(e.id) : 0);
+        if (!Number.isSafeInteger(have) || have < e.count) return false;
+      }
+      total += e.count;
+      if (total > prev.itemCount) return false;
+    }
+    return total === prev.itemCount;
+  }
+  // Immutable canonical scope snapshot of an acknowledged preview.
+  function salvageScopeFrom(prev, mode) {
+    const scope = {
+      mode: mode,
+      itemCount: prev.itemCount,
+      uniqueCount: prev.uniqueCount,
+      entries: prev.entries.map(function (e) { return { id: e.id, count: e.count }; }),
+    };
+    scope.entries.forEach(function (e) { Object.freeze(e); });
+    return Object.freeze(scope);
+  }
+  function salvageScopeKey(scope) {
+    const parts = scope.entries.map(function (e) { return e.id + ':' + e.count; }).sort();
+    return scope.mode + '|' + scope.itemCount + '|' + scope.uniqueCount + '|' + parts.join(',');
   }
   function clearSalvageConfirm() {
     if (salvageConfirmTimer) { clearTimeout(salvageConfirmTimer); salvageConfirmTimer = null; }
     salvageConfirmMode = null;
+    salvageConfirmScope = null;
     applySalvageConfirmLabels();
   }
 
@@ -1045,25 +1119,50 @@
   function doBulkSalvage(mode) {
     if (!RS.Crafting || !RS.Crafting.bulkSalvage) return;
     const preview = RS.Crafting.bulkSalvagePreview ? RS.Crafting.bulkSalvagePreview(mode) : null;
-    if (preview && preview.itemCount <= 0) {
+    if (!validSalvagePreview(preview, mode)) {
+      // Exact identity unavailable (missing/malformed/incomplete/contradictory
+      // preview): fail closed. Disarm any stale confirmation and reannounce a
+      // safe unavailable status. Zero mutation — no arm, no compare, no commit.
+      clearSalvageConfirm();
+      if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+      showCampToast('Salvage unavailable — confirmable scope could not be read.', 'warn');
+      return;
+    }
+    if (preview.itemCount <= 0) {
       clearSalvageConfirm();
       RS.Audio.deny();
       showCampToast(mode === 'duplicates' ? 'No duplicate spare gear to salvage.' : 'No unequipped lower-tier gear to salvage.', 'warn');
       return;
     }
-    if (preview && salvageConfirmMode !== mode) {
+    if (salvageConfirmMode !== mode || !salvageConfirmScope) {
+      // First tap: bind the immutable exact acknowledged scope, then arm.
       if (salvageConfirmTimer) clearTimeout(salvageConfirmTimer);
       salvageConfirmMode = mode;
+      salvageConfirmScope = salvageScopeFrom(preview, mode);
       applySalvageConfirmLabels();
       RS.Audio.click();
       salvageConfirmTimer = setTimeout(clearSalvageConfirm, 4000);
       return;
     }
+    // Second tap: the live scope must still equal the acknowledged one. On
+    // any drift, disarm and reannounce — never commit the stale scope.
+    // Crafting re-checks the scope against the real eligible set independently.
+    if (salvageScopeKey(salvageScopeFrom(preview, mode)) !== salvageScopeKey(salvageConfirmScope)) {
+      clearSalvageConfirm();
+      RS.Audio.deny();
+      showCampToast('Salvage scope changed — confirm again.', 'warn');
+      return;
+    }
+    const confirmedScope = salvageConfirmScope;
     clearSalvageConfirm();
-    const res = RS.Crafting.bulkSalvage(mode);
+    const res = RS.Crafting.bulkSalvage(mode, confirmedScope);
     if (!res.ok) {
       RS.Audio.deny();
-      showCampToast(mode === 'duplicates' ? 'No duplicate spare gear to salvage.' : 'No unequipped lower-tier gear to salvage.', 'warn');
+      // The Crafting exact-scope gate denied atomically (drift/forgery raced
+      // in since this tap's preview): reannounce instead of claiming emptiness.
+      showCampToast(/scope/i.test(res.reason || '')
+        ? 'Salvage scope changed — confirm again.'
+        : (mode === 'duplicates' ? 'No duplicate spare gear to salvage.' : 'No unequipped lower-tier gear to salvage.'), 'warn');
       return;
     }
     if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.click();
