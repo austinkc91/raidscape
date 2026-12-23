@@ -642,20 +642,22 @@
   }
 
   function toggleAtlas(show) {
-    if(!el.atlas || !el.atlasToggle || !RS.ContinentAtlas)return;
-    atlasOpen=!!show;
-    el.atlas.hidden=!atlasOpen;
-    el.regions.style.display=atlasOpen?'none':'';
-    el.atlasToggle.setAttribute('aria-expanded',String(atlasOpen));
-    el.atlasToggle.textContent=atlasOpen?'Raid regions':'Continent Atlas';
-    if(atlasOpen){
-      if(atlasController)atlasController.destroy();
-      atlasController=RS.ContinentAtlas.renderInto(el.atlas,{
-        selectedId:state.regionId==='isle'?'haven':state.regionId,
-        canEnter:id=>RS.ContinentRuntime.gate(id),
-        onSelect:id=>{toggleAtlas(false);selectRegion(id==='haven'?'isle':id);}
-      });
+    if(!el.atlasToggle || !RS.ContinentAtlas)return;
+    show=!!show;
+    if(!show){
+      RS.ContinentAtlas.close('raid-select');
+      atlasOpen=false;atlasController=null;
+      el.atlasToggle.setAttribute('aria-expanded','false');return;
     }
+    if(RS.UI?.isPortraitLocked?.())return;
+    if(atlasOpen&&RS.ContinentAtlas.isOpen())return;
+    atlasOpen=true;el.atlasToggle.setAttribute('aria-expanded','true');
+    atlasController=RS.ContinentAtlas.open({
+      owner:'raid-select',selectedId:state.regionId==='isle'?'haven':state.regionId,
+      canEnter:id=>RS.ContinentRuntime.gate(id),
+      onClose:()=>{atlasOpen=false;atlasController=null;el.atlasToggle.setAttribute('aria-expanded','false');},
+      onSelect:id=>{toggleAtlas(false);selectRegion(id==='haven'?'isle':id);}
+    });
   }
 
   // -------------------------------------------------------------- select
@@ -783,7 +785,6 @@
   function init(cbs) {
     callbacks = cbs || {};
     el.regions = document.getElementById('select-regions');
-    el.atlas = document.getElementById('select-continent-atlas');
     el.atlasToggle = document.getElementById('select-continent-toggle');
     if(el.atlasToggle)el.atlasToggle.addEventListener('click',()=>toggleAtlas(!atlasOpen));
     el.modifiers = document.getElementById('select-modifiers');
