@@ -450,8 +450,13 @@
     return false;
   };
 
-  // Normalised move vector (keyboard or left stick).
-  Input.prototype.getMove = function () {
+  // Normalised move vector (keyboard or left stick). Optional `cam` enables
+  // the camera-relative transform: when cam.facingActive is true (stage2
+  // Scene3D flips it only once the rendered 3D camera really uses the
+  // orientation), screen axes are rotated into world axes via
+  // cam.screenToWorldDir. Without it — or while the flag is false — the
+  // legacy fixed-heading mapping is returned byte-identical.
+  Input.prototype.getMove = function (cam) {
     let x = 0, y = 0;
     const k = this.keys;
     if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
@@ -467,19 +472,35 @@
     }
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
+    if (cam && cam.facingActive && typeof cam.screenToWorldDir === 'function') {
+      const v = cam.screenToWorldDir(x, y);
+      x = v.x; y = v.y;
+    }
     return { x: x, y: y };
   };
 
   // Returns desired aim angle, or null to fall back to movement direction.
+  // Stick aims and the flat 2D fallback are rotated into world axes only when
+  // the camera's rendered orientation is explicitly active; the desktop
+  // Scene3D.screenToWorld raycast is a real 3D pick and stays untouched.
   Input.prototype.getAim = function (player, cam, W, H) {
     if (this.forcedAim != null) return this.forcedAim;
+    const rel = function (dx, dy) {
+      if (cam && cam.facingActive && typeof cam.screenToWorldDir === 'function') {
+        const v = cam.screenToWorldDir(dx, dy);
+        return { x: v.x, y: v.y };
+      }
+      return { x: dx, y: dy };
+    };
     const r = this.right;
     if (r.active && r.mag > STICK_RADIUS * DEAD) {
-      return Math.atan2(r.dy, r.dx);
+      const v = rel(r.dx, r.dy);
+      return Math.atan2(v.y, v.x);
     }
     const b = this.btnAim;
     if (b.active && b.engaged) {
-      return Math.atan2(b.dy, b.dx);
+      const v = rel(b.dx, b.dy);
+      return Math.atan2(v.y, v.x);
     }
     if (!this.usedTouch || this.mouseActive) {
       // 3D: raycast the cursor to the ground spot under it. Fall back to the
@@ -491,8 +512,9 @@
       }
       if (wx === undefined) {
         const zoom = (cam && cam.zoom) || 1;
-        wx = cam.x + (this.mouse.x - W / 2) / zoom;
-        wy = cam.y + (this.mouse.y - H / 2) / zoom;
+        const v = rel(this.mouse.x - W / 2, this.mouse.y - H / 2);
+        wx = cam.x + v.x / zoom;
+        wy = cam.y + v.y / zoom;
       }
       return Math.atan2(wy - player.y, wx - player.x);
     }
