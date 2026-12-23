@@ -255,13 +255,16 @@ def _validate_png(errs, what, data):
     legal bit depth/color type pairing, compression/filter method 0,
     interlace 0/1), IDAT chunks (individual zero-length IDAT chunks are
     legal but the total IDAT data must be non-empty and IDAT chunks must be
-    contiguous), every chunk length and CRC32 consistent, no chunk overflowing
-    the container, no duplicate IHDR, and a zero-length IEND as the final
-    chunk.
+    contiguous: once a non-IDAT chunk intervenes, no later IDAT is allowed),
+    legal post-IDAT ancillary chunks (e.g. tEXt after the final IDAT, per
+    W3C PNG chunk ordering; gAMA must still precede the first IDAT), every
+    chunk length and CRC32 consistent, no chunk overflowing the container,
+    no duplicate IHDR, and a zero-length IEND as the final chunk.
     """
     n = len(data)
     off = 8
     ihdr = idat = iend = False
+    idat_run_ended = False
     idat_bytes = 0
     while off + 8 <= n:
         clen = int.from_bytes(data[off:off + 4], 'big')
@@ -321,6 +324,11 @@ def _validate_png(errs, what, data):
                         'may be IHDR)' % what)
             return False
         elif ctype == b'IDAT':
+            if idat_run_ended:
+                errs.append('%s: IDAT chunk after an intervening non-IDAT '
+                            'chunk (IDAT chunks must be contiguous)'
+                            % what)
+                return False
             # Zero-length IDAT chunks are legal (some encoders emit them);
             # acceptance requires non-empty TOTAL IDAT data (checked below).
             idat = True
@@ -333,9 +341,16 @@ def _validate_png(errs, what, data):
             off += 12 + clen
             break
         elif idat:
-            errs.append('%s: %r chunk between IDAT chunks (IDAT chunks must '
-                        'be contiguous)' % (what, ctype))
-            return False
+            # Ancillary chunks after the IDAT run are legal (W3C PNG chunk
+            # ordering permits e.g. tEXt after the final IDAT); only a LATER
+            # IDAT after the intervening chunk violates IDAT contiguity.
+            # gAMA describes the image colour space and must precede the
+            # first IDAT, so it is still rejected here.
+            if ctype == b'gAMA':
+                errs.append('%s: gAMA chunk after IDAT data (gAMA must '
+                            'precede the first IDAT)' % what)
+                return False
+            idat_run_ended = True
         off += 12 + clen
     if not iend:
         errs.append('%s: PNG missing terminating IEND chunk (truncated)'
