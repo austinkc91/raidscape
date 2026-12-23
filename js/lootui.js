@@ -100,6 +100,20 @@
       render();
       return;
     }
+    if (a === 'unequip') {
+      // Slot-based action: worn-gear buttons carry data-slot, never data-i,
+      // so they must dispatch before the indexed-action guard below.
+      const slot = act.getAttribute('data-slot') || '';
+      const res = state.loot.inv.unequipToPack(slot);
+      if (!res.ok) {
+        RS.Audio.deny();
+        RS.Render.spawnFloat(res.msg || 'CANNOT UNEQUIP', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
+      } else {
+        RS.Audio.equip();
+        render();
+      }
+      return;
+    }
     const i = parseInt(act.getAttribute('data-i'), 10);
     if (!isFinite(i)) return;
     if (a === 'take') takeOne(i);
@@ -156,16 +170,6 @@
         RS.Render.spawnFloat('EQUIPPED', state.loot.player.x, state.loot.player.y - 34, '#ffd166', 12);
       }
       render();
-    } else if (a === 'unequip') {
-      const slot = act.getAttribute('data-slot') || '';
-      const res = state.loot.inv.unequipToPack(slot);
-      if (!res.ok) {
-        RS.Audio.deny();
-        RS.Render.spawnFloat(res.msg || 'CANNOT UNEQUIP', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
-      } else {
-        RS.Audio.equip();
-        render();
-      }
     }
   }
 
