@@ -1,6 +1,6 @@
 # v39 offline test
 
-The release head 33725694b509b766b1a6340ff07f1d7dc275fbe9 carries forward v38 main 893815225ef33ccb36daf7db8e6cbb2e17cf4bae. Its renderer, eight enemy GLBs and grain PNG match 8b4ac98bc51b10bdb4d80f2c1415698287bf18f0 byte for byte. Tree 38248c3bad2751da55238ee3482bcbfdf55a57ac.
+The release head 239bc42ee4e0668f19dfb385399177a2931cbdf2 carries forward v38 main 39e3a087432dffe2075808a6e013a8714f3dd6c5. Its renderer, eight enemy GLBs and grain PNG match 8b4ac98bc51b10bdb4d80f2c1415698287bf18f0 byte for byte. Tree 45963316b27d1bdd62a09eee49c6bb015376fb51.
 
     node mob-upgrade.js /path/to/v39 /tmp/v39-result.json /path/to/v38
 
