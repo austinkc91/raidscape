@@ -1340,22 +1340,85 @@
     '</div>';
   }
 
-  function handleStablesClick(ev, onChange) {
-    const eq = ev.target && ev.target.closest ? ev.target.closest('[data-mt-equip]') : null;
-    if (eq && RS.Save && RS.Save.setActiveMount) {
-      const id = eq.getAttribute('data-mt-equip');
-      const cur = getActiveMountId();
-      RS.Save.setActiveMount(cur === id ? null : id);
-      if (RS.Audio && RS.Audio.click) RS.Audio.click();
-      if (onChange) onChange();
+  // Reentrancy guard: a nested stables selection raised from within the
+  // refresh callback (or any listener) must never double-apply or double-write.
+  let stablesSelectBusy = false;
+
+  function stablesDeny(notify, message) {
+    if (RS.Audio && RS.Audio.deny) RS.Audio.deny();
+    if (notify) notify(message, 'warn');
+  }
+
+  // Equip/unequip as one durable selection transaction: catalog + ownership
+  // are validated first, the staged mutation is verified in memory, and the
+  // single txCommit write is the only observable durable change. A quota
+  // failure, a silent no-op setter or any throw rolls the profile back to the
+  // exact pre-click state with deny feedback instead of a success click.
+  function equipMountAtCamp(idAttr, onChange, notify) {
+    const S = RS.Save;
+    const id = typeof idAttr === 'string' ? idAttr : '';
+    const def = id ? MOUNT_MAP[id] : null;
+    const ms0 = S.getMountState ? S.getMountState() : null;
+    const owned = !!(def && ms0 && ms0.unlocked && ms0.unlocked[id]);
+    if (!def || !owned) {
+      // Unknown or unowned id: consume the click but never fake success.
+      stablesDeny(notify, def ? 'That mount is not unlocked yet.' : 'Unknown mount — nothing to equip.');
       return true;
     }
-    const cr = ev.target && ev.target.closest ? ev.target.closest('[data-mt-craft]') : null;
+    const cur = getActiveMountId();
+    const desired = cur === id ? null : id;
+    const hasTx = S.txBegin && S.txCommit && S.txAbort;
+    const before = ms0.active || null;
+    if (hasTx) {
+      S.txBegin();
+      try {
+        S.setActiveMount(desired);
+        const ms = S.getMountState ? S.getMountState() : null;
+        if (!ms || (ms.active || null) !== desired) throw new Error('stables-equip-abort');
+      } catch (e) {
+        S.txAbort();
+        stablesDeny(notify, 'Could not change mount — selection rolled back.');
+        return true;
+      }
+      if (!S.txCommit()) {
+        // Storage full/unavailable: roll back the staged selection exactly.
+        S.txAbort();
+        stablesDeny(notify, 'Save unavailable — mount selection not changed.');
+        return true;
+      }
+    } else {
+      S.setActiveMount(desired);
+      const ms = S.getMountState ? S.getMountState() : null;
+      if (!ms || (ms.active || null) !== desired) {
+        // Silent no-op / refused setter: restore the exact prior active id.
+        if ((ms && (ms.active || null)) !== before) S.setActiveMount(before);
+        stablesDeny(notify, 'Could not change mount — selection not applied.');
+        return true;
+      }
+    }
+    if (RS.Audio && RS.Audio.click) RS.Audio.click();
+    if (onChange) onChange();
+    return true;
+  }
+
+  function handleStablesClick(ev, onChange, notify) {
+    const target = ev && ev.target;
+    const eq = target && target.closest ? target.closest('[data-mt-equip]') : null;
+    if (eq && RS.Save && RS.Save.setActiveMount) {
+      if (stablesSelectBusy) return false;
+      stablesSelectBusy = true;
+      try {
+        return equipMountAtCamp(eq.getAttribute('data-mt-equip'), onChange, notify);
+      } finally {
+        stablesSelectBusy = false;
+      }
+    }
+    const cr = target && target.closest ? target.closest('[data-mt-craft]') : null;
     if (cr && !cr.disabled) {
       if (craftOrClaimMount(cr.getAttribute('data-mt-craft')) && onChange) onChange();
       return true;
     }
-    const hl = ev.target && ev.target.closest ? ev.target.closest('[data-mt-heal]') : null;
+    const hl = target && target.closest ? target.closest('[data-mt-heal]') : null;
     if (hl && !hl.disabled) {
       if (healMountAtCamp(hl.getAttribute('data-mt-heal')) && onChange) onChange();
       return true;
