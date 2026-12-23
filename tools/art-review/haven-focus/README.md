@@ -1,0 +1,11 @@
+# Haven service framing, PR 255
+
+Use clean roots at 09f7727065c25093682d327d2881f5942d9c3412 and 2ded4a9db7f2016b00e13b78ff9b0247e5bb12be. Set BROKER, VISUAL and WARM to the existing independent native scripts. Set BASE, HAVEN and NEW to absolute paths. NEW must be absent and outside both roots.
+
+    node paired.js services "$BASE" "$HAVEN" "$NEW"
+
+This runs the paired Metal broker once per build. The map and GLBs are unchanged. The scenario uses Isle seed 424 at 844×390, the production wheel input for 0.7×, and the standard teleport helper for three open positions. It uses fixed world coordinates and the actual visible instance matrix. The script checks player radius on 21 points from the pose to 60 units west from the bank pose, toward the market or northwest from the forge pose, together with 50 hub colliders. This is a walkability probe. It does not animate a route through the world.
+
+At each pose the test projects every model vertex into the real camera and requires the full bounds inside x 210–405 for market or x 390–558 for bank and forge, all within y 99–304. It also checks on-screen HUD panel rectangles around visualShot. The world anchor must intersect that exact instance first. A 7×7 screen grid samples visibility across the model. Among rays that hit the instance, at least 90% must see it first. The nearest-hit query uses visible, depth-writing meshes on camera layers. It broad-phases rigid meshes against conservative world-space boxes before standard Three.js raycasting. Mesh rays do not evaluate shader alpha, particles, bloom or final pixel visibility. The target is never selected by a visible pixel after the fact.
+
+One visualShot per site is followed by a fresh projection and ray audit. Both receipt edges must agree with the proof camera, player, requested live clock and weather. The same independent WARM and VISUAL validators run with the 20+120 warm sample for each site. Reject a missed slot, obstructed subject, unreadable surface, mismatched pair or failed budget. Inspect the full native HUD captures for glare, especially the lamp to the right of the forge and the gap to the minimap. The numeric gates do not confer visual approval. No cache, runtime, texture or GLB changes.

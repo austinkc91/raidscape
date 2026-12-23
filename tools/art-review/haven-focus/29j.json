@@ -1,0 +1,42 @@
+{
+  "branch": "codex/haven-services",
+  "head": "2ded4a9db7f2016b00e13b78ff9b0247e5bb12be",
+  "base": "09f7727065c25093682d327d2881f5942d9c3412",
+  "source": "d3d3879ddcf9ebf5ebf45f9856d62dd7b61a9f7d",
+  "files": {
+    "assets/models/props/haven_bank_booth.glb": {
+      "sha256": "771d290a49aaa19957c8d333e2bb2f64fcff5ea9072d4f537884d854d9947c3a",
+      "bytes": 71376
+    },
+    "assets/models/props/haven_market_stall.glb": {
+      "sha256": "7f37b28d667e7f6ed809189c02c288c64ed4753ebe1eebaf04e07850cec2f310",
+      "bytes": 75848
+    },
+    "assets/models/props/haven_smithy_forge.glb": {
+      "sha256": "6d5d76d691b50d76d61a41498b125c6dcda64719c00af6070c2d1f1a4ff25399",
+      "bytes": 80292
+    }
+  },
+  "dependencies": {
+    "assets/models/architecture/architecture-emissive.png": "d831875cb0f3707aa7fcadbae1218352bbad756d59021a655eb604154be49192",
+    "assets/models/architecture/architecture-normal.jpg": "b9b9a1a6c7461bf444e0fe6f15ad175d9983c0eff27e4d8f804c1e3842879ac0",
+    "assets/models/architecture/architecture-albedo.jpg": "30df5466f6ca93b557fe241a5fe10976e5a93a308c2006e639742f47c7366dd1"
+  },
+  "models": {
+    "assets/models/props/haven_bank_booth.glb": {
+      "original": 5634,
+      "candidate": 1020,
+      "nodesUnchanged": true
+    },
+    "assets/models/props/haven_market_stall.glb": {
+      "original": 4220,
+      "candidate": 1037,
+      "nodesUnchanged": true
+    },
+    "assets/models/props/haven_smithy_forge.glb": {
+      "original": 3572,
+      "candidate": 1180,
+      "nodesUnchanged": true
+    }
+  }
+}
