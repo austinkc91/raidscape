@@ -262,8 +262,13 @@
 
     const lvl = state.level;
     const prof = getRiskProfile(lvl);
-    el.badge.classList.toggle('deep', lvl > TELEBLOCK_LEVEL);
-    el.badge.classList.toggle('abyss', lvl >= 35);
+    // Badge panel styling must follow the SAME tier boundary as the label and
+    // colour above (getRiskProfile): deep = tier 3 (21-35), abyss = tier 4
+    // (36+, y <= DEEP_ABYSS_Y). The old `lvl >= 35` test tinted the whole
+    // Lvl 35 band with the abyssal purple panel while its label still read
+    // "DEEP WILDY" in tier-3 red — a two-tone danger cue at one spot.
+    el.badge.classList.toggle('deep', prof.tier === 3);
+    el.badge.classList.toggle('abyss', prof.tier >= 4);
     if (el.lvl) {
       el.lvl.textContent = lvl > 0 ? ('☠ WILDY LVL ' + lvl) : '☠ SKULLED';
       el.lvl.style.color = lvl > 0 ? prof.color : '#ff7b7b';
