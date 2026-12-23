@@ -10,7 +10,7 @@ Use one gate at a time on the authorized native test lease. Use clean, separate 
 | Housing | 4d36533f98aedb7c41ca5d618e16c46dc5dfe894 | `RAIDSCAPE_BROWSER_HARNESS="$BROKER" node housing/paired.js "$BASE" "$HOUSING" "$NEW"` |
 | Cave crystal | 3557b54bbb994a5e8ee9458496393bd8ba5c557f | `bash minerals/run-metal.sh "$BASE" "$MINERALS" "$NEW"` |
 | Haven props | 2ded4a9db7f2016b00e13b78ff9b0247e5bb12be | `node sites/paired.js services "$BASE" "$SERVICES" "$NEW"` |
-| Oak and pine | 0cdd8367a1b310decf0d065b5236bd7fd78c48ab | `node sites/paired.js trees "$BASE" "$TREES" "$NEW"` |
+| Oak and pine | 0cdd8367a1b310decf0d065b5236bd7fd78c48ab | `node sites/paired.js trees-focus "$BASE" "$TREES" "$NEW"` |
 
 Export BROKER, WARM and VISUAL with absolute paths to the existing browser-harness.js, warm-frame-proof.js and visual-proof.js on the independent runner. Use Node with Playwright and a Metal-capable Chromium. CHROME_PATH overrides the Playwright Chromium executable where supported.
 
