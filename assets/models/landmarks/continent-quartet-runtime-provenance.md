@@ -1,0 +1,8 @@
+# Continent Signature Quartet
+Original authored geometry and original art composition. CC0 Poly Haven 1K source PBR sets downloaded via official API, all provided file MD5 hashes verified, compact runtime maps embedded at 512px. Recorded metadata JSON included in editable archive. https://polyhaven.com/license
+- White Sandstone Blocks 02 https://polyhaven.com/a/white_sandstone_blocks_02; texture source for Aurora Monastery.
+- Snow 02 https://polyhaven.com/a/snow_02; snowy monastery steps and roof caps.
+- Worn Rock Natural 01 https://polyhaven.com/a/worn_rock_natural_01; Sunscar eroded stonework.
+- Volcanic Rock Tiles https://polyhaven.com/a/volcanic_rock_tiles; Ashfall and Abyss ancient basalt ground surfaces.
+
+All static visual landmarks, not active dungeon portal or new gameplay. Exact continent XY in manifest. Local coords must derive from approved region namespace; preserve existing maps, progression and chest/service IDs. Do not create generic full bounding-box collider; position off existing travel path with intentional terrain and existing collision occupancy. Aurora Monastery 34115,12078 is a closed landmark building silhouette; its doorway is decorative, not an actual new entry. Crown of the Sun 69615,53078 is a stepped platform; place at same authored open-landmark anchor. Black Sun Monolith 81615,34578 is a closed volcanic eclipse monument; glow does not imply active portal. Ruptured Moon 88615,69578 contains intentional hovering stone fragments; collider only grounded dais, no unreachable floating collision. Native actual phone appearance and traversal owned by integration coder.

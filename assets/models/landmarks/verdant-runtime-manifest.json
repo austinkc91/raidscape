@@ -1,0 +1,154 @@
+[
+  {
+    "asset": "poi_verdant_crown",
+    "triangles": 4642,
+    "vertices": 5648,
+    "materials": 7,
+    "material_names": [
+      "Ancient dark jade stone",
+      "Broadleaf foliage | CC0 scanned leaf",
+      "Emerald rune inlay",
+      "Jolcham oak bark | CC0 PBR",
+      "Verdant heart jade",
+      "Weathered golden rune border",
+      "tree_stump_01"
+    ],
+    "bounds_Zup": [
+      [
+        -125.15522003173828,
+        -130.40093994140625,
+        -3.773723602294922
+      ],
+      [
+        116.08023071289062,
+        125.80897521972656,
+        245.70509338378906
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -125.15522003173828,
+        -3.773723602294922,
+        -125.80897521972656
+      ],
+      [
+        116.08023071289062,
+        245.70509338378906,
+        130.40093994140625
+      ]
+    ],
+    "bytes": 9880592,
+    "sha256": "234e9788af78350068ed7700539b44fd677a5c2c2eb49bf61b9fe77348caae61",
+    "origin": "ground at local (0,0,0); world pixel units, glTF Y-up",
+    "collision": "visual mesh only; explicit tested local blocker primitives separately; no implied passability",
+    "runtime_bytes": 921088,
+    "runtime_sha256": "8376e1cfc2b672dbff216e6f75601e1d34b6cfd29148b83f4e4e3d3a9d270ccb",
+    "runtime_texture_images": 7,
+    "runtime_draw_primitives": 7,
+    "runtime_alpha_mask": true,
+    "runtime_path": "assets/models/landmarks/poi_verdant_crown.glb",
+    "continentXY": [
+      15115,
+      32078
+    ],
+    "placement": "Crown use existing centered trunk r28 as intended minimum blocker; extensive splayed roots are decorative; test terrain embed and walk route. Sanctum side feet x\u00b174\u2013100, central lintel base z>=129, use distinct side blockers and preserve center path, not a solid full-object collider."
+  },
+  {
+    "asset": "poi_rootbound_sanctum",
+    "triangles": 2410,
+    "vertices": 2320,
+    "materials": 8,
+    "material_names": [
+      "Aged green-gold bronze",
+      "Broadleaf foliage | CC0 scanned leaf",
+      "Deep moss",
+      "Jade glyph inlay",
+      "Jolcham oak bark | CC0 PBR",
+      "Weathered dark carved stone",
+      "tree_stump_01",
+      "tree_stump_01.001"
+    ],
+    "bounds_Zup": [
+      [
+        -108.16665649414062,
+        -42.75444030761719,
+        -3.8391213417053223
+      ],
+      [
+        108.05489349365234,
+        43.021053314208984,
+        174.70840454101562
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -108.16665649414062,
+        -3.8391213417053223,
+        -43.021053314208984
+      ],
+      [
+        108.05489349365234,
+        174.70840454101562,
+        42.75444030761719
+      ]
+    ],
+    "bytes": 9752644,
+    "sha256": "d11895e11230753bec8b0cd6f8b0864b0a1d0171845524a46576ac094cabab5b",
+    "origin": "ground at local (0,0,0); world pixel units, glTF Y-up",
+    "collision": "visual mesh only; explicit tested local blocker primitives separately; no implied passability",
+    "runtime_bytes": 793132,
+    "runtime_sha256": "79136db84e5a80b51a3a564dfa063275096da10c040e34dc32e178f9cb4043e9",
+    "runtime_texture_images": 7,
+    "runtime_draw_primitives": 8,
+    "runtime_alpha_mask": true,
+    "runtime_path": "assets/models/landmarks/poi_rootbound_sanctum.glb",
+    "continentXY": [
+      23985,
+      27210
+    ],
+    "placement": "Crown use existing centered trunk r28 as intended minimum blocker; extensive splayed roots are decorative; test terrain embed and walk route. Sanctum side feet x\u00b174\u2013100, central lintel base z>=129, use distinct side blockers and preserve center path, not a solid full-object collider."
+  },
+  {
+    "asset": "verdant_root_forest_floor",
+    "triangles": 1949,
+    "vertices": 1732,
+    "materials": 1,
+    "material_names": [
+      "root_cluster_01"
+    ],
+    "bounds_Zup": [
+      [
+        -57.52732849121094,
+        -37.35212707519531,
+        0.06121034920215607
+      ],
+      [
+        57.46063995361328,
+        37.239906311035156,
+        42.0208740234375
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -57.52732849121094,
+        0.06121034920215607,
+        -37.239906311035156
+      ],
+      [
+        57.46063995361328,
+        42.0208740234375,
+        37.35212707519531
+      ]
+    ],
+    "bytes": 3047100,
+    "sha256": "879ff221d933d216459f4d6959fb46369fc4c8f3f5e7ee1f57423ccb2e4ccfc8",
+    "origin": "ground at local (0,0,0); world pixel units, glTF Y-up",
+    "collision": "visual mesh only; explicit tested local blocker primitives separately; no implied passability",
+    "runtime_bytes": 477228,
+    "runtime_sha256": "918e290d2061e95721ee7917adbd086f91bd7cd530ca9f3f13f65b9c83a99bdb",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 1,
+    "runtime_alpha_mask": false,
+    "runtime_path": "assets/models/props/verdant_root_forest_floor.glb"
+  }
+]

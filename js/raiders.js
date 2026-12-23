@@ -1554,7 +1554,18 @@
     c.restore();
   }
 
+  let regionCache=new WeakMap();
+  function regionSwap(ctx) {
+    if(state.world)regionCache.set(state.world,Object.assign({},state));
+    const totals={slainCount:state.slainCount,extractedCount:state.extractedCount};
+    const saved=regionCache.get(ctx.world);
+    if(saved)Object.assign(state,saved,{player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});
+    else startRaid(ctx);
+    Object.assign(state,totals);
+  }
+  function beginRegionRaid(ctx) {regionCache=new WeakMap();startRaid(ctx);}
   RS.Raiders = {
+    regionSwap,beginRegionRaid,
     startRaid: startRaid,
     stopRaid: stopRaid,
     update: update,

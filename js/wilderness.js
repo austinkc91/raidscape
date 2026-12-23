@@ -84,7 +84,7 @@
       x = state.player.x;
       y = state.player.y;
     }
-    if (state.world && state.world.isDungeon) return false;
+    if (state.world && (state.world.isDungeon||state.world.continentProfile)) return false;
     return levelAt(x, y) > TELEBLOCK_LEVEL;
   }
 
@@ -412,6 +412,9 @@
   function startRaid(ctx) {
     bindDom();
     closeWarningModal();
+    if(ctx.world && ctx.world.continentProfile){
+      stopRaid();Object.assign(state,{active:true,world:ctx.world,player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});updateHudBadge();return;
+    }
     state.active = true;
     state.world = ctx.world || null;
     state.player = ctx.player || null;
@@ -458,6 +461,7 @@
   // ------------------------------------------------------------------ update
   function update(dt) {
     if (!state.active || !state.player) return;
+    if(state.world?.continentProfile){updateHudBadge();return;}
     if (state.world && state.world.isDungeon) {
       if (state.level !== 0) { state.level = 0; updateHudBadge(); }
       return;
@@ -639,7 +643,7 @@
   }
 
   function onPlayerDeath(player, lootSys, summary) {
-    if (!player || (state.world && state.world.isDungeon)) return null;
+    if (!player || (state.world && (state.world.isDungeon||state.world.continentProfile))) return null;
     const lvl = levelAt(player.x, player.y);
     if (lvl <= 0) return null;
 
@@ -687,7 +691,7 @@
 
   // ------------------------------------------------ loot & teleport hooks
   function getLootBonus(x, y, enemy) {
-    if (state.world && state.world.isDungeon) return null;
+    if (state.world && (state.world.isDungeon||state.world.continentProfile)) return null;
     const px = (enemy && enemy.x !== undefined) ? enemy.x : x;
     const py = (enemy && enemy.y !== undefined) ? enemy.y : y;
     const lvl = levelAt(px, py);
@@ -702,6 +706,7 @@
   }
 
   function rollBonusItems(x, y, rng) {
+    if(state.world && (state.world.isDungeon||state.world.continentProfile))return [];
     const lvl = levelAt(x, y);
     if (lvl <= 0) return [];
     const r = rng || Math.random;
@@ -765,7 +770,7 @@
 
   // --------------------------------------------------- world & map drawing
   function drawWorldMarkers(ctx, W, H, cam, time) {
-    if (!state.active || !cam || (state.world && state.world.isDungeon)) return;
+    if (!state.active || !cam || (state.world && (state.world.isDungeon||state.world.continentProfile))) return;
     const cx = cam.x + (cam.shakeX || 0);
     const cy = cam.y + (cam.shakeY || 0);
     const zoom = cam.zoom || 1;
@@ -983,7 +988,17 @@
   }
 
   // ----------------------------------------------------------------- exports
+  let regionCache=new WeakMap();
+  function regionSwap(ctx) {
+    if(state.world)regionCache.set(state.world,Object.assign({},state));
+    const saved=regionCache.get(ctx.world);
+    if(saved)Object.assign(state,saved,{player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});
+    else startRaid(ctx);
+    updateHudBadge();
+  }
+  function beginRegionRaid(ctx){regionCache=new WeakMap();startRaid(ctx);}
   RS.Wilderness = {
+    regionSwap,beginRegionRaid,
     BOUNDS: BOUNDS,
     MAX_LEVEL: MAX_LEVEL,
     TELEBLOCK_LEVEL: TELEBLOCK_LEVEL,

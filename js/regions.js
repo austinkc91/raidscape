@@ -710,8 +710,8 @@
       const dx = x - l.x, dy = y - l.y;
       if (dx * dx + dy * dy <= r * r) return tierInfo(4);
     }
-    if (passAt(x, y)) return tierInfo(3);
-    const b = biomeAt(x, y);
+    if (!world?.continentProfile && passAt(x, y)) return tierInfo(3);
+    const b = world?.biomeAt ? world.biomeAt(x,y) : biomeAt(x, y);
     return tierInfo((b && b.tier) || 1);
   }
 

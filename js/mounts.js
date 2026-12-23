@@ -281,7 +281,7 @@
     state.canoes = [];
     state.waypoints = [];
     const w = state.world;
-    if (w && !w.isDungeon) {
+    if (w && !w.isDungeon && !w.continentProfile) {
       for (let i = 0; i < SPIRIT_TREES.length; i++) {
         const s = SPIRIT_TREES[i];
         const p = safePos(w, s.x, s.y) || { x: s.x, y: s.y };
@@ -1310,7 +1310,18 @@
     return null;
   }
 
+  let regionCache=new WeakMap();
+  function regionSwap(ctx) {
+    if(state.world)regionCache.set(state.world,{spiritTrees:state.spiritTrees,canoes:state.canoes,waypoints:state.waypoints,litWaypoints:state.litWaypoints});
+    const old=regionCache.get(ctx.world);
+    state.world=ctx.world;state.nearNode=null;state.travelChannel=null;state.castT=0;
+    if(old)Object.assign(state,old);
+    else Object.assign(state,{spiritTrees:[],canoes:[],waypoints:[],litWaypoints:{}});
+    hideTravelPrompt();updateHudButton();
+  }
+  function beginRegionRaid(ctx){regionCache=new WeakMap();startRaid(ctx);}
   RS.Mounts = {
+    regionSwap,beginRegionRaid,
     MOUNTS: MOUNTS,
     SPIRIT_TREES: SPIRIT_TREES,
     CANOE_STATIONS: CANOE_STATIONS,

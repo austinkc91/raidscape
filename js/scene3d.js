@@ -2110,6 +2110,7 @@
   let _bridgeH = null;
   function computeHeight(x, y, world) {
     if (world && world.isDungeon) return 0;
+    if (world && world.continentProfile) return RS.ContinentRuntime.sampleHeight(x,y,world.continentProfile);
     let h = computeBase(x, y);
     const smoothH = _off + _amp * _macro * 0.55 + 1.2;
 
@@ -2321,6 +2322,14 @@
   // `_tn` (no per-node allocation).
   const _tn = { r: 0, g: 0, b: 0, tile: TILE.grass, tile2: TILE.grass, altW: 0 };
   function terrainNode(x, y, world) {
+    if(world && world.continentProfile) {
+      const n = noise(x,y,780,757), micro=noise(x,y,180,77);
+      const col=linHex(world.continentProfile.visual?.ground||'#356244'), v=.81+.32*n+.11*micro;
+      const w=roadWeight(x,y);
+      _tn.r=col[0]*v;_tn.g=col[1]*v;_tn.b=col[2]*v;
+      _tn.tile=TILE.grass;_tn.tile2=TILE.dirt;_tn.altW=w*.9;
+      return _tn;
+    }
     const polys = BIOME_POLYS;
     let w1 = -1, i1 = 0, w2 = -1, i2 = 0, sum = 0;
     if (polys && polys.length) {
@@ -13983,6 +13992,8 @@
     'props/wild_ruin_tower': 'props/wild_ruin_tower.glb',
     'props/wild_bone_altar': 'props/wild_bone_altar.glb',
     'props/wild_obelisk': 'props/wild_obelisk.glb',
+    // Exact validated regional art cohorts, without changing legacy mappings.
+    ...(RS.ContinentLandmarks?.modelAssets || {}),
     'props/wild_dead_tree': 'props/wild_dead_tree.glb',
     'props/wild_border_pillar': 'props/wild_border_pillar.glb',
     'props/chest': 'props/chest.glb',
@@ -14310,6 +14321,7 @@
     'props/wild-ruin-tower':     { model: 'props/wild_ruin_tower',    fallback: 'props/lookout-ruin' },
     'props/wild-bone-altar':     { model: 'props/wild_bone_altar',    fallback: 'props/shrine' },
     'props/wild-obelisk':        { model: 'props/wild_obelisk',       fallback: 'props/ruin-pillar-tall' },
+    ...(RS.ContinentLandmarks?.propModels || {}),
     'props/wild-dead-tree':      { model: 'props/wild_dead_tree',     sway: { start: 0.46, amp: 9 }, canopy: { y: 0.84, r: 1.32 }, fallback: 'props/tree-dead' },
     'props/wild-border-pillar':  { model: 'props/wild_border_pillar', fallback: 'props/ruin-pillar-short' },
     // Home-grown dungeon interior models (tools/blender/rs_dungeon_models.py,
@@ -15215,6 +15227,7 @@
       buildRoadIndex(world);
       buildTerrainMesh(world, this);
       buildRoadMesh(world, this);
+      if (!world.continentProfile) {
       buildWaterMesh(world, this);
       buildPadMesh(world, this);
       buildMudMesh(world, this);
@@ -15225,11 +15238,12 @@
       buildTownGround(world, this);
       buildTownWalls(world, this);
       if (RS.WorldCities && RS.WorldCities.buildScene3D) RS.WorldCities.buildScene3D(world, this, { TILE: TILE, UV_TILE: UV_TILE });
+      }
     }
     this._buildPropChunks(world);
     this._requestPropModels();
     this._buildFireList(world);
-    if (!world.isDungeon) {
+    if (!world.isDungeon && !world.continentProfile) {
       buildVegScatter(world, this);
       this._buildTravelLandmarks(world);
       if (RS.WorldPois && RS.WorldPois.buildScene3D) RS.WorldPois.buildScene3D(this, world);
@@ -15276,8 +15290,14 @@
         if (spec && spec.model) want(spec.model);
       }
     } else {
+      // Region-specific art does not preload at title or in unrelated worlds.
+      // Keep legacy preloads exactly as before; only authored cohort keys are
+      // demand-loaded from the current world's actual prop list.
+      const cohortProps = RS.ContinentLandmarks?.propModels || {};
+      const activeCohortKeys = new Set((world?.props || []).filter(p => p && p.key && !p.fireOnly).map(p => p.key));
       for (const key in PROP_MODELS) {
         if (key.indexOf('dungeons/') === 0) continue;
+        if (Object.prototype.hasOwnProperty.call(cohortProps, key) && !activeCohortKeys.has(key)) continue;
         const spec = PROP_MODELS[key];
         if (spec && spec.model) want(spec.model);
       }
@@ -15372,7 +15392,7 @@
     this._buildPropChunks(world);
     // Vegetation InstancedMeshes bind the resolved GLB/VEG_GEO geometry and
     // material, so rebuild the scatter too when models settle.
-    if (!world.isDungeon) {
+    if (!world.isDungeon && !world.continentProfile) {
       for (let i = 0; i < this._vegMeshes.length; i++) {
         const m = this._vegMeshes[i];
         this.propGroup.remove(m);
@@ -15395,7 +15415,7 @@
   // clearance-checked against existing world props and grounded at the
   // cobble/terrain surface (models are authored grounded at y=0 / z=0).
   function collectHavenHubProps(world, scene3d) {
-    if (!world || world.isDungeon) return [];
+    if (!world || world.isDungeon || world.continentProfile) return [];
     const existing = world.props || [];
     const placed = [];
 

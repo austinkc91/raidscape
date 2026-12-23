@@ -1,0 +1,88 @@
+[
+  {
+    "asset": "poi_siren_teeth",
+    "triangles": 2589,
+    "vertices": 1370,
+    "materials": 6,
+    "bounds_Zup": [
+      [
+        -81.41078186035156,
+        -46.207557678222656,
+        -9.520184516906738
+      ],
+      [
+        93.2105941772461,
+        41.59379959106445,
+        193.1881866455078
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -81.41078186035156,
+        -9.520184516906738,
+        -41.59379959106445
+      ],
+      [
+        93.2105941772461,
+        193.1881866455078,
+        46.207557678222656
+      ]
+    ],
+    "bytes": 5527912,
+    "sha256": "0a826de566b0ba65a9557704dccbbae08ca42582e99e6e52569b9723e09b94b9",
+    "coordinates": [
+      7115,
+      14578
+    ],
+    "scale": "1 world pixel unit, glTF Y-up, anchor origin ground",
+    "placement": "Siren Teeth shore/out-of-route. Tomb visual gateway side rocks only, central path >95 world pixels width and 120h; orient entry toward authored portal route and test collider distinct from visual.",
+    "runtime_bytes": 912692,
+    "runtime_sha256": "6fc53c4580a4ce1c63bbd245e63c060259cdaece06af1a0345cc7ab40ecaf65a",
+    "runtime_texture_images": 6,
+    "runtime_draw_primitives": 6,
+    "runtime_path": "assets/models/landmarks/poi_siren_teeth.glb"
+  },
+  {
+    "asset": "poi_tomb_of_tempest",
+    "triangles": 3344,
+    "vertices": 1694,
+    "materials": 9,
+    "bounds_Zup": [
+      [
+        -117.40674591064453,
+        -35.0103874206543,
+        -1.9725526571273804
+      ],
+      [
+        118.19937133789062,
+        34.49243927001953,
+        162.0580291748047
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -117.40674591064453,
+        -1.9725526571273804,
+        -34.49243927001953
+      ],
+      [
+        118.19937133789062,
+        162.0580291748047,
+        35.0103874206543
+      ]
+    ],
+    "bytes": 3006356,
+    "sha256": "7ad23aca28385e98e37e47c05f3ef0b51a6048849a97116d0643478cea32ea0b",
+    "coordinates": [
+      15985,
+      9710
+    ],
+    "scale": "1 world pixel unit, glTF Y-up, anchor origin ground",
+    "placement": "Siren Teeth shore/out-of-route. Tomb visual gateway side rocks only, central path >95 world pixels width and 120h; orient entry toward authored portal route and test collider distinct from visual.",
+    "runtime_bytes": 589224,
+    "runtime_sha256": "5fa590691c3fb438e7c0a96fdd99b2b859a8915b6bc632f995f4b431e27efa04",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 9,
+    "runtime_path": "assets/models/landmarks/poi_tomb_of_tempest.glb"
+  }
+]

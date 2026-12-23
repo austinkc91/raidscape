@@ -1,0 +1,105 @@
+// Source-grounded regional content compiler. Pure: never registers or unlocks
+// a region. The runtime must prove generation/collision/native encounters before
+// installing a compiled profile. Existing Haven remains untouched.
+(function(){
+  'use strict';
+  const RS=window.RS=window.RS||{};
+  const recipes={
+    storm:['#647b78','#c3b797','#9fb9c5',42,37,1200,560, .52,'pine-2 dead','cliff-outcrop','landmark-lighthouse','town-inn-fish',3, 'Windward ridge patrols'],
+    frost:['#859a9f','#d9e3e4','#c9e7ff',76,61,1550,700,.46,'pine pine-2','cliff-outcrop','lookout-ruin','town-smithy',4,'Snow pass sentinels'],
+    aurora:['#475f72','#b4c3c8','#85e4da',60,47,1800,620,.39,'pine-2 magic','rocks-mossy-boulders','wizard-tower','town-chapel',4,'Northern crystal patrols'],
+    star:['#39475a','#949aaa','#b9a2e6',91,73,1600,800,.24,'dead magic','cliff-outcrop','wild-obelisk','town-chapel',5,'Astral crag guardians'],
+    verdant:['#315d3e','#b7ad76','#83c898',30,22,1700,880,.74,'oak pine-2','rocks-mossy-boulders','tree-verdant-crown','town-inn-saw',3,'Old-growth woodland patrols'],
+    ash:['#61443f','#b08262','#eeaa76',68,55,1800,720,.25,'dead','cliff-outcrop','ruin-arch','town-smithy',5,'Volcanic mesa sentinels'],
+    emerald:['#235c3a','#8ba774','#91d8a0',48,33,1450,540,.82,'oak willow yew','rocks-mossy-boulders','ruin-arch','town-inn-saw',4,'Canopy ambush patrols'],
+    sable:['#394e3a','#a19b6f','#a7c383',13,9,2300,1000,.63,'willow dead','fallen-log','wild-obelisk','stilt-hut',4,'Mire causeway patrols'],
+    sun:['#99744f','#dbb881','#ffce83',38,30,2400,1200,.12,'dead','cliff-outcrop','ruin-arch','town-stall-goods',4,'Sandstone ruin sentinels'],
+    dread:['#41434b','#a2a099','#c3a8d5',34,28,2000,850,.38,'dead yew','rocks-mossy-boulders','lookout-ruin','town-chapel',5,'Haunted moor patrols'],
+    tide:['#718873','#d2c79c','#86dce0',15,12,2100,1100,.25,'willow oak','rocks-mossy-boulders','landmark-lighthouse','town-inn-fish',3,'Shore and reef patrols'],
+    obs:['#43383b','#a17b6c','#f3a379',93,70,1500,680,.15,'dead','cliff-outcrop','ruin-arch','town-smithy',5,'Caldera approach sentinels'],
+    abyss:['#373348','#9b8ba6','#c8a4fd',100,75,1800,780,.15,'dead magic','cliff-outcrop','wild-obelisk','town-chapel',5,'Rift approach guardians']
+  };
+  const copy=o=>JSON.parse(JSON.stringify(o));
+  function distanceToPath(paths,x,y){
+    let d=Infinity;
+    for(const pts of paths)for(let i=1;i<pts.length;i++){
+      let [ax,ay]=pts[i-1],[bx,by]=pts[i],dx=bx-ax,dy=by-ay;
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+      d=Math.min(d,Math.hypot(x-ax-t*dx,y-ay-t*dy));
+    }return d;
+  }
+  function compile(id){
+    if(!Object.prototype.hasOwnProperty.call(recipes,id)) return null;
+    const D=RS.ContinentData,P=RS.ContinentProgression,r=D&&D.getRegion(id),base=RS.Regions&&RS.Regions.get('isle');
+    if(!r||!P||!base)return null;
+    const e=P.encounterDefs(id),loot=P.lootPool(id),access=P.extractionAccess(id),b=RS.Biomes.get(r.biomeTemplate);
+    if(!e||!loot||!access.ok||!b||b.id!==r.biomeTemplate)return null;
+    const [ground,road,accent,elev,amp,wave,detail,density,treeNames,rock,mark,inn,count,patrol]=recipes[id];
+    const [w,h]=r.localBounds,places=copy(r.places),pos=role=>places.find(p=>p.role===role);
+    const town=pos('town'),spawn=pos('spawn'),resource=pos('resource'),landmark=pos('landmark'),boss=pos('boss');
+    const zones=access.zones,paths=r.routes.map(p=>copy(p.points));
+    const inside=p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h;
+    if(!paths.length||paths.some(p=>p.length<2||p.some(q=>!inside(q))))return null;
+    // Preserve every authored vertex; only add short spurs where an entrance
+    // or secondary exit is off-road. Never claim these prove native traversal.
+    const authoredCount=paths.length,spurs=[];
+    for(const p of [...places,...zones]){
+      if(distanceToPath(paths,p.x,p.y)<40)continue;
+      let nearest=null,best=Infinity;
+      for(const line of paths.slice(0,authoredCount))for(const q of line){
+        let dist=Math.hypot(q[0]-p.x,q[1]-p.y);
+        if(dist<best){best=dist;nearest=q;}
+      }
+      const spur=[nearest.slice(),[p.x,p.y]]; paths.push(spur);spurs.push(p.id);
+    }
+    const dangerZones=[{id:id+'-approach',name:spawn.name,x:spawn.x,y:spawn.y,radius:1450,tier:'safe'},
+      {id:id+'-gather',name:resource.name,x:resource.x,y:resource.y,radius:1900,tier:'mid'},
+      {id:boss.id,name:boss.name,x:boss.x,y:boss.y,radius:1550,tier:'hot'}];
+    // Native camp rosters attached to distinct, authored objectives, leaving
+    // the POI footprint and existing road center clear for arrival.
+    const anchors=[resource,landmark,...e.dungeons,boss];
+    const camps=[];
+    for(let i=0;i<count;i++){
+      const p=anchors[i%anchors.length],tier=i===0?'mid':i===1?'safe':'hot';
+      for(let k=0;k<12;k++){
+        const angle=(i*.71+k*Math.PI/6+id.length*.41),rad=p.role==='boss'?930:620;
+        const x=Math.round(p.x+rad*Math.cos(angle)),y=Math.round(p.y+rad*Math.sin(angle));
+        if(!inside([x,y])||distanceToPath(paths,x,y)<350||places.some(q=>Math.hypot(q.x-x,q.y-y)<430)||camps.some(q=>Math.hypot(q.x-x,q.y-y)<440))continue;
+        camps.push({id:id+'-camp-'+i,name:p.name+' · '+patrol,kind:'camp',x,y,radius:170,tier,roster:copy(e.campRosters[tier])});break;
+      }
+    }
+    if(camps.length!==count)return null;
+    const theme=copy(b.theme||{});
+    Object.assign(theme,{grassFallback:ground,dirtFallback:road,patchDark:ground,patchLight:accent,labelColor:accent});
+    const biome=Object.assign(copy(b),{id:id+(id==='verdant'?'-woodland':'-terrain'),legacyBiomeId:r.biomeTemplate,name:r.name,short:r.name,harvest:P.resourceFor(id),tier:r.minLevel>=60?4:r.minLevel>=35?3:2,
+      label:[town.x,town.y],labelColor:accent,poly:[[0,0],[w,0],[w,h],[0,h]],theme,campRosters:copy(e.campRosters)});
+    const treeKinds=treeNames.split(' ').map(k=>({key:'props/tree-'+k,r:k==='oak'?32:20,w:1,minS:.42,maxS:.66,tint:accent,tintAlpha:.12}));
+    const townProps=[
+      ['props/town-guardhouse',-240,-180,.8,82],
+      ['props/village-hut-'+(id==='verdant'||id==='emerald'?'thatch':'slate'),240,-180,.85,85],
+      ['props/'+inn,240,180,.8,90],
+      ['props/town-stall-'+(id==='storm'||id==='tide'?'fish':'goods'),-180,180,.7,45],
+      ['props/town-well',0,-100,.75,30]
+    ].map(([key,dx,dy,scale,radius])=>({key,dx,dy,scale,radius}));
+    const profile={id,places,town,spawn,resource,zones,paths,camps,dangerZones,biome,localBounds:[w,h],
+      authoredRouteIds:r.routes.map(p=>p.id),authoredRouteCount:authoredCount,additionalSpurs:spurs,
+      landmarks:[{id:landmark.id,name:landmark.name,x:landmark.x,y:landmark.y,kind:'shrine',clearR:230,glow:accent}],
+      dungeons:e.dungeons,bossLairs:[e.bossLair],terrain:{feature:r.terrainFeature,base:elev,amplitude:amp,wavelength:wave,detail,phase:Object.keys(recipes).indexOf(id)*.79},
+      visual:{ground,road,accent,treeDensity:density,treeKinds,rockKey:'props/'+rock,landmarkKey:'props/'+mark,townProps},
+      objectives:{gather:{placeId:resource.id,nodeType:biome.harvest},landmark:landmark.id,clearCamps:camps.map(c=>c.id),dungeons:e.dungeons.map(d=>d.id),boss:{placeId:boss.id,archetype:e.bossArchetype},extract:zones.map(z=>z.id)},
+      status:{enabled:false,distinctBossImplemented:false,newItemDefinitionsIncluded:false,customHazardImplemented:false,terrainCollisionVerified:false}};
+    const region=Object.assign(copy(base),{id,name:r.name,kicker:'CONTINENT · LEVEL '+r.minLevel+'+',desc:r.identity,risk:r.minLevel>=60?4:r.minLevel>=35?3:2,
+      riskLabel:r.minLevel>=60?'EXTREME':r.minLevel>=35?'DANGEROUS':'FRONTIER',rewardMul:loot.rewardMul,xpMul:loot.xpMul,tierBonus:loot.tierBonus,
+      loot:{bonus:loot.bonus},rewardLine:loot.familyName,tags:['Level '+r.minLevel+'+',r.terrainFeature,'2 exits'],monsters:e.roster.map(k=>RS.ENEMY_TYPES[k].name||k).join(' · '),
+      lootLine:loot.familyName,spawn:Object.assign({},spawn,{short:spawn.name,cat:'haven',tier:'safe'}),zones,buildings:[],packCamps:[],mobCamps:camps,population:[],bossLairs:profile.bossLairs,campRosters:e.campRosters,paths,continentProfile:profile,
+      theme:Object.assign(copy(base.theme||{}),{grassFallback:ground,tint:{color:accent,alpha:.12},preview:{accent,glow:accent+'66'}})});
+    return {profile,region,ready:false,validation:{authoredRoutes:authoredCount,checkedBounds:true,knownLoot:true,knownEncounterArchetypes:true,knownBiome:true,requiresNativeSmoke:true}};
+  }
+  function sampleHeight(profile,x,y){
+    if(!profile||!Number.isFinite(x)||!Number.isFinite(y))return 0;
+    const t=profile.terrain;
+    return t.base+t.amplitude*(.65*Math.sin(x/t.wavelength+t.phase)*Math.cos(y/(t.wavelength*.87))+.27*Math.sin((x+y)/t.detail+t.phase));
+  }
+  function compileAll(){return Object.keys(recipes).map(compile).filter(Boolean);}
+  RS.ContinentProfiles={compile,compileAll,sampleHeight,distanceToPath};
+})();

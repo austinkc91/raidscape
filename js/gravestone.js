@@ -1292,7 +1292,16 @@
     return '<div class="loot-pouch-bar"><span><span class="pouch-shield">' + shieldSvg() + '</span>' + escHtml(tier.name) + '</span><em>' + cap + (cap === 1 ? ' slot' : ' slots') + ' kept on death</em></div>';
   }
 
+  let regionCache=new WeakMap();
+  function regionSwap(ctx){
+    if(rt.world)regionCache.set(rt.world,Object.assign({},rt));
+    const old=regionCache.get(ctx.world);
+    if(old){Object.assign(rt,old,{player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});updateHud(getActiveGravestone());}
+    else startRaid(ctx);
+  }
+  function beginRegionRaid(ctx){regionCache=new WeakMap();startRaid(ctx);}
   RS.Gravestone = {
+    regionSwap,beginRegionRaid,
     GRAVE_DURATION_MS: GRAVE_DURATION_MS,
     POUCH_TIERS: POUCH_TIERS,
     getPouchState: getPouchState,

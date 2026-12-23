@@ -277,7 +277,11 @@
     return out;
   }
 
-  function get(id) {
+  function get(id, world) {
+    // Regional portal lookup is confined to the actual active overworld.
+    // A stale portal ID in another region cannot open a dungeon here.
+    if(!world && typeof window!=='undefined' && window.__game && !window.__game.insideDungeon)world=window.__game.world;
+    if(world && world.continentProfile)return world.continentProfile.dungeons.find(d=>d.id===id)||null;
     const list = RS.DUNGEONS || RS.CAVE_ENTRANCES || [];
     for (let i = 0; i < list.length; i++) {
       if (list[i].id === id) return list[i];

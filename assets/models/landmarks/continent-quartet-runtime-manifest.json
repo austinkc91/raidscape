@@ -1,0 +1,170 @@
+[
+  {
+    "asset": "poi_aurora_monastery",
+    "coordinates": [
+      34115,
+      12078
+    ],
+    "triangles": 1830,
+    "vertices": 1001,
+    "materials": 5,
+    "bounds_Zup": [
+      [
+        -98.81463623046875,
+        -61.0,
+        0.0
+      ],
+      [
+        98.02159881591797,
+        61.0,
+        212.3237762451172
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -98.81463623046875,
+        0.0,
+        -61.0
+      ],
+      [
+        98.02159881591797,
+        212.3237762451172,
+        61.0
+      ]
+    ],
+    "bytes": 4952312,
+    "sha256": "c1174f716f686ea86c30b2280f127d0c49d5a996572c03b009cfaa2aa95214d8",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 664344,
+    "runtime_sha256": "521d82b6d192e4ceaa1359bfe42b05c53c60a5a2c1584528c8a2a4f18f8d3cfd",
+    "runtime_texture_images": 6,
+    "runtime_draw_primitives": 5,
+    "runtime_path": "assets/models/landmarks/poi_aurora_monastery.glb"
+  },
+  {
+    "asset": "poi_crown_of_sun",
+    "coordinates": [
+      69615,
+      53078
+    ],
+    "triangles": 1284,
+    "vertices": 716,
+    "materials": 4,
+    "bounds_Zup": [
+      [
+        -94.0,
+        -67.5,
+        0.0
+      ],
+      [
+        94.0,
+        67.5,
+        190.0
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -94.0,
+        0.0,
+        -67.5
+      ],
+      [
+        94.0,
+        190.0,
+        67.5
+      ]
+    ],
+    "bytes": 2806780,
+    "sha256": "ff9e0e94d4f3cf82aa4eadd707ef5eec38b0b6b654087342842f26be90347684",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 380300,
+    "runtime_sha256": "946d4ff53a2ac9c4ec0e7a7b9ac799ae8431769b2cc28318ce57c2ff53d1769d",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 4,
+    "runtime_path": "assets/models/landmarks/poi_crown_of_sun.glb"
+  },
+  {
+    "asset": "poi_black_sun_monolith",
+    "coordinates": [
+      81615,
+      34578
+    ],
+    "triangles": 1172,
+    "vertices": 634,
+    "materials": 4,
+    "bounds_Zup": [
+      [
+        -72.91295623779297,
+        -64.80284118652344,
+        0.0
+      ],
+      [
+        85.08828735351562,
+        60.20490264892578,
+        194.73837280273438
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -72.91295623779297,
+        0.0,
+        -60.20490264892578
+      ],
+      [
+        85.08828735351562,
+        194.73837280273438,
+        64.80284118652344
+      ]
+    ],
+    "bytes": 2797252,
+    "sha256": "21871374f62de66ef7f1163aecf2050c488b6020d4edca5d1c1ad17be8e18d59",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 322076,
+    "runtime_sha256": "1adc0a2d67b248c27cf1455325c8f771a65b5227ac1e95f7871b2f29add8a7db",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 4,
+    "runtime_path": "assets/models/landmarks/poi_black_sun_monolith.glb"
+  },
+  {
+    "asset": "poi_ruptured_moon",
+    "coordinates": [
+      88615,
+      69578
+    ],
+    "triangles": 1120,
+    "vertices": 620,
+    "materials": 4,
+    "bounds_Zup": [
+      [
+        -85.7906494140625,
+        -65.2005844116211,
+        0.0
+      ],
+      [
+        91.65796661376953,
+        75.5025405883789,
+        208.01194763183594
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -85.7906494140625,
+        0.0,
+        -75.5025405883789
+      ],
+      [
+        91.65796661376953,
+        208.01194763183594,
+        65.2005844116211
+      ]
+    ],
+    "bytes": 2800632,
+    "sha256": "765f30cd372e31f00b526117610c39ac7c5a333b7a40fbf37d541ede5a67e576",
+    "scale": "1 world pixel, glTF Y-up anchor (0,0,0), grounded except intentional void fragments; authored visual-only landmark. Preserve native portal/chest route; use tested local occupancy primitives not blanket collision.",
+    "runtime_bytes": 325460,
+    "runtime_sha256": "4c459e75f3b47c4e502ea2024399f9044faea43375abbff66c9ee7ec717fa99f",
+    "runtime_texture_images": 3,
+    "runtime_draw_primitives": 4,
+    "runtime_path": "assets/models/landmarks/poi_ruptured_moon.glb"
+  }
+]

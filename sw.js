@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v27';
+  const CACHE_VERSION = 'v28';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -146,6 +146,15 @@
     'assets/models/props/wild_ruin_tower.glb',
     'assets/models/props/wild_bone_altar.glb',
     'assets/models/props/wild_obelisk.glb',
+    'assets/models/landmarks/poi_verdant_crown.glb',
+    'assets/models/landmarks/poi_rootbound_sanctum.glb',
+    'assets/models/props/verdant_root_forest_floor.glb',
+    'assets/models/landmarks/poi_siren_teeth.glb',
+    'assets/models/landmarks/poi_tomb_of_tempest.glb',
+    'assets/models/landmarks/poi_aurora_monastery.glb',
+    'assets/models/landmarks/poi_crown_of_sun.glb',
+    'assets/models/landmarks/poi_black_sun_monolith.glb',
+    'assets/models/landmarks/poi_ruptured_moon.glb',
     'assets/models/props/wild_dead_tree.glb',
     'assets/models/props/wild_border_pillar.glb',
     'assets/models/props/chest_iron.glb',
@@ -368,6 +377,14 @@
     'js/world_waterways.js',
     'js/world_cities.js',
     'js/world.js',
+    'js/world_continent_data.js',
+    'js/world_continent_runtime.js',
+    'js/continent_progression.js',
+    'js/world_continent_profiles.js',
+    'js/continent_travel.js',
+    'js/continent_landmarks.js',
+    'js/continent_atlas.js',
+    'assets/art/continent-atlas.jpg',
     'js/dungeons.js',
     'js/player.js',
     'js/raid.js',

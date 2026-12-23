@@ -623,7 +623,14 @@
     c.restore();
   }
 
+  function regionSwap(ctx){
+    // Travel is denied while a live drop is in flight or unclaimed. The
+    // shared schedule and count continue; only the native destination changes.
+    state.world=ctx.world;state.player=ctx.player;state.combat=ctx.combat;state.lootSys=ctx.lootSys;
+    state.owContainers=ctx.world.containers;state.owEnemies=ctx.combat.enemies;
+  }
   RS.RaidEvents = {
+    regionSwap,
     startRaid: startRaid,
     stopRaid: stopRaid,
     update: update,

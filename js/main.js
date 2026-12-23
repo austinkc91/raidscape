@@ -44,6 +44,8 @@
   let lootSys = null;
   let dungeonSession = null;
   let dungeonSessions = {};
+  let regionSessions = new Map();
+  let travelBusy = false;
   let last = 0;
 
   // Reused screen-space light list punched through the fog for fire spells.
@@ -205,6 +207,11 @@
 
   function deploy(opts) {
     if (state.screen === 'raid') return false;
+    const requested = opts && opts.region || 'isle';
+    if (RS.ContinentRuntime) {
+      const entry=RS.ContinentRuntime.gate(requested);
+      if(!entry.ok) { if(RS.UI && RS.UI.showHint) RS.UI.showHint(entry.reason,4);return false; }
+    }
     RS.Audio.unlock();
     RS.Audio.click();
     let plan = RS.Save.prepareDeploy();
@@ -229,6 +236,7 @@
     state.enduranceDist = 0;
     dungeonSession = null;
     dungeonSessions = {};
+    regionSessions = new Map();travelBusy=false;
     state.insideDungeon = false;
     state.dungeonId = null;
     state.dungeonName = null;
@@ -242,13 +250,16 @@
     // Drop-in spawn: the chosen RS.SPAWN_POINTS entry (edge or hot-zone drop)
     // or the default Haven/RS.SPAWN. `world.spawn` is what the player starts at.
     let worldOpts = null;
-    if (opts && opts.spawn && typeof opts.spawn.x === 'number' && typeof opts.spawn.y === 'number') {
+    if (region && region.continentProfile) {
+      worldOpts = {spawn:region.spawn};
+    } else if (opts && opts.spawn && typeof opts.spawn.x === 'number' && typeof opts.spawn.y === 'number') {
       worldOpts = { spawn: opts.spawn };
     } else if (RS.SpawnPoints) {
       worldOpts = { spawn: RS.SpawnPoints.resolve(opts && opts.spawnId, region) };
     }
     world = RS.World.generate(seed, region, modifier, worldOpts || undefined);
     overworld = world;
+    if(RS.ContinentTravel)RS.ContinentTravel.createGate(world,findClearSpawn);
     if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
     // Never drop the player (or the Haven Teleport tab, which lands on
     // world.spawn) inside a solid prop: if the chosen drop point is blocked,
@@ -271,6 +282,7 @@
     camera.snap(player.x, player.y);
     camera.clampTo(world, W, H);
     raid = new RS.Raid(region, modifier);
+    raid.departureRegion=region;
     combat = new RS.Combat(world, player, raid, camera, seed);
     lootSys = new RS.LootSystem(world, player, raid, camera, {
       weaponId: plan.weaponId,
@@ -339,7 +351,7 @@
     lootSys.onLoot = function () {
       if (RS.Onboarding) RS.Onboarding.markStep('loot');
     };
-    lootSys.onEnterDungeon = function (con) { enterDungeon(con); };
+    lootSys.onEnterDungeon = function (con) { if(con && con.continentTravel)travelRegion(con); else enterDungeon(con); };
     lootSys.onExitDungeon = function (con) { exitDungeon(con); };
     lootSys.onDescendDungeon = function (con) { changeDungeonFloor(1); };
     lootSys.onAscendDungeon = function (con) { changeDungeonFloor(-1); };
@@ -415,28 +427,28 @@
     }
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.startRaid) {
-      RS.WorldLife.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      (RS.WorldLife.beginRegionRaid || RS.WorldLife.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
     if (RS.Wilderness && RS.Wilderness.startRaid) {
-      RS.Wilderness.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      (RS.Wilderness.beginRegionRaid || RS.Wilderness.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
     if (RS.Bosses && RS.Bosses.startRaid) {
       RS.Bosses.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
     if (RS.Raiders && RS.Raiders.startRaid) {
-      RS.Raiders.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      (RS.Raiders.beginRegionRaid || RS.Raiders.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
     }
     if (RS.Followers && RS.Followers.startRaid) {
       RS.Followers.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     if (RS.Mounts && RS.Mounts.startRaid) {
-      RS.Mounts.startRaid({ world: world, player: player, raid: raid });
+      (RS.Mounts.beginRegionRaid || RS.Mounts.startRaid)({ world: world, player: player, raid: raid });
     }
     if (RS.Collection && RS.Collection.startRaid) {
       RS.Collection.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     if (RS.Gravestone && RS.Gravestone.startRaid) {
-      RS.Gravestone.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+      (RS.Gravestone.beginRegionRaid || RS.Gravestone.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     if (RS.RaidEvents && RS.RaidEvents.startRaid) {
       RS.RaidEvents.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
@@ -444,6 +456,113 @@
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return true;
+  }
+
+  // Compact paired-world travel. Region caches are session-only: retained
+  // mutable world, enemy and container identities prevent respawn farming.
+  function travelRegion(portal) {
+    if(travelBusy || !world || !player || !raid || !combat || !lootSys ||
+       state.screen!=='raid'||state.insideDungeon||raid.state!=='active') return false;
+    const service=RS.ContinentTravel;
+    const check=service && service.validate(world,player,portal);
+    if(!check || !check.ok){RS.UI.showHint(check?.reason||'Travel unavailable.',4);return false;}
+    if(lootSys.search || RS.LootUI.isOpen() || RS.Wilderness?.isSkulled() ||
+       RS.WorldLife?.isTeleporting() || RS.WorldLife?.getActiveEvent() || RS.Mounts?.isChanneling() ||
+       RS.RaidEvents?.getDrops()?.length ||
+       combat.enemies.some(e=>e.alive&&e.state==='combat'&&Math.hypot(e.x-player.x,e.y-player.y)<420)){
+      RS.UI.showHint('Finish the current encounter or channel before travelling.',4);return false;
+    }
+    const dest=portal.destination,sourceId=service.id(world);
+    if(sourceId===dest||!RS.Regions.has(dest)||(!regionSessions.has(dest)&&regionSessions.size>=2))return false;
+    travelBusy=true;
+    const source={
+      world,overworld,regionSessions:new Map(regionSessions),
+      combat:{world:combat.world,enemies:combat.enemies,camps:combat.camps,rng:combat.rng,campRng:combat.campRng,
+        target:combat.target,hover:combat.hover,targetT:combat.targetT},
+      raid:{region:raid.region,zones:raid.zones,objectives:raid.objectives,encounters:raid.encounters,pinnedObjectiveId:raid.pinnedObjectiveId,
+        _encRng:raid._encRng,activeZone:raid.activeZone,zone:raid.zone,_px:raid._px,_py:raid._py},
+      player:{x:player.x,y:player.y,vx:player.vx,vy:player.vy},
+      tracking:{zonesWereInside:state.zonesWereInside,zonesWereOpen:state.zonesWereOpen,lastBeep:state.lastBeep,passId:state.passId,lairId:state.lairId,enduranceDist:state.enduranceDist},
+    };
+    const swapped=[];
+    let committed=false;
+    try{
+      const nextRegion=RS.Regions.get(dest);
+      let next=regionSessions.get(dest);
+      if(!next){
+        // Generate each kingdom once, using a stable different seed. Cache the
+        // world and enemies, not a new Player, Raid, Save deployment or pack.
+        const seed=((api.seed||1)^((dest==='verdant'?0x65726461:0x68617665)>>>0))>>>0;
+        const nextWorld=RS.World.generate(seed,nextRegion,raid.modifier,{spawn:nextRegion.spawn});
+        const nextGate=service.createGate(nextWorld,findClearSpawn);
+        if(!nextGate)throw new Error('Destination entrance unavailable');
+        const stagingCombat=new RS.Combat(nextWorld,player,raid,camera,seed);
+        const zones=new RS.Raid(nextRegion,raid.modifier).zones;
+        next={world:nextWorld,enemies:stagingCombat.enemies,camps:stagingCombat.camps,rng:stagingCombat.rng,
+          campRng:stagingCombat.campRng,zones,objectives:[],encounters:[],pinnedObjectiveId:null,encRng:raid._encRng};
+      }
+      const nextGate=next.world.containers.find(c=>c.continentTravel&&c.destination===sourceId);
+      if(!nextGate)throw new Error('Return gate unavailable');
+      const arrival=findClearSpawn(next.world,nextGate.x,nextGate.y+112,22);
+      if(next.world.isBlocked(arrival.x,arrival.y,22))throw new Error('Destination landing blocked');
+      // Persist the still-attached source fog before any destination HUD attach;
+      // otherwise a fast crossing and extraction can lose recent discoveries.
+      RS.UI.flushFog?.();
+      // All preflight work completed. Scene can reject a load while the old
+      // active simulation still exists, without consuming inventory or time.
+      if(RS.Scene3D?.setWorld) {
+        try{RS.Scene3D.setWorld(next.world);}
+        catch(e){RS.Scene3D.setWorld(world);throw e;}
+      }
+      committed=true;
+      regionSessions.set(sourceId,{world,enemies:combat.enemies,camps:combat.camps,rng:combat.rng,
+        campRng:combat.campRng,zones:raid.zones,objectives:raid.objectives,encounters:raid.encounters,
+        pinnedObjectiveId:raid.pinnedObjectiveId,encRng:raid._encRng});
+      regionSessions.set(dest,next);
+      world=overworld=next.world;api.world=world;
+      combat.world=world;combat.enemies=next.enemies;combat.camps=next.camps;combat.rng=next.rng;combat.campRng=next.campRng;
+      combat.target=null;combat.hover=null;combat.targetT=0;
+      lootSys.setWorld(world);
+      raid.region=nextRegion;raid.zones=next.zones;raid.objectives=next.objectives;raid.encounters=next.encounters;
+      raid.pinnedObjectiveId=next.pinnedObjectiveId;raid._encRng=next.encRng;
+      raid.activeZone=null;raid.zone=null;
+      for(const z of raid.zones){z.progress=0;z.inside=false;z._wasInside=false;z.open=z.openAt<=raid.elapsed;}
+      player.x=arrival.x;player.y=arrival.y;player.vx=0;player.vy=0;
+      raid._px=player.x;raid._py=player.y;state.enduranceDist=raid.distance;
+      state.zonesWereInside=raid.zones.map(()=>false);state.zonesWereOpen=raid.zones.map(z=>z.open);
+      state.lastBeep=0;state.passId=null;state.lairId=null;
+      camera.snap(player.x,player.y);camera.clampTo(world,W,H);resetInputKeepKeys();
+      const ctx={world,player,combat,lootSys,raid,seed:api.seed};
+      for(const m of ['WorldLife','Wilderness','Raiders','Mounts','RaidEvents','Gravestone'])
+        if(RS[m]?.regionSwap){swapped.push(m);RS[m].regionSwap(ctx);}
+      if(RS.Followers?.onWorldSwap)RS.Followers.onWorldSwap(world,player);
+      if(RS.Bosses?.onWorldChange)RS.Bosses.onWorldChange(ctx);
+      syncOverworldTracking();
+      for(const shot of combat.projectiles)shot.active=false;
+      for(const splat of combat.splatPool)splat.active=false;
+      if(combat.fx)combat.fx.length=0;
+      // A cosmetic HUD refresh cannot invalidate an otherwise complete crossing.
+      try{RS.Discovery?.closeMap();RS.Render.resetParticles();RS.UI.resetCache();
+        RS.UI.showRegionBanner(world.biomeAt(player.x,player.y),nextRegion.name+' · Trail crossing',5,null);
+        RS.UI.updateHud(raid,player,world,camera,W,H,state.time,combat,lootSys);
+      }catch(e){console.error('Trail HUD refresh failed',e);}
+      return true;
+    }catch(e){
+      if(committed){
+        world=source.world;overworld=source.overworld;api.world=world;regionSessions=source.regionSessions;
+        Object.assign(combat,source.combat);Object.assign(raid,source.raid);Object.assign(player,source.player);Object.assign(state,source.tracking);
+        lootSys.setWorld(world);const ctx={world,player,combat,lootSys,raid,seed:api.seed};
+        for(const m of swapped.reverse())try{RS[m]?.regionSwap(ctx);}catch(err){console.error(m,'regional rollback',err);}
+        try{
+          if(RS.Scene3D?.setWorld)RS.Scene3D.setWorld(world);
+          if(RS.Followers?.onWorldSwap)RS.Followers.onWorldSwap(world,player);
+          if(RS.Bosses?.onWorldChange)RS.Bosses.onWorldChange(ctx);
+          camera.snap(player.x,player.y);camera.clampTo(world,W,H);syncOverworldTracking();RS.UI.resetCache();
+        }catch(err){console.error('Trail presentation rollback',err);}
+      }
+      console.error('Continent crossing failed',e);RS.UI.showHint('Unable to cross the trail. Try again.',4);return false;
+    }
+    finally{travelBusy=false;}
   }
 
   // -------------------------------------------------------------- dungeons
@@ -479,7 +598,8 @@
     if (!con || !overworld || !player || !combat || !raid || !lootSys) return false;
     if (state.screen !== 'raid' || raid.state !== 'active') return false;
     if (state.insideDungeon) return false;
-    const def = RS.Dungeons ? RS.Dungeons.get(con.dungeonId) : null;
+    if(overworld.continentProfile && !(overworld.containers||[]).includes(con))return false;
+    const def = RS.Dungeons ? RS.Dungeons.get(con.dungeonId,overworld) : null;
     if (!def) return false;
     // Mark the cave mouth as discovered when stepping into its interior even
     // if the player entered via a debug/staging hook that skipped the overworld
@@ -800,6 +920,9 @@
     }
     if (RS.Wilderness && RS.Wilderness.stopRaid) RS.Wilderness.stopRaid();
     const region = raid.region || (RS.Regions ? RS.Regions.get('isle') : null);
+    const departure=raid.departureRegion||region;
+    const original=departure&&regionSessions.get(departure.id);
+    if(original && departure.id!==region.id){raid.objectives=original.objectives;raid.encounters=original.encounters;}
     const mod = raid.modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     summary.regionId = region ? region.id : 'isle';
     summary.regionName = region ? region.name : '';
@@ -821,7 +944,7 @@
       if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.kept);
       const bonusLines = summary.bonusLines;
       let bonusCoins = 0;
-      const rewardMul = (region && region.rewardMul ? region.rewardMul : 1) *
+      const rewardMul = (departure && departure.rewardMul ? departure.rewardMul : 1) *
         (mod && mod.rewardMul ? mod.rewardMul : 1);
       if (rewardMul > 1 && summary.value > 0) {
         const bonus = Math.round(summary.value * (rewardMul - 1));
@@ -1033,7 +1156,7 @@
 
           // Town entry: announce the walled town on arrival with its banner
           // and a floating nameplate over the cobbled square.
-          const villages = RS.VILLAGES || [];
+          const villages = world.villages || RS.VILLAGES || [];
           const arrivePad = (RS.TOWN && RS.TOWN.arrivePad) || 30;
           let townV = null;
           if (RS.World && RS.World.inTown) {
@@ -1065,7 +1188,7 @@
 
           // Mountain pass entry banner + Tier 3 announcement + first discovery.
           let passDisc = null;
-          const passNow = (RS.Biomes && RS.Biomes.passAt) ? RS.Biomes.passAt(player.x, player.y) : null;
+          const passNow = !world.continentProfile && (RS.Biomes && RS.Biomes.passAt) ? RS.Biomes.passAt(player.x, player.y) : null;
           const passId = passNow ? passNow.id : null;
           if (passId !== state.passId) {
             state.passId = passId;
