@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v32';
+  const CACHE_VERSION = 'v33';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -77,6 +77,8 @@
     'assets/models/buildings/pillar_tall.glb',
     'assets/models/buildings/pillar_short.glb',
     'assets/models/buildings/ruin_arch.glb',
+    'assets/models/buildings/rs_ruin_atlas.jpg',
+    'assets/models/buildings/rs_ruin_mr.jpg',
     'assets/models/buildings/road_arch.glb',
     'assets/models/buildings/lookout_ruin.glb',
     'assets/models/buildings/bridge_river.glb',
@@ -89,6 +91,9 @@
     'assets/models/buildings/gate_threshold.glb',
     'assets/models/buildings/castle_keep.glb',
     'assets/models/buildings/castle_gatehouse.glb',
+    'assets/models/architecture/architecture-albedo.jpg',
+    'assets/models/architecture/architecture-emissive.png',
+    'assets/models/architecture/architecture-normal.jpg',
     'assets/models/buildings/lighthouse.glb',
     'assets/models/buildings/harbor_warehouse.glb',
     'assets/models/buildings/docked_boat.glb',
@@ -276,6 +281,8 @@
     'assets/models/dungeons/arch_exit_mine.glb',
     'assets/models/dungeons/brazier_dungeon.glb',
     'assets/models/dungeons/campfire_dungeon.glb',
+    'assets/models/dungeon-props-kit/dungeon-props-albedo.jpg',
+    'assets/models/dungeon-props-kit/dungeon-props-normal.jpg',
     'assets/models/dungeons/corner_cave.glb',
     'assets/models/dungeons/corner_crypt.glb',
     'assets/models/dungeons/corner_mine.glb',
