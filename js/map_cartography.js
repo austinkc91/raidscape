@@ -1126,6 +1126,7 @@
   // ---------------------------------------------------------------------------
   function createAtlasViewport(opts) {
     const MIN_Z = 1.0, MAX_Z = 4.0;
+    let boundCanvas = null; // set by bind(); lets reset()/cancel paths restore the cursor
     const state = {
       zoom: 1.0,
       panX: 0,
@@ -1135,6 +1136,8 @@
       stageH: 100,
       dragging: false,
       moved: false,
+      gestureDist: 0,
+      staleClick: false, // one-shot suppression owned by a canceled gesture
       lastX: 0,
       lastY: 0,
       minZoom: 1.0,
@@ -1208,11 +1211,29 @@
       state.zoom = 1.0;
       state.panX = 0;
       state.panY = 0;
+      // Invalidate any stale in-flight gesture. openMap() calls reset() right after
+      // mapOpen=true, and closeMap() only flips mapOpen, so a drag/pinch that was
+      // active when the map closed must not survive the reopen: no stale pan/zoom,
+      // no stale 'grabbing' cursor. If a gesture was active, keep the click
+      // suppressed (moved=true) so the click that ends the stale gesture cannot
+      // phantom-select; with no gesture, clear any stale suppression so the next
+      // genuine tap selects (a fresh mousedown/touchstart also resets moved).
+      const hadGesture = state.dragging || state.pinching;
+      state.dragging = false;
+      state.pinching = false;
+      state.gestureDist = 0;
+      // A gesture canceled here (or earlier while the map was closed) still owns its
+      // trailing click: latch a one-shot suppression that survives reopen until the
+      // stale click consumes it via clearDragged() or a fresh mousedown/touchstart.
+      state.staleClick = hadGesture || state.staleClick;
+      state.moved = hadGesture;
+      if (boundCanvas) boundCanvas.style.cursor = '';
       if (state.onChange) state.onChange();
     }
 
     function bind(canvasEl, stageEl, isOpenFn) {
       if (!canvasEl) return;
+      boundCanvas = canvasEl;
 
       canvasEl.addEventListener('wheel', function (e) {
         if (isOpenFn && !isOpenFn()) return;
@@ -1229,6 +1250,8 @@
         if (e.button !== 0) return;
         state.dragging = true;
         state.moved = false;
+        state.gestureDist = 0;
+        state.staleClick = false; // fresh gesture start clears stale suppression
         state.lastX = e.clientX;
         state.lastY = e.clientY;
         if (canPan()) canvasEl.style.cursor = 'grabbing';
@@ -1236,9 +1259,22 @@
 
       window.addEventListener('mousemove', function (e) {
         if (!state.dragging) return;
+        if (isOpenFn && !isOpenFn()) {
+          // Map closed mid-gesture: drop the drag, suppress its trailing click and
+          // never let motion after reopen continue a gesture started before closing.
+          state.dragging = false;
+          state.gestureDist = 0;
+          state.moved = true;
+          state.staleClick = true;
+          canvasEl.style.cursor = '';
+          return;
+        }
         const dx = e.clientX - state.lastX;
         const dy = e.clientY - state.lastY;
-        if (Math.hypot(dx, dy) > 4) state.moved = true;
+        // Cumulative gesture distance: many sub-threshold steps (slow pans) still
+        // count as a drag, so the click that ends the gesture cannot select a pin.
+        state.gestureDist += Math.hypot(dx, dy);
+        if (state.gestureDist > 4) state.moved = true;
         if (canPan()) {
           state.panX += dx;
           state.panY += dy;
@@ -1265,6 +1301,7 @@
       // Touch pinch-to-zoom & single-finger pan
       canvasEl.addEventListener('touchstart', function (e) {
         if (isOpenFn && !isOpenFn()) return;
+        state.staleClick = false; // fresh gesture start clears stale suppression
         if (e.touches.length === 2) {
           e.preventDefault();
           state.pinching = true;
@@ -1280,13 +1317,25 @@
           state.dragging = true;
           state.pinching = false;
           state.moved = false;
+          state.gestureDist = 0;
           state.lastX = e.touches[0].clientX;
           state.lastY = e.touches[0].clientY;
         }
       }, { passive: false });
 
       canvasEl.addEventListener('touchmove', function (e) {
-        if (isOpenFn && !isOpenFn()) return;
+        if (isOpenFn && !isOpenFn()) {
+          // Map closed mid-gesture: same stale-input rules as the mouse path above.
+          if (state.dragging || state.pinching) {
+            state.dragging = false;
+            state.pinching = false;
+            state.gestureDist = 0;
+            state.moved = true;
+            state.staleClick = true;
+          }
+          canvasEl.style.cursor = '';
+          return;
+        }
         if (state.pinching && e.touches.length === 2) {
           e.preventDefault();
           const t0 = e.touches[0], t1 = e.touches[1];
@@ -1300,7 +1349,9 @@
           e.preventDefault();
           const dx = e.touches[0].clientX - state.lastX;
           const dy = e.touches[0].clientY - state.lastY;
-          if (Math.hypot(dx, dy) > 5) state.moved = true;
+          // Cumulative distance so slow pans of small steps still suppress the tap.
+          state.gestureDist += Math.hypot(dx, dy);
+          if (state.gestureDist > 5) state.moved = true;
           state.panX += dx;
           state.panY += dy;
           clampPan();
@@ -1314,6 +1365,22 @@
         if (e.touches.length < 2) state.pinching = false;
         if (e.touches.length === 0) state.dragging = false;
       });
+
+      // A canceled touch (system gesture, scroll takeover) ends the input state and
+      // suppresses any click that follows it, so it can never phantom-select a pin.
+      function cancelGesture() {
+        const active = state.dragging || state.pinching;
+        state.dragging = false;
+        state.pinching = false;
+        state.gestureDist = 0;
+        if (boundCanvas) boundCanvas.style.cursor = '';
+        if (active) {
+          state.moved = true;
+          state.staleClick = true;
+        }
+      }
+      canvasEl.addEventListener('touchcancel', cancelGesture);
+      window.addEventListener('blur', cancelGesture);
 
       // Inject compact zoom bar (+ / - / Reset) into stageEl
       if (stageEl && !stageEl.querySelector('.map-zoom-bar')) {
@@ -1355,8 +1422,8 @@
       bind: bind,
       updateReadout: updateReadout,
       centerOn: centerOn,
-      wasDragged: function () { return state.moved; },
-      clearDragged: function () { state.moved = false; },
+      wasDragged: function () { return state.moved || state.staleClick; },
+      clearDragged: function () { state.moved = false; state.staleClick = false; },
     };
   }
 
