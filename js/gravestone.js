@@ -111,8 +111,39 @@
     if (coins < next.cost) {
       return { ok: false, reason: 'Need ' + fmtVal(next.cost) + ' (have ' + fmtVal(coins) + ').' };
     }
-    if (RS.Save.removeFromStash) RS.Save.removeFromStash('coins', next.cost);
-    if (RS.Save.setSafePouchLevel) RS.Save.setSafePouchLevel(next.level);
+    // Durable-transaction paid upgrade: coin debit and level-up are staged
+    // inside a Save tx, then committed as ONE storage write whose real
+    // success is returned. While the tx is open, internal save() calls are
+    // deferred, so no half-paid profile can reach storage; on quota failure
+    // or throw, txAbort restores the exact prior profile and no success
+    // feedback (equip cue / toast) is emitted.
+    const hasTx = RS.Save.txBegin && RS.Save.txCommit && RS.Save.txAbort;
+    if (hasTx) {
+      let paid = false;
+      try {
+        RS.Save.txBegin();
+        paid = RS.Save.removeFromStash ? RS.Save.removeFromStash('coins', next.cost) : true;
+        if (!paid) {
+          RS.Save.txAbort();
+          return { ok: false, reason: 'Need ' + fmtVal(next.cost) + ' (have ' + fmtVal(coins) + ').' };
+        }
+        if (RS.Save.setSafePouchLevel) RS.Save.setSafePouchLevel(next.level);
+      } catch (e) {
+        RS.Save.txAbort();
+        return { ok: false, reason: 'Safe Pouch upgrade failed — nothing charged, try again.' };
+      }
+      if (!RS.Save.txCommit()) {
+        // Storage full/unavailable: roll back the staged debit + level so a
+        // later retry after recovery charges exactly once.
+        RS.Save.txAbort();
+        return { ok: false, reason: 'Storage full — upgrade not saved, coins kept.' };
+      }
+    } else {
+      if (RS.Save.removeFromStash && !RS.Save.removeFromStash('coins', next.cost)) {
+        return { ok: false, reason: 'Need ' + fmtVal(next.cost) + ' (have ' + fmtVal(coins) + ').' };
+      }
+      if (RS.Save.setSafePouchLevel) RS.Save.setSafePouchLevel(next.level);
+    }
     if (RS.Audio && RS.Audio.equip) RS.Audio.equip();
     return { ok: true, tier: next };
   }
