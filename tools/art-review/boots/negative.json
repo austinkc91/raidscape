@@ -1,0 +1,19 @@
+{
+  "identity": "no rehomed hem",
+  "corrupt GLB length": "header mismatch",
+  "changed node mount": "nodes changed",
+  "changed material": "materials changed",
+  "changed joint list": "skins changed",
+  "changed IBM": "non-target accessor 2 changed",
+  "changed animation bytes": "non-target accessor 492 changed",
+  "changed animation target": "animations changed",
+  "changed embedded texture": "non-target view 929 changed",
+  "changed non-target mesh": "non-target accessor 1022 changed",
+  "changed original legs prefix": "LegsRobe TEXCOORD_0 prefix changed",
+  "changed transferred hem vertex": "hem triangle absent from source or modified vertex bytes/winding",
+  "changed remaining boot vertex": "original triangle multiset mismatch (lost, duplicated, reoriented or modified triangle)",
+  "broken boot joint": "mesh 6 invalid joint",
+  "broken boot weight": "mesh 6 weights not normalized",
+  "invalid boot index": "mesh 6 indices",
+  "changed boot winding": "original triangle multiset mismatch (lost, duplicated, reoriented or modified triangle)"
+}

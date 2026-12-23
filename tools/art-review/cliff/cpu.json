@@ -1,0 +1,88 @@
+{
+  "renderer": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "scope": "CPU replay of local cliff geometry only. Full-scene first hit and live HUD are pending.",
+  "checks": [
+    {
+      "view": "pinecrest-southwall",
+      "index": 0,
+      "pngSHA": "12df4dddf01ceca15afb749637467391cdf63308c5820e957e56c69f43870e85",
+      "matchingCollisionSamples": 441,
+      "recordedMatrixProjection": [
+        670.9320182302864,
+        332.2304781453902,
+        0.3951707249648202
+      ],
+      "face": 611,
+      "estimatedLeadProjection": [
+        606.6370162949856,
+        185.212580946132,
+        0.5531172738437207
+      ],
+      "obstructionRejected": true,
+      "wrongGeometryRejected": true,
+      "displacedInstanceRejected": true
+    },
+    {
+      "view": "pinecrest-southwall",
+      "index": 1,
+      "pngSHA": "79aa9bb5b5ea9ce29335e0dad8075fe8e89750365281e947964000f2f64e229c",
+      "matchingCollisionSamples": 441,
+      "recordedMatrixProjection": [
+        670.9085251329803,
+        332.27390560165645,
+        0.3952284373377714
+      ],
+      "face": 611,
+      "estimatedLeadProjection": [
+        606.6240914482383,
+        185.25508394355322,
+        0.5531490244898891
+      ],
+      "obstructionRejected": true,
+      "wrongGeometryRejected": true,
+      "displacedInstanceRejected": true
+    },
+    {
+      "view": "pinecrest-arch-joins",
+      "index": 0,
+      "pngSHA": "20b66e40a2f57f1c708f9167b6ace2ae0b13a7d3fc71d0c6fab7006d0e4f0d36",
+      "matchingCollisionSamples": 441,
+      "recordedMatrixProjection": [
+        710.8925058567245,
+        280.23439522049813,
+        0.4616108932991001
+      ],
+      "face": 737,
+      "estimatedLeadProjection": [
+        509.656543155549,
+        224.45930475975825,
+        0.5203912392297273
+      ],
+      "obstructionRejected": true,
+      "wrongGeometryRejected": true,
+      "displacedInstanceRejected": true
+    },
+    {
+      "view": "pinecrest-arch-joins",
+      "index": 1,
+      "pngSHA": "010e57fb161c49d3aa7569e7552ef2db1171f6814a42656145d13d97bf660518",
+      "matchingCollisionSamples": 441,
+      "recordedMatrixProjection": [
+        710.8706350952914,
+        280.2731679502038,
+        0.4616521587254703
+      ],
+      "face": 737,
+      "estimatedLeadProjection": [
+        509.6506226466242,
+        224.4976637507666,
+        0.5204240848098894
+      ],
+      "obstructionRejected": true,
+      "wrongGeometryRejected": true,
+      "displacedInstanceRejected": true
+    }
+  ]
+}

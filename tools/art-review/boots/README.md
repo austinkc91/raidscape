@@ -23,3 +23,19 @@ For Linux Cloud diagnostics run with NATIVE unset. SwiftShader skips timing samp
     ./contacts.sh before after
 
 The optional ImageMagick sheet contact-2.png contains 1:1 centered crops. Labels sit outside the captured pixels.
+
+## Scope and offline update
+
+Compare 0f2839d6a3c171397e5aa7822b2448edf3479748 to 9c5660bf893c939c166302b419e086038672f53c. For the live worker upgrade use **3155a0d3126c8d3d11125f3daf6df5dfae4eea02** as V35 and the corrected art revision as AFTER. Use a fresh output folder outside the game checkouts. The O and N paths below name the original and corrected GLB files.
+
+    python3 validate.py "$O" "$N" "$OUT/structure.json"
+    python3 negative.py "$O" "$N"
+    python3 analyze.py "$O" "$N"
+    node upgrade.js "$AFTER" "$OUT/update.json" "$V35"
+
+The structural audit checks exact triangle payloads including skin influences and UVs. The independent motion audit uses NumPy and SciPy. The update probe starts a real v35 service worker and checks the old hero bytes. It then updates that registration to v36, waits for activation and deletion of v35, disables networking and verifies all 531 distinct cached responses. It uses the raw cached index for digest comparison because the worker adds the update script to the served HTML.
+
+To reproduce the correction using NumPy and SciPy with the approved v5 GLB, use a new output filename. The computation groups triangles by connected surface, retaining every original vertex, UV, weight and triangle.
+
+    V5_INPUT="$O" python3 split/fit.py "$OUT/adventurer.glb"
+    cmp "$OUT/adventurer.glb" "$N"

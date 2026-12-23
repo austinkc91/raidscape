@@ -1,0 +1,134 @@
+{
+  "mixed-Idle-1.85": {
+    "bootRectangleXYXYExclusive": [
+      379,
+      180,
+      458,
+      247
+    ],
+    "changedInBootRectangle": 2452,
+    "changedInHeroCrop": 2799,
+    "changedInFrame": 2959
+  },
+  "mixed-Idle-1": {
+    "bootRectangleXYXYExclusive": [
+      398,
+      201,
+      443,
+      239
+    ],
+    "changedInBootRectangle": 731,
+    "changedInHeroCrop": 847,
+    "changedInFrame": 1116
+  },
+  "mixed-Run-1.85": {
+    "bootRectangleXYXYExclusive": [
+      372,
+      132,
+      465,
+      262
+    ],
+    "changedInBootRectangle": 3133,
+    "changedInHeroCrop": 3657,
+    "changedInFrame": 3880
+  },
+  "mixed-Run-1": {
+    "bootRectangleXYXYExclusive": [
+      394,
+      174,
+      446,
+      246
+    ],
+    "changedInBootRectangle": 862,
+    "changedInHeroCrop": 1028,
+    "changedInFrame": 1291
+  },
+  "mixed-Walk-1.85": {
+    "bootRectangleXYXYExclusive": [
+      377,
+      153,
+      439,
+      262
+    ],
+    "changedInBootRectangle": 1932,
+    "changedInHeroCrop": 2465,
+    "changedInFrame": 2625
+  },
+  "mixed-Walk-1": {
+    "bootRectangleXYXYExclusive": [
+      397,
+      186,
+      432,
+      246
+    ],
+    "changedInBootRectangle": 459,
+    "changedInHeroCrop": 625,
+    "changedInFrame": 891
+  },
+  "robe-Idle-1.85": {
+    "bootRectangleXYXYExclusive": [
+      379,
+      180,
+      458,
+      247
+    ],
+    "changedInBootRectangle": 0,
+    "changedInHeroCrop": 0,
+    "changedInFrame": 148
+  },
+  "robe-Idle-1": {
+    "bootRectangleXYXYExclusive": [
+      398,
+      201,
+      443,
+      239
+    ],
+    "changedInBootRectangle": 0,
+    "changedInHeroCrop": 39,
+    "changedInFrame": 306
+  },
+  "robe-Run-1.85": {
+    "bootRectangleXYXYExclusive": [
+      372,
+      132,
+      465,
+      262
+    ],
+    "changedInBootRectangle": 0,
+    "changedInHeroCrop": 0,
+    "changedInFrame": 149
+  },
+  "robe-Run-1": {
+    "bootRectangleXYXYExclusive": [
+      394,
+      174,
+      446,
+      246
+    ],
+    "changedInBootRectangle": 0,
+    "changedInHeroCrop": 38,
+    "changedInFrame": 298
+  },
+  "robe-Walk-1.85": {
+    "bootRectangleXYXYExclusive": [
+      377,
+      153,
+      439,
+      262
+    ],
+    "changedInBootRectangle": 0,
+    "changedInHeroCrop": 0,
+    "changedInFrame": 145
+  },
+  "robe-Walk-1": {
+    "bootRectangleXYXYExclusive": [
+      397,
+      186,
+      432,
+      246
+    ],
+    "changedInBootRectangle": 0,
+    "changedInHeroCrop": 38,
+    "changedInFrame": 307
+  }
+}

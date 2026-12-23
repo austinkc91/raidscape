@@ -1,0 +1,6154 @@
+{
+  "renderer": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "errors": [],
+  "records": [
+    {
+      "name": "prep",
+      "value": {
+        "root": "Scene",
+        "hero": true,
+        "inventory": 28,
+        "weight": 72,
+        "xyz": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "zoom": 1,
+        "environment": {
+          "skyHex": 9551830,
+          "fogHex": 13029079,
+          "fogNear": 756,
+          "fogFar": 2052,
+          "hemiSkyHex": 13627391,
+          "hemiGroundHex": 13810053,
+          "hemiIntensity": 0.6548672000000001,
+          "dirHex": 16771512,
+          "dirIntensity": 1.01196,
+          "dirX": 959.0505212610478,
+          "dirY": 1526.4803256903385,
+          "dirZ": -425.7322871966395,
+          "nightFactor": 0,
+          "duskGlow": 0,
+          "phase": "day",
+          "weather": "ash",
+          "clockText": "08:05",
+          "lightBoost": 1
+        }
+      }
+    },
+    {
+      "name": "hero",
+      "value": {
+        "skinned": 105,
+        "visible": 85,
+        "renderable": 9,
+        "vertices": 197300,
+        "maxError": 4.470348358154297e-8,
+        "missingUV": 0,
+        "textures": [
+          [
+            2048,
+            2048
+          ],
+          [
+            1536,
+            1536
+          ],
+          [
+            1536,
+            1536
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            768,
+            768
+          ],
+          [
+            768,
+            768
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            768,
+            768
+          ],
+          [
+            768,
+            768
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            768,
+            768
+          ],
+          [
+            768,
+            768
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ],
+          [
+            1024,
+            1024
+          ]
+        ],
+        "bones": [
+          "hips",
+          "spine",
+          "chest",
+          "cape",
+          "neck",
+          "head",
+          "upperarm_L",
+          "forearm_L",
+          "hand_L",
+          "upperarm_R",
+          "forearm_R",
+          "hand_R",
+          "thigh_L",
+          "shin_L",
+          "foot_L",
+          "thigh_R",
+          "shin_R",
+          "foot_R"
+        ],
+        "clips": [
+          "Idle",
+          "Walk",
+          "Run",
+          "Melee",
+          "Cast",
+          "Bow",
+          "Hit",
+          "Death"
+        ],
+        "mounts": {
+          "weaponMountR": {
+            "parent": "hand_R",
+            "position": [
+              0.4,
+              6.75,
+              0.1
+            ],
+            "quaternion": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          "weaponMountL": {
+            "parent": "hand_L",
+            "position": [
+              0.4,
+              6.75,
+              -0.1
+            ],
+            "quaternion": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          "shieldMountL": {
+            "parent": "forearm_L",
+            "position": [
+              0.8,
+              20.5,
+              3.8
+            ],
+            "quaternion": [
+              0,
+              0,
+              1,
+              6.123233995736766e-17
+            ]
+          },
+          "backShieldMount": {
+            "parent": "chest",
+            "position": [
+              -18.5,
+              -4,
+              0
+            ],
+            "quaternion": [
+              -0.028276729378504045,
+              -0.706541171182299,
+              0.028276729378504048,
+              0.7065411711822991
+            ]
+          }
+        },
+        "materials": [
+          "HeroLicensedSkin",
+          "HeroLicensedNeck",
+          "Armor",
+          "LeatherBody",
+          "RobeBody",
+          "RobeBodyAccent",
+          "BootsPlate",
+          "BootsLeather",
+          "BootsRobe",
+          "CapeCloth",
+          "GlovesPlate",
+          "GlovesLeather",
+          "GlovesRobe",
+          "HelmMetal",
+          "CoifLeather",
+          "HelmCloth",
+          "LegsPlate",
+          "LegsLeather",
+          "LegsRobe",
+          "PendantMetal",
+          "PendantGem",
+          "QuiverLeather",
+          "Brass",
+          "Leather",
+          "BowWood",
+          "ArrowMetal",
+          "RingMetal",
+          "RingGem",
+          "HeroLicensedHair",
+          "ShieldPlate",
+          "ShieldTrim",
+          "ShieldEmblem",
+          "WeaponWood",
+          "DarkLeather",
+          "WeaponMetal",
+          "WeaponAccent",
+          "WeaponGem",
+          "BowString",
+          "Cloth",
+          "HeroNeutralGarment"
+        ],
+        "requests": 1,
+        "bytes": 24096032
+      }
+    },
+    {
+      "name": "ids",
+      "value": {
+        "sword": "sword",
+        "staff": "staff",
+        "bow": "shortbow",
+        "shield": "bronze_shield",
+        "cape": "traveler_cape",
+        "neck": "amulet_power",
+        "ring": "ring_luck",
+        "bronze": "bronze_platebody",
+        "bodyleather": "vest",
+        "bodyrune": "plates",
+        "bodymystic": "mystic_robe",
+        "headleather": "leather_coif",
+        "headrune": "rune_helm",
+        "headmystic": "mystic_hood",
+        "legsleather": "leather_chaps",
+        "legsrune": "rune_platelegs",
+        "legsmystic": "mystic_robelegs",
+        "glovesleather": "leather_bracers",
+        "glovesrune": "rune_gauntlets",
+        "glovesmystic": "mystic_gloves",
+        "bootsleather": "leather_boots",
+        "bootsrune": "rune_boots",
+        "bootsmystic": "mystic_boots"
+      }
+    },
+    {
+      "name": "gear:mixed-1",
+      "value": {
+        "gear": {
+          "body": "rune_platebody",
+          "head": "",
+          "legs": "bronze_platelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "shield": "bronze_shield",
+          "weapon": "sword",
+          "cape": "",
+          "ring": "",
+          "neck": ""
+        },
+        "actual": {
+          "weapon": "sword",
+          "shield": "bronze_shield",
+          "body": "rune_platebody",
+          "legs": "bronze_platelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves"
+        },
+        "vis": {
+          "Scene": true,
+          "HeroRig": true,
+          "HeroBody": true,
+          "HeroBodyMesh": true,
+          "HeroBodyMesh_1": true,
+          "HeroGearArmor": true,
+          "HeroGearArmorLeather": false,
+          "HeroGearArmorLeatherMesh": true,
+          "HeroGearArmorLeatherMesh_1": true,
+          "HeroGearArmorRobe": false,
+          "HeroGearArmorRobeMesh": true,
+          "HeroGearArmorRobeMesh_1": true,
+          "HeroGearBoots": false,
+          "HeroGearBootsLeather": false,
+          "HeroGearBootsRobe": true,
+          "HeroGearCape": false,
+          "HeroGearGloves": false,
+          "HeroGearGlovesLeather": false,
+          "HeroGearGlovesRobe": true,
+          "HeroGearHelm": false,
+          "HeroGearHelmCoif": false,
+          "HeroGearHood": false,
+          "HeroGearLegs": true,
+          "HeroGearLegsLeather": false,
+          "HeroGearLegsRobe": false,
+          "HeroGearPendant": false,
+          "HeroGearPendantMesh": true,
+          "HeroGearPendantMesh_1": true,
+          "HeroGearQuiver": false,
+          "HeroGearQuiverMesh": true,
+          "HeroGearQuiverMesh_1": true,
+          "HeroGearQuiverMesh_2": true,
+          "HeroGearQuiverMesh_3": true,
+          "HeroGearQuiverMesh_4": true,
+          "HeroGearRing": false,
+          "HeroGearRingMesh": true,
+          "HeroGearRingMesh_1": true,
+          "HeroHair": true,
+          "HeroShieldKite": false,
+          "HeroShieldKiteMesh": true,
+          "HeroShieldKiteMesh_1": true,
+          "HeroShieldKiteMesh_2": true,
+          "HeroShieldRound": false,
+          "HeroShieldRoundMesh": true,
+          "HeroShieldRoundMesh_1": true,
+          "HeroShieldRoundMesh_2": true,
+          "HeroWeaponAxe": false,
+          "HeroWeaponAxeMesh": true,
+          "HeroWeaponAxeMesh_1": true,
+          "HeroWeaponAxeMesh_2": true,
+          "HeroWeaponAxeMesh_3": true,
+          "HeroWeaponAxeMesh_4": true,
+          "HeroWeaponBowLong": false,
+          "HeroWeaponBowLongMesh": true,
+          "HeroWeaponBowLongMesh_1": true,
+          "HeroWeaponBowLongMesh_2": true,
+          "HeroWeaponBowLongMesh_3": true,
+          "HeroWeaponBowLongMesh_4": true,
+          "HeroWeaponBowLongMesh_5": true,
+          "HeroWeaponBowShort": false,
+          "HeroWeaponBowShortMesh": true,
+          "HeroWeaponBowShortMesh_1": true,
+          "HeroWeaponBowShortMesh_2": true,
+          "HeroWeaponBowShortMesh_3": true,
+          "HeroWeaponBowShortMesh_4": true,
+          "HeroWeaponBowShortMesh_5": true,
+          "HeroWeaponBowStorm": false,
+          "HeroWeaponBowStormMesh": true,
+          "HeroWeaponBowStormMesh_1": true,
+          "HeroWeaponBowStormMesh_2": true,
+          "HeroWeaponBowStormMesh_3": true,
+          "HeroWeaponBowStormMesh_4": true,
+          "HeroWeaponBowStormMesh_5": true,
+          "HeroWeaponBowStormMesh_6": true,
+          "HeroWeaponMace": false,
+          "HeroWeaponMaceMesh": true,
+          "HeroWeaponMaceMesh_1": true,
+          "HeroWeaponMaceMesh_2": true,
+          "HeroWeaponMaceMesh_3": true,
+          "HeroWeaponMaceMesh_4": true,
+          "HeroWeaponOrb": false,
+          "HeroWeaponOrbMesh": true,
+          "HeroWeaponOrbMesh_1": true,
+          "HeroWeaponOrbMesh_2": true,
+          "HeroWeaponOrbMesh_3": true,
+          "HeroWeaponScimitar": false,
+          "HeroWeaponScimitarMesh": true,
+          "HeroWeaponScimitarMesh_1": true,
+          "HeroWeaponScimitarMesh_2": true,
+          "HeroWeaponScimitarMesh_3": true,
+          "HeroWeaponScimitarMesh_4": true,
+          "HeroWeaponStaff": false,
+          "HeroWeaponStaffMesh": true,
+          "HeroWeaponStaffMesh_1": true,
+          "HeroWeaponStaffMesh_2": true,
+          "HeroWeaponStaffMesh_3": true,
+          "HeroWeaponStaffMesh_4": true,
+          "HeroWeaponSword": false,
+          "HeroWeaponSwordMesh": true,
+          "HeroWeaponSwordMesh_1": true,
+          "HeroWeaponSwordMesh_2": true,
+          "HeroWeaponSwordMesh_3": true,
+          "HeroWeaponSwordMesh_4": true,
+          "HeroWeaponTome": false,
+          "HeroWeaponTomeMesh": true,
+          "HeroWeaponTomeMesh_1": true,
+          "HeroWeaponTomeMesh_2": true,
+          "HeroWeaponTomeMesh_3": true,
+          "HeroWeaponWand": false,
+          "HeroWeaponWandMesh": true,
+          "HeroWeaponWandMesh_1": true,
+          "HeroWeaponWandMesh_2": true,
+          "HeroWeaponWandMesh_3": true,
+          "HeroWeaponWandMesh_4": true,
+          "HeroNeutralArmor": false,
+          "HeroNeutralTunicSkirt": false,
+          "HeroNeutralLegs": false,
+          "HeroNeutralLegs_1": true,
+          "HeroNeutralLegs_2": true,
+          "HeroNeutralGloves": false,
+          "HeroNeutralBoots": false
+        },
+        "tint": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "4da3fe",
+          "LeatherBody": "4da3fe",
+          "RobeBody": "4da3fe",
+          "RobeBodyAccent": "74b7fe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "4da3fe",
+          "CoifLeather": "4da3fe",
+          "HelmCloth": "66b0fe",
+          "LegsPlate": "b8773f",
+          "LegsLeather": "b8773f",
+          "LegsRobe": "b8773f",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "b8773f",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "9fb0c2",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "9fb0c2",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "e6dfd2",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "mounted": [
+          [
+            "weapons/shield_kite",
+            "HeroShieldMountL",
+            "forearm_L"
+          ],
+          [
+            "weapons/sword_long",
+            "HeroWeaponMountR",
+            "hand_R"
+          ]
+        ],
+        "back": {
+          "round": [
+            false,
+            false,
+            false
+          ],
+          "kite": [
+            false,
+            false,
+            false
+          ]
+        },
+        "weaponPart": "HeroWeaponSword",
+        "legacy": "rune_platebody"
+      }
+    },
+    {
+      "name": "flash:mixed-1",
+      "value": {
+        "before": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "4da3fe",
+          "LeatherBody": "4da3fe",
+          "RobeBody": "4da3fe",
+          "RobeBodyAccent": "74b7fe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "4da3fe",
+          "CoifLeather": "4da3fe",
+          "HelmCloth": "66b0fe",
+          "LegsPlate": "b8773f",
+          "LegsLeather": "b8773f",
+          "LegsRobe": "b8773f",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "b8773f",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "9fb0c2",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "9fb0c2",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "e6dfd2",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "hit": {
+          "HeroLicensedSkin": "fec3c3",
+          "HeroLicensedNeck": "c66b51",
+          "Armor": "4d7bc3",
+          "LeatherBody": "4d7bc3",
+          "RobeBody": "4d7bc3",
+          "RobeBodyAccent": "748bc3",
+          "BootsPlate": "8f5ec3",
+          "BootsLeather": "8f5ec3",
+          "BootsRobe": "8f5ec3",
+          "CapeCloth": "b62e3a",
+          "GlovesPlate": "8f5ec3",
+          "GlovesLeather": "8f5ec3",
+          "GlovesRobe": "8f5ec3",
+          "HelmMetal": "4d7bc3",
+          "CoifLeather": "4d7bc3",
+          "HelmCloth": "6686c3",
+          "LegsPlate": "b8592e",
+          "LegsLeather": "b8592e",
+          "LegsRobe": "b8592e",
+          "PendantMetal": "e89852",
+          "PendantGem": "9ab1c3",
+          "QuiverLeather": "fdc2c2",
+          "Brass": "fec3c3",
+          "Leather": "fec3c3",
+          "BowWood": "fdc2c2",
+          "ArrowMetal": "cda3ab",
+          "RingMetal": "e89852",
+          "RingGem": "fe9f4c",
+          "HeroLicensedHair": "fec3c3",
+          "ShieldPlate": "b8592e",
+          "ShieldTrim": "e89852",
+          "ShieldEmblem": "9f8694",
+          "WeaponWood": "fdc2c2",
+          "DarkLeather": "fec3c3",
+          "WeaponMetal": "9f8694",
+          "WeaponAccent": "e89852",
+          "WeaponGem": "e6aaa0",
+          "BowString": "fdc2c2",
+          "Cloth": "fec3c3",
+          "HeroNeutralGarment": "fec3c3"
+        },
+        "after": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "4da3fe",
+          "LeatherBody": "4da3fe",
+          "RobeBody": "4da3fe",
+          "RobeBodyAccent": "74b7fe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "4da3fe",
+          "CoifLeather": "4da3fe",
+          "HelmCloth": "66b0fe",
+          "LegsPlate": "b8773f",
+          "LegsLeather": "b8773f",
+          "LegsRobe": "b8773f",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "b8773f",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "9fb0c2",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "9fb0c2",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "e6dfd2",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        }
+      }
+    },
+    {
+      "name": "shot:mixed-Idle-1",
+      "value": {
+        "points": [
+          [
+            0,
+            -0.16497318503388422,
+            0.9086056123288276
+          ],
+          [
+            0,
+            0.005061031174852989,
+            0.9028518566825371
+          ],
+          [
+            0,
+            0.19628748437060045,
+            0.8963809809415954
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.0001656923313930747,
+            "ndc": [
+              0,
+              0.013031130886361148,
+              0.9025821579875387
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.0001231341993843671,
+            "ndc": [
+              0.00010549390991586339,
+              0.03436586233888044,
+              0.9018312698068428
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00038408404179790523,
+            "ndc": [
+              0.0004089381776042163,
+              0.05754646123164168,
+              0.9009636045023819
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00040110466034093406,
+            "ndc": [
+              -0.004952053427765278,
+              0.11998711662879662,
+              0.9002185331670592
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.0002231399885204155,
+            "ndc": [
+              0.0009416794246391203,
+              0.10079540985098157,
+              0.8993533771051196
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.0003586351558624301,
+            "ndc": [
+              0.0010227392780281044,
+              0.12352076286918173,
+              0.8985585237190291
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000020647879864554852,
+            "ndc": [
+              0.024071130123792885,
+              0.11230430493573443,
+              0.9001246809140833
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00024000056691875216,
+            "ndc": [
+              0.04074709614119909,
+              0.0527873611075629,
+              0.9021425274245513
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00030590215283154976,
+            "ndc": [
+              0.05668152846873906,
+              -0.007618922720274091,
+              0.9014214637654792
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00027590480203798506,
+            "ndc": [
+              -0.022543479705824803,
+              0.08472058231802226,
+              0.8987364401706623
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00019955948300776072,
+            "ndc": [
+              -0.02857909489089675,
+              -0.00041547485304695543,
+              0.899233386992347
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00007079297211021185,
+            "ndc": [
+              -0.017548627015725154,
+              -0.036807503994994065,
+              0.8967348187616716
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00015281287141988287,
+            "ndc": [
+              0.011394381946093912,
+              0.01957348788706816,
+              0.9028914377656894
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00031538367329631,
+            "ndc": [
+              0.018347037558395396,
+              -0.07692458969304182,
+              0.9053485338942348
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00029565317709057126,
+            "ndc": [
+              0.01639597160671,
+              -0.13902070598346802,
+              0.9083779915830481
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.0003683087561512366,
+            "ndc": [
+              -0.011462486281137154,
+              0.00644966286378988,
+              0.9022710299407777
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.00020214878077240428,
+            "ndc": [
+              -0.011380599644909017,
+              -0.09477606036569523,
+              0.9045592980269986
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0003643937288870802,
+            "ndc": [
+              -0.01582406831806208,
+              -0.15888287341297314,
+              0.9075485817906683
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416086,
+          -0.6478068786026345,
+          0,
+          0,
+          0.6478068786026345,
+          0.7618045996416086,
+          0,
+          10924,
+          291.6533069352368,
+          8362.929318138848,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11696.957983360708,
+          1508.5381158912296,
+          7646.820633619415
+        ],
+        "weather": "ash",
+        "zoom": 1,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 888,
+        "triangles": 8158000,
+        "textures": 162
+      }
+    },
+    {
+      "name": "mesh:mixed-Idle-1",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.711634019808,
+                6.502001847854099,
+                8053.601310149223
+              ],
+              "max": [
+                10938.51142395542,
+                25.107185129974823,
+                8079.171969706979
+              ],
+              "ndcMin": [
+                -0.051733098622668776,
+                -0.2134565765770903,
+                0.9045856698386804
+              ],
+              "ndcMax": [
+                0.04276361904303104,
+                -0.041243664083571024,
+                0.9098018640101719
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegs": [
+            {
+              "name": "HeroGearLegs",
+              "material": "LegsPlate",
+              "tint": "b8773f",
+              "vertices": 2555,
+              "triangles": 2662,
+              "min": [
+                10916.28145273318,
+                19.26891698030543,
+                8063.2944719850675
+              ],
+              "max": [
+                10932.216873846679,
+                42.102020948795094,
+                8074.820724175758
+              ],
+              "ndcMin": [
+                -0.02336551396669982,
+                -0.12850515963630116,
+                0.9017301010813512
+              ],
+              "ndcMax": [
+                0.024951413769127136,
+                0.016667504986191833,
+                0.9072946954744276
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 1,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 0,
+        "walkPhase": 0,
+        "stride": 0
+      }
+    },
+    {
+      "name": "shot:mixed-Walk-1",
+      "value": {
+        "points": [
+          [
+            0,
+            -0.16497318503388422,
+            0.9086056123288276
+          ],
+          [
+            0,
+            0.005061031174852989,
+            0.9028518566825371
+          ],
+          [
+            0,
+            0.19628748437060045,
+            0.8963809809415954
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00020446993949008174,
+            "ndc": [
+              0.00024052949980960314,
+              0.013062304330445782,
+              0.9025923051853563
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00038289566509774886,
+            "ndc": [
+              0.0006242072900305358,
+              0.03356320102588088,
+              0.9018054707497396
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.0003650783582997974,
+            "ndc": [
+              0.001933038514228674,
+              0.053942789275280685,
+              0.9008349960262563
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00035256557748652995,
+            "ndc": [
+              0.0001034199188867327,
+              0.11388047076251002,
+              0.8996660669793288
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00025082876709348056,
+            "ndc": [
+              0.004832601770929472,
+              0.08971601453725166,
+              0.8989527938542111
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00008403097854170483,
+            "ndc": [
+              0.005934523484284776,
+              0.10994727088119235,
+              0.8980479585838735
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000158557559188921,
+            "ndc": [
+              0.02858794753764372,
+              0.0981758523834554,
+              0.8996698796000331
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00009845240856520832,
+            "ndc": [
+              0.03430534350746355,
+              0.024375243776515152,
+              0.9014170387487555
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00020986348135920707,
+            "ndc": [
+              0.048781745806693685,
+              -0.022563680227572727,
+              0.8995183153990892
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00045730487181572244,
+            "ndc": [
+              -0.019496787051729563,
+              0.07749843143175181,
+              0.8984198459507994
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.0003575523260224145,
+            "ndc": [
+              -0.03471013596093665,
+              0.01081180493050941,
+              0.900257422759627
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00022058269951230614,
+            "ndc": [
+              -0.02585540868892892,
+              -0.03550506810603657,
+              0.8980559058703975
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00023431867975887144,
+            "ndc": [
+              0.010974293852660591,
+              0.021575732359517655,
+              0.9029857789674358
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00014537005245074397,
+            "ndc": [
+              0.0008009159244485703,
+              -0.01928090319692136,
+              0.907116449906316
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.0002629552145663183,
+            "ndc": [
+              -0.020884733667521155,
+              0.016688147817078013,
+              0.9101746231223482
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.000088274370682484,
+            "ndc": [
+              -0.010574996689365103,
+              0.004484059175558121,
+              0.9021958330955323
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0003530493577272864,
+            "ndc": [
+              -0.0017464762921015461,
+              -0.10666129335171076,
+              0.9035033085120137
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.00025689446920296177,
+            "ndc": [
+              0.002178738909730212,
+              -0.19505493643117175,
+              0.905511264274071
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416086,
+          -0.6478068786026345,
+          0,
+          0,
+          0.6478068786026345,
+          0.7618045996416086,
+          0,
+          10924,
+          291.6533069352368,
+          8362.929318138848,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11708.88190578633,
+          1510.1243933213836,
+          7646.477246687187
+        ],
+        "weather": "ash",
+        "zoom": 1,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1022,
+        "triangles": 9037490,
+        "textures": 224
+      }
+    },
+    {
+      "name": "mesh:mixed-Walk-1",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.03955363772,
+                8.050342506328198,
+                8040.4177636091135
+              ],
+              "max": [
+                10930.30310838961,
+                32.139902463046965,
+                8088.581501898345
+              ],
+              "ndcMin": [
+                -0.05368652998286776,
+                -0.2504174923297211,
+                0.903367184290767
+              ],
+              "ndcMax": [
+                0.018309441382725937,
+                0.03279208457483727,
+                0.9112090951630542
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegs": [
+            {
+              "name": "HeroGearLegs",
+              "material": "LegsPlate",
+              "tint": "b8773f",
+              "vertices": 2555,
+              "triangles": 2662,
+              "min": [
+                10917.812542540894,
+                20.809721570390195,
+                8050.835986481316
+              ],
+              "max": [
+                10928.948240631487,
+                42.595094426800436,
+                8079.824550433811
+              ],
+              "ndcMin": [
+                -0.018366154860009972,
+                -0.14728134827005596,
+                0.9015741967487263
+              ],
+              "ndcMax": [
+                0.015326211236553998,
+                0.025313013657595924,
+                0.9085849820684581
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 1,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.23,
+          "Run": 0.15333333790302278,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 176,
+        "walkPhase": 1.4451326206513049,
+        "stride": 0.6984111967612538
+      }
+    },
+    {
+      "name": "shot:mixed-Run-1",
+      "value": {
+        "points": [
+          [
+            0,
+            -0.16497318503388422,
+            0.9086056123288276
+          ],
+          [
+            0,
+            0.005061031174852989,
+            0.9028518566825371
+          ],
+          [
+            0,
+            0.19628748437060045,
+            0.8963809809415954
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00012127540503570344,
+            "ndc": [
+              -0.0012611557936731068,
+              0.012899096699190319,
+              0.9025278906369776
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00023168217103375355,
+            "ndc": [
+              -0.0003662297487334464,
+              0.031437472552871534,
+              0.901667340634638
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00017165692952403333,
+            "ndc": [
+              0.001126695790621392,
+              0.04814823159631137,
+              0.9005875952033225
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00014781480967940297,
+            "ndc": [
+              -0.0013315557054918625,
+              0.10245552214361799,
+              0.8990000436536774
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00018011454722000053,
+            "ndc": [
+              0.004697910775461548,
+              0.0761480269521306,
+              0.8984972408036977
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00014718718921358231,
+            "ndc": [
+              0.005844619136573751,
+              0.09340536110871411,
+              0.8974860179501237
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.00023812619019736303,
+            "ndc": [
+              0.027555466629089795,
+              0.09115721964719072,
+              0.8992833463285586
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00026471027194929775,
+            "ndc": [
+              0.02516903700479394,
+              0.0506597190970716,
+              0.9023751670094886
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.0001561680419399636,
+            "ndc": [
+              0.040313099854554856,
+              -0.00988746807875984,
+              0.9015869824399593
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00042494136869208887,
+            "ndc": [
+              -0.018816872269508702,
+              0.05807716901199156,
+              0.8979154231926978
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00031908138953440357,
+            "ndc": [
+              -0.021662884928217642,
+              -0.02886604032113189,
+              0.898268720414837
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00008756335864745779,
+            "ndc": [
+              -0.007625398181397848,
+              -0.0479256863477641,
+              0.8954992899136401
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.0000857750310387928,
+            "ndc": [
+              0.010767648107836853,
+              0.016056096243863754,
+              0.9027315866949949
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00048683612840250134,
+            "ndc": [
+              0.020599861424316853,
+              -0.10003283073873437,
+              0.9028427293590929
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00031229140222421847,
+            "ndc": [
+              0.024896510558499195,
+              -0.1983777366095141,
+              0.9041621123036951
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.00011802098197222222,
+            "ndc": [
+              -0.013337190035136247,
+              0.009729712323960882,
+              0.9023233941680884
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0002480064758856315,
+            "ndc": [
+              -0.02505222017724899,
+              -0.019491962282119,
+              0.9066024784462339
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0004756313828693237,
+            "ndc": [
+              -0.03285700845972713,
+              0.06652874423536552,
+              0.9085354569874791
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416086,
+          -0.6478068786026345,
+          0,
+          0,
+          0.6478068786026345,
+          0.7618045996416086,
+          0,
+          10924,
+          291.6533069352368,
+          8362.929318138848,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11720.04269717671,
+          1511.609148996008,
+          7646.155836518623
+        ],
+        "weather": "ash",
+        "zoom": 1,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1022,
+        "triangles": 9038330,
+        "textures": 224
+      }
+    },
+    {
+      "name": "mesh:mixed-Run-1",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10903.523022145944,
+                11.08192036461767,
+                8040.044077811939
+              ],
+              "max": [
+                10940.71813223922,
+                37.71259501351134,
+                8091.668108672
+              ],
+              "ndcMin": [
+                -0.06089764522789875,
+                -0.25049571882677457,
+                0.9021729467416145
+              ],
+              "ndcMax": [
+                0.05042889972336088,
+                0.09283367470046415,
+                0.9100463022832654
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegs": [
+            {
+              "name": "HeroGearLegs",
+              "material": "LegsPlate",
+              "tint": "b8773f",
+              "vertices": 2555,
+              "triangles": 2662,
+              "min": [
+                10912.063723670153,
+                22.479468682221253,
+                8053.066843753293
+              ],
+              "max": [
+                10933.65387743344,
+                43.804875326337104,
+                8082.097061055153
+              ],
+              "ndcMin": [
+                -0.0357100432182488,
+                -0.14677072496390806,
+                0.9016618145862683
+              ],
+              "ndcMax": [
+                0.029826223510249404,
+                0.029451362234858516,
+                0.9076567562199722
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 0,
+          "Run": 1,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.67,
+          "Run": 0.4466666799783707,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 360,
+        "walkPhase": 4.209734155810323,
+        "stride": 1.4285698586598716
+      }
+    },
+    {
+      "name": "gear:robe-1",
+      "value": {
+        "gear": {
+          "body": "mystic_robe",
+          "head": "mystic_hood",
+          "legs": "mystic_robelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "shield": "",
+          "weapon": "staff",
+          "cape": "",
+          "ring": "",
+          "neck": ""
+        },
+        "actual": {
+          "weapon": "staff",
+          "body": "mystic_robe",
+          "legs": "mystic_robelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "head": "mystic_hood"
+        },
+        "vis": {
+          "Scene": true,
+          "HeroRig": true,
+          "HeroBody": true,
+          "HeroBodyMesh": true,
+          "HeroBodyMesh_1": true,
+          "HeroGearArmor": false,
+          "HeroGearArmorLeather": false,
+          "HeroGearArmorLeatherMesh": true,
+          "HeroGearArmorLeatherMesh_1": true,
+          "HeroGearArmorRobe": true,
+          "HeroGearArmorRobeMesh": true,
+          "HeroGearArmorRobeMesh_1": true,
+          "HeroGearBoots": false,
+          "HeroGearBootsLeather": false,
+          "HeroGearBootsRobe": true,
+          "HeroGearCape": false,
+          "HeroGearGloves": false,
+          "HeroGearGlovesLeather": false,
+          "HeroGearGlovesRobe": true,
+          "HeroGearHelm": false,
+          "HeroGearHelmCoif": false,
+          "HeroGearHood": true,
+          "HeroGearLegs": false,
+          "HeroGearLegsLeather": false,
+          "HeroGearLegsRobe": true,
+          "HeroGearPendant": false,
+          "HeroGearPendantMesh": true,
+          "HeroGearPendantMesh_1": true,
+          "HeroGearQuiver": false,
+          "HeroGearQuiverMesh": true,
+          "HeroGearQuiverMesh_1": true,
+          "HeroGearQuiverMesh_2": true,
+          "HeroGearQuiverMesh_3": true,
+          "HeroGearQuiverMesh_4": true,
+          "HeroGearRing": false,
+          "HeroGearRingMesh": true,
+          "HeroGearRingMesh_1": true,
+          "HeroHair": false,
+          "HeroShieldKite": false,
+          "HeroShieldKiteMesh": true,
+          "HeroShieldKiteMesh_1": true,
+          "HeroShieldKiteMesh_2": true,
+          "HeroShieldRound": false,
+          "HeroShieldRoundMesh": true,
+          "HeroShieldRoundMesh_1": true,
+          "HeroShieldRoundMesh_2": true,
+          "HeroWeaponAxe": false,
+          "HeroWeaponAxeMesh": true,
+          "HeroWeaponAxeMesh_1": true,
+          "HeroWeaponAxeMesh_2": true,
+          "HeroWeaponAxeMesh_3": true,
+          "HeroWeaponAxeMesh_4": true,
+          "HeroWeaponBowLong": false,
+          "HeroWeaponBowLongMesh": true,
+          "HeroWeaponBowLongMesh_1": true,
+          "HeroWeaponBowLongMesh_2": true,
+          "HeroWeaponBowLongMesh_3": true,
+          "HeroWeaponBowLongMesh_4": true,
+          "HeroWeaponBowLongMesh_5": true,
+          "HeroWeaponBowShort": false,
+          "HeroWeaponBowShortMesh": true,
+          "HeroWeaponBowShortMesh_1": true,
+          "HeroWeaponBowShortMesh_2": true,
+          "HeroWeaponBowShortMesh_3": true,
+          "HeroWeaponBowShortMesh_4": true,
+          "HeroWeaponBowShortMesh_5": true,
+          "HeroWeaponBowStorm": false,
+          "HeroWeaponBowStormMesh": true,
+          "HeroWeaponBowStormMesh_1": true,
+          "HeroWeaponBowStormMesh_2": true,
+          "HeroWeaponBowStormMesh_3": true,
+          "HeroWeaponBowStormMesh_4": true,
+          "HeroWeaponBowStormMesh_5": true,
+          "HeroWeaponBowStormMesh_6": true,
+          "HeroWeaponMace": false,
+          "HeroWeaponMaceMesh": true,
+          "HeroWeaponMaceMesh_1": true,
+          "HeroWeaponMaceMesh_2": true,
+          "HeroWeaponMaceMesh_3": true,
+          "HeroWeaponMaceMesh_4": true,
+          "HeroWeaponOrb": false,
+          "HeroWeaponOrbMesh": true,
+          "HeroWeaponOrbMesh_1": true,
+          "HeroWeaponOrbMesh_2": true,
+          "HeroWeaponOrbMesh_3": true,
+          "HeroWeaponScimitar": false,
+          "HeroWeaponScimitarMesh": true,
+          "HeroWeaponScimitarMesh_1": true,
+          "HeroWeaponScimitarMesh_2": true,
+          "HeroWeaponScimitarMesh_3": true,
+          "HeroWeaponScimitarMesh_4": true,
+          "HeroWeaponStaff": false,
+          "HeroWeaponStaffMesh": true,
+          "HeroWeaponStaffMesh_1": true,
+          "HeroWeaponStaffMesh_2": true,
+          "HeroWeaponStaffMesh_3": true,
+          "HeroWeaponStaffMesh_4": true,
+          "HeroWeaponSword": false,
+          "HeroWeaponSwordMesh": true,
+          "HeroWeaponSwordMesh_1": true,
+          "HeroWeaponSwordMesh_2": true,
+          "HeroWeaponSwordMesh_3": true,
+          "HeroWeaponSwordMesh_4": true,
+          "HeroWeaponTome": false,
+          "HeroWeaponTomeMesh": true,
+          "HeroWeaponTomeMesh_1": true,
+          "HeroWeaponTomeMesh_2": true,
+          "HeroWeaponTomeMesh_3": true,
+          "HeroWeaponWand": false,
+          "HeroWeaponWandMesh": true,
+          "HeroWeaponWandMesh_1": true,
+          "HeroWeaponWandMesh_2": true,
+          "HeroWeaponWandMesh_3": true,
+          "HeroWeaponWandMesh_4": true,
+          "HeroNeutralArmor": false,
+          "HeroNeutralTunicSkirt": false,
+          "HeroNeutralLegs": false,
+          "HeroNeutralLegs_1": true,
+          "HeroNeutralLegs_2": true,
+          "HeroNeutralGloves": false,
+          "HeroNeutralBoots": false
+        },
+        "tint": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "8f7dfe",
+          "LeatherBody": "8f7dfe",
+          "RobeBody": "8f7dfe",
+          "RobeBodyAccent": "a89afe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "8f7dfe",
+          "CoifLeather": "8f7dfe",
+          "HelmCloth": "9f8ffe",
+          "LegsPlate": "8f7dfe",
+          "LegsLeather": "8f7dfe",
+          "LegsRobe": "8f7dfe",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "8f7dfe",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "fed166",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "8f7dfe",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "c9a4fe",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "mounted": [
+          [
+            "weapons/staff_arcane",
+            "HeroWeaponMountR",
+            "hand_R"
+          ]
+        ],
+        "back": {
+          "round": [
+            false,
+            false,
+            false
+          ],
+          "kite": [
+            false,
+            false,
+            false
+          ]
+        },
+        "weaponPart": "HeroWeaponStaff",
+        "legacy": "mystic_robe"
+      }
+    },
+    {
+      "name": "flash:robe-1",
+      "value": {
+        "before": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "8f7dfe",
+          "LeatherBody": "8f7dfe",
+          "RobeBody": "8f7dfe",
+          "RobeBodyAccent": "a89afe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "8f7dfe",
+          "CoifLeather": "8f7dfe",
+          "HelmCloth": "9f8ffe",
+          "LegsPlate": "8f7dfe",
+          "LegsLeather": "8f7dfe",
+          "LegsRobe": "8f7dfe",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "8f7dfe",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "fed166",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "8f7dfe",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "c9a4fe",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "hit": {
+          "HeroLicensedSkin": "fec3c3",
+          "HeroLicensedNeck": "c66b51",
+          "Armor": "8f5ec3",
+          "LeatherBody": "8f5ec3",
+          "RobeBody": "8f5ec3",
+          "RobeBodyAccent": "a874c3",
+          "BootsPlate": "8f5ec3",
+          "BootsLeather": "8f5ec3",
+          "BootsRobe": "8f5ec3",
+          "CapeCloth": "b62e3a",
+          "GlovesPlate": "8f5ec3",
+          "GlovesLeather": "8f5ec3",
+          "GlovesRobe": "8f5ec3",
+          "HelmMetal": "8f5ec3",
+          "CoifLeather": "8f5ec3",
+          "HelmCloth": "9f6cc3",
+          "LegsPlate": "8f5ec3",
+          "LegsLeather": "8f5ec3",
+          "LegsRobe": "8f5ec3",
+          "PendantMetal": "e89852",
+          "PendantGem": "9ab1c3",
+          "QuiverLeather": "fdc2c2",
+          "Brass": "fec3c3",
+          "Leather": "fec3c3",
+          "BowWood": "fdc2c2",
+          "ArrowMetal": "cda3ab",
+          "RingMetal": "e89852",
+          "RingGem": "fe9f4c",
+          "HeroLicensedHair": "fec3c3",
+          "ShieldPlate": "8f5ec3",
+          "ShieldTrim": "e89852",
+          "ShieldEmblem": "fe9f4c",
+          "WeaponWood": "fdc2c2",
+          "DarkLeather": "fec3c3",
+          "WeaponMetal": "8f5ec3",
+          "WeaponAccent": "e89852",
+          "WeaponGem": "c97cc3",
+          "BowString": "fdc2c2",
+          "Cloth": "fec3c3",
+          "HeroNeutralGarment": "fec3c3"
+        },
+        "after": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "8f7dfe",
+          "LeatherBody": "8f7dfe",
+          "RobeBody": "8f7dfe",
+          "RobeBodyAccent": "a89afe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "8f7dfe",
+          "CoifLeather": "8f7dfe",
+          "HelmCloth": "9f8ffe",
+          "LegsPlate": "8f7dfe",
+          "LegsLeather": "8f7dfe",
+          "LegsRobe": "8f7dfe",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "8f7dfe",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "fed166",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "8f7dfe",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "c9a4fe",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        }
+      }
+    },
+    {
+      "name": "shot:robe-Idle-1",
+      "value": {
+        "points": [
+          [
+            0,
+            -0.16497318503388422,
+            0.9086056123288276
+          ],
+          [
+            0,
+            0.005061031174852989,
+            0.9028518566825371
+          ],
+          [
+            0,
+            0.19628748437060045,
+            0.8963809809415954
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.0001656923313930747,
+            "ndc": [
+              0,
+              0.013031130886361148,
+              0.9025821579875387
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.0001231341993843671,
+            "ndc": [
+              0.00010549390991586339,
+              0.03436586233888044,
+              0.9018312698068428
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00038408404179790523,
+            "ndc": [
+              0.0004089381776042163,
+              0.05754646123164168,
+              0.9009636045023819
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00040110466034093406,
+            "ndc": [
+              -0.004952053427765278,
+              0.11998711662879662,
+              0.9002185331670592
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.0002231399885204155,
+            "ndc": [
+              0.0009416794246391203,
+              0.10079540985098157,
+              0.8993533771051196
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.0003586351558624301,
+            "ndc": [
+              0.0010227392780281044,
+              0.12352076286918173,
+              0.8985585237190291
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000020647879864554852,
+            "ndc": [
+              0.024071130123792885,
+              0.11230430493573443,
+              0.9001246809140833
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00024000056691875216,
+            "ndc": [
+              0.04074709614119909,
+              0.0527873611075629,
+              0.9021425274245513
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00030590215283154976,
+            "ndc": [
+              0.05668152846873906,
+              -0.007618922720274091,
+              0.9014214637654792
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00027590480203798506,
+            "ndc": [
+              -0.022543479705824803,
+              0.08472058231802226,
+              0.8987364401706623
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00019955948300776072,
+            "ndc": [
+              -0.02857909489089675,
+              -0.00041547485304695543,
+              0.899233386992347
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00007079297211021185,
+            "ndc": [
+              -0.017548627015725154,
+              -0.036807503994994065,
+              0.8967348187616716
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00015281287141988287,
+            "ndc": [
+              0.011394381946093912,
+              0.01957348788706816,
+              0.9028914377656894
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00031538367329631,
+            "ndc": [
+              0.018347037558395396,
+              -0.07692458969304182,
+              0.9053485338942348
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00029565317709057126,
+            "ndc": [
+              0.01639597160671,
+              -0.13902070598346802,
+              0.9083779915830481
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.0003683087561512366,
+            "ndc": [
+              -0.011462486281137154,
+              0.00644966286378988,
+              0.9022710299407777
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.00020214878077240428,
+            "ndc": [
+              -0.011380599644909017,
+              -0.09477606036569523,
+              0.9045592980269986
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0003643937288870802,
+            "ndc": [
+              -0.01582406831806208,
+              -0.15888287341297314,
+              0.9075485817906683
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416086,
+          -0.6478068786026345,
+          0,
+          0,
+          0.6478068786026345,
+          0.7618045996416086,
+          0,
+          10924,
+          291.6533069352368,
+          8362.929318138848,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11730.489197918108,
+          1512.9988803074561,
+          7645.854996600846
+        ],
+        "weather": "ash",
+        "zoom": 1,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1018,
+        "triangles": 9013406,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:robe-Idle-1",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.711634019808,
+                6.502001847854099,
+                8053.601310149223
+              ],
+              "max": [
+                10938.51142395542,
+                25.107185129974823,
+                8079.171969706979
+              ],
+              "ndcMin": [
+                -0.051733098622668776,
+                -0.2134565765770903,
+                0.9045856698386804
+              ],
+              "ndcMax": [
+                0.04276361904303104,
+                -0.041243664083571024,
+                0.9098018640101719
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegsRobe": [
+            {
+              "name": "HeroGearLegsRobe",
+              "material": "LegsRobe",
+              "tint": "8f7dfe",
+              "vertices": 2284,
+              "triangles": 1950,
+              "min": [
+                10908.560248416155,
+                15.343470759793611,
+                8054.274080423268
+              ],
+              "max": [
+                10936.42875750652,
+                41.710712762851266,
+                8076.441158338871
+              ],
+              "ndcMin": [
+                -0.04597968483978683,
+                -0.14558437688481687,
+                0.9019886333853405
+              ],
+              "ndcMax": [
+                0.03713733389775171,
+                0.02150006278253748,
+                0.9096205171664509
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 1,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 0,
+        "walkPhase": 0,
+        "stride": 0
+      }
+    },
+    {
+      "name": "shot:robe-Walk-1",
+      "value": {
+        "points": [
+          [
+            0,
+            -0.16497318503388422,
+            0.9086056123288276
+          ],
+          [
+            0,
+            0.005061031174852989,
+            0.9028518566825371
+          ],
+          [
+            0,
+            0.19628748437060045,
+            0.8963809809415954
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00020446993949008174,
+            "ndc": [
+              0.00024052949980960314,
+              0.013062304330445782,
+              0.9025923051853563
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00038289566509774886,
+            "ndc": [
+              0.0006242072900305358,
+              0.03356320102588088,
+              0.9018054707497396
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.0003650783582997974,
+            "ndc": [
+              0.001933038514228674,
+              0.053942789275280685,
+              0.9008349960262563
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00035256557748652995,
+            "ndc": [
+              0.0001034199188867327,
+              0.11388047076251002,
+              0.8996660669793288
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00025082876709348056,
+            "ndc": [
+              0.004832601770929472,
+              0.08971601453725166,
+              0.8989527938542111
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00008403097854170483,
+            "ndc": [
+              0.005934523484284776,
+              0.10994727088119235,
+              0.8980479585838735
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000158557559188921,
+            "ndc": [
+              0.02858794753764372,
+              0.0981758523834554,
+              0.8996698796000331
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00009845240856520832,
+            "ndc": [
+              0.03430534350746355,
+              0.024375243776515152,
+              0.9014170387487555
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00020986348135920707,
+            "ndc": [
+              0.048781745806693685,
+              -0.022563680227572727,
+              0.8995183153990892
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00045730487181572244,
+            "ndc": [
+              -0.019496787051729563,
+              0.07749843143175181,
+              0.8984198459507994
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.0003575523260224145,
+            "ndc": [
+              -0.03471013596093665,
+              0.01081180493050941,
+              0.900257422759627
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00022058269951230614,
+            "ndc": [
+              -0.02585540868892892,
+              -0.03550506810603657,
+              0.8980559058703975
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00023431867975887144,
+            "ndc": [
+              0.010974293852660591,
+              0.021575732359517655,
+              0.9029857789674358
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00014537005245074397,
+            "ndc": [
+              0.0008009159244485703,
+              -0.01928090319692136,
+              0.907116449906316
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.0002629552145663183,
+            "ndc": [
+              -0.020884733667521155,
+              0.016688147817078013,
+              0.9101746231223482
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.000088274370682484,
+            "ndc": [
+              -0.010574996689365103,
+              0.004484059175558121,
+              0.9021958330955323
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0003530493577272864,
+            "ndc": [
+              -0.0017464762921015461,
+              -0.10666129335171076,
+              0.9035033085120137
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.00025689446920296177,
+            "ndc": [
+              0.002178738909730212,
+              -0.19505493643117175,
+              0.905511264274071
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416086,
+          -0.6478068786026345,
+          0,
+          0,
+          0.6478068786026345,
+          0.7618045996416086,
+          0,
+          10924,
+          291.6533069352368,
+          8362.929318138848,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11740.267122612056,
+          1514.2996688149717,
+          7645.573410437807
+        ],
+        "weather": "ash",
+        "zoom": 1,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1020,
+        "triangles": 9014250,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:robe-Walk-1",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.03955363772,
+                8.050342506328198,
+                8040.4177636091135
+              ],
+              "max": [
+                10930.30310838961,
+                32.139902463046965,
+                8088.581501898345
+              ],
+              "ndcMin": [
+                -0.05368652998286776,
+                -0.2504174923297211,
+                0.903367184290767
+              ],
+              "ndcMax": [
+                0.018309441382725937,
+                0.03279208457483727,
+                0.9112090951630542
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegsRobe": [
+            {
+              "name": "HeroGearLegsRobe",
+              "material": "LegsRobe",
+              "tint": "8f7dfe",
+              "vertices": 2284,
+              "triangles": 1950,
+              "min": [
+                10907.437549867172,
+                19.15877769199867,
+                8048.226369069624
+              ],
+              "max": [
+                10929.777245838914,
+                43.04208449003018,
+                8080.580890659673
+              ],
+              "ndcMin": [
+                -0.049702492048495965,
+                -0.15332511823135583,
+                0.9018056819577532
+              ],
+              "ndcMax": [
+                0.016969976428465483,
+                0.037701715154788845,
+                0.9092213166245878
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 1,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.23,
+          "Run": 0.15333333790302278,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 176,
+        "walkPhase": 1.4451326206513049,
+        "stride": 0.6984111967612538
+      }
+    },
+    {
+      "name": "shot:robe-Run-1",
+      "value": {
+        "points": [
+          [
+            0,
+            -0.16497318503388422,
+            0.9086056123288276
+          ],
+          [
+            0,
+            0.005061031174852989,
+            0.9028518566825371
+          ],
+          [
+            0,
+            0.19628748437060045,
+            0.8963809809415954
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00012127540503570344,
+            "ndc": [
+              -0.0012611557936731068,
+              0.012899096699190319,
+              0.9025278906369776
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00023168217103375355,
+            "ndc": [
+              -0.0003662297487334464,
+              0.031437472552871534,
+              0.901667340634638
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00017165692952403333,
+            "ndc": [
+              0.001126695790621392,
+              0.04814823159631137,
+              0.9005875952033225
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00014781480967940297,
+            "ndc": [
+              -0.0013315557054918625,
+              0.10245552214361799,
+              0.8990000436536774
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00018011454722000053,
+            "ndc": [
+              0.004697910775461548,
+              0.0761480269521306,
+              0.8984972408036977
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00014718718921358231,
+            "ndc": [
+              0.005844619136573751,
+              0.09340536110871411,
+              0.8974860179501237
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.00023812619019736303,
+            "ndc": [
+              0.027555466629089795,
+              0.09115721964719072,
+              0.8992833463285586
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00026471027194929775,
+            "ndc": [
+              0.02516903700479394,
+              0.0506597190970716,
+              0.9023751670094886
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.0001561680419399636,
+            "ndc": [
+              0.040313099854554856,
+              -0.00988746807875984,
+              0.9015869824399593
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00042494136869208887,
+            "ndc": [
+              -0.018816872269508702,
+              0.05807716901199156,
+              0.8979154231926978
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00031908138953440357,
+            "ndc": [
+              -0.021662884928217642,
+              -0.02886604032113189,
+              0.898268720414837
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00008756335864745779,
+            "ndc": [
+              -0.007625398181397848,
+              -0.0479256863477641,
+              0.8954992899136401
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.0000857750310387928,
+            "ndc": [
+              0.010767648107836853,
+              0.016056096243863754,
+              0.9027315866949949
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00048683612840250134,
+            "ndc": [
+              0.020599861424316853,
+              -0.10003283073873437,
+              0.9028427293590929
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00031229140222421847,
+            "ndc": [
+              0.024896510558499195,
+              -0.1983777366095141,
+              0.9041621123036951
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.00011802098197222222,
+            "ndc": [
+              -0.013337190035136247,
+              0.009729712323960882,
+              0.9023233941680884
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0002480064758856315,
+            "ndc": [
+              -0.02505222017724899,
+              -0.019491962282119,
+              0.9066024784462339
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0004756313828693237,
+            "ndc": [
+              -0.03285700845972713,
+              0.06652874423536552,
+              0.9085354569874791
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416086,
+          -0.6478068786026345,
+          0,
+          0,
+          0.6478068786026345,
+          0.7618045996416086,
+          0,
+          10924,
+          291.6533069352368,
+          8362.929318138848,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11749.419260125593,
+          1515.5172068580061,
+          7645.309845789202
+        ],
+        "weather": "ash",
+        "zoom": 1,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1020,
+        "triangles": 9015090,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:robe-Run-1",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10903.523022145944,
+                11.08192036461767,
+                8040.044077811939
+              ],
+              "max": [
+                10940.71813223922,
+                37.71259501351134,
+                8091.668108672
+              ],
+              "ndcMin": [
+                -0.06089764522789875,
+                -0.25049571882677457,
+                0.9021729467416145
+              ],
+              "ndcMax": [
+                0.05042889972336088,
+                0.09283367470046415,
+                0.9100463022832654
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegsRobe": [
+            {
+              "name": "HeroGearLegsRobe",
+              "material": "LegsRobe",
+              "tint": "8f7dfe",
+              "vertices": 2284,
+              "triangles": 1950,
+              "min": [
+                10906.04957694374,
+                19.12463385739333,
+                8053.397945591049
+              ],
+              "max": [
+                10938.287444954607,
+                43.52325277620692,
+                8083.772130244977
+              ],
+              "ndcMin": [
+                -0.0538138776837071,
+                -0.1477529044414322,
+                0.9020704453509053
+              ],
+              "ndcMax": [
+                0.04332556911806712,
+                0.03872302727946285,
+                0.9082179325850874
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 0,
+          "Run": 1,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.67,
+          "Run": 0.4466666799783707,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 360,
+        "walkPhase": 4.209734155810323,
+        "stride": 1.4285698586598716
+      }
+    },
+    {
+      "name": "gear:mixed-1.85",
+      "value": {
+        "gear": {
+          "body": "rune_platebody",
+          "head": "",
+          "legs": "bronze_platelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "shield": "bronze_shield",
+          "weapon": "sword",
+          "cape": "",
+          "ring": "",
+          "neck": ""
+        },
+        "actual": {
+          "weapon": "sword",
+          "body": "rune_platebody",
+          "legs": "bronze_platelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "shield": "bronze_shield"
+        },
+        "vis": {
+          "Scene": true,
+          "HeroRig": true,
+          "HeroBody": true,
+          "HeroBodyMesh": true,
+          "HeroBodyMesh_1": true,
+          "HeroGearArmor": true,
+          "HeroGearArmorLeather": false,
+          "HeroGearArmorLeatherMesh": true,
+          "HeroGearArmorLeatherMesh_1": true,
+          "HeroGearArmorRobe": false,
+          "HeroGearArmorRobeMesh": true,
+          "HeroGearArmorRobeMesh_1": true,
+          "HeroGearBoots": false,
+          "HeroGearBootsLeather": false,
+          "HeroGearBootsRobe": true,
+          "HeroGearCape": false,
+          "HeroGearGloves": false,
+          "HeroGearGlovesLeather": false,
+          "HeroGearGlovesRobe": true,
+          "HeroGearHelm": false,
+          "HeroGearHelmCoif": false,
+          "HeroGearHood": false,
+          "HeroGearLegs": true,
+          "HeroGearLegsLeather": false,
+          "HeroGearLegsRobe": false,
+          "HeroGearPendant": false,
+          "HeroGearPendantMesh": true,
+          "HeroGearPendantMesh_1": true,
+          "HeroGearQuiver": false,
+          "HeroGearQuiverMesh": true,
+          "HeroGearQuiverMesh_1": true,
+          "HeroGearQuiverMesh_2": true,
+          "HeroGearQuiverMesh_3": true,
+          "HeroGearQuiverMesh_4": true,
+          "HeroGearRing": false,
+          "HeroGearRingMesh": true,
+          "HeroGearRingMesh_1": true,
+          "HeroHair": true,
+          "HeroShieldKite": false,
+          "HeroShieldKiteMesh": true,
+          "HeroShieldKiteMesh_1": true,
+          "HeroShieldKiteMesh_2": true,
+          "HeroShieldRound": false,
+          "HeroShieldRoundMesh": true,
+          "HeroShieldRoundMesh_1": true,
+          "HeroShieldRoundMesh_2": true,
+          "HeroWeaponAxe": false,
+          "HeroWeaponAxeMesh": true,
+          "HeroWeaponAxeMesh_1": true,
+          "HeroWeaponAxeMesh_2": true,
+          "HeroWeaponAxeMesh_3": true,
+          "HeroWeaponAxeMesh_4": true,
+          "HeroWeaponBowLong": false,
+          "HeroWeaponBowLongMesh": true,
+          "HeroWeaponBowLongMesh_1": true,
+          "HeroWeaponBowLongMesh_2": true,
+          "HeroWeaponBowLongMesh_3": true,
+          "HeroWeaponBowLongMesh_4": true,
+          "HeroWeaponBowLongMesh_5": true,
+          "HeroWeaponBowShort": false,
+          "HeroWeaponBowShortMesh": true,
+          "HeroWeaponBowShortMesh_1": true,
+          "HeroWeaponBowShortMesh_2": true,
+          "HeroWeaponBowShortMesh_3": true,
+          "HeroWeaponBowShortMesh_4": true,
+          "HeroWeaponBowShortMesh_5": true,
+          "HeroWeaponBowStorm": false,
+          "HeroWeaponBowStormMesh": true,
+          "HeroWeaponBowStormMesh_1": true,
+          "HeroWeaponBowStormMesh_2": true,
+          "HeroWeaponBowStormMesh_3": true,
+          "HeroWeaponBowStormMesh_4": true,
+          "HeroWeaponBowStormMesh_5": true,
+          "HeroWeaponBowStormMesh_6": true,
+          "HeroWeaponMace": false,
+          "HeroWeaponMaceMesh": true,
+          "HeroWeaponMaceMesh_1": true,
+          "HeroWeaponMaceMesh_2": true,
+          "HeroWeaponMaceMesh_3": true,
+          "HeroWeaponMaceMesh_4": true,
+          "HeroWeaponOrb": false,
+          "HeroWeaponOrbMesh": true,
+          "HeroWeaponOrbMesh_1": true,
+          "HeroWeaponOrbMesh_2": true,
+          "HeroWeaponOrbMesh_3": true,
+          "HeroWeaponScimitar": false,
+          "HeroWeaponScimitarMesh": true,
+          "HeroWeaponScimitarMesh_1": true,
+          "HeroWeaponScimitarMesh_2": true,
+          "HeroWeaponScimitarMesh_3": true,
+          "HeroWeaponScimitarMesh_4": true,
+          "HeroWeaponStaff": false,
+          "HeroWeaponStaffMesh": true,
+          "HeroWeaponStaffMesh_1": true,
+          "HeroWeaponStaffMesh_2": true,
+          "HeroWeaponStaffMesh_3": true,
+          "HeroWeaponStaffMesh_4": true,
+          "HeroWeaponSword": false,
+          "HeroWeaponSwordMesh": true,
+          "HeroWeaponSwordMesh_1": true,
+          "HeroWeaponSwordMesh_2": true,
+          "HeroWeaponSwordMesh_3": true,
+          "HeroWeaponSwordMesh_4": true,
+          "HeroWeaponTome": false,
+          "HeroWeaponTomeMesh": true,
+          "HeroWeaponTomeMesh_1": true,
+          "HeroWeaponTomeMesh_2": true,
+          "HeroWeaponTomeMesh_3": true,
+          "HeroWeaponWand": false,
+          "HeroWeaponWandMesh": true,
+          "HeroWeaponWandMesh_1": true,
+          "HeroWeaponWandMesh_2": true,
+          "HeroWeaponWandMesh_3": true,
+          "HeroWeaponWandMesh_4": true,
+          "HeroNeutralArmor": false,
+          "HeroNeutralTunicSkirt": false,
+          "HeroNeutralLegs": false,
+          "HeroNeutralLegs_1": true,
+          "HeroNeutralLegs_2": true,
+          "HeroNeutralGloves": false,
+          "HeroNeutralBoots": false
+        },
+        "tint": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "4da3fe",
+          "LeatherBody": "4da3fe",
+          "RobeBody": "4da3fe",
+          "RobeBodyAccent": "74b7fe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "4da3fe",
+          "CoifLeather": "4da3fe",
+          "HelmCloth": "66b0fe",
+          "LegsPlate": "b8773f",
+          "LegsLeather": "b8773f",
+          "LegsRobe": "b8773f",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "b8773f",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "9fb0c2",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "9fb0c2",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "e6dfd2",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "mounted": [
+          [
+            "weapons/shield_kite",
+            "HeroShieldMountL",
+            "forearm_L"
+          ],
+          [
+            "weapons/sword_long",
+            "HeroWeaponMountR",
+            "hand_R"
+          ]
+        ],
+        "back": {
+          "round": [
+            false,
+            false,
+            false
+          ],
+          "kite": [
+            false,
+            false,
+            false
+          ]
+        },
+        "weaponPart": "HeroWeaponSword",
+        "legacy": "rune_platebody"
+      }
+    },
+    {
+      "name": "flash:mixed-1.85",
+      "value": {
+        "before": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "4da3fe",
+          "LeatherBody": "4da3fe",
+          "RobeBody": "4da3fe",
+          "RobeBodyAccent": "74b7fe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "4da3fe",
+          "CoifLeather": "4da3fe",
+          "HelmCloth": "66b0fe",
+          "LegsPlate": "b8773f",
+          "LegsLeather": "b8773f",
+          "LegsRobe": "b8773f",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "b8773f",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "9fb0c2",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "9fb0c2",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "e6dfd2",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "hit": {
+          "HeroLicensedSkin": "fec3c3",
+          "HeroLicensedNeck": "c66b51",
+          "Armor": "4d7bc3",
+          "LeatherBody": "4d7bc3",
+          "RobeBody": "4d7bc3",
+          "RobeBodyAccent": "748bc3",
+          "BootsPlate": "8f5ec3",
+          "BootsLeather": "8f5ec3",
+          "BootsRobe": "8f5ec3",
+          "CapeCloth": "b62e3a",
+          "GlovesPlate": "8f5ec3",
+          "GlovesLeather": "8f5ec3",
+          "GlovesRobe": "8f5ec3",
+          "HelmMetal": "4d7bc3",
+          "CoifLeather": "4d7bc3",
+          "HelmCloth": "6686c3",
+          "LegsPlate": "b8592e",
+          "LegsLeather": "b8592e",
+          "LegsRobe": "b8592e",
+          "PendantMetal": "e89852",
+          "PendantGem": "9ab1c3",
+          "QuiverLeather": "fdc2c2",
+          "Brass": "fec3c3",
+          "Leather": "fec3c3",
+          "BowWood": "fdc2c2",
+          "ArrowMetal": "cda3ab",
+          "RingMetal": "e89852",
+          "RingGem": "fe9f4c",
+          "HeroLicensedHair": "fec3c3",
+          "ShieldPlate": "b8592e",
+          "ShieldTrim": "e89852",
+          "ShieldEmblem": "9f8694",
+          "WeaponWood": "fdc2c2",
+          "DarkLeather": "fec3c3",
+          "WeaponMetal": "9f8694",
+          "WeaponAccent": "e89852",
+          "WeaponGem": "e6aaa0",
+          "BowString": "fdc2c2",
+          "Cloth": "fec3c3",
+          "HeroNeutralGarment": "fec3c3"
+        },
+        "after": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "4da3fe",
+          "LeatherBody": "4da3fe",
+          "RobeBody": "4da3fe",
+          "RobeBodyAccent": "74b7fe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "4da3fe",
+          "CoifLeather": "4da3fe",
+          "HelmCloth": "66b0fe",
+          "LegsPlate": "b8773f",
+          "LegsLeather": "b8773f",
+          "LegsRobe": "b8773f",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "b8773f",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "9fb0c2",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "9fb0c2",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "e6dfd2",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        }
+      }
+    },
+    {
+      "name": "shot:mixed-Idle-1.85",
+      "value": {
+        "points": [
+          [
+            9.899924226660673e-15,
+            -0.1649731850338873,
+            0.8252347640792334
+          ],
+          [
+            1.1030691710916143e-14,
+            0.1660981997338393,
+            0.8045090995628402
+          ],
+          [
+            1.2453080189301324e-14,
+            0.5825517410440454,
+            0.778438358384423
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.0001656923313930747,
+            "ndc": [
+              1.1086613874997679e-14,
+              0.18247135209227963,
+              0.8034841107584021
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.0001231341993843671,
+            "ndc": [
+              0.00020733582256831837,
+              0.2268041733722853,
+              0.8006035490795352
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00038408404179790523,
+            "ndc": [
+              0.0008101917036608952,
+              0.27588458070357186,
+              0.7972250070873701
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00040110466034093406,
+            "ndc": [
+              -0.009879363118613909,
+              0.4035235679967393,
+              0.7942800998693312
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.0002231399885204155,
+            "ndc": [
+              0.0018939666672461285,
+              0.3695578312963743,
+              0.7908086785055939
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.0003586351558624301,
+            "ndc": [
+              0.002072520039299377,
+              0.4196425631703339,
+              0.7875690882651246
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000020647879864554852,
+            "ndc": [
+              0.04806414114409462,
+              0.3886819340003348,
+              0.7939062363972283
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00024000056691875216,
+            "ndc": [
+              0.079854772230022,
+              0.26178652202719815,
+              0.8018024164925571
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00030590215283154976,
+            "ndc": [
+              0.11182274880910589,
+              0.1454592719602741,
+              0.7990145855743129
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00027590480203798506,
+            "ndc": [
+              -0.04560599109160654,
+              0.3401631948898104,
+              0.7882984632379001
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00019955948300776072,
+            "ndc": [
+              -0.05754518142834731,
+              0.16637052350349904,
+              0.7903227468353979
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00007079297211021185,
+            "ndc": [
+              -0.03618771583305534,
+              0.09932232029714716,
+              0.7799481856886734
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00015281287141988287,
+            "ndc": [
+              0.022177844611572364,
+              0.1942255371947084,
+              0.804659103120465
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00031538367329631,
+            "ndc": [
+              0.03492790009132752,
+              0.0026480198313358987,
+              0.8137636269480605
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00029565317709057126,
+            "ndc": [
+              0.030392499225559852,
+              -0.11686620373623266,
+              0.8244541923335836
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.0003683087561512366,
+            "ndc": [
+              -0.02243732142482987,
+              0.17057962990567985,
+              0.8022953723411241
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.00020214878077240428,
+            "ndc": [
+              -0.02181921674171215,
+              -0.030389215333651357,
+              0.8108829978018711
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0003643937288870802,
+            "ndc": [
+              -0.02954516992368492,
+              -0.15360194420559264,
+              0.8215836314793262
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416081,
+          -0.647806878602635,
+          0,
+          0,
+          0.647806878602635,
+          0.7618045996416081,
+          0,
+          10924,
+          160.7946895812041,
+          8227.421253048025,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11757.985660838262,
+          1516.6568224662865,
+          7645.0631492781085
+        ],
+        "weather": "ash",
+        "zoom": 1.85,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1006,
+        "triangles": 8864126,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:mixed-Idle-1.85",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.711634019808,
+                6.502001847854099,
+                8053.601310149223
+              ],
+              "max": [
+                10938.51142395542,
+                25.107185129974823,
+                8079.171969706979
+              ],
+              "ndcMin": [
+                -0.09712194401396336,
+                -0.2563756129242389,
+                0.8109799114938474
+              ],
+              "ndcMax": [
+                0.07962301335815966,
+                0.06574122652877286,
+                0.8292869273500216
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegs": [
+            {
+              "name": "HeroGearLegs",
+              "material": "LegsPlate",
+              "tint": "b8773f",
+              "vertices": 2555,
+              "triangles": 2662,
+              "min": [
+                10916.28145273318,
+                19.26891698030543,
+                8063.2944719850675
+              ],
+              "max": [
+                10932.216873846679,
+                42.102020948795094,
+                8074.820724175758
+              ],
+              "ndcMin": [
+                -0.04431814532474217,
+                -0.09560001630552604,
+                0.8002123976805522
+              ],
+              "ndcMax": [
+                0.04745854887359474,
+                0.1859407372257177,
+                0.820696595118399
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 1,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 0,
+        "walkPhase": 0,
+        "stride": 0
+      }
+    },
+    {
+      "name": "shot:mixed-Walk-1.85",
+      "value": {
+        "points": [
+          [
+            9.899924226660673e-15,
+            -0.1649731850338873,
+            0.8252347640792334
+          ],
+          [
+            1.1030691710916143e-14,
+            0.1660981997338393,
+            0.8045090995628402
+          ],
+          [
+            1.2453080189301324e-14,
+            0.5825517410440454,
+            0.778438358384423
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00020446993949008174,
+            "ndc": [
+              0.00046944315565953767,
+              0.1824999607164901,
+              0.8035227666545276
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00038289566509774886,
+            "ndc": [
+              0.0012270971800591491,
+              0.22531934016062105,
+              0.8005038707134223
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.0003650783582997974,
+            "ndc": [
+              0.003834328489588918,
+              0.2692632520255035,
+              0.7967195916112575
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00035256557748652995,
+            "ndc": [
+              0.00020739385568924719,
+              0.3942279385787732,
+              0.7920698517848763
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00025082876709348056,
+            "ndc": [
+              0.009756463685600136,
+              0.3492148330384987,
+              0.7891821058747568
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00008403097854170483,
+            "ndc": [
+              0.012084526080492613,
+              0.3948499293848324,
+              0.785462261976956
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000158557559188921,
+            "ndc": [
+              0.05732698681453043,
+              0.3627156733010076,
+              0.792085183524447
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00009845240856520832,
+            "ndc": [
+              0.06768121454372447,
+              0.20859344697035093,
+              0.7989973625308121
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00020986348135920707,
+            "ndc": [
+              0.09796077946011997,
+              0.12100563476144734,
+              0.7914748493806519
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00045730487181572244,
+            "ndc": [
+              -0.03956115290947435,
+              0.3270287366035752,
+              0.7869988628916265
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.0003575523260224145,
+            "ndc": [
+              -0.06922167939947753,
+              0.1855910487752762,
+              0.7944348257048901
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00022058269951230614,
+            "ndc": [
+              -0.05264562134358731,
+              0.09864397692460174,
+              0.785495213348065
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00023431867975887144,
+            "ndc": [
+              0.021341834294564172,
+              0.1978106201284875,
+              0.8050161992359393
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00014537005245074397,
+            "ndc": [
+              0.0015010660608088268,
+              0.10808136777244642,
+              0.8200714722268116
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.0002629552145663183,
+            "ndc": [
+              -0.03811845296458317,
+              0.1665919228579836,
+              0.8305326668635771
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.000088274370682484,
+            "ndc": [
+              -0.0207143817875154,
+              0.16696091918636224,
+              0.8020070465197884
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0003530493577272864,
+            "ndc": [
+              -0.0033804549483786223,
+              -0.05210550759764805,
+              0.8069642611884015
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.00025689446920296177,
+            "ndc": [
+              0.004141731342838622,
+              -0.22215788580408544,
+              0.8143525409759869
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416081,
+          -0.647806878602635,
+          0,
+          0,
+          0.647806878602635,
+          0.7618045996416081,
+          0,
+          10924,
+          160.7946895812041,
+          8227.421253048025,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11766.003811905319,
+          1517.7235026756368,
+          7644.8322413437245
+        ],
+        "weather": "ash",
+        "zoom": 1.85,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1006,
+        "triangles": 8864546,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:mixed-Walk-1.85",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.03955363772,
+                8.050342506328198,
+                8040.4177636091135
+              ],
+              "max": [
+                10930.30310838961,
+                32.139902463046965,
+                8088.581501898345
+              ],
+              "ndcMin": [
+                -0.10069443614754271,
+                -0.32908963751677345,
+                0.8064536425317106
+              ],
+              "ndcMax": [
+                0.03355243501547802,
+                0.20178927110472414,
+                0.8339485825649723
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegs": [
+            {
+              "name": "HeroGearLegs",
+              "material": "LegsPlate",
+              "tint": "b8773f",
+              "vertices": 2555,
+              "triangles": 2662,
+              "min": [
+                10917.812542540894,
+                20.809721570390195,
+                8050.835986481316
+              ],
+              "max": [
+                10928.948240631487,
+                42.595094426800436,
+                8079.824550433811
+              ],
+              "ndcMin": [
+                -0.03423828684544442,
+                -0.13084729494588584,
+                0.7996081904954778
+              ],
+              "ndcMax": [
+                0.029686310745030697,
+                0.2024426447929133,
+                0.8251641443874567
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 1,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.23,
+          "Run": 0.15333333790302278,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 176,
+        "walkPhase": 1.4451326206513049,
+        "stride": 0.6984111967612538
+      }
+    },
+    {
+      "name": "shot:mixed-Run-1.85",
+      "value": {
+        "points": [
+          [
+            9.899924226660673e-15,
+            -0.1649731850338873,
+            0.8252347640792334
+          ],
+          [
+            1.1030691710916143e-14,
+            0.1660981997338393,
+            0.8045090995628402
+          ],
+          [
+            1.2453080189301324e-14,
+            0.5825517410440454,
+            0.778438358384423
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00012127540503570344,
+            "ndc": [
+              -0.0024628572444965317,
+              0.1823859912559167,
+              0.8032772566865384
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00023168217103375355,
+            "ndc": [
+              -0.0007208692811481401,
+              0.22163224512646884,
+              0.7999693784843804
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00017165692952403333,
+            "ndc": [
+              0.0022400359488901796,
+              0.2587433484807113,
+              0.7957439321383343
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00014781480967940297,
+            "ndc": [
+              -0.0026870561495944928,
+              0.37469327370967714,
+              0.7893746050154675
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00018011454722000053,
+            "ndc": [
+              0.009525576851621016,
+              0.32392895574809516,
+              0.7873172859368565
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00014718718921358231,
+            "ndc": [
+              0.011965591730582639,
+              0.3640009230879091,
+              0.7831195862795102
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.00023812619019736303,
+            "ndc": [
+              0.05545793067098575,
+              0.3505129947768423,
+              0.7905252039501367
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00026471027194929775,
+            "ndc": [
+              0.049220302444229,
+              0.2567162405976583,
+              0.8026940071402615
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.0001561680419399636,
+            "ndc": [
+              0.07940923298669865,
+              0.1405165410112172,
+              0.7996578068744757
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00042494136869208887,
+            "ndc": [
+              -0.03836547722578307,
+              0.2898012937310692,
+              0.7849120008888535
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00031908138953440357,
+            "ndc": [
+              -0.0440196395673862,
+              0.11160066340117464,
+              0.786375739671991
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00008756335864745779,
+            "ndc": [
+              -0.015914574937834932,
+              0.07931060773539624,
+              0.7746307354426536
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.0000857750310387928,
+            "ndc": [
+              0.02098856974849318,
+              0.18789363031553274,
+              0.8040526376159692
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00048683612840250134,
+            "ndc": [
+              0.04011305847433701,
+              -0.038518148491272663,
+              0.8044744936555376
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00031229140222421847,
+            "ndc": [
+              0.04790319152167999,
+              -0.22924663524543148,
+              0.8094178089430478
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.00011802098197222222,
+            "ndc": [
+              -0.026094443687977028,
+              0.17683606453238324,
+              0.8024959167614313
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0002480064758856315,
+            "ndc": [
+              -0.04716536773466819,
+              0.10892171613774862,
+              0.8182579249319298
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0004756313828693237,
+            "ndc": [
+              -0.060822444061127426,
+              0.2635659243705131,
+              0.8249945113562727
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416081,
+          -0.647806878602635,
+          0,
+          0,
+          0.647806878602635,
+          0.7618045996416081,
+          0,
+          10924,
+          160.7946895812041,
+          8227.421253048025,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11773.508801304086,
+          1518.721915351589,
+          7644.616111517141
+        ],
+        "weather": "ash",
+        "zoom": 1.85,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1006,
+        "triangles": 8864966,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:mixed-Run-1.85",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10903.523022145944,
+                11.08192036461767,
+                8040.044077811939
+              ],
+              "max": [
+                10940.71813223922,
+                37.71259501351134,
+                8091.668108672
+              ],
+              "ndcMin": [
+                -0.11371340407568212,
+                -0.3308474429341327,
+                0.8019192148187023
+              ],
+              "ndcMax": [
+                0.09534594665025936,
+                0.3099733322260069,
+                0.8301047232226351
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegs": [
+            {
+              "name": "HeroGearLegs",
+              "material": "LegsPlate",
+              "tint": "b8773f",
+              "vertices": 2555,
+              "triangles": 2662,
+              "min": [
+                10912.063723670153,
+                22.479468682221253,
+                8053.066843753293
+              ],
+              "max": [
+                10933.65387743344,
+                43.804875326337104,
+                8082.097061055153
+              ],
+              "ndcMin": [
+                -0.06702821335537579,
+                -0.12959058658907618,
+                0.7999479672053477
+              ],
+              "ndcMax": [
+                0.05763724311770962,
+                0.20179745903522525,
+                0.8219603791702172
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 0,
+          "Run": 1,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.67,
+          "Run": 0.4466666799783707,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 360,
+        "walkPhase": 4.209734155810323,
+        "stride": 1.4285698586598716
+      }
+    },
+    {
+      "name": "gear:robe-1.85",
+      "value": {
+        "gear": {
+          "body": "mystic_robe",
+          "head": "mystic_hood",
+          "legs": "mystic_robelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "shield": "",
+          "weapon": "staff",
+          "cape": "",
+          "ring": "",
+          "neck": ""
+        },
+        "actual": {
+          "weapon": "staff",
+          "body": "mystic_robe",
+          "legs": "mystic_robelegs",
+          "boots": "mystic_boots",
+          "gloves": "mystic_gloves",
+          "head": "mystic_hood"
+        },
+        "vis": {
+          "Scene": true,
+          "HeroRig": true,
+          "HeroBody": true,
+          "HeroBodyMesh": true,
+          "HeroBodyMesh_1": true,
+          "HeroGearArmor": false,
+          "HeroGearArmorLeather": false,
+          "HeroGearArmorLeatherMesh": true,
+          "HeroGearArmorLeatherMesh_1": true,
+          "HeroGearArmorRobe": true,
+          "HeroGearArmorRobeMesh": true,
+          "HeroGearArmorRobeMesh_1": true,
+          "HeroGearBoots": false,
+          "HeroGearBootsLeather": false,
+          "HeroGearBootsRobe": true,
+          "HeroGearCape": false,
+          "HeroGearGloves": false,
+          "HeroGearGlovesLeather": false,
+          "HeroGearGlovesRobe": true,
+          "HeroGearHelm": false,
+          "HeroGearHelmCoif": false,
+          "HeroGearHood": true,
+          "HeroGearLegs": false,
+          "HeroGearLegsLeather": false,
+          "HeroGearLegsRobe": true,
+          "HeroGearPendant": false,
+          "HeroGearPendantMesh": true,
+          "HeroGearPendantMesh_1": true,
+          "HeroGearQuiver": false,
+          "HeroGearQuiverMesh": true,
+          "HeroGearQuiverMesh_1": true,
+          "HeroGearQuiverMesh_2": true,
+          "HeroGearQuiverMesh_3": true,
+          "HeroGearQuiverMesh_4": true,
+          "HeroGearRing": false,
+          "HeroGearRingMesh": true,
+          "HeroGearRingMesh_1": true,
+          "HeroHair": false,
+          "HeroShieldKite": false,
+          "HeroShieldKiteMesh": true,
+          "HeroShieldKiteMesh_1": true,
+          "HeroShieldKiteMesh_2": true,
+          "HeroShieldRound": false,
+          "HeroShieldRoundMesh": true,
+          "HeroShieldRoundMesh_1": true,
+          "HeroShieldRoundMesh_2": true,
+          "HeroWeaponAxe": false,
+          "HeroWeaponAxeMesh": true,
+          "HeroWeaponAxeMesh_1": true,
+          "HeroWeaponAxeMesh_2": true,
+          "HeroWeaponAxeMesh_3": true,
+          "HeroWeaponAxeMesh_4": true,
+          "HeroWeaponBowLong": false,
+          "HeroWeaponBowLongMesh": true,
+          "HeroWeaponBowLongMesh_1": true,
+          "HeroWeaponBowLongMesh_2": true,
+          "HeroWeaponBowLongMesh_3": true,
+          "HeroWeaponBowLongMesh_4": true,
+          "HeroWeaponBowLongMesh_5": true,
+          "HeroWeaponBowShort": false,
+          "HeroWeaponBowShortMesh": true,
+          "HeroWeaponBowShortMesh_1": true,
+          "HeroWeaponBowShortMesh_2": true,
+          "HeroWeaponBowShortMesh_3": true,
+          "HeroWeaponBowShortMesh_4": true,
+          "HeroWeaponBowShortMesh_5": true,
+          "HeroWeaponBowStorm": false,
+          "HeroWeaponBowStormMesh": true,
+          "HeroWeaponBowStormMesh_1": true,
+          "HeroWeaponBowStormMesh_2": true,
+          "HeroWeaponBowStormMesh_3": true,
+          "HeroWeaponBowStormMesh_4": true,
+          "HeroWeaponBowStormMesh_5": true,
+          "HeroWeaponBowStormMesh_6": true,
+          "HeroWeaponMace": false,
+          "HeroWeaponMaceMesh": true,
+          "HeroWeaponMaceMesh_1": true,
+          "HeroWeaponMaceMesh_2": true,
+          "HeroWeaponMaceMesh_3": true,
+          "HeroWeaponMaceMesh_4": true,
+          "HeroWeaponOrb": false,
+          "HeroWeaponOrbMesh": true,
+          "HeroWeaponOrbMesh_1": true,
+          "HeroWeaponOrbMesh_2": true,
+          "HeroWeaponOrbMesh_3": true,
+          "HeroWeaponScimitar": false,
+          "HeroWeaponScimitarMesh": true,
+          "HeroWeaponScimitarMesh_1": true,
+          "HeroWeaponScimitarMesh_2": true,
+          "HeroWeaponScimitarMesh_3": true,
+          "HeroWeaponScimitarMesh_4": true,
+          "HeroWeaponStaff": false,
+          "HeroWeaponStaffMesh": true,
+          "HeroWeaponStaffMesh_1": true,
+          "HeroWeaponStaffMesh_2": true,
+          "HeroWeaponStaffMesh_3": true,
+          "HeroWeaponStaffMesh_4": true,
+          "HeroWeaponSword": false,
+          "HeroWeaponSwordMesh": true,
+          "HeroWeaponSwordMesh_1": true,
+          "HeroWeaponSwordMesh_2": true,
+          "HeroWeaponSwordMesh_3": true,
+          "HeroWeaponSwordMesh_4": true,
+          "HeroWeaponTome": false,
+          "HeroWeaponTomeMesh": true,
+          "HeroWeaponTomeMesh_1": true,
+          "HeroWeaponTomeMesh_2": true,
+          "HeroWeaponTomeMesh_3": true,
+          "HeroWeaponWand": false,
+          "HeroWeaponWandMesh": true,
+          "HeroWeaponWandMesh_1": true,
+          "HeroWeaponWandMesh_2": true,
+          "HeroWeaponWandMesh_3": true,
+          "HeroWeaponWandMesh_4": true,
+          "HeroNeutralArmor": false,
+          "HeroNeutralTunicSkirt": false,
+          "HeroNeutralLegs": false,
+          "HeroNeutralLegs_1": true,
+          "HeroNeutralLegs_2": true,
+          "HeroNeutralGloves": false,
+          "HeroNeutralBoots": false
+        },
+        "tint": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "8f7dfe",
+          "LeatherBody": "8f7dfe",
+          "RobeBody": "8f7dfe",
+          "RobeBodyAccent": "a89afe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "8f7dfe",
+          "CoifLeather": "8f7dfe",
+          "HelmCloth": "9f8ffe",
+          "LegsPlate": "8f7dfe",
+          "LegsLeather": "8f7dfe",
+          "LegsRobe": "8f7dfe",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "8f7dfe",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "fed166",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "8f7dfe",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "c9a4fe",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "mounted": [
+          [
+            "weapons/staff_arcane",
+            "HeroWeaponMountR",
+            "hand_R"
+          ]
+        ],
+        "back": {
+          "round": [
+            false,
+            false,
+            false
+          ],
+          "kite": [
+            false,
+            false,
+            false
+          ]
+        },
+        "weaponPart": "HeroWeaponStaff",
+        "legacy": "mystic_robe"
+      }
+    },
+    {
+      "name": "flash:robe-1.85",
+      "value": {
+        "before": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "8f7dfe",
+          "LeatherBody": "8f7dfe",
+          "RobeBody": "8f7dfe",
+          "RobeBodyAccent": "a89afe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "8f7dfe",
+          "CoifLeather": "8f7dfe",
+          "HelmCloth": "9f8ffe",
+          "LegsPlate": "8f7dfe",
+          "LegsLeather": "8f7dfe",
+          "LegsRobe": "8f7dfe",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "8f7dfe",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "fed166",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "8f7dfe",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "c9a4fe",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        },
+        "hit": {
+          "HeroLicensedSkin": "fec3c3",
+          "HeroLicensedNeck": "c66b51",
+          "Armor": "8f5ec3",
+          "LeatherBody": "8f5ec3",
+          "RobeBody": "8f5ec3",
+          "RobeBodyAccent": "a874c3",
+          "BootsPlate": "8f5ec3",
+          "BootsLeather": "8f5ec3",
+          "BootsRobe": "8f5ec3",
+          "CapeCloth": "b62e3a",
+          "GlovesPlate": "8f5ec3",
+          "GlovesLeather": "8f5ec3",
+          "GlovesRobe": "8f5ec3",
+          "HelmMetal": "8f5ec3",
+          "CoifLeather": "8f5ec3",
+          "HelmCloth": "9f6cc3",
+          "LegsPlate": "8f5ec3",
+          "LegsLeather": "8f5ec3",
+          "LegsRobe": "8f5ec3",
+          "PendantMetal": "e89852",
+          "PendantGem": "9ab1c3",
+          "QuiverLeather": "fdc2c2",
+          "Brass": "fec3c3",
+          "Leather": "fec3c3",
+          "BowWood": "fdc2c2",
+          "ArrowMetal": "cda3ab",
+          "RingMetal": "e89852",
+          "RingGem": "fe9f4c",
+          "HeroLicensedHair": "fec3c3",
+          "ShieldPlate": "8f5ec3",
+          "ShieldTrim": "e89852",
+          "ShieldEmblem": "fe9f4c",
+          "WeaponWood": "fdc2c2",
+          "DarkLeather": "fec3c3",
+          "WeaponMetal": "8f5ec3",
+          "WeaponAccent": "e89852",
+          "WeaponGem": "c97cc3",
+          "BowString": "fdc2c2",
+          "Cloth": "fec3c3",
+          "HeroNeutralGarment": "fec3c3"
+        },
+        "after": {
+          "HeroLicensedSkin": "fefefe",
+          "HeroLicensedNeck": "c68d6c",
+          "Armor": "8f7dfe",
+          "LeatherBody": "8f7dfe",
+          "RobeBody": "8f7dfe",
+          "RobeBodyAccent": "a89afe",
+          "BootsPlate": "8f7dfe",
+          "BootsLeather": "8f7dfe",
+          "BootsRobe": "8f7dfe",
+          "CapeCloth": "b63f4f",
+          "GlovesPlate": "8f7dfe",
+          "GlovesLeather": "8f7dfe",
+          "GlovesRobe": "8f7dfe",
+          "HelmMetal": "8f7dfe",
+          "CoifLeather": "8f7dfe",
+          "HelmCloth": "9f8ffe",
+          "LegsPlate": "8f7dfe",
+          "LegsLeather": "8f7dfe",
+          "LegsRobe": "8f7dfe",
+          "PendantMetal": "e8c86e",
+          "PendantGem": "9ae8fe",
+          "QuiverLeather": "fdfdfd",
+          "Brass": "fefefe",
+          "Leather": "fefefe",
+          "BowWood": "fdfdfd",
+          "ArrowMetal": "cdd6e0",
+          "RingMetal": "e8c86e",
+          "RingGem": "fed166",
+          "HeroLicensedHair": "fefefe",
+          "ShieldPlate": "8f7dfe",
+          "ShieldTrim": "e8c86e",
+          "ShieldEmblem": "fed166",
+          "WeaponWood": "fdfdfd",
+          "DarkLeather": "fefefe",
+          "WeaponMetal": "8f7dfe",
+          "WeaponAccent": "e8c86e",
+          "WeaponGem": "c9a4fe",
+          "BowString": "fdfdfd",
+          "Cloth": "fefefe",
+          "HeroNeutralGarment": "fefefe"
+        }
+      }
+    },
+    {
+      "name": "shot:robe-Idle-1.85",
+      "value": {
+        "points": [
+          [
+            9.899924226660673e-15,
+            -0.1649731850338873,
+            0.8252347640792334
+          ],
+          [
+            1.1030691710916143e-14,
+            0.1660981997338393,
+            0.8045090995628402
+          ],
+          [
+            1.2453080189301324e-14,
+            0.5825517410440454,
+            0.778438358384423
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.0001656923313930747,
+            "ndc": [
+              1.1086613874997679e-14,
+              0.18247135209227963,
+              0.8034841107584021
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.0001231341993843671,
+            "ndc": [
+              0.00020733582256831837,
+              0.2268041733722853,
+              0.8006035490795352
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00038408404179790523,
+            "ndc": [
+              0.0008101917036608952,
+              0.27588458070357186,
+              0.7972250070873701
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00040110466034093406,
+            "ndc": [
+              -0.009879363118613909,
+              0.4035235679967393,
+              0.7942800998693312
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.0002231399885204155,
+            "ndc": [
+              0.0018939666672461285,
+              0.3695578312963743,
+              0.7908086785055939
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.0003586351558624301,
+            "ndc": [
+              0.002072520039299377,
+              0.4196425631703339,
+              0.7875690882651246
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000020647879864554852,
+            "ndc": [
+              0.04806414114409462,
+              0.3886819340003348,
+              0.7939062363972283
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00024000056691875216,
+            "ndc": [
+              0.079854772230022,
+              0.26178652202719815,
+              0.8018024164925571
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00030590215283154976,
+            "ndc": [
+              0.11182274880910589,
+              0.1454592719602741,
+              0.7990145855743129
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00027590480203798506,
+            "ndc": [
+              -0.04560599109160654,
+              0.3401631948898104,
+              0.7882984632379001
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00019955948300776072,
+            "ndc": [
+              -0.05754518142834731,
+              0.16637052350349904,
+              0.7903227468353979
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00007079297211021185,
+            "ndc": [
+              -0.03618771583305534,
+              0.09932232029714716,
+              0.7799481856886734
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00015281287141988287,
+            "ndc": [
+              0.022177844611572364,
+              0.1942255371947084,
+              0.804659103120465
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00031538367329631,
+            "ndc": [
+              0.03492790009132752,
+              0.0026480198313358987,
+              0.8137636269480605
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00029565317709057126,
+            "ndc": [
+              0.030392499225559852,
+              -0.11686620373623266,
+              0.8244541923335836
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.0003683087561512366,
+            "ndc": [
+              -0.02243732142482987,
+              0.17057962990567985,
+              0.8022953723411241
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.00020214878077240428,
+            "ndc": [
+              -0.02181921674171215,
+              -0.030389215333651357,
+              0.8108829978018711
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0003643937288870802,
+            "ndc": [
+              -0.02954516992368492,
+              -0.15360194420559264,
+              0.8215836314793262
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416081,
+          -0.647806878602635,
+          0,
+          0,
+          0.647806878602635,
+          0.7618045996416081,
+          0,
+          10924,
+          160.7946895812041,
+          8227.421253048025,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11780.533471381332,
+          1519.6564296162799,
+          7644.413813999459
+        ],
+        "weather": "ash",
+        "zoom": 1.85,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1002,
+        "triangles": 8839202,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:robe-Idle-1.85",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.711634019808,
+                6.502001847854099,
+                8053.601310149223
+              ],
+              "max": [
+                10938.51142395542,
+                25.107185129974823,
+                8079.171969706979
+              ],
+              "ndcMin": [
+                -0.09712194401396336,
+                -0.2563756129242389,
+                0.8109799114938474
+              ],
+              "ndcMax": [
+                0.07962301335815966,
+                0.06574122652877286,
+                0.8292869273500216
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegsRobe": [
+            {
+              "name": "HeroGearLegsRobe",
+              "material": "LegsRobe",
+              "tint": "8f7dfe",
+              "vertices": 2284,
+              "triangles": 1950,
+              "min": [
+                10908.560248416155,
+                15.343470759793611,
+                8054.274080423268
+              ],
+              "max": [
+                10936.42875750652,
+                41.710712762851266,
+                8076.441158338871
+              ],
+              "ndcMin": [
+                -0.08636501557914368,
+                -0.12818424092723804,
+                0.8012105221044926
+              ],
+              "ndcMax": [
+                0.06979935055048467,
+                0.1947289491865897,
+                0.8286779917841628
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 1,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 0,
+        "walkPhase": 0,
+        "stride": 0
+      }
+    },
+    {
+      "name": "shot:robe-Walk-1.85",
+      "value": {
+        "points": [
+          [
+            9.899924226660673e-15,
+            -0.1649731850338873,
+            0.8252347640792334
+          ],
+          [
+            1.1030691710916143e-14,
+            0.1660981997338393,
+            0.8045090995628402
+          ],
+          [
+            1.2453080189301324e-14,
+            0.5825517410440454,
+            0.778438358384423
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00020446993949008174,
+            "ndc": [
+              0.00046944315565953767,
+              0.1824999607164901,
+              0.8035227666545276
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00038289566509774886,
+            "ndc": [
+              0.0012270971800591491,
+              0.22531934016062105,
+              0.8005038707134223
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.0003650783582997974,
+            "ndc": [
+              0.003834328489588918,
+              0.2692632520255035,
+              0.7967195916112575
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00035256557748652995,
+            "ndc": [
+              0.00020739385568924719,
+              0.3942279385787732,
+              0.7920698517848763
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00025082876709348056,
+            "ndc": [
+              0.009756463685600136,
+              0.3492148330384987,
+              0.7891821058747568
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00008403097854170483,
+            "ndc": [
+              0.012084526080492613,
+              0.3948499293848324,
+              0.785462261976956
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.000158557559188921,
+            "ndc": [
+              0.05732698681453043,
+              0.3627156733010076,
+              0.792085183524447
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00009845240856520832,
+            "ndc": [
+              0.06768121454372447,
+              0.20859344697035093,
+              0.7989973625308121
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.00020986348135920707,
+            "ndc": [
+              0.09796077946011997,
+              0.12100563476144734,
+              0.7914748493806519
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00045730487181572244,
+            "ndc": [
+              -0.03956115290947435,
+              0.3270287366035752,
+              0.7869988628916265
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.0003575523260224145,
+            "ndc": [
+              -0.06922167939947753,
+              0.1855910487752762,
+              0.7944348257048901
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00022058269951230614,
+            "ndc": [
+              -0.05264562134358731,
+              0.09864397692460174,
+              0.785495213348065
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.00023431867975887144,
+            "ndc": [
+              0.021341834294564172,
+              0.1978106201284875,
+              0.8050161992359393
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00014537005245074397,
+            "ndc": [
+              0.0015010660608088268,
+              0.10808136777244642,
+              0.8200714722268116
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.0002629552145663183,
+            "ndc": [
+              -0.03811845296458317,
+              0.1665919228579836,
+              0.8305326668635771
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.000088274370682484,
+            "ndc": [
+              -0.0207143817875154,
+              0.16696091918636224,
+              0.8020070465197884
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0003530493577272864,
+            "ndc": [
+              -0.0033804549483786223,
+              -0.05210550759764805,
+              0.8069642611884015
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.00025689446920296177,
+            "ndc": [
+              0.004141731342838622,
+              -0.22215788580408544,
+              0.8143525409759869
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416081,
+          -0.647806878602635,
+          0,
+          0,
+          0.647806878602635,
+          0.7618045996416081,
+          0,
+          10924,
+          160.7946895812041,
+          8227.421253048025,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11787.108562573634,
+          1520.5311349680308,
+          7644.224463522909
+        ],
+        "weather": "ash",
+        "zoom": 1.85,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1002,
+        "triangles": 8839202,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:robe-Walk-1.85",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10906.03955363772,
+                8.050342506328198,
+                8040.4177636091135
+              ],
+              "max": [
+                10930.30310838961,
+                32.139902463046965,
+                8088.581501898345
+              ],
+              "ndcMin": [
+                -0.10069443614754271,
+                -0.32908963751677345,
+                0.8064536425317106
+              ],
+              "ndcMax": [
+                0.03355243501547802,
+                0.20178927110472414,
+                0.8339485825649723
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegsRobe": [
+            {
+              "name": "HeroGearLegsRobe",
+              "material": "LegsRobe",
+              "tint": "8f7dfe",
+              "vertices": 2284,
+              "triangles": 1950,
+              "min": [
+                10907.437549867172,
+                19.15877769199867,
+                8048.226369069624
+              ],
+              "max": [
+                10929.777245838914,
+                43.04208449003018,
+                8080.580890659673
+              ],
+              "ndcMin": [
+                -0.09354423905914418,
+                -0.14266423623814314,
+                0.80050468693823
+              ],
+              "ndcMax": [
+                0.03135339926726035,
+                0.2257201486586721,
+                0.8273308279498719
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 1,
+          "Run": 0,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.23,
+          "Run": 0.15333333790302278,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 176,
+        "walkPhase": 1.4451326206513049,
+        "stride": 0.6984111967612538
+      }
+    },
+    {
+      "name": "shot:robe-Run-1.85",
+      "value": {
+        "points": [
+          [
+            9.899924226660673e-15,
+            -0.1649731850338873,
+            0.8252347640792334
+          ],
+          [
+            1.1030691710916143e-14,
+            0.1660981997338393,
+            0.8045090995628402
+          ],
+          [
+            1.2453080189301324e-14,
+            0.5825517410440454,
+            0.778438358384423
+          ]
+        ],
+        "palette": [
+          {
+            "bone": "hips",
+            "err": 0.00012127540503570344,
+            "ndc": [
+              -0.0024628572444965317,
+              0.1823859912559167,
+              0.8032772566865384
+            ]
+          },
+          {
+            "bone": "spine",
+            "err": 0.00023168217103375355,
+            "ndc": [
+              -0.0007208692811481401,
+              0.22163224512646884,
+              0.7999693784843804
+            ]
+          },
+          {
+            "bone": "chest",
+            "err": 0.00017165692952403333,
+            "ndc": [
+              0.0022400359488901796,
+              0.2587433484807113,
+              0.7957439321383343
+            ]
+          },
+          {
+            "bone": "cape",
+            "err": 0.00014781480967940297,
+            "ndc": [
+              -0.0026870561495944928,
+              0.37469327370967714,
+              0.7893746050154675
+            ]
+          },
+          {
+            "bone": "neck",
+            "err": 0.00018011454722000053,
+            "ndc": [
+              0.009525576851621016,
+              0.32392895574809516,
+              0.7873172859368565
+            ]
+          },
+          {
+            "bone": "head",
+            "err": 0.00014718718921358231,
+            "ndc": [
+              0.011965591730582639,
+              0.3640009230879091,
+              0.7831195862795102
+            ]
+          },
+          {
+            "bone": "upperarm_L",
+            "err": 0.00023812619019736303,
+            "ndc": [
+              0.05545793067098575,
+              0.3505129947768423,
+              0.7905252039501367
+            ]
+          },
+          {
+            "bone": "forearm_L",
+            "err": 0.00026471027194929775,
+            "ndc": [
+              0.049220302444229,
+              0.2567162405976583,
+              0.8026940071402615
+            ]
+          },
+          {
+            "bone": "hand_L",
+            "err": 0.0001561680419399636,
+            "ndc": [
+              0.07940923298669865,
+              0.1405165410112172,
+              0.7996578068744757
+            ]
+          },
+          {
+            "bone": "upperarm_R",
+            "err": 0.00042494136869208887,
+            "ndc": [
+              -0.03836547722578307,
+              0.2898012937310692,
+              0.7849120008888535
+            ]
+          },
+          {
+            "bone": "forearm_R",
+            "err": 0.00031908138953440357,
+            "ndc": [
+              -0.0440196395673862,
+              0.11160066340117464,
+              0.786375739671991
+            ]
+          },
+          {
+            "bone": "hand_R",
+            "err": 0.00008756335864745779,
+            "ndc": [
+              -0.015914574937834932,
+              0.07931060773539624,
+              0.7746307354426536
+            ]
+          },
+          {
+            "bone": "thigh_L",
+            "err": 0.0000857750310387928,
+            "ndc": [
+              0.02098856974849318,
+              0.18789363031553274,
+              0.8040526376159692
+            ]
+          },
+          {
+            "bone": "shin_L",
+            "err": 0.00048683612840250134,
+            "ndc": [
+              0.04011305847433701,
+              -0.038518148491272663,
+              0.8044744936555376
+            ]
+          },
+          {
+            "bone": "foot_L",
+            "err": 0.00031229140222421847,
+            "ndc": [
+              0.04790319152167999,
+              -0.22924663524543148,
+              0.8094178089430478
+            ]
+          },
+          {
+            "bone": "thigh_R",
+            "err": 0.00011802098197222222,
+            "ndc": [
+              -0.026094443687977028,
+              0.17683606453238324,
+              0.8024959167614313
+            ]
+          },
+          {
+            "bone": "shin_R",
+            "err": 0.0002480064758856315,
+            "ndc": [
+              -0.04716536773466819,
+              0.10892171613774862,
+              0.8182579249319298
+            ]
+          },
+          {
+            "bone": "foot_R",
+            "err": 0.0004756313828693237,
+            "ndc": [
+              -0.060822444061127426,
+              0.2635659243705131,
+              0.8249945113562727
+            ]
+          }
+        ],
+        "view": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.7618045996416081,
+          -0.647806878602635,
+          0,
+          0,
+          0.647806878602635,
+          0.7618045996416081,
+          0,
+          10924,
+          160.7946895812041,
+          8227.421253048025,
+          1
+        ],
+        "projection": [
+          1.203773382974624,
+          0,
+          0,
+          0,
+          0,
+          2.6050890646938014,
+          0,
+          0,
+          0,
+          0,
+          -1.0066889632107023,
+          -1,
+          0,
+          0,
+          -40.13377926421405,
+          0
+        ],
+        "sun": [
+          11793.262847929627,
+          1521.3498591772695,
+          7644.047231476858
+        ],
+        "weather": "ash",
+        "zoom": 1.85,
+        "world": [
+          10924,
+          6.843375047047933,
+          8068
+        ],
+        "faded": 0,
+        "cue": false,
+        "modelVisible": true,
+        "drawCalls": 1002,
+        "triangles": 8839202,
+        "textures": 227
+      }
+    },
+    {
+      "name": "mesh:robe-Run-1.85",
+      "value": {
+        "parts": {
+          "HeroGearBootsRobe": [
+            {
+              "name": "HeroGearBootsRobe",
+              "material": "BootsRobe",
+              "tint": "8f7dfe",
+              "vertices": 4345,
+              "triangles": 4457,
+              "min": [
+                10903.523022145944,
+                11.08192036461767,
+                8040.044077811939
+              ],
+              "max": [
+                10940.71813223922,
+                37.71259501351134,
+                8091.668108672
+              ],
+              "ndcMin": [
+                -0.11371340407568212,
+                -0.3308474429341327,
+                0.8019192148187023
+              ],
+              "ndcMax": [
+                0.09534594665025936,
+                0.3099733322260069,
+                0.8301047232226351
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ],
+          "HeroGearLegsRobe": [
+            {
+              "name": "HeroGearLegsRobe",
+              "material": "LegsRobe",
+              "tint": "8f7dfe",
+              "vertices": 2284,
+              "triangles": 1950,
+              "min": [
+                10906.04957694374,
+                19.12463385739333,
+                8053.397945591049
+              ],
+              "max": [
+                10938.287444954607,
+                43.52325277620692,
+                8083.772130244977
+              ],
+              "ndcMin": [
+                -0.10119305807180921,
+                -0.13131994934370408,
+                0.8015253888049353
+              ],
+              "ndcMax": [
+                0.08230460028345643,
+                0.21881850684259335,
+                0.8239034574039535
+              ],
+              "maps": [
+                [
+                  "map",
+                  1024,
+                  1024
+                ],
+                [
+                  "normalMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "roughnessMap",
+                  1024,
+                  1024
+                ],
+                [
+                  "metalnessMap",
+                  1024,
+                  1024
+                ]
+              ]
+            }
+          ]
+        },
+        "weights": {
+          "Idle": 0,
+          "Walk": 0,
+          "Run": 1,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "times": {
+          "Idle": 1.4500000000000002,
+          "Walk": 0.67,
+          "Run": 0.4466666799783707,
+          "Melee": 0,
+          "Cast": 0,
+          "Bow": 0,
+          "Hit": 0,
+          "Death": 0
+        },
+        "speed": 360,
+        "walkPhase": 4.209734155810323,
+        "stride": 1.4285698586598716
+      }
+    },
+    {
+      "name": "complete",
+      "value": true
+    }
+  ]
+}

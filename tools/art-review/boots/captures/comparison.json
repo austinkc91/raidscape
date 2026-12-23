@@ -1,0 +1,222 @@
+{
+  "native": false,
+  "shots": {
+    "mixed-Idle-1": {
+      "before": {
+        "bootWidthPx": 39.87761485492532,
+        "bootHeightPx": 33.58151793623626,
+        "legWidthPx": 20.38974350451897,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      },
+      "after": {
+        "bootWidthPx": 24.956154208371146,
+        "bootHeightPx": 27.596989682430973,
+        "legWidthPx": 20.38974350451897,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      }
+    },
+    "mixed-Walk-1": {
+      "before": {
+        "bootWidthPx": 30.38229991628054,
+        "bootHeightPx": 55.22586749638889,
+        "legWidthPx": 14.218178492749994,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      },
+      "after": {
+        "bootWidthPx": 17.976562593656805,
+        "bootHeightPx": 55.22586749638889,
+        "legWidthPx": 14.218178492749994,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      }
+    },
+    "mixed-Run-1": {
+      "before": {
+        "bootWidthPx": 46.97980196943156,
+        "bootHeightPx": 66.94923173781156,
+        "legWidthPx": 27.656304559426243,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      },
+      "after": {
+        "bootWidthPx": 36.999098693098425,
+        "bootHeightPx": 66.94923173781156,
+        "legWidthPx": 27.656304559426243,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      }
+    },
+    "mixed-Idle-1.85": {
+      "before": {
+        "bootWidthPx": 74.58637201103592,
+        "bootHeightPx": 62.81278369333729,
+        "legWidthPx": 38.72976495169817,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      },
+      "after": {
+        "bootWidthPx": 46.6479297818592,
+        "bootHeightPx": 51.81905854930508,
+        "legWidthPx": 38.72976495169817,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      }
+    },
+    "mixed-Walk-1.85": {
+      "before": {
+        "bootWidthPx": 56.65217963079475,
+        "bootHeightPx": 103.52138718119203,
+        "legWidthPx": 26.976180183180496,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      },
+      "after": {
+        "bootWidthPx": 33.071713079313746,
+        "bootHeightPx": 103.52138718119203,
+        "legWidthPx": 26.976180183180496,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      }
+    },
+    "mixed-Run-1.85": {
+      "before": {
+        "bootWidthPx": 88.2230460063473,
+        "bootHeightPx": 124.96005115622722,
+        "legWidthPx": 52.60882263164204,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      },
+      "after": {
+        "bootWidthPx": 69.62413100282843,
+        "bootHeightPx": 124.96005115622722,
+        "legWidthPx": 52.60882263164204,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      }
+    },
+    "robe-Idle-1": {
+      "before": {
+        "bootWidthPx": 39.87761485492532,
+        "bootHeightPx": 33.58151793623626,
+        "legWidthPx": 35.075381907241265,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      },
+      "after": {
+        "bootWidthPx": 24.956154208371146,
+        "bootHeightPx": 27.596989682430973,
+        "legWidthPx": 39.87761485492532,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      }
+    },
+    "robe-Walk-1": {
+      "before": {
+        "bootWidthPx": 30.38229991628054,
+        "bootHeightPx": 55.22586749638889,
+        "legWidthPx": 28.135781697277736,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      },
+      "after": {
+        "bootWidthPx": 17.976562593656805,
+        "bootHeightPx": 55.22586749638889,
+        "legWidthPx": 30.38229991628054,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      }
+    },
+    "robe-Run-1": {
+      "before": {
+        "bootWidthPx": 46.97980196943156,
+        "bootHeightPx": 66.94923173781156,
+        "legWidthPx": 40.99284655034872,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      },
+      "after": {
+        "bootWidthPx": 36.999098693098425,
+        "bootHeightPx": 66.94923173781156,
+        "legWidthPx": 46.97980196943156,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      }
+    },
+    "robe-Idle-1.85": {
+      "before": {
+        "bootWidthPx": 74.58637201103592,
+        "bootHeightPx": 62.81278369333729,
+        "legWidthPx": 65.90136250670317,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      },
+      "after": {
+        "bootWidthPx": 46.6479297818592,
+        "bootHeightPx": 51.81905854930508,
+        "legWidthPx": 74.58637201103592,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00040110466034093406
+      }
+    },
+    "robe-Walk-1.85": {
+      "before": {
+        "bootWidthPx": 56.65217963079475,
+        "bootHeightPx": 103.52138718119203,
+        "legWidthPx": 52.70680337374271,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      },
+      "after": {
+        "bootWidthPx": 33.071713079313746,
+        "bootHeightPx": 103.52138718119203,
+        "legWidthPx": 56.65217963079475,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00045730487181572244
+      }
+    },
+    "robe-Run-1.85": {
+      "before": {
+        "bootWidthPx": 88.2230460063473,
+        "bootHeightPx": 124.96005115622722,
+        "legWidthPx": 77.43601182592211,
+        "bootTriangles": 4457,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      },
+      "after": {
+        "bootWidthPx": 69.62413100282843,
+        "bootHeightPx": 124.96005115622722,
+        "legWidthPx": 88.2230460063473,
+        "bootTriangles": 1931,
+        "poseWeight": 1,
+        "paletteMaxError": 0.00048683612840250134
+      }
+    }
+  },
+  "timings": {}
+}
