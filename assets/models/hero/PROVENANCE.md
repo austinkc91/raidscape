@@ -12,12 +12,13 @@
   stage; not procedural; no post-copy optimization or art alteration.
 
 ## License and source origin
-Accepted source sculpt: **Grab3D "Leather Armor Warrior"**, CC0 (official
-Grab3D LICENSE.txt included in the source package). The source is an
-**AI-assisted sculpt cleaned in Blender**, as disclosed by the asset creator.
-All sources were public GLBs downloaded from verified official CC0 pages.
-Wardrobe source package: `hero-wardrobe-v5-source.zip` (34 entries,
-reproducibility scripts, licensed-source SHA256SUMS).
+The integration notes identify the accepted base as Grab3D’s CC0 Leather Armor
+Warrior, an AI-assisted sculpt cleaned in Blender. The archive contains no
+separate license file for that base.
+
+`hero-wardrobe-v5-source.zip` contains fitted geometry, reproducibility scripts,
+copies of source licenses and SHA-256 references in `WARDROBE-INTEGRATION.md`.
+It omits the upstream GLB binaries and has no separate SHA256SUMS file.
 
 Source URLs (all CC0):
 - Leather Armor Warrior (accepted base): https://grab3d.com/models/characters/leather-armor-warrior/
@@ -29,14 +30,14 @@ Source URLs (all CC0):
 - Medieval Knight Helmet: https://mint.gg/free-3d-models/medieval-knight-helmet
 - MPFB2 2.0.18 / MakeHuman CC0 system assets (anatomical neck only): https://github.com/makehumancommunity/mpfb2
 
-Source GLB SHA256 (from `WARDROBE-INTEGRATION.md` / ZIP SHA256SUMS):
+Source GLB SHA256 (from `WARDROBE-INTEGRATION.md`):
 - warrior-rigged.glb `f35915e9252a21f8d9109afd778d4cbdb7bed2ad8424a426d36cef7832afe79a`
 - armored-knight/source.glb `5a6073df01941b2e5a98d98b34e2924e5dae75c352eeb45d3fc148692a169b4c`
 - hooded-cloak/source.glb `97393a634661bf9fe1e1f6c1abe6db11b146d691a4233f1f0eb905b63aa1538b`
 - hooded-wizard-robe/source.glb `09a3d0fa3eeea38e8f1fbc8698a15f886019a78c3c1a28d9a069b69951c5f2a8`
 - knight-helmet/source.glb `51063b6b434a6bd98ff910f8d4c68ba68ab0b1a0007827015757412e8f958652`
 - medieval-villager/source.glb `c7e547bdf9da3e770f8b89b25ef78ff241601678f08ba487ce374f02aac57c2d`
-- realistic-knight-helmet/source-lod.glb `227e9a67276bfe67c9404389a041a2820aad540ca7f47d5fcacb0`
+- realistic-knight-helmet/source-lod.glb `227e9a67276bfe67c9404389a041a2820aad540ca7f47d5fcacb066234fcbe52`
 
 No bulky archives are stored in this repository; the approved GLB above is the
 only shipped hero artifact.
@@ -47,13 +48,14 @@ only shipped hero artifact.
   node transforms unchanged; only hierarchy change is 5 new neutral meshes
   (`HeroNeutralArmor`, `HeroNeutralTunicSkirt`, `HeroNeutralLegs`,
   `HeroNeutralGloves`, `HeroNeutralBoots`) appended as children of `HeroRig`,
-  skinned to joint 0, shown only when the matching equipped piece is absent.
+  skinned against original skin 0 (18 joints). Each appears only when its
+  matching equipped piece is absent.
 - Legacy weapons, shields, pendant, ring and quiver mesh payloads are
   byte-identical; body/armor/hair geometry is the approved re-sculpt.
 - All 23 images embedded in the GLB (19 JPEG, 4 PNG); no external URIs and no
   decoder extensions (KHR_texture_basisu / draco / meshopt absent).
 
 ## Release status
-Development integration only. Release stays on hold pending separate
-cache/PWA proof and independent review (see `state/art-intake/` HELD-INTAKE
-and the task's scope note; `sw.js` is owned by task 30n).
+Codex owns the integration and cache update. The hero targets cache v36
+after the v35 UI update in #235. Release requires the independent native
+visual and performance checks.
