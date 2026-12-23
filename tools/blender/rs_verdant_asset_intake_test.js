@@ -50,7 +50,7 @@ const world={w:24000,h:16000,continentProfile:profile,paths,props:[],colliders:[
 };
 ctx.buildProps(world,431);
 const crown=world.props.filter(p=>p.key==='props/tree-verdant-crown');
-assert.equal(crown.length,1);assert.equal(crown[0].x,v.landmark.x);assert.equal(crown[0].y,v.landmark.y);
+assert.equal(crown.length,1);assert.equal(crown[0].scale,.74);assert.equal(crown[0].x,v.landmark.x);assert.equal(crown[0].y,v.landmark.y);
 const cave=world.props.filter(p=>p.key==='props/verdant-rootbound');assert.equal(cave.length,1);
 assert.equal(cave[0].x,v.dungeon.x);assert.equal(cave[0].y,v.dungeon.y);
 assert.deepEqual(world.calls,[v.cave.id]);assert.equal(world.landmarkFx.filter(p=>p.type==='cave'&&p.name===v.dungeon.name).length,1);

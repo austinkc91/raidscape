@@ -9,14 +9,16 @@
       models:{
         'landmarks/poi_verdant_crown':'landmarks/poi_verdant_crown.glb',
         'landmarks/poi_rootbound_sanctum':'landmarks/poi_rootbound_sanctum.glb',
-        'props/verdant_root_forest_floor':'props/verdant_root_forest_floor.glb'
+        'props/verdant_root_forest_floor':'props/verdant_root_forest_floor.glb',
+        'nature/boulder_verdant':'nature/boulder_verdant.glb'
       },
       props:{
         'props/tree-verdant-crown':{model:'landmarks/poi_verdant_crown',sway:{start:.55,amp:3},canopy:{y:.72,r:1.05},fallback:'props/tree-oak'},
         'props/verdant-rootbound':{model:'landmarks/poi_rootbound_sanctum',fallback:'props/cave-mouth'},
-        'props/verdant-root-floor':{model:'props/verdant_root_forest_floor',fallback:null}
+        'props/verdant-root-floor':{model:'props/verdant_root_forest_floor',fallback:null},
+        'props/rocks-mossy-boulders-verdant':{model:'nature/boulder_verdant',fallback:'props/rocks-mossy-boulders'}
       },
-      landmarks:[{id:'verdant-landmark',key:'props/tree-verdant-crown',scale:1,radius:28}],
+      landmarks:[{id:'verdant-landmark',key:'props/tree-verdant-crown',scale:.74,radius:28}],
       entrances:[{id:'verdant-dungeon',key:'props/verdant-rootbound',scale:1,
         shadow:{rx:112,ry:26,ox:0,oy:7,alpha:.36},
         blockers:[{dx:0,dy:-32,w:182,h:36},{dx:-86,dy:-3,r:26},{dx:86,dy:-3,r:26}]}],
@@ -39,8 +41,11 @@
       floor:[]
     },
     frost:{
-      models:{'landmarks/poi_aurora_monastery':'landmarks/poi_aurora_monastery.glb'},
-      props:{'props/frost-aurora-monastery':{model:'landmarks/poi_aurora_monastery',fallback:'props/lookout-ruin'}},
+      models:{'landmarks/poi_aurora_monastery':'landmarks/poi_aurora_monastery.glb',
+        'nature/tree_pine2_snow':'nature/tree_pine2_snow.glb','nature/cliff_outcrop_ice':'nature/cliff_outcrop_ice.glb'},
+      props:{'props/frost-aurora-monastery':{model:'landmarks/poi_aurora_monastery',fallback:'props/lookout-ruin'},
+        'props/tree-pine-2-snow':{model:'nature/tree_pine2_snow',sway:{start:.42,amp:14},canopy:{y:.611,r:1.121},fallback:'props/tree-pine-2'},
+        'props/cliff-outcrop-ice':{model:'nature/cliff_outcrop_ice',fallback:'props/cliff-outcrop'}},
       // Closed decorative building: actual grounded foundation, not a dungeon portal.
       landmarks:[{id:'frost-landmark',key:'props/frost-aurora-monastery',scale:1,radius:0,
         blockers:[{dx:0,dy:0,w:184,h:120}]}]
@@ -61,6 +66,41 @@
       props:{'props/abyss-ruptured-moon':{model:'landmarks/poi_ruptured_moon',fallback:'props/wild-obelisk'}},
       // Block only the grounded dais, never floating shards overhead.
       landmarks:[{id:'abyss-landmark',key:'props/abyss-ruptured-moon',scale:1,radius:58}]
+    },
+    emerald:{
+      models:{'landmarks/poi_hanging_gardens':'landmarks/poi_hanging_gardens.glb'},
+      props:{'props/emerald-hanging-gardens':{model:'landmarks/poi_hanging_gardens',fallback:'props/ruin-arch'}},
+      landmarks:[{id:'emerald-landmark',key:'props/emerald-hanging-gardens',scale:1,radius:0,blockers:[{"dx":-34,"dy":-29,"w":116,"h":74}]}]
+    },
+    sable:{
+      models:{'landmarks/poi_titans_marsh_tomb':'landmarks/poi_titans_marsh_tomb.glb'},
+      props:{'props/sable-titan-tomb':{model:'landmarks/poi_titans_marsh_tomb',fallback:'props/wild-obelisk'}},
+      landmarks:[{id:'sable-landmark',key:'props/sable-titan-tomb',scale:1,radius:62}]
+    },
+    dread:{
+      models:{'landmarks/poi_pale_basilica':'landmarks/poi_pale_basilica.glb'},
+      props:{'props/dread-pale-basilica':{model:'landmarks/poi_pale_basilica',fallback:'props/lookout-ruin'}},
+      landmarks:[{id:'dread-landmark',key:'props/dread-pale-basilica',scale:1,radius:0,blockers:[{"dx":-59,"dy":0,"w":40,"h":98},{"dx":59,"dy":0,"w":40,"h":98}]}]
+    },
+    tide:{
+      models:{'landmarks/poi_smugglers_lantern':'landmarks/poi_smugglers_lantern.glb'},
+      props:{'props/tide-smuggler-lantern':{model:'landmarks/poi_smugglers_lantern',fallback:'props/landmark-lighthouse'}},
+      landmarks:[{id:'tide-landmark',key:'props/tide-smuggler-lantern',scale:1,radius:47}]
+    },
+    aurora:{
+      models:{'landmarks/poi_northlight_spire':'landmarks/poi_northlight_spire.glb'},
+      props:{'props/aurora-northlight-spire':{model:'landmarks/poi_northlight_spire',fallback:'props/wizard-tower'}},
+      landmarks:[{id:'aurora-landmark',key:'props/aurora-northlight-spire',scale:1,radius:60}]
+    },
+    star:{
+      models:{'landmarks/poi_shattered_constellation':'landmarks/poi_shattered_constellation.glb'},
+      props:{'props/star-shattered-constellation':{model:'landmarks/poi_shattered_constellation',fallback:'props/wild-obelisk'}},
+      landmarks:[{id:'star-landmark',key:'props/star-shattered-constellation',scale:1,radius:69}]
+    },
+    obs:{
+      models:{'landmarks/poi_iron_crown':'landmarks/poi_iron_crown.glb'},
+      props:{'props/obs-iron-crown':{model:'landmarks/poi_iron_crown',fallback:'props/ruin-arch'}},
+      landmarks:[{id:'obs-landmark',key:'props/obs-iron-crown',scale:1,radius:70}]
     }
   };
   const modelAssets=Object.create(null),propModels=Object.create(null);
@@ -145,5 +185,102 @@
     }
     return {handledLandmarks,handledDungeons};
   }
-  RS.ContinentLandmarks=Object.freeze({cohorts,modelAssets,propModels,build});
+  // Hand-composed signature sites (artist source SHA256 9d0a57b4...).
+  // Every authored coordinate is checked against actual route, portal, camp
+  // and collider data at build time; an unsafe dressing piece is omitted.
+  const scenicSites={"verdant":[{"id":"verdant-landmark","anchor":[4115,7578],"props":[["props/tree-oak",3870,7373,0.31,30,175,-0.874],["props/tree-willow",3750,7458,0.34,29,175,-1.253],["props/tree-pine-2",3960,7243,0.25,23,150,-0.433],["props/rocks-mossy-boulders",3845,7618,0.33,31,135,4.565],["props/fallen-log",3910,7698,0.72,26,130,4.183],["props/verdant-root-floor",3975,7715,0.9,0,112,3.938],["props/verdant-root-floor",3960,7468,0.85,0,110,-0.954],["props/verdant-root-floor",4125,7813,0.74,0,110,3.099],["landmarks/roadside_shrine",4000,7790,0.34,15,105,3.639]]},{"id":"verdant-dungeon","anchor":[12985,2710],"props":[["props/tree-oak",12807,2505,0.29,28,155,-0.715],["props/tree-willow",13160,2480,0.32,28,155,0.65],["props/rocks-mossy-boulders",12715,2610,0.38,34,135,-1.216],["props/rocks-mossy-boulders",13229,2636,0.31,29,132,1.276],["props/verdant-root-floor",12849,2600,0.82,0,110,-0.891],["props/verdant-root-floor",13155,2621,0.92,0,110,1.089],["props/verdant-root-floor",13187,2744,0.73,0,110,1.738],["landmarks/milestone",12860,2860,0.55,10,95,3.836]]}],"storm":[{"id":"storm-landmark","anchor":[4115,7578],"props":[["props/cliff-outcrop",3790,7408,0.4,67,172,-1.089],["props/rocks-mossy-boulders",3897,7593,0.43,38,140,4.644],["props/rocks-mossy-boulders",3967,7760,0.28,25,115,3.824],["props/fallen-log",3925,7513,0.62,24,120,-1.241],["props/tree-dead",3730,7623,0.24,22,135,4.596],["landmarks/milestone",4010,7783,0.5,10,100,3.615]]},{"id":"storm-dungeon","anchor":[12985,2710],"props":[["props/cliff-outcrop",12711,2530,0.43,73,175,-0.99],["props/cliff-outcrop",13215,2506,0.36,61,160,0.845],["props/ruin-pillar-short",12840,2605,0.29,23,115,-0.944],["props/rocks-mossy-boulders",13171,2628,0.34,30,120,1.156],["landmarks/milestone",12875,2915,0.55,10,100,3.634]]}],"frost":[{"id":"frost-landmark","anchor":[4115,7578],"props":[["props/cliff-outcrop",3805,7363,0.43,73,170,-0.964],["props/tree-pine-2",3955,7258,0.29,23,150,-0.464],["props/tree-pine",3745,7583,0.27,21,150,4.699],["props/rocks-mossy-boulders",3895,7678,0.4,36,135,4.286],["props/rocks-mossy-boulders",4016,7818,0.26,24,105,3.533],["landmarks/milestone",3970,7743,0.48,12,100,3.863],["props/ruin-pillar-short",3945,7473,0.22,18,115,-1.018]]}],"ash":[{"id":"ash-landmark","anchor":[4115,7578],"props":[["props/cliff-outcrop",3810,7408,0.46,76,172,-1.062],["props/cliff-outcrop",3780,7618,0.32,55,150,4.594],["props/tree-dead",3875,7293,0.28,23,145,-0.7],["props/rocks-mossy-boulders",3905,7681,0.42,37,135,4.256],["props/ruin-pillar-short",3935,7483,0.23,22,115,-1.085],["landmarks/milestone",4025,7803,0.48,11,105,3.522]]}]};
+  // Each region's verge groups use a deliberate foreground-to-background
+  // arrangement, not another uniform random grid. Tuple: key, scale, blocker
+  // radius, tangent offset, distance from trail centre, optional tint.
+  const verge={
+    verdant:[['props/verdant-root-floor',.78,0,-48,106],['props/rocks-mossy-boulders',.32,26,34,130],['props/tree-oak',.32,27,-20,190],['props/tree-pine-2',.26,21,69,188]],
+    storm:[['props/rocks-mossy-boulders',.31,24,-42,112],['props/cliff-outcrop',.36,44,16,179],['props/tree-dead',.23,18,106,159]],
+    frost:[['props/rocks-mossy-boulders',.28,24,-51,115,'#d8e6ed'],['props/tree-pine-2',.30,23,12,151,'#c0d6e1'],['props/cliff-outcrop',.34,42,100,174,'#d3e6ef']],
+    aurora:[['props/ruin-pillar-short',.24,18,-48,112,'#99d5dd'],['props/tree-magic',.28,23,17,155,'#87c6df'],['props/cliff-outcrop',.31,38,108,183,'#8d9eae']],
+    star:[['props/ruin-pillar-short',.29,20,-47,114,'#aca3d9'],['props/wild-obelisk',.27,23,24,165,'#8f83bc'],['props/cliff-outcrop',.31,38,118,183,'#a4a4c0']],
+    ash:[['props/ruin-pillar-short',.24,18,-43,115,'#a37762'],['props/cliff-outcrop',.37,45,22,172,'#5a4742'],['props/tree-dead',.23,18,113,155,'#86665a']],
+    emerald:[['props/rocks-mossy-boulders',.33,26,-57,114],['props/tree-willow',.32,27,1,163],['props/tree-yew',.29,24,62,181],['props/fallen-log',.42,22,87,125]],
+    sable:[['props/fallen-log',.39,20,-47,110],['props/tree-willow',.27,23,21,154,'#8f9c75'],['props/tree-dead',.23,18,74,185,'#85806c']],
+    sun:[['props/ruin-pillar-short',.26,18,-43,114,'#d3af74'],['props/cliff-outcrop',.31,38,32,170,'#b39669']],
+    dread:[['props/ruin-pillar-short',.27,19,-43,112,'#a19aab'],['props/tree-dead',.27,20,15,154,'#807986'],['props/rocks-mossy-boulders',.29,22,69,176,'#888192']],
+    tide:[['props/fallen-log',.39,20,-50,111],['props/rocks-mossy-boulders',.30,23,14,145,'#b4bea0'],['props/tree-willow',.25,20,69,177,'#a9b79a']],
+    obs:[['props/ruin-pillar-short',.25,18,-41,114,'#936f58'],['props/cliff-outcrop',.39,48,30,180,'#6b5550']],
+    abyss:[['props/ruin-pillar-short',.27,19,-45,112,'#ab93c4'],['props/wild-obelisk',.30,25,18,166,'#8d72b2'],['props/cliff-outcrop',.32,39,113,185,'#75718d']]
+  };
+  // Low foreground counterpoints complement the backdrop without a canopy
+  // covering the hero, entrance or route. Native ground-level models only.
+  const foregroundVerge={
+    verdant:[['props/verdant-root-floor',.82,0,-80,107],['props/fallen-log',.35,16,24,151]],
+    frost:[['props/cliff-outcrop',.22,26,-78,127,'#b9d5e6'],['props/rocks-mossy-boulders',.20,17,25,154,'#c9dfed']]
+  };
+  function dress(world,profile,helpers){
+    const {free,localDistanceToPath}=helpers,id=profile.id,placed=[];
+    const gates=RS.ContinentTravelGraph?.travelLinks(id)||[];
+    const paths=world.paths,places=profile.places||[],zones=profile.zones||[],camps=profile.camps||[];
+    const allowed=(x,y,r,minPath,site)=>{
+      const footprint=Math.max(18,r);
+      if(!free(x,y,footprint+7)||localDistanceToPath(paths,x,y)<Math.max(minPath,r+72))return false;
+      if(camps.some(c=>Math.hypot(c.x-x,c.y-y)<c.radius+footprint+55))return false;
+      if(zones.some(z=>Math.hypot(z.x-x,z.y-y)<Math.max(145,(z.r||0)+footprint+35)))return false;
+      if(gates.some(g=>Math.hypot(g.x-x,g.y-y)<footprint+190))return false;
+      if((world.containers||[]).some(c=>Math.hypot(c.x-x,c.y-y)<footprint+Math.max(65,c.r||0)))return false;
+      if((world.nodes||[]).some(n=>Math.hypot(n.x-x,n.y-y)<footprint+Math.max(60,n.r||0)))return false;
+      if(places.some(q=>q.id!==site&&Math.hypot(q.x-x,q.y-y)<(site?footprint+90:360)))return false;
+      if(placed.some(q=>Math.hypot(q.x-x,q.y-y)<q.radius+footprint+12))return false;
+      return true;
+    };
+    function add(key,x,y,scale,r,minPath,rot,tint,group,site){
+      // Frost swaps outdoor models only. Snow pine and ice cliff preserve
+      // their source pivots and bounds; boulder-sized motifs use a smaller
+      // ice-cliff scale, retaining the prior collision and interaction margin.
+      if(id==='verdant'&&key==='props/rocks-mossy-boulders')key='props/rocks-mossy-boulders-verdant';
+      if(id==='frost'){
+        if(key==='props/tree-pine'||key==='props/tree-pine-2'){key='props/tree-pine-2-snow';tint=null;}
+        else if(key==='props/cliff-outcrop'){key='props/cliff-outcrop-ice';tint=null;}
+        else if(key==='props/rocks-mossy-boulders'){key='props/cliff-outcrop-ice';scale*=.65;tint=null;}
+      }
+      if(!allowed(x,y,r,minPath,site))return false;
+      const p=world._addProp(key,x,y,scale,{rot,tint:tint?{color:tint,alpha:.27}:null});
+      if(p){p.continentScenery=group;p.scenicRadius=r;p.scenicMinPath=minPath;}
+      if(r>0)world._addCollider({x,y,r});
+      placed.push({x,y,radius:Math.max(18,r),group});return true;
+    }
+    for(const site of scenicSites[id]||[]){
+      const native=places.find(q=>q.id===site.id);
+      if(!native||native.x!==site.anchor[0]||native.y!==site.anchor[1])continue;
+      for(const [key,x,y,s,r,minPath,rot] of site.props){
+        const tint=id==='frost'&&!key.includes('milestone')?'#c6dbe9':id==='ash'?'#8d7064':null;
+        add(key,x,y,s,r,minPath,rot,tint,'site:'+site.id,site.id);
+      }
+    }
+    const recipe=verge[id];if(!recipe)return placed;
+    // Mid-segment viewpoints are deliberately spaced along authored roads;
+    // no copies along procedural gate spurs or into POI forecourts.
+    const sourcePaths=profile.paths||paths;
+    const authored=sourcePaths.slice(0,profile.authoredRouteCount||sourcePaths.length);
+    let groupIndex=0;
+    for(let i=0;i<authored.length;i++){
+      const line=authored[i];
+      for(let j=1;j<line.length&&groupIndex<32;j++){
+        const a=line[j-1],b=line[j],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+        if(len<650)continue;
+        const ux=dx/len,uy=dy/len,side=(i+j)%2? -1:1;
+        const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,group='verge:'+i+':'+j;
+        groupIndex++;
+        // Group side alternates between route legs, preserving open sightline
+        // on the opposite side. A small orientation offset keeps silhouette
+        // varied without random placement or unbounded prop growth.
+        for(const [key,s,r,along,out,tint] of recipe){
+          const x=mx+ux*along-uy*out*side,y=my+uy*along+ux*out*side;
+          add(key,x,y,s,r,Math.max(102,r+75),Math.atan2(dy,dx)+.26*(j%3-1),tint,group,null);
+        }
+        for(const [key,s,r,along,out,tint] of ((i+j)%2===1?foregroundVerge[id]||[]:[])){
+          const x=mx+ux*along+uy*out*side,y=my+uy*along-ux*out*side;
+          add(key,x,y,s,r,Math.max(102,r+75),Math.atan2(dy,dx)-.3,tint,group,null);
+        }
+      }
+    }
+    return placed;
+  }
+  RS.ContinentLandmarks=Object.freeze({cohorts,modelAssets,propModels,build,dress,scenicSites:deepFreeze(scenicSites)});
 })();

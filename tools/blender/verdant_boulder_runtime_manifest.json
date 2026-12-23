@@ -1,0 +1,40 @@
+[
+  {
+    "asset": "boulder_verdant",
+    "triangles": 1850,
+    "bounds_Zup": [
+      [
+        -153.41676330566406,
+        -129.176025390625,
+        -11.72046184539795
+      ],
+      [
+        154.1276092529297,
+        123.85445404052734,
+        177.94631958007812
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -153.41676330566406,
+        -11.72046184539795,
+        -123.85445404052734
+      ],
+      [
+        154.1276092529297,
+        177.94631958007812,
+        129.176025390625
+      ]
+    ],
+    "original_sha": "5df2d930eb8facbc42713aa5ae7c0ce12a45466668fa47ca72ce48dd301d756d",
+    "origin": "exact original boulder bounds/pivot, separate Verdant-only model key, native .32 scale / radius26 unchanged",
+    "bytes": 1761112,
+    "sha256": "109a5b391fe35d34aaa092e9f273b31ae0c938aec9b8ea3185014cc35450ca42",
+    "runtime_bytes": 378328,
+    "runtime_sha256": "4a0f9bb3b0e98b64931eff4462189d3ed661de6ffeb25853ed9d36a8dff7e9b9",
+    "runtime_path": "assets/models/nature/boulder_verdant.glb",
+    "runtime_texture_images": 2,
+    "native_key_suggestion": "props/rocks-mossy-boulders-verdant",
+    "draw_primitives": 1
+  }
+]

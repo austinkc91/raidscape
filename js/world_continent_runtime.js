@@ -75,6 +75,15 @@
     }
     world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
   }
+  // Dressing happens after native containers/nodes are generated so the
+  // same raid seed never moves or rerolls any existing loot due to art.
+  function dressScenery(world){
+    const p=profileOf(world);if(!p||!RS.ContinentLandmarks?.dress)return [];
+    const free=(x,y,r=24)=>x>100&&y>100&&x<world.w-100&&y<world.h-100&&!world.isBlocked(x,y,r);
+    const result=RS.ContinentLandmarks.dress(world,p,{free,localDistanceToPath});
+    world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
+    return result;
+  }
   function minimap(world,size) {
     const S=size/Math.max(world.w,world.h),X0=(size-world.w*S)/2,Y0=(size-world.h*S)/2;
     const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
@@ -111,7 +120,7 @@
     return entry.region;
   }
   function registerPilot() { return registerProfile(pilotId,{activate:true}); }
-  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,minimap,registerProfile,registerPilot};
+  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot};
   // All expansion templates have native constructor/combat/dungeon and
   // extraction persistence acceptance. Unique named boss mechanics and
   // campaign raids remain separate, unimplemented design content.

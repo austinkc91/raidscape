@@ -1,0 +1,112 @@
+[
+  {
+    "asset": "tree_pine2_snow",
+    "triangles": 4200,
+    "materials": [
+      "Frostveil pine atlas | cool desaturated original needles and ba",
+      "Ice-rimed powder snow | Poly Haven CC0"
+    ],
+    "bounds_Zup": [
+      [
+        -78.7315444946289,
+        -83.91787719726562,
+        -8.774782180786133
+      ],
+      [
+        93.28801727294922,
+        93.37752532958984,
+        657.33447265625
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -78.7315444946289,
+        -8.774782180786133,
+        -93.37752532958984
+      ],
+      [
+        93.28801727294922,
+        657.33447265625,
+        83.91787719726562
+      ]
+    ],
+    "source_expected_bounds_Zup": [
+      [
+        -78.7315444946289,
+        -83.91787719726562,
+        -8.774782180786133
+      ],
+      [
+        93.28801727294922,
+        93.37752532958984,
+        657.33447265625
+      ]
+    ],
+    "bytes": 4493404,
+    "sha256": "59c67237572a85202d747db8bf149b0b4fbd578c1fdd6bb9cbe2a913a3683a38",
+    "scale": "Preserve exact existing source authored origin/collider envelope. Regional new asset key only; no global replacement. Existing pine2 and outcrop placement scale unchanged. Static visual model.",
+    "runtime_bytes": 641664,
+    "runtime_sha256": "51df0bdad9c31a8f591456ef53884c6d4c5f05bbf6965e334bbe241667ce3db8",
+    "runtime_path": "assets/models/nature/tree_pine2_snow.glb",
+    "runtime_texture_images": 5,
+    "draw_primitives": 2,
+    "native_key_suggestion": "props/tree-pine-2-snow",
+    "source_model_sha256": "2e07fd295e3a1ef10d2ec082c734986823cd39d206088be6c8c5dea49f71036d"
+  },
+  {
+    "asset": "cliff_outcrop_ice",
+    "triangles": 5277,
+    "materials": [
+      "Cold charcoal eroded rock | CC0 scan desaturated",
+      "Ice-rimed powder snow | Poly Haven CC0",
+      "Ice-rimed powder snow | Poly Haven CC0.001",
+      "Ice-rimed powder snow | Poly Haven CC0.002"
+    ],
+    "bounds_Zup": [
+      [
+        -187.36143493652344,
+        -145.78590393066406,
+        -17.035964965820312
+      ],
+      [
+        179.75584411621094,
+        122.50641632080078,
+        345.3812561035156
+      ]
+    ],
+    "bounds_Yup": [
+      [
+        -187.36143493652344,
+        -17.035964965820312,
+        -122.50641632080078
+      ],
+      [
+        179.75584411621094,
+        345.3812561035156,
+        145.78590393066406
+      ]
+    ],
+    "source_expected_bounds_Zup": [
+      [
+        -187.36143493652344,
+        -145.78590393066406,
+        -17.035964965820312
+      ],
+      [
+        179.75584411621094,
+        122.50641632080078,
+        345.3812561035156
+      ]
+    ],
+    "bytes": 3935728,
+    "sha256": "cf2344521fddf0d48fb257000a13fcae31f9d83c17cdbe94bd44c4d4327a7844",
+    "scale": "Preserve exact existing source authored origin/collider envelope. Regional new asset key only; no global replacement. Existing pine2 and outcrop placement scale unchanged. Static visual model.",
+    "runtime_bytes": 813992,
+    "runtime_sha256": "a07b7e2deed7cf7edbb7e6903698c7515fe4a7dece13dbd9d84cb53ae5d506f9",
+    "runtime_path": "assets/models/nature/cliff_outcrop_ice.glb",
+    "runtime_texture_images": 5,
+    "draw_primitives": 6,
+    "native_key_suggestion": "props/cliff-outcrop-ice",
+    "source_model_sha256": "c58d1eb0cdb9f21ecec0fb826a342d51083294044410917734c85d7e5416a3cf"
+  }
+]

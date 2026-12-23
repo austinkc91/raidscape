@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v31';
+  const CACHE_VERSION = 'v32';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -149,12 +149,22 @@
     'assets/models/landmarks/poi_verdant_crown.glb',
     'assets/models/landmarks/poi_rootbound_sanctum.glb',
     'assets/models/props/verdant_root_forest_floor.glb',
+    'assets/models/nature/boulder_verdant.glb',
     'assets/models/landmarks/poi_siren_teeth.glb',
     'assets/models/landmarks/poi_tomb_of_tempest.glb',
     'assets/models/landmarks/poi_aurora_monastery.glb',
+    'assets/models/nature/tree_pine2_snow.glb',
+    'assets/models/nature/cliff_outcrop_ice.glb',
     'assets/models/landmarks/poi_crown_of_sun.glb',
     'assets/models/landmarks/poi_black_sun_monolith.glb',
     'assets/models/landmarks/poi_ruptured_moon.glb',
+    'assets/models/landmarks/poi_hanging_gardens.glb',
+    'assets/models/landmarks/poi_titans_marsh_tomb.glb',
+    'assets/models/landmarks/poi_pale_basilica.glb',
+    'assets/models/landmarks/poi_smugglers_lantern.glb',
+    'assets/models/landmarks/poi_northlight_spire.glb',
+    'assets/models/landmarks/poi_shattered_constellation.glb',
+    'assets/models/landmarks/poi_iron_crown.glb',
     'assets/models/props/wild_dead_tree.glb',
     'assets/models/props/wild_border_pillar.glb',
     'assets/models/props/chest_iron.glb',
