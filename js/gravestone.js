@@ -117,25 +117,73 @@
     return { ok: true, tier: next };
   }
 
-  function isPinnedSlot(slotKey) {
+  // Stable identity pin key for a brought-in potion. Deploy compaction
+  // (prepareDeploy drops empty med slots) and mid-raid consumption splices
+  // shift consumable array indices, so index keys like 'med1' can silently
+  // protect the wrong consumable — or nothing at all — on the next death.
+  function medPinKey(idx, medId) {
+    return (medId && RS.ITEMS && RS.ITEMS[medId]) ? 'med:' + medId : 'med' + idx;
+  }
+
+  // True when slotKey is pinned, either directly (gear slots, legacy index
+  // keys, identity keys) or via the identity form of a med slot.
+  function isPinnedSlot(slotKey, lo) {
     if (!slotKey) return false;
     const p = getPouchState();
-    return Array.isArray(p.pinned) && p.pinned.indexOf(slotKey) >= 0;
+    if (!Array.isArray(p.pinned)) return false;
+    if (p.pinned.indexOf(slotKey) >= 0) return true;
+    const m = /^med(\d+)$/.exec(slotKey);
+    if (m && lo && Array.isArray(lo.meds) && lo.meds[+m[1]]) {
+      if (p.pinned.indexOf('med:' + lo.meds[+m[1]]) >= 0) return true;
+    }
+    return false;
+  }
+
+  // Resolve a med index key to its stable identity using the current loadout.
+  // Gear keys and unresolvable med keys (empty slot, unknown id) pass through
+  // unchanged, so legacy behaviour is preserved where identity is unknowable.
+  function canonicalPinKey(slotKey) {
+    if (!slotKey || typeof slotKey !== 'string') return slotKey;
+    const m = /^med(\d+)$/.exec(slotKey);
+    if (!m || !RS.Save || typeof RS.Save.validateLoadout !== 'function') return slotKey;
+    let lo = null;
+    try { lo = RS.Save.validateLoadout(false); } catch (e) { return slotKey; }
+    const id = lo && Array.isArray(lo.meds) ? lo.meds[+m[1]] : null;
+    return (id && RS.ITEMS && RS.ITEMS[id]) ? 'med:' + id : slotKey;
+  }
+
+  // True when two persisted keys name the same identity: exact match, or a
+  // legacy index key the current loadout resolves to the same med.
+  function samePinIdentity(a, b) {
+    if (a === b) return true;
+    return canonicalPinKey(a) === canonicalPinKey(b);
   }
 
   function togglePinSlot(slotKey) {
     if (!slotKey || !RS.Save || !RS.Save.setSafePouchPinned) return false;
+    // Persist and match the canonical identity form so pin/unpin round-trips
+    // regardless of which form (legacy 'med1' vs 'med:brew') is persisted or
+    // rendered; otherwise a stale-form toggle re-pins instead of unpinning.
+    const key = canonicalPinKey(slotKey);
     const p = getPouchState();
     const cap = U.clamp(p.slots || 1, 1, 3);
     const list = Array.isArray(p.pinned) ? p.pinned.slice() : [];
-    const idx = list.indexOf(slotKey);
+    let idx = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (samePinIdentity(list[i], key)) { idx = i; break; }
+    }
     if (idx >= 0) {
-      list.splice(idx, 1);
-      RS.Save.setSafePouchPinned(list);
+      // Unpin: drop every entry of this identity — duplicate legacy index
+      // pins collapse to one identity and must all be removed together.
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        if (!samePinIdentity(list[i], key)) out.push(list[i]);
+      }
+      RS.Save.setSafePouchPinned(out);
       return false;
     }
     while (list.length >= cap) list.shift();
-    list.push(slotKey);
+    list.push(key);
     RS.Save.setSafePouchPinned(list);
     return true;
   }
@@ -163,6 +211,7 @@
           count: count,
           value: (def.value || 0) * count,
           pinned: pinned.indexOf(slot) >= 0,
+          ident: slot,
         });
       }
     }
@@ -179,18 +228,32 @@
           rarity: def.rarity || 'common',
           count: 1,
           value: def.value || 0,
-          pinned: pinned.indexOf(sk) >= 0,
+          pinned: isPinnedSlot(sk, lo),
+          // Identity key: several loadout slots can hold the same potion, but
+          // one identity pin must only ever claim ONE pouch slot.
+          ident: 'med:' + id,
+          pinKey: medPinKey(i, id),
         });
       }
     }
 
     const chosen = [];
     const chosenSlots = {};
-    // 1. User-pinned slots first
+    const slotPinKeys = {};
+    for (let i = 0; i < candidates.length; i++) {
+      if (candidates[i].slot && /^med\d+$/.test(candidates[i].slot)) {
+        slotPinKeys[candidates[i].slot] = candidates[i].pinKey;
+      }
+    }
+    const seenIdent = {};
+    // 1. User-pinned slots first — at most one candidate per item identity,
+    // so duplicate potions in two slots cannot swallow both pouch slots.
     for (let i = 0; i < candidates.length && chosen.length < cap; i++) {
-      if (candidates[i].pinned) {
-        chosen.push(candidates[i]);
-        chosenSlots[candidates[i].slot] = 'pinned';
+      const c = candidates[i];
+      if (c.pinned && !seenIdent[c.ident]) {
+        seenIdent[c.ident] = true;
+        chosen.push(c);
+        chosenSlots[c.slot] = 'pinned';
       }
     }
     // 2. Remaining capacity auto-protects highest-value items
@@ -216,6 +279,9 @@
       pinned: pinned.slice(),
       chosen: chosen,
       chosenSlots: chosenSlots,
+      // Effective (identity) pin key per slot, for UI buttons to toggle the
+      // key actually persisted instead of a stale deploy index.
+      slotPinKeys: slotPinKeys,
       protectedValue: protectedValue,
       totalValue: totalValue,
       riskValue: Math.max(0, totalValue - protectedValue),
@@ -259,8 +325,26 @@
           id: st.id,
           count: st.count,
           value: (def.value || 0) * st.count,
-          pinned: pinned.indexOf(sk) >= 0,
+          // Identity pin survives index shifts; legacy index pin still matches.
+          pinned: pinned.indexOf(sk) >= 0 || pinned.indexOf('med:' + st.id) >= 0,
+          ident: 'med:' + st.id,
         });
+      }
+      // One pouch slot per consumable identity: if several stacks of the same
+      // potion match a pin (duplicate slots or legacy index pins), only the
+      // strongest stack keeps the pin and the rest fall through to auto.
+      const seenMed = {};
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        if (e.source !== 'consumable' || !e.pinned) continue;
+        const prev = seenMed[e.ident];
+        if (prev === undefined) { seenMed[e.ident] = i; continue; }
+        if (e.value > entries[prev].value) {
+          entries[prev].pinned = false;
+          seenMed[e.ident] = i;
+        } else {
+          e.pinned = false;
+        }
       }
     }
     if (inv && Array.isArray(inv.items)) {
@@ -1044,6 +1128,9 @@
   // -------------------------------------------------------------- Home Base UI
   function renderSlotPinButton(slotKey, hasItem, summary) {
     if (!hasItem) return '';
+    // Potion buttons must toggle the persisted identity key ('med:brew'),
+    // not the deploy index ('med1') which compaction/consumption may shift.
+    const effKey = (summary && summary.slotPinKeys && summary.slotPinKeys[slotKey]) || slotKey;
     const mode = summary && summary.chosenSlots ? summary.chosenSlots[slotKey] : null;
     const pinned = mode === 'pinned';
     const auto = mode === 'auto';
@@ -1051,7 +1138,7 @@
       ? 'Pinned in Safe Pouch (always kept on death) — tap to unpin'
       : (auto ? 'Auto-protected by Safe Pouch — tap to pin this slot' : 'Tap to protect this slot in your Safe Pouch');
     const cls = 'lo-pin' + (pinned ? ' on' : (auto ? ' auto' : ''));
-    return '<button class="' + cls + '" type="button" data-pin-slot="' + escHtml(slotKey) + '" title="' + escHtml(title) + '" aria-label="' + escHtml(title) + '">' + shieldSvg() + '</button>';
+    return '<button class="' + cls + '" type="button" data-pin-slot="' + escHtml(effKey) + '" title="' + escHtml(title) + '" aria-label="' + escHtml(title) + '">' + shieldSvg() + '</button>';
   }
 
   function renderHomeBannerHtml() {
@@ -1073,6 +1160,34 @@
   }
 
   function renderHomePouchHtml(cur) {
+    // One-time migration of legacy index-based med pins to stable identity
+    // pins ('med1' -> 'med:brew') while the loadout is still known. Home
+    // always renders before a raid deploys, so by death time pins are stable.
+    if (cur && Array.isArray(cur.meds) && RS.Save && RS.Save.getSafePouch) {
+      const p0 = RS.Save.getSafePouch();
+      if (p0 && Array.isArray(p0.pinned) && p0.pinned.some(function (k) { return typeof k === 'string' && /^med\d+$/.test(k); })) {
+        const migrated = [];
+        let changed = false;
+        for (let i = 0; i < p0.pinned.length; i++) {
+          let k = p0.pinned[i];
+          const m = /^med(\d+)$/.exec(k);
+          if (m) {
+            if (cur.meds[+m[1]]) {
+              k = medPinKey(+m[1], cur.meds[+m[1]]);
+              if (k !== p0.pinned[i]) changed = true;
+            } else {
+              // Slot is empty: identity unknowable and no pin button exists
+              // for it. Drop rather than keep an index pin that would latch
+              // onto whatever loot ends up at that index on the next death.
+              changed = true;
+              continue;
+            }
+          }
+          if (migrated.indexOf(k) < 0) migrated.push(k);
+        }
+        if (changed && RS.Save.setSafePouchPinned) RS.Save.setSafePouchPinned(migrated);
+      }
+    }
     const sum = getProtectedLoadoutSummary(cur);
     const coins = RS.Save && RS.Save.stashCount ? RS.Save.stashCount('coins') : 0;
     const next = sum.nextTier;
@@ -1082,7 +1197,9 @@
     for (let i = 0; i < sum.slots; i++) {
       const it = sum.chosen[i];
       if (it) {
-        const tag = it.pinned ? 'PINNED' : 'AUTO';
+        // Tag from the slot's actual mode: duplicate slots of one identity can
+        // match a pin but only the one consuming a slot may claim PINNED.
+        const tag = (sum.chosenSlots[it.slot] === 'pinned') ? 'PINNED' : 'AUTO';
         slotsHtml += '<div class="sp-chip filled r-' + escHtml(it.rarity) + '">' +
           '<span class="sp-shield">' + shieldSvg() + '</span>' +
           '<span class="sp-name">' + escHtml(it.name) + (it.count > 1 ? ' ×' + it.count : '') + '</span>' +
