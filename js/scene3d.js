@@ -14933,13 +14933,53 @@
     return rig;
   }
 
+  // These eight static GLBs reference the same external, immutable atlas.
+  // Keep the texture alive with MODEL_CACHE but retain each material's identity.
+  const HOUSING_ATLAS_IDS = new Set([
+    'buildings/cottage_thatch', 'buildings/cottage_slate', 'buildings/cottage_red',
+    'buildings/cottage_ruined', 'buildings/library_hall',
+    'buildings/chapel', 'buildings/guardhouse', 'buildings/wizard_tower'
+  ]);
+  let housingEmissive = null;
+  function shareHousingEmissive(gltf, mat) {
+    const parser = gltf.parser;
+    const tex = mat.emissiveMap;
+    if (!tex || !parser || !parser.associations) return;
+    const ref = parser.associations.get(tex);
+    const json = parser.json;
+    const binding = ref && json.textures && json.textures[ref.textures];
+    const image = binding && json.images && json.images[binding.source];
+    if (!image || image.uri !== 'architecture-housing/housing-emissive.png' ||
+        binding.extensions || !json.materials || json.materials.length !== 1) return;
+    const slot = json.materials[0].emissiveTexture;
+    if (!slot || slot.index !== ref.textures || slot.texCoord || slot.extensions ||
+        !tex.image || tex.image.width !== 1536 || tex.image.height !== 1536 ||
+        tex.encoding !== THREE.sRGBEncoding || tex.flipY || tex.premultiplyAlpha ||
+        tex.format !== THREE.RGBAFormat || tex.type !== THREE.UnsignedByteType ||
+        tex.wrapS !== THREE.RepeatWrapping || tex.wrapT !== THREE.RepeatWrapping ||
+        tex.magFilter !== THREE.LinearFilter || tex.minFilter !== THREE.LinearMipmapLinearFilter ||
+        !tex.generateMipmaps || tex.anisotropy !== 1 || tex.rotation ||
+        tex.offset.x || tex.offset.y || tex.repeat.x !== 1 || tex.repeat.y !== 1) return;
+    if (!housingEmissive) {
+      housingEmissive = tex;
+      tex.addEventListener('dispose', function () { housingEmissive = null; });
+    }
+    if (tex === housingEmissive) return;
+    mat.emissiveMap = housingEmissive;
+    tex.dispose();
+  }
+
   function buildModelRecord(rec, gltf) {
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
     let rigged = false;
     const preserveRole = rec.id === HERO_MODEL_ID;
     const grain = mobGrainFor(rec.id, gltf);
-    function tune(mat) { return tuneModelMaterial(mat, preserveRole, grain); }
+    const housing = HOUSING_ATLAS_IDS.has(rec.id) && rec.file === rec.id + '.glb';
+    function tune(mat) {
+      if (housing && mat) shareHousingEmissive(gltf, mat);
+      return tuneModelMaterial(mat, preserveRole || housing, grain);
+    }
     scene.traverse(function (obj) {
       if (obj.isSkinnedMesh) rigged = true;
       if (obj.isMesh && obj.material) {
