@@ -97,6 +97,20 @@
       if (row && !row.classList.contains('blocked')) {
         const i = parseInt(row.getAttribute('data-take'), 10);
         if (isFinite(i)) takeOne(i);
+        return;
+      }
+      // Area rows are whole-row pickups: icon/name/background taps route
+      // through the same render index captured at render time as the TAKE
+      // button (same eligibility recheck, blocked no-op, partial semantics).
+      // The [data-act] branch above returns first, so a button tap can never
+      // double-fire through this path.
+      const arow = e.target.closest('.loot-row[data-ri]');
+      if (arow && state.area && !arow.classList.contains('blocked')) {
+        const entry = (state.areaRows || [])[parseInt(arow.getAttribute('data-ri'), 10)];
+        const got = entry && state.loot.takeFromAreaDrop
+          ? state.loot.takeFromAreaDrop(entry.src, entry.i) : 0;
+        if (got <= 0) RS.Audio.deny();
+        render();
       }
     });
     window.addEventListener('keydown', function (e) {
@@ -331,6 +345,55 @@
     return ' <span class="lr-lock" title="' + reason + '">' + RS.Icons.svg('lock') + '<span>' + txt + '</span></span>';
   }
 
+  // --- Display-only loot ordering (container + area rows) ----------------
+  // Precedence (all descending unless noted):
+  //   1. Rarity — RS.RARITY_ORDER index (legendary → common). An unrecognized
+  //      rarity ranks 0 (same as common), never above a known rarity.
+  //   2. Applicable tier strength — RS.TIERS[def.tier].order when the item's
+  //      tier exists in RS.TIERS (metal/robe/leather families each run
+  //      order 1..5-7). An absent or unknown tier ranks 0, i.e. weaker than
+  //      every real tier — never stronger. Equal order across different
+  //      families ties and falls through to value.
+  //   3. Per-unit value — def.value (stack value is still shown as before).
+  //   4. Area view only: source/pile order ascending (position in the
+  //      eligible nearby list), then original stack index ascending —
+  //      stable, deterministic global ties across piles.
+  //   5. Single-container view: original stack index ascending.
+  // Only an index list is sorted: source arrays, pack and persistence are
+  // never reordered, and every rendered button keeps the exact original
+  // source/index/item identity. Unknown item ids keep the existing skip.
+  function lootRarityRank(def) {
+    const order = RS.RARITY_ORDER || [];
+    const r = def ? order.indexOf(def.rarity) : -1;
+    return r < 0 ? 0 : r;
+  }
+  function lootTierRank(def) {
+    const t = (def && def.tier && RS.TIERS) ? RS.TIERS[def.tier] : null;
+    return (t && typeof t.order === 'number') ? t.order : 0;
+  }
+  // sa/sb (optional): source/pile ordinals for the global area sort; compared
+  // after value and before the original stack index. Single-container callers
+  // omit them, leaving the original index tiebreak untouched.
+  function lootRowCompare(a, b, ai, bi, sa, sb) {
+    const da = RS.ITEMS[a.id], db = RS.ITEMS[b.id];
+    const ra = lootRarityRank(da), rb = lootRarityRank(db);
+    if (ra !== rb) return rb - ra;
+    const ta = lootTierRank(da), tb = lootTierRank(db);
+    if (ta !== tb) return tb - ta;
+    const va = (da && da.value) || 0, vb = (db && db.value) || 0;
+    if (va !== vb) return vb - va;
+    if (sa != null && sa !== sb) return sa - sb;
+    return ai - bi;
+  }
+  function lootSortedIndices(items) {
+    const idx = [];
+    for (let i = 0; i < items.length; i++) {
+      if (RS.ITEMS[items[i].id]) idx.push(i);
+    }
+    idx.sort(function (x, y) { return lootRowCompare(items[x], items[y], x, y); });
+    return idx;
+  }
+
   function rowHtml(def, count, opts) {
     opts = opts || {};
     const badge = opts.showLock ? lockBadgeHtml(def) : '';
@@ -408,33 +471,46 @@
             '<div class="loot-empty-sub">Search a remains pile, then stand close to loot the ground.</div>' +
             '</div>';
         }
+        // GLOBAL display order: one flat list across every eligible pile,
+        // sorted rarity > tier > per-unit value, ties by source position in
+        // the eligible list then original stack index. Contiguous per-pile
+        // groups would defeat the global top-of-list requirement, so each
+        // row instead carries a source badge. Rows keep exact {src, i}
+        // identity via areaRows/data-ri, so takes route to the same stack
+        // no matter where the row sorts. Source arrays are never touched.
+        const flat = [];
         for (let s = 0; s < areaList.length; s++) {
-          const src = areaList[s];
-          const srcItems = src.items || [];
-          const key = areaKey(src, s);
-          html += '<div class="loot-group-title" data-src="' + key + '">' + (src.name || 'Remains Pile').toUpperCase() +
-            ' <span class="loot-group-right"><span>' + srcItems.length +
-            (srcItems.length === 1 ? ' STACK' : ' STACKS') + '</span></span></div>';
+          const srcItems = areaList[s].items || [];
           for (let i = 0; i < srcItems.length; i++) {
-            const st = srcItems[i];
-            const def = RS.ITEMS[st.id];
-            if (!def) continue;
-            const fit = inv.maxFit(st.id, st.count);
-            const blocked = fit <= 0;
-            const badge = lockBadgeHtml(def);
-            const ri = areaRows.length;
-            areaRows.push({ src: src, i: i });
-            html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '">' +
-              '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
-              '<div class="lr-info">' +
-                '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + badge + '</div>' +
-                '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
-                  (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
-              '</div>' +
-              '<button class="lr-btn" type="button" data-act="take" data-ri="' + ri + '"' + (blocked ? ' disabled' : '') + '>' +
-                (blocked ? 'FULL' : (fit < st.count ? 'TAKE ' + fit : 'TAKE')) + '</button>' +
-              '</div>';
+            if (RS.ITEMS[srcItems[i].id]) flat.push({ si: s, i: i });
           }
+        }
+        flat.sort(function (x, y) {
+          return lootRowCompare(areaList[x.si].items[x.i], areaList[y.si].items[y.i],
+            x.i, y.i, x.si, y.si);
+        });
+        for (let k = 0; k < flat.length; k++) {
+          const si = flat[k].si, i = flat[k].i;
+          const src = areaList[si];
+          const st = (src.items || [])[i];
+          const def = RS.ITEMS[st.id];
+          const fit = inv.maxFit(st.id, st.count);
+          const blocked = fit <= 0;
+          const badge = lockBadgeHtml(def);
+          const ri = areaRows.length;
+          areaRows.push({ src: src, i: i });
+          const srcLabel = (src.name || 'Remains Pile').toUpperCase();
+          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '" data-ri="' + ri + '">' +
+            '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
+            '<div class="lr-info">' +
+              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' +
+                '<span class="lr-src" style="font:700 8px/1 var(--mono);letter-spacing:.06em;color:var(--faint);border:1px solid var(--line-strong);border-radius:3px;padding:2px 4px;margin-left:5px;white-space:nowrap;vertical-align:1px">' + srcLabel + '</span>' + badge + '</div>' +
+              '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
+                (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
+            '</div>' +
+            '<button class="lr-btn" type="button" data-act="take" data-ri="' + ri + '"' + (blocked ? ' disabled' : '') + '>' +
+              (blocked ? 'FULL' : (fit < st.count ? 'TAKE ' + fit : 'TAKE')) + '</button>' +
+            '</div>';
         }
       } else if (!items.length) {
         html += '<div class="loot-empty">' +
@@ -443,7 +519,11 @@
           '<div class="loot-empty-sub">Nothing left to take.</div>' +
           '</div>';
       } else {
-        for (let i = 0; i < items.length; i++) {
+        // Sorted display order only: data-take/data-i keep the original
+        // con.items index, so take/re-render hit the exact same stack.
+        const order = lootSortedIndices(items);
+        for (let k = 0; k < order.length; k++) {
+          const i = order[k];
           const st = items[i];
           const def = RS.ITEMS[st.id];
           if (!def) continue;
