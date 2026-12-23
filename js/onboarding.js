@@ -64,6 +64,36 @@
     return !!(RS.Save && RS.Save.isOnboardingComplete && RS.Save.isOnboardingComplete());
   }
 
+  // Exact onboarding-field snapshot/restore for the enclosing-transaction
+  // path. Save exposes its profile via a data getter; we only ever touch the
+  // onboarding subtree, so a failed/no-op/partial STAGED mutation can be
+  // undone without touching — and without aborting — an unrelated enclosing
+  // transaction's other fields.
+  function snapshotOnboarding(S) {
+    const st = S.getOnboardingSteps ? S.getOnboardingSteps() : null;
+    return {
+      steps: st ? { move: !!st.move, attack: !!st.attack, loot: !!st.loot, extract: !!st.extract } : null,
+      completed: !!(S.isOnboardingComplete && S.isOnboardingComplete()),
+    };
+  }
+
+  function restoreOnboarding(S, snap) {
+    if (!snap || !S || !S.data || typeof S.data !== 'object') return;
+    const d = S.data;
+    if (!d.onboarding || typeof d.onboarding !== 'object') {
+      d.onboarding = { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
+    }
+    const ob = d.onboarding;
+    ob.completed = snap.completed;
+    if (!ob.steps || typeof ob.steps !== 'object') {
+      ob.steps = { move: false, attack: false, loot: false, extract: false };
+    }
+    const keys = ['move', 'attack', 'loot', 'extract'];
+    for (let i = 0; i < keys.length; i++) {
+      ob.steps[keys[i]] = !!(snap.steps && snap.steps[keys[i]]);
+    }
+  }
+
   // Durability gate: tutorial progress only counts once a real storage write
   // has landed. Runs the mutation inside the Save turn-in transaction
   // (txBegin/txCommit/txAbort) so the update is exactly one write, and never
@@ -72,15 +102,35 @@
   // through Save's independent public getters before returning true; a
   // refused write, a silent no-op mutator or a partial state aborts the
   // profile snapshot and nothing is persisted or shown.
-  function durableWrite(mutate) {
+  //
+  // When an enclosing transaction is open we may NOT commit (its snapshot
+  // owns the single write) and we may NOT abort it (unrelated work). The
+  // mutation is staged and its onboarding fields snapshotted: a failed
+  // no-op/partial stage restores exactly those fields and declines; a
+  // successful stage hands every runtime effect (readSteps/advance/toast)
+  // to Save.txDefer so it only runs if the REAL outer commit lands. An
+  // aborted outer commit drops the deferred effects with the rolled-back
+  // profile, so runtime and storage can never diverge.
+  function durableWrite(mutate, onSuccess) {
     const S = RS.Save;
     if (!S || typeof mutate !== 'function') return false;
-    if (S.txOpen && S.txOpen()) {
-      // Enclosing transaction owns the durable write; don't nest, but still
-      // refuse a no-op or partial mutation.
+    const runSuccess = function () {
+      if (typeof onSuccess === 'function') {
+        try { onSuccess(); } catch (e) { /* best-effort feedback */ }
+      }
+    };
+    if (typeof S.txOpen === 'function' && S.txOpen()) {
+      if (typeof S.txDefer !== 'function') {
+        // Cannot know the outer commit outcome and cannot defer feedback:
+        // decline before any durable effect can leak.
+        return false;
+      }
+      const prev = snapshotOnboarding(S);
       let changed = false;
       try { changed = !!mutate(); } catch (e) { changed = false; }
-      return changed;
+      if (!changed) { restoreOnboarding(S, prev); return false; }
+      S.txDefer(runSuccess);
+      return true;
     }
     if (typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' ||
         typeof S.txAbort !== 'function') return false;
@@ -91,6 +141,7 @@
     let committed = false;
     try { committed = !!S.txCommit(); } catch (e) { committed = false; }
     if (!committed) { S.txAbort(); return false; }
+    runSuccess();
     return true;
   }
 
@@ -98,7 +149,7 @@
   // completion flag, with an exact independent postcondition read back
   // through Save's getters. Returns false (leaving profile and runtime
   // untouched) on refusal, no-op or partial state.
-  function completeTutorial() {
+  function completeTutorial(onDone) {
     const S = RS.Save;
     if (!S || !S.completeOnboarding) return false;
     return durableWrite(function () {
@@ -108,7 +159,7 @@
       const st = S.getOnboardingSteps ? S.getOnboardingSteps() : null;
       return done && S.isOnboardingComplete && S.isOnboardingComplete() === true &&
         !!st && st.move && st.attack && st.loot && st.extract;
-    });
+    }, onDone);
   }
 
   function esc(str) {
@@ -199,15 +250,19 @@
 
   function finish(showToast) {
     if (!active && !RS.Save) return;
-    const completed = completeTutorial();
-    active = false;
-    current = null;
-    holdState = '';
-    holdReassert = false;
-    readSteps();
-    if (showToast && completed && RS.UI && RS.UI.showHint) {
-      RS.UI.showHint('First raid tutorial complete', 4.5);
-    }
+    // Runtime end-state and the success toast only apply once the completion
+    // write actually landed (deferred when an enclosing tx owns the commit);
+    // a refusal leaves the tutorial active so the next begin resumes it.
+    completeTutorial(function () {
+      active = false;
+      current = null;
+      holdState = '';
+      holdReassert = false;
+      readSteps();
+      if (showToast && RS.UI && RS.UI.showHint) {
+        RS.UI.showHint('First raid tutorial complete', 4.5);
+      }
+    });
   }
 
   // Called from combat/loot hooks. Records the step and advances the card
@@ -223,11 +278,12 @@
       // so a silent no-op mutator can never advance the guide.
       const st = RS.Save.getOnboardingSteps ? RS.Save.getOnboardingSteps() : null;
       return !!(st && st[key]);
+    }, function () {
+      readSteps();
+      if (!active) return;
+      if (key === current) advance();
     });
     if (!changed) return false;
-    readSteps();
-    if (!active) return true;
-    if (key === current) advance();
     return true;
   }
 
@@ -279,12 +335,14 @@
     holdState = '';
     holdReassert = false;
     if (outcome === 'extracted') {
-      readSteps();
       // One durable commit covers the extract flag AND the completion flag.
-      // On refusal, no-op or partial state nothing persists: the raid still
-      // ends (below), and the next actual begin resumes the last unfinished
-      // step. Extraction ends the raid, so no completion toast either way.
-      completeTutorial();
+      // On refusal, no-op or partial state nothing persists — including when
+      // an enclosing transaction owns the commit, where a partial stage is
+      // rolled back field-exactly and the runtime effects are deferred until
+      // the REAL outer commit: the raid still ends (below), and the next
+      // actual begin resumes the last unfinished step. Extraction ends the
+      // raid, so no completion toast either way.
+      completeTutorial(function () { readSteps(); });
       active = false;
       current = null;
     } else {
