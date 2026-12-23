@@ -105,12 +105,26 @@
     if (a === 'take') takeOne(i);
     else if (a === 'use') {
       const where = act.getAttribute('data-where') || 'pack';
+      // Capture stack identity and teleport kind before useItem: a successful
+      // teleport consumes the stack, which can splice and resort the list.
+      const list = where === 'loadout' ? state.loot.inv.consumables : state.loot.inv.items;
+      const st = list[i];
+      const def = st ? RS.ITEMS[st.id] : null;
+      const wasTeleport = !!(def && def.cat === 'consumable' && def.teleport &&
+        RS.WorldLife && RS.WorldLife.useTeleportTab);
       const res = state.loot.useItem(where, i);
       if (!res.ok) {
         RS.Audio.deny();
         RS.Render.spawnFloat(res.msg || 'CANNOT USE', state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
+        render();
+      } else if (wasTeleport && RS.WorldLife.isTeleporting()) {
+        // A teleport channel started. While this sheet is open the world is
+        // paused (main.js), so the channel would freeze on the spent rune.
+        // Dismiss via the normal close path (input reset, back to gameplay).
+        closeLoot();
+      } else {
+        render();
       }
-      render();
     } else if (a === 'alch') {
       if (RS.Alchemy && RS.Alchemy.castRaidAlch) {
         const res = RS.Alchemy.castRaidAlch(state.loot, i);
