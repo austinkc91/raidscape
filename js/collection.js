@@ -779,16 +779,28 @@
 
   // Bank-activation postcondition: Save must actually hold the complete
   // intended active trail (tier, step, totalSteps, steps and startedAt) —
-  // not a missing, no-op or partial transition. Compared field-by-field plus
-  // a strict steps deep-compare so any altered/omitted step state fails.
+  // not a missing, no-op or partial transition. `expected` must be an
+  // independent immutable snapshot taken BEFORE the setter ran: Save stores
+  // the passed object by reference, so comparing against the live input
+  // would compare mutated-vs-mutated and pass an in-place partial change.
+  // Also enforces intrinsic consistency of the committed trail itself.
+  function deepCopyTrail(t) {
+    try { return JSON.parse(JSON.stringify(t)); } catch (e) { return null; }
+  }
+
   function clueTrailCommitted(expected) {
     if (!RS.Save || !RS.Save.getClues) return false;
+    if (!expected || typeof expected !== 'object' || !Array.isArray(expected.steps)) return false;
     const clues = RS.Save.getClues();
     const actual = clues && clues.active;
     if (!actual || typeof actual !== 'object') return false;
+    // Intrinsic consistency: a committed trail must agree with itself.
+    if (!Array.isArray(actual.steps) || actual.totalSteps !== actual.steps.length ||
+        !(actual.totalSteps > 0)) return false;
+    if (typeof actual.step !== 'number' || actual.step < 0 || actual.step >= actual.totalSteps) return false;
     if (actual.tier !== expected.tier || actual.step !== expected.step ||
         actual.totalSteps !== expected.totalSteps || actual.startedAt !== expected.startedAt) return false;
-    if (!Array.isArray(actual.steps) || actual.steps.length !== expected.steps.length) return false;
+    if (actual.steps.length !== expected.steps.length) return false;
     try {
       if (JSON.stringify(actual.steps) !== JSON.stringify(expected.steps)) return false;
     } catch (e) { return false; }
@@ -820,12 +832,16 @@
       }
       const steps = rollTrailSteps(tier);
       const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
+      // Independent immutable snapshot of the intended complete trail BEFORE
+      // the setter: Save keeps the passed object by reference, so an in-place
+      // partial mutation of it must not be able to redefine the expectation.
+      const intended = deepCopyTrail(active);
       // skipSave: the transaction's single commit persists the new trail.
       RS.Save.setActiveClue(active, true);
       // Atomic postcondition: verify the profile actually carries the
       // complete intended trail before the commit lands; a missing, no-op or
       // partial transition aborts and rolls back exactly (no writes/toasts).
-      if (!clueTrailCommitted(active)) {
+      if (!clueTrailCommitted(intended)) {
         return { ok: false, msg: 'Trail activation failed — Bank restored' };
       }
       RS.Save.txDefer(function () {
