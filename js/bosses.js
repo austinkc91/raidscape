@@ -315,14 +315,39 @@
       const stype = types[i];
       const sdef = RS.ENEMY_TYPES && RS.ENEMY_TYPES[stype];
       if (!sdef) continue;
-      const a = (i / types.length) * TAU + Math.random() * 0.9;
-      let sx = boss.x + Math.cos(a) * (boss.r + 78);
-      let sy = boss.y + Math.sin(a) * (boss.r + 78);
-      if (world && world.isBlocked && world.isBlocked(sx, sy, sdef.r + 8)) {
-        sx = boss.x + Math.cos(a + Math.PI) * 55;
-        sy = boss.y + Math.sin(a + Math.PI) * 55;
-        if (world.isBlocked(sx, sy, sdef.r + 8)) { sx = boss.x; sy = boss.y; }
+      // Collision-validated bounded spawn search: try the authored ring spot
+      // and its opposite first, then additional angles/radii. Never place an
+      // add on the boss or on another live reinforcement, and never inside a
+      // blocked tile. If no actual legal site exists, skip this add (counts
+      // stay consistent) and let a later natural wave retry.
+      const occupied = [];
+      for (let k = 0; k < combat.enemies.length; k++) {
+        const m = combat.enemies[k];
+        if (m && m !== boss && m.alive && !m.removed && m._isBossAdd) {
+          occupied.push({ x: m.x, y: m.y, r: m.r || 0 });
+        }
       }
+      occupied.push({ x: boss.x, y: boss.y, r: boss.r || 0 });
+      const freeAt = function (x, y) {
+        if (world && world.isBlocked && world.isBlocked(x, y, sdef.r + 8)) return false;
+        for (let k = 0; k < occupied.length; k++) {
+          const s = occupied[k];
+          if (Math.hypot(x - s.x, y - s.y) < sdef.r + s.r + 4) return false;
+        }
+        return true;
+      };
+      const a0 = (i / types.length) * TAU + Math.random() * 0.9;
+      const radii = [boss.r + 78, 55, boss.r + 40];
+      let sx = null, sy = null;
+      for (let ri = 0; ri < radii.length && sx === null; ri++) {
+        for (let k = 0; k < 16 && sx === null; k++) {
+          const a = (k % 2 === 0 ? a0 : a0 + Math.PI) + Math.floor(k / 2) * (TAU / 8);
+          const cx = boss.x + Math.cos(a) * radii[ri];
+          const cy = boss.y + Math.sin(a) * radii[ri];
+          if (freeAt(cx, cy)) { sx = cx; sy = cy; }
+        }
+      }
+      if (sx === null) continue;
       // Correct Enemy constructor signature: (kind, x, y, rng, world, zone, zoneTier, camp)
       const add = new RS.Enemy(stype, sx, sy, rng, world, boss.zone, boss.zoneTier, boss.camp);
       add._isBossAdd = true;
