@@ -12049,7 +12049,10 @@
     const head = gd.head || null;
     const cape = gd.cape || null;
     const neck = gd.neck || null;
-    const body = gd.body || (player && player.armorDef) || null;
+    // gearDefs is authoritative once present: a real unequip clears gearDefs.body
+    // while the legacy armorDef mirror can persist (player.js set-only), so only
+    // fall back to armorDef when the player carries no gearDefs map at all.
+    const body = (player && player.gearDefs) ? (gd.body || null) : ((player && player.armorDef) || null);
     const legs = gd.legs || null;
     const gloves = gd.gloves || null;
     const boots = gd.boots || null;
@@ -12118,6 +12121,11 @@
     vis('HeroGearHelmCoif', !!head && !hooded && headFam === 'leather');
     vis('HeroGearHood', !!head && hooded);
     vis('HeroHair', !head);
+    vis('HeroNeutralArmor', !body);
+    vis('HeroNeutralTunicSkirt', !body);
+    vis('HeroNeutralLegs', !legs);
+    vis('HeroNeutralGloves', !gloves);
+    vis('HeroNeutralBoots', !boots);
     vis('HeroGearQuiver', wkind === 'ranged');
 
     // ---- weapon mesh --------------------------------------------------------
@@ -12293,7 +12301,8 @@
     const head = gd.head || null;
     const cape = gd.cape || null;
     const neck = gd.neck || null;
-    const body = gd.body || (player && player.armorDef) || null;
+    // Authoritative gearDefs mirror of applyHeroGear: see body lookup note there.
+    const body = (player && player.gearDefs) ? (gd.body || null) : ((player && player.armorDef) || null);
     const legs = gd.legs || null;
     const gloves = gd.gloves || null;
     const boots = gd.boots || null;
@@ -14651,7 +14660,7 @@
     ].join('|');
   }
 
-  function tuneModelMaterial(mat) {
+  function tuneModelMaterial(mat, preserveRole) {
     if (!mat) return mat;
     if (!mat.isMeshStandardMaterial) return mat;
     // No environment map in the scene: metallic PBR surfaces go black, so
@@ -14663,6 +14672,9 @@
     if (mat.normalMap) mat.normalMap = tuneModelTexture(mat.normalMap, true);
     if (mat.roughnessMap) mat.roughnessMap = tuneModelTexture(mat.roughnessMap, true);
     if (mat.metalnessMap) mat.metalnessMap = tuneModelTexture(mat.metalnessMap, true);
+    // The hero reuses maps across skin, neutral clothing and separate gear slots.
+    // Keep their authored names so heroCloneMaterial can own each tint per rig.
+    if (preserveRole) return mat;
     const sig = modelMaterialSignature(mat);
     if (!sig) return mat;
     const cached = MODEL_MAT_CACHE[sig];
@@ -14888,11 +14900,13 @@
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
     let rigged = false;
+    const preserveRole = rec.id === HERO_MODEL_ID;
+    function tune(mat) { return tuneModelMaterial(mat, preserveRole); }
     scene.traverse(function (obj) {
       if (obj.isSkinnedMesh) rigged = true;
       if (obj.isMesh && obj.material) {
-        if (Array.isArray(obj.material)) obj.material = obj.material.map(tuneModelMaterial);
-        else obj.material = tuneModelMaterial(obj.material);
+        if (Array.isArray(obj.material)) obj.material = obj.material.map(tune);
+        else obj.material = tune(obj.material);
         obj.castShadow = true;
         obj.receiveShadow = true;
         if (obj.isSkinnedMesh) obj.frustumCulled = false;

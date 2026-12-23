@@ -743,19 +743,112 @@
     });
   }
 
+  // Bank-side clue activation / casket opening share the Grand Exchange
+  // transaction contract: fail closed when the durable tx API is missing, no
+  // nesting (an open transaction owns persistence), one commit that must
+  // really reach storage, exact snapshot rollback otherwise, and every piece
+  // of player feedback (toasts, runtime loot memory) queued via txDefer so it
+  // only fires after the commit succeeds and is dropped with an aborted
+  // attempt.
+  function clueRunTransaction(body) {
+    if (!RS.Save || !RS.Save.txOpen || !RS.Save.txBegin || !RS.Save.txCommit ||
+        !RS.Save.txAbort || !RS.Save.txDefer) {
+      return { ok: false, msg: 'Bank unavailable — try again' };
+    }
+    if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
+    RS.Save.txBegin();
+    let result = null;
+    try {
+      result = body();
+    } catch (err) {
+      result = { ok: false, msg: 'Bank error — profile restored' };
+    }
+    const done = !!(result && result.ok);
+    const committed = done ? RS.Save.txCommit() : false;
+    if (!committed) {
+      // Rejected or real write failure: txAbort restores the exact pre-attempt
+      // profile (deep snapshot, including stash, clues and collection log) and
+      // drops the queued feedback. No write happens here, so nothing of a
+      // failed attempt persists; a retry after storage recovery is clean.
+      RS.Save.txAbort();
+      if (done) return { ok: false, msg: 'Storage full — not saved, Bank restored' };
+      return result;
+    }
+    return result;
+  }
+
+  // Bank-activation postcondition: Save must actually hold the complete
+  // intended active trail (tier, step, totalSteps, steps and startedAt) —
+  // not a missing, no-op or partial transition. `expected` must be an
+  // independent immutable snapshot taken BEFORE the setter ran: Save stores
+  // the passed object by reference, so comparing against the live input
+  // would compare mutated-vs-mutated and pass an in-place partial change.
+  // Also enforces intrinsic consistency of the committed trail itself.
+  function deepCopyTrail(t) {
+    try { return JSON.parse(JSON.stringify(t)); } catch (e) { return null; }
+  }
+
+  function clueTrailCommitted(expected) {
+    if (!RS.Save || !RS.Save.getClues) return false;
+    if (!expected || typeof expected !== 'object' || !Array.isArray(expected.steps)) return false;
+    const clues = RS.Save.getClues();
+    const actual = clues && clues.active;
+    if (!actual || typeof actual !== 'object') return false;
+    // Intrinsic consistency: a committed trail must agree with itself.
+    if (!Array.isArray(actual.steps) || actual.totalSteps !== actual.steps.length ||
+        !(actual.totalSteps > 0)) return false;
+    if (typeof actual.step !== 'number' || actual.step < 0 || actual.step >= actual.totalSteps) return false;
+    if (actual.tier !== expected.tier || actual.step !== expected.step ||
+        actual.totalSteps !== expected.totalSteps || actual.startedAt !== expected.startedAt) return false;
+    if (actual.steps.length !== expected.steps.length) return false;
+    try {
+      if (JSON.stringify(actual.steps) !== JSON.stringify(expected.steps)) return false;
+    } catch (e) { return false; }
+    return true;
+  }
+
   function activateClue(tier, consumeFromStash) {
     if (!RS.Save || !RS.Save.getClues) return { ok: false, msg: 'Save unavailable' };
     const meta = CLUE_TIER_META[tier];
     if (!meta) return { ok: false, msg: 'Invalid clue tier' };
-    if (consumeFromStash) {
-      if (RS.Save.stashCount(meta.itemId) <= 0) return { ok: false, msg: 'No ' + meta.name + ' Clue Scroll in Bank' };
-      RS.Save.removeFromStash(meta.itemId, 1);
+    if (!consumeFromStash) {
+      // Non-bank path (raid pickup auto-activation): unchanged — no stash
+      // debit, immediate activation and toast.
+      const steps = rollTrailSteps(tier);
+      const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
+      RS.Save.setActiveClue(active);
+      showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
+      return { ok: true, clue: active };
     }
-    const steps = rollTrailSteps(tier);
-    const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
-    RS.Save.setActiveClue(active);
-    showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
-    return { ok: true, clue: active };
+    // Bank path: one durable transaction — scroll debit, trail activation and
+    // the success toast commit or roll back as a single unit. An existing
+    // active trail is replaced exactly as before, only now atomically.
+    return clueRunTransaction(function () {
+      const before = RS.Save.stashCount(meta.itemId);
+      if (before <= 0) return { ok: false, msg: 'No ' + meta.name + ' Clue Scroll in Bank' };
+      // Checked debit: the scroll must actually leave the stash.
+      if (!RS.Save.removeFromStash(meta.itemId, 1) || RS.Save.stashCount(meta.itemId) !== before - 1) {
+        return { ok: false, msg: 'Scroll debit failed — Bank restored' };
+      }
+      const steps = rollTrailSteps(tier);
+      const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
+      // Independent immutable snapshot of the intended complete trail BEFORE
+      // the setter: Save keeps the passed object by reference, so an in-place
+      // partial mutation of it must not be able to redefine the expectation.
+      const intended = deepCopyTrail(active);
+      // skipSave: the transaction's single commit persists the new trail.
+      RS.Save.setActiveClue(active, true);
+      // Atomic postcondition: verify the profile actually carries the
+      // complete intended trail before the commit lands; a missing, no-op or
+      // partial transition aborts and rolls back exactly (no writes/toasts).
+      if (!clueTrailCommitted(intended)) {
+        return { ok: false, msg: 'Trail activation failed — Bank restored' };
+      }
+      RS.Save.txDefer(function () {
+        showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
+      });
+      return { ok: true, clue: active };
+    });
   }
 
   function rollCasketRewards(tier) {
@@ -810,22 +903,109 @@
   function openCasket(tier, consumeFromStash) {
     const meta = CLUE_TIER_META[tier];
     if (!meta || !RS.Save) return { ok: false, msg: 'Invalid casket' };
-    if (consumeFromStash) {
-      if (RS.Save.stashCount(meta.casketId) <= 0) return { ok: false, msg: 'No ' + meta.name + ' Casket in Bank' };
-      RS.Save.removeFromStash(meta.casketId, 1);
+    if (!consumeFromStash) {
+      // Non-bank path: unchanged legacy behavior.
+      const rewards = rollCasketRewards(tier);
+      RS.Save.addToStash(rewards);
+      for (let i = 0; i < rewards.length; i++) {
+        if (rewards[i].id !== 'coins') recordItem(rewards[i].id, 'act_clues', rewards[i].count);
+      }
+      lastCasketLoot = { tier: tier, meta: meta, items: rewards, at: Date.now() };
+      const totalGp = rewards.reduce(function (acc, it) {
+        const d = RS.ITEMS && RS.ITEMS[it.id];
+        return acc + (d ? (d.value || 0) * it.count : 0);
+      }, 0);
+      showToast('CASKET OPENED', meta.name + ' Reward Casket — ' + fmtGp(totalGp) + ' loot!', meta.color);
+      return { ok: true, rewards: rewards, totalGp: totalGp };
     }
-    const rewards = rollCasketRewards(tier);
-    RS.Save.addToStash(rewards);
-    for (let i = 0; i < rewards.length; i++) {
-      if (rewards[i].id !== 'coins') recordItem(rewards[i].id, 'act_clues', rewards[i].count);
-    }
-    lastCasketLoot = { tier: tier, meta: meta, items: rewards, at: Date.now() };
-    const totalGp = rewards.reduce(function (acc, it) {
-      const d = RS.ITEMS && RS.ITEMS[it.id];
-      return acc + (d ? (d.value || 0) * it.count : 0);
-    }, 0);
-    showToast('CASKET OPENED', meta.name + ' Reward Casket — ' + fmtGp(totalGp) + ' loot!', meta.color);
-    return { ok: true, rewards: rewards, totalGp: totalGp };
+    // Bank path: one durable transaction — casket debit, full reward credit,
+    // collection log and all feedback commit or roll back as a single unit.
+    return clueRunTransaction(function () {
+      const before = RS.Save.stashCount(meta.casketId);
+      if (before <= 0) return { ok: false, msg: 'No ' + meta.name + ' Casket in Bank' };
+      // Checked debit: the casket must actually leave the stash.
+      if (!RS.Save.removeFromStash(meta.casketId, 1) || RS.Save.stashCount(meta.casketId) !== before - 1) {
+        return { ok: false, msg: 'Casket debit failed — Bank restored' };
+      }
+      const rewards = rollCasketRewards(tier);
+      // Aggregate repeated reward IDs (supply pools roll with replacement) so
+      // the credit verification covers merged stacks exactly.
+      const agg = {};
+      const beforeCounts = {};
+      for (let i = 0; i < rewards.length; i++) {
+        const rid = rewards[i].id;
+        if (!agg.hasOwnProperty(rid)) { beforeCounts[rid] = RS.Save.stashCount(rid); agg[rid] = 0; }
+        agg[rid] += rewards[i].count;
+      }
+      // Mutations stay in memory until the transaction's single commit; addToStash
+      // is verified per aggregated ID — a partial or no-op credit aborts.
+      RS.Save.addToStash(rewards, true);
+      const ids = Object.keys(agg);
+      for (let i = 0; i < ids.length; i++) {
+        if (RS.Save.stashCount(ids[i]) !== beforeCounts[ids[i]] + agg[ids[i]]) {
+          return { ok: false, msg: 'Bank credit failed — casket restored' };
+        }
+      }
+      // Collection log: record silently; new-slot toasts are deferred until
+      // the commit actually lands (diary claims/toasts defer via txDefer too).
+      // The transaction also promises the collection record: capture canonical
+      // per-item global AND category (act_clues) baselines first, then verify
+      // exact aggregate deltas after recording (repeated derived/base IDs
+      // merge per real Save collection semantics); a failed or partial record
+      // aborts and rolls back exactly.
+      const cl = RS.Save.getCollectionLog ? RS.Save.getCollectionLog() : null;
+      const recAgg = {}, recBefore = {};
+      for (let i = 0; i < rewards.length; i++) {
+        const base = canonicalBaseId(rewards[i].id);
+        if (!base || base === 'coins') continue;
+        if (!recAgg.hasOwnProperty(base)) {
+          recBefore[base] = {
+            g: (cl && cl.discovered && cl.discovered[base]) || 0,
+            c: (cl && cl.cats && cl.cats.act_clues && cl.cats.act_clues[base]) || 0
+          };
+          recAgg[base] = 0;
+        }
+        recAgg[base] += rewards[i].count;
+      }
+      const newSlots = [];
+      const seen = {};
+      for (let i = 0; i < rewards.length; i++) {
+        const rid = rewards[i].id;
+        if (rid === 'coins') continue;
+        const res = recordItem(rid, 'act_clues', rewards[i].count, { silent: true, skipSave: true });
+        if (res && res.isNewGlobal && UNIQUE_LOG_ITEMS[rid] && !seen[rid]) {
+          seen[rid] = true;
+          newSlots.push(rid);
+        }
+      }
+      if (!cl || !cl.discovered || !cl.cats) {
+        return { ok: false, msg: 'Collection record failed — casket restored' };
+      }
+      const recIds = Object.keys(recAgg);
+      for (let i = 0; i < recIds.length; i++) {
+        const base = recIds[i];
+        const g = cl.discovered[base] || 0;
+        const c = (cl.cats.act_clues && cl.cats.act_clues[base]) || 0;
+        if (g !== recBefore[base].g + recAgg[base] || c !== recBefore[base].c + recAgg[base]) {
+          return { ok: false, msg: 'Collection record failed — casket restored' };
+        }
+      }
+      const totalGp = rewards.reduce(function (acc, it) {
+        const d = RS.ITEMS && RS.ITEMS[it.id];
+        return acc + (d ? (d.value || 0) * it.count : 0);
+      }, 0);
+      // All feedback (and the runtime last-loot memory) waits for the commit;
+      // an aborted attempt leaves none of it behind.
+      RS.Save.txDefer(function () {
+        lastCasketLoot = { tier: tier, meta: meta, items: rewards, at: Date.now() };
+        for (let i = 0; i < newSlots.length; i++) {
+          const def = (RS.ITEMS && RS.ITEMS[newSlots[i]]) || PET_BY_ID[newSlots[i]];
+          showToast('COLLECTION LOG', 'New slot unlocked: ' + (def ? def.name : newSlots[i]), '#ffcf40');
+        }
+        showToast('CASKET OPENED', meta.name + ' Reward Casket — ' + fmtGp(totalGp) + ' loot!', meta.color);
+      });
+      return { ok: true, rewards: rewards, totalGp: totalGp };
+    });
   }
 
   function rollClueDrop(enemy, world) {

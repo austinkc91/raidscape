@@ -336,6 +336,9 @@
     gap: 18px;
     overflow: hidden;
   }
+  #result-main { display: block; }
+  #result-main .result-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #result-main .stat-label { font-size: 8.5px; white-space: normal; }
   #result-main, #result-loot { min-height: 0; overflow-y: auto; }
   #result-card .result-actions { grid-column: 1 / -1; flex-direction: row; }
   #result-loot { text-align: left; font-size: 13px; }
