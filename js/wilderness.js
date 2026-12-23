@@ -563,31 +563,62 @@
         en._plunderT = (en._plunderT || 0) + dt;
         if (en._plunderT >= 2.2) {
           en._plunderT = 0;
-          const stolen = best.items.shift();
-          if (stolen) {
-            en._plunderedItems = en._plunderedItems || [];
-            en._plunderedItems.push(stolen);
-            const def = RS.ITEMS && RS.ITEMS[stolen.id];
-            const label = def ? def.name : stolen.id;
-            if (RS.Render) {
-              RS.Render.spawnFloat('☠ RAIDER PLUNDERED ' + label.toUpperCase() + '!', best.x, best.y - 34, '#ff5252', 13);
-              RS.Render.spawnSparks(best.x, best.y - 8, 10, '#ff5252');
-            }
-            if (RS.UI && RS.UI.toast && p && Math.hypot(p.x - best.x, p.y - best.y) < 1600) {
-              RS.UI.toast('☠ An AI Raider plundered ' + label + ' from a Wilderness loot pile!', 'danger');
-            }
-            if (!best.items.length) {
-              best.state = 'empty';
-              if (best.wildernessPileId && RS.Save && RS.Save.removeWildernessPile) {
-                RS.Save.removeWildernessPile(best.wildernessPileId);
+          // Plunder is a durable transaction: the saved remainder (or full
+          // pile deletion) must be verified in storage BEFORE any live state
+          // or feedback changes, so a refused write rolls everything back and
+          // the next cycle stays a legitimate single-stack retry.
+          if (best.items && best.items.length) {
+            const stolen = best.items[0];
+            const remaining = best.items.slice(1);
+            if (persistPilePlunder(best, remaining)) {
+              best.items.splice(0, 1);
+              en._plunderedItems = en._plunderedItems || [];
+              en._plunderedItems.push(stolen);
+              const def = RS.ITEMS && RS.ITEMS[stolen.id];
+              const label = def ? def.name : stolen.id;
+              if (RS.Render) {
+                RS.Render.spawnFloat('☠ RAIDER PLUNDERED ' + label.toUpperCase() + '!', best.x, best.y - 34, '#ff5252', 13);
+                RS.Render.spawnSparks(best.x, best.y - 8, 10, '#ff5252');
               }
-            } else if (best.wildernessPileId && RS.Save && RS.Save.updateWildernessPile) {
-              RS.Save.updateWildernessPile(best.wildernessPileId, best.items);
+              if (RS.UI && RS.UI.toast && p && Math.hypot(p.x - best.x, p.y - best.y) < 1600) {
+                RS.UI.toast('☠ An AI Raider plundered ' + label + ' from a Wilderness loot pile!', 'danger');
+              }
+              if (!remaining.length) best.state = 'empty';
             }
+            // On refusal the pile stack, carried list and cues are untouched;
+            // _plunderT was reset above so exactly one retry can follow.
           }
         }
       }
     }
+  }
+
+  // Commits one pile mutation (remainder update or full deletion) through the
+  // Save transaction API so the durable write is verified before the caller
+  // touches live state. Returns true only when storage actually accepted it.
+  function persistPilePlunder(pile, remaining) {
+    if (!pile.wildernessPileId) return true;
+    const S = RS.Save;
+    if (!S) return false;
+    const empty = !remaining || !remaining.length;
+    if (empty ? typeof S.removeWildernessPile !== 'function' : typeof S.updateWildernessPile !== 'function') return false;
+    if (typeof S.txBegin === 'function' && typeof S.txCommit === 'function' && typeof S.txAbort === 'function') {
+      S.txBegin();
+      try {
+        if (empty) S.removeWildernessPile(pile.wildernessPileId);
+        else S.updateWildernessPile(pile.wildernessPileId, remaining);
+      } catch (e) {
+        S.txAbort();
+        return false;
+      }
+      const ok = S.txCommit();
+      if (!ok) S.txAbort();
+      return !!ok;
+    }
+    // Legacy Save without transactions: apply directly (best effort).
+    if (empty) S.removeWildernessPile(pile.wildernessPileId);
+    else S.updateWildernessPile(pile.wildernessPileId, remaining);
+    return true;
   }
 
   // ------------------------------------------------ death & loot pile drops
@@ -673,20 +704,54 @@
     return { level: lvl, dropped: dropped, pileId: pileId };
   }
 
+  function samePlunderPayload(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!a[i] || !b[i] || a[i].id !== b[i].id || a[i].count !== b[i].count) return false;
+    }
+    return true;
+  }
+
+  // Finds an already-published recovered plunder drop in the real container
+  // list, identified by source enemy or by exact payload identity.
+  function findRecoveredPlunder(cons, enemy, carried) {
+    for (let i = 0; i < cons.length; i++) {
+      const c = cons[i];
+      if (!c || c.name !== '☠ Recovered Plunder') continue;
+      if (c._plunderSource === enemy || samePlunderPayload(c.items, carried)) return c;
+    }
+    return null;
+  }
+
   function onEnemyDeath(enemy, lootSys) {
     if (!enemy || !lootSys) return;
-    // If an AI Raider had plundered items from a Wilderness pile, drop them all back!
-    if (enemy._plunderedItems && enemy._plunderedItems.length > 0 && lootSys._spawnDrop) {
-      const pile = lootSys._spawnDrop(
-        enemy.x + 14, enemy.y + 10,
-        enemy._plunderedItems.slice(),
-        4,
-        '☠ Recovered Plunder'
-      );
-      if (pile) pile.wildernessPile = true;
-      if (RS.Render) RS.Render.spawnFloat('✦ RECOVERED PLUNDER!', enemy.x, enemy.y - 36, '#ffd966', 14);
-      enemy._plunderedItems = [];
+    // Recovered plunder is only released once exactly one real, accessible
+    // drop is published; a no-op or throwing spawn keeps the payload so a
+    // retry can neither lose nor duplicate the goods.
+    const carried = enemy._plunderedItems;
+    if (!carried || !carried.length || typeof lootSys._spawnDrop !== 'function') return;
+    const cons = Array.isArray(lootSys.containers) ? lootSys.containers : [];
+    let pile = findRecoveredPlunder(cons, enemy, carried);
+    if (!pile) {
+      try {
+        pile = lootSys._spawnDrop(
+          enemy.x + 14, enemy.y + 10,
+          carried.slice(),
+          4,
+          '☠ Recovered Plunder'
+        );
+      } catch (e) {
+        // The spawn may have partially published before throwing; re-scan the
+        // container list instead of blindly retrying a duplicate spawn.
+        pile = findRecoveredPlunder(cons, enemy, carried);
+      }
+      if (pile && cons.indexOf(pile) === -1) pile = null; // not actually accessible
     }
+    if (!pile) return; // no false success: payload stays for a legitimate retry
+    pile.wildernessPile = true;
+    pile._plunderSource = enemy;
+    enemy._plunderedItems = [];
+    if (RS.Render) RS.Render.spawnFloat('✦ RECOVERED PLUNDER!', enemy.x, enemy.y - 36, '#ffd966', 14);
   }
 
   // ------------------------------------------------ loot & teleport hooks
