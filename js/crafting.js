@@ -815,34 +815,156 @@
     };
   }
 
+  // ------------------------------------------------ bulk salvage transaction
+  // bulkSalvage commits as one all-or-nothing unit: every confirmed removal,
+  // the exact proportionate payout for that removed subset, and durable
+  // persistence (including XP) all land together, or nothing mutates and no
+  // success is reported. NOTE: this tree's Save has no transaction API and
+  // Save.save() swallows storage errors, so durability is verified by reading
+  // the write back from the same storage key save.js uses ('raidscape.save').
+  // If the 23d durable Save/Skills transaction ships, prefer routing through it.
+  const SALVAGE_SAVE_KEY = 'raidscape.save'; // mirrors save.js KEY
+
+  function bulkSalvageFail(reason) {
+    return { ok: false, reason: reason, itemCount: 0, materials: [], coins: 0, xp: 0, skillXp: {} };
+  }
+
+  function bulkSalvageSnapshot() {
+    const d = RS.Save.data || {};
+    const skills = {};
+    const sk = d.skills || {};
+    for (const k in sk) {
+      if (sk[k] && typeof sk[k] === 'object') skills[k] = { xp: sk[k].xp || 0 };
+    }
+    return {
+      stash: (d.stash || []).map(function (s) { return { id: s.id, count: s.count }; }),
+      statsSalvaged: d.stats ? (d.stats.salvaged || 0) : 0,
+      skills: skills,
+      tempered: d.tempered ? Object.assign({}, d.tempered) : {},
+      loadout: d.loadout ? JSON.parse(JSON.stringify(d.loadout)) : null,
+    };
+  }
+
+  // Exact inverse of the snapshot: restores stash order/ids/counts, skill XP,
+  // salvage counter, temper map and loadout in place.
+  function bulkSalvageRestore(snap) {
+    const d = RS.Save.data;
+    if (!d) return;
+    d.stash = snap.stash.map(function (s) { return { id: s.id, count: s.count }; });
+    if (d.stats) d.stats.salvaged = snap.statsSalvaged;
+    if (!d.skills) d.skills = {};
+    for (const k in d.skills) {
+      if (snap.skills[k]) d.skills[k] = { xp: snap.skills[k].xp };
+      else delete d.skills[k];
+    }
+    d.tempered = Object.assign({}, snap.tempered);
+    if (snap.loadout) d.loadout = JSON.parse(JSON.stringify(snap.loadout));
+  }
+
+  // Save.save() keeps playing through quota/private-mode errors, so confirm the
+  // transaction actually reached storage before reporting success.
+  function bulkSalvageDurable() {
+    try {
+      const ls = (typeof window !== 'undefined' && window.localStorage)
+        || (typeof localStorage !== 'undefined' ? localStorage : null);
+      if (!ls || typeof ls.getItem !== 'function') return false;
+      return ls.getItem(SALVAGE_SAVE_KEY) === JSON.stringify(RS.Save.data);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function bulkSalvage(mode) {
     const prev = bulkSalvagePreview(mode);
-    if (!prev.ok || !RS.Save) return { ok: false, reason: 'Nothing to salvage', itemCount: 0, materials: [], coins: 0, xp: 0 };
-    let actuallySalvaged = 0;
-    for (let i = 0; i < prev.entries.length; i++) {
-      const e = prev.entries[i];
-      const spare = RS.Save.spareCount ? RS.Save.spareCount(e.id) : 0;
-      const take = Math.min(e.count, spare);
-      if (take <= 0) continue;
-      if (RS.Save.removeFromStash(e.id, take)) {
-        actuallySalvaged += take;
+    if (!prev.ok || !RS.Save) return bulkSalvageFail('Nothing to salvage');
+    const snap = bulkSalvageSnapshot();
+
+    // Phase 1 — exact all-or-nothing removals (memory only; nothing is saved
+    // until the whole confirmed set is staged). Any failed or throwing removal
+    // aborts the entire set and restores the exact pre-mutation state.
+    const taken = [];
+    let removed = 0;
+    try {
+      for (let i = 0; i < prev.entries.length; i++) {
+        const e = prev.entries[i];
+        const spare = RS.Save.spareCount ? RS.Save.spareCount(e.id) : 0;
+        const take = Math.min(e.count, spare);
+        if (take <= 0) continue;
+        if (!RS.Save.removeFromStash(e.id, take)) throw new Error('salvage-abort');
+        taken.push({ id: e.id, count: take });
+        removed += take;
         if (RS.Save.stashCount(e.id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(e.id, 0, true);
       }
-    }
-    if (actuallySalvaged <= 0) return { ok: false, reason: 'Nothing to salvage', itemCount: 0, materials: [], coins: 0, xp: 0 };
-    const toAdd = prev.materials.map(function (m) { return { id: m.id, count: m.count }; });
-    if (prev.coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: prev.coins });
-    RS.Save.addToStash(toAdd, true);
-    if (RS.Save.recordSalvage) RS.Save.recordSalvage(actuallySalvaged, true);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
-    let leveled = 0;
-    if (RS.Skills) {
-      for (const sk in prev.skillXp) {
-        if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+      if (removed <= 0) return bulkSalvageFail('Nothing to salvage');
+
+      // Exact payout for the actually removed subset only (salvagePreview is
+      // linear in qty, so proportionate materials/coins/XP come out exact).
+      const matMap = {};
+      const skillXp = {};
+      let coins = 0, totalXp = 0;
+      for (let i = 0; i < taken.length; i++) {
+        const p = salvagePreview(taken[i].id, taken[i].count);
+        if (!p.ok) throw new Error('salvage-abort');
+        coins += p.coins;
+        totalXp += p.xp;
+        for (let m = 0; m < p.items.length; m++) {
+          matMap[p.items[m].id] = (matMap[p.items[m].id] || 0) + p.items[m].count;
+        }
+        for (const sk in p.skillXp) {
+          skillXp[sk] = (skillXp[sk] || 0) + p.skillXp[sk];
+        }
       }
+      const materials = [];
+      for (const k in matMap) {
+        const md = RS.ITEMS[k];
+        materials.push({ id: k, name: md ? md.name : k, count: matMap[k], def: md || null });
+      }
+      materials.sort(function (a, b) { return b.count - a.count; });
+
+      // Phase 2 — stage rewards in memory (skipSave; the commit save below).
+      const toAdd = materials.map(function (m) { return { id: m.id, count: m.count }; });
+      if (coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: coins });
+      RS.Save.addToStash(toAdd, true);
+      if (RS.Save.recordSalvage) RS.Save.recordSalvage(removed, true);
+      RS.Save.validateLoadout(true);
+
+      // Phase 3 — commit. Everything except XP is persisted and verified first,
+      // so a storage failure can never fire level-up side effects; XP is then
+      // applied and the final write verified. On any persistence failure the
+      // full snapshot is restored (and re-saved best-effort so a landed
+      // intermediate write cannot leave a misleading durable state).
+      RS.Save.save();
+      if (!bulkSalvageDurable()) throw new Error('salvage-storage');
+      let leveled = 0;
+      if (RS.Skills) {
+        for (const sk in skillXp) {
+          if (skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, skillXp[sk]);
+        }
+      }
+      RS.Save.save();
+      if (!bulkSalvageDurable()) throw new Error('salvage-storage');
+
+      return {
+        ok: true,
+        mode: mode,
+        itemCount: removed,
+        uniqueCount: taken.length,
+        entries: taken.map(function (t) { return { id: t.id, count: t.count }; }),
+        materials: materials,
+        coins: coins,
+        xp: totalXp,
+        skillXp: skillXp,
+        leveled: leveled,
+        salvagedCount: removed,
+      };
+    } catch (err) {
+      bulkSalvageRestore(snap);
+      if (RS.Save.save) RS.Save.save(); // best effort: undo any landed write
+      const storage = err && err.message === 'salvage-storage';
+      return bulkSalvageFail(storage
+        ? 'Save failed — nothing was salvaged'
+        : 'Salvage interrupted — nothing changed');
     }
-    return Object.assign({}, prev, { ok: true, itemCount: actuallySalvaged, leveled: leveled });
   }
 
   // ------------------------------------------------ Forge / Gear Tempering
