@@ -318,35 +318,6 @@
     return Number.isInteger(socketIndex) && socketIndex >= 0 && socketIndex < count;
   }
 
-  // Gear-conservation guard: snapshot everything a socket mutation may touch so
-  // a failed or faulted operation rolls back exactly (same counts, same loadout,
-  // same enchant/temper maps, then re-saved).
-  function snapshotGearState() {
-    const data = RS.Save ? RS.Save.data : null;
-    if (!data || !Array.isArray(data.stash)) return null;
-    return {
-      stash: data.stash.map(s => ({ id: s.id, count: s.count })),
-      // Whole loadout (gear slots, weapon/armor aliases, ammoCount, med
-      // reservations) so a faulted operation restores it exactly.
-      loadout: data.loadout ? JSON.parse(JSON.stringify(data.loadout)) : null,
-      enchantments: JSON.parse(JSON.stringify(data.enchantments || {})),
-      tempered: JSON.parse(JSON.stringify(data.tempered || {}))
-    };
-  }
-
-  function restoreGearState(snap) {
-    if (!snap || !RS.Save || !RS.Save.data) return;
-    const data = RS.Save.data;
-    data.stash.length = 0;
-    snap.stash.forEach(s => data.stash.push({ id: s.id, count: s.count }));
-    data.enchantments = snap.enchantments;
-    data.tempered = snap.tempered;
-    if (data.loadout && snap.loadout) {
-      for (const k in data.loadout) if (!(k in snap.loadout)) delete data.loadout[k];
-      Object.assign(data.loadout, snap.loadout);
-    }
-  }
-
   function buildUnidId(trueId) {
     if (!trueId) return trueId;
     if (isUnidentifiedId(trueId)) return trueId;
@@ -1003,26 +974,32 @@
     const newDef = ensureItemDef(newId);
     if (!newDef) return { ok: false, msg: 'Socket failed' };
 
-    // All-or-nothing: debits, credits, level transfer, equipped-ID swap,
-    // loadout normalization and finalization all sit inside one transaction.
-    // A refused debit, a no-op credit (unknown def), a validator that mutates
-    // then throws, or any other fault restores the bank/loadout/level snapshot
-    // and re-saves before reporting an explicit failure — no success UI/audio.
-    const undo = snapshotGearState();
+    // All-or-nothing on the durable Save transaction: exact per-ID debit/credit
+    // count deltas (gear out, gem out, socketed copy in), level transfer,
+    // equipped-ID swap, loadout normalization and the single commit write all
+    // share one tx snapshot. A refused, silent, short or over mutation, a
+    // validator that throws, or a failed commit write rolls back to the exact
+    // pre-operation profile with zero persistent writes and no success UI/audio.
+    if (RS.Save.txOpen && RS.Save.txOpen()) return { ok: false, msg: 'Busy — try again' };
+    RS.Save.txBegin();
     try {
-      if (!RS.Save.removeFromStash(itemId, 1)) throw new Error('gear debit failed');
-      if (!RS.Save.removeFromStash(gemItemId, 1)) throw new Error('gem debit failed');
+      const preGear = RS.Save.stashCount(itemId);
+      const preGem = RS.Save.stashCount(gemItemId);
       const preNew = RS.Save.stashCount(newId);
+      if (!RS.Save.removeFromStash(itemId, 1) || RS.Save.stashCount(itemId) !== preGear - 1) throw new Error('gear debit failed');
+      if (!RS.Save.removeFromStash(gemItemId, 1) || RS.Save.stashCount(gemItemId) !== preGem - 1) throw new Error('gem debit failed');
       RS.Save.addToStash([{ id: newId, count: 1 }], true);
-      if (RS.Save.stashCount(newId) <= preNew) throw new Error('socketed credit failed');
+      if (RS.Save.stashCount(newId) !== preNew + 1) throw new Error('socketed credit failed');
       transferGearLevels(itemId, newId);
       swapEquippedGearId(itemId, newId);
       RS.Save.validateLoadout(true);
-      RS.Save.save();
-    } catch (e) {
-      restoreGearState(undo);
-      RS.Save.save();
+    } catch (err) {
+      RS.Save.txAbort();
       return { ok: false, msg: 'Socket failed — Bank unchanged' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Socket failed — storage unchanged' };
     }
 
     if (RS.Audio) {
@@ -1055,27 +1032,35 @@
     const newDef = ensureItemDef(newId);
     if (!newDef) return { ok: false, msg: 'Unsocket failed' };
 
-    // All-or-nothing: fee + gear debits, both credits (including the final gem
-    // credit), level transfer, equipped swap, normalization and finalization
-    // share one transaction with exact rollback.
-    const undo = snapshotGearState();
+    // All-or-nothing on the durable Save transaction: exact per-ID deltas
+    // (coin fee + gear out; empty gear and returned gem in), level transfer,
+    // equipped swap, normalization and the single commit write share one tx
+    // snapshot. Any refused/silent/short/over/throwing mutation or a failed
+    // commit write rolls back to the exact pre-operation profile with zero
+    // persistent writes and no success UI/audio.
+    if (RS.Save.txOpen && RS.Save.txOpen()) return { ok: false, msg: 'Busy — try again' };
+    RS.Save.txBegin();
     try {
-      if (!RS.Save.removeFromStash('coins', cost)) throw new Error('fee debit failed');
-      if (!RS.Save.removeFromStash(itemId, 1)) throw new Error('gear debit failed');
+      const preCoins = RS.Save.stashCount('coins');
+      const preGear = RS.Save.stashCount(itemId);
       const preNew = RS.Save.stashCount(newId);
       const preGem = RS.Save.stashCount(g.itemId);
+      if (!RS.Save.removeFromStash('coins', cost) || RS.Save.stashCount('coins') !== preCoins - cost) throw new Error('fee debit failed');
+      if (!RS.Save.removeFromStash(itemId, 1) || RS.Save.stashCount(itemId) !== preGear - 1) throw new Error('gear debit failed');
       RS.Save.addToStash([{ id: newId, count: 1 }], true);
-      if (RS.Save.stashCount(newId) <= preNew) throw new Error('gear credit failed');
+      if (RS.Save.stashCount(newId) !== preNew + 1) throw new Error('gear credit failed');
       RS.Save.addToStash([{ id: g.itemId, count: 1 }], true);
-      if (RS.Save.stashCount(g.itemId) <= preGem) throw new Error('gem credit failed');
+      if (RS.Save.stashCount(g.itemId) !== preGem + 1) throw new Error('gem credit failed');
       transferGearLevels(itemId, newId);
       swapEquippedGearId(itemId, newId);
       RS.Save.validateLoadout(true);
-      RS.Save.save();
-    } catch (e) {
-      restoreGearState(undo);
-      RS.Save.save();
+    } catch (err) {
+      RS.Save.txAbort();
       return { ok: false, msg: 'Unsocket failed — Bank unchanged' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Unsocket failed — storage unchanged' };
     }
 
     if (RS.Audio) RS.Audio.click();
