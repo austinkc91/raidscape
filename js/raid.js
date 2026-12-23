@@ -468,6 +468,12 @@
     for (let i = 0; i < this.objectives.length; i++) {
       const obj = this.objectives[i];
       if (obj.done || obj.kind !== 'camp' || !obj.campRef) continue;
+      // A camp kill only counts while the raid is still active and the
+      // enemy is actually dead (Enemy.die sets alive=false before the
+      // callback). A late/incorrect event for a still-alive foe, or any
+      // callback arriving after a terminal raid (mia/killed/extracted),
+      // must not mutate the objective.
+      if (this.state !== 'active' || enemy.alive !== false) continue;
       // Only genuine deaths of this exact camp's original authored members
       // count. Proximity never confers membership (a loose goblin near the
       // camp, or a foe at the same local coords in another world, does not
