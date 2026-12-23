@@ -1,4 +1,8 @@
-# Raidscape • independent art verification
+# Raidscape art verification
+
+Use the [current handoff and executable pins](HANDOFF.md) for the v39 release and the remaining held branches. The earlier commands below are retained for historical replay only.
+
+## Historical test matrix
 
 Use one gate at a time on the authorized native test lease. Use clean, separate roots. Save each new output outside both checkouts. Keep original absolute performance, visual, collision and offline requirements. Scripts produce evidence and cannot grant approval. The published test candidates carry no changes to gameplay. Their shared baseline is 09f7727065c25093682d327d2881f5942d9c3412 unless specified.
 
