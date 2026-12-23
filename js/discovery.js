@@ -161,6 +161,11 @@
     if(travel)out.push({key:'landmark:continent-trail-'+regionId,kind:'landmark',id:'continent-trail-'+regionId,regionId,
       name:travel.name,short:travel.name,x:travel.x,y:travel.y,r:220,icon:CATS.landmark.icon,color:'#c5e6a0',
       xp:CATS.landmark.xp,detect:'circle',ref:travel});
+    for(const portal of (world.containers||[]).filter(c=>c.continentCampaign)){
+      out.push({key:'landmark:'+portal.continentCampaign,kind:'landmark',id:portal.continentCampaign,regionId,
+        name:portal.name,short:portal.name,x:portal.x,y:portal.y,r:220,icon:CATS.landmark.icon,color:'#d6aaff',
+        xp:CATS.landmark.xp,detect:'circle',ref:portal});
+    }
     const zones = world.zones || RS.ZONES || [];
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];

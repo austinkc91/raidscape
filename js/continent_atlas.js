@@ -155,7 +155,12 @@
       row('World boss',r.boss?.name);
       row('Extraction',r.extract?.name);
       row('Loot theme',r.lootTheme);
-      if(r.raid)row('Raid',r.raid.name);
+      if(r.raid){row('Raid',r.raid.name);
+        const camp=RS.ContinentCampaigns?.get(r.raid.id);
+        if(camp){const stage=RS.ContinentCampaigns.checkpoint(camp.id),access=RS.ContinentCampaigns.check(camp.id);
+          row('Campaign',stage===camp.steps.length?'Completed':access.ok?stage+'/'+camp.steps.length+' banked · visit entrance':access.reason);
+        }
+      }
       const entry=node('button','rs-ca-entry',options.readOnly?'Inspect only · return to local map':check.ready?'Choose '+r.name:check.state==='planned'?'Not yet playable':'Locked');
       entry.type='button';entry.disabled=!!options.readOnly||!check.ready;
       entry.addEventListener('click',()=>{if(!options.readOnly&&readiness(r,options).ready&&typeof options.onSelect==='function')options.onSelect(r.id)});

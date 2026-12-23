@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v30';
+  const CACHE_VERSION = 'v31';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -383,6 +383,7 @@
     'js/world_continent_profiles.js',
     'js/continent_travel_graph.js',
     'js/continent_travel.js',
+    'js/continent_campaigns.js',
     'js/continent_landmarks.js',
     'js/continent_atlas.js',
     'assets/art/continent-atlas.jpg',
