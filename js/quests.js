@@ -394,44 +394,139 @@
     const q = getQuestDef(id);
     if (!q || !RS.Save) return { ok: false, msg: 'Unknown quest' };
     if (questStatus(id) !== 'ready') return { ok: false, msg: 'Objectives not yet complete' };
-    const steps = {};
-    for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = q.steps[i].goal;
-    RS.Save.setQuestState(id, { status: 'complete', steps: steps });
-
     const rw = q.rewards || {};
-    const granted = [];
-    if (rw.coins > 0) {
-      RS.Save.addCoins(rw.coins, true);
-      granted.push('+' + rw.coins + ' gp');
-    }
+
+    // Phase 1 — normalize + validate the reward plan before touching any state.
+    // Save.addToStash floors counts (a 0.5/negative count is silently skipped)
+    // and Skills.addXp ignores unknown skills, so anything ungrantable is
+    // dropped here and never claimed in the granted list (no overstatement).
+    const coinAmt = rw.coins > 0 ? Math.floor(Number(rw.coins)) : 0;
+    const slayerAmt = rw.slayerPoints > 0 ? Math.floor(Number(rw.slayerPoints)) : 0;
+    const itemPlan = [];
     if (Array.isArray(rw.items)) {
       for (let i = 0; i < rw.items.length; i++) {
         const it = rw.items[i];
-        if (RS.ITEMS && RS.ITEMS[it.id]) {
-          RS.Save.addToStash([{ id: it.id, count: it.count || 1 }], true);
-          granted.push((it.count > 1 ? it.count + '× ' : '') + RS.ITEMS[it.id].name);
+        if (!it || !RS.ITEMS || !RS.ITEMS[it.id]) continue;
+        let count = 1;
+        if (it.count !== undefined && it.count !== null) {
+          count = Math.floor(Number(it.count));
+          if (!isFinite(count) || count < 1) continue; // ungrantable — don't claim it
         }
+        itemPlan.push({ id: it.id, count: count });
       }
     }
-    if (Array.isArray(rw.xp) && RS.Skills && RS.Skills.addXp) {
+    // Real skill XP lives in Save.data.skills[skill].xp (see Skills.addXp).
+    // If that container is missing/corrupt, addXp silently returns 0 — treat
+    // every XP reward as ungrantable here so we never claim XP we can't give.
+    const skillsData = (RS.Save.data && RS.Save.data.skills &&
+      typeof RS.Save.data.skills === 'object') ? RS.Save.data.skills : null;
+    const xpPlan = [];
+    if (skillsData && Array.isArray(rw.xp) && RS.Skills && RS.Skills.addXp && RS.SKILLS) {
       for (let i = 0; i < rw.xp.length; i++) {
         const x = rw.xp[i];
-        RS.Skills.addXp(x.skill, x.amount);
-        const sDef = RS.SKILLS && RS.SKILLS[x.skill];
-        granted.push('+' + x.amount + ' ' + (sDef ? sDef.name : x.skill) + ' XP');
+        if (!x || !RS.SKILLS[x.skill] || !(x.amount > 0) || !isFinite(Number(x.amount))) continue;
+        xpPlan.push({ skill: x.skill, amount: x.amount });
       }
     }
-    if (rw.slayerPoints > 0) {
-      const sl = RS.Save.getSlayer();
-      sl.points = (sl.points || 0) + rw.slayerPoints;
-      granted.push('+' + rw.slayerPoints + ' Slayer Pts');
+
+    // Phase 2 — snapshot everything this transaction can touch. Rollback
+    // restores these via direct data writes (never via the Save API that may
+    // have thrown), so a failed turn-in leaves persisted state identical to
+    // pre-turn-in: quest not complete, no waystone, zero reward deltas.
+    const touchIds = [];
+    if (coinAmt > 0) touchIds.push('coins');
+    for (let i = 0; i < itemPlan.length; i++) touchIds.push(itemPlan[i].id);
+    const snapStash = {};
+    for (let i = 0; i < touchIds.length; i++) {
+      const tid = touchIds[i];
+      if (snapStash[tid] === undefined) snapStash[tid] = RS.Save.stashCount(tid);
     }
-    if (rw.waystone && RS.Save.unlockWaystone) {
-      RS.Save.unlockWaystone(rw.waystone);
-      granted.push('Unlocked ' + (rw.waystoneName || rw.waystone));
+    const snapXp = {};
+    for (let i = 0; i < xpPlan.length; i++) {
+      const sk = xpPlan[i].skill;
+      if (snapXp[sk] === undefined) {
+        const d = skillsData && skillsData[sk];
+        const has = !!(d && typeof d.xp === 'number');
+        snapXp[sk] = { had: has, xp: has ? d.xp : 0 };
+      }
     }
-    RS.Save.save();
-    return { ok: true, quest: q, granted: granted };
+    const snapSlayer = RS.Save.getSlayer().points || 0;
+    const qmap = RS.Save.getQuests();
+    const prevQuest = qmap[id] ? { status: qmap[id].status, steps: qmap[id].steps } : null;
+    const prevWaystone = !!(rw.waystone && RS.Save.data.unlockedWaystones && RS.Save.data.unlockedWaystones[rw.waystone]);
+
+    // Phase 3 — commit order matters: purely reversible rewards first, then
+    // the quest marker, then the waystone, and XP LAST. Skills.addXp can fire
+    // level-up side effects (Enchanting callback, banner queue, autosave), so
+    // granting XP last means those only ever fire once the quest is fully
+    // committed; any earlier failure rolls back with zero XP side effects.
+    // Nothing in the try block can throw after the first addXp (Save.save
+    // swallows storage errors), so a failed turn-in never leaves queued
+    // level-up side effects behind. Interim persistence from setQuestState/
+    // unlockWaystone auto-saves is closed by the catch path, which restores
+    // pre-turn-in state and re-saves.
+    const granted = [];
+    try {
+      if (coinAmt > 0) {
+        RS.Save.addCoins(coinAmt, true);
+        granted.push('+' + coinAmt + ' gp');
+      }
+      for (let i = 0; i < itemPlan.length; i++) {
+        const it = itemPlan[i];
+        RS.Save.addToStash([{ id: it.id, count: it.count }], true);
+        granted.push((it.count > 1 ? it.count + '× ' : '') + RS.ITEMS[it.id].name);
+      }
+      if (slayerAmt > 0) {
+        const sl = RS.Save.getSlayer();
+        sl.points = (sl.points || 0) + slayerAmt;
+        granted.push('+' + slayerAmt + ' Slayer Pts');
+      }
+      const steps = {};
+      for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = q.steps[i].goal;
+      RS.Save.setQuestState(id, { status: 'complete', steps: steps });
+      // Only claim the waystone when it was actually unlocked now; Save
+      // rejects invalid ids and already-unlocked ones (returns false).
+      if (rw.waystone && !prevWaystone && RS.Save.unlockWaystone) {
+        if (RS.Save.unlockWaystone(rw.waystone)) {
+          granted.push('Unlocked ' + (rw.waystoneName || rw.waystone));
+        }
+      }
+      for (let i = 0; i < xpPlan.length; i++) {
+        const x = xpPlan[i];
+        RS.Skills.addXp(x.skill, x.amount);
+        const sDef = RS.SKILLS[x.skill];
+        granted.push('+' + x.amount + ' ' + (sDef ? sDef.name : x.skill) + ' XP');
+      }
+      RS.Save.save();
+      return { ok: true, quest: q, granted: granted };
+    } catch (err) {
+      // Roll back every partially applied reward AND the quest/waystone state.
+      // Direct data writes bypass Save methods so an injected/persistent
+      // failure cannot leave a half-committed save behind.
+      try {
+        for (let tid in snapStash) {
+          const delta = RS.Save.stashCount(tid) - snapStash[tid];
+          if (delta > 0) RS.Save.removeFromStash(tid, delta);
+          else if (delta < 0) RS.Save.addToStash([{ id: tid, count: -delta }], true);
+        }
+        RS.Save.getSlayer().points = snapSlayer;
+        for (let i = 0; i < xpPlan.length; i++) {
+          const sk = xpPlan[i].skill;
+          const s = snapXp[sk];
+          if (!skillsData || !s) continue;
+          if (s.had) skillsData[sk].xp = s.xp;
+          else if (skillsData[sk]) delete skillsData[sk];
+        }
+        if (rw.waystone && !prevWaystone && RS.Save.data.unlockedWaystones) {
+          delete RS.Save.data.unlockedWaystones[rw.waystone];
+        }
+        if (prevQuest) qmap[id] = prevQuest;
+        else delete qmap[id];
+        RS.Save.save();
+      } catch (e2) { /* last resort: keep original error path below */ }
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint('Reward delivery failed — quest not completed. Try again.', 4);
+      return { ok: false, msg: 'Reward delivery failed — quest not completed' };
+    }
   }
 
   function questPoints() {
