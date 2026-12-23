@@ -593,9 +593,36 @@
     }
   }
 
+  // Reads the actual detached saved pile list and confirms the mutation truly
+  // landed: deletion must have removed the id, remainder update must have
+  // stored the exact item/order/count remainder. A silently no-op Save API
+  // must never pass the commit even if txCommit reports success.
+  function savedPilePostconditionHolds(id, remaining) {
+    const S = RS.Save;
+    if (!S || typeof S.getWildernessPiles !== 'function') return false;
+    let piles;
+    try { piles = S.getWildernessPiles(); } catch (e) { return false; }
+    if (!Array.isArray(piles)) return false;
+    for (let i = 0; i < piles.length; i++) {
+      const p = piles[i];
+      if (!p || p.id !== id) continue;
+      // Pile still saved: only acceptable if a remainder update truly landed.
+      if (!remaining || !remaining.length) return false;
+      const items = Array.isArray(p.items) ? p.items : null;
+      if (!items || items.length !== remaining.length) return false;
+      for (let j = 0; j < remaining.length; j++) {
+        if (!items[j] || items[j].id !== remaining[j].id || items[j].count !== remaining[j].count) return false;
+      }
+      return true;
+    }
+    // Id absent from storage: only acceptable for a full deletion.
+    return !remaining || !remaining.length;
+  }
+
   // Commits one pile mutation (remainder update or full deletion) through the
   // Save transaction API so the durable write is verified before the caller
-  // touches live state. Returns true only when storage actually accepted it.
+  // touches live state. Returns true only when storage actually accepted it
+  // AND the saved postcondition exactly matches the intended mutation.
   function persistPilePlunder(pile, remaining) {
     if (!pile.wildernessPileId) return true;
     const S = RS.Save;
@@ -607,6 +634,13 @@
       try {
         if (empty) S.removeWildernessPile(pile.wildernessPileId);
         else S.updateWildernessPile(pile.wildernessPileId, remaining);
+        // Verify the real detached saved state before committing: a no-op or
+        // partial Save mutation must roll everything back instead of writing
+        // unchanged bytes while the live pile is emptied.
+        if (!savedPilePostconditionHolds(pile.wildernessPileId, empty ? null : remaining)) {
+          S.txAbort();
+          return false;
+        }
       } catch (e) {
         S.txAbort();
         return false;
@@ -713,12 +747,14 @@
   }
 
   // Finds an already-published recovered plunder drop in the real container
-  // list, identified by source enemy or by exact payload identity.
-  function findRecoveredPlunder(cons, enemy, carried) {
+  // list by exact source enemy identity only. Payloads are never matched
+  // globally: two independent enemies can carry equal payloads and each must
+  // keep its own drop.
+  function findRecoveredPlunder(cons, enemy) {
     for (let i = 0; i < cons.length; i++) {
       const c = cons[i];
       if (!c || c.name !== '☠ Recovered Plunder') continue;
-      if (c._plunderSource === enemy || samePlunderPayload(c.items, carried)) return c;
+      if (c._plunderSource === enemy) return c;
     }
     return null;
   }
@@ -726,26 +762,37 @@
   function onEnemyDeath(enemy, lootSys) {
     if (!enemy || !lootSys) return;
     // Recovered plunder is only released once exactly one real, accessible
-    // drop is published; a no-op or throwing spawn keeps the payload so a
-    // retry can neither lose nor duplicate the goods.
+    // correct-world drop is published for this exact source; a no-op or
+    // throwing spawn keeps the payload so a retry can neither lose nor
+    // duplicate the goods.
     const carried = enemy._plunderedItems;
     if (!carried || !carried.length || typeof lootSys._spawnDrop !== 'function') return;
     const cons = Array.isArray(lootSys.containers) ? lootSys.containers : [];
-    let pile = findRecoveredPlunder(cons, enemy, carried);
+    let pile = findRecoveredPlunder(cons, enemy);
     if (!pile) {
+      // Snapshot the real container identities before invoking the native
+      // spawn. A partially published drop is then found by exact new-container
+      // identity (never by payload) and validated for item/state/position.
+      const before = cons.slice();
+      const sx = enemy.x + 14, sy = enemy.y + 10;
       try {
-        pile = lootSys._spawnDrop(
-          enemy.x + 14, enemy.y + 10,
-          carried.slice(),
-          4,
-          '☠ Recovered Plunder'
-        );
+        lootSys._spawnDrop(sx, sy, carried.slice(), 4, '☠ Recovered Plunder');
       } catch (e) {
-        // The spawn may have partially published before throwing; re-scan the
-        // container list instead of blindly retrying a duplicate spawn.
-        pile = findRecoveredPlunder(cons, enemy, carried);
+        // The spawn may have published before throwing; verified below.
       }
-      if (pile && cons.indexOf(pile) === -1) pile = null; // not actually accessible
+      let candidate = null, matches = 0;
+      for (let i = 0; i < cons.length; i++) {
+        const c = cons[i];
+        if (!c || before.indexOf(c) !== -1) continue; // pre-existing, not this publish
+        if (c.name !== '☠ Recovered Plunder') continue;
+        if (c.x !== sx || c.y !== sy) continue;
+        if (!Array.isArray(c.items) || !samePlunderPayload(c.items, carried)) continue;
+        if (c.state !== 'closed') continue;
+        candidate = c; matches++;
+      }
+      // Only a single unambiguous newly published drop may be claimed; a
+      // no-op, orphan or partially invalid publication keeps the payload.
+      if (matches === 1) pile = candidate;
     }
     if (!pile) return; // no false success: payload stays for a legitimate retry
     pile.wildernessPile = true;
