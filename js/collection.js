@@ -777,6 +777,24 @@
     return result;
   }
 
+  // Bank-activation postcondition: Save must actually hold the complete
+  // intended active trail (tier, step, totalSteps, steps and startedAt) —
+  // not a missing, no-op or partial transition. Compared field-by-field plus
+  // a strict steps deep-compare so any altered/omitted step state fails.
+  function clueTrailCommitted(expected) {
+    if (!RS.Save || !RS.Save.getClues) return false;
+    const clues = RS.Save.getClues();
+    const actual = clues && clues.active;
+    if (!actual || typeof actual !== 'object') return false;
+    if (actual.tier !== expected.tier || actual.step !== expected.step ||
+        actual.totalSteps !== expected.totalSteps || actual.startedAt !== expected.startedAt) return false;
+    if (!Array.isArray(actual.steps) || actual.steps.length !== expected.steps.length) return false;
+    try {
+      if (JSON.stringify(actual.steps) !== JSON.stringify(expected.steps)) return false;
+    } catch (e) { return false; }
+    return true;
+  }
+
   function activateClue(tier, consumeFromStash) {
     if (!RS.Save || !RS.Save.getClues) return { ok: false, msg: 'Save unavailable' };
     const meta = CLUE_TIER_META[tier];
@@ -804,6 +822,12 @@
       const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
       // skipSave: the transaction's single commit persists the new trail.
       RS.Save.setActiveClue(active, true);
+      // Atomic postcondition: verify the profile actually carries the
+      // complete intended trail before the commit lands; a missing, no-op or
+      // partial transition aborts and rolls back exactly (no writes/toasts).
+      if (!clueTrailCommitted(active)) {
+        return { ok: false, msg: 'Trail activation failed — Bank restored' };
+      }
       RS.Save.txDefer(function () {
         showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
       });
@@ -908,6 +932,25 @@
       }
       // Collection log: record silently; new-slot toasts are deferred until
       // the commit actually lands (diary claims/toasts defer via txDefer too).
+      // The transaction also promises the collection record: capture canonical
+      // per-item global AND category (act_clues) baselines first, then verify
+      // exact aggregate deltas after recording (repeated derived/base IDs
+      // merge per real Save collection semantics); a failed or partial record
+      // aborts and rolls back exactly.
+      const cl = RS.Save.getCollectionLog ? RS.Save.getCollectionLog() : null;
+      const recAgg = {}, recBefore = {};
+      for (let i = 0; i < rewards.length; i++) {
+        const base = canonicalBaseId(rewards[i].id);
+        if (!base || base === 'coins') continue;
+        if (!recAgg.hasOwnProperty(base)) {
+          recBefore[base] = {
+            g: (cl && cl.discovered && cl.discovered[base]) || 0,
+            c: (cl && cl.cats && cl.cats.act_clues && cl.cats.act_clues[base]) || 0
+          };
+          recAgg[base] = 0;
+        }
+        recAgg[base] += rewards[i].count;
+      }
       const newSlots = [];
       const seen = {};
       for (let i = 0; i < rewards.length; i++) {
@@ -917,6 +960,18 @@
         if (res && res.isNewGlobal && UNIQUE_LOG_ITEMS[rid] && !seen[rid]) {
           seen[rid] = true;
           newSlots.push(rid);
+        }
+      }
+      if (!cl || !cl.discovered || !cl.cats) {
+        return { ok: false, msg: 'Collection record failed — casket restored' };
+      }
+      const recIds = Object.keys(recAgg);
+      for (let i = 0; i < recIds.length; i++) {
+        const base = recIds[i];
+        const g = cl.discovered[base] || 0;
+        const c = (cl.cats.act_clues && cl.cats.act_clues[base]) || 0;
+        if (g !== recBefore[base].g + recAgg[base] || c !== recBefore[base].c + recAgg[base]) {
+          return { ok: false, msg: 'Collection record failed — casket restored' };
         }
       }
       const totalGp = rewards.reduce(function (acc, it) {
