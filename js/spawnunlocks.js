@@ -253,42 +253,87 @@
     if (!authored) return null;
 
     const cid = canonicalZoneId(zoneId);
+    const discKey = 'zone:' + regionId + ':' + zoneId;
+    const sp = (RS.SpawnPoints && RS.SpawnPoints.forExtraction)
+      ? (RS.SpawnPoints.forExtraction(zoneId) || null) : null;
+    const canPersist = !!(RS.Save && RS.Save.markDiscovered && RS.Save.recordExtractionZone &&
+      RS.Save.unlockSpawn && RS.Save.getExtractedZones &&
+      RS.Save.txBegin && RS.Save.txCommit && RS.Save.txAbort);
+    if (!canPersist) return null; // no durable path: refuse instead of faking success
 
-    if (RS.Save && RS.Save.markDiscovered) {
-      RS.Save.markDiscovered('zone:' + regionId + ':' + zoneId);
+    // Full progression already recorded (own gate discovery, scoped + canonical
+    // extraction keys, linked spawn unlocked): the repeat of a known extraction
+    // stays a strict read-only no-op. Zero writes, zero mutations, summary
+    // untouched. Checked from the RAW scoped keys ONLY: hasExtractedZone's
+    // legacy bare-key fallback could report true from an old bare alias alone,
+    // which must never short-circuit a save whose scoped/full keys are still
+    // missing — those fall through to the transaction below, which repairs the
+    // scoped keys exactly once (already-unlocked spawn yields no duplicate
+    // reward/summary/unlock) and makes the next repeat a true zero-write no-op.
+    const ezNow = RS.Save.getExtractedZones();
+    if (RS.Save.isDiscovered(discKey) &&
+        ezNow[regionId + ':' + zoneId] === true &&
+        ezNow[zoneId] === true &&
+        (!cid || cid === zoneId || (ezNow['isle:' + cid] === true && ezNow[cid] === true)) &&
+        (!sp || RS.Save.isSpawnUnlocked(sp.id))) {
+      return { regionId: regionId, zoneId: zoneId, unlockedSpawn: null };
     }
-    if (RS.Save && RS.Save.recordExtractionZone) {
+
+    // Durable atomic progression: discovery + scoped/full extraction keys +
+    // canonical alias + linked spawn must land as ONE committed write. Any
+    // commit failure (quota/private mode) rolls the exact profile back, so no
+    // partial marker, no false unlockedSpawn and no summary entry can survive;
+    // a retry after storage recovery then grants the whole set exactly once.
+    let unlockedSpawn = null;
+    let committed = false;
+    RS.Save.txBegin();
+    try {
+      RS.Save.markDiscovered(discKey);
       RS.Save.recordExtractionZone(regionId, zoneId);
       if (cid && cid !== zoneId) RS.Save.recordExtractionZone('isle', cid);
+      if (sp) {
+        // Recorded above first, so the 27g extractionRecordedFor guard passes
+        // for this genuine flow while walk-ups/discovery/death still cannot.
+        if (RS.Save.unlockSpawn(sp.id)) unlockedSpawn = sp;
+      }
+      // Verify the ACTUAL expected state in memory before committing, from
+      // the RAW scoped keys only: hasExtractedZone's legacy bare-key fallback
+      // could report true from an old bare alias alone, so a no-op scoped
+      // record must never commit a false success. Every marker this extraction
+      // promises must really exist, or we abort.
+      const ez = RS.Save.getExtractedZones();
+      const memOk = RS.Save.isDiscovered(discKey) &&
+        ez[regionId + ':' + zoneId] === true &&
+        ez[zoneId] === true &&
+        (!cid || cid === zoneId || (ez['isle:' + cid] === true && ez[cid] === true)) &&
+        (!sp || RS.Save.isSpawnUnlocked(sp.id));
+      committed = memOk && RS.Save.txCommit() === true;
+    } catch (e) {
+      committed = false;
+    }
+    if (!committed) {
+      try { RS.Save.txAbort(); } catch (e) { /* snapshot restore is best-effort */ }
+      return null; // no durable write: no unlock claim, no summary mutation
     }
 
-    let unlockedSpawn = null;
-    if (RS.SpawnPoints && RS.SpawnPoints.forExtraction) {
-      const sp = RS.SpawnPoints.forExtraction(zoneId);
-      if (sp && RS.Save && RS.Save.unlockSpawn) {
-        const newlyUnlocked = RS.Save.unlockSpawn(sp.id);
-        if (newlyUnlocked) {
-          unlockedSpawn = sp;
-          if (summary) {
-            if (!summary.unlockedSpawns) summary.unlockedSpawns = [];
-            summary.unlockedSpawns.push({
-              id: sp.id,
-              name: sp.name,
-              short: sp.short || sp.name,
-              gateName: raid.zone.name || sp.extractionGateName || zoneId,
-              tier: sp.tier || 'safe',
-            });
-            if (!summary.discoveries) summary.discoveries = [];
-            summary.discoveries.push({
-              name: sp.name,
-              xp: 0,
-              coins: 0,
-              spawnUnlock: sp.short || sp.name,
-              gateName: raid.zone.name || sp.extractionGateName || zoneId,
-            });
-          }
-        }
-      }
+    // Only a verified durable commit may report success or touch the summary.
+    if (unlockedSpawn && summary) {
+      if (!summary.unlockedSpawns) summary.unlockedSpawns = [];
+      summary.unlockedSpawns.push({
+        id: sp.id,
+        name: sp.name,
+        short: sp.short || sp.name,
+        gateName: raid.zone.name || sp.extractionGateName || zoneId,
+        tier: sp.tier || 'safe',
+      });
+      if (!summary.discoveries) summary.discoveries = [];
+      summary.discoveries.push({
+        name: sp.name,
+        xp: 0,
+        coins: 0,
+        spawnUnlock: sp.short || sp.name,
+        gateName: raid.zone.name || sp.extractionGateName || zoneId,
+      });
     }
 
     return { regionId: regionId, zoneId: zoneId, unlockedSpawn: unlockedSpawn };
