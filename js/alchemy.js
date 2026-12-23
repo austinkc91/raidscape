@@ -154,8 +154,9 @@
     if (!def || !def.id) return 0;
     if (NON_ALCH_IDS[def.id] || def.noAlch || def.id.indexOf('_raid_key') !== -1) return 0;
     const baseVal = Number(def.value) || 0;
-    if (baseVal <= 0) return 0;
-    return Math.max(1, Math.round(baseVal * ALCH_RATE));
+    if (!Number.isFinite(baseVal) || baseVal <= 0) return 0;
+    const v = Math.max(1, Math.round(baseVal * ALCH_RATE));
+    return Number.isFinite(v) ? v : 0;
   }
 
   function canAlchItem(defOrId) {
@@ -261,11 +262,39 @@
     if (nats < 1) {
       return { ok: false, reason: 'Needs 1 Nature Rune in pack', val: val, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
     }
-    // Check if coins can fit (removing this stack if count===1 frees a slot)
-    const willFreeSlot = st.count === 1;
-    const canFitCoins = inv.maxFit('coins', val) > 0 || willFreeSlot;
-    if (!canFitCoins) {
-      return { ok: false, reason: 'Pack full — no slot for coins', val: val, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
+    // Exact preflight: mirror the removals castRaidAlch will perform (rune stack,
+    // then target stack), and verify the FULL coin payout fits via the real
+    // inventory API (stack, slot and weight rules) before anything is consumed.
+    // Simulated on a copy — the live inventory is restored untouched.
+    if (!Number.isFinite(val) || val <= 0) {
+      return { ok: false, reason: 'Cannot be High Alched', val: 0, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
+    }
+    const snapItems = inv.items.map(s => ({ id: s.id, count: s.count }));
+    let fits = false;
+    try {
+      let tIdx = packIdx;
+      for (let i = 0; i < inv.items.length; i++) {
+        if (inv.items[i].id === NATURE_RUNE_ID && inv.items[i].count > 0) {
+          inv.items[i].count -= 1;
+          if (inv.items[i].count <= 0) {
+            inv.items.splice(i, 1);
+            if (i < tIdx) tIdx -= 1;
+          }
+          break;
+        }
+      }
+      const simSt = inv.items[tIdx];
+      if (simSt) {
+        simSt.count -= 1;
+        if (simSt.count <= 0) inv.items.splice(tIdx, 1);
+      }
+      fits = inv.maxFit('coins', val) >= val;
+    } finally {
+      inv.items.length = 0;
+      for (let i = 0; i < snapItems.length; i++) inv.items.push(snapItems[i]);
+    }
+    if (!fits) {
+      return { ok: false, reason: 'Pack full — no room for the full coin payout', val: val, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
     }
     return { ok: true, reason: '', val: val, magicLv: lv, reqLv: HIGH_ALCH_LEVEL, natureCount: nats };
   }
@@ -276,6 +305,18 @@
     const inv = lootSys.inv;
     let targetIdx = packIdx;
     const targetDef = resolveDef(inv.items[targetIdx].id);
+    // Transactional snapshot: if anything below unexpectedly fails, the pack is
+    // restored byte-for-byte and no XP is granted (conservation on failure).
+    const snapItems = inv.items.map(s => ({ id: s.id, count: s.count }));
+    const snapCons = (inv.consumables || []).map(s => ({ id: s.id, count: s.count }));
+    function rollback() {
+      inv.items.length = 0;
+      for (let i = 0; i < snapItems.length; i++) inv.items.push(snapItems[i]);
+      if (inv.consumables) {
+        inv.consumables.length = 0;
+        for (let i = 0; i < snapCons.length; i++) inv.consumables.push(snapCons[i]);
+      }
+    }
 
     // 1. Consume 1 Nature Rune (pack first, then brought-in consumables)
     let consumed = false;
@@ -300,18 +341,25 @@
         }
       }
     }
-    if (!consumed) return { ok: false, msg: 'Needs 1 Nature Rune' };
+    if (!consumed) { rollback(); return { ok: false, msg: 'Needs 1 Nature Rune' }; }
 
     // 2. Remove 1 of target item
     const st = inv.items[targetIdx];
-    if (!st) return { ok: false, msg: 'Item missing' };
+    if (!st) { rollback(); return { ok: false, msg: 'Item missing' }; }
     st.count -= 1;
     if (st.count <= 0) inv.items.splice(targetIdx, 1);
 
-    // 3. Add coins to pack
+    // 3. Add the FULL coin payout through the real inventory API (stack/weight/slot
+    // rules). No manual pushes — preflight guaranteed it fits; re-verify right
+    // before mutating so a rollback never fires loot-side effects.
+    if (inv.maxFit('coins', chk.val) < chk.val) {
+      rollback();
+      return { ok: false, msg: 'Pack full — no room for the full coin payout' };
+    }
     const added = inv.add('coins', chk.val);
-    if (added < chk.val && inv.items.length < inv.slots) {
-      inv.items.push({ id: 'coins', count: chk.val - added });
+    if (added < chk.val) {
+      rollback();
+      return { ok: false, msg: 'Pack full — no room for the full coin payout' };
     }
 
     // 4. Award Magic XP & feedback
