@@ -6,6 +6,43 @@
   const el = {};
   let open = false;
 
+  // Kicker of the reset dialog this panel stages through the shared Front
+  // confirm slot. Only used as positive visual identity for dismissing our
+  // own leftover dialog; callback authorization never relies on it.
+  const RESET_KICKER = 'RESET SAVE';
+
+  // Per-attempt ownership of the destructive reset callback. The callback is
+  // fail-closed: it runs only for the newest, unconsumed attempt, and any
+  // settings/lifecycle close invalidates the current attempt unconditionally,
+  // so stale or double-tapped OK callbacks can never wipe a save.
+  let resetGen = 0;
+  let liveAttempt = null;
+
+  function invalidateResetAttempt() {
+    resetGen++;
+    liveAttempt = null;
+  }
+
+  // Path selector only (never callback authorization): use the shared Front
+  // confirm when Front exposes it and its modal element is actually in the
+  // DOM. Otherwise take the explicit native-consent path rather than stage a
+  // dialog nobody can see or let a silent fallback callback wipe the save.
+  function frontConfirmUsable() {
+    return !!(RS.Front && typeof RS.Front.confirm === 'function' &&
+      document.getElementById('confirm-modal'));
+  }
+
+  // Dismiss the shared Front confirm slot on panel close only when it can be
+  // positively identified as our reset dialog, so unrelated confirms (and an
+  // already-resolved confirm) are left untouched. Invalidating the attempt
+  // above is unconditional and independent of this DOM lookup.
+  function dismissOwnResetConfirm() {
+    if (!RS.Front || !RS.Front.isConfirmOpen || !RS.Front.isConfirmOpen()) return;
+    const kicker = document.getElementById('confirm-kicker');
+    if (!kicker || kicker.textContent !== RESET_KICKER) return;
+    RS.Front.closeConfirm(false);
+  }
+
   function pct(v) {
     return Math.round(Math.max(0, Math.min(1, v)) * 100);
   }
@@ -68,6 +105,11 @@
   }
 
   function closePanel() {
+    // A lifecycle close (goHome/goTitle/raid end) hides this panel only; the
+    // staged reset attempt is invalidated unconditionally here, so a stale
+    // destructive callback can never survive as a wipe.
+    invalidateResetAttempt();
+    dismissOwnResetConfirm();
     if (!open) return;
     open = false;
     el.modal.classList.add('hidden');
@@ -85,7 +127,10 @@
   }
 
   function confirmReset() {
-    const doReset = function () {
+    const attempt = { gen: ++resetGen, consumed: false, pending: false, staged: false };
+    liveAttempt = attempt;
+
+    const performReset = function () {
       RS.Save.resetSave();
       if (RS.Skills && RS.Skills.refreshFromSave) RS.Skills.refreshFromSave();
       if (RS.Audio) RS.Audio.applySettings();
@@ -94,17 +139,54 @@
       if (RS.Home && RS.Home.isOpen()) RS.Home.refresh();
       if (RS.UI && RS.UI.updateTitleCareer) RS.UI.updateTitleCareer();
     };
-    if (RS.Front && RS.Front.confirm) {
+
+    const doReset = function () {
+      // Fail-closed gate: only the newest, unconsumed, still-live attempt may
+      // wipe, and never merely because a callback fired.
+      if (liveAttempt !== attempt || attempt.consumed) return;
+      attempt.consumed = true;
+      if (liveAttempt === attempt) liveAttempt = null;
+      if (attempt.pending) {
+        // Front.confirm invoked us synchronously: its modal was unavailable,
+        // so no dialog was staged. Never wipe on the fallback callback alone;
+        // require explicit native consent instead.
+        if (window.confirm('Reset your Raidscape save? Bank, skills and progress will be wiped.')) {
+          performReset();
+        }
+        return;
+      }
+      performReset();
+    };
+
+    if (!frontConfirmUsable()) {
+      // Shared confirm unavailable: explicit native consent only, never an
+      // immediate or silent wipe.
+      attempt.consumed = true;
+      if (liveAttempt === attempt) liveAttempt = null;
+      if (window.confirm('Reset your Raidscape save? Bank, skills and progress will be wiped.')) {
+        performReset();
+      }
+      return;
+    }
+
+    attempt.pending = true;
+    try {
       RS.Front.confirm({
-        kicker: 'RESET SAVE',
+        kicker: RESET_KICKER,
         title: 'Wipe the camp?',
         body: 'This erases your bank, loadout, skills, XP, career stats and today’s contract progress. A fresh starter kit is issued. This cannot be undone.',
         okLabel: 'Reset save',
         cancelLabel: 'Keep my progress',
         danger: true,
       }, doReset);
-    } else if (window.confirm('Reset your Raidscape save? Bank, skills and progress will be wiped.')) {
-      doReset();
+    } finally {
+      attempt.pending = false;
+      if (RS.Front.isConfirmOpen && RS.Front.isConfirmOpen()) attempt.staged = true;
+    }
+    if (!attempt.staged && !attempt.consumed) {
+      // Staging silently failed and no fallback callback ran: take no
+      // destructive action at all.
+      invalidateResetAttempt();
     }
   }
 
