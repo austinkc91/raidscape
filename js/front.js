@@ -662,6 +662,10 @@
 
   function close() {
     selectOpen = false;
+    // A lifecycle screen transition must not leave a deferred confirm callback
+    // armed (stale New Game / reset confirmations could then fire on another
+    // screen and wipe a newer save). Invalidate it like a cancel.
+    closeConfirm(false);
   }
 
   function isOpen() { return selectOpen; }
@@ -720,6 +724,8 @@
   }
 
   function afterReset() {
+    // Authoritative resets also invalidate any stale deferred confirmation.
+    closeConfirm(false);
     state.regionId = 'isle';
     state.modifierId = 'standard';
     state.contractId = null;
