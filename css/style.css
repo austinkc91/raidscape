@@ -7216,7 +7216,7 @@ body.touch-ui .shop-cats .filter-chip{
   top:auto !important;bottom:calc(var(--safe-b) + 62px);
 }
 #hud.ui-touch.ui-landscape .hint{
-  top:auto !important;bottom:calc(var(--safe-b) + 10px);
+  top:auto;bottom:calc(var(--safe-b) + 10px);
 }
 #hud.ui-touch.ui-landscape .world-event-banner{
   top:calc(var(--safe-t) + 56px);
@@ -8192,17 +8192,109 @@ body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:
   #base #panel-skills .sk-ms-row { flex-wrap: nowrap; gap: 3px; margin-top: 1px; overflow: hidden; }
   #base #panel-skills .sk-ms-chip { font-size: 8.5px; padding: 0 5px; white-space: nowrap; }
 }
-/* Fix: stacked banners cover play — announcement banners share one compact slot
-   at the top of the play area, clear of the hero in the centre. The first-raid
-   guide card keeps its bottom spot. */
-#hud.ui-touch.ui-landscape .hint.discover,
-#hud.ui-touch.ui-landscape .hint.region{
-  top:calc(var(--safe-t) + 56px) !important;bottom:auto !important;
-}
-#hud.ui-touch.ui-landscape .hint.discover{padding:4px 10px}
-
-/* Minimap fix: larger in-raid minimap on short touch landscape (iPhone 844x390).
-   Grows left and down into open play area; stays clear of LBL/ALL/PING and the clock badge. */
-@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+/* Fix: stacked banners cover play — announcement banners, the target bar, the
+   clue tracker and progression toasts share one compact vertical stack in the
+   open strip between the left HUD column and the minimap (laid out by
+   RS.UI.layoutNotices). The first-raid guide card keeps its bottom spot. */
+@media (pointer:coarse) and (orientation:landscape) and (min-width:700px) and (max-height:500px){
+  /* Minimap: 140px on wide short landscape (844x390+); narrower phones keep
+     the ui-short 96px so the LBL/ALL/PING strip stays inside the viewport. */
   #hud.ui-short #minimap{width:140px;height:140px}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  /* Pause menu: the compact block's 44px buttons lose to the touch-ui 48px
+     rule, pushing the hint and ABANDON RAID out of the card. Reclaim the space. */
+  body.touch-ui .pause-backdrop{
+    padding:calc(var(--safe-t) + 4px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 4px) calc(var(--safe-l) + 10px);
+  }
+  body.touch-ui .pause-card{
+    padding:10px 14px 8px;
+    max-height:calc(100vh - var(--safe-t) - var(--safe-b) - 8px);
+    overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
+  }
+  body.touch-ui .pause-kicker{padding:2px 8px;margin-bottom:4px;font-size:8px;letter-spacing:.16em}
+  body.touch-ui .pause-card h3{font-size:19px}
+  body.touch-ui .pause-sub{margin-top:3px;font-size:10px;line-height:1.35}
+  body.touch-ui .pause-stats{margin:5px 0 7px;gap:5px}
+  body.touch-ui .pause-stat{padding:4px 5px 3px}
+  body.touch-ui .pause-stat span{margin-bottom:2px;font-size:6.8px;line-height:1.1}
+  body.touch-ui .pause-stat strong{font-size:12px}
+  body.touch-ui .pause-actions{gap:4px}
+  body.touch-ui .pause-actions .btn{min-height:44px;padding:8px 14px;font-size:12px;letter-spacing:.12em}
+  body.touch-ui .pause-actions .btn-ghost{padding:8px 14px;font-size:11px}
+  body.touch-ui .pause-actions .btn-settings{padding:8px 14px;font-size:11px;letter-spacing:.1em}
+  body.touch-ui .pause-actions .btn-settings svg{width:15px;height:15px}
+  body.touch-ui .pause-hint{margin-top:5px;font-size:7px;line-height:1.35;letter-spacing:.05em}
+
+  /* Target bar inside the notice stack: narrower phones use tighter type so
+     the rank, full enemy name and HP read on one row. */
+  #hud.ui-short .tb-frame{padding:3px 6px;column-gap:4px;row-gap:2px}
+  #hud.ui-short .tb-rank{font-size:6px;padding:1px 3px;letter-spacing:.02em}
+  #hud.ui-short .tb-name{font-size:10.5px}
+  #hud.ui-short .tb-hp{font-size:8.5px}
+  #hud.ui-short .tb-bar{height:4px}
+  /* A long rank/affix line (e.g. CHAMPION · FIRE-ENCHANTED · ENRAGED) would
+     squeeze the enemy name to a few pixels; put the rank on its own row so
+     the name and HP always read. RS.UI.updateTarget toggles .rank-wrap. */
+  #hud.ui-short .target-bar.rank-wrap .tb-frame{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto 4px;
+  }
+  #hud.ui-short .target-bar.rank-wrap .tb-rank{
+    grid-column:1 / span 2;grid-row:1;justify-self:start;max-width:100%;
+    display:inline-block;vertical-align:middle;line-height:1.3;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #hud.ui-short .target-bar.rank-wrap .tb-name{grid-column:1;grid-row:2}
+  #hud.ui-short .target-bar.rank-wrap .tb-hp{grid-column:2;grid-row:2}
+  #hud.ui-short .target-bar.rank-wrap .tb-bar{grid-column:1 / span 2;grid-row:3}
+
+  /* Compact, wrapping top notifications so long copy stays inside the strip. */
+  #hud.ui-touch.ui-landscape .hint.region,
+  #hud.ui-touch.ui-landscape .hint.discover{
+    box-sizing:border-box;padding:4px 10px;line-height:1.25;
+  }
+  #hud.ui-touch.ui-landscape .hint.region{font-size:10.5px;letter-spacing:.08em}
+  #hud.ui-touch.ui-landscape .hint.discover{
+    display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;
+    column-gap:7px;row-gap:2px;padding:4px 10px;text-align:left;
+  }
+  #hud.ui-touch.ui-landscape .hint.discover .disc-ico{width:22px;height:22px}
+  #hud.ui-touch.ui-landscape .hint.discover .disc-ico svg{width:14px;height:14px}
+  #hud.ui-touch.ui-landscape .hint.discover .disc-txt{min-width:0;width:auto}
+  #hud.ui-touch.ui-landscape .hint.discover .disc-kicker{
+    white-space:normal;font-size:6.5px;letter-spacing:.07em;line-height:1.25;overflow-wrap:break-word;
+  }
+  #hud.ui-touch.ui-landscape .hint.discover .disc-kicker .region-tier-pill{
+    font-size:7.5px;letter-spacing:.03em;padding:0 4px;margin-right:2px;max-width:100%;white-space:normal;
+  }
+  #hud.ui-touch.ui-landscape .hint.discover .disc-name{
+    font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;
+  }
+  #hud.ui-touch.ui-landscape .hint.discover .disc-ws{font-size:8.5px;line-height:1.2;overflow-wrap:break-word}
+  #hud.ui-touch.ui-landscape .hint.discover .disc-rewards{min-width:0;gap:1px}
+  #hud.ui-touch.ui-landscape .world-event-banner{
+    box-sizing:border-box;padding:4px 10px;border-width:1.5px;
+  }
+  #hud.ui-touch.ui-landscape .world-event-banner .web-title{font-size:11px;letter-spacing:.05em}
+  #hud.ui-touch.ui-landscape .world-event-banner .web-sub{font-size:9px;line-height:1.25}
+  #rare-whisper.rare-whisper{
+    height:auto;min-height:26px;white-space:normal;overflow:visible;box-sizing:border-box;
+    padding:4px 12px;border-radius:14px;line-height:1.25;font-size:10.5px;
+  }
+  #levelup-banner.levelup-banner{
+    box-sizing:border-box;max-width:100%;padding:5px 10px 5px 6px;gap:6px;border-radius:9px;
+  }
+  #levelup-banner .lu-ico{width:26px;height:26px;padding:5px;border-radius:7px}
+  #levelup-banner .lu-title{font-size:11.5px;white-space:normal;overflow:visible;text-overflow:clip}
+  #levelup-banner .lu-title em{font-size:10px}
+  #levelup-banner .lu-sub{font-size:8px;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip}
+  #hud-clue-tracker.hud-clue-tracker{box-sizing:border-box;padding:4px 7px;border-radius:6px}
+  #hud-clue-tracker .hct-head{font-size:8px;gap:4px;margin-bottom:2px}
+  #hud-clue-tracker .hct-riddle{margin-top:2px;font-size:9.5px;line-height:1.2}
+  #hud-clue-tracker .hct-dig{margin-top:4px;min-height:26px;padding:3px 6px;font-size:8.5px}
+  .rs-prog-toasts{box-sizing:border-box}
+  .rs-prog-toast{padding:4px 9px;border-radius:6px}
+  .rs-prog-toast .rpt-kicker{font-size:8px}
+  .rs-prog-toast .rpt-msg{font-size:10px;line-height:1.2}
 }

@@ -768,11 +768,264 @@
     }
   }
 
+  // Top-of-screen notifications (target bar, discovery/region banners, world
+  // events, rare whispers, level-ups, the clue tracker and progression toasts)
+  // share one vertical stack in the open strip between the left HUD column and
+  // the minimap on touch landscape. Without this they pile up on the same top
+  // offset and cover the timer pill, minimap and each other.
+  const NOTICE_GAP = 6;
+  function noticeHeight(node) {
+    if (!node) return 0;
+    return node.offsetHeight || node.getBoundingClientRect().height || 0;
+  }
+  function clearNoticeStack() {
+    if (el.targetBar) {
+      ['position', 'left', 'top', 'transform', 'width', 'max-width', 'padding-top', 'bottom'].forEach(function (p) {
+        el.targetBar.style.removeProperty(p);
+      });
+    }
+    const clue = document.getElementById('hud-clue-tracker');
+    if (clue) {
+      clue.style.removeProperty('top'); clue.style.removeProperty('left');
+      clue.style.removeProperty('max-width'); clue.style.removeProperty('bottom');
+    }
+    ['world-event-banner', 'rare-whisper', 'levelup-banner', 'rs-prog-toasts'].forEach(function (id) {
+      const n = document.getElementById(id);
+      if (n) {
+        n.style.removeProperty('top'); n.style.removeProperty('left');
+        n.style.removeProperty('max-width'); n.style.removeProperty('bottom');
+      }
+    });
+    if (el.hint && (el.hint.classList.contains('region') || el.hint.classList.contains('discover'))) {
+      el.hint.style.removeProperty('top');
+      el.hint.style.removeProperty('bottom');
+      el.hint.style.removeProperty('left');
+      el.hint.style.removeProperty('max-width');
+    }
+  }
+  // Haven has no HUD: collection toasts and level-up banners sit in the same
+  // bottom-center spot above the dock that home-toast.above-dock uses, so they
+  // never cover the brand header, tabs or the panel-head quick buttons.
+  function layoutHavenNotices() {
+    const dock = document.getElementById('base-dock');
+    const clue = document.getElementById('hud-clue-tracker');
+    if (clue) {
+      clue.style.removeProperty('top'); clue.style.removeProperty('left');
+      clue.style.removeProperty('max-width'); clue.style.removeProperty('bottom');
+    }
+    ['world-event-banner', 'rare-whisper'].forEach(function (id) {
+      const n = document.getElementById(id);
+      if (n) {
+        n.style.removeProperty('top'); n.style.removeProperty('left');
+        n.style.removeProperty('max-width'); n.style.removeProperty('bottom');
+      }
+    });
+    if (el.targetBar) {
+      ['position', 'left', 'top', 'transform', 'width', 'max-width', 'padding-top', 'bottom'].forEach(function (p) {
+        el.targetBar.style.removeProperty(p);
+      });
+    }
+    if (el.hint && (el.hint.classList.contains('region') || el.hint.classList.contains('discover'))) {
+      el.hint.style.removeProperty('top'); el.hint.style.removeProperty('bottom');
+      el.hint.style.removeProperty('left'); el.hint.style.removeProperty('max-width');
+    }
+    const viewH = window.innerHeight || document.documentElement.clientHeight || 0;
+    const dockRect = dock ? dock.getBoundingClientRect() : null;
+    let bottom = (safeInsets.b || 0) + 56;
+    if (dockRect && dockRect.height > 0 && viewH > 0) {
+      bottom = Math.round(viewH - dockRect.top) + 10;
+    }
+    const homeToast = document.getElementById('home-toast');
+    if (homeToast && !homeToast.classList.contains('hidden')) {
+      const hr = homeToast.getBoundingClientRect();
+      if (hr.height > 0 && viewH > 0) bottom = Math.round(viewH - hr.top) + NOTICE_GAP;
+    }
+    const maxW = Math.max(180, Math.min((window.innerWidth || 0) - 24, 440));
+    let bottomCursor = bottom;
+    const levelup = document.getElementById('levelup-banner');
+    if (levelup && !levelup.classList.contains('hidden')) {
+      levelup.style.top = 'auto';
+      levelup.style.bottom = bottomCursor + 'px';
+      levelup.style.left = '50%';
+      levelup.style.maxWidth = maxW + 'px';
+      bottomCursor += noticeHeight(levelup) + NOTICE_GAP;
+    } else if (levelup) {
+      levelup.style.removeProperty('top');
+      levelup.style.removeProperty('bottom');
+      levelup.style.removeProperty('left');
+      levelup.style.removeProperty('max-width');
+    }
+    const toasts = document.getElementById('rs-prog-toasts');
+    if (toasts) {
+      if (toasts.children.length > 0) {
+        toasts.style.top = 'auto';
+        toasts.style.bottom = bottomCursor + 'px';
+        toasts.style.left = '50%';
+        toasts.style.maxWidth = maxW + 'px';
+      } else {
+        toasts.style.removeProperty('top');
+        toasts.style.removeProperty('bottom');
+        toasts.style.removeProperty('left');
+        toasts.style.removeProperty('max-width');
+      }
+    }
+  }
+  function layoutNotices() {
+    if (!el.hud) return;
+    if (el.hud.classList.contains('hidden')) {
+      const base = document.getElementById('base');
+      if (base && !base.classList.contains('hidden')) {
+        layoutHavenNotices();
+        return;
+      }
+      clearNoticeStack();
+      return;
+    }
+    const touchLandscape = el.hud.classList.contains('ui-touch') && el.hud.classList.contains('ui-landscape');
+    if (!touchLandscape) {
+      clearNoticeStack();
+      return;
+    }
+    const hudRect = el.hud.getBoundingClientRect();
+    function bottomOf(node) {
+      if (!node || node.classList.contains('hidden')) return 0;
+      const r = node.getBoundingClientRect();
+      return r.height > 0 ? r.bottom : 0;
+    }
+    function rightOf(node) {
+      if (!node || node.classList.contains('hidden')) return 0;
+      const r = node.getBoundingClientRect();
+      return r.width > 0 ? r.right : 0;
+    }
+    const topRowBottom = Math.max(
+      bottomOf(el.timerPanel), bottomOf(el.orbs), bottomOf(el.pauseBtn), bottomOf(el.hudStance),
+      bottomOf(el.hudExtractPtr), bottomOf(document.getElementById('hud-wilderness-badge')),
+      bottomOf(document.getElementById('hud-dungeon-badge'))
+    );
+    const slotTop = Math.round((topRowBottom > 0 ? topRowBottom : hudRect.top) + 8);
+    const mm = el.minimapWrap ? el.minimapWrap.getBoundingClientRect() : null;
+    const slotRight = (mm && mm.width > 0 ? mm.left : hudRect.right - 12) - 8;
+    let leftRight = 0;
+    [el.hudObjectives, el.hudContract, el.hudBuff, el.hudRest].forEach(function (n) {
+      leftRight = Math.max(leftRight, rightOf(n));
+    });
+    const slotLeft = Math.max(200, Math.round(leftRight + 8));
+    const slotW = Math.max(120, Math.round(slotRight - slotLeft));
+    const slotCenter = slotLeft + slotW / 2;
+    let cursor = slotTop;
+
+    // Target bar: pinned into the stack so its rank/name/HP get the full strip
+    // width instead of being squeezed between the stance pill and minimap.
+    if (el.targetBar) {
+      if (!el.targetBar.classList.contains('hidden')) {
+        el.targetBar.style.position = 'fixed';
+        el.targetBar.style.left = slotCenter + 'px';
+        el.targetBar.style.top = cursor + 'px';
+        el.targetBar.style.transform = 'translateX(-50%)';
+        el.targetBar.style.width = slotW + 'px';
+        el.targetBar.style.maxWidth = slotW + 'px';
+        el.targetBar.style.paddingTop = '0';
+        el.targetBar.style.bottom = 'auto';
+        // On short touch landscape a long rank/affix line would squeeze the
+        // enemy name to a few pixels; put the badge on its own row when the
+        // name would be ellipsized.
+        if (el.hud.classList.contains('ui-short') && el.tbName && el.tbRank &&
+            el.tbRank.textContent) {
+          if (el.targetBar.classList.contains('rank-wrap')) {
+            el.targetBar.classList.remove('rank-wrap');
+            if (el.tbName.scrollWidth > el.tbName.clientWidth + 1) el.targetBar.classList.add('rank-wrap');
+          } else if (el.tbName.scrollWidth > el.tbName.clientWidth + 1) {
+            el.targetBar.classList.add('rank-wrap');
+          }
+        } else {
+          el.targetBar.classList.remove('rank-wrap');
+        }
+        cursor += noticeHeight(el.targetBar) + NOTICE_GAP;
+      } else {
+        ['position', 'left', 'top', 'transform', 'width', 'max-width', 'padding-top', 'bottom'].forEach(function (p) {
+          el.targetBar.style.removeProperty(p);
+        });
+      }
+    }
+
+    function placeCentered(node) {
+      if (!node) return;
+      if (node.classList.contains('hidden')) {
+        node.style.removeProperty('top');
+        node.style.removeProperty('left');
+        node.style.removeProperty('max-width');
+        node.style.removeProperty('bottom');
+        return;
+      }
+      const h = noticeHeight(node);
+      if (h <= 0) return;
+      node.style.left = slotCenter + 'px';
+      node.style.top = cursor + 'px';
+      node.style.bottom = 'auto';
+      node.style.maxWidth = slotW + 'px';
+      cursor += h + NOTICE_GAP;
+    }
+
+    // Region and discovery banners are the only hint variants that live at
+    // the top; plain hints and the first-raid guide card keep their bottom spot.
+    if (el.hint && !el.hint.classList.contains('hidden') &&
+        (el.hint.classList.contains('region') || el.hint.classList.contains('discover'))) {
+      el.hint.style.left = slotCenter + 'px';
+      el.hint.style.top = cursor + 'px';
+      el.hint.style.bottom = 'auto';
+      el.hint.style.maxWidth = slotW + 'px';
+      cursor += noticeHeight(el.hint) + NOTICE_GAP;
+    }
+
+    placeCentered(document.getElementById('world-event-banner'));
+    placeCentered(document.getElementById('rare-whisper'));
+    placeCentered(document.getElementById('levelup-banner'));
+
+    // The clue tracker stays in the left column, tucked below the objectives
+    // / contract pills rather than adding to the top stack.
+    const clue = document.getElementById('hud-clue-tracker');
+    if (clue) {
+      if (!clue.classList.contains('hidden')) {
+        const buffs = document.getElementById('hud-buffs');
+        const br = buffs ? buffs.getBoundingClientRect() : null;
+        const buffsBottom = (br && br.height > 0) ? br.bottom : topRowBottom;
+        const clueLeft = Math.round((safeInsets.l || 0) + 8);
+        const clueMaxW = Math.max(140, slotLeft - clueLeft - 8);
+        clue.style.left = clueLeft + 'px';
+        clue.style.top = Math.round((buffsBottom > 0 ? buffsBottom : hudRect.top) + 8) + 'px';
+        clue.style.bottom = 'auto';
+        clue.style.maxWidth = clueMaxW + 'px';
+      } else {
+        clue.style.removeProperty('top');
+        clue.style.removeProperty('left');
+        clue.style.removeProperty('max-width');
+        clue.style.removeProperty('bottom');
+      }
+    }
+
+    const toasts = document.getElementById('rs-prog-toasts');
+    if (toasts) {
+      if (toasts.children.length > 0) {
+        toasts.style.left = slotCenter + 'px';
+        toasts.style.top = cursor + 'px';
+        toasts.style.bottom = 'auto';
+        toasts.style.maxWidth = slotW + 'px';
+        cursor += noticeHeight(toasts) + NOTICE_GAP;
+      } else {
+        toasts.style.removeProperty('top');
+        toasts.style.removeProperty('left');
+        toasts.style.removeProperty('max-width');
+        toasts.style.removeProperty('bottom');
+      }
+    }
+  }
+
   function positionHint() {
     if (!el.hint || el.hint.classList.contains('hidden')) return;
     refreshSafeInsets();
     const touch = document.body.classList.contains('touch-ui');
     applyOverlayPositions(touch, touchLayout);
+    layoutNotices();
   }
 
   function updateLayout(W, H, touch) {
@@ -807,6 +1060,7 @@
       clearTouchInlineStyles();
     }
     applyOverlayPositions(touch, touchLayout);
+    layoutNotices();
     return touchLayout;
   }
 
@@ -846,6 +1100,7 @@
     lastObstacleTime = now;
     obstacleCount = 0;
     const layout = updateLayout(W, H, touch);
+    layoutNotices();
     addObstacleEl(el.pauseBtn);
     addObstacleEl(el.timerPanel);
     addObstacleEl(el.orbs);
@@ -970,6 +1225,10 @@
       hintCurrent = null;
       closeItemMenu();
     }
+    // Reposition notices for the screen that just became visible: Haven puts
+    // toasts/level-ups above the dock, the raid stacks them in the top strip,
+    // and title/select/result clear any raid-only inline offsets.
+    layoutNotices();
   }
 
   function showHint(text, seconds) {
@@ -1177,6 +1436,7 @@
         el.hint.classList.add('hidden');
         el.hint.classList.remove('fading', 'discover', 'guide');
         hintCurrent = null;
+        layoutNotices();
       }
     }
   }
@@ -2370,6 +2630,8 @@
       if (cache.targetKey !== '') {
         cache.targetKey = '';
         el.targetBar.classList.add('hidden');
+        el.targetBar.classList.remove('rank-wrap');
+        layoutNotices();
       }
       return;
     }
@@ -2384,6 +2646,7 @@
     const fullKey = key + phaseKey + enrKey + castKey;
     if (fullKey === cache.targetKey) return;
     cache.targetKey = fullKey;
+    const targetHidden = el.targetBar.classList.contains('hidden');
     el.targetBar.classList.remove('hidden');
     el.tbName.textContent = info.name;
     const phaseLabel = (info.boss && info.bossMaxPhases > 1) ? (' · P' + info.bossPhase + '/' + info.bossMaxPhases) : '';
@@ -2402,6 +2665,7 @@
     el.targetBar.classList.toggle('affix', !!info.affixTitle);
     el.targetBar.classList.toggle('enraged', !!info.enraged);
     el.targetBar.classList.toggle('superunique', !!info.isSuperunique);
+    layoutNotices();
   }
 
   // ------------------------------------------------------------ spells
@@ -3203,6 +3467,7 @@
     dismissHint,
     closeZones: function () { closeItemMenu(); },
     updateLayout: updateLayout,
+    layoutNotices: layoutNotices,
     flushFog: flushFog,
     fogFor: fogFor,
     getTouchLayout: function () { return touchLayout; },

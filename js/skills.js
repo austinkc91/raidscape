@@ -749,6 +749,7 @@
     el.banner.classList.remove('out');
     bannerActive = false;
     bannerOut = false;
+    if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
   }
 
   function extractingNow() {
@@ -775,6 +776,7 @@
     else sub = 'Skill mastered';
     el.bannerSub.textContent = sub;
     el.banner.classList.remove('hidden', 'out');
+    if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
     // Restart the entrance animation.
     void el.banner.offsetWidth;
     el.banner.classList.remove('out');

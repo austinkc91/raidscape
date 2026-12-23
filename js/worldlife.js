@@ -351,6 +351,7 @@
       el.style.setProperty('--web-col', state.banner.color);
       el.classList.remove('hidden');
       el.classList.add('show');
+      if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
     }
   }
 
@@ -365,6 +366,7 @@
     if (el) {
       el.classList.remove('show');
       el.classList.add('hidden');
+      if (RS.UI && RS.UI.layoutNotices) RS.UI.layoutNotices();
     }
   }
 
