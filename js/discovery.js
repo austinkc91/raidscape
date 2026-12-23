@@ -1791,12 +1791,15 @@
       const br = dropBtn.getBoundingClientRect();
       if (cr.width > 0 && cr.height > 0 && br.width > 0 && br.height > 0) {
         const sx = cssW / cr.width, sy = cssH / cr.height;
-        occupied.push({
-          x: (br.left - cr.left) * sx,
-          y: (br.top - cr.top) * sy,
-          w: br.width * sx,
-          h: br.height * sy,
-        });
+        const bx = (br.left - cr.left) * sx;
+        const by = (br.top - cr.top) * sy;
+        const bw = br.width * sx;
+        const bh = br.height * sy;
+        // Only reserve a rect when the button actually overlaps the canvas
+        // (on short touch landscape it is a toolbar strip above the map).
+        if (bx < cssW && by < cssH && bx + bw > 0 && by + bh > 0) {
+          occupied.push({ x: bx, y: by, w: bw, h: bh });
+        }
       }
     }
 
