@@ -8308,3 +8308,38 @@ body.extract-channeling #world-event-banner{opacity:0 !important;pointer-events:
   .rs-prog-toast .rpt-kicker{font-size:8px}
   .rs-prog-toast .rpt-msg{font-size:10px;line-height:1.2}
 }
+
+/* ---------- Wide desktop base (>=1240px): Craft is a fixed ~340px grid column.
+   Keep the station toolbar compact but WRAPPING so every station tab stays
+   visible and mouse-reachable, compact the recipe rows and wrap the footer
+   action group so the x5 / ALL / CRAFT batch controls stay inside the card
+   width and reachable by normal scrolling (29o). ---------- */
+@media (min-width:1240px){
+  #panel-craft .craft-head{padding:5px 10px;gap:7px}
+  #panel-craft .ch-multi{gap:5px}
+  #panel-craft .ch-pill{padding:4px 6px;gap:5px}
+  #panel-craft .ch-pill-ico{width:16px;height:16px}
+  #panel-craft .ch-pill-top{font-size:8px;letter-spacing:.03em}
+  #panel-craft .ch-pill-top strong{font-size:9px}
+  #panel-craft .craft-toolbar{padding:6px 10px 5px}
+  #panel-craft .craft-stations{flex-wrap:wrap;gap:4px;padding-bottom:2px}
+  #panel-craft .station-tab{padding:5px 8px;font-size:8.5px}
+  #panel-craft .craft-ready-btn{padding:5px 8px;font-size:8px}
+  #panel-craft .craft-scroll{padding:4px 8px 10px}
+  #panel-craft .recipe-card{padding:8px 9px}
+  #panel-craft .rc-ico{width:34px;height:34px;padding:6px}
+  #panel-craft .rc-name{margin-top:2px;font-size:12px}
+  #panel-craft .rc-stats{margin-top:5px;gap:3px}
+  #panel-craft .rc-stat{padding:2px 5px}
+  #panel-craft .rc-reqs{margin-top:4px;gap:3px}
+  #panel-craft .rc-ings{margin-top:5px;padding-top:5px;gap:3px}
+  #panel-craft .ing{padding:2px 5px 2px 3px;font-size:8.5px}
+  #panel-craft .ing-ico{width:14px;height:14px}
+  #panel-craft .ing-ico svg{width:13px;height:13px}
+  #panel-craft .rc-foot{flex-wrap:wrap;row-gap:6px;margin-top:7px}
+  #panel-craft .rc-btns{flex-wrap:wrap;justify-content:flex-end;gap:4px;min-width:0}
+  #panel-craft .rc-btn{min-width:56px;padding:8px 9px;font-size:9px;letter-spacing:.08em}
+  body.touch-ui #panel-craft .rc-btn{min-height:44px;padding:8px 9px;font-size:9.5px}
+  #panel-craft .rc-btn-batch{padding:8px 7px;font-size:8.5px}
+  body.touch-ui #panel-craft .rc-btn-batch{padding:8px 7px}
+}
