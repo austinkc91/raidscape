@@ -7771,62 +7771,72 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 @media (orientation: landscape) and (max-height: 500px){
   /* ---- Craft: compact recipe rows (name + ingredients + CRAFT on one line) ---- */
   #panel-craft > .panel-head{display:none}
-  #panel-craft .craft-head{padding:3px 10px;gap:2px}
+  /* The head pills are static level read-outs that duplicate the Skills tab;
+     dropping the whole row buys ~26px of recipe viewport on a 390px screen. */
+  #panel-craft .craft-head{display:none}
   #panel-craft .ch-multi{gap:5px}
   #panel-craft .ch-pill{padding:2px 6px}
   #panel-craft .ch-pill-ico{width:14px;height:14px}
-  #panel-craft .ch-bar{height:3px}
+  /* Slim the head: the XP bar duplicates the Skills tab, so drop it and spend
+     the reclaimed height on readable pill type instead. */
+  #panel-craft .ch-bar{display:none}
+  #panel-craft .ch-pill-top{font-size:9.5px}
+  #panel-craft .ch-pill-top strong{font-size:10px}
   #panel-craft .ch-xp,#panel-craft .ch-next{display:none}
   #panel-craft .craft-toolbar{padding:3px 10px;gap:6px;flex-wrap:nowrap}
   #panel-craft .craft-stations{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #panel-craft .station-tab,
-  body.touch-ui #panel-craft .station-tab{min-height:26px;padding:4px 8px;font-size:9px}
+  body.touch-ui #panel-craft .station-tab{min-height:30px;padding:4px 9px;font-size:10px}
   #panel-craft .craft-ready-btn,
-  body.touch-ui #panel-craft .craft-ready-btn{min-height:26px;padding:4px 8px;font-size:8.5px;white-space:nowrap}
-  #panel-craft .craft-scroll{padding:3px 8px 6px}
-  #panel-craft .craft-list{gap:6px}
+  body.touch-ui #panel-craft .craft-ready-btn{min-height:30px;padding:4px 9px;font-size:9.5px;white-space:nowrap}
+  #panel-craft .craft-scroll{padding:4px 8px 10px}
+  #panel-craft .craft-list{gap:5px}
   #panel-craft .recipe-cards{gap:4px;grid-template-columns:minmax(0,1fr)}
   #panel-craft .rg-head{padding:2px 8px}
 
   #panel-craft .recipe-card:not(.forge-card){
     display:grid;
     grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr) auto;
-    grid-template-areas:"head ings foot" "reason reason reason" "done done done";
-    align-items:center;column-gap:10px;row-gap:2px;
-    min-height:56px;padding:4px 8px 4px 10px;border-radius:7px;
+    grid-template-areas:"head ings foot" "head reqs foot" "head stats foot" "reason reason reason" "done done done";
+    align-items:center;column-gap:10px;row-gap:1px;
+    min-height:48px;padding:4px 8px 4px 10px;border-radius:7px;
   }
   #panel-craft .recipe-card:not(.forge-card) > .rc-head{grid-area:head;align-items:center;gap:7px}
   #panel-craft .recipe-card:not(.forge-card) .rc-ico{width:34px;height:34px;padding:5px;flex:none}
-  #panel-craft .recipe-card:not(.forge-card) .rc-kicker{font-size:7px;letter-spacing:.1em}
-  #panel-craft .recipe-card:not(.forge-card) .rc-name{margin-top:1px;font-size:12px}
-  #panel-craft .recipe-card:not(.forge-card) .rc-val{font-size:9px;align-self:center}
-  #panel-craft .recipe-card:not(.forge-card) > .rc-stats{display:none}
-  #panel-craft .recipe-card:not(.forge-card) > .rc-reqs{grid-area:ings;margin:0;align-self:end}
+  #panel-craft .recipe-card:not(.forge-card) .rc-kicker{font-size:9px;line-height:1.1;letter-spacing:.08em}
+  /* Names wrap instead of being silently ellipsized at phone width. */
+  #panel-craft .recipe-card:not(.forge-card) .rc-name{margin-top:0;font-size:12px;line-height:1.15;white-space:normal;overflow:visible;text-overflow:clip}
+  #panel-craft .recipe-card:not(.forge-card) .rc-val{font-size:10px;align-self:center}
+  /* Requirements, stat bonuses and XP stay visible on phones. */
+  #panel-craft .recipe-card:not(.forge-card) > .rc-stats{display:flex;grid-area:stats;margin:0;flex-wrap:wrap;gap:2px 8px;font-size:9.5px;color:#a9b7c6}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-reqs{grid-area:reqs;margin:0;flex-wrap:wrap;row-gap:2px}
   #panel-craft .recipe-card:not(.forge-card) > .rc-ings{
-    grid-area:ings;margin:0;padding:0;border-top:0;gap:3px;align-content:center;
+    grid-area:ings;margin:0;padding:0;border-top:0;gap:4px;align-content:center;
   }
-  #panel-craft .recipe-card:not(.forge-card):has(> .rc-reqs) > .rc-ings{align-self:start}
-  #panel-craft .recipe-card:not(.forge-card) .ing{padding:2px 5px 2px 3px;font-size:9px}
-  #panel-craft .recipe-card:not(.forge-card) .ing-ico{width:14px;height:14px}
-  #panel-craft .recipe-card:not(.forge-card) .ing-ico svg{width:13px;height:13px}
+  #panel-craft .recipe-card:not(.forge-card) .ing{padding:2px 6px 2px 4px;font-size:10.5px}
+  #panel-craft .recipe-card:not(.forge-card) .ing-ico{width:16px;height:16px}
+  #panel-craft .recipe-card:not(.forge-card) .ing-ico svg{width:15px;height:15px}
+  #panel-craft .recipe-card:not(.forge-card) .ing-count{font-size:10px}
   #panel-craft .recipe-card:not(.forge-card) > .rc-foot{grid-area:foot;margin:0;gap:6px;justify-content:flex-end}
-  #panel-craft .recipe-card:not(.forge-card) .rc-xp{font-size:7.5px}
+  #panel-craft .recipe-card:not(.forge-card) .rc-xp{font-size:9.5px}
   #panel-craft .recipe-card:not(.forge-card) .rc-btn,
   body.touch-ui #panel-craft .recipe-card:not(.forge-card) .rc-btn{
     min-height:36px;min-width:68px;padding:6px 12px;font-size:10px;
   }
   #panel-craft .recipe-card:not(.forge-card) .rc-btn-batch,
   body.touch-ui #panel-craft .recipe-card:not(.forge-card) .rc-btn-batch{min-width:40px;padding:6px 7px}
-  #panel-craft .recipe-card:not(.forge-card) > .rc-reason{grid-area:reason;margin:0;font-size:9px}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-reason{grid-area:reason;margin:0;font-size:10px}
   #panel-craft .recipe-card:not(.forge-card) > .rc-done{grid-area:done;margin:0}
 
-  /* Craft toast is a normal flex item under the scroll list, so it never
-     covers the toolbar, tabs or recipe rows on short landscape screens. */
+  /* The craft toast floats over the recipe scroller and is pointer-transparent:
+     as a static flex item it stole a whole bottom row and clipped the list. */
   #panel-craft .craft-toast{
-    position:static;top:auto;bottom:auto;left:auto;right:auto;transform:none;
-    align-self:flex-end;flex:none;margin:0 8px 6px;max-width:70%;padding:5px 10px 5px 7px;
-    animation:none;
+    position:absolute;left:50%;bottom:10px;top:auto;right:auto;transform:translateX(-50%);
+    align-self:center;flex:none;margin:0;max-width:min(72vw,430px);padding:6px 12px 6px 8px;
+    pointer-events:none;z-index:30;animation:none;
   }
+  #panel-craft .craft-toast .ct-txt{display:flex;align-items:baseline;gap:8px}
+  #panel-craft .craft-toast .ct-txt span{font-size:9.5px;color:#cfd8e3}
 
   /* ---- Forge: compact rows ---- */
   #panel-craft .forge-card{
@@ -7913,8 +7923,8 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 @media (orientation: landscape) and (max-height: 500px){
   /* Craft recipes: one full-width compact row each (overrides the 2-column landscape grid). */
   #base #panel-craft .recipe-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-  #panel-craft .recipe-card:not(.forge-card) > .rc-reqs{display:none}
-  #panel-craft .recipe-card:not(.forge-card) .rc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #panel-craft .recipe-card:not(.forge-card) > .rc-reqs{display:flex}
+  #panel-craft .recipe-card:not(.forge-card) .rc-name{white-space:normal;overflow:visible;text-overflow:clip}
 
   /* Bestiary: mode tabs, search and filters share one row. */
   #panel-bestiary .bestiary-body{display:flex;flex-flow:row wrap;align-items:center;gap:5px 6px}
@@ -7931,8 +7941,8 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 @media (orientation: landscape) and (max-height: 500px){
   /* Forge: stat deltas and slot tag at label size, ingredients on the name row's right when space allows. */
   #panel-craft .forge-card .fc-delta,#panel-craft .forge-card .fc-max-chip{font-size:10.5px;line-height:1.2}
-  #panel-craft .forge-card .fc-delta .fc-delta-lbl,#panel-craft .forge-card .fc-delta em{font-size:8.5px}
-  #panel-craft .forge-card .rc-cat{font-size:8px}
+  #panel-craft .forge-card .fc-delta .fc-delta-lbl,#panel-craft .forge-card .fc-delta em{font-size:9.5px}
+  #panel-craft .forge-card .rc-cat{font-size:9px}
   #panel-craft .forge-card .rc-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:2px}
   #panel-craft .forge-card .rc-top{grid-column:1}
   #panel-craft .forge-card .rc-chips.fc-deltas{grid-column:1}
@@ -7956,9 +7966,9 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 
 @media (orientation: landscape) and (max-height: 500px){
   #panel-craft .craft-toast{
-    position:static;top:auto;bottom:auto;left:auto;right:auto;transform:none;
-    align-self:flex-end;flex:none;margin:0 8px 5px;max-width:70%;padding:4px 10px 4px 6px;
-    animation:none;
+    position:absolute;left:50%;bottom:10px;top:auto;right:auto;transform:translateX(-50%);
+    align-self:center;flex:none;margin:0;max-width:min(72vw,430px);padding:6px 12px 6px 8px;
+    pointer-events:none;z-index:30;animation:none;
   }
 }
 
