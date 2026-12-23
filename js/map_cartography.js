@@ -552,7 +552,7 @@
         occupied.push({ x: x, y: y, w: w, h: h });
       },
       tryPlace: function (cx, cy, w, h, iconR, opts) {
-        const gap = (opts && opts.gap) || 4;
+        const gap = (opts && opts.gap !== undefined) ? opts.gap : 4;
         const allowOverlap = !!(opts && opts.allowOverlap);
         const r = iconR || 0;
         const candidates = [
@@ -566,6 +566,8 @@
           { x: cx - r * 0.7 - gap - w, y: cy + r * 0.7 },  // bottom-left
           { x: cx - w * 0.5, y: cy - r - gap - h * 2.1 },  // far above
           { x: cx - w * 0.5, y: cy + r + gap + h * 1.1 },  // far below
+          { x: cx - w * 0.5, y: cy + r + gap + h * 2.2 },  // extra far below (clears corner buttons)
+          { x: cx - w * 0.5, y: cy + r + gap + h * 3.2 },  // lowest fallback
         ];
         const minX = bounds.x + 3, minY = bounds.y + 3;
         const maxX = bounds.x + bounds.w - w - 3;
@@ -947,12 +949,107 @@
     const isFullMap = o.isFullMap !== false;
     const zoom = o.zoom || 1;
     const iconBase = clamp((mapRect.w / 74) * Math.min(1.35, Math.sqrt(zoom)), isFullMap ? 6.5 : 4.6, isFullMap ? 12.5 : 7.5);
-    const placer = o.placer || createLabelPlacer(mapRect, o.occupied || []);
+    const safe = o.labelRect || mapRect;
+    const placer = o.placer || createLabelPlacer(safe, o.occupied || []);
+    const inset = Math.max(0, Math.min(safe.x - mapRect.x, safe.y - mapRect.y));
+    // Keep icons that sit just outside the cropped viewport fully inside the
+    // visible sheet instead of letting the clip chop them at the map border.
+    function iconPos(rawX, rawY, r) {
+      if (inset <= 0) return { x: rawX, y: rawY };
+      const m = r + inset;
+      return {
+        x: clamp(rawX, mapRect.x + m, Math.max(mapRect.x + m, mapRect.x + mapRect.w - m)),
+        y: clamp(rawY, mapRect.y + m, Math.max(mapRect.y + m, mapRect.y + mapRect.h - m)),
+      };
+    }
 
     // 1. Wilderness depth contours & Lvl 20 teleblock line
     drawWildernessCartography(ctx, world, mx, my, mapRect, isFullMap, placer);
 
-    // 2. Ornate Biome / Region Banners (placed with collision avoidance so they never stack!)
+    // 2. Cities, dungeons, waystones, spirit trees & canoe landings. These are
+    // placed first and reserved with the label placer so the biome banners
+    // below never sit underneath a cartography icon.
+    const villages = world.villages || RS.VILLAGES || [];
+    for (let i = 0; i < villages.length; i++) {
+      const v = villages[i];
+      if (!v) continue;
+      const vx = typeof v.x === 'number' ? v.x : v.cx;
+      const vy = typeof v.y === 'number' ? v.y : v.cy;
+      if (typeof vx !== 'number' || typeof vy !== 'number') continue;
+      const rawPx = mx(vx), rawPy = my(vy);
+      if (rawPx < mapRect.x - 16 || rawPx > mapRect.x + mapRect.w + 16 || rawPy < mapRect.y - 16 || rawPy > mapRect.y + mapRect.h + 16) continue;
+      const isCity = !!(v.walled || v.isCity || v.id === 'haven' || v.id === 'harbor' || v.id === 'haven_crossing');
+      const r = isCity ? iconBase * 1.12 : iconBase * 0.92;
+      const pos = iconPos(rawPx, rawPy, r);
+      drawCartoIcon(ctx, isCity ? 'city' : 'village', pos.x, pos.y, r, {});
+    }
+
+    // Haven Crossing Hub City (RS.SPAWN) if not already in villages list
+    if (RS.SPAWN) {
+      const rawHx = mx(RS.SPAWN.x), rawHy = my(RS.SPAWN.y);
+      if (rawHx >= mapRect.x && rawHx <= mapRect.x + mapRect.w && rawHy >= mapRect.y && rawHy <= mapRect.y + mapRect.h) {
+        const hr = iconBase * 1.18;
+        const hp = iconPos(rawHx, rawHy, hr);
+        const hx = hp.x, hy = hp.y;
+        drawCartoIcon(ctx, 'city', hx, hy, hr, {});
+        if (isFullMap) {
+          drawRegionBanner(ctx, hx, hy - hr - 10, 'HAVEN CROSSING', {
+            fontPx: 9.5, accent: '#ffd978', color: '#fff6d4', compact: true,
+          }, placer);
+        }
+      }
+    }
+
+    // Dungeons (amethyst cavern arch)
+    const dungeons = world.caves || RS.DUNGEONS || [];
+    for (let i = 0; i < dungeons.length; i++) {
+      const d = dungeons[i];
+      if (!d || typeof d.x !== 'number') continue;
+      const rawPx = mx(d.x), rawPy = my(d.y);
+      if (rawPx < mapRect.x - 12 || rawPx > mapRect.x + mapRect.w + 12 || rawPy < mapRect.y - 12 || rawPy > mapRect.y + mapRect.h + 12) continue;
+      const r = iconBase * 0.88;
+      const pos = iconPos(rawPx, rawPy, r);
+      drawCartoIcon(ctx, 'dungeon', pos.x, pos.y, r, {});
+    }
+
+    // Waystones (cyan rune obelisk)
+    const shrines = (RS.WorldLife && RS.WorldLife.SHRINES) || [];
+    for (let i = 0; i < shrines.length; i++) {
+      const sh = shrines[i];
+      if (!sh || typeof sh.x !== 'number') continue;
+      const rawPx = mx(sh.x), rawPy = my(sh.y);
+      if (rawPx < mapRect.x - 12 || rawPx > mapRect.x + mapRect.w + 12 || rawPy < mapRect.y - 12 || rawPy > mapRect.y + mapRect.h + 12) continue;
+      const unlocked = !RS.WorldLife || !RS.WorldLife.isShrineUnlocked || RS.WorldLife.isShrineUnlocked(sh.id);
+      const r = iconBase * 0.82;
+      const pos = iconPos(rawPx, rawPy, r);
+      drawCartoIcon(ctx, 'waystone', pos.x, pos.y, r, { locked: !unlocked });
+    }
+
+    // Spirit Trees (emerald spirit tree)
+    const trees = getSpiritTrees(world);
+    for (let i = 0; i < trees.length; i++) {
+      const st = trees[i];
+      const rawPx = mx(st.x), rawPy = my(st.y);
+      if (rawPx < mapRect.x - 12 || rawPx > mapRect.x + mapRect.w + 12 || rawPy < mapRect.y - 12 || rawPy > mapRect.y + mapRect.h + 12) continue;
+      const r = iconBase * 0.84;
+      const pos = iconPos(rawPx, rawPy, r);
+      drawCartoIcon(ctx, 'spirit_tree', pos.x, pos.y, r, {});
+    }
+
+    // Canoe Landings (wooden canoe & paddle)
+    const canoes = getCanoeLandings(world);
+    for (let i = 0; i < canoes.length; i++) {
+      const cn = canoes[i];
+      const rawPx = mx(cn.x), rawPy = my(cn.y);
+      if (rawPx < mapRect.x - 12 || rawPx > mapRect.x + mapRect.w + 12 || rawPy < mapRect.y - 12 || rawPy > mapRect.y + mapRect.h + 12) continue;
+      const r = iconBase * 0.80;
+      const pos = iconPos(rawPx, rawPy, r);
+      drawCartoIcon(ctx, 'canoe', pos.x, pos.y, r, {});
+    }
+
+    // 3. Ornate Biome / Region Banners. Drawn last so they sit above the
+    // decorative cartography icons, and placed with collision avoidance
+    // against reserved markers and labels so banners never sit underneath one.
     const biomes = world.biomes || (RS.Biomes && RS.Biomes.list) || [];
     const regId = (world.region && world.region.id) || 'isle';
     for (let i = 0; i < biomes.length; i++) {
@@ -968,84 +1065,6 @@
         color: pal.banner,
         compact: !isFullMap,
       }, placer);
-    }
-
-    // 3. Cities & Villages (distinct icons!)
-    const villages = world.villages || RS.VILLAGES || [];
-    for (let i = 0; i < villages.length; i++) {
-      const v = villages[i];
-      if (!v) continue;
-      const vx = typeof v.x === 'number' ? v.x : v.cx;
-      const vy = typeof v.y === 'number' ? v.y : v.cy;
-      if (typeof vx !== 'number' || typeof vy !== 'number') continue;
-      const px = mx(vx), py = my(vy);
-      if (px < mapRect.x - 16 || px > mapRect.x + mapRect.w + 16 || py < mapRect.y - 16 || py > mapRect.y + mapRect.h + 16) continue;
-      const isCity = !!(v.walled || v.isCity || v.id === 'haven' || v.id === 'harbor' || v.id === 'haven_crossing');
-      const r = isCity ? iconBase * 1.12 : iconBase * 0.92;
-      drawCartoIcon(ctx, isCity ? 'city' : 'village', px, py, r, {});
-      placer.reserve(px - r, py - r, r * 2, r * 2);
-    }
-
-    // Haven Crossing Hub City (RS.SPAWN) if not already in villages list
-    if (RS.SPAWN) {
-      const hx = mx(RS.SPAWN.x), hy = my(RS.SPAWN.y);
-      if (hx >= mapRect.x && hx <= mapRect.x + mapRect.w && hy >= mapRect.y && hy <= mapRect.y + mapRect.h) {
-        const hr = iconBase * 1.18;
-        drawCartoIcon(ctx, 'city', hx, hy, hr, {});
-        placer.reserve(hx - hr, hy - hr, hr * 2, hr * 2);
-        if (isFullMap) {
-          drawRegionBanner(ctx, hx, hy - hr - 10, 'HAVEN CROSSING', {
-            fontPx: 9.5, accent: '#ffd978', color: '#fff6d4', compact: true,
-          }, placer);
-        }
-      }
-    }
-
-    // 4. Dungeons (amethyst cavern arch)
-    const dungeons = world.caves || RS.DUNGEONS || [];
-    for (let i = 0; i < dungeons.length; i++) {
-      const d = dungeons[i];
-      if (!d || typeof d.x !== 'number') continue;
-      const px = mx(d.x), py = my(d.y);
-      if (px < mapRect.x - 12 || px > mapRect.x + mapRect.w + 12 || py < mapRect.y - 12 || py > mapRect.y + mapRect.h + 12) continue;
-      const r = iconBase * 0.88;
-      drawCartoIcon(ctx, 'dungeon', px, py, r, {});
-      placer.reserve(px - r, py - r, r * 2, r * 2);
-    }
-
-    // 5. Waystones (cyan rune obelisk)
-    const shrines = (RS.WorldLife && RS.WorldLife.SHRINES) || [];
-    for (let i = 0; i < shrines.length; i++) {
-      const sh = shrines[i];
-      if (!sh || typeof sh.x !== 'number') continue;
-      const px = mx(sh.x), py = my(sh.y);
-      if (px < mapRect.x - 12 || px > mapRect.x + mapRect.w + 12 || py < mapRect.y - 12 || py > mapRect.y + mapRect.h + 12) continue;
-      const unlocked = !RS.WorldLife || !RS.WorldLife.isShrineUnlocked || RS.WorldLife.isShrineUnlocked(sh.id);
-      const r = iconBase * 0.82;
-      drawCartoIcon(ctx, 'waystone', px, py, r, { locked: !unlocked });
-      placer.reserve(px - r, py - r, r * 2, r * 2);
-    }
-
-    // 6. Spirit Trees (emerald spirit tree)
-    const trees = getSpiritTrees(world);
-    for (let i = 0; i < trees.length; i++) {
-      const st = trees[i];
-      const px = mx(st.x), py = my(st.y);
-      if (px < mapRect.x - 12 || px > mapRect.x + mapRect.w + 12 || py < mapRect.y - 12 || py > mapRect.y + mapRect.h + 12) continue;
-      const r = iconBase * 0.84;
-      drawCartoIcon(ctx, 'spirit_tree', px, py, r, {});
-      placer.reserve(px - r, py - r, r * 2, r * 2);
-    }
-
-    // 7. Canoe Landings (wooden canoe & paddle)
-    const canoes = getCanoeLandings(world);
-    for (let i = 0; i < canoes.length; i++) {
-      const cn = canoes[i];
-      const px = mx(cn.x), py = my(cn.y);
-      if (px < mapRect.x - 12 || px > mapRect.x + mapRect.w + 12 || py < mapRect.y - 12 || py > mapRect.y + mapRect.h + 12) continue;
-      const r = iconBase * 0.80;
-      drawCartoIcon(ctx, 'canoe', px, py, r, {});
-      placer.reserve(px - r, py - r, r * 2, r * 2);
     }
 
     return placer;

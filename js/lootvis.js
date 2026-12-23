@@ -1086,6 +1086,7 @@
     const world = (state && state.world) || (g && g.world);
     const lootSys = (state && state.lootSys) || (g && g.lootSys);
     if (!lv.mapLoot || atlasLootMode === 'off' || !lootSys || !lootSys.containers) return;
+    const occupied = state && state.occupied;
     const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.2);
     const list = lootSys.containers;
     ctx.save();
@@ -1099,6 +1100,17 @@
       if (!sum.pass) continue;
       if (atlasLootMode === 'high' && sum.bestRank < 2) continue;
       const px = x0 + con.x * s, py = y0 + con.y * s;
+      // Loot diamonds sit under the map's banners and name pills so a dense
+      // hot-zone cluster (e.g. Emberdeep/Frostpeak) never covers a label.
+      if (occupied) {
+        let hidden = false;
+        for (let j = 0; j < occupied.length; j++) {
+          const o = occupied[j];
+          if (!o) continue;
+          if (px >= o.x - 1 && px <= o.x + o.w + 1 && py >= o.y - 1 && py <= o.y + o.h + 1) { hidden = true; break; }
+        }
+        if (hidden) continue;
+      }
       const r = sum.bestRank >= 4 ? 5.2 : (sum.bestRank >= 3 ? 4.3 : 3.4);
       ctx.fillStyle = hexA(sum.color, 0.25 + 0.2 * pulse);
       ctx.beginPath(); ctx.arc(px, py, r * 1.7, 0, TAU); ctx.fill();
