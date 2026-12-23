@@ -19,9 +19,22 @@
     this.zoom = 1;
     // User zoom for the 3D camera rig (1 = default framing, 0.7–1.85).
     this.userZoom = 1;
+    // Stage-1 camera-facing foundation: applied yaw in world radians using the
+    // atan2 convention (0 = +x/east, +PI/2 = +y/south; -PI/2 is the classic
+    // north-up top-down view). Tracked from actor movement with shortest-arc
+    // damping. facingActive stays false until stage2 Scene3D confirms the
+    // rendered 3D camera really uses this orientation; while false, every
+    // orientation-dependent transform here is inert (fixed-heading mapping).
+    this.yaw = 0;
+    this.targetYaw = 0;
+    this.facingActive = false;
   }
 
-  Camera.prototype.snap = function (x, y) {
+  // Facing follow rate for the exponential damp (1/s). Snappy WoW-like turn
+  // without snapping; independent of the positional follow rate.
+  const FACING_RATE = 6;
+
+  Camera.prototype.snap = function (x, y, yaw) {
     this.x = x;
     this.y = y;
     this.shakeX = 0;
@@ -29,6 +42,58 @@
     this.kickX = 0;
     this.kickY = 0;
     this.trauma = 0;
+    // Facing lifecycle: teleport/respawn keeps heading continuity but removes
+    // damping lag (applied yaw jumps to its target instead of swinging).
+    // An explicit finite yaw snaps both applied and target values; bad input
+    // is ignored so state can never be poisoned.
+    if (typeof yaw === 'number' && isFinite(yaw)) {
+      this.yaw = yaw;
+      this.targetYaw = yaw;
+    } else {
+      this.yaw = this.targetYaw;
+    }
+  };
+
+  // Set the desired facing explicitly. Stage2 may drive this from actor.angle
+  // (orientation-based facing) instead of updateFacing's movement tracking.
+  // Returns the normalized target so callers can chain.
+  Camera.prototype.setFacingTarget = function (yaw) {
+    if (typeof yaw !== 'number' || !isFinite(yaw)) return this.targetYaw;
+    // Normalize to (-PI, PI] so stored angles stay bounded.
+    this.targetYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    return this.targetYaw;
+  };
+
+  // Track the actor's MOVEMENT: target yaw = velocity direction, damped along
+  // the shortest arc (never the long way round +/-PI). Idle actors hold their
+  // last yaw and target (stable, no drift); aim never feeds this, so aiming
+  // cannot spin the camera or player. Returns the applied yaw.
+  Camera.prototype.updateFacing = function (dt, actor) {
+    if (!(dt > 0)) return this.yaw;
+    if (actor) {
+      const vx = actor.vx || 0, vy = actor.vy || 0;
+      if (vx !== 0 || vy !== 0) {
+        const sp = Math.hypot(vx, vy);
+        if (sp > 1e-4) this.targetYaw = Math.atan2(vy, vx);
+      }
+    }
+    this.yaw = U.smoothAngle(this.yaw, this.targetYaw, FACING_RATE, dt);
+    return this.yaw;
+  };
+
+  // Explicit screen->world VECTOR transform from the APPLIED orientation.
+  // World frame is y-down (2D map convention): yaw 0 faces +x (east), +PI/2
+  // faces +y (south). Screen +x = camera right, screen +y = screen-down
+  // (toward the viewer). Mapping: world = dx * (-sin yaw, cos yaw) +
+  // dy * (-cos yaw, -sin yaw), so pushing a stick "up" (0,-1) moves along the
+  // direction the camera faces and norms are preserved. At yaw = -PI/2 this
+  // is the identity, matching the legacy fixed-heading axes. Inert (returns
+  // the input unchanged) while facingActive is false or yaw is not finite —
+  // input must not rotate while the view is fixed.
+  Camera.prototype.screenToWorldDir = function (dx, dy) {
+    if (!this.facingActive || !isFinite(this.yaw)) return { x: dx, y: dy };
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    return { x: -dx * s - dy * c, y: dx * c - dy * s };
   };
 
   // Zoom so the visible world is a fixed height regardless of the screen size:
