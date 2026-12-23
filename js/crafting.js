@@ -816,74 +816,34 @@
   }
 
   // ------------------------------------------------ bulk salvage transaction
-  // bulkSalvage commits as one all-or-nothing unit: every confirmed removal,
-  // the exact proportionate payout for that removed subset, and durable
-  // persistence (including XP) all land together, or nothing mutates and no
-  // success is reported. NOTE: this tree's Save has no transaction API and
-  // Save.save() swallows storage errors, so durability is verified by reading
-  // the write back from the same storage key save.js uses ('raidscape.save').
-  // If the 23d durable Save/Skills transaction ships, prefer routing through it.
-  const SALVAGE_SAVE_KEY = 'raidscape.save'; // mirrors save.js KEY
-
+  // bulkSalvage commits as one all-or-nothing unit through the durable Save
+  // transaction contract (shipped 23d): txBegin snapshots the whole profile
+  // and defers every write (including the Skills.addXp level-up autosave and
+  // its popup/banner feedback), the confirmed removals + exact proportionate
+  // payout + XP all stage in memory, and the single txCommit write is the
+  // only observable durable change. A failed removal, a silently missing
+  // output add, a throw, or a commit-storage failure txAbort()s the exact
+  // pre-salvage profile (stack order/ids/counts/affixes/temper/loadout,
+  // salvage counter, coins, materials, XP) with no feedback released and no
+  // success reported, so a retry after storage recovery grants once.
   function bulkSalvageFail(reason) {
     return { ok: false, reason: reason, itemCount: 0, materials: [], coins: 0, xp: 0, skillXp: {} };
-  }
-
-  function bulkSalvageSnapshot() {
-    const d = RS.Save.data || {};
-    const skills = {};
-    const sk = d.skills || {};
-    for (const k in sk) {
-      if (sk[k] && typeof sk[k] === 'object') skills[k] = { xp: sk[k].xp || 0 };
-    }
-    return {
-      stash: (d.stash || []).map(function (s) { return { id: s.id, count: s.count }; }),
-      statsSalvaged: d.stats ? (d.stats.salvaged || 0) : 0,
-      skills: skills,
-      tempered: d.tempered ? Object.assign({}, d.tempered) : {},
-      loadout: d.loadout ? JSON.parse(JSON.stringify(d.loadout)) : null,
-    };
-  }
-
-  // Exact inverse of the snapshot: restores stash order/ids/counts, skill XP,
-  // salvage counter, temper map and loadout in place.
-  function bulkSalvageRestore(snap) {
-    const d = RS.Save.data;
-    if (!d) return;
-    d.stash = snap.stash.map(function (s) { return { id: s.id, count: s.count }; });
-    if (d.stats) d.stats.salvaged = snap.statsSalvaged;
-    if (!d.skills) d.skills = {};
-    for (const k in d.skills) {
-      if (snap.skills[k]) d.skills[k] = { xp: snap.skills[k].xp };
-      else delete d.skills[k];
-    }
-    d.tempered = Object.assign({}, snap.tempered);
-    if (snap.loadout) d.loadout = JSON.parse(JSON.stringify(snap.loadout));
-  }
-
-  // Save.save() keeps playing through quota/private-mode errors, so confirm the
-  // transaction actually reached storage before reporting success.
-  function bulkSalvageDurable() {
-    try {
-      const ls = (typeof window !== 'undefined' && window.localStorage)
-        || (typeof localStorage !== 'undefined' ? localStorage : null);
-      if (!ls || typeof ls.getItem !== 'function') return false;
-      return ls.getItem(SALVAGE_SAVE_KEY) === JSON.stringify(RS.Save.data);
-    } catch (e) {
-      return false;
-    }
   }
 
   function bulkSalvage(mode) {
     const prev = bulkSalvagePreview(mode);
     if (!prev.ok || !RS.Save) return bulkSalvageFail('Nothing to salvage');
-    const snap = bulkSalvageSnapshot();
+    if (typeof RS.Save.txBegin !== 'function' || typeof RS.Save.txCommit !== 'function' || typeof RS.Save.txAbort !== 'function') {
+      // The durable transaction API is a hard dependency; refuse rather than
+      // risk a non-durable half salvage.
+      return bulkSalvageFail('Save transaction unavailable');
+    }
 
-    // Phase 1 — exact all-or-nothing removals (memory only; nothing is saved
-    // until the whole confirmed set is staged). Any failed or throwing removal
-    // aborts the entire set and restores the exact pre-mutation state.
+    // Exact all-or-nothing removals: memory-only while the tx is open. Any
+    // failed or throwing removal aborts the entire confirmed set.
     const taken = [];
     let removed = 0;
+    RS.Save.txBegin();
     try {
       for (let i = 0; i < prev.entries.length; i++) {
         const e = prev.entries[i];
@@ -895,7 +855,7 @@
         removed += take;
         if (RS.Save.stashCount(e.id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(e.id, 0, true);
       }
-      if (removed <= 0) return bulkSalvageFail('Nothing to salvage');
+      if (removed <= 0) throw new Error('salvage-nothing');
 
       // Exact payout for the actually removed subset only (salvagePreview is
       // linear in qty, so proportionate materials/coins/XP come out exact).
@@ -921,28 +881,35 @@
       }
       materials.sort(function (a, b) { return b.count - a.count; });
 
-      // Phase 2 — stage rewards in memory (skipSave; the commit save below).
+      // Stage rewards in memory. Every staging path skips its own save here,
+      // and any nested save() defers while the tx is open, so nothing reaches
+      // storage until the single commit write below.
       const toAdd = materials.map(function (m) { return { id: m.id, count: m.count }; });
       if (coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: coins });
+      const baseCounts = toAdd.map(function (t) { return RS.Save.stashCount(t.id); });
       RS.Save.addToStash(toAdd, true);
+      // A silently missing or partial output add must never report success:
+      // verify every promised stack landed exactly (no-op / mutate-throw safe).
+      for (let i = 0; i < toAdd.length; i++) {
+        if (RS.Save.stashCount(toAdd[i].id) !== baseCounts[i] + toAdd[i].count) throw new Error('salvage-abort');
+      }
       if (RS.Save.recordSalvage) RS.Save.recordSalvage(removed, true);
       RS.Save.validateLoadout(true);
 
-      // Phase 3 — commit. Everything except XP is persisted and verified first,
-      // so a storage failure can never fire level-up side effects; XP is then
-      // applied and the final write verified. On any persistence failure the
-      // full snapshot is restored (and re-saved best-effort so a landed
-      // intermediate write cannot leave a misleading durable state).
-      RS.Save.save();
-      if (!bulkSalvageDurable()) throw new Error('salvage-storage');
+      // XP through the real Skills.addXp: inside the open tx its level-up
+      // autosave defers and popup/banner feedback queues on the transaction
+      // (released only by a successful commit, dropped with the aborted
+      // profile), so no false level effects can fire before durability.
       let leveled = 0;
       if (RS.Skills) {
         for (const sk in skillXp) {
           if (skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, skillXp[sk]);
         }
       }
-      RS.Save.save();
-      if (!bulkSalvageDurable()) throw new Error('salvage-storage');
+
+      // Single durable write. Success is reported only when the commit write
+      // actually reached storage; there is no intermediate persistence.
+      if (!RS.Save.txCommit()) throw new Error('salvage-storage');
 
       return {
         ok: true,
@@ -958,12 +925,13 @@
         salvagedCount: removed,
       };
     } catch (err) {
-      bulkSalvageRestore(snap);
-      if (RS.Save.save) RS.Save.save(); // best effort: undo any landed write
+      // Restore the exact pre-salvage profile and drop queued feedback; no
+      // write of ours ever landed (the tx defers every save until commit).
+      RS.Save.txAbort();
       const storage = err && err.message === 'salvage-storage';
-      return bulkSalvageFail(storage
-        ? 'Save failed — nothing was salvaged'
-        : 'Salvage interrupted — nothing changed');
+      return bulkSalvageFail(err && err.message === 'salvage-nothing'
+        ? 'Nothing to salvage'
+        : (storage ? 'Save failed — nothing was salvaged' : 'Salvage interrupted — nothing changed'));
     }
   }
 
