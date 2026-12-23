@@ -3799,6 +3799,30 @@
   LootSystem.prototype.dropStack = function (index) {
     if (index < 0 || index >= this.inv.items.length) return null;
     const removed = this.inv.items.splice(index, 1)[0];
+    const def = RS.ITEMS[removed.id];
+    const p = this.player;
+    const world = this.world;
+    let x = p.x, y = p.y;
+    if (world && world.isBlocked) {
+      const base = (typeof p.angle === 'number') ? p.angle : 0;
+      // Prefer the ground just behind the player, with side/forward fallbacks.
+      const tries = [
+        [base + Math.PI, 52],
+        [base + Math.PI + 0.55, 52],
+        [base + Math.PI - 0.55, 52],
+        [base + Math.PI / 2, 48],
+        [base - Math.PI / 2, 48],
+        [base, 44],
+        [base + Math.PI, 34]
+      ];
+      for (let i = 0; i < tries.length; i++) {
+        const tx = p.x + Math.cos(tries[i][0]) * tries[i][1];
+        const ty = p.y + Math.sin(tries[i][0]) * tries[i][1];
+        if (!world.isBlocked(tx, ty, 14)) { x = tx; y = ty; break; }
+      }
+    }
+    this._spawnDrop(x, y, [{ id: removed.id, count: removed.count }], 1, 'Dropped ' + ((def && def.name) || removed.id));
+    if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('DROPPED', p.x, p.y - 34, '#ffd166', 12);
     RS.Audio.drop();
     return removed;
   };

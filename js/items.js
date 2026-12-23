@@ -1628,12 +1628,26 @@
     fmtWeight: function (w) {
       return (Math.round(w * 10) / 10).toFixed(1) + ' kg';
     },
+    // Teleport tabs: short list summary + readable destination for the detail sheet.
+    teleportSummary: function (tp) {
+      if (tp === 'tele_haven') return 'TELEPORT · HAVEN';
+      if (tp === 'tele_shrine') return 'TELEPORT · WAYSTONE';
+      if (tp === 'tele_gate') return 'TELEPORT · GATE';
+      return 'TELEPORT';
+    },
+    teleportLabel: function (tp) {
+      if (tp === 'tele_haven') return 'Haven safe clearing';
+      if (tp === 'tele_shrine') return 'Nearest discovered Waystone Shrine';
+      if (tp === 'tele_gate') return 'Nearest open extraction gate';
+      return 'Waystone';
+    },
     // Short stat line used in lists / slots.
     summary: function (def) {
       if (def.cat === 'weapon') {
         const dmg = def.bolts ? def.damage + '×' + def.bolts : String(def.damage);
         if (def.kind === 'melee') return 'DMG ' + dmg + ' · ' + def.fireRate + '/s · MELEE';
-        return 'DMG ' + dmg + ' · ' + def.fireRate + '/s · MANA ' + def.manaPool;
+        return 'DMG ' + dmg + ' · ' + def.fireRate + '/s' +
+          (typeof def.manaPool === 'number' ? ' · MANA ' + def.manaPool : ' · RANGED');
       }
       if (def.cat === 'armor') return gearSummary(def);
       if (def.cat === 'ammo') return gearSummary(def);
@@ -1641,6 +1655,9 @@
         const parts = [];
         if (def.heal) parts.push('HEALS ' + def.heal);
         if (def.restoreMana) parts.push('+' + def.restoreMana + ' MANA');
+        if (def.restorePrayer) parts.push('+' + def.restorePrayer + ' PRAYER');
+        if (def.restoreStamina) parts.push('+' + def.restoreStamina + ' STAMINA');
+        if (def.teleport) parts.push(RS.Items.teleportSummary(def.teleport));
         if (def.slot) {
           const gs = gearSummary(def);
           if (gs && gs !== RS.RARITY[def.rarity].name + ' gear') parts.push(gs);
@@ -1661,9 +1678,9 @@
           rows.push(['Reach', (def.reach / 16).toFixed(1) + ' m']);
           rows.push(['Knockback', String(def.knock || 0)]);
         } else {
-          rows.push(['Mana cost', String(def.manaCost) + ' / cast']);
-          rows.push(['Mana pool', String(def.manaPool)]);
-          rows.push(['Mana regen', def.manaRegen + ' / s']);
+          if (typeof def.manaCost === 'number') rows.push(['Mana cost', def.manaCost + ' / cast']);
+          if (typeof def.manaPool === 'number') rows.push(['Mana pool', String(def.manaPool)]);
+          if (typeof def.manaRegen === 'number') rows.push(['Mana regen', def.manaRegen + ' / s']);
           rows.push(['Spell', RS.Items.spellName(def) || '—']);
           rows.push(['Range', def.range >= 1400 ? 'Long' : (def.range >= 900 ? 'Medium' : 'Short')]);
         }
@@ -1697,12 +1714,17 @@
       } else if (def.cat === 'consumable') {
         if (def.heal) rows.push(['Restores', def.heal + ' hitpoints']);
         if (def.restoreMana) rows.push(['Restores', def.restoreMana + ' mana']);
+        if (def.restorePrayer) rows.push(['Restores', def.restorePrayer + ' prayer']);
+        if (def.restoreStamina) rows.push(['Restores', def.restoreStamina + ' stamina']);
+        if (def.teleport) rows.push(['Teleport', RS.Items.teleportLabel(def.teleport)]);
         for (let i = 0; i < GEAR_STAT_ROWS.length; i++) {
           const row = GEAR_STAT_ROWS[i];
           const v = def[row[0]];
           if (typeof v === 'number' && v > 0) rows.push([row[1], row[2](v)]);
         }
-        rows.push(['Use', 'In raid: H key / HEAL · or backpack']);
+        if (def.teleport) rows.push(['Use', 'In raid: tap Use in your backpack']);
+        else if (def.heal) rows.push(['Use', 'In raid: H key / HEAL · or backpack']);
+        else rows.push(['Use', 'In raid: tap Use in your backpack']);
       } else if (def.id === 'coins') {
         rows.push(['Type', 'Currency']);
       } else {

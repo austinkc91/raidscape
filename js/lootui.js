@@ -283,11 +283,15 @@
     const con = state.container;
 
     // Header
-    if (con) {
+    if (con && state.tab !== 'pack') {
       el.kicker.textContent = con.name.toUpperCase();
       el.headIco.innerHTML = RS.Icons.svg(con.icon);
       const n = con.items ? con.items.length : 0;
       el.title.textContent = n > 0 ? 'OPENED — ' + n + (n === 1 ? ' STACK' : ' STACKS') : 'EMPTY';
+    } else if (con) {
+      el.kicker.textContent = con.name.toUpperCase() + ' · PACK';
+      el.headIco.innerHTML = RS.Icons.svg('pack');
+      el.title.textContent = 'YOUR PACK';
     } else {
       el.kicker.textContent = 'PACK';
       el.headIco.innerHTML = RS.Icons.svg('pack');
@@ -386,17 +390,22 @@
             const hasScroll = RS.Sockets.countRaidScrolls(inv) > 0;
             btns += '<button class="lr-btn gold" type="button" data-act="identify" data-i="' + i + '"' + (hasScroll ? '' : ' disabled title="Need Scroll of Identify"') + '>IDENTIFY</button>';
           }
-          if (def.cat === 'consumable' && (def.heal || def.restoreMana)) {
+          if (def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina || def.teleport)) {
             const canUse = loot.canUse('pack', i);
             btns += '<button class="lr-btn" type="button" data-act="use" data-where="pack" data-i="' + i + '"' + (canUse ? '' : ' disabled') + '>USE</button>';
           }
           const gearSlot = EQ ? EQ.slotOf(def) : null;
           if (gearSlot) {
-            const reqOk = EQ.meetsReq(def, RS.Skills.level);
-            const badge = !reqOk && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
-            const reason = !reqOk && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
-            const title = reqOk ? '' : ' title="' + reason + '"';
-            btns += '<button class="lr-btn ' + (reqOk ? 'gold' : 'locked') + '" type="button" data-act="equip" data-i="' + i + '"' + title + '>' + (reqOk ? 'EQUIP' : (badge || 'LOCKED')) + '</button>';
+            const alreadyWorn = gearSlot !== 'ammo' && inv.gearIds && inv.gearIds[gearSlot] === st.id;
+            if (alreadyWorn) {
+              btns += '<button class="lr-btn locked" type="button" disabled title="Already equipped">EQUIPPED</button>';
+            } else {
+              const reqOk = EQ.meetsReq(def, RS.Skills.level);
+              const badge = !reqOk && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
+              const reason = !reqOk && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : '';
+              const title = reqOk ? '' : ' title="' + reason + '"';
+              btns += '<button class="lr-btn ' + (reqOk ? 'gold' : 'locked') + '" type="button" data-act="equip" data-i="' + i + '"' + title + '>' + (reqOk ? 'EQUIP' : (badge || 'LOCKED')) + '</button>';
+            }
           }
           const av = (RS.Alchemy && RS.Alchemy.alchValue) ? RS.Alchemy.alchValue(def) : 0;
           if (av > 0 && RS.Alchemy && RS.Alchemy.checkAlchRaid) {

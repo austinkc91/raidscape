@@ -210,7 +210,8 @@
   }
 
   function usableConsumable(def) {
-    return !!def && def.cat === 'consumable' && (!!def.heal || !!def.restoreMana);
+    return !!def && def.cat === 'consumable' &&
+      (!!def.heal || !!def.restoreMana || !!def.restorePrayer || !!def.restoreStamina || !!def.teleport);
   }
 
   function runtimeLevel(id) {
@@ -265,8 +266,10 @@
       if (slot === 'ammo') {
         let n = Math.floor(num(lo.ammoCount, 0));
         if (n <= 0) n = 1;
-        n = Math.min(n, def.maxStack || 99);
-        if (!avail(id, n)) continue;
+        const maxStack = def.maxStack || 99;
+        const have = (counts[id] || 0) - (used[id] || 0);
+        if (have <= 0) continue;
+        n = Math.min(n, maxStack, have);
         out.gear[slot] = id;
         out.ammoCount = n;
         reserve(id, n);
@@ -2187,6 +2190,7 @@
     validateLoadout,
     setLoadout,
     loadoutValue,
+    usableConsumable,
     hasAnyWeapon,
     claimEmergencyIssue,
     autoEquip,

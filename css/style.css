@@ -588,7 +588,7 @@ kbd{
 .lo-med .lo-slot-label{margin-bottom:6px}
 .lo-med .lo-slot-ico{width:32px;height:32px;padding:6px;border-radius:8px}
 .lo-med .lo-slot-name{font-size:11.5px}
-.lo-med .lo-slot-sub{font-size:8.5px}
+.lo-med .lo-slot-sub{font-size:8.5px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}
 .lo-med .lo-clear{top:4px;right:4px;width:19px;height:19px;padding:3px}
 .lo-stepper{display:flex;align-items:center;gap:2px;flex:none}
 .lo-stepper button{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;background:rgba(22,31,42,.9);border:1px solid var(--line-strong);color:#dfe9f2;padding:7px;touch-action:manipulation}
@@ -706,6 +706,10 @@ kbd{
 .detail-actions .btn{flex:1 1 auto;padding:11px 14px;font-size:11px;letter-spacing:.12em;min-width:110px}
 
 /* ---------- Raid loot modal ---------- */
+/* Slide the loot card in without fading it from transparent: a fully opaque
+   card from the first frame keeps progression toasts behind the modal from
+   showing through the panel during the open animation. */
+@keyframes lootCardIn{from{transform:translateY(14px) scale(.98)}to{transform:none}}
 .modal-backdrop{
   position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
   padding:calc(var(--safe-t) + 12px) 12px calc(var(--safe-b) + 12px);
@@ -718,7 +722,7 @@ kbd{
   background:linear-gradient(180deg,rgba(19,27,37,.99),rgba(10,15,22,.99));
   border:1px solid var(--line-strong);
   box-shadow:0 26px 80px rgba(0,0,0,.65),0 0 0 1px rgba(255,138,61,.08);
-  animation:riseIn .22s cubic-bezier(.2,.8,.2,1) both;
+  animation:lootCardIn .22s cubic-bezier(.2,.8,.2,1) both;
 }
 .loot-head{display:flex;align-items:center;gap:11px;padding:14px 14px 12px;border-bottom:1px solid var(--line);flex:none}
 .loot-head-ico{width:42px;height:42px;flex:none;border-radius:10px;display:grid;place-items:center;padding:8px;background:rgba(255,138,61,.1);border:1px solid rgba(255,138,61,.35);color:var(--accent-hot)}
@@ -756,7 +760,7 @@ kbd{
 .lr-info{flex:1 1 auto;min-width:0}
 .lr-name{font:700 12.5px/1.2 var(--sans);color:#f0f6fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lr-count{color:var(--rc,#9fb0c2);font-family:var(--mono);font-size:11px;margin-left:3px}
-.lr-meta{margin-top:4px;font:600 9px/1.3 var(--mono);color:var(--muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr-meta{margin-top:4px;font:600 9px/1.3 var(--mono);color:var(--muted);letter-spacing:.01em;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .lr-warn{color:#ff8a8a}
 .lr-actions{display:flex;gap:4px;flex:none}
 .lr-btn{
@@ -2159,6 +2163,9 @@ html,body{background:#0f0a05}
 
 /* ---------- Raid loot modal ---------- */
 .modal-backdrop{background:rgba(10,6,2,.7)}
+/* Open the loot backdrop opaque immediately so a progression toast behind it
+   never shows through while the panel slides in. */
+#loot-modal.modal-backdrop{animation:none}
 .loot-card{
   background:linear-gradient(180deg,#574737 0%,#3d3225 45%,#2c2419 100%);
   border:2px solid #8f7b55;border-radius:5px;
@@ -5984,7 +5991,8 @@ body.touch-ui .shop-cats .filter-chip{
   pointer-events: none; max-width: 260px;
 }
 .hud-gravestone.hidden { display: none; }
-.hud-gravestone .hg-ico { font-size: 15px; color: #7be3ff; flex-shrink: 0; }
+.hud-gravestone .hg-ico { font-size: 15px; color: #7be3ff; flex-shrink: 0; width:16px; height:16px; display:inline-grid; place-items:center; }
+.hud-gravestone .hg-ico svg{width:100%;height:100%;display:block}
 .hud-gravestone .hg-main { display: flex; flex-direction: column; min-width: 0; }
 .hud-gravestone .hg-main strong { font-size: 11px; letter-spacing: 0.04em; color: #dff7ff; }
 .hud-gravestone .hg-main em { font-style: normal; font-size: 10px; color: #ffe08a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5995,7 +6003,8 @@ body.touch-ui .shop-cats .filter-chip{
 .lo-grave-banner { margin-bottom: 10px; padding: 9px 11px; border-radius: 8px; background: linear-gradient(135deg, rgba(16, 30, 44, 0.92), rgba(14, 20, 30, 0.92)); border: 1px solid rgba(123, 227, 255, 0.55); color: #e6f8ff; }
 .lo-grave-banner.urgent { border-color: rgba(255, 118, 96, 0.85); background: linear-gradient(135deg, rgba(44, 18, 18, 0.94), rgba(24, 14, 16, 0.94)); }
 .lo-grave-banner .lgb-head { display: flex; align-items: center; gap: 8px; }
-.lo-grave-banner .lgb-ico { font-size: 18px; color: #7be3ff; }
+.lo-grave-banner .lgb-ico { font-size: 18px; color: #7be3ff; width:20px; height:20px; flex:none; display:inline-grid; place-items:center; }
+.lo-grave-banner .lgb-ico svg{width:100%;height:100%;display:block}
 .lo-grave-banner.urgent .lgb-ico { color: #ff8676; }
 .lo-grave-banner .lgb-title { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .lo-grave-banner .lgb-title strong { font-size: 12px; letter-spacing: 0.04em; }
@@ -6004,7 +6013,11 @@ body.touch-ui .shop-cats .filter-chip{
 .lo-grave-banner .lgb-sub { margin-top: 5px; font-size: 10.5px; color: #c9dce8; line-height: 1.35; }
 .lo-pouch { margin: 10px 0; padding: 10px 11px; border-radius: 8px; background: rgba(22, 30, 26, 0.78); border: 1px solid rgba(110, 212, 160, 0.42); }
 .lo-pouch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.lo-pouch-head strong { display: block; font-size: 11.5px; letter-spacing: 0.04em; color: #9bf0c0; }
+.lo-pouch-head strong { display: flex; align-items: center; gap: 5px; font-size: 11.5px; letter-spacing: 0.04em; color: #9bf0c0; }
+.lo-pouch-head strong .pouch-shield{width:15px;height:15px;flex:none;display:inline-grid;place-items:center}
+.lo-pouch-head strong .pouch-shield svg{width:100%;height:100%;display:block}
+.lo-pouch-hint .pouch-shield-inline{width:12px;height:12px;display:inline-grid;place-items:center;vertical-align:-2px;color:#9bf0c0}
+.lo-pouch-hint .pouch-shield-inline svg{width:100%;height:100%;display:block}
 .lo-pouch-head span { font-size: 10px; color: #b7cfbf; }
 .sp-upgrade { font-size: 10px; padding: 4px 8px; border-color: rgba(155, 240, 192, 0.55); color: #dfffe9; }
 .sp-upgrade.locked { opacity: 0.55; cursor: not-allowed; }
@@ -6020,11 +6033,14 @@ body.touch-ui .shop-cats .filter-chip{
 .lo-pin.auto { border-color: rgba(110, 212, 160, 0.55); background: rgba(18, 44, 32, 0.82); }
 .lo-pin.on { border-color: #ffd166; background: rgba(54, 42, 14, 0.92); box-shadow: 0 0 6px rgba(255, 209, 102, 0.45); }
 .lo-risk-safe, .lo-risk-safe strong { color: #9bf0c0; margin-top: 3px; }
+.lo-risk-safe .risk-shield{width:12px;height:12px;display:inline-grid;place-items:center;vertical-align:middle;margin-right:5px;color:#9bf0c0}
+.lo-risk-safe .risk-shield svg{width:100%;height:100%;display:block}
 .result-grave-note { margin: 8px 0; padding: 8px 10px; border-radius: 7px; font-size: 11px; line-height: 1.35; }
 .result-grave-note strong { display: block; font-size: 11.5px; letter-spacing: 0.04em; margin-bottom: 2px; }
 .result-grave-note.active { background: rgba(16, 32, 46, 0.85); border: 1px solid rgba(123, 227, 255, 0.55); color: #dff7ff; }
 .result-grave-note.wild { background: rgba(48, 16, 16, 0.85); border: 1px solid rgba(255, 107, 90, 0.65); color: #ffd4ce; }
 .loot-pouch-bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; margin-bottom: 6px; border-radius: 6px; background: rgba(18, 36, 26, 0.78); border: 1px solid rgba(110, 212, 160, 0.35); font-size: 10.5px; color: #b7f0cf; }
+.loot-pouch-bar > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
 .loot-pouch-bar em { font-style: normal; color: #ffd166; }
 
 /* 19: Mounts & OSRS Fast Travel */
@@ -6609,7 +6625,7 @@ body.touch-ui .shop-cats .filter-chip{
   top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 90;
+  z-index: 45;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -7258,7 +7274,13 @@ body.touch-ui .shop-cats .filter-chip{
 .lo-pin{
   top:auto;left:auto;bottom:4px;right:4px;opacity:.85;
   border-color:rgba(255,255,255,.38);color:#c9d4cf;
+  padding:0;
 }
+.lo-pin svg{width:15px;height:15px;display:block}
+.sp-shield{width:14px;height:14px;flex:none;display:inline-grid;place-items:center;color:#9bf0c0}
+.sp-shield svg{width:100%;height:100%;display:block}
+.loot-pouch-bar .pouch-shield{width:14px;height:14px;flex:none;display:inline-grid;place-items:center;color:#b7f0cf}
+.loot-pouch-bar .pouch-shield svg{width:100%;height:100%;display:block}
 .lo-pin:hover{opacity:1}
 .lo-pin.auto{opacity:1;border:1.5px solid #6ed4a0;background:rgba(18,44,32,.9);color:#9ff0c4;box-shadow:0 0 5px rgba(110,212,160,.35)}
 .lo-pin.on{opacity:1;border:1.5px solid #ffe08a;background:linear-gradient(180deg,#ffd86b,#e0a52c);color:#2a1c04;box-shadow:0 0 7px rgba(255,209,102,.6)}
@@ -7266,10 +7288,12 @@ body.touch-ui .shop-cats .filter-chip{
 
 /* Dock safe-pouch badge */
 .base-dock-safe{
-  display:inline-block;margin-left:6px;padding:2px 6px;border-radius:999px;vertical-align:middle;
+  display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 6px;border-radius:999px;vertical-align:middle;
   font:700 9px/1.2 var(--mono);letter-spacing:.04em;color:#9ff0c4;
   border:1px solid rgba(110,212,160,.55);background:rgba(18,44,32,.75);white-space:nowrap;
 }
+.base-dock-safe .dock-shield{width:12px;height:12px;flex:none;display:inline-grid;place-items:center;color:#9ff0c4}
+.base-dock-safe .dock-shield svg{width:100%;height:100%;display:block}
 
 /* Bulk salvage confirm state + toast above dock */
 .stash-salvage-btn.confirming{
@@ -7282,10 +7306,12 @@ body.touch-ui .shop-cats .filter-chip{
 
 /* Equipped bank cell badge */
 .stash-cell.equipped .sc-eq{
-  width:auto;height:15px;border-radius:3px;padding:0 4px;gap:2px;
+  display:inline-flex;align-items:center;justify-content:center;gap:2px;
+  width:auto;height:15px;border-radius:3px;padding:0 4px;
   font:800 8px/1 var(--mono);letter-spacing:.06em;
   background:#ffd166;color:#1a0f06;border:1px solid #fff0b8;
 }
+.stash-cell.equipped .sc-eq svg{width:9px;height:9px;flex:none;display:block}
 .stash-cell.equipped .sc-eq::after{content:'EQ'}
 
 /* iPhone landscape bank density */
@@ -7344,22 +7370,34 @@ body.touch-ui .shop-cats .filter-chip{
   #panel-loadout .eq-grid{gap:4px}
   #panel-loadout .eq-slot,
   body.touch-ui #panel-loadout .eq-slot{
-    min-height:34px;height:36px;padding:3px 30px 3px 40px;
-    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;
-    align-content:center;justify-items:start;text-align:left;gap:1px 0;overflow:hidden;
+    min-height:34px;height:36px;padding:2px 6px;
+    display:grid;grid-template-columns:24px minmax(0,1fr) 20px 20px;grid-template-rows:auto auto;
+    align-content:center;align-items:center;justify-items:start;text-align:left;
+    column-gap:5px;row-gap:0;overflow:hidden;
   }
   #panel-loadout .eq-slot .lo-slot-label{
-    position:absolute;left:6px;top:4px;margin:0;font-size:7px;letter-spacing:.12em;
+    grid-column:2;grid-row:1;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    width:100%;margin:0;font-size:7px;letter-spacing:.12em;
+    justify-content:flex-start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
   }
   #panel-loadout .eq-slot .eq-slot-ico{
-    position:absolute;left:8px;top:50%;transform:translateY(-50%);
-    width:24px;height:24px;padding:3px;margin-top:5px;
+    grid-column:1;grid-row:1 / span 2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    transform:none;width:24px;height:24px;padding:3px;margin:0;align-self:center;justify-self:center;
   }
-  #panel-loadout .eq-slot .lo-slot-name{width:100%;font-size:9.5px;text-align:left;margin-top:6px}
-  #panel-loadout .eq-slot .lo-slot-sub{width:100%;font-size:7px;text-align:left}
+  #panel-loadout .eq-slot .lo-slot-name{
+    grid-column:2;grid-row:2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    width:100%;font-size:9.5px;text-align:left;margin:0;
+  }
+  #panel-loadout .eq-slot .lo-slot-sub{display:none}
+  #panel-loadout .eq-slot .lo-pin{
+    grid-column:3;grid-row:1 / span 2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    transform:none;width:20px;height:20px;padding:0;margin:0;font-size:10px;align-self:center;justify-self:center;
+  }
   #panel-loadout .eq-slot .lo-clear,
-  body.touch-ui #panel-loadout .eq-slot .lo-clear{width:22px;height:22px;padding:4px;top:50%;transform:translateY(-50%);right:26px}
-  #panel-loadout .eq-slot .lo-pin{bottom:50%;transform:translateY(50%);right:3px;width:20px;height:20px;font-size:10px}
+  body.touch-ui #panel-loadout .eq-slot .lo-clear{
+    grid-column:4;grid-row:1 / span 2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    transform:none;width:20px;height:20px;padding:3px;margin:0;align-self:center;justify-self:center;
+  }
 
   /* Bank: slimmer chrome + shorter cells so two full rows of names sit above the dock */
   #panel-stash .panel-head{min-height:24px;padding-top:2px;padding-bottom:2px}
@@ -7664,16 +7702,35 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   #base .eq-doll-wrap{max-width:none}
   #base .eq-doll-wrap > .lo-row-label{display:none}
   #base .eq-grid{gap:4px}
-  #base .eq-slot,body.touch-ui #base .eq-slot{
-    min-height:36px;padding:2px 6px;display:grid;
-    grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;
-    column-gap:6px;row-gap:0;align-items:center;justify-items:start;text-align:left;
+  #base #panel-loadout .eq-slot,body.touch-ui #base #panel-loadout .eq-slot{
+    min-height:36px;height:36px;padding:2px 5px;display:grid;
+    grid-template-columns:26px minmax(0,1fr) 20px 20px;grid-template-rows:auto auto;
+    column-gap:5px;row-gap:0;align-content:center;align-items:center;justify-items:start;text-align:left;
+    overflow:hidden;
   }
-  #base .eq-slot .eq-slot-ico{grid-column:1;grid-row:1 / span 2;width:28px;height:28px;padding:3px}
-  #base .eq-slot .lo-slot-label{grid-column:2;grid-row:1;margin:0;font-size:6.5px}
-  #base .eq-slot .lo-slot-name{grid-column:2;grid-row:2;font-size:10px}
-  #base .eq-slot .lo-slot-sub{display:none}
-  #base .eq-slot .lo-clear,body.touch-ui #base .eq-slot .lo-clear{width:20px;height:20px;padding:3px;top:2px;right:2px}
+  #base #panel-loadout .eq-slot .eq-slot-ico{
+    grid-column:1;grid-row:1 / span 2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    transform:none;width:26px;height:26px;padding:3px;margin:0;align-self:center;justify-self:center;
+  }
+  #base #panel-loadout .eq-slot .lo-slot-label{
+    grid-column:2;grid-row:1;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    width:100%;margin:0;font-size:6.5px;justify-content:flex-start;
+    overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  }
+  #base #panel-loadout .eq-slot .lo-slot-name{
+    grid-column:2;grid-row:2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    width:100%;margin:0;font-size:10px;text-align:left;
+  }
+  #base #panel-loadout .eq-slot .lo-slot-sub{display:none}
+  #base #panel-loadout .eq-slot .lo-pin{
+    grid-column:3;grid-row:1 / span 2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    transform:none;width:20px;height:20px;padding:0;margin:0;align-self:center;justify-self:center;
+  }
+  #base #panel-loadout .eq-slot .lo-clear,
+  body.touch-ui #base #panel-loadout .eq-slot .lo-clear{
+    grid-column:4;grid-row:1 / span 2;position:static;left:auto;top:auto;bottom:auto;right:auto;
+    transform:none;width:20px;height:20px;padding:3px;margin:0;align-self:center;justify-self:center;
+  }
 
   /* Bank: compact filter/search rows so the item grid is visible */
   #base .stash-filters{padding-top:3px;padding-bottom:3px}
@@ -7763,9 +7820,13 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   #panel-craft .recipe-card:not(.forge-card) > .rc-reason{grid-area:reason;margin:0;font-size:9px}
   #panel-craft .recipe-card:not(.forge-card) > .rc-done{grid-area:done;margin:0}
 
-  /* Craft toast sits at the top of the list area, never over a recipe name. */
-  #panel-craft .craft-toast{top:auto;bottom:6px;left:auto;right:8px;transform:none;padding:5px 10px 5px 7px;max-width:60%}
-  #panel-craft .craft-toast{animation:none}
+  /* Craft toast is a normal flex item under the scroll list, so it never
+     covers the toolbar, tabs or recipe rows on short landscape screens. */
+  #panel-craft .craft-toast{
+    position:static;top:auto;bottom:auto;left:auto;right:auto;transform:none;
+    align-self:flex-end;flex:none;margin:0 8px 6px;max-width:70%;padding:5px 10px 5px 7px;
+    animation:none;
+  }
 
   /* ---- Forge: compact rows ---- */
   #panel-craft .forge-card{
@@ -7815,13 +7876,13 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 
   /* Blueprints & milestones: shorter cards so two rows fit. */
   #panel-enchant .bp-intro{font-size:10px;margin-bottom:4px;line-height:1.25;
-    display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+    display:block;overflow:visible}
   #panel-enchant .bp-grid,#panel-enchant .ms-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:5px}
   #panel-enchant .bp-card,#panel-enchant .ms-card{padding:5px 7px;gap:3px}
   #panel-enchant .bp-ico{width:22px;height:22px;flex-basis:22px}
   #panel-enchant .bp-ico svg{width:19px;height:19px}
   #panel-enchant .bp-name{font-size:11px}
-  #panel-enchant .bp-stat{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #panel-enchant .bp-stat{font-size:9px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}
   #panel-enchant .bp-foot{font-size:9px}
   #panel-enchant .bp-foot .mini-btn,body.touch-ui #panel-enchant .bp-foot .mini-btn{min-height:24px;padding:3px 8px}
   #panel-enchant .ms-tiers{flex-direction:row;flex-wrap:wrap;gap:3px}
@@ -7894,7 +7955,11 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 }
 
 @media (orientation: landscape) and (max-height: 500px){
-  #panel-craft .craft-toast{top:31px;bottom:auto;right:10px;left:auto;transform:none;max-width:55%;padding:4px 10px 4px 6px}
+  #panel-craft .craft-toast{
+    position:static;top:auto;bottom:auto;left:auto;right:auto;transform:none;
+    align-self:flex-end;flex:none;margin:0 8px 5px;max-width:70%;padding:4px 10px 4px 6px;
+    animation:none;
+  }
 }
 
 /* Keep UI Fix #2's landscape Bank grid layout (the active-tab rule above would force flex). */
@@ -8028,7 +8093,7 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
   }
   #panel-stash .sc-ico{grid-column:1;grid-row:1;width:24px;height:24px}
   #panel-stash .sc-name{
-    grid-column:2;grid-row:1 / span 2;align-self:center;
+    grid-column:2;grid-row:1;align-self:center;
     width:100%;max-width:100%;font-size:8.5px;line-height:1.15;text-align:left;
     -webkit-line-clamp:3;overflow-wrap:anywhere;
   }
@@ -8039,12 +8104,19 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
     padding:0 3px;font-size:7.5px;
   }
   #panel-stash .stash-cell .sc-eq,
-  #panel-stash .stash-cell .sc-lock,
   #base #panel-stash .sc-qeq,
   body.touch-ui #base #panel-stash .sc-qeq{
     position:static;grid-column:1;grid-row:2;justify-self:center;transform:none;
     margin:0;
   }
+  /* Skill-lock badge spans the full cell on its own row so requirement text
+     ("DEF 40", "ATK 28") stays on one line instead of wrapping in the icon column. */
+  #panel-stash .stash-cell .sc-lock{
+    position:static;grid-column:1 / -1;grid-row:2;justify-self:start;
+    width:auto;max-width:100%;height:16px;padding:0 5px;
+    white-space:nowrap;font-size:7.5px;top:auto;left:auto;transform:none;margin:0;
+  }
+  #panel-stash .stash-cell .sc-lock em{font-style:normal;white-space:nowrap;flex:none}
   #base #panel-stash .sc-qeq,
   body.touch-ui #base #panel-stash .sc-qeq{padding:1px 4px;font-size:7px;letter-spacing:.04em}
   #panel-stash .stash-cell:has(.sc-qeq) .sc-count,

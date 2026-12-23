@@ -348,12 +348,22 @@
         const st = currentLoot.inv.items[idx];
         if (!st) return;
         const def = RS.ITEMS[st.id];
-        if (def && def.cat === 'consumable' && (def.heal || def.restoreMana)) {
+        if (def && def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina || def.teleport)) {
           if (currentLoot.canUse('pack', idx)) {
             const res = currentLoot.useItem('pack', idx);
-            if (res && !res.ok && lastPlayer) showFloatMsg(res.msg);
-          } else if (lastPlayer) {
-            showFloatMsg(def.heal ? 'Hitpoints are full' : 'Mana is full');
+            if (res && !res.ok && lastPlayer) {
+              RS.Audio.deny();
+              showFloatMsg(res.msg || 'Cannot use');
+            }
+          } else {
+            RS.Audio.deny();
+            if (lastPlayer) {
+              const fullMsg = def.teleport ? 'Cannot teleport right now'
+                : (def.restorePrayer && !def.heal && !def.restoreMana ? 'Prayer is full'
+                : (def.restoreStamina && !def.heal && !def.restoreMana ? 'Stamina is full'
+                : (def.heal ? 'Hitpoints are full' : 'Mana is full')));
+              showFloatMsg(fullMsg);
+            }
           }
           closeItemMenu();
         } else {
@@ -384,16 +394,14 @@
         if (btn.disabled) return;
         const act = btn.getAttribute('data-im');
         if (act === 'use' && currentLoot && menuIndex >= 0) {
-          if (currentLoot.canUse('pack', menuIndex)) {
-            const res = currentLoot.useItem('pack', menuIndex);
-            if (res && !res.ok && lastPlayer) showFloatMsg(res.msg);
-          } else if (lastPlayer) {
-            const st = currentLoot.inv.items[menuIndex];
-            const def = st ? RS.ITEMS[st.id] : null;
-            showFloatMsg(def && def.heal ? 'Hitpoints are full' : 'Mana is full');
+          const res = currentLoot.useItem('pack', menuIndex);
+          if (res && !res.ok) {
+            RS.Audio.deny();
+            if (lastPlayer) showFloatMsg(res.msg || 'Cannot use');
           }
         } else if (act === 'drop' && currentLoot && menuIndex >= 0) {
           currentLoot.dropStack(menuIndex);
+          if (lastPlayer) showFloatMsg('Dropped');
         } else if (act === 'equip' && currentLoot && menuIndex >= 0) {
           const res = currentLoot.inv.equipFromPack(menuIndex);
           if (res && res.ok) {
@@ -503,18 +511,25 @@
     const rar = (def && def.rarity) || 'common';
     const mName = (def && def.name) || st.id;
     let html = '<div class="im-head r-' + rar + '">' + escHtml(mName) + (st.count > 1 ? ' <span>×' + st.count + '</span>' : '') + '</div>';
-    if (def && def.cat === 'consumable' && (def.heal || def.restoreMana)) {
+    if (def && def.cat === 'consumable' && (def.heal || def.restoreMana || def.restorePrayer || def.restoreStamina || def.teleport)) {
+      const icon = def.teleport ? 'scroll' : (def.heal ? 'heal' : (def.restorePrayer && !def.restoreMana ? 'prayer' : (def.restoreStamina && !def.restoreMana ? 'stim' : 'mana')));
       html += '<button type="button" class="im-opt" data-im="use"><span class="im-ico">' +
-        RS.Icons.svg(def.heal ? 'heal' : 'mana') + '</span>Use</button>';
+        RS.Icons.svg(icon) + '</span>Use</button>';
     }
     const EQ = RS.Equipment;
     const gearSlot = def && EQ ? EQ.slotOf(def) : null;
     if (gearSlot) {
+      const alreadyWorn = gearSlot !== 'ammo' && currentLoot.inv.gearIds && currentLoot.inv.gearIds[gearSlot] === st.id;
       const okReq = EQ.meetsReq(def, RS.Skills.level);
       const badge = !okReq && EQ.lockBadgeText ? EQ.lockBadgeText(def, RS.Skills.level) : '';
       const reason = !okReq && EQ.lockReasonText ? EQ.lockReasonText(def, RS.Skills.level) : 'Equip from pack';
-      html += '<button type="button" class="im-opt' + (okReq ? '' : ' im-locked') + '" data-im="equip" title="' + escHtml(reason) + '"><span class="im-ico">' +
-        RS.Icons.svg(okReq ? EQ.slotIcon(gearSlot) : 'lock') + '</span>' + (okReq ? ('Equip ' + EQ.slotLabel(gearSlot)) : ('Locked (' + (badge || 'Req') + ')')) + '</button>';
+      if (alreadyWorn) {
+        html += '<button type="button" class="im-opt im-locked" data-im="equip" disabled title="Already equipped"><span class="im-ico">' +
+          RS.Icons.svg(EQ.slotIcon(gearSlot)) + '</span>Equipped</button>';
+      } else {
+        html += '<button type="button" class="im-opt' + (okReq ? '' : ' im-locked') + '" data-im="equip" title="' + escHtml(reason) + '"><span class="im-ico">' +
+          RS.Icons.svg(okReq ? EQ.slotIcon(gearSlot) : 'lock') + '</span>' + (okReq ? ('Equip ' + EQ.slotLabel(gearSlot)) : ('Locked (' + (badge || 'Req') + ')')) + '</button>';
+      }
     }
     if (def && RS.Alchemy && RS.Alchemy.checkAlchRaid && RS.Alchemy.alchValue(def) > 0) {
       const aChk = RS.Alchemy.checkAlchRaid(currentLoot, idx);
@@ -1220,7 +1235,7 @@
       ? 'You held the circle in ' + (regionName || 'the ruins') + modNote + ' and made it out alive. ' + val + ' in gear and loot is banked in your stash.'
       : (killed
         ? (summary && summary.wildernessDeath
-            ? '☠ Slain in Wilderness Lvl ' + summary.wildernessLevel + '. All ' + val + ' in carried and equipped gear dropped in a world loot pile — AI raiders may plunder it before you return!'
+            ? 'Slain in Wilderness Lvl ' + summary.wildernessLevel + '. All ' + val + ' in carried and equipped gear dropped in a world loot pile — AI raiders may plunder it before you return!'
               + ((summary.protected || []).length ? ' Your Safe Pouch items and skill XP are banked.' : ' The skill XP you earned is kept.')
             : (summary && summary.gravestone && summary.gravestone.active
               ? 'You were cut down in ' + (regionName || 'the ruins') + modNote + '. Your ' + val + ' in gear and loot is waiting at your Gravestone'
@@ -1321,15 +1336,15 @@
         if (prot.length) {
           let pv = 0;
           for (let i = 0; i < prot.length; i++) pv += prot[i].value;
-          lh += lootGroup('🛡 SAFE POUCH KEPT (BANKED)', prot, prot.length + ' protected · ' + RS.Items.fmtValue(pv), 'gained');
+          lh += lootGroup('SAFE POUCH KEPT (BANKED)', prot, prot.length + ' protected · ' + RS.Items.fmtValue(pv), 'gained');
         }
         const gInfo = summary.gravestone;
         if (gInfo && gInfo.active) {
           const remTxt = (RS.Gravestone && RS.Gravestone.fmtTimer) ? RS.Gravestone.fmtTimer(Math.max(0, gInfo.expiresAt - Date.now())) : '10:00';
-          lh += '<div class="result-grave-note active"><strong>✟ GRAVESTONE PLACED · ' + remTxt + '</strong>' +
+          lh += '<div class="result-grave-note active"><strong>GRAVESTONE PLACED · ' + remTxt + '</strong>' +
             '<span>' + gInfo.itemCount + ' stacks (' + RS.Items.fmtValue(gInfo.value || 0) + ') held at ' + escHtml(gInfo.zoneName || gInfo.regionName || 'death site') + '. Redeploy to ' + escHtml(gInfo.regionName || 'the same region') + ' to reclaim before it expires or raiders loot it.</span></div>';
         } else if (gInfo && gInfo.skippedWilderness) {
-          lh += '<div class="result-grave-note wild"><strong>☠ WILDERNESS DEATH — NO GRAVESTONE</strong>' +
+          lh += '<div class="result-grave-note wild"><strong>WILDERNESS DEATH — NO GRAVESTONE</strong>' +
             '<span>' + escHtml(gInfo.reason || 'Unprotected items dropped permanently.') + '</span></div>';
         }
         const lostLabel = (gInfo && gInfo.active) ? 'PACK ITEMS IN GRAVESTONE' : 'LOOT LOST';
