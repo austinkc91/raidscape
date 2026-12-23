@@ -348,6 +348,10 @@
     const def = RS.ENEMY_TYPES[kind];
     this.kind = kind;
     this.def = def;
+    // Encounter RNG stream this foe was spawned from. Affix rolls must use
+    // it (never ambient Math.random) so a fixed deployment seed replays the
+    // same elite/champion affixes.
+    this.rng = rng || Math.random;
     this.region = world.region || null;
     this.regionId = this.region ? this.region.id : null;
     // Danger territory the enemy spawned in (hot zones scale health/damage
@@ -455,7 +459,7 @@
     this.rankColor = affix ? affix.color : (this.def.rankColor || info.color);
     this.lootTier = Math.min(4, (this.def.lootTier || 1) + info.tierBonus + zoneLoot);
     if (RS.Affixes && RS.Affixes.applyToEnemy && (rank === 'elite' || rank === 'champion')) {
-      RS.Affixes.applyToEnemy(this, rank, affix);
+      RS.Affixes.applyToEnemy(this, rank, affix, this.rng);
     }
   };
 
