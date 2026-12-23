@@ -248,6 +248,32 @@
     return null;
   }
 
+  // Legacy overworld travel network (Spirit Trees, River Canoe stations, Field
+  // Waypoints) exists only in the non-continent overworld: authored expansions
+  // (continentProfile) and dungeons carry no legacy nodes. Shared by first raid
+  // init and first-arrival region swaps so both paths snap identically.
+  function initLegacyTravelNodes(w) {
+    state.spiritTrees = [];
+    state.canoes = [];
+    state.waypoints = [];
+    if (!w || w.isDungeon || w.continentProfile) return;
+    for (let i = 0; i < SPIRIT_TREES.length; i++) {
+      const s = SPIRIT_TREES[i];
+      const p = safePos(w, s.x, s.y) || { x: s.x, y: s.y };
+      state.spiritTrees.push(Object.assign({}, s, { x: p.x, y: p.y }));
+    }
+    for (let i = 0; i < CANOE_STATIONS.length; i++) {
+      const c = CANOE_STATIONS[i];
+      const p = safePos(w, c.x, c.y) || { x: c.x, y: c.y };
+      state.canoes.push(Object.assign({}, c, { x: p.x, y: p.y }));
+    }
+    for (let i = 0; i < FIELD_WAYPOINTS.length; i++) {
+      const wp = FIELD_WAYPOINTS[i];
+      const p = safePos(w, wp.x, wp.y) || { x: wp.x, y: wp.y };
+      state.waypoints.push(Object.assign({}, wp, { x: p.x, y: p.y }));
+    }
+  }
+
   // ------------------------------------------------------------- Raid lifecycle
   function startRaid(ctx) {
     state.active = true;
@@ -277,27 +303,7 @@
     state.lastPromptKey = '';
 
     // Place overworld travel nodes onto guaranteed walkable ground
-    state.spiritTrees = [];
-    state.canoes = [];
-    state.waypoints = [];
-    const w = state.world;
-    if (w && !w.isDungeon && !w.continentProfile) {
-      for (let i = 0; i < SPIRIT_TREES.length; i++) {
-        const s = SPIRIT_TREES[i];
-        const p = safePos(w, s.x, s.y) || { x: s.x, y: s.y };
-        state.spiritTrees.push(Object.assign({}, s, { x: p.x, y: p.y }));
-      }
-      for (let i = 0; i < CANOE_STATIONS.length; i++) {
-        const c = CANOE_STATIONS[i];
-        const p = safePos(w, c.x, c.y) || { x: c.x, y: c.y };
-        state.canoes.push(Object.assign({}, c, { x: p.x, y: p.y }));
-      }
-      for (let i = 0; i < FIELD_WAYPOINTS.length; i++) {
-        const wp = FIELD_WAYPOINTS[i];
-        const p = safePos(w, wp.x, wp.y) || { x: wp.x, y: wp.y };
-        state.waypoints.push(Object.assign({}, wp, { x: p.x, y: p.y }));
-      }
-    }
+    initLegacyTravelNodes(state.world);
 
     bindHudButton();
     bindPromptEvents();
@@ -1316,7 +1322,7 @@
     const old=regionCache.get(ctx.world);
     state.world=ctx.world;state.nearNode=null;state.travelChannel=null;state.castT=0;
     if(old)Object.assign(state,old);
-    else Object.assign(state,{spiritTrees:[],canoes:[],waypoints:[],litWaypoints:{}});
+    else {state.litWaypoints={};initLegacyTravelNodes(ctx.world);}
     hideTravelPrompt();updateHudButton();
   }
   function beginRegionRaid(ctx){regionCache=new WeakMap();startRaid(ctx);}
