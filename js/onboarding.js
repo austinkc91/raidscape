@@ -41,6 +41,13 @@
   let isTouch = false;
   let current = null;          // key of the step whose guide card is showing
   let holdState = '';          // '' idle · 'hold' in the ring · 'fade' out with residual progress
+  // One-frame re-show latch: Onboarding.update runs before UI.updateHud each
+  // frame, and updateHud's extraction-prompt transition calls dismissHint() on
+  // the very frame the holding card appears, so a transition-only show loses
+  // the card after the first frame in the ring. Re-assert once on the next
+  // frame instead of re-showing every frame (no repeated animation/dismissal
+  // churn; deferred banner queueing still applies).
+  let holdReassert = false;
   let spawnX = 0, spawnY = 0;
   let steps = { move: false, attack: false, loot: false, extract: false };
 
@@ -117,6 +124,7 @@
     active = false;
     current = null;
     holdState = '';
+    holdReassert = false;
     if (player) { spawnX = player.x; spawnY = player.y; }
     if (!RS.Save || !RS.Save.getOnboardingSteps) return null;
     if (isComplete()) return null;
@@ -147,6 +155,7 @@
     active = false;
     current = null;
     holdState = '';
+    holdReassert = false;
     if (RS.Save && RS.Save.completeOnboarding) RS.Save.completeOnboarding();
     readSteps();
     if (showToast && RS.UI && RS.UI.showHint) {
@@ -193,6 +202,13 @@
         : (z && z.progress > 0.02) ? 'fade' : '';
       if (st !== holdState) {
         holdState = st;
+        holdReassert = (st === 'hold' || st === 'fade');
+        const step = stepByKey('extract');
+        if (step && RS.UI && RS.UI.showGuideEntry) RS.UI.showGuideEntry(entryFor(step, st), true);
+      } else if (holdReassert) {
+        // Survive this frame's UI.updateHud prompt-transition dismissHint()
+        // (which fires after this update in the same frame). Once only.
+        holdReassert = false;
         const step = stepByKey('extract');
         if (step && RS.UI && RS.UI.showGuideEntry) RS.UI.showGuideEntry(entryFor(step, st), true);
       }
@@ -205,7 +221,9 @@
   // at the first unfinished step.
   function onExtract(outcome) {
     if (!active) return;
+    const wasHoldCard = holdState === 'hold' || holdState === 'fade';
     holdState = '';
+    holdReassert = false;
     if (outcome === 'extracted') {
       readSteps();
       if (!steps.extract && RS.Save && RS.Save.markOnboardingStep) RS.Save.markOnboardingStep('extract');
@@ -215,6 +233,9 @@
       active = false;
       current = null;
     }
+    // The raid is over: never leave our hold/fade card class-visible on the
+    // result screen (dismissHint is a no-op when no hint is up).
+    if (wasHoldCard && RS.UI && RS.UI.dismissHint) RS.UI.dismissHint();
   }
 
   function isActive() { return active; }
@@ -223,6 +244,7 @@
     active = false;
     current = null;
     holdState = '';
+    holdReassert = false;
     if (RS.Save && RS.Save.resetOnboarding) RS.Save.resetOnboarding();
     readSteps();
   }
