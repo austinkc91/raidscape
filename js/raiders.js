@@ -762,14 +762,21 @@
           }
           const applied = p.takeDamage(dmg, ang);
           if (applied) {
-            const dealt = p.lastDamage;
+            const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
             if (dealt > 0) {
               c.spawnSplat(p, String(dealt), 'hit', !p.alive);
+              if (RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(r, dealt, c);
               RS.Render.spawnBlood(p.x, p.y, ang, 7);
-              if (c.camera) c.camera.addShake(p.alive ? 0.28 : 0.65);
+              RS.Render.spawnDebris(p.x, p.y, 1, ang + Math.PI, 1);
+              RS.Render.hitStop(p.alive ? 0.05 : 0.15);
+              if (c.camera) {
+                c.camera.addShake(p.alive ? 0.28 : 0.65);
+                c.camera.kick(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4);
+              }
               if (c.onPlayerHit) c.onPlayerHit(dealt, r.x, r.y);
             } else {
               c.spawnSplat(p, '0', 'miss');
+              RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
             }
           }
         } else {

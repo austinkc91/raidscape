@@ -250,7 +250,8 @@
 
   function isHeavy(kind) {
     return kind === 'golem' || kind === 'lich' ||
-      kind === 'goblin_warlord' || kind === 'elder_treant' || kind === 'wolf_matriarch';
+      kind === 'goblin_warlord' || kind === 'elder_treant' || kind === 'wolf_matriarch' ||
+      kind === 'dread_archon' || kind === 'obsidian_behemoth' || kind === 'abyssal_sovereign';
   }
 
   // Build a jagged polyline for lightning-chain visuals.
@@ -979,8 +980,25 @@
         // falloff at the edge of the blast
         const fall = 1 - U.clamp((d - atk.radius * 0.5) / (atk.radius * 0.7), 0, 0.45);
         const dmg = Math.round(atk.damage * fall * this.dmgMul);
-        if (p.takeDamage(dmg, Math.atan2(p.y - ty, p.x - tx))) {
-          c.onPlayerHit(p.lastDamage || dmg, tx, ty);
+        const ang = Math.atan2(p.y - ty, p.x - tx);
+        if (p.takeDamage(dmg, ang)) {
+          const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
+          if (dealt > 0) {
+            c.spawnSplat(p, String(dealt), 'hit', !p.alive);
+            if (RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(this, dealt, c);
+            RS.Render.spawnBlood(p.x, p.y, ang, 6);
+            RS.Render.spawnDebris(p.x, p.y, 2, ang + Math.PI, 1);
+            RS.Render.hitStop(p.alive ? 0.06 : 0.16);
+            if (c.camera) {
+              c.camera.addShake(p.alive ? 0.36 : 0.66);
+              c.camera.kick(Math.cos(ang) * 2.6, Math.sin(ang) * 2.6);
+            }
+            if (c.onPlayerHit) c.onPlayerHit(dealt, tx, ty);
+          } else {
+            // Shield buff soaked the blast entirely: blue 0 splat + ward sparks.
+            c.spawnSplat(p, '0', 'miss');
+            RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
+          }
         }
       }
     }
@@ -1063,7 +1081,7 @@
     const dmg = Math.round(atk.damage * this.dmgMul * wlDmgMul);
     const applied = p.takeDamage(dmg, ang);
     if (applied) {
-      const dealt = p.lastDamage || dmg;
+      const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
       if (dealt > 0) {
         c.spawnSplat(p, String(dealt), 'hit');
         if (RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(this, dealt, c);
@@ -1235,44 +1253,52 @@
     if (RS.Affixes && RS.Affixes.absorbDamage) {
       dmg = RS.Affixes.absorbDamage(this, dmg, c, hitX, hitY);
     }
+    this.lastHitDamage = dmg;
     this.hp -= dmg;
     this.hitFlash = 1;
     this.hpBarT = 3.5;
-    this.hitAnimT = 0.222;
+    this.hitAnimT = dmg > 0 ? 0.222 : 0.1;
     c.setTarget(this);
     if (this.state !== 'combat') this.alert(c, c.player.x, c.player.y);
     else this.alertT = def.loseTime;
-    const knock = (c.player.weapon.def.knock || 90) * (1 - def.knockResist);
-    this.knockVx += Math.cos(ang) * knock;
-    this.knockVy += Math.sin(ang) * knock;
-    const stagger = isHeavy(this.kind) ? 0.05 : 0.14;
-    if (this.stagger < stagger) this.stagger = stagger;
 
-    if (isHeavy(this.kind)) {
-      RS.Render.spawnConstructImpact(hitX, hitY, ang);
-      RS.Render.spawnSparks(hitX, hitY, def.boss ? 8 : 4, def.fxColor || '#ffd28a');
+    if (dmg <= 0) {
+      // Shield soak: cyan ward flash only, no blood/debris or knockback.
+      RS.Render.spawnSparks(hitX || this.x, (hitY || this.y) - 10, 6, '#8fe6ff');
       RS.Audio.hitArmor();
-      burst3D(hitX, hitY, {
-        color: def.fxColor || '#ffd28a', count: def.boss ? 14 : 9, speed: 210, spread: 24,
-        debris: 2, debrisColor: '#a8946c',
-        flashColor: def.fxColor || '#ffd28a', flashIntensity: 0.85, flashDist: 520, flashLife: 0.16, flashHeight: 50
-      });
-    } else if (this.kind === 'wraith') {
-      RS.Render.spawnSparks(hitX, hitY, 5, '#c9a4ff');
-      RS.Render.spawnSmoke(hitX, hitY, ang, 20);
-      RS.Audio.hit();
-      burst3D(hitX, hitY, {
-        color: '#c9a4ff', count: 9, speed: 170, spread: 20,
-        flashColor: '#c9a4ff', flashIntensity: 0.7, flashDist: 480, flashLife: 0.14, flashHeight: 48
-      });
     } else {
-      RS.Render.spawnBlood(hitX, hitY, ang, 6);
-      RS.Render.spawnDebris(hitX, hitY, 2, ang, 1);
-      RS.Audio.hit();
-      burst3D(hitX, hitY, {
-        color: '#ff8a5c', count: 7, speed: 160, spread: 18, up: 120,
-        flashColor: '#ffb066', flashIntensity: 0.5, flashDist: 420, flashLife: 0.12, flashHeight: 44
-      });
+      const knock = (c.player.weapon.def.knock || 90) * (1 - def.knockResist);
+      this.knockVx += Math.cos(ang) * knock;
+      this.knockVy += Math.sin(ang) * knock;
+      const stagger = isHeavy(this.kind) ? 0.05 : 0.14;
+      if (this.stagger < stagger) this.stagger = stagger;
+
+      if (isHeavy(this.kind)) {
+        RS.Render.spawnConstructImpact(hitX, hitY, ang);
+        RS.Render.spawnSparks(hitX, hitY, def.boss ? 8 : 4, def.fxColor || '#ffd28a');
+        RS.Audio.hitArmor();
+        burst3D(hitX, hitY, {
+          color: def.fxColor || '#ffd28a', count: def.boss ? 14 : 9, speed: 210, spread: 24,
+          debris: 2, debrisColor: '#a8946c',
+          flashColor: def.fxColor || '#ffd28a', flashIntensity: 0.85, flashDist: 520, flashLife: 0.16, flashHeight: 50
+        });
+      } else if (this.kind === 'wraith') {
+        RS.Render.spawnSparks(hitX, hitY, 5, '#c9a4ff');
+        RS.Render.spawnSmoke(hitX, hitY, ang, 20);
+        RS.Audio.hit();
+        burst3D(hitX, hitY, {
+          color: '#c9a4ff', count: 9, speed: 170, spread: 20,
+          flashColor: '#c9a4ff', flashIntensity: 0.7, flashDist: 480, flashLife: 0.14, flashHeight: 48
+        });
+      } else {
+        RS.Render.spawnBlood(hitX, hitY, ang, 6);
+        RS.Render.spawnDebris(hitX, hitY, 2, ang, 1);
+        RS.Audio.hit();
+        burst3D(hitX, hitY, {
+          color: '#ff8a5c', count: 7, speed: 160, spread: 18, up: 120,
+          flashColor: '#ffb066', flashIntensity: 0.5, flashDist: 420, flashLife: 0.12, flashHeight: 44
+        });
+      }
     }
 
     if (this.hp <= 0) {
@@ -1468,12 +1494,12 @@
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     c.kills++;
-    if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.type, this);
+    if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.kind, this);
     const _killBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.x, this.y) : null;
     if (RS.Collection && RS.Collection.onEnemyKill) RS.Collection.onEnemyKill(this, _killBiome ? _killBiome.id : null);
     if (this.def && this.def.boss) {
-      if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.type);
-      if (RS.Collection && RS.Collection.onBossKill) RS.Collection.onBossKill(this.type, this, c ? c.world : null);
+      if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.kind);
+      if (RS.Collection && RS.Collection.onBossKill) RS.Collection.onBossKill(this.kind, this, c ? c.world : null);
       if (c && c.world && c.world.isDungeon && c.world.isBottomFloor) {
         c.world.bossSlain = true;
         if (c.world.hiddenExit && c.world.hiddenExit.sealed) {
@@ -2071,13 +2097,26 @@
   };
 
   // ------------------------------------------------------------ hitsplats
+  // Fixed hitsplat lanes around an actor (screen px). Four lanes let rapid
+  // multi-hits stay readable without the blobs colliding; a lane is freed as
+  // soon as its splat expires.
+  var SPLAT_LANES = [[0, 0], [38, -30], [-38, -30], [0, -60]];
+
   Combat.prototype.spawnSplat = function (anchor, text, kind, crit) {
     if (!anchor) return;
-    let stack = 0;
+    const used = [false, false, false, false];
+    let oldestLane = -1, oldestT = -1;
     for (let i = 0; i < this.splatPool.length; i++) {
       const s = this.splatPool[i];
-      if (s.active && s.anchor === anchor && s.t < 0.42) stack++;
+      if (s.active && s.anchor === anchor) {
+        const ln = s.lane | 0;
+        if (ln >= 0 && ln < 4) used[ln] = true;
+        if (s.t > oldestT) { oldestT = s.t; oldestLane = ln; }
+      }
     }
+    let lane = -1;
+    for (let l = 0; l < 4; l++) { if (!used[l]) { lane = l; break; } }
+    if (lane < 0) lane = oldestLane >= 0 && oldestLane < 4 ? oldestLane : 0;
     let slot = null;
     for (let i = 0; i < this.splatPool.length; i++) {
       if (!this.splatPool[i].active) { slot = this.splatPool[i]; break; }
@@ -2095,7 +2134,8 @@
     slot.t = 0;
     slot.life = kind === 'miss' ? 1.35 : 1.55;
     if (kind === 'miss' && RS.Juice && RS.Juice.onMiss) RS.Juice.onMiss(this.player && this.player.weapon && this.player.weapon.def ? this.player.weapon.def.kind : 'melee');
-    slot.stack = Math.min(stack, 4);
+    slot.lane = lane;
+    slot.stack = lane;
     slot.seed = Math.random() * TAU;
   };
 
@@ -2116,6 +2156,7 @@
     const ox = oxArg || 0;
     const oy = oyArg || 0;
 
+    this._splatRects = [];
     let anyActive = false;
     for (let i = 0; i < this.splatPool.length; i++) {
       const s = this.splatPool[i];
@@ -2148,8 +2189,11 @@
       const pop = Math.min(1, s.t / 0.12);
       const scale = 0.62 + 0.38 * (1 - Math.pow(1 - pop, 3));
       const alpha = f > 0.72 ? 1 - (f - 0.72) / 0.28 : 1;
-      // Screen-space rise: the blob floats up 10px and stacks 13px per hit.
-      const rise = -10 * f - s.stack * 13;
+      // Screen-space rise: the blob floats up 10px; the lane offset keeps
+      // stacked hits from overlapping.
+      const rise = -10 * f;
+      const lane = (s.lane >= 0 && s.lane < SPLAT_LANES.length) ? s.lane : ((s.stack | 0) % SPLAT_LANES.length);
+      const lo = SPLAT_LANES[lane] || SPLAT_LANES[0];
       const ax = anchor.x;
       const s3d = !!(RS.Scene3D && RS.Scene3D.ready);
 
@@ -2167,22 +2211,19 @@
           let torsoY = sp.headY + 24 * (anchor.scale || 1);
           const feetSp = RS.Scene3D.screenAt ? RS.Scene3D.screenAt(anchor.x, anchor.y, 0) : null;
           if (feetSp && feetSp.ok && feetSp.y > sp.headY) torsoY = sp.headY + (feetSp.y - sp.headY) * 0.5;
-          // Alternate stacked hits left/right so rapid multi-hits stay legible.
-          const sideStep = (s.crit && s.kind !== 'miss') ? 24 : 19;
-          const side = s.stack > 0 ? ((s.stack % 2) ? 1 : -1) * sideStep * Math.ceil(s.stack / 2) : 0;
-          sx = sp.x + side;
-          sy = torsoY - 8 + rise;
+          sx = sp.x + lo[0];
+          sy = torsoY - 8 + lo[1] + rise;
         } else if (anchor instanceof RS.Player) {
           const sp = RS.Scene3D.playerScreen(anchor);
           if (!sp.ok) continue;
-          // Float the player's miss splat clear above the wizard's hat.
-          sx = sp.x;
-          sy = sp.headY - 20 + rise;
+          // Float the player's splat clear above the wizard's hat.
+          sx = sp.x + lo[0];
+          sy = sp.headY - 20 + lo[1] + rise;
         } else {
           const sp = RS.Scene3D.screenAt(anchor.x, anchor.y, (anchor.r || 15) * 0.6 + 8 + 26);
           if (!sp.ok) continue;
-          sx = sp.x;
-          sy = sp.y + rise;
+          sx = sp.x + lo[0];
+          sy = sp.y + lo[1] + rise;
         }
       } else {
         // 2D fallback: vertical offset from the actor's feet in screen px.
@@ -2191,15 +2232,15 @@
           const es = anchor.scale || 1;
           // Place the splat above the enemy's health bar so the two never overlap.
           const artTopScreen = st ? st.cellH * st.scale * es * z : (anchor.r || 15) * es * 1.55 * z;
-          ayScreen = -artTopScreen - 34 + rise;
+          ayScreen = -artTopScreen - 34 + lo[1] + rise;
         } else if (anchor instanceof RS.Player) {
-          // Float the player's miss splat clear above the wizard's hat so it
+          // Float the player's splat clear above the wizard's hat so it
           // never covers the wizard.
-          ayScreen = -205 * 0.72 * z - 15.5 - 6 + rise;
+          ayScreen = -205 * 0.72 * z - 15.5 - 6 + lo[1] + rise;
         } else {
-          ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + rise;
+          ayScreen = -((anchor.r || 15) * 0.6 + 8) * z - 10 + lo[1] + rise;
         }
-        sx = ox + ax * z;
+        sx = ox + ax * z + lo[0];
         sy = oy + anchor.y * z + ayScreen;
       }
 
@@ -2235,6 +2276,9 @@
       }
       const dxScreen = tx - sx;
       const dyScreen = ty - sy;
+      // Record the drawn splat's screen rect so DOM overlays (XP popups) can
+      // avoid landing on top of combat damage numbers.
+      this._splatRects.push({ l: tx - 23, t: ty - 23, r: tx + 23, b: ty + 23 });
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -2308,6 +2352,12 @@
 
       ctx.restore();
     }
+  };
+
+  // Screen-space rects of the hitsplats drawn on the last frame. Used by DOM
+  // feedback (XP popups) to stay clear of active combat damage numbers.
+  Combat.prototype.getSplatRects = function () {
+    return this._splatRects || [];
   };
 
   // Nearest non-boss camp that a disturbance at (x,y) belongs to. Camps are
@@ -2553,14 +2603,23 @@
     const crit = critChance > 0 && this.rng() < critChance;
     if (crit) dmg = dmg * (1.5 + Math.min(2.0, gs.critMult || 0));
     dmg = Math.round(dmg);
-    const killed = en.hit(dmg, ang, this, hx, hy);
-    this.raid.damageDealt += dmg;
+    let killed = en.hit(dmg, ang, this, hx, hy);
+    const dealt = (en.lastHitDamage != null) ? Math.max(0, en.lastHitDamage) : Math.max(0, dmg);
     this.setTarget(en);
-    if (RS.Sockets && RS.Sockets.onPlayerHit) RS.Sockets.onPlayerHit(this, en, dmg, ang, hx, hy);
+    if (dealt <= 0) {
+      // Shielded enemy soaked the entire hit: blue 0 splat and no damage XP.
+      this.spawnSplat(en, '0', 'miss', false);
+      if (!silent && RS.Audio && RS.Audio.hitArmor) RS.Audio.hitArmor();
+      return false;
+    }
+    this.raid.damageDealt += dealt;
+    if (RS.Sockets && RS.Sockets.onPlayerHit) {
+      if (RS.Sockets.onPlayerHit(this, en, dealt, ang, hx, hy)) killed = true;
+    }
     if (RS.Skills) {
       const tn = RS.Skills.TUNING;
       const tier = en.lootTier || 1;
-      const base = dmg * tn.damageXp + (killed ? tn.killXpPerTier * tier : 0);
+      const base = dealt * tn.damageXp + (killed ? tn.killXpPerTier * tier : 0);
       const stance = (RS.Save && RS.Save.getCombatStance) ? RS.Save.getCombatStance() : 'balanced';
       const killDefBonus = killed ? tn.killXpPerTier * tier * 0.5 : 0;
       if (skillId === 'melee') {
@@ -2607,12 +2666,12 @@
       }
     }
     RS.Render.registerHit(killed);
-    this.spawnSplat(en, String(Math.round(dmg)), 'hit', crit);
+    this.spawnSplat(en, String(Math.round(dealt)), 'hit', crit);
     if (!killed && !silent) {
       RS.Audio.hit();
       if (RS.Juice && RS.Juice.onHit) RS.Juice.onHit({ crit: crit, kind: skillId === 'magic' ? 'magic' : (skillId === 'ranged' ? 'ranged' : 'melee') });
     }
-    if (RS.Followers && RS.Followers.onPlayerDamage) RS.Followers.onPlayerDamage(en, dmg, killed);
+    if (RS.Followers && RS.Followers.onPlayerDamage) RS.Followers.onPlayerDamage(en, dealt, killed);
     return killed;
   };
 
@@ -3177,10 +3236,24 @@
               RS.Render.spawnSmoke(nx, ny, ang, 10);
             } else {
               const applied = player.takeDamage(b.damage, ang);
-              if (applied && player.lastDamage > 0) {
-                this.spawnSplat(player, String(player.lastDamage), 'hit', !player.alive);
-                RS.Render.spawnBlood(player.x, player.y, ang, 7);
-                this.onPlayerHit(player.lastDamage, b.px, b.py);
+              if (applied) {
+                const dealt = (player.lastDamage > 0) ? player.lastDamage : 0;
+                if (dealt > 0) {
+                  this.spawnSplat(player, String(dealt), 'hit', !player.alive);
+                  if (RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(b.sourceEntity || b._srcEnemy, dealt, this);
+                  RS.Render.spawnBlood(player.x, player.y, ang, 7);
+                  RS.Render.spawnDebris(player.x, player.y, 2, ang + Math.PI, 1);
+                  RS.Render.hitStop(player.alive ? 0.065 : 0.16);
+                  if (this.camera) {
+                    this.camera.addShake(player.alive ? 0.36 : 0.7);
+                    this.camera.kick(Math.cos(ang) * 3, Math.sin(ang) * 3);
+                  }
+                  this.onPlayerHit(dealt, b.px, b.py);
+                } else {
+                  // Shield buff soaked the bolt entirely: blue 0 splat + ward sparks.
+                  this.spawnSplat(player, '0', 'miss');
+                  RS.Render.spawnSparks(player.x, player.y - 10, 6, '#8fe6ff');
+                }
               } else {
                 this.spawnSplat(player, '0', 'miss');
               }
@@ -3370,7 +3443,7 @@
     const applied = p.takeDamage(dmg, ang);
     if (RS.Audio && RS.Audio.trapSpring) RS.Audio.trapSpring(tr.kind);
     if (applied) {
-      const dealt = p.lastDamage || dmg;
+      const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
       if (dealt > 0) {
         this.spawnSplat(p, String(dealt), 'hit');
         RS.Render.spawnBlood(p.x, p.y, ang, 4);
@@ -3495,6 +3568,15 @@
     }
     if (e.kind === 'wolf_matriarch') {
       return { r: 140, g: 200, b: 255, arc: '#d8ecff', tick: 'rgba(180,225,255,0.78)', lock: '214,238,255' };
+    }
+    if (e.kind === 'dread_archon') {
+      return { r: 255, g: 126, b: 230, arc: '#ffc4f2', tick: 'rgba(255,170,240,0.78)', lock: '255,214,246' };
+    }
+    if (e.kind === 'obsidian_behemoth') {
+      return { r: 255, g: 154, b: 92, arc: '#ffd0aa', tick: 'rgba(255,190,140,0.78)', lock: '255,224,198' };
+    }
+    if (e.kind === 'abyssal_sovereign') {
+      return { r: 140, g: 255, b: 202, arc: '#c8ffe6', tick: 'rgba(170,255,215,0.78)', lock: '206,255,228' };
     }
     return { r: 255, g: 90, b: 60, arc: '#ffd08a', tick: 'rgba(255,170,120,0.75)', lock: '255,220,180' };
   }

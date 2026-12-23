@@ -1003,6 +1003,8 @@
     reset: reset,
     update: update,
     draw: draw,
+    drawWorldFx: drawWorldFx,
+    drawHud: drawHud,
     onKill: onKill,
     onLevelUp: onLevelUp,
     onMiss: miss,

@@ -819,10 +819,11 @@
   // controls. Layout reads (getBoundingClientRect) force a style recalc, so
   // on phones the list is refreshed at ~7 Hz instead of every frame; it is
   // re-read immediately whenever the layout key changes or resetCache runs.
-  function collectObstacles(W, H, touch) {
+  function collectObstacles(W, H, touch, force) {
+    const touchUi = (touch === undefined) ? document.body.classList.contains('touch-ui') : !!touch;
     const now = (window.performance && performance.now) ? performance.now() : Date.now();
-    const throttleMs = touch ? 150 : 80;
-    if (obstacleCount > 0 && now - lastObstacleTime < throttleMs) {
+    const throttleMs = touchUi ? 150 : 80;
+    if (!force && obstacleCount > 0 && now - lastObstacleTime < throttleMs) {
       const beforeKey = touchLayoutKey;
       updateLayout(W, H, touch);
       if (touchLayoutKey === beforeKey) return obstacleCount;
@@ -840,11 +841,18 @@
     addObstacleEl(el.prompt);
     addObstacleEl(el.interactPrompt);
     addObstacleEl(el.hint);
+    addObstacleEl(document.getElementById('world-event-banner'));
+    addObstacleEl(document.getElementById('levelup-banner'));
+    addObstacleEl(document.getElementById('rare-whisper'));
+    addObstacleEl(document.getElementById('shrine-prompt'));
+    addObstacleEl(document.getElementById('travel-prompt'));
+    addObstacleEl(document.getElementById('rs-prog-toasts'));
     addObstacleEl(el.itemMenu);
+    addObstacleEl(el.hudObjectives);
     addObstacleEl(el.hudBuff);
     addObstacleEl(el.hudRest);
     addObstacleEl(el.hudContract);
-    if (touch && layout) {
+    if (touchUi && layout) {
       addObstacleCircle(layout.leftStick, layout.ghostR, 8);
       addObstacleCircle(layout.attack, layout.attack.r, 6);
       addObstacleCircle(layout.pack, layout.pack.r, 6);

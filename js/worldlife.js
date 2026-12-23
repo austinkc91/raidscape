@@ -1068,7 +1068,26 @@
             if (state.curseTick >= 1.25) {
               state.curseTick = 0;
               const dmg = player.prayerOn ? 1.5 : 3.0;
-              if (player.hp > 6) player.takeDamage(dmg, Math.atan2(player.y - ev.y, player.x - ev.x));
+              if (player.hp > 6) {
+                const ang = Math.atan2(player.y - ev.y, player.x - ev.x);
+                const applied = player.takeDamage(dmg, ang);
+                if (applied && combat) {
+                  const dealt = (player.lastDamage > 0) ? player.lastDamage : 0;
+                  if (dealt > 0) {
+                    if (combat.spawnSplat) combat.spawnSplat(player, String(dealt), 'hit', !player.alive);
+                    if (RS.Render) {
+                      RS.Render.spawnBlood(player.x, player.y, ang, 4);
+                      RS.Render.spawnDebris(player.x, player.y, 1, ang + Math.PI, 1);
+                      RS.Render.hitStop(player.alive ? 0.04 : 0.14);
+                    }
+                    if (combat.camera) combat.camera.addShake(player.alive ? 0.26 : 0.5);
+                    if (combat.onPlayerHit) combat.onPlayerHit(dealt, ev.x, ev.y);
+                  } else {
+                    if (combat.spawnSplat) combat.spawnSplat(player, '0', 'miss');
+                    if (RS.Render) RS.Render.spawnSparks(player.x, player.y - 10, 6, '#8fe6ff');
+                  }
+                }
+              }
             }
           }
           if (ev.timer >= ev.duration) {

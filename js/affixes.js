@@ -749,8 +749,13 @@
           const ang = Math.atan2(p.y - enemy.y, p.x - enemy.x);
           const dmg = Math.max(6, Math.round(10 * (enemy.dmgMul || 1)));
           const applied = p.takeDamage(dmg, ang);
-          if (applied && p.lastDamage > 0 && combat.spawnSplat) {
-            combat.spawnSplat(p, String(p.lastDamage), 'hit');
+          if (applied) {
+            if (p.lastDamage > 0) {
+              if (combat.spawnSplat) combat.spawnSplat(p, String(p.lastDamage), 'hit', !p.alive);
+            } else {
+              if (combat.spawnSplat) combat.spawnSplat(p, '0', 'miss');
+              RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
+            }
           }
         }
       }

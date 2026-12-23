@@ -476,6 +476,9 @@
   const el = {};
   const pending = {};
   let pendingTimer = 0;
+  // Swept screen rects of live XP popups (DOM above the canvas), so combat
+  // floats can steer clear of them too.
+  const popupRects = [];
   const levelQueue = [];
   let bannerActive = false;
   let bannerTimer = 0;
@@ -540,31 +543,188 @@
     if (!el.xpLayer) return;
     const def = RS.SKILLS[id];
     const shown = Math.max(1, Math.round(amount));
-    let sx = (ctx && ctx.W ? ctx.W : window.innerWidth) / 2;
-    let sy = (ctx && ctx.H ? ctx.H : window.innerHeight) / 2;
-    if (ctx && ctx.player && ctx.camera) {
-      const zoom = ctx.camera.zoom || 1;
-      sx = ctx.W / 2 + (ctx.player.x - ctx.camera.x - ctx.camera.shakeX) * zoom;
-      sy = ctx.H / 2 + (ctx.player.y - ctx.camera.y - ctx.camera.shakeY) * zoom - 46;
-    }
-    sx += (Math.random() - 0.5) * 26;
-    sy -= idx * 23 + Math.random() * 6;
     const W = (ctx && ctx.W) || window.innerWidth;
     const H = (ctx && ctx.H) || window.innerHeight;
-    sx = U.clamp(sx, 78, Math.max(78, W - 78));
-    sy = U.clamp(sy, 96, Math.max(96, H - 110));
+
+    // Anchor the popup at the player's projected 3D position (head height) so
+    // XP floats rise from the hero, not the screen centre. Legacy 2D mode keeps
+    // the camera-space projection.
+    let ax = W / 2, ay = H / 2 - 46;
+    if (ctx && ctx.player) {
+      if (RS.Scene3D && RS.Scene3D.ready && RS.Scene3D.playerScreen) {
+        const sp = RS.Scene3D.playerScreen(ctx.player);
+        if (sp && sp.ok) { ax = sp.x; ay = sp.headY; }
+      } else if (ctx.camera) {
+        const zoom = ctx.camera.zoom || 1;
+        ax = ctx.W / 2 + (ctx.player.x - ctx.camera.x - ctx.camera.shakeX) * zoom;
+        ay = ctx.H / 2 + (ctx.player.y - ctx.camera.y - ctx.camera.shakeY) * zoom - 46;
+      }
+    }
 
     const div = document.createElement('div');
     div.className = 'xp-pop';
-    div.style.left = Math.round(sx) + 'px';
-    div.style.top = Math.round(sy) + 'px';
     div.style.setProperty('--sc', def.color);
     div.innerHTML = '<span class="xp-ico">' + RS.Icons.svg(def.icon) + '</span><span class="xp-txt">+' + fmtXp(shown) + ' ' + def.name + '</span>';
     el.xpLayer.appendChild(div);
+
+    // Measure the popup so placement clears HUD panels, hitsplat lanes and
+    // other XP popups. The CSS rise animation sweeps the popup from
+    // translateY(-20%) to translateY(-235%), so collision uses the whole
+    // swept vertical span [y - 2.35*ph, y + 0.8*ph] rather than a centre box.
+    const pw = div.offsetWidth || 96, ph = div.offsetHeight || 16;
+    const halfW = pw / 2 + 2;
+    const riseTop = 2.35 * ph;
+    const fallBot = 0.8 * ph;
+    const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
+    let obs = [], obsN = 0;
+    if (RS.UI && RS.UI.collectObstacles) {
+      obsN = RS.UI.collectObstacles(W, H, !!(ctx && ctx.touch), true);
+      obs = RS.UI.obstacles || [];
+    }
+    // Live screen-space combat overlays drawn on the 2D canvas (hitsplats,
+    // floating combat text, loot labels). XP popups are DOM elements above the
+    // canvas, so they must not land on top of these.
+    const ovRects = [];
+    if (ctx && ctx.combat && ctx.combat.getSplatRects) {
+      const sr = ctx.combat.getSplatRects();
+      for (let i = 0; i < sr.length; i++) ovRects.push(sr[i]);
+    }
+    if (RS.Render && RS.Render.getFloatRects) {
+      const fr = RS.Render.getFloatRects();
+      for (let i = 0; i < fr.length; i++) ovRects.push(fr[i]);
+    }
+    if (RS.LootVis && RS.LootVis.getLootLabelRects) {
+      const lr = RS.LootVis.getLootLabelRects();
+      for (let i = 0; i < lr.length; i++) ovRects.push(lr[i]);
+    }
+    const popRects = [];
+    for (let i = 0; i < el.xpLayer.children.length; i++) {
+      const c = el.xpLayer.children[i];
+      if (c === div) continue;
+      const l = parseFloat(c.style.left), t = parseFloat(c.style.top);
+      if (isNaN(l) || isNaN(t)) continue;
+      const w = c.offsetWidth || pw, h = c.offsetHeight || ph;
+      popRects.push({ l: l - w / 2, r: l + w / 2, t: t - 2.35 * h, b: t + 0.8 * h });
+    }
+    const minX = insets.l + 8 + halfW;
+    const maxX = Math.max(minX, W - insets.r - 8 - halfW);
+    const minY = insets.t + 8 + riseTop;
+    const maxY = Math.max(minY, H - insets.b - 8 - fallBot);
+    const blocked = function (x, y) {
+      const x0 = x - halfW, x1 = x + halfW;
+      const y0 = y - riseTop, y1 = y + fallBot;
+      if (x0 < insets.l + 8 || x1 > W - insets.r - 8) return true;
+      if (y0 < insets.t + 8 || y1 > H - insets.b - 8) return true;
+      for (let k = 0; k < obsN; k++) {
+        const o = obs[k];
+        if (x1 > o.l && x0 < o.r && y1 > o.t && y0 < o.b) return true;
+      }
+      for (let k = 0; k < popRects.length; k++) {
+        const o = popRects[k];
+        if (x1 > o.l && x0 < o.r && y1 > o.t && y0 < o.b) return true;
+      }
+      for (let k = 0; k < ovRects.length; k++) {
+        const o = ovRects[k];
+        if (x1 > o.l - 2 && x0 < o.r + 2 && y1 > o.t - 2 && y0 < o.b + 2) return true;
+      }
+      return false;
+    };
+
+    // Side slots clear the four hitsplat lanes around the hero; extra popups
+    // stack along the side rather than into the top HUD band. Candidates are
+    // tried near the head first, then fanned outward/upward/downward.
+    const stack = idx * (ph + 8);
+    const gap = 60;
+    const sideL = ax - halfW - gap;
+    const sideR = ax + halfW + gap;
+    const cands = [
+      [sideL, ay - 18 - stack],
+      [sideR, ay - 18 - stack],
+      [sideL - 28, ay - 18 - stack],
+      [sideR + 28, ay - 18 - stack],
+      [sideL, ay - 40 - stack],
+      [sideR, ay - 40 - stack],
+      [sideL, ay + 4 + stack],
+      [sideR, ay + 4 + stack],
+      [sideL, ay + 26 + stack],
+      [sideR, ay + 26 + stack],
+      [sideL - 56, ay - 18 - stack],
+      [sideR + 56, ay - 18 - stack],
+      [sideL, ay - 62 - stack],
+      [sideR, ay - 62 - stack],
+      [ax, ay + 72 + stack],
+      [ax, ay - 104 - stack],
+      [sideL, ay + 48 + stack],
+      [sideR, ay + 48 + stack],
+    ];
+    let sx = null, sy = null;
+    for (let i = 0; i < cands.length; i++) {
+      if (!blocked(cands[i][0], cands[i][1])) { sx = cands[i][0]; sy = cands[i][1]; break; }
+    }
+    if (sx === null) {
+      // Fallback: scan rows around the hero, alternating sides, and check
+      // obstacles, overlays and already-placed popups so stacked XP popups
+      // never share a slot when the primary candidates are all blocked.
+      const stepY = ph + 8;
+      const stepX = halfW * 2 + 12;
+      const tx = [ax, ax - stepX, ax + stepX, ax - 2 * stepX, ax + 2 * stepX];
+      for (let row = 0; row < 10 && sx === null; row++) {
+        const offs = row === 0 ? [ay + 4] : [ay + 4 + row * stepY, ay - 18 - row * stepY];
+        for (let ri = 0; ri < offs.length && sx === null; ri++) {
+          const ty = U.clamp(offs[ri], minY, maxY);
+          for (let ti = 0; ti < tx.length; ti++) {
+            const xx = U.clamp(tx[ti], minX, maxX);
+            if (!blocked(xx, ty)) { sx = xx; sy = ty; break; }
+          }
+        }
+      }
+    }
+    if (sx === null) {
+      sx = U.clamp(ax, minX, maxX);
+      sy = U.clamp(ay + 4 + stack, minY, maxY);
+      // Nudge out of any obstacle vertically, like hitsplats.
+      for (let pass = 0; pass < 8; pass++) {
+        let moved = false;
+        const total = obsN + ovRects.length + popRects.length;
+        for (let passObs = 0; passObs < total; passObs++) {
+          let o;
+          if (passObs < obsN) o = obs[passObs];
+          else if (passObs < obsN + ovRects.length) o = ovRects[passObs - obsN];
+          else o = popRects[passObs - obsN - ovRects.length];
+          const x0 = sx - halfW, x1 = sx + halfW;
+          const y0 = sy - riseTop, y1 = sy + fallBot;
+          if (x1 > o.l - 2 && x0 < o.r + 2 && y1 > o.t - 2 && y0 < o.b + 2) {
+            const below = o.b + riseTop, above = o.t - fallBot;
+            const canBelow = below >= minY && below <= maxY;
+            const canAbove = above >= minY && above <= maxY;
+            let ny = sy;
+            if (canBelow && (!canAbove || Math.abs(sy - below) <= Math.abs(sy - above))) ny = below;
+            else if (canAbove) ny = above;
+            if (ny !== sy) { sy = ny; moved = true; }
+          }
+        }
+        if (!moved) break;
+      }
+    }
+    sx = U.clamp(sx, minX, maxX);
+    sy = U.clamp(sy, minY, maxY);
+
+    div.style.left = Math.round(sx) + 'px';
+    div.style.top = Math.round(sy) + 'px';
+    popupRects.push({ l: sx - halfW - 4, t: sy - riseTop - 4, r: sx + halfW + 4, b: sy + fallBot + 4, el: div });
     // Keep the layer bounded even if the game runs for a long time.
-    while (el.xpLayer.children.length > 14) el.xpLayer.removeChild(el.xpLayer.firstChild);
+    while (el.xpLayer.children.length > 14) {
+      const first = el.xpLayer.firstChild;
+      el.xpLayer.removeChild(first);
+      for (let i = popupRects.length - 1; i >= 0; i--) {
+        if (popupRects[i].el === first) { popupRects.splice(i, 1); break; }
+      }
+    }
     setTimeout(function () {
       if (div.parentNode) div.parentNode.removeChild(div);
+      for (let i = popupRects.length - 1; i >= 0; i--) {
+        if (popupRects[i].el === div) { popupRects.splice(i, 1); break; }
+      }
     }, 1450);
   }
 
@@ -732,6 +892,7 @@
     agilityStats,
     enduranceStats,
     abilityUnlocked,
+    getPopupRects: function () { return popupRects; },
     MAX_LEVEL,
     TUNING,
   };
