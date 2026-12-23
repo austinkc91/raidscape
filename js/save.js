@@ -1248,12 +1248,80 @@
     return data;
   }
 
-  function save() {
+  function writeNow() {
     try {
       window.localStorage.setItem(KEY, JSON.stringify(data));
+      return true;
     } catch (e) {
       // private mode / quota — keep playing, but don't fail silently
       try { console.warn('Raidscape: save failed (storage unavailable or full)', e); } catch (e2) { /* ignore */ }
+      return false;
+    }
+  }
+
+  function save() {
+    // While a turn-in transaction is open, autosaves are deferred so no
+    // half-granted state can reach storage; txCommit performs the single
+    // observable write. Ordinary callers are unchanged: save() still never
+    // throws (the return value was previously undefined and is ignored).
+    if (txDepth > 0) return false;
+    return writeNow();
+  }
+
+  // ------------------------------------------------- turn-in transactions
+  // Quest turn-in must be atomic with respect to durable storage: txBegin
+  // snapshots the whole profile and defers every write, txCommit performs one
+  // write whose real success is returned, and txAbort restores the exact
+  // pre-turn-in profile (stack identity/order, quests, slayer, waystones,
+  // skills) so a retry after storage recovery grants rewards exactly once.
+  let txDepth = 0;
+  let txSnapshot = null;
+  // User-facing feedback (milestone hints, level-up banners/popups) raised
+  // while a transaction is open is queued here and only released after the
+  // commit write actually succeeds; an abort drops it with the rolled-back
+  // profile so no false reward feedback can leak to the player.
+  let txFeedback = [];
+
+  function txOpen() {
+    return txDepth > 0;
+  }
+
+  function txBegin() {
+    if (txDepth === 0) txSnapshot = JSON.parse(JSON.stringify(data));
+    txDepth++;
+  }
+
+  // Defer a feedback callback until the open transaction commits. Outside a
+  // transaction (or without an open one) it runs immediately, so ordinary
+  // non-transactional callers are unchanged.
+  function txDefer(fn) {
+    if (typeof fn !== 'function') return;
+    if (txDepth > 0) txFeedback.push(fn);
+    else fn();
+  }
+
+  // Returns true only when the deferred write actually reached storage. On
+  // failure the caller must txAbort() (the snapshot is kept until then).
+  function txCommit() {
+    txDepth = Math.max(0, txDepth - 1);
+    const ok = writeNow();
+    if (ok && txDepth === 0) {
+      const fb = txFeedback;
+      txFeedback = [];
+      txSnapshot = null;
+      for (let i = 0; i < fb.length; i++) {
+        try { fb[i](); } catch (e) { /* feedback is best-effort */ }
+      }
+    }
+    return ok;
+  }
+
+  function txAbort() {
+    txDepth = Math.max(0, txDepth - 1);
+    if (txDepth === 0 && txSnapshot) {
+      data = txSnapshot;
+      txSnapshot = null;
+      txFeedback = [];
     }
   }
 
@@ -2117,6 +2185,11 @@
     setGravestone,
     clearGravestone,
     save,
+    txBegin,
+    txCommit,
+    txAbort,
+    txOpen,
+    txDefer,
     clearPendingRaid,
     getCollectionLog,
     recordCollectionItem,

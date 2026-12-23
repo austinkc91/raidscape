@@ -520,20 +520,38 @@
     d[id].xp = Math.round(nxp * 10) / 10;
     const after = levelFromXp(d[id].xp);
 
-    pending[id] = (pending[id] || 0) + amount;
-    if (pendingTimer <= 0) pendingTimer = 0.26;
+    // While a turn-in transaction is open, no user-facing feedback (XP
+    // popup, level-up banner/audio) may fire until the commit write
+    // succeeds: the underlying data mutations roll back on abort, so the
+    // matching feedback is deferred via Save.txDefer and dropped with the
+    // aborted profile. Outside a transaction this is the original immediate
+    // path, unchanged.
+    const tx = !!(RS.Save && RS.Save.txOpen && RS.Save.txOpen());
+    const queuePopup = function () {
+      pending[id] = (pending[id] || 0) + amount;
+      if (pendingTimer <= 0) pendingTimer = 0.26;
+    };
+    if (tx) RS.Save.txDefer(queuePopup); else queuePopup();
     dirty = true;
 
     if (session.active) {
       session.xp[id] = (session.xp[id] || 0) + amount;
     }
     if (after > before) {
+      // Skillcape/milestone data grants run eagerly inside the transaction
+      // (rolled back with the profile on abort, persisted in the single
+      // commit write); their user feedback is deferred to commit.
       for (let lv = before + 1; lv <= after; lv++) {
-        const ev = { id: id, level: lv, unlock: unlockForLevel(id, lv), next: nextUnlockFor(id, lv) };
-        levelQueue.push(ev);
-        if (session.active) session.levels.push(ev);
         if (RS.Enchanting && RS.Enchanting.onSkillLevelUp) RS.Enchanting.onSkillLevelUp(id, lv);
       }
+      const queueBanner = function () {
+        for (let lv = before + 1; lv <= after; lv++) {
+          const ev = { id: id, level: lv, unlock: unlockForLevel(id, lv), next: nextUnlockFor(id, lv) };
+          levelQueue.push(ev);
+          if (session.active) session.levels.push(ev);
+        }
+      };
+      if (tx) RS.Save.txDefer(queueBanner); else queueBanner();
       if (RS.Save && RS.Save.save) { RS.Save.save(); dirty = false; saveT = 0; }
     }
     return after - before;
