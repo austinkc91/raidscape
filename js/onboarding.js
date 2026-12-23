@@ -64,6 +64,53 @@
     return !!(RS.Save && RS.Save.isOnboardingComplete && RS.Save.isOnboardingComplete());
   }
 
+  // Durability gate: tutorial progress only counts once a real storage write
+  // has landed. Runs the mutation inside the Save turn-in transaction
+  // (txBegin/txCommit/txAbort) so the update is exactly one write, and never
+  // nests inside an already-open transaction (e.g. a quest turn-in), which
+  // owns its own commit. The mutate callback must verify its own effect
+  // through Save's independent public getters before returning true; a
+  // refused write, a silent no-op mutator or a partial state aborts the
+  // profile snapshot and nothing is persisted or shown.
+  function durableWrite(mutate) {
+    const S = RS.Save;
+    if (!S || typeof mutate !== 'function') return false;
+    if (S.txOpen && S.txOpen()) {
+      // Enclosing transaction owns the durable write; don't nest, but still
+      // refuse a no-op or partial mutation.
+      let changed = false;
+      try { changed = !!mutate(); } catch (e) { changed = false; }
+      return changed;
+    }
+    if (typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' ||
+        typeof S.txAbort !== 'function') return false;
+    S.txBegin();
+    let changed = false;
+    try { changed = !!mutate(); } catch (e) { changed = false; }
+    if (!changed) { S.txAbort(); return false; }
+    let committed = false;
+    try { committed = !!S.txCommit(); } catch (e) { committed = false; }
+    if (!committed) { S.txAbort(); return false; }
+    return true;
+  }
+
+  // Completes the tutorial in ONE durable write: the extract step plus the
+  // completion flag, with an exact independent postcondition read back
+  // through Save's getters. Returns false (leaving profile and runtime
+  // untouched) on refusal, no-op or partial state.
+  function completeTutorial() {
+    const S = RS.Save;
+    if (!S || !S.completeOnboarding) return false;
+    return durableWrite(function () {
+      const before = S.getOnboardingSteps ? S.getOnboardingSteps() : null;
+      if (before && !before.extract && S.markOnboardingStep) S.markOnboardingStep('extract');
+      const done = !!S.completeOnboarding();
+      const st = S.getOnboardingSteps ? S.getOnboardingSteps() : null;
+      return done && S.isOnboardingComplete && S.isOnboardingComplete() === true &&
+        !!st && st.move && st.attack && st.loot && st.extract;
+    });
+  }
+
   function esc(str) {
     return String(str).replace(/[&<>"']/g, function (ch) {
       return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;';
@@ -133,7 +180,7 @@
     if (!nx) {
       // Every step is recorded but the completion flag wasn't set (e.g. a
       // save edited mid-migration) — finish quietly rather than looping.
-      if (RS.Save.completeOnboarding) RS.Save.completeOnboarding();
+      completeTutorial();
       return null;
     }
     active = true;
@@ -152,13 +199,13 @@
 
   function finish(showToast) {
     if (!active && !RS.Save) return;
+    const completed = completeTutorial();
     active = false;
     current = null;
     holdState = '';
     holdReassert = false;
-    if (RS.Save && RS.Save.completeOnboarding) RS.Save.completeOnboarding();
     readSteps();
-    if (showToast && RS.UI && RS.UI.showHint) {
+    if (showToast && completed && RS.UI && RS.UI.showHint) {
       RS.UI.showHint('First raid tutorial complete', 4.5);
     }
   }
@@ -169,7 +216,14 @@
     if (stepIndex(key) === -1) return false;
     if (isComplete()) return false;
     if (!RS.Save || !RS.Save.markOnboardingStep) return false;
-    const changed = RS.Save.markOnboardingStep(key);
+    const changed = durableWrite(function () {
+      const ok = !!RS.Save.markOnboardingStep(key);
+      if (!ok) return false;
+      // Independent postcondition: Save's own getter must report the step,
+      // so a silent no-op mutator can never advance the guide.
+      const st = RS.Save.getOnboardingSteps ? RS.Save.getOnboardingSteps() : null;
+      return !!(st && st[key]);
+    });
     if (!changed) return false;
     readSteps();
     if (!active) return true;
@@ -226,9 +280,13 @@
     holdReassert = false;
     if (outcome === 'extracted') {
       readSteps();
-      if (!steps.extract && RS.Save && RS.Save.markOnboardingStep) RS.Save.markOnboardingStep('extract');
-      // Extraction ends the raid, so the completion toast is unnecessary.
-      finish(false);
+      // One durable commit covers the extract flag AND the completion flag.
+      // On refusal, no-op or partial state nothing persists: the raid still
+      // ends (below), and the next actual begin resumes the last unfinished
+      // step. Extraction ends the raid, so no completion toast either way.
+      completeTutorial();
+      active = false;
+      current = null;
     } else {
       active = false;
       current = null;
