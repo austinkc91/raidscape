@@ -3394,6 +3394,12 @@
       return;
     }
     if (c.state === 'opened' && c.items && c.items.length) {
+      // Reopen parity: explicitly interacting with an already-opened pile must
+      // also complete nearby eligible CLOSED piles through the exact native
+      // batch path a fresh search uses — same eligibility scan, same idempotence
+      // guard, one XP grant / callback set per genuine source. The reopened
+      // pile itself is already opened, so it is never re-searched or re-awarded.
+      if (c.type === 'drop') this._searchAreaBatch();
       RS.Audio.uiOpen();
       RS.LootUI.openLoot(this, c);
       return;
@@ -3550,12 +3556,7 @@
     // XP grant, one callback set, one set of effects per genuine source. The
     // closed-state recheck inside the loop also guards against a pile already
     // completed by a nested batch (no double rewards from recursion).
-    if (c.type === 'drop') {
-      const batch = this._areaSearchTargets();
-      for (let i = 0; i < batch.length; i++) {
-        if (batch[i].state === 'closed') this.completeSearch(batch[i]);
-      }
-    }
+    if (c.type === 'drop') this._searchAreaBatch();
     if (c.items.length) {
       RS.LootUI.openLoot(this, c);
     } else {
@@ -3997,6 +3998,18 @@
       out.push(c);
     }
     return out;
+  };
+
+  // Non-recursive area completion helper shared by fresh searches (inside
+  // completeSearch) and explicit reopen interactions (tryInteract's opened
+  // branch), so both paths use identical eligibility and native completion
+  // semantics. Each nested completeSearch re-scans and rechecks closed state,
+  // so no pile is ever completed or rewarded twice.
+  LootSystem.prototype._searchAreaBatch = function () {
+    const batch = this._areaSearchTargets();
+    for (let i = 0; i < batch.length; i++) {
+      if (batch[i].state === 'closed') this.completeSearch(batch[i]);
+    }
   };
 
   LootSystem.prototype.takeFromAreaDrop = function (c, index) {

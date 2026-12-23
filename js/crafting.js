@@ -816,6 +816,63 @@
   }
 
   // ------------------------------------------------ bulk salvage transaction
+  // Exact-scope contract (27d2): a confirmed commit must remove exactly the
+  // identity/count scope the player acknowledged. The scope is canonical
+  // {mode, itemCount, uniqueCount, entries:[{id,count}]} over real stack ids
+  // (affix variants are distinct `base~affix` ids). bulkSalvage independently
+  // recomputes the real eligible set and requires an exact canonical match
+  // BEFORE txBegin, so a missing, malformed, forged, truncated, contradictory
+  // or drifted scope denies atomically with zero removals, payout, XP,
+  // feedback or save — never a fresh unrestricted bulk mutation.
+  function salvageScopeKeyOf(mode, itemCount, uniqueCount, entries) {
+    const parts = entries.map(function (e) { return e.id + ':' + e.count; }).sort();
+    return mode + '|' + itemCount + '|' + uniqueCount + '|' + parts.join(',');
+  }
+  function validateSalvageScope(mode, scope) {
+    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) return 'Salvage scope missing or invalid';
+    if (typeof mode !== 'string' || scope.mode !== mode) return 'Salvage scope mode mismatch';
+    if (typeof scope.itemCount !== 'number' || !Number.isSafeInteger(scope.itemCount) || scope.itemCount < 1) return 'Salvage scope invalid';
+    if (typeof scope.uniqueCount !== 'number' || !Number.isSafeInteger(scope.uniqueCount) || scope.uniqueCount < 1) return 'Salvage scope invalid';
+    if (!Array.isArray(scope.entries) || scope.entries.length !== scope.uniqueCount) return 'Salvage scope invalid';
+    const seen = Object.create(null);
+    let total = 0;
+    for (let i = 0; i < scope.entries.length; i++) {
+      const e = scope.entries[i];
+      if (!e || typeof e !== 'object') return 'Salvage scope invalid';
+      if (typeof e.id !== 'string' || !e.id) return 'Salvage scope invalid';
+      if (e.id === '__proto__' || e.id === 'constructor' || e.id === 'prototype') return 'Salvage scope invalid';
+      if (Object.prototype.hasOwnProperty.call(seen, e.id)) return 'Salvage scope duplicate entry';
+      seen[e.id] = true;
+      if (!RS.ITEMS || !Object.prototype.hasOwnProperty.call(RS.ITEMS, e.id)) return 'Salvage scope unknown item';
+      if (typeof e.count !== 'number' || !Number.isSafeInteger(e.count) || e.count < 1) return 'Salvage scope invalid';
+      const have = RS.Save && RS.Save.stashCount ? RS.Save.stashCount(e.id) : 0;
+      if (!Number.isSafeInteger(have) || have < e.count) return 'Salvage scope exceeds bank';
+      total += e.count;
+      if (total > scope.itemCount) return 'Salvage scope invalid';
+    }
+    if (total !== scope.itemCount) return 'Salvage scope total mismatch';
+    return null;
+  }
+  function bulkSalvageScopeGate(mode, expectedScope) {
+    const reason = validateSalvageScope(mode, expectedScope);
+    if (reason) return reason;
+    // Independent recomputation of the real eligible set through the private
+    // candidate path: the acknowledged scope must match it exactly (identity
+    // and counts), so count/affix/eligible-set drift denies the commit.
+    const actual = bulkSalvageCandidates(mode);
+    const actualKey = salvageScopeKeyOf(
+      mode,
+      actual.reduce(function (s, e) { return s + e.count; }, 0),
+      actual.length,
+      actual.map(function (e) { return { id: e.id, count: e.count }; })
+    );
+    const givenKey = salvageScopeKeyOf(
+      expectedScope.mode, expectedScope.itemCount, expectedScope.uniqueCount, expectedScope.entries
+    );
+    if (actualKey !== givenKey) return 'Salvage scope changed — confirm again';
+    return null;
+  }
+
   // bulkSalvage commits as one all-or-nothing unit through the durable Save
   // transaction contract (shipped 23d): txBegin snapshots the whole profile
   // and defers every write (including the Skills.addXp level-up autosave and
@@ -830,7 +887,10 @@
     return { ok: false, reason: reason, itemCount: 0, materials: [], coins: 0, xp: 0, skillXp: {} };
   }
 
-  function bulkSalvage(mode) {
+  function bulkSalvage(mode, expectedScope) {
+    // Exact-scope gate first: deny before any transaction, removal or payout.
+    const gate = bulkSalvageScopeGate(mode, expectedScope);
+    if (gate) return bulkSalvageFail(gate);
     const prev = bulkSalvagePreview(mode);
     if (!prev.ok || !RS.Save) return bulkSalvageFail('Nothing to salvage');
     if (typeof RS.Save.txBegin !== 'function' || typeof RS.Save.txCommit !== 'function' || typeof RS.Save.txAbort !== 'function') {
