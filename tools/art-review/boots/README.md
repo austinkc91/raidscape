@@ -1,0 +1,25 @@
+# Paired mystic boot and robe replay
+
+Use two isolated Raidscape checkouts, one at 0f2839d6 and one at 9c5660bf. The script needs Node, Playwright and Chromium. CHROME_PATH can specify a Chromium executable. The output directory must be fresh and outside both checkouts.
+
+    node metal.js /path/to/0f2839d6 /path/to/candidate /path/to/new-output
+
+The native launcher rejects a non-Metal renderer. It checks the exact scene source, both GLBs and the 23 embedded image hashes. It fingerprints the service worker, manifest and provenance before and after each run. Local servers bind to loopback and Playwright blocks service workers to ensure fresh artwork. Offline upgrade checks require a separate test.
+
+The replay uses the production game renderer at 844×390 in Isle seed 424, position (10924, 8068), with the game's default zoom and supported 1.85× zoom. Each outfit is equipped via actual pack operations after granting the skill levels and inventory items required by the fixture. The mixed case uses rune platebody, bronze platelegs, mystic boots and gloves with sword and shield. The robe case equips the complete mystic set with staff. Captures preserve every world element and read the original WebGL canvas directly.
+
+The game simulation clock is controlled. The fixture holds position to compare identical camera alignments. It sets player velocity and gait phase as renderer inputs for Idle, Walk and Run. The requested speeds are 0, 176 and 360 game units per second. Walk and Run phases are 0.23 and 0.67 cycles. The production mixer must give the requested clip a weight above 0.999. Each pose is an individual frame, not a traversal test. The harness does not edit meshes, animations, bones, lights or the camera projection. A direct player.hurtFlash input of 0, 1, 0 exercises color changes and recovery without a damage event.
+
+The output includes full PNGs and records.json in before and after. Comparison checks exact equipped IDs, attachments, sun, weather, camera matrices, animation weights, time and projected skeletal pose. It validates all 18 bone projections and palette transforms, and computes boot and leg screen bounds using every skinned vertex. Projected widths include occluded vertices and do not measure visible silhouette alone. Review the raw visuals for seams and clipping. The projected bounds alone cannot establish a visual pass.
+
+For each of the two outfits at default zoom the native runner measures 120 consecutive animation frame intervals after 20 warmup frames with a moving Run phase. Every interval includes one complete Scene3D render. This measures rendering, excluding normal gameplay simulation and HUD costs. Review comparison.json and raw timings against the native release criteria.
+
+For Linux Cloud diagnostics run with NATIVE unset. SwiftShader skips timing samples.
+
+    node run.js /path/to/0f2839d6 captures/before
+    node run.js /path/to/candidate captures/after
+    node fingerprints.js /path/to/0f2839d6 /path/to/candidate > captures/identities.json
+    node compare.js captures
+    ./contacts.sh before after
+
+The optional ImageMagick sheet contact-2.png contains 1:1 centered crops. Labels sit outside the captured pixels.

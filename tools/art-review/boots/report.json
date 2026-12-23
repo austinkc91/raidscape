@@ -1,0 +1,209 @@
+{
+  "ok": true,
+  "original": "3da49355deef1568c6191c6a7cd467282bff9dcb934ab6262627893ae724e121",
+  "candidate": "35a3053e43fdb5d62b5384c8cf194476f2215bb22bdab8e427b180a0ee268ae0",
+  "originalBytes": 24096032,
+  "candidateBytes": 24096036,
+  "unchanged": {
+    "meshes": 37,
+    "primitives": 97,
+    "allNodes": 58,
+    "allMaterials": 61,
+    "allTextures": 23,
+    "embeddedImageSHA256": {
+      "929": "a216e5f63b206bce47be07c18b67826332e4837cb8ac701fe811ba03bcaae483",
+      "930": "a37d3d4ddfedad39f4df0d403f7ff20de55b1fb268f74ef58be81bf91a0a2812",
+      "931": "cda11364dd11bc330d20ab9a8d42b33b85bcc7b51a244e1d74ff675047a84975",
+      "932": "c69ee59243a9b22955f3869d9344bbfd7c1f4b81417a34a2d8fb34b60c11fe3e",
+      "933": "083455e6bb8d34d08c7adc94b763cc952c3e208f9fd31cdf79012dccda1bfe41",
+      "969": "5b69cb4429ae2045bbd51932c5f1d2b785f4b193ab9864b86240e811cff53cbd",
+      "970": "8e5cfb8289eab1b2fb05460cc5cbb99465edd93f6c22d983627b81b21b1bfa8f",
+      "971": "626d777b30e598d1c4e26d4f41340ecda9dee1025d2808e670b4f8ddb8a1712f",
+      "1011": "e58bb13560f1df36004c175082318cc51cbcc7506e6f8748257e586e06bd1588",
+      "1012": "52d01a5fc41c9b83f3941115759ae289f58d99c2876b8ea8f6cde7b137eb2d61",
+      "1013": "a2af1d29d2ac00fe4b84a24c30f88d6cb5a1d2f436c7625b0699f6333600b54b",
+      "1038": "80180d515861d919b59b61140b677f885edde055eb5929f031bb904c7d142e25",
+      "1039": "09bc2d8f8fc13e4f42f3408aa67c911d2540004a759209aaa768a248db08a70a",
+      "1040": "56578b489be858b8f922841920604a56e5abb837da67507296dd7516e1bf5d03",
+      "1065": "cae2a9a7bd4fbe578c9215aad576251fc3895741bbf229e66382f38b4dd4b92f",
+      "1066": "eb67f954849fd7d58cbb3c8ff2f2c23104d69f434892a57d17dbbcda5b445a8e",
+      "1067": "333ab90ef96b8dcee2ed35259b79aa28e43e41012ea8410984c24cc7a706cd28",
+      "1080": "e5c35b880973ecbef01cb47d6d02dda57873eedd172191b97c4f68744cc12da4",
+      "1081": "b2b07c226938fb0a0cb82d45d52903a09384726f0ec0c42a30f93dd4fbbd986f",
+      "1082": "8536ec3c03e43ae92804c1672b1f3a900ea59456b85e95892a0e8390e1e6ebb9",
+      "1095": "256a628fe19fbb8527ca97b2e92be7b29cc747299c7cb6669153c1fe0ea48ffe",
+      "1096": "934be11fbdbdcdc1ad050efa2df1d0118421fc194ce7257e8525e2458d910783",
+      "1097": "8d6a609f2ddc095440c88137538092529833713573d5730d6166c57cbd0b083a"
+    },
+    "jointNames": [
+      "hips",
+      "spine",
+      "chest",
+      "cape",
+      "neck",
+      "head",
+      "upperarm_L",
+      "forearm_L",
+      "hand_L",
+      "upperarm_R",
+      "forearm_R",
+      "hand_R",
+      "thigh_L",
+      "shin_L",
+      "foot_L",
+      "thigh_R",
+      "shin_R",
+      "foot_R"
+    ],
+    "inverseBindMatrices": "1570960ba6239ecd881bb971ee03aac2e9c0ac6c91e8447a11bc03f2ec6a30e1",
+    "clipAccessorDigests": {
+      "Idle": "84b651fed0af3d51325f0669a10e29ac15ad4e8d5b3c6a62999b11e72816f9b7",
+      "Walk": "45009677893ca16bd388722ad5dfce186a02b198d0a16a07d192dd0371be9b54",
+      "Run": "53581732fd242ac79e592cf2e33a19825b98a1342b7f1eef818a880c360ba87a",
+      "Melee": "5eabe9052c42c9a6666e4a013e6009451a269195d31e55eb2921baa9d0bc5485",
+      "Cast": "5c0886188446414134ea91ef27c774302efe80b1e5b9c2fb6622f8b9327b9b8d",
+      "Bow": "4d2d03c398429f6f5c426456de47a1bec0858c7bc55997b8fe9475c675dbdeb4",
+      "Hit": "fbcb6903520578edd31333194e8b83d0d1f2cbb1619196d1c345fcb418c8ed34",
+      "Death": "c93a2611fd03b53d3fe842cb6e6c34a4be162fb9238b7b64d90cb633c83b04e6"
+    },
+    "allNonTargetAccessors": 1069,
+    "nonTargetSHA256": "dd61ec35215f1020a3995f0e969ce60a47382ce7df91ae86bcbd5a6973f9326b",
+    "legsRobePrefixAccessors": 6
+  },
+  "mesh": {
+    "bootsOriginal": {
+      "vertices": 4345,
+      "triangles": 4457,
+      "bounds": [
+        [
+          -40.90793991088867,
+          0.05500945448875427,
+          -37.905906677246094
+        ],
+        [
+          20.11513328552246,
+          48.71366500854492,
+          39.51255798339844
+        ]
+      ],
+      "uniqueReferencedVertices": 4345,
+      "degenerateTriangles": 0,
+      "jointSlots": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "feetVertices": [
+        365,
+        392
+      ]
+    },
+    "bootsNew": {
+      "vertices": 1816,
+      "triangles": 1931,
+      "bounds": [
+        [
+          -13.104833602905273,
+          0.05500945448875427,
+          -19.565317153930664
+        ],
+        [
+          20.11513328552246,
+          38.3542366027832,
+          19.137712478637695
+        ]
+      ],
+      "uniqueReferencedVertices": 1816,
+      "degenerateTriangles": 0,
+      "jointSlots": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "feetVertices": [
+        365,
+        392
+      ]
+    },
+    "legsOriginal": {
+      "vertices": 2284,
+      "triangles": 1950,
+      "bounds": [
+        [
+          -39.31858825683594,
+          24.982952117919922,
+          -32.94781494140625
+        ],
+        [
+          10.566010475158691,
+          85.90177154541016,
+          34.70250701904297
+        ]
+      ],
+      "uniqueReferencedVertices": 2284,
+      "degenerateTriangles": 0,
+      "jointSlots": [
+        0,
+        1,
+        12,
+        13,
+        15,
+        16
+      ],
+      "feetVertices": [
+        0,
+        0
+      ]
+    },
+    "legsNew": {
+      "vertices": 4813,
+      "triangles": 4476,
+      "bounds": [
+        [
+          -40.90793991088867,
+          10.376961708068848,
+          -37.905906677246094
+        ],
+        [
+          13.053671836853027,
+          85.90177154541016,
+          39.51255798339844
+        ]
+      ],
+      "uniqueReferencedVertices": 4813,
+      "degenerateTriangles": 0,
+      "jointSlots": [
+        0,
+        1,
+        12,
+        13,
+        15,
+        16
+      ],
+      "feetVertices": [
+        0,
+        0
+      ]
+    }
+  },
+  "seam": {
+    "weightedEdges": 187,
+    "rehomed": 150,
+    "remainingInBoots": 37,
+    "missingInPureRobe": 0,
+    "missingInRobeLegsWithOtherBoots": 37,
+    "examples": [],
+    "movedFaces": 2526,
+    "missingOrModifiedSourceFaces": 0,
+    "duplicateMovedFaces": 0,
+    "untouchedOriginalBootFaces": 1931,
+    "triangleMultisetExact": true,
+    "vertexMultisetExact": true
+  }
+}
