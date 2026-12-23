@@ -815,34 +815,124 @@
     };
   }
 
+  // ------------------------------------------------ bulk salvage transaction
+  // bulkSalvage commits as one all-or-nothing unit through the durable Save
+  // transaction contract (shipped 23d): txBegin snapshots the whole profile
+  // and defers every write (including the Skills.addXp level-up autosave and
+  // its popup/banner feedback), the confirmed removals + exact proportionate
+  // payout + XP all stage in memory, and the single txCommit write is the
+  // only observable durable change. A failed removal, a silently missing
+  // output add, a throw, or a commit-storage failure txAbort()s the exact
+  // pre-salvage profile (stack order/ids/counts/affixes/temper/loadout,
+  // salvage counter, coins, materials, XP) with no feedback released and no
+  // success reported, so a retry after storage recovery grants once.
+  function bulkSalvageFail(reason) {
+    return { ok: false, reason: reason, itemCount: 0, materials: [], coins: 0, xp: 0, skillXp: {} };
+  }
+
   function bulkSalvage(mode) {
     const prev = bulkSalvagePreview(mode);
-    if (!prev.ok || !RS.Save) return { ok: false, reason: 'Nothing to salvage', itemCount: 0, materials: [], coins: 0, xp: 0 };
-    let actuallySalvaged = 0;
-    for (let i = 0; i < prev.entries.length; i++) {
-      const e = prev.entries[i];
-      const spare = RS.Save.spareCount ? RS.Save.spareCount(e.id) : 0;
-      const take = Math.min(e.count, spare);
-      if (take <= 0) continue;
-      if (RS.Save.removeFromStash(e.id, take)) {
-        actuallySalvaged += take;
+    if (!prev.ok || !RS.Save) return bulkSalvageFail('Nothing to salvage');
+    if (typeof RS.Save.txBegin !== 'function' || typeof RS.Save.txCommit !== 'function' || typeof RS.Save.txAbort !== 'function') {
+      // The durable transaction API is a hard dependency; refuse rather than
+      // risk a non-durable half salvage.
+      return bulkSalvageFail('Save transaction unavailable');
+    }
+
+    // Exact all-or-nothing removals: memory-only while the tx is open. Any
+    // failed or throwing removal aborts the entire confirmed set.
+    const taken = [];
+    let removed = 0;
+    RS.Save.txBegin();
+    try {
+      for (let i = 0; i < prev.entries.length; i++) {
+        const e = prev.entries[i];
+        const spare = RS.Save.spareCount ? RS.Save.spareCount(e.id) : 0;
+        const take = Math.min(e.count, spare);
+        if (take <= 0) continue;
+        if (!RS.Save.removeFromStash(e.id, take)) throw new Error('salvage-abort');
+        taken.push({ id: e.id, count: take });
+        removed += take;
         if (RS.Save.stashCount(e.id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(e.id, 0, true);
       }
-    }
-    if (actuallySalvaged <= 0) return { ok: false, reason: 'Nothing to salvage', itemCount: 0, materials: [], coins: 0, xp: 0 };
-    const toAdd = prev.materials.map(function (m) { return { id: m.id, count: m.count }; });
-    if (prev.coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: prev.coins });
-    RS.Save.addToStash(toAdd, true);
-    if (RS.Save.recordSalvage) RS.Save.recordSalvage(actuallySalvaged, true);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
-    let leveled = 0;
-    if (RS.Skills) {
-      for (const sk in prev.skillXp) {
-        if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+      if (removed <= 0) throw new Error('salvage-nothing');
+
+      // Exact payout for the actually removed subset only (salvagePreview is
+      // linear in qty, so proportionate materials/coins/XP come out exact).
+      const matMap = {};
+      const skillXp = {};
+      let coins = 0, totalXp = 0;
+      for (let i = 0; i < taken.length; i++) {
+        const p = salvagePreview(taken[i].id, taken[i].count);
+        if (!p.ok) throw new Error('salvage-abort');
+        coins += p.coins;
+        totalXp += p.xp;
+        for (let m = 0; m < p.items.length; m++) {
+          matMap[p.items[m].id] = (matMap[p.items[m].id] || 0) + p.items[m].count;
+        }
+        for (const sk in p.skillXp) {
+          skillXp[sk] = (skillXp[sk] || 0) + p.skillXp[sk];
+        }
       }
+      const materials = [];
+      for (const k in matMap) {
+        const md = RS.ITEMS[k];
+        materials.push({ id: k, name: md ? md.name : k, count: matMap[k], def: md || null });
+      }
+      materials.sort(function (a, b) { return b.count - a.count; });
+
+      // Stage rewards in memory. Every staging path skips its own save here,
+      // and any nested save() defers while the tx is open, so nothing reaches
+      // storage until the single commit write below.
+      const toAdd = materials.map(function (m) { return { id: m.id, count: m.count }; });
+      if (coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: coins });
+      const baseCounts = toAdd.map(function (t) { return RS.Save.stashCount(t.id); });
+      RS.Save.addToStash(toAdd, true);
+      // A silently missing or partial output add must never report success:
+      // verify every promised stack landed exactly (no-op / mutate-throw safe).
+      for (let i = 0; i < toAdd.length; i++) {
+        if (RS.Save.stashCount(toAdd[i].id) !== baseCounts[i] + toAdd[i].count) throw new Error('salvage-abort');
+      }
+      if (RS.Save.recordSalvage) RS.Save.recordSalvage(removed, true);
+      RS.Save.validateLoadout(true);
+
+      // XP through the real Skills.addXp: inside the open tx its level-up
+      // autosave defers and popup/banner feedback queues on the transaction
+      // (released only by a successful commit, dropped with the aborted
+      // profile), so no false level effects can fire before durability.
+      let leveled = 0;
+      if (RS.Skills) {
+        for (const sk in skillXp) {
+          if (skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, skillXp[sk]);
+        }
+      }
+
+      // Single durable write. Success is reported only when the commit write
+      // actually reached storage; there is no intermediate persistence.
+      if (!RS.Save.txCommit()) throw new Error('salvage-storage');
+
+      return {
+        ok: true,
+        mode: mode,
+        itemCount: removed,
+        uniqueCount: taken.length,
+        entries: taken.map(function (t) { return { id: t.id, count: t.count }; }),
+        materials: materials,
+        coins: coins,
+        xp: totalXp,
+        skillXp: skillXp,
+        leveled: leveled,
+        salvagedCount: removed,
+      };
+    } catch (err) {
+      // Restore the exact pre-salvage profile and drop queued feedback; no
+      // write of ours ever landed (the tx defers every save until commit).
+      RS.Save.txAbort();
+      const storage = err && err.message === 'salvage-storage';
+      return bulkSalvageFail(err && err.message === 'salvage-nothing'
+        ? 'Nothing to salvage'
+        : (storage ? 'Save failed — nothing was salvaged' : 'Salvage interrupted — nothing changed'));
     }
-    return Object.assign({}, prev, { ok: true, itemCount: actuallySalvaged, leveled: leveled });
   }
 
   // ------------------------------------------------ Forge / Gear Tempering
