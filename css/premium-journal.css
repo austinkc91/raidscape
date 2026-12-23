@@ -1,0 +1,355 @@
+/* Raidscape premium journal, atlas and raid outcomes.
+   Presentation only: action hooks, world-map canvas and atlas pin geometry stay native. */
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal, #bestiary-modal, #result, .rs-ca-modal,
+    #panel-skills, #panel-log, #panel-bosses, #panel-bestiary, #panel-followers) {
+  --rj-ink: var(--rs-ui-ink, #f2e7cd);
+  --rj-muted: var(--rs-ui-muted, #b8ad94);
+  --rj-panel: var(--rs-ui-panel, rgba(17,20,17,.92));
+  --rj-raised: var(--rs-ui-panel-raised, #23251f);
+  --rj-line: var(--rs-ui-line, #766443);
+  --rj-accent: var(--rs-ui-accent, #d8bd82);
+  --rj-focus: var(--rs-ui-focus, #f0d490);
+  --rj-radius: var(--rs-ui-radius, 9px);
+  --rj-serif: var(--rs-ui-font, Georgia, serif);
+  --rj-hairline: color-mix(in srgb, var(--rj-line) 70%, transparent);
+  --rj-surface: linear-gradient(155deg, #25271f 0%, #171a15 66%, #131611 100%);
+  --rj-shadow: 0 12px 38px #0008, inset 0 1px #fff1;
+  --rj-good: #a2deb0;
+  --rj-risk: #f0a69e;
+  color: var(--rj-ink);
+}
+
+/* Modal shell: a quiet outline around the content, not a second HUD. */
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal, #bestiary-modal) {
+  background: radial-gradient(ellipse at 50% 37%, #111610ae, #070a08d9);
+}
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal, #bestiary-modal)
+:is(.hub-card, .lore-card, .confirm-card, .wildy-card, .map-card, .bestiary-modal-card) {
+  background: var(--rj-surface);
+  color: var(--rj-ink);
+  border: 1px solid var(--rj-line);
+  border-radius: var(--rj-radius);
+  box-shadow: var(--rj-shadow);
+}
+:is(#hub-modal, #lore-modal, #world-map-modal, #bestiary-modal)
+:is(.hub-card-head, .lore-head, .map-head, .bestiary-modal-head) {
+  background: linear-gradient(180deg, #292a21, #1b1e18);
+  border-bottom: 1px solid var(--rj-hairline);
+  color: var(--rj-ink);
+  box-shadow: none;
+}
+:is(#hub-modal, #lore-modal, #world-map-modal)
+:is(.hub-head-ico, .lore-head-ico, .map-head-ico) {
+  background: #161a15;
+  color: var(--rj-accent);
+  border: 1px solid var(--rj-hairline);
+  border-radius: 7px;
+  box-shadow: none;
+}
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal, #bestiary-modal)
+:is(h3, .lore-title, .map-title) {
+  font-family: var(--rj-serif);
+  color: var(--rj-ink);
+  letter-spacing: .045em;
+  text-shadow: none;
+}
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal)
+:is(.hub-head-kicker, .lore-kicker, .confirm-kicker, .wildy-kicker, .map-kicker) {
+  color: var(--rj-accent);
+  font-family: var(--rj-serif);
+  letter-spacing: .13em;
+}
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal, #bestiary-modal, #result)
+:is(.btn-ghost, .icon-btn, .mini-btn) {
+  background: linear-gradient(180deg, #292c22, #1b1e18);
+  color: var(--rj-ink);
+  border-color: var(--rj-line);
+  border-radius: 6px;
+  box-shadow: none;
+}
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #bestiary-modal, #result) .btn-primary:not(.btn-danger):not(:disabled) {
+  background: linear-gradient(180deg, #dfc68f, #bda06b);
+  color: #1a1b13;
+  border: 1px solid #d9bd84;
+  border-radius: 6px;
+  text-shadow: none;
+  box-shadow: inset 0 1px #fff4;
+}
+:is(#hub-modal, #lore-modal, #confirm-modal, #wilderness-warning-modal,
+    #world-map-modal, #bestiary-modal, #result,
+    #panel-skills, #panel-log, #panel-bosses, #panel-bestiary, #panel-followers,
+    .rs-ca, .rs-ca-modal) :is(button, input):focus-visible {
+  outline: 2px solid var(--rj-focus, var(--rs-ui-focus, #f0d490));
+  outline-offset: 2px;
+}
+
+/* The journal reads like an open codex, with steps and state still semantic. */
+#hub-modal :is(.hub-dlg-quote, .quest-detail, .slayer-task-card, .slayer-shop-card) {
+  background: linear-gradient(150deg, #282b21, #191d17);
+  border-color: var(--rj-hairline);
+  border-radius: var(--rj-radius);
+}
+#hub-modal :is(.hub-dlg-line, .hub-dlg-stat, .hub-muted-note, .hub-empty, .quest-giver,
+               .quest-row-meta, .quest-step-prog, .slayer-task-area, .slayer-shop-info p) {
+  color: var(--rj-muted);
+}
+#hub-modal :is(.hub-sec-label, .slayer-task-count, .hub-dlg-stat strong) { color: var(--rj-accent); }
+#hub-modal :is(.quest-detail-head h4, .slayer-task-top h4, .slayer-shop-info strong) {
+  font-family: var(--rj-serif);
+  color: var(--rj-ink);
+}
+#hub-modal .quest-row {
+  background: #1d2119;
+  border-color: var(--rj-hairline);
+  border-radius: 6px;
+}
+#hub-modal .quest-row:hover { background: #2a2d22; }
+#hub-modal .quest-row.selected {
+  background: #302d22;
+  border-color: var(--rj-accent);
+  box-shadow: inset 2px 0 var(--rj-accent);
+}
+#hub-modal .quest-row-title { font-family: var(--rj-serif); letter-spacing: .025em; }
+#hub-modal .quest-step:not(.done) { background: #20231c; border-color: var(--rj-hairline); }
+#hub-modal .quest-step.done { background: #203122; color: var(--rj-good); }
+#hub-modal .quest-step.done .quest-step-prog { color: var(--rj-good); }
+#hub-modal .quest-actions { background: var(--rj-panel); border-top-color: var(--rj-hairline); }
+#hub-modal .quest-step-txt { min-width: 0; overflow-wrap: anywhere; }
+
+#lore-modal .lore-paper {
+  background: linear-gradient(155deg, #303025, #22251c);
+  color: var(--rj-ink);
+  border: 1px solid var(--rj-hairline);
+  border-radius: 6px;
+  box-shadow: inset 0 1px #fff1;
+}
+#lore-modal .lore-paper::before { opacity: .12; }
+#lore-modal .lore-text { color: var(--rj-ink); font-family: var(--rj-serif); line-height: 1.6; }
+#lore-modal .lore-source,
+#lore-modal .lore-xp.repeat { color: var(--rj-muted); }
+#lore-modal .lore-actions { border-top-color: var(--rj-hairline); }
+#confirm-modal #confirm-body { color: var(--rj-ink); overflow-wrap: anywhere; }
+#confirm-modal .confirm-card.danger,
+#wilderness-warning-modal .wildy-card { border-color: #a96861; }
+#confirm-modal .confirm-card.danger .confirm-kicker { color: var(--rj-risk); }
+#confirm-modal .confirm-card.danger #confirm-ok {
+  background: linear-gradient(180deg, #83443f, #63312d);
+  border-color: #b9766d;
+  color: #fff0e7;
+}
+#wilderness-warning-modal .wildy-kicker { color: var(--rj-risk); }
+#wilderness-warning-modal .wildy-rules { color: var(--rj-ink); }
+#wilderness-warning-modal .wildy-rules .wildy-safe { color: var(--rj-good); }
+#wilderness-warning-modal .wildy-rules .wildy-nograve { color: var(--rj-risk); }
+
+/* Camp progression tabs. Keep rarity, skill, quest and drop-state accents. */
+#base :is(#panel-skills, #panel-log, #panel-bosses, #panel-bestiary, #panel-followers) .panel-head {
+  background: linear-gradient(180deg, #292b22, #20231b);
+  border-bottom-color: var(--rj-hairline);
+  box-shadow: none;
+}
+#base :is(#panel-skills, #panel-log, #panel-bosses, #panel-bestiary, #panel-followers) .panel-head h3 {
+  color: var(--rj-ink);
+  font-family: var(--rj-serif);
+  text-shadow: none;
+}
+#base :is(#panel-skills, #panel-log, #panel-bosses, #panel-bestiary, #panel-followers) .panel-head p {
+  color: var(--rj-muted);
+}
+#panel-skills .skill-card,
+#panel-bosses .boss-card,
+#panel-log :is(.clog-sidebar, .clog-main, .clog-slot, .pet-card, .diary-biome-card, .diary-tier,
+               .clue-active-box, .clue-tier-row, .casket-last-loot),
+#panel-followers .fol-card,
+:is(#panel-bestiary, #bestiary-modal) :is(.bst-mcard, .bst-search) {
+  background: linear-gradient(150deg, #26291f, #191c16);
+  border-radius: var(--rj-radius);
+  box-shadow: inset 0 1px #fff1;
+}
+#panel-skills .skill-card { border-color: var(--rj-hairline); }
+#panel-skills .skill-card.maxed,
+#panel-log .diary-tier.done { border-color: #719573; background: #213022; }
+#panel-skills .skill-name,
+#panel-log :is(.cs-name, .pet-name, .cab-riddle) { color: var(--rj-ink); font-family: var(--rj-serif); }
+#panel-skills :is(.skill-xp, .skill-xp span:last-child, .skill-unlock),
+#panel-bosses :is(.boss-loc, .boss-section-head),
+#panel-log :is(.clog-group-hdr, .ccb-cnt, .pet-src, .cab-foot) { color: var(--rj-muted); }
+#panel-skills .skill-xp { font-variant-numeric: tabular-nums; }
+#panel-skills .skill-bar { background: #131711; }
+#panel-log .clog-cat-head { color: var(--rj-accent); border-bottom-color: var(--rj-hairline); }
+#panel-log .clog-cat-btn { color: var(--rj-ink); }
+#panel-log .clog-cat-btn:is(.active, :hover) {
+  background: #302e22;
+  border-color: var(--rj-line);
+}
+:is(#panel-bestiary, #bestiary-modal) :is(.bst-mode-btn, .bst-flt) {
+  background: #20241d;
+  color: var(--rj-ink);
+  border-color: var(--rj-hairline);
+}
+:is(#panel-bestiary, #bestiary-modal) :is(.bst-mode-btn, .bst-flt).active {
+  color: var(--rj-accent);
+  border-color: var(--rj-accent);
+  background: #302e22;
+}
+:is(#panel-bestiary, #bestiary-modal) .bst-search { color: var(--rj-ink); border-color: var(--rj-line); }
+:is(#panel-bestiary, #bestiary-modal) .bst-search::placeholder { color: var(--rj-muted); opacity: 1; }
+
+/* Raid report: keep statuses, original item grouping and scrolling. */
+#result { background: radial-gradient(ellipse at 50% 36%, #1b241adb, #080c09f2 75%); }
+#result .result-card {
+  border: 1px solid var(--rj-line);
+  border-radius: var(--rj-radius);
+  background: var(--rj-surface);
+  box-shadow: var(--rj-shadow);
+}
+#result .result-card::before {
+  background: linear-gradient(90deg, transparent, var(--rj-accent), transparent);
+  height: 1px;
+}
+#result .result-card.mia::before { background: linear-gradient(90deg, transparent, var(--rj-risk), transparent); }
+#result .result-card h2 {
+  color: var(--rj-ink);
+  font-family: var(--rj-serif);
+  letter-spacing: .045em;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+#result .result-card.mia h2,
+#result .result-card.mia .result-kicker { color: var(--rj-risk); }
+#result .result-kicker {
+  color: var(--rj-accent);
+  background: #2b2b20;
+  border-color: var(--rj-hairline);
+  border-radius: 6px;
+}
+#result .result-sub { color: var(--rj-muted); }
+#result :is(.result-stats .stat:not(.stat-grave, .stat-safe, .stat-wildy), .result-xp,
+            .result-bonus, #result-loot .rl-group:not(.lost)) {
+  background: #20241b;
+  border-color: var(--rj-hairline);
+  border-radius: 6px;
+  box-shadow: none;
+}
+#result :is(.stat-label, .rx-head, .rb-head, #result-loot .rl-head) { color: var(--rj-muted); }
+#result :is(.stat-value.accent, .rx-xp, .rb-val, #result-loot .rl-val) { color: var(--rj-accent); }
+#result :is(.stat-value.danger, .rb-row.danger .rb-val, #result-loot .rl-group.lost .rl-val) {
+  color: var(--rj-risk);
+}
+#result #result-loot .rl-name { color: var(--rj-ink); }
+#result .result-actions .btn { white-space: normal; }
+
+/* Two native map presentations share the same frame, never restyle the artwork. */
+#world-map-modal :is(.map-list, .map-progress, .map-legend, .map-zoom-bar, .map-legend-toggle) {
+  background: var(--rj-panel);
+  border-color: var(--rj-line);
+  border-radius: 6px;
+  box-shadow: 0 3px 12px #0005;
+}
+#world-map-modal :is(.map-legend-brand, .map-row-name, .map-legend-item) { color: var(--rj-ink); }
+#world-map-modal :is(.map-legend-sub, .map-progress-count, .map-group-ico, .map-legend-toggle) {
+  color: var(--rj-accent);
+}
+#world-map-modal :is(.map-group-name, .map-group-count, .map-progress-label, .map-empty, .map-foot) {
+  color: var(--rj-muted);
+}
+#world-map-modal .map-row { background: #1e221a; border-color: var(--rj-hairline); border-radius: 5px; }
+#world-map-modal .map-row:is(.selected, :hover) { background: #302d21; border-color: var(--rj-accent); }
+#world-map-modal .map-card::before { background: linear-gradient(90deg, transparent, var(--rj-accent), transparent); }
+:root .rs-ca-modal {
+  background: radial-gradient(ellipse at 24% 22%, #292f24, #131914 72%, #0e120e);
+}
+:root .rs-ca {
+  --ca-gold: var(--rs-ui-accent, #d8bd82);
+  --ca-muted: var(--rs-ui-muted, #b8ad94);
+  --ca-bg: var(--rs-ui-panel, rgba(17,20,17,.92));
+  color: var(--rs-ui-ink, #f2e7cd);
+}
+:root .rs-ca :is(.rs-ca-title, .rs-ca-region-name) {
+  font-family: var(--rs-ui-font, Georgia, serif);
+  text-shadow: none;
+}
+:root .rs-ca :is(.rs-ca-desc, .rs-ca-detail) { color: var(--rs-ui-ink, #f2e7cd); }
+:root .rs-ca :is(.rs-ca-detail dt, .rs-ca-foot, .rs-ca-place-row small) { color: var(--ca-muted); }
+:root .rs-ca .rs-ca-panel {
+  background: linear-gradient(145deg, #282c22, #191f17);
+  border-color: var(--rs-ui-line, #766443);
+  border-radius: var(--rs-ui-radius, 9px);
+  box-shadow: inset 0 1px #fff1;
+}
+:root .rs-ca .rs-ca-map { border-color: var(--rs-ui-line, #766443); }
+.rs-ca-modal .rs-ca .rs-ca-tool,
+:root .rs-ca :is(.rs-ca-region-btn, .rs-ca-place-row) {
+  background: #252a20 !important;
+  color: var(--rs-ui-ink, #f2e7cd) !important;
+  border-color: var(--rs-ui-line, #766443) !important;
+}
+:root .rs-ca :is(.rs-ca-region-btn, .rs-ca-place-row)[aria-pressed="true"] {
+  background: #373224 !important;
+  border-color: var(--ca-gold) !important;
+  color: var(--ca-gold) !important;
+}
+:root .rs-ca .rs-ca-entry:enabled {
+  background: linear-gradient(180deg, #dfc68f, #bda06b) !important;
+  color: #1a1b13 !important;
+  border-color: #d9bd84 !important;
+}
+/* No declarations affecting .rs-ca-pin/.rs-ca-place-pin: desktop and touch hit areas are unchanged. */
+
+/* Body-level achievements and the native short-screen scroll regions. */
+.rs-prog-toasts .rs-prog-toast {
+  background: var(--rs-ui-panel, rgba(17,20,17,.92));
+  border-color: var(--rs-ui-line, #766443);
+  border-left: 2px solid var(--tc, var(--rs-ui-accent, #d8bd82));
+  border-radius: var(--rs-ui-radius, 9px);
+  box-shadow: 0 6px 20px #0007;
+}
+.rs-prog-toasts .rpt-msg { color: var(--rs-ui-ink, #f2e7cd); }
+@media (orientation: landscape) and (max-height: 450px) {
+  #confirm-modal .confirm-card,
+  #wilderness-warning-modal .wildy-card {
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #confirm-modal .confirm-actions,
+  #wilderness-warning-modal .wildy-actions { flex-wrap: wrap; }
+  #hub-modal .hub-card-body :is(.quest-list, .quest-detail) { scrollbar-width: thin; }
+}
+
+/* The legacy loot columns and pinned actions only apply to short phones. */
+@media (min-width: 900px) and (min-height: 461px) {
+  #result-card {
+    display: grid;
+    width: min(100%, 1000px);
+    max-width: 1000px;
+    max-height: 92vh;
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) auto;
+    gap: 18px;
+    overflow: hidden;
+  }
+  #result-main, #result-loot { min-height: 0; overflow-y: auto; }
+  #result-card .result-actions { grid-column: 1 / -1; flex-direction: row; }
+  #result-loot { text-align: left; font-size: 13px; }
+  #result-loot .rl-group { border: 1px solid var(--rj-hairline); margin-bottom: 10px; padding: 10px; }
+  #result-loot .rl-group.lost { background: #2e1a14; border-color: #7a3e36; border-radius: 6px; }
+  #result-loot .rl-head { display: flex; justify-content: space-between; gap: 8px; font-weight: bold; margin-bottom: 6px; }
+  #result-loot .rl-row {
+    display: grid;
+    grid-template-columns: 9px minmax(0,1fr) auto minmax(64px,auto);
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px solid var(--rj-hairline);
+  }
+  #result-loot .rl-dot { height: 9px; border-radius: 50%; }
+  #result-loot .rl-val { text-align: right; }
+}

@@ -5,7 +5,7 @@
 // open without anyone bumping a version. update.html is a self-contained
 // escape hatch page and is served untouched.
 (function () {
-  const CACHE_VERSION = 'v33';
+  const CACHE_VERSION = 'v34';
   const CACHE_NAME = 'raidscape-' + CACHE_VERSION;
   const UPDATE_SRC = 'js/pwa-update.js';
 
@@ -534,6 +534,11 @@
     'assets/art/tiles/ground-dirt-path.png',
     'assets/art/tiles/ground-flagstone.png',
     'assets/art/tiles/ground-mossy-grass.png',
+    'css/raidscape-theme.css',
+    'css/premium-hud.css',
+    'css/premium-journal.css',
+    'css/premium-inventory.css',
+    'css/premium-home.css',
   ];
 
   function absolute(path) {

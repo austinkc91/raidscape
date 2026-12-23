@@ -1850,70 +1850,35 @@
     return placedN + 1;
   }
 
-  // OSRS-flavoured virtual thumb stick. Ghost state (idle) draws a faint ring
-  // at the stick origin; active state follows the thumb.
+  // Low-profile bronze compass and slate thumb disc; input geometry is unchanged.
   function drawStick(ctx, ox, oy, stick, R, ghost, isMove, knobOverride) {
     const rad = R || 54;
     ctx.save();
-    ctx.globalAlpha = ghost ? 0.5 : 1;
-    // stone disc backdrop
-    ctx.fillStyle = ghost ? 'rgba(24,16,9,0.22)' : 'rgba(24,16,9,0.38)';
-    ctx.beginPath(); ctx.arc(ox, oy, rad + 3, 0, TAU); ctx.fill();
-    // outer ring
-    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.42)' : 'rgba(255,214,128,0.95)';
-    ctx.lineWidth = ghost ? 2 : 3;
-    ctx.beginPath(); ctx.arc(ox, oy, rad, 0, TAU); ctx.stroke();
-    // inner rune ring
-    ctx.save();
-    ctx.setLineDash(DASH_STICK);
-    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.20)' : 'rgba(255,226,170,0.55)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(ox, oy, rad * 0.7, 0, TAU); ctx.stroke();
-    ctx.restore();
-    // cardinal tick marks
-    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.18)' : 'rgba(255,226,170,0.5)';
-    ctx.lineWidth = 1.6;
+    ctx.fillStyle = ghost ? 'rgba(19,22,15,.20)' : 'rgba(19,22,15,.42)';
+    ctx.strokeStyle = ghost ? 'rgba(221,193,142,.52)' : 'rgba(236,208,155,.78)';
+    ctx.lineWidth = ghost ? 1.2 : 1.65;
+    ctx.beginPath(); ctx.arc(ox, oy, rad, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ghost ? 'rgba(226,197,147,.42)' : 'rgba(236,208,155,.72)';
     for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 2;
-      ctx.beginPath();
-      ctx.moveTo(ox + Math.cos(a) * (rad - 8), oy + Math.sin(a) * (rad - 8));
-      ctx.lineTo(ox + Math.cos(a) * (rad - 2), oy + Math.sin(a) * (rad - 2));
-      ctx.stroke();
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(k * Math.PI / 2);
+      ctx.beginPath(); ctx.moveTo(rad - 3, 0); ctx.lineTo(rad, -2);
+      ctx.lineTo(rad + 3, 0); ctx.lineTo(rad, 2); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
     let kx = ox, ky = oy;
     if (!ghost && stick.mag > 0) {
       const m = Math.min(1, stick.mag / Math.max(1, stick.radius || rad));
-      kx = ox + (stick.dx / stick.mag) * rad * m;
-      ky = oy + (stick.dy / stick.mag) * rad * m;
+      kx += (stick.dx / stick.mag) * rad * m;
+      ky += (stick.dy / stick.mag) * rad * m;
     }
-    // thumb knob — warm amber for movement, ember red-gold for aim
-    const knobR = knobOverride || Math.max(14, rad * 0.38);
-    const g = ctx.createRadialGradient(kx - knobR * 0.3, ky - knobR * 0.3, 1, kx, ky, knobR);
-    if (isMove) {
-      g.addColorStop(0, ghost ? 'rgba(255,230,170,0.26)' : 'rgba(255,232,175,0.9)');
-      g.addColorStop(1, ghost ? 'rgba(190,140,60,0.12)' : 'rgba(168,112,42,0.85)');
-    } else {
-      g.addColorStop(0, ghost ? 'rgba(255,180,120,0.26)' : 'rgba(255,190,130,0.92)');
-      g.addColorStop(1, ghost ? 'rgba(190,80,40,0.12)' : 'rgba(170,70,30,0.88)');
-    }
+    const knobR = knobOverride || Math.max(14, rad * 0.43);
+    const g = ctx.createRadialGradient(kx - knobR * .3, ky - knobR * .3, 1, kx, ky, knobR);
+    g.addColorStop(0, ghost ? 'rgba(167,151,106,.25)' : (isMove ? 'rgba(167,151,106,.72)' : 'rgba(202,133,91,.78)'));
+    g.addColorStop(1, ghost ? 'rgba(10,13,10,.18)' : 'rgba(17,20,17,.89)');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(kx, ky, knobR, 0, TAU); ctx.fill();
-    ctx.strokeStyle = ghost ? 'rgba(236,214,168,0.38)' : '#ffd98a';
-    ctx.lineWidth = ghost ? 1.6 : 2.2;
-    ctx.beginPath(); ctx.arc(kx, ky, knobR, 0, TAU); ctx.stroke();
-    if (ghost) {
-      ctx.fillStyle = 'rgba(236,214,168,0.55)';
-      ctx.font = '700 ' + Math.max(8, Math.round(rad * 0.17)) + 'px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(isMove ? 'MOVE' : 'AIM', ox, oy + 1);
-    } else {
-      ctx.strokeStyle = 'rgba(255,214,128,0.55)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(kx, ky); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,236,190,0.85)';
-      ctx.beginPath(); ctx.arc(ox, oy, 2.4, 0, TAU); ctx.fill();
-    }
+    ctx.strokeStyle = ghost ? 'rgba(222,197,152,.39)' : 'rgba(236,208,155,.80)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.arc(kx, ky, knobR, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
