@@ -1762,6 +1762,10 @@
   const SECRET_VAULT_DEF = {
     id: 'verdant_secret_vault', name: 'Rootbound Secret Vault', short: 'Secret Vault',
     kind: 'cave', floors: 1, difficulty: 'mid', glow: '#b78cff', secretVault: true,
+    // 34adv #18: the optional risk lane's guardian. The native camp spawner
+    // (combat.js) builds `<id>_gallery` from this roster; wiping it unseals
+    // the branch cache at the lane's end. No boss, no extra spawn path.
+    galleryRoster: [{ type: 'goblin', count: 3 }, { type: 'raider', count: 2 }],
   };
 
   RS.Dungeons = {

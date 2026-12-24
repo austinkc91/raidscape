@@ -372,6 +372,9 @@
     lootSys.onHiddenExitDungeon = function (con) { useHiddenExit(con); };
     lootSys.onEnterSecretDungeon = function (con) { enterSecretDungeon(con); };
     lootSys.onExitSecretDungeon = exitSecretDungeon;
+    // 34adv #18: the risk lane's Rootbound Spring returns straight through the
+    // vault exchange — same native swap back to the parent floor's Root Door.
+    lootSys.onBranchShortcut = exitSecretDungeon;
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
     };
