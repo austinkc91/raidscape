@@ -56,6 +56,7 @@
   window.__game = api;
 
   function setScreen(name) {
+    if (name !== 'raid') RS.UI.closeHubService?.();
     state.screen = name;
     api.screen = name;
     if (RS.Discovery && RS.Discovery.isMapOpen() && name !== 'raid' && name !== 'base') RS.Discovery.closeMap();
@@ -173,6 +174,14 @@
     RS.Render.resetParticles();
     setScreen('title');
     RS.UI.updateTitleCareer();
+  }
+
+  // Resolve the current overworld at the event, including after region travel.
+  function questRegion(expectedState) {
+    if (state.screen !== 'raid' || state.insideDungeon || world !== overworld ||
+        world.isDungeon || world.region !== raid.region || !player.alive ||
+        raid.state !== expectedState || (expectedState === 'active' && raid.outcome)) return null;
+    return world.region?.id;
   }
 
   // Nearest walkable spot to (x, y) found by scanning outward in rings.
@@ -352,7 +361,8 @@
       const _personalKill = !enemy || !enemy._unassistedNpcKill;
       if (_personalKill && raid.contractTracker && raid.contractTracker.onEnemyDeath) raid.contractTracker.onEnemyDeath(enemy);
       if (raid && raid.onEnemyDeath) raid.onEnemyDeath(enemy, world, combat, lootSys, player);
-      if (_personalKill && RS.Quests && RS.Quests.onEnemyDeath) RS.Quests.onEnemyDeath(enemy);
+      if (_personalKill && RS.Quests && RS.Quests.onEnemyDeath) RS.Quests.onEnemyDeath(enemy,
+        enemy?.alive === false && enemy.regionId === world.region?.id && combat.enemies.includes(enemy) ? questRegion('active') : null);
       if (_personalKill && RS.Slayer && RS.Slayer.onEnemyDeath) RS.Slayer.onEnemyDeath(enemy);
       if(RS.ContinentCampaigns?.onDeath(raid,enemy,world,combat)){RS.ContinentCampaigns.syncHud(raid,world);RS.UI.showHint(RS.ContinentCampaigns.describe(raid),5);}
     };
@@ -416,7 +426,7 @@
       ? JSON.parse(JSON.stringify(RS.Save.getQuests()))
       : null;
     RS.UI.updateLayout(W, H, input.isTouchUI());
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
     const spawnBiome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
     state.biomeId = spawnBiome ? spawnBiome.id : null;
     state.lastBiomeAnnouncedId = state.biomeId;
@@ -848,7 +858,7 @@
       RS.Audio.discover();
     }
     RS.UI.resetCache();
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
     return true;
   }
 
@@ -924,7 +934,7 @@
       RS.UI.showHint(def.name + ' Floor ' + nextF + '/' + maxF + ' — tougher foes, richer chests. Extraction is only on Floor 1 or the bottom Hidden Exit.', 5);
     }
     RS.UI.resetCache();
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
     return true;
   }
 
@@ -1107,7 +1117,7 @@
     RS.Audio.dungeonExit();
     RS.UI.showHint('Left ' + def.name + ' — back outside', 4);
     RS.UI.resetCache();
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
     return true;
   }
 
@@ -1208,7 +1218,7 @@
     }
 
     if (outcome === 'extracted') {
-      if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.items);
+      if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.items, questRegion('extracted'));
       const bonusLines = summary.bonusLines;
       let bonusCoins = 0;
       const rewardMul = (departure && departure.rewardMul ? departure.rewardMul : 1) *
@@ -1467,13 +1477,33 @@
     camera.snap(x, y, yaw);
   }
 
+  function nearbyService() {
+    if (!world.continentProfile?.hubServices || lootSys.search || lootSys.near) return null;
+    return RS.AdventureDirector?.nearbyHubService?.(api);
+  }
+
+  function talkToService(service) {
+    const director = RS.AdventureDirector;
+    // Bind actions to this raid, even if the dialog outlives a transition.
+    const args = { world, player, raid, lootSys };
+    const result = director.interactHubService(service.id, args);
+    if (!result.ok) return RS.UI.showHint(result.msg, 4);
+    input.reset();
+    RS.UI.showHubService(result, function (entryId) {
+      return result.offer
+        ? director.acceptHubQuest(service.id, result.offer.questId, args)
+        : director.buyHubSupply(service.id, entryId, args);
+    }, () => input.reset());
+  }
+
   function updateRaid(dt) {
+    if (RS.UI.hubServiceOpen?.() && (!nearbyService() || state.screen !== 'raid')) RS.UI.closeHubService();
     if (RS.LootVis && RS.LootVis.update && raid && raid.state === 'active') RS.LootVis.update(dt, raid, player, combat, world);
     if (raid.state !== 'active') {
       finishRaid();
       return;
     }
-    const paused = RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked();
+    const paused = RS.UI.hubServiceOpen?.() || RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked();
     if (!paused) {
       // Hit-stop: freeze gameplay updates for a few frames while the render
       // loop keeps animating (zone beams, fog, HUD stay alive).
@@ -1657,6 +1687,8 @@
             RS.Skills.addXp('agility', delta * CFG.metersPerPx * RS.Skills.TUNING.agilityXpPerMeter);
           }
         }
+        const service = nearbyService();
+        if (service && input.consumeInteract()) talkToService(service);
         if (lootSys) lootSys.update(dt, input);
         if (RS.WorldLife && RS.WorldLife.update) {
           RS.WorldLife.update(dt, { world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
@@ -1734,7 +1766,7 @@
       finishRaid();
       return;
     }
-    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
   }
 
   // -------------------------------------------------------------- render
@@ -2093,7 +2125,10 @@
       if (state.screen === 'raid' && lootSys && player && player.alive) RS.LootUI.openBackpack(lootSys);
     };
     RS.UI.onInteract = function () {
-      if (state.screen === 'raid' && lootSys && player && player.alive) lootSys.tryInteract();
+      if (state.screen !== 'raid' || !lootSys || !player?.alive || RS.UI.hubServiceOpen()) return;
+      const service = nearbyService();
+      if (service) talkToService(service);
+      else lootSys.tryInteract();
     };
     RS.UI.onHeal = function () {
       if (state.screen === 'raid' && lootSys && player && player.alive) lootSys.tryHeal();

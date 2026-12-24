@@ -3170,7 +3170,7 @@
   }
 
   // ------------------------------------------------------------ per-frame HUD
-  function updateHud(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
+  function updateHud(raid, player, world, cam, viewW, viewH, time, combat, lootSys, service) {
     // Keep the Wilderness badge / Dungeon Floor pill in sync with the live world
     // (entering or leaving an instanced dungeon swaps the world mid-raid).
     if (RS.Wilderness && RS.Wilderness.updateHudBadge) RS.Wilderness.updateHudBadge();
@@ -3653,7 +3653,7 @@
     // --- Container interaction prompt and touch buttons ---
     if (lootSys) {
       const searching = lootSys.search;
-      const near = lootSys.near;
+      const near = lootSys.near || service;
       const showPrompt = !!(player.alive && !extractingNow && (searching || near));
       const locked = !!(near && near.locked && near.state === 'closed');
       const hasKey = locked && lootSys.hasKey();
@@ -3707,7 +3707,8 @@
               el.interactPrompt.classList.toggle('portal', isPortal);
             }
             let text;
-            if (isPortal) {
+            if (service) text = 'TALK TO ' + service.name.toUpperCase();
+            else if (isPortal) {
               if (near.portalKind === 'exit') text = 'LEAVE ' + (String(dungeonShort || 'THE DUNGEON').toUpperCase());
               else if (near.portalKind === 'stairs_down') text = 'DESCEND TO FLOOR ' + (near.targetFloor || 2);
               else if (near.portalKind === 'stairs_up') text = 'ASCEND TO FLOOR ' + (near.targetFloor || 1);
@@ -3753,6 +3754,7 @@
           el.interactBtn.classList.toggle('portal', !!(btnKey && isPortal));
           if (btnKey && el.interactLabel) {
             if (searching) el.interactLabel.textContent = 'CANCEL';
+            else if (service) el.interactLabel.textContent = 'TALK';
             else if (isPortal) {
               if (near.portalKind === 'exit') el.interactLabel.textContent = 'EXIT';
               else if (near.portalKind === 'stairs_down') el.interactLabel.textContent = 'DESCEND';
@@ -3801,7 +3803,59 @@
     drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys);
   }
 
+  let serviceDialog = null;
+
+  function showHubService(result, act, onClose) {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label', result.service);
+    dialog.style.cssText = 'margin:auto;width:min(420px,92vw);max-height:85vh;overflow:auto;padding:18px;background:#182420;color:#ffeac2;border:1px solid #b99a59;border-radius:10px;line-height:1.45';
+    function add(tag, text, action) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (action) {
+        node.className = 'btn btn-ghost';
+        node.style.cssText = 'width:100%;margin-top:8px;white-space:normal';
+        node.onclick = action;
+      }
+      dialog.appendChild(node);
+      return node;
+    }
+    add('h3', result.service);
+    if (result.offer) add('strong', result.offer.title);
+    const message = add('p', result.offer?.line || result.line || 'Pay with coins carried in your pack.');
+    message.setAttribute('role', 'status');
+    if (result.offer) {
+      const accept = add('button', 'Accept quest', () => {
+        const reply = act();
+        message.textContent = reply.ok ? 'Accepted — ' + result.offer.title : reply.msg;
+        if (reply.ok) accept.remove();
+      });
+    }
+    for (const entry of result.entries || []) {
+      if (!(entry.price > 0)) continue;
+      const label = (entry.qty || 1) + ' × ' + entry.def.name;
+      add('button', label + ' · ' + entry.price + ' coins', () => {
+        const reply = act(entry.id);
+        message.textContent = reply.ok ? 'Bought ' + label + ' · ' + reply.coinsLeft + ' coins left.' : reply.msg;
+        dialog.scrollTop = 0;
+      });
+    }
+    add('button', 'Leave', () => dialog.close());
+    dialog.onkeydown = e => e.stopPropagation();
+    dialog.onclose = () => {
+      if (serviceDialog === dialog) serviceDialog = null;
+      dialog.remove();
+      onClose();
+    };
+    document.body.appendChild(dialog);
+    serviceDialog = dialog;
+    dialog.showModal();
+  }
+
   RS.UI = {
+    showHubService,
+    hubServiceOpen: () => !!serviceDialog?.open,
+    closeHubService: () => serviceDialog?.close(),
     tidyInventory,
     init,
     resetCache,
