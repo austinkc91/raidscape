@@ -361,7 +361,19 @@
       finally { if (swap) lootSys.containers = cur; }
       c.supplyDrop = true;
       addStack(c.items, 'coins', 180 + Math.floor(state.rng() * 220) + drop.tier * 60);
-      if (drop.variant === 'wayfarer') {
+      // The legacy extra-potion/key budget draws from the SAME rng stream that
+      // feeds event placement and timing, so every supply drop must make the
+      // identical legacy draws in the identical order (including the conditional
+      // mana quantity draw). Variant crates simply discard these now-unused
+      // legacy extras in favour of their guarantees — never skip the draws.
+      const legacyExtras = [];
+      if (state.rng() < 0.8) legacyExtras.push({ id: 'mana_potion', n: 1 + Math.floor(state.rng() * 2) });
+      if (state.rng() < 0.6) legacyExtras.push({ id: 'prayer_potion', n: 1 });
+      if (state.rng() < 0.35) legacyExtras.push({ id: 'super_restore', n: 1 });
+      if (state.rng() < 0.3) legacyExtras.push({ id: 'key', n: 1 });
+      if (!drop.variant) {
+        for (let k = 0; k < legacyExtras.length; k++) addStack(c.items, legacyExtras[k].id, legacyExtras[k].n);
+      } else if (drop.variant === 'wayfarer') {
         // Mercy guarantee: one bandage and one mana potion, never duplicated
         // on top of the base table rolls.
         if (!hasItem(c.items, 'bandage')) addStack(c.items, 'bandage', 1);
@@ -371,11 +383,6 @@
         // one — only insert if the base rolls somehow lacked it.
         if (!hasItem(c.items, 'rune_storm')) addStack(c.items, 'rune_storm', 1);
         if (!hasItem(c.items, 'soul_gem')) addStack(c.items, 'soul_gem', 1);
-      } else {
-        if (state.rng() < 0.8) addStack(c.items, 'mana_potion', 1 + Math.floor(state.rng() * 2));
-        if (state.rng() < 0.6) addStack(c.items, 'prayer_potion', 1);
-        if (state.rng() < 0.35) addStack(c.items, 'super_restore', 1);
-        if (state.rng() < 0.3) addStack(c.items, 'key', 1);
       }
       drop.chest = c;
     }
@@ -482,10 +489,18 @@
     // spawned underground and is still active when the player returns.
     if (!indoor && state.incomingPending) {
       state.incomingPending = false;
-      let live = false;
-      for (let i = 0; i < state.drops.length; i++) if (!state.drops[i].done) { live = true; break; }
-      if (live) incomingCue(state.pendingCueDrop);
+      // Only announce the pending crate's own name while that exact drop is
+      // still live; a removed/finished crate must never be announced. If it
+      // is gone but another crate is live, fall back to the generic cue.
+      const pend = state.pendingCueDrop;
+      const pendLive = !!(pend && !pend.done && state.drops.indexOf(pend) !== -1);
       state.pendingCueDrop = null;
+      if (pendLive) incomingCue(pend);
+      else {
+        let live = false;
+        for (let i = 0; i < state.drops.length; i++) if (!state.drops[i].done) { live = true; break; }
+        if (live) incomingCue(null);
+      }
     }
 
     ensureGroup();
