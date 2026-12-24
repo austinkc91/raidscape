@@ -2222,6 +2222,24 @@
     return h;
   }
 
+  // Lantern Oath fork (display-only): find the twin quest of the same
+  // `fork` group. `sworn` is the sibling the player already committed to
+  // (in_progress/ready/complete); `twin` is the other keeper regardless of
+  // status, used to explain the choice before acceptance. Pure reads — the
+  // actual mutual exclusion is enforced atomically by Quests.start.
+  function forkTwin(q) {
+    if (!q || !q.fork || !RS.Quests) return null;
+    const list = RS.Quests.list;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id !== q.id && list[i].fork === q.fork) return list[i];
+    }
+    return null;
+  }
+  function forkSiblingSworn(q) {
+    const twin = forkTwin(q);
+    return (twin && RS.Quests && RS.Quests.status(twin.id) !== 'not_started') ? twin : null;
+  }
+
   function renderQuestJournalView() {
     const Q = RS.Quests;
     if (!Q) return '';
@@ -2237,7 +2255,8 @@
     for (let i = 0; i < list.length; i++) {
       const q = list[i];
       const st = Q.status(q.id);
-      const rowLocked = !!(q.requiresQuest && Q.status(q.requiresQuest) !== 'complete');
+      const sibSworn = forkSiblingSworn(q);
+      const rowLocked = !!(q.requiresQuest && Q.status(q.requiresQuest) !== 'complete') || !!sibSworn;
       const cls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
       const tag = rowLocked ? 'LOCKED' : (st === 'complete' ? 'DONE' : (st === 'ready' ? 'TURN IN' : (st === 'in_progress' ? 'ACTIVE' : 'NEW')));
       left += '<button class="quest-row ' + cls + (q.id === sel.id ? ' selected' : '') + '" type="button" data-hub-act="select-quest" data-quest="' + q.id + '">' +
@@ -2252,6 +2271,8 @@
     // Veilbound chapters show their actual locked predecessor in the journal
     // instead of an Accept button until that chapter is truly complete.
     const selLocked = !!(sel.requiresQuest && Q.status(sel.requiresQuest) !== 'complete');
+    const selSibling = forkSiblingSworn(sel);
+    const selTwin = forkTwin(sel);
     const prereqDef = sel.requiresQuest ? Q.get(sel.requiresQuest) : null;
     const prereqTitle = prereqDef ? prereqDef.title : (sel.requiresQuest || '');
     const dlgText = st === 'complete' ? sel.dialogue.complete : (st === 'not_started' ? sel.dialogue.intro : sel.dialogue.inProgress);
@@ -2292,7 +2313,14 @@
     }
 
     let actBtn = '';
-    if (st === 'not_started' && selLocked) {
+    if (st === 'not_started' && sel.fork && !selSibling && !selLocked) {
+      // Explain the oath before acceptance: one vow, two keepers, and the
+      // first acceptance is durable — the twin keeper closes forever.
+      actBtn = '<span class="hub-muted-note">The Lantern Oath is one vow with two keepers: accepting binds you to ' + escHub(sel.giverName) + (selTwin ? ' and closes “' + escHub(selTwin.title) + '” forever.' : '.') + '</span>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-hub-act="start-quest" data-quest="' + sel.id + '">Accept Quest</button>';
+    } else if (st === 'not_started' && selSibling) {
+      actBtn = '<span class="hub-muted-note">Locked — the Lantern Oath is already sworn to ' + escHub(selSibling.giverName) + ' (“' + escHub(selSibling.title) + '”). One vow, one keeper; this path is closed.</span>';
+    } else if (st === 'not_started' && selLocked) {
       actBtn = '<span class="hub-muted-note">Locked — complete “' + escHub(prereqTitle) + '” before accepting this chapter.</span>';
     } else if (st === 'not_started') {
       actBtn = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="start-quest" data-quest="' + sel.id + '">Accept Quest</button>';
