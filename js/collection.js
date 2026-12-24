@@ -460,6 +460,15 @@
     'clue_easy', 'clue_medium',
   ];
 
+  // Dawn Expedition Kit — one clearly itemized market bundle: 2 bandage,
+  // 2 mana_potion, 5 rune_fire. Priced at the exact sum of the native
+  // getMarketQuote buy prices at accept time; no discount, no new gear.
+  const EXPEDITION_KIT = [
+    ['bandage', 2],
+    ['mana_potion', 2],
+    ['rune_fire', 5],
+  ];
+
   function ensureMarketPrice(mk, itemId) {
     if (!mk.prices[itemId]) {
       // Deterministic-ish initial offset so prices look alive immediately
@@ -664,6 +673,58 @@
         // Diary evaluation is a bonus; never fail a completed trade on it.
       }
       return { ok: true, msg: 'Bought ' + n + '× ' + q.def.name + ' for ' + fmtGp(totalCost), cost: totalCost };
+    });
+  }
+
+  // Dawn Expedition Kit checkout: one atomic native trade built on the same
+  // geRunTransaction exact-rollback machinery as a single-item buy. Quotes are
+  // recalculated live inside the transaction (accept-time pricing); the debit
+  // is the exact summed buy cost, every credit is verified to land, the trade
+  // counter increments once, and the single durable write happens at commit.
+  // No auto-equip, no extra diary rewards beyond the standard trade claim.
+  function buyExpeditionKit() {
+    if (!RS.Save) return { ok: false, msg: 'Item unavailable' };
+    return geRunTransaction(function (keep) {
+      // Accept-time pricing: exact sum of live buy quotes, no discount.
+      const quotes = [];
+      let totalCost = 0;
+      for (let i = 0; i < EXPEDITION_KIT.length; i++) {
+        const id = EXPEDITION_KIT[i][0], n = EXPEDITION_KIT[i][1];
+        const q = getMarketQuote(id);
+        if (!q) return { ok: false, msg: 'Expedition supplies unavailable' };
+        quotes.push(q);
+        totalCost += q.buyPrice * n;
+      }
+      const coins = RS.Save.stashCount('coins');
+      if (coins < totalCost) return { ok: false, msg: 'Need ' + fmtGp(totalCost) + ' (have ' + fmtGp(coins) + ')' };
+      const sd = geTradeData();
+      const stash = sd.stash;
+      const refs = stash.slice();
+      const counts = refs.map(function (e) { return e.count; });
+      // Register exact-rollback state before any mutation; the wrapper aborts
+      // (profile + stash identity) on any failed step or refused commit.
+      keep(stash, refs, counts);
+      const mk = RS.Save.getMarket();
+      const before = EXPEDITION_KIT.map(function (row) { return RS.Save.stashCount(row[0]); });
+      // Debit the exact coin balance once; credit goods only after it lands.
+      if (!RS.Save.removeFromStash('coins', totalCost)) return { ok: false, msg: 'Coin payment failed' };
+      const rows = EXPEDITION_KIT.map(function (row) { return { id: row[0], count: row[1] }; });
+      RS.Save.addToStash(rows, true);
+      // addToStash is void by design — verify every credit really landed;
+      // one missing credit aborts the whole bundle instead of partial success.
+      for (let i = 0; i < rows.length; i++) {
+        if (RS.Save.stashCount(rows[i].id) !== before[i] + rows[i].count) {
+          return { ok: false, msg: 'Bank credit failed — trade reversed' };
+        }
+      }
+      mk.trades = (mk.trades || 0) + 1;
+      try {
+        // Claims save nothing of their own; the toast is deferred to commit.
+        evaluateDiaries(true, true);
+      } catch (eDiary) {
+        // Diary evaluation is a bonus; never fail a completed trade on it.
+      }
+      return { ok: true, msg: 'Bought Dawn Expedition Kit for ' + fmtGp(totalCost), cost: totalCost };
     });
   }
 
@@ -1551,6 +1612,7 @@
     marketCat: 'all',
     marketSearch: '',
     marketMsg: '',
+    marketKitConfirm: false, // explicit two-step confirmation for the kit card
   };
 
   // ---------------------------------------------------------------------
@@ -1944,6 +2006,39 @@
       }
       if (!shown) rowsHtml = '<div class="ge-empty">No matching items in Bank to sell.</div>';
     } else {
+      // Dawn Expedition Kit card — one clearly itemized bundle at the exact
+      // sum of live buy quotes (recalculated again at accept time in the API).
+      const kitQuotes = [];
+      let kitTotal = 0;
+      let kitOk = true;
+      for (let ki = 0; ki < EXPEDITION_KIT.length; ki++) {
+        const kq = getMarketQuote(EXPEDITION_KIT[ki][0]);
+        if (!kq) { kitOk = false; break; }
+        kitQuotes.push([kq, EXPEDITION_KIT[ki][1]]);
+        kitTotal += kq.buyPrice * EXPEDITION_KIT[ki][1];
+      }
+      if (kitOk) {
+        const kitCan = coins >= kitTotal;
+        const kitIco = (RS.Icons && RS.Icons.svg) ? RS.Icons.svg('crate') : '';
+        const kitLines = kitQuotes.map(function (pair) {
+          const kq = pair[0], kn = pair[1];
+          return kn + '× ' + kq.def.name + ' (' + fmtGp(kq.buyPrice * kn) + ')';
+        }).join(' · ');
+        rowsHtml += '<div class="ge-row ge-kit-row">' +
+          '<div class="ge-ico">' + kitIco + '</div>' +
+          '<div class="ge-info">' +
+            '<div class="ge-name">Dawn Expedition Kit</div>' +
+            '<div class="ge-sub">' + kitLines + '</div>' +
+            '<div class="ge-price">' + fmtGp(kitTotal) + ' total</div>' +
+          '</div>' +
+          '<div class="ge-acts">' +
+            (uiState.marketKitConfirm
+              ? '<button type="button" class="mini-btn ge-btn buy" data-ge-kit="confirm"' + (kitCan ? '' : ' disabled') + '>CONFIRM — ' + fmtGp(kitTotal) + '</button>' +
+                '<button type="button" class="mini-btn" data-ge-kit="cancel">CANCEL</button>'
+              : '<button type="button" class="mini-btn ge-btn buy" data-ge-kit="buy"' + (kitCan ? '' : ' disabled') + '>BUY KIT — ' + fmtGp(kitTotal) + '</button>') +
+          '</div>' +
+        '</div>';
+      }
       let shown = 0;
       for (let i = 0; i < MARKET_CATALOG.length; i++) {
         const id = MARKET_CATALOG[i];
@@ -2015,6 +2110,7 @@
       if (mBtn) {
         uiState.marketMode = mBtn.getAttribute('data-ge-mode');
         uiState.marketMsg = '';
+        uiState.marketKitConfirm = false;
         renderMarketPanel(rootEl, onRefresh);
         return;
       }
@@ -2047,6 +2143,29 @@
         if (onRefresh) onRefresh();
         return;
       }
+      const kBtn = e.target.closest('[data-ge-kit]');
+      if (kBtn && !kBtn.disabled) {
+        const act = kBtn.getAttribute('data-ge-kit');
+        if (act === 'cancel') {
+          uiState.marketKitConfirm = false;
+          renderMarketPanel(rootEl, onRefresh);
+          return;
+        }
+        if (act === 'buy') {
+          // Explicit confirmation first; the API recalculates live quotes at accept.
+          uiState.marketKitConfirm = true;
+          renderMarketPanel(rootEl, onRefresh);
+          return;
+        }
+        if (act === 'confirm') {
+          uiState.marketKitConfirm = false;
+          const res = buyExpeditionKit();
+          uiState.marketMsg = res.msg;
+          renderMarketPanel(rootEl, onRefresh);
+          if (onRefresh) onRefresh();
+          return;
+        }
+      }
     };
   }
 
@@ -2066,6 +2185,8 @@
     tickMarket,
     getMarketQuote,
     buyItem,
+    buyExpeditionKit,
+    EXPEDITION_KIT,
     sellItem,
     activateClue,
     openCasket,
