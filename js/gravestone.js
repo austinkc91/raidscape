@@ -554,6 +554,77 @@
     return g;
   }
 
+  // -------------------------------------------------- Legacy extent migration
+  // Pre-expansion regions generate at the default 24000x16000 extent. A
+  // continent-profile region that opts into the physical 48000x32000 extent
+  // doubles every raw coordinate. A legacy grave saved before that expansion
+  // (no extentW/extentH marker) is migrated exactly once — the first time it
+  // is opened inside the expanded world: scaled to the normalized 2x space,
+  // nudged to the nearest actually-clear spot when the scaled point is
+  // blocked, and stamped with the durable physical extent. Gear, timer and
+  // looted count carry over untouched. If storage is full the durable grave
+  // rolls back to the exact legacy object, so a retry or reload re-migrates
+  // cleanly — never a duplicate grave and never a double scale.
+  var LEGACY_EXTENT_W = 24000;
+  var LEGACY_EXTENT_H = 16000;
+
+  function legacyExtentScale(world) {
+    if (!world || !isFinite(world.w) || !isFinite(world.h)) return null;
+    if (world.w <= LEGACY_EXTENT_W && world.h <= LEGACY_EXTENT_H) return null;
+    return { sx: world.w / LEGACY_EXTENT_W, sy: world.h / LEGACY_EXTENT_H };
+  }
+
+  // Deterministic nearest-clear search around (x, y); falls back to the exact
+  // scaled point when nothing nearby is walkable.
+  function nearestClearSpot(world, x, y) {
+    if (!world.isBlocked || !world.isBlocked(x, y, 45)) return { x: x, y: y };
+    for (var ring = 1; ring <= 40; ring++) {
+      var rad = ring * 48;
+      var steps = Math.min(64, 8 + ring * 6);
+      for (var i = 0; i < steps; i++) {
+        var a = (i / steps) * Math.PI * 2;
+        var cx = Math.round(x + Math.cos(a) * rad);
+        var cy = Math.round(y + Math.sin(a) * rad);
+        if (!world.isBlocked(cx, cy, 45)) return { x: cx, y: cy };
+      }
+    }
+    return { x: x, y: y };
+  }
+
+  function migrateLegacyGraveExtent(grave, world, regionId) {
+    if (!grave || !world || !RS.Save || !RS.Save.setGravestone) return null;
+    if (grave.regionId !== regionId) return null;
+    if (typeof grave.extentW === 'number' && isFinite(grave.extentW) &&
+        typeof grave.extentH === 'number' && isFinite(grave.extentH)) return null;
+    var sc = legacyExtentScale(world);
+    if (!sc) return null;
+    var nx = U.clamp(Math.round(grave.x * sc.sx), 100, world.w - 100);
+    var ny = U.clamp(Math.round(grave.y * sc.sy), 100, world.h - 100);
+    var spot = nearestClearSpot(world, nx, ny);
+    var migrated = {
+      x: spot.x,
+      y: spot.y,
+      regionId: grave.regionId,
+      regionName: grave.regionName,
+      zoneName: grave.zoneName,
+      items: (grave.items || []).map(function (s) { return { id: s.id, count: s.count }; }),
+      value: grave.value,
+      createdAt: grave.createdAt,
+      expiresAt: grave.expiresAt,
+      lootedCount: grave.lootedCount,
+      extentW: world.w,
+      extentH: world.h,
+    };
+    var prev = grave;
+    // setGravestone persists internally and never throws; save() reports the
+    // real write result so a full-storage rollback stays possible.
+    RS.Save.setGravestone(migrated);
+    var ok = true;
+    try { ok = RS.Save.save ? RS.Save.save() !== false : true; } catch (e) { ok = false; }
+    if (!ok) RS.Save.setGravestone(prev); // durable state rolled back; this raid still opens the migrated chest
+    return migrated;
+  }
+
   function calcStacksValue(items) {
     let v = 0;
     if (!Array.isArray(items) || !RS.ITEMS) return 0;
@@ -648,6 +719,10 @@
         createdAt: now,
         expiresAt: now + GRAVE_DURATION_MS,
         lootedCount: 0,
+        // Durable physical extent of the world this grave was born in, so a
+        // later load never mistakes a native expanded grave for a legacy one.
+        extentW: world.w,
+        extentH: world.h,
       };
       if (RS.Save && RS.Save.setGravestone) RS.Save.setGravestone(grave);
       summary.gravestone = {
@@ -793,9 +868,16 @@
       return;
     }
 
-    if (rt.world && !rt.world.isDungeon && grave.regionId === rt.regionId && rt.lootSys) {
-      const gx = U.clamp(grave.x, 100, (rt.world.w || 3200) - 100);
-      const gy = U.clamp(grave.y, 100, (rt.world.h || 2432) - 100);
+    // One-time legacy 24k -> normalized 2x extent migration for this world.
+    // On a storage rollback the migrated object is still used for this raid's
+    // runtime chest so gear is never misplaced; durable state stays legacy.
+    let runtimeGrave = grave;
+    const migrated = migrateLegacyGraveExtent(grave, rt.world, rt.regionId);
+    if (migrated) runtimeGrave = migrated;
+
+    if (rt.world && !rt.world.isDungeon && runtimeGrave.regionId === rt.regionId && rt.lootSys) {
+      const gx = U.clamp(runtimeGrave.x, 100, (rt.world.w || 3200) - 100);
+      const gy = U.clamp(runtimeGrave.y, 100, (rt.world.h || 2432) - 100);
       const c = {
         type: 'bag',
         isGravestone: true,
@@ -807,10 +889,10 @@
         h: 48,
         r: 26,
         solid: false,
-        seed: (grave.createdAt || 1) >>> 0,
+        seed: (runtimeGrave.createdAt || 1) >>> 0,
         tier: 4,
         state: 'opened',
-        items: grave.items.map(function (s) { return { id: s.id, count: s.count }; }),
+        items: runtimeGrave.items.map(function (s) { return { id: s.id, count: s.count }; }),
         searchTime: 0,
         searchT: 0,
         popT: 0,
@@ -818,10 +900,10 @@
       };
       rt.lootSys.containers.push(c);
       rt.container = c;
-      spawnGraveRaiders(grave);
-      showBanner('GRAVESTONE ACTIVE (' + fmtTimer(grave.expiresAt - Date.now()) + ') — RACE TO RECLAIM YOUR GEAR!', 'good');
+      spawnGraveRaiders(runtimeGrave);
+      showBanner('GRAVESTONE ACTIVE (' + fmtTimer(runtimeGrave.expiresAt - Date.now()) + ') — RACE TO RECLAIM YOUR GEAR!', 'good');
     }
-    updateHud(grave);
+    updateHud(runtimeGrave);
   }
 
   function stopRaid() {
