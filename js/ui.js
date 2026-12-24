@@ -1586,28 +1586,115 @@
       lootRows(list, mode) + '</div>';
   }
 
-  // 32story — raid diary debrief. Pure, read-only diff of two genuine
+  // 32story — raid diary debrief. Read-only diff of two genuine
   // Save.getQuests() snapshots (immutable raid-spawn copy vs the final
-  // durable Save), stamped with the actual raid outcome. Only positive
-  // durable step deltas are reported; unchanged steps stay silent (no
-  // clutter), and nothing here mutates the Save or grants rewards.
+  // Save), stamped with the actual raid outcome. Only genuine STORY
+  // (Veilbound / Borrowed Dawn) quests with quest-defined steps are
+  // debriefed — ordinary legacy objectives/discoveries never appear here.
+  // Every row is confirmed against the genuinely persisted storage state
+  // after the final result, so quota-refused progress is never claimed as
+  // KEPT. Unchanged steps stay silent (no clutter); nothing here mutates
+  // the Save or grants rewards.
+  const STORY_QUEST_PREFIX = 'borrowed_dawn_';
+  const STORY_SAVE_KEY = 'raidscape.save'; // mirrors save.js KEY, read-only
+
+  function storyQuestDef(qid) {
+    // Only real, defined story quests qualify. Unknown ids (not in the
+    // quest registry) and ordinary legacy quests are excluded.
+    if (RS.Quests && typeof RS.Quests.get === 'function') {
+      let def = null;
+      try { def = RS.Quests.get(qid) || null; } catch (e) { def = null; }
+      if (def && String(def.id || '').indexOf(STORY_QUEST_PREFIX) === 0) return def;
+    }
+    return null;
+  }
+
+  function storyStepDefined(def, sid) {
+    const steps = (def && Array.isArray(def.steps)) ? def.steps : [];
+    for (let i = 0; i < steps.length; i++) {
+      if (steps[i] && steps[i].id === sid) return true;
+    }
+    return false;
+  }
+
+  // Read-only persisted quest snapshot taken after the final result.
+  // Preferred path: a plain localStorage read (real browser — no Save.load,
+  // no writes). If no direct storage handle exists in this runtime (e.g.
+  // embedded test realms), fall back to the Save module's own reader and
+  // restore the live profile byte-for-byte immediately, so the net effect
+  // on live state is exactly zero: no rollback, no lost unsaved progress,
+  // no storage writes. Returns null only when persistence is unreachable
+  // altogether (then the caller keeps the historical snapshot behavior).
+  function persistedQuestsSnapshot() {
+    let raw = null;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage &&
+          typeof window.localStorage.getItem === 'function') {
+        raw = window.localStorage.getItem(STORY_SAVE_KEY);
+      }
+    } catch (e) { raw = null; }
+    if (raw !== null) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.quests && typeof parsed.quests === 'object') return parsed.quests;
+        return {};
+      } catch (e) { /* unreadable store — try the Save-module reader below */ }
+    }
+    const save = (RS && RS.Save && typeof RS.Save.data !== 'undefined' &&
+      typeof RS.Save.load === 'function') ? RS.Save : null;
+    if (!save) return null;
+    let liveJson = null;
+    try { liveJson = JSON.stringify(save.data); } catch (e) { return null; }
+    let persisted = null;
+    try {
+      save.load();
+      const q = save.data && save.data.quests;
+      persisted = (q && typeof q === 'object') ? JSON.parse(JSON.stringify(q)) : {};
+    } catch (e) { return null; }
+    try {
+      // Restore the exact live profile over the freshly loaded one, in
+      // place, so every reference held by the running game stays valid.
+      const fresh = save.data;
+      const live = JSON.parse(liveJson);
+      for (const k of Object.keys(fresh)) delete fresh[k];
+      for (const k of Object.keys(live)) fresh[k] = live[k];
+    } catch (e) { /* live profile is plain JSON; restoration cannot fail here */ }
+    return persisted;
+  }
+
   function storyRaidNotes(before, after, outcome) {
     const rows = [];
     if (!after || typeof after !== 'object') return rows;
     const stamp = (typeof outcome === 'string' && outcome) ? outcome : 'missing';
     const bQuests = (before && typeof before === 'object') ? before : {};
+    // null = persistence unreachable → fall back to snapshot diffs only.
+    const persisted = persistedQuestsSnapshot();
     for (const qid in after) {
       const aSt = after[qid];
       if (!aSt || typeof aSt !== 'object') continue;
+      const def = storyQuestDef(qid);
+      if (!def) continue; // ordinary/unknown quests are never story debrief
       const aSteps = (aSt.steps && typeof aSt.steps === 'object') ? aSt.steps : {};
       const bSt = bQuests[qid];
       const bSteps = (bSt && bSt.steps && typeof bSt.steps === 'object') ? bSt.steps : {};
+      const pQuest = (persisted && persisted[qid] && typeof persisted[qid] === 'object') ? persisted[qid] : null;
+      const pSteps = (pQuest && pQuest.steps && typeof pQuest.steps === 'object') ? pQuest.steps : null;
       for (const sid in aSteps) {
+        if (!storyStepDefined(def, sid)) continue; // defined story steps only
         const aN = Number(aSteps[sid]);
         const bN = (bSt && sid in bSteps) ? Number(bSteps[sid]) : 0;
         const a = Number.isFinite(aN) ? aN : 0;
         const b = Number.isFinite(bN) ? bN : 0;
-        if (a - b > 0) rows.push({ questId: qid, stepId: sid, delta: a - b, outcome: stamp });
+        if (a - b <= 0) continue;
+        let delta = a - b;
+        if (persisted) {
+          // Durable confirmation: claim only what storage actually holds.
+          const pRaw = (pSteps && sid in pSteps) ? pSteps[sid] : 0;
+          const p = Number.isFinite(Number(pRaw)) ? Number(pRaw) : 0;
+          delta = p - b;
+          if (delta <= 0) continue; // refused/lost write — never claim it
+        }
+        rows.push({ questId: qid, stepId: sid, delta: delta, outcome: stamp });
       }
     }
     return rows;
