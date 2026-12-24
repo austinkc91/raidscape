@@ -701,15 +701,22 @@
         enemy._hushT -= dt;
         if (enemy._hushT <= 0) {
           enemy._hushT = -1;
+          // Stale-rune guard: if the actual combat clock moved past the 1.2s
+          // dodge window (plus one tick of slack) or ran backwards while the
+          // rune was armed, cancel silently — no shockwave, no drain. The
+          // next warning still lands >=8s out via _hushWarnCd.
+          const nowT = (combat && typeof combat.time === 'number') ? combat.time : null;
+          const stale = enemy._hushArmT != null && nowT != null &&
+            (nowT < enemy._hushArmT || nowT - enemy._hushArmT > 1.2 + 0.5);
           const sameWorld = !world || !enemy.world || enemy.world === world;
           const sheltered = !!(world && world.campfireAt && world.campfireAt(p.x, p.y, 24));
           const sight = (world && RS.CombatUtil && RS.CombatUtil.losClear)
             ? RS.CombatUtil.losClear(world, enemy.x, enemy.y, p.x, p.y)
             : true;
-          if (RS.Render && RS.Render.spawnShockwave) {
+          if (!stale && RS.Render && RS.Render.spawnShockwave) {
             RS.Render.spawnShockwave(enemy.x, enemy.y, 130);
           }
-          if (sameWorld && p.alive && dist <= 130 && !sheltered && sight) {
+          if (!stale && sameWorld && p.alive && dist <= 130 && !sheltered && sight) {
             const drain = Math.min(6, Math.max(0, p.mana || 0));
             if (drain > 0) {
               p.mana = Math.max(0, (p.mana || 0) - drain);
@@ -725,6 +732,10 @@
         if (enemy._hushWarnCd <= 0) {
           enemy._hushWarnCd = 8 + Math.random() * 2; // next warning >= 8s away
           enemy._hushT = 1.2; // dodge window before the rune fires
+          // Anchor the rune to the real combat clock so a countdown left
+          // pending across a session switch (e.g. a dungeon visit, where the
+          // clock keeps advancing while this enemy gets no ticks) is stale.
+          enemy._hushArmT = (combat && typeof combat.time === 'number') ? combat.time : null;
           if (RS.Render) {
             RS.Render.spawnFloat('HUSHBOUND RUNE — MOVE AWAY', p.x, p.y - 44, '#b48cff', 12);
           }
