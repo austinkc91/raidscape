@@ -985,6 +985,14 @@
       const inv = lootSys && lootSys.inv;
       const n = this.itemCount(inv);
       this.count = Math.min(n, this.goal);
+      // Live region authority: extraction pays against the region the raid
+      // is actually in now (main.travelRegion swaps world/raid.region without
+      // re-creating this tracker), so follow the active world's region. A
+      // DungeonWorld carries its parent overworld region, so entering a
+      // dungeon preserves the last correct exterior region and exiting
+      // restores it. Payout policy itself is unchanged (Contracts.meets).
+      const liveRegion = world && world.region && world.region.id;
+      if (liveRegion) this.regionId = liveRegion;
       this.done = this.regionOk() && this.count >= this.goal;
       this.detail = this.regionOk() ? 'Carry them out in your pack' : 'Runs in ' + this.contractRegionName();
     } else if (kind === 'harvest') {
