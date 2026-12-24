@@ -1,10 +1,12 @@
-// Staged physical layout authoring: Storm linked clone (48,000 x 32,000).
-// Pure authoring module. It derives the physical layout from the compiled
-// native storm profile with exact doubled local anchors and never registers,
-// unlocks or mutates anything live: the shipped 24,000 x 16,000 world, place
-// ids, zone radii, dungeon floors, boss identity, camp rosters, loot tables,
-// region multipliers and the 600s raid timer all stay untouched. Live gate
-// creation and graph activation are a separate audited integration step.
+// Storm linked physical layout (48,000 x 32,000), activated atomically.
+// Pure authoring module: it derives the physical layout from the immutable
+// native storm compile (runtime snapshot) with exact doubled local anchors.
+// The shipped 24,000 x 16,000 logical atlas world, place ids, zone radii,
+// dungeon floors, boss identity, camp rosters, loot tables, region
+// multipliers and the 600s raid timer all stay untouched. The factory itself
+// never registers or unlocks; publication happens exactly once through
+// RS.ContinentRuntime.activatePhysical below (idempotent, validate-first).
+// Graph gate anchors live in continent_travel_graph.js PHYSICAL_GATES.
 (function(){
   'use strict';
   const RS = window.RS = window.RS || {};
@@ -69,11 +71,19 @@
   const trail2 = t => (t || []).map(pt => [pt[0] * 2, pt[1] * 2]);
 
   function buildStorm() {
-    const native = RS.ContinentRuntime && RS.ContinentRuntime.getProfile('storm');
-    const nativeRegion = RS.Regions.get('storm');
+    // Immutable native source: the runtime snapshot stays on the pristine
+    // 24k compiled profile/region even after physical activation, so repeated
+    // builds can never double-scale an already physical live profile.
+    const source = RS.ContinentRuntime && RS.ContinentRuntime.nativeSource
+      ? RS.ContinentRuntime.nativeSource('storm') : null;
+    const native = source && source.profile;
+    const nativeRegion = source && source.region;
     if (!native || !nativeRegion) throw new Error('Physical storm layout needs the compiled native storm profile.');
 
     const places = native.places.map(anchor2);
+    // Physical local coords equal the physical anchor exactly (place objects
+    // carry localX/localY at 48k scale, matching the verdant pilot contract).
+    for (const c of places) { c.localX = c.x; c.localY = c.y; }
     const town = anchor2(native.town);
     const spawn = anchor2(native.spawn);
     const resource = anchor2(native.resource);
@@ -96,7 +106,10 @@
     const profile = {
       ...native,
       places, town, spawn, resource, zones, paths, camps, dangerZones, landmarks, dungeons, bossLairs,
-      biome: detach(native.biome),
+      biome: Object.assign(detach(native.biome), {
+        poly: [[0, 0], [W, 0], [W, H], [0, H]],
+        label: [town.x, town.y]
+      }),
       localBounds: [W, H],
       authoredRouteIds: (native.authoredRouteIds || []).slice(),
       authoredRouteCount: native.authoredRouteCount,
@@ -117,13 +130,17 @@
     region.continentProfile = profile;
     region.physicalBounds = { w: W, h: H };
     region.spawn = anchor2(nativeRegion.spawn || native.spawn);
+    region.spawn.localX = region.spawn.x;
+    region.spawn.localY = region.spawn.y;
     region.zones = zones;
     region.bossLairs = bossLairs;
     region.paths = paths;
+    region.mobCamps = camps;
 
     return { region, profile, gates: gates.map(g => ({ ...g })), districts: districts.map(d => ({ ...d })) };
   }
 
   RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
   RS.PhysicalRegionLayouts.storm = buildStorm;
+  RS.ContinentRuntime?.activatePhysical?.('storm');
 })();

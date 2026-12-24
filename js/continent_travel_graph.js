@@ -11,8 +11,15 @@
  // Attempt 2 — Verdant Marches physical pilot: the native world is
  // 48000x32000 (region.physicalBounds), so this region's five authored gate
  // anchors are fixed at physical scale instead of the 24k atlas projection.
- // Counterpart regions keep their exact previous atlas-side landings.
- const PHYSICAL_GATES={verdant:{'route-2':[17172,400],'route-4':[40196,400],'route-11':[47600,25500],'route-12':[15784,31600],'route-13':[31128,31600]}};
+ // Attempt 31 — Stormfang Coast / Frostveil Crown physical activation: the
+ // six reviewed boundary sides of the two newly physical regions are fixed at
+ // their exact authored physical anchors. Counterpart regions (Verdant and
+ // every legacy atlas side) keep their exact previous atlas-side landings.
+ const PHYSICAL_GATES={
+   verdant:{'route-2':[17172,400],'route-4':[40196,400],'route-11':[47600,25500],'route-12':[15784,31600],'route-13':[31128,31600]},
+   storm:{'route-1':[47600,15498],'route-2':[29784,31600]},
+   frost:{'route-1':[400,17688],'route-3':[47600,18116],'route-4':[6558,31600],'route-5':[30638,31600]}
+ };
  function position(r,edge){
    const [w,h]=r.localBounds,margin=200;
    // Orient the existing authored polyline from this region's center.
@@ -35,6 +42,8 @@
  function travelLinks(id){
    const atlas=atlasId(id),r=D()?.getRegion(atlas);
    if(!r||r.id!==atlas)return [];
+   const phys=atlas==='verdant'||RS.ContinentRuntime?.physicalPairActive?.()
+     ? PHYSICAL_GATES[atlas] : null;
    const links=[];
    for(const edge of D().connectionsFor(atlas)){
      if(!Array.isArray(edge.regionIds)||edge.regionIds.length!==2||!edge.regionIds.includes(atlas))continue;
@@ -44,7 +53,6 @@
      if(edge.id==='route-11'){
        if(atlas==='haven')at={x:429,y:3939};
      }
-     const phys=PHYSICAL_GATES[atlas];
      if(phys&&phys[edge.id])at={x:phys[edge.id][0],y:phys[edge.id][1]};
      if(!at)continue;
      links.push({routeId:edge.id,source:nativeId(atlas),destination:nativeId(other),kind:edge.kind,
