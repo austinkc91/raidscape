@@ -280,7 +280,10 @@
       gearDefs: plan.gearDefs,
       ammoCount: plan.ammoCount,
     });
-    camera = new RS.Camera();
+    // Raid camera opens at the old farthest zoom-out (0.7) as the new default
+    // closest distance; wheel/pinch can pull further out to 0.5. Title camera
+    // (titleCam below) keeps its own framing at userZoom 1.
+    camera = new RS.Camera({ defaultZoom: 0.7 });
     camera.snap(player.x, player.y);
     camera.clampTo(world, W, H);
     raid = new RS.Raid(region, modifier);
