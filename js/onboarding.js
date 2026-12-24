@@ -329,26 +329,26 @@
   // extraction completes the tutorial (marking any steps the raider skipped);
   // a death or timeout keeps the tutorial active for the next raid, resuming
   // at the first unfinished step.
-  function onExtract(outcome) {
+  function onExtract(outcome, options) {
     if (!active) return;
+    if (outcome === 'extracted') {
+      completeTutorial(function () { readSteps(); });
+      // Settlement retries the same raid on storage refusal. Keep the guide
+      // active so the retry stages completion again after Save rolls back.
+      if (options && options.deferExit) {
+        RS.Save.txDefer(exitGuide);
+        return;
+      }
+    }
+    exitGuide();
+  }
+
+  function exitGuide() {
     const wasHoldCard = holdState === 'hold' || holdState === 'fade';
     holdState = '';
     holdReassert = false;
-    if (outcome === 'extracted') {
-      // One durable commit covers the extract flag AND the completion flag.
-      // On refusal, no-op or partial state nothing persists — including when
-      // an enclosing transaction owns the commit, where a partial stage is
-      // rolled back field-exactly and the runtime effects are deferred until
-      // the REAL outer commit: the raid still ends (below), and the next
-      // actual begin resumes the last unfinished step. Extraction ends the
-      // raid, so no completion toast either way.
-      completeTutorial(function () { readSteps(); });
-      active = false;
-      current = null;
-    } else {
-      active = false;
-      current = null;
-    }
+    active = false;
+    current = null;
     // The raid is over: never leave our hold/fade card class-visible on the
     // result screen (dismissHint is a no-op when no hint is up).
     if (wasHoldCard && RS.UI && RS.UI.dismissHint) RS.UI.dismissHint();

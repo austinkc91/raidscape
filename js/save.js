@@ -1441,8 +1441,13 @@
   function txCommit() {
     if (editingLoadout) return false;
     txDepth = Math.max(0, txDepth - 1);
+    // A nested transaction is only provisional: the OUTERMOST commit owns the
+    // single durable write. Writing here would land partial state on disk if a
+    // later step of the outer transaction fails, and a nested failure-path
+    // txAbort would wrongly collapse the outer depth.
+    if (txDepth > 0) return true;
     const ok = writeNow();
-    if (ok && txDepth === 0) {
+    if (ok) {
       const fb = txFeedback;
       txFeedback = [];
       txSnapshot = null;
