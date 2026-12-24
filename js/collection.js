@@ -1545,13 +1545,97 @@
   //    AND MARKET PANEL (Grand Exchange)
   // =========================================================================
   const uiState = {
-    logSubTab: 'collection', // 'collection' | 'pets' | 'diaries' | 'clues'
+    logSubTab: 'collection', // 'collection' | 'pets' | 'diaries' | 'clues' | 'chronicle'
     selectedLogCat: 'boss_dread_archon',
     marketMode: 'sell', // 'sell' | 'buy'
     marketCat: 'all',
     marketSearch: '',
     marketMsg: '',
   };
+
+  // ---------------------------------------------------------------------
+  // CHRONICLE — Veilbound Expeditions: four connected lore stories woven
+  // from real POI plaques actually discovered in the wilds. Pure read of
+  // the existing Save lore flags (RS.Save.isLoreRead): no new Save state,
+  // no XP, no items, no currency. Completing a story's exact plaque set
+  // only earns a personal distinction (a titled honor) shown here.
+  // ---------------------------------------------------------------------
+  const CHRONICLE_STORIES = [
+    {
+      id: 'verdant_whisper',
+      name: 'Verdant Whisper',
+      title: 'Lantern Keeper',
+      color: '#7ee8a2',
+      story: 'The Oldwood druids bound their circle-oath to a humming spire, and a woodcutter’s last tally proved the bind was rotting. Read all three marks and the Whisper walks home with you.',
+      hook: 'Something still hums under the Oldwood canopy, but the circle’s oath has gone quiet — the wood keeps what it lost.',
+      clues: [
+        { note: 'poi_druid_stone_circle', plaque: 'Oath of the Verdant Ring', source: 'Overgrown Druid Stone Circle', hint: 'A mossy menhir oath: those who keep the circle leave with swifter stride.', vague: 'Where old stones still stand in a ring beneath the moss.' },
+        { note: 'poi_whispering_obelisk_grove', plaque: 'The Humming Spire', source: 'Whispering Obelisk Grove', hint: 'A spire that hums the circle’s chant back to it.', vague: 'A thin place in the grove where the wind learns an old tune.' },
+        { note: 'poi_blighted_root_hollow', plaque: 'Woodcutter’s Last Tally', source: 'Blighted Root Hollow', hint: 'Fourteen cords cut before the sap turned black — and a lockbox left behind the roots.', vague: 'Where the roots have closed around something the forest gave up on.' },
+      ],
+    },
+    {
+      id: 'drowned_watch',
+      name: 'Drowned Watch',
+      title: 'Marsh Witness',
+      color: '#6fb7ff',
+      story: 'The watchtower drowned mid-log, the titan beneath the mire predates Haven Crossing itself, and a hermit boils vapours from the same black peat. The marsh’s three marks make you its witness.',
+      hook: 'The marsh keeps everything it drowns — sunken timber, bones too old for any chart, and a light that never quite went out.',
+      clues: [
+        { note: 'poi_sunken_watchtower', plaque: 'Watchman’s Flood Log', source: 'Sunken Watchtower', hint: 'A waterlogged log sealed in wax: keep the coffer key dry.', vague: 'Where the water holds its breath over drowned timbers.' },
+        { note: 'poi_petrified_giants_ribcage', plaque: 'Bones of the First Titan', source: 'Petrified Giant’s Ribcage', hint: 'A brass surveyor plaque on a calcified rib — marrow-fire still glows below.', vague: 'Where the mire floor arches over bones no living map explains.' },
+        { note: 'poi_hermits_alchemy_hut', plaque: 'Alchemist’s Mire Recipe', source: 'Hermit’s Alchemy Hut', hint: 'Chalk on a crooked signboard: bog-bloom, iron filings, simmer till emerald.', vague: 'Where smoke that is not woodsmoke rises past the reeds.' },
+      ],
+    },
+    {
+      id: 'frostbound_oath',
+      name: 'Frostbound Oath',
+      title: 'Frostbound Witness',
+      color: '#a8d8ff',
+      story: 'Five monoliths seal the Frostpeak ley-line, and the Scouts who fell keeping the high trail lie stacked under a vigil of cold stone. Honour both marks and the oath is witnessed in your name.',
+      hook: 'Above the snowline, cold stone keeps a vigil nobody remembers making — and the mountain keeps its own ledger.',
+      clues: [
+        { note: 'poi_runic_monolith_ring', plaque: 'The Five-Fold Seal', source: 'Runic Monolith Ring', hint: 'Five obelisks anchor the ley-line; break the circle and the mountain wakes.', vague: 'Where the ridge keeps a ring of patient stone against the wind.' },
+        { note: 'poi_frozen_cairn_altar', plaque: 'Vigil of the Frostbound', source: 'Frozen Cairn Altar', hint: 'A cairn stacked waist-high so travellers would find the high trail home.', vague: 'Where the snow piles itself into a marker for the sky.' },
+      ],
+    },
+    {
+      id: 'lost_tide',
+      name: 'Lost Tide',
+      title: 'Tidebound Chronicler',
+      color: '#ffd27a',
+      story: 'The Silver Gull went down on the Blind Shoal, and smugglers still work the same green-brazier tides over her wreck. Piece both marks together and the lost tide tells its whole story.',
+      hook: 'Every tide returns something the sea meant to forget — but one ship has never finished its sentence.',
+      clues: [
+        { note: 'poi_shipwreck_cove', plaque: 'Log of the Silver Gull', source: 'Shipwreck Cove', hint: 'A barnacle-crusted captain slate: hull split on the shoal, a sea-chest above the tide-line.', vague: 'Where the cove keeps what the sea refused to give back.' },
+        { note: 'poi_smugglers_tidepool', plaque: 'Tide-Chart of the Blind Shoal', source: 'Smuggler’s Tidepool Cavern', hint: 'Scratched on a beach stone: unload at dead low water when the green brazier burns.', vague: 'Where the low water draws back further than any chart admits.' },
+      ],
+    },
+  ];
+
+  // Read-only progress rows: { id, discovered, total, completed, titleEarned, title }.
+  // Derived solely from the persisted lore flags — never writes, never grants.
+  function chronicleProgress() {
+    const isRead = (RS.Save && typeof RS.Save.isLoreRead === 'function') ? RS.Save.isLoreRead : null;
+    const rows = [];
+    for (let s = 0; s < CHRONICLE_STORIES.length; s++) {
+      const st = CHRONICLE_STORIES[s];
+      let discovered = 0;
+      for (let c = 0; c < st.clues.length; c++) {
+        if (isRead && isRead(st.clues[c].note)) discovered++;
+      }
+      const completed = discovered >= st.clues.length;
+      rows.push({
+        id: st.id,
+        discovered: discovered,
+        total: st.clues.length,
+        completed: completed,
+        titleEarned: completed,
+        title: st.title,
+      });
+    }
+    return rows;
+  }
 
   function renderSparkline(history, color) {
     const arr = (history && history.length > 1) ? history : [1, 1];
@@ -1573,6 +1657,9 @@
     const petsOwned = Object.keys(pt.unlocked || {}).length;
     const perks = getDiaryPerks();
     const clues = (RS.Save && RS.Save.getClues) ? RS.Save.getClues() : { active: null, totalCompleted: 0, completed: {} };
+    const chronRowsAll = chronicleProgress();
+    let chronCompleted = 0;
+    for (let ci = 0; ci < chronRowsAll.length; ci++) if (chronRowsAll[ci].completed) chronCompleted++;
 
     let bodyHtml = '';
     if (uiState.logSubTab === 'collection') {
@@ -1721,6 +1808,40 @@
       const attuneHint = '<div class="clue-attune-hint" style="margin:6px 2px 0;font-size:11px;line-height:1.35;opacity:0.85;">WAYFARER\'S CASKET ATTUNEMENT — <strong>OPEN CASKET</strong> keeps the Traditional roll (one gear item + supplies). <strong>ATTUNE: SUPPLIES</strong> trades that single gear roll for two EXTRA supply rolls of the same tier. Coin range and unique chance are unchanged either way.</div>';
 
       bodyHtml = '<div class="clues-wrap">' + actHtml + '<div class="clue-tiers-box">' + scrollBtns + attuneHint + '</div>' + lastLootHtml + '</div>';
+    } else if (uiState.logSubTab === 'chronicle') {
+      // Chronicle: read-only reconquest of the four Veilbound Expeditions
+      // stories. Renders exact found/missing plaque clues from the real lore
+      // flags; earning a distinction is purely a label, never a reward.
+      const chronRows = chronicleProgress();
+      let chronHtml = '<div class="chronicle-intro" style="margin:2px 2px 8px;font-size:11px;line-height:1.4;opacity:0.85;">VEILBOUND EXPEDITIONS — four connected stories stitched from the plaques scattered across the wilds. Find every plaque of a story to earn its distinction. Nothing here is spent, sold or granted — the wilds remember.</div>';
+      for (let s = 0; s < CHRONICLE_STORIES.length; s++) {
+        const st = CHRONICLE_STORIES[s];
+        const row = chronRows[s];
+        const doneCls = row.completed ? ' complete' : '';
+        let clueHtml = '';
+        for (let c = 0; c < st.clues.length; c++) {
+          const cl = st.clues[c];
+          const found = !!(RS.Save && RS.Save.isLoreRead && RS.Save.isLoreRead(cl.note));
+          clueHtml += found
+            ? '<div class="chronicle-clue found" style="display:flex;gap:6px;align-items:baseline;margin:3px 0;font-size:11px;line-height:1.35;"><span style="color:#5fe0a0;">&#10003;</span><span><strong>' + cl.plaque + '</strong> — ' + cl.source + '</span></div>'
+            : '<div class="chronicle-clue missing" style="display:flex;gap:6px;align-items:baseline;margin:3px 0;font-size:11px;line-height:1.35;opacity:0.72;"><span>&#9675;</span><span>Missing plaque at <strong>' + cl.source + '</strong> — ' + (cl.vague || cl.hint) + '</span></div>';
+        }
+        const statusHtml = row.completed
+          ? '<span class="chronicle-title-chip" style="padding:1px 8px;border:1px solid ' + st.color + ';border-radius:10px;font-size:10px;letter-spacing:0.5px;color:' + st.color + ';">&#9733; ' + st.title.toUpperCase() + ' — EARNED</span>'
+          : '<span style="font-size:10px;letter-spacing:0.5px;opacity:0.7;">DISTINCTION: ' + st.title.toUpperCase() + '</span>';
+        chronHtml += '<div class="chronicle-card' + doneCls + '" style="border:1px solid rgba(255,255,255,0.14);border-left:3px solid ' + st.color + ';border-radius:8px;padding:8px 10px;margin:6px 0;background:rgba(0,0,0,0.22);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<strong style="color:' + st.color + ';font-size:13px;letter-spacing:0.5px;">' + st.name + '</strong>' +
+            '<span style="font-size:11px;opacity:0.85;">' + row.discovered + '/' + row.total + '</span>' +
+          '</div>' +
+          // Final synthesis unlocks only on completion; incomplete stories
+          // show an evocative unanswered hook instead (no plot spoiler).
+          '<div style="font-size:11px;line-height:1.4;opacity:0.9;margin:4px 0 6px;font-style:italic;">' + (row.completed ? st.story : (st.hook || '')) + '</div>' +
+          clueHtml +
+          '<div style="margin-top:5px;">' + statusHtml + '</div>' +
+        '</div>';
+      }
+      bodyHtml = '<div class="chronicle-wrap">' + chronHtml + '</div>';
     }
 
     rootEl.innerHTML =
@@ -1729,6 +1850,7 @@
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'pets' ? ' active' : '') + '" data-log-sub="pets">BOSS PETS <span>' + petsOwned + '/' + PETS.length + '</span></button>' +
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'diaries' ? ' active' : '') + '" data-log-sub="diaries">DIARIES <span>' + (perks._unlocked || 0) + '/' + (perks._total || 20) + '</span></button>' +
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'clues' ? ' active' : '') + '" data-log-sub="clues">CLUES <span>' + (clues.totalCompleted || 0) + '</span></button>' +
+        '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'chronicle' ? ' active' : '') + '" data-log-sub="chronicle">CHRONICLE <span>' + chronCompleted + '/' + CHRONICLE_STORIES.length + '</span></button>' +
       '</div>' +
       '<div class="prog-subbody">' + bodyHtml + '</div>';
 
@@ -1962,6 +2084,8 @@
     onGather,
     onLootContainer,
     onItemLooted,
+    CHRONICLE_STORIES,
+    chronicleProgress,
     showToast,
     renderLogPanel,
     renderMarketPanel,
