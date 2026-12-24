@@ -5259,7 +5259,7 @@
     return n;
   };
 
-  // Prefer the cheapest sufficient heal, otherwise use the strongest available.
+  // Prefer the smallest sufficient heal, otherwise use the strongest available.
   LootSystem.prototype.tryHeal = function () {
     const p = this.player;
     if (!p.alive || this.healCd > 0) return false;
@@ -5270,21 +5270,23 @@
     const potency = 1 + ((healPerks && healPerks.healPotency) || 0);
     const diary = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
     const diaryMul = 1 + ((diary && diary.healMul) || 0);
-    let cheapest = null;
+    let smallest = null;
+    let smallestHeal = Infinity;
     let strongest = null;
     let bestHeal = 0;
     for (const source of src) {
       // useItem rounds potency first. Player.heal keeps fractional HP after the diary bonus.
       const heal = Math.round(source.def.heal * potency) * diaryMul;
-      if (p.hp + heal >= p.maxHp && (!cheapest || source.def.value < cheapest.def.value)) {
-        cheapest = source;
+      if (p.hp + heal >= p.maxHp && heal < smallestHeal) {
+        smallest = source;
+        smallestHeal = heal;
       }
       if (!strongest || heal > bestHeal) {
         strongest = source;
         bestHeal = heal;
       }
     }
-    const pick = cheapest || strongest;
+    const pick = smallest || strongest;
     const res = this.useItem(pick.where, pick.index);
     if (res.ok) this.healCd = 0.45;
     return res.ok;
