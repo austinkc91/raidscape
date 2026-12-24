@@ -1505,12 +1505,37 @@
 
   // Keyboard shortcut 'G' to dig clue when near
   if (typeof window !== 'undefined' && window.addEventListener) {
+    const isEditableTarget = function (t) {
+      if (!t) return false;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
+      return !!t.isContentEditable;
+    };
+    // Any real modal/pause surface owns input while open: a dig must never
+    // bank through the Pause menu or another overlay (same authority set as
+    // the main-loop pause gates, each guarded for modules that are absent).
+    const anyModalOpen = function () {
+      if (RS.Pause && RS.Pause.isOpen && RS.Pause.isOpen()) return true;
+      if (RS.LootUI && RS.LootUI.isOpen && RS.LootUI.isOpen()) return true;
+      if (RS.Settings && RS.Settings.isOpen && RS.Settings.isOpen()) return true;
+      if (RS.Discovery && RS.Discovery.isMapOpen && RS.Discovery.isMapOpen()) return true;
+      if (RS.UI && RS.UI.isPortraitLocked && RS.UI.isPortraitLocked()) return true;
+      return false;
+    };
     window.addEventListener('keydown', function (e) {
-      if (e.key === 'g' || e.key === 'G') {
-        const tag = document.activeElement && document.activeElement.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        if (lastRaidCtx) digClue(lastRaidCtx);
-      }
+      if (e.key !== 'g' && e.key !== 'G') return;
+      // Browser/OS shortcuts (Ctrl/Cmd/Alt+G), auto-repeat key downs and
+      // events already claimed by another handler must never dig.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat) return;
+      if (e.defaultPrevented) return;
+      if (isEditableTarget(e.target) || isEditableTarget(document.activeElement)) return;
+      // Only the genuine live raid deployment may dig: startRaid installs the
+      // context, stopRaid clears it (stale G is denied), and a dead player is
+      // not a legal digger.
+      const ctx = lastRaidCtx;
+      if (!ctx || !ctx.player || ctx.player.alive === false) return;
+      if (anyModalOpen()) return;
+      digClue(ctx);
     });
   }
 
