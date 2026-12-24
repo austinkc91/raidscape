@@ -304,6 +304,12 @@
         el.loreXp.textContent = '+' + xpAwarded + ' Scavenging XP awarded · saved to your journal log';
         el.loreXp.classList.add('fresh');
         el.loreXp.classList.remove('repeat');
+      } else if (firstTime) {
+        // First read of a clue-only note (xp 0): truthful new-entry line,
+        // never the false repeat label.
+        el.loreXp.textContent = 'New journal entry — clue note, no XP awarded';
+        el.loreXp.classList.remove('fresh');
+        el.loreXp.classList.add('repeat');
       } else {
         el.loreXp.textContent = 'Already read — no XP awarded';
         el.loreXp.classList.remove('fresh');
