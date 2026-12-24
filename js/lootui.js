@@ -205,6 +205,62 @@
         }
       }
       render();
+    } else if (a === 'reclaim') {
+      // Bind the actual loot/raid/inv and the selected stack OBJECT before the
+      // confirm round-trip. A deferred confirm only commits while that exact
+      // stack still sits at index i with the same id and the raid/player are
+      // live — a same-ID replacement moved into the slot is refused, never
+      // sacrificed. One-shot, so even a double-invoked callback cannot spend.
+      const expectId = act.getAttribute('data-id') || '';
+      const loot = state.loot;
+      const raid = loot && loot.raid;
+      const inv = loot && loot.inv;
+      const boundStack = isFinite(i) && inv && inv.items[i] ? inv.items[i] : null;
+      let spent = false;
+      const denyFloat = (msg) => {
+        RS.Audio.deny();
+        const pl = (loot && loot.player) || (state.loot && state.loot.player);
+        if (pl && RS.Render && RS.Render.spawnFloat) {
+          RS.Render.spawnFloat(String(msg).toUpperCase(), pl.x, pl.y - 34, '#ff8a8a', 12);
+        }
+        render();
+      };
+      const runReclaim = () => {
+        if (spent) return; // one-shot even if invoked twice
+        spent = true;
+        if (!loot || !raid || !inv || state.loot !== loot || loot.raid !== raid ||
+            loot.inv !== inv || !loot.player || !loot.player.alive ||
+            raid.state !== 'active' || !boundStack || inv.items[i] !== boundStack ||
+            boundStack.id !== expectId) {
+          denyFloat('Pack changed — nothing reclaimed');
+          return;
+        }
+        const res = loot.reclaimPackItem(i, expectId);
+        if (!res.ok) {
+          denyFloat(res.reason || 'CANNOT RECLAIM');
+          return;
+        }
+        const mdef = RS.ITEMS && RS.ITEMS[res.matId];
+        if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.equip();
+        RS.Render.spawnFloat('RECLAIMED' + (mdef ? ' \u00b7 ' + mdef.name.toUpperCase() + ' \u00d7' + res.matCount : ''), state.loot.player.x, state.loot.player.y - 34, '#9fe6ff', 13);
+        render();
+      };
+      const rChk = loot && loot.reclaimPackCheck ? loot.reclaimPackCheck(i, expectId) : null;
+      if (RS.Front && RS.Front.confirm && rChk && rChk.ok && boundStack) {
+        // Real confirmation naming the exact sacrifice and the FULL generated output.
+        const gdef = RS.ITEMS && RS.ITEMS[expectId];
+        RS.Front.confirm({
+          kicker: 'VEILBOUND RECLAMATION',
+          title: 'Reclaim ' + (gdef ? gdef.name : expectId) + '?',
+          body: 'Sacrifices 1 \u00d7 ' + (gdef ? gdef.name : expectId) + ' and 1 Nature Rune from the pack. Returns ' + rChk.matDef.name + ' \u00d71 (worth ' + Items.fmtValue(rChk.matDef.value) + '). The ritual cannot be undone.',
+          okLabel: 'Reclaim',
+          cancelLabel: 'Keep it',
+          danger: true,
+        }, runReclaim);
+      } else {
+        // Fail closed: without a real confirmation dialog nothing is surrendered.
+        denyFloat((rChk && rChk.reason) || 'Reclamation needs confirmation');
+      }
     } else if (a === 'identify') {
       if (RS.Sockets && RS.Sockets.identifyInRaid) {
         const res = RS.Sockets.identifyInRaid(state.loot, i);
@@ -646,6 +702,15 @@
           if (av > 0 && RS.Alchemy && RS.Alchemy.checkAlchRaid) {
             const aChk = RS.Alchemy.checkAlchRaid(loot, i);
             btns += '<button class="lr-btn ' + (aChk.ok ? 'alch' : 'locked') + '" type="button" data-act="alch" data-i="' + i + '"' + (aChk.ok ? (' title="High Alch for +' + av + ' gp (1 Nature Rune)"') : (' disabled title="' + aChk.reason + '"')) + '>ALCH</button>';
+          }
+          // Veilbound field reclamation: spare ordinary metal gear refines into
+          // one craft material for 1 Nature Rune. Confirmed before any debit.
+          if ((def.cat === 'weapon' || def.cat === 'armor') && !def.unidentified && loot.reclaimPackCheck) {
+            const rChk = loot.reclaimPackCheck(i, st.id);
+            const rTitle = rChk.ok
+              ? (' title="Reclaim ' + rChk.matDef.name + ' \u00d71 (1 Nature Rune)"')
+              : (' disabled title="' + rChk.reason + '"');
+            btns += '<button class="lr-btn ' + (rChk.ok ? 'gold' : 'locked') + '" type="button" data-act="reclaim" data-i="' + i + '" data-id="' + st.id + '"' + rTitle + '>RECLAIM</button>';
           }
           btns += '<button class="lr-btn ghost" type="button" data-act="drop" data-i="' + i + '">DROP</button>';
           html += rowHtml(def, st.count, {
