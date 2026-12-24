@@ -135,10 +135,14 @@
     // the hero completely offscreen on entry. When the actual 3D renderer is
     // ready, clamp the dungeon camera against the rig's REAL visible ground
     // band instead so the followed hero always stays on screen while room
-    // edges remain reachable. The 2D fallback (renderer not ready) and the
-    // overworld keep the exact legacy clamp; yaw, zoom range and input are
-    // untouched — position only.
-    if (world && world.isDungeon && RS.Scene3D && RS.Scene3D.ready) {
+    // edges remain reachable. The ready native OVERWORLD raid camera gets the
+    // same real ground-band clamp: the legacy 2D span (~6500x3000 world units
+    // at zoom .35) parked the camera thousands of units from the actual world
+    // edges and put the hero offscreen there. The 2D fallback (renderer not
+    // ready) and the title/attract camera keep the exact legacy clamp; yaw,
+    // zoom range and input are untouched — position only.
+    if (world && RS.Scene3D && RS.Scene3D.ready &&
+        (world.isDungeon || RS.Scene3D._renderMode === 'raid')) {
       const dist = RIG_BASE_DIST / uz;
       const back = dist * Math.cos(RIG_PITCH);
       const camH = dist * Math.sin(RIG_PITCH);
@@ -156,9 +160,11 @@
       const lo = U.clamp(Math.min(yMin, yMax), 0, world.h);
       const hi = U.clamp(Math.max(yMin, yMax), 0, world.h);
       this.y = (lo <= hi) ? U.clamp(this.y, lo, hi) : (lo + hi) / 2;
-      // Horizontal: the room is narrower than the ground band at every
+      // Horizontal: the followed hero is always within ~lookAhead of the
+      // camera target, far inside the ground band's half width at every
       // supported zoom, so keep the camera inside the world bounds only —
-      // never centre-pin it off the hero like the legacy 2D span did.
+      // never centre-pin it off the hero like the legacy 2D span did (dungeon
+      // rooms and overworld edges alike).
       this.x = U.clamp(this.x, 0, world.w);
       return;
     }
