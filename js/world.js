@@ -835,10 +835,10 @@
     this.ridges = RS.RIDGES || [];
     this.landmarkFx = [];
     if (this.continentProfile) {
-      // Scenic routes are appended last in the profile. Seeded placement
+      // Verdant appends scenic routes last in its profile. Seeded placement
       // reads both profile paths and travel approaches, so defer them together.
       const profile = this.continentProfile;
-      const count = profile.localScenicRoutes?.length;
+      const count = profile.id === 'verdant' && profile.localScenicRoutes?.length;
       if (count) this.continentProfile = {...profile, paths: profile.paths.slice(0, -count)};
       const p = this.continentProfile;
       this.paths = RS.ContinentTravelGraph ? RS.ContinentTravelGraph.approaches(p.id,p.paths) : p.paths;

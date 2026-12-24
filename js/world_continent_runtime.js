@@ -41,7 +41,7 @@
     // Ignore invalid radii entirely so default scatter keeps its RNG sequence.
     const radius=visual.townClearance;
     const townClear=Number.isFinite(radius)&&radius>0&&radius<=2000 ? radius : 0;
-    const trails=p.localScenicRoutes?.map(route=>route.points);
+    const trails=p.id==='verdant' && p.localScenicRoutes?.map(route=>route.points);
     const blockedTrees=new Set(), blockedColliders=new Set();
     for(let gy=280;gy<world.h-250;gy+=360) for(let gx=280;gx<world.w-250;gx+=360) {
       const x=gx+(rng()-.5)*235,y=gy+(rng()-.5)*235;
@@ -50,10 +50,10 @@
       const scale=def.minS+(def.maxS-def.minS)*rng();
       world._addTree(def.key,x,y,scale,def.r,rng()<.5,def.tint?{tint:{color:def.tint,alpha:def.tintAlpha}}:undefined);
       // Keep even obstructing trees in place until loot and Echo placement
-      // finish. Test the actual trunk collider against the 22px walk probe.
+      // finish. Test the actual trunk collider against the 25px walk probe.
       if(trails?.length){
         const trunk=world.colliders[world.colliders.length-1];
-        if(localDistanceToPath(trails,trunk.x,trunk.y)<trunk.r+22){
+        if(localDistanceToPath(trails,trunk.x,trunk.y)<trunk.r+25){
           blockedTrees.add(world.props[world.props.length-1]);
           blockedColliders.add(trunk);
         }
