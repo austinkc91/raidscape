@@ -200,11 +200,19 @@
 #hud.hud-premium .ho-row {
   min-height: 19px; padding: 2px 2px; border: 0; border-top: 1px solid var(--rs-ui-line-soft);
   border-radius: 0; background: none; font-size: 11px; color: var(--rs-ui-ink);
+  align-items: flex-start;
 }
 #hud.hud-premium .ho-row.pinned { background: rgba(190,153,78,.13); }
 #hud.hud-premium .ho-row.done, #hud.hud-premium .ho-row.done .ho-meta { color: #b0ddb3; }
-#hud.hud-premium .ho-meta { font-size: 9px; color: var(--rs-ui-muted); }
-#hud.hud-premium .ho-dot { color: var(--rs-ui-accent); }
+#hud.hud-premium .ho-meta { font-size: 9px; color: var(--rs-ui-muted); line-height: 1.3; }
+/* Objective titles wrap onto real lines instead of ellipsis truncation; progress
+   meta stays one readable line beside it. Row height grows; nothing is clipped. */
+#hud.hud-premium .ho-title {
+  flex: 1 1 auto; min-width: 0;
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: break-word; line-height: 1.3;
+}
+#hud.hud-premium .ho-dot { color: var(--rs-ui-accent); margin-top: 2px; }
 #hud.hud-premium .hc-ico, #hud.hud-premium .hb-ico { background: #23241c; border-color: var(--rs-ui-line); border-radius: 5px; }
 #hud.hud-premium .hc-title { font-size: 11px; color: var(--rs-ui-ink); }
 #hud.hud-premium .hc-kicker { color: var(--rs-ui-muted); }
