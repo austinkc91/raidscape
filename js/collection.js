@@ -857,6 +857,93 @@
     });
   }
 
+  // ---- 34adv journal-clue vault chain -------------------------------------
+  // An earned lore journal can anchor a REGIONAL clue: a two-step trail tied
+  // to two exact physical places in one continent region, whose finale
+  // unseals a real hidden vault. Its single Reward Casket is carried in the
+  // pack until extraction — never banked remotely, never re-minted. Legacy
+  // Isle scrolls (no regionId) keep the old bank-casket completion untouched.
+  const REGIONAL_CLUES = {
+    verdant: {
+      regionId: 'verdant',
+      loreId: 'verdant_lantern_vault_journal',
+      tier: 'easy',
+    },
+  };
+
+  function regionalClueByLore(loreId) {
+    for (const key in REGIONAL_CLUES) {
+      if (REGIONAL_CLUES[key] && REGIONAL_CLUES[key].loreId === loreId) return REGIONAL_CLUES[key];
+    }
+    return null;
+  }
+
+  // Deterministic nearby open-ground scan: ring offsets around an anchor that
+  // are in bounds and genuinely walkable at the player footprint — the same
+  // isBlocked(x, y, 22) predicate the dig postconditions verify.
+  function findOpenSpotNear(world, x, y, minR, maxR) {
+    if (!world || typeof world.isBlocked !== 'function') return null;
+    for (let ring = 0; ring < 26; ring++) {
+      const r = minR + ring * 28;
+      if (r > maxR) break;
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2 + ring * 0.8;
+        const sx = Math.round(x + Math.cos(a) * r);
+        const sy = Math.round(y + Math.sin(a) * r);
+        if (sx < 48 || sy < 48 || sx > world.w - 48 || sy > world.h - 48) continue;
+        if (world.isBlocked(sx, sy, 22)) continue;
+        return { x: sx, y: sy };
+      }
+    }
+    return null;
+  }
+
+  // First eligible read of a regional journal starts its trail. One durable
+  // commit under the same transaction contract as bank activation: the
+  // started flag and the complete trail land together or not at all, and an
+  // active trail, an already-started or already-looted chain is never
+  // overwritten — the chain runs exactly once, ever.
+  function startRegionalClue(world, journalCon, vaultCon) {
+    const reg = journalCon ? regionalClueByLore(journalCon.loreId) : null;
+    if (!reg || !world || !world.region || world.region.id !== reg.regionId) return false;
+    if (!RS.Save || !RS.Save.getClues || !RS.Save.getRegionalVault || !RS.Save.setRegionalVaultFlag) return false;
+    const clues = RS.Save.getClues();
+    if (clues && clues.active) return false; // never displace a legacy or in-progress trail
+    const prior = RS.Save.getRegionalVault(reg.regionId);
+    if (!prior || prior.started || prior.looted) return false; // once, durable
+    const anchor = (journalCon && typeof journalCon.x === 'number') ? journalCon : null;
+    if (!anchor) return false;
+    const s0 = findOpenSpotNear(world, anchor.x, anchor.y, 70, 760);
+    const vAnchor = (vaultCon && typeof vaultCon.x === 'number') ? vaultCon : anchor;
+    const s1 = findOpenSpotNear(world, vAnchor.x, vAnchor.y, 60, 520);
+    if (!s0 || !s1) return false; // no genuine physical spot: the journal stays pure lore
+    const intended = {
+      tier: reg.tier,
+      step: 0,
+      totalSteps: 2,
+      startedAt: Date.now(),
+      regionId: reg.regionId,
+      journalLoreId: reg.loreId,
+      steps: [
+        { id: 'verdant_lantern_shade', biome: 'verdant', regionId: 'verdant', name: 'The Lantern-Keeper\'s Shade', x: s0.x, y: s0.y, riddle: 'Where the keeper first hung the lantern, beneath the split bough.' },
+        { id: 'verdant_lantern_vault', biome: 'verdant', regionId: 'verdant', name: 'The Sealed Lantern Vault', x: s1.x, y: s1.y, riddle: 'At the vault\'s foot the ledger ends — dig where lantern light cannot reach.' },
+      ],
+    };
+    const res = clueRunTransaction(function () {
+      RS.Save.setRegionalVaultFlag(reg.regionId, 'started', true, true);
+      RS.Save.setActiveClue(intended, true);
+      if (!clueTrailCommitted(intended)) return { ok: false, msg: 'Ledger trail failed — profile intact' };
+      const after = RS.Save.getRegionalVault(reg.regionId);
+      if (!after || !after.started) return { ok: false, msg: 'Ledger trail failed — profile intact' };
+      RS.Save.txDefer(function () {
+        if (RS.Render && journalCon) RS.Render.spawnFloat('THE LEDGER NAMES A VAULT', journalCon.x, journalCon.y - 56, '#5fe0a0', 15);
+        showToast('THE LANTERN-KEEPER\'S LEDGER', 'Two digs lie hidden in Verdant Hollow. Follow the marks and unseal what they name.', '#5fe0a0');
+      });
+      return { ok: true };
+    });
+    return !!(res && res.ok);
+  }
+
   // Bank-side clue activation / casket opening share the Grand Exchange
   // transaction contract: fail closed when the durable tx API is missing, no
   // nesting (an open transaction owns persistence), one commit that must
@@ -1349,9 +1436,14 @@
   // expose world.region.id and their local coordinate spaces overlap the Isle
   // ones, so a legacy step is only genuine on the actual isle region. Saved
   // legacy clues carry no region field — the gate is the live world's region.
-  function clueRegionOk(world) {
+  function clueRegionOk(world, clue) {
     if (!world) return true; // legacy callers without world context
     if (world.isDungeon) return false;
+    // 34adv: a regional (journal-anchored) trail is genuine only in its own
+    // region — the same coordinates in any other world must not advance it.
+    if (clue && typeof clue.regionId === 'string') {
+      return !!(world.region && world.region.id === clue.regionId);
+    }
     if (world.region && world.region.id) return world.region.id === 'isle';
     return true; // World defaults to isle when no region descriptor is set
   }
@@ -1359,7 +1451,7 @@
   function digClue(ctx) {
     const activeInfo = getActiveClueStep();
     if (!activeInfo || !ctx || !ctx.player) return false;
-    if (!clueRegionOk(ctx.world)) return false;
+    if (!clueRegionOk(ctx.world, activeInfo.clue)) return false;
     const p = ctx.player;
     const st = activeInfo.step;
     const dist = Math.hypot(st.x - p.x, st.y - p.y);
@@ -1396,9 +1488,50 @@
           steps: steps,
           startedAt: clue.startedAt
         };
+        // 34adv: regional trails must survive every step advance — the region
+        // anchor and journal provenance ride along with the trail.
+        if (typeof clue.regionId === 'string') intended.regionId = clue.regionId;
+        if (typeof clue.journalLoreId === 'string') intended.journalLoreId = clue.journalLoreId;
         RS.Save.setActiveClue(intended, true);
         if (!clueTrailCommitted(intended)) {
           return { ok: false, msg: 'Clue advance failed — trail intact' };
+        }
+      } else if (clue.regionId) {
+        // 34adv regional finale: the reward is the physical vault itself, not
+        // a bank credit. No casket stash grant, no completion counters, no
+        // collection/diary changes — one durable commit unseals the vault and
+        // clears the trail. The live container (when this raid carries it)
+        // opens in place; the durable flag re-spawns it open in future raids.
+        if (!RS.Save.setRegionalVaultFlag || !RS.Save.getRegionalVault) {
+          return { ok: false, msg: 'Vault seal failed — trail intact' };
+        }
+        const sealBefore = RS.Save.getRegionalVault(clue.regionId);
+        if (!sealBefore || !sealBefore.started) {
+          return { ok: false, msg: 'Vault seal failed — trail intact' };
+        }
+        RS.Save.setRegionalVaultFlag(clue.regionId, 'unlocked', true, true);
+        RS.Save.setActiveClue(null, true);
+        const cluesAfter = RS.Save.getClues();
+        if (!cluesAfter || cluesAfter.active !== null) {
+          return { ok: false, msg: 'Vault seal failed — trail intact' };
+        }
+        const sealAfter = RS.Save.getRegionalVault(clue.regionId);
+        if (!sealAfter || !sealAfter.unlocked) {
+          return { ok: false, msg: 'Vault seal failed — trail intact' };
+        }
+        const ls = ctx.lootSys;
+        if (ls && Array.isArray(ls.containers)) {
+          for (let vi = 0; vi < ls.containers.length; vi++) {
+            const vc = ls.containers[vi];
+            if (vc && vc.verdantJournalVault && vc.regionId === clue.regionId) {
+              // Save rollback cannot restore a live container. Only grant
+              // access once the final dig has reached storage.
+              RS.Save.txDefer(function () {
+                vc.locked = false;
+                vc.vaultUnlocked = true;
+              });
+            }
+          }
         }
       } else {
         // Immutable expectations captured BEFORE any setter runs.
@@ -1462,7 +1595,10 @@
           RS.Render.spawnSparks(st.x, st.y - 12, 22, meta.color);
         }
         if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
-        if (isFinal) {
+        if (isFinal && clue.regionId) {
+          if (RS.Render) RS.Render.spawnFloat('THE VAULT IS UNSEALED', p.x, p.y - 64, '#ffe08a', 17);
+          showToast('THE LANTERN TRAIL ENDS', 'The Sealed Lantern Vault stands open in Verdant Hollow. Carry its casket out — the bank will not hold it for you.', '#5fe0a0');
+        } else if (isFinal) {
           if (RS.Render) RS.Render.spawnFloat('REWARD CASKET FOUND!', p.x, p.y - 64, '#ffcf40', 17);
           showToast('TREASURE TRAIL COMPLETE', meta.name + ' Reward Casket banked! Open in Camp → Log → Clues.', meta.color);
         } else {
@@ -1515,7 +1651,7 @@
     ensureClueHud();
     if (hudClueEl) {
       const info = getActiveClueStep();
-      const inOverworld = clueRegionOk(ctx.world);
+      const inOverworld = clueRegionOk(ctx.world, info && info.clue);
       let layoutKey = '';
       if (!info || !inOverworld) {
         hudClueEl.classList.add('hidden');
@@ -1692,7 +1828,7 @@
 
   function drawWorldMarkers(ctx, viewW, viewH, camera, time) {
     const info = getActiveClueStep();
-    if (!info || !camera || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world)) return;
+    if (!info || !camera || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world, info.clue)) return;
     const st = info.step;
     const meta = info.meta;
     const p = lastRaidCtx.player;
@@ -1738,7 +1874,7 @@
 
   function drawMinimapMarker(ctx, toX, toY, time) {
     const info = getActiveClueStep();
-    if (!info || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world)) return;
+    if (!info || !lastRaidCtx || !clueRegionOk(lastRaidCtx.world, info.clue)) return;
     const st = info.step;
     const meta = info.meta;
     const mx = toX(st.x);
@@ -2643,6 +2779,7 @@
     rollClueDrop,
     digClue,
     getActiveClueStep,
+    startRegionalClue,
     startRaid,
     stopRaid,
     update,
