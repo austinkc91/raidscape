@@ -380,7 +380,12 @@
       if(el.dropCount)el.dropCount.textContent='1 regional entrance';
       if(el.dropNote)el.dropNote.textContent='Travel to '+selected.name+' · '+RS.Regions.get(state.regionId).name;
       if(el.dropMap){const c=el.dropMap.getContext('2d');c.clearRect(0,0,el.dropMap.width,el.dropMap.height);
-        const fake={w:RS.CFG.worldW,h:RS.CFG.worldH,paths:regional.paths,props:[],continentProfile:regional};
+        // Physical pilot regions preview their real native extent, not the
+        // normalized atlas footprint, so the deploy map is never cropped.
+        // The compiled profile carries its true physical extent in localBounds
+        // (48000x32000 for the pilot; unchanged 24000x16000 everywhere else).
+        const pb=regional.physicalBounds||(regional.localBounds&&{w:regional.localBounds[0],h:regional.localBounds[1]});
+        const fake={w:pb?pb.w:RS.CFG.worldW,h:pb?pb.h:RS.CFG.worldH,paths:regional.paths,props:[],continentProfile:regional};
         const sheet=RS.ContinentRuntime.minimap(fake,Math.max(160,Math.min(el.dropMap.width,el.dropMap.height)));
         c.drawImage(sheet.canvas,(el.dropMap.width-sheet.canvas.width)/2,(el.dropMap.height-sheet.canvas.height)/2);
       }
