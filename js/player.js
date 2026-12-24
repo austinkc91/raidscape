@@ -288,11 +288,13 @@
     return !!(this.buff && this.buff.kind === kind);
   };
 
-  Player.prototype.damageMul = function () {
+  // style: the true attack skill of the hit ('melee'/'ranged'/'magic'),
+  // e.g. an ability cast; falls back to the held weapon's kind when absent.
+  Player.prototype.damageMul = function (style) {
     let mul = this.hasBuff('damage') ? 1.25 : 1;
     const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
     if (_dp) {
-      const k = this.weaponDef && this.weaponDef.kind;
+      const k = style || (this.weaponDef && this.weaponDef.kind);
       if (k === 'melee') mul *= (1 + (_dp.meleeDmgMul || 0));
       else if (k === 'ranged') mul *= (1 + (_dp.rangedDmgMul || 0));
       else mul *= (1 + (_dp.magicDmgMul || 0));
