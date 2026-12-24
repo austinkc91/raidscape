@@ -98,6 +98,7 @@
       patterns: [
         { kind: 'lines', name: 'VOID RAYS', windup: 1.20, count: 6, p3Count: 8, length: 400, halfWidth: 25, dmg: 34, color: '#cc88ff', cd: 6.5 },
         { kind: 'donut', name: 'ABYSSAL COLLAPSE', windup: 1.30, innerR: 125, outerR: 340, safeInner: true, dmg: 38, color: '#a864ff', cd: 7.2 },
+        { kind: 'donut', minPhase: 3, name: 'MIRROR COLLAPSE — STEP OUTSIDE', windup: 1.60, innerR: 130, outerR: 300, safeInner: false, dmg: 34, color: '#9adcff', cd: 8.5 },
         { kind: 'clusters', name: 'SOUL METEORS', windup: 1.25, count: 5, p3Count: 6, radius: 76, spread: 250, dmg: 32, color: '#df9eff', cd: 7.0 },
         { kind: 'cataclysm', minPhase: 2, name: 'VOID ANNIHILATION', wardName: 'SANCTUARY WARD', windup: 2.75, range: 560, safeCount: 2, safeR: 72, dmg: 64, color: '#a044ff', cd: 15.0 },
       ],
@@ -563,6 +564,9 @@
         safeInner: pat.safeInner !== false,
         t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
       });
+      if (pat.safeInner === false && RS.UI && RS.UI.showHint) {
+        RS.UI.showHint(pat.name + '! The astral core is lethal — get OUTSIDE!', dur);
+      }
     } else if (pat.kind === 'lines') {
       const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 4);
       const baseAng = ang + (Math.random() - 0.5) * 0.25;
@@ -620,7 +624,7 @@
     if (!p.takeDamage || !p.takeDamage(dmg, ang)) return;
     const dealt = (p.lastDamage > 0) ? p.lastDamage : 0;
     if (dealt > 0) {
-      if (combat && combat.spawnSplat) combat.spawnSplat(p, String(dealt), 'hit', !p.alive);
+      if (combat && combat.spawnSplat && combat.splatPool && combat.splatPool.length) combat.spawnSplat(p, String(dealt), 'hit', !p.alive);
       if (owner && RS.Affixes && RS.Affixes.onEnemyHitPlayer) RS.Affixes.onEnemyHitPlayer(owner, dealt, combat);
       if (RS.Render) {
         RS.Render.spawnBlood(p.x, p.y, ang, 6);
@@ -634,7 +638,7 @@
       if (combat && combat.onPlayerHit) combat.onPlayerHit(dealt, sx, sy);
     } else {
       // Shield buff soaked the mechanic entirely: blue 0 splat + ward sparks.
-      if (combat && combat.spawnSplat) combat.spawnSplat(p, '0', 'miss');
+      if (combat && combat.spawnSplat && combat.splatPool && combat.splatPool.length) combat.spawnSplat(p, '0', 'miss');
       if (RS.Render) RS.Render.spawnSparks(p.x, p.y - 10, 6, '#8fe6ff');
     }
   }
@@ -1051,14 +1055,22 @@
         s3.pushThinRing(tg.x, h + 2.1, tg.y, Math.max(10, tg.r * (0.15 + 0.85 * frac)), tg.color, 0.95 + 0.3 * pulse, time * 0.5);
         s3.pushGlow(tg.x, h + 1.1, tg.y, tg.r * (0.35 + 0.65 * frac), tg.color, 0.25 + 0.3 * frac);
       } else if (tg.kind === 'donut') {
-        // Outer danger ring
-        s3.pushRing(tg.x, h + 1.6, tg.y, tg.outerR, tg.color, 0.82 + 0.3 * frac, time * 0.25);
-        s3.pushRing(tg.x, h + 1.8, tg.y, tg.outerR * 1.03, '#ffb02e', 0.95 + 0.5 * preFlash, 0);
-        s3.pushThinRing(tg.x, h + 2.0, tg.y, tg.innerR + (tg.outerR - tg.innerR) * frac, tg.color, 0.95 + 0.35 * pulse, -time * 0.4);
-        // Inner SAFE ring in crisp emerald green!
         if (tg.safeInner) {
+          // Outer danger ring
+          s3.pushRing(tg.x, h + 1.6, tg.y, tg.outerR, tg.color, 0.82 + 0.3 * frac, time * 0.25);
+          s3.pushRing(tg.x, h + 1.8, tg.y, tg.outerR * 1.03, '#ffb02e', 0.95 + 0.5 * preFlash, 0);
+          s3.pushThinRing(tg.x, h + 2.0, tg.y, tg.innerR + (tg.outerR - tg.innerR) * frac, tg.color, 0.95 + 0.35 * pulse, -time * 0.4);
+          // Inner SAFE ring in crisp emerald green!
           s3.pushRing(tg.x, h + 2.3, tg.y, tg.innerR, '#5effa8', 0.92 + 0.25 * pulse, -time * 0.5);
           s3.pushGlow(tg.x, h + 1.3, tg.y, tg.innerR * 0.92, '#38ff9c', 0.42 + 0.12 * pulse);
+        } else {
+          // Inverted mirror ring: the INNER core is the lethal zone, so draw
+          // the danger there faithfully; the outer edge is the way OUT.
+          s3.pushRing(tg.x, h + 1.6, tg.y, tg.outerR, '#bfe9ff', 0.5 + 0.3 * frac, -time * 0.25);
+          s3.pushRing(tg.x, h + 1.8, tg.y, tg.outerR * 1.03, '#ffb02e', 0.95 + 0.5 * preFlash, 0);
+          s3.pushGlow(tg.x, h + 1.2, tg.y, tg.innerR * (0.55 + 0.45 * frac), '#ff4d87', 0.3 + 0.3 * frac);
+          s3.pushRing(tg.x, h + 2.0, tg.y, tg.innerR, '#ff4d6d', 0.9 + 0.3 * pulse, time * 0.5);
+          s3.pushThinRing(tg.x, h + 2.2, tg.y, Math.max(12, tg.innerR * (1.2 - 0.6 * frac)), '#ff8aa6', 0.85, -time * 0.6);
         }
       } else if (tg.kind === 'cone') {
         // Sample glowing discs along the cone arc to make the wedge unmistakable in 3D
@@ -1166,7 +1178,22 @@
         if (!g) continue;
         if (g.x < -g.rx - 20 || g.x > W + g.rx + 20 || g.y < -g.ry - 20 || g.y > H + g.ry + 20) continue;
         ctx.save();
-        if (tg.kind === 'donut' && tg.safeInner) {
+        if (tg.kind === 'donut' && !tg.safeInner) {
+          // Inverted mirror ring: danger is the INNER core only. Fill it so
+          // the drawn lethal footprint matches the resolved damage radius.
+          const gi = groundRadii(tg.x, tg.y, tg.innerR);
+          if (gi) {
+            ellipsePath(ctx, gi, Math.max(0.12, 0.55 + 0.45 * frac));
+            ctx.globalAlpha = 0.26 + 0.18 * frac + 0.32 * flash;
+            ctx.fillStyle = flash > 0 ? '#fff1c2' : '#c2379c';
+            ctx.fill();
+            ellipsePath(ctx, gi, 1);
+            ctx.globalAlpha = 0.95;
+            ctx.strokeStyle = '#ff4d6d';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+        } else if (tg.kind === 'donut' && tg.safeInner) {
           // danger annulus, leaving the inner safe disc untouched
           const gi = groundRadii(tg.x, tg.y, tg.innerR);
           ctx.beginPath();
@@ -1304,16 +1331,16 @@
         ctx.arc(tg.x, tg.y, tg.r * frac, 0, TAU);
         ctx.stroke();
       } else if (tg.kind === 'donut') {
-        ctx.beginPath();
-        ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
-        ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU, true);
-        ctx.fillStyle = tg.color;
-        ctx.globalAlpha = 0.16 + 0.2 * frac;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
-        rimStroke();
         if (tg.safeInner) {
+          ctx.beginPath();
+          ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
+          ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU, true);
+          ctx.fillStyle = tg.color;
+          ctx.globalAlpha = 0.16 + 0.2 * frac;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
+          rimStroke();
           ctx.beginPath();
           ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU);
           ctx.fillStyle = '#38ff9c';
@@ -1322,6 +1349,23 @@
           ctx.globalAlpha = 0.92;
           ctx.strokeStyle = '#5effa8';
           ctx.lineWidth = 2.6;
+          ctx.stroke();
+        } else {
+          // Inverted mirror ring: draw the lethal INNER core (matches the
+          // resolved damage radius) plus a thin outer exit boundary.
+          ctx.beginPath();
+          ctx.arc(tg.x, tg.y, Math.max(10, tg.innerR * (0.6 + 0.4 * frac)), 0, TAU);
+          ctx.fillStyle = flash2d > 0 ? '#fff1c2' : '#c2379c';
+          ctx.globalAlpha = 0.24 + 0.2 * frac + 0.3 * flash2d;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU);
+          rimStroke();
+          ctx.beginPath();
+          ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
+          ctx.globalAlpha = 0.75;
+          ctx.strokeStyle = '#bfe9ff';
+          ctx.lineWidth = 2.4;
           ctx.stroke();
         }
       } else if (tg.kind === 'cone') {
