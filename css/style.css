@@ -889,7 +889,9 @@ kbd{
 .rc-title{flex:1 1 auto;min-width:0}
 .rc-kicker{
   font:700 7.5px/1.2 var(--mono);letter-spacing:.15em;color:var(--rc,#9fb0c2);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  /* Long category kickers ("WEAPON · LEGENDARY · MK II UPGRADE") must stay
+     fully readable: wrap inside the title column instead of ellipsis-clipping. */
+  white-space:normal;overflow-wrap:break-word;line-height:1.25;
 }
 .rc-name{margin-top:4px;font:700 13px/1.15 var(--sans);color:#f2f7fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rc-qty{font:700 10px/1 var(--mono);color:var(--rc,#9fb0c2)}
@@ -5664,7 +5666,7 @@ body.touch-ui .shop-cats .filter-chip{
 .bst-mcard.seen .bst-mc-badge{color:#7ff0b8;background:rgba(109,255,179,.12)}
 .bst-mcard.studied .bst-mc-badge{color:#ffd166;background:rgba(255,209,102,.14)}
 .bst-mc-name{font-size:13px;font-weight:700;color:#fff4d6}
-.bst-mc-loc{font-size:11px;color:#a89c82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bst-mc-loc{font-size:11px;color:#a89c82;white-space:normal;overflow-wrap:break-word;line-height:1.25}
 .bst-mc-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#c8bc9e;margin-top:2px;padding-top:4px;border-top:1px solid rgba(255,220,140,.1)}
 .bst-mc-weak{color:#7ff0b8;font-weight:600}
 
@@ -6308,9 +6310,17 @@ body.touch-ui .shop-cats .filter-chip{
   font: 600 10.5px/1.2 var(--sans);
   color: #f3e9d2;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Item names ("Mantle of the Archon") wrap at every viewport width, not
+     only <=920px, so 932-class landscape tablets stay fully legible. */
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 .cs-cnt {
   font: 700 10px/1 var(--mono);
