@@ -50,6 +50,25 @@
     return t;
   }
 
+  // Orders a hostile bolt's first physical contact between the actual player
+  // and the paid follower on one frame segment (b.px,b.py -> nx,ny). Returns
+  // { folT, pT }: -1 / Infinity mark "no contact". The follower must be
+  // touched strictly before the player to absorb; an equal or later contact
+  // leaves the hit on the player (no follower-behind-player protection).
+  function hostileContactOrder(b, nx, ny, player) {
+    const out = { folT: -1, pT: Infinity };
+    if (RS.Followers && RS.Followers.projectileContactT) {
+      out.folT = RS.Followers.projectileContactT(b, b.px, b.py, nx, ny);
+    }
+    if (player && player.alive) {
+      const rr = CFG.combat.playerHitRadius + b.r;
+      if (segCircleDist2(b.px, b.py, nx, ny, player.x, player.y) <= rr * rr) {
+        out.pT = segEntryT(b.px, b.py, nx, ny, player.x, player.y, rr);
+      }
+    }
+    return out;
+  }
+
   function segAABB(ax, ay, bx, by, x0, y0, x1, y1) {
     const dx = bx - ax, dy = by - ay;
     let t0 = 0, t1 = 1;
@@ -3345,9 +3364,17 @@
           }
         }
         if (hitMob) { b.active = false; continue; }
-        if (b.hostileToPlayer && RS.Followers && RS.Followers.interceptEnemyProjectile && RS.Followers.interceptEnemyProjectile(b, nx, ny, this)) {
-          b.active = false;
-          continue;
+        if (b.hostileToPlayer) {
+          // First physical contact along the swept segment wins between the
+          // actual player and the paid follower; ordinary endpoint cover
+          // interception still resolves on the same parameter.
+          const ord = hostileContactOrder(b, nx, ny, player);
+          if (ord.folT >= 0 && ord.folT < ord.pT &&
+              RS.Followers && RS.Followers.applyProjectileContact &&
+              RS.Followers.applyProjectileContact(b, this)) {
+            b.active = false;
+            continue;
+          }
         }
         if (b.hostileToPlayer && player.alive) {
           const rr = CFG.combat.playerHitRadius + b.r;
@@ -3390,10 +3417,17 @@
           }
         }
       } else {
-        // enemy projectile vs follower or player
-        if (RS.Followers && RS.Followers.interceptEnemyProjectile && RS.Followers.interceptEnemyProjectile(b, nx, ny, this)) {
-          b.active = false;
-          continue;
+        // enemy projectile vs follower or player: first physical contact on
+        // the swept segment resolves first; a follower strictly behind the
+        // player can never absorb an earlier player hit.
+        {
+          const ord = hostileContactOrder(b, nx, ny, player);
+          if (ord.folT >= 0 && ord.folT < ord.pT &&
+              RS.Followers && RS.Followers.applyProjectileContact &&
+              RS.Followers.applyProjectileContact(b, this)) {
+            b.active = false;
+            continue;
+          }
         }
         if (player.alive) {
           const rr = CFG.combat.playerHitRadius + b.r;

@@ -807,16 +807,50 @@
     return false;
   }
 
+  // First swept-contact parameter t in [0,1] along segment a->b where the
+  // active follower's cover circle (native radius + bolt radius + 3) is
+  // physically touched, or -1 when no follower exists or the segment misses.
+  // Combat orders this against the player on the same segment parameter so
+  // the physically first contact resolves before any damage.
+  function projectileContactT(b, ax, ay, bx, by) {
+    if (!active || !active.alive || !b) return -1;
+    const rr = active.r + (b.r || 4) + 3;
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    if (l2 <= 0) {
+      const ex = active.x - ax, ey = active.y - ay;
+      return (ex * ex + ey * ey <= rr * rr) ? 0 : -1;
+    }
+    const fx = ax - active.x, fy = ay - active.y;
+    const qc = fx * fx + fy * fy - rr * rr;
+    if (qc <= 0) return 0; // segment starts inside the cover circle
+    const qb = 2 * (fx * dx + fy * dy);
+    const disc = qb * qb - 4 * l2 * qc;
+    if (disc < 0) return -1;
+    const t = (-qb - Math.sqrt(disc)) / (2 * l2);
+    if (t < 0 || t > 1) return -1;
+    return t;
+  }
+
+  // Native follower projectile intercept damage (85% of the bolt, native
+  // mitigation inside takeDamage). Returns false only with no live follower.
+  function applyProjectileContact(b, combat) {
+    if (!active || !active.alive || !b) return false;
+    const ang = Math.atan2(b.vy || 0, b.vx || 1);
+    takeDamage(Math.round((b.damage || 10) * 0.85), ang, combat);
+    return true;
+  }
+
   // Called from Combat.prototype.updateProjectiles for enemy bolts.
+  // Ordinary endpoint interception is preserved; Combat additionally orders
+  // this against the player via projectileContactT on the swept segment.
   function interceptEnemyProjectile(b, nx, ny, combat) {
     if (!active || !active.alive || !b) return false;
     const rr = active.r + (b.r || 4) + 3;
     const dx = active.x - nx;
     const dy = active.y - ny;
     if (dx * dx + dy * dy <= rr * rr) {
-      const ang = Math.atan2(b.vy || 0, b.vx || 1);
-      takeDamage(Math.round((b.damage || 10) * 0.85), ang, combat);
-      return true;
+      return applyProjectileContact(b, combat);
     }
     return false;
   }
@@ -1913,6 +1947,8 @@
     onPlayerDamage: onPlayerDamage,
     interceptEnemyStrike: interceptEnemyStrike,
     interceptEnemyProjectile: interceptEnemyProjectile,
+    projectileContactT: projectileContactT,
+    applyProjectileContact: applyProjectileContact,
     setStance: setStance,
     unlock: unlock,
     setActive: setActive,
