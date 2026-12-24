@@ -2445,14 +2445,36 @@
       }
     });
 
+    // Underground the world atlas intentionally cannot open (openMap refuses
+    // the interior world), so say so explicitly instead of silently no-op'ing.
+    // Returns true when the tap/keypress was consumed with honest feedback.
+    function dungeonMapUnavailable() {
+      const game = window.__game;
+      const underground = !!(game && (game.insideDungeon || (game.world && game.world.isDungeon === true)));
+      if (!underground) return false;
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint('World map unavailable underground — the floor minimap still tracks you here. Follow the EXIT to return to the surface.', 6);
+      }
+      return true;
+    }
+
     // Click / tap the minimap to open the atlas; 'M' toggles it, Esc closes.
     const mmWrap = document.getElementById('minimap-wrap');
     if (mmWrap) {
       mmWrap.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
+        if (dungeonMapUnavailable()) return;
         toggleMap();
       });
+      // Global aim listens on window for mousemove/pointermove. Synthetic
+      // mouse events from a tap on this HUD button must never reach them and
+      // swing the camera toward the screen corner; keep those events local to
+      // the control. The click itself is untouched, so real taps still work.
+      ['mousemove', 'mouseover', 'mouseenter', 'pointermove', 'pointerover', 'pointerenter']
+        .forEach(function (type) {
+          mmWrap.addEventListener(type, function (e) { e.stopPropagation(); });
+        });
     }
     const baseMapBtn = document.getElementById('base-map-btn');
     if (baseMapBtn) {
@@ -2498,6 +2520,7 @@
           e.preventDefault();
           e.stopPropagation();
           if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          if (dungeonMapUnavailable()) return;
           toggleMap();
         }
       }
