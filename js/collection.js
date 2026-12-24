@@ -1524,8 +1524,12 @@
           for (let vi = 0; vi < ls.containers.length; vi++) {
             const vc = ls.containers[vi];
             if (vc && vc.verdantJournalVault && vc.regionId === clue.regionId) {
-              vc.locked = false;
-              vc.vaultUnlocked = true;
+              // Save rollback cannot restore a live container. Only grant
+              // access once the final dig has reached storage.
+              RS.Save.txDefer(function () {
+                vc.locked = false;
+                vc.vaultUnlocked = true;
+              });
             }
           }
         }
