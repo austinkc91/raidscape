@@ -254,6 +254,26 @@
       req: { herblore: 10 }, discovery: 'landmark:verdant-landmark',
       discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
       inputs: [{ id: 'herb', n: 2 }, { id: 'ranarr_herb', n: 1 }, { id: 'rune_frost', n: 1 }] },
+    // Discovery-gated Runecrafting transmutation: the Veil Rune Prism refines
+    // a surplus element batch (3 runes + 1 runic essence) into 2 of the
+    // opposite element. Deliberately net-negative in item value (116 in vs
+    // 60 out) — the value is element flexibility, not profit — and both
+    // directions stay locked behind Runecrafting 10 plus the same persisted
+    // Verdant Crown landmark discovery as the veil draught. Craft runs
+    // through the existing durable txCommit path: one write with XP, full
+    // rollback on no-op/short/throw/quota, stash-only debits (equipped runes
+    // are never touched).
+    // masteryExempt: the transmutation economy is defined as an exact lossy
+    // 3+1→2 exchange; the generic Runecraft Mastery perk (and any material
+    // saving) must never inflate its output or shrink its cost.
+    { id: 'veil_prism_frost', cat: 'runecrafting', skill: 'runecrafting', out: 'rune_frost', count: 2, xp: 8, batch: true, masteryExempt: true,
+      req: { runecrafting: 10 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'rune_fire', n: 3 }, { id: 'ether', n: 1 }] },
+    { id: 'veil_prism_fire', cat: 'runecrafting', skill: 'runecrafting', out: 'rune_fire', count: 2, xp: 8, batch: true, masteryExempt: true,
+      req: { runecrafting: 10 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'rune_frost', n: 3 }, { id: 'ether', n: 1 }] },
     { id: 'cooked_shark', cat: 'provisions', skill: 'crafting', out: 'cooked_shark', count: 1, xp: 145, batch: true,
       req: { crafting: 25 },
       inputs: [{ id: 'raw_shark', n: 1 }, { id: 'willow_logs', n: 1 }] },
@@ -447,7 +467,10 @@
         : (primarySk === 'herblore' ? (perks.herbloreSaveChance || 0)
         : (primarySk === 'crafting' ? (perks.craftSaveChance || 0) : 0)))
       : 0;
-    const savedMats = saveChance > 0 && Math.random() < saveChance;
+    // masteryExempt recipes keep their exact ingredient cost: no material
+    // saving may ever reduce 3+1 below the stated debit (runecrafting has no
+    // save chance today, but the invariant must not depend on that).
+    const savedMats = !r.masteryExempt && saveChance > 0 && Math.random() < saveChance;
     if (typeof RS.Save.txBegin !== 'function' || typeof RS.Save.txCommit !== 'function' || typeof RS.Save.txAbort !== 'function') {
       // The durable transaction API is a hard dependency; refuse rather than
       // risk a non-durable half craft (spend without XP, or XP that vanishes
@@ -524,7 +547,10 @@
     } catch (err) {
       return rollback('Bank error — crafting cancelled');
     }
-    const rcBonus = (perks && primarySk === 'runecrafting' && r.batch && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
+    // Generic Runecraft Mastery bonus stays for genuine rune crafting, but
+    // masteryExempt transmutations are an exact lossy exchange: output must
+    // never exceed count * nTimes or the net-negative value invariant breaks.
+    const rcBonus = (perks && !r.masteryExempt && primarySk === 'runecrafting' && r.batch && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
     const totalOut = r.count * nTimes + rcBonus;
     const totalXp = r.xp * nTimes;
     // Output grant, craft record and XP all stage in the same open
