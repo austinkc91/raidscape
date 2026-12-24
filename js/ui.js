@@ -1618,48 +1618,32 @@
   }
 
   // Read-only persisted quest snapshot taken after the final result.
-  // Preferred path: a plain localStorage read (real browser — no Save.load,
-  // no writes). If no direct storage handle exists in this runtime (e.g.
-  // embedded test realms), fall back to the Save module's own reader and
-  // restore the live profile byte-for-byte immediately, so the net effect
-  // on live state is exactly zero: no rollback, no lost unsaved progress,
-  // no storage writes. Returns null only when persistence is unreachable
-  // altogether (then the caller keeps the historical snapshot behavior).
+  // STRICTLY read-only: a plain localStorage read of the save key — never
+  // Save.load (which would replace the live profile object and its quest
+  // references), never a write, never any mutation of live state.
+  // Fail-closed semantics when the durable state cannot be verified:
+  //  - no storage handle at all (embedded test realms only; never a real
+  //    browser): return null, and the caller keeps the genuine before/after
+  //    snapshot-diff behavior of the original debrief contract;
+  //  - handle present but the key is missing, getItem throws, or the stored
+  //    bytes are corrupt: durable state is unverifiable, so return an
+  //    empty verified profile — progress is then never claimed KEPT without
+  //    actual durable confirmation.
   function persistedQuestsSnapshot() {
-    let raw = null;
+    let store = null;
     try {
       if (typeof window !== 'undefined' && window.localStorage &&
-          typeof window.localStorage.getItem === 'function') {
-        raw = window.localStorage.getItem(STORY_SAVE_KEY);
-      }
-    } catch (e) { raw = null; }
-    if (raw !== null) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.quests && typeof parsed.quests === 'object') return parsed.quests;
-        return {};
-      } catch (e) { /* unreadable store — try the Save-module reader below */ }
-    }
-    const save = (RS && RS.Save && typeof RS.Save.data !== 'undefined' &&
-      typeof RS.Save.load === 'function') ? RS.Save : null;
-    if (!save) return null;
-    let liveJson = null;
-    try { liveJson = JSON.stringify(save.data); } catch (e) { return null; }
-    let persisted = null;
+          typeof window.localStorage.getItem === 'function') store = window.localStorage;
+    } catch (e) { store = null; }
+    if (!store) return null;
+    let raw = null;
+    try { raw = store.getItem(STORY_SAVE_KEY); } catch (e) { raw = null; }
+    if (raw === null || raw === undefined) return {}; // key absent: nothing durable to confirm
     try {
-      save.load();
-      const q = save.data && save.data.quests;
-      persisted = (q && typeof q === 'object') ? JSON.parse(JSON.stringify(q)) : {};
-    } catch (e) { return null; }
-    try {
-      // Restore the exact live profile over the freshly loaded one, in
-      // place, so every reference held by the running game stays valid.
-      const fresh = save.data;
-      const live = JSON.parse(liveJson);
-      for (const k of Object.keys(fresh)) delete fresh[k];
-      for (const k of Object.keys(live)) fresh[k] = live[k];
-    } catch (e) { /* live profile is plain JSON; restoration cannot fail here */ }
-    return persisted;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.quests && typeof parsed.quests === 'object') return parsed.quests;
+      return {};
+    } catch (e) { return {}; } // corrupt store: fail closed, never claim KEPT
   }
 
   function storyRaidNotes(before, after, outcome) {
