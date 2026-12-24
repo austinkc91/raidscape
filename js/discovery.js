@@ -1955,7 +1955,9 @@
 
     // Gate safe pockets (only revealed for discovered extraction gates).
     const dropRegId = (world.region && world.region.id) || 'isle';
-    const gates = RS.ZONES || [];
+    // Gate wash must come from the selected world's own zones (e.g. Crypts
+    // bone/silent/sunken), not the global isle RS.ZONES list.
+    const gates = (world.zones && world.zones.length) ? world.zones : (RS.ZONES || []);
     for (let i = 0; i < gates.length; i++) {
       if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(gates[i].id, dropRegId)) continue;
       const gx = mx(gates[i].x), gy = my(gates[i].y);
@@ -2365,9 +2367,15 @@
     const scr = game ? game.screen : null;
     if (scr === 'select') {
       if (RS.Front && RS.Front.isConfirmOpen && RS.Front.isConfirmOpen()) return false;
-      const w = (game && game.titleWorld) || null;
       const st = RS.Front && RS.Front.state ? RS.Front.state : null;
       if(st && RS.ContinentRuntime?.getProfile(st.regionId))return RS.Front.toggleContinentAtlas();
+      // Route through Front so the full map shows the selected region's own
+      // world (isle title world or generated legacy preview), not always isle.
+      if (RS.Front && RS.Front.openDropMap) {
+        RS.Front.openDropMap();
+        return mapOpen;
+      }
+      const w = (game && game.titleWorld) || null;
       return openMap(w, null, {
         mode: 'select',
         spawnId: st ? st.spawnId : null,

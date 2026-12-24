@@ -35,6 +35,33 @@
     return null;
   }
 
+  // Select-screen map identity. Isle reuses the actual title world; every
+  // other region generates its own native world once on the deterministic
+  // title preview seed and caches it until the selection genuinely changes.
+  // Pure preview: never touches saves, the title world or launch rules.
+  const PREVIEW_SEED = 0xC0FFEE;
+  let previewWorld = null;
+  let previewRegionId = null;
+
+  function selectedPreviewWorld() {
+    const id = state.regionId;
+    if (id === 'isle') {
+      const tw = titleWorld();
+      if (tw) return tw;
+    } else if (previewWorld && previewRegionId === id) {
+      return previewWorld;
+    }
+    if (!RS.World || !RS.World.generate || !RS.Regions || !RS.Regions.has(id)) return titleWorld();
+    const w = RS.World.generate(PREVIEW_SEED, RS.Regions.get(id));
+    if (id !== 'isle') { previewWorld = w; previewRegionId = id; }
+    return w;
+  }
+
+  function fmtExtent(w, h) {
+    if (!w || !h) return '';
+    return Number(w).toLocaleString('en-US') + ' × ' + Number(h).toLocaleString('en-US');
+  }
+
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -84,8 +111,8 @@
     if (!found) {
       found = list[0];
       state.contractId = found.id;
-      if (found.region && RS.Regions.has(found.region)) state.regionId = found.region;
     }
+    return found;
   }
 
   function contractXpText(contract) {
@@ -378,13 +405,16 @@
       const selected=currentSpawn();
       wrap.innerHTML='<div class="drop-group-head haven">REGIONAL ENTRANCE</div><button class="drop-card selected wide" type="button" role="radio" aria-checked="true"><span class="drop-name">'+esc(selected.name)+'</span><span class="drop-risk safe">SAFE</span></button>';
       if(el.dropCount)el.dropCount.textContent='1 regional entrance';
-      if(el.dropNote)el.dropNote.textContent='Travel to '+selected.name+' · '+RS.Regions.get(state.regionId).name;
+      // Physical pilot regions preview their real native extent, not the
+      // normalized atlas footprint, so the deploy map is never cropped.
+      // The compiled profile carries its true physical extent in localBounds
+      // (48000x32000 for the pilot; unchanged 24000x16000 everywhere else).
+      const pb=regional.physicalBounds||(regional.localBounds&&{w:regional.localBounds[0],h:regional.localBounds[1]});
+      if(el.dropNote){
+        const ext=fmtExtent(pb?pb.w:0,pb?pb.h:0);
+        el.dropNote.textContent='Travel to '+selected.name+' · '+RS.Regions.get(state.regionId).name+(ext?' · '+ext+' · Preview':'');
+      }
       if(el.dropMap){const c=el.dropMap.getContext('2d');c.clearRect(0,0,el.dropMap.width,el.dropMap.height);
-        // Physical pilot regions preview their real native extent, not the
-        // normalized atlas footprint, so the deploy map is never cropped.
-        // The compiled profile carries its true physical extent in localBounds
-        // (48000x32000 for the pilot; unchanged 24000x16000 everywhere else).
-        const pb=regional.physicalBounds||(regional.localBounds&&{w:regional.localBounds[0],h:regional.localBounds[1]});
         const fake={w:pb?pb.w:RS.CFG.worldW,h:pb?pb.h:RS.CFG.worldH,paths:regional.paths,props:[],continentProfile:regional};
         const sheet=RS.ContinentRuntime.minimap(fake,Math.max(160,Math.min(el.dropMap.width,el.dropMap.height)));
         c.drawImage(sheet.canvas,(el.dropMap.width-sheet.canvas.width)/2,(el.dropMap.height-sheet.canvas.height)/2);
@@ -430,12 +460,16 @@
     wrap.innerHTML = h;
     if (el.dropCount) el.dropCount.textContent = unlockedCount + '/' + spawns.length + ' unlocked';
     const risk = RS.SpawnPoints.riskOf(selected);
+    const world = selectedPreviewWorld();
     if (el.dropNote) {
       el.dropNote.className = 'select-drop-note risk-' + risk.tier;
-      el.dropNote.innerHTML = '<strong>' + esc(selected.name) + '</strong><span class="drop-note-risk">' + esc(risk.label) + '</span><span class="drop-note-hint">' + esc(selected.hint || selected.desc || '') + '</span>';
+      const region = RS.Regions.get(state.regionId);
+      const ident = region
+        ? region.name + (world ? ' · ' + fmtExtent(world.w, world.h) : '') + ' · Preview'
+        : '';
+      el.dropNote.innerHTML = '<strong>' + esc(selected.name) + '</strong><span class="drop-note-risk">' + esc(risk.label) + '</span><span class="drop-note-hint">' + (ident ? esc(ident) + ' — ' : '') + esc(selected.hint || selected.desc || '') + '</span>';
     }
     if (el.dropMap && RS.Discovery && RS.Discovery.drawDropMap) {
-      const world = titleWorld();
       if (world) {
         RS.Discovery.drawDropMap(el.dropMap, {
           world: world,
@@ -465,7 +499,7 @@
   function openDropMap() {
     if(RS.ContinentRuntime?.getProfile(state.regionId)){toggleAtlas(true);return true;}
     if (!RS.Discovery || !RS.Discovery.openMap) return;
-    const world = titleWorld();
+    const world = selectedPreviewWorld();
     if (!world) return;
     if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
     RS.Discovery.openMap(world, null, {
@@ -666,6 +700,21 @@
   }
 
   // -------------------------------------------------------------- select
+  // Reveal the selected region card inside the regions scroller only — never
+  // scroll the page itself. Called on genuine selection changes, not on
+  // unrelated renders (modifier/spawn changes, resizes).
+  function revealSelectedRegion() {
+    const wrap = el.regions;
+    if (!wrap) return;
+    const card = wrap.querySelector('[data-region="' + state.regionId + '"]');
+    if (!card) return;
+    const wr = wrap.getBoundingClientRect();
+    const cr = card.getBoundingClientRect();
+    const pad = 8;
+    if (cr.top < wr.top + pad) wrap.scrollTop -= (wr.top + pad - cr.top);
+    else if (cr.bottom > wr.bottom - pad) wrap.scrollTop += (cr.bottom - (wr.bottom - pad));
+  }
+
   function selectRegion(id) {
     if (!RS.Regions.has(id)) return;
     if(RS.ContinentRuntime && !RS.ContinentRuntime.gate(id).ok) {
@@ -676,6 +725,7 @@
     state.regionId = id;
     if (RS.Audio) RS.Audio.click();
     renderAll();
+    revealSelectedRegion();
   }
 
   function selectModifier(id) {
@@ -694,19 +744,24 @@
     if (contract.region && RS.Regions.has(contract.region)) state.regionId = contract.region;
     if (RS.Audio) RS.Audio.click();
     renderAll();
+    revealSelectedRegion();
   }
 
   function open() {
     selectOpen = true;
     toggleAtlas(false);
     if (RS.Save) RS.Save.validateLoadout(true);
-    ensureContractSelection();
+    // First open of the session: auto-selecting the daily contract may focus
+    // its region. Later renders must never yank an explicit region choice.
+    const autoContract = ensureContractSelection();
+    if (autoContract && autoContract.region && RS.Regions.has(autoContract.region)) state.regionId = autoContract.region;
     if (RS.SpawnPoints && (!RS.SpawnPoints.has(state.spawnId) || (RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(state.spawnId)))) state.spawnId = RS.SpawnPoints.defaultId;
     renderAll();
+    revealSelectedRegion();
     // The select screen is shown just after open(); redraw the compact drop
     // map once the canvas has real layout dimensions.
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(function () { if (selectOpen) renderDrop(); });
+      requestAnimationFrame(function () { if (selectOpen) { renderDrop(); revealSelectedRegion(); } });
     }
   }
 
