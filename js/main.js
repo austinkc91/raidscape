@@ -1185,6 +1185,39 @@
     // Raid finished (extract or death): drop the mid-raid recovery snapshot
     // before recordRaid() saves, so deployed gear is not restored on reload.
     if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
+    // 31raid-loss-enchant-ownership — terminal MIA enchant authority. A paid
+    // enchantment survives only while an actual copy is owned or recoverable.
+    // Safe Pouch protection has already banked its stacks and pendingRaid is
+    // settled, so judge with the real Bank stash and the currently active
+    // gravestone — never the stale camp loadout — and strip only the IDs this
+    // raid genuinely lost (gear or pack). Per-ID owned spares, pouch-banked
+    // copies and recoverable graves keep their enchant; unrelated IDs, KIA and
+    // extractions are untouched.
+    if (outcome === 'mia' && RS.Save && RS.Save.getEnchantLevel && RS.Save.setEnchantLevel) {
+      const lostStacks = [];
+      if (Array.isArray(summary.gearLost)) lostStacks.push.apply(lostStacks, summary.gearLost);
+      if (Array.isArray(summary.lost)) lostStacks.push.apply(lostStacks, summary.lost);
+      const lostIds = [];
+      for (let li = 0; li < lostStacks.length; li++) {
+        const lst = lostStacks[li];
+        if (lst && lst.id && lostIds.indexOf(lst.id) < 0) lostIds.push(lst.id);
+      }
+      const grave = RS.Gravestone && RS.Gravestone.getActiveGravestone ? RS.Gravestone.getActiveGravestone() : null;
+      const graveIds = [];
+      if (grave && Array.isArray(grave.items)) {
+        for (let gi = 0; gi < grave.items.length; gi++) {
+          const gs = grave.items[gi];
+          if (gs && gs.id && graveIds.indexOf(gs.id) < 0) graveIds.push(gs.id);
+        }
+      }
+      for (let ei = 0; ei < lostIds.length; ei++) {
+        const id = lostIds[ei];
+        if (RS.Save.getEnchantLevel(id) <= 0) continue;
+        if (RS.Save.stashCount && RS.Save.stashCount(id) > 0) continue; // banked spare or pouch-banked copy
+        if (graveIds.indexOf(id) >= 0) continue; // still recoverable from a gravestone
+        RS.Save.setEnchantLevel(id, 0);
+      }
+    }
     RS.Save.recordRaid(outcome, stats, summary);
     const campaignResult=RS.ContinentCampaigns?.finish(raid,outcome);
     if(campaignResult){summary.continentCampaign=campaignResult;
