@@ -1,11 +1,10 @@
-// Staged physical layout authoring: Starfall Expanse linked clone
-// (48,000 x 32,000). Pure authoring module. It derives the physical layout
-// from the compiled native star profile with exact doubled local anchors and
-// never registers, unlocks or mutates anything live: the shipped
-// 24,000 x 16,000 world, place ids, zone radii, dungeon floors, boss identity,
-// camp rosters, loot tables, region multipliers and the 600s raid timer all
-// stay untouched. Live gate creation and graph activation are a separate
-// audited integration step.
+// Starfall Expanse — physical layout factory (48000x32000), activated
+// atomically with Aurora Wilds through the native runtime. Pure clone of the
+// immutable native compiled star region/profile: every native anchor doubles;
+// place ids, zone radii, dungeon floors, boss identity, camp rosters, loot
+// tables and the 600s raid timer stay untouched. Publication happens exactly
+// once via RS.ContinentRuntime.activatePhysical below (idempotent,
+// validate-first); graph gate anchors live in continent_travel_graph.js.
 (function(){
   'use strict';
   const RS = window.RS = window.RS || {};
@@ -69,9 +68,14 @@
   const trail2 = t => (t || []).map(pt => [pt[0] * 2, pt[1] * 2]);
 
   function buildStar() {
-    const native = RS.ContinentRuntime && RS.ContinentRuntime.getProfile('star');
-    const nativeRegion = RS.Regions.get('star');
-    if (!native || !nativeRegion) throw new Error('Physical star layout needs the compiled native star profile.');
+    // Immutable native source: the runtime snapshot stays on the pristine
+    // 24k compiled profile/region even after physical activation, so repeated
+    // builds can never double-scale an already physical live profile.
+    const source = RS.ContinentRuntime && RS.ContinentRuntime.nativeSource
+      ? RS.ContinentRuntime.nativeSource('star') : null;
+    const native = source && source.profile;
+    const nativeRegion = source && source.region;
+    if (!native || !nativeRegion) return null;
 
     const places = native.places.map(anchor2);
     const town = anchor2(native.town);
@@ -97,7 +101,7 @@
     biome.label = [town.x, town.y];
 
     const profile = {
-      ...native,
+      ...detach(native),
       places, town, spawn, resource, zones, paths, camps, dangerZones, landmarks, dungeons, bossLairs,
       biome,
       localBounds: [W, H],
@@ -130,4 +134,7 @@
 
   RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
   RS.PhysicalRegionLayouts.star = buildStar;
+  // Atomic aurora+star group activation: idempotent, validate-first, any load
+  // order. Both regions stay native 24k unless both factories are present.
+  RS.ContinentRuntime?.activatePhysical?.('star');
 })();

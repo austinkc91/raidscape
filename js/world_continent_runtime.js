@@ -211,33 +211,51 @@
   // 24k compile and can never double-scale an already physical profile.
   const nativeSources = new Map();
   const physicalPair = ['storm', 'frost'];
+  // Independent atomic groups. The shipped storm/frost pair keeps its own
+  // group; aurora/star publishes together only when both reviewed factories
+  // are present and valid. Otherwise each new region stays at its real old
+  // 24k native compile with the original logical graph, in any load order.
+  const physicalGroups = [physicalPair, ['aurora', 'star']];
+  function groupOf(id) { return physicalGroups.find(group => group.includes(id)) || null; }
   function nativeSource(id) {
     const snap = nativeSources.get(id);
     if (snap) return snap;
     const entry = compiledProfiles.get(id);
     return entry ? { profile: entry.profile, region: entry.region, entry } : null;
   }
-  function physicalPairActive() {
-    return physicalPair.every(id => {
+  function groupActive(group) {
+    return group.every(id => {
       const entry = compiledProfiles.get(id);
-      return nativeSources.has(id) && profiles.get(id) === entry.profile &&
+      return !!entry && nativeSources.has(id) && profiles.get(id) === entry.profile &&
         RS.Regions.list.includes(entry.region);
     });
+  }
+  function physicalPairActive() { return groupActive(physicalPair); }
+  // Per-region guard. Consumers such as the travel graph must ask about the
+  // exact region; never reuse the prior pair's global truthiness for a
+  // different group.
+  function physicalActive(id) {
+    const entry = compiledProfiles.get(id);
+    return !!entry && nativeSources.has(id) && profiles.get(id) === entry.profile &&
+      RS.Regions.list.includes(entry.region);
   }
   // Either factory may register first. Keep both native entries live until
   // both replacements and their original registry slots have been checked.
   function activatePhysical(id, layout) {
-    if (!physicalPair.includes(id)) return null;
-    if (physicalPairActive()) return compiledProfiles.get(id).region;
+    const group = groupOf(id);
+    if (!group) return null;
+    if (groupActive(group)) return compiledProfiles.get(id).region;
     const factories = RS.PhysicalRegionLayouts;
-    if (!physicalPair.every(key => typeof factories?.[key] === 'function')) return null;
+    if (!group.every(key => typeof factories?.[key] === 'function')) return null;
     const staged = [];
-    for (const key of physicalPair) {
+    for (const key of group) {
       const entry = compiledProfiles.get(key);
       if (!entry || profiles.get(key) !== entry.profile) return null;
       const at = RS.Regions.list.indexOf(entry.region);
       if (at < 0) return null;
-      const candidate = key === id && layout !== undefined ? layout : factories[key]();
+      let candidate = null;
+      try { candidate = key === id && layout !== undefined ? layout : factories[key](); }
+      catch (err) { return null; }
       const p = candidate?.profile, r = candidate?.region;
       if (p?.id !== key || r?.id !== key || r.continentProfile !== p || !p.status ||
           p.localBounds?.[0] !== 48000 || p.localBounds[1] !== 32000 ||
@@ -272,7 +290,7 @@
     return entry.region;
   }
   function registerPilot() { return registerProfile(pilotId,{activate:true}); }
-  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot,activatePhysical,physicalPairActive,nativeSource};
+  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource};
   // All expansion templates have native constructor/combat/dungeon and
   // extraction persistence acceptance. Unique named boss mechanics and
   // campaign raids remain separate, unimplemented design content.

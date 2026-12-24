@@ -15,10 +15,18 @@
  // six reviewed boundary sides of the two newly physical regions are fixed at
  // their exact authored physical anchors. Counterpart regions (Verdant and
  // every legacy atlas side) keep their exact previous atlas-side landings.
+ // Aurora Wilds / Starfall Expanse physical activation: only the seven
+ // reviewed sides of the two new physical regions move to their exact
+ // authored physical anchors. Every reciprocal counterpart (frost route-3,
+ // storm, isle, ash, dread and all legacy sides) keeps its exact previous
+ // landing. The guard below is per-region (physicalActive), never the prior
+ // storm/frost pair's global truthiness.
  const PHYSICAL_GATES={
    verdant:{'route-2':[17172,400],'route-4':[40196,400],'route-11':[47600,25500],'route-12':[15784,31600],'route-13':[31128,31600]},
    storm:{'route-1':[47600,15498],'route-2':[29784,31600]},
-   frost:{'route-1':[400,17688],'route-3':[47600,18116],'route-4':[6558,31600],'route-5':[30638,31600]}
+   frost:{'route-1':[400,17688],'route-3':[47600,18116],'route-4':[6558,31600],'route-5':[30638,31600]},
+   aurora:{'route-3':[400,15090],'route-6':[47600,19758],'route-7':[14594,31600],'route-8':[33068,31600]},
+   star:{'route-6':[400,13496],'route-9':[13512,31600],'route-10':[22484,31600]}
  };
  function position(r,edge){
    const [w,h]=r.localBounds,margin=200;
@@ -42,7 +50,7 @@
  function travelLinks(id){
    const atlas=atlasId(id),r=D()?.getRegion(atlas);
    if(!r||r.id!==atlas)return [];
-   const phys=atlas==='verdant'||RS.ContinentRuntime?.physicalPairActive?.()
+   const phys=atlas==='verdant'||RS.ContinentRuntime?.physicalActive?.(atlas)
      ? PHYSICAL_GATES[atlas] : null;
    const links=[];
    for(const edge of D().connectionsFor(atlas)){
