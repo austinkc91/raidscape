@@ -610,23 +610,26 @@
   function clampX(v) { return Math.max(80, Math.min(WW - 80, v)); }
   function clampY(v) { return Math.max(80, Math.min(WH - 80, v)); }
 
-  // Opt-in physical extent contract. A region may carry physicalBounds with
-  // real continent-sized dimensions; only exact, tile-aligned sizes within
-  // sane limits are supported. Anything else (missing, non-integer, off-grid
-  // or out-of-range) silently falls back to the exact default CFG extent so
-  // no world is ever left half-sized and every existing region stays
-  // byte-identical. The region object itself is never mutated.
-  const PB_MIN = TILE * 64;
-  const PB_MAX = TILE * 8192;
-  function resolvePhysicalBounds(pb) {
-    const def = { w: WW, h: WH };
-    if (!pb || typeof pb !== 'object') return def;
-    const w = pb.w, h = pb.h;
-    if (typeof w !== 'number' || typeof h !== 'number' ||
-        !Number.isFinite(w) || !Number.isFinite(h) ||
-        w < PB_MIN || w > PB_MAX || h < PB_MIN || h > PB_MAX ||
-        w % TILE !== 0 || h % TILE !== 0) return def;
-    return { w: w, h: h };
+  // Opt-in physical extent contract. Only a real continentProfile region
+  // may opt in, and only to the single supported continent extent
+  // 48000x32000 (750x500 tiles at tile64). Any other explicit
+  // physicalBounds — legacy regions, other sizes, or malformed values — is
+  // refused with a RangeError so no world is ever generated half-sized or
+  // at an arbitrary aligned extent. Regions without physicalBounds keep the
+  // exact default CFG extent and every existing region stays byte-identical.
+  // The region object itself is never mutated.
+  const PB_CONTINENT_W = 48000;
+  const PB_CONTINENT_H = 32000;
+  function resolvePhysicalBounds(pb, region) {
+    if (!pb) return { w: WW, h: WH };
+    const isContinent = !!(region && region.continentProfile);
+    if (isContinent && typeof pb === 'object' &&
+        pb.w === PB_CONTINENT_W && pb.h === PB_CONTINENT_H) {
+      return { w: PB_CONTINENT_W, h: PB_CONTINENT_H };
+    }
+    throw new RangeError(
+      'physicalBounds opt-in requires a continentProfile region at exactly ' +
+      PB_CONTINENT_W + 'x' + PB_CONTINENT_H);
   }
 
   // Painted lanes for a region: the shared Whispering Woods road network
@@ -760,7 +763,7 @@
     };
     this.continentProfile = this.region.continentProfile || null;
     this.modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
-    const pb = resolvePhysicalBounds(region && region.physicalBounds);
+    const pb = resolvePhysicalBounds(region && region.physicalBounds, region);
     this.w = pb.w;
     this.h = pb.h;
     this.cols = pb.w / TILE;
