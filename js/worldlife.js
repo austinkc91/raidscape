@@ -1137,12 +1137,18 @@
       buildRareSpawns(state.world, state.combat, state.lootSys);}
     else {state.shrines=[]; state.rareSpawns=[];}
     bindShrineClicks();
+    // Roadmap #14: seed the pacing director from the genuine live context so
+    // the first frames already label real actor states (pure label, no timers).
+    if (RS.AdventureDirector && typeof RS.AdventureDirector.sync === 'function') {
+      RS.AdventureDirector.sync(0, { world: state.world, player: state.player, combat: state.combat, raid: state.raid });
+    }
     computeEnvironment();
     updateHudBadge();
     updateShrinePrompt();
   }
 
   function stopRaid() {
+    RS.AdventureDirector?.sync?.(0, null);
     state.active = false;
     state.activeEvent = null;
     state.teleChannel = null;
@@ -1259,6 +1265,12 @@
     state.player = player;
     state.combat = combat;
     state.lootSys = lootSys;
+    // Roadmap #14: feed the pacing director the actual live frame context
+    // before the event scheduler consults it. This labels what is genuinely
+    // happening (real enemies, real raid clock); it changes no timer here.
+    if (RS.AdventureDirector && typeof RS.AdventureDirector.sync === 'function') {
+      RS.AdventureDirector.sync(dt, { world: world, player: player, combat: combat, raid: (ctx && ctx.raid) || state.raid });
+    }
 
     state.elapsed += dt;
     if (state.shrineCd > 0) state.shrineCd = Math.max(0, state.shrineCd - dt);
@@ -1395,7 +1407,17 @@
 
       // World events scheduler & update
       if (!state.activeEvent && state.elapsed >= state.nextEventAt) {
-        triggerWorldEvent();
+        // Roadmap #14: defer creating a *due* native event only while the real
+        // director labels genuine engaged combat or its bounded recovery (indoors
+        // is already excluded by the enclosing !indoor gate). nextEventAt is left
+        // untouched, so the event fires on the first clean frame — no arbitrary
+        // pacing delay, no extra events, no reward inflation. Active-event timers
+        // below are never affected.
+        const pace = (RS.AdventureDirector && typeof RS.AdventureDirector.getPacing === 'function')
+          ? RS.AdventureDirector.getPacing(state.raid) : null;
+        if (!pace || (pace.phase !== 'combat' && pace.phase !== 'recover')) {
+          triggerWorldEvent();
+        }
       } else if (state.activeEvent) {
         const ev = state.activeEvent;
         // Lanterns derive their countdown from the shared raid/world clock;

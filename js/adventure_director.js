@@ -270,7 +270,65 @@
       coinsSpent: entry.price, coinsLeft: inv.count(inv.items, 'coins') };
   }
 
+  // ---- Roadmap #14: explore → tension → combat → recovery pacing --------
+  // The phase is a pure label over the genuine live context (the real player,
+  // the real native enemy actors and their real states) plus one bounded
+  // post-combat recovery timer. It adds no delay of its own, never spawns or
+  // speeds events, and never touches rewards; WorldLife only uses it to defer
+  // creation of a *due* scheduled world event during actual engaged combat or
+  // the bounded recovery afterwards.
+  const RECOVER_SECONDS = 6;    // bounded breather after the last real fight
+  const TENSION_RADIUS = 1200;  // unengaged nearby hostile raises tension
+  const ENGAGE_RADIUS = 1600;   // combat-state hostile this close counts engaged
+
+  let pacingWorld = null;
+  let pacingRaid = null;
+  let pacingPhase = 'explore';
+  let pacingRecover = 0;
+
+  function sync(dt, ctx) {
+    const list = ctx?.combat?.enemies;
+    const raid = ctx?.raid || null;
+    const world = ctx?.world || ctx?.combat?.world || null;
+    const live = ctx?.player && Array.isArray(list) && (!raid || raid.state === 'active');
+    if (!live || raid !== pacingRaid || world !== pacingWorld) {
+      pacingPhase = 'explore';
+      pacingRecover = 0;
+      pacingRaid = live ? raid : null;
+      pacingWorld = live ? world : null;
+      if (!live) return;
+    }
+
+    // A single alert can engage a whole camp in the same combat update.
+    // Use the current roster so neither ordering nor a fallen caller matters.
+    const p = ctx.player;
+    let tension = false;
+    for (const e of list) {
+      if (!e || !e.alive || e.removed) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      // Rival AI also uses the combat animation when fighting monsters.
+      const fighting = e.isRivalRaider ? e.aiState === 'fight_player' : e.state === 'combat';
+      if (fighting && d <= ENGAGE_RADIUS) {
+        pacingPhase = 'combat';
+        pacingRecover = 0;
+        return;
+      }
+      if (d <= TENSION_RADIUS) tension = true;
+    }
+
+    if (pacingPhase === 'combat') pacingRecover = RECOVER_SECONDS;
+    if (pacingRecover > 0) pacingRecover = Math.max(0, pacingRecover - (dt || 0));
+    pacingPhase = pacingRecover > 0 ? 'recover' : (tension ? 'tension' : 'explore');
+  }
+
+  // Current pacing label for a raid. Foreign raids (not the synced live one)
+  // always read the neutral explore label.
+  function getPacing(raid) {
+    if (raid && raid !== pacingRaid) return Object.freeze({ phase: 'explore', raid: null });
+    return Object.freeze({ phase: pacingPhase, raid: pacingRaid });
+  }
+
   RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS,
     nearbyHubService, interactHubService: interactHubService, acceptHubQuest: acceptHubQuest, buyHubSupply: buyHubSupply,
-    HUB_SERVICE_REACH: HUB_SERVICE_REACH, LOREKEEPER_QUEST_ID: LOREKEEPER_QUEST_ID });
+    HUB_SERVICE_REACH: HUB_SERVICE_REACH, LOREKEEPER_QUEST_ID: LOREKEEPER_QUEST_ID, sync: sync, getPacing: getPacing });
 })();
