@@ -2143,6 +2143,51 @@
     return !!(RS.Save && RS.Save.isLoreRead && RS.Save.isLoreRead(id));
   }
 
+  // Haven Remembers (display-only gratitude): acknowledge real quest
+  // completion by reading save state through RS.Quests.status(). Pure reads
+  // only — never writes the save, never grants rewards or stat buffs, and
+  // never replaces the core Bank/Smith/shop/Slayer/Quest actions.
+  function havenDone(questId) {
+    return !!(RS.Quests && RS.Quests.status && RS.Quests.status(questId) === 'complete');
+  }
+
+  // Which Lantern Oath keeper the save actually records as complete — ''
+  // when neither branch is complete (e.g. a final-only ledger state).
+  function havenOath() {
+    if (havenDone('borrowed_dawn_break_beacon')) return 'beacon';
+    if (havenDone('borrowed_dawn_remember_light')) return 'memory';
+    return '';
+  }
+
+  // Concrete per-NPC lines, each gated on a real completed quest id. Two
+  // genuinely distinct Borrowed Dawn profiles: the broken-beacon oath and
+  // the remembered-light oath read differently from the save, never invented.
+  function havenGratitudeLines(npcId) {
+    const lines = [];
+    if (npcId === 'banker' && havenDone('borrowed_dawn_final_lantern')) {
+      lines.push('Aldric closes the ledger and looks up \u2014 really looks at you \u2014 for the first time in memory. \u201CThe Borrowed Dawn is signed for in full, raider. Every dawn you carried out of the dark and home again, Haven Crossing has entered in its books. The books remember.\u201D');
+      const oath = havenOath();
+      if (oath === 'beacon') {
+        lines.push('\u201CGarrick\u2019s beacon burns on the ridge because you broke the oath\u2019s first seal. The vault doors open a hand\u2019s width wider for the keeper of the beacon \u2014 that is not a discount, it is respect.\u201D');
+      } else if (oath === 'memory') {
+        lines.push('\u201CThe archive walks the ward-line because you walked it first and kept its light. Aldric slides a warm cup across the counter before you ask. \u201CMemory kept, dawn returned. The bank\u2019s debt is tea and open doors, and it intends to honor both.\u201D');
+      } else {
+        lines.push('\u201CThe Last Lantern is lit and the ledger\u2019s final column balances. There is no page left for the Borrowed Dawn but the page that honors it.\u201D');
+      }
+    } else if (npcId === 'smith' && havenDone('borrowed_dawn_final_lantern')) {
+      lines.push('Thoren strikes the anvil once \u2014 clean, bright, deliberate \u2014 and the whole Cold Forge rings with it. \u201CYou hear that? That is the dawn you brought home, raider. Frostpeak answers it now, and Haven\u2019s steel remembers your name.\u201D');
+      const oath = havenOath();
+      if (oath === 'beacon') {
+        lines.push('\u201CBeacon-steel tempered the night you broke the seal \u2014 half the mountain heard it ring. Come Frostpeak day the forge itself will greet you.\u201D');
+      } else if (oath === 'memory') {
+        lines.push('\u201CWard-line runic iron \u2014 you walked that line true and carried the light back. The forge notes such things in hammer-language, and today the hammer is saying thank you.\u201D');
+      }
+    }
+    // (Bramble’s gratitude lives in the shop view — her bar button opens
+    // the shop directly, never the dialogue view.)
+    return lines;
+  }
+
   const HAVEN_RUMORS = {
     borrowed_dawn_ledger: {
       npc: 'banker',
@@ -2180,6 +2225,11 @@
       '<div class="hub-dlg-quote">“' + escHub(npc.greeting) + '”</div>';
     for (let i = 0; i < npc.dialogue.length; i++) {
       h += '<p class="hub-dlg-line">' + escHub(npc.dialogue[i]) + '</p>';
+    }
+    // Haven Remembers: gratitude lines keyed to real completed quests.
+    const gratitude = havenGratitudeLines(npc.id);
+    for (let i = 0; i < gratitude.length; i++) {
+      h += '<p class="hub-dlg-line">' + escHub(gratitude[i]) + '</p>';
     }
     const activeRumor = hubState.rumorTopic ? HAVEN_RUMORS[hubState.rumorTopic] : null;
     if (activeRumor && activeRumor.npc === npc.id && hubState.mode === 'npc') {
@@ -2352,7 +2402,30 @@
       '<div class="hub-dlg-actions quest-actions">' + actBtn + '</div>' +
     '</div>';
 
-    return '<div class="hub-split">' + left + right + '</div>';
+    // Haven Remembers: when the save actually records The Last Lantern
+    // complete, Elara\u2019s archived letter joins the journal \u2014 a
+    // display-only keepsake read from quest state, never an item or reward.
+    // The Watch adds a gated word when the journal is opened from Captain
+    // Garrick and his goblin roads are genuinely cleared.
+    let archiveHtml = '';
+    if (Q.status('borrowed_dawn_final_lantern') === 'complete') {
+      archiveHtml += '<div class="hub-dialogue-card haven-remember">' +
+        '<div class="hub-sec-label">HAVEN REMEMBERS // ARCHIVED CORRESPONDENCE</div>' +
+        '<h4>Letter from Elara</h4>' +
+        '<div class="hub-dlg-quote compact">\u201CTo the one who carried the last lantern home \u2014\u201D</div>' +
+        '<p class="hub-dlg-line">\u201CBy the time you read this the ward-line will be quiet and the archive will be paper and memory only. I wrote it anyway. The Borrowed Dawn was never lost, raider; it was waiting for someone to sign for it. You did. Every page that mattered now carries your name in the margin, and this old hand no longer shakes at dusk.\u201D</p>' +
+        '<p class="hub-dlg-line">\u201CKeep the lamp burning. Haven Crossing remembers \u2014 and so, officially and without shame, do I. \u2014 Elara, Archivist of Haven Crossing\u201D</p>' +
+      '</div>';
+    }
+    if (hubState.npcId === 'captain' &&
+        (Q.status('warlords_crown') === 'complete' || Q.status('goblin_diplomacy') === 'complete')) {
+      archiveHtml += '<div class="hub-dialogue-card haven-remember">' +
+        '<div class="hub-sec-label">HAVEN REMEMBERS // WATCH LEDGER</div>' +
+        '<p class="hub-dlg-line">\u201CThe Watch does not shout its thanks, raider \u2014 but the goblin roads are quieter and the beacon question is answered. Garrick salts the edge of his map where your name should be.\u201D \u2014 Captain Garrick, Haven Watch</p>' +
+      '</div>';
+    }
+
+    return archiveHtml + '<div class="hub-split">' + left + right + '</div>';
   }
 
   function renderSlayerView() {
@@ -2363,6 +2436,18 @@
     const sStats = RS.Skills && RS.Skills.slayerStats ? RS.Skills.slayerStats() : { damageMul: 1 };
     const dmgPct = Math.round(((sStats.damageMul || 1) - 1) * 100);
     setHubHeader('skill_slayer', 'ORDER OF THE SILVER FANG // SLAYER MASTER', 'SLAYER MASTER VAEL', 'SLAYER LV ' + lv + ' · ' + (st.points || 0) + ' PTS');
+
+    // Haven Remembers: the Order\u2019s ledger acknowledges the graveyard
+    // contract only when the save actually records it complete. Display-only
+    // \u2014 the Assign/Skip/Claim/shop controls below are untouched.
+    let rememberHtml = '';
+    if (RS.Quests && RS.Quests.status('bones_graveyard') === 'complete') {
+      rememberHtml = '<div class="hub-dialogue-card haven-remember">' +
+        '<div class="hub-sec-label">HAVEN REMEMBERS // ORDER LEDGER</div>' +
+        '<div class="hub-dlg-quote compact">\u201CBones of the Graveyard \u2014 signed, sealed, and returned to the soil. The Order\u2019s ledger keeps your page, initiate.\u201D</div>' +
+        '<p class="hub-dlg-line">Vael looks up from the contract maps, and for once the nod is the whole speech.</p>' +
+      '</div>';
+    }
 
     let taskHtml = '';
     if (!st.task) {
@@ -2421,6 +2506,7 @@
 
     return '<div class="slayer-wrap">' +
       tabsHtml +
+      rememberHtml +
       (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
       (showShop ? shopHtml : taskHtml) +
     '</div>';
@@ -2497,8 +2583,20 @@
       }
     }
 
+    // Haven Remembers: the cook’s pot acknowledges the real completed
+    // provision run when the shop is opened from Bramble’s bar button.
+    // Display-only — every buy/sell/category control is untouched.
+    let rememberShop = '';
+    if (hubState.npcId === 'shopkeeper' && havenDone('cooks_provision')) {
+      rememberShop = '<div class="hub-dialogue-card haven-remember">' +
+        '<div class="hub-sec-label">HAVEN REMEMBERS // PROVISIONER’S TABLE</div>' +
+        '<p class="hub-dlg-line">Bramble ladles a portion before you ask and presses it into your hands \u2014 hot, trout-thick, free. \u201CThe Cook\u2019s Provision fed the Watch and the ward-line both, and you supplied half the pot. Haven eats first from you, raider \u2014 that is shopkeeper\u2019s honor.\u201D</p>' +
+      '</div>';
+    }
+
     return '<div class="shop-wrap">' +
       '<div class="hub-dlg-quote compact shop-quote">“Fair prices for runes, tools, steel, and raid salvage. Everything bought goes straight to your Bank.”</div>' +
+      rememberShop +
       (hubState.notice ? '<div class="hub-notice">' + escHub(hubState.notice) + '</div>' : '') +
       top + body +
     '</div>';
