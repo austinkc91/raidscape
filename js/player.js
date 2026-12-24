@@ -283,6 +283,10 @@
       id: def.id, name: def.name, kind: def.kind, icon: def.icon, color: def.color,
       desc: def.desc, dur: def.dur, t: def.dur,
       shield: def.shield || 0, shieldMax: def.shield || 0,
+      // Authored modifiers (e.g. Forgotten Runic Obelisk's +25% dmg / +18% speed)
+      // are retained on the buff and only applied while it is active.
+      dmgMul: typeof def.dmgMul === 'number' ? def.dmgMul : 0,
+      speedMul: typeof def.speedMul === 'number' ? def.speedMul : 0,
     };
     return this.buff;
   };
@@ -306,6 +310,7 @@
   // e.g. an ability cast; falls back to the held weapon's kind when absent.
   Player.prototype.damageMul = function (style) {
     let mul = this.hasBuff('damage') ? 1.25 : 1;
+    if (this.buff && this.buff.kind === 'arcane_blessing' && this.buff.dmgMul > 0) mul *= this.buff.dmgMul;
     if (this.hasMasterySurge()) mul *= 1.25;
     const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
     if (_dp) {
@@ -552,7 +557,8 @@
     const gearMove = 1 + Math.min(0.35, (this.gearStats && this.gearStats.moveSpeedMul) || 0);
     const mountMul = (RS.Mounts && RS.Mounts.getSpeedMul) ? RS.Mounts.getSpeedMul(this, hasInput, wantSprint, dt) : 1;
     const _dpMove = (RS.Collection && RS.Collection.getDiaryPerks) ? (1 + (RS.Collection.getDiaryPerks().moveMul || 0)) : 1;
-    const maxSpeed = CFG.player.speed * terrainMul * gearMove * _dpMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * (this.hasMasterySurge() ? 1.25 : 1) * mountMul;
+    const buffSpeedMul = (this.buff && this.buff.kind === 'arcane_blessing' && this.buff.speedMul > 0) ? this.buff.speedMul : 1;
+    const maxSpeed = CFG.player.speed * terrainMul * gearMove * _dpMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * (this.hasMasterySurge() ? 1.25 : 1) * buffSpeedMul * mountMul;
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);
