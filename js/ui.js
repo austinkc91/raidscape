@@ -2332,7 +2332,7 @@
     c.restore();
   }
 
-  function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys) {
+  function drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys, lastLight) {
     if (!mmCtx || !world || !world.minimap) return;
     // The minimap repaint (fog, gradient rings, markers, loot pins) is the
     // heaviest DOM-canvas work each frame. On touch devices throttle it to
@@ -2867,12 +2867,15 @@
       const packFrac = lootSys.inv.slotsUsed() / Math.max(1, lootSys.inv.slots);
       const packVal = lootSys.inv.carriedValue();
       const readyExtract = packFrac >= 0.65 || packVal >= 450 || (raid.completedObjectivesCount && raid.completedObjectivesCount() > 0) || raid.timeLeft <= 90;
-      if (readyExtract) {
+      if (readyExtract && (!lastLight || lastLight.extract.fitsEstimate)) {
         const pinnedGate = raid.lastLightGate?.();
         let bestZ = null, bestD = Infinity;
         for (let i = 0; i < raid.zones.length; i++) {
           const z = raid.zones[i];
           if (z.open === false) continue;
+          // Follow the HUD offer before filtering by discovery. A hidden offer
+          // gets no ring until discovered or explicitly pinned.
+          if (lastLight && z.id !== lastLight.extract.zoneId) continue;
           if (pinnedGate) {
             if (z !== pinnedGate) continue;
           } else if (RS.SpawnUnlocks && !RS.SpawnUnlocks.isExtractionDiscovered(z.id, mmRegId)) continue;
@@ -3885,7 +3888,7 @@
     }
 
     updateSpells(combat, player);
-    drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys);
+    drawMinimap(raid, player, world, cam, viewW, viewH, time, combat, lootSys, lastLight);
   }
 
   let serviceDialog = null;
