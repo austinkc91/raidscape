@@ -596,6 +596,44 @@
     selectRegion(d.next.regionId);
   }
 
+  // Earned boss Field Notes: only bosses the player has actually killed
+  // (durable Save kill evidence → Alchemy.unlockStage === 2). Names only —
+  // no drop tables, weaknesses or other spoilers. Bounded to three.
+  function fieldNotesHtml() {
+    if (!RS.Alchemy || !RS.ENEMY_TYPES) return '';
+    const ids = [];
+    for (const id in RS.ENEMY_TYPES) {
+      const def = RS.ENEMY_TYPES[id];
+      if (!def || !def.boss) continue;
+      if (RS.Alchemy.unlockStage(id) === 2) ids.push(id);
+      if (ids.length >= 3) break;
+    }
+    if (!ids.length) return '';
+    let h = '<section class="brief-field-notes" data-field-notes>' +
+      '<div class="brief-field-notes-head">FIELD NOTES · BOSS TACTICS REVIEWED</div>';
+    for (const id of ids) {
+      h += '<button type="button" class="brief-field-note" data-field-boss="' + esc(id) + '">' +
+        esc(RS.ENEMY_TYPES[id].name) + '</button>';
+    }
+    return h + '</section>';
+  }
+
+  // Revalidates everything against live state before opening the existing
+  // bestiary modal: the select screen must still be open, the key must be an
+  // actual ENEMY_TYPES boss and the kill evidence must still be earned.
+  // Rendered markup (stale after close/reset) is never trusted.
+  function openFieldNote(bossId) {
+    if (!selectOpen || !RS.ENEMY_TYPES) return;
+    const def = RS.ENEMY_TYPES[bossId];
+    if (!def || !def.boss) return;
+    if (!RS.Alchemy || RS.Alchemy.unlockStage(bossId) !== 2) {
+      if (RS.Audio) RS.Audio.deny();
+      return;
+    }
+    if (RS.Audio) RS.Audio.click();
+    RS.Alchemy.openBestiaryModal({ monsterId: bossId });
+  }
+
   function renderBrief() {
     const wrap = el.brief;
     if (!wrap || !RS.Regions) return;
@@ -665,7 +703,8 @@
         (wdef ? '' : '<div class="brief-loadout-warn">Return to Camp to select a weapon before deploying.</div>') +
       '</div>' +
       (mod && mod.id !== 'standard' ? '<div class="brief-mod-note">' + esc(mod.desc) + '</div>' : '') +
-      dispatchHtml(expeditionDispatch());
+      dispatchHtml(expeditionDispatch()) +
+      fieldNotesHtml();
     wrap.innerHTML = h;
   }
 
@@ -963,9 +1002,15 @@
     if (el.brief) {
       el.brief.addEventListener('click', function (e) {
         const btn = e.target.closest('[data-expedition-focus]');
-        if (!btn) return;
+        if (btn) {
+          e.preventDefault();
+          expeditionFocus();
+          return;
+        }
+        const note = e.target.closest('[data-field-boss]');
+        if (!note) return;
         e.preventDefault();
-        expeditionFocus();
+        openFieldNote(note.getAttribute('data-field-boss'));
       });
     }
 
