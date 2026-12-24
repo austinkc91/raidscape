@@ -15424,7 +15424,7 @@
       function emitVert(x, y) { pos.push(x, scene3d.terrainY(x, y) + WATER_LIFT, y); }
       function quad(ax, ay, bx, by, cx, cy, dx, dy) {
         emitVert(ax, ay); emitVert(bx, by); emitVert(cx, cy);
-        emitVert(bx, by); emitVert(dx, dy); emitVert(cx, cy);
+        emitVert(ax, ay); emitVert(cx, cy); emitVert(dx, dy);
       }
       const rings = [];
       for (let i = 0; i < pts.length - 1; i++) {
@@ -15478,7 +15478,7 @@
       function deckQuad(u0, v0, u1, v1, u2, v2, u3, v3, liftA, liftB) {
         // liftA for the (u0,v0)/(u1,v1) edge pair, liftB for (u2,v2)/(u3,v3)
         deckVert(u0, v0, liftA); deckVert(u1, v1, liftA); deckVert(u2, v2, liftB);
-        deckVert(u1, v1, liftA); deckVert(u3, v3, liftB); deckVert(u2, v2, liftB);
+        deckVert(u0, v0, liftA); deckVert(u2, v2, liftB); deckVert(u3, v3, liftB);
       }
       const hl = L / 2, hw2 = W / 2;
       for (let i = 0; i < nu; i++) {
