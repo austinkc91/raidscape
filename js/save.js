@@ -5,6 +5,10 @@
   const KEY = 'raidscape.save';
   const VERSION = 15;
   const ONBOARDING_STEPS = ['move', 'attack', 'loot', 'extract'];
+  // 34adv journal-clue vault chain: regions whose earned lore journal anchors
+  // a hidden regional vault. Whitelisted so unknown/inherited keys in old
+  // saves can never enter the profile.
+  const REGIONAL_VAULT_REGIONS = ['verdant'];
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
@@ -133,7 +137,7 @@
       pets: { unlocked: {}, active: null },
       diaries: { progress: {}, claimed: {} },
       market: { tick: 0, lastTickAt: 0, prices: {}, event: null, trades: 0 },
-      clues: { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0 },
+      clues: { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0, regional: {} },
       enchantments: {},
       blueprints: {},
       followers: { activeId: null, stance: 'follow', roster: {} },
@@ -972,6 +976,23 @@
         Math.floor(Number(clu.totalCompleted) || 0),
         out.clues.completed.easy + out.clues.completed.medium + out.clues.completed.hard + out.clues.completed.elite
       );
+      // 34adv regional vault state: whitelisted regions only, strict booleans
+      // only. Legacy saves (no regional block) simply start with fresh flags;
+      // unknown or non-boolean keys are dropped, never copied.
+      const regSrc = clu.regional && typeof clu.regional === 'object' && !Array.isArray(clu.regional) ? clu.regional : null;
+      if (regSrc) {
+        const reg = {};
+        for (let ri = 0; ri < REGIONAL_VAULT_REGIONS.length; ri++) {
+          const rid = REGIONAL_VAULT_REGIONS[ri];
+          const src = Object.prototype.hasOwnProperty.call(regSrc, rid) ? regSrc[rid] : null;
+          reg[rid] = {
+            started: !!(src && typeof src === 'object' && src.started === true),
+            unlocked: !!(src && typeof src === 'object' && src.unlocked === true),
+            looted: !!(src && typeof src === 'object' && src.looted === true),
+          };
+        }
+        out.clues.regional = reg;
+      }
     }
 
     // Combat followers & pets (18-pets-followers, backwards-compatible).
@@ -2277,6 +2298,9 @@
       data.clues = { active: null, completed: { easy: 0, medium: 0, hard: 0, elite: 0 }, totalCompleted: 0 };
     }
     if (!data.clues.completed) data.clues.completed = { easy: 0, medium: 0, hard: 0, elite: 0 };
+    if (!data.clues.regional || typeof data.clues.regional !== 'object' || Array.isArray(data.clues.regional)) {
+      data.clues.regional = {};
+    }
     return data.clues;
   }
 
@@ -2294,6 +2318,36 @@
     c.active = null;
     if (!skipSave) save();
     return c.totalCompleted;
+  }
+
+  // ---- 34adv regional journal-clue vault state -----------------------------
+  // One sealed vault per whitelisted region, tied to its earned lore journal:
+  //   started  — the journal genuinely began the local two-step trail;
+  //   unlocked — the trail's final native dig unsealed the vault (no bank grant);
+  //   looted   — the vault's single casket was genuinely taken into the pack
+  //               (carried until extraction; loss keeps it lost, no re-mint).
+  function getRegionalVault(regionId) {
+    const c = getClues();
+    if (REGIONAL_VAULT_REGIONS.indexOf(regionId) < 0) return null;
+    let r = c.regional[regionId];
+    if (!r || typeof r !== 'object' || Array.isArray(r)) {
+      r = { started: false, unlocked: false, looted: false };
+      c.regional[regionId] = r;
+    }
+    if (typeof r.started !== 'boolean') r.started = false;
+    if (typeof r.unlocked !== 'boolean') r.unlocked = false;
+    if (typeof r.looted !== 'boolean') r.looted = false;
+    return r;
+  }
+
+  function setRegionalVaultFlag(regionId, flag, value, skipSave) {
+    if (REGIONAL_VAULT_REGIONS.indexOf(regionId) < 0) return null;
+    if (flag !== 'started' && flag !== 'unlocked' && flag !== 'looted') return null;
+    const r = getRegionalVault(regionId);
+    if (!r) return null;
+    r[flag] = !!value;
+    if (!skipSave) save();
+    return r;
   }
 
   RS.Save = {
@@ -2339,6 +2393,8 @@
     getClues,
     setActiveClue,
     recordClueCompleted,
+    getRegionalVault,
+    setRegionalVaultFlag,
     getCombatStance,
     setCombatStance,
     getQuests,
