@@ -875,9 +875,14 @@
   }
 
   function dayOfYear() {
+    // Compare local calendar components via Date.UTC so a daylight-saving
+    // clock shift can never move the day-of-year mid-day: the same local
+    // dayKey always maps to the same rotation, and the next local midnight
+    // (not the next 00:00 UTC instant) is what rotates the offerings.
     const d = new Date();
-    const start = new Date(d.getFullYear(), 0, 1);
-    return Math.floor((d.getTime() - start.getTime()) / 86400000);
+    const start = Date.UTC(d.getFullYear(), 0, 1);
+    const todayUtc = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    return Math.floor((todayUtc - start) / 86400000);
   }
 
   // Whether the Verdant Marches gate is live right now. Fail closed whenever
