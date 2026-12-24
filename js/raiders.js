@@ -1074,18 +1074,24 @@
         const md = Math.hypot(m.x - r.x, m.y - r.y);
         const desired = r.style === 'mage' ? 240 : 50;
         const angM = Math.atan2(m.y - r.y, m.x - r.x);
-        if (md > desired + 24) {
+        // Native LOS to the target — same helper the player fight uses. A real
+        // solid collider between the two hides the monster completely.
+        const mLos = !world || !RS.CombatUtil || !RS.CombatUtil.losClear ||
+          RS.CombatUtil.losClear(world, r.x, r.y, m.x, m.y);
+        if (md > desired + 24 || !mLos) {
+          // Blocked by cover: keep pressing with collision-aware steering
+          // (wall slide + stuck detour) instead of standing idle in range.
           r.steer(dt, c, m.x, m.y, moveSpeed);
         } else {
           r.brake(dt, c);
         }
         r.face(angM);
         r.applyTurn(dt);
-        if (r.atkCd <= 0 && md <= (r.style === 'mage' ? 430 : 72)) {
+        if (mLos && r.atkCd <= 0 && md <= (r.style === 'mage' ? 430 : 72)) {
           attackMonster(r, m, c);
         }
-        // Monster fights back fairly when in close range
-        if (md < 88 && r.monsterHitCd <= 0) {
+        // Monster fights back fairly when in close range (and in sight)
+        if (mLos && md < 88 && r.monsterHitCd <= 0) {
           r.monsterHitCd = 1.65 + state.rng() * 0.6;
           const mDmg = Math.max(4, Math.round(((m.def && m.def.attack && m.def.attack.damage) || 12) * 0.6));
           r.hp -= mDmg;
