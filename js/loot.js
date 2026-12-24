@@ -213,6 +213,20 @@
     list.push({ id: id, count: count });
   }
 
+  // 31personal-boss-pickup-count: canonical base resolver for the per-pile
+  // pre-credited provenance tag. Mirrors Collection's canonicalBaseId (strip
+  // the unid__ veil prefix, the __sN_ socket suffix and the ~affix variant
+  // suffix) so a death-time unique credit matches the physical pile stack
+  // even after postProcessLoot re-skins it, without importing the Collection
+  // module. Never used for suppression by itself: only tagged units are.
+  function _pcBaseId(itemId) {
+    let id = String(itemId || '');
+    if (id.indexOf('unid__') === 0) id = id.slice(6);
+    const sp = id.indexOf('__s');
+    if (sp > 0) id = id.slice(0, sp);
+    return id.split('~')[0];
+  }
+
   // Higher tiers roll enchanted (`base~affix`) weapons and armour more often.
   const AFFIX_CHANCE = { 1: 0.12, 2: 0.45, 3: 0.70, 4: 0.88 };
 
@@ -3636,9 +3650,17 @@
     // The material is forged from a sacrifice, not discovered loot — no
     // collection/diary credit fires for it.
     const noCredit = !!(opts && opts.noCollectionCredit);
-    if (added > 0 && !noCredit && RS.Collection && RS.Collection.onItemLooted) {
+    // 31personal-boss-pickup-count: opts.preCreditedCount marks units already
+    // credited to the collection log at death (personal boss uniques stamped
+    // as `_pc` on the pile). They are physically added but must not earn a
+    // second discovery credit; only the remaining units are credited here.
+    let pre = Math.floor((opts && opts.preCreditedCount) || 0);
+    if (!(pre > 0)) pre = 0;
+    if (pre > added) pre = added;
+    const creditN = added - pre;
+    if (creditN > 0 && !noCredit && RS.Collection && RS.Collection.onItemLooted) {
       const b = this.player && this.world?.continentProfile ? this.world.biomeAt(this.player.x,this.player.y) : (this.player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.player.x, this.player.y) : null;
-      RS.Collection.onItemLooted(id, b ? b.id : null, added);
+      RS.Collection.onItemLooted(id, b ? b.id : null, creditN);
     }
     return added;
   };
@@ -4261,6 +4283,15 @@
     if (boss && enemy.def) {
       const uniques = enemy.def.uniqueDrops || [];
       const uniquesAdded = [];
+      // 31personal-boss-pickup-count: per-kill budget of collection-log units
+      // already credited at death for genuine personal boss kills. After the
+      // physical pile items settle (incl. socket/veil post-processing) each
+      // budget unit is stamped onto a matching pile stack as `_pc`, so pickup
+      // suppresses the duplicate discovery credit for exactly those units
+      // (proportionally, per unit) instead of suppressing the item id broadly.
+      // Unassisted NPC kills never fill this budget, keeping PR433's real
+      // pickup credit (0 -> 1) untouched.
+      let _pcBudget = null;
       const isRaidBoss = !!enemy.def.raidBoss;
       const deepFloor = (this.world && this.world.isDungeon) ? (this.world.floorIndex || 1) : 1;
       if (uniques.length) {
@@ -4277,7 +4308,14 @@
             mergeStack(items, picked, 1);
             uniquesAdded.push(picked);
             if (_personalBossKill && RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.kind, picked, 1);
-            if (_personalBossKill && RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(picked, 'boss_' + enemy.kind, 1);
+            if (_personalBossKill && RS.Collection && RS.Collection.recordItem) {
+              RS.Collection.recordItem(picked, 'boss_' + enemy.kind, 1);
+              if (_personalBossKill) {
+                _pcBudget = _pcBudget || Object.create(null);
+                const _b = _pcBaseId(picked);
+                _pcBudget[_b] = (_pcBudget[_b] || 0) + 1;
+              }
+            }
             RS.Render.spawnFloat('UNIQUE: ' + RS.ITEMS[picked].name.toUpperCase(), enemy.x, enemy.y - 54, '#ffcf40', 15);
           }
           // Endgame raid bosses have a 25% chance to drop a second distinct unique!
@@ -4288,13 +4326,34 @@
               mergeStack(items, extra, 1);
               uniquesAdded.push(extra);
               if (_personalBossKill && RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.kind, extra, 1);
-              if (_personalBossKill && RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(extra, 'boss_' + enemy.kind, 1);
+              if (_personalBossKill && RS.Collection && RS.Collection.recordItem) {
+                RS.Collection.recordItem(extra, 'boss_' + enemy.kind, 1);
+                if (_personalBossKill) {
+                  _pcBudget = _pcBudget || Object.create(null);
+                  const _b = _pcBaseId(extra);
+                  _pcBudget[_b] = (_pcBudget[_b] || 0) + 1;
+                }
+              }
             }
           }
         }
       }
       // Boss uniques are appended after rollBossDrop's socket/veil pass, so run it on them now.
       postProcessAddedGear(items, uniquesAdded, 4, Math.random, true);
+      // Stamp the death-time credited units onto the physical pile stacks,
+      // proportionally per unit: a merged/stacked entry holding more units
+      // than were credited only tags the credited amount, and any untagged
+      // remainder still earns its real discovery credit on pickup.
+      if (_pcBudget) {
+        for (let pi = 0; pi < items.length; pi++) {
+          const _base = _pcBaseId(items[pi].id);
+          const _have = _pcBudget[_base] || 0;
+          if (_have <= 0) continue;
+          const _take = Math.min(_have, items[pi].count);
+          items[pi]._pc = (items[pi]._pc || 0) + _take;
+          _pcBudget[_base] = _have - _take;
+        }
+      }
       // Bottom-floor dungeon bosses drop Endgame Raid Keys to unlock Uber Raids
       if (this.world && this.world.isDungeon && !this.world.isRaid && this.world.isBottomFloor) {
         const rkChance = deepFloor >= 3 ? 1.0 : 0.65;
@@ -4553,8 +4612,13 @@
     const stack = c.items[index];
     const fit = this.inv.maxFit(stack.id, stack.count);
     if (fit <= 0) return 0;
-    const added = this.inv.add(stack.id, fit);
+    // 31personal-boss-pickup-count: units pre-credited at boss death stay
+    // physically looted but never re-counted; the tag decrements with each
+    // actual take so partial takes keep the remaining provenance exact.
+    const pre = Math.min(stack._pc || 0, fit);
+    const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
     if (added <= 0) return 0;
+    if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
     stack.count -= added;
     if (stack.count <= 0) c.items.splice(index, 1);
     if (c.items.length === 0) c.state = 'empty';
@@ -4576,8 +4640,12 @@
       const stack = c.items[i];
       const fit = this.inv.maxFit(stack.id, stack.count);
       if (fit <= 0) continue;
-      const added = this.inv.add(stack.id, fit);
+      // 31personal-boss-pickup-count: same per-unit provenance as the single
+      // take; take-all suppresses only the pre-credited units of each stack.
+      const pre = Math.min(stack._pc || 0, fit);
+      const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
       if (added > 0) {
+        if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
         stack.count -= added;
         total += added;
         if (stack.count <= 0) c.items.splice(i, 1);
