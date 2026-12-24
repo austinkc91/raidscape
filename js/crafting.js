@@ -1297,15 +1297,15 @@
       const keys = [
         ['bonusHp', 'Hitpoints', false],
         ['dr', 'Damage Resist', true],
-        ['meleeDmg', 'Melee Damage', true],
-        ['rangedDmg', 'Ranged Damage', true],
-        ['magicDmg', 'Magic Damage', true],
+        ['meleeDamageMul', 'Melee Damage', true],
+        ['rangedDamageMul', 'Ranged Damage', true],
+        ['magicDamageMul', 'Magic Damage', true],
         ['manaBonus', 'Mana Pool', false],
         ['prayerBonus', 'Prayer', false],
         ['critChance', 'Crit Chance', true],
         ['manaCostReduction', 'Mana Saved', true],
         ['carryBonus', 'Carry Weight', false],
-        ['speedBonus', 'Move Speed', true],
+        ['moveSpeedMul', 'Move Speed', true],
         ['lootLuck', 'Loot Luck', true],
       ];
       for (let i = 0; i < keys.length; i++) {
