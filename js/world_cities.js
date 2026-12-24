@@ -191,8 +191,8 @@
       buildings: [
         { key: 'props/town-inn-fish',      x: -365, y: -295, face: 'south' },
         { key: 'props/town-smithy',        x: 365,  y: -295, face: 'south' },
-        { key: 'props/harbor-warehouse',   x: -235, y: 295,  face: 'south', scale: 1.0 },
-        { key: 'props/harbor-warehouse',   x: 205,  y: 295,  face: 'south', scale: 1.0 },
+        { key: 'props/harbor-warehouse',   x: -235, y: 325,  face: 'south', scale: 1.0 },
+        { key: 'props/harbor-warehouse',   x: 205,  y: 325,  face: 'south', scale: 1.0 },
         { key: 'props/harbor-lighthouse',  x: 645,  y: 410,  face: 'south', scale: 1.0, beacon: true },
         // Face the huts into the market. Their 135-unit half-width leaves
         // 133 units beside the stalls and 72 beside the curtain walls.
