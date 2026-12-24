@@ -15447,14 +15447,23 @@
       const activeCohortKeys = new Set((world?.props || []).filter(p => p && p.key && !p.fireOnly).map(p => p.key));
       // Outdoor placed dungeon-family demand: only scenic-site placements
       // (continentScenery) of registered, non-fireOnly keys demand-load their
-      // exact GLB once (want() dedupes repeats). Legacy mine dressing and
-      // unplaced ids keep the frozen overworld selection.
+      // exact GLB once (want() dedupes repeats). Unplaced ids keep the frozen
+      // overworld selection.
       const placedDungeonKeys = new Set((world?.props || [])
         .filter(p => p && p.key && !p.fireOnly && p.continentScenery && p.key.indexOf('dungeons/') === 0)
         .map(p => p.key));
+      // Legacy live mine dressing demand: the two registered solid mine
+      // dressing keys, and only when this world actually places them
+      // (registered, non-fireOnly). Not a blanket dungeon kit; any other
+      // non-scenic dungeon-family key keeps the frozen skip.
+      const legacyMineKeys = ['dungeons/mine_cart', 'dungeons/ore_heap'];
+      const placedLegacyMineKeys = new Set(legacyMineKeys.filter(key => {
+        const spec = PROP_MODELS[key];
+        return !!(spec && spec.model) && (world?.props || []).some(p => p && p.key === key && !p.fireOnly);
+      }));
       for (const key in PROP_MODELS) {
         if (key.indexOf('dungeons/') === 0) {
-          if (!placedDungeonKeys.has(key)) continue;
+          if (!placedDungeonKeys.has(key) && !placedLegacyMineKeys.has(key)) continue;
         } else if (Object.prototype.hasOwnProperty.call(cohortProps, key) && !activeCohortKeys.has(key)) {
           continue;
         }
