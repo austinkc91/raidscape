@@ -112,7 +112,15 @@
     }
 
     if (def.cat === 'ammo') {
-      if (/rune|orb|shard|mana|arcane|fire|frost|soul/.test(tag)) {
+      // Establish the real ammo identity BEFORE the magic-name heuristic:
+      // arrows/bolts are ranged gear (ranged stats or arrow/bolt naming) even
+      // when a tier name like "Rune Arrows" collides with rune naming, while
+      // true magic runes carry magic stats or rune-style naming.
+      const isRangedAmmo = (def.rangedAccuracy || 0) > 0 || (def.rangedDamageMul || 0) > 0 ||
+        /arrow|bolt|dart|javelin/.test(tag);
+      const isMagicAmmo = (def.magicAccuracy || 0) > 0 || (def.magicDamageMul || 0) > 0 ||
+        /rune|orb|shard|mana|arcane|fire|frost|soul/.test(tag);
+      if (isMagicAmmo && !isRangedAmmo) {
         out.atk.magic = Math.round(4 + rTier * 4);
       } else {
         out.atk.ranged = Math.round(6 + rTier * 6 + (def.rangedAccuracy || 0) * 60);
