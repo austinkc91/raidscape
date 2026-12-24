@@ -1173,16 +1173,29 @@
       if (dT > wantRange) {
         moveTowards(target.x, target.y, active.stats.speed * 1.08, dt, world);
       } else {
-        active.vx = 0; active.vy = 0;
+        // Native line-of-sight gate for ORDINARY attacks (distinct from the
+        // Savage Lunge ability gate): solid cover between attacker and target
+        // must not eat the blow or spend the attack cooldown. The follower
+        // keeps its collision-aware chase/detour instead of braking permanently
+        // behind the wall. A clear line attacks exactly as before.
+        let coverBlocked = false;
+        if (world && world.segBlocked) {
+          coverBlocked = !!world.segBlocked(active.x, active.y, target.x, target.y);
+        }
         active.angle += U.angleDiff(active.angle, ang) * Math.min(1, dt * 14);
-        if (active.attackCd <= 0) {
-          active.attackCd = active.stats.attackCd;
-          active.attackAnimT = 0.28;
-          if (active.def.style === 'melee') {
-            dealFollowerDamage(target, active.stats.dmg, ang, combat, 'melee');
-          } else {
-            fireFollowerProjectile(target.x, target.y, active.stats.dmg, active.def.projSpeed || 450, active.def.projColor, false, false);
-            if (RS.Audio && RS.Audio.cast) RS.Audio.cast();
+        if (coverBlocked) {
+          moveTowards(target.x, target.y, active.stats.speed * 1.08, dt, world);
+        } else {
+          active.vx = 0; active.vy = 0;
+          if (active.attackCd <= 0) {
+            active.attackCd = active.stats.attackCd;
+            active.attackAnimT = 0.28;
+            if (active.def.style === 'melee') {
+              dealFollowerDamage(target, active.stats.dmg, ang, combat, 'melee');
+            } else {
+              fireFollowerProjectile(target.x, target.y, active.stats.dmg, active.def.projSpeed || 450, active.def.projColor, false, false);
+              if (RS.Audio && RS.Audio.cast) RS.Audio.cast();
+            }
           }
         }
       }
