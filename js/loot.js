@@ -1516,6 +1516,17 @@
         keyCache: isKeyCache, journal: false, loreId: null, loreNote: null,
         source: null, read: false,
       };
+      // Veilbound: Ancient relic alcove. From Floor 2 down, the vault-gallery
+      // locker of Frostpeak Mine and Haven Crypts is an ancient relic coffer:
+      // a named alcove whose single existing bonus roll slot is REPLACED (never
+      // stacked, no extra roll) with one guaranteed themed rune. Key cost,
+      // search time, chest count and XP stay exactly as the normal locker.
+      if (e.type === 'locker' && e.x === 380 && e.y === 870 && floorIdx >= 2 &&
+          (def.id === 'frostpeak_mine' || def.id === 'haven_crypts')) {
+        const relicFrost = def.id === 'frostpeak_mine';
+        c.name = relicFrost ? 'Frostforged Relic Coffer' : 'Moonlit Reliquary';
+        c.bonus = [{ id: relicFrost ? 'rune_frost' : 'rune_storm', chance: 1 }];
+      }
       ensureGlint(c);
       list.push(c);
       if (d.breakable) world.breakables.push(c);
