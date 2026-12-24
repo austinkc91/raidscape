@@ -1653,8 +1653,9 @@
         const a = Number.isFinite(aN) ? aN : 0;
         const b = Number.isFinite(bN) ? bN : 0;
         if (a - b <= 0) continue;
-        const saved = Number(pSteps && pSteps[sid]);
-        if (!Number.isFinite(saved)) continue;
+        // Match save.js quest migration before comparing durable progress.
+        const raw = pSteps && pSteps[sid];
+        const saved = typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
         // Only report progress present in both the raid and the saved profile.
         const delta = Math.min(a, saved) - b;
         if (delta <= 0) continue;
