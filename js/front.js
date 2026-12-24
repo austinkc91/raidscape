@@ -544,6 +544,58 @@
     wrap.innerHTML = h;
   }
 
+  // Expedition dispatch: truthful pre-deploy guidance for the player's actual
+  // active durable campaign. Read-only over the campaign registry and Save;
+  // the only action rechecks the live campaign gate and selects the real next
+  // region via selectRegion — never auto-deploys, never mutates Save, and
+  // never reveals stage detail beyond the banked checkpoint and next region.
+  function expeditionDispatch() {
+    const C = RS.ContinentCampaigns;
+    if (!C || !RS.Save || !RS.Regions) return null;
+    const id = RS.Save.data.activeContinentCampaign;
+    if (!id) return null;
+    const plan = C.get(id);
+    if (!plan || !Array.isArray(plan.steps) || !plan.steps.length) return null;
+    const stage = C.checkpoint(id);
+    if (stage >= plan.steps.length) return null; // cleared — no stale card
+    const next = plan.steps[stage];
+    const region = next && RS.Regions.has(next.regionId) ? RS.Regions.get(next.regionId) : null;
+    return { plan, stage, next, region, chk: C.check(id) };
+  }
+
+  function dispatchHtml(d) {
+    if (!d) return '';
+    let h = '<section class="brief-dispatch" data-expedition-dispatch>' +
+      '<div class="brief-dispatch-head">EXPEDITION DISPATCH · ' + esc(d.plan.name) + '</div>';
+    if (!d.chk.ok) {
+      // Blocked: only the real gate reason. No next-stage spoiler, no action.
+      return h + '<div class="brief-dispatch-note">Campaign paused. ' + esc(d.chk.reason) + '</div></section>';
+    }
+    h += '<div class="brief-dispatch-note">Banked checkpoint ' + d.stage + ' / ' + d.plan.steps.length + '.</div>';
+    if (!d.region) {
+      return h + '<div class="brief-dispatch-note">Next region unavailable right now.</div></section>';
+    }
+    if (state.regionId === d.next.regionId) {
+      return h + '<div class="brief-dispatch-note">' + esc(d.region.name) +
+        ' is already the current selection — ready when you are.</div></section>';
+    }
+    return h + '<div class="brief-dispatch-note">Next region: ' + esc(d.region.name) + '</div>' +
+      '<button type="button" class="brief-dispatch-focus" data-expedition-focus="">Focus ' + esc(d.region.name) + '</button></section>';
+  }
+
+  function expeditionFocus() {
+    const d = expeditionDispatch();
+    if (!d) return;
+    if (!d.chk.ok) {
+      if (el.dropNote) { el.dropNote.textContent = d.chk.reason; if (RS.Audio) RS.Audio.deny(); }
+      return;
+    }
+    if (!d.region) return;
+    if (RS.Audio) RS.Audio.click();
+    // selectRegion rechecks the live runtime gate and only moves the selection.
+    selectRegion(d.next.regionId);
+  }
+
   function renderBrief() {
     const wrap = el.brief;
     if (!wrap || !RS.Regions) return;
@@ -612,7 +664,8 @@
         '<div class="brief-loadout-gear">' + esc(gearText) + '</div>' +
         (wdef ? '' : '<div class="brief-loadout-warn">Return to Camp to select a weapon before deploying.</div>') +
       '</div>' +
-      (mod && mod.id !== 'standard' ? '<div class="brief-mod-note">' + esc(mod.desc) + '</div>' : '');
+      (mod && mod.id !== 'standard' ? '<div class="brief-mod-note">' + esc(mod.desc) + '</div>' : '') +
+      dispatchHtml(expeditionDispatch());
     wrap.innerHTML = h;
   }
 
@@ -904,6 +957,15 @@
         const card = e.target.closest('[data-region]');
         if (!card) return;
         selectRegion(card.getAttribute('data-region'));
+      });
+    }
+
+    if (el.brief) {
+      el.brief.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-expedition-focus]');
+        if (!btn) return;
+        e.preventDefault();
+        expeditionFocus();
       });
     }
 
