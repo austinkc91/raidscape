@@ -247,10 +247,23 @@
     }
     for(const site of scenicSites[id]||[]){
       const native=places.find(q=>q.id===site.id);
-      if(!native||native.x!==site.anchor[0]||native.y!==site.anchor[1])continue;
+      if(!native)continue;
+      // Authored scenicSites anchors are the original exact 24k values. The
+      // reviewed physical storm/frost compile doubles every anchor on an
+      // exactly 48000x32000 profile, so accept only that exact 2x anchor and
+      // translate the whole authored composition by the anchor delta. Local
+      // art offsets, scales, blocker radii and clearances are never doubled.
+      // Legacy 24k regions keep matching the exact anchor unchanged.
+      let dx=0,dy=0;
+      if(native.x===site.anchor[0]&&native.y===site.anchor[1]){/* exact 24k fallback */}
+      else if(native.x===site.anchor[0]*2&&native.y===site.anchor[1]*2&&
+        profile.localBounds&&profile.localBounds[0]===48000&&profile.localBounds[1]===32000){
+        dx=site.anchor[0];dy=site.anchor[1];
+      }
+      else continue;
       for(const [key,x,y,s,r,minPath,rot] of site.props){
         const tint=id==='frost'&&!key.includes('milestone')?'#c6dbe9':id==='ash'?'#8d7064':null;
-        add(key,x,y,s,r,minPath,rot,tint,'site:'+site.id,site.id);
+        add(key,x+dx,y+dy,s,r,minPath,rot,tint,'site:'+site.id,site.id);
       }
     }
     const recipe=verge[id];if(!recipe)return placed;
