@@ -472,12 +472,12 @@
     tele_haven: {
       id: 'tele_haven', name: 'Haven Teleport Tab', cat: 'consumable', rarity: 'uncommon', icon: 'scroll',
       value: 145, weight: 0.2, maxStack: 5, teleport: 'tele_haven',
-      desc: 'Carved clay tablet bound to Haven. Break to teleport back to the safe clearing.',
+      desc: 'Carved clay tablet of old Haven make, but its last spell anchors to home: break it to return to the safe start of your current region.',
     },
     tele_shrine: {
       id: 'tele_shrine', name: 'Waystone Rune', cat: 'consumable', rarity: 'uncommon', icon: 'rune_storm',
       value: 165, weight: 0.2, maxStack: 5, teleport: 'tele_shrine',
-      desc: 'Charged teleport rune attuned to your discovered Waystones across the realm.',
+      desc: 'Charged teleport rune attuned to the Waystones of your current region — it flings you to the farthest one you have unlocked.',
     },
     tele_gate: {
       id: 'tele_gate', name: 'Gate Teleport Tab', cat: 'consumable', rarity: 'rare', icon: 'rune_void',
@@ -1647,14 +1647,14 @@
     },
     // Teleport tabs: short list summary + readable destination for the detail sheet.
     teleportSummary: function (tp) {
-      if (tp === 'tele_haven') return 'TELEPORT · HAVEN';
+      if (tp === 'tele_haven') return 'TELEPORT · REGION';
       if (tp === 'tele_shrine') return 'TELEPORT · WAYSTONE';
       if (tp === 'tele_gate') return 'TELEPORT · GATE';
       return 'TELEPORT';
     },
     teleportLabel: function (tp) {
-      if (tp === 'tele_haven') return 'Haven safe clearing';
-      if (tp === 'tele_shrine') return 'Nearest discovered Waystone Shrine';
+      if (tp === 'tele_haven') return 'Current region safe start';
+      if (tp === 'tele_shrine') return 'Farthest local Waystone Shrine';
       if (tp === 'tele_gate') return 'Nearest open extraction gate';
       return 'Waystone';
     },
