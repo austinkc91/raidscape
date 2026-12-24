@@ -565,6 +565,16 @@
         RS.UI.showRegionBanner(world.biomeAt(player.x,player.y),nextRegion.name+' · Trail crossing',5,null);
         RS.UI.updateHud(raid,player,world,camera,W,H,state.time,combat,lootSys);
       }catch(e){console.error('Trail HUD refresh failed',e);}
+      // A committed crossing must credit the actual destination biome diary
+      // visit here: syncOverworldTracking (shared with rollback and dungeon
+      // sync) presets state.biomeId, so the per-frame biome entry block never
+      // sees the arrival biome. onVisitBiome is idempotent, and a diary write
+      // failure must never invalidate the completed swap.
+      try{
+        const arriveBiome=world.biomeAt?world.biomeAt(player.x,player.y):null;
+        if(RS.Collection&&RS.Collection.onVisitBiome&&arriveBiome&&arriveBiome.id)
+          RS.Collection.onVisitBiome(arriveBiome.id);
+      }catch(err){console.error('Destination diary visit failed',err);}
       return true;
     }catch(e){
       if(committed){
