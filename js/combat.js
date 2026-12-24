@@ -2091,6 +2091,13 @@
 
   Combat.prototype.enterDungeonWorld = function (session, overworld) {
     if (!session) return;
+    // Returning to the overworld or a previous floor reuses the same actors
+    // and world object. Invalidate their marks before parking the roster.
+    if (session.world !== this.world) {
+      for (const enemy of this.enemies) {
+        if (enemy._frostConduit) enemy._frostConduit = null;
+      }
+    }
     if (!this._outer) {
       this._outer = {
         world: this.world, enemies: this.enemies, camps: this.camps,
