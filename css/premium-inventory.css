@@ -334,6 +334,22 @@
     font-size: 9px;
   }
   #base #panel-craft .st-n, #base #panel-stash .fc-n { padding-inline: 3px; }
+  /* 667-class landscape: compact the pack chrome (header, tabs, totals,
+     actions padding, card edge) so the loot list keeps a usable scroll
+     height. Row buttons and the 40px footer actions keep their sizes and
+     the pack contents themselves are untouched. */
+  #loot-modal .loot-card { max-height: calc(100dvh - var(--safe-t, 0px) - var(--safe-b, 0px) - 18px); }
+  #loot-modal .loot-head { padding: 3px 10px; gap: 7px; }
+  #loot-modal .loot-head-ico { width: 27px; height: 27px; padding: 5px; }
+  #loot-modal #loot-close { width: 32px; height: 32px; }
+  #loot-modal .loot-title { font-size: 13px; }
+  #loot-modal .loot-tabs { padding: 3px 10px 0; gap: 4px; }
+  #loot-modal .loot-tabs .ltab { min-height: 34px; padding: 5px 6px; }
+  #loot-modal .loot-list { padding: 4px 8px 3px; }
+  #loot-modal .loot-cap { padding: 3px 10px 4px; gap: 2px; }
+  #loot-modal .loot-cap-bar { height: 4px; }
+  #loot-modal .loot-cap-value-row strong { font-size: 12px; }
+  #loot-modal .loot-actions { padding: 4px 10px 5px; }
 }
 @media (min-width: 1240px) {
   #base #panel-craft .ch-multi { grid-template-columns: repeat(2,minmax(0,1fr)); }
