@@ -53,8 +53,19 @@
     { key: 'props/town-lamppost',      dx: -60,  dy: 330, scale: 0.9,  radius: 24 }
   ];
 
-  const anchor2 = q => ({ ...q, x: q.x * 2, y: q.y * 2,
-    ...(q.localX !== undefined ? { localX: q.localX * 2, localY: q.localY * 2 } : {}) });
+  // Detached deep copy of every enumerable value. Non-enumerable metadata
+  // links (native dangerZones.continentProfile / zone.continentZones, set by
+  // the native runtime) are intentionally not copied; the staged build
+  // re-links them to its own profile and zone list below.
+  const detach = v => Array.isArray(v) ? v.map(detach)
+    : (v && typeof v === 'object')
+      ? Object.keys(v).reduce((o, k) => (o[k] = detach(v[k]), o), {})
+      : v;
+
+  const anchor2 = q => { const c = detach(q); c.x *= 2; c.y *= 2;
+    if (c.localX !== undefined) { c.localX *= 2; c.localY *= 2; }
+    return c; };
+  const anchorXY = q => { const c = detach(q); c.x *= 2; c.y *= 2; return c; };
   const trail2 = t => (t || []).map(pt => [pt[0] * 2, pt[1] * 2]);
 
   function buildStorm() {
@@ -66,39 +77,45 @@
     const town = anchor2(native.town);
     const spawn = anchor2(native.spawn);
     const resource = anchor2(native.resource);
-    const zones = native.zones.map(z => ({ ...z, x: z.x * 2, y: z.y * 2 }));
-    const dungeons = native.dungeons.map(d => ({ ...d, x: d.x * 2, y: d.y * 2, trail: trail2(d.trail) }));
-    const bossLairs = native.bossLairs.map(l => ({ ...l, x: l.x * 2, y: l.y * 2 }));
-    const camps = native.camps.map(c => ({ ...c, x: c.x * 2, y: c.y * 2 }));
-    const dangerZones = native.dangerZones.map(z => ({ ...z, x: z.x * 2, y: z.y * 2 }));
-    const landmarks = native.landmarks.map(l => ({ ...l, x: l.x * 2, y: l.y * 2 }));
+    const zones = native.zones.map(anchorXY);
+    const dungeons = native.dungeons.map(d => { const c = anchorXY(d); c.trail = trail2(d.trail); return c; });
+    const bossLairs = native.bossLairs.map(anchorXY);
+    const camps = native.camps.map(anchorXY);
+    const dangerZones = native.dangerZones.map(anchorXY);
+    const landmarks = native.landmarks.map(anchorXY);
     const paths = native.paths
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
       .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])));
+    const visual = detach(native.visual);
+    visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
 
     const profile = {
       ...native,
       places, town, spawn, resource, zones, paths, camps, dangerZones, landmarks, dungeons, bossLairs,
-      biome: native.biome,
+      biome: detach(native.biome),
       localBounds: [W, H],
       authoredRouteIds: (native.authoredRouteIds || []).slice(),
       authoredRouteCount: native.authoredRouteCount,
-      additionalSpurs: (native.additionalSpurs || []).slice(),
-      terrain: { ...native.terrain },
-      visual: { ...native.visual, townProps: (native.visual.townProps || []).concat(extraTownProps) },
-      objectives: native.objectives,
-      status: native.status
+      additionalSpurs: detach(native.additionalSpurs || []),
+      terrain: detach(native.terrain),
+      visual,
+      objectives: detach(native.objectives),
+      status: detach(native.status)
     };
 
-    const region = {
-      ...nativeRegion,
-      continentProfile: profile,
-      physicalBounds: { w: W, h: H },
-      spawn: anchor2(nativeRegion.spawn || native.spawn),
-      zones: zones.map(z => ({ ...z })),
-      bossLairs: bossLairs.map(l => ({ ...l })),
-      paths: paths.map(road => road.map(pt => [pt[0], pt[1]]))
-    };
+    // Mirror the native runtime danger metadata (world_continent_runtime.js):
+    // non-enumerable links so resolveDanger/_gradientTier see the staged
+    // profile and the staged danger-zone list, without altering serialization.
+    Object.defineProperty(dangerZones, 'continentProfile', { value: profile });
+    for (const z of dangerZones) Object.defineProperty(z, 'continentZones', { value: dangerZones });
+
+    const region = detach(nativeRegion);
+    region.continentProfile = profile;
+    region.physicalBounds = { w: W, h: H };
+    region.spawn = anchor2(nativeRegion.spawn || native.spawn);
+    region.zones = zones;
+    region.bossLairs = bossLairs;
+    region.paths = paths;
 
     return { region, profile, gates: gates.map(g => ({ ...g })), districts: districts.map(d => ({ ...d })) };
   }
