@@ -282,5 +282,23 @@
     }
     return placed;
   }
-  RS.ContinentLandmarks=Object.freeze({cohorts,modelAssets,propModels,build,dress,scenicSites:deepFreeze(scenicSites)});
+  // ---- Veil Echo Stones -------------------------------------------------
+  // One authored hidden landmark per pilot region. At world generation the
+  // runtime appends the chosen stone to a *cloned* world.landmarks array (the
+  // profile's array is shared by every world of the region and stays
+  // immutable), so the native one-time Discovery system picks it up for free
+  // via its 'landmark:<id>' entry — no Discovery, save or profile edits.
+  // Sites are seed-stable, clear and off-route, 180–1100 units from the
+  // region's signature landmark; the tiny prop reuses existing art with a
+  // tasteful shrine-channel glow.
+  const VEIL_ECHOES = {
+    verdant: { id: 'verdant-veil-echo', name: 'The Root That Remembers', prop: 'props/wild-obelisk', scale: 0.82, tint: '#7fae86', glow: '#7ce8a4', clearR: 150 },
+    storm: { id: 'storm-veil-echo', name: 'Siren’s Lost Bell', prop: 'props/waystone-shrine', scale: 0.76, tint: '#8fb8c9', glow: '#7fd4ff', clearR: 150 },
+    frost: { id: 'frost-veil-echo', name: 'Frostbound Lantern', prop: 'props/town-lamppost', scale: 0.9, tint: '#bcd9e8', glow: '#bfe8ff', clearR: 150 }
+  };
+  function veilEcho(regionId) {
+    return VEIL_ECHOES[regionId] || null;
+  }
+
+  RS.ContinentLandmarks=Object.freeze({cohorts,modelAssets,propModels,build,dress,scenicSites:deepFreeze(scenicSites),veilEcho:deepFreeze(veilEcho)});
 })();

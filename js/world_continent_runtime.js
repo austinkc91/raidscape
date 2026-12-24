@@ -77,10 +77,81 @@
   }
   // Dressing happens after native containers/nodes are generated so the
   // same raid seed never moves or rerolls any existing loot due to art.
+  // ---- Veil Echo Stones -------------------------------------------------
+  // One authored hidden landmark per pilot region, appended during dressing
+  // (after native containers/nodes exist, so sites can avoid them). The
+  // profile's landmarks array is shared by every world of the region, so it
+  // is cloned before the echo entry is appended: profiles stay immutable and
+  // the native Discovery 'landmark:<id>' entry is derived from the world only.
+  function echoVeilHash(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  function echoSiteOk(world, p, anchor, x, y, relaxed) {
+    // Rim margin doubles as discovery-approach slack: the fixture approach
+    // point sits at x+500 clamped to w-200, so the site must stay well left.
+    if (x < 160 || y < 160 || x > world.w - 460 || y > world.h - 160) return false;
+    const dA = Math.hypot(x - anchor.x, y - anchor.y);
+    if (dA < 240 || dA > 1000) return false; // inside the authored 180–1100 band
+    if (world.isBlocked(x, y, 30)) return false;
+    if (localDistanceToPath(world.paths, x, y) < (relaxed ? 95 : 135)) return false;
+    for (const c of world.containers || []) if (Math.hypot(c.x - x, c.y - y) < Math.max(c.r || 0, 30) + (relaxed ? 50 : 64)) return false;
+    for (const n of world.nodes || []) if (Math.hypot(n.x - x, n.y - y) < 70) return false;
+    for (const z of world.zones || p.dangerZones || []) if (Math.hypot(z.x - x, z.y - y) < z.radius + (relaxed ? 55 : 75)) return false;
+    for (const c of p.camps || []) if (Math.hypot(c.x - x, c.y - y) < c.radius + (relaxed ? 120 : 160)) return false;
+    for (const q of p.places || []) if (Math.hypot(q.x - x, q.y - y) < (q.radius || 0) + (relaxed ? 95 : 130)) return false;
+    if (Math.hypot(p.town.x - x, p.town.y - y) < (relaxed ? 330 : 430)) return false;
+    const links = RS.ContinentTravelGraph?.travelLinks?.(p.id || regionId(world)) || [];
+    for (const g of links) if (Math.hypot(g.x - x, g.y - y) < (relaxed ? 150 : 200)) return false;
+    return true;
+  }
+  function pickEchoSite(world, p, anchor, rng) {
+    const GOLD = Math.PI * (3 - Math.sqrt(5));
+    // Fixed iteration count and fixed rng draws per step: identical output
+    // for identical (seed, region), independent of earlier world dressing.
+    for (let pass = 0; pass < 2; pass++) {
+      const relaxed = pass === 1;
+      let fallback = null;
+      for (let i = 0; i < 2600; i++) {
+        const a = i * GOLD + rng() * 0.5;
+        const rad = 240 + 760 * ((i * 0.6180339887503608 + rng()) % 1);
+        const x = Math.round(anchor.x + Math.cos(a) * rad), y = Math.round(anchor.y + Math.sin(a) * rad);
+        if (!relaxed) {
+          const d = Math.hypot(x - anchor.x, y - anchor.y);
+          if (d < 380 || d > 860) continue; // prefer a readable mid-band site
+        }
+        if (echoSiteOk(world, p, anchor, x, y, false)) return { x, y };
+        if (!fallback && echoSiteOk(world, p, anchor, x, y, true)) fallback = { x, y };
+      }
+      if (fallback) return fallback;
+    }
+    return null;
+  }
+  function placeVeilEchoes(world) {
+    const p = profileOf(world);
+    if (!p || !RS.ContinentLandmarks?.veilEcho) return;
+    const rid = regionId(world);
+    const recipe = RS.ContinentLandmarks.veilEcho(rid);
+    if (!recipe) return;
+    const marks = world.landmarks || [];
+    if (marks.some(l => l && l.id === recipe.id)) return;
+    const anchor = (p.landmarks || []).find(l => l && l.id === rid + '-landmark');
+    if (!anchor) return;
+    const rng = RS.U.mulberry32(((world.seed >>> 0) ^ 0x9e3779b9 ^ echoVeilHash(recipe.id)) >>> 0);
+    const site = pickEchoSite(world, p, anchor, rng);
+    if (!site) return;
+    const next = marks.slice(); // clone: never mutate the shared profile array
+    next.push({ id: recipe.id, name: recipe.name, x: site.x, y: site.y, kind: 'shrine', clearR: recipe.clearR, glow: recipe.glow, veilEcho: true });
+    world.landmarks = next;
+    world._addProp(recipe.prop, site.x, site.y, recipe.scale, { tint: recipe.tint, shadow: { rx: 52, ry: 15, ox: 2, oy: 5, alpha: 0.3 } });
+    world.landmarkFx.push({ type: 'shrine', x: site.x, y: site.y, color: recipe.glow, name: recipe.name });
+  }
   function dressScenery(world){
     const p=profileOf(world);if(!p||!RS.ContinentLandmarks?.dress)return [];
     const free=(x,y,r=24)=>x>100&&y>100&&x<world.w-100&&y<world.h-100&&!world.isBlocked(x,y,r);
     const result=RS.ContinentLandmarks.dress(world,p,{free,localDistanceToPath});
+    placeVeilEchoes(world);
     world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
     return result;
   }
