@@ -868,7 +868,10 @@
     });
   }
 
-  function rollCasketRewards(tier) {
+  // focus === 'supplies' (Wayfarer's Casket Attunement): the regular single
+  // gear roll is replaced by two ADDITIONAL supply rolls from the SAME tier
+  // pool. Coin range and the independent unique-roll chances are untouched.
+  function rollCasketRewards(tier, focus) {
     const meta = CLUE_TIER_META[tier] || CLUE_TIER_META.easy;
     const coinAmt = Math.floor(meta.coins[0] + Math.random() * (meta.coins[1] - meta.coins[0] + 1));
     const rewards = [{ id: 'coins', count: coinAmt }];
@@ -893,7 +896,9 @@
     };
 
     const sp = supplyPools[tier] || supplyPools.easy;
-    const supplyRolls = tier === 'elite' ? 3 : (tier === 'hard' ? 3 : 2);
+    const suppliesFocused = focus === 'supplies';
+    let supplyRolls = tier === 'elite' ? 3 : (tier === 'hard' ? 3 : 2);
+    if (suppliesFocused) supplyRolls += 2;
     for (let i = 0; i < supplyRolls; i++) {
       const id = sp[Math.floor(Math.random() * sp.length)];
       if (RS.ITEMS && RS.ITEMS[id]) {
@@ -901,9 +906,11 @@
         rewards.push({ id: id, count: cnt });
       }
     }
-    const gp = gearPools[tier] || gearPools.easy;
-    const gearPick = gp[Math.floor(Math.random() * gp.length)];
-    if (RS.ITEMS && RS.ITEMS[gearPick]) rewards.push({ id: gearPick, count: 1 });
+    if (!suppliesFocused) {
+      const gp = gearPools[tier] || gearPools.easy;
+      const gearPick = gp[Math.floor(Math.random() * gp.length)];
+      if (RS.ITEMS && RS.ITEMS[gearPick]) rewards.push({ id: gearPick, count: 1 });
+    }
 
     const ulist = uniqueRolls[tier] || [];
     for (let i = 0; i < ulist.length; i++) {
@@ -917,23 +924,46 @@
 
   let lastCasketLoot = null;
 
-  function openCasket(tier, consumeFromStash) {
+  function openCasket(tier, consumeFromStash, opts) {
     const meta = CLUE_TIER_META[tier];
     if (!meta || !RS.Save) return { ok: false, msg: 'Invalid casket' };
+    // Optional attunement: only {focus:'supplies'} is valid. Anything else
+    // (wrong value, unknown/inherited keys, non-object) fails closed BEFORE
+    // any debit or mutation. Omitted/null opts stays the Traditional default.
+    let focus = null;
+    if (opts !== undefined && opts !== null) {
+      let keys = [];
+      try { keys = Object.keys(opts); } catch (e) { keys = ['<unusable>']; }
+      if (typeof opts !== 'object' || Array.isArray(opts) ||
+          !Object.prototype.hasOwnProperty.call(opts, 'focus') ||
+          opts.focus !== 'supplies' || keys.length !== 1) {
+        return { ok: false, msg: 'Invalid attunement — casket untouched' };
+      }
+      focus = 'supplies';
+      // Explicit attunement is a bank-only transaction: it must have a real
+      // stash debit (consumeFromStash === true) before any rolling, write or
+      // feedback. Any other value fails closed — never a free payout on the
+      // legacy non-bank path. Ordinary (no-focus) calls keep legacy behavior.
+      if (consumeFromStash !== true) {
+        return { ok: false, msg: 'Attunement requires a bank casket debit — casket untouched' };
+      }
+    }
     if (!consumeFromStash) {
       // Non-bank path: unchanged legacy behavior.
-      const rewards = rollCasketRewards(tier);
+      const rewards = rollCasketRewards(tier, focus);
       RS.Save.addToStash(rewards);
       for (let i = 0; i < rewards.length; i++) {
         if (rewards[i].id !== 'coins') recordItem(rewards[i].id, 'act_clues', rewards[i].count);
       }
-      lastCasketLoot = { tier: tier, meta: meta, items: rewards, at: Date.now() };
+      lastCasketLoot = { tier: tier, meta: meta, items: rewards, focus: focus, at: Date.now() };
       const totalGp = rewards.reduce(function (acc, it) {
         const d = RS.ITEMS && RS.ITEMS[it.id];
         return acc + (d ? (d.value || 0) * it.count : 0);
       }, 0);
       showToast('CASKET OPENED', meta.name + ' Reward Casket — ' + fmtGp(totalGp) + ' loot!', meta.color);
-      return { ok: true, rewards: rewards, totalGp: totalGp };
+      const legacyResult = { ok: true, rewards: rewards, totalGp: totalGp };
+      if (focus) legacyResult.focus = focus;
+      return legacyResult;
     }
     // Bank path: one durable transaction — casket debit, full reward credit,
     // collection log and all feedback commit or roll back as a single unit.
@@ -944,7 +974,7 @@
       if (!RS.Save.removeFromStash(meta.casketId, 1) || RS.Save.stashCount(meta.casketId) !== before - 1) {
         return { ok: false, msg: 'Casket debit failed — Bank restored' };
       }
-      const rewards = rollCasketRewards(tier);
+      const rewards = rollCasketRewards(tier, focus);
       // Aggregate repeated reward IDs (supply pools roll with replacement) so
       // the credit verification covers merged stacks exactly.
       const agg = {};
@@ -1014,14 +1044,16 @@
       // All feedback (and the runtime last-loot memory) waits for the commit;
       // an aborted attempt leaves none of it behind.
       RS.Save.txDefer(function () {
-        lastCasketLoot = { tier: tier, meta: meta, items: rewards, at: Date.now() };
+        lastCasketLoot = { tier: tier, meta: meta, items: rewards, focus: focus, at: Date.now() };
         for (let i = 0; i < newSlots.length; i++) {
           const def = (RS.ITEMS && RS.ITEMS[newSlots[i]]) || PET_BY_ID[newSlots[i]];
           showToast('COLLECTION LOG', 'New slot unlocked: ' + (def ? def.name : newSlots[i]), '#ffcf40');
         }
-        showToast('CASKET OPENED', meta.name + ' Reward Casket — ' + fmtGp(totalGp) + ' loot!', meta.color);
+        showToast('CASKET OPENED', meta.name + ' Reward Casket' + (focus === 'supplies' ? ' — SUPPLIES ATTUNED' : '') + ' — ' + fmtGp(totalGp) + ' loot!', meta.color);
       });
-      return { ok: true, rewards: rewards, totalGp: totalGp };
+      const result = { ok: true, rewards: rewards, totalGp: totalGp };
+      if (focus) result.focus = focus;
+      return result;
     });
   }
 
@@ -1671,6 +1703,7 @@
           '<div class="ctr-acts">' +
             '<button type="button" class="mini-btn" data-clue-start="' + t + '"' + (sc > 0 ? '' : ' disabled') + '>START (' + sc + ')</button>' +
             '<button type="button" class="mini-btn clue-open-btn" data-casket-open="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>OPEN CASKET (' + cc + ')</button>' +
+            '<button type="button" class="mini-btn clue-attune-btn" data-casket-attune="' + t + '"' + (cc > 0 ? '' : ' disabled') + '>ATTUNE: SUPPLIES (' + cc + ')</button>' +
           '</div>' +
         '</div>';
       }
@@ -1682,10 +1715,12 @@
           const nm = d ? d.name : it.id;
           return '<span class="casket-loot-chip' + (it.isUnique ? ' unique' : '') + '">' + it.count + '× ' + nm + '</span>';
         }).join('');
-        lastLootHtml = '<div class="casket-last-loot"><div class="cll-hdr">LAST CASKET REWARD (' + lastCasketLoot.meta.name.toUpperCase() + ')</div><div class="cll-chips">' + chips + '</div></div>';
+        lastLootHtml = '<div class="casket-last-loot"><div class="cll-hdr">LAST CASKET REWARD (' + lastCasketLoot.meta.name.toUpperCase() + (lastCasketLoot.focus === 'supplies' ? ' · SUPPLIES ATTUNED' : '') + ')</div><div class="cll-chips">' + chips + '</div></div>';
       }
 
-      bodyHtml = '<div class="clues-wrap">' + actHtml + '<div class="clue-tiers-box">' + scrollBtns + '</div>' + lastLootHtml + '</div>';
+      const attuneHint = '<div class="clue-attune-hint" style="margin:6px 2px 0;font-size:11px;line-height:1.35;opacity:0.85;">WAYFARER\'S CASKET ATTUNEMENT — <strong>OPEN CASKET</strong> keeps the Traditional roll (one gear item + supplies). <strong>ATTUNE: SUPPLIES</strong> trades that single gear roll for two EXTRA supply rolls of the same tier. Coin range and unique chance are unchanged either way.</div>';
+
+      bodyHtml = '<div class="clues-wrap">' + actHtml + '<div class="clue-tiers-box">' + scrollBtns + attuneHint + '</div>' + lastLootHtml + '</div>';
     }
 
     rootEl.innerHTML =
@@ -1730,6 +1765,13 @@
       const openBtn = e.target.closest('[data-casket-open]');
       if (openBtn && !openBtn.disabled) {
         openCasket(openBtn.getAttribute('data-casket-open'), true);
+        renderLogPanel(rootEl, onRefresh);
+        if (onRefresh) onRefresh();
+        return;
+      }
+      const attuneBtn = e.target.closest('[data-casket-attune]');
+      if (attuneBtn && !attuneBtn.disabled) {
+        openCasket(attuneBtn.getAttribute('data-casket-attune'), true, { focus: 'supplies' });
         renderLogPanel(rootEl, onRefresh);
         if (onRefresh) onRefresh();
         return;
