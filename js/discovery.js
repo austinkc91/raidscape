@@ -266,27 +266,33 @@
   // Real generated gates of this world that match an authored link for this
   // region, deduped by distinct side. Mirrors the gate validation identity
   // (portal enter gate, exact region, finite coords, r 72, link anchor).
-  function routeGates(world) {
+  function routeGates(world, observer) {
     const out = [];
     if (!world || world.isDungeon || !Array.isArray(world.containers)) return out;
-    const regionId = (world.region && world.region.id) || 'isle';
+    const regionId = world.region && world.region.id;
+    if (typeof regionId !== 'string' || !regionId || typeof world.isBlocked !== 'function') return out;
     const G = travelGraph();
     if (!G) return out;
     const links = G.travelLinks(regionId) || [];
     const seen = Object.create(null);
     for (let i = 0; i < world.containers.length; i++) {
       const g = world.containers[i];
-      if (!g || !g.continentTravel || !g.portal || g.portalKind !== 'enter') continue;
+      if (!g || g.continentTravel !== true || g.portal !== true || g.portalKind !== 'enter') continue;
       if (g.regionId !== regionId) continue; // foreign or missing side
       if (typeof g.routeId !== 'string' || typeof g.destination !== 'string') continue;
       if (!Number.isFinite(g.x) || !Number.isFinite(g.y) || g.r !== 72) continue;
+      if (g.zoneId !== 'continent-gate:' + g.routeId + ':' + regionId) continue;
+      // Per-frame charting only needs nearby gates. Status checks every side.
+      if (observer && Math.hypot(observer.x - g.x, observer.y - g.y) > g.r + 45) continue;
       let link = null;
       for (let j = 0; j < links.length; j++) {
-        if (links[j].routeId === g.routeId && links[j].destination === g.destination) { link = links[j]; break; }
+        if (links[j].source === regionId && links[j].routeId === g.routeId && links[j].destination === g.destination) { link = links[j]; break; }
       }
       if (!link) continue; // forged or unknown route — not part of the passport
       if (!Number.isFinite(link.x) || !Number.isFinite(link.y)) continue;
       if (Math.hypot(g.x - link.x, g.y - link.y) > 960) continue; // displaced fake
+      // Match ContinentTravel.validate's physical clearance independently of locks.
+      if (world.isBlocked(g.x, g.y, 22)) continue;
       const side = g.routeId + '>' + g.destination;
       if (seen[side]) continue;
       seen[side] = true;
@@ -351,16 +357,17 @@
     if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) return;
     if (!RS.Save || !RS.Save.markDiscovered || !RS.Save.isDiscovered) return;
     if (typeof RS.Save.txOpen === 'function' && RS.Save.txOpen()) return; // outer tx owns storage
-    const entries = routeGates(world);
+    if (typeof world.segBlocked !== 'function') return;
+    const radius = player.r == null ? RS.CFG.player.radius : player.r;
+    if (!Number.isFinite(radius) || radius <= 0) return;
+    const entries = routeGates(world, player);
     if (!entries.length) return;
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i], g = e.gate;
       if (RS.Save.isDiscovered(e.key)) continue;
       if (!retryAllowed(e.key)) continue; // bounded backoff after denied commits
-      const dx = player.x - g.x, dy = player.y - g.y;
-      const reach = g.r + 45;
-      if (dx * dx + dy * dy > reach * reach) continue;
-      if (typeof world.isBlocked === 'function' && world.isBlocked(player.x, player.y, 0)) continue; // illegal position
+      if (world.isBlocked(player.x, player.y, radius)) continue;
+      if (world.segBlocked(player.x, player.y, g.x, g.y)) continue;
       chartRouteSide(e.key);
     }
   }
@@ -1681,8 +1688,7 @@
     // cyan diamond with destination and lock state, without awarding discovery
     // XP or pretending that a planned crossing is an exit.
     if(mapMode!=='select' && RS.ContinentTravelGraph){
-      for(const g of world.containers||[]){
-        if(!g.continentTravel)continue;
+      for(const {gate:g,key} of routeGates(world)){
         const check=RS.ContinentTravelGraph.travelCheck(regionId,g.destination,g.routeId);
         const size=Math.max(6,extR*.76),cm=clampMarker(mx(g.x),my(g.y),size);
         if(cm.off)continue;
@@ -1692,7 +1698,7 @@
         ctx.lineTo(cm.x,cm.y+size);ctx.lineTo(cm.x-size,cm.y);ctx.closePath();ctx.fill();ctx.stroke();
         ctx.fillStyle=color;ctx.font='bold '+Math.round(size*1.1)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(check.ok?'↔':'×',cm.x,cm.y);ctx.restore();
         occupied.push({x:cm.x-size-1,y:cm.y-size-1,w:size*2+2,h:size*2+2});
-        const surveyed=!!(RS.Save&&RS.Save.isDiscovered&&RS.Save.isDiscovered('route-survey:'+regionId+':'+g.routeId+':'+g.destination));
+        const surveyed=!!(RS.Save&&RS.Save.isDiscovered&&RS.Save.isDiscovered(key));
         specs.push({px:cm.x,py:cm.y,r:size,text:String(g.name+(check.ok?'':' · LOCKED')+(surveyed?' · CHARTED':'')).toUpperCase(),color,font:fontPx,cur:false,priority:2,skipIfOverlap:40});
       }
     }
