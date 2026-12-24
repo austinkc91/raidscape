@@ -16,6 +16,15 @@
   const ZOOM_MIN = 0.5;
   const ZOOM_MAX = 0.7;
 
+  // Fixed north-up 3D rig constants, mirrored from scene3d.js (BASE_DIST 410,
+  // PITCH 44deg, FOV 42deg) ONLY to derive the indoor ground band for the
+  // native-dungeon positional clamp below. The rig itself stays untouched and
+  // in scene3d.js; if these ever drift apart, the indoor clamp band is the
+  // only consumer here (a wider band is always hero-safe, never offscreen).
+  const RIG_BASE_DIST = 410;
+  const RIG_PITCH = 44 * Math.PI / 180;
+  const RIG_HALF_FOV = 21 * Math.PI / 180;
+
   function Camera(opts) {
     this.x = 0;
     this.y = 0;
@@ -117,6 +126,39 @@
     this.zoom = this.zoomFor(viewW, viewH);
     const uz = this.userZoom || 1;
     const vw = viewW / this.zoom / uz, vh = viewH / this.zoom / uz;
+    // Native 3D indoor rooms (dungeons) are SMALLER than the 3D rig's real
+    // ground footprint, so the legacy 2D-fallback math (viewHeight 1050 ->
+    // ~3246x1500 "viewport") pinned the camera to the world centre and left
+    // the hero completely offscreen on entry. When the actual 3D renderer is
+    // ready, clamp the dungeon camera against the rig's REAL visible ground
+    // band instead so the followed hero always stays on screen while room
+    // edges remain reachable. The 2D fallback (renderer not ready) and the
+    // overworld keep the exact legacy clamp; yaw, zoom range and input are
+    // untouched — position only.
+    if (world && world.isDungeon && RS.Scene3D && RS.Scene3D.ready) {
+      const dist = RIG_BASE_DIST / uz;
+      const back = dist * Math.cos(RIG_PITCH);
+      const camH = dist * Math.sin(RIG_PITCH);
+      // Ground y offsets from the camera target: the shallow bottom-of-frustum
+      // ray lands far north (screen up), the steep top-of-frustum ray lands
+      // close (screen down). Both are world-down offsets (y-down convention).
+      const farOff = back - camH / Math.tan(RIG_PITCH - RIG_HALF_FOV); // negative
+      const nearOff = back - camH / Math.tan(RIG_PITCH + RIG_HALF_FOV); // positive
+      // Keep the followed hero (within ~lookAhead of the camera target) clear
+      // of the frustum edges by a pixel-safe margin: generous at the top so
+      // the hero's raised head (z=65) also stays inside the frame.
+      const slack = 40 + 30 / uz;
+      const yMin = this.y - nearOff + 60 + slack;
+      const yMax = this.y - farOff - 100 - slack;
+      const lo = U.clamp(Math.min(yMin, yMax), 0, world.h);
+      const hi = U.clamp(Math.max(yMin, yMax), 0, world.h);
+      this.y = (lo <= hi) ? U.clamp(this.y, lo, hi) : (lo + hi) / 2;
+      // Horizontal: the room is narrower than the ground band at every
+      // supported zoom, so keep the camera inside the world bounds only —
+      // never centre-pin it off the hero like the legacy 2D span did.
+      this.x = U.clamp(this.x, 0, world.w);
+      return;
+    }
     if (world.w <= vw) this.x = world.w / 2;
     else this.x = U.clamp(this.x, vw / 2, world.w - vw / 2);
     if (world.h <= vh) this.y = world.h / 2;
