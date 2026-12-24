@@ -992,7 +992,8 @@
   function enterSecretDungeon(con) {
     if (!state.insideDungeon || !overworld || !player || !combat || !lootSys || !raid || raid.state !== 'active') return false;
     const root = secretVaultRoot();
-    if (!root) return false;
+    if (!root || world !== root.floors[1].world || !world.runePuzzle?.solved ||
+        con?.portalKind !== 'secret_enter' || con.locked || !world.containers.includes(con)) return false;
     let session = root.floors[SECRET_VAULT_SESSION_ID];
     if (!session || !session.world) {
       const sw = RS.Dungeons.createSecretWorld ? RS.Dungeons.createSecretWorld(root.floors[1].world, root.baseSeed) : null;
@@ -1032,6 +1033,7 @@
     syncDungeonWorld();
     RS.Audio.dungeonEnter();
     RS.ContinentCampaigns?.syncHud(raid, world);
+    RS.Quests?.onSecretVaultEntry?.();
     RS.UI.showHint('Rootbound Secret Vault — the Root Door behind you is the only way back. Loot fast, then return.', 5.5);
     RS.UI.resetCache();
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);

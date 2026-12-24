@@ -557,6 +557,84 @@
         items: [{ id: 'xp_lamp_small', count: 1 }],
       },
     },
+    // ── The Greenwarden saga ─ three ordered Verdant Marches chapters from
+    // the Lorekeeper. Each chapter proves one real place of the march — the
+    // live continent profile resolves the site, never a copied coordinate —
+    // and a living return; the next chapter opens only from a finished
+    // predecessor (the engine's requiresQuest gate). Rewards stay on the
+    // established ladder (coins + one XP lamp per chapter): no inflation.
+    {
+      id: 'verdant_lorekeeper_crown',
+      requiresQuest: 'lorekeeper_verdant_tally',
+      regionId: 'verdant',
+      title: 'The Crown\u2019s Witness',
+      difficulty: 'Hard',
+      points: 2,
+      giverId: 'verdant:quest',
+      giverName: 'Greenwarden Lorekeeper',
+      summary: 'Stand beneath the eldest canopy of The Verdant Crown, then carry the witness home alive — the first truth of the Greenwarden saga.',
+      dialogue: {
+        intro: "So the Lanternbearers trust you this far. Then hear the first truth: The Verdant Crown — the eldest canopy in the Marches — remembers every oath sworn beneath it. Stand in its oldest light, come back alive, and the Greenwarden will owe you a story. Chapter one of three, Lanternbearer. No heroics required — the Crown has outlasted braver.",
+        inProgress: "The Crown's oldest boughs wait in the Verdant Marches. Stand beneath them, then carry the witness home alive. The ledger is patient, but it does open only for survivors.",
+        complete: "The Crown spoke, and you carried its voice home. The Marches do not forget a witness — nor the Lorekeeper who owes. Chapter two will find you at my desk.",
+      },
+      steps: [
+        { id: 'crown_witness', bankOn: 'crown_return', kind: 'reach_place', placeId: 'verdant-landmark', locName: 'The Verdant Crown', r: 480, goal: 1, label: 'Stand beneath the elder canopy of The Verdant Crown' },
+        { id: 'crown_return', kind: 'extract_any', requires: 'crown_witness', label: 'Extract alive from Verdant in the same raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 150,
+        items: [{ id: 'xp_lamp_small', count: 1 }],
+      },
+    },
+    {
+      id: 'verdant_lorekeeper_vault',
+      regionId: 'verdant',
+      title: 'The Rootbound Vault',
+      difficulty: 'Hard',
+      points: 2,
+      giverId: 'verdant:quest',
+      giverName: 'Greenwarden Lorekeeper',
+      requiresQuest: 'verdant_lorekeeper_crown',
+      summary: 'Read the root-bound seals beneath Rootbound Sanctum with your own eyes, then return alive — the Lorekeepers\u2019 vault opens only to witnesses.',
+      dialogue: {
+        intro: "You witnessed the Crown, so I will show you its ledger. Beneath Rootbound Sanctum lies the Lorekeepers' vault — every root-bound secret of the Marches sealed in heartwood. Go down, read the seals with your own eyes, and return. What you learn there stays between us... unless you make me regret it.",
+        inProgress: "The Rootbound Sanctum vault waits below the Marches. Descend to the seals, then bring word back alive. The vault does not reward the dead, however well-read.",
+        complete: "You read the seals and lived to tell. The vault stays shut — and your name is now carved beside the Lorekeepers' own. One chapter remains, and it is the hardest to keep.",
+      },
+      steps: [
+        { id: 'vault_seals', bankOn: 'vault_return', kind: 'enter_vault', placeId: 'verdant-dungeon', locName: 'Rootbound Secret Vault', goal: 1, label: 'Enter the Secret Vault behind Rootbound Sanctum’s rune door' },
+        { id: 'vault_return', kind: 'extract_any', requires: 'vault_seals', label: 'Extract alive from Verdant in the same raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 175,
+        items: [{ id: 'xp_lamp_medium', count: 1 }],
+      },
+    },
+    {
+      id: 'verdant_lorekeeper_pact',
+      regionId: 'verdant',
+      title: 'The Brambleheart Pact',
+      difficulty: 'Hard',
+      points: 3,
+      giverId: 'verdant:quest',
+      giverName: 'Greenwarden Lorekeeper',
+      requiresQuest: 'verdant_lorekeeper_vault',
+      summary: 'Witness the Marches\u2019 oldest covenant at Brambleheart\u2019s heartwood and return alive — the final chapter that pays the Greenwarden\u2019s debt.',
+      dialogue: {
+        intro: "Last of the three, and the hardest to keep. Brambleheart — the elder treant — holds the Marches' oldest pact: a covenant of root and lantern-light neither side may break. Walk to its heartwood, witness the pact unbroken, and return alive. Then the Greenwarden's debt is fully paid, and the Verdant Marches are yours to roam.",
+        inProgress: "Brambleheart's heartwood stands at the Marches' far edge. Witness the old pact, then return alive to close the saga. It has waited centuries; it can wait one more day.",
+        complete: "The pact stands, the Crown witnessed it, and the vault keeps its seals. Go freely, Lanternbearer — the Verdant Marches remember your name, and so do I.",
+      },
+      steps: [
+        { id: 'pact_witness', bankOn: 'pact_return', kind: 'reach_place', placeId: 'verdant-boss', locName: 'Brambleheart\u2019s heartwood', r: 480, goal: 1, label: 'Witness the old pact at Brambleheart\u2019s heartwood' },
+        { id: 'pact_return', kind: 'extract_any', requires: 'pact_witness', label: 'Extract alive from Verdant in the same raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 200,
+        items: [{ id: 'xp_lamp_large', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -633,9 +711,34 @@
     return map[id] || null;
   }
 
+  // A visit belongs to the live raid until extraction banks both steps.
+  // Ignore unpaired visit counters left by earlier saves after a loss.
+  const raidVisits = new WeakMap();
+  function witnessPlace(q, step, player) {
+    const game = window.__game;
+    const raid = game?.raid;
+    if (!raid || raid.state !== 'active' || raid.outcome || raid.region?.id !== q.regionId ||
+        game.world?.region !== raid.region || game.player !== player || !player?.alive) return;
+    raidVisits.set(raid, step);
+    notifyRaid('Quest location reached: ' + step.locName + ' (' + q.title + ')');
+  }
+
+  function onSecretVaultEntry() {
+    const game = window.__game;
+    if (!game?.insideDungeon || game.dungeon !== 'verdant-dungeon' ||
+        game.world?.id !== 'verdant_secret_vault') return;
+    const q = getQuestDef('verdant_lorekeeper_vault');
+    if (questStatus(q.id) === 'in_progress') witnessPlace(q, q.steps[0], game.player);
+  }
+
   function stepProgress(questDef, qState, step) {
     if (!qState) return 0;
     if (qState.status === 'complete') return step.goal;
+    if (step.bankOn && !qState.steps?.[step.bankOn]) {
+      const raid = window.__game?.raid;
+      return raid && (raid.state === 'active' || raid.state === 'extracted') &&
+        raidVisits.get(raid) === step ? step.goal : 0;
+    }
     const v = qState.steps && typeof qState.steps[step.id] === 'number' ? qState.steps[step.id] : 0;
     return Math.min(step.goal, Math.max(0, Math.floor(v)));
   }
@@ -1082,6 +1185,27 @@
     if (!world) return true;
     return !world.continentProfile;
   }
+  // The standing continent profile, if the player actually stands on a
+  // continent world — same live-world authority as legacyLocationAuthority.
+  // Greenwarden saga places resolve from the profile the world compiled,
+  // never from copied coordinates or player fields.
+  function liveContinentProfile() {
+    let game = null;
+    try { game = (typeof window !== 'undefined' && window.__game) || null; } catch (e) { game = null; }
+    const world = game && game.world;
+    return (world && world.continentProfile) || null;
+  }
+  // The live world's copy of a saga place: only the standing continent
+  // profile can resolve a reach_place site, so the tracker never draws an
+  // arrow toward a place the player cannot actually reach.
+  function livePlaceSpot(step) {
+    if (!step || !step.placeId) return null;
+    const profile = liveContinentProfile();
+    if (!profile || !Array.isArray(profile.places)) return null;
+    const place = profile.places.find(p => p && p.id === step.placeId);
+    if (!place || !Number.isFinite(place.x) || !Number.isFinite(place.y)) return null;
+    return place;
+  }
 
   // Foreign-world HUD look-ahead target: an extraction step that can genuinely
   // progress on a foreign continent world (extraction credits do not depend on
@@ -1102,7 +1226,14 @@
 
   function onQuestLocationCheck(player) {
     if (!player || !player.alive || !RS.Save) return;
-    if (!legacyLocationAuthority()) return;
+    // Continent worlds keep live region authority with World.onRegionVisit
+    // and EncounterRegistry: legacy reach_loc sites never credit there. The
+    // Greenwarden saga's `reach_place` steps instead resolve against the live
+    // continent profile and credit only inside their own march — a foreign
+    // world, another continent or an unmatched placeId stays inert.
+    const legacy = legacyLocationAuthority();
+    const profile = legacy ? null : liveContinentProfile();
+    if (!legacy && !profile) return;
     let dirty = false;
     for (let i = 0; i < QUESTS.length; i++) {
       const q = QUESTS[i];
@@ -1111,14 +1242,28 @@
       if (!qSt.steps) qSt.steps = {};
       for (let j = 0; j < q.steps.length; j++) {
         const s = q.steps[j];
-        if (s.kind !== 'reach_loc') continue;
         if (stepProgress(q, qSt, s) >= s.goal) continue;
         if (!stepUnlocked(q, qSt, s)) continue;
-        const d = Math.hypot(player.x - s.x, player.y - s.y);
-        if (d <= (s.r || 450)) {
+        let target = null;
+        if (legacy) {
+          if (s.kind !== 'reach_loc') continue;
+          target = { x: s.x, y: s.y, r: s.r || 450, name: s.locName || s.label };
+        } else {
+          if (s.kind !== 'reach_place' || q.regionId !== profile.id) continue;
+          const place = Array.isArray(profile.places) ? profile.places.find(p => p && p.id === s.placeId) : null;
+          if (!place || place.regionId !== q.regionId) continue;
+          target = { x: place.x, y: place.y, r: s.r || 450, name: s.locName || s.label };
+        }
+        if (!Number.isFinite(target.x) || !Number.isFinite(target.y)) continue;
+        const d = Math.hypot(player.x - target.x, player.y - target.y);
+        if (d <= target.r) {
+          if (s.bankOn) {
+            witnessPlace(q, s, player);
+            continue;
+          }
           qSt.steps[s.id] = s.goal;
           dirty = true;
-          notifyRaid('Quest location reached: ' + (s.locName || s.label) + ' (' + q.title + ')');
+          notifyRaid('Quest location reached: ' + target.name + ' (' + q.title + ')');
           if (allStepsDone(q, qSt)) {
             notifyRaid('Quest ready to turn in: ' + q.title + '!');
           }
@@ -1130,6 +1275,16 @@
 
   function onQuestExtract(extractedList, regionId) {
     if (!RS.Save) return;
+    // An omitted region (direct/API callers) resolves from the live world —
+    // the same authority the arrival tracker uses. An explicit null (an
+    // extraction outside any known region) still skips every region-locked
+    // quest; nothing here invents a region the world does not report.
+    if (regionId === undefined) {
+      let game = null;
+      try { game = (typeof window !== 'undefined' && window.__game) || null; } catch (e) { game = null; }
+      const live = game && game.world && game.world.region && game.world.region.id;
+      regionId = typeof live === 'string' && live ? live : null;
+    }
     const counts = {};
     if (Array.isArray(extractedList)) {
       for (let i = 0; i < extractedList.length; i++) {
@@ -1153,6 +1308,18 @@
         if (prev >= s.goal) continue;
         if (!stepUnlocked(q, qSt, s)) continue;
         if (s.kind === 'extract_any') {
+          const visit = q.steps.find(step => step.bankOn === s.id);
+          if (visit) {
+            const game = window.__game;
+            const raid = game?.raid;
+            if (raid?.state !== 'extracted' || raidVisits.get(raid) !== visit ||
+                raid.region?.id !== q.regionId || game.world?.region !== raid.region ||
+                game.insideDungeon || !game.player?.alive) continue;
+            qSt.steps[visit.id] = visit.goal;
+            // A refused outer settlement rolls back both steps and retries
+            // this same raid. Keep its witness until the write succeeds.
+            RS.Save.txDefer(() => raidVisits.delete(raid));
+          }
           qSt.steps[s.id] = s.goal;
           dirty = true;
         } else if (s.kind === 'extract_item' && Array.isArray(s.itemIds)) {
@@ -1708,6 +1875,22 @@
             const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
             meta = dir + ' ' + dM + 'm';
           }
+        } else if (s.bankOn && player && RS.CFG) {
+          // Saga places resolve only from the standing continent profile;
+          // anywhere else the tracker admits the site is unreachable rather
+          // than drawing an arrow at coordinates the world does not contain.
+          const spot = livePlaceSpot(s);
+          if (spot) {
+            const dM = Math.max(0, Math.round(Math.hypot(spot.x - player.x, spot.y - player.y) * RS.CFG.metersPerPx));
+            const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+            const ang = Math.atan2(spot.y - player.y, spot.x - player.x);
+            const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
+            meta = dir + ' ' + dM + 'm';
+          } else if (s.kind === 'enter_vault' && window.__game?.dungeon === s.placeId) {
+            meta = window.__game.world.runePuzzle?.solved ? 'ENTER ROOT DOOR' : 'LIGHT BOTH RUNES';
+          } else {
+            meta = 'TRAVEL TO VERDANT';
+          }
         }
         rows.push({
           id: 'quest_' + q.id + '_' + s.id,
@@ -1738,6 +1921,7 @@
     onEnemyDeath: onQuestEnemyDeath,
     onLocationCheck: onQuestLocationCheck,
     onExtract: onQuestExtract,
+    onSecretVaultEntry,
     useXpLamp: useXpLamp,
     dialogueFor: questDialogue,
     getHudEntries: getHudEntries,

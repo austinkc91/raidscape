@@ -115,6 +115,18 @@
   const HUB_SERVICE_REACH = 240; // px — standing at an authored approach point
   const LOREKEEPER_QUEST_ID = 'lorekeeper_verdant_tally';
 
+  // Display and acceptance both resolve the first unpaid chapter. A ready
+  // quest still belongs to the player until the journal payout commits.
+  function lorekeeperQuest() {
+    let def = RS.Quests.get(LOREKEEPER_QUEST_ID);
+    while (def && RS.Quests.status(def.id) === 'complete') {
+      const next = RS.Quests.list.find(q => q.giverId === 'verdant:quest' && q.requiresQuest === def.id);
+      if (!next) break;
+      def = next;
+    }
+    return def;
+  }
+
   function hubServicesFor(args) {
     const game = window.__game;
     const { world, player, raid, lootSys } = args || {};
@@ -175,10 +187,11 @@
     }
     if (svc.role === 'quest') {
       if (!RS.Quests || typeof RS.Quests.get !== 'function') return { ok: false, msg: 'The journal is shut.' };
-      const def = RS.Quests.get(LOREKEEPER_QUEST_ID);
+      const def = lorekeeperQuest();
       if (!def) return { ok: false, msg: 'The Lorekeeper has no words for you today.' };
       const status = typeof RS.Quests.status === 'function' ? RS.Quests.status(def.id) : 'not_started';
-      const line = def.dialogue && (status === 'in_progress' ? def.dialogue.inProgress : status === 'complete' ? def.dialogue.complete : def.dialogue.intro);
+      const line = status === 'ready' ? 'Turn in ' + def.title + ' in your quest journal to collect your reward.' :
+        def.dialogue && (status === 'in_progress' ? def.dialogue.inProgress : status === 'complete' ? def.dialogue.complete : def.dialogue.intro);
       if (status !== 'not_started') {
         return { ok: true, serviceId: svc.id, service: svc.name, status: status, offer: null, line: line || def.summary };
       }
@@ -203,7 +216,7 @@
     if (!svc || svc.role !== 'quest') return { ok: false, msg: 'Not a quest giver.' };
     if (!serviceInReach(args && args.player, svc)) return { ok: false, msg: 'Walk closer first.' };
     if (!RS.Quests || typeof RS.Quests.start !== 'function') return { ok: false, msg: 'The journal is shut.' };
-    if (questId !== LOREKEEPER_QUEST_ID || !RS.Quests.get(questId)) {
+    if (!questId || questId !== lorekeeperQuest()?.id || RS.Quests.status(questId) !== 'not_started') {
       return { ok: false, msg: 'The Lorekeeper does not offer that.' };
     }
     const res = RS.Quests.start(questId);
