@@ -609,10 +609,6 @@
     if(overworld.continentProfile && !(overworld.containers||[]).includes(con))return false;
     const def = RS.Dungeons ? RS.Dungeons.get(con.dungeonId,overworld) : null;
     if (!def) return false;
-    // Mark the cave mouth as discovered when stepping into its interior even
-    // if the player entered via a debug/staging hook that skipped the overworld
-    // proximity update.
-    const caveDisc = RS.Discovery ? RS.Discovery.markCave(overworld, def.id) : null;
     let root = dungeonSessions[def.id];
     if (!root) {
       root = {
@@ -620,22 +616,13 @@
         floors: {}, currentFloor: 1,
         baseSeed: ((overworld.seed ^ 0x7f3a11c5) >>> 0) || 1,
       };
-      dungeonSessions[def.id] = root;
     }
-    // Endgame Raid Key gate: requires 1 matching Raid Key in the raider's pack.
-    let keyDebited = false;      // this call spends the key (rolled back on a failed entry)
-    let builtFloorHere = false;  // floors[1] built by this call (dropped on a failed entry)
-    // Exact key refund for a failed entry; only ever used for a verified debit.
-    function restoreKeyStack(id, n) {
-      const items = (lootSys.inv && lootSys.inv.items) || [];
-      for (let i = 0; i < items.length; i++) {
-        if (items[i] && items[i].id === id) { items[i].count += n; return; }
-      }
-      if (n > 0) items.push({ id: id, count: n });
-    }
+    let slot = -1;
+    let refundKey = null;
+    let keyName;
     if (def.raidKey && !root.unlocked) {
       const keyDef = RS.ITEMS && RS.ITEMS[def.raidKey];
-      const keyName = keyDef ? keyDef.name : def.raidKey;
+      keyName = keyDef ? keyDef.name : def.raidKey;
       const haveKey = lootSys && lootSys.inv ? lootSys.inv.countOf(def.raidKey) : 0;
       if (haveKey <= 0) {
         RS.Audio.deny();
@@ -647,7 +634,6 @@
       // debit so a refused/throwing construction never spends the key, unlocks
       // the session or transitions.
       const pack = (lootSys.inv && lootSys.inv.items) || [];
-      let slot = -1;
       for (let i = 0; i < pack.length; i++) {
         if (pack[i] && pack[i].id === def.raidKey) { slot = i; break; }
       }
@@ -655,13 +641,48 @@
         RS.Audio.deny();
         return false;
       }
-      root.currentFloor = 1;
-      if (!root.floors[1]) builtFloorHere = true;
+      const stack = pack[slot];
+      const count = stack.count;
+      refundKey = function () {
+        stack.count = count;
+        if (pack[slot] !== stack) pack.splice(slot, 0, stack);
+      };
+    }
+    // Keep a newly built floor private until every world switch succeeds.
+    let session = root.floors[1];
+    if (!session) {
       try {
-        getFloorSession(root, 1);
-      } catch (err) {
-        return false; // construction refused/threw: no debit, no unlock, no transition
-      }
+        const dWorld = RS.Dungeons.createWorld(def, overworld, root.baseSeed, 1);
+        if (!dWorld || !dWorld.spawn) return false;
+        session = {
+          id: def.id, def: def, floorIndex: 1, root: root, world: dWorld,
+          enemies: [], camps: [], spawned: false,
+          zone: dWorld.zone, tier: dWorld.tier,
+          rng: U.mulberry32(((dWorld.seed ^ 0x51ed270b) >>> 0) || 1),
+        };
+      } catch (err) { return false; }
+    }
+    // Native swaps replace references and clear live effects in place. Normal
+    // dungeon exit would also discard the old target and projectile activity.
+    function capture(obj, fields) {
+      const values = {};
+      for (const field of fields) values[field] = obj[field];
+      return values;
+    }
+    const hadOuter = Object.prototype.hasOwnProperty.call(combat, '_outer');
+    const oldCombat = capture(combat, ['world', 'enemies', 'camps', '_outer', 'target', 'hover', 'targetT']);
+    const effects = combat.fx && combat.fx.slice();
+    const active = (combat.projectiles || []).concat(combat.splatPool || []).filter(e => e.active);
+    const oldLoot = capture(lootSys, ['world', 'containers', 'nodes', 'near', 'search']);
+    const searchT = oldLoot.search && oldLoot.search.c.searchT;
+    const packWorld = lootSys.inv.world;
+    const oldPlayer = capture(player, ['x', 'y', 'vx', 'vy', 'angle', 'targetAngle']);
+    const oldCamera = capture(camera, ['x', 'y', 'shakeX', 'shakeY', 'kickX', 'kickY', 'trauma']);
+    const follower = RS.Followers?.getActive?.();
+    const oldFollower = follower && capture(follower, ['x', 'y', 'vx', 'vy', 'guardX', 'guardY', 'target', 'assistTarget']);
+    const scene = RS.Scene3D;
+
+    if (refundKey) {
       // Debit through the existing checked pack helper and verify the carried
       // count actually dropped by exactly 1 (guards a silent true no-op).
       const before = lootSys.inv.countOf(def.raidKey);
@@ -669,42 +690,23 @@
       try { spent = lootSys._consumeFrom('pack', slot, def.raidKey) === true; } catch (e) { spent = false; }
       const after = lootSys.inv.countOf(def.raidKey);
       if (!spent || before - after !== 1) {
-        if (after < before) restoreKeyStack(def.raidKey, before - after); // exact refund, should never fire
+        refundKey();
         RS.Audio.deny();
         RS.Render.spawnFloat('LOCKED — NEEDS ' + keyName.toUpperCase(), player.x, player.y - 54, '#ff7b8a', 14);
         return false;
       }
-      keyDebited = true;
-      root.unlocked = true;
-      RS.Render.spawnFloat('UNLOCKED WITH ' + keyName.toUpperCase(), player.x, player.y - 54, def.glow || '#ffcf40', 15);
     }
-    function getFloorSession(rt, fl) {
-      if (!rt.floors[fl]) {
-        const dWorld = RS.Dungeons.createWorld(rt.def, overworld, rt.baseSeed, fl);
-        rt.floors[fl] = {
-          id: rt.def.id, def: rt.def, floorIndex: fl, root: rt, world: dWorld,
-          enemies: [], camps: [], spawned: false,
-          zone: dWorld.zone, tier: dWorld.tier,
-          rng: U.mulberry32(((dWorld.seed ^ 0x51ed270b) >>> 0) || 1),
-        };
-      }
-      return rt.floors[fl];
-    }
-    root.currentFloor = 1;
-    if (!root.floors[1]) builtFloorHere = true;
-    const session = getFloorSession(root, 1);
-    dungeonSession = session;
 
-    world = session.world;
-    api.world = world;
-    // Snapshot for an exact rollback if the world swap fails after a debit.
-    const px0 = con.x, py0 = con.y;
-    const zoneSnap = raid.zones.map(function (z) { return { p: z.progress, i: z.inside, w: z._wasInside }; });
-    const az0 = raid.activeZone;
+    let sceneAttempted = false;
     try {
-      combat.enterDungeonWorld(session, overworld);
-      lootSys.setWorld(session.world);
-      if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(session.world);
+      world = session.world;
+      api.world = world;
+      if (combat.enterDungeonWorld(session, overworld) === false) throw new Error('Combat refused entry');
+      if (lootSys.setWorld(world) === false) throw new Error('Loot refused entry');
+      if (scene && scene.setWorld) {
+        sceneAttempted = true;
+        if (scene.setWorld(world) === false) throw new Error('Scene refused entry');
+      }
 
       // Arrive at the hall's south end, facing north toward the doorway.
       player.x = session.world.spawn.x;
@@ -712,44 +714,52 @@
       player.vx = 0; player.vy = 0;
       player.angle = -Math.PI / 2;
       player.targetAngle = -Math.PI / 2;
-      if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
-      resetInputKeepKeys();
-
-      // Overworld extraction portals are out of reach indoors: clear any
-      // progress that was charging on the way in and keep the travel anchor
-      // at the entry point so the teleport adds no distance.
-      raid._px = player.x;
-      raid._py = player.y;
-      state.enduranceDist = raid.distance;
-      for (let i = 0; i < raid.zones.length; i++) {
-        const z = raid.zones[i];
-        z.progress = 0;
-        z.inside = false;
-        z._wasInside = false;
-      }
-      raid.activeZone = null;
-      state.zonesWereInside = raid.zones.map(function () { return false; });
-      state.lastBeep = 0;
-
       resetCameraFacing(player.x, player.y, player.angle);
       camera.clampTo(world, W, H);
+      if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
     } catch (err) {
-      // Real entry failure: refund the key exactly, undo the unlock and the
-      // freshly built floor, and restore the overworld state untouched.
-      if (keyDebited) { restoreKeyStack(def.raidKey, 1); root.unlocked = false; keyDebited = false; }
-      if (builtFloorHere) delete root.floors[1];
-      dungeonSession = null;
       world = overworld;
       api.world = world;
-      player.x = px0; player.y = py0;
-      for (let i = 0; i < raid.zones.length && i < zoneSnap.length; i++) {
-        raid.zones[i].progress = zoneSnap[i].p;
-        raid.zones[i].inside = zoneSnap[i].i;
-        raid.zones[i]._wasInside = zoneSnap[i].w;
+      Object.assign(combat, oldCombat);
+      if (!hadOuter) delete combat._outer;
+      if (effects) combat.fx.splice(0, combat.fx.length, ...effects);
+      for (const effect of active) effect.active = true;
+      Object.assign(lootSys, oldLoot);
+      lootSys.inv.world = packWorld;
+      if (oldLoot.search) oldLoot.search.c.searchT = searchT;
+      Object.assign(player, oldPlayer);
+      Object.assign(camera, oldCamera);
+      if (follower) Object.assign(follower, oldFollower);
+      if (refundKey) refundKey();
+      // A renderer may have cleared its old scene before rejecting the load.
+      if (sceneAttempted) {
+        try { scene.setWorld(world); } catch (restoreError) { console.warn('Scene restore failed', restoreError); }
       }
-      raid.activeZone = az0;
       return false;
     }
+
+    dungeonSessions[def.id] = root;
+    root.floors[1] = session;
+    root.currentFloor = 1;
+    root.unlocked = true;
+    dungeonSession = session;
+    resetInputKeepKeys();
+
+    // Overworld extraction portals are out of reach indoors: clear any
+    // progress that was charging on the way in and keep the travel anchor
+    // at the entry point so the teleport adds no distance.
+    raid._px = player.x;
+    raid._py = player.y;
+    state.enduranceDist = raid.distance;
+    for (let i = 0; i < raid.zones.length; i++) {
+      const z = raid.zones[i];
+      z.progress = 0;
+      z.inside = false;
+      z._wasInside = false;
+    }
+    raid.activeZone = null;
+    state.zonesWereInside = raid.zones.map(function () { return false; });
+    state.lastBeep = 0;
 
     // Indoor biome/danger announcements are suppressed until we're back out.
     state.dangerTier = null;
@@ -766,7 +776,9 @@
     api.insideDungeon = true;
     api.dungeon = def.id;
 
+    const caveDisc = RS.Discovery ? RS.Discovery.markCave(overworld, def.id) : null;
     RS.Render.resetParticles();
+    if (refundKey) RS.Render.spawnFloat('UNLOCKED WITH ' + keyName.toUpperCase(), player.x, player.y - 54, def.glow || '#ffcf40', 15);
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
     if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
