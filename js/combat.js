@@ -2685,10 +2685,15 @@
     else if (skillId === 'ranged') mul *= 1 + Math.min(0.8, gs.rangedDamageMul || 0);
     dmg = dmg * mul;
     // Roll critical hits from worn gear: +50% base crit damage plus the
-    // gear's crit-damage bonus.
-    const critChance = Math.min(0.75, gs.critChance || 0);
+    // gear's crit-damage bonus. Style-typed mastery crit (melee/ranged) is
+    // credited only to the combat style it is advertised for; generic gear
+    // crit applies everywhere. Existing 0.75 / 2.0 caps still apply to the sum.
+    const typedCritChance = skillId === 'melee' ? (gs.meleeCritChance || 0)
+      : (skillId === 'ranged' ? (gs.rangedCritChance || 0) : 0);
+    const critChance = Math.min(0.75, (gs.critChance || 0) + typedCritChance);
     const crit = critChance > 0 && this.rng() < critChance;
-    if (crit) dmg = dmg * (1.5 + Math.min(2.0, gs.critMult || 0));
+    const typedCritMult = skillId === 'melee' ? (gs.meleeCritMult || 0) : 0;
+    if (crit) dmg = dmg * (1.5 + Math.min(2.0, (gs.critMult || 0) + typedCritMult));
     dmg = Math.round(dmg);
     let killed = en.hit(dmg, ang, this, hx, hy);
     const dealt = (en.lastHitDamage != null) ? Math.max(0, en.lastHitDamage) : Math.max(0, dmg);
