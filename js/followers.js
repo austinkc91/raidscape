@@ -795,6 +795,14 @@
     const dFol = Math.hypot(active.x - enemy.x, active.y - enemy.y);
     const reach = (atk.range || 48) + enemy.r + active.r + 16;
     if (dFol > reach) return false;
+    // Native LOS gate: a solid wall between the enemy and the active
+    // follower means the swing physically cannot reach them, so no melee
+    // intercept or taunt happens regardless of distance or taunt bias.
+    // The strike then resolves against the player only if the player is
+    // actually visible (combat.js handles that separately).
+    const w = combat.world;
+    if (w && typeof w.segBlocked === 'function' &&
+        w.segBlocked(enemy.x, enemy.y, active.x, active.y)) return false;
     // Follower intercepts if it is closer than player, or tanking/guarding nearby
     const tauntBias = (active.def.taunt || 1) * (active.stance === 'guard' ? 1.35 : 1);
     if (dFol <= dPlayer * tauntBias || dPlayer > reach) {
