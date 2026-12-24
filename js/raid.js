@@ -25,6 +25,65 @@
     { name: 'Sable the Reaver', kind: 'skeleton', title: 'Reaver', relic: { id: 'ether', count: 2 } },
   ];
 
+  // ---- Roadmap #12: seeded rotation of real regional encounters ----
+  // Staged continent regions rotate caravan guardian composition and bounty
+  // identity per run seed through the standalone Adventure Director module
+  // (index.html loads it before this file), drawing every roaming actor from
+  // the region's own authored native catalog. Native legacy regions have no
+  // catalog entry and keep the original generic encounters untouched.
+  // Selection is a pure function of (regionId, seed): no placement RNG is
+  // consumed, so fixed seeds always reproduce exact encounters and the
+  // encounter counts / reward budgets never change. The fallback below
+  // mirrors RS.AdventureDirector.patternFor exactly for contexts where the
+  // module is not loaded; parity is asserted by the task fixtures.
+  const REGIONAL_PATTERNS = [
+    { id: 'packed-pair', slots: [0, 0, 1] },
+    { id: 'mixed-patrol', slots: [0, 1, 2] },
+    { id: 'heavy-flank', slots: [1, 1, 2] },
+    { id: 'vanguard-pair', slots: [2, 2, 0] },
+  ];
+  const REGIONAL_EXTRA_PERSONAS = {
+    spider: { name: 'Selka the Web-Mother', title: 'Web-Mother', relic: { id: 'herb', count: 2 } },
+    golem: { name: 'Torvak the Stone-Breaker', title: 'Stone-Breaker', relic: { id: 'ore', count: 1 } },
+    zombie: { name: 'Mourn the Grave-Tiller', title: 'Grave-Tiller', relic: { id: 'herb', count: 1 } },
+  };
+  function fallbackRegionalPattern(regionId, seed) {
+    let roster = null;
+    if (regionId && RS.ContinentProgression && typeof RS.ContinentProgression.encounterDefs === 'function') {
+      try {
+        const defs = RS.ContinentProgression.encounterDefs(regionId);
+        roster = defs && Array.isArray(defs.roster) ? defs.roster : null;
+      } catch (e) { roster = null; }
+    }
+    if (!roster || roster.length < 2) return null;
+    const s = ((seed >>> 0) || 1) >>> 0;
+    const pat = REGIONAL_PATTERNS[s % REGIONAL_PATTERNS.length];
+    const guardKinds = pat.slots.map((i) => roster[i % roster.length]);
+    const bountyKind = roster[(s + 1) % roster.length];
+    return {
+      regionId: String(regionId), seed: s, patternId: pat.id,
+      guardKinds: guardKinds, bountyKind: bountyKind,
+      bountyPersona: REGIONAL_EXTRA_PERSONAS[bountyKind] || null,
+    };
+  }
+  function encounterPatternFor(regionId, seed) {
+    if (!regionId) return null;
+    if (RS.AdventureDirector && typeof RS.AdventureDirector.patternFor === 'function') {
+      const p = RS.AdventureDirector.patternFor(regionId, seed);
+      if (p) return p;
+    }
+    return fallbackRegionalPattern(regionId, seed);
+  }
+  function bountyPersonaFor(pattern) {
+    for (let i = 0; i < BOUNTY_NAMES.length; i++) {
+      if (BOUNTY_NAMES[i].kind === pattern.bountyKind) return BOUNTY_NAMES[i];
+    }
+    if (pattern.bountyPersona) {
+      return Object.assign({ kind: pattern.bountyKind }, pattern.bountyPersona);
+    }
+    return { kind: pattern.bountyKind, name: 'Wandering ' + pattern.bountyKind + ' Champion', title: 'Champion', relic: { id: 'ore', count: 1 } };
+  }
+
   // Elemental shrine trials: a Cursed Shrine takes on the identity of the
   // land it stands in — Cinder in the ash/ember Foundry, Rime in the
   // frost/crypt depths, Briar in the verdant mire. Where the land holds no
@@ -233,7 +292,8 @@
       guardsCleared: false,
       done: false,
     };
-    const carKinds = ['raider', 'goblin', 'skeleton'];
+    const regionalPattern = encounterPatternFor(regionId, seed);
+    const carKinds = regionalPattern ? regionalPattern.guardKinds : ['raider', 'goblin', 'skeleton'];
     for (let i = 0; i < 3; i++) {
       const k = carKinds[i % carKinds.length];
       const en = spawnEncounterEnemy(world, combat, k, carSpot.x, carSpot.y, rng, i === 0 ? 'elite' : null, { encounterId: carEnc.id });
@@ -313,7 +373,11 @@
       Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(bntAngle) * bntDist)),
       80, 280, rng
     );
-    const bDef = BOUNTY_NAMES[Math.floor(rng() * BOUNTY_NAMES.length)];
+    // Regional rotation keeps the bounty real-catalog identity; legacy
+    // regions keep the original seeded generic bounty table selection.
+    const bDef = regionalPattern
+      ? bountyPersonaFor(regionalPattern)
+      : BOUNTY_NAMES[Math.floor(rng() * BOUNTY_NAMES.length)];
     const bntEnc = {
       id: 'enc_bounty',
       kind: 'bounty',
