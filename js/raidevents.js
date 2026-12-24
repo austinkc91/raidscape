@@ -18,6 +18,7 @@
   const FALL_HEIGHT = 520;
   const ATTRACT_RADIUS = 2100;
   const LANDED_LIFE = 170;   // marker fades after this if nobody loots it
+  const THIEF_TRAIL_SECONDS = 25; // world-local Arcane Thief Trail lifetime
 
   // Route-choice supply variants: alternating per local raid drop, tinted by a
   // seed-derived parity so each raid still holds exactly two of each across
@@ -42,6 +43,7 @@
     indoor: false, // true while the frame being simulated is inside a dungeon
     incomingPending: false, // overworld cue deferred while a crate spawned underground
     pendingCueDrop: null, // drop whose deferred incoming cue is still waiting
+    thiefTrail: null, // {raider, dropId, x, y, remaining} of the exact final crate looter
   };
 
   function clamp(v, a, b) { return U.clamp ? U.clamp(v, a, b) : Math.max(a, Math.min(b, v)); }
@@ -301,6 +303,17 @@
     return false;
   }
 
+  // The trail is cue-visible only in the overworld and only while the exact
+  // actual thief is alive, present and unextracted. The countdown itself is
+  // advanced every update frame (including dungeon frames) and never resets.
+  function activeTrail() {
+    const t = state.thiefTrail;
+    if (!t || state.indoor) return null;
+    const r = t.raider;
+    if (!r || r.alive === false || r.removed || r.extracted) return null;
+    return t;
+  }
+
   // ------------------------------------------------------------ drops
   function spawnDrop(spot, indoor) {
     state.seq++;
@@ -421,6 +434,7 @@
   }
 
   function clearAll() {
+    state.thiefTrail = null;
     for (let i = 0; i < state.drops.length; i++) finishDrop(state.drops[i]);
     state.drops.length = 0;
     if (state.group) {
@@ -472,6 +486,22 @@
     const raid = ctx.raid || state.raid;
     if (raid && raid.state && raid.state !== 'active') return;
     state.elapsed += dt;
+
+    // Arcane Thief Trail countdown: continues across dungeon frames and
+    // never resets; clears the moment the exact actual thief dies,
+    // extracts or is removed, or the bounded 25s window expires.
+    const tt = state.thiefTrail;
+    if (tt) {
+      const tr = tt.raider;
+      if (!tr || tr.alive === false || tr.removed || tr.extracted) {
+        state.thiefTrail = null;
+      } else {
+        tt.remaining -= dt;
+        tt.x = tr.x;
+        tt.y = tr.y;
+        if (tt.remaining <= 0) state.thiefTrail = null;
+      }
+    }
 
     // Resolve the actual current world BEFORE scheduling so an underground
     // frame never announces an overworld drop into the dungeon scene.
@@ -538,6 +568,19 @@
         // as a live drop until expiry and blocking regional travel.
         const npcClaimed = !!(c && c.state === 'open' && c.items && c.items.length === 0);
         if (looted || npcClaimed || d.landedT >= LANDED_LIFE) {
+          // The NPC-completion path exposes the pursuit trail: only the exact
+          // raider whose real final native loot action emptied this crate
+          // (linked in raiders.js) is ever traced — never an attracted
+          // bystander, a partial looter or a fabricated empty-open shape.
+          if (npcClaimed && !state.thiefTrail) {
+            const thief = c && c.__arcaneThief;
+            if (thief && thief.alive !== false && !thief.removed && !thief.extracted) {
+              state.thiefTrail = {
+                raider: thief, dropId: d.id,
+                x: thief.x, y: thief.y, remaining: THIEF_TRAIL_SECONDS,
+              };
+            }
+          }
           // Scavenge XP only for real overworld loot: the player must actually
           // be in the overworld near the crate, and it is awarded exactly once.
           if (looted && !indoor && !d.xpGiven && state.player && Math.hypot(state.player.x - d.x, state.player.y - d.y) < 400 && RS.Skills && RS.Skills.addXp) {
@@ -578,12 +621,14 @@
   }
 
   function drawWorldMarkers(ctx, W, H, cam, time) {
-    if (!state.active || !state.drops.length) return;
+    const trail = activeTrail();
+    if (!state.active || (!state.drops.length && !trail)) return;
     const g = window.__game;
     if (g && g.state && g.state.insideDungeon) return;
     const P = projector(W, H, cam);
     const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.4);
     ctx.save();
+    if (trail) drawThiefWorldMarker(ctx, W, H, P, trail, pulse);
     for (let i = 0; i < state.drops.length; i++) {
       const d = state.drops[i];
       if (d.done) continue;
@@ -660,9 +705,58 @@
     ctx.restore();
   }
 
+  // Single readable pursuit marker at the thief's CURRENT projected position
+  // (never the crate origin), with an edge pointer while off-screen.
+  function drawThiefWorldMarker(ctx, W, H, P, trail, pulse) {
+    const r = trail.raider;
+    const base = P.at(r.x, r.y, 26);
+    if (!base) return;
+    const m = 46;
+    const onScreen = base.x > -60 && base.x < W + 60 && base.y > -60 && base.y < H + 60;
+    if (onScreen) {
+      ctx.strokeStyle = 'rgba(196, 132, 252, ' + (0.6 + 0.3 * pulse).toFixed(3) + ')';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath(); ctx.arc(base.x, base.y, 26 + pulse * 5, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(140, 70, 220, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y - 10); ctx.lineTo(base.x + 8, base.y);
+      ctx.lineTo(base.x, base.y + 10); ctx.lineTo(base.x - 8, base.y);
+      ctx.closePath(); ctx.fill();
+      label(ctx, 'Arcane Thief Trail', base.x, base.y - 38, '#e2b8ff', 13);
+      return;
+    }
+    if (state.player) {
+      const pp = P.at(state.player.x, state.player.y, 20) || { x: W / 2, y: H / 2 };
+      const ang = Math.atan2(base.y - pp.y, base.x - pp.x);
+      let ex = pp.x, ey = pp.y;
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      let tHit = Infinity;
+      if (dx > 0) tHit = Math.min(tHit, (W - m - pp.x) / dx);
+      if (dx < 0) tHit = Math.min(tHit, (m - pp.x) / dx);
+      if (dy > 0) tHit = Math.min(tHit, (H - m - 30 - pp.y) / dy);
+      if (dy < 0) tHit = Math.min(tHit, (m + 40 - pp.y) / dy);
+      if (isFinite(tHit) && tHit > 0) { ex = pp.x + dx * tHit; ey = pp.y + dy * tHit; }
+      ex = clamp(ex, m, W - m); ey = clamp(ey, m + 40, H - m - 30);
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(196, 132, 252, ' + (0.7 + 0.25 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(8, 12, 22, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0); ctx.lineTo(-9, -10); ctx.lineTo(-4, 0); ctx.lineTo(-9, 10);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawMapOverlay(c, x0, y0, s, time, isFullMap) {
     // Crate markers belong to the overworld map only — no ghost markers in dungeons.
-    if (!state.active || state.indoor || !state.drops.length) return;
+    const trail = activeTrail();
+    if (!state.active || state.indoor || (!state.drops.length && !trail)) return;
     const pulse = 0.5 + 0.5 * Math.sin((time || 0) * 4.6);
     c.save();
     for (let i = 0; i < state.drops.length; i++) {
@@ -693,12 +787,35 @@
         c.fillText(tag, x, y - 14);
       }
     }
+    if (trail) {
+      // One readable marker at the thief's current projected position.
+      const r = trail.raider;
+      const x = x0 + r.x * s, y = y0 + r.y * s;
+      c.strokeStyle = '#c484fc';
+      c.lineWidth = isFullMap ? 2.4 : 1.8;
+      c.beginPath(); c.arc(x, y, (isFullMap ? 10 : 6) + pulse * 3, 0, TAU); c.stroke();
+      c.fillStyle = '#8c46dc';
+      c.beginPath();
+      c.moveTo(x, y - 6); c.lineTo(x + 5, y); c.lineTo(x, y + 6); c.lineTo(x - 5, y);
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
+      c.lineWidth = 1.2; c.stroke();
+      c.font = '700 ' + (isFullMap ? 11 : 9) + 'px Georgia, serif';
+      c.textAlign = 'center';
+      c.fillStyle = '#e2b8ff';
+      c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
+      c.lineWidth = 3;
+      c.strokeText('Arcane Thief Trail', x, y - 15);
+      c.fillText('Arcane Thief Trail', x, y - 15);
+    }
     c.restore();
   }
 
   function regionSwap(ctx){
     // Travel is denied while a live drop is in flight or unclaimed. The
     // shared schedule and count continue; only the native destination changes.
+    // A region change permanently discards any thief trail — no ghost return.
+    state.thiefTrail = null;
     state.world=ctx.world;state.player=ctx.player;state.combat=ctx.combat;state.lootSys=ctx.lootSys;
     state.owContainers=ctx.world.containers;state.owEnemies=ctx.combat.enemies;
   }
@@ -711,6 +828,15 @@
     drawMapOverlay: drawMapOverlay,
     getDrops: function () { return state.drops.filter(function (d) { return !d.done; }); },
     hasAttraction: anyAttracting,
+    // null, or {raider, dropId, x, y, remaining} for the exact actual rival
+    // that performed the final native loot of a supply crate. Live raider
+    // coordinates, bounded 25s remaining that never resets; null while the
+    // cue is suppressed (dungeon), expired, cleared or the thief is gone.
+    getThiefTrail: function () {
+      const t = activeTrail();
+      if (!t) return null;
+      return { raider: t.raider, dropId: t.dropId, x: t.raider.x, y: t.raider.y, remaining: t.remaining };
+    },
     dropNow: function () {
       if (!state.world) return null;
       const spot = findOpenSpot(state.world, state.rng);
