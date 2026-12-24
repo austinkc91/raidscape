@@ -1318,13 +1318,19 @@
       ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="rub-lamp" data-item="' + def.id + '">Rub Lamp (+' + def.xpLamp + ' XP)</button>';
     } else if (isUsableConsumable(def)) {
       const free = !cur.meds[0] || !cur.meds[1];
-      const used = cur.meds[0] === def.id || cur.meds[1] === def.id;
-      if (free) {
+      const reservedN = (cur.meds[0] === def.id ? 1 : 0) + (cur.meds[1] === def.id ? 1 : 0);
+      const used = reservedN > 0;
+      const spare = count - reservedN;
+      if (free && spare > 0) {
         ah += '<button class="btn btn-primary btn-sm" type="button" data-detail-act="add-med" data-item="' + def.id + '">Equip potion</button>';
-      } else if (used) {
+      }
+      if (used) {
         ah += '<button class="btn btn-ghost btn-sm" type="button" data-detail-act="remove-med" data-item="' + def.id + '">Remove from loadout</button>';
-      } else {
+      }
+      if (!used && !free) {
         ah += '<button class="btn btn-ghost btn-sm" type="button" disabled>Potion slots full</button>';
+      } else if (!used && spare <= 0) {
+        ah += '<button class="btn btn-ghost btn-sm" type="button" disabled>All potions already reserved</button>';
       }
     }
     if (salvPrev && salvPrev.ok) {
@@ -1429,8 +1435,14 @@
       cur.gear[slot] = null;
       if (slot === 'ammo') cur.ammoCount = 0;
     } else if (act === 'add-med') {
-      if (!cur.meds[0]) cur.meds[0] = id;
-      else if (!cur.meds[1]) cur.meds[1] = id;
+      const reservedN = (cur.meds[0] === id ? 1 : 0) + (cur.meds[1] === id ? 1 : 0);
+      const target = !cur.meds[0] ? 0 : (!cur.meds[1] ? 1 : -1);
+      if (target < 0 || RS.Save.stashCount(id) - reservedN <= 0) {
+        RS.Audio.deny();
+        showCampToast(reservedN > 0 ? 'All of these potions are already reserved' : 'No potions left in the bank', 'warn');
+        return;
+      }
+      cur.meds[target] = id;
     } else if (act === 'remove-med') {
       if (cur.meds[1] === id) cur.meds[1] = null;
       else if (cur.meds[0] === id) cur.meds[0] = null;
