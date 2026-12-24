@@ -31,6 +31,11 @@
     this.shieldDef = null;
     this.weaponDef = opts.weapon || RS.ITEMS.staff || RS.ITEMS.wand;
     this._buildGear(opts.gearDefs || null, opts.ammoCount);
+    // Milestone perk state is captured before the 28a snapshot so the deployed
+    // gear share excludes Lv 50/75/99 milestone HP (earned perks are granted as
+    // non-gear growth by _syncVitals, never as a gear equip delta).
+    this._msSig = this._milestoneSig();
+    this._msPerkHp = this._milestonePerkHp();
     // 28a: snapshot the deployed gear's vital share so the first sync frames
     // never treat deploy gear as an equip delta (deploy stays full via hp=maxHp).
     this._lastGearVitals = this._gearVitalContrib();
@@ -104,6 +109,7 @@
       if (this.armorDef) source.body = this.armorDef;
     }
     const n = (typeof ammoCount === 'number') ? ammoCount : (source.ammo ? 1 : 0);
+    this._gearSource = source;
     this.gearDefs = {};
     if (RS.Equipment) {
       this.gearAgg = RS.Equipment.aggregate(source, { ammoCount: n });
@@ -143,14 +149,51 @@
   Player.prototype._gearVitalContrib = function () {
     const gs = this.gearStats || {};
     const wd = (this.weapon && this.weapon.def) ? this.weapon.def : (this.weaponDef || {});
+    // Milestone perk HP rides inside gearStats.bonusHp but is earned non-gear
+    // growth; keep it out of the gear share so 28a never treats a milestone as
+    // an equip delta (and never withholds milestone HP as "gear").
+    const perkHp = this._msPerkHp || 0;
     return {
-      hp: gs.bonusHp || 0,
+      hp: Math.max(0, (gs.bonusHp || 0) - perkHp),
       mana: (wd.manaPool || 0) + (gs.manaBonus || 0),
       prayer: gs.prayerBonus || 0,
     };
   };
 
+  // Skill milestone tiers (Lv 50/75/99) folded into the aggregate by
+  // RS.Enchanting. Cheap per-frame signature (integer tier per skill); the
+  // heavy gear aggregate is only rebuilt when the signature actually changes.
+  Player.prototype._milestoneSig = function () {
+    if (!RS.Skills || !RS.Skills.level) return '';
+    const order = RS.SKILL_ORDER || [];
+    let s = '';
+    for (let i = 0; i < order.length; i++) {
+      const lv = RS.Skills.level(order[i]);
+      s += lv >= 99 ? '3' : lv >= 75 ? '2' : lv >= 50 ? '1' : '0';
+    }
+    return s;
+  };
+
+  Player.prototype._milestonePerkHp = function () {
+    if (!RS.Enchanting || !RS.Enchanting.getPerks) return 0;
+    const p = RS.Enchanting.getPerks();
+    return (p && p.bonusHp) || 0;
+  };
+
+  // Refresh the aggregate exactly once when milestone state changes (level-up
+  // mid-raid), keeping gearDefs/ammo identical. No-op while unchanged, so this
+  // stays cheap per frame.
+  Player.prototype._syncMilestones = function () {
+    if (!RS.Skills || !RS.Enchanting || !RS.Enchanting.getPerks) return;
+    const sig = this._milestoneSig();
+    if (sig === this._msSig) return;
+    this._msSig = sig;
+    this._msPerkHp = this._milestonePerkHp();
+    if (RS.Equipment) this._buildGear(this._gearSource || {}, this.ammoCount);
+  };
+
   Player.prototype._syncVitals = function (adjust) {
+    this._syncMilestones();
     const gs = this.gearStats || {};
     const lastG = this._lastGearVitals || { hp: 0, mana: 0, prayer: 0 };
     const gNow = this._gearVitalContrib();
@@ -163,7 +206,7 @@
     // factors, rounded identically. When only gear changed, cfHp === maxHp so
     // the grant below is exactly 0 (no free refill, rounding-proof); when only
     // non-gear factors grew, cfHp === wantHp so growth is granted in full.
-    const cfHp = Math.round((CFG.combat.playerMaxHp + lastG.hp + hpSkill) * hpMul);
+    const cfHp = Math.round((CFG.combat.playerMaxHp + lastG.hp + (this._msPerkHp || 0) + hpSkill) * hpMul);
     if (wantHp > this.maxHp) {
       if (adjust) {
         const grant = Math.max(0, cfHp - this.maxHp);
