@@ -90,8 +90,13 @@
 .rs-ca-place-row[aria-pressed="true"]{border-color:#e2c489!important;color:#ffe0a2!important}
 .rs-ca-place-row strong{font-size:11px;flex:1}.rs-ca-place-row small{font-size:9px;text-transform:uppercase;color:#9fbbb0}
 .rs-ca-extent{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#e2c489;margin:0}
+/* Fit the native map to both grid dimensions, including space used by wrapped controls. */
+@media (orientation:landscape){
+ .rs-ca-modal .rs-ca-view:has(.rs-ca-mapcanvas){container-type:size}
+ .rs-ca-modal .rs-ca-map:has(.rs-ca-mapcanvas){width:min(100%,calc(150cqh + 1px))}
+}
 .rs-ca-mapcanvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
-.rs-ca-mapcap{position:absolute;left:6px;bottom:5px;z-index:1;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#f0e2b6;background:#14262ad9;border:1px solid #8d7c50;border-radius:4px;padding:2px 6px;pointer-events:none}
+.rs-ca-mapcap{position:absolute;left:6px;bottom:24px;z-index:1;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#f0e2b6;background:#14262ad9;border:1px solid #8d7c50;border-radius:4px;padding:2px 6px;pointer-events:none}
 .rs-ca-mapmark{position:absolute;transform:translate(-50%,-50%);z-index:1;display:grid;place-content:center;width:18px;height:18px;border-radius:50%;font-size:9px;font-weight:800;line-height:1;pointer-events:none}
 .rs-ca-zone{background:#2c4a3ae6;border:1.5px solid #8fc79a;color:#d9f2dc}
 .rs-ca-spawn{background:#274058e6;border:1.5px solid #8fb7dd;color:#dceafa;width:20px;height:20px}
@@ -315,7 +320,12 @@
       const place=(x,y,cls,text,title,open)=>{
         if(!Number.isFinite(x)||!Number.isFinite(y))return null;
         const m=node('span','rs-ca-mapmark '+cls,text);m.setAttribute('aria-hidden','true');m.title=title;
-        if(open!==undefined)m.dataset.open=String(open);
+        if(open!==undefined){
+          m.dataset.open=String(open);
+          // Keep the anchor at the authored gate. Let the badge extend into the map.
+          const shift=t=>t<.05?'0%':t>.95?'-100%':'-50%';
+          m.style.transform='translate('+shift(x/pw)+','+shift(y/ph)+')';
+        }
         m.style.left=(x/pw*100)+'%';m.style.top=(y/ph*100)+'%';map.append(m);return m;
       };
       for(const z of profile.zones||[]){
