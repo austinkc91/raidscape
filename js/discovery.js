@@ -351,6 +351,11 @@
     if (RS.Discovery && typeof RS.Discovery.onAward === 'function') {
       try { RS.Discovery.onAward(entry); } catch (err) { /* ignore hook errors */ }
     }
+    // A durable Save change while the atlas is open must drop the discovered
+    // option from the cartographer bearing row immediately (read-only refresh).
+    if (mapOpen && mapMode === 'raid') {
+      try { refreshPanel(); } catch (err) { /* panel refresh is best-effort */ }
+    }
     return entry;
   }
 
@@ -2182,6 +2187,56 @@
       '<span style="flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25">' + escHtml(String(ev.title)) + '</span>' + dist + '</div>';
   }
 
+  // Veil Cartographer's Bearings — read-only exploration assistance. While the
+  // full raid atlas is genuinely open for an active living raid in the CURRENT
+  // world/region, show one compact approximate 8-way heading + distance
+  // rounded to 25 m buckets (native CFG.metersPerPx) to the nearest finite,
+  // still-unknown physical landmark from the actual placesFor registry.
+  // Never POI/cave/extraction, locked continent-travel/campaign gates, foreign
+  // regions or missing coordinates. Deliberately NO name, key, exact position,
+  // marker, geometry, fog, route or reward — and no Save/XP side effects.
+  // Recomputed from the live player pose on every panel refresh, so real Save
+  // discovery changes drop the option on the next refresh (and an award that
+  // lands while the atlas is open refreshes it immediately).
+  var BEARING_HEADINGS = ['EAST', 'SOUTHEAST', 'SOUTH', 'SOUTHWEST', 'WEST', 'NORTHWEST', 'NORTH', 'NORTHEAST'];
+  function cartographerBearingHtml(world) {
+    if (!mapOpen || mapMode !== 'raid') return '';
+    if (!world || world.isDungeon) return '';
+    const p = currentPlayer;
+    if (!p || p.alive === false) return '';
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return '';
+    const raid = currentRaid;
+    if (!raid || raid.state !== 'active') return '';
+    const regionId = (world.region && world.region.id) || 'isle';
+    if (raid.region && raid.region.id !== regionId) return '';
+    const places = placesFor(world);
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < places.length; i++) {
+      const pl = places[i];
+      if (!pl || pl.kind !== 'landmark') continue;
+      if (pl.regionId !== regionId) continue; // foreign region place
+      if (!Number.isFinite(pl.x) || !Number.isFinite(pl.y)) continue; // missing coords
+      const ref = pl.ref;
+      if (ref && (ref.continentTravel || ref.continentCampaign)) continue; // locked travel gate, not a physical landmark
+      if (RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(pl.key)) continue; // already known
+      const d = Math.hypot(pl.x - p.x, pl.y - p.y);
+      if (d < bestD) { bestD = d; best = pl; }
+    }
+    if (!best) return '';
+    const idx = ((Math.round(Math.atan2(best.y - p.y, best.x - p.x) / (Math.PI / 4)) % 8) + 8) % 8;
+    const mpp = (RS.CFG && RS.CFG.metersPerPx) || 1 / 16;
+    const bucket = Math.max(25, Math.round(bestD * mpp / 25) * 25);
+    return '<div class="map-bearing-row" data-cartographer-bearing="approx" role="status" ' +
+      'aria-label="Cartographer approximate bearing" ' +
+      'style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0 0 10px;padding:7px 10px;' +
+      'border:1px solid #8f7b5588;border-left:4px solid #ffcf6b;border-radius:10px;' +
+      'background:rgba(18,12,6,0.84);color:#f4e8c8;font-size:12px;line-height:1.35">' +
+      '<span aria-hidden="true" style="flex:0 0 auto">🧭</span>' +
+      '<span style="flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;font-weight:700">' +
+      'Cartographer: approx ' + BEARING_HEADINGS[idx] + ' · ~' + bucket + ' m</span>' +
+      '<span style="flex:1 1 100%;min-width:0;color:#cbb98d;font-size:11px">Approximate bearing only — no name, key, coordinate or route guaranteed.</span></div>';
+  }
+
   function refreshPanel() {
     if (!currentWorld || !countEl) return;
     const world = currentWorld;
@@ -2277,7 +2332,8 @@
     if (footEl) footEl.innerHTML = mapFootHtml();
 
     if (!listEl) return;
-    let html = activeEventStatusHtml(world) + ((RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '');
+    let html = activeEventStatusHtml(world) + cartographerBearingHtml(world) +
+      ((RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '');
     for (let c = 0; c < CAT_ORDER.length; c++) {
       const kind = CAT_ORDER[c];
       const cat = CATS[kind];
