@@ -912,6 +912,13 @@
         const roster = enc.enemies || [];
         const placed = []; // collision footprints of foes placed for this ambush
         let spawned = 0;
+        let expected = 0;
+        for (let r = 0; r < roster.length; r++) expected += (roster[r].count || 1);
+        // Exact per-world guardian roster: the actual spawned actor objects,
+        // never the mutable poiEncounterId tag nor whatever combat holds now.
+        const wards = world._poiWardRosters || (world._poiWardRosters = {});
+        const ward = { actors: [], total: expected, done: false };
+        wards[p.id] = ward;
         for (let r = 0; r < roster.length; r++) {
           const spec = roster[r];
           for (let c = 0; c < (spec.count || 1); c++) {
@@ -928,6 +935,7 @@
               const en = new RS.Enemy(spec.type, spot.x, spot.y, rng, world, null, null, null);
               en.poiEncounterId = p.id;
               combat.enemies.push(en);
+              ward.actors.push(en);
               placed.push({ x: spot.x, y: spot.y, r: en.r });
               spawned++;
             } catch (err) {
@@ -938,6 +946,48 @@
         if (spawned === 0) delete triggered[p.id]; // nothing spawned: do not falsely consume the encounter
         if (spawned > 0 && RS.UI && RS.UI.toast) {
           RS.UI.toast(enc.title + ' — ' + enc.desc, p.color || '#ffcf6b');
+        }
+      }
+    }
+
+    // ---- Hushed Ancient Wards: aftermath of a fully slain authored ambush ----
+    // Resolves only when EVERY authored guardian slot spawned and those exact
+    // actor objects are genuinely dead. The cue stays deferred (never remote)
+    // until a living player returns nearby, fires once, and is pure atmosphere:
+    // no unlock, no loot, no XP/coins/Save, no extra actor.
+    // No outdoor ward cues inside real dungeons, foreign continent worlds or
+    // terminal (non-active) states; strictly world-local.
+    const wards = world._poiWardRosters;
+    if (wards && !(state && (state.insideDungeon || state.terminal)) && !world.continentProfile) {
+      const containers = world.containers || [];
+      for (let i = 0; i < WORLD_POIS.length; i++) {
+        const p = WORLD_POIS[i];
+        const ward = wards[p.id];
+        if (!ward || ward.done) continue;
+        // Partial or missing spawns must never falsely resolve the ward.
+        if (ward.actors.length !== ward.total || ward.actors.length === 0) continue;
+        let allDead = true;
+        for (let k = 0; k < ward.actors.length; k++) {
+          const a = ward.actors[k];
+          if (a && (a.alive || (a.hp || 0) > 0)) { allDead = false; break; }
+        }
+        if (!allDead) continue;
+        const dx = player.x - p.x, dy = player.y - p.y;
+        const nearR = (p.clearR || 220) + 70;
+        if (dx * dx + dy * dy > nearR * nearR) continue; // wait for the living return
+        ward.done = true;
+        if (RS.UI && RS.UI.toast) {
+          let chestName = null, plaqueName = null;
+          for (let c = 0; c < containers.length; c++) {
+            const con = containers[c];
+            if (con.poiId !== p.id) continue;
+            if (!chestName && p.chest && !con.journal && con.name === p.chest.name) chestName = con.name;
+            if (!plaqueName && p.plaque && con.loreId === p.plaque.id) plaqueName = con.name;
+          }
+          let msg = 'HUSHED ANCIENT WARD — ' + p.name;
+          if (chestName) msg += ' — ' + chestName;
+          if (plaqueName) msg += ' — ' + plaqueName;
+          RS.UI.toast(msg, p.color || '#9fe8c9');
         }
       }
     }
