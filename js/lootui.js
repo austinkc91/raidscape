@@ -206,24 +206,47 @@
       }
       render();
     } else if (a === 'reclaim') {
-      // Capture stack identity before the confirm round-trip; reclaimPackItem
-      // re-validates index + expectedId at commit so a stale or double tap
-      // (stack moved / already sacrificed) can never consume the wrong item.
+      // Bind the actual loot/raid/inv and the selected stack OBJECT before the
+      // confirm round-trip. A deferred confirm only commits while that exact
+      // stack still sits at index i with the same id and the raid/player are
+      // live — a same-ID replacement moved into the slot is refused, never
+      // sacrificed. One-shot, so even a double-invoked callback cannot spend.
       const expectId = act.getAttribute('data-id') || '';
-      const runReclaim = () => {
-        const res = state.loot.reclaimPackItem(i, expectId);
-        if (!res.ok) {
-          RS.Audio.deny();
-          RS.Render.spawnFloat((res.reason || 'CANNOT RECLAIM').toUpperCase(), state.loot.player.x, state.loot.player.y - 34, '#ff8a8a', 12);
-        } else {
-          const mdef = RS.ITEMS && RS.ITEMS[res.matId];
-          if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.equip();
-          RS.Render.spawnFloat('RECLAIMED' + (mdef ? ' \u00b7 ' + mdef.name.toUpperCase() + ' \u00d7' + res.matCount : ''), state.loot.player.x, state.loot.player.y - 34, '#9fe6ff', 13);
+      const loot = state.loot;
+      const raid = loot && loot.raid;
+      const inv = loot && loot.inv;
+      const boundStack = isFinite(i) && inv && inv.items[i] ? inv.items[i] : null;
+      let spent = false;
+      const denyFloat = (msg) => {
+        RS.Audio.deny();
+        const pl = (loot && loot.player) || (state.loot && state.loot.player);
+        if (pl && RS.Render && RS.Render.spawnFloat) {
+          RS.Render.spawnFloat(String(msg).toUpperCase(), pl.x, pl.y - 34, '#ff8a8a', 12);
         }
         render();
       };
-      const rChk = state.loot.reclaimPackCheck ? state.loot.reclaimPackCheck(i, expectId) : null;
-      if (RS.Front && RS.Front.confirm && rChk && rChk.ok) {
+      const runReclaim = () => {
+        if (spent) return; // one-shot even if invoked twice
+        spent = true;
+        if (!loot || !raid || !inv || state.loot !== loot || loot.raid !== raid ||
+            loot.inv !== inv || !loot.player || !loot.player.alive ||
+            raid.state !== 'active' || !boundStack || inv.items[i] !== boundStack ||
+            boundStack.id !== expectId) {
+          denyFloat('Pack changed — nothing reclaimed');
+          return;
+        }
+        const res = loot.reclaimPackItem(i, expectId);
+        if (!res.ok) {
+          denyFloat(res.reason || 'CANNOT RECLAIM');
+          return;
+        }
+        const mdef = RS.ITEMS && RS.ITEMS[res.matId];
+        if (RS.Audio.craftDone) RS.Audio.craftDone(); else RS.Audio.equip();
+        RS.Render.spawnFloat('RECLAIMED' + (mdef ? ' \u00b7 ' + mdef.name.toUpperCase() + ' \u00d7' + res.matCount : ''), state.loot.player.x, state.loot.player.y - 34, '#9fe6ff', 13);
+        render();
+      };
+      const rChk = loot && loot.reclaimPackCheck ? loot.reclaimPackCheck(i, expectId) : null;
+      if (RS.Front && RS.Front.confirm && rChk && rChk.ok && boundStack) {
         // Real confirmation naming the exact sacrifice and the FULL generated output.
         const gdef = RS.ITEMS && RS.ITEMS[expectId];
         RS.Front.confirm({
@@ -235,7 +258,8 @@
           danger: true,
         }, runReclaim);
       } else {
-        runReclaim();
+        // Fail closed: without a real confirmation dialog nothing is surrendered.
+        denyFloat((rChk && rChk.reason) || 'Reclamation needs confirmation');
       }
     } else if (a === 'identify') {
       if (RS.Sockets && RS.Sockets.identifyInRaid) {

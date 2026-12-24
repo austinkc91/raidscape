@@ -4526,6 +4526,9 @@
     const deny = (reason) => ({ ok: false, reason: reason });
     const inv = this.inv;
     if (!inv) return deny('No raid pack');
+    // Dead or missing player refuses before any mutation, even while the raid
+    // object still reports active (death does not always end the raid state).
+    if (!this.player || !this.player.alive) return deny('Only the living can reclaim at the veil');
     if (!this.raid || this.raid.state !== 'active') return deny('Reclamation only works mid-raid');
     const i = index;
     if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= inv.items.length) return deny('No item in that pack slot');
@@ -4565,6 +4568,9 @@
     const chk = this.reclaimPackCheck(index, expectedId);
     if (!chk.ok) return { ok: false, reason: chk.reason };
     const inv = this.inv;
+    // Re-verify liveness/session immediately before the first mutation.
+    if (!this.player || !this.player.alive) return { ok: false, reason: 'Only the living can reclaim at the veil' };
+    if (!this.raid || this.raid.state !== 'active') return { ok: false, reason: 'Reclamation only works mid-raid' };
     // Reference-preserving snapshot: rollback restores the exact stack objects
     // (and counts) the pack held — never copies, never reordered stacks.
     const snapItems = inv.items.slice();
@@ -4591,11 +4597,32 @@
     if (gearIdx < 0) { roll(); return { ok: false, reason: 'Pack slot changed — nothing reclaimed' }; }
     if (gearSt.count > 1) gearSt.count -= 1; else inv.items.splice(gearIdx, 1);
     // 3) Craft the single material back. Any shortfall — silently full pack,
-    //    stubbed add, race — rolls the whole ritual back byte-for-byte.
-    const placed = inv.add(chk.matId, 1, { noCollectionCredit: true });
-    if (!(placed >= 1)) { roll(); return { ok: false, reason: 'Reclamation failed — the pack could not take the salvage' }; }
+    //    stubbed add, race — rolls the whole ritual back byte-for-byte. A throw
+    //    during the insert (even after a genuine native insertion) is caught
+    //    and rolls back to the exact original stack objects, counts and order.
+    const matCount = () => {
+      let n = 0;
+      for (let k = 0; k < inv.items.length; k++) {
+        if (inv.items[k] && inv.items[k].id === chk.matId) n += inv.items[k].count;
+      }
+      return n;
+    };
+    const matBefore = matCount();
+    let placed;
+    try {
+      placed = inv.add(chk.matId, 1, { noCollectionCredit: true });
+    } catch (e) {
+      roll();
+      return { ok: false, reason: 'Reclamation failed — the ritual rolled back' };
+    }
+    // Verify the ACTUAL pack delta is exactly +1 material — not merely the
+    // count the add stub claims (no short, no over, no throw leaked).
+    if (!(placed === 1 && matCount() - matBefore === 1)) {
+      roll();
+      return { ok: false, reason: 'Reclamation failed — the pack could not take the salvage' };
+    }
     inv._invDirty = true;
-    return { ok: true, id: chk.id, matId: chk.matId, matCount: placed };
+    return { ok: true, id: chk.id, matId: chk.matId, matCount: 1 };
   };
 
   LootSystem.prototype.canUse = function (where, index) {
