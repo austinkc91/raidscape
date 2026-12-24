@@ -1355,9 +1355,7 @@
     }
 
     if (this.hp <= 0) {
-      // Keep the true post-hit value (negative = overkill) so dealt damage,
-      // raid credit and hit feedback reflect the actual hit; death is gated
-      // by alive/die() and every hp consumer already clamps or checks <= 0.
+      this.hp = 0;
       this.die(c, ang);
       return true;
     }
