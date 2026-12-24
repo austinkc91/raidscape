@@ -307,6 +307,11 @@
       value: 950, weight: 0.5, maxStack: 3,
       desc: 'A relic of the old necromancers that still hums with void energy. One alone pays for a full loadout.',
     },
+    voidlance_focus: {
+      id: 'voidlance_focus', name: 'Voidlance Focus', cat: 'material', rarity: 'legendary',
+      value: 620, weight: 0.4, maxStack: 3,
+      desc: 'A resonance lattice tuned to voidlance frequencies. Required to re-forge a Voidlance Staff beyond Mk I.',
+    },
     wildy_emblem: {
       id: 'wildy_emblem', name: 'Mysterious Emblem', cat: 'valuable', rarity: 'epic',
       value: 1800, weight: 0.4, maxStack: 5, icon: 'relic',

@@ -199,9 +199,12 @@
     { id: 'staff_void', cat: 'runecrafting', skill: 'runecrafting', out: 'staff_void', count: 1, xp: 4800,
       req: { runecrafting: 60, magic: 45 },
       inputs: [{ id: 'alloy_plate', n: 5 }, { id: 'rare_core', n: 4 }, { id: 'void_core', n: 2 }, { id: 'circuit', n: 6 }, { id: 'coolant', n: 4 }] },
-    { id: 'staff_void_mk2', cat: 'runecrafting', skill: 'runecrafting', out: 'staff_void_mk2', count: 1, xp: 6500, base: 'staff_void',
+    { id: 'voidlance_focus', cat: 'runecrafting', skill: 'runecrafting', out: 'voidlance_focus', count: 1, xp: 2500,
       req: { runecrafting: 60, magic: 48 },
-      inputs: [{ id: 'staff_void', n: 1 }, { id: 'alloy_plate', n: 5 }, { id: 'void_core', n: 1 }, { id: 'rare_core', n: 3 }, { id: 'coolant', n: 4 }] },
+      inputs: [{ id: 'alloy_plate', n: 2 }, { id: 'void_core', n: 1 }, { id: 'rare_core', n: 2 }, { id: 'coolant', n: 2 }] },
+    { id: 'staff_void_mk2', cat: 'runecrafting', skill: 'runecrafting', out: 'staff_void_mk2', count: 1, xp: 4000, base: 'staff_void',
+      req: { runecrafting: 60, magic: 48 },
+      inputs: [{ id: 'staff_void', n: 1 }, { id: 'voidlance_focus', n: 1 }, { id: 'alloy_plate', n: 3 }, { id: 'rare_core', n: 1 }, { id: 'coolant', n: 2 }] },
 
     // ---- endgame raid keys (can also drop from bottom-floor dungeon bosses)
     { id: 'spire_raid_key', cat: 'runecrafting', skill: 'runecrafting', out: 'spire_raid_key', count: 1, xp: 140,
