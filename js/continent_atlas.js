@@ -56,6 +56,20 @@
 .rs-ca-crown-star-echo{border-radius:2px;transform:rotate(45deg)}
 .rs-ca-crown-note{color:#cfc9e6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rs-ca-crown-note.earned{color:#ffe9a8;font-weight:800}
+.rs-ca-seal-tally{display:flex;align-items:center;gap:8px;flex:none;min-width:0;padding:5px 9px;border:1px solid #6a5a3a;border-radius:6px;background:linear-gradient(#2c2a22,#201f18);font-size:11px;line-height:1.2}
+.rs-ca-seal-tally[hidden]{display:none!important}
+.rs-ca-seal-tally-title{font-weight:800;color:var(--ca-gold);text-transform:uppercase;letter-spacing:.06em;font-size:10px;white-space:nowrap}
+.rs-ca-seal-tally-progress{font-weight:800;color:#f4e6ca;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-ca-seal{display:flex;flex-direction:column;gap:2px;flex:none;min-width:0;padding:5px 9px;border:1px solid #6a5a3a;border-radius:6px;background:linear-gradient(#26302a,#1c2422);font-size:11px;line-height:1.25}
+.rs-ca-seal[hidden]{display:none!important}
+.rs-ca-seal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rs-ca-seal-title{font-weight:800;color:var(--ca-gold);text-transform:uppercase;letter-spacing:.06em;font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-ca-seal-progress{font-weight:800;color:#f4e6ca;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-ca-seal-steps{display:flex;flex-direction:column;gap:1px;min-width:0}
+.rs-ca-seal-step{color:#9fb0a4;overflow-wrap:anywhere}
+.rs-ca-seal-step.on{color:#e8d9ae}
+.rs-ca-seal-note{color:#cfe3d2;font-size:10px}
+.rs-ca-seal-note.earned{color:#ffe9a8;font-weight:800}
 @media(max-height:500px) and (orientation:landscape){
  .rs-ca{gap:4px}.rs-ca-title{font-size:15px}.rs-ca-view{gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(190px,1fr)}
  .rs-ca-map{width:min(100%,calc((100vh - 90px) * 1.5))}
@@ -63,6 +77,7 @@
  .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-route{font-size:10px}.rs-ca-echo{padding:4px 7px;gap:1px}.rs-ca-echo-title{font-size:9px}.rs-ca-echo-text{font-size:10px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
  .rs-ca-pilgrim{padding:3px 8px;gap:6px}.rs-ca-pilgrim-title,.rs-ca-pilgrim-progress{font-size:9px}.rs-ca-pilgrim-next{font-size:10px}.rs-ca-pilgrim-dot{width:6px;height:6px}
  .rs-ca-crown{padding:3px 8px;gap:6px}.rs-ca-crown-title,.rs-ca-crown-progress{font-size:9px}.rs-ca-crown-note{font-size:10px}.rs-ca-crown-star{width:6px;height:6px}
+ .rs-ca-seal,.rs-ca-seal-tally{padding:3px 8px;gap:4px}.rs-ca-seal-title,.rs-ca-seal-tally-title,.rs-ca-seal-progress,.rs-ca-seal-tally-progress{font-size:9px}.rs-ca-seal-step{font-size:10px}.rs-ca-seal-note{font-size:9px}
  .rs-ca-entry{padding:8px 5px!important;min-height:36px}
 }
 @media(max-width:560px) and (orientation:portrait){.rs-ca-view{grid-template-columns:1fr}.rs-ca-panel{max-height:none}}
@@ -239,7 +254,37 @@
       crown.append(note);
     }
     crownRender();
-    root.append(heading,pilgrim,crown,view,list,foot);container.replaceChildren(root);
+    // Regional Expedition Seals: compact read-only checklist for the selected
+    // region plus the global 0–13 tally row. Pure derived view over existing
+    // native discoveries and scoped extraction records; never rewards or unlocks.
+    const sealTally=node('div','rs-ca-seal-tally');sealTally.setAttribute('aria-label','Regional Expedition Seals');sealTally.hidden=true;
+    const seal=node('div','rs-ca-seal');seal.setAttribute('aria-label','Regional Expedition Seal');seal.hidden=true;
+    function sealRender(){
+      const P=RS.ContinentProgression;
+      const st=P&&typeof P.expeditionSealStatus==='function'?P.expeditionSealStatus():null;
+      const row=st&&Array.isArray(st.regions)?st.regions.find(x=>x&&x.regionId===selected):null;
+      if(!row||!Array.isArray(row.steps)||!row.steps.length){seal.hidden=true;seal.replaceChildren();}
+      else{
+        seal.hidden=false;seal.replaceChildren();
+        const head=node('span','rs-ca-seal-head');
+        head.append(node('span','rs-ca-seal-title','Regional Expedition Seal · '+row.name),
+          node('span','rs-ca-seal-progress',(row.completed||0)+' / '+(row.total||5)));
+        seal.append(head);
+        const steps=node('span','rs-ca-seal-steps');
+        for(const s of row.steps)steps.append(node('span','rs-ca-seal-step'+(s.done===true?' on':''),(s.done===true?'✓ ':'· ')+s.label));
+        seal.append(steps);
+        const note=node('span','rs-ca-seal-note');
+        if(row.complete===true){note.classList.add('earned');note.textContent='Seal Earned · 5 / 5';}
+        else note.textContent=(row.steps.length-(row.completed||0))+' steps remain';
+        seal.append(note);
+      }
+      const ok=st&&typeof st.earned==='number'&&typeof st.total==='number'&&st.total>0;
+      sealTally.hidden=!ok;
+      sealTally.replaceChildren();
+      if(ok)sealTally.append(node('span','rs-ca-seal-tally-title','Regional Expedition Seals'),
+        node('span','rs-ca-seal-tally-progress',st.earned+' / '+st.total));
+    }
+    root.append(heading,pilgrim,crown,sealTally,view,list,foot);container.replaceChildren(root);
     const markers=new Map(),tabs=new Map();
     // Center coordinates are exactly from the approved design, not inferred
     // from image pixels; button coordinates use the same atlas bounds.
@@ -350,7 +395,7 @@
       const r=D.getRegion(id);if(!r)return false;
       if(!keepDetail){detailMode=false;chosenPlace=null;}
       selected=r.id;
-      routeRender();
+      routeRender();sealRender();
       const check=readiness(r,options);
       for(const [key,b] of markers){b.setAttribute('aria-pressed',String(key===selected));b.dataset.ready=String(readiness(D.getRegion(key),options).ready)}
       for(const [key,b] of tabs)b.setAttribute('aria-pressed',String(key===selected));
@@ -384,9 +429,9 @@
         const rows=(prof&&Array.isArray(prof.places))?prof.places:r.places;
         const places=node('div','rs-ca-places');
         rows.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
-        panel.replaceChildren(title,badge,layoutNote(prof),count,routeRow,places,entry,...(echoNode?[echoNode]:[]));
+        panel.replaceChildren(title,badge,layoutNote(prof),count,routeRow,places,seal,entry,...(echoNode?[echoNode]:[]));
         if(chosenPlace){const active=places.querySelector('[aria-pressed="true"]');active?.scrollIntoView({block:'nearest'});}
-      }else panel.replaceChildren(title,badge,description,info,...(echoNode?[echoNode]:[]),routeRow,entry,count);
+      }else panel.replaceChildren(title,badge,description,info,...(echoNode?[echoNode]:[]),seal,routeRow,entry,count);
       drawMap();
       if(focusKind==='pin')map.querySelector('.rs-ca-place-pin[aria-pressed="true"]')?.focus({preventScroll:true});
       if(focusKind==='row')panel.querySelector('.rs-ca-place-row[aria-pressed="true"]')?.focus({preventScroll:true});
