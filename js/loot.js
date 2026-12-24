@@ -868,8 +868,13 @@
     }
     let effTier = tier;
     if (wlBonus) {
-      if (wlBonus.extraRollChance > 0 && rng() < wlBonus.extraRollChance) rolls += 1;
-      if (wlBonus.extraRollChance >= 1.0) rolls += 1;
+      // Whole chances are a guaranteed floor; only the fractional part gets one
+      // RNG check, and a zero fraction consumes no RNG at all.
+      const wlChance = wlBonus.extraRollChance || 0;
+      const wlWhole = Math.floor(wlChance);
+      if (wlWhole > 0) rolls += wlWhole;
+      const wlFrac = wlChance - wlWhole;
+      if (wlFrac > 0 && rng() < wlFrac) rolls += 1;
       if (wlBonus.tierBump > 0 && rng() < wlBonus.tierBump) effTier = U.clamp(effTier + 1, 1, 4);
     }
     const afBonus = (RS.Affixes && RS.Affixes.lootBonusFor) ? RS.Affixes.lootBonusFor(enemy) : null;
