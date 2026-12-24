@@ -351,6 +351,38 @@
   #loot-modal .loot-cap-value-row strong { font-size: 12px; }
   #loot-modal .loot-actions { padding: 4px 10px 5px; }
 }
+@media (orientation: landscape) and (min-width: 900px) and (max-width: 1239px) and (max-height: 760px) {
+  /* Wide-but-short landscape (e.g. 1024x720, 1239x700): the tall craft
+     chrome (panel tagline, skill-header icon + next-unlock card, legend)
+     squeezed #craft-scroll to ~218px, so the ~218px recipe cards never fit
+     fully and zero actionable rows were visible. Compact the chrome and the
+     secondary card rows (description, output-stat chips) the same way the
+     phone blocks do; station/filter controls, Have/Need ingredient labels,
+     skill-requirement chips, fonts and touch targets stay intact. */
+  #base #panel-craft > .panel-head { padding: 5px 12px 4px; }
+  #base #panel-craft > .panel-head p { display: none; }
+  #base #panel-craft .craft-head { padding: 4px 12px; gap: 3px; }
+  #base #panel-craft .ch-ico, #base #panel-craft .ch-next { display: none; }
+  #base #panel-craft .ch-multi { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  #base #panel-craft .ch-pill { padding: 4px 6px; gap: 5px; }
+  #base #panel-craft .ch-main { gap: 2px; }
+  #base #panel-craft .ch-bar { height: 4px; }
+  #base #panel-craft .craft-legend { display: none; }
+  #base #panel-craft .craft-scroll { padding: 2px 10px 8px; }
+  #base #panel-craft .craft-list { gap: 6px; }
+  #base #panel-craft .recipe-cards { gap: 4px; }
+  #base #panel-craft .rg-head { padding: 4px 8px; }
+  #base #panel-craft .recipe-card:not(.forge-card) { padding: 5px 9px 4px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-ico { width: 26px; height: 26px; padding: 4px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-name { margin-top: 0; }
+  #base #panel-craft .recipe-card:not(.forge-card) :is(.rc-desc, .rc-stats) { display: none; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-req { padding: 3px 6px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-reqs { margin-top: 3px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .ing { padding: 2px 6px 2px 3px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-ings { margin-top: 3px; padding-top: 3px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-foot { margin-top: 3px; }
+  #base #panel-craft .recipe-card:not(.forge-card) .rc-btn { padding: 8px 14px; }
+}
 @media (min-width: 1240px) {
   #base #panel-craft .ch-multi { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
