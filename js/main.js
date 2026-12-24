@@ -949,7 +949,7 @@
     }
 
     if (outcome === 'extracted') {
-      if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.kept);
+      if (RS.Quests && RS.Quests.onExtract) RS.Quests.onExtract(summary.items);
       const bonusLines = summary.bonusLines;
       let bonusCoins = 0;
       const rewardMul = (departure && departure.rewardMul ? departure.rewardMul : 1) *
