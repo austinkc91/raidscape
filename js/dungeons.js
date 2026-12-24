@@ -445,10 +445,11 @@
     const dmgMul = (1 + (fl - 1) * 0.25) * (this.isRaid ? 1.2 : 1);
     const tele = Math.max(0.58, 0.85 - (fl - 1) * 0.08);
     const cd = Math.max(1.35, 1.9 - (fl - 1) * 0.18);
-    // Gallery rhythm override: crypt kind, deep floors only, gallery room
-    // spots only. West flank keeps Echo on even floors (Pulse on odd), east
-    // gets the other — a stable left/right alternation per floor and id.
-    const galleryRhythm = (this.kind === 'crypt' && fl >= 2)
+    // Gallery rhythm override: Haven Crypts only (exact id, floors 2–3),
+    // gallery room spots only. West flank keeps Echo on even floors (Pulse on
+    // odd), east gets the other — a stable left/right alternation per floor
+    // and id. Other crypt-kind dungeons keep their ordinary Rune Ward.
+    const galleryRhythm = (this.id === 'haven_crypts' && (fl === 2 || fl === 3))
       ? function (s) {
           if (s.room !== 'gallery') return null;
           const west = s.x < 1200;
