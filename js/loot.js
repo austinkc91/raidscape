@@ -219,6 +219,57 @@
     list.push({ id: id, count: count });
   }
 
+  // 34loot-meaningful-rolls: ordinary low-value duplicate gear reduction.
+  // A "plain" gear id is a common/uncommon weapon or armor piece with a
+  // single-stack catalog entry and no special identity (no unique,
+  // boss-unique, skillcape, raid key, quest item, affix '~' variant or
+  // socket/unidentified '__' variant). Only plain duplicates are touched.
+  function isPlainGearId(id) {
+    const def = RS.ITEMS[id] || (RS.Items && RS.Items.get && RS.Items.get(id));
+    if (!def) return false;
+    if (def.cat !== 'weapon' && def.cat !== 'armor') return false;
+    if (def.rarity !== 'common' && def.rarity !== 'uncommon') return false;
+    if (def.maxStack !== 1) return false;
+    if (def.unique || def.bossUnique || def.isSkillcape || def.raidKey || def.quest) return false;
+    return id.indexOf('~') < 0 && id.indexOf('__') < 0;
+  }
+
+  // Deterministic dedupe for rollContainer: when an ordinary roll produced a
+  // duplicate stack of plain gear (count >= 2), swap exactly ONE surplus unit
+  // for one fresh, never-held alternative from the SAME native tier table
+  // with the same category and rarity and equal-or-lower catalog value. The
+  // first alternative in the table's authored order wins, so no RNG is drawn
+  // (draw counts and seed streams stay identical), no value can inflate, and
+  // the player always keeps one of each roll. Bounded budget: at most one
+  // unit per duplicate stack per container. Materials, runes, coins, keys,
+  // relics, cache/quest/boss identity, sockets/affixes, unidentified gear and
+  // everything non-plain are never touched.
+  function dedupeOrdinaryDuplicates(items, tier) {
+    const table = TABLES[tier] || TABLES[1];
+    for (let i = 0; i < items.length; i++) {
+      const stack = items[i];
+      if (!stack || stack.count < 2 || !isPlainGearId(stack.id)) continue;
+      const fromDef = RS.ITEMS[stack.id] || (RS.Items && RS.Items.get && RS.Items.get(stack.id));
+      if (!fromDef) continue;
+      const held = {};
+      for (let k = 0; k < items.length; k++) held[items[k].id] = 1;
+      let alt = null;
+      for (let t = 0; t < table.length; t++) {
+        const id = table[t][0];
+        if (held[id]) continue;
+        const def = RS.ITEMS[id] || (RS.Items && RS.Items.get && RS.Items.get(id));
+        if (!def) continue;
+        if (def.cat !== fromDef.cat || def.rarity !== fromDef.rarity) continue;
+        if (def.value > fromDef.value) continue;
+        alt = id;
+        break;
+      }
+      if (!alt) continue;
+      stack.count -= 1; // keep the first unit; bounded single-unit substitution
+      mergeStack(items, alt, 1);
+    }
+  }
+
   // 31personal-boss-pickup-count: canonical base resolver for the per-pile
   // pre-credited provenance tag. Mirrors Collection's canonicalBaseId (strip
   // the unid__ veil prefix, the __sN_ socket suffix and the ~affix variant
@@ -390,6 +441,7 @@
     if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
       RS.Enchanting.maybeAddBlueprintDrop(items, { tier: tier, isVault: vault, rng: rng });
     }
+    dedupeOrdinaryDuplicates(items, tier);
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
