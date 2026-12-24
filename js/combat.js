@@ -2679,7 +2679,9 @@
     const gs = (p && p.gearStats) || {};
     // Crystal Shrine's Wrath buff boosts all player damage by 25%; worn gear
     // adds its skill damage bonus on top.
-    let mul = p && p.damageMul ? p.damageMul() : 1;
+    // Diary style perks key off the true cast style (ability skillId),
+    // not the held weapon's kind.
+    let mul = p && p.damageMul ? p.damageMul(skillId) : 1;
     if (skillId === 'melee') mul *= 1 + Math.min(0.8, gs.meleeDamageMul || 0);
     else if (skillId === 'magic') mul *= 1 + Math.min(0.8, gs.magicDamageMul || 0);
     else if (skillId === 'ranged') mul *= 1 + Math.min(0.8, gs.rangedDamageMul || 0);
