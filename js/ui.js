@@ -3661,10 +3661,20 @@
       const nodeBlocked = !!(nodeAccess && !nodeAccess.ok);
       const isJournal = !!(near && near.journal);
       const isPortal = !!(near && near.portal);
+      // Paid keyed portals must advertise the actual session authority (the
+      // read-only window.__game API), not carried key counts: once a raid has
+      // paid the unlock, re-entry is truthful even with zero keys left.
+      const raidAuth = !!(isPortal && near.raidKey && window.__game &&
+        window.__game.isRaidDungeonUnlocked && window.__game.isRaidDungeonUnlocked(near));
+      // Both prompt caches must notice key pickups and drops while standing still.
+      const hasRaidKey = !!(isPortal && near.raidKey && !raidAuth && lootSys.inv &&
+        lootSys.inv.countOf(near.raidKey) > 0);
+      const raidTag = isPortal && near.raidKey
+        ? '|RK|' + near.raidKey + (raidAuth ? '|paid' : hasRaidKey ? '|ready' : '|locked') : '';
       const dungeonShort = world && world.isDungeon ? ((world.def && world.def.short) || world.name || '') : '';
       const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : (nodeBlocked ? '|NB|' + nodeAccess.shortReason : '');
       const journalTag = isJournal ? '|J' : '';
-      const portalTag = isPortal ? '|P' + (near.portalKind || 'enter') + '|' + near.name : '';
+      const portalTag = isPortal ? '|P' + (near.portalKind || 'enter') + '|' + near.name + raidTag : '';
       let ipKey = '';
       if (showPrompt) {
         if (searching) {
@@ -3705,8 +3715,8 @@
               else if (near.raidKey) {
                 const kDef = RS.ITEMS && RS.ITEMS[near.raidKey];
                 const kName = kDef ? kDef.name.toUpperCase() : 'RAID KEY';
-                const hasRk = lootSys && lootSys.inv && lootSys.inv.countOf(near.raidKey) > 0;
-                text = hasRk ? ('UNLOCK ' + near.name.toUpperCase()) : ('LOCKED · NEED ' + kName);
+                text = raidAuth ? ('REENTER ' + near.name.toUpperCase())
+                  : (hasRaidKey ? ('UNLOCK ' + near.name.toUpperCase()) : ('LOCKED · NEED ' + kName));
               } else text = 'ENTER ' + near.name.toUpperCase();
             } else if (near.cursedShrine && !near.shrineActivated) text = 'AWAKEN CURSED SHRINE';
             else if (isJournal) text = 'READ ' + near.name.toUpperCase();
@@ -3749,8 +3759,7 @@
               else if (near.portalKind === 'stairs_up') el.interactLabel.textContent = 'ASCEND';
               else if (near.portalKind === 'hidden_exit') el.interactLabel.textContent = near.sealed ? 'SEALED' : 'EXTRACT';
               else if (near.raidKey) {
-                const hasRk = lootSys && lootSys.inv && lootSys.inv.countOf(near.raidKey) > 0;
-                el.interactLabel.textContent = hasRk ? 'RAID' : 'LOCKED';
+                el.interactLabel.textContent = (raidAuth || hasRaidKey) ? 'RAID' : 'LOCKED';
               } else el.interactLabel.textContent = 'ENTER';
             }
             else if (isJournal) el.interactLabel.textContent = 'READ';
