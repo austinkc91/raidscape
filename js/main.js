@@ -1188,11 +1188,8 @@
     // 31raid-loss-enchant-ownership — terminal MIA enchant authority. A paid
     // enchantment survives only while an actual copy is owned or recoverable.
     // Safe Pouch protection has already banked its stacks and pendingRaid is
-    // settled, so judge with the real Bank stash and the currently active
-    // gravestone — never the stale camp loadout — and strip only the IDs this
-    // raid genuinely lost (gear or pack). Per-ID owned spares, pouch-banked
-    // copies and recoverable graves keep their enchant; unrelated IDs, KIA and
-    // extractions are untouched.
+    // settled, so check the Bank, active gravestone and saved Wilderness
+    // piles for lost IDs. The camp loadout can still reference lost gear.
     if (outcome === 'mia' && RS.Save && RS.Save.getEnchantLevel && RS.Save.setEnchantLevel) {
       const lostStacks = [];
       if (Array.isArray(summary.gearLost)) lostStacks.push.apply(lostStacks, summary.gearLost);
@@ -1210,11 +1207,14 @@
           if (gs && gs.id && graveIds.indexOf(gs.id) < 0) graveIds.push(gs.id);
         }
       }
+      const piles = RS.Save.getWildernessPiles ? RS.Save.getWildernessPiles() : [];
       for (let ei = 0; ei < lostIds.length; ei++) {
         const id = lostIds[ei];
         if (RS.Save.getEnchantLevel(id) <= 0) continue;
         if (RS.Save.stashCount && RS.Save.stashCount(id) > 0) continue; // banked spare or pouch-banked copy
         if (graveIds.indexOf(id) >= 0) continue; // still recoverable from a gravestone
+        if (Array.isArray(piles) && piles.some(pile => pile && Array.isArray(pile.items) &&
+          pile.items.some(item => item && item.id === id && item.count > 0))) continue;
         RS.Save.setEnchantLevel(id, 0);
       }
     }
