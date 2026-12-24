@@ -1316,7 +1316,9 @@
                 raid.region?.id !== q.regionId || game.world?.region !== raid.region ||
                 game.insideDungeon || !game.player?.alive) continue;
             qSt.steps[visit.id] = visit.goal;
-            raidVisits.delete(raid);
+            // A refused outer settlement rolls back both steps and retries
+            // this same raid. Keep its witness until the write succeeds.
+            RS.Save.txDefer(() => raidVisits.delete(raid));
           }
           qSt.steps[s.id] = s.goal;
           dirty = true;
