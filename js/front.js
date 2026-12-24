@@ -207,8 +207,8 @@
     if (!target) return '';
     const region = RS.Regions.get(state.regionId);
     const head = '<div class="brief-objective-route-head">DAILY OBJECTIVE · ' + esc(contract.title) + '</div>';
-    if (regionHasContractTarget(region, contract)) {
-      const done = RS.Contracts.isCompletedToday ? RS.Contracts.isCompletedToday(contract.id) : false;
+    const done = RS.Contracts.isCompletedToday(contract.id);
+    if (done || regionHasContractTarget(region, contract)) {
       const note = done
         ? esc(target) + ' is handled — reward already claimed today.'
         : esc(target) + ' is present in ' + esc(region.name) + ' — pursue it and extract alive to claim the reward.';
@@ -239,6 +239,11 @@
     if (!live || state.contractId !== contractId || !contractTargetName(live)) {
       if (RS.Audio) RS.Audio.deny();
       if (el.dropNote) el.dropNote.textContent = 'That daily objective is no longer selected — choose it again.';
+      return;
+    }
+    if (RS.Contracts.isCompletedToday(contractId)) {
+      if (RS.Audio) RS.Audio.deny();
+      renderBrief();
       return;
     }
     const dest = RS.Regions.has(destId) ? RS.Regions.get(destId) : null;
@@ -767,7 +772,7 @@
       if (contract.kind === 'item' && contract.region !== region.id) {
         contractText = 'Needs ' + RS.Regions.get(contract.region).name + ' — switch region';
         contractTone = 'warn';
-      } else if ((contract.kind === 'camp' || contract.kind === 'boss') && !regionHasContractTarget(region, contract)) {
+      } else if (!completed && contractTargetName(contract) && !regionHasContractTarget(region, contract)) {
         contractText = contract.short + ' — target not in ' + region.name;
         contractTone = 'warn';
       } else {
