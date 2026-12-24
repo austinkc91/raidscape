@@ -191,6 +191,10 @@
       addTypes: ['skeleton', 'wraith'],
       addWaveCd: 28,
       maxLiveAdds: 3,
+      // #19 counterplay: the phase-2 skeleton summons are named Soul Anchors.
+      // Player/follower kills of BOTH exact anchors inside the window shatter
+      // the ritual and buy a short respite from new special casts only.
+      ritual: { windowSec: 12, respiteSec: 5 },
       phases: [
         { hpRatio: 0.70, label: 'PHASE 2: SOUL RIFT', speedMul: 1.14, cdMul: 0.82, dmgMul: 1.14, adds: ['skeleton', 'skeleton'] },
         { hpRatio: 0.35, label: 'PHASE 3: PHYLACTERY OVERDRIVE', speedMul: 1.26, cdMul: 0.70, dmgMul: 1.26, adds: ['wraith', 'skeleton'] },
@@ -463,6 +467,7 @@
     visitedZones: {},
     maxRaresPerWorld: 2,
     rng: Math.random,
+    anchorRitual: null,      // #19 Soul Anchor ritual window (lich phase 2)
   };
 
   function makeRng(seed) {
@@ -587,6 +592,90 @@
     }
   }
 
+  // =========================================================================
+  // 5b. Soul Anchor Ritual (#19 Lich phase-2 counterplay)
+  // =========================================================================
+  // The ritual is declarative: only kits carrying `ritual` (the Lich) ever
+  // open it. It tracks the EXACT phase-2 summon actors — never a kind match —
+  // credits only genuine player/follower deaths (combat.js _playerSideDamage
+  // / _unassistedNpcKill), and grants no HP, XP, loot or enrage relief: the
+  // reward is purely a brief window where no NEW boss special may cast.
+  function clearAnchorRitual() {
+    state.anchorRitual = null;
+  }
+
+  function beginAnchorRitual(boss, anchors, kit) {
+    for (let i = 0; i < anchors.length; i++) anchors[i]._soulAnchor = true;
+    const cfg = kit.ritual || {};
+    state.anchorRitual = {
+      boss: boss,
+      anchors: anchors.slice(),
+      t: 0,
+      credited: 0,
+      windowSec: cfg.windowSec || 12,
+      respiteSec: cfg.respiteSec || 5,
+    };
+    const col = kit.color || '#c89bff';
+    if (RS.Render) {
+      RS.Render.spawnFloat('SOUL ANCHORS!', boss.x, boss.y - 92, col, 16);
+      for (let i = 0; i < anchors.length; i++) {
+        RS.Render.spawnSparks(anchors[i].x, anchors[i].y, 8, col);
+      }
+    }
+    if (RS.UI && RS.UI.showHint) {
+      RS.UI.showHint(boss.displayName() + ' binds two SOUL ANCHORS — shatter both before the rift seals!', 4.2);
+    }
+  }
+
+  function updateAnchorRitual(dt, ctx) {
+    const r = state.anchorRitual;
+    if (!r) return;
+    const boss = r.boss;
+    // World leave/return, raid stop and boss death all invalidate the ritual;
+    // the combat membership guard also catches a silent world swap.
+    if (!boss || !boss.alive || boss.removed || !ctx || !ctx.combat ||
+        (ctx.combat.enemies || []).indexOf(boss) === -1) {
+      clearAnchorRitual();
+      return;
+    }
+    // Reaching phase 3 (even via a fast skip) cancels any open ritual.
+    if ((boss.bossPhase || 1) > 2) { clearAnchorRitual(); return; }
+    let broken = false;
+    for (let i = 0; i < r.anchors.length; i++) {
+      const a = r.anchors[i];
+      if (!a || a._soulAnchorCredited) continue;
+      if (a.alive && !a.removed) continue;
+      if (a._playerSideDamage && !a._unassistedNpcKill) {
+        a._soulAnchorCredited = true;
+        r.credited += 1;
+        if (RS.Render) RS.Render.spawnFloat('ANCHOR SHATTERED!', a.x, a.y - 40, '#c89bff', 14);
+        if (r.credited >= r.anchors.length) broken = true;
+      } else {
+        // Anchor lost without genuine player/follower credit: ritual fails.
+        clearAnchorRitual();
+        return;
+      }
+    }
+    if (broken) {
+      clearAnchorRitual();
+      // Respite gates NEW special casts only (section 4 early-return);
+      // normal attacks, add waves, HP and the enrage clock keep running.
+      boss._soulRespiteT = r.respiteSec;
+      if (RS.Render) {
+        RS.Render.spawnShockwave(boss.x, boss.y, (boss.r || 28) * 4);
+        RS.Render.spawnFloat('SOUL ANCHORS SHATTERED — RITUAL BROKEN!', boss.x, boss.y - 96, '#eaffd0', 18);
+      }
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint('SOUL ANCHORS SHATTERED — the Lich loses the ritual! Breather window — press the advantage!', 4.2);
+      }
+      if (RS.Audio && RS.Audio.explosion) RS.Audio.explosion(true);
+      if (ctx.combat && ctx.combat.camera && ctx.combat.camera.addShake) ctx.combat.camera.addShake(0.5);
+      return;
+    }
+    r.t += dt;
+    if (r.t >= r.windowSec) clearAnchorRitual(); // window expired: rift seals (silent)
+  }
+
   function updateBoss(e, dt, ctx) {
     ensureBossState(e);
     const kit = e._bossKit;
@@ -618,10 +707,12 @@
       e._activeCastT = Math.max(0, e._activeCastT - dt);
       if (e._activeCastT === 0) e._activeCastLabel = '';
     }
+    if (e._soulRespiteT > 0) e._soulRespiteT = Math.max(0, e._soulRespiteT - dt);
 
     // --- 1. Multi-phase threshold transitions ---
     const ratio = e.maxHp > 0 ? (e.hp / e.maxHp) : 1;
     const phases = kit.phases || [];
+    let phase2Spawned = null; // #19: exact actors of this frame's phase-2 summons
     while (e._kitPhaseIdx < phases.length && ratio <= phases[e._kitPhaseIdx].hpRatio) {
       const ph = phases[e._kitPhaseIdx];
       e._kitPhaseIdx += 1;
@@ -644,10 +735,29 @@
       if (combat && combat.camera) combat.camera.addShake(0.65);
 
       if (ph.adds && ph.adds.length) {
-        spawnBossAdds(e, ph.adds, combat, world, col);
+        if (targetPhase === 2 && kit.ritual) {
+          const beforeList = e._bossAddList || [];
+          spawnBossAdds(e, ph.adds, combat, world, col);
+          const fresh = [];
+          const afterList = e._bossAddList || [];
+          for (let li = 0; li < afterList.length; li++) {
+            if (beforeList.indexOf(afterList[li]) === -1) fresh.push(afterList[li]);
+          }
+          phase2Spawned = fresh;
+        } else {
+          spawnBossAdds(e, ph.adds, combat, world, col);
+        }
       }
       // Slight breather before next special pattern
       e._mechCd = Math.max(e._mechCd, 2.2);
+    }
+
+    // --- 1b. Soul Anchor ritual opening (ritual kits, genuine phase 2 only) ---
+    // A same-hit skip straight to phase 3, or a missing/short spawn (no legal
+    // site), never opens the ritual; only the exact phase-2 actors anchor it.
+    if (kit.ritual && !state.anchorRitual && (e.bossPhase || 1) === 2 &&
+        phase2Spawned && phase2Spawned.length >= 2) {
+      beginAnchorRitual(e, phase2Spawned, kit);
     }
 
     // --- 2. Enrage timer ---
@@ -699,6 +809,10 @@
     for (let i = 0; i < state.telegraphs.length; i++) {
       if (state.telegraphs[i].owner === e) return;
     }
+
+    // #19 Soul Anchor respite: blocks NEW special casts only. Active
+    // telegraphs still resolve; normal attacks, add waves and enrage continue.
+    if ((e._soulRespiteT || 0) > 0) return;
 
     e._mechCd -= dt * (e._enraged ? 1.45 : (1 / (e._phaseCdMul || 1)));
     if (e._mechCd <= 0) {
@@ -1291,7 +1405,15 @@
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (!e || !e.alive || e.removed) continue;
-      if (e._enraged) {
+      if (e._soulAnchor && state.anchorRitual && state.anchorRitual.anchors.indexOf(e) !== -1) {
+        // #19: highlight the EXACT live Soul Anchor actors (violet rift rings).
+        const h = heightAt(e.x, e.y);
+        const pulse = 0.6 + 0.4 * Math.sin(time * 6.2);
+        const ar = (e.r || 18) * 1.8;
+        s3.pushRing(e.x, h + 2.0, e.y, ar, '#c89bff', 0.8 + 0.3 * pulse, time * 1.1);
+        s3.pushThinRing(e.x, h + 2.4, e.y, ar * 1.22, '#e2c8ff', 0.7 + 0.3 * pulse, -time * 1.5);
+        s3.pushGlow(e.x, h + 1.2, e.y, ar * 1.5, '#b46cff', 0.22 + 0.1 * pulse);
+      } else if (e._enraged) {
         const h = heightAt(e.x, e.y);
         const pulse = 0.6 + 0.4 * Math.sin(time * 9.5);
         const r = (e.r || 28) * 1.9;
@@ -1717,6 +1839,7 @@
     state.rares = [];
     state.visitedZones = {};
     state.zoneCheckT = 0;
+    clearAnchorRitual();
     state.rng = makeRng((ctx && ctx.seed) || (Date.now() & 0xffffffff));
     hideWhisper();
     if (ctx) {
@@ -1739,6 +1862,7 @@
   function onWorldChange(ctx) {
     state.telegraphs = [];
     state.rares = [];
+    clearAnchorRitual(); // leaving/entering a world invalidates any open ritual
     hideWhisper();
     if (ctx && ctx.world && ctx.combat) {
       // Worlds keep their enemies across dungeon enter/exit/floor swaps, so
@@ -1756,6 +1880,7 @@
     state.active = false;
     state.telegraphs = [];
     state.rares = [];
+    clearAnchorRitual();
     hideWhisper();
   }
 
@@ -1765,6 +1890,8 @@
       state.whisper.t += dt;
       if (state.whisper.t >= state.whisper.dur) hideWhisper();
     }
+
+    updateAnchorRitual(dt, ctx);
 
     const list = ctx.combat.enemies || [];
     for (let i = 0; i < list.length; i++) {
