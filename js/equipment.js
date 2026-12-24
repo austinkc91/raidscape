@@ -382,10 +382,31 @@
     return rows;
   }
 
+  // Display-only enchant accounting: weapon damage shown to the player is the
+  // effective (temper-applied) intrinsic damage times the paid enchant
+  // multiplier, applied exactly once here. Combat applies the same
+  // Enchanting.weaponDamageMul itself and effectiveDef/aggregates stay
+  // enchant-free, so nothing double-counts. Nonweapons and unenchanted
+  // weapons (multiplier 1) keep their raw values.
+  function enchantDamageMul(def) {
+    if (!def) return 1;
+    return (RS.Enchanting && typeof RS.Enchanting.weaponDamageMul === 'function')
+      ? RS.Enchanting.weaponDamageMul(def.id) : 1;
+  }
+  function displayWeaponDamage(def) {
+    if (!def || typeof def.damage !== 'number') return null;
+    return def.damage * enchantDamageMul(def);
+  }
+  function fmtWeaponDamage(v) {
+    const n = Math.round(v * 10) / 10;
+    return n % 1 === 0 ? String(n) : n.toFixed(1);
+  }
+
   function weaponStatRows(def) {
     const rows = [];
     if (!def || def.cat !== 'weapon') return rows;
-    rows.push({ key: 'damage', label: 'Damage', value: String(def.damage) });
+    const dmg = displayWeaponDamage(def);
+    rows.push({ key: 'damage', label: 'Damage', value: dmg === null ? String(def.damage) : fmtWeaponDamage(dmg) });
     if (def.kind === 'melee') {
       rows.push({ key: 'fireRate', label: 'Swing rate', value: def.fireRate + ' /s' });
       rows.push({ key: 'reach', label: 'Reach', value: (def.reach / 16).toFixed(1) + ' m' });
@@ -417,7 +438,10 @@
   function fmtWeaponRaw(key, def) {
     if (!def) return '—';
     switch (key) {
-      case 'damage': return String(def.damage);
+      case 'damage': {
+        const d = displayWeaponDamage(def);
+        return d === null ? String(def.damage) : fmtWeaponDamage(d);
+      }
       case 'fireRate': return def.fireRate + ' /s';
       case 'manaCost': return def.manaCost !== undefined ? def.manaCost + ' / cast' : '—';
       case 'manaPool': return def.manaPool !== undefined ? String(def.manaPool) : '—';
@@ -478,8 +502,12 @@
       const fields = [['damage', 'Damage'], ['fireRate', rateLabel], ['manaCost', 'Mana cost'], ['manaPool', 'Mana pool'], ['reach', 'Reach']];
       for (let i = 0; i < fields.length; i++) {
         const key = fields[i][0];
-        const curV = current && typeof current[key] === 'number' ? current[key] : null;
-        const newV = typeof candidateDef[key] === 'number' ? candidateDef[key] : null;
+        const curV0 = current && typeof current[key] === 'number' ? current[key] : null;
+        const newV0 = typeof candidateDef[key] === 'number' ? candidateDef[key] : null;
+        // Damage rows show the paid enchant multiplier once on both sides,
+        // matching the details panel and actual combat; other stats untouched.
+        const curV = (key === 'damage' && curV0 !== null) ? curV0 * enchantDamageMul(current) : curV0;
+        const newV = (key === 'damage' && newV0 !== null) ? newV0 * enchantDamageMul(candidateDef) : newV0;
         if (curV === null && newV === null) continue;
         const delta = (newV === null ? 0 : newV) - (curV === null ? 0 : curV);
         // Lower mana cost is better; everything else is "higher is better".
