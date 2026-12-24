@@ -935,7 +935,7 @@
         emoteText: m99.emoteText,
         emoteColor: sdef ? sdef.color : '#ffd166',
         reqs: reqs,
-        desc: 'OSRS-style Level 99 mastery cape for ' + (sdef ? sdef.name : sid) + '. Press V (or tap EMOTE) in a raid for the Mastery Emote & 15s Mastery Surge (+10% damage & speed).',
+        desc: 'OSRS-style Level 99 mastery cape for ' + (sdef ? sdef.name : sid) + '. Press V (or tap EMOTE) in a raid for the Mastery Emote & 15s Mastery Surge (+25% damage & speed).',
       };
       for (const k in st) def[k] = st[k];
       ITEMS[cid] = def;
@@ -1149,10 +1149,9 @@
       RS.Render.spawnGlint(player.x + 16, player.y - 12, '#ffffff');
       RS.Render.spawnFloat('✦ ' + (cape.emoteText || 'MASTERY EMOTE') + ' ✦', player.x, player.y - 54, col, 15);
     }
-    if (player.buffs) {
-      player.buffs.damage = Math.max(player.buffs.damage || 0, 15);
-      player.buffs.speed = Math.max(player.buffs.speed || 0, 15);
-    }
+    // Grant the advertised timed surge on the player itself (separate from
+    // any active shrine buff); Player.update ticks it down natively.
+    if (player.grantMasterySurge) player.grantMasterySurge(15);
     if (RS.Audio && RS.Audio.levelUp) RS.Audio.levelUp();
     if (RS.UI && RS.UI.showHint) {
       RS.UI.showHint(cape.name + ' Emote! +25% damage & speed surge for 15s.', 3.8);
