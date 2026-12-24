@@ -18,6 +18,35 @@
   // (or previously focused) region choice. Re-armed by authoritative resets.
   let sessionRegionFocused = false;
 
+  // Roadmap #11: one seeded opening-rumor draft per selected region. The
+  // draft survives refresh, Back/reopen and refused launches; only a
+  // genuinely successful launch clears it so the next independent raid
+  // draws a fresh rumor. Pure presentation state — never touches the save.
+  let openingDraft = { regionId: null, seed: 0 };
+
+  function openingPlan() {
+    if (!RS.AdventureDirector || typeof RS.AdventureDirector.plan !== 'function') return null;
+    if (openingDraft.regionId !== state.regionId || !openingDraft.seed) {
+      let s = (Math.random() * 0x100000000) >>> 0;
+      if (!s) s = 1;
+      openingDraft = { regionId: state.regionId, seed: s };
+    }
+    try { return RS.AdventureDirector.plan(state.regionId, openingDraft.seed) || null; }
+    catch (e) { return null; }
+  }
+
+  function openingRumorHtml() {
+    const plan = openingPlan();
+    if (!plan || !plan.opening) return '';
+    const o = plan.opening;
+    return '<section class="brief-opening" data-opening-rumor="' + esc(state.regionId) + '"' +
+      ' style="margin:10px 12px;padding:8px 10px;border:1px solid rgba(143,228,160,0.35);border-left:3px solid #8fe4a0;border-radius:6px;background:rgba(20,34,24,0.55);">' +
+      '<span class="brief-opening-kicker" style="display:block;font-size:10px;letter-spacing:1px;opacity:0.75;">OPENING RUMOUR</span>' +
+      '<strong class="brief-opening-title" style="display:block;margin:3px 0 4px;font-size:12px;line-height:1.35;color:#d9f2e0;">' + esc(o.title) + '</strong>' +
+      '<span class="brief-opening-hint" style="display:block;font-size:11px;line-height:1.3;opacity:0.85;">' + esc(o.opportunity || '') + '</span>' +
+      '</section>';
+  }
+
   function currentSpawn() {
     const profile=RS.ContinentRuntime && RS.ContinentRuntime.getProfile(state.regionId);
     if(profile)return RS.Regions.get(state.regionId).spawn;
@@ -807,6 +836,7 @@
         '<div class="brief-row"><span>Skill XP</span><strong>' + esc(xpText) + '</strong></div>' +
         '<div class="brief-row"><span>Contract</span><strong class="' + contractTone + '">' + esc(contractText) + '</strong></div>' +
       '</div>' +
+      openingRumorHtml() +
       '<div class="brief-loadout' + (wdef ? '' : ' missing') + '">' +
         '<div class="brief-loadout-head"><span>LOADOUT AT RISK</span><strong>' + fmtNum(riskVal) + '</strong></div>' +
         '<div class="brief-loadout-gear">' + esc(gearText) + '</div>' +
@@ -1194,7 +1224,12 @@
         if (el.deployBtn.disabled) return;
         if (RS.Audio) { RS.Audio.unlock(); RS.Audio.click(); }
         if (callbacks.deploy) {
-          callbacks.deploy({ region: state.regionId, modifier: state.modifierId, contractId: state.contractId, spawnId: state.spawnId, strict: true });
+          const deployOpts = { region: state.regionId, modifier: state.modifierId, contractId: state.contractId, spawnId: state.spawnId, strict: true };
+          const launchPlan = openingPlan();
+          if (launchPlan && launchPlan.seed) deployOpts.seed = launchPlan.seed;
+          // Only a genuinely successful launch rerolls the rumor draft; a
+          // refused launch must keep the exact displayed rumor and seed.
+          if (callbacks.deploy(deployOpts) === true) openingDraft = { regionId: null, seed: 0 };
         }
       });
     }
