@@ -337,16 +337,23 @@
       if (raid && raid.activateCursedShrine) raid.activateCursedShrine(c, world, combat, lootSys, player);
     };
     combat.onKill = function (enemy) {
-      raid.kills += 1;
-      player.kills += 1;
-      if (RS.Juice && RS.Juice.onKill) RS.Juice.onKill(enemy, { player: player, camera: camera, world: world, raid: raid, lootSys: lootSys });
+      // 31unassisted-rival-credit: unassisted NPC kills (rival-only) never
+      // count as personal combat/raid kills; world feedback stays.
+      if (!enemy || !enemy._unassistedNpcKill) {
+        raid.kills += 1;
+        player.kills += 1;
+        if (RS.Juice && RS.Juice.onKill) RS.Juice.onKill(enemy, { player: player, camera: camera, world: world, raid: raid, lootSys: lootSys });
+      }
     };
     combat.onEnemyDeath = function (enemy) {
+      // Loot always drops once; world/raid clearing stays. Personal contract,
+      // quest and Slayer credit is suppressed for unassisted NPC kills.
       lootSys.onEnemyDeath(enemy);
-      if (raid.contractTracker && raid.contractTracker.onEnemyDeath) raid.contractTracker.onEnemyDeath(enemy);
+      const _personalKill = !enemy || !enemy._unassistedNpcKill;
+      if (_personalKill && raid.contractTracker && raid.contractTracker.onEnemyDeath) raid.contractTracker.onEnemyDeath(enemy);
       if (raid && raid.onEnemyDeath) raid.onEnemyDeath(enemy, world, combat, lootSys, player);
-      if (RS.Quests && RS.Quests.onEnemyDeath) RS.Quests.onEnemyDeath(enemy);
-      if (RS.Slayer && RS.Slayer.onEnemyDeath) RS.Slayer.onEnemyDeath(enemy);
+      if (_personalKill && RS.Quests && RS.Quests.onEnemyDeath) RS.Quests.onEnemyDeath(enemy);
+      if (_personalKill && RS.Slayer && RS.Slayer.onEnemyDeath) RS.Slayer.onEnemyDeath(enemy);
       if(RS.ContinentCampaigns?.onDeath(raid,enemy,world,combat)){RS.ContinentCampaigns.syncHud(raid,world);RS.UI.showHint(RS.ContinentCampaigns.describe(raid),5);}
     };
     combat.onBreakable = function (c, ix, iy, ang) {
