@@ -546,6 +546,16 @@
           // must not mark the bounty done, credit the objective or spawn a
           // second pile.
           if (this.state !== 'active' || enemy.alive !== false || enemy !== enc.enemy) continue;
+          // Wrong-world invariant: bounty credit requires the true active
+          // overworld and the dead actor's current world identity. The
+          // combat system must not be wrapped around a dungeon session
+          // (Combat.enterDungeonWorld swaps the roster/world), and the
+          // exact tracked actor must be a member of that world's CURRENT
+          // enemy roster. A stale or delayed callback from another world
+          // never credits, mutates the objective or spawns a pile
+          // underground; the same genuine overworld callback still pays
+          // out exactly once.
+          if (!combat || combat._outer || !combat.enemies || combat.enemies.indexOf(enemy) < 0) continue;
           enc.done = true;
           if (RS.Render) {
             RS.Render.burstEmbers(enemy.x, enemy.y, 18);
