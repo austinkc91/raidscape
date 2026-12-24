@@ -3762,7 +3762,12 @@
       const dungeonShort = world && world.isDungeon ? ((world.def && world.def.short) || world.name || '') : '';
       const lockTag = locked ? '|L' + (hasKey ? '1' : '0') : (nodeBlocked ? '|NB|' + nodeAccess.shortReason : '');
       const journalTag = isJournal ? '|J' : '';
-      const portalTag = isPortal ? '|P' + (near.portalKind || 'enter') + '|' + near.name + raidTag : '';
+      // Hidden-exit portals must also invalidate both prompt caches on real
+      // boss unseal (sealed flips while the player stands still), so the
+      // sealed cue refreshes to the actual extraction cue without any move.
+      const sealedTag = (isPortal && near.portalKind === 'hidden_exit')
+        ? '|S' + (near.sealed ? '1' : '0') : '';
+      const portalTag = isPortal ? '|P' + (near.portalKind || 'enter') + '|' + near.name + raidTag + sealedTag : '';
       let ipKey = '';
       if (showPrompt) {
         if (searching) {
