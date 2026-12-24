@@ -3133,7 +3133,8 @@
     const enemies = this.enemies;
     const player = this.player;
     let best = null, bestD = Infinity;
-    let blocked = false;
+    const muzzleBlocked = worldSegBlocked(this.world, ax, ay, bx, by);
+    let targetBlocked = false;
     for (let e = 0; e < enemies.length; e++) {
       const en = enemies[e];
       if (!en.alive || en === b._lastHit) continue;
@@ -3142,13 +3143,13 @@
         // Never resolve the close-muzzle hit through solid cover: the skipped
         // player->muzzle segment needs clear line to this target, otherwise the
         // shot fizzles into the cover instead of passing through it.
-        if (worldSegBlocked(this.world, ax, ay, en.x, en.y)) { blocked = true; continue; }
+        if (worldSegBlocked(this.world, ax, ay, en.x, en.y)) { targetBlocked = true; continue; }
         const d = (en.x - ax) * (en.x - ax) + (en.y - ay) * (en.y - ay);
         if (d < bestD) { bestD = d; best = en; }
       }
     }
     if (!best) {
-      if (blocked) b.active = false; // no live bolt left beyond the wall
+      if (muzzleBlocked || targetBlocked) b.active = false; // no live bolt left beyond the wall
       return;
     }
     const en = best;
@@ -3167,7 +3168,7 @@
       return;
     }
     this._applyDamage(en, b.damage, ang, skillId, hx, hy);
-    if (b.pierce > 0) {
+    if (b.pierce > 0 && !muzzleBlocked) {
       b.pierce -= 1;
       b._lastHit = en;
     } else {
@@ -3239,8 +3240,9 @@
         // is compared on the same parameter, so a wall behind the nearest
         // enemy cannot nullify the hit while a wall ahead still blocks it.
         const sdx = nx - b.px, sdy = ny - b.py;
+        const wallBlocked = worldSegBlocked(world, b.px, b.py, nx, ny);
         let tWall = 1;
-        if (worldSegBlocked(world, b.px, b.py, nx, ny)) {
+        if (wallBlocked) {
           let lo = 0, hi = 1;
           for (let s = 1; s <= 16; s++) {
             const t = s / 16;
@@ -3292,14 +3294,10 @@
               hitAny = true;
             }
           }
-        } else if (worldSegBlocked(world, b.px, b.py, nx, ny)) {
-          // Nothing reachable before the wall: resolve the wall impact here.
-          let ix = nx, iy = ny;
-          for (let s = 1; s <= 6; s++) {
-            const t = s / 6;
-            const sx = b.px + (nx - b.px) * t, sy = b.py + (ny - b.py) * t;
-            if (worldSegBlocked(world, b.px, b.py, sx, sy)) { ix = sx; iy = sy; break; }
-          }
+        }
+        // A piercing hit can leave the bolt travelling into cover this frame.
+        if (!hitAny && wallBlocked) {
+          const ix = b.px + sdx * tWall, iy = b.py + sdy * tWall;
           RS.Render.spawnWallImpact(ix, iy, Math.atan2(b.vy, b.vx));
           RS.Render.spawnSparks(ix, iy, 3, b.color);
           if (isFireSpell(b.spell)) this.spawnFireImpact(ix, iy, 0.98, 0.36);
