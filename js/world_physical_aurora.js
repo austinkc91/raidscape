@@ -122,19 +122,16 @@
           [key, anchor[0] + dx, anchor[1] + dy, s, r, minPath, rot]) };
     };
     const scenicSites = [
+      // Keep the Spire's eastern approaches open. Even a fallback Veil Echo
+      // is >=240 from the anchor. Its pedestal can reach 104 back toward
+      // us (+1 rounding, 6 pivot, 17 collider). This west crescent fits
+      // inside 110 including colliders, clear of both placement probes.
       scenicSite('aurora-landmark', [
-        ['landmarks/standing_stones', -260, -180, 0.42, 34, 120, 0.4],
-        ['landmarks/standing_stones', -460, -300, 0.38, 30, 125, -1.1],
-        ['landmarks/standing_stones', -120, 300, 0.4, 32, 115, 2.2],
-        ['landmarks/standing_stones', 160, 460, 0.36, 28, 130, 0.9],
-        ['dungeons/crystal_cluster', -420, 60, 0.45, 38, 110, -0.5],
-        ['dungeons/crystal_cluster', 140, -430, 0.4, 33, 118, 1.7],
-        ['dungeons/crystal_cluster', 60, 420, 0.42, 35, 112, 2.9],
-        ['dungeons/crystal_cluster', -300, 240, 0.36, 30, 122, -2.4],
-        ['props/tree-magic', -380, -360, 0.3, 24, 140, 0.2],
-        ['props/tree-magic', 200, -520, 0.32, 26, 135, -1.6],
-        ['props/tree-magic', -260, -440, 0.28, 22, 145, 3.4],
-        ['props/tree-magic', 260, 380, 0.3, 24, 132, 1.2]]),
+        ['props/tree-magic', -37, 85, 0.2, 16, 88, 0.2],
+        ['dungeons/crystal_cluster', -75, 54, 0.18, 15, 90, -0.5],
+        ['landmarks/standing_stones', -93, 8, 0.2, 16, 90, 0.4],
+        ['dungeons/crystal_cluster', -83, -41, 0.18, 15, 90, 1.7],
+        ['props/tree-magic', -51, -78, 0.2, 16, 88, -1.6]]),
       scenicSite('aurora-resource', [
         ['dungeons/crystal_cluster', -320, -220, 0.46, 40, 108, 0.6],
         ['dungeons/crystal_cluster', -260, -560, 0.42, 36, 112, -1.4],
