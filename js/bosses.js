@@ -810,17 +810,63 @@
 
     const rng = state.rng;
     if (world.isDungeon) {
-      // Dungeons: 32% chance to spawn 1 rare named monster in a non-start room
-      if (rng() > 0.32) return;
+      // Dungeons: 32% chance that this descent hosts exactly one rare named
+      // sighting — and only in the deep vault Gallery. The intro hall holds
+      // the spawn/exit gate and the sanctum belongs to the boss, so neither
+      // may ever host (or lose) a rare; a floor never exceeds one.
+      if (rng() > 0.32 || state.rares.length) return;
       const rooms = world.rooms || [];
-      const candidates = rooms.filter(function (rm, idx) {
-        return idx > 0 && rm && rm.x !== undefined && !rm.isBossRoom && Math.hypot(rm.x - player.x, rm.y - player.y) > 450;
-      });
-      if (!candidates.length) return;
-      const rm = candidates[Math.floor(rng() * candidates.length)];
+      let rm = null;
+      for (let i = 0; i < rooms.length; i++) {
+        if (rooms[i] && rooms[i].id === 'gallery' && rooms[i].x0 !== undefined) { rm = rooms[i]; break; }
+      }
+      if (!rm) return;
       const tier = (world.floorIndex || 1) >= 2 ? 'hot' : 'mid';
       const def = pickRareDef(tier, rng);
-      spawnRareAt(def, rm.x + (rng() - 0.5) * 60, rm.y + (rng() - 0.5) * 60, tier, combat, world);
+      // Actual foe footprint: champion promotion keeps the base def radius
+      // (affixes only scale visuals), so the pre-spawn check matches the
+      // real enemy the fixture will inspect.
+      const kindDef = RS.ENEMY_TYPES && RS.ENEMY_TYPES[def.baseKind];
+      const rad = (kindDef && kindDef.r) || 20;
+      const pad = rad + 8;
+      // Bounded, deterministic scan inside the gallery rect, inset from the
+      // room edges so the silhouette never hugs a wall or doorway band.
+      const x0 = rm.x0 + pad + 18, x1 = rm.x1 - pad - 18;
+      const y0 = rm.y0 + pad + 18, y1 = rm.y1 - pad - 18;
+      if (x1 <= x0 || y1 <= y0) return;
+      const enemies = (combat && combat.enemies) || [];
+      const traps = world.traps || [];
+      const marks = [];
+      const marksSrc = [world.exit, world.stairsUp, world.stairsDown, world.hiddenExit];
+      for (let i = 0; i < marksSrc.length; i++) {
+        if (marksSrc[i]) marks.push({ x: marksSrc[i].x, y: marksSrc[i].y, r: (marksSrc[i].r || 60) + 150 });
+      }
+      let sx = null, sy = null;
+      for (let t = 0; t < 64 && sx === null; t++) {
+        const cx = x0 + rng() * (x1 - x0);
+        const cy = y0 + rng() * (y1 - y0);
+        if (player && Math.hypot(cx - player.x, cy - player.y) < 470) continue;
+        if (world.isBlocked && world.isBlocked(cx, cy, pad)) continue;
+        if (world.campfireAt && world.campfireAt(cx, cy, rad)) continue;
+        let ok = true;
+        for (let i = 0; i < traps.length && ok; i++) {
+          const tr = traps[i];
+          if (tr && Math.hypot(cx - tr.x, cy - tr.y) < (tr.r || 40) + rad + 56) ok = false;
+        }
+        for (let i = 0; i < enemies.length && ok; i++) {
+          const e = enemies[i];
+          if (!e || e.removed || !e.alive) continue;
+          if (Math.hypot(cx - e.x, cy - e.y) < (e.r || 20) + rad + 90) ok = false;
+        }
+        for (let i = 0; i < marks.length && ok; i++) {
+          if (Math.hypot(cx - marks[i].x, cy - marks[i].y) < marks[i].r) ok = false;
+        }
+        if (ok) { sx = cx; sy = cy; }
+      }
+      // No legal pocket this descent → simply no sighting; never a blocked
+      // spawn and never a reroll (world._raresSeeded keeps re-entry stable).
+      if (sx === null) return;
+      spawnRareAt(def, sx, sy, tier, combat, world);
       return;
     }
 
