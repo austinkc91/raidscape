@@ -439,6 +439,59 @@
         items: [{ id: 'xp_lamp_medium', count: 1 }],
       },
     },
+    {
+      // Veilbound Expeditions — the final chapter. Gated SOLELY on the
+      // completed Frost Vigil via `requiresQuest`, so the finale only opens
+      // for a keeper who actually kept the watch. No new boss mechanics: the
+      // step credits the EXISTING 'lich' enemy kind (the same kind the legacy
+      // lich_phylactery quest and the Hollow mini-boss already use — that old
+      // quest is untouched), then an alive-extraction. The journal/ending
+      // dialogue follows the STORED Lantern Oath branch outcome
+      // (`dialogueByBranch`, resolved from durable save state by
+      // questDialogue): Garrick's beacon or Elara's memory — with no recorded
+      // branch the plain `dialogue` stands, never invented lore. Rewards are
+      // the largest in the chain: 4 QP, 1800 gp, one large XP lamp — no
+      // waystone, no stat bonus, definition-level only (save schema unchanged).
+      id: 'borrowed_dawn_final_lantern',
+      title: 'The Last Lantern',
+      difficulty: 'Master',
+      points: 4,
+      requiresQuest: 'borrowed_dawn_frost_vigil',
+      giverId: 'archivist',
+      giverName: 'Archivist Elara',
+      summary: 'Veilbound Expeditions finale — slay the Lich that hoards the last lantern of the Seventh Ridge Scouts, and extract alive.',
+      dialogue: {
+        intro: "The vigil is kept and the oath is sworn, raider, but one light is still out in the dark: the last lantern of the Seventh Ridge Scouts, claimed by a lich whose hoard the Hollow never gave back. Slay that lich, and extract alive with the story. The borrowed dawn does not close on an unfinished light.",
+        inProgress: "The lich still guards the last lantern out on the trail. Fell it, and extract alive — no chapter of mine ends on an unfinished light.",
+        complete: "The last lantern is home, and the borrowed dawn is yours to keep outright now. Take these coins and the large lamp — stoke it, and it will never need borrowing again.",
+      },
+      dialogueByBranch: [
+        {
+          quest: 'borrowed_dawn_break_beacon',
+          dialogue: {
+            intro: "Garrick's beacon burns under my watch now — the obelisk's flame is no longer borrowed. But every kept light casts a shadow, and the Seventh Ridge trail has one left: the scouts' last lantern, swallowed by a lich's hoard. Slay the lich that dims it, and extract alive. Beacon, vigil, lantern — the dawn-oath closes in that order.",
+            inProgress: "The beacon's flame waits on the last lantern, and the lich will not let it go quietly. Fell it, then extract alive — the vigil ends where the lantern does.",
+            complete: "Beacon broken, vigil kept, and the scouts' last lantern carried home out of the dark. The dawn-oath is whole now, raider — Garrick's flame, the Frostbound's keeper, and your lantern lit at the crossroads. Take these coins and the large lamp; its flame will not need borrowing ever again.",
+          },
+        },
+        {
+          quest: 'borrowed_dawn_remember_light',
+          dialogue: {
+            intro: "The archive holds your memory now — the ward-line walked the right way round, circle to obelisk. But one page it cannot write itself: the scouts' last lantern, swallowed by a lich's hoard on the old Frostpeak trail. Slay the lich that dims it, and extract alive. Memory and flame, both returned — then the oath is sealed for good.",
+            inProgress: "The archive still has its blank page. Slay the lich that hoards the last lantern, and come home alive — the record must be written by the one who carries it out.",
+            complete: "Ward-line walked, vigil kept, and the last lantern out of the lich's dark and into the archive's light. I am filing it now, raider — the first page the archive writes of its own accord. Take these coins and the large lamp; memory and flame, both kept.",
+          },
+        },
+      ],
+      steps: [
+        { id: 'slay_lich', kind: 'kill_kind', enemyKind: 'lich', label: 'Slay the Lich that hoards the last lantern', goal: 1 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'slay_lich', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 1800,
+        items: [{ id: 'xp_lamp_large', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -779,6 +832,27 @@
       return failed();
     }
     return { ok: true, quest: q, granted: granted };
+  }
+
+  // Branch-aware dialogue resolver (The Last Lantern finale). A quest may carry
+  // `dialogueByBranch` — an ordered list of {quest, dialogue} entries tied to
+  // the mutually exclusive Lantern Oath keepers. The durable save state (never
+  // a mutable argument) picks the variant whose keeper quest is actually
+  // complete; with no recorded branch the plain `dialogue` stands, so no
+  // invented lore is ever surfaced. Pure read — no writes, no feedback.
+  function questDialogue(q) {
+    if (!q) return null;
+    const byBranch = q.dialogueByBranch;
+    if (Array.isArray(byBranch) && RS.Save && RS.Save.getQuests) {
+      const map = RS.Save.getQuests() || {};
+      for (let i = 0; i < byBranch.length; i++) {
+        const entry = byBranch[i];
+        if (!entry || !entry.quest || !entry.dialogue) continue;
+        const st = map[entry.quest];
+        if (st && st.status === 'complete') return entry.dialogue;
+      }
+    }
+    return q.dialogue || null;
   }
 
   function questPoints() {
@@ -1430,6 +1504,7 @@
     onLocationCheck: onQuestLocationCheck,
     onExtract: onQuestExtract,
     useXpLamp: useXpLamp,
+    dialogueFor: questDialogue,
     getHudEntries: getHudEntries,
     gateQuests: questGateDefs,
     gateLocked: questGateLocked,

@@ -2279,7 +2279,10 @@
     const prereqTitle = gateDefs.length
       ? gateDefs.map(function (d) { return d.title; }).join(' or ')
       : (sel.requiresQuest || '');
-    const dlgText = st === 'complete' ? sel.dialogue.complete : (st === 'not_started' ? sel.dialogue.intro : sel.dialogue.inProgress);
+    // Branch-aware dialogue: questDialogue resolves the stored Lantern Oath
+    // outcome from save (finale), plain dialogue otherwise — never invented lore.
+    const selDlg = (Q.dialogueFor ? Q.dialogueFor(sel) : null) || sel.dialogue;
+    const dlgText = st === 'complete' ? selDlg.complete : (st === 'not_started' ? selDlg.intro : selDlg.inProgress);
     const stCls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
     const stLabel = st === 'complete' ? 'COMPLETE' : (st === 'ready' ? 'READY TO TURN IN' : (st === 'in_progress' ? 'IN PROGRESS' : 'NOT STARTED'));
 
