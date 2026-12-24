@@ -780,6 +780,7 @@
   }
 
   // ------------------------------------------------------- mid-raid world events
+  const curseWorlds = new WeakMap();
   function triggerWorldEvent() {
     if (!state.world || state.world.isDungeon || !state.player) return;
     const types = ['meteor', 'world_boss', 'cursed_zone'].filter(function (t) { return t !== state.lastEventType; });
@@ -999,6 +1000,7 @@
       duration: 85,
       color: '#c278ff',
     };
+    curseWorlds.set(state.activeEvent, state.world);
     if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
     showBanner('CURSED MIASMA SPREADING!', 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
   }
@@ -1552,11 +1554,10 @@
   function isEnemyInCursedZone(enemy) {
     const ev = state.activeEvent;
     if (!ev || ev.type !== 'cursed_zone' || !enemy) return false;
-    // The cursed ring is an overworld identity keyed to overworld XY. The
-    // narrow real authority is state.world: underground it is the dungeon
-    // world (isDungeon) and enemy coords are dungeon-local, so the exterior
-    // curse must never leak onto indoor foes (combat multipliers or loot).
-    if (state.world && state.world.isDungeon) return false;
+    // Combat switches worlds at the portal, before WorldLife's next tick.
+    // Only the overworld that spawned this ring shares its coordinates.
+    const world = state.combat ? state.combat.world : state.world;
+    if (!world || world.isDungeon || world !== curseWorlds.get(ev)) return false;
     return Math.hypot(enemy.x - ev.x, enemy.y - ev.y) <= ev.radius;
   }
 
