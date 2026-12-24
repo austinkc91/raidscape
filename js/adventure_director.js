@@ -292,8 +292,19 @@
     const world = ctx?.world || ctx?.combat?.world || null;
     const live = ctx?.player && Array.isArray(list) && (!raid || raid.state === 'active');
     if (!live || raid !== pacingRaid || world !== pacingWorld) {
-      pacingPhase = 'explore';
-      pacingRecover = 0;
+      // A legal same-raid overworld gate crossing preserves the genuine
+      // remaining recovery breather instead of resetting it; the new world's
+      // real roster still takes precedence below (immediate destination
+      // engagement starts fresh combat/recovery as intended). Every other
+      // identity change (new/foreign raid, stop, dungeon world) clears the
+      // stale label and timer exactly as before.
+      const sameRaidOverworldCrossing = live && raid === pacingRaid &&
+        pacingWorld && !pacingWorld.isDungeon && world && !world.isDungeon &&
+        pacingPhase === 'recover' && pacingRecover > 0;
+      if (!sameRaidOverworldCrossing) {
+        pacingPhase = 'explore';
+        pacingRecover = 0;
+      }
       pacingRaid = live ? raid : null;
       pacingWorld = live ? world : null;
       if (!live) return;
