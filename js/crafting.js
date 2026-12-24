@@ -560,7 +560,13 @@
     // Generic Runecraft Mastery bonus stays for genuine rune crafting, but
     // masteryExempt transmutations are an exact lossy exchange: output must
     // never exceed count * nTimes or the net-negative value invariant breaks.
-    const rcBonus = (perks && !r.masteryExempt && primarySk === 'runecrafting' && r.batch && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
+    // "Genuine rune crafting" means actual rune/ether outputs only — the
+    // blueprint rune_astral included. Batch runecrafting recipes whose output
+    // is not a rune (teleport tablets, Identify Scrolls, …) never earn the
+    // bonus; their authored count stays exact.
+    const outId = r.out;
+    const genuineRuneOut = typeof outId === 'string' && (outId === 'ether' || outId.indexOf('rune_') === 0);
+    const rcBonus = (perks && !r.masteryExempt && primarySk === 'runecrafting' && r.batch && genuineRuneOut && perks.runecraftBonus > 0) ? perks.runecraftBonus * nTimes : 0;
     const totalOut = r.count * nTimes + rcBonus;
     const totalXp = r.xp * nTimes;
     // Output grant, craft record and XP all stage in the same open
