@@ -3299,7 +3299,7 @@
   };
 
   // Add up to `count`; returns how many actually fit.
-  RaidInventory.prototype.add = function (id, count) {
+  RaidInventory.prototype.add = function (id, count, opts) {
     const def = RS.ITEMS[id];
     if (!def) return 0;
     let n = this.maxFit(id, count);
@@ -3318,7 +3318,11 @@
       this.items.push({ id: id, count: take });
       n -= take;
     }
-    if (added > 0 && RS.Collection && RS.Collection.onItemLooted) {
+    // opts.noCollectionCredit: crafted-salvage path (Veilbound field reclamation).
+    // The material is forged from a sacrifice, not discovered loot — no
+    // collection/diary credit fires for it.
+    const noCredit = !!(opts && opts.noCollectionCredit);
+    if (added > 0 && !noCredit && RS.Collection && RS.Collection.onItemLooted) {
       const b = this.player && this.world?.continentProfile ? this.world.biomeAt(this.player.x,this.player.y) : (this.player && RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.player.x, this.player.y) : null;
       RS.Collection.onItemLooted(id, b ? b.id : null, added);
     }
@@ -4460,6 +4464,138 @@
       return { ok: true, msg: 'Used ' + def.name };
     }
     return { ok: false, msg: 'Cannot use' };
+  };
+
+  // ------------------------------------------------------ Veilbound: Field Rune Reclamation
+  // Salvage ritual: sacrifice one SPARE ordinary identified weapon/body-gear
+  // stack (exactly one item off the stack) plus one Nature Rune from the raid
+  // pack and receive exactly one real craft material back — the native metal
+  // salvage family output for that gear's tier (order 1-2 scrap metal, order
+  // 3+ runesteel plate where the family natively supports it), always worth
+  // strictly less than the gear surrendered. No GP, no XP, no collection/diary
+  // credit, no Save edits: the material is crafted salvage, never discovered loot.
+  //
+  // Conservative deny list (any single hit blocks with nothing consumed):
+  //   - raid state !== 'active' (extracted / mia / killed are terminal)
+  //   - index out of range, or expectedId !== the stack id (stale render /
+  //     double tap after the stack moved or vanished)
+  //   - unidentified (unid__ veil), affix variant (~), unique / boss-unique /
+  //     quest gear, tempered or enchanted (Save state), gem-socketed gear
+  //   - non gear (cat not weapon/armor) and ammo
+  //   - leather / robe families — only the native metal salvage family refines
+  //     into ore/plate, so anything else is refused rather than improvised
+  //   - output material missing, or not worth less than the gear given up
+  //   - no Nature Rune in the pack, or the pack cannot fit the output
+  //     (a silently short add rolls the whole ritual back, stack refs intact)
+  // A spare stack duplicating a worn gear id is still spare — the worn piece
+  // lives in gearIds, never in items — so it may be reclaimed; the worn stack
+  // is untouched.
+  const RECLAIM_NATURE_RUNE = 'rune_nature';
+  const RECLAIM_RARITY_ORDER = { common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5 };
+
+  // Mirror of the crafting salvage tier rules (family + order) without touching
+  // crafting's private tierInfo: tier meta first, else weapon kind / rarity.
+  LootSystem.prototype._reclaimOutput = function (def) {
+    if (!def || !RS.ITEMS) return null;
+    const t = (def.tier && RS.TIERS && RS.TIERS[def.tier]) ? RS.TIERS[def.tier] : null;
+    const family = t ? t.family : (def.kind === 'magic' ? 'robe' : (def.kind === 'ranged' ? 'leather' : 'metal'));
+    if (family !== 'metal') return null;
+    const order = t ? (t.order || 1) : (RECLAIM_RARITY_ORDER[def.rarity] || 1);
+    // Native metal-salvage support for the single-material ritual: order 1-2
+    // refines to scrap metal (the sword/iron case), order 3+ to runesteel plate
+    // where the family natively yields it (order 4 only for heavy gear, the
+    // native alloy_plate gate). Order 6+ natively returns runite-tier output
+    // outside the ritual's scrap/plate set — refuse rather than improvise.
+    let matId = null;
+    if (order <= 2) matId = 'scrap_metal';
+    else if (order === 3 || order === 5) matId = 'alloy_plate';
+    else if (order === 4) {
+      const heavy = def.cat === 'weapon' || def.slot === 'body' || def.slot === 'legs' || def.slot === 'shield';
+      if (heavy) matId = 'alloy_plate';
+    }
+    if (!matId) return null;
+    const matDef = RS.ITEMS[matId];
+    if (!matDef) return null;
+    // Ritual output must be worth strictly less than the sacrifice it replaces.
+    if (!(Number(matDef.value) < Number(def.value))) return null;
+    return { matId: matId, matDef: matDef, order: order, family: family };
+  };
+
+  // Pure preflight for the Pack UI (button state + confirm text). Never mutates.
+  LootSystem.prototype.reclaimPackCheck = function (index, expectedId) {
+    const deny = (reason) => ({ ok: false, reason: reason });
+    const inv = this.inv;
+    if (!inv) return deny('No raid pack');
+    if (!this.raid || this.raid.state !== 'active') return deny('Reclamation only works mid-raid');
+    const i = index;
+    if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= inv.items.length) return deny('No item in that pack slot');
+    const st = inv.items[i];
+    if (!st || typeof st.id !== 'string' || !(st.count >= 1)) return deny('No item in that pack slot');
+    if (typeof expectedId !== 'string' || expectedId !== st.id) return deny('Pack slot changed — reselect the item');
+    const def = RS.ITEMS && RS.ITEMS[st.id];
+    if (!def) return deny('Unknown item');
+    if (st.id.indexOf('unid__') === 0 || def.unidentified) return deny('Unidentified gear cannot be reclaimed');
+    if (st.id.indexOf('~') >= 0) return deny('Only ordinary gear can be reclaimed');
+    if (def.unique || def.bossUnique) return deny('Unique gear cannot be reclaimed');
+    if (/__s\d+_/.test(st.id) || (def.filledSockets || 0) > 0) return deny('Socketed gear cannot be reclaimed');
+    if (RS.Sockets && RS.Sockets.parseSocketId) {
+      const parsed = RS.Sockets.parseSocketId(st.id);
+      if (parsed && parsed.sockets && parsed.sockets.some((g) => g && g !== '0')) return deny('Socketed gear cannot be reclaimed');
+    }
+    if (def.cat !== 'weapon' && def.cat !== 'armor') return deny('Only weapons and body gear can be reclaimed');
+    const slot = (RS.Equipment && RS.Equipment.slotOf) ? RS.Equipment.slotOf(def) : def.slot;
+    if (slot === 'ammo') return deny('Ammo cannot be reclaimed');
+    if (RS.Save && RS.Save.getTemper && Number(RS.Save.getTemper(st.id)) > 0) return deny('Tempered gear cannot be reclaimed');
+    if (RS.Save && RS.Save.getEnchantLevel && Number(RS.Save.getEnchantLevel(st.id)) > 0) return deny('Enchanted gear cannot be reclaimed');
+    const out = this._reclaimOutput(def);
+    if (!out) {
+      const fam = def.tier && RS.TIERS && RS.TIERS[def.tier] ? RS.TIERS[def.tier].family : null;
+      return deny(fam && fam !== 'metal' ? 'Only metal gear refines at the veil' : 'Nothing refines from this gear');
+    }
+    let runes = 0;
+    for (let k = 0; k < inv.items.length; k++) {
+      if (inv.items[k] && inv.items[k].id === RECLAIM_NATURE_RUNE) runes += inv.items[k].count;
+    }
+    if (runes < 1) return deny('Need a Nature Rune');
+    if (inv.maxFit(out.matId, 1) <= 0) return deny('Pack is full — nothing fits');
+    return { ok: true, reason: '', index: i, id: st.id, def: def, matId: out.matId, matDef: out.matDef, order: out.order };
+  };
+
+  LootSystem.prototype.reclaimPackItem = function (index, expectedId) {
+    const chk = this.reclaimPackCheck(index, expectedId);
+    if (!chk.ok) return { ok: false, reason: chk.reason };
+    const inv = this.inv;
+    // Reference-preserving snapshot: rollback restores the exact stack objects
+    // (and counts) the pack held — never copies, never reordered stacks.
+    const snapItems = inv.items.slice();
+    const snapCounts = snapItems.map((s) => (s ? s.count : 0));
+    const roll = () => {
+      inv.items = snapItems;
+      for (let k = 0; k < snapItems.length; k++) if (snapItems[k]) snapItems[k].count = snapCounts[k];
+      inv._invDirty = true;
+    };
+    // Grab the gear stack by reference before anything mutates the list.
+    const gearSt = inv.items[chk.index];
+    if (!gearSt || gearSt.id !== chk.id) return { ok: false, reason: 'Pack slot changed — nothing reclaimed' };
+    // 1) Debit exactly one Nature Rune from the pack.
+    let runeIdx = -1;
+    for (let k = 0; k < inv.items.length; k++) {
+      if (inv.items[k] && inv.items[k].id === RECLAIM_NATURE_RUNE) { runeIdx = k; break; }
+    }
+    if (runeIdx < 0) { roll(); return { ok: false, reason: 'Need a Nature Rune' }; }
+    const runeSt = inv.items[runeIdx];
+    if (runeSt.count > 1) runeSt.count -= 1; else inv.items.splice(runeIdx, 1);
+    // 2) Sacrifice exactly one item off the chosen stack (relocated if the rune
+    //    splice shifted the list).
+    const gearIdx = inv.items.indexOf(gearSt);
+    if (gearIdx < 0) { roll(); return { ok: false, reason: 'Pack slot changed — nothing reclaimed' }; }
+    if (gearSt.count > 1) gearSt.count -= 1; else inv.items.splice(gearIdx, 1);
+    // 3) Craft the single material back. Any shortfall — silently full pack,
+    //    stubbed add, race — rolls the whole ritual back byte-for-byte.
+    const placed = inv.add(chk.matId, 1, { noCollectionCredit: true });
+    if (!(placed >= 1)) { roll(); return { ok: false, reason: 'Reclamation failed — the pack could not take the salvage' }; }
+    inv._invDirty = true;
+    return { ok: true, id: chk.id, matId: chk.matId, matCount: placed };
   };
 
   LootSystem.prototype.canUse = function (where, index) {
