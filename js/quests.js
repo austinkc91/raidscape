@@ -1565,11 +1565,19 @@
         if (p < s.goal) {
           let meta = s.goal > 1 ? (p + '/' + s.goal) : '';
           if (s.kind === 'reach_loc' && player && RS.CFG) {
-            const dM = Math.max(0, Math.round(Math.hypot(s.x - player.x, s.y - player.y) * RS.CFG.metersPerPx));
-            const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-            const ang = Math.atan2(s.y - player.y, s.x - player.x);
-            const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
-            meta = dir + ' ' + dM + 'm';
+            if (!legacyLocationAuthority()) {
+              // Legacy reach_loc coordinates are authored in the original
+              // world's space and cannot progress on foreign continent
+              // worlds; a local arrow/distance there would be a false
+              // direction, so show honest Haven guidance instead.
+              meta = 'RETURN TO HAVEN';
+            } else {
+              const dM = Math.max(0, Math.round(Math.hypot(s.x - player.x, s.y - player.y) * RS.CFG.metersPerPx));
+              const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+              const ang = Math.atan2(s.y - player.y, s.x - player.x);
+              const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
+              meta = dir + ' ' + dM + 'm';
+            }
           }
           rows.push({
             id: 'quest_' + q.id + '_' + s.id,
