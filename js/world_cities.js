@@ -191,11 +191,13 @@
       buildings: [
         { key: 'props/town-inn-fish',      x: -365, y: -295, face: 'south' },
         { key: 'props/town-smithy',        x: 365,  y: -295, face: 'south' },
-        { key: 'props/harbor-warehouse',   x: -355, y: 295,  face: 'south', scale: 1.0 },
-        { key: 'props/harbor-warehouse',   x: 205,  y: 295,  face: 'south', scale: 1.0 },
-        { key: 'props/harbor-lighthouse',  x: 645,  y: 385,  face: 'south', scale: 1.0, beacon: true },
-        { key: 'props/village-hut-slate',  x: -600, y: 12,   face: 'south' },
-        { key: 'props/village-hut-thatch', x: 600,  y: 12,   face: 'south' },
+        { key: 'props/harbor-warehouse',   x: -235, y: 325,  face: 'south', scale: 1.0 },
+        { key: 'props/harbor-warehouse',   x: 205,  y: 325,  face: 'south', scale: 1.0 },
+        { key: 'props/harbor-lighthouse',  x: 645,  y: 410,  face: 'south', scale: 1.0, beacon: true },
+        // Face the huts into the market. Their 135-unit half-width leaves
+        // 133 units beside the stalls and 72 beside the curtain walls.
+        { key: 'props/village-hut-slate',  x: -600, y: 80,   face: 'east' },
+        { key: 'props/village-hut-thatch', x: 600,  y: 80,   face: 'west' },
       ],
       stalls: [
         { key: 'props/town-stall-fish',    x: -255, y: 12, face: 'south' },
@@ -211,7 +213,7 @@
       ],
       lamps: [
         { x: -295, y: -95 }, { x: 295, y: -95 },
-        { x: -355, y: 135 }, { x: 355, y: 135 },
+        { x: -300, y: 145 }, { x: 300, y: 145 },
         { x: -535, y: 460 }, { x: 430, y: 460 },
       ],
       extras: [
@@ -223,7 +225,7 @@
         { key: 'props/docked-boat', x: -225, y: 815, face: 'east',  scale: 1.0, fixedY: -30 },
         { key: 'props/docked-boat', x: 175,  y: 795, face: 'west',  scale: 1.0, fixedY: -30 },
         { key: 'props/docked-boat', x: 515,  y: 780, face: 'west',  scale: 1.0, fixedY: -30 },
-        { key: 'props/drying-rack', x: -645, y: 310, face: 'east',  scale: 0.95 },
+        { key: 'props/drying-rack', x: -645, y: 400, face: 'east',  scale: 0.95 },
         { key: 'props/signpost',    x: 135,  y: -385, face: 'north', scale: 0.85 },
       ],
       cityMeta: {
