@@ -264,6 +264,47 @@
     return { x: U.clamp(cx, pad, world.w - pad), y: U.clamp(cy, pad, world.h - pad) };
   }
 
+  // Verdant Veil Lantern Trail: three sequential, deterministic lantern steps
+  // strung across clear terrain. Every point is sampled from the raid rng so
+  // the same seed always replays the same trail (reviewers/tests rely on it).
+  function lanternTrailPoints(world, player, rng) {
+    const pts = [];
+    let cx = (player && player.x) || world.w / 2;
+    let cy = (player && player.y) || world.h / 2;
+    for (let i = 0; i < 3; i++) {
+      let best = null;
+      for (let t = 0; t < 90 && !best; t++) {
+        const a = rng() * TAU;
+        const d = 280 + rng() * 620;
+        const x = U.clamp(cx + Math.cos(a) * d, 340, world.w - 340);
+        const y = U.clamp(cy + Math.sin(a) * d, 340, world.h - 340);
+        if (world.isBlocked && world.isBlocked(x, y, 40)) continue;
+        if (world.campfireAt && world.campfireAt(x, y, 160)) continue;
+        if (i > 0 && Math.hypot(x - pts[i - 1].x, y - pts[i - 1].y) < 220) continue;
+        best = { x: x, y: y };
+      }
+      if (!best) {
+        // Deterministic fallback: walk a tight ring around the previous point
+        // toward the world centre until something opens up.
+        const tx = world.w / 2, ty = world.h / 2;
+        const baseA = Math.atan2(ty - cy, tx - cx);
+        for (let t = 0; t < 40 && !best; t++) {
+          const a = baseA + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.35;
+          const x = U.clamp(cx + Math.cos(a) * 300, 340, world.w - 340);
+          const y = U.clamp(cy + Math.sin(a) * 300, 340, world.h - 340);
+          if (world.isBlocked && world.isBlocked(x, y, 22)) continue;
+          if (i > 0 && Math.hypot(x - pts[i - 1].x, y - pts[i - 1].y) < 180) continue;
+          best = { x: x, y: y };
+        }
+      }
+      if (!best) best = { x: U.clamp(cx + 300, 340, world.w - 340), y: U.clamp(cy, 340, world.h - 340) };
+      pts.push(best);
+      cx = best.x;
+      cy = best.y;
+    }
+    return pts;
+  }
+
   function buildShrines(world) {
     state.shrines = [];
     if (!world || world.isDungeon) return;
@@ -672,6 +713,9 @@
   function triggerWorldEvent() {
     if (!state.world || state.world.isDungeon || !state.player) return;
     const types = ['meteor', 'world_boss', 'cursed_zone'].filter(function (t) { return t !== state.lastEventType; });
+    // Rare 4th choice, Verdant only: the Veilbound lantern procession (~1/4).
+    const isVerdant = !!(state.world && state.world.region && state.world.region.id === 'verdant');
+    if (isVerdant) types.push('veil_lanterns');
     const pick = types[Math.floor(state.rng() * types.length)] || 'meteor';
     state.lastEventType = pick;
     state.eventCount++;
@@ -755,6 +799,28 @@
       };
       if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
       showBanner('WORLD BOSS ROAMING!', spec.name + ' stalks the wilds — marked on your map!', '#ff6b78', 6.2);
+      return;
+    }
+
+    if (pick === 'veil_lanterns') {
+      // Verdant Veil Lantern Trail: follow three sequential lantern lights;
+      // the last one reveals a genuine loot chest (carried out by extraction).
+      const pts = lanternTrailPoints(state.world, p, state.rng);
+      state.activeEvent = {
+        type: 'veil_lanterns',
+        title: 'Verdant Veil Lantern Trail',
+        points: pts,
+        stage: 0,
+        x: pts[0].x,
+        y: pts[0].y,
+        radius: 90,
+        timer: 0,
+        duration: 120,
+        chest: null,
+        color: '#8ef0a8',
+      };
+      if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+      showBanner('VEIL LANTERN TRAIL!', 'Three spectral lanterns kindle across the Verdant — follow them before they fade!', '#8ef0a8', 6.0);
       return;
     }
 
@@ -1094,6 +1160,49 @@
             state.activeEvent = null;
             state.nextEventAt = state.elapsed + 130;
           }
+        } else if (ev.type === 'veil_lanterns') {
+          // Expiry is checked FIRST: the trail has a hard duration, so once
+          // the lantern time has run out no further step may advance and no
+          // reward chest may appear — even if the player reaches the final
+          // lantern on the very tick the timer passes the deadline.
+          if (ev.timer >= ev.duration) {
+            showBanner('THE LANTERNS FADE', 'The veil closes; the procession is gone… for now.', '#c8a8ff', 3.6);
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 135;
+          } else if (!ev.chest) {
+            // Ordered proximity only: exactly the current lantern lights up.
+            // Skipping ahead, repeating an old point or loitering far away never
+            // farms progress, and nothing is granted until the final chest.
+            const target = ev.points && ev.points[ev.stage];
+            if (target && Math.hypot(player.x - target.x, player.y - target.y) <= 90) {
+              ev.stage++;
+              if (ev.stage < ev.points.length) {
+                ev.x = ev.points[ev.stage].x;
+                ev.y = ev.points[ev.stage].y;
+                if (RS.Render) {
+                  RS.Render.spawnSparks(target.x, target.y - 20, 18, ev.color);
+                  RS.Render.spawnShockwave(target.x, target.y, 70);
+                  RS.Render.spawnFloat('LANTERN ' + ev.stage + ' OF 3', target.x, target.y - 60, ev.color, 15);
+                }
+                if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+              } else {
+                // Trail complete: the one genuine reward — a native event chest
+                // whose contents must still be carried out by extraction.
+                if (state.lootSys && state.lootSys.spawnEventChest) {
+                  ev.chest = state.lootSys.spawnEventChest(target.x, target.y, 'Verdant Lantern Cache', 3);
+                }
+                if (RS.Render && ev.chest) {
+                  RS.Render.spawnSparks(ev.chest.x, ev.chest.y - 16, 26, '#ffd966');
+                  RS.Render.spawnShockwave(ev.chest.x, ev.chest.y, 110);
+                }
+                if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+                showBanner('THE TRAIL ENDS HERE', 'A Verdant Lantern Cache gleams among the roots — claim it and extract!', '#8ef0a8', 5.2);
+              }
+            }
+          } else if (ev.chest.state === 'empty') {
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 130;
+          }
         } else if (ev.type === 'cursed_zone') {
           const frac = U.clamp(ev.timer / (ev.duration * 0.78), 0, 1);
           ev.radius = U.lerp(280, ev.maxRadius, frac);
@@ -1368,6 +1477,36 @@
       ctx.fillText('✦ ' + rs.name, pt.x, pt.y - 26);
     }
 
+    // 3a. Veil lantern trail: sequential visible lights (current one blazes)
+    const ev0 = state.activeEvent;
+    if (ev0 && ev0.type === 'veil_lanterns' && ev0.points) {
+      for (let i = 0; i < ev0.points.length; i++) {
+        const lp = ev0.points[i];
+        const lit = i < ev0.stage || !!ev0.chest;
+        const isCurrent = i === ev0.stage && !ev0.chest;
+        const sp = proj(lp.x, lp.y, 30);
+        if (!sp || sp.x < -80 || sp.x > W + 80 || sp.y < -80 || sp.y > H + 80) continue;
+        const pulse = 0.6 + 0.4 * Math.sin(time * 3.4 + i * 1.7);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, isCurrent ? 16 + pulse * 6 : 9, 0, TAU);
+        ctx.fillStyle = ev0.chest && i === ev0.points.length - 1 ? 'rgba(255, 217, 102, 0.9)'
+          : lit ? 'rgba(142, 240, 168, 0.55)' : 'rgba(142, 240, 168, ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
+        ctx.fill();
+        if (isCurrent) {
+          ctx.strokeStyle = 'rgba(200, 255, 214, 0.9)';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.font = '700 12px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#d8ffe4';
+          ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.strokeText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
+          ctx.fillText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
+        }
+      }
+    }
+
     // 3. Active World Event ring (Cursed Zone or Meteor)
     const ev = state.activeEvent;
     if (ev && (ev.type === 'cursed_zone' || ev.type === 'meteor')) {
@@ -1478,6 +1617,17 @@
         c.fill();
         c.stroke();
       } else {
+        if (ev.type === 'veil_lanterns' && ev.points) {
+          // Faint markers for every remaining lantern step on the map.
+          for (let i = ev.stage; i < ev.points.length; i++) {
+            const mx = x0 + ev.points[i].x * s;
+            const my = y0 + ev.points[i].y * s;
+            c.beginPath();
+            c.arc(mx, my, i === ev.stage ? (isFullMap ? 6 : 4) + pulse * 2 : 2.6, 0, TAU);
+            c.fillStyle = i === ev.stage ? ev.color : 'rgba(142, 240, 168, 0.5)';
+            c.fill();
+          }
+        }
         const er = (isFullMap ? 10 : 6.5) + pulse * 3;
         c.strokeStyle = ev.color;
         c.lineWidth = isFullMap ? 2.4 : 1.8;
@@ -1495,7 +1645,7 @@
         c.fillStyle = ev.color;
         c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
         c.lineWidth = 3;
-        const tag = ev.type === 'meteor' ? '★ ' + ev.title : (ev.type === 'world_boss' ? '☠ ' + ev.title : '☣ ' + ev.title);
+        const tag = ev.type === 'meteor' ? '★ ' + ev.title : (ev.type === 'world_boss' ? '☠ ' + ev.title : (ev.type === 'veil_lanterns' ? '🏮 ' + ev.title : '☣ ' + ev.title));
         if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
           opts.placeLabel(c, ex, ey, 10, tag, ev.color, 10.5, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1 }, false, 40);
         } else {
