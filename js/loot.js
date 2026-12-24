@@ -4656,7 +4656,13 @@
     // 31personal-boss-pickup-count: units pre-credited at boss death stay
     // physically looted but never re-counted; the tag decrements with each
     // actual take so partial takes keep the remaining provenance exact.
-    const pre = Math.min(stack._pc || 0, fit);
+    // 31self-drop-collection-credit: an explicit self-drop pile (playerDropped)
+    // is a round-trip of an already-acquired stack, so every unit re-taken is
+    // already counted in the collection log. Suppress ordinary single-take
+    // credit for the whole take; physical counts and Scavenging XP stay
+    // unchanged and fresh same-ID piles plus per-pile `_pc` provenance are
+    // untouched (a dropped pile is a fresh stack object and never carries `_pc`).
+    const pre = c.playerDropped ? fit : Math.min(stack._pc || 0, fit);
     const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
     if (added <= 0) return 0;
     if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
@@ -4683,7 +4689,10 @@
       if (fit <= 0) continue;
       // 31personal-boss-pickup-count: same per-unit provenance as the single
       // take; take-all suppresses only the pre-credited units of each stack.
-      const pre = Math.min(stack._pc || 0, fit);
+      // 31self-drop-collection-credit: same self-drop suppression as the
+      // single take — a playerDropped pile re-taken via Take All never re-
+      // credits the collection log for units already acquired.
+      const pre = c.playerDropped ? fit : Math.min(stack._pc || 0, fit);
       const added = this.inv.add(stack.id, fit, pre > 0 ? { preCreditedCount: pre } : undefined);
       if (added > 0) {
         if (stack._pc) stack._pc = Math.max(0, stack._pc - Math.min(pre, added));
