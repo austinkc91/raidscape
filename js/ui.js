@@ -2370,14 +2370,17 @@
     // fog of war: reveal the area around the player before painting overlays.
     const fog = fogUpdate(world, player);
 
-    // danger gradient: a green -> amber -> orange wash and rings centred on the
-    // Haven hub (RS.SPAWN), the same hub the danger gradient is measured from.
+    // danger gradient: a green -> amber -> orange wash and rings centred on
+    // the hub the danger gradient is actually measured from. Native continent
+    // worlds use their physical profile spawn (the same source
+    // DangerZones.resolve reads); legacy Haven worlds keep the RS.SPAWN hub.
     // It stays fixed whichever drop point the raider chose: the safe core, the
     // mid woods belt, then deep hot woods, with hot zones glowing inside.
     const dangerZones = world.dangerZones || RS.DANGER_ZONES || [];
     const dz = RS.DangerZones;
     const grad = (dz && dz.gradient) || RS.DANGER_GRADIENT || {};
-    const hub = RS.SPAWN || world.spawn || { x: 0, y: 0 };
+    const mmProfile = world.continentProfile || null;
+    const hub = (mmProfile && mmProfile.spawn) || RS.SPAWN || world.spawn || { x: 0, y: 0 };
     const sx = x0 + hub.x * s, sy = y0 + hub.y * s;
     const safeR = (grad.safeRadius || 2800) * s;
     const midR = (grad.midRadius || 6200) * s;
@@ -2398,8 +2401,9 @@
     c.fillStyle = rg;
     c.beginPath(); c.arc(sx, sy, maxR, 0, TAU); c.fill();
 
-    // Gate safe pockets (emerald halos around the eight extraction wards).
-    const gates = RS.ZONES || [];
+    // Gate safe pockets (emerald halos around the extraction wards). Native
+    // worlds halo their real profile extraction zones; legacy keeps RS.ZONES.
+    const gates = (mmProfile && world.zones) || RS.ZONES || [];
     for (let i = 0; i < gates.length; i++) {
       const gx = x0 + gates[i].x * s, gy = y0 + gates[i].y * s;
       const gr = gateR + gates[i].radius * s;
@@ -2635,8 +2639,11 @@
     // biome labels: the region name over each biome area, tinted by the biome
     // label colour, with the player's current biome brighter and larger so
     // walking into a new region reads on the minimap.
-    const biomes = RS.Biomes && RS.Biomes.list ? RS.Biomes.list : [];
-    const curBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
+    // Native worlds label only their own biome and settlement (the live world
+    // identity); legacy worlds keep the full RS.Biomes list.
+    const biomes = (mmProfile && world.biomes) || (RS.Biomes && RS.Biomes.list) || [];
+    const curBiome = (mmProfile && world.biomeAt) ? world.biomeAt(player.x, player.y)
+      : (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(player.x, player.y) : null;
     if (biomes.length) {
       c.save();
       c.textAlign = 'center';
@@ -2671,7 +2678,7 @@
 
     // town labels: walled towns get their short name under the cobbled
     // square on the minimap, brighter when the player is inside one.
-    const villages = RS.VILLAGES || [];
+    const villages = (mmProfile && world.villages) || RS.VILLAGES || [];
     if (villages.length) {
       const inTown = RS.World && RS.World.inTown;
       c.save();
