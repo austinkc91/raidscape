@@ -840,6 +840,44 @@
     }
   }
 
+  // ---- Ambush spawn legality -------------------------------------------
+  // Native POI ambushes must spawn actors whose real archetype collision
+  // footprint (RS.ENEMY_TYPES[type].r) fits the terrain at the spawn point,
+  // otherwise foes drop inside colliders/rivers and freeze on the first
+  // movement tick. Validate the intended authored point at the actual
+  // archetype radius; when blocked, fall back to a deterministic bounded
+  // ring search around it (never Math.random, never beyond 240 px) and keep
+  // placed foes of the same encounter from overlapping. Returns null when no
+  // genuinely clear spot exists so the caller can fail honestly instead of
+  // materialising a phantom/stuck actor.
+  function findClearAmbushSpot(world, ix, iy, type, placed) {
+    const def = RS.ENEMY_TYPES && RS.ENEMY_TYPES[type];
+    const rad = (def && def.r) || 14;
+    const blocked = world && typeof world.isBlocked === 'function'
+      ? function (x, y) { return !!world.isBlocked(x, y, rad); }
+      : function () { return false; };
+    function fits(x, y) {
+      if (blocked(x, y)) return false;
+      for (let k = 0; k < placed.length; k++) {
+        const o = placed[k];
+        const min = o.r + rad + 4;
+        const ddx = x - o.x, ddy = y - o.y;
+        if (ddx * ddx + ddy * ddy < min * min) return false;
+      }
+      return true;
+    }
+    if (fits(ix, iy)) return { x: ix, y: iy };
+    for (let ring = 16; ring <= 240; ring += 16) {
+      const steps = Math.max(12, Math.round(ring / 8));
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2 + ring * 0.37; // deterministic offset
+        const x = ix + Math.cos(a) * ring, y = iy + Math.sin(a) * ring;
+        if (fits(x, y)) return { x: x, y: y };
+      }
+    }
+    return null;
+  }
+
   // ---- Proximity Micro-Encounters (triggered once per raid per POI) ----
   function updateEncounters(world, player, state) {
     if (!world || world.isDungeon || !player || !player.alive) return;
@@ -872,6 +910,7 @@
       } else if (enc.kind === 'ambush' && combat && combat.enemies && RS.Enemy) {
         const rng = makeRng(((world.seed || 1) ^ (i * 0x9e3779b1)) >>> 0);
         const roster = enc.enemies || [];
+        const placed = []; // collision footprints of foes placed for this ambush
         let spawned = 0;
         for (let r = 0; r < roster.length; r++) {
           const spec = roster[r];
@@ -880,16 +919,23 @@
             const dist = 105 + rng() * 55;
             const ex = p.x + Math.cos(ang) * dist;
             const ey = p.y + Math.sin(ang) * dist;
+            // Spawn legal actor collision footprint at the real archetype
+            // radius; deterministic bounded fallback keeps the ambush inside
+            // its authored pocket instead of freezing inside a collider.
+            const spot = findClearAmbushSpot(world, ex, ey, spec.type, placed);
+            if (!spot) continue; // honest bounded skip: never a phantom/stuck actor
             try {
-              const en = new RS.Enemy(spec.type, ex, ey, rng, world, null, null, null);
+              const en = new RS.Enemy(spec.type, spot.x, spot.y, rng, world, null, null, null);
               en.poiEncounterId = p.id;
               combat.enemies.push(en);
+              placed.push({ x: spot.x, y: spot.y, r: en.r });
               spawned++;
             } catch (err) {
               /* ignore individual enemy spawn errors */
             }
           }
         }
+        if (spawned === 0) delete triggered[p.id]; // nothing spawned: do not falsely consume the encounter
         if (spawned > 0 && RS.UI && RS.UI.toast) {
           RS.UI.toast(enc.title + ' — ' + enc.desc, p.color || '#ffcf6b');
         }
