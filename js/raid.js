@@ -22,6 +22,38 @@
     { name: 'Sable the Reaver', kind: 'skeleton', title: 'Reaver' },
   ];
 
+  // Elemental shrine trials: a Cursed Shrine takes on the identity of the
+  // land it stands in — Cinder in the ash/ember Foundry, Rime in the
+  // frost/crypt depths, Briar in the verdant mire. Where the land holds no
+  // matching element (open Isle, shore, ruin), the original curse stands.
+  const SHRINE_THEMES = {
+    cinder: { name: 'Cinder Shrine', kinds: ['goblin', 'cultist', 'golem'] },
+    rime: { name: 'Rime Shrine', kinds: ['skeleton', 'wraith', 'cultist'] },
+    briar: { name: 'Briar Shrine', kinds: ['spider', 'zombie', 'cultist'] },
+    cursed: { name: 'Cursed Shrine', kinds: ['skeleton', 'cultist', 'wraith'] },
+  };
+
+  function shrineThemeFor(world, x, y) {
+    const rid = (world && world.region && world.region.id) || 'isle';
+    if (rid === 'foundry') return SHRINE_THEMES.cinder; // ash & ember
+    if (rid === 'crypts') return SHRINE_THEMES.rime;    // frost & crypt
+    let bid = null;
+    try {
+      if (world && typeof world.biomeAt === 'function') {
+        const b = world.biomeAt(x, y);
+        bid = b ? (b.id || b) : null;
+      }
+    } catch (e) { /* biome lookup is best-effort */ }
+    if (!bid && RS.Biomes && typeof RS.Biomes.at === 'function') {
+      try {
+        const b = RS.Biomes.at(x, y);
+        bid = b ? (b.id || b) : null;
+      } catch (e) { /* best-effort */ }
+    }
+    if (bid === 'mirebog' || bid === 'pines') return SHRINE_THEMES.briar; // verdant / mire
+    return SHRINE_THEMES.cursed; // ordinary fallback
+  }
+
   function findOpenSpotNear(world, cx, cy, minR, maxR, rng) {
     const TAU = Math.PI * 2;
     for (let tries = 0; tries < 90; tries++) {
@@ -208,11 +240,12 @@
       Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(shrAngle) * shrDist)),
       60, 260, rng
     );
+    const shrTheme = shrineThemeFor(world, shrSpot.x, shrSpot.y);
     const shrEnc = {
       id: 'enc_shrine',
       kind: 'shrine',
-      name: 'Cursed Shrine',
-      short: 'Cursed Shrine',
+      name: shrTheme.name,
+      short: shrTheme.name,
       x: shrSpot.x, y: shrSpot.y,
       tier: Math.max(2, (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(shrSpot.x, shrSpot.y, world).tier : 2),
       shrine: null,
@@ -225,7 +258,7 @@
       const shrineCon = makeEncounterContainer(world, {
         id: 'cursed_shrine_' + ((seed || 1) >>> 0),
         type: 'wreck',
-        name: 'Cursed Shrine',
+        name: shrTheme.name,
         icon: 'wreckIco',
         x: shrSpot.x, y: shrSpot.y,
         w: 58, h: 44, r: 31,
@@ -317,8 +350,8 @@
         id: 'obj_shrine',
         kind: 'encounter',
         encounterId: shrEnc.id,
-        title: 'Purify the Cursed Shrine',
-        short: 'Cursed Shrine',
+        title: 'Purify the ' + shrTheme.name,
+        short: shrTheme.name,
         targetX: shrEnc.x, targetY: shrEnc.y,
         progress: 0, goal: 1, done: false,
         tier: shrEnc.tier,
@@ -444,7 +477,8 @@
     enc.wave = 1;
     enc.waveEnemies = [];
     const rng = this._encRng || U.mulberry32(0x10f9);
-    const wave1Kinds = ['skeleton', 'cultist', 'wraith'];
+    const shrineTheme = shrineThemeFor(world, con.x, con.y);
+    const wave1Kinds = shrineTheme.kinds;
     for (let i = 0; i < 3; i++) {
       const en = spawnEncounterEnemy(world, combat, wave1Kinds[i % wave1Kinds.length], con.x, con.y, rng, null, { encounterId: enc.id, wave: 1 });
       if (en) {
@@ -457,9 +491,9 @@
     if (RS.Render) {
       RS.Render.spawnShockwave(con.x, con.y, 120);
       RS.Render.burstEmbers(con.x, con.y, 20);
-      RS.Render.spawnFloat('CURSED SHRINE AWAKENED — WAVE 1/2', con.x, con.y - 54, '#d48cff', 17);
+      RS.Render.spawnFloat(shrineTheme.name.toUpperCase() + ' AWAKENED — WAVE 1/2', con.x, con.y - 54, '#d48cff', 17);
     }
-    if (RS.UI && RS.UI.showHint) RS.UI.showHint('Cursed Shrine awakened! Survive 2 waves to claim a guaranteed rare chest', 4.5);
+    if (RS.UI && RS.UI.showHint) RS.UI.showHint(shrineTheme.name + ' awakened! Survive 2 waves to claim a guaranteed rare chest', 4.5);
     return true;
   };
 
