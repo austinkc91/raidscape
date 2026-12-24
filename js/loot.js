@@ -1809,10 +1809,8 @@
         shortcutId: 'verdant_vault_spring',
       };
       world.branchRoutes = { safe: safe, risk: risk };
-      // Sealed branch cache: an ordinary native locker — same roll budget,
-      // search time and key path as every other locked locker (locked = the
-      // native vault tier bonus only). Contents roll once from the real
-      // catalog; it opens only when its exact guardian camp falls.
+      // Keep the locker roll and search time, but only a full gallery
+      // clear can unseal this cache. Iron Keys cannot open it.
       const ld = CONTAINER_TYPES.locker;
       const cache = {
         type: 'locker', name: 'Rootbound Branch Cache', icon: ld.icon,
@@ -4136,6 +4134,12 @@
     // Locked chests and vault coffers demand an Iron Key: the key is turned
     // and consumed, then the search proceeds as normal.
     if (c.locked) {
+      if (c.branchTreasure) {
+        c.lockedDenyT = 1.4;
+        RS.Audio.deny();
+        RS.Render.spawnFloat('SEALED · DEFEAT ALL GALLERY GUARDIANS', c.x, c.y - c.h * 0.8, '#ffb066', 13);
+        return;
+      }
       // 34adv journal-clue vault chain: the Lantern Vault stays sealed until
       // its regional trail's final dig genuinely unseals it. No Iron Key —
       // however ordinary — may bypass an unfinished trail: the key is never
@@ -4369,6 +4373,7 @@
     // completion — reopen, partial pickup, area batch recursion — can never
     // re-award Scavenging XP or re-fire the loot callbacks.
     if (!c || c.state !== 'closed') return;
+    if (c.branchTreasure && c.locked) return;
     // Completion authority: an occluded drop pile never completes through the
     // wall. Area batches precheck the same native LOS test, so this only
     // refuses stale/out-of-sight completions; same-side search is unchanged.
@@ -4800,11 +4805,11 @@
     // guardian camp (the risk lane's gallery roster) is fully wiped. No key,
     // no brute force — only the guardian's fall opens it.
     const br = this.world && this.world.branchRoutes;
-    if (br && br.risk && camp && camp.id === br.risk.guardianCampId) {
+    if (br && br.risk && camp && camp.id === br.risk.guardianCampId && camp.aliveCount() === 0) {
       const cs = this.containers;
       for (let i = 0; i < cs.length; i++) {
         const c = cs[i];
-        if (c.branchTreasure && c.branchTreasureId === br.risk.treasureId && c.locked) {
+        if (c.branchTreasure && c.guardianCampId === camp.id && c.branchTreasureId === br.risk.treasureId && c.locked) {
           c.locked = false;
           RS.Render.spawnSparks(c.x, c.y - 4, 18, '#ffd166');
           RS.Render.spawnGlint(c.x, c.y - 16, '#ffd166');
