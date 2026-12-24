@@ -5,6 +5,13 @@
   const CFG = RS.CFG;
   const TAU = U.TAU;
 
+  // Heartwood Buckler rooted guard (#24) tuning: deliberate-stillness
+  // charge time, stamina cost, knockback multiplier and recovery cooldown.
+  const ROOTED_STILL_NEED = 0.75;
+  const ROOTED_STAMINA_COST = 12;
+  const ROOTED_KB_MUL = 0.25;
+  const ROOTED_CD = 6;
+
   function Player(x, y, opts) {
     this.x = x;
     this.y = y;
@@ -74,6 +81,16 @@
     this.braceWindowT = 0;   // countdown of the 0.65s fresh-toggle window
     this.braceCd = 0;        // 6s cooldown so re-toggling can't chain braces
 
+    // Heartwood Buckler rooted guard (#24): the Elder Treant's unique buckler
+    // answers deliberate stillness. With it worn, standing without movement
+    // input for ROOTED_STILL_NEED s "plants" Living Roots: the next real
+    // HP-reaching hit roots the hero down for ROOTED_STAMINA_COST stamina and
+    // cuts that hit's knockback to ROOTED_KB_MUL, then roots stay dormant for
+    // ROOTED_CD s. HP damage, prayer and Defence are never touched - a pure
+    // stationary positional tradeoff, never a passive stat stack.
+    this.rootedStillT = 0;   // seconds of continuous no-input stillness
+    this.rootedCd = 0;       // 6s cooldown so roots cannot chain hit-to-hit
+
     // --- stamina / sprint (Agility skill) ---
     this.maxStamina = agi.maxStamina;
     this.stamina = agi.maxStamina;
@@ -139,6 +156,9 @@
     if (this.weapon && this.weapon.def !== this.weaponDef) this.weapon.def = this.weaponDef;
     // Losing warrior gear cancels the brace even if re-equipped before the next hit.
     if (this.braceWindowT > 0 && !this._hasBraceGear()) this.braceWindowT = 0;
+    // Losing the Heartwood Buckler cancels the rooted charge even if it is
+    // re-equipped before the next hit; the cooldown itself is never refunded.
+    if (this.rootedStillT > 0 && !this._hasRootedGuardGear()) this.rootedStillT = 0;
   };
 
   // Swap worn gear mid-raid (equip / unequip from the pack). Recomputes the
@@ -305,6 +325,24 @@
     return Math.abs(d) <= Math.PI / 3;
   };
 
+  // Heartwood Buckler rooted guard (#24): eligibility is the exact boss-unique
+  // shield identity (paid socketed variants keep .base), never a generic
+  // "a shield" check, so no other gear can borrow the power.
+  Player.prototype._hasRootedGuardGear = function () {
+    const shield = this.shieldDef;
+    if (!shield) return false;
+    return (shield.base || shield.id) === 'treant_heartwood';
+  };
+
+  // Roots only answer a deliberately planted hero: 0.75s of continuous
+  // stillness, off cooldown and able to pay the stamina cost. Anything else
+  // (moving, brief pauses, empty stamina) keeps true normal knockback.
+  Player.prototype._rootedGuardReady = function () {
+    if (!this._hasRootedGuardGear()) return false;
+    if (!(this.rootedStillT >= ROOTED_STILL_NEED) || this.rootedCd > 0) return false;
+    return this.stamina >= ROOTED_STAMINA_COST;
+  };
+
   // Grant a temporary shrine buff (replaces any active one).
   Player.prototype.grantBuff = function (def) {
     this.buff = {
@@ -363,6 +401,7 @@
 
     // Crystal ward: a shield buff soaks damage before it reaches hitpoints.
     let hpDamage = final;
+    let rootedGuard = false;
     if (this.buff && this.buff.kind === 'shield' && this.buff.shield > 0) {
       const absorbed = Math.min(this.buff.shield, final);
       this.buff.shield -= absorbed;
@@ -392,6 +431,18 @@
       this.braceWindowT = 0;
       hpDamage = Math.max(1, Math.round(hpDamage * 0.75));
       RS.Render.spawnFloat('BRACED!', this.x, this.y - 46, '#ffd76a', 13);
+    }
+
+    // Heartwood Buckler rooted guard: a planted hero wearing the unique
+    // buckler roots down on a real HP-reaching hit - exactly 12 stamina and
+    // 6s of cooldown, knockback cut 75%, HP damage never softened. A full
+    // crystal ward soak (hpDamage 0) or a moving hero never triggers it.
+    if (hpDamage > 0 && this._rootedGuardReady()) {
+      this.stamina = Math.max(0, this.stamina - ROOTED_STAMINA_COST);
+      this.rootedCd = ROOTED_CD;
+      this.rootedStillT = 0;
+      rootedGuard = true;
+      RS.Render.spawnFloat('ROOTED GUARD!', this.x, this.y - 46, '#9fe07a', 13);
     }
 
     this.lastDamage = hpDamage;
@@ -429,7 +480,8 @@
       RS.LootUI && RS.LootUI.closeLore && RS.LootUI.closeLore();
     } else if (hpDamage > 0) {
       // Knock the wizard back from the attacker, capped so it never feels floaty.
-      const kb = U.clamp(64 + hpDamage * 4, 64, 250);
+      // A rooted guard hit keeps the same force family but only 25% of it.
+      const kb = U.clamp(64 + hpDamage * 4, 64, 250) * (rootedGuard ? ROOTED_KB_MUL : 1);
       this.knockVx += Math.cos(fromAngle) * kb;
       this.knockVy += Math.sin(fromAngle) * kb;
     }
@@ -454,6 +506,7 @@
       if (this.braceWindowT < 1e-6) this.braceWindowT = 0;
     }
     if (this.braceCd > 0) this.braceCd = Math.max(0, this.braceCd - dt);
+    if (this.rootedCd > 0) this.rootedCd = Math.max(0, this.rootedCd - dt);
     this.hitDirT = Math.max(0, this.hitDirT - dt);
     this.updateWeaponTimers(dt);
     if (!this.alive) {
@@ -565,6 +618,12 @@
     }
     const mv = input.getMove(cam);
     const hasInput = mv.x !== 0 || mv.y !== 0;
+
+    // Rooted guard stillness: only counts while the Heartwood Buckler is
+    // actually worn, and any movement input replants the 0.75s window, so
+    // swapping to the buckler mid-stillness never grants a free trigger.
+    if (hasInput || !this._hasRootedGuardGear()) this.rootedStillT = 0;
+    else this.rootedStillT += dt;
 
     const wantSprint = hasInput && input.wantSprint && input.wantSprint();
     let sprinting = false;
