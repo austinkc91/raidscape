@@ -335,9 +335,27 @@
   ];
 
   let cachedPerks = null;
+  // Identity of the Save profile the perk cache was computed from. The cache is
+  // only valid while this exact profile object is still live; resetSave/load/
+  // txAbort each swap in a brand-new profile object, so a mismatch means the
+  // cached perks belong to a profile that no longer exists and must be dropped.
+  let cachedPerksProfile = null;
+
+  // Live reference to the current persisted profile object (Save.data is a live
+  // getter). Returns null when no Save is present.
+  function currentProfile() {
+    return (RS.Save && RS.Save.data) ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : null;
+  }
+
+  // Only perks owned by the transaction-start profile can follow its
+  // restored clone after txAbort. Leave a stale cache cold until next use.
+  function perksForRollback() {
+    const profile = currentProfile();
+    return profile && profile === cachedPerksProfile ? cachedPerks : null;
+  }
 
   function buildDiarySnapshot() {
-    const raw = (RS.Save && RS.Save.data) ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : {};
+    const raw = currentProfile() || {};
     const d = (RS.Save && RS.Save.getDiaries) ? RS.Save.getDiaries() : { progress: {}, claimed: {} };
     const bl = (RS.Save && RS.Save.getBossLog) ? RS.Save.getBossLog() : {};
     const mk = (RS.Save && RS.Save.getMarket) ? RS.Save.getMarket() : { trades: 0 };
@@ -349,7 +367,7 @@
       claimed: d.claimed || {},
       bossKc: function (id) { return (bl[id] && bl[id].kills) || 0; },
       totalBossKc: (RS.Save && RS.Save.totalBossKills) ? RS.Save.totalBossKills() : 0,
-      skillLv: function (id) { return (RS.Skills && RS.Skills.levelOf) ? RS.Skills.levelOf(id) : 1; },
+      skillLv: function (id) { return (RS.Skills && RS.Skills.level) ? RS.Skills.level(id) : 1; },
       geTrades: mk.trades || 0,
       cluesDone: cl.totalCompleted || 0,
       logFound: logTot.found,
@@ -412,11 +430,16 @@
     perks._unlocked = unlockedCount;
     perks._total = totalTiers;
     cachedPerks = perks;
+    cachedPerksProfile = currentProfile();
     return perks;
   }
 
   function getDiaryPerks() {
-    if (!cachedPerks) return evaluateDiaries(false);
+    // Recompute whenever the backing profile object has been replaced (New Game
+    // reset, durable load, or transaction abort) so a stale profile can never
+    // leak its perks into a fresh one. Still O(1) per call in the common case —
+    // one identity compare, no per-frame aggregate re-derivation.
+    if (!cachedPerks || currentProfile() !== cachedPerksProfile) return evaluateDiaries(false);
     return cachedPerks;
   }
 
@@ -594,7 +617,7 @@
     // writes, mutation or feedback and leave the outer owner's depth/state
     // untouched — no false success riding on the parent's durability.
     if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
-    const perksBefore = cachedPerks;
+    const perksBefore = perksForRollback();
     let keep = null; // [stash, refs, counts] registered by the trade body
     RS.Save.txBegin();
     let result = null;
@@ -616,8 +639,8 @@
       RS.Save.txAbort();
       const rb = keep || pre;
       if (rb) geRollbackStash(RS.Save.data, rb[0], rb[1], rb[2]);
-      // Perk cache belongs to the rolled-back profile; recompute lazily.
       cachedPerks = perksBefore;
+      cachedPerksProfile = perksBefore ? currentProfile() : null;
       if (done) return { ok: false, msg: 'Storage full — trade not saved, Bank restored' };
       return result;
     }
@@ -847,7 +870,7 @@
       return { ok: false, msg: 'Bank unavailable — try again' };
     }
     if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
-    const perksBefore = cachedPerks;
+    const perksBefore = perksForRollback();
     RS.Save.txBegin();
     let result = null;
     try {
@@ -864,6 +887,7 @@
       // failed attempt persists; a retry after storage recovery is clean.
       RS.Save.txAbort();
       cachedPerks = perksBefore;
+      cachedPerksProfile = perksBefore ? currentProfile() : null;
       if (done) return { ok: false, msg: 'Storage full — not saved, Bank restored' };
       return result;
     }
