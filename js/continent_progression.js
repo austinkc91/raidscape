@@ -263,6 +263,32 @@
     }
     return {chapters,total:all.length,discovered,next};
   }
+  // The Constellation Crown. Read-only derived view over the 13 native
+  // signature landmark keys plus the 13 native veil-echo discovery keys
+  // (26 total, haven excluded). Pure observation of existing Save discovery
+  // keys: never writes, awards, unlocks or changes economy/gate behavior.
+  // The title is revealed only at the exact 26/26 completion; foreign,
+  // legacy and duplicate keys can never inflate the count.
+  const CROWN_TITLE='Veilbound Wayfarer';
+  function veilCrownStatus(context={}) {
+    const D=RS.ContinentData;
+    if(!D||typeof D.regionIds!=='function'||typeof D.getRegion!=='function')
+      return {total:0,discovered:0,complete:false,title:null,stars:[]};
+    const save=context.save===undefined?RS.Save:context.save;
+    const known=save&&typeof save.isDiscovered==='function'?k=>save.isDiscovered(k)===true:()=>false;
+    const stars=[];
+    for(const id of D.regionIds()){
+      if(id==='haven'||id==='isle')continue;
+      const r=D.getRegion(id);
+      const lKey='landmark:'+id+'-landmark',eKey='landmark:'+id+'-veil-echo';
+      stars.push({regionId:id,name:r&&r.landmark&&typeof r.landmark.name==='string'?r.landmark.name:id,
+        landmark:{key:lKey,discovered:known(lKey)},echo:{key:eKey,discovered:known(eKey)}});
+    }
+    const total=stars.length*2;
+    const discovered=stars.reduce((n,s)=>n+(s.landmark.discovered?1:0)+(s.echo.discovered?1:0),0);
+    const complete=total>0&&discovered===total;
+    return {total,discovered,complete,title:complete?CROWN_TITLE:null,stars};
+  }
   RS.ContinentProgression=Object.freeze({combatLevel,canUnlock,entryCheck,isPlayable,lootPool,encounterDefs,
-    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus});
+    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus,veilCrownStatus});
 })();

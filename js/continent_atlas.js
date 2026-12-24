@@ -46,12 +46,23 @@
 .rs-ca-pilgrim-dot{width:7px;height:7px;border-radius:50%;background:#3a4a48;border:1px solid #5e736c;display:inline-block}
 .rs-ca-pilgrim-dot.on{background:#e2c489;border-color:#ffe29b}
 .rs-ca-pilgrim-next{color:#cfe3d2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-ca-crown{display:flex;align-items:center;gap:8px;flex:none;min-width:0;padding:5px 9px;border:1px solid #57507a;border-radius:6px;background:linear-gradient(#232438,#191a2b);font-size:11px;line-height:1.2}
+.rs-ca-crown[hidden]{display:none!important}
+.rs-ca-crown-title{font-weight:800;color:#c3b1ff;text-transform:uppercase;letter-spacing:.06em;font-size:10px;white-space:nowrap}
+.rs-ca-crown-progress{font-weight:800;color:#e9e2ff;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-ca-crown-track{display:flex;gap:3px;align-items:center;flex:1;min-width:0;flex-wrap:wrap}
+.rs-ca-crown-star{width:7px;height:7px;border-radius:50%;background:#33334e;border:1px solid #52527a;display:inline-block}
+.rs-ca-crown-star.on{background:#c9b3ff;border-color:#e6d9ff;box-shadow:0 0 4px #9d7bff}
+.rs-ca-crown-star-echo{border-radius:2px;transform:rotate(45deg)}
+.rs-ca-crown-note{color:#cfc9e6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-ca-crown-note.earned{color:#ffe9a8;font-weight:800}
 @media(max-height:500px) and (orientation:landscape){
  .rs-ca{gap:4px}.rs-ca-title{font-size:15px}.rs-ca-view{gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(190px,1fr)}
  .rs-ca-map{width:min(100%,calc((100vh - 90px) * 1.5))}
  .rs-ca-panel{padding:7px;gap:5px}.rs-ca-region-name{font-size:16px}.rs-ca-desc{font-size:10px}.rs-ca-detail{font-size:10px;gap:2px 4px;grid-template-columns:56px 1fr}
  .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-route{font-size:10px}.rs-ca-echo{padding:4px 7px;gap:1px}.rs-ca-echo-title{font-size:9px}.rs-ca-echo-text{font-size:10px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
  .rs-ca-pilgrim{padding:3px 8px;gap:6px}.rs-ca-pilgrim-title,.rs-ca-pilgrim-progress{font-size:9px}.rs-ca-pilgrim-next{font-size:10px}.rs-ca-pilgrim-dot{width:6px;height:6px}
+ .rs-ca-crown{padding:3px 8px;gap:6px}.rs-ca-crown-title,.rs-ca-crown-progress{font-size:9px}.rs-ca-crown-note{font-size:10px}.rs-ca-crown-star{width:6px;height:6px}
  .rs-ca-entry{padding:8px 5px!important;min-height:36px}
 }
 @media(max-width:560px) and (orientation:portrait){.rs-ca-view{grid-template-columns:1fr}.rs-ca-panel{max-height:none}}
@@ -190,7 +201,32 @@
       pilgrim.append(note);
     }
     pilgrimRender();
-    root.append(heading,pilgrim,view,list,foot);container.replaceChildren(root);
+    // The Constellation Crown compact row: earned-only constellation view.
+    // The Veilbound Wayfarer title appears only at exact 26/26 completion;
+    // unclaimed progress never displays the title as earned. Pure view.
+    const crown=node('div','rs-ca-crown');
+    crown.setAttribute('aria-label','Constellation Crown progress');
+    function crownRender(){
+      const P=RS.ContinentProgression;
+      if(!P||typeof P.veilCrownStatus!=='function'){crown.hidden=true;return;}
+      const st=P.veilCrownStatus();
+      crown.hidden=false;crown.replaceChildren();
+      crown.append(node('span','rs-ca-crown-title','The Constellation Crown'),
+        node('span','rs-ca-crown-progress',st.discovered+'/'+st.total));
+      const track=node('span','rs-ca-crown-track');track.setAttribute('aria-hidden','true');
+      for(const s of st.stars){
+        const l=node('i','rs-ca-crown-star'+(s.landmark.discovered?' on':''));l.title=s.name+' · landmark';track.append(l);
+        const e=node('i','rs-ca-crown-star rs-ca-crown-star-echo'+(s.echo.discovered?' on':''));e.title=s.name+' · echo';track.append(e);
+      }
+      crown.append(track);
+      const note=node('span','rs-ca-crown-note');
+      if(st.total===0)note.textContent='No authored stars yet';
+      else if(st.complete){note.classList.add('earned');note.textContent=st.title+' — the crown is earned';}
+      else note.textContent='Unclaimed — '+(st.total-st.discovered)+' lights remain in the night';
+      crown.append(note);
+    }
+    crownRender();
+    root.append(heading,pilgrim,crown,view,list,foot);container.replaceChildren(root);
     const markers=new Map(),tabs=new Map();
     // Center coordinates are exactly from the approved design, not inferred
     // from image pixels; button coordinates use the same atlas bounds.
