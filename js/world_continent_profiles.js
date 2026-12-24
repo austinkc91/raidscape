@@ -164,7 +164,7 @@
     // access appended AFTER every preserved route/spur, so the first sixteen
     // path geometries and all authored topology stay byte-identical. The ring
     // and the Greenwarden supply road share their east/west axis by design.
-    let hubServices;
+    let hubServices, localScenicRoutes;
     if(pilot){
       const tx=town.x,ty=town.y;
       paths.push([
@@ -179,6 +179,20 @@
         {id:'verdant:provision',role:'provision',name:'Greenwarden Quartermaster',regionId:'verdant',x:tx+420,y:ty+120,approach:{x:tx+420,y:ty+65}},
         {id:'verdant:relay',role:'relay',name:'Greenwarden Trail Guide',regionId:'verdant',x:tx,y:ty+430,approach:{x:tx,y:ty+370}}
       ];
+      // Verdant Crown ridge pilgrimage trail: appended last, after every
+      // preserved route, spur and camp test. A winding mountain lane linking
+      // two real named route anchors (10392,16506) and (10554,12284) over the
+      // ridge viewpoint (7330,14656). Pure traversal/scenery: this lane
+      // authors no unlock, no reward and no collider of its own.
+      const ridgeTrail=[[10392,16506],[8550,16600],[7350,15900],[6500,15000],
+        [7330,14656],[7600,13700],[9000,13250],[10554,12284]];
+      paths.push(ridgeTrail);
+      localScenicRoutes=[{
+        id:'verdant-crown-ridge-pilgrimage',
+        fromAnchor:[10392,16506],toAnchor:[10554,12284],viaViewpoint:[7330,14656],
+        name:'Verdant Crown Ridge Pilgrimage',
+        points:ridgeTrail.map(q=>[q[0],q[1]])
+      }];
       // Authored hub square: civic buildings, market stalls, wayfinding and
       // two planted canopy trees on explicit quarter-turn facings. Radii are
       // conservative covers of the canonical visible footprints and every
@@ -219,7 +233,7 @@
         ...(pilot?{landforms:copy(VERDANT_LANDFORMS)}:{})},
       visual:{ground,road,accent,treeDensity:density,treeKinds,rockKey:'props/'+rock,landmarkKey:'props/'+mark,townProps,
         ...(pilot?{townClearance:1400}:{})},
-      ...(pilot?{hubServices}:{}),
+      ...(pilot?{hubServices,localScenicRoutes}:{}),
       objectives:{gather:{placeId:resource.id,nodeType:biome.harvest},landmark:landmark.id,clearCamps:camps.map(c=>c.id),dungeons:dungeons.map(d=>d.id),boss:{placeId:boss.id,archetype:e.bossArchetype},extract:zones.map(z=>z.id)},
       status:{enabled:false,distinctBossImplemented:false,newItemDefinitionsIncluded:false,customHazardImplemented:false,terrainCollisionVerified:false}};
     const region=Object.assign(copy(base),{id,name:r.name,kicker:'CONTINENT · LEVEL '+r.minLevel+'+',desc:r.identity,risk:r.minLevel>=60?4:r.minLevel>=35?3:2,
