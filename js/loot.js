@@ -5259,31 +5259,32 @@
     return n;
   };
 
-  // Pick the smallest heal that covers the missing vitals; fall back to the
-  // biggest available when nothing fully covers it. Uses the same earned
-  // potency and rounding as the native useItem transaction so the chosen
-  // stack is the smallest one that actually heals the deficit.
+  // Prefer the cheapest sufficient heal, otherwise use the strongest available.
   LootSystem.prototype.tryHeal = function () {
     const p = this.player;
     if (!p.alive || this.healCd > 0) return false;
-    const deficit = p.maxHp - p.hp;
-    if (deficit <= 0) return false;
+    if (p.hp >= p.maxHp) return false;
     const src = this._healSources();
     if (!src.length) return false;
     const healPerks = (RS.Enchanting && RS.Enchanting.getPerks) ? RS.Enchanting.getPerks() : null;
     const potency = 1 + ((healPerks && healPerks.healPotency) || 0);
-    const effective = function (s) { return Math.round(s.def.heal * potency); };
-    let pick = null;
-    for (let i = 0; i < src.length; i++) {
-      if (effective(src[i]) >= deficit) {
-        if (!pick || effective(src[i]) < effective(pick)) pick = src[i];
+    const diary = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
+    const diaryMul = 1 + ((diary && diary.healMul) || 0);
+    let cheapest = null;
+    let strongest = null;
+    let bestHeal = 0;
+    for (const source of src) {
+      // useItem rounds potency first. Player.heal keeps fractional HP after the diary bonus.
+      const heal = Math.round(source.def.heal * potency) * diaryMul;
+      if (p.hp + heal >= p.maxHp && (!cheapest || source.def.value < cheapest.def.value)) {
+        cheapest = source;
+      }
+      if (!strongest || heal > bestHeal) {
+        strongest = source;
+        bestHeal = heal;
       }
     }
-    if (!pick) {
-      for (let i = 0; i < src.length; i++) {
-        if (!pick || effective(src[i]) > effective(pick)) pick = src[i];
-      }
-    }
+    const pick = cheapest || strongest;
     const res = this.useItem(pick.where, pick.index);
     if (res.ok) this.healCd = 0.45;
     return res.ok;
