@@ -2290,6 +2290,36 @@
     return (twin && RS.Quests && RS.Quests.status(twin.id) !== 'not_started') ? twin : null;
   }
 
+  // Wayfarer's Camp Rumor: one optional contextual whisper in the journal,
+  // read straight from the existing Field Journal of the Echoes. Only a
+  // region that is actually enterable right now (native entryCheck) and whose
+  // veil echo is still sealed may speak, in deterministic registry order the
+  // first eligible wins. Sealed entries expose only their cryptic hint —
+  // never a locked region's gate, a revealed name, or any story. Pure view:
+  // never marks discovery, never pays, never invents a quest, never writes
+  // the save. When no sealed eligible echo remains (all 26 Crown complete)
+  // the campfire goes quiet.
+  function wayfarerCampRumorHtml() {
+    const A = RS.ContinentAtlas, P = RS.ContinentProgression, D = RS.ContinentData;
+    if (!A || typeof A.echoJournal !== 'function' ||
+        !P || typeof P.entryCheck !== 'function' ||
+        !D || typeof D.regionIds !== 'function') return '';
+    const ids = D.regionIds();
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (id === 'haven') continue;
+      const e = A.echoJournal(id);
+      if (!e || e.revealed || typeof e.hint !== 'string') continue;
+      if (!P.entryCheck(id).ok) continue;
+      return '<div class="hub-dialogue-card wayfarer-rumor">' +
+        '<div class="hub-sec-label">WAYFARER\'S CAMP RUMOR</div>' +
+        '<div class="hub-dlg-quote compact">\u201C' + escHub(e.hint) + '\u201D</div>' +
+        '<p class="hub-dlg-line">A hooded wayfarer stirs the campfire embers and nods toward the wilds: sealed places keep their own names until a raider earns them. This much is free — the rest is walked, not told.</p>' +
+      '</div>';
+    }
+    return '';
+  }
+
   function renderQuestJournalView() {
     const Q = RS.Quests;
     if (!Q) return '';
@@ -2425,7 +2455,7 @@
       '</div>';
     }
 
-    return archiveHtml + '<div class="hub-split">' + left + right + '</div>';
+    return archiveHtml + '<div class="hub-split">' + left + right + '</div>' + wayfarerCampRumorHtml();
   }
 
   function renderSlayerView() {
