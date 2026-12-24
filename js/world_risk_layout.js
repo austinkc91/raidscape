@@ -589,6 +589,12 @@
       }
     }
 
+    // Actual continent worlds own their own terrain/props; the legacy Wilderness
+    // border/ditch/teleblock/abyss/loot-pocket loops below are global overlays
+    // authored only for the legacy isle and must not fire there (native shrine
+    // beacons above stay live on every outdoor world).
+    if (world.continentProfile) return;
+
     // 2. Risk Tier Border Glows
     for (let i = 0; i < RISK_BORDERS.length; i++) {
       const b = RISK_BORDERS[i];
@@ -652,6 +658,9 @@
   // ------------------------------------------------------- 4. 2D World Overlay
   function draw2D(ctx, world, cam, time) {
     if (!ctx || !world || world.isDungeon || !cam) return;
+    // Legacy 2D risk plaques/trench line belong to the legacy Wilderness only;
+    // continent worlds must not show false Wilderness/Frostpeak plaques.
+    if (world.continentProfile) return;
     const t = time || 0;
     const cx = cam.x || 0, cy = cam.y || 0;
 
