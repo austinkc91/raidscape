@@ -465,7 +465,14 @@
 
   Enemy.prototype.displayName = function () {
     if (this.customName) return this.customName;
-    return this.affix ? this.affix.title + ' ' + this.def.name : this.def.name;
+    var name = this.def.name;
+    // Canonical authored regional lairs (<regionId>-boss) carry the approved
+    // author identity in lair.name; every other boss keeps its native base
+    // name (legacy Haven lairs, dungeon bosses, ordinary mobs).
+    if (this.lair && this.lair.name && typeof this.lair.id === 'string' && /-boss$/.test(this.lair.id)) {
+      name = this.lair.name;
+    }
+    return this.affix ? this.affix.title + ' ' + name : name;
   };
 
   Enemy.prototype.sees = function (p, world) {
