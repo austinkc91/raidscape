@@ -1315,7 +1315,9 @@
     cache.zoneText = ''; cache.zoneDist = ''; cache.zoneMode = null;
     cache.invKey = ''; cache.invVal = ''; cache.invSlots = ''; cache.invWeight = ''; cache.invFull = null; cache.invCarrying = null;
     cache.packSlots = ''; cache.packFull = null;
-    cache.ipKey = ''; cache.ipFill = -1; cache.interactBtnKey = ''; cache.interactProg = -1; cache.healKey = '';
+    // Sentinel keys distinct from the empty no-target key so the next HUD render
+    // reconciles (hides) a stale interaction prompt/touch button after a world or floor transition.
+    cache.ipKey = null; cache.ipFill = -1; cache.interactBtnKey = null; cache.interactProg = -1; cache.healKey = '';
     cache.buffKey = ''; cache.buffTime = ''; cache.buffFrac = -1; cache.buffLow = null; cache.buffSub = '';
     cache.restKey = ''; cache.restSub = '';
     cache.contractKey = ''; cache.contractTitle = ''; cache.contractCount = '';
