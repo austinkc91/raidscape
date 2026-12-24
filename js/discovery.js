@@ -2466,7 +2466,11 @@
     // Returns true when the tap/keypress was consumed with honest feedback.
     function dungeonMapUnavailable() {
       const game = window.__game;
-      const underground = !!(game && (game.insideDungeon || (game.world && game.world.isDungeon === true)));
+      // Only a live active raid can actually be underground. After exiting,
+      // the scene flags can stay stale while the screen has moved on to the
+      // title/select flow, so never deny the map there on a prior dungeon.
+      if (!game || game.screen !== 'raid') return false;
+      const underground = !!(game.insideDungeon || (game.world && game.world.isDungeon === true));
       if (!underground) return false;
       if (RS.UI && RS.UI.showHint) {
         RS.UI.showHint('World map unavailable underground — the floor minimap still tracks you here. Follow the EXIT to return to the surface.', 6);
