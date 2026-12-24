@@ -657,6 +657,11 @@
       const goodsBefore = RS.Save.stashCount(q.baseId);
       // Only credit goods once the coin debit actually succeeded.
       if (!RS.Save.removeFromStash('coins', totalCost)) return { ok: false, msg: 'Coin payment failed' };
+      // Verify the debit really landed: a true-returning silent no-op, short
+      // or over debit must abort the trade instead of paying nothing.
+      if (RS.Save.stashCount('coins') !== coins - totalCost) {
+        return { ok: false, msg: 'Coin payment failed — trade reversed' };
+      }
       // Mutations stay in memory until the transaction's single commit, so
       // goods + trade counter + any diary claim persist as one unit.
       RS.Save.addToStash([{ id: q.baseId, count: n }], true);
@@ -679,11 +684,18 @@
   // Dawn Expedition Kit checkout: one atomic native trade built on the same
   // geRunTransaction exact-rollback machinery as a single-item buy. Quotes are
   // recalculated live inside the transaction (accept-time pricing); the debit
-  // is the exact summed buy cost, every credit is verified to land, the trade
-  // counter increments once, and the single durable write happens at commit.
-  // No auto-equip, no extra diary rewards beyond the standard trade claim.
-  function buyExpeditionKit() {
+  // is the exact summed buy cost (verified to land before any credit), every
+  // credit is verified to land, the trade counter increments once, and the
+  // single durable write happens at commit. No auto-equip, no extra diary
+  // rewards beyond the standard trade claim.
+  // expectedTotal (optional): the total price shown on the UI confirmation
+  // step. When supplied, a live recalculation that no longer matches it
+  // refuses the trade (stale:true, zero mutation, no write) instead of
+  // silently charging a different price; direct calls without it keep the
+  // accept-time pricing default.
+  function buyExpeditionKit(expectedTotal) {
     if (!RS.Save) return { ok: false, msg: 'Item unavailable' };
+    const wantTotal = (typeof expectedTotal === 'number' && isFinite(expectedTotal)) ? expectedTotal : null;
     return geRunTransaction(function (keep) {
       // Accept-time pricing: exact sum of live buy quotes, no discount.
       const quotes = [];
@@ -694,6 +706,12 @@
         if (!q) return { ok: false, msg: 'Expedition supplies unavailable' };
         quotes.push(q);
         totalCost += q.buyPrice * n;
+      }
+      // Stale-confirmation guard: prices moved since the confirmed total was
+      // shown. Refuse before any mutation — the wrapper aborts with the exact
+      // pre-trade state and no durable write.
+      if (wantTotal !== null && totalCost !== wantTotal) {
+        return { ok: false, stale: true, msg: 'Prices moved — kit now ' + fmtGp(totalCost) + '. Confirm again.' };
       }
       const coins = RS.Save.stashCount('coins');
       if (coins < totalCost) return { ok: false, msg: 'Need ' + fmtGp(totalCost) + ' (have ' + fmtGp(coins) + ')' };
@@ -708,6 +726,11 @@
       const before = EXPEDITION_KIT.map(function (row) { return RS.Save.stashCount(row[0]); });
       // Debit the exact coin balance once; credit goods only after it lands.
       if (!RS.Save.removeFromStash('coins', totalCost)) return { ok: false, msg: 'Coin payment failed' };
+      // Verify the debit really landed: a true-returning silent no-op, short
+      // or over debit must abort the whole bundle instead of paying nothing.
+      if (RS.Save.stashCount('coins') !== coins - totalCost) {
+        return { ok: false, msg: 'Coin payment failed — trade reversed' };
+      }
       const rows = EXPEDITION_KIT.map(function (row) { return { id: row[0], count: row[1] }; });
       RS.Save.addToStash(rows, true);
       // addToStash is void by design — verify every credit really landed;
@@ -1613,6 +1636,7 @@
     marketSearch: '',
     marketMsg: '',
     marketKitConfirm: false, // explicit two-step confirmation for the kit card
+    marketKitShownTotal: 0, // kit total actually shown on the confirm step (stale-price guard)
   };
 
   // ---------------------------------------------------------------------
@@ -2018,6 +2042,9 @@
         kitTotal += kq.buyPrice * EXPEDITION_KIT[ki][1];
       }
       if (kitOk) {
+        // Remember the exact total this render shows so the confirm step can
+        // refuse to trade at a different price if the market refreshed since.
+        uiState.marketKitShownTotal = kitTotal;
         const kitCan = coins >= kitTotal;
         const kitIco = (RS.Icons && RS.Icons.svg) ? RS.Icons.svg('crate') : '';
         const kitLines = kitQuotes.map(function (pair) {
@@ -2033,7 +2060,7 @@
           '</div>' +
           '<div class="ge-acts">' +
             (uiState.marketKitConfirm
-              ? '<button type="button" class="mini-btn ge-btn buy" data-ge-kit="confirm"' + (kitCan ? '' : ' disabled') + '>CONFIRM — ' + fmtGp(kitTotal) + '</button>' +
+              ? '<button type="button" class="mini-btn ge-btn buy" data-ge-kit="confirm" data-ge-kit-total="' + kitTotal + '"' + (kitCan ? '' : ' disabled') + '>CONFIRM — ' + fmtGp(kitTotal) + '</button>' +
                 '<button type="button" class="mini-btn" data-ge-kit="cancel">CANCEL</button>'
               : '<button type="button" class="mini-btn ge-btn buy" data-ge-kit="buy"' + (kitCan ? '' : ' disabled') + '>BUY KIT — ' + fmtGp(kitTotal) + '</button>') +
           '</div>' +
@@ -2158,8 +2185,20 @@
           return;
         }
         if (act === 'confirm') {
+          // Pass the total shown on this confirmation step; the API refuses a
+          // stale confirm (stale:true, zero mutation) if live quotes moved.
+          const shownTotal = uiState.marketKitShownTotal;
+          const res = (typeof shownTotal === 'number' && isFinite(shownTotal))
+            ? buyExpeditionKit(shownTotal)
+            : buyExpeditionKit();
+          if (res.stale) {
+            // Keep the confirm step up with the recalculated total on screen
+            // and ask for a fresh confirm; no goods, coins or trade changed.
+            uiState.marketMsg = res.msg;
+            renderMarketPanel(rootEl, onRefresh);
+            return;
+          }
           uiState.marketKitConfirm = false;
-          const res = buyExpeditionKit();
           uiState.marketMsg = res.msg;
           renderMarketPanel(rootEl, onRefresh);
           if (onRefresh) onRefresh();
