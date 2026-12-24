@@ -1079,9 +1079,28 @@
       } else if (camp) {
         const members = camp.members || [];
         let alive = 0;
-        for (let j = 0; j < members.length; j++) if (members[j].alive) alive++;
+        // Personal contract: physical clearance alone is passive world play.
+        // Credit only when at least one member of this very camp died to an
+        // explicit player-side blow that was not an unassisted NPC kill —
+        // combat stamps _playerSideDamage on player hits and stamps
+        // _unassistedNpcKill on death, so rival-AI kills and kills in other
+        // camps never qualify. One qualifying member is enough (mixed
+        // assistance); respawned members start unflagged, so a future genuine
+        // personal clear of a respawned camp still counts.
+        let personal = 0;
+        for (let j = 0; j < members.length; j++) {
+          const m = members[j];
+          if (m.alive) alive++;
+          else if (m._playerSideDamage === true && m._unassistedNpcKill === false) personal++;
+        }
         if (camp.cleared || (members.length > 0 && alive === 0)) {
-          this._campCleared = true; this.count = 1; this.done = true;
+          if (personal > 0) {
+            this._campCleared = true; this.count = 1; this.done = true;
+          } else {
+            // Cleared by NPC hands only: honest text, no passive completion.
+            this.count = 0; this.done = false;
+            this.detail = 'Cleared by other hands — the contract wants your blade';
+          }
         } else {
           this.count = 0; this.done = false;
           const d = player ? Math.hypot(camp.x - player.x, camp.y - player.y) : 0;
