@@ -2546,15 +2546,35 @@
       body = '<div class="shop-grid">';
       for (let i = 0; i < items.length; i++) {
         const e = items[i];
-        const afford = gp >= e.price;
+        const isBarter = Array.isArray(e.materials) && e.materials.length > 0;
+        let afford, affordLabel, reqLine;
+        if (isBarter) {
+          // Afford gate uses spare bank materials, never equipped gear;
+          // the row states each requirement with its real bank count —
+          // no misleading "0 gp / free" display on a paid-in-materials trade.
+          afford = true;
+          reqLine = [];
+          for (let mi = 0; mi < e.materials.length; mi++) {
+            const m = e.materials[mi];
+            const spare = SH.spareCount ? SH.spareCount(m.id) : 0;
+            if (spare < m.n) afford = false;
+            reqLine.push(m.n + '× ' + (RS.ITEMS[m.id] ? RS.ITEMS[m.id].name : m.id) + ' (bank ' + (RS.Save ? RS.Save.stashCount(m.id) : 0) + ')');
+          }
+          reqLine = reqLine.join(' + ');
+          affordLabel = 'BARTER';
+        } else {
+          afford = gp >= e.price;
+          reqLine = escHub(e.note);
+          affordLabel = e.price + ' gp';
+        }
         const owned = RS.Save ? RS.Save.stashCount(e.itemId) : 0;
         body += '<div class="shop-row">' +
           '<div class="shop-ico">' + RS.Icons.svg(e.def.icon) + '</div>' +
           '<div class="shop-info">' +
             '<strong>' + escHub(e.def.name) + (e.qty > 1 ? ' <em>×' + e.qty + '</em>' : '') + '</strong>' +
-            '<span>' + escHub(e.note) + ' · In bank: ' + owned + '</span>' +
+            '<span>' + reqLine + ' · In bank: ' + owned + '</span>' +
           '</div>' +
-          '<button class="btn ' + (afford ? 'btn-primary' : 'btn-locked') + ' btn-sm" type="button" data-hub-act="shop-buy" data-entry="' + e.id + '">' + e.price + ' gp</button>' +
+          '<button class="btn ' + (afford ? 'btn-primary' : 'btn-locked') + ' btn-sm" type="button" data-hub-act="shop-buy" data-entry="' + e.id + '">' + affordLabel + '</button>' +
         '</div>';
       }
       body += '</div>';
@@ -2777,7 +2797,9 @@
       const res = RS.Shop.buy(b.getAttribute('data-entry'));
       if (res.ok) {
         RS.Audio.equip();
-        hubState.notice = 'Bought ' + (res.entry.qty > 1 ? res.entry.qty + '× ' : '') + res.name + ' for ' + res.entry.price + ' gp.';
+        hubState.notice = res.entry.materials
+          ? 'Bartered ' + (res.entry.qty > 1 ? res.entry.qty + '× ' : '') + res.name + ' at the Elder\'s Commission.'
+          : 'Bought ' + (res.entry.qty > 1 ? res.entry.qty + '× ' : '') + res.name + ' for ' + res.entry.price + ' gp.';
         renderAll();
         renderHubModal();
       } else {

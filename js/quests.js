@@ -563,6 +563,11 @@
     { id: 'buy_stamina',      cat: 'supplies', itemId: 'stamina_potion',  qty: 1,  price: 110, note: 'Sprint recovery' },
     { id: 'buy_prayer',       cat: 'supplies', itemId: 'prayer_potion',   qty: 1,  price: 150, note: 'Prayer restore' },
     { id: 'buy_key',          cat: 'supplies', itemId: 'key',             qty: 1,  price: 135, note: 'Opens locked chests' },
+    // Elder's Ink material barter: no coins, no XP, no bonus. Spare bank
+    // materials only (equipped gear never counts); inputs outweigh the scroll.
+    { id: 'sage_commission',  cat: 'supplies', itemId: 'identify_scroll', qty: 1,  price: 0,
+      materials: [{ id: 'ether', n: 2 }, { id: 'logs', n: 1 }],
+      note: "Elder's Ink: 2× Runic Essence + 1× Pine Logs" },
     // Runes
     { id: 'buy_rune_fire',    cat: 'runes',    itemId: 'rune_fire',       qty: 10, price: 120, note: '10× Fire Rune' },
     { id: 'buy_rune_frost',   cat: 'runes',    itemId: 'rune_frost',      qty: 10, price: 120, note: '10× Frost Rune' },
@@ -1365,6 +1370,7 @@
     let entry = null;
     for (let i = 0; i < SHOP_CATALOG.length; i++) if (SHOP_CATALOG[i].id === entryId) { entry = SHOP_CATALOG[i]; break; }
     if (!entry || !RS.ITEMS || !RS.ITEMS[entry.itemId]) return { ok: false, msg: 'Item unavailable' };
+    if (entry.materials) return buyBarterEntry(entry);
     if (RS.Save.coins() < entry.price) return { ok: false, msg: 'Need ' + entry.price + ' gp' };
 
     // Transactional durable commit (Save.tx*): the exact coin debit and the
@@ -1387,6 +1393,57 @@
     if (!RS.Save.txCommit()) {
       RS.Save.txAbort();
       return { ok: false, msg: 'Purchase failed — no coins spent. Try again.' };
+    }
+    return { ok: true, entry: entry, name: RS.ITEMS[entry.itemId].name };
+  }
+
+  // Elder's Ink barter: exact material debits verified against immutable
+  // pre-debit counts (a silent no-op debit can never pass), the scroll is
+  // credited once inside the same Save.tx transaction, and any refusal,
+  // short stock, mismatch or quota/throw rolls back the full profile so a
+  // retry after storage recovery grants exactly once. No coins, no XP.
+  // Nested-transaction safety: if another Save transaction is already open,
+  // its snapshot owns the only durable write — a nested begin/commit here
+  // would flush the outer profile (even half-staged mutations) early and a
+  // later outer abort could never undo it. Refuse before opening any
+  // transaction or touching any state; the caller retries once the outer tx
+  // closes. Ordinary shop rows are deliberately untouched.
+  function buyBarterEntry(entry) {
+    if (!txSlotFree()) return { ok: false, msg: 'Commission busy — try again' };
+    const mats = entry.materials;
+    if (!Array.isArray(mats) || !mats.length) return { ok: false, msg: 'Barter unavailable' };
+    const used = equippedCounts();
+    const need = [];
+    for (let i = 0; i < mats.length; i++) {
+      const m = mats[i];
+      if (!m || typeof m.id !== 'string' || !(m.n > 0) || Math.floor(m.n) !== m.n) {
+        return { ok: false, msg: 'Barter unavailable' };
+      }
+      if (!RS.ITEMS || !RS.ITEMS[m.id]) return { ok: false, msg: 'Barter unavailable' };
+      const spare = Math.max(0, RS.Save.stashCount(m.id) - (used[m.id] || 0));
+      if (spare < m.n) {
+        return { ok: false, msg: 'Need ' + m.n + '× ' + RS.ITEMS[m.id].name + ' in bank' };
+      }
+      need.push({ id: m.id, n: m.n, before: RS.Save.stashCount(m.id) });
+    }
+    const itemBefore = RS.Save.stashCount(entry.itemId);
+    RS.Save.txBegin();
+    try {
+      for (let i = 0; i < need.length; i++) {
+        const m = need[i];
+        if (!RS.Save.removeAnyFromStash(m.id, m.n)) throw new Error('material debit failed');
+        // Trust the real bank count, never the debit return value alone.
+        if (RS.Save.stashCount(m.id) !== m.before - m.n) throw new Error('material debit mismatch');
+      }
+      RS.Save.addToStash([{ id: entry.itemId, count: entry.qty }], true);
+      if (RS.Save.stashCount(entry.itemId) - itemBefore !== entry.qty) throw new Error('item credit mismatch');
+    } catch (err) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Barter failed — materials kept. Try again.' };
+    }
+    if (!RS.Save.txCommit()) {
+      RS.Save.txAbort();
+      return { ok: false, msg: 'Barter failed — materials kept. Try again.' };
     }
     return { ok: true, entry: entry, name: RS.ITEMS[entry.itemId].name };
   }
@@ -1564,6 +1621,11 @@
     sellPrice: sellPriceOf,
     sellableStash: sellableStash,
     sell: sellItem,
+    // Spare bank count excluding equipped gear — the barter afford gate.
+    spareCount: function (itemId) {
+      if (!RS.Save || !RS.Save.stashCount) return 0;
+      return Math.max(0, RS.Save.stashCount(itemId) - (equippedCounts()[itemId] || 0));
+    },
   };
 })();
 
