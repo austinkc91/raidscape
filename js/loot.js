@@ -234,6 +234,20 @@
     return id.indexOf('~') < 0 && id.indexOf('__') < 0;
   }
 
+  // Authored loot pockets can have just a custom name. Encounter guarantees
+  // may be appended by the caller after rollContainer returns.
+  function isOrdinaryContainer(con, vault) {
+    if (con.type !== 'crate' && con.type !== 'locker') return false;
+    if (con.name && con.name !== CONTAINER_TYPES[con.type].name) return false;
+    if (con.portal || con.isPortal || con.breakable || con.bossDrop || con.indoor || con.dropped) return false;
+    if (vault || con.vaultUnlocked || con.verdantJournalVault || con.zoneId === 'verdant_secret_vault') return false;
+    if (con.moonlit || con.moonlitIngredient || con.relicRune || con.starterCache || con.keyCache) return false;
+    if (con.branchTreasure || con.poiId || con.encounterId || con.caravanChest || con.cursedShrine) return false;
+    if (con.special || con.unique || con.quest || con.relic || con.cache || con.vault) return false;
+    if (con.guaranteed || con.guaranteedItems) return false;
+    return !con.bonus || !con.bonus.some(b => b.chance >= 1);
+  }
+
   // Deterministic dedupe for rollContainer: when an ordinary roll produced a
   // duplicate stack of plain gear (count >= 2), swap exactly ONE surplus unit
   // for one fresh, never-held alternative from the SAME native tier table
@@ -256,7 +270,7 @@
       let alt = null;
       for (let t = 0; t < table.length; t++) {
         const id = table[t][0];
-        if (held[id]) continue;
+        if (held[id] || !isPlainGearId(id)) continue;
         const def = RS.ITEMS[id] || (RS.Items && RS.Items.get && RS.Items.get(id));
         if (!def) continue;
         if (def.cat !== fromDef.cat || def.rarity !== fromDef.rarity) continue;
@@ -441,7 +455,7 @@
     if (RS.Enchanting && RS.Enchanting.maybeAddBlueprintDrop) {
       RS.Enchanting.maybeAddBlueprintDrop(items, { tier: tier, isVault: vault, rng: rng });
     }
-    dedupeOrdinaryDuplicates(items, tier);
+    if (isOrdinaryContainer(con, vault)) dedupeOrdinaryDuplicates(items, tier);
     return items.length ? items : [{ id: 'scrap_metal', count: 1 }];
   }
 
