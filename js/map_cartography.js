@@ -94,18 +94,23 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 1. Cached Parchment Topography Sheet (per region & resolution tier)
+  // 1. Cached Parchment Topography Sheet (per actual world object & resolution tier)
   // ---------------------------------------------------------------------------
-  const sheetCache = Object.create(null);
+  // Keyed by the live world object (WeakMap) so sheets never leak across seeds:
+  // each world keeps at most the two fixed tiers (560/1360) and its old canvas
+  // becomes garbage collectable once the world is discarded. The previous
+  // region+extent+tier key let a different seeded raid reuse a preview world's
+  // raw atlasSheet texture.
+  const sheetCache = new WeakMap();
 
   function getParchmentSheet(world, targetW, targetH) {
     if (!world || !world.w || !world.h) return null;
-    const regId = (world.region && world.region.id) || 'isle';
     // Quantize resolution to 2 tiers (preview 560px, full atlas 1360px) so zoom/pan never rebuilds.
     const tierW = targetW > 640 ? 1360 : 560;
     const tierH = Math.max(120, Math.round(tierW * (world.h / world.w)));
-    const key = regId + ':' + world.w + 'x' + world.h + ':' + tierW;
-    if (sheetCache[key]) return sheetCache[key];
+    let byTier = sheetCache.get(world);
+    if (!byTier) { byTier = Object.create(null); sheetCache.set(world, byTier); }
+    if (byTier[tierW]) return byTier[tierW];
 
     const cv = document.createElement('canvas');
     cv.width = tierW;
@@ -114,7 +119,7 @@
     if (!ctx) return null;
 
     paintBaseCartography(ctx, world, 0, 0, tierW, tierH);
-    sheetCache[key] = cv;
+    byTier[tierW] = cv;
     return cv;
   }
 
