@@ -75,6 +75,10 @@
       text: 'Notice to travellers passing Lumber Village: the timber crews have gone west, but the village campfire still burns. Take a moment by the flame before entering the Woods. Barrels and crates are stacked beside the huts, and the old field journal lies near the square.' },
     { id: 'stilt_village', title: 'A Fisherman\'s Note', source: 'Stilt Village', xp: 22,
       text: 'Stilt Village rides the river\'s southern reach, where reeds hold the huts up and fog keeps the fishermen in. The Silverwater lake lies far to the east, but the fishing spots here run full of silver-fin. Leave a note if you pass; the next traveller will thank you.' },
+    // Veilbound: Lost Archivist clue. Optional Haven Crypts floor-two page;
+    // xp 0 — the note is a clue, never a second XP source.
+    { id: 'veil_archivist_page', title: 'Archivist\'s Last Page', source: 'Haven Crypts', xp: 0,
+      text: 'If this page finds you, the Archivist\'s vigil is ended and the crypt ledger is closed. I leave it in the gallery alcove where no ward disturbs it. Two wards keep the vault\'s rhythm and you must read them, not fight them: the Echo Ward swells slow and deep — cross only after its full swell passes; the Pulse Ward snaps quick and bright — move the moment its glow fades, never before. Time your steps to the wards and the sanctum\'s hidden exit will answer the one who listens. — V., last Archivist of the Veil' },
   ];
   const LORE_BY_ID = {};
   for (let li = 0; li < LORE_NOTES.length; li++) LORE_BY_ID[LORE_NOTES[li].id] = LORE_NOTES[li];
@@ -1549,6 +1553,31 @@
         else world.colliders.push(col);
         c._collider = col;
       }
+    }
+    // Veilbound: Lost Archivist clue. Haven Crypts Floor 2 only — one optional
+    // journal, the Archivist's Last Page, tucked into a free west-gallery bay
+    // beside the colonnade (native collider probe: standable, clear of loot
+    // and rhythm traps). Non-solid, no collider, no reward: reading rides the
+    // existing journal path (readJournal -> Save.markLoreRead) and the note's
+    // xp is 0.
+    if (def.id === 'haven_crypts' && floorIdx === 2) {
+      const jd = CONTAINER_TYPES.journal;
+      const jc = {
+        type: 'journal', name: jd.name, icon: jd.icon,
+        x: 350, y: 1065, w: jd.w, h: jd.h, r: jd.r, solid: jd.solid,
+        seed: (Math.floor(rng() * 1e9)) >>> 0,
+        tier: 1, bonus: null, regionId: regionId,
+        zoneId: def.id, zoneName: def.name,
+        extraRolls: 0, state: 'closed', items: null,
+        locked: false, vaultBonus: false, lockedDenyT: 0,
+        searchTime: jd.searchTime, searchT: 0, popT: 0,
+        breakable: false, broken: false, keyCache: false,
+        journal: true, loreId: 'veil_archivist_page',
+        loreNote: LORE_BY_ID['veil_archivist_page'] || null,
+        source: 'Haven Crypts', read: false,
+      };
+      ensureGlint(jc);
+      list.push(jc);
     }
     // Floor-aware portals:
     // - Floor 1 south gate: Exit Gate back to the overworld entrance.
