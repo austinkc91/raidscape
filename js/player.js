@@ -445,12 +445,16 @@
 
     // Campfire rest: standing in the warm circle of a stone-ring campfire
     // slowly restores hitpoints (with a gentle ember/float tick).
+    // Earned diary perks (e.g. Mirebog easy +15% regen) amplify native
+    // campfire HP and mana regen; HP still only rests at a fire, never ambient.
+    const _dpRegen = (RS.Collection && RS.Collection.getDiaryPerks) ? ((RS.Collection.getDiaryPerks().regenMul) || 0) : 0;
+    const _diaryRegenMul = 1 + _dpRegen;
     const cf = (world && world.campfireAt) ? world.campfireAt(this.x, this.y) : null;
     this.atCampfire = !!cf;
     if (cf) {
       if (this.hp < this.maxHp) {
         const before = this.hp;
-        this.hp = Math.min(this.maxHp, this.hp + 2.4 * dt);
+        this.hp = Math.min(this.maxHp, this.hp + 2.4 * _diaryRegenMul * dt);
         this.restHealAcc += this.hp - before;
         this.restFloatT -= dt;
         this.restEmberT -= dt;
@@ -474,8 +478,10 @@
     }
 
     // Mana regenerates steadily from the implement's regen rate and Magic skill.
-    // The Crystal Shrine's attunement buff doubles it while active.
-    const regenRate = ((this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) + ((this.gearStats && this.gearStats.manaRegenBonus) || 0)) * (this.hasBuff('mana') ? 2 : 1);
+    // The Crystal Shrine's attunement buff doubles it while active; earned diary
+    // regen perks amplify the whole rate multiplicatively (native 10, boosted
+    // 11.5, attuned boosted 23).
+    const regenRate = ((this.weapon.def.manaRegen || 0) * (this.magicSkill ? this.magicSkill.regenMul : 1) + ((this.gearStats && this.gearStats.manaRegenBonus) || 0)) * (this.hasBuff('mana') ? 2 : 1) * _diaryRegenMul;
     if (regenRate > 0 && this.mana < this.manaMax) {
       this.mana = Math.min(this.manaMax, this.mana + regenRate * dt);
     }
