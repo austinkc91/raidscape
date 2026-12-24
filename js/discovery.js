@@ -861,6 +861,10 @@
   // instead of overlapping (the icon badge is still drawn), keeping the tiny
   // minimap readable as more places are discovered.
   function placeLabel(ctx, mx, my, iconR, text, color, fontPx, mapRect, occupied, cfg, cur, skipIfOverlap) {
+    // Callers that do not state a threshold (bridge plates, world-life and
+    // gravestone overlays) get the standard place threshold instead of
+    // "never skip", so an unattended overlay can never print over a POI pill.
+    if (skipIfOverlap === undefined) skipIfOverlap = 30;
     ctx.save();
     ctx.font = '700 ' + fontPx + 'px Georgia, serif';
     const textW = ctx.measureText(text).width;
@@ -898,6 +902,7 @@
     const minY = mapRect.y + 2, maxY = mapRect.y + mapRect.h - 2 - h;
     let bestNear = null, bestNearScore = Infinity, bestNearOverlap = Infinity;
     let bestFar = null, bestFarScore = Infinity, bestFarOverlap = Infinity;
+    let bestClean = null, bestCleanScore = Infinity;
     for (let i = 0; i < cands.length; i++) {
       const cnd = cands[i];
       const rect = {
@@ -914,6 +919,7 @@
       } else if (score < bestFarScore) {
         bestFarScore = score; bestFar = rect; bestFarOverlap = overlap;
       }
+      if (overlap <= 8 && score < bestCleanScore) { bestCleanScore = score; bestClean = rect; }
     }
     // Keep labels next to their marker unless every near candidate would be
     // skipped by the overlap threshold; only then fall back to a farther spot.
@@ -932,9 +938,19 @@
       };
       bestOverlap = 0;
     }
+    // A threshold-bearing name that cannot keep its spot must not print on
+    // top of a neighbour: if any candidate is clear (≤ 8 px²), take it instead
+    // of overpainting or vanishing. Current/selected labels keep their HEAD
+    // placement (they are mandatory and never skipped); relocating them would
+    // evict neighbours that had the only clean spot left.
+    if (!cur && typeof skipIfOverlap === 'number' && bestOverlap > 8 && bestClean) {
+      best = bestClean; bestOverlap = 0;
+    }
     ctx.restore();
     // `skipIfOverlap`: true skips labels with even a small overlap; a number
-    // skips labels whose overlap area exceeds that threshold (px²).
+    // skips labels whose overlap area exceeds that threshold (px²). Callers
+    // that omit the argument (e.g. world-map bridge plates) get a default
+    // threshold so crowded layouts can never overpaint them silently.
     if (typeof skipIfOverlap === 'number') {
       if (!cur && bestOverlap > skipIfOverlap) return null;
     } else if (skipIfOverlap && !cur && bestOverlap > 0.5) {
