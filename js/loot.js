@@ -4004,9 +4004,16 @@
       }
     }
     const isSuperunique = !!(enemy.isSuperunique && RS.Bosses && RS.Bosses.enhanceRareLoot && RS.Bosses.enhanceRareLoot(enemy, items));
+    // Canonical authored regional lair bosses (<regionId>-boss lairs with an
+    // authored lair.name) surface their approved identity on the visible
+    // opened-spoils badge, matching the combat HUD displayName; every other
+    // boss (legacy lairs, dungeon bosses, ordinary mobs) keeps its native
+    // base name, so older records and non-regional drops are unchanged.
+    const spoilsName = (boss && enemy.lair && enemy.lair.name && typeof enemy.lair.id === 'string' && /-boss$/.test(enemy.lair.id))
+      ? enemy.displayName() : enemy.def.name;
     if (items.length) {
       const c = {
-        type: 'drop', name: boss ? enemy.def.name + ' Spoils' : (isSuperunique ? enemy.displayName() + "'s Hoard" : 'Remains Pile'), icon: 'pile',
+        type: 'drop', name: boss ? spoilsName + ' Spoils' : (isSuperunique ? enemy.displayName() + "'s Hoard" : 'Remains Pile'), icon: 'pile',
         x: enemy.x, y: enemy.y, w: 30, h: 30, r: 16, solid: false,
         seed: (Math.floor(Math.random() * 1e9)) >>> 0,
         tier: enemy.lootTier || 1,
