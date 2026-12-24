@@ -794,6 +794,7 @@
       content: JSON.parse(JSON.stringify(d)),
       els: els,
       counts: els.map(function (s) { return s.count; }),
+      arr: d.stash,
     };
   }
 
@@ -804,12 +805,52 @@
   function singleTxRestore(snap) {
     const d = RS.Save.data;
     restoreDeepInto(d, snap.content, 'stash');
-    const arr = d.stash;
+    const arr = snap.arr || d.stash;
     arr.length = 0;
     for (let i = 0; i < snap.els.length; i++) {
       snap.els[i].count = snap.counts[i];
       arr.push(snap.els[i]);
     }
+  }
+
+  // Close the transaction this action owns — still open, or one whose commit
+  // write failed (Save keeps its snapshot and queued feedback until the caller
+  // aborts) — so no feedback from a failed action can leak into the next
+  // action's commit, then restore the exact pre-action profile in place with
+  // the original stash array and element identities. txAbort may rebind
+  // Save.data to its internal snapshot; reattaching the captured stash array
+  // before the in-place restore undoes that for the bank.
+  function singleTxFail(snap) {
+    if (RS.Save.txAbort) {
+      try { RS.Save.txAbort(); } catch (e) { /* best-effort close */ }
+    }
+    if (RS.Save.data && snap.arr) RS.Save.data.stash = snap.arr;
+    singleTxRestore(snap);
+  }
+
+  // Mirror the exact Skills.addXp arithmetic so the ACTUAL credited delta can
+  // be verified before the single durable write: Camp actions run with the
+  // raid multiplier at 1 (main.js), only the diary xpMul can scale, the level
+  // 99 cap clamps and 0.1 rounding applies to the stored value. Legitimate
+  // capped-zero and fractional bonuses therefore still match exactly; a
+  // silent no-op, short or over credit does not.
+  function xpGrantExpected(skill, base, amount) {
+    let mult = 1;
+    if (RS.Collection && RS.Collection.getDiaryPerks) {
+      const _dp = RS.Collection.getDiaryPerks();
+      if (_dp && _dp.xpMul) mult *= (1 + _dp.xpMul);
+    }
+    const cap = (RS.Skills && typeof RS.Skills.xpForLevel === 'function')
+      ? RS.Skills.xpForLevel(99) : Infinity;
+    let eff = amount;
+    if (mult !== 1) eff = amount * mult;
+    const stored = Math.round(Math.min(cap, base + eff) * 10) / 10;
+    return Math.round((stored - base) * 10) / 10;
+  }
+
+  function skillXpNow(skill) {
+    const v = (RS.Skills && typeof RS.Skills.xp === 'function') ? RS.Skills.xp(skill) : 0;
+    return (typeof v === 'number' && isFinite(v)) ? v : 0;
   }
 
   function restoreDeepInto(dst, src, skipKey) {
@@ -843,6 +884,11 @@
     if (!RS.Save) return { ok: false, reason: 'No save' };
     const spare = RS.Save.spareCount ? RS.Save.spareCount(id) : RS.Save.stashCount(id);
     if (spare < n) return { ok: false, reason: 'Item is equipped — unequip first' };
+    // An unrelated transaction already owns the profile: refuse without
+    // touching anything rather than nesting inside someone else's snapshot.
+    if (RS.Save.txOpen && RS.Save.txOpen()) {
+      return salvageFail('Busy — try again in a moment');
+    }
     const snap = singleTxSnapshot();
     const gearBefore = RS.Save.stashCount(id);
     const temperBefore = RS.Save.getTemper ? RS.Save.getTemper(id) : 0;
@@ -877,16 +923,25 @@
       RS.Save.validateLoadout(true);
       // One durable write: XP (and any level-up feedback/autosave) is staged
       // inside the open transaction, then committed atomically with the rest.
+      // The ACTUAL credited delta per skill must match the mirrored expected
+      // delta (cap/diary included); a silent no-op, short or over credit
+      // rolls the whole salvage back.
       if (RS.Save.txBegin) RS.Save.txBegin();
       if (RS.Skills) {
         for (const sk in prev.skillXp) {
-          if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+          if (prev.skillXp[sk] > 0) {
+            const xpPrev = skillXpNow(sk);
+            const xpWant = xpGrantExpected(sk, xpPrev, prev.skillXp[sk]);
+            leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+            const xpGot = Math.round((skillXpNow(sk) - xpPrev) * 10) / 10;
+            if (xpGot !== xpWant) throw new Error('salvage-xp');
+          }
         }
       }
       const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
       if (!committed) throw new Error('salvage-storage');
     } catch (err) {
-      singleTxRestore(snap);
+      singleTxFail(snap);
       return salvageFail(err && err.message === 'salvage-storage'
         ? 'Save failed — nothing was lost, try again'
         : 'Salvage failed — nothing was lost');
@@ -1293,6 +1348,11 @@
   function temper(id) {
     const prev = temperPreview(id);
     if (!prev.ok || !RS.Save) return { ok: false, reason: prev.reason || 'Cannot temper' };
+    // An unrelated transaction already owns the profile: refuse without
+    // touching anything rather than nesting inside someone else's snapshot.
+    if (RS.Save.txOpen && RS.Save.txOpen()) {
+      return salvageFail('Busy — try again in a moment');
+    }
     const snap = singleTxSnapshot();
     // removeAnyFromStash debits exact stacks first, then affix variants, so
     // verify with the matching any-count reader.
@@ -1316,12 +1376,22 @@
         if (((RS.Save.data.stats && RS.Save.data.stats.crafted) || 0) !== craftSnap + 1) throw new Error('temper-verify');
       }
       RS.Save.validateLoadout(true);
+      // Stage XP inside the open transaction and verify the ACTUAL credited
+      // delta against the mirrored expected delta (cap/diary included) before
+      // the single commit write; a silent no-op, short or over credit rolls
+      // the whole temper back.
       if (RS.Save.txBegin) RS.Save.txBegin();
-      if (RS.Skills) leveled += RS.Skills.addXp(prev.skill, prev.xp);
+      if (RS.Skills) {
+        const xpPrev = skillXpNow(prev.skill);
+        const xpWant = xpGrantExpected(prev.skill, xpPrev, prev.xp);
+        leveled += RS.Skills.addXp(prev.skill, prev.xp);
+        const xpGot = Math.round((skillXpNow(prev.skill) - xpPrev) * 10) / 10;
+        if (xpGot !== xpWant) throw new Error('temper-xp');
+      }
       const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
       if (!committed) throw new Error('temper-storage');
     } catch (err) {
-      singleTxRestore(snap);
+      singleTxFail(snap);
       return salvageFail(err && err.message === 'temper-storage'
         ? 'Save failed — nothing was lost, try again'
         : 'Temper failed — nothing was lost');
