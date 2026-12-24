@@ -3518,6 +3518,19 @@
     // Locked chests and vault coffers demand an Iron Key: the key is turned
     // and consumed, then the search proceeds as normal.
     if (c.locked) {
+      // Veilbound caravan coffer: an Iron Key must not bypass a live caravan
+      // escort. While any genuine guard of the coffer's raid encounter is
+      // still alive the key is preserved, the coffer stays closed and locked
+      // and no search, callback or loot happens. Only genuine guard deaths
+      // (raid.js clears `locked` there) open the way; afterwards this same
+      // branch is unreachable for that coffer and every ordinary locker keeps
+      // the normal consume-one-key path untouched.
+      if (this._caravanGuardsAlive(c)) {
+        c.lockedDenyT = 1.4;
+        RS.Audio.deny();
+        RS.Render.spawnFloat('GUARDED · DEFEAT THE CARAVAN GUARDS', c.x, c.y - c.h * 0.8, '#ffb066', 13);
+        return;
+      }
       if (!this.hasKey()) {
         c.lockedDenyT = 1.4;
         RS.Audio.deny();
@@ -3572,6 +3585,25 @@
   // Does the pack hold at least one Iron Key?
   LootSystem.prototype.hasKey = function () {
     return this.inv.count(this.inv.items, 'key') > 0;
+  };
+
+  // True only when this container is a caravan coffer whose matching raid
+  // encounter is a caravan with at least one genuinely alive guard. Missing
+  // raid reference, missing encounter, cleared roster or any non-caravan
+  // container returns false so the ordinary key path stays unchanged.
+  LootSystem.prototype._caravanGuardsAlive = function (c) {
+    if (!c || !c.caravanChest || !this.raid) return false;
+    const roster = this.raid.encounters || [];
+    for (let i = 0; i < roster.length; i++) {
+      const enc = roster[i];
+      if (!enc || enc.id !== c.encounterId || enc.kind !== 'caravan') continue;
+      const guards = enc.guards || [];
+      for (let g = 0; g < guards.length; g++) {
+        if (guards[g] && guards[g].alive) return true;
+      }
+      return false;
+    }
+    return false;
   };
 
   // Spend one Iron Key from the pack. Returns false when none is held.
