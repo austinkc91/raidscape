@@ -12,6 +12,12 @@
   const ROOTED_KB_MUL = 0.25;
   const ROOTED_CD = 6;
 
+  // Ember Amulet earned unique burn temper (#24): while the exact boss-unique
+  // amulet is genuinely worn, one truly damaging native periodic burn tick is
+  // absorbed whole per EMBER_TEMPER_CD seconds of player clock. The cooldown
+  // lives on the player, so swapping gear never refunds or resets it.
+  const EMBER_TEMPER_CD = 12;
+
   function Player(x, y, opts) {
     this.x = x;
     this.y = y;
@@ -90,6 +96,9 @@
     // stationary positional tradeoff, never a passive stat stack.
     this.rootedStillT = 0;   // seconds of continuous no-input stillness
     this.rootedCd = 0;       // 6s cooldown so roots cannot chain hit-to-hit
+    // Ember Amulet temper (#24): bounded 12s player-clock recovery, kept on
+    // the hero so unequip/re-equip cannot reset the charge.
+    this._emberTemperCd = 0;
 
     // --- stamina / sprint (Agility skill) ---
     this.maxStamina = agi.maxStamina;
@@ -334,6 +343,18 @@
     return (shield.base || shield.id) === 'treant_heartwood';
   };
 
+  // Ember Amulet burn temper (#24): eligibility is the exact boss-unique
+  // amulet identity (paid socketed variants keep .base) actually worn at the
+  // neck slot with its Defence requirement genuinely earned, so no other gear
+  // and no unearned copy can borrow the temper.
+  Player.prototype._hasEmberTemperGear = function () {
+    const neck = this.gearDefs && this.gearDefs.neck;
+    if (!neck) return false;
+    if ((neck.base || neck.id) !== 'molten_amulet') return false;
+    if (RS.Equipment && RS.Equipment.meetsReq && !RS.Equipment.meetsReq(neck)) return false;
+    return true;
+  };
+
   // Roots only answer a deliberately planted hero: 0.75s of continuous
   // stillness, off cooldown and able to pay the stamina cost. Anything else
   // (moving, brief pauses, empty stamina) keeps true normal knockback.
@@ -507,6 +528,7 @@
     }
     if (this.braceCd > 0) this.braceCd = Math.max(0, this.braceCd - dt);
     if (this.rootedCd > 0) this.rootedCd = Math.max(0, this.rootedCd - dt);
+    if (this._emberTemperCd > 0) this._emberTemperCd = Math.max(0, this._emberTemperCd - dt);
     this.hitDirT = Math.max(0, this.hitDirT - dt);
     this.updateWeaponTimers(dt);
     if (!this.alive) {
@@ -650,10 +672,24 @@
       if (this._burnTick <= 0 && this.alive) {
         this._burnTick = 0.75;
         const bDmg = Math.max(1, Math.round(this.maxHp * 0.025));
-        this.hp = Math.max(1, this.hp - bDmg);
-        if (RS.Render) {
-          RS.Render.spawnSparks(this.x, this.y - 10, 4, '#ff6e3a');
-          RS.Render.spawnFloat('-' + bDmg, this.x, this.y - 34, '#ff6e3a', 11);
+        // Ember Amulet temper (#24): only a genuinely positive native tick can
+        // be absorbed, once per EMBER_TEMPER_CD player-seconds, never more than
+        // one tick per burn, never on direct strikes or death novas (they do
+        // not flow through here), never at the HP floor (no positive damage,
+        // so nothing is consumed and no cue shows) and never a health restore.
+        const real = Math.min(bDmg, Math.max(0, this.hp - 1));
+        if (real > 0 && this._emberTemperCd <= 0 && this._hasEmberTemperGear()) {
+          this._emberTemperCd = EMBER_TEMPER_CD;
+          if (RS.Render) {
+            RS.Render.spawnSparks(this.x, this.y - 10, 6, '#ffb347');
+            RS.Render.spawnFloat('EMBER TEMPER', this.x, this.y - 34, '#ffb347', 11);
+          }
+        } else {
+          this.hp = Math.max(1, this.hp - bDmg);
+          if (RS.Render) {
+            RS.Render.spawnSparks(this.x, this.y - 10, 4, '#ff6e3a');
+            RS.Render.spawnFloat('-' + bDmg, this.x, this.y - 34, '#ff6e3a', 11);
+          }
         }
       }
     }
