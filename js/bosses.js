@@ -430,6 +430,27 @@
     },
   ];
 
+  // Named Superunique signature ingredient hunts: each real generated named
+  // actor targets exactly one EXISTING bonus material/consumable slot from the
+  // five-item catalog below — themed, not extra loot, no new items, no save
+  // mutation. Unknown/non-roster actors keep the old random bonus pick.
+  const SIGNATURE_LOOT = {
+    bramblemaw: 'super_restore', morvud: 'super_restore', widow: 'super_restore',
+    skulker: 'super_restore', kragiron: 'runite_bar', sentinel: 'runite_bar',
+    grimfang: 'soul_gem', sylva: 'soul_gem', vexis: 'soul_gem', revenant: 'soul_gem',
+    vaelis: 'rare_core', malrik: 'rare_core', korvath: 'cooked_shark',
+  };
+
+  // The signature item only counts when the actor is a real generated
+  // superunique AND its themed material still exists in the live catalog;
+  // otherwise callers must fall back to the original valid pool (no false
+  // hints, no minted unknown ids).
+  function signatureLootId(enemy) {
+    if (!enemy || !enemy.isSuperunique || !enemy.superunique) return null;
+    const id = SIGNATURE_LOOT[enemy.superunique.id];
+    return (id && RS.ITEMS && RS.ITEMS[id]) ? id : null;
+  }
+
   // =========================================================================
   // 3. Module State
   // =========================================================================
@@ -1162,7 +1183,12 @@
       if (!r.announced && dist < 920) {
         r.announced = true;
         e._rareDiscovered = true;
-        showWhisper('★ ' + r.def.whisper, r.def.color, 5.6);
+        // Truthful hunt hint only when this actual generated spawn really
+        // targets its signature material (catalog row present, live drop).
+        const sigId = signatureLootId(e);
+        const sigName = sigId ? RS.ITEMS[sigId].name : '';
+        const sigHint = sigId ? ' Its hoard gleams with ' + (/^[aeiou]/i.test(sigName) ? 'an ' : 'a ') + sigName + '.' : '';
+        showWhisper('★ ' + r.def.whisper + sigHint, r.def.color, 5.6);
         if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
       }
 
@@ -1227,7 +1253,12 @@
       return !!allItems[id];
     });
     if (bonusIds.length) {
-      const bId = bonusIds[Math.floor(Math.random() * bonusIds.length)];
+      // Keep the exact original RNG budget/draw order: this single draw is
+      // always taken. A real named actor's signature themed item simply takes
+      // over the slot's identity; everyone else still picks from the pool.
+      const bRoll = Math.random();
+      const sigId = signatureLootId(enemy);
+      const bId = sigId || bonusIds[Math.floor(bRoll * bonusIds.length)];
       items.push({ id: bId, count: 1 });
     }
 
