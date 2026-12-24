@@ -781,6 +781,73 @@
 
   // ------------------------------------------------------- mid-raid world events
   const curseWorlds = new WeakMap();
+
+  // Roadmap #13 — Rainveil route window. The curse itself never changes its
+  // budget, but when REAL seeded rain falls over the Verdant the spreading
+  // curse gains a genuine route choice pinned to the region's own roads: a
+  // RISK waypoint inside the full hazard (empowered foes, the existing curse
+  // loot bonus) and a SAFE DETOUR waypoint on a road completely outside the
+  // spreading radius. Waypoints are sampled from world.paths and validated
+  // against real terrain blocking — deterministic, storage-free, and never
+  // produced by duplicated weather or timer resets.
+  function forEachPathSample(world, cb) {
+    if (!world || !Array.isArray(world.paths)) return;
+    const STEP = 45;
+    for (const pts of world.paths) {
+      if (!Array.isArray(pts) || pts.length < 2) continue;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!p || p.length < 2) continue;
+        cb(p[0], p[1]);
+        if (i + 1 < pts.length) {
+          const q = pts[i + 1];
+          const dx = q[0] - p[0], dy = q[1] - p[1];
+          const n = Math.max(1, Math.floor(Math.hypot(dx, dy) / STEP));
+          for (let k = 1; k < n; k++) cb(p[0] + dx * k / n, p[1] + dy * k / n);
+        }
+      }
+    }
+  }
+
+  // Nearest genuinely walkable road point — the Rainveil curse manifests along
+  // the roads, never invented inside blocked terrain.
+  function nearestOpenPathPoint(world, x, y) {
+    if (!world || typeof world.isBlocked !== 'function') return null;
+    let best = null, bd = Infinity;
+    forEachPathSample(world, function (qx, qy) {
+      if (world.isBlocked(qx, qy, 22)) return;
+      const d = (qx - x) * (qx - x) + (qy - y) * (qy - y);
+      if (d < bd) { bd = d; best = { x: qx, y: qy }; }
+    });
+    return best;
+  }
+
+  function buildRainveilRoute(world, cx, cy, maxRadius) {
+    if (!world || !world.continentProfile || !Array.isArray(world.paths) ||
+        typeof world.isBlocked !== 'function') return null;
+    let risk = null, riskD = Infinity, safe = null, safeD = Infinity;
+    forEachPathSample(world, function (qx, qy) {
+      if (world.isBlocked(qx, qy, 22)) return;
+      const d = Math.hypot(qx - cx, qy - cy);
+      if (d <= maxRadius) {
+        if (d < riskD) { riskD = d; risk = { x: qx, y: qy }; }
+      } else if (d > maxRadius + 80) {
+        if (d < safeD) { safeD = d; safe = { x: qx, y: qy }; }
+      }
+    });
+    if (!risk || !safe) return null;
+    // Anchor the detour to a real authored place so the map can name it.
+    const places = Array.isArray(world.continentProfile.places) ? world.continentProfile.places : [];
+    let place = null, placeD = Infinity;
+    for (const pl of places) {
+      if (!pl || pl.x == null || pl.y == null) continue;
+      const d = Math.hypot(pl.x - safe.x, pl.y - safe.y);
+      if (d < placeD) { placeD = d; place = pl; }
+    }
+    if (!place && places.length) place = places[0];
+    return { placeId: place ? place.id : null, risk: risk, safe: safe };
+  }
+
   function triggerWorldEvent() {
     if (!state.world || state.world.isDungeon || !state.player) return;
     const types = ['meteor', 'world_boss', 'cursed_zone'].filter(function (t) { return t !== state.lastEventType; });
@@ -1000,9 +1067,25 @@
       duration: 85,
       color: '#c278ff',
     };
+    // Roadmap #13: only REAL seeded rain over the Verdant opens the Rainveil
+    // route window; every other weather keeps the unchanged ordinary curse.
+    // The blight manifests along the region's own roads (deterministic, no rng
+    // drawn) so both waypoints are real walkable route choices.
+    if (state.weather === 'rain' && state.world && state.world.region && state.world.region.id === 'verdant') {
+      const anchor = nearestOpenPathPoint(state.world, state.activeEvent.x, state.activeEvent.y);
+      const route = anchor ? buildRainveilRoute(state.world, anchor.x, anchor.y, state.activeEvent.maxRadius) : null;
+      if (route) {
+        state.activeEvent.x = anchor.x;
+        state.activeEvent.y = anchor.y;
+        state.activeEvent.variant = 'rainveil';
+        state.activeEvent.route = route;
+      }
+    }
     curseWorlds.set(state.activeEvent, state.world);
     if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
-    showBanner('CURSED MIASMA SPREADING!', 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
+    showBanner('CURSED MIASMA SPREADING!', state.activeEvent.variant === 'rainveil'
+      ? 'Rainveil window: the miasma core pays its usual tribute — or read the map and take the safe detour road!'
+      : 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
   }
 
   // ------------------------------------------------------- lifecycle
@@ -2108,12 +2191,29 @@
         c.fillStyle = ev.color;
         c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
         c.lineWidth = 3;
-        const tag = ev.type === 'meteor' ? '★ ' + ev.title : (ev.type === 'world_boss' ? '☠ ' + ev.title : (ev.type === 'veil_lanterns' ? '🏮 ' + ev.title : '☣ ' + ev.title));
+        const tag = ev.type === 'meteor' ? '★ ' + ev.title : (ev.type === 'world_boss' ? '☠ ' + ev.title : (ev.type === 'veil_lanterns' ? '🏮 ' + ev.title : (ev.variant === 'rainveil' ? '☣ Rainveil Curse' : '☣ ' + ev.title)));
         if (opts && opts.placeLabel && opts.occupied && opts.mapRect) {
           opts.placeLabel(c, ex, ey, 10, tag, ev.color, 10.5, opts.mapRect, opts.occupied, { labelGap: 4.5, labelPadX: 5, labelPadY: 2.4, pillR: 3, pillBg: 'rgba(18,12,6,0.84)', pillStroke: 'rgba(143,123,85,0.55)', pillLine: 1 }, false, 40);
         } else {
           c.strokeText(tag, ex, ey - 14);
           c.fillText(tag, ex, ey - 14);
+        }
+        // Roadmap #13: name BOTH real route choices of a Rainveil window —
+        // the risk core inside the hazard and the safe detour road beyond it.
+        if (ev.variant === 'rainveil' && ev.route && ev.route.risk && ev.route.safe &&
+            curseWorlds.get(ev) === state.world) {
+          const rwx = x0 + ev.route.risk.x * s, rwy = y0 + ev.route.risk.y * s;
+          const swx = x0 + ev.route.safe.x * s, swy = y0 + ev.route.safe.y * s;
+          c.font = '700 10px Georgia, serif';
+          c.textAlign = 'center';
+          c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
+          c.lineWidth = 3;
+          c.fillStyle = '#ffb3c6';
+          c.strokeText('☠ RISK', rwx, rwy - 12);
+          c.fillText('☠ RISK', rwx, rwy - 12);
+          c.fillStyle = '#9dffc4';
+          c.strokeText('SAFE DETOUR', swx, swy - 12);
+          c.fillText('SAFE DETOUR', swx, swy - 12);
         }
       }
     }
