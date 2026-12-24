@@ -295,7 +295,89 @@
     return entry.region;
   }
   function registerPilot() { return registerProfile(pilotId,{activate:true}); }
-  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource};
+  // ---------- optional physical watercourse runtime contract ----------
+  // Dormant unless a continentProfile explicitly opts in with
+  // watercourseRuntimeEnabled === true plus a watercourses array. Every
+  // course is validated atomically: one malformed, parallel, undersized,
+  // off-center, out-of-bounds or duplicated course rejects the whole layout
+  // so a half-valid network can never add invisible barriers. Input
+  // descriptors are never mutated; normalized output is fully detached.
+  const WC_MIN_WIDTH = 24, WC_MAX_WIDTH = 600, WC_MAX_POINTS = 64;
+  const WC_ANGLE_EPS = 0.05, WC_CENTER_PAD = 20;
+  function wcFinite(v) { return typeof v === 'number' && Number.isFinite(v); }
+  function wcNearestOnCourse(points, x, y) {
+    let best = Infinity, fx = 0, fy = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1], [bx, by] = points[i];
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const qx = ax + t * dx, qy = ay + t * dy;
+      const d = Math.hypot(x - qx, y - qy);
+      if (d < best) {
+        best = d;
+        const inv = 1 / (Math.sqrt(l2) || 1);
+        fx = dx * inv; fy = dy * inv;
+      }
+    }
+    return { dist: best, fx, fy };
+  }
+  function normalizeWatercourse(c, bw, bh, R) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+    if (typeof c.id !== 'string' || !c.id) return null;
+    if (!Array.isArray(c.points) || c.points.length < 2 || c.points.length > WC_MAX_POINTS) return null;
+    const points = [];
+    for (const p of c.points) {
+      if (!Array.isArray(p) || p.length < 2 || !wcFinite(p[0]) || !wcFinite(p[1])) return null;
+      if (p[0] < 0 || p[0] > bw || p[1] < 0 || p[1] > bh) return null;
+      points.push([p[0], p[1]]);
+    }
+    for (let i = 1; i < points.length; i++) {
+      if (points[i][0] === points[i - 1][0] && points[i][1] === points[i - 1][1]) return null;
+    }
+    if (!wcFinite(c.width) || c.width < WC_MIN_WIDTH || c.width > WC_MAX_WIDTH) return null;
+    if (!Array.isArray(c.bridges) || !c.bridges.length) return null;
+    const bridges = [];
+    for (const b of c.bridges) {
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+      if (typeof b.id !== 'string' || !b.id) return null;
+      if (!wcFinite(b.x) || !wcFinite(b.y) || !wcFinite(b.length) || !wcFinite(b.width) || !wcFinite(b.angle)) return null;
+      if (b.x < 0 || b.x > bw || b.y < 0 || b.y > bh) return null;
+      // Deck must carry an actor across the channel with landing room on
+      // both banks, and be wide enough for a real body plus margin.
+      if (b.length < c.width + 4 * R || b.width < 2 * R + 20) return null;
+      // A lawful crossing runs across the local flow, never along it.
+      const near = wcNearestOnCourse(points, b.x, b.y);
+      if (near.dist > c.width / 2 + WC_CENTER_PAD) return null;
+      const axisDotFlow = Math.abs(Math.cos(b.angle) * near.fx + Math.sin(b.angle) * near.fy);
+      if (axisDotFlow > WC_ANGLE_EPS) return null;
+      bridges.push({ id: b.id, x: b.x, y: b.y, length: b.length, width: b.width, angle: b.angle });
+    }
+    return {
+      id: c.id,
+      name: typeof c.name === 'string' ? c.name : '',
+      width: c.width,
+      points,
+      bridges,
+    };
+  }
+  function watercourseLayout(continentProfile, bounds) {
+    if (!continentProfile || continentProfile.watercourseRuntimeEnabled !== true) return [];
+    const raw = Array.isArray(continentProfile.watercourses) ? continentProfile.watercourses : [];
+    if (!raw.length) return [];
+    const bw = bounds && wcFinite(bounds.w) && bounds.w > 0 ? bounds.w : Infinity;
+    const bh = bounds && wcFinite(bounds.h) && bounds.h > 0 ? bounds.h : Infinity;
+    const R = (RS.CFG && RS.CFG.player && RS.CFG.player.radius) || 0;
+    const out = [], seen = new Set();
+    for (const c of raw) {
+      const n = normalizeWatercourse(c, bw, bh, R);
+      if (!n || seen.has(n.id)) return [];
+      seen.add(n.id);
+      out.push(n);
+    }
+    return out;
+  }
+  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,watercourseLayout,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource};
   // All expansion templates have native constructor/combat/dungeon and
   // extraction persistence acceptance. Unique named boss mechanics and
   // campaign raids remain separate, unimplemented design content.

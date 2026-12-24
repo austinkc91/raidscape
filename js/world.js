@@ -771,6 +771,15 @@
     this.tile = TILE;
     this.gridCols = Math.ceil(this.w / GRID_CELL);
     this.gridRows = Math.ceil(this.h / GRID_CELL);
+    // Optional physical watercourse runtime: dormant unless the continent
+    // profile explicitly opts in. Validated layout only, fully detached from
+    // caller descriptors; malformed opt-ins yield no channels and no barriers.
+    this.continentWatercourses = [];
+    if (this.continentProfile && this.continentProfile.watercourseRuntimeEnabled &&
+        RS.ContinentRuntime && typeof RS.ContinentRuntime.watercourseLayout === 'function') {
+      this.continentWatercourses =
+        RS.ContinentRuntime.watercourseLayout(this.continentProfile, { w: this.w, h: this.h }) || [];
+    }
     this.tiles = new Uint8Array(this.cols * this.rows);
     this.props = [];
     this.colliders = [];
@@ -1267,6 +1276,30 @@
     // Creek channels block movement; wooden footbridge decks are the crossings.
     if (!this.continentProfile && creekNear(x, y, r)) {
       if (!onFootbridge(x, y, r) && !(RS.WorldWaterways && RS.WorldWaterways.onJetty && RS.WorldWaterways.onJetty(x, y, r))) return true;
+    }
+    // Optional validated continent watercourses: the real channel blocks any
+    // actor body overlapping the water; only that course's real bridge deck
+    // (body fully supported by the deck) is a lawful crossing.
+    if (this.continentWatercourses && this.continentWatercourses.length) {
+      for (let ci = 0; ci < this.continentWatercourses.length; ci++) {
+        const wc = this.continentWatercourses[ci];
+        const reach = wc.width / 2 + r;
+        let inWater = false;
+        for (let i = 1; i < wc.points.length; i++) {
+          const d2 = segDist2(x, y, wc.points[i - 1][0], wc.points[i - 1][1], wc.points[i][0], wc.points[i][1]);
+          if (d2 < reach * reach) { inWater = true; break; }
+        }
+        if (!inWater) continue;
+        let onDeck = false;
+        for (let bi = 0; bi < wc.bridges.length; bi++) {
+          const b = wc.bridges[bi];
+          const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
+          const ox = x - b.x, oy = y - b.y;
+          const u = ox * ca + oy * sa, v = -ox * sa + oy * ca;
+          if (Math.abs(u) + r <= b.length / 2 && Math.abs(v) + r <= b.width / 2) { onDeck = true; break; }
+        }
+        if (!onDeck) return true;
+      }
     }
     const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
     const gx1 = Math.min(this.gridCols - 1, Math.floor((x + r) / GRID_CELL));
