@@ -202,51 +202,37 @@
     const hpMul = 1 + ((_dp && _dp.maxHpMul) || 0);
     const manaMul = 1 + ((_dp && _dp.maxManaMul) || 0);
     const wantHp = Math.round((CFG.combat.playerMaxHp + (gs.bonusHp || 0) + hpSkill) * hpMul);
+    // A gear loss can hide earned growth even when the final cap falls or stays flat.
     // 28a: counterfactual cap with the PREVIOUS gear share but current non-gear
     // factors, rounded identically. When only gear changed, cfHp === maxHp so
     // the grant below is exactly 0 (no free refill, rounding-proof); when only
     // non-gear factors grew, cfHp === wantHp so growth is granted in full.
     const cfHp = Math.round((CFG.combat.playerMaxHp + lastG.hp + (this._msPerkHp || 0) + hpSkill) * hpMul);
-    if (wantHp > this.maxHp) {
-      if (adjust) {
-        const grant = Math.max(0, cfHp - this.maxHp);
-        this.hp = Math.min(wantHp, this.hp + grant);
-      }
-      this.maxHp = wantHp;
-    } else if (wantHp < this.maxHp) {
-      this.maxHp = wantHp;
-      this.hp = Math.min(this.hp, this.maxHp);
+    const hpGrant = adjust ? Math.max(0, cfHp - this.maxHp) : 0;
+    if (hpGrant > 0 || wantHp < this.maxHp) {
+      this.hp = Math.min(wantHp, this.hp + hpGrant);
     }
+    this.maxHp = wantHp;
     this.armorHp = gs.bonusHp || 0;
     this.magicSkill = RS.Skills ? RS.Skills.magicStats() : this.magicSkill;
     const wdef = this.weapon.def || this.weaponDef;
     const wantMana = Math.round(((wdef.manaPool || 0) + this.magicSkill.manaBonus + (gs.manaBonus || 0)) * manaMul);
     // 28a: same rounded-counterfactual rule as HP (see cfHp).
     const cfMana = Math.round((lastG.mana + this.magicSkill.manaBonus) * manaMul);
-    if (wantMana > this.manaMax) {
-      if (adjust) {
-        const grant = Math.max(0, cfMana - this.manaMax);
-        this.mana = Math.min(wantMana, this.mana + grant);
-      }
-      this.manaMax = wantMana;
-    } else if (wantMana < this.manaMax) {
-      this.manaMax = wantMana;
-      this.mana = Math.min(this.mana, this.manaMax);
+    const manaGrant = adjust ? Math.max(0, cfMana - this.manaMax) : 0;
+    if (manaGrant > 0 || wantMana < this.manaMax) {
+      this.mana = Math.min(wantMana, this.mana + manaGrant);
     }
+    this.manaMax = wantMana;
     const defLv = RS.Skills ? RS.Skills.level('defence') : 1;
     const wantPrayer = 100 + Math.floor(defLv * 0.25) + (gs.prayerBonus || 0);
     // 28a: same rounded-counterfactual rule as HP (see cfHp).
     const cfPrayer = 100 + Math.floor(defLv * 0.25) + lastG.prayer;
-    if (wantPrayer > this.maxPrayer) {
-      if (adjust) {
-        const grant = Math.max(0, cfPrayer - this.maxPrayer);
-        this.prayer = Math.min(wantPrayer, this.prayer + grant);
-      }
-      this.maxPrayer = wantPrayer;
-    } else if (wantPrayer < this.maxPrayer) {
-      this.maxPrayer = wantPrayer;
-      this.prayer = Math.min(this.prayer, this.maxPrayer);
+    const prayerGrant = adjust ? Math.max(0, cfPrayer - this.maxPrayer) : 0;
+    if (prayerGrant > 0 || wantPrayer < this.maxPrayer) {
+      this.prayer = Math.min(wantPrayer, this.prayer + prayerGrant);
     }
+    this.maxPrayer = wantPrayer;
     this.armorMana = gs.manaBonus || 0;
     this._lastGearVitals = gNow;
   };
