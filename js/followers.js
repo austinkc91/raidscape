@@ -1047,6 +1047,24 @@
       }
     }
 
+    // Volley cover gate: Imp Cinder Volley and Ranger Volley Shot are
+    // expensive paid casts (cooldown + fan/pierce projectiles). A real
+    // solid wall between the follower and the target must stop them
+    // BEFORE any cast flash, cooldown or projectile is spent, so they
+    // never flash or damage through cover. A blocked volley fails cleanly
+    // and the follower keeps its normal collision-aware chase; clear lines
+    // cast exactly as before. Only these two named abilities are guarded.
+    if (ab.id === 'cinder_volley' || ab.id === 'volley_shot') {
+      if (!target || !target.alive) return false;
+      const w = lastCtx && lastCtx.world;
+      if (w && w.isBlocked && w.segBlocked) {
+        const clear = !w.isBlocked(active.x, active.y, active.r) &&
+          !w.isBlocked(target.x, target.y, target.r || 14) &&
+          !w.segBlocked(active.x, active.y, target.x, target.y);
+        if (!clear) return false;
+      }
+    }
+
     active.abilityFlashT = 0.55;
     active.attackAnimT = 0.35;
 
