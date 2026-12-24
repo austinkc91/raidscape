@@ -137,6 +137,8 @@
     this.armorMana = this.gearStats.manaBonus || 0;
     if (this.gearDefs.weapon) this.weaponDef = this.gearDefs.weapon;
     if (this.weapon && this.weapon.def !== this.weaponDef) this.weapon.def = this.weaponDef;
+    // Losing warrior gear cancels the brace even if re-equipped before the next hit.
+    if (this.braceWindowT > 0 && !this._hasBraceGear()) this.braceWindowT = 0;
   };
 
   // Swap worn gear mid-raid (equip / unequip from the pack). Recomputes the
@@ -280,18 +282,19 @@
     if (!this.prayerOn && this.prayer <= 0) return false;
     this.prayerOn = !this.prayerOn;
     // Only a fresh toggle opens the brace window; toggling off closes it.
-    this.braceWindowT = this.prayerOn ? 0.65 : 0;
+    this.braceWindowT = this.prayerOn && this._hasBraceGear() ? 0.65 : 0;
     return true;
   };
 
-  // True when an incoming hit can be braced: real shield equipped, melee
-  // weapon, prayer freshly toggled on within 0.65s, frontal (±60° of the
-  // hero's facing), cooldown clear and at least 6 prayer to spend.
+  Player.prototype._hasBraceGear = function () {
+    // weaponDef can retain the previous weapon when the slot is empty.
+    if (!this.shieldDef || !this.gearDefs.weapon) return false;
+    const weapon = (this.weapon && this.weapon.def) || this.weaponDef;
+    return weapon.kind === 'melee';
+  };
+
   Player.prototype._timedBraceReady = function (fromAngle) {
-    if (!this.shieldDef) return false;
-    const wk = (this.weapon && this.weapon.def && this.weapon.def.kind) ||
-      (this.weaponDef && this.weaponDef.kind);
-    if (wk !== 'melee') return false;
+    if (!this._hasBraceGear()) return false;
     if (!this.prayerOn || !(this.braceWindowT > 0) || this.braceCd > 0) return false;
     if (this.prayer < 6) return false;
     // fromAngle points from the attacker toward the hero, so a frontal
