@@ -581,6 +581,16 @@
     p.knockVx = 0;
     p.knockVy = 0;
 
+    // Travel distance conservation: a fast-travel jump must not count as
+    // walked distance. Re-anchor the Raid position baseline at the legal
+    // landing spot, before the next Raid.update, so the raid distance total
+    // (and the main.js endurance/agility distance meter fed from it) sees no
+    // teleport segment, while ordinary walking still credits real distance.
+    if (state.raid) {
+      state.raid._px = p.x;
+      state.raid._py = p.y;
+    }
+
     let cd = 28;
     let col = '#80f5b8';
     let msg = 'ARRIVED: ' + ch.dest.short.toUpperCase();
