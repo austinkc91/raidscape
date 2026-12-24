@@ -32,6 +32,9 @@
 .rs-ca-region-btn{flex:0 0 auto;padding:6px 9px!important;max-width:180px;min-height:28px;font-size:10px!important;line-height:1.1!important;color:#d9dbc6!important;background:#28383b!important;border:1px solid #5e736c!important;border-radius:5px!important;white-space:nowrap;cursor:pointer}
 .rs-ca-region-btn[aria-pressed="true"]{border-color:#e2c489!important;color:#ffe0a2!important;background:#423b2b!important}
 .rs-ca-foot{font-size:10px;line-height:1.25;color:#aebcb2;margin:0}
+.rs-ca-route{font-size:11px;line-height:1.3;margin:0;padding-left:7px;border-left:3px solid #7dae88;color:#d5e6d3;overflow-wrap:anywhere}
+.rs-ca-route[data-state="blocked"]{border-left-color:#c9924e;color:#f0dcae}
+.rs-ca-route[hidden]{display:none}
 .rs-ca-pilgrim{display:flex;align-items:center;gap:8px;flex:none;min-width:0;padding:5px 9px;border:1px solid #7a6a45;border-radius:6px;background:linear-gradient(#263632,#1c2a2c);font-size:11px;line-height:1.2}
 .rs-ca-pilgrim[hidden]{display:none!important}
 .rs-ca-pilgrim-title{font-weight:800;color:var(--ca-gold);text-transform:uppercase;letter-spacing:.06em;font-size:10px;white-space:nowrap}
@@ -44,7 +47,7 @@
  .rs-ca{gap:4px}.rs-ca-title{font-size:15px}.rs-ca-view{gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(190px,1fr)}
  .rs-ca-map{width:min(100%,calc((100vh - 90px) * 1.5))}
  .rs-ca-panel{padding:7px;gap:5px}.rs-ca-region-name{font-size:16px}.rs-ca-desc{font-size:10px}.rs-ca-detail{font-size:10px;gap:2px 4px;grid-template-columns:56px 1fr}
- .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
+ .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-route{font-size:10px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
  .rs-ca-pilgrim{padding:3px 8px;gap:6px}.rs-ca-pilgrim-title,.rs-ca-pilgrim-progress{font-size:9px}.rs-ca-pilgrim-next{font-size:10px}.rs-ca-pilgrim-dot{width:6px;height:6px}
  .rs-ca-entry{padding:8px 5px!important;min-height:36px}
 }
@@ -158,6 +161,30 @@
     // from image pixels; button coordinates use the same atlas bounds.
     const [W,H]=D.manifest.worldBounds;
     let selected=D.getRegion(options.selectedId)?options.selectedId:'haven',detailMode=false,chosenPlace=null;
+    // Whispered wayfinder route row: read-only planning hint from this atlas's
+    // starting region (local-map current region, or Haven for the home picker)
+    // to the selected region. Never unlocks, moves or mutates anything.
+    const startId=selected;
+    const routeRow=node('p','rs-ca-route');routeRow.hidden=true;routeRow.setAttribute('aria-label','Whispered wayfinder route');
+    function routeRender(){
+      const G=RS.ContinentTravelGraph;
+      if(!G||typeof G.routePlan!=='function'){routeRow.hidden=true;return;}
+      routeRow.hidden=false;
+      const here=D.getRegion(selected);
+      if(selected===startId){routeRow.textContent='No travel needed — '+here.name+' is this map\u2019s starting region.';routeRow.dataset.state='here';return;}
+      const plan=G.routePlan(startId,selected);
+      if(plan.ok&&plan.steps.length){
+        const first=plan.steps[0];
+        const link=G.travelLinks(startId).find(l=>l.routeId===first.routeId&&l.destination===first.destination);
+        const name=link?link.name:(first.kind==='ferry'?'Ferry':'Trail');
+        const more=plan.steps.length-1;
+        routeRow.textContent='Route: '+name+(more>0?' \u00b7 then '+more+' more step'+(more>1?'s':''):' \u00b7 direct');
+        routeRow.dataset.state='route';
+      }else if(plan.blocked){
+        routeRow.textContent='Blocked \u2014 '+plan.blocked.reason;
+        routeRow.dataset.state='blocked';
+      }else{routeRow.textContent='';routeRow.dataset.state='';}
+    }
     function drawMap(){
       [...map.querySelectorAll('.rs-ca-place-pin')].forEach(b=>b.remove());
       for(const b of markers.values())b.hidden=detailMode;
@@ -177,6 +204,7 @@
       const r=D.getRegion(id);if(!r)return false;
       if(!keepDetail){detailMode=false;chosenPlace=null;}
       selected=r.id;
+      routeRender();
       const check=readiness(r,options);
       for(const [key,b] of markers){b.setAttribute('aria-pressed',String(key===selected));b.dataset.ready=String(readiness(D.getRegion(key),options).ready)}
       for(const [key,b] of tabs)b.setAttribute('aria-pressed',String(key===selected));
@@ -205,9 +233,9 @@
       if(detailMode){
         const places=node('div','rs-ca-places');
         r.places.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
-        panel.replaceChildren(title,badge,count,places,entry);
+        panel.replaceChildren(title,badge,count,routeRow,places,entry);
         if(chosenPlace){const active=places.querySelector('[aria-pressed="true"]');active?.scrollIntoView({block:'nearest'});}
-      }else panel.replaceChildren(title,badge,description,info,entry,count);
+      }else panel.replaceChildren(title,badge,description,info,routeRow,entry,count);
       drawMap();
       if(focusKind==='pin')map.querySelector('.rs-ca-place-pin[aria-pressed="true"]')?.focus({preventScroll:true});
       if(focusKind==='row')panel.querySelector('.rs-ca-place-row[aria-pressed="true"]')?.focus({preventScroll:true});

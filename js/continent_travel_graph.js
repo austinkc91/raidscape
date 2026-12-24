@@ -87,23 +87,40 @@
    if(f===t)return {ok:true,steps:[],blocked:null}; // same region (incl. Haven alias): nothing to do
    const prog=P();
    const gate=id=>{const c=prog?prog.entryCheck(id):null;return c&&c.ok?c:{ok:false,code:(c&&c.code)||'unavailable',reason:(c&&c.reason)||'Travel unavailable.'};};
-   const prev=new Map([[f,null]]);
-   const q=[f];
-   let blocked=null;
-   for(let i=0;i<q.length&&!prev.has(t);i++){
-     const at=q[i];
-     for(const l of travelLinks(at)){
-       if(prev.has(l.destination))continue;
-       const c=gate(l.destination);
-       if(!c.ok){if(!blocked)blocked={regionId:l.destination,code:c.code,reason:c.reason};continue;}
-       prev.set(l.destination,{source:l.source,destination:l.destination,routeId:l.routeId,kind:l.kind});
-       q.push(l.destination);
+   // BFS over links; with legal=true only eligible destinations extend the path.
+   const bfs=legal=>{
+     const prev=new Map([[f,null]]);
+     const q=[f];
+     for(let i=0;i<q.length&&!prev.has(t);i++){
+       const at=q[i];
+       for(const l of travelLinks(at)){
+         if(prev.has(l.destination))continue;
+         if(legal&&!gate(l.destination).ok)continue;
+         prev.set(l.destination,{source:l.source,destination:l.destination,routeId:l.routeId,kind:l.kind});
+         q.push(l.destination);
+       }
      }
+     return prev;
+   };
+   const legal=bfs(true);
+   if(legal.has(t)){
+     const steps=[];
+     for(let cur=t;;){const s=legal.get(cur);if(!s)break;steps.unshift(s);cur=s.source;}
+     return {ok:true,steps,blocked:null};
    }
-   if(!prev.has(t))return {ok:false,steps:[],blocked:blocked||{regionId:t,code:'unreachable',reason:'No legal route to this region.'}};
-   const steps=[];
-   for(let cur=t;;){const s=prev.get(cur);if(!s)break;steps.unshift(s);cur=s.source;}
-   return {ok:true,steps,blocked:null};
+   // No legal route. The blocked frontier must be the FIRST inaccessible region
+   // on the candidate shortest target-directed path (never an off-route neighbor):
+   // walk the locks-ignored shortest path from the source and stop at its first
+   // real gate failure, reporting the exact native reason and no fake steps.
+   const any=bfs(false);
+   if(!any.has(t))return {ok:false,steps:[],blocked:{regionId:t,code:'unreachable',reason:'No legal route to this region.'}};
+   const path=[];
+   for(let cur=t;cur!==f;){const s=any.get(cur);if(!s||!s.destination)break;path.unshift(s.destination);cur=s.source;}
+   for(const id of path){
+     const c=gate(id);
+     if(!c.ok)return {ok:false,steps:[],blocked:{regionId:id,code:c.code,reason:c.reason}};
+   }
+   return {ok:false,steps:[],blocked:{regionId:t,code:'unreachable',reason:'No legal route to this region.'}};
  }
  RS.ContinentTravelGraph=Object.freeze({travelLinks,travelCheck,approaches,routePlan});
 })();
