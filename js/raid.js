@@ -738,7 +738,8 @@
             items.unshift({ id: 'coins', count: coins });
             lootSys._spawnDrop(enemy.x, enemy.y, items, 3, enc.name + "'s Bounty");
           }
-          this._onEncounterComplete(enc, player);
+          // The world bounty drops for everyone. Only player-side participation earns the objective.
+          if (!enemy._unassistedNpcKill) this._onEncounterComplete(enc, player);
         } else if (enc.kind === 'caravan') {
           // Only genuine deaths of this raid's actual current guard roster
           // unlock the coffer: the raid must be active, the foe must really
