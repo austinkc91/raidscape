@@ -66,7 +66,14 @@
   const EXTRA_TOWN_PROPS = [
     { key: 'props/town-chapel', dx: 0, dy: -320, scale: .75, radius: 60 },
     { key: 'props/lookout-ruin', dx: -380, dy: -240, scale: .6, radius: 40 },
-    { key: 'props/village-hut-slate', dx: 380, dy: 300, scale: .8, radius: 85 }
+    { key: 'props/village-hut-slate', dx: 380, dy: 300, scale: .8, radius: 85 },
+    // Return Road waymarker: a slender off-road signpost just north of the
+    // straight town-center→Return Gate road. Its r25 collider covers the
+    // zone brazier spawn point (25158,16025), so the runtime's free() check
+    // in buildProps skips the misplaced west gate brazier instead of letting
+    // its r18 collider eat the road; the post itself stays ≥25u clear of
+    // both the road (y=16000) and the Rime Pilgrim Road beside it.
+    { key: 'props/signpost', dx: 1158, dy: 55, scale: 1, radius: 25 }
   ];
 
 
@@ -161,6 +168,15 @@
     profile.visual = Object.assign({}, profile.visual, {
       townProps: (profile.visual && profile.visual.townProps || []).concat(copy(EXTRA_TOWN_PROPS))
     });
+    // Replant the town well off the radial roads and the 200×200 central
+    // plaza: the native (0,-100) offset put its r30 collider at (24000,15900),
+    // inside the plaza clearance and on the straight center→Return Gate
+    // approach. (-550,-700) is deep in the town's southwest open ground,
+    // ≥360u from every path within 1250u of the plaza and verified clear of
+    // scattered trees on 12 seeds (424/31/1207/7/99/1234/555/31337/2024/888/
+    // 101/77777), while keeping the original well identity.
+    profile.visual.townProps = (profile.visual.townProps || []).map(q =>
+      q.key === 'props/town-well' ? Object.assign(copy(q), { dx: -550, dy: -700 }) : q);
 
     const region = copy(nativeRegion);
     region.physicalBounds = { w: W, h: H };
