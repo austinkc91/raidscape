@@ -392,7 +392,7 @@
       campfire: { x: 110, y: 180, scale: 0.38 },
       buildings: [
         { key: 'props/town-chapel',        x: -320, y: -410, face: 'south' },
-        { key: 'props/town-inn-fish',      x: 280,  y: -430, face: 'south' },
+        { key: 'props/town-inn-fish',      x: 280,  y: -432, face: 'south' },
         { key: 'props/town-smithy',        x: -335, y: 405,  face: 'north' },
         { key: 'props/village-hut-slate',  x: 305,  y: 435,  face: 'north' },
         { key: 'props/village-hut-thatch', x: 385,  y: 0,    face: 'west' },
@@ -412,7 +412,7 @@
         { x: 0,    y: 155,  face: 'north' },
       ],
       lamps: [
-        { x: -175, y: -215 }, { x: 240, y: -240 },
+        { x: -175, y: -215 }, { x: 450, y: -240 },
         { x: -175, y: 215 },  { x: 175, y: 215 },
         { x: -435, y: -215 }, { x: -435, y: 215 },
         { x: -125, y: 470 },  { x: 82, y: 470 },
