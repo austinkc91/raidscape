@@ -802,6 +802,19 @@
       rewardXp: [{ skill: 'gathering', xp: 300 }],
     },
     {
+      // Gated daily: only joins the lead rotation on Verdant market days while
+      // the real continent runtime reports the Verdant Marches gate open.
+      // Fail closed (never offered) when the runtime or profile is absent.
+      // The reward uses the real salvaging skill (displayed as "Gathering").
+      id: 'verdant_tribute', kind: 'item', region: 'verdant', item: 'willow_logs', count: 3, gated: true,
+      icon: 'logs', accent: '#8fe4a0',
+      title: 'Extract with 3 Willow Logs from the Verdant Marches',
+      short: '3 Willow Logs · Verdant',
+      desc: 'Fresh-cut willow from the tallwood canopy. Carry three logs out of the Verdant Marches.',
+      rewardCoins: 1000,
+      rewardXp: [{ skill: 'salvaging', xp: 200 }],
+    },
+    {
       id: 'slay_treant', kind: 'boss', boss: 'elder_treant', bossName: 'Elder Treant', count: 1,
       icon: 'contract_boss', accent: '#8fe4a0',
       title: 'Slay the Elder Treant',
@@ -847,7 +860,7 @@
       rewardXp: [{ skill: 'magic', xp: 250 }],
     },
   ];
-  const ITEM_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind === 'item'; });
+  const ITEM_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind === 'item' && !c.gated; });
   const OBJECTIVE_CONTRACTS = CONTRACTS.filter(function (c) { return c.kind !== 'item'; });
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
@@ -863,13 +876,40 @@
     return Math.floor((d.getTime() - start.getTime()) / 86400000);
   }
 
+  // Whether the Verdant Marches gate is live right now. Fail closed whenever
+  // the continent runtime is not installed, the profile is not registered or
+  // the gate itself is not satisfied.
+  function verdantGateOpen() {
+    try {
+      if (!RS.ContinentRuntime || typeof RS.ContinentRuntime.gate !== 'function') return false;
+      const g = RS.ContinentRuntime.gate('verdant');
+      return !!(g && g.ok === true);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // Verdant market days: one day out of every seven (day-of-year cadence), so
+  // the gated tribute keeps the weekly rhythm without disturbing the default
+  // rotation on other days.
+  function isVerdantMarketDay(doy) {
+    return doy % 7 === 2;
+  }
+
   // Three contracts offered each day: the rotating regional daily contract
   // plus two consecutive rotating objectives. The pair rotates through the
-  // five objectives so every goal comes around every few days.
+  // five objectives so every goal comes around every few days. On Verdant
+  // market days, an open Verdant gate swaps the lead slot for the gated
+  // verdant_tribute; the count and the objective rotation never change.
   function offered() {
     const doy = dayOfYear();
-    const leadIdx = ((doy + 1) % ITEM_CONTRACTS.length + ITEM_CONTRACTS.length) % ITEM_CONTRACTS.length;
-    const lead = ITEM_CONTRACTS[leadIdx];
+    let lead;
+    if (isVerdantMarketDay(doy) && verdantGateOpen()) {
+      lead = contractFor('verdant_tribute') || ITEM_CONTRACTS[0];
+    } else {
+      const leadIdx = ((doy + 1) % ITEM_CONTRACTS.length + ITEM_CONTRACTS.length) % ITEM_CONTRACTS.length;
+      lead = ITEM_CONTRACTS[leadIdx];
+    }
     const n = OBJECTIVE_CONTRACTS.length;
     const a = ((doy + 4) % n + n) % n;
     const b = (a + 1) % n;
