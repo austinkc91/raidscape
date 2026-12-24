@@ -62,72 +62,43 @@
   }
 
   // ---- Roadmap #11: seeded opening rumor & opportunity ----------------
-  // One rumor per (regionId, seed): pick a genuine authored place from the
-  // region's own continent profile and pair it with a deterministic opener
-  // plus a role-specific opportunity hint. Pure function of (regionId, seed):
-  // consumes no RNG, writes nothing, and legacy regions without a staged
-  // profile deliberately yield null so callers keep their original briefs.
-  const OPENING_OPENERS = Object.freeze([
-    'A hooded scout swears',
-    'Wardens keep muttering',
-    'Old trail-tales insist',
-    'A dusty manifest claims',
-  ]);
+  // The caravan always spawns, but terrain-dependent rolls can put the
+  // shrine on the objective list instead. Never predict a marker or route.
+  function describeOpening(encounter) {
+    if (!encounter || typeof RS.ContinentData?.getRegion !== 'function' || !RS.ENEMY_TYPES || !RS.ITEMS) return null;
+    const { regionId, seed, guardKinds } = encounter;
+    const region = RS.ContinentData.getRegion(regionId);
+    if (!region || !region.name) return null;
 
-  const OPENING_LEADS = Object.freeze({
-    town: 'strangers keep offering coin for discreet work at {name}',
-    spawn: 'caravans now slip through {name} only under cover of dawn',
-    dungeon: 'a cracked seal beneath {name} keeps leaking strange light',
-    boss: 'something huge has been circling {name} of late',
-    resource: 'the marked trees near {name} point toward a hidden cache',
-    landmark: 'the standing stones at {name} hum on windless nights',
-    cave: 'fresh footprints keep echoing out of {name}',
-    extract: 'a lantern at {name} has burned three nights without a keeper',
-  });
-
-  const OPENING_OPPORTUNITIES = Object.freeze({
-    town: 'Locals pay for discreet help — ask around before you commit.',
-    spawn: 'Trade convoys move at first light; early eyes see farthest.',
-    dungeon: 'The old seal is failing. Whatever leaked out is still down there.',
-    boss: 'Track the circling before it circles back.',
-    resource: 'Follow the markings — that cache was hidden for a reason.',
-    landmark: 'Stone-singers gather at dusk. So does everything else.',
-    cave: 'The echoes are recent. Someone — or something — just left.',
-    extract: 'An unattended lantern marks a ready way out. Use it well.',
-  });
-
-  const OPENING_FALLBACK_LEAD = 'whispers keep gathering around {name}';
-  const OPENING_FALLBACK_OPPORTUNITY = 'Read the land before you read anything else.';
+    // Match generateExpedition in raid.js without consuming placement RNG.
+    const lantern = seed % 2 === 0;
+    const caravan = lantern ? 'Lantern Caravan' : 'Rune Caravan';
+    const cargo = (lantern ? ['bandage', 'herb'] : ['ore', 'rune_fire']).map(id => RS.ITEMS[id]);
+    const guards = guardKinds.map(kind => RS.ENEMY_TYPES[kind]);
+    if (cargo.concat(guards).some(def => !def || !def.name)) return null;
+    const escort = guards.map((guard, i) => (i === 0 ? 'Elite ' : '') + guard.name);
+    return Object.freeze({
+      regionId, seed,
+      title: 'Word from ' + region.name + ' — the ' + caravan + ' carries ' +
+        cargo[0].name + ' and ' + cargo[1].name + '.',
+      opportunity: escort.join(' · ') + ' — defeat all three guards to unlock the coffer.',
+    });
+  }
 
   function openingFor(regionId, seed) {
-    if (!regionId || !RS.ContinentData || typeof RS.ContinentData.getRegion !== 'function') return null;
-    let profile = null;
-    try { profile = RS.ContinentData.getRegion(regionId) || null; } catch (e) { profile = null; }
-    const places = profile && Array.isArray(profile.places) ? profile.places : null;
-    if (!places || !places.length) return null;
-    const s = ((seed >>> 0) || 1) >>> 0;
-    const place = places[s % places.length];
-    const opener = OPENING_OPENERS[(s >>> 2) % OPENING_OPENERS.length];
-    const lead = (OPENING_LEADS[place.role] || OPENING_FALLBACK_LEAD).replace('{name}', place.name);
-    return Object.freeze({
-      regionId: String(regionId),
-      seed: s,
-      placeId: place.id,
-      placeName: place.name,
-      title: opener + ' ' + lead,
-      opportunity: OPENING_OPPORTUNITIES[place.role] || OPENING_FALLBACK_OPPORTUNITY,
-    });
+    return describeOpening(patternFor(regionId, seed));
   }
 
   // Full director plan for one launch seed: the opening rumor/opportunity
   // plus the existing seeded encounter rotation. Pure and storage-free.
   function plan(regionId, seed) {
     const s = ((seed >>> 0) || 1) >>> 0;
+    const encounter = patternFor(regionId, s);
     return Object.freeze({
       regionId: String(regionId),
       seed: s,
-      opening: openingFor(regionId, s),
-      encounter: patternFor(regionId, s),
+      opening: describeOpening(encounter),
+      encounter,
     });
   }
 

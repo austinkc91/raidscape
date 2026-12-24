@@ -38,6 +38,8 @@
   function openingRumorHtml() {
     const plan = openingPlan();
     if (!plan || !plan.opening) return '';
+    const runtime = RS.ContinentRuntime;
+    if (!runtime || !runtime.getProfile(state.regionId) || !runtime.gate(state.regionId).ok) return '';
     const o = plan.opening;
     return '<section class="brief-opening" data-opening-rumor="' + esc(state.regionId) + '"' +
       ' style="margin:10px 12px;padding:8px 10px;border:1px solid rgba(143,228,160,0.35);border-left:3px solid #8fe4a0;border-radius:6px;background:rgba(20,34,24,0.55);">' +
