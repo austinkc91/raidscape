@@ -35,6 +35,9 @@
 .rs-ca-route{font-size:11px;line-height:1.3;margin:0;padding-left:7px;border-left:3px solid #7dae88;color:#d5e6d3;overflow-wrap:anywhere}
 .rs-ca-route[data-state="blocked"]{border-left-color:#c9924e;color:#f0dcae}
 .rs-ca-route[hidden]{display:none}
+.rs-ca-echo{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border:1px dashed #7a6a45;border-radius:6px;background:#20302f;min-width:0}
+.rs-ca-echo-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ca-gold)}
+.rs-ca-echo-text{font-size:11px;line-height:1.3;margin:0;color:#d8dcc8;overflow-wrap:anywhere}
 .rs-ca-pilgrim{display:flex;align-items:center;gap:8px;flex:none;min-width:0;padding:5px 9px;border:1px solid #7a6a45;border-radius:6px;background:linear-gradient(#263632,#1c2a2c);font-size:11px;line-height:1.2}
 .rs-ca-pilgrim[hidden]{display:none!important}
 .rs-ca-pilgrim-title{font-weight:800;color:var(--ca-gold);text-transform:uppercase;letter-spacing:.06em;font-size:10px;white-space:nowrap}
@@ -47,7 +50,7 @@
  .rs-ca{gap:4px}.rs-ca-title{font-size:15px}.rs-ca-view{gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(190px,1fr)}
  .rs-ca-map{width:min(100%,calc((100vh - 90px) * 1.5))}
  .rs-ca-panel{padding:7px;gap:5px}.rs-ca-region-name{font-size:16px}.rs-ca-desc{font-size:10px}.rs-ca-detail{font-size:10px;gap:2px 4px;grid-template-columns:56px 1fr}
- .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-route{font-size:10px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
+ .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-route{font-size:10px}.rs-ca-echo{padding:4px 7px;gap:1px}.rs-ca-echo-title{font-size:9px}.rs-ca-echo-text{font-size:10px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
  .rs-ca-pilgrim{padding:3px 8px;gap:6px}.rs-ca-pilgrim-title,.rs-ca-pilgrim-progress{font-size:9px}.rs-ca-pilgrim-next{font-size:10px}.rs-ca-pilgrim-dot{width:6px;height:6px}
  .rs-ca-entry{padding:8px 5px!important;min-height:36px}
 }
@@ -96,6 +99,38 @@
   function style(){
     if(document.getElementById(STYLE_ID))return;
     const s=node('style');s.id=STYLE_ID;s.textContent=STYLE;document.head.appendChild(s);
+  }
+  // Field Journal of the Echoes. Read-only reader over the existing Save
+  // discovery record: an unrevealed echo offers only a cryptic hint; the exact
+  // name and story appear only after the native discovery key is recorded.
+  // The journal never marks discovery, pays rewards or touches save state.
+  const ECHOES=Object.freeze({
+    verdant:{name:'The Root That Remembers',hint:'Older circles hum beneath the canopy; the tallest roots keep one secret.',story:'Deep in the Verdant Crown a druid seedling drank from the first spring and still remembers the day the forest was planted. Its roots trace every footstep taken above them.'},
+    storm:{name:'Siren’s Lost Bell',hint:'Where thunder drowns the surf, a drowned bell still keeps the tide’s hours.',story:'A ferryman’s bell still rings beneath Siren’s Teeth, from the storm he refused to abandon his ship in. Sailors swear it tolls only for those listening for something they have lost.'},
+    frost:{name:'Frostbound Lantern',hint:'One monastery window burns blue through a hundred winters; its flame never melts.',story:'In the belfry of Aurora Monastery a lantern wrapped in ice has burned since the first blizzard. Pilgrims who warm their hands at it dream of the dawn it was lit to greet.'},
+    emerald:{name:'The Unfading Seed',hint:'Every terrace of the Hanging Gardens grew from one seed; one bloom refuses to die.',story:'The Hanging Gardens were grown from a single seed carried by a fallen star-cartographer. One flower of that seed has never wilted, and the vines lean away from any who mean it harm.'},
+    sable:{name:'Drowned Crown Fragment',hint:'A king sank with his fen; the reeds glow only where his crown still glimmers.',story:'The last Titan king walked into Sablefen wearing his crown rather than surrender it. Fishers still haul up shards of it, and the bioluminescent reeds brighten around every piece returned.'},
+    sun:{name:'The Noon Mirror',hint:'At the pyramid’s heart a pool holds the sky, and at noon it looks back at you.',story:'Beneath the sunken pyramid of the Crown of the Sun a polished stone pool mirrors the noon sky even underground. Those who stare too long see a throne that is already occupied.'},
+    ash:{name:'Cinder Memory',hint:'The monolith cools but never darkens; it replays the last light of a burning sky.',story:'The Black Sun Monolith drank the last light of a sun that died in fury. On still nights it glows from within, replaying the final hour of a kingdom that refused to kneel to the dark.'},
+    star:{name:'Starfall Fragment',hint:'One star of the broken constellation is still falling; it hums to those who wait.',story:'When the Shattered Constellation broke, one fragment fell into the caldera and has been falling ever since. Starstone mages harvest its light, which shows the sky as it was the night it broke.'},
+    aurora:{name:'The Light Beneath',hint:'The spire burns cold; the truest light sleeps under the ice it illuminates.',story:'The Northlight Spire was raised not to hold the light but to hide it: beneath the glacier lies an older radiance the crystals only echo. When the aurora falters, the ice hums a warning.'},
+    dread:{name:'The Last Vow',hint:'An oath outlived the city; the basilica keeps a vigil nobody ever ended.',story:'The Pale Basilica’s final vigil was sworn by a guardian who promised to hold the door until dawn. Dawn never came, but the door has never opened, and the bone arches lean in to listen.'},
+    tide:{name:'The Pearl in the Fog',hint:'A lantern on the reef lures ships to stone; the fog keeps everything it takes.',story:'Smugglers once hung a pearl inside a reef lantern to light their illegal runs. The pearl is still there, and on foggy nights the tide settles lost ships around it like offerings.'},
+    obs:{name:'The Iron Heart',hint:'The forge-god’s crown still beats; every lava channel is a vein of it.',story:'Beneath the Iron Crown the heart of the first forge-god never stopped beating. The lava channels of the Obsidian Crucible are its veins, and the fortress was built to muffle it, not guard it.'},
+    abyss:{name:'The Broken Star',hint:'The moon broke so something could look out; the rift keeps its gaze fixed.',story:'The Ruptured Moon was not shattered by impact but by hatching. What emerged wears starlight as a mask, and the cosmic storm above the Abyssal Throne is the sound of its first breath.'}
+  });
+  function echoJournal(regionId){
+    if(typeof regionId!=='string'||!Object.prototype.hasOwnProperty.call(ECHOES,regionId))return null;
+    const entry=ECHOES[regionId];
+    const D=RS.ContinentData;
+    const region=D&&typeof D.getRegion==='function'?D.getRegion(regionId):null;
+    const anchorId=regionId+'-landmark';
+    // Anchor on the region's actual landmark; legacy or unanchored regions never echo.
+    if(!region||!region.landmark||region.landmark.id!==anchorId)return null;
+    const key='landmark:'+regionId+'-veil-echo';
+    const revealed=!!(RS.Save&&typeof RS.Save.isDiscovered==='function'&&RS.Save.isDiscovered(key));
+    if(revealed)return Object.freeze({regionId,anchorId,key,revealed:true,name:entry.name,story:entry.story});
+    return Object.freeze({regionId,anchorId,key,revealed:false,hint:entry.hint});
   }
   function readiness(region,options) {
     // Entry authority remains in the caller. A planned region cannot become
@@ -230,12 +265,13 @@
       entry.type='button';entry.disabled=!!options.readOnly||!check.ready;
       entry.addEventListener('click',()=>{if(!options.readOnly&&readiness(r,options).ready&&typeof options.onSelect==='function')options.onSelect(r.id)});
       const count=node('p','rs-ca-foot',r.places.length+' mapped places'+(check.state==='planned'?' · not yet available':'')+'.');
+      const echoNode=journalNode(r.id);
       if(detailMode){
         const places=node('div','rs-ca-places');
         r.places.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
-        panel.replaceChildren(title,badge,count,routeRow,places,entry);
+        panel.replaceChildren(title,badge,count,routeRow,places,entry,...(echoNode?[echoNode]:[]));
         if(chosenPlace){const active=places.querySelector('[aria-pressed="true"]');active?.scrollIntoView({block:'nearest'});}
-      }else panel.replaceChildren(title,badge,description,info,routeRow,entry,count);
+      }else panel.replaceChildren(title,badge,description,info,...(echoNode?[echoNode]:[]),routeRow,entry,count);
       drawMap();
       if(focusKind==='pin')map.querySelector('.rs-ca-place-pin[aria-pressed="true"]')?.focus({preventScroll:true});
       if(focusKind==='row')panel.querySelector('.rs-ca-place-row[aria-pressed="true"]')?.focus({preventScroll:true});
@@ -288,5 +324,13 @@
     const valid=['Enter',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(e.key);
     if(!valid)e.preventDefault();e.stopImmediatePropagation();
   },true);
-  RS.ContinentAtlas=Object.freeze({renderInto,open,close,isOpen});
+  function journalNode(regionId){
+    const ej=echoJournal(regionId);
+    if(!ej)return null;
+    const box=node('div','rs-ca-echo');
+    if(ej.revealed)box.append(node('strong','rs-ca-echo-title','Echo · '+ej.name),node('p','rs-ca-echo-text',ej.story));
+    else box.append(node('strong','rs-ca-echo-title','Field journal · sealed echo'),node('p','rs-ca-echo-text',ej.hint));
+    return box;
+  }
+  RS.ContinentAtlas=Object.freeze({renderInto,open,close,isOpen,echoJournal});
 })();
