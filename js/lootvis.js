@@ -63,7 +63,29 @@
 
   // Runtime state (reset per raid for pings & spotted raiders)
   const pings = [];
-  const spottedRaiders = {};       // key -> { id, x, y, name, alive, lastSeen, alerted, hpFrac, visible }
+  const spottedRaiders = {};       // key -> { id, x, y, name, alive, lastSeen, alerted, hpFrac, visible, worldKey }
+  // World identity for raid-local markers (P160). Verdant and Ash are distinct
+  // native worlds that share the same local coordinate space, and dungeon floors
+  // can reuse enemy ids, so every ping and raider sighting record is bound to
+  // the exact World/floor it belongs to. Keys are stable per native identity
+  // (region+seed; dungeon id+floor+parent region) and memoised per world object,
+  // so returning to the same cached native world restores unexpired markers.
+  const worldKeyMemo = new WeakMap();
+  function worldKeyOf(world) {
+    if (!world || typeof world !== 'object') return null;
+    let k = worldKeyMemo.get(world);
+    if (k) return k;
+    const rid = (world.region && world.region.id) || 'unknown';
+    k = world.isDungeon
+      ? 'dw:' + (world.id || 'dw') + ':f' + (world.floorIndex || 1) + ':' + rid
+      : 'w:' + rid + ':' + (world.seed >>> 0);
+    worldKeyMemo.set(world, k);
+    return k;
+  }
+  function currentWorld() {
+    const g = window.__game;
+    return (g && g.world) || null;
+  }
   let activePingType = 'waypoint';
   let pingSeq = 1;
   let lastAtlasRect = null;        // { x, y, w, h, worldW, worldH, world }
@@ -306,12 +328,16 @@
   }
 
   // ------------------------------------------------------------------ custom pings
-  function addPing(x, y, type, label) {
+  function addPing(x, y, type, label, world) {
     if (typeof x !== 'number' || typeof y !== 'number') return null;
     const t = PING_MAP[type] ? type : activePingType;
     const info = PING_MAP[t] || PING_TYPES[0];
-    // If clicking right on top of an existing ping, remove it (toggle behavior).
+    const wkey = worldKeyOf(world === undefined ? currentWorld() : world);
+    // If clicking right on top of an existing ping IN THIS WORLD, remove it
+    // (toggle behavior). The same local coordinates in another realm are a
+    // separate marker and never toggle the foreign one away.
     for (let i = pings.length - 1; i >= 0; i--) {
+      if (pings[i].worldKey !== wkey) continue;
       if (Math.hypot(pings[i].x - x, pings[i].y - y) < 260) {
         pings.splice(i, 1);
         if (RS.Audio && RS.Audio.uiClose) RS.Audio.uiClose();
@@ -326,6 +352,7 @@
       type: t,
       label: label || info.label,
       color: info.color,
+      worldKey: wkey,
       createdAt: performance.now() / 1000,
     };
     pings.push(p);
@@ -335,9 +362,11 @@
     return p;
   }
 
-  function removeNearestPing(x, y, maxDist) {
+  function removeNearestPing(x, y, maxDist, world) {
+    const wkey = worldKeyOf(world === undefined ? currentWorld() : world);
     let best = -1, bestD = maxDist || 500;
     for (let i = 0; i < pings.length; i++) {
+      if (pings[i].worldKey !== wkey) continue;
       const d = Math.hypot(pings[i].x - x, pings[i].y - y);
       if (d < bestD) { bestD = d; best = i; }
     }
@@ -363,7 +392,7 @@
   function dropQuickPing() {
     const g = window.__game;
     if (!g || g.screen !== 'raid' || !g.player) return;
-    addPing(g.player.x, g.player.y, activePingType);
+    addPing(g.player.x, g.player.y, activePingType, undefined, g.world);
   }
 
   function resetRaid() {
@@ -382,20 +411,26 @@
 
   function update(dt, raid, player, combat, world) {
     const now = performance.now() / 1000;
-    // Expire old custom pings
+    const wkey = worldKeyOf(world);
+    // Expire old custom pings (lifetime is raid-global across realms)
     for (let i = pings.length - 1; i >= 0; i--) {
       if (now - pings[i].createdAt > PING_LIFETIME) pings.splice(i, 1);
     }
 
-    // Track spotted AI raiders
+    // Age every world's sightings before checking for new alerts. Only raiders
+    // spotted in the current world below regain visibility.
     for (const k in spottedRaiders) {
-      spottedRaiders[k].visible = false;
+      const rInfo = spottedRaiders[k];
+      rInfo.visible = false;
+      if (now - rInfo.lastSeen >= RAIDER_LINGER) delete spottedRaiders[k];
     }
     if (combat && combat.enemies && player) {
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
         if (!isAiRaider(e)) continue;
-        const key = e.id != null ? String(e.id) : ('r_' + i);
+        // Namespace by world so equal enemy ids in different realms/floors
+        // can never overwrite each other's sighting record.
+        const key = (wkey || 'nw') + '|' + (e.id != null ? String(e.id) : ('r_' + i));
         if (!e.alive) {
           delete spottedRaiders[key];
           continue;
@@ -413,16 +448,12 @@
             hpFrac: e.maxHp > 0 ? U.clamp(e.hp / e.maxHp, 0, 1) : 1,
             lastSeen: now,
             visible: true,
+            worldKey: wkey,
           };
           if (isNew && getFlag('mapRaiders')) {
             showToast('AI Raider spotted nearby!', '#ff6b5a');
           }
         }
-      }
-    }
-    for (const k in spottedRaiders) {
-      if (!spottedRaiders[k].visible && (now - spottedRaiders[k].lastSeen) > RAIDER_LINGER) {
-        delete spottedRaiders[k];
       }
     }
 
@@ -908,8 +939,10 @@
     // 3. Custom Player Pings in world + off-screen directional edge arrows
     if (lv.mapPings && pings.length && player) {
       const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
+      const wk = worldKeyOf(world);
       for (let i = 0; i < pings.length; i++) {
         const p = pings[i];
+        if (p.worldKey !== wk) continue; // only this realm's pings beacons/arrows
         const distM = Math.round(Math.hypot(p.x - player.x, p.y - player.y) / 24);
         const base = projectWorld(p.x, p.y, 6, cam, W, H);
         const top = projectWorld(p.x, p.y, 125, cam, W, H);
@@ -1163,10 +1196,12 @@
       }
     }
 
-    // C. Spotted AI Raiders (both minimap & world map)
+    // C. Spotted AI Raiders (both minimap & world map) — own world/floor only
     if (lv.mapRaiders) {
+      const wk = worldKeyOf(world);
       for (const k in spottedRaiders) {
         const rInfo = spottedRaiders[k];
+        if (rInfo.worldKey !== wk) continue;
         const px = x0 + rInfo.x * s, py = y0 + rInfo.y * s;
         const rad = isAtlas ? 7.5 : 4.6;
         drawRaiderIcon(ctx, px, py, rad, rInfo.visible, rInfo.alerted, pulse);
@@ -1202,10 +1237,12 @@
       }
     }
 
-    // E. Custom Player Pings (both minimap & world map)
+    // E. Custom Player Pings (both minimap & world map) — own world/floor only
     if (lv.mapPings && pings.length) {
+      const wk = worldKeyOf(world);
       for (let i = 0; i < pings.length; i++) {
         const p = pings[i];
+        if (p.worldKey !== wk) continue;
         const px = x0 + p.x * s, py = y0 + p.y * s;
         const rad = isAtlas ? 8.5 : 4.8;
         // Pulsing beacon ring
@@ -1245,9 +1282,9 @@
     const wx = ((cssX - r.x) / r.w) * r.worldW;
     const wy = ((cssY - r.y) / r.h) * r.worldH;
     if (isRightClick) {
-      removeNearestPing(wx, wy, 700);
+      removeNearestPing(wx, wy, 700, r.world);
     } else {
-      addPing(wx, wy, activePingType);
+      addPing(wx, wy, activePingType, undefined, r.world);
     }
     if (RS.Discovery && RS.Discovery.redrawMap) RS.Discovery.redrawMap();
     return true;
