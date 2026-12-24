@@ -3,6 +3,9 @@
 (function () {
   const RS = window.RS = window.RS || {};
   const CFG = RS.CFG;
+  // The deployment's loot system follows setWorld on regional crossings.
+  // Keep the back-reference out of the raid ledger.
+  const expeditionLoot = new WeakMap();
   const U = RS.U || {
     mulberry32: function (a) {
       return function () {
@@ -238,7 +241,7 @@
     });
     this.activeZone = null; // zone currently extracting (highest progress)
     this.zone = null;       // zone used for a successful extraction
-    this._lastLightShown = false; // one-shot LAST LIGHT choice cue at 60s left
+    this._lastLightShown = false;
     this.lastLightRoute = null; // roadmap #21: pinned late-raid push/extract intent
     this.distance = 0;      // world px travelled
     this._px = null;
@@ -577,6 +580,8 @@
     this.sessionDiscoveries = [];
     this.pinnedObjectiveId = null;
     this.objectiveRewards.clear();
+    this.lastLightRoute = null;
+    expeditionLoot.set(this, lootSys);
     if (!world || world.isDungeon) return;
     generateExpedition(this, world, combat, lootSys, seed, this.region ? this.region.id : null);
     // Only deployment opens slots. Regional variants compete for the same
@@ -619,6 +624,7 @@
   };
 
   Raid.prototype.getActiveObjective = function () {
+    if (this.lastLightGate()) return null;
     if (this.pinnedObjectiveId) {
       for (let i = 0; i < this.objectives.length; i++) {
         if (this.objectives[i].id === this.pinnedObjectiveId && !this.objectives[i].done) return this.objectives[i];
@@ -963,29 +969,21 @@
       this.zone = top;
       return;
     }
-    // Last Light: once the actual raid clock crosses 60s remaining, give the
-    // raider one honest choice — the nearest *open* extraction gate (name &
-    // distance, from real zone state) or another loot run. Deferred while
-    // underground (fires on the first actual exit) or mid-channel; never
-    // repeats, never interrupts a death, timeout or completed extraction,
-    // and never invents a shortcut when no gate is open.
+    // The HUD shows the live choices as soon as a gate opens.
     if (!this._lastLightShown && this.timeLeft > 0 && this.timeLeft <= 60 &&
-        player.alive && !indoor && !this.activeZone) {
-      let lastLightZone = null, lastLightD = Infinity;
-      for (let i = 0; i < this.zones.length; i++) {
-        const z = this.zones[i];
-        if (!z.open) continue;
-        const d = Math.hypot(player.x - z.x, player.y - z.y);
-        if (d < lastLightD) { lastLightD = d; lastLightZone = z; }
-      }
+        !indoor && !this.activeZone) {
       this._lastLightShown = true;
-      const secs = Math.max(0, Math.round(this.timeLeft));
-      const msg = lastLightZone
-        ? 'LAST LIGHT — ' + secs + 's left · nearest open gate: ' + lastLightZone.name +
-          ' (' + Math.max(1, Math.round(lastLightD * CFG.metersPerPx)) + 'm) — extract now or squeeze in one more run?'
-        : 'LAST LIGHT — ' + secs + 's left · every extraction gate is still sealed — no way out yet';
-      if (RS.UI && RS.UI.showHint) RS.UI.showHint(msg, 6);
+      if (!this.zones.some(z => z.open)) {
+        RS.UI?.showHint?.('LAST LIGHT — all extraction gates are still sealed.', 5);
+      }
     }
+
+    // Drop obsolete intent on travel
+    // or completion, without touching the destination's objective pin.
+    const route = this.lastLightRoute;
+    if (route && (route.regionId !== this.region.id ||
+        (route.kind === 'push' && route.objectiveId !== this.pinnedObjectiveId) ||
+        (route.kind === 'extract' && !this.lastLightGate()))) this.lastLightRoute = null;
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
       this.state = 'mia';
@@ -994,93 +992,76 @@
   };
 
   // -------------------------------------------------- 21: push-or-extract choice
-  // Late-raid decision, offered only in the final 60s of the REAL raid clock
-  // while aboveground: the nearest *open* extraction gate (real zone state)
-  // versus one genuine unfinished native objective that is still reachable and
-  // returnable within the remaining time. Pure information plus intent
-  // pinning: no timer change, no lock, no reward path of its own — loot and
-  // objective payouts still only land through the normal extraction channel,
-  // and running the clock out stays MIA with no extra. Dungeon interiors never
-  // offer it: overworld gates are unreachable from inside.
+  Raid.prototype.lastLightGate = function () {
+    const route = this.lastLightRoute;
+    if (!route || route.kind !== 'extract' || route.regionId !== this.region.id) return null;
+    return this.zones.find(z => z.open && z.id === route.zoneId) || null;
+  };
+
+  // Straight-line planning only. Budget a full uninterrupted channel, even
+  // for a push that begins near a gate. Terrain, fights and searches cost extra.
   Raid.prototype.getLastLightDecision = function (world, player, lootSys) {
-    if (this.state !== 'active' || !world || world.isDungeon) return null;
-    if (!player || !player.alive) return null;
-    if (!(this.timeLeft > 0) || this.timeLeft > 60) return null;
-    // Nearest open gate from real zone state (same scan as the LAST LIGHT cue).
-    let gate = null, gateD = Infinity;
-    for (let i = 0; i < this.zones.length; i++) {
-      const z = this.zones[i];
-      if (!z.open) continue;
+    if (this.state !== 'active' || !(this.timeLeft > 0 && this.timeLeft <= 60) ||
+        this.activeZone || !world || world.isDungeon || !player || !player.alive ||
+        !lootSys || lootSys !== expeditionLoot.get(this) || lootSys.raid !== this ||
+        lootSys.world !== world || lootSys.player !== player ||
+        !this.region || world.region?.id !== this.region.id) return null;
+    const game = window.__game;
+    if (game && game.raid && (game.raid !== this || game.world !== world ||
+        game.player !== player || game.lootSys !== lootSys || game.insideDungeon)) return null;
+
+    const pinned = this.lastLightGate();
+    let gate = pinned, gateD = Infinity;
+    for (const z of this.zones) {
+      if (!z.open || (pinned && z !== pinned)) continue;
       const d = Math.hypot(player.x - z.x, player.y - z.y);
       if (d < gateD) { gateD = d; gate = z; }
     }
-    if (!gate) return null; // no way out yet — nothing honest to choose
-    // Push side: the closest unfinished, non-discovery native objective whose
-    // honest round trip (reach it, then make the nearest open gate) still fits
-    // the remaining clock at base walk speed. Live bounty targets are already
-    // tracked onto their enemy positions by update(), so distances are real.
-    const speed = (RS.CFG && RS.CFG.player && RS.CFG.player.speed) || 252;
+    if (!gate) return null;
+    const speed = CFG.player.speed;
+    const direct = gateD / speed + CFG.extractTime;
     let push = null;
-    for (let i = 0; i < this.objectives.length; i++) {
-      const o = this.objectives[i];
-      if (o.done || o.kind === 'discover') continue;
+    for (const o of this.objectives) {
+      if (o.done || o.regionId !== this.region.id ||
+          (o.kind !== 'camp' && o.kind !== 'encounter')) continue;
       const toObj = Math.hypot(player.x - o.targetX, player.y - o.targetY);
       const objToGate = Math.hypot(o.targetX - gate.x, o.targetY - gate.y);
-      const est = (toObj + objToGate) / speed;
-      if (!(est > 0) || est > this.timeLeft) continue;
-      if (!push || est < push.estimateSeconds) {
-        push = {
-          objectiveId: o.id,
-          title: o.short || o.title || o.id,
-          distance: toObj,
-          returnDistance: objToGate,
-          estimateSeconds: est,
-        };
+      const est = (toObj + objToGate) / speed + CFG.extractTime;
+      if (!(est < this.timeLeft)) continue;
+      const selected = this.lastLightRoute?.kind === 'push' &&
+        this.lastLightRoute.objectiveId === o.id && this.lastLightRoute.regionId === this.region.id;
+      if (selected || !push || est < push.estimateSeconds) {
+        push = { objectiveId: o.id, title: o.short || o.title, distance: toObj,
+          returnDistance: objToGate, estimateSeconds: est };
+        if (selected) break;
       }
     }
     return {
-      timeLeft: this.timeLeft,
-      extract: { zoneId: gate.id, name: gate.name, distance: gateD },
-      push: push,
-      carriedValue: (lootSys && lootSys.inv && typeof lootSys.inv.carriedValue === 'function')
-        ? lootSys.inv.carriedValue() : 0,
+      timeLeft: this.timeLeft, channelSeconds: CFG.extractTime,
+      extract: { zoneId: gate.id, name: gate.name, distance: gateD,
+        estimateSeconds: direct, fitsEstimate: direct < this.timeLeft },
+      push: push, carriedValue: lootSys.inv.carriedValue(),
     };
   };
 
-  // Records the raider's choice as intent only. 'push' pins the offered
-  // objective through the existing pinnedObjectiveId HUD channel; 'extract'
-  // pins the open gate route (and may revise an earlier push). Neither touches
-  // the timer, state machine, objectives ledger or inventory; the raid still
-  // ends only by the native death / timeout / extraction channels.
-  Raid.prototype.chooseLastLight = function (choice, world, player, lootSys) {
+  // Recheck the displayed target on release. Neither choice starts a
+  // channel, completes an objective, changes inventory or grants a reward.
+  Raid.prototype.chooseLastLight = function (choice, world, player, lootSys, displayed) {
     const offer = this.getLastLightDecision(world, player, lootSys);
-    if (!offer) return null;
+    if (!offer || (displayed && displayed.extract.zoneId !== offer.extract.zoneId)) return null;
+    const regionId = this.region.id;
     if (choice === 'push') {
-      if (!offer.push) return null;
+      if (!offer.push || (displayed && displayed.push?.objectiveId !== offer.push.objectiveId)) return null;
       this.pinnedObjectiveId = offer.push.objectiveId;
-      this.lastLightRoute = {
-        kind: 'push', objectiveId: offer.push.objectiveId,
-        estimateSeconds: offer.push.estimateSeconds, at: this.timeLeft,
-      };
-      if (RS.UI && RS.UI.showHint) {
-        RS.UI.showHint('LAST LIGHT — pushing for ' + offer.push.title +
-          ' (~' + Math.max(1, Math.ceil(offer.push.estimateSeconds)) +
-          's round trip). You can still change your mind and extract.', 5);
-      }
-      return this.lastLightRoute;
-    }
-    if (choice === 'extract') {
-      this.lastLightRoute = {
-        kind: 'extract', zoneId: offer.extract.zoneId,
-        distance: offer.extract.distance, at: this.timeLeft,
-      };
-      if (RS.UI && RS.UI.showHint) {
-        RS.UI.showHint('LAST LIGHT — falling back to the ' + offer.extract.name +
-          ' gate. Stand inside to channel the extraction.', 5);
-      }
-      return this.lastLightRoute;
-    }
-    return null;
+      this.lastLightRoute = { kind: 'push', regionId, objectiveId: offer.push.objectiveId,
+        estimateSeconds: offer.push.estimateSeconds, at: this.timeLeft };
+    } else if (choice === 'extract') {
+      if (!offer.extract.fitsEstimate) return null;
+      this.pinnedObjectiveId = null;
+      this.lastLightRoute = { kind: 'extract', regionId, zoneId: offer.extract.zoneId,
+        distance: offer.extract.distance, at: this.timeLeft };
+    } else return null;
+    return this.lastLightRoute;
   };
 
   Raid.prototype.fail = function (reason) {
