@@ -1170,6 +1170,17 @@
     return true;
   }
 
+  // Terminal raid settlement is ONE atomic durable unit: the profile, the
+  // pending-raid clear and the objective-reservation release all commit
+  // together or none of it lands. If storage refuses mid-settle nothing is
+  // published; the latch lives on the raid object and the raid loop retries
+  // on a slow tick (storage may come back) instead of hammering finishRaid
+  // every frame.
+  function attemptRaidSettlement() {
+    if (raid && raid._settlePending && Date.now() < (raid._settleRetryAt || 0)) return;
+    finishRaid();
+  }
+
   function finishRaid() {
     const outcome = raid.state;
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
@@ -1190,6 +1201,15 @@
       timeLeft: raid.timeLeft,
       kills: raid.kills,
     };
+    // Extraction settlement is one atomic durable unit: txBegin snapshots the
+    // profile and defers every write until the single commit below, so a
+    // refused write rolls the whole settle back byte-identically. The snapshot
+    // must precede lootSys.extract() (it banks the pack into data.stash).
+    // Loss outcomes keep their existing best-effort persistence semantics.
+    let txSettlement = false;
+    if (outcome === 'extracted' && RS.Save && typeof RS.Save.txBegin === 'function') {
+      txSettlement = RS.Save.txBegin() !== false;
+    }
     const summary = outcome === 'extracted' ? lootSys.extract() : lootSys.lose();
     if (outcome !== 'extracted' && RS.Wilderness && RS.Wilderness.onPlayerDeath) {
       RS.Wilderness.onPlayerDeath(player, lootSys, summary);
@@ -1342,7 +1362,8 @@
     if (paidObjectiveSet) {
       for (const obj of raid.objectiveRewards.values()) if (obj) paidObjectiveSet.add(obj);
     }
-    raid.objectiveRewards.clear();
+    // The reservation map is released only AFTER the durable commit below, so
+    // a refused settlement keeps the earned rewards reservable for the retry.
     summary.objectives = [];
     for (let li = 0; li < objectiveLedger.length; li++) {
       const objs = objectiveLedger[li] || [];
@@ -1364,13 +1385,8 @@
     if (outcome === 'extracted' && RS.Skills) {
       RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }
-    const xpSummary = RS.Skills ? RS.Skills.sessionSummary() : null;
-    if (RS.Skills) {
-      RS.Skills.endSession();
-      RS.Skills.setRaidXpMul(1);
-    }
     if (RS.UI && RS.UI.flushFog) RS.UI.flushFog();
-    if (RS.Onboarding) RS.Onboarding.onExtract(outcome);
+    if (RS.Onboarding) RS.Onboarding.onExtract(outcome, { deferExit: txSettlement });
     // Raid finished (extract or death): drop the mid-raid recovery snapshot
     // before recordRaid() saves, so deployed gear is not restored on reload.
     if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
@@ -1411,6 +1427,38 @@
       }
     }
     RS.Save.recordRaid(outcome, stats, summary);
+
+    // ── the atomic gate ── one durable write for the whole settlement. A
+    // refusal aborts back to the pre-settle snapshot: nothing is published,
+    // no result screen, no success feedback, no throw. The raid reservation,
+    // pending raid, objective rewards and region sessions stay intact so a
+    // retry after storage recovery settles exactly once.
+    let settled = true;
+    if (txSettlement) {
+      settled = RS.Save.txCommit() === true;
+      if (!settled) RS.Save.txAbort();
+    }
+    if (txSettlement && !settled) {
+      if (raid) {
+        raid._settlePending = true;
+        raid._settleRetryAt = Date.now() + 3000;
+      }
+      if (RS.UI && RS.UI.showHint) {
+        try {
+          RS.UI.showHint('Storage refused the settlement — your progress is safe. Retrying…');
+        } catch (e) { /* the cue is best-effort; the retry is the guarantee */ }
+      }
+      return;
+    }
+    if (raid) raid._settlePending = false;
+
+    // The session XP summary is only truthful AFTER the real commit: Skills
+    // defers session credit onto the outer transaction.
+    const xpSummary = RS.Skills ? RS.Skills.sessionSummary() : null;
+    if (RS.Skills) {
+      RS.Skills.endSession();
+      RS.Skills.setRaidXpMul(1);
+    }
     const campaignResult=RS.ContinentCampaigns?.finish(raid,outcome);
     if(campaignResult){summary.continentCampaign=campaignResult;
       if(campaignResult.ok&&campaignResult.done)summary.bonusLines.push({label:campaignResult.name,value:'Complete · '+campaignResult.reward.count+'× '+RS.ITEMS[campaignResult.reward.id].name,tone:'accent'});
@@ -1421,6 +1469,10 @@
     if (raid.storySpawnQuests && RS.UI && RS.UI.storyRaidNotes) {
       summary.storyNotes = RS.UI.storyRaidNotes(raid.storySpawnQuests, RS.Save.getQuests(), outcome) || [];
     }
+    // Release the raid reservation only now that the settlement is durably
+    // committed: a refused settle keeps the reservation, pending raid and
+    // region sessions intact for the retry.
+    if (raid && raid.objectiveRewards) raid.objectiveRewards.clear();
     regionSessions.clear();
     RS.UI.showResult(outcome, raid, RS.Save.data, summary, xpSummary);
     setScreen('result');
@@ -1507,7 +1559,7 @@
     if (RS.UI.hubServiceOpen?.() && (!nearbyService() || state.screen !== 'raid')) RS.UI.closeHubService();
     if (RS.LootVis && RS.LootVis.update && raid && raid.state === 'active') RS.LootVis.update(dt, raid, player, combat, world);
     if (raid.state !== 'active') {
-      finishRaid();
+      attemptRaidSettlement();
       return;
     }
     const paused = RS.UI.hubServiceOpen?.() || RS.LootUI.isOpen() || RS.Pause.isOpen() || (RS.Settings && RS.Settings.isOpen()) || (RS.Discovery && RS.Discovery.isMapOpen()) || RS.UI.isPortraitLocked();
@@ -1770,7 +1822,7 @@
     }
 
     if (raid.state !== 'active') {
-      finishRaid();
+      attemptRaidSettlement();
       return;
     }
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys, nearbyService());
