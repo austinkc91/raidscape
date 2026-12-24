@@ -521,24 +521,54 @@
       }
       return false;
     };
-    for (let i = 0; i < after.activeSets.length; i++) {
-      const as = after.activeSets[i];
-      if (touched[as.id] || (before.pieceCounts[as.id] || 0) !== (after.pieceCounts[as.id] || 0)
-        || setActive(after.activeSets, as.id) !== setActive(before.activeSets, as.id)) {
-        const bs = before.activeSets.filter(function (x) { return x.id === as.id; })[0] || null;
-        setNotes.push({
-          id: as.id, name: as.name, color: as.color,
-          piecesBefore: before.pieceCounts[as.id] || 0, piecesAfter: after.pieceCounts[as.id] || 0,
-          bonuses: as.bonuses.map(function (bonus, idx) {
-            const wasActive = bs ? bs.bonuses[idx].active : false;
-            return { pieces: bonus.pieces, label: bonus.label, activeBefore: wasActive, activeAfter: bonus.active, changed: wasActive !== bonus.active };
-          }),
-        });
+    // Piece counts for notes: named sets count real pieceCounts; gem
+    // constellations are not tracked in pieceCounts, so fall back to the
+    // aggregate's own `.pieces` (distinct worn pieces involved). Never report
+    // a constellation through pieceCounts (always 0) and never count two gems
+    // on one piece as two pieces.
+    const entryOf = function (agg, id) {
+      for (let i = 0; i < agg.activeSets.length; i++) {
+        if (agg.activeSets[i].id === id) return agg.activeSets[i];
       }
+      return null;
+    };
+    const piecesOf = function (agg, id) {
+      if (agg.pieceCounts[id] !== undefined) return agg.pieceCounts[id];
+      const es = entryOf(agg, id);
+      return es ? (es.pieces || 0) : 0;
+    };
+    // Union of before/after active sets so a set or constellation that exists
+    // on only one side — e.g. the last gem-bearing piece removed, or a partial
+    // first gem added — still gets an honest note instead of being skipped.
+    const unionIds = [];
+    const seenUnion = {};
+    for (let i = 0; i < after.activeSets.length; i++) {
+      const uid = after.activeSets[i].id;
+      if (!seenUnion[uid]) { seenUnion[uid] = true; unionIds.push(uid); }
     }
-    // Also note a set the candidate belongs to that isn't worn at all yet.
-    if (candidateDef && candidateDef.setId && !after.pieceCounts[candidateDef.setId]) {
-      // (handled above: after always contains the candidate)
+    for (let i = 0; i < before.activeSets.length; i++) {
+      const uid = before.activeSets[i].id;
+      if (!seenUnion[uid]) { seenUnion[uid] = true; unionIds.push(uid); }
+    }
+    for (let i = 0; i < unionIds.length; i++) {
+      const uid = unionIds[i];
+      const as = entryOf(after, uid);
+      const bs = entryOf(before, uid);
+      const src = as || bs;
+      const piecesBefore = piecesOf(before, uid);
+      const piecesAfter = piecesOf(after, uid);
+      const activeBefore = bs ? setActive(before.activeSets, uid) : false;
+      const activeAfter = as ? setActive(after.activeSets, uid) : false;
+      if (!touched[uid] && piecesBefore === piecesAfter && activeBefore === activeAfter) continue;
+      setNotes.push({
+        id: uid, name: src.name, color: src.color,
+        piecesBefore: piecesBefore, piecesAfter: piecesAfter,
+        bonuses: src.bonuses.map(function (bonus, idx) {
+          const wasActive = (bs && bs.bonuses[idx]) ? bs.bonuses[idx].active : false;
+          const nowActive = (as && as.bonuses[idx]) ? as.bonuses[idx].active : false;
+          return { pieces: bonus.pieces, label: bonus.label, activeBefore: wasActive, activeAfter: nowActive, changed: wasActive !== nowActive };
+        }),
+      });
     }
 
     const reqRows = requirements(candidateDef, levelFn);
