@@ -15361,6 +15361,160 @@
     this._moteSeen = false;
   };
 
+  // Continent watercourses: a bounded above-terrain water ribbon with rounded
+  // caps plus a distinct rotated bridge deck, for worlds that opted in with
+  // validated world.continentWatercourses. Every vertex follows the real
+  // terrain grid (terrainY / meshHeightRaw), so the ribbon never z-fights the
+  // ground and the deck stays a small grounded lift above it. Legacy,
+  // dormant and malformed worlds carry an empty list and add nothing here.
+  function buildWatercoursePhysical(world, scene3d) {
+    const courses = world.continentWatercourses;
+    if (!courses || !courses.length) return;
+    const WATER_LIFT = 0.45, DECK_LIFT = 0.9, SKIRT_DROP = 0.25;
+    const waterMat = new THREE.MeshLambertMaterial({
+      color: 0x2e9fd4, transparent: true, opacity: 0.85, side: THREE.DoubleSide
+    });
+    const deckMat = new THREE.MeshLambertMaterial({
+      color: 0x8f6a45, side: THREE.DoubleSide
+    });
+    function addMesh(geom, mat, name) {
+      geom.computeVertexNormals();
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.name = name;
+      scene3d.worldGroup.add(mesh);
+      scene3d._worldMeshes.push(mesh);
+      return mesh;
+    }
+    function watercourseWater(wc) {
+      const pts = wc.points;
+      const hw = (wc.width > 0 ? wc.width : 120) / 2;
+      // Mitered lateral offsets at every joint (unit at the ends, 1/cos at
+      // bends with a clamp so hairpins cannot explode).
+      const mit = [];
+      for (let i = 0; i < pts.length; i++) {
+        let nx, ny;
+        if (i === 0 || i === pts.length - 1) {
+          const a = i === 0 ? pts[0] : pts[pts.length - 2];
+          const b = i === 0 ? pts[1] : pts[pts.length - 1];
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const inv = 1 / (Math.hypot(dx, dy) || 1);
+          nx = -dy * inv; ny = dx * inv;
+        } else {
+          let ax = pts[i][0] - pts[i - 1][0], ay = pts[i][1] - pts[i - 1][1];
+          let bx = pts[i + 1][0] - pts[i][0], by = pts[i + 1][1] - pts[i][1];
+          const ai = 1 / (Math.hypot(ax, ay) || 1), bi = 1 / (Math.hypot(bx, by) || 1);
+          ax *= ai; ay *= ai; bx *= bi; by *= bi;
+          let mx = -(ay + by), my = ax + by;
+          const ml = Math.hypot(mx, my);
+          if (ml < 1e-4) { mx = -ay; my = ax; } else { mx /= ml; my /= ml; }
+          const cosHalf = Math.max(0.5, ml / 2);
+          nx = mx / cosHalf; ny = my / cosHalf;
+        }
+        mit.push([nx, ny]);
+      }
+      function ringAt(i, t) {
+        const j = Math.min(i + 1, pts.length - 1);
+        const px = pts[i][0] + (pts[j][0] - pts[i][0]) * t;
+        const py = pts[i][1] + (pts[j][1] - pts[i][1]) * t;
+        const m0 = mit[i], m1 = mit[j];
+        const ox = m0[0] + (m1[0] - m0[0]) * t, oy = m0[1] + (m1[1] - m0[1]) * t;
+        return [px + ox * hw, py + oy * hw, px - ox * hw, py - oy * hw];
+      }
+      const pos = [];
+      function emitVert(x, y) { pos.push(x, scene3d.terrainY(x, y) + WATER_LIFT, y); }
+      function quad(ax, ay, bx, by, cx, cy, dx, dy) {
+        emitVert(ax, ay); emitVert(bx, by); emitVert(cx, cy);
+        emitVert(bx, by); emitVert(dx, dy); emitVert(cx, cy);
+      }
+      const rings = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const segLen = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+        const steps = Math.max(1, Math.ceil(segLen / 36));
+        for (let k = 0; k <= steps; k++) {
+          if (i > 0 && k === 0) continue; // shared joint ring already emitted
+          rings.push(ringAt(i, k / steps));
+        }
+      }
+      for (let s = 0; s < rings.length - 1; s++) {
+        const r0 = rings[s], r1 = rings[s + 1];
+        quad(r0[0], r0[1], r0[2], r0[3], r1[2], r1[3], r1[0], r1[1]);
+      }
+      // Rounded caps: half-disc fans of radius hw around both ends.
+      function cap(pi, outX, outY, nrm) {
+        const px = pts[pi][0], py = pts[pi][1];
+        const SEG = 18;
+        let prevX = px + nrm[0] * hw, prevY = py + nrm[1] * hw;
+        for (let k = 1; k <= SEG; k++) {
+          const phi = Math.PI * k / SEG;
+          const rx = px + hw * (Math.cos(phi) * nrm[0] + Math.sin(phi) * outX);
+          const ry = py + hw * (Math.cos(phi) * nrm[1] + Math.sin(phi) * outY);
+          emitVert(px, py); emitVert(prevX, prevY); emitVert(rx, ry);
+          prevX = rx; prevY = ry;
+        }
+      }
+      {
+        const dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
+        const inv = 1 / (Math.hypot(dx, dy) || 1);
+        cap(0, -dx * inv, -dy * inv, mit[0]);
+        const n = pts.length - 1;
+        const ex = pts[n][0] - pts[n - 1][0], ey = pts[n][1] - pts[n - 1][1];
+        const einv = 1 / (Math.hypot(ex, ey) || 1);
+        cap(n, ex * einv, ey * einv, mit[n]);
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      addMesh(geom, waterMat, 'watercourse-water');
+    }
+    function watercourseDeck(wc, b) {
+      if (!b || !isFinite(b.x) || !isFinite(b.y)) return;
+      const L = Math.max(10, b.length || 120), W = Math.max(10, b.width || 60);
+      const a = b.angle || 0, ca = Math.cos(a), sa = Math.sin(a);
+      const nu = 10, nv = 6;
+      const pos = [];
+      function deckVert(u, v, lift) {
+        const x = b.x + u * ca - v * sa, y = b.y + u * sa + v * ca;
+        pos.push(x, scene3d.terrainY(x, y) + lift, y);
+      }
+      function deckQuad(u0, v0, u1, v1, u2, v2, u3, v3, liftA, liftB) {
+        // liftA for the (u0,v0)/(u1,v1) edge pair, liftB for (u2,v2)/(u3,v3)
+        deckVert(u0, v0, liftA); deckVert(u1, v1, liftA); deckVert(u2, v2, liftB);
+        deckVert(u1, v1, liftA); deckVert(u3, v3, liftB); deckVert(u2, v2, liftB);
+      }
+      const hl = L / 2, hw2 = W / 2;
+      for (let i = 0; i < nu; i++) {
+        const u0 = -hl + L * i / nu, u1 = -hl + L * (i + 1) / nu;
+        for (let j = 0; j < nv; j++) {
+          const v0 = -hw2 + W * j / nv, v1 = -hw2 + W * (j + 1) / nv;
+          deckQuad(u0, v0, u1, v0, u1, v1, u0, v1, DECK_LIFT, DECK_LIFT);
+        }
+      }
+      // Short skirt so the deck edge reads solid from the fixed camera rig.
+      const skirt = [];
+      for (let i = 0; i < nu; i++) {
+        const u0 = -hl + L * i / nu, u1 = -hl + L * (i + 1) / nu;
+        skirt.push([u0, -hw2, u1, -hw2], [u0, hw2, u1, hw2]);
+      }
+      for (let j = 0; j < nv; j++) {
+        const v0 = -hw2 + W * j / nv, v1 = -hw2 + W * (j + 1) / nv;
+        skirt.push([-hl, v0, -hl, v1], [hl, v0, hl, v1]);
+      }
+      for (let s = 0; s < skirt.length; s++) {
+        const e = skirt[s];
+        deckQuad(e[0], e[1], e[2], e[3], e[2], e[3], e[0], e[1], DECK_LIFT, -SKIRT_DROP);
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      addMesh(geom, deckMat, 'watercourse-deck');
+    }
+    for (let c = 0; c < courses.length; c++) {
+      const wc = courses[c];
+      if (!wc || !Array.isArray(wc.points) || wc.points.length < 2) continue;
+      watercourseWater(wc);
+      const bridges = Array.isArray(wc.bridges) ? wc.bridges : [];
+      for (let bI = 0; bI < bridges.length; bI++) watercourseDeck(wc, bridges[bI]);
+    }
+  }
+
   Scene3D.prototype.setWorld = function (world) {
     if (!this.ready) return;
     if (this.world === world) return;
@@ -15375,6 +15529,9 @@
       buildRoadIndex(world);
       buildTerrainMesh(world, this);
       buildRoadMesh(world, this);
+      if (world.continentWatercourses && world.continentWatercourses.length) {
+        buildWatercoursePhysical(world, this);
+      }
       if (!world.continentProfile) {
       buildWaterMesh(world, this);
       buildPadMesh(world, this);
