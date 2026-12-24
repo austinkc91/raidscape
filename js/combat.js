@@ -11,6 +11,8 @@
   // steadily charges the bow; the fully charged shot trades mobility for a
   // much tighter angle and a steadier hand at identical damage/mana cost,
   // then the window must re-charge from zero.
+  const MUZZLE_REACH = 44;
+  const BOW_SIDE = 4;
   const AIM_READY_TIME = 0.9;   // seconds of stillness before the next shot is aimed
   const AIM_SPREAD_MUL = 0.25;  // aimed shot holds 75% tighter native spread
   const AIM_ACC_BONUS = 0.06;   // aimed shot reads the target more accurately
@@ -1660,6 +1662,8 @@
     this.kills = 0;
     this.alertCd = 0;
     this.lowManaCd = 0;
+    this.aimX = player.x;
+    this.aimY = player.y;
     this.aimT = 0;              // roadmap #22 stationary aimed-shot charge
     this.fx = [];
     this.abilityCd = {};
@@ -2119,6 +2123,7 @@
     this.target = null;
     this.hover = null;
     this.targetT = 0;
+    this.aimT = 0;
     for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
     this.fx.length = 0;
     for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
@@ -2148,6 +2153,7 @@
     this.target = null;
     this.hover = null;
     this.targetT = 0;
+    this.aimT = 0;
     for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
     this.fx.length = 0;
     for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
@@ -2816,9 +2822,9 @@
     const bolts = def.bolts || 1;
     const aim = p.angle;
     const perp = aim + Math.PI / 2;
-    const side = def.kind === 'ranged' ? 4 : 6;
-    const mx = p.x + Math.cos(aim) * 44 + Math.cos(perp) * side;
-    const my = p.y + Math.sin(aim) * 44 + Math.sin(perp) * side;
+    const side = def.kind === 'ranged' ? BOW_SIDE : 6;
+    const mx = p.x + Math.cos(aim) * MUZZLE_REACH + Math.cos(perp) * side;
+    const my = p.y + Math.sin(aim) * MUZZLE_REACH + Math.sin(perp) * side;
     for (let i = 0; i < bolts; i++) {
       const boltAngle = aim + (this.rng() - 0.5) * 2 * spread;
       const bolt = this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, aimedShot ? Math.min(0.98, accuracy + AIM_ACC_BONUS) : accuracy);
@@ -3001,6 +3007,33 @@
     if (this.onAttack) this.onAttack('melee');
   };
 
+  // Follow the unspread bow heading, not the HUD's last-hit target. Free
+  // aim needs a clear muzzle. With a foe in line, check cover only up to
+  // first contact so a wall behind that foe cannot spoil the shot.
+  Combat.prototype._clearBowAim = function (def) {
+    const p = this.player;
+    const dx = Math.cos(p.angle), dy = Math.sin(p.angle);
+    const mx = p.x + dx * MUZZLE_REACH - dy * BOW_SIDE;
+    const my = p.y + dy * MUZZLE_REACH + dx * BOW_SIDE;
+    const ex = mx + dx * def.range, ey = my + dy * def.range;
+    let first = Infinity, closeBlocked = false;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.alive || e.removed) continue;
+      const r = e.r + def.boltR;
+      if (segCircleDist2(p.x, p.y, mx, my, e.x, e.y) <= r * r) {
+        if (losClear(this.world, p.x, p.y, e.x, e.y)) return true;
+        closeBlocked = true;
+        continue;
+      }
+      if (segCircleDist2(mx, my, ex, ey, e.x, e.y) <= r * r) {
+        first = Math.min(first, segEntryT(mx, my, ex, ey, e.x, e.y, r));
+      }
+    }
+    return !closeBlocked && losClear(this.world, p.x, p.y, mx, my) &&
+      (first === Infinity || losClear(this.world, mx, my, mx + (ex - mx) * first, my + (ey - my) * first));
+  };
+
   // Roadmap #22 — deliberate aimed shot risk window. Standing still with a
   // bow charges a steady aim; any movement (or holding a non-ranged weapon)
   // breaks the stance and resets it. Only a fully charged window fires an
@@ -3008,7 +3041,14 @@
   // capped so a long pause cannot bank more than one deliberate shot.
   Combat.prototype._updateAimWindow = function (dt, def) {
     const p = this.player;
-    if (!def || def.kind !== 'ranged' || p.moving) { this.aimT = 0; return; }
+    // The walk animation ignores slow movement and knockback.
+    const moved = p.x !== this.aimX || p.y !== this.aimY;
+    this.aimX = p.x;
+    this.aimY = p.y;
+    if (!def || def.kind !== 'ranged' || moved || p.moving || !this._clearBowAim(def)) {
+      this.aimT = 0;
+      return;
+    }
     const cur = (typeof this.aimT === 'number' && isFinite(this.aimT) && this.aimT > 0) ? this.aimT : 0;
     this.aimT = Math.min(AIM_READY_TIME, cur + Math.max(0, dt));
   };
