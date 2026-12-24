@@ -289,6 +289,56 @@
     const complete=total>0&&discovered===total;
     return {total,discovered,complete,title:complete?CROWN_TITLE:null,stars};
   }
+  // Regional Expedition Seals. Read-only atlas itineraries: each of the 13
+  // supported regions (legacy Haven excluded) tracks five real native events —
+  // its signature landmark discovery, its veil-echo discovery, two genuine
+  // profile dungeon ENTRANCE discoveries, and one truly successful scoped
+  // local-gate extraction. Pure observation of existing Save discovery keys
+  // and raw scoped extraction records (regionId:zoneId === true): never
+  // proximity credit, legacy bare zone keys, foreign or unknown gates, MIA or
+  // failed extractions, and never writes, rewards, unlocks or changes economy.
+  // Malformed or missing sources fail closed: a region without complete native
+  // sources is omitted, and no step is ever done without exact proof.
+  function expeditionSealStatus(context={}) {
+    const D=RS.ContinentData;
+    if(!D||typeof D.regionIds!=='function'||typeof D.getRegion!=='function')
+      return {total:0,earned:0,regions:[]};
+    const save=context.save===undefined?RS.Save:context.save;
+    const known=save&&typeof save.isDiscovered==='function'?k=>save.isDiscovered(k)===true:()=>false;
+    let extracted=null;
+    if(save&&typeof save.getExtractedZones==='function'){
+      try{const raw=save.getExtractedZones();if(raw&&typeof raw==='object')extracted=raw;}catch(err){extracted=null;}
+    }
+    const rt=RS.ContinentRuntime;
+    const regions=[];
+    for(const id of D.regionIds()){
+      if(id==='haven'||id==='isle')continue;
+      const r=D.getRegion(id);
+      if(!r||r.id!==id)continue;
+      const lm=r.landmark;
+      if(!lm||typeof lm.id!=='string'||!lm.id)continue;
+      const echo=RS.ContinentLandmarks&&typeof RS.ContinentLandmarks.veilEcho==='function'?RS.ContinentLandmarks.veilEcho(id):null;
+      if(!echo||typeof echo.id!=='string'||!echo.id)continue;
+      const profile=rt&&typeof rt.getProfile==='function'?rt.getProfile(id):null;
+      const dungeons=profile&&Array.isArray(profile.dungeons)?profile.dungeons:null;
+      if(!dungeons||dungeons.length!==2||dungeons.some(d=>!d||typeof d.id!=='string'||!d.id))continue;
+      const native=RS.Regions&&typeof RS.Regions.get==='function'?RS.Regions.get(id):null;
+      const zones=native&&Array.isArray(native.zones)?native.zones:null;
+      if(!zones||zones.length!==2||zones.some(z=>!z||typeof z.id!=='string'||!z.id))continue;
+      const steps=[
+        {key:'landmark:'+lm.id,label:'Discover '+(typeof lm.name==='string'&&lm.name?lm.name:lm.id),done:known('landmark:'+lm.id)},
+        {key:'landmark:'+echo.id,label:'Discover Veil Echo',done:known('landmark:'+echo.id)},
+        ...dungeons.map(d=>({key:'cave:'+d.id,label:'Discover '+(typeof d.name==='string'&&d.name?d.name:d.id)+' entrance',done:known('cave:'+d.id)})),
+        {key:'extract:'+id,label:'Extract successfully through a local gate',zoneIds:zones.map(z=>z.id),
+          done:!!extracted&&zones.some(z=>extracted[id+':'+z.id]===true)}
+      ];
+      if(new Set(steps.map(s=>s.key)).size!==steps.length)continue;
+      const completed=steps.filter(s=>s.done===true).length;
+      regions.push({regionId:id,name:typeof r.name==='string'?r.name:id,total:steps.length,completed,
+        complete:completed===steps.length,steps});
+    }
+    return {total:regions.length,earned:regions.filter(x=>x.complete).length,regions};
+  }
   RS.ContinentProgression=Object.freeze({combatLevel,canUnlock,entryCheck,isPlayable,lootPool,encounterDefs,
-    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus,veilCrownStatus});
+    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus,veilCrownStatus,expeditionSealStatus});
 })();
