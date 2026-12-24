@@ -5202,7 +5202,7 @@
   // --- backpack management
   LootSystem.prototype.dropStack = function (index) {
     if (index < 0 || index >= this.inv.items.length) return null;
-    const removed = this.inv.items.splice(index, 1)[0];
+    const removed = this.inv.items[index];
     const def = RS.ITEMS[removed.id];
     const p = this.player;
     const world = this.world;
@@ -5210,6 +5210,12 @@
     if (world && world.isBlocked) {
       const base = (typeof p.angle === 'number') ? p.angle : 0;
       // Prefer the ground just behind the player, with side/forward fallbacks.
+      // Same native LOS authority as drop recovery (_dropLosBlocked):
+      // never place a self-drop where the player could not search it back.
+      const losBlocked = function (tx, ty) {
+        return !!(RS.CombatUtil && RS.CombatUtil.losClear &&
+          !RS.CombatUtil.losClear(world, p.x, p.y, tx, ty));
+      };
       const tries = [
         [base + Math.PI, 52],
         [base + Math.PI + 0.55, 52],
@@ -5219,13 +5225,38 @@
         [base, 44],
         [base + Math.PI, 34]
       ];
+      let placed = false;
       for (let i = 0; i < tries.length; i++) {
         const tx = p.x + Math.cos(tries[i][0]) * tries[i][1];
         const ty = p.y + Math.sin(tries[i][0]) * tries[i][1];
-        if (!world.isBlocked(tx, ty, 14)) { x = tx; y = ty; break; }
+        if (!world.isBlocked(tx, ty, 14) && !losBlocked(tx, ty)) { x = tx; y = ty; placed = true; break; }
       }
+      // Last same-side resort: the actor's own point (trivially reachable).
+      if (!placed && !losBlocked(p.x, p.y)) { x = p.x; y = p.y; placed = true; }
+      // No legal endpoint: decline the drop without touching the pack.
+      if (!placed) return null;
     }
-    this._spawnDrop(x, y, [{ id: removed.id, count: removed.count }], 1, 'Dropped ' + ((def && def.name) || removed.id), true);
+    // Atomic self-drop: consume the exact stack only if the pile really
+    // lands; roll back any newly inserted container on phantom/no-op/throw.
+    const pack = this.inv.items;
+    const containersBefore = this.containers.length;
+    pack.splice(index, 1);
+    let spawned = null;
+    try {
+      spawned = this._spawnDrop(x, y, [{ id: removed.id, count: removed.count }], 1, 'Dropped ' + ((def && def.name) || removed.id), true);
+    } catch (e) {
+      spawned = null;
+    }
+    const landed = !!spawned && this.containers.length === containersBefore + 1 &&
+      this.containers[this.containers.length - 1] === spawned &&
+      spawned.items && spawned.items.length === 1 &&
+      spawned.items[0].id === removed.id && spawned.items[0].count === removed.count;
+    if (!landed) {
+      // Roll back only actual newly inserted items, restore exact pack slot.
+      while (this.containers.length > containersBefore) this.containers.pop();
+      pack.splice(index, 0, removed);
+      return null;
+    }
     if (RS.Render && RS.Render.spawnFloat) RS.Render.spawnFloat('DROPPED', p.x, p.y - 34, '#ffd166', 12);
     RS.Audio.drop();
     return removed;
