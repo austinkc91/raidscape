@@ -3643,7 +3643,7 @@
             // Bosses (lich, warlord, treant, ...) keep their scripted slams,
             // and a fully soaked ward (zero HP loss) never interrupts.
             if (e.hp < hpBefore && e.alive && e.windup >= 0 && isHeavy(e.kind) &&
-                !(e.def && e.def.boss) && !e.isSuperunique &&
+                !(e.def && e.def.boss) && e.rank !== 'boss' && !e.isWorldBoss && !e.isSuperunique &&
                 typeof e.cancelWindup === 'function') {
               e.cancelWindup();
               e.attackCd = Math.max(e.attackCd || 0, 0.8);
