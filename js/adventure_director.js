@@ -61,5 +61,46 @@
     });
   }
 
-  RS.AdventureDirector = Object.freeze({ patternFor: patternFor, PATTERNS: PATTERNS });
+  // ---- Roadmap #11: seeded opening rumor & opportunity ----------------
+  // The caravan always spawns, but terrain-dependent rolls can put the
+  // shrine on the objective list instead. Never predict a marker or route.
+  function describeOpening(encounter) {
+    if (!encounter || typeof RS.ContinentData?.getRegion !== 'function' || !RS.ENEMY_TYPES || !RS.ITEMS) return null;
+    const { regionId, seed, guardKinds } = encounter;
+    const region = RS.ContinentData.getRegion(regionId);
+    if (!region || !region.name) return null;
+
+    // Match generateExpedition in raid.js without consuming placement RNG.
+    const lantern = seed % 2 === 0;
+    const caravan = lantern ? 'Lantern Caravan' : 'Rune Caravan';
+    const cargo = (lantern ? ['bandage', 'herb'] : ['ore', 'rune_fire']).map(id => RS.ITEMS[id]);
+    const guards = guardKinds.map(kind => RS.ENEMY_TYPES[kind]);
+    if (cargo.concat(guards).some(def => !def || !def.name)) return null;
+    const escort = guards.map((guard, i) => (i === 0 ? 'Elite ' : '') + guard.name);
+    return Object.freeze({
+      regionId, seed,
+      title: 'Word from ' + region.name + ' — the ' + caravan + ' carries ' +
+        cargo[0].name + ' and ' + cargo[1].name + '.',
+      opportunity: escort.join(' · ') + ' — defeat all three guards to unlock the coffer.',
+    });
+  }
+
+  function openingFor(regionId, seed) {
+    return describeOpening(patternFor(regionId, seed));
+  }
+
+  // Full director plan for one launch seed: the opening rumor/opportunity
+  // plus the existing seeded encounter rotation. Pure and storage-free.
+  function plan(regionId, seed) {
+    const s = ((seed >>> 0) || 1) >>> 0;
+    const encounter = patternFor(regionId, s);
+    return Object.freeze({
+      regionId: String(regionId),
+      seed: s,
+      opening: describeOpening(encounter),
+      encounter,
+    });
+  }
+
+  RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS });
 })();
