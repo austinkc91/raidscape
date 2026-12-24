@@ -55,6 +55,9 @@
    return {text:describe(raid),stage:s.stage,goal:p.steps.length,target};}
  function stripHud(raid){if(!raid||!Array.isArray(raid.objectives))return;for(let i=raid.objectives.length-1;i>=0;i--)if(raid.objectives[i].id==='continent-campaign')raid.objectives.splice(i,1);if(raid.pinnedObjectiveId==='continent-campaign')raid.pinnedObjectiveId=null;}
  function syncHud(raid,world){const pinned=raid?.pinnedObjectiveId==='continent-campaign';stripHud(raid);const st=status(raid,world);if(!st||!raid?.objectives)return;if(pinned)raid.pinnedObjectiveId='continent-campaign';
-   raid.objectives.push({id:'continent-campaign',title:st.text,short:st.text,progress:st.stage,goal:st.goal,done:false,rewardCoins:0,rewardXp:null,rewardMat:null,...(st.target?{targetX:st.target.x,targetY:st.target.y}:{})});}
+   const o={id:'continent-campaign',title:st.text,short:st.text,progress:st.stage,goal:st.goal,done:false,rewardCoins:0,rewardXp:null,rewardMat:null};
+   if(st.stage===st.goal){Object.defineProperty(o,'targetX',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.x:undefined;}});Object.defineProperty(o,'targetY',{enumerable:true,configurable:true,get(){const z=nearestOpenExit(raid);return z?z.y:undefined;}});}
+   else if(st.target){o.targetX=st.target.x;o.targetY=st.target.y;}
+   raid.objectives.push(o);}
  RS.ContinentCampaigns=Object.freeze({plans,get,check,checkpoint,restore,gate,begin,describe,onDeath,finish,status,syncHud,stripHud});
 })();
