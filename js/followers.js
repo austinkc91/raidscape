@@ -915,8 +915,13 @@
         player.hp = Math.min(player.maxHp, player.hp + healAmt);
         if (combat && combat.spawnSplat) combat.spawnSplat(player, '+' + healAmt, 'heal', false);
       }
-      if (player && typeof player.mana === 'number' && typeof player.maxMana === 'number') {
-        player.mana = Math.min(player.maxMana, player.mana + Math.round(14 * s.abPow));
+      if (player && typeof player.mana === 'number') {
+        const manaAmt = Math.round(14 * s.abPow);
+        if (typeof player.restoreMana === 'function') {
+          player.restoreMana(manaAmt);
+        } else if (typeof player.manaMax === 'number') {
+          player.mana = Math.min(player.manaMax, player.mana + manaAmt);
+        }
       }
       active.hp = Math.min(active.maxHp, active.hp + Math.round(healAmt * 0.8));
       pulses.push({ x: active.x, y: active.y, r: 10, maxR: 135, color: '#8ef5ff', t: 0, dur: 0.55 });
