@@ -579,6 +579,56 @@
     if (!el.xpLayer) return;
     const def = RS.SKILLS[id];
     const shown = Math.max(1, Math.round(amount));
+    const div = document.createElement('div');
+    div.className = 'xp-pop';
+    div.style.setProperty('--sc', def.color);
+    div.innerHTML = '<span class="xp-ico">' + RS.Icons.svg(def.icon) + '</span><span class="xp-txt">+' + fmtXp(shown) + ' ' + def.name + '</span>';
+    el.xpLayer.appendChild(div);
+
+    const rect = { el: div };
+    placePopup(rect, ctx, idx, collectPopupObstacles(ctx, true));
+    popupRects.push(rect);
+    // Keep the layer bounded even if the game runs for a long time.
+    while (el.xpLayer.children.length > 14) {
+      const first = el.xpLayer.firstChild;
+      el.xpLayer.removeChild(first);
+      for (let i = popupRects.length - 1; i >= 0; i--) {
+        if (popupRects[i].el === first) { popupRects.splice(i, 1); break; }
+      }
+    }
+    setTimeout(function () {
+      if (div.parentNode) div.parentNode.removeChild(div);
+      for (let i = popupRects.length - 1; i >= 0; i--) {
+        if (popupRects[i].el === div) { popupRects.splice(i, 1); break; }
+      }
+    }, 1450);
+  }
+
+  function collectPopupObstacles(ctx, force) {
+    if (!RS.UI || !RS.UI.collectObstacles) return 0;
+    return RS.UI.collectObstacles(ctx.W || window.innerWidth, ctx.H || window.innerHeight, !!ctx.touch, force);
+  }
+
+  // Use the HUD's throttled layout cache between grants. Only move
+  // obstructed elements so their CSS rise and original expiry keep running.
+  function refreshPopups(ctx) {
+    if (!popupRects.length) return;
+    const n = collectPopupObstacles(ctx, false);
+    if (!n) return;
+    for (let i = 0; i < popupRects.length; i++) {
+      const rect = popupRects[i];
+      for (let k = 0; k < n; k++) {
+        const o = RS.UI.obstacles[k];
+        if (rect.r > o.l && rect.l < o.r && rect.b > o.t && rect.t < o.b) {
+          placePopup(rect, ctx, 0, n);
+          break;
+        }
+      }
+    }
+  }
+
+  function placePopup(rect, ctx, idx, obsN) {
+    const div = rect.el;
     const W = (ctx && ctx.W) || window.innerWidth;
     const H = (ctx && ctx.H) || window.innerHeight;
 
@@ -597,12 +647,6 @@
       }
     }
 
-    const div = document.createElement('div');
-    div.className = 'xp-pop';
-    div.style.setProperty('--sc', def.color);
-    div.innerHTML = '<span class="xp-ico">' + RS.Icons.svg(def.icon) + '</span><span class="xp-txt">+' + fmtXp(shown) + ' ' + def.name + '</span>';
-    el.xpLayer.appendChild(div);
-
     // Measure the popup so placement clears HUD panels, hitsplat lanes and
     // other XP popups. The CSS rise animation sweeps the popup from
     // translateY(-20%) to translateY(-235%), so collision uses the whole
@@ -612,11 +656,7 @@
     const riseTop = 2.35 * ph;
     const fallBot = 0.8 * ph;
     const insets = (RS.UI && RS.UI.safeInsets) || { t: 0, r: 0, b: 0, l: 0 };
-    let obs = [], obsN = 0;
-    if (RS.UI && RS.UI.collectObstacles) {
-      obsN = RS.UI.collectObstacles(W, H, !!(ctx && ctx.touch), true);
-      obs = RS.UI.obstacles || [];
-    }
+    const obs = (RS.UI && RS.UI.obstacles) || [];
     // Live screen-space combat overlays drawn on the 2D canvas (hitsplats,
     // floating combat text, loot labels). XP popups are DOM elements above the
     // canvas, so they must not land on top of these.
@@ -647,13 +687,16 @@
     const minY = insets.t + 8 + riseTop;
     const maxY = Math.max(minY, H - insets.b - 8 - fallBot);
     const blocked = function (x, y) {
+      // Test the same pixel-rounded position published to the DOM and combat.
+      x = Math.round(x);
+      y = Math.round(y);
       const x0 = x - halfW, x1 = x + halfW;
       const y0 = y - riseTop, y1 = y + fallBot;
       if (x0 < insets.l + 8 || x1 > W - insets.r - 8) return true;
       if (y0 < insets.t + 8 || y1 > H - insets.b - 8) return true;
       for (let k = 0; k < obsN; k++) {
         const o = obs[k];
-        if (x1 > o.l && x0 < o.r && y1 > o.t && y0 < o.b) return true;
+        if (x1 + 4 > o.l && x0 - 4 < o.r && y1 + 4 > o.t && y0 - 4 < o.b) return true;
       }
       for (let k = 0; k < popRects.length; k++) {
         const o = popRects[k];
@@ -745,23 +788,14 @@
     sx = U.clamp(sx, minX, maxX);
     sy = U.clamp(sy, minY, maxY);
 
-    div.style.left = Math.round(sx) + 'px';
-    div.style.top = Math.round(sy) + 'px';
-    popupRects.push({ l: sx - halfW - 4, t: sy - riseTop - 4, r: sx + halfW + 4, b: sy + fallBot + 4, el: div });
-    // Keep the layer bounded even if the game runs for a long time.
-    while (el.xpLayer.children.length > 14) {
-      const first = el.xpLayer.firstChild;
-      el.xpLayer.removeChild(first);
-      for (let i = popupRects.length - 1; i >= 0; i--) {
-        if (popupRects[i].el === first) { popupRects.splice(i, 1); break; }
-      }
-    }
-    setTimeout(function () {
-      if (div.parentNode) div.parentNode.removeChild(div);
-      for (let i = popupRects.length - 1; i >= 0; i--) {
-        if (popupRects[i].el === div) { popupRects.splice(i, 1); break; }
-      }
-    }, 1450);
+    sx = Math.round(sx);
+    sy = Math.round(sy);
+    div.style.left = sx + 'px';
+    div.style.top = sy + 'px';
+    rect.l = sx - halfW - 4;
+    rect.t = sy - riseTop - 4;
+    rect.r = sx + halfW + 4;
+    rect.b = sy + fallBot + 4;
   }
 
   function flushPending(ctx) {
@@ -826,6 +860,7 @@
 
   function update(dt, ctx) {
     ctx = ctx || {};
+    refreshPopups(ctx);
     if (pendingTimer > 0) {
       pendingTimer -= dt;
       if (pendingTimer <= 0) flushPending(ctx);
