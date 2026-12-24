@@ -540,8 +540,32 @@
   }
 
   function depositExtras(button) {
-    const n = RS.Save.depositLoadoutExtras && RS.Save.depositLoadoutExtras();
-    if (!Number.isSafeInteger(n) || n < 0) return saveFailed(button);
+    const save = RS.Save;
+    let n = 0;
+    try {
+      // Derive the exact allowed change before calling the mutator. The
+      // weapon, bank (including stack order), and all other progress stay put.
+      const expected = lo();
+      for (const slot of slotOrder()) {
+        if (slot !== 'weapon' && expected.gear[slot]) {
+          expected.gear[slot] = null;
+          n++;
+        }
+      }
+      n += expected.meds.filter(Boolean).length;
+      expected.meds = [null, null];
+      expected.armor = null;
+      expected.ammoCount = 0;
+      if (n > 0) {
+        const profile = JSON.stringify(Object.assign({}, save.data, { loadout: expected }));
+        const committed = save.editLoadout(function () {
+          return save.depositLoadoutExtras() === n && JSON.stringify(save.data) === profile;
+        });
+        if (!committed) return saveFailed(button);
+      }
+    } catch (e) {
+      return saveFailed(button);
+    }
     RS.Audio.click();
     if (button) flashBtn(button, n > 0 ? 'DEPOSITED (' + n + ')' : 'ALL IN BANK');
     renderAll();

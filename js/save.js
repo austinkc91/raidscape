@@ -1398,7 +1398,7 @@
     // half-granted state can reach storage; txCommit performs the single
     // observable write. Ordinary callers are unchanged: save() still never
     // throws (the return value was previously undefined and is ignored).
-    if (txDepth > 0) return false;
+    if (txOpen()) return false;
     return writeNow();
   }
 
@@ -1409,6 +1409,7 @@
   // pre-turn-in profile (stack identity/order, quests, slayer, waystones,
   // skills) so a retry after storage recovery grants rewards exactly once.
   let txDepth = 0;
+  let editingLoadout = false;
   let txSnapshot = null;
   // User-facing feedback (milestone hints, level-up banners/popups) raised
   // while a transaction is open is queued here and only released after the
@@ -1417,10 +1418,11 @@
   let txFeedback = [];
 
   function txOpen() {
-    return txDepth > 0;
+    return editingLoadout || txDepth > 0;
   }
 
   function txBegin() {
+    if (editingLoadout) return false;
     if (txDepth === 0) txSnapshot = JSON.parse(JSON.stringify(data));
     txDepth++;
   }
@@ -1429,7 +1431,7 @@
   // transaction (or without an open one) it runs immediately, so ordinary
   // non-transactional callers are unchanged.
   function txDefer(fn) {
-    if (typeof fn !== 'function') return;
+    if (editingLoadout || typeof fn !== 'function') return;
     if (txDepth > 0) txFeedback.push(fn);
     else fn();
   }
@@ -1437,6 +1439,7 @@
   // Returns true only when the deferred write actually reached storage. On
   // failure the caller must txAbort() (the snapshot is kept until then).
   function txCommit() {
+    if (editingLoadout) return false;
     txDepth = Math.max(0, txDepth - 1);
     const ok = writeNow();
     if (ok && txDepth === 0) {
@@ -1451,6 +1454,7 @@
   }
 
   function txAbort() {
+    if (editingLoadout) return;
     txDepth = Math.max(0, txDepth - 1);
     if (txDepth === 0 && txSnapshot) {
       data = txSnapshot;
@@ -1625,6 +1629,24 @@
     return true;
   }
 
+  // Run Home's synchronous edit on a disposable profile with autosaves
+  // and feedback suppressed. Publish only the approved loadout.
+  function editLoadout(checkEdit) {
+    if (txOpen()) return false;
+    const live = data;
+    data = JSON.parse(JSON.stringify(live));
+    editingLoadout = true;
+    let loadout;
+    try {
+      if (checkEdit() !== true) return false;
+      loadout = data.loadout;
+    } finally {
+      data = live;
+      editingLoadout = false;
+    }
+    return commitHomeChanges({ loadout });
+  }
+
   function depositLoadoutExtras() {
     const cur = validateLoadout(false);
     // The bank owns the stacks already. Release reservations only, keeping
@@ -1633,6 +1655,7 @@
     for (const slot of slotOrder()) {
       if (slot !== 'weapon' && cur.gear[slot]) cleared++;
     }
+    if (!cleared) return 0;
     return setLoadout({ gear: { weapon: cur.gear.weapon } }) ? cleared : false;
   }
   // ---------------------------------------------------------- loadout api
@@ -1644,6 +1667,10 @@
 
   function setLoadout(lo) {
     const loadout = normalizeLoadout(data.stash, lo, runtimeLevel);
+    if (editingLoadout) {
+      data.loadout = loadout;
+      return loadout;
+    }
     return commitHomeChanges({ loadout }) ? loadout : false;
   }
 
@@ -2478,6 +2505,7 @@
     removeFromStash,
     removeAnyFromStash,
     autoStackStash,
+    editLoadout,
     depositLoadoutExtras,
     validateLoadout,
     setLoadout,
