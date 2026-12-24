@@ -398,6 +398,11 @@
     }
     RS.UI.resetCache();
     setScreen('raid');
+    // 32story — immutable quest-step snapshot at successful legitimate spawn;
+    // finishRaid diffs this against the final durable Save for the debrief.
+    raid.storySpawnQuests = (RS.Save && RS.Save.getQuests)
+      ? JSON.parse(JSON.stringify(RS.Save.getQuests()))
+      : null;
     RS.UI.updateLayout(W, H, input.isTouchUI());
     RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     const spawnBiome = world.biomeAt ? world.biomeAt(player.x, player.y) : null;
@@ -1058,6 +1063,12 @@
     const campaignResult=RS.ContinentCampaigns?.finish(raid,outcome);
     if(campaignResult){summary.continentCampaign=campaignResult;
       if(campaignResult.ok&&campaignResult.done)summary.bonusLines.push({label:campaignResult.name,value:'Complete · '+campaignResult.reward.count+'× '+RS.ITEMS[campaignResult.reward.id].name,tone:'accent'});
+    }
+    // 32story — honest debrief: only positive durable story-step deltas
+    // between the spawn snapshot and the final Save, stamped with the real
+    // outcome. Read-only; never grants rewards or claims banked loot.
+    if (raid.storySpawnQuests && RS.UI && RS.UI.storyRaidNotes) {
+      summary.storyNotes = RS.UI.storyRaidNotes(raid.storySpawnQuests, RS.Save.getQuests(), outcome) || [];
     }
     regionSessions.clear();
     RS.UI.showResult(outcome, raid, RS.Save.data, summary, xpSummary);

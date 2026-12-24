@@ -1335,6 +1335,7 @@
   }
 
   function showHint(text, seconds) {
+    if (!el.hint) return; // UI not initialised (headless/diagnostic contexts): no-op, never throw.
     hintNext = null;
     // A plain hint replaces any stale first-raid guide card still queued.
     if (hintQueue.length) hintQueue = hintQueue.filter(function (q) { return !q.guide; });
@@ -1585,6 +1586,33 @@
       lootRows(list, mode) + '</div>';
   }
 
+  // 32story — raid diary debrief. Pure, read-only diff of two genuine
+  // Save.getQuests() snapshots (immutable raid-spawn copy vs the final
+  // durable Save), stamped with the actual raid outcome. Only positive
+  // durable step deltas are reported; unchanged steps stay silent (no
+  // clutter), and nothing here mutates the Save or grants rewards.
+  function storyRaidNotes(before, after, outcome) {
+    const rows = [];
+    if (!after || typeof after !== 'object') return rows;
+    const stamp = (typeof outcome === 'string' && outcome) ? outcome : 'missing';
+    const bQuests = (before && typeof before === 'object') ? before : {};
+    for (const qid in after) {
+      const aSt = after[qid];
+      if (!aSt || typeof aSt !== 'object') continue;
+      const aSteps = (aSt.steps && typeof aSt.steps === 'object') ? aSt.steps : {};
+      const bSt = bQuests[qid];
+      const bSteps = (bSt && bSt.steps && typeof bSt.steps === 'object') ? bSt.steps : {};
+      for (const sid in aSteps) {
+        const aN = Number(aSteps[sid]);
+        const bN = (bSt && sid in bSteps) ? Number(bSteps[sid]) : 0;
+        const a = Number.isFinite(aN) ? aN : 0;
+        const b = Number.isFinite(bN) ? bN : 0;
+        if (a - b > 0) rows.push({ questId: qid, stepId: sid, delta: a - b, outcome: stamp });
+      }
+    }
+    return rows;
+  }
+
   function showResult(outcome, raid, saveData, summary, xpSummary) {
     const extracted = outcome === 'extracted';
     const killed = outcome === 'killed';
@@ -1663,7 +1691,8 @@
     if (el.resultExpedition) {
       const objs = (summary && summary.objectives) || [];
       const discs = (summary && summary.discoveries) || [];
-      if (objs.length || discs.length) {
+      const storyNotes = (summary && summary.storyNotes) || [];
+      if (objs.length || discs.length || storyNotes.length) {
         let eh = '';
         if (objs.length) {
           let doneN = 0;
@@ -1689,6 +1718,29 @@
               '<span class="re-check">★</span>' +
               '<span class="re-name">' + escHtml(d.name) + '</span>' +
               '<span class="re-status">' + escHtml(tag) + '</span>' +
+              '</div>';
+          }
+          eh += '</div></div>';
+        }
+        if (storyNotes.length) {
+          // 32story debrief: honest surviving progress only — a non-extracted
+          // raid keeps its quest steps in the Save but claims no banked loot.
+          eh += '<div class="re-group"><div class="re-head"><span>STORY DEBRIEF</span><span>' + storyNotes.length + ' step' + (storyNotes.length === 1 ? '' : 's') + ' advanced</span></div><div class="re-list">';
+          for (let i = 0; i < storyNotes.length; i++) {
+            const n = storyNotes[i];
+            let qTitle = n.questId, sLabel = n.stepId;
+            const qd = (RS.Quests && RS.Quests.get) ? RS.Quests.get(n.questId) : null;
+            if (qd && qd.title) qTitle = qd.title;
+            if (qd && qd.steps) {
+              for (let j = 0; j < qd.steps.length; j++) {
+                if (qd.steps[j].id === n.stepId) { sLabel = qd.steps[j].label || qd.steps[j].id; break; }
+              }
+            }
+            const banked = n.outcome === 'extracted';
+            eh += '<div class="re-row' + (banked ? ' done' : '') + '">' +
+              '<span class="re-check">' + (banked ? '✓' : '◆') + '</span>' +
+              '<span class="re-name">' + escHtml(qTitle) + ' · ' + escHtml(sLabel) + '</span>' +
+              '<span class="re-status">+' + n.delta + ' · ' + (banked ? 'BANKED' : 'KEPT · NOT BANKED') + '</span>' +
               '</div>';
           }
           eh += '</div></div>';
@@ -3661,6 +3713,7 @@
     noticeFree: noticeFree,
     updateTitleCareer,
     showResult,
+    storyRaidNotes,
     updateHud,
     collectObstacles,
     obstacles,
