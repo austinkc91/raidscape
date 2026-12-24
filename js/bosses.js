@@ -697,20 +697,38 @@
   // =========================================================================
   // 6. Telegraph Pattern Spawning & Resolution
   // =========================================================================
+  // Ward center placement. Random samples keep authored variety, but when they
+  // are exhausted (or all land in walls) a bounded deterministic ring sweep
+  // guarantees a genuinely clear physical center: real radius-42 center
+  // clearance via world.isBlocked plus >=165 separation from existing wards.
+  // Returns null only when no valid center exists at all — the caller then
+  // fails safe by skipping the special instead of emitting a misleading
+  // blocked/duplicate ward (boss keeps normal attacks).
   function findSafeSpotPos(boss, world, minD, maxD, existing) {
+    const clear = function (x, y) {
+      if (world && world.isBlocked && world.isBlocked(x, y, 42)) return false;
+      for (let i = 0; i < existing.length; i++) {
+        if (Math.hypot(x - existing[i].x, y - existing[i].y) < 165) return false;
+      }
+      return true;
+    };
     for (let tries = 0; tries < 24; tries++) {
       const a = Math.random() * TAU;
       const d = minD + Math.random() * (maxD - minD);
       const x = boss.x + Math.cos(a) * d;
       const y = boss.y + Math.sin(a) * d;
-      if (world && world.isBlocked && world.isBlocked(x, y, 42)) continue;
-      let tooClose = false;
-      for (let i = 0; i < existing.length; i++) {
-        if (Math.hypot(x - existing[i].x, y - existing[i].y) < 165) { tooClose = true; break; }
-      }
-      if (!tooClose) return { x: x, y: y };
+      if (clear(x, y)) return { x: x, y: y };
     }
-    return { x: boss.x + minD, y: boss.y };
+    // Bounded deterministic fallback: 9 rings x 48 angles = 432 checks max.
+    for (let d = minD; d <= maxD + 0.001; d += 20) {
+      for (let i = 0; i < 48; i++) {
+        const a = i * TAU / 48;
+        const x = boss.x + Math.cos(a) * d;
+        const y = boss.y + Math.sin(a) * d;
+        if (clear(x, y)) return { x: x, y: y };
+      }
+    }
+    return null;
   }
 
   function triggerPattern(e, pat, ctx) {
@@ -815,6 +833,11 @@
       const sr = pat.safeR || 72;
       for (let i = 0; i < sc; i++) {
         const pos = findSafeSpotPos(e, world, 130, 290, safeSpots);
+        if (!pos) {
+          // Fail-safe without special: no valid clear pair exists, so skip the
+          // cataclysm entirely rather than warn a lethal arena with fake wards.
+          return;
+        }
         safeSpots.push({ x: pos.x, y: pos.y, r: sr, label: pat.wardName || 'SAFE' });
       }
       state.telegraphs.push({
