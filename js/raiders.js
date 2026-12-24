@@ -836,6 +836,21 @@
     return true;
   }
 
+  function lootPathClear(world, r, con) {
+    if (!world || !RS.CombatUtil || !RS.CombatUtil.losClear) return true;
+    const col = con._collider;
+    if (!col || col.disabled || col.container !== con) {
+      return RS.CombatUtil.losClear(world, r.x, r.y, con.x, con.y);
+    }
+    // Solid chests have a centered box. Trace to just outside its near face
+    // because the world counts even a segment ending on the face as blocked.
+    const dx = r.x - col.x, dy = r.y - col.y;
+    const scale = Math.max(Math.abs(dx) / (col.w / 2), Math.abs(dy) / (col.h / 2));
+    if (scale <= 1) return false;
+    const t = Math.min(1, 1 / scale + 1e-6);
+    return RS.CombatUtil.losClear(world, r.x, r.y, col.x + dx * t, col.y + dy * t);
+  }
+
   // ---- Complete looting a container or dropped pile
   function finishLootingContainer(r, con) {
     if (!con) return;
@@ -1140,10 +1155,22 @@
         r.brake(dt, c);
         r.face(Math.atan2(con.y - r.y, con.x - r.x));
         r.applyTurn(dt);
+        if (!lootPathClear(world, r, con)) {
+          // Hold position against the obstruction: no progress, no theft.
+          return;
+        }
         r.lootProgress += dt;
         if (r.lootProgress >= r.lootDuration) {
-          finishLootingContainer(r, con);
-          r.aiState = 'roam';
+          // Re-validate the live target and LOS at the moment of transfer so
+          // a wall that appears mid-search cannot yield a through-wall theft.
+          const live = r.targetContainer;
+          const stillValid = live === con && !con.broken &&
+            !(con.state === 'open' && !con.drop) &&
+            !(con.drop && (!con.items || con.items.length === 0));
+          if (stillValid && lootPathClear(world, r, con)) {
+            finishLootingContainer(r, con);
+            r.aiState = 'roam';
+          }
         }
         return;
       }
