@@ -276,7 +276,17 @@
     extract: ['Bag\'s full — heading out!', 'Extracting with the haul!', 'Portal\'s open, out of here!'],
     noise: ['Hear that fight?', 'Someone\'s swinging nearby...', 'Sounds like a score!'],
     heal: ['*munches ', '*sips '],
+    goal: ['Their caravan — we want it too!', 'That bounty has our name on it!', 'Contested ground — move!'],
   };
+
+  // Roadmap #15: roaming rivals pursue the SAME live expedition targets the
+  // player tracks (guarded caravan coffer, cursed shrine chest, roaming
+  // bounty). Pursuit range is generous but finite — rivals only genuinely
+  // contest expeditions they can actually reach, never a fake global chase.
+  const EXPEDITION_PURSUE_RANGE = 1600;
+  // Matches the native fight_monster engagement band so a goal-acquired
+  // guardian never immediately drops out of the fight state.
+  const EXPEDITION_ENGAGE_RANGE = 680;
 
   const state = {
     active: false,
@@ -667,6 +677,113 @@
     return best;
   }
 
+  // ---- Roadmap #15: real expedition competing goals --------------------
+  // The live raid ledger (raid.encounters) is the single source of truth for
+  // what a genuine expedition target is. A goal is only ever "active" while
+  // its real actors are real: guards/wave enemies/bounty actually alive for
+  // the fight stage, or the actual coffer actually unlocked-and-lootable for
+  // the loot stage. No minted targets, no predicted markers.
+  function expeditionRegionId() {
+    const w = state.world;
+    return (w && w.region && w.region.id) ||
+      (w && w.continentProfile && w.continentProfile.id) || 'isle';
+  }
+
+  function containerLootable(con) {
+    return !!con && !con.locked && !con.broken && con.state === 'closed' &&
+      (!con.items || con.items.length > 0 || con.guaranteedItems || con.extraRolls ||
+        con.tier > 0);
+  }
+
+  function liveExpeditionGoals(r) {
+    const raid = state.raid;
+    if (!raid || !raid.encounters || !raid.encounters.length) return [];
+    const out = [];
+    const encs = raid.encounters;
+    for (let i = 0; i < encs.length; i++) {
+      const enc = encs[i];
+      if (!enc || enc.done) continue;
+      let stage = null;
+      if (enc.kind === 'caravan') {
+        const guards = [];
+        const roster = enc.guards || [];
+        for (let g = 0; g < roster.length; g++) {
+          if (roster[g] && roster[g].alive && !roster[g].removed) guards.push(roster[g]);
+        }
+        if (guards.length) stage = { monsters: guards, container: null };
+        else if (containerLootable(enc.chest)) stage = { monsters: [], container: enc.chest };
+      } else if (enc.kind === 'shrine') {
+        const wave = [];
+        const roster = enc.waveEnemies || [];
+        for (let g = 0; g < roster.length; g++) {
+          if (roster[g] && roster[g].alive && !roster[g].removed) wave.push(roster[g]);
+        }
+        if (wave.length) stage = { monsters: wave, container: null };
+        else if (containerLootable(enc.rewardChest)) stage = { monsters: [], container: enc.rewardChest };
+      } else if (enc.kind === 'bounty') {
+        if (enc.enemy && enc.enemy.alive && !enc.enemy.removed) {
+          stage = { monsters: [enc.enemy], container: null };
+        }
+      }
+      if (!stage) continue;
+      const d = Math.hypot((enc.x || 0) - r.x, (enc.y || 0) - r.y);
+      if (d > EXPEDITION_PURSUE_RANGE) continue;
+      out.push({ enc: enc, stage: stage, dist: d });
+    }
+    out.sort(function (a, b) { return a.dist - b.dist; });
+    return out;
+  }
+
+  // Roadmap #15: rivals contest the SAME expeditions the player tracks, so
+  // every live ledger encounter must appear in the native objective ledger.
+  // This mirrors the exact objective shapes raid.js generateExpedition pushes
+  // (same ids, reward slots and payout profiles) and only fills the slot the
+  // seeded shrine/caravan/bounty choice left untracked. Completion stays
+  // entirely player-driven through Raid.onEnemyDeath / onContainerLooted;
+  // the shared reward slots still dedupe, so no bonus is ever doubled.
+  function ensureExpeditionObjectives() {
+    const raid = state.raid;
+    if (!raid || !raid.encounters || !raid.objectives) return;
+    const rid = expeditionRegionId();
+    for (let i = 0; i < raid.encounters.length; i++) {
+      const enc = raid.encounters[i];
+      if (!enc || enc.done) continue;
+      let tracked = false;
+      for (let j = 0; j < raid.objectives.length; j++) {
+        if (raid.objectives[j] && raid.objectives[j].encounterId === enc.id) { tracked = true; break; }
+      }
+      if (tracked) continue;
+      const tier = enc.tier || 2;
+      let obj = null;
+      if (enc.kind === 'caravan') {
+        obj = { id: 'obj_caravan', rewardSlot: 'encounter', kind: 'encounter',
+          encounterId: enc.id, title: 'Plunder the ' + (enc.short || 'caravan'),
+          short: enc.short || 'caravan', targetX: enc.x, targetY: enc.y,
+          progress: 0, goal: 1, done: false, tier: tier, regionId: rid,
+          rewardCoins: 220 + tier * 50,
+          rewardXp: { skill: 'scavenging', xp: 100 + tier * 20 },
+          rewardMat: { id: 'ore', count: 3 } };
+      } else if (enc.kind === 'shrine') {
+        obj = { id: 'obj_shrine', rewardSlot: 'encounter', kind: 'encounter',
+          encounterId: enc.id, title: 'Purify the ' + (enc.short || 'shrine'),
+          short: enc.short || 'shrine', targetX: enc.x, targetY: enc.y,
+          progress: 0, goal: 1, done: false, tier: tier, regionId: rid,
+          rewardCoins: 240 + tier * 50,
+          rewardXp: { skill: 'magic', xp: 110 + tier * 20 },
+          rewardMat: { id: 'soul_gem', count: 1 } };
+      } else if (enc.kind === 'bounty') {
+        obj = { id: 'obj_bounty', rewardSlot: 'exploration', kind: 'encounter',
+          encounterId: enc.id, title: 'Hunt ' + (enc.name || 'the bounty'),
+          short: 'Hunt ' + (enc.short || enc.name || 'bounty'),
+          targetX: enc.x, targetY: enc.y, progress: 0, goal: 1, done: false,
+          tier: tier, regionId: rid, rewardCoins: 280 + tier * 60,
+          rewardXp: { skill: 'defence', xp: 130 },
+          rewardMat: { id: 'soul_gem', count: 1 } };
+      }
+      if (obj) raid.objectives.push(obj);
+    }
+  }
+
   // ---- Helper: find nearest open extraction zone
   function findNearestExtract(r) {
     const raid = state.raid;
@@ -894,8 +1011,23 @@
         con.__arcaneThief = r;
       }
     }
+    // Roadmap #15: a successful native search of the rival's own expedition
+    // target resolves that specific goal. Player-ledger completion remains
+    // exclusively Raid.onContainerLooted's authority — rival looting never
+    // touches raid.objectives here.
+    if (r.expeditionGoal && r.expeditionGoal.target === con && took > 0) {
+      r.expeditionGoal.resolved = true;
+    }
     r.targetContainer = null;
     r.lootProgress = 0;
+  }
+
+  // Roadmap #15: public read-only view of the rival's current contested
+  // expedition goal; null when none is live or the goal was resolved.
+  function getExpeditionGoal(r) {
+    const g = r && r.expeditionGoal;
+    if (!g || g.resolved || !g.enc || g.enc.done) return null;
+    return { regionId: g.regionId, kind: g.kind, encounterId: g.encounterId, target: g.target };
   }
 
   // ---- Core Rival Raider per-frame AI update
@@ -1211,6 +1343,53 @@
     }
 
     // STATE: ROAM (pick chests, dropped piles, monsters, or new map waypoints)
+    // Roadmap #15: contested expedition goals take priority over generic
+    // wander loot — a rival that can genuinely reach a live caravan/shrine/
+    // bounty competes for it: fight the real guard roster, then claim the
+    // real coffer once it unlocks. Boss campers stay bound to their lair.
+    if (r.archetype.id !== 'boss_camper') {
+      const goals = liveExpeditionGoals(r);
+      if (goals.length) {
+        const g = goals[0];
+        const enc = g.enc;
+        // The goal's target is always the expedition's real prize (coffer/
+        // reward chest/bounty prey) — the fight stage is the means, not the end.
+        const prize = g.stage.container ||
+          (enc.kind === 'caravan' ? enc.chest :
+            enc.kind === 'shrine' ? enc.rewardChest : (enc.enemy || null));
+        r.expeditionGoal = {
+          enc: enc, regionId: expeditionRegionId(), kind: enc.kind,
+          encounterId: enc.id, target: prize, resolved: false,
+        };
+        if (g.stage.container) {
+          r.targetContainer = g.stage.container;
+          r.lootProgress = 0;
+          r.aiState = 'loot';
+          return;
+        }
+        let best = null, bestD = EXPEDITION_ENGAGE_RANGE;
+        for (let gi = 0; gi < g.stage.monsters.length; gi++) {
+          const m = g.stage.monsters[gi];
+          const md = Math.hypot(m.x - r.x, m.y - r.y);
+          if (md < bestD) { bestD = md; best = m; }
+        }
+        if (best) {
+          r.targetMonster = best;
+          r.aiState = 'fight_monster';
+          if (r.barkT <= 0) say(r, pick(BARKS.goal), '#ffd599');
+          return;
+        }
+        // Guardians still alive but out of reach: real approach steering
+        // toward the actual encounter — never a teleport, never a fake chase.
+        r.goalX = enc.x;
+        r.goalY = enc.y;
+        r.goalTimer = 6;
+        r.steer(dt, c, enc.x, enc.y, moveSpeed);
+        r.applyTurn(dt);
+        return;
+      }
+      r.expeditionGoal = null;
+    }
     const lootTarget = findBestLootTarget(r, 820);
     if (lootTarget) {
       r.targetContainer = lootTarget;
@@ -1366,6 +1545,10 @@
     state.extractedCount = 0;
     state.slainCount = 0;
     state.wildyContainer = null;
+    // Roadmap #15: every live ledger encounter (guarded caravan, cursed
+    // shrine, roaming bounty) is a real competing goal for rivals AND for the
+    // player, so the native objective ledger tracks each one exactly once.
+    ensureExpeditionObjectives();
 
     // Spawn any previous Wilderness death drop so both player and rival raiders can race for it!
     spawnSavedWildernessDrop(ctx.world, ctx.lootSys);
@@ -1615,7 +1798,7 @@
     if(state.world)regionCache.set(state.world,Object.assign({},state));
     const totals={slainCount:state.slainCount,extractedCount:state.extractedCount};
     const saved=regionCache.get(ctx.world);
-    if(saved)Object.assign(state,saved,{player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});
+    if(saved){Object.assign(state,saved,{player:ctx.player,combat:ctx.combat,lootSys:ctx.lootSys,raid:ctx.raid});ensureExpeditionObjectives();}
     else startRaid(ctx);
     Object.assign(state,totals);
   }
@@ -1629,6 +1812,7 @@
     drawWorldMarkers: drawWorldMarkers,
     drawMinimap: drawMinimap,
     spawnRivalRaider: spawnRivalRaider,
+    getExpeditionGoal: getExpeditionGoal,
     getActive: function () { return state.raiders; },
     getStats: function () {
       return {
