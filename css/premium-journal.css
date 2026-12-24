@@ -401,8 +401,19 @@
     text-align: center;
     white-space: nowrap;
     pointer-events: none;
-    animation: rj-result-cue 1s linear both;
-    animation-timeline: scroll(block);
+  }
+  /* Truthful capability gate: the scroll-driven cue may ONLY be attached
+     where scroll timelines actually exist (CSS.supports true). Without the
+     gate, Firefox (CSS.supports(animation-timeline,scroll()) === false) drops
+     the timeline declaration but keeps the shorthand as a TIME-based
+     animation: a phantom cue flashes on non-overflowing panes for ~1.2s.
+     Everywhere else the hidden base state above stays the real fallback. */
+  @supports (animation-timeline: scroll()) {
+    #result-card .result-main::after,
+    #result-card #result-loot::after {
+      animation: rj-result-cue 1s linear both;
+      animation-timeline: scroll(block);
+    }
   }
   #result-card #result-loot::after { content: "▾ Scroll for more loot"; }
 }
