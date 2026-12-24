@@ -74,5 +74,36 @@
    if(!check||!check.ok)return check||{ok:false,code:'unavailable',reason:'Travel unavailable.'};
    return Object.assign({},check,{link});
  }
- RS.ContinentTravelGraph=Object.freeze({travelLinks,travelCheck,approaches});
+ // Whispered wayfinder: plan the shortest legal route between two regions.
+ // Pure read-only planning over authored links and the real progression gate;
+ // never moves the player, mutates the Save or bypasses any lock.
+ function routePlan(from,to){
+   if(typeof from!=='string'||typeof to!=='string')return {ok:false,steps:[],code:'unknown',reason:'Unknown route.'};
+   const f=nativeId(from),t=nativeId(to);
+   const fr=D()?.getRegion(atlasId(f));
+   if(!fr||fr.id!==atlasId(f))return {ok:false,steps:[],code:'unknown',reason:'Unknown region.'};
+   const tr=D()?.getRegion(atlasId(t));
+   if(!tr||tr.id!==atlasId(t))return {ok:false,steps:[],code:'unknown',reason:'Unknown region.'};
+   if(f===t)return {ok:true,steps:[],blocked:null}; // same region (incl. Haven alias): nothing to do
+   const prog=P();
+   const gate=id=>{const c=prog?prog.entryCheck(id):null;return c&&c.ok?c:{ok:false,code:(c&&c.code)||'unavailable',reason:(c&&c.reason)||'Travel unavailable.'};};
+   const prev=new Map([[f,null]]);
+   const q=[f];
+   let blocked=null;
+   for(let i=0;i<q.length&&!prev.has(t);i++){
+     const at=q[i];
+     for(const l of travelLinks(at)){
+       if(prev.has(l.destination))continue;
+       const c=gate(l.destination);
+       if(!c.ok){if(!blocked)blocked={regionId:l.destination,code:c.code,reason:c.reason};continue;}
+       prev.set(l.destination,{source:l.source,destination:l.destination,routeId:l.routeId,kind:l.kind});
+       q.push(l.destination);
+     }
+   }
+   if(!prev.has(t))return {ok:false,steps:[],blocked:blocked||{regionId:t,code:'unreachable',reason:'No legal route to this region.'}};
+   const steps=[];
+   for(let cur=t;;){const s=prev.get(cur);if(!s)break;steps.unshift(s);cur=s.source;}
+   return {ok:true,steps,blocked:null};
+ }
+ RS.ContinentTravelGraph=Object.freeze({travelLinks,travelCheck,approaches,routePlan});
 })();
