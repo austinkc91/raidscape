@@ -21,8 +21,9 @@ test('exact 13 expansion profiles; legacy Haven/unknown keys never compile',()=>
 });
 test('bounds, exact routes, authored POIs and short spurs; no unproven collision claim',()=>{
  for(const {profile:p,validation:v} of all){
-  const r=D.getRegion(p.id),[w,h]=r.localBounds;
-  assert.deepEqual(p.places,r.places);assert.deepEqual(p.paths.slice(0,r.routes.length),r.routes.map(r=>r.points));
+  const r=D.getRegion(p.id),[w,h]=p.localBounds,scale=p.id==='verdant'?2:1;
+  assert.deepEqual(p.localBounds,r.localBounds.map(x=>x*scale));
+  assert.deepEqual(p.places,r.places.map(q=>scale===1?q:{...q,x:q.x*scale,y:q.y*scale,localX:q.x*scale,localY:q.y*scale}));assert.deepEqual(p.paths.slice(0,r.routes.length),r.routes.map(r=>r.points.map(([x,y])=>[x*scale,y*scale])));
   assert.ok(v.checkedBounds&&v.requiresNativeSmoke&&!p.status.terrainCollisionVerified);
   assert.ok(p.paths.flat().every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<w&&y>=0&&y<h));
   for(const q of [...p.places,...p.zones])assert.ok(C.distanceToPath(p.paths,q.x,q.y)<40,p.id+' '+q.id);
@@ -32,7 +33,7 @@ test('13 distinct terrain shapes, bounded slopes and finite elevations across ac
  const unique=new Set();
  for(const {profile:p} of all){
   const heights=[];
-  for(let y=0;y<=16000;y+=800)for(let x=0;x<=24000;x+=800){
+  for(let y=0;y<=p.localBounds[1];y+=800)for(let x=0;x<=p.localBounds[0];x+=800){
    // Regional relief intentionally adds up to 220 world units of broad
    // elevation while preserving bounded walkable local grade. The previous
    // 200-unit ceiling belonged to the flatter pilot recipes.
