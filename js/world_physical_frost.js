@@ -58,9 +58,7 @@
     { key: 'props/village-hut-slate', dx: 380, dy: 300, scale: .8, radius: 85 }
   ];
 
-  function doubleAnchored(list) {
-    return (list || []).map(q => Object.assign({}, q, { x: q.x * 2, y: q.y * 2 }));
-  }
+
 
   function frost() {
     const nativeProfile = RS.ContinentRuntime && RS.ContinentRuntime.getProfile
@@ -68,24 +66,30 @@
     const nativeRegion = RS.Regions && RS.Regions.get ? RS.Regions.get('frost') : null;
     if (!nativeProfile || !nativeRegion) return null;
 
+    // Deep-copy the whole compiled profile first (JSON round trip severs every
+    // nested reference), then double anchors IN PLACE on the copy. No shallow
+    // Object.assign from native entries: nested roster/loot/encounter arrays
+    // and their entries stay exclusive to this clone, so mutating a clone can
+    // never reach the registered native profile or another clone.
     const copy = o => JSON.parse(JSON.stringify(o));
     const profile = copy(nativeProfile);
     profile.localBounds = [W, H];
-    profile.places = doubleAnchored(nativeProfile.places);
+    const doubleAnchored = list => (list || []).forEach(q => { q.x *= 2; q.y *= 2; });
+    doubleAnchored(profile.places);
     const role = r => profile.places.find(p => p.role === r);
     profile.town = role('town');
     profile.spawn = role('spawn');
     profile.resource = role('resource');
     // Extraction zones keep native ids and radii; only the anchors double.
-    profile.zones = (nativeProfile.zones || []).map(z => Object.assign({}, z, { x: z.x * 2, y: z.y * 2 }));
-    profile.camps = (nativeProfile.camps || []).map(c => Object.assign({}, c, { x: c.x * 2, y: c.y * 2 }));
-    profile.dungeons = (nativeProfile.dungeons || []).map(d => Object.assign({}, d, {
-      x: d.x * 2, y: d.y * 2,
-      trail: (d.trail || []).map(t => [t[0] * 2, t[1] * 2])
-    }));
-    profile.bossLairs = (nativeProfile.bossLairs || []).map(l => Object.assign({}, l, { x: l.x * 2, y: l.y * 2 }));
-    profile.landmarks = doubleAnchored(nativeProfile.landmarks);
-    profile.dangerZones = doubleAnchored(nativeProfile.dangerZones);
+    doubleAnchored(profile.zones);
+    doubleAnchored(profile.camps);
+    (profile.dungeons || []).forEach(d => {
+      d.x *= 2; d.y *= 2;
+      (d.trail || []).forEach(t => { t[0] *= 2; t[1] *= 2; });
+    });
+    doubleAnchored(profile.bossLairs);
+    doubleAnchored(profile.landmarks);
+    doubleAnchored(profile.dangerZones);
     // Danger zones carry the same non-enumerable profile back-reference as
     // compiled profiles, so downstream code keeps working on the clone.
     Object.defineProperty(profile.dangerZones, 'continentProfile', { value: profile });
@@ -96,7 +100,7 @@
     // Doubled native circuit plus the native town-exit spur, then the new
     // authored physical roads. Authored route IDs/count stay untouched so the
     // verge dressing recipe still reads exactly the native eight routes.
-    profile.paths = (nativeProfile.paths || []).map(line => line.map(pt => [pt[0] * 2, pt[1] * 2]));
+    (profile.paths || []).forEach(line => line.forEach(pt => { pt[0] *= 2; pt[1] *= 2; }));
     for (const road of EXTRA_ROADS) profile.paths.push(road.points.map(pt => pt.slice()));
     profile.visual = Object.assign({}, profile.visual, {
       townProps: (profile.visual && profile.visual.townProps || []).concat(copy(EXTRA_TOWN_PROPS))
