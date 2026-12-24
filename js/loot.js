@@ -4265,8 +4265,8 @@
           if (RS.ITEMS && RS.ITEMS[picked]) {
             mergeStack(items, picked, 1);
             uniquesAdded.push(picked);
-            if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, picked, 1);
-            if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(picked, 'boss_' + enemy.type, 1);
+            if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.kind, picked, 1);
+            if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(picked, 'boss_' + enemy.kind, 1);
             RS.Render.spawnFloat('UNIQUE: ' + RS.ITEMS[picked].name.toUpperCase(), enemy.x, enemy.y - 54, '#ffcf40', 15);
           }
           // Endgame raid bosses have a 25% chance to drop a second distinct unique!
@@ -4276,8 +4276,8 @@
             if (extra && RS.ITEMS && RS.ITEMS[extra]) {
               mergeStack(items, extra, 1);
               uniquesAdded.push(extra);
-              if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.type, extra, 1);
-              if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(extra, 'boss_' + enemy.type, 1);
+              if (RS.Save && RS.Save.recordBossDrop) RS.Save.recordBossDrop(enemy.kind, extra, 1);
+              if (RS.Collection && RS.Collection.recordItem) RS.Collection.recordItem(extra, 'boss_' + enemy.kind, 1);
             }
           }
         }
