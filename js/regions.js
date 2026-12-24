@@ -1095,10 +1095,14 @@
         if (world && world.isDungeon) {
           const dn = world.def && world.def.name ? world.def.name : 'dungeon';
           this.detail = 'Inside ' + dn + ' — clear the sanctum boss';
-        } else if (player && RS.DUNGEONS && RS.DUNGEONS.length) {
+        } else if (player && world && world.dungeons && world.dungeons.length) {
+          // Regional authority: point at the actual nearest entrance in the
+          // live world's own dungeon list, never the global RS.DUNGEONS table,
+          // which would leak stale cross-region entrances (e.g. Haven crypts).
+          const list = world.dungeons;
           let best = null, bd = Infinity;
-          for (let i = 0; i < RS.DUNGEONS.length; i++) {
-            const d = RS.DUNGEONS[i];
+          for (let i = 0; i < list.length; i++) {
+            const d = list[i];
             const dist = Math.hypot(d.x - player.x, d.y - player.y);
             if (dist < bd) { bd = dist; best = d; }
           }
