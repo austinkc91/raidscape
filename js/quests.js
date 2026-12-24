@@ -492,6 +492,42 @@
         items: [{ id: 'xp_lamp_large', count: 1 }],
       },
     },
+    {
+      // Veilbound Expeditions — Eirin's Pilgrimage. Optional standalone
+      // character commission: unlocked once the OPENING chapter (Lanterns
+      // Beneath the Pines) is complete via `requiresQuest`, and queued last
+      // in this file purely to serialize the definitions — no further
+      // gameplay prerequisite, no fork, no waystone. The `requires` chain
+      // enforces Wayfarer Shrine → Shipwreck Cove → alive-extraction at the
+      // real haven-world POIs (moss_wayfarer_shrine 21800,10400 and
+      // shipwreck_cove 21200,14800 in world_pois.js); the existing
+      // legacy-location authority guard keeps foreign/continent worlds from
+      // satisfying these coordinates. Rewards deliberately small: 1 QP,
+      // 240 gp, one small XP lamp — definition-level only, save schema
+      // unchanged, no terrain or combat edits.
+      id: 'borrowed_dawn_echoes_pilgrimage',
+      title: 'Eirin\u2019s Pilgrimage',
+      difficulty: 'Novice',
+      points: 1,
+      requiresQuest: 'borrowed_dawn_lanterns',
+      giverId: 'archivist',
+      giverName: 'Archivist Elara',
+      summary: 'An optional Veilbound commission — walk pilgrim Eirin\u2019s route from the Moss-Draped Wayfarer Shrine to Shipwreck Cove, in order, and extract alive with the evidence of the prior lantern keeper.',
+      dialogue: {
+        intro: "You carried the lanterns home, so the archive will trust you with the quieter road: pilgrim Eirin\u2019s. She walked this route looking for evidence of the lantern keeper who kept the flame before hers — and the tide took her before she filed a word of it. Her echoes still cling to the places she stood. Walk them in order — the Moss-Draped Wayfarer Shrine first, then Shipwreck Cove — and come back to me alive with what she left behind. I will not shelve another pilgrim unread.",
+        inProgress: "Eirin\u2019s echoes are still out on the road: the shrine first, the cove second, and only then a safe extraction. Read her trail in order and bring the keeper\u2019s evidence home to me.",
+        complete: "The shrine\u2019s moss gave up her offering, the cove gave up her log, and you carried both stories out of the tide alive. The prior lantern keeper has her witness at last, and Eirin\u2019s pilgrimage ends in the archive\u2019s light instead of the sea\u2019s. Take these coins and a small lamp — it was never borrowed from her, only kept.",
+      },
+      steps: [
+        { id: 'visit_shrine', kind: 'reach_loc', x: 21800, y: 10400, r: 480, locName: 'Moss-Draped Wayfarer Shrine', label: 'Reach the Moss-Draped Wayfarer Shrine', goal: 1 },
+        { id: 'visit_cove', kind: 'reach_loc', x: 21200, y: 14800, r: 480, requires: 'visit_shrine', locName: 'Shipwreck Cove', label: 'Reach Shipwreck Cove', goal: 1 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'visit_cove', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 240,
+        items: [{ id: 'xp_lamp_small', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
