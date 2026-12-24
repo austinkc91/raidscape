@@ -610,16 +610,17 @@
     }
   }
 
+  function rearmBloodsealIfExpired(enemy) {
+    if (enemy._bloodsealShown && !(enemy.slowT > 0)) enemy._bloodsealShown = false;
+  }
+
   // Per-frame affix behavior update for an alive Enemy in combat.
   function updateEnemy(enemy, dt, combat) {
     if (!enemy || !enemy.alive || !enemy.affixes || !enemy.affixes.length) return;
     const p = combat && combat.player;
     const world = combat && combat.world;
 
-    // Frost Bloodseal readiness: a natural lapse of the chill (slowT back to 0)
-    // re-arms the once-per-chill-window lifesteal suppression cue. An active
-    // chill must never re-arm on its own.
-    if ((enemy.slowT || 0) <= 0 && enemy._bloodsealShown) enemy._bloodsealShown = false;
+    rearmBloodsealIfExpired(enemy);
 
     // 1. Shielded: regenerate barrier after 6s without taking a hit.
     if (enemy.shieldMax > 0) {
@@ -772,7 +773,11 @@
 
   // Intercept incoming damage on a Shielded enemy. Returns remaining HP damage.
   function absorbDamage(enemy, dmg, combat, hitX, hitY) {
-    if (!enemy || !(enemy.shieldMax > 0)) return dmg;
+    if (!enemy) return dmg;
+    // Stagger can skip updateEnemy on the frame slowT expires. Sapphire and
+    // Frost Nova both hit before applying slowT, even on unshielded targets.
+    rearmBloodsealIfExpired(enemy);
+    if (!(enemy.shieldMax > 0)) return dmg;
     enemy._shieldRegenCd = 6.0;
     if (enemy.shieldHp <= 0) return dmg;
     const absorbed = Math.min(enemy.shieldHp, dmg);
