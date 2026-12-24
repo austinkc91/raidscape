@@ -79,6 +79,12 @@
     // xp 0 — the note is a clue, never a second XP source.
     { id: 'veil_archivist_page', title: 'Archivist\'s Last Page', source: 'Haven Crypts', xp: 0,
       text: 'If this page finds you, the Archivist\'s vigil is ended and the crypt ledger is closed. I leave it in the gallery alcove where no ward disturbs it. Two wards keep the vault\'s rhythm and you must read them, not fight them: the Echo Ward swells slow and deep — cross only after its full swell passes; the Pulse Ward snaps quick and bright — move the moment its glow fades, never before. Time your steps to the wards and the gallery will carry you through unharmed. Hear me also on the way out: the hidden exit in the sanctum below is sealed until the guardian that guards it falls — no ward timing opens that seal, only victory over the boss. — V., last Archivist of the Veil' },
+    // 34adv journal-clue vault chain: the earned Verdant lore journal. Its
+    // first native read anchors a two-step trail at two exact physical places
+    // in Verdant Hollow; the trail's final dig unseals the hidden lantern
+    // vault whose single casket must be carried out, never banked remotely.
+    { id: 'verdant_lantern_vault_journal', title: 'The Lantern-Keeper\'s Ledger', source: 'Verdant Hollow', xp: 30,
+      text: 'They call the deep grove untamed, but every lantern I hung here had a place, and so do I. Two places only. First, the split bough where I lit my very first lantern — the grove has never forgotten it, and neither have I. Second, the sealed coffer at the hollow\'s heart, where I keep the last of the keeper\'s light. No key of iron opens that coffer; only the trail does. Walk it in order — shade, then vault — and dig where the ledger says, and what is sealed will be yours to carry into the sun. — O. Lantern-Keeper, Verdant Hollow' },
   ];
   const LORE_BY_ID = {};
   for (let li = 0; li < LORE_NOTES.length; li++) LORE_BY_ID[LORE_NOTES[li].id] = LORE_NOTES[li];
@@ -1080,6 +1086,52 @@
           c.moonlit = true;
           c.moonlitIngredient = moonIngredient;
           c.name = 'Moonlit Veil Cache';
+        }
+      }
+      // 34adv journal-clue vault chain: the Verdant Lantern Vault. A real
+      // lore journal out in the grove and, genuinely far from it, a separately
+      // sealed vault coffer. The journal's first native read starts a
+      // two-step regional trail (Collection.startRegionalClue); only that
+      // trail's final dig unseals the vault, and the single Reward Casket it
+      // holds must be carried to extraction — the bank is never granted it.
+      // Durable flags (Save.getRegionalVault) decide the spawn state, so a
+      // finished or looted chain never respawns its payload and an unfinished
+      // one is never pre-opened.
+      if (regionId === 'verdant' && RS.Save && RS.Save.getRegionalVault) {
+        const rv = RS.Save.getRegionalVault('verdant');
+        const jAnchor = world.spawn || { x: world.w / 2, y: world.h / 2 };
+        let jx = -1, jy = -1;
+        for (let ring = 0; ring < 30 && jx < 0; ring++) {
+          const rr = 430 + ring * 55;
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * TAU + ring * 0.9;
+            const px = Math.round(jAnchor.x + Math.cos(a) * rr);
+            const py = Math.round(jAnchor.y + Math.sin(a) * rr);
+            if (spotOk(px, py, 'journal', { pad: 8, spawnPad: 260, clearR: 30, gap: 120 })) { jx = px; jy = py; break; }
+          }
+        }
+        if (jx >= 0) {
+          add('journal', jx, jy, 1, undefined, undefined, {
+            loreId: 'verdant_lantern_vault_journal', name: 'The Lantern-Keeper\'s Ledger',
+          });
+          let vx = -1, vy = -1;
+          for (let ring = 0; ring < 40 && vx < 0; ring++) {
+            const rr = 430 + ring * 55;
+            for (let k = 0; k < 20; k++) {
+              const a = (k / 20) * TAU + ring * 1.3 + 0.4;
+              const px = Math.round(jx + Math.cos(a) * rr);
+              const py = Math.round(jy + Math.sin(a) * rr);
+              if (Math.hypot(px - jx, py - jy) < 380) continue;
+              if (spotOk(px, py, 'locker', { pad: 8, spawnPad: 300, clearR: 34, gap: 130 })) { vx = px; vy = py; break; }
+            }
+          }
+          if (vx >= 0) {
+            const vault = add('locker', vx, vy, 3, undefined, undefined, { locked: true, name: 'Sealed Lantern Vault' });
+            vault.verdantJournalVault = true;
+            if (rv && rv.unlocked) { vault.locked = false; vault.vaultUnlocked = true; vault.vaultBonus = false; }
+            if (rv && rv.looted) { vault.items = []; vault.state = 'empty'; }
+            else vault.items = [{ id: 'casket_easy', count: 1 }];
+          }
         }
       }
       return list;
@@ -3922,6 +3974,18 @@
     // Locked chests and vault coffers demand an Iron Key: the key is turned
     // and consumed, then the search proceeds as normal.
     if (c.locked) {
+      // 34adv journal-clue vault chain: the Lantern Vault stays sealed until
+      // its regional trail's final dig genuinely unseals it. No Iron Key —
+      // however ordinary — may bypass an unfinished trail: the key is never
+      // consumed, the search never starts, and the vault pays nothing. The
+      // true dig (Collection) clears `locked` on the live container and the
+      // durable flag re-spawns it open in later raids.
+      if (c.verdantJournalVault && !c.vaultUnlocked) {
+        c.lockedDenyT = 1.4;
+        RS.Audio.deny();
+        RS.Render.spawnFloat('SEALED · FINISH THE LANTERN TRAIL', c.x, c.y - c.h * 0.8, '#ffb066', 13);
+        return;
+      }
       // Veilbound caravan coffer: an Iron Key must not bypass a live caravan
       // escort. While any genuine guard of the coffer's raid encounter is
       // still alive the key is preserved, the coffer stays closed and locked
@@ -3972,6 +4036,21 @@
     const xpAwarded = first ? (note.xp || 0) : 0;
     if (first && xpAwarded > 0 && RS.Skills) RS.Skills.addXp('scavenging', xpAwarded);
     if (first && RS.Collection && RS.Collection.onLootContainer) RS.Collection.onLootContainer();
+    // 34adv journal-clue vault chain: the Ledger's first genuine read anchors
+    // the regional two-step trail at two exact physical places. Refusals are
+    // silent by design (an active/legacy trail or an already-run chain keeps
+    // the profile intact) and the journal stays readable lore either way.
+    if (first && note.id === 'verdant_lantern_vault_journal' &&
+        RS.Collection && RS.Collection.startRegionalClue) {
+      let vaultCon = null;
+      if (this.containers) {
+        for (let vi = 0; vi < this.containers.length; vi++) {
+          const vc = this.containers[vi];
+          if (vc && vc.verdantJournalVault) { vaultCon = vc; break; }
+        }
+      }
+      RS.Collection.startRegionalClue(this.world, c, vaultCon);
+    }
     c.read = true;
     c.state = 'opened';
     c.popT = 1;
@@ -4729,6 +4808,13 @@
       }
     }
     if (total > 0) {
+      // 34adv: the vault payload is carried, not banked. Mark it looted the
+      // moment it genuinely enters the pack: death before extraction loses it
+      // with the carrier, and no re-run, reopen or repeat take can mint a
+      // second casket from the same vault.
+      if (c.verdantJournalVault && RS.Save && RS.Save.setRegionalVaultFlag) {
+        RS.Save.setRegionalVaultFlag(c.regionId || 'verdant', 'looted', true);
+      }
       RS.Audio.pickup();
       if (this.onLoot) this.onLoot('take');
     }
