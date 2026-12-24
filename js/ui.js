@@ -2139,8 +2139,8 @@
     c.restore();
 
     // compact name + tier tag in the top void band and room · route in the
-    // bottom band (EXIT on floor 1, UP where only stairs lead out, HIDDEN
-    // EXIT once the bottom-floor portal is unsealed).
+    // bottom band (EXIT on floor 1, UP where only stairs lead out, ESCAPE
+    // once the bottom-floor portal is unsealed).
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -2156,13 +2156,24 @@
     c.fillStyle = tagColor;
     c.fillText(tag, MM_SIZE / 2, 14.5);
     const room = world.roomAt ? world.roomAt(player.x, player.y) : null;
-    const route = hiddenOpen ? 'HIDDEN EXIT' : (world.stairsUp ? 'UP' : 'EXIT');
-    const bottomTag = room && room.short ? room.short.toUpperCase() + ' · ' + route : route;
+    // The shorter "ESCAPE" keeps the bottom tag physically inside the
+    // circular chord at this y so it can never render clipped; the top HUD
+    // already names the room and the boss hint already says hidden exit.
+    const route = hiddenOpen ? 'ESCAPE' : (world.stairsUp ? 'UP' : 'EXIT');
+    const tagY = MM_SIZE - 12;
+    let bottomTag = room && room.short ? room.short.toUpperCase() + ' · ' + route : route;
     c.font = '700 7.2px Georgia, serif';
     c.lineWidth = 2;
-    c.strokeText(bottomTag, MM_SIZE / 2, MM_SIZE - 12);
+    // Safe fit without illegible shrinking: if the room-prefixed tag is wider
+    // than the circle's chord at tagY (minus stroke margin), fall back to the
+    // bare route word.
+    const dy = tagY - MM_SIZE / 2;
+    const halfChord = Math.sqrt(Math.max(0, (MM_SIZE / 2) * (MM_SIZE / 2) - dy * dy));
+    const measured = typeof c.measureText === 'function' ? c.measureText(bottomTag) : null;
+    if (room && room.short && measured && typeof measured.width === 'number' && measured.width > 2 * halfChord - 6) bottomTag = route;
+    c.strokeText(bottomTag, MM_SIZE / 2, tagY);
     c.fillStyle = hiddenOpen ? '#a9ffd6' : '#ffe9a8';
-    c.fillText(bottomTag, MM_SIZE / 2, MM_SIZE - 12);
+    c.fillText(bottomTag, MM_SIZE / 2, tagY);
     c.restore();
   }
 
