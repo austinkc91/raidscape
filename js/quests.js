@@ -1278,17 +1278,19 @@
     }
     // Slayer helm bonus follows the genuinely worn live raid head when a live
     // combat context is supplied (mid-raid equip/unequip changes it instantly);
-    // the camp loadout is only the fallback for no-live contexts. Suffix-stripped
-    // base identity keeps socketed/affixed helms ('helm_slayer~gem') counting.
-    let headId = null;
+    // the camp loadout is only the fallback for no-live contexts.
+    let head;
     if (player) {
-      const liveHead = player.gearDefs && player.gearDefs.head;
-      headId = typeof liveHead === 'string' ? liveHead : (liveHead && liveHead.id) || null;
+      head = player.gearDefs && player.gearDefs.head;
     } else {
       const lo = RS.Save && RS.Save.data && RS.Save.data.loadout;
-      headId = lo && lo.gear && lo.gear.head;
+      head = lo && lo.gear && lo.gear.head;
     }
-    const headBase = typeof headId === 'string' ? headId.split('~')[0] : '';
+    // Resolve saved socket IDs lazily and use the worn definition when available.
+    const id = typeof head === 'string' ? head : head && head.id;
+    const def = typeof head === 'string' ? RS.Items?.get?.(id) : head;
+    const base = def?.base || (id && RS.Items?.baseId?.(id)) || id;
+    const headBase = typeof base === 'string' ? base.split('~')[0] : '';
     if (headBase === 'helm_slayer') mul += 0.15;
     if (RS.Enchanting && RS.Enchanting.getPerks) {
       const pk = RS.Enchanting.getPerks();
