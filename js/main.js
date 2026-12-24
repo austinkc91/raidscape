@@ -589,6 +589,7 @@
         if(RS.Collection&&RS.Collection.onVisitBiome&&arriveBiome&&arriveBiome.id)
           RS.Collection.onVisitBiome(arriveBiome.id);
       }catch(err){console.error('Destination diary visit failed',err);}
+      RS.AdventureDirector?.sync?.(0, ctx);
       return true;
     }catch(e){
       if(committed){
@@ -649,6 +650,12 @@
     if (!def || !def.raidKey) return false;
     const root = dungeonSessions[def.id];
     return !!(root && root.unlocked === true);
+  }
+
+  function syncDungeonWorld() {
+    const ctx = { world, player, combat, lootSys, raid };
+    RS.Bosses?.onWorldChange?.(ctx);
+    RS.AdventureDirector?.sync?.(0, ctx);
   }
 
   // Step through a cave / crypt / mine entrance portal into its interior
@@ -833,7 +840,7 @@
     if (refundKey) RS.Render.spawnFloat('UNLOCKED WITH ' + keyName.toUpperCase(), player.x, player.y - 54, def.glow || '#ffcf40', 15);
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase(), player.x, player.y - 70, def.glow || '#ffe066', 17);
-    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    syncDungeonWorld();
     RS.Audio.dungeonEnter();
     RS.ContinentCampaigns?.syncHud(raid,world);
     const maxF = session.world.maxFloors || 1;
@@ -916,7 +923,7 @@
     RS.ContinentCampaigns?.syncHud(raid,world);
     const label = def.short.toUpperCase() + ' — FLOOR ' + nextF + '/' + maxF;
     RS.Render.spawnFloat(label, player.x, player.y - 70, def.glow || '#ff9a5c', 17);
-    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    syncDungeonWorld();
     if (delta > 0) RS.Audio.dungeonEnter(); else RS.Audio.dungeonExit();
     if (world.isBottomFloor) {
       RS.UI.showHint(def.name + ' Floor ' + nextF + '/' + maxF + ' (Bottom) — slay the Sanctum boss to unseal the Hidden Exit!', 5.5);
@@ -1012,7 +1019,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 16);
     RS.Render.spawnFloat('ROOTBOUND SECRET VAULT', player.x, player.y - 70, '#b78cff', 17);
-    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    syncDungeonWorld();
     RS.Audio.dungeonEnter();
     RS.ContinentCampaigns?.syncHud(raid, world);
     RS.UI.showHint('Rootbound Secret Vault — the Root Door behind you is the only way back. Loot fast, then return.', 5.5);
@@ -1059,7 +1066,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat('BACK THROUGH THE ROOT DOOR', player.x, player.y - 70, '#8fe4b0', 15);
-    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    syncDungeonWorld();
     RS.Audio.dungeonExit();
     RS.UI.showHint('Back in the Grotto Gallery — the Root Door stays open for this raid.', 4);
     RS.UI.resetCache();
@@ -1103,7 +1110,7 @@
     RS.Render.resetParticles();
     RS.Render.burstEmbers(player.x, player.y - 24, 14);
     RS.Render.spawnFloat(def.name.toUpperCase() + ' LEFT BEHIND', player.x, player.y - 70, '#ffe066', 16);
-    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    syncDungeonWorld();
     RS.Audio.dungeonExit();
     RS.UI.showHint('Left ' + def.name + ' — back outside', 4);
     RS.UI.resetCache();

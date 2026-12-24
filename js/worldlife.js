@@ -1148,6 +1148,7 @@
   }
 
   function stopRaid() {
+    RS.AdventureDirector?.sync?.(0, null);
     state.active = false;
     state.activeEvent = null;
     state.teleChannel = null;
