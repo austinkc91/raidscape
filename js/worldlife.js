@@ -1633,34 +1633,79 @@
       ctx.fillText('✦ ' + rs.name, pt.x, pt.y - 26);
     }
 
-    // 3a. Veil lantern trail: sequential visible lights (current one blazes)
+    // 3a. Star-chart lantern compass: ONLY the current lantern is revealed in
+    // the world — future procession steps stay hidden until the trail reaches
+    // them. When the current step lies off-screen, a readable arrow with a
+    // bearing/step label pins the view edge so the hunt keeps direction
+    // without spoiling the route.
     const ev0 = state.activeEvent;
     if (ev0 && ev0.type === 'veil_lanterns' && ev0.points) {
       const lc = ev0.variant === 'tide' ? '95, 214, 232' : (ev0.variant === 'frost' ? '158, 232, 255' : (ev0.variant === 'sun' ? '255, 206, 131' : '142, 240, 168'));
       const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : (ev0.variant === 'frost' ? 'rgba(226, 248, 255, 0.9)' : (ev0.variant === 'sun' ? 'rgba(255, 240, 200, 0.9)' : 'rgba(200, 255, 214, 0.9)'));
-      for (let i = 0; i < ev0.points.length; i++) {
-        const lp = ev0.points[i];
-        const lit = i < ev0.stage || !!ev0.chest;
-        const isCurrent = i === ev0.stage && !ev0.chest;
+      const li = ev0.chest ? ev0.points.length - 1 : ev0.stage;
+      const lp = li >= 0 && li < ev0.points.length ? ev0.points[li] : null;
+      if (lp) {
+        const isChest = !!ev0.chest;
         const sp = proj(lp.x, lp.y, 30);
-        if (!sp || sp.x < -80 || sp.x > W + 80 || sp.y < -80 || sp.y > H + 80) continue;
-        const pulse = 0.6 + 0.4 * Math.sin(time * 3.4 + i * 1.7);
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, isCurrent ? 16 + pulse * 6 : 9, 0, TAU);
-        ctx.fillStyle = ev0.chest && i === ev0.points.length - 1 ? 'rgba(255, 217, 102, 0.9)'
-          : lit ? 'rgba(' + lc + ', 0.55)' : 'rgba(' + lc + ', ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
-        ctx.fill();
-        if (isCurrent) {
-          ctx.strokeStyle = lcHot;
-          ctx.lineWidth = 2.4;
+        const onScreen = sp && sp.x >= -80 && sp.x <= W + 80 && sp.y >= -80 && sp.y <= H + 80;
+        const pulse = 0.6 + 0.4 * Math.sin(time * 3.4 + li * 1.7);
+        if (onScreen) {
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, isChest ? 9 : 16 + pulse * 6, 0, TAU);
+          ctx.fillStyle = isChest ? 'rgba(255, 217, 102, 0.9)'
+            : 'rgba(' + lc + ', ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
+          ctx.fill();
+          if (!isChest) {
+            ctx.strokeStyle = lcHot;
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.font = '700 12px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#d8ffe4';
+            ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.strokeText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
+            ctx.fillText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
+          }
+        } else {
+          // Off-screen current step: edge-pinned arrow + bearing/step label.
+          const px = state.player ? state.player.x : (cam ? cam.x : lp.x);
+          const py = state.player ? state.player.y : (cam ? cam.y : lp.y);
+          const ang = Math.atan2(lp.y - py, lp.x - px);
+          const dist = Math.round(Math.hypot(lp.x - px, lp.y - py));
+          const dirs = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+          const bearing = dirs[Math.round((((ang % TAU) + TAU) % TAU) / (TAU / 8)) % 8];
+          let dirX, dirY;
+          if (sp) {
+            const cdx = sp.x - W / 2, cdy = sp.y - H / 2;
+            const mlen = Math.hypot(cdx, cdy) || 1;
+            dirX = cdx / mlen; dirY = cdy / mlen;
+          } else { dirX = Math.cos(ang); dirY = Math.sin(ang); }
+          const mX = 56, mY = 52;
+          const scale = Math.max(Math.abs(dirX) / (W / 2 - mX), Math.abs(dirY) / (H / 2 - mY)) || 1;
+          const ix = U.clamp(W / 2 + dirX / scale, mX, W - mX);
+          const iy = U.clamp(H / 2 + dirY / scale, mY, H - mY);
+          ctx.save();
+          ctx.translate(ix, iy);
+          ctx.rotate(Math.atan2(dirY, dirX));
+          ctx.beginPath();
+          ctx.moveTo(15, 0); ctx.lineTo(-7, -9); ctx.lineTo(-7, 9); ctx.closePath();
+          ctx.fillStyle = isChest ? 'rgba(255, 217, 102, 0.95)' : 'rgba(' + lc + ', 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
+          ctx.lineWidth = 2;
           ctx.stroke();
+          ctx.restore();
+          const lbl = '🏮 ' + (isChest ? 'Cache' : (ev0.stage + 1)) + ' · ' + bearing + ' ' + dist + 'm';
           ctx.font = '700 12px Georgia, serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#d8ffe4';
           ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
           ctx.lineWidth = 3;
-          ctx.strokeText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
-          ctx.fillText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
+          const lx = U.clamp(ix, 70, W - 70);
+          const ly = U.clamp(iy + (dirY >= 0 ? 24 : -16), 14, H - 8);
+          ctx.strokeText(lbl, lx, ly);
+          ctx.fillText(lbl, lx, ly);
         }
       }
     }
@@ -1775,16 +1820,16 @@
         c.fill();
         c.stroke();
       } else {
-        if (ev.type === 'veil_lanterns' && ev.points) {
-          // Faint markers for every remaining lantern step on the map.
-          for (let i = ev.stage; i < ev.points.length; i++) {
-            const mx = x0 + ev.points[i].x * s;
-            const my = y0 + ev.points[i].y * s;
-            c.beginPath();
-            c.arc(mx, my, i === ev.stage ? (isFullMap ? 6 : 4) + pulse * 2 : 2.6, 0, TAU);
-            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : (ev.variant === 'frost' ? 'rgba(158, 232, 255, 0.5)' : (ev.variant === 'sun' ? 'rgba(255, 206, 131, 0.5)' : 'rgba(142, 240, 168, 0.5)')));
-            c.fill();
-          }
+        if (ev.type === 'veil_lanterns' && ev.points && !ev.chest && ev.stage < ev.points.length) {
+          // Star-chart lantern compass: the map reveals ONLY the current
+          // lantern step — past and future procession points stay hidden so
+          // the route keeps its suspense (the stage ring already pins here).
+          const mx = x0 + ev.points[ev.stage].x * s;
+          const my = y0 + ev.points[ev.stage].y * s;
+          c.beginPath();
+          c.arc(mx, my, (isFullMap ? 6 : 4) + pulse * 2, 0, TAU);
+          c.fillStyle = ev.color;
+          c.fill();
         }
         const er = (isFullMap ? 10 : 6.5) + pulse * 3;
         c.strokeStyle = ev.color;
