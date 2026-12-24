@@ -1,11 +1,11 @@
-// Frostveil Crown — staged physical layout factory (opt-in, never activated).
-// Pure clone of the native compiled frost region/profile at the supported
-// 48000x32000 physical extent. Every native anchor doubles; radii, rosters,
-// loot, rewards, IDs and authored route IDs are preserved exactly. The native
-// 24k atlas, profile cache, registry and saves are never touched, and no
-// global scaling is applied anywhere. Activation (registry/SW/graph wiring)
-// is a distinct later audited integration; this module only describes the
-// staged candidate so it can be validated against real generated worlds.
+// Frostveil Crown — physical layout factory (48000x32000), activated
+// atomically once through the native runtime. Pure clone of the immutable
+// native compiled frost region/profile: every native anchor doubles; radii,
+// rosters, loot, rewards, IDs and authored route IDs are preserved exactly.
+// The native 24k logical atlas, profile cache, registry and saves are never
+// touched, and no global scaling is applied anywhere. Publication happens
+// exactly once via RS.ContinentRuntime.activatePhysical below (idempotent,
+// validate-first); graph gate anchors live in continent_travel_graph.js.
 (function () {
   'use strict';
   const RS = window.RS = window.RS || {};
@@ -61,9 +61,13 @@
 
 
   function frost() {
-    const nativeProfile = RS.ContinentRuntime && RS.ContinentRuntime.getProfile
-      ? RS.ContinentRuntime.getProfile('frost') : null;
-    const nativeRegion = RS.Regions && RS.Regions.get ? RS.Regions.get('frost') : null;
+    // Immutable native source: the runtime snapshot stays on the pristine
+    // 24k compiled profile/region even after physical activation, so repeated
+    // builds can never double-scale an already physical live profile.
+    const source = RS.ContinentRuntime && RS.ContinentRuntime.nativeSource
+      ? RS.ContinentRuntime.nativeSource('frost') : null;
+    const nativeProfile = source && source.profile;
+    const nativeRegion = source && source.region;
     if (!nativeProfile || !nativeRegion) return null;
 
     // Deep-copy the whole compiled profile first (JSON round trip severs every
@@ -76,6 +80,9 @@
     profile.localBounds = [W, H];
     const doubleAnchored = list => (list || []).forEach(q => { q.x *= 2; q.y *= 2; });
     doubleAnchored(profile.places);
+    // Physical local coords equal the physical anchor exactly (place objects
+    // carry localX/localY at 48k scale, matching the verdant pilot contract).
+    profile.places.forEach(q => { q.localX = q.x; q.localY = q.y; });
     const role = r => profile.places.find(p => p.role === r);
     profile.town = role('town');
     profile.spawn = role('spawn');
@@ -121,11 +128,18 @@
     region.mobCamps = profile.camps;
     region.bossLairs = profile.bossLairs;
     region.paths = profile.paths;
-    region.spawn = Object.assign({}, region.spawn, { x: profile.spawn.x, y: profile.spawn.y });
+    region.spawn = Object.assign({}, region.spawn, {
+      x: profile.spawn.x, y: profile.spawn.y,
+      localX: profile.spawn.x, localY: profile.spawn.y
+    });
 
     return { region, profile, gates: copy(GATES), districts: copy(DISTRICTS) };
   }
 
   RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
   RS.PhysicalRegionLayouts.frost = frost;
+  // Reviewed integration step: atomically publish the staged physical layout
+  // through the native runtime. Idempotent; refuses to publish on any
+  // validation gap, and the factory above stays pure and repeatable.
+  if (RS.ContinentRuntime && RS.ContinentRuntime.activatePhysical) RS.ContinentRuntime.activatePhysical('frost', frost());
 })();
