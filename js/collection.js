@@ -1221,6 +1221,25 @@
     }
   }
 
+  // The main-loop border callback only fires when a raider CROSSES a biome
+  // border, and the raid entry pre-seeds the tracked biome with the spawn
+  // biome, so the biome the player actually spawns in was never credited to
+  // the diary. On a genuine legal alive surface deployment (never indoors),
+  // credit exactly the biome at the player's position through the existing
+  // idempotent onVisitBiome. This runs once per raid start (no per-frame
+  // work, no new reward): repeat deployments, ticks and later border
+  // crossings are true no-ops, and indoor/dungeon/dead/legacy contexts are
+  // skipped entirely.
+  function creditInitialSpawnVisit(ctx) {
+    if (!ctx || !ctx.world || !ctx.player) return;
+    const w = ctx.world, p = ctx.player;
+    if (w.isDungeon) return; // indoor deployment: no surface visit credit
+    if (!p.alive) return; // not a legal alive deployment
+    if (typeof w.biomeAt !== 'function') return;
+    const b = w.biomeAt(p.x, p.y);
+    if (b && b.id) onVisitBiome(b.id);
+  }
+
   function startRaid(ctx) {
     lastRaidCtx = ctx || null;
     petState.initialized = false;
@@ -1232,6 +1251,7 @@
       petState.initialized = true;
     }
     ensureClueHud();
+    creditInitialSpawnVisit(ctx);
     evaluateDiaries(false);
   }
 
