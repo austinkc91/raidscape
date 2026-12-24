@@ -623,6 +623,16 @@
       dungeonSessions[def.id] = root;
     }
     // Endgame Raid Key gate: requires 1 matching Raid Key in the raider's pack.
+    let keyDebited = false;      // this call spends the key (rolled back on a failed entry)
+    let builtFloorHere = false;  // floors[1] built by this call (dropped on a failed entry)
+    // Exact key refund for a failed entry; only ever used for a verified debit.
+    function restoreKeyStack(id, n) {
+      const items = (lootSys.inv && lootSys.inv.items) || [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i] && items[i].id === id) { items[i].count += n; return; }
+      }
+      if (n > 0) items.push({ id: id, count: n });
+    }
     if (def.raidKey && !root.unlocked) {
       const keyDef = RS.ITEMS && RS.ITEMS[def.raidKey];
       const keyName = keyDef ? keyDef.name : def.raidKey;
@@ -633,7 +643,38 @@
         RS.UI.showHint(def.name + ' requires a ' + keyName + ' (drop from deep dungeon bosses or craft at Camp).', 5);
         return false;
       }
-      lootSys.inv.remove(def.raidKey, 1);
+      // Find the carried stack, then prebuild the actual floor BEFORE the final
+      // debit so a refused/throwing construction never spends the key, unlocks
+      // the session or transitions.
+      const pack = (lootSys.inv && lootSys.inv.items) || [];
+      let slot = -1;
+      for (let i = 0; i < pack.length; i++) {
+        if (pack[i] && pack[i].id === def.raidKey) { slot = i; break; }
+      }
+      if (slot < 0) {
+        RS.Audio.deny();
+        return false;
+      }
+      root.currentFloor = 1;
+      if (!root.floors[1]) builtFloorHere = true;
+      try {
+        getFloorSession(root, 1);
+      } catch (err) {
+        return false; // construction refused/threw: no debit, no unlock, no transition
+      }
+      // Debit through the existing checked pack helper and verify the carried
+      // count actually dropped by exactly 1 (guards a silent true no-op).
+      const before = lootSys.inv.countOf(def.raidKey);
+      let spent = false;
+      try { spent = lootSys._consumeFrom('pack', slot, def.raidKey) === true; } catch (e) { spent = false; }
+      const after = lootSys.inv.countOf(def.raidKey);
+      if (!spent || before - after !== 1) {
+        if (after < before) restoreKeyStack(def.raidKey, before - after); // exact refund, should never fire
+        RS.Audio.deny();
+        RS.Render.spawnFloat('LOCKED — NEEDS ' + keyName.toUpperCase(), player.x, player.y - 54, '#ff7b8a', 14);
+        return false;
+      }
+      keyDebited = true;
       root.unlocked = true;
       RS.Render.spawnFloat('UNLOCKED WITH ' + keyName.toUpperCase(), player.x, player.y - 54, def.glow || '#ffcf40', 15);
     }
@@ -650,42 +691,65 @@
       return rt.floors[fl];
     }
     root.currentFloor = 1;
+    if (!root.floors[1]) builtFloorHere = true;
     const session = getFloorSession(root, 1);
     dungeonSession = session;
 
     world = session.world;
     api.world = world;
-    combat.enterDungeonWorld(session, overworld);
-    lootSys.setWorld(session.world);
-    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(session.world);
+    // Snapshot for an exact rollback if the world swap fails after a debit.
+    const px0 = con.x, py0 = con.y;
+    const zoneSnap = raid.zones.map(function (z) { return { p: z.progress, i: z.inside, w: z._wasInside }; });
+    const az0 = raid.activeZone;
+    try {
+      combat.enterDungeonWorld(session, overworld);
+      lootSys.setWorld(session.world);
+      if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(session.world);
 
-    // Arrive at the hall's south end, facing north toward the doorway.
-    player.x = session.world.spawn.x;
-    player.y = session.world.spawn.y;
-    player.vx = 0; player.vy = 0;
-    player.angle = -Math.PI / 2;
-    player.targetAngle = -Math.PI / 2;
-    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
-    resetInputKeepKeys();
+      // Arrive at the hall's south end, facing north toward the doorway.
+      player.x = session.world.spawn.x;
+      player.y = session.world.spawn.y;
+      player.vx = 0; player.vy = 0;
+      player.angle = -Math.PI / 2;
+      player.targetAngle = -Math.PI / 2;
+      if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
+      resetInputKeepKeys();
 
-    // Overworld extraction portals are out of reach indoors: clear any
-    // progress that was charging on the way in and keep the travel anchor
-    // at the entry point so the teleport adds no distance.
-    raid._px = player.x;
-    raid._py = player.y;
-    state.enduranceDist = raid.distance;
-    for (let i = 0; i < raid.zones.length; i++) {
-      const z = raid.zones[i];
-      z.progress = 0;
-      z.inside = false;
-      z._wasInside = false;
+      // Overworld extraction portals are out of reach indoors: clear any
+      // progress that was charging on the way in and keep the travel anchor
+      // at the entry point so the teleport adds no distance.
+      raid._px = player.x;
+      raid._py = player.y;
+      state.enduranceDist = raid.distance;
+      for (let i = 0; i < raid.zones.length; i++) {
+        const z = raid.zones[i];
+        z.progress = 0;
+        z.inside = false;
+        z._wasInside = false;
+      }
+      raid.activeZone = null;
+      state.zonesWereInside = raid.zones.map(function () { return false; });
+      state.lastBeep = 0;
+
+      resetCameraFacing(player.x, player.y, player.angle);
+      camera.clampTo(world, W, H);
+    } catch (err) {
+      // Real entry failure: refund the key exactly, undo the unlock and the
+      // freshly built floor, and restore the overworld state untouched.
+      if (keyDebited) { restoreKeyStack(def.raidKey, 1); root.unlocked = false; keyDebited = false; }
+      if (builtFloorHere) delete root.floors[1];
+      dungeonSession = null;
+      world = overworld;
+      api.world = world;
+      player.x = px0; player.y = py0;
+      for (let i = 0; i < raid.zones.length && i < zoneSnap.length; i++) {
+        raid.zones[i].progress = zoneSnap[i].p;
+        raid.zones[i].inside = zoneSnap[i].i;
+        raid.zones[i]._wasInside = zoneSnap[i].w;
+      }
+      raid.activeZone = az0;
+      return false;
     }
-    raid.activeZone = null;
-    state.zonesWereInside = raid.zones.map(function () { return false; });
-    state.lastBeep = 0;
-
-    resetCameraFacing(player.x, player.y, player.angle);
-    camera.clampTo(world, W, H);
 
     // Indoor biome/danger announcements are suppressed until we're back out.
     state.dangerTier = null;
