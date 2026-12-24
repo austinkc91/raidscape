@@ -1743,9 +1743,20 @@
     updateTelegraphs(dt, ctx);
   }
 
+  // 31boss-fast-phase-ownership: the enhanced kit exclusively owns boss
+  // phase/add transitions whenever it is actually live (raid active and a
+  // kit resolves for this boss). combat.js consults this so the legacy
+  // 50% threshold path never double-fires; it stays the sole fallback for
+  // bosses with no enhanced kit available.
+  function ownsPhaseTransitions(e) {
+    if (!state.active || !e) return false;
+    return !!getBossKit(e);
+  }
+
   RS.Bosses = {
     BOSS_KITS: BOSS_KITS,
     RARE_ROSTER: RARE_ROSTER,
+    ownsPhaseTransitions: ownsPhaseTransitions,
     startRaid: startRaid,
     onWorldChange: onWorldChange,
     stopRaid: stopRaid,
