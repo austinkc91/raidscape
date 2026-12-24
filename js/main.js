@@ -1045,8 +1045,41 @@
       let bonusCoins = 0;
       const rewardMul = (departure && departure.rewardMul ? departure.rewardMul : 1) *
         (mod && mod.rewardMul ? mod.rewardMul : 1);
-      if (rewardMul > 1 && summary.value > 0) {
-        const bonus = Math.round(summary.value * (rewardMul - 1));
+      // 31economy — extraction loot bonus pays only on genuinely net-new loot:
+      // per canonical item ID, extracted summary.items count minus the deployed
+      // pendingRaid.stacks count (still committed here, cleared later), clamped
+      // per ID. Items acquired during the raid count even when equipped; old
+      // brought gear never counts, even when moved into the pack. Exposed once
+      // as summary.acquiredLootValue for downstream consumers (Treasure Hunter);
+      // no second competing formula, and summary total/loot/gear valuations
+      // stay untouched.
+      const extractedCounts = new Map();
+      if (Array.isArray(summary.items)) {
+        for (let i = 0; i < summary.items.length; i++) {
+          const it = summary.items[i];
+          if (!it || !it.id) continue;
+          extractedCounts.set(it.id, (extractedCounts.get(it.id) || 0) + (it.count || 0));
+        }
+      }
+      const pendingSnapshot = RS.Save && RS.Save.data ? RS.Save.data.pendingRaid : null;
+      const deployedCounts = new Map();
+      if (pendingSnapshot && Array.isArray(pendingSnapshot.stacks)) {
+        for (let i = 0; i < pendingSnapshot.stacks.length; i++) {
+          const st = pendingSnapshot.stacks[i];
+          if (!st || !st.id) continue;
+          deployedCounts.set(st.id, (deployedCounts.get(st.id) || 0) + (st.count || 0));
+        }
+      }
+      let acquiredLootValue = 0;
+      extractedCounts.forEach(function (count, id) {
+        const net = count - (deployedCounts.get(id) || 0);
+        if (net <= 0) return;
+        const def = RS.ITEMS && RS.ITEMS[id];
+        if (def && def.value) acquiredLootValue += net * def.value;
+      });
+      summary.acquiredLootValue = acquiredLootValue;
+      if (rewardMul > 1 && acquiredLootValue > 0) {
+        const bonus = Math.round(acquiredLootValue * (rewardMul - 1));
         if (bonus > 0) {
           bonusCoins += bonus;
           const pct = Math.round((rewardMul - 1) * 100);
