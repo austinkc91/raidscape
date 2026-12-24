@@ -17,7 +17,7 @@
  function stateFor(id){const p=get(id),stage=checkpoint(id);return p?{id,stage,baseStage:stage,complete:stage===p.steps.length,finalized:false}:null;}
  function restore(raid){const id=RS.Save.data.activeContinentCampaign;if(id&&check(id).ok&&!stateFor(id)?.complete)raid.continentCampaign=stateFor(id);}
  function gate(world,findClear){if(!world||world.isDungeon||!world.continentProfile)return null;const p=plans().find(x=>x.regionId===world.region?.id);if(!p)return null;
-   const old=world.containers.find(c=>c.continentCampaign===p.id);if(old)return old;const point=RS.ContinentData.getPlace(p.regionId,p.entrancePlaceId);if(!point)return null;
+   const old=world.containers.find(c=>c.continentCampaign===p.id);if(old)return old;const point=(world.continentProfile.places||[]).find(q=>q&&q.id===p.entrancePlaceId&&q.role==='raid');if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
    const at=findClear(world,point.x,point.y,24);if(!at||world.isBlocked(at.x,at.y,22))return null;
    const c={type:'dungeon',name:p.name+' · Campaign',icon:'key',portal:true,portalKind:'enter',continentCampaign:p.id,x:at.x,y:at.y,w:0,h:0,r:72,solid:false,seed:0,tier:3,regionId:p.regionId,zoneId:'campaign:'+p.id,state:'closed',items:[],glintRank:0,glintColor:'#d6aaff',glow:'#d6aaff',locked:false,lockedDenyT:0,searchTime:0,searchT:0,popT:0,breakable:false,broken:false,keyCache:false,journal:false,isPortal:true,source:null};
    world.containers.push(c);world.landmarkFx.push({type:'cave',kind:'cave',x:c.x,y:c.y,color:c.glow,name:c.name});return c;}
