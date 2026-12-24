@@ -68,7 +68,7 @@
   // World Boss archetypes for mid-raid wandering boss event.
   const WORLD_BOSSES = [
     { kind: 'golem',    name: 'Frostbound Colossus',  title: 'WORLD BOSS', col: '#80e5ff', hpMul: 1.55, dmgMul: 1.25 },
-    { kind: 'treant',   name: 'Blighted Forest Titan', title: 'WORLD BOSS', col: '#78e898', hpMul: 1.50, dmgMul: 1.20 },
+    { kind: 'elder_treant', name: 'Blighted Forest Titan', title: 'WORLD BOSS', col: '#78e898', hpMul: 1.50, dmgMul: 1.20 },
     { kind: 'cultist',  name: 'Ashen Dreadknight',    title: 'WORLD BOSS', col: '#ff8a5c', hpMul: 1.45, dmgMul: 1.30 },
   ];
 
