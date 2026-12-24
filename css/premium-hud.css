@@ -31,8 +31,8 @@
 }
 #hud.hud-premium .hud-state-notices .stone-panel { margin: 0; }
 #hud.hud-premium .orbs {
-  width: var(--hud-vitals); display: grid; gap: 3px; flex: none;
-  padding: 3px 3px 1px;
+  width: var(--hud-vitals); display: grid; gap: 2px; flex: none;
+  padding: 2px 3px 0;
   background: linear-gradient(90deg,rgba(8,11,9,.73),rgba(8,11,9,.38) 84%,transparent);
   border-radius: var(--rs-ui-radius);
 }
@@ -43,9 +43,9 @@
   width: 100%;
   grid-template-columns: 15px auto minmax(0,1fr);
   grid-template-rows: auto 4px;
-  column-gap: 5px; row-gap: 2px;
+  column-gap: 5px; row-gap: 1px;
   align-items: center;
-  padding: 2px 4px 1px;
+  padding: 1px 4px 0;
   text-align: left;
 }
 #hud.hud-premium:not(.ui-touch) .orb-run { display: none !important; }
@@ -75,7 +75,7 @@
 }
 #hud.hud-premium .orb .orb-ring {
   grid-column: 2 / 4; grid-row: 2;
-  width: 100%; height: 4px; border: 1px solid rgba(235,222,180,.28); border-radius: 8px;
+  width: 100%; height: 3px; border: 1px solid rgba(235,222,180,.28); border-radius: 8px;
   background: #171b14; box-shadow: 0 1px 2px #0a0d09; overflow: hidden;
 }
 #hud.hud-premium .orb .orb-fill {
@@ -103,10 +103,10 @@
   box-shadow: var(--rs-ui-shadow);
   color: var(--rs-ui-ink);
 }
-#hud.hud-premium .timer-panel { width: 100%; min-width: 0; padding: 4px 10px 5px; gap: 2px; }
+#hud.hud-premium .timer-panel { width: 100%; min-width: 0; padding: 3px 9px 3px; gap: 2px; }
 #hud.hud-premium .timer-head {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px;
-  min-height: 27px;
+  min-height: 24px;
 }
 #hud.hud-premium .timer-kicker { font-size: 10px; letter-spacing: .11em; color: var(--rs-ui-accent); }
 #hud.hud-premium .timer-time {
@@ -130,11 +130,11 @@
   background: linear-gradient(90deg,#927246,#e2c284); box-shadow: none;
 }
 #hud.hud-premium .timer-panel.danger .timer-fill { background: #e1756a; }
-#hud.hud-premium .timer-zone { padding-top: 3px; gap: 5px; }
+#hud.hud-premium .timer-zone { padding-top: 2px; gap: 5px; }
 #hud.hud-premium .tz-text, #hud.hud-premium .tz-dist { font-size: 9px; }
 #hud.hud-premium .tz-dist, #hud.hud-premium .hud-bag-val { color: var(--rs-ui-accent); }
 #hud.hud-premium .hud-bag-row {
-  margin-top: 1px; padding-top: 1px; border: 0; min-height: 20px;
+  margin-top: 0; padding-top: 0; border: 0; min-height: 16px;
   font-size: 10px;
 }
 #hud.hud-premium .hud-stance {
@@ -186,15 +186,19 @@
 }
 #hud.hud-premium .lv-hud-btn.on { color: #a8e3bd; border-color: #619978; }
 #hud.hud-premium .lv-hud-ping { color: var(--rs-ui-accent); }
+/* Compact raid HUD: objectives + contract ride as one collapsible pill row
+   tucked under the vitals so the playfield below stays clear. */
 #hud.hud-premium .hud-buffs {
-  top: calc(var(--safe-t) + 116px); left: calc(var(--safe-l) + var(--hud-side));
-  gap: 5px; max-width: var(--hud-rail);
+  top: calc(var(--safe-t) + 96px); left: calc(var(--safe-l) + var(--hud-side));
+  flex-direction: row; flex-wrap: wrap; align-items: flex-start;
+  gap: 5px; max-width: calc(var(--hud-rail) * 2 + 6px);
 }
 #hud.hud-premium .hud-objectives, #hud.hud-premium .hud-contract {
   box-sizing: border-box; width: var(--hud-rail); min-width: 0; max-width: 100%;
   padding: 5px 7px;
 }
-#hud.hud-premium .ho-head { min-height: 21px; padding: 1px 2px; color: var(--rs-ui-ink); font-size: 12px; letter-spacing: .025em; }
+#hud.hud-premium .hud-objectives.collapsed, #hud.hud-premium .hud-contract.collapsed { width: auto; }
+#hud.hud-premium .ho-head { min-height: 18px; padding: 0 2px; color: var(--rs-ui-ink); font-size: 12px; letter-spacing: .025em; }
 #hud.hud-premium .ho-count, #hud.hud-premium .ho-chev { color: var(--rs-ui-accent); }
 #hud.hud-premium .ho-list { gap: 0; margin: 0; padding-top: 2px; }
 #hud.hud-premium .ho-row {
@@ -214,7 +218,23 @@
 }
 #hud.hud-premium .ho-dot { color: var(--rs-ui-accent); margin-top: 2px; }
 #hud.hud-premium .hc-ico, #hud.hud-premium .hb-ico { background: #23241c; border-color: var(--rs-ui-line); border-radius: 5px; }
+#hud.hud-premium .hc-toggle {
+  width: 100%; min-height: 20px; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: center;
+  pointer-events: auto; touch-action: manipulation;
+}
+#hud.hud-premium .hc-chev { color: var(--rs-ui-accent); font-size: 10px; }
+#hud.hud-premium .hud-contract.collapsed { padding: 3px 6px; gap: 5px; }
+#hud.hud-premium .hud-contract.collapsed .hc-ico { width: 22px; height: 22px; }
+#hud.hud-premium .hud-contract.collapsed :is(.hc-title,.hc-bar,.hc-sub) { display: none; }
+/* style.css hides .hc-sub under ui-short; the expanded contract must show full text. */
+#hud.hud-premium.ui-short .hud-contract:not(.collapsed) .hc-sub { display: block; font-size: 8.5px; }
 #hud.hud-premium .hc-title { font-size: 11px; color: var(--rs-ui-ink); }
+/* Expanded contract details wrap onto real lines instead of ellipsis clipping. */
+#hud.hud-premium .hc-title, #hud.hud-premium .hc-sub {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
+}
+#hud.hud-premium .hc-sub { line-height: 1.25; }
 #hud.hud-premium .hc-kicker { color: var(--rs-ui-muted); }
 #hud.hud-premium .hc-count { font-family: var(--rs-ui-numerals); color: var(--rs-ui-accent); }
 #hud.hud-premium :is(.attack-btn,.tspell,.pack-panel,.aux-btn) {
@@ -254,7 +274,7 @@
 #hud.hud-premium button:focus-visible { outline: 2px solid var(--rs-ui-focus); outline-offset: 2px; }
 #hud.hud-premium .hud-world-badge.hidden { display: none; }
 @media (max-height: 440px) {
-  #hud.hud-premium .hud-buffs { top: calc(var(--safe-t) + 97px); }
+  #hud.hud-premium .hud-buffs { top: calc(var(--safe-t) + 92px); }
 }
 @media (max-width: 730px), (max-height: 360px) {
   #hud.hud-premium { --hud-gap: 6px; --hud-side: 9px; --hud-vitals: clamp(115px,18.5vw,140px); --hud-dial: clamp(91px,14vw,113px); --hud-rail: calc(var(--hud-vitals) + 35px); }
@@ -262,7 +282,11 @@
   #hud.hud-premium .pause-btn { width: 36px; height: 36px; }
   #hud.hud-premium .timer-time { font-size: 22px; min-width: 57px; }
   #hud.hud-premium .timer-kicker, #hud.hud-premium .hud-zone-tier { font-size: 8px; }
-  #hud.hud-premium .hud-buffs { top: calc(var(--safe-t) + 94px); }
+  #hud.hud-premium .hud-buffs { top: calc(var(--safe-t) + 92px); }
+  /* Narrow vitals: reclaim room for 3-digit "x / y" values (prayer 37/51 clip fix). */
+  #hud.hud-premium .orb { padding: 1px 2px 0; column-gap: 2px; }
+  #hud.hud-premium .orb-stat-icon { width: 13px; height: 13px; }
+  #hud.hud-premium .orb .orb-label { font-size: 9px; letter-spacing: .02em; }
   #hud.hud-premium .ho-row { min-height: 18px; font-size: 10px; }
   #hud.hud-premium .hc-title { font-size: 9.5px; }
 }
@@ -311,6 +335,6 @@
 #hud.hud-premium.ui-short {
   --hud-rail: min(calc(var(--hud-vitals) + 52px), calc(204px - var(--hud-side)));
 }
-#hud.hud-premium.ui-short .hud-buffs { top: calc(var(--safe-t) + 100px); }
+#hud.hud-premium.ui-short .hud-buffs { top: calc(var(--safe-t) + 92px); }
 /* Desktop notices must clear the timer's XP and bag row. */
 #hud.hud-premium:not(.ui-touch) .hint { top: calc(var(--safe-t) + 112px); }

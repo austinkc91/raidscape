@@ -512,21 +512,22 @@
   </div>
   <!-- Raid contract tracker + active Crystal Shrine buff + campfire rest pills -->
   <div class="hud-buffs" id="hud-buffs">
-    <div class="hud-objectives hidden" id="hud-objectives" aria-live="polite">
-      <button class="ho-head" id="ho-toggle" type="button" aria-expanded="true">
+    <div class="hud-objectives collapsed hidden" id="hud-objectives" aria-live="polite">
+      <button class="ho-head" id="ho-toggle" type="button" aria-expanded="false" aria-controls="ho-list">
         <span class="ho-kicker">OBJECTIVES</span>
         <span class="ho-count" id="ho-count">0/3</span>
-        <span class="ho-chev" id="ho-chev">▾</span>
+        <span class="ho-chev" id="ho-chev">▸</span>
       </button>
       <div class="ho-list" id="ho-list"></div>
     </div>
-    <div class="hud-contract hidden" id="hud-contract" aria-live="polite">
+    <div class="hud-contract collapsed hidden" id="hud-contract" aria-live="polite">
       <span class="hc-ico" id="hc-ico"></span>
       <div class="hc-body">
-        <div class="hc-top">
+        <button class="hc-top hc-toggle" id="hc-toggle" type="button" aria-expanded="false" aria-controls="hc-title hc-sub" aria-label="Toggle contract details">
           <span class="hc-kicker" id="hc-kicker">CONTRACT</span>
           <span class="hc-count" id="hc-count">0 / 1</span>
-        </div>
+          <span class="hc-chev" id="hc-chev" aria-hidden="true">▸</span>
+        </button>
         <div class="hc-title" id="hc-title"></div>
         <div class="hc-bar"><span class="hc-fill" id="hc-fill"></span></div>
         <div class="hc-sub" id="hc-sub"></div>

@@ -227,6 +227,18 @@
     el.hcTitle = document.getElementById('hc-title');
     el.hcFill = document.getElementById('hc-fill');
     el.hcSub = document.getElementById('hc-sub');
+    el.hcToggle = document.getElementById('hc-toggle');
+    el.hcChev = document.getElementById('hc-chev');
+
+    if (el.hcToggle && el.hudContract) {
+      el.hcToggle.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const collapsed = el.hudContract.classList.toggle('collapsed');
+        el.hcToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        if (el.hcChev) el.hcChev.textContent = collapsed ? '▸' : '▾';
+      });
+    }
 
     el.invPanel = document.getElementById('inventory-panel');
     el.invGrid = document.getElementById('inv-grid');
