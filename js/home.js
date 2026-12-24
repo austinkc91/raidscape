@@ -338,6 +338,11 @@
           doTemper(tb.getAttribute('data-temper'));
           return;
         }
+        const sb = e.target.closest('[data-craft-source]');
+        if (sb) {
+          openCraftSource(sb);
+          return;
+        }
         const b = e.target.closest('[data-craft]');
         if (!b || b.disabled) return;
         const id = b.getAttribute('data-craft');
@@ -1456,6 +1461,47 @@
   }
 
   // ---------------------------------------------------------------- crafting
+  // Missing-ingredient source affordance: only when the ingredient already has
+  // an item definition and a legitimate existing acquisition path (bestiary
+  // drops, chest tables or an existing recipe). Returns the ingredient id or null.
+  function craftSourceIngredient(ing) {
+    if (!ing || ing.ok || !ing.def || !ing.id) return null;
+    const A = RS.Alchemy;
+    if (!A || typeof A.getItemSources !== 'function') return null;
+    const src = A.getItemSources(ing.id);
+    if (!src) return null;
+    const n = (src.monsters ? src.monsters.length : 0) +
+      (src.chests ? src.chests.length : 0) +
+      (src.recipes ? src.recipes.length : 0);
+    return n > 0 ? ing.id : null;
+  }
+
+  // Delegated source button: recheck the live Home craft context before opening.
+  // Opens the existing item-detail modal (bestiary items) in place; it must not
+  // switch the Home tab, spend anything or touch Save.
+  function openCraftSource(btn) {
+    if (!isOpen() || state.tab !== 'craft') return;
+    if (!el.craftList || !btn || !el.craftList.contains(btn)) return;
+    const parent = btn.closest('[data-recipe]');
+    if (!parent || !el.craftList.contains(parent)) return;
+    const C = RS.Crafting;
+    if (!C || typeof C.get !== 'function' || typeof C.check !== 'function') return;
+    const r = C.get(parent.getAttribute('data-recipe'));
+    if (!r) return;
+    const id = btn.getAttribute('data-craft-source');
+    if (!id) return;
+    const c = C.check(r);
+    let stillShort = false;
+    for (let i = 0; i < c.lacking.length; i++) {
+      if (c.lacking[i].id === id && c.lacking[i].def) { stillShort = true; break; }
+    }
+    if (!stillShort) return;
+    if (RS.Alchemy && typeof RS.Alchemy.openBestiaryModal === 'function') {
+      RS.Audio.click();
+      RS.Alchemy.openBestiaryModal({ itemId: id });
+    }
+  }
+
   function recipeCardHtml(r) {
     const C = RS.Crafting;
     const def = C.outDef(r);
@@ -1507,10 +1553,12 @@
     for (let i = 0; i < c.ings.length; i++) {
       const ing = c.ings[i];
       const rar = ing.def ? ing.def.rarity : 'common';
+      const srcId = craftSourceIngredient(ing);
       h += '<span class="ing r-' + rar + ' ' + (ing.ok ? 'ok' : 'lack') + '" title="' + ing.name + ' — have ' + ing.have + ', need ' + ing.need + '" aria-label="' + ing.name + ': have ' + ing.have + ', need ' + ing.need + '">' +
         '<span class="ing-ico">' + Items.icon(ing.id) + '</span>' +
         '<b>' + ing.name + '</b>' +
         '<span class="ing-count"><b>' + ing.have + '</b><i>/' + ing.need + '</i></span>' +
+        (srcId ? '<button class="ing-src" type="button" data-craft-source="' + srcId + '" aria-label="Find where to obtain ' + ing.name + '">SOURCE</button>' : '') +
       '</span>';
     }
     h += '</div>';
