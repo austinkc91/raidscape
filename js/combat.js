@@ -1294,7 +1294,7 @@
     if (!this.alive) return false;
     const def = this.def;
     if (RS.Slayer && RS.Slayer.damageBonusFor) {
-      const sMul = RS.Slayer.damageBonusFor(this);
+      const sMul = RS.Slayer.damageBonusFor(this, c && c.player);
       if (sMul > 1) dmg = Math.round(dmg * sMul);
     }
     if (RS.Affixes && RS.Affixes.absorbDamage) {

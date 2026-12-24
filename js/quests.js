@@ -1269,16 +1269,25 @@
     return kind === sl.task.kind;
   }
 
-  function slayerDamageBonusFor(enemy) {
+  function slayerDamageBonusFor(enemy, player) {
     if (!isSlayerTarget(enemy)) return 1.0;
     let mul = 1.0;
     if (RS.Skills && RS.Skills.slayerStats) {
       const st = RS.Skills.slayerStats();
       if (st && st.damageMul > 1) mul = st.damageMul;
     }
-    // Check if Slayer Helm is equipped in current loadout
-    const lo = RS.Save && RS.Save.data && RS.Save.data.loadout;
-    const headId = lo && lo.gear && lo.gear.head;
+    // Slayer helm bonus follows the genuinely worn live raid head when a live
+    // combat context is supplied (mid-raid equip/unequip changes it instantly);
+    // the camp loadout is only the fallback for no-live contexts. Suffix-stripped
+    // base identity keeps socketed/affixed helms ('helm_slayer~gem') counting.
+    let headId = null;
+    if (player) {
+      const liveHead = player.gearDefs && player.gearDefs.head;
+      headId = typeof liveHead === 'string' ? liveHead : (liveHead && liveHead.id) || null;
+    } else {
+      const lo = RS.Save && RS.Save.data && RS.Save.data.loadout;
+      headId = lo && lo.gear && lo.gear.head;
+    }
     const headBase = typeof headId === 'string' ? headId.split('~')[0] : '';
     if (headBase === 'helm_slayer') mul += 0.15;
     if (RS.Enchanting && RS.Enchanting.getPerks) {
