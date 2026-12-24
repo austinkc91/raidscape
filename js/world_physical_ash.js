@@ -13,14 +13,15 @@
 
   // Boundary gate specs for the physical extent. IDs, destinations and the
   // opposite-side crossings mirror the authored native trunk-route links at
-  // twice their native atlas positions; staged descriptions only, they create
-  // no live travel links.
+  // twice their native atlas positions; kind/name mirror the live travel
+  // graph descriptors for those stable route IDs exactly. Staged descriptions
+  // only, they create no live travel links.
   const GATES = [
-    { routeId: 'route-8', destination: 'aurora', x: 14184, y: 400 },
-    { routeId: 'route-9', destination: 'star', x: 33512, y: 400 },
-    { routeId: 'route-14', destination: 'isle', x: 400, y: 18656 },
-    { routeId: 'route-17', destination: 'sun', x: 12358, y: 31600 },
-    { routeId: 'route-18', destination: 'dread', x: 34394, y: 31600 }
+    { routeId: 'route-8', destination: 'aurora', x: 14184, y: 400, kind: 'trunk', name: 'Trail · Aurora Wilds' },
+    { routeId: 'route-9', destination: 'star', x: 33512, y: 400, kind: 'trunk', name: 'Trail · Starfall Expanse' },
+    { routeId: 'route-14', destination: 'isle', x: 400, y: 18656, kind: 'trunk', name: 'Trail · Haven Kingdom' },
+    { routeId: 'route-17', destination: 'sun', x: 12358, y: 31600, kind: 'trunk', name: 'Trail · Sunscar Barrens' },
+    { routeId: 'route-18', destination: 'dread', x: 34394, y: 31600, kind: 'trunk', name: 'Trail · Dreadmoor Reach' }
   ];
 
   // Coherent named districts of the staged geography (anchors only; no
@@ -79,7 +80,14 @@
     const copy = o => JSON.parse(JSON.stringify(o));
     const profile = copy(nativeProfile);
     profile.localBounds = [W, H];
-    const doubleAnchored = list => (list || []).forEach(q => { q.x *= 2; q.y *= 2; });
+    const doubleAnchored = list => (list || []).forEach(q => {
+      q.x *= 2; q.y *= 2;
+      // Native atlas marker projection reads localX/localY first, so the
+      // staged physical coordinate aliases must double with the anchors
+      // (native entries always carry localX === x). Only places carry these;
+      // the guard keeps zones/camps/landmarks/danger zones untouched.
+      if (q.localX !== undefined) { q.localX *= 2; q.localY *= 2; }
+    });
     doubleAnchored(profile.places);
     const role = r => profile.places.find(p => p.role === r);
     profile.town = role('town');
@@ -126,7 +134,10 @@
     region.mobCamps = profile.camps;
     region.bossLairs = profile.bossLairs;
     region.paths = profile.paths;
-    region.spawn = Object.assign({}, region.spawn, { x: profile.spawn.x, y: profile.spawn.y });
+    region.spawn = Object.assign({}, region.spawn, {
+      x: profile.spawn.x, y: profile.spawn.y,
+      localX: profile.spawn.x, localY: profile.spawn.y
+    });
 
     return { region, profile, gates: copy(GATES), districts: copy(DISTRICTS) };
   }
