@@ -2041,17 +2041,45 @@
       }
     }
 
-    // exit gate: pulsing gold ring with a bright core.
-    const exit = world.exit || { x: world.w / 2, y: world.h - 135 };
-    const ex = x0 + exit.x * s, ey = y0 + exit.y * s;
+    // Escape-route clarity: the marker must point at the escape that is
+    // actually available. Floor 1's south gate is the ordinary exit (gold,
+    // unchanged); deeper floors have no gate — the stairs up is the way out
+    // (gold at the real stairs point, truthful "UP" tag). On the bottom
+    // floor the boss-unsealed hidden exit becomes the primary pulsing green
+    // ring at its true portal point, while the stairs-up retreat stays a
+    // distinctly dimmer secondary so the two never compete.
+    const hidden = world.hiddenExit || null;
+    const hiddenOpen = !!(hidden && !hidden.sealed);
+    const escape = hiddenOpen ? hidden : (world.stairsUp || world.exit || { x: world.w / 2, y: world.h - 135 });
+    const ex = x0 + escape.x * s, ey = y0 + escape.y * s;
     const pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
-    c.fillStyle = 'rgba(255,209,102,' + (0.24 + 0.3 * pulse).toFixed(3) + ')';
-    c.beginPath(); c.arc(ex, ey, 3.4 + 2 * pulse, 0, TAU); c.fill();
-    c.strokeStyle = '#ffd166';
-    c.lineWidth = 1.5;
-    c.beginPath(); c.arc(ex, ey, 4.8, 0, TAU); c.stroke();
-    c.fillStyle = '#fff1c4';
-    c.beginPath(); c.arc(ex, ey, 1.8, 0, TAU); c.fill();
+    if (hiddenOpen) {
+      // primary: pulsing green ring with a bright core at the hidden portal.
+      c.fillStyle = 'rgba(109,255,179,' + (0.24 + 0.3 * pulse).toFixed(3) + ')';
+      c.beginPath(); c.arc(ex, ey, 3.4 + 2 * pulse, 0, TAU); c.fill();
+      c.strokeStyle = '#6dffb3';
+      c.lineWidth = 1.5;
+      c.beginPath(); c.arc(ex, ey, 4.8, 0, TAU); c.stroke();
+      c.fillStyle = '#eafff3';
+      c.beginPath(); c.arc(ex, ey, 1.8, 0, TAU); c.fill();
+      // secondary: stairs-up retreat, dim and static — never competes.
+      const su = world.stairsUp;
+      if (su && (su.x !== escape.x || su.y !== escape.y)) {
+        const sx = x0 + su.x * s, sy = y0 + su.y * s;
+        c.strokeStyle = 'rgba(156,199,255,0.5)';
+        c.lineWidth = 1;
+        c.beginPath(); c.arc(sx, sy, 3.0, 0, TAU); c.stroke();
+      }
+    } else {
+      // ordinary gold gate / stairs marker (floor 1 look unchanged).
+      c.fillStyle = 'rgba(255,209,102,' + (0.24 + 0.3 * pulse).toFixed(3) + ')';
+      c.beginPath(); c.arc(ex, ey, 3.4 + 2 * pulse, 0, TAU); c.fill();
+      c.strokeStyle = '#ffd166';
+      c.lineWidth = 1.5;
+      c.beginPath(); c.arc(ex, ey, 4.8, 0, TAU); c.stroke();
+      c.fillStyle = '#fff1c4';
+      c.beginPath(); c.arc(ex, ey, 1.8, 0, TAU); c.fill();
+    }
 
     // hostiles: dim pips while unaware, pulsing red when alerted; gold for champions.
     if (combat && combat.enemies) {
@@ -2110,8 +2138,9 @@
     c.stroke();
     c.restore();
 
-    // compact name + tier tag in the top void band and room · EXIT in the
-    // bottom band.
+    // compact name + tier tag in the top void band and room · route in the
+    // bottom band (EXIT on floor 1, UP where only stairs lead out, HIDDEN
+    // EXIT once the bottom-floor portal is unsealed).
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -2127,11 +2156,12 @@
     c.fillStyle = tagColor;
     c.fillText(tag, MM_SIZE / 2, 14.5);
     const room = world.roomAt ? world.roomAt(player.x, player.y) : null;
-    const bottomTag = room && room.short ? room.short.toUpperCase() + ' · EXIT' : 'EXIT';
+    const route = hiddenOpen ? 'HIDDEN EXIT' : (world.stairsUp ? 'UP' : 'EXIT');
+    const bottomTag = room && room.short ? room.short.toUpperCase() + ' · ' + route : route;
     c.font = '700 7.2px Georgia, serif';
     c.lineWidth = 2;
     c.strokeText(bottomTag, MM_SIZE / 2, MM_SIZE - 12);
-    c.fillStyle = '#ffe9a8';
+    c.fillStyle = hiddenOpen ? '#a9ffd6' : '#ffe9a8';
     c.fillText(bottomTag, MM_SIZE / 2, MM_SIZE - 12);
     c.restore();
   }
