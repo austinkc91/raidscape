@@ -50,6 +50,17 @@
     { id: 'route-51', name: 'Glacier Maw–Labyrinth Link', points: [[13418, 5798], [19700, 5600], [25970, 5420]] }
   ];
 
+  // Task #7 route geometry (physical 48k coordinates). The sheltered route
+  // follows the doubled native route-42 town exit plus reversed route-40 up
+  // to Snowwatch Signal; the shortcut is the exposed direct slope.
+  const SNOWWATCH_SHELTERED = [
+    [24000, 16000], [20946, 16288], [18284, 17990], [15440, 18362],
+    [15744, 20236], [16924, 21962], [17180, 23976]
+  ];
+  const SNOWWATCH_SHORTCUT = [
+    [23400, 16056.581532416503], [22400, 18100], [19400, 21100], [17180, 23976]
+  ];
+
   // Meaningful expanded settlement composition using only existing props.
   // Offsets keep every hut clear of the radial roads through Winterhold.
   const EXTRA_TOWN_PROPS = [
@@ -117,6 +128,36 @@
     // verge dressing recipe still reads exactly the native eight routes.
     (profile.paths || []).forEach(line => line.forEach(pt => { pt[0] *= 2; pt[1] *= 2; }));
     for (const road of EXTRA_ROADS) profile.paths.push(road.points.map(pt => pt.slice()));
+    // Task #7 — Winterhold ↔ Snowwatch Signal loop. The risky shortcut
+    // branches off the middle of the doubled route-42 town-exit segment:
+    // [23400, 16056.581532416503] lies exactly on [24000,16000] →
+    // [20946,16288], so the junction is genuinely connected, then it cuts
+    // straight down the exposed slope to Snowwatch. It is appended AFTER the
+    // seventeen authored paths (the pinned slice stays byte-identical) so
+    // world generation's 195u path clearance naturally carves a walkable
+    // corridor through the seeded pine scatter, and the sheltered native
+    // circuit stays the longer, safer alternative.
+    profile.paths.push(SNOWWATCH_SHORTCUT.map(pt => pt.slice()));
+    // Truthful local route metadata for map/hub integration: one sheltered
+    // circuit route and one exposed shortcut between the same two places.
+    profile.localRouteChoices = [
+      {
+        id: 'frost-winterhold-snowwatch-sheltered',
+        name: 'Winterhold–Snowwatch Sheltered Circuit',
+        kind: 'sheltered',
+        fromPlaceId: 'frost-town',
+        toPlaceId: 'frost-extract',
+        points: SNOWWATCH_SHELTERED.map(pt => pt.slice())
+      },
+      {
+        id: 'frost-winterhold-snowwatch-shortcut',
+        name: 'Winterhold–Snowwatch Frostcut Shortcut',
+        kind: 'shortcut',
+        fromPlaceId: 'frost-town',
+        toPlaceId: 'frost-extract',
+        points: [[24000, 16000], ...SNOWWATCH_SHORTCUT.map(pt => pt.slice())]
+      }
+    ];
     profile.visual = Object.assign({}, profile.visual, {
       townProps: (profile.visual && profile.visual.townProps || []).concat(copy(EXTRA_TOWN_PROPS))
     });
