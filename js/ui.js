@@ -428,6 +428,16 @@
     }, true);
     window.addEventListener('blur', function () { closeItemMenu(); });
 
+    // The main loop re-lays-out the HUD on the next animation frame after a
+    // resize; keep the hint and touch controls consistent with the new viewport
+    // immediately so nothing ever samples a stale corridor mid-rotation.
+    const refreshOverlayLayoutNow = function () {
+      updateLayout(window.innerWidth, window.innerHeight);
+      positionHint();
+    };
+    window.addEventListener('resize', refreshOverlayLayoutNow);
+    window.addEventListener('orientationchange', refreshOverlayLayoutNow);
+
     // Fade the controls hint on the first gameplay input.
     const gameCanvas = document.getElementById('game');
     if (gameCanvas) {
@@ -1021,11 +1031,102 @@
     }
   }
 
+  // The default hint corridor is the bottom HUD gap (applyOverlayPositions).
+  // On short landscape phones the projected hero can stand right in that gap,
+  // so while a hint is visible re-seat it into the first clear corridor
+  // computed from the real hero box and the HUD controls actually on screen.
+  // Hint text, duration and queueing are untouched by this.
+  const HINT_HERO_HALF_W = 16;
+  const HINT_CONTROL_SELECTOR =
+    '#btn-attack,#btn-interact,#hud-pack,#minimap-wrap,#hud-objectives,#hud-timer-panel,#btn-pause,.touch-spells button';
+
+  function hintVisibleNow() {
+    return !!(el.hint && !el.hint.classList.contains('hidden') && el.hint.offsetWidth > 0);
+  }
+
+  function hintHeroBox() {
+    const s3d = RS.Scene3D;
+    const g = window.__game;
+    if (!s3d || !s3d.ready || !g || !g.player || typeof s3d.playerScreen !== 'function') return null;
+    const ps = s3d.playerScreen(g.player);
+    if (!ps || !ps.ok || !isFinite(ps.x) || !isFinite(ps.headY) || !isFinite(ps.feetY)) return null;
+    return { x: ps.x - HINT_HERO_HALF_W, x2: ps.x + HINT_HERO_HALF_W, y: ps.headY, y2: ps.feetY };
+  }
+
+  function hintRectsIntersect(a, b, pad) {
+    return Math.min(a.x2, b.x2) - Math.max(a.x, b.x) > -pad &&
+      Math.min(a.y2, b.y2) - Math.max(a.y, b.y) > -pad;
+  }
+
+  function hintObstacleRects() {
+    const out = [];
+    const nodes = document.querySelectorAll(HINT_CONTROL_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.classList.contains('hidden') || n.offsetParent === null) continue;
+      const r = n.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      out.push({ x: r.left, x2: r.right, y: r.top, y2: r.bottom });
+    }
+    if (el.prompt && !el.prompt.classList.contains('hidden') && el.prompt.offsetParent !== null) {
+      const pr = el.prompt.getBoundingClientRect();
+      if (pr.width > 1 && pr.height > 1) {
+        out.push({ x: pr.left, x2: pr.right, y: pr.top, y2: pr.bottom });
+      }
+    }
+    return out;
+  }
+
+  function adjustHintForHero() {
+    if (!hintVisibleNow()) return;
+    const hero = hintHeroBox();
+    if (!hero) return;
+    const r = el.hint.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    const cur = { x: r.left, x2: r.right, y: r.top, y2: r.bottom };
+    // 4px hysteresis: tiny camera drift must not jitter the hint every frame.
+    if (!hintRectsIntersect(hero, cur, 4)) return;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const hw = r.width;
+    const hh = r.height;
+    const styleLeft = parseFloat(el.hint.style.left);
+    const baseX = isFinite(styleLeft) && styleLeft > 0 ? styleLeft : W / 2;
+    const styleBottom = parseFloat(el.hint.style.bottom);
+    const obstacles = hintObstacleRects();
+    const cands = [];
+    // Above the head, then below the feet, both keeping the default centring.
+    cands.push({ left: baseX, bottom: H - hero.y + 10 });
+    cands.push({ left: baseX, bottom: H - hero.y2 - 10 - hh });
+    // Side corridors on the hint's current row when the vertical band is taken.
+    if (isFinite(styleBottom)) {
+      cands.push({ left: hero.x - 10 - hw / 2, bottom: styleBottom });
+      cands.push({ left: hero.x2 + 10 + hw / 2, bottom: styleBottom });
+    }
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i];
+      const box = { x: c.left - hw / 2, x2: c.left + hw / 2, y: H - c.bottom - hh, y2: H - c.bottom };
+      if (box.x < 2 || box.x2 > W - 2 || box.y < 2 || box.y2 > H - 2) continue;
+      if (hintRectsIntersect(hero, box, 4)) continue;
+      let blocked = false;
+      for (let j = 0; j < obstacles.length; j++) {
+        if (hintRectsIntersect(obstacles[j], box, 2)) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      el.hint.style.left = c.left + 'px';
+      el.hint.style.bottom = c.bottom + 'px';
+      el.hint.style.top = 'auto';
+      return;
+    }
+    // No clear corridor: leave the hint where it was rather than drop guidance.
+  }
+
   function positionHint() {
     if (!el.hint || el.hint.classList.contains('hidden')) return;
     refreshSafeInsets();
     const touch = document.body.classList.contains('touch-ui');
     applyOverlayPositions(touch, touchLayout);
+    adjustHintForHero();
     layoutNotices();
   }
 
@@ -1429,6 +1530,7 @@
         layoutNotices();
       }
     }
+    adjustHintForHero();
   }
 
   function updateTitleCareer() {
