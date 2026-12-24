@@ -780,6 +780,12 @@
     const q = getQuestDef(id);
     if (!q || !RS.Save) return { ok: false, msg: 'Unknown quest' };
     if (questStatus(id) !== 'ready') return { ok: false, msg: 'Objectives not yet complete' };
+    // If another Save transaction is open, its snapshot/commit owns the single
+    // durable write. A nested txBegin/txCommit here would flush a half-granted
+    // profile to storage before the outer owner commits or aborts, so refuse
+    // before ANY mutation: zero writes, the outer transaction's exact live and
+    // disk state stay untouched until the outer owner decides.
+    if (!txSlotFree()) return { ok: false, msg: 'Quest rewards busy — try again' };
     const rw = q.rewards || {};
 
     // Phase 1 — normalize + validate the reward plan before touching any state.
@@ -817,7 +823,13 @@
 
     // Phase 2 — the waystone is only claimed when it is not already unlocked
     // (Save.unlockWaystone returns false for invalid/already-unlocked ids).
+    // An already-unlocked waystone is skipped with no duplicate feedback and
+    // never blocks the other rewards. `wsValid` mirrors Save.unlockWaystone's
+    // own id validation: a valid previously-locked waystone must actually be
+    // acquired inside the transaction, while an invalid id keeps the legacy
+    // ungrantable-drop policy (never claimed, no abort).
     const prevWaystone = !!(rw.waystone && RS.Save.data.unlockedWaystones && RS.Save.data.unlockedWaystones[rw.waystone]);
+    const wsValid = typeof rw.waystone === 'string' && !!rw.waystone && rw.waystone.length < 60;
 
     // Phase 3 — transactional durable commit (Save.tx*). txBegin snapshots the
     // whole profile and defers every autosave (setQuestState / unlockWaystone /
@@ -832,37 +844,86 @@
       if (RS.UI && RS.UI.showHint) RS.UI.showHint('Reward delivery failed — quest not completed. Try again.', 4);
       return { ok: false, msg: 'Reward delivery failed — quest not completed' };
     };
+    // Actual-credit verification inside the transaction. Every public reward
+    // authority (addCoins, addToStash, setQuestState, addXp, unlockWaystone)
+    // may report success while silently no-oping, so each grant is checked
+    // against the real stored state — expected deltas are immutable numbers or
+    // serialized snapshots captured BEFORE the mutable object reaches the
+    // setter, so a wrapped/aliased setter can never pass on a same-reference
+    // comparison. Any missed grant throws: txAbort rolls the whole profile
+    // back (exact pre-turn-in live + disk state, zero committed writes) and
+    // the quest stays uncompleted, so a retry grants everything exactly once.
+    const skillXp = function (skill) {
+      const d = RS.Save.data && RS.Save.data.skills;
+      const s = d && d[skill];
+      return (s && typeof s.xp === 'number' && isFinite(s.xp)) ? s.xp : 0;
+    };
     RS.Save.txBegin();
     try {
       if (coinAmt > 0) {
+        const coinsBefore = RS.Save.coins();
         RS.Save.addCoins(coinAmt, true);
+        if (RS.Save.coins() !== coinsBefore + coinAmt) throw new Error('coin credit not applied');
         granted.push('+' + coinAmt + ' gp');
       }
       for (let i = 0; i < itemPlan.length; i++) {
         const it = itemPlan[i];
+        const itemsBefore = RS.Save.stashCount(it.id);
         RS.Save.addToStash([{ id: it.id, count: it.count }], true);
+        if (RS.Save.stashCount(it.id) !== itemsBefore + it.count) throw new Error('item credit not applied');
         granted.push((it.count > 1 ? it.count + '× ' : '') + RS.ITEMS[it.id].name);
       }
       if (slayerAmt > 0) {
         const sl = RS.Save.getSlayer();
-        sl.points = (sl.points || 0) + slayerAmt;
+        const ptsBefore = sl.points || 0;
+        sl.points = ptsBefore + slayerAmt;
+        if ((RS.Save.getSlayer().points || 0) !== ptsBefore + slayerAmt) throw new Error('slayer credit not applied');
         granted.push('+' + slayerAmt + ' Slayer Pts');
       }
+      // The quest marker is set through setQuestState, which stores its
+      // argument by reference; the expected marker is serialized BEFORE the
+      // call and the stored result compared to that string, so an aliased or
+      // partially applied marker can never count as committed.
       const steps = {};
       for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = q.steps[i].goal;
-      RS.Save.setQuestState(id, { status: 'complete', steps: steps });
-      // Only claim the waystone when it was actually unlocked now; Save
-      // rejects invalid ids and already-unlocked ones (returns false).
-      if (rw.waystone && !prevWaystone && RS.Save.unlockWaystone) {
-        if (RS.Save.unlockWaystone(rw.waystone)) {
-          granted.push('Unlocked ' + (rw.waystoneName || rw.waystone));
-        }
+      const marker = { status: 'complete', steps: steps };
+      const wantMarker = serializedState(marker);
+      RS.Save.setQuestState(id, marker);
+      const stored = RS.Save.getQuests ? RS.Save.getQuests()[id] : null;
+      if (wantMarker === null || serializedState(stored) !== wantMarker) {
+        throw new Error('quest marker not applied');
       }
+      // Only claim the waystone when it was actually unlocked now; Save
+      // rejects invalid ids and already-unlocked ones (returns false). A
+      // valid previously-locked waystone that is not really held after the
+      // call is a missed grant — never claim it, fail the whole turn-in.
+      if (wsValid && !prevWaystone && RS.Save.unlockWaystone) {
+        const unlockedNow = RS.Save.unlockWaystone(rw.waystone);
+        const held = !!(RS.Save.data.unlockedWaystones && RS.Save.data.unlockedWaystones[rw.waystone]);
+        if (!unlockedNow || !held) throw new Error('waystone not acquired');
+        granted.push('Unlocked ' + (rw.waystoneName || rw.waystone));
+      }
+      // XP: Skills.addXp's return is the LEVEL result, not the XP, and it
+      // applies real modifiers, the 0.1 rounding and the hard level cap — so
+      // only the actually credited delta (read from the stored skill xp
+      // before/after the call) may ever be reported. Zero credit is
+      // legitimate only when the skill is already at the real cap (the claim
+      // is then omitted entirely); a valid uncapped grant that credits
+      // nothing is a silent no-op — abort instead of falsely completing.
+      const maxXp = (RS.XP_TABLE && RS.XP_TABLE.length) ? RS.XP_TABLE[RS.XP_TABLE.length - 1] : null;
       for (let i = 0; i < xpPlan.length; i++) {
         const x = xpPlan[i];
+        const xpBefore = skillXp(x.skill);
         RS.Skills.addXp(x.skill, x.amount);
+        const xpAfter = skillXp(x.skill);
+        const credited = Math.round((xpAfter - xpBefore) * 10) / 10;
+        if (credited <= 0) {
+          const atCap = (typeof maxXp === 'number' && isFinite(maxXp)) && xpBefore >= maxXp;
+          if (!atCap) throw new Error('xp credit missing');
+          continue; // legitimately capped: grant nothing, claim nothing
+        }
         const sDef = RS.SKILLS[x.skill];
-        granted.push('+' + x.amount + ' ' + (sDef ? sDef.name : x.skill) + ' XP');
+        granted.push('+' + credited + ' ' + (sDef ? sDef.name : x.skill) + ' XP');
       }
     } catch (err) {
       RS.Save.txAbort();
