@@ -47,13 +47,63 @@
     { name: 'Salt Lantern Shore',          x: 16400, y: 24600 }
   ];
 
-  // Meaningful expanded settlement composition; native five kept verbatim.
+  // Galehaven market plan. The original nine model identities are kept, but
+  // every building is re-planted off the four approach corridors (east-west
+  // axis, north-south axis and the two diagonal district trails) and outside
+  // the central plaza, so each lane, the ring and the plaza stay genuinely
+  // walkable. Additional props add cloth/fish/produce/goods stalls, street
+  // furniture, wayfinding, roadside stables and the chapel. Collision radii
+  // are derived from the canonical visible footprint (RS.TOWN.footprints)
+  // with a small bounded margin, never below the visible body.
+  const civicRadius = q => {
+    const f = RS.TOWN && RS.TOWN.footprints[q.key];
+    const base = f ? (f.r ?? Math.hypot(f.hw, f.hd)) : 40;
+    return Math.ceil(base * q.scale / 1.2) + 2;
+  };
+  const TOWN_PLACEMENT = {
+    'props/town-guardhouse':    { dx: -430, dy: 250,  scale: 0.8,  rot: Math.PI / 2 },
+    'props/village-hut-slate':  { dx: 431,  dy: -210, scale: 0.85, rot: 0 },
+    'props/town-inn-fish':      { dx: 300,  dy: 520,  scale: 0.8,  rot: Math.PI / 2 },
+    'props/town-stall-fish':    { dx: -93,  dy: 285,  scale: 0.7,  rot: 0 },
+    'props/town-well':          { dx: -188, dy: -386, scale: 0.75, rot: Math.PI / 2 },
+    'props/town-smithy':        { dx: 700,  dy: -470, scale: 0.85, rot: 0 },
+    'props/town-stall-produce': { dx: -520, dy: 450,  scale: 0.7,  rot: Math.PI },
+    'props/town-stall-goods':   { dx: 182,  dy: -530, scale: 0.7,  rot: 3 * Math.PI / 2 },
+    'props/town-lamppost':      { dx: -640, dy: 150,  scale: 0.9,  rot: 0 }
+  };
   const extraTownProps = [
-    { key: 'props/town-smithy',        dx: 430,  dy: 30,  scale: 0.85, radius: 88 },
-    { key: 'props/town-stall-produce', dx: -430, dy: 40,  scale: 0.7,  radius: 46 },
-    { key: 'props/town-stall-goods',   dx: 60,   dy: -330, scale: 0.7, radius: 46 },
-    { key: 'props/town-lamppost',      dx: -60,  dy: 330, scale: 0.9,  radius: 24 }
-  ];
+    { key: 'props/town-smithy',        dx: 700,  dy: -470, scale: 0.85, rot: 0 },
+    { key: 'props/town-stall-produce', dx: -520, dy: 450,  scale: 0.7,  rot: Math.PI },
+    { key: 'props/town-stall-goods',   dx: 182,  dy: -530, scale: 0.7,  rot: 3 * Math.PI / 2 },
+    { key: 'props/town-lamppost',      dx: 200,  dy: 300,  scale: 0.9,  rot: Math.PI / 2 },
+    { key: 'props/town-lamppost',      dx: -300, dy: 560,  scale: 0.9,  rot: Math.PI },
+    { key: 'props/town-lamppost',      dx: 150,  dy: -300, scale: 0.9,  rot: Math.PI / 2 },
+    { key: 'props/town-lamppost',      dx: -430, dy: -520, scale: 0.9,  rot: 0 },
+    { key: 'props/town-bench',         dx: -220, dy: 471,  scale: 0.8,  rot: Math.PI / 2 },
+    { key: 'props/town-bench',         dx: 292,  dy: 130,  scale: 0.8,  rot: 3 * Math.PI / 2 },
+    { key: 'props/signpost',           dx: -330, dy: -150, scale: 1,    rot: 0 },
+    { key: 'props/town-stall-cloth',   dx: -760, dy: 380,  scale: 0.7,  rot: Math.PI },
+    { key: 'props/roadside-stables',   dx: 662,  dy: 228,  scale: 0.85, rot: 0 },
+    // Return-gate approach lantern just past the ring's east corner. Its
+    // collision envelope also keeps the runtime's zone-brazier dressing from
+    // being planted on the immutable market east-west axis road.
+    { key: 'props/town-lamppost',      dx: 1158, dy: 45,   scale: 1,    rot: 0 },
+    { key: 'props/town-chapel',        dx: -700, dy: -240, scale: 0.9,  rot: Math.PI / 2 }
+  ].map(q => ({ ...q, radius: civicRadius(q) }));
+
+  // Authored civic streets of the expanded capital: an octagonal market loop
+  // around the plaza plus the north-south and east-west entrances. Appended
+  // after every native and district route so the original 19 route geometries
+  // keep their exact indices and coordinates.
+  const civicRoadsFor = town => {
+    const cx = town.x, cy = town.y;
+    const ring = [[-1000, -500], [-650, -800], [0, -800], [650, -800], [1000, -500],
+      [1000, 0], [1000, 500], [650, 800], [0, 800], [-650, 800], [-1000, 500],
+      [-1000, 0], [-1000, -500]].map(([a, b]) => [cx + a, cy + b]);
+    return [ring,
+      [[cx, cy - 800], [cx, cy], [cx, cy + 800]],
+      [[cx - 1000, cy], [cx, cy], [cx + 1000, cy]]];
+  };
 
   // Detached deep copy of every enumerable value. Non-enumerable metadata
   // links (native dangerZones.continentProfile / zone.continentZones, set by
@@ -99,9 +149,14 @@
     const landmarks = native.landmarks.map(anchorXY);
     const paths = native.paths
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
-      .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])));
+      .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])))
+      .concat(civicRoadsFor(town));
     const visual = detach(native.visual);
-    visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
+    visual.townProps = (visual.townProps || [])
+      .map(q => Object.assign(q, TOWN_PLACEMENT[q.key] || {}, { radius: civicRadius(q) }))
+      .concat(extraTownProps.map(detach));
+    // Planned town clearing: no stray trees inside the market ring approach.
+    visual.townClearance = 1400;
 
     const profile = {
       ...native,
