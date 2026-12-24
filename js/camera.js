@@ -141,8 +141,9 @@
     // edges and put the hero offscreen there. The 2D fallback (renderer not
     // ready) and the title/attract camera keep the exact legacy clamp; yaw,
     // zoom range and input are untouched — position only.
+    // Arrival preflight can stage a destination while the raid still renders the source.
     if (world && RS.Scene3D && RS.Scene3D.ready &&
-        (world.isDungeon || RS.Scene3D._renderMode === 'raid')) {
+        (world.isDungeon || (RS.Scene3D._renderMode === 'raid' && RS.Scene3D.world === world))) {
       const dist = RIG_BASE_DIST / uz;
       const back = dist * Math.cos(RIG_PITCH);
       const camH = dist * Math.sin(RIG_PITCH);
