@@ -356,3 +356,52 @@
   #result-loot .rl-dot { height: 9px; border-radius: 50%; }
   #result-loot .rl-val { text-align: right; }
 }
+
+/* Raid results (landscape phones): the two result panes scroll independently and
+   hide XP/loot behind a soft, unmarked edge on touch devices where native
+   scrollbars fade away. Add an explicit, purely presentational continuation cue:
+   a sticky pill inside each scroll pane (pointer-events:none so real touch
+   scrolling passes through), visually separate from content and the pinned
+   40px footer actions. Where scroll-driven timelines exist the cue fades out
+   once the pane is nearly scrolled out; otherwise it stays a truthful hint. */
+@media (max-height: 460px) and (orientation: landscape) {
+  #result-card .result-main,
+  #result-card #result-loot {
+    scroll-padding-bottom: 48px;
+  }
+  #result-card .result-main::after,
+  #result-card #result-loot::after {
+    content: "▾ Scroll for more";
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    margin: 12px auto 0;
+    padding: 5px 13px;
+    border: 1px solid var(--rj-line);
+    border-radius: 999px;
+    background: #14170fee;
+    box-shadow: 0 3px 10px #000a;
+    color: var(--rj-ink);
+    font: 700 10px/1.25 var(--rj-serif);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #result-card #result-loot::after { content: "▾ Scroll for more loot"; }
+  @supports (animation-timeline: scroll()) {
+    #result-card .result-main::after,
+    #result-card #result-loot::after {
+      animation: rj-result-cue-out linear both;
+      animation-timeline: scroll(block);
+    }
+  }
+}
+@keyframes rj-result-cue-out {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
