@@ -747,6 +747,22 @@
     return { family: family, order: order, tierMeta: null, stationSkill: sk };
   }
 
+  // Scimitar-specific salvage authority: the low-cost Smithing 3 recipe
+  // (alloy_plate + scrap_metal + wiring, 106 value) must not mint high-tier
+  // rune salvage (~900 value + 4 rare mats per craft). Provenance cannot be
+  // distinguished at the same base id, so ALL scimitar salvage (plain and
+  // `scimitar~affix` variants) follows the low-recipe authority — identical
+  // to its twin low-recipe sword. tierInfo itself is untouched: temper and
+  // gear-tier heuristics must keep the real rune tier.
+  const SCIMITAR_SALVAGE_ORDER = 1;
+  function salvageAuthority(def) {
+    const ti = tierInfo(def);
+    if (def && baseItemId(def.id) === 'scimitar' && ti.family === 'metal') {
+      return { family: ti.family, order: SCIMITAR_SALVAGE_ORDER, tierMeta: null, stationSkill: ti.stationSkill };
+    }
+    return ti;
+  }
+
   function addMat(map, id, n) {
     if (!id || !(n > 0) || !RS.ITEMS || !RS.ITEMS[id]) return;
     map[id] = (map[id] || 0) + Math.floor(n);
@@ -756,7 +772,7 @@
     const def = typeof id === 'string' ? (RS.ITEMS && RS.ITEMS[id]) : id;
     const n = Math.max(1, Math.floor(qty || 1));
     if (!def || !isSalvageable(def)) return { ok: false, reason: 'Cannot salvage this item', items: [], coins: 0, xp: 0, skillXp: {} };
-    const ti = tierInfo(def);
+    const ti = salvageAuthority(def);
     const order = ti.order;
     const fam = ti.family;
     const isAffix = def.id.indexOf('~') !== -1;
