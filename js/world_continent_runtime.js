@@ -210,37 +210,48 @@
   // these references, so repeated builds derive from the immutable native
   // 24k compile and can never double-scale an already physical profile.
   const nativeSources = new Map();
-  const physicalIds = new Set();
+  const physicalPair = ['storm', 'frost'];
   function nativeSource(id) {
     const snap = nativeSources.get(id);
     if (snap) return snap;
     const entry = compiledProfiles.get(id);
     return entry ? { profile: entry.profile, region: entry.region, entry } : null;
   }
-  // Atomic physical activation for the reviewed staged layouts. The candidate
-  // is validated in full before anything is published; the registry entry is
-  // replaced in place (order preserved, exactly one entry per id) and the
-  // compiled entry is swapped so later registerProfile calls return the same
-  // physical region. Repeated activation is an idempotent no-op.
+  function physicalPairActive() {
+    return physicalPair.every(id => {
+      const entry = compiledProfiles.get(id);
+      return nativeSources.has(id) && profiles.get(id) === entry.profile &&
+        RS.Regions.list.includes(entry.region);
+    });
+  }
+  // Either factory may register first. Keep both native entries live until
+  // both replacements and their original registry slots have been checked.
   function activatePhysical(id, layout) {
-    if (!registry()?.getRegion(id) || !RS.Regions || !layout || !layout.region || !layout.profile) return null;
-    const entry = compiledProfiles.get(id);
-    if (!entry || !profiles.has(id)) return null;
-    if (physicalIds.has(id)) {
-      const live = RS.Regions.list.find(r => r.id === id);
-      return live || null;
+    if (!physicalPair.includes(id)) return null;
+    if (physicalPairActive()) return compiledProfiles.get(id).region;
+    const factories = RS.PhysicalRegionLayouts;
+    if (!physicalPair.every(key => typeof factories?.[key] === 'function')) return null;
+    const staged = [];
+    for (const key of physicalPair) {
+      const entry = compiledProfiles.get(key);
+      if (!entry || profiles.get(key) !== entry.profile) return null;
+      const at = RS.Regions.list.indexOf(entry.region);
+      if (at < 0) return null;
+      const candidate = key === id && layout !== undefined ? layout : factories[key]();
+      const p = candidate?.profile, r = candidate?.region;
+      if (p?.id !== key || r?.id !== key || r.continentProfile !== p || !p.status ||
+          p.localBounds?.[0] !== 48000 || p.localBounds[1] !== 32000 ||
+          r.physicalBounds?.w !== 48000 || r.physicalBounds.h !== 32000) return null;
+      p.status.enabled = true;
+      staged.push({ key, at, entry, profile: p, region: r });
     }
-    const p = layout.profile, r = layout.region, pb = r.physicalBounds;
-    if (!(p.localBounds && p.localBounds[0] === 48000 && p.localBounds[1] === 32000 &&
-          pb && pb.w === 48000 && pb.h === 32000 && r.continentProfile === p)) return null;
-    if (!nativeSources.has(id)) nativeSources.set(id, { profile: entry.profile, region: entry.region, entry });
-    p.status.enabled = true;
-    const at = RS.Regions.list.findIndex(x => x.id === id);
-    if (at >= 0) RS.Regions.list[at] = r; else RS.Regions.list.push(r);
-    profiles.set(id, p);
-    compiledProfiles.set(id, { profile: p, region: r, ready: true, validation: entry.validation });
-    physicalIds.add(id);
-    return r;
+    for (const { key, at, entry, profile, region } of staged) {
+      nativeSources.set(key, { profile: entry.profile, region: entry.region, entry });
+      RS.Regions.list[at] = region;
+      profiles.set(key, profile);
+      compiledProfiles.set(key, { profile, region, ready: true, validation: entry.validation });
+    }
+    return compiledProfiles.get(id).region;
   }
   function registerProfile(id, {activate=false}={}) {
     if (!registry()?.getRegion(id) || !RS.Regions || !RS.ContinentProfiles) return null;
@@ -261,7 +272,7 @@
     return entry.region;
   }
   function registerPilot() { return registerProfile(pilotId,{activate:true}); }
-  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot,activatePhysical,nativeSource};
+  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot,activatePhysical,physicalPairActive,nativeSource};
   // All expansion templates have native constructor/combat/dungeon and
   // extraction persistence acceptance. Unique named boss mechanics and
   // campaign raids remain separate, unimplemented design content.

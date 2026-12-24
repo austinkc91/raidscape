@@ -142,8 +142,5 @@
 
   RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
   RS.PhysicalRegionLayouts.storm = buildStorm;
-  // Reviewed integration step: atomically publish the staged physical layout
-  // through the native runtime. Idempotent; refuses to publish on any
-  // validation gap, and the factory above stays pure and repeatable.
-  if (RS.ContinentRuntime && RS.ContinentRuntime.activatePhysical) RS.ContinentRuntime.activatePhysical('storm', buildStorm());
+  RS.ContinentRuntime?.activatePhysical?.('storm');
 })();

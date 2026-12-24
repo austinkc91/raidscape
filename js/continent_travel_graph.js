@@ -42,6 +42,8 @@
  function travelLinks(id){
    const atlas=atlasId(id),r=D()?.getRegion(atlas);
    if(!r||r.id!==atlas)return [];
+   const phys=atlas==='verdant'||RS.ContinentRuntime?.physicalPairActive?.()
+     ? PHYSICAL_GATES[atlas] : null;
    const links=[];
    for(const edge of D().connectionsFor(atlas)){
      if(!Array.isArray(edge.regionIds)||edge.regionIds.length!==2||!edge.regionIds.includes(atlas))continue;
@@ -51,7 +53,6 @@
      if(edge.id==='route-11'){
        if(atlas==='haven')at={x:429,y:3939};
      }
-     const phys=PHYSICAL_GATES[atlas];
      if(phys&&phys[edge.id])at={x:phys[edge.id][0],y:phys[edge.id][1]};
      if(!at)continue;
      links.push({routeId:edge.id,source:nativeId(atlas),destination:nativeId(other),kind:edge.kind,

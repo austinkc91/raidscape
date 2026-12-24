@@ -138,8 +138,5 @@
 
   RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
   RS.PhysicalRegionLayouts.frost = frost;
-  // Reviewed integration step: atomically publish the staged physical layout
-  // through the native runtime. Idempotent; refuses to publish on any
-  // validation gap, and the factory above stays pure and repeatable.
-  if (RS.ContinentRuntime && RS.ContinentRuntime.activatePhysical) RS.ContinentRuntime.activatePhysical('frost', frost());
+  RS.ContinentRuntime?.activatePhysical?.('frost');
 })();
