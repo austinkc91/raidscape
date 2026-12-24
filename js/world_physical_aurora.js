@@ -11,13 +11,15 @@
   const W = 48000, H = 32000;
 
   // Future physical boundary approaches, same route ids, kinds and sides as
-  // the native 24k atlas links (exactly doubled): west to Frostveil, east to
-  // Starfall, north to the Isle of Shadows, south to Ashmoor.
+  // the native 24k atlas links (exactly doubled). Names match the exact native
+  // ContinentTravelGraph.travelLinks descriptors: 'Trail · ' + canonical
+  // destination region name (Frostveil Crown, Starfall Expanse, Haven
+  // Kingdom, Ashfall Dominion).
   const gates = [
     { routeId: 'route-3', destination: 'frost', x: 400,   y: 15090, kind: 'trunk', name: 'Trail · Frostveil Crown' },
-    { routeId: 'route-6', destination: 'star',  x: 47600, y: 19758, kind: 'trunk', name: 'Trail · Starfall Reach' },
-    { routeId: 'route-7', destination: 'isle',  x: 14594, y: 31600, kind: 'trunk', name: 'Trail · Isle of Shadows' },
-    { routeId: 'route-8', destination: 'ash',   x: 33068, y: 31600, kind: 'trunk', name: 'Trail · Ashmoor Verge' }
+    { routeId: 'route-6', destination: 'star',  x: 47600, y: 19758, kind: 'trunk', name: 'Trail · Starfall Expanse' },
+    { routeId: 'route-7', destination: 'isle',  x: 14594, y: 31600, kind: 'trunk', name: 'Trail · Haven Kingdom' },
+    { routeId: 'route-8', destination: 'ash',   x: 33068, y: 31600, kind: 'trunk', name: 'Trail · Ashfall Dominion' }
   ];
 
   // Authored district roads for the staged physical geography. Every anchor is
@@ -129,6 +131,11 @@
     region.physicalBounds = { w: W, h: H };
     region.spawn = anchor2(nativeRegion.spawn || native.spawn);
     region.zones = zones;
+    // World.generate reads region.mobCamps (world.js:801, consumed by
+    // combat.js:1629); the deep-copied native region would otherwise keep the
+    // unscaled 24k camp coordinates. Link the staged doubled camps, same
+    // detached profile-linked pattern as Frost/Tide; rosters/radii unchanged.
+    region.mobCamps = camps;
     region.bossLairs = bossLairs;
     region.paths = paths;
 
