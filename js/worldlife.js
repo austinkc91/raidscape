@@ -1161,10 +1161,18 @@
             state.nextEventAt = state.elapsed + 130;
           }
         } else if (ev.type === 'veil_lanterns') {
-          // Ordered proximity only: exactly the current lantern lights up.
-          // Skipping ahead, repeating an old point or loitering far away never
-          // farms progress, and nothing is granted until the final chest.
-          if (!ev.chest) {
+          // Expiry is checked FIRST: the trail has a hard duration, so once
+          // the lantern time has run out no further step may advance and no
+          // reward chest may appear — even if the player reaches the final
+          // lantern on the very tick the timer passes the deadline.
+          if (ev.timer >= ev.duration) {
+            showBanner('THE LANTERNS FADE', 'The veil closes; the procession is gone… for now.', '#c8a8ff', 3.6);
+            state.activeEvent = null;
+            state.nextEventAt = state.elapsed + 135;
+          } else if (!ev.chest) {
+            // Ordered proximity only: exactly the current lantern lights up.
+            // Skipping ahead, repeating an old point or loitering far away never
+            // farms progress, and nothing is granted until the final chest.
             const target = ev.points && ev.points[ev.stage];
             if (target && Math.hypot(player.x - target.x, player.y - target.y) <= 90) {
               ev.stage++;
@@ -1194,11 +1202,6 @@
           } else if (ev.chest.state === 'empty') {
             state.activeEvent = null;
             state.nextEventAt = state.elapsed + 130;
-          }
-          if (state.activeEvent === ev && ev.timer >= ev.duration) {
-            showBanner('THE LANTERNS FADE', 'The veil closes; the procession is gone… for now.', '#c8a8ff', 3.6);
-            state.activeEvent = null;
-            state.nextEventAt = state.elapsed + 135;
           }
         } else if (ev.type === 'cursed_zone') {
           const frac = U.clamp(ev.timer / (ev.duration * 0.78), 0, 1);
