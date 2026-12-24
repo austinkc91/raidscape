@@ -1030,6 +1030,11 @@
           expiresAt: gr.expiresAt,
           lootedCount: Math.max(0, Math.floor(Number(gr.lootedCount) || 0)),
         };
+        // Durable physical extent marker (js/gravestone.js legacy extent
+        // migration): absent on legacy graves, preserved once stamped so a
+        // migrated or natively expanded grave is never rescaled on reload.
+        if (typeof gr.extentW === 'number' && isFinite(gr.extentW) && gr.extentW > 0) out.gravestone.extentW = gr.extentW;
+        if (typeof gr.extentH === 'number' && isFinite(gr.extentH) && gr.extentH > 0) out.gravestone.extentH = gr.extentH;
       }
     }
 
