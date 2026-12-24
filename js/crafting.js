@@ -274,6 +274,16 @@
       req: { runecrafting: 10 }, discovery: 'landmark:verdant-landmark',
       discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
       inputs: [{ id: 'rune_frost', n: 3 }, { id: 'ether', n: 1 }] },
+    // Discovery-gated Verdant travel utility: the Veiltrail staff keeps the
+    // Arcanist staff frame, spell, cast rate and mana economy but gives up
+    // 3 raw damage per missile (17 -> 14) for +2% movement and +0.6 mana
+    // regen. Input value 374 caps the output value; one durable craft via
+    // the shared txCommit path (exact debit/credit, one write, full rollback
+    // on refusal/short/throw/quota). Runecrafting 20 + Verdant Crown.
+    { id: 'veiltrail_staff', cat: 'runecrafting', skill: 'runecrafting', out: 'veiltrail_staff', count: 1, xp: 75,
+      req: { runecrafting: 20 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'willow_logs', n: 3 }, { id: 'ether', n: 3 }, { id: 'rune_frost', n: 1 }, { id: 'alloy_plate', n: 2 }] },
     { id: 'cooked_shark', cat: 'provisions', skill: 'crafting', out: 'cooked_shark', count: 1, xp: 145, batch: true,
       req: { crafting: 25 },
       inputs: [{ id: 'raw_shark', n: 1 }, { id: 'willow_logs', n: 1 }] },

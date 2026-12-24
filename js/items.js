@@ -627,6 +627,18 @@
       kick: 1.0, boltR: 3.4, glow: '#c9a4ff', noise: 430, knock: 75,
       desc: 'The dependable all-rounder. A well-balanced staff that launches steady arcane missiles at any range.',
     },
+    // Veiltrail: a wayfarer's utility re-cut of the Arcanist frame. Same
+    // staff model, icon, spell, cast rate and mana economy, but 3 less raw
+    // damage per missile — traded for +2% movement and +0.6 mana regen.
+    veiltrail_staff: {
+      id: 'veiltrail_staff', name: 'Veiltrail Staff', short: 'VEILTRAIL', cat: 'weapon', kind: 'magic', rarity: 'rare',
+      value: 374, weight: 3.2, maxStack: 1, icon: 'staff', spell: 'arcanemissile',
+      damage: 14, fireRate: 8.5, manaCost: 3.0, manaPool: 48, manaRegen: 10,
+      spread: 0.03, moveSpread: 0.022, speed: 1450, range: 1000,
+      kick: 1.0, boltR: 3.4, glow: '#c9a4ff', noise: 430, knock: 75,
+      moveSpeedMul: 0.02, manaRegenBonus: 0.6,
+      desc: 'A wayfarer\'s Arcanist frame re-cut for the trail: each missile lands 3 points weaker, but the veil at your heels quickens your stride (+2% movement) and steadies your focus (+0.6 mana regen).',
+    },
     tome: {
       id: 'tome', name: 'Storm Grimoire', short: 'TOME', cat: 'weapon', kind: 'magic', rarity: 'rare',
       value: 880, weight: 3.4, maxStack: 1, icon: 'tome', spell: 'chainlightning',
