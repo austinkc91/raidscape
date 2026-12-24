@@ -5517,6 +5517,7 @@
   RS.World = World;
   RS.World.generate = function (seed, region, modifier, opts) { return new World(seed, region, modifier, opts); };
   RS.World.PLAY_MARGIN = PLAY_MARGIN;
+  RS.World.segSegDist2 = segSegDist2;
   RS.World.pathNear = pathNear;
   RS.World.inTown = inTown;
 })();
