@@ -2237,8 +2237,9 @@
     for (let i = 0; i < list.length; i++) {
       const q = list[i];
       const st = Q.status(q.id);
+      const rowLocked = !!(q.requiresQuest && Q.status(q.requiresQuest) !== 'complete');
       const cls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
-      const tag = st === 'complete' ? 'DONE' : (st === 'ready' ? 'TURN IN' : (st === 'in_progress' ? 'ACTIVE' : 'NEW'));
+      const tag = rowLocked ? 'LOCKED' : (st === 'complete' ? 'DONE' : (st === 'ready' ? 'TURN IN' : (st === 'in_progress' ? 'ACTIVE' : 'NEW')));
       left += '<button class="quest-row ' + cls + (q.id === sel.id ? ' selected' : '') + '" type="button" data-hub-act="select-quest" data-quest="' + q.id + '">' +
         '<span class="quest-row-title">' + escHub(q.title) + '</span>' +
         '<span class="quest-row-meta"><em>' + escHub(q.difficulty) + '</em> · ' + tag + '</span>' +
@@ -2248,6 +2249,11 @@
 
     const st = Q.status(sel.id);
     const qRaw = Q.raw(sel.id);
+    // Veilbound chapters show their actual locked predecessor in the journal
+    // instead of an Accept button until that chapter is truly complete.
+    const selLocked = !!(sel.requiresQuest && Q.status(sel.requiresQuest) !== 'complete');
+    const prereqDef = sel.requiresQuest ? Q.get(sel.requiresQuest) : null;
+    const prereqTitle = prereqDef ? prereqDef.title : (sel.requiresQuest || '');
     const dlgText = st === 'complete' ? sel.dialogue.complete : (st === 'not_started' ? sel.dialogue.intro : sel.dialogue.inProgress);
     const stCls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
     const stLabel = st === 'complete' ? 'COMPLETE' : (st === 'ready' ? 'READY TO TURN IN' : (st === 'in_progress' ? 'IN PROGRESS' : 'NOT STARTED'));
@@ -2286,7 +2292,9 @@
     }
 
     let actBtn = '';
-    if (st === 'not_started') {
+    if (st === 'not_started' && selLocked) {
+      actBtn = '<span class="hub-muted-note">Locked — complete “' + escHub(prereqTitle) + '” before accepting this chapter.</span>';
+    } else if (st === 'not_started') {
       actBtn = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="start-quest" data-quest="' + sel.id + '">Accept Quest</button>';
     } else if (st === 'ready') {
       actBtn = '<button class="btn btn-primary btn-sm" type="button" data-hub-act="turnin-quest" data-quest="' + sel.id + '">Complete &amp; Claim Rewards</button>';
@@ -2298,7 +2306,8 @@
 
     const right = '<div class="quest-detail">' +
       '<div class="quest-detail-head">' +
-        '<div><h4 class="' + stCls + '">' + escHub(sel.title) + '</h4><div class="quest-giver">Quest Giver: <strong>' + escHub(sel.giverName) + '</strong> · ' + escHub(sel.difficulty) + '</div></div>' +
+        '<div><h4 class="' + stCls + '">' + escHub(sel.title) + '</h4><div class="quest-giver">Quest Giver: <strong>' + escHub(sel.giverName) + '</strong> · ' + escHub(sel.difficulty) + '</div>' +
+        (selLocked ? '<div class="quest-giver">Requires: <strong>' + escHub(prereqTitle) + '</strong></div>' : '') + '</div>' +
         '<span class="quest-status-pill ' + stCls + '">' + stLabel + '</span>' +
       '</div>' +
       '<div class="hub-dlg-quote compact">“' + escHub(dlgText) + '”</div>' +
@@ -2529,6 +2538,12 @@
         RS.Audio.equip();
         hubState.notice = 'Quest started: ' + res.quest.title + '. Track progress in your HUD during raids!';
         renderAll();
+        renderHubModal();
+      } else {
+        // Locked chapter / refused start: surface the reason, never a false
+        // "quest started" success.
+        RS.Audio.deny();
+        hubState.notice = res.msg || 'Quest not started.';
         renderHubModal();
       }
       return;

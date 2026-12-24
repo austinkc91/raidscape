@@ -312,6 +312,38 @@
         items: [{ id: 'xp_lamp_small', count: 1 }],
       },
     },
+    {
+      // Veilbound Expeditions — second chapter. Gated on the actual
+      // predecessor (Lanterns Beneath the Pines) via `requiresQuest`; the
+      // gate is definition-level only, so the save schema is unchanged. The
+      // `requires` chain enforces Hermit's Hut → Sunken Watchtower →
+      // alive-extraction order at the real haven-world sites; the existing
+      // legacy-location authority guard keeps foreign/continent worlds from
+      // satisfying these coordinates. Rewards deliberately small: 2 QP,
+      // 350 gp, one small XP lamp — no waystone, no stat bonus.
+      id: 'borrowed_dawn_drowned_bell',
+      title: 'The Drowned Bell',
+      difficulty: 'Novice',
+      points: 2,
+      requiresQuest: 'borrowed_dawn_lanterns',
+      giverId: 'archivist',
+      giverName: 'Archivist Elara',
+      summary: 'Veilbound Expeditions chapter II — follow the drowned bell-signal from the Hermit\u2019s Hut to the Sunken Watchtower, in order, and extract alive.',
+      dialogue: {
+        intro: "The lanterns you carried home are still ringing in my ears — and beneath the water off the Sunken Coast, a bell that drowned a century ago has begun to ring green again. The hermit at Hermit's Hut was the last to see pilgrim Eirin walk into the tide. Climb the Sunken Watchtower and read her last signal: the hut first, the tower second, and come back to me alive. I will not grieve a second pilgrim.",
+        inProgress: "The bell still rings green beneath the water. The Hermit's Hut first, then the Sunken Watchtower, and only then a safe extraction — Eirin's last signal must be walked home in order.",
+        complete: "Green light under the water, and Eirin's name finally at rest in the archive. You gave a drowned bell its silence back. Take these coins and a small lamp — its flame never gutters near the tide. No ward-stone for this work, only the truth of it, filed.",
+      },
+      steps: [
+        { id: 'visit_hermit', kind: 'reach_loc', x: 2200, y: 8800, r: 480, locName: "Hermit's Hut", label: 'Reach the Hermit\u2019s Hut', goal: 1 },
+        { id: 'visit_tower', kind: 'reach_loc', x: 2400, y: 13400, r: 480, requires: 'visit_hermit', locName: 'Sunken Watchtower', label: 'Reach the Sunken Watchtower', goal: 1 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'visit_tower', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 350,
+        items: [{ id: 'xp_lamp_small', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -447,6 +479,14 @@
     if (!q || !RS.Save) return { ok: false, msg: 'Unknown quest' };
     const cur = questStatus(id);
     if (cur !== 'not_started') return { ok: false, msg: 'Quest already started' };
+    // Veilbound chapter gate: a chapter never starts before its actual
+    // predecessor quest is complete. Checked before any transaction opens,
+    // so a locked chapter is a pure no-op — no write, no snapshot change —
+    // and the journal can surface the locked predecessor instead.
+    if (q.requiresQuest && questStatus(q.requiresQuest) !== 'complete') {
+      const pre = getQuestDef(q.requiresQuest);
+      return { ok: false, msg: 'Locked — complete ' + (pre ? pre.title : q.requiresQuest) + ' first' };
+    }
     if (!txSlotFree()) return { ok: false, msg: 'Quest not started — try again' };
     const steps = {};
     for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = 0;
