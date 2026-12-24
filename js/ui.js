@@ -1788,7 +1788,10 @@
           eh += '<div class="re-group"><div class="re-head"><span>RAID OBJECTIVES</span><span>' + doneN + '/' + objs.length + ' completed</span></div><div class="re-list">';
           for (let i = 0; i < objs.length; i++) {
             const o = objs[i];
-            const status = o.done ? (extracted ? 'CLAIMED' : 'DONE') : (o.progress + '/' + o.goal);
+            // 34debrief — honest payout truth: CLAIMED only for the objective
+            // actually paid at settlement; a later completed same-slot entry is
+            // done but earned no additional reward.
+            const status = o.done ? (extracted ? (o.paid ? 'CLAIMED' : 'DONE · NO BONUS') : 'DONE') : (o.progress + '/' + o.goal);
             eh += '<div class="re-row' + (o.done ? ' done' : '') + '">' +
               '<span class="re-check">' + (o.done ? '✓' : '○') + '</span>' +
               '<span class="re-name">' + escHtml(o.title) + '</span>' +

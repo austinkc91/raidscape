@@ -1175,6 +1175,14 @@
         RS.Enchanting.onRaidExtracted(summary);
       }
     }
+    // 34debrief — carry the genuinely paid objective identity (the reserved
+    // slot winners, by object reference) before settlement clears the map.
+    // The debrief must never infer paid status from reused ids/titles or
+    // region order; only extracted raids pay, MIA/KIA pay nothing.
+    const paidObjectiveSet = outcome === 'extracted' ? new Set() : null;
+    if (paidObjectiveSet) {
+      for (const obj of raid.objectiveRewards.values()) if (obj) paidObjectiveSet.add(obj);
+    }
     raid.objectiveRewards.clear();
     summary.objectives = [];
     for (let li = 0; li < objectiveLedger.length; li++) {
@@ -1186,6 +1194,7 @@
           progress: o.progress || 0, goal: o.goal || 1,
           rewardCoins: o.rewardCoins || 0, rewardXp: o.rewardXp || null, rewardMat: o.rewardMat || null,
           regionId: o.regionId || summary.regionId,
+          paid: !!paidObjectiveSet && paidObjectiveSet.has(o),
         });
       }
     }
