@@ -81,7 +81,11 @@
     const dungeons = native.dungeons.map(d => { const c = anchorXY(d); c.trail = trail2(d.trail); return c; });
     const bossLairs = native.bossLairs.map(anchorXY);
     const camps = native.camps.map(anchorXY);
-    const dangerZones = native.dangerZones.map(anchorXY);
+    // _gradientTier is a derived cache native tierOf() lazily writes onto raw
+    // zones; drop it on staged clones so tierOf recomputes from staged coords.
+    const dangerZones = native.dangerZones.map(q => {
+      const c = anchorXY(q); delete c._gradientTier; return c;
+    });
     const landmarks = native.landmarks.map(anchorXY);
     const paths = native.paths
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
