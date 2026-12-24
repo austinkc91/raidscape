@@ -107,6 +107,48 @@
     const visual = detach(native.visual);
     visual.townProps = (visual.townProps || []).concat(extraTownProps.map(detach));
 
+    // Roadmap #4: Aurora luminous-forest signature scenery. The native 24k
+    // profile leaves the two signature sites bare, so stage composed
+    // crystal / magic-tree / standing-stone groups around each exact place
+    // anchor. Continental roads radiate through both anchors, so every row
+    // is offset into a clear quadrant and keeps the dressing hook's path
+    // clearance (>= max(minPath, r+72)) and its own collider radius.
+    const anchorOf = sid => { const q = places.find(c => c.id === sid); return q ? [q.x, q.y] : null; };
+    const scenicSite = (sid, rows) => {
+      const anchor = anchorOf(sid);
+      if (!anchor) return null;
+      return { id: sid, anchor,
+        props: rows.map(([key, dx, dy, s, r, minPath, rot]) =>
+          [key, anchor[0] + dx, anchor[1] + dy, s, r, minPath, rot]) };
+    };
+    const scenicSites = [
+      scenicSite('aurora-landmark', [
+        ['landmarks/standing_stones', -260, -180, 0.42, 34, 120, 0.4],
+        ['landmarks/standing_stones', -460, -300, 0.38, 30, 125, -1.1],
+        ['landmarks/standing_stones', -120, 300, 0.4, 32, 115, 2.2],
+        ['landmarks/standing_stones', 160, 460, 0.36, 28, 130, 0.9],
+        ['dungeons/crystal_cluster', -420, 60, 0.45, 38, 110, -0.5],
+        ['dungeons/crystal_cluster', 140, -430, 0.4, 33, 118, 1.7],
+        ['dungeons/crystal_cluster', 60, 420, 0.42, 35, 112, 2.9],
+        ['dungeons/crystal_cluster', -300, 240, 0.36, 30, 122, -2.4],
+        ['props/tree-magic', -380, -360, 0.3, 24, 140, 0.2],
+        ['props/tree-magic', 200, -520, 0.32, 26, 135, -1.6],
+        ['props/tree-magic', -260, -440, 0.28, 22, 145, 3.4],
+        ['props/tree-magic', 260, 380, 0.3, 24, 132, 1.2]]),
+      scenicSite('aurora-resource', [
+        ['dungeons/crystal_cluster', -320, -220, 0.46, 40, 108, 0.6],
+        ['dungeons/crystal_cluster', -260, -560, 0.42, 36, 112, -1.4],
+        ['dungeons/crystal_cluster', -340, 440, 0.44, 37, 110, 2.4],
+        ['dungeons/crystal_cluster', 420, 160, 0.4, 34, 116, 0.1],
+        ['dungeons/crystal_cluster', -460, -360, 0.36, 30, 120, -1.0],
+        ['landmarks/standing_stones', -420, 120, 0.4, 32, 120, -0.8],
+        ['landmarks/standing_stones', -60, 540, 0.38, 30, 124, 1.9],
+        ['props/tree-magic', -320, -500, 0.31, 25, 136, 0.7],
+        ['props/tree-magic', 360, -40, 0.29, 23, 140, -2.1],
+        ['props/tree-magic', -380, -380, 0.3, 24, 138, 2.7]])
+    ].filter(Boolean);
+    if (scenicSites.length) visual.scenicSites = scenicSites;
+
     // Full-extent crystal biome: doubled polygon, label on the staged town.
     const biome = detach(native.biome);
     biome.poly = (biome.poly || []).map(pt => [pt[0] * 2, pt[1] * 2]);
