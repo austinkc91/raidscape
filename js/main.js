@@ -434,16 +434,16 @@
     }
     if (RS.Juice && RS.Juice.reset) RS.Juice.reset();
     if (RS.WorldLife && RS.WorldLife.startRaid) {
-      (RS.WorldLife.beginRegionRaid || RS.WorldLife.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      (RS.WorldLife.beginRegionRaid || RS.WorldLife.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: seed });
     }
     if (RS.Wilderness && RS.Wilderness.startRaid) {
-      (RS.Wilderness.beginRegionRaid || RS.Wilderness.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      (RS.Wilderness.beginRegionRaid || RS.Wilderness.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: seed });
     }
     if (RS.Bosses && RS.Bosses.startRaid) {
-      RS.Bosses.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      RS.Bosses.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: seed });
     }
     if (RS.Raiders && RS.Raiders.startRaid) {
-      (RS.Raiders.beginRegionRaid || RS.Raiders.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      (RS.Raiders.beginRegionRaid || RS.Raiders.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: seed });
     }
     if (RS.Followers && RS.Followers.startRaid) {
       RS.Followers.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
@@ -458,7 +458,7 @@
       (RS.Gravestone.beginRegionRaid || RS.Gravestone.startRaid)({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
     }
     if (RS.RaidEvents && RS.RaidEvents.startRaid) {
-      RS.RaidEvents.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: state.raidSeed });
+      RS.RaidEvents.startRaid({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid, seed: seed });
     }
     RS.Audio.ambientStart();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
