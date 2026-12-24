@@ -930,22 +930,68 @@
     if (!meta) return { ok: false, msg: 'Invalid clue tier' };
     if (!consumeFromStash) {
       // Non-bank path (raid pickup auto-activation): no stash debit and the
-      // trail activates immediately, but the success toast is queued through
-      // txDefer so it only fires once an enclosing loot transaction really
-      // commits and is dropped when that attempt aborts — a storage refusal
-      // or rejected silent mutation must never announce a clue the profile
-      // never kept. Outside any transaction txDefer runs the callback
-      // immediately, so ordinary non-transactional callers are unchanged;
-      // direct toast only as fallback if the deferred API is missing.
+      // physically picked scroll is never removed. Same durable contract as
+      // the bank path — one immutable pre-setter snapshot, exact readback
+      // before success, and the success toast queued via txDefer so it only
+      // fires after a commit write really reached storage. A silent no-op,
+      // partial or refused transition must never announce a clue the profile
+      // never kept, and {ok:true} is only ever returned for a verified trail.
+      const prior = RS.Save.getClues().active || null;
+      if (prior) return { ok: false, msg: 'A trail is already active' };
+      const txApi = !!(RS.Save.txOpen && RS.Save.txBegin && RS.Save.txCommit &&
+        RS.Save.txAbort && RS.Save.txDefer);
+      if (!txApi) return { ok: false, msg: 'Save unavailable' };
       const steps = rollTrailSteps(tier);
       const active = { tier: tier, step: 0, totalSteps: steps.length, steps: steps, startedAt: Date.now() };
-      RS.Save.setActiveClue(active);
+      // Independent immutable snapshot of the intended complete trail BEFORE
+      // the setter: Save keeps the passed object by reference, so an in-place
+      // partial mutation must not be able to redefine the expectation.
+      const intended = deepCopyTrail(active);
       const trailToast = function () {
         showToast('TREASURE TRAIL', meta.name + ' Clue active — ' + steps[0].name, meta.color);
       };
-      if (RS.Save.txDefer) RS.Save.txDefer(trailToast);
-      else trailToast();
-      return { ok: true, clue: active };
+      if (RS.Save.txOpen()) {
+        // An enclosing loot transaction owns persistence: never nest a
+        // commit here. Mutate in memory (skipSave), verify the exact
+        // readback, and roll back ONLY this clue mutation on failure — the
+        // unrelated pickups sharing the outer transaction stay intact. The
+        // toast defers into the outer commit and is dropped with its abort.
+        let verified = false;
+        try {
+          RS.Save.setActiveClue(active, true);
+          verified = clueTrailCommitted(intended);
+        } catch (err) { verified = false; }
+        if (!verified) {
+          try { RS.Save.setActiveClue(null, true); } catch (e2) { /* best effort */ }
+          return { ok: false, msg: 'Trail activation failed — not saved' };
+        }
+        RS.Save.txDefer(trailToast);
+        return { ok: true, clue: active, deferred: true };
+      }
+      // No enclosing transaction: run our own single durable one. skipSave
+      // keeps the setter off storage so txCommit is the one observable
+      // write; abort restores the exact pre-attempt profile (no clue, no
+      // writes) and drops the queued feedback.
+      RS.Save.txBegin();
+      let result;
+      try {
+        RS.Save.setActiveClue(active, true);
+        if (!clueTrailCommitted(intended)) {
+          result = { ok: false, msg: 'Trail activation failed — not saved' };
+        } else {
+          RS.Save.txDefer(trailToast);
+          result = { ok: true, clue: active };
+        }
+      } catch (err) {
+        result = { ok: false, msg: 'Trail activation failed — profile restored' };
+      }
+      const committed = result.ok ? RS.Save.txCommit() : false;
+      if (!committed) {
+        RS.Save.txAbort();
+        if (result.ok) return { ok: false, msg: 'Storage full — clue not saved' };
+        return result;
+      }
+      return result;
     }
     // Bank path: one durable transaction — scroll debit, trail activation and
     // the success toast commit or roll back as a single unit. An existing
