@@ -1238,14 +1238,19 @@
     const keyMove = k.has('KeyW') || k.has('KeyA') || k.has('KeyS') ||
       k.has('ArrowUp') || k.has('ArrowDown') || k.has('ArrowLeft') || k.has('ArrowRight');
     if (input.left.active) {
-      if (_moveFrameId === null) {
-        // Fresh physical contact: latch the displayed yaw exactly once.
+      if (_moveFrameId === null || _moveFrameId !== input.left.id) {
+        // Fresh physical contact — including a rapid re-contact with a NEW
+        // pointer id that arrives before any simulation tick cleared the
+        // previous latch: re-anchor against the CURRENT displayed yaw, never
+        // carry the prior gesture's frame.
         _moveFrameId = input.left.id;
         _moveFrameYaw = camera.yaw;
       }
       camera.moveFrameYaw = _moveFrameYaw;
     } else if (keyMove) {
-      if (_moveFrameId === null) {
+      if (_moveFrameId === null || _moveFrameId !== 'K') {
+        // First movement key of this keyboard gesture (also covers a pointer
+        // gesture released without an intervening tick: identity changed).
         _moveFrameId = 'K';
         _moveFrameYaw = camera.yaw;
       }
