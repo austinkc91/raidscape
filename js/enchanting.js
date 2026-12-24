@@ -114,6 +114,12 @@
     if (perks.rangedSpeedMul) stats.rangedSpeedMul = (stats.rangedSpeedMul || 0) + perks.rangedSpeedMul;
     if (perks.critChance) stats.critChance = (stats.critChance || 0) + perks.critChance;
     if (perks.critMult) stats.critMult = (stats.critMult || 0) + perks.critMult;
+    // Style-typed mastery crit (Precision Edge / Eagle Eye / Titan's Might) stays
+    // in its own fields so combat can credit only the advertised combat style;
+    // ordinary gear critChance/critMult above remain fully generic.
+    if (perks.meleeCritChance) stats.meleeCritChance = (stats.meleeCritChance || 0) + perks.meleeCritChance;
+    if (perks.rangedCritChance) stats.rangedCritChance = (stats.rangedCritChance || 0) + perks.rangedCritChance;
+    if (perks.meleeCritMult) stats.meleeCritMult = (stats.meleeCritMult || 0) + perks.meleeCritMult;
     if (perks.manaCostReduction) stats.manaCostReduction = (stats.manaCostReduction || 0) + perks.manaCostReduction;
     if (perks.moveSpeedMul) stats.moveSpeedMul = (stats.moveSpeedMul || 0) + perks.moveSpeedMul;
     return extraValue;
@@ -778,7 +784,7 @@
   // =========================================================================
   const MILESTONES = {
     attack: {
-      50: { name: 'Precision Edge',    desc: '+5% melee crit chance',               mods: { critChance: 0.05 } },
+      50: { name: 'Precision Edge',    desc: '+5% melee crit chance',               mods: { meleeCritChance: 0.05 } },
       75: { name: 'Relentless Flurry', desc: '+10% melee swing speed',              mods: { meleeSpeedMul: 0.10 } },
       99: { name: 'Attack Mastery',    desc: '+12% melee accuracy · Attack Cape',   mods: { meleeAccuracy: 0.12 },
             capeName: 'Attack Skillcape', emoteText: 'ATTACK MASTERY EMOTE',
@@ -786,7 +792,7 @@
     },
     strength: {
       50: { name: 'Crushing Blows',    desc: '+10% melee damage',                   mods: { meleeDamageMul: 0.10 } },
-      75: { name: 'Titan\'s Might',    desc: '+20% melee critical damage',          mods: { critMult: 0.20 } },
+      75: { name: 'Titan\'s Might',    desc: '+20% melee critical damage',          mods: { meleeCritMult: 0.20 } },
       99: { name: 'Strength Mastery',  desc: '+18% melee damage · Strength Cape',   mods: { meleeDamageMul: 0.18 },
             capeName: 'Strength Skillcape', emoteText: 'STRENGTH MASTERY EMOTE',
             capeStats: { bonusHp: 40, dr: 0.06, prayerBonus: 4, meleeDamageMul: 0.10, critMult: 0.15 } },
@@ -813,7 +819,7 @@
             capeStats: { bonusHp: 30, dr: 0.06, prayerBonus: 5, manaBonus: 35, manaRegenBonus: 1.5, magicDamageMul: 0.09 } },
     },
     ranged: {
-      50: { name: 'Eagle Eye',         desc: '+6% ranged crit chance',              mods: { critChance: 0.06 } },
+      50: { name: 'Eagle Eye',         desc: '+6% ranged crit chance',              mods: { rangedCritChance: 0.06 } },
       75: { name: 'Deadeye Volley',    desc: '+12% ranged damage & +10% shot speed', mods: { rangedDamageMul: 0.12, rangedSpeedMul: 0.10 } },
       99: { name: 'Ranged Mastery',    desc: '+20% ranged damage · Ranged Cape',    mods: { rangedDamageMul: 0.20 },
             capeName: 'Ranged Skillcape', emoteText: 'RANGED MASTERY EMOTE',
@@ -959,6 +965,7 @@
     const out = {
       bonusHp: 0, dr: 0, meleeDamageMul: 0, magicDamageMul: 0, rangedDamageMul: 0,
       meleeAccuracy: 0, meleeSpeedMul: 0, rangedSpeedMul: 0, critChance: 0, critMult: 0,
+      meleeCritChance: 0, rangedCritChance: 0, meleeCritMult: 0,
       manaCostReduction: 0, manaRegenMul: 0, moveSpeedMul: 0, staminaRegenMul: 0, sprintDrainRed: 0,
       healPotency: 0, slayerTaskDamage: 0, searchSpeedMul: 0, extractLootBonus: 0,
       craftSaveChance: 0, smithSaveChance: 0, herbloreSaveChance: 0, runecraftBonus: 0,
