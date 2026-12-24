@@ -287,6 +287,35 @@
     }
   }
 
+  // Veilbound: Moonlit Veil Cache ingredient policy. The marked ingredient is
+  // always a native eligible ORDINARY craft material resolved from the region's
+  // existing loot-bonus catalog (e.g. Verdant willow logs): it must exist in
+  // the item catalog, be a plain material, never a raid key, boss unique,
+  // quest clue/casket, mount unlock or an upgrade item, and stay at common/
+  // uncommon rarity so the cache reads as ordinary treasure. Returns null when
+  // the region offers no valid ordinary material — then no cache is designated.
+  const MOONLIT_ORDINARY_RARITIES = { common: 1, uncommon: 1 };
+  function moonlitIngredientFor(region) {
+    const bonus = region && region.loot && Array.isArray(region.loot.bonus) ? region.loot.bonus : null;
+    if (!bonus) return null;
+    const uniques = {};
+    const et = RS.ENEMY_TYPES || {};
+    for (const k in et) {
+      const u = et[k] && et[k].uniqueDrops;
+      if (Array.isArray(u)) for (let i = 0; i < u.length; i++) uniques[u[i]] = 1;
+    }
+    for (let i = 0; i < bonus.length; i++) {
+      const id = bonus[i] && bonus[i].id;
+      const def = id && RS.ITEMS[id];
+      if (!def || def.cat !== 'material' || def.raidKey) continue;
+      if (uniques[id] || id === 'key') continue;
+      if (/^(clue_|casket_|mount_)/.test(id)) continue;
+      if (!MOONLIT_ORDINARY_RARITIES[def.rarity]) continue;
+      return id;
+    }
+    return null;
+  }
+
   // Roll the contents of a map container the first time it is searched.
   function rollContainer(con) {
     if (con.type === 'keycache') return [{ id: 'key', count: 1 }];
@@ -316,6 +345,13 @@
     }
     const items = rollFromTable(tier, rolls, rng, con.bonus);
     if (relicRune) mergeStack(items, relicRune, 1);
+    // Veilbound: Moonlit Veil Cache — exactly ONE marked native regional
+    // ordinary ingredient merged onto the untouched ordinary roll. Added after
+    // every native roll, so it consumes no RNG and no other roll, key cost,
+    // search time, XP or research changes.
+    if (con.moonlit && con.moonlitIngredient && RS.ITEMS[con.moonlitIngredient]) {
+      mergeStack(items, con.moonlitIngredient, 1);
+    }
     // Starter cache guarantee: the first raid's cache always holds one rare
     // armour piece, one epic weapon and one magic weapon on top of its normal
     // roll, so a new raider can bank a meaningful upgrade from raid one.
@@ -999,6 +1035,27 @@
           seed:0,tier:1,bonus:null,regionId,zoneId:d.id,zoneName:d.name,extraRolls:0,state:'closed',
           items:[],glintRank:0,glintColor:RS.RARITY.common.color,locked:false,lockedDenyT:0,
           searchTime:0,searchT:0,popT:0,breakable:false,broken:false,keyCache:false,journal:false,isPortal:true,source:null});
+      }
+      // Veilbound: Moonlit Veil Cache. A sparse deterministic 1-2% of the
+      // expansion's eligible ordinary outdoor tier 2-3 lockers become a named
+      // moonlit cache. The designation is derived from each locker's own
+      // container seed (never the base generator stream), moves/adds no
+      // objects or colliders, and is skipped entirely when the region has no
+      // valid ordinary material. Key caches, portals, journals, starter
+      // caches, locked/vault and dropped/indoor containers are never marked.
+      const moonIngredient = moonlitIngredientFor(region);
+      if (moonIngredient) {
+        for (let i = 0; i < list.length; i++) {
+          const c = list[i];
+          if (c.type !== 'locker' || c.tier < 2 || c.tier > 3) continue;
+          if (c.locked || c.vaultBonus || c.starterCache || c.journal || c.keyCache) continue;
+          if (c.portal || c.isPortal || c.breakable || c.bossDrop || c.indoor || c.dropped) continue;
+          const dr = U.mulberry32((Math.imul(c.seed >>> 0, 2654435761) ^ 0x5c97b3d1) >>> 0);
+          if (dr() >= 0.015) continue;
+          c.moonlit = true;
+          c.moonlitIngredient = moonIngredient;
+          c.name = 'Moonlit Veil Cache';
+        }
       }
       return list;
     }
