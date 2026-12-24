@@ -1552,6 +1552,11 @@
   function isEnemyInCursedZone(enemy) {
     const ev = state.activeEvent;
     if (!ev || ev.type !== 'cursed_zone' || !enemy) return false;
+    // The cursed ring is an overworld identity keyed to overworld XY. The
+    // narrow real authority is state.world: underground it is the dungeon
+    // world (isDungeon) and enemy coords are dungeon-local, so the exterior
+    // curse must never leak onto indoor foes (combat multipliers or loot).
+    if (state.world && state.world.isDungeon) return false;
     return Math.hypot(enemy.x - ev.x, enemy.y - ev.y) <= ev.radius;
   }
 
