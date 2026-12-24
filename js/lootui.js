@@ -536,6 +536,38 @@
     return html;
   }
 
+  // Vs-worn comparison for loot rows: exactly two signed primary deltas
+  // from the real Equipment.compare against the LIVE worn set. Weapons only
+  // compare against the same kind (damage + rate); body armor shows HP +
+  // damage resistance. Identical, cross-kind, ammo, material/consumable and
+  // empty-slot cases never render a marker, and nothing here implies a
+  // universal upgrade — a downgrade simply shows negative deltas.
+  function wornCompareHtml(def) {
+    const EQ = RS.Equipment;
+    if (!EQ || !def || !state.loot) return '';
+    const slot = EQ.slotOf(def);
+    if (slot !== 'weapon' && slot !== 'body') return '';
+    const inv = state.loot.inv;
+    if (!inv || !inv.gearIds) return '';
+    const wornId = inv.gearIds[slot];
+    if (!wornId || wornId === def.id) return '';
+    const wornDef = RS.ITEMS[wornId];
+    if (!wornDef) return '';
+    if (slot === 'weapon' && (!def.kind || def.kind !== wornDef.kind)) return '';
+    const levelFn = (RS.Skills && RS.Skills.level) ? RS.Skills.level : function () { return 1; };
+    const cmp = EQ.compare(def, slot,
+      EQ.gearDefsFromIds(inv.gearIds, inv.ammoCount), levelFn, { ammoCount: inv.ammoCount });
+    if (!cmp || !cmp.rows) return '';
+    const keys = slot === 'weapon' ? ['damage', 'fireRate'] : ['bonusHp', 'dr'];
+    const parts = [];
+    for (let k = 0; k < keys.length; k++) {
+      const row = cmp.rows.find(function (r) { return r.key === keys[k]; });
+      if (row && row.tone !== 'flat') parts.push(row.deltaStr + ' ' + row.label);
+    }
+    if (!parts.length) return '';
+    return '<div class="lr-cmp" data-loot-compare="' + slot + '" style="font:700 8px/1.3 var(--mono);letter-spacing:.04em;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs worn · ' + parts.join(' · ') + '</div>';
+  }
+
   function render() {
     if (!el.modal) return;
     const loot = state.loot;
@@ -636,6 +668,7 @@
                 '<span class="lr-src" style="font:700 8px/1 var(--mono);letter-spacing:.06em;color:var(--faint);border:1px solid var(--line-strong);border-radius:3px;padding:2px 4px;margin-left:5px;white-space:nowrap;vertical-align:1px">' + srcLabel + '</span>' + badge + '</div>' +
               '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
                 (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
+              wornCompareHtml(def) +
             '</div>' +
             '<button class="lr-btn" type="button" data-act="take" data-ri="' + ri + '"' + (blocked ? ' disabled' : '') + '>' +
               (blocked ? 'FULL' : (fit < st.count ? 'TAKE ' + fit : 'TAKE')) + '</button>' +
@@ -668,6 +701,7 @@
               '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + contractNeedBadge(need) + badge + '</div>' +
               '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
               (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
+              wornCompareHtml(def) +
             '</div>' +
             '<button class="lr-btn" type="button" data-act="take" data-i="' + i + '"' + (blocked ? ' disabled' : '') + '>' + btnLabel + '</button>' +
             '</div>';
