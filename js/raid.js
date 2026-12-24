@@ -665,7 +665,7 @@
     if (!enemy) return;
     // 32: Sovereign Oath participation credit (first-floor guard roster and
     // the true final boss). Pure ledger: no rewards are paid out here.
-    this._oathOnEnemyDeath(enemy);
+    this._oathOnEnemyDeath(enemy, world);
     for (let i = 0; i < this.objectives.length; i++) {
       const obj = this.objectives[i];
       if (obj.done || obj.kind !== 'camp' || !obj.campRef) continue;
@@ -1023,8 +1023,18 @@
     const w = (session && (session.world || session)) || null;
     const def = (session && session.def) || (w && w.def) || null;
     if (!def || def.raidKey !== 'abyssal_seal_key' || def.id !== 'sovereign_vault_raid') return null;
-    return { world: w, def: def };
+    if (w.def !== def || !w.isRaid || !Number.isInteger(w.seed) || !w.seed) return null;
+    if (session.floorIndex != null && session.floorIndex !== w.floorIndex) return null;
+    const root = session.root || null;
+    if (root && root.floors && root.floors[w.floorIndex] !== session) return null;
+    return { world: w, def: def, root: root };
   };
+
+  // DungeonWorld mixes the floor number into a shared base seed and maps
+  // zero to one. Standalone worlds lack main.js's dungeon session root.
+  function oathFloorSeed(base, floor) {
+    return ((base ^ Math.imul(floor, 0x9e3779b1)) >>> 0) || 1;
+  }
 
   // Arm the oath on the first floor of the keyed vault. Returns true only for
   // a genuine opt-in raid whose authored hall/gallery roster actually exists.
@@ -1036,9 +1046,12 @@
       roster: [], guardSlain: [], guardHintShown: false,
       boss: null, bossSlain: false, floorWorld: null,
     });
-    if (o.broken || o.started) return o.started;
+    if (o.broken) return false;
     const v = this._oathVaultDef(session);
     if (!v || !v.world || v.world.floorIndex !== 1) return false;
+    if (o.started) return v.world === o.floorWorld && v.root === o.root;
+    const base = v.root && v.root.baseSeed;
+    if (base != null && oathFloorSeed(base, 1) !== v.world.seed) return false;
     const src = (session && session.camps) || (v.world.camps) ||
       (combat && combat.camps) || [];
     const roster = [];
@@ -1047,6 +1060,7 @@
       if (!camp || !camp.id || !/_hall$|_gallery$/.test(camp.id) || !camp.members) continue;
       for (let j = 0; j < camp.members.length; j++) {
         const m = camp.members[j];
+        if (m && m.zone !== v.world.zone) return false;
         if (m && roster.indexOf(m) < 0) roster.push(m);
       }
     }
@@ -1054,6 +1068,9 @@
     o.started = true;
     o.roster = roster;
     o.floorWorld = v.world;
+    o.root = v.root;
+    o.baseSeed = base;
+    o.firstSeed = v.world.seed;
     if (RS.UI && RS.UI.showHint) {
       RS.UI.showHint('SOVEREIGN OATH — the keyed vault takes its toll personally: clear every hall & gallery foe, slay the Abyssal Sovereign below, and extract alive.', 5.5);
     }
@@ -1067,15 +1084,29 @@
     const o = this._oath;
     if (!o || !o.started || o.broken || !this._oathOptIn()) return false;
     const v = this._oathVaultDef(session);
-    if (!v || !v.def.boss) return false;
-    if (v.world && v.world.floorIndex === 1) return false; // start handles floor 1
+    if (!v || v.root !== o.root || v.def !== o.floorWorld.def ||
+        !v.world.isBottomFloor || v.world.floorIndex !== v.def.floors ||
+        v.world === o.floorWorld || o.floorWorld.seed !== o.firstSeed) return false;
+    if (o.root && o.root.floors && (!o.root.floors[1] || o.root.floors[1].world !== o.floorWorld)) return false;
+    const floor = v.world.floorIndex;
+    if (o.baseSeed != null) {
+      if (v.root.baseSeed !== o.baseSeed || v.world.seed !== oathFloorSeed(o.baseSeed, floor)) return false;
+    } else {
+      // Undo floor one's XOR. A stored seed of one has two possible inputs.
+      const base = o.firstSeed ^ 0x9e3779b1;
+      if (v.world.seed !== oathFloorSeed(base, floor) &&
+          !(o.firstSeed === 1 && v.world.seed === oathFloorSeed(base ^ 1, floor))) return false;
+    }
     const src = (session && session.enemies) || (v.world && v.world.enemies) ||
       (combat && combat.enemies) || [];
     let boss = null;
     for (let i = 0; i < src.length; i++) {
       if (src[i] && src[i].kind === v.def.boss) { boss = src[i]; break; }
     }
-    if (!boss) return false;
+    if (!boss || boss.zone !== v.world.zone || !boss.camp ||
+        boss.camp.id !== v.def.id + '_sanctum' || !boss.camp.members || !boss.camp.members.includes(boss)) return false;
+    if (o.boss) return o.boss === boss && o.bossWorld === v.world;
+    o.bossWorld = v.world;
     o.boss = boss;
     return true;
   };
@@ -1087,7 +1118,7 @@
     const o = this._oath;
     if (!o || !o.started || o.broken) return false;
     const w = (session && (session.world || session)) || null;
-    if (w && w.floorIndex === 1) {
+    if (w === o.floorWorld) {
       o.broken = true;
       o.brokenReason = 'abandoned_first_floor';
       if (RS.UI && RS.UI.showHint) {
@@ -1101,13 +1132,13 @@
   // Oath credit hook (called from onEnemyDeath). Only exact roster/boss
   // references that genuinely died on the player side while the raid is
   // active count; repeats and NPC-only kills are ignored.
-  Raid.prototype._oathOnEnemyDeath = function (enemy) {
+  Raid.prototype._oathOnEnemyDeath = function (enemy, world) {
     const o = this._oath;
     if (!o || !o.started || o.broken) return;
     if (this.state !== 'active' || !enemy || enemy.alive !== false) return;
     if (enemy._unassistedNpcKill || enemy._playerSideDamage !== true) return;
     if (o.roster.indexOf(enemy) >= 0) {
-      if (o.guardSlain.indexOf(enemy) >= 0) return;
+      if ((world && world !== o.floorWorld) || o.guardSlain.indexOf(enemy) >= 0) return;
       o.guardSlain.push(enemy);
       if (!o.guardHintShown && o.guardSlain.length === o.roster.length) {
         o.guardHintShown = true;
@@ -1117,7 +1148,7 @@
       }
       return;
     }
-    if (o.boss && enemy === o.boss && !o.bossSlain) {
+    if (o.boss && enemy === o.boss && !o.bossSlain && (!world || world === o.bossWorld)) {
       o.bossSlain = true;
       if (RS.UI && RS.UI.showHint) {
         RS.UI.showHint('SOVEREIGN OATH — the Abyssal Sovereign has fallen! The prestige is only yours once you extract safely.', 5);
