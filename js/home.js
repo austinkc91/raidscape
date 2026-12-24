@@ -2146,7 +2146,7 @@
       archivist: 'borrowed_dawn_final_lantern',
       captain: 'warlords_crown',
     };
-    const havenTrophySvg = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">' +
+    const havenTrophySvg = '<svg viewBox="0 0 12 12" style="width:12px;height:12px" aria-hidden="true" focusable="false">' +
       '<circle cx="6" cy="6" r="5.1" fill="#f6c453" stroke="#8a5a12" stroke-width="1"/>' +
       '<path fill="#8a5a12" d="M6 2.3 7 4.6 9.5 4.8 7.6 6.4 8.2 8.9 6 7.6 3.8 8.9 4.4 6.4 2.5 4.8 5 4.6Z"/></svg>';
 
@@ -2175,11 +2175,11 @@
         trophy = '<span class="hub-npc-trophy" data-haven-trophy="' + tq + '"' +
           ' title="Earned service seal — completed quest: ' + escHub(tqTitle) + '"' +
           ' aria-label="Earned ' + escHub(tqTitle) + ' service seal"' +
-          ' style="flex:none;display:inline-flex;width:12px;height:12px;margin-left:-5px;align-self:flex-start">' +
+          ' style="position:absolute;right:0;bottom:0">' +
           havenTrophySvg + '</span>';
       }
       h += '<button class="hub-npc-btn" type="button" data-npc="' + n.id + '" style="--na:' + n.accent + '">' +
-        '<span class="hub-npc-ico">' + RS.Icons.svg(n.icon) + '</span>' + trophy +
+        '<span class="hub-npc-ico" style="position:relative">' + RS.Icons.svg(n.icon) + trophy + '</span>' +
         '<span class="hub-npc-txt"><strong>' + escHub(n.short) + '</strong><em>' + escHub(barRoles[n.id] || n.role) + '</em></span>' +
         badge +
       '</button>';
