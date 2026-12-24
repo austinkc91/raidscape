@@ -83,6 +83,9 @@
 
     // --- shrine buff + campfire rest state ---
     this.buff = null;
+    // Separate timed Mastery Emote surge (seconds remaining). Lives apart
+    // from the single shrine buff slot: neither overwrites the other.
+    this.masterySurgeT = 0;
     this.atCampfire = false;
     this.restHealAcc = 0;
     this.restFloatT = 0;
@@ -288,10 +291,22 @@
     return !!(this.buff && this.buff.kind === kind);
   };
 
+  // Lv 99 Skillcape Mastery Emote: a timed +25% damage & speed surge that
+  // is separate from shrine buffs. Direct set (no refresh) — the 45s emote
+  // cooldown outlasts the 15s surge, so overlap cannot occur anyway.
+  Player.prototype.grantMasterySurge = function (dur) {
+    this.masterySurgeT = Math.max(0, dur || 0);
+  };
+
+  Player.prototype.hasMasterySurge = function () {
+    return this.masterySurgeT > 0;
+  };
+
   // style: the true attack skill of the hit ('melee'/'ranged'/'magic'),
   // e.g. an ability cast; falls back to the held weapon's kind when absent.
   Player.prototype.damageMul = function (style) {
     let mul = this.hasBuff('damage') ? 1.25 : 1;
+    if (this.hasMasterySurge()) mul *= 1.25;
     const _dp = (RS.Collection && RS.Collection.getDiaryPerks) ? RS.Collection.getDiaryPerks() : null;
     if (_dp) {
       const k = style || (this.weaponDef && this.weaponDef.kind);
@@ -404,6 +419,7 @@
       this.moving = false;
       this.sprinting = false;
       this.buff = null;
+      this.masterySurgeT = 0;
       this.atCampfire = false;
       return;
     }
@@ -416,6 +432,9 @@
         RS.Render.spawnFloat('BUFF FADED', this.x, this.y - 36, '#c9b48a', 12);
       }
     }
+
+    // Mastery Emote surge timer runs independently of the shrine buff.
+    if (this.masterySurgeT > 0) this.masterySurgeT = Math.max(0, this.masterySurgeT - dt);
 
     // One-shot animation timers (cast / melee / hit).
     if (this.actionAnim) {
@@ -533,7 +552,7 @@
     const gearMove = 1 + Math.min(0.35, (this.gearStats && this.gearStats.moveSpeedMul) || 0);
     const mountMul = (RS.Mounts && RS.Mounts.getSpeedMul) ? RS.Mounts.getSpeedMul(this, hasInput, wantSprint, dt) : 1;
     const _dpMove = (RS.Collection && RS.Collection.getDiaryPerks) ? (1 + (RS.Collection.getDiaryPerks().moveMul || 0)) : 1;
-    const maxSpeed = CFG.player.speed * terrainMul * gearMove * _dpMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * mountMul;
+    const maxSpeed = CFG.player.speed * terrainMul * gearMove * _dpMove * chillMul * (sprinting ? end.sprintMul : 1) * (this.hasBuff('speed') ? 1.25 : 1) * (this.hasMasterySurge() ? 1.25 : 1) * mountMul;
     const tvx = mv.x * maxSpeed, tvy = mv.y * maxSpeed;
     const accel = (hasInput ? CFG.player.accel : CFG.player.friction) * dt;
     this.vx = U.approach(this.vx, tvx, accel);
