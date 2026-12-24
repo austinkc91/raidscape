@@ -35,8 +35,12 @@
 
   function shrineThemeFor(world, x, y) {
     const rid = (world && world.region && world.region.id) || 'isle';
-    if (rid === 'foundry') return SHRINE_THEMES.cinder; // ash & ember
-    if (rid === 'crypts') return SHRINE_THEMES.rime;    // frost & crypt
+    // Continent worlds register their profile under the region id (e.g.
+    // 'frost'/'ash'/'verdant'/'sable'), so honour both the region id and the
+    // compiled continent profile id for the exact elemental mapping.
+    const pid = (world && world.continentProfile && world.continentProfile.id) || rid;
+    if (rid === 'foundry' || pid === 'ash') return SHRINE_THEMES.cinder; // ash & ember
+    if (rid === 'crypts' || pid === 'frost') return SHRINE_THEMES.rime;    // frost & crypt
     let bid = null;
     try {
       if (world && typeof world.biomeAt === 'function') {
@@ -50,8 +54,10 @@
         bid = b ? (b.id || b) : null;
       } catch (e) { /* best-effort */ }
     }
-    if (bid === 'mirebog' || bid === 'pines') return SHRINE_THEMES.briar; // verdant / mire
-    return SHRINE_THEMES.cursed; // ordinary fallback
+    if (pid === 'verdant' || pid === 'sable' || bid === 'mirebog' || bid === 'pines') {
+      return SHRINE_THEMES.briar; // verdant woodland / Sablefen mire / marsh / forest
+    }
+    return SHRINE_THEMES.cursed; // ordinary fallback (Isle and unmapped worlds)
   }
 
   function findOpenSpotNear(world, cx, cy, minR, maxR, rng) {
@@ -555,9 +561,20 @@
             if (RS.UI && RS.UI.showHint) RS.UI.showHint('Caravan guards defeated — loot the Caravan Treasure Coffer!', 4);
           }
         } else if (enc.kind === 'shrine' && (enc.wave === 1 || enc.wave === 2)) {
+          // Only genuine deaths of this raid's actual current wave roster
+          // count: the raid must be active, the foe must really be dead and
+          // it must be a member of the CURRENT waveEnemies list. A loose foe
+          // that merely shares the encounter id, a stale duplicate for a foe
+          // already superseded by the next wave, or a still-alive callback
+          // can never advance the trial or award the chest (one chest only).
+          const shrineRoster = enc.waveEnemies || [];
+          const genuineMember = this.state === 'active'
+            && enemy.alive === false
+            && shrineRoster.indexOf(enemy) >= 0;
+          if (!genuineMember) continue;
           let alive = 0;
-          for (let w = 0; w < enc.waveEnemies.length; w++) {
-            if (enc.waveEnemies[w] && enc.waveEnemies[w].alive) alive++;
+          for (let w = 0; w < shrineRoster.length; w++) {
+            if (shrineRoster[w] && shrineRoster[w].alive) alive++;
           }
           if (alive === 0) {
             const rng = this._encRng || U.mulberry32(0x10f9);
@@ -576,7 +593,7 @@
               if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
               if (RS.Render) {
                 RS.Render.spawnShockwave(enc.x, enc.y, 100);
-                RS.Render.spawnFloat('CURSED SHRINE — FINAL WAVE 2/2', enc.x, enc.y - 54, '#ff8a4c', 17);
+                RS.Render.spawnFloat(shrineThemeFor(world, enc.x, enc.y).name.toUpperCase() + ' — FINAL WAVE 2/2', enc.x, enc.y - 54, '#ff8a4c', 17);
               }
             } else {
               enc.wave = 3;
