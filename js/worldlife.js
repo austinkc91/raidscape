@@ -809,33 +809,39 @@
     }
   }
 
-  // Nearest genuinely walkable road point — the Rainveil curse manifests along
-  // the roads, never invented inside blocked terrain.
-  function nearestOpenPathPoint(world, x, y) {
-    if (!world || typeof world.isBlocked !== 'function') return null;
-    let best = null, bd = Infinity;
-    forEachPathSample(world, function (qx, qy) {
-      if (world.isBlocked(qx, qy, 22)) return;
-      const d = (qx - x) * (qx - x) + (qy - y) * (qy - y);
-      if (d < bd) { bd = d; best = { x: qx, y: qy }; }
+  function buildRainveilRoute(world, combat, event) {
+    if (!world.continentProfile || typeof world.isBlocked !== 'function' ||
+        !combat || combat.world !== world || !Array.isArray(combat.enemies)) return null;
+    // Use live overworld patrols, never empty camp descriptors or event spawns.
+    const guards = combat.enemies.filter(function (enemy) {
+      return enemy && enemy.alive && !enemy.removed && enemy.camp && !enemy.isRivalRaider;
     });
-    return best;
+    if (!guards.length) return null;
+
+    const roads = [];
+    forEachPathSample(world, function (x, y) {
+      if (!world.isBlocked(x, y, 22)) roads.push({ x, y });
+    });
+    // Try nearby patrols first. Prefer the road closest to each guard so the
+    // expanding curse reaches it early, but require a detour before committing.
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    guards.sort((a, b) => distance(a, event) - distance(b, event));
+    for (const guard of guards) {
+      const candidates = roads.filter(p => distance(p, guard) <= event.maxRadius);
+      candidates.sort((a, b) => distance(a, guard) - distance(b, guard));
+      for (const risk of candidates) {
+        let safe = null, safeD = Infinity;
+        for (const point of roads) {
+          const d = distance(point, risk);
+          if (d > event.maxRadius + 80 && d < safeD) { safeD = d; safe = point; }
+        }
+        if (safe) return rainveilWaypoints(world, risk, safe);
+      }
+    }
+    return null;
   }
 
-  function buildRainveilRoute(world, cx, cy, maxRadius) {
-    if (!world || !world.continentProfile || !Array.isArray(world.paths) ||
-        typeof world.isBlocked !== 'function') return null;
-    let risk = null, riskD = Infinity, safe = null, safeD = Infinity;
-    forEachPathSample(world, function (qx, qy) {
-      if (world.isBlocked(qx, qy, 22)) return;
-      const d = Math.hypot(qx - cx, qy - cy);
-      if (d <= maxRadius) {
-        if (d < riskD) { riskD = d; risk = { x: qx, y: qy }; }
-      } else if (d > maxRadius + 80) {
-        if (d < safeD) { safeD = d; safe = { x: qx, y: qy }; }
-      }
-    });
-    if (!risk || !safe) return null;
+  function rainveilWaypoints(world, risk, safe) {
     // Anchor the detour to a real authored place so the map can name it.
     const places = Array.isArray(world.continentProfile.places) ? world.continentProfile.places : [];
     let place = null, placeD = Infinity;
@@ -1072,11 +1078,10 @@
     // The blight manifests along the region's own roads (deterministic, no rng
     // drawn) so both waypoints are real walkable route choices.
     if (state.weather === 'rain' && state.world && state.world.region && state.world.region.id === 'verdant') {
-      const anchor = nearestOpenPathPoint(state.world, state.activeEvent.x, state.activeEvent.y);
-      const route = anchor ? buildRainveilRoute(state.world, anchor.x, anchor.y, state.activeEvent.maxRadius) : null;
+      const route = buildRainveilRoute(state.world, state.combat, state.activeEvent);
       if (route) {
-        state.activeEvent.x = anchor.x;
-        state.activeEvent.y = anchor.y;
+        state.activeEvent.x = route.risk.x;
+        state.activeEvent.y = route.risk.y;
         state.activeEvent.variant = 'rainveil';
         state.activeEvent.route = route;
       }
