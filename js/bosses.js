@@ -94,6 +94,34 @@
         { kind: 'cataclysm', minPhase: 2, name: 'BLIZZARD HOWL', wardName: 'HEARTH WARD', windup: 2.55, range: 470, safeCount: 2, safeR: 72, dmg: 50, color: '#5ca8ff', cd: 15.5 },
       ],
     },
+    // Stormwing Roc — owner-approved unique signature for the Stormfang
+    // Coast lair 'storm-boss' (wolf_matriarch archetype). Identical stats,
+    // phases, adds and enrage to the shared wolf_matriarch kit; it only adds
+    // the signature phase-2 storm annulus. Selected solely through
+    // LAIR_SIGNATURE_KITS (see getBossKit) — the Frostfang/Tidewrought
+    // wolf_matriarch lairs and every dungeon boss keep the legacy kit.
+    stormwing_stormeye: {
+      enrageSec: 85,
+      color: '#88c4ff',
+      addTypes: ['spider', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: PACK HOWL', speedMul: 1.16, cdMul: 0.82, dmgMul: 1.14, adds: ['spider', 'spider'] },
+        { hpRatio: 0.35, label: 'PHASE 3: LUNAR FRENZY', speedMul: 1.30, cdMul: 0.70, dmgMul: 1.25, adds: ['spider', 'skeleton'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: 'FROST-FANG SNAP', windup: 1.0, range: 250, halfArc: 0.62, dmg: 28, color: '#7cc4ff', cd: 5.8 },
+        { kind: 'lines', name: 'MOONLIT POUNCE', windup: 1.15, count: 3, p3Count: 5, length: 330, halfWidth: 24, dmg: 26, color: '#a8d8ff', cd: 6.6 },
+        { kind: 'clusters', name: 'HOWLING FROSTFALL', windup: 1.2, count: 4, p3Count: 5, radius: 68, spread: 225, dmg: 25, color: '#75b8ff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'BLIZZARD HOWL', wardName: 'HEARTH WARD', windup: 2.55, range: 470, safeCount: 2, safeR: 72, dmg: 50, color: '#5ca8ff', cd: 15.5 },
+        // Signature: thunder-sea storm annulus with a calm eye. minWindup 1.7
+        // keeps the warning above the 1.6s fairness floor even under the
+        // enrage 0.82x windup multiplier (1.9 * 0.82 = 1.558 -> 1.7 floor);
+        // the ring only harms the inner/outer band, never the eye.
+        { kind: 'donut', minPhase: 2, name: 'STORM EYE — SEEK THE EYE', windup: 1.9, minWindup: 1.7, innerR: 120, outerR: 310, safeInner: true, dmg: 30, color: '#59c9ff', cd: 8.0 },
+      ],
+    },
     lich: {
       enrageSec: 90,
       color: '#c89bff',
@@ -168,11 +196,12 @@
     },
   };
 
-  // Region lair signature map (owner-approved pilot): authored lair id ->
-  // unique kit name. Only the Verdant Marches Brambleheart lair is signed;
-  // every other lair, dungeon boss and archetype falls through to the shared
-  // kit below, so legacy behavior is untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart' };
+  // Region lair signature map (owner-approved): authored lair id ->
+  // unique kit name. The Verdant Marches Brambleheart lair and the Stormfang
+  // Coast Stormwing Roc lair are signed; every other lair, dungeon boss and
+  // archetype falls through to the shared kit below, so legacy behavior is
+  // untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye' };
 
   function getBossKit(e) {
     if (!e) return null;
