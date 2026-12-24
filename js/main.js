@@ -1386,7 +1386,7 @@
       RS.Skills.addXp('agility', RS.Skills.TUNING.agilityExtractXp);
     }
     if (RS.UI && RS.UI.flushFog) RS.UI.flushFog();
-    if (RS.Onboarding) RS.Onboarding.onExtract(outcome);
+    if (RS.Onboarding) RS.Onboarding.onExtract(outcome, { deferExit: txSettlement });
     // Raid finished (extract or death): drop the mid-raid recovery snapshot
     // before recordRaid() saves, so deployed gear is not restored on reload.
     if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
