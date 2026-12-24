@@ -78,7 +78,7 @@
     // Veilbound: Lost Archivist clue. Optional Haven Crypts floor-two page;
     // xp 0 — the note is a clue, never a second XP source.
     { id: 'veil_archivist_page', title: 'Archivist\'s Last Page', source: 'Haven Crypts', xp: 0,
-      text: 'If this page finds you, the Archivist\'s vigil is ended and the crypt ledger is closed. I leave it in the gallery alcove where no ward disturbs it. Two wards keep the vault\'s rhythm and you must read them, not fight them: the Echo Ward swells slow and deep — cross only after its full swell passes; the Pulse Ward snaps quick and bright — move the moment its glow fades, never before. Time your steps to the wards and the sanctum\'s hidden exit will answer the one who listens. — V., last Archivist of the Veil' },
+      text: 'If this page finds you, the Archivist\'s vigil is ended and the crypt ledger is closed. I leave it in the gallery alcove where no ward disturbs it. Two wards keep the vault\'s rhythm and you must read them, not fight them: the Echo Ward swells slow and deep — cross only after its full swell passes; the Pulse Ward snaps quick and bright — move the moment its glow fades, never before. Time your steps to the wards and the gallery will carry you through unharmed. Hear me also on the way out: the hidden exit in the sanctum below is sealed until the guardian that guards it falls — no ward timing opens that seal, only victory over the boss. — V., last Archivist of the Veil' },
   ];
   const LORE_BY_ID = {};
   for (let li = 0; li < LORE_NOTES.length; li++) LORE_BY_ID[LORE_NOTES[li].id] = LORE_NOTES[li];
