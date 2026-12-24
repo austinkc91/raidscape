@@ -464,6 +464,11 @@
       value: 260, weight: 0.5, maxStack: 3, heal: 110, restoreMana: 90, restorePrayer: 70,
       desc: 'Masterwork Torstol elixir. Restores 110 hitpoints, 90 mana and 70 prayer at once.',
     },
+    veil_draught: {
+      id: 'veil_draught', name: 'Verdant Veil Draught', cat: 'consumable', rarity: 'rare', icon: 'stim',
+      value: 150, weight: 0.4, maxStack: 3, restoreStamina: 65, restorePrayer: 14,
+      desc: 'Sunlit draught distilled beneath The Verdant Crown. Restores 65 stamina and 14 prayer — no hitpoints, no lasting boon.',
+    },
     tele_haven: {
       id: 'tele_haven', name: 'Haven Teleport Tab', cat: 'consumable', rarity: 'uncommon', icon: 'scroll',
       value: 145, weight: 0.2, maxStack: 5, teleport: 'tele_haven',

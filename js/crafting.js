@@ -248,6 +248,12 @@
     { id: 'super_restore', cat: 'provisions', skill: 'herblore', out: 'super_restore', count: 1, xp: 175, batch: true,
       req: { herblore: 25 },
       inputs: [{ id: 'torstol_herb', n: 2 }, { id: 'ranarr_herb', n: 1 }, { id: 'ether', n: 2 }] },
+    // Discovery-gated provision: unlocks only after the Verdant Marches icon
+    // landmark (The Verdant Crown) is actually discovered in the field.
+    { id: 'veil_draught', cat: 'provisions', skill: 'herblore', out: 'veil_draught', count: 1, xp: 55, batch: true,
+      req: { herblore: 10 }, discovery: 'landmark:verdant-landmark',
+      discoverHint: 'Discover The Verdant Crown in the Verdant Marches to unlock',
+      inputs: [{ id: 'herb', n: 2 }, { id: 'ranarr_herb', n: 1 }, { id: 'rune_frost', n: 1 }] },
     { id: 'cooked_shark', cat: 'provisions', skill: 'crafting', out: 'cooked_shark', count: 1, xp: 145, batch: true,
       req: { crafting: 25 },
       inputs: [{ id: 'raw_shark', n: 1 }, { id: 'willow_logs', n: 1 }] },
@@ -358,8 +364,16 @@
     if (!isFinite(maxByIngs)) maxByIngs = 0;
     const lacking = ings.filter(function (x) { return !x.ok; });
     const bpMissing = !!(r.blueprint && RS.Enchanting && !RS.Enchanting.hasBlueprint(r.blueprint));
+    // Discovery-gated recipes stay visibly locked — native requirements and
+    // ingredient hints still render, but no craftable count and no craft —
+    // until the matching place is truly discovered. Save.isDiscovered is the
+    // only unlock state; no new storage schema.
+    const discLocked = !!r.discovery &&
+      !(RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(r.discovery));
     let reason = '';
-    if (bpMissing) {
+    if (discLocked) {
+      reason = r.discoverHint || 'Discover the hidden realm to unlock';
+    } else if (bpMissing) {
       const bpDef = RS.ITEMS && RS.ITEMS[r.blueprint];
       reason = 'Requires ' + (bpDef ? bpDef.name : 'Raid Blueprint');
     } else if (firstUnmet) {
@@ -369,7 +383,7 @@
     } else if (lacking.length > 1) {
       reason = 'Missing ' + lacking.map(function (x) { return x.short + ' ' + x.name; }).join(', ');
     }
-    const ok = !bpMissing && !firstUnmet && lacking.length === 0;
+    const ok = !discLocked && !bpMissing && !firstUnmet && lacking.length === 0;
     return {
       ok: ok,
       bpMissing: bpMissing,
