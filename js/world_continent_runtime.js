@@ -38,9 +38,12 @@
     // terrain fill; preserve authored routes and clearings in every profile.
     const visual=p.visual || {};
     const treeKinds=visual.treeKinds&&visual.treeKinds.length?visual.treeKinds:[{key:'props/tree-oak',minS:.44,maxS:.66,r:32,w:1},{key:'props/tree-pine-2',minS:.44,maxS:.66,r:20,w:1}];
+    // Ignore invalid radii entirely so default scatter keeps its RNG sequence.
+    const radius=visual.townClearance;
+    const townClear=Number.isFinite(radius)&&radius>0&&radius<=2000 ? radius : 0;
     for(let gy=280;gy<world.h-250;gy+=360) for(let gx=280;gx<world.w-250;gx+=360) {
       const x=gx+(rng()-.5)*235,y=gy+(rng()-.5)*235;
-      if (rng()>(visual.treeDensity??.74) || !free(x,y,45) || nearPlace(x,y,410) || localDistanceToPath(world.paths,x,y)<195 || p.camps.some(c=>Math.hypot(c.x-x,c.y-y)<c.radius+50)) continue;
+      if (rng()>(visual.treeDensity??.74) || !free(x,y,45) || nearPlace(x,y,410) || localDistanceToPath(world.paths,x,y)<195 || p.camps.some(c=>Math.hypot(c.x-x,c.y-y)<c.radius+50) || (townClear>0&&Math.hypot(x-p.town.x,y-p.town.y)<townClear)) continue;
       const def=treeKinds[Math.floor(rng()*treeKinds.length)];
       const scale=def.minS+(def.maxS-def.minS)*rng();
       world._addTree(def.key,x,y,scale,def.r,rng()<.5,def.tint?{tint:{color:def.tint,alpha:def.tintAlpha}}:undefined);
@@ -55,7 +58,9 @@
     };
     const town=p.town;
     const townRecipe=visual.townProps||[];
-    for(const q of townRecipe)place(q.key,town.x+q.dx,town.y+q.dy,q.scale,q.radius);
+    // Optional authored facing: only finite numeric rot values are consumed;
+    // missing, non-numeric or non-finite values keep the legacy zero facing.
+    for(const q of townRecipe){const rot=(typeof q.rot==='number'&&isFinite(q.rot))?q.rot:0;place(q.key,town.x+q.dx,town.y+q.dy,q.scale,q.radius,rot);}
     for (const q of p.zones) {
       place('props/brazier',q.x-142,q.y+25,.55,18);
       place('props/brazier',q.x+142,q.y+25,.55,18);
