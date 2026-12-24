@@ -1107,35 +1107,23 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Stage-2 camera facing lifecycle: smooth third-person yaw behind the actor.
+  // Camera-facing lifecycle (ACTOR facing only — the view is FIXED north-up).
   //
-  // ONE latched world heading per deliberate input edge drives BOTH the camera
-  // target and the actor's facing (shared through _camFacing, handed to
-  // player.update), so the rendered camera and the actor can never diverge:
+  // The rendered camera never rotates (owner Dec23: fixed view restored;
+  // supersedes the turn-follow rig). What remains here feeds ONLY the actor:
   //   - aim intent (forcedAim, right stick / aim button RAW screen vector,
   //     desktop mouse position) is transformed to a world angle exactly once
   //     at the edge (getAim / the real raycast) and held while the source is
-  //     held — a held stick never re-triggers through the rotating camera.
-  //     Aim has explicit priority: while held it drives camera AND actor
-  //     heading, and left movement keeps translating in its own established
-  //     world frame.
-  //   - movement intent (owner correction Dec23: "left stick should make the
-  //     camera move and turn the character") turns BOTH the actor and the
-  //     camera: the same physical left-stick contact latches the currently
-  //     DISPLAYED yaw as a stable gesture frame at thumb-down (real pointer
-  //     id lifecycle), and the raw analog angle maps continuously against
-  //     that frame into world movement and actor heading — no 45/90/180
-  //     sector quantization. Because the frame is fixed for the whole
-  //     gesture, a held vector stays a straight world path even while the
-  //     camera turns: no recursive camera-relative velocity feedback, no
-  //     repeat orbit (stage-1 review reproduced a held Right input orbiting
-  //     16.37 rad in 2 s). The camera target tracks the settled movement
-  //     direction with shortest-arc damping and the actor shares it through
-  //     the _camFacing latch, so the rig follows smoothly behind the rendered
-  //     actor; release stops and holds the final heading, and the next
-  //     contact re-anchors against the current displayed yaw.
-  // Damping is Camera.updateFacing's shortest-arc exponential; syncCamera
-  // renders exactly the applied yaw.
+  //     held — a held stick never re-triggers.
+  //   - movement intent: the left stick / movement-key contact latches a
+  //     stable frame (camera.moveFrameYaw, identity under the fixed view) and
+  //     the raw analog angle maps continuously into world movement; the
+  //     settled movement heading is latched in _camFacing and handed to
+  //     player.update so the rendered actor faces its movement/aim and holds
+  //     its final heading on release/cancel — no gesture latch orbit, because
+  //     nothing about the view depends on the actor.
+  // Camera.updateFacing only records targetYaw (the actor latch); the applied
+  // camera yaw stays -PI/2 and syncCamera renders the fixed rig.
   // ---------------------------------------------------------------------------
   const CAM_AIM_EDGE = 0.03; // rad — ignore sub-degree aim jitter
   let _camAimSrc = null;   // raw source key of the latched aim edge
@@ -1145,9 +1133,8 @@
   let _moveFrameId = null; // pointer id of the latched movement contact (or 'K')
   let _moveFrameYaw = null; // stable displayed yaw latched at contact edge
 
-  // Travel/teleport resets the actor heading: snap the rig AND drop every
-  // latch so the next deliberate edge re-latches against the new view and the
-  // camera starts aligned behind the re-oriented hero (visibility preserved).
+  // Travel/teleport resets the actor heading latch and every input latch, and
+  // snaps the camera POSITION (the fixed north-up orientation is untouched).
   function resetCameraFacing(x, y, yaw) {
     _camAimSrc = null;
     _camMouseKey = null;
@@ -1165,9 +1152,8 @@
     // orientation transforms and the shared facing latch stay inert.
     if (!(RS.Scene3D && RS.Scene3D.ready && RS.Scene3D.camera)) return;
     if (!camera.facingActive) {
-      // Initialise the applied yaw to the heading the hero actually rendered
-      // with under the legacy fixed rig (-PI/2 north at raid spawn) before any
-      // orientation-dependent transform goes live.
+      // Initialise the actor-facing latch from the hero's heading; the camera
+      // orientation itself is fixed and needs no initialisation.
       resetCameraFacing(camera.x, camera.y, player.angle);
     }
     // --- Aim intent: absolute world heading, latched on RAW source edges. ---
@@ -1225,18 +1211,13 @@
       _camAimSrc = null;
       _camAimHeld = null;
     }
-    // --- Movement intent: turns the actor AND follows behind the camera. ---
+    // --- Movement intent: turns the ACTOR; the fixed view never rotates. ---
     // The movement contact (left stick pointer, or the first movement key)
-    // latches the currently displayed yaw once as a stable gesture frame;
-    // input.getMove maps the raw vector against camera.moveFrameYaw, so the
-    // world path is straight for a held vector while the camera turns, and
-    // the actor heading tracks the same raw sweep through the shared
-    // _camFacing latch set below. Release/OS-cancel clears the latch: the
-    // actor holds its final heading and the next contact re-anchors against
-    // the current displayed orientation. Aim priority: while an aim source is
-    // held it keeps camera+actor heading; the movement frame is untouched, so
-    // releasing aim while the left stick is held resumes movement-facing
-    // smoothly with no orphaned input.
+    // latches camera.moveFrameYaw (identity -PI/2 under the fixed view), so
+    // input.getMove maps the raw vector 1:1 to screen/world axes — the
+    // original fixed-view movement — and the actor heading tracks the same
+    // raw sweep through the shared _camFacing latch set below. Release/OS-
+    // cancel clears the latch: the actor holds its final heading.
     const k = input.keys;
     const keyMove = k.has('KeyW') || k.has('KeyA') || k.has('KeyS') ||
       k.has('ArrowUp') || k.has('ArrowDown') || k.has('ArrowLeft') || k.has('ArrowRight');
@@ -1263,21 +1244,18 @@
       _moveFrameYaw = null;
       camera.moveFrameYaw = null;
     }
-    // Camera follow: while movement is actually being input and no aim is
-    // held, the target tracks the settled movement direction (shortest-arc
-    // damp) so the rig follows smoothly behind the rendered actor. Release /
-    // deadzone / OS-cancel stops tracking and HOLDS the final heading —
-    // per-component deceleration leaves only numerically arbitrary residual
-    // velocity directions, so tracking those would swing the camera after a
-    // release. Held aim keeps its own latched target; idle holds (no drift,
-    // no orbit).
+    // Actor-facing tracking only: while movement is actually being input and
+    // no aim is held, targetYaw records the settled movement direction (the
+    // latch handed to player.update). Release / deadzone / OS-cancel stops
+    // tracking and HOLDS the final heading; idle holds (no drift). The camera
+    // view itself never follows this — it stays fixed north-up.
     const moveActive = (input.left.active && input.left.mag > RS.INPUT_STICK_RADIUS * 0.3) || keyMove;
     camera.updateFacing(dt, (_camAimSrc !== null || !moveActive) ? null : player);
     // Share the settled movement heading through the SAME latch the aim path
     // uses: _camFacing is handed to player.update as the actor facing, so the
-    // rendered actor and the camera can never diverge, the actor turns with
-    // the raw sweep, and idle/release holds the final heading. Only while no
-    // aim source is held — aim keeps its own latch and priority.
+    // rendered actor turns with the left-stick sweep and holds its final
+    // heading on release. Only while no aim source is held — aim keeps its own
+    // latch and priority. The 2D fallback keeps null (nothing rotates there).
     if (_camAimSrc === null) _camFacing = camera.targetYaw;
   }
 
@@ -1294,9 +1272,10 @@
       const frozen = RS.Render.hitStopTick(dt);
       if (!frozen) {
         updateCameraFacing(dt, W, H);
-        // Lead along the rendered heading: the applied camera yaw in 3D, the
-        // hero's facing in the 2D fallback (yaw stays inert there).
-        camera.update(dt, player, camera.facingActive ? camera.yaw : player.angle, CFG.camera.lookAhead, world, W, H);
+        // Fixed north-up view: the camera only glides positionally; the lead
+        // follows the hero's facing/aim exactly as the original fixed rig did
+        // (the orientation never rotates with movement or aim).
+        camera.update(dt, player, player.angle, CFG.camera.lookAhead, world, W, H);
         if (RS.Scene3D && RS.Scene3D.syncCamera) RS.Scene3D.syncCamera(camera);
         // The actor shares the camera's latched world heading: while an aim
         // source is held it is the latched aim (explicit priority); otherwise

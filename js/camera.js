@@ -30,14 +30,14 @@
     // old farthest view and can only zoom further out, never in past it.
     this.userZoom = (opts && typeof opts.defaultZoom === 'number'
       && isFinite(opts.defaultZoom) && opts.defaultZoom > 0) ? opts.defaultZoom : 1;
-    // Stage-1 camera-facing foundation: applied yaw in world radians using the
-    // atan2 convention (0 = +x/east, +PI/2 = +y/south; -PI/2 is the classic
-    // north-up top-down view). Tracked from actor movement with shortest-arc
-    // damping. facingActive stays false until stage2 Scene3D confirms the
-    // rendered 3D camera really uses this orientation; while false, every
-    // orientation-dependent transform here is inert (fixed-heading mapping).
-    this.yaw = 0;
-    this.targetYaw = 0;
+    // FIXED north-up view (owner Dec23: supersedes the turn-follow rig).
+    // The rendered camera orientation is permanently -PI/2 (classic top-down,
+    // atan2 convention 0 = +x/east, +PI/2 = +y/south); no left/right/aim/key
+    // input may ever rotate it. targetYaw is still tracked from movement/aim
+    // purely as the ACTOR facing latch shared with player.update — the 3D rig
+    // and the screen->world input mapping ignore it (identity at -PI/2).
+    this.yaw = -Math.PI / 2;
+    this.targetYaw = -Math.PI / 2;
     this.facingActive = false;
     // Stable movement-gesture frame (owner correction Dec23): the yaw a left
     // stick / movement-key contact latched at thumb-down. While set, movement
@@ -48,10 +48,6 @@
     this.moveFrameYaw = null;
   }
 
-  // Facing follow rate for the exponential damp (1/s). Snappy WoW-like turn
-  // without snapping; independent of the positional follow rate.
-  const FACING_RATE = 6;
-
   Camera.prototype.snap = function (x, y, yaw) {
     this.x = x;
     this.y = y;
@@ -60,21 +56,14 @@
     this.kickX = 0;
     this.kickY = 0;
     this.trauma = 0;
-    // Facing lifecycle: teleport/respawn keeps heading continuity but removes
-    // damping lag (applied yaw jumps to its target instead of swinging).
-    // An explicit finite yaw snaps both applied and target values; bad input
-    // is ignored so state can never be poisoned.
-    if (typeof yaw === 'number' && isFinite(yaw)) {
-      this.yaw = yaw;
-      this.targetYaw = yaw;
-    } else {
-      this.yaw = this.targetYaw;
-    }
+    // Teleport/respawn resets POSITION only: the view orientation is fixed
+    // north-up and can never be re-oriented (the optional yaw argument is
+    // kept for caller compatibility and deliberately ignored).
   };
 
-  // Set the desired facing explicitly. Stage2 may drive this from actor.angle
-  // (orientation-based facing) instead of updateFacing's movement tracking.
-  // Returns the normalized target so callers can chain.
+  // Set the ACTOR facing latch explicitly (aim path). Never affects the
+  // rendered camera orientation, which is fixed. Returns the normalized
+  // target so callers can chain.
   Camera.prototype.setFacingTarget = function (yaw) {
     if (typeof yaw !== 'number' || !isFinite(yaw)) return this.targetYaw;
     // Normalize to (-PI, PI] so stored angles stay bounded.
@@ -82,10 +71,10 @@
     return this.targetYaw;
   };
 
-  // Track the actor's MOVEMENT: target yaw = velocity direction, damped along
-  // the shortest arc (never the long way round +/-PI). Idle actors hold their
-  // last yaw and target (stable, no drift); aim never feeds this, so aiming
-  // cannot spin the camera or player. Returns the applied yaw.
+  // Track the actor's MOVEMENT heading into targetYaw ONLY (the latch handed
+  // to player.update so the rendered actor faces its movement). The applied
+  // camera yaw is FIXED north-up and is never damped toward the target, so no
+  // movement, aim or key input can rotate the view. Returns the fixed yaw.
   Camera.prototype.updateFacing = function (dt, actor) {
     if (!(dt > 0)) return this.yaw;
     if (actor) {
@@ -95,7 +84,6 @@
         if (sp > 1e-4) this.targetYaw = Math.atan2(vy, vx);
       }
     }
-    this.yaw = U.smoothAngle(this.yaw, this.targetYaw, FACING_RATE, dt);
     return this.yaw;
   };
 
