@@ -14,9 +14,8 @@
     },
   };
 
-  // Roaming Elite Bounties of the lost order. Each real name carries a realm
-  // loot clue: the relic a hunter may claim from the bounty pile (see
-  // onEnemyDeath). Values stay inside the existing item catalog.
+  // Original bounty roll determines the relic everywhere and the persona
+  // in regions without a director pattern.
   const BOUNTY_NAMES = [
     { name: 'Vex the Ashblade', kind: 'raider', title: 'Ashblade', relic: { id: 'rune_fire', count: 2 } },
     { name: 'Grimjaw Ironhide', kind: 'goblin', title: 'Ironhide', relic: { id: 'ore', count: 1 } },
@@ -24,6 +23,65 @@
     { name: 'Kaelen Frostbane', kind: 'cultist', title: 'Frostbane', relic: { id: 'rune_frost', count: 2 } },
     { name: 'Sable the Reaver', kind: 'skeleton', title: 'Reaver', relic: { id: 'ether', count: 2 } },
   ];
+
+  // ---- Roadmap #12: seeded rotation of real regional encounters ----
+  // Staged continent regions rotate caravan guardian composition and bounty
+  // identity per run seed through the standalone Adventure Director module
+  // (index.html loads it before this file), drawing every roaming actor from
+  // the region's own authored native catalog. Native legacy regions have no
+  // catalog entry and keep the original generic encounters untouched.
+  // Selection is a pure function of (regionId, seed): no placement RNG is
+  // consumed, so fixed seeds always reproduce exact encounters and the
+  // encounter counts / reward budgets never change. The fallback below
+  // mirrors RS.AdventureDirector.patternFor exactly for contexts where the
+  // module is not loaded; parity is asserted by the task fixtures.
+  const REGIONAL_PATTERNS = [
+    { id: 'packed-pair', slots: [0, 0, 1] },
+    { id: 'mixed-patrol', slots: [0, 1, 2] },
+    { id: 'heavy-flank', slots: [1, 1, 2] },
+    { id: 'vanguard-pair', slots: [2, 2, 0] },
+  ];
+  const REGIONAL_EXTRA_PERSONAS = {
+    spider: { name: 'Selka the Web-Mother', title: 'Web-Mother' },
+    golem: { name: 'Torvak the Stone-Breaker', title: 'Stone-Breaker' },
+    zombie: { name: 'Mourn the Grave-Tiller', title: 'Grave-Tiller' },
+  };
+  function fallbackRegionalPattern(regionId, seed) {
+    let roster = null;
+    if (regionId && RS.ContinentProgression && typeof RS.ContinentProgression.encounterDefs === 'function') {
+      try {
+        const defs = RS.ContinentProgression.encounterDefs(regionId);
+        roster = defs && Array.isArray(defs.roster) ? defs.roster : null;
+      } catch (e) { roster = null; }
+    }
+    if (!roster || roster.length < 2) return null;
+    const s = ((seed >>> 0) || 1) >>> 0;
+    const pat = REGIONAL_PATTERNS[s % REGIONAL_PATTERNS.length];
+    const guardKinds = pat.slots.map((i) => roster[i % roster.length]);
+    const bountyKind = roster[(s + 1) % roster.length];
+    return {
+      regionId: String(regionId), seed: s, patternId: pat.id,
+      guardKinds: guardKinds, bountyKind: bountyKind,
+      bountyPersona: REGIONAL_EXTRA_PERSONAS[bountyKind] || null,
+    };
+  }
+  function encounterPatternFor(regionId, seed) {
+    if (!regionId) return null;
+    if (RS.AdventureDirector && typeof RS.AdventureDirector.patternFor === 'function') {
+      const p = RS.AdventureDirector.patternFor(regionId, seed);
+      if (p) return p;
+    }
+    return fallbackRegionalPattern(regionId, seed);
+  }
+  function bountyPersonaFor(pattern) {
+    for (let i = 0; i < BOUNTY_NAMES.length; i++) {
+      if (BOUNTY_NAMES[i].kind === pattern.bountyKind) return BOUNTY_NAMES[i];
+    }
+    if (pattern.bountyPersona) {
+      return Object.assign({ kind: pattern.bountyKind }, pattern.bountyPersona);
+    }
+    return { kind: pattern.bountyKind, name: 'Wandering ' + pattern.bountyKind + ' Champion', title: 'Champion' };
+  }
 
   // Elemental shrine trials: a Cursed Shrine takes on the identity of the
   // land it stands in — Cinder in the ash/ember Foundry, Rime in the
@@ -123,8 +181,20 @@
   function spawnEncounterEnemy(world, combat, kind, x, y, rng, rank, extra) {
     if (!RS.Enemy || !combat || !combat.enemies) return null;
     const spot = findOpenSpotNear(world, x, y, 24, 110, rng);
-    const en = new RS.Enemy(kind, spot.x, spot.y, rng, world, null, null, null);
-    if (rank && en.promote) en.promote(rank, null);
+    // Waypoint retries depend on enemy radius and terrain. Resolve the original
+    // slot on the expedition stream so even obstructed routes keep their rolls.
+    // Only the live actor is registered, with the slot's original loot tier.
+    function build(actorKind, stream) {
+      const actor = new RS.Enemy(actorKind, spot.x, spot.y, stream, world, null, null, null);
+      if (rank && actor.promote) actor.promote(rank, null);
+      return actor;
+    }
+    let en = build(kind, rng);
+    if (extra && extra.regionalKind && extra.regionalKind !== kind) {
+      const local = build(extra.regionalKind, U.mulberry32(extra.actorSeed));
+      local.lootTier = en.lootTier;
+      en = local;
+    }
     if (extra) {
       if (extra.encounterId) en.encounterId = extra.encounterId;
       if (extra.wave) en.encounterWave = extra.wave;
@@ -233,10 +303,15 @@
       guardsCleared: false,
       done: false,
     };
+    const regionalPattern = encounterPatternFor(regionId, seed);
     const carKinds = ['raider', 'goblin', 'skeleton'];
     for (let i = 0; i < 3; i++) {
       const k = carKinds[i % carKinds.length];
-      const en = spawnEncounterEnemy(world, combat, k, carSpot.x, carSpot.y, rng, i === 0 ? 'elite' : null, { encounterId: carEnc.id });
+      const en = spawnEncounterEnemy(world, combat, k, carSpot.x, carSpot.y, rng, i === 0 ? 'elite' : null, {
+        encounterId: carEnc.id,
+        regionalKind: regionalPattern && regionalPattern.guardKinds[i],
+        actorSeed: (seed || 1) ^ (0xca710000 + i),
+      });
       if (en) carEnc.guards.push(en);
     }
     if (lootSys && lootSys.containers) {
@@ -313,7 +388,9 @@
       Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(bntAngle) * bntDist)),
       80, 280, rng
     );
-    const bDef = BOUNTY_NAMES[Math.floor(rng() * BOUNTY_NAMES.length)];
+    // Keep the original reward roll in sequence even when the persona rotates.
+    const bountyRoll = BOUNTY_NAMES[Math.floor(rng() * BOUNTY_NAMES.length)];
+    const bDef = regionalPattern ? bountyPersonaFor(regionalPattern) : bountyRoll;
     const bntEnc = {
       id: 'enc_bounty',
       kind: 'bounty',
@@ -323,10 +400,12 @@
       tier: Math.max(2, (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(bntSpot.x, bntSpot.y, world).tier : 3),
       enemy: null,
       done: false,
-      relic: bDef.relic || null, // realm loot clue carried by the real bounty name
+      relic: bountyRoll.relic || null,
     };
-    const bEnemy = spawnEncounterEnemy(world, combat, bDef.kind, bntSpot.x, bntSpot.y, rng, 'champion', {
+    const bEnemy = spawnEncounterEnemy(world, combat, bountyRoll.kind, bntSpot.x, bntSpot.y, rng, 'champion', {
       encounterId: bntEnc.id,
+      regionalKind: bDef.kind,
+      actorSeed: (seed || 1) ^ 0xb0170000,
       bountyName: bDef.name,
       hpMul: 1.25,
     });
@@ -632,8 +711,8 @@
             RS.Render.spawnFloat('BOUNTY SLAIN: ' + enc.name.toUpperCase(), enemy.x, enemy.y - 56, '#ffd166', 17);
           }
           if (lootSys && lootSys._spawnDrop) {
-            // Part of the fixed 220gp coin reward is replaced by a thematic
-            // existing-catalog relic hinted by the bounty's real name.
+            // Part of the fixed 220gp coin reward is replaced by the seeded
+            // bounty relic.
             // The original soul gem is unchanged, and the pile's catalog
             // value never exceeds the original total (220 + gem) + 40gp.
             const items = [{ id: 'soul_gem', count: 1 }];
