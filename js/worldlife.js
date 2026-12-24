@@ -906,6 +906,7 @@
           y: pts[0].y,
           radius: 90,
           timer: 0,
+          bornAt: state.elapsed,
           duration: 120,
           chest: null,
           color: '#9ee8ff',
@@ -930,6 +931,7 @@
           y: pts[0].y,
           radius: 90,
           timer: 0,
+          bornAt: state.elapsed,
           duration: 120,
           chest: null,
           color: '#ffce83',
@@ -954,6 +956,7 @@
           y: pts[0].y,
           radius: 90,
           timer: 0,
+          bornAt: state.elapsed,
           duration: 120,
           chest: null,
           color: '#5fd6e8',
@@ -974,6 +977,7 @@
         y: pts[0].y,
         radius: 90,
         timer: 0,
+        bornAt: state.elapsed,
         duration: 120,
         chest: null,
         color: '#8ef0a8',
@@ -1058,6 +1062,23 @@
     hideBanner();
     updateHudBadge();
     updateShrinePrompt();
+  }
+
+  // The veil lantern trail has a hard deadline that runs on the shared
+  // raid/world simulation clock (state.elapsed, advanced exactly once per
+  // real update in every realm and underground) instead of a timer that
+  // pauses while the player is off-region or indoors. Events built before
+  // this anchor existed are re-anchored from their accumulated timer once,
+  // preserving their remaining time exactly.
+  function lanternTrailElapsed(ev) {
+    if (ev.bornAt == null) ev.bornAt = state.elapsed - (ev.timer || 0);
+    return state.elapsed - ev.bornAt;
+  }
+  function expireLanternTrail(ev) {
+    ev.timer = ev.duration;
+    showBanner('THE LANTERNS FADE', 'The veil closes; the procession is gone… for now.', '#c8a8ff', 3.6);
+    state.activeEvent = null;
+    state.nextEventAt = state.elapsed + 135;
   }
 
   // ------------------------------------------------------- environment math
@@ -1287,7 +1308,11 @@
         triggerWorldEvent();
       } else if (state.activeEvent) {
         const ev = state.activeEvent;
-        ev.timer += dt;
+        // Lanterns derive their countdown from the shared raid/world clock;
+        // state.elapsed already includes this frame's dt, so the dt is never
+        // counted twice. Every other event keeps its plain dt timer.
+        if (ev.type === 'veil_lanterns') ev.timer = lanternTrailElapsed(ev);
+        else ev.timer += dt;
         if (ev.type === 'world_boss') {
           if (!ev.boss || !ev.boss.alive) {
             showBanner('WORLD BOSS VANQUISHED!', ev.title + ' has fallen — claim its spoils!', '#8ef0a8', 5.0);
@@ -1508,6 +1533,15 @@
           }
         }
       }
+    }
+
+    // The lantern hard deadline keeps burning off the overworld too: a stale,
+    // uncompleted trail expires on the shared clock even while the player is
+    // underground. Expiry only — stage and reward progression never happen
+    // off the overworld, and other event types keep their indoor-paused dt.
+    if (state.activeEvent && state.activeEvent.type === 'veil_lanterns' &&
+        lanternTrailElapsed(state.activeEvent) >= state.activeEvent.duration) {
+      expireLanternTrail(state.activeEvent);
     }
 
     updateHudBadge();
@@ -2091,6 +2125,17 @@
     if(old)Object.assign(state,old);
     else {state.shrines=[];state.rareSpawns=[];state.activeEvent=null;
       if(!ctx.world.continentProfile){buildShrines(ctx.world);buildRareSpawns(ctx.world,ctx.combat,ctx.lootSys);}
+    }
+    // A cached lantern trail is re-bound to the shared raid clock on re-entry:
+    // a short round trip keeps its identity and stage but shows the true
+    // remaining time, and a stale uncompleted trail expires before any marker
+    // is exposed or accepted again. Published chests/rewards are untouched.
+    if (state.activeEvent && state.activeEvent.type === 'veil_lanterns') {
+      if (lanternTrailElapsed(state.activeEvent) >= state.activeEvent.duration) {
+        expireLanternTrail(state.activeEvent);
+      } else {
+        state.activeEvent.timer = lanternTrailElapsed(state.activeEvent);
+      }
     }
     // Time, weather schedule and event count are raid-global, not reset.
     state.biomeId=biomeAtPlayer(state.world,state.player);
