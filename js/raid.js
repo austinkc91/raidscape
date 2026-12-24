@@ -250,6 +250,11 @@
     this.sessionDiscoveries = [];
     this.pinnedObjectiveId = null;
     this._encRng = U.mulberry32(0x10f9a5);
+
+    // 32: Sovereign Oath — opt-in optional challenge core for the keyed
+    // Sovereign Vault raid. Lazily armed by startSovereignOath; the oath is a
+    // pure participation ledger and never mints coins, XP, loot or titles.
+    this._oath = null;
   }
 
   // Spawn 3 dynamic overworld encounters (guarded caravan, cursed shrine,
@@ -658,6 +663,9 @@
 
   Raid.prototype.onEnemyDeath = function (enemy, world, combat, lootSys, player) {
     if (!enemy) return;
+    // 32: Sovereign Oath participation credit (first-floor guard roster and
+    // the true final boss). Pure ledger: no rewards are paid out here.
+    this._oathOnEnemyDeath(enemy);
     for (let i = 0; i < this.objectives.length; i++) {
       const obj = this.objectives[i];
       if (obj.done || obj.kind !== 'camp' || !obj.campRef) continue;
@@ -892,6 +900,18 @@
     this.elapsed += dt;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
 
+    // 32: Sovereign Oath — resting at a campfire mid-challenge voids it for
+    // good. player.atCampfire is the real rest state (the indoor flag only
+    // marks being underground), so this also fires on the overworld.
+    if (this._oath && this._oath.started && !this._oath.broken &&
+        player && player.atCampfire) {
+      this._oath.broken = true;
+      this._oath.brokenReason = 'camp_rest';
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint("SOVEREIGN OATH BROKEN — resting at the campfire voids the Sovereign's challenge.", 5);
+      }
+    }
+
     if (this._px !== null) {
       this.distance += Math.hypot(player.x - this._px, player.y - this._py);
     }
@@ -975,6 +995,167 @@
     if (this.state !== 'active') return;
     this.state = reason === 'killed' ? 'killed' : 'mia';
     this.outcome = this.state;
+  };
+
+  // ------------------------------------------------- 32: Sovereign Oath core
+  // Opt-in optional challenge for the native keyed Sovereign Vault raid
+  // (abyssal_seal_key). The oath is armed only by an explicit opt-in modifier
+  // (id 'sovereign_oath' or a sovereignOath flag); a plain 'standard' raid
+  // modifier never opts in. Rules enforced here:
+  //   * the roster is the FIRST floor's authored hall + gallery foes, held as
+  //     exact enemy object references (never proximity or loose kind matches);
+  //   * only genuine personal/follower kills count — Enemy.die marks an
+  //     NPC-only kill via _unassistedNpcKill (zero positive player-side
+  //     damage), which never earns oath credit;
+  //   * the true final boss (abyssal_sovereign, bottom-floor sanctum) must
+  //     fall to the player side too, and the result stays PENDING until the
+  //     raid actually extracts;
+  //   * camp rest, abandoning the first floor, skipping any guard, an
+  //     NPC-only kill, death (killed) or timeout (mia) fail the challenge;
+  //   * success yields exactly one eligible prestige VIEW — no coin, XP,
+  //     loot, inventory or title mutation happens in this module.
+  Raid.prototype._oathOptIn = function () {
+    const m = this.modifier;
+    return !!(m && (m.id === 'sovereign_oath' || m.sovereignOath === true));
+  };
+
+  Raid.prototype._oathVaultDef = function (session) {
+    const w = (session && (session.world || session)) || null;
+    const def = (session && session.def) || (w && w.def) || null;
+    if (!def || def.raidKey !== 'abyssal_seal_key' || def.id !== 'sovereign_vault_raid') return null;
+    return { world: w, def: def };
+  };
+
+  // Arm the oath on the first floor of the keyed vault. Returns true only for
+  // a genuine opt-in raid whose authored hall/gallery roster actually exists.
+  // Once broken (rest / early leave) it can never be re-armed for this raid.
+  Raid.prototype.startSovereignOath = function (session, combat) {
+    if (!this._oathOptIn()) return false;
+    const o = this._oath || (this._oath = {
+      started: false, broken: false, brokenReason: null,
+      roster: [], guardSlain: [], guardHintShown: false,
+      boss: null, bossSlain: false, floorWorld: null,
+    });
+    if (o.broken || o.started) return o.started;
+    const v = this._oathVaultDef(session);
+    if (!v || !v.world || v.world.floorIndex !== 1) return false;
+    const src = (session && session.camps) || (v.world.camps) ||
+      (combat && combat.camps) || [];
+    const roster = [];
+    for (let i = 0; i < src.length; i++) {
+      const camp = src[i];
+      if (!camp || !camp.id || !/_hall$|_gallery$/.test(camp.id) || !camp.members) continue;
+      for (let j = 0; j < camp.members.length; j++) {
+        const m = camp.members[j];
+        if (m && roster.indexOf(m) < 0) roster.push(m);
+      }
+    }
+    if (!roster.length) return false;
+    o.started = true;
+    o.roster = roster;
+    o.floorWorld = v.world;
+    if (RS.UI && RS.UI.showHint) {
+      RS.UI.showHint('SOVEREIGN OATH — the keyed vault takes its toll personally: clear every hall & gallery foe, slay the Abyssal Sovereign below, and extract alive.', 5.5);
+    }
+    return true;
+  };
+
+  // Record the true final boss of the bottom floor (abyssal_sovereign). Pure
+  // reference tracking — the boss only earns credit through a genuine
+  // player-side death in onEnemyDeath, and only extraction finalizes it.
+  Raid.prototype.advanceSovereignOath = function (session, combat) {
+    const o = this._oath;
+    if (!o || !o.started || o.broken || !this._oathOptIn()) return false;
+    const v = this._oathVaultDef(session);
+    if (!v || !v.def.boss) return false;
+    if (v.world && v.world.floorIndex === 1) return false; // start handles floor 1
+    const src = (session && session.enemies) || (v.world && v.world.enemies) ||
+      (combat && combat.enemies) || [];
+    let boss = null;
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] && src[i].kind === v.def.boss) { boss = src[i]; break; }
+    }
+    if (!boss) return false;
+    o.boss = boss;
+    return true;
+  };
+
+  // Leaving the first floor's level abandons the challenge permanently; the
+  // bottom floor may still be left (e.g. heading for the Hidden Exit) without
+  // voiding an otherwise-earned oath.
+  Raid.prototype.leaveSovereignOath = function (session) {
+    const o = this._oath;
+    if (!o || !o.started || o.broken) return false;
+    const w = (session && (session.world || session)) || null;
+    if (w && w.floorIndex === 1) {
+      o.broken = true;
+      o.brokenReason = 'abandoned_first_floor';
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint('SOVEREIGN OATH BROKEN — leaving the hall & gallery level voids the Sovereign\'s challenge.', 5.5);
+      }
+      return true;
+    }
+    return false;
+  };
+
+  // Oath credit hook (called from onEnemyDeath). Only exact roster/boss
+  // references that genuinely died on the player side while the raid is
+  // active count; repeats and NPC-only kills are ignored.
+  Raid.prototype._oathOnEnemyDeath = function (enemy) {
+    const o = this._oath;
+    if (!o || !o.started || o.broken) return;
+    if (this.state !== 'active' || !enemy || enemy.alive !== false) return;
+    if (enemy._unassistedNpcKill || enemy._playerSideDamage !== true) return;
+    if (o.roster.indexOf(enemy) >= 0) {
+      if (o.guardSlain.indexOf(enemy) >= 0) return;
+      o.guardSlain.push(enemy);
+      if (!o.guardHintShown && o.guardSlain.length === o.roster.length) {
+        o.guardHintShown = true;
+        if (RS.UI && RS.UI.showHint) {
+          RS.UI.showHint('SOVEREIGN OATH — the hall and gallery stand cleared. Break the Abyssal Sovereign below, then extract alive.', 5);
+        }
+      }
+      return;
+    }
+    if (o.boss && enemy === o.boss && !o.bossSlain) {
+      o.bossSlain = true;
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint('SOVEREIGN OATH — the Abyssal Sovereign has fallen! The prestige is only yours once you extract safely.', 5);
+      }
+      if (RS.Render && RS.Render.spawnFloat) {
+        RS.Render.spawnFloat('SOVEREIGN OATH: BOSS DOWN — EXTRACT!', enemy.x, (enemy.y || 0) - 60, '#6dffb3', 16);
+      }
+    }
+  };
+
+  // The single prestige view. 'inactive' (never opted in / not armed),
+  // 'active' (challenge underway), 'pending' (boss down, awaiting a safe
+  // extraction), 'complete' + eligible (real extraction with every guard and
+  // the boss genuinely player-credited) or 'failed' (rest, early leave,
+  // skipped/NPC-only kills, KIA or MIA). Read-only: grants nothing itself.
+  Raid.prototype.getSovereignOathResult = function () {
+    const o = this._oath;
+    if (!o || !o.started || !this._oathOptIn()) {
+      return { status: 'inactive', eligible: false, reason: 'not_opted_in' };
+    }
+    if (o.broken) return { status: 'failed', eligible: false, reason: o.brokenReason };
+    if (this.state === 'extracted') {
+      const guardsCleared = o.roster.length > 0 && o.guardSlain.length >= o.roster.length;
+      if (guardsCleared && o.bossSlain) {
+        return {
+          status: 'complete', eligible: true, reason: 'sovereign_oath',
+          guards: o.guardSlain.length, roster: o.roster.length,
+        };
+      }
+      return { status: 'failed', eligible: false, reason: 'challenge_incomplete' };
+    }
+    if (this.state === 'killed') return { status: 'failed', eligible: false, reason: 'kia' };
+    if (this.state === 'mia') return { status: 'failed', eligible: false, reason: 'mia' };
+    if (o.bossSlain) return { status: 'pending', eligible: false, reason: 'awaiting_safe_extraction' };
+    return {
+      status: 'active', eligible: false, reason: 'challenge_underway',
+      guards: o.guardSlain.length, roster: o.roster.length,
+    };
   };
 
   Raid.prototype.distanceMeters = function () {
