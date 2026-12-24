@@ -9,10 +9,12 @@
   }
 
   // Gameplay zoom range (owner Dec23 #296 follow-up, then #31 further
-  // zoom-out): the old farthest zoom-out (0.7) stays the DEFAULT and CLOSEST
-  // allowed distance; the rig can now zoom further out to 0.35 (BASE_DIST 410
-  // / 0.35 ~= 1171 world units, +43% linear span vs the prior 0.5 bound, 2x
-  // the old 585.7 max) while the hero stays readable.
+  // zoom-out, then #361 owner selection): the widest zoom-out (0.35) is the
+  // fresh raid DEFAULT and furthest pull-out (BASE_DIST 410 / 0.35 ~= 1171
+  // world units, +43% linear span vs the prior 0.5 bound, 2x the old 585.7
+  // max) while the hero stays readable; 0.7 remains the CLOSEST allowed
+  // distance. A fresh camera also resets to .35; dungeon/region snaps keep
+  // the player's chosen zoom (never force .35 mid-raid).
   const ZOOM_MIN = 0.35;
   const ZOOM_MAX = 0.7;
 
@@ -35,8 +37,9 @@
     this.trauma = 0;
     this.zoom = 1;
     // User zoom for the 3D camera rig. Default 1 = title/legacy framing;
-    // the raid camera passes { defaultZoom: 0.7 } so gameplay opens at the
-    // old farthest view and can only zoom further out, never in past it.
+    // the fresh raid camera passes { defaultZoom: 0.35 } so a new raid opens
+    // at the widest view and can only zoom in toward the closest 0.7. Title
+    // camera (no opts) stays at 1.
     this.userZoom = (opts && typeof opts.defaultZoom === 'number'
       && isFinite(opts.defaultZoom) && opts.defaultZoom > 0) ? opts.defaultZoom : 1;
     // FIXED north-up view (owner Dec23: supersedes the turn-follow rig).
@@ -166,8 +169,8 @@
   };
 
   // Multiply the user zoom (mouse wheel / pinch). Clamped to [ZOOM_MIN,
-  // ZOOM_MAX]: 0.7 is the closest (old farthest framing is now the default),
-  // 0.35 the furthest usable pull-out. Bad factors are ignored.
+  // ZOOM_MAX]: 0.7 is the closest, 0.35 the furthest pull-out and the fresh
+  // raid default. Bad factors are ignored.
   Camera.prototype.zoomBy = function (factor) {
     if (!(factor > 0)) return this.userZoom || 1;
     this.userZoom = U.clamp((this.userZoom || 1) * factor, ZOOM_MIN, ZOOM_MAX);
