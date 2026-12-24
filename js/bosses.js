@@ -98,7 +98,7 @@
       patterns: [
         { kind: 'lines', name: 'VOID RAYS', windup: 1.20, count: 6, p3Count: 8, length: 400, halfWidth: 25, dmg: 34, color: '#cc88ff', cd: 6.5 },
         { kind: 'donut', name: 'ABYSSAL COLLAPSE', windup: 1.30, innerR: 125, outerR: 340, safeInner: true, dmg: 38, color: '#a864ff', cd: 7.2 },
-        { kind: 'donut', minPhase: 3, name: 'MIRROR COLLAPSE — STEP OUTSIDE', windup: 1.60, innerR: 130, outerR: 300, safeInner: false, dmg: 34, color: '#9adcff', cd: 8.5 },
+        { kind: 'donut', minPhase: 3, name: 'MIRROR COLLAPSE — STEP OUTSIDE', windup: 1.60, minWindup: 1.60, innerR: 130, outerR: 300, safeInner: false, dmg: 34, color: '#9adcff', cd: 8.5 },
         { kind: 'clusters', name: 'SOUL METEORS', windup: 1.25, count: 5, p3Count: 6, radius: 76, spread: 250, dmg: 32, color: '#df9eff', cd: 7.0 },
         { kind: 'cataclysm', minPhase: 2, name: 'VOID ANNIHILATION', wardName: 'SANCTUARY WARD', windup: 2.75, range: 560, safeCount: 2, safeR: 72, dmg: 64, color: '#a044ff', cd: 15.0 },
       ],
@@ -537,7 +537,9 @@
     const phase = e.bossPhase || 1;
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
     const windupMul = e._enraged ? 0.82 : 1.0;
-    const dur = Math.max(0.75, (pat.windup || 1.2) * windupMul);
+    // Patterns may pin an authored warning floor (minWindup) that enrage
+    // speed-up must never shave below (Mirror Collapse fairness guarantee).
+    const dur = Math.max(0.75, pat.minWindup || 0, (pat.windup || 1.2) * windupMul);
     const dmg = Math.round((pat.dmg || 26) * (e.dmgMul || 1));
     const col = pat.color || (e._bossKit && e._bossKit.color) || '#ff9a4c';
 
@@ -659,7 +661,9 @@
       if (d <= tg.r + 14) applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y, tg.owner);
     } else if (tg.kind === 'donut') {
       if (RS.Render) {
-        RS.Render.spawnShockwave(tg.x, tg.y, tg.outerR);
+        // Shockwave must not overstate the lethal footprint: inverted rings
+        // burst at the inner resolved radius, normal rings at the outer band.
+        RS.Render.spawnShockwave(tg.x, tg.y, tg.safeInner ? tg.outerR : tg.innerR + 12);
         RS.Render.spawnSparks(tg.x, tg.y, 26, tg.color);
       }
       if (RS.Audio && RS.Audio.blast) RS.Audio.blast();
@@ -1064,13 +1068,15 @@
           s3.pushRing(tg.x, h + 2.3, tg.y, tg.innerR, '#5effa8', 0.92 + 0.25 * pulse, -time * 0.5);
           s3.pushGlow(tg.x, h + 1.3, tg.y, tg.innerR * 0.92, '#38ff9c', 0.42 + 0.12 * pulse);
         } else {
-          // Inverted mirror ring: the INNER core is the lethal zone, so draw
-          // the danger there faithfully; the outer edge is the way OUT.
+          // Inverted mirror ring: the INNER core is the lethal zone. Draw the
+          // danger at the true resolved radius (innerR + 12 collision
+          // tolerance); the outer boundary stays a NEUTRAL escape cue, never
+          // a hazard colour, so it cannot read as the damage edge.
+          const lr = tg.innerR + 12;
           s3.pushRing(tg.x, h + 1.6, tg.y, tg.outerR, '#bfe9ff', 0.5 + 0.3 * frac, -time * 0.25);
-          s3.pushRing(tg.x, h + 1.8, tg.y, tg.outerR * 1.03, '#ffb02e', 0.95 + 0.5 * preFlash, 0);
-          s3.pushGlow(tg.x, h + 1.2, tg.y, tg.innerR * (0.55 + 0.45 * frac), '#ff4d87', 0.3 + 0.3 * frac);
-          s3.pushRing(tg.x, h + 2.0, tg.y, tg.innerR, '#ff4d6d', 0.9 + 0.3 * pulse, time * 0.5);
-          s3.pushThinRing(tg.x, h + 2.2, tg.y, Math.max(12, tg.innerR * (1.2 - 0.6 * frac)), '#ff8aa6', 0.85, -time * 0.6);
+          s3.pushGlow(tg.x, h + 1.2, tg.y, lr * (0.55 + 0.45 * frac), '#ff4d87', 0.3 + 0.3 * frac);
+          s3.pushRing(tg.x, h + 2.0, tg.y, lr, '#ff4d6d', 0.9 + 0.3 * pulse, time * 0.5);
+          s3.pushThinRing(tg.x, h + 2.2, tg.y, Math.max(12, lr * (1.2 - 0.6 * frac)), '#ff8aa6', 0.85, -time * 0.6);
         }
       } else if (tg.kind === 'cone') {
         // Sample glowing discs along the cone arc to make the wedge unmistakable in 3D
@@ -1179,9 +1185,11 @@
         if (g.x < -g.rx - 20 || g.x > W + g.rx + 20 || g.y < -g.ry - 20 || g.y > H + g.ry + 20) continue;
         ctx.save();
         if (tg.kind === 'donut' && !tg.safeInner) {
-          // Inverted mirror ring: danger is the INNER core only. Fill it so
-          // the drawn lethal footprint matches the resolved damage radius.
-          const gi = groundRadii(tg.x, tg.y, tg.innerR);
+          // Inverted mirror ring: danger is the INNER core only, drawn at the
+          // true resolved radius (innerR + 12). The outer boundary is a
+          // neutral escape cue, so skip the generic hazard rim for this ring.
+          const lr = tg.innerR + 12;
+          const gi = groundRadii(tg.x, tg.y, lr);
           if (gi) {
             ellipsePath(ctx, gi, Math.max(0.12, 0.55 + 0.45 * frac));
             ctx.globalAlpha = 0.26 + 0.18 * frac + 0.32 * flash;
@@ -1193,6 +1201,13 @@
             ctx.lineWidth = 3;
             ctx.stroke();
           }
+          ctx.beginPath();
+          ctx.ellipse(g.x, g.y, g.rx, g.ry, 0, 0, TAU);
+          ctx.globalAlpha = 0.55;
+          ctx.strokeStyle = '#bfe9ff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          continue;
         } else if (tg.kind === 'donut' && tg.safeInner) {
           // danger annulus, leaving the inner safe disc untouched
           const gi = groundRadii(tg.x, tg.y, tg.innerR);
@@ -1351,16 +1366,20 @@
           ctx.lineWidth = 2.6;
           ctx.stroke();
         } else {
-          // Inverted mirror ring: draw the lethal INNER core (matches the
-          // resolved damage radius) plus a thin outer exit boundary.
+          // Inverted mirror ring: draw the lethal INNER core at the true
+          // resolved radius (innerR + 12) plus a thin neutral outer exit cue.
+          const lr = tg.innerR + 12;
           ctx.beginPath();
-          ctx.arc(tg.x, tg.y, Math.max(10, tg.innerR * (0.6 + 0.4 * frac)), 0, TAU);
+          ctx.arc(tg.x, tg.y, Math.max(10, lr * (0.6 + 0.4 * frac)), 0, TAU);
           ctx.fillStyle = flash2d > 0 ? '#fff1c2' : '#c2379c';
           ctx.globalAlpha = 0.24 + 0.2 * frac + 0.3 * flash2d;
           ctx.fill();
           ctx.beginPath();
-          ctx.arc(tg.x, tg.y, tg.innerR, 0, TAU);
-          rimStroke();
+          ctx.arc(tg.x, tg.y, lr, 0, TAU);
+          // Danger rim in the same red as the 3D/overlay hooks (not the
+          // generic hazard orange, which reads as an outer-zone cue).
+          ctx.globalAlpha = 0.7; ctx.strokeStyle = 'rgba(18, 6, 4, 0.95)'; ctx.lineWidth = 7; ctx.stroke();
+          ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 3.2 + 1.6 * flash2d; ctx.stroke();
           ctx.beginPath();
           ctx.arc(tg.x, tg.y, tg.outerR, 0, TAU);
           ctx.globalAlpha = 0.75;
