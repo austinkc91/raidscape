@@ -16392,13 +16392,11 @@
     // Look at the ground height under the camera target so the target stays
     // centred on screen when crossing hills or sunken bog (3D terrain follow).
     const groundY = (this.world && !this.world.isDungeon && this._hgrid) ? this.meshHeightRaw(cx, cy) : 0;
-    // Stage-2 third-person rig: the camera sits behind the actor along the
-    // applied yaw and looks over its shoulder. yaw uses the atan2 convention
-    // (0 = +x/east, +PI/2 = +y/south); -PI/2 is the legacy north-up framing,
-    // so the pre-stage-2 fixed rig below is the exact yaw = -PI/2 instance
-    // and nothing moves until main.js has initialised the heading and the
-    // first synced frame flips facingActive.
-    const yaw = (cam.facingActive && this._renderMode !== 'title' && isFinite(cam.yaw)) ? cam.yaw : -Math.PI / 2;
+    // FIXED north-up rig (owner Dec23: restores the original view; supersedes
+    // the turn-follow heading). The camera orientation is permanently the
+    // legacy yaw = -PI/2 instance regardless of actor movement/aim, while the
+    // positional follow, terrain look-at, occlusion and shake still apply.
+    const yaw = -Math.PI / 2;
     const fx = Math.cos(yaw), fz = Math.sin(yaw); // ground-plane forward (screen-up)
     const back = dist * Math.cos(PITCH);
     const la = LOOK_AHEAD / uz;
@@ -16411,11 +16409,10 @@
     cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert();
     this._vp.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse);
     this._camValid = true;
-    // This rendered 3D camera now genuinely uses the applied orientation: from
-    // this frame on the facing lifecycle and the orientation-aware input
-    // transforms are live (stage-1 gate). Never flipped in the 2D fallback,
-    // where syncCamera is never called and the mapping stays inert, and never
-    // for the title attract camera, which must keep the legacy fixed heading.
+    // The 3D rig is fixed north-up, so from this frame on the orientation-aware
+    // input transforms are live but IDENTITY (screen axes == world axes, the
+    // original fixed-view movement). Never flipped in the 2D fallback, where
+    // syncCamera is never called and the mapping stays inert.
     if (this._renderMode !== 'title') cam.facingActive = true;
     this._pixelScale = (this._h / 2) / (dist * Math.tan(FOV * Math.PI / 360));
 
