@@ -603,6 +603,7 @@
   let projectiles = []; // follower projectiles
   let pulses = []; // AoE visual rings
   let lastCtx = null;
+  let scentCd = 0; // Timber Wolf scent-watch cue cooldown (seconds)
   let hudEl = null;
   let hudWired = false;
   let homeFilter = 'all';
@@ -655,6 +656,7 @@
     projectiles = [];
     pulses = [];
     active = null;
+    scentCd = 0; // fresh raid: no stale scent cue state carries over
     wireHud();
 
     const st = getStore();
@@ -676,6 +678,7 @@
     active = {
       id: def.id,
       def: def,
+      raidWorld: w,
       stats: s,
       level: s.level,
       x: pos.x,
@@ -708,7 +711,9 @@
   }
 
   function onWorldSwap(world, player) {
+    scentCd = 0; // world swap clears scent cue state (no leak across regions)
     if (!active || !active.alive || !player) return;
+    active.raidWorld = world; // scent watch follows the new native world
     const pos = findSpawnNear(world, player.x, player.y, active.r);
     active.x = pos.x;
     active.y = pos.y;
@@ -736,6 +741,7 @@
     projectiles = [];
     pulses = [];
     lastCtx = null;
+    scentCd = 0; // raid end clears scent cue state
     hide3D();
     updateHud();
   }
@@ -924,6 +930,59 @@
       }
     }
     return best;
+  }
+
+  // ------------------------------------------------- Timber Wolf scent watch
+  // Purely informational exploration cue: an active living Timber Wolf in
+  // follow/guard stance sniffs out a genuine live hostile that real cover
+  // hides from the player. Never retargets, aggroes, attacks or rewards;
+  // only an approximate cardinal direction is revealed (no name, no coords).
+  const WOLF_SCENT_RANGE = 320;         // world units from the player
+  const WOLF_SCENT_COOLDOWN = 10;       // seconds between cues while threat remains
+  const WOLF_SCENT_WOLF_RANGE = 320;    // wolf must be reasonably near the player
+
+  function cardinalDir(dx, dy) {
+    const ns = dy > 0 ? 'SOUTH' : dy < 0 ? 'NORTH' : '';
+    const ew = dx > 0 ? 'EAST' : dx < 0 ? 'WEST' : '';
+    if (ns && ew) {
+      const ratio = Math.abs(dy) / Math.abs(dx);
+      if (ratio >= 2) return ns;
+      if (ratio <= 0.5) return ew;
+      return ns + '-' + ew;
+    }
+    return ns || ew || 'NEARBY';
+  }
+
+  function scentWatch(dt, world, player, combat) {
+    if (scentCd > 0) scentCd = Math.max(0, scentCd - dt);
+    if (!active || active.id !== 'wolf' || !active.alive) return;
+    if (active.stance !== 'follow' && active.stance !== 'guard') return;
+    if (!player || !player.alive) return;
+    // Matching active native world and combat: the raid world, this frame's
+    // world and the live combat world must all be the same instance, so a
+    // swapped world or foreign combat can never reveal a hostile.
+    if (!world || world !== active.raidWorld) { scentCd = 0; return; }
+    if (!combat || combat.world !== world) { scentCd = 0; return; }
+    if (!combat.enemies || !combat.enemies.length) return;
+    const dWolf = Math.hypot(active.x - player.x, active.y - player.y);
+    if (dWolf > WOLF_SCENT_WOLF_RANGE) return;
+    if (scentCd > 0) return;
+    const cu = RS.CombatUtil;
+    if (!cu || typeof cu.losClear !== 'function') return;
+    for (let i = 0; i < combat.enemies.length; i++) {
+      const en = combat.enemies[i];
+      if (!en || !en.alive || en.hp <= 0 || en.removed) continue;
+      if (en.isRivalRaider && en.attitude !== 'hostile') continue;
+      const dP = Math.hypot(en.x - player.x, en.y - player.y);
+      if (dP > WOLF_SCENT_RANGE) continue;
+      // Visible foes need no scent warning.
+      if (cu.losClear(world, player.x, player.y, en.x, en.y)) continue;
+      const msg = 'WOLF SCENT — ' + cardinalDir(en.x - player.x, en.y - player.y);
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint(msg, 4);
+      else if (RS.UI && RS.UI.toast) RS.UI.toast(msg);
+      scentCd = WOLF_SCENT_COOLDOWN;
+      return;
+    }
   }
 
   function fireFollowerProjectile(tx, ty, dmg, speed, color, pierce, chill) {
@@ -1223,6 +1282,8 @@
     if (active.attackCd > 0) active.attackCd = Math.max(0, active.attackCd - dt);
     if (active.abilityCd > 0) active.abilityCd = Math.max(0, active.abilityCd - dt);
     if (active.assistT > 0) active.assistT = Math.max(0, active.assistT - dt);
+
+    scentWatch(dt, world, player, combat);
 
     // Gentle out-of-combat HP regeneration (and faster near campfires)
     active.regenT += dt;
