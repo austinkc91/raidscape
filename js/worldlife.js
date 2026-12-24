@@ -305,6 +305,52 @@
     return pts;
   }
 
+  // Tide Lanterns: three sequential, deterministic lantern steps strung along
+  // the dry coastal ground around Smuggler's Lantern (tide-landmark). The same
+  // raid seed always replays the same trail; every step is pairwise-separated
+  // clear land — never water, rock or another lantern's post — and the whole
+  // trail stays within the landmark's vicinity.
+  function tideLanternPoints(world, anchor, rng) {
+    const ax = anchor && Number.isFinite(anchor.x) ? anchor.x : world.w / 2;
+    const ay = anchor && Number.isFinite(anchor.y) ? anchor.y : world.h / 2;
+    const pts = [];
+    function open(x, y) {
+      x = U.clamp(x, 340, world.w - 340);
+      y = U.clamp(y, 340, world.h - 340);
+      if (Math.hypot(x - ax, y - ay) > 1300) return null;
+      if (world.isBlocked && world.isBlocked(x, y, 34)) return null;
+      if (world.campfireAt && world.campfireAt(x, y, 150)) return null;
+      for (let i = 0; i < pts.length; i++) {
+        if (Math.hypot(x - pts[i].x, y - pts[i].y) < 260) return null;
+      }
+      return { x: x, y: y };
+    }
+    for (let i = 0; i < 3; i++) {
+      const ox = i === 0 ? ax : pts[i - 1].x;
+      const oy = i === 0 ? ay : pts[i - 1].y;
+      let best = null;
+      for (let t = 0; t < 140 && !best; t++) {
+        const a = rng() * TAU;
+        const d = 260 + rng() * 660;
+        best = open(ox + Math.cos(a) * d, oy + Math.sin(a) * d);
+      }
+      if (!best) {
+        // Deterministic golden-angle spiral scan around the anchor: keeps the
+        // trail near the landmark even when the coast is mostly reef and water.
+        const GA = Math.PI * (3 - Math.sqrt(5));
+        for (let t = 1; t <= 560 && !best; t++) {
+          const a = t * GA;
+          const r = 240 + t * 1.9;
+          if (r > 1300) break;
+          best = open(ax + Math.cos(a) * r, ay + Math.sin(a) * r);
+        }
+      }
+      if (!best) best = { x: U.clamp(ax + 300, 340, world.w - 340), y: U.clamp(ay, 340, world.h - 340) };
+      pts.push(best);
+    }
+    return pts;
+  }
+
   function buildShrines(world) {
     state.shrines = [];
     if (!world || world.isDungeon) return;
@@ -716,6 +762,11 @@
     // Rare 4th choice, Verdant only: the Veilbound lantern procession (~1/4).
     const isVerdant = !!(state.world && state.world.region && state.world.region.id === 'verdant');
     if (isVerdant) types.push('veil_lanterns');
+    // Tide Lanterns: the same shared event type with a distinct Tide variant,
+    // but it may only kindle over the Tidemarch coast at dusk — the wrong
+    // region or the wrong phase never puts it in the draw.
+    const isTideDusk = !!(state.world && state.world.region && state.world.region.id === 'tide' && state.phase === 'dusk');
+    if (isTideDusk) types.push('veil_lanterns');
     const pick = types[Math.floor(state.rng() * types.length)] || 'meteor';
     state.lastEventType = pick;
     state.eventCount++;
@@ -803,6 +854,30 @@
     }
 
     if (pick === 'veil_lanterns') {
+      if (isTideDusk) {
+        // Tide Lanterns (Tidemarch, dusk): the coastal variant of the shared
+        // trail — three tide lanterns strung near Smuggler's Lantern, the same
+        // ordered progression and one genuine chest at the end.
+        const lm = (state.world.landmarks || []).find(function (l) { return l && l.id === 'tide-landmark'; });
+        const pts = tideLanternPoints(state.world, lm || p, state.rng);
+        state.activeEvent = {
+          type: 'veil_lanterns',
+          variant: 'tide',
+          title: 'Tide Lantern Trail',
+          points: pts,
+          stage: 0,
+          x: pts[0].x,
+          y: pts[0].y,
+          radius: 90,
+          timer: 0,
+          duration: 120,
+          chest: null,
+          color: '#5fd6e8',
+        };
+        if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+        showBanner('TIDE LANTERNS LIT!', 'Three tide lanterns kindle along the Tidemarch shore — follow them before the dusk fades!', '#5fd6e8', 6.0);
+        return;
+      }
       // Verdant Veil Lantern Trail: follow three sequential lantern lights;
       // the last one reveals a genuine loot chest (carried out by extraction).
       const pts = lanternTrailPoints(state.world, p, state.rng);
@@ -1189,14 +1264,19 @@
                 // Trail complete: the one genuine reward — a native event chest
                 // whose contents must still be carried out by extraction.
                 if (state.lootSys && state.lootSys.spawnEventChest) {
-                  ev.chest = state.lootSys.spawnEventChest(target.x, target.y, 'Verdant Lantern Cache', 3);
+                  ev.chest = state.lootSys.spawnEventChest(target.x, target.y,
+                    ev.variant === 'tide' ? 'Tide Lantern Cache' : 'Verdant Lantern Cache', 3);
                 }
                 if (RS.Render && ev.chest) {
                   RS.Render.spawnSparks(ev.chest.x, ev.chest.y - 16, 26, '#ffd966');
                   RS.Render.spawnShockwave(ev.chest.x, ev.chest.y, 110);
                 }
                 if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
-                showBanner('THE TRAIL ENDS HERE', 'A Verdant Lantern Cache gleams among the roots — claim it and extract!', '#8ef0a8', 5.2);
+                showBanner('THE TRAIL ENDS HERE',
+                  ev.variant === 'tide'
+                    ? 'A Tide Lantern Cache gleams on the dry shore — claim it and extract!'
+                    : 'A Verdant Lantern Cache gleams among the roots — claim it and extract!',
+                  ev.color, 5.2);
               }
             }
           } else if (ev.chest.state === 'empty') {
@@ -1480,6 +1560,8 @@
     // 3a. Veil lantern trail: sequential visible lights (current one blazes)
     const ev0 = state.activeEvent;
     if (ev0 && ev0.type === 'veil_lanterns' && ev0.points) {
+      const lc = ev0.variant === 'tide' ? '95, 214, 232' : '142, 240, 168';
+      const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : 'rgba(200, 255, 214, 0.9)';
       for (let i = 0; i < ev0.points.length; i++) {
         const lp = ev0.points[i];
         const lit = i < ev0.stage || !!ev0.chest;
@@ -1490,10 +1572,10 @@
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, isCurrent ? 16 + pulse * 6 : 9, 0, TAU);
         ctx.fillStyle = ev0.chest && i === ev0.points.length - 1 ? 'rgba(255, 217, 102, 0.9)'
-          : lit ? 'rgba(142, 240, 168, 0.55)' : 'rgba(142, 240, 168, ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
+          : lit ? 'rgba(' + lc + ', 0.55)' : 'rgba(' + lc + ', ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
         ctx.fill();
         if (isCurrent) {
-          ctx.strokeStyle = 'rgba(200, 255, 214, 0.9)';
+          ctx.strokeStyle = lcHot;
           ctx.lineWidth = 2.4;
           ctx.stroke();
           ctx.font = '700 12px Georgia, serif';
@@ -1624,7 +1706,7 @@
             const my = y0 + ev.points[i].y * s;
             c.beginPath();
             c.arc(mx, my, i === ev.stage ? (isFullMap ? 6 : 4) + pulse * 2 : 2.6, 0, TAU);
-            c.fillStyle = i === ev.stage ? ev.color : 'rgba(142, 240, 168, 0.5)';
+            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : 'rgba(142, 240, 168, 0.5)');
             c.fill();
           }
         }
