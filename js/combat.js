@@ -1516,8 +1516,8 @@
         flashColor: '#c9a4ff', flashIntensity: 2.6, flashDist: 1000, flashLife: 0.5, flashHeight: 68
       });
     }
-    RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
     if (!this._unassistedNpcKill) {
+      RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
       c.kills++;
       if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.kind, this);
     }

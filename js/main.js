@@ -342,8 +342,8 @@
       if (!enemy || !enemy._unassistedNpcKill) {
         raid.kills += 1;
         player.kills += 1;
+        if (RS.Juice && RS.Juice.onKill) RS.Juice.onKill(enemy, { player: player, camera: camera, world: world, raid: raid, lootSys: lootSys });
       }
-      if (RS.Juice && RS.Juice.onKill) RS.Juice.onKill(enemy, { player: player, camera: camera, world: world, raid: raid, lootSys: lootSys });
     };
     combat.onEnemyDeath = function (enemy) {
       // Loot always drops once; world/raid clearing stays. Personal contract,
