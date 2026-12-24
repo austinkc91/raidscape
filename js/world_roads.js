@@ -281,8 +281,10 @@
     {
       id: 'trail_haven_ashen_spire',
       name: 'Ashen Spire Path',
+      // Detours south/east of the solid Haven merchant-stall rects so the
+      // authored route stays continuously walkable at hero radius 15.
       points: [
-        [11900, 8000], [11580, 8320], [11260, 8510],
+        [11900, 8000], [11800, 8300], [11750, 8575], [11450, 8600], [11260, 8510],
       ],
     },
     {
@@ -302,8 +304,12 @@
     {
       id: 'trail_silverwater_grotto',
       name: 'Silverwater Grotto Trail',
+      // Leaves the trailhead west of the town's solid north/west walls, passes
+      // the wall-base gap south of them, then follows open ground to the grotto.
       points: [
-        [17900, 12300], [17150, 13450], [16450, 14450], [15600, 14800], [15960, 15250],
+        [17900, 12300], [17350, 12475], [17380, 12800], [17380, 13650], [17430, 13750],
+        [17130, 13750], [17120, 13950], [17130, 14120], [16650, 14150], [16450, 14450],
+        [16200, 14625], [15900, 14775], [15600, 14800], [15960, 15250],
       ],
     },
   ];
