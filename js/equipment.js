@@ -52,6 +52,25 @@
     manaRegenBonus: 12, prayerBonus: 20,
   };
 
+  // Cross-piece gem constellations: specific gem pairs socketed on TWO
+  // different currently worn pieces awaken one shared magical resonance.
+  // Derived only from the real native `sockets` arrays on the worn
+  // definitions — never display names, inventory stock or unidentified gear
+  // (unid defs carry no sockets). Each constellation is a single boolean per
+  // loadout: repeating a gem across more pieces never stacks it, and the
+  // bonus is capped by CAPS like every other aggregate stat.
+  const GEM_CONSTELLATIONS = [
+    {
+      id: 'constellation_emberglass',
+      name: 'Emberglass Constellation',
+      color: '#ff7a45',
+      gems: ['ruby', 'sapphire'],
+      bonusLabel: 'Cut Ruby + Cut Sapphire on two worn pieces — +2% critical chance, −3% mana cost',
+      desc: 'A Cut Ruby and a Cut Sapphire burning on two different worn pieces fuse emberglass across the gear.',
+      mods: { critChance: 0.02, manaCostReduction: 0.03 },
+    },
+  ];
+
   function emptyGear() {
     const g = {};
     for (let i = 0; i < SLOT_ORDER.length; i++) g[SLOT_ORDER[i]] = null;
@@ -286,6 +305,52 @@
         bonuses: bonuses, desc: set.desc || '',
       });
     }
+    // Gem constellations: one entry per constellation with at least one of
+    // its gems worn (active, or a partial one-of-two cue), stats added before
+    // the shared CAPS pass so existing caps apply after the bonus.
+    for (let ci = 0; ci < GEM_CONSTELLATIONS.length; ci++) {
+      const con = GEM_CONSTELLATIONS[ci];
+      const holders = [];
+      for (let g = 0; g < con.gems.length; g++) {
+        const slots = [];
+        for (let i = 0; i < SLOT_ORDER.length; i++) {
+          const def = pieces[SLOT_ORDER[i]];
+          if (def && Array.isArray(def.sockets) && def.sockets.indexOf(con.gems[g]) !== -1) {
+            slots.push(SLOT_ORDER[i]);
+          }
+        }
+        holders.push(slots);
+      }
+      // Active only when two DISTINCT worn pieces carry (different) required
+      // gems; one piece socketed with both gems alone is not a resonance.
+      let active = false;
+      for (let a = 0; a < holders.length && !active; a++) {
+        for (let b = a + 1; b < holders.length && !active; b++) {
+          for (let x = 0; x < holders[a].length && !active; x++) {
+            for (let y = 0; y < holders[b].length; y++) {
+              if (holders[a][x] !== holders[b][y]) active = true;
+            }
+          }
+        }
+      }
+      const involved = {};
+      let anyGem = false;
+      for (let a = 0; a < holders.length; a++) {
+        for (let x = 0; x < holders[a].length; x++) { involved[holders[a][x]] = true; anyGem = true; }
+      }
+      if (!anyGem) continue;
+      activeSets.push({
+        id: con.id, name: con.name, color: con.color,
+        pieces: Object.keys(involved).length, total: 1,
+        bonuses: [{ pieces: 2, label: con.bonusLabel, active: active, mods: active ? con.mods : {} }],
+        desc: con.desc,
+      });
+      if (active) {
+        for (const k in con.mods) {
+          if (typeof con.mods[k] === 'number' && STAT_MAP[k]) stats[k] += con.mods[k];
+        }
+      }
+    }
     if (RS.Enchanting && RS.Enchanting.applyGearEnchantStats) {
       gearValue += RS.Enchanting.applyGearEnchantStats(stats, pieces) || 0;
     }
@@ -439,9 +504,17 @@
     const touched = {};
     if (candidateDef && candidateDef.setId) touched[candidateDef.setId] = true;
     if (current && current.setId) touched[current.setId] = true;
+    const setActive = function (list, id) {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].id !== id) continue;
+        for (let b = 0; b < list[i].bonuses.length; b++) if (list[i].bonuses[b].active) return true;
+      }
+      return false;
+    };
     for (let i = 0; i < after.activeSets.length; i++) {
       const as = after.activeSets[i];
-      if (touched[as.id] || (before.pieceCounts[as.id] || 0) !== (after.pieceCounts[as.id] || 0)) {
+      if (touched[as.id] || (before.pieceCounts[as.id] || 0) !== (after.pieceCounts[as.id] || 0)
+        || setActive(after.activeSets, as.id) !== setActive(before.activeSets, as.id)) {
         const bs = before.activeSets.filter(function (x) { return x.id === as.id; })[0] || null;
         setNotes.push({
           id: as.id, name: as.name, color: as.color,
