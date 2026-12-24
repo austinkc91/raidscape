@@ -7,6 +7,16 @@
   const T = RS.TILE;
   const TILE = CFG.tile;
 
+  // Roadmap #22 — deliberate aimed shot risk window. A stationary ranger
+  // steadily charges the bow; the fully charged shot trades mobility for a
+  // much tighter angle and a steadier hand at identical damage/mana cost,
+  // then the window must re-charge from zero.
+  const MUZZLE_REACH = 44;
+  const BOW_SIDE = 4;
+  const AIM_READY_TIME = 0.9;   // seconds of stillness before the next shot is aimed
+  const AIM_SPREAD_MUL = 0.25;  // aimed shot holds 75% tighter native spread
+  const AIM_ACC_BONUS = 0.06;   // aimed shot reads the target more accurately
+
   function hexA(hex, a) {
     if (typeof hex !== 'string' || hex[0] !== '#') return 'rgba(200,160,255,' + a.toFixed(3) + ')';
     let h = hex.slice(1);
@@ -1652,6 +1662,9 @@
     this.kills = 0;
     this.alertCd = 0;
     this.lowManaCd = 0;
+    this.aimX = player.x;
+    this.aimY = player.y;
+    this.aimT = 0;              // roadmap #22 stationary aimed-shot charge
     this.fx = [];
     this.abilityCd = {};
     for (let i = 0; i < RS.ABILITIES.length; i++) this.abilityCd[RS.ABILITIES[i].id] = 0;
@@ -2110,6 +2123,7 @@
     this.target = null;
     this.hover = null;
     this.targetT = 0;
+    this.aimT = 0;
     for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
     this.fx.length = 0;
     for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
@@ -2139,6 +2153,7 @@
     this.target = null;
     this.hover = null;
     this.targetT = 0;
+    this.aimT = 0;
     for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].active = false;
     this.fx.length = 0;
     for (let i = 0; i < this.splatPool.length; i++) this.splatPool[i].active = false;
@@ -2677,6 +2692,7 @@
     b.kind = kind || '';
     b.spell = spell || '';
     b.accuracy = (typeof accuracy === 'number') ? accuracy : 1;
+    b.aimed = false;            // roadmap #22: recycled bolts never inherit aim
     b._lastHit = null;
     b._srcEnemy = null;
     return b;
@@ -2796,23 +2812,33 @@
     const gearAcc = def.kind === 'ranged' ? (gs.rangedAccuracy || 0) : (gs.magicAccuracy || 0);
     const accuracy = Math.min(0.98, (def.kind === 'ranged' ? (rstats.accuracy || 0.85)
       : Math.min(0.96, 0.86 + (1 - (mstats.spreadMul || 1)) * 0.24)) + gearAcc);
-    const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul;
+    // Roadmap #22: a fully charged stationary stance makes the next bow shot
+    // deliberate — 75% tighter angle, +0.06 effective accuracy, same damage,
+    // same mana cost. The window is spent on release and never repeats while
+    // the trigger stays held.
+    const aimedShot = def.kind === 'ranged' && this._aimReady();
+    const spread = ((def.spread || 0) + (p.moving ? (def.moveSpread || 0) : 0)) * accMul
+      * (aimedShot ? AIM_SPREAD_MUL : 1);
     const bolts = def.bolts || 1;
     const aim = p.angle;
     const perp = aim + Math.PI / 2;
-    const side = def.kind === 'ranged' ? 4 : 6;
-    const mx = p.x + Math.cos(aim) * 44 + Math.cos(perp) * side;
-    const my = p.y + Math.sin(aim) * 44 + Math.sin(perp) * side;
+    const side = def.kind === 'ranged' ? BOW_SIDE : 6;
+    const mx = p.x + Math.cos(aim) * MUZZLE_REACH + Math.cos(perp) * side;
+    const my = p.y + Math.sin(aim) * MUZZLE_REACH + Math.sin(perp) * side;
     for (let i = 0; i < bolts; i++) {
       const boltAngle = aim + (this.rng() - 0.5) * 2 * spread;
-      const bolt = this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, accuracy);
+      const bolt = this.spawnProjectile(0, mx, my, boltAngle, def.speed * (0.9 + this.rng() * 0.2), def.damage * dmgMul, def.boltR, def.range / def.speed, def.glow, (def.knock || 0) / bolts, def.pierce || 0, def.kind, def.spell, aimedShot ? Math.min(0.98, accuracy + AIM_ACC_BONUS) : accuracy);
       // Bolts spawn 44px ahead of the player, so an enemy standing closer than
       // that sits behind the spawn point and the forward flight never touches it.
-      if (bolt) this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my);
+      if (bolt) { bolt.aimed = aimedShot; this._hitEnemiesBeforeMuzzle(bolt, p.x, p.y, mx, my); }
     }
     p.mana = Math.max(0, p.mana - def.manaCost * p.manaCostMul());
     if (p.playAnim) p.playAnim('cast', 0.44);
     w.shotsFired += 1;
+    if (aimedShot) {
+      this.aimT = 0; // deliberate shot spent: the stance re-charges from stillness
+      RS.Render.spawnFloat('AIMED SHOT!', p.x, p.y - 40, '#a9e5a0', 12);
+    }
     const speedMul = 1 + Math.min(0.5, def.kind === 'ranged' ? (gs.rangedSpeedMul || 0) : (gs.magicSpeedMul || 0));
     w.cooldown = 1 / (def.fireRate * speedMul);
     w.kick = def.kick;
@@ -2981,12 +3007,64 @@
     if (this.onAttack) this.onAttack('melee');
   };
 
+  // Follow the unspread bow heading, not the HUD's last-hit target. Free
+  // aim needs a clear muzzle. With a foe in line, check cover only up to
+  // first contact so a wall behind that foe cannot spoil the shot.
+  Combat.prototype._clearBowAim = function (def) {
+    const p = this.player;
+    const dx = Math.cos(p.angle), dy = Math.sin(p.angle);
+    const mx = p.x + dx * MUZZLE_REACH - dy * BOW_SIDE;
+    const my = p.y + dy * MUZZLE_REACH + dx * BOW_SIDE;
+    const ex = mx + dx * def.range, ey = my + dy * def.range;
+    let first = Infinity, closeBlocked = false;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.alive || e.removed) continue;
+      const r = e.r + def.boltR;
+      if (segCircleDist2(p.x, p.y, mx, my, e.x, e.y) <= r * r) {
+        if (losClear(this.world, p.x, p.y, e.x, e.y)) return true;
+        closeBlocked = true;
+        continue;
+      }
+      if (segCircleDist2(mx, my, ex, ey, e.x, e.y) <= r * r) {
+        first = Math.min(first, segEntryT(mx, my, ex, ey, e.x, e.y, r));
+      }
+    }
+    return !closeBlocked && losClear(this.world, p.x, p.y, mx, my) &&
+      (first === Infinity || losClear(this.world, mx, my, mx + (ex - mx) * first, my + (ey - my) * first));
+  };
+
+  // Roadmap #22 — deliberate aimed shot risk window. Standing still with a
+  // bow charges a steady aim; any movement (or holding a non-ranged weapon)
+  // breaks the stance and resets it. Only a fully charged window fires an
+  // aimed shot, and spending it returns the ranger to zero. The charge is
+  // capped so a long pause cannot bank more than one deliberate shot.
+  Combat.prototype._updateAimWindow = function (dt, def) {
+    const p = this.player;
+    // The walk animation ignores slow movement and knockback.
+    const moved = p.x !== this.aimX || p.y !== this.aimY;
+    this.aimX = p.x;
+    this.aimY = p.y;
+    if (!def || def.kind !== 'ranged' || moved || p.moving || !this._clearBowAim(def)) {
+      this.aimT = 0;
+      return;
+    }
+    const cur = (typeof this.aimT === 'number' && isFinite(this.aimT) && this.aimT > 0) ? this.aimT : 0;
+    this.aimT = Math.min(AIM_READY_TIME, cur + Math.max(0, dt));
+  };
+
+  Combat.prototype._aimReady = function () {
+    const t = this.aimT;
+    return typeof t === 'number' && isFinite(t) && t >= AIM_READY_TIME - 1e-6;
+  };
+
   Combat.prototype.updatePlayerWeapon = function (dt, input) {
     const p = this.player;
     const w = p.weapon;
     const def = w.def;
     if (!p.alive) return;
     if (this.lowManaCd > 0) this.lowManaCd -= dt;
+    this._updateAimWindow(dt, def);
     const firing = input.wantFire();
     if (!firing) return;
     if (w.cooldown > 0) return;
@@ -3233,9 +3311,10 @@
     const hx = en.x;
     const hy = en.y;
     const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
-    const projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
+    let projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
       ? RS.Accuracy.playerHitChance(player, en, skillId)
       : b.accuracy;
+    if (b.aimed) projAcc = Math.min(0.98, projAcc + AIM_ACC_BONUS);
     if (this.rng() > projAcc) {
       this.spawnSplat(en, '0', 'miss');
       this.setTarget(en);
@@ -3348,9 +3427,10 @@
           const hx = nx - Math.cos(ang) * en.r * 0.5;
           const hy = ny - Math.sin(ang) * en.r * 0.5;
           const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
-          const projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
+          let projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
             ? RS.Accuracy.playerHitChance(player, en, skillId)
             : b.accuracy;
+          if (b.aimed) projAcc = Math.min(0.98, projAcc + AIM_ACC_BONUS);
           if (this.rng() > projAcc) {
             // Missed spell / arrow: blue OSRS 0 hitsplat over the target.
             this.spawnSplat(en, '0', 'miss');
