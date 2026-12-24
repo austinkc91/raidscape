@@ -234,15 +234,15 @@
       if (base.bonusHp) out.bonusHp = Math.round(base.bonusHp * (1 + lv * 0.12) + lv * 3);
       else if (slot && slot !== 'ammo') out.bonusHp = lv * 4;
       if (base.dr) out.dr = Math.min(0.45, Math.round((base.dr + lv * 0.015) * 1000) / 1000);
-      if (base.magicDmg) out.magicDmg = Math.round((base.magicDmg + lv * 0.02) * 1000) / 1000;
-      if (base.rangedDmg) out.rangedDmg = Math.round((base.rangedDmg + lv * 0.02) * 1000) / 1000;
-      if (base.meleeDmg) out.meleeDmg = Math.round((base.meleeDmg + lv * 0.02) * 1000) / 1000;
+      if (base.magicDamageMul) out.magicDamageMul = Math.round((base.magicDamageMul + lv * 0.02) * 1000) / 1000;
+      if (base.rangedDamageMul) out.rangedDamageMul = Math.round((base.rangedDamageMul + lv * 0.02) * 1000) / 1000;
+      if (base.meleeDamageMul) out.meleeDamageMul = Math.round((base.meleeDamageMul + lv * 0.02) * 1000) / 1000;
       if (base.critChance) out.critChance = Math.round((base.critChance + lv * 0.01) * 1000) / 1000;
       if (base.manaCostReduction) out.manaCostReduction = Math.round((base.manaCostReduction + lv * 0.01) * 1000) / 1000;
       if (base.manaBonus) out.manaBonus = Math.round(base.manaBonus * (1 + lv * 0.12) + lv * 2);
       if (base.prayerBonus) out.prayerBonus = Math.round(base.prayerBonus + lv * 2);
       if (base.carryBonus) out.carryBonus = Math.round((base.carryBonus + lv * 1.5) * 10) / 10;
-      if (base.speedBonus) out.speedBonus = Math.round((base.speedBonus + lv * 0.01) * 1000) / 1000;
+      if (base.moveSpeedMul) out.moveSpeedMul = Math.round((base.moveSpeedMul + lv * 0.01) * 1000) / 1000;
       if (base.lootLuck) out.lootLuck = Math.round((base.lootLuck + lv * 0.02) * 1000) / 1000;
     }
     return out;
