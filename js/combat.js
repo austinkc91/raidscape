@@ -33,6 +33,23 @@
     return px * px + py * py;
   }
 
+  // First parameter t in [0,1] where segment a->b enters the circle (c,r).
+  // Callers pre-check that the segment intersects the circle (segCircleDist2).
+  function segEntryT(ax, ay, bx, by, cx, cy, r) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    if (l2 <= 0) return 0;
+    const fx = ax - cx, fy = ay - cy;
+    const qc = fx * fx + fy * fy - r * r;
+    if (qc <= 0) return 0; // segment starts inside the circle
+    const qb = 2 * (fx * dx + fy * dy);
+    const disc = qb * qb - 4 * l2 * qc;
+    if (disc < 0) return 1;
+    let t = (-qb - Math.sqrt(disc)) / (2 * l2);
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    return t;
+  }
+
   function segAABB(ax, ay, bx, by, x0, y0, x1, y1) {
     const dx = bx - ax, dy = by - ay;
     let t0 = 0, t1 = 1;
@@ -3124,16 +3141,25 @@
     const enemies = this.enemies;
     const player = this.player;
     let best = null, bestD = Infinity;
+    const muzzleBlocked = worldSegBlocked(this.world, ax, ay, bx, by);
+    let targetBlocked = false;
     for (let e = 0; e < enemies.length; e++) {
       const en = enemies[e];
       if (!en.alive || en === b._lastHit) continue;
       const rr = en.r + b.r;
       if (segCircleDist2(ax, ay, bx, by, en.x, en.y) <= rr * rr) {
+        // Never resolve the close-muzzle hit through solid cover: the skipped
+        // player->muzzle segment needs clear line to this target, otherwise the
+        // shot fizzles into the cover instead of passing through it.
+        if (worldSegBlocked(this.world, ax, ay, en.x, en.y)) { targetBlocked = true; continue; }
         const d = (en.x - ax) * (en.x - ax) + (en.y - ay) * (en.y - ay);
         if (d < bestD) { bestD = d; best = en; }
       }
     }
-    if (!best) return;
+    if (!best) {
+      if (muzzleBlocked || targetBlocked) b.active = false; // no live bolt left beyond the wall
+      return;
+    }
     const en = best;
     const ang = Math.atan2(b.vy, b.vx);
     const hx = en.x;
@@ -3150,7 +3176,7 @@
       return;
     }
     this._applyDamage(en, b.damage, ang, skillId, hx, hy);
-    if (b.pierce > 0) {
+    if (b.pierce > 0 && !muzzleBlocked) {
       b.pierce -= 1;
       b._lastHit = en;
     } else {
@@ -3192,8 +3218,11 @@
         }
       }
 
-      // world hit (tiles + props) along the segment
-      if (worldSegBlocked(world, b.px, b.py, nx, ny)) {
+      // world hit (tiles + props) along the segment. Player bolts first get a
+      // chance to touch an enemy: cover behind that first physical contact can
+      // never nullify the hit, while cover ahead of it still blocks (resolved
+      // in the owner === 0 branch below on the same segment parameter).
+      if (b.owner !== 0 && worldSegBlocked(world, b.px, b.py, nx, ny)) {
         // find a reasonable impact point by stepping forward
         let ix = nx, iy = ny;
         for (let s = 1; s <= 6; s++) {
@@ -3213,28 +3242,55 @@
 
       if (b.owner === 0) {
         // player projectile vs enemies
-        let hitAny = false;
+        // Earliest physical contact wins: a nonpiercing bolt resolves against
+        // the enemy whose circle it enters first along this frame's segment,
+        // not whichever roster entry happens to sort first. The wall crossing
+        // is compared on the same parameter, so a wall behind the nearest
+        // enemy cannot nullify the hit while a wall ahead still blocks it.
+        const sdx = nx - b.px, sdy = ny - b.py;
+        const wallBlocked = worldSegBlocked(world, b.px, b.py, nx, ny);
+        let tWall = 1;
+        if (wallBlocked) {
+          let lo = 0, hi = 1;
+          for (let s = 1; s <= 16; s++) {
+            const t = s / 16;
+            if (worldSegBlocked(world, b.px, b.py, b.px + sdx * t, b.py + sdy * t)) { hi = t; lo = t - 1 / 16; break; }
+          }
+          for (let k = 0; k < 6; k++) {
+            const mid = (lo + hi) / 2;
+            if (worldSegBlocked(world, b.px, b.py, b.px + sdx * mid, b.py + sdy * mid)) hi = mid; else lo = mid;
+          }
+          tWall = hi;
+        }
+        let best = null, bestT = Infinity;
         for (let e = 0; e < enemies.length; e++) {
           const en = enemies[e];
           if (!en.alive || en === b._lastHit) continue;
           const rr = en.r + b.r;
-          if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) <= rr * rr) {
-            const ang = Math.atan2(b.vy, b.vx);
-            const hx = nx - Math.cos(ang) * en.r * 0.5;
-            const hy = ny - Math.sin(ang) * en.r * 0.5;
-            const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
-            const projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
-              ? RS.Accuracy.playerHitChance(player, en, skillId)
-              : b.accuracy;
-            if (this.rng() > projAcc) {
-              // Missed spell / arrow: blue OSRS 0 hitsplat over the target.
-              this.spawnSplat(en, '0', 'miss');
-              this.setTarget(en);
-              RS.Render.spawnSmoke(nx, ny, ang, 10);
-              if (isFireSpell(b.spell)) this.spawnFireImpact(nx, ny, 0.82, 0.3);
-              hitAny = true;
-              break;
-            }
+          if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) > rr * rr) continue;
+          const t = segEntryT(b.px, b.py, nx, ny, en.x, en.y, rr);
+          if (t > tWall + 1e-9) continue; // solid cover stands before this enemy
+          if (b.pierce > 0) { best = en; bestT = t; break; } // pierce keeps native roster-first punch-through
+          if (t < bestT) { bestT = t; best = en; }
+        }
+        let hitAny = false;
+        if (best) {
+          const en = best;
+          const ang = Math.atan2(b.vy, b.vx);
+          const hx = nx - Math.cos(ang) * en.r * 0.5;
+          const hy = ny - Math.sin(ang) * en.r * 0.5;
+          const skillId = b.kind === 'ranged' ? 'ranged' : 'magic';
+          const projAcc = (RS.Accuracy && RS.Accuracy.playerHitChance)
+            ? RS.Accuracy.playerHitChance(player, en, skillId)
+            : b.accuracy;
+          if (this.rng() > projAcc) {
+            // Missed spell / arrow: blue OSRS 0 hitsplat over the target.
+            this.spawnSplat(en, '0', 'miss');
+            this.setTarget(en);
+            RS.Render.spawnSmoke(nx, ny, ang, 10);
+            if (isFireSpell(b.spell)) this.spawnFireImpact(nx, ny, 0.82, 0.3);
+            hitAny = true;
+          } else {
             if (isFireSpell(b.spell)) this.spawnFireImpact(en.x, en.y - 26, 1.06, 0.36);
             else if (isLightningSpell(b.spell)) this.spawnLightningStrike(en.x, en.y, 0.52, 0.38);
             this._applyDamage(en, b.damage, ang, skillId, hx, hy);
@@ -3245,8 +3301,17 @@
             } else {
               hitAny = true;
             }
-            break;
           }
+        }
+        // A piercing hit can leave the bolt travelling into cover this frame.
+        if (!hitAny && wallBlocked) {
+          const ix = b.px + sdx * tWall, iy = b.py + sdy * tWall;
+          RS.Render.spawnWallImpact(ix, iy, Math.atan2(b.vy, b.vx));
+          RS.Render.spawnSparks(ix, iy, 3, b.color);
+          if (isFireSpell(b.spell)) this.spawnFireImpact(ix, iy, 0.98, 0.36);
+          else if (isLightningSpell(b.spell)) this.spawnLightningStrike(ix, iy, 0.45, 0.32);
+          b.active = false;
+          continue;
         }
         if (hitAny) { b.active = false; continue; }
       } else if (b.owner === 2) {
