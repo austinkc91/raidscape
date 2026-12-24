@@ -1,0 +1,119 @@
+// Frostveil Crown — staged physical layout factory (opt-in, never activated).
+// Pure clone of the native compiled frost region/profile at the supported
+// 48000x32000 physical extent. Every native anchor doubles; radii, rosters,
+// loot, rewards, IDs and authored route IDs are preserved exactly. The native
+// 24k atlas, profile cache, registry and saves are never touched, and no
+// global scaling is applied anywhere. Activation (registry/SW/graph wiring)
+// is a distinct later audited integration; this module only describes the
+// staged candidate so it can be validated against real generated worlds.
+(function () {
+  'use strict';
+  const RS = window.RS = window.RS || {};
+  const W = 48000, H = 32000;
+
+  // Boundary gate specs for the physical extent. IDs, destinations and the
+  // opposite-side crossings mirror the authored native trunk routes; they are
+  // staged descriptions only and create no live travel links.
+  const GATES = [
+    { routeId: 'route-1', destination: 'storm', x: 400, y: 17688 },
+    { routeId: 'route-3', destination: 'aurora', x: 47600, y: 18116 },
+    { routeId: 'route-4', destination: 'verdant', x: 6558, y: 31600 },
+    { routeId: 'route-5', destination: 'isle', x: 30638, y: 31600 }
+  ];
+
+  // Coherent named districts of the staged geography (anchors only; no
+  // gameplay effect). Each sits at a real doubled native anchor or on a
+  // radial road, so every district reads as a place within the physical world.
+  const DISTRICTS = [
+    { id: 'frost-district-winterhold', name: 'Winterhold Central', x: 24000, y: 16000 },
+    { id: 'frost-district-icegate', name: 'Icegate Approach', x: 15440, y: 18362 },
+    { id: 'frost-district-monastery', name: 'Aurora Monastery West', x: 8230, y: 15156 },
+    { id: 'frost-district-glacier-maw', name: 'Glacier Maw North', x: 13418, y: 5798 },
+    { id: 'frost-district-labyrinth', name: 'Frozen Labyrinth Rise', x: 25970, y: 5420 },
+    { id: 'frost-district-warden', name: 'Rime Warden Reach', x: 36706, y: 17302 },
+    { id: 'frost-district-frostsilver', name: 'Frostsilver Veins', x: 27828, y: 24218 },
+    { id: 'frost-district-snowwatch', name: 'Snowwatch Signal South', x: 17180, y: 23976 }
+  ];
+
+  // Additional authored physical roads beyond the doubled native circuit:
+  // four boundary approach roads (one per stable trunk gate) and four radial
+  // link roads out of Winterhold, connecting every district and entrance.
+  // All vertices stay inside the 100..47900 / 100..31900 authored band.
+  const EXTRA_ROADS = [
+    { id: 'route-44', name: 'Frostgate Road — Stormfang approach', points: [[24000, 16000], [18200, 17050], [11300, 17500], [400, 17688]] },
+    { id: 'route-45', name: 'Aurora Traverse — Aurora Wilds approach', points: [[36706, 17302], [41000, 17800], [47600, 18116]] },
+    { id: 'route-46', name: 'Verdant Caravan Road — Marches approach', points: [[17180, 23976], [12000, 28000], [6558, 31600]] },
+    { id: 'route-47', name: 'Southlake Road — Haven Kingdom approach', points: [[27828, 24218], [29500, 28000], [30638, 31600]] },
+    { id: 'route-48', name: 'Frostsilver Switchback', points: [[24000, 16000], [25600, 19800], [27828, 24218]] },
+    { id: 'route-49', name: 'Rime Pilgrim Road', points: [[24000, 16000], [30300, 16600], [36706, 17302]] },
+    { id: 'route-50', name: 'Aurora Cloister Walk', points: [[24000, 16000], [16100, 15500], [8230, 15156]] },
+    { id: 'route-51', name: 'Glacier Maw–Labyrinth Link', points: [[13418, 5798], [19700, 5600], [25970, 5420]] }
+  ];
+
+  // Meaningful expanded settlement composition using only existing props.
+  // Offsets keep every hut clear of the radial roads through Winterhold.
+  const EXTRA_TOWN_PROPS = [
+    { key: 'props/town-chapel', dx: 0, dy: -320, scale: .75, radius: 60 },
+    { key: 'props/lookout-ruin', dx: -380, dy: -240, scale: .6, radius: 40 },
+    { key: 'props/village-hut-slate', dx: 380, dy: 300, scale: .8, radius: 85 }
+  ];
+
+  function doubleAnchored(list) {
+    return (list || []).map(q => Object.assign({}, q, { x: q.x * 2, y: q.y * 2 }));
+  }
+
+  function frost() {
+    const nativeProfile = RS.ContinentRuntime && RS.ContinentRuntime.getProfile
+      ? RS.ContinentRuntime.getProfile('frost') : null;
+    const nativeRegion = RS.Regions && RS.Regions.get ? RS.Regions.get('frost') : null;
+    if (!nativeProfile || !nativeRegion) return null;
+
+    const copy = o => JSON.parse(JSON.stringify(o));
+    const profile = copy(nativeProfile);
+    profile.localBounds = [W, H];
+    profile.places = doubleAnchored(nativeProfile.places);
+    const role = r => profile.places.find(p => p.role === r);
+    profile.town = role('town');
+    profile.spawn = role('spawn');
+    profile.resource = role('resource');
+    // Extraction zones keep native ids and radii; only the anchors double.
+    profile.zones = (nativeProfile.zones || []).map(z => Object.assign({}, z, { x: z.x * 2, y: z.y * 2 }));
+    profile.camps = (nativeProfile.camps || []).map(c => Object.assign({}, c, { x: c.x * 2, y: c.y * 2 }));
+    profile.dungeons = (nativeProfile.dungeons || []).map(d => Object.assign({}, d, {
+      x: d.x * 2, y: d.y * 2,
+      trail: (d.trail || []).map(t => [t[0] * 2, t[1] * 2])
+    }));
+    profile.bossLairs = (nativeProfile.bossLairs || []).map(l => Object.assign({}, l, { x: l.x * 2, y: l.y * 2 }));
+    profile.landmarks = doubleAnchored(nativeProfile.landmarks);
+    profile.dangerZones = doubleAnchored(nativeProfile.dangerZones);
+    // Danger zones carry the same non-enumerable profile back-reference as
+    // compiled profiles, so downstream code keeps working on the clone.
+    Object.defineProperty(profile.dangerZones, 'continentProfile', { value: profile });
+    if (profile.biome) {
+      profile.biome.label = [profile.town.x, profile.town.y];
+      profile.biome.poly = [[0, 0], [W, 0], [W, H], [0, H]];
+    }
+    // Doubled native circuit plus the native town-exit spur, then the new
+    // authored physical roads. Authored route IDs/count stay untouched so the
+    // verge dressing recipe still reads exactly the native eight routes.
+    profile.paths = (nativeProfile.paths || []).map(line => line.map(pt => [pt[0] * 2, pt[1] * 2]));
+    for (const road of EXTRA_ROADS) profile.paths.push(road.points.map(pt => pt.slice()));
+    profile.visual = Object.assign({}, profile.visual, {
+      townProps: (profile.visual && profile.visual.townProps || []).concat(copy(EXTRA_TOWN_PROPS))
+    });
+
+    const region = copy(nativeRegion);
+    region.physicalBounds = { w: W, h: H };
+    region.continentProfile = profile;
+    region.zones = profile.zones;
+    region.mobCamps = profile.camps;
+    region.bossLairs = profile.bossLairs;
+    region.paths = profile.paths;
+    region.spawn = Object.assign({}, region.spawn, { x: profile.spawn.x, y: profile.spawn.y });
+
+    return { region, profile, gates: copy(GATES), districts: copy(DISTRICTS) };
+  }
+
+  RS.PhysicalRegionLayouts = RS.PhysicalRegionLayouts || {};
+  RS.PhysicalRegionLayouts.frost = frost;
+})();
