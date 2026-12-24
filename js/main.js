@@ -1185,12 +1185,15 @@
     // Raid finished (extract or death): drop the mid-raid recovery snapshot
     // before recordRaid() saves, so deployed gear is not restored on reload.
     if (RS.Save.clearPendingRaid) RS.Save.clearPendingRaid(true);
-    // 31raid-loss-enchant-ownership — terminal MIA enchant authority. A paid
-    // enchantment survives only while an actual copy is owned or recoverable.
-    // Safe Pouch protection has already banked its stacks and pendingRaid is
-    // settled, so check the Bank, active gravestone and saved Wilderness
-    // piles for lost IDs. The camp loadout can still reference lost gear.
-    if (outcome === 'mia' && RS.Save && RS.Save.getEnchantLevel && RS.Save.setEnchantLevel) {
+    // 31raid-loss-enchant-ownership — terminal MIA/KIA enchant authority. A
+    // paid enchantment survives only while an actual copy is owned or
+    // recoverable. Safe Pouch protection has already banked its stacks and
+    // pendingRaid is settled, so check the Bank, active gravestone and saved
+    // Wilderness piles for lost IDs. Genuine terminal KIA (e.g. Dungeon
+    // Sanctum, where no grave or loot pile is placed) must not let a lost
+    // upgrade survive or reappear on a fresh ordinary copy. The camp loadout
+    // can still reference lost gear.
+    if ((outcome === 'mia' || outcome === 'killed') && RS.Save && RS.Save.getEnchantLevel && RS.Save.setEnchantLevel) {
       const lostStacks = [];
       if (Array.isArray(summary.gearLost)) lostStacks.push.apply(lostStacks, summary.gearLost);
       if (Array.isArray(summary.lost)) lostStacks.push.apply(lostStacks, summary.lost);
