@@ -760,6 +760,14 @@
     }
     p.x = lx;
     p.y = ly;
+    // Re-anchor the raid distance meter at the landing point, matching the
+    // dungeon/region swaps in main.js: the teleport discontinuity must not be
+    // charged as walked distance (and so not credited as Agility XP).
+    const raid = state.raid;
+    if (raid && raid.state === 'active' && raid._px !== null) {
+      raid._px = p.x;
+      raid._py = p.y;
+    }
     p.invulnT = Math.max(p.invulnT || 0, 0.9);
     if (RS.Render) {
       RS.Render.spawnShockwave(p.x, p.y, 90);
