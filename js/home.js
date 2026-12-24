@@ -2134,6 +2134,21 @@
       for (let u = 0; u < unidList.length; u++) unidN += unidList[u].count;
     }
     const barRoles = { banker: 'Bank', shopkeeper: 'Shop', smith: 'Smith', archivist: 'Quests', captain: 'Watch', slayer: 'Slayer' };
+    // Earned Haven service trophies: each native service badge earns a small
+    // genuine visual seal only from an actually completed durable quest, read
+    // through the existing havenDone() authority. Pure display — no buttons,
+    // no save writes, no rewards, no unlocks; fresh/active quests show none.
+    const havenTrophyQuest = {
+      shopkeeper: 'cooks_provision',
+      slayer: 'bones_graveyard',
+      banker: 'borrowed_dawn_final_lantern',
+      smith: 'borrowed_dawn_final_lantern',
+      archivist: 'borrowed_dawn_final_lantern',
+      captain: 'warlords_crown',
+    };
+    const havenTrophySvg = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">' +
+      '<circle cx="6" cy="6" r="5.1" fill="#f6c453" stroke="#8a5a12" stroke-width="1"/>' +
+      '<path fill="#8a5a12" d="M6 2.3 7 4.6 9.5 4.8 7.6 6.4 8.2 8.9 6 7.6 3.8 8.9 4.4 6.4 2.5 4.8 5 4.6Z"/></svg>';
 
     let h = '<div class="hub-npc-label">TOWN NPCs</div><div class="hub-npc-list">';
     for (let i = 0; i < RS.NPCS.length; i++) {
@@ -2152,8 +2167,19 @@
         else if (sl.task) badge = '<span class="hub-badge active">' + sl.task.progress + '/' + sl.task.goal + '</span>';
         else badge = '<span class="hub-badge new">TASK</span>';
       }
+      let trophy = '';
+      const tq = havenTrophyQuest[n.id];
+      if (tq && havenDone(tq)) {
+        const tqDef = RS.Quests && RS.Quests.get ? RS.Quests.get(tq) : null;
+        const tqTitle = (tqDef && tqDef.title) || tq;
+        trophy = '<span class="hub-npc-trophy" data-haven-trophy="' + tq + '"' +
+          ' title="Earned service seal — completed quest: ' + escHub(tqTitle) + '"' +
+          ' aria-label="Earned ' + escHub(tqTitle) + ' service seal"' +
+          ' style="flex:none;display:inline-flex;width:12px;height:12px;margin-left:-5px;align-self:flex-start">' +
+          havenTrophySvg + '</span>';
+      }
       h += '<button class="hub-npc-btn" type="button" data-npc="' + n.id + '" style="--na:' + n.accent + '">' +
-        '<span class="hub-npc-ico">' + RS.Icons.svg(n.icon) + '</span>' +
+        '<span class="hub-npc-ico">' + RS.Icons.svg(n.icon) + '</span>' + trophy +
         '<span class="hub-npc-txt"><strong>' + escHub(n.short) + '</strong><em>' + escHub(barRoles[n.id] || n.role) + '</em></span>' +
         badge +
       '</button>';
