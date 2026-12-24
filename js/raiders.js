@@ -870,6 +870,14 @@
     if (took > 0) {
       RS.Render.spawnSparks(con.x, con.y - 6, 8, '#ffd166');
       say(r, con.wildyDrop ? pick(BARKS.wildyLoot) : pick(BARKS.loot), '#ffe08a');
+      // Arcane Thief Trail: when this exact successful native loot action is
+      // the FINAL one that empties an Arcane supply crate, link this live
+      // actual raider to the crate so RaidEvents' NPC-completion path can
+      // expose the short world-local pursuit trail. Bystanders, partial
+      // looters and fake shapes are never linked.
+      if (con.supplyDrop && (!con.items || con.items.length === 0)) {
+        con.__arcaneThief = r;
+      }
     }
     r.targetContainer = null;
     r.lootProgress = 0;
