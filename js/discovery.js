@@ -244,6 +244,134 @@
     st.nextAt = Date.now() + backoff;
   }
 
+  // ---- Frontier Route Passport (P110) -------------------------------------
+  // Observational charting of the ACTUAL generated, same-world, directed
+  // continent gates. Status is read-only and derived from world.containers
+  // matched against the authored travel graph — forged, foreign-region,
+  // unknown-route or anchor-displaced entries are excluded, with no default
+  // fallback list. Charting writes exactly one Save mark per distinct side
+  // (route-survey:<regionId>:<routeId>:<destination>) through the same
+  // transactional commit + bounded retry contract used for places; it never
+  // pays XP, coins, Waystones, quests or the onAward hook, and the legacy
+  // continent-trail landmark award is untouched.
+  function routeSurveyKey(regionId, routeId, destination) {
+    return 'route-survey:' + regionId + ':' + routeId + ':' + destination;
+  }
+
+  function travelGraph() {
+    return (RS.ContinentTravelGraph && typeof RS.ContinentTravelGraph.travelLinks === 'function')
+      ? RS.ContinentTravelGraph : null;
+  }
+
+  // Real generated gates of this world that match an authored link for this
+  // region, deduped by distinct side. Mirrors the gate validation identity
+  // (portal enter gate, exact region, finite coords, r 72, link anchor).
+  function routeGates(world, observer) {
+    const out = [];
+    if (!world || world.isDungeon || !Array.isArray(world.containers)) return out;
+    const regionId = world.region && world.region.id;
+    if (typeof regionId !== 'string' || !regionId || typeof world.isBlocked !== 'function') return out;
+    const G = travelGraph();
+    if (!G) return out;
+    const links = G.travelLinks(regionId) || [];
+    const seen = Object.create(null);
+    for (let i = 0; i < world.containers.length; i++) {
+      const g = world.containers[i];
+      if (!g || g.continentTravel !== true || g.portal !== true || g.portalKind !== 'enter') continue;
+      if (g.regionId !== regionId) continue; // foreign or missing side
+      if (typeof g.routeId !== 'string' || typeof g.destination !== 'string') continue;
+      if (!Number.isFinite(g.x) || !Number.isFinite(g.y) || g.r !== 72) continue;
+      if (g.zoneId !== 'continent-gate:' + g.routeId + ':' + regionId) continue;
+      // Per-frame charting only needs nearby gates. Status checks every side.
+      if (observer && Math.hypot(observer.x - g.x, observer.y - g.y) > g.r + 45) continue;
+      let link = null;
+      for (let j = 0; j < links.length; j++) {
+        if (links[j].source === regionId && links[j].routeId === g.routeId && links[j].destination === g.destination) { link = links[j]; break; }
+      }
+      if (!link) continue; // forged or unknown route — not part of the passport
+      if (!Number.isFinite(link.x) || !Number.isFinite(link.y)) continue;
+      if (Math.hypot(g.x - link.x, g.y - link.y) > 960) continue; // displaced fake
+      // Match ContinentTravel.validate's physical clearance independently of locks.
+      if (world.isBlocked(g.x, g.y, 22)) continue;
+      const side = g.routeId + '>' + g.destination;
+      if (seen[side]) continue;
+      seen[side] = true;
+      out.push({ gate: g, link: link, regionId: regionId, key: routeSurveyKey(regionId, g.routeId, g.destination) });
+    }
+    return out;
+  }
+
+  // Read-only passport status for the live world. `open` reflects the real
+  // travelCheck (locked gates may legitimately be charted — observational).
+  function routePassportStatus(world) {
+    const regionId = (world && world.region && world.region.id) || '';
+    const gates = routeGates(world);
+    const G = travelGraph();
+    let charted = 0;
+    const list = [];
+    for (let i = 0; i < gates.length; i++) {
+      const e = gates[i];
+      const ch = !!(RS.Save && RS.Save.isDiscovered && RS.Save.isDiscovered(e.key));
+      if (ch) charted++;
+      let open = false;
+      if (G) {
+        const check = G.travelCheck(regionId, e.gate.destination, e.gate.routeId);
+        open = !!(check && check.ok);
+      }
+      list.push({
+        key: e.key, routeId: e.gate.routeId, destination: e.gate.destination,
+        name: e.gate.name || (e.link && e.link.name) || e.gate.routeId,
+        charted: ch, open: open,
+      });
+    }
+    return { regionId: regionId, total: list.length, charted: charted, gates: list };
+  }
+
+  // Chart one passport side as a single durable transactional Save mark with
+  // zero reward side effects. An outer Save transaction owns storage: never
+  // touch it. Denied commits roll back exactly and reuse the existing
+  // per-key bounded retry (2s doubling to 64s, max 10 tries).
+  function chartRouteSide(key) {
+    const S = RS.Save;
+    if (typeof S.txBegin !== 'function' || typeof S.txCommit !== 'function' || typeof S.txAbort !== 'function') return false;
+    S.txBegin();
+    try {
+      // false means already charted or invalid key — a no-op, not a storage
+      // failure, so it must not poison the retry state.
+      if (!S.markDiscovered(key)) { S.txAbort(); return false; }
+      if (typeof S.isDiscovered === 'function' && !S.isDiscovered(key)) throw { mismatch: true };
+      if (S.txCommit() === false) throw { commit: true };
+    } catch (err) {
+      try { S.txAbort(); } catch (e2) { /* snapshot already restored */ }
+      noteAwardFailure(key);
+      return false;
+    }
+    return true;
+  }
+
+  // Per-frame passport proximity check for the actual living raider in this
+  // overworld: normal gate reach (same r+45 band as gate validation), legal
+  // position, never inside a dungeon. No awards, no announcements.
+  function chartRoutePassport(world, player) {
+    if (!world || !player || player.alive === false) return;
+    if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) return;
+    if (!RS.Save || !RS.Save.markDiscovered || !RS.Save.isDiscovered) return;
+    if (typeof RS.Save.txOpen === 'function' && RS.Save.txOpen()) return; // outer tx owns storage
+    if (typeof world.segBlocked !== 'function') return;
+    const radius = player.r == null ? RS.CFG.player.radius : player.r;
+    if (!Number.isFinite(radius) || radius <= 0) return;
+    const entries = routeGates(world, player);
+    if (!entries.length) return;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i], g = e.gate;
+      if (RS.Save.isDiscovered(e.key)) continue;
+      if (!retryAllowed(e.key)) continue; // bounded backoff after denied commits
+      if (world.isBlocked(player.x, player.y, radius)) continue;
+      if (world.segBlocked(player.x, player.y, g.x, g.y)) continue;
+      chartRouteSide(e.key);
+    }
+  }
+
   // Mark a place in the save and pay its Agility XP + first-discovery coins,
   // and unlock any Waystone drop point tied to that location.
   //
@@ -424,6 +552,7 @@
         announce(entry, player, !!deferFirst || out.length > 1);
       }
     }
+    chartRoutePassport(world, player); // zero-reward observational charting
     if (!world.continentProfile && RS.WorldPois && RS.WorldPois.updateEncounters) RS.WorldPois.updateEncounters(world, player, state);
     return out || NO_UPDATES;
   }
@@ -1559,8 +1688,7 @@
     // cyan diamond with destination and lock state, without awarding discovery
     // XP or pretending that a planned crossing is an exit.
     if(mapMode!=='select' && RS.ContinentTravelGraph){
-      for(const g of world.containers||[]){
-        if(!g.continentTravel)continue;
+      for(const {gate:g,key} of routeGates(world)){
         const check=RS.ContinentTravelGraph.travelCheck(regionId,g.destination,g.routeId);
         const size=Math.max(6,extR*.76),cm=clampMarker(mx(g.x),my(g.y),size);
         if(cm.off)continue;
@@ -1570,7 +1698,8 @@
         ctx.lineTo(cm.x,cm.y+size);ctx.lineTo(cm.x-size,cm.y);ctx.closePath();ctx.fill();ctx.stroke();
         ctx.fillStyle=color;ctx.font='bold '+Math.round(size*1.1)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(check.ok?'↔':'×',cm.x,cm.y);ctx.restore();
         occupied.push({x:cm.x-size-1,y:cm.y-size-1,w:size*2+2,h:size*2+2});
-        specs.push({px:cm.x,py:cm.y,r:size,text:String(g.name+(check.ok?'':' · LOCKED')).toUpperCase(),color,font:fontPx,cur:false,priority:2,skipIfOverlap:40});
+        const surveyed=!!(RS.Save&&RS.Save.isDiscovered&&RS.Save.isDiscovered(key));
+        specs.push({px:cm.x,py:cm.y,r:size,text:String(g.name+(check.ok?'':' · LOCKED')+(surveyed?' · CHARTED':'')).toUpperCase(),color,font:fontPx,cur:false,priority:2,skipIfOverlap:40});
       }
     }
 
@@ -2237,6 +2366,24 @@
       '<span style="flex:1 1 100%;min-width:0;color:#cbb98d;font-size:11px">Approximate bearing only — no name, key, coordinate or route guaranteed.</span></div>';
   }
 
+  // Compact read-only Frontier Route Passport status row for the live world
+  // atlas (raid/camp modes only — the drop-point select preview is untouched).
+  function routePassportHtml(world) {
+    if (!world || world.isDungeon) return '';
+    let st = null;
+    try { st = routePassportStatus(world); } catch (err) { return ''; }
+    if (!st || !st.total) return '';
+    return '<div class="map-passport-row" data-route-passport="charted" role="status" ' +
+      'aria-label="Frontier route passport" ' +
+      'style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0 0 10px;padding:7px 10px;' +
+      'border:1px solid #3f6f7f88;border-left:4px solid #95eaff;border-radius:10px;' +
+      'background:rgba(8,18,24,0.84);color:#d8f4ff;font-size:12px;line-height:1.35">' +
+      '<span aria-hidden="true" style="flex:0 0 auto">🧾</span>' +
+      '<span style="flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;font-weight:700">' +
+      'Route passport — charted ' + st.charted + ' / ' + st.total + ' local gates</span>' +
+      '<span style="flex:1 1 100%;min-width:0;color:#9fc9d8;font-size:11px">Observational survey only — no rewards, locked gates included.</span></div>';
+  }
+
   function refreshPanel() {
     if (!currentWorld || !countEl) return;
     const world = currentWorld;
@@ -2332,7 +2479,7 @@
     if (footEl) footEl.innerHTML = mapFootHtml();
 
     if (!listEl) return;
-    let html = activeEventStatusHtml(world) + cartographerBearingHtml(world) +
+    let html = activeEventStatusHtml(world) + cartographerBearingHtml(world) + routePassportHtml(world) +
       ((RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '');
     for (let c = 0; c < CAT_ORDER.length; c++) {
       const kind = CAT_ORDER[c];
@@ -2657,6 +2804,7 @@
     CAT_ORDER: CAT_ORDER,
     init: init,
     placesFor: placesFor,
+    routePassportStatus: routePassportStatus,
     update: update,
     discoverBiome: discoverBiome,
     discoverVillage: discoverVillage,
