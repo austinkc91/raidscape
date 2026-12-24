@@ -1310,7 +1310,12 @@
     if (RS.Affixes && RS.Affixes.absorbDamage) {
       dmg = RS.Affixes.absorbDamage(this, dmg, c, hitX, hitY);
     }
-    this.lastHitDamage = dmg;
+    // 31combat-overkill-actual-damage: credit only health actually removed.
+    // Overkill must not store requested damage past the target's remaining
+    // HP, or raid damage totals and combat XP would be inflated by HP that
+    // was never there. Mitigation, ward/positive-hit gates below still key
+    // off the requested dmg; only the credited removal is capped.
+    this.lastHitDamage = Math.min(dmg, Math.max(0, this.hp));
     this.hp -= dmg;
     this.hitFlash = 1;
     this.hpBarT = 3.5;
