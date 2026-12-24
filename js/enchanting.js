@@ -747,10 +747,16 @@
     summary.blueprintsLearned = [];
     const bonusLines = summary.bonusLines || (summary.bonusLines = []);
     let dupCoins = learnBlueprintsFromStacks(summary.items, summary.blueprintsLearned, bonusLines);
-    // Scavenging Lv 75 milestone: +12% extra coin bonus on extracted loot value
+    // Scavenging Lv 75 milestone: +12% extra coin bonus. Pays only on the
+    // authoritative net-new acquired loot value (summary.acquiredLootValue,
+    // exposed by finishRaid in main.js): items acquired during the raid count
+    // even when equipped; old brought gear never counts, even when moved into
+    // the pack. Same value the extraction reward consumes — no second formula.
     const perks = getPerks();
-    if (perks.extractLootBonus > 0 && summary.lootValue > 0) {
-      const extra = Math.round(summary.lootValue * perks.extractLootBonus);
+    const newLootValue = (typeof summary.acquiredLootValue === 'number' && isFinite(summary.acquiredLootValue))
+      ? summary.acquiredLootValue : 0;
+    if (perks.extractLootBonus > 0 && newLootValue > 0) {
+      const extra = Math.round(newLootValue * perks.extractLootBonus);
       if (extra > 0) {
         dupCoins += extra;
         bonusLines.push({
