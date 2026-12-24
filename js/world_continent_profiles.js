@@ -20,6 +20,24 @@
     abyss:['#373348','#9b8ba6','#c8a4fd',100,75,1800,780,.15,'dead magic','cliff-outcrop','wild-obelisk','town-chapel',5,'Rift approach guardians']
   };
   const copy=o=>JSON.parse(JSON.stringify(o));
+  // Attempt 2 — Verdant Marches physical pilot. The only region that opts
+  // into the 48000x32000 native world (world.js resolvePhysicalBounds). The
+  // normalized 24000x16000 continent atlas footprint, place IDs and route
+  // IDs 61-68 are preserved; only this region's physical content compiler
+  // doubles scale. Every other region keeps the exact previous output.
+  const PILOT_W=48000,PILOT_H=32000;
+  // Additional authored physical roads (beyond the eight preserved circuit
+  // routes): five gate approaches ending exactly on the authored gate
+  // anchors plus two Greenwarden supply roads. >=15 physical paths total.
+  const PILOT_EXTRA_PATHS=[
+    [[13700,5200],[14300,4600],[15400,3900],[16200,1900],[17172,400]],   // east of Moonfern mouth -> route-2 gate
+    [[20200,11800],[26400,8600],[31600,5200],[36200,2600],[40196,400]],   // Greenwarden crossroad -> east of Rootbound -> route-4 gate
+    [[36706,17302],[42000,20500],[45800,23200],[47600,25500]], // Brambleheart -> route-11 gate
+    [[17180,23976],[16800,27200],[16200,29600],[15784,31600]], // Oakwatch -> route-12 gate
+    [[27828,24218],[29200,27000],[30400,29400],[31128,31600]], // Elderwood -> route-13 gate
+    [[24000,16000],[25600,19800],[27828,24218]],            // Greenwarden -> Elderwood Grove
+    [[24000,16000],[20200,11800],[16600,8600],[14300,6500],[13700,5200]] // Greenwarden -> east of Moonfern mouth
+  ];
   function distanceToPath(paths,x,y){
     let d=Infinity;
     for(const pts of paths)for(let i=1;i<pts.length;i++){
@@ -35,9 +53,23 @@
     const e=P.encounterDefs(id),loot=P.lootPool(id),access=P.extractionAccess(id),b=RS.Biomes.get(r.biomeTemplate);
     if(!e||!loot||!access.ok||!b||b.id!==r.biomeTemplate)return null;
     const [ground,road,accent,elev,amp,wave,detail,density,treeNames,rock,mark,inn,count,patrol]=recipes[id];
-    const [w,h]=r.localBounds,places=copy(r.places),pos=role=>places.find(p=>p.role===role);
+    const pilot=id==='verdant';
+    const [aw,ah]=r.localBounds,w=pilot?PILOT_W:aw,h=pilot?PILOT_H:ah;
+    // Physical pilot: dungeon anchors and the boss lair must sit on the
+    // doubled physical ground too, so native entrance portals, cave-entrance
+    // props and approach paths line up with the authored place anchors.
+    // Copy before scaling: encounter defs are shared across all regions.
+    const dungeons=pilot?e.dungeons.map(d=>({...d,x:d.x*2,y:d.y*2})):e.dungeons;
+    const bossLair=pilot?{...e.bossLair,x:e.bossLair.x*2,y:e.bossLair.y*2}:e.bossLair;
+    const places=copy(r.places),pos=role=>places.find(p=>p.role===role);
+    if(pilot)for(const p of places){p.x*=2;p.y*=2;p.localX=p.x;p.localY=p.y;}
     const town=pos('town'),spawn=pos('spawn'),resource=pos('resource'),landmark=pos('landmark'),boss=pos('boss');
-    const zones=access.zones,paths=r.routes.map(p=>copy(p.points));
+    const zones=access.zones.map(z=>({...z,...(pilot?{x:z.x*2,y:z.y*2}:{})}));
+    const paths=r.routes.map(p=>copy(p.points));
+    if(pilot){
+      for(const line of paths)for(const q of line){q[0]*=2;q[1]*=2;}
+      for(const line of PILOT_EXTRA_PATHS)paths.push(line.map(q=>q.slice()));
+    }
     const inside=p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h;
     if(!paths.length||paths.some(p=>p.length<2||p.some(q=>!inside(q))))return null;
     // Preserve every authored vertex; only add short spurs where an entrance
@@ -57,7 +89,7 @@
       {id:boss.id,name:boss.name,x:boss.x,y:boss.y,radius:1550,tier:'hot'}];
     // Native camp rosters attached to distinct, authored objectives, leaving
     // the POI footprint and existing road center clear for arrival.
-    const anchors=[resource,landmark,...e.dungeons,boss];
+    const anchors=[resource,landmark,...dungeons,boss];
     const camps=[];
     for(let i=0;i<count;i++){
       const p=anchors[i%anchors.length],tier=i===0?'mid':i===1?'safe':'hot';
@@ -84,14 +116,15 @@
     const profile={id,places,town,spawn,resource,zones,paths,camps,dangerZones,biome,localBounds:[w,h],
       authoredRouteIds:r.routes.map(p=>p.id),authoredRouteCount:authoredCount,additionalSpurs:spurs,
       landmarks:[{id:landmark.id,name:landmark.name,x:landmark.x,y:landmark.y,kind:'shrine',clearR:230,glow:accent}],
-      dungeons:e.dungeons,bossLairs:[e.bossLair],terrain:{feature:r.terrainFeature,base:elev,amplitude:amp,wavelength:wave,detail,phase:Object.keys(recipes).indexOf(id)*.79},
+      dungeons,bossLairs:[bossLair],terrain:{feature:r.terrainFeature,base:elev,amplitude:amp,wavelength:wave,detail,phase:Object.keys(recipes).indexOf(id)*.79},
       visual:{ground,road,accent,treeDensity:density,treeKinds,rockKey:'props/'+rock,landmarkKey:'props/'+mark,townProps},
-      objectives:{gather:{placeId:resource.id,nodeType:biome.harvest},landmark:landmark.id,clearCamps:camps.map(c=>c.id),dungeons:e.dungeons.map(d=>d.id),boss:{placeId:boss.id,archetype:e.bossArchetype},extract:zones.map(z=>z.id)},
+      objectives:{gather:{placeId:resource.id,nodeType:biome.harvest},landmark:landmark.id,clearCamps:camps.map(c=>c.id),dungeons:dungeons.map(d=>d.id),boss:{placeId:boss.id,archetype:e.bossArchetype},extract:zones.map(z=>z.id)},
       status:{enabled:false,distinctBossImplemented:false,newItemDefinitionsIncluded:false,customHazardImplemented:false,terrainCollisionVerified:false}};
     const region=Object.assign(copy(base),{id,name:r.name,kicker:'CONTINENT · LEVEL '+r.minLevel+'+',desc:r.identity,risk:r.minLevel>=60?4:r.minLevel>=35?3:2,
       riskLabel:r.minLevel>=60?'EXTREME':r.minLevel>=35?'DANGEROUS':'FRONTIER',rewardMul:loot.rewardMul,xpMul:loot.xpMul,tierBonus:loot.tierBonus,
       loot:{bonus:loot.bonus},rewardLine:loot.familyName,tags:['Level '+r.minLevel+'+',r.terrainFeature,'2 exits'],monsters:e.roster.map(k=>RS.ENEMY_TYPES[k].name||k).join(' · '),
       lootLine:loot.familyName,spawn:Object.assign({},spawn,{short:spawn.name,cat:'haven',tier:'safe'}),zones,buildings:[],packCamps:[],mobCamps:camps,population:[],bossLairs:profile.bossLairs,campRosters:e.campRosters,paths,continentProfile:profile,
+      ...(pilot?{physicalBounds:{w:PILOT_W,h:PILOT_H}}:{}),
       theme:Object.assign(copy(base.theme||{}),{grassFallback:ground,tint:{color:accent,alpha:.12},preview:{accent,glow:accent+'66'}})});
     return {profile,region,ready:false,validation:{authoredRoutes:authoredCount,checkedBounds:true,knownLoot:true,knownEncounterArchetypes:true,knownBiome:true,requiresNativeSmoke:true}};
   }

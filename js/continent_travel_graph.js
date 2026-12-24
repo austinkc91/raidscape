@@ -8,6 +8,11 @@
  const nativeId=id=>id==='haven'?'isle':id;
  const D=()=>RS.ContinentData;
  const P=()=>RS.ContinentProgression;
+ // Attempt 2 — Verdant Marches physical pilot: the native world is
+ // 48000x32000 (region.physicalBounds), so this region's five authored gate
+ // anchors are fixed at physical scale instead of the 24k atlas projection.
+ // Counterpart regions keep their exact previous atlas-side landings.
+ const PHYSICAL_GATES={verdant:{'route-2':[17172,400],'route-4':[40196,400],'route-11':[47600,25500],'route-12':[15784,31600],'route-13':[31128,31600]}};
  function position(r,edge){
    const [w,h]=r.localBounds,margin=200;
    // Orient the existing authored polyline from this region's center.
@@ -38,8 +43,9 @@
      // Preserve the existing exact browser-verified pair's landing positions.
      if(edge.id==='route-11'){
        if(atlas==='haven')at={x:429,y:3939};
-       else if(atlas==='verdant')at={x:23800,y:12750};
      }
+     const phys=PHYSICAL_GATES[atlas];
+     if(phys&&phys[edge.id])at={x:phys[edge.id][0],y:phys[edge.id][1]};
      if(!at)continue;
      links.push({routeId:edge.id,source:nativeId(atlas),destination:nativeId(other),kind:edge.kind,
        x:at.x,y:at.y,name:(edge.kind==='ferry'?'Ferry':'Trail')+' · '+dest.name});
