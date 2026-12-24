@@ -137,6 +137,9 @@
     // Hidden rare spawns
     rareSpawns: [],            // [{ id, kind, name, x, y, enemy, used, revealed, color }]
 
+    // Roadmap #20: one optional obelisk pact per continent raid
+    obeliskPact: null,         // { regionId, name, color, x, y, chosen, guardian, rewarded, revealed }
+
     // Cursed zone tick
     curseTick: 0,
     inCursedZone: false,
@@ -1094,6 +1097,78 @@
   }
 
   // ------------------------------------------------------- lifecycle
+  // ------------------------------------------------- obelisk pact (roadmap #20)
+  // One optional, genuine choice per continent raid, anchored beside the
+  // region's native landmark place: take the existing runic sanctuary
+  // blessing (the legacy obelisk reward — buff + 95 runecrafting XP, no
+  // cache) OR bind the region guardian and earn the SAME existing tier-3
+  // obelisk cache exactly once, and only when that guardian actually falls.
+  // One path per raid, no reward inflation; choices refuse while the player
+  // is dead, away from the obelisk, or once the pact is resolved.
+  const PACT_OBELISKS = {
+    verdant: { name: 'Crown Pact Obelisk', color: '#9be8a4' },
+  };
+  function buildObeliskPact(world) {
+    if (!world || !world.continentProfile) return null;
+    const regionId = world.continentProfile.id;
+    const spec = PACT_OBELISKS[regionId];
+    if (!spec) return null;
+    const lm = world.continentProfile.places && world.continentProfile.places.find(p => p.role === 'landmark');
+    const spot = findOpenSpot(world, (lm ? lm.x : world.w / 2) + 170, (lm ? lm.y : world.h / 2) + 110, 120, 260, state.rng);
+    if (!Number.isFinite(spot.x) || !Number.isFinite(spot.y)) return null;
+    return { regionId: regionId, name: spec.name, color: spec.color, x: spot.x, y: spot.y, chosen: null, guardian: null, rewarded: false, revealed: false };
+  }
+  function getObeliskPact() { return state.obeliskPact; }
+  function chooseObeliskPact(choice) {
+    const pact = state.obeliskPact;
+    if (!state.active || !pact || pact.chosen) return false;   // one genuine choice per obelisk
+    const player = state.player;
+    if (!player || player.alive === false) return false;        // no choices from the grave
+    if (Math.hypot(player.x - pact.x, player.y - pact.y) > 150) return false; // must stand at the obelisk
+    if (choice === 'sanctuary') {
+      pact.chosen = 'sanctuary';
+      if (player.grantBuff) {
+        player.grantBuff({ kind: 'arcane_blessing', name: 'Runic Blessing', dur: 45, dmgMul: 1.25, speedMul: 1.18 });
+      }
+      if (RS.Skills) RS.Skills.addXp('runecrafting', 95);
+      if (RS.Render) {
+        RS.Render.spawnShockwave(pact.x, pact.y, 120);
+        RS.Render.spawnSparks(pact.x, pact.y, 28, pact.color);
+        RS.Render.spawnFloat('RUNIC BLESSING!', pact.x, pact.y - 36, pact.color, 18);
+      }
+      if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+      showBanner('PACT: SANCTUARY', 'Runic Blessing granted (+25% dmg, +18% speed). The obelisk sleeps.', pact.color, 4.6);
+      return true;
+    }
+    if (choice === 'relic') {
+      const combat = state.combat;
+      if (!combat || !combat.spawnSpecialEnemy || !state.world) return false;
+      const spot = findOpenSpot(state.world, pact.x + 150, pact.y + 60, 60, 200, state.rng);
+      const g = combat.spawnSpecialEnemy('elder_treant', spot.x, spot.y, {
+        name: 'Crown Guardian', rank: 'champion', lootTier: 3, hpMul: 1.15, dmgMul: 0.8,
+        isRareSpawn: true, rareKind: 'pact_guardian',
+      });
+      if (!g) return false;
+      // Keep the guardian on walkable ground beside the obelisk.
+      const w = state.world, pad = (g.r || 30) + 12;
+      if (w.isBlocked && w.isBlocked(g.x, g.y, pad)) {
+        for (let k = 0; k < 12 && w.isBlocked(g.x, g.y, pad); k++) {
+          const a = state.rng() * TAU, d = 70 + state.rng() * 150;
+          const nx = U.clamp(pact.x + Math.cos(a) * d, 340, w.w - 340);
+          const ny = U.clamp(pact.y + Math.sin(a) * d, 340, w.h - 340);
+          if (!w.isBlocked(nx, ny, pad)) { g.x = nx; g.y = ny; }
+        }
+      }
+      pact.chosen = 'relic';
+      pact.guardian = g;
+      if (RS.Render) RS.Render.spawnShockwave(pact.x, pact.y, 90);
+      if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+      showBanner('PACT: THE TITH', 'The Crown Guardian stirs from the roots — fell it to claim the cache.', pact.color, 4.6);
+      return true;
+    }
+    return false;
+  }
+
   function startRaid(opts) {
     ensureWeatherParticles();
     state.active = true;
@@ -1136,6 +1211,8 @@
     if(!state.world || !state.world.continentProfile){buildShrines(state.world);
       buildRareSpawns(state.world, state.combat, state.lootSys);}
     else {state.shrines=[]; state.rareSpawns=[];}
+    // Roadmap #20: fresh per-raid pact (null outside pact continents).
+    state.obeliskPact = buildObeliskPact(state.world);
     bindShrineClicks();
     // Roadmap #14: seed the pacing director from the genuine live context so
     // the first frames already label real actor states (pure label, no timers).
@@ -1153,6 +1230,7 @@
     state.activeEvent = null;
     state.teleChannel = null;
     state.nearShrine = null;
+    state.obeliskPact = null;
     state.inCursedZone = false;
     bannerWait.length = 0;
     hideBanner();
@@ -1403,6 +1481,30 @@
           if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
           showBanner('FORGOTTEN OBELISK!', 'Runic Blessing granted (+25% dmg, +18% speed) + hidden cache!', rs.color, 4.8);
         }
+      }
+
+      // Roadmap #20: obelisk pact resolution. The SAME existing tier-3
+      // obelisk cache appears exactly once, only when the bound guardian
+      // actually falls — no XP, no buff (the sanctuary path already paid).
+      const opact = state.obeliskPact;
+      if (opact && !opact.chosen && !opact.rewarded) {
+        if (!opact.revealed && Math.hypot(player.x - opact.x, player.y - opact.y) <= 920) {
+          opact.revealed = true;
+          if (RS.UI && RS.UI.showHint) RS.UI.showHint('A pact obelisk hums beneath the roots... choose your blessing.', 3.2);
+        }
+      } else if (opact && opact.chosen === 'relic' && opact.guardian && !opact.rewarded && !opact.guardian.alive) {
+        opact.rewarded = true;
+        const gx = opact.guardian.x, gy = opact.guardian.y;
+        if (lootSys && lootSys.spawnEventChest) {
+          lootSys.spawnEventChest(gx + 38, gy + 24, 'Runic Obelisk Cache', 3);
+        }
+        if (RS.Render) {
+          RS.Render.spawnShockwave(gx, gy, 120);
+          RS.Render.spawnSparks(gx, gy, 28, opact.color);
+          RS.Render.spawnFloat('THE PACT IS KEPT!', gx, gy - 36, opact.color, 18);
+        }
+        if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+        showBanner('CROWN GUARDIAN FELLED', 'The Runic Obelisk Cache opens for you alone.', opact.color, 4.6);
       }
 
       // World events scheduler & update
@@ -1941,6 +2043,27 @@
       ctx.fillText('✦ ' + rs.name, pt.x, pt.y - 26);
     }
 
+    // 2b. Pact obelisk (roadmap #20): the one optional choice per raid.
+    if (state.obeliskPact && !state.obeliskPact.chosen && state.player) {
+      const pk = state.obeliskPact;
+      const pt = proj(pk.x, pk.y, 20);
+      if (pt && pt.x >= -80 && pt.x <= W + 80 && pt.y >= -80 && pt.y <= H + 80) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
+        ctx.strokeStyle = pk.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y + 10, 28 + pulse * 7, 13 + pulse * 4, 0, 0, TAU);
+        ctx.stroke();
+        ctx.font = '700 11px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#eafff0';
+        ctx.strokeStyle = 'rgba(6, 20, 10, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.strokeText('✦ ' + pk.name, pt.x, pt.y - 24);
+        ctx.fillText('✦ ' + pk.name, pt.x, pt.y - 24);
+      }
+    }
+
     // 3a. Star-chart lantern compass: ONLY the current lantern is revealed in
     // the world — future procession steps stay hidden until the trail reaches
     // them. When the current step lies off-screen, a readable arrow with a
@@ -2290,6 +2413,8 @@
     isNight: function () { return state.phase === 'night'; },
     getActiveEvent: function () { return state.activeEvent; },
     getShrines: function () { return state.shrines; },
+    getObeliskPact: getObeliskPact,
+    chooseObeliskPact: chooseObeliskPact,
     isShrineUnlocked: isShrineUnlocked,
     isSpawnUnlocked: isSpawnUnlocked,
     spawnUnlockHint: spawnUnlockHint,
