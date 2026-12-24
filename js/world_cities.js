@@ -194,8 +194,12 @@
         { key: 'props/harbor-warehouse',   x: -355, y: 295,  face: 'south', scale: 1.0 },
         { key: 'props/harbor-warehouse',   x: 205,  y: 295,  face: 'south', scale: 1.0 },
         { key: 'props/harbor-lighthouse',  x: 645,  y: 385,  face: 'south', scale: 1.0, beacon: true },
-        { key: 'props/village-hut-slate',  x: -600, y: 12,   face: 'south' },
-        { key: 'props/village-hut-thatch', x: 600,  y: 12,   face: 'south' },
+        // NW/NE alley huts pulled in to x ±540: outer wall of each hut sits 66u
+        // inside the curtain wall, opening a genuinely walkable side lane from the
+        // market square up to the alley pockets behind the inn/smithy (r15 hero
+        // and r25 wide-cart routing). Do not push back out — ±600 seals the lane.
+        { key: 'props/village-hut-slate',  x: -540, y: 12,   face: 'south' },
+        { key: 'props/village-hut-thatch', x: 540,  y: 12,   face: 'south' },
       ],
       stalls: [
         { key: 'props/town-stall-fish',    x: -255, y: 12, face: 'south' },
@@ -211,7 +215,7 @@
       ],
       lamps: [
         { x: -295, y: -95 }, { x: 295, y: -95 },
-        { x: -355, y: 135 }, { x: 355, y: 135 },
+        { x: -355, y: 175 }, { x: 355, y: 175 }, // pulled 40u south so they stay clear of the repositioned alley huts
         { x: -535, y: 460 }, { x: 430, y: 460 },
       ],
       extras: [
