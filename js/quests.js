@@ -344,6 +344,67 @@
         items: [{ id: 'xp_lamp_small', count: 1 }],
       },
     },
+    {
+      // Veilbound Expeditions — the Lantern Oath fork. Two mutually
+      // exclusive visible chapters (Garrick's beacon vs Elara's memory),
+      // both gated on The Drowned Bell via `requiresQuest` and both tagged
+      // with the same `fork` group. Accepting one is an atomic, durable
+      // decision: startQuest refuses the sibling afterwards (before any
+      // transaction opens, so a refused start is a pure no-op), and
+      // maxQuestPoints counts the fork once. Definition-level only — the
+      // save schema is unchanged and ordinary old quests are untouched.
+      id: 'borrowed_dawn_break_beacon',
+      title: 'Break the Dawn Beacon',
+      difficulty: 'Novice',
+      points: 2,
+      requiresQuest: 'borrowed_dawn_drowned_bell',
+      fork: 'lantern_oath',
+      giverId: 'captain',
+      giverName: 'Captain Garrick',
+      summary: 'Lantern Oath, Garrick\u2019s vow — raise the Whispering Obelisk against the Ash cult, cut down 2 cultists at its foot, and extract alive.',
+      dialogue: {
+        intro: "The Drowned Bell is silent, and that silence is borrowed. The Whispering Obelisk on the high plain is the old dawn-beacon — and Ash cultists have learned to whisper its name. Climb to the obelisk, cut down 2 of its cultists at the foot, and extract alive. Swear the oath to me, and no other keeper will hear it: the beacon has one flame, and it is mine to guard.",
+        inProgress: "The obelisk still whispers, and its cultists still gather. Climb to it, cut down 2 of them at its foot, and come back alive. The beacon waits on your steel, not your words.",
+        complete: "Green whispering silenced, two cultists at the obelisk's foot, and you walked out alive. The dawn-beacon burns under my watch again. Take the coins and the medium lamp — rub it and remember whose oath broke the dark first.",
+      },
+      steps: [
+        { id: 'visit_obelisk', kind: 'reach_loc', x: 5800, y: 1800, r: 480, locName: 'Whispering Obelisk', label: 'Reach the Whispering Obelisk', goal: 1 },
+        { id: 'kill_cultists', kind: 'kill_kind', enemyKind: 'cultist', requires: 'visit_obelisk', label: 'Cut down Ash Cultists at the obelisk', goal: 2 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'kill_cultists', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 500,
+        items: [{ id: 'xp_lamp_medium', count: 1 }],
+      },
+    },
+    {
+      // The other side of the Lantern Oath fork — see borrowed_dawn_break_beacon.
+      // Mutually exclusive with Garrick's vow: same `fork` group, equal
+      // 2 QP / 500 gp / medium lamp, decided atomically at first acceptance.
+      id: 'borrowed_dawn_remember_light',
+      title: 'Remember the Light',
+      difficulty: 'Novice',
+      points: 2,
+      requiresQuest: 'borrowed_dawn_drowned_bell',
+      fork: 'lantern_oath',
+      giverId: 'archivist',
+      giverName: 'Archivist Elara',
+      summary: 'Lantern Oath, Elara\u2019s vow — walk the old ward-line from the Druid Circle to the Whispering Obelisk, in order, and extract alive.',
+      dialogue: {
+        intro: "Garrick wants a beacon; I want a memory. The Druid Circle still holds the first dawn-light, and the Whispering Obelisk drank it a century ago. Walk the ward-line the old way — the circle first, then the obelisk — and extract alive, so the archive can write it down. Swear the oath to me and the oath is sealed: the lantern remembers one light at a time.",
+        inProgress: "The ward-line still hums out of order: the Druid Circle first, then the Whispering Obelisk, and only then a safe extraction. Borrowed light must be remembered the right way round.",
+        complete: "Circle, obelisk, and home again in one piece — the archive has its memory back. Take these coins and a medium lamp; its flame remembers the dawn you walked home. No ward-stone for this work, only the truth of it, filed.",
+      },
+      steps: [
+        { id: 'visit_circle', kind: 'reach_loc', x: 2600, y: 5800, r: 480, locName: 'Druid Circle', label: 'Reach the Druid Circle', goal: 1 },
+        { id: 'visit_obelisk', kind: 'reach_loc', x: 5800, y: 1800, r: 480, requires: 'visit_circle', locName: 'Whispering Obelisk', label: 'Reach the Whispering Obelisk', goal: 1 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'visit_obelisk', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 500,
+        items: [{ id: 'xp_lamp_medium', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -487,6 +548,24 @@
       const pre = getQuestDef(q.requiresQuest);
       return { ok: false, msg: 'Locked — complete ' + (pre ? pre.title : q.requiresQuest) + ' first' };
     }
+    // Lantern Oath fork gate: the two oath quests are mutually exclusive.
+    // If any sibling of the same `fork` group has been accepted (or is
+    // further along), refuse here — before any transaction opens — so the
+    // rejected start is a pure no-op: no storage write, no snapshot change,
+    // and the durable choice made by the first acceptance is never revised.
+    if (q.fork) {
+      for (let i = 0; i < QUESTS.length; i++) {
+        const sib = QUESTS[i];
+        if (sib.id === q.id || sib.fork !== q.fork) continue;
+        if (questStatus(sib.id) !== 'not_started') {
+          // Truthful lock: the sworn keeper/vow (sib) is the chosen context,
+          // and the refused clause names the REQUESTED quest (q) — never the
+          // already-chosen one, which home.js surfaces verbatim as the hub
+          // notice. Still a pure no-op: refusal precedes any transaction.
+          return { ok: false, msg: 'The Lantern Oath is already sworn to ' + sib.giverName + ' (“' + sib.title + '”) — ' + q.title + ' cannot be taken as well.' };
+        }
+      }
+    }
     if (!txSlotFree()) return { ok: false, msg: 'Quest not started — try again' };
     const steps = {};
     for (let i = 0; i < q.steps.length; i++) steps[q.steps[i].id] = 0;
@@ -628,8 +707,19 @@
   }
 
   function maxQuestPoints() {
+    // Fork groups (Lantern Oath) are mutually exclusive by design, so the
+    // maximum counts each fork once — a player can never earn every listed
+    // point, and the journal must not promise impossible completionism.
     let pts = 0;
-    for (let i = 0; i < QUESTS.length; i++) pts += QUESTS[i].points;
+    const countedFork = {};
+    for (let i = 0; i < QUESTS.length; i++) {
+      const q = QUESTS[i];
+      if (q.fork) {
+        if (countedFork[q.fork]) continue;
+        countedFork[q.fork] = true;
+      }
+      pts += q.points;
+    }
     return pts;
   }
 
