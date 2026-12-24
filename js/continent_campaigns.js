@@ -41,8 +41,17 @@
    s.finalized=true;return {ok:true,done,name:p.name,stage:s.stage,goal:p.steps.length,reward:done?p.reward:null};}
  function nextTrail(world,dest){const graph=RS.ContinentTravelGraph,from=world.region?.id;if(!graph||!from||!dest)return null;const used=new Set([from]),q=[[from,null]];
    for(let i=0;i<q.length;i++){const [id,first]=q[i];for(const l of graph.travelLinks(id)){if(used.has(l.destination)||!RS.ContinentRuntime.gate(l.destination).ok)continue;const gate=first||l;if(l.destination===dest)return world.containers.find(x=>x.continentTravel&&x.routeId===gate.routeId&&x.destination===gate.destination)||null;used.add(l.destination);q.push([l.destination,gate]);}}return null;}
+ function nearestOpenExit(raid){const zones=raid?.zones;if(!raid||!Array.isArray(zones)||raid._px==null||raid._py==null)return null;
+   let best=null,bd=Infinity;for(const z of zones){if(!z||!z.open)continue;const d=Math.hypot(raid._px-z.x,raid._py-z.y);if(d<bd){bd=d;best=z;}}return best;}
  function status(raid,world){const s=raid?.continentCampaign,p=s&&get(s.id);if(!p)return null;const n=p.steps[s.stage];let target=null;
-   if(n&&n.regionId===world.region?.id){if(!world.isDungeon)target={x:n.x,y:n.y};else if(world.id===n.id&&n.type==='dungeon')target=world.isBottomFloor?world.sanctumCamp:world.stairsDown;else target=world.stairsUp||world.exit;}else if(n)target=world.isDungeon?(world.stairsUp||world.exit):nextTrail(world,n.regionId);
+   if(!n)target=nearestOpenExit(raid);
+   else if(n.regionId===world.region?.id){
+     if(!world.isDungeon){
+       if(n.type==='dungeon')target=(world.containers||[]).find(c=>c&&c.portal&&c.dungeonId===n.id)||{x:n.x,y:n.y};
+       else if(n.type==='lair')target=(world.bossLairs||[]).find(l=>l&&l.id===n.id)||{x:n.x,y:n.y};
+       else target={x:n.x,y:n.y};
+     }else if(world.id===n.id&&n.type==='dungeon')target=world.isBottomFloor?world.sanctumCamp:world.stairsDown;else target=world.stairsUp||world.exit;}
+   else if(n)target=world.isDungeon?(world.stairsUp||world.exit):nextTrail(world,n.regionId);
    return {text:describe(raid),stage:s.stage,goal:p.steps.length,target};}
  function stripHud(raid){if(!raid||!Array.isArray(raid.objectives))return;for(let i=raid.objectives.length-1;i>=0;i--)if(raid.objectives[i].id==='continent-campaign')raid.objectives.splice(i,1);if(raid.pinnedObjectiveId==='continent-campaign')raid.pinnedObjectiveId=null;}
  function syncHud(raid,world){const pinned=raid?.pinnedObjectiveId==='continent-campaign';stripHud(raid);const st=status(raid,world);if(!st||!raid?.objectives)return;if(pinned)raid.pinnedObjectiveId='continent-campaign';
