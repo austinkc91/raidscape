@@ -165,6 +165,7 @@
     });
     this.activeZone = null; // zone currently extracting (highest progress)
     this.zone = null;       // zone used for a successful extraction
+    this._lastLightShown = false; // one-shot LAST LIGHT choice cue at 60s left
     this.distance = 0;      // world px travelled
     this._px = null;
     this._py = null;
@@ -811,6 +812,29 @@
       this.outcome = 'extracted';
       this.zone = top;
       return;
+    }
+    // Last Light: once the actual raid clock crosses 60s remaining, give the
+    // raider one honest choice — the nearest *open* extraction gate (name &
+    // distance, from real zone state) or another loot run. Deferred while
+    // underground (fires on the first actual exit) or mid-channel; never
+    // repeats, never interrupts a death, timeout or completed extraction,
+    // and never invents a shortcut when no gate is open.
+    if (!this._lastLightShown && this.timeLeft > 0 && this.timeLeft <= 60 &&
+        player.alive && !indoor && !this.activeZone) {
+      let lastLightZone = null, lastLightD = Infinity;
+      for (let i = 0; i < this.zones.length; i++) {
+        const z = this.zones[i];
+        if (!z.open) continue;
+        const d = Math.hypot(player.x - z.x, player.y - z.y);
+        if (d < lastLightD) { lastLightD = d; lastLightZone = z; }
+      }
+      this._lastLightShown = true;
+      const secs = Math.max(0, Math.round(this.timeLeft));
+      const msg = lastLightZone
+        ? 'LAST LIGHT — ' + secs + 's left · nearest open gate: ' + lastLightZone.name +
+          ' (' + Math.max(1, Math.round(lastLightD * CFG.metersPerPx)) + 'm) — extract now or squeeze in one more run?'
+        : 'LAST LIGHT — ' + secs + 's left · every extraction gate is still sealed — no way out yet';
+      if (RS.UI && RS.UI.showHint) RS.UI.showHint(msg, 6);
     }
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
