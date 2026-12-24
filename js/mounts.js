@@ -487,7 +487,11 @@
     const footSprintActive = !!(player && player.sprinting);
     const agi = RS.Skills ? RS.Skills.agilityStats() : { sprintMul: 1.45 };
     const ratio = footSprintActive ? (baseMul / (agi.sprintMul || 1.45)) : baseMul;
-    return Math.max(1.05, ratio * terrainComp);
+    const mul = ratio * terrainComp;
+    // The 1.05 floor must not apply while neutralizing foot sprint, otherwise
+    // e.g. winded trot (1.36/1.45 = 0.938) clamps up and the rider's sprint
+    // re-stacks (1.05 × 1.45 = 1.52). Neutralization has to stay exact.
+    return footSprintActive ? mul : Math.max(1.05, mul);
   }
 
   function getSightMul() {
