@@ -775,6 +775,67 @@
     };
   }
 
+  // ------------------------------------------------ single-action durability
+  // Single salvage/temper is a one-write transaction. Every stash/temper/
+  // stat mutation is verified against the real stash readers before any XP is
+  // granted, and XP is staged inside an open save transaction so the single
+  // commit write carries costs, rewards, stats and XP together (previously the
+  // profile was saved before addXp, so live skill XP was lost on reload).
+  // Any refusal — silent no-op, short or partial debit, unapplied temper
+  // level, or storage failure — restores the exact pre-action profile in
+  // place: the stash array and every element keep their identity (no
+  // Save.txAbort rebind), nothing reaches storage and no deferred feedback is
+  // released, so one retry grants costs/rewards/XP exactly once.
+
+  function singleTxSnapshot() {
+    const d = RS.Save.data;
+    const els = d.stash.slice();
+    return {
+      content: JSON.parse(JSON.stringify(d)),
+      els: els,
+      counts: els.map(function (s) { return s.count; }),
+    };
+  }
+
+  // In-place content restore: every touched object keeps its identity; the
+  // stash array and its elements keep theirs too — only counts/order are
+  // rebuilt from the captured references, and keys the action created are
+  // removed again (exact float skill XP, deleted temper levels, stats).
+  function singleTxRestore(snap) {
+    const d = RS.Save.data;
+    restoreDeepInto(d, snap.content, 'stash');
+    const arr = d.stash;
+    arr.length = 0;
+    for (let i = 0; i < snap.els.length; i++) {
+      snap.els[i].count = snap.counts[i];
+      arr.push(snap.els[i]);
+    }
+  }
+
+  function restoreDeepInto(dst, src, skipKey) {
+    for (const k in dst) {
+      if (k === skipKey) continue;
+      if (!Object.prototype.hasOwnProperty.call(src, k)) delete dst[k];
+    }
+    for (const k in src) {
+      if (k === skipKey) continue;
+      if (!Object.prototype.hasOwnProperty.call(dst, k)) { dst[k] = src[k]; continue; }
+      const sv = src[k], dv = dst[k];
+      const sObj = sv !== null && typeof sv === 'object';
+      const dObj = dv !== null && typeof dv === 'object';
+      if (sObj && dObj && Array.isArray(sv) === Array.isArray(dv)) {
+        if (Array.isArray(sv)) {
+          dv.length = 0;
+          for (let i = 0; i < sv.length; i++) dv.push(sv[i]);
+        } else restoreDeepInto(dv, sv);
+      } else dst[k] = sv;
+    }
+  }
+
+  function salvageFail(reason) {
+    return { ok: false, reason: reason, itemCount: 0, materials: [], coins: 0, xp: 0, skillXp: {} };
+  }
+
   function salvage(id, qty) {
     const n = Math.max(1, Math.floor(qty || 1));
     const prev = salvagePreview(id, n);
@@ -782,19 +843,53 @@
     if (!RS.Save) return { ok: false, reason: 'No save' };
     const spare = RS.Save.spareCount ? RS.Save.spareCount(id) : RS.Save.stashCount(id);
     if (spare < n) return { ok: false, reason: 'Item is equipped — unequip first' };
-    if (!RS.Save.removeFromStash(id, n)) return { ok: false, reason: 'Not enough in bank' };
-    if (RS.Save.stashCount(id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(id, 0, true);
+    const snap = singleTxSnapshot();
+    const gearBefore = RS.Save.stashCount(id);
+    const temperBefore = RS.Save.getTemper ? RS.Save.getTemper(id) : 0;
     const toAdd = prev.items.map(function (m) { return { id: m.id, count: m.count }; });
-    if (prev.coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: prev.coins });
-    RS.Save.addToStash(toAdd, true);
-    if (RS.Save.recordSalvage) RS.Save.recordSalvage(n, true);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
+    const rewardBefore = {};
+    for (let i = 0; i < toAdd.length; i++) rewardBefore[toAdd[i].id] = RS.Save.stashCount(toAdd[i].id);
+    if (prev.coins > 0 && RS.ITEMS.coins) {
+      rewardBefore.coins = RS.Save.stashCount('coins');
+      toAdd.push({ id: 'coins', count: prev.coins });
+    }
+    const salvSnap = (snap.content.stats && snap.content.stats.salvaged) || 0;
     let leveled = 0;
-    if (RS.Skills) {
-      for (const sk in prev.skillXp) {
-        if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+    try {
+      // Gear debit: exact-id stack, last spare removed item-level.
+      if (!RS.Save.removeFromStash(id, n)) throw new Error('salvage-refused');
+      if (RS.Save.stashCount(id) !== gearBefore - n) throw new Error('salvage-verify');
+      const lastSpare = RS.Save.stashCount(id) <= 0;
+      if (lastSpare && RS.Save.setTemper) RS.Save.setTemper(id, 0, true);
+      if (RS.Save.getTemper) {
+        const wantTemper = lastSpare && RS.Save.setTemper ? 0 : temperBefore;
+        if (RS.Save.getTemper(id) !== wantTemper) throw new Error('salvage-verify');
       }
+      // Material + coin credits: every stack must land on its exact count.
+      RS.Save.addToStash(toAdd, true);
+      for (let i = 0; i < toAdd.length; i++) {
+        if (RS.Save.stashCount(toAdd[i].id) !== rewardBefore[toAdd[i].id] + toAdd[i].count) throw new Error('salvage-verify');
+      }
+      if (RS.Save.recordSalvage) {
+        RS.Save.recordSalvage(n, true);
+        if (((RS.Save.data.stats && RS.Save.data.stats.salvaged) || 0) !== salvSnap + n) throw new Error('salvage-verify');
+      }
+      RS.Save.validateLoadout(true);
+      // One durable write: XP (and any level-up feedback/autosave) is staged
+      // inside the open transaction, then committed atomically with the rest.
+      if (RS.Save.txBegin) RS.Save.txBegin();
+      if (RS.Skills) {
+        for (const sk in prev.skillXp) {
+          if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+        }
+      }
+      const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
+      if (!committed) throw new Error('salvage-storage');
+    } catch (err) {
+      singleTxRestore(snap);
+      return salvageFail(err && err.message === 'salvage-storage'
+        ? 'Save failed — nothing was lost, try again'
+        : 'Salvage failed — nothing was lost');
     }
     return Object.assign({}, prev, { ok: true, salvagedCount: n, leveled: leveled });
   }
@@ -1198,18 +1293,39 @@
   function temper(id) {
     const prev = temperPreview(id);
     if (!prev.ok || !RS.Save) return { ok: false, reason: prev.reason || 'Cannot temper' };
-    for (let i = 0; i < prev.inputs.length; i++) {
-      const inp = prev.inputs[i];
-      if (!RS.Save.removeAnyFromStash(inp.id, inp.need)) {
-        return { ok: false, reason: 'Missing ' + inp.name };
-      }
-    }
-    RS.Save.setTemper(prev.id, prev.next, true);
-    if (RS.Save.recordCraft) RS.Save.recordCraft(1, true);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
+    const snap = singleTxSnapshot();
+    // removeAnyFromStash debits exact stacks first, then affix variants, so
+    // verify with the matching any-count reader.
+    const cntOf = RS.Save.stashCountAny ? RS.Save.stashCountAny : RS.Save.stashCount;
+    const matBefore = [];
+    for (let i = 0; i < prev.inputs.length; i++) matBefore.push(cntOf(prev.inputs[i].id));
+    const craftSnap = (snap.content.stats && snap.content.stats.crafted) || 0;
     let leveled = 0;
-    if (RS.Skills) leveled += RS.Skills.addXp(prev.skill, prev.xp);
+    try {
+      // Every input must actually leave the stash — a silent no-op or short
+      // debit is refused and the earlier real debits roll back with it.
+      for (let i = 0; i < prev.inputs.length; i++) {
+        const inp = prev.inputs[i];
+        if (!RS.Save.removeAnyFromStash(inp.id, inp.need)) throw new Error('temper-refused');
+        if (cntOf(inp.id) !== matBefore[i] - inp.need) throw new Error('temper-verify');
+      }
+      RS.Save.setTemper(prev.id, prev.next, true);
+      if (RS.Save.getTemper && RS.Save.getTemper(prev.id) !== prev.next) throw new Error('temper-verify');
+      if (RS.Save.recordCraft) {
+        RS.Save.recordCraft(1, true);
+        if (((RS.Save.data.stats && RS.Save.data.stats.crafted) || 0) !== craftSnap + 1) throw new Error('temper-verify');
+      }
+      RS.Save.validateLoadout(true);
+      if (RS.Save.txBegin) RS.Save.txBegin();
+      if (RS.Skills) leveled += RS.Skills.addXp(prev.skill, prev.xp);
+      const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
+      if (!committed) throw new Error('temper-storage');
+    } catch (err) {
+      singleTxRestore(snap);
+      return salvageFail(err && err.message === 'temper-storage'
+        ? 'Save failed — nothing was lost, try again'
+        : 'Temper failed — nothing was lost');
+    }
     const eff = RS.Equipment && RS.Equipment.effectiveDef ? RS.Equipment.effectiveDef(prev.def, prev.next) : prev.def;
     return {
       ok: true,
