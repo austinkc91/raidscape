@@ -264,6 +264,24 @@
     return true;
   }
 
+  // Canonical invested value of one exact item ID for Safe Pouch ranking:
+  // native Equipment.effectiveDef temper bump (rounded), then the rounded
+  // Enchanting value increment on the tempered value — the same rounding
+  // Equipment.aggregate uses, so paid upgrades decide auto-protection.
+  // Read-only: no storage writes, base prices untouched, no double counting.
+  function canonicalItemValue(id, def) {
+    let value = (def && def.value) || 0;
+    const eff = (RS.Equipment && RS.Equipment.effectiveDef)
+      ? RS.Equipment.effectiveDef(def || id) : null;
+    if (eff && typeof eff.value === 'number') value = eff.value;
+    const EN = RS.Enchanting;
+    if (EN && EN.isEnchantable && EN.getLevel && EN.isEnchantable(def || id)) {
+      const lv = EN.getLevel(id);
+      if (lv > 0) value += Math.round(value * lv * 0.12);
+    }
+    return value;
+  }
+
   // Compute which items in a Home Base loadout are currently protected by Safe Pouch.
   function getProtectedLoadoutSummary(lo) {
     const p = getPouchState();
@@ -279,13 +297,16 @@
         if (!id || !RS.ITEMS || !RS.ITEMS[id]) continue;
         const def = RS.ITEMS[id];
         const count = slot === 'ammo' ? Math.max(1, lo.ammoCount || 1) : 1;
+        // Ammo keeps raw base price × count; worn gear ranks by canonical
+        // invested value so paid temper/enchant on exact IDs is protected.
+        const unit = slot === 'ammo' ? (def.value || 0) : canonicalItemValue(id, def);
         candidates.push({
           slot: slot,
           id: id,
           name: def.name,
           rarity: def.rarity || 'common',
           count: count,
-          value: (def.value || 0) * count,
+          value: unit * count,
           pinned: pinned.indexOf(slot) >= 0,
           ident: slot,
         });
@@ -379,12 +400,14 @@
         if (!id || !RS.ITEMS || !RS.ITEMS[id]) continue;
         const def = RS.ITEMS[id];
         const count = slot === 'ammo' ? Math.max(1, inv.ammoCount || 1) : 1;
+        // Ammo stays raw; worn gear ranks by canonical invested value.
+        const unit = slot === 'ammo' ? (def.value || 0) : canonicalItemValue(id, def);
         entries.push({
           source: 'gear',
           slot: slot,
           id: id,
           count: count,
-          value: (def.value || 0) * count,
+          value: unit * count,
           pinned: pinned.indexOf(slot) >= 0,
         });
       }
@@ -428,12 +451,14 @@
         const st = inv.items[i];
         if (!st || !st.id || st.count <= 0 || !RS.ITEMS || !RS.ITEMS[st.id]) continue;
         const def = RS.ITEMS[st.id];
+        // Pack stacks of invested gear keep their canonical per-ID value
+        // (e.g. an upgraded staff swapped out of the weapon slot mid-raid).
         entries.push({
           source: 'pack',
           slot: null,
           id: st.id,
           count: st.count,
-          value: (def.value || 0) * st.count,
+          value: canonicalItemValue(st.id, def) * st.count,
           pinned: false,
         });
       }
