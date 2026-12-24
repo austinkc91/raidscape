@@ -1049,14 +1049,39 @@
         game.player !== player || game.lootSys !== lootSys || game.insideDungeon)) return null;
 
     const pinned = this.lastLightGate();
+    const speed = CFG.player.speed;
     let gate = pinned, gateD = Infinity;
-    for (const z of this.zones) {
-      if (!z.open || (pinned && z !== pinned)) continue;
-      const d = Math.hypot(player.x - z.x, player.y - z.y);
-      if (d < gateD) { gateD = d; gate = z; }
+    let retired = false;
+    if (pinned) {
+      // Honor the explicit pin while its native estimate still fits. Retire a
+      // stale pin only when the pinned gate can no longer make it and another
+      // real open gate does fit under the same authoritative straight-line
+      // estimate (full channel included). Retiring clears only the obsolete
+      // pin and offers the nearest genuinely feasible alternative; nothing is
+      // auto-selected and no channel, clock, zone or reward state changes.
+      const pinnedEst = Math.hypot(player.x - pinned.x, player.y - pinned.y) / speed + CFG.extractTime;
+      if (!(pinnedEst < this.timeLeft)) {
+        let alt = null, altD = Infinity;
+        for (const z of this.zones) {
+          if (!z.open || z === pinned) continue;
+          const d = Math.hypot(player.x - z.x, player.y - z.y);
+          if (d / speed + CFG.extractTime < this.timeLeft && d < altD) { altD = d; alt = z; }
+        }
+        if (alt) {
+          this.lastLightRoute = null; // retire only the obsolete explicit pin
+          retired = true;
+          gate = alt; gateD = altD;
+        }
+      }
+    }
+    if (!retired) {
+      for (const z of this.zones) {
+        if (!z.open || (pinned && z !== pinned)) continue;
+        const d = Math.hypot(player.x - z.x, player.y - z.y);
+        if (d < gateD) { gateD = d; gate = z; }
+      }
     }
     if (!gate) return null;
-    const speed = CFG.player.speed;
     const direct = gateD / speed + CFG.extractTime;
     let push = null;
     for (const o of this.objectives) {
