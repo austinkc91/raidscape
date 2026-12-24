@@ -630,6 +630,22 @@
     RS.ContinentCampaigns?.syncHud(raid,world);
   }
 
+  // Read-only presentation authority for keyed raid portals: true only when the
+  // exact current overworld portal's private dungeon session has already paid
+  // its unlock. Never inferred from carried key counts, and stale/foreign
+  // descriptors from other worlds never match. The actual key debit policy and
+  // session mutations stay solely inside enterDungeon.
+  function isRaidDungeonUnlocked(con) {
+    if (!con || !overworld || !RS.Dungeons) return false;
+    const list = overworld.containers || [];
+    if (list.indexOf(con) < 0) return false;
+    if (!con.portal || !con.dungeonId) return false;
+    const def = RS.Dungeons.get(con.dungeonId, overworld);
+    if (!def || !def.raidKey) return false;
+    const root = dungeonSessions[def.id];
+    return !!(root && root.unlocked === true);
+  }
+
   // Step through a cave / crypt / mine entrance portal into its interior
   // dungeon. Each dungeon keeps one session per raid so cleared chests and
   // slain foes persist if the raider leaves and returns.
@@ -1921,6 +1937,7 @@
     api.deploy = deploy;
     api.debugTeleport = debugTeleport;
     api.enterDungeon = enterDungeon;
+    api.isRaidDungeonUnlocked = isRaidDungeonUnlocked;
     api.exitDungeon = exitDungeon;
     api.debugEnterDungeon = debugEnterDungeon;
     api.debugExitDungeon = debugExitDungeon;
