@@ -774,6 +774,12 @@
     const isFrostDusk = !!(state.world && state.world.region && state.world.region.id === 'frost' &&
       state.phase === 'dusk' && (state.weather === 'snow' || state.weather === 'clear'));
     if (isFrostDusk) types.push('veil_lanterns');
+    // Noon Mirror: the same shared event type with a distinct Sun variant,
+    // but it may only kindle over the Sunscar Barrens in full daylight — the
+    // wrong phase or region never puts it in the draw.
+    const isSunDay = !!(state.world && state.world.region && state.world.region.id === 'sun' &&
+      state.phase === 'day');
+    if (isSunDay) types.push('veil_lanterns');
     const pick = types[Math.floor(state.rng() * types.length)] || 'meteor';
     state.lastEventType = pick;
     state.eventCount++;
@@ -883,6 +889,30 @@
         };
         if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
         showBanner('FROSTLIGHT LANTERNS LIT!', 'Three frostlight lanterns kindle by Aurora Monastery — follow them before the dusk fades!', '#9ee8ff', 6.0);
+        return;
+      }
+      if (isSunDay) {
+        // Noon Mirror Lanterns (Sunscar Barrens, day): the sunlit variant of
+        // the shared trail — three noon lanterns strung near the Crown of the
+        // Sun, the same ordered progression and one genuine chest at the end.
+        const lm = (state.world.landmarks || []).find(function (l) { return l && l.id === 'sun-landmark'; });
+        const pts = tideLanternPoints(state.world, lm || p, state.rng);
+        state.activeEvent = {
+          type: 'veil_lanterns',
+          variant: 'sun',
+          title: 'Noon Mirror Lantern Trail',
+          points: pts,
+          stage: 0,
+          x: pts[0].x,
+          y: pts[0].y,
+          radius: 90,
+          timer: 0,
+          duration: 120,
+          chest: null,
+          color: '#ffce83',
+        };
+        if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+        showBanner('NOON MIRROR LANTERNS LIT!', 'Three sunlit lanterns glint at the Crown of the Sun — follow them before the noon light shifts!', '#ffce83', 6.0);
         return;
       }
       if (isTideDusk) {
@@ -1297,7 +1327,8 @@
                 if (state.lootSys && state.lootSys.spawnEventChest) {
                   ev.chest = state.lootSys.spawnEventChest(target.x, target.y,
                     ev.variant === 'tide' ? 'Tide Lantern Cache'
-                      : (ev.variant === 'frost' ? 'Frostlight Lantern Cache' : 'Verdant Lantern Cache'), 3);
+                      : (ev.variant === 'frost' ? 'Frostlight Lantern Cache'
+                        : (ev.variant === 'sun' ? 'Noon Mirror Lantern Cache' : 'Verdant Lantern Cache')), 3);
                 }
                 if (ev.variant === 'frost' && ev.chest && ev.chest.items && RS.ITEMS && RS.ITEMS.coolant) {
                   // The frostlight reward always carries exactly one existing
@@ -1318,7 +1349,9 @@
                     ? 'A Tide Lantern Cache gleams on the dry shore — claim it and extract!'
                     : (ev.variant === 'frost'
                       ? 'A Frostlight Lantern Cache gleams in the snow — claim it and extract!'
-                      : 'A Verdant Lantern Cache gleams among the roots — claim it and extract!'),
+                      : (ev.variant === 'sun'
+                        ? 'A Noon Mirror Lantern Cache gleams in the sand — claim it and extract!'
+                        : 'A Verdant Lantern Cache gleams among the roots — claim it and extract!')),
                   ev.color, 5.2);
               }
             }
@@ -1603,8 +1636,8 @@
     // 3a. Veil lantern trail: sequential visible lights (current one blazes)
     const ev0 = state.activeEvent;
     if (ev0 && ev0.type === 'veil_lanterns' && ev0.points) {
-      const lc = ev0.variant === 'tide' ? '95, 214, 232' : (ev0.variant === 'frost' ? '158, 232, 255' : '142, 240, 168');
-      const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : (ev0.variant === 'frost' ? 'rgba(226, 248, 255, 0.9)' : 'rgba(200, 255, 214, 0.9)');
+      const lc = ev0.variant === 'tide' ? '95, 214, 232' : (ev0.variant === 'frost' ? '158, 232, 255' : (ev0.variant === 'sun' ? '255, 206, 131' : '142, 240, 168'));
+      const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : (ev0.variant === 'frost' ? 'rgba(226, 248, 255, 0.9)' : (ev0.variant === 'sun' ? 'rgba(255, 240, 200, 0.9)' : 'rgba(200, 255, 214, 0.9)'));
       for (let i = 0; i < ev0.points.length; i++) {
         const lp = ev0.points[i];
         const lit = i < ev0.stage || !!ev0.chest;
@@ -1749,7 +1782,7 @@
             const my = y0 + ev.points[i].y * s;
             c.beginPath();
             c.arc(mx, my, i === ev.stage ? (isFullMap ? 6 : 4) + pulse * 2 : 2.6, 0, TAU);
-            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : (ev.variant === 'frost' ? 'rgba(158, 232, 255, 0.5)' : 'rgba(142, 240, 168, 0.5)'));
+            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : (ev.variant === 'frost' ? 'rgba(158, 232, 255, 0.5)' : (ev.variant === 'sun' ? 'rgba(255, 206, 131, 0.5)' : 'rgba(142, 240, 168, 0.5)')));
             c.fill();
           }
         }
