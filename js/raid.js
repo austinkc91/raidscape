@@ -200,11 +200,31 @@
       Math.max(1200, Math.min((world.h || 16000) - 1200, sy + Math.sin(carAngle) * carDist)),
       60, 260, rng
     );
+    // Veilbound cargo choice: the raid seed's own parity selects exactly one
+    // of two truthful caravan cargo profiles. Selection consumes no placement
+    // RNG, so placement for a given seed is identical across profiles and
+    // seed424/seed425 show opposite real cargo. Each cargo stack is a single
+    // unit, keeping the guaranteed cargo value bounded by the original 2x ore
+    // (76gp): Lantern 58gp, Rune 68gp — an equivalent, never-inflated swap.
+    const cargoLantern = (((seed || 1) >>> 0) % 2) === 0;
+    const cargo = cargoLantern
+      ? {
+          encName: 'Guarded Lantern Caravan',
+          short: 'Lantern Caravan',
+          chestName: 'Lantern Caravan Coffer',
+          items: [{ id: 'bandage', count: 1 }, { id: 'herb', count: 1 }],
+        }
+      : {
+          encName: 'Guarded Rune Caravan',
+          short: 'Rune Caravan',
+          chestName: 'Rune Caravan Coffer',
+          items: [{ id: 'ore', count: 1 }, { id: 'rune_fire', count: 1 }],
+        };
     const carEnc = {
       id: 'enc_caravan',
       kind: 'caravan',
-      name: 'Guarded Treasure Caravan',
-      short: 'Treasure Caravan',
+      name: cargo.encName,
+      short: cargo.short,
       x: carSpot.x, y: carSpot.y,
       tier: (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(carSpot.x, carSpot.y, world).tier : 2,
       guards: [],
@@ -222,7 +242,7 @@
       const chest = makeEncounterContainer(world, {
         id: 'caravan_coffer_' + ((seed || 1) >>> 0),
         type: 'locker',
-        name: 'Caravan Treasure Coffer',
+        name: cargo.chestName,
         icon: 'locker',
         x: carSpot.x, y: carSpot.y,
         tier: Math.max(3, carEnc.tier + 1),
@@ -232,7 +252,8 @@
         caravanChest: true,
         guaranteedItems: [
           { id: 'coins', count: 140 + Math.floor(rng() * 120) },
-          { id: 'ore', count: 2 },
+          { id: cargo.items[0].id, count: cargo.items[0].count },
+          { id: cargo.items[1].id, count: cargo.items[1].count },
         ],
       });
       lootSys.containers.push(chest);
@@ -374,8 +395,8 @@
         id: 'obj_caravan',
         kind: 'encounter',
         encounterId: carEnc.id,
-        title: 'Plunder the Guarded Caravan',
-        short: 'Treasure Caravan',
+        title: 'Plunder the ' + cargo.short,
+        short: cargo.short,
         targetX: carEnc.x, targetY: carEnc.y,
         progress: 0, goal: 1, done: false,
         tier: carEnc.tier,
@@ -583,18 +604,28 @@
           }
           this._onEncounterComplete(enc, player);
         } else if (enc.kind === 'caravan') {
+          // Only genuine deaths of this raid's actual current guard roster
+          // unlock the coffer: the raid must be active, the foe must really
+          // be dead and it must be a member of the CURRENT guard roster. A
+          // loose foe merely sharing the encounter id or a callback after a
+          // terminal raid never clears the guards early.
+          const guardRoster = enc.guards || [];
+          const genuineMember = this.state === 'active'
+            && enemy.alive === false
+            && guardRoster.indexOf(enemy) >= 0;
+          if (!genuineMember) continue;
           let alive = 0;
-          for (let g = 0; g < enc.guards.length; g++) {
-            if (enc.guards[g] && enc.guards[g].alive) alive++;
+          for (let g = 0; g < guardRoster.length; g++) {
+            if (guardRoster[g] && guardRoster[g].alive) alive++;
           }
-          if (alive === 0 && !enc.guardsCleared) {
+          if (alive === 0 && guardRoster.length > 0 && !enc.guardsCleared) {
             enc.guardsCleared = true;
             if (enc.chest) enc.chest.locked = false;
             if (RS.Render) {
               RS.Render.spawnShockwave(enc.x, enc.y, 80);
               RS.Render.spawnFloat('CARAVAN COFFER UNLOCKED', enc.x, enc.y - 50, '#ffd166', 16);
             }
-            if (RS.UI && RS.UI.showHint) RS.UI.showHint('Caravan guards defeated — loot the Caravan Treasure Coffer!', 4);
+            if (RS.UI && RS.UI.showHint) RS.UI.showHint('Caravan guards defeated — loot the ' + ((enc.chest && enc.chest.name) || 'coffer') + '!', 4);
           }
         } else if (enc.kind === 'shrine' && (enc.wave === 1 || enc.wave === 2)) {
           // Only genuine deaths of this raid's actual current wave roster
@@ -670,12 +701,27 @@
   Raid.prototype.onContainerLooted = function (con, player) {
     if (!con) return;
     if (con.caravanChest && con.encounterId) {
+      // Objective on actual loot: the caravan objective completes only for
+      // the real active raid's exact coffer, after every genuine guard of
+      // the current roster is dead, the coffer is unlocked and its native
+      // search has actually completed (opened/emptied via completeSearch).
+      // A premature, wrong-reference, duplicate or post-terminal callback
+      // never marks the encounter or credits the objective.
       for (let i = 0; i < this.encounters.length; i++) {
         const enc = this.encounters[i];
-        if (enc.id === con.encounterId && !enc.done) {
-          enc.done = true;
-          this._onEncounterComplete(enc, player);
+        if (enc.id !== con.encounterId || enc.done) continue;
+        if (this.state !== 'active') continue;
+        if (con !== enc.chest) continue;
+        if (con.locked) continue;
+        if (con.state !== 'opened' && con.state !== 'empty') continue;
+        const roster = enc.guards || [];
+        let alive = 0;
+        for (let g = 0; g < roster.length; g++) {
+          if (roster[g] && roster[g].alive) alive++;
         }
+        if (roster.length === 0 || alive > 0 || !enc.guardsCleared) continue;
+        enc.done = true;
+        this._onEncounterComplete(enc, player);
       }
     }
   };
