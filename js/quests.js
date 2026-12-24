@@ -536,6 +536,7 @@
     // inflation over the existing Novice chain, no save-schema change.
     {
       id: 'lorekeeper_verdant_tally',
+      regionId: 'verdant',
       title: 'The Lorekeeper\u2019s Tally',
       difficulty: 'Novice',
       points: 1,
@@ -1031,13 +1032,14 @@
     if (RS.UI && RS.UI.showHint) RS.UI.showHint(msg, 3.6);
   }
 
-  function onQuestEnemyDeath(enemy) {
+  function onQuestEnemyDeath(enemy, regionId) {
     if (!enemy || !RS.Save) return;
     const kind = enemy.kind || (enemy.def && enemy.def.kind) || '';
     if (!kind) return;
     let dirty = false;
     for (let i = 0; i < QUESTS.length; i++) {
       const q = QUESTS[i];
+      if (q.regionId && q.regionId !== regionId) continue;
       const qSt = rawQuest(q.id);
       if (!qSt || qSt.status !== 'in_progress') continue;
       if (!qSt.steps) qSt.steps = {};
@@ -1126,7 +1128,7 @@
     if (dirty) RS.Save.save();
   }
 
-  function onQuestExtract(extractedList) {
+  function onQuestExtract(extractedList, regionId) {
     if (!RS.Save) return;
     const counts = {};
     if (Array.isArray(extractedList)) {
@@ -1141,6 +1143,7 @@
     let dirty = false;
     for (let i = 0; i < QUESTS.length; i++) {
       const q = QUESTS[i];
+      if (q.regionId && q.regionId !== regionId) continue;
       const qSt = rawQuest(q.id);
       if (!qSt || qSt.status !== 'in_progress') continue;
       if (!qSt.steps) qSt.steps = {};

@@ -115,16 +115,30 @@
   const HUB_SERVICE_REACH = 240; // px — standing at an authored approach point
   const LOREKEEPER_QUEST_ID = 'lorekeeper_verdant_tally';
 
-  function hubServicesFor(world) {
-    const profile = world && world.continentProfile;
+  function hubServicesFor(args) {
+    const game = window.__game;
+    const { world, player, raid, lootSys } = args || {};
+    if (!game || game.screen !== 'raid' || game.state.screen !== 'raid' ||
+        game.insideDungeon || game.state.insideDungeon || !world || world.isDungeon ||
+        world !== game.world || player !== game.player || raid !== game.raid ||
+        !player?.alive || !(player.hp > 0) || raid?.state !== 'active' || raid.outcome ||
+        world.region?.id !== 'verdant' || raid.region !== world.region ||
+        (lootSys && lootSys !== game.lootSys)) return null;
+    const profile = world.continentProfile;
+    if (profile?.id !== 'verdant' || profile !== raid.region.continentProfile) return null;
     return profile && Array.isArray(profile.hubServices) ? profile.hubServices : null;
   }
 
-  function hubServiceAt(world, serviceId) {
-    const services = hubServicesFor(world);
+  function nearbyHubService(args) {
+    const services = hubServicesFor(args);
+    return services?.find(svc => svc.regionId === 'verdant' && serviceInReach(args.player, svc)) || null;
+  }
+
+  function hubServiceAt(args, serviceId) {
+    const services = hubServicesFor(args);
     if (!services) return null;
     for (let i = 0; i < services.length; i++) {
-      if (services[i] && services[i].id === serviceId) return services[i];
+      if (services[i]?.regionId === 'verdant' && services[i].id === serviceId) return services[i];
     }
     return null;
   }
@@ -153,9 +167,8 @@
   }
 
   function interactHubService(serviceId, args) {
-    const world = args && args.world;
     const player = args && args.player;
-    const svc = hubServiceAt(world, serviceId);
+    const svc = hubServiceAt(args, serviceId);
     if (!svc) return { ok: false, msg: 'No such hub service.' };
     if (!serviceInReach(player, svc)) {
       return { ok: false, serviceId: svc.id, msg: 'Walk closer to the ' + svc.name + ' first.' };
@@ -186,7 +199,7 @@
   }
 
   function acceptHubQuest(serviceId, questId, args) {
-    const svc = hubServiceAt(args && args.world, serviceId);
+    const svc = hubServiceAt(args, serviceId);
     if (!svc || svc.role !== 'quest') return { ok: false, msg: 'Not a quest giver.' };
     if (!serviceInReach(args && args.player, svc)) return { ok: false, msg: 'Walk closer first.' };
     if (!RS.Quests || typeof RS.Quests.start !== 'function') return { ok: false, msg: 'The journal is shut.' };
@@ -218,7 +231,7 @@
   }
 
   function buyHubSupply(serviceId, entryId, args) {
-    const svc = hubServiceAt(args && args.world, serviceId);
+    const svc = hubServiceAt(args, serviceId);
     if (!svc || svc.role !== 'provision') return { ok: false, msg: 'Not a trading post.' };
     if (!serviceInReach(args && args.player, svc)) return { ok: false, msg: 'Walk closer first.' };
     if (!RS.Shop || typeof RS.Shop.catalog !== 'function') return { ok: false, msg: 'The crates are sealed.' };
@@ -242,7 +255,7 @@
     // the SAME native catalog line with collection credit suppressed. Any
     // failed/partial credit restores the exact pre-debit snapshot — true
     // rollback even against a mocked add — and nothing here writes a save.
-    const snapshot = inv.items.map(st => ({ id: st.id, count: st.count }));
+    const snapshot = inv.items.map(st => ({ ...st }));
     if (!takeCarriedCoins(inv, entry.price)) {
       inv.items = snapshot;
       return { ok: false, msg: 'The coin purse slipped.' };
@@ -258,6 +271,6 @@
   }
 
   RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS,
-    interactHubService: interactHubService, acceptHubQuest: acceptHubQuest, buyHubSupply: buyHubSupply,
+    nearbyHubService, interactHubService: interactHubService, acceptHubQuest: acceptHubQuest, buyHubSupply: buyHubSupply,
     HUB_SERVICE_REACH: HUB_SERVICE_REACH, LOREKEEPER_QUEST_ID: LOREKEEPER_QUEST_ID });
 })();
