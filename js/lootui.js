@@ -267,6 +267,24 @@
     render();
   }
 
+  // Pilgrim Eirin's field echoes: short, spoiler-safe magical voice clues
+  // appended to the lore text of known landmark journal notes. Display-only
+  // (textContent append, no XP/save impact) and unknown or inherited note
+  // ids never receive an echo.
+  const FIELD_ECHOES = {
+    poi_druid_stone_circle: 'Eirin whispers through the ring: "Old roots remember what the stones forgot. Tread gently, little scavenger, and the circle will remember you too."',
+    poi_whispering_obelisk_grove: 'Eirin hums beneath the spire: "This stone sings a note older than speech. Stand beneath it and hold still — it hums back to those who listen."',
+    poi_sunken_watchtower: 'Eirin calls up from the flooded stair: "Salt has claimed these steps, but the lookout\u2019s lamp still waits for a steady hand and a dry spark."',
+    poi_frozen_cairn_altar: 'Eirin breathes frost into the cairn: "Cold keeps more than it takes. What is stacked in ice is only sleeping — wake it with care, not force."',
+    poi_shipwreck_cove: 'Eirin murmurs from the hull: "The sea keeps every promise the tide breaks. Listen close beneath the waterline, and the wreck will tell its tale."'
+  };
+
+  function fieldEcho(noteId) {
+    if (noteId == null) return '';
+    const key = String(noteId);
+    return Object.prototype.hasOwnProperty.call(FIELD_ECHOES, key) ? FIELD_ECHOES[key] : '';
+  }
+
   // Open the lore journal sheet for a read note. `firstTime` controls the
   // kicker/XP line; the XP itself was already awarded by the loot system.
   function openLore(info, firstTime, xpAwarded) {
@@ -275,7 +293,11 @@
     if (el.loreIco) el.loreIco.innerHTML = RS.Icons.svg('journal');
     if (el.loreKicker) el.loreKicker.textContent = firstTime ? 'NEW JOURNAL ENTRY' : 'JOURNAL · ALREADY READ';
     if (el.loreTitle) el.loreTitle.textContent = info.title || 'Tattered Journal';
-    if (el.loreText) el.loreText.textContent = info.text || '';
+    if (el.loreText) {
+      const original = info.text || '';
+      const echo = fieldEcho(info.id);
+      el.loreText.textContent = echo ? original + '\n\n' + echo : original;
+    }
     if (el.loreSource) el.loreSource.textContent = info.source ? 'Found at: ' + info.source : '';
     if (el.loreXp) {
       if (firstTime && xpAwarded > 0) {
