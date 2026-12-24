@@ -371,7 +371,7 @@
     lootSys.onAscendDungeon = function (con) { changeDungeonFloor(-1); };
     lootSys.onHiddenExitDungeon = function (con) { useHiddenExit(con); };
     lootSys.onEnterSecretDungeon = function (con) { enterSecretDungeon(con); };
-    lootSys.onExitSecretDungeon = function (con) { exitSecretDungeon(con); };
+    lootSys.onExitSecretDungeon = exitSecretDungeon;
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
     };
@@ -1002,7 +1002,7 @@
     return true;
   }
 
-  function exitSecretDungeon(con) {
+  function exitSecretDungeon() {
     if (!state.insideDungeon || !dungeonSession || !overworld || !player || !combat || !lootSys || !raid) return false;
     const session = dungeonSession;
     if (session.id !== SECRET_VAULT_SESSION_ID) return false;
@@ -1022,11 +1022,8 @@
     lootSys.setWorld(world);
     if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
     dungeonSession = back;
-    const door = con || (function () {
-      const list = world.containers || [];
-      for (let i = 0; i < list.length; i++) if (list[i].portalKind === 'secret_enter') return list[i];
-      return null;
-    })();
+    // The return portal is in vault coordinates. Land beside the parent floor's Root Door.
+    const door = (back.world.containers || []).find(c => c.portalKind === 'secret_enter');
     const spot = door ? landNearDoor(world, door.x, door.y) : { x: 1200, y: 1085 };
     player.x = spot.x;
     player.y = spot.y;
