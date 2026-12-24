@@ -121,7 +121,7 @@
     if (el.hint) {
       const touch = RS.Pause.isTouch ? RS.Pause.isTouch() : false;
       el.hint.textContent = touch
-        ? 'Left thumb moves · Right thumb aims & casts · Hold SPRINT to run · Tap chests to loot'
+        ? 'Left thumb moves · Right thumb aims & casts · Tap Sprint to toggle on/off · Tap chests to loot'
         : 'WASD move · Click to cast or swing · 1–4 spells · P prayer · Shift sprint · E loot/harvest · H heal · I pack';
     }
   }
