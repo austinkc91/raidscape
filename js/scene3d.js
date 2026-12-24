@@ -2320,7 +2320,7 @@
   // secondary tile (neighbour biome ground tile or feature overlay) and the
   // blend weight between the two tiles. Results land in the scratch object
   // `_tn` (no per-node allocation).
-  const _tn = { r: 0, g: 0, b: 0, tile: TILE.grass, tile2: TILE.grass, altW: 0 };
+  const _tn = { r: 0, g: 0, b: 0, tile: TILE.grass, tile2: TILE.grass, altW: 0, relief: false };
   // Regional surfaces encode different atlas materials, not a single grass
   // tile with a recolor. The final column supplies distinct atmospheric tint.
   // No changes to world height/collision, POI positions, or weather state.
@@ -2351,6 +2351,66 @@
     tide:[48,TILE.sand,'#c7b997'],obs:[46,TILE.stone,'#8e7770'],
     abyss:[40,TILE.slate,'#85748e']
   };
+  // Roadmap #4/#5 physical relief materials: a separate supported control,
+  // never folded into CONTINENT_SURFACES/CONTINENT_TRAILS (those stay exactly
+  // as authored). Each pair is [crest-exposed tile, damp hollow tile] using
+  // only existing natural atlas materials; no paving. Inert for every region
+  // without authored 48k landforms.
+  const RELIEF_PAIRS = {
+    verdant:[TILE.dirt,TILE.mud],   // woodland ridge bared earth; Rootbound hollow damp mud
+    emerald:[TILE.dirt,TILE.mud],
+    sable:[TILE.moss,TILE.mud],
+    dread:[TILE.slate,TILE.mud],
+    sun:[TILE.sand,TILE.mud]
+  };
+  // Bounded precompute for the doubled native 48k pilot only. Mirrors the
+  // profile compiler's descriptor validation, caches trig once per landform
+  // array, and keeps every other world's computational result bit-identical.
+  let _reliefSrc = null, _reliefState = null;
+  function reliefState(world) {
+    const prof = world && world.continentProfile;
+    const lf = prof && prof.terrain && prof.terrain.landforms;
+    if (!prof || !Array.isArray(lf) || !lf.length) return null;
+    const lb = prof.localBounds;
+    // Same gate as the profile sampler: only the real 48k pilot carries
+    // physical landforms, so 24k atlas fallbacks and Haven never shift.
+    if (!lb || lb[0] !== 48000 || lb[1] !== 32000) return null;
+    if (lf === _reliefSrc) return _reliefState;
+    const items = [];
+    for (const f of lf) {
+      if (!f || (f.kind !== 'ridge' && f.kind !== 'basin')) continue;
+      const cx = f.cx, cy = f.cy, rx = f.rx, ry = f.ry, rot = f.rotation, height = f.height;
+      if (![cx, cy, rx, ry, rot, height].every(Number.isFinite)) continue;
+      if (rx <= 0 || ry <= 0 || Math.abs(height) > 200) continue;
+      items.push({ cx, cy, rx, ry, c: Math.cos(rot), s: Math.sin(rot), height });
+    }
+    _reliefSrc = lf;
+    _reliefState = items.length ? { items } : null;
+    return _reliefState;
+  }
+  // Analytic authored-relief height at (x,y): equals sampling the real
+  // profile with and without its landforms wherever ground stays above the
+  // world floor, and is exactly zero outside every compact ellipse, so
+  // unsupported areas keep the previous surface with no seam or ring.
+  function reliefDelta(st, x, y) {
+    let sum = 0;
+    for (const f of st.items) {
+      const dx = x - f.cx, dy = y - f.cy;
+      const u = (dx * f.c + dy * f.s) / f.rx, v = (-dx * f.s + dy * f.c) / f.ry;
+      const q = 1 - (u * u + v * v);
+      if (q <= 0) continue;
+      sum += f.height * q * q;
+    }
+    return sum;
+  }
+  // Bounded local grade from the same analytic support (matches the terrain
+  // sampler's ±60 central difference scale); cheap pure arithmetic, no
+  // per-frame rendering added.
+  function reliefGrade(st, x, y) {
+    const gx = (reliefDelta(st, x + 60, y) - reliefDelta(st, x - 60, y)) / 120;
+    const gy = (reliefDelta(st, x, y + 60) - reliefDelta(st, x, y - 60)) / 120;
+    return Math.hypot(gx, gy);
+  }
   function blendHex(a,b,t) {
     let out=0;
     for(const shift of [16,8,0])out|=Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t)<<shift;
@@ -2385,6 +2445,39 @@
       _tn.b=((a[2]*(1-patch)+b[2]*patch)*(1-road)+c[2]*road)*v;
       _tn.tile=style[0];_tn.tile2=road>.22?trail[1]:style[1];
       _tn.altW=road>.22?Math.max(.4,road):patch*.75;
+      // Leave the trail and its shoulder intact. Fade steep slopes out
+      // instead of switching the material at the grade limit.
+      _tn.relief = false;
+      const st = road === 0 && reliefState(world);
+      if (st) {
+        const rel = reliefDelta(st, x, y);
+        if (Math.abs(rel) > 6) {
+          const crest = rel > 0;
+          const pair = RELIEF_PAIRS[world.continentProfile.id];
+          const tile = pair ? pair[crest ? 0 : 1] : (crest ? style[1] : TILE.mud);
+          const grade = reliefGrade(st, x, y);
+          const slope = smoothstep(clamp(((crest ? .55 : .5) - grade) / .1, 0, 1));
+          const distance = RS.ContinentProfiles.distanceToPath(world.paths || [], x, y);
+          const shoulder = trail[0] * .62 + trail[0] + 36;
+          const clearance = distance - shoulder;
+          const strength = Math.min((Math.abs(rel) - 6) / (crest ? 46 : 30),
+            clearance / (4 * CELL), slope);
+          if (strength > 0) {
+            _tn.relief = true;
+            if (tile === style[1]) {
+              _tn.altW += (1 - _tn.altW) * smoothstep(Math.min(1, strength));
+            } else if (strength <= .66) {
+              // A triangle has one secondary slot. Fade dirt to zero before
+              // mud starts. The .36 gap covers a cell diagonal along roads
+              // (4 * .36 cells) and across the native basin (10.8 height).
+              _tn.altW *= 1 - smoothstep(Math.min(1, strength / .3));
+            } else {
+              _tn.tile2 = tile;
+              _tn.altW = smoothstep(Math.min(1, (strength - .66) / .34));
+            }
+          }
+        }
+      }
       return _tn;
     }
     const polys = BIOME_POLYS;
@@ -2608,6 +2701,7 @@
     const nodeCount = stride * (rows + 1);
     const hgrid = new Float32Array(nodeCount);
     const colGrid = new Float32Array(nodeCount * 3);
+    const reliefGrid = reliefState(world) ? new Uint8Array(nodeCount) : null;
     const altWGrid = new Float32Array(nodeCount);
     const altTileGrid = new Uint8Array(nodeCount);
     const domTileGrid = new Uint8Array(nodeCount);
@@ -2619,6 +2713,7 @@
         hgrid[ni] = computeHeight(x, y, world);
         const tn = terrainNode(x, y, world);
         colGrid[ni * 3] = tn.r; colGrid[ni * 3 + 1] = tn.g; colGrid[ni * 3 + 2] = tn.b;
+        if (reliefGrid) reliefGrid[ni] = tn.relief;
         altWGrid[ni] = tn.altW;
         altTileGrid[ni] = tn.tile2;
         domTileGrid[ni] = tn.tile;
@@ -2695,7 +2790,9 @@
         const s = w3 + (sA === sC ? w1 : 0) + (sB === sC ? w2 : 0);
         if (s > bw) { bw = s; t2 = sC; }
       }
-      const mixing = bw >= 0.10 && t2 !== t1;
+      // Keep faint relief blends consistent across shared triangle edges.
+      const relief = reliefGrid && (reliefGrid[iA] || reliefGrid[iB] || reliefGrid[iC]);
+      const mixing = (relief ? bw > 0 : bw >= 0.10) && t2 !== t1;
       if (!mixing) { t2 = t1; }
       emitVert(iA, t1, t2, mixing ? clamp(sA === t2 ? w1 : 0, 0, 1) : 0);
       emitVert(iB, t1, t2, mixing ? clamp(sB === t2 ? w2 : 0, 0, 1) : 0);
