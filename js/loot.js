@@ -3776,6 +3776,8 @@
     this.near = null;     // nearest interactable container / harvest node
     this.healCd = 0;
     this.lastError = '';
+    // Crown of the Seeker treasure resonance: one coarse cue per raid, ever.
+    this._crownResonanceDone = false;
     // Dungeon hooks wired in main.js: stepping through an entrance portal
     // swaps the world to the interior dungeon, and the exit gate swaps back.
     this.onEnterDungeon = null;
@@ -3823,6 +3825,7 @@
     if (!this.player.alive) { this.search = null; this.near = null; return; }
 
     this.near = this._findNear();
+    this._crownResonanceScan();
 
     if (input.consumeInteract()) this.tryInteract();
     if (input.consumeHeal()) this.tryHeal();
@@ -3865,6 +3868,57 @@
           else this.completeSearch(c);
         }
       }
+    }
+  };
+
+  // Crown of the Seeker unique treasure resonance (roadmap #24). While a
+  // genuine crown (plain or gem-socketed) is actually worn, the first time a
+  // concealed closed high-glint cache (rank 3+) lies within 420 units behind
+  // solid geometry, the crown hums exactly ONE coarse cardinal hint for the
+  // whole raid — a rough direction only, never item names, coordinates,
+  // contents, extra loot or any Save mutation. Unequipped, low-glint,
+  // already-opened, visible, out-of-range, dead and dungeon cases never
+  // resonate, and leaving/re-entering a dungeon cannot repeat the cue.
+  LootSystem.prototype._crownResonanceScan = function () {
+    if (this._crownResonanceDone) return;
+    const world = this.world;
+    if (!world || world.isDungeon || typeof world.segBlocked !== 'function') return;
+    let headId = (this.inv && this.inv.gearIds) ? this.inv.gearIds.head : null;
+    if (!headId && this.player && this.player.gearDefs && this.player.gearDefs.head) {
+      headId = this.player.gearDefs.head.id;
+    }
+    if (!headId || (headId !== 'clue_crown' && headId.indexOf('clue_crown__s') !== 0)) return;
+    const p = this.player;
+    if (!p || p.alive === false || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+    for (let i = 0; i < this.containers.length; i++) {
+      const c = this.containers[i];
+      if (!c || c.state !== 'closed' || c.portal || c.breakable || c.journal ||
+          c.isNode || c.drop || c.type === 'drop') continue;
+      if ((c.glintRank || 0) < 3) continue;
+      const dx = c.x - p.x, dy = c.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 420 || d < 1) continue;
+      // Concealed only: solid geometry between the raider and the cache edge.
+      const inset = Math.min(d - 1, (c.r || 0) + 12);
+      const ex = c.x - (dx / d) * inset, ey = c.y - (dy / d) * inset;
+      // segBlocked dedupes via a _segStamp array plus a _segGen counter. If
+      // this world is a prototype-chain view, the inherited stamp array would
+      // corrupt the parent's next LOS test; give the view its own zeroed copy
+      // so both keep independent, correct results.
+      if (!Object.prototype.hasOwnProperty.call(world, '_segStamp')) {
+        const inherited = world._segStamp;
+        world._segStamp = inherited ? new Int32Array(inherited.length)
+          : new Int32Array((world.colliders || []).length + 64);
+      }
+      if (!world.segBlocked(p.x, p.y, ex, ey, true)) continue;
+      let dir;
+      if (Math.abs(dx) >= Math.abs(dy)) dir = dx > 0 ? 'east' : 'west';
+      else dir = dy > 0 ? 'south' : 'north';
+      this._crownResonanceDone = true;
+      if (RS.UI && RS.UI.showHint) {
+        RS.UI.showHint('SEEKER CROWN RESONANCE — concealed treasure stirs to the ' + dir.toUpperCase() + '.', 5);
+      }
+      return;
     }
   };
 
