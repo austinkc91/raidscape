@@ -558,13 +558,17 @@
   // Pre-expansion regions generate at the default 24000x16000 extent. A
   // continent-profile region that opts into the physical 48000x32000 extent
   // doubles every raw coordinate. A legacy grave saved before that expansion
-  // (no extentW/extentH marker) is migrated exactly once — the first time it
-  // is opened inside the expanded world: scaled to the normalized 2x space,
-  // nudged to the nearest actually-clear spot when the scaled point is
-  // blocked, and stamped with the durable physical extent. Gear, timer and
-  // looted count carry over untouched. If storage is full the durable grave
-  // rolls back to the exact legacy object, so a retry or reload re-migrates
-  // cleanly — never a duplicate grave and never a double scale.
+  // (no extent marker, or a marker stamped with an older/legacy extent) is
+  // migrated exactly once — the first time it is opened inside the expanded
+  // world: scaled to the normalized 2x space, nudged to the nearest actually-
+  // clear spot when the scaled point is blocked, and stamped with the durable
+  // physical extent. Only a grave already stamped with the exact extent of
+  // this world is treated as migrated. Gear, timer and looted count carry
+  // over untouched. The durable write is a single Save transaction commit: on
+  // quota failure txAbort restores the exact prior profile in memory AND on
+  // disk, and the raid fails closed (no chest at a stale coordinate) so a
+  // retry or reload re-migrates cleanly — never a duplicate grave and never a
+  // double scale.
   var LEGACY_EXTENT_W = 24000;
   var LEGACY_EXTENT_H = 16000;
 
@@ -591,11 +595,20 @@
     return { x: x, y: y };
   }
 
+  // Returns the migrated grave when it was committed durably, null when no
+  // migration applies (already exact, foreign region, unexpanded world), and
+  // false when a migration was needed but the durable write failed — the
+  // caller must then fail closed instead of placing a chest at a stale
+  // pre-expansion coordinate.
   function migrateLegacyGraveExtent(grave, world, regionId) {
     if (!grave || !world || !RS.Save || !RS.Save.setGravestone) return null;
     if (grave.regionId !== regionId) return null;
+    // Compare the stored extent against the actual intended extent of this
+    // world: only the exact expanded stamp skips. An older marker (e.g. the
+    // legacy 24000x16000) is a grave generated pre-expansion and migrates.
     if (typeof grave.extentW === 'number' && isFinite(grave.extentW) &&
-        typeof grave.extentH === 'number' && isFinite(grave.extentH)) return null;
+        typeof grave.extentH === 'number' && isFinite(grave.extentH) &&
+        grave.extentW === world.w && grave.extentH === world.h) return null;
     var sc = legacyExtentScale(world);
     if (!sc) return null;
     var nx = U.clamp(Math.round(grave.x * sc.sx), 100, world.w - 100);
@@ -616,12 +629,33 @@
       extentH: world.h,
     };
     var prev = grave;
-    // setGravestone persists internally and never throws; save() reports the
-    // real write result so a full-storage rollback stays possible.
+    // Single durable write: txBegin defers every internal save() and
+    // snapshots the exact prior profile; txCommit is the one observable
+    // storage write and its real result decides. Commit failure or any throw
+    // aborts back to the exact legacy grave in memory and on disk (the
+    // failed write never landed), so memory and disk can never diverge.
+    if (typeof RS.Save.txBegin === 'function' &&
+        typeof RS.Save.txCommit === 'function' &&
+        typeof RS.Save.txAbort === 'function') {
+      var opened = false;
+      try {
+        RS.Save.txBegin();
+        opened = true;
+        RS.Save.setGravestone(migrated);
+        if (RS.Save.txCommit() === true) return migrated;
+        RS.Save.txAbort();
+        return false;
+      } catch (e) {
+        if (opened) { try { RS.Save.txAbort(); } catch (e2) { /* best-effort */ } }
+        return false;
+      }
+    }
+    // Defensive fallback for a Save build without transactions: still one
+    // logical migration, failing closed on an unverifiable write.
     RS.Save.setGravestone(migrated);
     var ok = true;
     try { ok = RS.Save.save ? RS.Save.save() !== false : true; } catch (e) { ok = false; }
-    if (!ok) RS.Save.setGravestone(prev); // durable state rolled back; this raid still opens the migrated chest
+    if (!ok) { RS.Save.setGravestone(prev); return false; }
     return migrated;
   }
 
@@ -869,10 +903,16 @@
     }
 
     // One-time legacy 24k -> normalized 2x extent migration for this world.
-    // On a storage rollback the migrated object is still used for this raid's
-    // runtime chest so gear is never misplaced; durable state stays legacy.
+    // A failed durable commit fails closed: no chest is placed at a stale
+    // pre-expansion coordinate and the exact legacy grave stays on disk for a
+    // clean retry.
     let runtimeGrave = grave;
     const migrated = migrateLegacyGraveExtent(grave, rt.world, rt.regionId);
+    if (migrated === false) {
+      rt.container = null;
+      hideHud();
+      return;
+    }
     if (migrated) runtimeGrave = migrated;
 
     if (rt.world && !rt.world.isDungeon && runtimeGrave.regionId === rt.regionId && rt.lootSys) {
