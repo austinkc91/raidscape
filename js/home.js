@@ -2014,6 +2014,7 @@
     lampId: null,
     slayerTab: 'task', // 'task' | 'shop'
     notice: '',
+    rumorTopic: null, // contextual Haven whisper shown inside an NPC card
   };
 
   function escHub(s) {
@@ -2076,6 +2077,7 @@
     if (!npc) return;
     RS.Audio.click();
     hubState.notice = '';
+    hubState.rumorTopic = null;
     if (npc.modal === 'shop') {
       openHubModal('shop', { npcId: npc.id });
     } else if (npc.modal === 'quests') {
@@ -2134,6 +2136,42 @@
     }
   }
 
+  // Optional contextual whispers: per-NPC rumor topics that deepen existing lore
+  // (Druid Circle / Obelisk Grove plaques, Runic Monolith Ring seal) without
+  // touching the save or replacing core Bank/Smith actions.
+  function havenLoreRead(id) {
+    return !!(RS.Save && RS.Save.isLoreRead && RS.Save.isLoreRead(id));
+  }
+
+  const HAVEN_RUMORS = {
+    borrowed_dawn_ledger: {
+      npc: 'banker',
+      label: 'Ask about the Lost Ledger (Rumor)',
+      lines: function () {
+        if (havenLoreRead('poi_druid_stone_circle') && havenLoreRead('poi_whispering_obelisk_grove')) {
+          return [
+            'So you have read the Oath of the Verdant Ring and stood beneath the whispering obelisks. Then the ledger\u2019s last page is yours to read: the Borrowed Dawn never lost its road \u2014 it was signed for at a black spire that hums in two voices.',
+            'The Humming Spire, raider. The cultists up there wear Haven\u2019s seal and pay in dawns that never rose. Cross the ledger\u2019s final column against the grove\u2019s cult tally \u2014 and mind the ridge at dusk.',
+          ];
+        }
+        return [
+          'You ask after the dawn ledger? Aldric lowers his voice. \u201CIt vanished the night the Borrowed Dawn caravan stopped answering its bells. Every page of that book was a delivery Haven paid for twice.\u201D',
+          'The last entry was inked in Oldwood script, and only the Druid Circle kept tallies of wagons passing under their pines. Start where the mossy stones drink the rain, raider \u2014 the circle remembers what the ledger forgot.',
+        ];
+      },
+    },
+    borrowed_dawn_forge: {
+      npc: 'smith',
+      label: 'Ask about the Cold Forge (Rumor)',
+      lines: function () {
+        return [
+          'Thoren taps the cold anvil and the whole forge answers. \u201CYou hear it too, then \u2014 the hammer that rings by itself at Frostpeak? That forge was never dead. It was muzzled.\u201D',
+          'The Runic Monolith Ring seals the same ley-line my grandfather fed with runic iron, and the Borrowed Dawn ledger pays for steel that never left the mountain. Five stones, one seal, one dawn signed for but never collected. Bring back runic iron and I\u2019ll show you what a true dawn sounds like.',
+        ];
+      },
+    },
+  };
+
   function renderNpcDialogueView() {
     const npc = findNpc(hubState.npcId);
     if (!npc) return '';
@@ -2142,6 +2180,14 @@
       '<div class="hub-dlg-quote">“' + escHub(npc.greeting) + '”</div>';
     for (let i = 0; i < npc.dialogue.length; i++) {
       h += '<p class="hub-dlg-line">' + escHub(npc.dialogue[i]) + '</p>';
+    }
+    const activeRumor = hubState.rumorTopic ? HAVEN_RUMORS[hubState.rumorTopic] : null;
+    if (activeRumor && activeRumor.npc === npc.id && hubState.mode === 'npc') {
+      h += '<span class="hub-dlg-stat">HAVEN WHISPERS</span>';
+      const wl = activeRumor.lines();
+      for (let i = 0; i < wl.length; i++) {
+        h += '<p class="hub-dlg-line">' + escHub(wl[i]) + '</p>';
+      }
     }
     if (npc.id === 'banker' && hubState.notice) {
       h += '<div class="hub-notice">' + escHub(hubState.notice) + '</div>';
@@ -2152,11 +2198,13 @@
     }
     if (npc.id === 'smith') {
       h += '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="open-quest" data-quest="forge_frostpeak">Ask about Frostpeak Forge (Quest)</button>';
+      h += '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="ask-rumor" data-topic="borrowed_dawn_forge">' + HAVEN_RUMORS.borrowed_dawn_forge.label + '</button>';
     }
     if (npc.id === 'banker') {
       const val = RS.Save ? RS.Save.stashValue() : 0;
       const gp = RS.Save && RS.Save.coins ? RS.Save.coins() : 0;
       const unids = RS.Sockets && RS.Sockets.listUnidentifiedInStash ? RS.Sockets.listUnidentifiedInStash() : [];
+      h += '<button class="btn btn-ghost btn-sm" type="button" data-hub-act="ask-rumor" data-topic="borrowed_dawn_ledger">' + HAVEN_RUMORS.borrowed_dawn_ledger.label + '</button>';
       if (unids.length && RS.Sockets.identifyAllInStash) {
         let unidTotal = 0, unidCost = 0;
         for (let u = 0; u < unids.length; u++) {
@@ -2444,6 +2492,16 @@
     const b = e.target.closest('[data-hub-act]');
     if (!b) return;
     const act = b.getAttribute('data-hub-act');
+    if (act === 'ask-rumor') {
+      const topic = b.getAttribute('data-topic');
+      const rumor = HAVEN_RUMORS[topic];
+      // Wrong NPC, wrong mode or unknown topic: ignore silently, never mutate the save.
+      if (!rumor || rumor.npc !== hubState.npcId || hubState.mode !== 'npc') return;
+      hubState.rumorTopic = hubState.rumorTopic === topic ? null : topic;
+      RS.Audio.click();
+      renderHubModal();
+      return;
+    }
     if (act === 'goto-tab') {
       const tab = b.getAttribute('data-tab');
       closeHubModal(true);
