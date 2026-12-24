@@ -8,12 +8,12 @@
     return !s || s.screenShake !== false;
   }
 
-  // Gameplay zoom range (owner Dec23 #296 follow-up): the old farthest
-  // zoom-out (0.7) becomes the DEFAULT and CLOSEST allowed distance; the rig
-  // can now zoom further out to 0.5 (BASE_DIST 410 / 0.5 = 820 world units,
-  // +40% linear span vs the old 585.7 max) while the hero stays readable.
-  // 0.45 was considered but not adopted without native perf/readability proof.
-  const ZOOM_MIN = 0.5;
+  // Gameplay zoom range (owner Dec23 #296 follow-up, then #31 further
+  // zoom-out): the old farthest zoom-out (0.7) stays the DEFAULT and CLOSEST
+  // allowed distance; the rig can now zoom further out to 0.35 (BASE_DIST 410
+  // / 0.35 ~= 1171 world units, +43% linear span vs the prior 0.5 bound, 2x
+  // the old 585.7 max) while the hero stays readable.
+  const ZOOM_MIN = 0.35;
   const ZOOM_MAX = 0.7;
 
   // Fixed north-up 3D rig constants, mirrored from scene3d.js (BASE_DIST 410,
@@ -167,7 +167,7 @@
 
   // Multiply the user zoom (mouse wheel / pinch). Clamped to [ZOOM_MIN,
   // ZOOM_MAX]: 0.7 is the closest (old farthest framing is now the default),
-  // 0.5 the furthest usable pull-out. Bad factors are ignored.
+  // 0.35 the furthest usable pull-out. Bad factors are ignored.
   Camera.prototype.zoomBy = function (factor) {
     if (!(factor > 0)) return this.userZoom || 1;
     this.userZoom = U.clamp((this.userZoom || 1) * factor, ZOOM_MIN, ZOOM_MAX);
