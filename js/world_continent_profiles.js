@@ -38,6 +38,34 @@
     [[24000,16000],[25600,19800],[27828,24218]],            // Greenwarden -> Elderwood Grove
     [[24000,16000],[20200,11800],[16600,8600],[14300,6500],[13700,5200]] // Greenwarden -> east of Moonfern mouth
   ];
+  // Roadmap #4 — Verdant woodland ridge and Rootbound hollow. The native
+  // 48k pilot authors two bounded local physical landforms at its named
+  // anchors: a woodland ridge beside The Verdant Crown and the Rootbound
+  // hollow below Rootbound Sanctum. Relief is analytic, compactly supported
+  // (exactly zero outside each ellipse) and physical-only: ground height and
+  // visuals, never collision, navigation or rewards. Malformed entries are
+  // inert. Only the doubled native pilot consumes landforms, so the 24k
+  // atlas fallback and every other region stay bit-identical.
+  const LANDFORM_KINDS={ridge:1,basin:1};
+  const VERDANT_LANDFORMS=[
+    {kind:'ridge',cx:7330,cy:14656,rx:2250,ry:1650,rotation:.48,height:65},  // Verdant woodland ridge
+    {kind:'basin',cx:25000,cy:5150,rx:1900,ry:1500,rotation:-.25,height:-40} // Rootbound hollow
+  ];
+  function landformRelief(landforms,x,y){
+    if(!Array.isArray(landforms))return 0;
+    let sum=0;
+    for(const f of landforms){
+      if(!f||!Object.prototype.hasOwnProperty.call(LANDFORM_KINDS,f.kind))continue;
+      const cx=f.cx,cy=f.cy,rx=f.rx,ry=f.ry,rot=f.rotation,height=f.height;
+      if(![cx,cy,rx,ry,rot,height].every(Number.isFinite))continue;
+      if(rx<=0||ry<=0||Math.abs(height)>200)continue;
+      const c=Math.cos(rot),s=Math.sin(rot),dx=x-cx,dy=y-cy;
+      const u=(dx*c+dy*s)/rx,v=(-dx*s+dy*c)/ry,q=1-(u*u+v*v);
+      if(q<=0)continue;
+      sum+=height*q*q;
+    }
+    return sum;
+  }
   function distanceToPath(paths,x,y){
     let d=Infinity;
     for(const pts of paths)for(let i=1;i<pts.length;i++){
@@ -116,7 +144,8 @@
     const profile={id,places,town,spawn,resource,zones,paths,camps,dangerZones,biome,localBounds:[w,h],
       authoredRouteIds:r.routes.map(p=>p.id),authoredRouteCount:authoredCount,additionalSpurs:spurs,
       landmarks:[{id:landmark.id,name:landmark.name,x:landmark.x,y:landmark.y,kind:'shrine',clearR:230,glow:accent}],
-      dungeons,bossLairs:[bossLair],terrain:{feature:r.terrainFeature,base:elev,amplitude:amp,wavelength:wave,detail,phase:Object.keys(recipes).indexOf(id)*.79},
+      dungeons,bossLairs:[bossLair],terrain:{feature:r.terrainFeature,base:elev,amplitude:amp,wavelength:wave,detail,phase:Object.keys(recipes).indexOf(id)*.79,
+        ...(pilot?{landforms:copy(VERDANT_LANDFORMS)}:{})},
       visual:{ground,road,accent,treeDensity:density,treeKinds,rockKey:'props/'+rock,landmarkKey:'props/'+mark,townProps},
       objectives:{gather:{placeId:resource.id,nodeType:biome.harvest},landmark:landmark.id,clearCamps:camps.map(c=>c.id),dungeons:dungeons.map(d=>d.id),boss:{placeId:boss.id,archetype:e.bossArchetype},extract:zones.map(z=>z.id)},
       status:{enabled:false,distinctBossImplemented:false,newItemDefinitionsIncluded:false,customHazardImplemented:false,terrainCollisionVerified:false}};
@@ -151,7 +180,13 @@
     const u=x*c+y*s,v=-x*s+y*c;
     const broad=high*.5*(1+Math.sin(u/wave+t.phase)*Math.cos(v/(wave*1.35)));
     const local=rise*.5*(1+Math.sin(v/detail+t.phase+.45*Math.sin(u/(detail*2))));
-    return old+broad+local;
+    let h=old+broad+local;
+    // Native 48k pilot only: bounded authored local landforms, floored at 0
+    // so hollows can never push terrain below the world floor. The 24k
+    // fallback profiles never reach this branch.
+    if(profile.localBounds&&profile.localBounds[0]===PILOT_W&&profile.localBounds[1]===PILOT_H)
+      h=Math.max(0,h+landformRelief(t.landforms,x,y));
+    return h;
   }
   function compileAll(){return Object.keys(recipes).map(compile).filter(Boolean);}
   RS.ContinentProfiles={compile,compileAll,sampleHeight,distanceToPath};
