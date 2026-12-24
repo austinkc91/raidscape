@@ -1860,7 +1860,22 @@
       return false;
     };
 
-    const nodeTypeAt = () => (prng() < 0.5 ? 'wood' : 'herb');
+    // Regional harvest selection: use the continent profile's actual biome
+    // harvest when it is a valid stock node type (e.g. Storm ore), always
+    // alongside herb. Still exactly one prng draw per node, so the pocket
+    // stream shape and quotas are unchanged.
+    const trailNodeTypes = (() => {
+      const list = [];
+      const hv = p.biome && p.biome.harvest;
+      if (hv && NODE_TYPES[hv]) list.push(hv);
+      if (list.indexOf('herb') < 0) list.push('herb');
+      return list;
+    })();
+    // Clearance and reach are checked at the largest radius this selection
+    // can produce, so the actually placed node (e.g. ore r28, scrap r24)
+    // remains genuinely clear and hero-reachable, not just a hardcoded 22.
+    const trailNodeRadius = trailNodeTypes.reduce((m, t) => Math.max(m, NODE_TYPES[t].r || 22), 22);
+    const nodeTypeAt = () => trailNodeTypes[Math.floor(prng() * trailNodeTypes.length) % trailNodeTypes.length];
     const containerTypeAt = () => ['crate', 'barrel', 'wreck'][Math.floor(prng() * 3) % 3];
 
     const makeNode = (cand, nr) => {
@@ -1954,7 +1969,7 @@
     const nodePool = [], contPool = [];
     for (const pool of pools) {
       for (const cand of pool) {
-        const nrN = eligible(cand, 22);
+        const nrN = eligible(cand, trailNodeRadius);
         if (nrN) nodePool.push({ cand, nr: nrN });
         const nrC = eligible(cand, 33);
         if (nrC) contPool.push({ cand, nr: nrC });
@@ -1965,8 +1980,8 @@
     const tryTake = (e, kind) => {
       if (kind === 'node') {
         if (!nLeft) return false;
-        if (!reachable(e.cand.x, e.cand.y, 22, e.nr.x, e.nr.y)) return false;
-        if (!eligible(e.cand, 22)) return false;
+        if (!reachable(e.cand.x, e.cand.y, trailNodeRadius, e.nr.x, e.nr.y)) return false;
+        if (!eligible(e.cand, trailNodeRadius)) return false;
         if (makeNode(e.cand, e.nr)) { nLeft--; return true; }
         return false;
       }
