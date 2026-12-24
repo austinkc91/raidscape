@@ -799,7 +799,8 @@
       short: '5 Rune Ore · Isle',
       desc: 'Mine or loot five Rune Ore from the old keep and carry them out.',
       rewardCoins: 1200,
-      rewardXp: [{ skill: 'gathering', xp: 300 }],
+      // Real Gathering skill is 'salvaging' (displayed as "Gathering").
+      rewardXp: [{ skill: 'salvaging', xp: 300 }],
     },
     {
       // Gated daily: only joins the lead rotation on Verdant market days while
@@ -824,13 +825,16 @@
       rewardXp: [{ skill: 'attack', xp: 200 }],
     },
     {
-      id: 'ore_highlands', kind: 'harvest', biome: 'highlands', nodeType: 'ore', item: 'ore', count: 5,
+      // Highland ore veins yield the native upper tiers (mithril/runite), so
+      // the harvest counts any ore grade from the accepted list below.
+      id: 'ore_highlands', kind: 'harvest', biome: 'highlands', nodeType: 'ore',
+      item: 'ore', items: ['ore', 'mithril_ore', 'runite_ore'], itemName: 'Ore', count: 5,
       icon: 'contract_harvest', accent: '#ffb066',
-      title: 'Gather 5 Rune Ore in the highlands',
-      short: '5 Rune Ore · Highlands',
-      desc: 'Mine five Rune Ore from Frostpeak Foothills veins and bring the raid home.',
+      title: 'Gather 5 Ore in the Highlands',
+      short: '5 Ore · Highlands',
+      desc: 'Mine mithril or runite ore from the Frostpeak Foothills veins and bring the raid home.',
       rewardCoins: 1100,
-      rewardXp: [{ skill: 'gathering', xp: 250 }],
+      rewardXp: [{ skill: 'salvaging', xp: 250 }],
     },
     {
       id: 'lost_camp', kind: 'camp', campId: 'camp_lost', campName: 'The Lost Camp', count: 1,
@@ -980,6 +984,7 @@
   };
 
   ContractTracker.prototype.itemName = function () {
+    if (this.contract.itemName) return this.contract.itemName;
     const d = RS.ITEMS && RS.ITEMS[this.contract.item];
     return d ? d.name : String(this.contract.item || '');
   };
@@ -1125,7 +1130,9 @@
 
   ContractTracker.prototype.onHarvest = function (node, added) {
     if (!node || !added || this.kind !== 'harvest') return;
-    if (node.type !== this.contract.nodeType || node.item !== this.contract.item) return;
+    if (node.type !== this.contract.nodeType) return;
+    const accepted = this.contract.items || [this.contract.item];
+    if (accepted.indexOf(node.item) < 0) return;
     if (node.biomeId !== this.contract.biome) return;
     this._harvested = (this._harvested || 0) + added;
     this.count = Math.min(this._harvested, this.goal);
