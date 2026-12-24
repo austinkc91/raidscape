@@ -3828,6 +3828,9 @@
     if (this.search) { this.cancelSearch(); return; }
     const c = this.near;
     if (!c || !this.player.alive || c.broken || c.breakable) return;
+    // Search authority: an occluded ordinary drop pile is never searched
+    // through the wall, even if a stale selection somehow reached here.
+    if (this._dropLosBlocked(c)) return;
     // Dungeon entrance / exit portals: step inside or leave.
     if (c.portal) {
       if (c.portalKind === 'exit') {
@@ -3916,9 +3919,6 @@
       RS.Render.spawnShockwave(c.x, c.y, 32);
       RS.Render.spawnFloat('UNLOCKED', c.x, c.y - c.h * 0.9, '#ffe08a', 13);
     }
-    // Search authority: an occluded ordinary drop pile is never searched
-    // through the wall, even if a stale selection somehow reached here.
-    if (this._dropLosBlocked(c)) return;
     this.search = { c: c, t: 0, time: c.searchTime * RS.Skills.scavengeSpeedMul(), kind: 'container' };
     c.searchT = 0;
     RS.Audio.searchStart();
