@@ -296,13 +296,31 @@
     },
   };
 
+  // Ashfall Ash Titan (canonical 'ash-boss' lair): the exact inherited
+  // Obsidian Behemoth kit plus ONE new phase-2 signature — MOLTEN CROSS —
+  // BETWEEN THE RAYS. Four fixed cardinal-relative radial magma fracture
+  // rays open from the Titan through the existing radial lines engine (no
+  // shared logic changes), count 4 and stable 4 in phase 3 (no p3Count).
+  // Unlike the Rime Warden's pursuit-free parallel glacier lanes, this is a
+  // static cross anchored on the boss: minWindup 1.7 pins the readable
+  // warning floor under enrage, and the diagonal gaps between adjacent rays
+  // stay legal continuous sidestep paths under the engine's existing cast
+  // jitter. The shared Behemoth kit itself and every other lair/dungeon
+  // fall-through remain untouched.
+  BOSS_KITS.ash_titan_molten_cross = Object.assign({}, BOSS_KITS.obsidian_behemoth, {
+    patterns: BOSS_KITS.obsidian_behemoth.patterns.concat([
+      { kind: 'lines', minPhase: 2, name: 'MOLTEN CROSS — BETWEEN THE RAYS', windup: 2.1, minWindup: 1.7, count: 4, length: 390, halfWidth: 28, dmg: 32, color: '#ff7a2f', cd: 9.0, hint: 'MOLTEN CROSS — BETWEEN THE RAYS! Four magma rays split the mesa — slip between them!' },
+    ]),
+  });
+
   // Region lair signature map (owner-approved): authored lair id ->
   // unique kit name. The Verdant Marches Brambleheart lair, the Stormfang
   // Coast Stormwing Roc lair, the Tidemarch Isles Coral Leviathan lair, the
-  // Frostveil Rime Warden lair and the Aurora Wilds Moonfang Colossus lair
-  // are signed; every other lair, dungeon boss and archetype falls through
-  // to the shared kit below, so legacy behavior is untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance' };
+  // Frostveil Rime Warden lair, the Aurora Wilds Moonfang Colossus lair and
+  // the Ashfall Ash Titan lair are signed; every other lair, dungeon boss
+  // and archetype falls through to the shared kit below, so legacy behavior
+  // is untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance', 'ash-boss': 'ash_titan_molten_cross' };
 
   function getBossKit(e) {
     if (!e) return null;
