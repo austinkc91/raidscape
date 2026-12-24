@@ -595,6 +595,10 @@
     if (hasAffix(enemy, 'shielded')) {
       enemy.shieldMax = Math.max(12, Math.round(enemy.maxHp * 0.38));
       enemy.shieldHp = enemy.shieldMax;
+      // Shieldbreaker opening: a fully charged ward is "armed". Only an armed
+      // ward that is truly shattered by a real hit can interrupt a charging
+      // ordinary enemy's pending strike. Partially regenerated slivers stay disarmed.
+      enemy._shieldArmed = true;
     }
 
     // Distinct Diablo-style name colors:
@@ -619,6 +623,9 @@
       } else if (enemy.shieldHp < enemy.shieldMax) {
         const regen = enemy.shieldMax * 0.16 * dt;
         enemy.shieldHp = Math.min(enemy.shieldMax, enemy.shieldHp + regen);
+        // Natural full regeneration re-arms the Shieldbreaker opening; a
+        // partial sliver must never falsely re-arm it.
+        if (enemy.shieldHp >= enemy.shieldMax) enemy._shieldArmed = true;
       }
     }
 
@@ -770,6 +777,20 @@
       RS.Render.spawnSparks(hitX || enemy.x, (hitY || enemy.y) - 10, 7, '#5ce1e6');
       if (enemy.shieldHp <= 0) {
         RS.Render.spawnFloat('SHIELD BROKEN', enemy.x, enemy.y - enemy.r - 28, '#5ce1e6', 12);
+      }
+    }
+    // Shieldbreaker opening: a real hit that fully shatters an armed ward while
+    // an ordinary (non-boss/superunique) enemy is mid windup cancels that one
+    // pending strike once and imposes a normal >= 0.8s attack cooldown.
+    if (enemy.shieldHp <= 0 && enemy._shieldArmed) {
+      enemy._shieldArmed = false;
+      const ordinary = !enemy.isSuperunique && !(enemy.def && enemy.def.boss);
+      if (ordinary && enemy.windup >= 0 && typeof enemy.cancelWindup === 'function') {
+        enemy.cancelWindup();
+        enemy.attackCd = Math.max(enemy.attackCd || 0, 0.8);
+        if (RS.Render) {
+          RS.Render.spawnFloat('SHATTER — STRIKE INTERRUPTED', enemy.x, enemy.y - enemy.r - 44, '#ffd166', 13);
+        }
       }
     }
     return rem;
