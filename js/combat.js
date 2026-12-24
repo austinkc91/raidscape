@@ -1278,6 +1278,12 @@
       RS.Render.spawnSparks(hitX || this.x, (hitY || this.y) - 10, 6, '#8fe6ff');
       RS.Audio.hitArmor();
     } else {
+      // 31unassisted-rival-credit: positive damage here always comes from the
+      // player side (player melee/abilities/projectiles via _applyDamage,
+      // followers via dealFollowerDamage, socket procs). Rival bolts and
+      // rival melee subtract HP directly and never reach this path, so this
+      // marker is the genuine player/follower participation flag.
+      this._playerSideDamage = true;
       const knock = (c.player.weapon.def.knock || 90) * (1 - def.knockResist);
       this.knockVx += Math.cos(ang) * knock;
       this.knockVy += Math.sin(ang) * knock;
@@ -1380,6 +1386,13 @@
 
   Enemy.prototype.die = function (c, ang) {
     this.alive = false;
+    // 31unassisted-rival-credit: an NPC-only kill (zero positive player/
+    // follower damage, e.g. an unassisted rival raider finishing a monster
+    // far from the player) keeps world death, loot, lair clearing and NPC
+    // rewards, but must not grant personal kill credit, bestiary/diary,
+    // boss log, Slayer or quest progress. main.js onKill/onEnemyDeath
+    // consume this flag to suppress exactly the personal hooks.
+    this._unassistedNpcKill = !this._playerSideDamage;
     this.deadT = 0;
     this.hpBarT = 0;
     this.hitAnimT = 0;
@@ -1504,13 +1517,19 @@
       });
     }
     RS.Render.spawnFloat('+1', cx, cy - this.r - 10, '#ffb066', 15);
-    c.kills++;
-    if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.kind, this);
+    if (!this._unassistedNpcKill) {
+      c.kills++;
+      if (RS.Alchemy && RS.Alchemy.recordKill) RS.Alchemy.recordKill(this.kind, this);
+    }
     const _killBiome = c?.world?.continentProfile ? c.world.biomeAt(this.x,this.y) : (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(this.x, this.y) : null;
-    if (RS.Collection && RS.Collection.onEnemyKill) RS.Collection.onEnemyKill(this, _killBiome ? _killBiome.id : null);
+    if (!this._unassistedNpcKill && RS.Collection && RS.Collection.onEnemyKill) RS.Collection.onEnemyKill(this, _killBiome ? _killBiome.id : null);
     if (this.def && this.def.boss) {
-      if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.kind);
-      if (RS.Collection && RS.Collection.onBossKill) RS.Collection.onBossKill(this.kind, this, c ? c.world : null);
+      // Personal boss log / pet / boss diary only on genuine participation;
+      // lair, world bossSlain and hidden-exit clearing below stay unchanged.
+      if (!this._unassistedNpcKill) {
+        if (RS.Save && RS.Save.recordBossKill) RS.Save.recordBossKill(this.kind);
+        if (RS.Collection && RS.Collection.onBossKill) RS.Collection.onBossKill(this.kind, this, c ? c.world : null);
+      }
       if (c && c.world && c.world.isDungeon && c.world.isBottomFloor) {
         c.world.bossSlain = true;
         if (c.world.hiddenExit && c.world.hiddenExit.sealed) {
