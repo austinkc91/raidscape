@@ -312,6 +312,21 @@
         [16200, 14625], [15900, 14775], [15600, 14800], [15960, 15250],
       ],
     },
+    // Task 31: the grotto's rear prompt is a dead end. Add ONE continuous trail from the
+    // road's old endpoint round the safe east side to the real front (16020, 15450, fEdge 11).
+    // The suggested 16170/16210 bends sit only 60-63u from the east pillar (16150, 15340 r44),
+    // inside the road-clearance safeguard ring (46 + r = 90), which would silently disable the
+    // pillar collider; the sweep therefore hugs the clear band at y~15230-15250 and runs the
+    // pillar's latitude at x~16250-16280 (>=90u clearance). Centerline verified clear every 5u
+    // at hero radius on seeds 424/1207; no existing collider, portal, region or road moves.
+    {
+      id: 'trail_silverwater_grotto_front_approach',
+      name: 'Grotto Front Approach',
+      points: [
+        [15960, 15250], [16100, 15230], [16250, 15250],
+        [16280, 15340], [16260, 15430], [16020, 15450],
+      ],
+    },
   ];
 
   // All new polylines to merge into world.js BASE_PATHS / PATH_SEGS.
