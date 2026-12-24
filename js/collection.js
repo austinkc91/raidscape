@@ -1275,29 +1275,113 @@
 
     const clue = activeInfo.clue;
     const meta = activeInfo.meta;
-    if (RS.Render) {
-      RS.Render.burstEmbers(st.x, st.y - 10, 24);
-      RS.Render.spawnSparks(st.x, st.y - 12, 22, meta.color);
-    }
-    if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
-
     const nextStep = (clue.step || 0) + 1;
-    if (nextStep < clue.steps.length) {
-      clue.step = nextStep;
-      RS.Save.setActiveClue(clue);
-      const ns = clue.steps[nextStep];
-      if (RS.Render) RS.Render.spawnFloat('CLUE STEP ' + (nextStep + 1) + '/' + clue.steps.length + '!', p.x, p.y - 56, meta.color, 15);
-      showToast('CLUE SCROLL', 'Next dig: ' + ns.name, meta.color);
-    } else {
-      RS.Save.recordClueCompleted(clue.tier);
-      // Award Reward Casket straight into Bank (safe even if raid fails!) + record in Collection Log
-      RS.Save.addToStash([{ id: meta.casketId, count: 1 }]);
-      recordItem(meta.casketId, 'act_clues', 1);
-      evaluateDiaries(true);
-      if (RS.Render) RS.Render.spawnFloat('REWARD CASKET FOUND!', p.x, p.y - 64, '#ffcf40', 17);
-      showToast('TREASURE TRAIL COMPLETE', meta.name + ' Reward Casket banked! Open in Camp → Log → Clues.', meta.color);
-    }
-    return true;
+    const isFinal = nextStep >= clue.steps.length;
+
+    // A dig is ONE durable commit, under the same Grand Exchange transaction
+    // contract as bank-side activation/opening: the step advance OR the
+    // completion (clue cleared + casket credit + collection record + diary
+    // claims) must all reach storage together or not at all. Every mutation
+    // uses skipSave — the commit is the single write — every postcondition is
+    // checked against immutable expectations captured BEFORE the setters ran,
+    // and all feedback (embers, sparks, audio, floats, toasts) is queued via
+    // txDefer so nothing fires until the write really lands. A refused or
+    // partial commit aborts back to the exact prior profile with zero writes
+    // and zero feedback, so a retry after storage recovery is clean and the
+    // reward can never be lost between a durable save and the casket credit.
+    const res = clueRunTransaction(function () {
+      if (!isFinal) {
+        // Step advance: build the complete intended next trail as an
+        // independent immutable snapshot BEFORE the setter (Save stores the
+        // passed object by reference, so an in-place partial mutation must
+        // not be able to redefine the expectation).
+        const steps = deepCopyTrail(clue.steps);
+        if (!steps) return { ok: false, msg: 'Clue advance failed — trail intact' };
+        const intended = {
+          tier: clue.tier,
+          step: nextStep,
+          totalSteps: clue.steps.length,
+          steps: steps,
+          startedAt: clue.startedAt
+        };
+        RS.Save.setActiveClue(intended, true);
+        if (!clueTrailCommitted(intended)) {
+          return { ok: false, msg: 'Clue advance failed — trail intact' };
+        }
+      } else {
+        // Immutable expectations captured BEFORE any setter runs.
+        const cluesBefore = RS.Save.getClues();
+        const doneBefore = (cluesBefore.completed && cluesBefore.completed[clue.tier]) || 0;
+        const totalBefore = cluesBefore.totalCompleted || 0;
+        const casketBefore = RS.Save.stashCount(meta.casketId);
+        const claimedBefore = {};
+        const snapBefore = buildDiarySnapshot();
+        const cbKeys = Object.keys((snapBefore && snapBefore.claimed) || {});
+        for (let i = 0; i < cbKeys.length; i++) {
+          if (snapBefore.claimed[cbKeys[i]]) claimedBefore[cbKeys[i]] = true;
+        }
+
+        RS.Save.recordClueCompleted(clue.tier, true);
+        // Award the Reward Casket straight into Bank (safe even if the raid
+        // fails!) — the credit stays in memory until the single commit lands.
+        RS.Save.addToStash([{ id: meta.casketId, count: 1 }], true);
+        // Checked completion postcondition: trail cleared, both counters
+        // advanced exactly once.
+        const cluesAfter = RS.Save.getClues();
+        if (!cluesAfter || cluesAfter.active !== null || !cluesAfter.completed ||
+            cluesAfter.completed[clue.tier] !== doneBefore + 1 ||
+            cluesAfter.totalCompleted !== totalBefore + 1) {
+          return { ok: false, msg: 'Clue completion failed — trail intact' };
+        }
+        // Checked casket credit.
+        if (RS.Save.stashCount(meta.casketId) !== casketBefore + 1) {
+          return { ok: false, msg: 'Casket credit failed — trail intact' };
+        }
+        // Collection log: silent + skipSave record (the commit persists it);
+        // verify exact global AND category deltas (openCasket precedent).
+        const base = canonicalBaseId(meta.casketId);
+        const log = RS.Save.getCollectionLog ? RS.Save.getCollectionLog() : null;
+        const logG = (log && log.discovered && log.discovered[base]) || 0;
+        const logC = (log && log.cats && log.cats.act_clues && log.cats.act_clues[base]) || 0;
+        recordItem(meta.casketId, 'act_clues', 1, { silent: true, skipSave: true });
+        if (!log || !log.discovered || !log.cats ||
+            log.discovered[base] !== logG + 1 ||
+            (log.cats.act_clues[base] || 0) !== logC + 1) {
+          return { ok: false, msg: 'Collection record failed — trail intact' };
+        }
+        // Diary state: evaluateDiaries is tx-aware (claims skip their own
+        // write and their toasts defer). Verify no previously claimed diary
+        // was lost by the completion pass.
+        evaluateDiaries(true);
+        const snapAfter = buildDiarySnapshot();
+        const nowClaimed = (snapAfter && snapAfter.claimed) || {};
+        const claimedKeys = Object.keys(claimedBefore);
+        for (let i = 0; i < claimedKeys.length; i++) {
+          if (!nowClaimed[claimedKeys[i]]) {
+            return { ok: false, msg: 'Diary state failed — trail intact' };
+          }
+        }
+      }
+      // Every piece of dig feedback waits for the commit; an aborted attempt
+      // leaves none of it behind.
+      RS.Save.txDefer(function () {
+        if (RS.Render) {
+          RS.Render.burstEmbers(st.x, st.y - 10, 24);
+          RS.Render.spawnSparks(st.x, st.y - 12, 22, meta.color);
+        }
+        if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
+        if (isFinal) {
+          if (RS.Render) RS.Render.spawnFloat('REWARD CASKET FOUND!', p.x, p.y - 64, '#ffcf40', 17);
+          showToast('TREASURE TRAIL COMPLETE', meta.name + ' Reward Casket banked! Open in Camp → Log → Clues.', meta.color);
+        } else {
+          const ns = clue.steps[nextStep];
+          if (RS.Render) RS.Render.spawnFloat('CLUE STEP ' + (nextStep + 1) + '/' + clue.steps.length + '!', p.x, p.y - 56, meta.color, 15);
+          showToast('CLUE SCROLL', 'Next dig: ' + ns.name, meta.color);
+        }
+      });
+      return { ok: true };
+    });
+    return !!(res && res.ok);
   }
 
   function update(dt, ctx) {
