@@ -610,6 +610,28 @@
   function clampX(v) { return Math.max(80, Math.min(WW - 80, v)); }
   function clampY(v) { return Math.max(80, Math.min(WH - 80, v)); }
 
+  // Opt-in physical extent contract. Only a real continentProfile region
+  // may opt in, and only to the single supported continent extent
+  // 48000x32000 (750x500 tiles at tile64). Any other explicit
+  // physicalBounds — legacy regions, other sizes, or malformed values — is
+  // refused with a RangeError so no world is ever generated half-sized or
+  // at an arbitrary aligned extent. Regions without physicalBounds keep the
+  // exact default CFG extent and every existing region stays byte-identical.
+  // The region object itself is never mutated.
+  const PB_CONTINENT_W = 48000;
+  const PB_CONTINENT_H = 32000;
+  function resolvePhysicalBounds(pb, region) {
+    if (!pb) return { w: WW, h: WH };
+    const isContinent = !!(region && region.continentProfile);
+    if (isContinent && typeof pb === 'object' &&
+        pb.w === PB_CONTINENT_W && pb.h === PB_CONTINENT_H) {
+      return { w: PB_CONTINENT_W, h: PB_CONTINENT_H };
+    }
+    throw new RangeError(
+      'physicalBounds opt-in requires a continentProfile region at exactly ' +
+      PB_CONTINENT_W + 'x' + PB_CONTINENT_H);
+  }
+
   // Painted lanes for a region: the shared Whispering Woods road network
   // (spawn lanes to the eight gates, bridge and village/boss spurs) plus every
   // cave and landmark trail, and any region-specific lanes declared in
@@ -741,12 +763,15 @@
     };
     this.continentProfile = this.region.continentProfile || null;
     this.modifier = modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
-    this.cols = COLS;
-    this.rows = ROWS;
+    const pb = resolvePhysicalBounds(region && region.physicalBounds, region);
+    this.w = pb.w;
+    this.h = pb.h;
+    this.cols = pb.w / TILE;
+    this.rows = pb.h / TILE;
     this.tile = TILE;
-    this.w = WW;
-    this.h = WH;
-    this.tiles = new Uint8Array(COLS * ROWS);
+    this.gridCols = Math.ceil(this.w / GRID_CELL);
+    this.gridRows = Math.ceil(this.h / GRID_CELL);
+    this.tiles = new Uint8Array(this.cols * this.rows);
     this.props = [];
     this.colliders = [];
 
@@ -825,8 +850,8 @@
     this.thicketProps = [];
     this.sortedProps = [];
     this._sceneList = [];
-    this._grid = new Array(GRID_COLS * GRID_ROWS);
-    this._shadowBuckets = new Array(GRID_COLS * GRID_ROWS);
+    this._grid = new Array(this.gridCols * this.gridRows);
+    this._shadowBuckets = new Array(this.gridCols * this.gridRows);
     this._chunks = new Map();
     this._neededChunks = new Set();
     this._mossPatches = [];
@@ -895,8 +920,8 @@
   };
 
   World.prototype.tileAt = function (tx, ty) {
-    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return T.WALL;
-    return this.tiles[ty * COLS + tx];
+    if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return T.WALL;
+    return this.tiles[ty * this.cols + tx];
   };
 
   World.prototype.isBlockTile = function (tx, ty) {
@@ -917,12 +942,12 @@
       y0 = c.y - c.h / 2; y1 = c.y + c.h / 2;
     }
     const gx0 = Math.max(0, Math.floor(x0 / GRID_CELL));
-    const gx1 = Math.min(GRID_COLS - 1, Math.floor(x1 / GRID_CELL));
+    const gx1 = Math.min(this.gridCols - 1, Math.floor(x1 / GRID_CELL));
     const gy0 = Math.max(0, Math.floor(y0 / GRID_CELL));
-    const gy1 = Math.min(GRID_ROWS - 1, Math.floor(y1 / GRID_CELL));
+    const gy1 = Math.min(this.gridRows - 1, Math.floor(y1 / GRID_CELL));
     for (let gy = gy0; gy <= gy1; gy++) {
       for (let gx = gx0; gx <= gx1; gx++) {
-        const idx = gy * GRID_COLS + gx;
+        const idx = gy * this.gridCols + gx;
         let cell = this._grid[idx];
         if (!cell) { cell = []; this._grid[idx] = cell; }
         cell.push(c);
@@ -1076,8 +1101,8 @@
     const biome = RS.Biomes.get('mirebog');
     if (!biome || !biome.poly) return;
     const CELL = 680;
-    const cols = Math.ceil(WW / CELL);
-    const rows = Math.ceil(WH / CELL);
+    const cols = Math.ceil(this.w / CELL);
+    const rows = Math.ceil(this.h / CELL);
     const zones = this.zones || [];
     const lairs = this.bossLairs || [];
     const villages = RS.VILLAGES || [];
@@ -1228,7 +1253,7 @@
   // World bounds + river + solid prop colliders (spatial hash query).
   World.prototype.isBlocked = function (x, y, r) {
     r = r || 0;
-    if (x < PLAY_MARGIN + r || y < PLAY_MARGIN + r || x > WW - PLAY_MARGIN - r || y > WH - PLAY_MARGIN - r) return true;
+    if (x < PLAY_MARGIN + r || y < PLAY_MARGIN + r || x > this.w - PLAY_MARGIN - r || y > this.h - PLAY_MARGIN - r) return true;
     if (this.riverNear(x, y, r)) {
       // Bridge decks are the only walkable crossings over the river channel.
       const okDeck = (RS.WorldRoads && RS.WorldRoads.onAnyRiverBridgeDeck)
@@ -1244,12 +1269,12 @@
       if (!onFootbridge(x, y, r) && !(RS.WorldWaterways && RS.WorldWaterways.onJetty && RS.WorldWaterways.onJetty(x, y, r))) return true;
     }
     const gx0 = Math.max(0, Math.floor((x - r) / GRID_CELL));
-    const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + r) / GRID_CELL));
+    const gx1 = Math.min(this.gridCols - 1, Math.floor((x + r) / GRID_CELL));
     const gy0 = Math.max(0, Math.floor((y - r) / GRID_CELL));
-    const gy1 = Math.min(GRID_ROWS - 1, Math.floor((y + r) / GRID_CELL));
+    const gy1 = Math.min(this.gridRows - 1, Math.floor((y + r) / GRID_CELL));
     for (let gy = gy0; gy <= gy1; gy++) {
       for (let gx = gx0; gx <= gx1; gx++) {
-        const cell = this._grid[gy * GRID_COLS + gx];
+        const cell = this._grid[gy * this.gridCols + gx];
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const c = cell[i];
@@ -1281,9 +1306,9 @@
     const minx = Math.min(ax, bx), maxx = Math.max(ax, bx);
     const miny = Math.min(ay, by), maxy = Math.max(ay, by);
     const gx0 = Math.max(0, Math.floor(minx / GRID_CELL));
-    const gx1 = Math.min(GRID_COLS - 1, Math.floor(maxx / GRID_CELL));
+    const gx1 = Math.min(this.gridCols - 1, Math.floor(maxx / GRID_CELL));
     const gy0 = Math.max(0, Math.floor(miny / GRID_CELL));
-    const gy1 = Math.min(GRID_ROWS - 1, Math.floor(maxy / GRID_CELL));
+    const gy1 = Math.min(this.gridRows - 1, Math.floor(maxy / GRID_CELL));
     // Candidate colliders are gathered from the cells whose rectangle overlaps
     // the segment's bounding box. Each collider may appear in several cells;
     // dedupe with a stamp array.
@@ -1296,7 +1321,7 @@
     let hit = false;
     for (let gy = gy0; gy <= gy1 && !hit; gy++) {
       for (let gx = gx0; gx <= gx1 && !hit; gx++) {
-        const cell = this._grid[gy * GRID_COLS + gx];
+        const cell = this._grid[gy * this.gridCols + gx];
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const c = cell[i];
@@ -1343,14 +1368,14 @@
     out = out || [];
     out.length = 0;
     const gx0 = Math.max(0, Math.floor((x - radius) / GRID_CELL));
-    const gx1 = Math.min(GRID_COLS - 1, Math.floor((x + radius) / GRID_CELL));
+    const gx1 = Math.min(this.gridCols - 1, Math.floor((x + radius) / GRID_CELL));
     const gy0 = Math.max(0, Math.floor((y - radius) / GRID_CELL));
-    const gy1 = Math.min(GRID_ROWS - 1, Math.floor((y + radius) / GRID_CELL));
+    const gy1 = Math.min(this.gridRows - 1, Math.floor((y + radius) / GRID_CELL));
     const stamp = this._segStamp || (this._segStamp = new Int32Array(this.colliders.length + 64));
     const gen = (this._segGen = (this._segGen || 0) + 1);
     for (let gy = gy0; gy <= gy1; gy++) {
       for (let gx = gx0; gx <= gx1; gx++) {
-        const cell = this._grid[gy * GRID_COLS + gx];
+        const cell = this._grid[gy * this.gridCols + gx];
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const c = cell[i];
@@ -1464,8 +1489,8 @@
   World.prototype._buildMoss = function (seed) {
     const patches = this._mossPatches;
     const CELL = 1400;
-    const cxCount = Math.ceil(WW / CELL);
-    const cyCount = Math.ceil(WH / CELL);
+    const cxCount = Math.ceil(this.w / CELL);
+    const cyCount = Math.ceil(this.h / CELL);
     for (let gy = 0; gy < cyCount; gy++) {
       for (let gx = 0; gx < cxCount; gx++) {
         const rng = cellRng(seed, gx, gy, 0x51a7e5);
@@ -2173,7 +2198,7 @@
         // ridge talus and the shoulder drop, on the side facing the heart of
         // the map. Snow ranges get frost-rimed pines.
         const nx = -sinA, ny = cosA;
-        const inward = nx * (WW * 0.5 - pc.x) + ny * (WH * 0.5 - pc.y) >= 0 ? 1 : -1;
+        const inward = nx * (this.w * 0.5 - pc.x) + ny * (this.h * 0.5 - pc.y) >= 0 ? 1 : -1;
         const shelfLo = fr + 78, shelfHi = rg.foot - 96;
         if (shelfHi > shelfLo + 30) {
           const nTree = 4 + Math.floor(rng() * 2);
@@ -2182,7 +2207,7 @@
             const bx = pc.x + cosA * t, by = pc.y + sinA * t;
             const lat = shelfLo + rng() * (shelfHi - shelfLo);
             const tx = bx + inward * nx * lat, ty = by + inward * ny * lat;
-            if (tx < 200 || ty < 200 || tx > WW - 200 || ty > WH - 200) continue;
+            if (tx < 200 || ty < 200 || tx > this.w - 200 || ty > this.h - 200) continue;
             if (MT.padAtten(tx, ty) < 0.995) continue;
             if (MT.elevation(tx, ty) < rg.H * 0.98) continue;
             if (pathNear(tx, ty, MT.ROAD_CUT + MT.ROAD_CUT_FADE + 24)) continue;
@@ -2315,7 +2340,7 @@
     pad = pad || 0;
     const skipThicket = !!(opts && opts.skipThicket);
     const skipCliff = !!(opts && opts.skipCliff);
-    if (x < 130 || y < 130 || x > WW - 130 || y > WH - 130) return false;
+    if (x < 130 || y < 130 || x > this.w - 130 || y > this.h - 130) return false;
     // Scatter props, trees and ruins stay off the mountain humps (the ranges
     // carry their own alpine pine belt on the plateau shelves).
     if (RS.Mountains && RS.Mountains.elevation(x, y) > 24) return false;
@@ -2794,20 +2819,20 @@
     const rimBand = 44;
     for (let row = 0; row < 2; row++) {
       const off = row === 0 ? 22 : rimBand + 24;
-      for (let x = 18 + row * 20; x <= WW - 18; x += 76 + rng() * 44) {
+      for (let x = 18 + row * 20; x <= this.w - 18; x += 76 + rng() * 44) {
         rim(x + (rng() - 0.5) * 24, off + (rng() - 0.5) * 26);
       }
-      for (let x = 26 - row * 18; x <= WW - 26; x += 80 + rng() * 44) {
-        rim(x + (rng() - 0.5) * 24, WH - off - (rng() - 0.5) * 26);
+      for (let x = 26 - row * 18; x <= this.w - 26; x += 80 + rng() * 44) {
+        rim(x + (rng() - 0.5) * 24, this.h - off - (rng() - 0.5) * 26);
       }
     }
     for (let row = 0; row < 2; row++) {
       const off = row === 0 ? 22 : rimBand + 24;
-      for (let y = 26 + row * 20; y <= WH - 26; y += 78 + rng() * 40) {
+      for (let y = 26 + row * 20; y <= this.h - 26; y += 78 + rng() * 40) {
         rim(off + (rng() - 0.5) * 26, y + (rng() - 0.5) * 24);
       }
-      for (let y = 30 - row * 16; y <= WH - 30; y += 80 + rng() * 40) {
-        rim(WW - off - (rng() - 0.5) * 26, y + (rng() - 0.5) * 24);
+      for (let y = 30 - row * 16; y <= this.h - 30; y += 80 + rng() * 40) {
+        rim(this.w - off - (rng() - 0.5) * 26, y + (rng() - 0.5) * 24);
       }
     }
 
@@ -2815,8 +2840,8 @@
     // Broken wall stumps and short pillars dot the old-ruins belt so it reads
     // as one continuous ruined settlement rather than only the landmark yards.
     const fragCell = 1400;
-    const fragCols = Math.ceil(WW / fragCell);
-    const fragRows = Math.ceil(WH / fragCell);
+    const fragCols = Math.ceil(this.w / fragCell);
+    const fragRows = Math.ceil(this.h / fragCell);
     for (let gy = 0; gy < fragRows; gy++) {
       for (let gx = 0; gx < fragCols; gx++) {
         const frng = cellRng(seed, gx, gy, 0x57a1c3);
@@ -2848,8 +2873,8 @@
     // foothills. They are solid (with a collider) and pushed into cliffProps
     // so copse/lone trees placed later keep clear of them.
     const cliffCell = 1150;
-    const cliffCols = Math.ceil(WW / cliffCell);
-    const cliffRows = Math.ceil(WH / cliffCell);
+    const cliffCols = Math.ceil(this.w / cliffCell);
+    const cliffRows = Math.ceil(this.h / cliffCell);
     for (let gy = 0; gy < cliffRows; gy++) {
       for (let gx = 0; gx < cliffCols; gx++) {
         const crng = cellRng(seed, gx, gy, 0x4c1ff0);
@@ -2888,8 +2913,8 @@
 
     // ---- interior copses: small tree clusters on a deterministic grid ----
     const copseCell = 520;
-    const copseCols = Math.ceil(WW / copseCell);
-    const copseRows = Math.ceil(WH / copseCell);
+    const copseCols = Math.ceil(this.w / copseCell);
+    const copseRows = Math.ceil(this.h / copseCell);
     const defaultTreeKinds = [
       { key: 'props/tree-pine', r: 12, minS: 0.38, maxS: 0.46 },
       { key: 'props/tree-pine-2', r: 15, minS: 0.39, maxS: 0.48 },
@@ -2941,8 +2966,8 @@
 
     // ---- scattered lone trees and boulders for forest texture ----
     for (let i = 0; i < 620; i++) {
-      const tx = 150 + rng() * (WW - 300);
-      const ty = 150 + rng() * (WH - 300);
+      const tx = 150 + rng() * (this.w - 300);
+      const ty = 150 + rng() * (this.h - 300);
       if (!this._landmarkClear(tx, ty, 8)) continue;
       const b = biomeAt(tx, ty);
       const bt = (b && b.theme) || theme;
@@ -2953,8 +2978,8 @@
       addTreeKind(tk, tx, ty, rng() < 0.5, s);
     }
     for (let i = 0; i < 420; i++) {
-      const bx = 150 + rng() * (WW - 300);
-      const by = 150 + rng() * (WH - 300);
+      const bx = 150 + rng() * (this.w - 300);
+      const by = 150 + rng() * (this.h - 300);
       if (!this._landmarkClear(bx, by, 6)) continue;
       const b = biomeAt(bx, by);
       const bt = (b && b.theme) || theme;
@@ -2980,8 +3005,8 @@
     // ---- fallen mossy logs scattered through woods, bog and ruins ----
     const logRng = U.mulberry32((seed ^ 0x7f3a51b9) >>> 0);
     for (let i = 0; i < 280; i++) {
-      const lx = 170 + logRng() * (WW - 340);
-      const ly = 170 + logRng() * (WH - 340);
+      const lx = 170 + logRng() * (this.w - 340);
+      const ly = 170 + logRng() * (this.h - 340);
       const lb = biomeAt(lx, ly);
       const lbId = lb && lb.id ? lb.id : '';
       const chance = lbId === 'pines' ? 0.58 : (lbId === 'mirebog' ? 0.6 : (lbId === 'ruins' ? 0.5 : 0.3));
@@ -3141,8 +3166,8 @@
     const OUTCROP_P = { highlands: 0.95, ruins: 0.9, shore: 0.55, pines: 0.32, mirebog: 0.12 };
     for (let i = 0; i < 48; i++) {
       const rngO = cellRng(this.seed, i, 7, 0x3c6ef372);
-      const x = 300 + rngO() * (WW - 600);
-      const y = 300 + rngO() * (WH - 600);
+      const x = 300 + rngO() * (this.w - 600);
+      const y = 300 + rngO() * (this.h - 600);
       const b = RS.Biomes && RS.Biomes.at ? RS.Biomes.at(x, y) : null;
       const p = b && OUTCROP_P[b.id] !== undefined ? OUTCROP_P[b.id] : 0.4;
       if (rngO() > p) continue;
@@ -3172,7 +3197,7 @@
     function addShadow(x, y, rx, ry, alpha) {
       const gx = Math.max(0, Math.floor(x / GRID_CELL));
       const gy = Math.max(0, Math.floor(y / GRID_CELL));
-      const idx = gy * GRID_COLS + gx;
+      const idx = gy * this.gridCols + gx;
       let b = buckets[idx];
       if (!b) { b = []; buckets[idx] = b; }
       b.push({ x: x, y: y, rx: rx, ry: ry, alpha: alpha });
@@ -3199,7 +3224,7 @@
   // ---------------------------------------------------------------- scatter chunk rendering
   World.prototype._renderScatter = function (c, cx, cy) {
     const x0 = cx * CHUNK, y0 = cy * CHUNK;
-    const x1 = Math.min(WW, x0 + CHUNK), y1 = Math.min(WH, y0 + CHUNK);
+    const x1 = Math.min(this.w, x0 + CHUNK), y1 = Math.min(this.h, y0 + CHUNK);
     const qx0 = x0 - SCATTER_MARGIN, qy0 = y0 - SCATTER_MARGIN;
     const qx1 = x1 + SCATTER_MARGIN, qy1 = y1 + SCATTER_MARGIN;
     c.setTransform(CHUNK_SCALE, 0, 0, CHUNK_SCALE, -x0 * CHUNK_SCALE, -y0 * CHUNK_SCALE);
@@ -3253,12 +3278,12 @@
     // ---- baked shadows from nearby props / containers / nodes ----
     const shadowReach = 130;
     const sgx0 = Math.max(0, Math.floor((qx0 - shadowReach) / GRID_CELL));
-    const sgx1 = Math.min(GRID_COLS - 1, Math.floor((qx1 + shadowReach) / GRID_CELL));
+    const sgx1 = Math.min(this.gridCols - 1, Math.floor((qx1 + shadowReach) / GRID_CELL));
     const sgy0 = Math.max(0, Math.floor((qy0 - shadowReach) / GRID_CELL));
-    const sgy1 = Math.min(GRID_ROWS - 1, Math.floor((qy1 + shadowReach) / GRID_CELL));
+    const sgy1 = Math.min(this.gridRows - 1, Math.floor((qy1 + shadowReach) / GRID_CELL));
     for (let gy = sgy0; gy <= sgy1; gy++) {
       for (let gx = sgx0; gx <= sgx1; gx++) {
-        const b = this._shadowBuckets[gy * GRID_COLS + gx];
+        const b = this._shadowBuckets[gy * this.gridCols + gx];
         if (!b) continue;
         for (let i = 0; i < b.length; i++) {
           const s = b[i];
@@ -3316,7 +3341,7 @@
         if (rng() > DECAL_P * bDensity) continue;
         const x = gx * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
         const y = gy * DECAL_CELL + 8 + rng() * (DECAL_CELL - 16);
-        if (x < 12 || y < 12 || x > WW - 12 || y > WH - 12) continue;
+        if (x < 12 || y < 12 || x > this.w - 12 || y > this.h - 12) continue;
         const onStone = self.onFlagstone(x, y);
         const r2 = rng(), r3 = rng(), r4 = rng(), r5 = rng();
         const dTint = bt.decalTint;
@@ -3370,7 +3395,7 @@
         if (rng() > COVER_P * bDensity) continue;
         const x = gx * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
         const y = gy * COVER_CELL + 10 + rng() * (COVER_CELL - 20);
-        if (x < 40 || y < 40 || x > WW - 40 || y > WH - 40) continue;
+        if (x < 40 || y < 40 || x > this.w - 40 || y > this.h - 40) continue;
         if (inZone(x, y, 10) || self.onFlagstone(x, y)) continue;
         if (RIVER && x > RIVER_MINX && x < RIVER_MAXX && self.riverNear(x, y, RIVER_SHORE + 8)) continue;
         if (LAKE && self.lakeNear(x, y, (LAKE.shore || 130) + 8)) continue;
@@ -3416,8 +3441,8 @@
   };
 
   World.prototype._drawScatterChunks = function (ctx, left, top, right, bottom) {
-    const chunksX = Math.ceil(WW / CHUNK);
-    const chunksY = Math.ceil(WH / CHUNK);
+    const chunksX = Math.ceil(this.w / CHUNK);
+    const chunksY = Math.ceil(this.h / CHUNK);
     const cx0 = Math.max(0, Math.floor(left / CHUNK));
     const cx1 = Math.min(chunksX - 1, Math.floor(right / CHUNK));
     const cy0 = Math.max(0, Math.floor(top / CHUNK));
@@ -3448,7 +3473,7 @@
         const ch = this._chunks.get(cx + ',' + cy);
         if (!ch) continue;
         const x0 = cx * CHUNK, y0 = cy * CHUNK;
-        const x1 = Math.min(WW, x0 + CHUNK), y1 = Math.min(WH, y0 + CHUNK);
+        const x1 = Math.min(this.w, x0 + CHUNK), y1 = Math.min(this.h, y0 + CHUNK);
         const sx0 = Math.max(x0, left), sy0 = Math.max(y0, top);
         const sx1 = Math.min(x1, right), sy1 = Math.min(y1, bottom);
         if (sx1 <= sx0 || sy1 <= sy0) continue;
@@ -3464,7 +3489,7 @@
   // ---------------------------------------------------------------- ground drawing (live)
   World.prototype._drawBaseGround = function (ctx, left, top, right, bottom, camX, camY, viewW, viewH) {
     const sx = Math.max(0, left), sy = Math.max(0, top);
-    const ex = Math.min(WW, right), ey = Math.min(WH, bottom);
+    const ex = Math.min(this.w, right), ey = Math.min(this.h, bottom);
     if (ex <= sx || ey <= sy) return;
     const theme = this.region.theme || {};
     const dirt = getPattern(ctx, theme.dirtKey || TILE_DIRT, theme.dirtFallback || '#6b5a3c');
@@ -3961,10 +3986,10 @@
       ctx.fillStyle = g;
       ctx.fillRect(rx, ry, rw, rh);
     }
-    if (top < edge) rimShade(0, 0, WW, edge, 0, 0, 0, edge, 0, 0, WW, Math.min(edge, WH));
-    if (bottom > WH - edge) rimShade(0, WH, WW, WH - edge, 0, WH, 0, WH - edge, 0, WH - edge, WW, edge);
-    if (left < edge) rimShade(0, 0, edge, WH, 0, 0, edge, 0, 0, 0, edge, WH);
-    if (right > WW - edge) rimShade(WW, 0, WW - edge, WH, WW, 0, WW - edge, 0, WW - edge, 0, edge, WH);
+    if (top < edge) rimShade(0, 0, this.w, edge, 0, 0, 0, edge, 0, 0, this.w, Math.min(edge, this.h));
+    if (bottom > this.h - edge) rimShade(0, this.h, this.w, this.h - edge, 0, this.h, 0, this.h - edge, 0, this.h - edge, this.w, edge);
+    if (left < edge) rimShade(0, 0, edge, this.h, 0, 0, edge, 0, 0, 0, edge, this.h);
+    if (right > this.w - edge) rimShade(this.w, 0, this.w - edge, this.h, this.w, 0, this.w - edge, 0, this.w - edge, 0, edge, this.h);
     ctx.restore();
   };
 
@@ -4269,13 +4294,13 @@
     const top = camY - viewH / 2 - 2;
     const right = camX + viewW / 2 + 2;
     const bottom = camY + viewH / 2 + 2;
-    if (right <= 0 || bottom <= 0 || left >= WW || top >= WH) return;
+    if (right <= 0 || bottom <= 0 || left >= this.w || top >= this.h) return;
     this._drawBaseGround(ctx, left, top, right, bottom, camX, camY, viewW, viewH);
     this._drawScatterChunks(ctx, left, top, right, bottom);
     const theme = this.region.theme || {};
     if (theme.tint) {
       const sx = Math.max(0, left), sy = Math.max(0, top);
-      const ex = Math.min(WW, right), ey = Math.min(WH, bottom);
+      const ex = Math.min(this.w, right), ey = Math.min(this.h, bottom);
       if (ex > sx && ey > sy) {
         ctx.save();
         ctx.fillStyle = theme.tint;
@@ -4302,13 +4327,13 @@
     if (this.continentProfile) return RS.ContinentRuntime.minimap(this,SIZE);
     // Fit the world into the square, preserving aspect ratio (whichever axis
     // is longer sets the scale). The map is centred horizontally and vertically.
-    const S = SIZE / Math.max(WW, WH);
-    const drawW = WW * S;
-    const drawH = WH * S;
+    const S = SIZE / Math.max(this.w, this.h);
+    const drawW = this.w * S;
+    const drawH = this.h * S;
     const X0 = (SIZE - drawW) / 2;
     const Y0 = (SIZE - drawH) / 2;
     // World units per logical minimap pixel (150 on the 24000-wide map).
-    const UPX = Math.max(WW, WH) / 160;
+    const UPX = Math.max(this.w, this.h) / 160;
     function px(n) { return n * UPX; }
     // Colour helpers: lighten toward warm sunlight, darken toward deep umber.
     function hexMix(hex, other, t) {
@@ -4349,20 +4374,20 @@
     // Deep forest rim: the whole sheet starts in border colour, with a soft
     // top-light / bottom-shadow wash for relief.
     c.fillStyle = mm.border;
-    c.fillRect(0, 0, WW, WH);
-    const rimGrad = c.createLinearGradient(0, 0, 0, WH);
+    c.fillRect(0, 0, this.w, this.h);
+    const rimGrad = c.createLinearGradient(0, 0, 0, this.h);
     rimGrad.addColorStop(0, 'rgba(8,12,5,0.10)');
     rimGrad.addColorStop(0.45, 'rgba(8,12,5,0.02)');
     rimGrad.addColorStop(1, 'rgba(8,12,5,0.34)');
     c.fillStyle = rimGrad;
-    c.fillRect(0, 0, WW, WH);
+    c.fillRect(0, 0, this.w, this.h);
 
     // Playable field: each biome fills its own polygon with its minimap field
     // colour, a warm sunlit centre wash, mottled glades/meadows and a seeded
     // micro-speckle so the fields read as painted terrain rather than flat fill.
     c.save();
     c.beginPath();
-    c.rect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
+    c.rect(PLAY_MARGIN, PLAY_MARGIN, this.w - PLAY_MARGIN * 2, this.h - PLAY_MARGIN * 2);
     c.clip();
     if (biomes.length) {
       for (let bi = 0; bi < biomes.length; bi++) {
@@ -4376,19 +4401,19 @@
         tracePoly(c, poly);
         c.clip();
         c.fillStyle = bm.field || mm.field;
-        c.fillRect(0, 0, WW, WH);
+        c.fillRect(0, 0, this.w, this.h);
         // sunlit centre wash fading into cooler shade at the biome's edge
-        const rg = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(WW, WH) * 0.44);
+        const rg = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(this.w, this.h) * 0.44);
         rg.addColorStop(0, 'rgba(255,246,205,0.14)');
         rg.addColorStop(0.55, 'rgba(255,246,205,0.04)');
         rg.addColorStop(1, 'rgba(10,8,4,0.10)');
         c.fillStyle = rg;
-        c.fillRect(0, 0, WW, WH);
+        c.fillRect(0, 0, this.w, this.h);
         // soft in-biome variation blobs (glades and meadow patches)
         for (let k = 0; k < 4; k++) {
           const rng = RS.U.mulberry32((this.seed + 31 * bi + 13 * k) >>> 0);
-          const x = (0.08 + rng() * 0.84) * WW;
-          const y = (0.08 + rng() * 0.84) * WH;
+          const x = (0.08 + rng() * 0.84) * this.w;
+          const y = (0.08 + rng() * 0.84) * this.h;
           const r = px(8 + rng() * 16);
           c.fillStyle = k % 2 ? 'rgba(255,246,205,0.10)' : 'rgba(12,14,6,0.16)';
           c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
@@ -4397,7 +4422,7 @@
         const srng = RS.U.mulberry32((this.seed + 57 * bi + 7) >>> 0);
         c.fillStyle = 'rgba(255,244,200,0.12)';
         for (let k = 0; k < 46; k++) {
-          const x = srng() * WW, y = srng() * WH;
+          const x = srng() * this.w, y = srng() * this.h;
           const r = px(0.35 + srng() * 0.6);
           c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
         }
@@ -4405,7 +4430,7 @@
       }
     } else {
       c.fillStyle = mm.field;
-      c.fillRect(0, 0, WW, WH);
+      c.fillRect(0, 0, this.w, this.h);
     }
     c.restore();
 
@@ -4582,7 +4607,7 @@
     if (MT && MT.ranges && MT.ranges.length) {
       c.save();
       c.beginPath();
-      c.rect(PLAY_MARGIN, PLAY_MARGIN, WW - PLAY_MARGIN * 2, WH - PLAY_MARGIN * 2);
+      c.rect(PLAY_MARGIN, PLAY_MARGIN, this.w - PLAY_MARGIN * 2, this.h - PLAY_MARGIN * 2);
       c.clip();
       c.lineJoin = 'round';
       c.lineCap = 'round';
@@ -5440,7 +5465,7 @@
     const sheet = this._buildMinimapSheet(400);
     const HUD = 160;
     const k = HUD / 400;
-    this.minimapS = HUD / Math.max(WW, WH);
+    this.minimapS = HUD / Math.max(this.w, this.h);
     this.minimapX0 = sheet.X0 * k;
     this.minimapY0 = sheet.Y0 * k;
     this.minimap = sheet.canvas;
