@@ -1208,6 +1208,8 @@
       if (typeof id === 'string' && id.indexOf('__') >= 0) continue;
       const it = allItems[id];
       if (!it || !it.rarity) continue;
+      // Level-99 mastery capes are progression-only claim rewards, never rare loot.
+      if (it.isSkillcape) continue;
       const isGear = (it.cat === 'weapon' || it.cat === 'armour' || it.cat === 'armor' || it.slot);
       if (isGear && it.rarity === wantRarity) gearPool.push(id);
       else if (isGear && (it.rarity === 'rare' || it.rarity === 'epic')) fallbackPool.push(id);
