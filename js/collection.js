@@ -2420,7 +2420,7 @@
           '<button type="button" class="prog-subtab' + (uiState.marketMode === 'sell' ? ' active' : '') + '" data-ge-mode="sell">SELL LOOT</button>' +
           '<button type="button" class="prog-subtab' + (uiState.marketMode === 'buy' ? ' active' : '') + '" data-ge-mode="buy">BUY GEAR &amp; SUPPLIES</button>' +
         '</div>' +
-        '<input type="search" class="ge-search" id="ge-search-input" placeholder="Search Grand Exchange…" value="' + (uiState.marketSearch || '').replace(/"/g, '&quot;') + '" />' +
+        '<input type="search" class="ge-search" id="ge-search-input" placeholder="Search Grand Exchange…" value="' + String(uiState.marketSearch || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;') + '" />' +
       '</div>' +
       catsHtml +
       (uiState.marketMsg ? '<div class="ge-msg">' + uiState.marketMsg + '</div>' : '') +
@@ -2430,9 +2430,21 @@
     if (searchInp) {
       searchInp.addEventListener('input', function () {
         uiState.marketSearch = searchInp.value || '';
+        // Preserve the real caret/selection across the panel re-render so midword
+        // typing and literal typed entity text (e.g. "&amp;") survive intact.
+        const selStart = typeof searchInp.selectionStart === 'number' ? searchInp.selectionStart : searchInp.value.length;
+        const selEnd = typeof searchInp.selectionEnd === 'number' ? searchInp.selectionEnd : selStart;
+        const selDir = searchInp.selectionDirection || 'none';
         renderMarketPanel(rootEl, onRefresh);
         const again = rootEl.querySelector('#ge-search-input');
-        if (again) { again.focus(); again.selectionStart = again.selectionEnd = again.value.length; }
+        if (again) {
+          again.focus();
+          const len = again.value.length;
+          const a = Math.max(0, Math.min(selStart, len));
+          const b = Math.max(0, Math.min(selEnd, len));
+          if (typeof again.setSelectionRange === 'function') again.setSelectionRange(a, b, selDir);
+          else { again.selectionStart = a; again.selectionEnd = b; }
+        }
       });
     }
 
