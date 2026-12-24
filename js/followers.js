@@ -1060,7 +1060,7 @@
       const cx = ab.id === 'frost_nova' ? target.x : active.x;
       const cy = ab.id === 'frost_nova' ? target.y : active.y;
       pulses.push({ x: cx, y: cy, r: 12, maxR: rad, color: col, t: 0, dur: 0.45 });
-      let hitCount = 0;
+      let siphonCount = 0;
       for (let i = 0; i < combat.enemies.length; i++) {
         const en = combat.enemies[i];
         if (!en || !en.alive) continue;
@@ -1071,11 +1071,15 @@
           dealFollowerDamage(en, s.dmg * mult * s.abPow, ea, combat, active.def.style);
           if (ab.id === 'frost_nova') en.slowT = Math.max(en.slowT || 0, 3.2);
           if (ab.id === 'ground_slam' && en.alert) en.alert(combat, active.x, active.y);
-          hitCount++;
+          // 31whirlwind-ward-siphon: Whirlwind siphon heals only on actual
+          // positive enemy HP loss. A fully warded (arcane shield) hit deals
+          // 0 real damage and must never credit a heal; en.hit always refreshes
+          // lastHitDamage (post-ward-absorb), so it is safe to read right here.
+          if ((en.lastHitDamage || 0) > 0) siphonCount++;
         }
       }
-      if (ab.id === 'whirlwind' && hitCount > 0) {
-        active.hp = Math.min(active.maxHp, active.hp + Math.round(hitCount * (10 + active.level)));
+      if (ab.id === 'whirlwind' && siphonCount > 0) {
+        active.hp = Math.min(active.maxHp, active.hp + Math.round(siphonCount * (10 + active.level)));
       }
       if (RS.Render && RS.Render.spawnShockwave) RS.Render.spawnShockwave(cx, cy, rad * 0.7);
       if (RS.Audio && RS.Audio.explosion) RS.Audio.explosion();
