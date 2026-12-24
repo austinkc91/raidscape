@@ -102,5 +102,175 @@
     });
   }
 
-  RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS });
+  // ---- Roadmap #10: functional Verdant hub characters & services -------
+  // Physical Greenwarden service points authored on the pilot continent
+  // profile (world_continent_profiles.js `hubServices`). Every interaction
+  // here is real state, not flavor text: the Lorekeeper offers and accepts a
+  // genuinely registered optional quest through RS.Quests; the Quartermaster
+  // barter runs on the native Camp supplies catalog priced in coins CARRIED
+  // IN THE RAID PACK (never the bank/save — no silent debit, exact rollback
+  // on any failed or partial supply credit); the Trail Guide points at a real
+  // currently-open extraction zone from the live raid. No dependency on the
+  // #29 travel graph — the Guide reads raid.zones directly.
+  const HUB_SERVICE_REACH = 240; // px — standing at an authored approach point
+  const LOREKEEPER_QUEST_ID = 'lorekeeper_verdant_tally';
+
+  function hubServicesFor(args) {
+    const game = window.__game;
+    const { world, player, raid, lootSys } = args || {};
+    if (!game || game.screen !== 'raid' || game.state.screen !== 'raid' ||
+        game.insideDungeon || game.state.insideDungeon || !world || world.isDungeon ||
+        world !== game.world || player !== game.player || raid !== game.raid ||
+        !player?.alive || !(player.hp > 0) || raid?.state !== 'active' || raid.outcome ||
+        world.region?.id !== 'verdant' || raid.region !== world.region ||
+        (lootSys && lootSys !== game.lootSys)) return null;
+    const profile = world.continentProfile;
+    if (profile?.id !== 'verdant' || profile !== raid.region.continentProfile) return null;
+    return profile && Array.isArray(profile.hubServices) ? profile.hubServices : null;
+  }
+
+  function nearbyHubService(args) {
+    const services = hubServicesFor(args);
+    return services?.find(svc => svc.regionId === 'verdant' && serviceInReach(args.player, svc)) || null;
+  }
+
+  function hubServiceAt(args, serviceId) {
+    const services = hubServicesFor(args);
+    if (!services) return null;
+    for (let i = 0; i < services.length; i++) {
+      if (services[i]?.regionId === 'verdant' && services[i].id === serviceId) return services[i];
+    }
+    return null;
+  }
+
+  function serviceInReach(player, svc) {
+    if (!player || !svc || typeof svc.x !== 'number' || typeof svc.y !== 'number') return false;
+    const px = typeof player.x === 'number' ? player.x : NaN;
+    const py = typeof player.y === 'number' ? player.y : NaN;
+    return Math.hypot(px - svc.x, py - svc.y) <= HUB_SERVICE_REACH;
+  }
+
+  // Nearest genuinely open extraction zone from the player's physical spot.
+  function guideRouteFor(player, raid) {
+    const zones = raid && Array.isArray(raid.zones) ? raid.zones : null;
+    if (!zones || !player) return null;
+    let best = null;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (!z || !z.open || typeof z.x !== 'number' || typeof z.y !== 'number') continue;
+      const distance = Math.max(1, Math.round(Math.hypot(player.x - z.x, player.y - z.y)));
+      if (!best || distance < best.distance) {
+        best = { zoneId: z.id, name: z.name || z.id, code: z.code || null, distance: distance };
+      }
+    }
+    return best;
+  }
+
+  function interactHubService(serviceId, args) {
+    const player = args && args.player;
+    const svc = hubServiceAt(args, serviceId);
+    if (!svc) return { ok: false, msg: 'No such hub service.' };
+    if (!serviceInReach(player, svc)) {
+      return { ok: false, serviceId: svc.id, msg: 'Walk closer to the ' + svc.name + ' first.' };
+    }
+    if (svc.role === 'quest') {
+      if (!RS.Quests || typeof RS.Quests.get !== 'function') return { ok: false, msg: 'The journal is shut.' };
+      const def = RS.Quests.get(LOREKEEPER_QUEST_ID);
+      if (!def) return { ok: false, msg: 'The Lorekeeper has no words for you today.' };
+      const status = typeof RS.Quests.status === 'function' ? RS.Quests.status(def.id) : 'not_started';
+      const line = def.dialogue && (status === 'in_progress' ? def.dialogue.inProgress : status === 'complete' ? def.dialogue.complete : def.dialogue.intro);
+      if (status !== 'not_started') {
+        return { ok: true, serviceId: svc.id, service: svc.name, status: status, offer: null, line: line || def.summary };
+      }
+      return { ok: true, serviceId: svc.id, service: svc.name, status: status,
+        offer: { questId: def.id, title: def.title, summary: def.summary, line: line || def.summary } };
+    }
+    if (svc.role === 'provision') {
+      if (!RS.Shop || typeof RS.Shop.catalog !== 'function') return { ok: false, msg: 'The Quartermaster\u2019s crates are sealed.' };
+      return { ok: true, serviceId: svc.id, service: svc.name, shop: 'supplies', entries: RS.Shop.catalog('supplies') || [] };
+    }
+    if (svc.role === 'relay') {
+      const route = guideRouteFor(player, args && args.raid);
+      if (!route) return { ok: false, serviceId: svc.id, msg: 'No open trail from here yet.' };
+      return { ok: true, serviceId: svc.id, service: svc.name, route: route,
+        line: 'The ' + (route.name || route.zoneId) + ' road is open — ' + route.distance + ' px from where you stand.' };
+    }
+    return { ok: false, serviceId: svc.id, msg: 'The ' + svc.name + ' keeps silent.' };
+  }
+
+  function acceptHubQuest(serviceId, questId, args) {
+    const svc = hubServiceAt(args, serviceId);
+    if (!svc || svc.role !== 'quest') return { ok: false, msg: 'Not a quest giver.' };
+    if (!serviceInReach(args && args.player, svc)) return { ok: false, msg: 'Walk closer first.' };
+    if (!RS.Quests || typeof RS.Quests.start !== 'function') return { ok: false, msg: 'The journal is shut.' };
+    if (questId !== LOREKEEPER_QUEST_ID || !RS.Quests.get(questId)) {
+      return { ok: false, msg: 'The Lorekeeper does not offer that.' };
+    }
+    const res = RS.Quests.start(questId);
+    if (!res || !res.ok) return { ok: false, msg: (res && res.msg) || 'The offer slipped away.' };
+    return { ok: true, serviceId: svc.id, questId: questId, status: RS.Quests.status(questId) };
+  }
+
+  // Debit exactly n carried coins from the raid pack stacks. Pure pack
+  // mutation — the bank/save is never consulted. Returns false (untouched)
+  // when the carried coins cannot cover n.
+  function takeCarriedCoins(inv, n) {
+    let need = n;
+    for (let i = 0; i < inv.items.length && need > 0; i++) {
+      const st = inv.items[i];
+      if (!st || st.id !== 'coins') continue;
+      const t = Math.min(need, st.count);
+      st.count -= t;
+      need -= t;
+    }
+    if (need > 0) return false;
+    for (let i = inv.items.length - 1; i >= 0; i--) {
+      if (inv.items[i].id === 'coins' && inv.items[i].count <= 0) inv.items.splice(i, 1);
+    }
+    return true;
+  }
+
+  function buyHubSupply(serviceId, entryId, args) {
+    const svc = hubServiceAt(args, serviceId);
+    if (!svc || svc.role !== 'provision') return { ok: false, msg: 'Not a trading post.' };
+    if (!serviceInReach(args && args.player, svc)) return { ok: false, msg: 'Walk closer first.' };
+    if (!RS.Shop || typeof RS.Shop.catalog !== 'function') return { ok: false, msg: 'The crates are sealed.' };
+    const inv = args && args.lootSys && args.lootSys.inv;
+    if (!inv || !Array.isArray(inv.items) || typeof inv.count !== 'function') {
+      return { ok: false, msg: 'Your pack is empty-handed.' };
+    }
+    const entry = (RS.Shop.catalog('supplies') || []).find(e => e && e.id === entryId);
+    if (!entry || !entry.itemId || !(entry.price > 0)) {
+      return { ok: false, msg: 'The Quartermaster does not barter that.' };
+    }
+    const qty = entry.qty || 1;
+    const carried = inv.count(inv.items, 'coins');
+    if (carried < entry.price) {
+      return { ok: false, msg: 'Carry ' + entry.price + ' coin for that \u2014 you have ' + carried + '.' };
+    }
+    if (typeof inv.maxFit === 'function' && inv.maxFit(entry.itemId, qty) < qty) {
+      return { ok: false, msg: 'No room in your pack for ' + qty + ' \u00d7 ' + entry.itemId + '.' };
+    }
+    // Genuine carried-coin barter: debit only raid-pack coins, then grant from
+    // the SAME native catalog line with collection credit suppressed. Any
+    // failed/partial credit restores the exact pre-debit snapshot — true
+    // rollback even against a mocked add — and nothing here writes a save.
+    const snapshot = inv.items.map(st => ({ ...st }));
+    if (!takeCarriedCoins(inv, entry.price)) {
+      inv.items = snapshot;
+      return { ok: false, msg: 'The coin purse slipped.' };
+    }
+    let added = 0;
+    try { added = inv.add(entry.itemId, qty, { noCollectionCredit: true }) || 0; } catch (e) { added = 0; }
+    if (added !== qty) {
+      inv.items = snapshot;
+      return { ok: false, msg: 'The Quartermaster\u2019s count slipped \u2014 your coin is back.' };
+    }
+    return { ok: true, serviceId: svc.id, entryId: entry.id, itemId: entry.itemId, qty: qty,
+      coinsSpent: entry.price, coinsLeft: inv.count(inv.items, 'coins') };
+  }
+
+  RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS,
+    nearbyHubService, interactHubService: interactHubService, acceptHubQuest: acceptHubQuest, buyHubSupply: buyHubSupply,
+    HUB_SERVICE_REACH: HUB_SERVICE_REACH, LOREKEEPER_QUEST_ID: LOREKEEPER_QUEST_ID });
 })();
