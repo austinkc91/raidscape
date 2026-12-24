@@ -775,6 +775,108 @@
     };
   }
 
+  // ------------------------------------------------ single-action durability
+  // Single salvage/temper is a one-write transaction. Every stash/temper/
+  // stat mutation is verified against the real stash readers before any XP is
+  // granted, and XP is staged inside an open save transaction so the single
+  // commit write carries costs, rewards, stats and XP together (previously the
+  // profile was saved before addXp, so live skill XP was lost on reload).
+  // Any refusal — silent no-op, short or partial debit, unapplied temper
+  // level, or storage failure — restores the exact pre-action profile in
+  // place: the stash array and every element keep their identity (no
+  // Save.txAbort rebind), nothing reaches storage and no deferred feedback is
+  // released, so one retry grants costs/rewards/XP exactly once.
+
+  function singleTxSnapshot() {
+    const d = RS.Save.data;
+    const els = d.stash.slice();
+    return {
+      content: JSON.parse(JSON.stringify(d)),
+      els: els,
+      counts: els.map(function (s) { return s.count; }),
+      arr: d.stash,
+    };
+  }
+
+  // In-place content restore: every touched object keeps its identity; the
+  // stash array and its elements keep theirs too — only counts/order are
+  // rebuilt from the captured references, and keys the action created are
+  // removed again (exact float skill XP, deleted temper levels, stats).
+  function singleTxRestore(snap) {
+    const d = RS.Save.data;
+    restoreDeepInto(d, snap.content, 'stash');
+    const arr = snap.arr || d.stash;
+    arr.length = 0;
+    for (let i = 0; i < snap.els.length; i++) {
+      snap.els[i].count = snap.counts[i];
+      arr.push(snap.els[i]);
+    }
+  }
+
+  // Close the transaction this action owns — still open, or one whose commit
+  // write failed (Save keeps its snapshot and queued feedback until the caller
+  // aborts) — so no feedback from a failed action can leak into the next
+  // action's commit, then restore the exact pre-action profile in place with
+  // the original stash array and element identities. txAbort may rebind
+  // Save.data to its internal snapshot; reattaching the captured stash array
+  // before the in-place restore undoes that for the bank.
+  function singleTxFail(snap) {
+    if (RS.Save.txAbort) {
+      try { RS.Save.txAbort(); } catch (e) { /* best-effort close */ }
+    }
+    if (RS.Save.data && snap.arr) RS.Save.data.stash = snap.arr;
+    singleTxRestore(snap);
+  }
+
+  // Mirror the exact Skills.addXp arithmetic so the ACTUAL credited delta can
+  // be verified before the single durable write: Camp actions run with the
+  // raid multiplier at 1 (main.js), only the diary xpMul can scale, the level
+  // 99 cap clamps and 0.1 rounding applies to the stored value. Legitimate
+  // capped-zero and fractional bonuses therefore still match exactly; a
+  // silent no-op, short or over credit does not.
+  function xpGrantExpected(skill, base, amount) {
+    let mult = 1;
+    if (RS.Collection && RS.Collection.getDiaryPerks) {
+      const _dp = RS.Collection.getDiaryPerks();
+      if (_dp && _dp.xpMul) mult *= (1 + _dp.xpMul);
+    }
+    const cap = (RS.Skills && typeof RS.Skills.xpForLevel === 'function')
+      ? RS.Skills.xpForLevel(99) : Infinity;
+    let eff = amount;
+    if (mult !== 1) eff = amount * mult;
+    const stored = Math.round(Math.min(cap, base + eff) * 10) / 10;
+    return Math.round((stored - base) * 10) / 10;
+  }
+
+  function skillXpNow(skill) {
+    const v = (RS.Skills && typeof RS.Skills.xp === 'function') ? RS.Skills.xp(skill) : 0;
+    return (typeof v === 'number' && isFinite(v)) ? v : 0;
+  }
+
+  function restoreDeepInto(dst, src, skipKey) {
+    for (const k in dst) {
+      if (k === skipKey) continue;
+      if (!Object.prototype.hasOwnProperty.call(src, k)) delete dst[k];
+    }
+    for (const k in src) {
+      if (k === skipKey) continue;
+      if (!Object.prototype.hasOwnProperty.call(dst, k)) { dst[k] = src[k]; continue; }
+      const sv = src[k], dv = dst[k];
+      const sObj = sv !== null && typeof sv === 'object';
+      const dObj = dv !== null && typeof dv === 'object';
+      if (sObj && dObj && Array.isArray(sv) === Array.isArray(dv)) {
+        if (Array.isArray(sv)) {
+          dv.length = 0;
+          for (let i = 0; i < sv.length; i++) dv.push(sv[i]);
+        } else restoreDeepInto(dv, sv);
+      } else dst[k] = sv;
+    }
+  }
+
+  function salvageFail(reason) {
+    return { ok: false, reason: reason, itemCount: 0, materials: [], coins: 0, xp: 0, skillXp: {} };
+  }
+
   function salvage(id, qty) {
     const n = Math.max(1, Math.floor(qty || 1));
     const prev = salvagePreview(id, n);
@@ -782,19 +884,67 @@
     if (!RS.Save) return { ok: false, reason: 'No save' };
     const spare = RS.Save.spareCount ? RS.Save.spareCount(id) : RS.Save.stashCount(id);
     if (spare < n) return { ok: false, reason: 'Item is equipped — unequip first' };
-    if (!RS.Save.removeFromStash(id, n)) return { ok: false, reason: 'Not enough in bank' };
-    if (RS.Save.stashCount(id) <= 0 && RS.Save.setTemper) RS.Save.setTemper(id, 0, true);
+    // An unrelated transaction already owns the profile: refuse without
+    // touching anything rather than nesting inside someone else's snapshot.
+    if (RS.Save.txOpen && RS.Save.txOpen()) {
+      return salvageFail('Busy — try again in a moment');
+    }
+    const snap = singleTxSnapshot();
+    const gearBefore = RS.Save.stashCount(id);
+    const temperBefore = RS.Save.getTemper ? RS.Save.getTemper(id) : 0;
     const toAdd = prev.items.map(function (m) { return { id: m.id, count: m.count }; });
-    if (prev.coins > 0 && RS.ITEMS.coins) toAdd.push({ id: 'coins', count: prev.coins });
-    RS.Save.addToStash(toAdd, true);
-    if (RS.Save.recordSalvage) RS.Save.recordSalvage(n, true);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
+    const rewardBefore = {};
+    for (let i = 0; i < toAdd.length; i++) rewardBefore[toAdd[i].id] = RS.Save.stashCount(toAdd[i].id);
+    if (prev.coins > 0 && RS.ITEMS.coins) {
+      rewardBefore.coins = RS.Save.stashCount('coins');
+      toAdd.push({ id: 'coins', count: prev.coins });
+    }
+    const salvSnap = (snap.content.stats && snap.content.stats.salvaged) || 0;
     let leveled = 0;
-    if (RS.Skills) {
-      for (const sk in prev.skillXp) {
-        if (prev.skillXp[sk] > 0) leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+    try {
+      // Gear debit: exact-id stack, last spare removed item-level.
+      if (!RS.Save.removeFromStash(id, n)) throw new Error('salvage-refused');
+      if (RS.Save.stashCount(id) !== gearBefore - n) throw new Error('salvage-verify');
+      const lastSpare = RS.Save.stashCount(id) <= 0;
+      if (lastSpare && RS.Save.setTemper) RS.Save.setTemper(id, 0, true);
+      if (RS.Save.getTemper) {
+        const wantTemper = lastSpare && RS.Save.setTemper ? 0 : temperBefore;
+        if (RS.Save.getTemper(id) !== wantTemper) throw new Error('salvage-verify');
       }
+      // Material + coin credits: every stack must land on its exact count.
+      RS.Save.addToStash(toAdd, true);
+      for (let i = 0; i < toAdd.length; i++) {
+        if (RS.Save.stashCount(toAdd[i].id) !== rewardBefore[toAdd[i].id] + toAdd[i].count) throw new Error('salvage-verify');
+      }
+      if (RS.Save.recordSalvage) {
+        RS.Save.recordSalvage(n, true);
+        if (((RS.Save.data.stats && RS.Save.data.stats.salvaged) || 0) !== salvSnap + n) throw new Error('salvage-verify');
+      }
+      RS.Save.validateLoadout(true);
+      // One durable write: XP (and any level-up feedback/autosave) is staged
+      // inside the open transaction, then committed atomically with the rest.
+      // The ACTUAL credited delta per skill must match the mirrored expected
+      // delta (cap/diary included); a silent no-op, short or over credit
+      // rolls the whole salvage back.
+      if (RS.Save.txBegin) RS.Save.txBegin();
+      if (RS.Skills) {
+        for (const sk in prev.skillXp) {
+          if (prev.skillXp[sk] > 0) {
+            const xpPrev = skillXpNow(sk);
+            const xpWant = xpGrantExpected(sk, xpPrev, prev.skillXp[sk]);
+            leveled += RS.Skills.addXp(sk, prev.skillXp[sk]);
+            const xpGot = Math.round((skillXpNow(sk) - xpPrev) * 10) / 10;
+            if (xpGot !== xpWant) throw new Error('salvage-xp');
+          }
+        }
+      }
+      const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
+      if (!committed) throw new Error('salvage-storage');
+    } catch (err) {
+      singleTxFail(snap);
+      return salvageFail(err && err.message === 'salvage-storage'
+        ? 'Save failed — nothing was lost, try again'
+        : 'Salvage failed — nothing was lost');
     }
     return Object.assign({}, prev, { ok: true, salvagedCount: n, leveled: leveled });
   }
@@ -1198,18 +1348,54 @@
   function temper(id) {
     const prev = temperPreview(id);
     if (!prev.ok || !RS.Save) return { ok: false, reason: prev.reason || 'Cannot temper' };
-    for (let i = 0; i < prev.inputs.length; i++) {
-      const inp = prev.inputs[i];
-      if (!RS.Save.removeAnyFromStash(inp.id, inp.need)) {
-        return { ok: false, reason: 'Missing ' + inp.name };
-      }
+    // An unrelated transaction already owns the profile: refuse without
+    // touching anything rather than nesting inside someone else's snapshot.
+    if (RS.Save.txOpen && RS.Save.txOpen()) {
+      return salvageFail('Busy — try again in a moment');
     }
-    RS.Save.setTemper(prev.id, prev.next, true);
-    if (RS.Save.recordCraft) RS.Save.recordCraft(1, true);
-    RS.Save.validateLoadout(true);
-    RS.Save.save();
+    const snap = singleTxSnapshot();
+    // removeAnyFromStash debits exact stacks first, then affix variants, so
+    // verify with the matching any-count reader.
+    const cntOf = RS.Save.stashCountAny ? RS.Save.stashCountAny : RS.Save.stashCount;
+    const matBefore = [];
+    for (let i = 0; i < prev.inputs.length; i++) matBefore.push(cntOf(prev.inputs[i].id));
+    const craftSnap = (snap.content.stats && snap.content.stats.crafted) || 0;
     let leveled = 0;
-    if (RS.Skills) leveled += RS.Skills.addXp(prev.skill, prev.xp);
+    try {
+      // Every input must actually leave the stash — a silent no-op or short
+      // debit is refused and the earlier real debits roll back with it.
+      for (let i = 0; i < prev.inputs.length; i++) {
+        const inp = prev.inputs[i];
+        if (!RS.Save.removeAnyFromStash(inp.id, inp.need)) throw new Error('temper-refused');
+        if (cntOf(inp.id) !== matBefore[i] - inp.need) throw new Error('temper-verify');
+      }
+      RS.Save.setTemper(prev.id, prev.next, true);
+      if (RS.Save.getTemper && RS.Save.getTemper(prev.id) !== prev.next) throw new Error('temper-verify');
+      if (RS.Save.recordCraft) {
+        RS.Save.recordCraft(1, true);
+        if (((RS.Save.data.stats && RS.Save.data.stats.crafted) || 0) !== craftSnap + 1) throw new Error('temper-verify');
+      }
+      RS.Save.validateLoadout(true);
+      // Stage XP inside the open transaction and verify the ACTUAL credited
+      // delta against the mirrored expected delta (cap/diary included) before
+      // the single commit write; a silent no-op, short or over credit rolls
+      // the whole temper back.
+      if (RS.Save.txBegin) RS.Save.txBegin();
+      if (RS.Skills) {
+        const xpPrev = skillXpNow(prev.skill);
+        const xpWant = xpGrantExpected(prev.skill, xpPrev, prev.xp);
+        leveled += RS.Skills.addXp(prev.skill, prev.xp);
+        const xpGot = Math.round((skillXpNow(prev.skill) - xpPrev) * 10) / 10;
+        if (xpGot !== xpWant) throw new Error('temper-xp');
+      }
+      const committed = RS.Save.txCommit ? RS.Save.txCommit() : (RS.Save.save ? RS.Save.save() : true);
+      if (!committed) throw new Error('temper-storage');
+    } catch (err) {
+      singleTxFail(snap);
+      return salvageFail(err && err.message === 'temper-storage'
+        ? 'Save failed — nothing was lost, try again'
+        : 'Temper failed — nothing was lost');
+    }
     const eff = RS.Equipment && RS.Equipment.effectiveDef ? RS.Equipment.effectiveDef(prev.def, prev.next) : prev.def;
     return {
       ok: true,
