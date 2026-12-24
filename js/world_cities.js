@@ -163,8 +163,11 @@
           { x: 170,  y: -255, rot: 0 },
           { x: -315, y: -420, rot: Math.PI / 2 },
           { x: 315,  y: -420, rot: -Math.PI / 2 },
-          { x: -145, y: -735, rot: 0 },
-          { x: 145,  y: -735, rot: 0 },
+          // Gate-approach standards stand clear of the north-gate walking
+          // lanes: the ±145 pair pinched the gate corridor against the Keep
+          // and sealed both lateral walk-arounds (P109 owner report).
+          { x: -300, y: -735, rot: 0 },
+          { x: 300,  y: -735, rot: 0 },
         ],
         braziers: [
           { x: -140, y: -265 }, { x: 140, y: -265 },
