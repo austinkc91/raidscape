@@ -1755,6 +1755,15 @@
     ctx.restore();
   }
 
+  // 34adv #17 — Rootbound secret vault: a genuine one-floor interior world
+  // behind the rune mechanism's Root Door. Not part of RS.DUNGEONS and never
+  // offered as a raid destination; only RS.Dungeons.createSecretWorld builds
+  // it, and only from a live Rootbound floor world.
+  const SECRET_VAULT_DEF = {
+    id: 'verdant_secret_vault', name: 'Rootbound Secret Vault', short: 'Secret Vault',
+    kind: 'cave', floors: 1, difficulty: 'mid', glow: '#b78cff', secretVault: true,
+  };
+
   RS.Dungeons = {
     list: RS.DUNGEONS || [],
     KINDS,
@@ -1773,6 +1782,17 @@
     createWorld: function (def, overworld, seed, floorIndex) {
       if (!def) return null;
       return new DungeonWorld(def, overworld, seed, floorIndex);
+    },
+    // 34adv #17: the rune mechanism reveals a true secret entrance. The vault
+    // is a real DungeonWorld sharing the parent's region object (native region
+    // authority), reachable only through the opened Root Door; its only exit
+    // is the secret_return portal buildDungeonLoot places for secretVault defs.
+    createSecretWorld: function (world, seed) {
+      if (!world || !world.region) return null;
+      const w = new DungeonWorld(SECRET_VAULT_DEF, world, ((seed >>> 0) ^ 0x51ec0de) >>> 0 || 7, 1);
+      // The vault's way out is the Root Door, not the south Exit Gate arch.
+      w.landmarkFx = (w.landmarkFx || []).filter(function (f) { return f.type !== 'exit'; });
+      return w;
     },
     worldClass: DungeonWorld,
   };

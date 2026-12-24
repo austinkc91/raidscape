@@ -1730,7 +1730,7 @@
         isPortal: true, source: null,
       }, opts);
     }
-    if ((world.floorIndex || 1) === 1) {
+    if ((world.floorIndex || 1) === 1 && !def.secretVault) {
       list.push(makePortal({
         type: 'exit', name: 'Exit Gate', portalKind: 'exit', glow: '#ffd166',
         x: exit.x, y: exit.y, r: exit.r || 70,
@@ -1756,6 +1756,40 @@
         type: 'hidden_exit', name: 'Hidden Exit', portalKind: 'hidden_exit', glow: '#6dffb3',
         x: world.hiddenExit.x, y: world.hiddenExit.y, r: world.hiddenExit.r || 66,
         sealed: !!world.hiddenExit.sealed,
+      }));
+    }
+    // 34adv #17 — Rootbound Sanctum Floor 1: an optional two-step rune
+    // mechanism. The two rune stones must be pressed in order (first stone
+    // arms, second stone completes) or the pair gutters out; only a correct
+    // sequence unseals the Root Door at the gallery's centre. Both stones and
+    // the door sit on native open floor (collider-probed at build time).
+    // Purely live interaction state: no Save, inventory or raid-clock writes,
+    // and the bottom-floor Hidden Exit stays exactly as the boss sealed it.
+    if (def.id === 'verdant-dungeon' && floorIdx === 1) {
+      const runeStones = [
+        { order: 1, x: 430, y: 1400, name: 'First Rune Stone', glow: '#8fe4b0' },
+        { order: 2, x: 1980, y: 640, name: 'Second Rune Stone', glow: '#ffd166' },
+      ];
+      for (let i = 0; i < runeStones.length; i++) {
+        const s = runeStones[i];
+        list.push(makePortal({
+          type: 'rune_switch', name: s.name, portalKind: 'rune_switch', glow: s.glow,
+          x: s.x, y: s.y, r: 34,
+          portal: false, isPortal: false,
+          runeMechanism: { order: s.order, activated: false },
+        }));
+      }
+      list.push(makePortal({
+        type: 'secret_enter', name: 'Sealed Root Door', portalKind: 'secret_enter',
+        glow: '#b78cff', x: 1200, y: 990, r: 40, locked: true,
+      }));
+      world.runePuzzle = { solved: false };
+    }
+    // The secret vault's only way out is the Root Door standing behind it.
+    if (def.secretVault) {
+      list.push(makePortal({
+        type: 'secret_return', name: 'Root Door', portalKind: 'secret_return',
+        glow: '#b78cff', x: 1200, y: 1120, r: 40,
       }));
     }
     return list;
@@ -3783,6 +3817,10 @@
     this.onDescendDungeon = null;
     this.onAscendDungeon = null;
     this.onHiddenExitDungeon = null;
+    // 34adv #17: the Rootbound rune mechanism's secret vault. Entered only
+    // through the opened Root Door; left only by the vault's return portal.
+    this.onEnterSecretDungeon = null;
+    this.onExitSecretDungeon = null;
     // First-raid onboarding hook wired in main.js deploy: fired whenever the
     // raider opens, smashes or harvests loot.
     this.onLoot = null;
@@ -3926,11 +3964,24 @@
         if (this.onAscendDungeon) this.onAscendDungeon(c);
       } else if (c.portalKind === 'hidden_exit') {
         if (this.onHiddenExitDungeon) this.onHiddenExitDungeon(c);
+      } else if (c.portalKind === 'secret_enter') {
+        // 34adv #17: the Root Door stays shut until the rune order is right;
+        // an ordinary key or brute force never bypasses the mechanism.
+        if (c.locked) {
+          c.lockedDenyT = 1.4;
+          RS.Audio.deny();
+          RS.Render.spawnFloat('SEALED · PRESS THE RUNES IN ORDER', c.x, c.y - c.r - 20, '#ffb066', 13);
+        } else if (this.onEnterSecretDungeon) {
+          this.onEnterSecretDungeon(c);
+        }
+      } else if (c.portalKind === 'secret_return') {
+        if (this.onExitSecretDungeon) this.onExitSecretDungeon(c);
       } else if (this.onEnterDungeon) {
         this.onEnterDungeon(c);
       }
       return;
     }
+    if (c.runeMechanism) { this._pressRuneSwitch(c); return; }
     if (c.cursedShrine) {
       if (!c.shrineActivated && this.onActivateCursedShrine) this.onActivateCursedShrine(c);
       return;
@@ -4019,6 +4070,70 @@
     this.search = { c: c, t: 0, time: c.searchTime * RS.Skills.scavengeSpeedMul(), kind: 'container' };
     c.searchT = 0;
     RS.Audio.searchStart();
+  };
+
+  // 34adv #17 — Rootbound rune stones. Press order matters: the FIRST stone
+  // arms the pair, the SECOND completes it and grinds the sealed Root Door
+  // open. Any wrong press (second stone first, or a stray press while the
+  // pair is unlit) gutters both stones and re-seals the door — there is no
+  // bypass, no Save write and no clock change; the state lives only on the
+  // live containers of the current raid's floor.
+  LootSystem.prototype._pressRuneSwitch = function (c) {
+    const world = this.world;
+    const list = (world && world.containers) || [];
+    let first = null, second = null, secret = null;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      if (o.runeMechanism) {
+        if (o.runeMechanism.order === 1) first = o;
+        else if (o.runeMechanism.order === 2) second = o;
+      } else if (o.portalKind === 'secret_enter') secret = o;
+    }
+    if (!first || !second) return;
+    if (secret && !secret.locked) return; // solved — the open door stays open this raid
+    const fxY = c.y - c.r - 22;
+    if (c.runeMechanism.order === 1) {
+      if (second.runeMechanism.activated) {
+        // Second stone lit without the first: the pair cannot chain — reset.
+        first.runeMechanism.activated = false;
+        second.runeMechanism.activated = false;
+        if (secret) secret.locked = true;
+        if (world.runePuzzle) world.runePuzzle.solved = false;
+        RS.Audio.deny();
+        RS.Render.spawnFloat('THE RUNES GUTTER OUT', c.x, fxY, '#ffb066', 13);
+        return;
+      }
+      if (!first.runeMechanism.activated) {
+        first.runeMechanism.activated = true;
+        RS.Audio.keyUnlock();
+        RS.Render.spawnSparks(c.x, c.y - 18, 8, '#8fe4b0');
+        RS.Render.spawnFloat('FIRST RUNE LIT — SEEK THE SECOND', c.x, fxY, '#8fe4b0', 13);
+      }
+      return;
+    }
+    // Second stone.
+    if (first.runeMechanism.activated) {
+      second.runeMechanism.activated = true;
+      if (secret) {
+        secret.locked = false;
+        if (world.runePuzzle) world.runePuzzle.solved = true;
+      }
+      RS.Audio.keyUnlock();
+      RS.Render.spawnSparks(c.x, c.y - 18, 10, '#ffd166');
+      RS.Render.spawnShockwave(c.x, c.y, 40);
+      RS.Render.spawnFloat('THE SEALED ROOT DOOR GRINDS OPEN', c.x, fxY, '#ffe08a', 14);
+      if (secret) {
+        RS.Render.spawnSparks(secret.x, secret.y - 24, 12, '#b78cff');
+        RS.Render.spawnShockwave(secret.x, secret.y, 46);
+      }
+    } else {
+      first.runeMechanism.activated = false;
+      second.runeMechanism.activated = false;
+      if (secret) secret.locked = true;
+      if (world.runePuzzle) world.runePuzzle.solved = false;
+      RS.Audio.deny();
+      RS.Render.spawnFloat('WRONG ORDER — THE RUNES FADE', c.x, fxY, '#ffb066', 13);
+    }
   };
 
   // Read a lore journal: opens the note modal and awards Scavenging XP only

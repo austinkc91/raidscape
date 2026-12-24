@@ -370,6 +370,8 @@
     lootSys.onDescendDungeon = function (con) { changeDungeonFloor(1); };
     lootSys.onAscendDungeon = function (con) { changeDungeonFloor(-1); };
     lootSys.onHiddenExitDungeon = function (con) { useHiddenExit(con); };
+    lootSys.onEnterSecretDungeon = function (con) { enterSecretDungeon(con); };
+    lootSys.onExitSecretDungeon = function (con) { exitSecretDungeon(con); };
     combat.onPlayerHit = function (dmg, sx, sy) {
       // small extra feedback is handled inside the combat module
     };
@@ -922,6 +924,130 @@
     raid.outcome = 'extracted';
     raid.zone = { name: (world.name || 'Dungeon') + ' Hidden Exit' };
     finishRaid();
+    return true;
+  }
+
+  // 34adv #17 — Rootbound rune mechanism: the opened Root Door steps into a
+  // genuine secret vault world (RS.Dungeons.createSecretWorld). The vault is a
+  // pure detour on the native floor-session machinery: no Save, inventory or
+  // raid-clock writes anywhere on this path, and the Rootbound exit gate and
+  // Hidden Exit keep behaving exactly as before.
+  const SECRET_VAULT_SESSION_ID = 'verdant_secret_vault';
+
+  function secretVaultRoot() {
+    if (!dungeonSession || !dungeonSession.root) return null;
+    const root = dungeonSession.root;
+    const f1 = root.floors && root.floors[1];
+    if (!f1 || !f1.world || f1.world.id !== 'verdant-dungeon' || f1.world.floorIndex !== 1) return null;
+    return root;
+  }
+
+  // Nearest standable spot just outside a vault door (or beside the Root Door
+  // on the parent floor), so nobody is ever dropped inside a collider.
+  function landNearDoor(w, x, y) {
+    const offs = [[0, 95], [0, -95], [95, 0], [-95, 0], [0, 150], [0, -150], [150, 0], [-150, 0]];
+    for (let i = 0; i < offs.length; i++) {
+      const px = x + offs[i][0], py = y + offs[i][1];
+      if (!w.isBlocked(px, py, 16)) return { x: px, y: py };
+    }
+    return { x: x, y: y + 95 };
+  }
+
+  function enterSecretDungeon(con) {
+    if (!state.insideDungeon || !overworld || !player || !combat || !lootSys || !raid || raid.state !== 'active') return false;
+    const root = secretVaultRoot();
+    if (!root) return false;
+    let session = root.floors[SECRET_VAULT_SESSION_ID];
+    if (!session || !session.world) {
+      const sw = RS.Dungeons.createSecretWorld ? RS.Dungeons.createSecretWorld(root.floors[1].world, root.baseSeed) : null;
+      if (!sw || !sw.spawn) return false;
+      session = {
+        id: SECRET_VAULT_SESSION_ID, def: sw.def, floorIndex: 1, root: root, world: sw,
+        enemies: [], camps: [], spawned: false,
+        zone: sw.zone, tier: sw.tier,
+        rng: U.mulberry32(((sw.seed ^ 0x51ed270b) >>> 0) || 1),
+      };
+      root.floors[SECRET_VAULT_SESSION_ID] = session;
+    }
+    // Native swaps replace references and clear live effects in place, same
+    // as a floor change; the parked vault roster comes back with the session.
+    world = session.world;
+    api.world = world;
+    combat.enterDungeonWorld(session, overworld);
+    lootSys.setWorld(world);
+    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
+    dungeonSession = session;
+    player.x = session.world.spawn.x;
+    player.y = session.world.spawn.y;
+    player.vx = 0; player.vy = 0;
+    player.angle = -Math.PI / 2;
+    player.targetAngle = -Math.PI / 2;
+    state.roomId = 'hall';
+    resetInputKeepKeys();
+    raid._px = player.x;
+    raid._py = player.y;
+    state.enduranceDist = raid.distance;
+    resetCameraFacing(player.x, player.y, player.angle);
+    camera.clampTo(world, W, H);
+    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
+    RS.Render.resetParticles();
+    RS.Render.burstEmbers(player.x, player.y - 24, 16);
+    RS.Render.spawnFloat('ROOTBOUND SECRET VAULT', player.x, player.y - 70, '#b78cff', 17);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    RS.Audio.dungeonEnter();
+    RS.ContinentCampaigns?.syncHud(raid, world);
+    RS.UI.showHint('Rootbound Secret Vault — the Root Door behind you is the only way back. Loot fast, then return.', 5.5);
+    RS.UI.resetCache();
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
+    return true;
+  }
+
+  function exitSecretDungeon(con) {
+    if (!state.insideDungeon || !dungeonSession || !overworld || !player || !combat || !lootSys || !raid) return false;
+    const session = dungeonSession;
+    if (session.id !== SECRET_VAULT_SESSION_ID) return false;
+    const root = session.root;
+    const back = root && root.floors && root.floors[1];
+    if (!back || !back.world) return false;
+    // Park the vault roster calmly, then swap back onto the native floor 1.
+    if (session.enemies) {
+      for (let i = 0; i < session.enemies.length; i++) {
+        const e = session.enemies[i];
+        if (e.alive && !e.removed && e.giveUpAndReturn) e.giveUpAndReturn();
+      }
+    }
+    combat.enterDungeonWorld(back, overworld);
+    world = back.world;
+    api.world = world;
+    lootSys.setWorld(world);
+    if (RS.Scene3D && RS.Scene3D.setWorld) RS.Scene3D.setWorld(world);
+    dungeonSession = back;
+    const door = con || (function () {
+      const list = world.containers || [];
+      for (let i = 0; i < list.length; i++) if (list[i].portalKind === 'secret_enter') return list[i];
+      return null;
+    })();
+    const spot = door ? landNearDoor(world, door.x, door.y) : { x: 1200, y: 1085 };
+    player.x = spot.x;
+    player.y = spot.y;
+    player.vx = 0; player.vy = 0;
+    player.angle = Math.PI / 2;
+    player.targetAngle = Math.PI / 2;
+    state.roomId = 'gallery';
+    resetInputKeepKeys();
+    raid._px = player.x;
+    raid._py = player.y;
+    resetCameraFacing(player.x, player.y, player.angle);
+    camera.clampTo(world, W, H);
+    if (RS.Followers && RS.Followers.onWorldSwap) RS.Followers.onWorldSwap(world, player);
+    RS.Render.resetParticles();
+    RS.Render.burstEmbers(player.x, player.y - 24, 14);
+    RS.Render.spawnFloat('BACK THROUGH THE ROOT DOOR', player.x, player.y - 70, '#8fe4b0', 15);
+    if (RS.Bosses && RS.Bosses.onWorldChange) RS.Bosses.onWorldChange({ world: world, player: player, combat: combat, lootSys: lootSys, raid: raid });
+    RS.Audio.dungeonExit();
+    RS.UI.showHint('Back in the Grotto Gallery — the Root Door stays open for this raid.', 4);
+    RS.UI.resetCache();
+    RS.UI.updateHud(raid, player, world, camera, W, H, state.time, combat, lootSys);
     return true;
   }
 
