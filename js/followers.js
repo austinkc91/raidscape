@@ -973,6 +973,21 @@
       }
     }
 
+    // Shield Bash cover gate: a real solid wall between the follower and
+    // the target must stop the bash BEFORE any cast flash, attack
+    // animation, damage, knockback, stagger or cooldown is spent. A
+    // blocked bash fails cleanly and the follower keeps its normal chase.
+    if (ab.id === 'shield_bash') {
+      if (!target || !target.alive) return false;
+      const w = lastCtx && lastCtx.world;
+      if (w && w.isBlocked && w.segBlocked) {
+        const clear = !w.isBlocked(active.x, active.y, active.r) &&
+          !w.isBlocked(target.x, target.y, target.r || 14) &&
+          !w.segBlocked(active.x, active.y, target.x, target.y);
+        if (!clear) return false;
+      }
+    }
+
     active.abilityFlashT = 0.55;
     active.attackAnimT = 0.35;
 
