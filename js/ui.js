@@ -213,8 +213,15 @@
         if (!row) return;
         const g = window.__game;
         if (g && g.raid) {
+          const oid = row.getAttribute('data-obj-id');
+          const rows = g.raid.objectives || [];
+          // A rival-claimed hunt is not trackable: ignore its pin tap so true
+          // navigation can never restore it.
+          for (let i = 0; i < rows.length; i++) {
+            if (rows[i].id === oid && rows[i].unavailable && !rows[i].done) return;
+          }
           g.raid.lastLightRoute = null;
-          g.raid.pinnedObjectiveId = row.getAttribute('data-obj-id');
+          g.raid.pinnedObjectiveId = oid;
           if (RS.Audio) RS.Audio.click();
         }
       });
@@ -2826,7 +2833,7 @@
       const activeObj = raid.getActiveObjective ? raid.getActiveObjective() : null;
       for (let i = 0; i < raid.objectives.length; i++) {
         const obj = raid.objectives[i];
-        if (!obj || obj.done || typeof obj.targetX !== 'number') continue;
+        if (!obj || obj.done || obj.unavailable || typeof obj.targetX !== 'number') continue;
         const ox = x0 + obj.targetX * s, oy = y0 + obj.targetY * s;
         const isPin = activeObj && activeObj.id === obj.id;
         c.save();
@@ -3678,7 +3685,13 @@
           const o = objs[i];
           const isPin = activeObj && activeObj.id === o.id;
           let rightStr, tailKey;
-          if (inDungeon) {
+          if (o.unavailable && !o.done) {
+            // Rival claimed: the world bounty is genuinely resolved but was
+            // never a personal completion. Show the true state only — no
+            // distance/arrow, never pinned, never DONE.
+            rightStr = 'RIVAL CLAIMED';
+            tailKey = '';
+          } else if (inDungeon) {
             // Genuine progress only; navigation stays on the surface.
             rightStr = o.done ? 'DONE' : ((o.goal > 1 ? (o.progress + '/' + o.goal + ' · ') : '') + 'OVERWORLD');
             tailKey = '';
@@ -3692,7 +3705,7 @@
             rightStr = o.done ? 'DONE' : ((o.goal > 1 ? (o.progress + '/' + o.goal + ' · ') : '') + dirChar + ' ' + dM + 'm');
             tailKey = ':' + dBucket + ':' + dirIdx;
           }
-          key += o.id + ':' + (o.done ? '1' : o.progress) + tailKey + ';';
+          key += o.id + ':' + (o.done ? '1' : (o.unavailable ? 'U' : o.progress)) + tailKey + ';';;
           html += '<button class="ho-row' + (o.done ? ' done' : '') + (isPin ? ' pinned' : '') + '" type="button" data-obj-id="' + escHtml(o.id) + '">' +
             '<span class="ho-dot">' + (o.done ? '✓' : (isPin ? '◆' : '◇')) + '</span>' +
             '<span class="ho-title">' + escHtml(o.short || o.title) + '</span>' +

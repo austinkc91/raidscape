@@ -608,8 +608,36 @@
     if (this.pinnedObjectiveId === obj.id) {
       this.pinnedObjectiveId = null;
       for (let i = 0; i < this.objectives.length; i++) {
-        if (!this.objectives[i].done) { this.pinnedObjectiveId = this.objectives[i].id; break; }
+        if (!this.objectives[i].done && !this.objectives[i].unavailable) { this.pinnedObjectiveId = this.objectives[i].id; break; }
       }
+    }
+  };
+
+  // 34: a rival's unassisted kill genuinely resolves the world bounty (the
+  // encounter completes and exactly one physical pile exists) but never earns
+  // personal credit. Mark the exact tracked objective unavailable — not done,
+  // progress, reward budget and drops untouched — and retire its navigation
+  // immediately. Idempotent for duplicate/stale callbacks; never fabricates a
+  // completion, credit or extra world drop.
+  Raid.prototype._markBountyUnavailable = function (enc) {
+    for (let i = 0; i < this.objectives.length; i++) {
+      const obj = this.objectives[i];
+      if (obj.kind !== 'encounter' || obj.encounterId !== enc.id) continue;
+      if (obj.done || obj.unavailable) continue;
+      obj.unavailable = true;
+      this._retireUnavailablePin(obj);
+    }
+  };
+
+  // Retire only the stale pin of an unavailable target, and only while it is
+  // the pinned one; every other available pin is preserved. Advances to the
+  // first genuinely eligible local outstanding objective, or leaves no pin.
+  Raid.prototype._retireUnavailablePin = function (obj) {
+    if (this.pinnedObjectiveId !== obj.id) return;
+    this.pinnedObjectiveId = null;
+    for (let i = 0; i < this.objectives.length; i++) {
+      const o = this.objectives[i];
+      if (!o.done && !o.unavailable) { this.pinnedObjectiveId = o.id; break; }
     }
   };
 
@@ -627,11 +655,19 @@
     if (this.lastLightGate()) return null;
     if (this.pinnedObjectiveId) {
       for (let i = 0; i < this.objectives.length; i++) {
-        if (this.objectives[i].id === this.pinnedObjectiveId && !this.objectives[i].done) return this.objectives[i];
+        const o = this.objectives[i];
+        if (o.id !== this.pinnedObjectiveId) continue;
+        if (o.unavailable && !o.done) {
+          // A stale row repinning a rival-claimed target must not navigate:
+          // retire it and track a genuinely eligible objective instead.
+          this._retireUnavailablePin(o);
+        } else if (!o.done) return o;
+        break;
       }
     }
     for (let i = 0; i < this.objectives.length; i++) {
-      if (!this.objectives[i].done) return this.objectives[i];
+      const o = this.objectives[i];
+      if (!o.done && !o.unavailable) return o;
     }
     return null;
   };
@@ -745,8 +781,10 @@
             items.unshift({ id: 'coins', count: coins });
             lootSys._spawnDrop(enemy.x, enemy.y, items, 3, enc.name + "'s Bounty");
           }
-          // The world bounty drops for everyone. Only player-side participation earns the objective.
+          // The world bounty drops for everyone. Only player-side participation earns the objective;
+          // an unassisted rival kill instead marks the exact tracked hunt unavailable and retires it.
           if (!enemy._unassistedNpcKill) this._onEncounterComplete(enc, player);
+          else this._markBountyUnavailable(enc);
         } else if (enc.kind === 'caravan') {
           // Only genuine deaths of this raid's actual current guard roster
           // unlock the coffer: the raid must be active, the foe must really
@@ -1022,7 +1060,7 @@
     const direct = gateD / speed + CFG.extractTime;
     let push = null;
     for (const o of this.objectives) {
-      if (o.done || o.regionId !== this.region.id ||
+      if (o.done || o.unavailable || o.regionId !== this.region.id ||
           (o.kind !== 'camp' && o.kind !== 'encounter')) continue;
       const toObj = Math.hypot(player.x - o.targetX, player.y - o.targetY);
       const objToGate = Math.hypot(o.targetX - gate.x, o.targetY - gate.y);
