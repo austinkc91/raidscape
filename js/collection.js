@@ -1567,10 +1567,11 @@
       title: 'Lantern Keeper',
       color: '#7ee8a2',
       story: 'The Oldwood druids bound their circle-oath to a humming spire, and a woodcutter’s last tally proved the bind was rotting. Read all three marks and the Whisper walks home with you.',
+      hook: 'Something still hums under the Oldwood canopy, but the circle’s oath has gone quiet — the wood keeps what it lost.',
       clues: [
-        { note: 'poi_druid_stone_circle', plaque: 'Oath of the Verdant Ring', source: 'Overgrown Druid Stone Circle', hint: 'A mossy menhir oath: those who keep the circle leave with swifter stride.' },
-        { note: 'poi_whispering_obelisk_grove', plaque: 'The Humming Spire', source: 'Whispering Obelisk Grove', hint: 'A spire that hums the circle’s chant back to it.' },
-        { note: 'poi_blighted_root_hollow', plaque: 'Woodcutter’s Last Tally', source: 'Blighted Root Hollow', hint: 'Fourteen cords cut before the sap turned black — and a lockbox left behind the roots.' },
+        { note: 'poi_druid_stone_circle', plaque: 'Oath of the Verdant Ring', source: 'Overgrown Druid Stone Circle', hint: 'A mossy menhir oath: those who keep the circle leave with swifter stride.', vague: 'Where old stones still stand in a ring beneath the moss.' },
+        { note: 'poi_whispering_obelisk_grove', plaque: 'The Humming Spire', source: 'Whispering Obelisk Grove', hint: 'A spire that hums the circle’s chant back to it.', vague: 'A thin place in the grove where the wind learns an old tune.' },
+        { note: 'poi_blighted_root_hollow', plaque: 'Woodcutter’s Last Tally', source: 'Blighted Root Hollow', hint: 'Fourteen cords cut before the sap turned black — and a lockbox left behind the roots.', vague: 'Where the roots have closed around something the forest gave up on.' },
       ],
     },
     {
@@ -1579,10 +1580,11 @@
       title: 'Marsh Witness',
       color: '#6fb7ff',
       story: 'The watchtower drowned mid-log, the titan beneath the mire predates Haven Crossing itself, and a hermit boils vapours from the same black peat. The marsh’s three marks make you its witness.',
+      hook: 'The marsh keeps everything it drowns — sunken timber, bones too old for any chart, and a light that never quite went out.',
       clues: [
-        { note: 'poi_sunken_watchtower', plaque: 'Watchman’s Flood Log', source: 'Sunken Watchtower', hint: 'A waterlogged log sealed in wax: keep the coffer key dry.' },
-        { note: 'poi_petrified_giants_ribcage', plaque: 'Bones of the First Titan', source: 'Petrified Giant’s Ribcage', hint: 'A brass surveyor plaque on a calcified rib — marrow-fire still glows below.' },
-        { note: 'poi_hermits_alchemy_hut', plaque: 'Alchemist’s Mire Recipe', source: 'Hermit’s Alchemy Hut', hint: 'Chalk on a crooked signboard: bog-bloom, iron filings, simmer till emerald.' },
+        { note: 'poi_sunken_watchtower', plaque: 'Watchman’s Flood Log', source: 'Sunken Watchtower', hint: 'A waterlogged log sealed in wax: keep the coffer key dry.', vague: 'Where the water holds its breath over drowned timbers.' },
+        { note: 'poi_petrified_giants_ribcage', plaque: 'Bones of the First Titan', source: 'Petrified Giant’s Ribcage', hint: 'A brass surveyor plaque on a calcified rib — marrow-fire still glows below.', vague: 'Where the mire floor arches over bones no living map explains.' },
+        { note: 'poi_hermits_alchemy_hut', plaque: 'Alchemist’s Mire Recipe', source: 'Hermit’s Alchemy Hut', hint: 'Chalk on a crooked signboard: bog-bloom, iron filings, simmer till emerald.', vague: 'Where smoke that is not woodsmoke rises past the reeds.' },
       ],
     },
     {
@@ -1591,9 +1593,10 @@
       title: 'Frostbound Witness',
       color: '#a8d8ff',
       story: 'Five monoliths seal the Frostpeak ley-line, and the Scouts who fell keeping the high trail lie stacked under a vigil of cold stone. Honour both marks and the oath is witnessed in your name.',
+      hook: 'Above the snowline, cold stone keeps a vigil nobody remembers making — and the mountain keeps its own ledger.',
       clues: [
-        { note: 'poi_runic_monolith_ring', plaque: 'The Five-Fold Seal', source: 'Runic Monolith Ring', hint: 'Five obelisks anchor the ley-line; break the circle and the mountain wakes.' },
-        { note: 'poi_frozen_cairn_altar', plaque: 'Vigil of the Frostbound', source: 'Frozen Cairn Altar', hint: 'A cairn stacked waist-high so travellers would find the high trail home.' },
+        { note: 'poi_runic_monolith_ring', plaque: 'The Five-Fold Seal', source: 'Runic Monolith Ring', hint: 'Five obelisks anchor the ley-line; break the circle and the mountain wakes.', vague: 'Where the ridge keeps a ring of patient stone against the wind.' },
+        { note: 'poi_frozen_cairn_altar', plaque: 'Vigil of the Frostbound', source: 'Frozen Cairn Altar', hint: 'A cairn stacked waist-high so travellers would find the high trail home.', vague: 'Where the snow piles itself into a marker for the sky.' },
       ],
     },
     {
@@ -1602,9 +1605,10 @@
       title: 'Tidebound Chronicler',
       color: '#ffd27a',
       story: 'The Silver Gull went down on the Blind Shoal, and smugglers still work the same green-brazier tides over her wreck. Piece both marks together and the lost tide tells its whole story.',
+      hook: 'Every tide returns something the sea meant to forget — but one ship has never finished its sentence.',
       clues: [
-        { note: 'poi_shipwreck_cove', plaque: 'Log of the Silver Gull', source: 'Shipwreck Cove', hint: 'A barnacle-crusted captain slate: hull split on the shoal, a sea-chest above the tide-line.' },
-        { note: 'poi_smugglers_tidepool', plaque: 'Tide-Chart of the Blind Shoal', source: 'Smuggler’s Tidepool Cavern', hint: 'Scratched on a beach stone: unload at dead low water when the green brazier burns.' },
+        { note: 'poi_shipwreck_cove', plaque: 'Log of the Silver Gull', source: 'Shipwreck Cove', hint: 'A barnacle-crusted captain slate: hull split on the shoal, a sea-chest above the tide-line.', vague: 'Where the cove keeps what the sea refused to give back.' },
+        { note: 'poi_smugglers_tidepool', plaque: 'Tide-Chart of the Blind Shoal', source: 'Smuggler’s Tidepool Cavern', hint: 'Scratched on a beach stone: unload at dead low water when the green brazier burns.', vague: 'Where the low water draws back further than any chart admits.' },
       ],
     },
   ];
@@ -1820,7 +1824,7 @@
           const found = !!(RS.Save && RS.Save.isLoreRead && RS.Save.isLoreRead(cl.note));
           clueHtml += found
             ? '<div class="chronicle-clue found" style="display:flex;gap:6px;align-items:baseline;margin:3px 0;font-size:11px;line-height:1.35;"><span style="color:#5fe0a0;">&#10003;</span><span><strong>' + cl.plaque + '</strong> — ' + cl.source + '</span></div>'
-            : '<div class="chronicle-clue missing" style="display:flex;gap:6px;align-items:baseline;margin:3px 0;font-size:11px;line-height:1.35;opacity:0.72;"><span>&#9675;</span><span>Missing plaque at <strong>' + cl.source + '</strong> — ' + cl.hint + '</span></div>';
+            : '<div class="chronicle-clue missing" style="display:flex;gap:6px;align-items:baseline;margin:3px 0;font-size:11px;line-height:1.35;opacity:0.72;"><span>&#9675;</span><span>Missing plaque at <strong>' + cl.source + '</strong> — ' + (cl.vague || cl.hint) + '</span></div>';
         }
         const statusHtml = row.completed
           ? '<span class="chronicle-title-chip" style="padding:1px 8px;border:1px solid ' + st.color + ';border-radius:10px;font-size:10px;letter-spacing:0.5px;color:' + st.color + ';">&#9733; ' + st.title.toUpperCase() + ' — EARNED</span>'
@@ -1830,7 +1834,9 @@
             '<strong style="color:' + st.color + ';font-size:13px;letter-spacing:0.5px;">' + st.name + '</strong>' +
             '<span style="font-size:11px;opacity:0.85;">' + row.discovered + '/' + row.total + '</span>' +
           '</div>' +
-          '<div style="font-size:11px;line-height:1.4;opacity:0.9;margin:4px 0 6px;font-style:italic;">' + st.story + '</div>' +
+          // Final synthesis unlocks only on completion; incomplete stories
+          // show an evocative unanswered hook instead (no plot spoiler).
+          '<div style="font-size:11px;line-height:1.4;opacity:0.9;margin:4px 0 6px;font-style:italic;">' + (row.completed ? st.story : (st.hook || '')) + '</div>' +
           clueHtml +
           '<div style="margin-top:5px;">' + statusHtml + '</div>' +
         '</div>';
