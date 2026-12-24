@@ -3271,6 +3271,12 @@
     }
     if (el.hudObjectives && el.hoList) {
       const objs = raid.objectives || [];
+      // Inside a dungeon the hero coords are interior-local, so overworld
+      // objective/quest travel vectors are meaningless: scope them, never
+      // fake arrows or metres. Scope flag also invalidates the list cache on
+      // dungeon entry/exit even when the displayed progress data is equal.
+      const inDungeon = !!(world && world.isDungeon);
+      const travelMetaRe = /^[→↘↓↙←↖↑↗]\s*\d+\s*m$/;
       if (objs.length > 0) {
         if (cache.objShown !== true) {
           cache.objShown = true;
@@ -3285,19 +3291,27 @@
         }
         const activeObj = raid.getActiveObjective ? raid.getActiveObjective() : null;
         const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-        let key = (activeObj ? activeObj.id : '') + '|';
+        let key = (inDungeon ? 'D' : 'O') + '|' + (activeObj ? activeObj.id : '') + '|';
         let html = '';
         for (let i = 0; i < objs.length; i++) {
           const o = objs[i];
-          const dPx = (typeof o.targetX === 'number') ? Math.hypot(o.targetX - player.x, o.targetY - player.y) : 0;
-          const dM = Math.max(0, Math.round(dPx * CFG.metersPerPx));
-          const dBucket = Math.round(dM / 5) * 5;
-          const ang = (typeof o.targetX === 'number') ? Math.atan2(o.targetY - player.y, o.targetX - player.x) : 0;
-          const dirIdx = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
-          const dirChar = dirs[dirIdx];
-          key += o.id + ':' + (o.done ? '1' : o.progress) + ':' + dBucket + ':' + dirIdx + ';';
           const isPin = activeObj && activeObj.id === o.id;
-          const rightStr = o.done ? 'DONE' : ((o.goal > 1 ? (o.progress + '/' + o.goal + ' · ') : '') + dirChar + ' ' + dM + 'm');
+          let rightStr, tailKey;
+          if (inDungeon) {
+            // Genuine progress only; navigation stays on the surface.
+            rightStr = o.done ? 'DONE' : ((o.goal > 1 ? (o.progress + '/' + o.goal + ' · ') : '') + 'OVERWORLD');
+            tailKey = '';
+          } else {
+            const dPx = (typeof o.targetX === 'number') ? Math.hypot(o.targetX - player.x, o.targetY - player.y) : 0;
+            const dM = Math.max(0, Math.round(dPx * CFG.metersPerPx));
+            const dBucket = Math.round(dM / 5) * 5;
+            const ang = (typeof o.targetX === 'number') ? Math.atan2(o.targetY - player.y, o.targetX - player.x) : 0;
+            const dirIdx = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+            const dirChar = dirs[dirIdx];
+            rightStr = o.done ? 'DONE' : ((o.goal > 1 ? (o.progress + '/' + o.goal + ' · ') : '') + dirChar + ' ' + dM + 'm');
+            tailKey = ':' + dBucket + ':' + dirIdx;
+          }
+          key += o.id + ':' + (o.done ? '1' : o.progress) + tailKey + ';';
           html += '<button class="ho-row' + (o.done ? ' done' : '') + (isPin ? ' pinned' : '') + '" type="button" data-obj-id="' + escHtml(o.id) + '">' +
             '<span class="ho-dot">' + (o.done ? '✓' : (isPin ? '◆' : '◇')) + '</span>' +
             '<span class="ho-title">' + escHtml(o.short || o.title) + '</span>' +
@@ -3307,6 +3321,9 @@
         const qRows = (RS.Quests && RS.Quests.getHudEntries) ? RS.Quests.getHudEntries(player) : [];
         for (let qi = 0; qi < qRows.length; qi++) {
           const qr = qRows[qi];
+          // reach_loc travel rows carry overworld arrow+metres; hide them
+          // inside dungeons instead of pointing at impossible interior marks.
+          if (inDungeon && qr.meta && travelMetaRe.test(qr.meta)) continue;
           key += 'Q:' + qr.id + ':' + (qr.done ? '1' : '0') + ':' + qr.meta + ';';
           html += '<div class="ho-row ho-quest' + (qr.done ? ' done' : '') + '">' +
             '<span class="ho-tag">' + escHtml(qr.tag) + '</span>' +
