@@ -347,6 +347,13 @@
     return (RS.Save && RS.Save.data) ? (typeof RS.Save.data === 'function' ? RS.Save.data() : RS.Save.data) : null;
   }
 
+  // Only perks owned by the transaction-start profile can follow its
+  // restored clone after txAbort. Leave a stale cache cold until next use.
+  function perksForRollback() {
+    const profile = currentProfile();
+    return profile && profile === cachedPerksProfile ? cachedPerks : null;
+  }
+
   function buildDiarySnapshot() {
     const raw = currentProfile() || {};
     const d = (RS.Save && RS.Save.getDiaries) ? RS.Save.getDiaries() : { progress: {}, claimed: {} };
@@ -610,7 +617,7 @@
     // writes, mutation or feedback and leave the outer owner's depth/state
     // untouched — no false success riding on the parent's durability.
     if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
-    const perksBefore = cachedPerks;
+    const perksBefore = perksForRollback();
     let keep = null; // [stash, refs, counts] registered by the trade body
     RS.Save.txBegin();
     let result = null;
@@ -632,10 +639,8 @@
       RS.Save.txAbort();
       const rb = keep || pre;
       if (rb) geRollbackStash(RS.Save.data, rb[0], rb[1], rb[2]);
-      // Perk cache belongs to the rolled-back profile; re-attach it against the
-      // rolled-back profile object so it stays valid without re-deriving.
       cachedPerks = perksBefore;
-      cachedPerksProfile = currentProfile();
+      cachedPerksProfile = perksBefore ? currentProfile() : null;
       if (done) return { ok: false, msg: 'Storage full — trade not saved, Bank restored' };
       return result;
     }
@@ -865,7 +870,7 @@
       return { ok: false, msg: 'Bank unavailable — try again' };
     }
     if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
-    const perksBefore = cachedPerks;
+    const perksBefore = perksForRollback();
     RS.Save.txBegin();
     let result = null;
     try {
@@ -882,7 +887,7 @@
       // failed attempt persists; a retry after storage recovery is clean.
       RS.Save.txAbort();
       cachedPerks = perksBefore;
-      cachedPerksProfile = currentProfile();
+      cachedPerksProfile = perksBefore ? currentProfile() : null;
       if (done) return { ok: false, msg: 'Storage full — not saved, Bank restored' };
       return result;
     }
