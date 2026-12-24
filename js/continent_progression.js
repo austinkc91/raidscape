@@ -339,6 +339,40 @@
     }
     return {total:regions.length,earned:regions.filter(x=>x.complete).length,regions};
   }
+  // 34adv durable earned story. Pure read-only view over the persistent
+  // checkpoint ids Save stores from the owning native transactions (the
+  // journal-anchored trail start, the vault unlock). Never writes, never
+  // grants, never changes economy or gates: earned narrative simply survives
+  // MIA/KIA and reload exactly as the native clue flags do, and legacy saves
+  // report nothing until it is genuinely earned again.
+  const STORY_CHAINS=Object.freeze({
+    verdant:Object.freeze([
+      Object.freeze({id:'verdant_lantern_vault_journal',name:'The Lantern-Keeper’s Ledger'}),
+      Object.freeze({id:'verdant_lantern_vault_unlocked',name:'The Sealed Lantern Vault'})
+    ])
+  });
+  function storyProgress(regionId,context={}) {
+    const chain=typeof regionId==='string'&&Object.prototype.hasOwnProperty.call(STORY_CHAINS,regionId)
+      ?STORY_CHAINS[regionId]:null;
+    if(!chain)
+      return {regionId:typeof regionId==='string'?regionId:null,completedCheckpoints:[],nextCheckpointId:null,total:0,complete:false};
+    const save=context.save===undefined?RS.Save:context.save;
+    const earned=new Set();
+    if(save&&typeof save.getStoryCheckpoints==='function') {
+      try {
+        const list=save.getStoryCheckpoints(regionId);
+        if(Array.isArray(list))
+          for(let i=0;i<list.length;i++)
+            if(typeof list[i]==='string'&&chain.some(c=>c.id===list[i])) earned.add(list[i]);
+      } catch (err) { earned.clear(); }
+    }
+    // Chain order, not write order: the view is deterministic across reloads.
+    const completedCheckpoints=chain.filter(c=>earned.has(c.id)).map(c=>c.id);
+    const next=chain.find(c=>!earned.has(c.id));
+    return {regionId,completedCheckpoints,nextCheckpointId:next?next.id:null,
+      total:chain.length,complete:!next};
+  }
   RS.ContinentProgression=Object.freeze({combatLevel,canUnlock,entryCheck,isPlayable,lootPool,encounterDefs,
-    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus,veilCrownStatus,expeditionSealStatus});
+    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus,veilCrownStatus,expeditionSealStatus,
+    storyProgress,getStoryProgress:storyProgress});
 })();
