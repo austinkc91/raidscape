@@ -276,33 +276,30 @@
         add(key,x+dx,y+dy,s,r,minPath,rot,tint,'site:'+site.id,site.id);
       }
     }
-    // Bounded physical-profile scenic sites: consume real, legal rows from
-    // profile.visual.scenicSites only. An entry must name a native place of
-    // this profile and anchor exactly at that place's native position; prop
-    // keys must be in the closed registry above and every coordinate must
-    // stay inside the world. Malformed rows, external/unregistered keys and
-    // out-of-bounds positions are rejected outright. Pure dressing: no
-    // gameplay, reward, save or clock authority is touched.
-    const profileSites=Array.isArray(profile.visual&&profile.visual.scenicSites)?profile.visual.scenicSites:[];
-    for(const site of profileSites.slice(0,8)){
-      if(!site||Array.isArray(site)||typeof site.id!=='string')continue;
-      const native=places.find(q=>q.id===site.id);
-      if(!native)continue;
-      const anchor=site.anchor;
-      if(!Array.isArray(anchor)||anchor.length!==2)continue;
-      if(!Number.isFinite(anchor[0])||!Number.isFinite(anchor[1]))continue;
-      if(anchor[0]!==native.x||anchor[1]!==native.y)continue;
-      if(!Array.isArray(site.props))continue;
-      let count=0;
-      for(const row of site.props.slice(0,24)){
-        if(!Array.isArray(row)||row.length!==7)continue;
-        if(count>=24)break;
-        const [key,x,y,s,r,minPath,rot]=row;
-        if(typeof key!=='string'||!SCENIC_SITE_KEYS.has(key))continue;
-        if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(s)||!Number.isFinite(r)||!Number.isFinite(minPath)||!Number.isFinite(rot))continue;
-        if(s<=0||r<=0||minPath<0)continue;
-        if(x<0||y<0||x>=world.w||y>=world.h)continue;
-        if(add(key,x,y,s,r,minPath,rot,null,'site:'+site.id,site.id))count++;
+    // Reserve authored IDs even when their anchor did not match. Optional
+    // sites share one prop budget and cannot extend an earlier composition.
+    const bounds=profile.localBounds,profileSites=profile.visual?.scenicSites;
+    if(Array.isArray(bounds)&&bounds.length===2&&bounds[0]===48000&&bounds[1]===32000&&
+       world.w===48000&&world.h===32000&&Array.isArray(profileSites)){
+      const usedIds=new Set((scenicSites[id]||[]).map(site=>site.id));
+      let remaining=12;
+      for(const site of profileSites.slice(0,4)){
+        if(!remaining)break;
+        if(!site||Array.isArray(site)||typeof site.id!=='string'||!site.id||usedIds.has(site.id))continue;
+        const native=places.find(q=>q.id===site.id),anchor=site.anchor;
+        if(!native||!Array.isArray(anchor)||anchor.length!==2||!Array.isArray(site.props))continue;
+        if(!Number.isFinite(anchor[0])||!Number.isFinite(anchor[1])||
+           anchor[0]!==native.x||anchor[1]!==native.y)continue;
+        usedIds.add(site.id);
+        for(const row of site.props.slice(0,12)){
+          if(!remaining)break;
+          if(!Array.isArray(row)||row.length!==7)continue;
+          const [key,x,y,s,r,minPath,rot]=row;
+          if(!SCENIC_SITE_KEYS.has(key)||![x,y,s,r,minPath,rot].every(Number.isFinite))continue;
+          if(s<=0||r<=0||minPath<0||x<0||y<0||x>=world.w||y>=world.h)continue;
+          if(Math.hypot(x-native.x,y-native.y)>720)continue;
+          if(add(key,x,y,s,r,minPath,rot,null,'site:'+site.id,site.id))remaining--;
+        }
       }
     }
     const recipe=verge[id];if(!recipe)return placed;
