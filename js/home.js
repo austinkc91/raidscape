@@ -837,10 +837,14 @@
   // ------------------------------------------------------------------ bank / stash
   function isMagicOrRune(def) {
     if (!def) return false;
+    // Classify by the item's actual category: real gathering tools (cat 'tool', e.g.
+    // Rune Pickaxe/Hatchet/Harpoon) and melee weapons are never magic despite a rune_
+    // name prefix; only genuine cast runes (rune_ consumables), ammo and mana items are.
+    if (def.cat === 'tool') return false;
     if (def.cat === 'ammo') return true;
-    if (def.id && def.id.indexOf('rune_') === 0) return true;
-    if (def.id === 'ether' || def.id === 'mana_potion' || def.id === 'greater_mana') return true;
     if (def.cat === 'weapon' && def.kind === 'magic') return true;
+    if (def.cat === 'consumable' && def.id && def.id.indexOf('rune_') === 0) return true;
+    if (def.id === 'ether' || def.id === 'mana_potion' || def.id === 'greater_mana') return true;
     return false;
   }
 
@@ -906,15 +910,16 @@
   }
 
   function itemTypeRank(def) {
-    if (Items.bankCategory) {
-      const bc = Items.bankCategory(def);
-      if (bc in TYPE_ORDER) return TYPE_ORDER[bc];
-    }
-    if (def.cat === 'weapon') return 0;
-    if (def.cat === 'armor') return 1;
-    if (def.cat === 'ammo') return 2;
-    if (def.cat === 'consumable') return 3;
-    return 4;
+    // Local Home rank from actual item categories (global Items.bankCategory misreads
+    // rune_ tool names as magic, interleaving tools with materials in Type sort).
+    if (!def) return TYPE_ORDER.material;
+    if (def.cat === 'weapon') return TYPE_ORDER.weapon;
+    if (def.cat === 'armor') return TYPE_ORDER.armor;
+    if (isMagicOrRune(def)) return TYPE_ORDER.magic;
+    if (def.cat === 'consumable') return TYPE_ORDER.consumable;
+    if (isValuable(def)) return TYPE_ORDER.valuable;
+    if (def.cat === 'tool') return TYPE_ORDER.tool;
+    return TYPE_ORDER.material;
   }
 
   function sortedStash() {
