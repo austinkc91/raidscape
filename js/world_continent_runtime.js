@@ -302,7 +302,7 @@
   // off-center, out-of-bounds or duplicated course rejects the whole layout
   // so a half-valid network can never add invisible barriers. Input
   // descriptors are never mutated; normalized output is fully detached.
-  const WC_MIN_WIDTH = 30, WC_MAX_WIDTH = 800, WC_MAX_POINTS = 64;
+  const WC_MIN_WIDTH = 30, WC_MAX_WIDTH = 800, WC_MAX_POINTS = 32;
   const WC_MAX_LENGTH = 2000;
   const WC_ANGLE_EPS = 0.05, WC_CENTER_PAD = 20;
   function wcFinite(v) { return typeof v === 'number' && Number.isFinite(v); }
@@ -331,10 +331,8 @@
     for (const p of c.points) {
       if (!Array.isArray(p) || p.length < 2 || !wcFinite(p[0]) || !wcFinite(p[1])) return null;
       if (p[0] < 0 || p[0] > bw || p[1] < 0 || p[1] > bh) return null;
+      if (points.some(([x, y]) => x === p[0] && y === p[1])) return null;
       points.push([p[0], p[1]]);
-    }
-    for (let i = 1; i < points.length; i++) {
-      if (points[i][0] === points[i - 1][0] && points[i][1] === points[i - 1][1]) return null;
     }
     if (!wcFinite(c.width) || c.width < WC_MIN_WIDTH || c.width > WC_MAX_WIDTH) return null;
     if (!Array.isArray(c.bridges) || !c.bridges.length) return null;
@@ -347,8 +345,8 @@
       if (b.x < 0 || b.x > bw || b.y < 0 || b.y > bh) return null;
       // Deck must carry an actor across the channel with landing room on
       // both banks, and be wide enough for a real body plus margin.
-      if (b.length < c.width + 4 * R || b.length > WC_MAX_LENGTH ||
-          b.width < 2 * R + 20 || b.width > WC_MAX_WIDTH) return null;
+      if (b.length < c.width + 120 || b.length > WC_MAX_LENGTH ||
+          b.width < Math.max(60, 2 * R) || b.width > 400) return null;
       const cos = Math.cos(b.angle), sin = Math.sin(b.angle);
       // Project the rotated rectangle onto both axes to bound all four corners.
       const ex = (Math.abs(cos) * b.length + Math.abs(sin) * b.width) / 2;
@@ -382,9 +380,10 @@
     if (!continentProfile || continentProfile.watercourseRuntimeEnabled !== true) return [];
     const raw = Array.isArray(continentProfile.watercourses) ? continentProfile.watercourses : [];
     if (!raw.length) return [];
-    const bw = 48000, bh = 32000;
-    if (continentProfile.localBounds?.[0] !== bw || continentProfile.localBounds[1] !== bh ||
-        bounds?.w !== bw || bounds.h !== bh) return [];
+    const local = continentProfile.localBounds;
+    if (!Array.isArray(local) || local[0] !== 48000 || local[1] !== 32000) return [];
+    const [bw, bh] = local;
+    if (bounds !== undefined && (bounds?.w !== bw || bounds?.h !== bh)) return [];
     // Reserve clearance for a radius-25 body even with a smaller base player.
     const R = Math.max(25, RS.CFG?.player?.radius || 0);
     const out = [], seen = new Set(), bridgeIds = new Set();
