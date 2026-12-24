@@ -4747,18 +4747,50 @@
   };
 
   // --- container looting
-  function finishContainerTake(loot, c) {
-    // Claim the vault only after a successful pack transfer. Losing the
-    // carried casket before extraction must not respawn it next raid.
-    if (c.verdantJournalVault && RS.Save && RS.Save.setRegionalVaultFlag) {
-      RS.Save.setRegionalVaultFlag(c.regionId || 'verdant', 'looted', true);
+  // Both pickup actions claim the same single casket. Inventory.add also
+  // records collection credit, so run it inside the claim transaction.
+  function takeVaultCasket(loot, c) {
+    const save = RS.Save;
+    const stack = c.items[0];
+    if (!save || !save.getRegionalVault || !save.setRegionalVaultFlag ||
+        !save.txOpen || !save.txBegin || !save.txCommit || !save.txAbort || save.txOpen()) return 0;
+    if (c.locked || c.items.length !== 1 || !stack || stack.id !== 'casket_easy' || stack.count !== 1) return 0;
+    const vault = save.getRegionalVault(c.regionId);
+    if (!vault || !vault.unlocked || vault.looted || loot.inv.maxFit(stack.id, 1) < 1) return 0;
+
+    const before = loot.inv._snapshot();
+    let committed = false;
+    save.txBegin();
+    try {
+      if (loot.inv.add(stack.id, 1) !== 1 ||
+          _pileStackTotal(loot.inv.items, stack.id) !== _pileStackTotal(before.items, stack.id) + 1) return 0;
+      save.setRegionalVaultFlag(c.regionId, 'looted', true, true);
+      const claimed = save.getRegionalVault(c.regionId);
+      if (!claimed || !claimed.looted) return 0;
+      committed = save.txCommit() === true;
+    } catch (err) {
+      return 0;
+    } finally {
+      if (!committed) {
+        save.txAbort();
+        loot.inv._restore(before);
+      }
     }
+    if (!committed) return 0;
+    c.items.length = 0;
+    c.state = 'empty';
+    finishContainerTake(loot);
+    return 1;
+  }
+
+  function finishContainerTake(loot) {
     RS.Audio.pickup();
     if (loot.onLoot) loot.onLoot('take');
   }
 
   LootSystem.prototype.takeFromContainer = function (c, index) {
     if (!c || !c.items || index < 0 || index >= c.items.length) return 0;
+    if (c.verdantJournalVault) return index === 0 ? takeVaultCasket(this, c) : 0;
     if (c.wildernessPileId) {
       // Persistent pile: never falls back to the ordinary path. Fail closed
       // on missing services, missing saved pile or profile mismatch.
@@ -4784,12 +4816,13 @@
     stack.count -= added;
     if (stack.count <= 0) c.items.splice(index, 1);
     if (c.items.length === 0) c.state = 'empty';
-    finishContainerTake(this, c);
+    finishContainerTake(this);
     return added;
   };
 
   LootSystem.prototype.takeAllFromContainer = function (c) {
     if (!c || !c.items) return 0;
+    if (c.verdantJournalVault) return takeVaultCasket(this, c);
     if (c.wildernessPileId) {
       // Persistent pile: never falls back to the ordinary path. Fail closed
       // on missing services, missing saved pile or profile mismatch.
@@ -4816,7 +4849,7 @@
       }
     }
     if (total > 0) {
-      finishContainerTake(this, c);
+      finishContainerTake(this);
     }
     if (c.items.length === 0) c.state = 'empty';
     return total;
