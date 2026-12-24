@@ -29,7 +29,7 @@
  function describe(raid){const s=raid?.continentCampaign,p=s&&get(s.id);if(!p)return '';if(s.stage>=p.steps.length)return p.name+' · All encounters cleared. Extract to claim.';
    const next=p.steps[s.stage],r=RS.ContinentData.getRegion(next.regionId);return p.name+' · '+s.stage+'/'+p.steps.length+' · '+(r?.name||next.regionId)+': '+next.name+' · Extract to checkpoint';}
  function onDeath(raid,enemy,world,combat){const s=raid?.continentCampaign,p=s&&get(s.id),next=p?.steps[s.stage];
-   if(!next||s.finalized||raid.state!=='active'||!enemy||enemy.alive!==false||!enemy.def?.boss||enemy.kind!==next.boss||!combat?.enemies?.includes(enemy)||combat.world!==world||world.region?.id!==next.regionId)return false;
+   if(!next||s.finalized||raid.state!=='active'||!enemy||enemy.alive!==false||!enemy.def?.boss||enemy.kind!==next.boss||!combat?.enemies?.includes(enemy)||combat.world!==world||world.region?.id!==next.regionId||enemy._unassistedNpcKill===true)return false;
    if(next.type==='dungeon'){if(!world.isDungeon||!world.isBottomFloor||!world.bossSlain||world.id!==next.id||enemy.camp?.id!==next.id+'_sanctum')return false;}
    else if(world.isDungeon||enemy.lair?.id!==next.id||!enemy.lair.slain||!world.bossLairs?.includes(enemy.lair))return false;s.stage++;return true;}
  function finish(raid,outcome){const s=raid?.continentCampaign,p=s&&get(s.id);if(!p||s.finalized||outcome!=='extracted'||raid.state!=='extracted')return null;
