@@ -565,6 +565,7 @@
     // established ladder (coins + one XP lamp per chapter): no inflation.
     {
       id: 'verdant_lorekeeper_crown',
+      requiresQuest: 'lorekeeper_verdant_tally',
       regionId: 'verdant',
       title: 'The Crown\u2019s Witness',
       difficulty: 'Hard',
@@ -578,8 +579,8 @@
         complete: "The Crown spoke, and you carried its voice home. The Marches do not forget a witness — nor the Lorekeeper who owes. Chapter two will find you at my desk.",
       },
       steps: [
-        { id: 'crown_witness', kind: 'reach_place', placeId: 'verdant-landmark', locName: 'The Verdant Crown', r: 480, goal: 1, label: 'Stand beneath the elder canopy of The Verdant Crown' },
-        { id: 'crown_return', kind: 'extract_any', requires: 'crown_witness', label: 'Extract safely from a Verdant Marches raid', goal: 1 },
+        { id: 'crown_witness', bankOn: 'crown_return', kind: 'reach_place', placeId: 'verdant-landmark', locName: 'The Verdant Crown', r: 480, goal: 1, label: 'Stand beneath the elder canopy of The Verdant Crown' },
+        { id: 'crown_return', kind: 'extract_any', requires: 'crown_witness', label: 'Extract alive from Verdant in the same raid', goal: 1 },
       ],
       rewards: {
         coins: 150,
@@ -602,8 +603,8 @@
         complete: "You read the seals and lived to tell. The vault stays shut — and your name is now carved beside the Lorekeepers' own. One chapter remains, and it is the hardest to keep.",
       },
       steps: [
-        { id: 'vault_seals', kind: 'reach_place', placeId: 'verdant-dungeon', locName: 'Rootbound Sanctum', r: 480, goal: 1, label: 'Descend to the sealed Rootbound Sanctum vault' },
-        { id: 'vault_return', kind: 'extract_any', requires: 'vault_seals', label: 'Extract safely from a Verdant Marches raid', goal: 1 },
+        { id: 'vault_seals', bankOn: 'vault_return', kind: 'enter_vault', placeId: 'verdant-dungeon', locName: 'Rootbound Secret Vault', goal: 1, label: 'Enter the Secret Vault behind Rootbound Sanctum’s rune door' },
+        { id: 'vault_return', kind: 'extract_any', requires: 'vault_seals', label: 'Extract alive from Verdant in the same raid', goal: 1 },
       ],
       rewards: {
         coins: 175,
@@ -626,8 +627,8 @@
         complete: "The pact stands, the Crown witnessed it, and the vault keeps its seals. Go freely, Lanternbearer — the Verdant Marches remember your name, and so do I.",
       },
       steps: [
-        { id: 'pact_witness', kind: 'reach_place', placeId: 'verdant-boss', locName: 'Brambleheart\u2019s heartwood', r: 480, goal: 1, label: 'Witness the old pact at Brambleheart\u2019s heartwood' },
-        { id: 'pact_return', kind: 'extract_any', requires: 'pact_witness', label: 'Extract safely from a Verdant Marches raid', goal: 1 },
+        { id: 'pact_witness', bankOn: 'pact_return', kind: 'reach_place', placeId: 'verdant-boss', locName: 'Brambleheart\u2019s heartwood', r: 480, goal: 1, label: 'Witness the old pact at Brambleheart\u2019s heartwood' },
+        { id: 'pact_return', kind: 'extract_any', requires: 'pact_witness', label: 'Extract alive from Verdant in the same raid', goal: 1 },
       ],
       rewards: {
         coins: 200,
@@ -710,9 +711,34 @@
     return map[id] || null;
   }
 
+  // A visit belongs to the live raid until extraction banks both steps.
+  // Ignore unpaired visit counters left by earlier saves after a loss.
+  const raidVisits = new WeakMap();
+  function witnessPlace(q, step, player) {
+    const game = window.__game;
+    const raid = game?.raid;
+    if (!raid || raid.state !== 'active' || raid.outcome || raid.region?.id !== q.regionId ||
+        game.world?.region !== raid.region || game.player !== player || !player?.alive) return;
+    raidVisits.set(raid, step);
+    notifyRaid('Quest location reached: ' + step.locName + ' (' + q.title + ')');
+  }
+
+  function onSecretVaultEntry() {
+    const game = window.__game;
+    if (!game?.insideDungeon || game.dungeon !== 'verdant-dungeon' ||
+        game.world?.id !== 'verdant_secret_vault') return;
+    const q = getQuestDef('verdant_lorekeeper_vault');
+    if (questStatus(q.id) === 'in_progress') witnessPlace(q, q.steps[0], game.player);
+  }
+
   function stepProgress(questDef, qState, step) {
     if (!qState) return 0;
     if (qState.status === 'complete') return step.goal;
+    if (step.bankOn && !qState.steps?.[step.bankOn]) {
+      const raid = window.__game?.raid;
+      return raid && (raid.state === 'active' || raid.state === 'extracted') &&
+        raidVisits.get(raid) === step ? step.goal : 0;
+    }
     const v = qState.steps && typeof qState.steps[step.id] === 'number' ? qState.steps[step.id] : 0;
     return Math.min(step.goal, Math.max(0, Math.floor(v)));
   }
@@ -1231,6 +1257,10 @@
         if (!Number.isFinite(target.x) || !Number.isFinite(target.y)) continue;
         const d = Math.hypot(player.x - target.x, player.y - target.y);
         if (d <= target.r) {
+          if (s.bankOn) {
+            witnessPlace(q, s, player);
+            continue;
+          }
           qSt.steps[s.id] = s.goal;
           dirty = true;
           notifyRaid('Quest location reached: ' + target.name + ' (' + q.title + ')');
@@ -1278,6 +1308,16 @@
         if (prev >= s.goal) continue;
         if (!stepUnlocked(q, qSt, s)) continue;
         if (s.kind === 'extract_any') {
+          const visit = q.steps.find(step => step.bankOn === s.id);
+          if (visit) {
+            const game = window.__game;
+            const raid = game?.raid;
+            if (raid?.state !== 'extracted' || raidVisits.get(raid) !== visit ||
+                raid.region?.id !== q.regionId || game.world?.region !== raid.region ||
+                game.insideDungeon || !game.player?.alive) continue;
+            qSt.steps[visit.id] = visit.goal;
+            raidVisits.delete(raid);
+          }
           qSt.steps[s.id] = s.goal;
           dirty = true;
         } else if (s.kind === 'extract_item' && Array.isArray(s.itemIds)) {
@@ -1833,7 +1873,7 @@
             const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
             meta = dir + ' ' + dM + 'm';
           }
-        } else if (s.kind === 'reach_place' && player && RS.CFG) {
+        } else if (s.bankOn && player && RS.CFG) {
           // Saga places resolve only from the standing continent profile;
           // anywhere else the tracker admits the site is unreachable rather
           // than drawing an arrow at coordinates the world does not contain.
@@ -1844,8 +1884,10 @@
             const ang = Math.atan2(spot.y - player.y, spot.x - player.x);
             const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
             meta = dir + ' ' + dM + 'm';
+          } else if (s.kind === 'enter_vault' && window.__game?.dungeon === s.placeId) {
+            meta = window.__game.world.runePuzzle?.solved ? 'ENTER ROOT DOOR' : 'LIGHT BOTH RUNES';
           } else {
-            meta = 'RETURN TO HAVEN';
+            meta = 'TRAVEL TO VERDANT';
           }
         }
         rows.push({
@@ -1877,6 +1919,7 @@
     onEnemyDeath: onQuestEnemyDeath,
     onLocationCheck: onQuestLocationCheck,
     onExtract: onQuestExtract,
+    onSecretVaultEntry,
     useXpLamp: useXpLamp,
     dialogueFor: questDialogue,
     getHudEntries: getHudEntries,
