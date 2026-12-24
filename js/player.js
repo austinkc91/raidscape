@@ -68,6 +68,11 @@
     this.maxPrayer = 100 + Math.floor(defLv * 0.25) + (gs.prayerBonus || 0);
     this.prayer = this.maxPrayer;
     this.prayerOn = false;
+    // Warrior timed frontal prayer shield brace (#22): a short window after
+    // freshly toggling prayer on, the first frontal melee hit braced with a
+    // real shield soaks 25% of post-mitigation damage for 6 extra prayer.
+    this.braceWindowT = 0;   // countdown of the 0.65s fresh-toggle window
+    this.braceCd = 0;        // 6s cooldown so re-toggling can't chain braces
 
     // --- stamina / sprint (Agility skill) ---
     this.maxStamina = agi.maxStamina;
@@ -274,7 +279,27 @@
     if (!this.alive) return false;
     if (!this.prayerOn && this.prayer <= 0) return false;
     this.prayerOn = !this.prayerOn;
+    // Only a fresh toggle opens the brace window; toggling off closes it.
+    this.braceWindowT = this.prayerOn ? 0.65 : 0;
     return true;
+  };
+
+  // True when an incoming hit can be braced: real shield equipped, melee
+  // weapon, prayer freshly toggled on within 0.65s, frontal (±60° of the
+  // hero's facing), cooldown clear and at least 6 prayer to spend.
+  Player.prototype._timedBraceReady = function (fromAngle) {
+    if (!this.shieldDef) return false;
+    const wk = (this.weapon && this.weapon.def && this.weapon.def.kind) ||
+      (this.weaponDef && this.weaponDef.kind);
+    if (wk !== 'melee') return false;
+    if (!this.prayerOn || !(this.braceWindowT > 0) || this.braceCd > 0) return false;
+    if (this.prayer < 6) return false;
+    // fromAngle points from the attacker toward the hero, so a frontal
+    // attacker sits opposite the hero's facing (fromAngle - angle ≈ π).
+    // d is the deviation from that opposite-facing point, in [-π, π).
+    const TAU = Math.PI * 2;
+    let d = ((fromAngle - this.angle) % TAU + TAU) % TAU - Math.PI;
+    return Math.abs(d) <= Math.PI / 3;
   };
 
   // Grant a temporary shrine buff (replaces any active one).
@@ -355,6 +380,17 @@
       }
     }
 
+    // Warrior timed frontal prayer shield brace: only when the hit actually
+    // reaches HP (a full crystal ward soak consumes nothing and braced
+    // nothing), spends exactly 6 prayer and softens the remaining damage 25%.
+    if (hpDamage > 0 && this._timedBraceReady(fromAngle)) {
+      this.prayer = Math.max(0, this.prayer - 6);
+      this.braceCd = 6;
+      this.braceWindowT = 0;
+      hpDamage = Math.max(1, Math.round(hpDamage * 0.75));
+      RS.Render.spawnFloat('BRACED!', this.x, this.y - 46, '#ffd76a', 13);
+    }
+
     this.lastDamage = hpDamage;
     this.hurtFlash = hpDamage > 0 ? 1 : 0.35;
     this.invuln = CFG.combat.hitInvuln;
@@ -409,6 +445,12 @@
     this.time += dt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.6);
     this.invuln = Math.max(0, this.invuln - dt);
+    if (this.braceWindowT > 0) {
+      this.braceWindowT -= dt;
+      // snap away float dust so the 0.65s window truly expires
+      if (this.braceWindowT < 1e-6) this.braceWindowT = 0;
+    }
+    if (this.braceCd > 0) this.braceCd = Math.max(0, this.braceCd - dt);
     this.hitDirT = Math.max(0, this.hitDirT - dt);
     this.updateWeaponTimers(dt);
     if (!this.alive) {
