@@ -1150,6 +1150,9 @@
   }
 
   let activePickerSlot = null;
+  // Sage's Omen Lens: broad omen for the currently selected relic only.
+  // Cleared whenever the selected item changes; never touches save/RNG/state.
+  let omenState = null; // { itemId, text } | null
 
   // Renders the Identify / Socket panel inside Home Base's item detail sheet.
   // Inline failure feedback inside the sockets detail box (the camp toast API is
@@ -1162,6 +1165,65 @@
     el.className = 'rs-ds-notice';
     el.textContent = msg || 'Socket failed';
     box.appendChild(el);
+  }
+
+  // ------------------------------------------------- Sage's Omen Lens (free, read-only)
+  // Reveals only a broad lore omen: combat archetype + socket band. Never gems,
+  // affixes, true ids, exact socket counts or stats. Pure derivation from the
+  // already-hidden definition — no RNG, no currency, no save or state writes.
+  function omenArchetypeOf(hiddenDef) {
+    if (!hiddenDef) return null;
+    const kind = hiddenDef.kind;
+    if (kind === 'melee' || kind === 'ranged' || kind === 'magic') return kind;
+    const slot = (RS.Equipment && RS.Equipment.slotOf) ? RS.Equipment.slotOf(hiddenDef) : null;
+    if (hiddenDef.cat === 'armor' || slot === 'body' || slot === 'shield' || slot === 'head' || slot === 'legs' || slot === 'gloves' || slot === 'boots' || slot === 'cape') return 'armour';
+    if (hiddenDef.cat === 'ammo' || slot === 'ammo') return 'ranged';
+    if (hiddenDef.cat === 'weapon' || slot === 'weapon') return 'melee';
+    return null;
+  }
+
+  function omenSocketBand(hiddenDef) {
+    const n = (hiddenDef && Array.isArray(hiddenDef.sockets)) ? hiddenDef.sockets.length : 0;
+    if (n >= 3) return 'three-plus';
+    if (n >= 1) return 'one-or-two';
+    return 'none';
+  }
+
+  // Public, strictly-scoped omen read: {archetype, socketBand} or null.
+  function readOmen(unidentifiedId) {
+    if (!isUnidentifiedId(unidentifiedId)) return null;
+    // Fail closed BEFORE any definition work: when a bank profile is loaded,
+    // an exact id the bank does not hold has nothing to read, and reading it
+    // must never materialize arbitrary unowned definitions into RS.ITEMS.
+    // stashCount is a pure raw-stash scan (no def lookup), so this is read-only.
+    if (RS.Save && RS.Save.data && Array.isArray(RS.Save.data.stash) && RS.Save.stashCount(unidentifiedId) <= 0) return null;
+    const def = ensureItemDef(unidentifiedId);
+    if (!def || !def.unidentified || !def.hiddenId) return null;
+    if (isUnidentifiedId(def.hiddenId)) return null; // never omen a veil-of-a-veil
+    const hiddenDef = ensureItemDef(def.hiddenId);
+    if (!hiddenDef || hiddenDef.unidentified) return null;
+    // A veil the bank no longer holds has been revealed (or lost): nothing
+    // left to read. Only enforced when a bank profile is actually loaded so
+    // stack siblings (same hidden id, still unidentified) stay readable.
+    if (RS.Save && RS.Save.data && Array.isArray(RS.Save.data.stash) && RS.Save.stashCount(unidentifiedId) <= 0) return null;
+    const archetype = omenArchetypeOf(hiddenDef);
+    if (!archetype) return null;
+    return { archetype: archetype, socketBand: omenSocketBand(hiddenDef) };
+  }
+
+  function omenFlavour(omen) {
+    const archText = {
+      melee: 'A warlike edge hums beneath the veil — this relic hungers for close battle.',
+      ranged: 'A distant twang of bowstring and wind clings to this relic — fate favours the hunter.',
+      magic: 'Arcane sparks swirl at the veil\u2019s hem — woven for a wielder of spells.',
+      armour: 'A sheltering warmth radiates from the veil — wrought to guard its bearer.',
+    }[omen.archetype] || 'The veil stirs, but its shape remains unclear.';
+    const bandText = {
+      'none': 'No socket-hunger stirs within.',
+      'one-or-two': 'One or two sockets yearn to be filled.',
+      'three-plus': 'Three or more sockets await gems within.',
+    }[omen.socketBand] || '';
+    return archText + ' ' + bandText;
   }
 
   function renderDetailExtra(def, detailEl) {
@@ -1187,6 +1249,12 @@
         const idx = parseInt(b.getAttribute('data-idx') || '-1', 10);
         if (act === 'id-scroll') identifyInStash(itemId, false);
         else if (act === 'id-npc') identifyInStash(itemId, true);
+        else if (act === 'read-omen') {
+          const omen = readOmen(itemId);
+          omenState = omen ? { itemId: itemId, text: omenFlavour(omen) }
+                           : { itemId: itemId, text: 'The arcane mists swirl, but reveal nothing more.' };
+          renderDetailExtra(RS.Items.get(itemId), detailEl);
+        }
         else if (act === 'pick-gem') {
           activePickerSlot = (activePickerSlot === idx) ? null : idx;
           renderDetailExtra(RS.Items.get(itemId), detailEl);
@@ -1207,8 +1275,12 @@
       box.classList.add('hidden');
       box.innerHTML = '';
       activePickerSlot = null;
+      omenState = null;
       return;
     }
+
+    // The omen belongs to one selected relic: selecting a different item resets it.
+    if (!omenState || omenState.itemId !== def.id) omenState = null;
 
     // Case 1: Unidentified item
     if (def.unidentified) {
@@ -1222,7 +1294,9 @@
         '<div class="rs-id-row">' +
           '<button type="button" class="btn btn-primary btn-sm" data-sock-act="id-scroll" data-item="' + def.id + '"' + (scrolls > 0 ? '' : ' disabled') + '>Identify (1 Scroll · ' + scrolls + ' owned)</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-sock-act="id-npc" data-item="' + def.id + '"' + (coins >= npcCost ? '' : ' disabled') + '>Elder Aldric (' + npcCost + ' gp)</button>' +
-        '</div>';
+          '<button type="button" class="btn btn-ghost btn-sm" data-sock-act="read-omen" data-item="' + def.id + '">Sage\'s Omen Lens</button>' +
+        '</div>' +
+        (omenState ? '<div class="rs-omen-line" role="status">' + omenState.text + '</div>' : '');
       return;
     }
 
@@ -1385,6 +1459,7 @@
       '.rs-sock-pips.compact .rs-pip{width:6px;height:6px}',
       '.rs-pip.empty{border:1.5px solid rgba(255,220,150,0.75);background:rgba(12,14,20,0.85)}',
       '.rs-pip.filled{background:var(--pip-c,#ffd166);box-shadow:0 0 5px var(--pip-g,rgba(255,209,102,0.6));border:1px solid rgba(255,255,255,0.65)}',
+      '.rs-omen-line{margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(120,90,220,0.14);border:1px solid rgba(160,130,255,0.55);color:#e6dcff;font-size:12px;line-height:1.35}',
       '.rs-unid-pill{display:inline-flex;align-items:center;justify-content:center;min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:rgba(245,192,79,0.22);border:1px solid rgba(245,192,79,0.8);color:#ffe082;font-size:10px;font-weight:800;line-height:1;margin-left:4px;vertical-align:middle}',
       '.stash-cell .rs-cell-badge{position:absolute;top:4px;left:4px;z-index:2;pointer-events:none}',
       '.rs-sage-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,rgba(42,30,16,0.92),rgba(24,18,12,0.94));border:1px solid rgba(245,192,79,0.45);box-shadow:0 4px 14px rgba(0,0,0,0.35)}',
@@ -1475,6 +1550,7 @@
     identifyAllInStash: identifyAllInStash,
     listUnidentifiedInStash: listUnidentifiedInStash,
     npcCostFor: npcCostFor,
+    readOmen: readOmen,
     socketGem: socketGem,
     unsocketGem: unsocketGem,
     availableSocketablesInStash: availableSocketablesInStash,
