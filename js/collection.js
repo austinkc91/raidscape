@@ -2447,6 +2447,16 @@
         }
       }
       titleSelHtml += '</div></div>';
+      if (RS.ContinentProgression && RS.ContinentProgression.storyProgress) {
+        const trail = RS.ContinentProgression.storyProgress('verdant');
+        const hint = trail.complete ? 'Vault unsealed.' :
+          trail.nextCheckpointId === REGIONAL_CLUES.verdant.loreId ?
+            'Read the ledger in Verdant Hollow to start the trail.' :
+            'Follow the two dig marks in Verdant Hollow to unseal the vault.';
+        chronHtml += '<div class="chronicle-trail" style="margin:6px 0;font-size:12px;line-height:1.4;">' +
+          '<strong>The Lantern-Keeper’s Ledger · ' + trail.completedCheckpoints.length + '/' + trail.total +
+          '</strong><br>' + hint + '</div>';
+      }
       chronHtml += titleSelHtml;
       for (let s = 0; s < CHRONICLE_STORIES.length; s++) {
         const st = CHRONICLE_STORIES[s];

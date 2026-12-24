@@ -343,8 +343,8 @@
   // checkpoint ids Save stores from the owning native transactions (the
   // journal-anchored trail start, the vault unlock). Never writes, never
   // grants, never changes economy or gates: earned narrative simply survives
-  // MIA/KIA and reload exactly as the native clue flags do, and legacy saves
-  // report nothing until it is genuinely earned again.
+  // MIA/KIA and reload exactly as the native clue flags do, including legacy saves
+  // reconstructed by Save from native journal and vault proof.
   const STORY_CHAINS=Object.freeze({
     verdant:Object.freeze([
       Object.freeze({id:'verdant_lantern_vault_journal',name:'The Lantern-Keeper’s Ledger'}),

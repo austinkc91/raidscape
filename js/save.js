@@ -12,6 +12,8 @@
   // 34adv: regions with authored persistent earned-story chains. Mirrors the
   // regional clue whitelist today; kept separate so story stays its own store.
   const STORY_REGIONS = ['verdant'];
+  const LEDGER = 'verdant_lantern_vault_journal';
+  const VAULT_UNLOCK = 'verdant_lantern_vault_unlocked';
   function freshOnboarding() {
     return { completed: false, steps: { move: false, attack: false, loot: false, extract: false } };
   }
@@ -580,15 +582,15 @@
     // else: keep starter defaults (valid against starter stash)
 
     // Lore journals already read (id -> true). Unknown junk is dropped and the
-    // map stays empty for older saves so first reads still award XP. Title-
-    // proving flags are the strict exception: they require a raw own-key true,
+    // map stays empty for older saves so first reads still award XP. Title and
+    // trail flags are the strict exception: they require a raw own-key true,
     // so junk values ("false", 1, {}, []) can never normalize into earned
     // lore. All other lore keys keep the classic truthy normalization.
     const lr = raw.lore && typeof raw.lore === 'object' && !Array.isArray(raw.lore) ? raw.lore : null;
     if (lr) {
       const keys = Object.keys(lr);
       for (let i = 0; i < keys.length; i++) {
-        const strict = Object.prototype.hasOwnProperty.call(STORY_TITLE_LORE_FLAGS, keys[i]);
+        const strict = keys[i] === LEDGER || Object.prototype.hasOwnProperty.call(STORY_TITLE_LORE_FLAGS, keys[i]);
         const val = strict ? lr[keys[i]] === true : !!lr[keys[i]];
         if (typeof keys[i] === 'string' && keys[i].length > 0 && keys[i].length < 64 && val) out.lore[keys[i]] = true;
       }
@@ -1007,30 +1009,12 @@
       }
     }
 
-    // 34adv persistent earned story checkpoints (backwards-compatible).
-    // Whitelisted regions only, deduped non-empty strings only. Legacy saves
-    // (no story block) simply keep the fresh empty default; unknown regions,
-    // ids or shapes are dropped, never copied.
-    const storySrc = raw.story && typeof raw.story === 'object' && !Array.isArray(raw.story) ? raw.story : null;
-    const cpsSrc = storySrc && storySrc.checkpoints && typeof storySrc.checkpoints === 'object' && !Array.isArray(storySrc.checkpoints)
-      ? storySrc.checkpoints : null;
-    if (cpsSrc) {
-      const checkpoints = {};
-      for (let si = 0; si < STORY_REGIONS.length; si++) {
-        const rid = STORY_REGIONS[si];
-        const src = Object.prototype.hasOwnProperty.call(cpsSrc, rid) ? cpsSrc[rid] : null;
-        if (!Array.isArray(src)) continue;
-        const seen = {};
-        const list = [];
-        for (let ci = 0; ci < src.length && list.length < 64; ci++) {
-          const cid = src[ci];
-          if (typeof cid !== 'string' || !cid || seen[cid]) continue;
-          seen[cid] = true;
-          list.push(cid);
-        }
-        if (list.length) checkpoints[rid] = list;
-      }
-      out.story = { checkpoints };
+    // Rebuild the two milestones from native proof, including for saves
+    // predating story or saved with an empty checkpoint list. A journal
+    // read alone may have been blocked from starting by an active clue.
+    const vault = out.clues.regional.verdant;
+    if (out.lore[LEDGER] === true && vault && vault.started === true) {
+      out.story.checkpoints.verdant = vault.unlocked === true ? [LEDGER, VAULT_UNLOCK] : [LEDGER];
     }
 
     // Combat followers & pets (18-pets-followers, backwards-compatible).
@@ -1791,16 +1775,7 @@
   // Validate the loadout, take it out of the stash and return everything the
   // raid needs. Returns null when there is no weapon to deploy with.
   function prepareDeploy() {
-    let lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
-    // 34adv resume-after-loss: a MIA/KIA loss takes the deployed weapon, so a
-    // persisted loadout selection can point at gear the profile no longer
-    // owns. Fall back to the same spare-weapon auto-equip quick Redeploy
-    // uses: never overrides a valid selection, never invents items, and only
-    // stash-backed gear can leave.
-    if (!lo.gear.weapon) {
-      lo = previewAutoEquip();
-      if (!lo.gear.weapon) return null;
-    }
+    const lo = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
     const gear = lo.gear;
     if (!gear.weapon) return null;
     const wdef = RS.ITEMS[gear.weapon];
@@ -2455,7 +2430,7 @@
   // the owning native transaction (skipSave; the tx commit is the single
   // write); reads are consumed by the pure ContinentProgression views.
   // Idempotent: a replay or orphan re-anchor can never duplicate a checkpoint.
-  function storyList(regionId) {
+  function ensureStoryList(regionId) {
     if (!data.story || typeof data.story !== 'object' || Array.isArray(data.story)) {
       data.story = { checkpoints: {} };
     }
@@ -2474,13 +2449,16 @@
 
   function getStoryCheckpoints(regionId) {
     if (STORY_REGIONS.indexOf(regionId) < 0) return [];
-    return storyList(regionId).slice();
+    const checkpoints = data.story && data.story.checkpoints;
+    const list = checkpoints && Object.prototype.hasOwnProperty.call(checkpoints, regionId)
+      ? checkpoints[regionId] : null;
+    return Array.isArray(list) ? list.slice() : [];
   }
 
   function recordStoryCheckpoint(regionId, checkpointId, skipSave) {
     if (STORY_REGIONS.indexOf(regionId) < 0) return null;
     if (typeof checkpointId !== 'string' || !checkpointId) return null;
-    const list = storyList(regionId);
+    const list = ensureStoryList(regionId);
     if (list.indexOf(checkpointId) === -1) list.push(checkpointId);
     if (!skipSave) save();
     return list.slice();
