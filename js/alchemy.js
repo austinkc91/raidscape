@@ -549,12 +549,24 @@
       const isBoss = !!def.boss;
 
       if (isBoss) {
-        // Unique boss drops
+        // Unique boss drops — project the actual native loot policy (see
+        // Loot.rollEnemyDrop/onEnemyDeath): ordinary bosses pick ONE unique
+        // from the pool at a 42% group chance in the overworld and floors 1–2
+        // (65% on deep floors 3+); raid bosses ALWAYS drop at least one unique
+        // plus a 25% chance of a second DISTINCT unique. Per-item marginal
+        // chance = group chance / pool size (e.g. raid 1.25/3 = 41.67%).
         const uniques = def.uniqueDrops || [];
+        const poolN = uniques.length;
+        const isRaid = !!def.raidBoss;
+        const groupChance = isRaid ? (1 + (poolN > 1 ? 0.25 : 0)) : 0.42;
+        const perItemChance = poolN > 0 ? groupChance / poolN : 0;
+        const uniqueOddsText = isRaid
+          ? (poolN > 1 ? '1 guaranteed + 25% 2nd distinct' : '1 guaranteed')
+          : '42% base · 65% deep (floors 3+)';
         for (let u = 0; u < uniques.length; u++) {
           const uid = uniques[u];
           if (RS.ITEMS && RS.ITEMS[uid]) {
-            map[uid] = { chance: 0.35, source: 'Boss Unique', guaranteed: false, isUnique: true };
+            map[uid] = { chance: perItemChance, source: 'Boss Unique', guaranteed: false, isUnique: true, oddsText: uniqueOddsText };
           }
         }
         addTableProb(map, BOSS_CORE, 1, 'Boss Core');
@@ -579,7 +591,7 @@
           id: itemId,
           def: itDef,
           chance: entry.chance,
-          oddsText: entry.guaranteed ? 'Guaranteed' : fmtOdds(entry.chance),
+          oddsText: entry.oddsText || (entry.guaranteed ? 'Guaranteed' : fmtOdds(entry.chance)),
           pctText: fmtPct(entry.chance),
           source: entry.source,
           isUnique: !!entry.isUnique,
@@ -595,7 +607,7 @@
           isBoss: isBoss,
           isRaidBoss: !!def.raidBoss,
           chance: entry.chance,
-          oddsText: entry.guaranteed ? 'Guaranteed' : fmtOdds(entry.chance),
+          oddsText: entry.oddsText || (entry.guaranteed ? 'Guaranteed' : fmtOdds(entry.chance)),
           pctText: fmtPct(entry.chance),
           source: entry.source,
           isUnique: !!entry.isUnique,
