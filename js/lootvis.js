@@ -417,11 +417,12 @@
       if (now - pings[i].createdAt > PING_LIFETIME) pings.splice(i, 1);
     }
 
-    // Track spotted AI raiders. Sighting records live in their own source world:
-    // only this world's entries lose visibility here, so a foreign realm's
-    // LAST SEEN never refreshes, expires early or leaks across floors.
+    // Age every world's sightings before checking for new alerts. Only raiders
+    // spotted in the current world below regain visibility.
     for (const k in spottedRaiders) {
-      if (spottedRaiders[k].worldKey === wkey) spottedRaiders[k].visible = false;
+      const rInfo = spottedRaiders[k];
+      rInfo.visible = false;
+      if (now - rInfo.lastSeen >= RAIDER_LINGER) delete spottedRaiders[k];
     }
     if (combat && combat.enemies && player) {
       for (let i = 0; i < combat.enemies.length; i++) {
@@ -453,12 +454,6 @@
             showToast('AI Raider spotted nearby!', '#ff6b5a');
           }
         }
-      }
-    }
-    for (const k in spottedRaiders) {
-      const rInfo = spottedRaiders[k];
-      if (rInfo.worldKey === wkey && !rInfo.visible && (now - rInfo.lastSeen) > RAIDER_LINGER) {
-        delete spottedRaiders[k];
       }
     }
 
