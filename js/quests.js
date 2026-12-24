@@ -405,6 +405,40 @@
         items: [{ id: 'xp_lamp_medium', count: 1 }],
       },
     },
+    {
+      // Veilbound Expeditions — the Frost Vigil closing chapter. Gated on
+      // EITHER Lantern Oath branch (`requiresQuestAny`): the vigil belongs
+      // to whichever keeper carried the dawn-light home, so both Garrick's
+      // beacon and Elara's memory unlock it. The sites are the real
+      // highland POIs — Frozen Cairn Altar (19000,4800, the Scouts' vigil
+      // cairn) and the Runic Monolith Ring (21600,3200, the Five-Fold Seal
+      // ward) — and the `requires` chain enforces cairn → monolith →
+      // alive-extraction order. Rewards deliberately modest: 2 QP, 650 gp,
+      // one medium XP lamp — no waystone, no ore requirement, and the old
+      // Frostpeak forge quest is untouched.
+      id: 'borrowed_dawn_frost_vigil',
+      title: 'Vigil of the Frostbound',
+      difficulty: 'Novice',
+      points: 2,
+      requiresQuestAny: ['borrowed_dawn_break_beacon', 'borrowed_dawn_remember_light'],
+      giverId: 'smith',
+      giverName: 'Smith Thoren',
+      summary: 'Veilbound Expeditions finale — keep the watch at the Frozen Cairn, read the Runic Monolith Ring ward in order, and extract alive.',
+      dialogue: {
+        intro: "The dawn-oath you swore burns in my forge-fire now, raider. But the old Frostpeak line has a vigil older than any oath: the Seventh Ridge Scouts fell on the high trail, and travelers still stack their cairn waist-high so the lost find their way home. Keep that watch first — then read the Five-Fold Seal at the Monolith Ring, where the runic ward still binds the ley-line. Cairn first, monolith second, and bring the story back to me alive. The mountain owes the Frostbound a keeper, and frost owes you a debt.",
+        inProgress: "The cairn stands rimed and the Seal still hums under its obelisks. Walk it in order — the Frozen Cairn first, then the Runic Monolith Ring — and extract alive. A vigil half-kept is no vigil at all, and my bellows don't warm a broken ward.",
+        complete: "Cairn kept, Seal read, and you walked home in one piece. The Frostbound have their keeper and the ley-line its witness — I'll forge your name into the anvil-plate beside theirs. Take these coins and a medium lamp; stoke it and remember the cold trail you kept warm.",
+      },
+      steps: [
+        { id: 'visit_cairn', kind: 'reach_loc', x: 19000, y: 4800, r: 480, locName: 'Frozen Cairn', label: 'Keep the watch at the Frozen Cairn', goal: 1 },
+        { id: 'visit_monolith', kind: 'reach_loc', x: 21600, y: 3200, r: 480, requires: 'visit_cairn', locName: 'Runic Monolith Ring', label: 'Read the ward at the Runic Monolith Ring', goal: 1 },
+        { id: 'extract_alive', kind: 'extract_any', requires: 'visit_monolith', label: 'Extract safely from a raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 650,
+        items: [{ id: 'xp_lamp_medium', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
@@ -535,6 +569,38 @@
     return !(RS.Save.txOpen && RS.Save.txOpen());
   }
 
+  // Veilbound chapter gates: `requiresQuest` is a single mandatory
+  // predecessor; `requiresQuestAny` is an either-or list (the Frost Vigil
+  // unlocks from whichever Lantern Oath branch was sworn). Pure reads used
+  // by startQuest's lock and by the journal's locked-predecessor display.
+  function questGateDefs(q) {
+    const out = [];
+    if (!q) return out;
+    const ids = [];
+    if (q.requiresQuest) ids.push(q.requiresQuest);
+    if (Array.isArray(q.requiresQuestAny)) {
+      for (let i = 0; i < q.requiresQuestAny.length; i++) {
+        if (ids.indexOf(q.requiresQuestAny[i]) < 0) ids.push(q.requiresQuestAny[i]);
+      }
+    }
+    for (let i = 0; i < ids.length; i++) {
+      const d = getQuestDef(ids[i]);
+      if (d) out.push(d);
+    }
+    return out;
+  }
+  function questGateLocked(q) {
+    if (!q) return false;
+    if (q.requiresQuest && questStatus(q.requiresQuest) !== 'complete') return true;
+    if (Array.isArray(q.requiresQuestAny)) {
+      for (let i = 0; i < q.requiresQuestAny.length; i++) {
+        if (questStatus(q.requiresQuestAny[i]) === 'complete') return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
   function startQuest(id) {
     const q = getQuestDef(id);
     if (!q || !RS.Save) return { ok: false, msg: 'Unknown quest' };
@@ -547,6 +613,23 @@
     if (q.requiresQuest && questStatus(q.requiresQuest) !== 'complete') {
       const pre = getQuestDef(q.requiresQuest);
       return { ok: false, msg: 'Locked — complete ' + (pre ? pre.title : q.requiresQuest) + ' first' };
+    }
+    // Either-or gate: an `requiresQuestAny` chapter opens when ANY listed
+    // predecessor is complete. Same pure-no-op contract — refusal precedes
+    // any transaction, so no write and no snapshot change while locked.
+    if (Array.isArray(q.requiresQuestAny)) {
+      let gateOpen = false;
+      for (let i = 0; i < q.requiresQuestAny.length; i++) {
+        if (questStatus(q.requiresQuestAny[i]) === 'complete') { gateOpen = true; break; }
+      }
+      if (!gateOpen) {
+        const names = [];
+        for (let i = 0; i < q.requiresQuestAny.length; i++) {
+          const d = getQuestDef(q.requiresQuestAny[i]);
+          names.push(d ? d.title : q.requiresQuestAny[i]);
+        }
+        return { ok: false, msg: 'Locked — complete ' + names.join(' or ') + ' first' };
+      }
     }
     // Lantern Oath fork gate: the two oath quests are mutually exclusive.
     // If any sibling of the same `fork` group has been accepted (or is
@@ -1348,6 +1431,8 @@
     onExtract: onQuestExtract,
     useXpLamp: useXpLamp,
     getHudEntries: getHudEntries,
+    gateQuests: questGateDefs,
+    gateLocked: questGateLocked,
   };
   RS.Slayer = {
     tasks: SLAYER_TASKS,
