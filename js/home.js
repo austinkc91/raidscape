@@ -370,9 +370,29 @@
 
   function setTab(tab) {
     if (tab !== 'loadout' && tab !== 'stash' && tab !== 'craft' && tab !== 'skills' && tab !== 'enchant' && tab !== 'bosses' && tab !== 'bestiary' && tab !== 'followers' && tab !== 'log' && tab !== 'market') return;
+    const leaving = tab !== state.tab;
     state.tab = tab;
+    if (leaving) dismissCrossTabOverlays();
     RS.Audio.click();
     renderTabs();
+  }
+
+  // Global overlays (item detail sheet, gear-compare tooltip, armed picker
+  // banner) live outside the Haven panel, so actually leaving to a different
+  // tab must abandon them; same-tab switches keep their state untouched.
+  function dismissCrossTabOverlays() {
+    let stashDirty = false;
+    if (state.selected) {
+      state.selected = null;
+      hideDetail();
+      stashDirty = true;
+    }
+    hideCompare();
+    if (state.picking) {
+      cancelPicking(); // renderAll() re-renders banner/stash; selected already cleared so nothing reopens
+    } else if (stashDirty) {
+      renderStash();
+    }
   }
 
   function renderTabs() {
