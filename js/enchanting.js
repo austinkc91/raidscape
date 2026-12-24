@@ -723,8 +723,17 @@
       if (!st || !st.id) continue;
       const bp = BLUEPRINT_BY_ID[st.id];
       if (!bp) continue;
+      if (!(st.count > 0)) continue;
       // Remove the scroll from bank — it's either learned permanently or converted to gold.
-      RS.Save.removeFromStash(st.id, st.count);
+      // Payout is bound to verified native removal of the exact bank copies: a
+      // delegated refusal (false) or a silent success/no-op claiming true on this
+      // first-time merged branch must fail closed — no unlock, XP, lines or coins
+      // while the copies remain banked. Verified by the real bank delta, not just
+      // the return value.
+      const bankBefore = RS.Save.stashCount(st.id);
+      const removed = RS.Save.removeFromStash(st.id, st.count);
+      const need = Math.floor(st.count);
+      if (removed !== true || RS.Save.stashCount(st.id) !== bankBefore - need) continue;
       const isNew = learnBlueprint(bp.bpId, true);
       if (isNew) {
         if (learned) learned.push(bp);
@@ -734,6 +743,18 @@
           value: 'PERMANENT',
           tone: 'accent',
         });
+        // Genuine first discovery: exactly one unlock/XP, and every additionally
+        // removed duplicate copy (N-1) pays the canonical duplicate value.
+        const dups = Math.floor(st.count) - 1;
+        if (dups > 0) {
+          const gp = bp.bpValue * dups;
+          dupCoins += gp;
+          if (bonusLines) bonusLines.push({
+            label: 'Duplicate Blueprint · ' + bp.item.name,
+            value: '+' + RS.Items.fmtValue(gp),
+            tone: 'accent',
+          });
+        }
       } else {
         const gp = bp.bpValue * st.count;
         dupCoins += gp;
