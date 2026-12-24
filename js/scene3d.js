@@ -3026,7 +3026,9 @@
 
     // Cobbled crossroads roundels: an elliptical cobble disc with worn dirt
     // toward the rim and a ring of mossy stone setts around the edge.
-    const crosses = RS.CROSSROADS || [];
+    // Legacy Haven sites only: continental regional worlds have no authored
+    // connection to them, so they must not emit phantom roundels there.
+    const crosses = (world && world.continentProfile) ? [] : (RS.CROSSROADS || []);
     for (let ci = 0; ci < crosses.length; ci++) {
       const c = crosses[ci];
       const segs = 20;
