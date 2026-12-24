@@ -1137,13 +1137,33 @@
           r.applyTurn(dt);
           return;
         }
+        // Native rivals cannot loot through solid walls: require a clear
+        // line of sight to the container before any search progress or
+        // final transfer (same LOS helper the player fight uses). Chase
+        // and turn behaviour above stay collision-aware and unchanged.
+        const lLos = !world || !RS.CombatUtil || !RS.CombatUtil.losClear ||
+          RS.CombatUtil.losClear(world, r.x, r.y, con.x, con.y);
         r.brake(dt, c);
         r.face(Math.atan2(con.y - r.y, con.x - r.x));
         r.applyTurn(dt);
+        if (!lLos) {
+          // Hold position against the obstruction: no progress, no theft.
+          return;
+        }
         r.lootProgress += dt;
         if (r.lootProgress >= r.lootDuration) {
-          finishLootingContainer(r, con);
-          r.aiState = 'roam';
+          // Re-validate the live target and LOS at the moment of transfer so
+          // a wall that appears mid-search cannot yield a through-wall theft.
+          const live = r.targetContainer;
+          const stillValid = live === con && !con.broken &&
+            !(con.state === 'open' && !con.drop) &&
+            !(con.drop && (!con.items || con.items.length === 0));
+          const liveLos = !world || !RS.CombatUtil || !RS.CombatUtil.losClear ||
+            RS.CombatUtil.losClear(world, r.x, r.y, con.x, con.y);
+          if (stillValid && liveLos) {
+            finishLootingContainer(r, con);
+            r.aiState = 'roam';
+          }
         }
         return;
       }
