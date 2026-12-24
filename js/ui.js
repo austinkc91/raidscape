@@ -1617,33 +1617,16 @@
     return false;
   }
 
-  // Read-only persisted quest snapshot taken after the final result.
-  // STRICTLY read-only: a plain localStorage read of the save key — never
-  // Save.load (which would replace the live profile object and its quest
-  // references), never a write, never any mutation of live state.
-  // Fail-closed semantics when the durable state cannot be verified:
-  //  - no storage handle at all (embedded test realms only; never a real
-  //    browser): return null, and the caller keeps the genuine before/after
-  //    snapshot-diff behavior of the original debrief contract;
-  //  - handle present but the key is missing, getItem throws, or the stored
-  //    bytes are corrupt: durable state is unverifiable, so return an
-  //    empty verified profile — progress is then never claimed KEPT without
-  //    actual durable confirmation.
+  // Read storage directly. Save.load would replace the live profile and quests.
   function persistedQuestsSnapshot() {
-    let store = null;
     try {
-      if (typeof window !== 'undefined' && window.localStorage &&
-          typeof window.localStorage.getItem === 'function') store = window.localStorage;
-    } catch (e) { store = null; }
-    if (!store) return null;
-    let raw = null;
-    try { raw = store.getItem(STORY_SAVE_KEY); } catch (e) { raw = null; }
-    if (raw === null || raw === undefined) return {}; // key absent: nothing durable to confirm
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.quests && typeof parsed.quests === 'object') return parsed.quests;
-      return {};
-    } catch (e) { return {}; } // corrupt store: fail closed, never claim KEPT
+      const raw = window.localStorage.getItem(STORY_SAVE_KEY);
+      const parsed = raw && JSON.parse(raw);
+      return parsed && typeof parsed.quests === 'object' ? parsed.quests : null;
+    } catch (e) {
+      // Accessing localStorage itself can throw when storage is blocked.
+      return null;
+    }
   }
 
   function storyRaidNotes(before, after, outcome) {
@@ -1651,8 +1634,8 @@
     if (!after || typeof after !== 'object') return rows;
     const stamp = (typeof outcome === 'string' && outcome) ? outcome : 'missing';
     const bQuests = (before && typeof before === 'object') ? before : {};
-    // null = persistence unreachable → fall back to snapshot diffs only.
     const persisted = persistedQuestsSnapshot();
+    if (!persisted) return rows;
     for (const qid in after) {
       const aSt = after[qid];
       if (!aSt || typeof aSt !== 'object') continue;
@@ -1661,7 +1644,7 @@
       const aSteps = (aSt.steps && typeof aSt.steps === 'object') ? aSt.steps : {};
       const bSt = bQuests[qid];
       const bSteps = (bSt && bSt.steps && typeof bSt.steps === 'object') ? bSt.steps : {};
-      const pQuest = (persisted && persisted[qid] && typeof persisted[qid] === 'object') ? persisted[qid] : null;
+      const pQuest = persisted[qid];
       const pSteps = (pQuest && pQuest.steps && typeof pQuest.steps === 'object') ? pQuest.steps : null;
       for (const sid in aSteps) {
         if (!storyStepDefined(def, sid)) continue; // defined story steps only
@@ -1670,14 +1653,11 @@
         const a = Number.isFinite(aN) ? aN : 0;
         const b = Number.isFinite(bN) ? bN : 0;
         if (a - b <= 0) continue;
-        let delta = a - b;
-        if (persisted) {
-          // Durable confirmation: claim only what storage actually holds.
-          const pRaw = (pSteps && sid in pSteps) ? pSteps[sid] : 0;
-          const p = Number.isFinite(Number(pRaw)) ? Number(pRaw) : 0;
-          delta = p - b;
-          if (delta <= 0) continue; // refused/lost write — never claim it
-        }
+        const saved = Number(pSteps && pSteps[sid]);
+        if (!Number.isFinite(saved)) continue;
+        // Only report progress present in both the raid and the saved profile.
+        const delta = Math.min(a, saved) - b;
+        if (delta <= 0) continue;
         rows.push({ questId: qid, stepId: sid, delta: delta, outcome: stamp });
       }
     }
