@@ -6060,6 +6060,8 @@ body.touch-ui .shop-cats .filter-chip{
   background: rgba(24, 19, 13, 0.88);
   cursor: pointer;
   font-family: Georgia, serif;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
 .mount-btn.mounted { border-color: #ffd86b; box-shadow: 0 0 12px rgba(255, 216, 107, 0.35); }
 .mount-btn.casting { border-color: #7ef5b5; }
