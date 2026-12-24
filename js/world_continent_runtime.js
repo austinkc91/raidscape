@@ -295,7 +295,121 @@
     return entry.region;
   }
   function registerPilot() { return registerProfile(pilotId,{activate:true}); }
-  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource};
+  // ---------- optional physical watercourse runtime contract ----------
+  // Dormant unless a continentProfile explicitly opts in with
+  // watercourseRuntimeEnabled === true plus a watercourses array. Every
+  // course is validated atomically: one malformed, parallel, undersized,
+  // off-center, out-of-bounds or duplicated course rejects the whole layout
+  // so a half-valid network can never add invisible barriers. Input
+  // descriptors are never mutated; normalized output is fully detached.
+  const WC_MIN_WIDTH = 30, WC_MAX_WIDTH = 800, WC_MAX_POINTS = 32;
+  const WC_MAX_LENGTH = 2000;
+  const WC_ANGLE_EPS = 0.05, WC_CENTER_PAD = 20;
+  function wcFinite(v) { return typeof v === 'number' && Number.isFinite(v); }
+  function wcNearestOnCourse(points, x, y) {
+    let best = Infinity, fx = 0, fy = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1], [bx, by] = points[i];
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const qx = ax + t * dx, qy = ay + t * dy;
+      const d = Math.hypot(x - qx, y - qy);
+      if (d < best) {
+        best = d;
+        const inv = 1 / (Math.sqrt(l2) || 1);
+        fx = dx * inv; fy = dy * inv;
+      }
+    }
+    return { dist: best, fx, fy };
+  }
+  function normalizeWatercourse(c, bw, bh, R, bridgeIds) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+    if (typeof c.id !== 'string' || !c.id) return null;
+    if (!Array.isArray(c.points) || c.points.length < 2 || c.points.length > WC_MAX_POINTS) return null;
+    const points = [];
+    for (const p of c.points) {
+      if (!Array.isArray(p) || p.length < 2 || !wcFinite(p[0]) || !wcFinite(p[1])) return null;
+      if (p[0] < 0 || p[0] > bw || p[1] < 0 || p[1] > bh) return null;
+      if (points.some(([x, y]) => x === p[0] && y === p[1])) return null;
+      points.push([p[0], p[1]]);
+    }
+    if (!wcFinite(c.width) || c.width < WC_MIN_WIDTH || c.width > WC_MAX_WIDTH) return null;
+    if (!Array.isArray(c.bridges) || !c.bridges.length) return null;
+    const bridges = [];
+    for (const b of c.bridges) {
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+      if (typeof b.id !== 'string' || !b.id || bridgeIds.has(b.id)) return null;
+      bridgeIds.add(b.id);
+      if (!wcFinite(b.x) || !wcFinite(b.y) || !wcFinite(b.length) || !wcFinite(b.width) || !wcFinite(b.angle)) return null;
+      if (b.x < 0 || b.x > bw || b.y < 0 || b.y > bh) return null;
+      // Deck must carry an actor across the channel with landing room on
+      // both banks, and be wide enough for a real body plus margin.
+      if (b.length < c.width + 120 || b.length > WC_MAX_LENGTH ||
+          b.width < Math.max(60, 2 * R) || b.width > 400) return null;
+      const cos = Math.cos(b.angle), sin = Math.sin(b.angle);
+      // Project the rotated rectangle onto both axes to bound all four corners.
+      const ex = (Math.abs(cos) * b.length + Math.abs(sin) * b.width) / 2;
+      const ey = (Math.abs(sin) * b.length + Math.abs(cos) * b.width) / 2;
+      if (b.x < ex || b.x > bw - ex || b.y < ey || b.y > bh - ey) return null;
+      // A lawful crossing runs across the local flow, never along it.
+      const near = wcNearestOnCourse(points, b.x, b.y);
+      if (near.dist > c.width / 2 + WC_CENTER_PAD) return null;
+      const axisDotFlow = Math.abs(cos * near.fx + sin * near.fy);
+      if (axisDotFlow > WC_ANGLE_EPS) return null;
+      // At the last fully supported center on either end, the whole body
+      // must already be on dry land. Check every segment, including bends.
+      const margin = (RS.World?.PLAY_MARGIN ?? 44) + R;
+      for (const sign of [-1, 1]) {
+        const u = sign * (b.length / 2 - R);
+        const x = b.x + u * cos, y = b.y + u * sin;
+        if (x < margin || x > bw - margin || y < margin || y > bh - margin ||
+            localDistanceToPath([points], x, y) < c.width / 2 + R) return null;
+      }
+      bridges.push({ id: b.id, x: b.x, y: b.y, length: b.length, width: b.width, angle: b.angle });
+    }
+    return {
+      id: c.id,
+      name: typeof c.name === 'string' ? c.name : '',
+      width: c.width,
+      points,
+      bridges,
+    };
+  }
+  function watercourseLayout(continentProfile, bounds) {
+    if (!continentProfile || continentProfile.watercourseRuntimeEnabled !== true) return [];
+    const raw = Array.isArray(continentProfile.watercourses) ? continentProfile.watercourses : [];
+    if (!raw.length) return [];
+    const local = continentProfile.localBounds;
+    if (!Array.isArray(local) || local[0] !== 48000 || local[1] !== 32000) return [];
+    const [bw, bh] = local;
+    if (bounds !== undefined && (bounds?.w !== bw || bounds?.h !== bh)) return [];
+    // Reserve clearance for a radius-25 body even with a smaller base player.
+    const R = Math.max(25, RS.CFG?.player?.radius || 0);
+    const out = [], seen = new Set(), bridgeIds = new Set();
+    for (const c of raw) {
+      const n = normalizeWatercourse(c, bw, bh, R, bridgeIds);
+      if (!n || seen.has(n.id)) return [];
+      seen.add(n.id);
+      out.push(n);
+    }
+    // A deck only exempts its own channel in World.isBlocked. Another
+    // channel cutting the crossing or either approach would strand the player.
+    for (const owner of out) for (const b of owner.bridges) {
+      const dx = Math.cos(b.angle) * (b.length / 2 + R);
+      const dy = Math.sin(b.angle) * (b.length / 2 + R);
+      for (const other of out) {
+        if (other === owner) continue;
+        const reach = other.width / 2 + R;
+        for (let i = 1; i < other.points.length; i++) {
+          if (RS.World.segSegDist2(b.x - dx, b.y - dy, b.x + dx, b.y + dy,
+              ...other.points[i - 1], ...other.points[i]) < reach * reach) return [];
+        }
+      }
+    }
+    return out;
+  }
+  RS.ContinentRuntime={combatLevel,gate,getProfile,profileOf,regionId,localDistanceToPath,sampleHeight,buildProps,dressScenery,minimap,watercourseLayout,registerProfile,registerPilot,activatePhysical,physicalPairActive,physicalActive,physicalGroupActive:groupActive,nativeSource};
   // All expansion templates have native constructor/combat/dungeon and
   // extraction persistence acceptance. Unique named boss mechanics and
   // campaign raids remain separate, unimplemented design content.
