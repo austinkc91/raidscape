@@ -122,6 +122,36 @@
         { kind: 'donut', minPhase: 2, name: 'STORM EYE — SEEK THE EYE', windup: 1.9, minWindup: 1.7, innerR: 120, outerR: 310, safeInner: true, dmg: 30, color: '#59c9ff', cd: 8.0 },
       ],
     },
+    // Coral Leviathan — owner-approved unique signature for the Tidemarch
+    // Isles lair 'tide-boss' (wolf_matriarch archetype). Identical stats,
+    // phases, adds and enrage to the shared wolf_matriarch kit; it only adds
+    // the signature phase-2 riptide surge. The inverted donut is the distinct
+    // opposite of the Stormwing safe eye: the inner core is lethal and the
+    // answer is to STEP OUTSIDE. Selected solely through LAIR_SIGNATURE_KITS
+    // (see getBossKit) — the Frostfang wolf_matriarch lair and every dungeon
+    // boss keep the legacy kit.
+    coral_leviathan_riptide: {
+      enrageSec: 85,
+      color: '#88c4ff',
+      addTypes: ['spider', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: PACK HOWL', speedMul: 1.16, cdMul: 0.82, dmgMul: 1.14, adds: ['spider', 'spider'] },
+        { hpRatio: 0.35, label: 'PHASE 3: LUNAR FRENZY', speedMul: 1.30, cdMul: 0.70, dmgMul: 1.25, adds: ['spider', 'skeleton'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: 'FROST-FANG SNAP', windup: 1.0, range: 250, halfArc: 0.62, dmg: 28, color: '#7cc4ff', cd: 5.8 },
+        { kind: 'lines', name: 'MOONLIT POUNCE', windup: 1.15, count: 3, p3Count: 5, length: 330, halfWidth: 24, dmg: 26, color: '#a8d8ff', cd: 6.6 },
+        { kind: 'clusters', name: 'HOWLING FROSTFALL', windup: 1.2, count: 4, p3Count: 5, radius: 68, spread: 225, dmg: 25, color: '#75b8ff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'BLIZZARD HOWL', wardName: 'HEARTH WARD', windup: 2.55, range: 470, safeCount: 2, safeR: 72, dmg: 50, color: '#5ca8ff', cd: 15.5 },
+        // Signature: reef riptide surge with a lethal inward core. minWindup
+        // 1.7 keeps the warning above the 1.6s fairness floor even under the
+        // enrage 0.82x windup multiplier (1.9 * 0.82 = 1.558 -> 1.7 floor);
+        // the surge only harms the inner core — outside the core is safe.
+        { kind: 'donut', minPhase: 2, name: 'RIPTIDE SURGE — STEP OUTSIDE', windup: 1.9, minWindup: 1.7, innerR: 150, outerR: 310, safeInner: false, dmg: 28, color: '#2fd6c3', cd: 8.0, hint: 'RIPTIDE SURGE — STEP OUTSIDE! The riptide drags the lethal surge inward — get OUTSIDE the crashing core!' },
+      ],
+    },
     lich: {
       enrageSec: 90,
       color: '#c89bff',
@@ -197,11 +227,11 @@
   };
 
   // Region lair signature map (owner-approved): authored lair id ->
-  // unique kit name. The Verdant Marches Brambleheart lair and the Stormfang
-  // Coast Stormwing Roc lair are signed; every other lair, dungeon boss and
-  // archetype falls through to the shared kit below, so legacy behavior is
-  // untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye' };
+  // unique kit name. The Verdant Marches Brambleheart lair, the Stormfang
+  // Coast Stormwing Roc lair and the Tidemarch Isles Coral Leviathan lair are
+  // signed; every other lair, dungeon boss and archetype falls through to the
+  // shared kit below, so legacy behavior is untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide' };
 
   function getBossKit(e) {
     if (!e) return null;
@@ -630,7 +660,9 @@
         t: 0, dur: dur, dmg: dmg, color: col, label: pat.name,
       });
       if (pat.safeInner === false && RS.UI && RS.UI.showHint) {
-        RS.UI.showHint(pat.name + '! The astral core is lethal — get OUTSIDE!', dur);
+        // Patterns may author a thematic hint; the default retains the exact
+        // Mirror Collapse astral-core warning wording.
+        RS.UI.showHint(pat.hint || (pat.name + '! The astral core is lethal — get OUTSIDE!'), dur);
       }
     } else if (pat.kind === 'lines') {
       const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 4);
