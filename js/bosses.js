@@ -152,6 +152,39 @@
         { kind: 'donut', minPhase: 2, name: 'RIPTIDE SURGE — STEP OUTSIDE', windup: 1.9, minWindup: 1.7, innerR: 150, outerR: 310, safeInner: false, dmg: 28, color: '#2fd6c3', cd: 8.0, hint: 'RIPTIDE SURGE — STEP OUTSIDE! The riptide drags the lethal surge inward — get OUTSIDE the crashing core!' },
       ],
     },
+    // Rime Warden — owner-approved unique signature for the Frostveil lair
+    // 'frost-boss' (wolf_matriarch archetype). Identical stats, phases, adds
+    // and enrage to the shared wolf_matriarch kit; it only adds the signature
+    // phase-2 glacier fracture. Three static fracture lanes run parallel to
+    // the cast heading, centred on the player's cast-time position: the outer
+    // lanes never overlap, so the adjacent sidestep gaps are always safe —
+    // the lanes never pursue or re-aim. Selected solely through
+    // LAIR_SIGNATURE_KITS (see getBossKit) — the Frostfang/Tidewrought
+    // wolf_matriarch lairs, dungeons and every other boss keep the legacy kit.
+    rime_warden_glacier_fracture: {
+      enrageSec: 85,
+      color: '#88c4ff',
+      addTypes: ['spider', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: PACK HOWL', speedMul: 1.16, cdMul: 0.82, dmgMul: 1.14, adds: ['spider', 'spider'] },
+        { hpRatio: 0.35, label: 'PHASE 3: LUNAR FRENZY', speedMul: 1.30, cdMul: 0.70, dmgMul: 1.25, adds: ['spider', 'skeleton'] },
+      ],
+      patterns: [
+        { kind: 'cone', name: 'FROST-FANG SNAP', windup: 1.0, range: 250, halfArc: 0.62, dmg: 28, color: '#7cc4ff', cd: 5.8 },
+        { kind: 'lines', name: 'MOONLIT POUNCE', windup: 1.15, count: 3, p3Count: 5, length: 330, halfWidth: 24, dmg: 26, color: '#a8d8ff', cd: 6.6 },
+        { kind: 'clusters', name: 'HOWLING FROSTFALL', windup: 1.2, count: 4, p3Count: 5, radius: 68, spread: 225, dmg: 25, color: '#75b8ff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'BLIZZARD HOWL', wardName: 'HEARTH WARD', windup: 2.55, range: 470, safeCount: 2, safeR: 72, dmg: 50, color: '#5ca8ff', cd: 15.5 },
+        // Signature: three static parallel glacier fracture lanes centred on
+        // the player's cast-time position. minWindup 1.7 keeps the warning
+        // above the fairness floor even under the enrage 0.82x windup
+        // multiplier (1.9 * 0.82 = 1.558 -> 1.7 floor). The lanes are fixed
+        // at cast time (no pursuit, no jitter); with 120 spacing and 20
+        // halfWidth the adjacent gaps between lanes stay walkable.
+        { kind: 'lines', layout: 'parallel', minPhase: 2, name: 'GLACIER FRACTURE — FIND A GAP', windup: 2.0, minWindup: 1.7, count: 3, spacing: 120, length: 300, halfWidth: 20, dmg: 24, color: '#bfe9ff', cd: 9.0, hint: 'GLACIER FRACTURE — FIND A GAP! Sidestep between the parallel fracture lanes!' },
+      ],
+    },
     lich: {
       enrageSec: 90,
       color: '#c89bff',
@@ -228,10 +261,11 @@
 
   // Region lair signature map (owner-approved): authored lair id ->
   // unique kit name. The Verdant Marches Brambleheart lair, the Stormfang
-  // Coast Stormwing Roc lair and the Tidemarch Isles Coral Leviathan lair are
-  // signed; every other lair, dungeon boss and archetype falls through to the
-  // shared kit below, so legacy behavior is untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide' };
+  // Coast Stormwing Roc lair, the Tidemarch Isles Coral Leviathan lair and
+  // the Frostveil Rime Warden lair are signed; every other lair, dungeon boss
+  // and archetype falls through to the shared kit below, so legacy behavior
+  // is untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture' };
 
   function getBossKit(e) {
     if (!e) return null;
@@ -665,15 +699,40 @@
         RS.UI.showHint(pat.hint || (pat.name + '! The astral core is lethal — get OUTSIDE!'), dur);
       }
     } else if (pat.kind === 'lines') {
-      const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 4);
-      const baseAng = ang + (Math.random() - 0.5) * 0.25;
-      for (let i = 0; i < cnt; i++) {
-        state.telegraphs.push({
-          kind: 'line', owner: e, x: e.x, y: e.y,
-          angle: baseAng + (i / cnt) * TAU,
-          length: pat.length || 340, halfWidth: pat.halfWidth || 24,
-          t: 0, dur: dur, dmg: dmg, color: col, label: i === 0 ? pat.name : '',
-        });
+      if (pat.layout === 'parallel') {
+        // Opt-in parallel layout (Rime Warden signature): three static lanes
+        // along the cast heading, centred on the player's cast-time XY with
+        // perpendicular offsets -spacing / 0 / +spacing. No random jitter and
+        // no pursuit — lanes stay fixed where the fracture opened, so the
+        // adjacent gaps are the readable sidestep answer.
+        const cnt = pat.count || 3;
+        const spacing = pat.spacing || 120;
+        const len = pat.length || 300;
+        const hw = pat.halfWidth || 20;
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        const qx = -uy, qy = ux;
+        for (let i = 0; i < cnt; i++) {
+          const off = (i - (cnt - 1) / 2) * spacing;
+          state.telegraphs.push({
+            kind: 'line', owner: e,
+            x: p.x + qx * off - ux * len / 2,
+            y: p.y + qy * off - uy * len / 2,
+            angle: ang, length: len, halfWidth: hw,
+            t: 0, dur: dur, dmg: dmg, color: col, label: i === 0 ? pat.name : '',
+          });
+        }
+        if (RS.UI && RS.UI.showHint) RS.UI.showHint(pat.hint || (pat.name + '! Sidestep between the parallel fracture lanes!'), dur);
+      } else {
+        const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 4);
+        const baseAng = ang + (Math.random() - 0.5) * 0.25;
+        for (let i = 0; i < cnt; i++) {
+          state.telegraphs.push({
+            kind: 'line', owner: e, x: e.x, y: e.y,
+            angle: baseAng + (i / cnt) * TAU,
+            length: pat.length || 340, halfWidth: pat.halfWidth || 24,
+            t: 0, dur: dur, dmg: dmg, color: col, label: i === 0 ? pat.name : '',
+          });
+        }
       }
     } else if (pat.kind === 'clusters') {
       const cnt = (phase >= 3 && pat.p3Count) ? pat.p3Count : (pat.count || 3);
