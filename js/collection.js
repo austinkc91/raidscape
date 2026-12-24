@@ -1723,6 +1723,136 @@
     return rows;
   }
 
+  // ---- Chronicle: Borrowed Dawn Journey record -----------------------------
+  // Read-only chronicle derived SOLELY from the real quest definitions and
+  // the persisted quest states (RS.Quests.status + the same definition-level
+  // gates startQuest enforces: requiresQuest / requiresQuestAny / fork
+  // siblings). Chapter statuses are exactly locked | open | completed —
+  // nothing is invented, granted, written or rewarded here.
+  const JOURNEY_PREFIX = 'borrowed_dawn_';
+
+  // Mirror of the definition-level start gates, computed from the live
+  // definitions — never a second source of truth for progression.
+  function journeyGateLocked(q) {
+    const Q = RS.Quests;
+    if (q.requiresQuest && Q.status(q.requiresQuest) !== 'complete') return true;
+    if (Array.isArray(q.requiresQuestAny)) {
+      let any = false;
+      for (let i = 0; i < q.requiresQuestAny.length; i++) {
+        if (Q.status(q.requiresQuestAny[i]) === 'complete') { any = true; break; }
+      }
+      if (!any) return true;
+    }
+    if (q.fork) {
+      const list = Q.list || [];
+      for (let i = 0; i < list.length; i++) {
+        const sib = list[i];
+        if (sib.id === q.id || sib.fork !== q.fork) continue;
+        if (Q.status(sib.id) !== 'not_started') return true; // oath already sworn elsewhere
+      }
+    }
+    return false;
+  }
+
+  function journeyStatusOf(q) {
+    const Q = RS.Quests;
+    if (!Q) return 'locked';
+    const st = Q.status(q.id);
+    if (st === 'complete') return 'completed';
+    if (st === 'in_progress' || st === 'ready') return 'open';
+    return journeyGateLocked(q) ? 'locked' : 'open';
+  }
+
+  // Compact chapter display names; the full official quest title is always
+  // shown alongside, so no naming is hidden.
+  const JOURNEY_SHORT_TITLES = {
+    borrowed_dawn_break_beacon: 'Break the Beacon',
+  };
+  const JOURNEY_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+
+  function journeyRows() {
+    const Q = RS.Quests;
+    const rows = [];
+    if (!Q || !Array.isArray(Q.list)) return rows;
+    for (let i = 0; i < Q.list.length; i++) {
+      const q = Q.list[i];
+      if (!q || typeof q.id !== 'string' || q.id.indexOf(JOURNEY_PREFIX) !== 0) continue;
+      rows.push({
+        id: q.id,
+        title: q.title || q.id,
+        shortTitle: JOURNEY_SHORT_TITLES[q.id] || q.title || q.id,
+        giver: q.giverName || '',
+        fork: q.fork || null,
+        status: journeyStatusOf(q),
+        state: Q.status(q.id),
+      });
+    }
+    return rows;
+  }
+
+  function journeyStatusChip(status) {
+    const map = {
+      completed: { color: '#5fe0a0', label: 'COMPLETED' },
+      open: { color: '#ffcf40', label: 'OPEN' },
+      locked: { color: '#9aa4b2', label: 'LOCKED' },
+    };
+    const s = map[status] || map.locked;
+    return '<span class="journey-status" style="padding:1px 8px;border:1px solid ' + s.color + ';border-radius:10px;font-size:10px;letter-spacing:0.5px;color:' + s.color + ';">' + s.label + '</span>';
+  }
+
+  function journeyHtml() {
+    const rows = journeyRows();
+    if (!rows.length) return '';
+    let html = '<div class="journey-wrap" style="margin-top:10px;">' +
+      '<div class="journey-intro" style="margin:2px 2px 6px;font-size:11px;line-height:1.4;opacity:0.85;">JOURNEY — BORROWED DAWN. The expedition chronicle, read straight from the quest log: chapter by chapter, oath by oath. Nothing here is written, spent or granted — the record only remembers.</div>';
+    // Group fork siblings (the Lantern Oath) into one chapter row.
+    const groups = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.fork) {
+        let g = null;
+        for (let j = 0; j < groups.length; j++) if (groups[j].fork === r.fork) { g = groups[j]; break; }
+        if (!g) { g = { fork: r.fork, members: [] }; groups.push(g); }
+        g.members.push(r);
+      } else {
+        groups.push({ fork: null, members: [r] });
+      }
+    }
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = groups[gi];
+      const numeral = JOURNEY_ROMAN[gi] || String(gi + 1);
+      if (!g.fork) {
+        const r = g.members[0];
+        html += '<div class="journey-card journey-' + r.status + '" style="border:1px solid rgba(255,255,255,0.14);border-left:3px solid ' + (r.status === 'completed' ? '#5fe0a0' : r.status === 'open' ? '#ffcf40' : '#9aa4b2') + ';border-radius:8px;padding:8px 10px;margin:6px 0;background:rgba(0,0,0,0.22);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<strong style="font-size:13px;letter-spacing:0.5px;">Chapter ' + numeral + ' — ' + r.shortTitle + '</strong>' + journeyStatusChip(r.status) +
+          '</div>' +
+          '<div style="font-size:11px;line-height:1.4;opacity:0.8;margin-top:3px;">' + r.title + (r.giver ? ' — ' + r.giver : '') + '</div>' +
+        '</div>';
+      } else {
+        // Lantern Oath fork: show the sworn oath and the sealed-sibling state,
+        // both derived from the durable quest states — never a choice UI.
+        let chosen = null;
+        for (let m = 0; m < g.members.length; m++) if (g.members[m].state !== 'not_started') { chosen = g.members[m]; break; }
+        html += '<div class="journey-card journey-fork">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<strong style="font-size:13px;letter-spacing:0.5px;">Chapter ' + numeral + ' — Lantern Oath</strong>' +
+            (chosen ? journeyStatusChip(chosen.status) : journeyStatusChip(g.members[0].status)) +
+          '</div>';
+        for (let m = 0; m < g.members.length; m++) {
+          const r = g.members[m];
+          const line = r === chosen
+            ? '<div style="font-size:11px;line-height:1.4;margin-top:3px;">' + (r.status === 'completed' ? 'Sworn and ' + r.status + ' — ' : 'Sworn — ') + r.shortTitle + ' (' + r.title + ', ' + r.giver + ')</div>'
+            : '<div style="font-size:11px;line-height:1.4;opacity:0.65;margin-top:2px;">' + r.shortTitle + ' (' + r.title + ', ' + r.giver + ') — ' + (chosen ? 'the oath is sealed to the other keeper' : journeyStatusChip(r.status).replace(/<[^>]*>/g, '').toLowerCase()) + '</div>';
+          html += line;
+        }
+        html += '</div>';
+      }
+    }
+    html += '<div class="journey-final" style="font-size:10px;letter-spacing:0.5px;opacity:0.7;margin-top:6px;">THE LAST LANTERN closes the journey only when it is genuinely earned — the record never grants it.</div></div>';
+    return html;
+  }
+
   function renderSparkline(history, color) {
     const arr = (history && history.length > 1) ? history : [1, 1];
     const w = 54, h = 18;
@@ -1927,6 +2057,9 @@
           '<div style="margin-top:5px;">' + statusHtml + '</div>' +
         '</div>';
       }
+      // Journey record: read-only chapter/oath status derived from the real
+      // quest definitions and saved quest states (see journeyHtml).
+      chronHtml += journeyHtml();
       bodyHtml = '<div class="chronicle-wrap">' + chronHtml + '</div>';
     }
 
