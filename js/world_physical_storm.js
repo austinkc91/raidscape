@@ -36,6 +36,18 @@
     [[25970,5420],[30000,7000],[33600,11000],[36706,17302]]    // North ridge -> Roc headland
   ];
 
+  // Storm terraces ridge trail: the authored winding high connector that
+  // links the Galehold Grotto terrace shelf to the Tomb of the Tempest
+  // summit approach. Both endpoints are exact vertices of existing district
+  // roads, so the trail joins the native circuit instead of floating free.
+  // Appended after every native, district and civic route so the original
+  // 19 route geometries keep their exact indices and coordinates.
+  const ridgeTrail = [
+    [10800, 4200], [12500, 3400], [14500, 4500], [17000, 3100],
+    [19500, 4700], [22000, 3100], [24700, 3700], [27400, 2600]
+  ];
+  const ridgeTrailName = 'Galehold–Tempest Ridge Trail';
+
   // Staged geography only: named districts inside the physical extent.
   const districts = [
     { name: "Siren's Teeth Headland",      x: 4600,  y: 13800 },
@@ -150,7 +162,8 @@
     const paths = native.paths
       .map(road => road.map(pt => [pt[0] * 2, pt[1] * 2]))
       .concat(districtRoads.map(road => road.map(pt => [pt[0], pt[1]])))
-      .concat(civicRoadsFor(town));
+      .concat(civicRoadsFor(town))
+      .concat([ridgeTrail.map(pt => pt.slice())]);
     const visual = detach(native.visual);
     visual.townProps = (visual.townProps || [])
       .map(q => Object.assign(q, TOWN_PLACEMENT[q.key] || {}, { radius: civicRadius(q) }))
@@ -168,6 +181,15 @@
       localBounds: [W, H],
       authoredRouteIds: (native.authoredRouteIds || []).slice(),
       authoredRouteCount: native.authoredRouteCount,
+      // Truthful local scenic metadata for later map and waypoint
+      // integration; pure data, never an unlock or reward surface.
+      localScenicRoutes: [{
+        id: 'storm-galehold-tempest-ridge-trail',
+        fromDistrict: 'Galehold Grotto Terraces',
+        toDistrict: 'Tomb of the Tempest Summit',
+        name: ridgeTrailName,
+        points: ridgeTrail.map(pt => pt.slice())
+      }],
       additionalSpurs: detach(native.additionalSpurs || []),
       terrain: detach(native.terrain),
       visual,
