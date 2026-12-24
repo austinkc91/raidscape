@@ -2351,6 +2351,66 @@
     tide:[48,TILE.sand,'#c7b997'],obs:[46,TILE.stone,'#8e7770'],
     abyss:[40,TILE.slate,'#85748e']
   };
+  // Roadmap #4/#5 physical relief materials: a separate supported control,
+  // never folded into CONTINENT_SURFACES/CONTINENT_TRAILS (those stay exactly
+  // as authored). Each pair is [crest-exposed tile, damp hollow tile] using
+  // only existing natural atlas materials; no paving. Inert for every region
+  // without authored 48k landforms.
+  const RELIEF_PAIRS = {
+    verdant:[TILE.dirt,TILE.mud],   // woodland ridge bared earth; Rootbound hollow damp mud
+    emerald:[TILE.dirt,TILE.mud],
+    sable:[TILE.moss,TILE.mud],
+    dread:[TILE.slate,TILE.mud],
+    sun:[TILE.sand,TILE.mud]
+  };
+  // Bounded precompute for the doubled native 48k pilot only. Mirrors the
+  // profile compiler's descriptor validation, caches trig once per landform
+  // array, and keeps every other world's computational result bit-identical.
+  let _reliefSrc = null, _reliefState = null;
+  function reliefState(world) {
+    const prof = world && world.continentProfile;
+    const lf = prof && prof.terrain && prof.terrain.landforms;
+    if (!prof || !Array.isArray(lf) || !lf.length) return null;
+    const lb = prof.localBounds;
+    // Same gate as the profile sampler: only the real 48k pilot carries
+    // physical landforms, so 24k atlas fallbacks and Haven never shift.
+    if (!lb || lb[0] !== 48000 || lb[1] !== 32000) return null;
+    if (lf === _reliefSrc) return _reliefState;
+    const items = [];
+    for (const f of lf) {
+      if (!f || (f.kind !== 'ridge' && f.kind !== 'basin')) continue;
+      const cx = f.cx, cy = f.cy, rx = f.rx, ry = f.ry, rot = f.rotation, height = f.height;
+      if (![cx, cy, rx, ry, rot, height].every(Number.isFinite)) continue;
+      if (rx <= 0 || ry <= 0 || Math.abs(height) > 200) continue;
+      items.push({ cx, cy, rx, ry, c: Math.cos(rot), s: Math.sin(rot), height });
+    }
+    _reliefSrc = lf;
+    _reliefState = items.length ? { items } : null;
+    return _reliefState;
+  }
+  // Analytic authored-relief height at (x,y): equals sampling the real
+  // profile with and without its landforms wherever ground stays above the
+  // world floor, and is exactly zero outside every compact ellipse, so
+  // unsupported areas keep the previous surface with no seam or ring.
+  function reliefDelta(st, x, y) {
+    let sum = 0;
+    for (const f of st.items) {
+      const dx = x - f.cx, dy = y - f.cy;
+      const u = (dx * f.c + dy * f.s) / f.rx, v = (-dx * f.s + dy * f.c) / f.ry;
+      const q = 1 - (u * u + v * v);
+      if (q <= 0) continue;
+      sum += f.height * q * q;
+    }
+    return sum;
+  }
+  // Bounded local grade from the same analytic support (matches the terrain
+  // sampler's ±60 central difference scale); cheap pure arithmetic, no
+  // per-frame rendering added.
+  function reliefGrade(st, x, y) {
+    const gx = (reliefDelta(st, x + 60, y) - reliefDelta(st, x - 60, y)) / 120;
+    const gy = (reliefDelta(st, x, y + 60) - reliefDelta(st, x, y - 60)) / 120;
+    return Math.hypot(gx, gy);
+  }
   function blendHex(a,b,t) {
     let out=0;
     for(const shift of [16,8,0])out|=Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t)<<shift;
@@ -2385,6 +2445,31 @@
       _tn.b=((a[2]*(1-patch)+b[2]*patch)*(1-road)+c[2]*road)*v;
       _tn.tile=style[0];_tn.tile2=road>.22?trail[1]:style[1];
       _tn.altW=road>.22?Math.max(.4,road):patch*.75;
+      // Physical relief: exposed earth on real authored crests, damp mud in
+      // sheltered hollows. Only off-road, only where the 48k profile carries
+      // valid descriptors, smooth ramps from |relief|=6 (never an abrupt
+      // ring) and never below the existing secondary weight or road blend.
+      if(road<=.22){
+        const st=reliefState(world);
+        if(st){
+          const rel=reliefDelta(st,x,y);
+          if(rel>6||rel<-6){
+            const grade=reliefGrade(st,x,y);
+            let pairW=0,pairTile=0;
+            if(rel>6&&grade<=.55){
+              pairW=smoothstep(clamp((rel-6)/46,0,1));
+              pairTile=(RELIEF_PAIRS[world.continentProfile.id]||[style[1],TILE.mud])[0];
+            }else if(rel<-6&&grade<=.5){
+              pairW=smoothstep(clamp((-rel-6)/30,0,1));
+              pairTile=(RELIEF_PAIRS[world.continentProfile.id]||[style[1],TILE.mud])[1];
+            }
+            if(pairW>0){
+              _tn.tile2=pairTile;
+              _tn.altW=Math.max(_tn.altW,.3+.7*pairW);
+            }
+          }
+        }
+      }
       return _tn;
     }
     const polys = BIOME_POLYS;
