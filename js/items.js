@@ -1344,9 +1344,9 @@
     desc: 'An adamant ring inlaid with a ward stone. +15 hitpoints, 2% damage resistance, +1 prayer. Requires Defence 18.',
   });
   addGear({
-    id: 'ranger_boots', name: 'Ranger Boots', short: 'RANGER BOOTS', cat: 'armor', slot: 'feet', tier: 'ranger',
+    id: 'ranger_boots', name: 'Ranger Boots', short: 'RANGER BOOTS', cat: 'armor', slot: 'boots', tier: 'ranger',
     rarity: 'epic', value: 3200, weight: 0.9, icon: 'boots', reqs: { ranged: 16 },
-    unique: true, stats: { rangedDamageMul: 0.09, moveMul: 0.06, critChance: 0.04, rangedAccuracy: 0.03 },
+    unique: true, stats: { rangedDamageMul: 0.09, moveSpeedMul: 0.06, critChance: 0.04, rangedAccuracy: 0.03 },
     desc: 'Iconic emerald-trimmed Treasure Trail boots. +9% ranged damage, +6% move speed, +4% critical chance.',
   });
   addGear({
