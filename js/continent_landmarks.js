@@ -213,6 +213,14 @@
     verdant:[['props/verdant-root-floor',.82,0,-80,107],['props/fallen-log',.35,16,24,151]],
     frost:[['props/cliff-outcrop',.22,26,-78,127,'#b9d5e6'],['props/rocks-mossy-boulders',.20,17,25,154,'#c9dfed']]
   };
+  // Profile sites may use authored scenery and four additional registered models.
+  const SCENIC_SITE_KEYS=(()=>{
+    const keys=new Set(['dungeons/crystal_cluster','landmarks/standing_stones',
+      'mountains/plateau_ledge','mountains/rock_face']);
+    for(const sites of Object.values(scenicSites))for(const site of sites)for(const row of site.props)keys.add(row[0]);
+    for(const table of [verge,foregroundVerge])for(const rows of Object.values(table))for(const row of rows)keys.add(row[0]);
+    return keys;
+  })();
   function dress(world,profile,helpers){
     const {free,localDistanceToPath}=helpers,id=profile.id,placed=[];
     const gates=RS.ContinentTravelGraph?.travelLinks(id)||[];
@@ -264,6 +272,29 @@
       for(const [key,x,y,s,r,minPath,rot] of site.props){
         const tint=id==='frost'&&!key.includes('milestone')?'#c6dbe9':id==='ash'?'#8d7064':null;
         add(key,x+dx,y+dy,s,r,minPath,rot,tint,'site:'+site.id,site.id);
+      }
+    }
+    // Reserve authored IDs even when their anchor did not match. Optional
+    // sites each get up to 12 rows and cannot extend an earlier composition.
+    const bounds=profile.localBounds,profileSites=profile.visual?.scenicSites;
+    if(Array.isArray(bounds)&&bounds.length===2&&bounds[0]===48000&&bounds[1]===32000&&
+       world.w===48000&&world.h===32000&&Array.isArray(profileSites)){
+      const usedIds=new Set((scenicSites[id]||[]).map(site=>site.id));
+      for(const site of profileSites.slice(0,4)){
+        if(!site||Array.isArray(site)||typeof site.id!=='string'||!site.id||usedIds.has(site.id))continue;
+        const native=places.find(q=>q.id===site.id),anchor=site.anchor;
+        if(!native||!Array.isArray(anchor)||anchor.length!==2||!Array.isArray(site.props))continue;
+        if(!Number.isFinite(anchor[0])||!Number.isFinite(anchor[1])||
+           anchor[0]!==native.x||anchor[1]!==native.y)continue;
+        usedIds.add(site.id);
+        for(const row of site.props.slice(0,12)){
+          if(!Array.isArray(row)||row.length!==7)continue;
+          const [key,x,y,s,r,minPath,rot]=row;
+          if(!SCENIC_SITE_KEYS.has(key)||![x,y,s,r,minPath,rot].every(Number.isFinite))continue;
+          if(s<=0||r<0||minPath<0||x<0||y<0||x>=world.w||y>=world.h)continue;
+          if(Math.hypot(x-native.x,y-native.y)>720)continue;
+          add(key,x,y,s,r,minPath,rot,null,'site:'+site.id,site.id);
+        }
       }
     }
     const recipe=verge[id];if(!recipe)return placed;
