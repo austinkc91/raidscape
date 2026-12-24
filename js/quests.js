@@ -528,6 +528,34 @@
         items: [{ id: 'xp_lamp_small', count: 1 }],
       },
     },
+    // Roadmap #10 — Greenwarden Lorekeeper intro commission. Genuinely
+    // optional (no requiresQuest, no waystone) and genuinely completable on
+    // the Verdant Marches: kill/extract steps are world-agnostic, because
+    // reach_loc steps are refused on continent worlds by legacyLocationAuthority.
+    // Rewards deliberately modest — one QP, 120 gp, one small lamp — no
+    // inflation over the existing Novice chain, no save-schema change.
+    {
+      id: 'lorekeeper_verdant_tally',
+      title: 'The Lorekeeper\u2019s Tally',
+      difficulty: 'Novice',
+      points: 1,
+      giverId: 'lorekeeper',
+      giverName: 'Greenwarden Lorekeeper',
+      summary: 'The Greenwarden Lorekeeper asks proof of a safe hand: thin the raiders prowling the Verdant roads, then carry the tally out yourself by extracting alive.',
+      dialogue: {
+        intro: "So you are the new name on the Verdant road. I keep the town\u2019s tally — every raid that came home, every coin that stayed spent here. Raiders have been thinning the margins lately. Cull six of them on the open roads, then extract alive and let the ledger write your name beside a survivor\u2019s. That is the whole commission. No heroics required — heroics are how the tally grows on my side.",
+        inProgress: "Six raiders on the Verdant roads, and then a live exit — the ledger only counts hands that come home. The Quartermaster\u2019s bandages are real coin; the Guide\u2019s routes are real. Walk them well.",
+        complete: "Six down and you walked out under your own power — the tally keeps your name on the good side of the ledger now. Take these coins and a small lamp; the Greenwarden remembers a safe hand.",
+      },
+      steps: [
+        { id: 'cull_raid_verdant', kind: 'kill_kind', enemyKind: 'raider', label: 'Slay 6 raiders on the Verdant roads', goal: 6 },
+        { id: 'tally_extract', kind: 'extract_any', requires: 'cull_raid_verdant', label: 'Extract safely from a Verdant Marches raid', goal: 1 },
+      ],
+      rewards: {
+        coins: 120,
+        items: [{ id: 'xp_lamp_small', count: 1 }],
+      },
+    },
   ];
 
   // --------------------------------------------------------- Slayer Tasks & Shop
