@@ -2113,6 +2113,9 @@
   Combat.prototype.exitDungeonWorld = function (session) {
     if (session && session.enemies) {
       for (let i = 0; i < session.enemies.length; i++) {
+        // Frost Conduit marks are world-bound; leaving a world drops any
+        // stale prime so it can never refund after enter/exit.
+        session.enemies[i]._frostConduit = null;
         const e = session.enemies[i];
         if (!e.alive || e.removed) continue;
         e.giveUpAndReturn();
@@ -3068,7 +3071,14 @@
         const d = Math.hypot(e.x - p.x, e.y - p.y);
         if (d > radius + e.r) continue;
         const ang = Math.atan2(e.y - p.y, e.x - p.x);
+        const hpBefore = e.hp;
         this._applyDamage(e, dmg, ang, 'magic', e.x, e.y, true);
+        // Frost Conduit: actual paid Frost Nova positive HP damage primes the
+        // exact surviving enemy for 3.2s of Combat.time. The mark is bound to
+        // this world object, so stale marks never survive world enter/exit.
+        if (e.alive && hpBefore - e.hp > 0) {
+          e._frostConduit = { until: this.time + 3.2, world: this.world };
+        }
         e.slowT = Math.max(e.slowT, 3.2);
       }
       // Frost nova bursts barrels and crates within its ring.
@@ -3117,6 +3127,9 @@
       const visited = [];
       const chains = [];
       let curX = startX, curY = startY;
+      // Frost Conduit: a positive hit on a frost-primed foe in this world
+      // returns 20% of the actual paid Chain mana (cap 10), once per cast.
+      let conduitPaid = false;
       for (let c = 0; c < 4; c++) {
         let best = null, bestScore = Infinity;
         const list = this.enemies;
@@ -3141,7 +3154,24 @@
         visited.push(best);
         chains.push(buildBoltPath(curX, curY, best.x, best.y, this.rng));
         const ang = Math.atan2(best.y - curY, best.x - curX);
+        const hpBefore = best.hp;
         this._applyDamage(best, dmg, ang, 'magic', best.x, best.y, true);
+        const fc = best._frostConduit;
+        if (fc && fc.world === this.world && this.time <= fc.until) {
+          if (hpBefore - best.hp > 0) {
+            // Consume the matched positive mark; no refund on shield soak
+            // (0 HP change), expired marks or a stale world.
+            best._frostConduit = null;
+            if (!conduitPaid) {
+              conduitPaid = true;
+              const refund = Math.min(10, Math.floor(cost * 0.2));
+              if (refund > 0) {
+                p.mana = Math.min(p.manaMax, p.mana + refund);
+                RS.Render.spawnFloat('FROST CONDUIT +' + refund + ' MANA', best.x, best.y - 34, '#9ae8ff', 13);
+              }
+            }
+          }
+        }
         this.spawnLightningStrike(best.x, best.y, 0.56, 0.4);
         curX = best.x; curY = best.y;
       }
