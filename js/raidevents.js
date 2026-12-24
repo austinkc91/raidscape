@@ -19,6 +19,14 @@
   const ATTRACT_RADIUS = 2100;
   const LANDED_LIFE = 170;   // marker fades after this if nobody loots it
 
+  // Route-choice supply variants: alternating per local raid drop, tinted by a
+  // seed-derived parity so each raid still holds exactly two of each across
+  // the four drops. No RNG draws involved — schedule and locations untouched.
+  const VARIANTS = {
+    wayfarer: { name: 'Wayfarer Mercy Crate', color: '#8ef0a0' },
+    moonfall: { name: 'Moonfall Cache', color: '#c9a2ff' },
+  };
+
   const state = {
     active: false,
     world: null, player: null, combat: null, lootSys: null, raid: null,
@@ -30,8 +38,10 @@
     drops: [],
     group: null,
     seq: 0,
+    seedParity: 0, // derived from the raid seed; flips which variant leads
     indoor: false, // true while the frame being simulated is inside a dungeon
     incomingPending: false, // overworld cue deferred while a crate spawned underground
+    pendingCueDrop: null, // drop whose deferred incoming cue is still waiting
   };
 
   function clamp(v, a, b) { return U.clamp ? U.clamp(v, a, b) : Math.max(a, Math.min(b, v)); }
@@ -86,8 +96,15 @@
   // Overworld incoming cue. Only valid while actually overworld: while the
   // crate spawns underground it is deferred (state.incomingPending) and fired
   // once when the player is back overworld.
-  function incomingCue() {
-    banner('SUPPLY DROP INCOMING!', 'An arcane supply crate is drifting down — marked on your map. Monsters will flock to it!', '#7fe4ff', 6.0);
+  function incomingCue(drop) {
+    const v = drop && drop.variantName ? VARIANTS[drop.variant] : null;
+    const name = v ? v.name : 'Arcane Supply Crate';
+    const sub = v
+      ? (drop.variant === 'wayfarer'
+          ? 'A Wayfarer Mercy Crate packed with healing bandages and mana is drifting down — marked on your map. Monsters will flock to it!'
+          : 'A Moonfall Cache of storm runes and soul gems is drifting down — marked on your map. Monsters will flock to it!')
+      : 'An arcane supply crate is drifting down — marked on your map. Monsters will flock to it!';
+    banner(name.toUpperCase() + ' INCOMING!', sub, v ? v.color : '#7fe4ff', 6.0);
     if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
   }
 
@@ -295,6 +312,11 @@
     };
     state.drops.push(drop);
     state.dropCount++;
+    // Deterministic alternation on the LOCAL raid dropCount plus seed parity:
+    // state.seq / global counters never leak across raids into the variant.
+    const vIdx = (state.dropCount - 1 + state.seedParity) & 1;
+    drop.variant = vIdx === 0 ? 'wayfarer' : 'moonfall';
+    drop.variantName = VARIANTS[drop.variant].name;
     const g = ensureGroup();
     if (g) {
       drop.model = buildCrateModel();
@@ -304,8 +326,10 @@
       drop.beacon.position.set(drop.x, groundH(drop.x, drop.y) + 450, drop.y);
       g.add(drop.beacon);
     }
-    if (indoor) state.incomingPending = true; // crate lands in overworld; cue waits for overworld
-    else incomingCue();
+    if (indoor) { // crate lands in overworld; cue waits for overworld
+      state.incomingPending = true;
+      state.pendingCueDrop = drop;
+    } else incomingCue(drop);
     return drop;
   }
 
@@ -317,6 +341,12 @@
     items.push({ id: id, count: n });
   }
 
+  function hasItem(items, id) {
+    if (!items) return false;
+    for (let k = 0; k < items.length; k++) if (items[k].id === id) return true;
+    return false;
+  }
+
   function land(drop, indoor) {
     drop.phase = 'landed';
     drop.height = 0;
@@ -325,15 +355,35 @@
       const cur = lootSys.containers;
       const swap = state.owContainers && cur !== state.owContainers;
       if (swap) lootSys.containers = state.owContainers;
+      const chestName = drop.variantName || 'Arcane Supply Crate';
       let c = null;
-      try { c = lootSys.spawnEventChest(drop.x, drop.y, 'Arcane Supply Crate', drop.tier); }
+      try { c = lootSys.spawnEventChest(drop.x, drop.y, chestName, drop.tier); }
       finally { if (swap) lootSys.containers = cur; }
       c.supplyDrop = true;
       addStack(c.items, 'coins', 180 + Math.floor(state.rng() * 220) + drop.tier * 60);
-      if (state.rng() < 0.8) addStack(c.items, 'mana_potion', 1 + Math.floor(state.rng() * 2));
-      if (state.rng() < 0.6) addStack(c.items, 'prayer_potion', 1);
-      if (state.rng() < 0.35) addStack(c.items, 'super_restore', 1);
-      if (state.rng() < 0.3) addStack(c.items, 'key', 1);
+      // The legacy extra-potion/key budget draws from the SAME rng stream that
+      // feeds event placement and timing, so every supply drop must make the
+      // identical legacy draws in the identical order (including the conditional
+      // mana quantity draw). Variant crates simply discard these now-unused
+      // legacy extras in favour of their guarantees — never skip the draws.
+      const legacyExtras = [];
+      if (state.rng() < 0.8) legacyExtras.push({ id: 'mana_potion', n: 1 + Math.floor(state.rng() * 2) });
+      if (state.rng() < 0.6) legacyExtras.push({ id: 'prayer_potion', n: 1 });
+      if (state.rng() < 0.35) legacyExtras.push({ id: 'super_restore', n: 1 });
+      if (state.rng() < 0.3) legacyExtras.push({ id: 'key', n: 1 });
+      if (!drop.variant) {
+        for (let k = 0; k < legacyExtras.length; k++) addStack(c.items, legacyExtras[k].id, legacyExtras[k].n);
+      } else if (drop.variant === 'wayfarer') {
+        // Mercy guarantee: one bandage and one mana potion, never duplicated
+        // on top of the base table rolls.
+        if (!hasItem(c.items, 'bandage')) addStack(c.items, 'bandage', 1);
+        if (!hasItem(c.items, 'mana_potion')) addStack(c.items, 'mana_potion', 1);
+      } else if (drop.variant === 'moonfall') {
+        // Storm guarantee: one storm rune; the soul gem is the normal existing
+        // one — only insert if the base rolls somehow lacked it.
+        if (!hasItem(c.items, 'rune_storm')) addStack(c.items, 'rune_storm', 1);
+        if (!hasItem(c.items, 'soul_gem')) addStack(c.items, 'soul_gem', 1);
+      }
       drop.chest = c;
     }
     if (drop.model) {
@@ -355,7 +405,12 @@
     // containers), but overworld signals must not leak into the dungeon scene
     // even when dungeon coordinates happen to match the overworld spot.
     const near = !indoor && state.player && Math.hypot(state.player.x - drop.x, state.player.y - drop.y) < 3000;
-    if (near) banner('SUPPLY CRATE LANDED!', 'Rich supplies are up for grabs — nearby monsters are converging on it!', '#ffd966', 4.5);
+    if (near) {
+      const v = drop.variant ? VARIANTS[drop.variant] : null;
+      banner((drop.variantName || 'SUPPLY CRATE').toUpperCase() + ' LANDED!',
+        'Rich supplies are up for grabs — nearby monsters are converging on it!',
+        v ? v.color : '#ffd966', 4.5);
+    }
   }
 
   function finishDrop(drop) {
@@ -390,7 +445,9 @@
     state.rng = U.mulberry32 ? U.mulberry32(seed ^ 0x27d20b5) : Math.random;
     state.elapsed = 0;
     state.dropCount = 0;
+    state.seedParity = (seed ^ (seed >>> 9)) & 1; // per-raid only, no RNG draw
     state.incomingPending = false;
+    state.pendingCueDrop = null;
     state.nextDropAt = FIRST_DROP_MIN + state.rng() * (FIRST_DROP_MAX - FIRST_DROP_MIN);
   }
 
@@ -398,6 +455,7 @@
     state.active = false;
     state.indoor = false;
     state.incomingPending = false;
+    state.pendingCueDrop = null;
     clearAll();
   }
 
@@ -431,9 +489,18 @@
     // spawned underground and is still active when the player returns.
     if (!indoor && state.incomingPending) {
       state.incomingPending = false;
-      let live = false;
-      for (let i = 0; i < state.drops.length; i++) if (!state.drops[i].done) { live = true; break; }
-      if (live) incomingCue();
+      // Only announce the pending crate's own name while that exact drop is
+      // still live; a removed/finished crate must never be announced. If it
+      // is gone but another crate is live, fall back to the generic cue.
+      const pend = state.pendingCueDrop;
+      const pendLive = !!(pend && !pend.done && state.drops.indexOf(pend) !== -1);
+      state.pendingCueDrop = null;
+      if (pendLive) incomingCue(pend);
+      else {
+        let live = false;
+        for (let i = 0; i < state.drops.length; i++) if (!state.drops[i].done) { live = true; break; }
+        if (live) incomingCue(null);
+      }
     }
 
     ensureGroup();
@@ -541,7 +608,7 @@
           ctx.beginPath(); ctx.arc(crate.x, crate.y - 70, 44, Math.PI, 0); ctx.fill();
         }
         if (crate && crate.x > -100 && crate.x < W + 100 && crate.y > -300) {
-          label(ctx, 'SUPPLY DROP', crate.x, crate.y - 250 * Math.max(0.6, P.zoom), '#bff3ff', 14);
+          label(ctx, (d.variantName || 'SUPPLY DROP').toUpperCase(), crate.x, crate.y - 250 * Math.max(0.6, P.zoom), '#bff3ff', 14);
         }
         if (onScreen) {
           const k = 1 - d.height / FALL_HEIGHT;
@@ -553,7 +620,7 @@
         }
       } else if (onScreen) {
         const top = P.at(d.x, d.y, 80);
-        if (top) label(ctx, '✦ Arcane Supply Crate', top.x, top.y - 22, '#ffe08a', 14);
+        if (top) label(ctx, '✦ ' + (d.variantName || 'Arcane Supply Crate'), top.x, top.y - 22, '#ffe08a', 14);
       }
 
       // Off-screen pointer at the screen edge toward the drop
@@ -615,7 +682,8 @@
         c.fillStyle = d.phase === 'falling' ? '#7fe4ff' : '#ffe08a';
         c.strokeStyle = 'rgba(8, 5, 12, 0.92)';
         c.lineWidth = 3;
-        const tag = d.phase === 'falling' ? '▼ Supply Drop (falling)' : '▣ Supply Crate';
+        const nm = d.variantName || (d.phase === 'falling' ? 'Supply Drop' : 'Supply Crate');
+        const tag = d.phase === 'falling' ? '▼ ' + nm + ' (falling)' : '▣ ' + nm;
         c.strokeText(tag, x, y - 14);
         c.fillText(tag, x, y - 14);
       }
