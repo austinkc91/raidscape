@@ -467,6 +467,7 @@
     visitedZones: {},
     maxRaresPerWorld: 2,
     rng: Math.random,
+    respiteBosses: new Set(),
     anchorRitual: null,      // #19 Soul Anchor ritual window (lich phase 2)
   };
 
@@ -627,19 +628,36 @@
     }
   }
 
+  // Ritual credit runs before updateBoss applies this frame's HP transitions.
+  // Use the same inclusive threshold so phase three wins on the crossing frame.
+  function inSoulRift(boss, enemies) {
+    return boss.alive && !boss.removed && enemies.includes(boss) &&
+      boss.bossPhase === 2 && boss.maxHp > 0 &&
+      boss.hp / boss.maxHp > boss._bossKit.phases[1].hpRatio;
+  }
+
+  function resetSoulRift() {
+    clearAnchorRitual();
+    // World swaps retain the old enemies, but the incoming ctx cannot see them.
+    for (const boss of state.respiteBosses) boss._soulRespiteT = 0;
+    state.respiteBosses.clear();
+  }
+
   function updateAnchorRitual(dt, ctx) {
+    const enemies = ctx.combat.enemies || [];
+    // Tick even when the boss disengages or the player is out of range.
+    for (const boss of state.respiteBosses) {
+      boss._soulRespiteT = inSoulRift(boss, enemies) ? Math.max(0, boss._soulRespiteT - dt) : 0;
+      if (!boss._soulRespiteT) state.respiteBosses.delete(boss);
+    }
+
     const r = state.anchorRitual;
     if (!r) return;
     const boss = r.boss;
-    // World leave/return, raid stop and boss death all invalidate the ritual;
-    // the combat membership guard also catches a silent world swap.
-    if (!boss || !boss.alive || boss.removed || !ctx || !ctx.combat ||
-        (ctx.combat.enemies || []).indexOf(boss) === -1) {
+    if (!inSoulRift(boss, enemies)) {
       clearAnchorRitual();
       return;
     }
-    // Reaching phase 3 (even via a fast skip) cancels any open ritual.
-    if ((boss.bossPhase || 1) > 2) { clearAnchorRitual(); return; }
     let broken = false;
     for (let i = 0; i < r.anchors.length; i++) {
       const a = r.anchors[i];
@@ -661,6 +679,7 @@
       // Respite gates NEW special casts only (section 4 early-return);
       // normal attacks, add waves, HP and the enrage clock keep running.
       boss._soulRespiteT = r.respiteSec;
+      state.respiteBosses.add(boss);
       if (RS.Render) {
         RS.Render.spawnShockwave(boss.x, boss.y, (boss.r || 28) * 4);
         RS.Render.spawnFloat('SOUL ANCHORS SHATTERED — RITUAL BROKEN!', boss.x, boss.y - 96, '#eaffd0', 18);
@@ -707,7 +726,6 @@
       e._activeCastT = Math.max(0, e._activeCastT - dt);
       if (e._activeCastT === 0) e._activeCastLabel = '';
     }
-    if (e._soulRespiteT > 0) e._soulRespiteT = Math.max(0, e._soulRespiteT - dt);
 
     // --- 1. Multi-phase threshold transitions ---
     const ratio = e.maxHp > 0 ? (e.hp / e.maxHp) : 1;
@@ -1839,7 +1857,7 @@
     state.rares = [];
     state.visitedZones = {};
     state.zoneCheckT = 0;
-    clearAnchorRitual();
+    resetSoulRift();
     state.rng = makeRng((ctx && ctx.seed) || (Date.now() & 0xffffffff));
     hideWhisper();
     if (ctx) {
@@ -1862,7 +1880,7 @@
   function onWorldChange(ctx) {
     state.telegraphs = [];
     state.rares = [];
-    clearAnchorRitual(); // leaving/entering a world invalidates any open ritual
+    resetSoulRift();
     hideWhisper();
     if (ctx && ctx.world && ctx.combat) {
       // Worlds keep their enemies across dungeon enter/exit/floor swaps, so
@@ -1880,7 +1898,7 @@
     state.active = false;
     state.telegraphs = [];
     state.rares = [];
-    clearAnchorRitual();
+    resetSoulRift();
     hideWhisper();
   }
 
