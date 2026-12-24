@@ -1053,6 +1053,23 @@
     return !world.continentProfile;
   }
 
+  // Foreign-world HUD look-ahead target: an extraction step that can genuinely
+  // progress on a foreign continent world (extraction credits do not depend on
+  // legacy location authority) and passes its real `requires` gate. Look-ahead
+  // only ever surfaces a step onQuestExtract would credit right now; it never
+  // bypasses prerequisites, so ordered Veilbound chains with locked future
+  // steps correctly find nothing here and keep honest Haven guidance.
+  function independentExtractStep(q, qSt) {
+    for (let j = 0; j < q.steps.length; j++) {
+      const s = q.steps[j];
+      if (s.kind !== 'extract_item' && s.kind !== 'extract_any') continue;
+      if (stepProgress(q, qSt, s) >= s.goal) continue;
+      if (!stepUnlocked(q, qSt, s)) continue;
+      return s;
+    }
+    return null;
+  }
+
   function onQuestLocationCheck(player) {
     if (!player || !player.alive || !RS.Save) return;
     if (!legacyLocationAuthority()) return;
@@ -1628,36 +1645,46 @@
         });
         continue;
       }
-      // Show first incomplete step
+      // Show first incomplete step. In a foreign world a legacy reach_loc
+      // step cannot progress; if the same quest carries a genuinely unlocked
+      // independent extraction step, show that actionable step instead of the
+      // unwalkable one (requires gates still enforced via stepUnlocked).
+      const foreignWorld = !legacyLocationAuthority();
+      let shown = null;
       for (let j = 0; j < q.steps.length; j++) {
         const s = q.steps[j];
+        if (stepProgress(q, qSt, s) < s.goal) { shown = s; break; }
+      }
+      if (shown && foreignWorld && shown.kind === 'reach_loc' && player && RS.CFG) {
+        const alt = independentExtractStep(q, qSt);
+        if (alt) shown = alt;
+      }
+      if (shown) {
+        const s = shown;
         const p = stepProgress(q, qSt, s);
-        if (p < s.goal) {
-          let meta = s.goal > 1 ? (p + '/' + s.goal) : '';
-          if (s.kind === 'reach_loc' && player && RS.CFG) {
-            if (!legacyLocationAuthority()) {
-              // Legacy reach_loc coordinates are authored in the original
-              // world's space and cannot progress on foreign continent
-              // worlds; a local arrow/distance there would be a false
-              // direction, so show honest Haven guidance instead.
-              meta = 'RETURN TO HAVEN';
-            } else {
-              const dM = Math.max(0, Math.round(Math.hypot(s.x - player.x, s.y - player.y) * RS.CFG.metersPerPx));
-              const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-              const ang = Math.atan2(s.y - player.y, s.x - player.x);
-              const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
-              meta = dir + ' ' + dM + 'm';
-            }
+        let meta = s.goal > 1 ? (p + '/' + s.goal) : '';
+        if (s.kind === 'reach_loc' && player && RS.CFG) {
+          if (foreignWorld) {
+            // Legacy reach_loc coordinates are authored in the original
+            // world's space and cannot progress on foreign continent
+            // worlds; a local arrow/distance there would be a false
+            // direction, so show honest Haven guidance instead.
+            meta = 'RETURN TO HAVEN';
+          } else {
+            const dM = Math.max(0, Math.round(Math.hypot(s.x - player.x, s.y - player.y) * RS.CFG.metersPerPx));
+            const dirs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+            const ang = Math.atan2(s.y - player.y, s.x - player.x);
+            const dir = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
+            meta = dir + ' ' + dM + 'm';
           }
-          rows.push({
-            id: 'quest_' + q.id + '_' + s.id,
-            tag: 'QUEST',
-            short: s.label,
-            done: false,
-            meta: meta || 'ACTIVE',
-          });
-          break;
         }
+        rows.push({
+          id: 'quest_' + q.id + '_' + s.id,
+          tag: 'QUEST',
+          short: s.label,
+          done: false,
+          meta: meta || 'ACTIVE',
+        });
       }
     }
     return rows;
