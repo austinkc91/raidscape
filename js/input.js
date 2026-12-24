@@ -225,6 +225,14 @@
       attackBtn.addEventListener('pointerup', endAttack);
       attackBtn.addEventListener('pointercancel', endAttack);
       attackBtn.addEventListener('lostpointercapture', endAttack);
+      // Fallback when setPointerCapture above fails (some WebViews/iOS
+      // interrupt the capture): the release event never retargets to the
+      // button, so a held attack would stick and keep firing paid shots.
+      // Mirror endAttack at window level; it is guarded by attackId, so it
+      // is a no-op for other pointers/ids, for an already-ended attack, and
+      // harmless when the button listener already ran (event bubbles).
+      window.addEventListener('pointerup', endAttack);
+      window.addEventListener('pointercancel', endAttack);
     }
 
     // --- Mouse aim ---
