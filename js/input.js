@@ -102,7 +102,9 @@
         self.healPressed = true;
       } else if (e.code === 'KeyI' && !e.repeat) {
         self.packPressed = true;
-      } else if (e.code === 'KeyM' && !e.repeat) {
+      } else if (e.code === 'KeyN' && !e.repeat) {
+        // Mount hotkey is N: M belongs to the world atlas (js/discovery.js
+        // capture-intercepts M), so mount never competes with the map key.
         if (RS.Mounts && RS.Mounts.toggleMount) RS.Mounts.toggleMount();
       } else if (e.code === 'KeyP' && !e.repeat) {
         self.prayerPressed = true;
