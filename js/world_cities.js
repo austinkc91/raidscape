@@ -102,7 +102,10 @@
       wallHalf: 880, wallHalfX: 880, wallHalfY: 820,
       paving: { halfX: 560, halfY: 460, cornerR: 110, cell: 38 },
       extraTowers: [
-        { x: -880, y: 0, corner: 'W' },
+        // West bastion pushed outboard of the wall face: at x -880 its r79
+        // collider reached x -801 and pinched the west street to a 25u seam
+        // against the smithy row, sealing the alley between the gates (P-w12).
+        { x: -925, y: 0, corner: 'W' },
         { x: 880,  y: 0, corner: 'E' },
       ],
       gates: [
@@ -113,13 +116,17 @@
       campfire: { x: 185, y: 205, scale: 0.4 },
       buildings: [
         { key: 'props/castle-keep',       x: 0,    y: -515, face: 'south', scale: 1.0 },
-        { key: 'props/town-smithy',       x: -610, y: -195, face: 'east' },
-        { key: 'props/town-smithy',       x: -610, y: 225,  face: 'east' },
+        // Smithy row stood 50u west (x -610), leaving only a 51u seam between
+        // it and the west curtain wall — too tight for the r25 walkability
+        // bar. Row shifted east; buildings stay solid, alley is now ~101u.
+        { key: 'props/town-smithy',       x: -560, y: -195, face: 'east' },
+        { key: 'props/town-smithy',       x: -560, y: 225,  face: 'east' },
         { key: 'props/town-guardhouse',   x: 610,  y: -215, face: 'west' },
         { key: 'props/town-guardhouse',   x: 610,  y: 205,  face: 'west' },
         { key: 'props/town-inn-saw',      x: -480, y: 585,  face: 'north' },
         { key: 'props/village-hut-red',   x: 480,  y: 585,  face: 'north' },
-        { key: 'props/village-hut-slate', x: -575, y: -585, face: 'south' },
+        // Slate hut shifted east so the widened west street stays clear of it.
+        { key: 'props/village-hut-slate', x: -500, y: -585, face: 'south' },
         { key: 'props/village-hut-red',   x: 575,  y: -585, face: 'south' },
       ],
       stalls: [
@@ -145,7 +152,7 @@
       extras: [
         { key: 'props/castle-gatehouse', x: 0, y: 820, face: 'south', scale: 1.0, gatehouse: true },
         { key: 'props/signpost',         x: -165, y: 605, face: 'south', scale: 0.9 },
-        { key: 'props/trough',           x: -415, y: 395, face: 'east',  scale: 0.85 },
+        { key: 'props/trough',           x: -350, y: 395, face: 'east',  scale: 0.85 },
         { key: 'props/abandoned-cart',   x: 415,  y: 395, face: 'west',  scale: 0.85 },
       ],
       cityMeta: {
@@ -161,8 +168,11 @@
           { x: 165,  y: 690,  rot: Math.PI },
           { x: -170, y: -255, rot: 0 },
           { x: 170,  y: -255, rot: 0 },
-          { x: -315, y: -420, rot: Math.PI / 2 },
-          { x: 315,  y: -420, rot: -Math.PI / 2 },
+          // Standards moved 60u south of the hut line: at y -420 their posts
+          // sat inside the 56u hut/smithy street band and split it into
+          // sub-radius detours.
+          { x: -315, y: -360, rot: Math.PI / 2 },
+          { x: 315,  y: -360, rot: -Math.PI / 2 },
           // Gate-approach standards stand clear of the north-gate walking
           // lanes: the ±145 pair pinched the gate corridor against the Keep
           // and sealed both lateral walk-arounds (P109 owner report).
@@ -172,7 +182,7 @@
         braziers: [
           { x: -140, y: -265 }, { x: 140, y: -265 },
           { x: -145, y: 475 },  { x: 145, y: 475 },
-          { x: -390, y: 10 },   { x: 390, y: 10 },
+          { x: -355, y: 10 },   { x: 390, y: 10 },
         ],
       },
     },
