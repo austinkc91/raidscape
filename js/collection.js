@@ -847,6 +847,7 @@
       return { ok: false, msg: 'Bank unavailable — try again' };
     }
     if (RS.Save.txOpen()) return { ok: false, msg: 'Bank busy — try again' };
+    const perksBefore = cachedPerks;
     RS.Save.txBegin();
     let result = null;
     try {
@@ -862,6 +863,7 @@
       // drops the queued feedback. No write happens here, so nothing of a
       // failed attempt persists; a retry after storage recovery is clean.
       RS.Save.txAbort();
+      cachedPerks = perksBefore;
       if (done) return { ok: false, msg: 'Storage full — not saved, Bank restored' };
       return result;
     }
