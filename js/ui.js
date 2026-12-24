@@ -1549,8 +1549,12 @@
     if (!el.titleCareer) return;
     const st = RS.Save.data.stats;
     const total = RS.Skills ? RS.Skills.totalLevel() : 5;
-    if (!st.raids) el.titleCareer.textContent = 'TOTAL LEVEL ' + total + '  ·  NO RAIDS LOGGED';
-    else el.titleCareer.textContent = 'TOTAL LEVEL ' + total + '  ·  RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
+    // Worn Chronicle distinction (cosmetic, earned lore only) leads the line.
+    const sid = (RS.Save && RS.Save.getStoryTitle) ? RS.Save.getStoryTitle() : null;
+    const sLabel = sid && RS.Save.storyTitleLabel ? (RS.Save.storyTitleLabel(sid) || '') : '';
+    const prefix = sLabel ? sLabel.toUpperCase() + '  ·  ' : '';
+    if (!st.raids) el.titleCareer.textContent = prefix + 'TOTAL LEVEL ' + total + '  ·  NO RAIDS LOGGED';
+    else el.titleCareer.textContent = prefix + 'TOTAL LEVEL ' + total + '  ·  RAIDS ' + st.raids + '  ·  EXTRACTIONS ' + st.extractions + '  ·  KIA ' + st.kia + '  ·  KILLS ' + st.kills;
   }
 
   function rarityColor(key) {

@@ -1650,6 +1650,7 @@
     {
       id: 'verdant_whisper',
       name: 'Verdant Whisper',
+      titleId: 'lantern_keeper',
       title: 'Lantern Keeper',
       color: '#7ee8a2',
       story: 'The Oldwood druids bound their circle-oath to a humming spire, and a woodcutter’s last tally proved the bind was rotting. Read all three marks and the Whisper walks home with you.',
@@ -1663,6 +1664,7 @@
     {
       id: 'drowned_watch',
       name: 'Drowned Watch',
+      titleId: 'marsh_witness',
       title: 'Marsh Witness',
       color: '#6fb7ff',
       story: 'The watchtower drowned mid-log, the titan beneath the mire predates Haven Crossing itself, and a hermit boils vapours from the same black peat. The marsh’s three marks make you its witness.',
@@ -1676,6 +1678,7 @@
     {
       id: 'frostbound_oath',
       name: 'Frostbound Oath',
+      titleId: 'frostbound_witness',
       title: 'Frostbound Witness',
       color: '#a8d8ff',
       story: 'Five monoliths seal the Frostpeak ley-line, and the Scouts who fell keeping the high trail lie stacked under a vigil of cold stone. Honour both marks and the oath is witnessed in your name.',
@@ -1688,6 +1691,7 @@
     {
       id: 'lost_tide',
       name: 'Lost Tide',
+      titleId: 'tidebound_chronicler',
       title: 'Tidebound Chronicler',
       color: '#ffd27a',
       story: 'The Silver Gull went down on the Blind Shoal, and smugglers still work the same green-brazier tides over her wreck. Piece both marks together and the lost tide tells its whole story.',
@@ -2030,6 +2034,28 @@
       // flags; earning a distinction is purely a label, never a reward.
       const chronRows = chronicleProgress();
       let chronHtml = '<div class="chronicle-intro" style="margin:2px 2px 8px;font-size:11px;line-height:1.4;opacity:0.85;">VEILBOUND EXPEDITIONS — four connected stories stitched from the plaques scattered across the wilds. Find every plaque of a story to earn its distinction. Nothing here is spent, sold or granted — the wilds remember.</div>';
+      // Personal distinction selector: wear an earned Chronicle title (or
+      // None). Cosmetic only — the real Save.setStoryTitle write, shown on
+      // the title-career line. Unearned stories stay visibly locked.
+      const activeStoryTitle = (RS.Save && RS.Save.getStoryTitle) ? RS.Save.getStoryTitle() : null;
+      const optBase = 'font-size:10px;letter-spacing:0.5px;padding:2px 8px;border-radius:10px;cursor:pointer;background:rgba(0,0,0,0.25);';
+      let titleSelHtml = '<div class="chronicle-title-sel" style="margin:6px 0;padding:6px 8px;border:1px dashed rgba(255,255,255,0.22);border-radius:8px;">' +
+        '<div style="font-size:10px;letter-spacing:0.5px;opacity:0.8;margin-bottom:5px;">WEAR A DISTINCTION — cosmetic, shown on your title career</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">';
+      const noneActive = !activeStoryTitle;
+      titleSelHtml += '<button type="button" class="chronicle-title-opt' + (noneActive ? ' active' : '') + '" data-story-title="none" style="' + optBase + (noneActive ? 'border:1px solid #d6c69c;color:#d6c69c;' : 'border:1px solid rgba(255,255,255,0.25);opacity:0.8;color:#d6c69c;') + '">' + (noneActive ? '● ' : '') + 'NONE</button>';
+      for (let s = 0; s < CHRONICLE_STORIES.length; s++) {
+        const st = CHRONICLE_STORIES[s];
+        const row = chronRows[s];
+        const active = activeStoryTitle === st.titleId;
+        if (row.completed) {
+          titleSelHtml += '<button type="button" class="chronicle-title-opt' + (active ? ' active' : '') + '" data-story-title="' + st.titleId + '" style="' + optBase + 'border:1px solid ' + st.color + ';color:' + st.color + ';' + (active ? '' : 'opacity:0.85;') + '">' + (active ? '● ' : '') + st.title.toUpperCase() + '</button>';
+        } else {
+          titleSelHtml += '<span class="chronicle-title-opt locked" style="' + optBase + 'border:1px solid rgba(255,255,255,0.14);opacity:0.55;cursor:default;color:' + st.color + ';" title="Read every plaque of ' + st.name + ' to earn it">' + st.title.toUpperCase() + ' — LOCKED ' + row.discovered + '/' + row.total + '</span>';
+        }
+      }
+      titleSelHtml += '</div></div>';
+      chronHtml += titleSelHtml;
       for (let s = 0; s < CHRONICLE_STORIES.length; s++) {
         const st = CHRONICLE_STORIES[s];
         const row = chronRows[s];
@@ -2085,6 +2111,21 @@
       if (catBtn) {
         uiState.selectedLogCat = catBtn.getAttribute('data-clog-cat');
         renderLogPanel(rootEl, onRefresh);
+        return;
+      }
+      const titleBtn = e.target.closest('[data-story-title]');
+      if (titleBtn && RS.Save && RS.Save.setStoryTitle) {
+        const want = titleBtn.getAttribute('data-story-title');
+        const ok = RS.Save.setStoryTitle(want === 'none' ? null : want);
+        if (ok) {
+          renderLogPanel(rootEl, onRefresh);
+          if (RS.UI && RS.UI.updateTitleCareer) RS.UI.updateTitleCareer();
+          let col = '#d6c69c';
+          for (let s = 0; s < CHRONICLE_STORIES.length; s++) if (CHRONICLE_STORIES[s].titleId === want) col = CHRONICLE_STORIES[s].color;
+          showToast('CHRONICLE', want === 'none' ? 'Distinction cleared.' : 'Distinction worn: ' + ((RS.Save.storyTitleLabel && RS.Save.storyTitleLabel(want)) || want).toUpperCase() + '.', col);
+        } else {
+          showToast('CHRONICLE', want === 'none' ? 'Storage refused — the distinction could not be cleared.' : 'Storage refused — the distinction is not worn.', '#ff6b6b');
+        }
         return;
       }
       const petBtn = e.target.closest('[data-pet-toggle]');
