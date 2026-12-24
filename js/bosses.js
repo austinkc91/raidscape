@@ -1207,6 +1207,7 @@
           ctx.strokeStyle = '#bfe9ff';
           ctx.lineWidth = 2;
           ctx.stroke();
+          ctx.restore();
           continue;
         } else if (tg.kind === 'donut' && tg.safeInner) {
           // danger annulus, leaving the inner safe disc untouched
