@@ -798,8 +798,8 @@
       if (src.lair || src.dungeon) {
         const kind = src.lair && src.dungeon ? 'both' : (src.lair ? 'lair' : 'dungeon');
         const where = kind === 'both' ? 'lair and dungeon' : (kind === 'lair' ? 'native lair' : 'dungeon');
-        farm += '<button type="button" class="brief-farm-note" data-farm-boss="' + esc(id) +
-          '" data-farm-source="' + kind + '">' + name + ' · hunted here — ' + where + ' present</button>';
+        farm += '<div class="brief-farm-note" data-farm-boss="' + esc(id) +
+          '" data-farm-source="' + kind + '">' + name + ' · hunted here — ' + where + ' present</div>';
       } else {
         const legal = legalFarmRegions(id);
         const dest = legal.length ? legal[0] : null;
@@ -1242,7 +1242,7 @@
           expeditionFocus();
           return;
         }
-        const farm = e.target.closest('[data-farm-boss]');
+        const farm = e.target.closest('[data-farm-boss][data-farm-region]');
         if (farm) {
           e.preventDefault();
           farmRouteGo(farm.getAttribute('data-farm-boss'), farm.getAttribute('data-farm-region'));
