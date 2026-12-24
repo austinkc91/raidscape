@@ -3231,10 +3231,21 @@
           const rr = en.r + b.r;
           if (segCircleDist2(b.px, b.py, nx, ny, en.x, en.y) <= rr * rr) {
             const ang = Math.atan2(b.vy, b.vx);
-            en.hp -= b.damage;
-            en.hitFlash = 1;
-            en.hpBarT = 3.0;
-            this.spawnSplat(en, String(Math.round(b.damage)), 'hit', false);
+            // Rival bolts also respect the native elite ward (Shielded affix)
+            // like every other damage source, but this stays a rival-NPC hit:
+            // no player XP, damage credit, Slayer bonus or onPlayerHit here.
+            let dmg = b.damage;
+            if (RS.Affixes && RS.Affixes.absorbDamage) {
+              dmg = RS.Affixes.absorbDamage(en, dmg, this, nx, ny);
+            }
+            en.hp -= dmg;
+            if (dmg > 0) { en.hitFlash = 1; en.hpBarT = 3.0; }
+            if (dmg <= 0) {
+              // Ward soaked the bolt entirely: zero miss splat, no fake HP damage.
+              this.spawnSplat(en, '0', 'miss');
+            } else {
+              this.spawnSplat(en, String(Math.round(dmg)), 'hit', false);
+            }
             RS.Render.spawnSparks(nx, ny, 5, b.color);
             if (en.hp <= 0) { en.hp = 0; en.die(this, ang); }
             hitMob = true;
