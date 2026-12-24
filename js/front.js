@@ -137,17 +137,124 @@
     } else if (contract.region) {
       const r = RS.Regions.get(contract.region);
       chips.push(r ? r.name : contract.region);
+    } else if (contract.kind === 'camp' && contract.campName) {
+      // Camp/boss objectives only progress where that exact target is
+      // authored — never advertise them as "Any region".
+      chips.push(contract.campName);
+    } else if (contract.kind === 'boss' && contract.bossName) {
+      chips.push(contract.bossName + ' lair');
     } else {
       chips.push('Any region');
     }
     if (contract.kind === 'item') chips.push(contract.count + ' × ' + itemName(contract.item));
     else if (contract.kind === 'harvest') chips.push(contract.count + ' × ' + itemName(contract.item));
-    else if (contract.kind === 'boss') chips.push('Boss lair');
-    else if (contract.kind === 'camp') chips.push('Ruined Haven camp');
+    else if (contract.kind === 'boss' && !contract.bossName) chips.push('Boss lair');
+    else if (contract.kind === 'camp' && !contract.campName) chips.push('Ruined Haven camp');
     else if (contract.kind === 'unlock') chips.push('Iron Keys');
     else if (contract.kind === 'dungeon') chips.push('Sanctum boss');
     chips.push('Pays on extract');
     return chips;
+  }
+
+  // ---- objective-route authority -------------------------------------------------
+  // A daily camp/boss objective is only pursuable where the selected region's
+  // authored world actually contains the target: the region's own mobCamps /
+  // bossLairs when it declares them, otherwise the global authored lists
+  // (RS.MOB_CAMPS / RS.BOSS_LAIRS). Read-only over real data — nothing invented.
+  function contractTargetName(contract) {
+    if (!contract) return null;
+    if (contract.kind === 'camp') return contract.campName || 'the camp';
+    if (contract.kind === 'boss') return contract.bossName || 'the boss';
+    return null;
+  }
+
+  function regionHasContractTarget(region, contract) {
+    if (!region || !contract) return false;
+    if (contract.kind === 'camp') {
+      const camps = region.mobCamps || RS.MOB_CAMPS || [];
+      for (let i = 0; i < camps.length; i++) if (camps[i] && camps[i].id === contract.campId) return true;
+      return false;
+    }
+    if (contract.kind === 'boss') {
+      const lairs = region.bossLairs || RS.BOSS_LAIRS || [];
+      for (let i = 0; i < lairs.length; i++) if (lairs[i] && lairs[i].boss === contract.boss) return true;
+      return false;
+    }
+    return false;
+  }
+
+  // Existing gate-legal regions that genuinely host the target, in list order.
+  function legalContractRegions(contract) {
+    const out = [];
+    const list = (RS.Regions && RS.Regions.list) || [];
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (RS.ContinentRuntime && !RS.ContinentRuntime.gate(r.id).ok) continue;
+      if (regionHasContractTarget(r, contract)) out.push(r);
+    }
+    return out;
+  }
+
+  // Pre-deploy truth card for the selected camp/boss daily objective. Shows
+  // honest pursuit + extract-to-claim state when the selected region has the
+  // target; otherwise an explicit no-target card whose only action rechecks
+  // the exact contract and a real legal destination, then reuses selectRegion.
+  // No deploy, no Save/modifier/contract mutation, no invented data.
+  function objectiveRouteHtml() {
+    if (!RS.Regions || !RS.Contracts) return '';
+    const contract = currentContract();
+    const target = contractTargetName(contract);
+    if (!target) return '';
+    const region = RS.Regions.get(state.regionId);
+    const head = '<div class="brief-objective-route-head">DAILY OBJECTIVE · ' + esc(contract.title) + '</div>';
+    const done = RS.Contracts.isCompletedToday(contract.id);
+    if (done || regionHasContractTarget(region, contract)) {
+      const note = done
+        ? esc(target) + ' is handled — reward already claimed today.'
+        : esc(target) + ' is present in ' + esc(region.name) + ' — pursue it and extract alive to claim the reward.';
+      return '<section class="brief-objective-route" data-objective-route data-objective-contract="' + esc(contract.id) + '">' +
+        head + '<div class="brief-objective-route-note">' + note + '</div></section>';
+    }
+    const legal = legalContractRegions(contract);
+    let h = '<section class="brief-objective-route absent" data-objective-route data-objective-contract="' + esc(contract.id) + '">' +
+      head +
+      '<div class="brief-objective-route-note">' + esc(target) + ' is not present in ' +
+      esc(region ? region.name : 'the selected region') + ' — no target here.</div>';
+    if (legal.length) {
+      const dest = legal[0];
+      h += '<button type="button" class="brief-objective-route-go" data-objective-route-go="' + esc(dest.id) +
+        '" data-objective-contract="' + esc(contract.id) + '">Route to ' + esc(dest.name) + ' — ' + esc(target) + ' confirmed</button>';
+    } else {
+      h += '<div class="brief-objective-route-note">No gate-legal region currently hosts this target.</div>';
+    }
+    return h + '</section>';
+  }
+
+  function objectiveRouteGo(destId, contractId) {
+    // Live recheck: the exact contract must still be the selected daily offer,
+    // and the destination must still be gate-legal with the real target present.
+    const list = offeredContracts();
+    let live = null;
+    for (let i = 0; i < list.length; i++) if (list[i].id === contractId) { live = list[i]; break; }
+    if (!live || state.contractId !== contractId || !contractTargetName(live)) {
+      if (RS.Audio) RS.Audio.deny();
+      if (el.dropNote) el.dropNote.textContent = 'That daily objective is no longer selected — choose it again.';
+      return;
+    }
+    if (RS.Contracts.isCompletedToday(contractId)) {
+      if (RS.Audio) RS.Audio.deny();
+      renderBrief();
+      return;
+    }
+    const dest = RS.Regions.has(destId) ? RS.Regions.get(destId) : null;
+    if (!dest || !regionHasContractTarget(dest, live) ||
+        (RS.ContinentRuntime && !RS.ContinentRuntime.gate(destId).ok)) {
+      if (RS.Audio) RS.Audio.deny();
+      if (el.dropNote) el.dropNote.textContent = 'That destination no longer hosts the objective target.';
+      return;
+    }
+    // Existing selection path: rechecks the live gate and only moves selection.
+    selectRegion(destId);
   }
 
   function contractAccent(contract) {
@@ -665,6 +772,9 @@
       if (contract.kind === 'item' && contract.region !== region.id) {
         contractText = 'Needs ' + RS.Regions.get(contract.region).name + ' — switch region';
         contractTone = 'warn';
+      } else if (!completed && contractTargetName(contract) && !regionHasContractTarget(region, contract)) {
+        contractText = contract.short + ' — target not in ' + region.name;
+        contractTone = 'warn';
       } else {
         contractText = contract.short + (completed ? ' · claimed today' : ' · pays on extract');
         contractTone = completed ? '' : 'accent';
@@ -704,6 +814,7 @@
       '</div>' +
       (mod && mod.id !== 'standard' ? '<div class="brief-mod-note">' + esc(mod.desc) + '</div>' : '') +
       dispatchHtml(expeditionDispatch()) +
+      objectiveRouteHtml() +
       fieldNotesHtml();
     wrap.innerHTML = h;
   }
@@ -1001,6 +1112,12 @@
 
     if (el.brief) {
       el.brief.addEventListener('click', function (e) {
+        const route = e.target.closest('[data-objective-route-go]');
+        if (route) {
+          e.preventDefault();
+          objectiveRouteGo(route.getAttribute('data-objective-route-go'), route.getAttribute('data-objective-contract'));
+          return;
+        }
         const btn = e.target.closest('[data-expedition-focus]');
         if (btn) {
           e.preventDefault();
