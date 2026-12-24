@@ -3748,7 +3748,10 @@
       const c = s.c;
       const edgeDist = Math.hypot(c.x - this.player.x, c.y - this.player.y) - c.r;
       const valid = s.kind === 'node' ? c.state === 'ready' : c.state === 'closed';
-      if (edgeDist > INTERACT_REACH + 28 || !valid) {
+      // Stale progress: a drop pile whose line of sight is broken mid-search
+      // (raider slipped behind a divider) loses the search instead of
+      // completing through the wall. Drop-type only; nodes/chests unaffected.
+      if (edgeDist > INTERACT_REACH + 28 || !valid || this._dropLosBlocked(c)) {
         this.cancelSearch();
       } else {
         s.t += dt;
@@ -3780,6 +3783,20 @@
     }
   };
 
+  // Line-of-sight gate for ordinary drop piles: a Remains Pile separated from
+  // the raider by solid geometry can never be selected as nearest, begun,
+  // progressed or completed through the wall. Reuses the native combat LOS
+  // test so search authority matches combat's actual sight rules. Drop-type
+  // only: chests, nodes, journals, portals and shrines keep their existing
+  // flows, and the area-loot gates keep their own identical checks.
+  LootSystem.prototype._dropLosBlocked = function (c) {
+    if (!c || c.type !== 'drop') return false;
+    const p = this.player;
+    if (!p || !p.alive || !this.world) return false;
+    return !!(RS.CombatUtil && RS.CombatUtil.losClear &&
+      !RS.CombatUtil.losClear(this.world, p.x, p.y, c.x, c.y));
+  };
+
   LootSystem.prototype._isInteractable = function (c) {
     if (c.journal) return true;
     if (c.broken || c.breakable) return false;
@@ -3794,6 +3811,7 @@
     for (let i = 0; i < this.containers.length; i++) {
       const c = this.containers[i];
       if (!this._isInteractable(c)) continue;
+      if (this._dropLosBlocked(c)) continue; // never select an occluded pile
       const edge = Math.hypot(c.x - p.x, c.y - p.y) - c.r;
       if (edge <= INTERACT_REACH && edge < bestD) { bestD = edge; best = c; }
     }
@@ -3810,6 +3828,9 @@
     if (this.search) { this.cancelSearch(); return; }
     const c = this.near;
     if (!c || !this.player.alive || c.broken || c.breakable) return;
+    // Search authority: an occluded ordinary drop pile is never searched
+    // through the wall, even if a stale selection somehow reached here.
+    if (this._dropLosBlocked(c)) return;
     // Dungeon entrance / exit portals: step inside or leave.
     if (c.portal) {
       if (c.portalKind === 'exit') {
@@ -4011,6 +4032,10 @@
     // completion — reopen, partial pickup, area batch recursion — can never
     // re-award Scavenging XP or re-fire the loot callbacks.
     if (!c || c.state !== 'closed') return;
+    // Completion authority: an occluded drop pile never completes through the
+    // wall. Area batches precheck the same native LOS test, so this only
+    // refuses stale/out-of-sight completions; same-side search is unchanged.
+    if (this._dropLosBlocked(c)) return;
     this.search = null;
     if (!c.items) c.items = rollContainer(c);
     c.state = c.items.length ? 'opened' : 'empty';
