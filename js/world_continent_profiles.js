@@ -46,23 +46,42 @@
   // visuals, never collision, navigation or rewards. Malformed entries are
   // inert. Only the doubled native pilot consumes landforms, so the 24k
   // atlas fallback and every other region stay bit-identical.
-  const LANDFORM_KINDS={ridge:1,basin:1};
+  const LANDFORM_KINDS={ridge:1,basin:-1,plateau:1};
+  // Approved bounded schema: rx/ry>=1000, |height|<=100, strictly positive
+  // ridge/plateau and strictly negative basin, physical in-bounds center, at
+  // most six valid descriptors (an excessive list is rejected whole, inert).
+  const LANDFORM_MIN_RADIUS=1000,LANDFORM_MAX_HEIGHT=100,LANDFORM_MAX_COUNT=6;
   const VERDANT_LANDFORMS=[
     {kind:'ridge',cx:7330,cy:14656,rx:2250,ry:1650,rotation:.48,height:65},  // Verdant woodland ridge
     {kind:'basin',cx:25000,cy:5150,rx:1900,ry:1500,rotation:-.25,height:-40} // Rootbound hollow
   ];
-  function landformRelief(landforms,x,y){
+  function landformRelief(landforms,x,y,w,h){
     if(!Array.isArray(landforms))return 0;
-    let sum=0;
+    if(!Number.isFinite(w)||!Number.isFinite(h))return 0;
+    const valid=[];
     for(const f of landforms){
       if(!f||!Object.prototype.hasOwnProperty.call(LANDFORM_KINDS,f.kind))continue;
       const cx=f.cx,cy=f.cy,rx=f.rx,ry=f.ry,rot=f.rotation,height=f.height;
       if(![cx,cy,rx,ry,rot,height].every(Number.isFinite))continue;
-      if(rx<=0||ry<=0||Math.abs(height)>200)continue;
+      if(rx<LANDFORM_MIN_RADIUS||ry<LANDFORM_MIN_RADIUS)continue;
+      if(!(Math.abs(height)<=LANDFORM_MAX_HEIGHT))continue;
+      if(LANDFORM_KINDS[f.kind]>0?height<=0:height>=0)continue;
+      if(!(cx>=0&&cx<w&&cy>=0&&cy<h))continue;
+      valid.push(f);
+    }
+    if(valid.length>LANDFORM_MAX_COUNT)return 0;
+    let sum=0;
+    for(const f of valid){
+      const cx=f.cx,cy=f.cy,rx=f.rx,ry=f.ry,rot=f.rotation,height=f.height;
       const c=Math.cos(rot),s=Math.sin(rot),dx=x-cx,dy=y-cy;
       const u=(dx*c+dy*s)/rx,v=(-dx*s+dy*c)/ry,q=1-(u*u+v*v);
       if(q<=0)continue;
-      sum+=height*q*q;
+      // Ridge/basin keep the exact shipped compact q^2 curve. Plateau uses a
+      // broad flat crest (t=1-s^2 stays >=85% of center height halfway
+      // through the ellipse) with a smooth C1 shoulder that reaches exactly
+      // zero at the support edge: no abrupt walls, bounded amplitude.
+      if(f.kind==='plateau'){const s=1-q,t=1-s*s;sum+=height*t*t;}
+      else sum+=height*q*q;
     }
     return sum;
   }
@@ -185,7 +204,7 @@
     // so hollows can never push terrain below the world floor. The 24k
     // fallback profiles never reach this branch.
     if(profile.localBounds&&profile.localBounds[0]===PILOT_W&&profile.localBounds[1]===PILOT_H)
-      h=Math.max(0,h+landformRelief(t.landforms,x,y));
+      h=Math.max(0,h+landformRelief(t.landforms,x,y,profile.localBounds[0],profile.localBounds[1]));
     return h;
   }
   function compileAll(){return Object.keys(recipes).map(compile).filter(Boolean);}
