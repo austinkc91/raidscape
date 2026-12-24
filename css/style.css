@@ -3501,7 +3501,7 @@ html,body{background:#0f0a05}
 .select .icon-btn:hover{border-color:#ffd166;color:#ffe066}
 
 /* Daily contract strip */
-.select-contract{flex:none;display:flex;flex-direction:column;gap:5px}
+.select-contract{flex:none;display:flex;flex-direction:column;gap:2px}
 .contract-offer-head{
   display:flex;justify-content:space-between;align-items:baseline;gap:8px;
   padding:0 2px;min-width:0;
@@ -3515,11 +3515,11 @@ html,body{background:#0f0a05}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
 }
 .contract-cards{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px;
 }
 .contract-card{
-  display:flex;align-items:center;gap:10px;min-width:0;width:100%;
-  padding:8px 12px;border-radius:4px;
+  display:flex;align-items:center;gap:8px;min-width:0;width:100%;
+  padding:4px 10px;border-radius:4px;
   background:linear-gradient(180deg,#4c3d2b,#2c2419);
   border:2px solid #8f7b55;border-left:4px solid var(--accent,#ffd166);
   box-shadow:0 6px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,235,190,.25),0 2px 0 #1b130b;
@@ -3538,26 +3538,26 @@ html,body{background:#0f0a05}
 .contract-card.selected .contract-title{color:#fff2c8}
 .contract-card.completed{border-left-color:#8fd47a}
 .contract-ico{
-  width:34px;height:34px;flex:none;display:grid;place-items:center;padding:6px;
+  width:28px;height:28px;flex:none;display:grid;place-items:center;padding:5px;
   background:#241b10;border:1px solid #8f7b55;border-radius:3px;color:var(--accent,#ffd166);
 }
 .contract-ico svg{width:100%;height:100%;display:block}
 .contract-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 .contract-kicker{
-  font:700 7px/1 var(--mono);letter-spacing:.14em;color:#ffd166;
+  font:700 6.5px/1 var(--mono);letter-spacing:.14em;color:#ffd166;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .contract-title{
-  margin-top:2px;font:700 11.5px/1.2 Georgia, serif;color:#ffe9b0;
+  margin-top:1px;font:700 11.5px/1.05 Georgia, serif;color:#ffe9b0;
   white-space:normal;overflow-wrap:break-word;
 }
 .contract-desc{
-  margin-top:2px;font:600 9px/1.25 var(--sans);color:#d8c39a;
+  margin-top:1px;font:600 9px/1.15 var(--sans);color:#d8c39a;
   white-space:normal;overflow-wrap:break-word;
 }
-.contract-meta{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.contract-meta{display:flex;flex-wrap:wrap;gap:2px;margin-top:1px}
 .contract-chip{
-  padding:1px 4px;border:1px solid #6b5b43;border-radius:2px;
+  padding:0 4px;border:1px solid #6b5b43;border-radius:2px;
   background:#241b10;font:700 7px/1.2 var(--mono);letter-spacing:.04em;
   color:#d8c39a;white-space:nowrap;
 }
@@ -3643,7 +3643,7 @@ body.touch-ui .select .contract-card{min-height:46px}
 }
 .region-card:active{transform:scale(.985)}
 .region-preview-wrap{
-  position:relative;height:118px;flex:none;overflow:hidden;
+  position:relative;height:42px;flex:none;overflow:hidden;
   background:#241b10;border-bottom:2px solid #1b130b;
 }
 .region-preview{width:100%;height:100%;display:block;object-fit:cover}
@@ -3670,36 +3670,36 @@ body.touch-ui .select .contract-card{min-height:46px}
   font:700 7.5px/1 var(--mono);letter-spacing:.08em;
   border:1px solid #a67a20;box-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap;
 }
-.region-body{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-width:0}
+.region-body{padding:4px 8px 5px;display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-width:0}
 .region-kicker{
   font:700 7.5px/1 var(--mono);letter-spacing:.14em;color:#c9b48a;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .region-name{
-  font:700 14px/1.15 Georgia, serif;color:#ffe9b0;margin-top:2px;
+  font:700 14px/1.15 Georgia, serif;color:#ffe9b0;margin-top:1px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .region-desc{
-  font:600 10px/1.35 var(--sans);color:#d8c39a;
+  font:600 10px/1.25 var(--sans);color:#d8c39a;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
-.region-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+.region-tags{display:flex;flex-wrap:wrap;gap:2px;margin-top:1px}
 .region-tag{
   padding:2px 5px;border:1px solid #6b5b43;border-radius:2px;
   background:#241b10;font:700 7.5px/1.1 var(--mono);letter-spacing:.03em;
   color:#c9b48a;white-space:nowrap;
 }
 .region-facts{
-  margin-top:4px;border-top:1px solid #5b4c36;padding-top:4px;
-  display:flex;flex-direction:column;gap:2px;
+  margin-top:2px;border-top:1px solid #5b4c36;padding-top:2px;
+  display:flex;flex-direction:column;gap:1px;
 }
 .rf-row{
   display:flex;justify-content:space-between;align-items:baseline;gap:8px;
-  font:600 8.5px/1.3 var(--mono);color:#c9b48a;
+  font:600 7.5px/1.2 var(--mono);color:#c9b48a;
 }
 .rf-row span{white-space:nowrap}
 .rf-row strong{
-  font:700 9px/1.3 Georgia, serif;color:#f1e7cf;text-align:right;
+  font:700 8px/1.2 Georgia, serif;color:#f1e7cf;text-align:right;
   min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .rf-row strong.accent{color:#ffe066}
@@ -3985,14 +3985,14 @@ body.touch-ui .select .contract-card{min-height:46px}
   .select-contract{gap:3px}
   .contract-offer-head{display:none}
   .contract-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-  .contract-card{padding:4px 6px;gap:5px;border-left-width:3px}
+  .contract-card{padding:3px 6px;gap:5px;border-left-width:3px}
   .contract-ico{width:24px;height:24px;padding:4px}
   .contract-desc{display:none}
   .contract-kicker{font-size:6px}
   .contract-title{
     font-size:9.5px;margin-top:1px;white-space:normal;line-height:1.12;
   }
-  .contract-meta{gap:2px;margin-top:2px;flex-wrap:nowrap;overflow:hidden}
+  .contract-meta{gap:2px;margin-top:1px;flex-wrap:nowrap;overflow:hidden}
   .contract-chip{font-size:6px;padding:1px 3px}
   .contract-chip:nth-child(1),.contract-chip:nth-child(3){display:none}
   .contract-reward{font-size:10px}
@@ -4000,10 +4000,10 @@ body.touch-ui .select .contract-card{min-height:46px}
   .contract-status{font-size:6px}
   .contract-go{display:none}
   .contract-card.selected{box-shadow:0 0 0 1.5px rgba(255,209,102,.4),inset 0 1px 0 rgba(255,235,190,.3),0 1px 0 #1b130b}
-  .select-section-head{padding:6px 8px}
+  .select-section-head{padding:2px 8px}
   .select-section-head h3{font-size:9px}
   .select-section-head span{font-size:8px}
-  .select-regions{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;padding:6px}
+  .select-regions{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;padding:2px 6px}
   .region-preview-wrap{height:82px}
   .region-body{padding:6px 7px;gap:3px}
   .region-kicker{font-size:6.5px}
@@ -7121,7 +7121,7 @@ body.touch-ui .shop-cats .filter-chip{
 @media (pointer:coarse) and (orientation:landscape) and (max-height:560px){
   /* Daily contract titles: wrap fully so long names never clip */
   .select .contract-title{
-    white-space:normal;overflow-wrap:break-word;line-height:1.15;
+    white-space:normal;overflow-wrap:break-word;line-height:1.08;
   }
   .select .icon-btn{width:38px;height:38px}
   .select .icon-btn svg{width:18px;height:18px}
@@ -7130,19 +7130,20 @@ body.touch-ui .shop-cats .filter-chip{
   .select-regions{grid-auto-rows:max-content;align-content:start}
   .region-card{height:auto;min-height:0;overflow:visible}
   .region-card .region-preview-wrap{border-radius:2px 2px 0 0}
-  .region-preview-wrap{height:44px}
-  .region-body{padding:4px 6px 5px;gap:2px}
+  .region-preview-wrap{height:32px}
+  .region-body{padding:3px 6px 4px;gap:1px}
   .region-desc{display:none}
-  .region-tags{flex-wrap:nowrap;overflow:hidden;margin-top:1px}
+  .region-name{margin-top:0}
+  .region-tags{flex-wrap:nowrap;overflow:hidden;margin-top:0}
   .region-tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .region-facts{gap:1px;margin-top:2px;padding-top:2px}
+  .region-facts{gap:1px;margin-top:1px;padding-top:1px}
   .region-facts .rf-row{gap:5px}
   .region-facts .rf-row{align-items:baseline}
   .region-facts .rf-row strong{
     white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
-    line-height:1.2;
+    line-height:1.1;
   }
-  .rf-row strong{font-size:7.5px}
+  .rf-row strong{font-size:7px}
 
   /* Right sidebar: compact drop selector, then Modifiers + Brief in view;
      the long drop list scrolls below them. */
@@ -7191,10 +7192,10 @@ body.touch-ui .shop-cats .filter-chip{
   .select-side{display:flex;flex-direction:column}
   .select-side > *,.select-drop-wrap > *,.select-drop > *{flex:none}
   .select-drop-wrap,.select-drop{display:contents}
-  .select-drop-wrap > .select-section-head{order:1}
-  .select-drop-map-wrap{order:2;margin:8px 10px 0}
-  .select-drop-note{order:3;margin:6px 10px 0}
-  .select-mods-wrap{order:4;margin-top:8px}
+  .select-mods-wrap{order:1;margin-top:0}
+  .select-drop-wrap > .select-section-head{order:2}
+  .select-drop-map-wrap{order:3;margin:8px 10px 0}
+  .select-drop-note{order:4;margin:6px 10px 0}
   .select-mods-wrap > .select-section-head{border-top:2px solid #1b130b}
   .select-brief{order:5}
   .select-drop-list{
