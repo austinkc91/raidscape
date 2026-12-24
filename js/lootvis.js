@@ -424,6 +424,11 @@
       rInfo.visible = false;
       if (now - rInfo.lastSeen >= RAIDER_LINGER) delete spottedRaiders[k];
     }
+    // Aggregate simultaneous new raider sightings within this one update so a
+    // swarm of raiders produces a single counted HUD notice, never one toast
+    // per enemy. Marker inserts/visibility/lastSeen and the settings gate are
+    // untouched; only notice emission is batched.
+    let newRaiderSpots = 0;
     if (combat && combat.enemies && player) {
       for (let i = 0; i < combat.enemies.length; i++) {
         const e = combat.enemies[i];
@@ -450,10 +455,13 @@
             visible: true,
             worldKey: wkey,
           };
-          if (isNew && getFlag('mapRaiders')) {
-            showToast('AI Raider spotted nearby!', '#ff6b5a');
-          }
+          if (isNew && getFlag('mapRaiders')) newRaiderSpots++;
         }
+      }
+      if (newRaiderSpots === 1) {
+        showToast('AI Raider spotted nearby!', '#ff6b5a');
+      } else if (newRaiderSpots > 1) {
+        showToast(newRaiderSpots + ' AI Raiders spotted nearby!', '#ff6b5a');
       }
     }
 
