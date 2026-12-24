@@ -300,7 +300,18 @@
     else rolls = 1 + Math.floor(rng() * 2);
     rolls += con.extraRolls || 0;
     if (vault) rolls += 1;
+    // Veilbound relic alcove: one existing ordinary roll slot is REPLACED with
+    // a single fixed themed rune (fixed quantity 1 — no rollQuantity doubling,
+    // no stacked bonus roll). A naturally rolled rune of the same id merges
+    // with the guarantee instead of double-granting. Remaining ordinary rolls,
+    // key cost, search time and XP are untouched.
+    let relicRune = null;
+    if (con.relicRune && RS.ITEMS[con.relicRune] && rolls > 0) {
+      rolls -= 1;
+      relicRune = con.relicRune;
+    }
     const items = rollFromTable(tier, rolls, rng, con.bonus);
+    if (relicRune) mergeStack(items, relicRune, 1);
     // Starter cache guarantee: the first raid's cache always holds one rare
     // armour piece, one epic weapon and one magic weapon on top of its normal
     // roll, so a new raider can bank a meaningful upgrade from raid one.
@@ -1518,14 +1529,16 @@
       };
       // Veilbound: Ancient relic alcove. From Floor 2 down, the vault-gallery
       // locker of Frostpeak Mine and Haven Crypts is an ancient relic coffer:
-      // a named alcove whose single existing bonus roll slot is REPLACED (never
-      // stacked, no extra roll) with one guaranteed themed rune. Key cost,
-      // search time, chest count and XP stay exactly as the normal locker.
+      // a named alcove. The scoped `relicRune` marker makes rollContainer
+      // REPLACE one of this locker's existing ordinary rolls with a single
+      // fixed themed rune — never a stacked bonus and never an extra roll — so
+      // the roll budget, key cost, search time, chest count and XP stay
+      // exactly as the normal locker.
       if (e.type === 'locker' && e.x === 380 && e.y === 870 && floorIdx >= 2 &&
           (def.id === 'frostpeak_mine' || def.id === 'haven_crypts')) {
         const relicFrost = def.id === 'frostpeak_mine';
         c.name = relicFrost ? 'Frostforged Relic Coffer' : 'Moonlit Reliquary';
-        c.bonus = [{ id: relicFrost ? 'rune_frost' : 'rune_storm', chance: 1 }];
+        c.relicRune = relicFrost ? 'rune_frost' : 'rune_storm';
       }
       ensureGlint(c);
       list.push(c);
