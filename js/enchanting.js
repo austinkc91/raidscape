@@ -324,7 +324,7 @@
   }
 
   // =========================================================================
-  // 2. ARC RAIDERS-STYLE CRAFTING BLUEPRINTS (10 Masterwork Recipes)
+  // 2. ARC RAIDERS-STYLE CRAFTING BLUEPRINTS (11 Masterwork Recipes)
   // =========================================================================
   const BLUEPRINT_DEFS = [
     {
@@ -578,6 +578,31 @@
         blueprint: 'bp_rune_astral',
         req: { runecrafting: 35 },
         inputs: [{ id: 'ether', n: 4 }, { id: 'soul_gem', n: 1 }, { id: 'coolant', n: 1 }],
+      },
+    },
+    {
+      bpId: 'bp_horizon_lantern',
+      recipeId: 'horizon_lantern',
+      outId: 'horizon_lantern',
+      bpName: 'Blueprint: Horizon Lantern',
+      bpRarity: 'rare',
+      bpValue: 1000,
+      minTier: 3,
+      bossWeight: 2,
+      sourceHint: 'Tier 3–4 Hot Zones, Vaults & Champions',
+      item: {
+        id: 'horizon_lantern', name: 'Horizon Lantern', short: 'HORIZON LANTERN',
+        cat: 'armor', slot: 'neck', tier: 'dragon', rarity: 'rare',
+        value: 900, weight: 0.3, icon: 'amulet', unique: true,
+        reqs: {},
+        moveSpeedMul: 0.03, manaRegenBonus: 0.4,
+        desc: 'Wind-tuned lantern learned from an extracted raid blueprint. +3% movement speed and +0.4 mana regen — pure utility, no combat bonuses.',
+      },
+      recipe: {
+        id: 'horizon_lantern', cat: 'runecrafting', skill: 'runecrafting', out: 'horizon_lantern', count: 1, xp: 120,
+        blueprint: 'bp_horizon_lantern',
+        req: { runecrafting: 20 },
+        inputs: [{ id: 'rare_core', n: 1 }, { id: 'soul_gem', n: 2 }, { id: 'ether', n: 4 }, { id: 'willow_logs', n: 2 }],
       },
     },
   ];
