@@ -532,7 +532,12 @@
         if (d.refreshT >= 5) { d.refreshT = 0; attract(d); }
         const c = d.chest;
         const looted = c && c.state === 'empty';
-        if (looted || d.landedT >= LANDED_LIFE) {
+        // A rival raider that fully loots a landed crate leaves it 'open'
+        // with an empty items array (player paths use 'opened'/'empty').
+        // Such an NPC-claimed crate must resolve at once instead of lingering
+        // as a live drop until expiry and blocking regional travel.
+        const npcClaimed = !!(c && c.state === 'open' && c.items && c.items.length === 0);
+        if (looted || npcClaimed || d.landedT >= LANDED_LIFE) {
           // Scavenge XP only for real overworld loot: the player must actually
           // be in the overworld near the crate, and it is awarded exactly once.
           if (looted && !indoor && !d.xpGiven && state.player && Math.hypot(state.player.x - d.x, state.player.y - d.y) < 400 && RS.Skills && RS.Skills.addXp) {
