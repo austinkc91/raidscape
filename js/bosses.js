@@ -51,6 +51,32 @@
         { kind: 'cataclysm', minPhase: 2, name: 'CANOPY CRUSH', wardName: 'SUNLIT CLEARING', windup: 2.75, range: 500, safeCount: 2, safeR: 74, dmg: 54, color: '#4cd468', cd: 16.5 },
       ],
     },
+    // Verdant Brambleheart — owner-approved unique signature for the Verdant
+    // Marches lair 'verdant-boss' (elder_treant archetype). Identical stats,
+    // phases, adds and enrage to the shared elder_treant kit; it only adds the
+    // signature phase-2 ground pattern. Selected solely through
+    // LAIR_SIGNATURE_KITS (see getBossKit) — the Emerald Vale / Mistfeather
+    // Isle elder_treant lairs and every dungeon boss keep the legacy kit.
+    verdant_brambleheart: {
+      enrageSec: 95,
+      color: '#7ee890',
+      addTypes: ['spider', 'wraith'],
+      addWaveCd: 30,
+      maxLiveAdds: 3,
+      phases: [
+        { hpRatio: 0.70, label: 'PHASE 2: ROOT AWAKENING', speedMul: 1.14, cdMul: 0.84, dmgMul: 1.12, adds: ['spider', 'spider'] },
+        { hpRatio: 0.35, label: 'PHASE 3: HEARTWOOD WRATH', speedMul: 1.26, cdMul: 0.74, dmgMul: 1.22, adds: ['wraith', 'spider'] },
+      ],
+      patterns: [
+        { kind: 'donut', name: 'BRIAR RING', windup: 1.35, innerR: 118, outerR: 315, safeInner: true, dmg: 32, color: '#6ee07e', cd: 7.0 },
+        { kind: 'lines', name: 'ROOT FISSURES', windup: 1.25, count: 4, p3Count: 6, length: 340, halfWidth: 26, dmg: 28, color: '#9be8a4', cd: 6.8 },
+        { kind: 'cataclysm', minPhase: 2, name: 'CANOPY CRUSH', wardName: 'SUNLIT CLEARING', windup: 2.75, range: 500, safeCount: 2, safeR: 74, dmg: 54, color: '#4cd468', cd: 16.5 },
+        // Signature: three staggered creeping-vine impact circles. minWindup 1.7
+        // keeps the warning above the 1.6s fairness floor even under the enrage
+        // 0.82x windup multiplier; damage lands only when each circle resolves.
+        { kind: 'clusters', minPhase: 2, name: 'CREEPING VINES', windup: 1.95, minWindup: 1.7, count: 3, spread: 190, radius: 72, dmg: 28, color: '#46c96b', cd: 9.0 },
+      ],
+    },
     wolf_matriarch: {
       enrageSec: 85,
       color: '#88c4ff',
@@ -142,8 +168,16 @@
     },
   };
 
+  // Region lair signature map (owner-approved pilot): authored lair id ->
+  // unique kit name. Only the Verdant Marches Brambleheart lair is signed;
+  // every other lair, dungeon boss and archetype falls through to the shared
+  // kit below, so legacy behavior is untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart' };
+
   function getBossKit(e) {
     if (!e) return null;
+    const lairSig = e.lair && LAIR_SIGNATURE_KITS[e.lair.id];
+    if (lairSig && BOSS_KITS[lairSig]) return BOSS_KITS[lairSig];
     const key = e.type || e.kind;
     if (BOSS_KITS[key]) return BOSS_KITS[key];
     if (e.kind && BOSS_KITS[e.kind]) return BOSS_KITS[e.kind];
