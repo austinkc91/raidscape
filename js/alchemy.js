@@ -663,6 +663,41 @@
     return { monsters: monsters, chests: chests, recipes: recipes };
   }
 
+  // ---------------------------------------------------- Regional Extra Rolls
+  // Item Wiki view of the native regional chest bonus rolls
+  // (Regions.list loot.bonus). Only regions whose actual progression gate is
+  // open right now are listed, strongest chance first. These rows describe an
+  // added extra roll on ordinary regional chest loot — never a per-kill total
+  // and never a guarantee — and are evaluated live from the current save so a
+  // new discovery or a profile reset never leaves a stale claim.
+  function fmtChancePct(chance) {
+    return String(Math.round(chance * 10000) / 100) + '%';
+  }
+
+  function getRegionalBonusSources(itemId) {
+    // Regional bonus rolls award the listed ID directly, without rolling affixes.
+    const list = (RS.Regions && RS.Regions.list) || [];
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const bonus = r && r.loot && r.loot.bonus;
+      if (!Array.isArray(bonus)) continue;
+      let chance = 0;
+      for (let j = 0; j < bonus.length; j++) {
+        const b = bonus[j];
+        if (b && b.id === itemId && b.chance > chance) chance = b.chance;
+      }
+      if (chance <= 0) continue;
+      if (RS.ContinentRuntime && typeof RS.ContinentRuntime.gate === 'function') {
+        const g = RS.ContinentRuntime.gate(r.id);
+        if (!g || g.ok !== true) continue;
+      }
+      out.push({ id: r.id, name: (r && r.name) || r.id, chance: chance });
+    }
+    out.sort(function (a, b) { return b.chance - a.chance; });
+    return out;
+  }
+
   // ----------------------------------------------------------- Kill Tracking
   function getKills(monsterId) {
     let kc = 0;
@@ -916,6 +951,24 @@
           '</div>' +
           '<div class="bst-drop-odds"><strong>' + escHtml(m.oddsText) + '</strong><span>' + escHtml(m.pctText) + '</span></div>' +
         '</button>';
+      }
+      h += '</div>';
+    }
+
+    // Regional extra-roll bonus sources (gate-legal only, strongest first)
+    const regional = getRegionalBonusSources(itemId);
+    if (regional.length) {
+      h += '<div class="bst-sec-head"><span>REGIONAL BONUS · EXTRA ROLL</span><span>EXTRA CHEST CHANCE</span></div>';
+      h += '<div class="bst-drops">';
+      for (let i = 0; i < regional.length; i++) {
+        const rg = regional[i];
+        h += '<div class="bst-drop-row bst-regional-row" data-regional-source="' + escHtml(rg.id) + '">' +
+          '<div class="bst-drop-info">' +
+            '<div class="bst-drop-name">' + escHtml(rg.name) + ' <span class="bst-mtag">REGION</span></div>' +
+            '<div class="bst-drop-sub">Extra bonus roll on regional chests — added chance on top of normal loot, not a guarantee</div>' +
+          '</div>' +
+          '<div class="bst-drop-odds"><strong>' + escHtml(fmtChancePct(rg.chance)) + '</strong><span>EXTRA ROLL</span></div>' +
+        '</div>';
       }
       h += '</div>';
     }
@@ -1231,6 +1284,7 @@
     getMonsterBiomes: getMonsterBiomes,
     getMonsterDrops: getMonsterDrops,
     getItemSources: getItemSources,
+    getRegionalBonusSources: getRegionalBonusSources,
     renderHomePanel: renderHomePanel,
     openBestiaryModal: openBestiaryModal,
     closeBestiaryModal: closeBestiaryModal,
