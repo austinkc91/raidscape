@@ -995,6 +995,12 @@
       const zt = zone && dz && dz.tierOf ? dz.tierOf(zone) : null;
       const zoneTierBonus = zt ? (zt.containerTierBonus || 0) : 0;
       const zoneExtraRolls = zt ? (zt.extraRolls || 0) : 0;
+      // Curated strategic loot pockets (WorldRiskLayout.populateLootPockets) pass an
+      // explicit authored extra.extraRolls; honor it IN ADDITION to the real risk-zone
+      // rolls so authored pocket bonuses are retained. Ordinary containers never pass
+      // this field, so zone/region tier rolls stay exactly as before.
+      const authoredExtraRolls = (typeof extra.extraRolls === 'number' && isFinite(extra.extraRolls) && extra.extraRolls > 0)
+        ? Math.floor(extra.extraRolls) : 0;
       const isKeyCache = type === 'keycache';
       const isJournal = !!d.journal;
       const locked = !!extra.locked && !isKeyCache && !isJournal;
@@ -1008,7 +1014,7 @@
         bonus: bonus, regionId: regionId,
         zoneId: zone ? zone.id : null,
         zoneName: zone ? zone.name : null,
-        extraRolls: zoneExtraRolls,
+        extraRolls: zoneExtraRolls + authoredExtraRolls,
         state: 'closed',       // closed | opened | empty
         items: isKeyCache ? [{ id: 'key', count: 1 }] : (isJournal ? [] : null),
         locked: locked,
