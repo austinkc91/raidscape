@@ -835,6 +835,11 @@
     this.ridges = RS.RIDGES || [];
     this.landmarkFx = [];
     if (this.continentProfile) {
+      // Scenic routes are appended last in the profile. Seeded placement
+      // reads both profile paths and travel approaches, so defer them together.
+      const profile = this.continentProfile;
+      const count = profile.localScenicRoutes?.length;
+      if (count) this.continentProfile = {...profile, paths: profile.paths.slice(0, -count)};
       const p = this.continentProfile;
       this.paths = RS.ContinentTravelGraph ? RS.ContinentTravelGraph.approaches(p.id,p.paths) : p.paths;
       this.landmarks = p.landmarks;
@@ -871,8 +876,9 @@
     this.cliffProps = [];
     this.mountainProps = [];
     this._buildMap(seed);
+    let finishScenicRoutes;
     if (this.continentProfile) {
-      RS.ContinentRuntime.buildProps(this,seed);
+      finishScenicRoutes = RS.ContinentRuntime.buildProps(this,seed);
     } else {
       this._buildMoss(seed);
       this._buildMud(seed);
@@ -883,6 +889,7 @@
     if (RS.Loot && RS.Loot.buildMapNodes) RS.Loot.buildMapNodes(this, seed);
     if (!this.continentProfile && RS.WorldPois && RS.WorldPois.spawnContainers) RS.WorldPois.spawnContainers(this, seed);
     if (this.continentProfile && RS.ContinentRuntime?.dressScenery) RS.ContinentRuntime.dressScenery(this);
+    if (finishScenicRoutes) finishScenicRoutes();
     this._ensureSpawnWalkable();
     this._buildShadowIndex();
     this._buildMinimap();

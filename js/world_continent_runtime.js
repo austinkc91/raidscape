@@ -41,12 +41,23 @@
     // Ignore invalid radii entirely so default scatter keeps its RNG sequence.
     const radius=visual.townClearance;
     const townClear=Number.isFinite(radius)&&radius>0&&radius<=2000 ? radius : 0;
+    const trails=p.localScenicRoutes?.map(route=>route.points);
+    const blockedTrees=new Set(), blockedColliders=new Set();
     for(let gy=280;gy<world.h-250;gy+=360) for(let gx=280;gx<world.w-250;gx+=360) {
       const x=gx+(rng()-.5)*235,y=gy+(rng()-.5)*235;
       if (rng()>(visual.treeDensity??.74) || !free(x,y,45) || nearPlace(x,y,410) || localDistanceToPath(world.paths,x,y)<195 || p.camps.some(c=>Math.hypot(c.x-x,c.y-y)<c.radius+50) || (townClear>0&&Math.hypot(x-p.town.x,y-p.town.y)<townClear)) continue;
       const def=treeKinds[Math.floor(rng()*treeKinds.length)];
       const scale=def.minS+(def.maxS-def.minS)*rng();
       world._addTree(def.key,x,y,scale,def.r,rng()<.5,def.tint?{tint:{color:def.tint,alpha:def.tintAlpha}}:undefined);
+      // Keep even obstructing trees in place until loot and Echo placement
+      // finish. Test the actual trunk collider against the 22px walk probe.
+      if(trails?.length){
+        const trunk=world.colliders[world.colliders.length-1];
+        if(localDistanceToPath(trails,trunk.x,trunk.y)<trunk.r+22){
+          blockedTrees.add(world.props[world.props.length-1]);
+          blockedColliders.add(trunk);
+        }
+      }
     }
     // Authored entrance and approach landmarks are actual meshes from the
     // existing asset library. New regional bespoke GLBs can replace these
@@ -79,6 +90,19 @@
       if(!custom?.handledDungeons.has(q.id))world._buildCaveEntrance(q);
     }
     world.sortedProps=world.props.slice().sort((a,b)=>a.sortY-b.sortY);
+    if(trails?.length)return function finishScenicRoutes(){
+      world.continentProfile=world.region.continentProfile;
+      world.paths=world.paths.slice();
+      world.paths.splice(p.paths.length,0,...trails.map(line=>line.map(q=>q.slice())));
+      if(!blockedTrees.size)return;
+      world.props=world.props.filter(prop=>!blockedTrees.has(prop));
+      world.sortedProps=world.sortedProps.filter(prop=>!blockedTrees.has(prop));
+      // Reuse native insertion to keep grid membership and indices consistent.
+      const original=world.colliders;
+      world.colliders=[];
+      world._grid=new Array(world._grid.length);
+      for(const c of original)if(!blockedColliders.has(c))world._addCollider(c);
+    };
   }
   // Dressing happens after native containers/nodes are generated so the
   // same raid seed never moves or rerolls any existing loot due to art.
