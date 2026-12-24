@@ -2157,6 +2157,31 @@
   }
 
   // ------------------------------------------------------------- list panel
+  // Read-only active world event status row for the live raid atlas. Only the
+  // real current-raid exterior world event; never select/drop preview, dungeon,
+  // camp (no active raid), missing event or stopped raid. Map labels/canvas and
+  // collision-aware suppression are untouched — this row is the always-visible
+  // title + distance cue when the on-map label is suppressed.
+  function activeEventStatusHtml(world) {
+    if (!world || world.isDungeon || !currentRaid) return '';
+    if (!RS.WorldLife || typeof RS.WorldLife.getActiveEvent !== 'function') return '';
+    const ev = RS.WorldLife.getActiveEvent();
+    if (!ev || !ev.title) return '';
+    let cue = '#ff5d6c';
+    if (typeof ev.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(ev.color)) cue = ev.color;
+    let dist = '';
+    if (currentPlayer && typeof ev.x === 'number' && typeof ev.y === 'number' &&
+        typeof currentPlayer.x === 'number' && typeof currentPlayer.y === 'number') {
+      const d = Math.round(Math.hypot(ev.x - currentPlayer.x, ev.y - currentPlayer.y) / 24);
+      if (isFinite(d)) dist = '<span style="margin-left:auto;flex:0 0 auto;color:#ffd9de;font-weight:700;white-space:nowrap">' + d + ' m</span>';
+    }
+    return '<div class="map-event-status" data-world-event-status="' + escHtml(String(ev.type || 'event')) + '" role="status" aria-label="Active world event" ' +
+      'style="display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;border:1px solid ' + cue + '88;border-left:4px solid ' + cue + ';border-radius:10px;' +
+      'background:linear-gradient(90deg,' + cue + '2e,' + cue + '14);color:#fff3f4;font-size:13px;font-weight:700;letter-spacing:.02em">' +
+      '<span aria-hidden="true" style="flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:' + cue + ';box-shadow:0 0 7px ' + cue + '"></span>' +
+      '<span style="flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25">' + escHtml(String(ev.title)) + '</span>' + dist + '</div>';
+  }
+
   function refreshPanel() {
     if (!currentWorld || !countEl) return;
     const world = currentWorld;
@@ -2252,7 +2277,7 @@
     if (footEl) footEl.innerHTML = mapFootHtml();
 
     if (!listEl) return;
-    let html = (RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '';
+    let html = activeEventStatusHtml(world) + ((RS.SpawnUnlocks && RS.SpawnUnlocks.renderBiomeProgressHtml) ? RS.SpawnUnlocks.renderBiomeProgressHtml(world) : '');
     for (let c = 0; c < CAT_ORDER.length; c++) {
       const kind = CAT_ORDER[c];
       const cat = CATS[kind];
