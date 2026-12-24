@@ -77,6 +77,17 @@
     mine:  { id: 'ember',  name: 'Ember Vent',   color: '#ffb066', glow: '#ff8a3c', baseDamage: 16 },
     tower: { id: 'runes',  name: 'Arcane Sigil', color: '#e29eff', glow: '#d47aff', baseDamage: 19 },
   };
+  // Deep crypt gallery rhythm (Haven Crypts floors 2+ only): the gallery's
+  // flank wards alternate left/right into two readable, fair rhythms. Golden
+  // "Echo Ward" is the slow tell (long telegraph, long cooldown); violet
+  // "Pulse Ward" is a distinct faster-but-still-fair beat. The side↔rhythm
+  // mapping is deterministic from the floor index and spot id — never a
+  // persisted random reroll. Damage, radius, trigger ring, fire time, spots
+  // and trap count are untouched; the central doorway lane stays clear.
+  const CRYPT_GALLERY_RHYTHMS = {
+    echo:  { name: 'Echo Ward',  color: '#ffd166', glow: '#ffb648', telegraph: 1.3,  cooldown: 2.3 },
+    pulse: { name: 'Pulse Ward', color: '#a86bff', glow: '#8438ff', telegraph: 0.9,  cooldown: 1.65 },
+  };
   const DEEP_TRAP_SPOTS = [
     { id: 'hall_mid_w',    x: 720,  y: 1240, r: 56, room: 'hall' },
     { id: 'hall_mid_e',    x: 1660, y: 1240, r: 56, room: 'hall' },
@@ -434,13 +445,27 @@
     const dmgMul = (1 + (fl - 1) * 0.25) * (this.isRaid ? 1.2 : 1);
     const tele = Math.max(0.58, 0.85 - (fl - 1) * 0.08);
     const cd = Math.max(1.35, 1.9 - (fl - 1) * 0.18);
+    // Gallery rhythm override: crypt kind, deep floors only, gallery room
+    // spots only. West flank keeps Echo on even floors (Pulse on odd), east
+    // gets the other — a stable left/right alternation per floor and id.
+    const galleryRhythm = (this.kind === 'crypt' && fl >= 2)
+      ? function (s) {
+          if (s.room !== 'gallery') return null;
+          const west = s.x < 1200;
+          const echoWest = fl % 2 === 0;
+          return (west === echoWest) ? CRYPT_GALLERY_RHYTHMS.echo : CRYPT_GALLERY_RHYTHMS.pulse;
+        }
+      : null;
     const out = [];
     for (let i = 0; i < spots.length; i++) {
       const s = spots[i];
+      const rh = galleryRhythm ? galleryRhythm(s) : null;
       out.push({
-        id: s.id, kind: tk.id, name: tk.name, color: tk.color, glow: tk.glow,
+        id: s.id, kind: tk.id, name: (rh && rh.name) || tk.name,
+        color: (rh && rh.color) || tk.color, glow: (rh && rh.glow) || tk.glow,
         x: s.x, y: s.y, r: s.r, room: s.room,
-        triggerR: s.r + 112, telegraph: tele, fireT: 0.42, cooldown: cd,
+        triggerR: s.r + 112, fireT: 0.42,
+        telegraph: (rh && rh.telegraph) || tele, cooldown: (rh && rh.cooldown) || cd,
         baseDamage: Math.round(tk.baseDamage * dmgMul),
         state: 'idle', t: 0, lit: 0, fired: false,
         rot: ((s.x * 0.013 + s.y * 0.017) % 1) * TAU,
