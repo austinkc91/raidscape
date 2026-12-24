@@ -1175,11 +1175,36 @@
         '#endif'
       ].join('\n');
     } else {
-      atlasFn = 'varying float vRsTile;\nvarying float vRsTile2;\nvarying float vRsBlend;\n' + helpers;
+      // A repeat boundary jumps across the atlas cell. Use the continuous
+      // UV footprint for mip selection, scaled to the cell's 0.2-wide interior.
+      atlasFn = [
+        'varying float vRsTile;',
+        'varying float vRsTile2;',
+        'varying float vRsBlend;',
+        helpers,
+        'vec4 rsSampleGround( sampler2D tex, vec2 uv, float tile ) {',
+        '  float id = floor( tile + 0.5 );',
+        '  float scale = rsTileScale( id );',
+        '  vec2 coord = rsAtlasUv( uv * scale, id );',
+        '  vec2 dx = dFdx( uv ) * ( scale * 0.2 );',
+        '  vec2 dy = dFdy( uv ) * ( scale * 0.2 );',
+        '#if __VERSION__ >= 300 || defined( GL_EXT_shader_texture_lod )',
+        '  return texture2DGradEXT( tex, coord, dx, dy );',
+        '#else',
+        // WebGL 1 without explicit gradients: correct the implicit mip bias
+        // by the ratio of continuous to wrapped footprints on the square atlas.
+        '  vec2 wx = dFdx( coord ), wy = dFdy( coord );',
+        '  float desired = max( dot( dx, dx ), dot( dy, dy ) );',
+        '  float wrapped = max( dot( wx, wx ), dot( wy, wy ) );',
+        '  float bias = 0.5 * log2( max( desired, 1e-12 ) / max( wrapped, 1e-12 ) );',
+        '  return texture2D( tex, coord, bias );',
+        '#endif',
+        '}'
+      ].join('\n');
       mapChunk = [
         '#ifdef USE_MAP',
-        '  vec4 rsTexM1 = texture2D( map, rsTileUv( vUv, floor( vRsTile + 0.5 ) ) );',
-        '  vec4 rsTexM2 = texture2D( map, rsTileUv( vUv, floor( vRsTile2 + 0.5 ) ) );',
+        '  vec4 rsTexM1 = rsSampleGround( map, vUv, vRsTile );',
+        '  vec4 rsTexM2 = rsSampleGround( map, vUv, vRsTile2 );',
         '  float rsMixM = clamp( vRsBlend, 0.0, 1.0 );',
         '  vec4 sampledDiffuseColor = mix( rsTexM1, rsTexM2, rsMixM );',
         '  diffuseColor *= sampledDiffuseColor;',
@@ -1194,15 +1219,15 @@
       roughChunk = [
         'float roughnessFactor = roughness;',
         '#ifdef USE_ROUGHNESSMAP',
-        '  float rsR1 = texture2D( roughnessMap, rsTileUv( vUv, floor( vRsTile + 0.5 ) ) ).g;',
-        '  float rsR2 = texture2D( roughnessMap, rsTileUv( vUv, floor( vRsTile2 + 0.5 ) ) ).g;',
+        '  float rsR1 = rsSampleGround( roughnessMap, vUv, vRsTile ).g;',
+        '  float rsR2 = rsSampleGround( roughnessMap, vUv, vRsTile2 ).g;',
         '  roughnessFactor *= mix( rsR1, rsR2, clamp( vRsBlend, 0.0, 1.0 ) );',
         '#endif'
       ].join('\n');
       normalChunk = [
         '#ifdef USE_NORMALMAP',
-        '  vec3 rsMapN1 = texture2D( normalMap, rsTileUv( vUv, floor( vRsTile + 0.5 ) ) ).xyz * 2.0 - 1.0;',
-        '  vec3 rsMapN2 = texture2D( normalMap, rsTileUv( vUv, floor( vRsTile2 + 0.5 ) ) ).xyz * 2.0 - 1.0;',
+        '  vec3 rsMapN1 = rsSampleGround( normalMap, vUv, vRsTile ).xyz * 2.0 - 1.0;',
+        '  vec3 rsMapN2 = rsSampleGround( normalMap, vUv, vRsTile2 ).xyz * 2.0 - 1.0;',
         '  vec3 rsMapN = mix( rsMapN1, rsMapN2, clamp( vRsBlend, 0.0, 1.0 ) );',
         '  rsMapN.xy *= normalScale;',
         '  normal = perturbNormal2Arb( - vViewPosition, normal, rsMapN, faceDirection );',
@@ -1232,6 +1257,8 @@
       opacity: transparent ? 0.24 : 1,
       depthWrite: !transparent
     });
+    // Three aliases texture2DGradEXT to textureGrad on WebGL 2.
+    if (blend) mat.extensions = { derivatives: true, shaderTextureLOD: true };
     mat.onBeforeCompile = function (shader) {
       let vHead = '#include <common>\nattribute float aTile;\nvarying float vRsTile;';
       if (blend) {
