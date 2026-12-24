@@ -1,7 +1,7 @@
 // Permanent regression gate: actual progression catalog reference integrity.
 // The merged catalog (#427) must stay self-consistent: every recipe output /
 // input / blueprint / skill requirement, every quest prerequisite / step /
-// reward and every contract region / item / reward skill must resolve against
+// reward and every contract region / item / accepted-grade list / reward skill must resolve against
 // the real loaded registries (RS.ITEMS, RS.SKILLS, quest ids, RS.Regions,
 // RS.SpawnPoints). Genuine invalid references (bad reward skill, missing
 // recipe item, missing quest prerequisite) must turn this suite RED.
@@ -84,6 +84,19 @@ for (const c of contracts) {
   if (c.region && !R.Regions.has(c.region)) bad('contract ' + c.id, 'region does not exist: ' + c.region);
   if (c.item && !isItem(c.item)) bad('contract ' + c.id, 'goal item is not real: ' + c.item);
   if (!posInt(c.count)) bad('contract ' + c.id, 'goal count not a positive integer: ' + c.count);
+  // Harvest contracts may carry an explicit accepted-grade list that harvest
+  // tracking counts against; every entry must be a real item and the list
+  // must never be empty (an empty list would silently void the contract).
+  if (c.items !== undefined) {
+    if (!Array.isArray(c.items) || c.items.length === 0) {
+      bad('contract ' + c.id, 'accepted grade items missing/empty');
+    } else {
+      if (new Set(c.items).size !== c.items.length) bad('contract ' + c.id, 'duplicate accepted grade ids');
+      for (const g of c.items) {
+        if (typeof g !== 'string' || !isItem(g)) bad('contract ' + c.id, 'accepted grade item is not real: ' + g);
+      }
+    }
+  }
   for (const x of c.rewardXp || []) {
     if (!isSkill(x.skill)) bad('contract ' + c.id, 'reward skill is not real: ' + x.skill);
     if (!posInt(x.xp)) bad('contract ' + c.id, 'reward XP not a positive integer: ' + x.skill + '=' + x.xp);
