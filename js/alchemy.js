@@ -962,7 +962,7 @@
       if (f === 'locked' && stage > 0) continue;
       if (f === 'bosses' && !def.boss) continue;
       if (q) {
-        const hay = (def.name + ' ' + meta.category + ' ' + biomes.join(' ') + ' ' + meta.weaknesses.join(' ')).toLowerCase();
+        const hay = (def.name + ' ' + meta.category + ' ' + biomes.join(' ') + ' ' + (stage > 0 ? meta.weaknesses.join(' ') : '')).toLowerCase();
         if (hay.indexOf(q) === -1) continue;
       }
 
