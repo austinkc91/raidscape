@@ -567,3 +567,9 @@
     letter-spacing: .025em;
   }
 }
+
+/* Same content-sized stat cards on the 801–900px short-landscape band so the
+   exact, un-abbreviated bank amount stays inside its own card (P125). */
+@media (orientation: landscape) and (min-width: 801px) and (max-width: 900px) and (max-height: 560px) {
+  #base .base-stat { flex: 1 0 auto; gap: 4px; padding-inline: 5px; }
+}
