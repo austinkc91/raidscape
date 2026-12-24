@@ -1411,12 +1411,18 @@
                       for (let k = 0; k < order.length && funded < need; k++) {
                         const i = order[k];
                         funded += (RS.ITEMS[vItems[i].id].value || 0) * vItems[i].count;
-                        remove.push(i);
+                        remove.push(vItems[i]);
                       }
                       // Mutate only once fully funded; otherwise fail closed
-                      // and leave the native roll exactly as rolled.
+                      // and leave the native roll exactly as rolled. Debits
+                      // are applied by exact stack identity (the removal list
+                      // is in unit-price order, never index order), so no
+                      // guaranteed soul gem, teleport or gear stack can ever
+                      // be shifted out by an earlier splice.
                       if (need > 0 && funded >= need && remove.length >= 1) {
-                        for (let k = remove.length - 1; k >= 0; k--) vItems.splice(remove[k], 1);
+                        for (let i = vItems.length - 1; i >= 0; i--) {
+                          if (remove.indexOf(vItems[i]) >= 0) vItems.splice(i, 1);
+                        }
                         vItems.push({ id: 'ranarr_herb', count: 1 });
                       }
                     }
