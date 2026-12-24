@@ -690,10 +690,10 @@
         }
       }
     }
-    if (b.lifeOnHit > 0 && p.hp < p.hpMax) {
-      const heal = Math.min(p.hpMax - p.hp, Math.round(b.lifeOnHit));
+    if (b.lifeOnHit > 0 && typeof p.maxHp === 'number' && p.hp < p.maxHp) {
+      const heal = Math.min(p.maxHp - p.hp, Math.round(b.lifeOnHit));
       if (heal > 0) {
-        p.hp = Math.min(p.hpMax, p.hp + heal);
+        p.hp = Math.min(p.maxHp, p.hp + heal);
         if (RS.Render && RS.Render.spawnFloat) {
           RS.Render.spawnFloat('+' + heal, p.x, p.y - 30, '#72f59d', 11);
         }
