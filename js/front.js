@@ -13,6 +13,10 @@
   let confirmOpen = false;
   let atlasOpen=false, atlasController=null;
   const state = { regionId: 'isle', modifierId: 'standard', contractId: null, spawnId: 'haven' };
+  // Session-scoped guard: only the first open of the session auto-focuses the
+  // daily contract region. Later Back/reopen cycles must never yank an explicit
+  // (or previously focused) region choice. Re-armed by authoritative resets.
+  let sessionRegionFocused = false;
 
   function currentSpawn() {
     const profile=RS.ContinentRuntime && RS.ContinentRuntime.getProfile(state.regionId);
@@ -754,7 +758,8 @@
     // First open of the session: auto-selecting the daily contract may focus
     // its region. Later renders must never yank an explicit region choice.
     const autoContract = ensureContractSelection();
-    if (autoContract && autoContract.region && RS.Regions.has(autoContract.region)) state.regionId = autoContract.region;
+    if (!sessionRegionFocused && autoContract && autoContract.region && RS.Regions.has(autoContract.region)) state.regionId = autoContract.region;
+    sessionRegionFocused = true;
     if (RS.SpawnPoints && (!RS.SpawnPoints.has(state.spawnId) || (RS.SpawnPoints.isUnlocked && !RS.SpawnPoints.isUnlocked(state.spawnId)))) state.spawnId = RS.SpawnPoints.defaultId;
     renderAll();
     revealSelectedRegion();
@@ -824,6 +829,7 @@
       state.modifierId = 'standard';
       state.contractId = null;
       state.spawnId = RS.SpawnPoints ? RS.SpawnPoints.defaultId : 'haven';
+      sessionRegionFocused = false;
       if (selectOpen) renderAll();
       if (callbacks.goHome) callbacks.goHome();
     });
@@ -836,6 +842,7 @@
     state.modifierId = 'standard';
     state.contractId = null;
     state.spawnId = RS.SpawnPoints ? RS.SpawnPoints.defaultId : 'haven';
+    sessionRegionFocused = false;
     if (RS.Settings) RS.Settings.syncUi();
     if (selectOpen) renderAll();
     if (RS.UI && RS.UI.updateTitleCareer) RS.UI.updateTitleCareer();
