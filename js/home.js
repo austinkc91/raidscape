@@ -2256,7 +2256,7 @@
       const q = list[i];
       const st = Q.status(q.id);
       const sibSworn = forkSiblingSworn(q);
-      const rowLocked = !!(q.requiresQuest && Q.status(q.requiresQuest) !== 'complete') || !!sibSworn;
+      const rowLocked = Q.gateLocked(q) || !!sibSworn;
       const cls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
       const tag = rowLocked ? 'LOCKED' : (st === 'complete' ? 'DONE' : (st === 'ready' ? 'TURN IN' : (st === 'in_progress' ? 'ACTIVE' : 'NEW')));
       left += '<button class="quest-row ' + cls + (q.id === sel.id ? ' selected' : '') + '" type="button" data-hub-act="select-quest" data-quest="' + q.id + '">' +
@@ -2268,13 +2268,17 @@
 
     const st = Q.status(sel.id);
     const qRaw = Q.raw(sel.id);
-    // Veilbound chapters show their actual locked predecessor in the journal
-    // instead of an Accept button until that chapter is truly complete.
-    const selLocked = !!(sel.requiresQuest && Q.status(sel.requiresQuest) !== 'complete');
+    // Veilbound chapters show their actual locked predecessor(s) in the
+    // journal instead of an Accept button until the chapter is truly
+    // unlocked — single `requiresQuest` or an either-or `requiresQuestAny`
+    // branch (the Frost Vigil opens from either Lantern Oath keeper).
+    const selLocked = Q.gateLocked(sel);
     const selSibling = forkSiblingSworn(sel);
     const selTwin = forkTwin(sel);
-    const prereqDef = sel.requiresQuest ? Q.get(sel.requiresQuest) : null;
-    const prereqTitle = prereqDef ? prereqDef.title : (sel.requiresQuest || '');
+    const gateDefs = Q.gateQuests(sel);
+    const prereqTitle = gateDefs.length
+      ? gateDefs.map(function (d) { return d.title; }).join(' or ')
+      : (sel.requiresQuest || '');
     const dlgText = st === 'complete' ? sel.dialogue.complete : (st === 'not_started' ? sel.dialogue.intro : sel.dialogue.inProgress);
     const stCls = st === 'complete' ? 'q-complete' : (st === 'not_started' ? 'q-not-started' : 'q-in-progress');
     const stLabel = st === 'complete' ? 'COMPLETE' : (st === 'ready' ? 'READY TO TURN IN' : (st === 'in_progress' ? 'IN PROGRESS' : 'NOT STARTED'));
