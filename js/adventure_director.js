@@ -224,6 +224,11 @@
     return { ok: true, serviceId: svc.id, questId: questId, status: RS.Quests.status(questId) };
   }
 
+  // RaidInventory.count returns only the first stack. Barter checks the whole pack.
+  function packTotal(items, id) {
+    return items.reduce((total, stack) => stack.id === id ? total + stack.count : total, 0);
+  }
+
   // Debit exactly n carried coins from the raid pack stacks. Pure pack
   // mutation — the bank/save is never consulted. Returns false (untouched)
   // when the carried coins cannot cover n.
@@ -249,7 +254,7 @@
     if (!serviceInReach(args && args.player, svc)) return { ok: false, msg: 'Walk closer first.' };
     if (!RS.Shop || typeof RS.Shop.catalog !== 'function') return { ok: false, msg: 'The crates are sealed.' };
     const inv = args && args.lootSys && args.lootSys.inv;
-    if (!inv || !Array.isArray(inv.items) || typeof inv.count !== 'function') {
+    if (!inv || !Array.isArray(inv.items)) {
       return { ok: false, msg: 'Your pack is empty-handed.' };
     }
     const entry = (RS.Shop.catalog('supplies') || []).find(e => e && e.id === entryId);
@@ -257,7 +262,7 @@
       return { ok: false, msg: 'The Quartermaster does not barter that.' };
     }
     const qty = entry.qty || 1;
-    const carried = inv.count(inv.items, 'coins');
+    const carried = packTotal(inv.items, 'coins');
     if (carried < entry.price) {
       return { ok: false, msg: 'Carry ' + entry.price + ' coin for that \u2014 you have ' + carried + '.' };
     }
@@ -279,16 +284,17 @@
     // Credit verification uses the ACTUAL inventory delta, never the return
     // value alone: a delegated add that reports qty without crediting anything
     // (or under-credits) must roll the coins back too.
-    const before = inv.count(inv.items, entry.itemId);
+    const before = packTotal(inv.items, entry.itemId);
     let reported = 0;
     try { reported = inv.add(entry.itemId, qty, { noCollectionCredit: true }) || 0; } catch (e) { reported = 0; }
-    const added = inv.count(inv.items, entry.itemId) - before;
-    if (reported !== qty || added !== qty) {
+    const added = packTotal(inv.items, entry.itemId) - before;
+    const coinsLeft = packTotal(inv.items, 'coins');
+    if (reported !== qty || added !== qty || carried - coinsLeft !== entry.price) {
       inv.items = snapshot;
       return { ok: false, msg: 'The Quartermaster\u2019s count slipped \u2014 your coin is back.' };
     }
     return { ok: true, serviceId: svc.id, entryId: entry.id, itemId: entry.itemId, qty: qty,
-      coinsSpent: entry.price, coinsLeft: inv.count(inv.items, 'coins') };
+      coinsSpent: entry.price, coinsLeft };
   }
 
   // ---- Roadmap #14: explore → tension → combat → recovery pacing --------
