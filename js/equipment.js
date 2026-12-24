@@ -439,8 +439,18 @@
     const afterMap = {};
     for (const k in before.pieces) afterMap[k] = before.pieces[k];
     if (slot) afterMap[slot] = candidateDef || null;
+    // Ammo preview must reflect the candidate's real owned stack, not the
+    // currently worn ammoCount: quickEquip clamps the candidate stack by owned
+    // stash stock and maxStack. Unowned/no candidate previews zero; comparing
+    // unrelated gear keeps the existing ammoCount untouched.
+    let candidateAmmo = 0;
+    if (slot === 'ammo' && candidateDef) {
+      const owned = (RS.Save && typeof RS.Save.stashCount === 'function')
+        ? RS.Save.stashCount(candidateDef.id) : 0;
+      candidateAmmo = Math.max(0, Math.min(Math.floor(owned || 0), candidateDef.maxStack || 99));
+    }
     // Respect a zero-count ammo stack: no bonus if none are carried.
-    const afterOpts = { ammoCount: (slot === 'ammo' && ammoCount !== undefined) ? ammoCount : undefined };
+    const afterOpts = { ammoCount: (slot === 'ammo' || ammoCount !== undefined) ? (slot === 'ammo' ? candidateAmmo : ammoCount) : undefined };
     const after = aggregate(afterMap, afterOpts);
     const current = slot ? (before.pieces[slot] || null) : null;
     const rows = [];
