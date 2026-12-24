@@ -89,6 +89,19 @@
 .rs-ca-place-row{text-align:left;display:flex;gap:8px;align-items:center;background:#26383a!important;color:#e8dfcb!important;border:1px solid #4d6764!important;border-radius:5px!important;min-height:30px;padding:5px 8px!important;font-size:11px!important;cursor:pointer}
 .rs-ca-place-row[aria-pressed="true"]{border-color:#e2c489!important;color:#ffe0a2!important}
 .rs-ca-place-row strong{font-size:11px;flex:1}.rs-ca-place-row small{font-size:9px;text-transform:uppercase;color:#9fbbb0}
+.rs-ca-extent{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#e2c489;margin:0}
+/* Fit the native map to both grid dimensions, including space used by wrapped controls. */
+@media (orientation:landscape){
+ .rs-ca-modal .rs-ca-view:has(.rs-ca-mapcanvas){container-type:size}
+ .rs-ca-modal .rs-ca-map:has(.rs-ca-mapcanvas){width:min(100%,calc(150cqh + 1px))}
+}
+.rs-ca-mapcanvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+.rs-ca-mapcap{position:absolute;left:6px;bottom:24px;z-index:1;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#f0e2b6;background:#14262ad9;border:1px solid #8d7c50;border-radius:4px;padding:2px 6px;pointer-events:none}
+.rs-ca-mapmark{position:absolute;transform:translate(-50%,-50%);z-index:1;display:grid;place-content:center;width:18px;height:18px;border-radius:50%;font-size:9px;font-weight:800;line-height:1;pointer-events:none}
+.rs-ca-zone{background:#2c4a3ae6;border:1.5px solid #8fc79a;color:#d9f2dc}
+.rs-ca-spawn{background:#274058e6;border:1.5px solid #8fb7dd;color:#dceafa;width:20px;height:20px}
+.rs-ca-gate{width:auto;height:auto;min-width:18px;border-radius:9px;padding:1px 5px;background:#3a3226e6;border:1.5px solid #c9924e;color:#f0dcae}
+.rs-ca-gate[data-open="true"]{border-color:#7dae88;color:#c9ecd0;background:#24382be6}
 .rs-ca-mapimg{max-width:none!important;max-height:none!important}
 @media(max-height:500px) and (orientation:landscape){
  .rs-ca-modal .rs-ca-heading{min-height:34px}.rs-ca-modal .rs-ca-tool{min-height:32px;padding:4px 8px!important;font-size:11px!important}
@@ -256,18 +269,80 @@
         routeRow.dataset.state='blocked';
       }else{routeRow.textContent='';routeRow.dataset.state='';}
     }
+    // Actual installed runtime profile for the selected region, when one is
+    // registered. Overview art always stays the approved conceptual image;
+    // only Region detail may show a native runtime layout.
+    function detailProfile(){
+      const rt=RS.ContinentRuntime;
+      if(!rt||typeof rt.getProfile!=='function')return null;
+      return rt.getProfile(selected)||null;
+    }
+    function extentLabel(w,h){return Number(w).toLocaleString('en-US')+' \u00d7 '+Number(h).toLocaleString('en-US');}
+    function layoutNote(prof){
+      if(prof&&Array.isArray(prof.localBounds))return node('p','rs-ca-extent','Regional layout preview \u00b7 '+extentLabel(prof.localBounds[0],prof.localBounds[1]));
+      return node('p','rs-ca-extent','Conceptual regional map \u2014 native runtime layout not installed');
+    }
     function drawMap(){
-      [...map.querySelectorAll('.rs-ca-place-pin')].forEach(b=>b.remove());
+      for(const sel of ['.rs-ca-place-pin','.rs-ca-mapcanvas','.rs-ca-mapcap','.rs-ca-mapmark'])for(const b of map.querySelectorAll(sel))b.remove();
       for(const b of markers.values())b.hidden=detailMode;
       const r=D.getRegion(selected);
       detailToggle.textContent=detailMode?'All regions':'Region detail';detailToggle.setAttribute('aria-pressed',String(detailMode));
-      if(!detailMode){img.style.cssText='';return;}
-      const [rw,rh]=r.localBounds,[ox,oy]=r.origin;
-      img.style.width=(W/rw*100)+'%';img.style.height=(H/rh*100)+'%';img.style.left=(-ox/rw*100)+'%';img.style.top=(-oy/rh*100)+'%';img.style.right='auto';img.style.bottom='auto';
-      r.places.forEach((p,i)=>{
-        if(!Number.isFinite(p.localX??p.x)||!Number.isFinite(p.localY??p.y))return;
-        const marker=node('button','rs-ca-place-pin',String(i+1));marker.type='button';marker.style.left=((p.localX??p.x)/rw*100)+'%';marker.style.top=((p.localY??p.y)/rh*100)+'%';
-        marker.title=p.name+' · '+p.role;marker.setAttribute('aria-label',marker.title);marker.setAttribute('aria-pressed',String(chosenPlace===p.id));marker.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'pin');});map.append(marker);
+      if(!detailMode){img.hidden=false;img.style.cssText='';return;}
+      img.hidden=true;
+      const profile=detailProfile();
+      const rt=RS.ContinentRuntime;
+      if(!profile||!rt||typeof rt.minimap!=='function'){
+        // No installed runtime profile (e.g. Haven): keep the existing
+        // conceptual crop, inspect-only and truthfully labelled.
+        img.hidden=false;
+        const [rw,rh]=r.localBounds,[ox,oy]=r.origin;
+        img.style.width=(W/rw*100)+'%';img.style.height=(H/rh*100)+'%';img.style.left=(-ox/rw*100)+'%';img.style.top=(-oy/rh*100)+'%';img.style.right='auto';img.style.bottom='auto';
+        r.places.forEach((p,i)=>{
+          if(!Number.isFinite(p.localX??p.x)||!Number.isFinite(p.localY??p.y))return;
+          const marker=node('button','rs-ca-place-pin',String(i+1));marker.type='button';marker.style.left=((p.localX??p.x)/rw*100)+'%';marker.style.top=((p.localY??p.y)/rh*100)+'%';
+          marker.title=p.name+' \u00b7 '+p.role;marker.setAttribute('aria-label',marker.title);marker.setAttribute('aria-pressed',String(chosenPlace===p.id));marker.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'pin');});map.append(marker);
+        });
+        return;
+      }
+      // Read-only authored native schematic: the existing runtime minimap
+      // renderer fed with the profile's true physical extent, authored paths,
+      // empty props (representative layout, never live random terrain). The
+      // square sheet is cropped at its actual X0/Y0 world rectangle onto the
+      // 3:2 map box \u2014 exact aspect, no stretch letterbox.
+      const pw=profile.localBounds[0],ph=profile.localBounds[1];
+      const sheet=rt.minimap({w:pw,h:ph,paths:profile.paths,props:[],continentProfile:profile},720);
+      const view=node('canvas','rs-ca-mapcanvas');view.width=900;view.height=600;
+      view.setAttribute('aria-label',r.name+' \u2014 regional layout preview, '+extentLabel(pw,ph));
+      const vc=view.getContext('2d');
+      if(vc&&typeof vc.drawImage==='function')vc.drawImage(sheet.canvas,sheet.X0,sheet.Y0,pw*sheet.S,ph*sheet.S,0,0,900,600);
+      map.append(view);
+      map.append(node('div','rs-ca-mapcap','Regional layout preview \u00b7 '+extentLabel(pw,ph)));
+      const place=(x,y,cls,text,title,open)=>{
+        if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+        const m=node('span','rs-ca-mapmark '+cls,text);m.setAttribute('aria-hidden','true');m.title=title;
+        if(open!==undefined){
+          m.dataset.open=String(open);
+          // Keep the anchor at the authored gate. Let the badge extend into the map.
+          const shift=t=>t<.05?'0%':t>.95?'-100%':'-50%';
+          m.style.transform='translate('+shift(x/pw)+','+shift(y/ph)+')';
+        }
+        m.style.left=(x/pw*100)+'%';m.style.top=(y/ph*100)+'%';map.append(m);return m;
+      };
+      for(const z of profile.zones||[]){
+        place(z.x,z.y,'rs-ca-zone',z.code||'\u00b7',(z.code==='G'?'Return gate':'Extraction')+' \u00b7 '+z.name);
+      }
+      if(profile.spawn)place(profile.spawn.x,profile.spawn.y,'rs-ca-spawn','E','Entry \u00b7 '+(profile.spawn.name||'spawn point'));
+      const G=RS.ContinentTravelGraph;
+      const links=(G&&typeof G.travelLinks==='function')?G.travelLinks(selected):[];
+      for(const link of links){
+        let open=false;
+        try{const chk=G.travelCheck(selected,link.destination,link.routeId);open=!!(chk&&chk.ok);}catch(err){open=false;}
+        place(link.x,link.y,'rs-ca-gate',open?'\u2713':'\u2715',link.name+' \u00b7 '+(open?'open':'locked \u2014 entry requirement not met'),open);
+      }
+      profile.places.forEach((p,i)=>{
+        if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
+        const marker=node('button','rs-ca-place-pin',String(i+1));marker.type='button';marker.style.left=(p.x/pw*100)+'%';marker.style.top=(p.y/ph*100)+'%';
+        marker.title=p.name+' \u00b7 '+p.role;marker.setAttribute('aria-label',marker.title);marker.setAttribute('aria-pressed',String(chosenPlace===p.id));marker.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'pin');});map.append(marker);
       });
     }
     detailToggle.addEventListener('click',()=>{detailMode=!detailMode;chosenPlace=null;select(selected,true);});
@@ -300,12 +375,16 @@
       const entry=node('button','rs-ca-entry',options.readOnly?'Inspect only · return to local map':check.ready?'Choose '+r.name:check.state==='planned'?'Not yet playable':'Locked');
       entry.type='button';entry.disabled=!!options.readOnly||!check.ready;
       entry.addEventListener('click',()=>{if(!options.readOnly&&readiness(r,options).ready&&typeof options.onSelect==='function')options.onSelect(r.id)});
-      const count=node('p','rs-ca-foot',r.places.length+' mapped places'+(check.state==='planned'?' · not yet available':'')+'.');
+      const profRows=detailProfile();
+      const rowCount=profRows&&Array.isArray(profRows.places)?profRows.places.length:r.places.length;
+      const count=node('p','rs-ca-foot',rowCount+' mapped places'+(check.state==='planned'?' · not yet available':'')+'.');
       const echoNode=journalNode(r.id);
       if(detailMode){
+        const prof=detailProfile();
+        const rows=(prof&&Array.isArray(prof.places))?prof.places:r.places;
         const places=node('div','rs-ca-places');
-        r.places.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
-        panel.replaceChildren(title,badge,count,routeRow,places,entry,...(echoNode?[echoNode]:[]));
+        rows.forEach((p,i)=>{const b=node('button','rs-ca-place-row');b.type='button';b.setAttribute('aria-pressed',String(chosenPlace===p.id));b.append(node('span','',String(i+1)),node('strong','',p.name),node('small','',p.role));b.addEventListener('click',()=>{chosenPlace=p.id;select(selected,true,'row');});places.append(b);});
+        panel.replaceChildren(title,badge,layoutNote(prof),count,routeRow,places,entry,...(echoNode?[echoNode]:[]));
         if(chosenPlace){const active=places.querySelector('[aria-pressed="true"]');active?.scrollIntoView({block:'nearest'});}
       }else panel.replaceChildren(title,badge,description,info,...(echoNode?[echoNode]:[]),routeRow,entry,count);
       drawMap();
