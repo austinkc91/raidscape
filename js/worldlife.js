@@ -1655,7 +1655,55 @@
   }
 
   // Screen-space world markers for shrines, rare obelisks, cursed zone ring & meteor ring
+  // HUD occluder boxes for the lantern-compass edge label: the world overlay
+  // canvas draws above the 3D scene but BELOW the DOM HUD, so a bearing label
+  // pinned under the ability dock / timer panel / minimap would be invisible.
+  // Share one snapshot per draw. Arrival hints can appear between frames.
+  let hudBoxCache = null;
+  let W2D = 0, H2D = 0;
+  function hudOccluderBoxes() {
+    if (hudBoxCache) return hudBoxCache;
+    const boxes = [];
+    try {
+      if (typeof document !== 'undefined' && document.querySelectorAll) {
+        const els = document.querySelectorAll(
+          '#hint,#world-event-banner,#levelup-banner,#rare-whisper,#target-bar,#hud-world-badge,' +
+          '#hud-objectives,#hud-contract,#interact-prompt,#extract-prompt,#travel-prompt,#shrine-prompt,' +
+          '#hud button,#hud .orbs,#hud .hud-bag-row,#hud-timer-panel,#minimap-wrap,#touch-spells .tspell,#spell-slots .spell-btn,#btn-attack,#hud-pack');
+        for (let i = 0; i < els.length; i++) {
+          const r = els[i].getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) boxes.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+        }
+      }
+    } catch (e) { /* no DOM probing available: fall back to plain clamping */ }
+    hudBoxCache = boxes;
+    return boxes;
+  }
+
+  // Pick the first candidate slot (centered at px,py) whose text box stays in
+  // the viewport and clear of the cached DOM HUD occluders; falls back to the
+  // first clamped candidate when every slot is covered.
+  function labelSlot(px, py, halfW, alts, padX) {
+    const boxes = hudOccluderBoxes();
+    const bx = U.clamp(px, padX, W2D - padX);
+    const by = U.clamp(py, 16, H2D - 8);
+    for (let i = 0; i < alts.length; i++) {
+      const cx = U.clamp(alts[i][0], padX, W2D - padX);
+      const cy = U.clamp(alts[i][1], 16, H2D - 8);
+      let hit = false;
+      for (let bi = 0; bi < boxes.length; bi++) {
+        const b = boxes[bi];
+        if (cx + halfW > b.x && cx - halfW < b.x + b.w &&
+            cy + 5 > b.y && cy - 15 < b.y + b.h) { hit = true; break; }
+      }
+      if (!hit) return [cx, cy];
+    }
+    return [bx, by];
+  }
+
   function drawWorldMarkers(ctx, W, H, cam, time) {
+    W2D = W; H2D = H;
+    hudBoxCache = null;
     if (!state.active || (state.world && state.world.isDungeon)) return;
     const S3 = RS.Scene3D;
     const use3D = !!(S3 && S3.ready && S3.screenAt);
@@ -1732,34 +1780,141 @@
       ctx.fillText('✦ ' + rs.name, pt.x, pt.y - 26);
     }
 
-    // 3a. Veil lantern trail: sequential visible lights (current one blazes)
+    // 3a. Star-chart lantern compass: ONLY the current lantern is revealed in
+    // the world — future procession steps stay hidden until the trail reaches
+    // them. When the current step lies off-screen, a readable arrow with a
+    // bearing/step label pins the view edge so the hunt keeps direction
+    // without spoiling the route.
     const ev0 = state.activeEvent;
     if (ev0 && ev0.type === 'veil_lanterns' && ev0.points) {
       const lc = ev0.variant === 'tide' ? '95, 214, 232' : (ev0.variant === 'frost' ? '158, 232, 255' : (ev0.variant === 'sun' ? '255, 206, 131' : '142, 240, 168'));
       const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : (ev0.variant === 'frost' ? 'rgba(226, 248, 255, 0.9)' : (ev0.variant === 'sun' ? 'rgba(255, 240, 200, 0.9)' : 'rgba(200, 255, 214, 0.9)'));
-      for (let i = 0; i < ev0.points.length; i++) {
-        const lp = ev0.points[i];
-        const lit = i < ev0.stage || !!ev0.chest;
-        const isCurrent = i === ev0.stage && !ev0.chest;
+      const li = ev0.chest ? ev0.points.length - 1 : ev0.stage;
+      const lp = li >= 0 && li < ev0.points.length ? ev0.points[li] : null;
+      if (lp) {
+        const isChest = !!ev0.chest;
         const sp = proj(lp.x, lp.y, 30);
-        if (!sp || sp.x < -80 || sp.x > W + 80 || sp.y < -80 || sp.y > H + 80) continue;
-        const pulse = 0.6 + 0.4 * Math.sin(time * 3.4 + i * 1.7);
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, isCurrent ? 16 + pulse * 6 : 9, 0, TAU);
-        ctx.fillStyle = ev0.chest && i === ev0.points.length - 1 ? 'rgba(255, 217, 102, 0.9)'
-          : lit ? 'rgba(' + lc + ', 0.55)' : 'rgba(' + lc + ', ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
-        ctx.fill();
-        if (isCurrent) {
-          ctx.strokeStyle = lcHot;
-          ctx.lineWidth = 2.4;
+        const pulse = 0.6 + 0.4 * Math.sin(time * 3.4 + li * 1.7);
+        // Viewport-safe test for the CURRENT lantern step only (review rework):
+        // the inherited ±80 culling slack let fully off-screen projections pass
+        // as "on screen", so an invisible world label replaced the edge arrow.
+        // Require the whole marker disc — plus, for numbered steps, the measured
+        // label box — to sit inside the real viewport; anything partially or
+        // fully outside falls through to the edge-pinned arrow + bearing label.
+        const lStepLbl = '🏮 ' + (ev0.stage + 1);
+        const lMkR = isChest ? 9 : 16 + pulse * 6;
+        let onScreen = !!sp;
+        if (onScreen) {
+          const lInset = 4;
+          onScreen = sp.x - lMkR >= lInset && sp.x + lMkR <= W - lInset &&
+            sp.y - lMkR >= lInset && sp.y + lMkR <= H - lInset;
+          if (onScreen && !isChest) {
+            ctx.font = '700 12px Georgia, serif';
+            const lMetrics = ctx.measureText ? ctx.measureText(lStepLbl) : null;
+            const lW = (lMetrics && typeof lMetrics.width === 'number' ? lMetrics.width : 0) + 4; // + outline slack
+            const lTop = sp.y - 26 - 12; // 12px ascent above the baseline
+            const lBot = sp.y - 26 + 4;  // 12px descent below the baseline
+            onScreen = sp.x - lW / 2 >= lInset && sp.x + lW / 2 <= W - lInset &&
+              lTop >= lInset && lBot <= H - lInset;
+          }
+        }
+        if (onScreen) {
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, isChest ? 9 : 16 + pulse * 6, 0, TAU);
+          ctx.fillStyle = isChest ? 'rgba(255, 217, 102, 0.9)'
+            : 'rgba(' + lc + ', ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
+          ctx.fill();
+          if (!isChest) {
+            ctx.strokeStyle = lcHot;
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.font = '700 12px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#d8ffe4';
+            ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
+            ctx.lineWidth = 3;
+            const wLbl = '🏮 ' + (ev0.stage + 1);
+            const wMet = ctx.measureText ? ctx.measureText(wLbl) : null;
+            const wHalf = (wMet && typeof wMet.width === 'number' ? wMet.width : 24) / 2 + 4;
+            const wSlot = labelSlot(sp.x, sp.y - 26, wHalf, [
+              [sp.x, sp.y - 26], [sp.x, sp.y + 40], [sp.x, sp.y - 48], [sp.x, sp.y + 58],
+              [sp.x - lMkR - wHalf - 4, sp.y + 5], [sp.x + lMkR + wHalf + 4, sp.y + 5],
+            ], 40);
+            ctx.strokeText(wLbl, wSlot[0], wSlot[1]);
+            ctx.fillText(wLbl, wSlot[0], wSlot[1]);
+          }
+        } else {
+          // Off-screen current step: edge-pinned arrow + bearing/step label.
+          const px = state.player ? state.player.x : (cam ? cam.x : lp.x);
+          const py = state.player ? state.player.y : (cam ? cam.y : lp.y);
+          const ang = Math.atan2(lp.y - py, lp.x - px);
+          const dist = Math.round(Math.hypot(lp.x - px, lp.y - py));
+          const dirs = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+          const bearing = dirs[Math.round((((ang % TAU) + TAU) % TAU) / (TAU / 8)) % 8];
+          let dirX, dirY;
+          if (sp) {
+            const cdx = sp.x - W / 2, cdy = sp.y - H / 2;
+            const mlen = Math.hypot(cdx, cdy) || 1;
+            dirX = cdx / mlen; dirY = cdy / mlen;
+          } else { dirX = Math.cos(ang); dirY = Math.sin(ang); }
+          const mX = 56, mY = 52;
+          const scale = Math.max(Math.abs(dirX) / (W / 2 - mX), Math.abs(dirY) / (H / 2 - mY)) || 1;
+          const ix0 = U.clamp(W / 2 + dirX / scale, mX, W - mX);
+          const iy0 = U.clamp(H / 2 + dirY / scale, mY, H - mY);
+          // Keep the pinned arrow visible too: slide along the same edge band
+          // until no DOM HUD button/panel covers it (dock sits bottom-right).
+          let ix = ix0, iy = iy0;
+          {
+            const abox = hudOccluderBoxes();
+            const acands = [
+              [ix0, iy0],
+              [ix0, iy0 + (dirY >= 0 ? -26 : 30)],
+              [U.clamp(ix0 - 150, 20, W - 20), iy0],
+              [U.clamp(ix0 + 150, 20, W - 20), iy0],
+              [ix0, U.clamp(iy0 + (dirY >= 0 ? 40 : -40), 12, H - 10)],
+              [W / 2, iy0], [ix0, iy0],
+            ];
+            for (let ci = 0; ci < acands.length; ci++) {
+              const cx = U.clamp(acands[ci][0], 20, W - 20);
+              const cy = U.clamp(acands[ci][1], 12, H - 10);
+              let hit = false;
+              for (let bi = 0; bi < abox.length; bi++) {
+                const b = abox[bi];
+                if (cx + 8 > b.x && cx - 8 < b.x + b.w && cy + 8 > b.y && cy - 8 < b.y + b.h) { hit = true; break; }
+              }
+              if (!hit) { ix = cx; iy = cy; break; }
+            }
+          }
+          ctx.save();
+          ctx.translate(ix, iy);
+          ctx.rotate(Math.atan2(dirY, dirX));
+          ctx.beginPath();
+          ctx.moveTo(15, 0); ctx.lineTo(-7, -9); ctx.lineTo(-7, 9); ctx.closePath();
+          ctx.fillStyle = isChest ? 'rgba(255, 217, 102, 0.95)' : 'rgba(' + lc + ', 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
+          ctx.lineWidth = 2;
           ctx.stroke();
+          ctx.restore();
+          const lbl = '🏮 ' + (isChest ? 'Cache' : (ev0.stage + 1)) + ' · ' + bearing + ' ' + dist + 'm';
           ctx.font = '700 12px Georgia, serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#d8ffe4';
           ctx.strokeStyle = 'rgba(8, 20, 12, 0.85)';
           ctx.lineWidth = 3;
-          ctx.strokeText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
-          ctx.fillText('🏮 ' + (ev0.stage + 1), sp.x, sp.y - 26);
+          // Readable slot: prefer the pinned side, flip away from the anchor or
+          // slide to a free viewport band when the DOM HUD would cover it.
+          const lMet = ctx.measureText ? ctx.measureText(lbl) : null;
+          const halfW = (lMet && typeof lMet.width === 'number' ? lMet.width : 90) / 2 + 4;
+          const aSlot = labelSlot(ix, iy + (dirY >= 0 ? 24 : -16), halfW, [
+            [ix, iy + (dirY >= 0 ? 24 : -16)],
+            [ix, iy + (dirY >= 0 ? -22 : 30)],
+            [ix, H - 12], [ix, 24],
+            [W / 2, H - 12], [W / 2, 24],
+          ], 70);
+          const lx = aSlot[0], ly = aSlot[1];
+          ctx.strokeText(lbl, lx, ly);
+          ctx.fillText(lbl, lx, ly);
         }
       }
     }
@@ -1874,16 +2029,16 @@
         c.fill();
         c.stroke();
       } else {
-        if (ev.type === 'veil_lanterns' && ev.points) {
-          // Faint markers for every remaining lantern step on the map.
-          for (let i = ev.stage; i < ev.points.length; i++) {
-            const mx = x0 + ev.points[i].x * s;
-            const my = y0 + ev.points[i].y * s;
-            c.beginPath();
-            c.arc(mx, my, i === ev.stage ? (isFullMap ? 6 : 4) + pulse * 2 : 2.6, 0, TAU);
-            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : (ev.variant === 'frost' ? 'rgba(158, 232, 255, 0.5)' : (ev.variant === 'sun' ? 'rgba(255, 206, 131, 0.5)' : 'rgba(142, 240, 168, 0.5)')));
-            c.fill();
-          }
+        if (ev.type === 'veil_lanterns' && ev.points && !ev.chest && ev.stage < ev.points.length) {
+          // Star-chart lantern compass: the map reveals ONLY the current
+          // lantern step — past and future procession points stay hidden so
+          // the route keeps its suspense (the stage ring already pins here).
+          const mx = x0 + ev.points[ev.stage].x * s;
+          const my = y0 + ev.points[ev.stage].y * s;
+          c.beginPath();
+          c.arc(mx, my, (isFullMap ? 6 : 4) + pulse * 2, 0, TAU);
+          c.fillStyle = ev.color;
+          c.fill();
         }
         const er = (isFullMap ? 10 : 6.5) + pulse * 3;
         c.strokeStyle = ev.color;
