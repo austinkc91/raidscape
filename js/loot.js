@@ -2071,6 +2071,33 @@
       }
       if (!progressed) break;
     }
+
+    // Distinct native gathering activity choices (physical 48k worlds only:
+    // this pass sits behind every physicalBounds gate above, so legacy 24k
+    // regions and non-physical worlds never run it). The first tier-1 wood
+    // pair and the first tier-1 herb pair become named Quick (fast, loud)
+    // and Quiet (slow, silent) variants of the ordinary node — a real
+    // timing/noise trade for the player. Pure in-place relabel of
+    // already-placed nodes: zero RNG draws, identical coordinates/seed/
+    // tier/tool gates/stock/yield/XP/drop tables, and the quick+quiet
+    // harvestTime and noise aggregates stay at exactly 2x the ordinary
+    // values, so no free value is created. Every other node keeps the
+    // ordinary timing and noise it has always had.
+    const ACTIVITY_STYLES = [
+      { style: 'quick', label: 'Quick', timeMul: 0.75, noiseMul: 1.4 },
+      { style: 'quiet', label: 'Quiet', timeMul: 1.25, noiseMul: 0.6 },
+    ];
+    const activitySeen = { wood: 0, herb: 0 };
+    for (const n of world.nodes) {
+      const slot = (n && n.isNode && n.nodeTier === 1) ? activitySeen[n.type] : -1;
+      if (!(slot >= 0) || slot > 1) continue;
+      const v = ACTIVITY_STYLES[slot];
+      n.gatherStyle = v.style;
+      n.name = n.name + ' (' + v.label + ')';
+      n.harvestTime = n.harvestTime * v.timeMul;
+      n.noise = Math.round(n.noise * v.noiseMul);
+      activitySeen[n.type] = slot + 1;
+    }
   }
 
   function buildMapNodes(world, seed) {
