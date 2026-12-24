@@ -1040,10 +1040,7 @@
     const departure=raid.departureRegion||region;
     const original=departure&&regionSessions.get(departure.id);
     if(original && departure.id!==region.id){raid.objectives=original.objectives;raid.encounters=original.encounters;}
-    // #9 one-raid objective reward ledger: departure region first, then every
-    // visited region in crossing order. Each region session keeps its own
-    // objective/encounter arrays; a slot pays at most once (first completion
-    // wins), so reentry or a failed transition can never claim extra rewards.
+    // Keep all regional progress for the debrief, independent of reward order.
     const objectiveLedger=[];
     regionSessions.forEach(function(session){
       if(session&&Array.isArray(session.objectives)&&objectiveLedger.indexOf(session.objectives)<0)
@@ -1146,36 +1143,26 @@
           summary.contractClaimed = contract.id;
         }
       }
-      // 10f9: Pay out completed raid objectives (bonus coins, XP & crafting
-      // materials) across the whole raid ledger: every region's completed
-      // slots pay once, first completion wins.
+      // Winners were reserved at completion, before any return crossings.
       const matRewards = [];
-      const paidSlots = [];
-      for (let li = 0; li < objectiveLedger.length; li++) {
-        const objs = objectiveLedger[li] || [];
-        for (let oi = 0; oi < objs.length; oi++) {
-          const obj = objs[oi];
-          if (!obj || !obj.done) continue;
-          const slot = obj.kind || obj.id;
-          if (paidSlots.indexOf(slot) >= 0) continue;
-          paidSlots.push(slot);
-          const oc = obj.rewardCoins || 0;
-          bonusCoins += oc;
-          if (obj.rewardXp && RS.Skills && RS.Skills.addXp) {
-            RS.Skills.addXp(obj.rewardXp.skill, obj.rewardXp.xp, { xpMul: 1 });
-          }
-          let matLabel = '';
-          if (obj.rewardMat && obj.rewardMat.id && obj.rewardMat.count > 0) {
-            matRewards.push({ id: obj.rewardMat.id, count: obj.rewardMat.count });
-            const mdef = RS.ITEMS && RS.ITEMS[obj.rewardMat.id];
-            matLabel = ' + ' + obj.rewardMat.count + '× ' + (mdef ? mdef.name : obj.rewardMat.id);
-          }
-          bonusLines.push({
-            label: 'Objective · ' + obj.title,
-            value: '+' + RS.Items.fmtValue(oc) + matLabel,
-            tone: 'accent',
-          });
+      for (const obj of raid.objectiveRewards.values()) {
+        if (!obj) continue;
+        const oc = obj.rewardCoins || 0;
+        bonusCoins += oc;
+        if (obj.rewardXp && RS.Skills && RS.Skills.addXp) {
+          RS.Skills.addXp(obj.rewardXp.skill, obj.rewardXp.xp, { xpMul: 1 });
         }
+        let matLabel = '';
+        if (obj.rewardMat && obj.rewardMat.id && obj.rewardMat.count > 0) {
+          matRewards.push({ id: obj.rewardMat.id, count: obj.rewardMat.count });
+          const mdef = RS.ITEMS && RS.ITEMS[obj.rewardMat.id];
+          matLabel = ' + ' + obj.rewardMat.count + '× ' + (mdef ? mdef.name : obj.rewardMat.id);
+        }
+        bonusLines.push({
+          label: 'Objective · ' + obj.title,
+          value: '+' + RS.Items.fmtValue(oc) + matLabel,
+          tone: 'accent',
+        });
       }
       if (matRewards.length && RS.Save && RS.Save.addToStash) {
         RS.Save.addToStash(matRewards, true);
@@ -1188,6 +1175,7 @@
         RS.Enchanting.onRaidExtracted(summary);
       }
     }
+    raid.objectiveRewards.clear();
     summary.objectives = [];
     for (let li = 0; li < objectiveLedger.length; li++) {
       const objs = objectiveLedger[li] || [];

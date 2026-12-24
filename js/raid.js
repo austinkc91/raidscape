@@ -175,6 +175,7 @@
 
     // 10f9: Purposeful raid objectives, dynamic world encounters & session discoveries.
     this.objectives = [];
+    this.objectiveRewards = new Map();
     this.encounters = [];
     this.sessionDiscoveries = [];
     this.pinnedObjectiveId = null;
@@ -369,6 +370,7 @@
       const goal = Math.max(2, bestCamp.members.length);
       target.objectives.push({
         id: 'obj_camp',
+        rewardSlot: 'camp',
         kind: 'camp',
         title: 'Clear the camp at ' + areaLabel,
         short: 'Clear ' + areaLabel,
@@ -392,6 +394,7 @@
     if (pickShrine) {
       target.objectives.push({
         id: 'obj_shrine',
+        rewardSlot: 'encounter',
         kind: 'encounter',
         encounterId: shrEnc.id,
         title: 'Purify the ' + shrTheme.name,
@@ -406,6 +409,7 @@
     } else {
       target.objectives.push({
         id: 'obj_caravan',
+        rewardSlot: 'encounter',
         kind: 'encounter',
         encounterId: carEnc.id,
         title: 'Plunder the ' + cargo.short,
@@ -436,6 +440,7 @@
     if (undisc) {
       target.objectives.push({
         id: 'obj_discover',
+        rewardSlot: 'exploration',
         kind: 'discover',
         placeKey: undisc.key,
         title: 'Discover ' + undisc.name,
@@ -450,6 +455,7 @@
     } else {
       target.objectives.push({
         id: 'obj_bounty',
+        rewardSlot: 'exploration',
         kind: 'encounter',
         encounterId: bntEnc.id,
         title: 'Hunt ' + bntEnc.name,
@@ -485,12 +491,18 @@
     this.encounters = [];
     this.sessionDiscoveries = [];
     this.pinnedObjectiveId = null;
+    this.objectiveRewards.clear();
     if (!world || world.isDungeon) return;
     generateExpedition(this, world, combat, lootSys, seed, this.region ? this.region.id : null);
+    // Only deployment opens slots. Regional variants compete for the same
+    // slots even when their tracking kinds differ (discovery vs bounty).
+    for (const obj of this.objectives) this.objectiveRewards.set(obj.rewardSlot, null);
   };
 
   Raid.prototype._completeObjective = function (obj, player) {
     if (!obj || obj.done) return;
+    const wonSlot = this.objectiveRewards.get(obj.rewardSlot) === null;
+    if (wonSlot) this.objectiveRewards.set(obj.rewardSlot, obj);
     obj.done = true;
     obj.progress = obj.goal;
     if (RS.Audio && RS.Audio.discover) RS.Audio.discover();
@@ -500,7 +512,8 @@
     }
     if (RS.UI && RS.UI.showHint) {
       const doneN = this.completedObjectivesCount();
-      RS.UI.showHint('Objective complete (' + doneN + '/' + this.objectives.length + ') — extract to claim bonus XP, coins & materials', 4.5);
+      RS.UI.showHint('Objective complete (' + doneN + '/' + this.objectives.length + ')' +
+        (wonSlot ? ' — extract to claim bonus XP, coins & materials' : ' — no additional raid bonus'), 4.5);
     }
     if (this.pinnedObjectiveId === obj.id) {
       this.pinnedObjectiveId = null;
