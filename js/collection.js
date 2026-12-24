@@ -898,7 +898,7 @@
     return null;
   }
 
-  // First genuine read of a regional journal starts its trail. One durable
+  // First eligible read of a regional journal starts its trail. One durable
   // commit under the same transaction contract as bank activation: the
   // started flag and the complete trail land together or not at all, and an
   // active trail, an already-started or already-looted chain is never

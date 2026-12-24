@@ -80,7 +80,7 @@
     { id: 'veil_archivist_page', title: 'Archivist\'s Last Page', source: 'Haven Crypts', xp: 0,
       text: 'If this page finds you, the Archivist\'s vigil is ended and the crypt ledger is closed. I leave it in the gallery alcove where no ward disturbs it. Two wards keep the vault\'s rhythm and you must read them, not fight them: the Echo Ward swells slow and deep — cross only after its full swell passes; the Pulse Ward snaps quick and bright — move the moment its glow fades, never before. Time your steps to the wards and the gallery will carry you through unharmed. Hear me also on the way out: the hidden exit in the sanctum below is sealed until the guardian that guards it falls — no ward timing opens that seal, only victory over the boss. — V., last Archivist of the Veil' },
     // 34adv journal-clue vault chain: the earned Verdant lore journal. Its
-    // first native read anchors a two-step trail at two exact physical places
+    // first eligible read anchors a two-step trail at two exact physical places
     // in Verdant Hollow; the trail's final dig unseals the hidden lantern
     // vault whose single casket must be carried out, never banked remotely.
     { id: 'verdant_lantern_vault_journal', title: 'The Lantern-Keeper\'s Ledger', source: 'Verdant Hollow', xp: 30,
@@ -1090,7 +1090,7 @@
       }
       // 34adv journal-clue vault chain: the Verdant Lantern Vault. A real
       // lore journal out in the grove and, genuinely far from it, a separately
-      // sealed vault coffer. The journal's first native read starts a
+      // sealed vault coffer. The journal's first eligible read starts a
       // two-step regional trail (Collection.startRegionalClue); only that
       // trail's final dig unseals the vault, and the single Reward Casket it
       // holds must be carried to extraction — the bank is never granted it.
@@ -4036,11 +4036,10 @@
     const xpAwarded = first ? (note.xp || 0) : 0;
     if (first && xpAwarded > 0 && RS.Skills) RS.Skills.addXp('scavenging', xpAwarded);
     if (first && RS.Collection && RS.Collection.onLootContainer) RS.Collection.onLootContainer();
-    // 34adv journal-clue vault chain: the Ledger's first genuine read anchors
-    // the regional two-step trail at two exact physical places. Refusals are
-    // silent by design (an active/legacy trail or an already-run chain keeps
-    // the profile intact) and the journal stays readable lore either way.
-    if (first && note.id === 'verdant_lantern_vault_journal' &&
+    // Lore rewards are once per profile. Retry the trail on reread if a
+    // previous read was blocked by another clue. startRegionalClue guards
+    // both active trails and the durable one-time start.
+    if (note.id === 'verdant_lantern_vault_journal' &&
         RS.Collection && RS.Collection.startRegionalClue) {
       let vaultCon = null;
       if (this.containers) {
@@ -4748,6 +4747,16 @@
   };
 
   // --- container looting
+  function finishContainerTake(loot, c) {
+    // Claim the vault only after a successful pack transfer. Losing the
+    // carried casket before extraction must not respawn it next raid.
+    if (c.verdantJournalVault && RS.Save && RS.Save.setRegionalVaultFlag) {
+      RS.Save.setRegionalVaultFlag(c.regionId || 'verdant', 'looted', true);
+    }
+    RS.Audio.pickup();
+    if (loot.onLoot) loot.onLoot('take');
+  }
+
   LootSystem.prototype.takeFromContainer = function (c, index) {
     if (!c || !c.items || index < 0 || index >= c.items.length) return 0;
     if (c.wildernessPileId) {
@@ -4775,8 +4784,7 @@
     stack.count -= added;
     if (stack.count <= 0) c.items.splice(index, 1);
     if (c.items.length === 0) c.state = 'empty';
-    RS.Audio.pickup();
-    if (this.onLoot) this.onLoot('take');
+    finishContainerTake(this, c);
     return added;
   };
 
@@ -4808,15 +4816,7 @@
       }
     }
     if (total > 0) {
-      // 34adv: the vault payload is carried, not banked. Mark it looted the
-      // moment it genuinely enters the pack: death before extraction loses it
-      // with the carrier, and no re-run, reopen or repeat take can mint a
-      // second casket from the same vault.
-      if (c.verdantJournalVault && RS.Save && RS.Save.setRegionalVaultFlag) {
-        RS.Save.setRegionalVaultFlag(c.regionId || 'verdant', 'looted', true);
-      }
-      RS.Audio.pickup();
-      if (this.onLoot) this.onLoot('take');
+      finishContainerTake(this, c);
     }
     if (c.items.length === 0) c.state = 'empty';
     return total;
