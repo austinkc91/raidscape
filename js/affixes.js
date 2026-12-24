@@ -1,7 +1,7 @@
 // Raidscape — OSRS-style accuracy rolls, per-style gear attack/defence
 // bonuses (stab/slash/crush/magic/ranged), and Diablo-style elite/champion
 // monster affixes (Fast, Fire-Enchanted, Frozen, Teleporter, Vampiric,
-// Shielded, Extra Health). Classic script on window.RS.
+// Shielded, Extra Health, Hushbound). Classic script on window.RS.
 (function () {
   const RS = window.RS = window.RS || {};
   const U = RS.U || {};
@@ -475,6 +475,16 @@
       scaleMul: 1.08,
       desc: 'Massive health pool and heavy knockback resistance.',
     },
+    {
+      id: 'hushbound',
+      title: 'Hushbound',
+      short: 'HUSH',
+      color: '#b48cff',
+      rarity: 'epic',
+      hpMul: 1.06,
+      dmgMul: 1.08,
+      desc: 'Scribes a hushbound rune: after a brief warning it siphons up to 6 mana from anyone caught inside. Step away, break sight or shelter at a campfire to dodge it.',
+    },
   ];
 
   const AFFIX_BY_ID = {};
@@ -537,6 +547,8 @@
     enemy._blinkCd = 3.0;
     enemy._frostPulseCd = 4.2;
     enemy._fastTrailCd = 0;
+    enemy._hushWarnCd = 0; // first Hushbound rune as soon as combat starts
+    enemy._hushT = -1; // -1 = idle, >0 = armed rune countdown
 
     let hpMul = 1;
     let dmgMul = 1;
@@ -602,7 +614,11 @@
       }
     }
 
-    if (enemy.state !== 'combat' || !p || !p.alive) return;
+    if (enemy.state !== 'combat' || !p || !p.alive) {
+      // Hushbound: breaking combat or losing the target cancels an armed rune.
+      if (enemy._hushT > 0) enemy._hushT = -1;
+      return;
+    }
 
     const dx = p.x - enemy.x;
     const dy = p.y - enemy.y;
@@ -672,6 +688,47 @@
         if (dist < 145) {
           p.chillT = Math.max(p.chillT || 0, 2.4);
           if (RS.Render) RS.Render.spawnFloat('CHILLED!', p.x, p.y - 36, '#6ee2ff', 12);
+        }
+      }
+    }
+
+    // 5. Hushbound: warn with a rune every >=8s during combat; 1.2s later a
+    //    player still within 130 (same world, in sight, not sheltered at a
+    //    campfire) loses at most 6 current mana. One pulse per warning, never
+    //    repeats, never negative, no HP/inventory side effects.
+    if (hasAffix(enemy, 'hushbound')) {
+      if (enemy._hushT > 0) {
+        enemy._hushT -= dt;
+        if (enemy._hushT <= 0) {
+          enemy._hushT = -1;
+          const sameWorld = !world || !enemy.world || enemy.world === world;
+          const sheltered = !!(world && world.campfireAt && world.campfireAt(p.x, p.y, 24));
+          const sight = (world && RS.CombatUtil && RS.CombatUtil.losClear)
+            ? RS.CombatUtil.losClear(world, enemy.x, enemy.y, p.x, p.y)
+            : true;
+          if (RS.Render && RS.Render.spawnShockwave) {
+            RS.Render.spawnShockwave(enemy.x, enemy.y, 130);
+          }
+          if (sameWorld && p.alive && dist <= 130 && !sheltered && sight) {
+            const drain = Math.min(6, Math.max(0, p.mana || 0));
+            if (drain > 0) {
+              p.mana = Math.max(0, (p.mana || 0) - drain);
+              if (RS.Render) {
+                RS.Render.spawnSparks(p.x, p.y - 10, 10, '#b48cff');
+                RS.Render.spawnFloat('-' + drain + ' MANA', p.x, p.y - 40, '#b48cff', 12);
+              }
+            }
+          }
+        }
+      } else {
+        enemy._hushWarnCd = (enemy._hushWarnCd || 0) - dt;
+        if (enemy._hushWarnCd <= 0) {
+          enemy._hushWarnCd = 8 + Math.random() * 2; // next warning >= 8s away
+          enemy._hushT = 1.2; // dodge window before the rune fires
+          if (RS.Render) {
+            RS.Render.spawnFloat('HUSHBOUND RUNE — MOVE AWAY', p.x, p.y - 44, '#b48cff', 12);
+          }
+          if (RS.UI && RS.UI.showHint) RS.UI.showHint('HUSHBOUND RUNE — MOVE AWAY', 3);
         }
       }
     }
