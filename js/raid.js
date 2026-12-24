@@ -29,11 +29,14 @@
   // land it stands in — Cinder in the ash/ember Foundry, Rime in the
   // frost/crypt depths, Briar in the verdant mire. Where the land holds no
   // matching element (open Isle, shore, ruin), the original curse stands.
+  // kinds is the wave-1 roster; finalKinds is the authored final-wave
+  // roster (one elite + two natives of the same theme). The Cursed Shrine
+  // keeps its original final trio unchanged.
   const SHRINE_THEMES = {
-    cinder: { name: 'Cinder Shrine', kinds: ['goblin', 'cultist', 'golem'] },
-    rime: { name: 'Rime Shrine', kinds: ['skeleton', 'wraith', 'cultist'] },
-    briar: { name: 'Briar Shrine', kinds: ['spider', 'zombie', 'cultist'] },
-    cursed: { name: 'Cursed Shrine', kinds: ['skeleton', 'cultist', 'wraith'] },
+    cinder: { name: 'Cinder Shrine', kinds: ['goblin', 'cultist', 'golem'], finalKinds: ['golem', 'cultist', 'goblin'] },
+    rime: { name: 'Rime Shrine', kinds: ['skeleton', 'wraith', 'cultist'], finalKinds: ['wraith', 'cultist', 'skeleton'] },
+    briar: { name: 'Briar Shrine', kinds: ['spider', 'zombie', 'cultist'], finalKinds: ['spider', 'cultist', 'zombie'] },
+    cursed: { name: 'Cursed Shrine', kinds: ['skeleton', 'cultist', 'wraith'], finalKinds: ['cultist', 'wraith', 'golem'] },
   };
 
   function shrineThemeFor(world, x, y) {
@@ -649,7 +652,8 @@
             if (enc.wave === 1) {
               enc.wave = 2;
               enc.waveEnemies = [];
-              const wave2Kinds = ['cultist', 'wraith', 'golem'];
+              const wave2Theme = shrineThemeFor(world, enc.x, enc.y);
+              const wave2Kinds = wave2Theme.finalKinds;
               for (let k = 0; k < 3; k++) {
                 const en = spawnEncounterEnemy(world, combat, wave2Kinds[k % wave2Kinds.length], enc.x, enc.y, rng, k === 0 ? 'elite' : null, { encounterId: enc.id, wave: 2 });
                 if (en) {
@@ -661,7 +665,7 @@
               if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
               if (RS.Render) {
                 RS.Render.spawnShockwave(enc.x, enc.y, 100);
-                RS.Render.spawnFloat(shrineThemeFor(world, enc.x, enc.y).name.toUpperCase() + ' — FINAL WAVE 2/2', enc.x, enc.y - 54, '#ff8a4c', 17);
+                RS.Render.spawnFloat(wave2Theme.name.toUpperCase() + ' — FINAL WAVE 2/2', enc.x, enc.y - 54, '#ff8a4c', 17);
               }
             } else {
               enc.wave = 3;
