@@ -2179,7 +2179,7 @@
       'style="display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;border:1px solid ' + cue + '88;border-left:4px solid ' + cue + ';border-radius:10px;' +
       'background:linear-gradient(90deg,' + cue + '2e,' + cue + '14);color:#fff3f4;font-size:13px;font-weight:700;letter-spacing:.02em">' +
       '<span aria-hidden="true" style="flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:' + cue + ';box-shadow:0 0 7px ' + cue + '"></span>' +
-      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(String(ev.title)) + '</span>' + dist + '</div>';
+      '<span style="flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25">' + escHtml(String(ev.title)) + '</span>' + dist + '</div>';
   }
 
   function refreshPanel() {
