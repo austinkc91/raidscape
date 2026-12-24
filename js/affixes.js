@@ -616,6 +616,11 @@
     const p = combat && combat.player;
     const world = combat && combat.world;
 
+    // Frost Bloodseal readiness: a natural lapse of the chill (slowT back to 0)
+    // re-arms the once-per-chill-window lifesteal suppression cue. An active
+    // chill must never re-arm on its own.
+    if ((enemy.slowT || 0) <= 0 && enemy._bloodsealShown) enemy._bloodsealShown = false;
+
     // 1. Shielded: regenerate barrier after 6s without taking a hit.
     if (enemy.shieldMax > 0) {
       if (enemy._shieldRegenCd > 0) {
@@ -802,13 +807,33 @@
     const p = combat && combat.player;
     if (!p) return;
 
-    // Vampiric: heal enemy for 45% of damage dealt.
+    // Vampiric: heal enemy for 45% of damage dealt. While the enemy is
+    // actually frost-chilled (frost-family slowT positive), an ordinary live
+    // elite/champion positive HP strike suppresses only its own lifesteal and
+    // shows one visible BLOODSEAL cue per continuous chill window; repeats in
+    // the same window are silent. Named bosses, superunique and world-boss
+    // lifesteal stay fully independent of the tactical debuff.
     if (hasAffix(enemy, 'vampiric') && enemy.alive && enemy.hp < enemy.maxHp) {
-      const heal = Math.max(2, Math.round(dealt * 0.45));
-      enemy.hp = Math.min(enemy.maxHp, enemy.hp + heal);
-      if (RS.Render) {
-        RS.Render.spawnSparks(enemy.x, enemy.y - 10, 6, '#f05685');
-        RS.Render.spawnFloat('+' + heal, enemy.x, enemy.y - enemy.r - 24, '#f05685', 12);
+      const frostChilled = (enemy.slowT || 0) > 0 &&
+        !enemy.isSuperunique && !enemy.isWorldBoss &&
+        !(enemy.def && enemy.def.boss);
+      if (frostChilled) {
+        if (!enemy._bloodsealShown) {
+          enemy._bloodsealShown = true;
+          if (RS.Render && RS.Render.spawnFloat) {
+            RS.Render.spawnFloat('BLOODSEAL — LIFESTEAL SEALED', enemy.x, enemy.y - enemy.r - 44, '#6bb8ff', 12);
+          }
+        }
+      } else {
+        // Landing a genuine unchilled hit proves any prior chill has lapsed;
+        // re-arm so a later fresh chill can cue once again.
+        enemy._bloodsealShown = false;
+        const heal = Math.max(2, Math.round(dealt * 0.45));
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + heal);
+        if (RS.Render) {
+          RS.Render.spawnSparks(enemy.x, enemy.y - 10, 6, '#f05685');
+          RS.Render.spawnFloat('+' + heal, enemy.x, enemy.y - enemy.r - 24, '#f05685', 12);
+        }
       }
     }
 
