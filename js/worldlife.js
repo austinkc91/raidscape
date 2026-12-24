@@ -637,11 +637,14 @@
 
     if (itemId === 'tele_haven') {
       const sp = (state.world && state.world.spawn) || RS.SPAWN || { x: 12000, y: 8000 };
+      // Historical "Haven" tab, but the real anchor is the current region's own
+      // start — never advertise a far-off Haven the player is not going to.
+      const regionName = (state.world && state.world.region && state.world.region.name) || null;
       startTeleport('tele_haven', {
-        label: 'Haven Safe Clearing',
+        label: regionName ? regionName + ' Safe Start' : 'Local Safe Start',
         tx: sp.x, ty: sp.y, dur: 1.6, color: '#78e6ff',
       });
-      return { ok: true, msg: 'Channeling Haven Teleport...' };
+      return { ok: true, msg: regionName ? 'Channeling ' + regionName + ' return...' : 'Channeling local return...' };
     }
 
     if (itemId === 'tele_gate') {
