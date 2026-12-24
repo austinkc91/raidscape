@@ -305,8 +305,9 @@
     return pts;
   }
 
-  // Tide Lanterns: three sequential, deterministic lantern steps strung along
-  // the dry coastal ground around Smuggler's Lantern (tide-landmark). The same
+  // Lantern expedition steps: three sequential, deterministic lantern steps
+  // strung around a region landmark (Smuggler's Lantern / tide-landmark for
+  // Tide, Aurora Monastery / frost-landmark for Frostlight). The same
   // raid seed always replays the same trail; every step is pairwise-separated
   // clear land — never water, rock or another lantern's post — and the whole
   // trail stays within the landmark's vicinity.
@@ -767,6 +768,12 @@
     // region or the wrong phase never puts it in the draw.
     const isTideDusk = !!(state.world && state.world.region && state.world.region.id === 'tide' && state.phase === 'dusk');
     if (isTideDusk) types.push('veil_lanterns');
+    // Frostlight: the same shared event type with a distinct Frost variant,
+    // but it may only kindle over Frostveil Crown at dusk under clear or
+    // falling snow — the wrong phase, region or weather never draws it.
+    const isFrostDusk = !!(state.world && state.world.region && state.world.region.id === 'frost' &&
+      state.phase === 'dusk' && (state.weather === 'snow' || state.weather === 'clear'));
+    if (isFrostDusk) types.push('veil_lanterns');
     const pick = types[Math.floor(state.rng() * types.length)] || 'meteor';
     state.lastEventType = pick;
     state.eventCount++;
@@ -854,6 +861,30 @@
     }
 
     if (pick === 'veil_lanterns') {
+      if (isFrostDusk) {
+        // Frostlight Lanterns (Frostveil Crown, dusk snow/clear): the alpine
+        // variant of the shared trail — three frostlight lanterns strung near
+        // Aurora Monastery, the same ordered progression and one genuine chest.
+        const lm = (state.world.landmarks || []).find(function (l) { return l && l.id === 'frost-landmark'; });
+        const pts = tideLanternPoints(state.world, lm || p, state.rng);
+        state.activeEvent = {
+          type: 'veil_lanterns',
+          variant: 'frost',
+          title: 'Frostlight Lantern Trail',
+          points: pts,
+          stage: 0,
+          x: pts[0].x,
+          y: pts[0].y,
+          radius: 90,
+          timer: 0,
+          duration: 120,
+          chest: null,
+          color: '#9ee8ff',
+        };
+        if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+        showBanner('FROSTLIGHT LANTERNS LIT!', 'Three frostlight lanterns kindle by Aurora Monastery — follow them before the dusk fades!', '#9ee8ff', 6.0);
+        return;
+      }
       if (isTideDusk) {
         // Tide Lanterns (Tidemarch, dusk): the coastal variant of the shared
         // trail — three tide lanterns strung near Smuggler's Lantern, the same
@@ -1265,7 +1296,17 @@
                 // whose contents must still be carried out by extraction.
                 if (state.lootSys && state.lootSys.spawnEventChest) {
                   ev.chest = state.lootSys.spawnEventChest(target.x, target.y,
-                    ev.variant === 'tide' ? 'Tide Lantern Cache' : 'Verdant Lantern Cache', 3);
+                    ev.variant === 'tide' ? 'Tide Lantern Cache'
+                      : (ev.variant === 'frost' ? 'Frostlight Lantern Cache' : 'Verdant Lantern Cache'), 3);
+                }
+                if (ev.variant === 'frost' && ev.chest && ev.chest.items && RS.ITEMS && RS.ITEMS.coolant) {
+                  // The frostlight reward always carries exactly one existing
+                  // coolant (Frost Crystal) stack — merged, never duplicated.
+                  let merged = false;
+                  for (let ci = 0; ci < ev.chest.items.length; ci++) {
+                    if (ev.chest.items[ci].id === 'coolant') { ev.chest.items[ci].count += 2; merged = true; }
+                  }
+                  if (!merged) ev.chest.items.push({ id: 'coolant', count: 2 });
                 }
                 if (RS.Render && ev.chest) {
                   RS.Render.spawnSparks(ev.chest.x, ev.chest.y - 16, 26, '#ffd966');
@@ -1275,7 +1316,9 @@
                 showBanner('THE TRAIL ENDS HERE',
                   ev.variant === 'tide'
                     ? 'A Tide Lantern Cache gleams on the dry shore — claim it and extract!'
-                    : 'A Verdant Lantern Cache gleams among the roots — claim it and extract!',
+                    : (ev.variant === 'frost'
+                      ? 'A Frostlight Lantern Cache gleams in the snow — claim it and extract!'
+                      : 'A Verdant Lantern Cache gleams among the roots — claim it and extract!'),
                   ev.color, 5.2);
               }
             }
@@ -1560,8 +1603,8 @@
     // 3a. Veil lantern trail: sequential visible lights (current one blazes)
     const ev0 = state.activeEvent;
     if (ev0 && ev0.type === 'veil_lanterns' && ev0.points) {
-      const lc = ev0.variant === 'tide' ? '95, 214, 232' : '142, 240, 168';
-      const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : 'rgba(200, 255, 214, 0.9)';
+      const lc = ev0.variant === 'tide' ? '95, 214, 232' : (ev0.variant === 'frost' ? '158, 232, 255' : '142, 240, 168');
+      const lcHot = ev0.variant === 'tide' ? 'rgba(214, 248, 255, 0.9)' : (ev0.variant === 'frost' ? 'rgba(226, 248, 255, 0.9)' : 'rgba(200, 255, 214, 0.9)');
       for (let i = 0; i < ev0.points.length; i++) {
         const lp = ev0.points[i];
         const lit = i < ev0.stage || !!ev0.chest;
@@ -1706,7 +1749,7 @@
             const my = y0 + ev.points[i].y * s;
             c.beginPath();
             c.arc(mx, my, i === ev.stage ? (isFullMap ? 6 : 4) + pulse * 2 : 2.6, 0, TAU);
-            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : 'rgba(142, 240, 168, 0.5)');
+            c.fillStyle = i === ev.stage ? ev.color : (ev.variant === 'tide' ? 'rgba(95, 214, 232, 0.5)' : (ev.variant === 'frost' ? 'rgba(158, 232, 255, 0.5)' : 'rgba(142, 240, 168, 0.5)'));
             c.fill();
           }
         }
