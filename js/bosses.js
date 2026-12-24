@@ -220,6 +220,43 @@
         { kind: 'cataclysm', minPhase: 2, name: 'VOID ANNIHILATION', wardName: 'SANCTUARY WARD', windup: 2.75, range: 560, safeCount: 2, safeR: 72, dmg: 64, color: '#a044ff', cd: 15.0 },
       ],
     },
+    // Moonfang Colossus — owner-approved unique signature for the Aurora
+    // Wilds lair 'aurora-boss' (Vault of the Northlight / dread_archon
+    // archetype). Identical stats, phases, adds and enrage to the shared
+    // dread_archon kit; it only appends the signature phase-2 Northlight
+    // Lance. The lance is a fixed cast-time directional cone: origin and
+    // heading are locked where the beam opened (the shared cone engine never
+    // re-aims or re-anchors it), so a genuine continuous sidestep out of the
+    // narrow wedge always dodges the resolve. Selected solely through
+    // LAIR_SIGNATURE_KITS (see getBossKit) — the Starfall/Dread/Aurora
+    // dungeon Archons and every other dread_archon boss keep the legacy kit.
+    moonfang_northlight_lance: {
+      enrageSec: 135,
+      color: '#c07aff',
+      addTypes: ['wraith', 'cultist', 'skeleton'],
+      addWaveCd: 26,
+      maxLiveAdds: 4,
+      phases: [
+        { hpRatio: 0.75, label: 'PHASE 2: VOID ASCENSION', speedMul: 1.12, cdMul: 0.86, dmgMul: 1.12, adds: ['wraith', 'cultist'] },
+        { hpRatio: 0.45, label: 'PHASE 3: ASTRAL RIFT', speedMul: 1.22, cdMul: 0.75, dmgMul: 1.24, adds: ['wraith', 'skeleton'] },
+        { hpRatio: 0.20, label: 'PHASE 4: FINAL JUDGMENT', speedMul: 1.34, cdMul: 0.66, dmgMul: 1.36, adds: ['cultist', 'wraith'] },
+      ],
+      patterns: [
+        { kind: 'lines', name: 'VOID RAYS', windup: 1.20, count: 6, p3Count: 8, length: 400, halfWidth: 25, dmg: 34, color: '#cc88ff', cd: 6.5 },
+        { kind: 'donut', name: 'ABYSSAL COLLAPSE', windup: 1.30, innerR: 125, outerR: 340, safeInner: true, dmg: 38, color: '#a864ff', cd: 7.2 },
+        { kind: 'donut', minPhase: 3, name: 'MIRROR COLLAPSE — STEP OUTSIDE', windup: 1.60, minWindup: 1.60, innerR: 130, outerR: 300, safeInner: false, dmg: 34, color: '#9adcff', cd: 8.5 },
+        { kind: 'clusters', name: 'SOUL METEORS', windup: 1.25, count: 5, p3Count: 6, radius: 76, spread: 250, dmg: 32, color: '#df9eff', cd: 7.0 },
+        { kind: 'cataclysm', minPhase: 2, name: 'VOID ANNIHILATION', wardName: 'SANCTUARY WARD', windup: 2.75, range: 560, safeCount: 2, safeR: 72, dmg: 64, color: '#a044ff', cd: 15.0 },
+        // Signature: narrow fixed-heading Northlight Lance. The long 2.1s
+        // windup (minWindup 1.7 keeps the warning above the fairness floor
+        // even under the enrage 0.82x multiplier) and the tight 0.42 halfArc
+        // make the beam a readable sidestep duel: step perpendicular out of
+        // the frozen wedge and the resolve misses entirely. The wedge opens
+        // at the cast-time origin/heading and never tracks, so moving during
+        // the windup cannot bait a re-aim; resolve lands once, then clears.
+        { kind: 'cone', minPhase: 2, name: 'NORTHLIGHT LANCE — SIDESTEP', windup: 2.1, minWindup: 1.7, range: 360, halfArc: 0.42, dmg: 34, color: '#d9a6ff', cd: 9.0, hint: 'NORTHLIGHT LANCE — SIDESTEP! The lance locks its heading — sidestep out of the frozen wedge!' },
+      ],
+    },
     obsidian_behemoth: {
       enrageSec: 140,
       color: '#ff6a38',
@@ -261,11 +298,11 @@
 
   // Region lair signature map (owner-approved): authored lair id ->
   // unique kit name. The Verdant Marches Brambleheart lair, the Stormfang
-  // Coast Stormwing Roc lair, the Tidemarch Isles Coral Leviathan lair and
-  // the Frostveil Rime Warden lair are signed; every other lair, dungeon boss
-  // and archetype falls through to the shared kit below, so legacy behavior
-  // is untouched.
-  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture' };
+  // Coast Stormwing Roc lair, the Tidemarch Isles Coral Leviathan lair, the
+  // Frostveil Rime Warden lair and the Aurora Wilds Moonfang Colossus lair
+  // are signed; every other lair, dungeon boss and archetype falls through
+  // to the shared kit below, so legacy behavior is untouched.
+  const LAIR_SIGNATURE_KITS = { 'verdant-boss': 'verdant_brambleheart', 'storm-boss': 'stormwing_stormeye', 'tide-boss': 'coral_leviathan_riptide', 'frost-boss': 'rime_warden_glacier_fracture', 'aurora-boss': 'moonfang_northlight_lance' };
 
   function getBossKit(e) {
     if (!e) return null;
