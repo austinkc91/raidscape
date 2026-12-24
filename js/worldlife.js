@@ -9,6 +9,18 @@
   };
   const TAU = Math.PI * 2;
 
+  // Additive read-only inventory query used by the raid-key gates (main.js /
+  // ui.js) and Veilbound expedition loot checks. RaidInventory lives in
+  // loot.js (owned elsewhere), so install only when missing — never replace.
+  if (RS.RaidInventory && RS.RaidInventory.prototype && !RS.RaidInventory.prototype.countOf) {
+    RS.RaidInventory.prototype.countOf = function (id) {
+      let n = 0;
+      const items = this.items || [];
+      for (let i = 0; i < items.length; i++) if (items[i].id === id) n += items[i].count;
+      return n;
+    };
+  }
+
   // ------------------------------------------------------- day/night config
   // Full 24h cycle in 260s; raids start at 0.34 (~08:10 bright OSRS morning),
   // reach dusk around 112s, moonlit night 132..212s, and dawn around 222s.
@@ -1338,6 +1350,49 @@
                     if (ev.chest.items[ci].id === 'coolant') { ev.chest.items[ci].count += 2; merged = true; }
                   }
                   if (!merged) ev.chest.items.push({ id: 'coolant', count: 2 });
+                }
+                if ((!ev.variant || ev.variant === 'verdant') && ev.chest &&
+                    ev.chest.items && RS.ITEMS && RS.ITEMS.ranarr_herb) {
+                  // The Verdant reward always carries exactly one Ranarr Weed
+                  // stack (count 1), replacing one ordinary roll within the
+                  // native roll quantity/value budget — never the guaranteed
+                  // soul gem or teleport, and gear only when nothing ordinary
+                  // remains. The ingredient is still carried out by extraction.
+                  const vItems = ev.chest.items;
+                  let ran = -1;
+                  for (let i = 0; i < vItems.length; i++) {
+                    if (vItems[i].id !== 'ranarr_herb') continue;
+                    if (ran >= 0) { vItems[ran].count += vItems[i].count; vItems.splice(i, 1); i--; }
+                    else ran = i;
+                  }
+                  if (ran >= 0) {
+                    vItems[ran].count = 1; // trim a native multi-stack to the single ingredient
+                  } else {
+                    let best = -1, bestVal = -1;
+                    for (let pass = 0; pass < 2 && best < 0; pass++) {
+                      for (let i = 0; i < vItems.length; i++) {
+                        const def = RS.ITEMS[vItems[i].id];
+                        if (!def) continue;
+                        if (vItems[i].id === 'soul_gem' || vItems[i].id === 'tele_gate' ||
+                            vItems[i].id === 'tele_shrine') continue;
+                        if (pass === 0 && (def.cat === 'weapon' || def.cat === 'armor')) continue;
+                        const v = (def.value || 0) * vItems[i].count;
+                        if (v > bestVal) { bestVal = v; best = i; }
+                      }
+                    }
+                    if (best >= 0) vItems[best] = { id: 'ranarr_herb', count: 1 };
+                    else vItems.push({ id: 'ranarr_herb', count: 1 });
+                  }
+                  // Truthful glint for the substituted pile (spawn glint is stale).
+                  let vRank = 0;
+                  for (let i = 0; i < vItems.length; i++) {
+                    const def = RS.ITEMS[vItems[i].id];
+                    if (!def) continue;
+                    const r = RS.RARITY_ORDER.indexOf(def.rarity);
+                    if (r > vRank) vRank = r;
+                  }
+                  ev.chest.glintRank = vRank;
+                  ev.chest.glintColor = (RS.RARITY[RS.RARITY_ORDER[vRank]] || RS.RARITY.common).color;
                 }
                 if (RS.Render && ev.chest) {
                   RS.Render.spawnSparks(ev.chest.x, ev.chest.y - 16, 26, '#ffd966');
