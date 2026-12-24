@@ -1226,6 +1226,62 @@
     return false;
   }
 
+  // ------------------------------------------------- pact cache clear placement
+  // The earned Crown Guardian cache must land on real, clear, reachable
+  // ground. The historical (+38,+24) offset is kept verbatim whenever it is
+  // genuinely legal: chest body fully clear of native solids AND a near,
+  // collision-clear, visible interaction approach from the actual player.
+  // Otherwise a bounded deterministic ring around the death spot (same side
+  // as the player first) supplies the spot. No RNG, no global scan, no actor
+  // relocation; if nothing is legal the caller defers the reward instead of
+  // embedding a blocked chest or burning the entitlement.
+  function pactCachePathClear(world, ax, ay, bx, by, r) {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 8));
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (world.isBlocked(ax + (bx - ax) * t, ay + (by - ay) * t, r)) return false;
+    }
+    return true;
+  }
+  function pactCacheApproachClear(world, x, y, player) {
+    const pr = (player && player.r) || 12;
+    for (let rad = 45; rad <= 90; rad += 9) {
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12;
+        const qx = x + Math.cos(a) * rad, qy = y + Math.sin(a) * rad;
+        if (world.isBlocked(qx, qy, pr)) continue;
+        if (!pactCachePathClear(world, player.x, player.y, qx, qy, pr)) continue;
+        if (world.segBlocked(qx, qy, x, y)) continue;
+        if (world.segBlocked(player.x, player.y, x, y)) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+  function findPactCacheSpot(world, gx, gy, player) {
+    const def = { x: gx + 38, y: gy + 24 };
+    if (!world.isBlocked(def.x, def.y, 22) && !world.isBlocked(def.x, def.y, 1) &&
+        player && pactCacheApproachClear(world, def.x, def.y, player)) return def;
+    if (!player) return null;
+    const pdx = player.x - gx, pdy = player.y - gy;
+    const cands = [];
+    for (let k = 0; k < 32; k++) {
+      const a = k * TAU / 32;
+      for (let d = 40; d <= 160; d += 20) {
+        const x = gx + Math.cos(a) * d, y = gy + Math.sin(a) * d;
+        if (world.isBlocked(x, y, 22)) continue;
+        cands.push({ x: x, y: y, sameSide: (x - gx) * pdx + (y - gy) * pdy > 0,
+          off: Math.hypot(x - def.x, y - def.y), d: d });
+      }
+    }
+    cands.sort((p, q) => (Number(q.sameSide) - Number(p.sameSide)) || p.off - q.off || p.d - q.d);
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i];
+      if (pactCacheApproachClear(world, c.x, c.y, player)) return { x: c.x, y: c.y };
+    }
+    return null;
+  }
+
   function startRaid(opts) {
     ensureWeatherParticles();
     state.active = true;
@@ -1555,16 +1611,24 @@
           if (RS.UI && RS.UI.showHint) RS.UI.showHint('A pact obelisk hums beneath the roots... choose your blessing.', 3.2);
         }
       } else if (opact && opact.chosen === 'relic' && opact.defeated && !opact.rewarded && lootSys?.spawnEventChest) {
-        opact.rewarded = true;
+        // Earned cache goes on real clear reachable ground (findPactCacheSpot):
+        // the exact (+38,+24) offset is kept only when genuinely legal, else a
+        // bounded deterministic same-side fallback. With no legal spot the
+        // reward defers to a later frame — the entitlement is never consumed
+        // early and a blocked chest is never spawned.
         const gx = opact.guardian.x, gy = opact.guardian.y;
-        lootSys.spawnEventChest(gx + 38, gy + 24, 'Runic Obelisk Cache', 3);
-        if (RS.Render) {
-          RS.Render.spawnShockwave(gx, gy, 120);
-          RS.Render.spawnSparks(gx, gy, 28, opact.color);
-          RS.Render.spawnFloat('THE PACT IS KEPT!', gx, gy - 36, opact.color, 18);
+        const spot = findPactCacheSpot(world, gx, gy, player);
+        if (spot) {
+          opact.rewarded = true;
+          lootSys.spawnEventChest(spot.x, spot.y, 'Runic Obelisk Cache', 3);
+          if (RS.Render) {
+            RS.Render.spawnShockwave(gx, gy, 120);
+            RS.Render.spawnSparks(gx, gy, 28, opact.color);
+            RS.Render.spawnFloat('THE PACT IS KEPT!', gx, gy - 36, opact.color, 18);
+          }
+          if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
+          showBanner('CROWN GUARDIAN FELLED', 'The Runic Obelisk Cache opens for you alone.', opact.color, 4.6);
         }
-        if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
-        showBanner('CROWN GUARDIAN FELLED', 'The Runic Obelisk Cache opens for you alone.', opact.color, 4.6);
       }
 
       // World events scheduler & update
