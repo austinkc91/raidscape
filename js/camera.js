@@ -28,6 +28,13 @@
     this.yaw = 0;
     this.targetYaw = 0;
     this.facingActive = false;
+    // Stable movement-gesture frame (owner correction Dec23): the yaw a left
+    // stick / movement-key contact latched at thumb-down. While set, movement
+    // input maps against THIS yaw instead of the rotating applied yaw, so a
+    // held vector stays a straight world path with no recursive camera-relative
+    // feedback while the camera smoothly follows the actor behind it. Managed
+    // by main.js gesture lifecycle; null = map against the applied yaw.
+    this.moveFrameYaw = null;
   }
 
   // Facing follow rate for the exponential damp (1/s). Snappy WoW-like turn
@@ -88,11 +95,15 @@
   // dy * (-cos yaw, -sin yaw), so pushing a stick "up" (0,-1) moves along the
   // direction the camera faces and norms are preserved. At yaw = -PI/2 this
   // is the identity, matching the legacy fixed-heading axes. Inert (returns
-  // the input unchanged) while facingActive is false or yaw is not finite —
-  // input must not rotate while the view is fixed.
-  Camera.prototype.screenToWorldDir = function (dx, dy) {
-    if (!this.facingActive || !isFinite(this.yaw)) return { x: dx, y: dy };
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+  // the input unchanged) while facingActive is false or the reference yaw is
+  // not finite — input must not rotate while the view is fixed.
+  // frameYaw: an explicit stable reference (a latched movement-gesture frame)
+  // instead of the rotating applied yaw; aim keeps using the applied yaw.
+  Camera.prototype.screenToWorldDir = function (dx, dy, frameYaw) {
+    if (!this.facingActive) return { x: dx, y: dy };
+    const yaw = (typeof frameYaw === 'number' && isFinite(frameYaw)) ? frameYaw : this.yaw;
+    if (!isFinite(yaw)) return { x: dx, y: dy };
+    const c = Math.cos(yaw), s = Math.sin(yaw);
     return { x: -dx * s - dy * c, y: dx * c - dy * s };
   };
 

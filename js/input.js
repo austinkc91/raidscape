@@ -484,8 +484,12 @@
   // the camera-relative transform: when cam.facingActive is true (stage2
   // Scene3D flips it only once the rendered 3D camera really uses the
   // orientation), screen axes are rotated into world axes via
-  // cam.screenToWorldDir. Without it — or while the flag is false — the
-  // legacy fixed-heading mapping is returned byte-identical.
+  // cam.screenToWorldDir. While a movement gesture is latched
+  // (cam.moveFrameYaw finite — main.js sets it from the left-stick / movement
+  // key contact edge) the mapping uses that STABLE gesture frame instead of
+  // the rotating camera yaw, so a held vector stays a straight world path with
+  // no recursive feedback while the camera follows. Without it — or while the
+  // flag is false — the legacy fixed-heading mapping is returned byte-identical.
   Input.prototype.getMove = function (cam) {
     let x = 0, y = 0;
     const k = this.keys;
@@ -503,7 +507,7 @@
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
     if (cam && cam.facingActive && typeof cam.screenToWorldDir === 'function') {
-      const v = cam.screenToWorldDir(x, y);
+      const v = cam.screenToWorldDir(x, y, cam.moveFrameYaw);
       x = v.x; y = v.y;
     }
     return { x: x, y: y };
