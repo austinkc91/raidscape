@@ -203,20 +203,22 @@
     // Veilbound cargo choice: the raid seed's own parity selects exactly one
     // of two truthful caravan cargo profiles. Selection consumes no placement
     // RNG, so placement for a given seed is identical across profiles and
-    // seed424/seed425 show opposite real cargo.
+    // seed424/seed425 show opposite real cargo. Each cargo stack is a single
+    // unit, keeping the guaranteed cargo value bounded by the original 2x ore
+    // (76gp): Lantern 58gp, Rune 68gp — an equivalent, never-inflated swap.
     const cargoLantern = (((seed || 1) >>> 0) % 2) === 0;
     const cargo = cargoLantern
       ? {
           encName: 'Guarded Lantern Caravan',
           short: 'Lantern Caravan',
           chestName: 'Lantern Caravan Coffer',
-          items: [{ id: 'bandage', count: 4 }, { id: 'herb', count: 3 }],
+          items: [{ id: 'bandage', count: 1 }, { id: 'herb', count: 1 }],
         }
       : {
           encName: 'Guarded Rune Caravan',
           short: 'Rune Caravan',
           chestName: 'Rune Caravan Coffer',
-          items: [{ id: 'ore', count: 1 }, { id: 'rune_fire', count: 3 }],
+          items: [{ id: 'ore', count: 1 }, { id: 'rune_fire', count: 1 }],
         };
     const carEnc = {
       id: 'enc_caravan',
@@ -602,11 +604,21 @@
           }
           this._onEncounterComplete(enc, player);
         } else if (enc.kind === 'caravan') {
+          // Only genuine deaths of this raid's actual current guard roster
+          // unlock the coffer: the raid must be active, the foe must really
+          // be dead and it must be a member of the CURRENT guard roster. A
+          // loose foe merely sharing the encounter id or a callback after a
+          // terminal raid never clears the guards early.
+          const guardRoster = enc.guards || [];
+          const genuineMember = this.state === 'active'
+            && enemy.alive === false
+            && guardRoster.indexOf(enemy) >= 0;
+          if (!genuineMember) continue;
           let alive = 0;
-          for (let g = 0; g < enc.guards.length; g++) {
-            if (enc.guards[g] && enc.guards[g].alive) alive++;
+          for (let g = 0; g < guardRoster.length; g++) {
+            if (guardRoster[g] && guardRoster[g].alive) alive++;
           }
-          if (alive === 0 && !enc.guardsCleared) {
+          if (alive === 0 && guardRoster.length > 0 && !enc.guardsCleared) {
             enc.guardsCleared = true;
             if (enc.chest) enc.chest.locked = false;
             if (RS.Render) {
@@ -689,12 +701,27 @@
   Raid.prototype.onContainerLooted = function (con, player) {
     if (!con) return;
     if (con.caravanChest && con.encounterId) {
+      // Objective on actual loot: the caravan objective completes only for
+      // the real active raid's exact coffer, after every genuine guard of
+      // the current roster is dead, the coffer is unlocked and its native
+      // search has actually completed (opened/emptied via completeSearch).
+      // A premature, wrong-reference, duplicate or post-terminal callback
+      // never marks the encounter or credits the objective.
       for (let i = 0; i < this.encounters.length; i++) {
         const enc = this.encounters[i];
-        if (enc.id === con.encounterId && !enc.done) {
-          enc.done = true;
-          this._onEncounterComplete(enc, player);
+        if (enc.id !== con.encounterId || enc.done) continue;
+        if (this.state !== 'active') continue;
+        if (con !== enc.chest) continue;
+        if (con.locked) continue;
+        if (con.state !== 'opened' && con.state !== 'empty') continue;
+        const roster = enc.guards || [];
+        let alive = 0;
+        for (let g = 0; g < roster.length; g++) {
+          if (roster[g] && roster[g].alive) alive++;
         }
+        if (roster.length === 0 || alive > 0 || !enc.guardsCleared) continue;
+        enc.done = true;
+        this._onEncounterComplete(enc, player);
       }
     }
   };
