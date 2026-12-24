@@ -2219,6 +2219,18 @@
       bodyHtml = '<div class="chronicle-wrap">' + chronHtml + '</div>';
     }
 
+    // Category sidebar scroll memory: rerendering the collection log rebuilds
+    // the pane DOM, which would snap the sidebar back to the top and strand the
+    // user's selected category off-screen. Remember where the sidebar was so the
+    // rerender can restore it (the item pane always starts at the top).
+    const keepSidebarTop =
+      uiState.logSubTab === 'collection' && typeof rootEl.querySelector === 'function'
+        ? (() => {
+            const prevSide = rootEl.querySelector('.clog-sidebar');
+            return prevSide ? (prevSide.scrollTop || 0) : 0;
+          })()
+        : 0;
+
     rootEl.innerHTML =
       '<div class="prog-subtabs">' +
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'collection' ? ' active' : '') + '" data-log-sub="collection">COLLECTION <span>' + tot.found + '/' + tot.total + '</span></button>' +
@@ -2228,6 +2240,18 @@
         '<button type="button" class="prog-subtab' + (uiState.logSubTab === 'chronicle' ? ' active' : '') + '" data-log-sub="chronicle">CHRONICLE <span>' + chronCompleted + '/' + CHRONICLE_STORIES.length + '</span></button>' +
       '</div>' +
       '<div class="prog-subbody">' + bodyHtml + '</div>';
+
+    // Restore sidebar scroll (clamped to the new content) and reset the item
+    // pane so the freshly selected category always shows heading + first slot.
+    if (uiState.logSubTab === 'collection' && typeof rootEl.querySelector === 'function') {
+      const sideEl = rootEl.querySelector('.clog-sidebar');
+      if (sideEl) {
+        const maxTop = Math.max(0, (sideEl.scrollHeight || 0) - (sideEl.clientHeight || 0));
+        sideEl.scrollTop = Math.min(keepSidebarTop, maxTop);
+      }
+      const mainEl = rootEl.querySelector('.clog-main');
+      if (mainEl) mainEl.scrollTop = 0;
+    }
 
     // Wire events
     rootEl.onclick = function (e) {

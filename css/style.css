@@ -7658,9 +7658,14 @@ body.extract-channeling #levelup-banner{opacity:0 !important;pointer-events:none
 /* Collection Log & Diaries */
 #panel-log .log-scroll:has(.clog-layout){overflow:hidden;display:flex;flex-direction:column}
 #panel-log .log-scroll:has(.clog-layout) .log-root{flex:1 1 auto;min-height:0;overflow:hidden}
-.clog-layout{flex:1;min-height:0;grid-template-columns:165px minmax(0,1fr)}
-.clog-sidebar{max-height:none;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.clog-main{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* Split-pane flex chain must stay bounded: .prog-subbody wraps .clog-layout and
+   would otherwise keep its content height (min-height:auto), so the sidebar/item
+   panes grow past the clipped .log-root and the last categories become unreachable
+   by touch. Constrain it to the panel and pass the height down to the grid. */
+#panel-log .log-scroll:has(.clog-layout) .prog-subbody{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.clog-layout{flex:1 1 auto;min-height:0;grid-template-columns:165px minmax(0,1fr)}
+.clog-sidebar{max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.clog-main{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 @media (max-width:720px){
   .clog-layout{grid-template-columns:150px minmax(0,1fr)}
 }
