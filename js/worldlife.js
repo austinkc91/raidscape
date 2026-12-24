@@ -1559,16 +1559,17 @@
   // HUD occluder boxes for the lantern-compass edge label: the world overlay
   // canvas draws above the 3D scene but BELOW the DOM HUD, so a bearing label
   // pinned under the ability dock / timer panel / minimap would be invisible.
-  // Cached ~1/s; empty when the DOM is unavailable (2D fallback or tests).
-  let hudBoxCache = { key: '', boxes: [] };
+  // Share one snapshot per draw. Arrival hints can appear between frames.
+  let hudBoxCache = null;
   let W2D = 0, H2D = 0;
   function hudOccluderBoxes() {
-    const key = W2D + 'x' + H2D + ':' + Math.floor(state.elapsed || 0);
-    if (hudBoxCache.key === key) return hudBoxCache.boxes;
+    if (hudBoxCache) return hudBoxCache;
     const boxes = [];
     try {
       if (typeof document !== 'undefined' && document.querySelectorAll) {
         const els = document.querySelectorAll(
+          '#hint,#world-event-banner,#levelup-banner,#rare-whisper,#target-bar,#hud-world-badge,' +
+          '#hud-objectives,#hud-contract,#interact-prompt,#extract-prompt,#travel-prompt,#shrine-prompt,' +
           '#hud button,#hud .orbs,#hud .hud-bag-row,#hud-timer-panel,#minimap-wrap,#touch-spells .tspell,#spell-slots .spell-btn,#btn-attack,#hud-pack');
         for (let i = 0; i < els.length; i++) {
           const r = els[i].getBoundingClientRect();
@@ -1576,7 +1577,7 @@
         }
       }
     } catch (e) { /* no DOM probing available: fall back to plain clamping */ }
-    hudBoxCache = { key, boxes };
+    hudBoxCache = boxes;
     return boxes;
   }
 
@@ -1603,6 +1604,7 @@
 
   function drawWorldMarkers(ctx, W, H, cam, time) {
     W2D = W; H2D = H;
+    hudBoxCache = null;
     if (!state.active || (state.world && state.world.isDungeon)) return;
     const S3 = RS.Scene3D;
     const use3D = !!(S3 && S3.ready && S3.screenAt);
@@ -1736,7 +1738,8 @@
             const wMet = ctx.measureText ? ctx.measureText(wLbl) : null;
             const wHalf = (wMet && typeof wMet.width === 'number' ? wMet.width : 24) / 2 + 4;
             const wSlot = labelSlot(sp.x, sp.y - 26, wHalf, [
-              [sp.x, sp.y - 26], [sp.x, sp.y + 36], [sp.x, sp.y - 48], [sp.x, sp.y + 58],
+              [sp.x, sp.y - 26], [sp.x, sp.y + 40], [sp.x, sp.y - 48], [sp.x, sp.y + 58],
+              [sp.x - lMkR - wHalf - 4, sp.y + 5], [sp.x + lMkR + wHalf + 4, sp.y + 5],
             ], 40);
             ctx.strokeText(wLbl, wSlot[0], wSlot[1]);
             ctx.fillText(wLbl, wSlot[0], wSlot[1]);
