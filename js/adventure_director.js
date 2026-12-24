@@ -261,21 +261,29 @@
     if (carried < entry.price) {
       return { ok: false, msg: 'Carry ' + entry.price + ' coin for that \u2014 you have ' + carried + '.' };
     }
-    if (typeof inv.maxFit === 'function' && inv.maxFit(entry.itemId, qty) < qty) {
-      return { ok: false, msg: 'No room in your pack for ' + qty + ' \u00d7 ' + entry.itemId + '.' };
-    }
-    // Genuine carried-coin barter: debit only raid-pack coins, then grant from
-    // the SAME native catalog line with collection credit suppressed. Any
-    // failed/partial credit restores the exact pre-debit snapshot — true
-    // rollback even against a mocked add — and nothing here writes a save.
+    // Genuine carried-coin barter: debit only raid-pack coins FIRST, then run
+    // the native capacity check against the post-debit pack — spending the
+    // carried coins can remove the coin stack and free exactly that slot. Any
+    // failed/insufficient capacity, refusal, short or silent credit restores
+    // the exact pre-debit snapshot — true atomic rollback even against a
+    // mocked add — and nothing here writes a save.
     const snapshot = inv.items.map(st => ({ ...st }));
     if (!takeCarriedCoins(inv, entry.price)) {
       inv.items = snapshot;
       return { ok: false, msg: 'The coin purse slipped.' };
     }
-    let added = 0;
-    try { added = inv.add(entry.itemId, qty, { noCollectionCredit: true }) || 0; } catch (e) { added = 0; }
-    if (added !== qty) {
+    if (typeof inv.maxFit === 'function' && inv.maxFit(entry.itemId, qty) < qty) {
+      inv.items = snapshot;
+      return { ok: false, msg: 'No room in your pack for ' + qty + ' \u00d7 ' + entry.itemId + '.' };
+    }
+    // Credit verification uses the ACTUAL inventory delta, never the return
+    // value alone: a delegated add that reports qty without crediting anything
+    // (or under-credits) must roll the coins back too.
+    const before = inv.count(inv.items, entry.itemId);
+    let reported = 0;
+    try { reported = inv.add(entry.itemId, qty, { noCollectionCredit: true }) || 0; } catch (e) { reported = 0; }
+    const added = inv.count(inv.items, entry.itemId) - before;
+    if (reported !== qty || added !== qty) {
       inv.items = snapshot;
       return { ok: false, msg: 'The Quartermaster\u2019s count slipped \u2014 your coin is back.' };
     }
