@@ -699,6 +699,17 @@
             RS.Render.spawnFloat('WARDED!', p.x, p.y - 48, '#6dffb3', 16);
             RS.Render.spawnSparks(p.x, p.y, 14, '#6dffb3');
           }
+          // Ward Reprieve: a surviving player genuinely standing inside this
+          // currently-resolving cataclysm ward (and within its range) earns a
+          // one-shot +3s breather on the boss's EXISTING next-special cooldown.
+          // Resolve runs once per telegraph (then spliced), so repeats, cancels
+          // (owner dead/removed), unsafe spots, retreat and unrelated attacks
+          // never award. No HP/enrage/loot/XP/persistence side effects.
+          const owner = tg.owner;
+          if (owner && owner.alive && !owner.removed && d <= tg.range) {
+            owner._mechCd = (owner._mechCd || 0) + 3;
+            if (RS.UI && RS.UI.showHint) RS.UI.showHint('WARD REPRIEVE — 3s recovery', 3.0);
+          }
         } else {
           applyMechanicDamage(p, combat, tg.dmg, tg.x, tg.y, tg.owner);
         }
