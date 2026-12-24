@@ -102,5 +102,75 @@
     });
   }
 
-  RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS });
+  // ---- Roadmap #14: explore → tension → combat → recovery pacing --------
+  // The phase is a pure label over the genuine live context (the real player,
+  // the real native enemy actors and their real states) plus one bounded
+  // post-combat recovery timer. It adds no delay of its own, never spawns or
+  // speeds events, and never touches rewards; WorldLife only uses it to defer
+  // creation of a *due* scheduled world event during actual engaged combat or
+  // the bounded recovery afterwards.
+  const RECOVER_SECONDS = 6;    // bounded breather after the last real fight
+  const TENSION_RADIUS = 1200;  // unengaged nearby hostile raises tension
+  const ENGAGE_RADIUS = 1600;   // combat-state hostile this close counts engaged
+
+  let pacingCtx = null;   // latest real {player, combat, raid} context
+  let pacingRaid = null;
+  let pacingPhase = 'explore';
+  let pacingRecover = 0;
+  let pacingAnchor = null;               // the foe that actually engaged us
+  const pacingLastState = new WeakMap(); // enemy → last observed native state
+
+  // Called once per real simulation frame (and once at raid start) by the
+  // native world-life loop with its actual context. dt is the same frame dt.
+  // Engagement is anchored on enemies that *newly* enter the native combat
+  // state (real alerts, real transitions). A fight therefore ends when its
+  // anchored foe dies or genuinely disengages — a pre-existing camp commotion
+  // that never freshly alerted cannot hold the director in combat forever.
+  function sync(dt, ctx) {
+    const live = ctx && ctx.player && ctx.combat && Array.isArray(ctx.combat.enemies);
+    pacingCtx = live ? ctx : null;
+    pacingRaid = live ? (ctx.raid || null) : null;
+    if (!live) { pacingPhase = 'explore'; pacingRecover = 0; pacingAnchor = null; return; }
+    const raid = pacingRaid;
+    if (raid && raid.state !== 'active') {
+      pacingPhase = 'explore'; pacingRecover = 0; pacingAnchor = null; return;
+    }
+    const p = pacingCtx.player;
+    const list = pacingCtx.combat.enemies;
+    let engaged = false, tension = false, freshAlert = null;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || !e.alive) continue;
+      const prev = pacingLastState.get(e);
+      pacingLastState.set(e, e.state);
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (e.state === 'combat') {
+        if (prev !== 'combat' && !freshAlert && d <= ENGAGE_RADIUS) freshAlert = e;
+        if (pacingAnchor === e && d <= ENGAGE_RADIUS) engaged = true;
+      } else if (d <= TENSION_RADIUS) {
+        tension = true;
+      }
+    }
+    if (freshAlert) { pacingAnchor = freshAlert; pacingRecover = 0; }
+    else if (pacingAnchor && (!pacingAnchor.alive || pacingAnchor.state !== 'combat'
+      || Math.hypot(pacingAnchor.x - p.x, pacingAnchor.y - p.y) > ENGAGE_RADIUS)) {
+      pacingAnchor = null;
+      pacingRecover = RECOVER_SECONDS;
+    }
+    if (pacingAnchor && engaged) {
+      pacingPhase = 'combat';
+      return;
+    }
+    if (pacingRecover > 0) pacingRecover = Math.max(0, pacingRecover - (dt || 0));
+    pacingPhase = pacingRecover > 0 ? 'recover' : (tension ? 'tension' : 'explore');
+  }
+
+  // Current pacing label for a raid. Foreign raids (not the synced live one)
+  // always read the neutral explore label.
+  function getPacing(raid) {
+    if (raid && pacingRaid && raid !== pacingRaid) return Object.freeze({ phase: 'explore', raid: null });
+    return Object.freeze({ phase: pacingPhase, raid: pacingRaid });
+  }
+
+  RS.AdventureDirector = Object.freeze({ patternFor: patternFor, openingFor: openingFor, plan: plan, PATTERNS: PATTERNS, sync: sync, getPacing: getPacing });
 })();
