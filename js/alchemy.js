@@ -675,7 +675,7 @@
   }
 
   function getRegionalBonusSources(itemId) {
-    const base = RS.Items && RS.Items.baseId ? RS.Items.baseId(itemId) : itemId;
+    // Regional bonus rolls award the listed ID directly, without rolling affixes.
     const list = (RS.Regions && RS.Regions.list) || [];
     const out = [];
     for (let i = 0; i < list.length; i++) {
@@ -685,7 +685,7 @@
       let chance = 0;
       for (let j = 0; j < bonus.length; j++) {
         const b = bonus[j];
-        if (b && (b.id === itemId || b.id === base) && b.chance > chance) chance = b.chance;
+        if (b && b.id === itemId && b.chance > chance) chance = b.chance;
       }
       if (chance <= 0) continue;
       if (RS.ContinentRuntime && typeof RS.ContinentRuntime.gate === 'function') {
