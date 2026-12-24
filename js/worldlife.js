@@ -811,8 +811,9 @@
   // budget, but when REAL seeded rain falls over the Verdant the spreading
   // curse gains a genuine route choice pinned to the region's own roads: a
   // RISK waypoint inside the full hazard (empowered foes, the existing curse
-  // loot bonus) and a SAFE DETOUR waypoint on a road completely outside the
-  // spreading radius. Waypoints are sampled from world.paths and validated
+  // loot bonus) and a SAFE ROAD POINT waypoint on a road completely outside
+  // the spreading radius. The point is outside the curse, but no authored
+  // connecting detour road is promised or claimed. Waypoints are sampled from world.paths and validated
   // against real terrain blocking — deterministic, storage-free, and never
   // produced by duplicated weather or timer resets.
   function forEachPathSample(world, cb) {
@@ -848,7 +849,7 @@
       if (!world.isBlocked(x, y, 22)) roads.push({ x, y });
     });
     // Try nearby patrols first. Prefer the road closest to each guard so the
-    // expanding curse reaches it early, but require a detour before committing.
+    // expanding curse reaches it early, but require a real outside point before committing.
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     guards.sort((a, b) => distance(a, event) - distance(b, event));
     for (const guard of guards) {
@@ -867,7 +868,7 @@
   }
 
   function rainveilWaypoints(world, risk, safe) {
-    // Anchor the detour to a real authored place so the map can name it.
+    // Anchor the safe point to a real authored place so the map can name it.
     const places = Array.isArray(world.continentProfile.places) ? world.continentProfile.places : [];
     let place = null, placeD = Infinity;
     for (const pl of places) {
@@ -1114,7 +1115,7 @@
     curseWorlds.set(state.activeEvent, state.world);
     if (RS.Audio && RS.Audio.portalOpen) RS.Audio.portalOpen();
     showBanner('CURSED MIASMA SPREADING!', state.activeEvent.variant === 'rainveil'
-      ? 'Rainveil window: the miasma core pays its usual tribute — or read the map and take the safe detour road!'
+      ? 'Rainveil window: the miasma core pays its usual tribute — or read the map: the marked safe point lies outside the curse, though an off-road approach may be needed!'
       : 'Eldritch blight empowers foes (+50% loot) — marked on your map!', '#c278ff', 6.0);
   }
 
@@ -2408,7 +2409,8 @@
           c.fillText(tag, ex, ey - 14);
         }
         // Roadmap #13: name BOTH real route choices of a Rainveil window —
-        // the risk core inside the hazard and the safe detour road beyond it.
+        // the risk core inside the hazard and the safe road point beyond it.
+        // Point-only truth: no authored detour road is claimed between them.
         if (ev.variant === 'rainveil' && ev.route && ev.route.risk && ev.route.safe &&
             curseWorlds.get(ev) === state.world) {
           const rwx = x0 + ev.route.risk.x * s, rwy = y0 + ev.route.risk.y * s;
@@ -2421,8 +2423,8 @@
           c.strokeText('☠ RISK', rwx, rwy - 12);
           c.fillText('☠ RISK', rwx, rwy - 12);
           c.fillStyle = '#9dffc4';
-          c.strokeText('SAFE DETOUR', swx, swy - 12);
-          c.fillText('SAFE DETOUR', swx, swy - 12);
+          c.strokeText('SAFE ROAD POINT', swx, swy - 12);
+          c.fillText('SAFE ROAD POINT', swx, swy - 12);
         }
       }
     }
