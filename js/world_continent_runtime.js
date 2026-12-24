@@ -38,11 +38,9 @@
     // terrain fill; preserve authored routes and clearings in every profile.
     const visual=p.visual || {};
     const treeKinds=visual.treeKinds&&visual.treeKinds.length?visual.treeKinds:[{key:'props/tree-oak',minS:.44,maxS:.66,r:32,w:1},{key:'props/tree-pine-2',minS:.44,maxS:.66,r:20,w:1}];
-    // Optional authored walkable town clearing: a finite positive radius is
-    // reserved around the town BEFORE natural scatter. Absent, non-numeric or
-    // non-finite values keep the legacy scatter byte-identical, and the rng
-    // draw stream is untouched so default profiles never shift.
-    const townClear=(typeof visual.townClearance==='number'&&isFinite(visual.townClearance)&&visual.townClearance>0)?visual.townClearance:0;
+    // Ignore invalid radii entirely so default scatter keeps its RNG sequence.
+    const radius=visual.townClearance;
+    const townClear=Number.isFinite(radius)&&radius>0&&radius<=2000 ? radius : 0;
     for(let gy=280;gy<world.h-250;gy+=360) for(let gx=280;gx<world.w-250;gx+=360) {
       const x=gx+(rng()-.5)*235,y=gy+(rng()-.5)*235;
       if (rng()>(visual.treeDensity??.74) || !free(x,y,45) || nearPlace(x,y,410) || localDistanceToPath(world.paths,x,y)<195 || p.camps.some(c=>Math.hypot(c.x-x,c.y-y)<c.radius+50) || (townClear>0&&Math.hypot(x-p.town.x,y-p.town.y)<townClear)) continue;
