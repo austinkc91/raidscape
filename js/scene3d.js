@@ -2927,9 +2927,11 @@
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         // The wooden bridge deck covers this stretch; skip ribbon quads whose
         // midpoint falls on the bridge (the sloped bridge ramps meet the road).
-        if (onBridgeDeck(mx, my, 0)) continue;
+        // Regional continents never build the legacy bridge/footbridge decks,
+        // so their roads must stay continuous there instead of vanishing.
+        if (!world.continentProfile && onBridgeDeck(mx, my, 0)) continue;
         // Creek footbridges carry their own deck and ramps across the water.
-        if (onFootbridgeDeck(mx, my, 24)) continue;
+        if (!world.continentProfile && onFootbridgeDeck(mx, my, 24)) continue;
         const cobbled = a.cob > 0.02 || b.cob > 0.02;
         const jA = hash(Math.floor(a.x), Math.floor(a.y), 311);
         const jB = hash(Math.floor(b.x), Math.floor(b.y), 311);
