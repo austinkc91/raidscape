@@ -1353,11 +1353,15 @@
                 }
                 if ((!ev.variant || ev.variant === 'verdant') && ev.chest &&
                     ev.chest.items && RS.ITEMS && RS.ITEMS.ranarr_herb) {
-                  // The Verdant reward always carries exactly one Ranarr Weed
-                  // stack (count 1), replacing one ordinary roll within the
-                  // native roll quantity/value budget — never the guaranteed
-                  // soul gem or teleport, and gear only when nothing ordinary
-                  // remains. The ingredient is still carried out by extraction.
+                  // The Verdant reward carries exactly one Ranarr Weed stack
+                  // (count 1) funded strictly within the native roll's
+                  // count/stack/value budget: either one ordinary roll already
+                  // worth at least the ingredient is replaced, or enough
+                  // low-value ordinary quantities are debited (whole, cheapest
+                  // first). Never the guaranteed soul gem or teleport, never
+                  // gear; when no adequate ordinary aggregate exists the chest
+                  // fails closed and keeps the native roll untouched. The
+                  // ingredient is still carried out by extraction.
                   const vItems = ev.chest.items;
                   let ran = -1;
                   for (let i = 0; i < vItems.length; i++) {
@@ -1368,20 +1372,54 @@
                   if (ran >= 0) {
                     vItems[ran].count = 1; // trim a native multi-stack to the single ingredient
                   } else {
+                    const need = RS.ITEMS.ranarr_herb.value || 0;
+                    const ordinary = [];
+                    for (let i = 0; i < vItems.length; i++) {
+                      const def = RS.ITEMS[vItems[i].id];
+                      if (!def) continue;
+                      if (vItems[i].id === 'soul_gem' || vItems[i].id === 'tele_gate' ||
+                          vItems[i].id === 'tele_shrine') continue;
+                      if (def.cat === 'weapon' || def.cat === 'armor') continue;
+                      ordinary.push(i);
+                    }
+                    // Pass 1: replace one ordinary stack whose own stack value
+                    // already covers the ingredient (deterministic: highest
+                    // value, then lowest index) — stack count stays equal.
                     let best = -1, bestVal = -1;
-                    for (let pass = 0; pass < 2 && best < 0; pass++) {
-                      for (let i = 0; i < vItems.length; i++) {
-                        const def = RS.ITEMS[vItems[i].id];
-                        if (!def) continue;
-                        if (vItems[i].id === 'soul_gem' || vItems[i].id === 'tele_gate' ||
-                            vItems[i].id === 'tele_shrine') continue;
-                        if (pass === 0 && (def.cat === 'weapon' || def.cat === 'armor')) continue;
-                        const v = (def.value || 0) * vItems[i].count;
-                        if (v > bestVal) { bestVal = v; best = i; }
+                    for (let k = 0; k < ordinary.length; k++) {
+                      const i = ordinary[k];
+                      const v = (RS.ITEMS[vItems[i].id].value || 0) * vItems[i].count;
+                      if (v >= need && v > bestVal) { bestVal = v; best = i; }
+                    }
+                    if (best >= 0) {
+                      vItems[best] = { id: 'ranarr_herb', count: 1 };
+                    } else {
+                      // Pass 2: deterministically debit the lowest-value
+                      // ordinary stacks (whole, cheapest first) until funded.
+                      // Every ordinary stack is below the ingredient value
+                      // here, so funding always removes whole stacks and the
+                      // added stack keeps chest stacks <= native stacks.
+                      const order = ordinary.slice().sort(function (a, b) {
+                        const da = RS.ITEMS[vItems[a].id], db = RS.ITEMS[vItems[b].id];
+                        const va = da.value || 0, vb = db.value || 0;
+                        if (va !== vb) return va - vb;
+                        if (da.id !== db.id) return da.id < db.id ? -1 : 1;
+                        return a - b;
+                      });
+                      let funded = 0;
+                      const remove = [];
+                      for (let k = 0; k < order.length && funded < need; k++) {
+                        const i = order[k];
+                        funded += (RS.ITEMS[vItems[i].id].value || 0) * vItems[i].count;
+                        remove.push(i);
+                      }
+                      // Mutate only once fully funded; otherwise fail closed
+                      // and leave the native roll exactly as rolled.
+                      if (need > 0 && funded >= need && remove.length >= 1) {
+                        for (let k = remove.length - 1; k >= 0; k--) vItems.splice(remove[k], 1);
+                        vItems.push({ id: 'ranarr_herb', count: 1 });
                       }
                     }
-                    if (best >= 0) vItems[best] = { id: 'ranarr_herb', count: 1 };
-                    else vItems.push({ id: 'ranarr_herb', count: 1 });
                   }
                   // Truthful glint for the substituted pile (spawn glint is stale).
                   let vRank = 0;
