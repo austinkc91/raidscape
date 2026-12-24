@@ -30,6 +30,14 @@
   display: flex; flex-wrap: wrap; justify-content: center; gap: 3px;
 }
 #hud.hud-premium .hud-state-notices .stone-panel { margin: 0; }
+/* Use the gap between the widest drawer pair and the minimap. */
+#hud.hud-premium #hud-dungeon-badge {
+  position: fixed; top: calc(var(--safe-t) + 101px);
+  left: max(55%, calc(var(--safe-l) + var(--hud-side) + 2 * var(--hud-rail) + 11px));
+  right: calc(var(--safe-r) + var(--hud-side) + var(--hud-dial) + 16px);
+  width: fit-content; margin: 0; z-index: 7;
+  flex-wrap: wrap; justify-content: center; white-space: normal; text-align: center;
+}
 #hud.hud-premium .orbs {
   width: var(--hud-vitals); display: grid; gap: 2px; flex: none;
   padding: 2px 3px 0;
