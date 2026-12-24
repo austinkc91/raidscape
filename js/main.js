@@ -516,9 +516,18 @@
         service.createGates(nextWorld,findClearSpawn);
         RS.ContinentCampaigns?.gate(nextWorld,findClearSpawn);
         const stagingCombat=new RS.Combat(nextWorld,player,raid,camera,seed);
+        // #9 stage this region's genuine local encounter/objective ledger once
+        // from its stable per-region seed. Chests land on the destination world
+        // itself, and cached reentry restores the exact same actors, packs,
+        // timers and objective identities.
+        const stagingLoot={containers:nextWorld.containers||(nextWorld.containers=[])};
+        const local=raid.initRegionalExpedition
+          ?raid.initRegionalExpedition(nextWorld,stagingCombat,stagingLoot,seed,dest)
+          :{objectives:[],encounters:[],pinnedObjectiveId:null,_encRng:raid._encRng};
         const zones=new RS.Raid(nextRegion,raid.modifier).zones;
         next={world:nextWorld,enemies:stagingCombat.enemies,camps:stagingCombat.camps,rng:stagingCombat.rng,
-          campRng:stagingCombat.campRng,zones,objectives:[],encounters:[],pinnedObjectiveId:null,encRng:raid._encRng};
+          campRng:stagingCombat.campRng,zones,objectives:local.objectives,encounters:local.encounters,
+          pinnedObjectiveId:local.pinnedObjectiveId,encRng:local._encRng};
       }
       const nextGate=next.world.containers.find(c=>c.continentTravel&&c.destination===sourceId&&c.routeId===portal.routeId);
       if(!nextGate)throw new Error('Return gate unavailable');
@@ -1031,6 +1040,13 @@
     const departure=raid.departureRegion||region;
     const original=departure&&regionSessions.get(departure.id);
     if(original && departure.id!==region.id){raid.objectives=original.objectives;raid.encounters=original.encounters;}
+    // Keep all regional progress for the debrief, independent of reward order.
+    const objectiveLedger=[];
+    regionSessions.forEach(function(session){
+      if(session&&Array.isArray(session.objectives)&&objectiveLedger.indexOf(session.objectives)<0)
+        objectiveLedger.push(session.objectives);
+    });
+    if(raid.objectives&&objectiveLedger.indexOf(raid.objectives)<0)objectiveLedger.push(raid.objectives);
     RS.ContinentCampaigns?.stripHud(raid);
     const mod = raid.modifier || (RS.Modifiers ? RS.Modifiers.get('standard') : null);
     summary.regionId = region ? region.id : 'isle';
@@ -1127,12 +1143,10 @@
           summary.contractClaimed = contract.id;
         }
       }
-      // 10f9: Pay out completed raid objectives (bonus coins, XP & crafting materials).
-      const objs = raid.objectives || [];
+      // Winners were reserved at completion, before any return crossings.
       const matRewards = [];
-      for (let oi = 0; oi < objs.length; oi++) {
-        const obj = objs[oi];
-        if (!obj || !obj.done) continue;
+      for (const obj of raid.objectiveRewards.values()) {
+        if (!obj) continue;
         const oc = obj.rewardCoins || 0;
         bonusCoins += oc;
         if (obj.rewardXp && RS.Skills && RS.Skills.addXp) {
@@ -1161,13 +1175,20 @@
         RS.Enchanting.onRaidExtracted(summary);
       }
     }
-    summary.objectives = (raid.objectives || []).map(function (o) {
-      return {
-        id: o.id, title: o.title, short: o.short, done: !!o.done,
-        progress: o.progress || 0, goal: o.goal || 1,
-        rewardCoins: o.rewardCoins || 0, rewardXp: o.rewardXp || null, rewardMat: o.rewardMat || null,
-      };
-    });
+    raid.objectiveRewards.clear();
+    summary.objectives = [];
+    for (let li = 0; li < objectiveLedger.length; li++) {
+      const objs = objectiveLedger[li] || [];
+      for (let oi = 0; oi < objs.length; oi++) {
+        const o = objs[oi];
+        summary.objectives.push({
+          id: o.id, title: o.title, short: o.short, done: !!o.done,
+          progress: o.progress || 0, goal: o.goal || 1,
+          rewardCoins: o.rewardCoins || 0, rewardXp: o.rewardXp || null, rewardMat: o.rewardMat || null,
+          regionId: o.regionId || summary.regionId,
+        });
+      }
+    }
     summary.discoveries = (raid.sessionDiscoveries || []).slice();
     if (outcome === 'extracted' && RS.SpawnUnlocks) {
       RS.SpawnUnlocks.onExtract(raid, world, summary);
