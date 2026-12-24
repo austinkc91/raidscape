@@ -5260,7 +5260,9 @@
   };
 
   // Pick the smallest heal that covers the missing vitals; fall back to the
-  // biggest available when nothing fully covers it.
+  // biggest available when nothing fully covers it. Uses the same earned
+  // potency and rounding as the native useItem transaction so the chosen
+  // stack is the smallest one that actually heals the deficit.
   LootSystem.prototype.tryHeal = function () {
     const p = this.player;
     if (!p.alive || this.healCd > 0) return false;
@@ -5268,15 +5270,18 @@
     if (deficit <= 0) return false;
     const src = this._healSources();
     if (!src.length) return false;
+    const healPerks = (RS.Enchanting && RS.Enchanting.getPerks) ? RS.Enchanting.getPerks() : null;
+    const potency = 1 + ((healPerks && healPerks.healPotency) || 0);
+    const effective = function (s) { return Math.round(s.def.heal * potency); };
     let pick = null;
     for (let i = 0; i < src.length; i++) {
-      if (src[i].def.heal >= deficit) {
-        if (!pick || src[i].def.heal < pick.def.heal) pick = src[i];
+      if (effective(src[i]) >= deficit) {
+        if (!pick || effective(src[i]) < effective(pick)) pick = src[i];
       }
     }
     if (!pick) {
       for (let i = 0; i < src.length; i++) {
-        if (!pick || src[i].def.heal > pick.def.heal) pick = src[i];
+        if (!pick || effective(src[i]) > effective(pick)) pick = src[i];
       }
     }
     const res = this.useItem(pick.where, pick.index);
