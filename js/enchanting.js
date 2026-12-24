@@ -119,10 +119,11 @@
     return extraValue;
   }
 
-  function getRequirements(itemId) {
+  function getRequirements(itemId, opts) {
+    const wantWard = !!(opts && opts.ward);
     const def = ITEMS[itemId];
     if (!def || !isEnchantable(def)) {
-      return { ok: false, maxed: false, reason: 'Item cannot be enchanted' };
+      return { ok: false, maxed: false, ward: wantWard, wardEligible: false, reason: 'Item cannot be enchanted' };
     }
     const cur = getLevel(itemId);
     if (cur >= MAX_ENCHANT) {
@@ -133,6 +134,16 @@
     const perks = getPerks();
     const smithingBonus = perks.enchantChanceBonus || 0;
     const chance = Math.min(1, Math.round((tier.chance + smithingBonus) * 1000) / 1000);
+    // Runic Assurance (Bind Rare Core) is only meaningful where the native
+    // failure penalty is a downgrade and the attempt can actually fail.
+    const wardEligible = tier.failPenalty === 'downgrade' && chance < 1;
+    if (wantWard && !wardEligible) {
+      return {
+        ok: false, maxed: false, current: cur, next: next,
+        ward: true, wardEligible: false,
+        reason: 'Runic Ward only binds to risky enchantments that can downgrade',
+      };
+    }
     const coinMul = 1 - (perks.enchantCoinDiscount || 0);
     const matMul = 1 - (perks.enchantMatDiscount || 0);
     const coins = Math.max(10, Math.round(tier.coins * coinMul));
@@ -148,6 +159,27 @@
       const ok = have >= need;
       if (!ok && !missingMat) missingMat = { name: mdef ? mdef.name : m.id, short: need - have };
       mats.push({ id: m.id, name: mdef ? mdef.name : m.id, need: need, have: have, ok: ok });
+    }
+
+    // Ward core: one combined rare_core row per attempt. The added core is
+    // never perk-discounted — it is appended (or +1 onto an existing
+    // rare_core recipe row) AFTER any material-discount rounding.
+    if (wantWard) {
+      let rcRow = null;
+      for (let i = 0; i < mats.length; i++) {
+        if (mats[i].id === 'rare_core') { rcRow = mats[i]; break; }
+      }
+      if (rcRow) {
+        rcRow.need += 1;
+        rcRow.ok = rcRow.have >= rcRow.need;
+        if (!rcRow.ok && !missingMat) missingMat = { name: rcRow.name, short: rcRow.need - rcRow.have };
+      } else {
+        const rcdef = ITEMS['rare_core'];
+        const have = RS.Save ? RS.Save.stashCountAny('rare_core') : 0;
+        const ok = have >= 1;
+        if (!ok && !missingMat) missingMat = { name: rcdef ? rcdef.name : 'Rare Core', short: 1 - have };
+        mats.push({ id: 'rare_core', name: rcdef ? rcdef.name : 'Rare Core', need: 1, have: have, ok: ok });
+      }
     }
 
     const coinsOk = haveCoins >= coins;
@@ -178,11 +210,17 @@
       mats: mats,
       canAfford: canAfford,
       reason: reason,
+      ward: wantWard,
+      wardEligible: wardEligible,
+      wardFailLabel: wantWard
+        ? 'Warded: on fail — bound Rare Core spent, materials lost, level KEPT (no downgrade)'
+        : null,
     };
   }
 
-  function enchant(itemId) {
-    const req = getRequirements(itemId);
+  function enchant(itemId, opts) {
+    const wantWard = !!(opts && opts.ward);
+    const req = getRequirements(itemId, wantWard ? { ward: true } : undefined);
     if (!req.ok) return { ok: false, reason: req.reason || 'Cannot enchant' };
     // Durable transaction (same contract as quest turn-in / crafting): the
     // coin + material debits, the success/downgrade roll, the tier mutation
@@ -200,11 +238,25 @@
     S.txBegin();
     let roll, success, newLv, downgraded, xp;
     try {
+      // Immutable expectation captured BEFORE any mutable debit: total
+      // rare_core cost this attempt must actually remove from the bank.
+      const coresBefore = req.ward ? S.stashCountAny('rare_core') : 0;
+      let rcNeed = 0;
+      if (req.ward) {
+        for (let i = 0; i < req.mats.length; i++) {
+          if (req.mats[i].id === 'rare_core') rcNeed += req.mats[i].need;
+        }
+      }
       if (!S.removeFromStash('coins', req.coins)) throw { reason: 'Not enough coins' };
       for (let i = 0; i < req.mats.length; i++) {
         if (!S.removeAnyFromStash(req.mats[i].id, req.mats[i].need)) {
           throw { reason: 'Missing ' + req.mats[i].name };
         }
+      }
+      if (req.ward && S.stashCountAny('rare_core') !== coresBefore - rcNeed) {
+        // Silent / no-op / short Rare Core debit: refuse before the roll can
+        // land; txAbort restores the exact pre-attempt profile.
+        throw { reason: 'Rare Core debit not confirmed — nothing spent' };
       }
 
       roll = Math.random();
@@ -214,8 +266,15 @@
       if (success) {
         newLv = req.next;
       } else if (req.failPenalty === 'downgrade' && req.current > 0) {
-        newLv = req.current - 1;
-        downgraded = true;
+        if (req.ward) {
+          // Runic Assurance: the bound Rare Core absorbs the downgrade on a
+          // FAILED warded attempt only. Everything else (costs, odds, fail
+          // XP split) stays exactly as the ordinary path.
+          newLv = req.current;
+        } else {
+          newLv = req.current - 1;
+          downgraded = true;
+        }
       }
       setLevel(itemId, newLv, true);
 
@@ -240,6 +299,7 @@
     const name = def ? def.name : itemId;
     let msg = '';
     if (success) msg = name + ' enchanted to +' + newLv + '!';
+    else if (req.ward) msg = 'Runic Ward flared — ' + name + ' holds +' + newLv + ' (bound Rare Core spent).';
     else if (downgraded) msg = 'Enchantment failed — ' + name + ' slipped to +' + newLv + '.';
     else msg = 'Enchantment fizzled — materials lost, ' + name + ' remains +' + newLv + '.';
 
@@ -254,6 +314,7 @@
       chance: req.chance,
       roll: roll,
       xp: xp,
+      ward: !!req.ward,
       message: msg,
     };
   }
@@ -1067,6 +1128,7 @@
   const uiState = {
     subtab: 'altar', // altar | blueprints | milestones
     selectedItem: null,
+    wardOn: false, // Bind Rare Core choice; resets on item change / ordinary mode
     toastText: '',
     toastTone: 'ok',
     toastT: 0,
@@ -1143,6 +1205,9 @@
     const def = ITEMS[selId];
     const req = getRequirements(selId);
     const cur = getLevel(selId);
+    const wardOk = !req.maxed && req.failPenalty === 'downgrade' && req.chance < 1;
+    if (!wardOk) uiState.wardOn = false; // ordinary / ineligible mode resets the choice
+    const shownReq = (wardOk && uiState.wardOn) ? getRequirements(selId, { ward: true }) : req;
 
     let detailHtml = '<div class="ench-altar-card">';
     detailHtml += '<div class="ench-card-head">' +
@@ -1167,19 +1232,28 @@
 
       let costHtml = '<div class="ench-costs">' +
         '<span class="ench-cost-pill ' + (req.coinsOk ? 'ok' : 'short') + '">Coins: ' + RS.Items.fmtValue(req.haveCoins) + ' / ' + RS.Items.fmtValue(req.coins) + '</span>';
-      for (let i = 0; i < req.mats.length; i++) {
-        const m = req.mats[i];
+      for (let i = 0; i < shownReq.mats.length; i++) {
+        const m = shownReq.mats[i];
         costHtml += '<span class="ench-cost-pill ' + (m.ok ? 'ok' : 'short') + '">' + m.name + ': ' + m.have + '/' + m.need + '</span>';
       }
       costHtml += '</div>';
+
+      let wardHtml = '';
+      if (wardOk) {
+        wardHtml = '<label class="ench-ward-row" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;padding:8px 10px;border:1px solid rgba(120,180,255,.45);border-radius:8px;cursor:pointer;">' +
+          '<input type="checkbox" data-ench-ward="1"' + (uiState.wardOn ? ' checked' : '') + ' style="margin-top:2px;width:18px;height:18px;">' +
+          '<span style="font-size:12px;line-height:1.35;"><strong>Bind Rare Core (Runic Ward)</strong> — costs 1 extra Rare Core per attempt, same odds. On a failed attempt the level is KEPT instead of dropping.</span>' +
+        '</label>';
+      }
 
       detailHtml += '<div class="ench-next-preview">' + nextPreview + '</div>' +
         '<div class="ench-odds-row">' +
           '<span class="ench-odds-badge ' + riskCls + '">SUCCESS ODDS: <strong>' + pct + '%</strong>' +
             (req.smithingBonus > 0 ? ' (incl. +' + Math.round(req.smithingBonus * 100) + '% Smithing)' : '') +
           '</span>' +
-          '<span class="ench-fail-note ' + riskCls + '">' + req.failLabel + '</span>' +
+          '<span class="ench-fail-note ' + riskCls + '">' + ((wardOk && uiState.wardOn) ? shownReq.wardFailLabel : req.failLabel) + '</span>' +
         '</div>' +
+        wardHtml +
         costHtml +
         '<button type="button" class="btn btn-primary ench-go-btn' + (req.canAfford ? '' : ' disabled') + '" data-ench-do="' + selId + '"' + (req.canAfford ? '' : ' disabled') + '>' +
           (req.canAfford ? ('ENCHANT TO +' + req.next + ' (' + pct + '%)') : req.reason) +
@@ -1288,13 +1362,23 @@
       const pick = e.target.closest('[data-ench-pick]');
       if (pick) {
         uiState.selectedItem = pick.getAttribute('data-ench-pick');
+        uiState.wardOn = false; // choice resets on item change
+        if (RS.Audio) RS.Audio.click();
+        renderPanel();
+        return;
+      }
+      const wardBox = e.target.closest('[data-ench-ward]');
+      if (wardBox) {
+        uiState.wardOn = !uiState.wardOn;
         if (RS.Audio) RS.Audio.click();
         renderPanel();
         return;
       }
       const go = e.target.closest('[data-ench-do]');
       if (go && !go.disabled) {
-        const res = enchant(go.getAttribute('data-ench-do'));
+        const goId = go.getAttribute('data-ench-do');
+        const goWard = uiState.wardOn && getRequirements(goId, { ward: true }).wardEligible === true;
+        const res = enchant(goId, goWard ? { ward: true } : undefined);
         if (!res.ok) {
           if (RS.Audio) RS.Audio.deny();
           showPanelToast(res.reason || 'Cannot enchant', 'err');
