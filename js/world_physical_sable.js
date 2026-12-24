@@ -30,7 +30,8 @@
   // future gate approach. Cistern terraces -> north causeway -> Reedhaven
   // market axis -> spawn causeway -> venomreed bench -> Obsidian Gate mire.
   const districtRoads = [
-    [[13418,5798],[14600,3200],[16202,400]],                 // Blackwater Cistern -> Verdant Gate approach
+    // Branch off the Cistern trail before the solid cave entrance and pass through Verdant Gate Approach.
+    [[11336,8558],[14600,3200],[15000,1800],[16202,400]],
     [[33804,13016],[39600,8200],[45196,400]],                // Cathedral causeway -> Haven Strand crossing
     [[8230,15156],[4400,12800],[400,10696]],                 // Titan's Marsh Tomb -> Emerald Reach trailhead
     [[36706,17302],[42000,18200],[47600,19236]],             // Crooked Mire King's lair -> Sunscar Ridge approach
