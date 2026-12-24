@@ -11950,6 +11950,17 @@
     });
     if (parts.HeroRig) rigNode = parts.HeroRig;
 
+    // Record the authored rest pose of the leg bones before any mixer update
+    // poses the rig. The mounted seated pose (_applySeatedRiderPose) composes
+    // its seat deltas on top of these rest quaternions, so Idle/Walk/Run leg
+    // tracks cannot swing the rider's legs through the mount body; the mixer
+    // keeps full ownership of the rig every other frame (dismount restores).
+    for (const seatN of ['hips', 'thigh_L', 'thigh_R', 'shin_L', 'shin_R']) {
+      if (!bones[seatN]) continue;
+      bones[seatN].userData.restQuat = bones[seatN].quaternion.clone();
+      if (seatN === 'hips') bones[seatN].userData.restPos = bones[seatN].position.clone();
+    }
+
     // Share one skeleton across every skinned mesh (SkeletonUtils.clone makes a
     // skeleton per mesh) so the renderer uploads the bone texture once per frame.
     if (skinned.length) {
@@ -14281,12 +14292,25 @@
     'mounts/canoe_station': 'mounts/canoe_station.glb'
   };
 
+  // seatY places the rider root so the hero's hips (authored rest y≈88.5)
+  // settle just above the saddle surface measured from the actual mount GLB
+  // (saddleTop: topmost solid at seatX, z=0 in mount-local units). The exact
+  // seated height is clamped per-frame by _applySeatedRiderPose.
   const MOUNT_MODEL_SPECS = {
-    horse:        { model: 'mounts/mount_horse',     seatY: 84, seatX: -4,  bobAmp: 5.5, pitchAmp: 0.055 },
-    dire_wolf:    { model: 'mounts/mount_dire_wolf', seatY: 68, seatX: -8,  bobAmp: 4.5, pitchAmp: 0.065 },
-    giant_spider: { model: 'mounts/mount_spider',    seatY: 66, seatX: 12,  bobAmp: 3.0, pitchAmp: 0.030 },
-    warhorn_elk:  { model: 'mounts/mount_elk',       seatY: 92, seatX: -6,  bobAmp: 6.0, pitchAmp: 0.050 }
+    horse:        { model: 'mounts/mount_horse',     seatY: 60, seatX: -4,  bobAmp: 5.5, pitchAmp: 0.055, saddleTop: 138 },
+    dire_wolf:    { model: 'mounts/mount_dire_wolf', seatY: 40, seatX: -8,  bobAmp: 4.5, pitchAmp: 0.065, saddleTop: 118 },
+    giant_spider: { model: 'mounts/mount_spider',    seatY: 39, seatX: 12,  bobAmp: 3.0, pitchAmp: 0.030, saddleTop: 117.25 },
+    warhorn_elk:  { model: 'mounts/mount_elk',       seatY: 68, seatX: -6,  bobAmp: 6.0, pitchAmp: 0.050, saddleTop: 146 }
   };
+  // Seated-rider pose constants (authored hero units). Thigh/shin local deltas
+  // applied post-mixer while mounted: modest abduction plus a sagittal fold so
+  // knees bend ~94°, thighs straddle and shins/feet clear the mount body.
+  const SEATED_HIP_GAP = 10;                       // hips above saddleTop (fixture band 0–20)
+  const SEAT_THIGH_OUT = 26 * Math.PI / 180;       // abduction, thigh_L +X / thigh_R −X
+  const SEAT_THIGH_FWD = -40 * Math.PI / 180;      // sagittal tilt (local Z), both thighs
+  const SEAT_SHIN_FOLD = 55 * Math.PI / 180;       // knee flexion: shin L +X / R −X
+  const SEAT_SHIN_BACK = 80 * Math.PI / 180;       // shin sagittal tilt (local Z), feet tucked back
+  let _seatE = null, _seatQ = null, _seatV = null;
   const TRAVEL_LANDMARK_MODELS = ['mounts/spirit_tree', 'mounts/canoe_station'];
 
   // Prop keys that draw a home-grown .glb model instead of the hand-built GEO.
@@ -15680,6 +15704,7 @@
   Scene3D.prototype._updatePlayerMount = function (r, player, h, angle, speed, time, dt, dead) {
     const mounted = !!(RS.Mounts && RS.Mounts.isMounted && RS.Mounts.isMounted() && !dead && !(this.world && this.world.isDungeon));
     if (!mounted) {
+      this._riderMountSpec = null;
       if (this._mountGroup) this._mountGroup.visible = false;
       return;
     }
@@ -15705,9 +15730,11 @@
       }
     }
     if (!mesh) {
+      this._riderMountSpec = null;
       this._mountGroup.visible = false;
       return;
     }
+    this._riderMountSpec = spec;
     if (this._mountActiveKey !== spec.model) {
       for (const k in this._mountMeshes) {
         if (this._mountMeshes[k]) this._mountMeshes[k].visible = (k === spec.model);
@@ -15738,6 +15765,46 @@
     const sx = Math.cos(angle) * spec.seatX * HERO_SCALE;
     const sy = Math.sin(angle) * spec.seatX * HERO_SCALE;
     r.root.position.set(player.x + sx, h + spec.seatY * HERO_SCALE + bob * 0.85, player.y + sy);
+  };
+
+  // Seated-rider pose, applied after the hero mixer poses the rig each frame:
+  // local thigh/shin deltas override the gait clips' leg tracks (so Walk/Run
+  // cannot swing legs through the mount body) and the hips are clamped to the
+  // measured saddle surface. Not called while dismounted/dead, so the mixer
+  // restores the normal standing pose on the next frame after dismount.
+  Scene3D.prototype._applySeatedRiderPose = function (r, spec) {
+    const b = r.bones;
+    if (!b || !b.thigh_L || !b.thigh_R || !b.shin_L || !b.shin_R) return;
+    if (!_seatE) { _seatE = new THREE.Euler(); _seatQ = new THREE.Quaternion(); _seatV = new THREE.Vector3(); }
+    // Pin the pelvis to its authored rest transform: the gait clips' hips
+    // track would otherwise lean/twist/swing the (rigid) seated leg chain
+    // through the mount body mid-gallop. The torso above the hips keeps its
+    // animated motion, and the world-space saddle clamp below still owns hips
+    // height, so the rider bobs with the mount instead of floating over it.
+    if (b.hips) {
+      if (b.hips.userData.restQuat) b.hips.quaternion.copy(b.hips.userData.restQuat);
+      if (b.hips.userData.restPos) b.hips.position.copy(b.hips.userData.restPos);
+    }
+    // Absolute seated leg orientation = authored rest * seat delta. Composing
+    // on the rest quaternion (not on the animated pose) makes the seated pose
+    // identical during Idle, Walk and Run, so gait clips cannot unfold the
+    // knees or swing a foot across the mount body mid-gallop.
+    const seatBone = function (bone, ex, ey, ez) {
+      _seatE.set(ex, ey, ez, 'XYZ');
+      if (bone.userData && bone.userData.restQuat) bone.quaternion.copy(bone.userData.restQuat);
+      bone.quaternion.multiply(_seatQ.setFromEuler(_seatE));
+    };
+    seatBone(b.thigh_L, SEAT_THIGH_OUT, 0, SEAT_THIGH_FWD);
+    seatBone(b.thigh_R, -SEAT_THIGH_OUT, 0, SEAT_THIGH_FWD);
+    seatBone(b.shin_L, SEAT_SHIN_FOLD, 0, SEAT_SHIN_BACK);
+    seatBone(b.shin_R, -SEAT_SHIN_FOLD, 0, SEAT_SHIN_BACK);
+    // Exact saddle-relative hips height (mount-local y = saddleTop + gap).
+    if (this._mountGroup && b.hips) {
+      b.hips.getWorldPosition(_seatV);
+      this._mountGroup.worldToLocal(_seatV);
+      const dy = (spec.saddleTop + SEATED_HIP_GAP) - _seatV.y;
+      if (Math.abs(dy) > 0.01) r.root.position.y += dy * HERO_SCALE;
+    }
   };
 
   Scene3D.prototype._buildPropChunks = function (world) {
@@ -16699,6 +16766,7 @@
     if (r.isHero) {
       r.root.quaternion.setFromAxisAngle(_Y, -(angle + r.turnTwist));
       updateHeroPlayer(r, player, time, dt, dead, actionName, elapsed, dur);
+      if (this._riderMountSpec) this._applySeatedRiderPose(r, this._riderMountSpec);
       return;
     }
 
@@ -16941,6 +17009,13 @@
     r.hipR.rotation.set(0, 0, hipSwingR);
     r.kneeL.rotation.set(0, 0, -bendL);
     r.kneeR.rotation.set(0, 0, -bendR);
+    if (this._riderMountSpec) {
+      // Fallback rig seated pose: thighs angled down-forward, knees folded.
+      r.hipL.rotation.set(0, 0, -0.55);
+      r.hipR.rotation.set(0, 0, -0.55);
+      r.kneeL.rotation.set(0, 0, -1.45);
+      r.kneeR.rotation.set(0, 0, -1.45);
+    }
 
     // ---- head ---------------------------------------------------------------
     r.headGroup.position.set(0, PLAYER_HEAD_Y, 0);
