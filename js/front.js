@@ -734,9 +734,46 @@
     selectRegion(d.next.regionId);
   }
 
+  // ---- target farm guide authority -------------------------------------------------
+  // Earned boss hunts point only at real material sources: the region's own
+  // authored bossLairs / continentProfile dungeons when it declares them,
+  // otherwise the global authored lists (RS.BOSS_LAIRS / RS.DUNGEONS) — the
+  // same read-only authority the daily objective route uses. Nothing invented.
+  function bossFarmSources(region, bossId) {
+    if (!region || !bossId) return { lair: false, dungeon: false };
+    const lairs = region.bossLairs || RS.BOSS_LAIRS || [];
+    let lair = false;
+    for (let i = 0; i < lairs.length; i++) if (lairs[i] && lairs[i].boss === bossId) { lair = true; break; }
+    const dungeons = region.continentProfile ? region.continentProfile.dungeons : (RS.DUNGEONS || []);
+    let dungeon = false;
+    for (let i = 0; i < (dungeons || []).length; i++) if (dungeons[i] && dungeons[i].boss === bossId) { dungeon = true; break; }
+    return { lair, dungeon };
+  }
+
+  function bossFarmPresent(region, bossId) {
+    const s = bossFarmSources(region, bossId);
+    return s.lair || s.dungeon;
+  }
+
+  // Existing gate-legal regions that genuinely host the boss, in list order.
+  function legalFarmRegions(bossId) {
+    const out = [];
+    const list = (RS.Regions && RS.Regions.list) || [];
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (RS.ContinentRuntime && !RS.ContinentRuntime.gate(r.id).ok) continue;
+      if (bossFarmPresent(r, bossId)) out.push(r);
+    }
+    return out;
+  }
+
   // Earned boss Field Notes: only bosses the player has actually killed
   // (durable Save kill evidence → Alchemy.unlockStage === 2). Names only —
-  // no drop tables, weaknesses or other spoilers. Bounded to three.
+  // no drop tables, weaknesses, dungeon names or other spoilers. Bounded to
+  // three. The farm guide below points every earned boss either at a real
+  // native source in the selected region (lair / dungeon / both) or at the
+  // first existing gate-legal region that actually hosts it — never an
+  // unearned target, never a false unlock and never an auto-deploy.
   function fieldNotesHtml() {
     if (!RS.Alchemy || !RS.ENEMY_TYPES) return '';
     const ids = [];
@@ -747,11 +784,32 @@
       if (ids.length >= 3) break;
     }
     if (!ids.length) return '';
+    const region = RS.Regions && RS.Regions.get ? RS.Regions.get(state.regionId) : null;
     let h = '<section class="brief-field-notes" data-field-notes>' +
       '<div class="brief-field-notes-head">FIELD NOTES · BOSS TACTICS REVIEWED</div>';
     for (const id of ids) {
       h += '<button type="button" class="brief-field-note" data-field-boss="' + esc(id) + '">' +
         esc(RS.ENEMY_TYPES[id].name) + '</button>';
+    }
+    let farm = '';
+    for (const id of ids) {
+      const name = esc(RS.ENEMY_TYPES[id].name);
+      const src = bossFarmSources(region, id);
+      if (src.lair || src.dungeon) {
+        const kind = src.lair && src.dungeon ? 'both' : (src.lair ? 'lair' : 'dungeon');
+        const where = kind === 'both' ? 'lair and dungeon' : (kind === 'lair' ? 'native lair' : 'dungeon');
+        farm += '<div class="brief-farm-note" data-farm-boss="' + esc(id) +
+          '" data-farm-source="' + kind + '">' + name + ' · hunted here — ' + where + ' present</div>';
+      } else {
+        const legal = legalFarmRegions(id);
+        const dest = legal.length ? legal[0] : null;
+        farm += '<button type="button" class="brief-farm-note" data-farm-boss="' + esc(id) + '"' +
+          (dest ? ' data-farm-region="' + esc(dest.id) + '"' : ' disabled') + '>' +
+          name + (dest ? ' · not here — hunt in ' + esc(dest.name) : ' · no legal region yet') + '</button>';
+      }
+    }
+    if (farm) {
+      h += '<div class="brief-farm-head">FIELD HUNT GUIDE · EARNED TARGETS</div>' + farm;
     }
     return h + '</section>';
   }
@@ -770,6 +828,34 @@
     }
     if (RS.Audio) RS.Audio.click();
     RS.Alchemy.openBestiaryModal({ monsterId: bossId });
+  }
+
+  // Farm-guide route: revalidates everything against live state before moving
+  // the selection — the select screen must still be open, the kill evidence
+  // must still be earned, and the destination must still be a gate-legal
+  // region that actually hosts the boss through a real lair/dungeon source.
+  // Rendered markup (stale after close/reset) is never trusted. selectRegion
+  // rechecks the gate once more and only changes the selection — no deploy,
+  // no Save, contract or modifier mutation.
+  function farmRouteGo(bossId, regionId) {
+    if (!selectOpen) return;
+    const def = RS.ENEMY_TYPES && RS.ENEMY_TYPES[bossId];
+    if (!def || !def.boss) {
+      if (RS.Audio) RS.Audio.deny();
+      return;
+    }
+    if (!RS.Alchemy || RS.Alchemy.unlockStage(bossId) !== 2) {
+      if (RS.Audio) RS.Audio.deny();
+      return;
+    }
+    const region = typeof regionId === 'string' && RS.Regions && RS.Regions.has(regionId)
+      ? RS.Regions.get(regionId) : null;
+    if (!region || !RS.ContinentRuntime || !RS.ContinentRuntime.gate(regionId).ok || !bossFarmPresent(region, bossId)) {
+      if (RS.Audio) RS.Audio.deny();
+      return;
+    }
+    if (RS.Audio) RS.Audio.click();
+    selectRegion(regionId);
   }
 
   function renderBrief() {
@@ -1154,6 +1240,12 @@
         if (btn) {
           e.preventDefault();
           expeditionFocus();
+          return;
+        }
+        const farm = e.target.closest('[data-farm-boss][data-farm-region]');
+        if (farm) {
+          e.preventDefault();
+          farmRouteGo(farm.getAttribute('data-farm-boss'), farm.getAttribute('data-farm-region'));
           return;
         }
         const note = e.target.closest('[data-field-boss]');
