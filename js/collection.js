@@ -940,6 +940,13 @@
         return { ok: false, msg: 'Invalid attunement — casket untouched' };
       }
       focus = 'supplies';
+      // Explicit attunement is a bank-only transaction: it must have a real
+      // stash debit (consumeFromStash === true) before any rolling, write or
+      // feedback. Any other value fails closed — never a free payout on the
+      // legacy non-bank path. Ordinary (no-focus) calls keep legacy behavior.
+      if (consumeFromStash !== true) {
+        return { ok: false, msg: 'Attunement requires a bank casket debit — casket untouched' };
+      }
     }
     if (!consumeFromStash) {
       // Non-bank path: unchanged legacy behavior.
