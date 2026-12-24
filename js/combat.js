@@ -2689,10 +2689,15 @@
     // Roll critical hits from worn gear: +50% base crit damage plus the
     // gear's crit-damage bonus. Style-typed mastery crit (melee/ranged) is
     // credited only to the combat style it is advertised for; generic gear
-    // crit applies everywhere. Existing 0.75 / 2.0 caps still apply to the sum.
+    // crit applies everywhere. Earned biome diary perks (e.g. Ruined Haven's
+    // +5% Critical Chance) are generic and also apply to every style. The
+    // existing 0.75 / 2.0 caps still apply to the sums; with no gear crit,
+    // no typed crit and no earned diary perk the chance stays 0 (no crit).
     const typedCritChance = skillId === 'melee' ? (gs.meleeCritChance || 0)
       : (skillId === 'ranged' ? (gs.rangedCritChance || 0) : 0);
-    const critChance = Math.min(0.75, (gs.critChance || 0) + typedCritChance);
+    const diaryCritChance = (RS.Collection && RS.Collection.getDiaryPerks)
+      ? ((RS.Collection.getDiaryPerks() || {}).critBonus || 0) : 0;
+    const critChance = Math.min(0.75, (gs.critChance || 0) + typedCritChance + diaryCritChance);
     const crit = critChance > 0 && this.rng() < critChance;
     const typedCritMult = skillId === 'melee' ? (gs.meleeCritMult || 0) : 0;
     if (crit) dmg = dmg * (1.5 + Math.min(2.0, (gs.critMult || 0) + typedCritMult));
