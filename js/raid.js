@@ -14,12 +14,15 @@
     },
   };
 
+  // Roaming Elite Bounties of the lost order. Each real name carries a realm
+  // loot clue: the relic a hunter may claim from the bounty pile (see
+  // onEnemyDeath). Values stay inside the existing item catalog.
   const BOUNTY_NAMES = [
-    { name: 'Vex the Ashblade', kind: 'raider', title: 'Ashblade' },
-    { name: 'Grimjaw Ironhide', kind: 'goblin', title: 'Ironhide' },
-    { name: 'Morvath the Fen-Stalker', kind: 'wraith', title: 'Fen-Stalker' },
-    { name: 'Kaelen Frostbane', kind: 'cultist', title: 'Frostbane' },
-    { name: 'Sable the Reaver', kind: 'skeleton', title: 'Reaver' },
+    { name: 'Vex the Ashblade', kind: 'raider', title: 'Ashblade', relic: { id: 'rune_fire', count: 2 } },
+    { name: 'Grimjaw Ironhide', kind: 'goblin', title: 'Ironhide', relic: { id: 'ore', count: 1 } },
+    { name: 'Morvath the Fen-Stalker', kind: 'wraith', title: 'Fen-Stalker', relic: { id: 'herb', count: 2 } },
+    { name: 'Kaelen Frostbane', kind: 'cultist', title: 'Frostbane', relic: { id: 'rune_frost', count: 2 } },
+    { name: 'Sable the Reaver', kind: 'skeleton', title: 'Reaver', relic: { id: 'ether', count: 2 } },
   ];
 
   // Elemental shrine trials: a Cursed Shrine takes on the identity of the
@@ -298,6 +301,7 @@
       tier: Math.max(2, (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(bntSpot.x, bntSpot.y, world).tier : 3),
       enemy: null,
       done: false,
+      relic: bDef.relic || null, // realm loot clue carried by the real bounty name
     };
     const bEnemy = spawnEncounterEnemy(world, combat, bDef.kind, bntSpot.x, bntSpot.y, rng, 'champion', {
       encounterId: bntEnc.id,
@@ -534,16 +538,48 @@
         if (enc.id !== enemy.encounterId || enc.done) continue;
 
         if (enc.kind === 'bounty') {
+          // Bounty of the lost order: only the raid's actual tracked bounty
+          // enemy, genuinely dead (alive === false), while the raid is still
+          // active, earns the bounty. A repeated death callback, a loose foe
+          // merely sharing the encounter id (or one from another world), or a
+          // callback arriving after a terminal raid (mia/killed/extracted)
+          // must not mark the bounty done, credit the objective or spawn a
+          // second pile.
+          if (this.state !== 'active' || enemy.alive !== false || enemy !== enc.enemy) continue;
+          // Wrong-world invariant: bounty credit requires the true active
+          // overworld and the dead actor's current world identity. The
+          // combat system must not be wrapped around a dungeon session
+          // (Combat.enterDungeonWorld swaps the roster/world), and the
+          // exact tracked actor must be a member of that world's CURRENT
+          // enemy roster. A stale or delayed callback from another world
+          // never credits, mutates the objective or spawns a pile
+          // underground; the same genuine overworld callback still pays
+          // out exactly once.
+          if (!combat || combat._outer || !combat.enemies || combat.enemies.indexOf(enemy) < 0) continue;
           enc.done = true;
           if (RS.Render) {
             RS.Render.burstEmbers(enemy.x, enemy.y, 18);
             RS.Render.spawnFloat('BOUNTY SLAIN: ' + enc.name.toUpperCase(), enemy.x, enemy.y - 56, '#ffd166', 17);
           }
           if (lootSys && lootSys._spawnDrop) {
-            lootSys._spawnDrop(enemy.x, enemy.y, [
-              { id: 'coins', count: 220 },
-              { id: 'soul_gem', count: 1 },
-            ], 3, enc.name + "'s Bounty");
+            // Part of the fixed 220gp coin reward is replaced by a thematic
+            // existing-catalog relic hinted by the bounty's real name.
+            // The original soul gem is unchanged, and the pile's catalog
+            // value never exceeds the original total (220 + gem) + 40gp.
+            const items = [{ id: 'soul_gem', count: 1 }];
+            let coins = 220;
+            const relicDef = enc.relic && RS.ITEMS && RS.ITEMS[enc.relic.id];
+            if (relicDef) {
+              const perUnit = relicDef.value || 0;
+              let count = Math.max(1, Math.floor(enc.relic.count) || 1);
+              if (perUnit > 0) {
+                count = Math.min(count, Math.max(0, Math.floor(220 / perUnit)));
+                coins = Math.max(0, coins - perUnit * count);
+                if (count > 0) items.push({ id: enc.relic.id, count: count });
+              }
+            }
+            items.unshift({ id: 'coins', count: coins });
+            lootSys._spawnDrop(enemy.x, enemy.y, items, 3, enc.name + "'s Bounty");
           }
           this._onEncounterComplete(enc, player);
         } else if (enc.kind === 'caravan') {
