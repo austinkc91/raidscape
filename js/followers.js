@@ -972,6 +972,7 @@
     for (let i = 0; i < combat.enemies.length; i++) {
       const en = combat.enemies[i];
       if (!en || !en.alive || en.hp <= 0 || en.removed) continue;
+      if (en.isRivalRaider && en.attitude !== 'hostile') continue;
       const dP = Math.hypot(en.x - player.x, en.y - player.y);
       if (dP > WOLF_SCENT_RANGE) continue;
       // Visible foes need no scent warning.
