@@ -478,6 +478,50 @@
     return idx;
   }
 
+  // ---- Daily contract need marker on real loot rows ----
+  // Returns the exact live missing count for the active raid's item contract
+  // for the given item id, or 0 when no cue is warranted. Every gate fails
+  // closed: no RS.Contracts, no active raid, non-item contract, wrong live
+  // extraction region, already claimed today, or an already-satisfied pack
+  // all render no marker. The missing count always derives from the REAL pack
+  // (tracker.itemCount over the live inventory, with a direct countItem
+  // fallback), never the possibly stale tracker.count. Purely informational:
+  // it never reorders rows, changes take/source identity or touches rewards.
+  function contractNeedFor(loot, itemId) {
+    if (!loot || !itemId || !RS.Contracts) return 0;
+    const raid = loot.raid;
+    if (!raid || raid.state !== 'active') return 0;
+    const contract = raid.contract || (loot.contractTracker && loot.contractTracker.contract) || null;
+    if (!contract || contract.kind !== 'item' || !contract.item || contract.item !== itemId) return 0;
+    const goal = contract.count || 0;
+    if (goal <= 0) return 0;
+    // Live region gate: the tracker's region can be stale, so compare against
+    // the region the raid is actually in right now.
+    if (contract.region) {
+      const live = loot.world && loot.world.region;
+      if (!live || live.id !== contract.region) return 0;
+    }
+    if (RS.Contracts.isCompletedToday && RS.Contracts.isCompletedToday(contract.id)) return 0;
+    const inv = loot.inv;
+    let have = 0;
+    const tracker = loot.contractTracker;
+    if (tracker && tracker.itemCount && tracker.contract === contract) {
+      have = tracker.itemCount(inv);
+    } else if (inv && RS.Contracts.countItem) {
+      have = RS.Contracts.countItem(inv.items, itemId) + RS.Contracts.countItem(inv.consumables, itemId);
+    }
+    const need = goal - have;
+    return need > 0 ? need : 0;
+  }
+
+  // Visible companion for the data-contract-needed row attribute; inline
+  // styling keeps the cue readable without touching shared CSS.
+  function contractNeedBadge(need) {
+    return need > 0
+      ? '<span class="lr-need" style="font:700 8px/1 var(--mono);letter-spacing:.06em;color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:2px 4px;margin-left:5px;white-space:nowrap;vertical-align:1px">NEED ' + need + '</span>'
+      : '';
+  }
+
   function rowHtml(def, count, opts) {
     opts = opts || {};
     const badge = opts.showLock ? lockBadgeHtml(def) : '';
@@ -584,10 +628,11 @@
           const ri = areaRows.length;
           areaRows.push({ src: src, i: i });
           const srcLabel = (src.name || 'Remains Pile').toUpperCase();
-          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '" data-ri="' + ri + '">' +
+          const need = contractNeedFor(loot, st.id);
+          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '" data-ri="' + ri + '"' + (need > 0 ? ' data-contract-needed="' + need + '"' : '') + '>' +
             '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
             '<div class="lr-info">' +
-              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' +
+              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + contractNeedBadge(need) +
                 '<span class="lr-src" style="font:700 8px/1 var(--mono);letter-spacing:.06em;color:var(--faint);border:1px solid var(--line-strong);border-radius:3px;padding:2px 4px;margin-left:5px;white-space:nowrap;vertical-align:1px">' + srcLabel + '</span>' + badge + '</div>' +
               '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
                 (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
@@ -616,10 +661,11 @@
           const rc = RS.RARITY[def.rarity] || RS.RARITY.common;
           const btnLabel = blocked ? 'FULL' : (fit < st.count ? 'TAKE ' + fit : 'TAKE');
           const badge = lockBadgeHtml(def);
-          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '" data-take="' + i + '">' +
+          const need = contractNeedFor(loot, st.id);
+          html += '<div class="loot-row r-' + def.rarity + (blocked ? ' blocked' : '') + (badge ? ' req-lock' : '') + '" data-take="' + i + '"' + (need > 0 ? ' data-contract-needed="' + need + '"' : '') + '>' +
             '<div class="lr-ico">' + Items.icon(def.id) + '</div>' +
             '<div class="lr-info">' +
-              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + badge + '</div>' +
+              '<div class="lr-name">' + def.name + ' <span class="lr-count">×' + st.count + '</span>' + contractNeedBadge(need) + badge + '</div>' +
               '<div class="lr-meta">' + Items.summary(def) + ' · ' + Items.fmtWeight(def.weight * st.count) + ' · ' + Items.fmtValue(def.value * st.count) +
               (blocked ? ' · <span class="lr-warn">NO SPACE</span>' : '') + '</div>' +
             '</div>' +
