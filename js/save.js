@@ -235,6 +235,18 @@
     return ['head', 'cape', 'neck', 'weapon', 'shield', 'body', 'legs', 'gloves', 'boots', 'ring', 'ammo'];
   }
 
+  function ownValue(obj, key) {
+    return obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+  }
+
+  function selectedGear(lo, slot) {
+    const gear = ownValue(lo, 'gear');
+    if (gear && Object.prototype.hasOwnProperty.call(gear, slot)) return gear[slot];
+    if (slot === 'weapon') return ownValue(lo, 'weapon');
+    if (slot === 'body') return ownValue(lo, 'armor');
+    return null;
+  }
+
   // Derive a loadout that is actually backed by the stash and satisfies the
   // skill requirements of every piece. Each pick reserves its items so the
   // same stack can't be equipped twice (ammo reserves its stack count).
@@ -249,24 +261,19 @@
     function avail(id, need) { return (counts[id] || 0) - (used[id] || 0) >= need; }
     function reserve(id, need) { used[id] = (used[id] || 0) + need; }
 
-    // Accept the new slot map, plus legacy weapon/armor fields from v14 saves.
-    const map = {};
-    if (lo.gear && typeof lo.gear === 'object') {
-      for (const k in lo.gear) map[k] = lo.gear[k];
-    }
-    if (!map.weapon && lo.weapon) map.weapon = lo.weapon;
-    if (!map.body && lo.armor) map.body = lo.armor;
-
+    // Explicit empty slots override stale v14 aliases. Only own selections
+    // can reserve items, including when callers supply a sparse slot map.
+    const meds = ownValue(lo, 'meds');
     const slots = slotOrder();
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
-      const id = map[slot];
+      const id = selectedGear(lo, slot);
       const def = itemDef(id);
       if (!def) continue;
       if (EQ && EQ.slotOf(def) !== slot) continue;
       if (EQ && !EQ.meetsReq(def, lf)) continue;
       if (slot === 'ammo') {
-        let n = Math.floor(num(lo.ammoCount, 0));
+        let n = Math.floor(num(ownValue(lo, 'ammoCount'), 0));
         if (n <= 0) n = 1;
         const maxStack = def.maxStack || 99;
         const have = (counts[id] || 0) - (used[id] || 0);
@@ -281,9 +288,9 @@
         reserve(id, 1);
       }
     }
-    if (Array.isArray(lo.meds)) {
+    if (Array.isArray(meds)) {
       for (let i = 0; i < 2; i++) {
-        const id = lo.meds[i];
+        const id = ownValue(meds, i);
         const def = itemDef(id);
         if (usableConsumable(def) && avail(id, 1)) {
           out.meds[i] = id;
@@ -559,7 +566,8 @@
 
     const migLevel = function (skill) { return migrateLevel(out, skill); };
     const lo = raw.loadout && typeof raw.loadout === 'object' ? raw.loadout : null;
-    if (lo) out.loadout = fillLoadoutDefaults(out.stash, normalizeLoadout(out.stash, lo, migLevel), migLevel);
+    // A saved loadout is a selection, including its empty slots.
+    if (lo) out.loadout = normalizeLoadout(out.stash, lo, migLevel);
     else if (hadStash) out.loadout = fillLoadoutDefaults(out.stash, { gear: emptyGearMap(), ammoCount: 0, meds: [null, null] }, migLevel);
     // else: keep starter defaults (valid against starter stash)
 
@@ -1470,18 +1478,19 @@
     const map = {};
     const lo = data.loadout;
     if (!lo) return map;
-    const g = lo.gear || {};
+    const meds = ownValue(lo, 'meds');
     const order = slotOrder();
     for (let i = 0; i < order.length; i++) {
       const s = order[i];
-      const id = g[s];
+      const id = selectedGear(lo, s);
       if (!id) continue;
-      const qty = s === 'ammo' ? Math.max(1, Math.floor(num(lo.ammoCount, 1))) : 1;
+      const qty = s === 'ammo' ? Math.max(1, Math.floor(num(ownValue(lo, 'ammoCount'), 1))) : 1;
       map[id] = (map[id] || 0) + qty;
     }
-    if (Array.isArray(lo.meds)) {
-      for (let i = 0; i < lo.meds.length; i++) {
-        if (lo.meds[i]) map[lo.meds[i]] = (map[lo.meds[i]] || 0) + 1;
+    if (Array.isArray(meds)) {
+      for (let i = 0; i < 2; i++) {
+        const id = ownValue(meds, i);
+        if (id) map[id] = (map[id] || 0) + 1;
       }
     }
     return map;
@@ -1560,31 +1569,50 @@
         order.push(s.id);
       }
     }
-    data.stash = order.map(function (id) { return merged[id]; });
-    normalizeLoadout(data.stash, data.loadout, runtimeLevel);
-    save();
-    return { stacks: data.stash.length, merged: mergedCount };
+    const stash = order.map(function (id) { return merged[id]; });
+    if (!commitHomeChanges({ stash })) return false;
+    return { stacks: stash.length, merged: mergedCount };
+  }
+
+  // Stage replacements without touching live references. A storage adapter
+  // may silently drop/truncate a write or throw after replacing the value.
+  function commitHomeChanges(changes) {
+    if (txOpen()) return false;
+    let storage, before, next;
+    try {
+      storage = window.localStorage;
+      before = storage.getItem(KEY);
+      next = JSON.stringify(Object.assign({}, data, changes));
+    } catch (e) { return false; }
+    try {
+      storage.setItem(KEY, next);
+      if (storage.getItem(KEY) !== next) throw new Error('Incomplete save');
+    } catch (e) {
+      // Even a failed verification read can follow a successful write.
+      try { if (storage.getItem(KEY) === before) return false; }
+      catch (readError) { /* restore from the snapshot below */ }
+      try {
+        if (before == null) storage.removeItem(KEY);
+        else storage.setItem(KEY, before);
+        if (storage.getItem(KEY) !== before) throw new Error('Incomplete restore');
+      } catch (restoreError) {
+        console.warn('Raidscape: could not restore previous save', restoreError);
+      }
+      return false;
+    }
+    Object.assign(data, changes);
+    return true;
   }
 
   function depositLoadoutExtras() {
-    const cur = normalizeLoadout(data.stash, data.loadout, runtimeLevel);
-    let cleared = 0;
-    for (let i = 0; i < 2; i++) {
-      if (cur.meds && cur.meds[i]) { cur.meds[i] = null; cleared++; }
+    const cur = validateLoadout(false);
+    // The bank owns the stacks already. Release reservations only, keeping
+    // the selected weapon as promised by both Home controls.
+    let cleared = cur.meds.filter(Boolean).length;
+    for (const slot of slotOrder()) {
+      if (slot !== 'weapon' && cur.gear[slot]) cleared++;
     }
-    if (cur.gear) {
-      for (const slot in cur.gear) {
-        if (slot === 'weapon') continue;
-        if (cur.gear[slot]) {
-          cur.gear[slot] = null;
-          if (slot === 'ammo') cur.ammoCount = 0;
-          cleared++;
-        }
-      }
-    }
-    data.loadout = normalizeLoadout(data.stash, cur, runtimeLevel);
-    save();
-    return cleared;
+    return setLoadout({ gear: { weapon: cur.gear.weapon } }) ? cleared : false;
   }
   // ---------------------------------------------------------- loadout api
   function validateLoadout(commit) {
@@ -1594,27 +1622,23 @@
   }
 
   function setLoadout(lo) {
-    data.loadout = normalizeLoadout(data.stash, lo, runtimeLevel);
-    save();
-    return data.loadout;
+    const loadout = normalizeLoadout(data.stash, lo, runtimeLevel);
+    return commitHomeChanges({ loadout }) ? loadout : false;
   }
 
   function loadoutValue(lo) {
     if (!lo) return 0;
     let v = 0;
-    if (lo.gear) {
-      for (const slot in lo.gear) {
-        const d = itemDef(lo.gear[slot]);
-        if (!d) continue;
-        const mult = slot === 'ammo' ? Math.max(0, Math.floor(lo.ammoCount || 1)) : 1;
-        v += d.value * mult;
-      }
-    } else {
-      if (lo.weapon) { const d = itemDef(lo.weapon); if (d) v += d.value; }
-      if (lo.armor) { const d = itemDef(lo.armor); if (d) v += d.value; }
+    for (const slot of slotOrder()) {
+      const d = itemDef(selectedGear(lo, slot));
+      if (!d) continue;
+      const mult = slot === 'ammo' ? Math.max(0, Math.floor(ownValue(lo, 'ammoCount') || 1)) : 1;
+      v += d.value * mult;
     }
+    const meds = ownValue(lo, 'meds');
     for (let i = 0; i < 2; i++) {
-      if (lo.meds && lo.meds[i]) { const d = itemDef(lo.meds[i]); if (d) v += d.value; }
+      const d = itemDef(ownValue(meds, i));
+      if (d) v += d.value;
     }
     return v;
   }
@@ -1674,9 +1698,7 @@
       const best = bestWeaponId(data.stash, runtimeLevel, used);
       if (best) lo.gear.weapon = best;
     }
-    data.loadout = fillLoadoutDefaults(data.stash, lo, runtimeLevel);
-    save();
-    return data.loadout;
+    return setLoadout(fillLoadoutDefaults(data.stash, lo, runtimeLevel));
   }
 
   // Validate the loadout, take it out of the stash and return everything the
