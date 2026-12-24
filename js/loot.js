@@ -3426,8 +3426,10 @@
       let needSlots = 0;
       if (backCount > 0 && backDef) {
         const bmax = Math.max(1, backDef.maxStack || 1);
+        // 31pack-stack-capacity: sum room across ALL matching stacks, not just
+        // the first one, so the preflight matches what _addRawStack actually does.
         let room = 0;
-        for (let i = 0; i < sim.length; i++) if (sim[i].id === backId) { room = Math.max(0, bmax - sim[i].count); break; }
+        for (let i = 0; i < sim.length; i++) if (sim[i].id === backId) room += Math.max(0, bmax - sim[i].count);
         needSlots = Math.ceil(Math.max(0, backCount - room) / bmax);
       }
       if (needSlots > this.slots - sim.length) return { ok: false, msg: 'PACK FULL' };
@@ -3513,11 +3515,14 @@
     if (!def || count <= 0) return 0;
     const wanted = count;
     const maxStack = def.maxStack || 1;
-    let st = this._stack(id);
-    if (st && st.count + count <= maxStack) { st.count += count; return count; }
-    if (st) {
-      const room = maxStack - st.count;
-      if (room > 0) { st.count += room; count -= room; }
+    // 31pack-stack-capacity: fill EVERY existing partial matching stack in
+    // slot order before opening new slots — an earlier full stack must not
+    // mask later stacks that still have physical room.
+    for (let i = 0; i < this.items.length && count > 0; i++) {
+      const st = this.items[i];
+      if (st.id !== id) continue;
+      const room = Math.max(0, maxStack - st.count);
+      if (room > 0) { const take = Math.min(room, count); st.count += take; count -= take; }
     }
     while (count > 0 && this.items.length < this.slots) {
       const take = Math.min(count, maxStack);
@@ -3612,9 +3617,13 @@
     if (def.weight > 0) n = Math.min(n, Math.floor((remW + 1e-6) / def.weight));
     if (n <= 0) return 0;
     const maxStack = def.maxStack || 1;
-    const existing = this._stack(id);
+    // 31pack-stack-capacity: total the room in EVERY matching partial stack;
+    // an earlier full slot must not hide later stacks that can still take units.
     let room = 0;
-    if (existing) room += Math.max(0, maxStack - existing.count);
+    for (let i = 0; i < this.items.length; i++) {
+      const st = this.items[i];
+      if (st.id === id) room += Math.max(0, maxStack - st.count);
+    }
     const freeSlots = this.slots - this.items.length;
     if (freeSlots > 0) room += freeSlots * maxStack;
     n = Math.min(n, room);
@@ -3634,12 +3643,13 @@
     if (n <= 0) return 0;
     const maxStack = def.maxStack || 1;
     const added = n;
-    // Fill existing stack first.
-    let st = this._stack(id);
-    if (st) {
-      const take = Math.min(n, maxStack - st.count);
-      st.count += take;
-      n -= take;
+    // 31pack-stack-capacity: fill existing partial stacks in slot order (all of
+    // them) before creating new slots, matching maxFit's summed capacity.
+    for (let i = 0; i < this.items.length && n > 0; i++) {
+      const st = this.items[i];
+      if (st.id !== id) continue;
+      const room = Math.max(0, maxStack - st.count);
+      if (room > 0) { const take = Math.min(n, room); st.count += take; n -= take; }
     }
     while (n > 0 && this.items.length < this.slots) {
       const take = Math.min(n, maxStack);
