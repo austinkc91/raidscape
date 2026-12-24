@@ -226,6 +226,43 @@
       bossArchetypes:c.bossChain.map(b=>encounterDefs(b.regionId)?.bossArchetype||null),
       playable:!!RS.ContinentCampaigns?.get(c.id)&&c.requiredRegions.every(id=>isPlayable(id,{})),reason:RS.ContinentCampaigns?.get(c.id)?'Native campaign uses existing boss mechanics; visit its entrance and extract to bank progress.':'Distinct multi-stage raid and transactional rewards are not implemented.'}));
   }
+  // Veilbound Pilgrimage: four authored chapters covering the 13 real
+  // signature landmark discoveries. A purely derived view over the existing
+  // native landmark:<id> discovery keys written by Discovery. It never grants
+  // unlocks, rewards, persistence or economy changes of its own.
+  const PILGRIMAGE_CHAPTERS = Object.freeze([
+    {name:'The Pilgrim’s Road', regions:['verdant','tide','emerald','sable']},
+    {name:'The Storm-Crested North', regions:['storm','frost','aurora']},
+    {name:'The Sun and Ash', regions:['sun','ash','star']},
+    {name:'The Shattered End', regions:['dread','obs','abyss']}
+  ]);
+  function pilgrimageStatus(context={}) {
+    const D=RS.ContinentData;
+    if(!D || typeof D.getRegion!=='function')
+      return {chapters:PILGRIMAGE_CHAPTERS.map(c=>({name:c.name,steps:[],complete:false})),total:0,discovered:0,next:null};
+    const save=context.save===undefined?RS.Save:context.save;
+    const chapters=PILGRIMAGE_CHAPTERS.map(c=>{
+      const steps=c.regions.map(id=>{
+        const r=D.getRegion(id);
+        const key='landmark:'+id+'-landmark';
+        return {regionId:id,key,
+          name:r&&r.landmark&&typeof r.landmark.name==='string'?r.landmark.name:id,
+          discovered:!!(save&&typeof save.isDiscovered==='function'&&save.isDiscovered(key)===true)};
+      });
+      return {name:c.name,steps,complete:steps.length>0&&steps.every(s=>s.discovered)};
+    });
+    const all=chapters.flatMap(c=>c.steps);
+    const discovered=all.filter(s=>s.discovered).length;
+    // Recommend the first undiscovered landmark that is actually enterable
+    // right now (native level + discovery gate); otherwise null, never a fake.
+    let next=null;
+    outer: for(const c of chapters){
+      for(const s of c.steps){
+        if(!s.discovered&&entryCheck(s.regionId,context).ok){next=s;break outer;}
+      }
+    }
+    return {chapters,total:all.length,discovered,next};
+  }
   RS.ContinentProgression=Object.freeze({combatLevel,canUnlock,entryCheck,isPlayable,lootPool,encounterDefs,
-    extractionAccess,rewardFor,resourceFor,campaigns});
+    extractionAccess,rewardFor,resourceFor,campaigns,pilgrimageStatus});
 })();

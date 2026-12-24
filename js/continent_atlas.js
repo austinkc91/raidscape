@@ -32,11 +32,20 @@
 .rs-ca-region-btn{flex:0 0 auto;padding:6px 9px!important;max-width:180px;min-height:28px;font-size:10px!important;line-height:1.1!important;color:#d9dbc6!important;background:#28383b!important;border:1px solid #5e736c!important;border-radius:5px!important;white-space:nowrap;cursor:pointer}
 .rs-ca-region-btn[aria-pressed="true"]{border-color:#e2c489!important;color:#ffe0a2!important;background:#423b2b!important}
 .rs-ca-foot{font-size:10px;line-height:1.25;color:#aebcb2;margin:0}
+.rs-ca-pilgrim{display:flex;align-items:center;gap:8px;flex:none;min-width:0;padding:5px 9px;border:1px solid #7a6a45;border-radius:6px;background:linear-gradient(#263632,#1c2a2c);font-size:11px;line-height:1.2}
+.rs-ca-pilgrim[hidden]{display:none!important}
+.rs-ca-pilgrim-title{font-weight:800;color:var(--ca-gold);text-transform:uppercase;letter-spacing:.06em;font-size:10px;white-space:nowrap}
+.rs-ca-pilgrim-progress{font-weight:800;color:#f4e6ca;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-ca-pilgrim-track{display:flex;gap:3px;align-items:center;flex:none}
+.rs-ca-pilgrim-dot{width:7px;height:7px;border-radius:50%;background:#3a4a48;border:1px solid #5e736c;display:inline-block}
+.rs-ca-pilgrim-dot.on{background:#e2c489;border-color:#ffe29b}
+.rs-ca-pilgrim-next{color:#cfe3d2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:500px) and (orientation:landscape){
  .rs-ca{gap:4px}.rs-ca-title{font-size:15px}.rs-ca-view{gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(190px,1fr)}
  .rs-ca-map{width:min(100%,calc((100vh - 90px) * 1.5))}
  .rs-ca-panel{padding:7px;gap:5px}.rs-ca-region-name{font-size:16px}.rs-ca-desc{font-size:10px}.rs-ca-detail{font-size:10px;gap:2px 4px;grid-template-columns:56px 1fr}
  .rs-ca-kicker,.rs-ca-foot{font-size:9px}.rs-ca-pin{width:30px;height:30px;font-size:11px!important}.rs-ca-region-btn{min-height:28px;padding:4px 7px!important}
+ .rs-ca-pilgrim{padding:3px 8px;gap:6px}.rs-ca-pilgrim-title,.rs-ca-pilgrim-progress{font-size:9px}.rs-ca-pilgrim-next{font-size:10px}.rs-ca-pilgrim-dot{width:6px;height:6px}
  .rs-ca-entry{padding:8px 5px!important;min-height:36px}
 }
 @media(max-width:560px) and (orientation:portrait){.rs-ca-view{grid-template-columns:1fr}.rs-ca-panel{max-height:none}}
@@ -115,7 +124,35 @@
     const img=node('img','rs-ca-mapimg');img.src='assets/art/continent-atlas.jpg';img.alt='Approved continent geography: home kingdom in the centre, northern mountains, western forests, southern isles, eastern high-risk realms';img.draggable=false;
     map.appendChild(img);view.append(map,panel);
     const foot=node('p','rs-ca-foot rs-ca-foot-global','Gold routes mark regional crossings. Each region requires level and discovery before entry.');
-    root.append(heading,view,list,foot);container.replaceChildren(root);
+    // Veilbound Pilgrimage compact row: live native discovery progress and the
+    // actual enterable recommendation. Pure view; never unlocks or rewards.
+    const pilgrim=node('div','rs-ca-pilgrim');
+    pilgrim.setAttribute('aria-label','Veilbound Pilgrimage progress');
+    function pilgrimRender(){
+      const P=RS.ContinentProgression;
+      if(!P||typeof P.pilgrimageStatus!=='function'){pilgrim.hidden=true;return;}
+      const st=P.pilgrimageStatus();
+      pilgrim.hidden=false;pilgrim.replaceChildren();
+      pilgrim.append(node('span','rs-ca-pilgrim-title','Veilbound Pilgrimage'),
+        node('span','rs-ca-pilgrim-progress',st.discovered+'/'+st.total));
+      const track=node('span','rs-ca-pilgrim-track');track.setAttribute('aria-hidden','true');
+      for(const c of st.chapters)for(const s of c.steps){
+        const d=node('i','rs-ca-pilgrim-dot'+(s.discovered?' on':''));d.title=s.name;track.append(d);
+      }
+      pilgrim.append(track);
+      const note=node('span','rs-ca-pilgrim-next');
+      if(st.total===0)note.textContent='No authored landmarks';
+      else if(st.discovered>=st.total)note.textContent='Complete — all '+st.total+' landmarks discovered';
+      else if(st.next){const r=D.getRegion(st.next.regionId);note.textContent='Next: '+st.next.name+(r?' · '+r.name:'');}
+      else{
+        const first=st.chapters.flatMap(c=>c.steps).find(s=>!s.discovered);
+        const chk=first?P.entryCheck(first.regionId):null;
+        note.textContent=first?('Locked — '+(chk&&chk.reason?chk.reason:first.name)):'';
+      }
+      pilgrim.append(note);
+    }
+    pilgrimRender();
+    root.append(heading,pilgrim,view,list,foot);container.replaceChildren(root);
     const markers=new Map(),tabs=new Map();
     // Center coordinates are exactly from the approved design, not inferred
     // from image pixels; button coordinates use the same atlas bounds.
@@ -185,7 +222,7 @@
       tab.type='button';tab.addEventListener('click',()=>select(id));list.appendChild(tab);tabs.set(id,tab);
     });
     select(selected);
-    return Object.freeze({select,selectedId:()=>selected,refresh:()=>select(selected,true),destroy:()=>{if(root.parentNode===container)container.removeChild(root)}});
+    return Object.freeze({select,selectedId:()=>selected,refresh:()=>{pilgrimRender();return select(selected,true);},destroy:()=>{if(root.parentNode===container)container.removeChild(root)}});
   }
   let active=null;
   function open(options={}){
