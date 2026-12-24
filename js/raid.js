@@ -183,15 +183,11 @@
 
   // Spawn 3 dynamic overworld encounters (guarded caravan, cursed shrine,
   // roaming elite bounty) and generate 3 trackable raid objectives.
-  Raid.prototype.initExpedition = function (world, combat, lootSys, seed) {
-    this.objectives = [];
-    this.encounters = [];
-    this.sessionDiscoveries = [];
-    this.pinnedObjectiveId = null;
-    if (!world || world.isDungeon) return;
-
+  // Shared generator: target is the live raid for departures, or a fresh
+  // regional ledger target (initRegionalExpedition) for staged regions.
+  function generateExpedition(target, world, combat, lootSys, seed, regionId, regional) {
     const rng = U.mulberry32((((seed || 1) ^ 0x51f9c23b) >>> 0) || 1);
-    this._encRng = rng;
+    target._encRng = rng;
     const sx = (world.spawn && world.spawn.x) || 11900;
     const sy = (world.spawn && world.spawn.y) || 8000;
 
@@ -263,7 +259,7 @@
       lootSys.containers.push(chest);
       carEnc.chest = chest;
     }
-    this.encounters.push(carEnc);
+    target.encounters.push(carEnc);
 
     // ---- 2. Cursed Shrine (interactable 2-wave ambush -> guaranteed rare chest) ----
     const shrAngle = carAngle + 2.1 + rng() * 0.6;
@@ -305,7 +301,7 @@
       lootSys.containers.push(shrineCon);
       shrEnc.shrine = shrineCon;
     }
-    this.encounters.push(shrEnc);
+    target.encounters.push(shrEnc);
 
     // ---- 3. Roaming Elite Bounty (Tier 2-3 named Champion) ----
     const bntAngle = shrAngle + 2.1 + rng() * 0.6;
@@ -338,7 +334,7 @@
       bntEnc.x = bEnemy.x;
       bntEnc.y = bEnemy.y;
     }
-    this.encounters.push(bntEnc);
+    target.encounters.push(bntEnc);
 
     // ---- Build 3 Trackable Raid Objectives ----
     // Obj 1: Clear a real hostile camp at an approachable expedition distance.
@@ -353,12 +349,25 @@
       const score = Math.abs(d - 2800);
       if (score < bestScore) { bestScore = score; bestCamp = cp; }
     }
+    if (!bestCamp && regional) {
+      // Staged destination regions keep every authored outpost eligible: the
+      // 900–8500 window is departure spawn-relative tuning, but a crosser
+      // arrives at a gate, so fall back to the nearest genuine multi-member
+      // camp. Departure generation never uses this fallback.
+      let nearD = Infinity;
+      for (let i = 0; i < camps.length; i++) {
+        const cp = camps[i];
+        if (!cp || cp.isBoss || !cp.members || cp.members.length < 2) continue;
+        const d = Math.hypot(cp.x - sx, cp.y - sy);
+        if (d < nearD) { nearD = d; bestCamp = cp; }
+      }
+    }
     if (bestCamp) {
       const cBiome = (RS.Biomes && RS.Biomes.at) ? RS.Biomes.at(bestCamp.x, bestCamp.y) : null;
       const areaLabel = bestCamp.name || (cBiome ? cBiome.name : 'the Woods');
       const cTier = (RS.Biomes && RS.Biomes.tierForPoint) ? RS.Biomes.tierForPoint(bestCamp.x, bestCamp.y, world).tier : 1;
       const goal = Math.max(2, bestCamp.members.length);
-      this.objectives.push({
+      target.objectives.push({
         id: 'obj_camp',
         kind: 'camp',
         title: 'Clear the camp at ' + areaLabel,
@@ -381,7 +390,7 @@
     // Obj 2: World encounter objective (Treasure Caravan or Cursed Shrine)
     const pickShrine = rng() < 0.5;
     if (pickShrine) {
-      this.objectives.push({
+      target.objectives.push({
         id: 'obj_shrine',
         kind: 'encounter',
         encounterId: shrEnc.id,
@@ -395,7 +404,7 @@
         rewardMat: { id: 'soul_gem', count: 1 },
       });
     } else {
-      this.objectives.push({
+      target.objectives.push({
         id: 'obj_caravan',
         kind: 'encounter',
         encounterId: carEnc.id,
@@ -425,7 +434,7 @@
       }
     }
     if (undisc) {
-      this.objectives.push({
+      target.objectives.push({
         id: 'obj_discover',
         kind: 'discover',
         placeKey: undisc.key,
@@ -439,7 +448,7 @@
         rewardMat: { id: 'herb', count: 3 },
       });
     } else {
-      this.objectives.push({
+      target.objectives.push({
         id: 'obj_bounty',
         kind: 'encounter',
         encounterId: bntEnc.id,
@@ -454,7 +463,30 @@
       });
     }
 
-    if (this.objectives.length) this.pinnedObjectiveId = this.objectives[0].id;
+    if (target.objectives.length) target.pinnedObjectiveId = target.objectives[0].id;
+    // #9 per-world stable identity: every ledger slot records its home region.
+    const rid = regionId || (world.region && world.region.id) || 'isle';
+    for (let i = 0; i < target.objectives.length; i++) target.objectives[i].regionId = rid;
+  }
+
+  // #9 one-raid objective reward ledger: generate a region's genuine local
+  // encounter/objective content once from its own stable seed. The live raid
+  // timer, deployment and pack are untouched; travelRegion caches the returned
+  // arrays into the destination region session, so reentry restores the exact
+  // same actors, packs and timers.
+  Raid.prototype.initRegionalExpedition = function (world, combat, lootSys, seed, regionId) {
+    const target = { objectives: [], encounters: [], pinnedObjectiveId: null, _encRng: null };
+    if (world && !world.isDungeon) generateExpedition(target, world, combat, lootSys, seed, regionId || null, true);
+    return target;
+  };
+
+  Raid.prototype.initExpedition = function (world, combat, lootSys, seed) {
+    this.objectives = [];
+    this.encounters = [];
+    this.sessionDiscoveries = [];
+    this.pinnedObjectiveId = null;
+    if (!world || world.isDungeon) return;
+    generateExpedition(this, world, combat, lootSys, seed, this.region ? this.region.id : null);
   };
 
   Raid.prototype._completeObjective = function (obj, player) {
